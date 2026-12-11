@@ -5,6 +5,7 @@ extends SceneTree
 var checks := 0
 var failures := 0
 var changed := false
+var old_roster: Array=[]
 const KEY := "_identity_at_start"
 
 func check(ok: bool, label: String) -> bool:
@@ -41,8 +42,15 @@ func replace_uids(c: Dictionary) -> void:
 		p["faceit_account_uid"]="replacement_"+str(p["id"])
 	changed=true
 
+func replace_records(c: Dictionary) -> void:
+	old_roster=c["faceit_players"]
+	c["faceit_players"]=old_roster.duplicate(true)
+
 func _run() -> void:
 	var World: Script=load("res://scripts/faceit_world.gd")
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--world-source="):
+			World=load(arg.trim_prefix("--world-source="))
 	var Schema: Script=load("res://scripts/save_schema.gd")
 	var c := fixture()
 	World.call("_background_day",c,[],21)
@@ -54,6 +62,7 @@ func _run() -> void:
 	check(played==maps*10,"all ten participants receive match history")
 	check(c.get("recovery_background_results",[]).is_empty(),"normal day has no recovery entries")
 	print("BASELINE MAPS: ",maps," ROUNDS: ",rounds)
+	var normal := c.duplicate(true)
 	c=fixture()
 	var before: Dictionary={}
 	for p in c["faceit_players"]: before[p["id"]]=[p["elo"],p["matches"],p["history"].duplicate(true)]
@@ -75,5 +84,29 @@ func _run() -> void:
 	check(intact,"original compact results and combat inputs preserved")
 	var restored: Dictionary=Schema.call("normalize",JSON.parse_string(JSON.stringify(c)))
 	check(restored.get("recovery_background_results",[]).size()==maps,"conflicts survive reload")
+	# A same-boundary deep copy is not an account transfer. All original
+	# matches should settle exactly once into the new authoritative records.
+	c=fixture()
+	call_deferred("replace_records",c)
+	await World.call("_background_day",c,[],21,self)
+	var new_maps := int(c["background_simulation"]["last_maps"])
+	played=0
+	for p in c["faceit_players"]: played+=int(p["matches"])
+	var old_played := 0
+	for p in old_roster: old_played+=int(p["matches"])
+	check(new_maps==maps and played==maps*10,"equivalent replaced records settle all matches exactly once")
+	check(old_played==0,"detached roster receives no match settlement")
+	check(c.get("recovery_background_results",[]).is_empty(),"no recovery entry for equivalent record copy")
+	check(c["faceit_players"]==normal["faceit_players"],"rebound participants have identical progression and history")
+	check(c["profile_match_archive"]==normal["profile_match_archive"],"rebound archive identical to normal day")
+	var prior := c.duplicate(true)
+	World.call("_background_day",c,[],21)
+	check(c==prior,"completed day cannot settle again in memory")
+	var loaded: Dictionary=Schema.call("normalize",JSON.parse_string(JSON.stringify(c)))
+	prior=loaded.duplicate(true)
+	World.call("_background_day",loaded,[],21)
+	check(loaded==prior,"completed day cannot settle again after normalization")
+	World.call("_background_day",loaded,[],22)
+	check(int(loaded["background_simulation"]["identity_completed_day"])==22,"next day still runs normally")
 	print("IDENTITY BACKGROUND DAY: ",checks," checks; ",failures," failures")
 	quit(0 if failures==0 else 1)

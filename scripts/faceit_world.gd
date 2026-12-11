@@ -1066,6 +1066,7 @@ static func advance_world(career: Dictionary, excluded: Array = [], target_day: 
 		Respect.refresh_ladder(career)
 
 static func _background_day(career: Dictionary, excluded: Array, day: int, tree: SceneTree = null) -> void:
+	if BackgroundIdentity.completed(career,day): return
 	var meta_snapshot := CSMeta.snapshot(day)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = day * 739391 + 593
@@ -1146,13 +1147,14 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 	var budget_start := Time.get_ticks_usec()
 	var round_total := 0
 	var settled_maps := 0
+	var claimed := {}
 	var follower_ranks := Followers.ranks(career)
 	for n in range(results.size()):
 		var result: Dictionary = results[n]
 		var group: Array = groups[n]
 		# Validate frozen identity before any per-match mutation. Preserve the
 		# rejected compact result and its original inputs for reconciliation.
-		var conflict := BackgroundIdentity.verify(career,jobs[n],result,group,persons)
+		var conflict := BackgroundIdentity.prepare(career,jobs[n],result,group,persons,claimed)
 		if not conflict.is_empty():
 			BackgroundIdentity.preserve(career,jobs[n],result,day,conflict)
 			continue
@@ -1213,6 +1215,7 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 		Moderation.observe_anticheat(career,result,day,"background:%d:%s" % [day,result["seed"]])
 		Moderation.observe(career, group, report_rows, day, rng, false)
 		if day>0: LinkChannels.observe(career,str(match_id),result,persons,day,1080)
+		BackgroundIdentity.mark_settled(jobs[n],claimed)
 		if tree!=null and Time.get_ticks_usec()-budget_start>=4000:
 			await tree.process_frame
 			budget_start = Time.get_ticks_usec()
@@ -1222,6 +1225,7 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 	totals["last_day"] = day
 	totals["last_maps"] = settled_maps
 	totals["last_rounds"] = round_total
+	if results.size()==jobs.size(): totals["identity_completed_day"]=day
 	career["background_simulation"] = totals
 	if day%30==0: Chemistry.prune(career,day)
 

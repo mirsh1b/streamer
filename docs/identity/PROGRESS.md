@@ -4,10 +4,10 @@ Current: stage 2 — IN PROGRESS (user-approved deferral of outstanding stage 1 
 
 - [x] 1A: audited current storage conventions and added internal read-only identity snapshot + isolated regression test.
 - [ ] 1B: UID lifetime, normalization and migration (in progress).
-  - [x] 1B.1: high-water repair module with isolated tests; hook in existing slow Accounts.state normalization and integration CI test authored. Full integration gate still pending.
+  - [x] 1B.1: high-water repair module with isolated tests; hook in existing slow Accounts.state normalization and integration CI test authored. Full integration suite passed in CI 48735735814.
   - [ ] 1B.2: missing/duplicate UID handling, transaction boundaries, historical references and real career saves.
     - [x] 1B.2a: offline audit, conservative missing-field materialization and 33 isolated fixture checks; no automatic save migration.
-    - [ ] 1B.2b: real lifecycle and historical evidence (in progress). Nested ledger/loan-index/moderation checks implemented; 100-NPC lifecycle fixture exercised via published PCK and real SaveManager. Current-main dedicated CI and actual historical user saves still unverified; automatic UID migration remains disabled. Raw v5 save evidence protection is now connected to SaveManager before normalization; exact candidate method and slot deletion tested in mixed PCK. Full current-project load gate pending.
+    - [ ] 1B.2b: real lifecycle and historical evidence (in progress). Nested ledger/loan-index/moderation checks implemented; 100-NPC lifecycle fixture exercised via published PCK and real SaveManager. Dedicated full-checkout lifecycle/save tests passed in CI 48735735814; actual historical user saves remain unverified; automatic UID migration remains disabled. Raw v5 save evidence protection is now connected to SaveManager before normalization; exact candidate method and slot deletion tested in mixed PCK. Full current-project load gate passed in that CI.
 - [ ] 1C: full source/project regression, actual save/load round trip, stable PCK and Godot game verification.
 - [ ] 2: FACEIT identity and immutable match attribution.
   - [x] 2A: selected-profile match-time identity helper, human same-slot UID protection, private archive and production hooks authored; isolated and published-PCK helper tests passed. Dedicated full-checkout CI 48578666142 passed on 2A commit.
@@ -21,4 +21,4 @@ Current: stage 2 — IN PROGRESS (user-approved deferral of outstanding stage 1 
         - Isolated receipt preparation helper and 20-check fixture added; existing local data-only run passed. No production wiring, replay, or real transaction/save proof yet.
 - [ ] Stages 3–12 (see MASTER_PLAN.md).
 
-Next session: continue 2B.2b, not stage 3. Strengthen exact archived-match linkage and stable logical job identity; then validate transaction/save boundaries and integrate the receipt with the production path only after appropriate checks are authorized. Stage 1 historical user saves and final gates remain deferred; automatic UID materialization off.
+Next session: verify new dedicated CI and continue 2B.2b historical reconciliation design, including chronology and safe transaction boundaries. Do not start stage 3 or enable automatic UID materialization. Stage 1 historical user saves/final regression and long-run overhead remain open.

@@ -50,6 +50,12 @@ static func verify(c: Dictionary, job: Dictionary, result: Dictionary, group: Ar
 			# index. Reject stale references even if the replacement has the UID.
 			if not is_same(person,persons.get(operator)) or not Session.matches_npc(c,lobby,id,person):
 				return "STALE_SESSION"
+			# UID alone is not enough if the same slot now belongs to another
+			# client. Keep unknown ownership in recovery, not in settlement.
+			var profile := person if id==operator else {"id":id,"name":row["nick"]}
+			var current := Session.capture(c,profile)
+			if Session._id(row.get("owner_id")).is_empty() or current.get("owner_id")!=row.get("owner_id"):
+				return "OWNER_CHANGED"
 			expected[id]=side
 			uids[uid]=true
 			operators[operator]=true
@@ -60,6 +66,64 @@ static func verify(c: Dictionary, job: Dictionary, result: Dictionary, group: Ar
 			return "SCOREBOARD_MISMATCH"
 		expected.erase(id)
 	return "" if expected.is_empty() else "SCOREBOARD_MISMATCH"
+
+# Rebind only an identical active record in the same pass, not a result from
+# a stored recovery ledger. Validate the whole group before changing its index.
+static func prepare(c: Dictionary, job: Dictionary, result: Dictionary, group: Array, persons: Dictionary, claimed: Dictionary) -> String:
+	var conflict := verify(c,job,result,group,persons)
+	if not conflict in ["","STALE_SESSION"]: return conflict
+	var stamp := _dict(_dict(job.get("lobby")).get(Session.KEY))
+	for raw in stamp.values():
+		var row := _dict(raw)
+		if claimed.has("p:"+str(row.get("operator_id",""))) or claimed.has("a:"+str(row.get("account_uid",""))):
+			return "DUPLICATE_SETTLEMENT"
+	if conflict.is_empty(): return ""
+	var roster: Variant=c.get("faceit_players")
+	if not roster is Array: return conflict
+	var rebound := {}
+	for raw in stamp.values():
+		var operator := Session._id(_dict(raw).get("operator_id"))
+		var old := _dict(persons.get(operator))
+		var current := Roster.active(roster,operator)
+		if old.is_empty() or current.is_empty() or old!=current: return conflict
+		if not is_same(old,current): rebound[operator]=current
+	if rebound.is_empty(): return conflict
+	var candidate := persons.duplicate()
+	candidate.merge(rebound,true)
+	conflict=verify(c,job,result,group,candidate)
+	if not conflict.is_empty(): return conflict
+	# The original profile can be a direct person or a shallow account view.
+	# Rebind shared person containers, preserving account-specific overrides.
+	for i in range(group.size()):
+		var profile: Dictionary=group[i]
+		var operator: String=stamp[profile["id"]]["operator_id"]
+		if not rebound.has(operator): continue
+		var old: Dictionary=persons[operator]
+		var current: Dictionary=rebound[operator]
+		if is_same(profile,old):
+			group[i]=current
+		else:
+			var view := profile.duplicate()
+			for key in view:
+				if old.has(key) and (view[key] is Dictionary or view[key] is Array) and is_same(view[key],old[key]):
+					view[key]=current[key]
+			group[i]=view
+	persons.merge(rebound,true)
+	return ""
+
+# Called after the synchronous settlement body succeeds, before yielding.
+# One background pass schedules at most one match per physical participant.
+static func mark_settled(job: Dictionary, claimed: Dictionary) -> void:
+	for row in job["lobby"][Session.KEY].values():
+		claimed["p:"+row["operator_id"]]=true
+		claimed["a:"+row["account_uid"]]=true
+
+# A completed day must not be rerun after saving/loading. Old saves have no
+# fence and retain the existing scheduling policy. Never use this to replay
+# historical quarantined results or claim crash-safe mid-pass recovery.
+static func completed(c: Dictionary, day: int) -> bool:
+	var last: Variant=_dict(c.get("background_simulation")).get("identity_completed_day")
+	return _integer(last) and int(last)>=day
 
 # Normalize exactly as SaveManager's JSON round trip does. Both the original
 # job and actual result are included: never merge two different outcomes
