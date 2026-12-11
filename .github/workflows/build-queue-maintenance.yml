@@ -6,6 +6,8 @@ on:
       - '.github/workflows/build-queue-maintenance.yml'
       - 'tools/coalesce_windows_queue.py'
       - 'tools/test_coalesce_windows_queue.py'
+      - 'tools/published_queue_policy.py'
+      - 'tools/test_published_queue_policy.py'
   schedule:
     - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
@@ -84,5 +86,9 @@ jobs:
           echo "Newest ordinary queued run per workflow, explicit validation pins, manual runs and reruns retained. This validation-only pass does not touch Windows export, Stable or launcher jobs." >> "$GITHUB_STEP_SUMMARY"
       - name: Test Windows queue policy without API mutations
         run: python3 -m unittest discover -s tools -p test_coalesce_windows_queue.py -v
-      - name: Report obsolete automatic Windows requests without cancelling builds
+      - name: Test published-release cleanup policy
+        run: python3 -m unittest discover -s tools -p test_published_queue_policy.py -v
+      - name: Cancel only idle local duplicates already covered by verified Stable
+        run: python3 tools/coalesce_windows_queue.py --prune-published
+      - name: Report remaining obsolete automatic Windows requests without cancelling builds
         run: python3 tools/coalesce_windows_queue.py

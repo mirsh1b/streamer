@@ -4,6 +4,7 @@ import json
 import os
 import re
 import subprocess
+from published_queue_policy import prune_published, published_sha
 
 PATH = ".github/workflows/windows-every-patch.yml"
 QUEUED = {"queued", "pending"}
@@ -101,6 +102,7 @@ def reconcile(rows, repo, get, compare, cancel, apply=False, log=print):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--apply", action="store_true", help="Cancel verified obsolete queued requests; default is dry-run.")
+    parser.add_argument("--prune-published", action="store_true", help="Cancel only idle local duplicates covered by verified Stable.")
     args = parser.parse_args()
     repo = os.environ["GH_REPO"]
 
@@ -126,8 +128,20 @@ def main():
     def cancel(run_id):
         gh("api", "-X", "POST", f"repos/{repo}/actions/runs/{run_id}/cancel", "--silent")
 
-    count = reconcile(rows, repo, get, compare, cancel, args.apply)
-    result = f"Obsolete automatic Windows requests {'cancelled' if args.apply else 'eligible in dry-run'}: {count}"
+    def current():
+        release = json.loads(gh("api", f"repos/{repo}/releases/latest"))
+        tag = release.get("tag_name", "")
+        if not isinstance(tag, str) or not tag.startswith("nr-game-") or not SHA.fullmatch(tag.removeprefix("nr-game-")):
+            return ""
+        manifest = json.loads(gh("release", "download", tag, "--pattern", "manifest.json", "--output", "-", "--repo", repo))
+        return published_sha(release, manifest)
+
+    if args.prune_published:
+        count = prune_published(rows, repo, get, compare, cancel, current, automatic)
+        result = f"Idle automatic local duplicates covered by verified Stable cancelled: {count}"
+    else:
+        count = reconcile(rows, repo, get, compare, cancel, args.apply)
+        result = f"Obsolete automatic Windows requests {'cancelled' if args.apply else 'eligible in dry-run'}: {count}"
     print(result)
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
