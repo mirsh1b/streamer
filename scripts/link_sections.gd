@@ -582,8 +582,11 @@ static func _platform_card(parent: Control,site: String,title: String,subtitle: 
 	skin.content_margin_right=15
 	skin.content_margin_top=12
 	skin.content_margin_bottom=12
+	skin.shadow_color=Color(0,0,0,0.22)
+	skin.shadow_size=4
+	skin.shadow_offset=Vector2(0,2)
 	frame.add_theme_stylebox_override("panel",skin)
-	body.add_theme_constant_override("separation",7)
+	body.add_theme_constant_override("separation",8)
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation",10)
 	body.add_child(header)
@@ -591,14 +594,14 @@ static func _platform_card(parent: Control,site: String,title: String,subtitle: 
 	mark.texture=preload("res://scripts/browser_site_art.gd").icon(site)
 	mark.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	mark.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	mark.custom_minimum_size=Vector2(36,36)
+	mark.custom_minimum_size=Vector2(40,40)
 	mark.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	header.add_child(mark)
 	var titles := VBoxContainer.new()
 	titles.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	titles.add_theme_constant_override("separation",1)
 	header.add_child(titles)
-	label(titles,title,19,accent)
+	label(titles,title,20,accent)
 	label(titles,subtitle,11,MUTED)
 	var rule := ColorRect.new()
 	rule.color=accent.darkened(0.62)
@@ -920,7 +923,7 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 
 
 # All summaries are read-only views of already recorded mode-specific data.
-static func _mode_metric_grid(body: Control,values: Array,bg: Color) -> void:
+static func _mode_metric_grid(body: Control,values: Array,bg: Color,accent: Color) -> void:
 	var grid := GridContainer.new()
 	grid.columns=3
 	grid.add_theme_constant_override("h_separation",5)
@@ -928,9 +931,19 @@ static func _mode_metric_grid(body: Control,values: Array,bg: Color) -> void:
 	body.add_child(grid)
 	for entry in values:
 		var tile := panel(grid,bg)
-		tile.add_theme_constant_override("separation",1)
+		var skin := style(bg,accent.darkened(0.72))
+		skin.set_corner_radius_all(7)
+		skin.set_content_margin_all(7)
+		skin.border_width_left=2
+		tile.get_parent().add_theme_stylebox_override("panel",skin)
+		tile.get_parent().size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		tile.add_theme_constant_override("separation",2)
 		label(tile,str(entry[0]),11,MUTED)
-		label(tile,str(entry[1]),18,INK)
+		var value := str(entry[1])
+		var tint := accent if value!="—" else MUTED
+		if str(entry[0])=="Δ ELO" and value!="—":
+			tint=Color("#83d5a5") if value.begins_with("+") and value!="+0" else RED if value.begins_with("-") else INK
+		label(tile,value,20,tint)
 
 static func _dm_recent_metrics(ui,body: Control,id: String) -> void:
 	var state: Dictionary=ui.career.get("cybershoke",{})
@@ -965,7 +978,7 @@ static func _dm_recent_metrics(ui,body: Control,id: String) -> void:
 		["K/MIN","%.1f"%(float(kills)/minutes) if minutes>0 else "—"],
 		[loc(ui,"МИН.","MIN"),str(minutes) if minutes>0 else "—"],
 		[loc(ui,"РЕКОРД 15М","BEST 15M"),str(best) if best>0 else "—"],
-		[loc(ui,"ОРУЖИЕ","WEAPON"),favorite]],Color("#153034"))
+		[loc(ui,"ОРУЖИЕ","WEAPON"),favorite]],Color("#153034"),CYAN)
 
 static func _aim_recent_metrics(ui,body: Control,id: String,recorded: Dictionary) -> void:
 	var source: Variant=recorded.get("history" if id=="you" else "recent",[])
@@ -992,8 +1005,18 @@ static func _aim_recent_metrics(ui,body: Control,id: String,recorded: Dictionary
 		if duel.has(delta_key):
 			delta+=int(duel[delta_key])
 			delta_count+=1
-		var result := label(form,"W" if won else "L",11,Color("#8cdfaf") if won else RED)
+		var tint := Color("#8cdfaf") if won else RED
+		var token := PanelContainer.new()
+		var token_skin := style(tint.darkened(0.82),tint.darkened(0.50))
+		token_skin.set_corner_radius_all(4)
+		token_skin.set_content_margin_all(3)
+		token.add_theme_stylebox_override("panel",token_skin)
+		form.add_child(token)
+		var result := label(token,"W" if won else "L",12,tint)
+		result.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		result.custom_minimum_size.x=12
 		result.tooltip_text=str(duel.get("name",""))+" · "+str(duel.get("mode",""))
+		token.tooltip_text=result.tooltip_text
 	label(body,loc(ui,"ПОСЛЕДНИЕ ДУЭЛИ · %d/20","RECENT DUELS · %d/20")%count,11,MUTED)
 	_mode_metric_grid(body,[
 		["WR","%.0f%%"%(100.0*wins/count) if count>0 else "—"],
@@ -1001,8 +1024,25 @@ static func _aim_recent_metrics(ui,body: Control,id: String,recorded: Dictionary
 		["Δ ELO","%+d"%delta if count>0 and delta_count==count else "—"],
 		[loc(ui,"РАУНДЫ +","ROUNDS +"),str(rounds_for) if count>0 else "—"],
 		[loc(ui,"РАУНДЫ −","ROUNDS −"),str(rounds_against) if count>0 else "—"],
-		[loc(ui,"СР. СЧЁТ","AVG SCORE"),"%.1f"%(float(rounds_for)/count) if count>0 else "—"]],Color("#2b203c"))
-	if count>0: body.add_child(form)
+		[loc(ui,"СР. СЧЁТ","AVG SCORE"),"%.1f"%(float(rounds_for)/count) if count>0 else "—"]],Color("#2b203c"),PURPLE)
+	if count>0:
+		label(body,loc(ui,"ФОРМА · СВЕЖИЕ СЛЕВА","FORM · NEWEST FIRST"),11,MUTED)
+		body.add_child(form)
+		var track := ProgressBar.new()
+		track.max_value=1.0
+		track.step=0.0
+		track.value=float(wins)/count
+		track.show_percentage=false
+		track.custom_minimum_size.y=6
+		var rail := style(Color("#5a293b"),Color("#5a293b"))
+		rail.set_content_margin_all(0)
+		rail.set_corner_radius_all(3)
+		var fill := style(Color("#72cc9d"),Color("#72cc9d"))
+		fill.set_content_margin_all(0)
+		fill.set_corner_radius_all(3)
+		track.add_theme_stylebox_override("background",rail)
+		track.add_theme_stylebox_override("fill",fill)
+		body.add_child(track)
 	else: form.free()
 
 static func _mode_connections(ui,parent: Control,id: String,p: Dictionary) -> void:
@@ -1012,7 +1052,8 @@ static func _mode_connections(ui,parent: Control,id: String,p: Dictionary) -> vo
 	var deaths := int(totals.get("d",0))
 	var kills := int(totals.get("k",0))
 	var minutes := int(totals.get("minutes",0))
-	label(dm,"K/D  "+("%.2f"%(float(kills)/deaths) if deaths>0 else "—"),24,INK)
+	label(dm,loc(ui,"КАРЬЕРНЫЙ K/D","CAREER K/D"),11,MUTED)
+	label(dm,("%.2f"%(float(kills)/deaths) if deaths>0 else "—"),32,CYAN)
 	label(dm,loc(ui,"Убийства / смерти","Kills / deaths")+" · %d / %d"%[kills,deaths],13,MUTED)
 	label(dm,loc(ui,"Тренировки: %d мин.","Training: %d min.")%minutes,13,MUTED)
 	_dm_recent_metrics(ui,dm,id)
@@ -1021,7 +1062,8 @@ static func _mode_connections(ui,parent: Control,id: String,p: Dictionary) -> vo
 	var aim_state: Dictionary=ui.career.get("aim_hub",{})
 	var recorded: Dictionary=aim_state if id=="you" else aim_state.get("npc_stats",{}).get(id,{})
 	var rating := int(load("res://scripts/aim_hub.gd").rating(ui.career,p))
-	label(aim,"%d ELO"%rating if rating>0 else loc(ui,"Без рейтинга","Unranked"),24,INK)
+	label(aim,loc(ui,"РЕЙТИНГ ДУЭЛЕЙ","DUEL RATING"),11,MUTED)
+	label(aim,"%d ELO"%rating if rating>0 else loc(ui,"Без рейтинга","Unranked"),30,PURPLE)
 	label(aim,loc(ui,"Записанные дуэли: %d","Recorded duels: %d")%int(recorded.get("played",0)),13,MUTED)
 	var played := int(recorded.get("played",0))
 	var wins := int(recorded.get("wins",0))
