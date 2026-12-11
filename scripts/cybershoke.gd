@@ -897,7 +897,7 @@ static func server_summary(c: Dictionary,index: int) -> Dictionary:
 		if int(camps[tag])>=2: camp_groups.append("%s ×%d"%[tag,camps[tag]])
 	var limit := PUBLIC_CAPACITY if not reserve_access(c) else CAPACITY
 	var needed := maxi(0,rows.size()-limit+1)
-	departures.sort()
+	if needed>0: departures.sort()
 	var eta := 0 if needed==0 else (departures[needed-1] if departures.size()>=needed else -1)
 	return {"count":rows.size(),"avg_elo":roundi(float(total)/maxi(1,n)) if n>0 else -1,"mechanics":strength/maxi(1,measured) if measured>0 else -1.0,"avg_minutes":roundi(float(minutes)/maxi(1,timed)) if timed>0 else -1,"pros":pros,"verified_pros":verified_pros,"groups":groups,"camp_groups":camp_groups,"eta":eta}
 
@@ -1031,13 +1031,10 @@ static func _score(c: Dictionary, p: Dictionary, index: int, end: int) -> void:
 static func compare_records(c: Dictionary,npc_id: String,map_name: String,weapon: String,level: int) -> Dictionary:
 	if npc_id.is_empty() or npc_id=="you" or npc_id.begins_with("npc_alt_") or map_name not in MAPS or weapon not in WEAPONS or level<1 or level>10:
 		return {}
-	var own: Dictionary = {}
-	var rival: Dictionary = {}
-	for record in records(c,map_name,weapon,30,level):
-		if str(record.get("id",""))=="you":
-			own = record
-		elif str(record.get("id",""))==npc_id:
-			rival = record
+	# Comparison needs only two personal bests, never the global sorted table.
+	var best := _best_records(c,map_name,weapon,30,level,{"you":true,npc_id:true})
+	var own: Dictionary = best.get("you",{})
+	var rival: Dictionary = best.get(npc_id,{})
 	if own.is_empty() or rival.is_empty():
 		return {}
 	return {"player":_comparison_metrics(own),"npc":_comparison_metrics(rival),"map":map_name,"weapon":weapon,"level":level,"days":30,"minutes":WINDOW}
@@ -1047,7 +1044,7 @@ static func _comparison_metrics(record: Dictionary) -> Dictionary:
 	var deaths := int(record.get("d",0))
 	return {"k":kills,"d":deaths,"kd":float(kills)/maxf(1.0,float(deaths)),"hs_percent":100.0*float(record.get("hs",0))/maxf(1.0,float(kills)),"kpm":float(kills)/float(WINDOW),"day":int(record.get("day",0))}
 
-static func records(c: Dictionary,map_filter: String = "",weapon_filter: String = "",days: int = 0,level: int = 0) -> Array:
+static func _best_records(c: Dictionary,map_filter: String,weapon_filter: String,days: int,level: int,wanted: Dictionary = {}) -> Dictionary:
 	var s := state(c)
 	var today := int(c.get("day",1))
 	_prune_records(s,today)
@@ -1063,14 +1060,19 @@ static func records(c: Dictionary,map_filter: String = "",weapon_filter: String 
 		for r in bucket.values():
 			if not r is Dictionary:
 				continue
+			var id := str(r.get("id",""))
+			if not wanted.is_empty() and not wanted.has(id): continue
 			if not map_filter.is_empty() and str(r.get("map",""))!=map_filter:
 				continue
 			if not weapon_filter.is_empty() and str(r.get("weapon",""))!=weapon_filter:
 				continue
 			if level>0 and Rules.level(int(r.get("elo",650)))!=level:
 				continue
-			_store_best(best,str(r.get("id","")),r)
-	var rows := best.values()
+			_store_best(best,id,r)
+	return best
+
+static func records(c: Dictionary,map_filter: String = "",weapon_filter: String = "",days: int = 0,level: int = 0) -> Array:
+	var rows := _best_records(c,map_filter,weapon_filter,days,level).values()
 	rows.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return _better(a,b) if int(a.get("k",0))!=int(b.get("k",0)) or int(a.get("d",0))!=int(b.get("d",0)) else str(a.get("id",""))<str(b.get("id","")))
 	return rows
 
@@ -1213,17 +1215,18 @@ static func _simulate_slice(c: Dictionary,index: int,minutes: int,end: int) -> v
 	var expected := float(n*minutes)*density*3.5
 	var events := floori(expected)+int(rng.randf()<fposmod(expected,1.0))
 	CombatKernel.roll(rows,fluctuating,prefix,weights,total_weight,events,rng,counts,connected,encounters,slice_pairs)
+	var combat_day := floori(float(maxi(0,end-1))/1440.0)+1
+	var counter_keys := ["k","d","hs"]
 	if connected:
-		DuelStats.observe_slice(active,rows,slice_pairs,floori(float(maxi(0,end-1))/1440.0)+1)
+		DuelStats.observe_slice(active,rows,slice_pairs,combat_day)
 	for p in rows:
 		var count: Array = counts[p["id"]]
-		var combat_day := floori(float(maxi(0,end-1))/1440.0)+1
 		_record_npc_combat(s,p,count,minutes,combat_day)
 		DailyProfile.dm(s,str(p["id"]),combat_day,str(p["weapon"]),count,minutes)
 		if p["id"]!="you" or connected:
 			CareerDM.record(s,p,str(MAPS[index]),combat_day,minutes,count,n,(total_base_power-float(p["power"]))/float(n-1))
 		for i in range(3):
-			var key := str(["k","d","hs"][i])
+			var key: String = counter_keys[i]
 			p[key] = int(p[key])+int(count[i])
 		if n>=6 and int(p["sample_minutes"])+minutes<=WINDOW:
 			p["sample_minutes"] = int(p["sample_minutes"])+minutes
@@ -1244,7 +1247,7 @@ static func _simulate_slice(c: Dictionary,index: int,minutes: int,end: int) -> v
 			var weapon := str(p["weapon"])
 			var weapon_stat: Dictionary = by_weapon.get(weapon,{"k":0,"d":0,"hs":0,"minutes":0})
 			for i in range(3):
-				var key := str(["k","d","hs"][i])
+				var key: String = counter_keys[i]
 				weapon_stat[key] = int(weapon_stat[key])+int(count[i])
 			by_weapon[weapon] = weapon_stat
 			active["weapon_stats"] = by_weapon
@@ -1258,7 +1261,7 @@ static func _simulate_slice(c: Dictionary,index: int,minutes: int,end: int) -> v
 				Drops.credit(c,s,end-minutes,end,str(MAPS[index]))
 		elif profiles.has(p["id"]):
 			var profile: Dictionary = profiles[p["id"]]
-			_npc_load(profile,str(p["weapon"]),str(p["style"]),floori(float(maxi(0,end-1))/1440.0)+1,minutes,n-1)
+			_npc_load(profile,str(p["weapon"]),str(p["style"]),combat_day,minutes,n-1)
 			# Same requirement as train_step: two or more opponents for effective warm-up.
 			Form.record_dm_warmup_at(profile,end,minutes,minutes if n>=3 else 0)
 			if n>=3 and int(count[0])+int(count[1])>0:
