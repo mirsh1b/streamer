@@ -785,7 +785,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		var chat_identity := VBoxContainer.new()
 		chat_identity.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		chat_header.add_child(chat_identity)
-		var chat_title := _link_label(str(p["name"]),22)
+		var chat_title: Button = ui._nickname_button(id,str(p["name"]),22,WHITE)
 		chat_title.clip_text=true
 		chat_identity.add_child(chat_title)
 		chat_identity.add_child(_link_label("●  "+presence_text(ui,id,str(contact["status"])),13,Color("#51dc93") if str(contact["status"]) in ["ONLINE","PARTY","QUEUED FOR FACEIT"] else presence_color(str(contact["status"]))))
@@ -796,7 +796,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	var identity := VBoxContainer.new()
 	identity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(identity)
-	var nick: Label = _link_label(str(p["name"]),23) if link else ui._label(str(p["name"]), 22, WHITE, true)
+	var nick: Button = ui._nickname_button(id,str(p["name"]),23 if link else 22,WHITE)
 	nick.clip_text = true
 	nick.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	identity.add_child(nick)
@@ -818,7 +818,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		provider_icon.modulate=Color("#ff985d")
 		provider.add_child(provider_icon)
 		provider.add_child(_link_label("FACEIT",14,Color("#ff985d")))
-		account.add_child(_link_label(str(p["name"]),18))
+		account.add_child(ui._profile_button(id,str(p["name"]),24,100,"FACEIT"))
 		var rank := HBoxContainer.new()
 		account.add_child(rank)
 		LinkSections.chip(rank,"LVL %d"%Rules.level(int(p["elo"])),Color("#ff985d"))
@@ -2227,7 +2227,7 @@ static func conversation(ui, parent: Control) -> void:
 		var p := World.profile(ui.career, id)
 		if not p.is_empty():
 			card.add_child(ui._button("ALL MESSAGES", Callable(ui, "_clear_social_contact"), false))
-			card.add_child(ui._label(str(p["name"]), 22, WHITE, true))
+			card.add_child(ui._nickname_button(id,str(p["name"]),22,WHITE))
 			bond_panel(ui, card, id)
 			var buttons := HFlowContainer.new()
 			card.add_child(buttons)
