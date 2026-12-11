@@ -481,7 +481,7 @@ static func _apply_scream_prime(profile: Dictionary,data: Dictionary,identity: S
 	for i in range(keys.size()):
 		var key: String=keys[i]
 		attrs[key]=maxf(float(attrs.get(key,SCREAM_PRIME_START[i])),SCREAM_PRIME_START[i])
-		caps[key]=maxf(float(caps.get(key,0.0)),SCREAM_PRIME_CAPS[i],float(attrs[key]))
+		caps[key]=maxf(maxf(float(caps.get(key,0.0)),SCREAM_PRIME_CAPS[i]),float(attrs[key]))
 	data["attributes"]=attrs
 	data["attribute_caps"]=caps
 	data["potential"]=maxf(float(data.get("potential",0.0)),98.0)
