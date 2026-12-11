@@ -5,6 +5,7 @@ const ProStats = preload("res://scripts/pro_stats.gd")
 const Pro = preload("res://scripts/pro_career.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
+const Market = preload("res://scripts/club_market.gd")
 
 func _initialize() -> void:
 	var c := Data.fresh_career()
@@ -17,6 +18,8 @@ func _initialize() -> void:
 	assert(Rules.social(c)["country"] == "EU")
 	assert(Rules.SERVERS.size() == 1 and Rules.REGIONS.size() == 1)
 	var s := Cups.state(c)
+	# Compare the full scene and targeted lookups against the same live transfer state.
+	Market.state(c)
 	var expected_tags := {}
 	for division in Data.scene_rosters():
 		for team in division["teams"]:

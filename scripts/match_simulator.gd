@@ -520,11 +520,10 @@ func _round_power(i: int, step: int, ct: bool, tactic: String) -> float:
 func _duel_chance(first: float,second: float,numbers: float) -> float:
 	if round_balance_model==1:
 		return MatchPerformanceModel.duel_chance(first,second,numbers)
+	# The alive-count delta already captures the opening pick. Applying a
+	# second bonus once the advantage reaches 2+ players made early rounds
+	# snowball too hard and suppressed the losing side's chance to recover.
 	var duel_edge := (first-second)/39.0+numbers*0.065
-	if round_balance_model>=Form.COMBAT_BALANCE_VERSION:
-		# A sizeable numbers advantage represents coordinated crossfire, not four isolated 1v1s.
-		var imbalance := maxf(0.0,absf(numbers)-1.0)
-		duel_edge += signf(numbers)*imbalance*0.14
 	return clampf(1.0/(1.0+exp(-clampf(duel_edge,-8.0,8.0))),0.04,0.96)
 
 # Native and scripted rounds consume exactly the same probability and

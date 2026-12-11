@@ -311,20 +311,24 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 		var map_name: String = Rules.MAPS[(int(s["serial"]) - 1) % Rules.MAPS.size()]
 		var lobby := {"ours": ours, "theirs": theirs, "our_avg": World.average(ours), "enemy_avg": World.average(theirs), "map": map_name, "party_groups": assembled["party_groups"], "search_range": radius, "search_center": center, "wide": radius>=400}
 		var seed_value := absi(("%s:%s" % [career.get("world_seed",career.get("player_name", "")), id]).hash()) % 2147483647
+		# Freeze the start-of-match roster. The assembled player arrays can
+		# otherwise alias live career profiles and drift while the world advances,
+		# causing a saved room to replay from different inputs.
+		var frozen_lobby: Dictionary = lobby.duplicate(true)
 		if clock_driven:
-			lobby["auto_role_seed"] = seed_value
-		lobby["match_start"] = absolute
-		lobby["warmup_policy"] = Simulator.RoundV4.WARMUP_POLICY
-		lobby["round_balance_model"] = Simulator.ROUND_BALANCE_VERSION
-		lobby["rating_model_version"] = Simulator.RatingV2.CURRENT
-		lobby["overtime_rules_version"] = Simulator.ScoreRules.CURRENT
-		lobby["ranked_grief_v1"]=true
-		lobby["grief_day"]=day
-		MatchIdentity.freeze(career,lobby,assembled["ours"],assembled["theirs"])
-		Accounts.freeze_alt_motives(career,lobby,day,[assembled["ours"],assembled["theirs"]])
-		Chemistry.freeze(career,lobby,day)
-		CSMeta.freeze(lobby,day)
-		active.append({"id": id, "seed": seed_value, "rounds": 0, "lobby": lobby, "finished": false})
+			frozen_lobby["auto_role_seed"] = seed_value
+		frozen_lobby["match_start"] = absolute
+		frozen_lobby["warmup_policy"] = Simulator.RoundV4.WARMUP_POLICY
+		frozen_lobby["round_balance_model"] = Simulator.ROUND_BALANCE_VERSION
+		frozen_lobby["rating_model_version"] = Simulator.RatingV2.CURRENT
+		frozen_lobby["overtime_rules_version"] = Simulator.ScoreRules.CURRENT
+		frozen_lobby["ranked_grief_v1"] = true
+		frozen_lobby["grief_day"] = day
+		MatchIdentity.freeze(career,frozen_lobby,frozen_lobby["ours"],frozen_lobby["theirs"])
+		Accounts.freeze_alt_motives(career,frozen_lobby,day,[frozen_lobby["ours"],frozen_lobby["theirs"]])
+		Chemistry.freeze(career,frozen_lobby,day)
+		CSMeta.freeze(frozen_lobby,day)
+		active.append({"id": id, "seed": seed_value, "rounds": 0, "lobby": frozen_lobby, "finished": false})
 		active.back()["started_at"] = absolute
 		var followed := PackedStringArray()
 		var followed_accounts: Array = s["following"]
