@@ -5,6 +5,7 @@ extends RefCounted
 # Historical evidence never grants navigation, ownership, or a new disclosure.
 const Connections = preload("res://scripts/link_faceit_connections.gd")
 const Knowledge = preload("res://scripts/identity_knowledge.gd")
+const History = preload("res://scripts/identity_disclosure_history.gd")
 const Identity = preload("res://scripts/identity_link.gd")
 const PREFIX := "link-disclosure:"
 
@@ -16,7 +17,7 @@ static func _day(value: Variant) -> int:
 	return int(value)
 
 static func _event(subject: String,uid: String) -> String:
-	return PREFIX+JSON.stringify([subject,uid]).sha256_text()
+	return History.event_id(subject,uid)
 
 # Check a specific explicit recipient grant, then the existing stage-5 gate.
 # A public profile or old evidence is not sufficient. No name-based guessing.
@@ -49,17 +50,7 @@ static func current_grant(c: Dictionary,viewer: String,subject: String,slot: Str
 # No nickname, inventory row, current holder, access grant, or account slot.
 # Read by the observer's private UI/decision code, never a public projection.
 static func history(c: Dictionary,viewer: String,subject: String) -> Dictionary:
-	var out: Dictionary={}
-	var today := _day(c.get("day"))
-	if viewer==subject or today==0: return out
-	var rows := Knowledge.evidence(c,viewer,subject,"account_link")
-	for event in rows:
-		var row := _dict(rows[event])
-		var uid: Variant=row.get("value")
-		var day := _day(row.get("day"))
-		if not event is String or not uid is String or not Knowledge.valid_text(uid) or event!=_event(subject,uid) or row.get("source")!="disclosure" or day==0 or day>today: continue
-		out[uid]=day
-	return out
+	return History.history(c,viewer,subject)
 
 # Shared human/NPC action. The caller must be the viewer actually reading
 # the granted link. Never run this from a public projection or a world scan.
