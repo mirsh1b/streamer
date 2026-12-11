@@ -250,10 +250,29 @@ static func _finance(ui,parent: Control,b: Dictionary,tag: String) -> void:
 	var tier:=int(b["tier"])
 	var payroll:=Market.wage_bill(ui.career,tag)
 	var projected:=int(Market.SPONSOR[tier])-int(Market.OPERATIONS[tier])-payroll
+	var sponsor_income:=maxi(1,int(Market.SPONSOR[tier]))
+	var payroll_share:=100.0*float(payroll)/float(sponsor_income)
+	var cash:=int(b["cash"])
+	var runway_text:="Профицит базового потока"
+	var runway_color:=GREEN
+	if projected<0:
+		if cash>0:
+			runway_text="Запас примерно на %d дн."%floori(float(cash)/float(absi(projected)))
+			runway_color=GOLD
+		else:
+			runway_text="Касса уже в дефиците"
+			runway_color=RED
 	var metrics:=Design.row(parent,Design.width(ui)>=650.0,6)
-	_metric(metrics,"КАССА КЛУБА",_money(int(b["cash"])),GREEN if int(b["cash"])>=0 else RED,30)
+	_metric(metrics,"КАССА КЛУБА",_money(cash),GREEN if cash>=0 else RED,30)
 	_metric(metrics,"ЗАРПЛАТЫ / ДЕНЬ",_money(payroll),GOLD)
 	_metric(metrics,"ПРОГНОЗ / 7 ДНЕЙ",_money(projected*7,true),GREEN if projected>=0 else RED)
+	_metric(metrics,"ФОТ / СПОНСОРЫ","%.0f%%"%payroll_share,RED if payroll_share>=85.0 else GOLD if payroll_share>=65.0 else GREEN)
+	var outlook:=_surface(parent,runway_color,9)
+	outlook.name="MarketFinancialOutlook"
+	var outlook_line:=Design.row(outlook,Design.width(ui)>=800.0,8)
+	_text(outlook_line,"ФИНАНСОВОЕ СОСТОЯНИЕ",12,MUTED,true)
+	_text(outlook_line,runway_text,14,runway_color,true)
+	_text(outlook,"Базовый прогноз учитывает спонсорство, операционные расходы и зарплаты; трансферы, призовые и бонусы не включены.",11,MUTED,false,true)
 	var split:=Design.row(parent,Design.width(ui)>=1200.0,7)
 	var ledger:=_surface(split,BLUE,10)
 	ledger.name="MarketFinanceLedger"
@@ -312,6 +331,9 @@ static func _roster(ui,parent: Control,b: Dictionary,tag: String) -> void:
 	var overall_total:=0.0
 	var overall_count:=0
 	var starter_count:=0
+	var expiring_contracts:=0
+	var expired_contracts:=0
+	var today:=int(c.get("day",1))
 	for deal in deals:
 		var id:=str(deal.get("id",""))
 		var person:=World.profile(c,id)
@@ -320,6 +342,10 @@ static func _roster(ui,parent: Control,b: Dictionary,tag: String) -> void:
 		overall_total+=Attributes.overall(Attributes.ensure(person.duplicate(true)))
 		overall_count+=1
 		if starters.has(id): starter_count+=1
+		if deal.has("end"):
+			var days_left:=int(deal["end"])-today
+			if days_left<0: expired_contracts+=1
+			elif days_left<=14: expiring_contracts+=1
 	var payroll:=Market.wage_bill(c,tag)
 	var card:=_surface(parent,BLUE,11)
 	card.name="MarketRosterPanel"
@@ -332,6 +358,12 @@ static func _roster(ui,parent: Control,b: Dictionary,tag: String) -> void:
 	_metric(summary,"СРЕДНИЙ OVR","%.1f"% (overall_total/maxi(1,overall_count)),GREEN,22)
 	_metric(summary,"ОСНОВА","%d / %d"%[starter_count,valid_deals.size()],GOLD,22)
 	_metric(summary,"ФОТ / ДЕНЬ",_money(payroll),GOLD,22)
+	_metric(summary,"ИСТЕКАЮТ ЗА 14 ДН.",str(expiring_contracts),RED if expiring_contracts>0 or expired_contracts>0 else GREEN,20)
+	if expired_contracts>0 or expiring_contracts>0:
+		var warning:=_surface(card,RED if expired_contracts>0 else GOLD,7)
+		var warning_text:="%d контракт(ов) уже истекли"%expired_contracts
+		if expiring_contracts>0: warning_text+=" · %d истекают в ближайшие 14 дней"%expiring_contracts
+		_text(warning,warning_text+" — проверь продление или замену игроков.",12,RED if expired_contracts>0 else GOLD,true,true)
 	var controls:=Design.row(card,Design.width(ui)>=850.0,6)
 	var search:=LineEdit.new()
 	search.name="MarketRosterSearch"
