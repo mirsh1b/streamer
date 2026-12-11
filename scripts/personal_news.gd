@@ -12,7 +12,7 @@ const GREEN := Color("#98dd91")
 
 const Data = preload("res://scripts/personal_news_data.gd")
 const Design = preload("res://scripts/cyber_design.gd")
-const PAGE_SIZE := 8
+const PAGE_SIZE := 10
 
 static func _dict(value: Variant) -> Dictionary:
 	return Data._dict(value)
@@ -37,7 +37,10 @@ static func _title(ui, row: Dictionary) -> String:
 			if int(m["kills"]) >= 30: return _t(ui,"%d убийств в матче FACEIT","%d kills in a FACEIT match")%int(m["kills"])
 			if int(m["number"]) == 1: return _t(ui,"Первый матч FACEIT","First FACEIT match")
 			return _t(ui,"Победа на FACEIT","FACEIT victory") if bool(m.get("won",false)) else _t(ui,"Матч FACEIT завершён","FACEIT match completed")
-		"NPC_POST": return _t(ui,"%s · Личная запись","%s · Personal post")%str(row["person"])
+		"NPC_POST","STREAM_POST": return _t(ui,"%s · Личная запись","%s · Personal post")%str(row["person"])
+		"PRO_RECORD": return _t(ui,"%s · %.2f рейтинга","%s · %.2f rating")%[row["person"],float(m["rating"])]
+		"DM_RECORD": return _t(ui,"%s · победитель сезона DM","%s · DM season winner")%str(row["person"]) if m.get("kind")=="SEASON" else _t(ui,"%s · лидер по фрагам DM","%s · DM career kills leader")%str(row["person"])
+		"AIM_RECORD": return "%s  %d:%d  %s"%[row["person"],int(m["score"]),int(m["against"]),m["opponent"]]
 		"NPC_MATCH": return _t(ui,"%s набил %d убийств на FACEIT","%s dropped %d kills on FACEIT")%[row["person"],int(m["kills"])]
 		"CS_UPDATE": return "CS2 · "+CSUpdates.version(int(m["serial"]))+" — "+CSUpdates.title(ui,str(m["kind"]))
 		"DM": return _t(ui,"Встречи на DM: %s","DM encounters: %s")%str(row["person"])
@@ -66,7 +69,10 @@ static func _detail(ui, row: Dictionary) -> String:
 	var m: Dictionary = row["data"]
 	match row["source"]:
 		"MATCH": return "%s · %s  |  %d/%d/%d  |  %+.0f ELO"%[m.get("map",""),m.get("score",""),int(m["kills"]),int(m.get("deaths",0)),int(m.get("assists",0)),float(m["delta"])]
-		"NPC_POST": return str(m.get("text","")) if ui.ui_language=="ru" else str(m.get("text_en",m.get("text","")))
+		"NPC_POST","STREAM_POST": return str(m.get("text","")) if ui.ui_language=="ru" else str(m.get("text_en",m.get("text","")))
+		"PRO_RECORD": return "%s · %s · %s · %d/%d/%d"%[m.get("name",""),m.get("map",""),m.get("score",""),int(m["kills"]),int(m.get("deaths",0)),int(m.get("assists",0))]
+		"DM_RECORD": return _t(ui,"%d фрагов · %d смертей · %d мин","%d kills · %d deaths · %d min")%[int(m["kills"]),int(m["deaths"]),int(m["minutes"])]
+		"AIM_RECORD": return "%s · %s · %s"%[m.get("mode",""),m.get("map",""),m.get("kind","")]
 		"NPC_MATCH": return "%s · %s  |  %d/%d/%d"%[m.get("map",""),m.get("score",""),int(m.get("kills",0)),int(m.get("deaths",0)),int(m.get("assists",0))]
 		"CS_UPDATE":
 			var parts := PackedStringArray()
@@ -95,6 +101,13 @@ static func _detail(ui, row: Dictionary) -> String:
 
 static func _category(ui, key: String) -> String:
 	match key:
+		"FRONT": return _t(ui,"ГЛАВНОЕ","TOP STORIES")
+		"STREAMERS": return _t(ui,"СТРИМЕРЫ","STREAMERS")
+		"FACEIT_RECORDS": return _t(ui,"FACEIT · РЕКОРДЫ","FACEIT · RECORDS")
+		"PRO_RECORDS": return _t(ui,"ПРО-СЦЕНА","PRO SCENE")
+		"DM_RECORDS": return _t(ui,"DM · РЕКОРДЫ","DM · RECORDS")
+		"AIM_NEWS": return "AIM HUB"
+		"TRANSFERS": return _t(ui,"ТРАНСФЕРЫ","TRANSFERS")
 		"PERSONAL": return _t(ui,"МОЯ КАРЬЕРА","MY CAREER")
 		"CONTACTS": return _t(ui,"ЗНАКОМЫЕ","CONTACTS")
 		"SCENE": return _t(ui,"МИР CS2","CS2 WORLD")
@@ -105,7 +118,7 @@ static func _category(ui, key: String) -> String:
 	return _t(ui,"ВСЕ","ALL")
 
 static func _matches_query(row: Dictionary,ui,query: String) -> bool:
-	var haystack := (_title(ui,row)+" "+_detail(ui,row)+" "+str(row.get("person",""))+" "+_category(ui,str(row["category"]))).to_lower()
+	var haystack := (_title(ui,row)+" "+_detail(ui,row)+" "+str(row.get("person",""))+" "+_category(ui,Data.topic(row))+" "+_category(ui,str(row["category"]))).to_lower()
 	for term in query.to_lower().split(" ",false):
 		if not haystack.contains(term): return false
 	return true
@@ -134,7 +147,7 @@ static func _event_action(ui,row: Dictionary) -> String:
 		"MUSEUM": return _t(ui,"Достижение →","Achievement →")
 		"TRANSFER": return _t(ui,"Смотреть сделку →","View transfer →")
 		"DM": return _t(ui,"История встреч →","View encounters →")
-		"NPC_POST": return _t(ui,"Читать запись →","Read post →")
+		"NPC_POST","STREAM_POST": return _t(ui,"Читать запись →","Read post →")
 		"MAIL": return _t(ui,"Смотреть событие →","View event →")
 	return _t(ui,"Смотреть событие →","View event →")
 
@@ -253,7 +266,10 @@ static func _read_story(ui,row: Dictionary) -> void:
 		if not rows.is_empty(): _event_table(content,[_t(ui,"Игрок","Player"),"RTG"],rows,350)
 	elif source=="TRANSFER" and m.has("fee"):
 		_event_line(ui,content,_t(ui,"Сумма трансфера: $%d","Transfer fee: $%d")%int(m["fee"]))
-	_event_line(ui,content,_t(ui,"Источник: сохранённое событие игрового мира.","Source: recorded simulation event."),12)
+	if source=="STREAM_POST":
+		_event_line(ui,content,_t(ui,"Игровой текст по результату NPC, не реальная цитата.","Simulated text based on the NPC result, not a real-world quote."),12)
+	else:
+		_event_line(ui,content,_t(ui,"Источник: сохранённое событие игрового мира.","Source: recorded simulation event."),12)
 	var actions := HFlowContainer.new()
 	content.add_child(actions)
 	if Data.can_review_match(ui.career,row):
@@ -283,7 +299,13 @@ static func _save_story(ui,row: Dictionary) -> void:
 	ui._show_page("NEWS")
 
 static func _news_color(row: Dictionary) -> Color:
-	match str(row["category"]):
+	match Data.topic(row):
+		"STREAMERS": return Color("#c49bff")
+		"FACEIT_RECORDS": return Color("#ff954c")
+		"PRO_RECORDS": return Color("#6ed9e7")
+		"DM_RECORDS": return Color("#f28a8f")
+		"AIM_NEWS": return Color("#b5e477")
+		"TRANSFERS": return Color("#e5c27b")
 		"PERSONAL": return Color("#c0f36b")
 		"CONTACTS": return Color("#83c8ff")
 		"UPDATES": return Color("#ba9bea")
@@ -326,9 +348,20 @@ static func _preview_metrics(ui,parent: Control,row: Dictionary) -> void:
 		"DM":
 			for pair in [["days",_t(ui,"Дни","Days")],["wins",_t(ui,"Победы","Wins")],["losses",_t(ui,"Поражения","Losses")]]:
 				if data.has(pair[0]): entries.append([pair[1],str(int(data[pair[0]]))])
-		"NPC_POST":
-			entries.append(["OVR","%.1f"%float(data.get("ovr",0.0))])
-			entries.append(["ELO",str(int(data.get("elo",0)))])
+		"NPC_POST","STREAM_POST":
+			if data.has("ovr"): entries.append(["OVR","%.1f"%float(data["ovr"])])
+			if data.has("elo"): entries.append(["ELO",str(int(data["elo"]))])
+			if data.has("kills"): entries.append(["K",str(int(data["kills"]))])
+		"PRO_RECORD":
+			entries.append(["RTG","%.2f"%float(data["rating"])])
+			for pair in [["kills","K"],["deaths","D"],["assists","A"]]:
+				if data.has(pair[0]): entries.append([pair[1],str(int(data[pair[0]]))])
+		"DM_RECORD":
+			for pair in [["kills","K"],["deaths","D"],["minutes",_t(ui,"Мин","Min")],["points",_t(ui,"Очки","Points")]]:
+				if data.has(pair[0]): entries.append([pair[1],str(int(data[pair[0]]))])
+		"AIM_RECORD":
+			entries.append([_t(ui,"Счёт","Score"),"%d:%d"%[int(data["score"]),int(data["against"])]])
+			entries.append([_t(ui,"Режим","Mode"),str(data["mode"])])
 		"CS_UPDATE": entries.append([_t(ui,"Изменений","Changes"),str(int(data.get("changes_count",0)))])
 		"YEAR": entries.append([_t(ui,"Место","Rank"),"#%d"%int(data.get("rank",0))])
 		"CUP":
@@ -365,12 +398,12 @@ static func _preview(ui, parent: Control, row: Dictionary) -> void:
 	var tint := _news_color(row)
 	var frame := box.get_parent().get_parent() as PanelContainer
 	frame.add_theme_stylebox_override("panel",Design.panel(tint,true))
-	var kicker: Label = ui._label(_category(ui,row["category"])+"  ·  "+_stamp(ui,row),12,tint,true)
+	var kicker: Label = ui._label(_category(ui,Data.topic(row))+"  ·  "+_stamp(ui,row),12,tint,true)
 	box.add_child(kicker)
 	var cover := HBoxContainer.new()
 	cover.add_theme_constant_override("separation",10)
 	box.add_child(cover)
-	cover.add_child(_thumb(ui,row,Vector2(92,88)))
+	cover.add_child(_thumb(ui,row,Vector2(112,108)))
 	var headline := VBoxContainer.new()
 	headline.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cover.add_child(headline)
@@ -415,6 +448,7 @@ static func _preview(ui, parent: Control, row: Dictionary) -> void:
 	if row["category"]=="PERSONAL": why = _t(ui,"Событие связано с твоей карьерой.","This event concerns your career.")
 	elif row["category"]=="CONTACTS": why = _t(ui,"Есть история знакомства: дружба, матч или повторные встречи.","There is a recorded connection: friendship, a match or repeated encounters.")
 	elif row["category"]=="UPDATES": why = _t(ui,"Обновление баланса в симуляции, не реальный патч Valve.","A balance update in the simulation, not a real Valve patch.")
+	if row["source"]=="STREAM_POST": why = _t(ui,"Игровой дневник: текст создан по реальному результату NPC внутри симуляции, не цитата человека.","Simulated diary based on the NPC match result, not a real-world quote.")
 	var why_label: Label = ui._label(why,12,Design.MUTED,false)
 	why_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(why_label)
@@ -431,7 +465,7 @@ static func _feed_row(ui,parent: Control,preview: Control,row: Dictionary,group:
 	button.toggle_mode = true
 	button.button_group = group
 	button.set_pressed_no_signal(selected)
-	button.custom_minimum_size.y = 68
+	button.custom_minimum_size.y = 76
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	button.tooltip_text = _title(ui,row)+"\n"+_detail(ui,row)
@@ -459,13 +493,13 @@ static func _feed_row(ui,parent: Control,preview: Control,row: Dictionary,group:
 	var line := HBoxContainer.new()
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pad.add_child(line)
-	line.add_child(_thumb(ui,row,Vector2(42,44)))
+	line.add_child(_thumb(ui,row,Vector2(50,52)))
 	var copy := VBoxContainer.new()
 	copy.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	copy.add_theme_constant_override("separation",2)
 	line.add_child(copy)
-	var kicker: Label = ui._label(("● " if not Data.read(ui.career,str(row["key"])) else "")+_category(ui,row["category"])+( "  ★" if Data.saved(ui.career,str(row["key"])) else ""),11,tint,true)
+	var kicker: Label = ui._label(("● " if not Data.read(ui.career,str(row["key"])) else "")+_category(ui,Data.topic(row))+"  ·  "+_stamp(ui,row)+( "  ★" if Data.saved(ui.career,str(row["key"])) else ""),11,tint,true)
 	var headline: Label = ui._label(_title(ui,row),14,ui.TEXT,true)
 	var summary: Label = ui._label(_detail(ui,row),11,Design.MUTED,false)
 	for label in [kicker,headline,summary]:
@@ -491,19 +525,29 @@ static func build(ui,parent: Control) -> void:
 	heading.add_child(ui._label("NEXT ROUND  /  NEWSROOM",11,Design.CYAN,true))
 	heading.add_child(ui._label(_t(ui,"Новостная лента","Newsroom"),27,ui.TEXT,true))
 	header.add_child(ui._label(_t(ui,"День %d  ·  %d ELO","Day %d  ·  %d ELO")%[int(ui.career.get("day",1)),int(account.get("elo",650))],15,Design.MUTED,true))
-	var filter := str(ui.get_meta("news_filter","ALL"))
-	if not filter in ["ALL","PERSONAL","CONTACTS","SCENE","UPDATES","SAVED","UNREAD","ARCHIVE"]: filter = "ALL"
-	var bar := HFlowContainer.new()
-	bar.add_theme_constant_override("h_separation",6)
-	root.add_child(bar)
-	for key in ["ALL","PERSONAL","CONTACTS","SCENE","UPDATES","UNREAD","SAVED","ARCHIVE"]:
-		var button: Button = ui._button(_category(ui,key),func():
-			ui.set_meta("news_filter",key)
-			ui.set_meta("news_page",0)
-			ui.set_meta("news_selected","")
-			ui._show_page("NEWS"),filter==key)
-		button.name = "NewsFilter_"+key
-		bar.add_child(button)
+	var filter := str(ui.get_meta("news_filter","FRONT"))
+	if not filter in Data.TOPICS+["ALL","PERSONAL","CONTACTS","SCENE","UPDATES","SAVED","UNREAD","ARCHIVE"]: filter = "FRONT"
+	var navigation: VBoxContainer = ui._card(root,"","",0)
+	for keys in [["FRONT","STREAMERS","FACEIT_RECORDS","PRO_RECORDS","DM_RECORDS","AIM_NEWS","TRANSFERS","UPDATES"],["PERSONAL","CONTACTS","SCENE","ALL","UNREAD","SAVED","ARCHIVE"]]:
+		var bar := HFlowContainer.new()
+		bar.add_theme_constant_override("h_separation",6)
+		navigation.add_child(bar)
+		for key in keys:
+			var button: Button = ui._button(_category(ui,key),func():
+				ui.set_meta("news_filter",key)
+				ui.set_meta("news_page",0)
+				ui.set_meta("news_selected","")
+				ui._show_page("NEWS"),filter==key)
+			button.name = "NewsFilter_"+key
+			button.custom_minimum_size.y=34
+			bar.add_child(button)
+	var subtitles := {"FRONT":_t(ui,"Главные события карьеры и мира CS2. Без потока рядовых результатов.","Important career and CS2 stories without routine results."),"STREAMERS":_t(ui,"Личные записи EvilArthas и игровые дневники стримеров.","EvilArthas posts and simulated streamer match diaries."),"FACEIT_RECORDS":_t(ui,"Выдающиеся результаты завершённых матчей · от 35 фрагов.","Standout completed matches · 35+ kills."),"PRO_RECORDS":_t(ui,"Официальные карты, чемпионаты и рейтинги.","Official maps, championships and rankings."),"DM_RECORDS":_t(ui,"Итоги сезонов и лидеры накопленной статистики.","Season results and cumulative career leaders."),"AIM_NEWS":_t(ui,"Завершённые дуэли с крупной победой · 13:0–13:4.","Completed dominant duels · 13:0–13:4.")}
+	var section: Label = ui._label(_category(ui,filter),19,ui.TEXT,true)
+	root.add_child(section)
+	if subtitles.has(filter):
+		var sub: Label = ui._label(str(subtitles[filter]),13,Design.MUTED,false)
+		sub.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		root.add_child(sub)
 	var query := str(ui.get_meta("news_query",""))
 	var tools := HFlowContainer.new()
 	root.add_child(tools)
@@ -567,7 +611,8 @@ static func build(ui,parent: Control) -> void:
 	var feed: VBoxContainer = ui._card(left,_t(ui,"СОБЫТИЯ","STORIES"),"",0)
 	var scroll := ScrollContainer.new()
 	scroll.name = "PersonalNewsList"
-	scroll.custom_minimum_size.y = minf(335.0,maxf(100.0,visible.size()*76.0+25.0)) if wide else 200.0
+	var available_height := clampf(ui.get_viewport_rect().size.y-340.0,240.0,720.0)
+	scroll.custom_minimum_size.y = minf(available_height,maxf(110.0,visible.size()*82.0+35.0)) if wide else minf(420.0,maxf(160.0,visible.size()*82.0+35.0))
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	feed.add_child(scroll)
 	var body := VBoxContainer.new()

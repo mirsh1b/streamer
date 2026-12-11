@@ -6,7 +6,7 @@ const LIMIT := 60
 const ARCHIVE_LIMIT := 180
 const SAVED_LIMIT := 50
 const READ_LIMIT := 400
-const SOURCE_FIELDS := {"MATCH":["number","kills","elo","delta"],"MAIL":["id","subject"],"NPC_MATCH":["kills"],"NPC_POST":["serial","text","text_en","kind"],"DM":["wins","losses"],"TRANSFER":["kind"],"WORLD":["text"],"MUSEUM":["kind"],"RIVAL":["remark"],"CUP":["name","champion"],"YEAR":["year","rank","name"],"CS_UPDATE":["serial","kind","changes_count"]}
+const SOURCE_FIELDS := {"MATCH":["number","kills","elo","delta"],"MAIL":["id","subject"],"NPC_MATCH":["kills"],"NPC_POST":["serial","text","text_en","kind"],"STREAM_POST":["text","text_en","kind"],"PRO_RECORD":["kills","rating","map"],"DM_RECORD":["kills","deaths","minutes"],"AIM_RECORD":["score","against","mode","opponent"],"DM":["wins","losses"],"TRANSFER":["kind"],"WORLD":["text"],"MUSEUM":["kind"],"RIVAL":["remark"],"CUP":["name","champion"],"YEAR":["year","rank","name"],"CS_UPDATE":["serial","kind","changes_count"]}
 
 static func _dict(value: Variant) -> Dictionary:
 	return value if value is Dictionary else {}
@@ -33,7 +33,8 @@ static func _current_category(row: Dictionary, social: Dictionary) -> String:
 	var category := str(row.get("category","SCENE"))
 	var id := str(row.get("id",""))
 	if source=="DM": return "CONTACTS" if _known(social,id) else "PERSONAL"
-	if source in ["NPC_MATCH","NPC_POST"] or (category!="PERSONAL" and source in ["TRANSFER","WORLD","CUP","YEAR"]):
+	if source in ["PRO_RECORD","DM_RECORD","AIM_RECORD"] and category=="PERSONAL": return category
+	if source in ["NPC_MATCH","NPC_POST","STREAM_POST","PRO_RECORD","DM_RECORD","AIM_RECORD"] or (category!="PERSONAL" and source in ["TRANSFER","WORLD","CUP","YEAR"]):
 		return "CONTACTS" if _known(social,id) else "SCENE"
 	return category
 
@@ -43,7 +44,27 @@ static func _add(rows: Array, seen: Dictionary, entry: Dictionary) -> void:
 		seen[key] = true
 		rows.append(entry)
 
-static func live_rows(c: Dictionary,include_updates: bool = true) -> Array:
+# Editorial topics are independent of relationship categories and old saves.
+const TOPICS := ["FRONT","STREAMERS","FACEIT_RECORDS","PRO_RECORDS","DM_RECORDS","AIM_NEWS","TRANSFERS"]
+
+static func topic(row: Dictionary) -> String:
+	match str(row.get("source","")):
+		"NPC_POST","STREAM_POST": return "STREAMERS"
+		"NPC_MATCH","MATCH": return "FACEIT_RECORDS"
+		"PRO_RECORD","CUP","YEAR": return "PRO_RECORDS"
+		"DM","DM_RECORD": return "DM_RECORDS"
+		"AIM_RECORD": return "AIM_NEWS"
+		"TRANSFER": return "TRANSFERS"
+		"CS_UPDATE": return "UPDATES"
+	return str(row.get("category","SCENE"))
+
+static func _front(row: Dictionary) -> bool:
+	match str(row.get("source","")):
+		"NPC_MATCH","PRO_RECORD","DM_RECORD","AIM_RECORD","STREAM_POST","WORLD","DM": return false
+		"MATCH": return int(row.get("priority",0))>=3
+		_: return int(row.get("priority",0))>=2
+
+static func live_rows(c: Dictionary,include_updates: bool = true,edition: String = "") -> Array:
 	var rows: Array = []
 	var seen := {}
 	var account := primary(c)
@@ -143,6 +164,8 @@ static func live_rows(c: Dictionary,include_updates: bool = true) -> Array:
 		var group := "PERSONAL" if id == "you" else ("CONTACTS" if _known(social,id) else "SCENE")
 		_add(rows,seen,{"key":"world:%d:%s:%s"%[day,id,line],"source":"WORLD","category":group,"day":day,"order":0,"priority":1,"id":id,"person":people.get(id,id),"profile":people.has(id) and id!="you","data":m})
 	_extra(c,social,people,rows,seen,current_day)
+	if edition in ["STREAMERS","PRO_RECORDS","DM_RECORDS","AIM_NEWS","UNREAD"]:
+		_topic_rows(c,people,rows,seen,current_day,edition)
 	# Releases are derived from the exact game-meta timeline, not news RNG.
 	if include_updates:
 		for release in CSMeta.timeline(current_day):
@@ -151,6 +174,88 @@ static func live_rows(c: Dictionary,include_updates: bool = true) -> Array:
 			data["changes_count"] = release["changes"].size()
 			_add(rows,seen,{"key":"cs-update:%d"%serial,"source":"CS_UPDATE","category":"UPDATES","day":int(release["day"]),"order":serial,"priority":4 if release["kind"]=="MAJOR" else 2,"data":data})
 	return rows
+
+# Read existing settled records only. No RNG, ledger writes or simulated matches.
+static func _topic_rows(c: Dictionary,people: Dictionary,rows: Array,seen: Dictionary,today: int,edition: String) -> void:
+	var all_topics := edition=="UNREAD"
+	if edition=="STREAMERS" or all_topics:
+		for raw in _array(c.get("faceit_players")):
+			var p := _dict(raw)
+			var id := str(p.get("id",""))
+			if id.is_empty() or id==Special.ID or not (bool(p.get("streamer_pack",false)) or p.get("npc_category","")=="STREAMER"): continue
+			var history := _array(p.get("history"))
+			var posted := {}
+			for i in range(history.size()-1,maxi(-1,history.size()-15),-1):
+				var m := _dict(history[i])
+				var day := int(m.get("day",0))
+				if day<maxi(1,today-6) or day>today or posted.has(day) or not m.has("kills"): continue
+				# One simulated match recap per author per three-day cadence, stable on refresh.
+				if posmod(day+int(id.hash()),3)!=0: continue
+				posted[day]=true
+				var k := int(m.get("kills",0))
+				var map_name := str(m.get("map","CS2"))
+				var score := str(m.get("score",""))
+				var variant := posmod(day+id.hash(),5)
+				var good := k>=25
+				var ru_lines := ["Неплохой заход.","Сегодня руки слушаются.","Есть что пересмотреть в записи.","Наконец-то нашёл свой темп.","Надо держать такую форму."] if good else ["Есть над чем работать.","Следующую надо сыграть собраннее.","Не мой лучший день.","Пора разобрать ошибки.","Стабильности пока не хватает."]
+				var en_lines := ["Not a bad run.","Shots are landing today.","Worth watching the demo.","Finally found my rhythm.","Need to keep this form."] if good else ["Still work to do.","Need more focus next time.","Not my best day.","Time to review mistakes.","Consistency is still missing."]
+				var ru := "%s · %d фрагов. %s"%[map_name,k,ru_lines[variant]]
+				var en := "%s · %d kills. %s"%[map_name,k,en_lines[variant]]
+				_add(rows,seen,{"key":"stream:%s:%d"%[id,day],"source":"STREAM_POST","category":"SCENE","day":day,"order":0,"priority":2,"id":id,"person":people.get(id,id),"profile":true,"data":{"kind":"MATCH_RECAP","text":ru,"text_en":en,"map":map_name,"score":score,"kills":k}})
+	if edition=="PRO_RECORDS" or all_topics:
+		var maps := _array(_dict(c.get("pro_stats")).get("maps"))
+		for i in range(maps.size()-1,-1,-1):
+			var m := _dict(maps[i])
+			var day := int(m.get("day",0))
+			if day<maxi(1,today-14) or day>today or not m.has("id"): continue
+			var best: Array = []
+			for p in _array(m.get("rows")):
+				if not p is Array or p.size()<11: continue
+				if best.is_empty() or float(p[9])>float(best[9]): best=p
+			if best.is_empty() or (int(best[3])<30 and float(best[9])<1.6): continue
+			var id := str(best[0])
+			_add(rows,seen,{"key":"pro-record:%d"%int(m["id"]),"source":"PRO_RECORD","category":"PERSONAL" if id=="you" else "SCENE","day":day,"order":int(m["id"]),"priority":3,"id":id,"person":str(best[1]),"profile":id!="you" and people.has(id),"data":{"kills":int(best[3]),"deaths":int(best[4]),"assists":int(best[5]),"rating":float(best[9]),"map":str(m.get("map","")),"score":"%d:%d"%[int(m.get("score_a",0)),int(m.get("score_b",0))],"name":str(m.get("event","")),"team":str(m.get("a","") if int(best[2])==0 else m.get("b",""))}})
+	if edition=="DM_RECORDS" or all_topics:
+		var dm := _dict(c.get("cybershoke"))
+		var seasons := _dict(_dict(dm.get("season_awards")).get("archive"))
+		for month in seasons:
+			var season := _dict(seasons[month])
+			var leaders := _array(season.get("rows"))
+			if leaders.is_empty(): continue
+			var p := _dict(leaders[0])
+			var totals := _array(p.get("total"))
+			var day := int(season.get("closed_day",0))
+			var id := str(p.get("id",""))
+			if totals.size()<4 or id.is_empty() or day<1 or day>today: continue
+			_add(rows,seen,{"key":"dm-season:%s"%str(month),"source":"DM_RECORD","category":"PERSONAL" if id=="you" else "SCENE","day":day,"order":int(month),"priority":4,"id":id,"person":str(p.get("name",id)),"profile":id!="you" and people.has(id),"data":{"kind":"SEASON","kills":int(totals[1]),"deaths":int(totals[2]),"minutes":int(totals[0]),"points":int(p.get("points",0))}})
+		# Current career leaders are cumulative totals, never claimed as a single-session record.
+		var profiles := _dict(dm.get("career_profiles"))
+		var leaders: Array = []
+		for id in profiles:
+			var p := _dict(profiles[id])
+			var totals := _array(p.get("total"))
+			var day := int(p.get("last_day",0))
+			if totals.size()<4 or int(totals[0])<60 or int(totals[1])<100 or day<1 or day>today: continue
+			leaders.append({"id":str(id),"person":str(p.get("name",id)),"day":day,"kills":int(totals[1]),"deaths":int(totals[2]),"minutes":int(totals[0])})
+		leaders.sort_custom(func(a,b): return int(a["kills"])>int(b["kills"]) if int(a["kills"])!=int(b["kills"]) else str(a["id"])<str(b["id"]))
+		for p in leaders.slice(0,5):
+			var id := str(p["id"])
+			_add(rows,seen,{"key":"dm-total:%s:%d"%[id,int(p["day"])],"source":"DM_RECORD","category":"PERSONAL" if id=="you" else "SCENE","day":int(p["day"]),"order":0,"priority":2,"id":id,"person":p["person"],"profile":id!="you" and people.has(id),"data":{"kind":"CAREER","kills":p["kills"],"deaths":p["deaths"],"minutes":p["minutes"]}})
+	if edition=="AIM_NEWS" or all_topics:
+		var aim := _dict(c.get("aim_hub"))
+		for raw in _array(aim.get("npc_history"))+_array(aim.get("history")).slice(0,60):
+			var m := _dict(raw)
+			var day := int(m.get("day",0))
+			var a := str(m.get("a",""))
+			var b := str(m.get("b",""))
+			var sa := int(m.get("our_score",-1))
+			var sb := int(m.get("enemy_score",-1))
+			if day<maxi(1,today-7) or day>today or a.is_empty() or b.is_empty() or maxi(sa,sb)!=13 or mini(sa,sb)<0 or mini(sa,sb)>4: continue
+			var id := a if sa>sb else b
+			var opponent := b if sa>sb else a
+			var mode := str(m.get("mode",""))
+			var key := "aim-record:%d:%s:%s:%s:%d:%d:%d"%[day,a,b,mode,sa,sb,int(m.get("minute",-1))]
+			_add(rows,seen,{"key":key,"source":"AIM_RECORD","category":"PERSONAL" if "you" in [a,b] else "SCENE","day":day,"order":int(m.get("minute",0)),"priority":3,"id":id,"person":people.get(id,str(m.get("a_name",id)) if sa>sb else str(m.get("name",id))),"profile":id!="you" and people.has(id),"data":{"score":maxi(sa,sb),"against":mini(sa,sb),"mode":mode,"opponent":people.get(opponent,str(m.get("name",opponent)) if sa>sb else str(m.get("a_name",opponent))),"map":str(m.get("map","")),"kind":"CASH" if int(m.get("money_stake",0))>0 else ("RANKED" if bool(m.get("ranked",false)) else "FRIENDLY")}})
 
 static func _extra(c: Dictionary,social: Dictionary,people: Dictionary,rows: Array,seen: Dictionary,today: int) -> void:
 	# Museum milestones are immutable, including explicitly undated legacy awards.
@@ -232,7 +337,7 @@ static func _valid(row: Dictionary,today: int) -> bool:
 	if not SOURCE_FIELDS.has(source) or (source=="CS_UPDATE")!=(row["category"]=="UPDATES"): return false
 	for key in SOURCE_FIELDS[source]:
 		if not row["data"].has(key): return false
-	if source in ["NPC_MATCH","NPC_POST","DM","TRANSFER","RIVAL"] and not row.get("person") is String: return false
+	if source in ["NPC_MATCH","NPC_POST","STREAM_POST","PRO_RECORD","DM_RECORD","AIM_RECORD","DM","TRANSFER","RIVAL"] and not row.get("person") is String: return false
 	if source=="MATCH" and not row.has("milestone"): return false
 	return true
 
@@ -242,7 +347,7 @@ static func _snapshot(row: Dictionary) -> Dictionary:
 	for key in ["key","source","category","day","order","priority","id","person","profile","milestone"]:
 		if row.has(key): item[key] = row[key]
 	var data := {}
-	for key in ["number","map","score","elo","delta","kills","deaths","assists","won","id","kind","subject","sender","detail","from","to","text","text_en","ovr","wins","losses","days","remark","known","name","champion","runner_up","mvp","rating","personal_win","tier","year","rank","status","expires","rounds","headshots","damage","adr","role","fee","edition","start","elo_delta","opponent","seed","engine_version","team","day","serial","changes_count"]:
+	for key in ["number","map","score","elo","delta","kills","deaths","assists","won","id","kind","subject","sender","detail","from","to","text","text_en","ovr","wins","losses","days","remark","known","name","champion","runner_up","mvp","rating","personal_win","tier","year","rank","status","expires","rounds","headshots","damage","adr","role","fee","edition","start","elo_delta","opponent","seed","engine_version","team","day","serial","changes_count","minutes","points","against","mode"]:
 		var value: Variant = row["data"].get(key)
 		if value is String: data[key] = value.left(1000)
 		elif value is int or value is float or value is bool: data[key] = value
@@ -333,7 +438,7 @@ static func collect(c: Dictionary,category: String = "ALL",predicate: Callable =
 		var row := _dict(value)
 		if _valid(row,today): merged[row["key"]] = row
 	var live_mail := {}
-	for row in live_rows(c,category in ["ALL","UNREAD","SAVED","UPDATES"]):
+	for row in live_rows(c,category in ["ALL","FRONT","UNREAD","SAVED","UPDATES"],("FRONT" if category=="ALL" else category)):
 		if not _valid(row,today): continue
 		if category!="SAVED" or not bookmarks.has(row["key"]) or row["source"]=="MAIL": merged[row["key"]] = row
 		if row["source"]=="MAIL": live_mail[row["key"]] = true
@@ -346,7 +451,7 @@ static func collect(c: Dictionary,category: String = "ALL",predicate: Callable =
 	for id in _dict(_dict(c.get("npc_generations")).get("retired")): profiles[str(id)] = true
 	for value in merged.values():
 		var row: Dictionary = value
-		if row["source"] in ["RIVAL","NPC_POST"] and (row.get("id","") in _array(social.get("blocked")) or row.get("id","") in _array(social.get("muted"))): continue
+		if row["source"] in ["RIVAL","NPC_POST","STREAM_POST"] and (row.get("id","") in _array(social.get("blocked")) or row.get("id","") in _array(social.get("muted"))): continue
 		if row["source"]=="MAIL" and not live_mail.has(row["key"]) and category!="SAVED": continue
 		if category=="SAVED" and not bookmarks.has(row["key"]): continue
 		if category=="ARCHIVE" and not _dict(s.get("archive")).has(row["key"]): continue
@@ -354,6 +459,9 @@ static func collect(c: Dictionary,category: String = "ALL",predicate: Callable =
 		row = row.duplicate(false)
 		row["category"] = _current_category(row,social)
 		if category in buckets and row["category"]!=category: continue
+		if category=="FRONT" and not _front(row): continue
+		if category in TOPICS and category!="FRONT" and topic(row)!=category: continue
+		if category=="FACEIT_RECORDS" and int(row["data"].get("kills",0))<35: continue
 		if bool(row.get("profile",false)) and not profiles.has(str(row.get("id",""))): row["profile"] = false
 		if row["source"]=="MAIL" and not live_mail.has(row["key"]): row["mail_missing"] = true
 		if predicate.is_valid() and not bool(predicate.call(row)): continue
@@ -366,7 +474,7 @@ static func collect(c: Dictionary,category: String = "ALL",predicate: Callable =
 		return selected
 	if category not in ["ALL","UNREAD"]:
 		selected.sort_custom(_sort)
-		return selected.slice(0,ARCHIVE_LIMIT if category=="ARCHIVE" else LIMIT)
+		return selected.slice(0,24 if category=="FRONT" else (ARCHIVE_LIMIT if category=="ARCHIVE" else LIMIT))
 	for group in buckets.values(): group.sort_custom(_sort)
 	var out: Array = []
 	while out.size()<LIMIT:
