@@ -41,6 +41,111 @@ const Endings := ["Дальше — больше|Всё впереди|До сл
 const FULL_VARIANTS := 4096
 const FULL_CORPUS := 524288
 const HISTORY_LIMIT := 8
+# Context-specific authored tone, separate from gameplay personality traits.
+const EVENT_VOICE := {
+	"WIN": {
+	 "CALM": [
+	  "Приятно, что всё получилось",
+	  "Nice that it worked out"
+	 ],
+	 "COMPETITIVE": [
+	  "Результат есть, теперь держать планку",
+	  "Result secured, now maintain the standard"
+	 ],
+	 "WARM": [
+	  "Спасибо ребятам и всем, кто болел",
+	  "Thanks to the guys and everyone who cheered"
+	 ],
+	 "RESERVED": [
+	  "Хороший результат. Дальше работа",
+	  "Good result. Back to work"
+	 ],
+	 "ANALYTICAL": [
+	  "Хочу понять, что именно сработало",
+	  "Want to understand exactly what worked"
+	 ],
+	 "IMPULSIVE": [
+	  "Кайф, наконец можно выдохнуть",
+	  "Feels great, finally time to breathe"
+	 ],
+	 "LOYAL": [
+	  "Рад за всю команду",
+	  "Happy for the whole team"
+	 ],
+	 "AMBITIOUS": [
+	  "Следующая цель уже впереди",
+	  "Next goal already ahead"
+	 ]
+	},
+	"LOSS": {
+	 "CALM": [
+	  "Неудача не должна менять весь подход",
+	  "A setback shouldn't change the whole approach"
+	 ],
+	 "COMPETITIVE": [
+	  "Такой результат меня не устраивает",
+	  "That result isn't good enough for me"
+	 ],
+	 "WARM": [
+	  "Спасибо, что поддерживаете даже после неудач",
+	  "Thanks for sticking with us after setbacks"
+	 ],
+	 "RESERVED": [
+	  "Не получилось. Готовлюсь дальше",
+	  "Didn't work out. Preparing for what's next"
+	 ],
+	 "ANALYTICAL": [
+	  "Нужно понять причины, а не только смотреть на счёт",
+	  "Need to understand the causes, not just the score"
+	 ],
+	 "IMPULSIVE": [
+	  "Блин, обидно. Пора собраться",
+	  "Damn, that hurts. Time to focus"
+	 ],
+	 "LOYAL": [
+	  "Не хочу искать виноватых среди своих",
+	  "Don't want to blame my teammates"
+	 ],
+	 "AMBITIOUS": [
+	  "Буду добиваться большего на следующем турнире",
+	  "Want more from the next tournament"
+	 ]
+	},
+	"FACEIT_DOWN": {
+	 "CALM": [
+	  "Спокойнее, одна неделя не вся карьера",
+	  "Stay calm, one week isn't the whole career"
+	 ],
+	 "COMPETITIVE": [
+	  "Такой баланс побед меня не устраивает",
+	  "That win balance isn't good enough"
+	 ],
+	 "WARM": [
+	  "Всем хороших игр, даже когда результат не радует",
+	  "Good games everyone, even when results disappoint"
+	 ],
+	 "RESERVED": [
+	  "Не задалось. Работаю дальше",
+	  "Didn't go well. Back to work"
+	 ],
+	 "ANALYTICAL": [
+	  "Хочу проверить повторяющиеся ошибки",
+	  "Want to review recurring mistakes"
+	 ],
+	 "IMPULSIVE": [
+	  "Капец, надо переключиться и собраться",
+	  "Damn, need to reset and focus"
+	 ],
+	 "LOYAL": [
+	  "Без обвинений тиммейтов, начну с себя",
+	  "No blaming teammates, starting with myself"
+	 ],
+	 "AMBITIOUS": [
+	  "Хочу вернуть уровень, а не просто отыграть очки",
+	  "Want to regain my level, not just recover points"
+	 ]
+	}
+}
 
 static func _part(row: Array,column: int,index: int) -> String:
 	return str(row[column]).split("|")[index]
@@ -82,6 +187,14 @@ static func _build(person: Dictionary,topic: String,day: int,detail: String,sour
 		if length>=3 and voice!="RESERVED":
 			ru+=" "+_part(Voices.get(voice,Voices["CALM"]),0,(n>>6)%8)+"."
 			en+=" "+_part(Voices.get(voice,Voices["CALM"]),1,(n>>6)%8)+"."
+	var event_tone := "WIN" if topic=="WIN_MVP" else topic
+	if EVENT_VOICE.has(event_tone) and posmod(n,4)==0:
+		var pair: Array=EVENT_VOICE[event_tone].get(voice,EVENT_VOICE[event_tone]["CALM"])
+		ru=_part(Contexts[topic],0,n%8)+". "+str(pair[0])+"."
+		en=_part(Contexts[topic],1,n%8)+". "+str(pair[1])+"."
+		if length>=3 and not personal_ru.is_empty() and not personal_en.is_empty():
+			ru+=" "+personal_ru+"."
+			en+=" "+personal_en+"."
 	return {"day":day,"topic":topic,"voice":voice,"ru":ru,"en":en,"detail":detail,"source":source}
 
 static func _valid_status(row: Variant,today: int) -> bool:
@@ -169,7 +282,7 @@ static func _write(person: Dictionary,topic: String,day: int,detail: String="",s
 		status=_candidate(person,topic,day,detail,source,attempt,recovery_faceit)
 	# Important events remain recordable even if a small phrase bank is
 	# exhausted; routine weekly updates can wait for a fresh variant.
-	if source=="weekly" and _repeats(status,prior,old,day): return
+	if source=="weekly" and not prior.is_empty() and _repeats(status,prior,old,day): return
 	if topic.begins_with("FACEIT"): status["faceit_uid"]=faceit_uid
 	_archive_prior(owner,prior,day)
 	owner["profile_status"]=status
