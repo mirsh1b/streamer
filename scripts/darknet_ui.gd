@@ -505,6 +505,8 @@ func _sell() -> void:
 	_label(box,"2. Цена объявления",16)
 	_label(box,"Если продать последний аккаунт, для FACEIT понадобится другой аккаунт. Новая регистрация стоит $100." if owned.size()==1 else "Навыки, деньги и карьера останутся у персонажа.",13,MUTED)
 	var uid:=Trade.slot_uid(c,"you",str(a["id"]))
+	var transfer_account:=Trade.find(c,"you",uid)
+	var transfer_allowed:=not transfer_account.is_empty() and Trade.can_transfer(c,"you",transfer_account)
 	var existing: Dictionary=Trade.state(c)["listings"].get(uid,{})
 	var draft: Dictionary=Data.drafts(c).get("sale",{}).get(str(a["id"]),{})
 	var price := SpinBox.new()
@@ -528,8 +530,10 @@ func _sell() -> void:
 	box.add_child(check)
 	var btn := _button(box,"Выставить на продажу" if existing.is_empty() else "Изменить цену",func():_trade("publish",uid,int(price.value),check.button_pressed),true)
 	btn.name="DarknetSaveSale"
-	btn.disabled=int(a["quote"])<=0 or not Service.state(c)["active"].is_empty() or (owned.size()==1 and not check.button_pressed)
-	check.toggled.connect(func(v):btn.disabled=int(a["quote"])<=0 or not Service.state(c)["active"].is_empty() or not v)
+	btn.disabled=int(a["quote"])<=0 or not transfer_allowed or not Service.state(c)["active"].is_empty() or (owned.size()==1 and not check.button_pressed)
+	check.toggled.connect(func(v):btn.disabled=int(a["quote"])<=0 or not transfer_allowed or not Service.state(c)["active"].is_empty() or not v)
+	if not transfer_allowed:
+		_label(box,"Профессиональная карьера требует сохранить хотя бы одну привязку FACEIT ↔ LINK. Этот аккаунт сейчас нельзя передать.",12,AMBER)
 	if not existing.is_empty():
 		_button(box,"Снять объявление",_trade.bind("cancel",uid,0))
 	_label(box,"Объявление действует 28 игровых дней. До покупки аккаунт остаётся у тебя.",12,MUTED)
@@ -720,6 +724,8 @@ func _customer_order() -> void:
 	var remaining:=_stat(order_summary,"Доступно после резерва","",GREEN)
 	var period:=_label(box,"",13,MUTED)
 	var uid:=Trade.slot_uid(c,"you",str(a["id"]))
+	var transfer_account:=Trade.find(c,"you",uid)
+	var transfer_allowed:=not transfer_account.is_empty() and Trade.can_transfer(c,"you",transfer_account)
 	var btn:=_button(box,"Разместить заказ",func():_customer_action("post",uid,int(target.value),budget.get_selected_id(),manual.button_pressed),true)
 	btn.name="DarknetPlaceOrder"
 	var refresh_price:=func():
@@ -729,13 +735,15 @@ func _customer_order() -> void:
 		var left:=int(Market.funds(c,"you")["available"])-amount
 		remaining.text="$%d"%left
 		remaining.add_theme_color_override("font_color",GREEN if left>=0 else RED)
-		btn.disabled=left<0 or amount<=0 or bool(a.get("locked",false)) or Trade.state(c)["listings"].has(uid) or not Trade.eligible(c,"you",int(c.get("day",1))) or Trade.busy(c,"you")
+		btn.disabled=left<0 or amount<=0 or not transfer_allowed or bool(a.get("locked",false)) or Trade.state(c)["listings"].has(uid) or not Trade.eligible(c,"you",int(c.get("day",1))) or Trade.busy(c,"you")
 		btn.text="Недостаточно средств" if left<0 else "Разместить заказ · $%d"%amount
 		period.text="Поиск до %d дн. · работа %d дн. с назначения"%[Service.Policy.search_days(gap),Service.Policy.standard_days(gap)]
 	live_form_refresh=refresh_price
 	refresh_price.call()
 	target.value_changed.connect(func(_v):refresh_price.call())
 	budget.item_selected.connect(func(_i):refresh_price.call())
+	if not transfer_allowed:
+		_label(box,"Профессиональная карьера требует сохранить привязку FACEIT ↔ LINK. Выбери другой аккаунт для заказа.",12,AMBER)
 	_label(box,"Выбранный бюджет — максимум. Неиспользованная сумма возвращается при назначении. ELO исполнителя заявлен им самим; успех не гарантирован.",12,MUTED)
 
 func _boost() -> void:
