@@ -21,6 +21,28 @@ const MAX_DAYS := 3650
 const MAX_DM_MINUTES := 90
 const FOCUSES := ["AIM","UTILITY","GAME SENSE","MOVEMENT","CLUTCH","TEAM PLAY"]
 
+# Resolve at execution time so consecutive sessions use updated attributes.
+static func automatic_focus(c: Dictionary) -> String:
+	var data: Dictionary=Attributes.ensure(c)
+	var values: Dictionary=data["attributes"]
+	var role: String=str(c.get("preferred_role","RIFLER"))
+	var role_keys: Array=Attributes.ROLE_KEYS.get(role,[])
+	var best: String="AIM"
+	var best_score: float=-1.0
+	for focus in FOCUSES:
+		var keys: Array=Attributes.FOCUS[focus]
+		var score: float=0.0
+		for key in keys:
+			var current: float=float(values.get(key,34.0))
+			var ceiling: float=minf(Attributes.attribute_limit(data,key),Attributes.age_ceiling(data))
+			var room: float=maxf(0.0,ceiling-current)
+			score+=room*(1.25 if key in role_keys else 1.0)
+		score/=float(keys.size())
+		if score>best_score:
+			best_score=score
+			best=focus
+	return best
+
 static func default_plan(weekday: int) -> Dictionary:
 	return {"training": [FOCUSES[weekday % 4]] if weekday < 5 else [], "matches": 1 if weekday < 5 else 0, "map": "AUTO","dm_minutes":0,"dm_weapon":"AK-47","aim_duels":0,"aim_mode":"RIFLE"}
 
@@ -29,7 +51,7 @@ static func clean_plan(value: Variant) -> Dictionary:
 	var training: Array = []
 	if p.get("training") is Array:
 		for focus in p["training"]:
-			if focus in FOCUSES and training.size() < Calendar.MAX_TRAINING:
+			if (focus in FOCUSES or focus=="AUTO") and training.size() < Calendar.MAX_TRAINING:
 				training.append(str(focus))
 	var count = p.get("matches",0)
 	var map_name := str(p.get("map","AUTO"))
@@ -216,8 +238,10 @@ static func step(c: Dictionary, advance: Callable) -> String:
 			var start := Calendar.stamp(c)
 			if kind=="TRAINING" and Calendar.begin(c,kind):
 				await advance.call(duration,true,[])
-				Progress.apply_training(c,str(p["training"][training_index]))
-				Calendar.record(c,"TRAINING",start,str(p["training"][training_index]))
+				var focus: String=str(p["training"][training_index])
+				if focus=="AUTO": focus=automatic_focus(c)
+				Progress.apply_training(c,focus)
+				Calendar.record(c,"TRAINING",start,focus)
 				return "TRAINING"
 			if kind=="FACEIT":
 				var rng := RandomNumberGenerator.new()
