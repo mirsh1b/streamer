@@ -2707,6 +2707,9 @@ func _build_live_board(parent: Control) -> void:
 	var widths := [58.0, 26.0, 26.0, 26.0, 36.0, 43.0, 100.0]
 	var headings := ["ROLE","K↓","D","A","ADR","RTG","GEAR / CASH"]
 	var compact := get_viewport_rect().size.y<=800.0
+	# The standard 31px rank badge forced compact 5v5 rows below the 720p fold.
+	# Keep the marker legible while allowing all ten players to remain visible.
+	var badge_size := LevelBadge.COMPACT_MATCH_SIZE if compact else LevelBadge.MIN_DISPLAY_SIZE
 	var boards := HFlowContainer.new()
 	boards.name = "FaceitLiveBoard"
 	boards.add_theme_constant_override("h_separation",6)
@@ -2774,10 +2777,10 @@ func _build_live_board(parent: Control) -> void:
 				identity_stack.custom_minimum_size.x = 140
 				identity_stack.add_theme_constant_override("separation",0)
 				row.add_child(identity_stack)
-				LevelBadge.attach(identity_stack,player,int(snapshot.get("elo",-1)),ui_language=="ru",140.0,LevelBadge.MIN_DISPLAY_SIZE,int(snapshot.get("rank",0)))
+				LevelBadge.attach(identity_stack,player,int(snapshot.get("elo",-1)),ui_language=="ru",140.0,badge_size,int(snapshot.get("rank",0)),badge_size)
 				_add_prospect_badge(identity_stack,prospect)
 			else:
-				LevelBadge.attach(row,player,int(snapshot.get("elo",-1)),ui_language=="ru",140.0,LevelBadge.MIN_DISPLAY_SIZE,int(snapshot.get("rank",0)))
+				LevelBadge.attach(row,player,int(snapshot.get("elo",-1)),ui_language=="ru",140.0,badge_size,int(snapshot.get("rank",0)),badge_size)
 			var cells: Array[Control] = [player]
 			for j in range(widths.size()):
 				var cell := _match_metric("—", widths[j], TEXT if j in [1,2,3,5] else MUTED)

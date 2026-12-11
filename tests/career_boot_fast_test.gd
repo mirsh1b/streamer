@@ -3,6 +3,7 @@ extends SceneTree
 const Rules = preload("res://scripts/faceit_rules.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Sim = preload("res://scripts/match_simulator.gd")
+const LevelBadge = preload("res://scripts/faceit_level_badge.gd")
 const Parties = preload("res://scripts/npc_parties.gd")
 
 # The real menu-to-career path, without generating thousands of prehistory maps.
@@ -189,6 +190,10 @@ func _run() -> void:
 		for row in cells:
 			var player: Control = row[0]
 			assert(player.is_visible_in_tree())
+			var badge := player.get_parent().find_child("FaceitLevelBadge",true,false) as TextureRect
+			assert(badge!=null,"Missing FACEIT rank badge at "+str(resolution))
+			var expected_badge_size := LevelBadge.COMPACT_MATCH_SIZE if resolution.y<=800 else LevelBadge.MIN_DISPLAY_SIZE
+			assert(is_equal_approx(badge.custom_minimum_size.y,expected_badge_size),"Incorrect FACEIT rank badge size at "+str(resolution))
 			bottom=maxf(bottom,player.get_global_rect().end.y)
 		print("MATCH GEOMETRY ",resolution," viewport=",viewport_size," board_bottom=",bottom," viewport_bottom=",scroll.get_global_rect().end.y," board_height=",board.size.y," viewport_height=",scroll.size.y)
 		assert(bottom<=scroll.get_global_rect().end.y+2.0,"Scoreboard extends below visible viewport at "+str(resolution))
