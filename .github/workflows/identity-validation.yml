@@ -54,6 +54,7 @@ jobs:
           run_test identity_background_settlement_test 'IDENTITY BACKGROUND SETTLEMENT: 24 checks; 0 failures'
           run_test identity_background_recovery_test 'IDENTITY BACKGROUND RECOVERY: 16 checks; 0 failures'
           run_test identity_background_receipt_test 'IDENTITY BACKGROUND RECEIPT: 24 checks; 0 failures'
+          run_test identity_background_contract_test 'IDENTITY BACKGROUND CONTRACT: 15 checks; 0 failures'
           run_test identity_background_rebind_test 'IDENTITY BACKGROUND REBIND: 42 checks; 0 failures'
           run_test identity_background_day_test 'IDENTITY BACKGROUND DAY: 21 checks; 0 failures'
           run_test profile_live_match_test 'PROFILE LIVE MATCH: 32 checks; 0 failures'

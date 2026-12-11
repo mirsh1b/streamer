@@ -2,6 +2,7 @@ extends RefCounted
 const LinkConnections = preload("res://scripts/link_faceit_connections.gd")
 const MatchIdentity = preload("res://scripts/identity_match_session.gd")
 const BackgroundIdentity = preload("res://scripts/identity_background_settlement.gd")
+const BackgroundContract = preload("res://scripts/identity_background_contract.gd")
 const BackgroundReceipt = preload("res://scripts/identity_background_receipt.gd")
 const RankedPolicy = preload("res://scripts/ranked_search_policy.gd")
 const WaitTurn = preload("res://scripts/ranked_wait_turn.gd")
@@ -1131,6 +1132,7 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 	players.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["elo"]) > int(b["elo"]))
 	# Keep nearby-rating background matches, but admit complete social groups.
 	var jobs: Array = []
+	var contract_snapshots: Array = []
 	var groups: Array = []
 	var group_parties: Array = []
 	var social_groups := NPCParties.form(players,day,1080,career)
@@ -1168,6 +1170,7 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 		job["lobby"]["grief_day"]=day
 		job["lobby"]["cs_meta"]=meta_snapshot
 		Chemistry.freeze(career,job["lobby"],day)
+		contract_snapshots.append(BackgroundContract.freeze(career,job))
 		jobs.append(job)
 	var batch := Batch.new()
 	var results: Array = []
@@ -1188,6 +1191,10 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 		if proof_conflict=="ALREADY_SETTLED": continue
 		if not proof_conflict.is_empty():
 			BackgroundIdentity.preserve(career,jobs[n],result,day,proof_conflict)
+			continue
+		var contract_conflict := BackgroundContract.verify(career,jobs[n],contract_snapshots[n])
+		if not contract_conflict.is_empty():
+			BackgroundIdentity.preserve(career,jobs[n],result,day,contract_conflict)
 			continue
 		var conflict := BackgroundIdentity.prepare(career,jobs[n],result,group,persons,claimed)
 		if not conflict.is_empty():
