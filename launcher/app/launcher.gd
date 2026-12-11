@@ -269,7 +269,7 @@ func _save_settings() -> void:
 	if not U.atomic_write("user://settings.json",settings):
 		status.text = "Настройки не сохранены на диск"
 
-func style(bg: Color, border: Color, radius: int = 8) -> StyleBoxFlat:
+func style(bg: Color, border: Color, radius: int = 10) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = bg
 	s.border_color = border
@@ -310,11 +310,15 @@ func button(text: String, r: Rect2, action: Callable, accent: bool = false, pare
 	b.position = r.position
 	b.size = r.size
 	b.add_theme_font_size_override("font_size",25 if accent else 17)
-	b.add_theme_stylebox_override("normal",style(ORANGE if accent else Color("1a1a1e"),ORANGE if accent else Color("303035")))
-	b.add_theme_stylebox_override("hover",style(Color("ff7529") if accent else Color("29292e"),ORANGE))
-	b.add_theme_stylebox_override("pressed",style(Color("c34400"),ORANGE))
-	b.add_theme_stylebox_override("disabled",style(Color("28282d"),Color("353539")))
+	b.add_theme_stylebox_override("normal",style(ORANGE if accent else Color("191b20"),Color("ff863e") if accent else Color("343740")))
+	b.add_theme_stylebox_override("hover",style(Color("ff7529") if accent else Color("27262a"),Color("ff9b59")))
+	b.add_theme_stylebox_override("pressed",style(Color("b9420b") if accent else Color("34251d"),ORANGE))
+	b.add_theme_stylebox_override("disabled",style(Color("181a1e"),Color("2a2d33")))
+	var focus := style(Color.TRANSPARENT,Color("ffd0a5"))
+	focus.set_border_width_all(2)
+	b.add_theme_stylebox_override("focus",focus)
 	b.add_theme_color_override("font_color",WHITE)
+	b.add_theme_color_override("font_disabled_color",Color("777b84"))
 	b.pressed.connect(action)
 	parent.add_child(b)
 	# Animate tint only: the hitbox and keyboard focus never move.
@@ -398,9 +402,21 @@ func animate_page(page: Control) -> void:
 	page.modulate.a=0.0
 	page.create_tween().tween_property(page,"modulate:a",1.0,0.16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
+func set_button_icon(b: Button, glyph: Texture2D, width_px: int=20) -> void:
+	b.icon=glyph
+	b.add_theme_constant_override("icon_max_width",width_px)
+	b.add_theme_constant_override("h_separation",9)
+
+func nav_skin(b: Button, active: bool) -> void:
+	var normal := style(Color("2c201a") if active else Color("111318"),Color("a95127") if active else Color("252830"),8)
+	if active: normal.border_width_bottom=3
+	b.add_theme_stylebox_override("normal",normal)
+	b.add_theme_stylebox_override("hover",style(Color("33251d") if active else Color("20232a"),Color("c36a37"),8))
+	b.add_theme_color_override("font_color",Color("ffd1b0") if active else Color("b4b8c2"))
+
 func build() -> void:
-	panel(Rect2(15,15,1618,888),"0c0c0f","303035")
-	panel(Rect2(15,15,1618,100),"0d0d10","26262a")
+	panel(Rect2(15,15,1618,888),"0b0d11","262a33")
+	panel(Rect2(25,25,1598,82),"101217","292d36")
 	var logo := TextureRect.new()
 	logo.name = "LauncherBrandHeader"
 	logo.position = Vector2(28,24)
@@ -410,35 +426,64 @@ func build() -> void:
 	logo.texture = preload("res://ftl-brand-compact.webp")
 	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(logo)
-	for i in range(4):
-		var names := ["⌂  Главная","▤  Новости","▣  Сервисы","▧  Скриншоты"]
-		nav.append(button(names[i],Rect2(300+i*185,40,170,50),show_tab.bind(i),i==0))
-		nav[i].name = "Nav"+str(i)
-	self_version = label("Лаунчер · v1",Rect2(1240,22,360,29),18,MUTED,true)
+	var nav_names := ["Главная","Новости","Сервисы","Скриншоты","Настройки"]
+	var nav_icons := [preload("res://nav_home.svg"),preload("res://nav_news.svg"),preload("res://nav_service.svg"),preload("res://nav_photo.svg"),preload("res://nav_settings.svg")]
+	for i in range(nav_names.size()):
+		var item := button(nav_names[i],Rect2(300+i*170,42,160,47),show_tab.bind(i))
+		item.name="Nav"+str(i)
+		set_button_icon(item,nav_icons[i],18)
+		nav_skin(item,i==0)
+		nav.append(item)
+	self_version = label("Лаунчер · v1",Rect2(1240,28,360,25),16,MUTED,true)
 	self_version.tooltip_text="Внутренняя сборка №%d"%_self_number()
 	self_button = button("↻  Обновить лаунчер",Rect2(1240,56,365,40),self_action)
 	self_button.name = "UpdateLauncher"
+	var hero_card := panel(Rect2(40,123,1065,330),"101217","30343d")
+	hero_card.name="LauncherHeroCard"
+	var artwork := TextureRect.new()
+	artwork.texture=preload("res://launcher_grid.svg")
+	artwork.position=Vector2(696,8)
+	artwork.size=Vector2(358,314)
+	artwork.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	artwork.stretch_mode=TextureRect.STRETCH_SCALE
+	artwork.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	hero_card.add_child(artwork)
+	label("NEXT ROUND  /  CAREER SIMULATOR",Rect2(28,16,650,30),15,Color("f7a16b"),true,hero_card)
 	var hero := TextureRect.new()
 	hero.name = "LauncherBrandHero"
-	hero.position = Vector2(16,118)
-	hero.size = Vector2(1091,334)
+	hero.position = Vector2(16,55)
+	hero.size = Vector2(682,212)
 	hero.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	hero.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	hero.texture = preload("res://ftl-brand.webp")
 	hero.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(hero)
-	play = button("▶  ИГРАТЬ",Rect2(40,471,242,74),launch_installed,true)
+	hero_card.add_child(hero)
+	label("Твой путь от первого матча до мировой сцены.",Rect2(28,276,672,35),19,WHITE,true,hero_card)
+	label("01 / ROAD TO PRO",Rect2(724,254,310,30),15,Color("ffb07e"),true,hero_card)
+	label("FACEIT  →  T3  →  T2  →  T1",Rect2(724,283,310,25),16,WHITE,false,hero_card)
+	var actions := panel(Rect2(40,464,1065,80),"12151a","30343d")
+	actions.name="LauncherActions"
+	play = button("▶  ИГРАТЬ",Rect2(50,472,252,64),launch_installed,true)
 	play.name = "Play"
-	update_button = button("↻  ОБНОВИТЬ",Rect2(294,471,198,74),update_game)
+	play.add_theme_font_size_override("font_size",22)
+	update_button = button("↻  ОБНОВИТЬ",Rect2(314,472,208,64),update_game)
 	update_button.name = "UpdateGame"
-	update_button.add_theme_font_size_override("font_size",19)
-	repair = button("✓  Проверить файлы",Rect2(502,483,206,49),repair_files)
+	update_button.add_theme_font_size_override("font_size",18)
+	repair = button("Проверить файлы",Rect2(534,480,206,48),repair_files)
 	repair.name = "Repair"
-	button("⚙  Настройки",Rect2(728,483,154,49),show_tab.bind(4)).name = "Settings"
-	button("▤  История патчей",Rect2(902,483,188,49),show_tab.bind(1)).name = "PatchHistory"
-	panel(Rect2(40,553,1065,140),"121216")
-	label("Установлена",Rect2(64,560,143,40),17,MUTED)
-	installed_label = label("Не установлена",Rect2(217,560,300,40),14,WHITE,true)
+	set_button_icon(repair,preload("res://save_backup.svg"),18)
+	var settings_action := button("Настройки",Rect2(752,480,150,48),show_tab.bind(4))
+	settings_action.name="Settings"
+	set_button_icon(settings_action,preload("res://nav_settings.svg"),18)
+	var history_action := button("История патчей",Rect2(914,480,181,48),show_tab.bind(1))
+	history_action.name="PatchHistory"
+	set_button_icon(history_action,preload("res://nav_news.svg"),18)
+	var version_card := panel(Rect2(40,553,1065,140),"12151a","30343d")
+	version_card.name="LauncherVersionCard"
+	panel(Rect2(52,558,466,89),"0e1014","252933")
+	panel(Rect2(525,558,569,89),"0e1014","252933")
+	label("Установлена",Rect2(64,560,143,40),16,MUTED)
+	installed_label = label("Не установлена",Rect2(217,560,292,40),14,WHITE,true)
 	installed_label.name = "InstalledGameBuild"
 	label("Доступна",Rect2(64,607,143,40),17,MUTED)
 	available_label = label("—",Rect2(217,607,300,40),14,ORANGE,true)
@@ -457,8 +502,8 @@ func build() -> void:
 	progress.position = Vector2(526,612)
 	progress.size = Vector2(488,15)
 	progress.show_percentage = false
-	progress.add_theme_stylebox_override("background",style(Color("29292d"),Color("29292d"),8))
-	progress.add_theme_stylebox_override("fill",style(ORANGE,ORANGE,8))
+	progress.add_theme_stylebox_override("background",style(Color("20242c"),Color("30353f"),8))
+	progress.add_theme_stylebox_override("fill",style(ORANGE,Color("ff9250"),8))
 	add_child(progress)
 	percent = label("0%",Rect2(1034,600,70,37),22,WHITE,true)
 	details = label("Сборки из GitHub Releases",Rect2(526,654,280,30),14,MUTED)
@@ -470,60 +515,78 @@ func build() -> void:
 	logs.name = "DownloadLogs"
 	logs.add_theme_font_size_override("font_size",14)
 	logs.tooltip_text = "Причины ошибок загрузки и копирование диагностики"
-	panel(Rect2(40,700,1065,78),"111917","294337")
-	label("▣  Сервис обновлений",Rect2(64,709,310,30),20,WHITE,true)
-	connection = label("● Не проверен",Rect2(117,739,280,26),17,MUTED,true)
-	var save_card := panel(Rect2(399,706,395,66),"181615","4b3529")
+	panel(Rect2(40,700,347,78),"12151a","30343d")
+	label("СЕРВИС ОБНОВЛЕНИЙ",Rect2(58,709,310,25),14,MUTED,true)
+	connection = label("● Не проверен",Rect2(58,739,310,26),17,MUTED,true)
+	var save_card := panel(Rect2(399,700,395,78),"181615","4b3529")
 	save_card.name = "LocalSavesCard"
-	label("ЛОКАЛЬНЫЕ СОХРАНЕНИЯ",Rect2(12,3,242,22),13,WHITE,true,save_card)
-	label("НА ЭТОМ ПК",Rect2(278,3,107,22),12,GREEN,true,save_card)
-	save_shortcut(Rect2(10,27,375,33),"OpenSavesHome",save_card)
-	label("Канал обновлений",Rect2(815,712,245,27),17,MUTED)
-	label("● Stable",Rect2(815,740,200,25),17,GREEN)
-	panel(Rect2(40,786,1065,83),"181416","42251b")
+	label("ЛОКАЛЬНЫЕ СОХРАНЕНИЯ",Rect2(12,6,242,22),13,WHITE,true,save_card)
+	label("НА ЭТОМ ПК",Rect2(278,6,107,22),12,GREEN,true,save_card)
+	save_shortcut(Rect2(10,32,375,36),"OpenSavesHome",save_card)
+	panel(Rect2(806,700,299,78),"12151a","30343d")
+	label("КАНАЛ ОБНОВЛЕНИЙ",Rect2(824,709,260,25),14,MUTED,true)
+	label("● Stable",Rect2(824,739,260,26),19,GREEN,true)
+	panel(Rect2(40,786,1065,83),"12151a","30343d")
 	label("ВРЕМЯ В ИГРЕ",Rect2(64,797,230,25),14,MUTED,true)
 	playtime_label=label("—",Rect2(64,823,320,34),24,WHITE,true)
 	playtime_label.name="TotalPlaytime"
 	playtime_label.mouse_filter=Control.MOUSE_FILTER_PASS
 	playtime_label.tooltip_text="Реальное время с момента добавления счётчика. Все карьеры на этом ПК."
-	label("♟  Команды     ·     ♜  Турниры     ·     ▦  Календарь     ·     ↗  Карьера",Rect2(408,799,680,54),17,ORANGE,true)
-	panel(Rect2(1123,123,501,746),"111114")
+	label("ТВОЯ КАРЬЕРА",Rect2(408,797,680,25),13,MUTED,true)
+	label("FACEIT   /   КОМАНДЫ   /   ТУРНИРЫ   /   КАЛЕНДАРЬ",Rect2(408,823,680,34),18,Color("f3ab7d"),true)
+	panel(Rect2(1123,123,501,746),"101217","30343d")
 	label("НОВОСТИ И ПАТЧИ",Rect2(1140,131,320,43),23,WHITE,true)
 	button("Все новости ›",Rect2(1476,135,133,35),show_tab.bind(1)).name = "AllNews"
-	for i in range(3):
-		panel(Rect2(1140,191+i*150,124,119),"241b18","54301f")
-		label(["◆","♜","⚙"][i],Rect2(1173,207+i*150,85,80),53,ORANGE,true)
-		label(["ОБНОВЛЕНИЕ","КАРЬЕРА","СТАБИЛЬНОСТЬ"][i],Rect2(1280,190+i*150,320,27),14,ORANGE,true)
-	news_title = label("Последняя сборка",Rect2(1280,222,325,45),19,WHITE,true)
+	var featured := panel(Rect2(1140,185,467,184),"1d1816","66412c")
+	featured.name="LauncherFeaturedNews"
+	label("01 / ПОСЛЕДНЕЕ ОБНОВЛЕНИЕ",Rect2(16,8,425,28),13,Color("ffad79"),true,featured)
+	news_title = label("Последняя сборка",Rect2(16,40,435,45),23,WHITE,true,featured)
 	news_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	news_body = label("Проверка релизов покажет доступную версию игры.",Rect2(1280,270,325,57),16,MUTED)
+	news_body = label("Проверка релизов покажет доступную версию игры.",Rect2(16,89,435,54),17,Color("d4c7bf"),false,featured)
 	news_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	news_body.size = Vector2(325,57)
-	label("Планируй путь к вершине",Rect2(1280,372,325,35),19,WHITE,true)
-	var career_note := label("Тренировки, FACEIT,\nтурниры и контракты.",Rect2(1280,405,320,60),16,MUTED)
-	career_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	career_note.size = Vector2(320,60)
-	label("Проверка целостности",Rect2(1280,522,325,35),19,WHITE,true)
-	var repair_note := label("Контроль SHA-256 перед\nустановкой и запуском.",Rect2(1280,555,320,60),16,MUTED)
-	repair_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	repair_note.size = Vector2(320,60)
-	panel(Rect2(1140,645,467,206),"17171b","29292d")
-	label("КАК РАБОТАЮТ ОБНОВЛЕНИЯ",Rect2(1157,657,430,33),17,WHITE,true)
-	label("▪  Только прошедшие тесты сборки\n▪  Проверка файлов перед установкой\n▪  Предыдущая версия сохраняется\n▪  Карьера не удаляется при обновлении",Rect2(1157,696,435,137),17,MUTED)
+	news_body.size = Vector2(435,54)
+	button("Читать историю обновлений  ›",Rect2(16,144,435,30),show_tab.bind(1),false,featured).add_theme_font_size_override("font_size",14)
+	var card_icons := [preload("res://nav_service.svg"),preload("res://save_backup.svg")]
+	var card_headers := ["КАРЬЕРА","СТАБИЛЬНОСТЬ"]
+	var card_titles := ["Планируй путь к вершине","Проверка целостности"]
+	var card_notes := ["Тренировки, FACEIT, турниры и контракты.","Контроль SHA-256 перед установкой и запуском."]
+	for i in range(2):
+		var story := panel(Rect2(1140,381+i*125,467,113),"16191f","30343d")
+		var tile := panel(Rect2(12,15,74,83),"231c18","543727",story)
+		var art := TextureRect.new()
+		art.texture=card_icons[i]
+		art.position=Vector2(18,23)
+		art.size=Vector2(38,38)
+		art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		art.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		tile.add_child(art)
+		label(card_headers[i],Rect2(102,8,345,23),13,Color("f3ab7d"),true,story)
+		label(card_titles[i],Rect2(102,32,345,32),19,WHITE,true,story)
+		var note := label(card_notes[i],Rect2(102,65,345,40),15,MUTED,false,story)
+		note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		note.size=Vector2(345,40)
+	var trust := panel(Rect2(1140,635,467,216),"12171a","304039")
+	label("БЕЗОПАСНОЕ ОБНОВЛЕНИЕ",Rect2(17,12,430,33),17,WHITE,true,trust)
+	var trust_rows := ["Только проверенные сборки","Контроль файлов перед установкой","Предыдущая версия сохраняется","Карьеры остаются на диске"]
+	for i in range(trust_rows.size()):
+		label("✓",Rect2(18,51+i*35,24,28),18,GREEN,true,trust)
+		label(trust_rows[i],Rect2(48,51+i*35,400,28),16,MUTED,false,trust)
 
 func show_tab(tab: int) -> void:
 	if tab<0 or tab>4: return
 	selected_tab = tab
 	for i in range(nav.size()):
-		nav[i].add_theme_stylebox_override("normal",style(ORANGE if i==tab else Color("1a1a1e"),ORANGE if i==tab else Color("303035")))
+		nav_skin(nav[i],i==tab)
 	if is_instance_valid(overlay):
 		remove_child(overlay)
 		overlay.queue_free()
 		overlay = null
 	tab_status = null
 	if tab == 0: return
-	overlay = panel(Rect2(40,118,1568,750),"111115","37373b")
+	overlay = panel(Rect2(40,118,1568,750),"101217","343943")
 	animate_page(overlay)
+	panel(Rect2(15,10,1538,65),"171a20","30343d",overlay)
 	button("×  Закрыть",Rect2(1400,20,145,45),show_tab.bind(0),false,overlay).name = "CloseTab"
 	var titles := ["","НОВОСТИ И ОБНОВЛЕНИЯ","СЕРВИСЫ","СКРИНШОТЫ","НАСТРОЙКИ"]
 	label(titles[tab],Rect2(30,20,850,55),30,WHITE,true,overlay)
@@ -536,25 +599,42 @@ func show_tab(tab: int) -> void:
 			render_news()
 			button("Открыть все релизы",Rect2(35,640,290,50),func(): open_link(U.BASE),false,overlay).name = "OpenReleases"
 		2:
-			label("GitHub Releases: " + ("доступен" if online else "не проверен / недоступен"),Rect2(35,110,1200,45),24,WHITE,true,overlay)
-			label("Игра работает офлайн. Реальных серверов FACEIT лаунчер не использует.",Rect2(35,175,1400,45),20,MUTED,false,overlay)
-			button("Проверить обновления",Rect2(35,250,310,52),func(): show_tab(0); check_remote(),true,overlay).name = "ServicesCheck"
+			var service_card := panel(Rect2(35,100,1498,245),"15191e","343b45",overlay)
+			label("01 / СЕРВИС РЕЛИЗОВ",Rect2(24,18,1400,26),14,ORANGE,true,service_card)
+			label("GitHub Releases: " + ("доступен" if online else "не проверен / недоступен"),Rect2(24,54,1400,45),26,GREEN if online else WHITE,true,service_card)
+			label("Проверка опубликованных версий игры и контроль целостности файлов.",Rect2(24,110,1400,42),18,MUTED,false,service_card)
+			button("Проверить обновления",Rect2(24,169,340,52),func(): show_tab(0); check_remote(),true,service_card).name = "ServicesCheck"
+			var offline_card := panel(Rect2(35,362,1498,145),"15191e","343b45",overlay)
+			label("02 / ОФЛАЙН-КАРЬЕРА",Rect2(24,18,1400,26),14,ORANGE,true,offline_card)
+			label("Игра работает офлайн. Реальных серверов FACEIT лаунчер не использует.",Rect2(24,57,1400,52),21,WHITE,false,offline_card)
 		3:
-			label("Скриншоты From faceit to legend",Rect2(35,110,1400,45),22,WHITE,true,overlay)
-			button("Открыть папку",Rect2(35,190,260,52),open_screenshots,false,overlay).name = "OpenScreenshots"
-			button("Снимок лаунчера",Rect2(320,190,270,52),capture_launcher,false,overlay).name = "CaptureLauncher"
+			var shots := panel(Rect2(35,100,1498,230),"15191e","343b45",overlay)
+			label("МЕДИАТЕКА / ЛОКАЛЬНЫЕ ФАЙЛЫ",Rect2(24,18,1400,26),14,ORANGE,true,shots)
+			label("Скриншоты From faceit to legend",Rect2(24,52,1400,45),27,WHITE,true,shots)
+			label("Сохраняй моменты своей карьеры на этом ПК.",Rect2(24,104,1400,35),18,MUTED,false,shots)
+			var open_shots := button("Открыть папку",Rect2(24,155,260,52),open_screenshots,false,shots)
+			open_shots.name="OpenScreenshots"
+			set_button_icon(open_shots,preload("res://save_folder.svg"))
+			var capture := button("Снимок лаунчера",Rect2(300,155,280,52),capture_launcher,false,shots)
+			capture.name="CaptureLauncher"
+			set_button_icon(capture,preload("res://nav_photo.svg"))
+			var shot_path := label(game_data_path().path_join("screenshots"),Rect2(35,348,1498,40),16,MUTED,false,overlay)
+			shot_path.tooltip_text=shot_path.text
+			shot_path.mouse_filter=Control.MOUSE_FILTER_PASS
 		4:
+			panel(Rect2(25,91,1518,229),"15191e","343b45",overlay)
+			label("ОБНОВЛЕНИЯ И УСТАНОВКА",Rect2(49,92,1400,21),13,ORANGE,true,overlay)
 			var toggle := CheckButton.new()
 			toggle.name = "AutoCheck"
 			toggle.text = "Автоматически проверять и устанавливать обновления игры"
-			toggle.position = Vector2(35,110)
+			toggle.position = Vector2(49,121)
 			toggle.button_pressed = auto_update
 			toggle.toggled.connect(func(value): auto_update=value; _save_settings(); tab_status.text="Настройки сохранены" if U.read("user://settings.json").get("auto_check") == value else "Ошибка записи настроек")
 			overlay.add_child(toggle)
 			self_toggle = CheckButton.new()
 			self_toggle.name = "AutoLauncherUpdate"
 			self_toggle.text = "Автоматически устанавливать обновления лаунчера"
-			self_toggle.position = Vector2(35,145)
+			self_toggle.position = Vector2(49,154)
 			self_toggle.button_pressed = auto_self
 			self_toggle.toggled.connect(func(value): auto_self=value; _save_settings())
 			overlay.add_child(self_toggle)
@@ -732,7 +812,7 @@ func refresh() -> void:
 	self_button.disabled = locked or not _self_supported()
 	self_button.text = "↻  Обновить лаунчер v1" if self_available() else "↻  Обновить лаунчер"
 	self_button.tooltip_text = self_status if not self_status.is_empty() else "Проверить обновление самого лаунчера"
-	self_button.add_theme_stylebox_override("normal",style(ORANGE if self_available() else Color("1a1a1e"),ORANGE if self_available() else Color("303035")))
+	self_button.add_theme_stylebox_override("normal",style(ORANGE if self_available() else Color("191b20"),Color("ff863e") if self_available() else Color("343740")))
 	# A missing/corrupt install has an actionable Play response, never a silent button.
 	play.disabled = (busy and not checking_remote) or _game_running() or not U.valid(local)
 	repair.disabled = locked

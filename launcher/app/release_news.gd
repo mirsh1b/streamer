@@ -75,13 +75,16 @@ static func render(ui, parent: Control, manifest: Dictionary, page: int, offline
 		var card := PanelContainer.new()
 		card.name="NewsCard"
 		card.custom_minimum_size.y=132
-		card.add_theme_stylebox_override("panel",ui.style(Color("19191e"),Color("383238"),9))
+		var skin: StyleBoxFlat=ui.style(Color("171a20"),Color("343943"),10)
+		skin.border_width_left=3
+		skin.border_color=Color("805037")
+		card.add_theme_stylebox_override("panel",skin)
 		list.add_child(card)
 		var margin := MarginContainer.new()
-		for edge in ["left","right","top","bottom"]: margin.add_theme_constant_override("margin_"+edge,14 if edge in ["left","right"] else 9)
+		for edge in ["left","right","top","bottom"]: margin.add_theme_constant_override("margin_"+edge,18 if edge in ["left","right"] else 10)
 		card.add_child(margin)
 		var stack := VBoxContainer.new()
-		stack.add_theme_constant_override("separation",3)
+		stack.add_theme_constant_override("separation",5)
 		margin.add_child(stack)
 		var meta := Label.new()
 		meta.text=str(item["category"]).to_upper()+"  ·  "+date_caption(str(item["date"]))
@@ -93,6 +96,10 @@ static func render(ui, parent: Control, manifest: Dictionary, page: int, offline
 		title.text=item["title"]
 		title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		title.add_theme_font_size_override("font_size",23)
+		var font := SystemFont.new()
+		font.font_names=PackedStringArray(["Segoe UI","DejaVu Sans"])
+		font.font_weight=700
+		title.add_theme_font_override("font",font)
 		title.add_theme_color_override("font_color",ui.WHITE)
 		stack.add_child(title)
 		var body := Label.new()
