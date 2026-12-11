@@ -43,7 +43,7 @@ jobs:
     steps:
       - uses: chickensoft-games/setup-godot@v2
         with:
-          version: 4.7.2
+          version: 4.8.0
           use-dotnet: false
           include-templates: false
       - name: Verify and start the published package
@@ -93,7 +93,7 @@ jobs:
           ref: ${{ needs.resolve.outputs.sha }}
       - uses: chickensoft-games/setup-godot@v2
         with:
-          version: 4.7.2
+          version: 4.8.0
           use-dotnet: false
           include-templates: false
       - name: Import stable source
