@@ -2989,7 +2989,6 @@ static func friendship_history_panel(ui,parent: Control,id: String,current_teamm
 	var spells: Array = history.get("team_spells",[])
 	if not spells.is_empty():
 		var total_days := 0
-		var completed := 0
 		var current_day := int(ui.career.get("day",1))
 		var last_club := ""
 		for spell in spells:
@@ -2998,8 +2997,6 @@ static func friendship_history_panel(ui,parent: Control,id: String,current_teamm
 			var joined := int(spell.get("joined_day",current_day))
 			var left := int(spell.get("left_day",-1))
 			total_days += maxi(0,(left if left>=0 else current_day)-joined)
-			if left>=0:
-				completed += 1
 			last_club = str(spell.get("club",""))
 			if left<0:
 				last_club = str(spell.get("club",""))
@@ -3020,6 +3017,8 @@ static func friendship_history_panel(ui,parent: Control,id: String,current_teamm
 		match key:
 			"FRIEND_ADDED":
 				event_title = "Добавили друг друга в друзья" if ui.ui_language=="ru" else "Became FACEIT friends"
+			"FRIENDSHIP_IMPORTED":
+				event_title = "История дружбы перенесена из старого сохранения" if ui.ui_language=="ru" else "Friendship restored from an older save"
 			"TEAM_JOINED":
 				event_title = "Попали в один состав" if ui.ui_language=="ru" else "Joined the same roster"
 			"TEAM_REJOINED":
