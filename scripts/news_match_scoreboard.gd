@@ -429,7 +429,7 @@ static func _team_comparison(ui,parent: Control,teams: Array) -> void:
 	var box:=Matchroom.panel(parent,Color("#142334"))
 	Matchroom.label(box,loc(ui,"СРАВНЕНИЕ КОМАНД","TEAM COMPARISON"),12,Design.WHITE)
 	for key in ["kills","assists","rating"]:
-		var average:=key=="rating"
+		var average: bool=key=="rating"
 		var a:=_team_value(teams[0],key,average)
 		var b:=_team_value(teams[1],key,average)
 		if a<0.0 or b<0.0: continue

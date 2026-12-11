@@ -421,7 +421,7 @@ static func _link_change(ui,slot: String,expected_uid: String,connect: bool) -> 
 
 static func _identity_banner(index: int) -> Texture2D:
 	if _identity_banners.has(index): return _identity_banners[index]
-	var hex:=LINK_ACCENTS[index].to_html(false)
+	var hex: String=Color(LINK_ACCENTS[index]).to_html(false)
 	var svg: String='<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="180" viewBox="0 0 1000 180"><defs><linearGradient id="g"><stop stop-color="#131a31"/><stop offset="1" stop-color="#'+hex+'" stop-opacity=".48"/></linearGradient><pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M36 0H0V36" fill="none" stroke="#'+hex+'" stroke-opacity=".12"/></pattern></defs><rect width="1000" height="180" fill="#121726"/><rect width="1000" height="180" fill="url(#g)"/><rect width="1000" height="180" fill="url(#grid)"/><g fill="none" stroke="#'+hex+'" opacity=".65" stroke-width="2"><path d="M610 180L790 0M650 180L830 0M845 180L1000 25"/><circle cx="850" cy="90" r="63"/><circle cx="850" cy="90" r="49" stroke-dasharray="4 7"/><path d="M825 106l-8 8a18 18 0 0 1-25-25l27-27a18 18 0 0 1 25 0m31 12 8-8a18 18 0 0 1 25 25l-27 27a18 18 0 0 1-25 0m-26-12 40-40" stroke-width="8" stroke-linecap="round"/></g></svg>'
 	var image:=Image.new()
 	if image.load_svg_from_string(svg)!=OK: return null
