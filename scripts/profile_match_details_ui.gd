@@ -256,7 +256,26 @@ static func _fill_table(ui,window: Window,grid: GridContainer,team: Array,id: St
 		var before: Variant=p.get("elo_before")
 		var after: Variant=p.get("elo_after")
 		var transition := "%s → %s"%[str(int(before)) if Analysis.number(before) else "—",str(int(after)) if Analysis.number(after) else "—"]
-		_cell(ui,grid,transition+"  ("+Analysis.signed(d)+")",150,Analysis.delta_color(d),fill,true)
+		var tile := PanelContainer.new()
+		tile.custom_minimum_size=Vector2(150,30)
+		tile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		tile.add_theme_stylebox_override("panel",UI.surface(fill,fill,3))
+		grid.add_child(tile)
+		var movement := HBoxContainer.new()
+		movement.alignment=BoxContainer.ALIGNMENT_CENTER
+		movement.add_theme_constant_override("separation",5)
+		tile.add_child(movement)
+		_label(ui,movement,str(int(before)) if Analysis.number(before) else "—",12,MUTED)
+		_label(ui,movement,"→",12,MUTED)
+		_label(ui,movement,str(int(after)) if Analysis.number(after) else "—",14,WHITE,true)
+		var delta_ink := Analysis.delta_color(d)
+		var chip := PanelContainer.new()
+		chip.custom_minimum_size.x=38
+		chip.add_theme_stylebox_override("panel",UI.surface(Color("#172333").lerp(delta_ink,0.15),delta_ink.darkened(0.55),4))
+		movement.add_child(chip)
+		var change := _label(ui,chip,Analysis.signed(d),12,delta_ink,true)
+		change.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		tile.tooltip_text=transition+"  ("+Analysis.signed(d)+")"
 		for key in ["kills","deaths","assists"]: _cell(ui,grid,_metric(p,key),42,ink,fill,selected)
 		_cell(ui,grid,"%.1f"%(float(p["damage"])/rounds) if _metric(p,"damage")!="—" and rounds>0 else "—",64,ink,fill)
 		_cell(ui,grid,"%.0f%%"%(100.0*float(p["headshots"])/float(p["kills"])) if _metric(p,"headshots")!="—" and _metric(p,"kills")!="—" and int(p["kills"])>0 else "—",58,ink,fill)
