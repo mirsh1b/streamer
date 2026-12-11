@@ -292,7 +292,10 @@ static func _nav_button(ui,parent: Control,info: Array) -> Button:
 static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	var active: Dictionary = s["session"]
 	var connected := not active.is_empty()
-	var server_row := row(root,8)
+	var available_width: float=ui.page_scroll.size.x-32.0 if is_instance_valid(ui.page_scroll) and ui.page_scroll.size.x>100.0 else ui.get_viewport_rect().size.x
+	var server_row: BoxContainer=HBoxContainer.new() if available_width>=880.0 else VBoxContainer.new()
+	server_row.add_theme_constant_override("separation",8)
+	root.add_child(server_row)
 	for i in range(DM.MAPS.size()):
 		var selected: bool = ui.dm_server==i
 		var card := studio_panel(server_row,Color("#233041") if selected else PANEL,GREEN if selected else EDGE,6)
@@ -303,7 +306,7 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 		tile_skin.border_width_left=2 if selected else 1
 		frame.add_theme_stylebox_override("panel",tile_skin)
 		var tile := row(card,8)
-		if ui.get_viewport_rect().size.x>=1150:
+		if available_width>=1220.0 or server_row is VBoxContainer:
 			var thumbnail := Identity.plate(tile,str(DM.MAPS[i]),selected)
 			var map_texture := Art.map_art(str(DM.MAPS[i]))
 			if map_texture!=null:
@@ -314,6 +317,7 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 		var headline := row(body,4)
 		var map_title := server_strong(str(DM.MAPS[i]).capitalize(),20,WHITE)
 		map_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		map_title.custom_minimum_size.x=ceili(map_title.get_theme_font("font").get_string_size(map_title.text,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x+4.0)
 		headline.add_child(map_title)
 		var count := label("",15,GREEN)
 		count.name = "DMCount%d"%i
@@ -350,7 +354,7 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 		b.add_theme_stylebox_override("disabled",tile_button)
 		b.add_theme_color_override("font_disabled_color",Color("#b2ffd0") if selected else MUTED)
 		b.disabled = ui.activity_busy or selected
-	var columns: BoxContainer = HBoxContainer.new() if ui.get_viewport_rect().size.x>=1150 else VBoxContainer.new()
+	var columns: BoxContainer = HBoxContainer.new() if available_width>=1250.0 else VBoxContainer.new()
 	columns.add_theme_constant_override("separation",10)
 	columns.name = "DMMainColumns"
 	root.add_child(columns)
@@ -441,7 +445,7 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 			ui.set_meta("dm_roster_sort",mode)
 			sorting.select(mode)
 			refresh(ui))
-	var wide: bool = ui.get_viewport_rect().size.x>=1450
+	var wide: bool = available_width>=1450.0
 	for i in range(tree.columns):
 		tree.set_column_expand(i,i==1)
 		var width := 36
@@ -542,13 +546,18 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	var condition_row := row(control,10)
 	var energy_column := stack(condition_row,3)
 	var fatigue_column := stack(condition_row,3)
+	var energy_header := row(energy_column,5)
+	server_icon(energy_header,"TRAINING",GREEN,16)
 	var energy := server_strong("",15,GREEN)
 	energy.name = "DMEnergy"
 	energy.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	energy_column.add_child(energy)
+	energy_header.add_child(energy)
+	var fatigue_header := row(fatigue_column,5)
+	server_icon(fatigue_header,"STATS",Color("#ffb06c"),16)
 	var fatigue := server_strong("",15,Color("#ffb06c"))
 	fatigue.name="DMFatigue"
-	fatigue_column.add_child(fatigue)
+	fatigue.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	fatigue_header.add_child(fatigue)
 	var bar := ProgressBar.new()
 	bar.name = "DMEnergyBar"
 	bar.max_value = 100
@@ -577,12 +586,19 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 		var value := server_strong("—",28,GREEN if key=="K/D" else WHITE)
 		value.name="DMLiveValue"+key.replace("/","").replace("%","")
 		cell.add_child(value)
+	var rhythm_line := row(control,6)
+	rhythm_line.name="DMRhythmLine"
+	server_icon(rhythm_line,"FACEIT",Color("#ff8b9b"),16)
 	var rhythm := server_strong("",14,Color("#d0baff"),true)
 	rhythm.name = "DMRhythm"
-	control.add_child(rhythm)
+	rhythm.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	rhythm_line.add_child(rhythm)
+	var warmup_line := row(control,6)
+	server_icon(warmup_line,"TRAINING",GREEN,16)
 	var readiness := server_strong("",14,GREEN,true)
 	readiness.name = "DMWarmup"
-	control.add_child(readiness)
+	readiness.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	warmup_line.add_child(readiness)
 	var skill_row := row(control,5)
 	for i in range(3):
 		var cell := PanelContainer.new()
@@ -601,9 +617,12 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 		var value := server_strong("",21,GREEN)
 		value.name="DMSkillValue%d"%i
 		inner.add_child(value)
+	var gains_line := row(control,6)
+	server_icon(gains_line,"STATS",Color("#bfcee0"),16)
 	var gains := label("",14,Color("#bfcee0"),true)
 	gains.name = "DMGains"
-	control.add_child(gains)
+	gains.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	gains_line.add_child(gains)
 	var notice := label(str(ui.dm_notice),14,Color("#bfcee0"),true)
 	notice.name = "DMNotice"
 	control.add_child(notice)
@@ -1128,6 +1147,8 @@ static func refresh(ui) -> void:
 	if is_instance_valid(rhythm_label):
 		var rhythm: Dictionary = summary.get("rhythm",{}) if summary.get("rhythm",{}) is Dictionary else {}
 		rhythm_label.visible = connected or not rhythm.is_empty()
+		var rhythm_line := root.find_child("DMRhythmLine",true,false) as Control
+		if is_instance_valid(rhythm_line): rhythm_line.visible=rhythm_label.visible
 		rhythm_label.text = localize(ui,"Форма: ожидание первой перестрелки","Rhythm: waiting for first encounter") if rhythm.is_empty() else _rhythm_text(ui,rhythm)
 		if not rhythm.is_empty():
 			rhythm_label.modulate=Color.WHITE
