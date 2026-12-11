@@ -92,7 +92,7 @@ static func metric(ui,p: Control,head: String,value: String,tint: Color=TEXT) ->
 	label(ui,v,value,26,tint,true)
 
 static func podium(ui,p: Control,rows: Array,legacy: bool,live: bool) -> void:
-	var v:=panel(p,Color("#171f2a"),Color("#4d4840"),10)
+	var v:=panel(p,Color("#171f2a"),Color("#4d4840"),6)
 	v.name="MonthlyLadderPodium"
 	label(ui,v,w(ui,"PODIUM  /  THE FRONT RUNNERS","ПЬЕДЕСТАЛ  /  ЛИДЕРЫ ГОНКИ"),15,GOLD,true)
 	var h:=row(v,6)
@@ -108,7 +108,7 @@ static func podium(ui,p: Control,rows: Array,legacy: bool,live: bool) -> void:
 		if podium_frame!=null:
 			podium_frame.size_flags_vertical=Control.SIZE_SHRINK_END
 			podium_frame.size_flags_stretch_ratio=1.35 if i==0 else 1.0
-			podium_frame.custom_minimum_size.y=148 if i==0 else 119 if i==1 else 105
+			podium_frame.custom_minimum_size.y=114 if i==0 else 100
 		var rank_label:=label(ui,slot,[w(ui,"01  /  GOLD","01  /  ЗОЛОТО"),w(ui,"02  /  SILVER","02  /  СЕРЕБРО"),w(ui,"03  /  BRONZE","03  /  БРОНЗА")][i],11,tint,true)
 		rank_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		if entry.is_empty() or entry.get("id","")=="you":
@@ -144,7 +144,7 @@ static func crest(p: Control) -> void:
 	if img.load_svg_from_string(svg)!=OK: return
 	var view:=TextureRect.new()
 	view.texture=ImageTexture.create_from_image(img)
-	view.custom_minimum_size=Vector2(150,100)
+	view.custom_minimum_size=Vector2(100,65)
 	view.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	view.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	view.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -249,14 +249,14 @@ static func build(ui) -> void:
 	var own_elo:=int(L.Accounts.primary(c,"elo",650)) if live and L.Accounts.state(c)["own"].has("main") else int(own.get("elo",0))
 	var width: float=ui.page_scroll.size.x
 	if width<100: width=ui.get_viewport_rect().size.x-280
-	var hero:=panel(ui.page_container,Color("#211d21"),Color("#a35b36"),12)
+	var hero:=panel(ui.page_container,Color("#211d21"),Color("#a35b36"),7)
 	banner(hero)
 	var head:=row(hero,14)
 	var intro:=VBoxContainer.new()
 	intro.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	head.add_child(intro)
 	label(ui,intro,"FACEIT   /   MONTHLY RACE",11,ORANGE,true)
-	label(ui,intro,w(ui,"Monthly ladder","Ладдер месяца"),30,TEXT,true)
+	label(ui,intro,w(ui,"Monthly ladder","Ладдер месяца"),25,TEXT,true)
 	label(ui,intro,month_name(ui,key)+"  ·  "+(w(ui,"ACTIVE SEASON","ГОНКА ИДЁТ") if live else w(ui,"FINAL RESULTS","ИТОГИ")),13,BLUE,true)
 	if live:
 		var bounds:=Dates.month_bounds(day)
@@ -287,7 +287,7 @@ static func build(ui) -> void:
 	body.add_child(left)
 	var right:=VBoxContainer.new()
 	right.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	right.add_theme_constant_override("separation",10)
+	right.add_theme_constant_override("separation",6)
 	body.add_child(right)
 	var choices: Array=[current]
 	for k in s["archive"]:

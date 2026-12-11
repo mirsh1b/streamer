@@ -100,7 +100,7 @@ static func build(ui, parent: Control) -> void:
 	var notes := TextEdit.new()
 	notes.name="AntiCheatDescription"
 	notes.placeholder_text=words(ui,"Описание (до 500 символов)","Description (up to 500 characters)")
-	notes.custom_minimum_size.y=88
+	notes.custom_minimum_size.y=64
 	notes.wrap_mode=TextEdit.LINE_WRAPPING_BOUNDARY
 	left.add_child(notes)
 	var selection := {"ids":[]}
@@ -136,8 +136,7 @@ static func build(ui, parent: Control) -> void:
 	for item in cases: points+=int(item.get("elo_refund",0))
 	left.add_child(HSeparator.new())
 	left.add_child(ui._label(words(ui,"Моя статистика","My statistics"),16,WHITE,true))
-	left.add_child(ui._label(words(ui,"Отправлено: %d","Sent: %d")%sent,13,WHITE,false))
-	left.add_child(ui._label(words(ui,"Подтверждено: %d","Confirmed: %d")%confirmed,13,GREEN,true))
+	wrapped(ui,left,words(ui,"Отправлено: %d · Подтверждено: %d","Sent: %d · Confirmed: %d")%[sent,confirmed],13,WHITE)
 	left.add_child(ui._label(words(ui,"Возвращено: +%d ELO","Refunded: +%d ELO")%points,14,GREEN,true))
 	var filter := OptionButton.new()
 	filter.name="AntiCheatFilter"
@@ -146,7 +145,7 @@ static func build(ui, parent: Control) -> void:
 	middle.add_child(filter)
 	var list := ItemList.new()
 	list.name="AntiCheatTickets"
-	list.custom_minimum_size.y=300
+	list.custom_minimum_size.y=240
 	list.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	list.add_theme_constant_override("v_separation",10)
 	middle.add_child(list)

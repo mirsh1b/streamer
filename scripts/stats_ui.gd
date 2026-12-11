@@ -174,7 +174,6 @@ static func build_ladder(ui) -> void:
 	_metric(ui, overview, "TOP %", Stats.percent(own_rank, rankings.size()) if own_rank>0 else "—", "ELO rank percentile")
 	_metric(ui, overview, "LEADER ELO", str(int(rankings[0]["elo"])) if not rankings.is_empty() else "—", str(rankings[0]["name"]) if not rankings.is_empty() else "—")
 	var card: VBoxContainer = ui._card(ui.page_container, "PLAYER RANKINGS", "EU · Матчи за карьеру · WR / K/D / HS / ADR / рейтинг за последние 20 матчей" if ui.ui_language=="ru" else "EU · Career matches · WR / K/D / HS / ADR / rating: last 20 matches", 0)
-	card.add_child(ui._button("FACEIT SEASON TOP 20", Callable(ui, "_show_page").bind("FACEIT_SEASON"), true))
 	var controls := _row(card)
 	controls.add_child(ui._label("ФИЛЬТР" if ui.ui_language=="ru" else "FILTER",11,MUTED,true))
 	_picker(ui, controls, ["ALL", "ROOKIE", "SEMI-PRO", "T3", "T2", "T1", "LVL 1", "LVL 2", "LVL 3", "LVL 4", "LVL 5", "LVL 6", "LVL 7", "LVL 8", "LVL 9", "LVL 10", "ELITE"], ui.ladder_filter, func(value: String):
@@ -211,6 +210,7 @@ static func build_ladder(ui) -> void:
 		ui._show_page("LADDER"), false)
 	reset_button.name = "FaceitLadderReset"
 	controls.add_child(reset_button)
+	controls.add_child(ui._button("FACEIT SEASON TOP 20", Callable(ui, "_show_page").bind("FACEIT_SEASON"), true))
 	var season_ranks := {}
 	if ui.ladder_sort == "SEASON ELO":
 		var season_rows: Array = rankings.duplicate()
@@ -245,7 +245,7 @@ static func build_ladder(ui) -> void:
 				av = float(a[key]) if int(a["count"]) > 0 and (key!="kd" or bool(a.get("kd_available",false))) else -1.0
 				bv = float(b[key]) if int(b["count"]) > 0 and (key!="kd" or bool(b.get("kd_available",false))) else -1.0
 			return av > bv if av != bv else int(a["rank"]) < int(b["rank"]))
-	var page_size := 5 if ui.get_viewport_rect().size.y<820.0 else (10 if ui.get_viewport_rect().size.y<1000.0 else 13)
+	var page_size := clampi(floori((ui.page_scroll.size.y-420.0)/64.0),3,12)
 	var pages := maxi(1, ceili(float(filtered.size()) / float(page_size)))
 	ui.ladder_page = clampi(int(ui.ladder_page), 0, pages - 1)
 	var table := _grid(card, 11)

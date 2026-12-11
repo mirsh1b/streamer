@@ -370,7 +370,7 @@ static func _hub_action(ui,parent: Control,title: String,callback: Callable,tint
 	parent.add_child(b)
 	var fade := func(on: bool):
 		if b.disabled: return
-		var previous: Variant=b.get_meta("hub_tween",null)
+		var previous: Variant=b.get_meta("hub_tween") if b.has_meta("hub_tween") else null
 		if previous is Tween and previous.is_valid(): previous.kill()
 		var active: bool=selected or (b.toggle_mode and b.button_pressed)
 		var fill := HUB_INK.lerp(tint,0.29 if on else (0.22 if active else 0.075))
@@ -712,7 +712,7 @@ static func build(ui,parent: Control) -> void:
 				var active_tab: bool=int(child.get_meta("hub_index",-1))==index
 				child.set_pressed_no_signal(active_tab)
 				var tint: Color=child.get_meta("hub_tint",HUB_BLUE)
-				var hover_tween: Variant=child.get_meta("hub_tween",null)
+				var hover_tween: Variant=child.get_meta("hub_tween") if child.has_meta("hub_tween") else null
 				if hover_tween is Tween and hover_tween.is_valid(): hover_tween.kill()
 				var skin := child.get_theme_stylebox("normal") as StyleBoxFlat
 				skin.bg_color=HUB_INK.lerp(tint,0.22 if active_tab else 0.075)
@@ -722,7 +722,7 @@ static func build(ui,parent: Control) -> void:
 			1: _hub_friends(ui,content,s,social,busy,true)
 			2: _hub_stacks(ui,content,s,busy)
 			3: _hub_discovery(ui,content,busy)
-		var previous: Variant=content.get_meta("hub_transition",null)
+		var previous: Variant=content.get_meta("hub_transition") if content.has_meta("hub_transition") else null
 		if previous is Tween and previous.is_valid(): previous.kill()
 		content.modulate.a=1.0
 		if ui.animate_pages:

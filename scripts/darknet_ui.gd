@@ -232,9 +232,9 @@ func _render() -> void:
 	var brand:=VBoxContainer.new()
 	brand.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	brand.add_theme_constant_override("separation",2)
-	if host.get_viewport_rect().size.x>=1200.0: Studio.art(top,"DARK",Vector2(96,52))
+	if host.get_viewport_rect().size.x>=1200.0: Studio.art(top,"DARK",Vector2(74,40))
 	top.add_child(brand)
-	_label(brand,"DARKNET /",29,RED)
+	_label(brand,"DARKNET /",23,RED)
 	_label(brand,trn("РЫНОК КИБЕРСПОРТА  ·  АНОНИМНАЯ ЗОНА","ESPORTS MARKET  ·  ANONYMOUS ZONE"),11,MUTED)
 	var funds: Dictionary=Market.funds(c,"you")
 	_stat(top,trn("Баланс","Balance"),"$%d"%int(funds["balance"]),GREEN).name="DarknetLiveBalance"
@@ -243,7 +243,7 @@ func _render() -> void:
 	_nav(_flow(header))
 	root_body=VBoxContainer.new()
 	root_body.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	root_body.add_theme_constant_override("separation",12)
+	root_body.add_theme_constant_override("separation",6)
 	add_child(root_body)
 	if not notice.is_empty():
 		var feedback:=_box(root_body,RAISED)
@@ -330,8 +330,10 @@ func _market() -> void:
 	if filtered.is_empty():
 		_empty(trn("Нет предложений","No offers"),trn("Новые предложения могут появляться каждую игровую неделю. Измени фильтры или вернись позже.","New listings may appear each game week. Change filters or return later."))
 		return
-	page=clampi(page,0,maxi(0,ceili(float(filtered.size())/PAGE_SIZE)-1))
-	var visible_rows := filtered.slice(page*PAGE_SIZE,(page+1)*PAGE_SIZE)
+	# Browser chrome consumes part of the window: budget against the real workspace.
+	var page_size := clampi(floori((host.page_scroll.size.y-400.0)/70.0),3,PAGE_SIZE)
+	page=clampi(page,0,maxi(0,ceili(float(filtered.size())/page_size)-1))
+	var visible_rows := filtered.slice(page*page_size,(page+1)*page_size)
 	var current: Dictionary=visible_rows[0]
 	for a in visible_rows:
 		if a["lot"]==selected: current=a; break
@@ -341,13 +343,13 @@ func _market() -> void:
 	root_body.add_child(content)
 	var list := _box(content)
 	var pagination := _flow(list)
-	_label(pagination,trn("Лоты · %d из %d","Listings · %d of %d")%[page+1,ceili(float(filtered.size())/PAGE_SIZE)],14,TEXT).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	_label(pagination,trn("Лоты · %d из %d","Listings · %d of %d")%[page+1,ceili(float(filtered.size())/page_size)],14,TEXT).size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var prev := _button(pagination,"‹",_change_page.bind(-1))
 	prev.custom_minimum_size.x=38
 	prev.disabled=page==0
 	var next := _button(pagination,"›",_change_page.bind(1))
 	next.custom_minimum_size.x=38
-	next.disabled=(page+1)*PAGE_SIZE>=filtered.size()
+	next.disabled=(page+1)*page_size>=filtered.size()
 	for a in visible_rows:
 		var id := str(a["lot"])
 		var metric := Data.metrics(a["history"])
@@ -358,7 +360,7 @@ func _market() -> void:
 		button.expand_icon=true
 		button.add_theme_constant_override("icon_max_width",42)
 		button.alignment=HORIZONTAL_ALIGNMENT_LEFT
-		button.custom_minimum_size.y=62
+		button.custom_minimum_size.y=54
 		button.clip_text=true
 		button.tooltip_text=str(a["seller"])+" · "+id
 	_detail(content,current)

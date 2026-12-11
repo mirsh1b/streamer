@@ -431,7 +431,7 @@ static func match_desk(ui, parent: Control, p: Dictionary, played: Array=[], ful
 	var chart := Graph.new()
 	chart.name="OverviewRatingTrend"
 	chart.configure("RATING_TREND",trend,PackedStringArray([localized_text(ui,"No rated matches yet","Пока нет матчей с рейтингом"),localized_text(ui,"Older → newer","Раньше → позже")]))
-	chart.custom_minimum_size.y=150 if roomy else 110
+	chart.custom_minimum_size.y=(112 if roomy else 96) if not full_history else (150 if roomy else 110)
 	timeline.add_child(chart)
 	if pro and not trend.is_empty():
 		var insight := HFlowContainer.new()
@@ -575,7 +575,7 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	identity_frame.add_child(wash)
 	identity_frame.move_child(wash,0)
 	var padding := panel.get_parent() as MarginContainer
-	for edge in ["left","right","top","bottom"]: padding.add_theme_constant_override("margin_"+edge,16 if edge in ["left","right"] else 12)
+	for edge in ["left","right","top","bottom"]: padding.add_theme_constant_override("margin_"+edge,12 if edge in ["left","right"] else 7)
 	panel.add_theme_constant_override("separation",8)
 	var wide: bool = ui.page_scroll.size.x>=820.0 and str(ui.profile_tab)!="CAREER" and not p.has("retired_day")
 	var full_profile := str(ui.profile_tab) in ["ATTRIBUTES","FACEIT","SOCIAL"]
@@ -597,7 +597,7 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	summary.add_child(performance)
 	section_heading(ui,performance,localized_text(ui,"PRO SCENE","ПРО-СЦЕНА") if pro else "FACEIT")
 	var identity := HBoxContainer.new()
-	var portrait_size := 144.0 if three and ui.get_viewport_rect().size.y>=820.0 else (112.0 if wide else 96.0)
+	var portrait_size := 120.0 if three else (104.0 if wide else 96.0)
 	identity.add_theme_constant_override("separation",14)
 	identity_column.add_child(identity)
 	if id == "you":

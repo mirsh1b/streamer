@@ -140,7 +140,7 @@ static func build(ui) -> void:
 		else:
 			top.add_child(ui._profile_button("you" if bool(leader.get("own",false)) else leader_id,caption,26,100,"FACEIT"))
 	var limit := mini(20,rows.size())
-	var page_size := top_page_size(ui.get_viewport_rect().size.y)
+	var page_size := mini(top_page_size(ui.get_viewport_rect().size.y),clampi(floori((ui.page_scroll.size.y-410.0)/44.0),3,12))
 	var pages := maxi(1,ceili(float(limit)/float(page_size)))
 	var page := clampi(int(ui.get_meta("season_top_page",0)),0,pages-1)
 	ui.set_meta("season_top_page",page)

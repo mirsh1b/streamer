@@ -275,7 +275,7 @@ func setup(host: Control,p: Dictionary,in_browser: bool = false) -> void:
 	var body := HBoxContainer.new()
 	body.add_theme_constant_override("separation",8)
 	body.size_flags_vertical=Control.SIZE_EXPAND_FILL
-	if embedded: body.custom_minimum_size.y=clampf(ui.get_viewport_rect().size.y-320.0,340.0,740.0)
+	if embedded: body.custom_minimum_size.y=clampf(ui.page_scroll.size.y-300.0,260.0,680.0)
 	else: body.custom_minimum_size.y=240
 	root.add_child(body)
 	facet_panel=PanelContainer.new()
