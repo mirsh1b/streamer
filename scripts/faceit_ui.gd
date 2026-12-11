@@ -1626,6 +1626,8 @@ static func profile(ui) -> void:
 		training=profile_content
 	else:
 		var captions: Array = ["Обзор","Информация","История и сравнение","Подробнее"] if ui.ui_language=="ru" else ["Overview","About","History & comparison","Details"]
+		if not ui.faceit_workspace and str(ui.profile_tab) in ["ATTRIBUTES","FACEIT"]:
+			captions[2]="ПРО-матчи" if ui.ui_language=="ru" else "Pro matches"
 		if str(ui.profile_tab)=="SOCIAL":
 			captions[2]="Связи и матчи" if ui.ui_language=="ru" else "Connections & matches"
 			captions[3]="Аккаунт и жалобы" if ui.ui_language=="ru" else "Account & reports"
@@ -1643,7 +1645,7 @@ static func profile(ui) -> void:
 			if str(ui.profile_tab)=="ATTRIBUTES":
 				captions.append("Навыки" if ui.ui_language=="ru" else "Skills")
 			else:
-				captions.append("Статистика матчей" if ui.ui_language=="ru" else "Match stats")
+				captions.append("ПРО-статистика" if ui.ui_language=="ru" else "Pro stats")
 		# Map knowledge is private and is rendered only for the controlled player.
 		if str(ui.profile_tab)=="ATTRIBUTES" and id=="you":
 			maps_index=captions.size()
@@ -1801,6 +1803,10 @@ static func profile(ui) -> void:
 		ProfileLayout.label(ui,left,ui._t("FACEIT matchmaking suspended.")+" · "+BanCalendar.date_text(Moderation.ban_until(ui.career,id)),12,RED,true)
 	match str(ui.profile_tab):
 		"FACEIT":
+			if not ui.faceit_workspace:
+				ProfileLayout.CharacterLinks.pro_card(ui,right,p,ProfileLayout.club_tag(ui.career,p))
+				ProfileLayout.match_desk(ui,analysis,p,ProfileLayout.official_maps(ui,p))
+				return
 			if not hud_overview:
 				var cards := GridContainer.new()
 				cards.columns = 3 if not ui.faceit_workspace and ui.page_scroll.size.x>=820.0 else 2
@@ -1848,8 +1854,11 @@ static func profile(ui) -> void:
 				ProfileLayout.attributes(ui,right,development,p)
 			else:
 				_scouted_attributes(ui,right,p,development,id)
-			ProfileLayout.history(ui,analysis,p)
-			ProfileLayout.compare(ui,analysis,p,World.account_ladder(ui.career),rank)
+			if ui.faceit_workspace:
+				ProfileLayout.history(ui,analysis,p)
+				ProfileLayout.compare(ui,analysis,p,World.account_ladder(ui.career),rank)
+			else:
+				ProfileLayout.match_desk(ui,analysis,p,ProfileLayout.official_maps(ui,p))
 			if ui.faceit_workspace and id=="you" and Accounts.signed_in(ui.career):
 				var profile_side := VBoxContainer.new()
 				profile_side.custom_minimum_size.x = 225
