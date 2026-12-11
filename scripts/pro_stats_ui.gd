@@ -1,4 +1,5 @@
 extends RefCounted
+const RoleDisplay = preload("res://scripts/role_choice.gd")
 const ProfileName = preload("res://scripts/profile_name_badge.gd")
 
 const Stats = preload("res://scripts/pro_stats.gd")
@@ -598,13 +599,15 @@ static func _match_view(ui,body: VBoxContainer,opts: Dictionary,maps: Array) -> 
 			n.custom_minimum_size.x = 120
 			n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			heading.add_child(n)
-			for spec in [["K",35],["D",35],["A",35],["ADR",56],["KAST",65],["RTG",58]]:
+			for spec in [[loc(ui,"ROLE","РОЛЬ"),72],["K",35],["D",35],["A",35],["ADR",56],["KAST",65],["RTG",58]]:
 				_cell(ui,heading,str(spec[0]),int(spec[1]),BLUE)
 			for p in m["rows"]:
 				if int(p[Stats.SIDE]) != side:
 					continue
 				var row := _line(ui,box)
 				_name(ui,row,str(p[Stats.ID]),str(p[Stats.NAME]),_player.bind(ui,body,opts,str(p[Stats.ID])))
+				var role := RoleDisplay.recorded({"role":p[Stats.ROLE]} if p.size()>Stats.ROLE else {})
+				_cell(ui,row,role,72,RoleDisplay.ink(role))
 				for k in [Stats.K,Stats.D,Stats.A]:
 					_cell(ui,row,str(p[k]),35)
 				_cell(ui,row,"%.0f" % (float(p[Stats.DMG])/maxf(1.0,float(m["rounds"]))),56)

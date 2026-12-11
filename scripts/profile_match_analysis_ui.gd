@@ -1,4 +1,5 @@
 extends RefCounted
+const RoleDisplay = preload("res://scripts/role_choice.gd")
 const Editorial = preload("res://scripts/profile_editorial.gd")
 
 const World = preload("res://scripts/faceit_world.gd")
@@ -40,8 +41,8 @@ static func metric(p: Dictionary,key: String,rounds: int) -> Variant:
 static func sorted(ui,team: Array,key: String,descending: bool,rounds: int) -> Array:
 	var rows := team.duplicate()
 	rows.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
-		var av: Variant = a.get("name",a.get("id","")) if key=="name" else Board.rating(ui.career,a)["elo"] if key=="elo" else metric(a,key,rounds)
-		var bv: Variant = b.get("name",b.get("id","")) if key=="name" else Board.rating(ui.career,b)["elo"] if key=="elo" else metric(b,key,rounds)
+		var av: Variant = a.get("name",a.get("id","")) if key=="name" else (null if RoleDisplay.recorded(a)=="—" else RoleDisplay.recorded(a)) if key=="role" else Board.rating(ui.career,a)["elo"] if key=="elo" else metric(a,key,rounds)
+		var bv: Variant = b.get("name",b.get("id","")) if key=="name" else (null if RoleDisplay.recorded(b)=="—" else RoleDisplay.recorded(b)) if key=="role" else Board.rating(ui.career,b)["elo"] if key=="elo" else metric(b,key,rounds)
 		if key=="elo":
 			if int(av)<=0: av=null
 			if int(bv)<=0: bv=null
@@ -80,7 +81,7 @@ static func selector(ui,parent: Control,board: Array,selected: String,callback: 
 	parent.add_child(pick)
 	for p in board:
 		if str(p["id"])==exclude: continue
-		pick.add_item(str(p.get("name",p["id"])))
+		pick.add_item(str(p.get("name",p["id"]))+" · "+RoleDisplay.recorded(p))
 		pick.set_item_metadata(pick.item_count-1,p["id"])
 		if str(p["id"])==selected: pick.select(pick.item_count-1)
 	pick.item_selected.connect(func(i: int): callback.call(str(pick.get_item_metadata(i))))
@@ -120,6 +121,8 @@ static func comparison(ui,parent: Control,board: Array,id: String,rounds: int) -
 			text.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			body.add_child(text)
 			label(text,str(p.get("name",p["id"])),19,ORANGE)
+			var role := RoleDisplay.recorded(p)
+			label(text,role,13,RoleDisplay.ink(role)).tooltip_text=RoleDisplay.hint(role,ui.ui_language=="ru")
 			label(text,(str(elo)+("*" if rating["current"] else "")+" ELO") if elo>0 else "ELO —",16)
 		for pair in [["Δ ELO","delta"],["K","kills"],["D","deaths"],["A","assists"],["ADR","adr"],["HS%","hs"],["Rating","rating"]]:
 			var line := PanelContainer.new()

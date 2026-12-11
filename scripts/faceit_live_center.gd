@@ -1,4 +1,5 @@
 extends RefCounted
+const RoleDisplay = preload("res://scripts/role_choice.gd")
 const MatchFormat = preload("res://scripts/match_score_rules.gd")
 const RankedGrief=preload("res://scripts/ranked_grief.gd")
 
@@ -475,6 +476,9 @@ static func roster(ui,parent: Control,lobby: Dictionary,result: Dictionary,side:
 		identity.add_child(nick)
 		var person := World.profile(ui.career,id)
 		var meta := Age.append_caption(("%d ELO"%elo) if elo>0 else "—",person,int(ui.career.get("day",1)),ui.ui_language)
+		var role := RoleDisplay.recorded(p)
+		var role_label := text(ui,identity,role,11,RoleDisplay.ink(role),true)
+		role_label.tooltip_text=RoleDisplay.hint(role,ui.ui_language=="ru")
 		var sub := text(ui,identity,meta,11,MUTED)
 		sub.autowrap_mode=TextServer.AUTOWRAP_OFF
 		sub.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS

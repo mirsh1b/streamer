@@ -1,4 +1,5 @@
 extends RefCounted
+const RoleDisplay = preload("res://scripts/role_choice.gd")
 const MatchFormat = preload("res://scripts/match_score_rules.gd")
 const Editorial = preload("res://scripts/profile_editorial.gd")
 const RatingV2 = preload("res://scripts/match_rating_v2.gd")
@@ -200,7 +201,7 @@ static func _table(ui,window: Window,parent: Control,board: Array,side: int,id: 
 	_hero_label(ui,head,str(score),20,ResultBadge.tint(ResultBadge.outcome(score,other)) if other>=0 else tint)
 	var grid := GridContainer.new()
 	grid.name="ProfileMatchTeam%d"%side
-	grid.columns=9
+	grid.columns=10
 	grid.add_theme_constant_override("h_separation",0)
 	grid.add_theme_constant_override("v_separation",2)
 	box.add_child(grid)
@@ -210,9 +211,9 @@ static func _table(ui,window: Window,parent: Control,board: Array,side: int,id: 
 static func _fill_table(ui,window: Window,grid: GridContainer,team: Array,id: String,rounds: int,state: Dictionary,mvp: String) -> void:
 	if not is_instance_valid(grid) or not is_instance_valid(window): return
 	Analysis.clear(grid)
-	var widths := [100,0,150,42,42,42,64,58,66]
-	var headings := ["LVL / ELO",loc(ui,"Игрок","Player"),loc(ui,"ELO ДО → ПОСЛЕ","ELO BEFORE → AFTER"),"K","D","A","ADR","HS%","Rating"]
-	var keys := ["elo","name","delta","kills","deaths","assists","adr","hs","rating"]
+	var widths := [100,0,72,150,42,42,42,64,58,66]
+	var headings := ["LVL / ELO",loc(ui,"Игрок","Player"),loc(ui,"Роль","Role"),loc(ui,"ELO ДО → ПОСЛЕ","ELO BEFORE → AFTER"),"K","D","A","ADR","HS%","Rating"]
+	var keys := ["elo","name","role","delta","kills","deaths","assists","adr","hs","rating"]
 	for i in range(headings.size()):
 		var key: String=keys[i]
 		var button := Button.new()
@@ -229,7 +230,7 @@ static func _fill_table(ui,window: Window,grid: GridContainer,team: Array,id: St
 		button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 		button.tooltip_text=loc(ui,"Сортировать: ","Sort: ")+headings[i]
 		button.pressed.connect(func():
-			state["descending"]=not state["descending"] if state["key"]==key else key!="name"
+			state["descending"]=not state["descending"] if state["key"]==key else key not in ["name","role"]
 			state["key"]=key
 			_fill_table.call_deferred(ui,window,grid,team,id,rounds,state,mvp))
 		grid.add_child(button)
@@ -242,6 +243,10 @@ static func _fill_table(ui,window: Window,grid: GridContainer,team: Array,id: St
 		_elo_cell(ui,window,grid,p,fill,ink)
 		var nick := _name_link(ui,window,grid,p,selected,ink,fill)
 		if str(p["id"])==mvp: nick.text+=" ★"; nick.tooltip_text+=" · MVP (Rating)"
+		var role := RoleDisplay.recorded(p)
+		var role_cell := _cell(ui,grid,role,72,RoleDisplay.ink(role),fill,true)
+		role_cell.name="ProfileMatchRole_%d"%i
+		role_cell.tooltip_text=RoleDisplay.hint(role,ui.ui_language=="ru")
 		var d: Variant=Analysis.delta(p)
 		var before: Variant=p.get("elo_before")
 		var after: Variant=p.get("elo_after")

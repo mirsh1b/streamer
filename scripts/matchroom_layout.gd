@@ -1,4 +1,5 @@
 extends RefCounted
+const RoleDisplay = preload("res://scripts/role_choice.gd")
 const RankedGrief=preload("res://scripts/ranked_grief.gd")
 const Art = preload("res://scripts/visual_assets.gd")
 const Badge = preload("res://scripts/faceit_level_badge.gd")
@@ -198,7 +199,10 @@ static func player(ui,parent: Control,p: Dictionary,stats: Dictionary,current: b
 	nick.alignment=HORIZONTAL_ALIGNMENT_LEFT
 	nick.add_theme_color_override("font_color",p.get("name_tint",WHITE))
 	nick.tooltip_text=str(p.get("name",id))
-	var role := label(names,str(p.get("role",p.get("preferred_role","EU"))),10,MUTED)
+	var assigned := RoleDisplay.recorded(p)
+	var displayed := assigned if assigned!="—" else RoleDisplay.preferred(p)
+	var role := label(names,displayed,11,RoleDisplay.ink(displayed))
+	role.tooltip_text=RoleDisplay.hint(displayed,ui.ui_language=="ru",assigned!="—")
 	role.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	var mark:=RankedGrief.label(p,ui.ui_language=="ru")
 	if not mark.is_empty():

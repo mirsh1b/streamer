@@ -35,3 +35,25 @@ static func selected(option: OptionButton, fallback: String = "ENTRY") -> String
 	if not is_instance_valid(option) or option.selected < 0 or option.selected >= ROLES.size():
 		return fallback if fallback in ROLES else "ENTRY"
 	return str(ROLES[option.selected])
+
+# UI-only role metadata; historical rows never fall back to today's profile.
+static func recorded(row: Dictionary) -> String:
+	var role := str(row.get("role","")).strip_edges().to_upper()
+	return role if role in ROLES else "—"
+
+static func preferred(row: Dictionary) -> String:
+	var role := str(row.get("preferred_role","")).strip_edges().to_upper()
+	return role if role in ROLES else "—"
+
+static func ink(role: String) -> Color:
+	match role:
+		"ENTRY": return Color("#ffad76")
+		"AWP": return Color("#77d7ff")
+		"SUPPORT": return Color("#8ee0ad")
+		"RIFLER": return Color("#b5a3ff")
+		"IGL": return Color("#f0cf79")
+		_: return Color("#9cb1c8")
+
+static func hint(role: String,ru: bool,history: bool=true) -> String:
+	if role not in ROLES: return "Роль не сохранена" if ru else "Role unavailable"
+	return title(role,ru)+" · "+(("Роль в этом матче" if ru else "Role in this match") if history else ("Основная роль" if ru else "Preferred role"))

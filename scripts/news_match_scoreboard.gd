@@ -1,4 +1,5 @@
 extends RefCounted
+const RoleDisplay = preload("res://scripts/role_choice.gd")
 const RankedGrief=preload("res://scripts/ranked_grief.gd")
 
 const Matchroom = preload("res://scripts/matchroom_layout.gd")
@@ -6,7 +7,7 @@ const World = preload("res://scripts/faceit_world.gd")
 const Badge = preload("res://scripts/faceit_level_badge.gd")
 const Design = preload("res://scripts/cyber_design.gd")
 const WIDTHS := [52,30,30,30,43]
-const ROW_HEIGHT := 35
+const ROW_HEIGHT := 44
 
 static func loc(ui,ru: String,en: String) -> String:
 	return ru if ui.ui_language=="ru" else en
@@ -174,6 +175,11 @@ static func _team(ui,dialog: Window,parent: Control,board: Array,side: int,focus
 		name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		name.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
 		name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		var role := RoleDisplay.recorded(p)
+		var role_label := _label(identity,role,86,RoleDisplay.ink(role),11)
+		role_label.name="NewsMatchRole"
+		role_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
+		b.tooltip_text+="\n"+RoleDisplay.hint(role,ui.ui_language=="ru")
 		if not mark.is_empty():
 			var warning:=_label(identity,mark,86,Color("#ff6666"),10)
 			warning.name="ArchivedConfirmedGrief"
