@@ -46,22 +46,32 @@ static func panel(ui,parent: Control,title: String = "") -> VBoxContainer:
 		box.add_child(ui._label(title,14,BLUE,true))
 	return box
 
-static func _metric_tile(ui,parent: Control,title: String,value: String,caption: String) -> void:
-	var card := PanelContainer.new()
-	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	card.custom_minimum_size = Vector2(190,88)
-	card.add_theme_stylebox_override("panel",ui._make_style(Color("#2b3948"),Color("#50677c"),6))
+static func _metric_tile(ui,parent: Control,title: String,value: String,caption: String,callback: Callable,name: String) -> void:
+	var card := Button.new()
+	card.name=name
+	card.text=""
+	card.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	card.custom_minimum_size=Vector2(190,88)
+	card.focus_mode=Control.FOCUS_ALL
+	card.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	card.tooltip_text=caption+" · Открыть раздел"
+	card.add_theme_stylebox_override("normal",ui._make_style(Color("#2b3948"),Color("#50677c"),6))
+	card.add_theme_stylebox_override("hover",ui._make_style(Color("#354b60"),BLUE,6))
+	card.add_theme_stylebox_override("pressed",ui._make_style(Color("#24384b"),BLUE,6))
+	card.pressed.connect(callback)
 	parent.add_child(card)
-	var margin := MarginContainer.new()
-	for edge in ["left","right","top","bottom"]:
-		margin.add_theme_constant_override("margin_"+edge,12)
+	var margin:=MarginContainer.new()
+	margin.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	for edge in ["left","right","top","bottom"]: margin.add_theme_constant_override("margin_"+edge,12)
 	card.add_child(margin)
-	var content := VBoxContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var content:=VBoxContainer.new()
+	content.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	content.add_theme_constant_override("separation",2)
 	margin.add_child(content)
-	content.add_child(ui._label(title,11,MUTED,true))
-	content.add_child(ui._label(value,24,WHITE,true))
-	content.add_child(ui._label(caption,11,MUTED,false))
+	for item in [ui._label(title,11,MUTED,true),ui._label(value,24,WHITE,true),ui._label(caption,11,MUTED,false)]:
+		item.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		content.add_child(item)
 
 static func build(ui) -> void:
 	var root := panel(ui,ui.page_container)
@@ -99,10 +109,10 @@ static func build(ui) -> void:
 	root.add_child(overview)
 	root.move_child(overview,3)
 	var player_total := Stats.rankings(archive,1,"","rating","").size()
-	_metric_tile(ui,overview,"ИГРОКОВ В БАЗЕ",str(player_total),"с официальной статистикой")
-	_metric_tile(ui,overview,"КОМАНД",str(Stats.groups(archive,"team").size()),"в архиве матчей")
-	_metric_tile(ui,overview,"ТУРНИРОВ",str(Stats.groups(archive,"event").size()),"учтено в карьере")
-	_metric_tile(ui,overview,"КАРТ В АРХИВЕ",str(archive.size()),"официальные протоколы")
+	_metric_tile(ui,overview,"ИГРОКОВ В БАЗЕ",str(player_total),"с официальной статистикой",_view.bind(ui,body,opts,"players"),"HLTVOverviewMetric_players")
+	_metric_tile(ui,overview,"КОМАНД",str(Stats.groups(archive,"team").size()),"в архиве матчей",_view.bind(ui,body,opts,"teams"),"HLTVOverviewMetric_teams")
+	_metric_tile(ui,overview,"ТУРНИРОВ",str(Stats.groups(archive,"event").size()),"учтено в карьере",_view.bind(ui,body,opts,"events"),"HLTVOverviewMetric_events")
+	_metric_tile(ui,overview,"КАРТ В АРХИВЕ",str(archive.size()),"официальные протоколы",_view.bind(ui,body,opts,"results"),"HLTVOverviewMetric_results")
 	var event_values: Array = [""]
 	var event_labels: Array = ["Все турниры"]
 	for entry in Stats.groups(archive,"event"):
@@ -369,7 +379,16 @@ static func _players(ui,body: VBoxContainer,opts: Dictionary,maps: Array) -> voi
 		row.add_child(teams)
 		teams.tooltip_text = "/".join(PackedStringArray(p["teams"].keys()))
 		for tag in p["teams"].keys().slice(0,3):
-			teams.add_child(Art.view(Art.logo(str(tag)),Vector2(26,26)))
+			var team_button:=_action(ui,"",_group.bind(ui,body,opts,"team",str(tag)))
+			team_button.name="HLTVPlayerTeam_"+str(p["id"])+"_"+str(tag)
+			team_button.icon=Art.logo(str(tag))
+			team_button.expand_icon=true
+			team_button.custom_minimum_size=Vector2(28,28)
+			team_button.add_theme_constant_override("icon_max_width",24)
+			team_button.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+			team_button.tooltip_text=str(tag)+" · Открыть историю команды"
+			TeamBackdrops.button(team_button,str(tag))
+			teams.add_child(team_button)
 		for spec in specs:
 			var key := str(spec[1])
 			var value := float(p[key])
@@ -405,21 +424,25 @@ static func _groups(ui,body: VBoxContainer,opts: Dictionary,maps: Array,key: Str
 		_cell(ui,row,"%d %s" % [p["players"].size(),"игроков"],100)
 	_pager(ui,body,opts,groups.size())
 
-static func team_cell(ui, parent: Control, tag: String, right: bool, won: bool) -> void:
-	var brand := TeamBackdrops.surface(parent,tag,2)
-	var group := HBoxContainer.new()
+static func team_cell(ui,parent: Control,body: VBoxContainer,opts: Dictionary,tag: String,right: bool,won: bool) -> void:
+	var brand:=TeamBackdrops.surface(parent,tag,2)
+	var group:=HBoxContainer.new()
 	group.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	group.add_theme_constant_override("separation",6)
+	group.add_theme_constant_override("separation",5)
 	brand.add_child(group)
-	var logo := Art.view(Art.logo(tag),Vector2(28,28))
-	var team_name: Label = ui._label(tag,14,WHITE if won else MUTED,true)
-	team_name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	team_name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-	team_name.tooltip_text=tag
-	team_name.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT if right else HORIZONTAL_ALIGNMENT_LEFT
-	team_name.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	var logo:=Art.view(Art.logo(tag),Vector2(28,28))
+	var link:=_action(ui,tag,_group.bind(ui,body,opts,"team",tag))
+	link.name="HLTVTeam_"+tag
+	link.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	link.alignment=HORIZONTAL_ALIGNMENT_RIGHT if right else HORIZONTAL_ALIGNMENT_LEFT
+	link.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	link.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+	link.add_theme_stylebox_override("hover",ui._make_style(Color("#30485d"),BLUE,3))
+	link.add_theme_color_override("font_color",WHITE if won else MUTED)
+	link.tooltip_text=tag+" · Открыть историю команды"
+	TeamBackdrops.button(link,tag)
 	if not right: group.add_child(logo)
-	group.add_child(team_name)
+	group.add_child(link)
 	if right: group.add_child(logo)
 
 static func score_cell(ui,parent: Control,a: int,b: int,large: bool=false) -> void:
@@ -484,9 +507,9 @@ static func _results(ui,body: VBoxContainer,opts: Dictionary,maps: Array) -> voi
 			last_day = int(m["day"])
 			box.add_child(ui._label(Calendar.date_text(last_day),13,BLUE,true))
 		var row := _line(ui,box,i%2==0)
-		team_cell(ui,row,str(m["a"]),true,int(m["score_a"])>int(m["score_b"]))
+		team_cell(ui,row,body,opts,str(m["a"]),true,int(m["score_a"])>int(m["score_b"]))
 		score_cell(ui,row,int(m["score_a"]),int(m["score_b"]))
-		team_cell(ui,row,str(m["b"]),false,int(m["score_b"])>int(m["score_a"]))
+		team_cell(ui,row,body,opts,str(m["b"]),false,int(m["score_b"])>int(m["score_a"]))
 		_cell(ui,row,str(m["map"]).capitalize(),78,MUTED)
 		var event_label: Label = ui._label("%s · %s" % [m["tier"],m["event"]],11,MUTED,false)
 		event_label.custom_minimum_size.x = 100
@@ -822,9 +845,15 @@ static func _broadcast_team(ui,body: Control,opts: Dictionary,m: Dictionary,side
 	team_header.add_theme_constant_override("separation",7)
 	stack.add_child(team_header)
 	team_header.add_child(Art.view(Art.logo(tag),Vector2(27,27)))
-	var team_name: Label=ui._label(tag,15,BROADCAST_INK,true)
+	var team_name:=_action(ui,tag,_group.bind(ui,body,opts,"team",tag))
+	team_name.name="HLTVBroadcastTeamLinkHome" if side==0 else "HLTVBroadcastTeamLinkAway"
 	team_name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	team_name.alignment=HORIZONTAL_ALIGNMENT_LEFT
 	team_name.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	team_name.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+	team_name.add_theme_color_override("font_color",BROADCAST_INK)
+	team_name.tooltip_text=tag+" · Открыть историю команды"
+	TeamBackdrops.button(team_name,tag)
 	team_header.add_child(team_name)
 	team_header.add_child(ui._label("TEAM A" if side==0 else "TEAM B",10,tint,true))
 	var header_panel := PanelContainer.new()
@@ -985,7 +1014,19 @@ static func _match_view(ui,body: VBoxContainer,opts: Dictionary,maps: Array) -> 
 		final_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 		final_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		top_row.add_child(final_label)
-		box.add_child(ui._label("%s · %s · %s" % [str(m.get("event","OFFICIAL")),str(m.get("tier","")),Calendar.date_text(int(m["day"]))],11,MUTED,false))
+		var meta_row:=HBoxContainer.new()
+		meta_row.add_theme_constant_override("separation",8)
+		box.add_child(meta_row)
+		var event_name:=str(m.get("event","OFFICIAL"))
+		var event_link:=_action(ui,event_name,_group.bind(ui,body,opts,"event",event_name))
+		event_link.name="HLTVMatchEventLink"
+		event_link.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		event_link.alignment=HORIZONTAL_ALIGNMENT_LEFT
+		event_link.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+		event_link.add_theme_color_override("font_color",BLUE)
+		event_link.tooltip_text=event_name+" · Открыть турнир"
+		meta_row.add_child(event_link)
+		meta_row.add_child(ui._label("%s · %s" % [str(m.get("tier","")),Calendar.date_text(int(m["day"]))],11,MUTED,false))
 		_broadcast_team(ui,box,opts,m,0)
 		_broadcast_killfeed(ui,box,m)
 		_broadcast_team(ui,box,opts,m,1)
