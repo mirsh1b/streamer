@@ -1580,7 +1580,12 @@ func _living_day() -> void:
 
 
 func _training_clock_revision() -> int:
-	return hash([career.get("day"),Attributes.ensure(career),Form.ensure(career),Roles.player_data(career),DynamicCareer.training_factor(career),Calendar.reason(career,"TRAINING"),Calendar.reason(career,"REST")])
+	var development := Attributes.ensure(career)
+	# History is archival UI data; exclude it from the live refresh signature.
+	var revision_development := development.duplicate()
+	revision_development.erase("history_v1")
+	revision_development.erase("history_version")
+	return hash([career.get("day"),revision_development,Form.ensure(career),Roles.player_data(career),DynamicCareer.training_factor(career),Calendar.reason(career,"TRAINING"),Calendar.reason(career,"REST")])
 
 func _build_training() -> void:
 	_add_page_header("AIM HUB / ТРЕНИРОВКИ", "Тренировки и развитие", "Каждый сыгранный матч развивает навыки. Целевые тренировки улучшают отдельные умения, а отдых помогает эффективнее учиться.")
