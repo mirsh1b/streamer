@@ -508,7 +508,9 @@ static func general(ui, body: Control, s: Dictionary, group: String, joined: boo
 # LINK connections stay private until the owner explicitly publishes them.
 # Store the UID marker on the existing owned inventory row. Sale/deletion
 # removes that row; Trade._put creates a new row without this marker.
-const LINK_ACCENTS := [Color("#ac92ff"),Color("#55e0da"),Color("#f5a46f"),Color("#ed8ebf")]
+const LINK_ACCENTS := [Color("#ac92ff"),Color("#55e0da"),Color("#f5a46f"),Color("#ed8ebf"),Color("#79b5e8"),Color("#90d399"),Color("#efc36c"),Color("#c1cbd9")]
+const LINK_COVER_COUNT := 6
+const LINK_BANNER_CACHE_LIMIT := 24
 static var _identity_banners: Dictionary={}
 
 static func _link_busy(ui) -> bool:
@@ -544,8 +546,8 @@ static func faceit_connection(c: Dictionary,profile: Dictionary) -> bool:
 
 static func _identity_banner(index: int,design: int=0) -> Texture2D:
 	index=clampi(index,0,LINK_ACCENTS.size()-1)
-	design=clampi(design,0,2)
-	var key:=index*3+design
+	design=clampi(design,0,LINK_COVER_COUNT-1)
+	var key:=index*LINK_COVER_COUNT+design
 	if _identity_banners.has(key): return _identity_banners[key]
 	var hex: String=Color(LINK_ACCENTS[index]).to_html(false)
 	var svg: String='<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="180" viewBox="0 0 1000 180"><defs><linearGradient id="g"><stop stop-color="#131a31"/><stop offset="1" stop-color="#'+hex+'" stop-opacity=".48"/></linearGradient><pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M36 0H0V36" fill="none" stroke="#'+hex+'" stroke-opacity=".12"/></pattern></defs><rect width="1000" height="180" fill="#121726"/><rect width="1000" height="180" fill="url(#g)"/><rect width="1000" height="180" fill="url(#grid)"/><g fill="none" stroke="#'+hex+'" opacity=".65" stroke-width="2"><path d="M610 180L790 0M650 180L830 0M845 180L1000 25"/><circle cx="850" cy="90" r="63"/><circle cx="850" cy="90" r="49" stroke-dasharray="4 7"/><path d="M825 106l-8 8a18 18 0 0 1-25-25l27-27a18 18 0 0 1 25 0m31 12 8-8a18 18 0 0 1 25 25l-27 27a18 18 0 0 1-25 0m-26-12 40-40" stroke-width="8" stroke-linecap="round"/></g></svg>'
@@ -553,9 +555,18 @@ static func _identity_banner(index: int,design: int=0) -> Texture2D:
 		svg=svg.replace("</svg>",'<g fill="none" stroke="#'+hex+'" opacity=".65" stroke-width="2"><path d="M0 150L120 30H220L300 110H460L570 0M0 172L135 42H209L289 122H480L602 0M30 180L160 65H199L280 145H500L645 0"/><circle cx="120" cy="30" r="6"/><circle cx="460" cy="110" r="5"/></g></svg>')
 	elif design==2:
 		svg=svg.replace("</svg>",'<g fill="none" stroke="#'+hex+'" opacity=".55" stroke-width="2"><path d="M0 140Q90 20 180 140T360 140T540 140T720 140M0 120Q90 0 180 120T360 120T540 120T720 120M0 160Q90 40 180 160T360 160T540 160T720 160"/><circle cx="220" cy="90" r="72" stroke-dasharray="2 8"/></g></svg>')
+	elif design==3:
+		svg=svg.replace("</svg>",'<g fill="none" stroke="#'+hex+'" opacity=".60" stroke-width="2"><path d="M25 180L160 45L240 125L365 0M75 180L160 95L240 175L415 0M290 180L470 0M350 180L530 0"/><path d="M0 30H90M0 42H55M510 145H600" stroke-width="5"/></g></svg>')
+	elif design==4:
+		svg=svg.replace("</svg>",'<g fill="none" stroke="#'+hex+'" opacity=".55" stroke-width="2"><circle cx="235" cy="90" r="67"/><circle cx="235" cy="90" r="49" stroke-dasharray="9 6"/><circle cx="235" cy="90" r="26"/><path d="M235 8V48M235 132V172M153 90H193M277 90H317M335 90H570M365 76H490"/></g></svg>')
+	elif design==5:
+		svg=svg.replace("</svg>",'<g fill="#'+hex+'" opacity=".18"><path d="M0 180L180 0H330L150 180Z"/><path d="M240 180L420 0H470L290 180Z"/><path d="M510 180L690 0H730L550 180Z"/></g><g stroke="#'+hex+'" stroke-width="2" opacity=".55"><path d="M30 154H170M100 26H260M320 154H460M395 26H555"/></g></svg>')
 	var image:=Image.new()
 	if image.load_svg_from_string(svg)!=OK: return null
 	var texture:=ImageTexture.create_from_image(image)
+	# Bounded cosmetic cache; already visible controls retain their texture.
+	if _identity_banners.size()>=LINK_BANNER_CACHE_LIMIT:
+		_identity_banners.erase(_identity_banners.keys()[0])
 	_identity_banners[key]=texture
 	return texture
 
@@ -843,6 +854,14 @@ static func public_identity_name(person: Dictionary) -> String:
 	return LinkIdentity.npc_name(person)
 
 # Public identity hub: never disclose hidden FACEIT aliases or private connections.
+# Cosmetic defaults are tied to the stable LINK person, never a FACEIT slot,
+# account nickname, hidden personality attribute or simulation RNG.
+static func _npc_profile_look(person: Dictionary,id: String) -> Vector2i:
+	var identity := LinkIdentity.npc_identity(person,id)
+	var uid := str(identity.get("link_uid",""))
+	if uid.is_empty(): return Vector2i.ZERO
+	return Vector2i(posmod((uid+"/link-color-v1").hash(),LINK_ACCENTS.size()),posmod((uid+"/link-cover-v1").hash(),LINK_COVER_COUNT))
+
 static func public_identity(ui,parent: Control,id: String) -> void:
 	if id.begins_with("npc_alt_"): return
 	var p := World.profile(ui.career,id)
@@ -859,19 +878,21 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 		button(ui,parent,loc(ui,"← К профилю игрока","← Back to player profile"),func(): ui._return_from_character_platform("LINK",id),PURPLE)
 	else:
 		button(ui,parent,loc(ui,"← Мой LINK","← My LINK"),func(): ui._set_social_tab("LINK_PROFILE"),PURPLE)
-	var hero := _identity_card(parent,PURPLE)
-	var banner := Art.view(_identity_banner(0),Vector2(0,100))
+	var look := _npc_profile_look(person,id)
+	var accent: Color=LINK_ACCENTS[look.x]
+	var hero := _identity_card(parent,accent)
+	var banner := Art.view(_identity_banner(look.x,look.y),Vector2(0,125))
 	banner.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	banner.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	hero.add_child(banner)
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation",14)
 	hero.add_child(top)
-	top.add_child(LinkVisuals.avatar(Art.account_avatar(ui.career,id),84,PURPLE))
+	top.add_child(LinkVisuals.avatar(Art.avatar(id),84,accent))
 	var info := VBoxContainer.new()
 	info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	top.add_child(info)
-	label(info,"LINK / PLAYER IDENTITY",12,PURPLE)
+	label(info,"LINK / PLAYER IDENTITY",12,accent)
 	var nickname := public_identity_name(person)
 	if nickname.is_empty(): nickname=loc(ui,"Неизвестный игрок","Unknown player")
 	var public_name := label(info,nickname,30,INK)
@@ -885,14 +906,14 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	public_name.mouse_filter=Control.MOUSE_FILTER_PASS
 	label(info,loc(ui,"Единый профиль личности","Unified player identity"),14,MUTED)
 	if id!="you" and not load("res://scripts/link_private_inbox.gd").author(ui.career,id,true).is_empty():
-		button(ui,hero,loc(ui,"Написать в LINK","Message on LINK"),Callable(ui,"_open_link_dm").bind(id),PURPLE)
+		button(ui,hero,loc(ui,"Написать в LINK","Message on LINK"),Callable(ui,"_open_link_dm").bind(id),accent)
 	var life: Dictionary=person.get("career_life",{})
 	var club := str(life.get("club",""))
 	if id=="you": club=str(ui.career.get("pro_career",{}).get("contract",{}).get("tag",""))
 	var club_record: Dictionary=Pro.team(club,ui.career) if not club.is_empty() else {}
 	var club_display:=str(club_record.get("name",loc(ui,"Неизвестная команда","Unknown team")))
 	var facts := _responsive_columns(ui,hero,780.0,8)
-	_identity_metric(facts,loc(ui,"КОМАНДА","TEAM"),club_display if not club.is_empty() else loc(ui,"Нет команды","No team"),PURPLE)
+	_identity_metric(facts,loc(ui,"КОМАНДА","TEAM"),club_display if not club.is_empty() else loc(ui,"Нет команды","No team"),accent)
 	var day:=int(ui.career.get("day",1))
 	var language:=str(ui.ui_language)
 	var age:=AgeUI.caption(person,day,language)
@@ -947,10 +968,10 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	var bio_data: Dictionary=load("res://scripts/player_bio.gd").describe(p,str(ui.ui_language))
 	var bio_text := str(bio_data.get("text","")).strip_edges()
 	if not bio_text.is_empty() and str(bio_data.get("kind",""))!="PRIVATE":
-		var biography := _identity_card(parent,PURPLE)
+		var biography := _identity_card(parent,accent)
 		label(biography,loc(ui,"О личности","About the player"),22,INK)
 		var historical := str(bio_data.get("kind",""))=="VERIFIED"
-		chip(biography,loc(ui,"Историческая справка","Historical background") if historical else loc(ui,"Игровая биография","In-game biography"),PURPLE)
+		chip(biography,loc(ui,"Историческая справка","Historical background") if historical else loc(ui,"Игровая биография","In-game biography"),accent)
 		label(biography,bio_text,14,INK)
 		if historical:
 			label(biography,loc(ui,"История до начала карьеры не определяет текущую команду в симуляции.","Background history does not determine the current simulated team."),12,MUTED)
@@ -1826,7 +1847,7 @@ static func identity(ui, parent: Control) -> void:
 	if not config is Dictionary: config={}
 	var accent_index:=clampi(int(config.get("accent",0)),0,LINK_ACCENTS.size()-1)
 	var avatar_index:=clampi(int(config.get("avatar",-1)),-1,29)
-	var banner_index:=clampi(int(config.get("banner",0)),0,2)
+	var banner_index:=clampi(int(config.get("banner",0)),0,LINK_COVER_COUNT-1)
 	var accent: Color=LINK_ACCENTS[accent_index]
 	var root:=VBoxContainer.new()
 	root.name="LinkIdentityPanel"
@@ -1897,12 +1918,14 @@ static func identity(ui, parent: Control) -> void:
 	label(editor,loc(ui,"Цвет оформления","Profile accent"),12,MUTED)
 	var palette:=OptionButton.new()
 	palette.name="LinkIdentityAccent"
-	for title in [loc(ui,"Аметист","Amethyst"),loc(ui,"Неон","Neon"),loc(ui,"Закат","Sunset"),loc(ui,"Малина","Rose")]: palette.add_item(title)
+	for title in [loc(ui,"Аметист","Amethyst"),loc(ui,"Неон","Neon"),loc(ui,"Закат","Sunset"),loc(ui,"Малина","Rose"),loc(ui,"Лёд","Ice"),loc(ui,"Изумруд","Emerald"),loc(ui,"Золото","Gold"),loc(ui,"Титан","Titanium")]: palette.add_item(title)
 	palette.select(accent_index)
 	input_style(palette)
 	editor.add_child(palette)
-	var swatches:=HBoxContainer.new()
-	swatches.add_theme_constant_override("separation",7)
+	var swatches:=GridContainer.new()
+	swatches.columns=4
+	swatches.add_theme_constant_override("h_separation",7)
+	swatches.add_theme_constant_override("v_separation",7)
 	editor.add_child(swatches)
 	var color_buttons: Array[Button]=[]
 	for i in range(LINK_ACCENTS.size()):
@@ -1928,7 +1951,7 @@ static func identity(ui, parent: Control) -> void:
 	label(editor,loc(ui,"Стиль обложки","Cover style"),12,MUTED)
 	var cover:=OptionButton.new()
 	cover.name="LinkIdentityCover"
-	for caption in [loc(ui,"Орбита","Orbit"),loc(ui,"Схема","Circuit"),loc(ui,"Волна","Wave")]:
+	for caption in [loc(ui,"Орбита","Orbit"),loc(ui,"Схема","Circuit"),loc(ui,"Волна","Wave"),loc(ui,"Импульс","Pulse"),loc(ui,"Прицел","Scope"),loc(ui,"Спектр","Spectrum")]:
 		cover.add_item(caption)
 	cover.select(banner_index)
 	input_style(cover)
