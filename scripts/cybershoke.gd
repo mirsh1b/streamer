@@ -40,7 +40,7 @@ const COMPARISON_WINDOWS := 24
 const PLAYER_COMPARISON_WINDOWS := 96
 # Contact tempo changes encounter frequency, not the underlying skill score.
 const CAREER_TEMPO := {"AGGRESSIVE":1.30,"PRECISION_AWP":0.87,"COMPLETE":1.0,"RIFLE_PRECISION":1.04,"POSITIONAL":0.90,"TEAM_SUPPORT":0.93,"TACTICIAN":0.96}
-const WEAPON_TEMPO := {"AK-47":1.0,"M4A1-S":0.97,"M4A4":1.03,"AWP":0.88,"Desert Eagle":0.94,"USP-S":0.92,"Glock-18":1.06}
+const WEAPON_TEMPO := {"AK-47":1.0,"M4A1-S":0.97,"M4A4":1.03,"AWP":0.88,"Desert Eagle":0.94,"USP-S":0.90,"Glock-18":0.94}
 # In mixed-weapon FFA, pistols trade stopping power for targeted practice.
 const WEAPON_POWER := {"AK-47":0.0,"M4A1-S":-0.8,"M4A4":-0.5,"AWP":1.5,"Desert Eagle":-4.0,"USP-S":-6.0,"Glock-18":-6.5}
 const BASE_WEIGHTS := {"aim":0.30,"reaction":0.20,"crosshair":0.15,"spray":0.15,"movement":0.10,"positioning":0.10}
@@ -89,6 +89,7 @@ static func state(c: Dictionary) -> Dictionary:
 		s["pro_alerts"] = true
 	c["cybershoke"] = s
 	_migrate_records(s)
+	_migrate_combat_records(s)
 	if not s.get("comparison_samples") is Dictionary:
 		s["comparison_samples"] = {}
 	if not s.get("npc_totals") is Dictionary:
@@ -976,6 +977,24 @@ static func _migrate_records(s: Dictionary) -> void:
 		_store_best(s["record_days"][day],_record_key(r),r)
 	s["records_v2"] = true
 
+# Previous results remain accessible but cannot block new PBs under the
+# corrected combat rules. Preserve all career/session totals and history.
+static func _migrate_combat_records(s: Dictionary) -> void:
+	if int(s.get("combat_records_version",0))>=2: return
+	s["legacy_combat_records"] = s["record_scopes"]
+	s["legacy_combat_absolute"] = s["records"]
+	s["legacy_combat_days"] = s["record_days"]
+	s["record_scopes"] = {}
+	s["record_days"] = {}
+	s["records"] = {}
+	s["records_pruned_day"] = -1
+	# Do not finish an old 15-minute window using two different combat models.
+	for server in s["servers"]:
+		if not server is Dictionary or not server.get("rows") is Array: continue
+		for participant in server["rows"]:
+			if participant is Dictionary: _reset_sample(participant)
+	s["combat_records_version"] = 2
+
 static func _prune_records(s: Dictionary,day: int) -> void:
 	if int(s.get("records_pruned_day",-1))==day and s["record_scopes"].size()<=8000:
 		return
@@ -996,13 +1015,19 @@ static func _prune_records(s: Dictionary,day: int) -> void:
 
 static func _score(c: Dictionary, p: Dictionary, index: int, end: int) -> void:
 	var s := state(c)
+	# A record is an actual completed, sufficiently populated 15-minute window.
+	if int(p.get("sample_minutes",0))!=WINDOW or int(p.get("sample_density",0))<6*WINDOW: return
+	if index<0 or index>=MAPS.size() or str(p.get("weapon","")) not in WEAPONS: return
+	var kills := int(p.get("sample_k",0))
+	var deaths := int(p.get("sample_d",0))
+	var heads := int(p.get("sample_hs",0))
+	if kills<0 or deaths<0 or heads<0 or heads>kills: return
 	var key := str(p["id"])
 	var day := floori(float(maxi(0,end-1))/1440.0)+1
 	_prune_records(s,day)
-	var r := {"id":key,"name":p["name"],"elo":p["elo"],"weapon":p["weapon"],"map":MAPS[index],"k":int(p["sample_k"]),"d":int(p["sample_d"]),"hs":int(p["sample_hs"]),"day":day}
-	if int(p.get("sample_minutes",0))==WINDOW and int(p.get("sample_density",0))>=6*WINDOW:
-		_observe_window(s,p,index,day)
-		DailyProfile.dm_best(s,key,day,r)
+	var r := {"id":key,"name":p["name"],"elo":p["elo"],"weapon":p["weapon"],"map":MAPS[index],"k":int(p["sample_k"]),"d":int(p["sample_d"]),"hs":int(p["sample_hs"]),"day":day,"combat_version":2}
+	_observe_window(s,p,index,day)
+	DailyProfile.dm_best(s,key,day,r)
 	if s["legends"].has(key):
 		r["legend"] = true
 	_store_best(s["records"],key,r)
@@ -1049,7 +1074,9 @@ static func _best_records(c: Dictionary,map_filter: String,weapon_filter: String
 	var today := int(c.get("day",1))
 	_prune_records(s,today)
 	var buckets: Array = []
-	if days<=0:
+	if days==-1:
+		buckets.append(s.get("legacy_combat_records",{}))
+	elif days==0:
 		buckets.append(s["record_scopes"])
 	else:
 		for key in s["record_days"]:

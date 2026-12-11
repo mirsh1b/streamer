@@ -171,6 +171,19 @@ func _world_probe() -> Dictionary:
 	return {"days":7,"unique":people.size(),"pro_unique":pro_seen.size(),"pro_6h_bins":pro_hours,"mean_fill":float(fill)/maxi(1,snapshots),"snapshots":snapshots,"max_npc_minutes":max_dm,"public_blocked_pct":100.0*busy/snapshots,"full_pct":100.0*full/snapshots,"premium_immediate_when_free_blocked_pct":100.0*priority_open/maxi(1,busy),"peak_public_blocked_pct":100.0*peak_busy/maxi(1,peak_count),"peak_full_pct":100.0*peak_full/maxi(1,peak_count),"night_mean":float(night_fill)/maxi(1,night_count),"hour_fill":hour_sum.map(func(v): return float(v)/21.0),"record_count":s["records"].size(),"record_scopes":s.get("record_scopes",{}).size(),"record_days":s.get("record_days",{}).size(),"ms":Time.get_ticks_msec()-start}
 
 func _run() -> void:
+	# Cheap deterministic invariants before the existing opt-in simulation.
+	var kernel := preload("res://scripts/dm_combat_kernel.gd")
+	for population in [2,6,20]:
+		for weapon in DM.WEAPONS:
+			for enemy in DM.WEAPONS:
+				var p := kernel.weapon_hit_chance(65.0,65.0,population,str(weapon),str(enemy))
+				var q := kernel.weapon_hit_chance(65.0,65.0,population,str(enemy),str(weapon))
+				assert(p>0.0 and p<1.0 and absf(p+q-1.0)<0.000001)
+				if weapon==enemy: assert(is_equal_approx(p,0.5))
+		var glock := kernel.weapon_hit_chance(65.0,65.0,population,"Glock-18","AK-47")
+		assert(glock>0.20 and glock<0.30)
+		assert(kernel.weapon_hit_chance(95.0,35.0,population,"Glock-18","AK-47")>glock)
+		assert(kernel.weapon_hit_chance(65.0,65.0,population,"Desert Eagle","AK-47")>glock)
 	var result := []
 	for skill in [35.0,55.0,65.0,75.0,95.0]:
 		result.append(_measure(skill,"COMPLETE",70.0,"AK-47",20))

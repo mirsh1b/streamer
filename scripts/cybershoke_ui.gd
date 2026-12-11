@@ -571,7 +571,7 @@ static func _build_records(ui,root: Control) -> void:
 	var saved: Array = ui.get_meta("dm_record_filters",[0,0,0,0])
 	var map_picker := _record_picker(filters,[localize(ui,"Все карты","All maps")]+Array(DM.MAPS),"DMRecordMap",int(saved[0]))
 	var weapon_picker := _record_picker(filters,[localize(ui,"Всё оружие","All weapons")]+Array(DM.WEAPONS),"DMRecordWeapon",int(saved[1]))
-	var period_picker := _record_picker(filters,[localize(ui,"Всё время","All time"),localize(ui,"Сегодня","Today"),localize(ui,"7 дней","7 days"),localize(ui,"30 дней","30 days")],"DMRecordPeriod",int(saved[2]))
+	var period_picker := _record_picker(filters,[localize(ui,"Новые правила · всё время","Current rules · all time"),localize(ui,"Сегодня","Today"),localize(ui,"7 дней","7 days"),localize(ui,"30 дней","30 days"),localize(ui,"Архив до ребаланса","Pre-rebalance archive")],"DMRecordPeriod",int(saved[2]))
 	var levels := [localize(ui,"Все уровни","All levels")]
 	for i in range(1,11):
 		levels.append(localize(ui,"Уровень %d","Level %d")%i)
@@ -605,7 +605,7 @@ static func _render_records(ui,tree: Tree,summary: Label,indices: Array) -> void
 	var head := tree.create_item()
 	var map_filter := str(DM.MAPS[int(indices[0])-1]) if int(indices[0])>0 else ""
 	var weapon_filter := str(DM.WEAPONS[int(indices[1])-1]) if int(indices[1])>0 else ""
-	var days := int([0,1,7,30][int(indices[2])])
+	var days := int([0,1,7,30,-1][clampi(int(indices[2]),0,4)])
 	var best := DM.records(ui.career,map_filter,weapon_filter,days,int(indices[3]))
 	var rank := 0
 	for i in range(best.size()):
@@ -621,6 +621,8 @@ static func _render_records(ui,tree: Tree,summary: Label,indices: Array) -> void
 			_cell(item,j,str(data[j]),PURPLE if own else WHITE)
 	summary.text = localize(ui,"Нет результатов для выбранных фильтров.","No results for the selected filters.") if best.is_empty() else localize(ui,"Игроков: %d · Твоё место: %s","Players: %d · Your rank: %s")%[best.size(),"#%d"%rank if rank>0 else "—"]
 	box_record_note(ui,summary)
+	if days==-1:
+		summary.text += " · "+localize(ui,"Архив старых правил","Historical rules archive")
 	# Select a public record to compare it with your own matching best.
 	for item in head.get_children():
 		var rank_index := item.get_index()
@@ -651,6 +653,9 @@ static func _render_records(ui,tree: Tree,summary: Label,indices: Array) -> void
 			var selected := tree.get_selected()
 			if selected==null or not is_instance_valid(comparison): return
 			var record: Dictionary = selected.get_metadata(0)
+			if int(record.get("combat_version",0))<2:
+				comparison.text = localize(ui,"Архивный рекорд: сравнение с новыми правилами недоступно.","Historical record: comparison with current rules is unavailable.")
+				return
 			var result := DM.compare_records(ui.career,str(record.get("id","")),str(record.get("map","")),str(record.get("weapon","")),Rules.level(int(record.get("elo",0))))
 			if result.is_empty():
 				comparison.text = str(record.get("name",""))+" · "+localize(ui,"Нет сопоставимого личного рекорда за 30 дней.","No comparable personal best in the last 30 days.")
@@ -660,7 +665,7 @@ static func _render_records(ui,tree: Tree,summary: Label,indices: Array) -> void
 			comparison.text = localize(ui,"Вы / ","You / ")+str(record.get("name",""))+" · "+str(result["map"])+" · "+str(result["weapon"])+" · "+localize(ui,"Ур. ","Lvl ")+str(result["level"])+"\nK/D %.2f / %.2f · HS %.1f%% / %.1f%% · K/min %.2f / %.2f"%[own["kd"],rival["kd"],own["hs_percent"],rival["hs_percent"],own["kpm"],rival["kpm"]])
 
 static func box_record_note(ui,summary: Label) -> void:
-	summary.tooltip_text = localize(ui,"Старые сохранения содержат только прежние абсолютные рекорды. Новая разбивка заполняется с новых тренировок.","Old saves contain only previous absolute records. New breakdowns fill as new sessions are played.")
+	summary.tooltip_text = localize(ui,"Рекорды прежней боевой модели сохранены в архиве. Новые результаты учитываются отдельно.","Records from the previous combat model are preserved in the archive. New results are tracked separately.")
 
 static func _build_subscriptions(ui,root: Control) -> void:
 	var c: Dictionary=ui.career

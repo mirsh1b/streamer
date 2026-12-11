@@ -120,7 +120,8 @@ func _run() -> void:
 	# an old absolute rifle PB. A player appears only once per filtered board.
 	var probe := Data.fresh_career()
 	probe["day"] = 40
-	var sample := {"id":"probe","name":"Probe","elo":650,"weapon":"AK-47","sample_k":100,"sample_d":20,"sample_hs":60}
+	DM.state(probe)
+	var sample := {"id":"probe","name":"Probe","elo":650,"weapon":"AK-47","sample_k":100,"sample_d":20,"sample_hs":60,"sample_minutes":15,"sample_density":150,"sample_opposition":750.0}
 	DM._score(probe,sample,0,10*1440-1)
 	sample["weapon"] = "AWP"
 	sample["sample_k"] = 60
@@ -131,6 +132,18 @@ func _run() -> void:
 	assert(DM.records(probe,"MIRAGE","AK-47",7).is_empty())
 	var roundtrip := Schema.normalize(JSON.parse_string(JSON.stringify(probe)))
 	assert(DM.records(roundtrip,"INFERNO","AWP",7).size()==1)
+	# Incomplete windows cannot enter the board; old PBs remain in an archive.
+	sample["sample_minutes"]=12
+	sample["sample_k"]=500
+	DM._score(probe,sample,1,39*1440+30)
+	assert(DM.records(probe)[0]["k"]==100)
+	var old_save := Data.fresh_career()
+	old_save["cybershoke"]={"records":{"probe":{"id":"probe","name":"Probe","elo":650,"weapon":"Glock-18","map":"MIRAGE","k":111,"d":69,"hs":64,"day":1}}}
+	assert(DM.records(old_save).is_empty())
+	assert(DM.records(old_save,"","",-1).size()==1)
+	assert(DM.records(old_save,"","",-1)[0]["k"]==111)
+	var old_roundtrip := Schema.normalize(JSON.parse_string(JSON.stringify(old_save)))
+	assert(DM.records(old_roundtrip,"","",-1).size()==1)
 	print("PASS: scoped and recent records")
 	var npc: Dictionary = c["faceit_players"][0]
 	var before_fatigue := float(Form.ensure(npc)["fatigue"])

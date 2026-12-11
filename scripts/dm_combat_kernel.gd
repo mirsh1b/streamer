@@ -9,11 +9,38 @@ static func hit_chance(p: float, other: float, population: int) -> float:
 	var contested := lerpf(0.45,0.55,clampf(float(population-2)/18.0,0.0,1.0))
 	return lerpf(clear,messy,contested)
 
+# Relative stopping power in mixed-loadout encounters. Apply to odds, not
+# mechanics: even crowded/spawn-contested fights retain weapon differences.
+# Abstract engagement contexts, averaged once per directed pair.
+# Same weapon has exactly the original skill-only chance.
+const LOADOUT_ODDS := {
+	"AK-47":[1.0,1.0,1.0],
+	"M4A1-S":[0.94,0.96,0.98],
+	"M4A4":[1.04,0.95,0.92],
+	"AWP":[0.68,1.05,1.65],
+	"Desert Eagle":[0.68,0.52,0.44],
+	"USP-S":[0.53,0.36,0.23],
+	"Glock-18":[0.56,0.29,0.14]
+}
+const CONTEXT_WEIGHTS := [0.30,0.50,0.20]
+
+static func weapon_hit_chance(p: float,other: float,population: int,weapon: String,enemy_weapon: String) -> float:
+	var base := hit_chance(p,other,population)
+	if weapon==enemy_weapon: return base
+	var own: Array = LOADOUT_ODDS.get(weapon,LOADOUT_ODDS["AK-47"])
+	var enemy: Array = LOADOUT_ODDS.get(enemy_weapon,LOADOUT_ODDS["AK-47"])
+	var result := 0.0
+	for i in range(CONTEXT_WEIGHTS.size()):
+		var adjusted := base*float(own[i])
+		result += float(CONTEXT_WEIGHTS[i])*adjusted/(adjusted+(1.0-base)*float(enemy[i]))
+	return result
+
 static func roll(rows: Array, fluctuating: Dictionary, prefix: Array[float], weights: Array[float], total_weight: float, events: int, rng: RandomNumberGenerator, counts: Dictionary, connected: bool, encounters: Dictionary, slice_pairs: Dictionary) -> void:
 	var n := rows.size()
 	if n<2 or events<=0: return
 	var ids: Array = []
 	var powers := PackedFloat64Array()
+	var weapons := PackedStringArray()
 	var headshots := PackedFloat64Array()
 	var counters: Array = []
 	var tilts: Array[bool] = []
@@ -29,6 +56,7 @@ static func roll(rows: Array, fluctuating: Dictionary, prefix: Array[float], wei
 		ids.append(id)
 		humans.append(id=="you")
 		powers.append(float(fluctuating[id]))
+		weapons.append(str(row.get("weapon","AK-47")))
 		# AWP kills remain predominantly body shots even during a hot streak.
 		var sniper := str(row.get("weapon",""))=="AWP"
 		var rhythm_scale := 0.0005 if sniper else 0.002
@@ -57,8 +85,9 @@ static func roll(rows: Array, fluctuating: Dictionary, prefix: Array[float], wei
 		var pair := a*n+b
 		var chance := chances[pair]
 		if chance<0.0:
-			chance=hit_chance(powers[a],powers[b],n)
+			chance=weapon_hit_chance(powers[a],powers[b],n,weapons[a],weapons[b])
 			chances[pair]=chance
+			chances[b*n+a]=1.0-chance
 		var winner := a if rng.randf()<chance else b
 		var loser := b if winner==a else a
 		kills[winner]+=1
