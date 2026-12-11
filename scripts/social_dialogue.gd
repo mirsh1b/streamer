@@ -46,7 +46,73 @@ static func bond(s: Dictionary, id: String) -> Dictionary:
 # Friendship age and shared experiences belong to the accepted link, not Elo.
 # New links start with a baseline so re-adding a removed contact cannot farm age.
 static func new_friend_link(c: Dictionary,s: Dictionary,id: String,source: String) -> Dictionary:
-	return {"day":int(c.get("day",1)),"source":source,"matches_at_start":int(s.get("shared_matches",{}).get(id,{}).get("played",0)),"contact_days":0,"last_positive_day":-1}
+	var day := int(c.get("day",1))
+	return {"day":day,"source":source,"matches_at_start":int(s.get("shared_matches",{}).get(id,{}).get("played",0)),"contact_days":0,"last_positive_day":-1,"earned_level":1,"team_spells":[],"milestones":[{"key":"FRIEND_ADDED","day":day,"source":source}]}
+
+static func record_friendship_event(s: Dictionary,id: String,key: String,day: int,details: Dictionary = {}) -> void:
+	var links: Dictionary = s.get("friend_links",{})
+	var link: Dictionary = links.get(id,{})
+	if link.is_empty():
+		return
+	var raw_events: Variant = link.get("milestones",[])
+	var events: Array = raw_events.duplicate(true) if raw_events is Array else []
+	for existing in events:
+		if not existing is Dictionary:
+			continue
+		if str(existing.get("key","")) == key and int(existing.get("day",-1)) == day and str(existing.get("club","")) == str(details.get("club","")) and int(existing.get("count",-1)) == int(details.get("count",-1)):
+			return
+	var event: Dictionary = {"key":key,"day":day}
+	for detail_key in details:
+		event[detail_key] = details[detail_key]
+	events.append(event)
+	while events.size() > 32:
+		events.pop_front()
+	link["milestones"] = events
+	links[id] = link
+	s["friend_links"] = links
+
+static func sync_team_status(c: Dictionary,s: Dictionary,id: String,is_current: bool,club: String = "") -> void:
+	var links: Dictionary = s.get("friend_links",{})
+	var link: Dictionary = links.get(id,{})
+	if link.is_empty():
+		link = new_friend_link(c,s,id,"TEAMMATE")
+	var raw_spells: Variant = link.get("team_spells",[])
+	var spells: Array = raw_spells.duplicate(true) if raw_spells is Array else []
+	var day := int(c.get("day",1))
+	if is_current:
+		var active_spell: Dictionary = spells.back() if not spells.is_empty() and spells.back() is Dictionary else {}
+		var same_spell := not active_spell.is_empty() and int(active_spell.get("left_day",-1)) < 0 and str(active_spell.get("club","")) == club
+		if not same_spell:
+			if not active_spell.is_empty() and int(active_spell.get("left_day",-1)) < 0:
+				active_spell["left_day"] = day
+				spells[spells.size()-1] = active_spell
+				link["team_spells"] = spells
+				links[id] = link
+				s["friend_links"] = links
+				record_friendship_event(s,id,"TEAM_LEFT",day,{"club":str(active_spell.get("club",""))})
+			var event_key := "TEAM_JOINED" if spells.is_empty() else "TEAM_REJOINED"
+			spells.append({"club":club,"joined_day":day,"left_day":-1})
+			while spells.size() > 20:
+				spells.pop_front()
+			link["team_spells"] = spells
+			links[id] = link
+			s["friend_links"] = links
+			record_friendship_event(s,id,event_key,day,{"club":club})
+	else:
+		if not spells.is_empty():
+			var active_spell: Dictionary = spells.back() if spells.back() is Dictionary else {}
+			if not active_spell.is_empty() and int(active_spell.get("left_day",-1)) < 0:
+				active_spell["left_day"] = day
+				spells[spells.size()-1] = active_spell
+				link["team_spells"] = spells
+				links[id] = link
+				s["friend_links"] = links
+				record_friendship_event(s,id,"TEAM_LEFT",day,{"club":str(active_spell.get("club",""))})
+
+static func friendship_timeline(s: Dictionary,id: String) -> Array:
+	var link: Dictionary = s.get("friend_links",{}).get(id,{})
+	var raw: Variant = link.get("milestones",[])
+	return raw.duplicate(true) if raw is Array else []
 
 static func friendship(c: Dictionary,s: Dictionary,id: String) -> Dictionary:
 	if not id in s.get("friends",[]) or id in s.get("blocked",[]):
@@ -74,7 +140,7 @@ static func friendship(c: Dictionary,s: Dictionary,id: String) -> Dictionary:
 	# Preserve earned history through a temporary argument. The benefits
 	# pause while relations are strained; unfriending clears the link.
 	level = maxi(level,clampi(int(link.get("earned_level",1)),1,4))
-	return {"level":level,"days":age,"matches":shared,"contact_days":contacts,"active":trust>=45 and tension<40}
+	return {"level":level,"days":age,"matches":shared,"contact_days":contacts,"active":trust>=45 and tension<40,"source":str(link.get("source","")),"team_spells":link.get("team_spells",[]).duplicate(true) if link.get("team_spells",[]) is Array else []}
 
 static func remember_friendship(c: Dictionary,s: Dictionary,id: String,positive: bool = false) -> void:
 	if not id in s.get("friends",[]) or id in s.get("blocked",[]):
@@ -89,7 +155,19 @@ static func remember_friendship(c: Dictionary,s: Dictionary,id: String,positive:
 		link["last_positive_day"] = day
 	links[id] = link
 	s["friend_links"] = links
-	link["earned_level"] = int(friendship(c,s,id)["level"])
+	if positive:
+		var contact_days := int(link.get("contact_days",0))
+		if contact_days == 1:
+			record_friendship_event(s,id,"FIRST_POSITIVE_CONTACT",day)
+		elif contact_days in [5,10,20,40]:
+			record_friendship_event(s,id,"CONTACTS_"+str(contact_days),day,{"count":contact_days})
+	var previous_level := int(link.get("earned_level",1))
+	var current_level := int(friendship(c,s,id)["level"])
+	if current_level > previous_level:
+		record_friendship_event(s,id,"FRIENDSHIP_LEVEL_"+str(current_level),day,{"level":current_level})
+	link["earned_level"] = maxi(previous_level,current_level)
+	links[id] = link
+	s["friend_links"] = links
 
 static func relationship(s: Dictionary, id: String) -> String:
 	var value := bond(s, id)
@@ -345,6 +423,12 @@ static func on_match(c: Dictionary, s: Dictionary, id: String, result: Dictionar
 		trust_delta = maxi(0,trust_delta)
 	adjust(s, id, trust_delta, 2 if not conflict else -3, 10 if conflict else -3)
 	remember_friendship(c,s,id)
+	var link: Dictionary = s.get("friend_links",{}).get(id,{})
+	var matches_since_link := maxi(0,int(s.get("shared_matches",{}).get(id,{}).get("played",0))-int(link.get("matches_at_start",0)))
+	if matches_since_link == 1:
+		record_friendship_event(s,id,"FIRST_MATCH",int(c.get("day",1)),{"count":matches_since_link})
+	elif matches_since_link in [5,10,25,50,100]:
+		record_friendship_event(s,id,"MATCHES_"+str(matches_since_link),int(c.get("day",1)),{"count":matches_since_link})
 	var intent := "CONFLICT" if conflict else ("CARRY" if rating >= 1.25 else ("STRUGGLE" if rating < 0.75 else ("WIN" if won else "LOSS")))
 	if id not in s["friends"] and style(id) == "RESERVED" and not conflict:
 		return {}
