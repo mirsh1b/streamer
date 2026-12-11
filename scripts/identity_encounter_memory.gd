@@ -3,6 +3,7 @@ extends RefCounted
 # Reserved observer-local branch in the stage-6 knowledge graph. Only archive
 # references are stored, not another copy of match or identity evidence.
 const Encounters=preload("res://scripts/identity_encounters.gd")
+const Suspicion=preload("res://scripts/identity_account_suspicion.gd")
 const FIELD:="identity_knowledge_v1"
 const BRANCH:="_ranked_encounters"
 const WINDOW:=20 # existing recent-match window, now per physical observer
@@ -74,11 +75,72 @@ static func remember_settled(c: Dictionary,event: String) -> bool:
 		if not old is Array: continue # preserve malformed knowledge for repair
 		var next:=_refs(old+[event])
 		if next==old: continue
+		var prior_refs:=_refs(old)
+		if not event in old and event in next and (prior_refs.is_empty() or int(event)>int(prior_refs[-1])):
+			_compare_encounters(c,str(observer),event,prior_refs,int(day),archive)
 		local[BRANCH]=next
 		root[observer]=local
 		changed=true
 	if changed: c[FIELD]=root
 	return changed
+
+# Compare actual teammates against at least three earlier observations of
+# the same stable account. No operator comparison or hidden skill input.
+# A normal change of form or role can create the same weak clues.
+static func _compare_encounters(c: Dictionary,observer: String,event: String,old: Array,day: int,archive: Dictionary) -> void:
+	if old.size()<3: return
+	var current:=Encounters.read_match(c,observer,event,day)
+	if current.is_empty(): return
+	var targets: Dictionary={}
+	for uid in current["accounts"]:
+		if current["accounts"][uid]["team"]==current["own_team"]: targets[uid]=[]
+	if targets.is_empty(): return
+	for prior in old:
+		if int(prior)>=int(event): continue
+		var card:=_dict(_dict(archive.get("maps")).get(prior))
+		var earlier:=int(card.get("day",0))
+		if earlier<day-Suspicion.WINDOW or earlier>day: continue
+		# Cheap intersection before authenticating the whole previous card.
+		var overlap:=false
+		for stamp in _dict(_dict(archive.get("identity_by_match")).get(prior)).values():
+			if stamp is Dictionary and targets.has(stamp.get("account_uid","")):
+				overlap=true
+				break
+		if not overlap: continue
+		var view:=Encounters.read_match(c,observer,prior,day)
+		if view.is_empty(): continue
+		for uid in targets:
+			var sample:=_dict(view["accounts"].get(uid))
+			if not sample.is_empty() and sample["team"]==view["own_team"]: targets[uid].append(sample)
+	for uid in targets:
+		var samples: Array=targets[uid]
+		if samples.size()<3: continue
+		var now: Dictionary=current["accounts"][uid]
+		var ratings: Array=[]
+		var hs_rates: Array=[]
+		var roles: Dictionary={}
+		for sample in samples:
+			if sample.has("rating"): ratings.append(float(sample["rating"]))
+			if float(sample.get("kills",0))>=8 and sample.has("headshots"):
+				hs_rates.append(float(sample["headshots"])/float(sample["kills"]))
+			var role:=str(sample.get("role",""))
+			if not role.is_empty(): roles[role]=int(roles.get(role,0))+1
+		if ratings.size()>=3 and now.has("rating"):
+			ratings.sort()
+			var middle:=float(ratings[floori(ratings.size()/2.0)])
+			var difference:=absf(float(now["rating"])-middle)
+			if difference>=0.65 or difference<=0.20:
+				Suspicion.observe(c,observer,str(uid),"ranked:"+event,day,"PERFORMANCE",difference>=0.65)
+		var known_role: String=""
+		for role in roles:
+			if int(roles[role])>=3 and int(roles[role])*4>=samples.size()*3: known_role=str(role)
+		var role_changed:=not known_role.is_empty() and not str(now.get("role","")).is_empty() and now["role"]!=known_role
+		if hs_rates.size()>=3 and float(now.get("kills",0))>=8 and now.has("headshots"):
+			hs_rates.sort()
+			var middle:=float(hs_rates[floori(hs_rates.size()/2.0)])
+			var difference:=absf(float(now["headshots"])/float(now["kills"])-middle)
+			if role_changed or difference>=0.30 or (difference<=0.10 and now.get("role","")==known_role and not known_role.is_empty()):
+				Suspicion.observe(c,observer,str(uid),"ranked:"+event,day,"STYLE",role_changed or difference>=0.30)
 
 # Merge the old account-local recent history only as a read fallback. The
 # original operator is rechecked before a reference can enter the view, so a
