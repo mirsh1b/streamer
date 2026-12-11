@@ -156,6 +156,9 @@ func _run() -> void:
 		D.tick(later,saved,func(_id): return "ON BREAK")
 		next_minute+=60
 	assert(answered,"A substantive question must be answered before it can become follow-up context")
+	# Follow-up context is available only after the player has actually read the answer.
+	D.mark_read(saved,id)
+	assert(D.unread(saved,id)==0)
 	assert(D.send_text(later,saved,id,"А подробнее?","ONLINE","",0.0))
 	var followup: Dictionary={}
 	for msg in D.thread_messages(saved,id):
