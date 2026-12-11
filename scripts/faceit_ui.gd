@@ -2095,6 +2095,12 @@ static func profile(ui) -> void:
 		if unified_faceit:
 			relation_index=captions.size()
 			captions.append("Отношения" if ui.ui_language=="ru" else "Relationships")
+		# Keep quick player development and recovery controls inside the active
+		# FACEIT profile. The old ATTRIBUTES route is no longer a top-level profile.
+		var training_index := -1
+		if unified_faceit and id=="you":
+			training_index=captions.size()
+			captions.append("Тренировки" if ui.ui_language=="ru" else "Training")
 		var views := RuntimeUI.workspace_tabs(ui,profile_content,"Profile"+str(ui.profile_tab)+"View",captions)
 		if relation_index>=0:
 			relations=views[relation_index]
@@ -2110,7 +2116,12 @@ static func profile(ui) -> void:
 		var no_pro_maps: bool=not ui.faceit_workspace and str(ui.profile_tab)=="ATTRIBUTES" and recorded_maps.is_empty()
 		analysis=views[2] if unified_faceit or no_pro_maps else RuntimeUI.bounded_list(views[2],280,"ProfileAnalysisList")
 		extra=RuntimeUI.bounded_list(views[3],280,"ProfileDetailList")
-		training=RuntimeUI.bounded_list(views[4],280,"ProfileTrainingList") if str(ui.profile_tab)=="ATTRIBUTES" and id=="you" else extra
+		if training_index>=0:
+			training=RuntimeUI.bounded_list(views[training_index],320,"ProfileTrainingList")
+		elif str(ui.profile_tab)=="ATTRIBUTES" and id=="you":
+			training=RuntimeUI.bounded_list(views[4],280,"ProfileTrainingList")
+		else:
+			training=extra
 		metrics=views[metrics_index] if metrics_index>=0 else overview
 		maps=views[maps_index] if maps_index>=0 else extra
 		if str(ui.profile_tab)=="SOCIAL" and ui.room_open:
@@ -2270,6 +2281,11 @@ static func profile(ui) -> void:
 				_faceit_account_reports(ui,extra,id)
 			var season: VBoxContainer = ui._card(extra,"FACEIT SEASON","",0)
 			FaceitSeasonUI.profile(ui,season,id)
+			# The controlled player's profile keeps role-specific practice and
+			# the familiar rest action; other players remain read-only.
+			if training_index>=0:
+				role_card(ui,training,p,true,true)
+				condition_card(ui,training,p,true)
 		"CAREER":
 			if not compact_history: ProfileLayout.career(ui,right,p)
 			if not bool(p.get("is_alias",false)):
