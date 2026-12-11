@@ -105,7 +105,7 @@ static func _cells(ui, table: GridContainer, values: Array, color: Color = WHITE
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		label.custom_minimum_size.y = 21
 		if table.columns == 11:
-			var widths: Array = [48, 120, 82, 58, 60, 54, 48, 48, 58, 58, 66] if table.has_meta("ladder") else [151, 82, 38, 38, 38, 48, 58, 55, 60, 48, 65]
+			var widths: Array = [52, 204, 48, 72, 72, 66, 60, 60, 60, 68, 76] if table.has_meta("ladder") else [151, 82, 38, 38, 38, 48, 58, 55, 60, 48, 65]
 			var column := table.get_child_count() % table.columns
 			label.custom_minimum_size.x = float(widths[column])
 			label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -121,6 +121,12 @@ static func _cells(ui, table: GridContainer, values: Array, color: Color = WHITE
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		if table.has_meta("ladder"):
 			var col := table.get_child_count()%table.columns
+			# Only the identity column absorbs extra horizontal space.
+			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL if col==1 else Control.SIZE_FILL
+			label.size_flags_vertical = Control.SIZE_FILL
+			label.custom_minimum_size.y = 28 if heading else 44
+			label.add_theme_font_size_override("font_size",12 if heading else 14)
+			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if col in [0,2] else HORIZONTAL_ALIGNMENT_LEFT if col==1 else HORIZONTAL_ALIGNMENT_RIGHT
 			var row_index := floori(float(table.get_child_count())/float(table.columns))
 			var tint := color
 			if not heading:
@@ -239,7 +245,7 @@ static func build_ladder(ui) -> void:
 				av = float(a[key]) if int(a["count"]) > 0 and (key!="kd" or bool(a.get("kd_available",false))) else -1.0
 				bv = float(b[key]) if int(b["count"]) > 0 and (key!="kd" or bool(b.get("kd_available",false))) else -1.0
 			return av > bv if av != bv else int(a["rank"]) < int(b["rank"]))
-	var page_size := 3 if ui.get_viewport_rect().size.y<820.0 else (7 if ui.get_viewport_rect().size.y<1000.0 else 10)
+	var page_size := 5 if ui.get_viewport_rect().size.y<820.0 else (10 if ui.get_viewport_rect().size.y<1000.0 else 13)
 	var pages := maxi(1, ceili(float(filtered.size()) / float(page_size)))
 	ui.ladder_page = clampi(int(ui.ladder_page), 0, pages - 1)
 	var table := _grid(card, 11)
@@ -255,7 +261,7 @@ static func build_ladder(ui) -> void:
 		var color := GREEN if entry["id"] == "you" else WHITE
 		_cells(ui, table, ["#%d" % int(season_ranks[entry["id"]] if ui.ladder_sort == "SEASON ELO" else entry["rank"])], color)
 		var player_button: Button = ui._profile_button(str(entry["id"]), str(entry["name"]) + (ui._t(" (YOU)") if entry["id"] == "you" else ""), 24)
-		player_button.custom_minimum_size = Vector2(120, 26)
+		player_button.custom_minimum_size = Vector2(180, 28)
 		player_button.clip_text = true
 		var row_tint := Editorial.SELF if entry["id"]=="you" else Editorial.rank_tint(int(entry["rank"]))
 		player_button.add_theme_stylebox_override("normal",Editorial.row_skin(row_tint,i,false,entry["id"]=="you"))
@@ -263,28 +269,35 @@ static func build_ladder(ui) -> void:
 		var person := World.profile(career,str(entry["id"]))
 		var age := AgeUI.caption(person,int(career.get("day",1)),ui.ui_language)
 		player_button.tooltip_text = AgeUI.append_caption(str(entry["name"]),person,int(career.get("day",1)),ui.ui_language)
-		_player_cell(ui, table, player_button, bool(entry.get("potential_account_buyer", false)), 120.0, bool(entry.get("potential_smurf", false)), "", int(entry["elo"]), int(entry["rank"]))
-		# Age is a visible metadata line inside the existing player cell, not a new column.
+		_player_cell(ui, table, player_button, bool(entry.get("potential_account_buyer", false)), 204.0, bool(entry.get("potential_smurf", false)), "", int(entry["elo"]), int(entry["rank"]))
+		# Keep age and role on one baseline under the clickable nickname.
 		var preferred := RoleDisplay.preferred(career if entry["id"]=="you" else person)
-		if not age.is_empty() or preferred!="—":
-			var cell := table.get_child(table.get_child_count()-1) as Control
-			var wrapper := VBoxContainer.new()
-			wrapper.name="LadderPlayerIdentity"
-			wrapper.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-			wrapper.add_theme_constant_override("separation",1)
-			table.remove_child(cell)
-			table.add_child(wrapper)
-			wrapper.add_child(cell)
+		var cell := table.get_child(table.get_child_count()-1) as Control
+		var wrapper := VBoxContainer.new()
+		wrapper.name="LadderPlayerIdentity"
+		wrapper.custom_minimum_size.x=204
+		wrapper.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		wrapper.add_theme_constant_override("separation",1)
+		table.remove_child(cell)
+		table.add_child(wrapper)
+		wrapper.add_child(cell)
+		var meta := HBoxContainer.new()
+		meta.add_theme_constant_override("separation",8)
+		wrapper.add_child(meta)
+		if not age.is_empty():
 			var age_label: Label=ui._label(age,11,MUTED,false)
 			age_label.name="LadderPlayerAge"
+			age_label.autowrap_mode=TextServer.AUTOWRAP_OFF
 			age_label.tooltip_text=AgeUI.hint(person,int(career.get("day",1)),ui.ui_language)
-			age_label.mouse_filter=Control.MOUSE_FILTER_PASS
-			if not age.is_empty(): wrapper.add_child(age_label)
-			else: age_label.free()
+			meta.add_child(age_label)
+		if preferred!="—":
 			var role_label: Label=ui._label(preferred,11,RoleDisplay.ink(preferred),true)
 			role_label.name="LadderPlayerRole"
+			role_label.autowrap_mode=TextServer.AUTOWRAP_OFF
+			role_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+			role_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			role_label.tooltip_text=RoleDisplay.hint(preferred,ui.ui_language=="ru",false)
-			wrapper.add_child(role_label)
+			meta.add_child(role_label)
 		_cells(ui, table, [str(LevelBadge.level(int(entry["elo"]))), str(int(entry["elo"])), "%+d" % int(entry["season_gain"]), str(played), "%.0f%%" % float(entry["winrate"]) if has_stats else "—", ("%.2f" % float(entry["kd"])) if bool(entry.get("kd_available",false)) else "—", "%.0f%%" % float(entry["hs"]) if has_stats else "—", "%.1f" % float(entry["adr"]) if float(entry["adr"]) >= 0.0 else "—", "%.2f" % float(entry["rating"]) if float(entry["rating"]) >= 0.0 else "—"], color)
 		var kd_cell := table.get_child(table.get_child_count()-4) as Label
 		if kd_cell!=null:
