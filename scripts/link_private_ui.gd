@@ -109,7 +109,6 @@ static func build(ui,parent: Control) -> void:
 	_button(ui,filters,_loc(ui,"Сброс","Clear"),func():
 		ui.remove_meta("link_dm_query")
 		_refresh.call_deferred(ui))
-	if not Inbox.author(ui.career,ui.link_dm_peer,true).is_empty(): Inbox.mark_read(ui.career,ui.link_dm_peer)
 	var ids := Inbox.known(ui.career,s)
 	var query := str(ui.get_meta("link_dm_query",""))
 	if not query.is_empty():
@@ -208,6 +207,21 @@ static func build(ui,parent: Control) -> void:
 	scroll.add_child(messages)
 	var history := Inbox.Dialogue.thread_messages(s,id)
 	history.reverse()
+	var read_summary:=Sections.label(chat,"",12,CYAN)
+	var update_count:=func():
+		var unread:=Inbox.Dialogue.unread(s,id)
+		read_summary.text=_loc(ui,"Новых: %d","Unread: %d")%unread
+		for index in range(list.item_count):
+			if str(list.get_item_metadata(index))!=id: continue
+			var marker:="⊘  " if id in s["blocked"] else ("◌  " if id in s["muted"] else "")
+			list.set_item_text(index,marker+str(peer["name"])+("  ·  %d"%unread if unread>0 else ""))
+			list.set_item_custom_fg_color(index,CYAN if unread>0 else INK)
+	update_count.call()
+	var observer=load("res://scripts/chat_read_visibility.gd").attach(ui,messages,func(serials: Array) -> bool:
+		if ui.link_dm_peer!=id or ui.social_tab!="LINK_DM" or ui.faceit_workspace: return false
+		var changed:=Inbox.mark_visible(ui.career,id,serials)
+		update_count.call()
+		return changed)
 	if history.is_empty(): Sections.label(messages,_loc(ui,"Это начало личной переписки.","This is the start of your private conversation."),14,MUTED)
 	for row in history:
 		var mine: bool=row.get("source","")=="PLAYER"
@@ -222,10 +236,11 @@ static func build(ui,parent: Control) -> void:
 		bubble.add_child(column)
 		var stamp := int(row.get("minute",0))
 		var stamp_text := "%s  ·  %s %d  ·  %02d:%02d"%[str(row.get("author_name",_loc(ui,"Ты","You") if mine else peer["name"])),_loc(ui,"День","Day"),floori(float(stamp)/1440.0)+1,floori(float(posmod(stamp,1440))/60.0),posmod(stamp,60)]
-		if mine: stamp_text+="  ·  "+(_loc(ui,"Прочитано","Read") if row.get("delivery","")=="READ" else _loc(ui,"Отправлено","Sent"))
+		if mine: stamp_text+="  ·  "+str(load("res://scripts/chat_read_visibility.gd").delivery(ui.ui_language=="ru",row.get("delivery","")=="READ",row.get("read_minute")))
+		elif not Inbox.Dialogue.owner_read(s,id,row): observer.watch(bubble,int(row.get("serial",0)))
 		Sections.label(column,stamp_text,12,PURPLE if mine else CYAN)
 		Sections.label(column,Inbox.Dialogue.message_text(row,str(ui.ui_language)),15,INK)
-	scroll.get_v_scroll_bar().changed.connect(func(): scroll.set_deferred("scroll_vertical",int(scroll.get_v_scroll_bar().max_value)),CONNECT_ONE_SHOT)
+	Sections.remember_chat_scroll(ui,scroll,"private:"+id)
 	var compose := HBoxContainer.new()
 	chat.add_child(compose)
 	var input := LineEdit.new()

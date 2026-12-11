@@ -124,17 +124,20 @@ static func unread(c: Dictionary,key: String) -> int:
 	var s := state(c)
 	var group: Dictionary=s["groups"].get(key,{})
 	var last := maxi(int(s["read"].get(key,0)),int(group.get("joined_seq",0)))
-	var social: Dictionary=Accounts.value(c,"main","faceit_social",{})
+	var inbox=load("res://scripts/link_private_inbox.gd")
+	var social: Dictionary=inbox.existing_state(c)
 	var count := 0
 	for row in s["history"].get(key,[]):
 		var id := str(row.get("id",""))
-		if id!="you" and id not in social.get("blocked",[]) and id not in social.get("muted",[]) and int(row.get("seq",0))>last: count+=1
+		if id!="you" and id not in social.get("blocked",[]) and id not in social.get("muted",[]) and int(row.get("seq",0))>last and not bool(row.get("player_seen",false)): count+=1
 	return count
 
 static func mark_read(c: Dictionary,key: String) -> void:
 	if not allowed(c,key): return
 	var rows := messages(c,key)
-	if not rows.is_empty(): state(c)["read"][key]=int(rows.back().get("seq",0))
+	if not rows.is_empty():
+		var seen: Dictionary=state(c)["read"]
+		seen[key]=maxi(int(seen.get(key,0)),int(rows.back().get("seq",0)))
 
 
 static func invite_reason(c: Dictionary, id: String) -> String:
@@ -286,6 +289,15 @@ static func tick(c: Dictionary,status_for: Callable) -> bool:
 			job["due"]=stamp+30
 			continue
 		reply.merge(author,true)
+		# Only the actual quoted message has evidence of being read by this NPC.
+		var quoted_seq:=int(reply.get("reply_to",{}).get("seq",0))
+		if quoted_seq>0:
+			for original in s["history"].get(key,[]):
+				if int(original.get("seq",0))!=quoted_seq or original.get("id")!="you": continue
+				var readers: Dictionary=original.get("readers",{})
+				if not readers.has(author["id"]): readers[author["id"]]=stamp
+				original["readers"]=readers
+				break
 		append(c,str(key),reply)
 		Pacing.record(c,str(key),str(reply["id"]),token,stamp)
 		if not Discussion.continue_thread(job,reply,stamp): s["pending_replies"].erase(key)
@@ -370,3 +382,30 @@ static func observe(c: Dictionary, match_id: String, result: Dictionary, people:
 		Pacing.record(c,str(key),id,match_id,stamp)
 		return true
 	return false
+
+
+static func player_read(c: Dictionary,key: String,row: Dictionary) -> bool:
+	var s:=state(c)
+	var joined:=int(s["groups"].get(key,{}).get("joined_seq",0))
+	return row.get("id")=="you" or bool(row.get("player_seen",false)) or int(row.get("seq",0))<=maxi(joined,int(s["read"].get(key,0)))
+
+static func mark_visible(c: Dictionary,key: String,serials: Array,now: int) -> bool:
+	if not allowed(c,key): return false
+	var s:=state(c)
+	var social: Dictionary=load("res://scripts/link_private_inbox.gd").existing_state(c)
+	var changed:=false
+	for row in s["history"].get(key,[]):
+		if not row is Dictionary or not int(row.get("seq",-1)) in serials or player_read(c,key,row): continue
+		if row.get("id") in social.get("blocked",[]) or row.get("id") in social.get("muted",[]): continue
+		row["player_seen"]=true
+		row["player_read_minute"]=now
+		changed=true
+	return changed
+
+static func total_unread(c: Dictionary) -> int:
+	var keys:=visible_keys(c)+ROOMS
+	var team:=team_key(c)
+	if not team.is_empty(): keys.append(team)
+	var count:=0
+	for key in keys: count+=unread(c,str(key))
+	return count

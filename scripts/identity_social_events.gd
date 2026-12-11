@@ -93,7 +93,9 @@ static func mark_receipts(c: Dictionary,reader: String,peer: String,incoming_row
 		var copies: Array=sent[key]
 		var was_unread := false
 		for row in copies:
-			if row.get("delivery")!="READ": was_unread=true
+			if row.get("delivery")!="READ":
+				was_unread=true
+				row["read_minute"]=now
 			row["delivery"]="READ"
 		if was_unread: changed+=1
 		remember_read(c,reader,peer,received[key],copies[0],now)

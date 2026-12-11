@@ -1105,16 +1105,20 @@ func _contract_room(parent: Control,row: Dictionary,executor: String,writable: b
 	var expanded:=bool(opened.get(route_key,false))
 	var unread:=Room.unread(row,executor,"you")
 	var count_label:=str(entries.size())+(trn(" · новых %d"," · %d new")%unread if unread>0 else "")
-	_button(panel,(trn("Свернуть","Collapse") if expanded else trn("Открыть переписку","Open conversation"))+"  ·  "+count_label,func():
+	var channel_button:=_button(panel,(trn("Свернуть","Collapse") if expanded else trn("Открыть переписку","Open conversation"))+"  ·  "+count_label,func():
 		opened[route_key]=not expanded
 		host.set_meta("darknet_room_open",opened)
 		_render.call_deferred(),expanded)
 	if not expanded: return
-	if unread>0 and not host.match_busy and not host.activity_busy and not host.planner_running and not host.room_open:
-		var saver:=host.get_node_or_null("/root/SaveManager")
-		if saver!=null:
-			var before: Array=row.get(Room.CHAT,[]).duplicate(true)
-			if Room.mark_read(row,executor,"you") and not saver.stage_career(c): row[Room.CHAT]=before
+	var observer=load("res://scripts/chat_read_visibility.gd").attach(host,panel,func(indices: Array) -> bool:
+		var changed:=Room.mark_read(row,executor,"you",indices,int(load("res://scripts/chat_read_visibility.gd").stamp(c)))
+		var remaining:=Room.unread(row,executor,"you")
+		channel_button.text=trn("Свернуть","Collapse")+"  ·  "+str(entries.size())+(trn(" · новых %d"," · %d new")%remaining if remaining>0 else "")
+		var nav:=find_child("DarknetNav_messages",true,false) as Button
+		if nav!=null:
+			var attention:=_business_attention()
+			nav.text=trn("Сообщения","Messages")+("  ·  "+str(attention) if attention>0 else "")
+		return changed)
 	var timeline:=ContractView.new()
 	timeline.ru=host.ui_language=="ru"
 	panel.add_child(timeline)
@@ -1131,7 +1135,8 @@ func _contract_room(parent: Control,row: Dictionary,executor: String,writable: b
 		var author:=trn("Ты","You") if bool(entry["mine"]) else Data.alias(peer)
 		_label(bubble,"%s  ·  %s %d  ·  %02d:%02d"%[author,trn("День","Day"),int(entry["day"]),floori(float(entry["minute"])/60.0),int(entry["minute"])%60],12,GREEN if bool(entry["mine"]) else AMBER)
 		_label(bubble,str(entry["text"]),14,TEXT)
-		if bool(entry["mine"]): _label(bubble,trn("Прочитано","Read") if bool(entry["read"]) else trn("Отправлено","Sent"),11,MUTED)
+		if bool(entry["mine"]): _label(bubble,str(load("res://scripts/chat_read_visibility.gd").delivery(host.ui_language=="ru",bool(entry["read"]),entry.get("read_minute"))),11,MUTED)
+		elif not bool(entry["read"]): observer.watch(bubble,int(entry["index"]))
 	if entries.is_empty(): _label(panel,trn("Переписка пока пуста.","No private messages yet."),13,MUTED)
 	if not writable or token.is_empty():
 		_label(panel,trn("Архив: отправка недоступна.","Archive: sending unavailable."),12,MUTED)

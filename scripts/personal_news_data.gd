@@ -545,8 +545,7 @@ static func mark_read(c: Dictionary,rows: Array) -> void:
 	for row in rows:
 		if row is Dictionary and row.has("key"):
 			var key := str(row["key"])
-			entries.erase(key)
-			entries[key] = int(c.get("day",1))
+			if not entries.has(key): entries[key] = int(c.get("day",1))
 	if entries.size()>READ_LIMIT:
 		var keys := entries.keys()
 		keys.sort_custom(func(a,b): return int(entries[a])<int(entries[b]) if int(entries[a])!=int(entries[b]) else str(a)<str(b))

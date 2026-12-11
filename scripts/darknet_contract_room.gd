@@ -39,7 +39,8 @@ static func messages(row: Dictionary,executor: String,viewer: String,language: S
 	var history: Variant=row.get(CHAT,[])
 	if not history is Array: return []
 	var result: Array=[]
-	for raw in history:
+	for index in range(history.size()):
+		var raw: Variant=history[index]
 		if not raw is Dictionary: continue
 		var author := str(raw.get("author",""))
 		var body: Variant=raw.get("text")
@@ -50,7 +51,7 @@ static func messages(row: Dictionary,executor: String,viewer: String,language: S
 		if int(day)<1 or int(minute)<0 or int(minute)>=1440: continue
 		var localized: Variant=raw.get("reply",{})
 		var content:=str(localized.get(language,body)) if localized is Dictionary else str(body)
-		result.append({"mine":author==viewer,"day":int(day),"minute":int(minute),"text":content.left(300),"read":bool(raw.get("read",false))})
+		result.append({"mine":author==viewer,"day":int(day),"minute":int(minute),"text":content.left(300),"read":bool(raw.get("read",false)),"read_minute":raw.get("read_minute"),"index":index})
 	return result
 
 # Same API for either participant. A read receipt is written only on an
@@ -135,16 +136,19 @@ static func unread(row: Dictionary,executor: String,viewer: String) -> int:
 		if not entry["mine"] and not entry["read"]: count+=1
 	return count
 
-static func mark_read(row: Dictionary,executor: String,viewer: String) -> bool:
+static func mark_read(row: Dictionary,executor: String,viewer: String,indices: Array=[],now: int=-1) -> bool:
 	if not participant(row,executor,viewer): return false
 	var history: Variant=row.get(CHAT,[])
 	if not history is Array: return false
 	var changed:=false
-	for entry in history:
+	for index in range(history.size()):
+		if not indices.is_empty() and not index in indices: continue
+		var entry: Variant=history[index]
 		if not entry is Dictionary: continue
 		var author:=str(entry.get("author",""))
 		if author==viewer or not participant(row,executor,author) or bool(entry.get("read",false)): continue
 		entry["read"]=true
+		if now>=0: entry["read_minute"]=now
 		changed=true
 	return changed
 
@@ -190,19 +194,23 @@ static func _tick_row(c: Dictionary,row: Dictionary,executor: String,available: 
 	for recipient in [str(row.get("client","")),executor]:
 		if recipient=="you" or not participant(row,executor,recipient): continue
 		var pending: Dictionary={}
-		for raw in history:
+		var due_indices: Array=[]
+		for index in range(history.size()):
+			var raw: Variant=history[index]
 			if not raw is Dictionary: continue
 			var sender:=str(raw.get("author",""))
-			if sender==recipient or not participant(row,executor,sender) or bool(raw.get("read",false)) or bool(raw.get("automatic",false)): continue
+			if sender==recipient or not participant(row,executor,sender) or bool(raw.get("read",false)): continue
 			var sent:=(int(raw.get("day",1))-1)*1440+int(raw.get("minute",0))
 			var delay:=30+posmod((key(row,executor)+str(sent)+recipient).hash(),91)
-			if now>=sent+delay: pending=raw
-		if pending.is_empty() or not available.call(recipient): continue
-		var answer:=_answer(row,executor,recipient,str(pending.get("text","")))
+			if now>=sent+delay:
+				due_indices.append(index)
+				if not bool(raw.get("automatic",false)): pending=raw
+		if due_indices.is_empty() or not available.call(recipient): continue
+		var answer:=_answer(row,executor,recipient,str(pending.get("text",""))) if not pending.is_empty() else {}
 		# Only read when the NPC is actually available; at capacity the NPC
 		# can still read, but cannot append more messages.
-		mark_read(row,executor,recipient)
-		if history.size()<LIMIT:
+		mark_read(row,executor,recipient,due_indices,now)
+		if not answer.is_empty() and history.size()<LIMIT:
 			history.append({"author":recipient,"text":answer["ru"],"reply":answer,"day":int(c.get("day",1)),"minute":posmod(now,1440),"automatic":true})
 		row["private_chat_last_reply"]=now
 		return true

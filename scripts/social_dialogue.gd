@@ -245,6 +245,7 @@ static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status:
 				break
 	var feed: Array = s["dialogue_feed"]
 	var outgoing := {"id":id,"source":"PLAYER","text":value,"topic":topic,"minute":now,"serial":serial,"delivery":"READ" if allowed or removed else "UNREAD","deferred_considered":true}
+	if outgoing["delivery"]=="READ": outgoing["read_minute"]=now
 	var communication_pair: Variant=context.get(Communication.STAMP)
 	if Communication.valid_pair(communication_pair): outgoing[Communication.STAMP]=communication_pair.duplicate()
 	if context_text!=value: outgoing["context_text"]=context_text
@@ -261,7 +262,7 @@ static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status:
 		elif not removed and not recall and count<3: LinkMemory.remember(s,id,topic,answer,now)
 		if Communication.valid_pair(communication_pair):
 			incoming[Communication.STAMP]=communication_pair.duplicate()
-			Communication.exchange(c,outgoing,incoming,communication_pair,true)
+			Communication.exchange(c,outgoing,incoming,communication_pair,false)
 		thread.push_front(incoming)
 		feed.push_front(incoming)
 		s["dialogue_serial"] = serial+1
@@ -437,7 +438,7 @@ static func _deliver_delayed(c: Dictionary,s: Dictionary,status_for: Callable,no
 		var history := thread_messages(s,str(id))
 		var outgoing: Dictionary={}
 		for msg in history:
-			if msg.get("source","")=="PLAYER" and int(msg.get("serial",-1))==int(entry.get("serial",-2)) and msg.get("delivery","")=="UNREAD":
+			if msg.get("source","")=="PLAYER" and int(msg.get("serial",-1))==int(entry.get("serial",-2)) and msg.get("delivery","") in ["READ","UNREAD"]:
 				outgoing=msg
 				break
 		if outgoing.is_empty():
@@ -471,7 +472,9 @@ static func _deliver_delayed(c: Dictionary,s: Dictionary,status_for: Callable,no
 		var thread: Array=s.get("dm_threads",{}).get(id,[])
 		for ledger in [thread,s["dialogue_feed"]]:
 			for msg in ledger:
-				if msg.get("source","")=="PLAYER" and msg.get("id","")==id and int(msg.get("serial",-1))==int(entry["serial"]): msg["delivery"]="READ"
+				if msg.get("source","")=="PLAYER" and msg.get("id","")==id and int(msg.get("serial",-1))==int(entry["serial"]):
+					msg["delivery"]="READ"
+					if not msg.has("read_minute"): msg["read_minute"]=now
 		items.pop_front()
 		if items.is_empty(): pending.erase(id)
 		var incoming := {"id":id,"source":"DIRECT","reply":answer,"topic":str(outgoing.get("topic","OTHER")),"minute":now,"serial":serial,"reply_to_serial":int(entry["serial"]),"discussion_answer":not bool(outgoing.get("recall",false))}
@@ -490,10 +493,9 @@ static func _deliver_delayed(c: Dictionary,s: Dictionary,status_for: Callable,no
 	return false
 
 static func unread(s: Dictionary,id: String) -> int:
-	var seen := int(s.get("link_seen",{}).get(id,0))
 	var count := 0
 	for msg in thread_messages(s,id):
-		if msg.get("source","")!="PLAYER" and int(msg.get("serial",0))>seen: count+=1
+		if not owner_read(s,id,msg): count+=1
 	return count
 
 static func mark_read(s: Dictionary,id: String,c: Dictionary={}) -> void:
@@ -501,7 +503,7 @@ static func mark_read(s: Dictionary,id: String,c: Dictionary={}) -> void:
 	if not s.get("link_seen") is Dictionary: s["link_seen"]={}
 	var history := thread_messages(s,id)
 	if not history.is_empty():
-		s["link_seen"][id]=int(history[0].get("serial",0))
+		s["link_seen"][id]=maxi(int(s["link_seen"].get(id,0)),int(history[0].get("serial",0)))
 		if not c.is_empty(): Communication.read_thread(c,history)
 
 static func tick(c: Dictionary, s: Dictionary, status_for: Callable = Callable(), context_for: Callable = Callable()) -> bool:
@@ -567,3 +569,35 @@ static func localize_legacy(value: String, language: String) -> String:
 				if index >= 0:
 					return value.substr(0,separator+2)+render(intent,opening+8*index+64*ending,language)
 	return value
+
+
+# Legacy watermark remains a lower bound. New UI receipts are exact per
+# message, so scrolling/searching a later message cannot read earlier ones.
+static func owner_read(s: Dictionary,id: String,msg: Dictionary) -> bool:
+	return msg.get("source","")=="PLAYER" or bool(msg.get("owner_seen",false)) or int(msg.get("serial",0))<=int(s.get("link_seen",{}).get(id,0))
+
+static func mark_visible(s: Dictionary,id: String,serials: Array,now: int,c: Dictionary={}) -> bool:
+	if id.is_empty() or serials.is_empty(): return false
+	var changed:=false
+	for ledger in [s.get("dm_threads",{}).get(id,[]),s.get("dialogue_feed",[])]:
+		for row in ledger:
+			if not row is Dictionary or row.get("id")!=id or row.get("source")=="PLAYER" or not int(row.get("serial",-1)) in serials: continue
+			if not owner_read(s,id,row):
+				row["owner_seen"]=true
+				row["owner_read_minute"]=now
+				changed=true
+	if changed and not c.is_empty():
+		var visible:=thread_messages(s,id).filter(func(row): return row.get("source")=="PLAYER" or int(row.get("serial",-1)) in serials)
+		Communication.read_thread(c,visible)
+	return changed
+
+static func total_unread(s: Dictionary) -> int:
+	var ids: Dictionary={}
+	for id in s.get("dm_threads",{}): ids[str(id)]=true
+	for row in s.get("dialogue_feed",[]):
+		if row is Dictionary: ids[str(row.get("id",""))]=true
+	var count:=0
+	for id in ids:
+		if id.is_empty() or id in s.get("blocked",[]) or id in s.get("muted",[]): continue
+		count+=unread(s,id)
+	return count

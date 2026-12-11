@@ -52,6 +52,10 @@ static func posts(c: Dictionary, group: String) -> Array:
 
 static func append(c: Dictionary, group: String, entry: Dictionary) -> void:
 	var rows := posts(c,group)
+	var s:=state(c)
+	var serial:=int(s.get("public_message_serial",0))+1
+	entry["public_seq"]=serial
+	s["public_message_serial"]=serial
 	rows.append(entry)
 	while rows.size()>MAX_POSTS: rows.pop_front()
 
@@ -99,3 +103,38 @@ static func observe(c: Dictionary, match_id: String, result: Dictionary, people:
 
 static func message(entry: Dictionary, language: String) -> String:
 	return str(entry.get("text",entry.get("ru" if language=="ru" else "en","")))
+
+
+# Allocate identifiers only for retained legacy rows when the public channel
+# is opened. Do not assign a guessed read status or read time.
+static func identify_posts(c: Dictionary,group: String) -> Array:
+	var rows:=posts(c,group)
+	var s:=state(c)
+	var serial:=int(s.get("public_message_serial",0))
+	for row in rows:
+		if row is Dictionary: serial=maxi(serial,int(row.get("public_seq",0)))
+	for row in rows:
+		if not row is Dictionary or int(row.get("public_seq",0))>0: continue
+		serial+=1
+		row["public_seq"]=serial
+	s["public_message_serial"]=serial
+	return rows
+
+static func unread(c: Dictionary,group: String) -> int:
+	var social: Dictionary=load("res://scripts/link_private_inbox.gd").existing_state(c)
+	var count:=0
+	for row in posts(c,group):
+		if row is Dictionary and row.get("id")!="you" and row.get("id") not in social.get("blocked",[]) and row.get("id") not in social.get("muted",[]) and not bool(row.get("player_seen",false)): count+=1
+	return count
+
+static func mark_visible(c: Dictionary,group: String,serials: Array,now: int) -> bool:
+	if not bool(state(c).get("registered",false)): return false
+	var changed:=false
+	var social: Dictionary=load("res://scripts/link_private_inbox.gd").existing_state(c)
+	for row in posts(c,group):
+		if not row is Dictionary or not int(row.get("public_seq",0)) in serials or row.get("id")=="you" or bool(row.get("player_seen",false)): continue
+		if row.get("id") in social.get("blocked",[]) or row.get("id") in social.get("muted",[]): continue
+		row["player_seen"]=true
+		row["player_read_minute"]=now
+		changed=true
+	return changed

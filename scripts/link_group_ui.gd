@@ -57,6 +57,7 @@ static func room_button(ui, parent: Control, key: String, selected: String, tint
 static func build(ui, parent: Control, social: Dictionary) -> void:
 	C.state(ui.career)
 	var data := G.state(ui.career)
+	social=load("res://scripts/link_private_inbox.gd").existing_state(ui.career)
 	var team := G.team_key(ui.career)
 	var selected := str(ui.get_meta("LinkGroupRoom","elo:2000"))
 	var visible := G.visible_keys(ui.career)
@@ -70,7 +71,6 @@ static func build(ui, parent: Control, social: Dictionary) -> void:
 		return str(a)<str(b))
 	if not selected in G.ROOMS and selected!=team and not selected in visible and selected!="team:none": selected="elo:2000"
 	ui.set_meta("LinkGroupRoom",selected)
-	G.mark_read(ui.career,selected)
 	var layout := S.columns(ui,parent)
 	layout.name="LinkGroupsWorkspace"
 	var nav := S.panel(layout,Color("#111622"),0.85)
@@ -165,6 +165,15 @@ static func build(ui, parent: Control, social: Dictionary) -> void:
 	history.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	history.add_theme_constant_override("separation",8)
 	scroll.add_child(history)
+	var new_count:=S.label(body,S.loc(ui,"Новых: %d","Unread: %d")%G.unread(ui.career,selected),12,TEAL)
+	var observer=load("res://scripts/chat_read_visibility.gd").attach(ui,history,func(serials: Array) -> bool:
+		if str(ui.get_meta("LinkGroupRoom",""))!=selected or ui.social_tab!="GROUPS": return false
+		var changed:=G.mark_visible(ui.career,selected,serials,int(load("res://scripts/chat_read_visibility.gd").stamp(ui.career)))
+		var remaining:=G.unread(ui.career,selected)
+		new_count.text=S.loc(ui,"Новых: %d","Unread: %d")%remaining
+		var room:=nav.find_child("LinkRoom_"+selected.replace(":","_"),true,false) as Button
+		if room!=null: room.text=title(ui,selected)+("  (%d)"%remaining if remaining>0 else "")
+		return changed)
 	for msg in G.messages(ui.career,selected):
 		var id := str(msg.get("id",""))
 		if id in social.get("blocked",[]) or id in social.get("muted",[]): continue
@@ -203,6 +212,9 @@ static func build(ui, parent: Control, social: Dictionary) -> void:
 			S.label(cited,"↳ "+str(quote.get("name","")),12,TINT)
 			S.label(cited,C.message(quote,ui.ui_language).left(160),12,MUTED)
 		S.message_body(ui,bubble,msg)
+		if not G.player_read(ui.career,selected,msg): observer.watch(bubble,seq)
+		if id=="you" and msg.get("readers",{}) is Dictionary and not msg.get("readers",{}).is_empty():
+			S.label(bubble,S.loc(ui,"Прочитали (подтверждено ответом): %d","Confirmed readers (by reply): %d")%msg["readers"].size(),11,TEAL)
 		if msg.has("reaction"): S.chip(bubble,str(msg["reaction"]),TEAL)
 		rows_for_search.append({"node":row,"text":(str(msg.get("name",""))+" "+C.message(msg,ui.ui_language)).to_lower()})
 	var apply_search := func(value):

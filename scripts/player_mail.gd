@@ -151,9 +151,21 @@ static func unread(c: Dictionary) -> int:
 		if m is Dictionary and not bool(m.get("read",false)) and not bool(m.get("archived",false)): count+=1
 	return count
 
+static func mark_read(c: Dictionary,m: Dictionary) -> bool:
+	if m.is_empty() or bool(m.get("read",false)): return false
+	m["read"]=true
+	m["read_minute"]=(int(c.get("day",1))-1)*1440+clampi(int(c.get("calendar",{}).get("minute",0)),0,1439)
+	return true
+
+static func bulk_unread(c: Dictionary) -> int:
+	var count:=0
+	for m in state(c)["messages"]:
+		if m is Dictionary and not bool(m.get("archived",false)) and not bool(m.get("read",false)) and not requires_open(m): count+=1
+	return count
+
 static func read_all(c: Dictionary) -> void:
 	for m in state(c)["messages"]:
-		if m is Dictionary and not bool(m.get("archived",false)) and not requires_open(m): m["read"]=true
+		if m is Dictionary and not bool(m.get("archived",false)) and not requires_open(m): mark_read(c,m)
 
 static func note(c: Dictionary,message: String) -> void:
 	if message.begins_with("Direct contract offer from") or message.begins_with("Trial invitation from") or message.begins_with("Amateur cup map"): return

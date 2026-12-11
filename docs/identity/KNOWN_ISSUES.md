@@ -48,3 +48,6 @@
 
 
 - Follow-up 2 supersedes the earlier missing DARKNET NPC response and read-receipt note: active contract messages now receive bounded localized factual replies on settled game clock advancement; arbitrary freeform understanding and autonomous first contact by DARKNET NPCs are not implemented. Closed contracts remain read-only except participant receipts. Existing retained archive caps unchanged. LINK check-ins are sparse and require reciprocal existing threads; initial NPC discovery, legacy pending invitation compatibility, complete independent group formation, localized NPC-initiated LINK text and full real-save/UI validation remain open. No execution tests or simulation in this pass.
+
+
+- Cross-platform receipt pass: new human receipt UI relies on actual focused visible rows, not thread selection; old high-watermark statuses cannot be reconstructed per message. Group NPC receipts prove only an actual reply to the player's quoted message, not every silent reader. Public legacy post identifiers assigned lazily; existing legacy news/mail/read timestamps are not invented. Counts may refresh on the next normal page rebuild outside the open conversation. Full runtime/focus/scroll, legacy save and concurrent account lifecycle checks remain unexecuted; no Actions or career simulation requested.

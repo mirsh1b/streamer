@@ -515,7 +515,9 @@ static func _link_navigation(ui, nav: VBoxContainer, state: Dictionary, guest: b
 	var purple := Color("#a890ff")
 	var cyan := Color("#56dce2")
 	_link_nav_item(ui,nav,"?  Справочник общения" if ru else "?  Communication guide","LINK_GUIDE","LinkGuideNav",cyan)
-	_link_nav_item(ui,nav,"▣  Личные сообщения" if ru else "▣  Private messages","LINK_DM","LinkPrivateNav",purple)
+	var private_inbox=load("res://scripts/link_private_inbox.gd")
+	var private_count:=Dialogue.total_unread(private_inbox.existing_state(ui.career))
+	_link_nav_item(ui,nav,("▣  Личные сообщения" if ru else "▣  Private messages")+(" (%d)"%private_count if private_count>0 else ""),"LINK_DM","LinkPrivateNav",purple)
 	if guest:
 		_link_nav_item(ui,nav,"◈  Профиль LINK" if ru else "◈  LINK profile","LINK_PROFILE","LinkIdentityNav",purple)
 		_link_nav_item(ui,nav,"#  LINK Classic","COMMUNITY","LinkSection_CLASSIC",purple)
@@ -936,6 +938,8 @@ static func _fill_contacts(ui, list: ItemList, results: Label, contacts: Array) 
 			continue
 		var text := "%s%s · %d · %s" % ["★ " if bool(contact["favorite"]) else "",contact["name"],contact["elo"],presence_text(ui,str(contact["id"]),str(contact["status"]))]
 		var index := list.item_count
+		var pending:=Dialogue.unread(Rules.social(ui.career),str(contact["id"]))
+		if pending>0: text+="  (%d)"%pending
 		list.add_item(text, Art.avatar(str(contact["id"])))
 		list.set_item_metadata(index, contact["id"])
 		if card_parent!=null:
@@ -948,7 +952,7 @@ static func _fill_contacts(ui, list: ItemList, results: Label, contacts: Array) 
 			if str(contact["status"]) in ["ONLINE","PARTY","QUEUED FOR FACEIT"]: presence=Color("#48d98b")
 			var display_name := ("★ " if bool(contact["favorite"]) else "")+str(contact["name"])
 			var unread := Dialogue.unread(Rules.social(ui.career),str(contact["id"]))
-			if unread>0 and str(contact["id"])!=ui.social_contact_id: display_name += "  (%d)"%unread
+			if unread>0: display_name += "  (%d)"%unread
 			if not history.is_empty():
 				var at := int(history[0].get("minute",0))
 				display_name += "  ·  %02d:%02d"%[floori(float(posmod(at,1440))/60.0),posmod(at,60)]
@@ -1148,7 +1152,6 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		detail.tooltip_text = ("Дни с принятыми твоими приглашениями: %d\nДни, когда играли в пати: %d\nДни с встречными приглашениями: %d" if ui.ui_language=="ru" else "Days with accepted outgoing invites: %d\nDays played in a party: %d\nDays with reciprocal invites: %d") % [initiative["outgoing"],initiative["played"],initiative["incoming"]]
 		relation.add_child(detail)
 	details.add_child(_link_divider() if link else HSeparator.new())
-	Dialogue.mark_read(s,id,ui.career)
 	var chat_heading: Label=ui._label(ui._t("RECENT MESSAGES") if link else ui._t("RECENT MESSAGES")+" · "+ui._t(Dialogue.style(id)),12,WHITE,true)
 	chat_heading.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	chat.add_child(chat_heading)
@@ -1175,7 +1178,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 			var query := str(value).strip_edges().to_lower()
 			for child in link_log.get_children():
 				child.visible=query.is_empty() or str(child.get_meta("LinkSearchText","")).contains(query))
-		scroll.get_v_scroll_bar().changed.connect(func(): scroll.set_deferred("scroll_vertical",int(scroll.get_v_scroll_bar().max_value)),CONNECT_ONE_SHOT)
+		load("res://scripts/link_sections.gd").remember_chat_scroll(ui,scroll,"faceit-dm:"+str(Accounts.active_id(ui.career))+":"+id)
 	var compose := HBoxContainer.new()
 	chat.add_child(compose)
 	var message := LineEdit.new()
@@ -1288,6 +1291,12 @@ static func _social_messages(ui, parent: Control, s: Dictionary, id: String, lim
 		parent.add_child(ui._label("No messages yet.",12,MUTED,false))
 		return
 	messages.reverse()
+	var observer: Node=null
+	if not id.is_empty():
+		var account:=Accounts.active_id(ui.career)
+		observer=load("res://scripts/chat_read_visibility.gd").attach(ui,parent,func(serials: Array) -> bool:
+			if ui.social_contact_id!=id or Accounts.active_id(ui.career)!=account: return false
+			return Dialogue.mark_visible(s,id,serials,Dialogue.minute(ui.career),ui.career))
 	var profiles := {}
 	for msg in messages:
 		var sender := str(msg["id"])
@@ -1336,12 +1345,13 @@ static func _social_messages(ui, parent: Control, s: Dictionary, id: String, lim
 		body.text = Dialogue.message_text(msg,ui.ui_language)
 		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		row.add_child(body)
+		if observer!=null and not Dialogue.owner_read(s,id,msg): observer.watch(body,int(msg.get("serial",0)))
 		if msg.get("source","")=="PLAYER":
 			body.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if not ui.faceit_workspace else HORIZONTAL_ALIGNMENT_RIGHT
 			body.add_theme_color_override("font_color",Color("#d8fbf8") if not ui.faceit_workspace else GREEN)
 			if msg.has("delivery"):
 				var read := str(msg["delivery"])=="READ"
-				var delivery: Label = ui._label(("Прочитано" if read else "Отправлено · не прочитано") if ui.ui_language=="ru" else ("Read" if read else "Sent · unread"),10,MUTED,false)
+				var delivery: Label = ui._label(str(load("res://scripts/chat_read_visibility.gd").delivery(ui.ui_language=="ru",read,msg.get("read_minute"))),10,MUTED,false)
 				delivery.name = "SocialMessageDelivery"
 				delivery.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 				row.add_child(delivery)

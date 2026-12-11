@@ -163,17 +163,20 @@ static func _mirror(c: Dictionary,owner: String,peer_id: String,msg: Dictionary)
 			if row.get("origin_uid")==msg["origin_uid"] and int(row.get("origin_serial",-1))==int(msg["reply_to_serial"]):
 				entry["reply_to_serial"]=row["serial"]
 				break
+	entry.erase("owner_seen")
+	entry.erase("owner_read_minute")
+	entry.erase("read_minute")
 	if entry["source"]=="PLAYER": entry["delivery"]="UNREAD"
 	else: entry.erase("delivery")
 	entry["deferred_considered"]=true
 	_append(other,owner,entry)
 	if msg.get("source","")=="PLAYER" and msg.get("delivery","")=="READ":
-		other["link_seen"][owner]=maxi(int(other["link_seen"].get(owner,0)),int(entry["serial"]))
+		Dialogue.mark_visible(other,owner,[int(entry["serial"])],Dialogue.minute(c))
 		SocialEvents.remember_read(c,peer_id,owner,entry,msg,Dialogue.minute(c))
 		if peer_id!="you" and msg.get("text") is String and not SocialEvents.paired(peer_id,owner,entry,msg,Dialogue.minute(c)).is_empty():
 			LinkConsent.consider_primary_request(c,peer_id,owner,msg["text"],int(c.get("day",1)))
 	elif entry["source"]=="PLAYER" and entry.has("reply_to_serial"):
-		other["link_seen"][owner]=maxi(int(other["link_seen"].get(owner,0)),int(entry["reply_to_serial"]))
+		Dialogue.mark_visible(other,owner,[int(entry["reply_to_serial"])],Dialogue.minute(c))
 		# A delivered delayed reply proves only its original question was read.
 		# Do not mark unrelated earlier messages or learn their authors by proxy.
 		var own := state(c,owner)
@@ -342,11 +345,12 @@ static func _initiative(c: Dictionary,root: Dictionary) -> bool:
 		# when the seven-day initiative cooldown prevents a new check-in.
 		# This is not a synthetic answer and never reads for the human.
 		if presence(c,owner)=="ONLINE" and can_message(c,peer,owner):
-			var before_seen := int(s["link_seen"].get(peer,0))
 			var unread := Dialogue.unread(s,peer)
 			if unread>0:
-				mark_read(c,peer,owner)
-				if int(s["link_seen"].get(peer,0))>before_seen: root["last_private_read"]=now
+				var visible: Array=[]
+				for msg in Dialogue.thread_messages(s,peer):
+					if not Dialogue.owner_read(s,peer,msg) and now-int(msg.get("minute",now))>=15: visible.append(int(msg.get("serial",0)))
+				if not visible.is_empty() and mark_visible(c,peer,visible,owner): root["last_private_read"]=now
 		if now-int(s.get("last_private_initiative",-10000))<10080: continue
 		if not reciprocal(c,owner,peer): continue
 		var history: Array=s["dm_threads"].get(peer,[])
@@ -366,3 +370,16 @@ static func _initiative(c: Dictionary,root: Dictionary) -> bool:
 			if peer=="you": root["last_player_initiative"]=now
 			return true
 	return false
+
+
+static func mark_visible(c: Dictionary,id: String,serials: Array,owner: String="you") -> bool:
+	var s:=existing_state(c,owner)
+	if s.is_empty() or not s["dm_threads"].has(id): return false
+	var now:=Dialogue.minute(c)
+	var selected: Array=Dialogue.thread_messages(s,id).filter(func(row): return row is Dictionary and row.get("source")!="PLAYER" and int(row.get("serial",-1)) in serials)
+	if selected.is_empty(): return false
+	var changed:=Dialogue.mark_visible(s,id,serials,now)
+	var other:=existing_state(c,id)
+	if not other.is_empty():
+		changed=SocialEvents.mark_receipts(c,owner,id,selected,other["dm_threads"].get(owner,[]),other["dialogue_feed"],now)>0 or changed
+	return changed

@@ -151,8 +151,8 @@ static func build(ui,parent: Control) -> void:
 		button(ui,bar,caption,"MailFilter_"+str(spec[0]),Callable(ui,"_mail_filter").bind(str(spec[0])),ui.mail_filter==spec[0])
 	var read_all := button(ui,bar,loc(ui,"Mark all read","Прочитать все"),"MailReadAll",Callable(ui,"_mail_read_all"))
 	var busy: bool = ui.match_busy or ui.activity_busy or ui.planner_running
-	read_all.disabled=unread==0 or busy
-	UISizes.set_button_hint(read_all,ui._t("Finish the current activity first.") if busy else loc(ui,"All letters are already read.","Все письма уже прочитаны."))
+	read_all.disabled=Mail.bulk_unread(ui.career)==0 or busy
+	UISizes.set_button_hint(read_all,ui._t("Finish the current activity first.") if busy else loc(ui,"No ordinary unread letters; reward letters must be opened.","Нет обычных непрочитанных писем; награды нужно открыть."))
 	for m in Mail.state(ui.career)["messages"]:
 		if m is Dictionary and Mail.requires_open(m):
 			box.add_child(ui._label(loc(ui,"Open the ELITE reward letter to acknowledge it.","Открой письмо о награде ELITE, чтобы отметить его прочитанным."),13,ui.ACCENT,true))

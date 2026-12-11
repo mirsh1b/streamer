@@ -4016,8 +4016,7 @@ func _mail_open(id: int) -> void:
 	mail_selected=id
 	mail_notice=""
 	var m := PlayerMail.find(career,id)
-	if not m.is_empty() and not bool(m.get("read",false)):
-		m["read"]=true
+	if PlayerMail.mark_read(career,m):
 		_mail_save()
 	_mail_refresh()
 
@@ -4048,7 +4047,7 @@ func _mail_action(action: String,id: int) -> void:
 	if action=="archive":
 		if not active.is_empty(): return
 		m["archived"]=not bool(m.get("archived",false))
-		m["read"]=true
+		# Archiving does not imply opening a letter or acknowledging a reward.
 		mail_selected=0
 		_mail_save()
 	else:
@@ -4075,7 +4074,7 @@ func _mail_action(action: String,id: int) -> void:
 						ok=ProCareer.decline_one(career,str(m["kind"]),str(m["tag"]),int(m["expires"]))
 		if ok:
 			m["status"]="ACCEPTED" if action=="accept" else "DECLINED"
-			m["read"]=true
+			PlayerMail.mark_read(career,m)
 			mail_notice="Решение принято." if ui_language=="ru" else "Decision recorded."
 			PlayerMail.sync(career)
 			if not SaveManager.stage_career(career):
