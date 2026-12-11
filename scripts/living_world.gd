@@ -4,6 +4,7 @@ const Chemistry = preload("res://scripts/team_chemistry.gd")
 const Injuries = preload("res://scripts/player_injuries.gd")
 const Chronicle = preload("res://scripts/npc_career_history.gd")
 const NPCParties = preload("res://scripts/npc_parties.gd")
+const PublicFriends = preload("res://scripts/link_public_friendships.gd")
 const Suspicion = preload("res://scripts/identity_account_suspicion.gd")
 const Respect = preload("res://scripts/player_respect.gd")
 const Activity = preload("res://scripts/npc_activity.gd")
@@ -246,7 +247,7 @@ static func social_match(a: Array, b: Array, won: bool, rng: RandomNumberGenerat
 				else: _social_link(c,team[i],opponent,delta,day if day>=0 else int(c.get("day",1)))
 
 static func _social_link(c: Dictionary, a: Dictionary, b: Dictionary, delta: int, day: int, played: bool=false, won: bool=false) -> void:
-	var event := NPCParties.interact(a,b,day,delta,played,won)
+	var event := NPCParties.interact(a,b,day,delta,played,won,not bool(c.get("_world_generation_active",false)))
 	if delta!=0:
 		_link(a,b,delta)
 	if event in ["FRIEND","FORMER"]:
@@ -303,11 +304,15 @@ static func social_day(c: Dictionary, day: int, known_players: Dictionary = {}, 
 					records.erase(id)
 					if by_id.has(id):
 						by_id[id]["career_life"].get("social_bonds",{}).erase(a["id"])
+						PublicFriends.revoke(a,by_id[id])
+					else:
+						var public_links: Variant=a.get("link_identity",{}).get(PublicFriends.FIELD,{})
+						if public_links is Dictionary and not public_links.is_read_only(): public_links.erase(id)
 		if day%28==0:
 			for id in records.keys():
 				if str(a["id"])>=str(id) or not by_id.has(id): continue
 				var mate: Dictionary=by_id[id]
-				if NPCParties.review(a,mate,day)=="FORMER":
+				if NPCParties.review(a,mate,day,not bool(c.get("_world_generation_active",false)))=="FORMER":
 					var state: Dictionary=c.get("living_world",{})
 					_note(state,a,day,"%s drifted apart from %s."%[a["name"],mate["name"]])
 					_note(state,mate,day,"%s drifted apart from %s."%[mate["name"],a["name"]])
@@ -332,6 +337,8 @@ static func social_day(c: Dictionary, day: int, known_players: Dictionary = {}, 
 			if trusted and day>0 and not bool(c.get("_world_generation_active",false)):
 				Suspicion.conversation(c,str(a["id"]),str(b["id"]),"visit:%s:%s:%d"%[a["id"],b["id"],day],day,true)
 			_social_link(c,a,b,-2 if conflict else 2,day)
+			if trusted and not bool(c.get("_world_generation_active",false)):
+				PublicFriends.consider(a,b,day)
 		else:
 			var b: Dictionary = ordered[rng.randi_range(maxi(0,i-35),mini(ordered.size()-1,i+35))]
 			if a["id"]!=b["id"]:
