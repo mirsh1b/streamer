@@ -896,7 +896,7 @@ static func _note_training(data: Dictionary, units: float) -> void:
 static func age_ceiling(data: Dictionary) -> float:
 	# The authored career arc is a historical character rule, not a controller rule.
 	if bool(data.get("evil_arthas_v1",false)) and int(data.get("arthas_arc_elapsed",0))<Special.ARC_DAYS:
-		return 99.0
+		return 97.0
 	return AgeModel.ceiling(data)
 
 static func _record_peak(data: Dictionary) -> void:
