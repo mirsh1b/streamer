@@ -44,5 +44,57 @@ func _initialize() -> void:
 	assert(int(legacy["ranking_started_day"])==12)
 	CareerDM.migrate_rankings(legacy,13)
 	assert(int(legacy["ranking_started_day"])==12)
+	# Expired provisional legacy data must never generate a fresh payout.
+	var legacy_c := {"day":32,"pro_career":{"balance":0}}
+	CareerDM.sync_awards(legacy_c,legacy,32)
+	assert(int(legacy_c["pro_career"]["balance"])==0)
+	assert(legacy["season_awards"]["archive"]["1"]["awards"].is_empty())
+	# Month-end uses the same filtered standings as the live view.
+	var payout_c := {"day":32,"pro_career":{"balance":0},"faceit_moderation":{"bans":{"npc_test":40}}}
+	CareerDM.sync_awards(payout_c,saved,32)
+	var final: Dictionary=saved["season_awards"]["archive"]["1"]
+	assert(final["rows"].size()==1 and final["rows"][0]["id"]=="you")
+	assert(final["awards"]=={"you":200} and final["paid_days"].has("you"))
+	assert(int(payout_c["pro_career"]["balance"])==200)
+	var restored: Dictionary=JSON.parse_string(JSON.stringify(saved))
+	CareerDM.sync_awards(payout_c,restored,33)
+	assert(int(payout_c["pro_career"]["balance"])==200)
+	assert(int(restored["season_awards"]["earned"]["you"])==200)
+	# Optional ranking accounting must not affect a single combat result.
+	_check_kernel_accounting()
 	print("PASS: DM career profiles, monthly ladder, exact purchases and evidence")
 	quit()
+
+func _check_kernel_accounting() -> void:
+	var kernel := preload("res://scripts/dm_combat_kernel.gd")
+	var rows: Array=[]
+	var powers := {}
+	var prefix: Array[float]=[]
+	var weights: Array[float]=[]
+	var counts := {}
+	var offsets := {"AK-47":0.0,"AWP":1.5,"Glock-18":-6.5}
+	for i in range(6):
+		var id := "npc_%d"%i
+		var weapon: String=["AK-47","AWP","Glock-18"][i%3]
+		rows.append({"id":id,"weapon":weapon,"hs_rate":0.2})
+		powers[id]=65.0+float(offsets[weapon])
+		prefix.append(float(i+1))
+		weights.append(1.0)
+		counts[id]=[0,0,0]
+	var other_rows := rows.duplicate(true)
+	var other_counts := counts.duplicate(true)
+	var rng := RandomNumberGenerator.new()
+	var other_rng := RandomNumberGenerator.new()
+	rng.seed=1234
+	other_rng.seed=1234
+	var rank := {}
+	kernel.roll(rows,powers,prefix,weights,6.0,120,rng,counts,false,{},{})
+	kernel.roll(other_rows,powers,prefix,weights,6.0,120,other_rng,other_counts,false,{},{},rank,offsets)
+	assert(counts==other_counts and rows==other_rows and rng.state==other_rng.state)
+	var sum := 0.0
+	for id in rank:
+		var contacts := int(counts[id][0])+int(counts[id][1])
+		assert(float(rank[id][0])>=0.0 and float(rank[id][0])<=float(contacts)+0.00001)
+		assert(float(rank[id][1])>=0.0 and float(rank[id][1])<=float(contacts)+0.00001)
+		sum+=float(rank[id][0])
+	assert(is_equal_approx(sum,120.0))
