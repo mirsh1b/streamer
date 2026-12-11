@@ -615,9 +615,9 @@ static func _render_records(ui,tree: Tree,summary: Label,indices: Array) -> void
 	if tree.has_meta("dm_records_revision") and int(tree.get_meta("dm_records_revision"))==revision: return
 	tree.set_meta("dm_records_revision",revision)
 	var selected_id := ""
-	var selected := tree.get_selected()
-	if selected!=null and selected.get_metadata(0) is Dictionary:
-		selected_id=str(selected.get_metadata(0).get("id",""))
+	var previous_selection := tree.get_selected()
+	if previous_selection!=null and previous_selection.get_metadata(0) is Dictionary:
+		selected_id=str(previous_selection.get_metadata(0).get("id",""))
 	var comparison := summary.get_parent().get_node_or_null("DMComparison") as Label
 	if is_instance_valid(comparison): comparison.text=""
 	var scroll: VScrollBar

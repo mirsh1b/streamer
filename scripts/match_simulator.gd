@@ -807,14 +807,14 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 					var candidates: Array = alive[attacking].duplicate()
 					candidates.erase(killer)
 					var weighted := false
-					var assist_weights: Array[float]=[]
+					var legacy_assist_weights: Array[float]=[]
 					if chemistry_active:
-						assist_weights.resize(10)
-						assist_weights.fill(1.0)
+						legacy_assist_weights.resize(10)
+						legacy_assist_weights.fill(1.0)
 						for member in candidates:
-							assist_weights[int(member)]=_pair_factor(killer,int(member))
-							weighted=weighted or not is_equal_approx(assist_weights[int(member)],1.0)
-					helper = _pick(candidates,assist_weights) if weighted else int(candidates[rng.randi_range(0,candidates.size()-1)])
+							legacy_assist_weights[int(member)]=_pair_factor(killer,int(member))
+							weighted=weighted or not is_equal_approx(legacy_assist_weights[int(member)],1.0)
+					helper = _pick(candidates,legacy_assist_weights) if weighted else int(candidates[rng.randi_range(0,candidates.size()-1)])
 			var assist_damage := 0
 			if helper >= 0:
 				pair_assists[_pair_index(killer,helper)]+=1
