@@ -25,7 +25,7 @@ static func pair(c: Dictionary, human: Dictionary, contact: Dictionary) -> Dicti
 	return p if valid_pair(p) else {}
 
 static func valid_pair(p: Variant) -> bool:
-	return p is Dictionary and p.size()==3 and Suspicion._valid(p.get("human")) and Suspicion._valid(p.get("contact")) and Suspicion._valid(p.get("recipient")) and p["human"]!=p["contact"] and p["recipient"]!="you"
+	return p is Dictionary and p.size()==3 and Suspicion._valid(p.get("human")) and Suspicion._valid(p.get("contact")) and Suspicion._valid(p.get("recipient")) and p["human"]!=p["contact"] and p["recipient"].begins_with("npc_") and not p["recipient"].begins_with("npc_alt_")
 
 static func _features(raw: Variant) -> Dictionary:
 	if not raw is String or raw.length()>300: return {}
@@ -149,20 +149,26 @@ static func _remember(c: Dictionary,observer: String,uid: String,event: String,d
 
 # Only actual reciprocal, read ordinary messages with an authenticated
 # account pair. Delayed responses must match the original frozen pair.
-static func exchange(c: Dictionary,outgoing: Dictionary,incoming: Dictionary,current: Dictionary,player_read: bool) -> bool:
+static func exchange(c: Dictionary,outgoing: Dictionary,incoming: Dictionary,current: Dictionary,player_read: bool,read_at: int=-1,recipient_observes: bool=true) -> bool:
 	var frozen: Variant=outgoing.get(STAMP)
-	if not valid_pair(frozen) or not valid_pair(current) or frozen!=current or incoming.get(STAMP)!=frozen: return false
-	if outgoing.get("source")!="PLAYER" or outgoing.get("delivery")!="READ" or incoming.get("source")!="DIRECT" or incoming.get("discussion_answer",false)!=true: return false
+	if not valid_pair(frozen) or not valid_pair(current) or frozen!=current or not valid_pair(incoming.get(STAMP)) or incoming[STAMP]!=frozen: return false
+	if not Suspicion._valid(outgoing.get("source")) or not Suspicion._valid(outgoing.get("delivery")) or not Suspicion._valid(incoming.get("source")) or not incoming.get("discussion_answer") is bool: return false
+	if outgoing["source"]!="PLAYER" or outgoing["delivery"]!="READ" or incoming["source"]!="DIRECT" or not incoming["discussion_answer"]: return false
 	if outgoing.has("action") or incoming.has("action") or bool(outgoing.get("recall",false)) or bool(incoming.get("recall",false)): return false
-	if not Suspicion._valid(outgoing.get("id")) or incoming.get("id")!=outgoing["id"]: return false
+	if not Suspicion._valid(outgoing.get("id")) or not Suspicion._valid(incoming.get("id")) or incoming["id"]!=outgoing["id"]: return false
+	var contact_id: String=outgoing["id"]
+	var operator: String=Session._alias_operator(contact_id) if contact_id.begins_with("npc_alt_") else contact_id
+	if operator!=frozen["recipient"]: return false
 	var topic: Variant=outgoing.get("topic")
-	if not Suspicion._valid(topic) or topic in EXCLUDED or incoming.get("topic")!=topic: return false
+	if not Suspicion._valid(topic) or topic in EXCLUDED or not Suspicion._valid(incoming.get("topic")) or incoming["topic"]!=topic: return false
 	var serial:=_int(outgoing.get("serial"))
 	var response:=_int(incoming.get("serial"))
 	var sent:=_int(outgoing.get("minute"))
 	var at:=_int(incoming.get("minute"))
 	if serial<1 or response<=serial or _int(incoming.get("reply_to_serial"))!=serial or sent<0 or at<sent or at-sent>2880: return false
+	if player_read and read_at>=0 and (read_at<at or read_at-at>Suspicion.WINDOW*1440): return false
 	var day:=floori(float(at)/1440.0)+1
+	var read_day:=floori(float(read_at)/1440.0)+1 if read_at>=0 else day
 	var event: String="dm:"+JSON.stringify([frozen["human"],frozen["contact"],serial,response,sent,at]).sha256_text()
 	var reply: Variant=incoming.get("reply")
 	if not reply is Dictionary: return false
@@ -170,11 +176,25 @@ static func exchange(c: Dictionary,outgoing: Dictionary,incoming: Dictionary,cur
 	var npc_features:=_features(reply.get("ru"))
 	npc_features.merge(_features(reply.get("en")))
 	var changed:=false
-	if not human_features.is_empty():
+	if recipient_observes and not human_features.is_empty():
 		changed=_remember(c,frozen["recipient"],frozen["human"],event,day,topic,human_features)
 	if player_read and not npc_features.is_empty():
-		changed=_remember(c,"you",frozen["contact"],event,day,topic,npc_features) or changed
+		changed=_remember(c,"you",frozen["contact"],event,read_day,topic,npc_features) or changed
 	return changed
+
+# Called when the actual conversation is opened, not when a delayed message
+# is merely queued. Stamp on the response was assigned at real delivery.
+# Read the selected inventory without normalizing or switching accounts.
+static func active_uid(c: Dictionary) -> String:
+	var accounts:=_dict(c.get("faceit_accounts"))
+	var signed: Variant=accounts.get("signed_in",true)
+	if not signed is bool or not signed: return ""
+	var slot: Variant=accounts.get("active")
+	if not Suspicion._valid(slot): return ""
+	var record:=_dict(_dict(accounts.get("own")).get(slot))
+	if record.is_empty(): return ""
+	var uid: Variant=record.get("account_uid","faceit_you_"+str(slot))
+	return uid if Suspicion._valid(uid) else ""
 
 # Thread/feed mirrors may differ in read-receipt metadata. Compare only
 # actual message identity, delivery and content; conflicting copies are not
@@ -191,8 +211,9 @@ static func _message_identity(row: Dictionary) -> Dictionary:
 # The production caller supplies the exact visible incoming serials and both
 # raw thread/feed mirrors. Null means the supplied rows were already selected
 # by an explicit reader (fixture/other trusted caller), not a public profile.
-static func read_thread(c: Dictionary,rows: Array,visible_serials: Variant=null) -> void:
-	if visible_serials!=null and not visible_serials is Array: return
+static func read_thread(c: Dictionary,rows: Array,visible_serials: Variant=null,now: int=-1) -> void:
+	var reader_uid:=active_uid(c)
+	if reader_uid.is_empty() or now<0 or (visible_serials!=null and not visible_serials is Array): return
 	var messages: Dictionary={}
 	var conflicts: Dictionary={}
 	for raw in rows:
@@ -207,9 +228,9 @@ static func read_thread(c: Dictionary,rows: Array,visible_serials: Variant=null)
 	for serial in ids:
 		if conflicts.has(serial) or (visible_serials!=null and not serial in visible_serials): continue
 		var raw: Dictionary=messages[serial]
-		if raw.get("source")!="DIRECT": continue
+		if not Suspicion._valid(raw.get("source")) or raw["source"]!="DIRECT": continue
 		var p: Variant=raw.get(STAMP)
-		if not valid_pair(p): continue
+		if not valid_pair(p) or p["human"]!=reader_uid: continue
 		var question:=_int(raw.get("reply_to_serial"))
 		if conflicts.has(question) or not messages.has(question): continue
-		exchange(c,messages[question],raw,p,true)
+		exchange(c,messages[question],raw,p,true,now,false)

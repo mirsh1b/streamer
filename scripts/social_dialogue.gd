@@ -598,7 +598,7 @@ static func mark_visible(s: Dictionary,id: String,serials: Array,now: int,c: Dic
 			if not ledger is Array: continue
 			for row in ledger:
 				if row is Dictionary and row.get("id")==id: observed.append(row)
-		Communication.read_thread(c,observed,serials)
+		Communication.read_thread(c,observed,serials,now)
 	return changed
 
 static func total_unread(s: Dictionary) -> int:

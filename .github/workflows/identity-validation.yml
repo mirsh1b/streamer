@@ -66,7 +66,7 @@ jobs:
           run_test identity_link_test 'IDENTITY LINK: 26 checks; 0 failures'
           run_test identity_link_game_test 'IDENTITY LINK GAME: 24 checks; 0 failures'
           run_test identity_boost_evidence_test 'IDENTITY BOOST EVIDENCE: 23 checks; 0 failures'
-          run_test identity_communication_test 'IDENTITY COMMUNICATION: 22 checks; 0 failures'
+          run_test identity_communication_test 'IDENTITY COMMUNICATION: 35 checks; 0 failures'
       - uses: actions/upload-artifact@v4
         if: always()
         with:

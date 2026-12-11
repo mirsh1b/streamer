@@ -158,14 +158,16 @@ static func share(c: Dictionary, sender: String, receiver: String, uid: String, 
 # Only a direct suspicion can be passed; hearing a rumor is never enough.
 # At most one voluntary disclosure per sender per 14 days.
 static func conversation(c: Dictionary,sender: String,receiver: String,event: String,day: int,acquainted: bool) -> bool:
-	if not acquainted or sender==receiver or sender=="you" or not _valid(sender) or not _valid(receiver) or not _valid(event) or day<1: return false
+	if c.is_read_only() or bool(c.get("_world_generation_active",false)) or not acquainted or sender==receiver or sender=="you" or not _valid(sender) or not _valid(receiver) or not _valid(event) or not _day(day): return false
 	var local:=_dict(_dict(c.get(FIELD)).get(sender))
 	if local.is_empty(): return false
-	var cooldown: Dictionary=_dict(c.get("identity_suspicion_last_shared"))
-	if day-int(cooldown.get(sender,-1000))<14: return false
+	var raw_cooldown: Variant=c.get("identity_suspicion_last_shared",{})
+	if not raw_cooldown is Dictionary or raw_cooldown.is_read_only(): return false
+	var cooldown: Dictionary=raw_cooldown
+	if cooldown.has(sender) and (not _day(cooldown[sender]) or day-int(cooldown[sender])<14): return false
 	# Stable personality variation; no global RNG consumption.
 	if posmod(hash(sender+"/"+event+"/private-rumor"),100)>=20: return false
-	var candidates:=local.keys()
+	var candidates:=local.keys().filter(func(uid): return _valid(uid))
 	candidates.sort()
 	for uid in candidates:
 		if not _valid(uid) or summary(c,sender,str(uid),day)["state"]!="SUSPICIOUS": continue
