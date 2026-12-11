@@ -38,7 +38,12 @@ static func build(ui) -> void:
 	for offset in range(15):
 		var fixture := Cups.Activity.regular_fixture(c,day+offset)
 		if not fixture.is_empty() and day+offset>int(s["last_day"]):
-			_line(ui,overview,"Ближайший матч клуба: день %d · %s — %s"%[day+offset,fixture["tag"],fixture["opponent"]],Design.CYAN)
+			var next_match: Button=ui._button("Ближайший матч · день %d  ·  %s — %s  ↗"%[day+offset,fixture["tag"],fixture["opponent"]],Callable(ui,"_open_club_page").bind(str(fixture["opponent"])),false)
+			next_match.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			next_match.alignment=HORIZONTAL_ALIGNMENT_LEFT
+			next_match.tooltip_text="Открыть страницу соперника"
+			TeamBackdrops.button(next_match,str(fixture["opponent"]))
+			overview.add_child(next_match)
 			break
 	_line(ui, overview, "Signed starters play their club's scheduled maps. Free agents and benched players can follow the results.", ui.MUTED)
 	var advance: Button = ui._button("END DAY / SLEEP", Callable(ui, "_tournament_day"), true)
@@ -94,15 +99,30 @@ static func build(ui) -> void:
 			var result_button: Button=ui._button("СЕТКА ТУРНИРА →",_results.bind(ui,e),true)
 			result_button.disabled=ui.match_busy or ui.activity_busy or ui.planner_running
 			card.add_child(result_button)
-			_line(ui, card, "ЧЕМПИОН: " + str(e.get("champion","—")), ui.ACCENT)
+			var champion_tag:=str(e.get("champion",""))
+			if not champion_tag.is_empty():
+				var champion_link: Button=ui._button("ЧЕМПИОН: "+champion_tag+"  ↗",Callable(ui,"_open_club_page").bind(champion_tag),false)
+				champion_link.tooltip_text="Открыть страницу чемпиона"
+				TeamBackdrops.button(champion_link,champion_tag)
+				card.add_child(champion_link)
 			if e.has("mvp"):
 				var mvp: Dictionary = e["mvp"]
 				card.add_child(ui._profile_button(str(mvp["id"]), ui._t("MVP: %s · %.2f RTG") % [mvp["name"], mvp["rating"]], 30, 0))
 		else:
 			for i in range(Cups.PAIRS.size()):
 				if i >= e["matches"].size():
-					var pair: Array = Cups.PAIRS[i]
-					_line(ui, card, "ДЕНЬ %d · %s — %s · BO1" % [int(e["start"])+i, e["teams"][pair[0]], e["teams"][pair[1]]], ui.MUTED)
+					var pair: Array=Cups.PAIRS[i]
+					var fixture_row:=HFlowContainer.new()
+					fixture_row.add_theme_constant_override("h_separation",6)
+					card.add_child(fixture_row)
+					fixture_row.add_child(ui._label("ДЕНЬ %d ·"%[int(e["start"])+i],12,ui.MUTED,true))
+					for side in pair:
+						var opponent_tag:=str(e["teams"][side])
+						var team_link: Button=ui._button(opponent_tag,Callable(ui,"_open_club_page").bind(opponent_tag),false)
+						team_link.tooltip_text="Открыть страницу "+opponent_tag
+						TeamBackdrops.button(team_link,opponent_tag)
+						fixture_row.add_child(team_link)
+					fixture_row.add_child(ui._label("· BO1",12,ui.MUTED,true))
 			_line(ui, card, "Финал в день %d · BO3" % (int(e["start"])+3), ui.MUTED)
 	var history := Design.accent_card(ui,rail,"PAST CHAMPIONS","LAST 30 COMPLETED CUPS",Design.PINK)
 	history.name = "CyberCupArchive"
