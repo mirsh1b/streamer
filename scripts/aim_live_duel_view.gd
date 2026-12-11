@@ -122,6 +122,8 @@ func _draw() -> void:
 
     if animation_elapsed >= 0.27:
         var impact_fade := clampf(1.0 - (animation_elapsed - 0.27) / 0.48, 0.0, 1.0)
+        var ring_radius := 4.0 + (animation_elapsed - 0.27) * 34.0
+        draw_arc(hit_point, ring_radius, 0.0, TAU, 32, Color(1.0, 0.72, 0.34, impact_fade * 0.62), 1.4, true)
         for ray_index in range(8):
             var ray := Vector2.RIGHT.rotated(TAU * float(ray_index) / 8.0)
             draw_line(hit_point + ray * 3.0, hit_point + ray * (8.0 + 5.0 * impact_fade), Color(1.0, 0.70, 0.31, impact_fade), 1.8, true)
@@ -159,17 +161,39 @@ func _draw_actor(base: Vector2, tint: Color, facing: float, fallen: bool, fall_a
     var hips := base + axis * 14.0
     var opacity := lerpf(1.0, 0.76, fall_amount) if fallen else 1.0
     var ink := Color(tint.r, tint.g, tint.b, opacity)
-    draw_circle(base + Vector2(0, 30), 17.0, Color(tint.r, tint.g, tint.b, 0.10))
-    draw_line(head + axis * 7.0, hips, ink, 8.0, true)
-    draw_line(shoulders - lateral * 12.0, shoulders + lateral * 12.0, ink, 6.0, true)
-    draw_line(hips, hips + axis * 19.0 - lateral * 8.0, ink, 6.0, true)
-    draw_line(hips, hips + axis * 19.0 + lateral * 8.0, ink, 6.0, true)
-    draw_circle(head, 7.5, ink)
-    draw_arc(head, 8.0, PI, TAU, 24, Color(0.92, 0.96, 1.0, opacity * 0.78), 1.4, true)
-    var gun_start := shoulders + Vector2(facing * 4.0, -3.0)
-    var gun_end := gun_start + Vector2(facing * 22.0, -1.0)
-    draw_line(gun_start, gun_end, Color(0.83, 0.88, 0.95, opacity), 3.0, true)
-    draw_rect(Rect2(gun_end - Vector2(3.0, 1.0), Vector2(7.0, 3.0)), Color(0.63, 0.70, 0.80, opacity))
+    var shade := Color(tint.r * 0.48, tint.g * 0.48, tint.b * 0.48, opacity)
+    draw_circle(base + Vector2(0, 30), 18.0, Color(tint.r, tint.g, tint.b, 0.11))
+
+    var armor := PackedVector2Array([
+        shoulders - lateral * 10.0 - axis * 2.0,
+        shoulders + lateral * 10.0 - axis * 2.0,
+        hips + lateral * 8.0,
+        hips - lateral * 8.0
+    ])
+    draw_colored_polygon(armor, ink)
+    draw_line(shoulders - lateral * 11.0, shoulders + lateral * 11.0, Color(0.88, 0.94, 1.0, opacity * 0.52), 2.0, true)
+    draw_line(shoulders - lateral * 13.0, shoulders - lateral * 15.0 + axis * 8.0, ink, 6.5, true)
+    draw_line(shoulders + lateral * 13.0, shoulders + lateral * 15.0 + axis * 8.0, ink, 6.5, true)
+    draw_line(shoulders - lateral * 15.0 + axis * 8.0, shoulders - lateral * 9.0 + axis * 12.0, ink, 5.0, true)
+    draw_line(shoulders + lateral * 15.0 + axis * 8.0, shoulders + lateral * 8.0 + axis * 12.0, ink, 5.0, true)
+    draw_rect(Rect2(hips - lateral * 4.0 - axis * 1.0, Vector2(8.0, 4.0)), shade)
+
+    var left_knee := hips + axis * 15.0 - lateral * 7.0
+    var right_knee := hips + axis * 15.0 + lateral * 7.0
+    draw_line(hips - lateral * 4.0, left_knee, ink, 6.0, true)
+    draw_line(hips + lateral * 4.0, right_knee, ink, 6.0, true)
+    draw_line(left_knee, left_knee + axis * 8.0 - lateral * 2.0, shade, 7.0, true)
+    draw_line(right_knee, right_knee + axis * 8.0 + lateral * 2.0, shade, 7.0, true)
+
+    draw_circle(head, 8.0, ink)
+    draw_arc(head, 8.8, PI, TAU, 24, Color(0.92, 0.96, 1.0, opacity * 0.82), 1.6, true)
+    draw_line(head + Vector2(facing * 1.0, 1.0), head + Vector2(facing * 7.0, 1.0), shade, 2.0, true)
+
+    var gun_start := shoulders + Vector2(facing * 5.0, -3.0)
+    var gun_end := gun_start + Vector2(facing * 25.0, -1.0)
+    draw_line(gun_start, gun_end, Color(0.83, 0.88, 0.95, opacity), 4.0, true)
+    draw_line(gun_end, gun_end + Vector2(facing * 7.0, 0.0), Color(0.94, 0.96, 1.0, opacity), 2.0, true)
+    draw_rect(Rect2(gun_start - Vector2(2.0, 1.0), Vector2(7.0, 4.0)), Color(0.63, 0.70, 0.80, opacity))
 
 func _draw_health_bar(center_x: float, y: float, amount: float, tint: Color) -> void:
     var width := 76.0
