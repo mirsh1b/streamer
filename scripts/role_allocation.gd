@@ -5,6 +5,98 @@ extends RefCounted
 const ROLES = ["ENTRY", "AWP", "SUPPORT", "RIFLER", "IGL"]
 const FIT = {"ENTRY":["aim","reaction","movement"],"AWP":["aim","reaction","positioning"],"RIFLER":["aim","spray","crosshair"],"SUPPORT":["utility","communication","positioning"],"IGL":["game_sense","communication","positioning"]}
 
+const Nicknames = preload("res://scripts/npc_nicknames.gd")
+const Respect = preload("res://scripts/player_respect.gd")
+const GameData = preload("res://scripts/game_data.gd")
+static var _club_tier_cache: Dictionary = {}
+
+static func _reference_id(p: Dictionary) -> String:
+	var id := str(p.get("id", ""))
+	if id.begins_with("npc_alt_"):
+		var parts := id.split("_")
+		if parts.size() >= 4 and str(parts[2]).is_valid_int():
+			return "npc_" + str(parts[2])
+	return id
+
+static func _reference_role(p: Dictionary) -> String:
+	var reference: Dictionary = Nicknames.REAL_PROFILES.get(_reference_id(p), {})
+	if not bool(reference.get("role_known", false)):
+		return ""
+	var role := str(reference.get("role", ""))
+	return role if role in ROLES else ""
+
+static func _legend_bonus(p: Dictionary) -> float:
+	var id := _reference_id(p)
+	if not id.begins_with("npc_"):
+		return 0.0
+	var suffix := id.trim_prefix("npc_")
+	if not suffix.is_valid_int():
+		return 0.0
+	var slot := int(suffix)
+	if slot < 0 or slot >= Nicknames.NAMES.size():
+		return 0.0
+	var nickname := Nicknames.for_index(slot).to_lower()
+	var legacy := float(Respect.LEGENDS.get(nickname, 0.0))
+	return clampf((legacy - 60.0) * 0.18, 0.0, 7.0)
+
+static func _contract_tier(p: Dictionary) -> String:
+	var raw_pro: Variant = p.get("pro_career", {})
+	var pro: Dictionary = raw_pro if raw_pro is Dictionary else {}
+	var raw_deal: Variant = pro.get("contract", {})
+	var deal: Dictionary = raw_deal if raw_deal is Dictionary else {}
+	var tier := str(deal.get("tier", "")).to_upper()
+	if tier in ["T1", "T2", "T3"]:
+		return tier
+	var raw_life: Variant = p.get("career_life", {})
+	var life: Dictionary = raw_life if raw_life is Dictionary else {}
+	tier = str(life.get("contract_tier", life.get("tier", ""))).to_upper()
+	if tier in ["T1", "T2", "T3"]:
+		return tier
+	var club_tag := str(life.get("club", ""))
+	if club_tag.is_empty():
+		return ""
+	if _club_tier_cache.is_empty():
+		for division in GameData.scene_rosters():
+			var division_tier := str(division.get("tier", "")).to_upper()
+			for club in division.get("teams", []):
+				if not club is Dictionary:
+					continue
+				var tag := str(club.get("tag", ""))
+				if not tag.is_empty():
+					_club_tier_cache[tag] = division_tier
+	return str(_club_tier_cache.get(club_tag, ""))
+
+static func _is_amateur(p: Dictionary) -> bool:
+	var raw_life: Variant = p.get("career_life", {})
+	var life: Dictionary = raw_life if raw_life is Dictionary else {}
+	if not str(life.get("mix", "")).is_empty():
+		return true
+	var raw_pro: Variant = p.get("pro_career", {})
+	var pro: Dictionary = raw_pro if raw_pro is Dictionary else {}
+	var raw_amateur: Variant = pro.get("amateur", {})
+	var amateur: Dictionary = raw_amateur if raw_amateur is Dictionary else {}
+	var roster: Variant = amateur.get("roster", [])
+	return roster is Array and not roster.is_empty()
+
+# Status affects only the right to retain a requested role, not combat stats.
+static func _claim_priority_bonus(p: Dictionary, role: String) -> float:
+	var bonus := 0.0
+	var historical_role := _reference_role(p)
+	if not historical_role.is_empty() and historical_role == role:
+		bonus += 9.0
+	match _contract_tier(p):
+		"T1":
+			bonus += 7.0
+		"T2":
+			bonus += 4.5
+		"T3":
+			bonus += 2.0
+		_:
+			if _is_amateur(p):
+				bonus += 0.45
+	bonus += _legend_bonus(p)
+	return bonus
+
 static func role_fit(p: Dictionary, role: String) -> float:
 	var a: Dictionary = p.get("development",{}).get("attributes",{})
 	var base := float(p.get("skill",34.0))
@@ -21,7 +113,9 @@ static func requests(team: Array, requested: String = "", actor: String = "you")
 	var wanted := {}
 	for p in team:
 		var id := str(p["id"])
-		var role := str(p.get("requested_role",p.get("preferred_role","ENTRY")))
+		var historical_role := _reference_role(p)
+		var role := historical_role if not historical_role.is_empty() else str(p.get("requested_role",p.get("preferred_role","ENTRY")))
+		# A deliberate request from the acting player may override the historical default.
 		if id==actor and requested in ROLES: role=requested
 		if not role in ROLES: role=str(p.get("preferred_role","ENTRY"))
 		wanted[id]=role if role in ROLES else "ENTRY"
@@ -84,8 +178,10 @@ static func assign_roles(team: Array, wanted: Dictionary, permutations: Array, s
 				else:
 					value+=11.0
 				value+=clampf(float(p.get("respect",0.0))*0.05,0.0,5.0)
+				value+=_claim_priority_bonus(p,wanted_role)
 				if claimants[role].size()>1:
-					value+=1.0+minf(3.0,log(1.0+maxf(0.0,float(p.get("role_matches",{}).get(role,0))))*0.7)
+					# Role-specific experience is a real tie-breaker, not just a tiny nudge.
+					value+=1.0+minf(5.0,log(1.0+maxf(0.0,float(p.get("role_matches",{}).get(role,0)))))
 			by_role[role]=value
 		scores.append(by_role)
 	var selected := _pick(scores,permutations,seed_value)

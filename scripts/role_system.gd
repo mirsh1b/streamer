@@ -239,7 +239,9 @@ static func warm_cache() -> void:
 static func assign(team: Array, requested: String = "", insist: bool = false, ct_choice: String = "", map_name: String = "MIRAGE", context: Dictionary = {}, model_version: int = RankedModel.VERSION) -> Dictionary:
 	if team.size()!=5: return {}
 	warm_cache()
-	for p in team: init_profile(p)
+	for p in team:
+		init_profile(p)
+		sync_reference_role(p)
 	var evaluation_context := context.duplicate() if not context.is_empty() else auto_context(team,0)
 	# A caller's explicit request defaults to the human adapter only. An
 	# automatic NPC context must never redirect that request to a random NPC.
