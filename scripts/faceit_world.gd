@@ -446,7 +446,7 @@ static func _repair_initial_roles(c: Dictionary) -> void:
 	_migrate_reference_elo(c)
 
 static func _migrate_reference_elo(c: Dictionary) -> void:
-	if bool(c.get("reference_elo_v1",false)):
+	if bool(c.get("reference_elo_v2",false)):
 		return
 	var candidates: Array = []
 	var active: Array = c.get("faceit_players",[]) if c.get("faceit_players",[]) is Array else []
@@ -469,13 +469,14 @@ static func _migrate_reference_elo(c: Dictionary) -> void:
 		if target_elo<=0: continue
 		checked += 1
 		var old_elo := int(p.get("elo",target_elo))
+		var calibrated_elo := maxi(old_elo,target_elo)
 		var life: Variant = p.get("career_life",{})
 		if life is Dictionary and not life.is_empty():
 			life["peak_elo"] = maxi(int(life.get("peak_elo",old_elo)),target_elo)
 			p["career_life"] = life
-		if old_elo!=target_elo:
-			var delta := target_elo-old_elo
-			p["elo"] = target_elo
+		if calibrated_elo!=old_elo:
+			var delta := calibrated_elo-old_elo
+			p["elo"] = calibrated_elo
 			updated += 1
 			# Preserve the NPC's earned current-season Elo change after calibration.
 			var season: Variant = c.get("faceit_season",{})
@@ -489,8 +490,9 @@ static func _migrate_reference_elo(c: Dictionary) -> void:
 						c["faceit_season"] = season
 		p["elo_calibrated_v2"] = true
 	c["reference_elo_v1"] = true
-	c["reference_elo_v1_checked"] = checked
-	c["reference_elo_v1_updated"] = updated
+	c["reference_elo_v2"] = true
+	c["reference_elo_v2_checked"] = checked
+	c["reference_elo_v2_updated"] = updated
 
 # One-time eager migration also covers NPCs who never open a profile or
 # participate in a match. Only scene XP fields are changed.
