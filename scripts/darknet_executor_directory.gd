@@ -4,6 +4,7 @@ const Service = preload("res://scripts/darknet_service.gd")
 const Data = preload("res://scripts/darknet_preview.gd")
 const Badge = preload("res://scripts/faceit_level_badge.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
+const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Shared = preload("res://scripts/interface_ui.gd")
 const PAGE_SIZE := 4
 const INK := Color("#eef0f5")
@@ -35,6 +36,8 @@ static func roster(c: Dictionary) -> Array[Dictionary]:
 	for id in rep: ids[str(id)] = true
 	for id in active: ids[str(id)] = true
 	ids.erase("you")
+	var player_profile: Dictionary = s.get("player_profile", {}) if s.get("player_profile", {}) is Dictionary else {}
+	if bool(player_profile.get("registered", false)): ids["you"] = true
 	var people := {}
 	for p in c.get("faceit_players", []):
 		if p is Dictionary and ids.has(str(p.get("id", ""))): people[str(p["id"])] = p
@@ -48,9 +51,25 @@ static func roster(c: Dictionary) -> Array[Dictionary]:
 	var day := int(c.get("day", 1))
 	var month:=Service.Business.month_key(day)
 	for id in ids:
-		var p: Dictionary = people.get(id, {})
 		var r: Dictionary = rep.get(id, {})
 		var a: Dictionary = active.get(id, {})
+		if id == "you":
+			var own_account: Dictionary = {}
+			for account in Data.own_accounts(c):
+				if bool(account.get("active", false)):
+					own_account = account
+					break
+			var contract: Dictionary = s.get("active", {})
+			var loan: Dictionary = Service.loan_account(c, contract, "you") if not contract.is_empty() else {}
+			var status := "idle"
+			if Moderation.banned(c, "you"): status = "banned"
+			elif not contract.is_empty() or not Service.customer_order(c).is_empty() or s.get("npc_helpers", {}).has("you"): status = "busy"
+			elif own_account.is_empty() or bool(own_account.get("locked", false)) or not Accounts.signed_in(c): status = "no_account"
+			elif Service.player_tier(c) == "T1" or Accounts.state(c)["own"].size() >= Accounts.LIMIT: status = "ineligible"
+			elif Service.Work.paused(s, "you", day): status = "paused"
+			result.append({"alias":Data.alias("you"), "worker_id":"you", "elo":Service.player_claimed_elo(c), "tariff":Service.player_tariff(c), "matches":-1, "peak":-1, "rating":Service.rating(s, "you"), "done":int(s.get("completed", 0)), "failed":int(s.get("cancelled", 0)), "earned":int(s.get("earned", 0)), "status":status, "order":contract, "loan_elo":int(loan.get("data", {}).get("elo", -1)) if not loan.is_empty() else -1, "repeat_clients":Service.repeat_clients(s, "you"), "days_left":maxi(0, int(contract.get("deadline", day))-day), "reviews":Service.Work.profile(s, "you").get("reviews", []), "month_finance":Service.Business.totals(s, "you", month), "year_finance":Service.Business.totals(s, "you", month.substr(0, 4))})
+			continue
+		var p: Dictionary = people.get(id, {})
 		var own: Dictionary = p if not p.is_empty() and not p.has("retired_day") and not bool(p.get("faceit_no_account", false)) else aliases.get(id, {}) if not p.is_empty() and not p.has("retired_day") else {}
 		var loan: Dictionary = records.get(str(a.get("slot", "")), {})
 		var status := "idle"
@@ -59,9 +78,9 @@ static func roster(c: Dictionary) -> Array[Dictionary]:
 		elif Service.worker_tier(c, p) == "T1": status = "ineligible"
 		elif not a.is_empty(): status = "busy"
 		elif own.is_empty(): status = "no_account"
-		elif Service.Work.paused(s,str(id),day): status = "paused"
-		var advertised := Service.public_worker(c,p,int(own.get("elo",-1)))
-		result.append({"alias":Data.alias(str(id)), "worker_id":str(id), "elo":advertised["claimed"], "tariff":advertised["tariff"], "matches":-1, "peak":-1, "rating":Service.rating({"reputation":rep}, str(id)), "done":int(r.get("done", 0)), "failed":int(r.get("failed", 0)), "earned":int(r.get("earned", 0)), "status":status, "order":a, "loan_elo":int(loan.get("elo", -1)), "repeat_clients":Service.repeat_clients(s,str(id)), "days_left":maxi(0, int(a.get("deadline", day))-day), "reviews":Service.Work.profile(s,str(id)).get("reviews",[]),"month_finance":Service.Business.totals(s,str(id),month),"year_finance":Service.Business.totals(s,str(id),month.substr(0,4))})
+		elif Service.Work.paused(s, str(id), day): status = "paused"
+		var advertised := Service.public_worker(c, p, int(own.get("elo", -1)))
+		result.append({"alias":Data.alias(str(id)), "worker_id":str(id), "elo":advertised["claimed"], "tariff":advertised["tariff"], "matches":-1, "peak":-1, "rating":Service.rating({"reputation":rep}, str(id)), "done":int(r.get("done", 0)), "failed":int(r.get("failed", 0)), "earned":int(r.get("earned", 0)), "status":status, "order":a, "loan_elo":int(loan.get("elo", -1)), "repeat_clients":Service.repeat_clients(s, str(id)), "days_left":maxi(0, int(a.get("deadline", day))-day), "reviews":Service.Work.profile(s, str(id)).get("reviews", []), "month_finance":Service.Business.totals(s, str(id), month), "year_finance":Service.Business.totals(s, str(id), month.substr(0, 4))})
 	return result
 
 func _t(ru: String, en: String) -> String:
@@ -105,6 +124,8 @@ func setup(parent_site: Control) -> void:
 	_metric(own_row,_t("Повторные клиенты","Repeat clients"),str(Service.repeat_clients(s,"you")),INK)
 	_metric(own_row,_t("Мои заказы","My orders"),"%d / %d"%[s["completed"],s["cancelled"]],INK,_t("Выполнено / сорвано","Completed / failed"))
 	site._button(own_row,_t("Мои сделки ↗","My deals ↗"),Callable(site,"_view").bind("deals"))
+	if not Service.player_registered(site.c):
+		site._button(own_row, _t("Стать исполнителем", "Register as booster"), Callable(site, "_open_boost_mode").bind("work"), true)
 	var filters := site._box(self) as VBoxContainer
 	var controls := site._flow(filters) as HFlowContainer
 	var field := LineEdit.new()

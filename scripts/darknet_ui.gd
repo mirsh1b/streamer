@@ -554,6 +554,8 @@ func _service_action(kind: String, token: String = "") -> void:
 	var saver := host.get_node_or_null("/root/SaveManager")
 	var ok := saver!=null and Service.action(c,kind,token,Callable(saver,"stage_career"))
 	notice="Договор оформлен." if ok else "Операция недоступна: проверь срок, цель, слот и статус аккаунта."
+	if kind=="register": notice="Профиль бустера создан. Заявленный ELO появился в каталоге исполнителей." if ok else "Регистрация недоступна: нужен активный FACEIT-аккаунт, свободный слот и отсутствие работы бустером, очереди или бана."
+	if kind=="update_claim": notice="Заявленный ELO обновлён." if ok else "Не удалось изменить ELO: проверь свободный слот, очередь и активную работу бустером."
 	if kind in ["bid","bid_flexible"]: notice="Заказ получен." if ok else "Заявка не прошла: конкуренция, тариф или ограничения аккаунта."
 	if kind=="invite_duo":
 		notice="Напарник согласился. Пригласи его в FACEIT перед матчем." if ok else "Исполнитель не согласился или сейчас недоступен."
@@ -786,6 +788,34 @@ func _job_page(delta: int) -> void:
 func _work() -> void:
 	var box := _box(root_body)
 	var s := Service.state(c)
+	var profile_box := _box(box, Color("#142235"))
+	_label(profile_box, "ПРОФИЛЬ ИСПОЛНИТЕЛЯ", 12, MARKET_ACCENT)
+	var registered := Service.player_registered(c)
+	_label(profile_box, "Заявленный ELO", 13, MUTED)
+	var claim := SpinBox.new()
+	claim.name = "DarknetBoosterClaimElo"
+	claim.min_value = 400
+	claim.max_value = 5000
+	claim.step = 25
+	claim.suffix = " ELO"
+	claim.value = Service.player_claimed_elo(c)
+	profile_box.add_child(claim)
+	if not registered:
+		_label(profile_box, "Ты пока не зарегистрирован в каталоге бустеров.", 15, TEXT)
+		_label(profile_box, "Укажи рейтинг, который увидят заказчики. Его можно завысить или занизить: DARKNET не проверяет заявленный ELO.", 12, AMBER)
+		_label(profile_box, "Ложный рейтинг поможет претендовать на более сложные заказы, но не даст бонуса к реальным матчам. Выплата зависит от фактического прогресса на взятом аккаунте.", 12, MUTED)
+		var register_button := _button(profile_box, "Зарегистрироваться бустером", func(): _service_action("register", str(int(claim.value))), true)
+		register_button.name = "DarknetBoosterRegister"
+		register_button.disabled = not Service.player_can_register(c)
+	else:
+		_label(profile_box, "Публичный профиль: %s" % Data.alias("you"), 14, GREEN)
+		_label(profile_box, "Заявленный ELO: %d · тариф: %d%%" % [Service.player_claimed_elo(c), Service.player_tariff(c)], 14, TEXT)
+		_label(profile_box, "Рейтинг не подтверждается. Заказчики увидят заявленный ELO, тариф и подтверждённую историю сделок.", 12, MUTED)
+		var update_button := _button(profile_box, "Обновить заявленный ELO", func(): _service_action("update_claim", str(int(claim.value))), true)
+		update_button.name = "DarknetBoosterUpdateElo"
+		update_button.disabled = not Service.player_can_register(c) or int(claim.value) == Service.player_claimed_elo(c)
+	if not Service.player_can_register(c):
+		_label(profile_box, "Регистрация и изменение рейтинга доступны при активном аккаунте, свободном слоте и отсутствии работы бустером, очереди или блокировки.", 11, MUTED)
 	var stats:=_flow(box)
 	_stat(stats,"Заработано","$%d"%int(s["earned"]),GREEN)
 	_stat(stats,"Выполнено",str(s["completed"]))
@@ -841,9 +871,10 @@ func _work() -> void:
 		if claim.disabled: claim.tooltip_text=claim.text+"\n"+"Выплата доступна после выполнения условий договора."
 		_button(box,"Отменить и вернуть аккаунт",_confirm_contract_close.bind(false))
 		return
-	var rows: Array=Service.offers(c) if bool(s.get("posted_initialized",false)) else []
-	var hero_elo:=int(Accounts.primary(c,"elo",650))
-	if job_eligible: rows=rows.filter(func(row):return hero_elo>=int(row["target"])+100)
+	var all_rows: Array=Service.offers(c) if bool(s.get("posted_initialized",false)) else []
+	var rows: Array=all_rows.duplicate()
+	var claimed_elo:=Service.player_claimed_elo(c)
+	if job_eligible: rows=rows.filter(func(row):return claimed_elo>=int(row["target"])+100)
 	if job_sort==1: rows.sort_custom(func(a,b):return int(a["price"])>int(b["price"]) if int(a["price"])!=int(b["price"]) else str(a["id"])<str(b["id"]))
 	elif job_sort==2: rows.sort_custom(func(a,b):return int(a.get("search_deadline",a.get("deadline",0)))<int(b.get("search_deadline",b.get("deadline",0))) if int(a.get("search_deadline",a.get("deadline",0)))!=int(b.get("search_deadline",b.get("deadline",0))) else str(a["id"])<str(b["id"]))
 	_label(box,"Биржа заказов",20)
@@ -868,10 +899,15 @@ func _work() -> void:
 	prev.disabled=job_page==0
 	var next:=_button(controls,"›",_job_page.bind(1))
 	next.disabled=job_page+1>=pages
-	var can_accept: bool = Service.player_tier(c)!="T1" and Accounts.state(c)["own"].size()>0 and Accounts.state(c)["own"].size()<Accounts.LIMIT and Service.customer_order(c).is_empty()
-	if Service.player_tier(c)=="T1": _label(box,"Игроки TIER 1 не выполняют заказы DARKNET.",13,RED)
-	if not can_accept: _label(box,"Нужен собственный аккаунт и один свободный слот.",13,RED)
-	if rows.is_empty(): _label(box,"Нет подходящих заказов. Загляни позже.",13,MUTED)
+	var can_accept: bool = Service.player_can_work(c)
+	if not Service.player_registered(c): _label(box,"Сначала зарегистрируйся бустером, чтобы откликаться на заказы.",13,AMBER)
+	elif Service.player_tier(c)=="T1": _label(box,"Игроки TIER 1 не выполняют заказы DARKNET.",13,RED)
+	elif not can_accept: _label(box,"Нужен активный FACEIT-аккаунт и свободный слот; не должно быть текущего заказа клиента, работы бустером или очереди.",13,RED)
+	if rows.is_empty():
+		if all_rows.is_empty():
+			_label(box,"Открытых заказов пока нет. Биржа проверяет спрос ежедневно; новые заявки сначала доступны игроку до следующего игрового дня.",13,MUTED)
+		else:
+			_label(box,"Нет заказов под заявленный ELO %d. Подними заявленный рейтинг или отключи фильтр «Подходящие по ELO»." % claimed_elo,13,AMBER)
 	var curve:=Service.player_capacity(c,int(c.get("day",1))) if not rows.is_empty() else []
 	for row in rows.slice(job_page*JOB_PAGE_SIZE,(job_page+1)*JOB_PAGE_SIZE):
 		var card:=_box(box,RAISED)
@@ -887,9 +923,11 @@ func _work() -> void:
 		_label(card,"Поиск исполнителя ещё %d дн."%maxi(0,int(row.get("search_deadline",row.get("deadline",0)))-int(c.get("day",1))),12,MUTED)
 		var priority:=Service.Business.priority_workers(row,int(c.get("day",1)))
 		var priority_ok:=priority.is_empty() or priority.has("you")
+		if int(row.get("player_priority_until",0))>=int(c.get("day",1)) and (priority.is_empty() or priority.has("you")):
+			_label(card,"Новая заявка · сначала доступна игроку до следующего игрового дня",12,GREEN)
 		if priority.has("you"): _label(card,"Личный заказ · приоритет доверенного круга до завтра",13,GREEN)
 		elif not priority.is_empty(): _label(card,"Закрытый круг · публичный доступ с завтра",12,AMBER)
-		var rating_ok:=hero_elo>=int(row["target"])+100
+		var rating_ok:=claimed_elo>=int(row["target"])+100
 		if not rating_ok: _label(card,"Необходим ELO от %d"%(int(row["target"])+100),12,AMBER)
 		var regular:=Service.player_offer(c,row,false,curve)
 		var flexible:=Service.player_offer(c,row,true,curve)

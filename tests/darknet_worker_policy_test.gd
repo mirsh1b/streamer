@@ -88,7 +88,8 @@ func _initialize()->void:
 			for pending in range(7):
 				for elapsed in range(9):
 					var allowed:=P.can_auto_post(day,day-elapsed,active,pending,12)
-					var expected:=active<12 and pending<4 and active+pending<14 and elapsed>=(3 if active+pending<6 else 7)
+					var interval:=1 if pending==0 else (3 if active+pending<6 else 7)
+					var expected:=active<12 and pending<4 and active+pending<14 and elapsed>=interval
 					assert(allowed==expected)
 					gates+=1
 	assert(P.customer_interest(50,5,45)>P.customer_interest(50,0,0))

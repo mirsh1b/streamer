@@ -75,11 +75,11 @@ static func projected_capacity(curve: Array,days: int) -> int:
 	var recent:=maxi(0,int(curve[end])-int(curve[start]))
 	return int(curve[end])+floori(float(index-end)*float(recent)/float(end-start))
 
-# Autonomous customers are less eager to post into a crowded market.
-# Player-initiated orders still use the ordinary escrow/availability checks.
+# Keep an empty public board supplied, but slow autonomous demand when orders
+# are already waiting. Each NPC posting gets one full day of player priority.
 static func can_auto_post(day: int,last_post: int,active: int,pending: int,cap: int) -> bool:
 	if cap<=0 or active>=cap or pending>=4 or active+pending>=cap+2: return false
-	var interval:=3 if active+pending<ceili(float(cap)*0.5) else 7
+	var interval:=1 if pending==0 else (3 if active+pending<ceili(float(cap)*0.5) else 7)
 	return day-last_post>=interval
 
 static func customer_interest(ambition: float,losses: int,repeat_bonus: int) -> int:

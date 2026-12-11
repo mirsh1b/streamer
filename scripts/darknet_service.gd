@@ -30,6 +30,10 @@ static func state(c: Dictionary) -> Dictionary:
 	for key in ["npc_active", "npc_clients", "reputation", "posted", "posted_clients", "posted_uids", "npc_helpers"]:
 		if not s.get(key) is Dictionary: s[key] = {}
 	if not s.get("npc_history") is Array: s["npc_history"] = []
+	if not s.get("player_profile") is Dictionary: s["player_profile"] = {}
+	for row in s["posted"].values():
+		if row is Dictionary and str(row.get("client", "")) != "you" and not row.has("player_priority_until"):
+			row["player_priority_until"] = int(row.get("created", c.get("day", 1)))
 	for key in ["npc_paid", "npc_fees", "npc_completed", "npc_failed", "npc_accepted"]:
 		if not s.has(key): s[key] = 0
 	for key in ["earned", "fees", "completed", "cancelled", "work_maps", "work_rounds", "work_minutes"]:
@@ -37,6 +41,42 @@ static func state(c: Dictionary) -> Dictionary:
 	Business.ensure(s,int(c.get("day",1)))
 	c["darknet_service"] = s
 	return s
+
+# Public booster rating is self-reported; real contract progress still uses
+# the borrowed account's live match history and ELO.
+static func player_registered(c: Dictionary) -> bool:
+	var s: Dictionary = c.get("darknet_service", {}) if c.get("darknet_service", {}) is Dictionary else {}
+	var profile: Dictionary = s.get("player_profile", {}) if s.get("player_profile", {}) is Dictionary else {}
+	return bool(profile.get("registered", false))
+
+static func player_claimed_elo(c: Dictionary) -> int:
+	var s: Dictionary = c.get("darknet_service", {}) if c.get("darknet_service", {}) is Dictionary else {}
+	var profile: Dictionary = s.get("player_profile", {}) if s.get("player_profile", {}) is Dictionary else {}
+	var actual := int(Accounts.primary(c, "elo", 650))
+	return clampi(int(profile.get("claimed_elo", actual)) if bool(profile.get("registered", false)) else actual, 400, 5000)
+
+static func player_can_register(c: Dictionary) -> bool:
+	var s := state(c)
+	var accounts := Accounts.state(c)
+	if not Accounts.has_account(c) or not Accounts.signed_in(c): return false
+	if Accounts.session_busy(c) or Moderation.banned(c, "you") or player_tier(c) == "T1": return false
+	if accounts["own"].size() >= Accounts.LIMIT or not s["active"].is_empty() or s["npc_helpers"].has("you"): return false
+	return true
+
+static func player_can_work(c: Dictionary) -> bool:
+	return player_registered(c) and player_can_register(c) and customer_order(c).is_empty()
+
+static func set_player_profile(c: Dictionary, claimed_elo: int) -> bool:
+	if claimed_elo < 400 or claimed_elo > 5000 or not player_can_register(c): return false
+	var s := state(c)
+	var profile: Dictionary = s.get("player_profile", {})
+	var day := int(c.get("day", 1))
+	if not profile.has("registered_day"): profile["registered_day"] = day
+	profile["registered"] = true
+	profile["claimed_elo"] = claimed_elo
+	profile["updated_day"] = day
+	s["player_profile"] = profile
+	return true
 
 static func price(start: int, target: int) -> int:
 	return Terms.quote(start,target)
@@ -98,7 +138,7 @@ static func proposals(c: Dictionary, limit: int = MAX_OFFERS, at_day: int = -1) 
 		var token := ("service/%s/%s/%d/%d/%d/%d" % [id,uid,week,start,target,cost]).sha256_text().substr(0,20)
 		result.append({"id":token,"client":id,"uid":uid,"start":start,"target":target,"price":cost,"term":term,"reason":reason,"kind":"BOOST","preferred_worker":str(memory.get("preferred","")),"repeat_priority":repeat})
 	# Prefer jobs close to the player's current competitive ability, not just roster order.
-	var current := int(Accounts.primary(c,"elo",650))
+	var current := player_claimed_elo(c)
 	if at_day<0:
 		result.sort_custom(func(a,b): return absi(int(a["start"])-current)<absi(int(b["start"])-current) if absi(int(a["start"])-current)!=absi(int(b["start"])-current) else str(a["id"])<str(b["id"]))
 	else:
@@ -129,7 +169,7 @@ static func post(c: Dictionary,offer: Dictionary,day: int) -> bool:
 	if kind!="BOOST" or target<=start or target-start>1000: return false
 	var row:=offer.duplicate(true)
 	var search_until:=day+Policy.search_days(target-start)
-	row.merge({"price":cost,"base_price":base,"tariff_version":Terms.TARIFF_VERSION,"budget_percent":percent,"escrow":cost,"reserved":true,"created":day,"term":Policy.work_term(offer),"search_deadline":search_until,"deadline":search_until},true)
+	row.merge({"price":cost,"base_price":base,"tariff_version":Terms.TARIFF_VERSION,"budget_percent":percent,"escrow":cost,"reserved":true,"created":day,"term":Policy.work_term(offer),"search_deadline":search_until,"deadline":search_until,"player_priority_until":day if client!="you" else 0},true)
 	# Derive priority only from current private customer memory.
 	row.erase("preferred_worker")
 	row.erase("preferred_until")
@@ -254,7 +294,7 @@ static func offers(c: Dictionary,limit: int=MAX_OFFERS,at_day: int=-1) -> Array:
 		if not row is Dictionary or not Ledger.posted_valid(s,str(row.get("id",""))): continue
 		if at_day<0 and row["client"]=="you": continue
 		if _valid_post(c,row,day) and not Trade.busy(c,str(row["client"])): result.append(row.duplicate(true))
-	var current:=int(Accounts.primary(c,"elo",650))
+	var current:=player_claimed_elo(c)
 	if at_day<0:
 		result.sort_custom(func(a,b):
 			var ad:=absi(int(a["start"])-current)
@@ -608,7 +648,7 @@ static func accept(c: Dictionary, token: String, agreed_price: int=-1, agreed_du
 	var day := int(c.get("day",1))
 	var work_days:=Policy.work_term(offer)
 	# Capture original profile and schedule before logging into the loan.
-	var worker_elo:=int(Accounts.primary(c,"elo",650))
+	var worker_elo:=player_claimed_elo(c)
 	var capacity_curve:=player_capacity(c,day)
 	if agreed_due!=-1:
 		var expected_due:=day+work_days+(Policy.counter_days(work_days) if flexible else 0)
@@ -645,25 +685,27 @@ static func accept(c: Dictionary, token: String, agreed_price: int=-1, agreed_du
 # Human worker chooses to compete, just as NPC workers do. No hidden skill
 # enters the customer's ranking. Legacy unfunded proposals stay on accept().
 static func player_tariff(c: Dictionary) -> int:
-	var elo:=int(Accounts.primary(c,"elo",650))
+	var elo:=player_claimed_elo(c)
 	var s:=state(c)
 	return Work.tariff(Policy.tariff("you",elo,int(s["completed"]),int(s["cancelled"])),"you",Work.profile(s,"you"))
 
 static func player_offer(c: Dictionary,job: Dictionary,flexible: bool=false,curve: Array=[]) -> Dictionary:
 	var day:=int(c.get("day",1))
+	var claimed:=player_claimed_elo(c)
 	var result:=Policy.contract_terms(order_base(job),player_tariff(c),job,day,flexible)
 	if result.is_empty(): return result
-	result["estimated_maps"]=Policy.estimated_maps(job,int(Accounts.primary(c,"elo",650)))
+	result["estimated_maps"]=Policy.estimated_maps(job,claimed)
 	result["scheduled_maps"]=bid_capacity(player_capacity(c,day) if curve.is_empty() else curve,day,int(result["due"]))
-	result["completion_forecast"]=Business.forecast(job,int(Accounts.primary(c,"elo",650)),int(result["scheduled_maps"]),int(result["due"])-day+1,Business.evidence(state(c),"you"))
+	result["completion_forecast"]=Business.forecast(job,claimed,int(result["scheduled_maps"]),int(result["due"])-day+1,Business.evidence(state(c),"you"))
 	return result
 
 static func compete(c: Dictionary,token: String,flexible: bool=false) -> bool:
+	if not player_can_work(c): return false
 	for job in offers(c):
 		if str(job["id"])!=token: continue
 		if not bool(job.get("reserved",false)): return not flexible and accept(c,token)
 		var day:=int(c.get("day",1))
-		var elo:=int(Accounts.primary(c,"elo",650))
+		var elo:=player_claimed_elo(c)
 		var s:=state(c)
 		var me: Dictionary={"id":"you","claimed":elo,"tariff":player_tariff(c),"rating":rating(s,"you"),"tier":player_tier(c),"fatigue":float(c.get("condition",{}).get("fatigue",0.0)),"customers":Work.profile(s,"you").get("customers",{}),"chosen_mode":flexible,"capacity_curve":player_capacity(c,day),"evidence":Business.evidence(s,"you")}
 		if me["tier"]=="T1" or float(me["fatigue"])>=55.0: return false
@@ -811,7 +853,13 @@ static func close(c: Dictionary, claim: bool) -> bool:
 static func action(c: Dictionary, kind: String, token: String, persist: Callable) -> bool:
 	if not persist.is_valid() or Accounts.session_busy(c): return false
 	var staged := c.duplicate(true)
-	var ok := compete(staged,token,kind=="bid_flexible") if kind in ["bid","bid_flexible"] else accept(staged,token) if kind=="accept" else add_helper(staged,token) if kind=="duo" else invite_helper(staged,token) if kind=="invite_duo" else request_extension(staged,state(staged)["active"],"you",int(staged.get("day",1))) if kind=="extend" else close(staged,kind=="claim") if kind in ["claim","cancel"] else false
+	var ok := false
+	if kind in ["register", "update_claim"]:
+		var registered := player_registered(staged)
+		var action_allowed := (kind == "register" and not registered) or (kind == "update_claim" and registered)
+		ok = action_allowed and token.is_valid_int() and set_player_profile(staged, token.to_int())
+	else:
+		ok = compete(staged,token,kind=="bid_flexible") if kind in ["bid","bid_flexible"] else accept(staged,token) if kind=="accept" else add_helper(staged,token) if kind=="duo" else invite_helper(staged,token) if kind=="invite_duo" else request_extension(staged,state(staged)["active"],"you",int(staged.get("day",1))) if kind=="extend" else close(staged,kind=="claim") if kind in ["claim","cancel"] else false
 	if ok and kind=="extend":
 		var row: Dictionary=state(staged)["active"]
 		var day:=int(staged.get("day",1))
@@ -1328,6 +1376,9 @@ static func daily(c: Dictionary,day: int,excluded: Array=[]) -> void:
 	var assigned := 0
 	for job in jobs:
 		if assigned>=2 or workers.is_empty(): break
+		var preferred_workers := Business.priority_workers(job, day)
+		var player_first := int(job.get("player_priority_until", 0)) >= day and (preferred_workers.is_empty() or preferred_workers.has("you"))
+		if player_first: continue
 		if occupied.has(job["client"]) or (job["client"]=="you" and bool(job.get("manual_choice",false))): continue
 		for worker in ranked_bids(workers,job,day,s):
 			var person:=Trade.person(c,str(worker["id"]))
