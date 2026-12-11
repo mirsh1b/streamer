@@ -476,13 +476,21 @@ func save_career(career: Dictionary) -> bool:
 # the previous primary, interrupted .tmp, or backup remains recoverable.
 func save_career_emergency(career: Dictionary) -> Dictionary:
 	if not IdentityCheckpoint.blocked(career) and _readable(career):
+		# Keep one owned snapshot for both attempts. The writer validates the
+		# temporary bytes and rotates the last known-good backup before replace.
 		var snapshot := _career_snapshot(career)
-		if _write(save_path,snapshot):
-			return {"saved":true,"recoverable":true,"source":"current_checkpoint"}
+		for attempt in range(2):
+			if _write(save_path,snapshot):
+				return {"saved":true,"recoverable":true,"source":"current_checkpoint","attempts":attempt+1}
+			# A transient filesystem/rename failure can clear on an immediate
+			# retry. _write_disk understands and recovers its own verified .tmp.
+			if attempt==0:
+				continue
 	var fallback := _recovery_source(save_path)
+	var source := str(fallback.get("path",""))
 	var recoverable := not fallback.is_empty()
 	fallback.clear()
-	return {"saved":false,"recoverable":recoverable,"source":"last_verified_checkpoint" if recoverable else "none"}
+	return {"saved":false,"recoverable":recoverable,"source":"last_verified_checkpoint" if recoverable else "none","recovery_file":source}
 
 
 func reset_career() -> Dictionary:
