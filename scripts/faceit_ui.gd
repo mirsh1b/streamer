@@ -1746,7 +1746,9 @@ static func _connection_row(ui,parent: Control,entry: Dictionary,kind: String,cl
 	name_line.add_child(name_label)
 	if bool(entry.get("teammate",false)):
 		var team_mark: Label=ui._label("Состав · Друг" if ui.ui_language=="ru" else "TEAM · FRIEND",11,Color("#83d5b5"),true)
-		team_mark.tooltip_text=("Текущий профессиональный состав · автоматически добавлен в друзья FACEIT · доверие %d/100" if ui.ui_language=="ru" else "Current professional roster · automatic FACEIT friend · trust %d/100") % int(entry.get("friend_trust",40))
+		team_mark.tooltip_text=("Текущий профессиональный состав · автоматически добавлен в друзья FACEIT" if ui.ui_language=="ru" else "Current professional roster · automatic FACEIT friend")
+		if bool(entry.get("known",false)):
+			team_mark.tooltip_text += (" · доверие %d/100" if ui.ui_language=="ru" else " · trust %d/100") % int(entry.get("friend_trust",40))
 		name_line.add_child(team_mark)
 	elif bool(entry.get("former_teammate",false)):
 		var former_team_mark: Label=ui._label("Бывший состав · Друг" if ui.ui_language=="ru" else "FORMER TEAMMATE · FRIEND",11,Color("#83d5b5"),true)
