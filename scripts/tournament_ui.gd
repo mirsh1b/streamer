@@ -47,7 +47,7 @@ static func build(ui) -> void:
 	actions.add_child(advance)
 	actions.add_child(ui._button("AWARDS", Callable(ui, "_show_page").bind("AWARDS"), false))
 	actions.add_child(ui._button("CLUB RANKINGS", Callable(ui, "_show_page").bind("CLUBS"), false))
-	var events_col := UIStrings.bounded_list(pages[1],340,"TournamentEventPages")
+	var events_col := UIStrings.bounded_list(pages[1],clampf(ui.page_scroll.size.y*0.72,280.0,800.0),"TournamentEventPages")
 	var rail := pages[2]
 	if s["events"].is_empty():
 		for i in range(Cups.TITLES.size()):
@@ -57,13 +57,15 @@ static func build(ui) -> void:
 		var card := Design.accent_card(ui,events_col,"%s  #%d" % [str(e["name"]).to_upper(),e["edition"]],ui._t("%s  /  DAY %d–%d  /  $%d PRIZE") % [e["tier"],e["start"],int(e["start"])+3,e["prize"]],_tier_color(str(e["tier"])))
 		card.add_child(ui._badge(_loc(ui,"COMPLETED","ЗАВЕРШЁН") if bool(e["finished"]) else _loc(ui,"IN PROGRESS","ИДЁТ ТУРНИР"),Design.ALT,Design.GREEN if bool(e["finished"]) else Design.CYAN))
 		for tag in Cups.standings(e):
-			var team := Pro.team(tag)
+			var team := Pro.team(tag,c)
 			var row := HBoxContainer.new()
 			card.add_child(row)
 			row.add_child(Art.view(Art.logo(tag), Vector2(32,32)))
 			var label: Label = ui._label(str(team["name"]), 14, ui.TEXT, true)
 			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			label.tooltip_text=label.text
+			label.mouse_filter=Control.MOUSE_FILTER_PASS
 			row.add_child(label)
 			var stats: Dictionary = e["table"][tag]
 			row.add_child(ui._label(ui._t("%dW / %dL   ·   %+d RD") % [stats["wins"], stats["losses"], stats["round_diff"]], 12, Design.MUTED, true))
@@ -89,7 +91,7 @@ static func build(ui) -> void:
 			_line(ui, card, _loc(ui,"Final on day %d · BO3","Финал в день %d · BO3") % (int(e["start"])+3), ui.MUTED)
 	var history := Design.accent_card(ui,rail,"PAST CHAMPIONS","LAST 30 COMPLETED CUPS",Design.PINK)
 	history.name = "CyberCupArchive"
-	var archive_rows := UIStrings.bounded_list(history,285,"TournamentArchiveRows")
+	var archive_rows := UIStrings.bounded_list(history,clampf(ui.page_scroll.size.y*0.65,220.0,720.0),"TournamentArchiveRows")
 	for e in s["archive"]:
 		var archive_card := ResultUI.surface(archive_rows,Design.GOLD.darkened(0.45),Color("#1c2733"),8)
 		var archive_head := ResultUI.horizontal(archive_card)
