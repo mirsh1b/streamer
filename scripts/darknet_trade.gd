@@ -2,6 +2,7 @@ extends RefCounted
 # Offline fictional economy. Listing IDs identify accounts, not their current
 # owner or local slot. No external credentials, accounts or payment services.
 const Accounts = preload("res://scripts/faceit_accounts.gd")
+const LoanLedger = preload("res://scripts/darknet_order_ledger.gd")
 const Pricing = preload("res://scripts/faceit_account_market.gd")
 const Registration = preload("res://scripts/faceit_registration.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
@@ -314,6 +315,7 @@ static func purchase(c: Dictionary,buyer: String,uid: String,day: int,expected_p
 	var row: Dictionary=s["listings"][uid]
 	var seller:=str(row["seller"])
 	var a:=find(c,seller,uid)
+	if a.is_empty() or not LoanLedger.unique_live_uid(c,uid,seller,str(a["slot"])): return false
 	var price:=int(row["price"])
 	var commission:=fee(price)
 	var paid:=price-commission
