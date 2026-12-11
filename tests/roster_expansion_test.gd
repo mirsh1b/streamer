@@ -227,8 +227,8 @@ func _initialize() -> void:
 		assert(source["reference_status"]=="FICTION" and Bio.describe(p,"ru")["kind"]=="FICTION" and Bio.describe(p,"en")["kind"]=="FICTION")
 		assert(p["preferred_role"]==source["role"] and p["development"]["signature_style"]==source["legend_stats"]["style"])
 		assert(p.get("link_identity",{}).get("link_uid","")!="")
-		var trait:=Personality.traits(id)
-		assert(trait["curated"] and trait["style"]==source["media_traits"][0] and trait["ambition"]==source["media_traits"][3])
+		var media_trait:=Personality.traits(id)
+		assert(media_trait["curated"] and media_trait["style"]==source["media_traits"][0] and media_trait["ambition"]==source["media_traits"][3])
 		var goal:=Personality.media_goal(id)
 		assert(goal.size()==2 and not goals.has(goal[0]))
 		goals[goal[0]]=true
