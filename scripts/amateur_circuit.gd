@@ -12,6 +12,7 @@ const Chemistry = preload("res://scripts/team_chemistry.gd")
 const Chronicle = preload("res://scripts/npc_career_history.gd")
 const Memories = preload("res://scripts/career_memories.gd")
 const Activity = preload("res://scripts/npc_activity.gd")
+const GameData = preload("res://scripts/game_data.gd")
 const Format = preload("res://scripts/amateur_format.gd")
 const MAPS := ["MIRAGE","INFERNO","ANCIENT","NUKE","ANUBIS"]
 const PRIZE := 150
@@ -36,6 +37,14 @@ static func average(team: Array) -> float:
 	var value := 0.0
 	for p in team: value+=float(p.get("elo",650))
 	return value/maxi(1,team.size())
+
+# The inaugural Open Circuit Cup is a true entry-level event. Stronger
+# ELO brackets become eligible after the first edition is archived.
+static func rookie_lineup(players: Array) -> bool:
+	if players.size()!=5: return false
+	for person in players:
+		if GameData.tier_for_elo(int(person.get("elo",650)))!="ROOKIE": return false
+	return true
 
 static func lineup(c: Dictionary,entry: Dictionary,day: int,check_busy: bool=true) -> Array:
 	var key := str(entry.get("key",""))
@@ -77,12 +86,14 @@ static func candidates(c: Dictionary) -> Array:
 	var own: Array=lineup(c,{"key":"player","roster":["you"]+a["roster"]},int(c["day"]),false)
 	if own.size()!=5: return []
 	var elo:=average(own)
+	var rookie_only := state(c)["archive"].is_empty()
 	var matches: Array=[]
 	for key in c.get("living_world",{}).get("mixes",{}):
 		var mix: Dictionary=c["living_world"]["mixes"][key]
 		var entry: Dictionary={"key":str(key),"name":str(mix.get("name",key)),"roster":mix.get("roster",[]).duplicate()}
 		var players:=lineup(c,entry,int(c["day"]),false)
 		if players.size()!=5: continue
+		if rookie_only and not rookie_lineup(players): continue
 		entry["gap"]=absf(average(players)-elo)
 		matches.append(entry)
 	matches.sort_custom(func(x,y): return float(x["gap"])<float(y["gap"]) if x["gap"]!=y["gap"] else str(x["key"])<str(y["key"]))
@@ -111,6 +122,7 @@ static func auto_schedule(c: Dictionary) -> bool:
 	var s:=state(c)
 	if not s["event"].is_empty() or day<int(s["next_registration"]): return false
 	var mixes: Dictionary=c.get("living_world",{}).get("mixes",{})
+	var rookie_only := s["archive"].is_empty()
 	var keys: Array=mixes.keys()
 	keys.sort_custom(func(a,b):
 		var ha:=posmod((str(a)+"/cup/"+str(day)).hash(),2147483647)
@@ -122,7 +134,9 @@ static func auto_schedule(c: Dictionary) -> bool:
 		var mix: Dictionary=mixes[key]
 		var entry: Dictionary={"key":str(key),"name":str(mix.get("name",key)),"roster":mix.get("roster",[]).duplicate()}
 		if entry["roster"].any(func(id):return used.has(id)): continue
-		if lineup(c,entry,day+1,false).size()!=5: continue
+		var players := lineup(c,entry,day+1,false)
+		if players.size()!=5: continue
+		if rookie_only and not rookie_lineup(players): continue
 		for id in entry["roster"]: used[id]=true
 		teams.append(entry)
 		if teams.size()==4: break
@@ -138,6 +152,7 @@ static func register(c: Dictionary) -> bool:
 	if opponents.size()!=3: return false
 	var a: Dictionary=Data.state(c)["amateur"]
 	var own := {"key":"player","name":a["name"],"roster":["you"]+a["roster"]}
+	if s["archive"].is_empty() and not rookie_lineup(lineup(c,own,int(c["day"]),false)): return false
 	var day:=next_saturday(int(c["day"]))
 	s["event"]=create_event([own]+opponents,day)
 	a["recruitment_v1"]=true
