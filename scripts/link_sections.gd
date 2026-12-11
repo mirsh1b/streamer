@@ -522,6 +522,7 @@ static func _identity_account(ui,parent: Control,slot: String,account: Dictionar
 static func public_identity(ui,parent: Control,id: String) -> void:
 	var p := World.profile(ui.career,id)
 	if p.is_empty() or bool(p.get("is_alias",false)) or id.begins_with("npc_alt_"): return
+	button(ui,parent,loc(ui,"← Мой LINK","← My LINK"),func(): ui.remove_meta("link_public_identity"); ui._set_social_tab("LINK_PROFILE"),PURPLE)
 	var hero := _identity_card(parent,PURPLE)
 	var banner := Art.view(_identity_banner(0),Vector2(0,100))
 	banner.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -540,10 +541,10 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	label(info,loc(ui,"Единый профиль личности","Unified player identity"),14,MUTED)
 	var life: Dictionary=p.get("career_life",{})
 	var club := str(life.get("club",""))
-	var facts := HBoxContainer.new()
+	var facts: BoxContainer=HBoxContainer.new() if ui.page_scroll.size.x>=780 else VBoxContainer.new()
 	facts.add_theme_constant_override("separation",8)
 	hero.add_child(facts)
-	_identity_metric(facts,loc(ui,"КОМАНДА","TEAM"),club if not club.is_empty() else loc(ui,"Свободный агент","Free agent"),PURPLE)
+	_identity_metric(facts,loc(ui,"КОМАНДА","TEAM"),club if not club.is_empty() else loc(ui,"Нет команды","No team"),PURPLE)
 	_identity_metric(facts,loc(ui,"ВОЗРАСТ","AGE"),str(p["age"]) if p.has("age") else "—",CYAN)
 	_identity_metric(facts,loc(ui,"РОЛЬ","ROLE"),str(p.get("role","—")),Color("#df9164"))
 	label(parent,loc(ui,"Игровые площадки","Gaming platforms"),22,INK)
@@ -575,7 +576,7 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 		label(biography,bio_text,14,INK)
 		if historical:
 			label(biography,loc(ui,"История до начала карьеры не определяет текущую команду в симуляции.","Background history does not determine the current simulated team."),12,MUTED)
-	button(ui,parent,loc(ui,"К моему LINK","My LINK"),func(): ui.remove_meta("link_public_identity"); ui._set_social_tab("LINK_PROFILE"),PURPLE)
+
 
 static func _mode_connections(ui,parent: Control,id: String,p: Dictionary) -> void:
 	var dm := _identity_card(parent,CYAN)
@@ -596,6 +597,9 @@ static func _mode_connections(ui,parent: Control,id: String,p: Dictionary) -> vo
 	var rating := int(load("res://scripts/aim_hub.gd").rating(ui.career,p))
 	label(aim,"%d ELO"%rating if rating>0 else loc(ui,"Без рейтинга","Unranked"),24,INK)
 	label(aim,loc(ui,"Записанные дуэли: %d","Recorded duels: %d")%int(recorded.get("played",0)),13,MUTED)
+	var played := int(recorded.get("played",0))
+	var wins := int(recorded.get("wins",0))
+	label(aim,loc(ui,"Победы: %d","Wins: %d")%wins+(" · %.1f%% WR"%(100.0*wins/played) if played>0 else ""),13,MUTED)
 	label(aim,loc(ui,"Кубки: %d","Cups: %d")%int(recorded.get("titles" if id=="you" else "cup_titles",0)),13,MUTED)
 	button(ui,aim,loc(ui,"Профиль 1×1 ↗","1v1 profile ↗"),Callable(ui,"_aim_open_platform_profile").bind(id),PURPLE)
 
