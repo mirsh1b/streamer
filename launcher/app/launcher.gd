@@ -53,6 +53,8 @@ var percent: Label
 var details: Label
 var installed_label: Label
 var available_label: Label
+var installed_exe_label: Label
+var available_exe_label: Label
 var connection: Label
 var news_title: Label
 var news_body: Label
@@ -527,11 +529,17 @@ func build() -> void:
 	version_card.name="LauncherVersionCard"
 	panel(Rect2(52,558,466,89),"0e1014","252933")
 	panel(Rect2(525,558,569,94),"0e1014","252933")
-	label("Установлена",Rect2(64,560,143,40),16,MUTED)
+	label("Установлена",Rect2(64,560,143,20),16,MUTED)
+	installed_exe_label=label("EXE —",Rect2(64,580,147,20),14,WHITE,true)
+	installed_exe_label.name="InstalledGameExeBuild"
+	installed_exe_label.mouse_filter=Control.MOUSE_FILTER_PASS
 	installed_label = label("Не установлена",Rect2(217,560,292,40),14,WHITE,true)
 	installed_label.name = "InstalledGameBuild"
-	label("Доступна",Rect2(64,607,143,40),17,MUTED)
-	available_label = label("—",Rect2(217,607,300,40),14,ORANGE,true)
+	label("Доступна",Rect2(64,607,143,20),16,MUTED)
+	available_exe_label=label("EXE —",Rect2(64,627,147,20),14,ORANGE,true)
+	available_exe_label.name="AvailableGameExeBuild"
+	available_exe_label.mouse_filter=Control.MOUSE_FILTER_PASS
+	available_label = label("—",Rect2(217,607,292,40),14,ORANGE,true)
 	available_label.name = "AvailableGameBuild"
 	for build_label in [installed_label,available_label]:
 		build_label.clip_text=true
@@ -650,7 +658,8 @@ func build() -> void:
 		if node!=null: home_controls.append(node)
 	var footer := panel(Rect2(40,878,1584,22),"0d1014","252933")
 	label("NEXT ROUND  /  ЛОКАЛЬНАЯ КАРЬЕРА",Rect2(12,1,640,20),12,MUTED,true,footer)
-	var footer_build := label("Лаунчер "+_self_product_version(),Rect2(650,1,420,20),12,MUTED,false,footer)
+	var self_build_text := "№%d"%_self_number() if _self_number()>0 else "DEV"
+	var footer_build := label("Лаунчер "+_self_product_version()+" · сборка "+self_build_text,Rect2(650,1,420,20),12,MUTED,false,footer)
 	footer_build.name="LauncherFooterVersion"
 	footer_build.mouse_filter=Control.MOUSE_FILTER_PASS
 	footer_build.tooltip_text="Техническая сборка лаунчера №%d"%_self_number()
@@ -956,13 +965,18 @@ func refresh() -> void:
 	var remote_ok := online and U.valid(remote)
 	var same_build: bool = installed_ok and remote_ok and local["commit"] == remote["commit"]
 	var installed_display := BuildInfo.installed_display(local,remote) if same_build else local
-	installed_label.text = BuildInfo.caption(installed_display) if installed_ok else "Не установлена"
-	available_label.text = BuildInfo.caption(remote) if remote_ok else "—"
+	installed_label.text = BuildInfo.stable_caption(installed_display) if installed_ok else "Не установлена"
+	available_label.text = BuildInfo.stable_caption(remote) if remote_ok else "—"
+	installed_exe_label.text = BuildInfo.exe_caption(installed_display) if installed_ok else "EXE —"
+	available_exe_label.text = BuildInfo.exe_caption(remote) if remote_ok else "EXE —"
+	installed_exe_label.tooltip_text = "Установленная сборка Windows EXE · "+installed_exe_label.text
+	available_exe_label.tooltip_text = "Доступная сборка Windows EXE · "+available_exe_label.text
 	installed_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	available_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	installed_label.tooltip_text = BuildInfo.tooltip(installed_display) if installed_ok else ""
 	available_label.tooltip_text = BuildInfo.tooltip(remote) if remote_ok else "Проверка релиза недоступна"
 	available_label.add_theme_color_override("font_color",GREEN if same_build else (ORANGE if update_available() else MUTED))
+	available_exe_label.add_theme_color_override("font_color",available_label.get_theme_color("font_color"))
 	refresh_hero_state(installed_ok,remote_ok,same_build)
 	var locked := busy or _game_running()
 	self_button.disabled = locked or not _self_supported()
