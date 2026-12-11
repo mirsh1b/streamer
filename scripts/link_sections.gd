@@ -933,6 +933,7 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 		label(face,loc(ui,"FACEIT не привязан","FACEIT not linked"),14,MUTED)
 	_mode_connections(ui,other_modes,id,p)
 	_achievement_showcase(ui,parent,id,p)
+	_career_timeline(ui,parent,id,person)
 	_comparison_card(ui,parent,id,p)
 	_activity_feed(ui,parent,id,p)
 	if LinkConnections.npc_visible(ui.career,p,"you") and Accounts.signed_in(ui.career): _guide_personal(ui,parent,id)
@@ -979,6 +980,155 @@ static func _achievement_icon(kind: String,tint: Color) -> Texture2D:
 
 static func _achievement_add(rows: Array,kind: String,caption: String,value: int,detail: String,tint: Color) -> void:
 	if value>0: rows.append({"kind":kind,"caption":caption,"value":value,"detail":detail,"tint":tint})
+
+# Read-only public career evidence. Retained history may be incomplete.
+static func _career_event(rows: Array,seen: Dictionary,today: int,day: Variant,kind: String,caption: String,detail: String,key: String="") -> void:
+	if not (day is int or day is float) or not is_finite(float(day)) or float(day)!=floorf(float(day)) or int(day)<1 or int(day)>today: return
+	var token := "%d/%s/%s"%[int(day),kind,key if not key.is_empty() else detail]
+	if seen.has(token): return
+	seen[token]=true
+	rows.append({"day":int(day),"kind":kind,"caption":caption,"detail":detail})
+
+static func _career_timeline_rows(ui,c: Dictionary,id: String,person: Dictionary) -> Array:
+	var today := int(c.get("day",1))
+	var rows: Array=[]
+	var seen := {}
+	var destinations := {}
+	var market: Array=c.get("club_market",{}).get("news",[])
+	for raw in market:
+		if not raw is Dictionary or raw.get("id")!=id or not raw.get("kind") in ["SIGN","TRANSFER","RELEASE","RETIREMENT"]: continue
+		var origin := str(raw.get("from",""))
+		var dest := str(raw.get("to",""))
+		var day: Variant=raw.get("day")
+		var kind := str(raw["kind"])
+		var title := loc(ui,"Трансфер","Transfer") if kind=="TRANSFER" else loc(ui,"Контракт","Contract") if kind=="SIGN" else loc(ui,"Уход из команды","Left team")
+		if kind=="RETIREMENT": title=loc(ui,"Завершение карьеры","Retirement")
+		var detail := origin+" → "+dest if kind=="TRANSFER" else dest if kind=="SIGN" else origin
+		if detail.is_empty(): continue
+		_career_event(rows,seen,today,day,"team",title,detail,origin+"/"+dest)
+		destinations[str(day)+"/"+("" if dest=="FREE" else dest)]=true
+	if id=="you":
+		var pro: Dictionary=c.get("pro_career",{})
+		for raw in pro.get("transfer_history",[]):
+			if not raw is Dictionary: continue
+			var origin := str(raw.get("from",""))
+			var dest := str(raw.get("to",""))
+			if origin.is_empty() or dest.is_empty() or origin==dest: continue
+			_career_event(rows,seen,today,raw.get("day"),"team",loc(ui,"Трансфер","Transfer"),origin+" → "+dest,origin+"/"+dest)
+			destinations[str(raw.get("day"))+"/"+dest]=true
+		var deal: Dictionary=pro.get("contract",{})
+		var membership := preload("res://scripts/identity_pro_dossier.gd").membership(c,id)
+		var tag := str(deal.get("tag",""))
+		if membership.get("status")=="ACTIVE" and membership.get("team")==tag and not destinations.has(str(deal.get("start"))+"/"+tag):
+			_career_event(rows,seen,today,deal.get("start"),"team",loc(ui,"Начало текущего контракта","Current contract started"),tag)
+	else:
+		# Chronicle rows are observations, not proof of the precise signing
+		# date. Never interpret a recorded mix as a professional club.
+		for raw in person.get("career_chronicle",{}).get("teams",[]):
+			if not raw is Array or raw.size()!=2 or not raw[1] is String: continue
+			var tag: String=raw[1]
+			if tag.begins_with("MIX:") or destinations.has(str(raw[0])+"/"+tag): continue
+			_career_event(rows,seen,today,raw[0],"team",loc(ui,"Команда в хронике","Recorded team"),tag if not tag.is_empty() else loc(ui,"Без профессиональной команды","No professional team"))
+	# Named titles require actual event participation for the champion club.
+	# Archive is bounded; aggregate honors stay in the achievement showcase.
+	var events: Array=c.get("tournaments",{}).get("archive",[])
+	for raw in events:
+		if not raw is Dictionary or not bool(raw.get("finished",false)): continue
+		var champion := str(raw.get("champion",""))
+		var name := str(raw.get("name",""))
+		var start: Variant=raw.get("start")
+		if champion.is_empty() or name.is_empty() or not (start is int or start is float): continue
+		var played: Dictionary=raw.get("award_players",{}).get(id,{})
+		if int(played.get("clubs",{}).get(champion,0))<=0: continue
+		_career_event(rows,seen,today,int(start)+3,"title",loc(ui,"Победа в турнире","Tournament victory"),name+" · "+champion,str(raw.get("tier",""))+"/"+str(raw.get("edition",""))+"/"+str(start))
+	var awards: Dictionary=c.get("annual_awards",{})
+	for bucket in awards.get("active",{}).values()+awards.get("years",{}).values():
+		if not bucket is Dictionary: continue
+		for raw in bucket.get("events",[]):
+			if not raw is Dictionary or raw.get("mvp",{}).get("id")!=id: continue
+			_career_event(rows,seen,today,raw.get("day"),"mvp","MVP",str(raw.get("name","")),str(raw.get("key","")))
+	# Earliest retained official map is not necessarily the actual debut.
+	var first := {}
+	var latest := {}
+	var evidence = preload("res://scripts/identity_pro_evidence.gd")
+	for raw in c.get("pro_stats",{}).get("maps",[]):
+		if not raw is Dictionary or not raw.get("rows") is Array: continue
+		var day: Variant=raw.get("day")
+		if not (day is int or day is float) or int(day)<1 or int(day)>today: continue
+		var personal: Array=[]
+		for row in raw["rows"]:
+			if row is Array and row.size()>=11 and row[0]==id: personal=row
+		if personal.is_empty(): continue
+		var board: Array=[]
+		for row in raw["rows"]:
+			if not row is Array or row.size()<11: break
+			board.append({"id":row[0],"team":row[2],"rating":row[9]})
+		if not evidence.board_valid(board): continue
+		var tag := str(raw.get("a" if int(personal[2])==0 else "b",""))
+		var detail := tag+" · "+str(raw.get("event",""))+" · "+str(raw.get("map",""))
+		var item := {"day":int(day),"detail":detail,"serial":int(raw.get("id",0))}
+		if first.is_empty() or item["day"]<first["day"] or (item["day"]==first["day"] and item["serial"]<first["serial"]): first=item
+		if latest.is_empty() or item["day"]>latest["day"] or (item["day"]==latest["day"] and item["serial"]>latest["serial"]): latest=item
+	if not first.is_empty():
+		_career_event(rows,seen,today,first["day"],"map",loc(ui,"Первая сохранённая официальная карта","Earliest retained official map"),first["detail"],str(first["serial"]))
+	if not latest.is_empty() and latest!=first:
+		_career_event(rows,seen,today,latest["day"],"map",loc(ui,"Последняя официальная карта","Latest official map"),latest["detail"],str(latest["serial"]))
+	rows.sort_custom(func(a: Dictionary,b: Dictionary): return int(a["day"])>int(b["day"]) if a["day"]!=b["day"] else str(a["kind"])+str(a["detail"])<str(b["kind"])+str(b["detail"]))
+	return rows
+
+static func _career_timeline(ui,parent: Control,id: String,person: Dictionary) -> void:
+	if not preload("res://scripts/identity_pro_evidence.gd").person_id(id): return
+	var card := _identity_card(parent,Color("#79b5e8"))
+	card.name="LinkCareerTimeline"
+	label(card,loc(ui,"История карьеры","Career timeline"),22,INK)
+	label(card,loc(ui,"Команды, официальные карты и турнирные награды. Только сохранившиеся записи.","Teams, official maps and tournament honors. Retained records only."),13,MUTED)
+	var detail := VBoxContainer.new()
+	var toggle := button(ui,card,loc(ui,"Открыть хронологию","Open timeline"),func(): pass,Color("#79b5e8"))
+	card.add_child(detail)
+	detail.hide()
+	toggle.pressed.connect(func():
+		if detail.visible:
+			detail.hide()
+			toggle.text=loc(ui,"Открыть хронологию","Open timeline")
+			return
+		for child in detail.get_children():
+			detail.remove_child(child)
+			child.queue_free()
+		var rows := _career_timeline_rows(ui,ui.career,id,person)
+		if rows.is_empty():
+			label(detail,loc(ui,"Публичная история пока отсутствует.","No public career history yet."),14,MUTED)
+		else:
+			var calendar = preload("res://scripts/career_calendar.gd")
+			var list := VBoxContainer.new()
+			list.add_theme_constant_override("separation",6)
+			detail.add_child(list)
+			for event in rows.slice(0,40):
+				var tint := Color("#efc36c") if event["kind"] in ["title","mvp"] else Color("#79b5e8") if event["kind"]=="map" else CYAN
+				var tile := panel(list,Color("#151d2b"))
+				var skin := style(Color("#151d2b"),tint.darkened(0.65))
+				skin.border_width_left=3
+				tile.get_parent().add_theme_stylebox_override("panel",skin)
+				var row := HBoxContainer.new()
+				row.add_theme_constant_override("separation",10)
+				tile.add_child(row)
+				var mark := TextureRect.new()
+				var emblem := "pro_title" if event["kind"]=="title" else "mvp" if event["kind"]=="mvp" else "top20" if event["kind"]=="map" else "aim_peak"
+				mark.texture=_achievement_icon(emblem,Color("#efc36c") if emblem=="pro_title" else Color("#eaa1cb") if emblem=="mvp" else Color("#79b5e8") if emblem=="top20" else PURPLE)
+				mark.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+				mark.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				mark.custom_minimum_size=Vector2(42,42)
+				mark.mouse_filter=Control.MOUSE_FILTER_IGNORE
+				row.add_child(mark)
+				var info := VBoxContainer.new()
+				info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+				info.add_theme_constant_override("separation",2)
+				row.add_child(info)
+				label(info,calendar.date_text(int(event["day"])),12,MUTED)
+				label(info,str(event["caption"]),15,tint)
+				label(info,str(event["detail"]),14,INK)
+			label(detail,loc(ui,"Показано %d из %d сохранённых записей","Showing %d of %d retained entries")%[mini(40,rows.size()),rows.size()],12,MUTED)
+		detail.show()
+		toggle.text=loc(ui,"Свернуть хронологию","Collapse timeline"))
 
 static func _achievement_showcase(ui,parent: Control,id: String,p: Dictionary) -> void:
 	if id.is_empty() or id.begins_with("npc_alt_") or bool(p.get("is_alias",false)): return
@@ -1723,6 +1873,7 @@ static func identity(ui, parent: Control) -> void:
 	right.add_child(modes)
 	_mode_connections(ui,modes,"you",World.profile(ui.career,"you"))
 	_achievement_showcase(ui,right,"you",World.profile(ui.career,"you"))
+	_career_timeline(ui,right,"you",{})
 	_activity_feed(ui,right,"you",World.profile(ui.career,"you"))
 	var privacy:=_identity_card(right,PURPLE)
 	label(privacy,loc(ui,"Приватность и личность","Privacy & identity"),19)
