@@ -40,14 +40,14 @@ func _run() -> void:
 	assert(browser.find_children("BrowserBookmark_*","Button",true,false).is_empty())
 	_assert_single_header(game)
 	# A new session starts clean; populate tabs only for the reordering/overflow scenario.
-	for site in ["faceit","aim","cybershoke","cs-updates","messages","mail","darknet","scene","settings","skins"]:
+	for site in ["faceit","skins","aim","cybershoke","cs-updates","messages","mail","darknet","scene","settings"]:
 		browser.call("_ensure",site)
 	browser.call("_update")
 	assert(mem["tabs"].has("skins"))
 	assert(is_instance_valid(browser.find_child("BrowserTab_skins",true,false)))
 	assert(browser.call("visible_sites").size()==5)
 	var overflow := browser.find_child("BrowserOverflow",true,false) as MenuButton
-	assert(overflow.visible and overflow.get_popup().item_count==mem["order"].size()-5+2)
+	assert(overflow.visible and overflow.get_popup().item_count==mem["order"].size()-5+1)
 	# Switching sites must not shift the global browser or its home shortcut.
 	var initial_slots: Array = browser.visible_sites().duplicate()
 	var origin := browser.get_global_rect().position
