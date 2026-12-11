@@ -1315,6 +1315,9 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 	var monthly_count := int(monthly_pair[0])+int(monthly_pair[1])
 	var legacy_duels := maxi(0,lifetime_count-monthly_count)
 	var win_rate := 100.0*float(all[0])/maxi(1,duel_count)
+	var win_rate_text := "—"
+	if duel_count>0:
+		win_rate_text="%.1f%%"%win_rate
 	var kd_text := DuelStats.kd(all) if duel_count>0 else "—"
 	var period_caption := "Вся сохранённая история" if period_key=="ALL" else _analysis_month_title(period_key)
 
@@ -1345,7 +1348,7 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 	var wins_tile := studio_panel(metrics,Color("#102b2b"),Color("#28665e"),11)
 	wins_tile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	studio_kicker(wins_tile,"ДОЛЯ ПОБЕД",STUDIO_MINT)
-	wins_tile.add_child(server_strong("%.1f%%"%win_rate if duel_count>0 else "—",25,STUDIO_MINT))
+	wins_tile.add_child(server_strong(win_rate_text,25,STUDIO_MINT))
 	wins_tile.add_child(label("Выигранные дуэли",11,STUDIO_MUTE,true))
 	var kd_tile := studio_panel(metrics,Color("#211d31"),Color("#54456f"),11)
 	kd_tile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -1393,8 +1396,13 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 			var category_name := server_strong(_group_name(ui,key),14,WHITE,true)
 			category_name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			category_row.add_child(category_name)
-			category_row.add_child(server_strong("%.1f%%"%category_rate if n>0 else "—",16,tint))
-			var category_detail := "%d побед · %d поражений · K/D %s"%[int(pair[0]),int(pair[1]),DuelStats.kd(pair) if n>0 else "—"] if n>0 else "Нет записанных дуэлей в этой группе"
+			var category_rate_text := "—"
+			if n>0:
+				category_rate_text="%.1f%%"%category_rate
+			category_row.add_child(server_strong(category_rate_text,16,tint))
+			var category_detail := "Нет записанных дуэлей в этой группе"
+			if n>0:
+				category_detail="%d побед · %d поражений · K/D %s"%[int(pair[0]),int(pair[1]),DuelStats.kd(pair)]
 			category.add_child(label(category_detail,11,STUDIO_MUTE,true))
 			var progress := studio_bar(category,category_rate/100.0,tint)
 			progress.custom_minimum_size.y=8
@@ -1535,7 +1543,7 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 	duel_card.add_child(share)
 	studio_kicker(rival_box,"ИСТОРИЯ ВСТРЕЧ",STUDIO_VIOLET)
 	rival_box.add_child(label("Последние записанные серии против выбранного игрока.",11,STUDIO_MUTE,true))
-	var recent_table := _table(rival_box,["ДАТА","ПОБЕДЫ","ПОРАЖЕНИЯ","K/D"],"DMRivalRecent",164)
+	var recent_table := _table(rival_box,["ДАТА","K","D","K/D"],"DMRivalRecent",164)
 	studio_tree(recent_table)
 	recent_table.add_theme_constant_override("v_separation",1)
 	var open_profile := func():
