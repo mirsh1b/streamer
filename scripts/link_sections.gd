@@ -370,28 +370,246 @@ static func general(ui, body: Control, s: Dictionary, group: String, joined: boo
 	input.text_changed.connect(func(value): send.disabled=not input.editable or str(value).strip_edges().is_empty())
 	input.text_submitted.connect(func(_value): submit.call())
 
+# LINK account connections are private owner settings, not observer knowledge.
+# Store the UID marker on the existing owned inventory row. Sale/deletion
+# removes that row; Trade._put creates a new row without this marker.
+const LINK_ACCENTS := [Color("#ac92ff"),Color("#55e0da"),Color("#f5a46f"),Color("#ed8ebf")]
+static var _identity_banners: Dictionary={}
+
+static func _link_busy(ui) -> bool:
+	return ui.match_busy or ui.activity_busy or ui.planner_running or Accounts.session_busy(ui.career)
+
+static func _link_eligible(c: Dictionary,slot: String) -> bool:
+	var owned: Dictionary=Accounts.state(c)["own"]
+	var raw: Variant=owned.get(slot)
+	if not raw is Dictionary: return false
+	var uid: Variant=raw.get("account_uid")
+	if not uid is String or str(uid).strip_edges().is_empty() or raw.get("owner","")!="you" or bool(raw.get("locked",false)): return false
+	# A borrowed account can appear in the local inventory. It is not ours.
+	var service: Variant=c.get("darknet_service",{})
+	if not service is Dictionary: return false
+	var active: Variant=service.get("active",{})
+	if not active is Dictionary: return false
+	if not active.is_empty() and (str(active.get("uid",""))==uid or str(active.get("slot",""))==slot): return false
+	var workers: Variant=service.get("npc_active",{})
+	if not workers is Dictionary: return false
+	for contract in workers.values():
+		if not contract is Dictionary: return false
+		if str(contract.get("uid",""))==uid: return false
+	var seen:=0
+	for other in owned.values():
+		if other is Dictionary and other.get("account_uid")==uid: seen+=1
+	return seen==1
+
+static func _link_connected(c: Dictionary,slot: String) -> bool:
+	if not _link_eligible(c,slot): return false
+	var account: Dictionary=Accounts.state(c)["own"][slot]
+	return account.get("link_private_uid","")==account["account_uid"]
+
+static func _link_change(ui,slot: String,expected_uid: String,connect: bool) -> void:
+	if _link_busy(ui): return
+	var c: Dictionary=ui.career
+	var inventory: Dictionary=Accounts.state(c)["own"]
+	var account: Variant=inventory.get(slot)
+	if not account is Dictionary or account.get("account_uid","")!=expected_uid: return
+	if connect:
+		if not Channels.state(c)["registered"] or not _link_eligible(c,slot) or not Accounts.signed_in(c) or Accounts.active_id(c)!=slot: return
+		account["link_private_uid"]=expected_uid
+	else:
+		account.erase("link_private_uid")
+	ui._save_faceit_social()
+
+static func _identity_banner(index: int) -> Texture2D:
+	if _identity_banners.has(index): return _identity_banners[index]
+	var hex:=LINK_ACCENTS[index].to_html(false)
+	var svg: String='<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="180" viewBox="0 0 1000 180"><defs><linearGradient id="g"><stop stop-color="#131a31"/><stop offset="1" stop-color="#'+hex+'" stop-opacity=".48"/></linearGradient><pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M36 0H0V36" fill="none" stroke="#'+hex+'" stroke-opacity=".12"/></pattern></defs><rect width="1000" height="180" fill="#121726"/><rect width="1000" height="180" fill="url(#g)"/><rect width="1000" height="180" fill="url(#grid)"/><g fill="none" stroke="#'+hex+'" opacity=".65" stroke-width="2"><path d="M610 180L790 0M650 180L830 0M845 180L1000 25"/><circle cx="850" cy="90" r="63"/><circle cx="850" cy="90" r="49" stroke-dasharray="4 7"/><path d="M825 106l-8 8a18 18 0 0 1-25-25l27-27a18 18 0 0 1 25 0m31 12 8-8a18 18 0 0 1 25 25l-27 27a18 18 0 0 1-25 0m-26-12 40-40" stroke-width="8" stroke-linecap="round"/></g></svg>'
+	var image:=Image.new()
+	if image.load_svg_from_string(svg)!=OK: return null
+	var texture:=ImageTexture.create_from_image(image)
+	_identity_banners[index]=texture
+	return texture
+
+static func _identity_card(parent: Control,accent: Color,ratio: float=1.0) -> VBoxContainer:
+	var body:=panel(parent,Color("#141d31"),ratio)
+	var frame:=body.get_parent() as PanelContainer
+	var skin:=style(Color("#141d31"),accent.darkened(0.55))
+	skin.border_width_top=2
+	frame.add_theme_stylebox_override("panel",skin)
+	return body
+
+static func _identity_metric(parent: Control,caption: String,value: String,accent: Color) -> void:
+	var tile:=_identity_card(parent,accent)
+	label(tile,caption,11,MUTED)
+	label(tile,value,24,accent)
+
+static func _identity_account(ui,parent: Control,slot: String,account: Dictionary,registered: bool) -> void:
+	var c: Dictionary=ui.career
+	var accent:=Color("#ff9454")
+	var eligible:=_link_eligible(c,slot)
+	var connected:=_link_connected(c,slot)
+	var active:=Accounts.signed_in(c) and Accounts.active_id(c)==slot
+	var uid:=str(account.get("account_uid",""))
+	var card:=_identity_card(parent,accent if connected else PURPLE.darkened(0.35))
+	card.name="LinkFaceitAccount_"+slot
+	var row:=HBoxContainer.new()
+	row.add_theme_constant_override("separation",10)
+	card.add_child(row)
+	row.add_child(LinkVisuals.avatar(Art.account_avatar(c,"you",slot),58))
+	var info:=VBoxContainer.new()
+	info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	row.add_child(info)
+	label(info,"FACEIT  /  CS2",11,accent)
+	var nickname:=label(info,str(account.get("name","—")),19)
+	nickname.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	var elo: Variant=Accounts.value(c,slot,"elo",null)
+	var matches: Variant=Accounts.value(c,slot,"matches",null)
+	var stats:=HBoxContainer.new()
+	info.add_child(stats)
+	if elo is int or elo is float:
+		if int(elo)>=100:
+			var badge=load("res://scripts/faceit_level_badge.gd")
+			stats.add_child(badge.make(int(elo),ui.ui_language=="ru",24.0))
+	label(stats,(str(int(elo))+" ELO" if elo is int or elo is float else "— ELO")+"  ·  "+(str(int(matches)) if matches is int or matches is float else "—")+" "+loc(ui,"матчей","matches"),12,MUTED)
+	var status:=HBoxContainer.new()
+	card.add_child(status)
+	chip(status,loc(ui,"ПРИВЯЗАН","CONNECTED") if connected else loc(ui,"НЕ ПРИВЯЗАН","NOT CONNECTED"),CYAN if connected else MUTED)
+	if active: chip(status,loc(ui,"ВХОД ВЫПОЛНЕН","SIGNED IN"),Color("#8cdfaf"))
+	if not eligible:
+		label(card,loc(ui,"Привязка недоступна: аккаунт заблокирован для операций, временно передан или владение не подтверждено.","Connection unavailable: account is locked, loaned or ownership is uncertain."),12,MUTED)
+	var action:=button(ui,card,loc(ui,"Отвязать аккаунт","Disconnect account") if connected else loc(ui,"Привязать аккаунт","Connect account"),_link_change.bind(ui,slot,uid,not connected),CYAN if connected else PURPLE,not connected and eligible and active and registered)
+	action.name="LinkAccountToggle_"+slot
+	action.disabled=action.disabled or _link_busy(ui) or (not connected and (not eligible or not registered or not active))
+	action.tooltip_text=loc(ui,"Личная привязка. Не публикует связь между аккаунтами.","Private connection. Does not publish account relationships.") if not action.disabled else loc(ui,"Для привязки войди в этот аккаунт FACEIT и создай профиль LINK.","Sign into this FACEIT account and register LINK before connecting.")
+	LinkVisuals.decorate(action,"LINK",CYAN if connected else PURPLE,18)
+	if active and eligible:
+		var open_profile:=button(ui,card,loc(ui,"Открыть профиль FACEIT ↗","Open FACEIT profile ↗"),Callable(ui,"_open_profile").bind("you","FACEIT"),accent)
+		open_profile.disabled=open_profile.disabled or _link_busy(ui)
+
 static func identity(ui, parent: Control) -> void:
-	var card := panel(parent,Color("#151a26"))
-	card.name="LinkIdentityPanel"
-	var s := Channels.state(ui.career)
-	label(card,loc(ui,"ПРОФИЛЬ LINK","LINK PROFILE"),24,PURPLE)
-	card.add_child(LinkVisuals.avatar(Art.avatar("link_player"),80))
-	label(card,loc(ui,"Отдельная публичная личность","Independent public identity"),19)
-	label(card,loc(ui,"Имя и публичные сообщества LINK хранятся отдельно от аккаунтов FACEIT. Личные диалоги и приглашения пока используют текущий FACEIT-профиль.","LINK name and public communities are stored separately from FACEIT accounts. Private messages and party invitations still use the current FACEIT profile."),14,MUTED)
-	var edit := LineEdit.new()
+	var s:=Channels.state(ui.career)
+	var registered: bool=s["registered"]
+	var config: Variant=s.get("profile_style",{})
+	if not config is Dictionary: config={}
+	var accent_index:=clampi(int(config.get("accent",0)),0,LINK_ACCENTS.size()-1)
+	var avatar_index:=clampi(int(config.get("avatar",-1)),-1,29)
+	var accent: Color=LINK_ACCENTS[accent_index]
+	var root:=VBoxContainer.new()
+	root.name="LinkIdentityPanel"
+	root.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	root.add_theme_constant_override("separation",12)
+	parent.add_child(root)
+	var hero:=_identity_card(root,accent)
+	var banner:=Art.view(_identity_banner(accent_index),Vector2(0,125))
+	banner.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	banner.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	hero.add_child(banner)
+	var top:=HBoxContainer.new()
+	top.add_theme_constant_override("separation",14)
+	hero.add_child(top)
+	top.add_child(LinkVisuals.avatar(Art.avatar("link_player",avatar_index),94,accent if registered else Color.TRANSPARENT))
+	var info:=VBoxContainer.new()
+	info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	top.add_child(info)
+	label(info,"LINK  /  SOCIAL NETWORK",12,accent)
+	var name:=label(info,str(s["nickname"]),32)
+	name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	label(info,loc(ui,"Личный профиль","Personal profile") if registered else loc(ui,"Профиль ещё не создан","Profile not registered"),14,MUTED)
+	var bio:=str(config.get("bio","")).strip_edges()
+	if not bio.is_empty(): label(info,bio.left(120),13,INK)
+	var inventory: Dictionary=Accounts.state(ui.career)["own"]
+	var connected:=0
+	for slot in inventory:
+		if _link_connected(ui.career,str(slot)): connected+=1
+	var overview:=HBoxContainer.new()
+	overview.add_theme_constant_override("separation",8)
+	root.add_child(overview)
+	_identity_metric(overview,loc(ui,"ПРИВЯЗКИ FACEIT","FACEIT CONNECTIONS"),"%d / %d"%[connected,inventory.size()],accent)
+	_identity_metric(overview,loc(ui,"СООБЩЕСТВА","COMMUNITIES"),"%d / %d"%[s["memberships"].size(),Rules.COMMUNITIES.size()],CYAN)
+	var workspace: BoxContainer=HBoxContainer.new() if ui.page_scroll.size.x>=1040 else VBoxContainer.new()
+	workspace.add_theme_constant_override("separation",12)
+	root.add_child(workspace)
+	var left:=VBoxContainer.new()
+	left.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	left.size_flags_stretch_ratio=1.0
+	workspace.add_child(left)
+	var right:=VBoxContainer.new()
+	right.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	right.size_flags_stretch_ratio=1.2
+	workspace.add_child(right)
+	var editor:=_identity_card(left,accent)
+	label(editor,loc(ui,"Настройка профиля","Edit profile"),22)
+	label(editor,loc(ui,"Имя LINK","LINK name"),12,MUTED)
+	var edit:=LineEdit.new()
 	edit.name="LinkIdentityName"
 	edit.text=str(s["nickname"])
 	edit.max_length=32
-	edit.custom_minimum_size.y=42
-	card.add_child(edit)
-	var notice := label(card,"",13,RED)
-	var save := button(ui,card,loc(ui,"Сохранить имя","Save name") if bool(s["registered"]) else loc(ui,"Создать профиль","Create profile"),func():
-		if ui.match_busy or ui.activity_busy or ui.planner_running: return
-		if Channels.register(ui.career,edit.text): ui._save_faceit_social()
-		else: notice.text=loc(ui,"Имя: от 2 до 32 символов.","Name: 2 to 32 characters."),PURPLE,true)
+	input_style(edit)
+	editor.add_child(edit)
+	label(editor,loc(ui,"О себе · только локальная карточка","About · local profile card only"),12,MUTED)
+	var about:=LineEdit.new()
+	about.name="LinkIdentityBio"
+	about.max_length=120
+	about.text=bio.left(120)
+	about.placeholder_text=loc(ui,"Например: AWP · ищу стак","e.g. AWP · looking for a stack")
+	input_style(about)
+	editor.add_child(about)
+	label(editor,loc(ui,"Цвет оформления","Profile accent"),12,MUTED)
+	var palette:=OptionButton.new()
+	palette.name="LinkIdentityAccent"
+	for title in [loc(ui,"Аметист","Amethyst"),loc(ui,"Неон","Neon"),loc(ui,"Закат","Sunset"),loc(ui,"Малина","Rose")]: palette.add_item(title)
+	palette.select(accent_index)
+	input_style(palette)
+	editor.add_child(palette)
+	label(editor,loc(ui,"Аватар LINK","LINK avatar"),12,MUTED)
+	var avatars:=HBoxContainer.new()
+	editor.add_child(avatars)
+	var preview:=Art.view(Art.avatar("link_player",avatar_index),Vector2(54,54))
+	avatars.add_child(preview)
+	var choice:=OptionButton.new()
+	choice.name="LinkIdentityAvatar"
+	choice.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	choice.add_item(loc(ui,"По умолчанию","Default"))
+	for i in range(30): choice.add_item(loc(ui,"Аватар %d","Avatar %d")%(i+1))
+	choice.select(avatar_index+1)
+	choice.item_selected.connect(func(index: int): preview.texture=Art.avatar("link_player",index-1))
+	input_style(choice)
+	avatars.add_child(choice)
+	var notice:=label(editor,"",12,RED)
+	notice.hide()
+	var save:=button(ui,editor,loc(ui,"Сохранить профиль","Save profile") if registered else loc(ui,"Создать профиль","Create profile"),func():
+		if _link_busy(ui): return
+		if not Channels.register(ui.career,edit.text):
+			notice.text=loc(ui,"Имя: от 2 до 32 символов.","Name: 2 to 32 characters.")
+			notice.show()
+			return
+		Channels.state(ui.career)["profile_style"]={"accent":palette.selected,"avatar":choice.selected-1,"bio":about.text.strip_edges().left(120)}
+		ui._save_faceit_social(),accent,true)
 	save.name="LinkIdentitySave"
-	label(card,loc(ui,"Сообщества: %d / %d","Communities: %d / %d")%[s["memberships"].size(),Rules.COMMUNITIES.size()],15,CYAN)
-	button(ui,card,loc(ui,"Открыть LINK Classic","Open LINK Classic"),Callable(ui,"_set_social_tab").bind("COMMUNITY"),PURPLE)
+	edit.text_submitted.connect(func(_value: String): 
+		if not save.disabled: save.pressed.emit())
+	var community:=_identity_card(left,CYAN)
+	label(community,loc(ui,"Мои сообщества","My communities"),20)
+	for group in Rules.COMMUNITIES:
+		var row:=HBoxContainer.new()
+		community.add_child(row)
+		var title:=label(row,group,14,INK)
+		title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		var joined:=Channels.member(ui.career,group)
+		chip(row,loc(ui,"Участник","Member") if joined else loc(ui,"Не вступил","Not joined"),CYAN if joined else MUTED)
+		var go:=button(ui,row,"↗",func(): ui.set_meta("LinkClassicServer",group); ui._set_social_tab("COMMUNITY"),CYAN)
+		go.size_flags_horizontal=Control.SIZE_SHRINK_END
+		go.tooltip_text=loc(ui,"Открыть сообщество","Open community")
+	var accounts:=_identity_card(right,Color("#ff9454"))
+	label(accounts,loc(ui,"Привязанные аккаунты","Connected accounts"),23)
+	label(accounts,loc(ui,"Управляй личными связями FACEIT. Вход в нужный аккаунт подтверждает доступ к нему.","Manage your private FACEIT connections. Sign into an account to confirm access."),13,MUTED)
+	if inventory.is_empty(): label(accounts,loc(ui,"У тебя пока нет аккаунтов FACEIT.","You have no FACEIT accounts yet."),14,MUTED)
+	for slot in inventory:
+		var record: Variant=inventory[slot]
+		if record is Dictionary: _identity_account(ui,accounts,str(slot),record,registered)
+	var privacy:=_identity_card(right,PURPLE)
+	label(privacy,loc(ui,"Приватность и личность","Privacy & identity"),19)
+	chip(privacy,loc(ui,"ТОЛЬКО ТЕБЕ","ONLY YOU"),PURPLE)
+	label(privacy,loc(ui,"Привязки сохраняются в карьере и не публикуются другим игрокам. Они не объединяют ELO, друзей или историю матчей. Личные диалоги и приглашения пока работают через текущий FACEIT-профиль.","Connections are saved in the career and are not published to other players. Elo, friends and match history remain separate. Private messages and invites still use the current FACEIT profile."),13,MUTED)
 
 static func hq(ui, parent: Control) -> void:
 	var tabs := HBoxContainer.new()
