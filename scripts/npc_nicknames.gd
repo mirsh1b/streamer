@@ -131,10 +131,18 @@ static func migrate(career: Dictionary) -> void:
 			if p is Dictionary:
 				reserved[str(p.get("name","")).to_lower()] = true
 	for p in career.get("faceit_players", []):
+		if not p is Dictionary:
+			continue
 		if p.has("debut_day") or bool(p.get("streamer_pack",false)) or bool(p.get("extra_roster",false)):
-			reserved[str(p["name"]).to_lower()] = true
+			var reserved_name := str(p.get("name","")).strip_edges()
+			if not reserved_name.is_empty():
+				reserved[reserved_name.to_lower()] = true
 	for p in career.get("faceit_players",[]):
-		var id := str(p["id"])
+		if not p is Dictionary:
+			continue
+		var id := str(p.get("id",""))
+		if id.is_empty():
+			continue
 		if p.has("debut_day") or bool(p.get("streamer_pack",false)) or bool(p.get("extra_roster",false)):
 			continue
 		var index := int(id.trim_prefix("npc_"))
