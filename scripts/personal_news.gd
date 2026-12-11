@@ -14,6 +14,8 @@ const GREEN := Color("#98dd91")
 const Data = preload("res://scripts/personal_news_data.gd")
 const Design = preload("res://scripts/cyber_design.gd")
 const PAGE_SIZE := 10
+const ClubData = preload("res://scripts/game_data.gd")
+static var _club_names: Dictionary = {}
 
 static func _dict(value: Variant) -> Dictionary:
 	return Data._dict(value)
@@ -29,6 +31,16 @@ static func collect(c: Dictionary, category: String = "ALL") -> Array:
 
 static func _t(ui, ru: String, en: String) -> String:
 	return ru if ui.ui_language == "ru" else en
+
+# Keep stable club IDs in saved stories; translate them only for display.
+static func _club_name(ui, tag: String) -> String:
+	if tag.is_empty() or tag=="FREE":
+		return _t(ui,"Свободный агент","Free agent")
+	if _club_names.is_empty():
+		for division in ClubData.scene_rosters():
+			for club in division["teams"]:
+				_club_names[str(club["tag"])]=str(club["name"])
+	return str(_club_names.get(tag,tag))
 
 static func _title(ui, row: Dictionary) -> String:
 	var m: Dictionary = row["data"]
@@ -95,9 +107,13 @@ static func _detail(ui, row: Dictionary) -> String:
 			var detail := UI.event_text(str(m.get("detail","")),ui.ui_language)
 			return MailUI.sender(ui,m) + (" · "+detail if not detail.is_empty() else "") + (_t(ui," · Исходное письмо больше не в ленте"," · Original mail no longer in feed") if bool(row.get("mail_missing",false)) else "")
 		"TRANSFER":
-			var origin := str(m.get("from",""))
-			var destination := str(m.get("to",""))
-			return _t(ui,"Бывшая команда: ","Former team: ")+origin if destination.is_empty() else "%s → %s"%[origin,destination]
+			var origin := _club_name(ui,str(m.get("from","")))
+			var destination := _club_name(ui,str(m.get("to","")))
+			match str(m.get("kind","")):
+				"RENEW": return _t(ui,"%s · Контракт продлён","%s · Contract renewed")%origin
+				"RELEASE": return _t(ui,"%s → Свободный агент","%s → Free agent")%origin
+				"RETIREMENT": return _t(ui,"Последняя команда: %s","Last team: %s")%origin
+			return "%s → %s"%[origin,destination]
 	return ""
 
 static func _category(ui, key: String) -> String:
@@ -265,7 +281,7 @@ static func _read_story(ui,row: Dictionary) -> void:
 		var rows := []
 		for p in top: rows.append(["#%d  %s"%[p["rank"],p["name"]],"%.2f"%float(p["rating"]) if p.has("rating") else "—"])
 		if not rows.is_empty(): _event_table(content,[_t(ui,"Игрок","Player"),"RTG"],rows,350)
-	elif source=="TRANSFER" and m.has("fee"):
+	elif source=="TRANSFER" and str(m.get("kind",""))=="TRANSFER" and int(m.get("fee",0))>0:
 		_event_line(ui,content,_t(ui,"Сумма трансфера: $%d","Transfer fee: $%d")%int(m["fee"]))
 	if source=="STREAM_POST":
 		_event_line(ui,content,_t(ui,"Игровой текст по результату NPC, не реальная цитата.","Simulated text based on the NPC result, not a real-world quote."),12)
