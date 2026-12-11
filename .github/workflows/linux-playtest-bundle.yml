@@ -21,6 +21,8 @@ on:
       - 'scripts/npc_activity.gd'
       - 'scripts/npc_training_plan.gd'
       - 'scripts/team_life.gd'
+      - 'mockups/**'
+      - 'tests/compile_all.gd'
       - 'tests/active_career_audit.gd'
       - 'tests/daily_test_report.gd'
       - 'tests/faceit_accounts_test.gd'
