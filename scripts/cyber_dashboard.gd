@@ -136,7 +136,7 @@ static func career_hero(ui, root: Control) -> void:
 	card.get_child(-1).name = "CyberTodayEnergy"
 	Design.meter(ui,card,"FATIGUE",float(FormModel.ensure(c)["fatigue"]),Design.VIOLET)
 	card.get_child(-1).name = "CyberTodayFatigue"
-	var recovery: Label = ui._label("%s · %s %d/%d" % [ui._t(Clock.fatigue_label(c)),ui._t("MATCHES WITHOUT BREAK"),int(calendar["matches_since_break"]),Clock.MAX_STRAIGHT_MATCHES],11,Design.MUTED,false)
+	var recovery: Label = ui._label("%s · %s %d" % [ui._t(Clock.fatigue_label(c)), ui._t("MATCHES WITHOUT BREAK"), int(calendar["matches_since_break"])],11,Design.MUTED,false)
 	recovery.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	recovery.name = "CyberTodayRecovery"
 	card.add_child(recovery)
@@ -380,7 +380,7 @@ static func today(ui, parent: Control) -> void:
 	var fatigue := float(FormModel.ensure(c)["fatigue"])
 	Design.meter(ui,card,"FATIGUE",fatigue,Design.PINK)
 	card.get_child(-1).name = "CyberTodayFatigue"
-	var recovery: Label = ui._label("%s · %s %d/%d" % [ui._t(Clock.fatigue_label(c)), ui._t("MATCHES WITHOUT BREAK"), int(calendar["matches_since_break"]), Clock.MAX_STRAIGHT_MATCHES], 11, Design.MUTED, false)
+	var recovery: Label = ui._label("%s · %s %d" % [ui._t(Clock.fatigue_label(c)), ui._t("MATCHES WITHOUT BREAK"), int(calendar["matches_since_break"])], 11, Design.MUTED, false)
 	recovery.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	recovery.name = "CyberTodayRecovery"
 	card.add_child(recovery)
@@ -425,7 +425,7 @@ static func refresh_clock(ui) -> void:
 	_meter_value(card,"CyberTodayEnergy",float(calendar["energy"]))
 	_meter_value(card,"CyberTodayFatigue",float(FormModel.ensure(c)["fatigue"]))
 	var recovery := card.find_child("CyberTodayRecovery",true,false) as Label
-	recovery.text = "%s · %s %d/%d" % [ui._t(Clock.fatigue_label(c)), ui._t("MATCHES WITHOUT BREAK"), int(calendar["matches_since_break"]), Clock.MAX_STRAIGHT_MATCHES]
+	recovery.text = "%s · %s %d" % [ui._t(Clock.fatigue_label(c)), ui._t("MATCHES WITHOUT BREAK"), int(calendar["matches_since_break"])]
 	var rest := card.find_child("CyberTodayRest",true,false) as Button
 	var sleep := card.find_child("CyberTodaySleep",true,false) as Button
 	rest.disabled = ui.match_busy or ui.activity_busy or not Clock.reason(c,"REST").is_empty()
