@@ -134,11 +134,13 @@ func _notify_highlight() -> void:
 func preview_match(index: int) -> void:
 	if external_hover==index: return
 	external_hover=index
+	if index>=0: keyboard_index=index
 	_notify_highlight()
 
 func _hover(index: int) -> void:
 	if hovered==index: return
 	hovered=index
+	if index>=0: keyboard_index=index
 	mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND if index>=0 and open_match.is_valid() else Control.CURSOR_ARROW
 	_notify_highlight()
 
