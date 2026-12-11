@@ -1,0 +1,109 @@
+name: Calendar A-B - 3 days
+on:
+  push:
+    branches: [benchmark/calendar-ab-ad08666-3d]
+    paths: ['.github/workflows/calendar-ab-3d.yml']
+concurrency:
+  group: calendar-ab-ad08666-3d
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          include-templates: false
+      - name: Prepare identical runner and source snapshots
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/calendar-ab"
+          lscpu | tee "$RUNNER_TEMP/calendar-ab/hardware.txt"
+          free -h | tee -a "$RUNNER_TEMP/calendar-ab/hardware.txt"
+          godot --version | tee -a "$RUNNER_TEMP/calendar-ab/hardware.txt"
+          git worktree add --detach "$RUNNER_TEMP/calendar-before" 16e22ac9bf565013263889c49a60f7a7242a8afb
+          git worktree add --detach "$RUNNER_TEMP/calendar-after" ad08666445fc33cfbf9478667b581507f97f5e6b
+          for version in before after; do
+            godot --headless --path "$RUNNER_TEMP/calendar-$version" --import 2>&1 | tee "$RUNNER_TEMP/calendar-ab/import-$version.log"
+            if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' "$RUNNER_TEMP/calendar-ab/import-$version.log"; then exit 1; fi
+          done
+      - name: Generate one shared initial world
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/calendar-before/ab_fixture.gd" <<'GDSCRIPT'
+          extends SceneTree
+          const Data = preload("res://scripts/game_data.gd")
+          const World = preload("res://scripts/faceit_world.gd")
+          func _initialize() -> void:
+              seed(123456)
+              var c: Dictionary = Data.fresh_career()
+              World.ensure_world(c)
+              var f := FileAccess.open(OS.get_cmdline_user_args()[0],FileAccess.WRITE)
+              if f==null:
+                  quit(1)
+                  return
+              f.store_var(c)
+              f.close()
+              print("FIXTURE population=%d"%c["faceit_players"].size())
+              quit()
+          GDSCRIPT
+          godot --headless --path "$RUNNER_TEMP/calendar-before" --script res://ab_fixture.gd -- "$RUNNER_TEMP/calendar-ab/start.bin" 2>&1 | tee "$RUNNER_TEMP/calendar-ab/fixture.log"
+          grep -F 'FIXTURE population=' "$RUNNER_TEMP/calendar-ab/fixture.log"
+          test -s "$RUNNER_TEMP/calendar-ab/start.bin"
+      - name: Measure before and after sequentially
+        shell: bash
+        run: |
+          set -uo pipefail
+          for version in before after; do
+            export XDG_DATA_HOME="$RUNNER_TEMP/calendar-data-$version"
+            mkdir -p "$XDG_DATA_HOME"
+            timeout 930s godot --headless --path "$RUNNER_TEMP/calendar-$version" --script res://tests/core_year_profile.gd -- "$RUNNER_TEMP/calendar-ab/start.bin" 3 900 2>&1 | tee "$RUNNER_TEMP/calendar-ab/$version.log"
+            status=${PIPESTATUS[0]}
+            echo "$status" > "$RUNNER_TEMP/calendar-ab/$version.exit"
+          done
+      - name: Publish measurements and comparison
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os,re,json,pathlib
+          p=pathlib.Path(os.environ["RUNNER_TEMP"])/"calendar-ab"
+          out={}
+          for version in ("before","after"):
+              log=p/(version+".log")
+              if not log.exists(): continue
+              raw=log.read_text(errors="replace")
+              def fields(prefix):
+                  lines=[x for x in raw.splitlines() if x.startswith(prefix)]
+                  return [{k:int(v) for k,v in re.findall(r"(\w+)=(\d+)",x)} for x in lines]
+              out[version]={"days":fields("DAY "),"result":fields("PROFILE_RESULT"),"breakdown":fields("PROFILE_BREAKDOWN"),"errors":bool(re.search(r"SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script",raw))}
+              status=p/(version+".exit")
+              out[version]["exit"]=int(status.read_text()) if status.exists() else -1
+          valid=all(v in out and out[v]["exit"]==0 and not out[v]["errors"] and len(out[v]["days"])==3 and out[v]["result"] and out[v]["result"][-1].get("completed_days")==3 for v in ("before","after"))
+          if valid:
+              a,b=(out[v]["result"][-1]["total_us"] for v in ("before","after"))
+              out["comparison"]={"wall_speedup":a/b,"wall_time_reduction_pct":100*(a-b)/a}
+          print("AB_RESULT "+json.dumps(out))
+          (p/"result.json").write_text(json.dumps(out,indent=2))
+          with open(os.environ["GITHUB_STEP_SUMMARY"],"a") as f:
+              f.write("### Calendar A/B (3 days each)\n\n```json\n"+json.dumps(out,indent=2)+"\n```\n")
+          if not valid: raise SystemExit(1)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: calendar-ab-results
+          path: |
+            ${{ runner.temp }}/calendar-ab/*.log
+            ${{ runner.temp }}/calendar-ab/*.json
+            ${{ runner.temp }}/calendar-ab/*.txt
+            ${{ runner.temp }}/calendar-ab/*.exit
