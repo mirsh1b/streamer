@@ -1101,24 +1101,34 @@ static func record_history(profile: Dictionary, day: int = -1) -> void:
 	if snapshot.is_empty():
 		return
 	var history: Array = data["history_v1"] if int(data.get("history_version",0))==1 and data.get("history_v1") is Array else _normalize_history(data)
-	var inserted := false
-	for index in range(history.size()):
-		var entry: Variant = history[index]
-		if not entry is Dictionary:
-			continue
-		var existing_day := int(entry.get("day",-1))
-		if existing_day==target_day:
-			if entry==snapshot:
-				return
-			history[index]=snapshot
-			inserted=true
-			break
-		if existing_day>target_day:
-			history.insert(index,snapshot)
-			inserted=true
-			break
-	if not inserted:
+	# Normal simulation advances chronologically: append in O(1). Only late
+	# settlements need a backwards insertion search to preserve sorted history.
+	if history.is_empty():
 		history.append(snapshot)
+	else:
+		var last: Variant=history[history.size()-1]
+		var last_day:=int(last.get("day",-1)) if last is Dictionary else -1
+		if last_day<target_day:
+			history.append(snapshot)
+		elif last_day==target_day:
+			if last==snapshot: return
+			history[history.size()-1]=snapshot
+		else:
+			var inserted:=false
+			for index in range(history.size()-1,-1,-1):
+				var entry: Variant=history[index]
+				if not entry is Dictionary: continue
+				var existing_day:=int(entry.get("day",-1))
+				if existing_day==target_day:
+					if entry==snapshot: return
+					history[index]=snapshot
+					inserted=true
+					break
+				if existing_day<target_day:
+					history.insert(index+1,snapshot)
+					inserted=true
+					break
+			if not inserted: history.push_front(snapshot)
 	data["history_v1"]=history
 	data["history_version"]=1
 
@@ -1127,10 +1137,17 @@ static func history_at(data: Dictionary, day: int) -> Dictionary:
 	var rows: Variant = data.get("history_v1",[])
 	if not rows is Array:
 		return {}
-	for entry in rows:
-		if entry is Dictionary and int(entry.get("day",-1))==day:
-			var snapshot := history_snapshot_from_entry(entry)
-			return snapshot
+	# history_v1 is kept sorted; binary search remains fast as careers grow.
+	var low:=0
+	var high:=rows.size()-1
+	while low<=high:
+		var middle: int=(low+high)/2
+		var entry: Variant=rows[middle]
+		if not entry is Dictionary: return {}
+		var entry_day:=int(entry.get("day",-1))
+		if entry_day==day: return history_snapshot_from_entry(entry)
+		if entry_day<day: low=middle+1
+		else: high=middle-1
 	return {}
 
 

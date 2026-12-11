@@ -1667,7 +1667,6 @@ static func _background_day_impl(career: Dictionary, excluded: Array, day: int, 
 		totals["last_rounds"]=0
 	if results.size()==jobs.size(): totals["identity_completed_day"]=day
 	career["background_simulation"] = totals
-	if day%30==0: Chemistry.prune(career,day)
 
 static func profile(career: Dictionary, id: String) -> Dictionary:
 	if id == "you":

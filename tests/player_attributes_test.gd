@@ -29,6 +29,14 @@ func _initialize() -> void:
 		assert(p["development"]["attributes"].size() == 10)
 		assert(p["role_skills"].size() == 5)
 		assert(is_equal_approx(float(p["skill"]), Attributes.overall(p["development"])))
+	var history_profile: Dictionary={"id":"npc_history","skill":60.0,"day":1}
+	var history_data: Dictionary=Attributes.ensure(history_profile,"npc_history")
+	for history_day in range(2,1001): Attributes.record_history(history_profile,history_day)
+	Attributes.record_history(history_profile,1002)
+	Attributes.record_history(history_profile,1001)
+	assert(history_data["history_v1"].size()==1002,"Development history must remain complete beyond 36 days.")
+	assert(int(history_data["history_v1"][-3]["day"])==1000 and int(history_data["history_v1"][-2]["day"])==1001 and int(history_data["history_v1"][-1]["day"])==1002,"Late snapshots must be inserted in chronological order.")
+	assert(Attributes.history_at(history_data,1001)["day"]==1001,"Historical profile lookup must work across a long career.")
 	var a := GameData.fresh_career()
 	var b := GameData.fresh_career()
 	a["skill"] = 50.0
