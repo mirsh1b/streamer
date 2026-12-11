@@ -19,7 +19,7 @@ const WHITE := Color("#eef4fa")
 const MUTED := Color("#a5b8ca")
 const GREEN := Color("#8bd59a")
 const RED := Color("#ec9a9a")
-const PAGE_SIZE := 8
+const PAGE_SIZE := 12
 const HISTORY_SIZE := 20
 const BROADCAST_HOME := Color("#247aa5")
 const BROADCAST_AWAY := Color("#a18a47")
@@ -32,36 +32,57 @@ static func loc(_ui,_en: String,ru: String) -> String:
 static func panel(ui,parent: Control,title: String = "") -> VBoxContainer:
 	var outer := PanelContainer.new()
 	outer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	outer.add_theme_stylebox_override("panel",ui._make_style(PANEL,LINE,4))
+	outer.add_theme_stylebox_override("panel",ui._make_style(Color("#202b37"),Color("#526579"),7))
+	outer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(outer)
 	var margin := MarginContainer.new()
 	for edge in ["left","right","top","bottom"]:
-		margin.add_theme_constant_override("margin_"+edge,10)
+		margin.add_theme_constant_override("margin_"+edge,14)
 	outer.add_child(margin)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation",4)
+	box.add_theme_constant_override("separation",10)
 	margin.add_child(box)
 	if not title.is_empty():
 		box.add_child(ui._label(title,14,BLUE,true))
 	return box
+
+static func _metric_tile(ui,parent: Control,title: String,value: String,caption: String) -> void:
+	var card := PanelContainer.new()
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.custom_minimum_size = Vector2(190,88)
+	card.add_theme_stylebox_override("panel",ui._make_style(Color("#2b3948"),Color("#50677c"),6))
+	parent.add_child(card)
+	var margin := MarginContainer.new()
+	for edge in ["left","right","top","bottom"]:
+		margin.add_theme_constant_override("margin_"+edge,12)
+	card.add_child(margin)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation",2)
+	margin.add_child(content)
+	content.add_child(ui._label(title,11,MUTED,true))
+	content.add_child(ui._label(value,24,WHITE,true))
+	content.add_child(ui._label(caption,11,MUTED,false))
 
 static func build(ui) -> void:
 	var root := panel(ui,ui.page_container)
 	root.name = "ProStatisticsPortal"
 	var header := HBoxContainer.new()
 	root.add_child(header)
-	var brand: Label = ui._label("From faceit to legend   |   HLTV",20,WHITE,true)
+	var brand: Label = ui._label("HLTV  /  ПРОФЕССИОНАЛЬНАЯ СТАТИСТИКА",26,WHITE,true)
 	brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(brand)
 	header.add_child(ui._button("ПРО-СЦЕНА",Callable(ui,"_show_page").bind("SCENE"),false))
-	root.add_child(ui._label("База официальных матчей · CS2",12,MUTED,false))
+	root.add_child(ui._label("Официальные матчи CS2  ·  архив карьеры  ·  аналитика игроков и команд",14,MUTED,false))
 	var opts := {"days":0,"tier":"","map":"","event":"","team":"","min":1,"query":"","sort":"rating","page":0,"view":"players","player":"","match":0,"expanded":false,"player_tab":"overview","back":[],"group":"","group_key":"","history_days":0,"history_map":"","history_outcome":"","history_order":"date","player_name":""}
 	var tabs := HFlowContainer.new()
+	tabs.add_theme_constant_override("h_separation",8)
+	tabs.add_theme_constant_override("v_separation",8)
 	root.add_child(tabs)
-	var filter_box := panel(ui,root,"Фильтры матчей")
+	var filter_box := panel(ui,root,"ФИЛЬТРЫ И ПОИСК")
 	filter_box.name = "HLTVListFilters"
 	var filters := HFlowContainer.new()
-	filters.add_theme_constant_override("h_separation",8)
+	filters.add_theme_constant_override("h_separation",12)
+	filters.add_theme_constant_override("v_separation",8)
 	filter_box.add_child(filters)
 	var body := VBoxContainer.new()
 	body.name = "ProStatisticsResults"
@@ -71,6 +92,16 @@ static func build(ui) -> void:
 		tab.name = "ProStatsTab_" + str(item[0])
 		tabs.add_child(tab)
 	var archive := Stats.filtered(ui.career)
+	var overview := HFlowContainer.new()
+	overview.name = "HLTVOverviewMetrics"
+	overview.add_theme_constant_override("h_separation",10)
+	overview.add_theme_constant_override("v_separation",10)
+	root.add_child(overview)
+	var player_total := Stats.rankings(archive,1,"","rating","").size()
+	_metric_tile(ui,overview,"ИГРОКОВ В БАЗЕ",str(player_total),"с официальной статистикой")
+	_metric_tile(ui,overview,"КОМАНД",str(Stats.groups(archive,"team").size()),"в архиве матчей")
+	_metric_tile(ui,overview,"ТУРНИРОВ",str(Stats.groups(archive,"event").size()),"учтено в карьере")
+	_metric_tile(ui,overview,"КАРТ В АРХИВЕ",str(archive.size()),"официальные протоколы")
 	var event_values: Array = [""]
 	var event_labels: Array = ["Все турниры"]
 	for entry in Stats.groups(archive,"event"):
@@ -90,7 +121,8 @@ static func build(ui) -> void:
 	var search := LineEdit.new()
 	search.name = "HLTVSearch"
 	search.placeholder_text = "Поиск игрока"
-	search.custom_minimum_size.x = 150
+	search.custom_minimum_size = Vector2(220,38)
+	search.add_theme_font_size_override("font_size",14)
 	filters.add_child(search)
 	search.text_submitted.connect(_search.bind(ui,body,opts))
 	filters.add_child(_action(ui,"НАЙТИ",func(): _search(search.text,ui,body,opts)))
@@ -99,6 +131,8 @@ static func build(ui) -> void:
 static func _action(ui,title: String,callback: Callable,primary: bool = false) -> Button:
 	var b: Button = ui._button(title,callback,primary)
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.custom_minimum_size.y = 38
+	b.add_theme_font_size_override("font_size",13)
 	b.add_theme_stylebox_override("normal",ui._make_style(Color("#315676") if primary else BG,LINE,3))
 	b.add_theme_stylebox_override("hover",ui._make_style(Color("#3a668a"),BLUE,3))
 	b.add_theme_color_override("font_color",WHITE)
@@ -110,14 +144,15 @@ static func _action(ui,title: String,callback: Callable,primary: bool = false) -
 static func _option(ui,parent: Control,body: VBoxContainer,opts: Dictionary,key: String,label: String,labels: Array,values: Array) -> void:
 	var group := VBoxContainer.new()
 	parent.add_child(group)
-	group.add_child(ui._label(label,11,MUTED,false))
+	group.add_child(ui._label(label,12,MUTED,false))
 	var option := OptionButton.new()
 	option.name = "ProStatsFilter_" + key
 	option.add_theme_stylebox_override("normal",ui._make_style(BG,LINE,3))
 	option.add_theme_color_override("font_color",WHITE)
 	option.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	option.fit_to_longest_item = false
-	option.custom_minimum_size.x = 120
+	option.custom_minimum_size = Vector2(150,38)
+	option.add_theme_font_size_override("font_size",14)
 	for title in labels:
 		option.add_item(str(title))
 		option.get_popup().set_item_tooltip(option.item_count-1,str(title))
@@ -220,6 +255,8 @@ static func _render(ui,body: VBoxContainer,opts: Dictionary) -> void:
 	var detail := str(opts["view"]) in ["player","match","group","roster"]
 	var filters := body.get_parent().find_child("HLTVListFilters",true,false) as Control
 	if is_instance_valid(filters): filters.visible = not detail
+	var overview := body.get_parent().find_child("HLTVOverviewMetrics",true,false) as Control
+	if is_instance_valid(overview): overview.visible = not detail and str(opts["view"]) == "players"
 	var maps := Stats.filtered(ui.career) if detail else Stats.filtered(ui.career,int(opts["days"]),str(opts["tier"]),str(opts["map"]),str(opts["event"]),str(opts["team"]))
 	var state := Stats.state(ui.career)
 	body.add_child(ui._label("Карт в выборке: %d / %d · рейтинг движка (не официальный рейтинг HLTV)" % [maps.size(),state["maps"].size()],12,MUTED,false))
@@ -243,6 +280,7 @@ static func _render(ui,body: VBoxContainer,opts: Dictionary) -> void:
 static func _cell(ui,parent: Control,value: String,width: int,color: Color = WHITE) -> void:
 	var label: Label = ui._label(value,12,color,false)
 	label.custom_minimum_size.x = width
+	label.add_theme_font_size_override("font_size",14)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	label.tooltip_text=value
@@ -254,7 +292,8 @@ static func _line(ui,parent: Control,alternate: bool = false) -> HBoxContainer:
 	p.add_theme_stylebox_override("panel",ui._make_style(BG if alternate else Color("#323d49"),LINE,0))
 	parent.add_child(p)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation",4)
+	row.add_theme_constant_override("separation",8)
+	row.custom_minimum_size.y = 42
 	p.add_child(row)
 	return row
 
@@ -264,8 +303,9 @@ static func _name(ui,row: Control,id: String,name: String,callback: Callable) ->
 	button.tooltip_text = name+" · "+"Открыть профиль HLTV"
 	button.icon = Art.avatar(id)
 	button.expand_icon = true
-	button.add_theme_constant_override("icon_max_width",24)
-	button.custom_minimum_size = Vector2(120,26)
+	button.add_theme_constant_override("icon_max_width",30)
+	button.custom_minimum_size = Vector2(160,38)
+	button.add_theme_font_size_override("font_size",15)
 	button.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
 	button.add_theme_color_override("font_color",BLUE)
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -296,7 +336,7 @@ static func _players(ui,body: VBoxContainer,opts: Dictionary,maps: Array) -> voi
 	var table := panel(ui,body)
 	var title := HBoxContainer.new()
 	table.add_child(title)
-	var heading: Label = ui._label("Игроки" + "  ·  " + str(ranked.size()),18,WHITE,true)
+	var heading: Label = ui._label("РЕЙТИНГ ИГРОКОВ" + "  ·  " + str(ranked.size()),20,WHITE,true)
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_child(heading)
 	title.add_child(_action(ui,"Обычная" if bool(opts["expanded"]) else "Подробная",_toggle_columns.bind(ui,body,opts)))
@@ -305,14 +345,15 @@ static func _players(ui,body: VBoxContainer,opts: Dictionary,maps: Array) -> voi
 		specs = [["Карты","maps",56],["K/D","kd",55],["ADR","adr",55],["KAST","kast",60],["HS%","hs_pct",55],["Rating","rating",64]]
 	var header := _line(ui,table)
 	var name: Label = ui._label("Игрок",13,BLUE,true)
-	name.custom_minimum_size.x = 120
+	name.custom_minimum_size.x = 180
+	name.add_theme_font_size_override("font_size",14)
 	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(name)
 	_cell(ui,header,"Команды",82,BLUE)
 	for spec in specs:
 		var b := _action(ui,str(spec[0]),_sort.bind(ui,body,opts,str(spec[1])),opts["sort"]==spec[1])
-		b.add_theme_font_size_override("font_size",11)
-		b.custom_minimum_size = Vector2(int(spec[2]),26)
+		b.add_theme_font_size_override("font_size",13)
+		b.custom_minimum_size = Vector2(int(spec[2])+12,38)
 		b.clip_text = true
 		header.add_child(b)
 	var offset := int(opts["page"])*PAGE_SIZE
@@ -321,13 +362,13 @@ static func _players(ui,body: VBoxContainer,opts: Dictionary,maps: Array) -> voi
 		var row := _line(ui,table,i%2==0)
 		_name(ui,row,str(p["id"]),str(p["name"]),_player.bind(ui,body,opts,str(p["id"])))
 		var teams := HBoxContainer.new()
-		teams.custom_minimum_size.x = 82
+		teams.custom_minimum_size.x = 100
 		teams.alignment = BoxContainer.ALIGNMENT_CENTER
 		teams.add_theme_constant_override("separation",3)
 		row.add_child(teams)
 		teams.tooltip_text = "/".join(PackedStringArray(p["teams"].keys()))
 		for tag in p["teams"].keys().slice(0,3):
-			teams.add_child(Art.view(Art.logo(str(tag)),Vector2(22,22)))
+			teams.add_child(Art.view(Art.logo(str(tag)),Vector2(26,26)))
 		for spec in specs:
 			var key := str(spec[1])
 			var value := float(p[key])
