@@ -2711,13 +2711,15 @@ static func _ladder_row(ui, board: Control, p: Dictionary, rank: int, s: Diction
 	var rank_ink: Color = medals[rank-1] if rank in [1,2,3] else MUTED
 	var fill := Color("#33271d") if own else (PANEL.lerp(rank_ink,0.12) if rank in [1,2,3] else (ALT if rank%2==0 else PANEL))
 	var c := panel(board,"",ORANGE if own else (rank_ink.darkened(0.55) if rank in [1,2,3] else LINE),fill,3)
-	var r := row(c,5)
+	var r := row(c,7)
+	r.custom_minimum_size.y=50
 	var rank_label := cell(r,str(rank) if rank>0 else "—",_ladder_width(ui,0),ORANGE if own else rank_ink)
 	rank_style(rank_label,rank,ORANGE if own else rank_ink,own)
 	var person := row(r,4)
 	person.custom_minimum_size.x = 100
 	avatar(person,ui,str(p["id"]),34)
 	var profile: Dictionary = ui.career if own else World.profile(ui.career,str(p["id"]))
+	person.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var identity := VBoxContainer.new()
 	identity.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	identity.add_theme_constant_override("separation",1)

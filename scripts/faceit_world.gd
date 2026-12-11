@@ -294,8 +294,6 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable(), ge
 			Balance.seed_profile(player)
 		generated.append(player)
 	# Publish the base first so nickname collision checks see every existing player.
-	for person in generated: LinkConnections.initialize_npc(person)
-	career["link_npc_connections_v1"]=true
 	career["faceit_players"] = generated
 	for slot in range(BASE_POPULATION,POPULATION):
 		var old: Dictionary = previous.get(slot,{})
@@ -338,6 +336,10 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable(), ge
 	_repair_initial_roles(career)
 	_seed_account_buyers(career, fresh_world)
 	Accounts.ensure_npcs(career)
+	# Roles, actual club rosters and account UIDs are available only now.
+	for person in career["faceit_players"]: LinkConnections.initialize_npc(person)
+	career["link_npc_connections_v1"]=true
+	career["link_public_roles_v2"]=true
 	if fresh_world and generate_legacy_history:
 		Prehistory.generate(career, progress)
 		Respect.refresh_ladder(career)

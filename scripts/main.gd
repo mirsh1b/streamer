@@ -608,7 +608,7 @@ func _build_shell() -> void:
 	time_row.add_theme_constant_override("h_separation", 6)
 	time_row.add_theme_constant_override("v_separation", 4)
 	time_margin.add_child(time_row)
-	global_clock_status = _label("", 13, Color("#c7d7e5"), true)
+	global_clock_status = _label("", 17, Color("#c7d7e5"), true)
 	global_clock_status.name = "GlobalTimeStatus"
 	global_clock_status.custom_minimum_size.x = 150
 	time_row.add_child(global_clock_status)
@@ -1332,11 +1332,18 @@ func _build_roster() -> void:
 	row.add_theme_constant_override("separation", 15)
 	page_container.add_child(row)
 	var squad := _card(row, ("СОСТАВ" if ui_language=="ru" else "ROSTER"), "", 0)
+	var roster_active: bool=ProCareer.AmateurRoster.active(career)
 	var members: Array=ProCareer.AmateurRoster.members(career)
-	if members.is_empty():
+	if not roster_active:
+		squad.add_child(_label("0 / 5", 32, ACCENT, true))
+		squad.add_child(_label("Нет команды" if ui_language=="ru" else "No team", 18, TEXT, true))
+		if not members.is_empty():
+			squad.add_child(_label(("Согласились на приглашение: %d" if ui_language=="ru" else "Accepted invitations: %d")%members.size(), 16, MUTED, false))
+	elif members.is_empty():
 		squad.add_child(_label("0 / 5", 32, ACCENT, true))
 		squad.add_child(_label("Нет команды" if ui_language=="ru" else "No team", 18, TEXT, true))
 	else:
+		squad.add_child(_profile_button("you",str(career.get("player_name","YOU")),32))
 		for id in members:
 			var person: Dictionary=FaceitWorld.profile(career,str(id))
 			if not person.is_empty():
@@ -4409,8 +4416,10 @@ func _advance_live_segment(start: int, minutes: int, excluded: Array, tree: Scen
 func _build_clock_controls(parent: Control, global: bool = false) -> void:
 	var toggle := _button("CONTINUE TIME", Callable(self, "_toggle_clock"), true)
 	toggle.name = "GlobalTimeToggle" if global else "LocalTimeToggle"
-	toggle.custom_minimum_size = Vector2(92, 30)
-	if global: CyberDesign.action(toggle,true,Color("#8cb3d7"))
+	toggle.custom_minimum_size = Vector2(108, 36)
+	if global:
+		CyberDesign.action(toggle,true,Color("#8cb3d7"))
+		toggle.add_theme_font_size_override("font_size",17)
 	toggle.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 	toggle.clip_text = false
 	clock_toggle_buttons.append(toggle)
@@ -4419,8 +4428,10 @@ func _build_clock_controls(parent: Control, global: bool = false) -> void:
 		var button := _button("%dx" % int(speed), Callable(self, "_set_clock_speed").bind(float(speed)), false)
 		button.name = ("GlobalTimeSpeed" if global else "LocalTimeSpeed") + str(int(speed))
 		button.toggle_mode = true
-		button.custom_minimum_size = Vector2(38, 30)
-		if global: CyberDesign.action(button,false,Color("#8cb3d7"))
+		button.custom_minimum_size = Vector2(42, 36)
+		if global:
+			CyberDesign.action(button,false,Color("#8cb3d7"))
+			button.add_theme_font_size_override("font_size",16)
 		button.tooltip_text = _t("TIME SPEED") + " %dx" % int(speed)
 		button.set_meta("clock_speed", speed)
 		clock_speed_buttons.append(button)
@@ -4433,8 +4444,9 @@ func _build_clock_controls(parent: Control, global: bool = false) -> void:
 		parent.add_child(morning_controls)
 		var sleep := _button("NEXT MORNING", Callable(self, "_calendar_sleep"), false)
 		sleep.name = "GlobalNextMorning"
-		sleep.custom_minimum_size = Vector2(110, 30)
+		sleep.custom_minimum_size = Vector2(126, 36)
 		CyberDesign.action(sleep,false,Color("#8cb3d7"))
+		sleep.add_theme_font_size_override("font_size",17)
 		sleep.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 		sleep.clip_text = false
 		clock_sleep_buttons.append(sleep)
@@ -4452,7 +4464,8 @@ func _build_clock_controls(parent: Control, global: bool = false) -> void:
 			morning_controls.add_child(button)
 		global_calendar_button = _button("OPEN CALENDAR", Callable(self, "_open_career_page").bind("CALENDAR"), false)
 		global_calendar_button.name = "GlobalCalendar"
-		global_calendar_button.custom_minimum_size = Vector2(110, 28)
+		global_calendar_button.custom_minimum_size = Vector2(126, 36)
+		global_calendar_button.add_theme_font_size_override("font_size",16)
 		global_calendar_button.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 		global_calendar_button.clip_text = false
 		parent.add_child(global_calendar_button)

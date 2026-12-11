@@ -85,6 +85,8 @@ static func initialize_npc(person: Dictionary) -> void:
 	var uid := primary_uid(person)
 	if uid.is_empty(): return
 	if person.get("link_primary_auto_disabled_uid")==uid: return
+	# A private connection is an explicit choice, not missing adoption.
+	if person.get("link_faceit_private_uid")==uid: return
 	if not str(person.get("link_faceit_public_uid","")).is_empty(): return
 	var life: Dictionary=person.get("career_life",{})
 	var public_role: bool=str(person.get("npc_category","")) in ["PRO","STREAMER"] or bool(person.get("streamer_pack",false)) or not str(life.get("club","")).is_empty() or not str(life.get("mix","")).is_empty()

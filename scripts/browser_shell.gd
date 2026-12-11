@@ -172,8 +172,8 @@ func setup(ui: Control, memory: Dictionary) -> void:
 	add.name = "BrowserNewTab"
 	add.text = tr_ui("+ Сайты","+ Sites")
 	add.tooltip_text = tr_ui("Открыть сайт или восстановить все вкладки","Open a site or restore all tabs")
-	add.custom_minimum_size = Vector2(84,30)
-	add.add_theme_font_size_override("font_size",14)
+	add.custom_minimum_size = Vector2(96,34)
+	add.add_theme_font_size_override("font_size",17)
 	add.add_theme_color_override("font_color",INK)
 	add.add_theme_stylebox_override("normal",chrome(Color("#26374a"),BORDER))
 	add.add_theme_stylebox_override("hover",chrome(Color("#324b61"),Color("#6489ad")))

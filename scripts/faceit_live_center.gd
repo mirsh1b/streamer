@@ -457,6 +457,7 @@ static func detail(ui,root: Control,g: Dictionary) -> void:
 static func roster(ui,parent: Control,lobby: Dictionary,result: Dictionary,side: int) -> void:
 	var card := Portal.panel(ui,parent)
 	card.name="LiveRoster%d"%side
+	card.add_theme_constant_override("separation",8)
 	var tint := ORANGE if side==0 else BLUE
 	text(ui,card,"team_"+str(lobby["ours" if side==0 else "theirs"][0]["name"]),20,tint,true)
 	var headings := row(card,4)
