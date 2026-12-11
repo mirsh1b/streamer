@@ -1992,14 +1992,18 @@ static func _activity_calendar(ui,parent: Control,id: String,p: Dictionary) -> v
 	grid.add_theme_constant_override("h_separation",5)
 	grid.add_theme_constant_override("v_separation",5)
 	card.add_child(grid)
+	card.move_child(grid,summary.get_index()+1)
+	card.move_child(legend,grid.get_index()+1)
 	for name in (["Пн","Вт","Ср","Чт","Пт","Сб","Вс"] if ui.ui_language=="ru" else ["M","T","W","T","F","S","S"]):
 		var day_header:=label(grid,name,11,MUTED,true)
 		day_header.custom_minimum_size.y=20
+		day_header.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		day_header.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		day_header.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	for offset in range(int(dates.weekday(first))):
 		var leading_blank:=Control.new()
 		leading_blank.custom_minimum_size.y=34
+		leading_blank.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		grid.add_child(leading_blank)
 	for day in range(first,today+1):
 		var cell:=Button.new()
@@ -2018,6 +2022,7 @@ static func _activity_calendar(ui,parent: Control,id: String,p: Dictionary) -> v
 	for offset in range(posmod(7-int(dates.weekday(first))-(today-first+1),7)):
 		var trailing_blank:=Control.new()
 		trailing_blank.custom_minimum_size.y=34
+		trailing_blank.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		grid.add_child(trailing_blank)
 	detail.text=_calendar_detail(ui,selected_day,data.get(selected_day,{}))
 	render_matches.call(selected_day)
