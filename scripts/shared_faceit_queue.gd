@@ -29,6 +29,11 @@ static func entries_of(c: Dictionary) -> Dictionary:
 static func count(c: Dictionary) -> int:
 	return entries_of(c).size()
 
+static func cooldown_remaining(c: Dictionary,id: String,now: int) -> int:
+	var cooldown: Variant=state(c).get("cooldown",{})
+	if not cooldown is Dictionary: return 0
+	return maxi(0,int(cooldown.get(Accounts.owner_id(id),0))-now)
+
 static func queued(c: Dictionary, id: String) -> bool:
 	return entries_of(c).has(Accounts.owner_id(id))
 
