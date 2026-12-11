@@ -2980,65 +2980,14 @@ static func accounts(ui, parent: Control) -> void:
 		card.add_child(ui._label(ui.social_notice, 12, MUTED, false))
 
 static func account_inquiry(ui, parent: Control, id: String, direct: bool) -> void:
-	var info := Accounts.investigation(ui.career, id)
-	var card: VBoxContainer = ui._card(parent, "ACCOUNT INVESTIGATION", "IDENTITY CLUES", 0)
-	var confidence := int(info["confidence"])
-	card.add_child(ui._label(ui._t("EVIDENCE STRENGTH") + " · %d / 100" % confidence, 15, GREEN if confidence == 100 else Color("#f4bd63"), true))
-	var meter := ProgressBar.new()
-	meter.max_value = 100
-	meter.value = confidence
-	meter.show_percentage = false
-	card.add_child(meter)
-	var responses := {"NO_MATCH": "No reliable account link found.", "REFUSED": "NPC: I prefer not to discuss my main account.", "EVASIVE": "NPC: Why do you need to know? Just play.", "NOT_MY_ALT": "NPC: This is my account. Nothing to share.", "CLUE_FOUND": "Possible connection found. More evidence needed.", "MAIN_FOUND": "Linked main account confirmed.", "MAIN_DISCLOSED": "NPC shared his main account."}
-	var ru: bool=ui.ui_language=="ru"
-	responses["MOTIVE_DISCLOSED"]="NPC рассказал о причине." if ru else "NPC explained the past decision."
-	responses["MOTIVE_UNKNOWN"]="Нет подтверждённой причины в истории." if ru else "No recorded reason for the past decision."
-	responses["MOTIVE_REFUSED"]="NPC предпочёл не обсуждать это." if ru else "NPC preferred not to discuss it."
-	if not str(info["reply"]).is_empty():
-		card.add_child(ui._label(str(responses.get(info["reply"], "")), 13, WHITE, false))
-	if not str(info["revealed"]).is_empty():
-		var main := World.profile(ui.career, str(info["revealed"]))
-		if not main.is_empty():
-			card.add_child(ui._label("Linked main account confirmed.", 13, GREEN, true))
-			card.add_child(ui._profile_button(str(main["id"]), "%s · %d ELO" % [main["name"], int(main["elo"])], 32))
-		var disclosure: Dictionary=info.get("disclosed_alt_motive",{})
-		if not disclosure.is_empty():
-			var heading := ("ПРИЧИНА СОЗДАНИЯ" if ru else "WHY CREATED") if disclosure.get("kind","")=="CREATE" else ("ПОЧЕМУ ИГРАЛ НА ТВИНКЕ" if ru else "WHY USED ALT")
-			card.add_child(ui._label(heading+" · "+ui._t("DAY")+" "+str(disclosure.get("day",1)),12,MUTED,true))
-			var explanation: Label=ui._label(Accounts.alt_motive_label(str(disclosure.get("reason","")),ru),14,WHITE,false)
-			explanation.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-			card.add_child(explanation)
-		if Rules.is_friend(ui.career,id):
-			var ask: Button=ui._button("СПРОСИТЬ О ПРИЧИНЕ" if ru else "ASK ABOUT MOTIVE",Callable(ui,"_account_investigate").bind(id,"ASK"),false)
-			ask.disabled=ui.match_busy or ui.activity_busy or not Accounts.can_investigate(ui.career,id,"ASK")
-			card.add_child(ask)
-		elif not direct and not Rules.is_blocked(ui.career,id):
-			friendship_controls(ui,card,id)
-	else:
-		for method in Accounts.INVESTIGATION_METHODS:
-			if info["clues"].has(method):
-				card.add_child(ui._label("✓ " + ui._t(Accounts.CLUE_LABELS[method]), 12, GREEN, false))
-				var finding := str(info["findings"].get(method, ""))
-				if not finding.is_empty():
-					card.add_child(ui._label(ui._t("Shared known contacts") + ": " + finding if method == "CONTACTS" else finding, 11, MUTED, false))
-		if not info["candidates"].is_empty():
-			card.add_child(ui._label("POSSIBLE MAIN ACCOUNTS — UNCONFIRMED", 12, MUTED, true))
-			for candidate in info["candidates"]:
-				var p := World.profile(ui.career, str(candidate))
-				if not p.is_empty():
-					card.add_child(ui._profile_button(str(p["id"]), "%s · %d ELO" % [p["name"], int(p["elo"])], 24))
-		var labels := {"HISTORY": "ANALYZE MATCH HISTORY", "STYLE": "COMPARE PLAY STYLE", "CONTACTS": "ASK MUTUAL CONTACTS", "ASK": "ASK ABOUT MAIN"}
-		for method in (["CONTACTS", "ASK"] if direct else ["HISTORY", "STYLE"]):
-			var action: Button = ui._button(str(labels[method]), Callable(ui, "_account_investigate").bind(id, str(method)), false)
-			action.disabled = ui.match_busy or ui.activity_busy or not Accounts.can_investigate(ui.career, id, str(method))
-			card.add_child(action)
-		if not direct and Rules.is_friend(ui.career, id):
-			card.add_child(ui._button("MESSAGE", Callable(ui, "_open_social_contact").bind(id), true))
-		elif not direct and not Rules.is_blocked(ui.career, id):
-			friendship_controls(ui,card,id)
-		card.add_child(ui._label("One attempt per game day. A failed search is not proof.", 11, MUTED, false))
-	for entry in info["log"].slice(0, 5):
-		card.add_child(ui._label("%s %d · %s · %s" % [ui._t("DAY"), int(entry["day"]), ui._t(Accounts.CLUE_LABELS.get(entry["method"], "")), ui._t(str(responses.get(entry["reply"], "")))], 11, MUTED, false))
+	# Do not present the old hidden-owner shortlist or guessed confidence as
+	# evidence. Preserve its saved rows until stage 5/6 migration is defined.
+	var recognition=load("res://scripts/identity_recognition_ui.gd")
+	recognition.build(ui,parent,World.profile(ui.career,id),id)
+	if not direct and Rules.is_friend(ui.career,id):
+		parent.add_child(ui._button("MESSAGE",Callable(ui,"_open_social_contact").bind(id),true))
+	elif not direct and not Rules.is_blocked(ui.career,id):
+		friendship_controls(ui,parent,id)
 
 static func report_panel(ui, parent: Control, id: String) -> void:
 	var card: VBoxContainer = ui._card(parent, "REPORT A PLAYER", "Reports are reviewed. Suspicion alone is not proof.", 0)
