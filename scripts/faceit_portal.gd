@@ -21,10 +21,11 @@ const Moderation = preload("res://scripts/faceit_moderation.gd")
 const Charts = preload("res://scripts/profile_charts.gd")
 const Roles = preload("res://scripts/role_system.gd")
 const SurfacePolish = preload("res://scripts/ui_surface_polish.gd")
-const ORANGE := Color("#ff641d")
-const WHITE := Color("#ececee")
-const MUTED := Color("#a2b7d1")
-const BG := Color("#0e1725")
+const Palette = preload("res://scripts/ui_neutral_palette.gd")
+const ORANGE := Palette.FACEIT_ORANGE
+const WHITE := Palette.FACEIT_TEXT
+const MUTED := Palette.FACEIT_MUTED
+const BG := Palette.FACEIT_BG
 
 static func words(ui, en: String, ru: String) -> String:
 	return ru if str(ui.ui_language)=="ru" else en
@@ -55,19 +56,19 @@ static func panel(ui, parent: Control, heading: String = "", minimum: float = 0.
 	return content
 
 static func decorate_button(ui, button: Button, selected: bool) -> void:
-	var normal: StyleBoxFlat = ui._make_style(ORANGE if selected else Color("#1a2c43"),ORANGE if selected else Color("#35577c"),6)
+	var normal: StyleBoxFlat = ui._make_style(ORANGE if selected else Palette.FACEIT_RAISED,ORANGE if selected else Palette.FACEIT_LINE,4)
 	if selected: normal.border_width_bottom = 2
 	button.add_theme_stylebox_override("normal",normal)
-	button.add_theme_stylebox_override("hover",ui._make_style(Color("#ff8549") if selected else Color("#273f5e"),ORANGE,6))
-	var pressed: StyleBoxFlat = ui._make_style(Color("#ed5518") if selected else Color("#452a33"),ORANGE,5)
+	button.add_theme_stylebox_override("hover",ui._make_style(Color("#ff7433") if selected else Color("#303030"),ORANGE,6))
+	var pressed: StyleBoxFlat = ui._make_style(Color("#d74600") if selected else Color("#38271e"),ORANGE,5)
 	button.add_theme_stylebox_override("pressed",pressed)
 	button.add_theme_stylebox_override("hover_pressed",pressed)
 	var ink := Color("#18100b") if selected else WHITE
 	for state in ["font_color","font_hover_color","font_pressed_color","font_hover_pressed_color","font_focus_color"]:
 		button.add_theme_color_override(state,ink)
 	button.custom_minimum_size.y = UISizes.BUTTON_HEIGHT
-	button.add_theme_stylebox_override("disabled",ui._make_style(Color("#152136"),Color("#243b58"),4))
-	button.add_theme_color_override("font_disabled_color",Color("#8da2bf"))
+	button.add_theme_stylebox_override("disabled",ui._make_style(Color("#202020"),Color("#303030"),4))
+	button.add_theme_color_override("font_disabled_color",Color("#808080"))
 	SharedSkin.SurfaceDetails.action(button,ORANGE)
 	button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 
@@ -556,7 +557,7 @@ static func chrome(ui, sidebar: ScrollContainer, top: HBoxContainer) -> void:
 	var nav := VBoxContainer.new()
 	nav.add_theme_constant_override("separation",5)
 	margin.add_child(nav)
-	line(ui,nav,"FACEIT",27,ORANGE,true)
+	line(ui,nav,"FACEIT",27,WHITE,true)
 	line(ui,nav,"CS2  ·  EU CENTRAL",11,MUTED,true)
 	
 	var items := [
@@ -582,7 +583,7 @@ static func chrome(ui, sidebar: ScrollContainer, top: HBoxContainer) -> void:
 		button.icon = Art.nav_icon("FACEIT" if key in ["HOME","PLAY"] else ("PROFILE" if key in ["ACCOUNTS","AVATARS"] else ("SOCIAL" if key=="REPORTS" else "CALENDAR" if key=="MATCHES" else key)),false)
 		button.add_theme_color_override("icon_normal_color",ORANGE if selected else WHITE)
 		button.add_theme_constant_override("icon_max_width",17)
-		var nav_style: StyleBoxFlat=ui._make_style(Color("#372437") if selected else Color("#132237"),Color("#a25a40") if selected else Color("#263e5a"),5)
+		var nav_style: StyleBoxFlat=ui._make_style(Color("#322119") if selected else Color("#191919"),Color("#8f421f") if selected else Color("#262626"),5)
 		if selected:
 			nav_style.border_width_left=3
 			nav_style.border_color=ORANGE
@@ -1027,6 +1028,14 @@ static func profile_sidebar(ui, parent: Control) -> void:
 	avatar_card.add_child(picker)
 
 static var _platform_theme: Theme
+static func _native_surface(fill: Color,edge: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color=fill
+	style.border_color=edge
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(4)
+	return style
+
 static func platform_theme() -> Theme:
 	if is_instance_valid(_platform_theme):
 		return _platform_theme
@@ -1040,8 +1049,8 @@ static func platform_theme() -> Theme:
 	for type in ["Button","LineEdit","OptionButton","TextEdit","ItemList","PopupMenu"]:
 		for state in ["normal","hover","pressed","focus","panel","read_only"]:
 			var style := StyleBoxFlat.new()
-			style.bg_color = Color("#17263b") if state!="hover" else Color("#263f5e")
-			style.border_color = ORANGE if state in ["focus","pressed"] else Color("#335477")
+			style.bg_color = Palette.FACEIT_PANEL if state!="hover" else Palette.FACEIT_RAISED
+			style.border_color = ORANGE if state in ["focus","pressed"] else Palette.FACEIT_LINE
 			style.set_border_width_all(1)
 			style.set_corner_radius_all(6)
 			style.content_margin_left = 7
@@ -1049,7 +1058,12 @@ static func platform_theme() -> Theme:
 			style.content_margin_top = 6
 			style.content_margin_bottom = 6
 			skin.set_stylebox(state,type,style)
-	SharedSkin.apply_control_skin(skin, BG, Color("#1c3049"), Color("#395b80"), ORANGE, WHITE, MUTED)
+	SharedSkin.apply_control_skin(skin, BG, Palette.FACEIT_RAISED, Palette.FACEIT_LINE, ORANGE, WHITE, MUTED)
+	Palette.finish_faceit_theme(skin)
+	# Exact graphite base after shared helpers have applied their career tint.
+	skin.set_stylebox("panel","PanelContainer",_native_surface(Palette.FACEIT_PANEL,Palette.FACEIT_LINE))
+	skin.set_stylebox("panel","Panel",_native_surface(Palette.FACEIT_PANEL,Palette.FACEIT_LINE))
+	skin.set_stylebox("panel","TabContainer",_native_surface(BG,Palette.FACEIT_LINE))
 	_platform_theme = skin
 	return skin
 
