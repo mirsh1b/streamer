@@ -21,6 +21,7 @@ const TOPIC_FILTERS := ["STREAMERS","FACEIT_RECORDS","PRO_RECORDS","DM_RECORDS",
 const SCOPE_FILTERS := ["PERSONAL","CONTACTS","SCENE","ALL"]
 const JOURNAL_FILTERS := ["UNREAD","SAVED","ARCHIVE"]
 const ClubData = preload("res://scripts/game_data.gd")
+const World = preload("res://scripts/faceit_world.gd")
 static var _club_names: Dictionary = {}
 
 static func _dict(value: Variant) -> Dictionary:
@@ -224,9 +225,25 @@ static func _fit_match_dialog(dialog: Window,scroll: ScrollContainer,content: Co
 	dialog.reset_size()
 	dialog.move_to_center()
 
+# News links point to the public LINK identity, not a career subtab.
+static func _has_public_profile(ui,id: String) -> bool:
+	if id.is_empty() or id.begins_with("npc_alt_"): return false
+	var person := World.profile(ui.career,id)
+	return not person.is_empty() and not bool(person.get("is_alias",false))
+
+static func _open_news_profile(ui,id: String,dialog: Window=null) -> void:
+	if not _has_public_profile(ui,id) or ui.match_busy or ui.activity_busy or ui.planner_running or ui.dm_waiting or ui.room_open or ui.role_selecting: return
+	if is_instance_valid(dialog):
+		dialog.hide()
+		dialog.queue_free()
+	ui.set_meta("news_link_return",id)
+	ui._open_link_identity(id)
+
 static func _comment_section(ui,parent: Control,row: Dictionary,dialog: Window=null) -> void:
 	if row["source"] not in ["NPC_POST","STREAM_POST"]: return
 	var replies := _array(row.get("comments"))
+	# Empty discussions belong in the article, not in every feed preview.
+	if replies.is_empty() and dialog==null: return
 	var panel := _compact_card(parent)
 	panel.name="NewsDiscussion"
 	panel.add_child(ui._label(_t(ui,"ОБСУЖДЕНИЕ · %d","DISCUSSION · %d")%replies.size(),12,Color("#c49bff"),true))
@@ -247,14 +264,9 @@ static func _comment_section(ui,parent: Control,row: Dictionary,dialog: Window=n
 		line.add_child(copy)
 		var heading := HFlowContainer.new()
 		copy.add_child(heading)
-		if bool(reply.get("profile",false)):
+		if bool(reply.get("profile",false)) and _has_public_profile(ui,str(reply["id"])):
 			var id := str(reply["id"])
-			var button: Button=ui._button(str(reply["name"]),func():
-				if ui.match_busy or ui.activity_busy or ui.planner_running: return
-				if is_instance_valid(dialog):
-					dialog.hide()
-					dialog.queue_free()
-				ui._open_profile(id,"CAREER"),false)
+			var button: Button=ui._button(str(reply["name"]),_open_news_profile.bind(ui,id,dialog),false)
 			_compact_action(button)
 			button.add_theme_color_override("font_color",Color("#c49bff"))
 			heading.add_child(button)
@@ -383,8 +395,8 @@ static func _read_story(ui,row: Dictionary) -> void:
 		actions.add_child(ui._button(_t(ui,"Открыть письмо →","Open mail →"),func(): dialog.hide(); dialog.queue_free(); _open_mail(ui,int(m["id"])),false))
 	if source=="MUSEUM":
 		actions.add_child(ui._button(_t(ui,"Открыть музей →","Open museum →"),func(): dialog.hide(); dialog.queue_free(); ui.set_meta("cyber_career_tab","MUSEUM"); ui._open_career_page("CAREER"),false))
-	if bool(row.get("profile",false)):
-		actions.add_child(ui._button(_t(ui,"Профиль →","Profile →"),func(): dialog.hide(); dialog.queue_free(); ui._open_profile(str(row["id"]),"RIVAL" if source=="RIVAL" else "CAREER"),false))
+	if bool(row.get("profile",false)) and _has_public_profile(ui,str(row.get("id",""))):
+		actions.add_child(ui._button(_t(ui,"Профиль LINK →","LINK profile →"),_open_news_profile.bind(ui,str(row["id"]),dialog),false))
 	var close := func():
 		dialog.hide()
 		dialog.queue_free()
@@ -703,10 +715,10 @@ static func _preview(ui, parent: Control, row: Dictionary) -> void:
 	read_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	actions.add_child(read_button)
 	var saved := Data.saved(ui.career,str(row["key"]))
-	var bookmark: Button = ui._button("★" if saved else "☆",_save_story.bind(ui,row),false)
+	var bookmark: Button = ui._button(_t(ui,"Сохранено","Saved") if saved else _t(ui,"Сохранить","Save"),_save_story.bind(ui,row),false)
 	bookmark.name = "NewsBookmark"
 	bookmark.tooltip_text = _t(ui,"Убрать из сохранённых","Remove from saved") if saved else _t(ui,"Сохранить новость","Save story")
-	bookmark.custom_minimum_size.x = 30
+	bookmark.custom_minimum_size.x = 98
 	_compact_action(bookmark)
 	if saved: bookmark.add_theme_color_override("font_color",Design.GOLD)
 	actions.add_child(bookmark)
@@ -721,9 +733,9 @@ static func _preview(ui, parent: Control, row: Dictionary) -> void:
 		review.name = "NewsMatchReview"
 		_compact_action(review)
 		actions.add_child(review)
-	elif bool(row.get("profile",false)):
-		var profile: Button = ui._button(_t(ui,"Профиль →","Profile →"),Callable(ui,"_open_profile").bind(str(row["id"]),"CAREER"),false)
-		profile.custom_minimum_size.x = 84
+	if bool(row.get("profile",false)) and _has_public_profile(ui,str(row.get("id",""))):
+		var profile: Button = ui._button(_t(ui,"Профиль LINK →","LINK profile →"),_open_news_profile.bind(ui,str(row["id"])),false)
+		profile.custom_minimum_size.x = 130
 		_compact_action(profile)
 		actions.add_child(profile)
 	var why := _t(ui,"Публичное событие игрового мира.","A public event in the simulated world.")
@@ -770,15 +782,6 @@ static func _feed_row(ui,parent: Control,preview: Control,row: Dictionary,group:
 	button.add_theme_stylebox_override("hover_pressed",active)
 	item.add_child(button)
 	var saved := Data.saved(ui.career,str(row["key"]))
-	var star: Button = ui._button("★" if saved else "☆",_save_story.bind(ui,row),false)
-	star.name = "NewsListBookmark_%d"%index
-	_compact_action(star)
-	star.custom_minimum_size = Vector2(28,28)
-	star.add_theme_font_size_override("font_size",15)
-	star.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	star.tooltip_text = _t(ui,"Убрать из сохранённых","Remove from saved") if saved else _t(ui,"Сохранить новость","Save story")
-	if saved: star.add_theme_color_override("font_color",Design.GOLD)
-	item.add_child(star)
 	var pad := MarginContainer.new()
 	button.add_child(pad)
 	pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -800,6 +803,7 @@ static func _feed_row(ui,parent: Control,preview: Control,row: Dictionary,group:
 	if row["source"] in ["NPC_POST","STREAM_POST"]:
 		var audience := Audience.caption(str(row.get("id","")),ui.ui_language=="ru")
 		if not audience.is_empty(): kicker.text+="  ·  "+audience
+	if saved: kicker.text+="  ·  "+_t(ui,"Сохранено","Saved")
 	var headline: Label = ui._label(_title(ui,row),13,ui.TEXT,true)
 	var summary: Label = ui._label(_detail(ui,row),11,Design.MUTED,false)
 	for label in [kicker,headline,summary]:
@@ -1004,7 +1008,7 @@ static func build(ui,parent: Control) -> void:
 		var title := _t(ui,"Ничего не найдено","No results") if not query.is_empty() else _t(ui,"Пока нет событий","No events yet")
 		var empty: VBoxContainer = ui._card(root,title,"",0)
 		var hint := _t(ui,"Новости появятся после реальных событий. Попробуй другой фильтр.","News appears after real events. Try another filter.")
-		if filter=="SAVED": hint = _t(ui,"Сохраняй новости звёздочкой в правой панели.","Save stories using the star in the preview.")
+		if filter=="SAVED": hint = _t(ui,"Сохраняй новости кнопкой «Сохранить» в карточке.","Save stories using the Save button in the preview.")
 		elif filter=="UNREAD": hint = _t(ui,"Все новости прочитаны.","You're caught up.")
 		empty.add_child(ui._label(hint,14,ui.MUTED,false))
 		return
