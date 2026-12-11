@@ -454,6 +454,67 @@ static func _talent_schema(data: Dictionary, profile: Dictionary, identity: Stri
 		for map_name in MAPS:
 			data["maps"][map_name] = minf(float(data["maps"][map_name]),map_limit(data))
 
+# ScreaM is deliberately represented by an alternate young prime-era career profile.
+# His factual birth date remains in Birthdays.DATES; only the simulation age is shifted.
+const SCREAM_PRIME_START := [98.0,94.0,88.0,92.0,100.0,86.0,84.0,72.0,78.0,87.0]
+const SCREAM_PRIME_CAPS := [99.0,98.0,94.0,96.0,100.0,92.0,90.0,82.0,86.0,94.0]
+const SCREAM_PRIME_MAPS := {"MIRAGE":94.0,"INFERNO":92.0,"ANCIENT":91.0,"NUKE":88.0,"ANUBIS":90.0}
+
+static func _scream_prime_birth_day() -> int:
+	var timestamp := Time.get_unix_time_from_datetime_dict({"year":2003,"month":7,"day":2,"hour":0,"minute":0,"second":0})
+	return 1+roundi(float(timestamp-EPOCH)/86400.0)
+
+static func _scream_prime_identity(identity: String) -> bool:
+	var id := identity
+	if id.begins_with("npc_alt_"):
+		var parts := id.split("_")
+		if parts.size()>=4: id="npc_"+parts[2]
+	return id=="npc_0319"
+
+static func _apply_scream_prime(profile: Dictionary,data: Dictionary,identity: String) -> void:
+	var id := identity if not identity.is_empty() else str(profile.get("id",""))
+	if not _scream_prime_identity(id) or int(data.get("scream_prime_version",0))>=2:
+		return
+	var attrs: Dictionary=data.get("attributes",{}) if data.get("attributes",{}) is Dictionary else {}
+	var caps: Dictionary=data.get("attribute_caps",{}) if data.get("attribute_caps",{}) is Dictionary else {}
+	var keys: Array=MECHANICS+MENTAL
+	for i in range(keys.size()):
+		var key: String=keys[i]
+		attrs[key]=maxf(float(attrs.get(key,SCREAM_PRIME_START[i])),SCREAM_PRIME_START[i])
+		caps[key]=maxf(float(caps.get(key,0.0)),SCREAM_PRIME_CAPS[i],float(attrs[key]))
+	data["attributes"]=attrs
+	data["attribute_caps"]=caps
+	data["potential"]=maxf(float(data.get("potential",0.0)),98.0)
+	data["consistency"]=maxf(float(data.get("consistency",0.0)),84.0)
+	data["talent_class"]="TALENT"
+	var maps: Dictionary=data.get("maps",{}) if data.get("maps",{}) is Dictionary else {}
+	for map_name in SCREAM_PRIME_MAPS:
+		maps[map_name]=maxf(float(maps.get(map_name,0.0)),float(SCREAM_PRIME_MAPS[map_name]))
+	data["maps"]=maps
+	data["peak_age"]=23
+	data["peak_reached_age"]=23
+	data["start_ceiling"]=maxf(float(data.get("start_ceiling",0.0)),98.0)
+	data["birth_day"]=_scream_prime_birth_day()
+	data["birth_reference_quality"]="SIMULATED PRIME AGE"
+	data["scream_prime_version"]=2
+	data["reference_profile_version"]=2
+	data["real_profile_v1"]=true
+	var life: Dictionary=profile.get("career_life",{}) if profile.get("career_life",{}) is Dictionary else {}
+	if not life.is_empty():
+		life["birth_day"]=int(data["birth_day"])
+		profile["career_life"]=life
+	var role_scores: Dictionary=profile.get("role_skills",{}) if profile.get("role_skills",{}) is Dictionary else {}
+	var prime_roles := {"RIFLER":98.0,"ENTRY":92.0,"SUPPORT":60.0,"AWP":28.0,"IGL":58.0}
+	for role in prime_roles:
+		role_scores[role]=maxf(float(role_scores.get(role,0.0)),float(prime_roles[role]))
+	profile["role_skills"]=role_scores
+	profile["preferred_role"]="RIFLER"
+	profile["npc_category"]="PRO"
+	var age_day := maxi(1,int(data.get("age_day",profile.get("day",1))))
+	_refresh_age(data,age_day,false,true)
+	data["peak_ovr"]=maxf(float(data.get("peak_ovr",0.0)),overall(data))
+	profile["skill"]=overall(data)
+
 const LABELS = {"aim": "Aim", "reaction": "Reaction", "spray": "Spray control", "movement": "Movement", "crosshair": "Crosshair placement", "game_sense": "Game sense", "positioning": "Positioning", "utility": "Utility", "communication": "Communication", "clutch": "Clutch"}
 const FOCUS = {"AIM": ["aim", "reaction", "spray", "crosshair"], "UTILITY": ["utility", "communication", "positioning"], "GAME SENSE": ["game_sense", "positioning", "clutch", "communication"], "MOVEMENT": ["movement", "crosshair", "reaction"], "CLUTCH": ["clutch", "game_sense", "aim"], "TEAM PLAY": ["communication", "positioning", "utility", "game_sense"]}
 const ROLE_KEYS = {"RIFLER": ["aim", "spray", "crosshair"], "ENTRY": ["reaction", "movement", "aim"], "SUPPORT": ["utility", "communication", "positioning"], "AWP": ["reaction", "positioning", "crosshair"], "IGL": ["game_sense", "communication", "positioning"]}
@@ -503,6 +564,7 @@ static func ensure(profile: Dictionary, identity: String = "", refresh_age: bool
 		_age_schema(existing, profile, identity)
 		_apply_reference_birth(existing,profile,identity)
 		ElitePotential.apply(existing,identity if not identity.is_empty() else str(profile.get("id","you")),MECHANICS+MENTAL,false,profile.has("debut_day") and not profile.has("generation_v2"))
+		_apply_scream_prime(profile,existing,identity)
 		if refresh_age and profile.has("day"):
 			_refresh_age(existing, int(profile["day"]))
 		_migrate_signature_progress(profile,existing,identity)
@@ -532,6 +594,7 @@ static func ensure(profile: Dictionary, identity: String = "", refresh_age: bool
 	_age_schema(data, profile, identity)
 	_apply_reference_birth(data,profile,identity)
 	ElitePotential.apply(data,id,keys,true,profile.has("debut_day") and not profile.has("generation_v2"))
+	_apply_scream_prime(profile,data,identity)
 	_record_peak(data)
 	_migrate_signature_progress(profile,data,identity)
 	ProGame.ensure(profile,data,identity)
@@ -852,11 +915,13 @@ static func _apply_reference_birth(data: Dictionary, profile: Dictionary, identi
 	if not Birthdays.DATES.has(id):
 		return
 	var reference := str(Birthdays.DATES[id])
-	if str(data.get("birth_reference_v1","")) == reference and int(data["birth_day"])==Birthdays.birth_day(id,EPOCH):
+	var effective_birth_day := Birthdays.birth_day(id,EPOCH)
+	if id=="npc_0319": effective_birth_day = _scream_prime_birth_day()
+	if str(data.get("birth_reference_v1","")) == reference and int(data["birth_day"])==effective_birth_day:
 		return
 	data["birth_reference_v1"] = reference
-	data["birth_reference_quality"] = "ESTIMATED AGE" if id in Birthdays.ESTIMATED else "PUBLIC BIRTH DATE"
-	data["birth_day"] = Birthdays.birth_day(id,EPOCH)
+	data["birth_reference_quality"] = "SIMULATED PRIME AGE" if id=="npc_0319" else ("ESTIMATED AGE" if id in Birthdays.ESTIMATED else "PUBLIC BIRTH DATE")
+	data["birth_day"] = effective_birth_day
 	var life: Dictionary = profile.get("career_life",{}) if profile.get("career_life",{}) is Dictionary else {}
 	if not life.is_empty():
 		life["birth_day"] = data["birth_day"]
