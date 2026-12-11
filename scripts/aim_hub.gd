@@ -1282,7 +1282,7 @@ static func _migrate_rookie_registration(c: Dictionary,reg: Dictionary) -> void:
 	for raw in reg.get("roster",[]):
 		var id:=str(raw)
 		if id=="you":
-			kept.append(id)
+			if novice_cup_eligible(c,c): kept.append(id)
 			continue
 		var profile:=World.profile(c,id)
 		if not profile.is_empty() and novice_cup_eligible(c,profile): kept.append(id)
