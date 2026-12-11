@@ -17,10 +17,10 @@ static func eligible(p: Dictionary) -> bool:
 	return p.has("grief_protected") and not protected_player(p) and str(p.get("id","")).begins_with("npc_") and not bool(p.get("darknet_deboost",false))
 
 static func chance(elapsed: int) -> float:
-	if elapsed<180: return 0.035
-	if elapsed<540: return 0.09
-	if elapsed<720: return 0.15
-	if elapsed<1095: return 0.24
+	if elapsed<Special.PEAK_DAY: return 0.035
+	if elapsed<Special.FALL_DAY: return 0.06
+	if elapsed<Special.CRASH_DAY:
+		return lerpf(0.18,0.30,float(elapsed-Special.FALL_DAY)/float(Special.CRASH_DAY-Special.FALL_DAY))
 	return 0.08
 
 static func _together(lobby: Dictionary,a: String,b: String) -> bool:
