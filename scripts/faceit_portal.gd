@@ -147,11 +147,11 @@ static func accounts(ui) -> void:
 		if key.is_empty():
 			var empty := panel(ui,slots,words(ui,"FREE SLOT","СВОБОДНЫЙ СЛОТ"),220)
 			var empty_frame := empty.get_parent().get_parent() as PanelContainer
-			empty_frame.add_theme_stylebox_override("panel",ui._make_style(Color("#141d2a"),Color("#34455c"),9))
+			empty_frame.add_theme_stylebox_override("panel",ui._make_style(Color("#20191f"),Color("#50303a"),9))
 			var empty_space := Control.new()
 			empty_space.size_flags_vertical=Control.SIZE_EXPAND_FILL
 			empty.add_child(empty_space)
-			var placeholder := line(ui,empty,"＋",42,Color("#657f9d"),true)
+			var placeholder := line(ui,empty,"＋",42,Color("#a36a78"),true)
 			placeholder.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 			line(ui,empty,words(ui,"New account","Новый аккаунт"),18,MUTED,true).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 			line(ui,empty,words(ui,"Registration · $100","Регистрация · $100"),12,ORANGE).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -164,9 +164,9 @@ static func accounts(ui) -> void:
 		var elo := int(Accounts.value(c,key,"elo",650))
 		var featured := slot==1
 		var level := LevelBadge.level(elo)
-		var accent := Color("#ff6978") if level>=10 else Color("#f5c46b") if level>=4 else Color("#65d6a0")
+		var accent := Color("#ff536d") if featured else Color("#d88a96")
 		var frame := entry.get_parent().get_parent() as PanelContainer
-		var skin: StyleBoxFlat = ui._make_style(Color("#18283b").lerp(accent,0.12 if featured else 0.05),accent if featured else accent.darkened(0.55),9)
+		var skin: StyleBoxFlat = ui._make_style(Color("#20171e").lerp(accent,0.14 if featured else 0.05),accent if featured else accent.darkened(0.55),9)
 		skin.border_width_top=3 if featured else 1
 		skin.shadow_color=Color(accent,0.16 if featured else 0.06)
 		skin.shadow_size=5 if featured else 2
@@ -216,6 +216,9 @@ static func accounts(ui) -> void:
 		login.custom_minimum_size.y=46
 		login.add_theme_font_size_override("font_size",18)
 		MatchmakingDesign.cta(login,false)
+		login.add_theme_stylebox_override("normal",ui._make_style(Color("#c72e48"),Color("#f45b70"),7))
+		login.add_theme_stylebox_override("hover",ui._make_style(Color("#e33d57"),Color("#ff8291"),7))
+		login.add_theme_stylebox_override("pressed",ui._make_style(Color("#982238"),Color("#c94a60"),7))
 		login.disabled = active or busy
 		SharedSkin.set_button_hint(login,ui._t("Already signed in.") if active else ui._t("Finish the current activity first."))
 		actions.add_child(login)
@@ -243,8 +246,8 @@ static func accounts(ui) -> void:
 	capacity.value=state["own"].size()
 	capacity.show_percentage=false
 	capacity.custom_minimum_size.y=6
-	capacity.add_theme_stylebox_override("background",ui._make_style(Color("#152235"),Color("#263b51"),3))
-	capacity.add_theme_stylebox_override("fill",ui._make_style(ORANGE,ORANGE,3))
+	capacity.add_theme_stylebox_override("background",ui._make_style(Color("#241920"),Color("#4a2b36"),3))
+	capacity.add_theme_stylebox_override("fill",ui._make_style(Color("#e94b64"),Color("#ff7387"),3))
 	create_card.add_child(capacity)
 	line(ui,create_card,words(ui,"Slots used: %d / %d","Занято слотов: %d / %d") % [state["own"].size(),Accounts.LIMIT],12,MUTED,true)
 	var nick := LineEdit.new()
