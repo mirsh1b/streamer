@@ -1245,6 +1245,8 @@ static func social(career: Dictionary) -> Dictionary:
 		# The roster link is immediate; it does not wait for an NPC request roll.
 		if not s["friend_links"].get(id,{}) is Dictionary or s["friend_links"].get(id,{}).is_empty():
 			s["friend_links"][id] = Dialogue.new_friend_link(career,s,id,"LEGACY_TEAMMATE")
+		if not current_team_ids.has(id):
+			Dialogue.sync_team_status(career,s,id,false)
 		var saved_request: Variant = s["friend_requests"].get(id,{})
 		if saved_request is Dictionary and str(saved_request.get("status","")) in ["PENDING","INCOMING"]:
 			saved_request["status"] = "ACCEPTED"
