@@ -487,11 +487,8 @@ static func _pass_mouse_events(node: Node) -> void:
 	for child in node.get_children():
 		_pass_mouse_events(child)
 
-static func _interactive_match_result(ui,row: HBoxContainer,body: VBoxContainer,opts: Dictionary,match_id: int,alternate: bool) -> void:
-	var surface := row.get_parent() as PanelContainer
-	if surface==null:
-		return
-	_pass_mouse_events(row)
+static func _match_surface(ui,surface: Button,content: Control,body: VBoxContainer,opts: Dictionary,match_id: int,alternate: bool) -> void:
+	_pass_mouse_events(content)
 	surface.name="HLTVMatch_"+str(match_id)
 	surface.mouse_filter=Control.MOUSE_FILTER_STOP
 	surface.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
@@ -499,50 +496,12 @@ static func _interactive_match_result(ui,row: HBoxContainer,body: VBoxContainer,
 	surface.tooltip_text="Открыть подробный протокол матча"
 	var normal_style: StyleBoxFlat = ui._make_style(BG if alternate else Color("#323d49"),LINE,0)
 	var hover_style: StyleBoxFlat = ui._make_style(Color("#3a5064"),BLUE,1)
-	surface.add_theme_stylebox_override("panel",normal_style)
-	var set_hover := func(active: bool) -> void:
-		if is_instance_valid(surface):
-			surface.add_theme_stylebox_override("panel",hover_style if active else normal_style)
-	surface.mouse_entered.connect(func(): set_hover.call(true))
-	surface.mouse_exited.connect(func(): set_hover.call(false))
-	surface.focus_entered.connect(func(): set_hover.call(true))
-	surface.focus_exited.connect(func(): set_hover.call(false))
-	surface.gui_input.connect(func(event: InputEvent) -> void:
-		if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
-			surface.accept_event()
-			_match(ui,body,opts,match_id)
-		elif event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE]:
-			surface.accept_event()
-			_match(ui,body,opts,match_id)
-	)
-
-static func _interactive_match_card(ui,card: PanelContainer,content: VBoxContainer,body: VBoxContainer,opts: Dictionary,match_id: int,alternate: bool) -> void:
-	_pass_mouse_events(content)
-	var report_button := card.find_child("HLTVMatchButton_"+str(match_id),true,false) as Button
-	if is_instance_valid(report_button): report_button.mouse_filter=Control.MOUSE_FILTER_STOP
-	card.name="HLTVMatch_"+str(match_id)
-	card.mouse_filter=Control.MOUSE_FILTER_STOP
-	card.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-	card.focus_mode=Control.FOCUS_ALL
-	card.tooltip_text="Открыть подробный протокол матча"
-	var normal_style: StyleBoxFlat = ui._make_style(Color("#182533") if alternate else Color("#1c2938"),Color("#3a5064"),8)
-	var hover_style: StyleBoxFlat = ui._make_style(Color("#24384b"),BLUE,1)
-	card.add_theme_stylebox_override("panel",normal_style)
-	var set_hover := func(active: bool) -> void:
-		if is_instance_valid(card):
-			card.add_theme_stylebox_override("panel",hover_style if active else normal_style)
-	card.mouse_entered.connect(func(): set_hover.call(true))
-	card.mouse_exited.connect(func(): set_hover.call(false))
-	card.focus_entered.connect(func(): set_hover.call(true))
-	card.focus_exited.connect(func(): set_hover.call(false))
-	card.gui_input.connect(func(event: InputEvent) -> void:
-		if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
-			card.accept_event()
-			_match(ui,body,opts,match_id)
-		elif event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE]:
-			card.accept_event()
-			_match(ui,body,opts,match_id)
-	)
+	var pressed_style: StyleBoxFlat = ui._make_style(Color("#263c50"),BLUE,1)
+	surface.add_theme_stylebox_override("normal",normal_style)
+	surface.add_theme_stylebox_override("hover",hover_style)
+	surface.add_theme_stylebox_override("pressed",pressed_style)
+	surface.add_theme_stylebox_override("focus",hover_style)
+	surface.pressed.connect(_match.bind(ui,body,opts,match_id))
 
 static func _result_width(ui,body: Control) -> float:
 	var available := float(body.size.x)
@@ -589,13 +548,15 @@ static func _result_match_button(ui,parent: Control,body: VBoxContainer,opts: Di
 
 static func _result_card(ui,box: VBoxContainer,body: VBoxContainer,opts: Dictionary,m: Dictionary,index: int,width: float) -> void:
 	var host := _result_host(box)
-	var card := PanelContainer.new()
+	var compact := _result_compact(width)
+	var card := Button.new()
 	card.name="HLTVResultCard_"+str(m.get("id",index))
+	card.text=""
 	card.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
-	card.custom_minimum_size=Vector2(width,0)
-	card.add_theme_stylebox_override("panel",ui._make_style(Color("#182533"),Color("#3a5064"),8))
+	card.custom_minimum_size=Vector2(width,54.0+14.0+(43.0 if compact else 0.0))
 	host.add_child(card)
 	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	margin.mouse_filter=Control.MOUSE_FILTER_PASS
 	for side in ["left","right"]: margin.add_theme_constant_override("margin_"+side,8)
 	for side in ["top","bottom"]: margin.add_theme_constant_override("margin_"+side,7)
@@ -603,7 +564,6 @@ static func _result_card(ui,box: VBoxContainer,body: VBoxContainer,opts: Diction
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation",7)
 	margin.add_child(content)
-	var compact := _result_compact(width)
 	var team_row := HBoxContainer.new()
 	team_row.add_theme_constant_override("separation",9)
 	team_row.custom_minimum_size.y=54
@@ -633,7 +593,7 @@ static func _result_card(ui,box: VBoxContainer,body: VBoxContainer,opts: Diction
 		_result_event_link(ui,meta,body,opts,m,true)
 		team_row.add_child(meta)
 		_result_match_button(ui,team_row,body,opts,m)
-	_interactive_match_card(ui,card,content,body,opts,int(m["id"]),index%2==0)
+	_match_surface(ui,card,margin,body,opts,int(m["id"]),index%2==0)
 
 static func _results(ui,body: VBoxContainer,opts: Dictionary,maps: Array) -> void:
 	var reversed := maps.duplicate()
@@ -937,7 +897,16 @@ static func _player_view(ui,body: VBoxContainer,opts: Dictionary,maps: Array) ->
 		var row_data: Array = entry["row"]
 		var side := int(row_data[Stats.SIDE])
 		var won := Stats.player_won(entry)
-		var row := _line(ui,history_box,i%2==0)
+		var row_surface := Button.new()
+		row_surface.text=""
+		row_surface.custom_minimum_size=Vector2(0,42)
+		row_surface.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		history_box.add_child(row_surface)
+		var row := HBoxContainer.new()
+		row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		row.custom_minimum_size.y=42
+		row.add_theme_constant_override("separation",8)
+		row_surface.add_child(row)
 		var opponent := str(m["b"] if side==0 else m["a"])
 		row.add_child(Art.view(Art.logo(opponent),Vector2(28,28)))
 		var description := VBoxContainer.new()
@@ -958,7 +927,7 @@ static func _player_view(ui,body: VBoxContainer,opts: Dictionary,maps: Array) ->
 		open_hint.custom_minimum_size.x=24
 		open_hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		row.add_child(open_hint)
-		_interactive_match_result(ui,row,body,opts,int(m["id"]),i%2==0)
+		_match_surface(ui,row_surface,row,body,opts,int(m["id"]),i%2==0)
 	if filtered.is_empty(): history_box.add_child(ui._label("Нет матчей по выбранным фильтрам.",13,MUTED,false))
 	_pager(ui,body,opts,filtered.size(),HISTORY_SIZE)
 
