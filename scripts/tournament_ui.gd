@@ -76,6 +76,9 @@ static func build(ui) -> void:
 		card.add_child(ui._badge("ЗАВЕРШЁН" if bool(e["finished"]) else "ИДЁТ ТУРНИР",Design.ALT,Design.GREEN if bool(e["finished"]) else Design.CYAN))
 		var event_details: Button=ui._button("ОТКРЫТЬ ТУРНИР И РЕЗУЛЬТАТЫ  ↗",_results.bind(ui,e.duplicate(true)),false)
 		event_details.name="TournamentEventDetails_"+str(e.get("tier",""))+"_"+str(e.get("edition",0))
+		event_details.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		event_details.alignment=HORIZONTAL_ALIGNMENT_LEFT
+		event_details.custom_minimum_size.y=36
 		event_details.disabled=ui.match_busy or ui.activity_busy or ui.planner_running or ui.role_selecting or ui.room_open or ui.dm_waiting
 		event_details.tooltip_text="Открыть сохранённую сетку, матчи и составы"
 		var event_brand:=str(e.get("champion",""))
