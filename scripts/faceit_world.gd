@@ -165,6 +165,7 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable(), ge
 	if intact and not bool(career.get("population_schema_v4", false)):
 		intact=roster_complete(players,career)
 	if intact:
+		_migrate_streamer_metadata(career)
 		if not bool(career.get("athlete_category_v1",false)):
 			for p in players:
 				if str(p.get("id","")) in ["npc_900151","npc_900152","npc_900153","npc_900154"]:
@@ -321,6 +322,7 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable(), ge
 	if previous.is_empty(): career["nickname_pack_v3"] = false
 	Nicknames.migrate(career)
 	Nicknames.migrate_similar(career)
+	_migrate_streamer_metadata(career)
 	Life.ensure(career)
 	career["talent_balance_v4"] = true
 	career["age_model_migrated"] = true
@@ -347,6 +349,50 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable(), ge
 	for p in career["faceit_players"]: Chronicle.observe(p,int(career.get("day",1)),true)
 	career["chronicle_v1"] = true
 	AntiCheat.initialize(career)
+
+# Backfill metadata for media NPCs saved before performer schedules were persisted.
+# The catalog remains authoritative; earned ratings, histories and relationships
+# are never touched. Derived daily preferences are invalidated only when repaired.
+static func _migrate_streamer_metadata(c: Dictionary) -> void:
+	if bool(c.get("streamer_metadata_v1",false)):
+		return
+	for p in c.get("faceit_players",[]):
+		if not p is Dictionary:
+			continue
+		var source := Streamers.roster_profile(str(p.get("id","")))
+		if source.is_empty() or str(source.get("category","FACEIT"))=="FACEIT":
+			continue
+		var reference: Variant=p.get("reference_stats",{})
+		if reference is Dictionary:
+			reference.erase("media_dialogue")
+			reference.erase("life_preferences")
+		var occupation := str(source.get("occupation",""))
+		if occupation.is_empty():
+			continue
+		if str(p.get("npc_occupation",""))!=occupation:
+			p["npc_occupation"]=occupation
+		for language in ["ru","en"]:
+			var field := "npc_occupation_label_"+language
+			var source_key := "occupation_label_"+language
+			if str(p.get(field,"")).is_empty() and not str(source.get(source_key,"")).is_empty():
+				p[field]=str(source[source_key])
+		var schedule := str(source.get("schedule_profile","SCREEN"))
+		if str(p.get("performer_schedule_profile","")) not in ["SCREEN","MUSIC"]:
+			p["performer_schedule_profile"]=schedule
+		var defaults: Variant=source.get("life_preferences",{})
+		if defaults is Dictionary and not defaults.is_empty():
+			var raw: Variant=p.get("life_preferences",{})
+			var preferences: Dictionary=raw.duplicate(true) if raw is Dictionary else {}
+			var changed := not raw is Dictionary
+			for key in defaults:
+				var value: Variant=preferences.get(key,null)
+				if not (value is int or value is float) or not is_finite(float(value)):
+					preferences[key]=defaults[key]
+					changed=true
+			if changed:
+				p["life_preferences"]=preferences
+				p.erase("life_rhythm_v2")
+	c["streamer_metadata_v1"]=true
 
 static func _repair_initial_roles(c: Dictionary) -> void:
 	if not bool(c.get("reference_roles_v3",false)):
