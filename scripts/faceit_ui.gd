@@ -1159,12 +1159,13 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	actions.add_child(more)
 	var menu := more.get_popup()
 	var bond := Dialogue.bond(s,id)
+	var current_teammate := World.current_team_friend_ids(ui.career,"you").has(id)
 	if Rules.is_friend(ui.career,id):
 		menu.add_item(ui._t("UNPIN FRIEND" if bool(bond["favorite"]) else "PIN FRIEND"),0)
 	menu.add_item(ui._t("UNMUTE" if id in s["muted"] else "MUTE"),1)
 	if Accounts.encountered(ui.career,id):
 		menu.add_item(ui._t("ACCOUNT INVESTIGATION"),2)
-	if Rules.is_friend(ui.career,id):
+	if Rules.is_friend(ui.career,id) and not current_teammate:
 		menu.add_separator()
 		menu.add_item(ui._t("UNFRIEND"),3)
 	menu.id_pressed.connect(_social_menu_action.bind(ui,panel,s,contacts,id,str(p["name"])))
