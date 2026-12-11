@@ -6,3 +6,10 @@ Godot 4.7.2, Linux headless, GDScript fallback, AMD EPYC 9V74, five logical CPUs
 First follow-up on 97700bfe9d9e39fb9bddd418d4948c04b88d19fe: freeze immutable DM weapon/style coefficients once, retain public fresh-dictionary API and unknown-loadout fallback; compute the deterministic arrival time curve once per roster fill, no mutable NPC decisions cached. Reuse fallback round site-cover terms for surviving defenders in original order; keep the native path and original public site_access method. Reuse formatted score in match chat without altering candidate ordering or RNG. No change to balance, time steps, populations, contact counts, ratings or chat frequency intended.
 
 Validation: static source review only. No Godot compile, fixture execution, new simulation, CI dispatch or measured speedup in this follow-up, per user instruction. Before claiming improvement, compare the same three-day baseline with equivalent seed, hardware, runtime backend and instrumentation. Check exact match and DM outcomes and save/reload.
+
+## Second follow-up — matchmaking and allocation hot paths
+
+- FACEIT: defer the read-only deterministic NPC friend-group builder until a real party roll cannot be satisfied by an existing LFG group. Preserve the initial candidate sequence before pool mutation, both random draws, group choice order and eligibility. Skip only group searches that cannot fit even a two-person group. LFG builds its roster lookup only when a queued pair exists; empty group sets do not build a pool lookup.
+- Rating V2: accumulate the same seven float contributions in the same order without an intermediate typed Array on each scoreboard update. Public component breakdown remains unchanged.
+- CYBERSHOKE: allocate map, weapon and lifetime counter defaults only for first entries, preserving the existing values, totals and update order.
+- The experimental native DM implementation from the parallel native-core work remains opt-in. No default feature-flag changes, no model changes. No tests, builds or benchmarks executed for this follow-up. Pending exact seeded outcome and timing comparison against build 1058.

@@ -1348,11 +1348,13 @@ static func _record_npc_combat(s: Dictionary,p: Dictionary,count: Array,minutes:
 	var id := str(p["id"])
 	if id=="you" or minutes<=0: return
 	var totals: Dictionary = s["npc_totals"]
-	var total: Dictionary = totals.get(id,{"since":day,"minutes":0,"k":0,"d":0,"hs":0,"weapons":{}})
+	var total: Dictionary = totals[id] if totals.has(id) else {"since":day,"minutes":0,"k":0,"d":0,"hs":0,"weapons":{}}
 	var weapon := str(p["weapon"])
-	var weapon_totals: Dictionary = total["weapons"].get(weapon,{"minutes":0,"k":0,"d":0,"hs":0})
+	var weapons: Dictionary = total["weapons"]
+	var weapon_totals: Dictionary = weapons[weapon] if weapons.has(weapon) else {"minutes":0,"k":0,"d":0,"hs":0}
+	var counter_keys := ["k","d","hs"]
 	for i in range(3):
-		var key := str(["k","d","hs"][i])
+		var key: String = counter_keys[i]
 		total[key] = int(total[key])+int(count[i])
 		weapon_totals[key] = int(weapon_totals[key])+int(count[i])
 	total["minutes"] = int(total["minutes"])+minutes

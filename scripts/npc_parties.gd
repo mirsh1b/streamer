@@ -260,6 +260,8 @@ static func ids(group: Array) -> Array:
 	return group.map(func(p: Dictionary) -> String: return str(p["id"]))
 
 static func take(groups: Array,pool: Array,slots: int,rng: RandomNumberGenerator) -> Array:
+	# No possible selection, and therefore no RNG draw or roster indexing.
+	if groups.is_empty() or slots<0: return []
 	var eligible: Array = []
 	var present := {}
 	for p in pool:

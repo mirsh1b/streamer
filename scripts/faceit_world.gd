@@ -638,15 +638,27 @@ static func assemble_ranked(career: Dictionary, fixed: Array, pool: Array, picke
 	# their existing selection logic. Never silently fill with half a duo.
 	var locked:=LFG.locked(career) if queued_only else {}
 	var registered:=LFG.ready_groups(career,pool) if queued_only else []
-	var groups := NPCParties.form(candidates.filter(func(p): return not locked.has(Accounts.owner_id(str(p["id"])))),day,minute,career)
+	# Freeze the same candidate sequence before take() mutates pool.
+	# form() is a read-only deterministic proposal builder; only evaluate it
+	# if a party roll actually needs a non-LFG group. No RNG draw is moved.
+	var group_candidates := candidates.filter(func(p): return not locked.has(Accounts.owner_id(str(p["id"]))))
+	var groups: Array = []
+	var groups_prepared := false
 	var enemy_group: Array = []
 	var ally_group: Array = []
 	if rng.randf() < 0.75:
-		enemy_group = NPCParties.take(registered,pool,mini(5,10-fixed.size()-picked.size()),rng)
-		if enemy_group.is_empty(): enemy_group=NPCParties.take(groups,pool,mini(5,10-fixed.size()-picked.size()),rng)
+		var slots := mini(5,10-fixed.size()-picked.size())
+		enemy_group = NPCParties.take(registered,pool,slots,rng)
+		if enemy_group.is_empty() and slots>=2:
+			groups=NPCParties.form(group_candidates,day,minute,career)
+			groups_prepared=true
+			enemy_group=NPCParties.take(groups,pool,slots,rng)
 	if rng.randf() < 0.65:
-		ally_group = NPCParties.take(registered,pool,mini(5-fixed.size(),10-fixed.size()-picked.size()-enemy_group.size()),rng)
-		if ally_group.is_empty(): ally_group=NPCParties.take(groups,pool,mini(5-fixed.size(),10-fixed.size()-picked.size()-enemy_group.size()),rng)
+		var slots := mini(5-fixed.size(),10-fixed.size()-picked.size()-enemy_group.size())
+		ally_group = NPCParties.take(registered,pool,slots,rng)
+		if ally_group.is_empty() and slots>=2:
+			if not groups_prepared: groups=NPCParties.form(group_candidates,day,minute,career)
+			ally_group=NPCParties.take(groups,pool,slots,rng)
 	pool=pool.filter(func(p): return not locked.has(Accounts.owner_id(str(p["id"]))))
 	if pool.size()+picked.size()+ally_group.size()+enemy_group.size()<10-fixed.size(): return {}
 	var party_groups: Array = []

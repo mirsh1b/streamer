@@ -181,12 +181,18 @@ static func members(c: Dictionary,id: String) -> Array:
 # A missing member or selected alias never becomes an independent pick.
 static func ready_groups(c: Dictionary,pool: Array) -> Array:
 	var by_id: Dictionary={}
-	for p in pool: by_id[str(p["id"])]=p
+	var indexed := false
 	var out: Array=[]
 	for row in c.get("underground_lfg",{}).get("groups",{}).values():
 		if str(row.get("phase",""))!="QUEUED": continue
 		var ids: Array=row["members"]
-		if ids.size()==2 and ids.all(func(id): return by_id.has(id)):
+		if ids.size()!=2: continue
+		# Most pools have no complete LFG reservation. Index only on demand,
+		# preserving the original last-row rule and group iteration order.
+		if not indexed:
+			for p in pool: by_id[str(p["id"])]=p
+			indexed=true
+		if ids.all(func(id): return by_id.has(id)):
 			out.append([by_id[ids[0]],by_id[ids[1]]])
 	return out
 

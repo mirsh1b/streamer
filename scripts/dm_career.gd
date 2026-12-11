@@ -54,7 +54,9 @@ static func record(s: Dictionary,p: Dictionary,map_name: String,day: int,minutes
 	add(profile["total"],count,minutes)
 	for pair in [["maps",map_name],["weapons",str(p["weapon"])]]:
 		var group: Dictionary=profile[pair[0]]
-		var value: Array=group.get(pair[1],blank())
+		# get() evaluates its default even for existing entries. Allocate
+		# a new aggregate only on the first visit to this map/weapon.
+		var value: Array=group[pair[1]] if group.has(pair[1]) else blank()
 		add(value,count,minutes)
 		group[pair[1]]=value
 	# Existing live NPC rows have joined_at; unknown legacy visits are not guessed.

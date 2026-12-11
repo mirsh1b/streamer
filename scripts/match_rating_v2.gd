@@ -76,8 +76,26 @@ static func components(row: Dictionary, rounds: int) -> Array[float]:
 	return [0.25*kpr/0.68,0.20*adr/68.0,0.15*clampf(1.0-dpr,0.0,1.0)/0.32,0.10*kast/0.63,0.15*impact/0.71,0.10*team/0.23,0.20*objective/(objective+0.12)]
 
 static func calculate(row: Dictionary, rounds: int) -> float:
+	if rounds<=0: return 0.0
+	# Same component formulas and left-to-right accumulation as components().
+	# The scoreboard uses this hot path ten times per round; do not allocate
+	# a seven-element typed array when no component breakdown is requested.
+	var n:=float(rounds)
+	var kpr:=float(row.get("kills",0))/n
+	var dpr:=float(row.get("deaths",0))/n
+	var adr:=float(row.get("damage",0))/n
+	var kast:=clampf(float(row.get("kas",0))/n,0.0,1.0)
+	var impact:=float(row.get("impact_points",0.0))/n
+	var team:=float(row.get("team_points",0.0))/n
+	var objective:=maxf(0.0,float(row.get("objective_points",0.0))/n)
 	var total:=0.0
-	for part in components(row,rounds): total+=part
+	total+=0.25*kpr/0.68
+	total+=0.20*adr/68.0
+	total+=0.15*clampf(1.0-dpr,0.0,1.0)/0.32
+	total+=0.10*kast/0.63
+	total+=0.15*impact/0.71
+	total+=0.10*team/0.23
+	total+=0.20*objective/(objective+0.12)
 	return snappedf(maxf(0.0,total),0.01)
 
 # Invalid or future metadata is not evidence that a map used either formula.
