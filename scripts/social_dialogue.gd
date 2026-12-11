@@ -51,7 +51,8 @@ static func new_friend_link(c: Dictionary,s: Dictionary,id: String,source: Strin
 	var shared: Dictionary = raw_shared if raw_shared is Dictionary else {}
 	var record: Variant = shared.get(id,{})
 	var matches := int(record.get("played",0)) if record is Dictionary else 0
-	return {"day":day,"source":source,"matches_at_start":matches,"contact_days":0,"last_positive_day":-1,"earned_level":1,"team_spells":[],"milestones":[{"key":"FRIEND_ADDED","day":day,"source":source}]}
+	var event_key := "FRIENDSHIP_IMPORTED" if source == "LEGACY_TEAMMATE" else "FRIEND_ADDED"
+	return {"day":day,"source":source,"matches_at_start":matches,"contact_days":0,"last_positive_day":-1,"earned_level":1,"team_spells":[],"milestones":[{"key":event_key,"day":day,"source":source}]}
 
 static func record_friendship_event(s: Dictionary,id: String,key: String,day: int,details: Dictionary = {}) -> void:
 	var raw_links: Variant = s.get("friend_links",{})
@@ -123,7 +124,11 @@ static func friendship_timeline(s: Dictionary,id: String) -> Array:
 	var raw_link: Variant = links.get(id,{})
 	var link: Dictionary = raw_link if raw_link is Dictionary else {}
 	var raw: Variant = link.get("milestones",[])
-	return raw.duplicate(true) if raw is Array else []
+	if raw is Array and not raw.is_empty():
+		return raw.duplicate(true)
+	if not link.is_empty():
+		return [{"key":"FRIENDSHIP_IMPORTED","day":int(link.get("day",0)),"source":str(link.get("source","LEGACY"))}]
+	return []
 
 static func friendship(c: Dictionary,s: Dictionary,id: String) -> Dictionary:
 	if not id in s.get("friends",[]) or id in s.get("blocked",[]):
