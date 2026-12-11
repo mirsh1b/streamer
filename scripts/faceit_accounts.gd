@@ -610,19 +610,30 @@ static func aliases_by_owner(c: Dictionary) -> Dictionary:
 		out[id].append(a)
 	return out
 
-static func background_profile(c: Dictionary, p: Dictionary, day: int, by_owner: Dictionary) -> Dictionary:
-	var contract: Dictionary=c.get("darknet_service",{}).get("npc_active",{}).get(str(p["id"]),{})
-	if not contract.is_empty():
+static func background_profile(c: Dictionary, p: Dictionary, day: int, by_owner: Dictionary, minute: int=-1) -> Dictionary:
+	var services: Dictionary=c.get("darknet_service",{})
+	var id:=str(p["id"])
+	var contract: Dictionary=services.get("npc_active",{}).get(id,{})
+	var helper_lead:=str(services.get("npc_helpers",{}).get(id,""))
+	# Time-resolved searches use the paid shift, not the mere existence of
+	# a contract. Abstract daily background batches keep their current rules.
+	# Outside a shift, the ordinary primary/alternate account remains usable.
+	var paid_work:=minute<0
+	if minute>=0 and (not contract.is_empty() or not helper_lead.is_empty()):
+		var work=load("res://scripts/darknet_work_history.gd")
+		paid_work=bool(work.wants_work(c,id,day,minute))
+	if not contract.is_empty() and paid_work:
 		var loan := npc_profile(c,str(contract["slot"]))
 		if not loan.is_empty(): return loan
-	var services: Dictionary=c.get("darknet_service",{})
-	var helper_lead:=str(services.get("npc_helpers",{}).get(str(p["id"]),""))
-	if not helper_lead.is_empty():
+	if not helper_lead.is_empty() and paid_work:
 		var pair: Dictionary=services.get("npc_active",{}).get(helper_lead,{})
 		var slot:=str(pair.get("helper_account",p["id"]))
 		if slot!=str(p["id"]): return npc_profile(c,slot)
 		return primary_profile(p) if not bool(p.get("faceit_no_account",false)) else {}
 	var alternatives: Array = by_owner.get(p["id"], [])
+	if not contract.is_empty() or not helper_lead.is_empty():
+		# A private loan is not a discretionary alt account.
+		alternatives=alternatives.filter(func(row):return not bool(row.get("darknet_contract",false)) and not bool(row.get("locked",false)))
 	if alternatives.is_empty():
 		return primary_profile(p) if not bool(p.get("faceit_no_account",false)) else {}
 	var intent := daily_alt_intent(c,p,day,alternatives)
