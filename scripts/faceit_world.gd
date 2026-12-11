@@ -1176,8 +1176,6 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 	else:
 		results = batch.run(jobs)
 	var budget_start := Time.get_ticks_usec()
-	var round_total := 0
-	var settled_maps := 0
 	var claimed := {}
 	var follower_ranks := Followers.ranks(career)
 	for n in range(results.size()):
@@ -1195,7 +1193,6 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 		if not conflict.is_empty():
 			BackgroundIdentity.preserve(career,jobs[n],result,day,conflict)
 			continue
-		settled_maps += 1
 		var a: Array = group.slice(0, 5)
 		var b: Array = group.slice(5, 10)
 		var won := bool(result["won"])
@@ -1209,7 +1206,6 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 			Life.party_match(career,{"ours":a,"theirs":b,"party_groups":group_parties[n]},won,rng,persons,day)
 		var report_rows := {}
 		var rounds := int(result["round_count"])
-		round_total += rounds
 		var match_id := MatchArchive.record(career,result,day)
 		var news_card := NewsSnapshot.match_card(result) if day>0 and result["scoreboard"].any(func(p): return int(p.get("kills",0))>=35) else {}
 		for row in result["scoreboard"]:
@@ -1258,15 +1254,26 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 			# automatically just because the completion proof could not link.
 			BackgroundIdentity.preserve(career,jobs[n],result,day,"RECEIPT_WRITE_FAILED")
 			push_error("Background match settled but receipt could not link: "+match_id)
+		# Publish aggregate credit in the same synchronous slice as the match
+		# effects and receipt. A checkpoint between slices must not lose totals.
+		var checkpoint: Dictionary = career.get("background_simulation", {})
+		checkpoint["maps"] = int(checkpoint.get("maps",0))+1
+		checkpoint["rounds"] = int(checkpoint.get("rounds",0))+rounds
+		if int(checkpoint.get("last_day",-1))!=day:
+			checkpoint["last_maps"]=0
+			checkpoint["last_rounds"]=0
+		checkpoint["last_day"]=day
+		checkpoint["last_maps"]=int(checkpoint.get("last_maps",0))+1
+		checkpoint["last_rounds"]=int(checkpoint.get("last_rounds",0))+rounds
+		career["background_simulation"]=checkpoint
 		if tree!=null and Time.get_ticks_usec()-budget_start>=4000:
 			await tree.process_frame
 			budget_start = Time.get_ticks_usec()
 	var totals: Dictionary = career.get("background_simulation", {})
-	totals["maps"] = int(totals.get("maps", 0)) + settled_maps
-	totals["rounds"] = int(totals.get("rounds", 0)) + round_total
-	totals["last_day"] = day
-	totals["last_maps"] = settled_maps
-	totals["last_rounds"] = round_total
+	if int(totals.get("last_day",-1))!=day:
+		totals["last_day"]=day
+		totals["last_maps"]=0
+		totals["last_rounds"]=0
 	if results.size()==jobs.size(): totals["identity_completed_day"]=day
 	career["background_simulation"] = totals
 	if day%30==0: Chemistry.prune(career,day)
