@@ -1142,6 +1142,9 @@ func _build_overview() -> void:
 
 
 func _build_faceit() -> void:
+	if has_meta("faceit_archive_view") and not match_busy and not activity_busy and not role_selecting:
+		load("res://scripts/profile_match_details_ui.gd").build_archive(self,page_container)
+		return
 	if role_selecting:
 		_section_bar("NEGOTIATION",[["ROLES","Роли и позиции","Roles & positions"],["TEAMS","Составы","Teams"]],"ROLES")
 		var roles_section := _section_content("ROLES")
@@ -5634,6 +5637,7 @@ func _set_faceit_tab(tab: String) -> void:
 		return
 	if (faceit_login_required or not FaceitAccounts.signed_in(career)) and tab!="ACCOUNTS":
 		return
+	if has_meta("faceit_archive_view"): remove_meta("faceit_archive_view")
 	# A completed match is not a navigation lock. Live rooms are still guarded.
 	room_open=false
 	faceit_tab = tab
