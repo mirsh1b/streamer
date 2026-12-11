@@ -1474,19 +1474,31 @@ static func _background_day_impl(career: Dictionary, excluded: Array, day: int, 
 		for member in party:
 			players.erase(member)
 			duo_loans.erase(member)
-		if not paid_pair.is_empty():
-			var center:=float(paid_pair[0]["elo"])
-			players.sort_custom(func(a,b):return absf(float(a["elo"])-center)<absf(float(b["elo"])-center))
+		# Every background search has a real NPC anchor and walks the same
+		# ordered ELO-radius stages as a manual or LIVE ranked search. The
+		# candidate pool is rebuilt from the remaining eligible population,
+		# not from a fixed top-ten slice.
+		var anchor: Dictionary
+		if group.is_empty():
+			anchor = players.pop_front()
+			group.append(anchor)
+		else:
+			anchor = group[0]
+		var center := 0.0
+		for member in group: center += float(member["elo"])
+		center /= float(group.size())
+		var stage := RankedPolicy.first_viable(players,center,18,10-group.size())
+		if stage.is_empty():
+			# No complete ranked lobby exists at this time. Keep these NPCs
+			# available for later life activities instead of manufacturing a match.
+			players.push_front(anchor) if party.is_empty() else null
+			break
+		var search_pool: Array = stage["pool"].duplicate()
 		while group.size()<10:
-			group.append(players.pop_front())
-		if not paid_pair.is_empty():
-			players.sort_custom(func(a,b):return int(a["elo"])>int(b["elo"]))
-		if party.is_empty():
-			for i in range(9,0,-1):
-				var j := rng.randi_range(0,i)
-				var swap: Dictionary = group[i]
-				group[i] = group[j]
-				group[j] = swap
+			var pick_index := RankedPolicy.pick_index(search_pool,rng,Callable(),group)
+			var selected: Dictionary = search_pool.pop_at(pick_index)
+			players.erase(selected)
+			group.append(selected)
 		# Background NPC matches use the same ranked team partitioner as
 		# player searches and autonomous LIVE searches. A real social/duo party
 		# remains pinned together; solo games use the selected NPC as anchor.
@@ -1507,6 +1519,10 @@ static func _background_day_impl(career: Dictionary, excluded: Array, day: int, 
 		groups.append(group)
 		var job := Batch.job(group.slice(0, 5), group.slice(5, 10), map_name, int(rng.randi()),career)
 		job["lobby"]["party_groups"]=group_parties[-1]
+		job["lobby"]["search_center"]=center
+		job["lobby"]["search_range"]=int(stage["radius"])
+		job["lobby"]["search_hour"]=18
+		job["lobby"]["autonomous_search"]=true
 		job["lobby"]["simulation_day"]=day
 		job["lobby"]["ranked_grief_v1"]=day>0
 		job["lobby"]["grief_day"]=day
