@@ -296,7 +296,7 @@ static func _list(ui,body: VBoxContainer,report: Dictionary,id: String,section: 
 				var latest:=HUD.label(ui,timeline,"ПОСЛЕДНЯЯ ЗАПИСЬ",10,HUD.CYAN,true)
 				latest.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		item.name="ChronicleRecord"+str(i)
-		item.custom_minimum_size.y=22
+		item.custom_minimum_size.y=30 if item is Button else 22
 
 # Prehistory days can be negative, so Calendar.date_text's clamp to day 1 is unsuitable.
 static func archive_date(day: int) -> String:
