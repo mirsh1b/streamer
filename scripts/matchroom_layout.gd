@@ -181,7 +181,7 @@ static func stat(parent: Control,value: String,caption: String) -> void:
 	heading.tooltip_text=caption
 	amount.tooltip_text=value
 
-static func player(ui,parent: Control,p: Dictionary,stats: Dictionary,current: bool,open: Callable,extra: Callable=Callable(),side: int=0) -> void:
+static func player(ui,parent: Control,p: Dictionary,stats: Dictionary,current: bool,open: Callable,extra: Callable=Callable(),side: int=0,compact_archive: bool=false) -> void:
 	var box := panel(parent,Color("#142337"))
 	var frame := box.get_parent() as PanelContainer
 	var is_self: bool=str(p.get("id",""))=="you"
@@ -214,21 +214,28 @@ static func player(ui,parent: Control,p: Dictionary,stats: Dictionary,current: b
 	var elo := int(p.get("elo",-1))
 	label(row,(str(elo)+("*" if bool(p.get("elo_current",false)) else "")) if elo>=100 else "—",12,MUTED)
 	if elo>=100: row.add_child(Badge.make(elo,ui.ui_language=="ru",Badge.MIN_DISPLAY_SIZE,int(p.get("rank",0))))
+	# Archived rooms can collapse present-day form without removing it.
+	var form_parent: Control=box
+	if compact_archive:
+		form_parent=column(box)
+		form_parent.name="MatchroomCurrentForm"
+		form_parent.hide()
+		form_parent.add_theme_constant_override("separation",3)
 	var divider := HSeparator.new()
 	var rule := StyleBoxLine.new()
 	rule.color=EDGE
 	rule.thickness=1
 	divider.add_theme_constant_override("separation",1)
 	divider.add_theme_stylebox_override("separator",rule)
-	box.add_child(divider)
-	var headings := horizontal(box,5)
+	form_parent.add_child(divider)
+	var headings := horizontal(form_parent,5)
 	var overall := label(headings,loc(ui,"Всего","Overall"),11,MUTED)
 	overall.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var recent := label(headings,loc(ui,"Последние 20 (сейчас)" if current else "Последние 20", "Last 20 (current)" if current else "Last 20"),11,MUTED)
 	recent.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	recent.size_flags_stretch_ratio=3.0
 	recent.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-	var metrics := horizontal(box,5)
+	var metrics := horizontal(form_parent,5)
 	var known := int(stats.get("count",0))>0
 	stat(metrics,str(p.get("matches","—")),loc(ui,"Матчи","Matches"))
 	stat(metrics,"%.0f%%"%float(stats["winrate"]) if known and stats.has("winrate") else "—",loc(ui,"Победы","Win rate"))
