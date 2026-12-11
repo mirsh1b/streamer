@@ -159,6 +159,12 @@ static func set_player(c: Dictionary,owner: Dictionary,kind: String,target: int,
 	owner[FIELD]=next
 	return true
 
+static func _remaining_ru(n: int,forms: Array) -> String:
+	var tens := n%100
+	var digit := n%10
+	var index := 2 if tens>=11 and tens<=14 else 0 if digit==1 else 1 if digit>=2 and digit<=4 else 2
+	return "%d %s"%[n,str(forms[index])]
+
 static func bio_clause(c: Dictionary,person: Dictionary,day: int,language: String) -> String:
 	var id := str(person.get("id",""))
 	var row := npc_view(c,person,id,day)
@@ -167,11 +173,11 @@ static func bio_clause(c: Dictionary,person: Dictionary,day: int,language: Strin
 	var ru := language=="ru"
 	match str(row["kind"]):
 		"TOP1": return "Цель — первое место HLTV." if ru else "Goal: HLTV number one."
-		"TOP20": return "Цель — попасть в годовой TOP 20." if ru else "Goal: make the annual TOP 20."
-		"TITLES": return ("Цель — ещё %d турнирн. титул(а)." if ru else "Goal: %d more tournament title(s).")%remaining
-		"T1_TITLES": return ("Цель — ещё %d титул(а) Tier 1." if ru else "Goal: %d more Tier 1 title(s).")%remaining
-		"MVP": return ("Цель — ещё %d MVP." if ru else "Goal: %d more MVP award(s).")%remaining
-		"AIM_CUPS": return ("Цель — ещё %d кубок(а) AIM HUB." if ru else "Goal: %d more AIM HUB cup(s).")%remaining
-		"AIM_WINS": return ("Цель — ещё %d побед в дуэлях." if ru else "Goal: %d more duel wins.")%remaining
-		"DM_MINUTES": return ("Цель — ещё %d минут DM." if ru else "Goal: %d more DM minutes.")%remaining
+		"TOP20": return ("Цель — ещё "+_remaining_ru(remaining,["попадание","попадания","попаданий"])+" в годовой TOP 20.") if ru else ("Goal: %d more annual TOP 20 finish%s."%[remaining,"" if remaining==1 else "es"])
+		"TITLES": return ("Цель — выиграть ещё "+_remaining_ru(remaining,["турнир","турнира","турниров"])+".") if ru else ("Goal: win %d more tournament%s."%[remaining,"" if remaining==1 else "s"])
+		"T1_TITLES": return ("Цель — ещё "+_remaining_ru(remaining,["титул","титула","титулов"])+" Tier 1.") if ru else ("Goal: %d more Tier 1 title%s."%[remaining,"" if remaining==1 else "s"])
+		"MVP": return ("Цель — ещё %d MVP." if ru else "Goal: %d more MVP awards.")%remaining
+		"AIM_CUPS": return ("Цель — выиграть ещё "+_remaining_ru(remaining,["кубок","кубка","кубков"])+" AIM HUB.") if ru else ("Goal: win %d more AIM HUB cup%s."%[remaining,"" if remaining==1 else "s"])
+		"AIM_WINS": return ("Цель — ещё "+_remaining_ru(remaining,["победа","победы","побед"])+" в дуэлях.") if ru else ("Goal: %d more duel wins."%remaining)
+		"DM_MINUTES": return ("Цель — ещё "+_remaining_ru(remaining,["минута","минуты","минут"])+" DM.") if ru else ("Goal: %d more DM minutes."%remaining)
 	return ""
