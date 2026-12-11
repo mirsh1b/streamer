@@ -5928,6 +5928,9 @@ func _apply_social_filter(_value: String = "") -> void:
 
 # Cross-site shortcuts retain the exact general profile, not only its owner.
 func _remember_character_platform(site: String,id: String) -> void:
+	if active_page=="SOCIAL" and social_tab=="LINK_PROFILE" and str(get_meta("link_public_identity","you"))==id:
+		set_meta("character_platform_return_"+site,{"id":id,"link":true,"scroll":page_scroll.scroll_vertical if is_instance_valid(page_scroll) else 0})
+		return
 	if active_page!="PROFILE" or profile_id!=id: return
 	set_meta("character_platform_return_"+site,{"id":id,"workspace":faceit_workspace,"tab":profile_tab,"return":profile_return,"return_scroll":profile_return_scroll,"scroll":page_scroll.scroll_vertical if is_instance_valid(page_scroll) else 0,"faceit_view":int(get_meta("ProfileFACEITView",0)),"mode_view":int(get_meta("ProfileModes",0))})
 
@@ -5937,6 +5940,10 @@ func _return_from_character_platform(site: String,id: String) -> bool:
 	var saved: Dictionary=get_meta(key,{})
 	if saved.is_empty() or str(saved.get("id",""))!=id or FaceitWorld.profile(career,id).is_empty(): return false
 	remove_meta(key)
+	if bool(saved.get("link",false)):
+		_open_link_identity(id)
+		if is_instance_valid(page_scroll): page_scroll.set_deferred("scroll_vertical",int(saved.get("scroll",0)))
+		return active_page=="SOCIAL"
 	faceit_workspace=bool(saved.get("workspace",false)) and FaceitAccounts.signed_in(career)
 	faceit_login_required=false
 	profile_id=id
@@ -5979,6 +5986,7 @@ func _aim_open_platform_profile(id: String) -> void:
 		set_meta("aim_profile_return_scroll",page_scroll.scroll_vertical if is_instance_valid(page_scroll) else 0)
 	faceit_workspace=false
 	faceit_login_required=false
+	_remember_character_platform("AIM",id)
 	set_meta("aim_platform_profile",id)
 	set_meta("platform_transition","AIM")
 	aim_tab="PROFILES"
@@ -6317,6 +6325,7 @@ func _dm_open_platform_profile(id: String) -> void:
 		if has_meta("character_platform_return_CYBERSHOKE"): remove_meta("character_platform_return_CYBERSHOKE")
 		set_meta("dm_profile_return",dm_tab)
 		set_meta("dm_profile_return_scroll",page_scroll.scroll_vertical if is_instance_valid(page_scroll) else 0)
+	_remember_character_platform("CYBERSHOKE",id)
 	set_meta("dm_platform_profile",id)
 	set_meta("platform_transition","CYBERSHOKE")
 	_dm_tab("PROFILES")
