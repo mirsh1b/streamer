@@ -5,7 +5,9 @@ extends RefCounted
 # experience of the established real-player roster and legacy official records.
 const Nicknames = preload("res://scripts/npc_nicknames.gd")
 const KEY := "pro_game_xp"
-const BASE := 10.0
+# A player with no completed professional maps starts at exactly zero.
+const BASE := 0.0
+const LEGACY_BASE := 10.0
 const CAP := 99.0
 const TARGETS := {"T3":55.0,"T2":70.0,"T1":85.0}
 # Calibrated against equal-OVR and exceptional rookie lobbies.
@@ -17,7 +19,7 @@ static func _number(value: Variant) -> float:
 	return maxf(0.0,float(value))
 
 const Background = preload("res://scripts/pro_game_background.gd")
-const DISTRIBUTION_VERSION := 2
+const DISTRIBUTION_VERSION := 3
 
 static func _xp_for_level(value: float) -> float:
 	return -95.0*log(maxf(0.00001,1.0-(clampf(value,BASE,98.9)-BASE)/(CAP-BASE)))
@@ -39,6 +41,18 @@ static func ensure(profile: Dictionary, data: Dictionary, identity: String = "")
 	# Alias views share their owner's development, not an independent skill.
 	if bool(profile.get("is_alias",false)): return
 	var id := identity if not identity.is_empty() else str(profile.get("id","you"))
+	# Version 2 stored XP against a 10-point starting floor. Human XP is already
+	# earned map exposure, so keep it and let the new zero-based scale display it.
+	# NPC reference levels are authored history; convert their XP so their
+	# established starting level does not suddenly drop after this migration.
+	if valid and int(data.get("pro_distribution_version",0))==2:
+		var migrated_xp:=_number(existing)
+		if id!="you" and not bool(data.get("is_player",false)):
+			var legacy_level:=LEGACY_BASE+(CAP-LEGACY_BASE)*(1.0-exp(-migrated_xp/95.0))
+			migrated_xp=_xp_for_level(legacy_level)
+		data[KEY]=clampf(migrated_xp,0.0,1200.0)
+		data["pro_distribution_version"]=DISTRIBUTION_VERSION
+		return
 	var xp := 0.0
 	if id=="you" or bool(data.get("is_player",false)):
 		if valid:
@@ -81,6 +95,7 @@ static func record(data: Dictionary, tier: String, rounds: int) -> void:
 	data[KEY]=minf(1200.0,_number(data.get(KEY,0))+float(EXPERIENCE[tier])*exposure)
 
 static func label(value: float, ru: bool) -> String:
+	if value<=0.05: return "Без официальных про-карт" if ru else "No official pro maps"
 	if value<30.0: return "Новичок на сцене" if ru else "Scene rookie"
 	if value<55.0: return "Адаптируется" if ru else "Adapting"
 	if value<75.0: return "Освоился" if ru else "Established"
