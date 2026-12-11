@@ -51,7 +51,7 @@ static func new_friend_link(c: Dictionary,s: Dictionary,id: String,source: Strin
 	var shared: Dictionary = raw_shared if raw_shared is Dictionary else {}
 	var record: Variant = shared.get(id,{})
 	var matches := int(record.get("played",0)) if record is Dictionary else 0
-	var event_key := "FRIENDSHIP_IMPORTED" if source == "LEGACY_TEAMMATE" else "FRIEND_ADDED"
+	var event_key := "FRIENDSHIP_IMPORTED" if source in ["LEGACY_TEAMMATE","LEGACY_FRIEND"] else "FRIEND_ADDED"
 	return {"day":day,"source":source,"matches_at_start":matches,"contact_days":0,"last_positive_day":-1,"earned_level":1,"team_spells":[],"milestones":[{"key":event_key,"day":day,"source":source}]}
 
 static func record_friendship_event(s: Dictionary,id: String,key: String,day: int,details: Dictionary = {}) -> void:
@@ -85,9 +85,12 @@ static func sync_team_status(c: Dictionary,s: Dictionary,id: String,is_current: 
 	var link: Dictionary = raw_link if raw_link is Dictionary else {}
 	var raw_team_friends: Variant = s.get("team_friends",[])
 	var existing_team_snapshot := raw_team_friends is Array and id in raw_team_friends
+	var raw_friends: Variant = s.get("friends",[])
+	var existing_friend_snapshot := raw_friends is Array and id in raw_friends
 	var created_link := link.is_empty()
 	if created_link:
-		link = new_friend_link(c,s,id,"LEGACY_TEAMMATE" if existing_team_snapshot else "TEAMMATE")
+		var source := "LEGACY_TEAMMATE" if existing_team_snapshot else ("LEGACY_FRIEND" if existing_friend_snapshot else "TEAMMATE")
+		link = new_friend_link(c,s,id,source)
 	var raw_spells: Variant = link.get("team_spells",[])
 	var spells: Array = raw_spells.duplicate(true) if raw_spells is Array else []
 	var day := int(c.get("day",1))
