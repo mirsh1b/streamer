@@ -1125,7 +1125,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	var actions: Container = VBoxContainer.new() if link else HFlowContainer.new()
 	details.add_child(actions)
 	var joined: bool = ui.party_ids.has(id)
-	var invite: Button = _link_button(ui,ui._t("REMOVE FROM PARTY" if joined else "INVITE TO PARTY"),Callable(ui,"_toggle_party").bind(not joined,id),true,Color("#a890ff")) if link else ui._button("REMOVE FROM PARTY" if joined else "INVITE TO PARTY", Callable(ui,"_toggle_party").bind(not joined,id),not joined)
+	var invite: Button = _link_button(ui,ui._t("УДАЛИТЬ ИЗ ПАТИ" if joined else "ПРИГЛАСИТЬ В ПАТИ"),Callable(ui,"_toggle_party").bind(not joined,id),true,Color("#a890ff")) if link else ui._button("УДАЛИТЬ ИЗ ПАТИ" if joined else "ПРИГЛАСИТЬ В ПАТИ", Callable(ui,"_toggle_party").bind(not joined,id),not joined)
 	invite.name = "SocialPartyAction"
 	var reason := Rules.party_invite_reason(ui.career,id)
 	invite.disabled = busy or (not joined and (status not in ["ONLINE","QUEUED FOR FACEIT"] or ui.party_ids.size() >= World.PARTY_LIMIT or not reason.is_empty()))
@@ -1143,7 +1143,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	profile_action.name="SocialOpenNativeProfile"
 	profile_action.disabled=busy
 	actions.add_child(profile_action)
-	var join_party: Button = _link_button(ui,ui._t("ASK TO JOIN PARTY"),Callable(ui,"_request_join_npc_party").bind(id),false,Color("#56dce2")) if link else ui._button("ASK TO JOIN PARTY",Callable(ui,"_request_join_npc_party").bind(id),false)
+	var join_party: Button = _link_button(ui,ui._t("ПОПРОСИТЬСЯ В ПАТИ"),Callable(ui,"_request_join_npc_party").bind(id),false,Color("#56dce2")) if link else ui._button("ПОПРОСИТЬСЯ В ПАТИ",Callable(ui,"_request_join_npc_party").bind(id),false)
 	join_party.name = "AskJoinNpcParty"
 	join_party.disabled = busy or not ui.party_ids.is_empty() or status not in ["ONLINE","QUEUED FOR FACEIT"]
 	RuntimeUI.set_button_hint(join_party,ui._t("Finish the current activity first.") if busy else ui._t("LEAVE YOUR PARTY FIRST") if not ui.party_ids.is_empty() else ui._t("PLAYER UNAVAILABLE"))
@@ -1437,7 +1437,7 @@ static func _open_request_count(state: Dictionary) -> int:
 
 static func _social_requests(ui,state: Dictionary,direction: String, parent: Control = null) -> void:
 	if parent==null: parent=ui.page_container
-	var requests: VBoxContainer = ui._card(parent,"INCOMING REQUESTS" if direction=="IN" else "OUTGOING REQUESTS","",0)
+	var requests: VBoxContainer = ui._card(parent,"ВХОДЯЩИЕ ЗАПРОСЫ" if direction=="IN" else "ИСХОДЯЩИЕ ЗАПРОСЫ","",0)
 	requests.name = "SocialIncomingRequests" if direction=="IN" else "SocialOutgoingRequests"
 	var rows := Rules.request_rows(state,direction)
 	if direction=="OUT":
@@ -1530,7 +1530,7 @@ static func _social_filters(ui, state: Dictionary, parent: Control = null) -> vo
 			var p := World.profile(ui.career, str(id))
 			if p.is_empty():
 				continue
-			var button: Button = ui._button("%s · %s" % [p["name"], "UNMUTE" if kind == "muted" else "UNBLOCK"], Callable(ui, "_set_npc_restriction").bind(str(id), kind, false), false)
+			var button: Button = ui._button("%s · %s" % [p["name"], "СНЯТЬ МУТ" if kind == "muted" else "РАЗБЛОКИРОВАТЬ"], Callable(ui, "_set_npc_restriction").bind(str(id), kind, false), false)
 			button.disabled = ui.match_busy or ui.activity_busy
 			restrictions.add_child(button)
 
@@ -2005,7 +2005,7 @@ static func profile(ui) -> void:
 	follower_row.add_child(friend_list)
 	if id!="you" and Accounts.signed_in(ui.career):
 		var following := Rules.Followers.follows(ui.career,follower_id,Rules.Followers.key(ui.career,"you"))
-		var follow: Button = ui._button("UNFOLLOW" if following else "FOLLOW",Callable(ui,"_set_follow").bind(id,not following),not following)
+		var follow: Button = ui._button("ОТПИСАТЬСЯ" if following else "ПОДПИСАТЬСЯ",Callable(ui,"_set_follow").bind(id,not following),not following)
 		follow.name = "ProfileFollowButton"
 		follow.disabled = ui.match_busy or ui.activity_busy
 		follower_row.add_child(follow)
@@ -2250,7 +2250,7 @@ static func profile(ui) -> void:
 						activity_card.add_child(line)
 				else:
 					activity_card.add_child(ui._label("%s %02d:%02d–%02d:%02d" % [ui._t("QUEUE WINDOW"),floori(float(window.x)/60.0),window.x%60,floori(float(window.y)/60.0),window.y%60],12,MUTED,false))
-			var follow: Button = ui._button("UNFOLLOW LIVE" if ui.live_world.is_following(ui.career,id) else "FOLLOW LIVE",Callable(ui,"_toggle_live_follow").bind(id),false)
+			var follow: Button = ui._button("НЕ СЛЕДИТЬ" if ui.live_world.is_following(ui.career,id) else "СЛЕДИТЬ",Callable(ui,"_toggle_live_follow").bind(id),false)
 			follow.disabled = ui.match_busy or ui.activity_busy
 			activity_card.add_child(follow)
 	# Public statistics may indicate an anomaly, not hidden purchase truth.
@@ -2271,10 +2271,10 @@ static func profile(ui) -> void:
 				right.add_child(cards)
 				ui._add_stat_card(cards,"ELO",str(int(p["elo"])),Rules.label(int(p["elo"])))
 				ui._add_stat_card(cards,"ELO ЗА СЕЗОН","%+d" % Rules.season_gain(ui.career,p),"Изменение рейтинга в текущем сезоне")
-				ui._add_stat_card(cards,"MATCHES",str(int(p["matches"])),"Всего за карьеру")
-				ui._add_stat_card(cards,"WIN RATE","%.1f%%" % float(recent["winrate"]) if int(recent["count"])>0 else "—","Last 20")
-				ui._add_stat_card(cards,"HEADSHOTS","%.0f%%" % float(recent["hs"]) if int(recent["count"])>0 else "—","Last 20")
-				ui._add_stat_card(cards,"AVERAGE KILLS","%.1f" % float(recent["avg_kills"]) if int(recent["count"])>0 else "—","Last 20")
+				ui._add_stat_card(cards,"МАТЧИ",str(int(p["matches"])),"Всего за карьеру")
+				ui._add_stat_card(cards,"ДОЛЯ ПОБЕД","%.1f%%" % float(recent["winrate"]) if int(recent["count"])>0 else "—","Последние 20")
+				ui._add_stat_card(cards,"ПОПАДАНИЯ В ГОЛОВУ","%.0f%%" % float(recent["hs"]) if int(recent["count"])>0 else "—","Последние 20")
+				ui._add_stat_card(cards,"СРЕДНЕЕ УБИЙСТВ","%.1f" % float(recent["avg_kills"]) if int(recent["count"])>0 else "—","Последние 20")
 			if not hud_overview:
 				ProfileLayout.history(ui,analysis,p)
 			_profile_matches(ui,analysis,p,unified_faceit)
@@ -2398,7 +2398,7 @@ static func _profile_social(ui, parent: Control, p: Dictionary, id: String) -> v
 			for member in members:
 				names.append(str(World.profile(ui.career,str(member)).get("name",member)))
 			info.add_child(ui._label(ui._t("NPC PARTY")+": "+" + ".join(names),12,GREEN,true))
-		var join: Button = ui._button("ASK TO JOIN PARTY",Callable(ui,"_request_join_npc_party").bind(id),false)
+		var join: Button = ui._button("ПОПРОСИТЬСЯ В ПАТИ",Callable(ui,"_request_join_npc_party").bind(id),false)
 		join.disabled = ui.match_busy or ui.activity_busy or not ui.party_ids.is_empty() or members.is_empty()
 		info.add_child(join)
 		if not ui.social_notice.is_empty():
@@ -2412,7 +2412,7 @@ static func _profile_social(ui, parent: Control, p: Dictionary, id: String) -> v
 		if friend:
 			info.add_child(ui._button("НАПИСАТЬ", Callable(ui, "_open_social_contact").bind(id), true))
 			var joined: bool = id in ui.party_ids
-			var invite: Button = ui._button("REMOVE FROM PARTY" if joined else "INVITE TO PARTY",Callable(ui,"_toggle_party").bind(not joined,id),not joined)
+			var invite: Button = ui._button("УДАЛИТЬ ИЗ ПАТИ" if joined else "ПРИГЛАСИТЬ В ПАТИ",Callable(ui,"_toggle_party").bind(not joined,id),not joined)
 			var reason := Rules.party_invite_reason(ui.career,id)
 			invite.disabled = ui.match_busy or ui.activity_busy or (not joined and (not reason.is_empty() or ui.party_ids.size()>=World.PARTY_LIMIT))
 			invite.tooltip_text = ui._t(reason) if not reason.is_empty() else invite.text
@@ -2421,7 +2421,7 @@ static func _profile_social(ui, parent: Control, p: Dictionary, id: String) -> v
 		info.add_child(ui._label(ui._t("TEAMMATE REPUTATION: %d / 100") % Rules.reputation(ui.career, id), 13, GREEN, true))
 		for kind in ["muted", "blocked"]:
 			var enabled: bool = id in Rules.social(ui.career)[kind]
-			var restriction: Button = ui._button(("UNMUTE" if enabled else "MUTE") if kind == "muted" else ("UNBLOCK" if enabled else "BLOCK"), Callable(ui, "_set_npc_restriction").bind(id, kind, not enabled), false)
+			var restriction: Button = ui._button(("СНЯТЬ МУТ" if enabled else "ЗАМЬЮТИТЬ") if kind == "muted" else ("РАЗБЛОКИРОВАТЬ" if enabled else "ЗАБЛОКИРОВАТЬ"), Callable(ui, "_set_npc_restriction").bind(id, kind, not enabled), false)
 			restriction.disabled = ui.activity_busy or (ui.match_busy and kind == "blocked")
 			info.add_child(restriction)
 		var shared: Dictionary = Rules.social(ui.career)["shared_matches"].get(id, {})
@@ -2433,7 +2433,7 @@ static func _profile_social(ui, parent: Control, p: Dictionary, id: String) -> v
 		var feedback := HFlowContainer.new()
 		shared_card.add_child(feedback)
 		for positive in [true, false]:
-			var vote: Button = ui._button("COMMEND TEAMWORK" if positive else "POOR TEAMWORK", Callable(ui, "_rate_teammate").bind(id, positive), positive)
+			var vote: Button = ui._button("ПОХВАЛИТЬ КОМАНДНУЮ ИГРУ" if positive else "ОТРИЦАТЕЛЬНО ОЦЕНИТЬ КОМАНДНУЮ ИГРУ", Callable(ui, "_rate_teammate").bind(id, positive), positive)
 			vote.disabled = ui.match_busy or ui.activity_busy or not Rules.can_rate(ui.career, id)
 			feedback.add_child(vote)
 		var entries: Array = shared.get("recent", []).duplicate()
@@ -2791,7 +2791,7 @@ static func role_card(ui, parent: Control, p: Dictionary, editable: bool, compac
 			var actions: Container = HBoxContainer.new() if compact else HFlowContainer.new()
 			group.add_child(actions)
 			if compact: actions.custom_minimum_size.x = 205
-			var choose: Button = ui._button("PREFERRED" if p["preferred_role"]==role else "SET ROLE",Callable(ui,"_set_preferred_role").bind(role),p["preferred_role"]==role)
+			var choose: Button = ui._button("ВЫБРАНО" if p["preferred_role"]==role else "ВЫБРАТЬ РОЛЬ",Callable(ui,"_set_preferred_role").bind(role),p["preferred_role"]==role)
 			choose.disabled = ui.match_busy or ui.activity_busy or ui.planner_running or p["preferred_role"]==role
 			RuntimeUI.set_button_hint(choose,ui._t("This role is already preferred.") if p["preferred_role"]==role else ui._t("Finish the current activity first."))
 			actions.add_child(choose)
