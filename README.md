@@ -19,7 +19,7 @@ A hardcore, grounded career simulation: difficulty must come from competition, s
 
 ## Run
 
-Open this folder in **Godot 4.7.2 Stable** and press F5 to launch the main menu.
+Open this folder in **Godot 4.8 Stable** and press F5 to launch the main menu.
 
 ## Automated simulation test
 
@@ -229,7 +229,7 @@ Ten original electronic instrumental loops (16 bars, 22–35 seconds each, stere
 
 ## Безопасный запуск и диагностика
 
-На Windows запустите `Start-Verified.cmd -Godot "C:\\path\\Godot_v4.7.2-stable_win64_console.exe"` (или задайте переменную `GODOT_EXE`). Для расширенной проверки добавьте `-Deep`. Скрипт проверяет импорт, компиляцию игровых скриптов, независимость SaveManager, восстановление трёх тестовых слотов и главное меню; если проверка не проходит, игру не запускает. Отчёты находятся в `test-output/`. Обычный F5 остаётся доступен, а при запуске карьеры действует встроенная проверка зависимостей.
+На Windows запустите `Start-Verified.cmd -Godot "C:\\path\\Godot_v4.8-stable_win64_console.exe"` (или задайте переменную `GODOT_EXE`). Для расширенной проверки добавьте `-Deep`. Скрипт проверяет импорт, компиляцию игровых скриптов, независимость SaveManager, восстановление трёх тестовых слотов и главное меню; если проверка не проходит, игру не запускает. Отчёты находятся в `test-output/`. Обычный F5 остаётся доступен, а при запуске карьеры действует встроенная проверка зависимостей.
 
 В игре StartupHealth ведёт отдельный журнал `user://logs/startup-health.txt`; на Windows это `%APPDATA%\\Godot\\app_userdata\\NEXT ROUND\\logs\\startup-health.txt`. При повреждении основного файла SaveManager пытается восстановить проверенную `.tmp` или `.bak` и сохраняет исходник в `.corrupt.*`, а копию источника в `.recovered.*`. Если валидной копии нет, слот не перезаписывается автоматически. Ошибки исходного кода требуют исправления разработчиком; система не пытается переписывать GDScript на машине игрока.
 
