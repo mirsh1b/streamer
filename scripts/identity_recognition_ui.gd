@@ -1,5 +1,6 @@
 extends RefCounted
 const Encounters=preload("res://scripts/identity_encounters.gd")
+const Memory=preload("res://scripts/identity_encounter_memory.gd")
 const INK:=Color("#ededed")
 const MUTED:=Color("#adadad")
 const ACCENT:=Color("#ff8c56")
@@ -36,27 +37,32 @@ static func build(ui,parent: Control,profile: Dictionary,id: String) -> void:
 	var ru: bool=ui.ui_language=="ru"
 	var card: VBoxContainer=ui._card(parent,"УЗНАВАНИЕ ИГРОКОВ" if ru else "PLAYER RECOGNITION","ЛИЧНЫЕ НАБЛЮДЕНИЯ" if ru else "PERSONAL OBSERVATIONS",0)
 	card.name="FaceitRecognitionPanel"
-	_text(ui,card,"Сравнение аккаунтов по твоим последним матчам. Совпадения не доказывают общую личность." if ru else "Compare accounts from your recent matches. Similarities do not establish a shared identity.",12,MUTED)
+	_text(ui,card,"Сравнение по личным встречам на разных аккаунтах. Совпадения не доказывают общую личность." if ru else "Compare personal encounters across accounts. Similarities do not establish a shared identity.",12,MUTED)
 	if profile.is_empty() or id.is_empty() or id=="you": return
 	var raw_uid: Variant=profile.get("account_uid",id) if id.begins_with("npc_alt_") else profile.get("faceit_account_uid","faceit_primary_"+id)
 	if not raw_uid is String or raw_uid.is_empty(): return
 	var target: String=raw_uid
 	var raw_history: Variant=ui.career.get("faceit_history",[])
-	var history: Array=raw_history.slice(-20) if raw_history is Array else []
 	var day: int=int(ui.career.get("day",1))
+	var history:=Memory.history(ui.career,"you",raw_history if raw_history is Array else [],day)
 	var views:=Encounters.recent(ui.career,"you",history,day)
 	var candidates: Dictionary={}
-	var target_seen:=false
+	var target_count:=0
+	var last_day:=0
 	for view in views:
 		var accounts: Dictionary=view["accounts"]
-		if accounts.has(target): target_seen=true
+		if accounts.has(target):
+			target_count+=1
+			last_day=maxi(last_day,int(view["day"]))
 		for uid in accounts:
 			if uid==target: continue
 			var old: Dictionary=candidates.get(uid,{})
 			if old.is_empty() or int(view["day"])>int(old["day"]) or (int(view["day"])==int(old["day"]) and int(view["event"])>int(old["event"])):
 				candidates[uid]={"uid":uid,"name":accounts[uid]["name"],"day":view["day"],"event":view["event"]}
-	_text(ui,card,("Проверенных матчей: %d / %d" if ru else "Verified matches: %d / %d")%[views.size(),history.size()],11,MUTED)
-	if not target_seen or candidates.is_empty():
+	_text(ui,card,("Личных матчей в памяти: %d" if ru else "Personal matches remembered: %d")%views.size(),11,MUTED)
+	if target_count>0:
+		_text(ui,card,("Встречались: %d · Последняя встреча: день %d" if ru else "Encounters: %d · Last seen: day %d")%[target_count,last_day],13,INK,true)
+	if target_count==0 or candidates.is_empty():
 		_text(ui,card,"Недостаточно сохранённых личных встреч для сравнения." if ru else "Not enough recorded personal encounters to compare.",14,ACCENT,true)
 		return
 	var options: Array=candidates.values()
