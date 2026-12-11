@@ -376,6 +376,11 @@ static func _scrim_round_log(result: Dictionary,side: int) -> Array:
 		var own_won: bool=(winner=="YOU") if side==0 else (winner=="OPPONENT")
 		var own_alive:=int(alive[side]) if alive.size()>side else -1
 		var enemy_alive:=int(alive[1-side]) if alive.size()>1-side else -1
+		var raw_side:=str(raw.get("side",""))
+		var own_side:=raw_side
+		if side==1:
+			if raw_side=="CT": own_side="T"
+			elif raw_side=="T": own_side="CT"
 		history.append({
 			"number":int(raw.get("number",history.size()+1)),
 			"won":own_won,
@@ -385,7 +390,7 @@ static func _scrim_round_log(result: Dictionary,side: int) -> Array:
 			"enemy_kills":int(raw.get("enemy_kills",0) if side==0 else raw.get("our_kills",0)),
 			"own_alive":own_alive,
 			"enemy_alive":enemy_alive,
-			"side":str(raw.get("side","")),
+			"side":own_side,
 			"site":str(raw.get("site","")),
 			"reason":str(raw.get("reason","")),
 			"note":str(raw.get("note",""))
