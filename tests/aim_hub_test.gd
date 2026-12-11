@@ -27,6 +27,12 @@ func _initialize() -> void:
 	var free_ranked := Aim.activity_weight(probe,grinder)
 	var free_cup := Aim.activity_weight(probe,grinder,true)
 	assert(Aim.activity_group(probe,grinder)=="GRINDER")
+	var rookie_candidate := {"id":"rookie_candidate","elo":700,"matches":35,"career_life":{"club":""}}
+	var semi_pro_candidate := {"id":"semi_pro_candidate","elo":2100,"matches":800,"career_life":{"club":""}}
+	var contracted_candidate := {"id":"contracted_candidate","elo":1200,"matches":100,"career_life":{"club":"TEST"}}
+	assert(Aim.novice_cup_eligible(probe,rookie_candidate))
+	assert(not Aim.novice_cup_eligible(probe,semi_pro_candidate))
+	assert(not Aim.novice_cup_eligible(probe,contracted_candidate))
 	grinder["career_life"]["club"] = "TEST"
 	assert(Aim.activity_group(probe,grinder)=="T1")
 	assert(Aim.activity_weight(probe,grinder)>free_ranked*0.025 and Aim.activity_weight(probe,grinder)<free_ranked*0.08)
