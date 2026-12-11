@@ -8,6 +8,7 @@ func _initialize() -> void:
 	var rounds := 0
 	var native_count := 0
 	var nonlethal_contacts := 0
+	var return_fire_events := 0
 	var timer_expiries := 0
 	var timeouts_before_six_kills := 0
 	var rng := RandomNumberGenerator.new()
@@ -60,6 +61,7 @@ func _initialize() -> void:
 			for event in x["events"]:
 				var kind:=str(event.get("type",""))
 				if kind in ["hit","miss"]: nonlethal_contacts+=1
+				if bool(event.get("return_fire",false)): return_fire_events+=1
 			if str(x["reason"])=="TIME EXPIRED":
 				timer_expiries+=1
 				if int(x["our_kills"])+int(x["enemy_kills"])<6: timeouts_before_six_kills+=1
@@ -75,6 +77,7 @@ func _initialize() -> void:
 		native_count+=b.native_round_count
 	assert(rounds==native_count,"Native silently fell back")
 	assert(nonlethal_contacts>0,"Combat must include misses or non-lethal hits")
+	assert(return_fire_events>0,"Return fire events must preserve their native flag")
 	assert(timer_expiries>0,"Contact timer must be exercised")
 	assert(timeouts_before_six_kills>0,"Timer must be able to expire before six kills")
 	print("PASS exact native complete combat ",rounds," rounds / 160 matches; nonlethal_contacts=",nonlethal_contacts," timeouts_before_six_kills=",timeouts_before_six_kills," RNG, form, equipment, events, Rating 1.0/2.0, legacy and MR15; baseline_us=",old_us," native_us=",new_us)

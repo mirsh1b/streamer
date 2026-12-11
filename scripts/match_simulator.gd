@@ -1035,7 +1035,10 @@ func _apply_native_trace(trace:PackedFloat64Array,site:String,events:Array,delta
 					_event(events,"flash" if flash else "grenade",helper,victim,"%s · %s on %s"%[_name(helper),"flash support" if flash else "utility pressure",_name(victim)],{"damage":0})
 				if k==8:
 					deltas[a]["damage"]+=damage
-					_event(events,"hit",a,victim,"%s hit %s for %d damage · target fell back"%[_name(a),_name(victim),damage],{"damage":damage,"headshot":bool(flags&4),"weapon":players[a]["weapon"],"helper":helper,"flash":flash})
+					if bool(flags&16):
+						_event(events,"hit",a,victim,"%s returned fire on %s for %d damage · both disengaged"%[_name(a),_name(victim),damage],{"damage":damage,"return_fire":true})
+					else:
+						_event(events,"hit",a,victim,"%s hit %s for %d damage · target fell back"%[_name(a),_name(victim),damage],{"damage":damage,"headshot":bool(flags&4),"weapon":players[a]["weapon"],"helper":helper,"flash":flash})
 				else:
 					_event(events,"miss",a,victim,"%s fired at %s · missed, both players repositioned"%[_name(a),_name(victim)],{"weapon":players[a]["weapon"],"helper":helper,"flash":flash})
 				last=-1

@@ -123,13 +123,15 @@ static func _valid(trace: PackedFloat64Array) -> bool:
 		var b := int(trace[at+2])
 		var h := int(trace[at+3])
 		var flags := int(trace[at+4])
-		if k<1 or k>9 or flags<0 or flags>15: return false
+		if k<1 or k>9 or flags<0 or flags>31: return false
 		if (k==1 or k==2 or k==3 or k==5) and (a<0 or a>9 or not (live & (1<<a))): return false
 		if k==8 or k==9:
 			if a<0 or a>9 or b<0 or b>9 or (a<5)==(b<5) or not (live & (1<<a)) or not (live & (1<<b)): return false
 			if h!=-1 and (h<0 or h>9 or h==a or (h<5)!=(a<5) or not (live & (1<<h))): return false
 			if h<0 and (flags&3): return false
-			if flags&8: return false
+			if k==8 and (flags&8): return false
+			if k==8 and (flags&16) and (flags!=16 or h!=-1): return false
+			if k==9 and (flags&24): return false
 			if (k==8 and (trace[at+5]<=0 or trace[at+5]>=100)) or (k==9 and trace[at+5]!=0): return false
 			last=-1
 			continue
@@ -137,6 +139,7 @@ static func _valid(trace: PackedFloat64Array) -> bool:
 		if b<0 or b>9 or (a<5)==(b<5) or not (live & (1<<b)): return false
 		if h!= -1 and (h<0 or h>9 or h==a or (h<5)!=(a<5) or not (live & (1<<h))): return false
 		if h<0 and (flags&3): return false
+		if flags&16: return false
 		if flags&8 and (last<0 or trace[at+6]!=last): return false
 		if trace[at+5]<=0 or trace[at+5]>100: return false
 		live &= ~(1<<b)

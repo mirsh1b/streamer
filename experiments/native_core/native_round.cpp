@@ -199,7 +199,7 @@ void simulate(const double*p,const RoundRng&r,RoundTrace&out){
                     int return_damage=r.range(12,24);
                     if(rows[killer][2]!=0.0)return_damage=int(std::round(double(return_damage)*0.82));
                     const int return_applied=std::min(health[killer]-1,return_damage);
-                    if(return_applied>0){health[killer]-=return_applied;event(HIT,victim,killer,-1,0,return_applied,-1);}
+                    if(return_applied>0){health[killer]-=return_applied;event(HIT,victim,killer,-1,16,return_applied,-1);}
                 }
             }
             retreat[killer]=0.35;retreat[victim]=1.0;
