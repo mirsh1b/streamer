@@ -97,22 +97,13 @@ const AUTHORED := {
     ]
   ],
   "ropz": [
-    [
-      null,
-      "gl hf, {name}"
-    ],
+    ["gl hf, {name}",null],
     [
       "{name}, по таймингам надо аккуратнее",
       null
     ],
-    [
-      null,
-      "ty, {name}"
-    ],
-    [
-      null,
-      "ok, {name}, next"
-    ]
+    ["ty, {name}",null],
+    ["ok, {name}, next",null]
   ],
   "niko": [
     [
@@ -547,9 +538,9 @@ const AUTHORED := {
     ]
   ]
 }
-const GREET := [["ку, {name}",null],[null,"gl hf, {name}"],["{name}, удачной катки",null],["привет, {name})",null],["го, {name}, удачи",null],["салют, {name}",null],[null,"gl, {name}"],["хорошей игры, {name}",null]]
+const GREET := [["ку, {name}",null],["gl hf, {name}",null],["{name}, удачной катки",null],["привет, {name})",null],["го, {name}, удачи",null],["салют, {name}",null],["gl, {name}",null],["хорошей игры, {name}",null]]
 const RESET := [["{name}, этот раунд отдали",null],["{name}, не пошло, некст",null],["{name}, надо собраться",null],["обидный раунд, {name}",null],["{name}, ладно, играем дальше",null],["{name}, неприятно, но ещё играем",null],["не наш раунд, {name}",null],["{name}, этот не получился",null]]
-const PRAISE_REPLY := [["спс, {name}",null],["спасибо, {name}",null],["ценю, {name}",null],["спасибо, {name})",null],["респект, {name}",null],["спасиб, {name}",null],["приятно, {name}, спасибо",null],[null,"ty, {name}"]]
+const PRAISE_REPLY := [["спс, {name}",null],["спасибо, {name}",null],["ценю, {name}",null],["спасибо, {name})",null],["респект, {name}",null],["спасиб, {name}",null],["приятно, {name}, спасибо",null],["ty, {name}",null]]
 const APOLOGY := [["бывает, {name}",null],["норм, {name}, некст",null],["не парься, {name}",null],["принял, {name}",null],["всё ок, {name}",null],["да ладно, {name}, играем",null],["окей, {name}, дальше",null],["без обид, {name}",null]]
 const POSITIVE := ["ACE","CLUTCH","MULTI","EXACT_MULTI","FLASH","TRADE","DEFUSE","AWP_MULTI","HS_MULTI","PLANT","ECO","PISTOL","STREAK","COMEBACK"]
 const PRESSURE := ["LOSS","DRY","HALF","MATCH_POINT","CLOSE","OVERTIME","SAVE"]
