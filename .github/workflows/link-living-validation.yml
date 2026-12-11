@@ -23,12 +23,12 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - name: Install Godot 4.7.2
+      - name: Install Godot 4.8
         run: |
           mkdir -p "$HOME/bin"
-          curl -fL --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip -o /tmp/godot.zip
+          curl -fL --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/godot.zip
           unzip -o /tmp/godot.zip -d "$HOME/bin"
-          mv "$HOME/bin/Godot_v4.7.2-stable_linux.x86_64" "$HOME/bin/godot"
+          mv "$HOME/bin/Godot_v4.8-stable_linux.x86_64" "$HOME/bin/godot"
           chmod +x "$HOME/bin/godot"
           echo "$HOME/bin" >> "$GITHUB_PATH"
       - name: Import project
