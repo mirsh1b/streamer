@@ -53,11 +53,69 @@ func _run() -> void:
 	assert(Live._round_group_size(rooms,3)==Live.ROUND_GROUP_SIZE)
 	rooms[-1]["id"] = rooms[0]["id"]
 	assert(Live._round_group_size(rooms,3)==1,"Duplicate room IDs must not run on separate workers")
-	for count in [4,7,8,12]:
+	_check_group_plans()
+	_check_restored_rooms(jobs)
+	for count in [4,7,8,12,13,17,24]:
 		_check_rounds(jobs,count)
 	_check_ranks()
 	print("PASS: exact worker counts, compact output isolation, real round order, duplicate-room guard and post-match rank ties")
 	quit()
+
+# Arithmetic checks preserve every room and never produce a serial tail
+# in a tick that meets the established minimum parallel room count.
+func _check_group_plans() -> void:
+	for count in range(25):
+		var rooms: Array=[]
+		for i in range(count): rooms.append({"id":str(i)})
+		for workers in [1,2,4,6,8,12,16,24,64]:
+			var plan:=Live._round_group_plan(rooms,workers)
+			var total:=0
+			for length in plan:
+				total+=length
+				assert(length>=1 and length<=Live.CLOCK_ROOM_LIMIT)
+				if count>=Live.MIN_PARALLEL_ROOMS and workers>1:
+					assert(length>=Live.MIN_PARALLEL_ROOMS,"Unexpected serial tail")
+				else: assert(length==1)
+			assert(total==count,"Room dropped or duplicated")
+	var rooms: Array=[]
+	for i in range(24): rooms.append({"id":str(i)})
+	assert(Live._round_group_plan(rooms,6)==[12,12])
+	assert(Live._round_group_plan(rooms,12)==[24])
+	assert(Live._round_group_plan(rooms.slice(0,17),6)==[9,8])
+	rooms[23]["id"]="0"
+	assert(Live._round_group_plan(rooms,24).size()==24)
+
+func _check_restored_rooms(jobs: Array) -> void:
+	var rooms: Array=[]
+	for i in range(jobs.size()):
+		var job: Dictionary=jobs[i]
+		var lobby: Dictionary=job["lobby"].duplicate(true)
+		lobby["map"]=job["map"]
+		if i%2==0:
+			lobby.erase("round_balance_model")
+			lobby.erase("rating_model_version")
+			lobby.erase("overtime_rules_version")
+		rooms.append({"id":str(i),"seed":job["seed"],"rounds":i%12,"lobby":lobby})
+	var frozen:=rooms.duplicate(true)
+	var serial:=Live.new()
+	var parallel:=Live.new()
+	# Exercise a mixture of cached and missing rooms.
+	parallel.engine(rooms[0])
+	var engines:=parallel._prepare_round_group(rooms,0,rooms.size(),6)
+	assert(engines.size()==rooms.size() and rooms==frozen)
+	for i in range(rooms.size()):
+		var a:=serial.engine(rooms[i])
+		var b: Live.Simulator=engines[i]
+		assert(a.result==b.result and a.players==b.players and a.rng.state==b.rng.state and a.finished==b.finished)
+		assert(is_same(b,parallel.engine(rooms[i])))
+		if not a.finished: a.play_round()
+		if not b.finished: b.play_round()
+		assert(a.result==b.result and a.rng.state==b.rng.state)
+	assert(rooms==frozen,"Replay mutated persisted room")
+	var duplicate:=rooms.duplicate(true)
+	duplicate[1]["id"]=duplicate[0]["id"]
+	assert(Live.new()._prepare_round_group(duplicate,0,duplicate.size(),6).is_empty())
+	print("PASS: balanced LIVE groups and exact private replay of ",rooms.size()," rooms")
 
 func _check_rounds(jobs: Array, count: int) -> void:
 	var serial: Array = []
