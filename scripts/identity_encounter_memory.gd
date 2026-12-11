@@ -106,6 +106,8 @@ static func _compare_encounters(c: Dictionary,observer: String,event: String,old
 	for uid in targets:
 		var retained: Variant=ledger.get(uid,[])
 		if not retained is Array: continue
+		# A late settlement must not erase a newer day's established memory.
+		if _newer_sample(retained,day): continue
 		for row in retained:
 			if not row is Dictionary or not _integer(row.get("day")): continue
 			var date:=int(row["day"])
@@ -137,10 +139,12 @@ static func _compare_encounters(c: Dictionary,observer: String,event: String,old
 	for uid in targets:
 		var samples: Array=targets[uid].values()
 		var now: Dictionary=current["accounts"][uid]
+		if _newer_sample(ledger.get(uid,[]),day): continue
 		# Two distinct encounters are enough to remember a familiar teammate,
 		# but three earlier days are still required for any suspicion.
 		if not samples.is_empty() or ledger.has(uid):
 			var compact:=_compact_sample(now,day)
+			if compact.is_empty(): continue
 			compact["map"]=current["map"]
 			var remembered: Dictionary={}
 			for date in targets[uid]:
@@ -189,7 +193,7 @@ static func _compare_encounters(c: Dictionary,observer: String,event: String,old
 		var newest:=0
 		if ledger[uid] is Array:
 			for row in ledger[uid]:
-				if row is Dictionary and _integer(row.get("day")) and int(row["day"])<=day: newest=maxi(newest,int(row["day"]))
+				if row is Dictionary and _integer(row.get("day")) and int(row["day"])>0: newest=maxi(newest,int(row["day"]))
 		if newest<maxi(1,day-Suspicion.WINDOW): ledger.erase(uid)
 		else: ages[uid]=newest
 	var subjects:=ages.keys()
@@ -222,7 +226,7 @@ static func _remember_replies(c: Dictionary,local: Dictionary,observer: String,e
 		var kind:=_reply_kind(account.get("responses",[]))
 		if kind.is_empty(): continue
 		var history: Variant=ledger.get(uid,[])
-		if not history is Array: continue
+		if not history is Array or _newer_sample(history,day): continue
 		var by_day: Dictionary={}
 		for raw in history:
 			if not raw is Dictionary or not _integer(raw.get("day")) or not _event(raw.get("event")) or not raw.get("kind") in ["COOPERATIVE","HOSTILE"]: continue
@@ -248,13 +252,19 @@ static func _remember_replies(c: Dictionary,local: Dictionary,observer: String,e
 		var newest:=0
 		if ledger[uid] is Array:
 			for raw in ledger[uid]:
-				if raw is Dictionary and _integer(raw.get("day")) and int(raw["day"])<=day: newest=maxi(newest,int(raw["day"]))
+				if raw is Dictionary and _integer(raw.get("day")) and int(raw["day"])>0: newest=maxi(newest,int(raw["day"]))
 		if newest<maxi(1,day-Suspicion.WINDOW): ledger.erase(uid)
 		else: ages[uid]=newest
 	var subjects:=ages.keys()
 	subjects.sort_custom(func(a,b):return int(ages[a])<int(ages[b]) if ages[a]!=ages[b] else str(a)<str(b))
 	while subjects.size()>REPLY_SUBJECTS: ledger.erase(subjects.pop_front())
 	if not ledger.is_empty(): local[REPLY_BRANCH]=ledger
+
+static func _newer_sample(rows: Variant,day: int) -> bool:
+	if not rows is Array: return false
+	for row in rows:
+		if row is Dictionary and _integer(row.get("day")) and int(row["day"])>day: return true
+	return false
 
 static func _rating_value(value: Variant) -> bool:
 	return (value is int or value is float) and is_finite(float(value)) and float(value)>=0.0 and float(value)<=5.0
