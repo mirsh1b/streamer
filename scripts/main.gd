@@ -249,7 +249,7 @@ var accept_dialog: ConfirmationDialog
 var ladder_page := 0
 var vote_map: OptionButton
 var profile_id := "you"
-var profile_tab := "ATTRIBUTES"
+var profile_tab := "FACEIT"
 var faceit_tab := "PLAY"
 # Website entry requires confirmation without deleting the selected saved account.
 var faceit_login_required := false
@@ -669,7 +669,9 @@ func _style_nav(button: Button, page_id: String, selected: bool) -> void:
 
 func _show_page(page_id: String) -> void:
 	set_meta("nr_ui_language",ui_language)
-	if page_id!="PROFILE" and has_meta("profile_match_return"): remove_meta("profile_match_return")
+	if page_id!="PROFILE":
+		if has_meta("profile_match_return"): remove_meta("profile_match_return")
+		if has_meta("faceit_profile_origin"): remove_meta("faceit_profile_origin")
 	if activity_busy and activity_name=="DEATHMATCH" and page_id!="CYBERSHOKE":
 		return
 	if planner_running and page_id!="CALENDAR":
@@ -2899,6 +2901,9 @@ func _open_context_profile(id: String, requested_tab: String = "") -> void:
 		"AIM":
 			_aim_open_platform_profile(id)
 			return
+	if active_page=="SOCIAL":
+		_open_link_contact_profile(id)
+		return
 	_open_profile(id)
 
 # A FACEIT chat can contain an undisclosed alias or purchased account.
@@ -6136,7 +6141,12 @@ func _return_from_character_platform(site: String,id: String) -> bool:
 	remove_meta(key)
 	if site=="LINK" and has_meta("link_public_identity"): remove_meta("link_public_identity")
 	if bool(saved.get("link",false)):
-		_open_link_identity(id,str(saved.get("account_uid","")))
+		# The saved LINK route has already passed the account-UID validation above.
+		var link_person:=str(saved.get("link_person",id))
+		if account_slot.is_empty():
+			_open_link_identity(link_person)
+		else:
+			_open_link_identity(account_slot,str(saved.get("account_uid","")))
 		if is_instance_valid(page_scroll): page_scroll.set_deferred("scroll_vertical",int(saved.get("scroll",0)))
 		return active_page=="SOCIAL"
 	if not account_slot.is_empty():
@@ -6145,7 +6155,7 @@ func _return_from_character_platform(site: String,id: String) -> bool:
 	faceit_workspace=bool(saved.get("workspace",false)) and FaceitAccounts.signed_in(career)
 	faceit_login_required=false
 	profile_id=id
-	profile_tab=str(saved.get("tab","ATTRIBUTES"))
+	profile_tab=str(saved.get("tab","FACEIT"))
 	profile_return=str(saved.get("return","OVERVIEW"))
 	profile_return_scroll=int(saved.get("return_scroll",0))
 	set_meta("ProfileFACEITView",int(saved.get("faceit_view",0)))

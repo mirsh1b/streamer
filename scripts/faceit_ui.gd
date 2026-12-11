@@ -1888,11 +1888,10 @@ static func profile(ui) -> void:
 	if not person_visible and str(ui.profile_tab) not in ["FACEIT","SOCIAL"]:
 		ui.profile_tab="FACEIT"
 		ui.set_meta("ProfileFACEITView",0)
-	# The general profile has one overview, one official match tab and one
-	# skills tab. Preserve older callers that requested the old statistics page.
-	if not ui.faceit_workspace and str(ui.profile_tab)=="FACEIT":
-		ui.profile_tab="ATTRIBUTES"
-		ui.set_meta("ProfileATTRIBUTESView",2)
+	# Old history and legacy callers can still carry retired universal tabs.
+	if str(ui.profile_tab) not in ["FACEIT","SOCIAL","CAREER","CHEMISTRY"]:
+		ui.profile_tab="FACEIT"
+		ui.set_meta("ProfileFACEITView",0)
 	# Normalize old persisted/caller-selected social routes before drawing any tabs.
 	if ui.faceit_workspace and str(ui.profile_tab)=="SOCIAL":
 		ui.profile_tab="FACEIT"
