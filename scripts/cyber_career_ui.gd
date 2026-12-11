@@ -29,7 +29,8 @@ static func tabs(ui) -> HFlowContainer:
 		var key: String = TABS[i]
 		var button: Button = Button.new()
 		button.text = labels[i]
-		button.custom_minimum_size.y = 31
+		button.custom_minimum_size.y = 39
+		button.add_theme_font_size_override("font_size",15)
 		button.focus_mode = Control.FOCUS_ALL
 		button.name = "CareerTab"+key
 		button.set_meta("career_tab",key)
@@ -88,6 +89,10 @@ static func select_tab(ui, bar: HFlowContainer, key: String) -> void:
 			var selected: bool = str(b.get_meta("career_tab",""))==key
 			b.set_pressed_no_signal(selected)
 			Design.action(b,selected,Design.PINK if selected else Design.CYAN)
+			var style:=preload("res://scripts/interface_ui.gd").surface(Color("#242b3a") if selected else Color.TRANSPARENT,Design.PINK if selected else Color("#394454"),3)
+			style.set_border_width_all(0)
+			style.border_width_bottom=3 if selected else 1
+			b.add_theme_stylebox_override("normal",style)
 	var states := {"CareerDynamicsViewsTabs":key=="DYNAMICS","CareerDynamicsGroup":key=="DYNAMICS","CareerTransfersGroup":key=="DYNAMICS","CareerProgressGroup":key=="PROGRESS","CareerAmateurGroup":key=="AMATEUR","CareerHistoryGroup":key=="HISTORY","CareerResultsGroup":key=="HISTORY","CareerTimelineGroup":key=="HISTORY","CareerHonorsGroup":key=="HONORS","CareerMuseumGroup":key=="MUSEUM","CareerTransferHistoryGroup":key=="HISTORY"}
 	for node_name in states:
 		var node := ui.page_container.find_child(node_name,true,false) as Control

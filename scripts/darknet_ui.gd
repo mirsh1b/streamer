@@ -20,6 +20,7 @@ const PANEL := Color("#151b26")
 const RAISED := Color("#202735")
 const EDGE := Color("#394352")
 const RED := Color("#f35c66")
+const MARKET_ACCENT := Color("#e88bb2")
 const TEXT := Color("#eef0f5")
 const MUTED := Color("#a6adbb")
 const GREEN := Color("#83d3a3")
@@ -166,8 +167,8 @@ func _section(parent: Control, title: String, description: String) -> void:
 	var prompt := HBoxContainer.new()
 	prompt.add_theme_constant_override("separation",10)
 	parent.add_child(prompt)
-	_label(prompt,">_",25,RED)
-	var name_label := _label(prompt,title,26,TEXT)
+	_label(prompt,">_",30,MARKET_ACCENT)
+	var name_label := _label(prompt,title,32,TEXT)
 	name_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	name_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	_label(parent,description,13,MUTED)
@@ -196,7 +197,12 @@ func _nav(parent: Control) -> void:
 		var btn := _button(parent,title,_view.bind(key),section==key)
 		btn.name="DarknetNav_"+key
 		btn.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		btn.custom_minimum_size.y=36
+		btn.custom_minimum_size.y=38
+		var skin: StyleBoxFlat=host._make_style(Color("#2a2030") if section==key else Color.TRANSPARENT,MARKET_ACCENT if section==key else EDGE,3)
+		skin.set_border_width_all(0)
+		skin.border_width_bottom=3 if section==key else 1
+		btn.add_theme_stylebox_override("normal",skin)
+		btn.add_theme_color_override("font_color",MARKET_ACCENT if section==key else MUTED)
 
 func _view(key: String) -> void:
 	if not key in Data.SECTIONS: return
@@ -235,8 +241,8 @@ func _render() -> void:
 	brand.add_theme_constant_override("separation",2)
 	if host.get_viewport_rect().size.x>=1200.0: Studio.art(top,"DARK",Vector2(74,40))
 	top.add_child(brand)
-	_label(brand,"DARKNET //",25,RED)
-	_label(brand,"PRIVATE MARKET  /  FICTIONAL NETWORK",10,AMBER)
+	_label(brand,"DARKNET //",34,MARKET_ACCENT)
+	_label(brand,"PRIVATE MARKET  /  FICTIONAL NETWORK",12,AMBER)
 	_label(brand,trn("РЫНОК КИБЕРСПОРТА  ·  АНОНИМНАЯ ЗОНА","ESPORTS MARKET  ·  ANONYMOUS ZONE"),11,MUTED)
 	var funds: Dictionary=Market.funds(c,"you")
 	_stat(top,trn("Баланс","Balance"),"$%d"%int(funds["balance"]),GREEN).name="DarknetLiveBalance"
@@ -330,7 +336,26 @@ func _market() -> void:
 	elif market_sort==3: filtered.sort_custom(func(a,b):return int(a.get("listed",0))>int(b.get("listed",0)) if a.get("listed",0)!=b.get("listed",0) else str(a["lot"])<str(b["lot"]))
 	_label(root_body,trn("Найдено: %d / %d","Found: %d / %d")%[filtered.size(),offers.size()],12,MUTED)
 	if filtered.is_empty():
-		_empty(trn("Нет предложений","No offers"),trn("Новые предложения могут появляться каждую игровую неделю. Измени фильтры или вернись позже.","New listings may appear each game week. Change filters or return later."))
+		var empty_row:=_flow(root_body)
+		var empty_panel:=_box(empty_row,PANEL,310)
+		_label(empty_panel,trn("Предложения","Listings"),20,TEXT)
+		var glyph:=_label(empty_panel,"◇",34,MARKET_ACCENT)
+		glyph.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		var empty_title:=_label(empty_panel,trn("Нет подходящих предложений","No matching listings"),18,TEXT)
+		empty_title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		var empty_detail:=_label(empty_panel,trn("Новые предложения могут появляться каждую игровую неделю. Измени фильтры или вернись позже.","New listings may appear each game week. Change filters or return later."),14,MUTED)
+		empty_detail.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		var shortcuts:=VBoxContainer.new()
+		shortcuts.custom_minimum_size.x=210
+		shortcuts.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		empty_row.add_child(shortcuts)
+		var deals_card:=_box(shortcuts)
+		_label(deals_card,trn("Мои сделки","My deals"),18,TEXT)
+		_label(deals_card,trn("Текущие и завершённые сделки.","Current and completed deals."),13,MUTED)
+		_button(deals_card,trn("Открыть сделки →","Open deals →"),_view.bind("deals"))
+		var rules_card:=_box(shortcuts)
+		_label(rules_card,trn("Правила площадки","Market rules"),18,TEXT)
+		_button(rules_card,trn("Открыть правила →","Open rules →"),_view.bind("risks"))
 		return
 	# Browser chrome consumes part of the window: budget against the real workspace.
 	var page_size := clampi(floori((host.page_scroll.size.y-400.0)/70.0),3,PAGE_SIZE)

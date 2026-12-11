@@ -184,6 +184,7 @@ static func action(parent: Control, title: String, callback: Callable, primary: 
 static func metric(parent: Control, caption: String, value: String, tint: Color = WHITE) -> void:
 	var frame := PanelContainer.new()
 	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if parent is FlowContainer: frame.custom_minimum_size.x = 118
 	var ink := VIOLET if tint==WHITE else tint
 	var skin := surface(Color("#1c2230").lerp(ink,0.045),ink.darkened(0.65),8)
 	skin.border_width_top = 2
@@ -964,7 +965,12 @@ static func _queue_widget(ui,parent: Control) -> void:
 
 static func _duels(ui, page: Control, s: Dictionary, cal: Dictionary) -> void:
 	var offer := Aim.money_offer(ui.career)
-	var stats := row(page,7)
+	page.add_child(strong_label(_localized(ui,"Ranked 1v1 duels","Дуэли 1 на 1"),32,WHITE,true))
+	page.add_child(label(_localized(ui,"Competitive arena · choose a discipline and find an opponent","Соревновательная арена · выбери дисциплину и найди соперника"),15,MUTED,true))
+	var stats := HFlowContainer.new()
+	stats.add_theme_constant_override("h_separation",7)
+	stats.add_theme_constant_override("v_separation",7)
+	page.add_child(stats)
 	metric(stats, "AIM Elo", str(int(s["elo"])), ORANGE)
 	metric(stats, _localized(ui, "Peak", "Пик"), str(int(s["peak"])))
 	metric(stats, _localized(ui, "Wins", "Победы"), str(int(s["wins"])), GREEN)
@@ -976,8 +982,9 @@ static func _duels(ui, page: Control, s: Dictionary, cal: Dictionary) -> void:
 	var views := subviews(ui,page,"AimDuelView",[_localized(ui,"Ranked","Рейтинг"),_localized(ui,"Strength & community","Сила и сообщество"),cash_title])
 	var duel_tabs := views[0].get_parent() as TabContainer
 	_cash_duels(ui,views[2],offer)
-	var horizontal: bool = ui.get_viewport_rect().size.x >= 1060.0
-	var content: Control = row(views[0],8) if horizontal else column(views[0])
+	var available_width: float = ui.page_scroll.size.x if is_instance_valid(ui.page_scroll) and ui.page_scroll.size.x>100.0 else ui.get_viewport_rect().size.x
+	var horizontal: bool = available_width >= 1100.0
+	var content: Control = row(views[0],12) if horizontal else column(views[0])
 	var info_content: Control = row(views[1],8) if horizontal else column(views[1])
 	var info_left := column(info_content,6)
 	var info_right := column(info_content,6)
@@ -985,13 +992,17 @@ static func _duels(ui, page: Control, s: Dictionary, cal: Dictionary) -> void:
 	left.size_flags_stretch_ratio = 1.65
 	var selection := panel(left, _localized(ui, "SELECT DISCIPLINE", "ВЫБЕРИ ДИСЦИПЛИНУ"),LINE,PANEL,12)
 	selection.add_child(label(_localized(ui,"1v1 · first to 13 · %d min · %d energy", "1v1 · до 13 победных раундов · %d мин · %d энергии") % [Calendar.AIM_MINUTES,Calendar.AIM_ENERGY],13,MUTED,true))
-	var modes := row(selection, 8)
+	var modes := HFlowContainer.new()
+	modes.add_theme_constant_override("h_separation",8)
+	modes.add_theme_constant_override("v_separation",8)
+	selection.add_child(modes)
 	for i in range(Aim.MODES.size()):
 		var mode: String = Aim.MODES[i]
 		var selected: bool = ui.aim_mode == mode
 		var discipline_ink: Color = [Color("#ffb25f"),Color("#7fcfdc"),Color("#b39aff")][i]
 		var mode_ink := ORANGE if selected else discipline_ink
 		var card := panel(modes, "",mode_ink if selected else discipline_ink.darkened(0.65),Color("#30241d") if selected else ALT.lerp(discipline_ink,0.045),7)
+		(card.get_parent() as PanelContainer).custom_minimum_size.x=152
 		var badge_row := row(card,4)
 		mark(badge_row,Vector2(30,26),mode_ink)
 		var code := strong_label("0%d / %s"%[i+1,mode],18,mode_ink)
@@ -1060,7 +1071,7 @@ static func _duels(ui, page: Control, s: Dictionary, cal: Dictionary) -> void:
 	var reason := Calendar.reason(ui.career, "AIM_DUEL")
 	var controls := panel(right,_localized(ui,"RANKED MATCHMAKING","РЕЙТИНГОВЫЙ ПОДБОР"),ORANGE,Color("#18263a"),7)
 	controls.name = "AimRankedControls"
-	controls.add_theme_constant_override("separation",4)
+	controls.add_theme_constant_override("separation",7)
 	controls.add_child(label("%s  /  %s  ·  1v1" % [ui.aim_mode,str(Aim.MAPS[ui.aim_mode])],14,ORANGE,true))
 	right.move_child(controls.get_parent(),0)
 	_queue_widget(ui,controls)
@@ -1086,9 +1097,9 @@ static func _duels(ui, page: Control, s: Dictionary, cal: Dictionary) -> void:
 		waiting.custom_minimum_size.y = 19
 		info.add_child(waiting)
 	var actions := row(controls,5)
-	var search := action(actions,_localized(ui,"FIND DUEL","НАЙТИ ДУЭЛЬ") if not found else _localized(ui,"Search again","Другой соперник"),Callable(ui,"_aim_find"),not found,false,38)
+	var search := action(actions,_localized(ui,"FIND DUEL","НАЙТИ ДУЭЛЬ") if not found else _localized(ui,"Search again","Другой соперник"),Callable(ui,"_aim_find"),not found,false,46)
 	search.name = "AimFind"
-	var play := action(actions,_localized(ui,"PLAY DUEL","ИГРАТЬ"),Callable(ui,"_aim_play").bind(false),found,false,38)
+	var play := action(actions,_localized(ui,"PLAY DUEL","ИГРАТЬ"),Callable(ui,"_aim_play").bind(false),found,false,46)
 	play.name = "AimPlay"
 	var blocked: bool = ui.match_busy or ui.activity_busy or not reason.is_empty()
 	search.disabled = blocked

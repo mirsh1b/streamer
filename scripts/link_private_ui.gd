@@ -77,7 +77,7 @@ static func build(ui,parent: Control) -> void:
 	var s := Inbox.state(ui.career)
 	var head := Sections.panel(parent,Color("#171426"))
 	Sections.chip(head,"LINK / PRIVATE",PURPLE)
-	Sections.label(head,_loc(ui,"Личные сообщения","Private messages"),26,INK)
+	Sections.label(head,_loc(ui,"Личные сообщения","Private messages"),34,INK)
 	Sections.label(head,_loc(ui,"Контакты и история принадлежат твоей личности, а не аккаунту FACEIT.","Contacts and history belong to your LINK identity, not a FACEIT account."),13,MUTED)
 	if s.is_empty():
 		var prompt := Sections.panel(parent)
@@ -89,8 +89,9 @@ static func build(ui,parent: Control) -> void:
 	workspace.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	workspace.add_theme_constant_override("separation",10)
 	parent.add_child(workspace)
-	var sidebar := Sections.panel(workspace,Color("#151823"),0.40)
+	var sidebar := Sections.panel(workspace,Color("#181827"),0.40)
 	sidebar.custom_minimum_size.x=238
+	Sections.label(sidebar,_loc(ui,"Диалоги","Conversations"),20,INK)
 	var search := LineEdit.new()
 	search.name="LinkPrivateSearch"
 	search.placeholder_text=_loc(ui,"Найти по имени LINK…","Search LINK nickname…")
@@ -130,6 +131,8 @@ static func build(ui,parent: Control) -> void:
 	list.add_theme_font_size_override("font_size",15)
 	list.add_theme_constant_override("v_separation",10)
 	list.add_theme_stylebox_override("panel",Sections.style(Color("#11141d"),Color("#282d3c")))
+	list.add_theme_stylebox_override("selected",Sections.style(Color("#33294b"),PURPLE))
+	list.add_theme_stylebox_override("selected_focus",Sections.style(Color("#33294b"),PURPLE))
 	sidebar.add_child(list)
 	for raw in ids:
 		var id := str(raw)
@@ -144,7 +147,7 @@ static func build(ui,parent: Control) -> void:
 		if id==ui.link_dm_peer: list.select(index)
 	list.item_selected.connect(func(index: int): _select(ui,str(list.get_item_metadata(index))))
 	if ids.is_empty(): Sections.label(sidebar,_loc(ui,"Введите минимум 2 символа имени. Старые диалоги остались в FACEIT.","Enter at least 2 nickname characters. Legacy dialogs remain in FACEIT."),13,MUTED)
-	var chat := Sections.panel(workspace,Color("#121722"),1.0)
+	var chat := Sections.panel(workspace,Color("#151823"),1.0)
 	var id: String=ui.link_dm_peer
 	var peer := Inbox.author(ui.career,id,true)
 	if peer.is_empty():
@@ -193,7 +196,22 @@ static func build(ui,parent: Control) -> void:
 		var restriction := _button(ui,tools,caption,func():
 			if not _busy(ui) and Inbox.restrict(ui.career,id,key,not enabled): _save.call_deferred(ui),false,MUTED)
 		restriction.disabled=restriction.disabled or _busy(ui)
-	_shared_accounts(ui,chat,id)
+	var contact_target: Control=chat
+	# Only the already-authorized contact identity and disclosure controls move.
+	# No account resolution or new personal information is added by the layout.
+	if not workspace.vertical and ui.page_scroll.size.x>=1300.0:
+		var contact_panel:=Sections.panel(workspace,Color("#181827"),0.38)
+		contact_panel.custom_minimum_size.x=214
+		Sections.label(contact_panel,_loc(ui,"Контакт","Contact"),20,INK)
+		var portrait:=Visuals.avatar(Art.avatar(id),80,PURPLE)
+		portrait.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+		contact_panel.add_child(portrait)
+		Sections.label(contact_panel,str(peer["name"]),21,INK)
+		Sections.label(contact_panel,"●  "+_status(ui,id),13,CYAN)
+		Sections.divider(contact_panel)
+		summary.reparent(contact_panel)
+		contact_target=contact_panel
+	_shared_accounts(ui,contact_target,id)
 	Sections.divider(chat)
 	var scroll := ScrollContainer.new()
 	scroll.name="LinkPrivateHistory"
@@ -235,7 +253,10 @@ static func build(ui,parent: Control) -> void:
 		messages.add_child(line)
 		var bubble := PanelContainer.new()
 		bubble.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		bubble.add_theme_stylebox_override("panel",Sections.style(Color("#292342") if mine else Color("#1b2433"),Color("#514474") if mine else Color("#344357")))
+		var bubble_style:=Sections.style(Color("#302542") if mine else Color("#1b2433"),Color("#514474") if mine else Color("#344357"))
+		bubble_style.border_width_right=3 if mine else 1
+		bubble_style.border_width_left=1 if mine else 3
+		bubble.add_theme_stylebox_override("panel",bubble_style)
 		line.add_child(bubble)
 		var column := VBoxContainer.new()
 		bubble.add_child(column)

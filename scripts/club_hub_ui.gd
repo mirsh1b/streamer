@@ -190,7 +190,7 @@ static func build(ui) -> void:
 	var rankings := Cups.rankings(c)
 	var compact: bool = ui.get_viewport_rect().size.y<820.0
 	if not compact:
-		ui._add_page_header("PRO SCENE / CLUB DIRECTORY",loc(ui,"Центр команд","Club centre"),"")
+		ui._add_page_header("PRO SCENE / CLUB DIRECTORY",loc(ui,"Профессиональные команды","Professional teams"),loc(ui,"Составы, контракты, история и расписание клубов.","Rosters, contracts, history and club schedules."))
 	if rankings.is_empty():
 		line(ui,ui.page_container,loc(ui,"Нет доступных команд","No clubs available"))
 		return
@@ -222,7 +222,7 @@ static func build(ui) -> void:
 	var starters: Array = Pro.lineup(c,team,signed and int(contract["bench_since"])==0) if active in [0,1] and not team.is_empty() else []
 	var accent := D.GOLD if selected["tier"]=="T1" else (D.VIOLET if selected["tier"]=="T2" else D.CYAN)
 	var brand_accent := TeamBackdrops.accent(tag)
-	var hero:=TeamBackdrops.banner(ui.page_container,tag,8 if compact else 12)
+	var hero:=TeamBackdrops.banner(ui.page_container,tag,10 if compact else 16)
 	hero.name="ClubHubHero"
 	var wide:=D.width(ui)>=900.0
 	var banner:=D.row(hero,wide,12)
@@ -233,7 +233,7 @@ static func build(ui) -> void:
 	var title:=D.column(identity)
 	title.add_theme_constant_override("separation",2)
 	caption(title,"%s  /  %s"%[tag,selected["tier"]],12,brand_accent,true)
-	caption(title,str(selected["name"]),25 if compact else 33,INK,true,true)
+	caption(title,str(selected["name"]),28 if compact else 38,INK,true,true)
 	caption(title,loc(ui,"Рейтинг команды %d","Team rating %d")%selected["rating"],13,D.MUTED)
 	if signed: caption(title,loc(ui,"ВАШ КЛУБ","YOUR CLUB"),11,D.GREEN,true)
 	var numbers:=D.column(banner,1.8)
@@ -269,18 +269,22 @@ static func build(ui) -> void:
 		var button: Button=ui._button(labels[n],set_tab.bind(ui,n),active==n)
 		button.name="ClubHubTab%d"%n
 		button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		button.custom_minimum_size=Vector2(80,29 if compact else 34)
+		button.custom_minimum_size=Vector2(80,34 if compact else 42)
 		button.icon=Art.nav_icon(icons[n],active==n)
 		button.expand_icon=true
 		button.add_theme_constant_override("icon_max_width",17)
 		button.add_theme_font_size_override("font_size",12 if compact else 14)
 		D.action(button,active==n,brand_accent)
+		var tab_skin:=UI.surface(Color("#202b39") if active==n else Color.TRANSPARENT,brand_accent if active==n else Color("#344253"),3)
+		tab_skin.set_border_width_all(0)
+		tab_skin.border_width_bottom=3 if active==n else 1
+		button.add_theme_stylebox_override("normal",tab_skin)
 		tab_nav.add_child(button)
 	match active:
 		0:
 			var roster:=TeamBackdrops.banner(ui.page_container,tag,8,false)
 			var heading:=D.row(roster,D.width(ui)>=740.0,6)
-			var roster_title:=caption(heading,loc(ui,"СТАРТОВАЯ ПЯТЁРКА","STARTING FIVE"),17 if compact else 21,INK,true)
+			var roster_title:=caption(heading,loc(ui,"СТАРТОВАЯ ПЯТЁРКА","STARTING FIVE"),20 if compact else 26,INK,true)
 			roster_title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			caption(heading,loc(ui,"Контракты: %d  ·  Касса: $%d","Contracts: %d  ·  Cash: $%d")%[finance.get("roster",[]).size()+int(signed),int(finance.get("cash",0))],12,AMBER,true)
 			if starters.is_empty():

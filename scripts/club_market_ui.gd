@@ -187,7 +187,7 @@ static func _club_header(ui,parent: Control,tag: String,b: Dictionary) -> void:
 	var identity:=Design.column(line)
 	identity.add_theme_constant_override("separation",2)
 	_text(identity,Pro.TIERS[int(b["tier"])]+"  /  "+tag,12,tint,true)
-	_text(identity,_club_name(ui,tag),28,INK,true,true)
+	_text(identity,_club_name(ui,tag),34,INK,true,true)
 	var human: Dictionary=ContractData.state(ui.career)["contract"]
 	var count: int=b.get("roster",[]).size()+int(str(human.get("tag",""))==tag)
 	_text(identity,_loc(ui,"%d players under contract","Игроков на контракте: %d")%count,12,MUTED)
@@ -256,7 +256,7 @@ static func _finance(ui,parent: Control,b: Dictionary,tag: String) -> void:
 	var ledger:=_surface(split,BLUE,10)
 	ledger.name="MarketFinanceLedger"
 	ledger.get_parent().size_flags_stretch_ratio=1.2
-	_text(ledger,_loc(ui,"FINANCIAL SUMMARY · ALL TIME","ФИНАНСЫ · ЗА ВСЁ ВРЕМЯ"),15,INK,true)
+	_text(ledger,_loc(ui,"FINANCIAL SUMMARY · ALL TIME","ФИНАНСЫ · ЗА ВСЁ ВРЕМЯ"),20,INK,true,true)
 	var income_keys:=["sponsor","prizes","transfer_in"]
 	var expense_keys:=["wages","operations","transfer_out","bonuses"]
 	var breakdown:=Design.row(ledger,Design.width(ui)>=1440.0,6)
@@ -275,7 +275,7 @@ static func _finance(ui,parent: Control,b: Dictionary,tag: String) -> void:
 	_text(forecast,_loc(ui,"Forecast excludes transfers, prizes and bonuses.","Прогноз без трансферов, призовых и бонусов."),11,MUTED,false,true)
 	var history:=_surface(split,GOLD,10)
 	history.name="MarketTransactionHistory"
-	_text(history,_loc(ui,"RECENT TRANSACTIONS","ПОСЛЕДНИЕ ОПЕРАЦИИ"),15,GOLD,true)
+	_text(history,_loc(ui,"RECENT TRANSACTIONS","ПОСЛЕДНИЕ ОПЕРАЦИИ"),20,GOLD,true,true)
 	var entries: Array=b.get("ledger",[])
 	_text(history,_loc(ui,"Saved operations: %d","Сохранено операций: %d")%entries.size(),12,MUTED)
 	var rows:=Layout.bounded_list(history,300,"MarketLedgerList")
@@ -444,18 +444,19 @@ static func _agents(ui,parent: Control,free: Array) -> void:
 static func build(ui) -> void:
 	var c: Dictionary=ui.career
 	var s:=Market.state(c)
-	var header:=_surface(ui.page_container,GOLD,10)
-	var line:=Design.row(header,true,8)
+	var header:=_surface(ui.page_container,GOLD,14)
+	var line:=Design.row(header,true,10)
 	var identity:=Design.column(line)
 	identity.add_theme_constant_override("separation",2)
-	_text(identity,"EU  /  CLUB ECONOMY",11,GOLD,true)
-	_text(identity,_loc(ui,"Club market","Рынок клубов"),26,INK,true)
+	_text(identity,"EU  /  CLUB ECONOMY",13,GOLD,true)
+	_text(identity,_loc(ui,"Club market","Рынок клубов"),34,INK,true,true)
+	_text(identity,_loc(ui,"Club finances, rosters and transfer activity","Финансы, составы и трансферная активность"),15,MUTED,false,true)
 	_text(line,_loc(ui,"%d clubs","Клубов: %d")%s["clubs"].size(),16,BLUE,true)
 	var tabs: HFlowContainer=ui._section_bar("CLUB_MARKET",[["FINANCE","Финансы","Finances"],["ROSTER","Состав","Roster"],["NEWS","Трансферы","Transfer news"],["AGENTS","Свободные агенты","Free agents"]],"FINANCE")
 	for button in tabs.get_children():
 		if button is Button:
-			button.custom_minimum_size=Vector2(125,34)
-			button.add_theme_font_size_override("font_size",14)
+			button.custom_minimum_size=Vector2(125,40)
+			button.add_theme_font_size_override("font_size",15)
 	var finances: VBoxContainer=ui._section_content("FINANCE")
 	var squad: VBoxContainer=ui._section_content("ROSTER")
 	var headlines: VBoxContainer=ui._section_content("NEWS")

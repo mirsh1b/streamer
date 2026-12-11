@@ -152,14 +152,16 @@ func setup(host: Control,p: Dictionary,in_browser: bool = false) -> void:
 	brand.add_theme_constant_override("separation",1)
 	header_row.add_child(brand)
 	var header := Label.new()
-	header.text="SKIN / MARKET" if embedded else str(person.get("name",""))+" / "+loc("КОЛЛЕКЦИЯ","COLLECTION")
-	header.add_theme_color_override("font_color",ACCENT)
-	header.add_theme_font_size_override("font_size",25 if embedded else 22)
+	if embedded:
+		brand.add_child(_label("SKIN / MARKET",13,ACCENT))
+	header.text=loc("Торговая площадка","Skin marketplace") if embedded else str(person.get("name",""))+" / "+loc("КОЛЛЕКЦИЯ","COLLECTION")
+	header.add_theme_color_override("font_color",INK)
+	header.add_theme_font_size_override("font_size",34 if embedded else 22)
 	brand.add_child(header)
 	if embedded:
 		var tagline := Label.new()
 		tagline.text=loc("Реальные скины CS2 · живой игровой рынок","Real CS2 skins · live in-game market")
-		tagline.add_theme_font_size_override("font_size",12)
+		tagline.add_theme_font_size_override("font_size",14)
 		tagline.add_theme_color_override("font_color",MUTED)
 		brand.add_child(tagline)
 		wallet_value=_metric(header_row,loc("БАЛАНС","BALANCE"),ACCENT)
@@ -343,9 +345,9 @@ func setup(host: Control,p: Dictionary,in_browser: bool = false) -> void:
 	section_copy.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	section_copy.add_theme_constant_override("separation",2)
 	section_row.add_child(section_copy)
-	section_title=_label("",17,INK)
+	section_title=_label("",21,INK)
 	section_copy.add_child(section_title)
-	section_detail=_label("",12,MUTED)
+	section_detail=_label("",14,MUTED)
 	section_detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	section_copy.add_child(section_detail)
 	section_count=_label("",13,ACCENT)
@@ -474,9 +476,16 @@ func refresh() -> void:
 	if embedded: last_clock_refresh_stamp=ui._live_page_stamp()
 	for mode in view_buttons:
 		var button: Button = view_buttons[mode]
-		button.custom_minimum_size.y=33
-		button.add_theme_font_size_override("font_size",13)
+		button.custom_minimum_size.y=36
+		button.add_theme_font_size_override("font_size",14)
 		_style_market_action(button,mode==market_view,6,6)
+		if embedded:
+			var active: bool=mode==market_view
+			var tab_style:=_surface(Color("#222a33") if active else Color.TRANSPARENT,ACCENT if active else EDGE,3,7)
+			tab_style.set_border_width_all(0)
+			tab_style.border_width_bottom=3 if active else 1
+			button.add_theme_stylebox_override("normal",tab_style)
+			button.add_theme_color_override("font_color",ACCENT if active else MUTED)
 	var ids := Market.inventory(ui.career,person)
 	var collection_total := Market.value(ids,ui.career)
 	_update_section()
@@ -653,7 +662,7 @@ func _show_item(ids: Array) -> void:
 		return
 	var id := selected_id
 	var row := Market.item(id)
-	var heading := _label(str(row.get("name",id)),18,INK)
+	var heading := _label(str(row.get("name",id)),22,INK)
 	heading.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	inspector.add_child(heading)
 	var meta := _label(_rarity(str(row.get("rarity","")))+" · "+_wear(str(row.get("wear",""))),12,Color(str(row.get("color","#ffffff"))))
@@ -1031,14 +1040,15 @@ func _label(value: String,font_size: int,color: Color) -> Label:
 
 func _metric(parent: Container,title: String,color: Color) -> Label:
 	var panel := PanelContainer.new()
-	var metric_style := _surface(Color("#171e28"),EDGE,8,6)
+	var metric_style := _surface(Color("#171e28"),EDGE,8,9)
+	metric_style.border_width_bottom=2
 	panel.add_theme_stylebox_override("panel",metric_style)
 	panel.custom_minimum_size.x=112
 	parent.add_child(panel)
 	var col := VBoxContainer.new()
 	panel.add_child(col)
 	col.add_child(_label(title,11,MUTED))
-	var number := _label("—",21,color)
+	var number := _label("—",25,color)
 	col.add_child(number)
 	return number
 
@@ -1086,7 +1096,7 @@ func _tile(id: String,price: int,ids: Array) -> Button:
 	tile.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	var selected := id==selected_id
 	var rarity_color := Color(str(row.get("color","#777777")))
-	var style := _surface(Color("#1b202b").lerp(rarity_color,0.06),ACCENT if selected else EDGE,7,6)
+	var style := _surface(Color("#171e29").lerp(rarity_color,0.08),ACCENT if selected else EDGE,7,6)
 	style.set_border_width_all(2 if selected else 1)
 	style.border_width_top=3
 	style.border_color=ACCENT if selected else rarity_color.darkened(0.45)
@@ -1128,7 +1138,7 @@ func _tile(id: String,price: int,ids: Array) -> Button:
 	var footer := HBoxContainer.new()
 	footer.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	content.add_child(footer)
-	var cost := _label("$%d"%price,16,ACCENT)
+	var cost := _label("$%d"%price,19,ACCENT)
 	cost.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	cost.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	footer.add_child(cost)

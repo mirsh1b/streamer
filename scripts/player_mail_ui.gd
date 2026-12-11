@@ -101,10 +101,11 @@ static func build(ui,parent: Control) -> void:
 	var box: VBoxContainer = ui._card(parent,"","",0)
 	box.name="PlayerMailbox"
 	var selected := Mail.find(ui.career,ui.mail_selected)
-	if not selected.is_empty():
+	var wide: bool=is_instance_valid(ui.page_scroll) and ui.page_scroll.size.x>=1080.0
+	if not selected.is_empty() and not wide:
 		letter_view(ui,box,selected)
 		return
-	ui.mail_selected=0
+	if selected.is_empty(): ui.mail_selected=0
 	var bar := HFlowContainer.new()
 	bar.name="MailFolders"
 	bar.add_theme_constant_override("h_separation",6)
@@ -129,7 +130,7 @@ static func build(ui,parent: Control) -> void:
 	identity.add_theme_constant_override("separation",1)
 	masthead.add_child(identity)
 	identity.add_child(ui._label(loc(ui,"CAREER CORRESPONDENCE","КАРЬЕРНАЯ ПЕРЕПИСКА"),11,Color("#a994f5"),true))
-	identity.add_child(ui._label(loc(ui,"Mailbox","Почта"),29,ui.TEXT,true))
+	identity.add_child(ui._label(loc(ui,"Mailbox","Почта"),36,ui.TEXT,true))
 	var count_line: Label = ui._label(loc(ui,"%d unread · %d offers · %d connections","Новых: %d · Предложений: %d · Связей: %d")%[unread,pending_offers,pending_network],13,ui.MUTED,false)
 	count_line.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	identity.add_child(count_line)
@@ -167,10 +168,33 @@ static func build(ui,parent: Control) -> void:
 		visible.append(m)
 	var pages := maxi(1,ceili(float(visible.size())/12.0))
 	ui.mail_page=clampi(ui.mail_page,0,pages-1)
+	var workspace: Control=box
+	if wide:
+		var columns:=HFlowContainer.new()
+		columns.name="MailWorkspace"
+		columns.add_theme_constant_override("h_separation",12)
+		columns.add_theme_constant_override("v_separation",12)
+		box.add_child(columns)
+		workspace=columns
+	var list_frame:=PanelContainer.new()
+	list_frame.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	if wide: list_frame.custom_minimum_size.x=320
+	var list_skin:=letter_style(Color("#a994f5"),false)
+	list_skin.set_border_width_all(1)
+	list_skin.set_corner_radius_all(8)
+	for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]: list_skin.set_content_margin(side,10)
+	list_frame.add_theme_stylebox_override("panel",list_skin)
+	workspace.add_child(list_frame)
 	var list := VBoxContainer.new()
 	list.name="MailList"
-	list.add_theme_constant_override("separation",3)
-	box.add_child(list)
+	list.add_theme_constant_override("separation",4)
+	list_frame.add_child(list)
+	var list_head:=HBoxContainer.new()
+	list.add_child(list_head)
+	var folder_title: Label=ui._label(loc(ui,"Letters","Письма"),20,ui.TEXT,true)
+	folder_title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	list_head.add_child(folder_title)
+	list_head.add_child(ui._label(str(visible.size()),14,ui.MUTED,false))
 	for m in visible.slice(ui.mail_page*12,(ui.mail_page+1)*12):
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation",10)
@@ -182,14 +206,19 @@ static func build(ui,parent: Control) -> void:
 		open.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		open.clip_text=true
 		open.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-		open.custom_minimum_size.y = UISizes.BUTTON_HEIGHT
+		open.custom_minimum_size.y = maxi(UISizes.BUTTON_HEIGHT,46)
 		open.tooltip_text=title
 		var category := letter_category(m)
 		var tint := letter_tint(category)
 		open.icon=letter_icon(category)
 		open.add_theme_constant_override("icon_max_width",26)
 		open.add_theme_constant_override("h_separation",9)
-		open.add_theme_stylebox_override("normal",letter_style(tint,fresh))
+		var row_skin:=letter_style(tint,fresh)
+		if not selected.is_empty() and int(m["id"])==int(selected["id"]):
+			row_skin.bg_color=Color("#28263c")
+			row_skin.border_color=Color("#a994f5")
+			row_skin.border_width_left=3
+		open.add_theme_stylebox_override("normal",row_skin)
 		open.add_theme_stylebox_override("hover",letter_style(tint,fresh,true))
 		var pressed := letter_style(tint,fresh,true)
 		open.add_theme_stylebox_override("pressed",pressed)
@@ -236,7 +265,7 @@ static func build(ui,parent: Control) -> void:
 	# No pagination chrome for a single page.
 	if pages>1:
 		var pager := HBoxContainer.new()
-		box.add_child(pager)
+		list.add_child(pager)
 		var prev := button(ui,pager,"‹","MailPrev",Callable(ui,"_mail_page").bind(-1))
 		prev.disabled=ui.mail_page<=0
 		UISizes.set_button_hint(prev,loc(ui,"First page","Первая страница"),loc(ui,"Previous page","Предыдущая страница"))
@@ -244,6 +273,39 @@ static func build(ui,parent: Control) -> void:
 		var next := button(ui,pager,"›","MailNext",Callable(ui,"_mail_page").bind(1))
 		next.disabled=ui.mail_page+1>=pages
 		UISizes.set_button_hint(next,loc(ui,"Last page","Последняя страница"),loc(ui,"Next page","Следующая страница"))
+
+	if wide:
+		var reader_frame:=PanelContainer.new()
+		reader_frame.name="MailReadingPane"
+		reader_frame.custom_minimum_size=Vector2(420,250)
+		reader_frame.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		reader_frame.size_flags_stretch_ratio=1.6
+		var reader_skin:=letter_style(Color("#a994f5"),false)
+		reader_skin.set_border_width_all(1)
+		reader_skin.set_corner_radius_all(8)
+		for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]: reader_skin.set_content_margin(side,16)
+		reader_frame.add_theme_stylebox_override("panel",reader_skin)
+		workspace.add_child(reader_frame)
+		var reader:=VBoxContainer.new()
+		reader.add_theme_constant_override("separation",10)
+		reader_frame.add_child(reader)
+		if selected.is_empty():
+			reader.alignment=BoxContainer.ALIGNMENT_CENTER
+			var emblem_empty:=TextureRect.new()
+			emblem_empty.texture=letter_icon("message")
+			emblem_empty.custom_minimum_size=Vector2(48,48)
+			emblem_empty.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+			emblem_empty.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			emblem_empty.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+			reader.add_child(emblem_empty)
+			var empty_title: Label=ui._label(loc(ui,"Choose a letter","Выбери письмо"),20,ui.TEXT,true)
+			empty_title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+			reader.add_child(empty_title)
+			var empty_note: Label=ui._label(loc(ui,"Open a letter to read its details.","Открой письмо, чтобы прочитать подробности."),14,ui.MUTED,true)
+			empty_note.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+			reader.add_child(empty_note)
+		else:
+			letter_view(ui,reader,selected)
 
 static func letter_view(ui,box: VBoxContainer,selected: Dictionary) -> void:
 	var nav := HBoxContainer.new()
@@ -253,7 +315,7 @@ static func letter_view(ui,box: VBoxContainer,selected: Dictionary) -> void:
 	detail.name="MailDetail"
 	detail.add_theme_constant_override("separation",12)
 	box.add_child(detail)
-	var heading: Label=ui._label(subject(ui,selected),22,ui.TEXT,true)
+	var heading: Label=ui._label(subject(ui,selected),28,ui.TEXT,true)
 	heading.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	var title_row := HBoxContainer.new()
 	title_row.add_theme_constant_override("separation",10)
