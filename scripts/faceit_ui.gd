@@ -35,6 +35,7 @@ const Dialogue = preload("res://scripts/social_dialogue.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const BoostEvidence = preload("res://scripts/identity_boost_evidence.gd")
+const EncounterMemory = preload("res://scripts/identity_encounter_memory.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
 const Roles = preload("res://scripts/role_system.gd")
 const Art = preload("res://scripts/visual_assets.gd")
@@ -2202,8 +2203,9 @@ static func profile(ui) -> void:
 					_rival_card(ui,analysis,state,id,rival)
 				else:
 					analysis.add_child(ui._label("Очные встречи пока не записаны." if ui.ui_language=="ru" else "No head-to-head matches recorded yet.",13,MUTED,false))
-			if id!="you" and Accounts.encountered(ui.career,id):
+			if _recognition_available(ui,id):
 				account_inquiry(ui,extra,id,false)
+			if id!="you" and Accounts.encountered(ui.career,id):
 				report_panel(ui,extra,id)
 		_:
 			if id=="you":
@@ -2259,9 +2261,20 @@ static func _faceit_relationships(ui,parent: Control,p: Dictionary,id: String) -
 			var empty: VBoxContainer=ui._card(history,"Очные встречи" if ui.ui_language=="ru" else "Head-to-head","",0)
 			empty.add_child(ui._label("Очные встречи пока не записаны." if ui.ui_language=="ru" else "No head-to-head matches recorded yet.",13,MUTED,false))
 
+# Personal memory remains available across account switches, but does not
+# grant the active account friendship or reporting privileges.
+static func _recognition_available(ui,id: String) -> bool:
+	if id.is_empty() or id=="you": return false
+	if Accounts.encountered(ui.career,id): return true
+	if not ui.faceit_workspace: return false
+	var uid:=BoostEvidence.account_uid(ui.career,World.profile(ui.career,id))
+	var raw_history: Variant=ui.career.get("faceit_history",[])
+	return EncounterMemory.has_encounter(ui.career,"you",uid,raw_history if raw_history is Array else [],int(ui.career.get("day",1)))
+
 static func _faceit_account_reports(ui,parent: Control,id: String) -> void:
-	if id!="you" and Accounts.encountered(ui.career,id):
+	if _recognition_available(ui,id):
 		account_inquiry(ui,parent,id,false)
+	if id!="you" and Accounts.encountered(ui.career,id):
 		report_panel(ui,parent,id)
 
 static func _profile_social(ui, parent: Control, p: Dictionary, id: String) -> void:
@@ -3066,7 +3079,7 @@ static func account_inquiry(ui, parent: Control, id: String, direct: bool) -> vo
 	recognition.build(ui,parent,World.profile(ui.career,id),id)
 	if not direct and Rules.is_friend(ui.career,id):
 		parent.add_child(ui._button("MESSAGE",Callable(ui,"_open_social_contact").bind(id),true))
-	elif not direct and not Rules.is_blocked(ui.career,id):
+	elif not direct and Accounts.encountered(ui.career,id) and not Rules.is_blocked(ui.career,id):
 		friendship_controls(ui,parent,id)
 
 static func report_panel(ui, parent: Control, id: String) -> void:
