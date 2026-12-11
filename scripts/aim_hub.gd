@@ -1045,7 +1045,9 @@ static func _update_registration(c: Dictionary, reg: Dictionary, now: int) -> vo
 	var minute_at:=int(c.get("calendar",{}).get("minute",480))
 	for i in range(reg["queue"].size()):
 		var id: String = reg["queue"][i]
-		if int(reg["slots"][i])>now or roster.has(id) or (modern_registration and attempted.has(id)): continue
+		var arrival := int(reg["slots"][i])
+		# Catch up only registration attempts scheduled within the actual window.
+		if arrival<int(reg["open"]) or arrival>=int(reg["close"]) or arrival>now or roster.has(id) or (modern_registration and attempted.has(id)): continue
 		# Each NPC has one registration attempt, not a fresh roll on every UI tick.
 		if modern_registration: attempted[id]=true
 		if roster.size()>=capacity: continue

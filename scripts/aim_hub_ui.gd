@@ -1843,6 +1843,22 @@ static func _cup_stamp(stamp: int) -> String:
 
 # Read the actual settled tournament ledger, without calling daily_events()
 # or simulating anything from a UI refresh.
+static func _confirmed_bracket(reg: Dictionary,bracket: Dictionary) -> bool:
+	if reg.get("status","") not in ["STARTED","FINISHED"] or bracket.is_empty(): return false
+	if str(bracket.get("id","legacy"))!=str(reg.get("id","legacy")): return false
+	var confirmed: Array=reg.get("roster",[])
+	var draw: Variant=bracket.get("roster",[])
+	if not draw is Array: return false
+	var seen := {}
+	for raw in draw:
+		var id := str(raw)
+		if id.is_empty(): continue
+		if not id in confirmed or seen.has(id): return false
+		seen[id]=true
+	for raw in confirmed:
+		if not str(raw).is_empty() and not seen.has(str(raw)): return false
+	return seen.size()>=2
+
 static func _cup_view_data(ui) -> Dictionary:
 	var s: Dictionary=ui.career.get("aim_hub",{})
 	var events: Array=s.get("daily_cups",[])
@@ -1877,7 +1893,8 @@ static func _cup_view_data(ui) -> Dictionary:
 		events=presented
 	var active: bool=cup.get("status","")=="ACTIVE" and str(cup.get("id","legacy"))==str(reg["id"])
 	var bracket: Dictionary=cup if active else reg.get("bracket",{})
-	var preview := bracket.is_empty()
+	# An old cached or projected bracket must never override the registration ledger.
+	var preview := not _confirmed_bracket(reg,bracket)
 	if preview:
 		var copied:=reg.duplicate()
 		copied["draw"]=reg.get("draw",[]).duplicate()
@@ -2091,14 +2108,16 @@ static func _draw_cups(ui,page:Control,data:Dictionary,old_frame:Control=null) -
 		if is_instance_valid(old_frame): old_frame.queue_free()
 		var lobby := panel(bracket_view,_localized(ui,"REGISTRATION LOBBY","ЗАЛ РЕГИСТРАЦИИ"),ink,Color("#151e2c"),10)
 		var cancelled: bool=reg["status"]=="CANCELLED"
-		lobby.add_child(strong_label(_localized(ui,"Cup cancelled","Кубок отменён") if cancelled else _localized(ui,"Draw after registration closes","Жеребьёвка после регистрации"),21,ink,true))
-		lobby.add_child(label(_localized(ui,"Not enough eligible participants at closing time.","На момент закрытия не хватило допущенных участников.") if cancelled else _localized(ui,"Only confirmed entrants appear here. Opponents are assigned when registration closes.","Здесь только записавшиеся участники. Пары определятся после закрытия регистрации."),13,MUTED,true))
+		var unavailable: bool=reg["status"] in ["STARTED","FINISHED"]
+		var lobby_title := _localized(ui,"Cup cancelled","Кубок отменён") if cancelled else _localized(ui,"Confirmed draw unavailable","Подтверждённая сетка недоступна") if unavailable else _localized(ui,"Draw after registration closes","Жеребьёвка после регистрации")
+		lobby.add_child(strong_label(lobby_title,21,ink,true))
+		lobby.add_child(label(_localized(ui,"Not enough eligible participants at closing time.","На момент закрытия не хватило допущенных участников.") if cancelled else _localized(ui,"The saved draw does not match the confirmed entrants. No unverified pairings are shown.","Сохранённая сетка не совпадает с заявками. Неподтверждённые пары скрыты.") if unavailable else _localized(ui,"Only confirmed entrants appear here. Opponents are assigned when registration closes.","Здесь только записавшиеся участники. Пары определятся после закрытия регистрации."),13,MUTED,true))
 		var numbers := row(lobby,8)
 		metric(numbers,_localized(ui,"CONFIRMED","ПОДТВЕРЖДЕНО"),str(roster.size()),ink)
 		metric(numbers,_localized(ui,"FREE PLACES","СВОБОДНЫЕ МЕСТА"),str(maxi(0,capacity-roster.size())),WHITE)
 		var roster_meter := meter(lobby,float(roster.size()),float(capacity),8)
 		roster_meter.add_theme_stylebox_override("fill",surface(ink,ink,3))
-		if not cancelled:
+		if not cancelled and not unavailable:
 			line(lobby,_localized(ui,"Draw time","Время жеребьёвки"),_cup_stamp(int(reg["close"])),ink)
 		var people := GridContainer.new()
 		people.columns=3 if wide else 1
