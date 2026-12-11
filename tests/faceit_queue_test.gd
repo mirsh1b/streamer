@@ -94,8 +94,11 @@ func _initialize() -> void:
 	assert(Queue.queued(restored,first))
 	Queue.refresh(restored,1,1080,[],[first])
 	assert(not Queue.queued(restored,first))
-	var shared := World.make_lobby(c,[],"MIRAGE",123,999999,true)
+	var diagnostics: Dictionary = {}
+	var shared := World.make_lobby(c,[],"MIRAGE",123,999999,true,[],diagnostics)
 	assert(not shared.is_empty())
+	assert(int(diagnostics.get("queued",-1))==Queue.count(c))
+	assert(int(diagnostics.get("compatible",-1))>=9 and int(diagnostics["compatible"])<=Queue.count(c),"Displayed pool must count real eligible ordinary owners")
 	for member in shared["ours"]+shared["theirs"]:
 		if member["id"]!="you": assert(Queue.queued(c,str(member["id"])))
 	# A declined participant leaves; non-decliners stay. Find deterministic
