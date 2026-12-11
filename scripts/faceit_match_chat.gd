@@ -4,6 +4,7 @@ extends RefCounted
 # settlement, no network, no ownership disclosure, no fabricated friend action.
 const Voice = preload("res://scripts/faceit_match_chat_voice.gd")
 const Context = preload("res://scripts/faceit_match_chat_context.gd")
+const Delivery = preload("res://scripts/faceit_match_chat_delivery.gd")
 const Format = preload("res://scripts/match_score_rules.gd")
 const Personality = preload("res://scripts/npc_chat_personality.gd")
 const KEY := "_faceit_chat_v1"
@@ -33,7 +34,7 @@ static func begin(result: Dictionary,lobby: Dictionary,seed_value: int) -> Dicti
 	var roster: Array=[]
 	var seen := {}
 	var human := -1
-	var revision := 2 if int(lobby.get("_faceit_chat_revision",1))>=2 else 1
+	var revision := clampi(int(lobby.get("_faceit_chat_revision",1)),1,3)
 	for i in range(10):
 		var p: Dictionary=board[i]
 		var id := str(p.get("id",""))
@@ -43,14 +44,15 @@ static func begin(result: Dictionary,lobby: Dictionary,seed_value: int) -> Dicti
 		seen[id]=true
 		if id=="you": human=i
 		roster.append({"id":id,"name":_clean(str(p.get("name","")),32),"side":int(p.get("team",-1)),"elo":int(stamp.get("elo",0)),"pro":bool(stamp["pro"]),"public_pro":bool(stamp["public_pro"])})
-		if revision==2 and stamp.get("voice") is Dictionary: roster.back()["voice"]=stamp["voice"].duplicate()
+		if revision>=2 and stamp.get("voice") is Dictionary: roster.back()["voice"]=stamp["voice"].duplicate(true)
+		if revision>=3: roster.back()["role"]=str(p.get("role",""))
 		if roster.back()["name"].is_empty() or int(roster.back()["side"]) not in [0,1]: return {}
 	var state := {"seed":seed_value,"roster":roster,"human":human,"rows":[],"traits":{},"party_groups":lobby.get("party_groups",[]),"party_ids":lobby.get("party_ids",[])}
 	state["revision"]=revision
 	var rng := _rng(state,0)
 	state["limit"]=rng.randi_range(8,MAX_MESSAGES)
 	result["match_chat_version"]=VERSION
-	if revision==2: result["match_chat_revision"]=2
+	if revision>=2: result["match_chat_revision"]=revision
 	result["match_chat_limit"]=state["limit"]
 	result["match_chat"]=state["rows"]
 	_warmup(state,rng)
@@ -105,6 +107,10 @@ static func _speaker(state: Dictionary,target: int,channel: String,topic: String
 			weight*=0.5+float(traits["ambition"])*0.012
 			if int(roster[target]["elo"])-int(roster[i]["elo"])>800: weight*=1.5
 		if topic in ["CLUTCH","ACE","MULTI"] and roster[i]["side"]==roster[target]["side"]: weight*=1.5
+		if int(state.get("revision",1))>=3:
+			weight*=Delivery.weight(roster[i],traits,topic,channel,roster[i]["side"]==roster[target]["side"])
+			if topic in ["LOSS","DRY"]: weight*=lerpf(1.25,0.75,float(traits.get("patience",50))/100.0)
+			if _same_party(state,i,target) and topic!="FAN": weight*=1.35
 		candidates.append(i)
 		weights.append(weight)
 		total+=weight
@@ -132,13 +138,17 @@ static func _say(state: Dictionary,target: int,channel: String,topic: String,rou
 	var style := str(_traits(state,actor)["style"])
 	var name: String=state["roster"][target]["name"]
 	var words := Context.moment(topic,style,name,rng,channel,facts) if int(state.get("revision",1))>=2 else Voice.render(topic,style,name,rng,channel)
+	if int(state.get("revision",1))>=3 and topic=="FAN": words=Delivery.fan(name,_traits(state,actor),rng)
+	if int(state.get("revision",1))>=3:
+		words=Delivery.decorate(words,state["roster"][actor],_traits(state,actor),topic,channel,rng)
 	return _append(state,actor,target,channel,topic,round_no,words,reply_to)
 
 static func _warmup(state: Dictionary,rng: RandomNumberGenerator) -> void:
 	var targets: Array[int]=[]
 	for i in range(10):
 		if bool(state["roster"][i]["public_pro"]): targets.append(i)
-	if not targets.is_empty() and rng.randf()<0.68:
+	var chance := 0.68 if int(state.get("revision",1))<3 else 0.45
+	if not targets.is_empty() and rng.randf()<chance:
 		var target := targets[rng.randi_range(0,targets.size()-1)]
 		if _say(state,target,"ALL","FAN",0,rng): return
 	if rng.randf()<0.36:
@@ -252,7 +262,7 @@ static func _reply_v2(state: Dictionary,number: int,rng: RandomNumberGenerator) 
 			if actor<0: actor=_speaker(state,target,channel,"ACK",number,rng)
 		elif kind=="FAN": topic="FAN"
 		elif kind=="HELLO": topic="HELLO"
-		elif kind in ["CLUTCH","ACE","MULTI","EXACT_MULTI","DEFUSE"]: topic="PRAISE"
+		elif kind in ["CLUTCH","ACE","MULTI","EXACT_MULTI","DEFUSE","AWP_MULTI","HS_MULTI","PLANT"]: topic="PRAISE"
 		elif kind in ["FLASH","TRADE"]: topic="HELP"
 		elif kind in ["LOSS","DRY","COMEBACK"]: topic="ENCOURAGE"
 		if topic.is_empty() or actor<0 or actor==target or not _available(state,actor,number): continue
@@ -401,6 +411,22 @@ static func _advance_v2(state: Dictionary,result: Dictionary,entry: Dictionary,f
 		if not delta[i] is Dictionary: continue
 		var kills := int(delta[i].get("kills",0))
 		if kills in [3,4]: _fact_candidate(candidates,"EXACT_MULTI",i,"ALL" if rng.randf()<0.3 else "TEAM",_score(entry,int(i>=5)),{"kills":kills})
+	if int(state.get("revision",1))>=3:
+		# Only actual weapon/headshot events from this round; no assumptions
+		# about where a player stood or what an opponent privately knew.
+		var awp := [0,0,0,0,0,0,0,0,0,0]
+		var headshots := [0,0,0,0,0,0,0,0,0,0]
+		for e in entry.get("events",[]):
+			var actor := int(e.get("actor",-1))
+			if actor<0 or actor>=10: continue
+			if e.get("type")=="kill":
+				if e.get("weapon")=="AWP": awp[actor]+=1
+				if bool(e.get("headshot",false)): headshots[actor]+=1
+			elif e.get("type")=="plant":
+				_fact_candidate(candidates,"PLANT",actor,"TEAM",_score(entry,int(actor>=5)))
+		for i in range(10):
+			if awp[i]>=2: _fact_candidate(candidates,"AWP_MULTI",i,"ALL",_score(entry,int(i>=5)),{"kills":awp[i]})
+			if headshots[i]>=2: _fact_candidate(candidates,"HS_MULTI",i,"ALL",_score(entry,int(i>=5)),{"kills":headshots[i]})
 	var version := Format.version_of(result)
 	var half := Format.half(version)
 	if number==Format.regulation(version) and int(entry.get("our_score",0))==int(entry.get("enemy_score",0)):

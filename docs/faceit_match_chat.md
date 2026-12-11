@@ -24,3 +24,31 @@ Static integration reviewed against main at commit 98c3d2dd486a6dc18223c3b810020
 - New triggers: pistol round, halftime, match point calculated from the actual score rules, regulation tie and overtime, four-round deficit recovered to a tie, three-round losing streak, exact multi-kill count and winner/loser-specific finish. A real last-round ace or clutch is prioritized over GG. Public/team channels retain existing access rules. Counts and scores come from the settled round ledger, not imagined events. Early match spam is reduced and two slots are reserved for the player and ending in human matches, one slot in NPC-only matches, subject to player usage.
 - New interface: public/team filters, reply preview showing only visible/unmuted source messages, direct reply composer, send availability by round, retained draft while waiting, and Chat tab retained when a match finishes. Same cap, independent RNG and no gameplay/social balance changes.
 - No new tests, simulations, CI workflow runs or Godot compilation requested or performed. Static review only; unique phrase count, graphics, save/replay, and actual engine compile remain unverified. The revision is not yet a tested stable build.
+
+## Revision 3 — public interview themes and individual delivery
+
+Seventeen public-reference profiles have explicitly documented communication themes (not copied quotes, not assessments of private personality). The source registry in `faceit_match_chat_delivery.gd` records HLTV interview IDs and the narrowly supported themes. All lines are original fictional writing; translated interviews do not establish native-language vocabulary. The roster's verified original handle and public recognition gate are required to use a named profile. An alias uses generic vocabulary, never reveals the owner through a named signature.
+
+Every participant, including generated NPCs without public references, gets account-stable delivery variation, role-based preferences, existing personality and patience, party familiarity, and context-aware team-only follow-ups. No new gameplay attributes or changes to combat/economy/social outcomes. Fan reactions now distinguish restrained greetings from enthusiastic requests and occur less frequently; professional initiators remain excluded. Additional actual-ledger reactions cover two or more AWP kills, two or more headshots and a planted bomb. The cap remains 8–10; existing v1/v2 replay paths retain their original selection logic.
+
+Public research basis (historical examples, not current roster claims):
+- s1mple: https://www.hltv.org/news/28907, https://www.hltv.org/news/28912
+- m0NESY: https://www.hltv.org/news/41494, https://www.hltv.org/news/45873
+- donk: https://www.hltv.org/news/38186
+- ZywOo: https://www.hltv.org/news/32656, https://www.hltv.org/news/36284
+- NiKo: https://www.hltv.org/news/44574
+- Aleksib: https://www.hltv.org/news/24145
+- ropz: https://www.hltv.org/news/41213
+- sh1ro: https://www.hltv.org/news/38092
+- Jame: https://www.hltv.org/news/43911, https://www.hltv.org/news/40014
+- apEX: https://www.hltv.org/news/45982
+- Twistzz: https://www.hltv.org/news/42888
+- karrigan: https://www.hltv.org/news/42271
+
+- b1t: https://www.hltv.org/news/46197
+- flameZ: https://www.hltv.org/news/36779 , https://www.hltv.org/news/45684
+- XANTARES: https://www.hltv.org/news/25767 , https://www.hltv.org/news/43094
+- frozen: https://www.hltv.org/news/45213
+- device: https://www.hltv.org/news/42497
+
+Static integration only. No tests, game launch, simulations or CI workflows started. Coverage is 17 interview-informed profiles plus generic role/trait delivery for all others; it is not individual research of every roster member. Unique generated text count and Godot runtime remain unverified.

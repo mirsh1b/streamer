@@ -4,6 +4,7 @@ extends RefCounted
 # Reads only selected profiles and normalized inventory, not the entire roster.
 const KEY := "_identity_at_start"
 const ChatPersonality = preload("res://scripts/npc_chat_personality.gd")
+const ChatDelivery = preload("res://scripts/faceit_match_chat_delivery.gd")
 const ReferenceNames = preload("res://scripts/npc_nicknames.gd")
 
 static func _dict(value: Variant) -> Dictionary:
@@ -92,7 +93,13 @@ static func _chat_profile(c: Dictionary,profile: Dictionary,row: Dictionary) -> 
 	# Only the voice parameters cross into the chat engine; no owner ID or
 	# real-world handle is copied from a hidden alias. Internal only.
 	var voice := ChatPersonality.traits(operator)
-	return {"pro":pro,"public_pro":publicly_known,"elo":int(profile.get("elo",0)),"voice":{"style":voice["style"],"sociability":voice["sociability"],"patience":voice["patience"],"ambition":voice["ambition"]}}
+	# Curated public vocabulary is keyed by the original roster reference, not
+	# a user-entered nickname. Renamed or secret accounts never inherit it.
+	var handle := ""
+	if publicly_known and operator!="you" and str(profile.get("public_handle","")).to_lower()==ChatPersonality.original_name(operator):
+		handle=ChatPersonality.original_name(operator)
+	var delivery := ChatDelivery.freeze(voice,str(row.get("account_uid","")),handle)
+	return {"pro":pro,"public_pro":publicly_known,"elo":int(profile.get("elo",0)),"voice":{"style":delivery.get("style",voice["style"]),"sociability":voice["sociability"],"patience":voice["patience"],"ambition":voice["ambition"],"delivery":delivery}}
 
 static func freeze(c: Dictionary, lobby: Dictionary, ours: Array, theirs: Array) -> void:
 	var records := {}
@@ -119,7 +126,7 @@ static func freeze(c: Dictionary, lobby: Dictionary, ours: Array, theirs: Array)
 	for id in chat_profiles.keys():
 		if not records.has(id): chat_profiles.erase(id)
 	lobby["_faceit_chat_v1"]=chat_profiles
-	lobby["_faceit_chat_revision"]=2
+	lobby["_faceit_chat_revision"]=3
 
 # Legacy lobbies have no stamp: preserve the old slot check in Accounts.
 # New stamped lobbies fail closed for the human if the account UID changed.
