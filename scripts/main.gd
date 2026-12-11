@@ -2436,7 +2436,7 @@ func _confirm_roles() -> void:
 	incident_event = {}
 	incident_answer = ""
 	match_friend_notice = ""
-	_advance_clock(10, true)
+	await _advance_clock(10, true)
 	Roles.prepare(pending_lobby,requested_role,insist_role,requested_ct,str(pending_lobby["map"]),negotiation_context)
 	room_stage = "WARMUP"
 	room_paused = false
@@ -2467,14 +2467,15 @@ func _confirm_roles() -> void:
 			await _wait_room(BREAK_SECONDS)
 			# MR15 uses the same three-minute round slot as background LIVE.
 			# The presentation break does not add a second clock charge.
-			if format_version < MatchFormat.CURRENT: _advance_clock(5, true)
+			if format_version < MatchFormat.CURRENT:
+				await _advance_clock(5, true)
 		room_stage = "LIVE"
 		_update_room_score()
 		await _wait_room(ROUND_SECONDS)
 		room_simulator.play_round(room_tactic, room_buy)
 		if not room_simulator.incident_pending.is_empty():
 			await _resolve_live_incident()
-		_advance_clock(MatchFormat.ROUND_MINUTES if format_version >= MatchFormat.CURRENT else 2, true)
+		await _advance_clock(MatchFormat.ROUND_MINUTES if format_version >= MatchFormat.CURRENT else 2, true)
 		room_round = room_result["rounds"].size()
 		_update_room_score()
 	_finish_match(room_result)
@@ -6566,7 +6567,7 @@ func _aim_find_money(stake: int) -> void:
 			found = true
 			break
 		if waited==30: break
-		_advance_clock(3,true)
+		await _advance_clock(3,true)
 		waited += 3
 	activity_busy = false
 	aim_notice = ("Соперник найден") if found else ("Никто сейчас не ищет денежную дуэль")
