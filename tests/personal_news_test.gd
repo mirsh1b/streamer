@@ -104,6 +104,12 @@ func _run() -> void:
 	assert(layout is HBoxContainer)
 	var selection_buttons := body.find_children("NewsSelect*","Button",true,false)
 	assert(not selection_buttons.is_empty())
+	for item in selection_buttons:
+		assert((item as Button).custom_minimum_size.y==News.FEED_ROW_HEIGHT)
+		assert((item as Button).clip_contents)
+	assert(body.find_child("NewsFeedNavigation",true,false)!=null)
+	assert(body.find_child("NewsProvenance",true,false)!=null)
+	assert(not (game.get("page_scroll") as ScrollContainer).get_h_scroll_bar().visible)
 	if selection_buttons.size()>1:
 		var first_button := selection_buttons[0] as Button
 		var second_button := selection_buttons[1] as Button

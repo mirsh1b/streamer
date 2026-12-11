@@ -14,6 +14,8 @@ const GREEN := Color("#98dd91")
 const Data = preload("res://scripts/personal_news_data.gd")
 const Design = preload("res://scripts/cyber_design.gd")
 const PAGE_SIZE := 10
+const FEED_ROW_HEIGHT := 64
+const FEED_GAP := 3
 const TOPIC_FILTERS := ["STREAMERS","FACEIT_RECORDS","PRO_RECORDS","DM_RECORDS","AIM_NEWS","TRANSFERS","UPDATES"]
 const SCOPE_FILTERS := ["PERSONAL","CONTACTS","SCENE","ALL"]
 const JOURNAL_FILTERS := ["UNREAD","SAVED","ARCHIVE"]
@@ -402,14 +404,19 @@ static func _preview_metrics(ui,parent: Control,row: Dictionary) -> void:
 	parent.add_child(metrics)
 	for pair in entries:
 		var cell := PanelContainer.new()
-		cell.custom_minimum_size.x = 78
+		cell.custom_minimum_size.x = 62
 		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		cell.add_theme_stylebox_override("panel",UI.surface(Design.ALT,Design.LINE,5))
+		var metric_skin := UI.surface(Color("#101e2e").lerp(_news_color(row),0.07),Design.LINE,5)
+		metric_skin.content_margin_top=3
+		metric_skin.content_margin_bottom=3
+		metric_skin.content_margin_left=6
+		metric_skin.content_margin_right=6
+		cell.add_theme_stylebox_override("panel",metric_skin)
 		metrics.add_child(cell)
 		var column := VBoxContainer.new()
 		column.add_theme_constant_override("separation",0)
 		cell.add_child(column)
-		var value: Label = ui._label(pair[1],22,_news_color(row),true)
+		var value: Label = ui._label(pair[1],19,_news_color(row),true)
 		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		column.add_child(value)
 		var caption: Label = ui._label(pair[0],11,Design.MUTED,false)
@@ -421,64 +428,79 @@ static func _preview(ui, parent: Control, row: Dictionary) -> void:
 		parent.remove_child(child)
 		child.queue_free()
 	ui.set_meta("news_selected",str(row["key"]))
-	var box: VBoxContainer = ui._card(parent,"","",0)
+	var box: VBoxContainer = _compact_card(parent)
 	box.name = "NewsHero"
 	box.set_meta("news_key",str(row["key"]))
 	var tint := _news_color(row)
 	var frame := box.get_parent().get_parent() as PanelContainer
 	frame.add_theme_stylebox_override("panel",Design.panel(tint,true))
-	var kicker: Label = ui._label(_category(ui,Data.topic(row))+"  ·  "+_stamp(ui,row),12,tint,true)
-	box.add_child(kicker)
+	var eyebrow := HFlowContainer.new()
+	eyebrow.add_theme_constant_override("h_separation",6)
+	box.add_child(eyebrow)
+	var kicker: Label = ui._label(_category(ui,Data.topic(row))+"  ·  "+_stamp(ui,row),11,tint,true)
+	kicker.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	eyebrow.add_child(kicker)
+	var is_read := Data.read(ui.career,str(row["key"]))
+	var status: Label=ui._label(_t(ui,"Прочитано","Read") if is_read else _t(ui,"● Новое","● New"),11,Design.MUTED if is_read else tint,true)
+	eyebrow.add_child(status)
 	var cover := HBoxContainer.new()
-	cover.add_theme_constant_override("separation",10)
+	cover.add_theme_constant_override("separation",8)
 	box.add_child(cover)
-	cover.add_child(_thumb(ui,row,Vector2(112,108)))
+	cover.add_child(_thumb(ui,row,Vector2(76,76)))
 	var headline := VBoxContainer.new()
 	headline.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cover.add_child(headline)
-	var title: Label = ui._label(_title(ui,row),23,ui.TEXT,true)
+	var title: Label = ui._label(_title(ui,row),20,ui.TEXT,true)
+	title.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	headline.add_child(title)
 	var detail := _detail(ui,row)
 	if not detail.is_empty():
 		var summary: Label = ui._label(detail,14,ui.MUTED,false)
 		summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		headline.add_child(summary)
+		box.add_child(summary)
 	_preview_metrics(ui,box,row)
 	var actions := HFlowContainer.new()
 	actions.add_theme_constant_override("h_separation",5)
 	box.add_child(actions)
 	var read_button: Button = ui._button(_event_action(ui,row),_read_story.bind(ui,row),true)
 	read_button.name = "NewsDetails"
-	read_button.custom_minimum_size.x = 140
+	read_button.custom_minimum_size.x = 128
+	_compact_action(read_button,true)
+	read_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	actions.add_child(read_button)
 	var saved := Data.saved(ui.career,str(row["key"]))
 	var bookmark: Button = ui._button("★" if saved else "☆",_save_story.bind(ui,row),false)
 	bookmark.name = "NewsBookmark"
 	bookmark.tooltip_text = _t(ui,"Убрать из сохранённых","Remove from saved") if saved else _t(ui,"Сохранить новость","Save story")
-	bookmark.custom_minimum_size.x = 34
+	bookmark.custom_minimum_size.x = 30
+	_compact_action(bookmark)
+	if saved: bookmark.add_theme_color_override("font_color",Design.GOLD)
 	actions.add_child(bookmark)
 	if row["source"]=="MAIL" and not bool(row.get("mail_missing",false)):
 		var mail: Button = ui._button(_t(ui,"Открыть письмо","Open mail"),_open_mail.bind(ui,int(row["data"]["id"])),false)
 		mail.name = "NewsMail_%d"%int(row["data"]["id"])
-		mail.custom_minimum_size.x = 112
+		mail.custom_minimum_size.x = 100
+		_compact_action(mail)
 		actions.add_child(mail)
 	elif Data.can_review_match(ui.career,row):
 		var review: Button = ui._button(_t(ui,"Разбор раундов","Round review"),_open_match_review.bind(ui,row),false)
 		review.name = "NewsMatchReview"
+		_compact_action(review)
 		actions.add_child(review)
 	elif bool(row.get("profile",false)):
 		var profile: Button = ui._button(_t(ui,"Профиль →","Profile →"),Callable(ui,"_open_profile").bind(str(row["id"]),"CAREER"),false)
-		profile.custom_minimum_size.x = 90
+		profile.custom_minimum_size.x = 84
+		_compact_action(profile)
 		actions.add_child(profile)
-	box.add_child(HSeparator.new())
-	box.add_child(ui._label(_t(ui,"ПОЧЕМУ ЭТА НОВОСТЬ ЗДЕСЬ?","WHY THIS STORY?"),11,Design.MUTED,true))
 	var why := _t(ui,"Публичное событие игрового мира.","A public event in the simulated world.")
 	if row["category"]=="PERSONAL": why = _t(ui,"Событие связано с твоей карьерой.","This event concerns your career.")
 	elif row["category"]=="CONTACTS": why = _t(ui,"Есть история знакомства: дружба, матч или повторные встречи.","There is a recorded connection: friendship, a match or repeated encounters.")
 	elif row["category"]=="UPDATES": why = _t(ui,"Обновление баланса в симуляции, не реальный патч Valve.","A balance update in the simulation, not a real Valve patch.")
 	if row["source"]=="STREAM_POST": why = _t(ui,"Игровой дневник: текст создан по реальному результату NPC внутри симуляции, не цитата человека.","Simulated diary based on the NPC match result, not a real-world quote.")
-	var why_label: Label = ui._label(why,12,Design.MUTED,false)
+	var why_label: Label = ui._label("ⓘ  "+why,11,Design.MUTED,false)
+	why_label.name="NewsProvenance"
+	why_label.tooltip_text=why
 	why_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(why_label)
 	UI.stabilize_layout(box)
@@ -494,14 +516,18 @@ static func _feed_row(ui,parent: Control,preview: Control,row: Dictionary,group:
 	button.toggle_mode = true
 	button.button_group = group
 	button.set_pressed_no_signal(selected)
-	button.custom_minimum_size.y = 76
+	button.custom_minimum_size.y = FEED_ROW_HEIGHT
+	button.clip_contents=true
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	button.tooltip_text = _title(ui,row)+"\n"+_detail(ui,row)
 	var tint := _news_color(row)
-	button.add_theme_stylebox_override("normal",UI.surface(Design.BG,Design.LINE,6))
+	var normal := UI.surface(Color("#101c2a"),Design.LINE,5)
+	normal.border_width_left=2
+	normal.border_color=Design.LINE.lerp(tint,0.28)
+	button.add_theme_stylebox_override("normal",normal)
 	button.add_theme_stylebox_override("hover",UI.surface(Design.ALT,tint.darkened(0.35),6))
-	var active := UI.surface(Design.ALT,tint,6)
+	var active := UI.surface(Color("#18283d").lerp(tint,0.09),tint,5)
 	active.border_width_left = 3
 	button.add_theme_stylebox_override("pressed",active)
 	button.add_theme_stylebox_override("hover_pressed",active)
@@ -509,7 +535,9 @@ static func _feed_row(ui,parent: Control,preview: Control,row: Dictionary,group:
 	var saved := Data.saved(ui.career,str(row["key"]))
 	var star: Button = ui._button("★" if saved else "☆",_save_story.bind(ui,row),false)
 	star.name = "NewsListBookmark_%d"%index
-	star.custom_minimum_size = Vector2(32,32)
+	_compact_action(star)
+	star.custom_minimum_size = Vector2(28,28)
+	star.add_theme_font_size_override("font_size",15)
 	star.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	star.tooltip_text = _t(ui,"Убрать из сохранённых","Remove from saved") if saved else _t(ui,"Сохранить новость","Save story")
 	if saved: star.add_theme_color_override("font_color",Design.GOLD)
@@ -518,18 +546,19 @@ static func _feed_row(ui,parent: Control,preview: Control,row: Dictionary,group:
 	button.add_child(pad)
 	pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for edge in ["left","right","top","bottom"]: pad.add_theme_constant_override("margin_"+edge,7)
+	for edge in ["left","right","top","bottom"]: pad.add_theme_constant_override("margin_"+edge,5)
 	var line := HBoxContainer.new()
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pad.add_child(line)
-	line.add_child(_thumb(ui,row,Vector2(50,52)))
+	line.add_theme_constant_override("separation",7)
+	line.add_child(_thumb(ui,row,Vector2(44,44)))
 	var copy := VBoxContainer.new()
 	copy.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	copy.add_theme_constant_override("separation",2)
+	copy.add_theme_constant_override("separation",1)
 	line.add_child(copy)
-	var kicker: Label = ui._label(("● " if not Data.read(ui.career,str(row["key"])) else "")+_category(ui,Data.topic(row))+"  ·  "+_stamp(ui,row)+( "  ★" if Data.saved(ui.career,str(row["key"])) else ""),11,tint,true)
-	var headline: Label = ui._label(_title(ui,row),14,ui.TEXT,true)
+	var kicker: Label = ui._label(("● " if not Data.read(ui.career,str(row["key"])) else "")+_short_filter(ui,Data.topic(row))+"  ·  "+_stamp(ui,row),11,tint,true)
+	var headline: Label = ui._label(_title(ui,row),13,ui.TEXT,true)
 	var summary: Label = ui._label(_detail(ui,row),11,Design.MUTED,false)
 	for label in [kicker,headline,summary]:
 		label.autowrap_mode = TextServer.AUTOWRAP_OFF
@@ -538,6 +567,21 @@ static func _feed_row(ui,parent: Control,preview: Control,row: Dictionary,group:
 	button.pressed.connect(func():
 		for other in group.get_buttons(): other.set_pressed_no_signal(other==button)
 		_preview(ui,preview,row))
+
+# A smaller card shell for the newsroom; don't change other sites' spacing.
+static func _compact_card(parent: Control) -> VBoxContainer:
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var skin := UI.surface(Color("#142234"),Color("#30465e"),6)
+	panel.add_theme_stylebox_override("panel",skin)
+	parent.add_child(panel)
+	var margin := MarginContainer.new()
+	for edge in ["left","right","top","bottom"]: margin.add_theme_constant_override("margin_"+edge,7)
+	panel.add_child(margin)
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation",5)
+	margin.add_child(body)
+	return body
 
 static func _choose_filter(ui,key: String) -> void:
 	if str(ui.get_meta("news_filter","FRONT"))==key: return
@@ -709,50 +753,58 @@ static func build(ui,parent: Control) -> void:
 	if wide: left.custom_minimum_size.x = 290
 	var preview := Design.column(layout,1.15)
 	preview.name = "NewsPreview"
-	var feed: VBoxContainer = ui._card(left,_t(ui,"СОБЫТИЯ","STORIES"),"",0)
+	var feed: VBoxContainer = _compact_card(left)
+	_feed_navigation(ui,feed,page,pages,rows.size())
 	var scroll := ScrollContainer.new()
 	scroll.name = "PersonalNewsList"
 	var available_height := clampf(ui.get_viewport_rect().size.y-270.0,240.0,720.0)
-	scroll.custom_minimum_size.y = minf(available_height,maxf(110.0,visible.size()*82.0+35.0)) if wide else minf(420.0,maxf(160.0,visible.size()*82.0+35.0))
+	var natural_height := float(visible.size()*(FEED_ROW_HEIGHT+FEED_GAP)-FEED_GAP)
+	scroll.custom_minimum_size.y = minf(available_height if wide else 360.0,natural_height)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	feed.add_child(scroll)
 	var body := VBoxContainer.new()
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation",4)
+	body.add_theme_constant_override("separation",FEED_GAP)
 	scroll.add_child(body)
 	var selected: Dictionary = visible[0]
 	var remembered := str(ui.get_meta("news_selected",""))
 	for row in visible:
 		if str(row["key"])==remembered: selected=row; break
 	var group := ButtonGroup.new()
-	var last_day := ""
 	for row in visible:
-		var stamp := _stamp(ui,row)
-		if stamp!=last_day:
-			body.add_child(ui._label(stamp.to_upper(),11,Design.MUTED,true))
-			last_day=stamp
 		_feed_row(ui,body,preview,row,group,row["key"]==selected["key"])
 	_preview(ui,preview,selected)
+
+static func _feed_navigation(ui,feed: Control,page: int,pages: int,total: int) -> void:
+	var nav := HBoxContainer.new()
+	nav.name="NewsFeedNavigation"
+	nav.add_theme_constant_override("separation",4)
+	feed.add_child(nav)
+	var caption: Label=ui._label(_t(ui,"События","Stories"),13,ui.TEXT,true)
+	caption.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	nav.add_child(caption)
 	if pages>1:
-		var nav := HBoxContainer.new()
-		feed.add_child(nav)
-		var previous: Button = ui._button("←",func():
+		var previous: Button=ui._button("‹",func():
 			ui.set_meta("news_page",page-1)
 			ui.set_meta("news_selected","")
 			ui._show_page("NEWS"),false)
-		previous.name = "NewsPrevious"
-		previous.custom_minimum_size = Vector2(44,30)
-		previous.disabled = page==0
+		previous.name="NewsPrevious"
+		_compact_action(previous)
+		previous.custom_minimum_size.x=28
+		previous.disabled=page==0
 		nav.add_child(previous)
-		var count: Label = ui._label(_t(ui,"Страница %d / %d","Page %d / %d")%[page+1,pages],12,ui.MUTED,true)
-		count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		nav.add_child(count)
-		var next: Button = ui._button("→",func():
+	var count: Label=ui._label("%d–%d / %d"%[page*PAGE_SIZE+1,mini(total,(page+1)*PAGE_SIZE),total],11,Design.MUTED,true)
+	count.tooltip_text=_t(ui,"Страница %d из %d","Page %d of %d")%[page+1,pages]
+	count.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	nav.add_child(count)
+	if pages>1:
+		var next: Button=ui._button("›",func():
 			ui.set_meta("news_page",page+1)
 			ui.set_meta("news_selected","")
 			ui._show_page("NEWS"),false)
-		next.name = "NewsNext"
-		next.custom_minimum_size = Vector2(44,30)
-		next.disabled = page+1>=pages
+		next.name="NewsNext"
+		_compact_action(next)
+		next.custom_minimum_size.x=28
+		next.disabled=page+1>=pages
 		nav.add_child(next)
