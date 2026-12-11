@@ -328,7 +328,18 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 		Accounts.freeze_alt_motives(career,frozen_lobby,day,[frozen_lobby["ours"],frozen_lobby["theirs"]])
 		Chemistry.freeze(career,frozen_lobby,day)
 		CSMeta.freeze(frozen_lobby,day)
-		active.append({"id": id, "seed": seed_value, "rounds": 0, "lobby": frozen_lobby, "finished": false})
+		active.append({
+			"id": id,
+			"seed": seed_value,
+			"rounds": 0,
+			"lobby": frozen_lobby,
+			# start_match consumes career inputs that are not fully represented by the
+			# frozen lobby (condition, development, role history and controller state).
+			# Persist a minimal immutable snapshot so a JSON-restored LIVE match replays
+			# with the exact same inputs instead of silently falling back to {}.
+			"career_input": _career_input_snapshot(career, day),
+			"finished": false
+		})
 		active.back()["started_at"] = absolute
 		var followed := PackedStringArray()
 		var followed_accounts: Array = s["following"]
@@ -345,6 +356,20 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 
 # Shared constructor for ordinary viewing and private replay jobs. It owns
 # its engine and never writes to the live cache or persisted room.
+static func _career_input_snapshot(career: Dictionary, fallback_day: int) -> Dictionary:
+	var snapshot := {
+		"player_name": str(career.get("player_name", "ROOKIE")),
+		"elo": int(career.get("elo", 650)),
+		"skill": float(career.get("skill", 34.0)),
+		"day": int(career.get("day", fallback_day)),
+		"matches": int(career.get("matches", 0)),
+		"preferred_role": str(career.get("preferred_role", "ENTRY"))
+	}
+	for key in ["calendar", "development", "condition", "role_skills", "role_matches", "dynamic_career", "ranked_psychology"]:
+		var value: Variant = career.get(key, {})
+		snapshot[key] = value.duplicate(true) if value is Dictionary else {}
+	return snapshot
+
 static func _restore_engine(game: Dictionary) -> Simulator:
 	var match_engine := Simulator.new()
 	var frozen: Dictionary = game["lobby"]
@@ -358,7 +383,11 @@ static func _restore_engine(game: Dictionary) -> Simulator:
 			frozen["round_balance_model"] = 1
 		if not frozen.has("overtime_rules_version"):
 			frozen["overtime_rules_version"] = Simulator.ScoreRules.LEGACY
-	match_engine.start_match({}, str(frozen["map"]), int(game["seed"]), frozen)
+	var career_input: Dictionary = {}
+	var saved_career_input: Variant = game.get("career_input", {})
+	if saved_career_input is Dictionary:
+		career_input = saved_career_input.duplicate(true)
+	match_engine.start_match(career_input, str(frozen["map"]), int(game["seed"]), frozen)
 	for i in range(int(game["rounds"])):
 		if match_engine.finished:
 			break
