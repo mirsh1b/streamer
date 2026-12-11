@@ -965,6 +965,9 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	if updated>0 and updated<=int(ui.career.get("day",1)):
 		var calendar = preload("res://scripts/career_calendar.gd")
 		label(info,loc(ui,"Оформление обновлено","Appearance updated")+" · "+calendar.date_text(updated),12,accent)
+		var reason := str(appearance.get("reason",""))
+		if reason=="AWARD": label(info,loc(ui,"После нового карьерного достижения","After a new career achievement"),12,MUTED)
+		elif reason=="TEAM": label(info,loc(ui,"После перехода в команду","After joining a team"),12,MUTED)
 	if id!="you" and not load("res://scripts/link_private_inbox.gd").author(ui.career,id,true).is_empty():
 		button(ui,hero,loc(ui,"Написать в LINK","Message on LINK"),Callable(ui,"_open_link_dm").bind(id),accent)
 	var life: Dictionary=person.get("career_life",{})
