@@ -46,6 +46,16 @@ static func build(ui,parent: Control,result: Dictionary,live: bool,spectator: bo
 		header.add_child(button)
 	var hint := _label(root,_loc(ui,"Публичные сообщения игроков • только зритель","Public player messages • spectator only") if spectator else _loc(ui,"Общий чат и сообщения своей команды • локальная симуляция","All chat and your team messages • local simulation"),11,MUTED)
 	hint.name="ChatHint"
+	if not spectator and not compact:
+		var filters := OptionButton.new()
+		filters.name="ChatFilter"
+		filters.add_item(_loc(ui,"Все доступные","All visible"),0)
+		filters.add_item(_loc(ui,"Только общий","All chat"),1)
+		filters.add_item(_loc(ui,"Только команда","Team only"),2)
+		filters.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+		root.add_child(filters)
+		filters.item_selected.connect(func(_index: int):
+			refresh(ui,root,result,live,spectator,compact))
 	var messages := VBoxContainer.new()
 	messages.name="ChatMessages"
 	messages.add_theme_constant_override("separation",5)
@@ -71,7 +81,9 @@ static func build(ui,parent: Control,result: Dictionary,live: bool,spectator: bo
 		send.text=_loc(ui,"Отправить","Send")
 		send.custom_minimum_size.y=36
 		composer.add_child(send)
-		var notice := _label(root,_loc(ui,"Одно ваше сообщение за раунд. Общий лимит — до 10 сообщений.","One message from you per round. Total match limit: up to 10."),11,MUTED)
+		var pacing := _label(root,"",11,MUTED)
+		pacing.name="ChatPacing"
+		var notice := _label(root,_loc(ui,"Упоминание: @ник. Enter — отправить.","Mention: @nickname. Enter to send."),11,MUTED)
 		notice.name="ChatNotice"
 		var submit := func():
 			if not ui.match_busy or ui.room_simulator==null: return
@@ -91,6 +103,17 @@ static func refresh(ui,root: Control,result: Dictionary,live: bool,spectator: bo
 	if not is_instance_valid(root): return
 	var messages := root.get_node_or_null("ChatMessages") as VBoxContainer
 	if messages==null: return
+	var send := root.find_child("ChatSend",true,false) as Button
+	var input := root.find_child("ChatInput",true,false) as LineEdit
+	var pacing := root.find_child("ChatPacing",true,false) as Label
+	var exhausted: bool=result.get("match_chat",[]).size()>=int(result.get("match_chat_limit",10))
+	var can_send := live and Chat.can_send(result)
+	if send!=null: send.disabled=not can_send
+	if input!=null: input.editable=live and not exhausted
+	if pacing!=null:
+		if exhausted: pacing.text=_loc(ui,"Лимит матча исчерпан.","Match chat limit reached.")
+		elif not can_send: pacing.text=_loc(ui,"Сообщение уже отправлено в этом раунде. Можно набрать следующее.","Already sent this round. You can draft the next message.")
+		else: pacing.text=_loc(ui,"Можно отправить одно сообщение в этом раунде.","You can send one message this round.")
 	var available := Chat.visible(result,spectator)
 	var visible: Array=[]
 	for message in available:
@@ -98,12 +121,18 @@ static func refresh(ui,root: Control,result: Dictionary,live: bool,spectator: bo
 		if id!="you" and (Rules.is_muted(ui.career,id) or Rules.is_blocked(ui.career,id)): continue
 		visible.append(message)
 	var full_count := visible.size()
-	var revision := str([visible,ui.ui_language,live,compact])
+	var by_serial := {}
+	for row in visible: by_serial[int(row.get("serial",0))]=row
+	var filter := root.find_child("ChatFilter",true,false) as OptionButton
+	var filter_id := filter.get_selected_id() if filter!=null else 0
+	if filter_id==1: visible=visible.filter(func(row): return row.get("channel")=="ALL")
+	if filter_id==2: visible=visible.filter(func(row): return row.get("channel")=="TEAM")
+	var revision := str([visible,full_count,filter_id,ui.ui_language,live,compact])
 	if root.get_meta("chat_revision","")==revision: return
 	root.set_meta("chat_revision",revision)
 	var count := root.find_child("ChatCount",true,false) as Label
 	if count!=null:
-		count.text=_loc(ui,"%d сообщ.","%d messages")%full_count
+		count.text=("%d/%d"%[visible.size(),full_count] if filter_id!=0 else _loc(ui,"%d сообщ.","%d messages")%full_count)
 		if not spectator and int(result.get("match_chat_version",0))==Chat.VERSION:
 			count.tooltip_text=_loc(ui,"Лимит всей игры: %d сообщений, включая скрытый командный чат.","Whole-match limit: %d messages, including hidden team chat.")%int(result.get("match_chat_limit",10))
 	if compact: visible=visible.slice(maxi(0,visible.size()-3))
@@ -136,9 +165,25 @@ static func refresh(ui,root: Control,result: Dictionary,live: bool,spectator: bo
 		name.autowrap_mode=TextServer.AUTOWRAP_OFF
 		if message.get("speaker_id")=="you": name.text+=" · "+_loc(ui,"ВЫ","YOU")
 		var lang := "ru" if ui.ui_language=="ru" else "en"
+		var prior: Dictionary=by_serial.get(int(message.get("reply_to",0)),{})
+		if not compact and not prior.is_empty():
+			var quote := _label(body,"↳ "+str(prior.get("name",""))+": "+str(prior.get(lang,"")).left(85),11,MUTED)
+			quote.tooltip_text=str(prior.get(lang,""))
 		_label(body,str(message.get(lang,"")),13,INK)
-	var send := root.find_child("ChatSend",true,false) as Button
+		if not compact and not spectator and input!=null and message.get("speaker_id")!="you":
+			var reply := Button.new()
+			reply.text=_loc(ui,"Ответить","Reply")
+			reply.size_flags_horizontal=Control.SIZE_SHRINK_END
+			reply.add_theme_font_size_override("font_size",11)
+			reply.pressed.connect(_prepare_reply.bind(root,str(message.get("name","")),str(message.get("channel","ALL"))))
+			meta.add_child(reply)
+
+static func _prepare_reply(root: Control,nickname: String,channel: String) -> void:
 	var input := root.find_child("ChatInput",true,false) as LineEdit
-	var locked := not live or result.get("match_chat",[]).size()>=int(result.get("match_chat_limit",10))
-	if send!=null: send.disabled=locked
-	if input!=null: input.editable=not locked
+	var channels := root.find_child("ChatChannel",true,false) as OptionButton
+	if input==null or channels==null or not input.editable: return
+	channels.select(0 if channel=="TEAM" else 1)
+	var mention := "@"+nickname+" "
+	if not input.text.begins_with(mention): input.text=(mention+input.text).left(input.max_length)
+	input.grab_focus()
+	input.caret_column=input.text.length()

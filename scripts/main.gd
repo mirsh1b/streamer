@@ -3246,7 +3246,8 @@ func _finish_match(result: Dictionary) -> void:
 	_prune_guest_party()
 	Calendar.record(career, "FACEIT", calendar_start_stamp, "%s  %d:%d" % [result["map"], result["our_score"], result["enemy_score"]])
 	room_result = result
-	section_preferences["MATCH"]="OVERVIEW"
+	# Keep the transcript open if the player was following it at match end.
+	section_preferences["MATCH"]="CHAT" if section_preferences.get("MATCH")=="CHAT" else "OVERVIEW"
 	pending_lobby = {}
 	room_round = result["rounds"].size()
 	var saved: bool = SaveManager.stage_career(career)

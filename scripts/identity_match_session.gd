@@ -3,6 +3,8 @@ extends RefCounted
 # Internal match-time evidence, never a public profile or NPC knowledge source.
 # Reads only selected profiles and normalized inventory, not the entire roster.
 const KEY := "_identity_at_start"
+const ChatPersonality = preload("res://scripts/npc_chat_personality.gd")
+const ReferenceNames = preload("res://scripts/npc_nicknames.gd")
 
 static func _dict(value: Variant) -> Dictionary:
 	return value if value is Dictionary else {}
@@ -58,25 +60,39 @@ static func capture(c: Dictionary, profile: Dictionary) -> Dictionary:
 # An alias may be operated by a professional without publicly exposing that fact.
 static func _chat_profile(c: Dictionary,profile: Dictionary,row: Dictionary) -> Dictionary:
 	var operator := str(row.get("operator_id",""))
-	var category := str(profile.get("npc_category",""))
+	var reference: Dictionary=ReferenceNames.REAL_PROFILES.get(operator,{})
+	var category := str(profile.get("npc_category",reference.get("category","")))
 	var club := str(_dict(profile.get("career_life")).get("club",profile.get("club","")))
+	var day := int(c.get("day",1))
+	var active_club := false
+	var clubs := _dict(_dict(c.get("club_market")).get("clubs"))
+	var team := _dict(clubs.get(club))
+	var contracts: Variant=team.get("roster",[])
+	if contracts is Array:
+		for raw in contracts:
+			var deal := _dict(raw)
+			if deal.get("id")==operator and int(deal.get("signed_day",day+1))<=day and day<int(deal.get("end",day)):
+				active_club=true
+				break
 	# The roster's historical s1mple reference is categorized STREAMER.
 	# Treat this known professional veteran as a peer, not a fan.
 	var pro := category in ["PRO","VETERAN"] or not club.is_empty() or operator=="npc_0043"
 	var publicly_known := false
 	if operator=="you":
 		var deal := _dict(_dict(c.get("pro_career")).get("contract"))
-		var day := int(c.get("day",1))
 		pro=not str(deal.get("tag","")).is_empty() and int(deal.get("start",day+1))<=day and day<int(deal.get("end",day))
 		var account := _dict(_dict(_dict(c.get("faceit_accounts")).get("own")).get(str(row.get("slot",""))))
 		var uid := str(row.get("account_uid",""))
 		publicly_known=pro and row.get("owner_id")==operator and account.get("link_public_uid","")==uid and account.get("link_private_uid","")==uid and not bool(account.get("locked",false)) and not bool(account.get("darknet_contract",false))
-	elif operator==str(profile.get("id","")) and row.get("owner_id")==operator:
+	elif operator==str(profile.get("id","")) and row.get("owner_id")==operator and not bool(profile.get("account_buyer",false)) and not bool(profile.get("is_alias",false)):
 		var handle := str(profile.get("public_handle",""))
 		var uid := str(row.get("account_uid",""))
 		var consent := not uid.is_empty() and profile.get("link_faceit_public_uid","")==uid
-		publicly_known=pro and ((not handle.is_empty() and handle.to_lower()==str(row.get("nick","")).to_lower()) or (consent and not club.is_empty()))
-	return {"pro":pro,"public_pro":publicly_known,"elo":int(profile.get("elo",0))}
+		publicly_known=pro and ((not handle.is_empty() and handle.to_lower()==str(row.get("nick","")).to_lower()) or (consent and active_club))
+	# Only the voice parameters cross into the chat engine; no owner ID or
+	# real-world handle is copied from a hidden alias. Internal only.
+	var voice := ChatPersonality.traits(operator)
+	return {"pro":pro,"public_pro":publicly_known,"elo":int(profile.get("elo",0)),"voice":{"style":voice["style"],"sociability":voice["sociability"],"patience":voice["patience"],"ambition":voice["ambition"]}}
 
 static func freeze(c: Dictionary, lobby: Dictionary, ours: Array, theirs: Array) -> void:
 	var records := {}
@@ -103,6 +119,7 @@ static func freeze(c: Dictionary, lobby: Dictionary, ours: Array, theirs: Array)
 	for id in chat_profiles.keys():
 		if not records.has(id): chat_profiles.erase(id)
 	lobby["_faceit_chat_v1"]=chat_profiles
+	lobby["_faceit_chat_revision"]=2
 
 # Legacy lobbies have no stamp: preserve the old slot check in Accounts.
 # New stamped lobbies fail closed for the human if the account UID changed.
