@@ -1,5 +1,6 @@
 extends RefCounted
 const Memories = preload("res://scripts/career_memories.gd")
+const IdentityEvidence = preload("res://scripts/identity_pro_evidence.gd")
 
 # Awards use completed official cups only, not Elo, training, trial maps or
 # repeatable friendlies. All data belongs to the individual career save.
@@ -50,6 +51,8 @@ static func npc_board(ours: Array, theirs: Array, a_won: bool, rng: RandomNumber
 	return board
 
 static func track_map(event: Dictionary, board: Array, ours: Array, theirs: Array, a: String, b: String, a_won: bool, is_final: bool) -> void:
+	# No partial awards when a board disagrees with the selected people or sides.
+	if not IdentityEvidence.lineup_valid(board,ours,theirs): return
 	if not event.has("award_players"):
 		event["award_players"] = {}
 	var rows: Dictionary = event["award_players"]

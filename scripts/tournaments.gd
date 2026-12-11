@@ -139,7 +139,7 @@ static func _series(c: Dictionary, event: Dictionary, a: String, b: String, day:
 		var a_score := int(result["our_score"])
 		var b_score := int(result["enemy_score"])
 		var board: Array = result["scoreboard"]
-		ProStats.record(c,result,day,a,b,str(event["tier"]),str(event["name"]))
+		ProStats.record(c,result,day,a,b,str(event["tier"]),str(event["name"]),ours,theirs)
 		var regular := bool(event.get("regular",false))
 		if not player_tag.is_empty():
 			result["opponent"] = second["name"]

@@ -34,3 +34,8 @@ Next session: verify 3A dedicated CI and proceed to 3B independent LINK contacts
 2B.2b checkpoint increment (3452dd9): move aggregate map/round credit into the synchronous per-match settlement slice before yielding; preserve same-day counters on receipt skips. Static source review only; current-source regression, interrupted-day scheduling/rest effects and disk recovery remain open. Stage remains IN PROGRESS.
 
 2B.2b reconciliation increment (c20fb7e): verified already-settled results now reserve their frozen operator/account claims for the remainder of the pass; surplus worker results cannot index beyond scheduled jobs. No automatic replay. Static review only; runtime regression and interrupted-day persistence remain open.
+
+### Stage 9 — parallel assigned work (IN PROGRESS)
+
+- [ ] 9A: shared person/official-board validation wired to HLTV and annual awards; isolated method tests passed, full current-source production and save gates open. See [STAGE_09.md](STAGE_09.md). No earlier stage marked complete.
+- [ ] 9B: verified person reputation, community qualification and symmetric team scouting; policy and earlier identity gates still open.

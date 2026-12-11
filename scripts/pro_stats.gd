@@ -1,4 +1,5 @@
 extends RefCounted
+const IdentityEvidence = preload("res://scripts/identity_pro_evidence.gd")
 
 # One compact record per official map; no FACEIT, trials or training.
 # Layout: ID, nickname, side, kills, deaths, assists, damage, HS, KAST rounds, rating, role.
@@ -26,8 +27,10 @@ static func state(c: Dictionary) -> Dictionary:
 	c["pro_stats"] = s
 	return s
 
-static func record(c: Dictionary,result: Dictionary,day: int,tag_a: String,tag_b: String,tier: String,event_name: String) -> bool:
-	var board: Array = result.get("scoreboard",[])
+static func record(c: Dictionary,result: Dictionary,day: int,tag_a: String,tag_b: String,tier: String,event_name: String,ours: Array=[],theirs: Array=[]) -> bool:
+	if not IdentityEvidence.board_valid(result.get("scoreboard")): return false
+	var board: Array = result["scoreboard"]
+	if (not ours.is_empty() or not theirs.is_empty()) and not IdentityEvidence.lineup_valid(board,ours,theirs): return false
 	var a_score := int(result.get("our_score",0))
 	var b_score := int(result.get("enemy_score",0))
 	var rounds := a_score+b_score

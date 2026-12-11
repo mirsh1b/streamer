@@ -747,7 +747,7 @@ static func play(c: Dictionary, trial_match: bool, seed_value: int = -1, advance
 	Chemistry.record(c,result)
 	result["opponent"] = theirs["name"]
 	if not trial_match:
-		ProStats.record(c,result,int(c["day"]),str(ours["tag"]),str(theirs["tag"]),str(ours["tier"]),"OFFICIAL")
+		ProStats.record(c,result,int(c["day"]),str(ours["tag"]),str(theirs["tag"]),str(ours["tier"]),"OFFICIAL",own_players,enemy_players)
 		_market_script().record_map(c,str(ours["tag"]),result["scoreboard"],bool(result["won"]),int(c["day"]))
 		_market_script().record_map(c,str(theirs["tag"]),result["scoreboard"],not bool(result["won"]),int(c["day"])+1)
 		_life_script().record_pro(c,str(ours["tag"]),own_players,bool(result["won"]),result["scoreboard"],map_name,"TEAM",int(c["day"]),result["rounds"].size())
