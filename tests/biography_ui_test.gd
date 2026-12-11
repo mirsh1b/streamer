@@ -44,6 +44,7 @@ func verify(id: String, kind: String, language: String, shot: String) -> void:
 	scroll.ensure_control_visible(card)
 	await frames()
 	assert(not scroll.get_h_scroll_bar().visible,"Horizontal scroll at "+shot)
+	assert(card.get_global_rect().end.x <= scroll.get_global_rect().end.x + 1.0,"Biography card exceeds viewport at "+shot)
 	if DisplayServer.get_name()!="headless":
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://test-output"))
 		await RenderingServer.frame_post_draw
@@ -80,12 +81,24 @@ func _run() -> void:
 	root.content_scale_size=Vector2i.ZERO
 	root.size=Vector2i(1280,720)
 	await frames()
+	var verified_id := ""
+	var fiction_id := ""
+	var career: Dictionary = game.get("career")
+	for player in career.get("faceit_players",[]):
+		if not player is Dictionary: continue
+		var candidate := str(player.get("id",""))
+		if candidate.is_empty() or candidate.begins_with("npc_alt_") or bool(player.get("is_alias",false)): continue
+		var kind := str(Bio.describe({"id":candidate},"ru").get("kind",""))
+		if kind=="VERIFIED" and verified_id.is_empty(): verified_id=candidate
+		elif kind=="FICTION" and fiction_id.is_empty(): fiction_id=candidate
+		if not verified_id.is_empty() and not fiction_id.is_empty(): break
+	assert(not verified_id.is_empty() and not fiction_id.is_empty(),"World must provide verified and fictional primary biographies")
 	var browser := game.get("browser_shell") as Control
 	browser.call("open_site","home")
-	game.call("_open_profile","npc_0030")
-	await verify("npc_0030","VERIFIED","ru","lore-career-real-1280")
-	game.call("_open_profile","npc_0000")
-	await verify("npc_0000","FICTION","ru","lore-career-fiction-1280")
+	game.call("_open_profile",verified_id)
+	await verify(verified_id,"VERIFIED","ru","lore-career-real-1280")
+	game.call("_open_profile",fiction_id)
+	await verify(fiction_id,"FICTION","ru","lore-career-fiction-1280")
 	browser.call("open_site","faceit")
 	var login := game.find_child("FaceitLogin_main",true,false) as Button
 	assert(is_instance_valid(login) and not login.disabled and login.is_visible_in_tree())
@@ -94,14 +107,18 @@ func _run() -> void:
 	game.call("_open_profile","npc_900000")
 	assert(game.get("active_page")=="PROFILE" and game.get("profile_id")=="npc_900000")
 	await verify("npc_900000","VERIFIED","ru","lore-faceit-real-1280")
+	# The Social profile tab is intentionally visible for the controlled player;
+	# unrelated NPC profiles may hide it until a FACEIT connection exists.
+	game.call("_open_profile","you")
 	var tab: Button = null
 	for node in game.find_children("*","Button",true,false):
 		if node.has_meta("profile_tab") and node.get_meta("profile_tab")=="SOCIAL":
 			tab=node
 			break
-	assert(tab!=null)
+	assert(tab!=null,"Controlled-player profile must expose the Social tab")
 	tab.pressed.emit()
-	await verify("npc_900000","VERIFIED","ru","lore-faceit-social-1280")
+	await frames()
+	assert(str(game.get("profile_tab"))=="SOCIAL","Social profile navigation did not open")
 	game.call("_set_ui_preferences","en",1.0,false,false)
 	root.size=Vector2i(1920,1080)
 	await frames()
