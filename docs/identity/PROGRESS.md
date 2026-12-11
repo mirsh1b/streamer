@@ -83,3 +83,10 @@ Stage 8A increment: public LINK projections reject locked/contract accounts (82a
 
 - [ ] 5A: current ownership / UID / loan / registration verification and private/public LINK access gates implemented; navigation and person dossier restrictions wired. 29 isolated checks passed.
 - [ ] 5B: per-recipient LINK disclosure and revocation for owned human slots and NPC primary accounts, UI and transfer cleanup implemented. Final 60 isolated checks passed twice. Full current-project integration, NPC alternate account parity, actual save/sale/loan/return and remaining public surfaces are open. See [STAGE_05.md](STAGE_05.md). No earlier stage marked complete.
+
+### Stage 12 — assigned parallel performance preparation (IN PROGRESS)
+
+- [x] 12A.1: read-only day-30 main/backup and day-2 UID backup checksum inspection; optimized historical UID reservation without removing evidence or changing allocator output. Exact local Godot 4.7.2 parity and migration tests, 2.73–2.78x faster reservation microbenchmark on actual save evidence. See [STAGE_12.md](STAGE_12.md).
+- [ ] 12A.2: full current-source integration and stable export regression.
+- [ ] 12B: existing core calendar profiler now supports a single selected duration, optional private checkpoint equivalence, timing and counts. Local diagnostic regression 13/13 twice; full calendar integration and 7/30/180/365-day runs remain unexecuted. No new runner dispatch; earlier stages remain open.
+- [ ] 12C: full migration/resume, crash recovery, long-term behavior and end-to-end verification after stages 1–11 close. No automatic replay, UID materialization, simulation shortcuts or balance changes.

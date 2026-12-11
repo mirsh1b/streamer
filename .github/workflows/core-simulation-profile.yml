@@ -8,10 +8,20 @@ on:
       - 'tests/dm_busy_index_test.gd'
       - 'tests/dm_combat_kernel_test.gd'
   workflow_dispatch:
+    inputs:
+      profile_days:
+        description: One calendar run only (25-minute simulation budget)
+        type: choice
+        options: ["7", "30", "180", "365"]
+        default: "30"
+      identity_checks:
+        description: Audit private identity evidence at disk checkpoints
+        type: boolean
+        default: true
 
 concurrency:
   # Keep the latest ordinary push waiting while the running validation finishes.
-  group: core-simulation-profile-${{ github.event_name == 'push' && github.run_attempt == 1 && !contains(github.event.head_commit.message || '', '[pin-') && !contains(github.event.head_commit.message || '', '[pin_') && format('push-{0}', github.ref) || format('run-{0}', github.run_id) }}
+  group: core-simulation-profile-${{ github.event_name == 'workflow_dispatch' && 'manual-calendar' || github.event_name == 'push' && github.run_attempt == 1 && !contains(github.event.head_commit.message || '', '[pin-') && !contains(github.event.head_commit.message || '', '[pin_') && format('push-{0}', github.ref) || format('run-{0}', github.run_id) }}
   cancel-in-progress: false
 
 jobs:
@@ -39,6 +49,16 @@ jobs:
             if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' "test-output/$test.log"; then exit 1; fi
             grep -F 'PASS' "test-output/$test.log"
           done
+      - name: Verify identity reservation and checkpoint diagnostics
+        shell: bash
+        run: |
+          set -euo pipefail
+          for test in identity_reservation_perf_test identity_profile_checkpoint_test; do
+            timeout 30s godot --headless --path . --script "res://tests/$test.gd" 2>&1 | tee "test-output/$test.log"
+            if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script|^FAIL:' "test-output/$test.log"; then exit 1; fi
+          done
+          grep -F 'IDENTITY RESERVATION: 17 checks; 0 failures' test-output/identity_reservation_perf_test.log
+          grep -F 'IDENTITY PROFILE CHECKPOINT: 13 checks; 0 failures' test-output/identity_profile_checkpoint_test.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -47,6 +67,7 @@ jobs:
   continuous-calendar:
     # Full-year profiling is opt-in; fast equivalence checks remain automatic.
     if: github.event_name == 'workflow_dispatch'
+    needs: equivalence
     runs-on: ubuntu-latest
     timeout-minutes: 34
     steps:
@@ -62,26 +83,35 @@ jobs:
           mkdir -p test-output
           godot --headless --path . --import 2>&1 | tee test-output/import.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/import.log; then exit 1; fi
-      - name: Profile real calendar, target 365 days, 25-minute budget
+      - name: Profile one real calendar, 25-minute budget
         shell: bash
+        env:
+          DAYS: ${{ inputs.profile_days }}
+          IDENTITY: ${{ inputs.identity_checks }}
         run: |
           set -o pipefail
           set +e
-          timeout 1650s godot --headless --path . --script res://tests/core_year_profile.gd -- "" 365 1500 2>&1 | tee test-output/calendar.log
+          mode=""
+          if [ "$IDENTITY" = true ]; then mode=identity; fi
+          timeout 1650s godot --headless --path . --script res://tests/core_year_profile.gd -- "" "$DAYS" 1500 "$mode" 2>&1 | tee test-output/calendar.log
           status=${PIPESTATUS[0]}
           set -e
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/calendar.log; then exit 1; fi
           grep -F 'PROFILE_RESULT' test-output/calendar.log
           grep -F 'PROFILE_BREAKDOWN' test-output/calendar.log
+          if [ "$IDENTITY" = true ]; then
+            grep -F 'IDENTITY_CHECKPOINT' test-output/calendar.log
+            if grep 'IDENTITY_CHECKPOINT.*verified=false' test-output/calendar.log; then exit 1; fi
+          fi
           if [ "$status" = 2 ]; then
             grep -F 'PARTIAL: wall-time budget reached' test-output/calendar.log
-            echo '::warning::Partial profile only; 365-day completion not established.'
+            echo '::warning::Partial profile only; requested calendar duration not established.'
           elif [ "$status" = 0 ]; then
             grep -F 'PASS full continuous calendar profile' test-output/calendar.log
           else
             exit "$status"
           fi
-          grep -E 'PROFILE_RESULT|PROFILE_BREAKDOWN|PARTIAL:|PASS full continuous' test-output/calendar.log >> "$GITHUB_STEP_SUMMARY"
+          grep -E 'PROFILE_RESULT|PROFILE_BREAKDOWN|IDENTITY_CHECKPOINT|PARTIAL:|PASS full continuous' test-output/calendar.log >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

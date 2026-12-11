@@ -2,7 +2,7 @@ extends SceneTree
 const Report = preload("res://tests/daily_test_report.gd")
 # Real calendar, LIVE ranked matches, CYBERSHOKE, tournaments and daily NPC life.
 # User args: optional binary career fixture, number of days (default 365),
-# optional wall-time limit in seconds (0 = unlimited). Never skip a game day.
+# optional wall-time limit in seconds (0 = unlimited), optional "identity". Never skip a game day.
 const Data = preload("res://scripts/game_data.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Clock = preload("res://scripts/career_calendar.gd")
@@ -10,9 +10,18 @@ const Live = preload("res://scripts/live_faceit.gd")
 const DM = preload("res://scripts/cybershoke.gd")
 const Market = preload("res://scripts/club_market.gd")
 const Save = preload("res://scripts/save_manager.gd")
+const IdentityProfile = preload("res://tests/identity_profile_checkpoint.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
+
+# Opt-in diagnostics never advance the calendar or repair evidence.
+func _identity_checkpoint(c: Dictionary, restored: Dictionary, elapsed: int) -> bool:
+	var report:=IdentityProfile.inspect(c,restored)
+	print("IDENTITY_CHECKPOINT day=%d uids=%d issues=%d stamps=%d receipts=%d recovery=%d audit_us=%d reserve_us=%d memory_bytes=%d verified=%s"%[
+		elapsed,report["uids"],report["issues"],report["stamps"],report["receipts"],report["recovery"],
+		report["audit_us"],report["reserve_us"],OS.get_static_memory_usage(),str(report["verified"])])
+	return bool(report["verified"])
 
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -24,6 +33,7 @@ func _run() -> void:
 		c = FileAccess.open(args[0],FileAccess.READ).get_var()
 	var days := maxi(1,int(args[1])) if args.size()>1 else 365
 	var budget := maxi(0,int(args[2])) if args.size()>2 else 0
+	var identity_checks := args.size()>3 and args[3]=="identity"
 	c["injury_seed"] = 123456
 	seed(123456)
 	var live := Live.new()
@@ -72,6 +82,11 @@ func _run() -> void:
 			assert(int(restored.get("day",-1))==int(c["day"]),"Checkpoint day mismatch")
 			assert(restored.get("faceit_players",[]).size()==c["faceit_players"].size(),"Checkpoint population mismatch")
 			print("SAVE day=%d snapshot_us=%d total_us=%d bytes=%d reload_us=%d" % [i+1,snapshot_us,save_us,bytes,Time.get_ticks_usec()-reload_start])
+			if identity_checks and not _identity_checkpoint(c,restored,i+1):
+				push_error("Identity evidence checkpoint mismatch at day %d"%(i+1))
+				save.free()
+				quit(1)
+				return
 		if budget>0 and Time.get_ticks_usec()-started>=budget*1000000: break
 	var total := 0
 	for us in samples: total+=us

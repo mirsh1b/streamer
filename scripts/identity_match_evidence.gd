@@ -13,11 +13,17 @@ static func _id(value: Variant) -> String:
 
 static func _issue(out: Dictionary, source: String) -> void:
 	# Bound diagnostic cardinality by source, not historical match count.
-	out["issues"]["INVALID_MATCH_EVIDENCE:"+source]=true
+	if not out["reserve_only"]: out["issues"]["INVALID_MATCH_EVIDENCE:"+source]=true
 
 static func _stamp(value: Variant, source: String, out: Dictionary) -> void:
 	if not value is Dictionary:
 		_issue(out,source)
+		return
+	if out["reserve_only"]:
+		var refs: Dictionary=out["refs"]
+		for member in value:
+			var uid := _id(_dict(value[member]).get("account_uid"))
+			if not uid.is_empty(): refs[uid]=true
 		return
 	var seen := {}
 	var controllers := {}
@@ -70,7 +76,16 @@ static func _account_payloads(value: Variant, source: String, out: Dictionary) -
 		_last_matches(row.get("data"),source,out)
 
 static func scan(c: Dictionary, accounts: Dictionary = {}) -> Dictionary:
-	var out := {"refs":{},"issues":{}}
+	return _scan(c,accounts,false)
+
+# Allocation needs only the complete set of explicitly reserved UIDs. Keep
+# the same traversal, including damaged rows and original recovery jobs, but
+# avoid per-match validation dictionaries and per-UID source dictionaries.
+static func reserved_uids(c: Dictionary, accounts: Dictionary = {}) -> Dictionary:
+	return _scan(c,accounts,true)["refs"]
+
+static func _scan(c: Dictionary, accounts: Dictionary, reserve_only: bool) -> Dictionary:
+	var out := {"refs":{},"issues":{},"reserve_only":reserve_only}
 	var archive := _dict(c.get("profile_match_archive"))
 	if archive.has("identity_by_match"):
 		var evidence: Variant=archive["identity_by_match"]

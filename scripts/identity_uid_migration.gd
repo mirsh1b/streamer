@@ -79,8 +79,8 @@ static func repair(c: Dictionary, accounts: Dictionary) -> void:
 		_observe(uid,marks)
 	_history(_dict(c.get("faceit_moderation")).get("loss_ledger"),marks)
 	# Match evidence reserves the UID even after the last account is deleted.
-	var historical := MatchEvidence.scan(c,accounts)
-	for uid in historical["refs"]: _observe(uid,marks)
+	var historical := MatchEvidence.reserved_uids(c,accounts)
+	for uid in historical: _observe(uid,marks)
 	# Counters are monotonic; do not lower an existing valid high-water mark.
 	accounts["next_alt_serial"]=maxi(_counter(accounts.get("next_alt_serial",1)),int(marks["you"]))
 	var serials := _dict(accounts.get("next_npc_serial"))
