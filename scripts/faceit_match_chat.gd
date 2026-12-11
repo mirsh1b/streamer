@@ -16,6 +16,24 @@ const Personality = preload("res://scripts/npc_chat_personality.gd")
 const KEY := "_faceit_chat_v1"
 const VERSION := 1
 const MAX_MESSAGES := 10
+# Confirmed sabotage gets a direct, match-owned exchange instead of relying on
+# the ordinary low-frequency commentary lottery.
+const GRIEF_LINES := [
+	"Да, я специально не стал помогать, {name}. И что?",
+	"Не собираюсь вытаскивать этот раунд, {name}. Делайте что хотите.",
+	"Не командуй мной, {name}, я сам решу, как играть.",
+	"Мне плевать на этот раунд. Дальше сами.",
+	"Я не буду помогать после таких коллов, {name}.",
+	"Пусть раунд уходит, мне всё равно."
+]
+const GRIEF_REPLY_LINES := [
+	"Ты зачем специально раунд сливаешь, {name}?",
+	"Ты вообще за нас играешь, {name}? Что это было?",
+	"Хватит руинить, раунд ещё можно было забрать.",
+	"Ты сейчас специально это сделал, {name}?",
+	"С таким саботажем матч не выиграть.",
+	"Объясни, зачем ты только что отдал этот раунд, {name}."
+]
 const ACK_WORDS := ["gl","hf","glhf","gl hf","hi","hello","hey","thanks","thank you","ty","nt","nice","sorry","ку","привет","спасибо","спс","сорян","извини","хорош","найс","удачи"]
 
 static func _rng(state: Dictionary,round_no: int) -> RandomNumberGenerator:
@@ -141,6 +159,58 @@ static func _append(state: Dictionary,actor: int,target: int,channel: String,kin
 	var other: String="" if target<0 else str(state["roster"][target]["id"])
 	rows.append({"serial":rows.size()+1,"round":round_no,"speaker_id":p["id"],"name":p["name"],"side":p["side"],"channel":channel,"kind":kind,"target_id":other,"reply_to":reply_to,"ru":words["ru"],"en":words["ru"]})
 	return true
+
+static func _append_grief_line(state: Dictionary,actor: int,target: int,kind: String,round_no: int,recipient: String,lines: Array,rng: RandomNumberGenerator,reply_to: int=0) -> int:
+	if lines.is_empty(): return -1
+	var start := rng.randi_range(0,lines.size()-1)
+	for offset in range(lines.size()):
+		var line := str(lines[(start+offset)%lines.size()]).replace("{name}",recipient)
+		var serial := state["rows"].size()+1
+		if _append(state,actor,target,"ALL",kind,round_no,{"ru":line,"en":line},reply_to):
+			return serial
+	return -1
+
+
+static func _record_grief_event(state: Dictionary,result: Dictionary,entry: Dictionary,event: Dictionary,final: bool) -> bool:
+	if state.is_empty() or bool(state.get("grief_recorded",false)): return false
+	var roster: Array=state.get("roster",[])
+	if roster.size()!=10: return false
+	var actor := int(event.get("actor",-1))
+	var target := int(event.get("target",-1))
+	if actor<0 or actor>=10 or target<0 or target>=10 or actor==target: return false
+	var speaker: Dictionary=roster[actor]
+	var victim: Dictionary=roster[target]
+	if str(speaker.get("id","")) in ["","you"] or str(victim.get("id","")) in ["","you"]: return false
+	if int(speaker.get("side",-1))!=int(victim.get("side",-2)): return false
+	var number := int(entry.get("number",0))
+	if number<1: return false
+	var rows: Array=state["rows"]
+	# Preserve a final-round reaction. If the ordinary 8–10 line budget is full,
+	# a confirmed incident expands it rather than silently disappearing.
+	var required_limit := rows.size()+2+int(not final)
+	var limit := maxi(int(state.get("limit",MAX_MESSAGES)),required_limit)
+	state["limit"]=limit
+	result["match_chat_limit"]=limit
+	var rng := _rng(state,number)
+	var speaker_name := str(speaker.get("name",""))
+	var victim_name := str(victim.get("name",""))
+	var first_serial := _append_grief_line(state,actor,target,"GRIEF",number,victim_name,GRIEF_LINES,rng)
+	if first_serial<0:
+		var fallback := "Да, %s, я специально не стал помогать. И что?"%victim_name
+		first_serial=rows.size()+1
+		if not _append(state,actor,target,"ALL","GRIEF",number,{"ru":fallback,"en":fallback}): return false
+	var reply_serial := _append_grief_line(state,target,actor,"GRIEF_REPLY",number,speaker_name,GRIEF_REPLY_LINES,rng,first_serial)
+	if reply_serial<0:
+		var fallback_reply := "Ты специально сливаешь раунд, %s? Я всё видел."%speaker_name
+		reply_serial=rows.size()+1
+		if not _append(state,target,actor,"ALL","GRIEF_REPLY",number,{"ru":fallback_reply,"en":fallback_reply},first_serial): return false
+	state["grief_recorded"]=true
+	result["match_chat_grief_recorded"]=true
+	result["match_chat_grief_round"]=number
+	event["chat_serial"]=first_serial
+	event["chat_reply_serial"]=reply_serial
+	return true
+
 
 static func _say(state: Dictionary,target: int,channel: String,topic: String,round_no: int,rng: RandomNumberGenerator,reply_to: int=0,facts: Dictionary={}) -> bool:
 	if target<0 or target>=10 or _recent_topic(state,topic,round_no): return false
@@ -412,6 +482,10 @@ static func player_message(state: Dictionary,result: Dictionary,raw: String,chan
 # the same event ledger. The chat observes it, never inserts combat events.
 static func advance(state: Dictionary,result: Dictionary,entry: Dictionary,final: bool) -> void:
 	if state.is_empty(): return
+	for raw in entry.get("events",[]):
+		if raw is Dictionary and str(raw.get("type",""))=="grief":
+			if _record_grief_event(state,result,entry,raw,final): return
+			break
 	if int(state.get("revision",1))>=2:
 		_advance_v2(state,result,entry,final)
 		return
@@ -600,7 +674,8 @@ static func visible(result: Dictionary,spectator: bool=false) -> Array:
 	var out: Array=[]
 	var rows: Variant=result.get("match_chat",[])
 	if not rows is Array: return out
-	for raw in rows.slice(0,MAX_MESSAGES):
+	var visible_limit := maxi(MAX_MESSAGES,int(result.get("match_chat_limit",MAX_MESSAGES)))
+	for raw in rows.slice(0,visible_limit):
 		if not raw is Dictionary: continue
 		if raw.get("channel")=="ALL" or (side>=0 and raw.get("channel")=="TEAM" and int(raw.get("side",-2))==side):
 			out.append(raw)
