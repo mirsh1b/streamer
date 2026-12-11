@@ -155,7 +155,9 @@ func _build_settings() -> void:
 	var scale := VBoxContainer.new()
 	scale.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	prefs.add_child(scale)
-	scale_option = _option(scale,"UI SCALE",InterfaceUI.SCALE_LABELS,InterfaceUI.scale_index(ui_scale))
+	# The current interface scale is fixed by InterfaceUI, not a saved per-menu selection.
+	var fixed_scale := _option(scale,"UI SCALE",InterfaceUI.SCALE_LABELS,InterfaceUI.scale_index(ui_scale))
+	fixed_scale.disabled = InterfaceUI.SCALE_LABELS.size() <= 1
 	animation_toggle = CheckButton.new()
 	animation_toggle.text = _t("PAGE ANIMATIONS")
 	animation_toggle.button_pressed = animate_pages
