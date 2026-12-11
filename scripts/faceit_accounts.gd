@@ -805,12 +805,14 @@ static func can_investigate(c: Dictionary, id: String, method: String) -> bool:
 		if target_muted is Array and ("you" in target_muted or owner_id("you") in target_muted):
 			return false
 	var known_friends: Array = social.get("friends",[]).duplicate() if social.get("friends",[]) is Array else []
+	var player_muted: Variant = social.get("muted",[])
+	var muted_by_player := player_muted is Array and (id in player_muted or owner_id(id) in player_muted)
 	var team_friends: Variant = social.get("team_friends",[])
 	if team_friends is Array:
 		for friend_id in team_friends:
 			if not known_friends.has(friend_id):
 				known_friends.append(friend_id)
-	if method in ["ASK", "CONTACTS"] and (not id in known_friends or id in social.get("muted", [])):
+	if method in ["ASK", "CONTACTS"] and (not id in known_friends or muted_by_player):
 		return false
 	var info := investigation(c, id)
 	# A trusted contact can be asked about a past decision even after their
