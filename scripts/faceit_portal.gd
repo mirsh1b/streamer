@@ -179,7 +179,8 @@ static func accounts(ui) -> void:
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(info)
 		line(ui,info,str(account["name"]),19,WHITE,true)
-		line(ui,info,"%s · %d ELO · %d %s" % [words(ui,"MAIN","ОСНОВНОЙ") if key=="main" else words(ui,"ALT","ДОПОЛНИТЕЛЬНЫЙ"),int(Accounts.value(c,key,"elo",650)),int(Accounts.value(c,key,"matches",0)),words(ui,"MATCHES","МАТЧЕЙ")],12,MUTED)
+		line(ui,info,words(ui,"MAIN ACCOUNT","ОСНОВНОЙ АККАУНТ") if key=="main" else words(ui,"ALT ACCOUNT","ДОПОЛНИТЕЛЬНЫЙ"),11,MUTED)
+		line(ui,info,words(ui,"LEVEL %d","УРОВЕНЬ %d")%level,14,accent,true)
 		var totals: Dictionary = Accounts.value(c,key,"stats_totals",{})
 		var deaths := int(totals.get("deaths",0))
 		var kd := "%.2f" % (float(totals.get("kills",0))/deaths) if deaths>0 else "—"
@@ -191,15 +192,15 @@ static func accounts(ui) -> void:
 		metrics.add_theme_constant_override("separation",8)
 		entry.add_child(metrics)
 		var kd_tile := panel(ui,metrics,"K/D")
-		line(ui,kd_tile,kd,20,WHITE,true)
+		line(ui,kd_tile,kd,20,MUTED if deaths<=0 else Color("#65d6a0") if float(kd)>=1.15 else Color("#ef7885") if float(kd)<0.85 else WHITE,true)
 		var match_tile := panel(ui,metrics,words(ui,"MATCHES","МАТЧИ"))
 		line(ui,match_tile,str(int(Accounts.value(c,key,"matches",0))),20,WHITE,true)
 		var spacer := Control.new()
 		spacer.size_flags_vertical=Control.SIZE_EXPAND_FILL
 		entry.add_child(spacer)
 		var active: bool = key==state["active"] and confirmed
-		if key==state["active"] and not confirmed:
-			line(ui,entry,words(ui,"LAST USED","ПОСЛЕДНИЙ ВХОД"),11,ORANGE,true)
+		var status_text := words(ui,"● SIGNED IN","● В СЕТИ") if active else words(ui,"● LAST USED","● ПОСЛЕДНИЙ ВХОД") if key==state["active"] else words(ui,"○ READY TO SIGN IN","○ ГОТОВ К ВХОДУ")
+		line(ui,entry,status_text,11,Color("#65d6a0") if active else ORANGE if key==state["active"] else MUTED,true)
 		var has_pin := not str(account.get("pin_digest","")).is_empty()
 		var pin: LineEdit = null
 		var actions := VBoxContainer.new()
@@ -212,7 +213,7 @@ static func accounts(ui) -> void:
 			actions.add_child(pin)
 		var login := orange_button(ui,words(ui,"ACTIVE","АКТИВЕН") if active else words(ui,"SIGN IN","ВОЙТИ"),Callable(ui,"_faceit_sign_in_input").bind(key,pin),not active)
 		login.name = "FaceitLogin_" + key
-		login.custom_minimum_size.y=50
+		login.custom_minimum_size.y=46
 		login.add_theme_font_size_override("font_size",18)
 		MatchmakingDesign.cta(login,false)
 		login.disabled = active or busy
@@ -220,6 +221,8 @@ static func accounts(ui) -> void:
 		actions.add_child(login)
 		var remove := orange_button(ui,words(ui,"DELETE","УДАЛИТЬ"),Callable(ui,"_faceit_delete_input").bind(key),false)
 		remove.name = "FaceitDelete_" + key
+		remove.custom_minimum_size.y=30
+		remove.add_theme_font_size_override("font_size",12)
 		remove.add_theme_stylebox_override("normal",ui._make_style(Color("#1a2639"),Color("#50333a"),4))
 		remove.add_theme_stylebox_override("hover",ui._make_style(Color("#cf4049"),Color("#ef646c"),4))
 		remove.add_theme_stylebox_override("pressed",ui._make_style(Color("#822029"),Color("#a92d35"),4))
@@ -230,7 +233,11 @@ static func accounts(ui) -> void:
 			line(ui,entry,words(ui,"PIN enabled","PIN включён") if has_pin else words(ui,"No local PIN","Без локального PIN"),11,MUTED)
 	var create_card := panel(ui,card,words(ui,"NEW ACCOUNT","НОВЫЙ АККАУНТ"))
 	MatchmakingDesign.surface(create_card)
-	line(ui,create_card,words(ui,"Balance: $%d","Баланс: $%d") % int(c.get("pro_career",{}).get("balance",0)),13,WHITE,true)
+	var funds := HBoxContainer.new()
+	create_card.add_child(funds)
+	var wallet := line(ui,funds,words(ui,"Balance: $%d","Баланс: $%d") % int(c.get("pro_career",{}).get("balance",0)),16,Color("#65d6a0") if Accounts.can_afford_registration(c) else Color("#efad79"),true)
+	wallet.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	line(ui,funds,words(ui,"Registration fee · $100","Стоимость регистрации · $100"),13,ORANGE,true)
 	var capacity := ProgressBar.new()
 	capacity.max_value=Accounts.LIMIT
 	capacity.value=state["own"].size()
@@ -243,7 +250,12 @@ static func accounts(ui) -> void:
 	var nick := LineEdit.new()
 	nick.placeholder_text = words(ui,"New FACEIT nickname","Новый ник FACEIT")
 	nick.max_length = 20
-	create_card.add_child(nick)
+	var registration_row := HBoxContainer.new()
+	registration_row.add_theme_constant_override("separation",10)
+	create_card.add_child(registration_row)
+	nick.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	nick.custom_minimum_size.y=42
+	registration_row.add_child(nick)
 	var create := orange_button(ui,words(ui,"REGISTER · $100","РЕГИСТРАЦИЯ · $100"),Callable(ui,"_faceit_create_input").bind(nick))
 	create.name = "FaceitRegisterAccount"
 	create.custom_minimum_size.y=42
@@ -254,7 +266,8 @@ static func accounts(ui) -> void:
 		line(ui,create_card,ui._t("No free account slots."),12,MUTED)
 	if not Accounts.can_afford_registration(c):
 		line(ui,create_card,words(ui,"You need $100 to register.","Для регистрации необходимо $100."),12,MUTED)
-	create_card.add_child(create)
+	create.custom_minimum_size.x=190
+	registration_row.add_child(create)
 	if confirmed and Accounts.active_id(c)=="main" and int(c["matches"])==0:
 		var rename := orange_button(ui,words(ui,"SET MAIN NICKNAME","ИЗМЕНИТЬ ОСНОВНОЙ НИК"),Callable(ui,"_faceit_rename_input").bind(nick),false)
 		rename.disabled = busy
