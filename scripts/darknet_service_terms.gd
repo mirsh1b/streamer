@@ -73,7 +73,9 @@ static func settlement(contract: Dictionary,progress: int,completed: bool,banned
 	return {"gross":gross,"fee":fee,"paid":gross-fee,"refund":escrow-gross}
 
 static func record(contract: Dictionary,match_id: String,delta: int,elo: int,day: int,min_maps: int) -> bool:
-	if contract.is_empty() or match_id.is_empty() or day>int(contract.get("deadline",0)) or int(contract.get("ready_day",0))>0: return false
+	if contract.is_empty() or match_id.is_empty() or day<int(contract.get("accepted",1)) or day>int(contract.get("deadline",0)) or int(contract.get("ready_day",0))>0: return false
+	# A malformed match receipt list is not proof that no match was credited.
+	if not contract.get("settled_matches",[]) is Array or not contract.get("recent_results",[]) is Array: return false
 	var seen: Array=contract.get("settled_matches",[])
 	if match_id in seen: return false
 	seen.append(match_id)
