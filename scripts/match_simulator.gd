@@ -534,19 +534,6 @@ func _duel_chance(first: float,second: float,numbers: float) -> float:
 	var duel_edge := (first-second)/39.0+numbers*0.065
 	return clampf(1.0/(1.0+exp(-clampf(duel_edge,-8.0,8.0))),0.04,0.96)
 
-# A selected contact is not automatically a kill. Misses, tags and retreats
-# consume round time; accumulated health damage can still convert later.
-func _contact_damage(attacker: int, victim: int, headshot: bool, utility: bool, flash: bool) -> int:
-	var weapon := str(players[attacker]["weapon"])
-	var damage := rng.randi_range(38,54)
-	match weapon:
-		"RIFLE": damage = rng.randi_range(48,66)
-		"AWP": damage = rng.randi_range(78,96)
-	if headshot: damage = roundi(float(damage)*1.35)
-	if bool(players[victim]["armor"]): damage = roundi(float(damage)*0.82)
-	if utility and not flash: damage += rng.randi_range(8,14)
-	return clampi(damage,1,100)
-
 # Native and scripted rounds consume exactly the same probability and
 # contact modifiers, without adding RNG draws or altering clean players.
 func _cheat_headshot(i: int, weapon: String, condition: float) -> float:
@@ -680,15 +667,6 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 		var last_loser := -1
 		var last_victim := -1
 		var step := 0
-		var health: Array[int] = []
-		health.resize(10)
-		health.fill(100)
-		var retreat: Array[float] = []
-		retreat.resize(10)
-		retreat.fill(0.0)
-		var base_contacts: Array[float] = []
-		base_contacts.resize(10)
-		base_contacts.fill(0.0)
 		var opening_resolved := false
 		# Gear, morale and form are constant inside a round except spent utility.
 		# _power changes with the early/mid/late step bucket and utility count.
@@ -737,12 +715,6 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 					winner = ct_team
 					reason = "ELIMINATION"
 				break
-			# Every contact advances the clock, including misses and non-lethal tags.
-			if not planted and step >= ROUND_TIMER_TICKS:
-				winner = ct_team
-				reason = "TIME EXPIRED"
-				_event(events, "time", -1, -1, "Round timer expired")
-				break
 			# A plant is a real objective: subsequent eliminations alone may not win the round.
 			var t_tactic: String = tactic if t_team == 0 else enemy_tactic
 			var plant_chance := clampf((0.42 if t_tactic == "FAST" else (0.28 if t_tactic == "DEFAULT" else 0.34)) + 0.065 * float(alive[t_team].size() - alive[ct_team].size()), 0.08, 0.75)
@@ -776,6 +748,11 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 					reason = "BOMB EXPLODED"
 					_event(events, "explode", -1, -1, "CT saved equipment · bomb exploded")
 					break
+			if not emergency and not planted and step >= 6 and rng.randf() < 0.25:
+				winner = ct_team
+				reason = "TIME EXPIRED"
+				_event(events, "time", -1, -1, "Round timer expired")
+				break
 			for side in range(2):
 				if alive[side].size() == 1 and alive[1 - side].size() >= 2:
 					clutch[side] = int(alive[side][0])
@@ -787,10 +764,9 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 					if not power_cache_enabled or power_keys[i] != key:
 						power_keys[i] = key
 						cached_powers[i] = _round_power(i, step, side == ct_team, tactic if side == 0 else enemy_tactic)
-						base_contacts[i] = MatchPerformanceModel.contact_weight(str(result["scoreboard"][i]["role"]),step,side==ct_team,tactic if side==0 else enemy_tactic) * MatchPerformanceModel.match_contact_multiplier(float(players[i]["match_variation"])) * MatchPerformanceModel.style_contacts(str(players[i]["playing_style"]),step,str(players[i]["weapon"])) * CTPositions.contact(str(players[i]["ct_type"]),step,side==ct_team)
-						if round_balance_model>=RankedModel.VERSION: base_contacts[i]*=RankedModel.initiative(players[i]["development"]["attributes"],str(players[i]["weapon"]))
-						base_contacts[i]*=_cheat_contact(i,step,side==ct_team)
-					contacts[i] = base_contacts[i] * (1.0 - 0.30 * retreat[i])
+						contacts[i] = MatchPerformanceModel.contact_weight(str(result["scoreboard"][i]["role"]),step,side==ct_team,tactic if side==0 else enemy_tactic) * MatchPerformanceModel.match_contact_multiplier(float(players[i]["match_variation"])) * MatchPerformanceModel.style_contacts(str(players[i]["playing_style"]),step,str(players[i]["weapon"])) * CTPositions.contact(str(players[i]["ct_type"]),step,side==ct_team)
+						if round_balance_model>=RankedModel.VERSION: contacts[i]*=RankedModel.initiative(players[i]["development"]["attributes"],str(players[i]["weapon"]))
+						contacts[i]*=_cheat_contact(i,step,side==ct_team)
 					var power := cached_powers[i]
 					if alive[side].size() == 1:
 						power += float(players[i]["development"]["attributes"]["clutch"]) * 0.12
@@ -871,48 +847,9 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 					helper = _pick(candidates,legacy_assist_weights) if weighted else int(candidates[rng.randi_range(0,candidates.size()-1)])
 			var weapon := str(players[killer]["weapon"])
 			var headshot_chance := _cheat_headshot(killer,weapon,float(players[killer]["condition_power"]))
-			var hit_chance := clampf(0.63 + headshot_chance*0.22 + (0.04 if weapon=="AWP" else 0.0) + (0.10 if flash else 0.0),0.52,0.92)
-			if rng.randf() >= hit_chance:
-				if helper >= 0 and utility:
-					_event(events,"flash" if flash else "grenade",helper,victim,"%s · %s on %s"%[_name(helper),"flash support" if flash else "utility pressure",_name(victim)],{"damage":0})
-				_event(events,"miss",killer,victim,"%s fired at %s · missed, both players repositioned"%[_name(killer),_name(victim)],{"weapon":weapon,"helper":helper,"flash":flash})
-				retreat[killer]=0.75
-				retreat[victim]=0.75
-				last_killer=-1
-				last_loser=-1
-				last_victim=-1
-				step+=1
-				for retreat_index in range(10): retreat[retreat_index]=maxf(0.0,retreat[retreat_index]-0.35)
-				continue
+			# Restore the proven lethal-duel cadence: one selected contact resolves a kill.
+			var damage := 0 if helper < 0 or flash else rng.randi_range(22 if round_balance_model < 3 else 41,38 if round_balance_model < 3 else 65)
 			var hs := rng.randf() < headshot_chance
-			var damage := _contact_damage(killer,victim,hs,utility,flash)
-			var actual_damage := mini(health[victim],damage)
-			health[victim]-=actual_damage
-			if health[victim] > 0:
-				if helper >= 0 and utility:
-					_event(events,"flash" if flash else "grenade",helper,victim,"%s · %s on %s"%[_name(helper),"flash support" if flash else "utility pressure",_name(victim)],{"damage":0})
-				deltas[killer]["damage"]+=actual_damage
-				_event(events,"hit",killer,victim,"%s hit %s for %d damage · target fell back"%[_name(killer),_name(victim),actual_damage],{"damage":actual_damage,"headshot":hs,"weapon":weapon,"helper":helper,"flash":flash})
-				# The tagged player can return fire, but a disengagement cannot kill either side.
-				if health[killer] > 1:
-					var return_headshot := _cheat_headshot(victim,str(players[victim]["weapon"]),float(players[victim]["condition_power"]))
-					var return_chance := clampf(0.22 + return_headshot*0.20,0.22,0.38)
-					if rng.randf() < return_chance:
-						var return_damage := rng.randi_range(12,24)
-						if bool(players[killer]["armor"]): return_damage=roundi(float(return_damage)*0.82)
-						var return_applied := mini(health[killer]-1,return_damage)
-						if return_applied>0:
-							health[killer]-=return_applied
-							deltas[victim]["damage"]+=return_applied
-							_event(events,"hit",victim,killer,"%s returned fire on %s for %d damage · both disengaged"%[_name(victim),_name(killer),return_applied],{"damage":return_applied,"weapon":players[victim]["weapon"],"return_fire":true})
-				retreat[killer]=0.35
-				retreat[victim]=1.0
-				last_killer=-1
-				last_loser=-1
-				last_victim=-1
-				step+=1
-				for retreat_index in range(10): retreat[retreat_index]=maxf(0.0,retreat[retreat_index]-0.35)
-				continue
 			if trade and last_victim >= 0:
 				deltas[last_victim]["traded"]=true
 				pair_trades[_pair_index(killer,last_victim)]+=1
@@ -932,19 +869,18 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 				opening_board[victim]["opening_loss"]=int(opening_board[victim].get("opening_loss",0))+1
 				opening_resolved=true
 			deltas[killer]["kills"]+=1
-			deltas[killer]["damage"]+=actual_damage
+			deltas[killer]["damage"]+=damage
 			deltas[victim]["deaths"]+=1
 			deltas[killer]["headshots"]+=int(hs)
 			for mate in alive[defending]:
 				if int(mate)!=victim: pair_opportunities[_pair_index(victim,int(mate))]+=1
 			alive[defending].erase(victim)
 			players[killer]["money"]=mini(16000,int(players[killer]["money"])+(100 if weapon=="AWP" else (600 if weapon=="SMG" else 300)))
-			_event(events,"kill",killer,victim,"%s > %s · %s%s%s"%[_name(killer),_name(victim),weapon," · HS" if hs else ""," · TRADE" if trade else ""],{"damage":actual_damage,"headshot":hs,"trade":trade,"weapon":weapon})
+			_event(events,"kill",killer,victim,"%s > %s · %s%s%s"%[_name(killer),_name(victim),weapon," · HS" if hs else ""," · TRADE" if trade else ""],{"damage":damage,"headshot":hs,"trade":trade,"weapon":weapon})
 			last_killer=killer
 			last_loser=defending
 			last_victim=victim
 			step+=1
-			for retreat_index in range(10): retreat[retreat_index]=maxf(0.0,retreat[retreat_index]-0.35)
 	if winner == t_team and planted and reason == "ELIMINATION":
 		reason = "BOMB EXPLODED"
 		_event(events, "explode", -1, -1, "Site secured · bomb exploded")

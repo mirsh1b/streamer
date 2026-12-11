@@ -28,7 +28,7 @@ bool trace_valid(const double *v,int64_t n){
         if(h<0&&(flags&3))return false;
         if(flags&16)return false;
         if((flags&8)&&(last<0||v[at+6]!=last))return false;
-        if(v[at+5]<=0||v[at+5]>100)return false;
+        if(v[at+5]<0||v[at+5]>100)return false;
         live&=~(1u<<b);last=b;
     }
     return true;

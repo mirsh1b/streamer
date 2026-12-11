@@ -9,10 +9,7 @@ func _initialize() -> void:
 	var new_us := 0
 	var rounds := 0
 	var native_count := 0
-	var nonlethal_contacts := 0
-	var return_fire_events := 0
-	var timer_expiries := 0
-	var timeouts_before_six_kills := 0
+	var kill_events := 0
 	var rng := RandomNumberGenerator.new()
 	rng.seed=451
 	for trial in range(160):
@@ -65,13 +62,9 @@ func _initialize() -> void:
 				assert(is_equal_approx(float(a.players[i]["form"]),expected_form),"K/D momentum formula drifted for player "+str(i))
 			for event in x["events"]:
 				var kind:=str(event.get("type",""))
-				if kind in ["hit","miss"]: nonlethal_contacts+=1
-				if bool(event.get("return_fire",false)):
-					return_fire_events+=1
-					assert(event.has("weapon"),"Return-fire event must preserve weapon metadata")
-			if str(x["reason"])=="TIME EXPIRED":
-				timer_expiries+=1
-				if int(x["our_kills"])+int(x["enemy_kills"])<6: timeouts_before_six_kills+=1
+				if kind=="kill": kill_events+=1
+				assert(not ["hit","miss"].has(kind),"Current combat must resolve a selected duel as a kill")
+			assert(int(x["our_kills"])+int(x["enemy_kills"])>=5,"A 5v5 round must contain a meaningful number of kills")
 			assert(x["events"]==y["events"],"Native/fallback combat event trace diverged")
 			if x!=y or a.rng.state!=b.rng.state or a.players!=b.players or a.result!=b.result:
 				printerr("MISMATCH trial ",trial," round ",count," native ",b.native_round_count," seed ",job["seed"]," format ",lobby["overtime_rules_version"]," model ",lobby["round_balance_model"])
@@ -84,9 +77,6 @@ func _initialize() -> void:
 		rounds+=count
 		native_count+=b.native_round_count
 	assert(rounds==native_count,"Native silently fell back")
-	assert(nonlethal_contacts>0,"Combat must include misses or non-lethal hits")
-	assert(return_fire_events>0,"Return fire events must preserve their native flag")
-	assert(timer_expiries>0,"Contact timer must be exercised")
-	assert(timeouts_before_six_kills>0,"Timer must be able to expire before six kills")
-	print("PASS exact native complete combat ",rounds," rounds / 160 matches; nonlethal_contacts=",nonlethal_contacts," timeouts_before_six_kills=",timeouts_before_six_kills," RNG, form, equipment, events, Rating 1.0/2.0, legacy and MR15; baseline_us=",old_us," native_us=",new_us)
+	assert(kill_events>0,"Combat must record lethal duel events")
+	print("PASS exact native complete combat ",rounds," rounds / 160 matches; lethal contacts, native/fallback RNG and event parity, form, equipment, Rating 1.0/2.0, legacy and MR15; baseline_us=",old_us," native_us=",new_us)
 	quit()

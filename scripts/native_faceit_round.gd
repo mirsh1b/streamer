@@ -141,7 +141,7 @@ static func _valid(trace: PackedFloat64Array) -> bool:
 		if h<0 and (flags&3): return false
 		if flags&16: return false
 		if flags&8 and (last<0 or trace[at+6]!=last): return false
-		if trace[at+5]<=0 or trace[at+5]>100: return false
+		if trace[at+5]<0 or trace[at+5]>100: return false
 		live &= ~(1<<b)
 		last=b
 	return true
@@ -150,7 +150,7 @@ func run(sim,ct:int,tactic:String,enemy:String,emergency:bool,captain:Array,site
 	if not sim.match_constants_enabled or not sim.round_terms_enabled or not sim.power_cache_enabled or sim.round_balance_model not in [1,2,3,4,5,Perf.LOW_VARIANCE_VERSION,Form.COMBAT_BALANCE_VERSION] or Ranked.VERSION!=3 or RoundV4.VERSION!=4: return PackedFloat64Array()
 	var data := _input(sim,ct,tactic,enemy,emergency,captain,site)
 	# The shipping native module exposes combat_checked; older payloads
-	# retain combat. Both use the contact/health/timer round model.
+	# retain combat. Both use the same lethal-duel and objective-timing model.
 	var saved_rng: int = sim.rng.state
 	var trace: Variant
 	if _checked_combat:
