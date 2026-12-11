@@ -60,8 +60,8 @@ const WEAPON_KEYS := {"PISTOL":0,"SMG":1,"RIFLE":2,"AWP":3}
 var _power_prefixes: Array[Dictionary] = []
 var _leader_bonuses: Array[float] = []
 var _ct_familiarity: Array[float] = []
-# Role/controller policy stays at v5. v6 changes only map-day randomness.
-const ROUND_BALANCE_VERSION := MatchPerformanceModel.LOW_VARIANCE_VERSION
+# V6 reduced map-day variance. V7 calibrates condition impact and late-round crossfire.
+const ROUND_BALANCE_VERSION := Form.COMBAT_BALANCE_VERSION
 var round_balance_model := ROUND_BALANCE_VERSION
 var rating_model_version := RatingV2.CURRENT
 var overtime_rules_version := ScoreRules.CURRENT
@@ -188,8 +188,8 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 		var condition: Dictionary = Form.ensure(career,"you") if current_human else Form.ensure(attribute_profile)
 		var participant_warmup := warmup_bonus if human else 0.0
 		if round_balance_model>=RoundV4.VERSION: participant_warmup=RoundV4.warmup_bonus(condition,match_stamp,warmup_policy)
-		var condition_power: float = Form.modifier(condition) + (career_motivation+warmup_bonus if human else 0.0)
-		if round_balance_model>=RoundV4.VERSION: condition_power=Form.modifier(condition)+(career_motivation if human else 0.0)+participant_warmup
+		var condition_power: float = Form.combat_modifier(condition,round_balance_model) + (career_motivation+warmup_bonus if human else 0.0)
+		if round_balance_model>=RoundV4.VERSION: condition_power=Form.combat_modifier(condition,round_balance_model)+(career_motivation if human else 0.0)+participant_warmup
 		var tilt := 0.0 if human or not pro_tier.is_empty() else Form.tilt_strength(profile,int(lobby.get("simulation_day",career.get("day",1))))
 		if round_balance_model>=ControllerRules.VERSION:
 			var participant := profile.duplicate()
@@ -197,7 +197,7 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 			participant["development"]=development
 			participant["condition"]=condition
 			participant["id"]=profile.get("id","you" if human else "local_%d"%i)
-			condition_power=Form.modifier(condition)+ControllerRules.motivation_modifier(participant)+participant_warmup
+			condition_power=Form.combat_modifier(condition,round_balance_model)+ControllerRules.motivation_modifier(participant)+participant_warmup
 			tilt=0.0 if not pro_tier.is_empty() else Form.tilt_strength(participant,int(lobby.get("simulation_day",career.get("day",1))),true)
 		if tilt>0.0:
 			development=development.duplicate(true)
@@ -210,7 +210,7 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 		var preferred_style_role := str(profile.get("preferred_role",preferred if human else role))
 		var style := RankedModel.style(development,preferred_style_role) if round_balance_model>=RankedModel.VERSION else MatchPerformanceModel.playing_style(development,preferred_style_role)
 		var match_variation := MatchPerformanceModel.map_variation(rng,float(development["consistency"]),style,round_balance_model)
-		var row := {"dm_warmup":participant_warmup,"playing_style":style,"match_variation":match_variation,"potential_smurf": bool(profile.get("potential_smurf", false)), "potential_account_buyer": bool(profile.get("potential_account_buyer", false)), "form": float(condition["form"]), "fatigue": float(condition["fatigue"]), "confidence": float(condition["confidence"]), "effective_ovr": Form.effective_ovr(skill,condition), "role_skill": mastery, "ovr": skill, "ct_position": profile.get("ct_position",""), "id": profile.get("id", "you" if i == 0 else "local_%d" % i), "name": profile.get("name", names[i]), "team": team_index, "role": role, "rounds": 0, "rating": 0.0}
+		var row := {"dm_warmup":participant_warmup,"playing_style":style,"match_variation":match_variation,"potential_smurf": bool(profile.get("potential_smurf", false)), "potential_account_buyer": bool(profile.get("potential_account_buyer", false)), "form": float(condition["form"]), "fatigue": float(condition["fatigue"]), "confidence": float(condition["confidence"]), "effective_ovr": Form.effective_ovr(skill,condition,round_balance_model), "role_skill": mastery, "ovr": skill, "ct_position": profile.get("ct_position",""), "id": profile.get("id", "you" if i == 0 else "local_%d" % i), "name": profile.get("name", names[i]), "team": team_index, "role": role, "rounds": 0, "rating": 0.0}
 		row["tilt_strength"]=tilt
 		row["opening_win"]=0
 		row["opening_loss"]=0
@@ -520,7 +520,12 @@ func _round_power(i: int, step: int, ct: bool, tactic: String) -> float:
 func _duel_chance(first: float,second: float,numbers: float) -> float:
 	if round_balance_model==1:
 		return MatchPerformanceModel.duel_chance(first,second,numbers)
-	return clampf(1.0/(1.0+exp(-clampf((first-second)/39.0+numbers*0.065,-8.0,8.0))),0.04,0.96)
+	var duel_edge := (first-second)/39.0+numbers*0.065
+	if round_balance_model>=Form.COMBAT_BALANCE_VERSION:
+		# A sizeable numbers advantage represents coordinated crossfire, not four isolated 1v1s.
+		var imbalance := maxf(0.0,absf(numbers)-1.0)
+		duel_edge += signf(numbers)*imbalance*0.14
+	return clampf(1.0/(1.0+exp(-clampf(duel_edge,-8.0,8.0))),0.04,0.96)
 
 # Native and scripted rounds consume exactly the same probability and
 # contact modifiers, without adding RNG draws or altering clean players.
