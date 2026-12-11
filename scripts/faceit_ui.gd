@@ -3150,7 +3150,8 @@ static func friendship_history_panel(ui,parent: Control,id: String,current_teamm
 		var team_title: Label=ui._label("КОМАНДНАЯ ИСТОРИЯ" if ru else "ROSTER HISTORY",10,MUTED,true)
 		team_title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		team_header.add_child(team_title)
-		_connection_chip(ui,team_header,"СЕЙЧАС ВМЕСТЕ" if current_teammate else ("БЫВШИЕ ТОВАРИЩИ" if ru else "FORMER TEAMMATES"),Color("#83d5b5") if current_teammate else Color("#d6b27b"))
+		var team_status_caption := ("СЕЙЧАС ВМЕСТЕ" if ru else "CURRENT TEAMMATES") if current_teammate else ("БЫВШИЕ ТОВАРИЩИ" if ru else "FORMER TEAMMATES")
+		_connection_chip(ui,team_header,team_status_caption,Color("#83d5b5") if current_teammate else Color("#d6b27b"))
 		team_body.add_child(team_header)
 		var team_summary := "Периодов в составе: %d · Вместе: %d дн." % [valid_spells.size(),total_team_days] if ru else "%d roster spells · %d days together" % [valid_spells.size(),total_team_days]
 		if imported_team_history:
