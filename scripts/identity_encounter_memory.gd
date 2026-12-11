@@ -304,22 +304,26 @@ static func references(c: Dictionary,observer: String) -> Array:
 # Merge the old account-local recent history only as a read fallback. The
 # original operator is rechecked before a reference can enter the view, so a
 # purchased account's old history cannot become the buyer's personal memory.
-static func history(c: Dictionary,observer: String,legacy: Array,day: int) -> Array:
+static func recent_views(c: Dictionary,observer: String,legacy: Array,day: int) -> Array:
 	if not _person(observer): return []
 	var local:=_dict(_dict(c.get(FIELD)).get(observer))
 	var candidates: Array=[]
 	for id in _refs(local.get(BRANCH,[])): candidates.append({"profile_match_id":id})
 	candidates.append_array(legacy.slice(-WINDOW))
-	var views:=Encounters.recent(c,observer,candidates,day)
-	var ids: Array=[]
-	for view in views: ids.append(view["event"])
+	var by_id: Dictionary={}
+	for view in Encounters.recent(c,observer,candidates,day): by_id[view["event"]]=view
 	var out: Array=[]
-	for id in _refs(ids): out.append({"profile_match_id":id})
+	for id in _refs(by_id.keys()): out.append(by_id[id])
+	return out
+
+static func history(c: Dictionary,observer: String,legacy: Array,day: int) -> Array:
+	var out: Array=[]
+	for view in recent_views(c,observer,legacy,day): out.append({"profile_match_id":view["event"]})
 	return out
 
 static func has_encounter(c: Dictionary,observer: String,uid: String,legacy: Array,day: int) -> bool:
 	if uid.is_empty(): return false
-	for view in Encounters.recent(c,observer,history(c,observer,legacy,day),day):
+	for view in recent_views(c,observer,legacy,day):
 		if view["accounts"].has(uid): return true
 	return false
 
