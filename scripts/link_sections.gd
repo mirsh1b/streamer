@@ -1084,6 +1084,8 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	_profile_wall(ui,parent,id,person)
 	_appearance_history_card(ui,parent,id,person)
 	_ambition_card(ui,parent,id,person,accent)
+	_relationship_card(ui,parent,id,accent)
+	_congratulations_card(ui,parent,id,person,accent)
 	_bio_history_card(ui,parent,id,person,public_uid,accent)
 	_activity_feed(ui,parent,id,p)
 	_activity_calendar(ui,parent,id,p)
@@ -1673,6 +1675,132 @@ static func _wall_text(ui,post: Dictionary) -> String:
 		if count>0: parts.append(str(item[1])+" +"+str(count))
 	var intros := [loc(ui,"Новый результат в карьере.","A new career milestone."),loc(ui,"Работа продолжается.","The work continues."),loc(ui,"Ещё одна глава.","Another chapter.")]
 	return str(intros[voice])+(" · "+" / ".join(parts) if not parts.is_empty() else "")
+
+static func _relationship_peer(ui,parent: Control,row: Dictionary,kind: String,accent: Color) -> void:
+	var tile := panel(parent,Color("#151d2b"))
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation",8)
+	tile.add_child(line)
+	var peer := str(row["id"])
+	line.add_child(LinkVisuals.avatar(Art.avatar("link_player" if peer=="you" else peer),40))
+	var info := VBoxContainer.new()
+	info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	line.add_child(info)
+	label(info,str(row["name"]),16,INK)
+	var together := int(row["together"])
+	var against := int(row["against"])
+	var day := int(row["last_against"] if kind=="opponents" else row["last_together"])
+	if kind=="opponents":
+		label(info,loc(ui,"Карт друг против друга","Maps against each other")+" · "+str(against),13,accent)
+	else:
+		label(info,loc(ui,"Совместных карт","Maps together")+" · "+str(together),13,accent)
+		if together>0:
+			label(info,loc(ui,"Победы вместе","Wins together")+" · "+str(row["wins"])+" / "+str(together),12,MUTED)
+	if day>0:
+		var calendar = preload("res://scripts/career_calendar.gd")
+		label(info,loc(ui,"Последняя карта","Last map")+" · "+calendar.date_text(day),12,MUTED)
+	if not bool(row.get("active",true)):
+		chip(tile,loc(ui,"Завершил карьеру","Retired"),MUTED)
+	elif peer=="you":
+		chip(tile,loc(ui,"Это ты","You"),accent)
+	else:
+		button(ui,tile,loc(ui,"Профиль LINK  ›","LINK profile  ›"),Callable(ui,"_open_link_identity").bind(peer),accent)
+
+static func _relationship_card(ui,parent: Control,id: String,accent: Color) -> void:
+	var api = preload("res://scripts/link_profile_relationships.gd")
+	var card := _identity_card(parent,accent)
+	card.name="LinkRelationshipNetwork"
+	label(card,loc(ui,"Игровое окружение","Competitive network"),22,INK)
+	label(card,loc(ui,"Публичные составы и подтверждённые профессиональные карты. Это не список друзей.","Public rosters and verified professional maps. Not a friends list."),12,MUTED)
+	var toggle := button(ui,card,loc(ui,"Посмотреть окружение","Show network"),func(): pass,accent)
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation",8)
+	card.add_child(body)
+	body.hide()
+	toggle.pressed.connect(func():
+		if body.visible:
+			body.hide()
+			toggle.text=loc(ui,"Посмотреть окружение","Show network")
+			return
+		if body.get_child_count()==0:
+			var network := api.public_network(ui.career,id)
+			label(body,loc(ui,"Подтверждённых карт в доступном архиве","Verified maps in retained archive")+" · "+str(network["maps"]),13,MUTED)
+			var any := false
+			for section in [["teammates",loc(ui,"Текущая команда","Current roster"),Color("#69d6a5")],["former",loc(ui,"Играли в одной команде","Played on the same side"),Color("#79b5e8")],["opponents",loc(ui,"Соперники по матчам","Match opponents"),Color("#efad89")]]:
+				var rows: Array=network[section[0]]
+				if rows.is_empty(): continue
+				any=true
+				label(body,section[1],17,section[2])
+				for row in rows: _relationship_peer(ui,body,row,str(section[0]),section[2])
+			if not any: label(body,loc(ui,"Пока нет подтверждённых публичных связей в PRO.","No verified public PRO connections yet."),14,MUTED)
+		body.show()
+		toggle.text=loc(ui,"Свернуть окружение","Collapse network"))
+	if id=="you": return
+	var inbox = preload("res://scripts/link_private_inbox.gd")
+	if LinkIdentity.player_author(ui.career.get("link_channels",{})).is_empty(): return
+	var contact := api.personal_contact(ui.career,id)
+	var personal := panel(card,Color("#151d2b"))
+	label(personal,loc(ui,"Ваше знакомство","Your connection"),17,accent)
+	label(personal,loc(ui,"Видно только тебе · личный LINK","Only visible to you · personal LINK"),12,MUTED)
+	if bool(contact.get("blocked",false)) or bool(contact.get("muted",false)):
+		label(personal,loc(ui,"Общение ограничено твоими настройками.","Communication is restricted by your settings."),13,MUTED)
+		return
+	if bool(contact.get("reciprocal",false)):
+		chip(personal,loc(ui,"Взаимное общение","Reciprocal conversation"),Color("#69d6a5"))
+	elif int(contact.get("sent_read",0))+int(contact.get("received_read",0))>0:
+		chip(personal,loc(ui,"Первый контакт","First contact"),accent)
+	else:
+		label(personal,loc(ui,"Нет подтверждённой истории общения.","No verified conversation history."),13,MUTED)
+	if not contact.is_empty():
+		label(personal,loc(ui,"Прочитано твоих сообщений","Your messages read")+" · "+str(contact["sent_read"]),13,MUTED)
+		label(personal,loc(ui,"Прочитано тобой","Messages you read")+" · "+str(contact["received_read"]),13,MUTED)
+		var stamp := int(contact["last_message_minute"])
+		if stamp>=0:
+			var calendar = preload("res://scripts/career_calendar.gd")
+			label(personal,loc(ui,"Последнее подтверждённое сообщение","Last verified message")+" · "+calendar.date_text(floori(float(stamp)/1440.0)+1),12,MUTED)
+	var saved := bool(contact.get("saved",false))
+	if saved or not inbox.author(ui.career,id).is_empty():
+		button(ui,personal,loc(ui,"Убрать из контактов","Remove contact") if saved else loc(ui,"Сохранить контакт","Save contact"),func():
+			if not _link_busy(ui) and inbox.set_contact(ui.career,id,not saved): ui._save_faceit_social(),accent)
+		label(personal,loc(ui,"Контакт не означает дружбу или приглашение в команду.","A saved contact does not imply friendship or a team invitation."),12,MUTED)
+
+static func _congratulations_card(ui,parent: Control,id: String,person: Dictionary,accent: Color) -> void:
+	var api = preload("res://scripts/link_profile_relationships.gd")
+	var owner: Dictionary=ui.career.get("link_channels",{}) if id=="you" else person.get(LinkIdentity.FIELD,{})
+	if id=="you" and LinkIdentity.player_author(owner).is_empty(): return
+	if id!="you" and LinkIdentity.npc_identity(person,id).is_empty(): return
+	var rows := api.celebrations(owner,int(ui.career.get("day",1)))
+	if rows.is_empty(): return
+	var card := _identity_card(parent,accent)
+	card.name="LinkPublicCongratulations"
+	label(card,loc(ui,"Поздравления","Congratulations"),20,INK)
+	label(card,loc(ui,"Публичные сообщения участников выигранных турниров","Public messages from participants in won tournaments"),12,MUTED)
+	var toggle := button(ui,card,loc(ui,"Показать поздравления","Show congratulations")+" · "+str(rows.size()),func(): pass,accent)
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation",6)
+	card.add_child(body)
+	body.hide()
+	toggle.pressed.connect(func():
+		if body.visible:
+			body.hide()
+			toggle.text=loc(ui,"Показать поздравления","Show congratulations")+" · "+str(rows.size())
+			return
+		if body.get_child_count()==0:
+			var calendar = preload("res://scripts/career_calendar.gd")
+			for row in rows:
+				var tile := panel(body,Color("#151d2b"))
+				var head := HBoxContainer.new()
+				tile.add_child(head)
+				head.add_child(LinkVisuals.avatar(Art.avatar(str(row["author"])),36))
+				var info := VBoxContainer.new()
+				info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+				head.add_child(info)
+				label(info,str(row["author_name"]),15,INK)
+				label(info,calendar.date_text(int(row["day"]))+" · "+str(row.get("name","")),12,MUTED)
+				chip(tile,"MVP" if bool(row.get("mvp",false)) else loc(ui,"ТИТУЛ","TITLE"),Color("#efc36c"))
+				label(tile,api.reaction_text(row,str(ui.ui_language)),15,INK)
+		body.show()
+		toggle.text=loc(ui,"Свернуть поздравления","Collapse congratulations"))
 
 static func _ambition_label(ui,kind: String) -> String:
 	match kind:
@@ -2692,6 +2820,8 @@ static func identity(ui, parent: Control) -> void:
 	_activity_feed(ui,right,"you",World.profile(ui.career,"you"))
 	_activity_calendar(ui,right,"you",World.profile(ui.career,"you"))
 	_ambition_card(ui,right,"you",{},accent)
+	_relationship_card(ui,right,"you",accent)
+	_congratulations_card(ui,right,"you",{},accent)
 	var privacy:=_identity_card(right,PURPLE)
 	label(privacy,loc(ui,"Приватность и личность","Privacy & identity"),19)
 	chip(privacy,loc(ui,"ТОЛЬКО ТЕБЕ","ONLY YOU"),PURPLE)
