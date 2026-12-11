@@ -8,6 +8,7 @@ const Progress = preload("res://scripts/career_progress.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
+const SharedQueue = preload("res://scripts/shared_faceit_queue.gd")
 const Simulator = preload("res://scripts/match_simulator.gd")
 const Roles = preload("res://scripts/role_system.gd")
 const AmateurCircuit = preload("res://scripts/amateur_circuit.gd")
@@ -236,15 +237,32 @@ static func step(c: Dictionary, advance: Callable) -> String:
 						_contract_observe(c,"PARTNER_UNAVAILABLE")
 						await advance.call(mini(30,Calendar.NIGHT-minute),false,[])
 						return "WAIT"
-				var social := Rules.social(c)
-				var previous_hour := int(social["queue_hour"])
-				social["queue_hour"] = floori(float(minute)/60.0)
-				for radius in Rules.search_ranges(c,party):
-					lobby = World.search_shared(c,party,map_name,seed_value,int(radius))
+				# Use the same registered search as manual play. A failed
+				# instant poll used to idle 30 minutes while LIVE took arrivals.
+				var ranges := Rules.search_ranges(c,party)
+				var search_start := SharedQueue.stamp(day,minute)
+				var waited := 0
+				SharedQueue.begin_human(c,party,search_start)
+				for stage in range(11):
+					if not Calendar.reason(c,kind).is_empty(): break
+					var radius := int(ranges[mini(stage,ranges.size()-1)])
+					SharedQueue.set_human_radius(c,radius)
+					lobby = World.search_shared(c,party,map_name,seed_value,radius)
 					if lobby.get("ours",[]).size()==5 and lobby.get("theirs",[]).size()==5:
 						break
-				social["queue_hour"] = previous_hour
+					lobby={}
+					if waited>=30: break
+					var current_minute := int(Calendar.state(c)["minute"])
+					var wait_step := mini(3,mini(30-waited,Calendar.NIGHT-current_minute))
+					if wait_step<=0: break
+					SharedQueue.set_human_radius(c,int(ranges[mini(stage+1,ranges.size()-1)]))
+					await advance.call(wait_step,false,party)
+					var elapsed := SharedQueue.stamp(int(c["day"]),int(Calendar.state(c)["minute"]))-search_start
+					if elapsed<=waited: break
+					waited=elapsed
+				SharedQueue.release_human(c)
 				if lobby.get("ours",[]).size()==5 and lobby.get("theirs",[]).size()==5 and Calendar.begin(c,kind):
+					start=Calendar.stamp(c)
 					World.claim_shared(c,lobby)
 					lobby["auto_role_seed"] = seed_value
 					Roles.prepare(lobby,str(c.get("preferred_role","ENTRY")),false,"",map_name)
@@ -261,9 +279,11 @@ static func step(c: Dictionary, advance: Callable) -> String:
 						return "WAIT"
 					Calendar.record(c,"FACEIT",start,"%s  %d:%d" % [result["map"],result["our_score"],result["enemy_score"]])
 					return "FACEIT"
-				# No viable lobby: don't charge energy or invent a result.
+				# No viable lobby: don't charge energy, invent a result,
+				# or wait a second full half hour after the registered search.
 				_contract_observe(c,"NO_LOBBY")
-				await advance.call(mini(30,Calendar.NIGHT-minute),false,[])
+				var remaining_wait := mini(30-waited,Calendar.NIGHT-int(Calendar.state(c)["minute"]))
+				if remaining_wait>0: await advance.call(remaining_wait,false,[])
 				return "WAIT"
 		elif Calendar.reason(c,"REST").is_empty() and (not enough or fatigue>=Calendar.FATIGUE_LIMIT or (is_match and int(s["matches_since_break"])>=Calendar.MAX_STRAIGHT_MATCHES) or (reserve>0 and not protects_fixture and (fatigue>0.0 or int(s["matches_since_break"])>0) and int(s["matches"])+int(is_match)+reserve<=Calendar.MAX_MATCHES)):
 			await _rest(c,advance)
