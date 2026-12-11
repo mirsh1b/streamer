@@ -114,10 +114,10 @@ func _run() -> void:
 	var team_a := detail.find_child("ProfileMatchTeam0",true,false) as GridContainer
 	var team_b := detail.find_child("ProfileMatchTeam1",true,false) as GridContainer
 	assert(is_instance_valid(team_a) and is_instance_valid(team_b),"Real prehistory scoreboard must be available")
-	assert(team_a.get_child_count()==54 and team_b.get_child_count()==54)
+	assert(team_a.get_child_count()==60 and team_b.get_child_count()==60)
 	for grid in [team_a,team_b]:
 		assert(grid.get_child(0).text=="LVL / ELO")
-		for j in range(9,54,9):
+		for j in range(10,60,10):
 			var elo_cell := grid.get_child(j) as Button
 			var nick := grid.get_child(j+1) as Button
 			assert(is_instance_valid(elo_cell) and is_instance_valid(nick))
@@ -142,7 +142,7 @@ func _run() -> void:
 	var sort_button := team_a.find_child("ProfileMatchSort_rating",true,false) as Button
 	sort_button.pressed.emit()
 	for frame in range(4): await process_frame
-	assert(team_a.get_child(8).text.begins_with("Rating") and team_a.get_child(8).text.ends_with("↓"))
+	assert(team_a.get_child(9).text.begins_with("Rating") and team_a.get_child(9).text.ends_with("↓"))
 	(detail.find_child("ProfileMatchView_COMPARE",true,false) as Button).pressed.emit()
 	for frame in range(4): await process_frame
 	assert(detail.find_child("MatchCompareA",true,false)!=null and detail.find_child("MatchCompareB",true,false)!=null)
