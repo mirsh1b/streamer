@@ -3005,7 +3005,7 @@ static func bond_panel(ui, card: Control, id: String) -> void:
 		card.add_child(ui._progress(float(value[item[1]]), RED if item[1] == "tension" else GREEN))
 	var traits := Dialogue.traits(id)
 	card.add_child(ui._label("%s: %d · %s: %d · %s: %d" % [ui._t("PATIENCE"), int(traits["patience"]), ui._t("SOCIABILITY"), int(traits["sociability"]), ui._t("AMBITION"), int(traits["ambition"])], 11, MUTED, false))
-	card.add_child(ui._button("UNPIN FRIEND" if bool(value["favorite"]) else "PIN FRIEND", Callable(ui, "_favorite_friend").bind(id), false))
+	card.add_child(ui._button("ОТКРЕПИТЬ ДРУГА" if bool(value["favorite"]) else "ЗАКРЕПИТЬ ДРУГА", Callable(ui, "_favorite_friend").bind(id), false))
 
 
 static func conversation(ui, parent: Control) -> void:
@@ -3013,20 +3013,20 @@ static func conversation(ui, parent: Control) -> void:
 	var id: String = ui.social_contact_id
 	if not Rules.is_friend(ui.career, id):
 		id = ""
-	var card: VBoxContainer = ui._card(parent, "SOCIAL MESSAGES", "PRIVATE REACTIONS / FRIEND MEMORY", 0)
+	var card: VBoxContainer = ui._card(parent, "СООБЩЕНИЯ", "ЛИЧНЫЕ РЕАКЦИИ / ПАМЯТЬ О ДРУЗЬЯХ", 0)
 	if not id.is_empty():
 		var p := World.profile(ui.career, id)
 		if not p.is_empty():
-			card.add_child(ui._button("ALL MESSAGES", Callable(ui, "_clear_social_contact"), false))
+			card.add_child(ui._button("ВСЕ СООБЩЕНИЯ", Callable(ui, "_clear_social_contact"), false))
 			card.add_child(ui._nickname_button(id,str(p["name"]),22,WHITE))
 			bond_panel(ui, card, id)
 			var buttons := HFlowContainer.new()
 			card.add_child(buttons)
 			for action in Dialogue.ACTIONS:
-				var button: Button = ui._button(action, Callable(ui, "_social_action").bind(id, action), action == "CHECKIN")
+				var button: Button = ui._button(ui._t(action), Callable(ui, "_social_action").bind(id, action), action == "CHECKIN")
 				button.disabled = ui.match_busy or ui.activity_busy or not Dialogue.can_contact(ui.career, s, id) or Rules.presence(ui.career,id,ui.party_ids) not in ["ONLINE","PARTY","QUEUED FOR FACEIT"]
 				buttons.add_child(button)
-			card.add_child(ui._label("One conversation action per in-game hour.", 11, MUTED, false))
+			card.add_child(ui._label("Одно действие в переписке за игровой час.", 11, MUTED, false))
 			if Accounts.encountered(ui.career, id):
 				account_inquiry(ui, card, id, true)
 	var count := 0
@@ -3049,11 +3049,11 @@ static func conversation(ui, parent: Control) -> void:
 		if count >= 12:
 			break
 	if count == 0:
-		card.add_child(ui._label("No messages yet. Choose a friend and start a conversation.", 12, MUTED, false))
+		card.add_child(ui._label("Сообщений пока нет. Выбери друга, чтобы начать переписку.", 12, MUTED, false))
 
 static func condition_card(ui, parent: Control, profile: Dictionary, editable: bool) -> void:
 	var state := Form.ensure(profile)
-	var card: VBoxContainer = ui._card(parent,"CURRENT CONDITION","TEMPORARY PERFORMANCE / PERMANENT OVR IS UNCHANGED",0)
+	var card: VBoxContainer = ui._card(parent,"ТЕКУЩЕЕ СОСТОЯНИЕ","ВРЕМЕННОЕ СОСТОЯНИЕ / ПОСТОЯННЫЙ OVR НЕ МЕНЯЕТСЯ",0)
 	var base := float(profile.get("skill",34.0))
 	var effective := Form.effective_ovr(base,state)
 	var modifier := Form.modifier(state)
@@ -3067,7 +3067,8 @@ static func condition_card(ui, parent: Control, profile: Dictionary, editable: b
 	for key in ["form","fatigue","confidence"]:
 		var row := HBoxContainer.new()
 		card.add_child(row)
-		var heading: Label = ui._label(str(key).to_upper(),12,WHITE,true)
+		var condition_labels := {"form":"ФОРМА","fatigue":"УСТАЛОСТЬ","confidence":"УВЕРЕННОСТЬ"}
+		var heading: Label = ui._label(str(condition_labels.get(key,str(key).to_upper())),12,WHITE,true)
 		heading.custom_minimum_size.x = 115
 		row.add_child(heading)
 		var color := RED if (key=="fatigue" and float(state[key])>55.0) or (key!="fatigue" and float(state[key])<40.0) else GREEN
@@ -3076,8 +3077,8 @@ static func condition_card(ui, parent: Control, profile: Dictionary, editable: b
 		row.add_child(bar)
 		row.add_child(ui._label("%.1f / 100" % float(state[key]),12,MUTED,true))
 	if editable:
-		card.add_child(ui._label("Matches and training build fatigue. Rest removes 8 points; eight hours of sleep removes 48. At 60 fatigue, play and training are blocked.",12,MUTED,false))
-		var rest: Button = ui._button("REST 60 MIN",Callable(ui,"_calendar_rest"),true)
+		card.add_child(ui._label("Матчи и тренировки накапливают усталость. Отдых снижает её на 8 пунктов, восемь часов сна — на 48. При усталости 60 матчмейкинг и тренировки недоступны.",12,MUTED,false))
+		var rest: Button = ui._button("ОТДЫХ 60 МИН",Callable(ui,"_calendar_rest"),true)
 		rest.disabled = ui.match_busy or ui.activity_busy or not ui._calendar_reason("REST").is_empty()
 		card.add_child(rest)
 		var history: Array = state["history"]
@@ -3085,21 +3086,21 @@ static func condition_card(ui, parent: Control, profile: Dictionary, editable: b
 			var recent := PackedStringArray()
 			for i in range(maxi(0,history.size()-7),history.size()):
 				recent.append(str(roundi(float(history[i]["form"]))))
-			card.add_child(ui._label("RECENT FORM  ·  "+"  /  ".join(recent),12,WHITE,true))
+			card.add_child(ui._label("НЕДАВНЯЯ ФОРМА  ·  "+"  /  ".join(recent),12,WHITE,true))
 
 
 static func accounts(ui, parent: Control) -> void:
 	var state := Accounts.state(ui.career)
-	var card: VBoxContainer = ui._card(parent, "FACEIT ACCOUNTS", "ACCOUNT MANAGER", 0)
+	var card: VBoxContainer = ui._card(parent, "АККАУНТЫ FACEIT", "УПРАВЛЕНИЕ АККАУНТАМИ", 0)
 	card.add_child(ui._label(ui._t("ACTIVE") + ": " + Accounts.nickname(ui.career), 16, GREEN, true))
-	card.add_child(ui._label("Skill and career are shared. Elo, friends and match history are separate.", 12, MUTED, false))
+	card.add_child(ui._label("Навыки и карьера общие. ELO, друзья и история матчей у каждого аккаунта отдельные.", 12, MUTED, false))
 	for id in state["own"]:
 		var account: Dictionary = state["own"][id]
 		var row := HFlowContainer.new()
 		card.add_child(row)
 		row.add_child(ui._label(ui._t("%s · %s · %d ELO · %d matches") % [str(account["name"]), ui._t("MAIN ACCOUNT" if id == "main" else "ALT ACCOUNT"), int(Accounts.value(ui.career, id, "elo", 650)), int(Accounts.value(ui.career, id, "matches", 0))], 13, WHITE, true))
 		var active: bool = id == state["active"]
-		var button: Button = ui._button("ACTIVE" if active else "SWITCH ACCOUNT", Callable(ui, "_account_action").bind("switch", id), false)
+		var button: Button = ui._button("АКТИВЕН" if active else "СМЕНИТЬ АККАУНТ", Callable(ui, "_account_action").bind("switch", id), false)
 		button.disabled = active or ui.match_busy or ui.activity_busy or ui.room_open
 		row.add_child(button)
 	var can_rename := Accounts.active_id(ui.career) == "main" and int(ui.career["matches"]) == 0
@@ -3111,11 +3112,11 @@ static func accounts(ui, parent: Control) -> void:
 		var actions := HFlowContainer.new()
 		card.add_child(actions)
 		if state["own"].size() < Accounts.LIMIT:
-			var create: Button = ui._button("CREATE ACCOUNT · $100", func(): ui._account_action("create", entry.text), true)
+			var create: Button = ui._button("СОЗДАТЬ АККАУНТ · $100", func(): ui._account_action("create", entry.text), true)
 			create.disabled = ui.match_busy or ui.activity_busy or ui.room_open or not Accounts.can_afford_registration(ui.career)
 			actions.add_child(create)
 		if can_rename:
-			var rename: Button = ui._button("SET MAIN NICKNAME", func(): ui._account_action("rename", entry.text), false)
+			var rename: Button = ui._button("ЗАДАТЬ НИКНЕЙМ ОСНОВНОГО АККАУНТА", func(): ui._account_action("rename", entry.text), false)
 			rename.disabled = ui.match_busy or ui.activity_busy or ui.room_open
 			actions.add_child(rename)
 	if not ui.social_notice.is_empty():
@@ -3169,12 +3170,12 @@ static func account_inquiry(ui, parent: Control, id: String, direct: bool) -> vo
 	recognition.build(ui,parent,World.profile(ui.career,id),id)
 	if Accounts.encountered(ui.career,id): boost_inquiry(ui,parent,id)
 	if not direct and Rules.is_friend(ui.career,id):
-		parent.add_child(ui._button("MESSAGE",Callable(ui,"_open_social_contact").bind(id),true))
+		parent.add_child(ui._button("НАПИСАТЬ",Callable(ui,"_open_social_contact").bind(id),true))
 	elif not direct and Accounts.encountered(ui.career,id) and not Rules.is_blocked(ui.career,id):
 		friendship_controls(ui,parent,id)
 
 static func report_panel(ui, parent: Control, id: String) -> void:
-	var card: VBoxContainer = ui._card(parent, "REPORT A PLAYER", "Reports are reviewed. Suspicion alone is not proof.", 0)
+	var card: VBoxContainer = ui._card(parent, "ПОЖАЛОВАТЬСЯ НА ИГРОКА", "Жалобы рассматриваются. Одних подозрений недостаточно.", 0)
 	var picker := OptionButton.new()
 	picker.name = "FaceitReportReason"
 	for reason in Moderation.REASONS:
@@ -3188,13 +3189,13 @@ static func report_panel(ui, parent: Control, id: String) -> void:
 		elif not available:
 			picker.select(index)
 			available = true
-	var submit: Button = ui._button("SUBMIT REPORT", func(): ui._submit_faceit_report(id, Moderation.REASONS[picker.selected]), false)
+	var submit: Button = ui._button("ОТПРАВИТЬ ЖАЛОБУ", func(): ui._submit_faceit_report(id, Moderation.REASONS[picker.selected]), false)
 	submit.name = "FaceitReportSubmit"
 	submit.disabled = ui.match_busy or ui.activity_busy or not available
 	picker.item_selected.connect(func(index: int): submit.disabled = ui.match_busy or ui.activity_busy or not Moderation.can_report(ui.career, id, Moderation.REASONS[index]))
 	card.add_child(submit)
 	if not available:
-		card.add_child(ui._label("Report unavailable: recent match required or cooldown active.", 11, MUTED, false))
+		card.add_child(ui._label("Жалоба недоступна: нужен недавний матч или действует период ожидания.", 11, MUTED, false))
 	for item in Moderation.personal_cases(ui.career):
 		if item["target"] == id and bool(item["outgoing"]):
 			card.add_child(ui._label("#%d · %s · %s" % [int(item["number"]), ui._t(str(item["reason"])), ui._t(str(item["status"]))], 12, MUTED, false))
@@ -3296,10 +3297,10 @@ static func _rival_list(ui,s: Dictionary, parent: Control = null) -> void:
 	toolbar.add_theme_constant_override("h_separation",8)
 	card.add_child(toolbar)
 	toolbar.add_child(ui._label(("Соперников: %d" if ru else "Rivals: %d") % rows.size(),14,Portal.ORANGE,true))
-	var find: Button = ui._button("FIND PLAYERS",Callable(ui,"_show_page").bind("LADDER"),false)
+	var find: Button = ui._button("НАЙТИ ИГРОКОВ",Callable(ui,"_show_page").bind("LADDER"),false)
 	find.custom_minimum_size.y = 30
 	toolbar.add_child(find)
-	var back: Button = ui._button("BACK TO FACEIT",Callable(ui,"_faceit_open_play"),false)
+	var back: Button = ui._button("НАЗАД В FACEIT",Callable(ui,"_faceit_open_play"),false)
 	back.name = "FaceitSocialBack"
 	back.disabled = ui.match_busy or ui.activity_busy
 	back.custom_minimum_size.y = 30
