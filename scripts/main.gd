@@ -2062,6 +2062,7 @@ func _offer_match(token: int) -> void:
 
 
 func _close_accept_dialog() -> void:
+	MatchmakingDesign.stop_match_found(self)
 	if is_instance_valid(accept_dialog):
 		accept_dialog.hide()
 		accept_dialog.queue_free()
