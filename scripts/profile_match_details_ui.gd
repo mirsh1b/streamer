@@ -195,6 +195,13 @@ static func _name_link(ui,window: Node,grid: GridContainer,p: Dictionary,selecte
 	b.size_flags_vertical=Control.SIZE_FILL
 	b.alignment=HORIZONTAL_ALIGNMENT_LEFT
 	b.clip_text=true
+	# Reuse the same persistent FACEIT account identity used by profiles,
+	# friends and chat so each player keeps one recognizable portrait.
+	b.icon=Art.account_avatar(ui.career,str(p["id"]))
+	b.icon_alignment=HORIZONTAL_ALIGNMENT_LEFT
+	b.expand_icon=true
+	b.add_theme_constant_override("icon_max_width",clampi(roundi(_row_height(grid)-6.0),22,34))
+	b.add_theme_constant_override("h_separation",8)
 	b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	b.add_theme_font_size_override("font_size",14)
 	b.add_theme_color_override("font_color",RED if not mark.is_empty() else ink)
