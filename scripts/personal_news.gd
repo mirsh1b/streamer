@@ -512,12 +512,12 @@ static func _preview_metrics(ui,parent: Control,row: Dictionary) -> void:
 		column.add_child(caption)
 
 static func _audience_label(ui,parent: Control,id: String) -> void:
-	var value := Audience.caption(id,ui.ui_language=="ru")
+	var value := Audience.caption(id,ui.ui_language=="ru",ui.career)
 	if value.is_empty(): return
 	var label: Label=ui._label(value,12,Audience.tint(id),true)
 	label.name="NewsAudienceReference"
 	label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	label.tooltip_text=Audience.tooltip(id,ui.ui_language=="ru")
+	label.tooltip_text=Audience.tooltip(id,ui.ui_language=="ru",ui.career)
 	parent.add_child(label)
 
 # Directory pages are intentionally bounded: do not instantiate all portraits
@@ -546,17 +546,24 @@ static func _audience_card(ui,parent: Control,row: Dictionary,dialog: Window,pro
 	copy.add_child(ui._label(kind,11,tint,true))
 	var line := HBoxContainer.new()
 	card.add_child(line)
-	var value: Label=ui._label("≈ "+Audience.compact(int(row["count"]),ui.ui_language=="ru"),23,tint,true)
+	var value: Label=ui._label(("" if bool(row["dynamic"]) else "≈ ")+Audience.compact(int(row["count"]),ui.ui_language=="ru"),23,tint,true)
 	value.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	value.tooltip_text=Audience.tooltip(id,ui.ui_language=="ru")
+	value.tooltip_text=Audience.tooltip(id,ui.ui_language=="ru",ui.career)
 	line.add_child(value)
 	if profiles.has(id) and _has_public_profile(ui,id):
 		var profile: Button=ui._button(_t(ui,"Профиль LINK ↗","LINK profile ↗"),_open_news_profile.bind(ui,id,dialog),false)
 		_compact_action(profile)
 		line.add_child(profile)
-	var note: Label=ui._label(_t(ui,"Не подтверждено вне игры","Not verified outside game") if bool(row["estimated"]) else _t(ui,"Публичная аудитория","Public audience"),11,Design.MUTED,false)
-	note.tooltip_text=Audience.tooltip(id,ui.ui_language=="ru")
+	var note_text: String=_t(ui,"Не подтверждено вне игры","Not verified outside game") if bool(row["estimated"]) else _t(ui,"Публичная аудитория","Public audience")
+	if bool(row["dynamic"]): note_text=_t(ui,"Игровая аудитория · старт %s","In-game audience · baseline %s")%Audience.compact(int(row["base"]),ui.ui_language=="ru")
+	var note: Label=ui._label(note_text,11,Design.MUTED,false)
+	note.tooltip_text=Audience.tooltip(id,ui.ui_language=="ru",ui.career)
 	card.add_child(note)
+	var trend := Audience.trend(ui.career,id,ui.ui_language=="ru")
+	if not trend.is_empty():
+		var delta := int(row["delta"])
+		var trend_color := GREEN if delta>0 else (Color("#ff8b89") if delta<0 else Design.MUTED)
+		card.add_child(ui._label(("▲ " if delta>0 else ("▼ " if delta<0 else "— "))+trend+" · "+_t(ui,"за неделю","weekly"),12,trend_color,true))
 
 static func _open_audience(ui) -> void:
 	if ui.match_busy or ui.activity_busy or ui.planner_running: return
@@ -576,7 +583,7 @@ static func _open_audience(ui) -> void:
 	body.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation",7)
 	scroll.add_child(body)
-	var all := Audience.rows()
+	var all := Audience.rows(ui.career)
 	var profiles := {}
 	for raw in _array(ui.career.get("faceit_players")):
 		if raw is Dictionary: profiles[str(raw.get("id",""))]=true
@@ -584,7 +591,7 @@ static func _open_audience(ui) -> void:
 	var known := 0
 	for row in all: known+=int(not bool(row["estimated"]))
 	body.add_child(ui._label(_t(ui,"МЕДИЙНАЯ СЦЕНА · %d АВТОРА","MEDIA SCENE · %d CREATORS")%all.size(),21,ui.TEXT,true))
-	var intro: Label=ui._label(_t(ui,"%d публичных ориентиров · %d игровых оценок. Площадки не суммируются; числа не являются платными подписками.","%d public references · %d game estimates. Platforms are not combined; counts are not paid subscriptions.")%[known,all.size()-known],12,Design.MUTED,false)
+	var intro: Label=ui._label(_t(ui,"%d публичных стартовых ориентиров · %d игровых оценок. Динамика аудитории происходит только в игре. Площадки не суммируются.","%d public baselines · %d game estimates. Audience progression is fictional and in-game only. Platforms are not combined.")%[known,all.size()-known],12,Design.MUTED,false)
 	intro.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(intro)
 	var bar := HFlowContainer.new()
@@ -786,7 +793,7 @@ static func _feed_row(ui,parent: Control,preview: Control,row: Dictionary,group:
 	if row["source"] in ["NPC_POST","STREAM_POST"] and not _array(row.get("comments")).is_empty():
 		kicker.text+="  ·  "+_t(ui,"%d отв.","%d replies")%_array(row.get("comments")).size()
 	if row["source"] in ["NPC_POST","STREAM_POST"]:
-		var audience := Audience.caption(str(row.get("id","")),ui.ui_language=="ru")
+		var audience := Audience.caption(str(row.get("id","")),ui.ui_language=="ru",ui.career)
 		if not audience.is_empty(): kicker.text+="  ·  "+audience
 	if saved: kicker.text+="  ·  "+_t(ui,"Сохранено","Saved")
 	var headline: Label = ui._label(_title(ui,row),13,ui.TEXT,true)

@@ -3,6 +3,7 @@ const Event = preload("res://scripts/news_event_snapshot.gd")
 const CSMeta = preload("res://scripts/cs_meta.gd")
 const Special = preload("res://scripts/special_npc.gd")
 const StreamJournal = preload("res://scripts/stream_news_journal.gd")
+const Audience = preload("res://scripts/streamer_audience_reference.gd")
 const LIMIT := 60
 const ARCHIVE_LIMIT := 180
 const SAVED_LIMIT := 50
@@ -412,6 +413,7 @@ static func capture(c: Dictionary) -> void:
 	var archive: Dictionary = s["archive"]
 	var today := int(c.get("day",1))
 	StreamJournal.capture(c,s,today)
+	Audience.capture(c,s,today)
 	for row in live_rows(c,false):
 		if not _valid(row,today): continue
 		var source := str(row["source"])
