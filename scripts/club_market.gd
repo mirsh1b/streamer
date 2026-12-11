@@ -110,6 +110,9 @@ static func state(c: Dictionary) -> Dictionary:
 			if not bool(current.get("salary_distribution_v1",false)):
 				_rebalance_all_club_payroll(c,current)
 				current["salary_distribution_v1"]=true
+			if not bool(current.get("team_friend_links_v1",false)):
+				_sync_life(c,current,int(c.get("day",1)))
+				current["team_friend_links_v1"]=true
 				c["club_market"]=current
 			return current
 	var index := _profile_index(c)
@@ -203,6 +206,7 @@ static func state(c: Dictionary) -> Dictionary:
 		s["salary_distribution_v1"]=true
 	c["club_market"] = s
 	_sync_life(c, s, int(c["day"]))
+	s["team_friend_links_v1"] = true
 	s["startup_schema_v2"] = true
 	return s
 
