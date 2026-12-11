@@ -1093,7 +1093,8 @@ static func _normalize_history(data: Dictionary) -> Array:
 # Stores only the controlled player's compact daily development record.
 # Existing saves start with an honest baseline; no unrecorded past is fabricated.
 static func record_history(profile: Dictionary, day: int = -1) -> void:
-	if str(profile.get("id","you"))!="you":
+	var identity := str(profile.get("id",""))
+	if identity!="you" and not (identity.is_empty() and profile.has("player_name")):
 		return
 	var value: Variant = profile.get("development",{})
 	if not value is Dictionary or value.is_empty():
