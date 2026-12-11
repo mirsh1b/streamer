@@ -470,7 +470,8 @@ static func build_team_life(ui,parent: Control,key: String,own: bool) -> void:
 		for t in session["teams"]:
 			if t["key"]==key: continue
 			var rival: Dictionary=c.get("living_world",{}).get("mixes",{}).get(str(t["key"]),{})
-			label(ui,appointment,"Соперник: "+str(rival.get("name",t["key"])),13,D.CYAN,true)
+			label(ui,appointment,"Соперник: "+str(rival.get("name",_team_title(c,str(t["key"])))),13,D.CYAN,true)
+		button(ui,appointment,"Открыть составы и подробности ↗",_show_session_detail.bind(ui,detail,c,session.duplicate(true),key),false)
 	var history: Array=stats.get("history",[])
 	label(ui,panel,"ИСТОРИЯ КОМАНДЫ · %d"%history.size(),14,INK,true)
 	if history.is_empty():
