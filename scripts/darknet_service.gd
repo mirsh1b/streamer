@@ -670,7 +670,7 @@ static func customer_progress(c: Dictionary,row: Dictionary) -> Dictionary:
 static func progress(c: Dictionary) -> Dictionary:
 	var active: Dictionary = state(c)["active"]
 	if active.is_empty(): return {}
-	var a := Trade.find(c,"you",str(active["uid"]))
+	var a := loan_account(c,active,"you")
 	if a.is_empty(): return {"status":"MISSING"}
 	var elo := int(a["data"].get("elo",650))
 	var observed_maps := maxi(0,int(a["data"].get("matches",0))-int(active["start_matches"]))
@@ -719,7 +719,7 @@ static func close(c: Dictionary, claim: bool) -> bool:
 	if p.get("status")=="MISSING" or (claim and p.get("status")!="READY"): return false
 	var client := str(active["client"])
 	if actual_busy(c,client) or (not str(active.get("helper","")).is_empty() and actual_busy(c,str(active["helper"]))): return false
-	var a := Trade.find(c,"you",str(active["uid"]))
+	var a := loan_account(c,active,"you")
 	var customer := Trade.person(c,client)
 	var refund := Wallet.wallet(c,client)
 	var player := Wallet.wallet(c,"you")
@@ -842,9 +842,22 @@ static func rating(s: Dictionary,id: String) -> int:
 
 # Fictional platform sanction: only actual maps played under a contract count.
 # Deterministic per contract/map, so save reload cannot reroll the outcome.
+# A UID alone is not proof that this inventory row is still the loan.
+# Fail closed on inconsistent legacy contracts rather than transfer or sanction
+# a different account. No automatic repair of ambiguous ownership.
+static func loan_account(c: Dictionary,contract: Dictionary,executor: String) -> Dictionary:
+	var uid: String=str(contract.get("uid",""))
+	var slot: String=str(contract.get("slot",""))
+	var client: String=str(contract.get("client",""))
+	if uid.is_empty() or slot.is_empty() or client.is_empty() or client==executor: return {}
+	if executor!="you" and contract.get("executor")!=executor: return {}
+	var a := Trade.find(c,executor,uid)
+	if a.is_empty() or a.get("slot")!=slot or not bool(a.get("locked",false)): return {}
+	return a
+
 static func risk(c: Dictionary,contract: Dictionary,executor: String,day: int) -> bool:
 	if not Policy.is_boost(contract): return false
-	var a := Trade.find(c,executor,str(contract["uid"]))
+	var a := loan_account(c,contract,executor)
 	if a.is_empty(): return false
 	var observed := maxi(0,int(a["data"].get("matches",0))-int(contract["start_matches"]))
 	var maps := mini(observed,int(contract.get("completed_maps",observed)))
@@ -1028,7 +1041,7 @@ static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int
 
 static func npc_progress(c: Dictionary,active: Dictionary,day: int) -> String:
 	var executor := str(active["executor"])
-	var a := Trade.find(c,executor,str(active["uid"]))
+	var a := loan_account(c,active,executor)
 	if a.is_empty(): return "MISSING"
 	if not Policy.is_boost(active): return "SERVICE_REMOVED"
 	var helper:=str(active.get("helper",""))
@@ -1064,7 +1077,7 @@ static func close_npc(c: Dictionary,executor: String,day: int,cancel: bool=false
 	var status := npc_progress(c,active,day)
 	if status=="MISSING" or (status=="ACTIVE" and not cancel): return false
 	if status=="ACTIVE": status="CANCELLED"
-	var a := Trade.find(c,executor,str(active["uid"]))
+	var a := loan_account(c,active,executor)
 	var debit := Wallet.wallet(c,client)
 	var credit := Wallet.wallet(c,executor)
 	var helper:=str(active.get("helper",""))
