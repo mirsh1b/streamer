@@ -309,6 +309,7 @@ func _run() -> void:
 	var custom_order: Array = mem["order"].duplicate()
 	game.call("_set_ui_preferences","en",1.0,false,false)
 	await process_frame
+	assert(game.get("ui_language")=="ru","Legacy English request must not change language")
 	browser = game.get("browser_shell") as Control
 	assert(mem["order"]==custom_order)
 	assert(mem["tabs"].has("faceit") and game.get("active_page")=="TRAINING")
@@ -319,7 +320,7 @@ func _run() -> void:
 		if site!="home": browser.call("close_site",site)
 	assert(mem["order"]==["home"])
 	var catalog := browser.find_child("BrowserNewTab",true,false) as MenuButton
-	assert(catalog.is_visible_in_tree() and catalog.get_index()==0 and catalog.text=="+ Sites")
+	assert(catalog.is_visible_in_tree() and catalog.get_index()==0 and catalog.text=="+ Сайты")
 	var popup := catalog.get_popup()
 	var restore_id: int=preload("res://scripts/browser_shell.gd").RESTORE_ALL_ID
 	game.set("activity_busy",true)

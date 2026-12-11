@@ -166,8 +166,9 @@ func _run() -> void:
 	assert(game.get("aim_tab")=="HISTORY")
 	game.call("_set_ui_preferences","en",1.0,false,false)
 	await process_frame
+	assert(game.get("ui_language")=="ru","Legacy English request must not change language")
 	browser = game.get("browser_shell") as Control
-	assert(browser.get("career_status").text.contains("Energy"))
+	assert(browser.get("career_status").text.contains("Энергия"))
 	browser.call("open_inbox")
 	assert(game.get("active_page")=="INBOX")
 	game.queue_free()

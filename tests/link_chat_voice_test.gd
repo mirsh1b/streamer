@@ -10,7 +10,7 @@ func _initialize() -> void: call_deferred("_run")
 
 func _run() -> void:
 	assert(V.VOICES.size()==8 and V.EVENTS.size()==14)
-	for lang in ["ru","en"]:
+	for lang in ["ru"]:
 		var seen := {}
 		for tone in V.VOICES:
 			for event in V.EVENTS:
@@ -23,11 +23,12 @@ func _run() -> void:
 		print("PASS unique "+lang+" messages: "+str(seen.size()))
 	var short_reactions := {}
 	for tone in V.VOICES:
-		for idx in range(4):
+		for idx in range(2):
 			for text in str(V.MATCH_ANGLE[tone][idx]).split("|"):
 				assert(not short_reactions.has(text))
 				short_reactions[text]=true
-	assert(short_reactions.size()==64)
+	assert(short_reactions.size()==32)
+	assert(V.render("WIN","CALM",0,"en")==V.render("WIN","CALM",0,"ru"))
 	assert(D.message_text({"voice":{"ru":"generic"},"reply":{"ru":"specific"}},"ru")=="specific")
 	var c := {}
 	for i in range(16):
