@@ -9,6 +9,37 @@ const LINE := Color("#394959")
 const CYAN := Color("#8ec9e5")
 const GOLD := Color("#edc47b")
 const GREEN := Color("#94d8a1")
+const RED := Color("#e18486")
+static var display_font: FontVariation
+
+# A drawn connector follows the laid-out height rather than a fixed screenshot.
+class StageLink extends Control:
+	var vertical: bool=false
+	var connected: bool=true
+	func _ready() -> void:
+		custom_minimum_size=Vector2(0,32) if vertical else Vector2(42,0)
+		mouse_filter=Control.MOUSE_FILTER_IGNORE
+		resized.connect(queue_redraw)
+	func _draw() -> void:
+		var color:=Color("#80b8d5") if connected else Color("#526272")
+		var middle:=size*0.5
+		if vertical:
+			draw_line(Vector2(middle.x,2),Vector2(middle.x,size.y-5),color,2.0,true)
+			draw_polyline(PackedVector2Array([Vector2(middle.x-6,size.y-11),Vector2(middle.x,size.y-5),Vector2(middle.x+6,size.y-11)]),color,2.0,true)
+		else:
+			var upper:=size.y*0.30
+			var lower:=size.y*0.70
+			draw_polyline(PackedVector2Array([Vector2(1,upper),Vector2(middle.x,upper),Vector2(middle.x,lower),Vector2(1,lower)]),color,2.0,true)
+			draw_line(Vector2(middle.x,middle.y),Vector2(size.x-4,middle.y),color,2.0,true)
+			draw_polyline(PackedVector2Array([Vector2(size.x-10,middle.y-6),Vector2(size.x-4,middle.y),Vector2(size.x-10,middle.y+6)]),color,2.0,true)
+			draw_circle(Vector2(middle.x,middle.y),3.0,color,true,-1,true)
+
+static func emphasis(item: Label) -> void:
+	if display_font==null:
+		display_font=FontVariation.new()
+		display_font.base_font=item.get_theme_font("font")
+		display_font.variation_embolden=0.55
+	item.add_theme_font_override("font",display_font)
 
 static func words(ru: bool, a: String, b: String) -> String:
 	return a if ru else b
@@ -20,6 +51,7 @@ static func text(parent: Control, value: String, px: int=14, ink: Color=INK, wra
 	item.add_theme_color_override("font_color",ink)
 	if wrap: item.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	parent.add_child(item)
+	if px>=17: emphasis(item)
 	return item
 
 static func surface(parent: Control, tint: Color=LINE, fill: Color=Color("#1c2733"), padding: int=10) -> VBoxContainer:
@@ -113,7 +145,7 @@ static func table(parent: Control, series: Array, finalists: Array, ru: bool) ->
 	var head := horizontal(body)
 	text(head,"#",12,MUTED).custom_minimum_size.x=23
 	text(head,words(ru,"КОМАНДА","TEAM"),12,MUTED).size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	for caption in [words(ru,"П–П","W–L"),"RD"]:
+	for caption in [words(ru,"В–П","W–L"),"RD"]:
 		var title := text(head,caption,12,MUTED)
 		title.custom_minimum_size.x=54
 		title.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
@@ -127,7 +159,7 @@ static func table(parent: Control, series: Array, finalists: Array, ru: bool) ->
 		var record := text(line,"%d–%d"%[entry["wins"],entry["losses"]],14,INK)
 		record.custom_minimum_size.x=54
 		record.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-		var diff := text(line,"%+d"%int(entry["rd"]),14,GREEN if int(entry["rd"])>0 else MUTED)
+		var diff := text(line,"%+d"%int(entry["rd"]),14,GREEN if int(entry["rd"])>0 else (RED if int(entry["rd"])<0 else MUTED))
 		diff.custom_minimum_size.x=54
 		diff.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 		if i<rows.size()-1: Design.separator(body)
@@ -149,18 +181,28 @@ static func fixture(parent: Control, match_data: Dictionary, ru: bool, final: bo
 	var maps: Array=match_data.get("maps",[])
 	for i in range(maps.size()):
 		var record: Dictionary=maps[i]
-		var row := horizontal(card,8)
-		var map_title := text(row,"%02d  ·  %s"%[i+1,str(record.get("map","—"))],13,MUTED)
-		map_title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		var map_name := str(record.get("map","—"))
+		var map_body := surface(card,Color("#394959"),Color("#111b24"),5)
+		var row := horizontal(map_body,8)
+		var art := Art.view(Art.map_art(map_name),Vector2(78,44) if final else Vector2(58,33))
+		art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		art.clip_contents=true
+		row.add_child(art)
+		var details := column(row)
+		details.add_theme_constant_override("separation",1)
+		text(details,words(ru,"КАРТА %02d","MAP %02d")%[i+1],10,MUTED)
+		var map_title := text(details,map_name.to_upper(),15,INK)
 		map_title.clip_text=true
 		map_title.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-		map_title.tooltip_text=str(record.get("map",""))
+		map_title.tooltip_text=map_name
 		map_title.mouse_filter=Control.MOUSE_FILTER_PASS
 		var a := int(record.get("a",0))
 		var b := int(record.get("b",0))
-		text(row,str(a),17,GREEN if a>b else MUTED)
-		text(row,":",14,MUTED)
-		text(row,str(b),17,GREEN if b>a else MUTED)
+		var score_cell := text(row,"%d : %d"%[a,b],20 if final else 17,INK)
+		score_cell.custom_minimum_size.x=65
+		score_cell.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		var result := text(map_body,words(ru,"КАРТУ ВЗЯЛА: ","MAP WINNER: ")+str(match_data.get("a","") if a>b else match_data.get("b","")) if a!=b else words(ru,"НИЧЬЯ","DRAW"),11,GREEN if a!=b else MUTED,true)
+		result.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	if maps.is_empty(): text(card,words(ru,"Счёт карт не сохранился.","Map scores not retained."),12,MUTED,true)
 
 static func build(parent: Control, data: Dictionary, series: Array, day: int, ru: bool, width: float) -> void:
@@ -193,23 +235,27 @@ static func build(parent: Control, data: Dictionary, series: Array, day: int, ru
 	table(group,series,finalists,ru)
 	for match_data in group_matches: fixture(group,match_data,ru,false)
 	if group_matches.is_empty(): text(group,words(ru,"Результаты групповых матчей недоступны.","Group fixtures unavailable."),13,MUTED,true)
-	var route := VBoxContainer.new()
-	route.alignment=BoxContainer.ALIGNMENT_CENTER
+	var route := StageLink.new()
+	route.vertical=not wide
+	route.connected=finalists.size()==2
 	layout.add_child(route)
-	var arrow := text(route,"→" if wide else "↓",28,CYAN)
-	arrow.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	arrow.tooltip_text=words(ru,"Две лучшие команды выходят в финал.","Top two teams reach the final.")
-	arrow.mouse_filter=Control.MOUSE_FILTER_PASS
 	var final_col := column(layout,1.0)
 	text(final_col,words(ru,"02  /  ФИНАЛ · BO3","02  /  FINAL · BO3"),17,GOLD)
 	for match_data in finals: fixture(final_col,match_data,ru,true)
 	if finals.is_empty(): text(final_col,words(ru,"Подробности финала не сохранились.","Final details not retained."),13,MUTED,true)
 	var down := text(final_col,"↓",20,GOLD)
 	down.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	var winner := surface(final_col,GOLD,Color("#302c25"),13)
+	var champion := str(data.get("champion",""))
+	var winner := surface(final_col,GOLD,Color("#302c25"),16)
 	winner.name="CupChampion"
-	text(winner,words(ru,"ЧЕМПИОН ТУРНИРА","TOURNAMENT CHAMPION"),13,GOLD)
-	team(winner,str(data.get("champion","")),GOLD,50)
+	var crown := text(winner,words(ru,"★  ЧЕМПИОН ТУРНИРА","★  TOURNAMENT CHAMPION"),15,GOLD)
+	crown.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	if not champion.is_empty():
+		var emblem := Art.view(Art.logo(champion),Vector2(86,86))
+		emblem.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+		winner.add_child(emblem)
+	var champion_title := text(winner,champion if not champion.is_empty() else "—",32,GOLD,true)
+	champion_title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	var runner := str(data.get("runner_up",""))
 	if not runner.is_empty():
 		Design.separator(winner)
@@ -221,3 +267,32 @@ static func build(parent: Control, data: Dictionary, series: Array, day: int, ru
 		text(award,"MVP",12,GOLD)
 		text(award,mvp,21,INK,true)
 		if data.has("rating"): text(award,"%.2f RTG"%float(data["rating"]),17,GOLD)
+
+static func open_event(ui, data: Dictionary, series: Array, day: int) -> void:
+	if ui.match_busy or ui.activity_busy or ui.planner_running: return
+	var old := ui.get_node_or_null("TournamentResultDialog") as Window
+	if is_instance_valid(old): return
+	var dialog := AcceptDialog.new()
+	dialog.name="TournamentResultDialog"
+	dialog.title=words(ui.ui_language=="ru","Результаты турнира","Tournament results")
+	dialog.theme=Design.page_theme()
+	dialog.ok_button_text=words(ui.ui_language=="ru","Закрыть","Close")
+	var viewport: Vector2=ui.get_viewport_rect().size
+	var content_width:=maxf(280.0,minf(1120.0,viewport.x-96.0))
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size=Vector2(content_width,minf(660.0,maxf(200.0,viewport.y-120.0)))
+	dialog.add_child(scroll)
+	var body:=VBoxContainer.new()
+	body.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation",10)
+	scroll.add_child(body)
+	build(body,data,series,day,ui.ui_language=="ru",content_width)
+	var close:=func():
+		dialog.hide()
+		dialog.queue_free()
+	dialog.confirmed.connect(close)
+	dialog.canceled.connect(close)
+	dialog.close_requested.connect(close)
+	ui.add_child(dialog)
+	dialog.popup_centered()

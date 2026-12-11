@@ -7,6 +7,14 @@ const Hub = preload("res://scripts/club_hub_ui.gd")
 const Art = preload("res://scripts/visual_assets.gd")
 const Design = preload("res://scripts/cyber_design.gd")
 const UIStrings = preload("res://scripts/interface_ui.gd")
+const ResultUI = preload("res://scripts/tournament_result_ui.gd")
+const Snapshot = preload("res://scripts/news_event_snapshot.gd")
+
+static func _results(ui,event: Dictionary) -> void:
+	var mvp: Dictionary=event.get("mvp",{})
+	var summary := {"name":event.get("name",""),"tier":event.get("tier",""),"edition":event.get("edition",0),"champion":event.get("champion",""),"runner_up":event.get("runner_up",""),"mvp":mvp.get("name","")}
+	if mvp.has("rating"): summary["rating"]=mvp["rating"]
+	ResultUI.open_event(ui,summary,Snapshot.cup_card(event),int(event.get("start",0))+3)
 
 static func _line(ui, parent: Control, value: String, color: Color) -> void:
 	var label: Label = ui._label(value, 13, color, false)
@@ -66,7 +74,10 @@ static func build(ui) -> void:
 				details.append("%s %d:%d" % [map["map"], map["a"], map["b"]])
 			_line(ui, card, "%s  ·  %s %d:%d %s  |  %s%s" % [_loc(ui,"FINAL BO3","ФИНАЛ BO3") if m["final"] else _loc(ui,"GROUP BO1","ГРУППА BO1"), m["a"], m["a_maps"], m["b_maps"], m["b"], ", ".join(details), _loc(ui," · YOU PLAYED"," · ТЫ ИГРАЛ") if not str(m["player_tag"]).is_empty() else ""], ui.ACCENT if not str(m["player_tag"]).is_empty() else ui.TEXT)
 		if bool(e["finished"]):
-			_line(ui, card, _loc(ui,"CHAMPION: ","ЧЕМПИОН: ") + str(Pro.team(e["champion"])["name"]), ui.ACCENT)
+			var result_button: Button=ui._button(_loc(ui,"VIEW BRACKET →","СЕТКА ТУРНИРА →"),_results.bind(ui,e),true)
+			result_button.disabled=ui.match_busy or ui.activity_busy or ui.planner_running
+			card.add_child(result_button)
+			_line(ui, card, _loc(ui,"CHAMPION: ","ЧЕМПИОН: ") + str(e.get("champion","—")), ui.ACCENT)
 			if e.has("mvp"):
 				var mvp: Dictionary = e["mvp"]
 				card.add_child(ui._profile_button(str(mvp["id"]), ui._t("MVP: %s · %.2f RTG") % [mvp["name"], mvp["rating"]], 30, 0))
@@ -80,7 +91,18 @@ static func build(ui) -> void:
 	history.name = "CyberCupArchive"
 	var archive_rows := UIStrings.bounded_list(history,285,"TournamentArchiveRows")
 	for e in s["archive"]:
-		_line(ui, archive_rows, _loc(ui,"%s #%d · %s · $%d club prize","%s #%d · %s · $%d призовых") % [e["name"], e["edition"], Pro.team(e["champion"])["name"], roundi(float(e["prize"])*0.6)], ui.TEXT)
+		var archive_card := ResultUI.surface(archive_rows,Design.GOLD.darkened(0.45),Color("#1c2733"),8)
+		var archive_head := ResultUI.horizontal(archive_card)
+		var champion := str(e.get("champion",""))
+		if not champion.is_empty(): archive_head.add_child(Art.view(Art.logo(champion),Vector2(38,38)))
+		var caption: Label=ui._label("%s #%d  ·  %s"%[e.get("name",""),e.get("edition",0),champion],15,Design.WHITE,true)
+		caption.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		caption.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		archive_head.add_child(caption)
+		_line(ui,archive_card,_loc(ui,"Club prize: $%d","Призовые клуба: $%d")%roundi(float(e.get("prize",0))*0.6),Design.GOLD)
+		var archive_button: Button=ui._button(_loc(ui,"VIEW BRACKET →","СЕТКА ТУРНИРА →"),_results.bind(ui,e),false)
+		archive_button.disabled=ui.match_busy or ui.activity_busy or ui.planner_running
+		archive_card.add_child(archive_button)
 	if s["archive"].is_empty():
 		_line(ui, history, "No completed events yet.", ui.MUTED)
 
