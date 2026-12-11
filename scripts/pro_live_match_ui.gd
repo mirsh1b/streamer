@@ -48,6 +48,7 @@ static func _label(ui,parent: Control,value: String,size: int,color: Color=INK,s
 
 static func _metric(ui,parent: Control,value: String,width: int,color: Color=INK,strong: bool=false) -> void:
 	var label: Label=_label(ui,parent,value,11 if strong else 12,color,strong)
+	parent.add_child(label)
 	label.custom_minimum_size=Vector2(width,31)
 	label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
@@ -88,6 +89,7 @@ static func _team(ui,parent: Control,result: Dictionary,side: int,totals: Dictio
 	box.add_child(top)
 	top.add_child(Art.view(Art.logo(tag),Vector2(29,29)))
 	var team_name: Label=_label(ui,top,display_name,15,INK,true)
+	top.add_child(team_name)
 	team_name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	team_name.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	top.add_child(_label(ui,top,"TEAM A" if side==0 else "TEAM B",10,tint,true))
@@ -98,6 +100,7 @@ static func _team(ui,parent: Control,result: Dictionary,side: int,totals: Dictio
 	heading.add_theme_constant_override("separation",3)
 	header_panel.add_child(heading)
 	var player_heading:=_label(ui,heading,"ИГРОК",10,tint,true)
+	heading.add_child(player_heading)
 	player_heading.custom_minimum_size.x=150
 	player_heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	for spec in [["OP.\nDUELS",70],["2+\nKILLS",58],["KAST",56],["1vsX",50],["K (HS)",68],["A (F)",60],["D",38],["ADR",58]]:
@@ -115,6 +118,7 @@ static func _team(ui,parent: Control,result: Dictionary,side: int,totals: Dictio
 		row.add_theme_constant_override("separation",3)
 		row_frame.add_child(row)
 		var player_name: Label=_label(ui,row,str(p.get("name","UNKNOWN")),13,INK,true)
+		row.add_child(player_name)
 		player_name.custom_minimum_size.x=150
 		player_name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		player_name.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
@@ -146,6 +150,7 @@ static func _killfeed(ui,parent: Control,result: Dictionary) -> void:
 	card.add_child(heading)
 	var round_no:=rounds.size()
 	var caption: Label=_label(ui,heading,"KILLFEED  ·  R%d" % round_no,11,MUTED,true)
+	heading.add_child(caption)
 	caption.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	heading.add_child(caption)
 	var events: Array=[]
@@ -174,6 +179,7 @@ static func _killfeed(ui,parent: Control,result: Dictionary) -> void:
 		chip.add_theme_stylebox_override("panel",_style(Color("#202c37"),tint,3))
 		flow.add_child(chip)
 		var glyph_label:=_label(ui,chip,glyph,16,tint,true)
+		chip.add_child(glyph_label)
 		glyph_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		glyph_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		var description:=actor_name+" → "+target_name
@@ -190,6 +196,7 @@ static func _timeline(ui,parent: Control,result: Dictionary) -> void:
 	var title:=HBoxContainer.new()
 	card.add_child(title)
 	var title_label: Label=_label(ui,title,"ХОД МАТЧА",11,MUTED,true)
+	title.add_child(title_label)
 	title_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	title.add_child(title_label)
 	title.add_child(_label(ui,title,"%d РАУНДОВ" % rounds.size(),10,MUTED,false))
@@ -207,6 +214,7 @@ static func _timeline(ui,parent: Control,result: Dictionary) -> void:
 		tile.tooltip_text="R%d · %d:%d · %s" % [i+1,int(entry.get("our_score",0)),int(entry.get("enemy_score",0)),str(entry.get("note",""))]
 		flow.add_child(tile)
 		var n:=_label(ui,tile,str(i+1),10,tint,true)
+		tile.add_child(n)
 		n.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		n.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 
@@ -226,6 +234,7 @@ static func _render(ui,parent: Control,session: Dictionary,stage: String) -> voi
 	top.add_child(brand)
 	var event_name: String="HLTV  ·  "+str(session.get("tier","PRO"))+"  ·  "+("TRIAL" if bool(session.get("trial_match",false)) else "OFFICIAL")
 	var map_label: Label=_label(ui,brand,"R: %d - %s" % [rounds.size(),str(result.get("map","")).to_lower()],13,MUTED,true)
+	brand.add_child(map_label)
 	map_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	brand.add_child(map_label)
 	brand.add_child(_label(ui,brand,event_name,10,HOME,true))
