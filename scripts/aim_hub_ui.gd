@@ -9,6 +9,8 @@ const UISizes = preload("res://scripts/interface_ui.gd")
 const Aim = preload("res://scripts/aim_hub.gd")
 const SharedSkin = preload("res://scripts/interface_ui.gd")
 const World = preload("res://scripts/faceit_world.gd")
+const FaceitAccounts = preload("res://scripts/faceit_accounts.gd")
+const FaceitBadge = preload("res://scripts/faceit_level_badge.gd")
 const Calendar = preload("res://scripts/career_calendar.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Assets = preload("res://scripts/visual_assets.gd")
@@ -1248,7 +1250,7 @@ static func cup_pairs(cup: Dictionary) -> Array:
 # The complete bracket uses one coordinate system for all match cards
 # and connectors; varying font metrics cannot displace the winner paths.
 class CupTreeCanvas extends Control:
-	const CARD_W := 220.0
+	const CARD_W := 250.0
 	const CARD_H := 116.0
 	const PITCH := 138.0
 	const GAP := 36.0
@@ -1377,6 +1379,27 @@ static func _match_key(pair: Dictionary) -> String:
 	return "%d:%d"%[int(pair.get("stage",0)),int(pair.get("match_index",0))]
 
 # Include only rendered evidence, not the underlying full round histories.
+static func _primary_faceit_elo(career: Dictionary,id: String) -> int:
+	if id.is_empty() or id.begins_with("npc_alt_"): return -1
+	if id=="you": return int(FaceitAccounts.value(career,"main","elo",-1))
+	var person := FaceitAccounts.owner(career,id)
+	if person.is_empty() or bool(person.get("faceit_no_account",false)): return -1
+	return int(person.get("elo",-1))
+
+static func _cup_faceit_badge(ui,parent: Control,id: String) -> void:
+	var elo := _primary_faceit_elo(ui.career,id)
+	if elo>=100:
+		var badge := FaceitBadge.make(elo,ui.ui_language=="ru")
+		# Compact bracket rows retain their existing height and score alignment.
+		badge.custom_minimum_size=Vector2(23,23)
+		badge.tooltip_text=_localized(ui,"Primary FACEIT account","Основной аккаунт FACEIT")+" · "+badge.tooltip_text
+		parent.add_child(badge)
+	else:
+		var placeholder := Control.new()
+		placeholder.custom_minimum_size=Vector2(23,23)
+		placeholder.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		parent.add_child(placeholder)
+
 static func _pair_signature(pair: Dictionary,cup: Dictionary) -> Array:
 	var scores: Array=[]
 	for map_result in pair.get("maps",[]):
@@ -1609,6 +1632,8 @@ static func _sync_bracket(ui,bracket:Control,cup:Dictionary,stages:Array,selecti
 				slot.size=Vector2(CupTreeCanvas.CARD_W,CupTreeCanvas.CARD_H)
 		if selection>0 and not same_items: layout.move_child(slot,i)
 		var signature := _pair_signature(pair,cup)
+		signature.append(_primary_faceit_elo(ui.career,str(pair.get("a",""))))
+		signature.append(_primary_faceit_elo(ui.career,str(pair.get("b",""))))
 		if fingerprints.get(key,[])==signature: continue
 		var was_present := fingerprints.has(key)
 		for child in slot.get_children():
@@ -1647,7 +1672,7 @@ static func _bracket_pair(ui,parent:Control,pair:Dictionary,cup:Dictionary,brack
 	var edge := ORANGE if mine else (Color("#3b6652") if finished and not bye else LINE)
 	var c := panel(parent,"",edge,Color("#302319") if mine else Color("#171d29"),4)
 	var frame := c.get_parent() as Control
-	frame.custom_minimum_size=Vector2(184,CupTreeCanvas.CARD_H)
+	frame.custom_minimum_size=Vector2(218,CupTreeCanvas.CARD_H)
 	frame.tooltip_text="%s · M%02d · BO%d"%[_round_captions(ui,int(cup.get("capacity",8)))[int(pair.get("stage",0))],int(pair.get("match_index",0))+1,best_of]
 	frame.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	c.add_theme_constant_override("separation",2)
@@ -1685,6 +1710,7 @@ static func _bracket_pair(ui,parent:Control,pair:Dictionary,cup:Dictionary,brack
 			var empty := Control.new()
 			empty.custom_minimum_size=Vector2(20,20)
 			r.add_child(empty)
+		_cup_faceit_badge(ui,r,id)
 		var tint := ORANGE if id=="you" else (GREEN if won else (MUTED if projected or id.is_empty() or finished else WHITE))
 		var caption := ("BYE" if bye else _localized(ui,"TBD","—")) if id.is_empty() else name_for(ui,id)
 		var n := profile_link(ui,r,id,caption+(" *" if projected else ""),12,tint)
