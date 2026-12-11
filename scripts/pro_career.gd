@@ -412,17 +412,21 @@ static func create_amateur(c: Dictionary, title: String) -> bool:
 	note(c,"Founded amateur team " + title.strip_edges())
 	return true
 
-static func amateur_match(c: Dictionary, seed_value: int = -1) -> bool:
+static func amateur_match(c: Dictionary, seed_value: int = -1, clocked: bool=false) -> bool:
 	if Injuries.blocked(c,int(c.get("day",1))) or not AmateurRoster.match_reason(c).is_empty(): return false
 	var s := state(c)
 	var a: Dictionary = s["amateur"]
 	if a.is_empty() or bool(a.get("recruitment_v1",false)) or not s["contract"].is_empty() or int(c["day"]) < int(a["next_day"]):
 		return false
+	var activity=load("res://scripts/npc_activity.gd")
+	var minute:=int(c.get("calendar",{}).get("minute",720))
+	var live: Array=_world_script().live_ids(c) if clocked else []
 	var ours: Array = [_world_script().player_profile(c)]
 	for id in a["roster"]:
 		var profile: Dictionary = _world_script().profile(c,str(id))
 		if profile.is_empty() or profile.has("retired_day") or Injuries.blocked(profile,int(c["day"])):
 			return false
+		if clocked and activity.fixture_unavailable(c,profile,int(c["day"]),minute,live,true): return false
 		ours.append(profile)
 	var theirs: Array = []
 	var picked: Dictionary = _world_script().make_lobby(c, [], "MIRAGE", seed_value)
@@ -431,7 +435,7 @@ static func amateur_match(c: Dictionary, seed_value: int = -1) -> bool:
 		for own in ours:
 			if Accounts.owner_id(str(own["id"])) == Accounts.owner_id(str(profile["id"])):
 				duplicate = true
-		if not duplicate:
+		if not duplicate and (not clocked or not activity.fixture_unavailable(c,profile,int(c["day"]),minute,live,true)):
 			theirs.append(profile)
 	if theirs.size() != 5:
 		for profile in _world_script().ladder(c):
@@ -439,7 +443,7 @@ static func amateur_match(c: Dictionary, seed_value: int = -1) -> bool:
 			for own in ours + theirs:
 				if Accounts.owner_id(str(own["id"])) == Accounts.owner_id(str(profile["id"])):
 					used = true
-			if not used and not Injuries.blocked(profile,int(c["day"])):
+			if not used and not Injuries.blocked(profile,int(c["day"])) and (not clocked or not activity.fixture_unavailable(c,profile,int(c["day"]),minute,live,true)):
 				theirs.append(profile)
 			if theirs.size() == 5:
 				break
@@ -448,6 +452,10 @@ static func amateur_match(c: Dictionary, seed_value: int = -1) -> bool:
 	var lobby := {"ours":ours,"theirs":theirs,"our_avg":average(ours),"enemy_avg":average(theirs)}
 	lobby["chemistry_official"]=true
 	var result: Dictionary = _simulator_script().new().simulate_match(c,"MIRAGE",seed_value,lobby)
+	if clocked:
+		var duration: int=activity.LifeTime.map_minutes(result["rounds"].size())
+		activity.reserve_roster(c,result["scoreboard"],int(c["day"]),minute,duration,"TEAM MATCH DAY",false)
+		s["last_manual_duration"]=duration
 	Chemistry.record(c,result)
 	Memories.match_result(c,result,"AMATEUR")
 	Attributes.practice(c, str(result["map"]), str(result["scoreboard"][0]["role"]), float(result["player_rating"]), false, "AMATEUR", result["rounds"].size())
@@ -710,7 +718,7 @@ static func average(players: Array) -> float:
 
 const ProGame = preload("res://scripts/pro_game_skill.gd")
 
-static func play(c: Dictionary, trial_match: bool, seed_value: int = -1, advance_day: bool = true) -> bool:
+static func play(c: Dictionary, trial_match: bool, seed_value: int = -1, advance_day: bool = true, clocked: bool=false) -> bool:
 	if Injuries.blocked(c,int(c.get("day",1))): return false
 	var s := state(c)
 	var deal: Dictionary = s["trial"] if trial_match else s["contract"]
@@ -733,8 +741,12 @@ static func play(c: Dictionary, trial_match: bool, seed_value: int = -1, advance
 			rival_tag = candidate
 			break
 	var theirs := team(rival_tag,c)
-	var own_players := lineup(c, ours, true)
-	var enemy_players := lineup(c, theirs, false)
+	var activity=load("res://scripts/npc_activity.gd")
+	var minute:=int(c.get("calendar",{}).get("minute",720))
+	var live: Array=_world_script().live_ids(c) if clocked else []
+	var unavailable:=func(p: Dictionary)->bool: return activity.fixture_unavailable(c,p,int(c["day"]),minute,live,true)
+	var own_players: Array=_market_script().lineup(c,str(ours["tag"]),true,unavailable) if clocked else lineup(c,ours,true)
+	var enemy_players: Array=_market_script().lineup(c,str(theirs["tag"]),false,unavailable) if clocked else lineup(c,theirs,false)
 	if own_players.size() != 5 or enemy_players.size() != 5:
 		return false
 	var lobby := {"ours": own_players, "theirs": enemy_players, "our_avg": average(own_players), "enemy_avg": average(enemy_players),"pro_tier":str(ours["tier"]),"pro_trial":trial_match}
@@ -745,6 +757,10 @@ static func play(c: Dictionary, trial_match: bool, seed_value: int = -1, advance
 	if not result.get("anticheat_evidence",{}).is_empty():
 		var moderation: Script=load("res://scripts/faceit_moderation.gd")
 		moderation.observe_anticheat(c,result,int(c.get("day",1)),"official:%d:%s" % [int(c.get("day",1)),str(seed_value)])
+	if clocked:
+		var duration: int=activity.LifeTime.map_minutes(result["rounds"].size())
+		activity.reserve_roster(c,result["scoreboard"],int(c["day"]),minute,duration,"TEAM MATCH DAY",false)
+		s["last_manual_duration"]=duration
 	Chemistry.record(c,result)
 	result["opponent"] = theirs["name"]
 	if not trial_match:

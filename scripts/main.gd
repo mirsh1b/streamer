@@ -3736,9 +3736,12 @@ func _career_action(action: String, tag: String = "") -> void:
 		if not Calendar.begin(career, kind):
 			return
 		var start := Calendar.stamp(career)
-		await _timed_activity(kind, 60)
-		if ProCareer.play(career, action == "trial_match", -1, false):
+		if ProCareer.play(career, action == "trial_match", -1, false, true):
+			await _timed_activity(kind,int(ps.get("last_manual_duration",60)))
 			Calendar.record(career, kind, start, str(deal.get("tag", "")))
+		else:
+			Calendar.cancel_match_start(career)
+			ProCareer.note(career,"No available lineup at this time. Try again later.")
 		_finish_activity()
 		return
 	match action:
@@ -3775,9 +3778,12 @@ func _career_action(action: String, tag: String = "") -> void:
 			if not Calendar.begin(career,"OFFICIAL"):
 				return
 			var start := Calendar.stamp(career)
-			await _timed_activity("AMATEUR CUP",60)
-			if ProCareer.amateur_match(career):
+			if ProCareer.amateur_match(career,-1,true):
+				await _timed_activity("AMATEUR CUP",int(ContractData.state(career).get("last_manual_duration",60)))
 				Calendar.record(career,"AMATEUR CUP",start)
+			else:
+				Calendar.cancel_match_start(career)
+				ProCareer.note(career,"No available lineup at this time. Try again later.")
 			_finish_activity()
 			return
 		"decline":

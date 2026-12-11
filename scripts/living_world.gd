@@ -530,6 +530,7 @@ static func advance_personal(c: Dictionary,day: int,minute: int,excluded: Array=
 		start=maxi(start,int(p.get("dm_last_end",Activity.LifeTime.NONE)))
 		var minutes:=mini(Form.npc_sleep_target(p,day),maxi(0,at-start))
 		if busy.has(id) or Activity.dm_busy(c,id,day,minute) or Activity.aim_busy(p,day,minute): minutes=0
+		ledger["sleep_plan_end"]=at
 		Form.npc_sleep(p,day,minutes)
 		if minutes>0: Activity.LifeTime.reserve(p,day,minute-minutes,minutes,"SLEEPING")
 		if tree!=null and Time.get_ticks_usec()-started>=8000:
@@ -601,7 +602,8 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 			var ledger:=Activity.ledger(p)
 			ledger["sleep_plan_day"]=day
 			ledger["sleep_plan_start"]=Activity.LifeTime.stamp(day,window.x)
-			ledger["sleep_plan_end"]=Activity.LifeTime.stamp(day,window.y)
+			# Keep the wake boundary occupied until recovery has been credited.
+			ledger["sleep_plan_end"]=Activity.LifeTime.stamp(day,window.y)+1
 			_add_slot(s["sleep_slots"],window.y,str(p["id"]))
 		else: Form.npc_sleep(p,day)
 		AdaptiveTraining.daily(p,day)

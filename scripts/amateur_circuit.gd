@@ -67,7 +67,7 @@ static func lineup(c: Dictionary,entry: Dictionary,day: int,check_busy: bool=tru
 		if p.is_empty() or p.has("retired_day") or bool(p.get("retired",false)) or Injuries.blocked(p,day) or Moderation.banned(c,id): return []
 		var life: Dictionary=p.get("career_life",{})
 		if not str(life.get("club","")).is_empty() or str(life.get("mix",""))!=("" if own else key): return []
-		if check_busy and (id in live or Activity.dm_busy(c,id,day,TIME) or Activity.aim_busy(p,day,TIME)): return []
+		if check_busy and Activity.fixture_unavailable(c,p,day,TIME,live): return []
 		result.append(p)
 	return result
 

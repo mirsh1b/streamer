@@ -183,6 +183,20 @@ static func cancel_aim_start(c: Dictionary) -> bool:
 	s["energy"]=mini(100,int(s["energy"])+AIM_ENERGY)
 	return true
 
+# A refused manual fixture has not consumed time, energy or a map.
+static func cancel_match_start(c: Dictionary) -> bool:
+	var s:=state(c)
+	var starts: Array=s["activity_starts"]
+	if starts.is_empty() or int(s["matches"])<=0: return false
+	var last: Variant=starts.back()
+	var now:=LifeTime.stamp(int(c["day"]),int(s["minute"]))
+	if not last is Dictionary or str(last.get("kind",""))!="MATCH" or int(last.get("at",-1))!=now: return false
+	starts.pop_back()
+	s["matches"]=int(s["matches"])-1
+	s["matches_since_break"]=maxi(0,int(s["matches_since_break"])-1)
+	add_energy(c,MATCH_ENERGY)
+	return true
+
 static func add_energy(c: Dictionary, amount: int) -> void:
 	var s := state(c)
 	s["energy"] = clampi(int(s["energy"]) + amount, 0, 100)
@@ -288,8 +302,8 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			sync_sleep_debt(c)
 		remaining = maxi(0,remaining-step)
 		if clock_driven:
-			if tree!=null: await World.Life.advance_personal(c,int(c["day"]),int(s["minute"]),excluded,tree)
-			else: World.Life.advance_personal(c,int(c["day"]),int(s["minute"]),excluded)
+			if tree!=null: await World.Life.advance_personal(c,int(c["day"]),int(s["minute"]),excluded if occupied else [],tree)
+			else: World.Life.advance_personal(c,int(c["day"]),int(s["minute"]),excluded if occupied else [])
 		if int(s["minute"]) == CUP_TIME:
 			var evening_started := Time.get_ticks_usec()
 			var start := stamp(c)

@@ -524,14 +524,26 @@ static func reserve_activity(p: Dictionary,day: int,minute: int,duration: int,ki
 		s["last_end"]=end
 		s["until"]=end+15 if day<1 and int(s["until"])==0 else maxi(int(s["until"]),end+15)
 
-static func reserve_roster(c: Dictionary,board: Array,day: int,minute: int,duration: int,kind: String) -> void:
+# Fixture selection checks physical occupancy, not queue interest or the fixture's own reservation.
+static func fixture_unavailable(c: Dictionary,p: Dictionary,day: int,minute: int,live: Array,include_pending: bool=false) -> bool:
+	if p.is_empty(): return true
+	var id:=Accounts.owner_id(str(p.get("id","")))
+	var owner:=Accounts.owner(c,id)
+	if owner.is_empty(): return true
+	if id in live or Injuries.blocked(owner,day) or owner.has("retired_day") or bool(owner.get("retired",false)): return true
+	if not LifeTime.status(owner,day,minute).is_empty() or dm_busy(c,id,day,minute) or aim_busy(owner,day,minute): return true
+	if include_pending and not commitment(c,owner,day,minute).is_empty(): return true
+	return false
+
+static func reserve_roster(c: Dictionary,board: Array,day: int,minute: int,duration: int,kind: String,include_human: bool=true) -> void:
 	var seen: Dictionary={}
 	for row in board:
 		if not row is Dictionary: continue
 		var id:=Accounts.owner_id(str(row.get("id","")))
 		if id.is_empty() or seen.has(id): continue
 		seen[id]=true
-		if id=="you": LifeTime.reserve(c,day,minute,duration,kind)
+		if id=="you":
+			if include_human: LifeTime.reserve(c,day,minute,duration,kind)
 		else: reserve_activity(Accounts.owner(c,id),day,minute,duration,kind)
 
 static func commitment(c: Dictionary, p: Dictionary, day: int, minute: int = 0, background: bool = false, ignore_team_reservation: bool = false) -> String:

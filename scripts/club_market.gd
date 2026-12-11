@@ -257,7 +257,7 @@ static func _medical_cover(c: Dictionary, tag: String) -> Array:
 		for i in range(take): pool.pop_front()
 	return []
 
-static func lineup(c: Dictionary, tag: String, human: bool) -> Array:
+static func lineup(c: Dictionary, tag: String, human: bool, unavailable: Callable=Callable()) -> Array:
 	var b := club(c,tag)
 	var day := int(c.get("day",1))
 	human = human and not Injuries.blocked(c,day)
@@ -283,7 +283,7 @@ static func lineup(c: Dictionary, tag: String, human: bool) -> Array:
 			if d["role"] != role or used.has(d["id"]):
 				continue
 			var p := _profile(c,str(d["id"]))
-			if p.is_empty() or _ac_excluded(p) or Injuries.blocked(p,day):
+			if p.is_empty() or _ac_excluded(p) or Injuries.blocked(p,day) or (unavailable.is_valid() and bool(unavailable.call(p))):
 				continue
 			var score := _npc_score(p,d,c)
 			if score > best_score:
@@ -299,7 +299,7 @@ static func lineup(c: Dictionary, tag: String, human: bool) -> Array:
 		if used.has(d["id"]):
 			continue
 		var p := _profile(c,str(d["id"]))
-		if not p.is_empty() and not _ac_excluded(p) and not Injuries.blocked(p,day):
+		if not p.is_empty() and not _ac_excluded(p) and not Injuries.blocked(p,day) and (not unavailable.is_valid() or not bool(unavailable.call(p))):
 			var fill := p.duplicate(true)
 			var assigned: Array = []
 			for member in result:
@@ -313,6 +313,7 @@ static func lineup(c: Dictionary, tag: String, human: bool) -> Array:
 	if result.size() < 5:
 		for p in _medical_cover(c,tag):
 			if result.size() >= 5: break
+			if unavailable.is_valid() and bool(unavailable.call(p)): continue
 			var fill: Dictionary = p.duplicate(true)
 			var assigned: Array = result.map(func(member: Dictionary) -> String: return str(member.get("role","")))
 			for role in Roles.ROLES:

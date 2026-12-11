@@ -27,11 +27,10 @@ func _initialize() -> void:
 	c["tournaments"]={"next_start":day+1,"edition":0,"events":[],"archive":[]}
 	for d in range(day+1,day+5):
 		assert(A.club_day(c,p,d))
-		assert(not A.can_play(c,p,d,19*60))
-		assert(not A.can_play(c,p,d,0,true))
-		assert(A.routine_status(c,p,d,19*60)=="IN TOURNAMENT")
-		assert(not A.training_today(c,p,d))
-	assert(A.commitment(c,p,day,22*60)=="PREPARING FOR TOURNAMENT")
+		assert(A.commitment(c,p,d,12*60).is_empty())
+		assert(not A.can_play(c,p,d,0,true)) # Legacy day-only catch-up.
+		assert(A.commitment(c,p,d,19*60)==("" if d==day+2 else "IN TOURNAMENT"))
+	assert(A.commitment(c,p,day,22*60)!="PREPARING FOR TOURNAMENT")
 	assert(not A.club_day(c,p,day+5))
 	if teams.size()>3:
 		var outsider := p.duplicate(true)
@@ -41,6 +40,13 @@ func _initialize() -> void:
 	assert(A.tournament(c,p,day+2)=="TEST CUP")
 	var public := p.duplicate(true)
 	public["id"] = "npc_0123"
+	A.reserve_activity(public,day+2,18*60,90,"IN TOURNAMENT")
+	assert(A.LifeTime.status(public,day+2,19*60+29)=="IN TOURNAMENT")
+	assert(A.LifeTime.status(public,day+2,19*60+30).is_empty())
+	var overnight: Dictionary={}
+	A.LifeTime.reserve(overnight,day,23*60+30,90,"TEAM PRACTICE")
+	assert(A.LifeTime.status(overnight,day+1,59)=="TEAM PRACTICE")
+	assert(A.LifeTime.status(overnight,day+1,60).is_empty())
 	c["faceit_players"] = [public]
 	c["day"] = day+2
 	c["calendar"] = {"minute":19*60}

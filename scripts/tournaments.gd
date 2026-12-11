@@ -112,8 +112,11 @@ static func _series(c: Dictionary, event: Dictionary, a: String, b: String, day:
 		b = swap
 	var first := Pro.team(a, c)
 	var second := Pro.team(b, c)
-	var ours := Pro.lineup(c, first, not player_tag.is_empty())
-	var theirs := Pro.lineup(c, second, false)
+	var ours: Array=[]
+	var theirs: Array=[]
+	var live:=World.live_ids(c)
+	var forfeit:=false
+	var forfeit_winner: String=""
 	var rng := RandomNumberGenerator.new()
 	rng.seed = ("%d/%s/%s/%s" % [day, event["tier"], a, b]).hash()
 	var wins_a := 0
@@ -123,9 +126,14 @@ static func _series(c: Dictionary, event: Dictionary, a: String, b: String, day:
 	var elapsed := 0
 	var target := 2 if is_final else 1
 	while wins_a < target and wins_b < target:
-		if not maps.is_empty():
-			ours = Pro.lineup(c, first, not player_tag.is_empty())
-			theirs = Pro.lineup(c, second, false)
+		var minute:=Activity.LifeTime.FIXTURE_TIME+elapsed
+		var unavailable:=func(p: Dictionary)->bool: return Activity.fixture_unavailable(c,p,day,minute,live)
+		ours=Market.lineup(c,a,not player_tag.is_empty(),unavailable)
+		theirs=Market.lineup(c,b,false,unavailable)
+		if ours.size()!=5 or theirs.size()!=5:
+			forfeit=true
+			forfeit_winner=a if ours.size()==5 else (b if theirs.size()==5 else "")
+			break
 		var map_name: String = MAPS[(day + maps.size()) % MAPS.size()]
 		var lobby := {"ours": ours, "theirs": theirs, "our_avg": Pro.average(ours), "enemy_avg": Pro.average(theirs),"pro_tier":str(event["tier"])}
 		Market.prepare_lobby(lobby, map_name)
@@ -170,8 +178,8 @@ static func _series(c: Dictionary, event: Dictionary, a: String, b: String, day:
 		wins_b += int(b_score > a_score)
 		round_diff += a_score - b_score
 		maps.append({"map": map_name, "a": a_score, "b": b_score, "engine_version": result["engine_version"], "round_count": result["rounds"].size(), "duration_minutes":duration, "overtime_rules_version":int(result.get("overtime_rules_version",2)), "rating_model_version":int(result.get("rating_model_version",1))})
-	var winner := a if wins_a > wins_b else b
-	return {"day": day, "a": a, "b": b, "a_maps": wins_a, "b_maps": wins_b, "maps": maps, "winner": winner, "round_diff": round_diff, "final": is_final, "player_tag": player_tag, "duration_minutes":elapsed}
+	var winner := forfeit_winner if forfeit else (a if wins_a > wins_b else b)
+	return {"forfeit":forfeit,"day": day, "a": a, "b": b, "a_maps": wins_a, "b_maps": wins_b, "maps": maps, "winner": winner, "round_diff": round_diff, "final": is_final, "player_tag": player_tag if not maps.is_empty() else "", "duration_minutes":elapsed}
 
 static func _record(s: Dictionary, event: Dictionary, match_data: Dictionary) -> void:
 	event["matches"].append(match_data)
@@ -192,7 +200,7 @@ static func _record(s: Dictionary, event: Dictionary, match_data: Dictionary) ->
 
 static func _finish(c: Dictionary, s: Dictionary, e: Dictionary, final_result: Dictionary) -> void:
 	var champion: String = final_result["winner"]
-	var runner: String = final_result["b"] if final_result["a"] == champion else final_result["a"]
+	var runner: String = "" if champion.is_empty() else (final_result["b"] if final_result["a"] == champion else final_result["a"])
 	e["champion"] = champion
 	e["runner_up"] = runner
 	e["finished"] = true
