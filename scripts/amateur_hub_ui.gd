@@ -280,7 +280,7 @@ static func _team_detail(ui,parent: Control,c: Dictionary,title: String,key: Str
 		if not raw is Dictionary: continue
 		var id:=str(raw.get("id",""))
 		var player_name:=str(raw.get("name",id))
-		var row:=D.row(box,true,5)
+		var row:=D.row(box,D.width(ui)>=520.0,5)
 		var profile: Button=ui._profile_button(id,player_name,29,116)
 		profile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		row.add_child(profile)
