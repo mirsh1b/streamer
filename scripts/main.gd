@@ -2575,7 +2575,13 @@ func _set_profile_tab(tab: String) -> void:
 		return
 	if faceit_workspace and tab not in ["FACEIT","SOCIAL","MODES","CHEMISTRY"] and not (tab=="CAREER" and profile_id!="you" and not profile_id.begins_with("npc_alt_")):
 		return
-	profile_tab = tab
+	# Keep old explicit social actions compatible with the unified FACEIT profile.
+	if faceit_workspace and tab=="SOCIAL":
+		profile_tab="FACEIT"
+		set_meta("ProfileFACEITView",5 if profile_id!="you" else 4)
+	else:
+		profile_tab = tab
+		if faceit_workspace and tab=="FACEIT": set_meta("ProfileFACEITView",0)
 	page_scroll.set_deferred("scroll_vertical",0)
 	_show_page("PROFILE")
 
@@ -2592,7 +2598,9 @@ func _open_context_profile(id: String, requested_tab: String = "") -> void:
 				set_meta("ProfileModes",2)
 				requested_tab = "MODES"
 			"SOCIAL":
-				requested_tab = "SOCIAL"
+				# A nickname on the FACEIT friends page opens the same overview
+				# as one in the ladder. LINK retains its own social profile.
+				requested_tab = "FACEIT" if faceit_workspace else "SOCIAL"
 			"PRO_STATS":
 				set_meta("ProfileModes",0)
 				requested_tab = "MODES"
@@ -2614,6 +2622,10 @@ func _open_profile(id: String, requested_tab: String = "") -> void:
 	if requested_tab == "RIVAL":
 		profile_tab = "SOCIAL"
 		set_meta("ProfileSOCIALView",2)
+	if faceit_workspace and profile_tab in ["FACEIT","SOCIAL"]:
+		# Explicit rival shortcuts go to relationships; ordinary names open overview.
+		profile_tab="FACEIT"
+		set_meta("ProfileFACEITView",(5 if id!="you" else 4) if requested_tab=="RIVAL" else (3 if requested_tab=="SOCIAL" and room_open else 0))
 	profile_id = id
 	profile_return = active_page if active_page != "PROFILE" else profile_return
 	_show_page("PROFILE")

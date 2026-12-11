@@ -114,9 +114,11 @@ static func tab_bar(ui) -> void:
 	row.add_child(back)
 	var tabs := {"ATTRIBUTES":localized_text(ui,"OVERVIEW","ОБЗОР") if ui.faceit_workspace else localized_text(ui,"ATTRIBUTES","ХАРАКТЕРИСТИКИ"),"FACEIT":localized_text(ui,"STATISTICS","СТАТИСТИКА"),"MODES":localized_text(ui,"OTHER MODES","ДРУГИЕ РЕЖИМЫ"),"CAREER":localized_text(ui,"CAREER / CONTRACT","КАРЬЕРА / КОНТРАКТ"),"SOCIAL":localized_text(ui,"SOCIAL","ОБЩЕНИЕ"),"CHEMISTRY":localized_text(ui,"CHEMISTRY","СЫГРАННОСТЬ")}
 	for key in tabs:
-		if ui.faceit_workspace and key not in ["FACEIT","SOCIAL","MODES","CHEMISTRY"] and not (key=="CAREER" and ui.profile_id!="you" and not str(ui.profile_id).begins_with("npc_alt_")):
+		# Relationships are a subtab of FACEIT, not a second profile page.
+		if ui.faceit_workspace and key not in ["FACEIT","MODES","CHEMISTRY"] and not (key=="CAREER" and ui.profile_id!="you" and not str(ui.profile_id).begins_with("npc_alt_")):
 			continue
-		var button: Button = ui._button(str(tabs[key]),Callable(ui,"_set_profile_tab").bind(key),ui.profile_tab==key)
+		var caption := localized_text(ui,"PROFILE","ПРОФИЛЬ") if ui.faceit_workspace and key=="FACEIT" else str(tabs[key])
+		var button: Button = ui._button(caption,Callable(ui,"_set_profile_tab").bind(key),ui.profile_tab==key)
 		button.custom_minimum_size.x = 94
 		Layout.fit_flow_button(button)
 		if not ui.faceit_workspace: style_profile_nav(button,ui.profile_tab==key)

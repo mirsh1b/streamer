@@ -1300,6 +1300,10 @@ static func profile(ui) -> void:
 		ProfileLayout.tab_bar(ui)
 		ui.page_container.add_child(ui._label("Player not found.",16,RED,true))
 		return
+	# Normalize old persisted/caller-selected social routes before drawing any tabs.
+	if ui.faceit_workspace and str(ui.profile_tab)=="SOCIAL":
+		ui.profile_tab="FACEIT"
+		ui.set_meta("ProfileFACEITView",3 if ui.room_open else (5 if id!="you" else 4))
 	# The dedicated chemistry page has its own identity and data header.
 	# Avoid duplicate social controls and keep the compact layout at 720p.
 	if ui.profile_tab=="CHEMISTRY":
@@ -1310,7 +1314,8 @@ static func profile(ui) -> void:
 	var recent := World.stats(p)
 	var rank := World.account_rank(ui.career,id)
 	var development := Attributes.ensure(p)
-	var compact_history: bool = id!="you" and not bool(p.get("is_alias",false)) and (ui.profile_tab=="CAREER" or (p.has("retired_day") and ui.profile_tab!="SOCIAL"))
+	var unified_faceit: bool = ui.faceit_workspace and str(ui.profile_tab)=="FACEIT"
+	var compact_history: bool = id!="you" and not bool(p.get("is_alias",false)) and (ui.profile_tab=="CAREER" or (p.has("retired_day") and ui.profile_tab!="SOCIAL" and not unified_faceit))
 	if ui.faceit_workspace:
 		var club_tag := ProfileLayout.club_tag(ui.career,p)
 		Portal.profile_banner(ui,p,rank,club_tag,ProfileLayout.club_name(club_tag) if not club_tag.is_empty() else "")
@@ -1385,6 +1390,7 @@ static func profile(ui) -> void:
 	var training: Control=profile_content
 	var metrics: Control=profile_content
 	var maps: Control=profile_content
+	var relations: Control=null
 	if compact_history:
 		if str(ui.profile_tab)=="CAREER":
 			var career_columns:=HFlowContainer.new()
@@ -1424,6 +1430,8 @@ static func profile(ui) -> void:
 		if str(ui.profile_tab)=="SOCIAL":
 			captions[2]="Связи и матчи" if ui.ui_language=="ru" else "Connections & matches"
 			captions[3]="Аккаунт и жалобы" if ui.ui_language=="ru" else "Account & reports"
+		elif unified_faceit:
+			captions[3]="Аккаунт и жалобы" if ui.ui_language=="ru" else "Account & reports"
 		if str(ui.profile_tab)=="ATTRIBUTES" and id=="you":
 			captions.append("Тренировки" if ui.ui_language=="ru" else "Training")
 		var metrics_index := -1
@@ -1438,7 +1446,14 @@ static func profile(ui) -> void:
 		if id!="you" and str(ui.profile_tab) in ["FACEIT","ATTRIBUTES"]:
 			scout_index = captions.size()
 			captions.append("Навыки игрока" if ui.ui_language=="ru" else "Scouting")
+		var relation_index := -1
+		if unified_faceit:
+			relation_index=captions.size()
+			captions.append("Отношения" if ui.ui_language=="ru" else "Relationships")
 		var views := RuntimeUI.workspace_tabs(ui,profile_content,"Profile"+str(ui.profile_tab)+"View",captions)
+		if relation_index>=0:
+			relations=views[relation_index]
+			relations.name="ProfileRelationships"
 		if not ui.faceit_workspace: ProfileLayout.style_subtabs(views[0].get_parent() as TabContainer)
 		if ui.faceit_workspace: ProfileHUD.tabs(ui,views[0].get_parent() as TabContainer)
 		if scout_index>=0: _scouted_attributes(ui,views[scout_index],p,development,id)
@@ -1527,17 +1542,21 @@ static func profile(ui) -> void:
 		respect_card.add_child(ui._label(("Наследие %.0f" if ui.ui_language=="ru" else "Legacy %.0f") % float(respect["legacy"]),13,WHITE,true))
 	if p.has("retired_day"):
 		ProfileLayout.label(ui,left,"RETIRED",15,MUTED,true)
-		var retirement: VBoxContainer = ui._card(right,"CAREER ARCHIVE","Retired players retain their historical records.",0)
+		var retirement_parent: Control=analysis if unified_faceit else right
+		var retirement: VBoxContainer = ui._card(retirement_parent,"CAREER ARCHIVE","Retired players retain their historical records.",0)
 		retirement.add_child(ui._label("%s %d · %s %d" % [ui._t("RETIREMENT DAY"),int(p["retired_day"]),ui._t("AGE"),int(development["age"])],13,WHITE,true))
 		retirement.add_child(ui._label("%s · %d ELO · %d %s" % [str(p.get("last_club","")),int(p["elo"]),int(p["matches"]),ui._t("MATCHES")],13,MUTED,false))
 		var life: Dictionary = p.get("career_life", {})
 		retirement.add_child(ui._label("%s: %d ELO · %s: %d" % [ui._t("PEAK ELO"),int(p.get("peak_elo",life.get("peak_elo",p["elo"]))),ui._t("OFFICIAL MAPS"),int(life.get("pro_maps",0))],13,WHITE,false))
-		ProfileLayout.history(ui,right,p)
+		ProfileLayout.history(ui,retirement_parent,p)
 		# Retired players can still review authentic stored FACEIT scoreboards.
 		if str(ui.profile_tab)=="FACEIT":
-			_profile_matches(ui,right,p)
+			_profile_matches(ui,retirement_parent,p)
+		if unified_faceit and relations!=null:
+			_faceit_relationships(ui,relations,p,id)
+			_faceit_account_reports(ui,extra,id)
 		if not compact_history:
-			var honors: VBoxContainer = ui._card(profile_content,"CAREER HONORS","",0)
+			var honors: VBoxContainer = ui._card(extra if unified_faceit else profile_content,"CAREER HONORS","",0)
 			AwardsUI.profile(ui,honors,id)
 			FaceitSeasonUI.profile(ui,honors,id)
 		return
@@ -1589,6 +1608,14 @@ static func profile(ui) -> void:
 				ui._add_stat_card(cards,"AVERAGE KILLS","%.1f" % float(recent["avg_kills"]) if int(recent["count"])>0 else "—","Last 20")
 			ProfileLayout.history(ui,analysis,p)
 			_profile_matches(ui,analysis,p)
+			if unified_faceit:
+				# Preserve the modern overview, while the history and relationship
+				# tabs contain the functions formerly hidden in another profile.
+				ProfileLayout.history(ui,analysis,p)
+				_profile_matches(ui,analysis,p)
+				ProfileLayout.compare(ui,analysis,p,World.account_ladder(ui.career),rank)
+				if relations!=null: _faceit_relationships(ui,relations,p,id)
+				_faceit_account_reports(ui,extra,id)
 			var season: VBoxContainer = ui._card(extra,"FACEIT SEASON","",0)
 			FaceitSeasonUI.profile(ui,season,id)
 		"CAREER":
@@ -1634,6 +1661,37 @@ static func profile(ui) -> void:
 
 static func _scouted_attributes(ui,parent: Control,_p: Dictionary,development: Dictionary,id: String) -> void:
 	ScoutHUD.build(ui,parent,development,id)
+
+# The unified FACEIT profile reuses all existing social actions and permissions.
+static func _faceit_relationships(ui,parent: Control,p: Dictionary,id: String) -> void:
+	var content := HFlowContainer.new()
+	content.add_theme_constant_override("h_separation",10)
+	content.add_theme_constant_override("v_separation",8)
+	content.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	parent.add_child(content)
+	var social := VBoxContainer.new()
+	social.custom_minimum_size.x=300
+	social.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	social.size_flags_stretch_ratio=1.2
+	content.add_child(social)
+	_profile_social(ui,social,p,id)
+	if id!="you":
+		var history := VBoxContainer.new()
+		history.custom_minimum_size.x=300
+		history.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		content.add_child(history)
+		var state := Rules.social(ui.career)
+		var rival := Memories.dictionary(state["rivals"].get(id))
+		if int(rival.get("played",0))>0:
+			_rival_card(ui,history,state,id,rival)
+		else:
+			var empty: VBoxContainer=ui._card(history,"Очные встречи" if ui.ui_language=="ru" else "Head-to-head","",0)
+			empty.add_child(ui._label("Очные встречи пока не записаны." if ui.ui_language=="ru" else "No head-to-head matches recorded yet.",13,MUTED,false))
+
+static func _faceit_account_reports(ui,parent: Control,id: String) -> void:
+	if id!="you" and Accounts.encountered(ui.career,id):
+		account_inquiry(ui,parent,id,false)
+		report_panel(ui,parent,id)
 
 static func _profile_social(ui, parent: Control, p: Dictionary, id: String) -> void:
 	var info: VBoxContainer = ui._card(parent, "PLAYER DETAILS", "", 0)
