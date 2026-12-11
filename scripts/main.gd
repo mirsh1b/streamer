@@ -4197,7 +4197,7 @@ func _advance_clock(minutes: int, occupied: bool = false, extra_excluded: Array 
 	FaceitRules.process_dm_offer(career)
 	if not occupied and not match_busy and not activity_busy and not planner_running and not room_open:
 		FaceitRules.process_reciprocal_invite(career,party_ids)
-	SocialDialogue.tick(career, FaceitRules.social(career),func(id: String) -> String: return FaceitRules.presence(career,id,party_ids))
+	FaceitRules.tick_dialogue(career,party_ids)
 	LinkGroups.tick(career,func(id: String) -> String: return FaceitRules.presence(career,id,party_ids))
 	if not match_busy:
 		_prune_guest_party()
@@ -4222,7 +4222,7 @@ func _advance_planner_clock(minutes: int, occupied: bool = false, extra_excluded
 	started = Time.get_ticks_usec()
 	Aim.expire(career)
 	FaceitRules.process_dm_offer(career)
-	SocialDialogue.tick(career,FaceitRules.social(career),func(id: String) -> String: return FaceitRules.presence(career,id,party_ids))
+	FaceitRules.tick_dialogue(career,party_ids)
 	LinkGroups.tick(career,func(id: String) -> String: return FaceitRules.presence(career,id,party_ids))
 	_prune_guest_party()
 	planner_profile["social_us"] = int(planner_profile.get("social_us",0))+Time.get_ticks_usec()-started
