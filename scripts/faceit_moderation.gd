@@ -217,15 +217,15 @@ static func _submit(c: Dictionary, reporter: String, target: String, reason: Str
 static func submit_player(c: Dictionary, id: String, reason: String, description: String = "", match_number: int = -1) -> bool:
 	if not can_report(c, id, reason):
 		return false
-	# User evidence is a discovered account link, not the hidden ground truth.
-	var info := Accounts.investigation(c, id)
-	var evidence := reason == "SMURFING" and not str(info["revealed"]).is_empty()
+	# Historical disclosure and behavioral suspicion are not verification of
+	# smurfing. Do not copy the legacy hidden-owner flag into a new complaint.
+	# Review, independent reporter requirements and sanction policy are unchanged.
 	if match_number>=0:
 		var found := false
 		for row in recent_matches(c):
 			if int(row["number"])==match_number and row["players"].has(id): found=true
 		if not found: return false
-	if not _submit(c,account_key(c,"you"),id,reason,int(c.get("day",1)),evidence): return false
+	if not _submit(c,account_key(c,"you"),id,reason,int(c.get("day",1))): return false
 	var item: Dictionary = state(c)["cases"][_case_key(id,reason)]
 	var report: Dictionary = item["reports"].back()
 	report["description"]=description.strip_edges().left(500)
