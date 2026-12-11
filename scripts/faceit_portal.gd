@@ -110,6 +110,13 @@ static func header(ui) -> void:
 		line(ui,text,"Данные карьеры и аккаунтов сохраняются.",12,MUTED)
 	var art := Art.view(Art.faceit_banner(),Vector2(175,88) if logged_in else Vector2(220,128))
 	row.add_child(art)
+	var exit_button: Button=orange_button(ui,"← ВЫХОД",Callable(ui,"_exit_faceit_workspace"),false)
+	exit_button.name="FaceitExitWorkspace"
+	exit_button.custom_minimum_size=Vector2(104,42)
+	exit_button.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	exit_button.disabled=ui.match_busy or ui.activity_busy
+	exit_button.tooltip_text="Вернуться в главное меню карьеры"
+	row.add_child(exit_button)
 	var nav := HFlowContainer.new()
 	banner.add_child(nav)
 	if (Accounts.signed_in(c) and not ui.faceit_login_required) and ui.faceit_tab != "PLAY":
@@ -118,11 +125,6 @@ static func header(ui) -> void:
 			tab.name = "FaceitAccountTab" + str(item[0])
 			tab.disabled = ui.match_busy or ui.activity_busy or ui.room_open
 			nav.add_child(tab)
-	var exit_button: Button=orange_button(ui,"← ВЫХОД",Callable(ui,"_exit_faceit_workspace"),false)
-	exit_button.name="FaceitExitWorkspace"
-	exit_button.disabled=ui.match_busy or ui.activity_busy
-	exit_button.tooltip_text="Вернуться в главное меню карьеры"
-	nav.add_child(exit_button)
 
 static func accounts(ui) -> void:
 	var c: Dictionary = ui.career
