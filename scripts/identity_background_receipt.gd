@@ -25,9 +25,10 @@ static func prepare(job: Dictionary, result: Dictionary, day: int) -> Dictionary
 	if day<=0: return {}
 	var lobby := Guard._dict(job.get("lobby"))
 	var stamp := Guard._dict(lobby.get(Session.KEY))
-	if stamp.size()!=10 or Guard._dict(result.get("lobby")).get(Session.KEY)!=stamp: return {}
+	var result_stamp: Variant=Guard._dict(result.get("lobby")).get(Session.KEY)
+	if stamp.size()!=10 or not result_stamp is Dictionary or result_stamp!=stamp: return {}
 	if not Guard._integer(job.get("seed")) or not Guard._integer(result.get("seed")) or job["seed"]!=result["seed"]: return {}
-	if not job.get("map") is String or job["map"].is_empty() or result.get("map")!=job["map"]: return {}
+	if not job.get("map") is String or job["map"].is_empty() or not result.get("map") is String or result["map"]!=job["map"]: return {}
 	var card := Snapshot.match_card(result)
 	if card.is_empty(): return {}
 	card["round_order"]=Snapshot.round_order(result)
@@ -44,8 +45,8 @@ static func prepare(job: Dictionary, result: Dictionary, day: int) -> Dictionary
 			var row := Guard._dict(stamp.get(id))
 			var uid := Session._id(row.get("account_uid"))
 			var operator := Session._id(row.get("operator_id"))
-			if id.is_empty() or id=="you" or uid.is_empty() or operator.is_empty() or uids.has(uid) or operators.has(operator) or sides.get(id)!=side: return {}
-			if row.get("slot")!=id or Session._id(row.get("nick")).is_empty() or Session._id(row.get("owner_id")).is_empty(): return {}
+			if id.is_empty() or id=="you" or uid.is_empty() or operator.is_empty() or uids.has(uid) or operators.has(operator) or sides.get(id,-1)!=side: return {}
+			if Session._id(row.get("slot"))!=id or Session._id(row.get("nick")).is_empty() or Session._id(row.get("owner_id")).is_empty(): return {}
 			uids[uid]=true
 			operators[operator]=true
 			teams[side].append(JSON.stringify([uid,operator]))
@@ -66,7 +67,7 @@ static func _valid(row: Variant) -> bool:
 static func _card(archive: Dictionary, prehistory: Variant, id: String) -> Dictionary:
 	var card := Guard._dict(Guard._dict(archive.get("maps")).get(id))
 	if not card.is_empty(): return card
-	if not prehistory is Dictionary or prehistory.get("version")!=2 or not prehistory.get("maps") is Array or not id.is_valid_int(): return {}
+	if not prehistory is Dictionary or not Guard._integer(prehistory.get("version")) or prehistory["version"]!=2 or not prehistory.get("maps") is Array or not id.is_valid_int(): return {}
 	var serial := int(id)
 	if serial<1 or serial>prehistory["maps"].size() or str(serial)!=id: return {}
 	return Guard._dict(prehistory["maps"][serial-1])
@@ -75,10 +76,11 @@ static func _linked(c: Dictionary, archive: Dictionary, row: Dictionary) -> bool
 	var id: String=row["match_id"]
 	var card := _card(archive,c.get("world_prehistory"),id)
 	var stamp := Guard._dict(Guard._dict(archive.get("identity_by_match")).get(id))
-	return card.get("day")==row["day"] and _card_hash(card,stamp)==row["card_hash"]
+	return Guard._integer(card.get("day")) and card["day"]==row["day"] and _card_hash(card,stamp)==row["card_hash"]
 
 static func conflict(c: Dictionary, receipt: Dictionary) -> String:
 	if receipt.is_empty(): return ""
+	if not _hex(receipt.get("job_id")) or not _hex(receipt.get("result_id")) or not _hex(receipt.get("card_hash")) or not Guard._integer(receipt.get("day")) or receipt["day"]<=0: return "INVALID_RECEIPT_INPUT"
 	var archive: Variant=c.get("profile_match_archive",{})
 	if not archive is Dictionary: return "INVALID_RECEIPT_LEDGER"
 	var rows: Variant=archive.get(FIELD,{})
@@ -100,15 +102,60 @@ static func record(c: Dictionary, receipt: Dictionary, match_id: String) -> bool
 	archive[FIELD][receipt["job_id"]]=row
 	return true
 
-static func inspect(c: Dictionary, entry: Dictionary) -> String:
-	if not entry.get("recovery_job") is Dictionary or not Guard._integer(entry.get("recovery_day")): return "INVALID_RECOVERY"
-	var result := entry.duplicate()
+static func _inspect_details(c: Dictionary, entry: Variant) -> Dictionary:
+	var info := {"status":"INVALID_RECOVERY","job_id":"","result_id":""}
+	if not entry is Dictionary or not entry.get("recovery_job") is Dictionary or not Guard._integer(entry.get("recovery_day")): return info
+	if entry.has("recovery_id") and not _hex(entry["recovery_id"]): return info
+	var result: Dictionary=entry.duplicate()
 	for field in ["recovery_job","recovery_day","recovery_reason","recovery_id"]: result.erase(field)
-	var receipt := prepare(entry["recovery_job"],result,int(entry["recovery_day"]))
-	if entry.has("recovery_id") and entry["recovery_id"]!=Guard._recovery_key(entry["recovery_job"],result,int(entry["recovery_day"])): return "INVALID_RECOVERY"
-	if receipt.is_empty(): return "UNPROVEN"
+	var day := int(entry["recovery_day"])
+	var receipt := prepare(entry["recovery_job"],result,day)
+	var result_id: String=receipt.get("result_id","")
+	if result_id.is_empty(): result_id=Guard._recovery_key(entry["recovery_job"],result,day)
+	if entry.has("recovery_id") and entry["recovery_id"]!=result_id: return info
+	info["result_id"]=result_id
+	info["status"]="UNPROVEN"
+	if receipt.is_empty(): return info
+	info["job_id"]=receipt["job_id"]
 	var reason := conflict(c,receipt)
-	return "UNPROVEN" if reason.is_empty() else reason
+	if not reason.is_empty(): info["status"]=reason
+	return info
+
+static func inspect(c: Dictionary, entry: Dictionary) -> String:
+	return _inspect_details(c,entry)["status"]
+
+# Private on-demand audit. No mutation, replay, inferred ownership or archive
+# scan. Exact duplicate evidence and multiple fingerprints are annotations,
+# not proof that any result should be paid. Invalid rows are never merged.
+static func audit_recovery(c: Dictionary) -> Dictionary:
+	var source: Variant=c.get(Guard.RECOVERY,[])
+	var report := {"ledger_valid":source is Array,"rows":[],"counts":{},"duplicate_rows":0,"multiple_evidence_jobs":0}
+	if not source is Array: return report
+	var seen := {}
+	var by_job := {}
+	for i in range(source.size()):
+		var info := _inspect_details(c,source[i])
+		var result_id: String=info["result_id"]
+		var job_id: String=info["job_id"]
+		var status: String=info["status"]
+		info["index"]=i
+		info["duplicate_of"]=-1
+		info["multiple_evidence"]=false
+		if not result_id.is_empty():
+			if seen.has(result_id):
+				info["duplicate_of"]=seen[result_id]
+				report["duplicate_rows"]+=1
+			else: seen[result_id]=i
+			if not job_id.is_empty():
+				if not by_job.has(job_id): by_job[job_id]={}
+				by_job[job_id][result_id]=true
+		report["counts"][status]=int(report["counts"].get(status,0))+1
+		report["rows"].append(info)
+	for job_id in by_job:
+		if by_job[job_id].size()>1: report["multiple_evidence_jobs"]+=1
+	for info in report["rows"]:
+		if by_job.get(info["job_id"],{}).size()>1: info["multiple_evidence"]=true
+	return report
 
 static func prune(archive: Dictionary, prehistory: Variant) -> void:
 	var rows: Variant=archive.get(FIELD)
