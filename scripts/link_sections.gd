@@ -602,6 +602,9 @@ static func _identity_card(parent: Control,accent: Color,ratio: float=1.0) -> VB
 static func _platform_card(parent: Control,site: String,title: String,subtitle: String,accent: Color,bg: Color) -> VBoxContainer:
 	var body := panel(parent,bg)
 	var frame := body.get_parent() as PanelContainer
+	frame.name="LinkPlatform_"+site
+	# Each platform ends at its own content, even beside a taller card.
+	frame.size_flags_vertical=Control.SIZE_SHRINK_BEGIN
 	var skin := style(bg,accent.darkened(0.65))
 	skin.border_width_top=3
 	skin.content_margin_left=15
@@ -741,10 +744,6 @@ static func _faceit_microstats(ui,body: Control,profile: Dictionary,peak: int,ba
 		for entry in latest: _faceit_match_preview(ui,body,entry)
 
 static func _platform_action(ui,body: Control,title: String,callback: Callable,accent: Color) -> void:
-	var space := Control.new()
-	space.size_flags_vertical=Control.SIZE_EXPAND_FILL
-	space.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	body.add_child(space)
 	var action := button(ui,body,title,callback,accent,true)
 	action.custom_minimum_size.y=40
 	action.add_theme_stylebox_override("normal",style(accent.darkened(0.83),accent.darkened(0.42)))
@@ -1022,14 +1021,24 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 		label(memory,loc(ui,"Прошлое знание не даёт доступ к скрытым, проданным или отозванным аккаунтам.","Historical knowledge does not grant access to hidden, sold or revoked accounts."),12,MUTED)
 	label(parent,loc(ui,"Игровые площадки","Gaming platforms"),22,INK)
 	label(parent,loc(ui,"Рейтинги и история каждой площадки учитываются отдельно.","Ratings and history are tracked separately on each platform."),13,MUTED)
+	var primary_visible := LinkConnections.npc_visible(ui.career,p,"you")
+	var disclosed_alts := LinkConnections.visible_npc_alts(ui.career,id,"you")
+	var has_faceit := primary_visible or not disclosed_alts.is_empty()
+	# Compact equal-width platform summaries when no FACEIT account is
+	# disclosed. Retain the wider match dashboard when there is real data.
 	var cards := _responsive_columns(ui,parent,1140.0,10)
+	cards.name="LinkPlatformCards"
 	var face := _platform_card(cards,"faceit","FACEIT","COMPETITIVE / 5V5",Color("#ff864b"),Color("#181818"))
-	face.get_parent().size_flags_stretch_ratio=1.5
-	var other_modes := VBoxContainer.new()
-	other_modes.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	other_modes.add_theme_constant_override("separation",10)
-	cards.add_child(other_modes)
-	if LinkConnections.npc_visible(ui.career,p,"you"):
+	var other_modes: Control=cards
+	if has_faceit:
+		face.get_parent().size_flags_stretch_ratio=1.5
+		var stack := VBoxContainer.new()
+		stack.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		stack.size_flags_vertical=Control.SIZE_SHRINK_BEGIN
+		stack.add_theme_constant_override("separation",10)
+		cards.add_child(stack)
+		other_modes=stack
+	if primary_visible:
 		var published := LinkConnections.public_npc(ui.career,p)
 		chip(face,loc(ui,"Публичная привязка","Public connection") if published else loc(ui,"Раскрыт вам лично","Shared privately with you"),CYAN if published else PURPLE)
 		var face_rating: Variant=p.get("elo",null)
@@ -1047,7 +1056,6 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 		_faceit_microstats(ui,face,p,maxi(peak,int(p.get("elo",0))),baseline)
 		_platform_action(ui,face,loc(ui,"Открыть FACEIT ↗","Open FACEIT ↗"),Callable(ui,"_faceit_open_platform_profile").bind(id),Color("#ff864b"))
 		_disclosure_memory_action(ui,face,id,id,LinkConnections.primary_uid(p),remembered_disclosures)
-	var disclosed_alts := LinkConnections.visible_npc_alts(ui.career,id,"you")
 	if not disclosed_alts.is_empty():
 		label(face,loc(ui,"Раскрытые аккаунты","Disclosed accounts"),15,INK)
 		for alt in disclosed_alts:
@@ -1061,8 +1069,8 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 			label(account_stats,"%d ELO · "%int(alt["elo"])+loc(ui,"%d матчей","%d matches")%int(alt["matches"]),14,INK)
 			_platform_action(ui,account_card,loc(ui,"Открыть аккаунт ↗","Open account ↗"),Callable(ui,"_faceit_open_platform_profile").bind(str(alt["slot"]),str(alt["uid"])),Color("#ff864b"))
 			_disclosure_memory_action(ui,face,id,str(alt["slot"]),str(alt["uid"]),remembered_disclosures)
-	elif not LinkConnections.npc_visible(ui.career,p,"you"):
-		label(face,loc(ui,"FACEIT не привязан","FACEIT not linked"),14,MUTED)
+	elif not primary_visible:
+		_platform_empty(ui,face,loc(ui,"Нет доступной привязки","No visible connection"),loc(ui,"Здесь появятся только публичные или лично раскрытые аккаунты FACEIT.","Only public or personally shared FACEIT accounts appear here."),Color("#ff864b"))
 	_mode_connections(ui,other_modes,id,p)
 	_achievement_showcase(ui,parent,id,p)
 	_career_timeline(ui,parent,id,person)
@@ -1930,6 +1938,9 @@ static func _dm_recent_metrics(ui,body: Control,id: String) -> void:
 		if int(weapons[weapon])>favorite_minutes:
 			favorite=str(weapon)
 			favorite_minutes=int(weapons[weapon])
+	if days.is_empty():
+		label(body,loc(ui,"Нет записей за последние 30 дней.","No records in the last 30 days."),12,MUTED)
+		return
 	label(body,loc(ui,"ПОСЛЕДНИЕ 30 ДНЕЙ · %d дн. с данными","LAST 30 DAYS · %d recorded days")%days.size(),11,MUTED)
 	_mode_metric_grid(body,[
 		["K/D","%.2f"%(float(kills)/deaths) if deaths>0 else "—"],
@@ -1976,6 +1987,10 @@ static func _aim_recent_metrics(ui,body: Control,id: String,recorded: Dictionary
 		result.custom_minimum_size.x=12
 		result.tooltip_text=str(duel.get("name",""))+" · "+str(duel.get("mode",""))
 		token.tooltip_text=result.tooltip_text
+	if count==0:
+		form.free()
+		label(body,loc(ui,"Нет сохранённых недавних дуэлей.","No retained recent duels."),12,MUTED)
+		return
 	label(body,loc(ui,"ПОСЛЕДНИЕ ДУЭЛИ · %d/20","RECENT DUELS · %d/20")%count,11,MUTED)
 	_mode_metric_grid(body,[
 		["WR","%.0f%%"%(100.0*wins/count) if count>0 else "—"],
@@ -2002,7 +2017,19 @@ static func _aim_recent_metrics(ui,body: Control,id: String,recorded: Dictionary
 		track.add_theme_stylebox_override("background",rail)
 		track.add_theme_stylebox_override("fill",fill)
 		body.add_child(track)
-	else: form.free()
+
+# An empty state must not reveal whether a private account exists.
+static func _platform_empty(ui,body: Control,title: String,detail: String,accent: Color) -> void:
+	var state := panel(body,accent.darkened(0.90))
+	state.get_parent().name="PlatformEmptyState"
+	var skin := style(accent.darkened(0.90),accent.darkened(0.68))
+	skin.set_corner_radius_all(7)
+	skin.set_content_margin_all(10)
+	skin.border_width_left=3
+	state.get_parent().add_theme_stylebox_override("panel",skin)
+	state.add_theme_constant_override("separation",4)
+	label(state,title,16,INK)
+	label(state,detail,12,MUTED)
 
 static func _mode_connections(ui,parent: Control,id: String,p: Dictionary) -> void:
 	var dm := _platform_card(parent,"cybershoke","CYBERSHOKE","DEATHMATCH / TRAINING",CYAN,Color("#102326"))
@@ -2011,24 +2038,32 @@ static func _mode_connections(ui,parent: Control,id: String,p: Dictionary) -> vo
 	var deaths := int(totals.get("d",0))
 	var kills := int(totals.get("k",0))
 	var minutes := int(totals.get("minutes",0))
-	label(dm,loc(ui,"КАРЬЕРНЫЙ K/D","CAREER K/D"),11,MUTED)
-	label(dm,("%.2f"%(float(kills)/deaths) if deaths>0 else "—"),32,CYAN)
-	label(dm,loc(ui,"Убийства / смерти","Kills / deaths")+" · %d / %d"%[kills,deaths],13,MUTED)
-	label(dm,loc(ui,"Тренировки: %d мин.","Training: %d min.")%minutes,13,MUTED)
+	if kills>0 or deaths>0 or minutes>0:
+		label(dm,loc(ui,"КАРЬЕРНЫЙ K/D","CAREER K/D"),11,MUTED)
+		label(dm,("%.2f"%(float(kills)/deaths) if deaths>0 else "—"),32,CYAN)
+		label(dm,loc(ui,"Убийства / смерти","Kills / deaths")+" · %d / %d"%[kills,deaths],13,MUTED)
+		label(dm,loc(ui,"Тренировки: %d мин.","Training: %d min.")%minutes,13,MUTED)
+	else:
+		_platform_empty(ui,dm,loc(ui,"Нет карьерной статистики","No career statistics"),loc(ui,"Накопленные результаты тренировок пока отсутствуют.","No accumulated training results yet."),CYAN)
 	_dm_recent_metrics(ui,dm,id)
 	_platform_action(ui,dm,loc(ui,"Профиль DM ↗","DM profile ↗"),Callable(ui,"_dm_open_platform_profile").bind(id),CYAN)
 	var aim := _platform_card(parent,"aim","AIM HUB","DUELS / 1V1",PURPLE,Color("#20182d"))
 	var aim_state: Dictionary=ui.career.get("aim_hub",{})
 	var recorded: Dictionary=aim_state if id=="you" else aim_state.get("npc_stats",{}).get(id,{})
 	var rating := int(load("res://scripts/aim_hub.gd").rating(ui.career,p))
-	label(aim,loc(ui,"РЕЙТИНГ ДУЭЛЕЙ","DUEL RATING"),11,MUTED)
-	label(aim,"%d ELO"%rating if rating>0 else loc(ui,"Без рейтинга","Unranked"),30,PURPLE)
-	label(aim,loc(ui,"Записанные дуэли: %d","Recorded duels: %d")%int(recorded.get("played",0)),13,MUTED)
 	var played := int(recorded.get("played",0))
 	var wins := int(recorded.get("wins",0))
-	label(aim,loc(ui,"Победы: %d","Wins: %d")%wins+(" · %.1f%% WR"%(100.0*wins/played) if played>0 else ""),13,MUTED)
-	label(aim,loc(ui,"Кубки: %d","Cups: %d")%int(recorded.get("titles" if id=="you" else "cup_titles",0)),13,MUTED)
-	label(aim,loc(ui,"Макс. ELO: %s","Peak ELO: %s")%(str(maxi(rating,int(recorded.get("peak",0)))) if rating>0 or int(recorded.get("peak",0))>0 else "—"),15,PURPLE)
+	var cups := int(recorded.get("titles" if id=="you" else "cup_titles",0))
+	var peak := maxi(rating,int(recorded.get("peak",0)))
+	if rating>0 or played>0 or wins>0 or cups>0 or peak>0:
+		label(aim,loc(ui,"РЕЙТИНГ ДУЭЛЕЙ","DUEL RATING"),11,MUTED)
+		label(aim,"%d ELO"%rating if rating>0 else loc(ui,"Без рейтинга","Unranked"),30,PURPLE)
+		label(aim,loc(ui,"Записанные дуэли: %d","Recorded duels: %d")%played,13,MUTED)
+		label(aim,loc(ui,"Победы: %d","Wins: %d")%wins+(" · %.1f%% WR"%(100.0*wins/played) if played>0 else ""),13,MUTED)
+		label(aim,loc(ui,"Кубки: %d","Cups: %d")%cups,13,MUTED)
+		label(aim,loc(ui,"Макс. ELO: %s","Peak ELO: %s")%(str(peak) if peak>0 else "—"),15,PURPLE)
+	else:
+		_platform_empty(ui,aim,loc(ui,"Без рейтинга","Unranked"),loc(ui,"Записанных результатов дуэлей пока нет.","No recorded duel results yet."),PURPLE)
 	_aim_recent_metrics(ui,aim,id,recorded)
 	_platform_action(ui,aim,loc(ui,"Профиль 1×1 ↗","1v1 profile ↗"),Callable(ui,"_aim_open_platform_profile").bind(id),PURPLE)
 
