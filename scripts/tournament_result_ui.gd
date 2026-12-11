@@ -85,17 +85,26 @@ static func column(parent: Control, ratio: float=1.0) -> VBoxContainer:
 	parent.add_child(body)
 	return body
 
-static func team(parent: Control, tag: String, ink: Color, logo_size: int=26) -> HBoxContainer:
+static func team(parent: Control,tag: String,ink: Color,logo_size: int=26,ui=null) -> HBoxContainer:
 	var target: Control=TeamBackdrops.surface(parent,tag,2) if not tag.is_empty() and tag!="—" else parent
-	var line := horizontal(target,7)
+	var line:=horizontal(target,7)
 	if not tag.is_empty() and tag!="—":
 		line.add_child(Art.view(Art.logo(tag),Vector2(logo_size,logo_size)))
-	var name_label := text(line,tag if not tag.is_empty() else "—",17,ink)
-	name_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	name_label.clip_text=true
-	name_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-	name_label.tooltip_text=tag
-	name_label.mouse_filter=Control.MOUSE_FILTER_PASS
+	if ui!=null and not tag.is_empty() and tag!="—":
+		var link: Button=ui._button(tag,Callable(ui,"_open_club_page").bind(tag),false)
+		link.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		link.alignment=HORIZONTAL_ALIGNMENT_LEFT
+		link.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		link.tooltip_text=tag+" · Открыть страницу команды"
+		TeamBackdrops.button(link,tag)
+		line.add_child(link)
+	else:
+		var name_label:=text(line,tag if not tag.is_empty() else "—",17,ink)
+		name_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		name_label.clip_text=true
+		name_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		name_label.tooltip_text=tag
+		name_label.mouse_filter=Control.MOUSE_FILTER_PASS
 	return line
 
 # Reconstruct the group table only when all three unique BO1 fixtures and
@@ -137,7 +146,7 @@ static func standings(series: Array) -> Array:
 		return str(a["tag"])<str(b["tag"]))
 	return rows
 
-static func table(parent: Control, series: Array, finalists: Array, ru: bool) -> void:
+static func table(parent: Control,series: Array,finalists: Array,ru: bool,ui=null) -> void:
 	var rows := standings(series)
 	if rows.is_empty():
 		text(parent,words(ru,"Полная таблица группы не сохранилась.","Full group standings were not retained."),12,MUTED,true)
@@ -157,7 +166,7 @@ static func table(parent: Control, series: Array, finalists: Array, ru: bool) ->
 		var qualified := finalists.has(tag)
 		var line := horizontal(body)
 		text(line,str(i+1),14,GREEN if qualified else MUTED).custom_minimum_size.x=23
-		team(line,tag,GREEN if qualified else INK,23)
+		team(line,tag,GREEN if qualified else INK,23,ui)
 		var record := text(line,"%d–%d"%[entry["wins"],entry["losses"]],14,INK)
 		record.custom_minimum_size.x=54
 		record.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
@@ -167,7 +176,7 @@ static func table(parent: Control, series: Array, finalists: Array, ru: bool) ->
 		if i<rows.size()-1: Design.separator(body)
 	if not finalists.is_empty(): text(body,words(ru,"Зелёным отмечены участники финала.","Finalists are highlighted in green."),12,MUTED,true)
 
-static func fixture(parent: Control, match_data: Dictionary, ru: bool, final: bool) -> void:
+static func fixture(parent: Control,match_data: Dictionary,ru: bool,final: bool,ui=null) -> void:
 	var aw := int(match_data.get("a_maps",0))
 	var bw := int(match_data.get("b_maps",0))
 	var card := surface(parent,GOLD.darkened(0.35) if final else LINE,Color("#262a2e") if final else Color("#1b2733"),12 if final else 8)
@@ -175,11 +184,11 @@ static func fixture(parent: Control, match_data: Dictionary, ru: bool, final: bo
 	if final:
 		text(card,words(ru,"РЕЗУЛЬТАТ СЕРИИ","SERIES RESULT"),12,GOLD)
 	var scores := horizontal(card,8)
-	team(scores,str(match_data.get("a","")),GREEN if aw>bw else INK,36 if final else 26)
+	team(scores,str(match_data.get("a","")),GREEN if aw>bw else INK,36 if final else 26,ui)
 	var score := text(scores,"%d : %d"%[aw,bw],29 if final else 22,GOLD if final else INK)
 	score.custom_minimum_size.x=76 if final else 60
 	score.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	team(scores,str(match_data.get("b","")),GREEN if bw>aw else INK,36 if final else 26)
+	team(scores,str(match_data.get("b","")),GREEN if bw>aw else INK,36 if final else 26,ui)
 	var maps: Array=match_data.get("maps",[])
 	for i in range(maps.size()):
 		var record: Dictionary=maps[i]
@@ -207,7 +216,7 @@ static func fixture(parent: Control, match_data: Dictionary, ru: bool, final: bo
 		result.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	if maps.is_empty(): text(card,words(ru,"Счёт карт не сохранился.","Map scores not retained."),12,MUTED,true)
 
-static func build(parent: Control, data: Dictionary, series: Array, day: int, ru: bool, width: float) -> void:
+static func build(parent: Control,data: Dictionary,series: Array,day: int,ru: bool,width: float,ui=null) -> void:
 	var header := surface(parent,GOLD.darkened(0.25),Color("#25282e"),14)
 	header.name="CupResultHeader"
 	text(header,words(ru,"ТУРНИР  /  ИТОГИ","TOURNAMENT  /  RESULTS"),12,GOLD)
@@ -234,8 +243,8 @@ static func build(parent: Control, data: Dictionary, series: Array, day: int, ru
 	parent.add_child(layout)
 	var group := column(layout,1.15)
 	text(group,words(ru,"01  /  ГРУППА · BO1","01  /  GROUP · BO1"),17,CYAN)
-	table(group,series,finalists,ru)
-	for match_data in group_matches: fixture(group,match_data,ru,false)
+	table(group,series,finalists,ru,ui)
+	for match_data in group_matches: fixture(group,match_data,ru,false,ui)
 	if group_matches.is_empty(): text(group,words(ru,"Результаты групповых матчей недоступны.","Group fixtures unavailable."),13,MUTED,true)
 	var route := StageLink.new()
 	route.vertical=not wide
@@ -243,7 +252,7 @@ static func build(parent: Control, data: Dictionary, series: Array, day: int, ru
 	layout.add_child(route)
 	var final_col := column(layout,1.0)
 	text(final_col,words(ru,"02  /  ФИНАЛ · BO3","02  /  FINAL · BO3"),17,GOLD)
-	for match_data in finals: fixture(final_col,match_data,ru,true)
+	for match_data in finals: fixture(final_col,match_data,ru,true,ui)
 	if finals.is_empty(): text(final_col,words(ru,"Подробности финала не сохранились.","Final details not retained."),13,MUTED,true)
 	var down := text(final_col,"↓",20,GOLD)
 	down.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -289,7 +298,7 @@ static func open_event(ui, data: Dictionary, series: Array, day: int) -> void:
 	body.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation",10)
 	scroll.add_child(body)
-	build(body,data,series,day,ui.ui_language=="ru",content_width)
+	build(body,data,series,day,ui.ui_language=="ru",content_width,ui)
 	var close:=func():
 		dialog.hide()
 		dialog.queue_free()
