@@ -1099,7 +1099,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	if show_person: AgeUI.chip(identity,p,int(ui.career.get("day",1)),ui.ui_language,Color("#ffb37b"))
 	var status := str(contact["status"])
 	var current_teammate := World.current_team_friend_ids(ui.career,"you").has(id)
-	var subtitle: Label = ui._label("%s · %d ELO · %s" % [Rules.label(int(p["elo"])),int(p["elo"]),presence_text(ui,id,status)],12,presence_color(status),true)
+	var subtitle: Label = ui._label("%s · %d ELO · %s" % [Rules.player_status_label(ui.career,id,int(p["elo"])),int(p["elo"]),presence_text(ui,id,status)],12,presence_color(status),true)
 	subtitle.name = "SocialPresence"
 	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if link:
