@@ -6,6 +6,7 @@ const Voice = preload("res://scripts/faceit_match_chat_voice.gd")
 const Context = preload("res://scripts/faceit_match_chat_context.gd")
 const Delivery = preload("res://scripts/faceit_match_chat_delivery.gd")
 const Persona = preload("res://scripts/faceit_match_chat_personas.gd")
+const Speech = preload("res://scripts/faceit_match_chat_speech.gd")
 const Format = preload("res://scripts/match_score_rules.gd")
 const Personality = preload("res://scripts/npc_chat_personality.gd")
 const KEY := "_faceit_chat_v1"
@@ -35,7 +36,7 @@ static func begin(result: Dictionary,lobby: Dictionary,seed_value: int) -> Dicti
 	var roster: Array=[]
 	var seen := {}
 	var human := -1
-	var revision := clampi(int(lobby.get("_faceit_chat_revision",1)),1,5)
+	var revision := clampi(int(lobby.get("_faceit_chat_revision",1)),1,6)
 	for i in range(10):
 		var p: Dictionary=board[i]
 		var id := str(p.get("id",""))
@@ -139,6 +140,11 @@ static func _say(state: Dictionary,target: int,channel: String,topic: String,rou
 	if actor<0: return false
 	var style := str(_traits(state,actor)["style"])
 	var name: String=state["roster"][target]["name"]
+	# V6 chooses the actual core sentence from the frozen individual lexicon.
+	# Older replays retain the old RNG and composition paths.
+	if int(state.get("revision",1))>=6:
+		var spoken := Speech.moment(_traits(state,actor),topic,channel,name,rng,facts,_same_party(state,actor,target))
+		return _append(state,actor,target,channel,topic,round_no,spoken,reply_to)
 	var words := Context.moment(topic,style,name,rng,channel,facts) if int(state.get("revision",1))>=2 else Voice.render(topic,style,name,rng,channel)
 	if int(state.get("revision",1))>=3 and topic=="FAN": words=Delivery.fan(name,_traits(state,actor),rng)
 	if int(state.get("revision",1))>=3:
@@ -278,9 +284,13 @@ static func _reply_v2(state: Dictionary,number: int,rng: RandomNumberGenerator) 
 		if str(traits["style"])=="RESERVED": chance*=0.65
 		if int(state.get("revision",1))>=4: chance*=Persona.response_factor(traits)
 		if rng.randf()>=chance: continue
-		var words := Context.reply(topic,str(traits["style"]),str(roster[target]["name"]),rng,channel)
-		if int(state.get("revision",1))>=5:
-			words=Persona.reply_v5(words,traits,topic,channel,str(roster[target]["name"]),rng,_same_party(state,actor,target))
+		var words: Dictionary
+		if int(state.get("revision",1))>=6:
+			words=Speech.reply(traits,topic,channel,str(roster[target]["name"]),rng,_same_party(state,actor,target))
+		else:
+			words=Context.reply(topic,str(traits["style"]),str(roster[target]["name"]),rng,channel)
+			if int(state.get("revision",1))>=5:
+				words=Persona.reply_v5(words,traits,topic,channel,str(roster[target]["name"]),rng,_same_party(state,actor,target))
 		if _append(state,actor,target,channel,"ACK",number,words,int(last["serial"])): return true
 	return false
 
