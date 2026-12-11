@@ -69,8 +69,8 @@ static func allow_reply(id: String, status: String, now: int, history: Array, re
 # reroll popularity. Breaks and recovery are genuine opportunities to read.
 static func allow_deferred_reply(id: String,status: String,now: int,history: Array,relation: Dictionary,context: Dictionary) -> bool:
 	if now<int(relation.get("silence_until",-1)) or recent_count(history,now)>=4: return false
-	if status in ["SLEEPING","IN MATCH","IN TOURNAMENT","TEAM MATCH DAY","RETIRED","BANNED"]: return false
-	if status in ["ON BREAK","RECOVERING","FACEIT LIMIT REACHED","WEEKLY FACEIT LIMIT"]: return true
+	if status in ["SLEEPING","IN MATCH","IN TOURNAMENT","TEAM MATCH DAY","DEATHMATCH","AIM DUEL","PLAYER BUSY","RETIRED","BANNED"]: return false
+	if status in ["ON BREAK","RECOVERING","DAY OFF","FACEIT LIMIT REACHED","WEEKLY FACEIT LIMIT"]: return true
 	return allow_reply(id,status,now,history,relation,context,true)
 
 static func _normalize(value: String) -> String:
