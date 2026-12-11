@@ -375,19 +375,19 @@ static func _players(ui,body: VBoxContainer,opts: Dictionary,maps: Array) -> voi
 		var p: Dictionary = ranked[i]
 		var row := _line(ui,table,i%2==0)
 		_name(ui,row,str(p["id"]),str(p["name"]),_player.bind(ui,body,opts,str(p["id"])))
-		var teams := HBoxContainer.new()
-		teams.custom_minimum_size.x = 100
-		teams.alignment = BoxContainer.ALIGNMENT_CENTER
-		teams.add_theme_constant_override("separation",3)
+		var teams := HFlowContainer.new()
+		teams.custom_minimum_size.x=100
+		teams.add_theme_constant_override("h_separation",3)
+		teams.add_theme_constant_override("v_separation",2)
 		row.add_child(teams)
-		teams.tooltip_text = "/".join(PackedStringArray(p["teams"].keys()))
-		for tag in p["teams"].keys().slice(0,3):
+		teams.tooltip_text="/".join(PackedStringArray(p["teams"].keys()))
+		for tag in p["teams"].keys():
 			var team_button:=_action(ui,"",_group.bind(ui,body,opts,"team",str(tag)))
 			team_button.name="HLTVPlayerTeam_"+str(p["id"])+"_"+str(tag)
 			team_button.icon=Art.logo(str(tag))
 			team_button.expand_icon=true
-			team_button.custom_minimum_size=Vector2(28,28)
-			team_button.add_theme_constant_override("icon_max_width",24)
+			team_button.custom_minimum_size=Vector2(26,26)
+			team_button.add_theme_constant_override("icon_max_width",22)
 			team_button.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
 			team_button.tooltip_text=str(tag)+" · Открыть историю команды"
 			TeamBackdrops.button(team_button,str(tag))
@@ -596,6 +596,7 @@ static func _result_card(ui,box: VBoxContainer,body: VBoxContainer,opts: Diction
 	card.add_theme_stylebox_override("panel",ui._make_style(Color("#182533"),Color("#3a5064"),8))
 	host.add_child(card)
 	var margin := MarginContainer.new()
+	margin.mouse_filter=Control.MOUSE_FILTER_PASS
 	for side in ["left","right"]: margin.add_theme_constant_override("margin_"+side,8)
 	for side in ["top","bottom"]: margin.add_theme_constant_override("margin_"+side,7)
 	card.add_child(margin)
