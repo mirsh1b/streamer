@@ -718,7 +718,7 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 		if owner!="you" and (aliases.has(owner) or career.get("darknet_service",{}).get("npc_active",{}).has(owner) or career.get("darknet_service",{}).get("npc_helpers",{}).has(owner)):
 			if not selected_accounts.has(owner):
 				var person: Dictionary=Accounts.owner(career,owner)
-				selected_accounts[owner]=Accounts.background_profile(career,person,day,aliases) if not person.is_empty() else {}
+				selected_accounts[owner]=Accounts.background_profile(career,person,day,aliases,minute) if not person.is_empty() else {}
 			var selected: Dictionary=selected_accounts[owner]
 			if selected.is_empty() or str(selected["id"])!=id or DarknetDuo.loan(selected): continue
 			p=selected
