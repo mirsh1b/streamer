@@ -281,7 +281,12 @@ func _run() -> void:
 		var row_name := str(p["name"]) if index==0 else "QA Player %02d" % index
 		var side := 0 if index<5 else 1
 		pro_rows.append([row_id,row_name,side,24 if index==0 else 10,10,5,2000,12,16,1.5,"AWP"])
-	pro_state["maps"].append({"id":999999,"day":30,"a":"QA","b":"TEST","tier":"T2","event":"QA","map":"MIRAGE","score_a":13,"score_b":7,"rounds":20,"rows":pro_rows})
+	var qa_rows: Array=[]
+	for i in range(10):
+		var row_id := id if i==0 else "npc_qa_%02d"%i
+		var row_name := str(p["name"]) if i==0 else "QA Player %02d"%i
+		qa_rows.append([row_id,row_name,0 if i<5 else 1,24,10,5,2000,12,16,1.5,"AWP"])
+	pro_state["maps"].append({"id":999999,"day":30,"a":"QA","b":"TEST","tier":"T2","event":"QA","map":"MIRAGE","score_a":13,"score_b":7,"rounds":20,"rows":qa_rows})
 	var dm_state := DM.state(career)
 	dm_state["comparison_samples"][id] = [[29,0,"AK-47",2,3,50,25,30],[30,1,"AK-47",2,3,40,20,20]]
 	var opponent: Dictionary = career["faceit_players"][1]

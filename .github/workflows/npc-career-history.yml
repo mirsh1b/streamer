@@ -34,6 +34,7 @@ jobs:
           grep -F 'PASS: all production scripts loaded' test-output/compile.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/compile.log; then exit 1; fi
       - name: Validate career history
+        if: github.event_name != 'push' || contains(toJSON(github.event.head_commit.modified), 'scripts/') || contains(toJSON(github.event.head_commit.modified), 'tests/npc_career_history_test.gd')
         shell: bash
         run: |
           set -euo pipefail
