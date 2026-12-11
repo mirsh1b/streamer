@@ -1674,18 +1674,19 @@ static func communication_guide(ui, parent: Control) -> void:
 	var metrics := VBoxContainer.new()
 	top.add_child(metrics)
 	label(metrics,"35",30,CYAN)
-	label(metrics,loc(ui,"ТЕМ  /  5 РАЗДЕЛОВ","TOPICS  /  5 SECTIONS"),11,MUTED)
+	label(metrics,loc(ui,"ТЕМ  /  6 РАЗДЕЛОВ","TOPICS  /  6 SECTIONS"),11,MUTED)
 	label(hero,loc(ui,"Выбери вопрос, скопируй его и отправь в личном диалоге. NPC отвечают с учётом характера, отношений и доступности.","Choose a prompt, copy it and send it in a direct message. NPC replies depend on personality, relationships and availability."),15)
 	var groups: Array = [["Тренировки","Practice","#56dce2",[["TRAIN","Подход к тренировкам","Practice approach"],["AIM","Советы по точности","Accuracy advice"],["AWP","Игра со снайперской винтовкой","Sniper advice"],["UTILITY","Гранаты и тайминги","Utility and timing"],["MOVEMENT","Остановки и пики","Movement and peeks"],["MAP","Изучение карт","Map knowledge"],["DEMO","Разбор ошибок","Review mistakes"],["EQUIPMENT","Настройки и оборудование","Settings and gear"]]],["Тактика и роли","Tactics & roles","#a890ff",[["ROLE","Выбор позиции","Choose a role"],["IGL","Капитанские решения","Calling decisions"],["ECONOMY","Закупки и экономика раунда","Round economy"],["CLUTCH","Решения в меньшинстве","Clutch decisions"],["COMMUNICATION","Обмен информацией","Team information"],["ENTRY","Первый контакт","Opening duels"],["SUPPORT","Помощь тиммейтам","Supporting teammates"],["LURK","Игра на отрезании","Lurking"]]],["Карьера и результаты","Career & results","#efad89",[["TEAM","Выбор состава","Roster choices"],["EVENT","Подготовка к турнирам","Tournament preparation"],["ELO","Подход к рейтингу","Rating advice"],["RANK","Прогресс по рангу","Rank progression"],["GOALS","Личные цели","Personal goals"],["FEEDBACK","Общие советы по игре","General feedback"],["CELEBRATE","Обсудить успех","Discuss success"],["LOSS","Обсудить поражение","Discuss a loss"]]],["Жизнь и расписание","Life & schedule","#9dcc9a",[["SCHEDULE","Когда удобно общаться или играть","Availability discussion"],["REST","Восстановление","Recovery"],["STREAM","Обсудить стримы","Discuss streaming"],["WORK","Обсудить работу","Discuss work"],["STUDY","Обсудить учёбу","Discuss studies"],["TILT","Справляться с эмоциями","Manage tilt"],["PLAY","Обсудить совместную игру; не автоматический инвайт","Discuss playing; not an automatic invite"]]],["Отношения","Relationships","#ee718b",[["HELLO","Начать разговор","Start a conversation"],["FRIEND","Обсудить знакомство","Discuss friendship"],["PRAISE","Выразить уважение","Show appreciation"],["APOLOGY","Попытаться сгладить конфликт","Try to ease conflict"]]]]
+	groups.append(["Совместная игра","Party guide","#ed985b",[]])
 	var selected := clampi(int(ui.get_meta("LinkGuideCategory",0)),0,groups.size()-1)
 	var tabs := HFlowContainer.new()
 	tabs.add_theme_constant_override("h_separation",8)
 	tabs.add_theme_constant_override("v_separation",8)
 	body.add_child(tabs)
-	var marks := ["01","02","03","04","05"]
+	var marks := ["01","02","03","04","05","06"]
 	for i in range(groups.size()):
 		var category: Array=groups[i]
-		var nav := button(ui,tabs,marks[i]+"  "+loc(ui,category[0],category[1])+"  ·  "+str(category[3].size()),func(): ui.set_meta("LinkGuideCategory",i); ui._set_social_tab("LINK_GUIDE"),Color(category[2]),i==selected)
+		var nav := button(ui,tabs,marks[i]+"  "+loc(ui,category[0],category[1])+("  ·  GUIDE" if i==5 else "  ·  "+str(category[3].size())),func(): ui.set_meta("LinkGuideCategory",i); ui._set_social_tab("LINK_GUIDE"),Color(category[2]),i==selected)
 		nav.custom_minimum_size.y=44
 		nav.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	var group: Array=groups[selected]
@@ -1693,7 +1694,8 @@ static func communication_guide(ui, parent: Control) -> void:
 	var section := HBoxContainer.new()
 	body.add_child(section)
 	label(section,loc(ui,group[0],group[1]),22,accent).size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	chip(section,loc(ui,"%d вопросов","%d prompts")%group[3].size(),accent)
+	chip(section,loc(ui,"МЕХАНИКА","MECHANICS") if selected==5 else loc(ui,"%d вопросов","%d prompts")%group[3].size(),accent)
+	if selected==5 or selected==4: _guide_mechanics(ui,body,selected==5,accent)
 	var bank = preload("res://scripts/npc_dialogue_situations.gd")
 	var grid := GridContainer.new()
 	grid.columns=2 if ui.page_scroll.size.x>=1100 else 1
@@ -1724,3 +1726,36 @@ static func communication_guide(ui, parent: Control) -> void:
 		copy.pressed.connect(func(): copy.text=loc(ui,"Скопировано ✓","Copied ✓"))
 	var note := panel(body,Color("#171c29"))
 	label(note,loc(ui,"Важно: общение не гарантирует ответ, приглашение в пати или прирост навыков. Не спамь одинаковыми вопросами.","Note: messaging does not guarantee a reply, party invitation or skill gain. Avoid repeating the same questions."),13,MUTED)
+
+
+static func _guide_mechanics(ui, parent: Control, party: bool, accent: Color) -> void:
+	var rows: Array
+	if party:
+		rows=[
+			["01","Найди игрока","Find a player","В LINK открой диалоги или поиск пати Underground. Войди в FACEIT, проверь статус игрока и свободные места: максимум пять человек вместе с тобой.","Open LINK messages or Underground LFG. Sign into FACEIT, check presence and available slots: five players including you."],
+			["02","Предложи сыграть","Invite to play","Используй приглашение в пати или напиши «Го FACEIT в пати?». Сообщение может запустить реальное приглашение, если система распознает намерение и разрешит действие.","Use a party invite or write 'Want to queue FACEIT?'. A recognized message can trigger a real invite when the action is allowed."],
+			["03","Почему могут отказать","Why players decline","Разница Elo, занятость, усталость, низкое доверие, конфликт, заполненное лобби и лимит повторных приглашений влияют на результат. Незнакомые игроки оценивают интерес к совместной игре отдельно.","Elo gap, availability, fatigue, low trust, conflict, a full lobby and invite cooldown affect the result. Strangers also evaluate their interest in playing together."],
+			["04","После отказа","After a decline","Не повторяй приглашение сразу. Подожди, пока игрок освободится, развивай знакомство и выбирай подходящих по рейтингу партнёров. Перерисовка меню не меняет решение NPC.","Do not immediately repeat an invite. Wait until the player is available, build rapport and choose compatible partners. Reopening the UI does not reroll consent."]
+		]
+	else:
+		rows=[
+			["01","Доверие и контакт","Trust and contact","Для друзей доступны действия общения: похвала, обсуждение тактики, обычный контакт и извинение. Между такими действиями должно пройти 60 игровых минут; это не лимит обычных сообщений.","Friends have social actions: praise, tactics, check-in and apology. These actions share a 60 in-game minute cooldown, separate from ordinary messages."],
+			["02","Сыгранность","Chemistry","Совместные матчи без конфликтов повышают сыгранность. Победы и хорошая личная игра помогают доверию; споры о ролях и сильный стресс ухудшают отношения.","Shared matches without conflict improve chemistry. Wins and good personal performance help trust; role disputes and high stress damage relations."],
+			["03","Восстановление отношений","Repair relationships","Извинение как социальное действие снижает напряжение, если оно есть. Не спамь сообщениями и не требуй ответа от занятого игрока.","The apology social action reduces existing tension. Avoid message spam and demanding replies from busy players."],
+			["04","Долгая дружба","Long-term friendship","Уровни дружбы зависят от времени, доверия, совместных матчей или отдельных дней позитивного общения. Одних сообщений недостаточно; конфликт может временно отключить преимущества дружбы.","Friendship levels depend on time, trust, shared matches or distinct days of positive contact. Message volume alone is insufficient; conflict can suspend friendship benefits."]
+		]
+	for item in rows:
+		var tile := panel(parent,Color("#191f2d"))
+		var head := HBoxContainer.new()
+		tile.add_child(head)
+		chip(head,item[0],accent)
+		label(head,loc(ui,item[1],item[2]),18,accent)
+		label(tile,loc(ui,item[3],item[4]),15)
+	if party:
+		button(ui,parent,loc(ui,"Открыть поиск пати  ›","Open party finder  ›"),Callable(ui,"_set_social_tab").bind("LFG"),accent,true).disabled=not Accounts.signed_in(ui.career) or ui.match_busy or ui.activity_busy or ui.planner_running
+	else:
+		var progress := panel(parent,Color("#201b35"))
+		label(progress,loc(ui,"Уровни дружбы · обычный путь","Friendship levels · standard path"),19,PURPLE)
+		for step in [["2","7","50","5","3"],["3","30","65","12","8"],["4","90","75","25","15"]]:
+			label(progress,loc(ui,"Ур. %s  ·  %s дней  ·  доверие %s  ·  %s матчей ИЛИ %s дней общения","Lv. %s  ·  %s days  ·  trust %s  ·  %s matches OR %s contact days")%step,14)
+		label(progress,loc(ui,"Для активности преимуществ нужно доверие от 45 и напряжение ниже 40. У друзей детства есть отдельные условия.","Active benefits require trust of at least 45 and tension below 40. Childhood friends have separate conditions."),13,MUTED)
