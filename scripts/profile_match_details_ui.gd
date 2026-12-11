@@ -210,8 +210,8 @@ static func _table(ui,window: Window,parent: Control,board: Array,side: int,id: 
 static func _fill_table(ui,window: Window,grid: GridContainer,team: Array,id: String,rounds: int,state: Dictionary,mvp: String) -> void:
 	if not is_instance_valid(grid) or not is_instance_valid(window): return
 	Analysis.clear(grid)
-	var widths := [100,0,58,42,42,42,64,58,66]
-	var headings := ["LVL / ELO",loc(ui,"Игрок","Player"),"Δ ELO","K","D","A","ADR","HS%","Rating"]
+	var widths := [100,0,150,42,42,42,64,58,66]
+	var headings := ["LVL / ELO",loc(ui,"Игрок","Player"),loc(ui,"ELO ДО → ПОСЛЕ","ELO BEFORE → AFTER"),"K","D","A","ADR","HS%","Rating"]
 	var keys := ["elo","name","delta","kills","deaths","assists","adr","hs","rating"]
 	for i in range(headings.size()):
 		var key: String=keys[i]
@@ -243,7 +243,10 @@ static func _fill_table(ui,window: Window,grid: GridContainer,team: Array,id: St
 		var nick := _name_link(ui,window,grid,p,selected,ink,fill)
 		if str(p["id"])==mvp: nick.text+=" ★"; nick.tooltip_text+=" · MVP (Rating)"
 		var d: Variant=Analysis.delta(p)
-		_cell(ui,grid,Analysis.signed(d),58,Analysis.delta_color(d),fill,true)
+		var before: Variant=p.get("elo_before")
+		var after: Variant=p.get("elo_after")
+		var transition := "%s → %s"%[str(int(before)) if Analysis.number(before) else "—",str(int(after)) if Analysis.number(after) else "—"]
+		_cell(ui,grid,transition+"  ("+Analysis.signed(d)+")",150,Analysis.delta_color(d),fill,true)
 		for key in ["kills","deaths","assists"]: _cell(ui,grid,_metric(p,key),42,ink,fill,selected)
 		_cell(ui,grid,"%.1f"%(float(p["damage"])/rounds) if _metric(p,"damage")!="—" and rounds>0 else "—",64,ink,fill)
 		_cell(ui,grid,"%.0f%%"%(100.0*float(p["headshots"])/float(p["kills"])) if _metric(p,"headshots")!="—" and _metric(p,"kills")!="—" and int(p["kills"])>0 else "—",58,ink,fill)
