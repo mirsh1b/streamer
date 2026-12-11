@@ -3,6 +3,7 @@ extends SceneTree
 const G=preload("res://scripts/link_group_store.gd")
 const L=preload("res://scripts/link_living_groups.gd")
 const C=preload("res://scripts/link_channel_store.gd")
+const Inbox=preload("res://scripts/link_private_inbox.gd")
 const P=preload("res://scripts/npc_parties.gd")
 const D=preload("res://scripts/social_dialogue.gd")
 const Rules=preload("res://scripts/faceit_rules.gd")
@@ -58,6 +59,12 @@ func _run() -> void:
 	for n in range(6): P.interact(a,b,11,1,true,true)
 	var social := Rules.social(c)
 	for id in ids:
+		assert(Inbox.send(c,"you","Привет из LINK",id))
+		Inbox.mark_read(c,id)
+		assert(Inbox.send(c,id,"Привет из профиля LINK"))
+		Inbox.mark_read(c,"you",id)
+		assert(Inbox.reciprocal(c,"you",id))
+		Inbox.state(c)["bonds"][id]={"trust":75,"tension":0}
 		if not id in social["friends"]: social["friends"].append(id)
 		D.bond(social,id)["trust"]=75
 	var by_id := {}
