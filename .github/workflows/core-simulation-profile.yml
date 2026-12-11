@@ -58,7 +58,7 @@ jobs:
             if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script|^FAIL:' "test-output/$test.log"; then exit 1; fi
           done
           grep -F 'IDENTITY RESERVATION: 17 checks; 0 failures' test-output/identity_reservation_perf_test.log
-          grep -F 'IDENTITY PROFILE CHECKPOINT: 25 checks; 0 failures' test-output/identity_profile_checkpoint_test.log
+          grep -F 'IDENTITY PROFILE CHECKPOINT: 30 checks; 0 failures' test-output/identity_profile_checkpoint_test.log
           grep -F 'IDENTITY ENCOUNTER REFS: 16 checks; 0 failures' test-output/identity_encounter_refs_test.log
           grep -F 'Identity encounter memory: 26 checks, 0 failures' test-output/identity_encounter_memory_test.log
       - uses: actions/upload-artifact@v4

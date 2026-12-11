@@ -68,5 +68,18 @@ func _initialize() -> void:
 	check(Checkpoint.inspect(c,loaded)["verified"],"private rumor cooldown survives reload")
 	loaded["identity_suspicion_last_shared"]["npc_0001"]=1
 	check(not Checkpoint.inspect(c,loaded)["verified"],"changed rumor cooldown")
+	c["profile_match_archive"]["dialogue_by_match"]={"1":[[0,1,3,"CALM"]]}
+	c["link_disclosure_pending_v1"]={"notice":{"subject":"you","slot":"main","uid":"uid","recipient":"npc_0001","at":720}}
+	loaded=JSON.parse_string(JSON.stringify(c))
+	check(Checkpoint.inspect(c,loaded)["verified"],"match dialogue and disclosure queue survive raw reload")
+	loaded["profile_match_archive"]["dialogue_by_match"]["1"][0][3]="RUDE"
+	check(not Checkpoint.inspect(c,loaded)["verified"],"changed team reply rejected")
+	loaded=JSON.parse_string(JSON.stringify(c))
+	loaded["link_disclosure_pending_v1"]["notice"]["recipient"]="npc_0002"
+	check(not Checkpoint.inspect(c,loaded)["verified"],"changed selective disclosure recipient rejected")
+	loaded=JSON.parse_string(JSON.stringify(c))
+	loaded.erase("link_disclosure_pending_v1")
+	check(not Checkpoint.inspect(c,loaded)["verified"],"lost disclosure queue rejected")
+	check(not Checkpoint.inspect({"profile_match_archive":{"dialogue_by_match":[]}},{"profile_match_archive":{"dialogue_by_match":[]}})["verified"],"malformed dialogue archive rejected")
 	print("IDENTITY PROFILE CHECKPOINT: ",checks," checks; ",failures," failures")
 	quit(0 if failures==0 else 1)

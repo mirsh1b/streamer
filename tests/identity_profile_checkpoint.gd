@@ -69,6 +69,8 @@ static func inspect(c: Dictionary, restored: Dictionary) -> Dictionary:
 			if not rows is Dictionary or not _same_rows(rows,loaded_archive.get(field,{})): same=false
 			elif field=="identity_by_match": stamps=rows.size()
 			else: receipts=rows.size()
+		# Team-only match dialogue is distinct from the public card and stamp.
+		if not _optional_dict(archive,loaded_archive,"dialogue_by_match"): same=false
 	else: same=false
 	var inventory: Variant=c.get("faceit_accounts",{})
 	var loaded_inventory: Variant=restored.get("faceit_accounts",{})
@@ -85,7 +87,7 @@ static func inspect(c: Dictionary, restored: Dictionary) -> Dictionary:
 		var rows: Variant=c.get(field,[])
 		if not rows is Array or not _same_rows(rows,restored.get(field,[])): same=false
 		else: recovery+=rows.size()
-	for field in ["identity_knowledge_v1","identity_account_suspicion_v1","identity_suspicion_last_shared"]:
+	for field in ["identity_knowledge_v1","identity_account_suspicion_v1","identity_suspicion_last_shared","link_disclosure_pending_v1"]:
 		if not _optional_dict(c,restored,field): same=false
 	if not _inbox_equal(c,restored): same=false
 	var inbox: Variant=c.get("link_private_inbox",{})

@@ -49,3 +49,23 @@ The existing encounter memory regression initially reproduced a GDScript inferen
 Checkpoint diagnostics now compare optional observer-local knowledge, suspicion and rumor cooldown dictionaries and private LINK inbox per person, including presence/absence of roots and JSON-compatible contents. No private dialogue text is logged. Local expanded regression 25/25, including loss/mutation of private knowledge, encounter refs, suspicion, cooldown and inbox content/version; exact tested helper c7b2577193a89196a88e40e269248ac0b8d068b1. Calendar profile reports these ledger counts and nearest-rank p50/p95, start/last/highest sampled day-end memory (not process peak). Existing workflow's short gate includes the new reference and existing memory checks. Full profiler run and current-source import remain unexecuted.
 
 GitHub direct clone still blocked by DNS. Latest published release observed nr-game-25914e0af4c0d1d663b2368fb1404890b09ec003 (2026-12-11 10:47:02Z), not current main. Four active runs and zero queued at the second runner inspection; no workflow dispatch tool available and no extra runner jobs started. No stage 12 completion claim: 12A.2, 12B and 12C remain open. No user save modified, balance changed or new gameplay simulation started.
+
+## Third increment: real historical codec round trips and current build blockers
+
+Exact shipping codec `22867a90a4d5956b3447ee6d51da8dd5e97ce138` and evidence scanner `ea41b3c7feb71ce959e624083123f7bd45ba67f8` run locally in Godot 4.7.2. The new explicitly local-only `tests/identity_historical_codec_test.gd` reads caller-supplied saves, writes unique temporary copies, independently verifies their UTF-8 SHA-256, parses the resulting JSON, compares day/population and private identity evidence, removes the temporary copies, and verifies that the input files are unchanged. No actual user save is uploaded, rewritten or normalized. Never auto-selects a save slot.
+
+| Fixture | Day | Raw UTF-8 bytes | New compressed bytes | Format | UIDs | Stamps |
+| --- | ---: | ---: | ---: | --- | ---: | ---: |
+| Main | 30 | 88,040,555 | 11,327,754 | NRZ2 | 1,339 | 4,322 |
+| Backup | 30 | 88,040,401 | 11,327,913 | NRZ2 | 1,339 | 4,322 |
+| Pre-UID backup | 2 | 10,746,109 | 1,441,642 | NRZ1 | 1,044 | 177 |
+
+42/42 checks across three files in 23.98 seconds; repeat main with extended checkpoint 14/14 in 14.58 seconds. All raw JSON bytes identical by SHA-256. Main codec read/write/verify/re-read in the first run: 718/793/376/709 ms (does not include JSON parsing or whole checkpoint). Peak process RSS for the three-file audit 3,216,656 KiB (~3.07 GiB); the audit temporarily holds two complete parsed careers, so this is not gameplay RAM and is a warning against simultaneous large-save audit jobs. The historical codec gate is manual/local, not an automatic CI task. Example on a checkout:
+
+```sh
+godot --headless --path . --script res://tests/identity_historical_codec_test.gd -- /path/to/copy.json
+```
+
+Checkpoint comparison now also checks private archive `dialogue_by_match` and pending selective LINK notices `link_disclosure_pending_v1`, including absent vs present and malformed root shape; no private contents in logs. 30/30 exact isolated checks passed; workflow expected count updated. New local fixture test and both checkpoint source/test blobs match their local Git hashes. Actual SaveManager normalization, live continuation, new identity state in historical files and crash recovery still require full current source. Codec compatibility subgate passed only.
+
+Latest examined full Godot validation run 48770874650 (job 149934599026, commit d7d11e0) failed during independent production compilation: 13 of 284 scripts failed, including three direct parser roots (reserved `signal` in AIM HUB, reserved `breakpoint` in LINK sections, inferred `outgoing` in identity social events). These roots were also present in b3c5bd3, then independently fixed by concurrent changes verified in e436938. Do not overwrite those changes or infer a successful full compile from source inspection. Latest release observed nr-game-25914e0af4c0d1d663b2368fb1404890b09ec003 (2026-12-11 10:47:02Z), still behind main. Direct clone fails DNS. At initial inspection no active or queued runner jobs; available connector supports reruns but not workflow_dispatch, so no calendar run initiated, no CI jobs added. Stage 12 remains IN PROGRESS; 12A.2, 12B and remaining 12C gates not closed.
