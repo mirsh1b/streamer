@@ -1089,29 +1089,37 @@ static func current_team_friend_ids(c: Dictionary, id: String) -> Array:
 # before the next career-save/market synchronization.
 static func team_friend_ids(c: Dictionary, id: String) -> Array:
 	var out: Array = current_team_friend_ids(c,id)
-	var account: Dictionary = {}
+	var blocked: Array = []
 	if id == "you":
 		var own_social := Rules.social(c)
 		var saved: Variant = own_social.get("team_friends",[])
 		if saved is Array:
 			out.append_array(saved)
+		blocked = own_social.get("blocked",[])
 	elif id.begins_with("npc_alt_"):
 		var record := Accounts.alias_record(c,id)
-		var payload: Variant = record.get("faceit_account_payload",{})
-		var social: Variant = payload.get("faceit_social",{}) if payload is Dictionary else {}
-		if social is Dictionary and social.get("team_friends",[]) is Array:
-			out.append_array(social.get("team_friends",[]))
+		var alias_payload: Variant = record.get("faceit_account_payload",{})
+		var alias_social: Variant = alias_payload.get("faceit_social",{}) if alias_payload is Dictionary else {}
+		if alias_social is Dictionary:
+			if alias_social.get("team_friends",[]) is Array:
+				out.append_array(alias_social.get("team_friends",[]))
+			if alias_social.get("blocked",[]) is Array:
+				blocked = alias_social.get("blocked",[])
 	else:
-		account = RosterLookup.active(c.get("faceit_players",[]),id)
-		var payload: Variant = account.get("faceit_account_payload",{}) if not account.is_empty() else {}
-		var social: Variant = payload.get("faceit_social",account.get("faceit_social",{})) if payload is Dictionary else {}
-		if social is Dictionary and social.get("team_friends",[]) is Array:
-			out.append_array(social.get("team_friends",[]))
+		var person := RosterLookup.active(c.get("faceit_players",[]),id)
+		var person_payload: Variant = person.get("faceit_account_payload",{}) if not person.is_empty() else {}
+		var person_social: Variant = person_payload.get("faceit_social",person.get("faceit_social",{})) if person_payload is Dictionary else {}
+		if person_social is Dictionary:
+			if person_social.get("team_friends",[]) is Array:
+				out.append_array(person_social.get("team_friends",[]))
+			if person_social.get("blocked",[]) is Array:
+				blocked = person_social.get("blocked",[])
 	var unique: Dictionary = {}
 	for raw in out:
 		var friend_id := str(raw)
-		if not friend_id.is_empty() and friend_id != id:
-			unique[friend_id] = true
+		if friend_id.is_empty() or friend_id == id or friend_id in blocked or Accounts.owner_id(friend_id) in blocked:
+			continue
+		unique[friend_id] = true
 	var result: Array = unique.keys()
 	result.sort()
 	return result
@@ -1123,6 +1131,7 @@ static func npc_friends(career: Dictionary, id: String) -> Array:
 		var payload: Variant=account.get("faceit_account_payload",{})
 		var social: Variant=payload.get("faceit_social",{}) if payload is Dictionary else {}
 		var alias_friends: Array=social.get("friends",[]).duplicate() if social is Dictionary and social.get("friends",[]) is Array else []
+		alias_friends.append_array(team_friend_ids(career,id))
 		return alias_friends
 	if not by_id.has(id):
 		return []
