@@ -53,6 +53,13 @@ func _run() -> void:
 	root.add_child(game)
 	current_scene = game
 	await process_frame
+	var boot_deadline := Time.get_ticks_msec()+120000
+	while not bool(game.get("startup_complete")):
+		if bool(game.get("startup_finished")) or Time.get_ticks_msec()>=boot_deadline:
+			push_error("Career startup failed: "+str(game.get("startup_stage")))
+			quit(1)
+			return
+		await process_frame
 	assert(game.get("startup_complete"))
 	var live: Dictionary = game.get("career")
 	Clock.state(live)["minute"] = 609

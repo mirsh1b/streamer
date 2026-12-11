@@ -88,9 +88,28 @@ func _run() -> void:
 	assert(not discussion_key.is_empty())
 	rs["blocked"].erase(a["id"])
 	assert(G.invite(restored,discussion_key,a["id"]) and G.invite(restored,discussion_key,b["id"]))
-	# Choose an actual sequence whose deterministic second-voice roll succeeds.
+	# Select a sequence for which both NPCs actually want to participate.
 	var choice := int(G.state(restored)["message_seq"])+1
-	while posmod((str(choice)+str(a["id"])+"/second-voice").hash(),100)>=25: choice+=1
+	var personality = preload("res://scripts/npc_chat_personality.gd")
+	var found := false
+	for candidate in range(choice,choice+10000):
+		if posmod((str(candidate)+str(a["id"])+"/second-voice").hash(),100)>=25: continue
+		var willing := true
+		for member in [a["id"],b["id"]]:
+			var traits: Dictionary=personality.traits(str(member))
+			var bond: Dictionary=rs["bonds"].get(member,{})
+			var chance := clampf(0.12+float(traits["sociability"])*0.004+float(bond.get("trust",40))*0.004-float(bond.get("tension",0))*0.005,0.12,0.83)
+			if float(posmod((discussion_key+str(member)+str(candidate)+"/willing").hash(),1000))/1000.0>=chance:
+				willing=false
+				break
+		if willing:
+			choice=candidate
+			found=true
+			break
+	if not found:
+		push_error("No deterministic two-speaker fixture found")
+		quit(1)
+		return
 	while int(G.state(restored)["message_seq"])<choice-1: G.append(restored,discussion_key,{"id":"you","text":"fixture","at":D.minute(restored)})
 	assert(G.send(restored,discussion_key,"Как улучшить аим?"))
 	var job: Dictionary=G.state(restored)["pending_replies"][discussion_key]

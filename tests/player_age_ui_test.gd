@@ -27,8 +27,10 @@ func _run() -> void:
 	assert(Age.caption(fresh,365,"ru")=="16 лет")
 	assert(Age.caption(fresh,366,"ru")=="17 лет")
 	assert(Age.caption(fresh,366,"en")=="17 yrs")
-	assert(Age.caption(fresh,1+roundi(5*Attributes.YEAR_DAYS),"ru")=="21 год")
-	assert(Age.caption(fresh,1+roundi(6*Attributes.YEAR_DAYS),"ru")=="22 года")
+	assert(Age.caption(fresh,1+int((Time.get_unix_time_from_datetime_string("2031-12-01T00:00:00")-Attributes.EPOCH)/86400),"ru")=="21 год")
+	var birthday_22 := 1+int((Time.get_unix_time_from_datetime_string("2032-12-01T00:00:00")-Attributes.EPOCH)/86400)
+	assert(Age.caption(fresh,birthday_22-1,"ru")=="21 год")
+	assert(Age.caption(fresh,birthday_22,"ru")=="22 года")
 	assert(Age.birth_text(fresh,366)=="01.12.2010")
 	assert(fresh==before,"Rendering future ages must not mutate skills, data or age")
 	var alias := fresh.duplicate(true)
@@ -48,6 +50,13 @@ func _run() -> void:
 	game=(load("res://scenes/main.tscn") as PackedScene).instantiate()
 	game.set("preferences_path",path+".cfg")
 	root.add_child(game)
+	var boot_deadline := Time.get_ticks_msec()+120000
+	while not bool(game.get("startup_complete")):
+		if bool(game.get("startup_finished")) or Time.get_ticks_msec()>=boot_deadline:
+			push_error("Career startup failed: "+str(game.get("startup_stage")))
+			quit(1)
+			return
+		await process_frame
 	assert(game.get("startup_complete"))
 	game.call("_set_ui_preferences","ru",1.0,false,false)
 	game.set("clock_running",false)

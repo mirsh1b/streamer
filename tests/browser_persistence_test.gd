@@ -17,6 +17,13 @@ func _fixture(path: String, nickname: String) -> Control:
 	var game := (load("res://scenes/main.tscn") as PackedScene).instantiate() as Control
 	game.set("preferences_path",path+".cfg")
 	root.add_child(game)
+	var boot_deadline := Time.get_ticks_msec()+120000
+	while not bool(game.get("startup_complete")):
+		if bool(game.get("startup_finished")) or Time.get_ticks_msec()>=boot_deadline:
+			push_error("Career startup failed: "+str(game.get("startup_stage")))
+			quit(1)
+			return null
+		await process_frame
 	assert(game.get("startup_complete"))
 	game.call("_set_ui_preferences","ru",1.0,false,false)
 	return game
@@ -38,7 +45,8 @@ func _run() -> void:
 	var folder := "user://browser_persistence_%d" % Time.get_ticks_usec()
 	assert(DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))==OK)
 	var path := folder.path_join("career_1.json")
-	var game := _fixture(path,"BrowserQA")
+	var game := await _fixture(path,"BrowserQA")
+	if not is_instance_valid(game): return
 	await process_frame
 	var browser := game.get("browser_shell") as Control
 	var mem: Dictionary = game.get("browser_state")
@@ -124,7 +132,8 @@ func _run() -> void:
 	assert(Browser.read_memory(bad_path).is_empty())
 	game.queue_free()
 	await process_frame
-	game = _fixture(path,"BrowserQA")
+	game = await _fixture(path,"BrowserQA")
+	if not is_instance_valid(game): return
 	await process_frame
 	browser = game.get("browser_shell") as Control
 	mem = game.get("browser_state")
@@ -146,7 +155,8 @@ func _run() -> void:
 	assert(game.get("active_page")=="INBOX")
 	game.queue_free()
 	await process_frame
-	game = _fixture(folder.path_join("career_2.json"),"OtherSlot")
+	game = await _fixture(folder.path_join("career_2.json"),"OtherSlot")
+	if not is_instance_valid(game): return
 	await process_frame
 	mem = game.get("browser_state")
 	assert(mem["tabs"].has("market"))
