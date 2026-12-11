@@ -37,8 +37,14 @@ static func month_keys(s: Dictionary) -> Array:
 		return []
 	var result: Array = []
 	for key in value:
-		if str(key).length()==7 and value[key] is Dictionary:
-			result.append(str(key))
+		var text_key := str(key)
+		var parts: PackedStringArray = text_key.split("-")
+		if parts.size()!=2 or parts[0].length()!=4 or not parts[0].is_valid_int() or not parts[1].is_valid_int():
+			continue
+		var month := int(parts[1])
+		if month<1 or month>12 or not value[key] is Dictionary:
+			continue
+		result.append(text_key)
 	result.sort()
 	result.reverse()
 	return result

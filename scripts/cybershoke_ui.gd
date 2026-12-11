@@ -1304,7 +1304,7 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 
 	studio_rule(box)
 	var period_caption := "Вся сохранённая история" if period_key=="ALL" else _analysis_month_title(period_key)
-	box.add_child(label(period_caption+" · группы соперников могут пересекаться",11,STUDIO_MUTE,true))
+	box.add_child(label(period_caption+" · ELO и тип соперника фиксируются в момент дуэли",11,STUDIO_MUTE,true))
 	if period_key=="ALL" and legacy_duels>0:
 		box.add_child(label("Включено %s дуэлей из старых сохранений. Их даты не сохранялись, поэтому они доступны только в общем итоге."%DuelStats.format_count(legacy_duels),11,STUDIO_MUTE,true))
 	elif period_key!="ALL" and legacy_duels>0:
