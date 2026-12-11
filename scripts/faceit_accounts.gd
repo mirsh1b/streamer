@@ -614,13 +614,20 @@ static func background_profile(c: Dictionary, p: Dictionary, day: int, by_owner:
 	var id:=str(p["id"])
 	var contract: Dictionary=services.get("npc_active",{}).get(id,{})
 	var helper_lead:=str(services.get("npc_helpers",{}).get(id,""))
-	# Time-resolved searches use the paid shift, not the mere existence of
-	# a contract. Abstract daily background batches keep their current rules.
-	# Outside a shift, the ordinary primary/alternate account remains usable.
+	# Time-resolved searches use the paid shift, not mere contract existence.
+	# Daily batches lack a precise clock but may not work on an explicitly
+	# empty plan. Preserve the legacy fallback only for unplanned contracts.
 	var paid_work:=minute<0
-	if minute>=0 and (not contract.is_empty() or not helper_lead.is_empty()):
-		var work=load("res://scripts/darknet_work_history.gd")
-		paid_work=bool(work.wants_work(c,id,day,minute))
+	if not contract.is_empty() or not helper_lead.is_empty():
+		if minute>=0:
+			var work=load("res://scripts/darknet_work_history.gd")
+			paid_work=bool(work.wants_work(c,id,day,minute))
+		else:
+			var scheduled_contract: Dictionary=contract if not contract.is_empty() else services.get("npc_active",{}).get(helper_lead,{})
+			var shift: Dictionary=scheduled_contract.get("work_shift",{})
+			if int(shift.get("day",0))==day:
+				var planning=load("res://scripts/darknet_shift_plan.gd")
+				paid_work=bool(planning.has_session(shift,day))
 	if not contract.is_empty() and paid_work:
 		var loan := npc_profile(c,str(contract["slot"]))
 		if not loan.is_empty(): return loan
