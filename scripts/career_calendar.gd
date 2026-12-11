@@ -193,10 +193,15 @@ static func add_energy(c: Dictionary, amount: int) -> void:
 	s["energy"] = clampi(int(s["energy"]) + amount, 0, 100)
 
 # Recovery is credited only on completion of an explicit rest or sleep.
-static func complete_rest(c: Dictionary) -> void:
-	add_energy(c, REST_ENERGY)
-	Form.update(c, "REST", int(c.get("day", 1)))
-	state(c)["matches_since_break"] = 0
+static func complete_rest(c: Dictionary, minutes: int = REST_MINUTES) -> void:
+	var duration := clampi(minutes,0,REST_MINUTES)
+	if duration<=0: return
+	# Fractional breaks must not grant a full hour of energy or reset the
+	# consecutive-match limit. Floor integer energy to prevent rounding abuse.
+	add_energy(c, floori(float(REST_ENERGY)*duration/REST_MINUTES))
+	Form.update(c, "REST", int(c.get("day", 1)),1.0,false,24,false,480,duration)
+	if duration>=REST_MINUTES:
+		state(c)["matches_since_break"] = 0
 
 static func sync_sleep_debt(c: Dictionary) -> void:
 	var awake := int(state(c)["awake_minutes"])
