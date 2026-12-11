@@ -31,6 +31,11 @@ func _initialize() -> void:
 			assert(not drill_hashes.has(digest),"Duplicate training artwork")
 			drill_hashes[digest]=true
 	assert(drill_hashes.size()==6)
+	var fallback := VisualKit.texture("custom_category_0")
+	for i in range(300):
+		assert(VisualKit.texture("custom_category_%d"%i)==fallback,"Identical fallback art should share one texture")
+	assert(int(VisualKit._textures.metrics()["entries"])<=Cache.MAX_ENTRIES)
+	assert(int(VisualKit._textures.metrics()["estimated_bytes"])<=Cache.MAX_BYTES)
 	print("PASS: six unique training illustrations and cached career artwork")
 	var site_hashes := {}
 	for site in SiteArt.SHAPES:
