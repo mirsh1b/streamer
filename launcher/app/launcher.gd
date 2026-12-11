@@ -236,7 +236,15 @@ func _start_game(path: String) -> int:
 	if OS.get_name()!="Windows": return -1
 	launch_session=ProjectSettings.globalize_path("user://launch_sessions/"+str(OS.get_process_id())+"-"+str(Time.get_ticks_usec()))
 	native_game_pid=-1
-	var pid := WindowsGameProcess.start(path,ProjectSettings.globalize_path(GAME_LOG),U.standalone(local),DisplayServer.get_name()=="headless",launch_session)
+	# Capture all scene/display inputs on the main thread. Native process
+	# creation may block on Windows security scanning or a slow drive.
+	var task := Callable(WindowsGameProcess,"start").bind(path,ProjectSettings.globalize_path(GAME_LOG),U.standalone(local),DisplayServer.get_name()=="headless",launch_session)
+	launch_worker=Thread.new()
+	var pid := -1
+	if launch_worker.start(task)==OK:
+		while launch_worker.is_alive(): await get_tree().process_frame
+		pid=int(launch_worker.wait_to_finish())
+	launch_worker=null
 	if pid<=0:
 		WindowsGameProcess.cleanup(launch_session)
 		launch_session=""
@@ -1601,7 +1609,12 @@ func _direct_start_verified(path: String) -> bool:
 	# standalone EXE. Never use it to start a separate-PCK build.
 	if OS.get_name()!="Windows" or not U.standalone(local):
 		return false
-	var err := OS.shell_open(path)
+	launch_worker=Thread.new()
+	var err := launch_worker.start(Callable(OS,"shell_open").bind(path))
+	if err==OK:
+		while launch_worker.is_alive(): await get_tree().process_frame
+		err=int(launch_worker.wait_to_finish())
+	launch_worker=null
 	log_download("Прямой запуск EXE: код %d · %s"%[err,path])
 	if err!=OK:
 		return false
@@ -1618,20 +1631,17 @@ func launch_installed(force_direct: bool=false) -> void:
 	launch_serial+=1
 	launch_cancelled=false
 	direct_launch_offered=false
-	if not U.launch_present(local):
-		status.text = "Файлы игры отсутствуют · нажми «Проверить файлы»"
-		details.text = "Обновление не запускается автоматически"
-		log_download("Запуск: отсутствует или неверный размер EXE")
-		return
 	launching=true
 	game_ready=false
 	status.text="Проверка и запуск игры…"
-	details.text="Без скачивания обновлений"
-	log_download("Запуск установленной сборки "+str(local["commit"]))
+	details.text="Проверка целостности · без скачивания обновлений"
 	refresh()
-	# Hash on a worker; on an HDD the full executable can take seconds to read.
+	# Give the pressed/disabled button a rendered frame before disk work.
+	await get_tree().process_frame
+	var manifest := local.duplicate(true)
+	log_download("Запуск установленной сборки "+str(manifest.get("commit","")))
 	launch_worker=Thread.new()
-	var err := launch_worker.start(Callable(U,"verify_launch").bind(local.duplicate(true)))
+	var err := launch_worker.start(Callable(U,"launch_verdict").bind(manifest))
 	if err!=OK:
 		launch_worker=null
 		launching=false
@@ -1641,28 +1651,40 @@ func launch_installed(force_direct: bool=false) -> void:
 		refresh()
 		return
 	while launch_worker.is_alive(): await get_tree().process_frame
-	var good: bool=launch_worker.wait_to_finish()
+	var verdict: String=launch_worker.wait_to_finish()
 	launch_worker=null
-	if not good:
+	if verdict!="ok":
 		launching=false
-		status.text="Файлы повреждены · нажми «Проверить файлы»"
-		details.text="SHA-256 установленной игры не совпадает"
-		log_download("Запуск: проверка SHA-256 не пройдена")
+		if verdict=="missing":
+			status.text="Файлы игры отсутствуют · нажми «Проверить файлы»"
+			details.text="Обновление не запускается автоматически"
+			log_download("Запуск: отсутствует или неверный размер EXE")
+		else:
+			status.text="Файлы повреждены · нажми «Проверить файлы»"
+			details.text="SHA-256 установленной игры не совпадает"
+			log_download("Запуск: проверка SHA-256 не пройдена")
 		refresh()
 		return
+	status.text="Запуск игры…"
+	details.text="Файлы проверены · создание процесса"
 	DirAccess.remove_absolute(GAME_LOG)
-	var path := ProjectSettings.globalize_path(U.directory(local).path_join("NextRound.exe"))
+	var path := ProjectSettings.globalize_path(U.directory(manifest).path_join("NextRound.exe"))
 	if force_direct:
+		var opened := await _direct_start_verified(path)
 		launching=false
-		if not _direct_start_verified(path):
+		if not opened:
 			status.text="Не удалось запустить EXE напрямую"
 			details.text="Открой папку игры или нажми «Логи»"
-			refresh()
+		refresh()
 		return
 	game_pid=await _start_game(path)
+	if game_pid<=0:
+		var opened := await _direct_start_verified(path)
+		launching=false
+		if opened:
+			refresh()
+			return
 	launching=false
-	if game_pid<=0 and _direct_start_verified(path):
-		return
 	launch_started_ms=Time.get_ticks_msec()
 	launch_poll_ms=0
 	if game_pid>0:

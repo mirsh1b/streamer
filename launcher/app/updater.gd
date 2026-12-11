@@ -155,10 +155,15 @@ static func launch_present(m: Dictionary) -> bool:
 	var f := FileAccess.open(directory(m).path_join("NextRound.exe"),FileAccess.READ)
 	return f!=null and f.get_length()==int(m["files"]["NextRound.exe"]["size"])
 
+# Preserve the complete SHA-256 check; report missing bytes separately so
+# the UI can perform even the initial disk access on its launch worker.
+static func launch_verdict(m: Dictionary) -> String:
+	if not launch_present(m): return "missing"
+	var verified := verify(m) if not standalone(m) else FileAccess.get_sha256(directory(m).path_join("NextRound.exe"))==str(m["files"]["NextRound.exe"]["sha256"])
+	return "ok" if verified else "corrupt"
+
 static func verify_launch(m: Dictionary) -> bool:
-	if not launch_present(m): return false
-	if not standalone(m): return verify(m)
-	return FileAccess.get_sha256(directory(m).path_join("NextRound.exe"))==str(m["files"]["NextRound.exe"]["sha256"])
+	return launch_verdict(m)=="ok"
 
 static func verify(m: Dictionary, folder: String = "") -> bool:
 	if not valid(m): return false
