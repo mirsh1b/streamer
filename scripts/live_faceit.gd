@@ -56,7 +56,7 @@ static func _round_group_plan(games: Array,workers: int) -> Array[int]:
 		groups.resize(count)
 		groups.fill(1)
 		return groups
-	var target:=clampi(maxi(ROUND_GROUP_SIZE,workers),ROUND_GROUP_SIZE,CLOCK_ROOM_LIMIT)
+	var target:=clampi(maxi(ROUND_GROUP_SIZE,workers*2),ROUND_GROUP_SIZE,CLOCK_ROOM_LIMIT)
 	var batches:=mini(ceili(float(count)/float(target)),maxi(1,floori(float(count)/float(MIN_PARALLEL_ROOMS))))
 	var base:=floori(float(count)/float(batches))
 	var extra:=count%batches
@@ -69,7 +69,7 @@ static func _round_group_size(games: Array,workers: int) -> int:
 	return 1 if plan.is_empty() else plan[0]
 
 func _play_round_group(engines: Array, workers: int) -> void:
-	if workers>1 and engines.size()>=MIN_PARALLEL_ROOMS:
+	if workers>1 and engines.size()>=MIN_PARALLEL_ROOMS and (dedicated_coordinator or OS.get_thread_caller_id()==OS.get_main_thread_id()):
 		var play := func(i: int):
 			var sim: Simulator = engines[i]
 			if not sim.finished: sim.play_round()
