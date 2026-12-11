@@ -21,9 +21,10 @@ Current: stage 2 — IN PROGRESS (user-approved deferral of outstanding stage 1 
         - Same-pass equivalent-record reconciliation and completed-day fence: full-checkout CI 48741449765 passed on df27751.
         - Hardened receipt proof binds actual archived card and private UID stamp; logical job key ignores presentation/owner fields. Exact candidate helper passed 24 checks x 3 against release 951; production preflight, post-settlement recording and archive pruning wired. Combined full-checkout CI 48747823636 passed on 2af4c3a; historical recovery/atomic persistence remain open.
         - Same-pass NPC boost/duo contract-instance fence and scalar recovery evidence implemented; 15 local data-only checks passed on build 1005. Full production wiring, real service lifecycle and cross-save chronology still require validation.
+        - Runtime checkpoint boundary: block disk/queued snapshots throughout cooperative background settlement and the surrounding world advance; no runtime marker in durable saves. Local 26-check integration test x3 passed against release 988 with candidate guard wrappers; current full-source CI pending. Historical replay and all-calendar interruption handling remain open.
 - [ ] Stages 3–12 (see MASTER_PLAN.md).
 
-Next session: continue 2B.2b transaction chronology and safe persistence; verify the new contract guard in actual background settlement when authorized, then address mid-pass save boundaries and human/LIVE contract chronology. Never replay unproven history. Stage 1 historical user saves/final regression and long-run overhead remain open.
+Next session: verify checkpoint CI, validate the contract-instance fence in actual settlement and continue 2B.2b historical evidence classification and chronology. Never replay unproven history. Stage 1 historical user saves/final regression and long-run overhead remain open.
 
 2B.2b checkpoint increment (3452dd9): move aggregate map/round credit into the synchronous per-match settlement slice before yielding; preserve same-day counters on receipt skips. Static source review only; current-source regression, interrupted-day scheduling/rest effects and disk recovery remain open. Stage remains IN PROGRESS.
 

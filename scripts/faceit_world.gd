@@ -4,6 +4,7 @@ const MatchIdentity = preload("res://scripts/identity_match_session.gd")
 const BackgroundIdentity = preload("res://scripts/identity_background_settlement.gd")
 const BackgroundContract = preload("res://scripts/identity_background_contract.gd")
 const BackgroundReceipt = preload("res://scripts/identity_background_receipt.gd")
+const IdentityCheckpoint = preload("res://scripts/identity_checkpoint.gd")
 const RankedPolicy = preload("res://scripts/ranked_search_policy.gd")
 const WaitTurn = preload("res://scripts/ranked_wait_turn.gd")
 const RankedGrief = preload("res://scripts/ranked_grief.gd")
@@ -1057,6 +1058,9 @@ static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionar
 		advance_world(career, details.keys(), int(career.get("day", 1)) + 1)
 
 static func advance_world(career: Dictionary, excluded: Array = [], target_day: int = -1, tree: SceneTree = null, clock_driven: bool = false) -> void:
+	# Daily life, transfers, ranked settlement and chronicle all belong to
+	# one world-advance checkpoint. A nested pass cannot publish half a day.
+	if not IdentityCheckpoint.begin(career): return
 	ensure_world(career)
 	var s := Life.ensure(career)
 	var today := int(career.get("day", 1)) if target_day < 0 else target_day
@@ -1080,9 +1084,9 @@ static func advance_world(career: Dictionary, excluded: Array = [], target_day: 
 			load("res://scripts/team_life.gd").plan(career,day)
 		if not clock_driven:
 			if tree!=null:
-				await _background_day(career,excluded if day==today else [],day,tree)
+				await _background_day_impl(career,excluded if day==today else [],day,tree)
 			else:
-				_background_day(career,excluded if day==today else [],day)
+				_background_day_impl(career,excluded if day==today else [],day)
 		else:
 			var totals: Dictionary = career.get("background_simulation",{})
 			totals["last_day"] = day
@@ -1096,8 +1100,17 @@ static func advance_world(career: Dictionary, excluded: Array = [], target_day: 
 				await tree.process_frame
 				chronicle_budget=Time.get_ticks_usec()
 		Respect.refresh_ladder(career)
+	IdentityCheckpoint.finish(career)
 
 static func _background_day(career: Dictionary, excluded: Array, day: int, tree: SceneTree = null) -> void:
+	if not IdentityCheckpoint.begin(career): return
+	if tree!=null:
+		await _background_day_impl(career,excluded,day,tree)
+	else:
+		_background_day_impl(career,excluded,day)
+	IdentityCheckpoint.finish(career)
+
+static func _background_day_impl(career: Dictionary, excluded: Array, day: int, tree: SceneTree = null) -> void:
 	if BackgroundIdentity.completed(career,day): return
 	var meta_snapshot := CSMeta.snapshot(day)
 	var rng := RandomNumberGenerator.new()

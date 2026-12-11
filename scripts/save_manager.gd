@@ -5,6 +5,8 @@ const Portraits = preload("res://scripts/player_portraits.gd")
 signal save_finished(path: String, success: bool)
 const RETRY_DELAY_MS := 3000
 const Codec = preload("res://scripts/career_save_codec.gd")
+# Pure runtime guard; no gameplay dependency or disk schema migration.
+const IdentityCheckpoint = preload("res://scripts/identity_checkpoint.gd")
 const SlotArtifacts = preload("res://scripts/save_slot_artifacts.gd")
 var _failed_saves: Dictionary = {}
 
@@ -175,6 +177,7 @@ func _backup_before_migration(path: String, backup_suffix: String) -> bool:
 
 
 func _write(path: String, career: Dictionary) -> bool:
+	if IdentityCheckpoint.blocked(career): return false
 	_finish_autosave(true)
 	_slot_summary_cache.erase(path)
 	var saved := _write_disk(ProjectSettings.globalize_path(path),career)
@@ -185,6 +188,7 @@ func _write(path: String, career: Dictionary) -> bool:
 # Worker receives an owned snapshot and absolute path. No scene-tree access,
 # cache mutations or access to the live career from this function.
 func _write_disk(absolute: String, career: Dictionary) -> bool:
+	if IdentityCheckpoint.blocked(career): return false
 	if DirAccess.make_dir_recursive_absolute(absolute.get_base_dir()) != OK:
 		return false
 	var temp := absolute + ".tmp"
@@ -302,6 +306,7 @@ func _career_snapshot(career: Dictionary) -> Dictionary:
 # Nonblocking periodic save; explicit saves and slot changes still join first.
 # There is at most one writer and a busy writer never queues stale snapshots.
 func queue_autosave(career: Dictionary) -> bool:
+	if IdentityCheckpoint.blocked(career): return false
 	if not _readable(career):
 		return false
 	_finish_autosave(false)
@@ -312,6 +317,7 @@ func queue_autosave(career: Dictionary) -> bool:
 # Social clicks must not wait for disk I/O. Keep only the newest owned
 # snapshot while a write is in flight; slot switches and explicit saves drain it.
 func queue_social_save(career: Dictionary) -> bool:
+	if IdentityCheckpoint.blocked(career): return false
 	if not _readable(career):
 		return false
 	_finish_autosave(false)
@@ -396,6 +402,7 @@ func stage_career(career: Dictionary) -> bool:
 
 
 func save_career(career: Dictionary) -> bool:
+	if IdentityCheckpoint.blocked(career): return false
 	if not _readable(career):
 		return false
 	var saved := _write(save_path, career)
