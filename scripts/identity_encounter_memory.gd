@@ -101,14 +101,17 @@ static func _compare_encounters(c: Dictionary,observer: String,event: String,old
 	# Keep compact observations only for repeatedly encountered teammates.
 	# This preserves familiarity when unrelated games displace the 20 refs.
 	var raw_ledger: Variant=local.get(FAMILIAR_BRANCH,{})
-	var ledger: Dictionary=raw_ledger if raw_ledger is Dictionary and not raw_ledger.is_read_only() else {}
+	if not raw_ledger is Dictionary or raw_ledger.is_read_only(): return
+	var ledger: Dictionary=raw_ledger
 	for uid in targets:
 		var retained: Variant=ledger.get(uid,[])
 		if not retained is Array: continue
 		for row in retained:
 			if not row is Dictionary or not _integer(row.get("day")): continue
 			var date:=int(row["day"])
-			if date>=maxi(1,day-Suspicion.WINDOW) and date<day: targets[uid][date]=row
+			if date>=maxi(1,day-Suspicion.WINDOW) and date<day:
+				var clean:=_compact_sample(row,date)
+				if not clean.is_empty(): targets[uid][date]=clean
 	for prior in old:
 		if int(prior)>=int(event): continue
 		var card:=_dict(_dict(archive.get("maps")).get(prior))
@@ -137,17 +140,13 @@ static func _compare_encounters(c: Dictionary,observer: String,event: String,old
 		# Two distinct encounters are enough to remember a familiar teammate,
 		# but three earlier days are still required for any suspicion.
 		if not samples.is_empty() or ledger.has(uid):
-			var compact: Dictionary={"day":day,"map":current["map"],"role":now.get("role","")}
-			for key in ["rating","rating_model_version","kills","headshots"]:
-				if now.has(key): compact[key]=now[key]
+			var compact:=_compact_sample(now,day)
+			compact["map"]=current["map"]
 			var remembered: Dictionary={}
 			for date in targets[uid]:
 				var sample: Dictionary=targets[uid][date]
-				var clean: Dictionary={"day":int(date),"map":str(sample.get("map","")),"role":str(sample.get("role",""))}
-				for key in ["rating","rating_model_version","kills","headshots"]:
-					var value: Variant=sample.get(key)
-					if (value is int or value is float) and is_finite(float(value)): clean[key]=value
-				remembered[int(date)]=clean
+				var clean:=_compact_sample(sample,int(date))
+				if not clean.is_empty(): remembered[int(date)]=clean
 			remembered[day]=compact
 			var dates:=remembered.keys()
 			dates.sort()
@@ -197,6 +196,7 @@ static func _compare_encounters(c: Dictionary,observer: String,event: String,old
 	subjects.sort_custom(func(a,b):return int(ages[a])<int(ages[b]) if ages[a]!=ages[b] else str(a)<str(b))
 	while subjects.size()>FAMILIAR_SUBJECTS: ledger.erase(subjects.pop_front())
 	if not ledger.is_empty(): local[FAMILIAR_BRANCH]=ledger
+	elif local.has(FAMILIAR_BRANCH): local.erase(FAMILIAR_BRANCH)
 
 # A rare actual reply may be remembered much longer than the ordinary
 # twenty recent maps. Store one compact classified response per day/account,
@@ -256,8 +256,24 @@ static func _remember_replies(c: Dictionary,local: Dictionary,observer: String,e
 	while subjects.size()>REPLY_SUBJECTS: ledger.erase(subjects.pop_front())
 	if not ledger.is_empty(): local[REPLY_BRANCH]=ledger
 
+static func _rating_value(value: Variant) -> bool:
+	return (value is int or value is float) and is_finite(float(value)) and float(value)>=0.0 and float(value)<=5.0
+
+static func _compact_sample(sample: Dictionary,day: int) -> Dictionary:
+	if day<1: return {}
+	var map_name: Variant=sample.get("map","")
+	var role: Variant=sample.get("role","")
+	var row: Dictionary={"day":day,"map":map_name if map_name is String and map_name.length()<=80 else "","role":role if role is String and role.length()<=80 else ""}
+	if _rating_value(sample.get("rating")) and _integer(sample.get("rating_model_version")) and int(sample["rating_model_version"])>0:
+		row["rating"]=float(sample["rating"])
+		row["rating_model_version"]=int(sample["rating_model_version"])
+	if _valid_headshots(sample):
+		row["kills"]=int(sample["kills"])
+		row["headshots"]=int(sample["headshots"])
+	return row if row.has("rating") or row.has("kills") or not str(row["role"]).is_empty() else {}
+
 static func _comparable_rating(sample: Dictionary,now: Dictionary) -> bool:
-	return sample.has("rating") and now.has("rating") and float(sample["rating"])<=5.0 and float(now["rating"])<=5.0 and int(now.get("rating_model_version",0))>0 and sample.get("rating_model_version")==now.get("rating_model_version")
+	return _rating_value(sample.get("rating")) and _rating_value(now.get("rating")) and _integer(sample.get("rating_model_version")) and _integer(now.get("rating_model_version")) and int(now["rating_model_version"])>0 and int(sample["rating_model_version"])==int(now["rating_model_version"])
 
 static func _valid_headshots(row: Dictionary) -> bool:
 	return _integer(row.get("kills")) and _integer(row.get("headshots")) and int(row["kills"])>=8 and int(row["headshots"])>=0 and int(row["headshots"])<=int(row["kills"])
