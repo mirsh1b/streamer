@@ -7,7 +7,7 @@ const MUTED := Color("#a5b5c5")
 func setup(values: Array) -> void:
 	samples=values
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
-	custom_minimum_size=Vector2(0,104)
+	custom_minimum_size=Vector2(0,94)
 	queue_redraw()
 
 func _draw() -> void:
@@ -20,7 +20,7 @@ func _draw() -> void:
 		low=mini(low,int(sample[1]))
 		high=maxi(high,int(sample[1]))
 	var margin := maxi(maxi(1,roundi(float(high-low)*0.12)),roundi(float(high)*0.005))
-	low-=margin
+	low=maxi(0,low-margin)
 	high+=margin
 	var rect := Rect2(62,8,maxf(1.0,size.x-68),maxf(1.0,size.y-30))
 	var font := get_theme_default_font()

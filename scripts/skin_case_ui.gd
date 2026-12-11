@@ -51,8 +51,7 @@ func setup(ui: Control,page: Control) -> void:
 	host=ui
 	page_ui=page
 	name="SkinCasesPanel"
-	add_theme_constant_override("separation",10)
-	add_child(_label(loc("КЕЙСЫ / КОЛЛЕКЦИИ","CASES / COLLECTIONS"),23,ACCENT))
+	add_theme_constant_override("separation",7)
 	add_child(_label(loc("Только игровые доллары. Цена выше среднего выпадения; прибыль не гарантирована.","Career money only. Price exceeds average drop value; no guaranteed profit."),13))
 	picker=OptionButton.new()
 	picker.name="SkinCasePicker"
@@ -72,7 +71,7 @@ func setup(ui: Control,page: Control) -> void:
 	add_child(reels_box)
 	reel=Control.new()
 	reel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	reel.custom_minimum_size=Vector2(0,142)
+	reel.custom_minimum_size=Vector2(0,126)
 	reel.clip_contents=true
 	reel.resized.connect(_center_last)
 	reels_box.add_child(reel)
@@ -107,12 +106,13 @@ func setup(ui: Control,page: Control) -> void:
 	add_child(actions)
 	open_button=Button.new()
 	open_button.name="SkinCaseOpen"
-	open_button.custom_minimum_size=Vector2(220,40)
+	open_button.custom_minimum_size=Vector2(176,36)
+	page_ui._style_market_action(open_button,true,6,7)
 	open_button.pressed.connect(_confirm.bind(1))
 	actions.add_child(open_button)
 	triple_button=Button.new()
 	triple_button.name="SkinCaseOpenTriple"
-	triple_button.custom_minimum_size=Vector2(220,40)
+	triple_button.custom_minimum_size=Vector2(176,36)
 	triple_button.pressed.connect(_confirm.bind(3))
 	actions.add_child(triple_button)
 	move_child(actions,reels_box.get_index())
@@ -165,6 +165,7 @@ func _update() -> void:
 	var price := Cases.price(s,choice)
 	cost_label.text=loc("Цена $%d · Осталось открытий сегодня: %d / %d · NPC открыли: %d","Price $%d · Openings left today: %d / %d · NPC openings: %d")%[price,Cases.remaining(host.career),Cases.MAX_DAILY,int(s.get("case_npc",0))]
 	open_button.text=loc("Открыть ×1 · $%d","Open ×1 · $%d")%price
+	open_button.tooltip_text=open_button.text
 	triple_button.text=loc("Открыть ×3 · $%d","Open ×3 · $%d")%(price*3)
 	var odds: Array=Cases.ODDS[choice]
 	odds_label.text=loc("Обычный %.2f%% · Запрещённый %.2f%% · Засекреченный %.2f%% · Тайный %.2f%% · Особый %.2f%%","Common %.2f%% · Restricted %.2f%% · Classified %.2f%% · Covert %.2f%% · Special %.2f%%")%[float(odds[0])/100.0,float(odds[1])/100.0,float(odds[2])/100.0,float(odds[3])/100.0,float(odds[4])/100.0]
@@ -172,7 +173,11 @@ func _update() -> void:
 	for i in range(case_cards.size()):
 		case_prices[i].text="$%d"%Cases.price(s,i)
 		case_cards[i].disabled=busy
-		case_cards[i].add_theme_stylebox_override("normal",SharedUI.surface(Color("#11151d"),Color(Cases.COLORS[i]) if i==choice else Color("#344051"),8))
+		var tint := Color(Cases.COLORS[i])
+		var skin := SharedUI.surface(Color("#151b24").lerp(tint,0.12 if i==choice else 0.03),tint if i==choice else Color("#344051"),8)
+		skin.border_width_top=3 if i==choice else 1
+		case_cards[i].add_theme_stylebox_override("normal",skin)
+		case_cards[i].add_theme_stylebox_override("hover",SharedUI.surface(Color("#242b38"),tint,8))
 	open_button.disabled=busy or not page_ui._cases_allowed() or Cases.remaining(host.career)<=0 or Market.wallet(host.career)<price or Cases.account_inventory(host.career).size()>=Cases.MAX_ITEMS or price<=0
 	triple_button.disabled=open_button.disabled or Cases.remaining(host.career)<3 or Market.wallet(host.career)<price*3 or Cases.account_inventory(host.career).size()+3>Cases.MAX_ITEMS
 	picker.disabled=busy
@@ -181,13 +186,13 @@ func _update() -> void:
 func _card(id: String,wide: bool = false) -> PanelContainer:
 	var row := Market.item(id)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size=Vector2(140 if wide else 105,128 if wide else 110)
+	panel.custom_minimum_size=Vector2(126 if wide else 106,110 if wide else 96)
 	panel.add_theme_stylebox_override("panel",SharedUI.surface(Color("#222937"),Color(str(row.get("color","#64748b"))),6))
 	var col := VBoxContainer.new()
 	panel.add_child(col)
 	var image := TextureRect.new()
 	image.texture=page_ui._skin_texture(id)
-	image.custom_minimum_size=Vector2(0,70 if wide else 50)
+	image.custom_minimum_size=Vector2(0,58 if wide else 42)
 	image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	image.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	col.add_child(image)
@@ -224,6 +229,7 @@ func _show_last() -> void:
 		lines.append(loc("Выпало: %s · $%d","Received: %s · $%d")%[str(Market.item(id).get("name",id)),value]+(loc(" · Дубликат продан"," · Duplicate sold") if bool(result.get("duplicate",false)) else loc(" · В инвентарь"," · To inventory")))
 	lines.append(loc("Потрачено: $%d · Получено деньгами и предметами: $%d · Разница: %+d $","Spent $%d · Cash and item value $%d · Estimated difference %+d $")%[spent,returned,returned-spent])
 	result_label.text="\n".join(lines)
+	result_label.add_theme_color_override("font_color",ACCENT if returned>=spent else Color("#e5edf6"))
 
 func _confirm(count: int = 1) -> void:
 	if busy or not page_ui._cases_allowed() or count not in [1,3]: return
@@ -287,7 +293,7 @@ func _build_cases() -> void:
 	for i in range(3):
 		var button := Button.new()
 		button.name="SkinCaseCard_%d"%i
-		button.custom_minimum_size=Vector2(180,174)
+		button.custom_minimum_size=Vector2(156,139)
 		button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		button.pressed.connect(_select.bind(i))
 		cards.add_child(button)
@@ -302,7 +308,7 @@ func _build_cases() -> void:
 		col.offset_bottom=-5
 		var picture := TextureRect.new()
 		picture.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		picture.custom_minimum_size.y=114
+		picture.custom_minimum_size.y=84
 		picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 		picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		if art!=null:
@@ -312,11 +318,11 @@ func _build_cases() -> void:
 			atlas.filter_clip=true
 			picture.texture=atlas
 		col.add_child(picture)
-		var title := _label(Cases.LABELS[i],16,Color(Cases.COLORS[i]))
+		var title := _label(Cases.LABELS[i] if host.ui_language=="ru" else Cases.LABELS_EN[i],14,Color(Cases.COLORS[i]))
 		title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		title.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		col.add_child(title)
-		var amount := _label("",14,Color("#e5edf6"))
+		var amount := _label("",16,Color("#e5edf6"))
 		amount.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		amount.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		col.add_child(amount)
@@ -325,7 +331,7 @@ func _build_cases() -> void:
 func _new_lane(case_index: int) -> Dictionary:
 	var lane := Control.new()
 	lane.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	lane.custom_minimum_size=Vector2(0,142)
+	lane.custom_minimum_size=Vector2(0,126)
 	lane.clip_contents=true
 	extra_box.add_child(lane)
 	var bg := ColorRect.new()
