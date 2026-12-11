@@ -3,7 +3,8 @@ const SurfacePolish = preload("res://scripts/ui_surface_polish.gd")
 const EditorialArt = preload("res://scripts/ui_editorial_art.gd")
 
 # Original vector artwork, rendered once per category and size. No gameplay or external assets.
-static var _textures: Dictionary = {}
+const TextureCache=preload("res://scripts/texture_cache.gd")
+static var _textures:=TextureCache.new()
 const TINTS := {
 	"AIM":"#64d9e3", "UTILITY":"#a994f5", "MOVEMENT":"#51d9a5",
 	"GAME SENSE":"#7faaff", "CLUTCH":"#ffb16d", "TEAM PLAY":"#f08db6",
@@ -23,15 +24,17 @@ static func motif(kind: String) -> String:
 	return EditorialArt.motif(kind)
 
 static func texture(kind: String, compact: bool = false) -> Texture2D:
-	var key := kind + ("/compact" if compact else "/wide")
-	if _textures.has(key): return _textures[key]
+	# Unknown page/category names may grow over a long career. Cache by
+	# actual artwork identity, not the caller's arbitrary name.
 	var hex := tint(kind).to_html(false)
+	var key := hex+":"+motif(kind).sha256_text()+("/compact" if compact else "/wide")
+	var cached:=_textures.lookup(key)
+	if cached!=null: return cached
 	var svg := EditorialArt.compact_svg(kind,hex) if compact else EditorialArt.svg(kind,hex)
 	var image := Image.new()
 	if image.load_svg_from_string(svg) != OK: return null
 	var result := ImageTexture.create_from_image(image)
-	_textures[key] = result
-	return result
+	return _textures.store(key,result)
 
 static func banner(parent: Control, kind: String, height: float = 86.0) -> TextureRect:
 	var art := TextureRect.new()
