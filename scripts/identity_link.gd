@@ -142,8 +142,7 @@ static func review_appearance(person: Dictionary,honors: Dictionary,day: int) ->
 
 
 # Public profile posts are distinct from channels, DMs and automatic activity.
-# The NPC ledger keeps recent authored milestones; manual posts are not evicted.
-const WALL_NPC_LIMIT := 32
+# NPC-authored milestones and appearance changes remain in the lifetime chronicle.
 const WALL_POST_GAP := 21
 
 static func _wall_append(owner: Dictionary,entry: Dictionary,npc: bool) -> bool:
@@ -153,7 +152,6 @@ static func _wall_append(owner: Dictionary,entry: Dictionary,npc: bool) -> bool:
 	var serial := maxi(0,int(owner.get("wall_serial",0)))+1
 	entry["serial"]=serial
 	wall.push_front(entry)
-	if npc and wall.size()>WALL_NPC_LIMIT: wall.resize(WALL_NPC_LIMIT)
 	owner["wall_posts"]=wall
 	owner["wall_serial"]=serial
 	return true
@@ -233,7 +231,6 @@ static func _record_appearance(identity: Dictionary,look: Dictionary) -> void:
 	if not rows is Array: return
 	if not rows.is_empty() and rows[0] is Dictionary and rows[0].get("updated")==look["updated"]: return
 	rows.push_front({"updated":look["updated"],"accent":look["accent"],"banner":look["banner"],"motif":look["motif"],"showcase":look["showcase"],"reason":look["reason"]})
-	if rows.size()>12: rows.resize(12)
 	identity["appearance_history"]=rows
 
 static func appearance_history(person: Dictionary,id: String,today: int) -> Array:
