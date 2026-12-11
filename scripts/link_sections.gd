@@ -919,6 +919,92 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 			label(biography,loc(ui,"История до начала карьеры не определяет текущую команду в симуляции.","Background history does not determine the current simulated team."),12,MUTED)
 
 
+# All summaries are read-only views of already recorded mode-specific data.
+static func _mode_metric_grid(body: Control,values: Array,bg: Color) -> void:
+	var grid := GridContainer.new()
+	grid.columns=3
+	grid.add_theme_constant_override("h_separation",5)
+	grid.add_theme_constant_override("v_separation",5)
+	body.add_child(grid)
+	for entry in values:
+		var tile := panel(grid,bg)
+		tile.add_theme_constant_override("separation",1)
+		label(tile,str(entry[0]),11,MUTED)
+		label(tile,str(entry[1]),18,INK)
+
+static func _dm_recent_metrics(ui,body: Control,id: String) -> void:
+	var state: Dictionary=ui.career.get("cybershoke",{})
+	var report := preload("res://scripts/mode_daily_stats.gd").report(state,id,int(ui.career.get("day",1)),30)
+	var days: Dictionary=report.get("days",{})
+	var kills := 0
+	var deaths := 0
+	var hs := 0
+	var minutes := 0
+	var best := 0
+	var weapons := {}
+	for day in days.values():
+		for weapon in day.get("weapons",{}):
+			var row: Array=day["weapons"][weapon]
+			if row.size()<4: continue
+			minutes+=int(row[0])
+			kills+=int(row[1])
+			deaths+=int(row[2])
+			hs+=int(row[3])
+			weapons[weapon]=int(weapons.get(weapon,0))+int(row[0])
+		best=maxi(best,int(day.get("best",{}).get("k",0)))
+	var favorite := "—"
+	var favorite_minutes := 0
+	for weapon in weapons:
+		if int(weapons[weapon])>favorite_minutes:
+			favorite=str(weapon)
+			favorite_minutes=int(weapons[weapon])
+	label(body,loc(ui,"ПОСЛЕДНИЕ 30 ДНЕЙ · %d дн. с данными","LAST 30 DAYS · %d recorded days")%days.size(),11,MUTED)
+	_mode_metric_grid(body,[
+		["K/D","%.2f"%(float(kills)/deaths) if deaths>0 else "—"],
+		["HS%","%.0f%%"%(100.0*hs/kills) if kills>0 else "—"],
+		["K/MIN","%.1f"%(float(kills)/minutes) if minutes>0 else "—"],
+		[loc(ui,"МИН.","MIN"),str(minutes) if minutes>0 else "—"],
+		[loc(ui,"РЕКОРД 15М","BEST 15M"),str(best) if best>0 else "—"],
+		[loc(ui,"ОРУЖИЕ","WEAPON"),favorite]],Color("#153034"))
+
+static func _aim_recent_metrics(ui,body: Control,id: String,recorded: Dictionary) -> void:
+	var source: Variant=recorded.get("history" if id=="you" else "recent",[])
+	var recent: Array=source.slice(0,20) if source is Array else []
+	var count := 0
+	var wins := 0
+	var rounds_for := 0
+	var rounds_against := 0
+	var delta := 0
+	var delta_count := 0
+	var form := HFlowContainer.new()
+	form.add_theme_constant_override("h_separation",3)
+	form.add_theme_constant_override("v_separation",3)
+	for raw in recent:
+		if not raw is Dictionary: continue
+		var duel: Dictionary=raw
+		if not duel.get("won") is bool: continue
+		count+=1
+		var won := bool(duel["won"])
+		wins+=int(won)
+		rounds_for+=int(duel.get("our_score" if id=="you" else "score",0))
+		rounds_against+=int(duel.get("enemy_score" if id=="you" else "against",0))
+		var delta_key := "elo_delta" if id=="you" else "delta"
+		if duel.has(delta_key):
+			delta+=int(duel[delta_key])
+			delta_count+=1
+		var result := label(form,"W" if won else "L",11,Color("#8cdfaf") if won else RED)
+		result.tooltip_text=str(duel.get("name",""))+" · "+str(duel.get("mode",""))
+	label(body,loc(ui,"ПОСЛЕДНИЕ ДУЭЛИ · %d/20","RECENT DUELS · %d/20")%count,11,MUTED)
+	_mode_metric_grid(body,[
+		["WR","%.0f%%"%(100.0*wins/count) if count>0 else "—"],
+		["W / L","%d / %d"%[wins,count-wins] if count>0 else "—"],
+		["Δ ELO","%+d"%delta if count>0 and delta_count==count else "—"],
+		[loc(ui,"РАУНДЫ +","ROUNDS +"),str(rounds_for) if count>0 else "—"],
+		[loc(ui,"РАУНДЫ −","ROUNDS −"),str(rounds_against) if count>0 else "—"],
+		[loc(ui,"СР. СЧЁТ","AVG SCORE"),"%.1f"%(float(rounds_for)/count) if count>0 else "—"]],Color("#2b203c"))
+	if count>0: body.add_child(form)
+	else: form.free()
+
 static func _mode_connections(ui,parent: Control,id: String,p: Dictionary) -> void:
 	var dm := _platform_card(parent,"cybershoke","CYBERSHOKE","DEATHMATCH / TRAINING",CYAN,Color("#102326"))
 	var totals: Dictionary=ui.career.get("cybershoke",{}).get("npc_totals",{}).get(id,{})
@@ -929,6 +1015,7 @@ static func _mode_connections(ui,parent: Control,id: String,p: Dictionary) -> vo
 	label(dm,"K/D  "+("%.2f"%(float(kills)/deaths) if deaths>0 else "—"),24,INK)
 	label(dm,loc(ui,"Убийства / смерти","Kills / deaths")+" · %d / %d"%[kills,deaths],13,MUTED)
 	label(dm,loc(ui,"Тренировки: %d мин.","Training: %d min.")%minutes,13,MUTED)
+	_dm_recent_metrics(ui,dm,id)
 	_platform_action(ui,dm,loc(ui,"Профиль DM ↗","DM profile ↗"),Callable(ui,"_dm_open_platform_profile").bind(id),CYAN)
 	var aim := _platform_card(parent,"aim","AIM HUB","DUELS / 1V1",PURPLE,Color("#20182d"))
 	var aim_state: Dictionary=ui.career.get("aim_hub",{})
@@ -940,6 +1027,8 @@ static func _mode_connections(ui,parent: Control,id: String,p: Dictionary) -> vo
 	var wins := int(recorded.get("wins",0))
 	label(aim,loc(ui,"Победы: %d","Wins: %d")%wins+(" · %.1f%% WR"%(100.0*wins/played) if played>0 else ""),13,MUTED)
 	label(aim,loc(ui,"Кубки: %d","Cups: %d")%int(recorded.get("titles" if id=="you" else "cup_titles",0)),13,MUTED)
+	label(aim,loc(ui,"Макс. ELO: %s","Peak ELO: %s")%(str(maxi(rating,int(recorded.get("peak",0)))) if rating>0 or int(recorded.get("peak",0))>0 else "—"),15,PURPLE)
+	_aim_recent_metrics(ui,aim,id,recorded)
 	_platform_action(ui,aim,loc(ui,"Профиль 1×1 ↗","1v1 profile ↗"),Callable(ui,"_aim_open_platform_profile").bind(id),PURPLE)
 
 # Eight reusable thumbnail controls, loaded only when the gallery opens.
