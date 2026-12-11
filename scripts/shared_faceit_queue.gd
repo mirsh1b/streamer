@@ -90,6 +90,7 @@ static func _leave_owner(s: Dictionary, owner: String, now: int, cooldown: int =
 		s["entries"].erase(owner)
 		s["withdrawn"] = int(s["withdrawn"])+1
 	if cooldown>0:
+		if not s.get("cooldown",{}) is Dictionary: s["cooldown"]={}
 		s["cooldown"][owner] = now+cooldown
 
 static func refresh(c: Dictionary, day: int, minute: int, busy_ids: Array = [], excluded: Array = [], tree: SceneTree = null, profile: Dictionary = {}) -> void:
