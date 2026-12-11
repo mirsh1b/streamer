@@ -61,7 +61,9 @@ func _initialize() -> void:
 			for event in x["events"]:
 				var kind:=str(event.get("type",""))
 				if kind in ["hit","miss"]: nonlethal_contacts+=1
-				if bool(event.get("return_fire",false)): return_fire_events+=1
+				if bool(event.get("return_fire",false)):
+					return_fire_events+=1
+					assert(event.has("weapon"),"Return-fire event must preserve weapon metadata")
 			if str(x["reason"])=="TIME EXPIRED":
 				timer_expiries+=1
 				if int(x["our_kills"])+int(x["enemy_kills"])<6: timeouts_before_six_kills+=1
