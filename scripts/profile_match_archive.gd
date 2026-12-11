@@ -5,6 +5,7 @@ const BackgroundReceipt = preload("res://scripts/identity_background_receipt.gd"
 
 const Snapshot = preload("res://scripts/news_event_snapshot.gd")
 const MAX_UNREFERENCED := 256
+const SETTLED_ELO_FIELDS := ["elo_before","elo_after","elo_delta_actual"]
 
 # One compact scoreboard per real match, shared by all ten history rows.
 # Collect only unreferenced snapshots; no global age cutoff for visible history.
@@ -145,12 +146,18 @@ static func _dialogue_int(value: Variant,low: int,high: int) -> bool:
 static func record_elo(c: Dictionary,match_id: String,entry: Dictionary) -> void:
 	if match_id.is_empty(): return
 	var card: Dictionary=c.get("profile_match_archive",{}).get("maps",{}).get(match_id,{})
-	for row in card.get("scoreboard",[]):
+	var board: Array=card.get("scoreboard",[])
+	for row in board:
 		if str(row["id"])!=str(entry.get("id","")): continue
-		for key in ["elo_before","elo_after","elo_delta_actual"]:
+		for key in SETTLED_ELO_FIELDS:
 			if entry.has(key): row[key]=entry[key]
-		# Shared by human, live and background settlement. The helper waits
-		# until all ten actual Elo updates are present, never a partial board.
+		# A missing Elo field is enough to reject an unfinished settlement.
+		# Avoid repeating the expensive numeric/identity validation during
+		# the first nine callbacks. The final helper still validates every
+		# value, UID, operator and score (including malformed old saves).
+		if bool(c.get("_world_generation_active",false)) or board.size()!=10: return
+		for candidate in board:
+			if not candidate is Dictionary or not candidate.has_all(SETTLED_ELO_FIELDS): return
 		EncounterMemory.remember_settled(c,match_id)
 		return
 
