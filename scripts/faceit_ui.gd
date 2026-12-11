@@ -1652,6 +1652,7 @@ static func _connection_snapshot(ui,id: String,kind: String) -> Dictionary:
 	var hidden:=0
 	var seen: Dictionary={}
 	var my_friends: Dictionary={}
+	var team_ids: Array=World.current_team_friend_ids(ui.career,id)
 	if Accounts.signed_in(ui.career):
 		for friend in Rules.social(ui.career)["friends"]:
 			if not Rules.is_blocked(ui.career,str(friend)): my_friends[str(friend)]=true
@@ -1674,7 +1675,7 @@ static func _connection_snapshot(ui,id: String,kind: String) -> Dictionary:
 			hidden+=1
 			continue
 		seen[target]=true
-		visible.append({"id":target,"name":str(p.get("name","—")),"elo":int(p.get("elo",0)),"since":int(edges.get(raw,0)),"role":str(p.get("preferred_role","")),"known":my_friends.has(target),"following":Accounts.signed_in(ui.career) and Rules.Followers.follows(ui.career,Rules.Followers.key(ui.career,target),Rules.Followers.key(ui.career,"you"))})
+		visible.append({"id":target,"name":str(p.get("name","—")),"elo":int(p.get("elo",0)),"since":int(edges.get(raw,0)),"role":str(p.get("preferred_role","")),"known":my_friends.has(target),"teammate":team_ids.has(target),"following":Accounts.signed_in(ui.career) and Rules.Followers.follows(ui.career,Rules.Followers.key(ui.career,target),Rules.Followers.key(ui.career,"you"))})
 	visible.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
 		if kind=="FOLLOWERS" and int(a["since"])!=int(b["since"]): return int(a["since"])>int(b["since"])
 		return str(a["name"]).nocasecmp_to(str(b["name"]))<0 if str(a["name"]).nocasecmp_to(str(b["name"]))!=0 else str(a["id"])<str(b["id"]))
@@ -1707,7 +1708,11 @@ static func _connection_row(ui,parent: Control,entry: Dictionary,kind: String,cl
 	name_label.autowrap_mode=TextServer.AUTOWRAP_OFF
 	name_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_line.add_child(name_label)
-	if bool(entry.get("known",false)):
+	if bool(entry.get("teammate",false)):
+		var team_mark: Label=ui._label("Состав · Друг" if ui.ui_language=="ru" else "TEAM · FRIEND",11,Color("#83d5b5"),true)
+		team_mark.tooltip_text="Текущий профессиональный состав · автоматически добавлен в друзья FACEIT" if ui.ui_language=="ru" else "Current professional roster · automatic FACEIT friend"
+		name_line.add_child(team_mark)
+	elif bool(entry.get("known",false)):
 		var friend_mark: Label=ui._label("Друг",11,Color("#83d5b5"),true)
 		friend_mark.tooltip_text="Уже в твоём списке друзей"
 		name_line.add_child(friend_mark)
