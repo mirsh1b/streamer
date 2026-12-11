@@ -172,3 +172,18 @@ Stage 8A increment: public LINK projections reject locked/contract accounts (82a
 - [ ] Conversation pacing: exact short acknowledgment/closing detection; ordinary new conversation can wait for a first NPC visit, then separate response delay; active conversations can still answer promptly. Existing explicit competitive action paths and spam moderation remain separate. Deferred positive friendship credit retained only on actual eligible response; jobs check already-answered serials and expire through existing rules. LINK synchronizes first delayed read via authenticated mirrored message, not reply or whole-thread watermark. No tests/simulation/CI; static review only.
 
 - [x] Account-control suspicion requested development pass: merged FACEIT dossier, observed performance/style and communication, rare local rumors; final read-time active-account/stamp/chronology safeguards and canonical evidence deduplication (9fbd522, 4c1c765). Implementation handoff only; revised 35-check communication and 14-check visibility fixtures not executed. Stage 7 runtime/save/visual and long-career verification remains open under the existing final gate; no simulation or CI dispatch. See [STAGE_07.md](STAGE_07.md).
+
+- [ ] 11B LINK LIVE BIO full reference-roster coverage (`134963c`, `5368b26`, `c12910d`): 467 unique canonical IDs across existing public catalogues (240 PRO, 90 COMPETITIVE, 51 VETERAN, 86 STREAMER; legacy streamer overlap removed). All 137 streamers/veterans have individually authored bilingual goals; existing fictional expansion biographies inform their goals. All 330 professional/competitive IDs have explicit persistent role-focus, career-goal and preparation combinations, unique within original category/role; 17 new researched theme overrides plus the previous 15 curated profiles. Future catalog additions fall back to category/role context automatically. Only the identity/status writing changes; no new gameplay attributes, no current real-world scores or outcomes imported. Source comparison confirmed no uncovered catalog IDs or duplicate original-category/role signature allocations. This is not a claim that all 467 have individually verified interview-based personalities. No Godot tests, simulation, or save/load round trip run.
+  New public research themes (fictional aspirations, not quotations):
+  - https://www.hltv.org/news/42439 — apEX, renewing motivation and team records.
+  - https://www.hltv.org/news/44414 — FalleN, helping others through CS.
+  - https://www.hltv.org/news/41253 — EliGE, adapting to team requirements.
+  - https://www.hltv.org/news/36261 — KSCERATO, finding comfortable opportunities and play style.
+  - https://www.hltv.org/news/45612 — kyousuke, consistency and discipline.
+  - https://www.hltv.org/news/45268 — rain, role fit and transition.
+  - https://www.hltv.org/news/42497 — device, personal impact in rounds.
+  - https://blast.tv/article/pimp-interview-blast-spring-groups — Pimp, analyst/player background.
+  - https://www.hltv.org/news/41009 — launders, analysis and LAN community.
+  - https://kwtd.gg/games/cs2?section=youtube — WarOwl, educational fundamentals.
+  - https://t.me/s/wTeamCs?before=3150 — StRoGo, deko, ct0m, documented team/duo tournament participation.
+  - https://taverna.gg/cs2/news/buster-i-evelone-sygrayut-na-rofl-streamers-battle-po-cs2-ot-shadowkek/ — buster, Evelone, Shadowkek, skywhywalker, documented media tournament participation. This supports content themes only, not inferred real personality.
