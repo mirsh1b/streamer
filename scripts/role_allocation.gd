@@ -112,7 +112,7 @@ static func _contract_tier(p: Dictionary) -> String:
 	var club_tag := str(life.get("club", ""))
 	if club_tag.is_empty():
 		return ""
- 	return str(CLUB_TIER_BY_TAG.get(club_tag, ""))
+	return str(CLUB_TIER_BY_TAG.get(club_tag, ""))
 
 static func _is_amateur(p: Dictionary) -> bool:
 	var raw_life: Variant = p.get("career_life", {})
