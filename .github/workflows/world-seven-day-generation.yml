@@ -19,7 +19,7 @@ permissions:
 # the already-running NPC/LIVE regression instead of competing with it.
 concurrency:
   group: world-seven-day-generation-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   seven-day-world:
