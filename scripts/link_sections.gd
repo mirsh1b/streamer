@@ -607,33 +607,109 @@ static func _platform_card(parent: Control,site: String,title: String,subtitle: 
 	body.add_child(rule)
 	return body
 
-static func _faceit_microstats(ui,body: Control,profile: Dictionary,peak: int) -> void:
+# Small graphite tiles belong to the FACEIT card, not the surrounding LINK theme.
+static func _faceit_tile(parent: Control,caption: String,value: String,tint: Color) -> void:
+	var tile := panel(parent,Color("#222222"))
+	var skin := style(Color("#222222"),Color("#3b3b3b"))
+	skin.set_corner_radius_all(6)
+	skin.set_content_margin_all(7)
+	skin.border_width_left=2
+	skin.border_color=Color("#3b3b3b").lerp(tint,0.35)
+	tile.get_parent().add_theme_stylebox_override("panel",skin)
+	tile.add_theme_constant_override("separation",1)
+	label(tile,caption,11,Color("#b0b0b0"))
+	label(tile,value,20,tint)
+
+static func _faceit_delta(value: Variant) -> String:
+	if value==null: return "—"
+	return ("+" if int(value)>0 else "")+str(int(value))
+
+static func _faceit_match_preview(ui,parent: Control,entry: Dictionary) -> void:
+	var has_result := entry.get("won") is bool
+	var won := bool(entry.get("won",false))
+	var score := str(entry.get("score",""))
+	var scores := score.split(":")
+	var draw := scores.size()==2 and scores[0].is_valid_int() and scores[1].is_valid_int() and int(scores[0])==int(scores[1])
+	var tint := Color("#83d5a5") if has_result and won else Color("#ed8585") if has_result and not draw else Color("#b0b0b0")
+	var tile := panel(parent,Color("#1c1c1c"))
+	var skin := style(Color("#1c1c1c"),Color("#343434").lerp(tint,0.35))
+	skin.set_corner_radius_all(6)
+	skin.set_content_margin_all(7)
+	skin.border_width_left=3
+	tile.get_parent().add_theme_stylebox_override("panel",skin)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation",6)
+	tile.add_child(top)
+	var map_name := str(entry.get("map",""))
+	if not map_name.is_empty():
+		top.add_child(Art.view(Art.map_art(map_name),Vector2(45,28)))
+	var name := label(top,map_name.capitalize() if not map_name.is_empty() else "—",14,INK)
+	name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	name.autowrap_mode=TextServer.AUTOWRAP_OFF
+	name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	var outcome := "D" if draw else ("W" if won else "L") if has_result else "—"
+	label(top,outcome+"  "+(score if not score.is_empty() else "—"),14,tint)
+	var delta: Variant=preload("res://scripts/faceit_recent_stats.gd").last_match_delta(entry)
+	var delta_tint := Color("#83d5a5") if delta!=null and int(delta)>0 else Color("#ed8585") if delta!=null and int(delta)<0 else Color("#b0b0b0")
+	label(top,_faceit_delta(delta),15,delta_tint)
+	var recent := preload("res://scripts/faceit_recent_stats.gd").stats({"history":[entry]})
+	var details := HFlowContainer.new()
+	details.add_theme_constant_override("h_separation",12)
+	tile.add_child(details)
+	label(details,"K/D  %d/%d"%[int(recent["kills"]),int(recent["deaths"])] if int(recent["count"])>0 else "K/D  —",12,INK)
+	label(details,"ADR  %.0f"%float(recent["adr"]) if float(recent["adr"])>=0 else "ADR  —",12,INK)
+	label(details,"RTG  %.2f"%float(recent["rating"]) if float(recent["rating"])>=0 else "RTG  —",12,INK)
+	if int(entry.get("day",0))>0 and not bool(entry.get("generated_history",false)):
+		label(details,preload("res://scripts/career_calendar.gd").date_text(int(entry["day"])),11,Color("#a9a9a9"))
+
+static func _faceit_microstats(ui,body: Control,profile: Dictionary,peak: int,baseline: int=0) -> void:
 	var accent := Color("#ff864b")
-	var peak_row := HBoxContainer.new()
-	body.add_child(peak_row)
-	var peak_caption := label(peak_row,loc(ui,"Макс. ELO","Peak ELO"),12,MUTED)
-	peak_caption.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	label(peak_row,str(peak) if peak>=100 else "—",17,accent)
-	var recent := preload("res://scripts/faceit_recent_stats.gd").stats(profile)
+	var recent_stats = preload("res://scripts/faceit_recent_stats.gd")
+	var day := int(ui.career.get("day",1))
+	var period := Rules.season_period(day)
+	var season_max: int=recent_stats.season_peak(profile,period,(period-1)*Rules.SEASON_DAYS+1,day,baseline)
+	var recent: Dictionary=recent_stats.stats(profile)
 	var count := int(recent.get("count",0))
-	label(body,loc(ui,"ПОСЛЕДНИЕ МАТЧИ · %d/20","RECENT MATCHES · %d/20")%count,11,MUTED)
+	var history: Array=profile.get("history",[]) if profile.get("history",[]) is Array else []
+	var latest: Array=[]
+	for i in range(history.size()-1,-1,-1):
+		var raw: Variant=history[i]
+		if not raw is Dictionary or str(raw.get("map","")).is_empty(): continue
+		latest.append(raw)
+		if latest.size()==2: break
+	var delta_sum := 0
+	var known := 0
+	for entry in latest:
+		var delta: Variant=recent_stats.last_match_delta(entry)
+		if delta==null: continue
+		known+=1
+		delta_sum+=int(delta)
 	var metrics := GridContainer.new()
-	metrics.columns=3
+	metrics.columns=2
 	metrics.add_theme_constant_override("h_separation",5)
 	metrics.add_theme_constant_override("v_separation",5)
 	body.add_child(metrics)
-	var values := [
-		["K/D","%.2f"%float(recent["kd"]) if bool(recent["kd_available"]) else "—"],
-		["WR","%.0f%%"%float(recent["winrate"]) if count>0 else "—"],
-		["ADR","%.0f"%float(recent["adr"]) if float(recent["adr"])>=0 else "—"],
-		["K / GAME","%.1f"%float(recent["avg_kills"]) if count>0 else "—"],
-		["K/R","%.2f"%float(recent["kr"]) if bool(recent["kr_available"]) else "—"],
-		["RATING","%.2f"%float(recent["rating"]) if float(recent["rating"])>=0 else "—"]]
-	for entry in values:
-		var tile := panel(metrics,Color("#2b211c"))
-		tile.add_theme_constant_override("separation",1)
-		label(tile,str(entry[0]),11,MUTED)
-		label(tile,str(entry[1]),18,INK)
+	_faceit_tile(metrics,loc(ui,"ПИК СЕЗОНА · ЗАПИСАННЫЙ","SEASON PEAK · RECORDED"),str(season_max) if season_max>=100 else "—",accent)
+	_faceit_tile(metrics,loc(ui,"МАКС. ELO ЗА КАРЬЕРУ","ALL-TIME PEAK"),str(peak) if peak>=100 else "—",INK)
+	_faceit_tile(metrics,loc(ui,"ELO · ПОСЛЕДНИЕ %d","ELO · LAST %d")%latest.size(),_faceit_delta(delta_sum) if known>0 and known==latest.size() else "—",Color("#83d5a5") if known>0 and known==latest.size() and delta_sum>0 else Color("#ed8585") if known>0 and known==latest.size() and delta_sum<0 else INK)
+	_faceit_tile(metrics,loc(ui,"ПОБЕДЫ · %d МАТЧ.","WIN RATE · %d MATCHES")%count,"%.0f%%"%float(recent["winrate"]) if count>0 else "—",Color("#83d5a5") if count>0 and float(recent["winrate"])>=50.0 else INK)
+	label(body,loc(ui,"ПОСЛЕДНИЕ МАТЧИ · %d/20","RECENT MATCHES · %d/20")%count,11,Color("#b0b0b0"))
+	var values := HFlowContainer.new()
+	values.add_theme_constant_override("h_separation",12)
+	body.add_child(values)
+	for entry in [["K/D","%.2f"%float(recent["kd"]) if bool(recent["kd_available"]) else "—"],["ADR","%.0f"%float(recent["adr"]) if float(recent["adr"])>=0 else "—"],["RTG","%.2f"%float(recent["rating"]) if float(recent["rating"])>=0 else "—"],["K/R","%.2f"%float(recent["kr"]) if bool(recent["kr_available"]) else "—"]]:
+		label(values,str(entry[0])+" "+str(entry[1]),13,INK)
+	var form := HFlowContainer.new()
+	form.add_theme_constant_override("h_separation",4)
+	body.add_child(form)
+	for entry in history.slice(maxi(0,history.size()-5)):
+		if not entry is Dictionary or not entry.get("won") is bool: continue
+		chip(form,"W" if bool(entry["won"]) else "L",Color("#83d5a5") if bool(entry["won"]) else Color("#ed8585"))
+	label(body,loc(ui,"ПОСЛЕДНИЕ 2 МАТЧА","LAST 2 MATCHES"),12,accent)
+	if latest.is_empty():
+		label(body,loc(ui,"История матчей пока недоступна","No match history available yet"),13,MUTED)
+	else:
+		for entry in latest: _faceit_match_preview(ui,body,entry)
 
 static func _platform_action(ui,body: Control,title: String,callback: Callable,accent: Color) -> void:
 	var space := Control.new()
@@ -681,7 +757,11 @@ static func _identity_account(ui,parent: Control,slot: String,account: Dictionar
 	if connected:
 		var account_history: Variant=Accounts.value(c,slot,"history",[])
 		var account_peak: Variant=Accounts.value(c,slot,"peak_elo",0)
-		_faceit_microstats(ui,card,{"history":account_history},maxi(int(account_peak) if account_peak is int or account_peak is float else 0,int(elo) if elo is int or elo is float else 0))
+		var season: Dictionary=Accounts.value(c,slot,"faceit_season",{})
+		var archive: Variant=Accounts.value(c,slot,"match_archive",[])
+		var live_history: Variant=Accounts.value(c,slot,"faceit_history",[])
+		if account_history is Array and account_history.is_empty() and live_history is Array: account_history=live_history
+		_faceit_microstats(ui,card,{"history":account_history,"match_archive":archive,"elo":elo if elo!=null else 0},maxi(int(account_peak) if account_peak is int or account_peak is float else 0,int(elo) if elo is int or elo is float else 0),int(season.get("own_start",0)) if int(season.get("number",0))==Rules.season_number(c) else 0)
 	var status:=HFlowContainer.new()
 	status.add_theme_constant_override("h_separation",5)
 	card.add_child(status)
@@ -803,7 +883,12 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	var cards: BoxContainer=HBoxContainer.new() if ui.page_scroll.size.x>=1040 else VBoxContainer.new()
 	cards.add_theme_constant_override("separation",10)
 	parent.add_child(cards)
-	var face := _platform_card(cards,"faceit","FACEIT","COMPETITIVE / 5V5",Color("#ff864b"),Color("#211916"))
+	var face := _platform_card(cards,"faceit","FACEIT","COMPETITIVE / 5V5",Color("#ff864b"),Color("#181818"))
+	face.get_parent().size_flags_stretch_ratio=1.5
+	var other_modes := VBoxContainer.new()
+	other_modes.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	other_modes.add_theme_constant_override("separation",10)
+	cards.add_child(other_modes)
 	if LinkConnections.npc_connected(p):
 		var face_rating: Variant=p.get("elo",null)
 		var rating_row := HBoxContainer.new()
@@ -815,11 +900,13 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 		var peak := int(p.get("peak_elo",0))
 		if peak<100 and not p.has("faceit_account_payload"):
 			peak=int(p.get("career_life",{}).get("peak_elo",0))
-		_faceit_microstats(ui,face,p,maxi(peak,int(p.get("elo",0))))
+		var season: Dictionary=ui.career.get("faceit_season",{})
+		var baseline := int(season.get("npc_start",{}).get(id,0)) if int(season.get("number",0))==Rules.season_number(ui.career) else 0
+		_faceit_microstats(ui,face,p,maxi(peak,int(p.get("elo",0))),baseline)
 		_platform_action(ui,face,loc(ui,"Открыть FACEIT ↗","Open FACEIT ↗"),Callable(ui,"_faceit_open_platform_profile").bind(id),Color("#ff864b"))
 	else:
 		label(face,loc(ui,"FACEIT не привязан","FACEIT not linked"),14,MUTED)
-	_mode_connections(ui,cards,id,p)
+	_mode_connections(ui,other_modes,id,p)
 	var bio_data: Dictionary=load("res://scripts/player_bio.gd").describe(p,str(ui.ui_language))
 	var bio_text := str(bio_data.get("text","")).strip_edges()
 	if not bio_text.is_empty() and str(bio_data.get("kind",""))!="PRIVATE":
