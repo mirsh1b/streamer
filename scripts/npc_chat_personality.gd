@@ -59,8 +59,8 @@ static func _has(text: String, words: Array) -> bool:
 static func topic(raw: String) -> String:
 	return Situations.classify(raw)
 
-static func _pair(ru: String,en: String) -> Dictionary:
-	return {"ru":ru,"en":en}
+static func _pair(ru: String,_legacy_en: String="") -> Dictionary:
+	return {"ru":ru,"en":ru}
 
 static func _pick(options: Array, seed: int) -> String:
 	return str(options[posmod(seed,options.size())])
@@ -70,14 +70,14 @@ static func _pick(options: Array, seed: int) -> String:
 static func friend_reply_text(id: String,result: String,serial: int) -> Dictionary:
 	var seed := (id+str(serial)+result).hash()
 	if result=="FRIEND REQUEST SENT":
-		return _pair(_pick(["вижу заявку, отвечу когда смогу","заявка пришла, потом посмотрю","ок, запрос получил, решение позже"],seed),_pick(["Got your request, I'll answer when I can.","Request received; I'll check later.","Okay, I'll decide later."],seed))
+		return _pair(_pick(["вижу заявку, отвечу когда смогу","заявка пришла, потом посмотрю","ок, запрос получил, решение позже"],seed))
 	match result:
-		"ALREADY FRIENDS": return _pair("мы уже в друзьях)","We are already friends.")
-		"REQUEST ALREADY OPEN": return _pair("заявка уже есть, подожди решения","The request is already open; wait for a decision.")
-		"REQUEST COOLDOWN": return _pair("давай не повторять заявку так скоро","Let's not repeat the request so soon.")
-		"DAILY REQUEST LIMIT": return _pair("у тебя лимит заявок, попробуй в другой день","You have reached the request limit; try another day.")
-		"FRIEND LIST FULL": return _pair("список друзей заполнен","The friend list is full.")
-		_: return _pair("сейчас добавить в друзья не получится","Can't add a friend right now.")
+		"ALREADY FRIENDS": return _pair("мы уже в друзьях)")
+		"REQUEST ALREADY OPEN": return _pair("заявка уже есть, подожди решения")
+		"REQUEST COOLDOWN": return _pair("давай не повторять заявку так скоро")
+		"DAILY REQUEST LIMIT": return _pair("у тебя лимит заявок, попробуй в другой день")
+		"FRIEND LIST FULL": return _pair("список друзей заполнен")
+		_: return _pair("сейчас добавить в друзья не получится")
 
 static func party_reply_text(id: String,result: String,status: String,detail: String,serial: int) -> Dictionary:
 	var tone := str(traits(id)["style"])
@@ -88,33 +88,31 @@ static func party_reply_text(id: String,result: String,status: String,detail: St
 	var voice: Array = Situations.TONES.get(tone,Situations.TONES["CALM"])
 	if result=="PARTY INVITATION ACCEPTED":
 		var ru := ["го, залетел в пати","ок, я в лобби, собирай остальных","давай одну, уже в пати","я зашёл, решаем по ролям","го, готов, я в твоём лобби"]
-		var en := ["I'm in your party, let's go.","Joined your lobby, get the others.","One game, I'm in.","Joined. Let's sort out roles.","Ready, I'm in your lobby."]
 		if original_name(id)=="m0nesy":
-			return _pair(_pick(["го бро, я уже в пати)","давай одну, залетел)","окей брат, я в лобби"],seed),_pick(en,seed))
-		return _pair(_pick(ru,seed),_pick(en,seed))
+			return _pair(_pick(["го бро, я уже в пати)","давай одну, залетел)","окей брат, я в лобби"],seed))
+		return _pair(_pick(ru,seed))
 	if result=="ALREADY IN PARTY":
-		return _pair("я уже в твоей пати","I'm already in your party.")
+		return _pair("я уже в твоей пати")
 	if result=="PARTY INVITE COOLDOWN":
-		return _pair("я уже ответил, не спамь инвайтами","I've already answered. Don't spam invites.")
+		return _pair("я уже ответил, не спамь инвайтами")
 	if result=="PARTY ELO GAP TOO LARGE":
-		return _pair("не получится, слишком большая разница в эло","Can't queue, our Elo gap is too large.")
+		return _pair("не получится, слишком большая разница в эло")
 	if result=="PARTY FULL":
-		return _pair("у тебя уже фулл пати, места нет","Your party is full.")
+		return _pair("у тебя уже фулл пати, места нет")
 	if result=="DUPLICATE PLAYER":
-		return _pair("этот игрок уже в лобби, второй аккаунт нельзя","That player is already in the lobby; no duplicate accounts.")
+		return _pair("этот игрок уже в лобби, второй аккаунт нельзя")
 	if result=="RELATIONSHIP STRAINED":
-		return _pair("не хочу пока играть вместе, сначала нормально пообщаемся","I'd rather not play together yet. Let's sort things out first.")
+		return _pair("не хочу пока играть вместе, сначала нормально пообщаемся")
 	if result=="PARTY INVITATION DECLINED":
 		var ru := ["не, пока соло","сегодня без пати, сорян","не хочу сейчас вместе катать","пока не готов, может потом","нет, на этот раз пропущу"]
-		var en := ["Solo for now.","No party today, sorry.","Not up for playing together now.","Not ready, maybe later.","I'll pass this time."]
-		return _pair(str(voice[0])+" "+_pick(ru,seed),str(voice[1])+" "+_pick(en,seed))
+		return _pair(str(voice[0])+" "+_pick(ru,seed))
 	if result in Situations.CONTEXTS:
 		var context: Array = Situations.CONTEXTS[result]
 		var suffix := " ("+detail+")" if not detail.is_empty() else ""
 		if original_name(id)=="deko":
-			return _pair(_pick(["да бля, занят щас, ","ёпта, не до каток, ","не могу щас, "],seed)+str(context[0])+suffix,"Not now, "+str(context[1])+suffix)
-		return _pair(str(voice[0])+" "+str(context[0])+suffix+". Сейчас не могу в пати.",str(voice[1])+" "+str(context[1])+suffix+". Can't join now.")
-	return _pair("сейчас не получится собрать пати","Can't form a party right now.")
+			return _pair(_pick(["да бля, занят щас, ","ёпта, не до каток, ","не могу щас, "],seed)+str(context[0])+suffix)
+		return _pair(str(voice[0])+" "+str(context[0])+suffix+". Сейчас не могу в пати.")
+	return _pair("сейчас не получится собрать пати")
 
 static func reply(id: String, raw: String, status: String, detail: String, bond: Dictionary, authority: float, friend: bool, repeat_count: int, serial: int) -> Dictionary:
 	var traits_row := traits(id)
@@ -128,10 +126,10 @@ static func reply(id: String, raw: String, status: String, detail: String, bond:
 	var terse := tone in ["RESERVED","COMPETITIVE","IMPULSIVE"] or warmth<30.0
 	var hard := tone=="IMPULSIVE" and (warmth<48.0 or repeat_count>=2)
 	if repeat_count>=3:
-		if hard: return _pair("да хватит спамить, ёпта. потом","Stop spamming. Later.")
-		return _pair("Я увидел. Не закидывай сообщениями, отвечу позже.","I saw it. Please stop flooding my chat.")
+		if hard: return _pair("да хватит спамить, ёпта. потом")
+		return _pair("Я увидел. Не закидывай сообщениями, отвечу позже.")
 	if key=="INSULT":
-		return _pair("нормально общайся, потом поговорим" if terse else "Давай без оскорблений. Так разговор не получится.","Talk normally first." if terse else "No insults, please. We can talk later.")
+		return _pair("нормально общайся, потом поговорим" if terse else "Давай без оскорблений. Так разговор не получится.")
 	# EvilArthas is deliberately laconic. Never promise an invitation, a win,
 	# or an online action that the real social/account system has not performed.
 	if name=="evilarthas" and status=="ONLINE":
@@ -142,15 +140,15 @@ static func reply(id: String, raw: String, status: String, detail: String, bond:
 	if name=="deko" and hard and status not in ["ONLINE","PARTY"] and key=="PLAY":
 		var context: Array = Situations.CONTEXTS.get(status,Situations.CONTEXTS["OFFLINE"])
 		var reason := str(context[0])+(" ("+detail+")" if not detail.is_empty() else "")
-		return _pair(_pick(["да бля, занят щас, "+reason,"ёпта, не до каток, "+reason,"да отстань пока, "+reason],seed),"Not now, "+str(context[1])+((" ("+detail+")") if not detail.is_empty() else ""))
+		return _pair(_pick(["да бля, занят щас, "+reason,"ёпта, не до каток, "+reason,"да отстань пока, "+reason],seed))
 	if key=="HELLO" and status=="ONLINE" and warmth>=30.0:
-		if name=="m0nesy": return _pair("привет бро) всё норм, ты как?","Hey bro, all good, you?")
-		if name=="donk": return _pair("ку, норм, ты как?","Hey, all good, you?")
-		if name=="deko": return _pair("ку, чё хотел","Hey, what's up?")
-		if name=="zywoo": return _pair("Привет! Всё хорошо, спасибо.","Hey! I'm good, thanks.")
+		if name=="m0nesy": return _pair("привет бро) всё норм, ты как?")
+		if name=="donk": return _pair("ку, норм, ты как?")
+		if name=="deko": return _pair("ку, чё хотел")
+		if name=="zywoo": return _pair("Привет! Всё хорошо, спасибо.")
 	# Personal aspirations only; do not claim a match, invitation or action.
 	if key=="GOALS" and status=="ONLINE" and warmth>=30.0:
 		var goal := media_goal(id)
 		if goal.size()==2:
-			return _pair("Моя цель: "+str(goal[0]).to_lower().substr(0,1)+str(goal[0]).substr(1)+".","My goal: "+str(goal[1])+".")
+			return _pair("Моя цель: "+str(goal[0]).to_lower().substr(0,1)+str(goal[0]).substr(1)+".")
 	return Situations.compose(key,status,detail,tone,seed,warmth,friend)
