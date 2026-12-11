@@ -859,11 +859,10 @@ static func dashboard(ui) -> void:
 	# One preparation workspace and one search button. On wide screens
 	# the queue console stays next to the roster, not below the fold.
 	var wide: bool=ui.get_viewport_rect().size.x>=1370.0
-	var action_card: VBoxContainer=null
-	if not wide:
-		action_card=panel(ui,main)
-		action_card.name="FaceitCompactQueueAction"
-		MatchmakingDesign.surface(action_card,true)
+	# Keep the sole matchmaking action outside the scrolling workspace.
+	var action_card:=panel(ui,ui.fixed_page_bar)
+	action_card.name="FaceitQueueAction"
+	MatchmakingDesign.surface(action_card,true)
 	var setup: BoxContainer=HBoxContainer.new() if wide else VBoxContainer.new()
 	setup.name="FaceitMatchSetup"
 	setup.add_theme_constant_override("separation",10)
@@ -875,10 +874,6 @@ static func dashboard(ui) -> void:
 	MatchmakingDesign.surface(party)
 	ui._build_faceit_party(party)
 	ui._build_map_cards(maps_col)
-	if wide:
-		action_card=panel(ui,queue_col)
-		action_card.name="FaceitQueueAction"
-		MatchmakingDesign.surface(action_card,true)
 	line(ui,action_card,words(ui,"MATCH SEARCH","ПОИСК МАТЧА"),12,ORANGE,true)
 	ui.queue_console=MatchmakingDesign.search_console(ui,action_card)
 	var queue:=panel(ui,queue_col,words(ui,"MATCH READINESS","ГОТОВНОСТЬ К МАТЧУ"))
@@ -891,7 +886,7 @@ static func dashboard(ui) -> void:
 	status.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	status.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	search_button.reparent(action_card,false)
-	search_button.custom_minimum_size=Vector2(0,58 if wide else 48)
+	search_button.custom_minimum_size=Vector2(0,48)
 	search_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var market:=panel(ui,queue_col,words(ui,"LIVE QUEUE","ОЧЕРЕДЬ LIVE"))
 	market.name="FaceitQueueMarket"
