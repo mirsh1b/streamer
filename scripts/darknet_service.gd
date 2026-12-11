@@ -989,6 +989,8 @@ static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int
 	if client=="you":
 		return_meta=Accounts.state(c)["own"][a["slot"]].duplicate(true)
 		return_meta.erase("data")
+		return_meta.erase("link_private_uid")
+		return_meta.erase("link_public_uid")
 	Trade._take(c,client,a,day)
 	Trade._give(c,executor,a)
 	var loan := Trade.find(c,executor,uid)
