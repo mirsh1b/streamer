@@ -98,6 +98,9 @@ def dispatch(workflow):
     # explicit manual both/local choices retain their existing behavior.
     if workflow == GAME:
         args.extend(["-f", "export_runner=cloud", "-f", "automatic_request=true"])
+    elif workflow == LAUNCHER:
+        # Recovery needs one hosted candidate, not the manual both-runner fan-out.
+        args.extend(["-f", "export_runner=cloud"])
     gh(*args)
     note(f"Requested {workflow} on main.")
 
@@ -160,12 +163,27 @@ def launcher():
         retry(last)
 
 
+def published_game(latest):
+    """A tag alone does not establish a downloadable stable release."""
+    tag = latest.get("tag_name", "")
+    if not tag.startswith("nr-game-") or latest.get("draft") or latest.get("prerelease"):
+        return ""
+    sha = tag.removeprefix("nr-game-")
+    if len(sha) != 40 or any(c not in "0123456789abcdef" for c in sha):
+        return ""
+    uploaded = {a["name"] for a in latest.get("assets", [])
+                if a.get("state") == "uploaded" and a.get("size", 0) > 0}
+    if not {"NextRound.exe", "NextRound.pck", "manifest.json"} <= uploaded:
+        note(f"Game: {tag} has missing or incomplete release assets; publication is not healthy.")
+        return ""
+    return sha
+
+
 def stable():
     rows = [r for r in runs(GAME) if trusted(r)]
     good = [r for r in runs(GAME, "success") if trusted(r) and r.get("conclusion") == "success" and ancestor(r["head_sha"])]
     latest = release("releases/latest")
-    tag = latest.get("tag_name", "")
-    published = tag.removeprefix("nr-game-") if tag.startswith("nr-game-") else ""
+    published = published_game(latest)
     if not good:
         note("Game: no successful Windows-tested candidate in recent runs.")
     else:

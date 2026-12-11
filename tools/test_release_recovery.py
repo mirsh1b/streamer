@@ -6,6 +6,11 @@ from test_game_recovery_policy import GameRecoveryPolicy
 SHA = "a"*40
 REPO = "example/game"
 
+def game_release():
+    return {"tag_name": "nr-game-" + SHA, "assets": [
+        {"name": name, "state": "uploaded", "size": 100}
+        for name in ("NextRound.exe", "NextRound.pck", "manifest.json")]}
+
 def run(number=1, status="completed", conclusion="failure", attempt=1, event="push"):
     return {"id":number,"run_number":number,"status":status,"conclusion":conclusion,
             "run_attempt":attempt,"head_sha":SHA,"head_branch":"main",
@@ -32,6 +37,22 @@ class Recovery(unittest.TestCase):
         with patch.object(r, "gh") as gh:
             r.dispatch(r.GAME)
             gh.assert_called_once_with("workflow", "run", r.GAME, "--ref", "main", "--repo", REPO, "-f", "export_runner=cloud", "-f", "automatic_request=true")
+
+    def test_launcher_recovery_dispatch_uses_only_cloud_lane(self):
+        with patch.object(r, "gh") as gh:
+            r.dispatch(r.LAUNCHER)
+            gh.assert_called_once_with("workflow", "run", r.LAUNCHER, "--ref", "main", "--repo", REPO, "-f", "export_runner=cloud")
+
+    def test_incomplete_game_release_not_current(self):
+        release = game_release()
+        self.assertEqual(r.published_game(release), SHA)
+        release["assets"][1]["state"] = "new"
+        self.assertEqual(r.published_game(release), "")
+        release["assets"][1]["state"] = "uploaded"
+        release["assets"][1]["size"] = 0
+        self.assertEqual(r.published_game(release), "")
+        release["assets"].pop()
+        self.assertEqual(r.published_game(release), "")
 
     def test_failed_retry_once(self):
         with patch.object(r,"api",return_value=run()), patch.object(r,"gh") as gh:
@@ -85,12 +106,12 @@ class Recovery(unittest.TestCase):
     def test_launcher_only_commit_does_not_rebuild_game(self):
         def git_output(args, **kwargs):
             return "b"*40+"\n"+SHA+"\n" if "rev-list" in args else "b"*40+"\n"
-        with patch.object(r,"runs",return_value=[run(conclusion="success")]), patch.object(r,"release",return_value={"tag_name":"nr-game-"+SHA}), patch.object(r,"ancestor",return_value=True), patch.object(r,"same_game",return_value=True), patch.object(r.subprocess,"check_output",side_effect=git_output), patch.object(r,"dispatch") as dispatch:
+        with patch.object(r,"runs",return_value=[run(conclusion="success")]), patch.object(r,"release",return_value=game_release()), patch.object(r,"ancestor",return_value=True), patch.object(r,"same_game",return_value=True), patch.object(r.subprocess,"check_output",side_effect=git_output), patch.object(r,"dispatch") as dispatch:
             r.stable()
             dispatch.assert_not_called()
 
     def test_stable_already_current(self):
-        with patch.object(r,"runs",return_value=[run(conclusion="success")]), patch.object(r,"release",return_value={"tag_name":"nr-game-"+SHA}), patch.object(r,"ancestor",return_value=True), patch.object(r.subprocess,"check_output",return_value=SHA+"\n"), patch.object(r,"dispatch") as dispatch:
+        with patch.object(r,"runs",return_value=[run(conclusion="success")]), patch.object(r,"release",return_value=game_release()), patch.object(r,"ancestor",return_value=True), patch.object(r.subprocess,"check_output",return_value=SHA+"\n"), patch.object(r,"dispatch") as dispatch:
             r.stable()
             dispatch.assert_not_called()
 
