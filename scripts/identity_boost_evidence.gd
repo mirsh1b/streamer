@@ -29,17 +29,27 @@ static func history(profile: Dictionary) -> Array:
 			rows.append_array(source.slice(maxi(0,source.size()-MAX_HISTORY)))
 	return rows
 
-static func observations(c: Dictionary, observer: String, uid: String, history_rows: Array, day: int) -> Array:
+# Negative-only prefilter: an account absent from the frozen stamps cannot
+# appear in an authenticated view. Positive hits still go through the full
+# observer, board, date, and teammate checks.
+static func _has_stamped_account(stamps: Dictionary,event: String,uid: String) -> bool:
+	for stamp in _dict(stamps.get(event)).values():
+		if stamp is Dictionary and stamp.get("account_uid")==uid: return true
+	return false
+
+static func observations(c: Dictionary, observer: String, uid: String, history_rows: Array, day: int, decoded: Dictionary={}) -> Array:
 	if uid.is_empty() or observer.is_empty() or day<1: return []
 	var cards: Array=[]
 	var seen := {}
+	var stamps:=_dict(_dict(c.get("profile_match_archive")).get("identity_by_match"))
 	# Caller histories may overlap. No archive-wide search.
 	for raw in history_rows.slice(maxi(0,history_rows.size()-MAX_HISTORY*3)):
 		if not raw is Dictionary: continue
 		var event: Variant=raw.get("profile_match_id")
 		if not event is String or seen.has(event): continue
 		seen[event]=true
-		var view:=Encounters.read_match(c,observer,event,day)
+		if not _has_stamped_account(stamps,event,uid): continue
+		var view: Dictionary=decoded[event] if decoded.has(event) else Encounters.read_match(c,observer,event,day)
 		if view.is_empty() or day-int(view["day"])>Suspicion.WINDOW or not view["accounts"].has(uid): continue
 		var target: Dictionary=view["accounts"][uid]
 		# Historical fallback must obey the same observer boundary as live evidence.
@@ -93,8 +103,12 @@ static func _match_id(event: Variant) -> String:
 static func _merged(c: Dictionary, observer: String, uid: String, history_rows: Array, day: int) -> Dictionary:
 	var captured: Dictionary={}
 	var history: Array=history_rows.duplicate()
+	# Only reuse views within this one dossier, for this observer and day.
+	var decoded: Dictionary={}
 	for id in Memory.references(c,observer):
-		if Encounters.read_match(c,observer,str(id),day).is_empty(): continue
+		var view:=Encounters.read_match(c,observer,str(id),day)
+		decoded[id]=view
+		if view.is_empty(): continue
 		captured[id]=true
 		history.append({"profile_match_id":id})
 	var combined: Array=[]
@@ -109,7 +123,7 @@ static func _merged(c: Dictionary, observer: String, uid: String, history_rows: 
 		combined.append(row)
 	# Actual event-time observations take precedence over a later reconstruction.
 	# Recompute only legacy encounters that were not captured by the new writer.
-	for row in observations(c,observer,uid,history,day):
+	for row in observations(c,observer,uid,history,day,decoded):
 		var id:=_match_id(row["event"])
 		if id.is_empty() or captured.has(id): continue
 		row["event"]="ranked:"+id
