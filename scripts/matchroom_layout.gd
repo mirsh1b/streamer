@@ -340,9 +340,13 @@ static func map_panel(ui,parent: Control,map_name: String,votes: Dictionary={}) 
 	var heading := horizontal(parent,8)
 	var name := label(heading,loc(ui,"КАРТА МАТЧА","MATCH MAP"),11,ORANGE)
 	name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	var veto_info := panel(parent,Color("#111d2d"))
-	veto_info.name="MatchroomMapVetoDetails"
-	veto_info.hide()
+	var veto_frame := PanelContainer.new()
+	veto_frame.name="MatchroomMapVetoDetails"
+	veto_frame.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	veto_frame.add_theme_stylebox_override("panel",SurfacePolish.card(UI.surface(Color("#111d2d"),EDGE,7),ORANGE,false))
+	parent.add_child(veto_frame)
+	veto_frame.hide()
+	var veto_info := column(veto_frame)
 	if votes.is_empty():
 		label(veto_info,loc(ui,"Голоса за карту не сохранены","No map votes were recorded"),11,MUTED)
 	else:
@@ -351,7 +355,7 @@ static func map_panel(ui,parent: Control,map_name: String,votes: Dictionary={}) 
 			var map_vote := label(vote_row,str(key),12,WHITE)
 			map_vote.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			label(vote_row,str(votes[key]),12,ORANGE)
-	var veto := action(heading,loc(ui,"ⓘ ВЕТО","ⓘ VETO"),func(): veto_info.visible=not veto_info.visible)
+	var veto := action(heading,loc(ui,"ⓘ ВЕТО","ⓘ VETO"),func(): veto_frame.visible=not veto_frame.visible)
 	veto.custom_minimum_size.x=86
 	veto.disabled=votes.is_empty()
 	veto.tooltip_text=loc(ui,"Нет сохранённых голосов","No recorded votes") if votes.is_empty() else loc(ui,"Показать историю голосования за карту","Show map veto history")
