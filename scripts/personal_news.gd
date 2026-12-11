@@ -1,5 +1,6 @@
 extends RefCounted
 const Art = preload("res://scripts/visual_assets.gd")
+const TeamBackdrops = preload("res://scripts/team_backdrops.gd")
 const MailUI = preload("res://scripts/player_mail_ui.gd")
 const UI = preload("res://scripts/interface_ui.gd")
 const Event = preload("res://scripts/news_event_snapshot.gd")
@@ -736,10 +737,8 @@ static func _open_audience(ui) -> void:
 # Attachment previews use recorded final scores only, never inferred teams,
 # current ratings or new matches. Reuse resolved evidence for the action.
 static func _attachment_team(ui,parent: Control,tag: String,won: bool) -> void:
-	var col := VBoxContainer.new()
-	col.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var col := TeamBackdrops.surface(parent,tag,4)
 	col.add_theme_constant_override("separation",2)
-	parent.add_child(col)
 	var logo := Art.view(Art.logo(tag),Vector2(36,36))
 	logo.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
 	col.add_child(logo)

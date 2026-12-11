@@ -127,7 +127,46 @@ class BannerArt extends Control:
 		draw_rect(Rect2(Vector2.ZERO,Vector2(w,3)),Color(tint,0.74))
 		draw_rect(Rect2(Vector2(0,h-2),Vector2(minf(w*0.22,100.0),2)),Color(tint,0.65))
 
-static func banner(parent: Control,tag: String,padding: int=12) -> VBoxContainer:
+# Small surfaces retain the existing hierarchy and spacing. Keep semantic
+# rating/win/role colors independent from the team's decorative color.
+static func surface(parent: Control,tag: String,padding: int=3) -> VBoxContainer:
+	var panel := PanelContainer.new()
+	panel.name="TeamBrandSurface"
+	panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var brand := preset(tag)
+	var tint: Color=brand["accent"]
+	var shade: Color=brand["shade"]
+	var style := StyleBoxFlat.new()
+	style.bg_color=Color("#151f2b").lerp(shade,0.28)
+	style.border_color=tint.darkened(0.58)
+	style.set_border_width_all(1)
+	style.border_width_top=2
+	style.set_corner_radius_all(5)
+	for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]:
+		style.set_content_margin(side,padding)
+	panel.add_theme_stylebox_override("panel",style)
+	parent.add_child(panel)
+	var content := VBoxContainer.new()
+	content.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation",3)
+	panel.add_child(content)
+	return content
+
+# Preserve button padding, focus and disabled styles. Only recolor the
+# normal/hover/pressed backgrounds; existing callbacks are untouched.
+static func button(control: Button,tag: String) -> void:
+	var brand := preset(tag)
+	var tint: Color=brand["accent"]
+	var shade: Color=brand["shade"]
+	for state in ["normal","hover","pressed"]:
+		var original := control.get_theme_stylebox(state)
+		if not original is StyleBoxFlat: continue
+		var style := original.duplicate() as StyleBoxFlat
+		style.bg_color=Color("#172432").lerp(shade,0.35 if state=="normal" else 0.60)
+		style.border_color=tint.darkened(0.52 if state=="normal" else 0.25)
+		control.add_theme_stylebox_override(state,style)
+
+static func banner(parent: Control,tag: String,padding: int=12,watermark: bool=true) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.name="TeamBackdrop"
 	panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -143,7 +182,7 @@ static func banner(parent: Control,tag: String,padding: int=12) -> VBoxContainer
 	var art := BannerArt.new()
 	art.name="ClubBrandArt"
 	art.brand=preset(tag)
-	art.emblem=Art.logo(tag)
+	if watermark: art.emblem=Art.logo(tag)
 	art.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	panel.add_child(art)
 	var margin := MarginContainer.new()

@@ -93,11 +93,11 @@ static func set_tab(ui,index: int) -> void:
 	ui._show_page("CLUBS")
 	if is_instance_valid(ui.page_scroll): ui.page_scroll.set_deferred("scroll_vertical",0)
 
-static func roster_tile(ui,parent: Control,p: Dictionary,accent: Color,compact: bool) -> void:
+static func roster_tile(ui,parent: Control,p: Dictionary,tag: String,compact: bool) -> void:
 	var role_key:=str(p.get("role",p.get("preferred_role","")))
 	var role: String=ui._t(role_key)
 	var role_tint:=Roles.ink(role_key)
-	var tile:=card(parent,role_tint,Color("#162332"),6)
+	var tile:=TeamBackdrops.surface(parent,tag,6)
 	tile.name="ClubStarterCard"
 	tile.add_theme_constant_override("separation",4)
 	tile.custom_minimum_size.x=108
@@ -269,7 +269,7 @@ static func build(ui) -> void:
 		tab_nav.add_child(button)
 	match active:
 		0:
-			var roster:=card(ui.page_container,accent,Color("#13212f"),8)
+			var roster:=TeamBackdrops.banner(ui.page_container,tag,8,false)
 			var heading:=D.row(roster,D.width(ui)>=740.0,6)
 			var roster_title:=caption(heading,loc(ui,"СТАРТОВАЯ ПЯТЁРКА","STARTING FIVE"),17 if compact else 21,INK,true)
 			roster_title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -283,7 +283,7 @@ static func build(ui) -> void:
 				grid.add_theme_constant_override("v_separation",5)
 				grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 				roster.add_child(grid)
-				for p in starters: roster_tile(ui,grid,p,accent,compact or D.width(ui)<1040.0)
+				for p in starters: roster_tile(ui,grid,p,tag,compact or D.width(ui)<1040.0)
 			overview_life(ui,ui.page_container,tag,signed,compact)
 		1:
 			var card := D.accent_card(ui,ui.page_container,loc(ui,"Контракты и состав","Contracts and roster"),"",accent)
@@ -325,10 +325,12 @@ static func build(ui) -> void:
 			var pages := maxi(1,ceili(float(rankings.size())/page_size))
 			var current := clampi(int(ui.get_meta("club_ranking_page",0)),0,pages-1)
 			for club in rankings.slice(current*page_size,(current+1)*page_size):
-				var row := D.row(card,true,8)
+				var brand := TeamBackdrops.surface(card,str(club["tag"]),4)
+				var row := D.row(brand,true,8)
 				row.add_child(Art.view(Art.logo(str(club["tag"])),Vector2(34,34)))
 				var b: Button = ui._button("#%d  %s · %s"%[club["rank"],club["name"],club["tier"]],Callable(ui,"_open_club_page").bind(str(club["tag"])),false)
 				b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+				TeamBackdrops.button(b,str(club["tag"]))
 				row.add_child(b)
 				line(ui,row,str(club["points"]),D.CYAN)
 			var nav := D.row(card,true)

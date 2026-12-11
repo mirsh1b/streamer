@@ -2,6 +2,7 @@ extends RefCounted
 # Historical tournament results. Uses the same club emblems and palette as
 # the competition centre. Never runs a match or reads live standings.
 const Art = preload("res://scripts/visual_assets.gd")
+const TeamBackdrops = preload("res://scripts/team_backdrops.gd")
 const Design = preload("res://scripts/cyber_design.gd")
 const INK := Color("#eef4fa")
 const MUTED := Color("#a5b6c8")
@@ -85,7 +86,8 @@ static func column(parent: Control, ratio: float=1.0) -> VBoxContainer:
 	return body
 
 static func team(parent: Control, tag: String, ink: Color, logo_size: int=26) -> HBoxContainer:
-	var line := horizontal(parent,7)
+	var target: Control=TeamBackdrops.surface(parent,tag,2) if not tag.is_empty() and tag!="—" else parent
+	var line := horizontal(target,7)
 	if not tag.is_empty() and tag!="—":
 		line.add_child(Art.view(Art.logo(tag),Vector2(logo_size,logo_size)))
 	var name_label := text(line,tag if not tag.is_empty() else "—",17,ink)
@@ -246,7 +248,7 @@ static func build(parent: Control, data: Dictionary, series: Array, day: int, ru
 	var down := text(final_col,"↓",20,GOLD)
 	down.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	var champion := str(data.get("champion",""))
-	var winner := surface(final_col,GOLD,Color("#302c25"),16)
+	var winner := TeamBackdrops.banner(final_col,champion,16) if not champion.is_empty() else surface(final_col,GOLD,Color("#302c25"),16)
 	winner.name="CupChampion"
 	var crown := text(winner,words(ru,"★  ЧЕМПИОН ТУРНИРА","★  TOURNAMENT CHAMPION"),15,GOLD)
 	crown.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER

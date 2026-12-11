@@ -3,6 +3,7 @@ const Memories = preload("res://scripts/career_memories.gd")
 
 const Design = preload("res://scripts/cyber_design.gd")
 const Art = preload("res://scripts/visual_assets.gd")
+const TeamBackdrops = preload("res://scripts/team_backdrops.gd")
 const Awards = preload("res://scripts/annual_awards.gd")
 const AwardsUI = preload("res://scripts/awards_ui.gd")
 const Pro = preload("res://scripts/pro_career.gd")
@@ -205,7 +206,8 @@ static func scouting(ui,parent: Control,tier: String,report: Dictionary) -> void
 
 static func contract(ui, parent: Control, deal: Dictionary, s: Dictionary, day: int) -> void:
 	var team := Pro.team(str(deal["tag"]),ui.career)
-	var line := Design.row(parent,true,6)
+	var brand := TeamBackdrops.banner(parent,str(deal["tag"]),8)
+	var line := Design.row(brand,true,6)
 	line.add_child(Art.view(Art.logo(str(deal["tag"])),Vector2(42,42)))
 	var info := Design.column(line)
 	var name_label: Label = ui._label(str(team.get("name",deal["tag"])),16,Design.WHITE,true)
@@ -243,7 +245,7 @@ static func _value(ui,parent: Control,title: String,value: String,tint: Color = 
 
 static func offer(ui, parent: Control, offer_data: Dictionary, s: Dictionary) -> void:
 	var tag := str(offer_data["tag"])
-	var card := Design.accent_card(ui,parent,"","",Design.PINK)
+	var card := TeamBackdrops.banner(parent,tag,8)
 	var row := Design.row(card,true,6)
 	row.add_child(Art.view(Art.logo(tag),Vector2(34,34)))
 	var info := Design.column(row)

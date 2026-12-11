@@ -344,13 +344,14 @@ static func _groups(ui,body: VBoxContainer,opts: Dictionary,maps: Array,key: Str
 	var offset := int(opts["page"])*PAGE_SIZE
 	for i in range(offset,mini(groups.size(),offset+PAGE_SIZE)):
 		var p: Dictionary = groups[i]
-		var row := _line(ui,box,i%2==0)
+		var row := _line(ui,TeamBackdrops.surface(box,str(p["name"]),3) if key=="team" else box,i%2==0)
 		if key=="team":
 			row.add_child(Art.view(Art.logo(str(p["name"])),Vector2(28,28)))
 		var link := _action(ui,str(p["name"]),_group.bind(ui,body,opts,key,str(p["name"])))
 		link.name = "HLTVGroup_"+key+"_"+str(i)
 		link.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		link.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		if key=="team": TeamBackdrops.button(link,str(p["name"]))
 		row.add_child(link)
 		_cell(ui,row,"%d %s" % [p["maps"],loc(ui,"maps","карт")],90)
 		if key=="team":
@@ -359,14 +360,16 @@ static func _groups(ui,body: VBoxContainer,opts: Dictionary,maps: Array,key: Str
 	_pager(ui,body,opts,groups.size())
 
 static func team_cell(ui, parent: Control, tag: String, right: bool, won: bool) -> void:
+	var brand := TeamBackdrops.surface(parent,tag,2)
 	var group := HBoxContainer.new()
 	group.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	group.add_theme_constant_override("separation",6)
-	parent.add_child(group)
+	brand.add_child(group)
 	var logo := Art.view(Art.logo(tag),Vector2(28,28))
 	var team_name: Label = ui._label(tag,14,WHITE if won else MUTED,true)
 	team_name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	team_name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	team_name.tooltip_text=tag
 	team_name.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT if right else HORIZONTAL_ALIGNMENT_LEFT
 	team_name.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	if not right: group.add_child(logo)
@@ -479,8 +482,8 @@ static func _club_overview(ui,body: VBoxContainer,opts: Dictionary,box: VBoxCont
 		var roster := Visuals.flow(box)
 		for member in report["roster"]:
 			var id := str(member["id"])
-			var card := panel(ui,roster)
-			var frame := card.get_parent().get_parent() as Control
+			var card := TeamBackdrops.surface(roster,tag,8)
+			var frame := card.get_parent() as Control
 			frame.custom_minimum_size.x=142
 			var portrait := Art.view(Art.avatar(id),Vector2(58,58))
 			portrait.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
@@ -501,6 +504,7 @@ static func _club_overview(ui,body: VBoxContainer,opts: Dictionary,box: VBoxCont
 			var opponent := str(entry["opponent"])
 			var won := bool(entry["won"])
 			var link := _action(ui,"%s %d:%d\n%s · %s"%[opponent,entry["score_for"],entry["score_against"],str(entry["map"]).capitalize(),loc(ui,"WIN","ПОБЕДА") if won else loc(ui,"LOSS","ПОРАЖЕНИЕ")],_match.bind(ui,body,opts,int(entry["id"])))
+			TeamBackdrops.button(link,opponent)
 			link.icon=Art.logo(opponent)
 			link.expand_icon=true
 			link.add_theme_constant_override("icon_max_width",28)
@@ -590,6 +594,7 @@ static func _player_view(ui,body: VBoxContainer,opts: Dictionary,maps: Array) ->
 	if membership.get("status","")=="ACTIVE":
 		var club := str(membership["team"])
 		var team_link := _action(ui,club+" · "+str(membership["role"])+" ↗",_group.bind(ui,body,opts,"team",club),true)
+		TeamBackdrops.button(team_link,club)
 		team_link.icon=Art.logo(club)
 		team_link.expand_icon=true
 		team_link.add_theme_constant_override("icon_max_width",28)
@@ -613,6 +618,7 @@ static func _player_view(ui,body: VBoxContainer,opts: Dictionary,maps: Array) ->
 	details.add_child(teams)
 	for tag in p["teams"]:
 		var team_link := _action(ui,str(tag),_group.bind(ui,body,opts,"team",str(tag)))
+		TeamBackdrops.button(team_link,str(tag))
 		team_link.icon = Art.logo(str(tag))
 		team_link.expand_icon = true
 		team_link.add_theme_constant_override("icon_max_width",20)
@@ -714,11 +720,13 @@ static func _match_view(ui,body: VBoxContainer,opts: Dictionary,maps: Array) -> 
 		box.add_child(ui._label("%s · %s · %s" % [m["map"],m["tier"],Calendar.date_text(int(m["day"]))],13,MUTED,false))
 		for side in [0,1]:
 			var tag := str(m["a"] if side==0 else m["b"])
+			var team_brand := TeamBackdrops.banner(box,tag,5,false)
 			var team := _action(ui,tag,_group.bind(ui,body,opts,"team",tag))
+			TeamBackdrops.button(team,tag)
 			team.icon = Art.logo(tag)
 			team.expand_icon = true
 			team.add_theme_constant_override("icon_max_width",24)
-			box.add_child(team)
+			team_brand.add_child(team)
 			var heading := _line(ui,box)
 			var n: Label = ui._label(loc(ui,"PLAYER","ИГРОК"),12,BLUE,true)
 			n.custom_minimum_size.x = 120

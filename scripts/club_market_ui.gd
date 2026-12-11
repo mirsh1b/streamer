@@ -160,6 +160,7 @@ static func _directory(ui,parent: Control,tags: Array,clubs: Dictionary,tag: Str
 			picker.set_item_metadata(picker.item_count-1,id)
 			list.add_item(title,icon)
 			list.set_item_metadata(list.item_count-1,id)
+			list.set_item_custom_bg_color(list.item_count-1,Color("#172432").lerp(TeamBackdrops.accent(id),0.09))
 			if id==tag: selected_index=picker.item_count-1
 		picker.disabled=picker.item_count==0
 		picker.select(selected_index)
@@ -315,7 +316,7 @@ static func _roster(ui,parent: Control,b: Dictionary,tag: String) -> void:
 		if person.is_empty() and id!="you": continue
 		var role:=str(deal.get("role",""))
 		var starting:=starters.has(id)
-		var tile:=_surface(rows,Roles.ink(role),7)
+		var tile:=TeamBackdrops.surface(rows,tag,7)
 		var line:=Design.row(tile,Design.width(ui)>=1200.0,8)
 		var player:=Design.row(line,true,6)
 		player.size_flags_stretch_ratio=1.2
