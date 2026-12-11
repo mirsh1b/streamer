@@ -1290,7 +1290,7 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 	var duel_value := server_strong("%s"%DuelStats.format_count(duel_count),30,WHITE)
 	duel_value.name="DMMatchupDuelCount"
 	duels_tile.add_child(duel_value)
-	duels_tile.add_child(label("%d побед · %d поражений"%[int(all[0]),int(all[1])],11,STUDIO_MUTE,true))
+	duels_tile.add_child(label("K %d · D %d"%[int(all[0]),int(all[1])],11,STUDIO_MUTE,true))
 
 	var kd_tile := studio_panel(summary,Color("#102a2b"),Color("#28665e"),10)
 	kd_tile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
