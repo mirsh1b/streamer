@@ -300,49 +300,132 @@ static func _roster(ui,parent: Control,b: Dictionary,tag: String) -> void:
 	var human: Dictionary=contract_state["contract"]
 	var signed:=str(human.get("tag",""))==tag
 	var starters: Dictionary={}
-	for person in Market.lineup(c,tag,signed and int(contract_state["bench_since"])==0): starters[person["id"]]=true
-	var card:=_surface(parent,BLUE)
-	var roster_heading:=_text(card,"СОСТАВ И КОНТРАКТЫ",16,INK,true)
-	_text(card,"Общая зарплата в день: %s"%_money(Market.wage_bill(c,tag)),13,GOLD,true)
-	var deals: Array=b["roster"].duplicate()
+	for person in Market.lineup(c,tag,signed and int(contract_state["bench_since"])==0):
+		starters[person["id"]]=true
+	var deals: Array=b["roster"].duplicate(true)
 	if signed:
-		var player_deal:=human.duplicate()
+		var player_deal:=human.duplicate(true)
 		player_deal["id"]="you"
 		player_deal["role"]=str(c.get("preferred_role","ENTRY"))
 		deals.append(player_deal)
-	deals.sort_custom(func(a: Dictionary,b: Dictionary): return int(starters.has(a["id"]))>int(starters.has(b["id"])))
-	roster_heading.text="СОСТАВ И КОНТРАКТЫ · %d ИГРОКОВ"%deals.size()
-	var rows:=Layout.bounded_list(card,300,"MarketRosterList")
-	# Let the roster use the real remaining viewport height instead of a fixed 300 px pane.
-	# This keeps all signed players visible on common desktop resolutions and only paginates when needed.
-	var roster_pager:=rows.get_parent() as PagedList
-	if is_instance_valid(ui.page_scroll) and roster_pager!=null:
-		roster_pager.fit_to_viewport(ui.page_scroll,18.0)
+	var valid_deals: Array=[]
+	var overall_total:=0.0
+	var overall_count:=0
+	var starter_count:=0
 	for deal in deals:
-		var id:=str(deal["id"])
+		var id:=str(deal.get("id",""))
 		var person:=World.profile(c,id)
 		if person.is_empty() and id!="you": continue
-		var role:=str(deal.get("role",""))
-		var starting:=starters.has(id)
-		var tile:=TeamBackdrops.surface(rows,tag,7)
-		var line:=Design.row(tile,Design.width(ui)>=900.0,8)
-		var player:=Design.row(line,true,8)
-		player.custom_minimum_size.x=clampf(Design.width(ui)*0.27,250.0,390.0)
-		player.size_flags_stretch_ratio=1.2
-		player.add_child(Art.view(Art.account_avatar(c,id),Vector2(52,52)))
-		var info:=Design.column(player)
-		info.add_theme_constant_override("separation",2)
-		var nick: Button=ui._nickname_button(id,str(person.get("name",c.get("player_name",""))),18,INK)
-		info.add_child(nick)
-		_text(info,Roles.title(role,ui.ui_language=="ru")+"  ·  "+"ОСНОВА" if starting else Roles.title(role,ui.ui_language=="ru")+"  ·  "+"ЗАПАС",12,Roles.ink(role),true)
-		AgeUI.chip(info,person,int(c.get("day",1)),ui.ui_language,BLUE,11)
-		var stats:=Design.row(line,Design.width(ui)>=620.0,6)
-		stats.size_flags_stretch_ratio=1.7
-		var overall:=Attributes.overall(Attributes.ensure(person.duplicate(true)))
-		_metric(stats,"ОВЕРАЛЛ","%.0f"%overall,GREEN if overall>=75.0 else GOLD if overall>=55.0 else RED,18)
-		_metric(stats,"В НЕДЕЛЮ",_money(int(deal.get("daily",0))*7),GOLD,18)
-		_metric(stats,"ФОРМА","%.2f"%float(deal["form"]) if deal.has("form") else "—",BLUE,18)
-		_metric(stats,"КОНТРАКТ","День %d"%int(deal["end"]) if deal.has("end") else "—",INK,18)
+		valid_deals.append(deal)
+		overall_total+=Attributes.overall(Attributes.ensure(person.duplicate(true)))
+		overall_count+=1
+		if starters.has(id): starter_count+=1
+	var payroll:=Market.wage_bill(c,tag)
+	var card:=_surface(parent,BLUE,11)
+	card.name="MarketRosterPanel"
+	var heading:=Design.row(card,Design.width(ui)>=900.0,8)
+	_text(heading,"СОСТАВ И КОНТРАКТЫ",19,INK,true)
+	var weekly:=_money(payroll*7)
+	_text(heading,"ФОТ / НЕДЕЛЮ  "+weekly,14,GOLD,true)
+	var summary:=Design.row(card,Design.width(ui)>=850.0,7)
+	_metric(summary,"ИГРОКОВ",str(valid_deals.size()),BLUE,22)
+	_metric(summary,"СРЕДНИЙ OVR","%.1f"% (overall_total/maxi(1,overall_count)),GREEN,22)
+	_metric(summary,"ОСНОВА","%d / %d"%[starter_count,valid_deals.size()],GOLD,22)
+	_metric(summary,"ФОТ / ДЕНЬ",_money(payroll),GOLD,22)
+	var controls:=Design.row(card,Design.width(ui)>=850.0,6)
+	var search:=LineEdit.new()
+	search.name="MarketRosterSearch"
+	search.placeholder_text="Найти игрока или роль…"
+	search.custom_minimum_size.y=36
+	search.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	search.text=str(ui.get_meta("market_roster_search",""))
+	controls.add_child(search)
+	var status:=OptionButton.new()
+	status.name="MarketRosterStatusFilter"
+	status.custom_minimum_size=Vector2(145,36)
+	for title in ["Весь состав","Основа","Запас"]: status.add_item(title)
+	status.select(clampi(int(ui.get_meta("market_roster_status",0)),0,2))
+	controls.add_child(status)
+	var sort:=OptionButton.new()
+	sort.name="MarketRosterSort"
+	sort.custom_minimum_size=Vector2(165,36)
+	for title in ["Сильнейшие OVR","Зарплата ↓","Контракт истекает","По имени"]: sort.add_item(title)
+	sort.select(clampi(int(ui.get_meta("market_roster_sort",0)),0,3))
+	controls.add_child(sort)
+	_text(card,"Зарплата распределена по силе игроков; общий фонд клуба не меняется.",12,MUTED,false,true)
+	var rows:=Layout.bounded_list(card,520,"MarketRosterList")
+	var roster_pager:=rows.get_parent() as PagedList
+	if is_instance_valid(ui.page_scroll) and roster_pager!=null:
+		roster_pager.fit_to_viewport(ui.page_scroll,16.0)
+	var render:=func():
+		for child in rows.get_children():
+			rows.remove_child(child)
+			child.queue_free()
+		var visible: Array=[]
+		var needle:=search.text.strip_edges().to_lower()
+		for deal in valid_deals:
+			var id:=str(deal.get("id",""))
+			var person:=World.profile(c,id)
+			var starting:=starters.has(id)
+			var role:=str(deal.get("role",""))
+			var name:=str(person.get("name",c.get("player_name","")))
+			if status.selected==1 and not starting: continue
+			if status.selected==2 and starting: continue
+			if not needle.is_empty() and not (name+" "+role+" "+Roles.title(role,ui.ui_language=="ru")).to_lower().contains(needle): continue
+			visible.append(deal)
+		match sort.selected:
+			1:
+				visible.sort_custom(func(a: Dictionary,other: Dictionary) -> bool: return int(a.get("daily",0))>int(other.get("daily",0)))
+			2:
+				visible.sort_custom(func(a: Dictionary,other: Dictionary) -> bool: return int(a.get("end",999999))<int(other.get("end",999999)))
+			3:
+				visible.sort_custom(func(a: Dictionary,other: Dictionary) -> bool: return str(World.profile(c,str(a.get("id",""))).get("name","")).to_lower()<str(World.profile(c,str(other.get("id",""))).get("name","")).to_lower())
+			_:
+				visible.sort_custom(func(a: Dictionary,other: Dictionary) -> bool:
+					var pa:=World.profile(c,str(a.get("id","")))
+					var pb:=World.profile(c,str(other.get("id","")))
+					return Attributes.overall(Attributes.ensure(pa.duplicate(true)))>Attributes.overall(Attributes.ensure(pb.duplicate(true))))
+		for deal in visible:
+			var id:=str(deal["id"])
+			var person:=World.profile(c,id)
+			var role:=str(deal.get("role",""))
+			var starting:=starters.has(id)
+			var overall:=Attributes.overall(Attributes.ensure(person.duplicate(true)))
+			var daily:=int(deal.get("daily",0))
+			var share:=100.0*float(daily)/float(maxi(1,payroll))
+			var tile:=TeamBackdrops.surface(rows,tag,9)
+			tile.name="MarketRosterPlayer_"+id
+			var line:=Design.row(tile,Design.width(ui)>=1120.0,10)
+			var player:=Design.row(line,true,9)
+			player.custom_minimum_size.x=clampf(Design.width(ui)*0.29,285.0,430.0)
+			player.size_flags_stretch_ratio=1.05
+			player.add_child(Art.view(Art.account_avatar(c,id),Vector2(62,62)))
+			var info:=Design.column(player)
+			info.add_theme_constant_override("separation",3)
+			var nick: Button=ui._nickname_button(id,str(person.get("name",c.get("player_name",""))),20,INK)
+			info.add_child(nick)
+			_text(info,Roles.title(role,ui.ui_language=="ru")+"  ·  "+("ОСНОВА" if starting else "ЗАПАС"),13,Roles.ink(role),true)
+			var detail:=_text(info,"%.0f OVR  ·  %.1f%% ФОТ"%[overall,share],12,GREEN if overall>=75.0 else GOLD if overall>=55.0 else RED,true)
+			detail.tooltip_text="Общий рейтинг игрока и доля его дневной зарплаты в фонде клуба."
+			AgeUI.chip(info,person,int(c.get("day",1)),ui.ui_language,BLUE,11)
+			var stats:=Design.row(line,Design.width(ui)>=760.0,7)
+			stats.size_flags_stretch_ratio=1.75
+			_metric(stats,"ОВЕРАЛЛ","%.0f"%overall,GREEN if overall>=75.0 else GOLD if overall>=55.0 else RED,21)
+			_metric(stats,"В НЕДЕЛЮ",_money(daily*7),GOLD,21)
+			_metric(stats,"ФОРМА","%.2f"%float(deal.get("form",1.0)),BLUE,21)
+			_metric(stats,"КОНТРАКТ","День %d"%int(deal.get("end",0)) if deal.has("end") else "—",INK,21)
+		if visible.is_empty():
+			_text(rows,"Игроки не найдены. Измени запрос или фильтр.",14,MUTED,false,true)
+	search.text_changed.connect(func(value: String):
+		ui.set_meta("market_roster_search",value)
+		render.call())
+	status.item_selected.connect(func(index: int):
+		ui.set_meta("market_roster_status",index)
+		render.call())
+	sort.item_selected.connect(func(index: int):
+		ui.set_meta("market_roster_sort",index)
+		render.call())
+	render.call()
 
 static func _news(ui,parent: Control,events: Array) -> void:
 	var card:=_surface(parent,BLUE,10)
