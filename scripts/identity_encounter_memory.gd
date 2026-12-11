@@ -149,7 +149,6 @@ static func _compare_encounters(c: Dictionary,observer: String,event: String,old
 		if compact.is_empty(): continue
 		compact["map"]=current["map"]
 		compact["event"]=event
-		var retained_events: Dictionary=retained["events"]
 		for date in targets[uid]:
 			var sample: Dictionary=targets[uid][date]
 			var clean:=_compact_sample(sample,int(date))
