@@ -2,6 +2,7 @@ extends SceneTree
 const H = preload("res://scripts/npc_career_history.gd")
 const Data = preload("res://scripts/game_data.gd")
 const World = preload("res://scripts/faceit_world.gd")
+const LinkSections = preload("res://scripts/link_sections.gd")
 const ModeStats = preload("res://scripts/profile_mode_stats.gd")
 const Pro = preload("res://scripts/pro_stats.gd")
 const DM = preload("res://scripts/cybershoke.gd")
@@ -47,7 +48,7 @@ func _run() -> void:
 	var career: Dictionary = game.get("career")
 	var p: Dictionary={}
 	for candidate in career["faceit_players"]:
-		if candidate is Dictionary and str(candidate.get("id",""))!="you" and not bool(candidate.get("is_alias",false)) and not str(candidate.get("id","")).begins_with("npc_alt_"):
+		if candidate is Dictionary and str(candidate.get("id",""))!="you" and not bool(candidate.get("is_alias",false)) and not str(candidate.get("id","")).begins_with("npc_alt_") and not candidate.get("history",[]).is_empty() and LinkSections.faceit_connection(career,candidate):
 			p=candidate
 			break
 	assert(not p.is_empty(),"Career chronicle fixture requires a real, non-alias NPC identity")
