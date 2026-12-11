@@ -1,5 +1,6 @@
 extends SceneTree
 const Roles = preload("res://scripts/role_system.gd")
+const Attributes = preload("res://scripts/player_attributes.gd")
 const Data = preload("res://scripts/game_data.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Sim = preload("res://scripts/match_simulator.gd")
@@ -9,6 +10,7 @@ const Fairness = preload("res://tests/role_fairness_audit.gd")
 func _initialize() -> void:
 	_role_seed_regression()
 	_legacy_audit_regression()
+	_reference_role_migration_regression()
 	var c := Data.fresh_career()
 	assert(Roles.Choice.needs_choice(c))
 	assert(not Roles.Choice.choose(c,"INVALID"))
@@ -154,6 +156,41 @@ func _role_seed_regression() -> void:
 		var restored: Dictionary=JSON.parse_string(JSON.stringify(old))
 		assert(not Roles.repair_early_signature(restored))
 	print("PASS: known-role initialization and bounded legacy signature migration")
+
+func _reference_role_migration_regression() -> void:
+	var monesy := {"id":"npc_0031","name":"m0NESY","skill":87.0}
+	var monesy_data := Attributes.ensure(monesy)
+	Roles.init_profile(monesy)
+	var monesy_ovr := Attributes.overall(monesy_data)
+	monesy["preferred_role"] = "SUPPORT"
+	monesy["role_skills"]["SUPPORT"] = minf(99.0,monesy_ovr+9.0)
+	monesy["role_skills"]["AWP"] = maxf(1.0,monesy_ovr-7.0)
+	var ax1le := {"id":"npc_0673","name":"Ax1Le","skill":56.0,"npc_category":"COMPETITIVE"}
+	var ax1le_data := Attributes.ensure(ax1le)
+	for key in Attributes.MECHANICS+Attributes.MENTAL:
+		ax1le_data["attributes"][key] = 56.0
+		ax1le_data["attribute_caps"][key] = 70.0
+	for map_name in Attributes.MAPS:
+		ax1le_data["maps"][map_name] = 56.0
+	ax1le_data["potential"] = 70.0
+	ax1le_data.erase("reference_profile_version")
+	ax1le_data["real_profile_v1"] = true
+	ax1le_data["talent_version"] = Attributes.TALENT_VERSION
+	ax1le["skill"] = 56.0
+	ax1le["preferred_role"] = "IGL"
+	Roles.init_profile(ax1le)
+	var career := {"faceit_players":[monesy,ax1le],"reference_roles_v3":true}
+	World._repair_initial_roles(career)
+	assert(monesy["preferred_role"]=="AWP")
+	assert(ax1le["preferred_role"]=="RIFLER")
+	assert(ax1le["npc_category"]=="PRO")
+	assert(Attributes.overall(ax1le_data)>=80.0 and float(ax1le_data["potential"])>=88.0)
+	assert(int(ax1le_data["reference_profile_version"])==1)
+	assert(int(career["reference_profiles_v1_upgraded"])==1)
+	var once := career.duplicate(true)
+	World._repair_initial_roles(career)
+	assert(career==once,"Reference role/profile migration must be idempotent.")
+	print("PASS: known-role sync restores m0NESY AWP and upgrades Ax1Le without resetting progress")
 
 func _legacy_audit_regression() -> void:
 	var players: Array = []

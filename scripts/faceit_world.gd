@@ -349,18 +349,50 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable(), ge
 	AntiCheat.initialize(career)
 
 static func _repair_initial_roles(c: Dictionary) -> void:
-	if bool(c.get("reference_roles_v3",false)): return
-	var corrected := 0
-	var checked := 0
-	for p in c.get("faceit_players",[]):
+	if not bool(c.get("reference_roles_v3",false)):
+		var corrected := 0
+		var checked := 0
+		for p in c.get("faceit_players",[]):
+			if not p is Dictionary: continue
+			checked += 1
+			if Roles.audit_legacy_profile(p): corrected+=1
+		c["reference_roles_v2"]=true
+		c["reference_roles_v3"]=true
+		c["reference_roles_v3_checked"]=checked
+		c["reference_roles_v3_repaired"]=corrected
+		c["reference_roles_repaired"]=int(c.get("reference_roles_repaired",0))+corrected
+	if bool(c.get("reference_roles_v4",false)):
+		return
+	var candidates: Array = []
+	var active: Array = c.get("faceit_players",[]) if c.get("faceit_players",[]) is Array else []
+	candidates.append_array(active)
+	var generations: Dictionary = c.get("npc_generations",{}) if c.get("npc_generations",{}) is Dictionary else {}
+	for archive_name in ["retired","retired_aliases"]:
+		var archived: Dictionary = generations.get(archive_name,{}) if generations.get(archive_name,{}) is Dictionary else {}
+		for archived_profile in archived.values():
+			candidates.append(archived_profile)
+	var seen := {}
+	var checked_v4 := 0
+	var corrected_v4 := 0
+	var upgraded_v4 := 0
+	for p in candidates:
 		if not p is Dictionary: continue
-		checked += 1
-		if Roles.audit_legacy_profile(p): corrected+=1
-	c["reference_roles_v2"]=true
-	c["reference_roles_v3"]=true
-	c["reference_roles_v3_checked"]=checked
-	c["reference_roles_v3_repaired"]=corrected
-	c["reference_roles_repaired"]=int(c.get("reference_roles_repaired",0))+corrected
+		var id := str(p.get("id",""))
+		if id.is_empty() or seen.has(id): continue
+		seen[id] = true
+		checked_v4 += 1
+		if Attributes.apply_reference_profile_upgrade(p):
+			upgraded_v4 += 1
+			var life: Dictionary = p.get("career_life",{}) if p.get("career_life",{}) is Dictionary else {}
+			if not life.is_empty():
+				life["talent"] = Attributes.talent_rate(p["development"])
+		if Roles.sync_reference_role(p):
+			corrected_v4 += 1
+	c["reference_roles_v4"] = true
+	c["reference_roles_v4_checked"] = checked_v4
+	c["reference_roles_v4_corrected"] = corrected_v4
+	c["reference_profiles_v1_upgraded"] = upgraded_v4
+	c["reference_roles_repaired"] = int(c.get("reference_roles_repaired",0))+corrected_v4
 
 # One-time eager migration also covers NPCs who never open a profile or
 # participate in a match. Only scene XP fields are changed.

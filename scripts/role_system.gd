@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Attributes = preload("res://scripts/player_attributes.gd")
+const Nicknames = preload("res://scripts/npc_nicknames.gd")
 const Negotiation = preload("res://scripts/role_negotiation.gd")
 const RankedModel = preload("res://scripts/ranked_match_model.gd")
 const Choice = preload("res://scripts/role_choice.gd")
@@ -77,6 +78,37 @@ static func audit_legacy_profile(p: Dictionary) -> bool:
 	if invalid:
 		init_profile(p)
 	return repaired or invalid
+
+# Saved NPC roles are not trusted over an explicitly known real-player role.
+# Keep role experience/counters, but restore the canonical specialization and its normal mastery floor.
+static func sync_reference_role(p: Dictionary) -> bool:
+	var raw_id := str(p.get("id",""))
+	var id := raw_id
+	if id.begins_with("npc_alt_"):
+		var parts := id.split("_")
+		if parts.size()>=4:
+			id = "npc_"+parts[2]
+	var reference: Dictionary = Nicknames.REAL_PROFILES.get(id,{})
+	if reference.is_empty() or not bool(reference.get("role_known",false)):
+		return false
+	var role := str(reference.get("role",""))
+	if not role in ROLES:
+		return false
+	var data: Dictionary = Attributes.ensure(p,raw_id)
+	init_profile(p)
+	var previous_role := str(p.get("preferred_role",""))
+	var changed := previous_role!=role
+	if changed:
+		p["preferred_role"] = role
+	var scores: Dictionary = p.get("role_skills",{})
+	var mastery_floor := minf(Attributes.role_limit(data,true),Attributes.overall(data)+9.0)
+	if float(scores.get(role,1.0))+0.001<mastery_floor:
+		scores[role] = snappedf(mastery_floor,0.001)
+		changed = true
+	p["role_skills"] = scores
+	if changed:
+		init_profile(p)
+	return changed
 
 static func init_profile(p: Dictionary) -> void:
 	var id := str(p.get("id", "you"))

@@ -23,10 +23,11 @@ func _initialize() -> void:
 		assert(not handles.has(key))
 		handles[key] = true
 	assert(handles.size()==1000)
+	assert(Names.CATEGORIES[673]=="PRO" and Names.NAMES[673]=="Ax1Le")
 	var counts := {}
 	for category in Names.CATEGORIES:
 		counts[category] = int(counts.get(category,0))+1
-	assert(int(counts["PRO"])==240)
+	assert(int(counts["PRO"])==241)
 	assert(int(counts.get("VETERAN",0))>=15 and int(counts.get("STREAMER",0))>=10)
 	assert(int(counts.get("FACEIT",0))+int(counts.get("CIS",0))+int(counts.get("ANIME",0))+int(counts.get("DEAD_INSIDE",0))+int(counts.get("OLD_SCHOOL",0))>=600)
 	assert(Names.TALENT_IDS.size()==20 and Names.PROMISING_IDS.size()==75)
@@ -86,7 +87,16 @@ func _initialize() -> void:
 
 	for i in range(4):
 		assert(not players.has(Names.NAMES[i].to_lower()))
-	var ids := {"donk":"npc_0030","m0NESY":"npc_0031"}
+	var known_roles_checked := 0
+	for id in Names.REAL_PROFILES:
+		var reference: Dictionary = Names.REAL_PROFILES[id]
+		if not bool(reference.get("role_known",false)): continue
+		var profile := {"id":str(id),"skill":float(reference["base"])}
+		A.ensure(profile)
+		assert(profile["preferred_role"]==reference["role"],"Known reference role mismatch for %s"%str(id))
+		known_roles_checked += 1
+	assert(known_roles_checked==102)
+	var ids := {"donk":"npc_0030","m0NESY":"npc_0031","Ax1Le":"npc_0673"}
 	for nick in ["sh1ro","apEX","b1t","flameZ","mezii"]:
 		ids[nick] = "npc_%04d" % Names.NAMES.find(nick)
 	for nick in ids:
@@ -94,6 +104,9 @@ func _initialize() -> void:
 		var model := A.ensure(p)
 		assert(model.get("real_profile_v1",false))
 		assert(p["preferred_role"]==Names.REAL_PROFILES[ids[nick]]["role"])
+		if nick=="Ax1Le":
+			assert(float(model["potential"])>=88.0 and int(model["reference_profile_version"])==1)
+			assert(A.overall(model)>=80.0)
 		for key in A.MECHANICS+A.MENTAL:
 			assert(float(model["attributes"][key])<=A.attribute_limit(model,key))
 	print("PASS: real database: 1000 mixed unique handles, 48 clubs, 240 unique core players, cup rotation")

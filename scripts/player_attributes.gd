@@ -327,6 +327,8 @@ static func _talent_schema(data: Dictionary, profile: Dictionary, identity: Stri
 		"PRODIGY": ceiling = rng.randf_range(96.0,98.0)
 	if not legend.is_empty():
 		ceiling = float(legend["potential"])
+	if reference.has("potential") and _finite_number(reference["potential"]):
+		ceiling = clampf(float(reference["potential"]),maxf(current,1.0),99.0)
 	var caps := {}
 	var star: Dictionary = Nicknames.GENIUSES.get(id,{})
 	if not star.is_empty():
@@ -366,6 +368,8 @@ static func _talent_schema(data: Dictionary, profile: Dictionary, identity: Stri
 	data["talent_version"] = TALENT_VERSION
 	if first_reference:
 		data["real_profile_v1"] = true
+		if reference.has("profile_version"):
+			data["reference_profile_version"] = int(reference["profile_version"])
 		data["reference_top20_2025"] = int(reference["rank"])
 		if reference.has("source_elo"):
 			data["reference_faceit_elo"] = int(reference["source_elo"])
@@ -479,6 +483,68 @@ static func ensure(profile: Dictionary, identity: String = "", refresh_age: bool
 	ProGame.ensure(profile,data,identity)
 	profile["skill"] = overall(data)
 	return data
+
+# Apply an explicitly versioned real-player calibration to legacy saves without resetting earned progress.
+static func apply_reference_profile_upgrade(profile: Dictionary) -> bool:
+	var raw_id := str(profile.get("id",""))
+	var id := raw_id
+	if id.begins_with("npc_alt_"):
+		var parts := id.split("_")
+		if parts.size()>=4:
+			id = "npc_"+parts[2]
+	var reference: Dictionary = Nicknames.REAL_PROFILES.get(id,{})
+	var version := int(reference.get("profile_version",0))
+	if version<=0:
+		return false
+	var category := str(reference.get("category",""))
+	if not category.is_empty():
+		profile["npc_category"] = category
+		var slot_text := id.trim_prefix("npc_")
+		if slot_text.is_valid_int() and category in ["PRO","COMPETITIVE","VETERAN","STREAMER"]:
+			profile["public_handle"] = Nicknames.for_index(int(slot_text))
+	var data: Dictionary = ensure(profile,raw_id)
+	if int(data.get("reference_profile_version",0))>=version:
+		return false
+	var role := str(reference.get("role","RIFLER"))
+	if not role in ROLES:
+		return false
+	var base := clampf(float(reference.get("base",overall(data))),1.0,99.0)
+	var potential := clampf(float(reference.get("potential",data.get("potential",base))),base,99.0)
+	var kind := str(data.get("talent_class",talent_class(id)))
+	var max_attribute := float(NPC_LIMITS.get(kind,89.0))
+	var role_biases := {"RIFLER":[7,0,7,0,7,-2,-1,-5,-5,2],"ENTRY":[6,7,3,7,2,-3,-5,-4,-5,-3],"AWP":[5,8,-9,0,6,3,5,-4,-4,4],"SUPPORT":[-3,-4,-3,-2,-2,4,5,8,7,1],"IGL":[-6,-6,-5,-4,-2,9,6,6,10,2]}
+	var role_bias: Array = role_biases.get(role,[0,0,0,0,0,0,0,0,0,0])
+	var specialty_order: Array = range(10)
+	specialty_order.sort_custom(func(x: int,y: int) -> bool: return float(role_bias[x])<float(role_bias[y]) if role_bias[x]!=role_bias[y] else x<y)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = (id+"/reference-profile-"+str(version)).hash()
+	var attributes: Dictionary = data["attributes"]
+	var caps: Dictionary = data.get("attribute_caps",{})
+	data["potential"] = maxf(float(data.get("potential",potential)),potential)
+	var keys: Array = MECHANICS+MENTAL
+	for i in range(keys.size()):
+		var key: String = keys[i]
+		var offset: float = SPECIALTY_OFFSETS[specialty_order.find(i)]
+		var cap := minf(max_attribute,float(data["potential"])+offset)
+		var target := clampf(base+float(role_bias[i])+rng.randf_range(-2.0,2.0),1.0,94.0)
+		var current_value := float(attributes.get(key,base))
+		var next_value := maxf(current_value,minf(cap,target))
+		attributes[key] = maxf(current_value,_bounded(next_value))
+		caps[key] = maxf(float(caps.get(key,1.0)),maxf(cap,float(attributes[key])))
+	data["attributes"] = attributes
+	data["attribute_caps"] = caps
+	var maps: Dictionary = data["maps"]
+	for map_name in MAPS:
+		var target_map := clampf(base+rng.randf_range(-6.0,6.0),1.0,100.0)
+		maps[map_name] = maxf(float(maps.get(map_name,base)),minf(map_limit(data),target_map))
+	data["maps"] = maps
+	data["consistency"] = maxf(float(data.get("consistency",60.0)),float(reference.get("consistency_floor",76.0)))
+	data["reference_profile_version"] = version
+	data["reference_role_known"] = bool(reference.get("role_known",false))
+	data["real_profile_v1"] = true
+	profile["skill"] = overall(data)
+	data["peak_ovr"] = maxf(float(data.get("peak_ovr",profile["skill"])),float(profile["skill"]))
+	return true
 
 # Age decay stores four decimal places; rounding to the training grid must
 # never erase earned skill, or push a near-cap attribute above its limit.
