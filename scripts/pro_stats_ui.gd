@@ -149,6 +149,8 @@ static func build(ui) -> void:
 	root.add_child(tabs)
 	var filter_box := panel(ui,root,"ФИЛЬТРЫ И ПОИСК")
 	filter_box.name = "HLTVListFilters"
+	var filter_frame := filter_box.get_parent().get_parent() as Control
+	filter_frame.name = "HLTVListFiltersFrame"
 	var filters := HFlowContainer.new()
 	filters.add_theme_constant_override("h_separation",12)
 	filters.add_theme_constant_override("v_separation",8)
@@ -337,8 +339,8 @@ static func _render(ui,body: VBoxContainer,opts: Dictionary) -> void:
 		body.remove_child(child)
 		child.queue_free()
 	var detail := str(opts["view"]) in ["player","match","group","roster"]
-	var filters := body.get_parent().find_child("HLTVListFilters",true,false) as Control
-	if is_instance_valid(filters): filters.visible = not detail
+	var filter_frame := body.get_parent().find_child("HLTVListFiltersFrame",true,false) as Control
+	if is_instance_valid(filter_frame): filter_frame.visible = not detail
 	var overview := body.get_parent().find_child("HLTVOverviewMetrics",true,false) as Control
 	if is_instance_valid(overview): overview.visible = not detail and str(opts["view"]) == "players"
 	var maps := Stats.filtered(ui.career) if detail else Stats.filtered(ui.career,int(opts["days"]),str(opts["tier"]),str(opts["map"]),str(opts["event"]),str(opts["team"]))
@@ -1260,9 +1262,9 @@ static func _match_view(ui,body: VBoxContainer,opts: Dictionary,maps: Array) -> 
 		score_group.alignment=BoxContainer.ALIGNMENT_CENTER
 		score_group.add_theme_constant_override("separation",6)
 		score_margin.add_child(score_group)
-		score_group.add_child(ui._label(str(m["score_a"]),27,BROADCAST_HOME,true))
+		score_group.add_child(ui._label(str(int(m.get("score_a",0))),27,BROADCAST_HOME,true))
 		score_group.add_child(ui._label(":",22,BROADCAST_MUTED,true))
-		score_group.add_child(ui._label(str(m["score_b"]),27,BROADCAST_AWAY,true))
+		score_group.add_child(ui._label(str(int(m.get("score_b",0))),27,BROADCAST_AWAY,true))
 		var final_badge:=PanelContainer.new()
 		final_badge.add_theme_stylebox_override("panel",ui._make_style(Color("#172a25"),Color("#5b9c78"),5))
 		top_row.add_child(final_badge)
