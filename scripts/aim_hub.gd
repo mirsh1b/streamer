@@ -779,7 +779,40 @@ static func create_duel_session(a: Dictionary,b: Dictionary,mode: String,seed_va
 	var bv := float(Attributes.ensure(b).get("consistency",50.0))
 	sa += rng.randfn(0.0,5.0-av*0.035)
 	sb += rng.randfn(0.0,5.0-bv*0.035)
-	return {"rng":rng,"sa":sa,"sb":sb,"score":[0,0],"rounds":[],"momentum":0.0,"a":str(a.get("id","you")),"b":str(b.get("id","you")),"name":str(b.get("name",b.get("player_name",""))),"mode":mode,"map":map_for_mode(mode,seed_value)}
+	return {"rng":rng,"seed":seed_value,"sa":sa,"sb":sb,"score":[0,0],"rounds":[],"momentum":0.0,"a":str(a.get("id","you")),"b":str(b.get("id","you")),"name":str(b.get("name",b.get("player_name",""))),"mode":mode,"map":map_for_mode(mode,seed_value)}
+
+# Cosmetic kill-cam details use an independent seed. They never consume the
+# match RNG, so scores, Elo and every existing duel outcome remain unchanged.
+static func _duel_round_visual_event(session: Dictionary, winner: int) -> Dictionary:
+	var rounds: Array = session.get("rounds", [])
+	var round_number := rounds.size()
+	var mode := str(session.get("mode", "RIFLE"))
+	var event_rng := RandomNumberGenerator.new()
+	var event_seed := posmod(int(session.get("seed", 1)) * 104729 + round_number * 13007 + 7919, 2147483647) + 1
+	event_rng.seed = event_seed
+	var weapon_pool := ["AK-47", "M4A1-S", "M4A4", "Galil AR"]
+	if mode == "AWP":
+		weapon_pool = ["AWP"]
+	elif mode == "PISTOL":
+		weapon_pool = ["USP-S", "Glock-18", "Desert Eagle", "P250"]
+	var weapon := str(weapon_pool[event_rng.randi_range(0, weapon_pool.size() - 1)])
+	var zone_roll := event_rng.randf()
+	var zone := "BODY"
+	if mode == "AWP":
+		zone = "HEAD" if zone_roll < 0.62 else "BODY"
+	elif mode == "PISTOL":
+		zone = "HEAD" if zone_roll < 0.28 else ("BODY" if zone_roll < 0.93 else "LEGS")
+	else:
+		zone = "HEAD" if zone_roll < 0.31 else ("BODY" if zone_roll < 0.93 else "LEGS")
+	var shots := 1
+	if mode != "AWP":
+		if zone == "HEAD":
+			shots = event_rng.randi_range(1, 2)
+		elif zone == "BODY":
+			shots = event_rng.randi_range(2, 5) if mode == "RIFLE" else event_rng.randi_range(2, 4)
+		else:
+			shots = event_rng.randi_range(3, 7)
+	return {"round":round_number,"winner":winner,"loser":1-winner,"weapon":weapon,"zone":zone,"shots":shots,"reaction_ms":event_rng.randi_range(145,285)}
 
 # A single shared round engine keeps live duels and background NPC matches deterministic.
 static func play_duel_round(session: Dictionary) -> int:
@@ -801,6 +834,8 @@ static func play_duel_round(session: Dictionary) -> int:
 	session["score"] = score
 	session["rounds"] = timeline
 	session["momentum"] = momentum
+	if bool(session.get("visual_events_enabled", false)):
+		session["last_event"] = _duel_round_visual_event(session, winner)
 	return winner
 
 static func duel_finished(session: Dictionary) -> bool:
