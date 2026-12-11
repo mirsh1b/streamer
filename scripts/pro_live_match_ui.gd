@@ -195,7 +195,7 @@ static func _team_identity(ui,parent: Control,team: Dictionary,side: int,team_ze
 	stack.add_theme_constant_override("separation",2)
 	stack.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var tag:=str(team.get("tag",""))
-	var team_name:=str(team.get("name",tag if not tag.is_empty() else "TEAM"))
+	var team_name: String = str(team.get("name",tag if not tag.is_empty() else "TEAM"))
 	if not tag.is_empty():
 		_club_link(ui,stack,tag,team_name,INK,18 if large else 15,side==1)
 	else:

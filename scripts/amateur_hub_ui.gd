@@ -336,7 +336,7 @@ static func _show_history_detail(ui,detail: VBoxContainer,c: Dictionary,key: Str
 	var title_label:=label(ui,header,title,16,tint,true)
 	title_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	label(ui,header,Calendar.date_text(day),12,D.MUTED)
-	var close:=ui._button("Скрыть  ×",_hide_detail.bind(detail),false)
+	var close: Button=ui._button("Скрыть  ×",_hide_detail.bind(detail),false)
 	close.tooltip_text="Закрыть подробности"
 	D.action(close,false,D.MUTED)
 	header.add_child(close)
@@ -399,7 +399,7 @@ static func _show_session_detail(ui,detail: VBoxContainer,c: Dictionary,session:
 	var header:=D.row(detail,true,8)
 	var title:=label(ui,header,"ЗАПЛАНИРОВАННЫЙ ПРАК" if kind=="SCRIM" else "ЗАПЛАНИРОВАННОЕ ЗАНЯТИЕ",16,D.CYAN if kind=="SCRIM" else LIME,true)
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	var close:=ui._button("Скрыть  ×",_hide_detail.bind(detail),false)
+	var close: Button=ui._button("Скрыть  ×",_hide_detail.bind(detail),false)
 	close.tooltip_text="Закрыть подробности"
 	D.action(close,false,D.MUTED)
 	header.add_child(close)

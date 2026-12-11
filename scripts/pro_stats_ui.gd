@@ -25,6 +25,7 @@ const BROADCAST_HOME := Color("#247aa5")
 const BROADCAST_AWAY := Color("#a18a47")
 const BROADCAST_INK := Color("#eef4fa")
 const BROADCAST_MUTED := Color("#a5b8ca")
+const TAB_ICONS := {"players":"STATS","teams":"ROSTER","events":"TOURNAMENTS","results":"LIVE","roster":"CAREER"}
 
 static func loc(_ui,_en: String,ru: String) -> String:
 	return ru
@@ -51,13 +52,19 @@ static func _metric_tile(ui,parent: Control,title: String,value: String,caption:
 	card.name=name
 	card.text=""
 	card.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	card.custom_minimum_size=Vector2(190,88)
+	card.custom_minimum_size=Vector2(190,92)
 	card.focus_mode=Control.FOCUS_ALL
 	card.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	card.tooltip_text=caption+" · Открыть раздел"
-	card.add_theme_stylebox_override("normal",ui._make_style(Color("#2b3948"),Color("#50677c"),6))
-	card.add_theme_stylebox_override("hover",ui._make_style(Color("#354b60"),BLUE,6))
-	card.add_theme_stylebox_override("pressed",ui._make_style(Color("#24384b"),BLUE,6))
+	var tile_skin: StyleBoxFlat=ui._make_style(Color("#26394a"),Color("#506f89"),8)
+	tile_skin.border_width_top=2
+	tile_skin.border_width_left=2
+	tile_skin.shadow_color=Color("#000000",0.16)
+	tile_skin.shadow_size=3
+	tile_skin.shadow_offset=Vector2(0,1)
+	card.add_theme_stylebox_override("normal",tile_skin)
+	card.add_theme_stylebox_override("hover",ui._make_style(Color("#354b60"),BLUE,8))
+	card.add_theme_stylebox_override("pressed",ui._make_style(Color("#24384b"),BLUE,8))
 	card.pressed.connect(callback)
 	parent.add_child(card)
 	var margin:=MarginContainer.new()
@@ -73,16 +80,68 @@ static func _metric_tile(ui,parent: Control,title: String,value: String,caption:
 		item.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		content.add_child(item)
 
+static func _hero(ui,parent: Control) -> void:
+	var compact: bool=ui.get_viewport_rect().size.x<900.0
+	var frame := PanelContainer.new()
+	frame.name="HLTVHero"
+	frame.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	frame.custom_minimum_size.y=86.0 if not compact else 78.0
+	var skin: StyleBoxFlat=ui._make_style(Color("#152638"),Color("#527b9c"),8)
+	skin.border_width_left=3
+	skin.border_width_top=1
+	skin.shadow_color=Color("#000000",0.18)
+	skin.shadow_size=5
+	skin.shadow_offset=Vector2(0,2)
+	frame.add_theme_stylebox_override("panel",skin)
+	parent.add_child(frame)
+	var margin := MarginContainer.new()
+	for edge in ["left","right","top","bottom"]:
+		margin.add_theme_constant_override("margin_"+edge,10 if compact else 13)
+	frame.add_child(margin)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation",10 if compact else 13)
+	row.alignment=BoxContainer.ALIGNMENT_CENTER
+	margin.add_child(row)
+	var emblem := PanelContainer.new()
+	emblem.custom_minimum_size=Vector2(50,50) if compact else Vector2(58,58)
+	emblem.add_theme_stylebox_override("panel",ui._make_style(Color("#0e1b28"),Color("#6186a6"),8))
+	row.add_child(emblem)
+	emblem.add_child(Art.view(Art.nav_icon("STATS",true),Vector2(30,30)))
+	var copy := VBoxContainer.new()
+	copy.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	copy.add_theme_constant_override("separation",2)
+	row.add_child(copy)
+	copy.add_child(ui._label("COUNTER-STRIKE 2  /  OFFICIAL DATA",10,BLUE,true))
+	var brand: Label=ui._label("HLTV · ПРОФЕССИОНАЛЬНАЯ СТАТИСТИКА",18 if compact else 22,WHITE,true)
+	brand.autowrap_mode=TextServer.AUTOWRAP_OFF
+	brand.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	copy.add_child(brand)
+	var subtitle: Label=ui._label("Официальные матчи · архив карьеры · аналитика игроков и команд",11 if compact else 12,MUTED,false)
+	subtitle.autowrap_mode=TextServer.AUTOWRAP_OFF
+	subtitle.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	copy.add_child(subtitle)
+	var actions := VBoxContainer.new()
+	actions.alignment=BoxContainer.ALIGNMENT_CENTER
+	actions.add_theme_constant_override("separation",5)
+	row.add_child(actions)
+	var badge := PanelContainer.new()
+	badge.add_theme_stylebox_override("panel",ui._make_style(Color("#102334"),Color("#5b88a8"),5))
+	actions.add_child(badge)
+	var badge_label: Label=ui._label("CAREER ARCHIVE",9,BLUE,true)
+	badge_label.custom_minimum_size=Vector2(112,19)
+	badge_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	badge.add_child(badge_label)
+	var scene_button := _action(ui,"ПРО-СЦЕНА",Callable(ui,"_show_page").bind("SCENE"))
+	scene_button.icon=Art.nav_icon("SCENE",false)
+	scene_button.expand_icon=true
+	scene_button.add_theme_constant_override("icon_max_width",17)
+	scene_button.custom_minimum_size=Vector2(126,34)
+	actions.add_child(scene_button)
+
 static func build(ui) -> void:
 	var root := panel(ui,ui.page_container)
 	root.name = "ProStatisticsPortal"
-	var header := HBoxContainer.new()
-	root.add_child(header)
-	var brand: Label = ui._label("HLTV  /  ПРОФЕССИОНАЛЬНАЯ СТАТИСТИКА",26,WHITE,true)
-	brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header.add_child(brand)
-	header.add_child(ui._button("ПРО-СЦЕНА",Callable(ui,"_show_page").bind("SCENE"),false))
-	root.add_child(ui._label("Официальные матчи CS2  ·  архив карьеры  ·  аналитика игроков и команд",14,MUTED,false))
+	_hero(ui,root)
 	var opts := {"days":0,"tier":"","map":"","event":"","team":"","min":1,"query":"","sort":"rating","page":0,"view":"players","player":"","match":0,"expanded":false,"player_tab":"overview","back":[],"group":"","group_key":"","history_days":0,"history_map":"","history_outcome":"","history_order":"date","player_name":""}
 	var tabs := HFlowContainer.new()
 	tabs.add_theme_constant_override("h_separation",8)
@@ -100,6 +159,10 @@ static func build(ui) -> void:
 	for item in [["players","ИГРОКИ"],["teams","КОМАНДЫ"],["events","ТУРНИРЫ"],["results","РЕЗУЛЬТАТЫ"],["roster","СОСТАВЫ"]]:
 		var tab := _action(ui,str(item[1]),_view.bind(ui,body,opts,str(item[0])),item[0]=="players")
 		tab.name = "ProStatsTab_" + str(item[0])
+		tab.icon=Art.nav_icon(str(TAB_ICONS.get(str(item[0]),"STATS")),item[0]=="players")
+		tab.expand_icon=true
+		tab.add_theme_constant_override("icon_max_width",18)
+		tab.custom_minimum_size.x=118
 		tabs.add_child(tab)
 	var archive := Stats.filtered(ui.career)
 	var overview := HFlowContainer.new()
@@ -107,7 +170,7 @@ static func build(ui) -> void:
 	overview.add_theme_constant_override("h_separation",10)
 	overview.add_theme_constant_override("v_separation",10)
 	root.add_child(overview)
-	root.move_child(overview,3)
+	root.move_child(overview,2)
 	var player_total := Stats.rankings(archive,1,"","rating","").size()
 	_metric_tile(ui,overview,"ИГРОКОВ В БАЗЕ",str(player_total),"с официальной статистикой",_view.bind(ui,body,opts,"players"),"HLTVOverviewMetric_players")
 	_metric_tile(ui,overview,"КОМАНД",str(Stats.groups(archive,"team").size()),"в архиве матчей",_view.bind(ui,body,opts,"teams"),"HLTVOverviewMetric_teams")
@@ -132,8 +195,12 @@ static func build(ui) -> void:
 	var search := LineEdit.new()
 	search.name = "HLTVSearch"
 	search.placeholder_text = "Поиск игрока"
-	search.custom_minimum_size = Vector2(230,40)
+	search.custom_minimum_size = Vector2(220,40)
 	search.add_theme_font_size_override("font_size",14)
+	search.add_theme_stylebox_override("normal",ui._make_style(Color("#182532"),LINE,4))
+	search.add_theme_stylebox_override("focus",ui._make_style(Color("#1e3041"),BLUE,4))
+	search.add_theme_color_override("font_color",WHITE)
+	search.add_theme_color_override("font_placeholder_color",MUTED)
 	filters.add_child(search)
 	search.text_submitted.connect(_search.bind(ui,body,opts))
 	var find_button := _action(ui,"НАЙТИ",func(): _search(search.text,ui,body,opts))
@@ -261,8 +328,11 @@ static func _render(ui,body: VBoxContainer,opts: Dictionary) -> void:
 	var stack: Array = opts["back"]
 	if not stack.is_empty(): top_view = str(stack[0]["view"])
 	for tab in body.get_parent().find_children("ProStatsTab_*","Button",true,false):
-		var active := str(tab.name)=="ProStatsTab_"+top_view
+		var tab_key:=str(tab.name).trim_prefix("ProStatsTab_")
+		var active := tab_key==top_view
+		tab.icon=Art.nav_icon(str(TAB_ICONS.get(tab_key,"STATS")),active)
 		tab.add_theme_stylebox_override("normal",ui._make_style(Color("#315676") if active else BG,BLUE if active else LINE,3))
+		tab.add_theme_stylebox_override("hover",ui._make_style(Color("#3a4b5c"),BLUE,3))
 	for child in body.get_children():
 		body.remove_child(child)
 		child.queue_free()
@@ -1037,7 +1107,7 @@ static func _broadcast_team(ui,body: Control,opts: Dictionary,m: Dictionary,side
 		_broadcast_cell(ui,row,str(int(p[Stats.D])),38)
 		_broadcast_cell(ui,row,adr,58)
 
-static func _broadcast_killfeed(ui,body: Control,m: Dictionary) -> void:
+static func _broadcast_killfeed(ui,body: VBoxContainer,opts: Dictionary,m: Dictionary) -> void:
 	# Legacy archived maps predate the compact feed; do not imply that they had no kills.
 	if not m.has("killfeed"):
 		return
@@ -1072,16 +1142,21 @@ static func _broadcast_killfeed(ui,body: Control,m: Dictionary) -> void:
 	flow.add_theme_constant_override("h_separation",6)
 	flow.add_theme_constant_override("v_separation",3)
 	stack.add_child(flow)
-	var rows: Array=m.get("rows",[])
+	var rows_value: Variant=m.get("rows",[])
+	var rows: Array=rows_value if rows_value is Array else []
 	for raw in events:
 		if not raw is Array or raw.size()<5: continue
 		var kind := str(raw[0])
 		var actor := int(raw[1])
 		var target := int(raw[2])
 		var flags := int(raw[3])
-		if actor<0 or actor>=rows.size(): continue
+		if actor<0 or actor>=rows.size() or not rows[actor] is Array: continue
 		var actor_row: Array=rows[actor]
-		var target_name := str(rows[target][Stats.NAME]) if target>=0 and target<rows.size() else "—"
+		if actor_row.size()<=maxi(Stats.NAME,Stats.SIDE): continue
+		var target_row: Array=[]
+		if target>=0 and target<rows.size() and rows[target] is Array:
+			target_row=rows[target]
+		var target_name := str(target_row[Stats.NAME]) if target_row.size()>Stats.NAME else "—"
 		var actor_name := str(actor_row[Stats.NAME])
 		var tint := BROADCAST_HOME if int(actor_row[Stats.SIDE])==0 else BROADCAST_AWAY
 		var glyph := "☠" if kind=="kill" else ("✹" if kind=="flash" else ("✦" if kind=="grenade" else "•"))
@@ -1090,7 +1165,7 @@ static func _broadcast_killfeed(ui,body: Control,m: Dictionary) -> void:
 		if (flags & 2)!=0: description+=" · TRADE"
 		if not str(raw[4]).is_empty(): description+=" · "+str(raw[4])
 		var actor_id:=str(actor_row[Stats.ID]) if actor_row.size()>Stats.ID else ""
-		var target_id:=str(rows[target][Stats.ID]) if target>=0 and target<rows.size() and rows[target] is Array and rows[target].size()>Stats.ID else ""
+		var target_id:=str(target_row[Stats.ID]) if target_row.size()>Stats.ID else ""
 		var chip:=PanelContainer.new()
 		chip.custom_minimum_size=Vector2(150,32)
 		chip.add_theme_stylebox_override("panel",ui._make_style(Color("#202c37"),tint,3))
@@ -1109,11 +1184,11 @@ static func _broadcast_killfeed(ui,body: Control,m: Dictionary) -> void:
 			actor_link.tooltip_text=actor_name+" · Открыть профиль игрока"
 			event_row.add_child(actor_link)
 		else:
-			var actor_label:=ui._label(actor_name,10,tint,true)
+			var actor_label: Label=ui._label(actor_name,10,tint,true)
 			actor_label.custom_minimum_size.x=64
 			actor_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 			event_row.add_child(actor_label)
-		var icon:=ui._label(glyph,13,tint,true)
+		var icon: Label=ui._label(glyph,13,tint,true)
 		icon.custom_minimum_size.x=14
 		icon.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		icon.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
@@ -1128,7 +1203,7 @@ static func _broadcast_killfeed(ui,body: Control,m: Dictionary) -> void:
 			target_link.tooltip_text=target_name+" · Открыть профиль игрока"
 			event_row.add_child(target_link)
 		else:
-			var target_label:=ui._label(target_name,10,BROADCAST_MUTED,false)
+			var target_label: Label=ui._label(target_name,10,BROADCAST_MUTED,false)
 			target_label.custom_minimum_size.x=64
 			target_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 			event_row.add_child(target_label)
@@ -1143,30 +1218,58 @@ static func _match_view(ui,body: VBoxContainer,opts: Dictionary,maps: Array) -> 
 		var box := panel(ui,body)
 		box.name="HLTVBroadcastMatch"
 		var top := PanelContainer.new()
-		top.add_theme_stylebox_override("panel",ui._make_style(Color("#0c151e"),LINE,3))
+		var top_style: StyleBoxFlat=ui._make_style(Color("#101c29"),Color("#496b86"),7)
+		top_style.border_width_left=3
+		top_style.shadow_color=Color("#000000",0.14)
+		top_style.shadow_size=3
+		top.add_theme_stylebox_override("panel",top_style)
 		box.add_child(top)
+		var top_margin := MarginContainer.new()
+		for edge in ["left","right","top","bottom"]:
+			top_margin.add_theme_constant_override("margin_"+edge,8)
+		top.add_child(top_margin)
 		var top_row := HBoxContainer.new()
-		top_row.add_theme_constant_override("separation",8)
-		top.add_child(top_row)
+		top_row.add_theme_constant_override("separation",10)
+		top_row.alignment=BoxContainer.ALIGNMENT_CENTER
+		top_margin.add_child(top_row)
 		var feed_data: Variant=m.get("killfeed",{})
 		var round_number := int(feed_data.get("round",m.get("rounds",0))) if feed_data is Dictionary else int(m.get("rounds",0))
-		var map_name := str(m.get("map","")).to_lower()
-		var round_label: Label=ui._label("R: %d - %s" % [round_number,map_name],12,BROADCAST_MUTED,true)
-		round_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		round_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-		top_row.add_child(round_label)
+		var map_name := str(m.get("map","MIRAGE")).to_upper()
+		var map_thumb:=Art.view(Art.map_art(map_name),Vector2(96,58))
+		map_thumb.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		top_row.add_child(map_thumb)
+		var map_meta:=VBoxContainer.new()
+		map_meta.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		map_meta.add_theme_constant_override("separation",2)
+		top_row.add_child(map_meta)
+		map_meta.add_child(ui._label("MAP  /  COUNTER-STRIKE 2",9,BROADCAST_MUTED,true))
+		var map_title: Label=ui._label(map_name,18,WHITE,true)
+		map_title.autowrap_mode=TextServer.AUTOWRAP_OFF
+		map_title.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		map_meta.add_child(map_title)
+		map_meta.add_child(ui._label("РАУНД %02d" % round_number,10,BROADCAST_MUTED,true))
+		var score_plate:=PanelContainer.new()
+		score_plate.custom_minimum_size=Vector2(112,52)
+		score_plate.add_theme_stylebox_override("panel",ui._make_style(Color("#0a1520"),Color("#435465"),6))
+		top_row.add_child(score_plate)
+		var score_margin:=MarginContainer.new()
+		for edge in ["left","right"]:
+			score_margin.add_theme_constant_override("margin_"+edge,5)
+		score_plate.add_child(score_margin)
 		var score_group := HBoxContainer.new()
 		score_group.alignment=BoxContainer.ALIGNMENT_CENTER
-		score_group.add_theme_constant_override("separation",7)
-		top_row.add_child(score_group)
-		score_group.add_child(ui._label(str(m["score_a"]),28,BROADCAST_HOME,true))
-		score_group.add_child(ui._label(":",24,BROADCAST_MUTED,true))
-		score_group.add_child(ui._label(str(m["score_b"]),28,BROADCAST_AWAY,true))
-		var final_label: Label=ui._label("FINAL",11,GREEN,true)
-		final_label.custom_minimum_size.x=64
-		final_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-		final_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-		top_row.add_child(final_label)
+		score_group.add_theme_constant_override("separation",6)
+		score_margin.add_child(score_group)
+		score_group.add_child(ui._label(str(m["score_a"]),27,BROADCAST_HOME,true))
+		score_group.add_child(ui._label(":",22,BROADCAST_MUTED,true))
+		score_group.add_child(ui._label(str(m["score_b"]),27,BROADCAST_AWAY,true))
+		var final_badge:=PanelContainer.new()
+		final_badge.add_theme_stylebox_override("panel",ui._make_style(Color("#172a25"),Color("#5b9c78"),5))
+		top_row.add_child(final_badge)
+		var final_label: Label=ui._label("ФИНАЛ",10,GREEN,true)
+		final_label.custom_minimum_size=Vector2(48,22)
+		final_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		final_badge.add_child(final_label)
 		var meta_row:=HBoxContainer.new()
 		meta_row.add_theme_constant_override("separation",8)
 		box.add_child(meta_row)
@@ -1181,7 +1284,7 @@ static func _match_view(ui,body: VBoxContainer,opts: Dictionary,maps: Array) -> 
 		meta_row.add_child(event_link)
 		meta_row.add_child(ui._label("%s · %s" % [str(m.get("tier","")),Calendar.date_text(int(m["day"]))],11,MUTED,false))
 		_broadcast_team(ui,box,opts,m,0)
-		_broadcast_killfeed(ui,box,m)
+		_broadcast_killfeed(ui,box,opts,m)
 		_broadcast_team(ui,box,opts,m,1)
 		var note: Label = ui._label("K (HS) · убийства (хедшоты)     A (F) · ассисты (флеш-ассисты)     1vsX · выигранные клатчи",10,MUTED,false)
 		note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
