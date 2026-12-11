@@ -235,8 +235,9 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 	while active.size() < target and candidates.size() >= 9 and started < spawn_limit and attempts<spawn_limit+3:
 		if candidates.size()==9 and DarknetDuo.ready_loan_count(duo_loans,candidates)==0: break
 		attempts += 1
-		# Previous iteration sorts by distance; restore rank ordering before choosing an elite anchor.
-		candidates.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a["elo"])>int(b["elo"]))
+		# candidates starts in descending Elo order. All later operations only
+		# filter it or work on separate pool copies, so preserve that order
+		# instead of sorting the full roster again for every spawned room.
 		var rng := RandomNumberGenerator.new()
 		rng.seed = ("%d/%d/%d" % [day, hour, int(s["serial"])]).hash()
 		# Rotate across the rating ladder; every fourth lobby highlights elite Elo.
