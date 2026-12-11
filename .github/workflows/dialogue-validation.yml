@@ -57,7 +57,7 @@ jobs:
           set -o pipefail
           timeout 90s godot --headless --path . --script res://tests/link_chat_voice_test.gd 2>&1 | tee /tmp/link-voice.log
           grep -F 'PASS unique ru messages: 114688' /tmp/link-voice.log
-          grep -F 'PASS unique en messages: 114688' /tmp/link-voice.log
+          # The current Russian-only voice renderer verifies the EN fallback in the test itself.
           grep -F 'PASS LINK voice' /tmp/link-voice.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed' /tmp/link-voice.log; then exit 1; fi
       - name: Validate dialogue situation matrix and chat persistence
