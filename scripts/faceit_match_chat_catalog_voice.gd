@@ -5,6 +5,7 @@ extends RefCounted
 # REPORTED = description of a video interview, not audiovisual analysis;
 # OTHER_GAME = fictional adaptation of a public statement about another game.
 const Social = preload("res://scripts/faceit_match_chat_social_voice.gd")
+const Batch11 = preload("res://scripts/faceit_match_chat_voice_batch11.gd")
 const Speech = preload("res://scripts/faceit_match_chat_speech.gd")
 const Persona = preload("res://scripts/faceit_match_chat_personas.gd")
 const PACKS := {
@@ -659,7 +660,9 @@ static func freeze(account_uid: String,public_id: String,handle: String,role: St
 	if r=="AWPER": r="AWP"
 	if not ROLE_BANK.has(r): r="RIFLER"
 	var out := {"role":r,"focus":code%8,"reset":(code>>3)%8,"reply":(code>>6)%8,"rhythm":(code>>9)%8,"variation":posmod((account_uid+"/v10-variation").hash(),100)}
-	var row: Array=PACKS.get(handle,[])
+	# Previous revisions retain their already-frozen packs. Only new
+	# lobbies resolve the added V11 roster lines.
+	var row: Array=Batch11.PACKS.get(handle,PACKS.get(handle,[]))
 	if not handle.is_empty() and row.size()==6:
 		out["pack"]=row.slice(3,6).duplicate(true)
 	return out
