@@ -122,3 +122,43 @@ static func record_rumor(c: Dictionary, sender: String, receiver: String, uid: S
 static func share(c: Dictionary, sender: String, receiver: String, uid: String, event: String, day: int, acquainted: bool) -> bool:
 	if not acquainted or summary(c,sender,uid,day)["state"]!="SUSPICIOUS": return false
 	return record_rumor(c,sender,receiver,uid,event,day)
+
+
+# A private exchange during an actual attended team session. The caller
+# supplies the two participants, not an arbitrary list of world identities.
+# Only a direct suspicion can be passed; hearing a rumor is never enough.
+# At most one voluntary disclosure per sender per 14 days.
+static func conversation(c: Dictionary,sender: String,receiver: String,event: String,day: int,acquainted: bool) -> bool:
+	if not acquainted or sender==receiver or sender=="you" or not _valid(sender) or not _valid(receiver) or not _valid(event) or day<1: return false
+	var local:=_dict(_dict(c.get(FIELD)).get(sender))
+	if local.is_empty(): return false
+	var cooldown: Dictionary=_dict(c.get("identity_suspicion_last_shared"))
+	if day-int(cooldown.get(sender,-1000))<14: return false
+	# Stable personality variation; no global RNG consumption.
+	if posmod(hash(sender+"/"+event+"/private-rumor"),100)>=20: return false
+	var candidates:=local.keys()
+	candidates.sort()
+	for uid in candidates:
+		if not _valid(uid) or summary(c,sender,str(uid),day)["state"]!="SUSPICIOUS": continue
+		# Do not transmit a claim to somebody who already has direct evidence
+		# about this account. The rumor cannot upgrade their confidence.
+		var known:=summary(c,receiver,str(uid),day)
+		if int(known["support"])+int(known["counter"])>0: continue
+		if share(c,sender,receiver,str(uid),event,day,true):
+			cooldown[sender]=day
+			c["identity_suspicion_last_shared"]=cooldown
+			return true
+	return false
+
+# A team session is an actual opportunity for a private conversation. Only
+# one pair is selected, not all five members and never the opposing team.
+static func team_conversation(c: Dictionary,ids: Array,event: String,day: int) -> bool:
+	var people: Array[String]=[]
+	for raw in ids:
+		if raw is String and (raw=="you" or (raw.begins_with("npc_") and not raw.begins_with("npc_alt_"))) and not people.has(raw):
+			people.append(raw)
+	if people.size()<2: return false
+	people.sort()
+	var sender_index:=posmod(hash(event+"/speaker"),people.size())
+	var receiver_index:=(sender_index+1+posmod(hash(event+"/listener"),people.size()-1))%people.size()
+	return conversation(c,people[sender_index],people[receiver_index],event,day,true)
