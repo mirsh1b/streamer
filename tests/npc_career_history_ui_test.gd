@@ -198,9 +198,16 @@ func _run() -> void:
 	assert(not is_instance_valid(detail))
 	assert(game.get("profile_tab")=="FACEIT")
 	print("PASS: prehistory match opens safe archived profile fallback without false identity linking")
-	# The detail-window fixture temporarily disables the FACEIT workspace;
-	# restore the real workspace before asserting its CAREER tab.
-	game.faceit_workspace=true
+	# Re-enter through the real FACEIT route instead of mutating the workspace
+	# flag. The archived-player dialog can leave the account gate as the active
+	# route; restore or re-confirm the local session before opening the chronicle.
+	game.call("_faceit_enter_site",false)
+	for frame in range(5): await process_frame
+	var login_after_archive := game.find_child("FaceitLogin_main",true,false) as Button
+	if is_instance_valid(login_after_archive) and login_after_archive.is_visible_in_tree() and not login_after_archive.disabled:
+		login_after_archive.pressed.emit()
+		for frame in range(5): await process_frame
+	assert(bool(game.get("faceit_workspace")) and not bool(game.get("faceit_login_required")),"FACEIT workspace must be authenticated before reopening the NPC chronicle")
 	game.call("_open_profile",origin_id,"CAREER")
 	for frame in range(5): await process_frame
 	assert(game.get("active_page")=="PROFILE" and game.get("profile_tab")=="CAREER")
