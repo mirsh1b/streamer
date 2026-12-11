@@ -829,6 +829,14 @@ static func _sync_team_friend_links(c: Dictionary, s: Dictionary, index: Diction
 			if member.has("retired_day") or bool(member.get("faceit_no_account",false)):
 				continue
 			team_ids.append(member_id)
+		if str(tag) == human_tag and not team_ids.has("you"):
+			team_ids.append("you")
+		var unique_team_ids: Array = []
+		for raw_member_id in team_ids:
+			var unique_member_id := str(raw_member_id)
+			if not unique_member_id.is_empty() and not unique_team_ids.has(unique_member_id):
+				unique_team_ids.append(unique_member_id)
+		team_ids = unique_team_ids
 		for member_id in team_ids:
 			if member_id == "you":
 				var npc_ids: Array = team_ids.filter(func(value): return str(value) != "you")
