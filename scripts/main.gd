@@ -105,6 +105,7 @@ var aim_return_page := "OVERVIEW"
 var aim_notice := ""
 var aim_opponent := ""
 var aim_busy_ids: Array = []
+var aim_live_session: Dictionary = {}
 const FaceitRules = preload("res://scripts/faceit_rules.gd")
 const SocialDialogue = preload("res://scripts/social_dialogue.gd")
 const LinkGroups = preload("res://scripts/link_group_store.gd")
@@ -5141,13 +5142,16 @@ func _timed_activity(kind: String, minutes: int, pacing_speed: int = 1) -> void:
 
 
 func _finish_activity(save_result: int = -1) -> void:
+	var had_aim_live := not aim_live_session.is_empty()
 	activity_busy = false
 	activity_name = ""
 	activity_progress = 0
+	if had_aim_live:
+		aim_live_session.clear()
 	var saved := SaveManager.stage_career(career) if save_result<0 else save_result==1
 	var destination := activity_return_page if active_page == "CALENDAR" and not activity_return_page.is_empty() else active_page
 	activity_return_page = ""
-	if not (destination=="AIM" and AimUI.refresh_cups(self)):
+	if had_aim_live or not (destination=="AIM" and AimUI.refresh_cups(self)):
 		_show_page(destination)
 	else:
 		_refresh_clock()
@@ -6533,48 +6537,164 @@ func _respond_duel_offer(id: String,accept: bool) -> void:
 	_show_page("AIM")
 	_aim_play(false,id)
 
+func _wait_aim_live(seconds: float) -> void:
+	await get_tree().create_timer(maxf(0.05,seconds*match_pacing_scale)).timeout
+
 func _aim_play(cup: bool = false,challenge_id: String = "",money: bool = false) -> void:
-	if match_busy or activity_busy:
-		return
+	if match_busy or activity_busy or career.is_empty(): return
+	aim_notice = ""
 	Aim.expire(career)
+	var session: Dictionary = {}
 	if cup:
-		var event: Dictionary = Aim.state(career)["cup"]
-		if event.get("status","")!="ACTIVE" or (int(career["day"])-1)*1440+int(Calendar.state(career)["minute"])+Calendar.AIM_MINUTES>Aim.deadline_stamp(event):
+		session = Aim.prepare_cup_session(career)
+		var cup_kind := str(session.get("session_kind",""))
+		if session.is_empty() or cup_kind in ["CUP_AUTO","CUP_BYE"]:
+			Aim.cup_match(career)
+			_show_page("AIM")
 			return
 	elif money:
-		if not party_ids.is_empty() or Aim.money_offer(career).is_empty(): return
+		if not party_ids.is_empty(): return
+		session = Aim.prepare_money_session(career,randi())
 	elif not challenge_id.is_empty():
-		if not party_ids.is_empty() or not FaceitRules.duel_offer_reason(career,challenge_id).is_empty(): return
-	elif aim_opponent.is_empty() or not Aim.queue_pool(career,aim_mode).any(func(p): return str(p["id"])==aim_opponent) or Generations.retired(career, aim_opponent) or FaceitWorld.profile(career, aim_opponent).is_empty() or FaceitRules.is_blocked(career, aim_opponent) or Moderation.banned(career, aim_opponent) or not NPCActivity.can_train_aim(career,FaceitWorld.profile(career,aim_opponent),int(career["day"]),int(Calendar.state(career)["minute"])) or aim_opponent in FaceitWorld.live_ids(career):
-		aim_opponent = ""
-		_show_page("AIM")
-		return
-	if not Calendar.begin(career, "AIM_DUEL",cup):
-		return
-	var start := Calendar.stamp(career)
-	if cup:
-		set_meta("aim_display_cup",Aim.state(career)["cup"].duplicate(true))
-	var result := Aim.play_money(career,randi()) if money else (Aim.cup_match(career) if cup else (Aim.play_challenge(career,challenge_id,randi()) if not challenge_id.is_empty() else Aim.ranked(career, aim_opponent, aim_mode, randi())))
-	aim_opponent = ""
-	if result.is_empty():
-		if has_meta("aim_display_cup"): remove_meta("aim_display_cup")
-		Calendar.cancel_aim_start(career)
+		if not party_ids.is_empty(): return
+		session = Aim.prepare_challenge_session(career,challenge_id,randi())
+	else:
+		if aim_opponent.is_empty() or not Aim.queue_pool(career,aim_mode).any(func(p): return str(p["id"])==aim_opponent) or Generations.retired(career,aim_opponent) or FaceitWorld.profile(career,aim_opponent).is_empty() or FaceitRules.is_blocked(career,aim_opponent) or Moderation.banned(career,aim_opponent) or aim_opponent in FaceitWorld.live_ids(career):
+			aim_opponent = ""
+			_show_page("AIM")
+			return
+		session = Aim.prepare_ranked_session(career,aim_opponent,aim_mode,randi())
+	if session.is_empty():
 		if not challenge_id.is_empty():
 			aim_notice = "Не удалось начать дуэль. Вызов сохранён, попробуй позже."
+		elif money:
+			aim_notice = "Предложение или соперник больше недоступны."
+		else:
+			aim_opponent = ""
 		_show_page("AIM")
 		return
-	aim_busy_ids = [str(result["b"])]
-	var aim_person := FaceitWorld.profile(career,str(result["b"]))
-	if not aim_person.is_empty():
-		NPCActivity.reserve_aim(aim_person,int(career["day"]),int(Calendar.state(career)["minute"]),Calendar.AIM_MINUTES)
-	await _timed_activity("AIM_DUEL", Calendar.AIM_MINUTES)
-	if has_meta("aim_display_cup"): remove_meta("aim_display_cup")
+	var session_kind := str(session.get("session_kind",""))
+	var reserve_duration := Calendar.AIM_MAX_MINUTES
+	var start_day := int(career.get("day",1))
+	var start_minute := int(Calendar.state(career)["minute"])
+	var now_stamp := (start_day-1)*1440+start_minute
+	if cup:
+		var event: Dictionary = Aim.state(career)["cup"]
+		if event.get("status","")!="ACTIVE" or now_stamp+reserve_duration>Aim.deadline_stamp(event):
+			aim_notice = "До дедлайна кубка не хватает времени на полноценную дуэль."
+			_show_page("AIM")
+			return
+	var reason := Calendar.reason(career,"AIM_DUEL",cup,reserve_duration)
+	if not reason.is_empty():
+		aim_notice = reason
+		_show_page("AIM")
+		return
+	if not Calendar.begin(career,"AIM_DUEL",cup,reserve_duration):
+		aim_notice = Calendar.reason(career,"AIM_DUEL",cup,reserve_duration)
+		_show_page("AIM")
+		return
+	var start := Calendar.stamp(career)
+	var raw_a := str(session.get("a","you"))
+	var opponent_id := str(session.get("b","")) if raw_a=="you" else raw_a
+	var reserve_ids: Array = []
+	if cup:
+		for raw_id in Aim.state(career)["cup"].get("remaining",[]):
+			var id := str(raw_id)
+			if not id.is_empty() and id!="you" and not id in reserve_ids:
+				reserve_ids.append(id)
+	elif not opponent_id.is_empty():
+		reserve_ids.append(opponent_id)
+	aim_busy_ids = reserve_ids.duplicate()
+	for id in reserve_ids:
+		var person: Dictionary = FaceitWorld.profile(career,id)
+		if not person.is_empty():
+			NPCActivity.reserve_aim(person,start_day,start_minute,reserve_duration)
+	if cup:
+		Aim.set_cup_match_in_progress(true)
+		set_meta("aim_display_cup",Aim.state(career)["cup"].duplicate(true))
+	var opponent: Dictionary = FaceitWorld.profile(career,opponent_id)
+	var opponent_name := str(opponent.get("name",opponent_id))
+	activity_return_page = active_page
+	clock_running = false
+	clock_accumulator = 0.0
+	activity_busy = true
+	activity_name = "AIM_DUEL"
+	activity_progress = 0
+	aim_live_session = {"type":session_kind,"mode":str(session.get("mode","RIFLE")),"map":str(session.get("map","AIM ARENA")),"opponent_name":opponent_name,"score":[0,0],"rounds":[],"current_round":0,"elapsed_minutes":0,"duration_minutes":reserve_duration,"phase":"WARMUP"}
+	_show_page("AIM")
+	await _wait_aim_live(WARMUP_SECONDS)
+	await _advance_clock(Calendar.AIM_WARMUP_MINUTES,true,[],true)
+	var elapsed_minutes := Calendar.AIM_WARMUP_MINUTES
+	aim_live_session["elapsed_minutes"] = elapsed_minutes
+	aim_live_session["phase"] = "LIVE"
+	activity_progress = roundi(100.0*float(elapsed_minutes)/float(reserve_duration))
+	AimUI.refresh_live_duel(self)
+	_refresh_clock()
+	for round_index in range(25):
+		if round_index==12:
+			aim_live_session["phase"] = "HALFTIME"
+			AimUI.refresh_live_duel(self)
+			await _wait_aim_live(BREAK_SECONDS)
+			aim_live_session["phase"] = "LIVE"
+		aim_live_session["current_round"] = round_index+1
+		AimUI.refresh_live_duel(self)
+		await _wait_aim_live(ROUND_SECONDS)
+		var winner := Aim.play_duel_round(session)
+		if winner<0: break
+		var player_winner := winner if raw_a=="you" else 1-winner
+		var rounds: Array = aim_live_session["rounds"]
+		rounds.append(player_winner)
+		var score: Array = aim_live_session["score"]
+		score[player_winner] = int(score[player_winner])+1
+		aim_live_session["rounds"] = rounds
+		aim_live_session["score"] = score
+		await _advance_clock(Calendar.AIM_ROUND_MINUTES,true,[],true)
+		elapsed_minutes = Calendar.aim_duration(rounds.size())
+		aim_live_session["elapsed_minutes"] = elapsed_minutes
+		activity_progress = roundi(100.0*float(elapsed_minutes)/float(reserve_duration))
+		AimUI.refresh_live_duel(self)
+		_refresh_clock()
+		if Aim.duel_finished(session): break
+	var raw_result: Dictionary = Aim.duel_result(session)
+	var actual_rounds: Array = session.get("rounds",[])
+	var actual_duration := Calendar.aim_duration(actual_rounds.size())
+	if raw_result.is_empty():
+		aim_notice = "Матч не удалось завершить корректно. Рейтинг и статистика не изменены."
+	else:
+		aim_live_session["phase"] = "FINISHED"
+		aim_live_session["current_round"] = actual_rounds.size()
+		aim_live_session["elapsed_minutes"] = actual_duration
+		aim_live_session["duration_minutes"] = actual_duration
+		activity_progress = 100
+		AimUI.refresh_live_duel(self)
+		await _wait_aim_live(1.0)
+	var result: Dictionary = {}
+	if not raw_result.is_empty():
+		match session_kind:
+			"RANKED": result = Aim.settle_ranked_session(career,session)
+			"CHALLENGE": result = Aim.settle_challenge_session(career,session)
+			"MONEY": result = Aim.settle_money_session(career,session)
+			"CUP": result = Aim.cup_match(career,raw_result)
+	if cup:
+		Aim.set_cup_match_in_progress(false)
+		Aim.expire(career)
+	for id in reserve_ids:
+		var person: Dictionary = FaceitWorld.profile(career,id)
+		if not person.is_empty():
+			NPCActivity.finish_aim(person,start_day,start_minute,reserve_duration,actual_duration)
 	aim_busy_ids.clear()
-	Calendar.record(career, "AIM_DUEL", start, "%s %d:%d" % [result["mode"], result["our_score"], result["enemy_score"]])
-	aim_tab = "CUPS" if cup else "HISTORY"
-	aim_history_filter = "ALL"
-	aim_history_page = 0
-	aim_history_index = 0
+	if has_meta("aim_display_cup"): remove_meta("aim_display_cup")
+	if result.is_empty():
+		if raw_result.is_empty():
+			Calendar.record(career,"AIM_DUEL",start,"MATCH ERROR · "+session_kind)
+		else:
+			aim_notice = "Матч завершён, но результат не удалось сохранить."
+	else:
+		Calendar.record(career,"AIM_DUEL",start,"%s %d:%d"%(result["mode"],result["our_score"],result["enemy_score"]))
+		aim_tab = "CUPS" if cup else "HISTORY"
+		aim_history_filter = "ALL"
+		aim_history_page = 0
+		aim_history_index = 0
 	_finish_activity()
 
 func _aim_pick_cup(id: String) -> void:

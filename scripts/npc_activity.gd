@@ -968,6 +968,27 @@ static func reserve_aim(p: Dictionary,day: int,minute: int,duration: int) -> voi
 	mark_activity_end(p,at+duration)
 	s["until"] = at+duration+15 if day<1 and int(s["until"])==0 else maxi(int(s["until"]),at+duration+15)
 
+static func finish_aim(p: Dictionary,day: int,minute: int,reserved_duration: int,actual_duration: int) -> void:
+	if p.is_empty(): return
+	var s: Dictionary = ledger(p)
+	var at := (day-1)*1440+minute
+	var reserved_end := at+maxi(0,reserved_duration)
+	var actual_end := at+maxi(0,actual_duration)
+	if int(s.get("aim_start",-1))==at:
+		s["aim_until"] = actual_end
+	var kept: Array = []
+	for row in LifeTime.entries(p):
+		if row is Dictionary and str(row.get("kind",""))=="AIM DUEL" and int(row.get("start",LifeTime.NONE))==at:
+			continue
+		kept.append(row)
+	if actual_duration>0:
+		kept.append({"start":at,"end":actual_end,"kind":"AIM DUEL"})
+	p["life_intervals"] = kept
+	if int(s.get("last_end",LifeTime.NONE))==reserved_end:
+		s["last_end"] = actual_end
+	if int(s.get("until",0))==reserved_end+15:
+		s["until"] = actual_end+15
+
 static func can_train_aim(c: Dictionary,p: Dictionary,day: int,minute: int,busy_index: Variant = null) -> bool:
 	if faceit_busy(c,str(p.get("id","")),busy_index) or aim_busy(p,day,minute): return false
 	if dm_busy(c,str(p.get("id","")),day,minute):

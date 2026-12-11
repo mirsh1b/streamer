@@ -22,7 +22,10 @@ const Aim = preload("res://scripts/aim_hub.gd")
 const MORNING := 480
 const NIGHT := 1380
 const CUP_TIME := 1080
-const AIM_MINUTES := 15
+const AIM_WARMUP_MINUTES := 10
+const AIM_ROUND_MINUTES := 3
+const AIM_MINUTES := AIM_WARMUP_MINUTES + 13*AIM_ROUND_MINUTES
+const AIM_MAX_MINUTES := AIM_WARMUP_MINUTES + 25*AIM_ROUND_MINUTES
 const AIM_ENERGY := 8
 const MAX_AIM := 6
 # Two full cup paths may require eleven maps in one day (5 + 6).
@@ -38,6 +41,9 @@ const FATIGUE_LIMIT := 60.0
 const MIN_SLEEP_MINUTES := 360
 const Dates = preload("res://scripts/career_dates.gd")
 const EPOCH := Dates.EPOCH
+
+static func aim_duration(rounds: int) -> int:
+	return AIM_WARMUP_MINUTES+maxi(0,rounds)*AIM_ROUND_MINUTES
 
 static func state(c: Dictionary) -> Dictionary:
 	var s: Dictionary = c.get("calendar", {}) if c.get("calendar", {}) is Dictionary else {}
@@ -110,7 +116,7 @@ static func mark_activity(c: Dictionary, kind: String, count: int = 1) -> void:
 	for i in range(count):
 		s["activity_starts"].append({"at":now,"kind":kind})
 
-static func reason(c: Dictionary, kind: String, cup: bool = false) -> String:
+static func reason(c: Dictionary, kind: String, cup: bool = false, duration_override: int = -1) -> String:
 	# UI probes during scene handover must not initialize activities in a partial save.
 	if not c.has("day"):
 		return "Career is not loaded."
@@ -136,10 +142,12 @@ static func reason(c: Dictionary, kind: String, cup: bool = false) -> String:
 	var duration := TRAIN_MINUTES if kind == "TRAINING" else (REST_MINUTES if kind == "REST" else MATCH_RESERVE)
 	var cost := TRAIN_ENERGY if kind == "TRAINING" else (0 if kind == "REST" else MATCH_ENERGY)
 	if kind == "AIM_DUEL":
-		duration = AIM_MINUTES
+		duration = AIM_MAX_MINUTES
 		cost = AIM_ENERGY
 		if maxi(int(s["aim"]),recent_count(c,"AIM")) >= (MAX_AIM_CUP if cup else MAX_AIM):
 			return "Daily aim duel limit reached."
+	if duration_override>0:
+		duration = duration_override
 	if kind in ["OFFICIAL","TRIAL"] and (minute < MORNING or minute + duration > NIGHT):
 		return "Not enough time today. Rest or advance to morning."
 	if int(s["energy"]) < cost:
@@ -162,8 +170,8 @@ static func reason(c: Dictionary, kind: String, cup: bool = false) -> String:
 		if team_kind=="TRAIN" and kind=="TRAINING" and maxi(int(s["training"]),recent_count(c,"TRAIN"))+1>=MAX_TRAINING: return "Reserve the last training slot for the team."
 	return ""
 
-static func begin(c: Dictionary, kind: String, cup: bool = false) -> bool:
-	if not reason(c, kind,cup).is_empty():
+static func begin(c: Dictionary, kind: String, cup: bool = false, duration_override: int = -1) -> bool:
+	if not reason(c,kind,cup,duration_override).is_empty():
 		return false
 	var s := state(c)
 	if kind == "TRAINING":

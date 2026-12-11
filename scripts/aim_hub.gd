@@ -28,6 +28,7 @@ const EVENING_VERSION := 2
 const CUP_OPEN_MINUTE := 480
 const CUP_CLOSE_OFFSET := 2 * 1440 + 1080
 const NPC_DUEL_HOUR := 19 # legacy fixture; daily activity now chooses its own hour
+static var _cup_match_in_progress := false
 
 static func npc_duel_hour(day: int) -> int:
 	return 12+Activity.life_roll({"id":"aim-community"},day,"daily-duel-time",5)
@@ -726,26 +727,58 @@ static func opponents(c: Dictionary, count: int, seed_value: int, mode: String =
 			break
 	return ids
 
-static func simulate(a: Dictionary, b: Dictionary, mode: String, seed_value: int) -> Dictionary:
+static func create_duel_session(a: Dictionary,b: Dictionary,mode: String,seed_value: int) -> Dictionary:
+	if a.is_empty() or b.is_empty() or not mode in MODES: return {}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
-	var sa := power(a, mode) + Form.modifier(Form.ensure(a)) * 0.65
-	var sb := power(b, mode) + Form.modifier(Form.ensure(b)) * 0.65
-	var av := float(Attributes.ensure(a).get("consistency", 50.0))
-	var bv := float(Attributes.ensure(b).get("consistency", 50.0))
-	sa += rng.randfn(0.0, 5.0 - av * 0.035)
-	sb += rng.randfn(0.0, 5.0 - bv * 0.035)
-	var score := [0, 0]
-	var timeline: Array = []
-	var momentum := 0.0
-	# First to 13. No draws.
-	while maxi(score[0], score[1]) < 13:
-		var chance := 1.0 / (1.0 + exp(-(sa - sb + momentum) / 22.0))
-		var winner := 0 if rng.randf() < clampf(chance, 0.08, 0.92) else 1
-		score[winner] += 1
-		momentum = clampf(momentum * 0.6 + (1.2 if winner == 0 else -1.2), -3.0, 3.0)
-		timeline.append(winner)
-	return {"a": str(a.get("id", "you")), "b": str(b.get("id", "you")), "name": str(b.get("name", b.get("player_name", ""))), "mode": mode, "map": MAPS.get(mode, MAPS["RIFLE"]), "our_score": score[0], "enemy_score": score[1], "won": score[0] > score[1], "rounds": timeline}
+	var sa := power(a,mode)+Form.modifier(Form.ensure(a))*0.65
+	var sb := power(b,mode)+Form.modifier(Form.ensure(b))*0.65
+	var av := float(Attributes.ensure(a).get("consistency",50.0))
+	var bv := float(Attributes.ensure(b).get("consistency",50.0))
+	sa += rng.randfn(0.0,5.0-av*0.035)
+	sb += rng.randfn(0.0,5.0-bv*0.035)
+	return {"rng":rng,"sa":sa,"sb":sb,"score":[0,0],"rounds":[],"momentum":0.0,"a":str(a.get("id","you")),"b":str(b.get("id","you")),"name":str(b.get("name",b.get("player_name",""))),"mode":mode,"map":MAPS.get(mode,MAPS["RIFLE"])}
+
+# A single shared round engine keeps live duels and background NPC matches deterministic.
+static func play_duel_round(session: Dictionary) -> int:
+	if session.is_empty(): return -1
+	var rng_value: Variant = session.get("rng")
+	if not rng_value is RandomNumberGenerator: return -1
+	var score: Array = session.get("score",[])
+	if score.size()!=2 or maxi(int(score[0]),int(score[1]))>=13: return -1
+	var rng: RandomNumberGenerator = rng_value
+	var sa := float(session.get("sa",0.0))
+	var sb := float(session.get("sb",0.0))
+	var momentum := float(session.get("momentum",0.0))
+	var chance := 1.0/(1.0+exp(-(sa-sb+momentum)/22.0))
+	var winner := 0 if rng.randf()<clampf(chance,0.08,0.92) else 1
+	score[winner] = int(score[winner])+1
+	momentum = clampf(momentum*0.6+(1.2 if winner==0 else -1.2),-3.0,3.0)
+	var timeline: Array = session.get("rounds",[])
+	timeline.append(winner)
+	session["score"] = score
+	session["rounds"] = timeline
+	session["momentum"] = momentum
+	return winner
+
+static func duel_finished(session: Dictionary) -> bool:
+	var score: Array = session.get("score",[])
+	return score.size()==2 and maxi(int(score[0]),int(score[1]))>=13
+
+static func duel_result(session: Dictionary) -> Dictionary:
+	if not duel_finished(session): return {}
+	var score: Array = session.get("score",[])
+	var timeline: Array = session.get("rounds",[])
+	return {"a":str(session.get("a","you")),"b":str(session.get("b","you")),"name":str(session.get("name","")),"mode":str(session.get("mode","RIFLE")),"map":str(session.get("map",MAPS["RIFLE"])),"our_score":int(score[0]),"enemy_score":int(score[1]),"won":int(score[0])>int(score[1]),"rounds":timeline.duplicate()}
+
+static func _play_session_to_end(session: Dictionary) -> Dictionary:
+	if session.is_empty(): return {}
+	while not duel_finished(session):
+		if play_duel_round(session)<0: break
+	return duel_result(session)
+
+static func simulate(a: Dictionary,b: Dictionary,mode: String,seed_value: int) -> Dictionary:
+	return _play_session_to_end(create_duel_session(a,b,mode,seed_value))
 
 # NPC rankings and player rankings share the same Elo offsets, but personal
 # career history, energy and FACEIT rating are never changed by NPC duels.
@@ -947,40 +980,70 @@ static func _remember(c: Dictionary, result: Dictionary, ranked: bool) -> void:
 	Attributes.practice_aim(c,mode,int(c["day"]))
 	Form.update(c, "AIM_DUEL", int(c["day"]), 1.0 + float(int(result["our_score"]) - int(result["enemy_score"])) / 26.0, won, result["rounds"].size())
 
-static func ranked(c: Dictionary, id: String, mode: String, seed_value: int) -> Dictionary:
-	if not mode in MODES or id == "you" or Injuries.blocked(c,int(c.get("day",1))):
-		return {}
-	var p := World.profile(c, id)
-	if p.is_empty() or p.has("retired_day") or Moderation.banned(c, id) or Rules.is_blocked(c, id) or id in World.live_ids(c) or not Activity.can_train_aim(c,p,int(c.get("day",1)),int(c.get("calendar",{}).get("minute",Rules.queue_hour(c)*60))):
-		return {}
-	var result := simulate(c, p, mode, seed_value)
-	_remember(c, result, true)
+static func prepare_ranked_session(c: Dictionary,id: String,mode: String,seed_value: int) -> Dictionary:
+	if not mode in MODES or id=="you" or Injuries.blocked(c,int(c.get("day",1))): return {}
+	var p := World.profile(c,id)
+	if p.is_empty() or p.has("retired_day") or Moderation.banned(c,id) or Rules.is_blocked(c,id) or id in World.live_ids(c) or not Activity.can_train_aim(c,p,int(c.get("day",1)),int(c.get("calendar",{}).get("minute",Rules.queue_hour(c)*60))): return {}
+	var session: Dictionary = create_duel_session(c,p,mode,seed_value)
+	session["session_kind"] = "RANKED"
+	return session
+
+static func settle_ranked_session(c: Dictionary,session: Dictionary) -> Dictionary:
+	if str(session.get("session_kind",""))!="RANKED": return {}
+	var result: Dictionary = duel_result(session)
+	if result.is_empty() or World.profile(c,str(result["b"])).is_empty(): return {}
+	_remember(c,result,true)
 	return result
+
+static func ranked(c: Dictionary,id: String,mode: String,seed_value: int) -> Dictionary:
+	var session: Dictionary = prepare_ranked_session(c,id,mode,seed_value)
+	if session.is_empty(): return {}
+	_play_session_to_end(session)
+	return settle_ranked_session(c,session)
 
 # Direct challenges are deliberately unranked: consenting to a rematch
 # cannot be used to select opponents for repeated Elo farming.
-static func play_challenge(c: Dictionary,id: String,seed_value: int) -> Dictionary:
+static func prepare_challenge_session(c: Dictionary,id: String,seed_value: int) -> Dictionary:
 	if not Rules.duel_offer_reason(c,id).is_empty() or Injuries.blocked(c,int(c.get("day",1))): return {}
 	var p := World.profile(c,id)
 	if p.is_empty(): return {}
-	var s := Rules.social(c)
-	var mode := str(s["duel_offers"][id].get("mode","RIFLE"))
+	var social: Dictionary = Rules.social(c)
+	var mode := str(social["duel_offers"][id].get("mode","RIFLE"))
 	if not mode in MODES: return {}
-	var result := simulate(c,p,mode,seed_value)
-	if result.is_empty(): return {}
-	result["friendly_challenge"]=true
-	result["a_name"]=str(c.get("player_name","You"))
+	var session: Dictionary = create_duel_session(c,p,mode,seed_value)
+	session["session_kind"] = "CHALLENGE"
+	session["challenge_id"] = id
+	return session
+
+static func settle_challenge_session(c: Dictionary,session: Dictionary) -> Dictionary:
+	if str(session.get("session_kind",""))!="CHALLENGE": return {}
+	var id := str(session.get("challenge_id",session.get("b","")))
+	var p := World.profile(c,id)
+	var result: Dictionary = duel_result(session)
+	if p.is_empty() or result.is_empty(): return {}
+	result["friendly_challenge"] = true
+	result["a_name"] = str(c.get("player_name","You"))
 	Rules.close_duel_offer(c,id,"PLAYED")
-	s["opponent_contact_until"][id]=int(c.get("day",1))+3
+	var social: Dictionary = Rules.social(c)
+	social["opponent_contact_until"][id] = int(c.get("day",1))+3
 	_remember(c,result,false)
 	_record_npc(c,p,not bool(result["won"]),0,result,false)
 	_cup_load(p,result,false,int(c["day"]))
 	return result
 
+static func play_challenge(c: Dictionary,id: String,seed_value: int) -> Dictionary:
+	var session: Dictionary = prepare_challenge_session(c,id,seed_value)
+	if session.is_empty(): return {}
+	_play_session_to_end(session)
+	return settle_challenge_session(c,session)
+
+static func set_cup_match_in_progress(value: bool) -> void:
+	_cup_match_in_progress = value
+
 static func expire(c: Dictionary) -> void:
 	var s := state(c)
 	var cup: Dictionary = s["cup"]
-	if cup.get("status", "") == "ACTIVE" and _stamp(c)>=deadline_stamp(cup):
+	if cup.get("status", "") == "ACTIVE" and not _cup_match_in_progress and _stamp(c)>=deadline_stamp(cup):
 		var remaining: Array = cup["remaining"]
 		var stage := int(cup["stage"])
 		# Mark the human out before recording NPC maps: state() validates active brackets.
@@ -1342,16 +1405,28 @@ static func _money_settle(c: Dictionary,a: String,b: String,stake: int,won: bool
 	if (a if won else b)!="you": winner["prizes"] = int(winner.get("prizes",0))+2*stake
 	return true
 
-static func play_money(c: Dictionary,seed_value: int) -> Dictionary:
+static func prepare_money_session(c: Dictionary,seed_value: int) -> Dictionary:
 	var offer := money_offer(c)
 	if offer.is_empty(): return {}
 	var id := str(offer["id"])
 	var p := World.profile(c,id)
 	if p.is_empty() or p.has("retired_day") or Moderation.banned(c,id) or Rules.is_blocked(c,id) or id in World.live_ids(c) or not Activity.can_train_aim(c,p,int(c["day"]),int(c.get("calendar",{}).get("minute",Rules.queue_hour(c)*60))): return {}
-	var result := simulate(c,p,str(offer["mode"]),seed_value)
-	if result.is_empty() or not _money_settle(c,"you",id,int(offer["stake"]),bool(result["won"])): return {}
-	result["money_stake"] = int(offer["stake"])
-	result["money_profit"] = int(offer["stake"])*(1 if result["won"] else -1)
+	var session: Dictionary = create_duel_session(c,p,str(offer["mode"]),seed_value)
+	if session.is_empty(): return {}
+	session["session_kind"] = "MONEY"
+	session["money_offer"] = offer.duplicate(true)
+	return session
+
+static func settle_money_session(c: Dictionary,session: Dictionary) -> Dictionary:
+	if str(session.get("session_kind",""))!="MONEY": return {}
+	var offer: Dictionary = session.get("money_offer",{})
+	var id := str(offer.get("id",session.get("b","")))
+	var stake := int(offer.get("stake",0))
+	var p := World.profile(c,id)
+	var result: Dictionary = duel_result(session)
+	if p.is_empty() or result.is_empty() or not _money_settle(c,"you",id,stake,bool(result["won"])): return {}
+	result["money_stake"] = stake
+	result["money_profit"] = stake*(1 if result["won"] else -1)
 	result["friendly_challenge"] = true
 	result["a_name"] = str(c.get("player_name","You"))
 	_record_npc(c,p,not bool(result["won"]),0,result,false)
@@ -1359,6 +1434,12 @@ static func play_money(c: Dictionary,seed_value: int) -> Dictionary:
 	state(c)["money_offer"] = {}
 	_remember(c,result,false)
 	return result
+
+static func play_money(c: Dictionary,seed_value: int) -> Dictionary:
+	var session: Dictionary = prepare_money_session(c,seed_value)
+	if session.is_empty(): return {}
+	_play_session_to_end(session)
+	return settle_money_session(c,session)
 
 static func _charge_entry(c: Dictionary,reg: Dictionary,id: String) -> bool:
 	var fee := entry_fee(reg)
@@ -1687,14 +1768,54 @@ static func _finish_cup(c: Dictionary, status: String, prize: int) -> void:
 	while s["cups"].size() > 12:
 		s["cups"].pop_back()
 
-static func cup_match(c: Dictionary) -> Dictionary:
+static func prepare_cup_session(c: Dictionary) -> Dictionary:
+	if Injuries.blocked(c,int(c.get("day",1))): return {}
+	var cup: Dictionary = state(c)["cup"]
+	if cup.get("status","")!="ACTIVE": return {}
+	var stage := int(cup["stage"])
+	var a_id := ""
+	var b_id := ""
+	var seed_value := 0
+	if is_final(cup,stage):
+		var series := final_series(cup)
+		if series.is_empty(): return {"session_kind":"CUP_AUTO"}
+		var wins: Array = series["wins"]
+		if maxi(int(wins[0]),int(wins[1]))>=2: return {"session_kind":"CUP_AUTO"}
+		a_id = str(series["a"])
+		b_id = str(series["b"])
+		seed_value = int(cup["seed"])+stage*100+int(series["maps"].size())*1009
+	else:
+		var remaining: Array = cup.get("remaining",[])
+		for i in range(0,remaining.size(),2):
+			if i+1>=remaining.size(): continue
+			var candidate_a := str(remaining[i])
+			var candidate_b := str(remaining[i+1])
+			if candidate_a=="you" or candidate_b=="you":
+				a_id = candidate_a
+				b_id = candidate_b
+				if a_id.is_empty() or b_id.is_empty(): return {"session_kind":"CUP_BYE"}
+				seed_value = int(cup["seed"])+stage*100+i
+				break
+	if a_id.is_empty() or b_id.is_empty(): return {}
+	var a: Dictionary = c if a_id=="you" else World.profile(c,a_id)
+	var b: Dictionary = c if b_id=="you" else World.profile(c,b_id)
+	if a.is_empty() or b.is_empty(): return {"session_kind":"CUP_AUTO"}
+	var session: Dictionary = create_duel_session(a,b,str(cup["mode"]),seed_value)
+	if session.is_empty(): return {"session_kind":"CUP_AUTO"}
+	session["session_kind"] = "CUP"
+	session["cup_a"] = a_id
+	session["cup_b"] = b_id
+	session["cup_stage"] = stage
+	return session
+
+static func cup_match(c: Dictionary,prepared_result: Dictionary = {}) -> Dictionary:
 	if Injuries.blocked(c,int(c.get("day",1))): return {}
 	expire(c)
 	var cup: Dictionary = state(c)["cup"]
 	if cup.get("status", "") != "ACTIVE":
 		return {}
 	if is_final(cup):
-		return _play_final_map(c,cup)
+		return _play_final_map(c,cup,prepared_result)
 	var remaining: Array = cup["remaining"]
 	var stage := int(cup["stage"])
 	var winners: Array = []
@@ -1710,7 +1831,7 @@ static func cup_match(c: Dictionary) -> Dictionary:
 		if a.is_empty() or b.is_empty():
 			_finish_cup(c, "EXPIRED", 0)
 			return {}
-		var result := simulate(a, b, str(cup["mode"]), int(cup["seed"]) + stage * 100 + i)
+		var result: Dictionary = prepared_result.duplicate(true) if not prepared_result.is_empty() and str(prepared_result.get("a",""))==a_id and str(prepared_result.get("b",""))==b_id else simulate(a,b,str(cup["mode"]),int(cup["seed"])+stage*100+i)
 		result["a_name"] = str(a.get("name",a.get("player_name",a_id)))
 		result["ranked"] = false
 		cup["results"].append({"stage": stage, "a": a_id, "b": b_id, "score": "%d:%d" % [result["our_score"], result["enemy_score"]], "winner": a_id if result["won"] else b_id,"best_of":1,"rounds":result["rounds"].duplicate()})
@@ -1741,7 +1862,7 @@ static func cup_match(c: Dictionary) -> Dictionary:
 		_advance_human_byes(c,cup)
 	return own
 
-static func _play_final_map(c: Dictionary,cup: Dictionary) -> Dictionary:
+static func _play_final_map(c: Dictionary,cup: Dictionary,prepared_result: Dictionary = {}) -> Dictionary:
 	var series := final_series(cup)
 	if series.is_empty():
 		return {}
@@ -1756,7 +1877,7 @@ static func _play_final_map(c: Dictionary,cup: Dictionary) -> Dictionary:
 	if maxi(wins[0],wins[1])>=2:
 		return {}
 	var stage := int(cup["stage"])
-	var result := _series_map(a,b,cup,stage,0,maps.size())
+	var result: Dictionary = prepared_result.duplicate(true) if not prepared_result.is_empty() and str(prepared_result.get("a",""))==a_id and str(prepared_result.get("b",""))==b_id else _series_map(a,b,cup,stage,0,maps.size())
 	result["a_name"] = str(a.get("name",a.get("player_name",a_id)))
 	result["ranked"] = false
 	maps.append(result.duplicate(true))
