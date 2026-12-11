@@ -3,7 +3,6 @@ extends Node
 # Only load our exact build, and never trust a previously extracted DLL blindly.
 const PAYLOAD := "res://generated/native_runtime/"
 const SUPPORTED_ENGINE_BUILDS := {
-	"4.7.2.stable.official.ed1daf0bf": [4, 7, 2, "ed1daf0bf"],
 	"4.8.stable.official.6b1d9928d": [4, 8, 0, "6b1d9928d"]
 }
 
@@ -67,7 +66,7 @@ func _load_payload(id:String,digest:String,platform:String) -> bool:
 	var descriptor := root.path_join("nr_%s_%d.gdextension"%[id,OS.get_process_id()])
 	var config := ConfigFile.new()
 	config.set_value("configuration","entry_symbol","nr_native_core_init" if id=="core" else "nr_native_round_init")
-	config.set_value("configuration","compatibility_minimum","4.7")
+	config.set_value("configuration","compatibility_minimum","4.8")
 	config.set_value("libraries","windows.x86_64" if platform=="Windows" else "linux.x86_64",binary)
 	if config.save(descriptor)!=OK: return false
 	var status := GDExtensionManager.load_extension(descriptor)
