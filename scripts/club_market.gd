@@ -747,8 +747,6 @@ static func _remember_team_friends(c: Dictionary,social: Dictionary,own_id: Stri
 	var team_friends: Array = raw_team.duplicate() if raw_team is Array else []
 	var raw_friends: Variant = social.get("friends",[])
 	var friends: Array = raw_friends.duplicate() if raw_friends is Array else []
-	var raw_links: Variant = social.get("friend_links",{})
-	var links: Dictionary = raw_links if raw_links is Dictionary else {}
 	var raw_requests: Variant = social.get("friend_requests",{})
 	var requests: Dictionary = raw_requests if raw_requests is Dictionary else {}
 	for raw in team_ids:
@@ -776,7 +774,8 @@ static func _remember_team_friends(c: Dictionary,social: Dictionary,own_id: Stri
 	friends.sort()
 	social["team_friends"] = team_friends
 	social["friends"] = friends
-	social["friend_links"] = links
+	var final_links: Variant = social.get("friend_links",{})
+	social["friend_links"] = final_links if final_links is Dictionary else {}
 	social["friend_requests"] = requests
 
 static func _remember_person_team_friends(c: Dictionary,p: Dictionary,team_ids: Array,club_tag: String,index: Dictionary) -> void:
