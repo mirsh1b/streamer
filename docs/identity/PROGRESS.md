@@ -39,3 +39,8 @@ Next session: verify 3A dedicated CI and proceed to 3B independent LINK contacts
 
 - [ ] 9A: shared person/official-board validation wired to HLTV and annual awards; isolated method tests passed, full current-source production and save gates open. See [STAGE_09.md](STAGE_09.md). No earlier stage marked complete.
 - [ ] 9B: verified person reputation, community qualification and symmetric team scouting; policy and earlier identity gates still open.
+
+### Stage 8 — parallel assigned work (IN PROGRESS)
+
+- [ ] 8A: DARKNET sale/loan identity boundary. Shared Trade._take invalidates outgoing holder LINK verification; human customer return metadata no longer restores old verification (b8f0421, f6cbbca). Explicit reconnection required after return; no changes to price, ELO, account history or personal LINK identity. Static source review only; symmetric sale/loan/return and save/load tests pending.
+- [ ] 8B: observer-local social consequences, disclosure and account-versus-person graph policy; depends on stages 4–7. No automatic public exposure of private contracts or transactions. Earlier stages remain open.
