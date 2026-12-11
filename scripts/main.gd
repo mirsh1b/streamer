@@ -3926,7 +3926,6 @@ func _career_action(action: String, tag: String = "") -> void:
 		var simulator: Variant=session["simulator"]
 		var format_version := MatchFormat.version_of(simulator.result)
 		var half_rounds := MatchFormat.half(format_version)
-		var regulation := MatchFormat.regulation(format_version)
 		while not bool(simulator.finished):
 			var completed_rounds: int=simulator.result.get("rounds",[]).size()
 			if completed_rounds==half_rounds or MatchFormat.overtime_reset(completed_rounds,format_version):
