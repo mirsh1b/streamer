@@ -313,7 +313,8 @@ static func weekly(c: Dictionary,person: Dictionary,day: int,snapshot: Dictionar
 	var id := str(person.get("id",""))
 	var uid := Identity.uid_for(id)
 	if uid.is_empty() or id=="you" or posmod(day,7)!=posmod(uid.hash(),7): return
-	Ambitions.review(c,person,day,Ambitions.faceit_evidence(c,person,id,snapshot))
+	var ambition_evidence := Ambitions.faceit_evidence(c,person,id,snapshot)
+	Ambitions.review(c,person,day,ambition_evidence)
 	var old := current(person,id,day)
 	if not old.is_empty() and day-int(old["day"])<7: return
 	var club := str(person.get("career_life",{}).get("club",""))
@@ -359,8 +360,11 @@ static func weekly(c: Dictionary,person: Dictionary,day: int,snapshot: Dictionar
 	if recovery_faceit:
 		_write(person,"FACEIT",day,"","weekly",true,faceit_uid)
 	else:
-		var mention_goal := topic in ["GENERAL","PRO","FREE"] and posmod((uid+"/goal-bio/"+str(day)).hash(),3)==0
-		_write(person,topic,day,"","weekly",false,faceit_uid,Ambitions.bio_clause(c,person,day,"ru") if mention_goal else "",Ambitions.bio_clause(c,person,day,"en") if mention_goal else "")
+		var mention_goal := (topic in ["GENERAL","PRO","FREE"] or topic.begins_with("FACEIT")) and posmod((uid+"/goal-bio/"+str(day)).hash(),3)==0
+		# Account-dependent ambitions can appear only in an account-bound
+		# FACEIT status, never in the generic public biography.
+		var goal_evidence := ambition_evidence if topic.begins_with("FACEIT") else {}
+		_write(person,topic,day,"","weekly",false,faceit_uid,Ambitions.bio_clause(c,person,day,"ru",goal_evidence) if mention_goal else "",Ambitions.bio_clause(c,person,day,"en",goal_evidence) if mention_goal else "")
 
 static func tournament(c: Dictionary,event: Dictionary,day: int,event_key: String,mvp_id: String) -> void:
 	if bool(c.get("_world_generation_active",false)): return
