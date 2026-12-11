@@ -512,17 +512,18 @@ static func _link_navigation(ui, nav: VBoxContainer, state: Dictionary, guest: b
 	var purple := Color("#a890ff")
 	var cyan := Color("#56dce2")
 	_link_nav_item(ui,nav,"?  Справочник общения" if ru else "?  Communication guide","LINK_GUIDE","LinkGuideNav",cyan)
+	_link_nav_item(ui,nav,"▣  Личные сообщения" if ru else "▣  Private messages","LINK_DM","LinkPrivateNav",purple)
 	if guest:
 		_link_nav_item(ui,nav,"◈  Профиль LINK" if ru else "◈  LINK profile","LINK_PROFILE","LinkIdentityNav",purple)
 		_link_nav_item(ui,nav,"#  LINK Classic","COMMUNITY","LinkSection_CLASSIC",purple)
 		_link_nav_item(ui,nav,("Групповые чаты" if ru else "Group chats")+(" (%d)"%LinkGroupsUI.G.invite_count(ui.career) if LinkGroupsUI.G.invite_count(ui.career)>0 else ""),"GROUPS","LinkGroupsNav",purple)
-		nav.add_child(_link_label("FACEIT нужен для пати и личных диалогов." if ru else "FACEIT is required for parties and private messages.",13,Color("#9fa9c2")))
+		nav.add_child(_link_label("FACEIT нужен только для функций FACEIT." if ru else "FACEIT is only required for FACEIT features.",13,Color("#9fa9c2")))
 		var login := _link_button(ui,"FACEIT  ↗",Callable(ui.browser_shell,"open_site").bind("faceit"),false,Color("#ed985b"))
 		nav.add_child(login)
 		return
-	_link_nav_item(ui,nav,"▣  Диалоги" if ru else "▣  Messages","MESSAGES","LinkSection_SOCIAL",purple)
+	_link_nav_item(ui,nav,"FACEIT · Диалоги" if ru else "FACEIT · Messages","MESSAGES","LinkSection_SOCIAL",purple)
 	_link_nav_item(ui,nav,("Групповые чаты" if ru else "Group chats")+(" (%d)"%LinkGroupsUI.G.invite_count(ui.career) if LinkGroupsUI.G.invite_count(ui.career)>0 else ""),"GROUPS","LinkGroupsNav",purple)
-	_link_nav_item(ui,nav,"♧  Друзья" if ru else "♧  Friends","FRIENDS","SocialTabFRIENDS",purple)
+	_link_nav_item(ui,nav,"FACEIT · Друзья" if ru else "FACEIT · Friends","FRIENDS","SocialTabFRIENDS",purple)
 	var pending := 0
 	for request in Rules.request_rows(state,"IN"):
 		pending += int(request.get("status","")=="INCOMING")
@@ -566,7 +567,7 @@ const LinkVisuals = preload("res://scripts/link_visuals.gd")
 const LinkGroupsUI = preload("res://scripts/link_group_ui.gd")
 
 static func _link_social(ui, state: Dictionary, guest: bool = false) -> void:
-	if guest and not ui.social_tab in ["COMMUNITY","LINK_PROFILE","GROUPS","LINK_GUIDE"]: ui.social_tab="LINK_PROFILE"
+	if guest and not ui.social_tab in ["COMMUNITY","LINK_PROFILE","GROUPS","LINK_GUIDE","LINK_DM"]: ui.social_tab="LINK_DM"
 	var ru: bool = ui.ui_language=="ru"
 	ui.shell_topbar.hide()
 	ui.shell_background.color = Color("#0d0f17")
@@ -592,6 +593,7 @@ static func _link_social(ui, state: Dictionary, guest: bool = false) -> void:
 		notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		content.add_child(notice)
 	match ui.social_tab:
+		"LINK_DM": load("res://scripts/link_private_ui.gd").build(ui,content)
 		"LINK_PROFILE": LinkSections.identity(ui,content)
 		"LINK_GUIDE": LinkSections.communication_guide(ui,content)
 		"GROUPS": LinkGroupsUI.build(ui,content,state)
@@ -697,6 +699,7 @@ static func presence_text(ui, id: String, status: String) -> String:
 # Cheap change detection on clock steps; never rebuild the entire site on
 # every simulated minute. Actual actions still revalidate on click.
 static func presence_signature(ui) -> String:
+	if ui.active_page=="SOCIAL" and not ui.faceit_workspace and ui.social_tab=="LINK_DM": return ""
 	if ui.active_page=="SOCIAL" and not ui.faceit_workspace and ui.social_tab=="GROUPS":
 		return preload("res://scripts/link_group_store.gd").signature(ui.career,str(ui.get_meta("LinkGroupRoom","elo:2000")))
 	var s := Rules.social(ui.career)

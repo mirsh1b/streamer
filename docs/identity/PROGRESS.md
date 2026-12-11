@@ -71,3 +71,8 @@ Stage 8A increment: public LINK projections reject locked/contract accounts (82a
 
 - [x] 7B.1: observer-authorized, read-only encounter adapter from complete stamped archive cards; localized comparison panel wired into FACEIT profile/conversation inquiry. Isolated Godot 4.7.2: 18 encounter + 16 UI checks, zero failures after JSON numeric-type repair; exact blobs verified. Legacy records retained; old guessed confidence/shortlist and ASK/motive actions are not displayed in the new panel. No change to report/moderation rules or simulation. See [STAGE_07.md](STAGE_07.md).
 - [ ] 7B.2: autonomous NPC use, shared knowledge/disclosure/contact integration, legacy report evidence policy, cross-account encounter retention and real current-build/save/UI verification. Stage remains IN PROGRESS; no earlier gates closed.
+
+### Stage 3B / 3C — independent private LINK inbox (IN PROGRESS)
+
+- [ ] 3B: new person-owned inbox, bounded mirrored private messages, address book, block/mute, stable author snapshots, read receipts, independent topic memory and delayed reply tick implemented. Account-local FACEIT threads remain intact; no automatic attribution of historical contacts or aliases. Exact model passed 17/17 targeted checks with published build 1025. NPC-to-NPC production initiation, real account lifecycle and historical save coverage still open.
+- [ ] 3C: dedicated LINK_DM view with search, contacts/history, composer, actual routine status, profile button, route persistence and back/forward tracking authored. Full candidate scene/checkout, graphical comparison, complete group/public presence integration and production save/load remain open. No Actions test dispatch or career simulation.

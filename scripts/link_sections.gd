@@ -884,6 +884,8 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	public_name.tooltip_text=nickname
 	public_name.mouse_filter=Control.MOUSE_FILTER_PASS
 	label(info,loc(ui,"Единый профиль личности","Unified player identity"),14,MUTED)
+	if id!="you" and not load("res://scripts/link_private_inbox.gd").author(ui.career,id,true).is_empty():
+		button(ui,hero,loc(ui,"Написать в LINK","Message on LINK"),Callable(ui,"_open_link_dm").bind(id),PURPLE)
 	var life: Dictionary=person.get("career_life",{})
 	var club := str(life.get("club",""))
 	if id=="you": club=str(ui.career.get("pro_career",{}).get("contract",{}).get("tag",""))

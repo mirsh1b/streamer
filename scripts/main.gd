@@ -232,6 +232,7 @@ var social_notice := ""
 var match_friend_notice := ""
 var social_filter := ""
 var social_tab := "FRIENDS"
+var link_dm_peer := ""
 var social_status_filter := 0
 var social_drafts: Dictionary = {}
 var social_presence_signature := ""
@@ -2895,6 +2896,26 @@ func _open_context_profile(id: String, requested_tab: String = "") -> void:
 				requested_tab = "MODES"
 	_open_profile(id,requested_tab)
 
+func _open_link_dm(id: String) -> void:
+	if career.is_empty() or id=="you" or match_busy or activity_busy or planner_running or dm_waiting or room_open or role_selecting: return
+	if faceit_workspace: return
+	var inbox=load("res://scripts/link_private_inbox.gd")
+	if inbox.author(career,id,true).is_empty(): return
+	link_dm_peer=id
+	if has_meta("link_dm_query"): remove_meta("link_dm_query")
+	faceit_workspace=false
+	faceit_login_required=false
+	social_notice=""
+	social_tab="LINK_DM"
+	_show_page("SOCIAL")
+	if is_instance_valid(page_scroll): page_scroll.set_deferred("scroll_vertical",0)
+
+func _save_link_private() -> void:
+	var saved: bool=SaveManager.stage_career(career)
+	if active_page=="SOCIAL" and not faceit_workspace and social_tab=="LINK_DM":
+		_show_page("SOCIAL")
+		if not saved: page_container.add_child(_label("SAVE FAILED — LINK changes are only in memory.",12,RED,true))
+
 func _open_link_identity(id: String) -> void:
 	if career.is_empty() or id.is_empty() or id.begins_with("npc_alt_"): return
 	var person := FaceitWorld.profile(career,id)
@@ -4305,6 +4326,7 @@ func _advance_clock(minutes: int, occupied: bool = false, extra_excluded: Array 
 	if not occupied and not match_busy and not activity_busy and not planner_running and not room_open:
 		FaceitRules.process_reciprocal_invite(career,party_ids)
 	FaceitRules.tick_dialogue(career,party_ids)
+	load("res://scripts/link_private_inbox.gd").tick(career)
 	LinkGroups.tick(career,func(id: String) -> String: return FaceitRules.presence(career,id,party_ids))
 	if not match_busy:
 		_prune_guest_party()
@@ -4334,6 +4356,7 @@ func _advance_planner_clock(minutes: int, occupied: bool = false, extra_excluded
 	Aim.expire(career)
 	FaceitRules.process_dm_offer(career)
 	FaceitRules.tick_dialogue(career,party_ids)
+	load("res://scripts/link_private_inbox.gd").tick(career)
 	LinkGroups.tick(career,func(id: String) -> String: return FaceitRules.presence(career,id,party_ids))
 	_prune_guest_party()
 	planner_profile["social_us"] = int(planner_profile.get("social_us",0))+Time.get_ticks_usec()-started
@@ -5893,7 +5916,7 @@ func _open_social_contact(id: String) -> void:
 
 
 func _set_social_tab(tab: String) -> void:
-	if not tab in ["FRIENDS","INCOMING","OUTGOING","INVITES","MESSAGES","COMMUNITY","FILTERS","RIVALS","PARTNERS","LFG","LINK_PROFILE","GROUPS","LINK_GUIDE"]:
+	if not tab in ["FRIENDS","INCOMING","OUTGOING","INVITES","MESSAGES","COMMUNITY","FILTERS","RIVALS","PARTNERS","LFG","LINK_PROFILE","GROUPS","LINK_GUIDE","LINK_DM"]:
 		return
 	if has_meta("character_platform_return_LINK"): remove_meta("character_platform_return_LINK")
 	if tab=="LINK_PROFILE" and has_meta("link_public_identity"): remove_meta("link_public_identity")

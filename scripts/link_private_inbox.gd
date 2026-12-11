@@ -1,0 +1,254 @@
+extends RefCounted
+
+# LINK storage belongs to a physical person, never a FACEIT inventory slot.
+# Old account-bound ledgers are deliberately left in their original accounts.
+const Identity = preload("res://scripts/identity_link.gd")
+const Channels = preload("res://scripts/link_channel_store.gd")
+const Dialogue = preload("res://scripts/social_dialogue.gd")
+const Activity = preload("res://scripts/npc_activity.gd")
+const Lookup = preload("res://scripts/roster_lookup.gd")
+const Respect = preload("res://scripts/player_respect.gd")
+const KEY := "link_private_inbox"
+const VERSION := 1
+
+static func person(c: Dictionary,id: String,include_retired: bool=false) -> Dictionary:
+	if Identity.uid_for(id).is_empty() or id=="you": return {}
+	var p := Lookup.active(c.get("faceit_players",[]),id)
+	if p.is_empty() and include_retired:
+		var retired: Variant=c.get("npc_generations",{}).get("retired",{}).get(id,{})
+		if retired is Dictionary: p=retired
+	return p
+
+static func author(c: Dictionary,id: String,include_retired: bool=false) -> Dictionary:
+	if id=="you": return Identity.player_author(Channels.state(c))
+	var p := person(c,id,include_retired)
+	if not include_retired: return Identity.npc_author(id,p)
+	var identity := Identity.npc_identity(p,id)
+	if identity.is_empty(): return {}
+	return {"id":id,"link_uid":identity["link_uid"],"name":identity["nickname"]}
+
+static func state(c: Dictionary,owner: String="you") -> Dictionary:
+	var own := author(c,owner)
+	if own.is_empty(): return {}
+	if not c.has(KEY): c[KEY]={"version":VERSION,"people":{}}
+	var root: Variant=c[KEY]
+	if not root is Dictionary or root.get("version")!=VERSION or not root.get("people") is Dictionary: return {}
+	var uid: String=own["link_uid"]
+	var people: Dictionary=root["people"]
+	if not people.has(uid): people[uid]={"owner_uid":uid}
+	var value: Variant=people[uid]
+	if not value is Dictionary or value.get("owner_uid")!=uid: return {}
+	# Reuse the dialogue engine's bounded history, memory and cooldown schema.
+	# Saved contacts are an address book, not a FACEIT friendship or party grant.
+	var defaults := {"contacts":[],"friends":[],"blocked":[],"muted":[],"bonds":{},"friend_links":{},"shared_matches":{},"invites":[],"invite_expiry":{},"requeue_offers":{},"requeue_until":{},"party_cooldown":{},"friend_requests":{},"friend_cooldown":{},"dialogue_feed":[],"dm_threads":{},"dialogue_serial":0,"last_social_tick":-10000,"last_unsolicited":-10000,"link_seen":{},"link_topic_memory":{},"delayed_dm":{},"delayed_dm_v2":true}
+	for key in defaults:
+		if not value.has(key): value[key]=defaults[key]
+		elif defaults[key] is int:
+			if not (value[key] is int or value[key] is float): return {}
+		elif typeof(value[key])!=typeof(defaults[key]): return {}
+	return value
+
+static func can_message(c: Dictionary,id: String,owner: String="you") -> bool:
+	if owner==id or author(c,id).is_empty(): return false
+	var s := state(c,owner)
+	if s.is_empty() or id in s["blocked"] or id in s["muted"]: return false
+	# Recipient restrictions are person-local too. Avoid materializing an
+	# inbox merely by opening another person's profile.
+	if not c[KEY]["people"].has(Identity.uid_for(id)): return true
+	var other := state(c,id)
+	return not other.is_empty() and not owner in other["blocked"] and not owner in other["muted"]
+
+static func set_contact(c: Dictionary,id: String,enabled: bool,owner: String="you") -> bool:
+	if owner==id or Identity.uid_for(id).is_empty(): return false
+	var s := state(c,owner)
+	if s.is_empty(): return false
+	if enabled:
+		if author(c,id).is_empty() or id in s["blocked"] or id in s["contacts"]: return false
+		s["contacts"].append(id)
+	else:
+		if not id in s["contacts"]: return false
+		s["contacts"].erase(id)
+	return true
+
+static func restrict(c: Dictionary,id: String,key: String,enabled: bool,owner: String="you") -> bool:
+	if not key in ["blocked","muted"] or owner==id or author(c,id,true).is_empty(): return false
+	var s := state(c,owner)
+	if s.is_empty(): return false
+	var list: Array=s[key]
+	if enabled==list.has(id): return false
+	if enabled:
+		list.append(id)
+		s["delayed_dm"].erase(id)
+	else: list.erase(id)
+	return true
+
+# LINK reflects a person's actual routine. A FACEIT ban, registration,
+# sign-in or daily ranked quota is not a social-network logout.
+static func presence(c: Dictionary,id: String) -> String:
+	var p := person(c,id,true)
+	if p.is_empty(): return "OFFLINE"
+	if Identity.npc_author(id,p).is_empty(): return "RETIRED" if p.has("retired_day") or bool(p.get("retired",false)) else "OFFLINE"
+	for game in c.get("live_faceit",{}).get("active",[]):
+		if not game is Dictionary: continue
+		var lobby: Dictionary=game.get("lobby",{})
+		var stamp: Variant=lobby.get("_identity_at_start",{})
+		if stamp is Dictionary and not stamp.is_empty():
+			for row in stamp.values():
+				if row is Dictionary and row.get("operator_id")==id: return "IN MATCH"
+		elif not lobby.has("_identity_at_start"):
+			for row in lobby.get("ours",[])+lobby.get("theirs",[]):
+				if row is Dictionary and row.get("id")==id: return "IN MATCH"
+	var day := int(c.get("day",1))
+	var at := int(c.get("calendar",{}).get("minute",480))
+	var status := Activity.public_status(c,id,day,at)
+	return "ONLINE" if status in ["FACEIT LIMIT REACHED","WEEKLY FACEIT LIMIT"] else status
+
+# Reuse the existing inbox attention model and its daily deterministic roll.
+# Only person-level career achievements contribute; unlinked account ratings
+# and alternate-account reputation cannot be used to reroll LINK attention.
+static func _personal_respect(c: Dictionary,id: String) -> float:
+	var p := {} if id=="you" else person(c,id)
+	var parts := Respect.breakdown(c,p,0,false)
+	var total := 0.0
+	for key in ["professional","trophies","annual","amateur"]: total+=float(parts.get(key,0.0))
+	return clampf(total,0.0,100.0)
+
+static func _context(c: Dictionary,s: Dictionary,id: String,owner: String) -> Dictionary:
+	var p := person(c,id)
+	if p.is_empty() or not can_message(c,id,owner): return {}
+	var traits := Dialogue.traits(id)
+	return {"friend":false,"friend_level":0,"friend_active":false,"target_respect":_personal_respect(c,id),"authority":_personal_respect(c,owner),"sender_elo":650,"target_elo":650,"encounters":0,"professional":Activity.category(p) in ["T1","T2","T3"],"patience":traits["patience"],"sociability":traits["sociability"],"sender_account":s["owner_uid"]}
+
+# Serial numbers belong to each owner's inbox. Preserve a stable origin key
+# across the two bounded views; never treat two account slots as participants.
+static func _append(s: Dictionary,id: String,msg: Dictionary) -> void:
+	var thread: Array=s["dm_threads"].get(id,[])
+	thread.push_front(msg)
+	s["dm_threads"][id]=thread.slice(0,60)
+	s["dialogue_feed"].push_front(msg)
+	s["dialogue_feed"]=s["dialogue_feed"].slice(0,160)
+	s["dialogue_serial"]=msg["serial"]
+
+static func _mirror(c: Dictionary,owner: String,peer_id: String,msg: Dictionary) -> void:
+	var other := state(c,peer_id)
+	if other.is_empty(): return
+	var entry := msg.duplicate(true)
+	var thread: Array=other["dm_threads"].get(owner,[])
+	for row in thread:
+		if row.get("origin_uid")==msg["origin_uid"] and row.get("origin_serial")==msg["origin_serial"]: return
+	entry["id"]=owner
+	entry["serial"]=int(other["dialogue_serial"])+1
+	entry["source"]="DIRECT" if msg.get("source","")=="PLAYER" else "PLAYER"
+	entry.erase("reply_to_serial")
+	if msg.has("reply_to_serial"):
+		for row in thread:
+			if row.get("origin_uid")==msg["origin_uid"] and row.get("origin_serial")==msg["reply_to_serial"]:
+				entry["reply_to_serial"]=row["serial"]
+				break
+	if entry["source"]=="PLAYER": entry["delivery"]="UNREAD"
+	else: entry.erase("delivery")
+	entry["deferred_considered"]=true
+	_append(other,owner,entry)
+	if msg.get("source","")=="PLAYER" and msg.get("delivery","")=="READ":
+		other["link_seen"][owner]=entry["serial"]
+	elif entry["source"]=="PLAYER" and entry.has("reply_to_serial"):
+		other["link_seen"][owner]=maxi(int(other["link_seen"].get(owner,0)),int(entry["reply_to_serial"]))
+
+static func _stamp_new(c: Dictionary,s: Dictionary,owner: String,before: int) -> void:
+	var own := author(c,owner)
+	var fresh: Array=[]
+	for msg in s["dialogue_feed"]:
+		if int(msg.get("serial",0))<=before: break
+		fresh.append(msg)
+	fresh.reverse()
+	for msg in fresh:
+		var id := str(msg.get("id",""))
+		var peer := author(c,id,true)
+		if own.is_empty() or peer.is_empty(): continue
+		var outgoing: bool=msg.get("source","")=="PLAYER"
+		var sender: Dictionary=own if outgoing else peer
+		var receiver: Dictionary=peer if outgoing else own
+		var fields := {"author_link_uid":sender["link_uid"],"author_name":sender["name"],"recipient_link_uid":receiver["link_uid"],"recipient_name":receiver["name"],"origin_uid":own["link_uid"],"origin_serial":msg["serial"]}
+		for key in fields: msg[key]=fields[key]
+		# JSON round trips may detach the feed index from the thread entries.
+		for row in s["dm_threads"].get(id,[]):
+			if row.get("serial")!=msg.get("serial"): continue
+			for key in fields: row[key]=fields[key]
+			break
+		_mirror(c,owner,id,msg)
+
+static func send(c: Dictionary,id: String,raw: String,owner: String="you") -> bool:
+	var value := raw.strip_edges().left(300)
+	if value.is_empty() or not can_message(c,id,owner): return false
+	var s := state(c,owner)
+	var before := int(s["dialogue_serial"])
+	if id=="you":
+		# NPCs use the same address rules. A real human must answer their
+		# own messages; do not generate a response or mutate FACEIT for them.
+		_append(s,id,{"id":id,"source":"PLAYER","text":value,"topic":Dialogue.Chat.topic(value),"minute":Dialogue.minute(c),"serial":before+1,"delivery":"UNREAD","deferred_considered":true})
+	else:
+		var context := _context(c,s,id,owner)
+		if context.is_empty(): return false
+		var action := {}
+		# Account-specific actions remain in FACEIT. A LINK message must never
+		# secretly invite an account or establish a competitive friendship.
+		if Dialogue.Chat.Situations.party_intent(value): action={"type":"PARTY","result":"LINK ONLY"}
+		elif Dialogue.Chat.Situations.friend_intent(value): action={"type":"FRIEND","result":"LINK ONLY"}
+		if not Dialogue.send_text(c,s,id,value,presence(c,id),"",float(context["authority"]),action,context): return false
+	_stamp_new(c,s,owner,before)
+	if not s["delayed_dm"].is_empty():
+		var root: Dictionary=c[KEY]
+		if not root.get("pending_owners") is Array: root["pending_owners"]=[]
+		if not owner in root["pending_owners"]: root["pending_owners"].append(owner)
+	return true
+
+static func mark_read(c: Dictionary,id: String,owner: String="you") -> void:
+	var s := state(c,owner)
+	if s.is_empty(): return
+	Dialogue.mark_read(s,id)
+	var other := state(c,id)
+	if other.is_empty(): return
+	var received := {}
+	for row in s["dm_threads"].get(id,[]):
+		if row.get("source","")=="DIRECT" and row.has("origin_uid") and row.has("origin_serial"):
+			received[str(row["origin_uid"])+":"+str(int(row["origin_serial"]))]=true
+	for ledger in [other["dm_threads"].get(owner,[]),other["dialogue_feed"]]:
+		for row in ledger:
+			if row.get("id","")==owner and row.get("source","")=="PLAYER" and received.has(str(row.get("origin_uid",""))+":"+str(int(row.get("origin_serial",-1)))): row["delivery"]="READ"
+
+static func tick(c: Dictionary) -> bool:
+	var root: Variant=c.get(KEY)
+	if not root is Dictionary or not root.get("pending_owners") is Array: return false
+	var pending: Array=root["pending_owners"]
+	var changed := false
+	# Process only inboxes with actual outstanding messages, not the roster.
+	for raw in pending.duplicate():
+		var owner := str(raw)
+		var s := state(c,owner)
+		if s.is_empty() or s["delayed_dm"].is_empty():
+			pending.erase(raw)
+			continue
+		var before := int(s["dialogue_serial"])
+		if Dialogue.tick(c,s,func(id: String) -> String: return presence(c,id),func(id: String) -> Dictionary: return _context(c,s,id,owner)):
+			_stamp_new(c,s,owner,before)
+			changed=true
+		if s["delayed_dm"].is_empty(): pending.erase(raw)
+	return changed
+
+static func known(c: Dictionary,s: Dictionary) -> Array:
+	var ids: Array=[]
+	for source in [s.get("contacts",[]),s.get("dm_threads",{}).keys(),s.get("blocked",[]),s.get("muted",[])]:
+		for raw in source:
+			if raw is String and not raw in ids and not author(c,raw,true).is_empty(): ids.append(raw)
+	return ids
+
+static func search(c: Dictionary,query: String) -> Array:
+	var needle := query.strip_edges().to_lower()
+	if needle.length()<2: return []
+	var results: Array=[]
+	for p in c.get("faceit_players",[]):
+		if not p is Dictionary: continue
+		var a := Identity.npc_author(str(p.get("id","")),p)
+		if not a.is_empty() and str(a["name"]).to_lower().contains(needle): results.append(a)
+	results.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return str(a["name"]).naturalnocasecmp_to(str(b["name"]))<0 if a["name"]!=b["name"] else str(a["id"])<str(b["id"]))
+	return results.slice(0,40)
