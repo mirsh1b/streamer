@@ -92,7 +92,7 @@ static func _metric(parent: Control, value: String, caption: String, accent: Col
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 
-static func _hero(parent: Control, ru: bool, height: float) -> void:
+static func _hero(parent: Control, ru: bool, height: float, compact: bool=false) -> void:
 	var hero := PanelContainer.new()
 	hero.name = "StartPageHero"
 	hero.custom_minimum_size = Vector2(0, height)
@@ -135,14 +135,18 @@ static func _hero(parent: Control, ru: bool, height: float) -> void:
 		16, MUTED, false, true)
 	subtitle.custom_minimum_size.y = 24
 
-	var metrics := HBoxContainer.new()
-	metrics.alignment = BoxContainer.ALIGNMENT_END
-	metrics.add_theme_constant_override("separation", 8)
-	metrics.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(metrics)
-	_metric(metrics, "05", "ПЛОЩАДОК" if ru else "PLATFORMS", Color("#ff925c"))
-	_metric(metrics, "04", "СЕРВИСА" if ru else "SERVICES", Color("#9fc5ff"))
-	_metric(metrics, "01", "ТВОЙ МИР" if ru else "YOUR WORLD", Color("#b5e18a"))
+	if not compact:
+		var metrics := HBoxContainer.new()
+		metrics.alignment = BoxContainer.ALIGNMENT_END
+		metrics.add_theme_constant_override("separation", 8)
+		metrics.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(metrics)
+		_metric(metrics, "05", "ПЛОЩАДОК" if ru else "PLATFORMS", Color("#ff925c"))
+		_metric(metrics, "04", "СЕРВИСА" if ru else "SERVICES", Color("#9fc5ff"))
+		_metric(metrics, "01", "ТВОЙ МИР" if ru else "YOUR WORLD", Color("#b5e18a"))
+	else:
+		var compact_mark := _label(row, "09  /  " + ("ПЛОЩАДОК" if ru else "PLATFORMS"), 13, ACCENT, true)
+		compact_mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 
 
 static func _section_heading(parent: Control, number: String, title: String, detail: String) -> void:
@@ -256,7 +260,7 @@ static func _utility_skin(hover: bool=false, down: bool=false) -> StyleBoxFlat:
 static func _utility_button(ui, parent: Control, title: String, page: String, node_name: String) -> void:
 	var button: Button = ui._button(title, Callable(ui, "_open_career_page").bind(page), false)
 	button.name = node_name
-	button.custom_minimum_size = Vector2(194, 46)
+	button.custom_minimum_size = Vector2(142 if ui.get_viewport_rect().size.x < 720.0 else 194, 44)
 	button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	button.add_theme_font_size_override("font_size", 16)
 	var base_font: Font = UI.make_theme().default_font
@@ -324,24 +328,24 @@ static func build(ui, parent: Control) -> void:
 	if is_instance_valid(ui.page_scroll) and ui.page_scroll.size.x > 100.0:
 		viewport_width = float(ui.page_scroll.size.x)
 	var viewport_height := float(ui.get_viewport_rect().size.y)
-	var available_width := maxf(560.0, viewport_width - 40.0)
-	var available_height := maxf(620.0, viewport_height - 190.0)
+	var available_width := maxf(320.0, viewport_width - 40.0)
+	var available_height := maxf(420.0, viewport_height - 190.0)
 
-	var primary_columns := 5 if available_width >= 1500.0 else (3 if available_width >= 900.0 else 2)
-	var secondary_columns := 4 if available_width >= 1500.0 else (2 if available_width >= 850.0 else 1)
+	var primary_columns := 5 if available_width >= 1500.0 else (3 if available_width >= 1000.0 else (2 if available_width >= 620.0 else 1))
+	var secondary_columns := 4 if available_width >= 1500.0 else (2 if available_width >= 760.0 else 1)
 	var primary_gap := 14
 	var secondary_gap := 14
 	var primary_width := maxf(180.0, (available_width - float(primary_gap * (primary_columns - 1))) / float(primary_columns))
 	var secondary_width := maxf(220.0, (available_width - float(secondary_gap * (secondary_columns - 1))) / float(secondary_columns))
-	var height_factor := clampf(available_height / 1100.0, 0.72, 1.0)
+	var height_factor := clampf(available_height / 900.0, 0.68, 1.0)
 	var hero_height := 178.0 * height_factor
-	var primary_height := 340.0 * height_factor
-	var secondary_height := 232.0 * height_factor
+	var primary_height := 300.0 * height_factor
+	var secondary_height := 205.0 * height_factor
 
 	# Calendar and settings stay separate from the platform cards, but are now
 	# immediately available at the top instead of occupying the bottom of the page.
 	_quick_access(ui, root)
-	_hero(root, ru, hero_height)
+	_hero(root, ru, hero_height, viewport_width < 1050.0)
 
 	_section_heading(root, "01", "ПЛОЩАДКИ" if ru else "PLATFORMS", "05  /  ОСНОВНЫЕ" if ru else "05  /  CORE")
 	var primary := _grid(root, primary_columns, primary_gap, 14)
