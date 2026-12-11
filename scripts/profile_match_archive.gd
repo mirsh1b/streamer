@@ -95,6 +95,12 @@ static func record(c: Dictionary,result: Dictionary,day: int,end_minute: int=-1)
 	var id := str(serial)
 	s["serial"] = serial
 	card["day"] = day
+	# The lobby owns the true match start; end_minute is only settlement time.
+	var lobby: Variant=result.get("lobby",{})
+	if lobby is Dictionary:
+		var started: Variant=lobby.get("match_start",-1)
+		if (started is int or started is float) and is_finite(float(started)) and floorf(float(started))==float(started) and float(started)>=0.0 and float(started)<1000000000.0:
+			card["started_at"]=int(started)
 	var order := Snapshot.round_order(result)
 	if not order.is_empty(): card["round_order"]=order
 	# end_minute may cross midnight; retain the absolute game minute.
