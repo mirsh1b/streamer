@@ -415,11 +415,18 @@ func _detail(parent: Control,a: Dictionary) -> void:
 	if a["own"]:
 		_button(box,"Изменить объявление",_view.bind("sell"),true)
 	else:
-		var allowed:=Trade.can_purchase(c,"you",Trade.resolve_lot(c,str(a["lot"])),int(c.get("day",1)),int(a["price"]))
+		var lot_uid:=Trade.resolve_lot(c,str(a["lot"]))
+		var seller:=str(a.get("seller",""))
+		var seller_account:=Trade.find(c,seller,lot_uid)
+		var identity_blocked:=not seller_account.is_empty() and not Trade.can_transfer(c,seller,seller_account)
+		var allowed:=Trade.can_purchase(c,"you",lot_uid,int(c.get("day",1)),int(a["price"]))
 		var buy:=_button(box,"Купить аккаунт",_confirm_buy.bind(str(a["lot"]),int(a["price"]),str(a["name"])),true)
 		buy.name="DarknetBuy"
 		buy.disabled=not allowed
-		if not allowed: _label(box,"Недостаточно денег, нет свободного слота или владелец занят.",12,MUTED)
+		if identity_blocked:
+			_label(box,"Основной FACEIT профессионального игрока защищён от продажи. Объявление будет снято рынком.",12,AMBER)
+		elif not allowed:
+			_label(box,"Недостаточно денег, нет свободного слота или владелец занят.",12,MUTED)
 	var stats := Data.metrics(a["history"])
 	var metrics := _flow(box)
 	for item in [["K/D",stats["kd"]],["ADR",stats["adr"]],["WR",stats["wr"]]]:
