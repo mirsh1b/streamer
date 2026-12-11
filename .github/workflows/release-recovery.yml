@@ -41,7 +41,10 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
+      # Build-completion events are frequent; reconcile them without rerunning
+      # the policy test suite for every successful, failed, or cancelled candidate.
       - name: Test release decisions
+        if: github.event_name != 'workflow_run'
         run: python3 tools/test_release_recovery.py
       - name: Reconcile game and launcher releases
         run: python3 tools/release_recovery.py
