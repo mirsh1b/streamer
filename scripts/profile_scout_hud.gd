@@ -98,8 +98,8 @@ static func build(ui,parent: Control,development: Dictionary,id: String) -> void
 	var hero:=HUD.panel(ui,parent,"",Color("#486674"))
 	hero.name="ProfileScoutHud"
 	HUD.shell(ui,hero,Color("#486674"),Color("#17212a"),12)
-	var title:=HUD.label(ui,hero,"Навыки игрока" if ru else "Player skills",21,HUD.WHITE,true)
-	title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	var report_title:=HUD.label(ui,hero,"Навыки игрока" if ru else "Player skills",21,HUD.WHITE,true)
+	report_title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	var known_count:=0
 	for item in rows:
 		if bool(item["known"]): known_count+=1
