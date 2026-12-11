@@ -2899,6 +2899,8 @@ func _open_link_identity(id: String) -> void:
 	if career.is_empty() or id.is_empty() or id.begins_with("npc_alt_"): return
 	var person := FaceitWorld.profile(career,id)
 	if person.is_empty() or bool(person.get("is_alias",false)): return
+	# FACEIT-to-LINK navigation requires an authorized current connection.
+	if faceit_workspace and not load("res://scripts/link_sections.gd").faceit_connection(career,person): return
 	if match_busy or activity_busy or planner_running or dm_waiting or room_open or role_selecting:
 		_preview_profile(id)
 		return
@@ -5977,6 +5979,8 @@ func _return_from_character_platform(site: String,id: String) -> bool:
 
 func _faceit_open_platform_profile(id: String) -> void:
 	if career.is_empty() or FaceitWorld.profile(career,id).is_empty(): return
+	if active_page=="SOCIAL" and social_tab=="LINK_PROFILE" and id!="you":
+		if str(get_meta("link_public_identity","you"))!=id or not load("res://scripts/link_sections.gd").faceit_connection(career,FaceitWorld.profile(career,id)): return
 	if match_busy or activity_busy or planner_running or dm_waiting or room_open or role_selecting:
 		_preview_profile(id)
 		return
