@@ -111,8 +111,10 @@ void simulate(const double*p,const RoundRng&r,RoundTrace&out){
     Side alive[2]={{{0,1,2,3,4},5},{{5,6,7,8,9},5}};
     const double*rows[10];int util[10];for(int i=0;i<10;++i){rows[i]=p+HEADER+i*STRIDE;util[i]=int(rows[i][3]);}
     int clutch[2]={-1,-1},winner=-1,reason=ELIMINATION,step=0,plant_step=-1,last_killer=-1,last_loser=-1,last_victim=-1;
-    bool planted=false;double powers[10]{},contacts[10]{},weights[10]{},cached[10]{};
+    bool planted=false;double powers[10]{},contacts[10]{},base_contacts[10]{},retreat[10]{},weights[10]{},cached[10]{};
+    int health[10];std::fill_n(health,10,100);
     int keys[10];std::fill_n(keys,10,-1);
+    auto decay_retreat=[&](){for(int i=0;i<10;++i)retreat[i]=std::max(0.0,retreat[i]-0.35);};
     auto event=[&](int kind,int a=-1,int b=-1,int helper=-1,int flags=0,int damage=0,int prev=-1){out.event(kind,a,b,helper,flags,damage,prev);};
     while(winner<0){
         if(!alive[0].n||!alive[1].n){
@@ -122,6 +124,7 @@ void simulate(const double*p,const RoundRng&r,RoundTrace&out){
                 if(step-plant_step<=(rows[d][1]?4:3)){winner=ct;reason=DEFUSED;event(DEFUSE,d);}else{winner=tt;reason=BOMBED;event(EXPLODE);}}
             else{winner=ct;reason=ELIMINATION;}break;
         }
+        if(!planted&&step>=ROUND_TIMER_TICKS){winner=ct;reason=EXPIRED;event(TIME);break;}
         double plant_chance=std::clamp((tactics[tt]==1?0.42:(tactics[tt]==2?0.28:0.34))+0.065*double(alive[tt].n-alive[ct].n),0.08,0.75);
         if(model>=4&&!planted){int count=0;for(int j=0;j<alive[tt].n;++j)count+=util[alive[tt].a[j]];
             double base=tactics[tt]==1?0.42:(tactics[tt]==2?0.28:0.34);
@@ -135,7 +138,6 @@ void simulate(const double*p,const RoundRng&r,RoundTrace&out){
         if(!emergency&&planted&&alive[ct].n<=2&&alive[tt].n>=alive[ct].n+2&&step-plant_step>=2){bool valuable=false;for(int j=0;j<alive[ct].n;++j)if(rows[alive[ct].a[j]][0]>=2)valuable=true;
             double save=0.65;if(model>=4){bool kit=false;for(int j=0;j<alive[ct].n;++j)kit=kit||rows[alive[ct].a[j]][1];save=std::clamp(0.65+0.06*double(alive[tt].n-alive[ct].n-2)-0.20*(captain[ct]-0.5)-(kit?0.08:0.0),0.35,0.85);}
             if(valuable&&r.f()<save){for(int j=0;j<alive[ct].n;++j)event(SAVE,alive[ct].a[j]);winner=tt;reason=BOMBED;event(SAVED_EXPLODE);break;}}
-        if(!emergency&&!planted&&step>=6&&r.f()<0.25){winner=ct;reason=EXPIRED;event(TIME);break;}
         for(int side=0;side<2;++side)if(alive[side].n==1&&alive[1-side].n>=2)clutch[side]=alive[side].a[0];
         int phase=step<3?0:(step<4?1:2);
         // Only utility and phase change combat power inside a round. Clutch
@@ -143,7 +145,8 @@ void simulate(const double*p,const RoundRng&r,RoundTrace&out){
         for(int side=0;side<2;++side)for(int j=0;j<alive[side].n;++j){
             int i=alive[side].a[j];auto q=rows[i];auto t=q+22+phase*20;
             const int key=phase*8+util[i];
-            if(keys[i]!=key){keys[i]=key;cached[i]=power(q,t,util[i],phase,side==ct,tactics[side],mor[side],coh[side],meta,model);contacts[i]=t[19];}
+            if(keys[i]!=key){keys[i]=key;cached[i]=power(q,t,util[i],phase,side==ct,tactics[side],mor[side],coh[side],meta,model);base_contacts[i]=t[19];}
+            contacts[i]=base_contacts[i]*(1.0-0.30*retreat[i]);
             powers[i]=cached[i];if(alive[side].n==1)powers[i]+=q[7];
         }
         int first=pick(alive[0],contacts,r),second=pick(alive[1],contacts,r);
@@ -166,9 +169,34 @@ void simulate(const double*p,const RoundRng&r,RoundTrace&out){
             for(int j=0;j<alive[att].n;++j){int m=alive[att].a[j];if(m!=killer&&util[m]>0&&r.f()<rows[m][10]*factor(killer,m)){helper=m;--util[m];utility=true;flash=rows[m][11]||r.f()<0.35;break;}}
             if(helper<0&&alive[att].n>1&&r.f()<0.31){bool weighted=false;if(chem){for(int j=0;j<candidates.n;++j){int m=candidates.a[j];weights[m]=factor(killer,m);weighted=weighted||!approx_one(weights[m]);}}
                 helper=weighted?pick(candidates,weights,r):candidates.a[r.range(0,candidates.n-1)];}}
-        int damage=helper<0||flash?0:r.range(model>=3?41:22,model>=3?65:38);
-        bool hs=r.f()<rows[killer][17];event(KILL,killer,victim,helper,int(utility)|int(flash)*2|int(hs)*4|int(trade)*8,damage,trade?last_victim:-1);
-        alive[def].remove(victim);last_killer=killer;last_loser=def;last_victim=victim;++step;
+        const int weapon_code=static_cast<int>(rows[killer][0]);
+        const double hit_chance=std::clamp(0.63+rows[killer][17]*0.22+(weapon_code==3?0.04:0.0)+(flash?0.10:0.0),0.52,0.92);
+        if(r.f()>=hit_chance){
+            event(9,killer,victim,helper,int(utility)|int(flash)*2,0,-1);
+            retreat[killer]=0.75;retreat[victim]=0.75;
+            last_killer=last_loser=last_victim=-1;
+            ++step;decay_retreat();continue;
+        }
+        bool hs=r.f()<rows[killer][17];
+        int low=38,high=54;
+        if(weapon_code==2){low=48;high=66;}else if(weapon_code==3){low=78;high=96;}
+        int damage=r.range(low,high);
+        if(hs)damage=int(std::round(double(damage)*1.35));
+        if(rows[victim][2]!=0.0)damage=int(std::round(double(damage)*0.82));
+        if(helper>=0&&utility&&!flash)damage+=r.range(8,14);
+        damage=std::clamp(damage,1,100);
+        const int applied=std::min(health[victim],damage);
+        health[victim]-=applied;
+        const int flags=int(utility)|int(flash)*2|int(hs)*4;
+        if(health[victim]>0){
+            event(8,killer,victim,helper,flags,applied,-1);
+            retreat[killer]=0.35;retreat[victim]=1.0;
+            last_killer=last_loser=last_victim=-1;
+            ++step;decay_retreat();continue;
+        }
+        event(KILL,killer,victim,helper,flags|int(trade)*8,applied,trade?last_victim:-1);
+        alive[def].remove(victim);last_killer=killer;last_loser=def;last_victim=victim;
+        ++step;decay_retreat();
     }
     out.data[0]=winner;out.data[1]=reason;out.data[2]=planted;out.data[3]=clutch[0];out.data[4]=clutch[1];out.data[5]=plant_step;
 }
@@ -225,8 +253,10 @@ void init(void*,GDExtensionInitializationLevel level){
     register_method(library,class_name.ptr(),&mi);
     // New capability: validation occurs before the trace crosses into GDScript.
     // Keep the original entry point for existing payload consumers.
-    Name checked_method("combat_checked"),validate_method("validate_trace");
+    Name checked_method("combat_checked"),v2_method("combat_v2"),validate_method("validate_trace");
     mi.name=checked_method.ptr();mi.method_userdata=&registered;
+    register_method(library,class_name.ptr(),&mi);
+    mi.name=v2_method.ptr();mi.method_userdata=&registered;mi.call_func=call_round;
     register_method(library,class_name.ptr(),&mi);
     GDExtensionPropertyInfo validation_result=prop(INT,out);
     mi.name=validate_method.ptr();mi.method_userdata=nullptr;mi.call_func=call_validate;

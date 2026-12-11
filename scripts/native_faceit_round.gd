@@ -121,14 +121,22 @@ static func _valid(trace: PackedFloat64Array) -> bool:
 		var b := int(trace[at+2])
 		var h := int(trace[at+3])
 		var flags := int(trace[at+4])
-		if k<1 or k>7 or flags<0 or flags>15: return false
+		if k<1 or k>9 or flags<0 or flags>15: return false
 		if (k==1 or k==2 or k==3 or k==5) and (a<0 or a>9 or not (live & (1<<a))): return false
+		if k==8 or k==9:
+			if a<0 or a>9 or b<0 or b>9 or (a<5)==(b<5) or not (live & (1<<a)) or not (live & (1<<b)): return false
+			if h!=-1 and (h<0 or h>9 or h==a or (h<5)!=(a<5) or not (live & (1<<h))): return false
+			if h<0 and (flags&3): return false
+			if flags&8: return false
+			if (k==8 and (trace[at+5]<=0 or trace[at+5]>=100)) or (k==9 and trace[at+5]!=0): return false
+			last=-1
+			continue
 		if k!=1: continue
 		if b<0 or b>9 or (a<5)==(b<5) or not (live & (1<<b)): return false
 		if h!= -1 and (h<0 or h>9 or h==a or (h<5)!=(a<5) or not (live & (1<<h))): return false
-		if h<0 and (flags&3 or trace[at+5]!=0): return false
+		if h<0 and (flags&3): return false
 		if flags&8 and (last<0 or trace[at+6]!=last): return false
-		if trace[at+5]<0 or trace[at+5]>65: return false
+		if trace[at+5]<=0 or trace[at+5]>100: return false
 		live &= ~(1<<b)
 		last=b
 	return true
@@ -136,9 +144,12 @@ static func _valid(trace: PackedFloat64Array) -> bool:
 func run(sim,ct:int,tactic:String,enemy:String,emergency:bool,captain:Array,site:String) -> PackedFloat64Array:
 	if not sim.match_constants_enabled or not sim.round_terms_enabled or not sim.power_cache_enabled or sim.round_balance_model not in [1,2,3,4,5,Perf.LOW_VARIANCE_VERSION,Form.COMBAT_BALANCE_VERSION] or Ranked.VERSION!=3 or RoundV4.VERSION!=4: return PackedFloat64Array()
 	var data := _input(sim,ct,tactic,enemy,emergency,captain,site)
+	# Older embedded payloads do not know the contact/health trace ABI.
+	# Until a matching native build is present, use the authoritative GDScript path.
+	if not ClassDB.class_has_method(&"NRNativeRoundV1",&"combat_v2"): return PackedFloat64Array()
 	var saved_rng: int = sim.rng.state
-	var trace = ClassDB.class_call_static(&"NRNativeRoundV1",&"combat_checked" if _checked_combat else &"combat",data,sim.rng)
-	if not trace is PackedFloat64Array or trace.is_empty() or (not _checked_combat and not _valid(trace)):
+	var trace = ClassDB.class_call_static(&"NRNativeRoundV1",&"combat_v2",data,sim.rng)
+	if not trace is PackedFloat64Array or trace.is_empty() or not _valid(trace):
 		sim.rng.state=saved_rng
 		return PackedFloat64Array()
 	return trace

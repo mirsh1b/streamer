@@ -10,14 +10,22 @@ bool trace_valid(const double *v,int64_t n){
     int last=-1;
     for(int64_t at=6;at<n;at+=7){
         const int k=int(v[at]),a=int(v[at+1]),b=int(v[at+2]),h=int(v[at+3]),flags=int(v[at+4]);
-        if(k<1||k>7||flags<0||flags>15)return false;
+        if(k<1||k>9||flags<0||flags>15)return false;
         if((k==1||k==2||k==3||k==5)&&(a<0||a>9||!(live&(1u<<a))))return false;
+        if(k==8||k==9){
+            if(a<0||a>9||b<0||b>9||(a<5)==(b<5)||!(live&(1u<<a))||!(live&(1u<<b)))return false;
+            if(h!=-1&&(h<0||h>9||h==a||(h<5)!=(a<5)||!(live&(1u<<h))))return false;
+            if(h<0&&(flags&3))return false;
+            if(flags&8)return false;
+            if((k==8&&(v[at+5]<=0||v[at+5]>=100))||(k==9&&v[at+5]!=0))return false;
+            last=-1;continue;
+        }
         if(k!=1)continue;
         if(b<0||b>9||(a<5)==(b<5)||!(live&(1u<<b)))return false;
         if(h!=-1&&(h<0||h>9||h==a||(h<5)!=(a<5)||!(live&(1u<<h))))return false;
-        if(h<0&&((flags&3)||v[at+5]!=0))return false;
+        if(h<0&&(flags&3))return false;
         if((flags&8)&&(last<0||v[at+6]!=last))return false;
-        if(v[at+5]<0||v[at+5]>65)return false;
+        if(v[at+5]<=0||v[at+5]>100)return false;
         live&=~(1u<<b);last=b;
     }
     return true;
