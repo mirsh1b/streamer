@@ -547,12 +547,12 @@ static func match_desk(ui, parent: Control, p: Dictionary, played: Array=[], ful
 		Layout.fit_flow_button(all_matches)
 		table.add_child(all_matches)
 
-static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, development: Dictionary, rank: int) -> void:
+static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, development: Dictionary, rank: int, recorded_maps: Variant=null) -> void:
 	var id := str(p["id"])
 	var tag := club_tag(ui.career,p)
 	var condition := Form.ensure(p)
 	var pro: bool=not ui.faceit_workspace
-	var played: Array=official_maps(ui,p) if pro else []
+	var played: Array=(recorded_maps if recorded_maps is Array else official_maps(ui,p)) if pro else []
 	if pro: recent=official_recent(played)
 	var panel: VBoxContainer = ui._card(parent,"","",0)
 	panel.name = "ProfileIdentity"
@@ -671,7 +671,7 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	if not birth.is_empty():
 		label(ui,details,localized_text(ui,"Born: ","Дата рождения: ")+birth,11,MUTED)
 	if pro and played.is_empty():
-		CharacterLinks.empty_pro(ui,performance,tag)
+		CharacterLinks.empty_pro(ui,performance,tag,p.has("retired_day"))
 	else:
 		var rating_row := HBoxContainer.new()
 		rating_row.add_theme_constant_override("separation",8)
@@ -716,15 +716,36 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	else:
 		profile_rule(performance)
 	section_heading(ui,condition_panel,localized_text(ui,"PLAYER CONDITION","СОСТОЯНИЕ ИГРОКА"))
-	var gauges := HBoxContainer.new()
-	gauges.name="ProfileConditionDials"
-	gauges.add_theme_constant_override("separation",5)
-	condition_panel.add_child(gauges)
 	var freshness := Form.freshness(condition)
-	for item in [[localized_text(ui,"FORM","ФОРМА"),float(condition["form"]),color(float(condition["form"]))],[localized_text(ui,"FRESHNESS","СВЕЖЕСТЬ"),freshness,color(freshness)],[localized_text(ui,"CONFIDENCE","УВЕРЕННОСТЬ"),float(condition["confidence"]),color(float(condition["confidence"]))]]:
-		var gauge := Graph.new()
-		gauge.configure("GAUGE",[item[1]],PackedStringArray([str(item[0])]),item[2])
-		gauges.add_child(gauge)
+	var conditions := [[localized_text(ui,"FORM","ФОРМА"),float(condition["form"]),color(float(condition["form"]))],[localized_text(ui,"FRESHNESS","СВЕЖЕСТЬ"),freshness,color(freshness)],[localized_text(ui,"CONFIDENCE","УВЕРЕННОСТЬ"),float(condition["confidence"]),color(float(condition["confidence"]))]]
+	# Real condition values are more useful than oversized dials on a
+	# pre-debut profile. Short viewports also benefit from horizontal meters.
+	if pro and (played.is_empty() or ui.get_viewport_rect().size.y<820.0):
+		var meters := VBoxContainer.new()
+		meters.name="ProfileConditionCompact"
+		meters.add_theme_constant_override("separation",5)
+		condition_panel.add_child(meters)
+		for item in conditions:
+			var line := HBoxContainer.new()
+			line.add_theme_constant_override("separation",6)
+			meters.add_child(line)
+			var heading := label(ui,line,str(item[0]),12,MUTED,true)
+			heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			var value := label(ui,line,"%.0f%%"%float(item[1]),13,item[2],true)
+			value.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+			var meter: ProgressBar=ui._progress(clampf(float(item[1]),0.0,100.0),item[2])
+			meter.custom_minimum_size=Vector2(0,6)
+			meter.show_percentage=false
+			meters.add_child(meter)
+	else:
+		var gauges := HBoxContainer.new()
+		gauges.name="ProfileConditionDials"
+		gauges.add_theme_constant_override("separation",5)
+		condition_panel.add_child(gauges)
+		for item in conditions:
+			var gauge := Graph.new()
+			gauge.configure("GAUGE",[item[1]],PackedStringArray([str(item[0])]),item[2])
+			gauges.add_child(gauge)
 	var note := label(ui,condition_panel,localized_text(ui,"Sleep restores freshness.","Сон восстанавливает свежесть."),11,MUTED)
 	note.tooltip_text=localized_text(ui,"Freshness = 100 − fatigue.","Свежесть = 100 − усталость.")
 	# A separate full-width rail avoids squeezing the rating and portrait columns.
@@ -841,10 +862,14 @@ static func role_radar(ui, parent: Control, p: Dictionary) -> void:
 	for role in Roles.ROLES:
 		label(ui,row,"%s %.0f" % [role,Roles.skill(p,role)],12,color(Roles.skill(p,role)),true)
 
-static func history(ui, parent: Control, p: Dictionary) -> void:
+static func history(ui, parent: Control, p: Dictionary, recorded_maps: Variant=null) -> void:
+	var history_rows: Array = p.get("history",[]) if ui.faceit_workspace else official_history(recorded_maps if recorded_maps is Array else official_maps(ui,p))
+	if not ui.faceit_workspace and history_rows.is_empty():
+		if not bool(p.get("is_alias",false)) and not str(p.get("id","")).begins_with("npc_alt_"):
+			CharacterLinks.empty_pro(ui,parent,club_tag(ui.career,p),p.has("retired_day"))
+		return
 	var panel: VBoxContainer = ui._card(parent,localized_text(ui,"MATCH RATING TREND","ДИНАМИКА РЕЙТИНГА"),localized_text(ui,"LAST 20 MATCHES WITH RATING","ПОСЛЕДНИЕ 20 МАТЧЕЙ С РЕЙТИНГОМ"),0)
 	panel.name = "ProfileHistory"
-	var history_rows: Array = p.get("history",[]) if ui.faceit_workspace else official_history(official_maps(ui,p))
 	var values: Array = []
 	for entry in history_rows.slice(maxi(0,history_rows.size()-20)):
 		if entry is Dictionary and (entry.get("rating") is float or entry.get("rating") is int) and float(entry["rating"])>=0:
