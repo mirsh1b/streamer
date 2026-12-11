@@ -110,7 +110,7 @@ static func build(ui) -> void:
 			card.add_child(match_link)
 		if bool(e["finished"]):
 			var result_button: Button=ui._button("СЕТКА ТУРНИРА →",_results.bind(ui,e),true)
-			result_button.disabled=ui.match_busy or ui.activity_busy or ui.planner_running
+			result_button.disabled=ui.match_busy or ui.activity_busy or ui.planner_running or ui.role_selecting or ui.room_open or ui.dm_waiting
 			card.add_child(result_button)
 			var champion_tag:=str(e.get("champion",""))
 			if not champion_tag.is_empty():
