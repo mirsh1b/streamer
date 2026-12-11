@@ -11,6 +11,18 @@ var mode := "RADAR"
 var values: Array[float] = []
 var captions := PackedStringArray()
 var gauge_color := LIME
+var faceit_palette := false
+
+func set_faceit_palette() -> void:
+	if faceit_palette: return
+	faceit_palette=true
+	queue_redraw()
+
+func _surface_ink(legacy: Color,graphite: Color) -> Color:
+	return graphite if faceit_palette else legacy
+
+func _accent_ink() -> Color:
+	return Color("#ff5500") if faceit_palette else CYAN
 
 func configure(kind: String, data: Array, names: PackedStringArray = PackedStringArray(), tint: Color = LIME) -> void:
 	mode = kind
@@ -80,24 +92,24 @@ func _radar() -> void:
 	# A subdued outer surface separates the role envelope from card background.
 	var outer := PackedVector2Array()
 	for axis in axes: outer.append(center+axis*radius)
-	draw_colored_polygon(outer,Color("#1b2b3b"))
+	draw_colored_polygon(outer,_surface_ink(Color("#1b2b3b"),Color("#252525")))
 	for level in [0.25,0.5,0.75,1.0]:
 		var ring := PackedVector2Array()
 		for axis in axes: ring.append(center+axis*radius*float(level))
 		ring.append(ring[0])
-		draw_polyline(ring,GRID.lightened(0.12) if level==1.0 else GRID,1.0,true)
+		draw_polyline(ring,_surface_ink(GRID,Color("#383838")).lightened(0.12) if level==1.0 else _surface_ink(GRID,Color("#383838")),1.0,true)
 	var polygon := PackedVector2Array()
 	for i in range(5):
-		draw_line(center,outer[i],GRID,1.0,true)
+		draw_line(center,outer[i],_surface_ink(GRID,Color("#383838")),1.0,true)
 		polygon.append(center+axes[i]*radius*clampf(values[i]/100.0,0.0,1.0))
 	var area := 0.0
 	for i in range(polygon.size()): area+=polygon[i].cross(polygon[(i+1)%polygon.size()])
-	if absf(area)>0.01: draw_colored_polygon(polygon,Color(CYAN,0.19))
+	if absf(area)>0.01: draw_colored_polygon(polygon,Color(_accent_ink(),0.19))
 	polygon.append(polygon[0])
-	draw_polyline(polygon,CYAN,2.4,true)
+	draw_polyline(polygon,_accent_ink(),2.4,true)
 	for i in range(5):
-		draw_circle(polygon[i],4.0,Color("#162431"),true,-1.0,true)
-		draw_circle(polygon[i],2.7,CYAN,true,-1.0,true)
+		draw_circle(polygon[i],4.0,_surface_ink(Color("#162431"),Color("#1a1a1a")),true,-1.0,true)
+		draw_circle(polygon[i],2.7,_accent_ink(),true,-1.0,true)
 		var name := captions[i] if i<captions.size() else ""
 		var label_center := center+axes[i]*(radius+21.0)+Vector2(0,4)
 		var max_width := size.x*0.42 if i!=0 else size.x-8.0
@@ -107,7 +119,7 @@ func _radar() -> void:
 		_center_text(name,label_center,10,INK,max_width,9)
 		if show_values:
 			var y_offset := 12.0 if i==0 else 13.0
-			_center_text("%.0f"%values[i],label_center+Vector2(0,y_offset),11,CYAN,max_width,9)
+			_center_text("%.0f"%values[i],label_center+Vector2(0,y_offset),11,_accent_ink(),max_width,9)
 
 func _gauge() -> void:
 	var valid := not values.is_empty() and is_finite(values[0])
@@ -117,7 +129,7 @@ func _gauge() -> void:
 	var thickness := minf(6.0,radius*0.20)
 	var start := PI*0.70
 	var sweep := PI*1.60
-	var track := Color("#35414e")
+	var track := _surface_ink(Color("#35414e"),Color("#393939"))
 	# A single arc and fine graduations, with no misleading colour when unknown.
 	draw_arc(center,radius,start,start+sweep,80,track,thickness,true)
 	for i in range(11):
@@ -192,7 +204,7 @@ func _trend() -> void:
 	if right-left<12.0 or bottom-top<18.0:
 		_center_text("—",size*0.5,12,MUTED)
 		return
-	var tint := Color("#54cbd0") if local_scale else (CYAN if gauge_color==LIME else gauge_color)
+	var tint := Color("#ff5500") if faceit_palette else (Color("#54cbd0") if local_scale else (_accent_ink() if gauge_color==LIME else gauge_color))
 	var reference := lerpf(bottom,top,(1.0-limits.x)/span)
 	# Subtle region above the 1.00 reference; underlying data remains unchanged.
 	draw_rect(Rect2(Vector2(left,top),Vector2(right-left,reference-top)),Color(tint,0.045))
@@ -201,10 +213,10 @@ func _trend() -> void:
 	for tick in trend_ticks(limits,bottom-top,local_scale):
 		var y := lerpf(bottom,top,(tick-limits.x)/span)
 		var reference_tick := is_equal_approx(tick,1.0)
-		if not reference_tick: draw_line(Vector2(left,y),Vector2(right,y),GRID,1.0,true)
+		if not reference_tick: draw_line(Vector2(left,y),Vector2(right,y),_surface_ink(GRID,Color("#383838")),1.0,true)
 		draw_string(ThemeDB.fallback_font,Vector2(2,y+4.0),"%.2f"%tick if local_scale else "%.1f"%tick,HORIZONTAL_ALIGNMENT_LEFT,left-4.0,13,INK if reference_tick else MUTED)
 	for x in range(int(left),int(right),10):
-		draw_line(Vector2(x,reference),Vector2(minf(x+5.0,right),reference),Color("#718599"),1.0,true)
+		draw_line(Vector2(x,reference),Vector2(minf(x+5.0,right),reference),_surface_ink(Color("#718599"),Color("#888888")),1.0,true)
 	var points := PackedVector2Array()
 	for i in range(values.size()):
 		if not is_finite(values[i]):
@@ -221,7 +233,7 @@ func _trend() -> void:
 			var x := (left+right)*0.5 if values.size()==1 else lerpf(left,right,float(i)/float(values.size()-1))
 			var y := lerpf(bottom,top,clampf((values[i]-limits.x)/span,0.0,1.0))
 			var ink := Color("#ef7885") if values[i]<0.85 else (Color("#e9ad72") if values[i]<1.0 else (Color("#aabed1") if values[i]<1.15 else (Color("#62d5a5") if values[i]<1.35 else Color("#91f5bd"))))
-			draw_circle(Vector2(x,y),4.4,Color("#102131"),true,-1.0,true)
+			draw_circle(Vector2(x,y),4.4,_surface_ink(Color("#102131"),Color("#1a1a1a")),true,-1.0,true)
 			draw_circle(Vector2(x,y),3.1,ink,true,-1.0,true)
 	_center_text(captions[1] if captions.size()>1 else "RECENT MATCHES",Vector2((left+right)*0.5,size.y-5.0),13,MUTED,right-left,11)
 
@@ -236,5 +248,5 @@ func _draw_segment(points: PackedVector2Array,bottom: float,tint: Color) -> void
 		if extent>0.01: draw_colored_polygon(area,Color(tint,0.12))
 		draw_polyline(points,tint,2.4,true)
 	for point in points:
-		draw_circle(point,4.0,Color("#102131"),true,-1.0,true)
+		draw_circle(point,4.0,_surface_ink(Color("#102131"),Color("#1a1a1a")),true,-1.0,true)
 		draw_circle(point,2.8,tint,true,-1.0,true)
