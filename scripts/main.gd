@@ -3246,6 +3246,7 @@ func _build_map_cards(parent: Control = null) -> void:
 	for i in range(VisualAssets.MAPS.size()):
 		var map_name: String=VisualAssets.MAPS[i]
 		var button:=MatchmakingDesign.map_card(row,map_name,VisualAssets.map_art(map_name),Callable(self,"_on_map_selected").bind(i),ui_language=="ru")
+		if get_viewport_rect().size.y<900.0: button.custom_minimum_size.y=112
 		map_cards.append(button)
 	_refresh_map_cards()
 

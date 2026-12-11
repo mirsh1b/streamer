@@ -792,6 +792,16 @@ static func dashboard(ui) -> void:
 	rating_row.add_child(rank_info)
 	line(ui,rank_info,"%d ELO"%elo,26,WHITE,true)
 	line(ui,rank_info,"LVL %d  ·  EU %s"%[LevelBadge.level(elo),"#%d"%rank if rank>0 else "—"],12,ORANGE,true)
+	# Keep the only queue action above the fold at laptop resolutions.
+	# On larger displays it stays beside the live queue metrics.
+	var compact_action: HBoxContainer=null
+	if ui.get_viewport_rect().size.y<900.0 or ui.get_viewport_rect().size.x<1150.0:
+		var action_card:=panel(ui,main)
+		action_card.name="FaceitCompactQueueAction"
+		MatchmakingDesign.surface(action_card,true)
+		compact_action=HBoxContainer.new()
+		compact_action.add_theme_constant_override("separation",10)
+		action_card.add_child(compact_action)
 	var party:=panel(ui,main)
 	party.name="FaceitPartyCard"
 	MatchmakingDesign.surface(party)
@@ -810,6 +820,15 @@ static func dashboard(ui) -> void:
 	MatchmakingDesign.surface(queue,true)
 	ui._build_faceit_activity(queue)
 	ui._build_faceit_queue(queue)
+	if compact_action!=null:
+		var status: Label=ui.match_status_label
+		var search_button: Button=ui.find_match_button
+		status.reparent(compact_action,false)
+		status.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		status.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		search_button.reparent(compact_action,false)
+		search_button.custom_minimum_size=Vector2(220,46)
+		search_button.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	var recap:=panel(ui,maps_col)
 	recap.name="FaceitSkillStrip"
 	MatchmakingDesign.surface(recap)

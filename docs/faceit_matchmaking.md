@@ -1,6 +1,6 @@
 # FACEIT matchmaking workspace
 
-The matchmaking lobby uses one platform navigation (left sidebar), one account/search header, and one match-search action. The pre-login workspace has no sidebar or disabled site routes. Local account transitions, PIN, balance, and saved slots continue to use FaceitAccounts.
+The matchmaking lobby uses one platform navigation (left sidebar), one account/search header, and one match-search action. On compact displays the same button and live status are moved above the party roster so the primary action remains visible without scrolling; larger displays retain the side queue panel. The pre-login workspace has no sidebar or disabled site routes. Local account transitions, PIN, balance, and saved slots continue to use FaceitAccounts.
 
 ## Routes
 - PLAY: matchmaking lobby, five party slots, actual queue population, current account Elo, map preference, recovery limits, recent form.
