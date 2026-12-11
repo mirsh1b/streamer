@@ -2811,6 +2811,20 @@ func _open_context_profile(id: String, requested_tab: String = "") -> void:
 				requested_tab = "MODES"
 	_open_profile(id,requested_tab)
 
+func _open_link_identity(id: String) -> void:
+	if career.is_empty() or id.is_empty() or id.begins_with("npc_alt_"): return
+	var person := FaceitWorld.profile(career,id)
+	if person.is_empty() or bool(person.get("is_alias",false)): return
+	if match_busy or activity_busy or planner_running or dm_waiting or room_open or role_selecting:
+		_preview_profile(id)
+		return
+	faceit_workspace=false
+	faceit_login_required=false
+	set_meta("link_public_identity",id)
+	social_tab="LINK_PROFILE"
+	_show_page("SOCIAL")
+	if is_instance_valid(page_scroll): page_scroll.set_deferred("scroll_vertical",0)
+
 func _open_profile(id: String, requested_tab: String = "") -> void:
 	if has_meta("profile_match_return") and get_meta("profile_match_return").get("target","")!=id: remove_meta("profile_match_return")
 	if career.is_empty() or id.is_empty() or FaceitWorld.profile(career,id).is_empty():
@@ -5544,6 +5558,7 @@ func _open_social_contact(id: String) -> void:
 func _set_social_tab(tab: String) -> void:
 	if not tab in ["FRIENDS","INCOMING","OUTGOING","INVITES","MESSAGES","COMMUNITY","FILTERS","RIVALS","PARTNERS","LFG","LINK_PROFILE","GROUPS"]:
 		return
+	if tab=="LINK_PROFILE" and has_meta("link_public_identity"): remove_meta("link_public_identity")
 	social_tab = tab
 	_show_page("SOCIAL")
 	page_scroll.set_deferred("scroll_vertical",0)
