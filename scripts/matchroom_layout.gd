@@ -131,7 +131,7 @@ static func header(ui,parent: Control,teams: Array,a: int,b: int,status: String)
 	sa.add_theme_stylebox_override("normal",Broadcast.skin(Color("#25334a"),Broadcast.HOME,1,true))
 	var mid := column(row,false)
 	mid.custom_minimum_size.x=158
-	for text in ["5v5 · EU",status,"Best of 1"]:
+	for text in ["5v5 · EU",status,loc(ui,"BO1 · одна карта","BO1 · best of 1 map")]:
 		var l := label(mid,text,13 if mid.get_child_count()==1 else 11,WHITE if mid.get_child_count()==1 else MUTED)
 		l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		l.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
