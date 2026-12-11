@@ -374,8 +374,17 @@ func add_card(entry: Dictionary) -> void:
 			signals.add_theme_constant_override("v_separation",3)
 			if bool(member.get("current_teammate",false)):
 				add_chip(signals,tr2("TEAMMATE","СОСТАВ"),GREEN)
+			var team_bonus := float(member.get("team_bonus",0.0))
+			if team_bonus>=0.001:
+				add_chip(signals,tr2("TEAM +%.1f pp","КОМАНДА +%.1f п.п.") % (team_bonus*100.0),GREEN)
 			if bool(member.get("friend",false)):
 				add_chip(signals,tr2("FRIEND L%d","ДРУГ · УР. %d") % int(member.get("friendship_level",1)),Color("#8fc9ed"))
+			var friendship_bonus := float(member.get("friendship_bonus",0.0))
+			if friendship_bonus>=0.001:
+				add_chip(signals,tr2("FRIEND +%.1f pp","ДРУЖБА +%.1f п.п.") % (friendship_bonus*100.0),Color("#8fc9ed"))
+			var history_bonus := float(member.get("history_bonus",0.0))
+			if history_bonus>=0.001:
+				add_chip(signals,tr2("HISTORY +%.1f pp","ИСТОРИЯ +%.1f п.п.") % (history_bonus*100.0),Color("#c1a8f3"))
 			var vouch := float(member.get("vouch",0.0))
 			if vouch>=0.005:
 				add_chip(signals,tr2("VOUCH +%.1f pp","ПОРУЧИТЕЛЬСТВО +%.1f п.п.") % (vouch*100.0),Color("#c1a8f3"))
