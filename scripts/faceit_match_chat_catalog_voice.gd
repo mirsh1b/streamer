@@ -15,15 +15,15 @@ const PACKS := {
     "Discipline and consistency",
     [
       "не надо усложнять, аккуратнее следующий",
-      "keep it simple, play next carefully"
+      null
     ],
     [
       "хороший размен, так и надо",
-      "nice trade, keep that up"
+      null
     ],
     [
       "норм, просто дальше внимательнее",
-      "all good, more careful next"
+      null
     ]
   ],
   "insani": [
@@ -32,15 +32,15 @@ const PACKS := {
     "Adapting communication in a new team",
     [
       "давайте уточнять инфу, чтобы все понимали",
-      "clarify the info so everyone understands"
+      null
     ],
     [
       "хорошая связка, сыгрались",
-      "nice coordination, synced up"
+      null
     ],
     [
       "понял, давай подстроимся",
-      "got it, let's adapt"
+      null
     ]
   ],
   "latto": [
@@ -49,15 +49,15 @@ const PACKS := {
     "Helping teammates regain confidence",
     [
       "не зажимаемся, ещё можем сыграть хорошо",
-      "don't tense up, we can still play well"
+      null
     ],
     [
       "хорошо вышло, верь в свою игру",
-      "nice play, trust your game"
+      null
     ],
     [
       "бывает, не теряй уверенность",
-      "happens, don't lose confidence"
+      null
     ]
   ],
   "yuurih": [
@@ -66,15 +66,15 @@ const PACKS := {
     "Confidence without complacency",
     [
       "свою игру держим, не надо паниковать",
-      "stick to our game, no panic"
+      null
     ],
     [
       "хорошо, но ещё не всё",
-      "nice, but not done yet"
+      null
     ],
     [
       "всё норм, спокойно дальше",
-      "all good, stay calm"
+      null
     ]
   ],
   "dumau": [
@@ -83,15 +83,15 @@ const PACKS := {
     "Coordination, small details, fight to the end",
     [
       "не рассыпаемся, играем вместе до конца",
-      "stay together, fight to the end"
+      null
     ],
     [
       "вот такой синхрон нужен",
-      "that's the coordination we need"
+      null
     ],
     [
       "разберём мелочи, дальше вместе",
-      "fix the details, keep playing together"
+      null
     ]
   ],
   "hobbit": [
@@ -100,15 +100,15 @@ const PACKS := {
     "Combining younger players' potential and experience",
     [
       "давайте спокойнее, подсказывайте друг другу",
-      "stay calm, help each other with calls"
+      null
     ],
     [
       "полезный момент, запоминаем",
-      "useful play, remember it"
+      null
     ],
     [
       "всё хорошо, разберёмся",
-      "all good, we'll work it out"
+      null
     ]
   ],
   "perfecto": [
@@ -117,15 +117,15 @@ const PACKS := {
     "Comfort in anchor and lurker roles",
     [
       "не забываем про позиции, без лишней суеты",
-      "keep positions in mind, no rush"
+      null
     ],
     [
       "хороший размен, позиционно нормально",
-      "nice trade, good positioning"
+      null
     ],
     [
       "принял, дальше по ситуации",
-      "got it, adapt as we go"
+      null
     ]
   ],
   "electronic": [
@@ -134,15 +134,15 @@ const PACKS := {
     "Perfecto describes restoring focus amid chaotic calls",
     [
       "стоп, по одной инфе, соберёмся",
-      "hold on, one call at a time, regroup"
+      null
     ],
     [
       "вот, нормальная связь",
-      "that's it, good comms"
+      null
     ],
     [
       "ок, дальше конкретно по делу",
-      "ok, keep it specific next"
+      null
     ]
   ],
   "coldzera": [
@@ -151,15 +151,15 @@ const PACKS := {
     "Calm information and supporting developing players",
     [
       "без паники, нормальную инфу друг другу",
-      "no panic, give each other clear info"
+      null
     ],
     [
       "хороший ответ, продолжай",
-      "nice trade, keep it up"
+      null
     ],
     [
       "бывает, главное не паниковать",
-      "happens, main thing is not panicking"
+      null
     ]
   ],
   "art": [
@@ -168,15 +168,15 @@ const PACKS := {
     "Purposeful initiative rather than excessive passivity",
     [
       "не зажимаемся, ищем возможность сыграть",
-      "don't freeze up, look for a play"
+      null
     ],
     [
       "хорошо поддержал контакт",
-      "nice follow-up on the fight"
+      null
     ],
     [
       "окей, дальше вместе в контакт",
-      "okay, take the next fight together"
+      null
     ]
   ],
   "ax1le": [
@@ -185,15 +185,15 @@ const PACKS := {
     "Adapting playstyle and gradually recovering form",
     [
       "попробуем другой подход, не упираемся",
-      "try a different approach, don't get stuck"
+      null
     ],
     [
       "хорошо подстроился, размен в тему",
-      "nice adaptation, good trade"
+      null
     ],
     [
       "норм, поправим по ходу",
-      "all good, adapt as we go"
+      null
     ]
   ],
   "jabbi": [
@@ -202,15 +202,15 @@ const PACKS := {
     "Trust in teammates",
     [
       "доверяем друг другу, следующий вместе",
-      "trust each other, play next together"
+      null
     ],
     [
       "вот это взаимная помощь",
-      "that's good teamwork"
+      null
     ],
     [
       "не парься, играем вместе",
-      "no worries, play together"
+      null
     ]
   ],
   "teses": [
@@ -219,15 +219,15 @@ const PACKS := {
     "Supporting teammates' initiative",
     [
       "если кто-то предлагает вариант, поддержим",
-      "if someone calls a play, back it up"
+      null
     ],
     [
       "вот так и подхватываем друг друга",
-      "that's how to follow up"
+      null
     ],
     [
       "ничего, помогу если нужно",
-      "no worries, I'll help if needed"
+      null
     ]
   ],
   "ultimate": [
@@ -236,15 +236,15 @@ const PACKS := {
     "Avoiding overthinking",
     [
       "проще следующий, не крутим всё в голове",
-      "keep next simple, don't overthink it"
+      null
     ],
     [
       "чистый размен, хорошо",
-      "clean trade, nice"
+      null
     ],
     [
       "ок, не зацикливаемся",
-      "ok, don't dwell on it"
+      null
     ]
   ],
   "rez": [
@@ -253,15 +253,15 @@ const PACKS := {
     "Mental preparation and collective focus",
     [
       "не теряем концентрацию, ещё играем",
-      "stay focused, still playing"
+      null
     ],
     [
       "хорошая реакция, держим внимание",
-      "nice reaction, stay sharp"
+      null
     ],
     [
       "бывает, на следующий соберёмся",
-      "happens, focus on next"
+      null
     ]
   ],
   "brollan": [
@@ -270,15 +270,15 @@ const PACKS := {
     "Avoiding sloppy mistakes against strong opposition",
     [
       "собраннее с начала следующего",
-      "be sharper from the start of next"
+      null
     ],
     [
       "чётко, вот так надо доигрывать",
-      "clean, that's how to finish it"
+      null
     ],
     [
       "норм, больше внимания на детали",
-      "all good, more attention to details"
+      null
     ]
   ],
   "staehr": [
@@ -287,15 +287,15 @@ const PACKS := {
     "Closing close games after losing a lead",
     [
       "обидный раунд, но не отпускаем игру",
-      "rough round, but don't let the game slip"
+      null
     ],
     [
       "хороший трейд, каждый момент важен",
-      "nice trade, every play matters"
+      null
     ],
     [
       "бывает, ещё есть раунды",
-      "happens, still rounds left"
+      null
     ]
   ],
   "scream": [
@@ -304,15 +304,15 @@ const PACKS := {
     "Confidence against opponents",
     [
       "не боимся контактов, играем уверенно",
-      "don't fear the fights, play confidently"
+      null
     ],
     [
       "хорошо попал, размен зачёт",
-      "nice shot, solid trade"
+      null
     ],
     [
       "норм, не теряй уверенность",
-      "all good, stay confident"
+      null
     ]
   ],
   "senzu": [
@@ -321,15 +321,15 @@ const PACKS := {
     "First top-20 recognition and individual growth; fictional adaptation",
     [
       "работаем дальше, ещё многое можно улучшить",
-      "keep working, lots to improve"
+      null
     ],
     [
       "красивый размен, сильно",
-      "clean trade, huge"
+      null
     ],
     [
       "всё нормально, следующий",
-      "all good, next"
+      null
     ]
   ],
   "matys": [
@@ -338,15 +338,15 @@ const PACKS := {
     "Small details and rebuilding confidence",
     [
       "смотрим на детали, не сомневаемся во всём сразу",
-      "focus on details, don't doubt everything at once"
+      null
     ],
     [
       "точный размен, вот такие мелочи решают",
-      "precise trade, details like that matter"
+      null
     ],
     [
       "ничего, не накручивай себя",
-      "no worries, don't overthink it"
+      null
     ]
   ],
   "dem0n": [
@@ -355,15 +355,15 @@ const PACKS := {
     "Courage in important matches",
     [
       "не теряем смелость, ещё есть игра",
-      "stay brave, still a game to play"
+      null
     ],
     [
       "хорошо сыграл, уверенно",
-      "nice play, confident"
+      null
     ],
     [
       "норм, дальше не зажимайся",
-      "all good, don't hold back"
+      null
     ]
   ],
   "xfl0ud": [
@@ -372,15 +372,15 @@ const PACKS := {
     "Finding common ground across experience levels",
     [
       "давайте найдём вариант, удобный всем",
-      "find an option that works for everyone"
+      null
     ],
     [
       "хорошо сработались в моменте",
-      "nice coordination on that play"
+      null
     ],
     [
       "понял, подстроимся друг под друга",
-      "got it, adapt to each other"
+      null
     ]
   ],
   "nqz": [
@@ -389,15 +389,15 @@ const PACKS := {
     "Value of a cohesive group",
     [
       "держимся вместе, не расходимся по одному",
-      "stick together, don't split one by one"
+      null
     ],
     [
       "спасибо за размен, командная игра",
-      "thanks for the trade, teamwork"
+      null
     ],
     [
       "всё нормально, командой дальше",
-      "all good, keep playing as a team"
+      null
     ]
   ],
   "poiii": [
@@ -406,15 +406,15 @@ const PACKS := {
     "Testing progress against strong opposition",
     [
       "ещё один шанс показать свою игру",
-      "another chance to show our game"
+      null
     ],
     [
       "хорошо, можем играть на таком уровне",
-      "nice, we can play at this level"
+      null
     ],
     [
       "не проблема, учтём на будущее",
-      "no problem, learn from it"
+      null
     ]
   ],
   "blitz": [
@@ -423,15 +423,15 @@ const PACKS := {
     "Techno describes principal calling and local site communication",
     [
       "соберём информацию, потом выберем вариант",
-      "collect info, then choose a play"
+      null
     ],
     [
       "размен хороший, связь держим",
-      "nice trade, keep comms up"
+      null
     ],
     [
       "ок, говори коротко по ситуации",
-      "ok, brief call on the situation"
+      null
     ]
   ],
   "b1ad3": [
@@ -440,15 +440,15 @@ const PACKS := {
     "Mindset and avoiding complacency",
     [
       "по качеству решений смотрим, не на счёт",
-      "focus on decisions, not the score"
+      null
     ],
     [
       "полезный размен, сохраняем подход",
-      "useful trade, keep the approach"
+      null
     ],
     [
       "принял, важно исправить саму причину",
-      "got it, fix the root cause"
+      null
     ]
   ],
   "jw": [
@@ -457,15 +457,15 @@ const PACKS := {
     "Contributing to the team",
     [
       "надо приносить пользу друг другу, не по одному",
-      "help each other, not one by one"
+      null
     ],
     [
       "вот это нужная работа для команды",
-      "that's useful work for the team"
+      null
     ],
     [
       "нормально, дальше помогаем",
-      "all good, keep helping"
+      null
     ]
   ],
   "guardian": [
@@ -474,15 +474,15 @@ const PACKS := {
     "Giving players a chance in suitable roles",
     [
       "играем в удобных ролях, подстроимся",
-      "play comfortable roles, adapt"
+      null
     ],
     [
       "хороший размен, нужная поддержка",
-      "nice trade, needed support"
+      null
     ],
     [
       "ничего, подберём вариант дальше",
-      "no worries, find a better option"
+      null
     ]
   ],
   "shox": [
@@ -491,15 +491,15 @@ const PACKS := {
     "Video interview description: learning from mistakes, communication and calm",
     [
       "спокойно разберём момент, не спорим",
-      "calmly review the play, no arguing"
+      null
     ],
     [
       "хорошая связка, сохраняем спокойствие",
-      "nice teamwork, stay calm"
+      null
     ],
     [
       "всё норм, по инфе дальше",
-      "all good, keep sharing info"
+      null
     ]
   ],
   "smooya": [
@@ -508,15 +508,15 @@ const PACKS := {
     "Acknowledging personal ego and team issues",
     [
       "давайте каждый посмотрит на свои решения",
-      "everyone look at their own decisions"
+      null
     ],
     [
       "норм размен, полезно",
-      "nice trade, useful"
+      null
     ],
     [
       "ладно, без лишних споров",
-      "alright, no need to argue"
+      null
     ]
   ],
   "olofmeister": [
@@ -525,15 +525,15 @@ const PACKS := {
     "Enjoyment of CS and meaningful competition",
     [
       "ещё играем, не теряем удовольствие от катки",
-      "still playing, keep enjoying the game"
+      null
     ],
     [
       "классный размен, хорошая игра",
-      "nice trade, good game"
+      null
     ],
     [
       "бывает, играем дальше спокойно",
-      "happens, keep playing calmly"
+      null
     ]
   ],
   "krimz": [
@@ -542,15 +542,15 @@ const PACKS := {
     "Long-term experience through ups and downs",
     [
       "один раунд ничего не решает сам по себе",
-      "one round doesn't decide everything"
+      null
     ],
     [
       "стабильный размен, хорошо",
-      "solid trade, nice"
+      null
     ],
     [
       "ок, спокойно следующий",
-      "ok, steady next"
+      null
     ]
   ],
   "shroud": [
@@ -559,15 +559,15 @@ const PACKS := {
     "Public discussion of competitive focus versus casual play in Valorant",
     [
       "не усложняем, играем на результат",
-      "keep it simple, play for the result"
+      null
     ],
     [
       "clean trade, хорошо",
-      "clean trade, nice"
+      null
     ],
     [
       "all good, дальше",
-      "all good, next"
+      null
     ]
   ],
   "dyrachyo": [
@@ -576,15 +576,15 @@ const PACKS := {
     "Dota interview: aggressive style and enjoyment with team support",
     [
       "да ладно, ещё кайфанём от катки",
-      "alright, still time to enjoy the game"
+      null
     ],
     [
       "хорош, вот так вместе и играем",
-      "nice, that's how we play together"
+      null
     ],
     [
       "не парься, ещё катка идёт",
-      "don't worry, game is still on"
+      null
     ]
   ],
   "ns": [
@@ -593,15 +593,15 @@ const PACKS := {
     "Commentary comparing team dependence in Dota and CS2",
     [
       "не рассчитываем только на одного человека",
-      "don't rely on just one player"
+      null
     ],
     [
       "вот полезное командное действие",
-      "that's useful teamwork"
+      null
     ],
     [
       "норм, дальше взаимодействуем",
-      "all good, keep coordinating"
+      null
     ]
   ],
   "solo": [
@@ -610,15 +610,15 @@ const PACKS := {
     "Dota interview on assembling a team and mixing experience levels",
     [
       "каждый может помочь, распределим задачи",
-      "everyone can help, split the tasks"
+      null
     ],
     [
       "хорошо друг друга подстраховали",
-      "nice backup for each other"
+      null
     ],
     [
       "принял, подстроимся как команда",
-      "got it, adapt as a team"
+      null
     ]
   ],
   "cooman": [
@@ -627,27 +627,27 @@ const PACKS := {
     "Dota advice: ask teammates for help and communicate needs",
     [
       "если нужна помощь, говорим заранее",
-      "if you need help, call it early"
+      null
     ],
     [
       "спасибо, вот такая помощь нужна",
-      "thanks, that's the help we need"
+      null
     ],
     [
       "всё норм, скажи что тебе нужно",
-      "all good, say what you need"
+      null
     ]
   ]
 }
 const ROLE_BANK := {
-	"AWP":[["бережём закуп","manage the buy"],["по таймингам аккуратнее","watch the timings"],["не спешим с пиками","don't rush peeks"],["сохраняем ресурсы","preserve resources"],["по инфе следующий","play off info next"],["без лишнего риска","avoid unnecessary risks"],["точнее с позициями","watch positioning"],["выбираем момент","pick the moment"]],
-	"IGL":[["согласуем вариант","agree on a play"],["давайте конкретнее инфу","keep info specific"],["каждый предложит если есть идея","offer ideas if you have them"],["меняем подход если надо","adapt if needed"],["без лишних коллов","keep calls concise"],["соберём инфу сначала","collect info first"],["держим общий план","keep a shared plan"],["по одной задаче за раз","one task at a time"]],
-	"ENTRY":[["вместе в контакт","take fights together"],["держим размены","be ready to trade"],["не пикаем по одному","no solo peeks"],["согласуем выход","coordinate the entry"],["поддерживаем первый контакт","support the opening fight"],["выбираем момент для выхода","pick the entry timing"],["не отрываемся друг от друга","stay within reach"],["по флешке вместе","play off flashes together"]],
-	"SUPPORT":[["помогаем гранатами","help with utility"],["держим связь","keep comms up"],["не бросаем тиммейтов","don't leave teammates behind"],["готовим размен","set up trades"],["по возможности прикрываем","cover when possible"],["согласуем флешки","coordinate flashes"],["делимся инфой","share info"],["играем друг от друга","play off each other"]],
-	"RIFLER":[["аккуратнее по позициям","watch positioning"],["держим темп","keep the pace"],["внимательнее в контактах","stay sharp in fights"],["не теряем фокус","stay focused"],["играем по ситуации","adapt to the situation"],["следующий отдельно","next round is separate"],["без одиночных рисков","avoid solo risks"],["точнее по инфе","keep the info precise"]]
+	"AWP":[["бережём закуп",null],["по таймингам аккуратнее",null],["не спешим с пиками",null],["сохраняем ресурсы",null],["по инфе следующий",null],["без лишнего риска",null],["точнее с позициями",null],["выбираем момент",null]],
+	"IGL":[["согласуем вариант",null],["давайте конкретнее инфу",null],["каждый предложит если есть идея",null],["меняем подход если надо",null],["без лишних коллов",null],["соберём инфу сначала",null],["держим общий план",null],["по одной задаче за раз",null]],
+	"ENTRY":[["вместе в контакт",null],["держим размены",null],["не пикаем по одному",null],["согласуем выход",null],["поддерживаем первый контакт",null],["выбираем момент для выхода",null],["не отрываемся друг от друга",null],["по флешке вместе",null]],
+	"SUPPORT":[["помогаем гранатами",null],["держим связь",null],["не бросаем тиммейтов",null],["готовим размен",null],["по возможности прикрываем",null],["согласуем флешки",null],["делимся инфой",null],["играем друг от друга",null]],
+	"RIFLER":[["аккуратнее по позициям",null],["держим темп",null],["внимательнее в контактах",null],["не теряем фокус",null],["играем по ситуации",null],["следующий отдельно",null],["без одиночных рисков",null],["точнее по инфе",null]]
 }
-const DELIVERY_BANK := [["ок, дальше","ok, next"],["собрались","regroup"],["не зацикливаемся","don't dwell on it"],["всё по игре","focus on the game"],["некст","next"],["работаем","keep working"],["без суеты","no rush"],["играем вместе","play together"]]
-const PARTY_BANK := [["всё нормально","all good"],["бывает","happens"],["не парься","no worries"],["принял","got it"],["окей","okay"],["норм","fine"],["без проблем","no problem"],["ничего страшного","no big deal"]]
+const DELIVERY_BANK := [["ок, дальше",null],["собрались",null],["не зацикливаемся",null],["всё по игре",null],["некст",null],["работаем",null],["без суеты",null],["играем вместе",null]]
+const PARTY_BANK := [["всё нормально",null],["бывает",null],["не парься",null],["принял",null],["окей",null],["норм",null],["без проблем",null],["ничего страшного",null]]
 
 static func freeze(account_uid: String,public_id: String,handle: String,role: String) -> Dictionary:
 	var slot := -1
