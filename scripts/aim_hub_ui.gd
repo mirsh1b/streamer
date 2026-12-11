@@ -177,7 +177,7 @@ static func action(parent: Control, title: String, callback: Callable, primary: 
 	focus.set_corner_radius_all(9)
 	b.add_theme_stylebox_override("focus",focus)
 	b.add_theme_color_override("font_disabled_color", MUTED)
-	b.pressed.connect(callback)
+	if callback.is_valid(): b.pressed.connect(callback)
 	parent.add_child(b)
 	return b
 
@@ -702,12 +702,12 @@ static func _profile_available_width(ui) -> float:
 	return scroll.size.x-32.0 if is_instance_valid(scroll) and scroll.size.x>0.0 else ui.get_viewport_rect().size.x-32.0
 
 # Public competition results only; private decision traits stay hidden.
-static func _profile_cup_career(ui,parent:Control,id:String) -> void:
+static func _profile_cup_career(ui,parent:Control,id:String,embedded:bool=false) -> void:
 	var book := Aim.cup_career_report(ui.career,id)
 	if book.is_empty(): return
-	var card := _profile_card(parent,GOLD)
+	var card := column(parent,4) if embedded else _profile_card(parent,GOLD)
 	card.name="AimProfileCupCareer"
-	_profile_caption(card,_localized(ui,"CUP CAREER","ТУРНИРНАЯ КАРЬЕРА"),GOLD)
+	if not embedded: _profile_caption(card,_localized(ui,"CUP CAREER","ТУРНИРНАЯ КАРЬЕРА"),GOLD)
 	card.add_child(label(_localized(ui,"Recorded since ","Учёт с ")+Calendar.date_text(int(book.get("since",1))),11,MUTED,true))
 	var picker := OptionButton.new()
 	picker.name="AimCupCareerPeriod"
@@ -745,7 +745,7 @@ static func _profile_cup_career(ui,parent:Control,id:String) -> void:
 	picker.item_selected.connect(render)
 	render.call(0)
 
-static func _profile_cup_experience(ui,parent:Control,id:String,days:int) -> void:
+static func _profile_cup_experience(ui,parent:Control,id:String,days:int,embedded:bool=false) -> void:
 	var aim: Dictionary=ui.career.get("aim_hub",{})
 	var saved: Variant=aim.get("recent_cups",[]) if id=="you" else aim.get("npc_stats",{}).get(id,{}).get("recent_cups",[])
 	if not saved is Array: return
@@ -757,13 +757,16 @@ static func _profile_cup_experience(ui,parent:Control,id:String,days:int) -> voi
 		if age<0 or (days>0 and age>=days): continue
 		entries.append(item)
 	if entries.is_empty(): return
-	var card := _profile_card(parent,GOLD)
+	var card := column(parent,4) if embedded else _profile_card(parent,GOLD)
 	card.name="AimProfileRecentCups"
 	_profile_caption(card,_localized(ui,"RECENT CUP RESULTS","ПОСЛЕДНИЕ КУБКИ"),GOLD)
-	card.add_child(label(_localized(ui,"Recorded settled events","Зафиксированные завершённые турниры"),11,MUTED,true))
-	for i in range(mini(4,entries.size())):
+	var history := column(card,4)
+	for i in range(entries.size()):
 		var item: Dictionary=entries[i]
-		var line_row := row(card,6)
+		var entry_row := column(history,2)
+		entry_row.visible=i<4
+		if i>0: entry_row.add_child(HSeparator.new())
+		var line_row := row(entry_row,6)
 		var description := column(line_row,1)
 		description.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		description.add_child(strong_label(str(item.get("mode",""))+" · "+Calendar.date_text(int(item.get("day",today))),12,WHITE,true))
@@ -782,11 +785,18 @@ static func _profile_cup_experience(ui,parent:Control,id:String,days:int) -> voi
 			if last is Dictionary:
 				var other := str(last.get("id",""))
 				if not other.is_empty() and not other.begins_with("npc_alt_"):
-					var encounter := row(card,4)
+					var encounter := row(entry_row,4)
 					var result_text := _localized(ui,"WIN","ПОБЕДА") if bool(last.get("won",false)) else _localized(ui,"LOSS","ПОРАЖЕНИЕ")
 					encounter.add_child(fixed_label(result_text,10,GREEN if bool(last.get("won",false)) else RED))
 					var opponent_link := profile_link(ui,encounter,other,name_for(ui,other),11,MUTED)
 					opponent_link.tooltip_text=_localized(ui,"Last played pairing in this cup","Последняя сыгранная пара в этом кубке")
+	if entries.size()>4:
+		var more := action(card,_localized(ui,"Show all %d","Показать все %d")%entries.size(),Callable(),false,false,28)
+		more.pressed.connect(func():
+			var expanded := not history.get_child(4).visible
+			for i in range(4,history.get_child_count()): history.get_child(i).visible=expanded
+			more.text=_localized(ui,"Show fewer","Свернуть список") if expanded else _localized(ui,"Show all %d","Показать все %d")%entries.size()
+			more.tooltip_text=more.text)
 
 # A single compact tournament summary. Detailed month archive and recent
 # results are built only on demand; no empty panel for new profiles.
@@ -814,7 +824,7 @@ static func _profile_cups_section(ui,parent:Control,id:String,days:int) -> void:
 		line(card,_localized(ui,"Net earnings","Чистый доход"),("+$%d"%net) if net>=0 else ("−$%d"%absi(net)),GREEN if net>0 else RED if net<0 else MUTED)
 	var details := column(card,4)
 	details.hide()
-	var toggle := action(card,_localized(ui,"Details & archive  ▾","Подробности и архив  ▾"),func(): pass,false,false,28)
+	var toggle := action(card,_localized(ui,"Details & archive  ▾","Подробности и архив  ▾"),Callable(),false,false,28)
 	toggle.name="AimProfileCupsToggle"
 	# Keep expansion local to the viewed profile; changing the player resets it.
 	toggle.pressed.connect(func():
@@ -823,8 +833,9 @@ static func _profile_cups_section(ui,parent:Control,id:String,days:int) -> void:
 			toggle.text=_localized(ui,"Details & archive  ▾","Подробности и архив  ▾")
 		else:
 			if details.get_child_count()==0:
-				_profile_cup_career(ui,details,id)
-				_profile_cup_experience(ui,details,id,days)
+				details.add_child(HSeparator.new())
+				_profile_cup_career(ui,details,id,true)
+				_profile_cup_experience(ui,details,id,days,true)
 			details.show()
 			toggle.text=_localized(ui,"Hide details  ▴","Скрыть подробности  ▴")
 		toggle.tooltip_text=toggle.text)
