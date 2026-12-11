@@ -1639,8 +1639,20 @@ static func _calendar_data(c: Dictionary,id: String,p: Dictionary,first: int,tod
 		_calendar_credit(days,int(stamp),"aim",int(entry.get("played",0)),first,today)
 		_calendar_credit(days,int(stamp),"cups",int(entry.get("titles",0)),first,today)
 
-	# Older saves kept exact 15-minute comparison windows before daily ledgers
-	# existed. Reuse those real windows only before the daily ledger's start day.
+	# Older saves kept exact completed DM sessions plus compact 15-minute
+	# comparison windows. Merge them by day with max(), never double-count both.
+	var legacy_dm_minutes: Dictionary={}
+	if id=="you":
+		var dm_history: Variant=dm_state.get("history",[])
+		if dm_history is Array:
+			for session in dm_history:
+				if not session is Dictionary: continue
+				var session_day: Variant=session.get("day",0)
+				if not _calendar_day_valid(session_day,first,today): continue
+				if dm_since>0 and int(session_day)>=dm_since: continue
+				var minutes:=maxi(0,int(session.get("minutes",0)))
+				if minutes>0:
+					legacy_dm_minutes[int(session_day)]=int(legacy_dm_minutes.get(int(session_day),0))+minutes
 	var samples_root: Variant=dm_state.get("comparison_samples",{})
 	var samples: Variant=samples_root.get(id,[]) if samples_root is Dictionary else []
 	if samples is Array:
@@ -1653,7 +1665,11 @@ static func _calendar_data(c: Dictionary,id: String,p: Dictionary,first: int,tod
 			var map_index: Variant=sample[1]
 			if not (map_index is int or map_index is float) or not is_finite(float(map_index)) or float(map_index)!=floorf(float(map_index)) or int(map_index)<0 or int(map_index)>=3: continue
 			if not str(sample[2]) in weapons: continue
-			_calendar_credit(days,sample_day,"dm",15,first,today)
+			var day_key:=int(sample_day)
+			legacy_dm_minutes[day_key]=maxi(int(legacy_dm_minutes.get(day_key,0)),int(legacy_dm_minutes.get(day_key,0))) 
+			legacy_dm_minutes[day_key]=maxi(int(legacy_dm_minutes.get(day_key,0)),15)
+	for legacy_day in legacy_dm_minutes:
+		_calendar_credit(days,int(legacy_day),"dm",int(legacy_dm_minutes[legacy_day]),first,today)
 
 	# Older AIM saves recorded every completed duel in the result history. New
 	# daily buckets supersede those rows from their own start day onward.
