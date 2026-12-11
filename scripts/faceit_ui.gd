@@ -1683,7 +1683,8 @@ static func profile(ui) -> void:
 		if ui.faceit_workspace: ProfileHUD.tabs(ui,views[0].get_parent() as TabContainer)
 		if scout_index>=0: _scouted_attributes(ui,views[scout_index],p,development,id)
 		overview=views[0]
-		about=RuntimeUI.bounded_list(views[1],280,"ProfileAboutList")
+		about=views[1]
+		about.name="ProfileAboutList"
 		analysis=RuntimeUI.bounded_list(views[2],280,"ProfileAnalysisList")
 		extra=RuntimeUI.bounded_list(views[3],280,"ProfileDetailList")
 		training=RuntimeUI.bounded_list(views[4],280,"ProfileTrainingList") if str(ui.profile_tab)=="ATTRIBUTES" and id=="you" else extra
