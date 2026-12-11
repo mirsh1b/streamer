@@ -862,6 +862,24 @@ static func _npc_profile_look(person: Dictionary,id: String) -> Vector2i:
 	if uid.is_empty(): return Vector2i.ZERO
 	return Vector2i(posmod((uid+"/link-color-v1").hash(),LINK_ACCENTS.size()),posmod((uid+"/link-cover-v1").hash(),LINK_COVER_COUNT))
 
+# Public highlights are facts, not invented personality traits or presence.
+static func _identity_highlights(ui,parent: Control,id: String) -> void:
+	var c: Dictionary=ui.career
+	var honors: Dictionary=c.get("annual_awards",{}).get("honors",{}).get(id,{})
+	var aim: Dictionary=c.get("aim_hub",{})
+	var duels: Dictionary=aim if id=="you" else aim.get("npc_stats",{}).get(id,{})
+	var items: Array=[]
+	for entry in [["HLTV #1",honors.get("number_one",0),Color("#efc36c")],["HLTV TOP 20",honors.get("top20",0),Color("#79b5e8")],["MVP",honors.get("mvps",0),Color("#eaa1cb")],[loc(ui,"Титулы PRO","PRO titles"),honors.get("titles",0),Color("#efc36c")],[loc(ui,"Кубки AIM","AIM cups"),duels.get("titles" if id=="you" else "cup_titles",0),PURPLE]]:
+		if (entry[1] is int or entry[1] is float) and is_finite(float(entry[1])) and int(entry[1])>0: items.append(entry)
+	if items.is_empty(): return
+	var highlights := HFlowContainer.new()
+	highlights.name="LinkPublicHighlights"
+	highlights.add_theme_constant_override("h_separation",6)
+	highlights.add_theme_constant_override("v_separation",5)
+	parent.add_child(highlights)
+	for entry in items.slice(0,3):
+		chip(highlights,str(entry[0])+" · ×"+str(int(entry[1])),entry[2])
+
 static func public_identity(ui,parent: Control,id: String) -> void:
 	if id.begins_with("npc_alt_"): return
 	var p := World.profile(ui.career,id)
@@ -888,7 +906,15 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation",14)
 	hero.add_child(top)
-	top.add_child(LinkVisuals.avatar(Art.avatar(id),84,accent))
+	var avatar_frame := PanelContainer.new()
+	avatar_frame.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+	avatar_frame.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	var avatar_skin := style(Color("#151b28"),accent)
+	avatar_skin.set_content_margin_all(3)
+	avatar_skin.set_corner_radius_all(13)
+	avatar_frame.add_theme_stylebox_override("panel",avatar_skin)
+	top.add_child(avatar_frame)
+	avatar_frame.add_child(LinkVisuals.avatar(Art.avatar(id),84))
 	var info := VBoxContainer.new()
 	info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	top.add_child(info)
@@ -925,6 +951,7 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	if not role in RoleUI.ROLES: role=str(person.get("preferred_role",""))
 	var role_value:=_identity_metric(facts,loc(ui,"РОЛЬ","ROLE"),RoleUI.title(role,language=="ru") if role in RoleUI.ROLES else "—",RoleUI.ink(role))
 	role_value.name="LinkPublicRole"
+	_identity_highlights(ui,hero,id)
 	_disclosure_card(ui,parent,id,nickname)
 	label(parent,loc(ui,"Игровые площадки","Gaming platforms"),22,INK)
 	label(parent,loc(ui,"Рейтинги и история каждой площадки учитываются отдельно.","Ratings and history are tracked separately on each platform."),13,MUTED)
@@ -1192,6 +1219,10 @@ static func _achievement_showcase(ui,parent: Control,id: String,p: Dictionary) -
 	_achievement_add(rows,"mvp","MVP",int(honors.get("mvps",0)),loc(ui,"Награды турниров","Tournament awards"),Color("#eaa1cb"))
 	_achievement_add(rows,"top20","HLTV TOP 20",int(honors.get("top20",0)),loc(ui,"Годовой рейтинг","Annual rankings"),Color("#79b5e8"))
 	_achievement_add(rows,"number_one","HLTV #1",int(honors.get("number_one",0)),loc(ui,"Лучший игрок года","Player of the year"),gold)
+	# Editorial order only: prestigious actual honors first, then account
+	# records. Do not rank players or compare unrelated units.
+	var priority := ["number_one","pro_title","mvp","top20","aim_cup","dm","aim_peak","faceit"]
+	rows.sort_custom(func(a: Dictionary,b: Dictionary): return priority.find(a["kind"])<priority.find(b["kind"]) if a["kind"]!=b["kind"] else str(a["detail"])<str(b["detail"]))
 	var card := _identity_card(parent,gold)
 	card.name="LinkAchievementShowcase"
 	label(card,loc(ui,"Витрина достижений","Achievement showcase"),22,INK)
@@ -1877,17 +1908,15 @@ static func identity(ui, parent: Control) -> void:
 	bio_label.visible=not bio.is_empty()
 	var preview_status:=label(info,"",11,accent)
 	preview_status.hide()
+	if registered: _identity_highlights(ui,hero,"you")
 	var inventory: Dictionary=Accounts.state(ui.career)["own"]
 	var connected:=0
 	for slot in inventory:
 		if _link_connected(ui.career,str(slot)): connected+=1
-	var overview:=HBoxContainer.new()
-	overview.add_theme_constant_override("separation",8)
-	root.add_child(overview)
+	var overview:=_responsive_columns(ui,root,780.0,8)
 	_identity_metric(overview,loc(ui,"ПРИВЯЗКИ FACEIT","FACEIT CONNECTIONS"),"%d / %d"%[connected,inventory.size()],accent)
 	_identity_metric(overview,loc(ui,"СООБЩЕСТВА","COMMUNITIES"),"%d / %d"%[s["memberships"].size(),Rules.COMMUNITIES.size()],CYAN)
-	if ui.page_scroll.size.x>=780:
-		_identity_metric(overview,loc(ui,"ВИДИМОСТЬ СВЯЗЕЙ","CONNECTION VISIBILITY"),loc(ui,"Личная","Private"),PURPLE)
+	_identity_metric(overview,loc(ui,"ВИДИМОСТЬ СВЯЗЕЙ","CONNECTION VISIBILITY"),loc(ui,"Личная","Private"),PURPLE)
 	var workspace := _responsive_columns(ui,root,1040.0,12)
 	var left:=VBoxContainer.new()
 	left.size_flags_horizontal=Control.SIZE_EXPAND_FILL
