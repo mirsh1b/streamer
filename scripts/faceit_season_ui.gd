@@ -92,7 +92,12 @@ static func build(ui) -> void:
 		_line(ui, top, ui._t("No eligible accounts yet."), ui.MUTED)
 	else:
 		var leader: Dictionary = rows[0]
-		_line(ui, top, "%s · %s · %d ELO" % [ui._t("CURRENT LEADER" if number == current else "FACEIT SEASON WINNER"), leader["name"], leader["elo"]], ui.ACCENT)
+		var caption := "%s · %s · %d ELO" % [ui._t("CURRENT LEADER" if number == current else "FACEIT SEASON WINNER"), leader["name"], leader["elo"]]
+		var leader_id := str(leader["id"])
+		if bool(leader.get("own",false)) and leader_id!=active_key:
+			_line(ui,top,caption,ui.ACCENT)
+		else:
+			top.add_child(ui._profile_button("you" if bool(leader.get("own",false)) else leader_id,caption,26,100,"FACEIT"))
 	if not rows.is_empty():
 		var columns:=HBoxContainer.new()
 		columns.add_theme_constant_override("separation",8)
