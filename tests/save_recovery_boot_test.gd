@@ -18,6 +18,8 @@ func _run() -> void:
 		return
 	if not require(_legacy_schema_regression(),"Legacy schema ownership, weekly samples and unknown fields"):
 		return
+	if not require(_weekend_rooms_regression(),"All 48 valid active weekend rooms survive reload"):
+		return
 	var folder: String = "user://isolated_recovery_%d" % Time.get_ticks_usec()
 	saves.set("slot_directory",folder)
 	saves.set("legacy_path",folder.path_join("legacy.json"))
@@ -102,3 +104,16 @@ func _legacy_schema_regression() -> bool:
 	var roundtrip: Dictionary = schema.call("normalize",JSON.parse_string(JSON.stringify(owned)),true)
 	var report: Dictionary = history.call("report",roundtrip,roundtrip["faceit_players"][0])
 	return report["samples"].size()==3 and report["wages"]==140 and report["prizes"]==50 and roundtrip["future_field"]==JSON.parse_string(JSON.stringify(original["future_field"]))
+
+func _weekend_rooms_regression() -> bool:
+	var schema := load("res://scripts/save_schema.gd") as Script
+	var rooms: Array=[]
+	for i in range(48):
+		var lobby := {"ours":[],"theirs":[],"map":"MIRAGE","our_avg":1200.0,"enemy_avg":1200.0}
+		for j in range(10):
+			var id := "npc_%04d"%(i*10+j)
+			lobby["ours" if j<5 else "theirs"].append({"id":id,"name":id,"elo":1200,"skill":45.0})
+		rooms.append({"id":str(i+1),"seed":i+1,"rounds":i%13,"lobby":lobby,"finished":false})
+	var expected: Array=rooms.duplicate(true)
+	var restored: Dictionary=schema.call("normalize_live",JSON.parse_string(JSON.stringify({"active":rooms,"recent":[],"serial":0,"carry":0,"last_spawn":0})))
+	return restored["active"]==JSON.parse_string(JSON.stringify(expected)) and int(restored["serial"])==48

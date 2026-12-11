@@ -16,7 +16,7 @@ func _run() -> void:
 	var path := folder.path_join("career_2.json")
 	var neighbor := folder.path_join("career_3.json")
 	var suffixes := [".pre_faceit_v5.bak",".pre_roles_v3.bak",".pre_age_v3.bak",".pre_identity_uid_v1.bak",".pre_loan_profile_v2.bak",".pre_boost_only.bak",".pre_compression.bak",".pre_roster_1300.bak",".pre_roster_1155.bak"]
-	var removed := [".browser.json.tmp",".browser.json",".bak",".tmp",""]
+	var removed := [".browser.json.tmp",".browser.json",".bak.tmp",".bak",".tmp",""]
 	for suffix in suffixes:
 		removed.append(suffix)
 		removed.append(suffix+".tmp")

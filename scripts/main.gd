@@ -2346,6 +2346,7 @@ func _build_live_board(parent: Control) -> void:
 	var lobby: Dictionary = room_result.get("lobby", {})
 	var widths := [58.0, 26.0, 26.0, 26.0, 36.0, 43.0, 100.0]
 	var headings := ["ROLE","K↓","D","A","ADR","RTG","GEAR / CASH"]
+	var compact := get_viewport_rect().size.y<=800.0
 	var boards := HFlowContainer.new()
 	boards.name = "FaceitLiveBoard"
 	boards.add_theme_constant_override("h_separation",6)
@@ -2353,7 +2354,11 @@ func _build_live_board(parent: Control) -> void:
 	parent.add_child(boards)
 	for side in range(2):
 		var box := _match_panel(boards)
-		box.add_theme_constant_override("separation",3)
+		box.add_theme_constant_override("separation",2 if compact else 3)
+		if compact:
+			var margin := box.get_parent() as MarginContainer
+			margin.add_theme_constant_override("margin_top",5)
+			margin.add_theme_constant_override("margin_bottom",5)
 		var heading := HBoxContainer.new()
 		box.add_child(heading)
 		heading.add_child(VisualAssets.view(VisualAssets.logo(_match_team_name(side)), Vector2(26,26)))
@@ -2379,7 +2384,7 @@ func _build_live_board(parent: Control) -> void:
 			var p: Dictionary = board[i]
 			var own := str(p["id"]) == "you"
 			var row_panel := PanelContainer.new()
-			row_panel.add_theme_stylebox_override("panel", Broadcast.skin(Color("#332a25") if own else (Color("#25303d") if i%2 == 0 else Color("#1e2732")), Broadcast.team_tint(side), 2,own))
+			row_panel.add_theme_stylebox_override("panel", Broadcast.skin(Color("#332a25") if own else (Color("#25303d") if i%2 == 0 else Color("#1e2732")), Broadcast.team_tint(side), 1 if compact else 2,own))
 			box.add_child(row_panel)
 			var row := HBoxContainer.new()
 			row.add_theme_constant_override("separation", 5)

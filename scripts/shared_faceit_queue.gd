@@ -170,10 +170,13 @@ static func refresh(c: Dictionary, day: int, minute: int, busy_ids: Array = [], 
 		entries[id] = {"since":now,"until":now+patience}
 		s["joined"] = int(s["joined"])+1
 	for id in entries.keys():
-		if not seen.has(id): entries.erase(id)
+		if not seen.has(id) and not id in pending: entries.erase(id)
 	if tree != null:
 		var latest := state(c)
 		if latest != original:
+			# Another cooperative refresh may already have published this or
+			# a newer tick. Never rewind it using the older busy-ID snapshot.
+			if int(latest["tick"])>=tick and int(latest["tick"])!=int(original.get("tick",-1)): return
 			# A user action may have changed reservations while yielding.
 			refresh(c,day,minute,busy_ids,excluded,null,profile)
 			return

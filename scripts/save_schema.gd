@@ -201,8 +201,11 @@ static func normalize_live(value: Variant) -> Dictionary:
 			if id.is_valid_int():
 				serial = maxi(serial,int(id))
 			rows.append(game)
-			if rows.size() >= (24 if key=="active" else 20):
+			if key=="recent" and rows.size()>=20:
 				break
+			# Active rooms are in-flight games, not a history window.
+			# Weekend clock-driven matchmaking can have up to 48 rooms.
+			# All valid disjoint active rosters must survive a save/load.
 		s[key] = rows
 	s["serial"] = serial
 	s["carry"] = maxi(0, int(s["carry"]))

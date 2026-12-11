@@ -2,7 +2,7 @@ param([Parameter(Mandatory=$true)][string]$Launcher)
 $ErrorActionPreference = 'Stop'
 $env:NR_LAUNCHER_TEST = '1'
 $source = (Resolve-Path $Launcher).Path
-$work = Join-Path $env:RUNNER_TEMP 'NR self update test'
+$work = Join-Path $env:RUNNER_TEMP ('NR self update test ' + [Guid]::NewGuid().ToString('N'))
 $jobs = Join-Path $env:APPDATA 'Godot/app_userdata/NEXT ROUND Launcher/launcher_updates'
 New-Item -ItemType Directory -Force $work,$jobs | Out-Null
 $original = (Get-FileHash $source -Algorithm SHA256).Hash.ToLowerInvariant()

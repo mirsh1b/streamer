@@ -21,6 +21,7 @@ func _run() -> void:
 	_test_morning_speed()
 	await _test_ranked_queue_gate()
 	await _test_same_tick_cleanup()
+	await _test_offer_across_tick()
 	_test_deathmatch_gate()
 	print("PASS: next-morning speed and NPC eligibility equivalence")
 	quit()
@@ -186,3 +187,18 @@ func _legacy_dm_wants(c: Dictionary,p: Dictionary,day: int,minute: int,bucket: i
 	if Activity.count(p,day)>0 and Activity.count(p,day)<Activity.daily_limit(p,day):
 		chance *= 1.12
 	return DM._personal_choice(p,"dm-arrival/%d"%bucket,100)<clampi(roundi(chance),2,90)
+
+func _test_offer_across_tick() -> void:
+	var minute := 19*60
+	var c := {"faceit_players":[{"id":"npc_0001"}]}
+	var state := Queue.state(c)
+	state["tick"]=floori(float(minute)/Queue.STEP)-1
+	state["entries"]={"npc_0001":{"since":minute-5,"until":minute+20}}
+	state["human"]={"phase":"OFFER","ids":["npc_0001"]}
+	var serial := c.duplicate(true)
+	Queue.refresh(serial,1,minute)
+	await Queue.refresh(c,1,minute,[],[],self)
+	assert(Queue.state(c)==Queue.state(serial))
+	assert(Queue.queued(c,"npc_0001"),"A pending offer must survive a new arrival tick")
+	Queue.consume(c,{"ours":[{"id":"npc_0001"}],"theirs":[]})
+	assert(not Queue.queued(c,"npc_0001"))

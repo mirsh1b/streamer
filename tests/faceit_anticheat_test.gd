@@ -9,6 +9,7 @@ const Accounts = preload("res://scripts/faceit_accounts.gd")
 func _initialize() -> void:
 	_population_and_effects()
 	_report_regression()
+	_evidence_dates_regression()
 	var c:=Data.fresh_career()
 	c["player_name"]="QA"
 	for i in range(1000):
@@ -185,3 +186,19 @@ func _report_regression() -> void:
 		assert(not Mod.banned(c,suspect,8))
 	assert(complaints>0 and complaints<60)
 	print("PASS: autonomous opponent reports using public match stats, no false cheating bans; reports=",complaints)
+
+func _evidence_dates_regression() -> void:
+	var id := "npc_0405"
+	var p := {"id":id,"_ac_mode":"RAGE"}
+	var c := {"faceit_players":[p]}
+	var evidence := {id:{"mode":"RAGE","assisted":20}}
+	AC.collect(c,evidence,7,"a")
+	AC.collect(c,evidence,7,"b")
+	assert(not AC.confirmed(c,id,7))
+	assert(not AC.confirmed(c,id,8),"Review date alone is not a second evidence day")
+	AC.collect(c,evidence,6,"earlier-map")
+	assert(not AC.confirmed(c,id,6))
+	assert(AC.confirmed(c,id,7),"Out-of-order completion retains actual evidence dates")
+	assert(AC.convict(c,p,id,8)==45)
+	AC.collect(c,evidence,6,"late-replay")
+	assert(not AC.confirmed(c,id,60))

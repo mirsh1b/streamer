@@ -30,9 +30,10 @@ func _initialize() -> void:
 	var assignments := {"you":"AWP","npc_test":"ENTRY"}
 	var positions := {"you":"WINDOW","npc_test":"A SITE"}
 	var prefs := {"you":"WINDOW","npc_test":"WINDOW"}
-	var low := Negotiation.evaluate(team,assignments,positions,prefs,{"seed":3,"style":"BALANCED"})
+	var context := {"seed":3,"style":"BALANCED","requested_role":"AWP"}
+	var low := Negotiation.evaluate(team,assignments,positions,prefs,context)
 	team[0]["respect"] = 95.0
-	var high := Negotiation.evaluate(team,assignments,positions,prefs,{"seed":3,"style":"BALANCED"})
+	var high := Negotiation.evaluate(team,assignments,positions,prefs,context)
 	assert(float(high["friction"])<float(low["friction"]))
 	assert(float(high["commitment"])>float(low["commitment"]))
 	_test_exact_ladder()

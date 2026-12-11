@@ -219,8 +219,10 @@ void call_growth_dict(void*,GDExtensionClassInstancePtr,const GDExtensionConstVa
         if(has(caps.ptr(),key)&&get_number(dict_index(caps.ptr(),key),value))cap=std::clamp(value,1.0,100.0);
         double ceiling=std::min(cap,p[5]);
         double speed=0.27*std::pow(std::clamp((p[0]-old)/65.0,0.0,1.0),0.75)+0.015;speed*=p[1];
-        value=std::min(std::max(old,ceiling),old+speed*p[2]*weight*p[3]*p[4]);
-        out[2*i]=old;out[2*i+1]=std::floor(value/0.001+0.5)*0.001;
+        // Match GDScript _bounded_growth: snap the proposed gain before clamping.
+        // Pre-clamping to a fractional age/attribute ceiling can round it down.
+        value=old+speed*p[2]*weight*p[3]*p[4];
+        out[2*i]=old;out[2*i+1]=std::clamp(std::floor(value/0.001+0.5)*0.001,old,std::max(old,ceiling));
     }
     if(resize(result.ptr(),20))std::copy(out.begin(),out.end(),f_write(result.ptr(),0));
     finish();

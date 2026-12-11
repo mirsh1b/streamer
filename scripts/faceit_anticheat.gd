@@ -11,7 +11,9 @@ const RELAPSE_COOLDOWN := 14
 const RELAPSE_CHANCE := 0.006
 
 static func protected_identity(p: Dictionary) -> bool:
-	return str(p.get("id",""))=="you" or str(p.get("id","")).begins_with("you:") or Nicknames.REAL_PROFILES.has(str(p.get("id",""))) or not str(p.get("public_handle","")).is_empty() or not p.get("reference_stats",{}).is_empty() or str(p.get("npc_category","")) in ["PRO","COMPETITIVE","VETERAN","STREAMER"]
+	var reference: Variant = p.get("reference_stats",{})
+	var has_reference: bool = reference!=null and (not reference is Dictionary or not reference.is_empty())
+	return str(p.get("id",""))=="you" or str(p.get("id","")).begins_with("you:") or Nicknames.REAL_PROFILES.has(str(p.get("id",""))) or not str(p.get("public_handle","")).is_empty() or has_reference or str(p.get("npc_category","")) in ["PRO","COMPETITIVE","VETERAN","STREAMER"]
 
 static func protected_account(c: Dictionary, id: String) -> bool:
 	var accounts = load("res://scripts/faceit_accounts.gd")
@@ -163,7 +165,7 @@ static func collect(c: Dictionary, rows: Dictionary, day: int, token: String) ->
 		# A processed conviction cannot count toward a new one. Only new
 		# post-ban match events may start the next evidence episode.
 		if entry.is_empty() or bool(entry.get("processed",false)):
-			if day<int(person.get("_ac_banned_until",0)): continue
+			if day<int(person.get("_ac_banned_until",0)) or day<=int(entry.get("processed_day",-1)): continue
 			if token in entry.get("tokens",[]): continue
 			entry={"points":0,"matches":0,"first":day,"last":day,"tokens":[],"mode":kind,"accounts":[]}
 		var tokens: Array = entry.get("tokens",[])
@@ -171,7 +173,8 @@ static func collect(c: Dictionary, rows: Dictionary, day: int, token: String) ->
 		tokens.append(token)
 		if tokens.size()>32: tokens.pop_front()
 		entry["tokens"]=tokens
-		entry["last"]=day
+		entry["first"]=mini(int(entry.get("first",day)),day)
+		entry["last"]=maxi(int(entry.get("last",day)),day)
 		entry["matches"]=int(entry["matches"])+1
 		entry["points"]=int(entry["points"])+clampi(1+floori(float(assisted)/8.0),1,3)
 		entry["mode"]=kind
@@ -186,7 +189,10 @@ static func confirmed(c: Dictionary, id: String, day: int) -> bool:
 	var e: Dictionary = c.get("anticheat_evidence",{}).get(id,{})
 	if e.is_empty() or bool(e.get("processed",false)): return false
 	var kind := str(e.get("mode",""))
-	return MODES.has(kind) and int(e.get("matches",0))>=2 and int(e.get("points",0))>=int(THRESHOLD[kind]) and day>int(e.get("first",day))
+	var first := int(e.get("first",day))
+	var last := int(e.get("last",first))
+	# A later review date is not a second day of actual evidence.
+	return MODES.has(kind) and int(e.get("matches",0))>=2 and int(e.get("points",0))>=int(THRESHOLD[kind]) and first<last and last<=day
 
 static func convict(c: Dictionary, p: Dictionary, id: String, day: int) -> int:
 	if protected_identity(p) or protected_account(c,id) or not confirmed(c,id,day) or _suspended(c,p,day): return 0

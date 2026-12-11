@@ -2,7 +2,18 @@ extends SceneTree
 const Attributes=preload("res://scripts/player_attributes.gd")
 const Training=preload("res://scripts/npc_training_plan.gd")
 func _initialize() -> void:
-	assert(Attributes.native_growth_enabled and Training.native_motivation_enabled)
+	if not Attributes.native_growth_enabled or not Training.native_motivation_enabled:
+		push_error("Native growth or motivation module is inactive")
+		quit(1)
+		return
+	# Fractional age/attribute ceilings must be applied after snapping.
+	var edge := {"attributes":{},"attribute_caps":{"aim":70.1234}}
+	for key in Attributes.MECHANICS+Attributes.MENTAL: edge["attributes"][key]=70.1
+	var native := Attributes._native_growth_values(edge,["aim"],0.0,99.0,1.0,2.0,1.0)
+	if native.size()!=20 or native[1]!=Attributes._bounded_growth(70.1,70.2,70.1234):
+		push_error("Native fractional ceiling rounding mismatch")
+		quit(1)
+		return
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=1234
 	var old_us:=0
@@ -25,10 +36,18 @@ func _initialize() -> void:
 				start=Time.get_ticks_usec()
 				var b:=Attributes._player_growth(q,q["development"],source,keys,broad,intensity,day,scale)
 				new_us+=Time.get_ticks_usec()-start
-				assert(a==b and p==q,"Growth ledger mismatch trial %d day %d source %s"%[trial,day,source])
+				if a!=b or p!=q:
+					push_error("Growth ledger mismatch trial %d day %d source %s; credit %s / %s"%[trial,day,source,str(a),str(b)])
+					for key in p["development"]:
+						if p["development"][key]!=q["development"].get(key): print("DIFF ",key,": ",p["development"][key]," / ",q["development"].get(key))
+					quit(1)
+					return
 			Training.native_motivation_enabled=false
 			var m:=Training._motivation_base(p["id"],day)
 			Training.native_motivation_enabled=true
-			assert(m==Training._motivation_base(p["id"],day))
+			if m!=Training._motivation_base(p["id"],day):
+				push_error("Native motivation mismatch trial %d day %d"%[trial,day])
+				quit(1)
+				return
 	print("PASS exact integrated training 24000 sessions, complete skill and ledger state; GDScript us=",old_us," C++ us=",new_us)
 	quit()

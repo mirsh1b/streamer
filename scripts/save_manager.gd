@@ -125,6 +125,7 @@ func load_career() -> Dictionary:
 	if not parsed.is_empty() and migrated and not _protect_identity_before_normalization(parsed):
 		return {}
 	var restored := _with_defaults(parsed)
+	if restored.is_empty(): return {}
 	var services=load("res://scripts/darknet_service.gd")
 	if services!=null and services.has_legacy_loan_profiles(restored):
 		if not _backup_before_migration(save_path,".pre_loan_profile_v2.bak"):
@@ -225,7 +226,12 @@ func _write_disk(absolute: String, career: Dictionary) -> bool:
 	# Keep the last valid save even if the primary was corrupted.
 	if primary_exists:
 		if primary_valid:
-			if DirAccess.copy_absolute(absolute, backup) != OK:
+			# Copy into a separate file first. A full disk/interrupted copy
+			# must never truncate the last valid backup in place.
+			var backup_stage := backup+".tmp"
+			var primary_digest := FileAccess.get_sha256(absolute)
+			if primary_digest.is_empty() or DirAccess.copy_absolute(absolute,backup_stage)!=OK or FileAccess.get_sha256(backup_stage)!=primary_digest or DirAccess.rename_absolute(backup_stage,backup)!=OK:
+				DirAccess.remove_absolute(backup_stage)
 				DirAccess.remove_absolute(temp)
 				return false
 		if not primary_valid:
@@ -236,8 +242,8 @@ func _write_disk(absolute: String, career: Dictionary) -> bool:
 			DirAccess.remove_absolute(temp)
 			return false
 	if DirAccess.rename_absolute(temp, absolute) != OK:
-		if FileAccess.file_exists(backup):
-			DirAccess.copy_absolute(backup, absolute)
+		# Keep the verified temp for recovery. In particular do not copy
+		# over an intact primary after a failed Windows replacement.
 		return false
 	_verified_primary_digests[absolute] = FileAccess.get_sha256(absolute)
 	return true
@@ -402,8 +408,7 @@ func reset_career() -> Dictionary:
 	var fresh: Dictionary = _new_career()
 	if fresh.is_empty():
 		return {}
-	save_career(fresh)
-	return fresh
+	return fresh if save_career(fresh) else {}
 
 
 func slot_path(slot: int) -> String:
