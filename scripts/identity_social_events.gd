@@ -187,7 +187,7 @@ static func _indexed_messages(thread: Variant,feed: Variant,peer: String,now: in
 				continue
 			if out.has(key):
 				var old: Dictionary=out[key]
-				var same := _same_message(old,raw) and old.get("delivery")==raw.get("delivery")
+				var same: bool = _same_message(old,raw) and old.get("delivery")==raw.get("delivery")
 				if old.has("read_minute") and raw.has("read_minute") and _integer(old["read_minute"])!=_integer(raw["read_minute"]): same=false
 				if not same:
 					out.erase(key)
