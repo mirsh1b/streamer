@@ -558,6 +558,7 @@ static func _streamer(c: Dictionary, slot: int) -> Dictionary:
 	if source.has("occupation_label_en"): p["npc_occupation_label_en"]=str(source["occupation_label_en"])
 	if source.has("schedule_profile"): p["performer_schedule_profile"]=str(source["schedule_profile"])
 	if source.has("life_preferences") and source["life_preferences"] is Dictionary: p["life_preferences"]=source["life_preferences"].duplicate(true)
+	if source.has("rival_targets") and source["rival_targets"] is Array: p["rival_targets"]=source["rival_targets"].duplicate()
 	if category!="FACEIT":
 		p["public_handle"]=candidate
 		var reference := source.duplicate(true)
@@ -567,6 +568,8 @@ static func _streamer(c: Dictionary, slot: int) -> Dictionary:
 		# and live profile rather than duplicating them into every match snapshot.
 		reference.erase("media_dialogue")
 		reference.erase("life_preferences")
+		reference.erase("rival_targets")
+		reference.erase("preserve_seed_elo")
 		p["reference_stats"]=reference
 	if slot>=Streamers.LEGACY_TOTAL:
 		p["extra_roster"]=true
@@ -588,13 +591,13 @@ static func _streamer(c: Dictionary, slot: int) -> Dictionary:
 		p["career_life"]["peak_elo"]=Special.START_ELO
 	else:
 		Balance.seed_profile(p)
-		if bool(p.get("account_buyer",false)):
-			# This catalogued media NPC intentionally starts with a purchased-account rating gap.
-			# Preserve the configured seed rating; match results still move it normally.
+		if bool(p.get("account_buyer",false)) or bool(source.get("preserve_seed_elo",false)):
+			# Explicit public Elo snapshots and intentional account-buyer profiles
+			# retain their configured starting rating; match results still move it normally.
 			p["elo"]=int(source.get("seed_elo",p["elo"]))
 			p["career_life"]["peak_elo"]=p["elo"]
 	if slot>=PRE_EXPANSION_POPULATION: p["elo_calibrated_v2"]=true
-	if Rules.season_period(day)>1 and not Special.is_identity(id) and not bool(p.get("account_buyer",false)):
+	if Rules.season_period(day)>1 and not Special.is_identity(id) and not bool(p.get("account_buyer",false)) and not bool(source.get("preserve_seed_elo",false)):
 		p["elo"] = Rules.reset_elo(int(p["elo"]))
 		p["career_life"]["peak_elo"] = p["elo"]
 	p.erase("day")
@@ -820,7 +823,7 @@ static func assemble_ranked(career: Dictionary, fixed: Array, pool: Array, picke
 		var waiting_entries := Queue.entries_of(career)
 		waiting = func(id: String) -> int: return Queue.waiting_in(waiting_entries,id,now)
 	for i in range(10-fixed.size()-picked.size()-ally_group.size()-enemy_group.size()):
-		picked.append(pool.pop_at(RankedPolicy.pick_index(pool,rng,waiting)))
+		picked.append(pool.pop_at(RankedPolicy.pick_index(pool,rng,waiting,fixed+ally_group+enemy_group+picked)))
 	var teams := RankedPolicy.partition(fixed+ally_group,enemy_group,picked,rng,wide,22.0 if queued_only else 35.0)
 	if teams.is_empty(): return {}
 	return {"ours":teams[0],"theirs":teams[1],"party_groups":party_groups}

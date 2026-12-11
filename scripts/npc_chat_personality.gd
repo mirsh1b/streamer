@@ -20,7 +20,8 @@ const CURATED := {
 	"niko":["COMPETITIVE",56,64,96],
 	"sh1ro":["ANALYTICAL",78,58,92],
 	"ropz":["RESERVED",84,50,94],
-	"yekindar":["ANALYTICAL",71,73,93]
+	"yekindar":["ANALYTICAL",71,73,93],
+	"evgeniy25cm":["COMPETITIVE",48,62,92]
 }
 # Additional streamer archetypes are fictional gameplay choices, not
 # sourced assertions about the real people or their private conduct.
