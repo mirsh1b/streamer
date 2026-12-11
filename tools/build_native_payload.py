@@ -7,7 +7,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-ENGINE = "4.7.2.stable.official.ed1daf0bf"
+SUPPORTED_ENGINE_PREFIXES = ("4.7.2.stable.official.ed1daf0bf", "4.8.stable.official.")
 
 
 def main():
@@ -20,14 +20,14 @@ def main():
     p.add_argument("--source", type=Path, default=Path("experiments/native_core"))
     args = p.parse_args()
     godot = str(args.godot.resolve(strict=True))
-    version = subprocess.check_output([godot, "--version"], text=True).strip()
-    if version != ENGINE:
-        raise SystemExit(f"Unsupported Godot ABI: {version}")
+    engine = subprocess.check_output([godot, "--version"], text=True).strip()
+    if not any(engine.startswith(prefix) for prefix in SUPPORTED_ENGINE_PREFIXES):
+        raise SystemExit(f"Unsupported Godot ABI: {engine}")
     sources = args.source.resolve(strict=True)
     output = args.output.resolve()
     # Exact cache identity includes compiler, target, flags, builder and all native inputs.
     fingerprint = hashlib.sha256()
-    for value in (ENGINE, args.platform, str(args.lto), subprocess.check_output([args.cxx, "--version"], text=True), subprocess.check_output([args.cxx, "-dumpmachine"], text=True)):
+    for value in (engine, args.platform, str(args.lto), subprocess.check_output([args.cxx, "--version"], text=True), subprocess.check_output([args.cxx, "-dumpmachine"], text=True)):
         fingerprint.update(value.encode() + b"\0")
     fingerprint.update(Path(__file__).read_bytes())
     shared = fingerprint.copy()
@@ -48,7 +48,7 @@ def main():
     cache_key = fingerprint.hexdigest()
     try:
         cached = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
-        if cached.get("cache_key") == cache_key and cached.get("engine") == ENGINE and cached.get("platform") == args.platform:
+        if cached.get("cache_key") == cache_key and cached.get("engine") == engine and cached.get("platform") == args.platform:
             magic = b"MZ" if args.platform == "Windows" else b"\x7fELF"
             if all((data := (output / (name + ".bin")).read_bytes()).startswith(magic) and hashlib.sha256(data).hexdigest() == cached.get(name) for name in ("core", "round")):
                 print("PASS verified cached native payload", args.platform, cache_key)
@@ -64,7 +64,7 @@ def main():
         flags = ["-O3", "-std=c++17", "-march=x86-64", "-mtune=generic", "-shared", "-fno-fast-math", "-ffp-contract=off", "-Wall", "-Wextra", "-Werror", "-I", str(temp)]
         flags += ["-static", "-static-libgcc", "-static-libstdc++"] if args.platform == "Windows" else ["-fPIC"]
         if args.lto: flags.append("-flto")
-        manifest = {"engine": ENGINE, "platform": args.platform, "cache_key": cache_key, "module_keys": module_keys}
+        manifest = {"engine": engine, "platform": args.platform, "cache_key": cache_key, "module_keys": module_keys}
         payloads = {}
         for name in ("core", "round"):
             binary = temp / (name + (".dll" if args.platform == "Windows" else ".so"))
@@ -95,7 +95,7 @@ def main():
             (output / (name + ".bin")).write_bytes(data)
         # Publish manifest last, after both payloads are complete.
         (output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-    print("PASS verified native payload", args.platform, ENGINE, manifest)
+    print("PASS verified native payload", args.platform, engine, manifest)
 
 
 if __name__ == "__main__":
