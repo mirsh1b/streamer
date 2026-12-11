@@ -3118,11 +3118,16 @@ static func friendship_history_panel(ui,parent: Control,id: String,current_teamm
 	else:
 		_connection_chip(ui,panel,"МАКСИМАЛЬНЫЙ УРОВЕНЬ" if ru else "MAXIMUM FRIENDSHIP LEVEL",Color("#e9c27b"))
 
+	var events := Dialogue.friendship_timeline(state,id)
+	var imported_team_history := false
+	for saved_event in events:
+		if saved_event is Dictionary and str(saved_event.get("key",""))=="TEAM_HISTORY_IMPORTED":
+			imported_team_history=true
+			break
 	var spells: Array=history.get("team_spells",[])
 	var valid_spells: Array=[]
 	var total_team_days := 0
 	var last_club := ""
-	var active_spell := false
 	var current_day := int(ui.career.get("day",1))
 	for spell in spells:
 		if not spell is Dictionary:
@@ -3134,8 +3139,6 @@ static func friendship_history_panel(ui,parent: Control,id: String,current_teamm
 		var club_name := str(spell.get("club",""))
 		if not club_name.is_empty():
 			last_club=club_name
-		if left<0:
-			active_spell=true
 	if not valid_spells.is_empty() or former_teammate:
 		var team_card := PanelContainer.new()
 		team_card.add_theme_stylebox_override("panel",_connection_style(ui,Color("#111c28"),Color("#344a58"),8,8))
@@ -3149,14 +3152,15 @@ static func friendship_history_panel(ui,parent: Control,id: String,current_teamm
 		_connection_chip(ui,team_header,"СЕЙЧАС ВМЕСТЕ" if current_teammate else ("БЫВШИЕ ТОВАРИЩИ" if ru else "FORMER TEAMMATES"),Color("#83d5b5") if current_teammate else Color("#d6b27b"))
 		team_body.add_child(team_header)
 		var team_summary := "Периодов в составе: %d · Вместе: %d дн." % [valid_spells.size(),total_team_days] if ru else "%d roster spells · %d days together" % [valid_spells.size(),total_team_days]
-		if valid_spells.is_empty():
+		if imported_team_history:
+			team_summary="Состав восстановлен из старого сохранения; точные даты до восстановления неизвестны." if ru else "Roster restored from an older save; exact dates before restoration are unknown."
+		elif valid_spells.is_empty():
 			team_summary="Были в одном составе; точные даты не сохранились." if ru else "Former teammates; exact dates were not retained."
-		elif not last_club.is_empty():
+		if not last_club.is_empty():
 			team_summary+=" · "+last_club
 		team_body.add_child(ui._label(team_summary,11,WHITE,false))
 		panel.add_child(team_card)
 
-	var events := Dialogue.friendship_timeline(state,id)
 	events.reverse()
 	var event_section := VBoxContainer.new()
 	event_section.add_theme_constant_override("separation",5)
