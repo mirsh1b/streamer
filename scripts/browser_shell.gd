@@ -971,6 +971,10 @@ func _set_enabled() -> void:
 	back.disabled = busy or int(tab["index"])==0
 	forward.disabled = busy or int(tab["index"])>=tab["history"].size()-1
 	var busy_hint := tr_ui("Заверши текущую активность.","Finish the current activity first.")
+	var home_button := find_child("BrowserHome",true,false) as Button
+	if is_instance_valid(home_button):
+		home_button.disabled=busy
+		SharedUI.set_button_hint(home_button,busy_hint,tr_ui("Стартовая страница","Start page"))
 	SharedUI.set_button_hint(back,busy_hint if busy else tr_ui("Нет предыдущей страницы.","No previous page."),tr_ui("Назад","Back"))
 	SharedUI.set_button_hint(forward,busy_hint if busy else tr_ui("Нет следующей страницы.","No next page."),tr_ui("Вперёд","Forward"))
 	reload.disabled = busy

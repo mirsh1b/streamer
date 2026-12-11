@@ -43,7 +43,7 @@ static func _tile(ui,parent: Control,entry: Array,primary: bool,width: float) ->
 	var accent := Art.accent(site)
 	var tile := Button.new()
 	tile.name="StartSite_"+site
-	tile.custom_minimum_size=Vector2(width,126 if primary else 88)
+	tile.custom_minimum_size=Vector2(width,148 if primary else 102)
 	tile.tooltip_text=str(entry[1])+" · "+str(entry[2] if ru else entry[3])
 	tile.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	tile.pressed.connect(Callable(ui.browser_shell,"open_site").bind(site))
@@ -84,8 +84,11 @@ static func _tile(ui,parent: Control,entry: Array,primary: bool,width: float) ->
 	arrow.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	if primary:
 		_label(content,str(entry[4] if ru else entry[5]).to_upper(),13,accent,true)
-	var desc := _label(content,str(entry[2] if ru else entry[3]),16 if primary else 14,MUTED)
+	var desc := _label(content,str(entry[2] if ru else entry[3]),17 if primary else 16,MUTED)
 	desc.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	# Signal-driven minimum sizing accounts for wrapped localized captions.
+	UI.fit_anchored_button(tile,content,Vector2(26,26))
+	wordmark.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
 
 static func _flow(parent: Control) -> HFlowContainer:
 	var flow := HFlowContainer.new()
