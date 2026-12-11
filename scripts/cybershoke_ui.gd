@@ -1566,7 +1566,7 @@ static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
 	var c: Dictionary=ui.career
 	var directory := studio_panel(root,Color("#181e2a"),STUDIO_EDGE,7)
 	var controls := row(directory,12)
-	if ui.has_meta("dm_profile_return"):
+	if ui.has_meta("dm_profile_return") or ui.has_meta("character_platform_return_CYBERSHOKE"):
 		var back := studio_button(controls,localize(ui,"‹ Назад","‹ Back"),Callable(ui,"_dm_back_from_platform_profile"),"DMProfileBack")
 		back.size_flags_horizontal=Control.SIZE_FILL
 	var directory_title := label(localize(ui,"БАЗА ИГРОКОВ","PLAYER DIRECTORY"),16,STUDIO_MINT)
@@ -1603,7 +1603,9 @@ static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
 			child.queue_free()
 		ui.set_meta("dm_platform_profile",id)
 		var person: Dictionary=c if id=="you" else World.profile(c,id)
-		if person.is_empty(): return
+		if person.is_empty() or id.begins_with("npc_alt_") or bool(person.get("is_alias",false)):
+			content.add_child(label(localize(ui,"Этот профиль недоступен.","This profile is unavailable."),14,MUTED,true))
+			return
 		var ledger: Dictionary=s.get("career_profiles",{}).get(id,{})
 		var layout := studio_layout(ui,content)
 		var identity := studio_side(layout,302)

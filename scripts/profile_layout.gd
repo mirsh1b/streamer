@@ -446,7 +446,9 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 		gauges.add_child(gauge)
 	var note := label(ui,condition_panel,localized_text(ui,"Sleep restores freshness.","Сон восстанавливает свежесть."),11,MUTED)
 	note.tooltip_text=localized_text(ui,"Freshness = 100 − fatigue.","Свежесть = 100 − усталость.")
-	CharacterLinks.faceit_button(ui,performance,p)
+	# A separate full-width rail avoids squeezing the rating and portrait columns.
+	profile_rule(panel)
+	CharacterLinks.faceit_button(ui,panel,p)
 
 	if str(ui.profile_tab) in ["ATTRIBUTES","FACEIT"] and not p.has("retired_day"):
 		match_desk(ui,parent,p)

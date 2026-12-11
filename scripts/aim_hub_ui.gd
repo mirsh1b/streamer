@@ -22,7 +22,7 @@ const RED := Color("#ff6576")
 const VIOLET := Color("#b39aff")
 const GOLD := Color("#ffd27a")
 const MonthlyUI = preload("res://scripts/aim_monthly_ui.gd")
-const TABS := ["DUELS", "CUPS", "HISTORY", "LADDER", "MONTHLY"]
+const TABS := ["DUELS", "CUPS", "HISTORY", "LADDER", "MONTHLY", "PROFILES"]
 const FILTERS := ["ALL", "RIFLE", "PISTOL", "AWP"]
 static var _theme: Theme
 static var _display_font: FontVariation
@@ -279,6 +279,7 @@ static func _tab_name(ui, tab: String) -> String:
 		"CUPS": return _localized(ui, "Cups", "Кубки")
 		"HISTORY": return _localized(ui, "History", "История")
 		"MONTHLY": return _localized(ui, "Monthly", "Ладдер месяца")
+		"PROFILES": return _localized(ui,"Profiles","Профили")
 		_: return _localized(ui, "Ladder", "Ладдер")
 
 # Keep dense secondary content on a separate local tab instead of below
@@ -434,12 +435,15 @@ static func build(ui) -> void:
 	close.custom_minimum_size.x = 116
 	close.disabled = busy
 	var page := column(root,8)
-	var tabs := row(page,7)
-	var tab_codes := {"DUELS":"01","CUPS":"02","HISTORY":"03","LADDER":"04","MONTHLY":"05"}
+	var tabs := HFlowContainer.new()
+	tabs.add_theme_constant_override("h_separation",7)
+	tabs.add_theme_constant_override("v_separation",5)
+	page.add_child(tabs)
+	var tab_codes := {"DUELS":"01","CUPS":"02","HISTORY":"03","LADDER":"04","MONTHLY":"05","PROFILES":"06"}
 	for tab in TABS:
 		var b := action(tabs, "%s  /  %s"%[tab_codes[tab],_tab_name(ui,tab)], Callable(ui,"_aim_switch_tab").bind(tab),false,ui.aim_tab==tab,42)
 		b.name = "AimTab"+tab
-		b.icon = Assets.nav_icon({"DUELS":"AIM","CUPS":"TOURNAMENTS","HISTORY":"STATS","LADDER":"LADDER","MONTHLY":"LADDER"}[tab],false)
+		b.icon = Assets.nav_icon({"DUELS":"AIM","CUPS":"TOURNAMENTS","HISTORY":"STATS","LADDER":"LADDER","MONTHLY":"LADDER","PROFILES":"ROSTER"}[tab],false)
 		b.add_theme_color_override("icon_normal_color",ORANGE if ui.aim_tab==tab else MUTED)
 		b.add_theme_color_override("icon_hover_color",ORANGE)
 		b.add_theme_color_override("icon_pressed_color",ORANGE)
@@ -451,6 +455,9 @@ static func build(ui) -> void:
 		var progress := meter(live, float(ui.activity_progress), 100.0, 10)
 		progress.name = "AimLiveProgress"
 		return
+	if ui.aim_tab=="PROFILES":
+		_platform_profile(ui,page)
+		return
 	ui._build_duel_challenges(page)
 	match ui.aim_tab:
 		"CUPS": _cups(ui, page, s)
@@ -458,6 +465,40 @@ static func build(ui) -> void:
 		"LADDER": _ladder(ui, page, s)
 		"MONTHLY": MonthlyUI.build(ui,page)
 		_: _duels(ui, page, s, cal)
+
+# The platform profile uses the same recorded duel ledger as the general profile.
+# Never resolve a FACEIT alias to its hidden owner.
+static func _platform_profile(ui, page: Control) -> void:
+	var id := str(ui.get_meta("aim_platform_profile","you"))
+	var person := World.profile(ui.career,id)
+	var stats_ui = load("res://scripts/profile_mode_stats_ui.gd")
+	var bar := row(page,8)
+	var back := action(bar,_localized(ui,"‹ Back","‹ Назад"),Callable(ui,"_aim_back_from_platform_profile"),false,false,36)
+	back.name="AimProfileBack"
+	back.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+	var mine := action(bar,_localized(ui,"My profile","Мой профиль"),Callable(ui,"_aim_open_platform_profile").bind("you"),false,id=="you",36)
+	mine.name="AimProfileMine"
+	mine.size_flags_horizontal=Control.SIZE_SHRINK_END
+	if person.is_empty() or id.begins_with("npc_alt_") or bool(person.get("is_alias",false)):
+		page.add_child(label(_localized(ui,"This profile is unavailable.","Этот профиль недоступен."),14,MUTED,true))
+		return
+	var frame := panel(page,"",VIOLET.darkened(0.32),Color("#201d32"),12)
+	frame.name="AimPlatformProfile"
+	frame.set_meta("profile_id",id)
+	var hero := row(frame,12)
+	avatar(hero,ui,id,72)
+	var copy := column(hero,4)
+	copy.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	copy.add_child(label(_localized(ui,"AIM HUB / PLAYER PROFILE","AIM HUB / ПРОФИЛЬ ИГРОКА"),12,VIOLET))
+	copy.add_child(strong_label(str(person.get("name",id)),29,WHITE,true))
+	copy.add_child(label(_localized(ui,"Independent duel rating · recorded results","Отдельный рейтинг дуэлей · реальные результаты"),13,MUTED,true))
+	var rank := column(hero,2)
+	rank.size_flags_horizontal=Control.SIZE_SHRINK_END
+	rank.add_child(label("AIM ELO",12,VIOLET))
+	rank.add_child(strong_label(str(Aim.rating(ui.career,person)),32,ORANGE))
+	var link := action(frame,_localized(ui,"General player profile  ↗","Общий профиль игрока  ↗"),Callable(ui,"_open_profile").bind(id),false,false,34)
+	link.name="AimGeneralProfile"
+	stats_ui.build_aim_platform(ui,page,person)
 
 # Read-only projection of the same eligibility/arrival windows used by search.
 static func _queue_stamp(c: Dictionary) -> int:

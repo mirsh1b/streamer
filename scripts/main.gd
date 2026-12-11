@@ -649,7 +649,7 @@ func _show_page(page_id: String) -> void:
 		return
 	if page_fade != null and page_fade.is_valid():
 		page_fade.kill()
-	page_container.modulate.a = 1.0
+	page_container.modulate = Color.WHITE
 	_clear_fixed_page_bar()
 	map_cards.clear()
 	map_picker_ref = null
@@ -823,10 +823,17 @@ func _show_page(page_id: String) -> void:
 	_live_page_rendered()
 	if is_instance_valid(browser_shell):
 		browser_shell.observe()
-	if changed_page and animate_pages:
-		page_container.modulate.a = 0.35
+	var platform_transition := str(get_meta("platform_transition",""))
+	if has_meta("platform_transition"): remove_meta("platform_transition")
+	if animate_pages and (changed_page or not platform_transition.is_empty()):
+		var tint := Color.WHITE
+		match platform_transition:
+			"FACEIT": tint=Color("#ffddc3")
+			"CYBERSHOKE": tint=Color("#c5ffef")
+			"AIM": tint=Color("#e4d7ff")
+		page_container.modulate=Color(tint,0.42 if not platform_transition.is_empty() else 0.35)
 		page_fade = create_tween()
-		page_fade.tween_property(page_container, "modulate:a", 1.0, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		page_fade.tween_property(page_container,"modulate",Color.WHITE,0.26 if not platform_transition.is_empty() else 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
 # The platform session owns its theme across internal routes and rebuilds.
@@ -2783,8 +2790,8 @@ func _open_context_profile(id: String, requested_tab: String = "") -> void:
 				_dm_open_platform_profile(id)
 				return
 			"AIM":
-				set_meta("ProfileModes",2)
-				requested_tab = "MODES"
+				_aim_open_platform_profile(id)
+				return
 			"SOCIAL":
 				# A nickname on the FACEIT friends page opens the same overview
 				# as one in the ladder. LINK retains its own social profile.
@@ -2822,6 +2829,7 @@ func _open_profile(id: String, requested_tab: String = "") -> void:
 func _back_from_profile() -> void:
 	if match_busy or activity_busy or planner_running or active_page!="PROFILE":
 		return
+	if faceit_workspace and _return_from_character_platform("FACEIT",profile_id): return
 	if has_meta("profile_match_return") and load("res://scripts/profile_match_details_ui.gd").return_to_match(self): return
 	var destination := profile_return
 	var scroll := profile_return_scroll
@@ -5573,8 +5581,65 @@ func _social_filter_changed(value: String) -> void:
 func _apply_social_filter(_value: String = "") -> void:
 	_show_page("SOCIAL")
 
+# Cross-site shortcuts retain the exact general profile, not only its owner.
+func _remember_character_platform(site: String,id: String) -> void:
+	if active_page!="PROFILE" or profile_id!=id: return
+	set_meta("character_platform_return_"+site,{"id":id,"workspace":faceit_workspace,"tab":profile_tab,"return":profile_return,"return_scroll":profile_return_scroll,"scroll":page_scroll.scroll_vertical if is_instance_valid(page_scroll) else 0,"faceit_view":int(get_meta("ProfileFACEITView",0)),"mode_view":int(get_meta("ProfileModes",0))})
+
+func _return_from_character_platform(site: String,id: String) -> bool:
+	if match_busy or activity_busy or planner_running or dm_waiting or room_open or role_selecting: return false
+	var key := "character_platform_return_"+site
+	var saved: Dictionary=get_meta(key,{})
+	if saved.is_empty() or str(saved.get("id",""))!=id or FaceitWorld.profile(career,id).is_empty(): return false
+	remove_meta(key)
+	faceit_workspace=bool(saved.get("workspace",false)) and FaceitAccounts.signed_in(career)
+	faceit_login_required=false
+	profile_id=id
+	profile_tab=str(saved.get("tab","ATTRIBUTES"))
+	profile_return=str(saved.get("return","OVERVIEW"))
+	profile_return_scroll=int(saved.get("return_scroll",0))
+	set_meta("ProfileFACEITView",int(saved.get("faceit_view",0)))
+	set_meta("ProfileModes",int(saved.get("mode_view",0)))
+	set_meta("platform_transition",site)
+	_show_page("PROFILE")
+	if is_instance_valid(page_scroll): page_scroll.set_deferred("scroll_vertical",int(saved.get("scroll",0)))
+	return active_page=="PROFILE"
+
+func _aim_open_platform_profile(id: String) -> void:
+	if career.is_empty() or id.is_empty() or id.begins_with("npc_alt_"): return
+	var p := FaceitWorld.profile(career,id)
+	if p.is_empty() or bool(p.get("is_alias",false)): return
+	if match_busy or activity_busy or planner_running or dm_waiting or room_open or role_selecting:
+		_preview_profile(id)
+		return
+	if active_page=="AIM" and aim_tab=="PROFILES" and str(get_meta("aim_platform_profile","you"))==id: return
+	if active_page=="AIM" and aim_tab!="PROFILES":
+		set_meta("aim_profile_return",aim_tab)
+		set_meta("aim_profile_return_scroll",page_scroll.scroll_vertical if is_instance_valid(page_scroll) else 0)
+	faceit_workspace=false
+	faceit_login_required=false
+	set_meta("aim_platform_profile",id)
+	set_meta("platform_transition","AIM")
+	aim_tab="PROFILES"
+	_show_page("AIM")
+	if is_instance_valid(page_scroll): page_scroll.set_deferred("scroll_vertical",0)
+
+func _aim_back_from_platform_profile() -> void:
+	if active_page!="AIM" or aim_tab!="PROFILES" or match_busy or activity_busy or planner_running: return
+	var id := str(get_meta("aim_platform_profile","you"))
+	if _return_from_character_platform("AIM",id): return
+	var tab := str(get_meta("aim_profile_return","LADDER"))
+	var scroll := int(get_meta("aim_profile_return_scroll",0))
+	if has_meta("aim_profile_return"): remove_meta("aim_profile_return")
+	if has_meta("aim_profile_return_scroll"): remove_meta("aim_profile_return_scroll")
+	_aim_switch_tab(tab if tab!="PROFILES" else "LADDER")
+	if is_instance_valid(page_scroll): page_scroll.set_deferred("scroll_vertical",scroll)
+
 func _aim_switch_tab(tab: String) -> void:
-	if match_busy or activity_busy or not tab in ["DUELS","CUPS","HISTORY","LADDER","MONTHLY"]:
+	if match_busy or activity_busy or not tab in ["DUELS","CUPS","HISTORY","LADDER","MONTHLY","PROFILES"]:
+		return
+	if tab=="PROFILES" and aim_tab!="PROFILES":
+		_aim_open_platform_profile("you")
 		return
 	aim_tab = tab
 	page_scroll.set_deferred("scroll_vertical",0)
@@ -5872,7 +5937,7 @@ func _dm_tab(tab: String) -> void:
 	_show_page("CYBERSHOKE")
 
 func _dm_open_platform_profile(id: String) -> void:
-	if id.is_empty() or career.is_empty() or FaceitWorld.profile(career,id).is_empty(): return
+	if id.is_empty() or career.is_empty() or id.begins_with("npc_alt_") or FaceitWorld.profile(career,id).is_empty(): return
 	if is_instance_valid(role_choice_window) and role_choice_window.visible: return
 	if activity_busy or match_busy or planner_running or dm_waiting or room_open or role_selecting:
 		_preview_dm_profile(id)
@@ -5882,10 +5947,13 @@ func _dm_open_platform_profile(id: String) -> void:
 		set_meta("dm_profile_return",dm_tab)
 		set_meta("dm_profile_return_scroll",page_scroll.scroll_vertical if is_instance_valid(page_scroll) else 0)
 	set_meta("dm_platform_profile",id)
+	set_meta("platform_transition","CYBERSHOKE")
 	_dm_tab("PROFILES")
+	if is_instance_valid(page_scroll): page_scroll.set_deferred("scroll_vertical",0)
 
 func _dm_back_from_platform_profile() -> void:
 	if active_page!="CYBERSHOKE" or dm_tab!="PROFILES" or activity_busy or match_busy or planner_running or dm_waiting: return
+	if _return_from_character_platform("CYBERSHOKE",str(get_meta("dm_platform_profile","you"))): return
 	var target := str(get_meta("dm_profile_return","SERVERS"))
 	var scroll := int(get_meta("dm_profile_return_scroll",0))
 	if has_meta("dm_profile_return"): remove_meta("dm_profile_return")

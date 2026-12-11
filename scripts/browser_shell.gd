@@ -23,9 +23,9 @@ const SITES := {
 	"settings": ["MENU", "Настройки", "Settings"]
 }
 const ROUTES := {"OVERVIEW":"home","NEWS":"home","TRAINING":"home","CALENDAR":"home","AWARDS":"home","INBOX":"mail","FACEIT":"faceit","LADDER":"faceit","STATS":"faceit","FACEIT_SEASON":"faceit","LIVE":"faceit","AIM":"aim","CYBERSHOKE":"cybershoke","CS_UPDATES":"cs-updates","SOCIAL":"messages","CAREER":"team","ROSTER":"team","MARKET":"market","SKIN_MARKET":"skins","DARKNET":"darknet","SCENE":"scene","CLUBS":"scene","PRO_STATS":"scene","TOURNAMENTS":"scene","MENU":"settings","PROFILE":"home"}
-const VIEW_DEFAULTS := {"faceit_tab":"PLAY","aim_tab":"DUELS","aim_cup_id":"","aim_opponent":"","aim_mode":"RIFLE","dm_tab":"SERVERS","dm_server":0,"aim_history_filter":"ALL","aim_history_index":-1,"aim_history_page":0,"social_tab":"FRIENDS","social_contact_id":"","social_filter":"","social_status_filter":0,"profile_id":"you","profile_tab":"ATTRIBUTES","profile_return":"LADDER","ladder_filter":"ALL","ladder_sort":"ELO","ladder_search":"","ladder_page":0,"stats_page":0,"cs_update_tab":"NOTES","cs_update_serial":-1,"live_filter":"ALL","live_watch":""}
-const VIEW_FIELDS := {"FACEIT":["faceit_tab","stats_page"],"AIM":["aim_tab","aim_cup_id","aim_opponent","aim_mode","aim_history_filter","aim_history_index","aim_history_page"],"CYBERSHOKE":["dm_tab","dm_server"],"SOCIAL":["social_tab","social_contact_id","social_filter","social_status_filter"],"PROFILE":["profile_id","profile_tab","profile_return"],"LADDER":["ladder_filter","ladder_sort","ladder_search","ladder_page"],"STATS":["stats_page"],"CS_UPDATES":["cs_update_tab","cs_update_serial"],"LIVE":["live_filter","live_watch"]}
-const VIEW_ENUMS := {"live_filter":["ALL","FRIENDS","PROFESSIONALS","TOP ELO","FOLLOWING","RECENT"],"cs_update_tab":["NOTES","META"],"faceit_tab":["PLAY","MATCHES","ACCOUNTS","AVATARS","REPORTS"],"aim_tab":["DUELS","CUPS","HISTORY","LADDER","MONTHLY"],"aim_mode":["RIFLE","PISTOL","AWP"],"aim_history_filter":["ALL","RIFLE","PISTOL","AWP"],"dm_tab":["SERVERS","RECORDS","PERSONAL","SUBSCRIPTIONS"],"social_tab":["FRIENDS","INCOMING","OUTGOING","INVITES","MESSAGES","COMMUNITY","FILTERS","RIVALS","PARTNERS","LFG","LINK_PROFILE","GROUPS"],"profile_tab":["ATTRIBUTES","FACEIT","CAREER","SOCIAL","MODES","CHEMISTRY"],"ladder_filter":["ALL","ROOKIE","SEMI-PRO","T3","T2","T1","LVL 1","LVL 2","LVL 3","LVL 4","LVL 5","LVL 6","LVL 7","LVL 8","LVL 9","LVL 10","ELITE"],"ladder_sort":["ELO","SEASON ELO","RATING","ADR","WIN RATE","MATCHES","K/D","HS %","AVG KILLS"]}
+const VIEW_DEFAULTS := {"faceit_tab":"PLAY","aim_tab":"DUELS","aim_platform_profile":"you","aim_cup_id":"","aim_opponent":"","aim_mode":"RIFLE","dm_tab":"SERVERS","dm_platform_profile":"you","dm_server":0,"aim_history_filter":"ALL","aim_history_index":-1,"aim_history_page":0,"social_tab":"FRIENDS","social_contact_id":"","social_filter":"","social_status_filter":0,"profile_id":"you","profile_tab":"ATTRIBUTES","profile_return":"LADDER","ladder_filter":"ALL","ladder_sort":"ELO","ladder_search":"","ladder_page":0,"stats_page":0,"cs_update_tab":"NOTES","cs_update_serial":-1,"live_filter":"ALL","live_watch":""}
+const VIEW_FIELDS := {"FACEIT":["faceit_tab","stats_page"],"AIM":["aim_tab","aim_platform_profile","aim_cup_id","aim_opponent","aim_mode","aim_history_filter","aim_history_index","aim_history_page"],"CYBERSHOKE":["dm_tab","dm_platform_profile","dm_server"],"SOCIAL":["social_tab","social_contact_id","social_filter","social_status_filter"],"PROFILE":["profile_id","profile_tab","profile_return"],"LADDER":["ladder_filter","ladder_sort","ladder_search","ladder_page"],"STATS":["stats_page"],"CS_UPDATES":["cs_update_tab","cs_update_serial"],"LIVE":["live_filter","live_watch"]}
+const VIEW_ENUMS := {"live_filter":["ALL","FRIENDS","PROFESSIONALS","TOP ELO","FOLLOWING","RECENT"],"cs_update_tab":["NOTES","META"],"faceit_tab":["PLAY","MATCHES","ACCOUNTS","AVATARS","REPORTS"],"aim_tab":["DUELS","CUPS","HISTORY","LADDER","MONTHLY","PROFILES"],"aim_mode":["RIFLE","PISTOL","AWP"],"aim_history_filter":["ALL","RIFLE","PISTOL","AWP"],"dm_tab":["SERVERS","RECORDS","PERSONAL","ANALYTICS","SUBSCRIPTIONS","PROFILES","SEASON","COACH"],"social_tab":["FRIENDS","INCOMING","OUTGOING","INVITES","MESSAGES","COMMUNITY","FILTERS","RIVALS","PARTNERS","LFG","LINK_PROFILE","GROUPS"],"profile_tab":["ATTRIBUTES","FACEIT","CAREER","SOCIAL","MODES","CHEMISTRY"],"ladder_filter":["ALL","ROOKIE","SEMI-PRO","T3","T2","T1","LVL 1","LVL 2","LVL 3","LVL 4","LVL 5","LVL 6","LVL 7","LVL 8","LVL 9","LVL 10","ELITE"],"ladder_sort":["ELO","SEASON ELO","RATING","ADR","WIN RATE","MATCHES","K/D","HS %","AVG KILLS"]}
 const FACEIT_ROUTES := ["FACEIT","PROFILE","LADDER","STATS","SOCIAL","LIVE","FACEIT_SEASON"]
 const MEMORY_SUFFIX := ".browser.json"
 const MEMORY_VERSION := 1
@@ -503,7 +503,7 @@ func _snapshot() -> Dictionary:
 	var page := str(game.get("active_page"))
 	var values := {}
 	for field in VIEW_FIELDS.get(page,[]):
-		values[field] = game.get(field)
+		values[field] = game.get_meta(field,VIEW_DEFAULTS[field]) if field in ["aim_platform_profile","dm_platform_profile"] else game.get(field)
 	return {"page":page,"workspace":bool(game.get("faceit_workspace")),"fields":values}
 
 func _route_site(route: Dictionary) -> String:
@@ -524,7 +524,11 @@ func observe() -> void:
 	var tab: Dictionary = state["tabs"][site]
 	var current: Dictionary = tab["history"][tab["index"]]
 	# Only route changes belong in history; filter updates and clock redraws do not.
-	if current["page"]==route["page"] and current["workspace"]==route["workspace"] and (route["page"]!="PROFILE" or current["fields"].get("profile_id","you")==route["fields"].get("profile_id","you")):
+	var same_profile := true
+	if route["page"]=="PROFILE": same_profile=current["fields"].get("profile_id","you")==route["fields"].get("profile_id","you")
+	elif route["page"]=="AIM": same_profile=current["fields"].get("aim_tab","")!="PROFILES" and route["fields"].get("aim_tab","")!="PROFILES" or (current["fields"].get("aim_tab","")==route["fields"].get("aim_tab","") and current["fields"].get("aim_platform_profile","you")==route["fields"].get("aim_platform_profile","you"))
+	elif route["page"]=="CYBERSHOKE": same_profile=current["fields"].get("dm_tab","")!="PROFILES" and route["fields"].get("dm_tab","")!="PROFILES" or (current["fields"].get("dm_tab","")==route["fields"].get("dm_tab","") and current["fields"].get("dm_platform_profile","you")==route["fields"].get("dm_platform_profile","you"))
+	if current["page"]==route["page"] and current["workspace"]==route["workspace"] and same_profile:
 		tab["history"][tab["index"]] = route
 	else:
 		_hint_error = false
@@ -603,7 +607,8 @@ func _restore() -> void:
 	_restoring = true
 	game.set("faceit_workspace",bool(route["workspace"]))
 	for field in VIEW_FIELDS.get(route["page"],[]):
-		game.set(field,route["fields"].get(field,VIEW_DEFAULTS[field]))
+		if field in ["aim_platform_profile","dm_platform_profile"]: game.set_meta(field,route["fields"].get(field,VIEW_DEFAULTS[field]))
+		else: game.set(field,route["fields"].get(field,VIEW_DEFAULTS[field]))
 	game.call("_show_page",str(route["page"]))
 	_restoring = false
 	tab["history"][tab["index"]] = _snapshot()
@@ -642,7 +647,8 @@ func _address_entered(raw: String) -> void:
 	if page=="FACEIT":
 		game.set("room_open",false)
 	for field in VIEW_FIELDS.get(page,[]):
-		game.set(field,VIEW_DEFAULTS[field])
+		if field in ["aim_platform_profile","dm_platform_profile"]: game.set_meta(field,VIEW_DEFAULTS[field])
+		else: game.set(field,VIEW_DEFAULTS[field])
 	game.call("_show_page",page)
 	_update()
 

@@ -191,6 +191,14 @@ static func _dm_content(ui,parent: Control,id: String,days: int) -> void:
 	if not rows.is_empty():
 		table(ui,card(ui,parent,loc(ui,"Недавние отрезки","Recent windows"),PURPLE),[loc(ui,"Дата","Date"),loc(ui,"Карта","Map"),loc(ui,"Оружие","Weapon"),"K/D","HS%"],rows)
 
+static func build_aim_platform(ui,parent: Control,p: Dictionary) -> void:
+	if not Stats.accessible(p): return
+	var body := VBoxContainer.new()
+	body.name="AimProfileRecordedStats"
+	body.add_theme_constant_override("separation",8)
+	parent.add_child(body)
+	_period(ui,body,"Aim",func(content: Control,days: int): _aim_content(ui,content,p,days,Color("#c0a3ff")))
+
 static func _aim(ui,parent: Control,p: Dictionary) -> void:
 	parent.name = "ProfileDuelStats"
 	_period(ui,parent,"Aim",func(body: Control,days: int): _aim_content(ui,body,p,days))
@@ -199,11 +207,11 @@ static func _period_coverage(ui,parent: Control,days: int,since: int) -> void:
 	if since==0 or since>int(ui.career.get("day",1))-days+1:
 		note(ui,parent,loc(ui,"Неполный архив: до начала дневного учёта доступны только сохранённые результаты.","Partial archive: only retained results are available before daily tracking."))
 
-static func _aim_content(ui,parent: Control,p: Dictionary,days: int) -> void:
+static func _aim_content(ui,parent: Control,p: Dictionary,days: int,tint: Color = CYAN) -> void:
 	var s := Stats.duels(ui.career,p,days)
 	if days>0: _period_coverage(ui,parent,days,int(s["since"]))
 	var played := int(s["played"])
-	metrics(ui,parent,[["AIM ELO",str(s["rating"]),loc(ui,"Текущий рейтинг","Current rating")],[loc(ui,"Пик ELO","Peak Elo"),str(s["peak"]) if s["peak"]!=null else "—"],[loc(ui,"Победы","Win rate"),pct(int(s["wins"]),played)],[loc(ui,"Дуэли","Duels"),str(played)],[loc(ui,"П / Пор.","W / L"),"%d / %d"%[s["wins"],s["losses"]]],[loc(ui,"Кубки","Cup titles"),str(s["titles"]) if s["titles"]!=null else "—"]],CYAN)
+	metrics(ui,parent,[["AIM ELO",str(s["rating"]),loc(ui,"Текущий рейтинг","Current rating")],[loc(ui,"Пик ELO","Peak Elo"),str(s["peak"]) if s["peak"]!=null else "—"],[loc(ui,"Победы","Win rate"),pct(int(s["wins"]),played)],[loc(ui,"Дуэли","Duels"),str(played)],[loc(ui,"П / Пор.","W / L"),"%d / %d"%[s["wins"],s["losses"]]],[loc(ui,"Кубки","Cup titles"),str(s["titles"]) if s["titles"]!=null else "—"]],tint)
 	note(ui,parent,loc(ui,"Матчи и кубки — общая статистика персонажа." if s["own"] else "Победы и поражения — только рейтинговые дуэли. Кубки учитываются отдельно.","Matches and cups are character-wide." if s["own"] else "Wins and losses are ranked duels only. Cup titles are separate."))
 	if played==0:
 		note(ui,parent,loc(ui,"Пока нет записанных дуэлей. Начальный рейтинг рассчитан движком, а не по сыгранным матчам.","No recorded duels yet. Initial rating is the engine's estimate, not match results."))
@@ -212,7 +220,7 @@ static func _aim_content(ui,parent: Control,p: Dictionary,days: int) -> void:
 		var row: Dictionary = s["modes"][mode]
 		modes.append([ui._t(str(mode)),str(int(row.get("played",0))),pct(int(row.get("wins",0)),int(row.get("played",0)))])
 	if not modes.is_empty():
-		table(ui,card(ui,parent,loc(ui,"Режимы · записанные дуэли","Modes · recorded duels"),CYAN),[loc(ui,"Режим","Mode"),loc(ui,"Дуэли","Duels"),"Win%"],modes)
+		table(ui,card(ui,parent,loc(ui,"Режимы · записанные дуэли","Modes · recorded duels"),tint),[loc(ui,"Режим","Mode"),loc(ui,"Дуэли","Duels"),"Win%"],modes)
 	var rows := []
 	var colors := []
 	for entry in s["recent"].slice(0,8):
@@ -221,6 +229,6 @@ static func _aim_content(ui,parent: Control,p: Dictionary,days: int) -> void:
 		rows.append([("W" if entry["won"] else "L")+" "+opponent,ui._t(str(entry["mode"])),"%d:%d"%[entry["score"],entry["against"]],"%+d"%int(entry["delta"]) if entry.get("delta")!=null else "—",loc(ui,"День %d","Day %d")%int(entry["day"])])
 		colors.append(GREEN if entry["won"] else RED)
 	if not rows.is_empty():
-		table(ui,card(ui,parent,loc(ui,"Последние дуэли","Recent duels"),CYAN),[loc(ui,"Соперник","Opponent"),loc(ui,"Режим","Mode"),loc(ui,"Счёт","Score"),"ELO",loc(ui,"Дата","Date")],rows,colors)
+		table(ui,card(ui,parent,loc(ui,"Последние дуэли","Recent duels"),tint),[loc(ui,"Соперник","Opponent"),loc(ui,"Режим","Mode"),loc(ui,"Счёт","Score"),"ELO",loc(ui,"Дата","Date")],rows,colors)
 	else:
 		note(ui,parent,loc(ui,"Подробная история пока не сохранена.","No detailed history retained yet."))

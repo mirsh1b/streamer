@@ -2,6 +2,11 @@ extends RefCounted
 
 const Stats = preload("res://scripts/pro_stats.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
+const Assets = preload("res://scripts/visual_assets.gd")
+const Modes = preload("res://scripts/profile_mode_stats.gd")
+const FACEIT_ACCENT := Color("#ff9d59")
+const DM_ACCENT := Color("#55e6bd")
+const AIM_ACCENT := Color("#c0a3ff")
 const WHITE := Color("#e2eaf3")
 const MUTED := Color("#9aa9bb")
 const CYAN := Color("#44d4de")
@@ -12,22 +17,141 @@ static func loc(ui, en: String, ru: String) -> String:
 static func blocked(ui) -> bool:
 	return ui.match_busy or ui.activity_busy or ui.planner_running or ui.dm_waiting or ui.room_open or ui.role_selecting
 
+# All three shortcuts are real buttons. Their contents are paint-only;
+# hover never moves the hit rectangle or changes the surrounding layout.
+static func _skin(accent: Color, fill: Color, edge: Color) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color=fill
+	s.border_color=edge
+	s.set_border_width_all(1)
+	s.border_width_left=3
+	s.set_corner_radius_all(8)
+	s.content_margin_left=8
+	s.content_margin_right=8
+	s.content_margin_top=6
+	s.content_margin_bottom=6
+	return s
+
+static func _label(text: String, size_value: int, tint: Color) -> Label:
+	var l := Label.new()
+	l.text=text
+	l.add_theme_font_size_override("font_size",size_value)
+	l.add_theme_color_override("font_color",tint)
+	l.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	l.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	l.clip_text=true
+	return l
+
+static func _pulse(button: Button, skin: StyleBoxFlat, arrow: Label, accent: Color, on: bool, animate: bool) -> void:
+	if not is_instance_valid(button) or button.disabled: return
+	var old: Variant=button.get_meta("platform_hover_tween",null)
+	if old is Tween and old.is_valid(): old.kill()
+	var bg := Color("#142233").lerp(accent,0.18 if on else 0.075)
+	var edge := accent if on else accent.darkened(0.48)
+	var arrow_tint := accent.lightened(0.25) if on else accent
+	if not animate:
+		skin.bg_color=bg
+		skin.border_color=edge
+		arrow.modulate=Color.WHITE if on else Color(1,1,1,0.72)
+		return
+	var t := button.create_tween().set_parallel(true)
+	t.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	t.tween_property(skin,"bg_color",bg,0.19)
+	t.tween_property(skin,"border_color",edge,0.19)
+	t.tween_property(arrow,"modulate",Color.WHITE if on else Color(1,1,1,0.72),0.19)
+	button.set_meta("platform_hover_tween",t)
+
+static func _platform_button(ui, parent: Control, id: String, key: String, title: String, subtitle: String, accent: Color, unavailable: bool) -> void:
+	var button := Button.new()
+	button.name={"FACEIT":"CharacterOpenFaceit","CYBERSHOKE":"CharacterOpenCybershoke","AIM":"CharacterOpenAim"}[key]
+	button.custom_minimum_size=Vector2(146,58)
+	button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	button.disabled=blocked(ui) or unavailable
+	button.mouse_default_cursor_shape=Control.CURSOR_ARROW if button.disabled else Control.CURSOR_POINTING_HAND
+	button.tooltip_text=title+" · "+subtitle
+	var normal := _skin(accent,Color("#142233").lerp(accent,0.075),accent.darkened(0.48))
+	for state in ["normal","hover"]:
+		button.add_theme_stylebox_override(state,normal)
+	var down := _skin(accent,Color("#142233").lerp(accent,0.28),accent.lightened(0.12))
+	button.add_theme_stylebox_override("pressed",down)
+	button.add_theme_stylebox_override("hover_pressed",down)
+	button.add_theme_stylebox_override("disabled",_skin(accent,Color("#111b28"),Color("#344351")))
+	var focus := _skin(accent,Color.TRANSPARENT,accent.lightened(0.25))
+	focus.draw_center=false
+	button.add_theme_stylebox_override("focus",focus)
+	parent.add_child(button)
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	for edge in ["left","right","top","bottom"]: margin.add_theme_constant_override("margin_"+edge,8)
+	button.add_child(margin)
+	var row := HBoxContainer.new()
+	row.alignment=BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation",7)
+	row.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	margin.add_child(row)
+	var icon := Assets.view(Assets.nav_icon("FACEIT" if key=="FACEIT" else ("TRAINING" if key=="CYBERSHOKE" else "AIM")),Vector2(22,22))
+	icon.modulate=accent if not button.disabled else MUTED
+	icon.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	row.add_child(icon)
+	var words := VBoxContainer.new()
+	words.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	words.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	words.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	words.add_theme_constant_override("separation",1)
+	row.add_child(words)
+	words.add_child(_label(title,14,accent if not button.disabled else MUTED))
+	words.add_child(_label(subtitle,11,WHITE if not button.disabled else MUTED))
+	var arrow := _label("↗",17,accent if not button.disabled else MUTED)
+	arrow.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	arrow.modulate=Color(1,1,1,0.72)
+	row.add_child(arrow)
+	button.mouse_entered.connect(func(): _pulse(button,normal,arrow,accent,true,bool(ui.animate_pages)))
+	button.mouse_exited.connect(func(): _pulse(button,normal,arrow,accent,button.has_focus(),bool(ui.animate_pages)))
+	button.focus_entered.connect(func(): _pulse(button,normal,arrow,accent,true,bool(ui.animate_pages)))
+	button.focus_exited.connect(func(): _pulse(button,normal,arrow,accent,button.is_hovered(),bool(ui.animate_pages)))
+	button.pressed.connect(open_platform.bind(ui,id,key,unavailable))
+
 static func faceit_button(ui, parent: Control, p: Dictionary) -> void:
 	var id := str(p["id"])
 	var signed := Accounts.signed_in(ui.career)
-	var unavailable := id != "you" and bool(p.get("faceit_no_account",false))
-	var title := loc(ui,"Open my FACEIT","Мой FACEIT") if id == "you" else loc(ui,"Open FACEIT profile","Перейти в его FACEIT")
-	if not signed:
-		title = loc(ui,"Sign in to FACEIT","Войти в FACEIT")
-	if unavailable:
-		title = loc(ui,"No FACEIT account","Нет аккаунта FACEIT")
-	var button: Button = ui._button(title,open_faceit.bind(ui,id,unavailable),true)
-	button.name = "CharacterOpenFaceit"
-	button.disabled = blocked(ui) or unavailable
-	button.tooltip_text = loc(ui,"Open this exact player's FACEIT page","Открыть FACEIT именно этого игрока") if signed else loc(ui,"Sign in first to view FACEIT profiles","Сначала войдите в аккаунт FACEIT")
-	if unavailable:
-		button.tooltip_text = loc(ui,"This player has no FACEIT account","У игрока нет аккаунта FACEIT")
-	parent.add_child(button)
+	var unavailable := id!="you" and bool(p.get("faceit_no_account",false))
+	var visible_modes := Modes.accessible(p)
+	var strip := VBoxContainer.new()
+	strip.name="CharacterPlatformLinks"
+	strip.add_theme_constant_override("separation",5)
+	parent.add_child(strip)
+	strip.add_child(_label(loc(ui,"PLAYER PLATFORMS","ПЛАТФОРМЫ ИГРОКА"),11,MUTED))
+	var grid := HFlowContainer.new()
+	grid.name="CharacterPlatformGrid"
+	grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation",7)
+	grid.add_theme_constant_override("v_separation",6)
+	strip.add_child(grid)
+	var faceit_note := loc(ui,"Ranked profile","Рейтинг и матчи") if signed else loc(ui,"Sign in first","Сначала войти")
+	if unavailable: faceit_note=loc(ui,"No account","Нет аккаунта")
+	if ui.faceit_workspace: faceit_note=loc(ui,"Current platform","Текущая платформа")
+	_platform_button(ui,grid,id,"FACEIT","FACEIT",faceit_note,FACEIT_ACCENT,unavailable or ui.faceit_workspace)
+	_platform_button(ui,grid,id,"CYBERSHOKE","CYBERSHOKE",loc(ui,"DM profile","Профиль DM") if visible_modes else loc(ui,"Not public","Не раскрыт"),DM_ACCENT,not visible_modes)
+	_platform_button(ui,grid,id,"AIM","AIM HUB",loc(ui,"Duels & cups","Дуэли и кубки") if visible_modes else loc(ui,"Not public","Не раскрыт"),AIM_ACCENT,not visible_modes)
+
+static func open_platform(ui, id: String, key: String, unavailable: bool = false) -> void:
+	if unavailable or blocked(ui) or ui.active_page!="PROFILE" or ui.profile_id!=id: return
+	if key=="FACEIT":
+		open_faceit(ui,id)
+		return
+	var person: Dictionary=ui.career if id=="you" else load("res://scripts/faceit_world.gd").profile(ui.career,id)
+	if id!="you" and not Modes.accessible(person): return
+	ui._remember_character_platform(key,id)
+	ui.faceit_workspace=false
+	ui.faceit_login_required=false
+	ui.clock_running=false
+	ui.clock_accumulator=0.0
+	ui.set_meta("platform_transition",key)
+	if key=="CYBERSHOKE":
+		ui._dm_open_platform_profile(id)
+	elif key=="AIM":
+		ui._aim_open_platform_profile(id)
 
 static func open_faceit(ui, id: String, unavailable: bool = false) -> void:
 	if unavailable or blocked(ui) or ui.active_page != "PROFILE" or ui.profile_id != id or ui.faceit_workspace:
@@ -35,17 +159,20 @@ static func open_faceit(ui, id: String, unavailable: bool = false) -> void:
 	if not Accounts.signed_in(ui.career):
 		ui._faceit_enter_site()
 		return
-	# Same public account, no switching accounts or modifying match state.
+	ui._remember_character_platform("FACEIT",id)
 	ui.faceit_workspace = true
 	ui.faceit_login_required = false
 	ui.faceit_tab = "PLAY"
 	ui.profile_tab = "FACEIT"
+	ui.set_meta("ProfileFACEITView",0)
 	ui.profile_return = "LADDER"
 	ui.profile_return_scroll = 0
 	ui.clock_running = false
 	ui.clock_accumulator = 0.0
 	ui.social_notice = ""
+	ui.set_meta("platform_transition","FACEIT")
 	ui._show_page("PROFILE")
+	if is_instance_valid(ui.page_scroll): ui.page_scroll.set_deferred("scroll_vertical",0)
 
 static func pro_card(ui, parent: Control, p: Dictionary, current_team: String) -> void:
 	var id := str(p["id"])
