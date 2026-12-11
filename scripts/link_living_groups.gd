@@ -83,9 +83,9 @@ static func observe(c: Dictionary,s: Dictionary,match_id: String,result: Diction
 				s["history"].erase(key)
 				s["last_npc"].erase(key)
 				s.get("read",{}).erase(key)
-	var found_count := 0
-	for row in groups.values():
-		if npc_group(row): found_count+=1
+	# Count groups only when a new party passes the deterministic founding
+	# roll. Existing groups need no population scan.
+	var found_count := -1
 	var sides := {}
 	var score_rows := {}
 	for row in result.get("scoreboard",[]):
@@ -112,7 +112,12 @@ static func observe(c: Dictionary,s: Dictionary,match_id: String,result: Diction
 		ids.sort()
 		var key := "group:npc:"+str(ids).sha256_text().left(24)
 		if not groups.has(key):
-			if found_count>=MAX_NPC_GROUPS or posmod((match_id+key+"/found").hash(),100)>=FOUND_CHANCE or not _can_found(ids,people,groups,day): continue
+			if posmod((match_id+key+"/found").hash(),100)>=FOUND_CHANCE: continue
+			if found_count<0:
+				found_count=0
+				for row in groups.values():
+					if npc_group(row): found_count+=1
+			if found_count>=MAX_NPC_GROUPS or not _can_found(ids,people,groups,day): continue
 			var candidates: Array=[]
 			for id in ids: candidates.append(score_rows[id])
 			var host := str(Voice.select_author(candidates,match_id+"/host")["id"])
