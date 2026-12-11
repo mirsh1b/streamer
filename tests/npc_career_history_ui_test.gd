@@ -176,23 +176,22 @@ func _run() -> void:
 	assert(rank_links.size()==10)
 	var nick_links := detail.find_children("ProfileMatchNickname*","Button",true,false)
 	var destination_id := str(nick_links[0].get_meta("profile_id"))
+	var origin_id := str(p["id"])
 	(rank_links[0] as Button).pressed.emit()
 	for frame in range(5): await process_frame
-	assert(game.get("profile_id")==destination_id)
-	var back_to_match := game.find_child("ProfileBack",true,false) as Button
-	assert(is_instance_valid(back_to_match) and game.has_meta("profile_match_return"))
-	back_to_match.pressed.emit()
-	for frame in range(5): await process_frame
-	detail=game.get_node_or_null("ProfileMatchDetails") as Window
-	assert(is_instance_valid(detail) and detail.find_child("ProfileMatchScore",true,false).text==exact_score)
-	var match_close := detail.find_child("ProfileMatchClose",true,false) as Button
-	assert(is_instance_valid(match_close) and match_close.is_visible_in_tree())
-	match_close.pressed.emit()
-	await process_frame
-	await process_frame
+	# Generated world prehistory has no per-match identity receipt. The safe
+	# behavior is an archived-statistics dialog, never a guessed live profile.
+	var archived := game.find_child("NewsArchivedPlayer",true,false) as AcceptDialog
+	assert(is_instance_valid(archived) and archived.visible)
+	assert(archived.dialog_text.contains("Профиль больше недоступен"))
+	assert(game.get("profile_id")==origin_id and not game.has_meta("profile_match_return"))
+	assert(not destination_id.is_empty())
+	archived.confirmed.emit()
+	for frame in range(3): await process_frame
+	assert(not is_instance_valid(archived))
 	assert(not is_instance_valid(detail))
 	assert(game.get("profile_tab")=="FACEIT")
-	print("PASS: clickable NPC profile match, both five-player historical teams and return to profile")
+	print("PASS: prehistory match opens safe archived profile fallback without false identity linking")
 	game.call("_set_profile_tab","CAREER")
 	assert(game.get("profile_tab")=="CAREER")
 	for frame in range(5): await process_frame
