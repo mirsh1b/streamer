@@ -205,9 +205,13 @@ func _run() -> void:
 	game.call("_show_page","FACEIT")
 	await process_frame
 	await process_frame
-	var find := body.find_child("FindMatch",true,false) as Button
-	assert(find!=null and find.is_visible_in_tree())
-	assert(find.get_global_rect().end.y<=scroll.get_global_rect().end.y)
+	# The matchmaking CTA is deliberately pinned outside the scroll area.
+	var queue_bar := game.get("fixed_page_bar") as Control
+	var find := queue_bar.find_child("FindMatch",true,false) as Button
+	assert(find!=null and find.is_visible_in_tree(),"Pinned matchmaking action missing")
+	assert(body.find_child("FindMatch",true,false)==null,"Duplicate matchmaking action in scrolling content")
+	assert(not scroll.is_ancestor_of(find),"Matchmaking action must remain pinned")
+	assert(find.get_global_rect().end.y<=scroll.get_global_rect().position.y+1.0,"Pinned matchmaking action overlaps scroll content")
 	game.call("_open_career_page","TRAINING")
 	await process_frame
 	await process_frame
