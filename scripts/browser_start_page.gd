@@ -26,13 +26,17 @@ static func _label(parent: Control, value: String, extent: int, tint: Color, str
 	item.text = value
 	item.add_theme_font_size_override("font_size", extent)
 	item.add_theme_color_override("font_color", tint)
-	if strong:
-		item.add_theme_font_override("font", UI.strong_font(UI.make_theme().default_font))
+	var base_font: Font = UI.make_theme().default_font
+	if base_font == null:
+		base_font = ThemeDB.fallback_font
+	item.add_theme_font_override("font", UI.strong_font(base_font) if strong else base_font)
 	item.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if wrap:
 		item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# Styling does not put a Control into the scene tree. Keep this explicit:
+	# every caption must be attached or it will silently disappear at runtime.
+	parent.add_child(item)
 	return item
-
 
 static func _surface(fill: Color, edge: Color, radius: int=12, shadow: float=0.16, lift: float=3.0) -> StyleBoxFlat:
 	var skin := UI.surface(fill, edge, radius)
@@ -64,34 +68,34 @@ static func _hero_skin() -> StyleBoxFlat:
 	return skin
 
 
-static func _flow(parent: Control, horizontal_gap: int=12, vertical_gap: int=12) -> HFlowContainer:
-	var flow := HFlowContainer.new()
-	flow.alignment = FlowContainer.ALIGNMENT_CENTER
-	flow.add_theme_constant_override("h_separation", horizontal_gap)
-	flow.add_theme_constant_override("v_separation", vertical_gap)
-	parent.add_child(flow)
-	return flow
-
+static func _grid(parent: Control, columns: int, horizontal_gap: int=14, vertical_gap: int=14) -> GridContainer:
+	var grid := GridContainer.new()
+	grid.columns = maxi(1, columns)
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", horizontal_gap)
+	grid.add_theme_constant_override("v_separation", vertical_gap)
+	parent.add_child(grid)
+	return grid
 
 static func _metric(parent: Control, value: String, caption: String, accent: Color) -> void:
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(104, 78)
+	panel.custom_minimum_size = Vector2(116, 88)
 	panel.add_theme_stylebox_override("panel", _surface(Color("#101e2c"), Color("#344b62"), 10, 0.10, 2.0))
 	parent.add_child(panel)
 	var column := VBoxContainer.new()
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_theme_constant_override("separation", 1)
 	panel.add_child(column)
-	var number := _label(column, value, 27, accent, true)
+	var number := _label(column, value, 28, accent, true)
 	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var title := _label(column, caption, 10, MUTED, true)
+	var title := _label(column, caption, 13, MUTED, true)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 
-static func _hero(parent: Control, ru: bool) -> void:
+static func _hero(parent: Control, ru: bool, height: float) -> void:
 	var hero := PanelContainer.new()
 	hero.name = "StartPageHero"
-	hero.custom_minimum_size = Vector2(0, 154)
+	hero.custom_minimum_size = Vector2(0, height)
 	hero.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hero.add_theme_stylebox_override("panel", _hero_skin())
 	parent.add_child(hero)
@@ -107,7 +111,7 @@ static func _hero(parent: Control, ru: bool) -> void:
 
 	var margin := MarginContainer.new()
 	for edge in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + edge, 20 if edge in ["left", "right"] else 16)
+		margin.add_theme_constant_override("margin_" + edge, 24 if edge in ["left", "right"] else 18)
 	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	frame.add_child(margin)
 
@@ -118,18 +122,18 @@ static func _hero(parent: Control, ru: bool) -> void:
 	var copy := VBoxContainer.new()
 	copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	copy.alignment = BoxContainer.ALIGNMENT_CENTER
-	copy.add_theme_constant_override("separation", 5)
+	copy.add_theme_constant_override("separation", 7)
 	row.add_child(copy)
 
 	_label(copy, "NEXT ROUND  /  FROM FACEIT TO LEGEND", 12, ACCENT, true)
 	var headline := _label(copy,
 		"Твоя киберспортивная жизнь — здесь" if ru else "Your competitive world starts here",
-		32, INK, true, true)
+		34, INK, true, true)
 	headline.custom_minimum_size.y = 39
 	var subtitle := _label(copy,
 		"Матчи, тренировки, профессиональная сцена и общение — в одной вселенной." if ru else "Matches, practice, the pro scene and your community in one universe.",
-		15, MUTED, false, true)
-	subtitle.custom_minimum_size.y = 22
+		16, MUTED, false, true)
+	subtitle.custom_minimum_size.y = 24
 
 	var metrics := HBoxContainer.new()
 	metrics.alignment = BoxContainer.ALIGNMENT_END
@@ -143,25 +147,27 @@ static func _hero(parent: Control, ru: bool) -> void:
 
 static func _section_heading(parent: Control, number: String, title: String, detail: String) -> void:
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 9)
+	row.custom_minimum_size.y = 30
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_theme_constant_override("separation", 10)
 	parent.add_child(row)
-	_label(row, number, 13, ACCENT, true)
-	_label(row, title, 17, INK, true)
+	_label(row, number, 14, ACCENT, true)
+	_label(row, title, 19, INK, true)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(spacer)
-	_label(row, detail, 11, FAINT, true)
+	_label(row, detail, 13, FAINT, true)
 
-
-static func _tile(ui, parent: Control, entry: Array, primary: bool, width: float) -> void:
+static func _tile(ui, parent: Control, entry: Array, primary: bool, card_size: Vector2) -> void:
 	var site := str(entry[0])
 	var ru: bool = ui.ui_language == "ru"
 	var accent := Art.accent(site)
 	var tile := Button.new()
 	tile.name = "StartSite_" + site
 	tile.text = ""
-	tile.custom_minimum_size = Vector2(width, 202 if primary else 136)
+	tile.custom_minimum_size = card_size
+	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tile.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	tile.tooltip_text = str(entry[1]) + " · " + str(entry[2] if ru else entry[3])
 	tile.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	tile.pressed.connect(Callable(ui.browser_shell, "open_site").bind(site))
@@ -179,40 +185,41 @@ static func _tile(ui, parent: Control, entry: Array, primary: bool, width: float
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for edge in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + edge, 16 if primary else 13)
+		margin.add_theme_constant_override("margin_" + edge, 18 if primary else 15)
 	tile.add_child(margin)
 
 	var content := VBoxContainer.new()
 	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	content.add_theme_constant_override("separation", 7 if primary else 5)
+	content.add_theme_constant_override("separation", 9 if primary else 7)
 	margin.add_child(content)
 
 	var head := HBoxContainer.new()
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	head.add_theme_constant_override("separation", 10)
+	head.add_theme_constant_override("separation", 12)
 	content.add_child(head)
 
 	var mark := TextureRect.new()
+	# Keep this stable node name for existing browser UI consumers.
 	mark.name = "TextureRect"
-	mark.texture = Art.icon(site, 64 if primary else 48)
-	mark.custom_minimum_size = Vector2(60, 60) if primary else Vector2(46, 46)
+	mark.texture = Art.icon(site, 72 if primary else 56)
+	mark.custom_minimum_size = Vector2(68, 68) if primary else Vector2(54, 54)
 	mark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	mark.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	head.add_child(mark)
 
-	var wordmark := _label(head, str(entry[1]), 23 if primary else 18, INK, true)
+	var wordmark := _label(head, str(entry[1]), 25 if primary else 21, accent.lightened(0.20), true)
 	wordmark.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	wordmark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	wordmark.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	wordmark.tooltip_text = str(entry[1])
-	var arrow := _label(head, "↗", 22 if primary else 18, accent, true)
+	var arrow := _label(head, "↗", 24 if primary else 21, accent, true)
 	arrow.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 
 	if primary:
-		_label(content, str(entry[4] if ru else entry[5]).to_upper(), 12, accent, true)
-	var description := _label(content, str(entry[2] if ru else entry[3]), 16 if primary else 14, MUTED, false, true)
-	description.custom_minimum_size.y = 34 if primary else 29
+		_label(content, str(entry[4] if ru else entry[5]).to_upper(), 13, accent, true)
+	var description := _label(content, str(entry[2] if ru else entry[3]), 17 if primary else 15, MUTED, false, true)
+	description.custom_minimum_size.y = 44 if primary else 36
 
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -223,17 +230,16 @@ static func _tile(ui, parent: Control, entry: Array, primary: bool, width: float
 	content.add_child(separator)
 
 	var footer := HBoxContainer.new()
-	footer.add_theme_constant_override("separation", 5)
+	footer.add_theme_constant_override("separation", 6)
 	content.add_child(footer)
 	var action := _label(footer,
 		("ОТКРЫТЬ ПЛОЩАДКУ" if ru else "OPEN PLATFORM") if primary else ("ОТКРЫТЬ СЕРВИС" if ru else "OPEN SERVICE"),
-		10, FAINT, true)
+		13 if primary else 12, FAINT, true)
 	action.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_label(footer, "→", 16, accent, true)
+	_label(footer, "→", 18, accent, true)
 
-	# Keep the original route IDs and a signal-driven fit for translated captions.
-	UI.fit_anchored_button(tile, content, Vector2(32, 32))
-
+	# Preserve the button's hit target while keeping the authored full-card layout.
+	UI.fit_anchored_button(tile, content, Vector2(36, 36))
 
 static func _utility_skin(hover: bool=false, down: bool=false) -> StyleBoxFlat:
 	var fill := Color("#142234")
@@ -250,9 +256,13 @@ static func _utility_skin(hover: bool=false, down: bool=false) -> StyleBoxFlat:
 static func _utility_button(ui, parent: Control, title: String, page: String, node_name: String) -> void:
 	var button: Button = ui._button(title, Callable(ui, "_open_career_page").bind(page), false)
 	button.name = node_name
-	button.custom_minimum_size = Vector2(174, 42)
+	button.custom_minimum_size = Vector2(194, 46)
 	button.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	button.add_theme_font_size_override("font_size", 14)
+	button.add_theme_font_size_override("font_size", 16)
+	var base_font: Font = UI.make_theme().default_font
+	if base_font == null:
+		base_font = ThemeDB.fallback_font
+	button.add_theme_font_override("font", UI.strong_font(base_font))
 	button.add_theme_stylebox_override("normal", _utility_skin())
 	button.add_theme_stylebox_override("hover", _utility_skin(true))
 	button.add_theme_stylebox_override("pressed", _utility_skin(true, true))
@@ -262,56 +272,95 @@ static func _utility_button(ui, parent: Control, title: String, page: String, no
 	parent.add_child(button)
 
 
+static func _quick_access(ui, parent: Control) -> void:
+	var bar := PanelContainer.new()
+	bar.name = "StartPageQuickAccess"
+	bar.custom_minimum_size = Vector2(0, 56)
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.add_theme_stylebox_override("panel", _surface(Color("#111e2c"), Color("#2d4359"), 10, 0.12, 2.0))
+	parent.add_child(bar)
+
+	var margin := MarginContainer.new()
+	for edge in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + edge, 14 if edge in ["left", "right"] else 6)
+	bar.add_child(margin)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	margin.add_child(row)
+
+	var copy := VBoxContainer.new()
+	copy.alignment = BoxContainer.ALIGNMENT_CENTER
+	copy.add_theme_constant_override("separation", 1)
+	row.add_child(copy)
+	_label(copy, "БЫСТРЫЕ РАЗДЕЛЫ", 13, ACCENT, true)
+	_label(copy, "Планирование карьеры и настройки интерфейса", 14, MUTED)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(spacer)
+
+	_utility_button(ui, row, "▦  КАЛЕНДАРЬ", "CALENDAR", "StartUtility_CALENDAR")
+	_utility_button(ui, row, "⚙  НАСТРОЙКИ", "MENU", "StartUtility_SETTINGS")
+
 static func build(ui, parent: Control) -> void:
 	var ru: bool = ui.ui_language == "ru"
+
+	# The start page is the only landing workspace that should stretch vertically.
+	# The normal page builder resets these flags when navigating away.
+	parent.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var content_margin := parent.get_parent() as Control
+	if is_instance_valid(content_margin):
+		content_margin.size_flags_vertical = Control.SIZE_EXPAND_FILL
+
 	var root := VBoxContainer.new()
 	root.name = "BrowserStartPage"
 	root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	root.add_theme_constant_override("separation", 16)
+	root.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.add_theme_constant_override("separation", 12)
 	parent.add_child(root)
 
-	_hero(root, ru)
+	var viewport_width := float(ui.get_viewport_rect().size.x)
+	if is_instance_valid(ui.page_scroll) and ui.page_scroll.size.x > 100.0:
+		viewport_width = float(ui.page_scroll.size.x)
+	var viewport_height := float(ui.get_viewport_rect().size.y)
+	var available_width := maxf(560.0, viewport_width - 40.0)
+	var available_height := maxf(620.0, viewport_height - 190.0)
+
+	var primary_columns := 5 if available_width >= 1500.0 else (3 if available_width >= 900.0 else 2)
+	var secondary_columns := 4 if available_width >= 1500.0 else (2 if available_width >= 850.0 else 1)
+	var primary_gap := 14
+	var secondary_gap := 14
+	var primary_width := maxf(180.0, (available_width - float(primary_gap * (primary_columns - 1))) / float(primary_columns))
+	var secondary_width := maxf(220.0, (available_width - float(secondary_gap * (secondary_columns - 1))) / float(secondary_columns))
+	var height_factor := clampf(available_height / 1100.0, 0.72, 1.0)
+	var hero_height := 178.0 * height_factor
+	var primary_height := 340.0 * height_factor
+	var secondary_height := 232.0 * height_factor
+
+	# Calendar and settings stay separate from the platform cards, but are now
+	# immediately available at the top instead of occupying the bottom of the page.
+	_quick_access(ui, root)
+	_hero(root, ru, hero_height)
 
 	_section_heading(root, "01", "ПЛОЩАДКИ" if ru else "PLATFORMS", "05  /  ОСНОВНЫЕ" if ru else "05  /  CORE")
-	var primary := _flow(root, 12, 12)
+	var primary := _grid(root, primary_columns, primary_gap, 14)
+	primary.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	primary.size_flags_stretch_ratio = 1.15
 	for entry in PRIMARY:
-		_tile(ui, primary, entry, true, 310)
+		_tile(ui, primary, entry, true, Vector2(primary_width, primary_height))
 
 	_section_heading(root, "02", "СЕРВИСЫ" if ru else "SERVICES", "04  /  ДОПОЛНИТЕЛЬНЫЕ" if ru else "04  /  EXTRA")
-	var secondary := _flow(root, 12, 12)
+	var secondary := _grid(root, secondary_columns, secondary_gap, 14)
+	secondary.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	secondary.size_flags_stretch_ratio = 0.85
 	for entry in SECONDARY:
-		_tile(ui, secondary, entry, false, 264)
-
-	var tools := PanelContainer.new()
-	tools.name = "StartPageQuickAccess"
-	tools.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tools.add_theme_stylebox_override("panel", _surface(Color("#111e2c"), Color("#2d4359"), 10, 0.10, 2.0))
-	root.add_child(tools)
-
-	var tools_margin := MarginContainer.new()
-	for edge in ["left", "right", "top", "bottom"]:
-		tools_margin.add_theme_constant_override("margin_" + edge, 10 if edge in ["left", "right"] else 7)
-	tools.add_child(tools_margin)
-
-	var tools_row := HBoxContainer.new()
-	tools_row.add_theme_constant_override("separation", 10)
-	tools_margin.add_child(tools_row)
-
-	var tools_copy := VBoxContainer.new()
-	tools_copy.alignment = BoxContainer.ALIGNMENT_CENTER
-	tools_copy.add_theme_constant_override("separation", 1)
-	tools_row.add_child(tools_copy)
-	_label(tools_copy, "БЫСТРЫЙ ДОСТУП" if ru else "QUICK ACCESS", 11, FAINT, true)
-	_label(tools_copy, "Календарь и настройки" if ru else "Calendar and settings", 13, MUTED)
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tools_row.add_child(spacer)
-	_utility_button(ui, tools_row, "▦  КАЛЕНДАРЬ" if ru else "▦  CALENDAR", "CALENDAR", "StartUtility_CALENDAR")
-	_utility_button(ui, tools_row, "⚙  НАСТРОЙКИ" if ru else "⚙  SETTINGS", "MENU", "StartUtility_SETTINGS")
+		_tile(ui, secondary, entry, false, Vector2(secondary_width, secondary_height))
 
 	var footer := HBoxContainer.new()
 	footer.add_theme_constant_override("separation", 8)
 	root.add_child(footer)
-	var brand := _label(footer, "FROM FACEIT TO LEGEND", 10, Color("#6f849b"), true)
+	var brand := _label(footer, "FROM FACEIT TO LEGEND", 13, Color("#91a4ba"), true)
 	brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_label(footer, "ОДНА КАРЬЕРА  ·  ДЕВЯТЬ ТОЧЕК ВХОДА" if ru else "ONE CAREER  ·  NINE DESTINATIONS", 10, Color("#6f849b"), true)
+	_label(footer, "ОДНА КАРЬЕРА  ·  ДЕВЯТЬ ТОЧЕК ВХОДА", 13, Color("#91a4ba"), true)
+
