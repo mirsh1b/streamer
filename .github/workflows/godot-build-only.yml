@@ -38,6 +38,13 @@ jobs:
       - name: Confirm engine version
         run: godot --version
 
+      - name: Require Dora's bundled portrait
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s assets/characters/npc_900351.webp
+          echo "Dora portrait included ($(wc -c < assets/characters/npc_900351.webp) bytes)"
+
       - name: Import project resources (no gameplay or test scripts)
         run: |
           set -euo pipefail
