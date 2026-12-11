@@ -300,10 +300,10 @@ func _team_budget(side: int) -> Dictionary:
 		ready += int(has_rifle or int(p["money"]) >= FULL_BUY_CASH)
 	return {"cash": cash, "ready": ready, "carried": carried}
 
-func _auto_plan(side: int, pistol: bool) -> String:
+func _auto_plan(side: int, pistol: bool, known_budget: Dictionary = {}) -> String:
 	if pistol:
 		return "PISTOL"
-	var budget := _team_budget(side)
+	var budget := _team_budget(side) if known_budget.is_empty() else known_budget
 	if int(budget["ready"]) >= 3:
 		return "FULL"
 	var rival := 1 - side
@@ -322,7 +322,7 @@ func economy_preview(side: int, requested: String = "AUTO") -> Dictionary:
 	if ScoreRules.overtime_reset(index,overtime_rules_version):
 		return {"cash": 50000, "ready": 5, "carried": 0, "plan": "FULL" if requested == "AUTO" else requested, "reset": true}
 	var budget := _team_budget(side)
-	budget["plan"] = _auto_plan(side, false) if requested == "AUTO" else requested
+	budget["plan"] = _auto_plan(side, false,budget) if requested == "AUTO" else requested
 	budget["reset"] = false
 	return budget
 
@@ -594,10 +594,11 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 	elif ScoreRules.overtime_reset(index,overtime_rules_version):
 		_reset_economy(10000)
 	var enemy_tactic: String = CSMeta.pick_tactic(meta_snapshot,rng)
-	var plans: Array[String] = [_auto_plan(0, pistol) if buy_mode == "AUTO" else buy_mode, _auto_plan(1, pistol)]
+	# Buying decisions and the round report use the same pre-purchase totals.
+	var budgets: Array = [_team_budget(0), _team_budget(1)]
+	var plans: Array[String] = [_auto_plan(0, pistol,budgets[0]) if buy_mode == "AUTO" else buy_mode, _auto_plan(1, pistol,budgets[1])]
 	if pistol and buy_mode != "SAVE":
 		plans[0] = "PISTOL"
-	var budgets: Array = [_team_budget(0), _team_budget(1)]
 	# Only legacy replay retains the historical forced decider. MR15 always plays real rounds.
 	var emergency := overtime_rules_version < ScoreRules.CURRENT and index >= MAX_REGULAR_OVERTIME_INDEX
 	if emergency and decider_team < 0:
