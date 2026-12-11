@@ -281,6 +281,10 @@ static func activity_group(c: Dictionary, p: Dictionary) -> String:
 # The $10-entry newcomer event is an actual beginner division, not a low-prize
 # open cup. Established grinders and contracted club players enter from cup 2.
 static func novice_cup_eligible(c: Dictionary,p: Dictionary) -> bool:
+	var pro_career: Variant=p.get("pro_career",{})
+	if pro_career is Dictionary:
+		var contract: Variant=pro_career.get("contract",{})
+		if contract is Dictionary and not str(contract.get("tag","")).is_empty(): return false
 	return activity_group(c,p)=="FREE"
 
 static func _club_played_today(c: Dictionary, p: Dictionary, day: int) -> bool:
