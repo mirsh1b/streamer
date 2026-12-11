@@ -390,7 +390,7 @@ static func detail(ui,root: Control,g: Dictionary) -> void:
 	var left := row(layout,8,false)
 	left.size_flags_stretch_ratio=2.8
 	# Base the roster split on the allocated area, not the whole window.
-	var available := ui.page_scroll.size.x
+	var available: float = ui.page_scroll.size.x
 	var teams := row(left,8,available>=1500.0 if wide else available>=900.0)
 	for side in range(2): roster(ui,teams,lobby,result,side)
 	var side_panel := Portal.panel(ui,layout,loc(ui,"ХОД МАТЧА","MATCH ACTIVITY"))
