@@ -31,7 +31,7 @@ func fixture() -> Dictionary:
 	for i in range(1200,1300):
 		var id := "npc_%04d"%i
 		var elo := 650+i%100
-		c["faceit_players"].append({"id":id,"name":"qa_%d"%i,"elo":elo,"matches":0,"peak_elo":elo,"history":[],"skill":35.0,"career_life":{"club":"","peak_elo":elo}})
+		c["faceit_players"].append({"id":id,"name":"qa_%d"%i,"elo":elo,"matches":0,"peak_elo":elo,"history":[],"skill":35.0,"faceit_account_uid":"fixture_"+id,"faceit_no_account":false,"npc_category":"STREAMER","development":{"age":23},"condition":{"fatigue":0.0,"strain":0.0},"life_preferences":{"FACEIT":2.5},"life_rhythm_v2":{"day":21,"focus":"FACEIT","factors":{"FACEIT":1.8},"event":{}},"career_life":{"club":"","peak_elo":elo}})
 		c["skin_market"]["npc"][id]={"balance":1000,"reserve":0}
 	c=Schema.call("normalize",c)
 	Accounts.call("state",c)
