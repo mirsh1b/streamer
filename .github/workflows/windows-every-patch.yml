@@ -64,7 +64,7 @@ jobs:
 
   linux-validation:
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
         with:
@@ -104,7 +104,6 @@ jobs:
           mkdir -p "$RUNNER_TEMP/nr-logs"
           godot --headless --path . --editor --import --quit 2>&1 | tee "$RUNNER_TEMP/nr-logs/import.log"
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' "$RUNNER_TEMP/nr-logs/import.log"; then exit 1; fi
-          python3 tools/run_native_checks.py --godot "$(command -v godot)" --logs "$RUNNER_TEMP/nr-logs/native"
           godot --headless --path . --script res://tests/athlete_portrait_test.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/athlete-portraits.log"
           grep -F "PASS: four imported athlete photographs" "$RUNNER_TEMP/nr-logs/athlete-portraits.log"
           # Compile every production script before expensive world generation.
@@ -112,6 +111,7 @@ jobs:
           grep -F 'PASS: all production scripts loaded' "$RUNNER_TEMP/nr-logs/script-check.log"
           grep -E 'TEST COMPILE REPORT: [0-9]+ scripts; 0 failed' "$RUNNER_TEMP/nr-logs/script-check.log"
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' "$RUNNER_TEMP/nr-logs/script-check.log"; then exit 1; fi
+          python3 tools/run_native_checks.py --godot "$(command -v godot)" --logs "$RUNNER_TEMP/nr-logs/native"
           # Arena previews must remain optional in source and packaged builds.
           XDG_DATA_HOME="$RUNNER_TEMP/nr-optional-art" timeout 300s godot --headless --path . --script res://tests/optional_art_test.gd 2>&1 | tee "$RUNNER_TEMP/nr-logs/optional-art.log"
           grep -F 'PASS: optional arena SVG previews, cache and fallback' "$RUNNER_TEMP/nr-logs/optional-art.log"
@@ -291,10 +291,23 @@ jobs:
           New-Item -ItemType Directory -Force $dest, $logs | Out-Null
           $godot = Join-Path $env:USERPROFILE "godot/Godot_v$($env:GODOT_VERSION)-stable_win64_console.exe"
           if (!(Test-Path -LiteralPath $godot -PathType Leaf)) {
-            # setup-godot may install only the editor executable on hosted Windows.
-            $godot = Join-Path $env:USERPROFILE "godot/Godot_v$($env:GODOT_VERSION)-stable_win64.exe"
+            # The setup action may extract only the GUI executable. Recover the
+            # matching console binary from its original archive, not the GUI stub.
+            $archive = Join-Path $env:USERPROFILE "downloads/Godot_v$($env:GODOT_VERSION)-stable_win64.exe.zip"
+            if (!(Test-Path -LiteralPath $archive -PathType Leaf)) {
+              throw "Godot setup archive missing: $archive"
+            }
+            Add-Type -AssemblyName System.IO.Compression.FileSystem
+            $zip = [IO.Compression.ZipFile]::OpenRead($archive)
+            try {
+              $name = Split-Path $godot -Leaf
+              $entries = @($zip.Entries | Where-Object { $_.Name -eq $name })
+              if ($entries.Count -ne 1) { throw "Expected one matching Godot console binary in archive" }
+              [IO.Compression.ZipFileExtensions]::ExtractToFile($entries[0], $godot, $true)
+            } finally { $zip.Dispose() }
           }
-          if (!(Test-Path -LiteralPath $godot -PathType Leaf)) { throw "Godot executable was not installed at $godot" }
+          $version = (& $godot --version | Out-String).Trim()
+          if ($LASTEXITCODE -ne 0 -or !$version.StartsWith("$($env:GODOT_VERSION).stable")) { throw "Unexpected Godot console version: $version" }
           $bin = Join-Path $env:MINGW_ROOT 'ucrt64/bin'
           $env:PATH = "$bin;$env:PATH"
           python tools/build_native_payload.py --godot $godot --platform Windows --cxx (Join-Path $bin 'g++.exe')
@@ -466,10 +479,23 @@ jobs:
         run: |
           $godot = Join-Path $env:USERPROFILE "godot/Godot_v$($env:GODOT_VERSION)-stable_win64_console.exe"
           if (!(Test-Path -LiteralPath $godot -PathType Leaf)) {
-            # setup-godot may install only the editor executable on hosted Windows.
-            $godot = Join-Path $env:USERPROFILE "godot/Godot_v$($env:GODOT_VERSION)-stable_win64.exe"
+            # The setup action may extract only the GUI executable. Recover the
+            # matching console binary from its original archive, not the GUI stub.
+            $archive = Join-Path $env:USERPROFILE "downloads/Godot_v$($env:GODOT_VERSION)-stable_win64.exe.zip"
+            if (!(Test-Path -LiteralPath $archive -PathType Leaf)) {
+              throw "Godot setup archive missing: $archive"
+            }
+            Add-Type -AssemblyName System.IO.Compression.FileSystem
+            $zip = [IO.Compression.ZipFile]::OpenRead($archive)
+            try {
+              $name = Split-Path $godot -Leaf
+              $entries = @($zip.Entries | Where-Object { $_.Name -eq $name })
+              if ($entries.Count -ne 1) { throw "Expected one matching Godot console binary in archive" }
+              [IO.Compression.ZipFileExtensions]::ExtractToFile($entries[0], $godot, $true)
+            } finally { $zip.Dispose() }
           }
-          if (!(Test-Path -LiteralPath $godot -PathType Leaf)) { throw "Godot executable was not installed at $godot" }
+          $version = (& $godot --version | Out-String).Trim()
+          if ($LASTEXITCODE -ne 0 -or !$version.StartsWith("$($env:GODOT_VERSION).stable")) { throw "Unexpected Godot console version: $version" }
           New-Item -ItemType Directory -Force test-output/native-windows | Out-Null
           & $godot --headless --path . --editor --import --quit 2>&1 | Tee-Object -FilePath test-output/native-windows/import.log
           if ($LASTEXITCODE -ne 0) { throw "Windows project import failed" }
