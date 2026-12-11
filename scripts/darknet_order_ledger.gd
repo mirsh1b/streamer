@@ -101,16 +101,23 @@ static func unique_loan(s: Dictionary,contract: Dictionary,executor: String) -> 
 	if not helper.is_empty() and helper in [client,executor]: return false
 	var count:=0
 	var active: Variant=s.get("active",{})
-	if active is Dictionary and not active.is_empty() and str(active.get("uid",""))==uid:
-		if executor!="you" or active!=contract: return false
-		count+=1
+	if not active is Dictionary: return false
+	var parties := [executor,client]
+	if not helper.is_empty(): parties.append(helper)
+	if not active.is_empty():
+		if executor=="you" and active==contract:
+			count+=1
+		elif str(active.get("uid",""))==uid or "you" in parties or str(active.get("client","")) in parties or str(active.get("helper","")) in parties:
+			return false
 	var rows: Variant=s.get("npc_active",{})
 	if not rows is Dictionary: return false
 	for key in rows:
 		var row: Variant=rows[key]
-		if not row is Dictionary or str(row.get("uid",""))!=uid: continue
-		if str(key)!=executor or row!=contract: return false
-		count+=1
+		if not row is Dictionary: return false
+		if str(key)==executor and row==contract:
+			count+=1
+		elif str(row.get("uid",""))==uid or str(key) in parties or str(row.get("client","")) in parties or str(row.get("helper","")) in parties:
+			return false
 	if count!=1: return false
 	if executor!="you":
 		var clients: Variant=s.get("npc_clients",{})
@@ -119,3 +126,40 @@ static func unique_loan(s: Dictionary,contract: Dictionary,executor: String) -> 
 	if not helpers is Dictionary: return false
 	if not helper.is_empty() and helpers.has(helper) and str(helpers[helper])!=executor: return false
 	return true
+
+# A durable completion key survives history retention and JSON round trips.
+# The serial distinguishes two legitimate acceptances of the same offer.
+static func settlement_key(contract: Dictionary,executor: String) -> String:
+	var id:=str(contract.get("id",""))
+	var uid:=str(contract.get("uid",""))
+	var client:=str(contract.get("client",""))
+	var accepted:=int(contract.get("accepted",0))
+	if id.is_empty() or uid.is_empty() or client.is_empty() or executor.is_empty() or accepted<1: return ""
+	return JSON.stringify([id,uid,client,executor,accepted,int(contract.get("settlement_serial",0))]).sha256_text()
+
+static func begin_contract(s: Dictionary,contract: Dictionary) -> void:
+	var serial:=maxi(0,int(s.get("settlement_serial",0)))+1
+	s["settlement_serial"]=serial
+	contract["settlement_serial"]=serial
+
+static func already_settled(s: Dictionary,contract: Dictionary,executor: String) -> bool:
+	var key:=settlement_key(contract,executor)
+	if key.is_empty(): return false
+	var receipts: Variant=s.get("settlement_receipts",{})
+	if not receipts is Dictionary: return true
+	if receipts.has(key): return true
+	# Legacy history is evidence only when the exact original contract key
+	# matches a closed record. Missing/pruned history is not proof of replay.
+	var history: Variant=s.get("history" if executor=="you" else "npc_history",[])
+	if not history is Array: return true
+	for row in history:
+		if not row is Dictionary or not row.has("closed") or row.get("status","")=="UNASSIGNED": continue
+		if executor!="you" and str(row.get("executor",""))!=executor: continue
+		if settlement_key(row,executor)==key: return true
+	return false
+
+static func mark_settled(s: Dictionary,contract: Dictionary,executor: String) -> void:
+	var key:=settlement_key(contract,executor)
+	if key.is_empty(): return
+	if not s.has("settlement_receipts"): s["settlement_receipts"]={}
+	s["settlement_receipts"][key]=true
