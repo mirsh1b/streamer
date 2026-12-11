@@ -144,11 +144,11 @@ static func _valid(trace: PackedFloat64Array) -> bool:
 func run(sim,ct:int,tactic:String,enemy:String,emergency:bool,captain:Array,site:String) -> PackedFloat64Array:
 	if not sim.match_constants_enabled or not sim.round_terms_enabled or not sim.power_cache_enabled or sim.round_balance_model not in [1,2,3,4,5,Perf.LOW_VARIANCE_VERSION,Form.COMBAT_BALANCE_VERSION] or Ranked.VERSION!=3 or RoundV4.VERSION!=4: return PackedFloat64Array()
 	var data := _input(sim,ct,tactic,enemy,emergency,captain,site)
-	# Older embedded payloads do not know the contact/health trace ABI.
-	# Until a matching native build is present, use the authoritative GDScript path.
-	if not ClassDB.class_has_method(&"NRNativeRoundV1",&"combat_v2"): return PackedFloat64Array()
+	# combat_v2 treats each contact as a kill and couples its timeout to kill count.
+	# Keep the authoritative GDScript contact/health/timer state machine until v3.
+	if not ClassDB.class_has_method(&"NRNativeRoundV1",&"combat_v3"): return PackedFloat64Array()
 	var saved_rng: int = sim.rng.state
-	var trace = ClassDB.class_call_static(&"NRNativeRoundV1",&"combat_v2",data,sim.rng)
+	var trace = ClassDB.class_call_static(&"NRNativeRoundV1",&"combat_v3",data,sim.rng)
 	if not trace is PackedFloat64Array or trace.is_empty() or not _valid(trace):
 		sim.rng.state=saved_rng
 		return PackedFloat64Array()
