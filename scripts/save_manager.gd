@@ -675,7 +675,12 @@ func delete_slot(slot: int) -> bool:
 			if file == null:
 				return false
 			file.store_string("1")
+			file.flush()
+			var marker_written: bool = file.get_error() == OK
 			file.close()
+			if not marker_written:
+				DirAccess.remove_absolute(ProjectSettings.globalize_path(marker))
+				return false
 	# Explicit deletion must never leave a previous occupant's migration backup.
 	var absolute := ProjectSettings.globalize_path(path)
 	_verified_primary_digests.erase(absolute)

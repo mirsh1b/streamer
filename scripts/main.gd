@@ -2917,8 +2917,8 @@ func _set_profile_tab(tab: String) -> void:
 # Every nickname opens the native profile of its platform.
 # Explicit FACEIT account links stay separate from LINK identity links.
 func _open_context_profile(id: String, requested_tab: String = "") -> void:
-	if requested_tab=="FACEIT":
-		_open_profile(id,"FACEIT")
+	if requested_tab in ["FACEIT","CHEMISTRY"]:
+		_open_profile(id,requested_tab)
 		return
 	if faceit_workspace:
 		_open_profile(id,requested_tab)
@@ -2971,7 +2971,7 @@ func _save_link_private() -> void:
 	var saved: bool=SaveManager.stage_career(career)
 	if active_page=="SOCIAL" and not faceit_workspace and social_tab=="LINK_DM":
 		_show_page("SOCIAL")
-		if not saved: page_container.add_child(_label("SAVE FAILED — LINK changes are only in memory.",12,RED,true))
+		if not saved: page_container.add_child(_label("Не удалось сохранить изменения LINK. Пока они только в памяти.",12,RED,true))
 
 func _open_link_identity(id: String,expected_uid: String="") -> void:
 	if career.is_empty() or id.is_empty(): return
@@ -4303,7 +4303,7 @@ func _save_faceit_social() -> void:
 	var saved: bool = SaveManager.stage_career(career)
 	if not AimUI.refresh_cups(self): _show_page(active_page)
 	if not saved:
-		page_container.add_child(_label("SAVE FAILED — social changes are only in memory.", 12, RED, true))
+		page_container.add_child(_label("Не удалось сохранить изменения общения. Пока они только в памяти.", 12, RED, true))
 
 func _calendar_reason(kind: String) -> String:
 	return Calendar.reason(career, kind)
