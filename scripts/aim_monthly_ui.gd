@@ -12,6 +12,8 @@ const VIOLET := Color("#aa98eb")
 const EDGE := Color("#343d4e")
 const DARK := Color("#151b26")
 const GREEN := Color("#79d7a2")
+const SORT_IDS := ["elo","played","wins","losses","winrate","prize","rank"]
+const SORT_LABELS := ["Elo","Матчи","Победы","Поражения","Винрейт","Приз","Место"]
 
 static func loc(_ui,_en: String,ru: String) -> String:
 	return ru
@@ -40,17 +42,17 @@ static func build(ui,page: Control) -> void:
 	var skin: Script = load("res://scripts/aim_hub_ui.gd")
 	var s := Monthly.state(ui.career)
 	var active: Dictionary = s["active"]
-	var sections: Array = ["ТЕКУЩИЙ МЕСЯЦ","ПРИЗЫ И ПРАВИЛА","АРХИВ И ПРОГРЕСС"]
+	var sections: Array = ["ТЕКУЩИЙ МЕСЯЦ","ПРИЗЫ И ПРАВИЛА","ПРОШЛЫЕ МЕСЯЦЫ"]
 	var selected := clampi(int(ui.get_meta("aim_monthly_view",0)),0,2)
 	if selected==2:
 		var title: HBoxContainer = skin.row(page,10)
 		var emblem: TextureRect = Assets.view(load("res://assets/aim/monthly_medal_gold.svg"),Vector2(28,28))
 		title.add_child(emblem)
-		var name_label: Label = skin.fixed_label("Архив и прогресс",24,WHITE)
+		var name_label: Label = skin.fixed_label("Прошлые месяцы",24,WHITE)
 		name_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
 		name_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		title.add_child(name_label)
-		var subtitle: Label = skin.label("Завершённые сезоны · Итоговые таблицы · Достижения карьеры",13,MUTED,true)
+		var subtitle: Label = skin.label("Все завершённые сезоны · Итоговые таблицы · Достижения карьеры",13,MUTED,true)
 		subtitle.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		subtitle.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		title.add_child(subtitle)
@@ -74,6 +76,15 @@ static func _current(ui,page: Control,skin: Script,active: Dictionary,s: Diction
 	skin.metric(metrics,"Участники",str(ranks.size()))
 	skin.metric(metrics,"Дуэли",str(int(active["matches"])))
 	skin.metric(metrics,"Дней до конца",str(days),ORANGE)
+	var archive_access: HBoxContainer = skin.row(page,5)
+	var archive_button: Button = skin.action(archive_access,"ПРОШЛЫЕ МЕСЯЦЫ →",_navigate.bind(ui,"aim_monthly_view",2),false,false,32)
+	archive_button.name="AimMonthlyOpenArchive"
+	archive_button.custom_minimum_size.x=210
+	archive_button.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+	var archive_hint: Label=skin.label("Все сохранённые итоги и таблицы по месяцам",12,MUTED,true)
+	archive_hint.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	archive_hint.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	archive_access.add_child(archive_hint)
 	if int(active["tracked_from"])>int(active["start"]):
 		var note: Label = skin.label("В этом сохранении учёт начался с игрового дня %d. Более ранние дуэли не восстанавливаются."%int(active["tracked_from"]),12,MUTED,true)
 		page.add_child(note)
@@ -153,13 +164,84 @@ static func _cell(ui,skin: Script,parent: Control,value: String,width: float,col
 	if not expand: cell.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	return cell
 
+static func _sort_metric(data: Dictionary,key: String) -> float:
+	match key:
+		"played": return float(int(data.get("played",0)))
+		"wins": return float(int(data.get("wins",0)))
+		"losses": return float(int(data.get("losses",0)))
+		"winrate": return float(int(data.get("wins",0)))/float(maxi(1,int(data.get("played",0))))
+		"prize": return float(int(data.get("_monthly_prize",0)))
+		"rank": return float(int(data.get("_monthly_rank",0)))
+		_: return float(int(data.get("elo",0)))
+
+# Attach immutable official rank/prize before applying a display-only sort.
+static func _sorted_rows(source: Array,key: String,descending: bool,closed: bool,archive: Dictionary) -> Array:
+	var result: Array=[]
+	for i in range(source.size()):
+		var entry: Dictionary=source[i].duplicate(true)
+		entry["_monthly_rank"]=i+1
+		entry["_monthly_prize"]=Monthly.archived_prize(archive,i+1) if closed else Monthly.prize(i+1)
+		result.append(entry)
+	result.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+		if key=="winrate":
+			var left:=int(a.get("wins",0))*maxi(1,int(b.get("played",0)))
+			var right:=int(b.get("wins",0))*maxi(1,int(a.get("played",0)))
+			if left!=right: return left>right if descending else left<right
+		else:
+			var av:=_sort_metric(a,key)
+			var bv:=_sort_metric(b,key)
+			if not is_equal_approx(av,bv): return av>bv if descending else av<bv
+		var ar:=int(a.get("_monthly_rank",0))
+		var br:=int(b.get("_monthly_rank",0))
+		if ar!=br: return ar<br
+		return str(a.get("id",""))<str(b.get("id","")))
+	return result
+
+static func _display_index(rows: Array,id: String) -> int:
+	for i in range(rows.size()):
+		if str(rows[i].get("id",""))==id: return i
+	return -1
+
 static func _table(ui,board: Control,skin: Script,ranks: Array,key: String,closed: bool,start: int,archive: Dictionary = {}) -> void:
 	board.add_theme_constant_override("separation",4)
 	var header: VBoxContainer = skin.panel(board,"",EDGE,Color("#101620"),2 if closed else 3)
+	var controls: HBoxContainer = skin.row(header,5)
+	controls.add_child(skin.label("СОРТИРОВКА",11,MUTED))
+	var sort_picker := OptionButton.new()
+	sort_picker.name="AimMonthlySort"
+	sort_picker.tooltip_text="Выбери показатель для сортировки таблицы"
+	for sort_label in SORT_LABELS: sort_picker.add_item(sort_label)
+	var sort_key:=str(ui.get_meta("aim_monthly_sort","elo"))
+	if not SORT_IDS.has(sort_key): sort_key="elo"
+	sort_picker.select(SORT_IDS.find(sort_key))
+	sort_picker.custom_minimum_size=Vector2(118,30)
+	sort_picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	sort_picker.add_theme_stylebox_override("normal",skin.surface(Color("#202737"),EDGE,4))
+	sort_picker.add_theme_stylebox_override("hover",skin.surface(Color("#2b3445"),ORANGE,4))
+	sort_picker.add_theme_color_override("font_color",WHITE)
+	sort_picker.add_theme_font_size_override("font_size",12)
+	sort_picker.item_selected.connect(func(index: int):
+		ui.set_meta("aim_monthly_sort",SORT_IDS[index])
+		ui.set_meta("aim_monthly_sort_desc",SORT_IDS[index]!="rank")
+		ui.set_meta(key,0)
+		ui._show_page("AIM"))
+	controls.add_child(sort_picker)
+	var descending:=bool(ui.get_meta("aim_monthly_sort_desc",true))
+	var direction: Button=skin.action(controls,"↓" if descending else "↑",func():
+		ui.set_meta("aim_monthly_sort_desc",not bool(ui.get_meta("aim_monthly_sort_desc",true)))
+		ui.set_meta(key,0)
+		ui._show_page("AIM"),false,false,30)
+	direction.name="AimMonthlySortDirection"
+	direction.custom_minimum_size.x=38
+	direction.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+	direction.tooltip_text="По убыванию" if descending else "По возрастанию"
+	var display_rows:=_sorted_rows(ranks,sort_key,descending,closed,archive)
+	var own := Monthly.own_rank(ranks)
+	var own_display_index:=_display_index(display_rows,"you")
 	var hr: HBoxContainer = skin.row(header,5)
 	for spec in [["#",30],["Игрок",80],["Elo",60],["Матчи",48],["W/L",56],["WR",55],["Приз",58]]:
 		_cell(ui,skin,hr,str(spec[0]),float(spec[1]),MUTED,closed,str(spec[0])=="Игрок")
-	var count := ranks.size()
+	var count := display_rows.size()
 	var height: int = ui.get_window().size.y
 	var page_size := clampi(4+floori(float(height-720)/130.0),4,6) if closed else clampi(5+floori(float(height-720)/80.0),4,9)
 	var pages := maxi(1,ceili(float(count)/float(page_size)))
@@ -168,12 +250,13 @@ static func _table(ui,board: Control,skin: Script,ranks: Array,key: String,close
 	var first := current*page_size
 	var last := mini(count,(current+1)*page_size)
 	for i in range(first,last):
-		_table_row(ui,board,skin,ranks[i],i+1,closed,start,archive)
-	var own := Monthly.own_rank(ranks)
+		var data: Dictionary=display_rows[i]
+		var official_rank:=int(data.get("_monthly_rank",i+1))
+		_table_row(ui,board,skin,data,official_rank,closed,start,archive)
 	if own==0 and not closed:
 		_table_row(ui,board,skin,{"id":"you","name":str(ui.career.get("player_name","PLAYER")),"elo":0,"played":0,"wins":0,"losses":0},0,false,start)
-	elif own>0 and (own<=first or own>last):
-		_table_row(ui,board,skin,ranks[own-1],own,closed,start,archive)
+	elif own>0 and own_display_index>=0 and (own_display_index<first or own_display_index>=last):
+		_table_row(ui,board,skin,display_rows[own_display_index],own,closed,start,archive)
 	if count==0:
 		board.add_child(skin.label("За этот месяц пока нет рейтинговых дуэлей.",14,MUTED,true))
 	var pager: HBoxContainer = skin.row(board,5)
@@ -184,13 +267,14 @@ static func _table(ui,board: Control,skin: Script,ranks: Array,key: String,close
 	var next: Button = skin.action(pager,"›",_navigate.bind(ui,key,current+1),false,false,32)
 	next.name = "AimMonthlyNext"
 	next.disabled = current>=pages-1
-	if own>0:
-		var mine: Button = skin.action(pager,"Моё место",_navigate.bind(ui,key,floori(float(own-1)/page_size)),false,false,32)
+	if own>0 and own_display_index>=0:
+		var mine_page:=floori(float(own_display_index)/page_size)
+		var mine: Button = skin.action(pager,"Моё место",_navigate.bind(ui,key,mine_page),false,false,32)
 		mine.name = "AimMonthlyMyRank"
-		mine.disabled = own>first and own<=last
+		mine.disabled = own_display_index>=first and own_display_index<last
 	if not closed and own>5 and ranks.size()>=5:
 		skin.line(board,"Elo до 5-го места",str(maxi(0,int(ranks[4]["elo"])-int(ranks[own-1]["elo"]))),ORANGE)
-	board.add_child(skin.label("Архивная таблица · Только просмотр" if closed else "Только рейтинговые дуэли · При равенстве Elo — процент побед, затем число дуэлей",12,MUTED,true))
+	board.add_child(skin.label("Архивная таблица · Только просмотр. Сортировка не меняет официальный ранг и призы." if closed else "Официальные места: Elo → винрейт → число дуэлей → ID. Сортировка меняет только порядок строк.",12,MUTED,true))
 
 static func _table_row(ui,board: Control,skin: Script,data: Dictionary,rank: int,closed: bool,start: int,archive: Dictionary = {}) -> void:
 	var own := str(data["id"])=="you"
@@ -402,6 +486,7 @@ static func _archive(ui,page: Control,skin: Script,s: Dictionary) -> void:
 	newer.custom_minimum_size.x=38
 	newer.disabled=index==0
 	newer.tooltip_text="Следующий месяц"
+	navigation.add_child(skin.label("Все завершённые месяцы доступны в списке.",11,MUTED,true))
 	var view_row: HBoxContainer = skin.row(navigation,4)
 	view_row.add_child(skin.fixed_label("%d / %d мес."%[archives.size()-index,archives.size()],12,MUTED,98))
 	var table_view := int(ui.get_meta("aim_monthly_archive_table",1))==1
