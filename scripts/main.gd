@@ -4552,7 +4552,9 @@ func _mark_live_page_refresh() -> void:
 	var bucket := floori(float(_live_page_stamp())/float(interval))
 	var day := int(career.get("day",1))
 	var serial := int(career.get("profile_match_archive",{}).get("serial",0))
-	var match_sensitive := active_page in ["LADDER","FACEIT_MONTHLY","FACEIT_SEASON","PROFILE","STATS","FACEIT","PRO_STATS"]
+	var match_sensitive := active_page in ["LADDER","FACEIT_MONTHLY","FACEIT_SEASON","STATS","FACEIT","PRO_STATS"]
+	# Profile cards are rebuilt at their existing 15-minute boundary, not
+	# on unrelated world matches. Navigation still renders current data.
 	# Rankings refresh after a settlement immediately, plus an hourly fallback
 	# for eligibility/moderation changes that do not append a match.
 	if day==live_page_day and bucket==live_page_bucket and (not match_sensitive or serial==live_page_match_serial): return
