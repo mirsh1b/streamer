@@ -5,7 +5,7 @@ const World = preload("res://scripts/faceit_world.gd")
 const Aim = preload("res://scripts/aim_hub.gd")
 const Calendar = preload("res://scripts/career_calendar.gd")
 const Save = preload("res://scripts/save_manager.gd")
-const Skin = preload("res://scripts/skin_market.gd")
+const SkinMarket = preload("res://scripts/skin_market.gd")
 const Activity = preload("res://scripts/npc_activity.gd")
 
 func _initialize() -> void:
@@ -33,7 +33,7 @@ func _initialize() -> void:
 		career = Data.fresh_career()
 	World.ensure_world(career)
 	var day := int(career.get("day",1))
-	Skin.bootstrap(career,day)
+	SkinMarket.bootstrap(career,day)
 	_verify_probability_policy(day)
 
 	var calendar := Calendar.state(career)
