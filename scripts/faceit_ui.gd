@@ -2007,7 +2007,8 @@ static func profile(ui) -> void:
 		about.name="ProfileAboutList"
 		# The dedicated FACEIT match tab has its own responsive pager. Do not
 		# constrain that pager inside a second 280px list.
-		analysis=views[2] if unified_faceit else RuntimeUI.bounded_list(views[2],280,"ProfileAnalysisList")
+		var no_pro_maps: bool=not ui.faceit_workspace and str(ui.profile_tab)=="ATTRIBUTES" and ProfileLayout.official_maps(ui,p).is_empty()
+		analysis=views[2] if unified_faceit or no_pro_maps else RuntimeUI.bounded_list(views[2],280,"ProfileAnalysisList")
 		extra=RuntimeUI.bounded_list(views[3],280,"ProfileDetailList")
 		training=RuntimeUI.bounded_list(views[4],280,"ProfileTrainingList") if str(ui.profile_tab)=="ATTRIBUTES" and id=="you" else extra
 		metrics=views[metrics_index] if metrics_index>=0 else overview
