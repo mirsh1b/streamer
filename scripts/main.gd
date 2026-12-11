@@ -2765,8 +2765,8 @@ func _build_round_journal(parent: Control = null) -> void:
 	room_journal = TextEdit.new()
 	room_journal.editable = false
 	room_journal.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
-	room_journal.custom_minimum_size.y = 205
-	room_journal.add_theme_font_size_override("font_size", 12)
+	room_journal.custom_minimum_size.y = clampf(page_scroll.size.y*0.28,120.0,260.0)
+	room_journal.add_theme_font_size_override("font_size", InterfaceUI.TextReadability.CONTROL_TEXT)
 	room_journal.add_theme_stylebox_override("normal", Broadcast.skin(Color("#111923"),Broadcast.MUTED,6))
 	room_journal.add_theme_stylebox_override("read_only", Broadcast.skin(Color("#111923"),Broadcast.MUTED,6))
 	room_journal.add_theme_color_override("font_readonly_color",Broadcast.INK)
