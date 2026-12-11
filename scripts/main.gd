@@ -3003,10 +3003,17 @@ func _open_link_identity(id: String,expected_uid: String="") -> void:
 	if faceit_workspace and not from_alias and not load("res://scripts/link_sections.gd").faceit_connection(career,person): return
 	if match_busy or activity_busy or planner_running or dm_waiting or room_open or role_selecting:
 		return
-	if not faceit_workspace and active_page=="SOCIAL" and social_tab!="LINK_PROFILE":
-		set_meta("link_identity_origin",{"id":id,"tab":social_tab,"peer":link_dm_peer,"contact":social_contact_id,"scroll":page_scroll.scroll_vertical if is_instance_valid(page_scroll) else 0})
-	elif active_page!="SOCIAL":
-		if has_meta("link_identity_origin"): remove_meta("link_identity_origin")
+	# Preserve the source platform so a LINK identity opened from AIM,
+	# CYBERSHOKE, FACEIT or a conversation can return to the exact context.
+	# When navigating between LINK profiles, keep the original origin.
+	if not (active_page=="SOCIAL" and social_tab=="LINK_PROFILE"):
+		set_meta("link_identity_origin",{
+			"id":id,"page":active_page,"faceit_workspace":faceit_workspace,
+			"faceit_login_required":faceit_login_required,"profile_id":profile_id,
+			"profile_tab":profile_tab,"tab":social_tab,"peer":link_dm_peer,
+			"contact":social_contact_id,
+			"scroll":page_scroll.scroll_vertical if is_instance_valid(page_scroll) else 0
+		})
 	if from_alias:
 		_remember_character_platform("LINK",source_slot)
 		var back: Dictionary=get_meta("character_platform_return_LINK",{})
@@ -3031,10 +3038,15 @@ func _back_from_link_identity(id: String) -> void:
 	if origin.get("id","")!=id: return
 	remove_meta("link_identity_origin")
 	if has_meta("link_public_identity"): remove_meta("link_public_identity")
+	var return_page := str(origin.get("page","SOCIAL"))
+	faceit_workspace=bool(origin.get("faceit_workspace",false))
+	faceit_login_required=bool(origin.get("faceit_login_required",false))
+	profile_id=str(origin.get("profile_id",profile_id))
+	profile_tab=str(origin.get("profile_tab",profile_tab))
 	social_tab=str(origin.get("tab","LINK_DM"))
 	link_dm_peer=str(origin.get("peer",""))
 	social_contact_id=str(origin.get("contact",""))
-	_show_page("SOCIAL")
+	_show_page(return_page)
 	if is_instance_valid(page_scroll): page_scroll.set_deferred("scroll_vertical",int(origin.get("scroll",0)))
 
 func _open_profile(id: String, requested_tab: String = "") -> void:

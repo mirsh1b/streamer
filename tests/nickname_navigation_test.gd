@@ -120,8 +120,11 @@ func _run() -> void:
 	var full_profile := body.find_child("DMGlobalProfile",true,false) as Button
 	assert(is_instance_valid(full_profile) and not full_profile.disabled)
 	full_profile.pressed.emit()
-	assert(game.get("active_page")=="PROFILE" and game.get("profile_id")==id)
-	game.call("_back_from_profile")
+	assert(game.get("active_page")=="SOCIAL" and game.get("social_tab")=="LINK_PROFILE")
+	assert(str(game.get_meta("link_public_identity",""))==id)
+	var link_back := body.find_child("LinkIdentityBack",true,false) as Button
+	assert(is_instance_valid(link_back) and link_back.is_visible_in_tree())
+	link_back.pressed.emit()
 	assert(game.get("active_page")=="CYBERSHOKE" and game.get("dm_tab")=="PROFILES")
 	assert(str(game.get_meta("dm_platform_profile",""))==id)
 	var dm_back := body.find_child("DMProfileBack",true,false) as Button

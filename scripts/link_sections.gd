@@ -930,7 +930,9 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	elif str(ui.get_meta("character_platform_return_LINK",{}).get("id",""))==id:
 		button(ui,parent,"← Назад",func(): ui._return_from_character_platform("LINK",id),PURPLE)
 	elif str(ui.get_meta("link_identity_origin",{}).get("id",""))==id:
-		button(ui,parent,"← К переписке",func(): ui._back_from_link_identity(id),PURPLE)
+		var origin_page := str(ui.get_meta("link_identity_origin",{}).get("page","SOCIAL"))
+		var back := button(ui,parent,"← К переписке" if origin_page=="SOCIAL" else "← Назад",func(): ui._back_from_link_identity(id),PURPLE)
+		back.name="LinkIdentityBack"
 	else:
 		button(ui,parent,"← Мой LINK",func(): ui._set_social_tab("LINK_PROFILE"),PURPLE)
 	var look := _npc_profile_look(person,id)
