@@ -43,8 +43,8 @@ static func _label(text: String, size_value: int, tint: Color) -> Label:
 	return l
 
 static func _pulse(button: Button, skin: StyleBoxFlat, arrow: Label, accent: Color, on: bool, animate: bool) -> void:
-	if not is_instance_valid(button) or button.disabled: return
-	var old: Variant=button.get_meta("platform_hover_tween",null)
+	if not is_instance_valid(button) or not is_instance_valid(arrow) or button.disabled or not button.is_inside_tree(): return
+	var old: Variant=button.get_meta("platform_hover_tween") if button.has_meta("platform_hover_tween") else null
 	if old is Tween and old.is_valid(): old.kill()
 	var bg := Color("#142233").lerp(accent,0.18 if on else 0.075)
 	var edge := accent if on else accent.darkened(0.48)
@@ -148,9 +148,7 @@ static func open_platform(ui, id: String, key: String, unavailable: bool = false
 		return
 	var person: Dictionary=ui.career if id=="you" else load("res://scripts/faceit_world.gd").profile(ui.career,id)
 	if id!="you" and not Modes.accessible(person): return
-	ui._remember_character_platform(key,id)
-	ui.faceit_workspace=false
-	ui.faceit_login_required=false
+	# The destination records the source before switching workspaces.
 	ui.clock_running=false
 	ui.clock_accumulator=0.0
 	ui.set_meta("platform_transition",key)
@@ -188,6 +186,12 @@ static func pro_card(ui, parent: Control, p: Dictionary, current_team: String) -
 	var card: VBoxContainer = ui._card(parent,loc(ui,"PRO STATS · TEAM MATCHES","ПРО-СТАТИСТИКА · КОМАНДНЫЕ МАТЧИ"),"",0)
 	card.name = "CharacterProStats"
 	var played := Stats.player_maps(Stats.filtered(ui.career),id)
+	if played.is_empty():
+		var empty_metrics := VBoxContainer.new()
+		empty_metrics.name="CharacterProMetrics"
+		card.add_child(empty_metrics)
+		_render(ui,empty_metrics,played,"")
+		return
 	var hint: Label = ui._label(loc(ui,"Official competitive maps only · available archive","Только официальные карты · доступный архив"),12,MUTED,false)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	card.add_child(hint)

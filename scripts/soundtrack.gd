@@ -62,6 +62,12 @@ func _ready() -> void:
 		mini_player.setup(self)
 	changed.emit()
 
+func toggle_radio() -> void:
+	if is_instance_valid(mini_player): mini_player.call("toggle_panel")
+
+func set_radio_embedded(value: bool) -> void:
+	if is_instance_valid(mini_player): mini_player.call("set_embedded",value)
+
 func load_preferences() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(settings_path) == OK:

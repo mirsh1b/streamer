@@ -91,6 +91,7 @@ const RU := {
 	"Dashboard recovery mode. Career data is retained.": "Резервный режим интерфейса. Данные карьеры сохранены.",
 	"SENT YOU A FRIEND REQUEST": "ОТПРАВИЛ ТЕБЕ ЗАЯВКУ В ДРУЗЬЯ",
 	"5 REQUESTS PER DAY · REPLIES DURING THE DAY": "5 ЗАЯВОК В ДЕНЬ · ОТВЕТЫ В ТЕЧЕНИЕ ДНЯ",
+	"WAIT": "ОЖИДАНИЕ",
 	"WAITING FOR THEIR RESPONSE": "ОЖИДАНИЕ ОТВЕТА ИГРОКА",
 	"WANTS TO PLAY AGAIN": "ХОЧЕТ СЫГРАТЬ ЕЩЁ",
 	"MADE A GOOD IMPRESSION": "ТЫ ПРОИЗВЁЛ ХОРОШЕЕ ВПЕЧАТЛЕНИЕ",

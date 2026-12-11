@@ -423,6 +423,9 @@ static func match_desk(ui, parent: Control, p: Dictionary, played: Array=[], ful
 	parent.add_child(desk)
 	var table := overview_panel(ui,desk,localized_text(ui,"Recent results","Последние матчи"),localized_text(ui,"PRO · official maps","ПРО · официальные карты") if pro else localized_text(ui,"FACEIT · recorded results","FACEIT · история результатов"))
 	table.get_parent().get_parent().size_flags_stretch_ratio=1.35
+	if pro and history.is_empty():
+		label(ui,table,localized_text(ui,"No official maps recorded yet.","Официальных карт пока нет."),13,MUTED)
+		return
 	var timeline := overview_panel(ui,desk,localized_text(ui,"Rating history","Динамика рейтинга"),localized_text(ui,"Last 20 official maps","Последние 20 официальных карт") if pro else localized_text(ui,"Last 20 matches · recorded rating","Последние 20 матчей · записанный рейтинг"))
 	if full_history: desk.move_child(timeline.get_parent().get_parent(),0)
 	var trend: Array=[]
@@ -685,21 +688,24 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	label(ui,right,"%s %d" % [localized_text(ui,"MAPS","КАРТЫ") if pro else localized_text(ui,"MATCHES","МАТЧИ"),played.size() if pro else int(p["matches"])],11,MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	profile_rule(performance)
 	section_heading(ui,performance,(localized_text(ui,"LAST OFFICIAL MAPS","ПОСЛЕДНИЕ ПРО-КАРТЫ") if pro else localized_text(ui,"LAST MATCHES","ПОСЛЕДНИЕ МАТЧИ"))+" · "+str(int(recent["count"])))
-	var stats := GridContainer.new()
-	stats.name = "ProfilePerformanceMetrics"
-	stats.columns = 2 if three or not wide or ui.page_scroll.size.x<1050.0 else 4
-	stats.add_theme_constant_override("h_separation",12)
-	stats.add_theme_constant_override("v_separation",5 if ui.get_viewport_rect().size.y>=820.0 else 2)
-	performance.add_child(stats)
-	if pro:
-		var recent_wins := 0
-		for entry in played.slice(0,20): recent_wins+=int(ProStats.player_won(entry))
-		profile_stat(ui,stats,localized_text(ui,"WINS / LOSSES","ПОБЕДЫ / ПОРАЖЕНИЯ"),"%d / %d"%[recent_wins,int(recent["count"])-recent_wins] if int(recent["count"])>0 else "—",performance_tint(float(recent["winrate"]),int(recent["count"])>0,[35.0,45.0,55.0,65.0]))
+	if pro and played.is_empty():
+		label(ui,performance,localized_text(ui,"Statistics unlock after the first official map.","Статистика появится после первой официальной карты."),13,MUTED)
 	else:
-		profile_stat(ui,stats,localized_text(ui,"RATING","РЕЙТИНГ"),"%.2f" % float(recent["rating"]) if float(recent["rating"])>=0 else "—",performance_tint(float(recent["rating"]),float(recent["rating"])>=0 and int(recent["count"])>0,[0.85,1.0,1.15,1.35]))
-	profile_stat(ui,stats,"K/D","%.2f" % float(recent["kd"]) if int(recent["count"])>0 else "—",performance_tint(float(recent["kd"]),int(recent["count"])>0,[0.75,0.95,1.15,1.5]))
-	profile_stat(ui,stats,"ADR","%.1f" % float(recent["adr"]) if float(recent["adr"])>=0 else "—",performance_tint(float(recent["adr"]),float(recent["adr"])>=0 and int(recent["count"])>0,[55.0,70.0,85.0,105.0]))
-	profile_stat(ui,stats,localized_text(ui,"WIN RATE","ПОБЕДЫ, %"),"%.0f%%" % float(recent["winrate"]) if int(recent["count"])>0 else "—",performance_tint(float(recent["winrate"]),int(recent["count"])>0,[35.0,45.0,55.0,65.0]))
+		var stats := GridContainer.new()
+		stats.name = "ProfilePerformanceMetrics"
+		stats.columns = 2 if three or not wide or ui.page_scroll.size.x<1050.0 else 4
+		stats.add_theme_constant_override("h_separation",12)
+		stats.add_theme_constant_override("v_separation",5 if ui.get_viewport_rect().size.y>=820.0 else 2)
+		performance.add_child(stats)
+		if pro:
+			var recent_wins := 0
+			for entry in played.slice(0,20): recent_wins+=int(ProStats.player_won(entry))
+			profile_stat(ui,stats,localized_text(ui,"WINS / LOSSES","ПОБЕДЫ / ПОРАЖЕНИЯ"),"%d / %d"%[recent_wins,int(recent["count"])-recent_wins] if int(recent["count"])>0 else "—",performance_tint(float(recent["winrate"]),int(recent["count"])>0,[35.0,45.0,55.0,65.0]))
+		else:
+			profile_stat(ui,stats,localized_text(ui,"RATING","РЕЙТИНГ"),"%.2f" % float(recent["rating"]) if float(recent["rating"])>=0 else "—",performance_tint(float(recent["rating"]),float(recent["rating"])>=0 and int(recent["count"])>0,[0.85,1.0,1.15,1.35]))
+		profile_stat(ui,stats,"K/D","%.2f" % float(recent["kd"]) if int(recent["count"])>0 else "—",performance_tint(float(recent["kd"]),int(recent["count"])>0,[0.75,0.95,1.15,1.5]))
+		profile_stat(ui,stats,"ADR","%.1f" % float(recent["adr"]) if float(recent["adr"])>=0 else "—",performance_tint(float(recent["adr"]),float(recent["adr"])>=0 and int(recent["count"])>0,[55.0,70.0,85.0,105.0]))
+		profile_stat(ui,stats,localized_text(ui,"WIN RATE","ПОБЕДЫ, %"),"%.0f%%" % float(recent["winrate"]) if int(recent["count"])>0 else "—",performance_tint(float(recent["winrate"]),int(recent["count"])>0,[35.0,45.0,55.0,65.0]))
 	var condition_panel := performance
 	if three:
 		profile_rule(summary,true)

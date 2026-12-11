@@ -334,6 +334,14 @@ func _finish_drag() -> void:
 func _notification(what: int) -> void:
 	if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT: _finish_drag()
 
+# In the career UI the launcher is a real layout-managed toolbar button.
+# The expanded panel remains movable; its stored position is unchanged.
+func set_embedded(value: bool) -> void:
+	if is_instance_valid(dock): dock.visible=not value
+
+func toggle_panel() -> void:
+	if is_instance_valid(popup): _flip()
+
 func _flip() -> void:
 	popup.visible=not popup.visible
 	set_process(popup.visible)

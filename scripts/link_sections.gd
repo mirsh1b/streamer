@@ -830,8 +830,10 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 			ui.remove_meta("news_link_return")
 			ui.remove_meta("link_public_identity")
 			ui._open_career_page("NEWS"),PURPLE)
+	elif str(ui.get_meta("character_platform_return_LINK",{}).get("id",""))==id:
+		button(ui,parent,loc(ui,"← К профилю игрока","← Back to player profile"),func(): ui._return_from_character_platform("LINK",id),PURPLE)
 	else:
-		button(ui,parent,loc(ui,"← Мой LINK","← My LINK"),func(): ui.remove_meta("link_public_identity"); ui._set_social_tab("LINK_PROFILE"),PURPLE)
+		button(ui,parent,loc(ui,"← Мой LINK","← My LINK"),func(): ui._set_social_tab("LINK_PROFILE"),PURPLE)
 	var hero := _identity_card(parent,PURPLE)
 	var banner := Art.view(_identity_banner(0),Vector2(0,100))
 	banner.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -1145,6 +1147,8 @@ static func identity(ui, parent: Control) -> void:
 	if target!="you":
 		public_identity(ui,parent,target)
 		return
+	if str(ui.get_meta("character_platform_return_LINK",{}).get("id",""))=="you":
+		button(ui,parent,loc(ui,"← К профилю игрока","← Back to player profile"),func(): ui._return_from_character_platform("LINK","you"),PURPLE)
 	var s:=Channels.state(ui.career)
 	var registered: bool=s["registered"]
 	var config: Variant=s.get("profile_style",{})

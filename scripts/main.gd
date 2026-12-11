@@ -610,6 +610,11 @@ func _build_shell() -> void:
 	global_clock_status.custom_minimum_size.x = 150
 	time_row.add_child(global_clock_status)
 	_build_clock_controls(time_row, true)
+	if is_instance_valid(Soundtrack.mini_player):
+		var radio := _button("Радио · F8" if ui_language=="ru" else "Radio · F8",Callable(Soundtrack,"toggle_radio"),false)
+		radio.name="GlobalRadio"
+		time_row.add_child(radio)
+		Soundtrack.set_radio_embedded(true)
 
 	fixed_page_bar = VBoxContainer.new()
 	fixed_page_bar.name = "FixedPageBar"
@@ -2894,6 +2899,10 @@ func _open_link_identity(id: String) -> void:
 	if match_busy or activity_busy or planner_running or dm_waiting or room_open or role_selecting:
 		_preview_profile(id)
 		return
+	if active_page=="PROFILE" and profile_id==id:
+		_remember_character_platform("LINK",id)
+	elif active_page!="SOCIAL" or social_tab!="LINK_PROFILE" or str(get_meta("link_public_identity","you"))!=id:
+		if has_meta("character_platform_return_LINK"): remove_meta("character_platform_return_LINK")
 	faceit_workspace=false
 	faceit_login_required=false
 	set_meta("link_public_identity",id)
@@ -4558,6 +4567,7 @@ func _periodic_checkpoint() -> void:
 
 
 func _exit_tree() -> void:
+	if is_instance_valid(Soundtrack): Soundtrack.set_radio_embedded(false)
 	Chronicle.clear_index()
 
 func prepare_close() -> bool:
@@ -5880,6 +5890,7 @@ func _open_social_contact(id: String) -> void:
 func _set_social_tab(tab: String) -> void:
 	if not tab in ["FRIENDS","INCOMING","OUTGOING","INVITES","MESSAGES","COMMUNITY","FILTERS","RIVALS","PARTNERS","LFG","LINK_PROFILE","GROUPS","LINK_GUIDE"]:
 		return
+	if has_meta("character_platform_return_LINK"): remove_meta("character_platform_return_LINK")
 	if tab=="LINK_PROFILE" and has_meta("link_public_identity"): remove_meta("link_public_identity")
 	social_tab = tab
 	_show_page("SOCIAL")
@@ -5943,6 +5954,7 @@ func _return_from_character_platform(site: String,id: String) -> bool:
 	var saved: Dictionary=get_meta(key,{})
 	if saved.is_empty() or str(saved.get("id",""))!=id or FaceitWorld.profile(career,id).is_empty(): return false
 	remove_meta(key)
+	if site=="LINK" and has_meta("link_public_identity"): remove_meta("link_public_identity")
 	if bool(saved.get("link",false)):
 		_open_link_identity(id)
 		if is_instance_valid(page_scroll): page_scroll.set_deferred("scroll_vertical",int(saved.get("scroll",0)))
@@ -5987,9 +5999,9 @@ func _aim_open_platform_profile(id: String) -> void:
 		if has_meta("character_platform_return_AIM"): remove_meta("character_platform_return_AIM")
 		set_meta("aim_profile_return",aim_tab)
 		set_meta("aim_profile_return_scroll",page_scroll.scroll_vertical if is_instance_valid(page_scroll) else 0)
+	_remember_character_platform("AIM",id)
 	faceit_workspace=false
 	faceit_login_required=false
-	_remember_character_platform("AIM",id)
 	set_meta("aim_platform_profile",id)
 	set_meta("platform_transition","AIM")
 	aim_tab="PROFILES"
@@ -6322,13 +6334,13 @@ func _dm_open_platform_profile(id: String) -> void:
 		_preview_dm_profile(id)
 		return
 	if active_page=="CYBERSHOKE" and dm_tab=="PROFILES" and str(get_meta("dm_platform_profile",""))==id: return
-	faceit_workspace=false
-	faceit_login_required=false
 	if active_page=="CYBERSHOKE" and dm_tab!="PROFILES":
 		if has_meta("character_platform_return_CYBERSHOKE"): remove_meta("character_platform_return_CYBERSHOKE")
 		set_meta("dm_profile_return",dm_tab)
 		set_meta("dm_profile_return_scroll",page_scroll.scroll_vertical if is_instance_valid(page_scroll) else 0)
 	_remember_character_platform("CYBERSHOKE",id)
+	faceit_workspace=false
+	faceit_login_required=false
 	set_meta("dm_platform_profile",id)
 	set_meta("platform_transition","CYBERSHOKE")
 	_dm_tab("PROFILES")

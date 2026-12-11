@@ -339,8 +339,9 @@ static func build_stats(ui) -> void:
 	var played := int(career["matches"])
 	var wins := int(career["wins"])
 	ui._add_page_header("FACEIT / STATISTICS" if ui.faceit_workspace else "CAREER / PERFORMANCE LAB", "STATISTICS" if ui.faceit_workspace else "Know your game.", ui._t("Personal performance comes from simulated round events. Detailed data covers %d of %d career matches; legacy results are not invented.") % [n, played])
-	var tabs: Array=[["SUMMARY","Обзор","Overview"],["ELO_TREND","Динамика ELO","ELO trend"],["DETAILS","Показатели","Performance"],["RECORDS","Рекорды","Records"],["MAPS","Карты","Maps"]]
-	if not ui.faceit_workspace: tabs.append(["ARCHIVE","Матчи","Matches"])
+	var tabs: Array=[["SUMMARY","Обзор","Overview"],["DETAILS","Показатели","Performance"],["RECORDS","Рекорды","Records"],["MAPS","Карты","Maps"]]
+	if ui.faceit_workspace: tabs.insert(1,["ELO_TREND","Динамика ELO","ELO trend"])
+	else: tabs.append(["ARCHIVE","Матчи","Matches"])
 	tabs.append(["LAST","Последний матч","Last match"])
 	ui._section_bar("PERSONAL_STATS",tabs,"SUMMARY")
 	var summary: VBoxContainer=ui._section_content("SUMMARY")
@@ -349,11 +350,12 @@ static func build_stats(ui) -> void:
 	var map_page: VBoxContainer=ui._section_content("MAPS")
 	var archive_page: VBoxContainer=ui._section_content("ARCHIVE") if not ui.faceit_workspace else null
 	var last_page: VBoxContainer=ui._section_content("LAST")
-	var trend: VBoxContainer = ui._card(ui._section_content("ELO_TREND"), "ELO HISTORY", "LAST 50 TRACKED MATCHES", 0)
-	var graph := EloGraph.new()
-	graph.language = ui.ui_language
-	trend.add_child(graph)
-	graph.set_values(career.get("match_archive", []))
+	if ui.faceit_workspace:
+		var trend: VBoxContainer = ui._card(ui._section_content("ELO_TREND"), "ELO HISTORY", "LAST 50 TRACKED MATCHES", 0)
+		var graph := EloGraph.new()
+		graph.language = ui.ui_language
+		trend.add_child(graph)
+		graph.set_values(career.get("match_archive", []))
 	var cards := _grid(summary, 4 if Design.width(ui)>=740.0 else 2)
 	if ui.faceit_workspace:
 		var coverage: VBoxContainer=ui._card(summary,"ДАННЫЕ МАТЧЕЙ" if ui.ui_language=="ru" else "MATCH DATA","",0)
