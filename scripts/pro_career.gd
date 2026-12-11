@@ -349,6 +349,7 @@ static func dismiss_agent(c: Dictionary) -> bool:
 	return true
 
 static func self_buyout(c: Dictionary,tag: String,expected_end: int,expected_fee: int) -> bool:
+	if _official_pending(c): return false
 	var s := state(c)
 	var deal: Dictionary = s["contract"]
 	if deal.is_empty() or str(deal.get("tag",""))!=tag or not s["loan"].is_empty() or int(c["day"])>=int(deal["end"]) or int(deal["end"])!=expected_end: return false
@@ -374,6 +375,7 @@ static func coach_talk(c: Dictionary, constructive: bool) -> bool:
 	return true
 
 static func loan_options(c: Dictionary) -> Array:
+	if _official_pending(c): return []
 	var s := state(c)
 	var deal: Dictionary = s["contract"]
 	if deal.is_empty() or not s["loan"].is_empty() or int(s["bench_since"]) == 0 or int(c["day"])-int(s["last_loan_day"]) < 28 or int(deal["end"])-int(c["day"]) < 14:
@@ -508,7 +510,7 @@ static func tick(c: Dictionary, recovery: int = 0) -> void:
 	var contract: Dictionary = s["contract"]
 	if not contract.is_empty():
 		var until := mini(day, int(contract["end"]))
-		var elapsed := maxi(0, until - int(s["paid_through"]))
+		var elapsed := maxi(0, until - maxi(int(s["paid_through"]),int(contract.get("start",day))))
 		var gross := elapsed * int(contract["daily"])
 		var amount := Agents.net(c,contract,gross)
 		var before_income := Memories.income(c)
@@ -649,6 +651,7 @@ static func terms(tag: String) -> Dictionary:
 
 @warning_ignore("shadowed_global_identifier")
 static func sign(c: Dictionary, tag: String = "") -> bool:
+	if _official_pending(c): return false
 	var s := state(c)
 	if not s["loan"].is_empty():
 		return false
@@ -662,6 +665,9 @@ static func sign(c: Dictionary, tag: String = "") -> bool:
 	if deal.is_empty():
 		return false
 	var previous: Dictionary = s["contract"]
+	# A current-club offer must not create a transfer to the same club or
+	# charge a fictitious buyout. Extensions use the existing renewal path.
+	if not previous.is_empty() and str(previous.get("tag",""))==tag: return false
 	_world_script().ensure_world(c)
 	if not _market_script().affordable(c,tag,int(deal["daily"]),DynamicCareer.transfer_fee(c),int(deal.get("win_bonus",0))):
 		note(c,"Transfer blocked: club cannot afford the contract.")
@@ -747,9 +753,16 @@ static func play(c: Dictionary, trial_match: bool, seed_value: int = -1, advance
 	var live: Array=_world_script().live_ids(c) if clocked else []
 	var unavailable:=func(p: Dictionary)->bool: return activity.fixture_unavailable(c,p,int(c["day"]),minute,live,true)
 	var own_players: Array=_market_script().lineup(c,str(ours["tag"]),true,unavailable) if clocked else lineup(c,ours,true)
-	var enemy_players: Array=_market_script().lineup(c,str(theirs["tag"]),false,unavailable) if clocked else lineup(c,theirs,false)
+	var selected: Array=own_players.map(func(person): return str(person.get("id","")))
+	var enemy_unavailable:=func(person: Dictionary)->bool: return str(person.get("id","")) in selected or unavailable.call(person)
+	var enemy_players: Array=_market_script().lineup(c,str(theirs["tag"]),false,enemy_unavailable) if clocked else lineup(c,theirs,false)
 	if own_players.size() != 5 or enemy_players.size() != 5:
 		return false
+	var participants: Dictionary={}
+	for member in own_players+enemy_players:
+		var identity:=str(member.get("id",""))
+		if identity.is_empty() or participants.has(identity): return false
+		participants[identity]=true
 	var lobby := {"ours": own_players, "theirs": enemy_players, "our_avg": average(own_players), "enemy_avg": average(enemy_players),"pro_tier":str(ours["tier"]),"pro_trial":trial_match}
 	var maps := ["MIRAGE", "INFERNO", "ANCIENT", "NUKE", "ANUBIS"]
 	var map_name: String = maps[int(c["day"]) % maps.size()]
@@ -874,3 +887,9 @@ static func record(c: Dictionary, trial_match: bool, result: Dictionary) -> void
 		DynamicCareer.event(c, "BENCHED", str(deal["tag"]))
 		note(c, "Coach benched you. Train or perform well in FACEIT to regain trust.")
 	_update_selection(c)
+
+
+# Contract-changing actions must not detach a player from a map that has
+# already started and is still awaiting its actual settlement.
+static func _official_pending(c: Dictionary) -> bool:
+	return c.get("tournaments",{}).get("pending_people",{}).has("you")

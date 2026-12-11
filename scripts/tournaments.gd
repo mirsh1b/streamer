@@ -302,14 +302,15 @@ static func finish_due(c: Dictionary,at: int,tree: SceneTree=null) -> void:
 	while not jobs.is_empty() and int(jobs[0]["end"])<=at:
 		var job: Dictionary=jobs[0]
 		var event:=_clock_event(s,job)
-		if event.is_empty():
-			# Preserve unresolved evidence rather than award a fabricated event.
-			push_error("Pending official map has no matching event")
-			break
+		if event.is_empty() or bool(event.get("finished",false)):
+			# Preserve unresolved evidence outside the active queue. One orphan
+			# must not block every other completed map from settling.
+			jobs.pop_front()
+			_quarantine_series(s,job)
+			continue
 		jobs.pop_front()
 		var result: Dictionary=job["result"]
-		for row in result["scoreboard"]:
-			s["pending_people"].erase(str(row["id"]))
+		_release_pending_people(s,job)
 		var day:=floori(float(int(job["start"]))/1440.0)+1
 		var rng:=RandomNumberGenerator.new()
 		rng.state=int(str(job["rng"]))
@@ -355,6 +356,15 @@ static func _record(s: Dictionary, event: Dictionary, match_data: Dictionary) ->
 			row["round_diff"] = int(row["round_diff"]) + int(match_data["round_diff"] if tag == a else -int(match_data["round_diff"]))
 
 static func _finish(c: Dictionary, s: Dictionary, e: Dictionary, final_result: Dictionary) -> void:
+	if bool(e.get("finished",false)): return
+	# A retained completed edition is authoritative even if a stale event
+	# copy reaches the finish path again. Never pay the same cup twice.
+	for archived in s.get("archive",[]):
+		if archived is Dictionary and bool(archived.get("finished",false)) and int(archived.get("edition",-1))==int(e.get("edition",-2)) and str(archived.get("tier",""))==str(e.get("tier","")) and int(archived.get("start",-1))==int(e.get("start",-2)):
+			e["finished"]=true
+			e["champion"]=archived.get("champion","")
+			e["runner_up"]=archived.get("runner_up","")
+			return
 	var champion: String = final_result["winner"]
 	var runner: String = "" if champion.is_empty() else (final_result["b"] if final_result["a"] == champion else final_result["a"])
 	e["champion"] = champion
@@ -496,3 +506,36 @@ static func player_reserve(c: Dictionary, day: int) -> int:
 			return 3 if tag in standings(event).slice(0, 2) else 0
 	var regular := Activity.regular_fixture(c,day)
 	return 1 if not regular.is_empty() and not _already_played_regular(c,day,tag) else 0
+
+
+# Only clear reservations whose end belongs to this completed job and that
+# no other queued map still references. Preserve unrelated newer reservations.
+static func _release_pending_people(s: Dictionary,job: Dictionary) -> void:
+	var result: Variant=job.get("result",{})
+	if not result is Dictionary or not result.get("scoreboard") is Array: return
+	var pending: Dictionary=s.get("pending_people",{})
+	var end:=int(job.get("end",-1))
+	if end<0: return
+	for row in result["scoreboard"]:
+		if not row is Dictionary: continue
+		var id:=str(row.get("id",""))
+		var reservation: Variant=pending.get(id,{})
+		if id.is_empty() or not reservation is Dictionary or int(reservation.get("end",-2))!=end: continue
+		var still_reserved:=false
+		for other in s.get("pending_series",[]):
+			if not other is Dictionary or int(other.get("end",-1))!=end: continue
+			var other_result: Variant=other.get("result",{})
+			if not other_result is Dictionary or not other_result.get("scoreboard") is Array: continue
+			for member in other_result["scoreboard"]:
+				if member is Dictionary and str(member.get("id",""))==id:
+					still_reserved=true
+					break
+			if still_reserved: break
+		if not still_reserved: pending.erase(id)
+
+static func _quarantine_series(s: Dictionary,job: Dictionary) -> void:
+	var recovery: Array=s.get("recovery_series",[]) if s.get("recovery_series",[]) is Array else []
+	if not recovery.has(job): recovery.append(job.duplicate(true))
+	s["recovery_series"]=recovery
+	_release_pending_people(s,job)
+	push_warning("Unresolved official map retained for review; no result or prize awarded.")

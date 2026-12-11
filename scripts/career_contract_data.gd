@@ -55,7 +55,7 @@ static func state(c: Dictionary) -> Dictionary:
 
 static func _compatible(value: Variant, fallback: Variant) -> bool:
 	if fallback is int or fallback is float:
-		return value is int or value is float
+		return (value is int or value is float) and is_finite(float(value))
 	return typeof(value) == typeof(fallback)
 
 static func status(c: Dictionary) -> String:

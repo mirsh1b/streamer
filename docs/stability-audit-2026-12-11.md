@@ -20,3 +20,10 @@ Actual build/compilation, disk interruption/recovery on Windows, historical play
 - Refuse already archived result objects and missing essential scoreboard/round/score data before settlement. This is not a persistent exactly-once ledger. Manual settlement requests the existing near-term autosave.
 - Skin listing validates current owner; swap rechecks quote after normalization before moving cash/items.
 - Static review only; runtime, save, balance regression and compilation remain open. No tests, simulation, export or CI.
+
+
+## Professional career / tournaments
+
+- Block signing, self-buyout and loan start while a human official map is pending. Reject a same-club transfer instead of recording a fictitious fee; use renewal for extensions. Salary accrual never predates the contract start. Clocked manual pro lineups exclude already selected opponents; duplicate participant identities reject before simulation.
+- An orphan/finished-event pending series is retained in recovery_series without settlement, allowing other due matches to complete. Release only reservations matching that job's end and not shared with another pending map. Tournament final payout rejects already finished events and retained matching archived editions. No replay or fabricated results. Recovery may require manual review, especially for malformed reservations lacking scoreboard evidence.
+- Reject nonfinite root numeric professional-career values through existing default normalization. No economy/rating formulas changed. Static source review only; Godot compilation, historical saves, actual tournament lifecycle and financial reconciliation unverified. No tests, simulation, export or CI.
