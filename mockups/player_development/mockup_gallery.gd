@@ -213,7 +213,7 @@ func _variant_selector(parent: Control) -> void:
 func _on_variant_selected(index: int) -> void:
 	_variant = clampi(index, 0, 2)
 	for i in range(_variant_buttons.size()):
-		var active := i == _variant
+		var active: bool = i == _variant
 		_variant_buttons[i].add_theme_color_override("font_color", LIME if active else MUTED)
 		_variant_buttons[i].button_pressed = active
 	_render_variant()
