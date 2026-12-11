@@ -376,7 +376,7 @@ static func cup_willingness(c: Dictionary,p: Dictionary,reg: Dictionary,day: int
 	minimum += income*(0.75 if professional else 0.35)
 	minimum += minf(75.0,sqrt(float(cash))*0.40)
 	var prize := float(cup_interest_pool(reg,at,ceiling))
-	var first := prize*0.80
+	var first := maxf(0.0,prize-float(floori(prize*0.20))-float(fee))
 	var attraction := first/(first+maxf(1.0,minimum))
 	if professional: attraction*=attraction
 	# Savings goals raise the appeal of a meaningful payout, but a large
@@ -392,7 +392,7 @@ static func cup_willingness(c: Dictionary,p: Dictionary,reg: Dictionary,day: int
 	var willingness := base*(sport+financial)
 	if fee>0:
 		var share := float(fee)/maxf(1.0,float(cash))
-		var caution := 0.50 if wallet.get("style","")=="SAVER" else 0.75
+		var caution := 1.15 if wallet.get("style","")=="SAVER" else 0.75
 		willingness*=1.0-clampf(share*lerpf(1.65,0.65,risk)*caution,0.0,0.90)
 	var fatigue := float(Form.ensure(p)["fatigue"])
 	willingness*=clampf((60.0-fatigue)/30.0,0.0,1.0)
