@@ -94,7 +94,18 @@ func _run() -> void:
 	assert(body.find_child("SocialIncomingRequests",true,false)!=null)
 	assert(body.find_child("RequestStatus_npc_0039",true,false)!=null)
 	assert(body.find_child("RequestStatus_npc_0031",true,false)==null)
-	game.call("_open_profile","npc_0031")
+	# The generic name route from the social workspace opens LINK. This
+	# assertion covers the distinct FACEIT follower graph, so enter its real
+	# local session before explicitly requesting the FACEIT profile.
+	var faceit_browser: Control=game.get("browser_shell")
+	faceit_browser.call("open_site","faceit")
+	for i in range(4): await process_frame
+	var faceit_login := body.find_child("FaceitLogin_main",true,false) as Button
+	assert(faceit_login!=null and not faceit_login.disabled,"FACEIT account gate must be actionable")
+	faceit_login.pressed.emit()
+	for i in range(4): await process_frame
+	assert(not bool(game.get("faceit_login_required")),"FACEIT local session must be confirmed")
+	game.call("_open_profile","npc_0031","FACEIT")
 	await process_frame
 	await process_frame
 	assert(body.find_child("ProfileFollowers",true,false)!=null)
