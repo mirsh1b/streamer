@@ -1656,6 +1656,16 @@ static func _connection_style(ui,bg: Color,edge: Color,radius: int=8,pad: int=8)
 	skin.set_content_margin_all(pad)
 	return skin
 
+static func _connection_chip(ui,parent: Control,caption: String,tint: Color,tooltip: String = "") -> void:
+	var chip := PanelContainer.new()
+	chip.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	chip.tooltip_text=tooltip
+	chip.add_theme_stylebox_override("panel",_connection_style(ui,tint.darkened(0.82),tint.darkened(0.42),6,4))
+	var label: Label=ui._label(caption,10,tint,true)
+	label.autowrap_mode=TextServer.AUTOWRAP_OFF
+	chip.add_child(label)
+	parent.add_child(chip)
+
 static func _connection_button(ui,b: Button,tint: Color,active: bool=false) -> void:
 	b.add_theme_stylebox_override("normal",_connection_style(ui,Color("#233448").lerp(tint,0.12) if active else Color("#162331"),tint if active else Color("#304252"),7,7))
 	b.add_theme_stylebox_override("hover",_connection_style(ui,Color("#263747"),tint,7,7))
@@ -1751,21 +1761,18 @@ static func _connection_row(ui,parent: Control,entry: Dictionary,kind: String,cl
 	name_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_line.add_child(name_label)
 	if bool(entry.get("teammate",false)):
-		var team_mark: Label=ui._label("Состав · Друг" if ui.ui_language=="ru" else "TEAM · FRIEND",11,Color("#83d5b5"),true)
-		team_mark.tooltip_text=("Текущий профессиональный состав · автоматически добавлен в друзья FACEIT" if ui.ui_language=="ru" else "Current professional roster · automatic FACEIT friend")
+		var team_hint := "Текущий профессиональный состав · автоматически добавлен в друзья FACEIT" if ui.ui_language=="ru" else "Current professional roster · automatic FACEIT friend"
 		if bool(entry.get("known",false)):
-			team_mark.tooltip_text += (" · доверие %d/100" if ui.ui_language=="ru" else " · trust %d/100") % int(entry.get("friend_trust",40))
-		name_line.add_child(team_mark)
+			team_hint += (" · доверие %d/100" if ui.ui_language=="ru" else " · trust %d/100") % int(entry.get("friend_trust",40))
+		_connection_chip(ui,name_line,"СОСТАВ · ДРУГ" if ui.ui_language=="ru" else "TEAM · FRIEND",Color("#83d5b5"),team_hint)
 	elif bool(entry.get("former_teammate",false)):
-		var former_team_mark: Label=ui._label("Бывший состав · Друг" if ui.ui_language=="ru" else "FORMER TEAMMATE · FRIEND",11,Color("#83d5b5"),true)
-		former_team_mark.tooltip_text=("Раньше были в одном профессиональном составе; дружба сохранилась после трансфера · доверие %d/100" if ui.ui_language=="ru" else "Former professional teammates; friendship survived the transfer · trust %d/100") % int(entry.get("friend_trust",40))
-		name_line.add_child(former_team_mark)
+		var former_hint := ("Раньше были в одном профессиональном составе; дружба сохранилась после трансфера · доверие %d/100" if ui.ui_language=="ru" else "Former professional teammates; friendship survived the transfer · trust %d/100") % int(entry.get("friend_trust",40))
+		_connection_chip(ui,name_line,"БЫВШИЙ СОСТАВ" if ui.ui_language=="ru" else "FORMER TEAM",Color("#d6b27b"),former_hint)
 	elif bool(entry.get("known",false)):
-		var friend_mark: Label=ui._label("Друг" if ui.ui_language=="ru" else "Friend",11,Color("#83d5b5"),true)
-		friend_mark.tooltip_text=("Уже в твоём списке друзей · доверие %d/100" if ui.ui_language=="ru" else "Already in your FACEIT friends list · trust %d/100") % int(entry.get("friend_trust",40))
-		name_line.add_child(friend_mark)
+		var friend_hint := ("Уже в твоём списке друзей · доверие %d/100" if ui.ui_language=="ru" else "Already in your FACEIT friends list · trust %d/100") % int(entry.get("friend_trust",40))
+		_connection_chip(ui,name_line,"ДРУГ" if ui.ui_language=="ru" else "FRIEND",Color("#83d5b5"),friend_hint)
 	elif bool(entry.get("following",false)):
-		name_line.add_child(ui._label("Подписка",11,tint,false))
+		_connection_chip(ui,name_line,"ПОДПИСКА" if ui.ui_language=="ru" else "FOLLOWING",tint)
 	var sub := ("Твой аккаунт" if ui.ui_language=="ru" else "Your account") if id=="you" else presence_text(ui,id,status)
 	var state_label: Label=ui._label(("●  " if not status.is_empty() else "")+sub,12,presence_color(status) if not status.is_empty() else MUTED,false)
 	state_label.autowrap_mode=TextServer.AUTOWRAP_OFF
@@ -1780,7 +1787,7 @@ static func _connection_row(ui,parent: Control,entry: Dictionary,kind: String,cl
 		var friend_detail := "%s · %d дн. · %d матчей" % [level_names[friend_level],int(entry.get("friend_days",0)),int(entry.get("friend_matches",0))] if ui.ui_language=="ru" else "%s · %d days · %d matches" % [level_names[friend_level],int(entry.get("friend_days",0)),int(entry.get("friend_matches",0))]
 		details.append(friend_detail)
 	if kind=="FOLLOWERS" and int(entry["since"])>0:
-		details.append("С "+BanCalendar.date_text(int(entry["since"])))
+		details.append(("С " if ui.ui_language=="ru" else "Since ")+BanCalendar.date_text(int(entry["since"])))
 	if not details.is_empty():
 		var detail: Label=ui._label(" · ".join(details),11,MUTED,false)
 		detail.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -3003,60 +3010,154 @@ static func attribute_panel(ui, parent: Control, development: Dictionary) -> voi
 			line.move_child(meter,1)
 
 
+static func _friendship_stat(ui,parent: Control,caption: String,value: String,tint: Color) -> void:
+	var tile := PanelContainer.new()
+	tile.custom_minimum_size=Vector2(112,56)
+	tile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	tile.add_theme_stylebox_override("panel",_connection_style(ui,Color("#111c28"),Color("#2b3b4b"),8,7))
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation",1)
+	tile.add_child(stack)
+	stack.add_child(ui._label(caption,10,MUTED,true))
+	stack.add_child(ui._label(value,17,tint,true))
+	parent.add_child(tile)
+
+static func _friendship_progress_row(ui,parent: Control,caption: String,value: String,ratio: float,tint: Color) -> void:
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation",3)
+	var heading := HBoxContainer.new()
+	var name_label: Label=ui._label(caption,10,MUTED,false)
+	name_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	heading.add_child(name_label)
+	heading.add_child(ui._label(value,10,WHITE,true))
+	stack.add_child(heading)
+	var meter: ProgressBar=ui._progress(clampf(ratio,0.0,1.0)*100.0,tint)
+	meter.custom_minimum_size=Vector2(0,6)
+	meter.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	meter.show_percentage=false
+	stack.add_child(meter)
+	parent.add_child(stack)
+
 static func friendship_history_panel(ui,parent: Control,id: String,current_teammate: bool = false) -> void:
 	var state := Rules.social(ui.career)
 	if not Rules.is_friend(ui.career,id):
 		return
 	var history := Dialogue.friendship(ui.career,state,id)
 	var bond := Dialogue.bond(state,id)
-	var names := ["","Друг","Приятель","Близкий друг","Давний друг"] if ui.ui_language=="ru" else ["","Friend","Established friend","Close friend","Longtime friend"]
+	var ru := ui.ui_language=="ru"
+	var names := ["","Друг","Приятель","Близкий друг","Давний друг"] if ru else ["","Friend","Established friend","Close friend","Longtime friend"]
 	var level := clampi(int(history.get("level",1)),1,4)
 	var saved_team_friends: Variant = state.get("team_friends",[])
 	var former_teammate := not current_teammate and saved_team_friends is Array and id in saved_team_friends
 	var title := ""
 	if current_teammate:
-		title = "ИСТОРИЯ КОМАНДНОЙ ДРУЖБЫ" if ui.ui_language=="ru" else "TEAMMATE HISTORY"
+		title = "ИСТОРИЯ КОМАНДНОЙ ДРУЖБЫ" if ru else "TEAMMATE HISTORY"
 	elif former_teammate:
-		title = "ИСТОРИЯ БЫВШИХ ТОВАРИЩЕЙ" if ui.ui_language=="ru" else "FORMER TEAMMATE HISTORY"
+		title = "ИСТОРИЯ БЫВШИХ ТОВАРИЩЕЙ" if ru else "FORMER TEAMMATE HISTORY"
 	else:
-		title = "ИСТОРИЯ ДРУЖБЫ" if ui.ui_language=="ru" else "FRIENDSHIP HISTORY"
-	var subtitle := "%s · %d %s · %d %s" % [names[level],int(history.get("days",0)),"дн." if ui.ui_language=="ru" else "days",int(history.get("matches",0)),"совместных матчей" if ui.ui_language=="ru" else "shared matches"]
-	var panel: VBoxContainer = ui._card(parent,title,subtitle,0)
-	panel.name = "FriendshipChronicle_"+id
-	panel.add_child(ui._label(("Доверие %d/100 · Химия %d/100 · Напряжение %d/100" if ui.ui_language=="ru" else "Trust %d/100 · Chemistry %d/100 · Tension %d/100") % [int(bond.get("trust",40)),int(bond.get("chemistry",0)),int(bond.get("tension",0))],12,GREEN if bool(history.get("active",false)) else MUTED,true))
-	if level < 4:
-		var requirements_by_level: Array = [[7.0,5.0,3.0,50.0],[30.0,12.0,8.0,65.0],[90.0,25.0,15.0,75.0]]
-		var requirements: Array = requirements_by_level[level-1]
-		var age_progress := clampf(float(history.get("days",0))/requirements[0],0.0,1.0)
-		var match_progress := clampf(float(history.get("matches",0))/requirements[1],0.0,1.0)
-		var contact_progress := clampf(float(history.get("contact_days",0))/requirements[2],0.0,1.0)
+		title = "ИСТОРИЯ ДРУЖБЫ" if ru else "FRIENDSHIP HISTORY"
+	var subtitle := "%s · %d %s · %d %s" % [names[level],int(history.get("days",0)),"дн." if ru else "days",int(history.get("matches",0)),"совместных матчей" if ru else "shared matches"]
+	var panel: VBoxContainer=ui._card(parent,title,subtitle,0)
+	panel.name="FriendshipChronicle_"+id
+	panel.add_theme_constant_override("separation",9)
+
+	var trust := clampi(int(bond.get("trust",40)),0,100)
+	var chemistry := clampi(int(bond.get("chemistry",0)),0,100)
+	var tension := clampi(int(bond.get("tension",0)),0,100)
+	var bond_row := HFlowContainer.new()
+	bond_row.add_theme_constant_override("h_separation",5)
+	bond_row.add_theme_constant_override("v_separation",4)
+	_connection_chip(ui,bond_row,("ДОВЕРИЕ %d" if ru else "TRUST %d") % trust,Color("#83d5b5") if trust>=50 else Color("#aeb8c6"))
+	_connection_chip(ui,bond_row,("ХИМИЯ %d" if ru else "CHEMISTRY %d") % chemistry,Color("#8fc9ed"))
+	_connection_chip(ui,bond_row,("НАПРЯЖЕНИЕ %d" if ru else "TENSION %d") % tension,Color("#e6a16c") if tension>=35 else Color("#aeb8c6"))
+	panel.add_child(bond_row)
+
+	var stats := GridContainer.new()
+	stats.columns=2
+	stats.add_theme_constant_override("h_separation",6)
+	stats.add_theme_constant_override("v_separation",6)
+	stats.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	_friendship_stat(ui,stats,"ДРУЖБА · ДНЕЙ" if ru else "FRIENDSHIP · DAYS",str(int(history.get("days",0))),Color("#e9c27b"))
+	_friendship_stat(ui,stats,"СОВМЕСТНЫЕ МАТЧИ" if ru else "MATCHES TOGETHER",str(int(history.get("matches",0))),Color("#8fc9ed"))
+	_friendship_stat(ui,stats,"ДНИ ОБЩЕНИЯ" if ru else "DAYS IN CONTACT",str(int(history.get("contact_days",0))),Color("#83d5b5"))
+	_friendship_stat(ui,stats,"УРОВЕНЬ СВЯЗИ" if ru else "FRIENDSHIP LEVEL",str(level)+"/4",Color("#c1a8f3"))
+	panel.add_child(stats)
+
+	if level<4:
+		var requirements_by_level: Array=[[7.0,5.0,3.0,50.0],[30.0,12.0,8.0,65.0],[90.0,25.0,15.0,75.0]]
+		var requirements: Array=requirements_by_level[level-1]
+		var days := int(history.get("days",0))
+		var matches := int(history.get("matches",0))
+		var contacts := int(history.get("contact_days",0))
+		var age_progress := clampf(float(days)/requirements[0],0.0,1.0)
+		var match_progress := clampf(float(matches)/requirements[1],0.0,1.0)
+		var contact_progress := clampf(float(contacts)/requirements[2],0.0,1.0)
 		var experience_progress := maxf(match_progress,contact_progress)
-		var trust_progress := clampf(float(bond.get("trust",40))/requirements[3],0.0,1.0)
+		var trust_progress := clampf(float(trust)/requirements[3],0.0,1.0)
 		var progress := minf(age_progress,minf(experience_progress,trust_progress))
-		panel.add_child(ui._label(("До следующего уровня: %d%%" if ui.ui_language=="ru" else "Next friendship level: %d%%") % roundi(progress*100.0),11,MUTED,true))
-		panel.add_child(ui._progress(progress*100.0,GREEN))
+		var next_level_name := names[level+1]
+		var progress_header := HBoxContainer.new()
+		var progress_title: Label=ui._label(("ДО СЛЕДУЮЩЕГО УРОВНЯ · %s" if ru else "NEXT LEVEL · %s") % next_level_name.to_upper(),11,WHITE,true)
+		progress_title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		progress_header.add_child(progress_title)
+		progress_header.add_child(ui._label("%d%%" % roundi(progress*100.0),12,GREEN,true))
+		panel.add_child(progress_header)
+		_friendship_progress_row(ui,panel,"Срок дружбы" if ru else "Friendship age","%d / %d дн." % [days,int(requirements[0])] if ru else "%d / %d days" % [days,int(requirements[0])],age_progress,Color("#e9c27b"))
+		_friendship_progress_row(ui,panel,"Совместные матчи" if ru else "Shared matches","%d / %d" % [matches,int(requirements[1])],match_progress,Color("#8fc9ed"))
+		_friendship_progress_row(ui,panel,"Дни общения" if ru else "Contact days","%d / %d" % [contacts,int(requirements[2])],contact_progress,Color("#83d5b5"))
+		_friendship_progress_row(ui,panel,"Доверие" if ru else "Trust","%d / %d" % [trust,int(requirements[3])],trust_progress,Color("#c1a8f3"))
+		panel.add_child(ui._label("Для повышения достаточно выполнить норму матчей ИЛИ дней общения." if ru else "Reach either the shared-match target OR the contact-day target; age and trust are also required.",10,MUTED,false))
 	else:
-		panel.add_child(ui._label("Максимальный уровень дружбы" if ui.ui_language=="ru" else "Maximum friendship level reached",11,GREEN,true))
-	var spells: Array = history.get("team_spells",[])
-	if not spells.is_empty():
-		var total_days := 0
-		var current_day := int(ui.career.get("day",1))
-		var last_club := ""
-		for spell in spells:
-			if not spell is Dictionary:
-				continue
-			var joined := int(spell.get("joined_day",current_day))
-			var left := int(spell.get("left_day",-1))
-			total_days += maxi(0,(left if left>=0 else current_day)-joined)
-			last_club = str(spell.get("club",""))
-			if left<0:
-				last_club = str(spell.get("club",""))
-		var team_summary := "Составов: %d · вместе %d дн." % [spells.size(),total_days] if ui.ui_language=="ru" else "%d roster spells · %d days together" % [spells.size(),total_days]
-		if not last_club.is_empty():
-			team_summary += " · "+last_club
-		panel.add_child(ui._label(team_summary,11,MUTED,false))
+		_connection_chip(ui,panel,"МАКСИМАЛЬНЫЙ УРОВЕНЬ" if ru else "MAXIMUM FRIENDSHIP LEVEL",Color("#e9c27b"))
+
+	var spells: Array=history.get("team_spells",[])
+	var valid_spells: Array=[]
+	var total_team_days := 0
+	var last_club := ""
+	var active_spell := false
+	var current_day := int(ui.career.get("day",1))
+	for spell in spells:
+		if not spell is Dictionary:
+			continue
+		valid_spells.append(spell)
+		var joined := int(spell.get("joined_day",current_day))
+		var left := int(spell.get("left_day",-1))
+		total_team_days+=maxi(0,(left if left>=0 else current_day)-joined)
+		var club_name := str(spell.get("club",""))
+		if not club_name.is_empty():
+			last_club=club_name
+		if left<0:
+			active_spell=true
+	if not valid_spells.is_empty() or former_teammate:
+		var team_card := PanelContainer.new()
+		team_card.add_theme_stylebox_override("panel",_connection_style(ui,Color("#111c28"),Color("#344a58"),8,8))
+		var team_body := VBoxContainer.new()
+		team_body.add_theme_constant_override("separation",4)
+		team_card.add_child(team_body)
+		var team_header := HBoxContainer.new()
+		var team_title: Label=ui._label("КОМАНДНАЯ ИСТОРИЯ" if ru else "ROSTER HISTORY",10,MUTED,true)
+		team_title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		team_header.add_child(team_title)
+		_connection_chip(ui,team_header,"СЕЙЧАС ВМЕСТЕ" if current_teammate else ("БЫВШИЕ ТОВАРИЩИ" if ru else "FORMER TEAMMATES"),Color("#83d5b5") if current_teammate else Color("#d6b27b"))
+		team_body.add_child(team_header)
+		var team_summary := "Периодов в составе: %d · Вместе: %d дн." % [valid_spells.size(),total_team_days] if ru else "%d roster spells · %d days together" % [valid_spells.size(),total_team_days]
+		if valid_spells.is_empty():
+			team_summary="Были в одном составе; точные даты не сохранились." if ru else "Former teammates; exact dates were not retained."
+		elif not last_club.is_empty():
+			team_summary+=" · "+last_club
+		team_body.add_child(ui._label(team_summary,11,WHITE,false))
+		panel.add_child(team_card)
+
 	var events := Dialogue.friendship_timeline(state,id)
 	events.reverse()
+	var event_section := VBoxContainer.new()
+	event_section.add_theme_constant_override("separation",5)
+	var event_header := HBoxContainer.new()
+	var event_heading: Label=ui._label("ХРОНИКА ОТНОШЕНИЙ" if ru else "RELATIONSHIP TIMELINE",11,WHITE,true)
+	event_heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	event_header.add_child(event_heading)
+	event_header.add_child(ui._label("%d %s" % [events.size(),"СОБЫТИЙ" if ru else "EVENTS"],10,MUTED,true))
+	event_section.add_child(event_header)
 	var shown := 0
 	for event in events:
 		if shown>=5:
@@ -3065,41 +3166,70 @@ static func friendship_history_panel(ui,parent: Control,id: String,current_teamm
 			continue
 		var key := str(event.get("key",""))
 		var event_title := ""
+		var event_tint := Color("#8fc9ed")
 		match key:
 			"FRIEND_ADDED":
-				event_title = "Добавили друг друга в друзья" if ui.ui_language=="ru" else "Became FACEIT friends"
+				event_title="Добавили друг друга в друзья" if ru else "Became FACEIT friends"
 			"FRIENDSHIP_IMPORTED":
-				event_title = "История дружбы перенесена из старого сохранения" if ui.ui_language=="ru" else "Friendship restored from an older save"
+				event_title="История дружбы восстановлена из старого сохранения" if ru else "Friendship restored from an older save"
 			"TEAM_JOINED":
-				event_title = "Попали в один состав" if ui.ui_language=="ru" else "Joined the same roster"
+				event_title="Попали в один состав" if ru else "Joined the same roster"
+				event_tint=Color("#83d5b5")
 			"TEAM_HISTORY_IMPORTED":
-				event_title = "История состава перенесена из старого сохранения" if ui.ui_language=="ru" else "Roster history restored from an older save"
+				event_title="История состава восстановлена из старого сохранения" if ru else "Roster history restored from an older save"
+				event_tint=Color("#d6b27b")
 			"TEAM_REJOINED":
-				event_title = "Снова стали товарищами по команде" if ui.ui_language=="ru" else "Rejoined the same roster"
+				event_title="Снова стали товарищами по команде" if ru else "Rejoined the same roster"
+				event_tint=Color("#83d5b5")
 			"TEAM_LEFT":
-				event_title = "Разошлись по командам, сохранив дружбу" if ui.ui_language=="ru" else "Moved to different teams; friendship stayed"
+				event_title="Разошлись по командам, сохранив дружбу" if ru else "Moved to different teams; friendship stayed"
+				event_tint=Color("#e6a16c")
 			"FIRST_MATCH":
-				event_title = "Первый совместный матч" if ui.ui_language=="ru" else "First match together"
+				event_title="Первый совместный матч" if ru else "First match together"
 			"FIRST_POSITIVE_CONTACT":
-				event_title = "Первый хороший разговор" if ui.ui_language=="ru" else "First positive conversation"
+				event_title="Первый хороший разговор" if ru else "First positive conversation"
+				event_tint=Color("#83d5b5")
 			"CONTACTS_5","CONTACTS_10","CONTACTS_20","CONTACTS_40":
-				event_title = "Дней общения: %d" % int(event.get("count",0)) if ui.ui_language=="ru" else "%d days in contact" % int(event.get("count",0))
-			"MATCHES_5","MATCHES_10","MATCHES_25","MATCHES_50","MATCHES_100":
-				event_title = "Совместных матчей: %d" % int(event.get("count",0)) if ui.ui_language=="ru" else "%d matches together" % int(event.get("count",0))
+				event_title="Дней общения: %d" % int(event.get("count",0)) if ru else "%d days in contact" % int(event.get("count",0))
+			" MATCHES_5","MATCHES_10","MATCHES_25","MATCHES_50","MATCHES_100":
+				event_title="Совместных матчей: %d" % int(event.get("count",0)) if ru else "%d matches together" % int(event.get("count",0))
 			"FRIENDSHIP_LEVEL_2","FRIENDSHIP_LEVEL_3","FRIENDSHIP_LEVEL_4":
 				var milestone_level := int(event.get("level",int(key.get_slice("_",2))))
-				event_title = "Новый уровень дружбы: %s" % names[clampi(milestone_level,1,4)] if ui.ui_language=="ru" else "Friendship reached: %s" % names[clampi(milestone_level,1,4)]
+				event_title="Новый уровень дружбы: %s" % names[clampi(milestone_level,1,4)] if ru else "Friendship reached: %s" % names[clampi(milestone_level,1,4)]
+				event_tint=Color("#e9c27b")
 		if event_title.is_empty():
 			continue
 		var club := str(event.get("club",""))
+		var day_text := "ДЕНЬ %d" % int(event.get("day",0)) if ru else "DAY %d" % int(event.get("day",0))
+		var event_card := PanelContainer.new()
+		var event_skin := _connection_style(ui,Color("#101a25"),Color("#2a3948"),7,6)
+		event_skin.border_width_left=3
+		event_skin.border_color=event_tint
+		event_card.add_theme_stylebox_override("panel",event_skin)
+		var event_row := HBoxContainer.new()
+		event_row.add_theme_constant_override("separation",8)
+		event_card.add_child(event_row)
+		var day_badge := PanelContainer.new()
+		day_badge.add_theme_stylebox_override("panel",_connection_style(ui,event_tint.darkened(0.82),event_tint.darkened(0.4),6,5))
+		day_badge.add_child(ui._label(day_text,9,event_tint,true))
+		event_row.add_child(day_badge)
+		var event_copy := VBoxContainer.new()
+		event_copy.add_theme_constant_override("separation",1)
+		event_copy.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		event_row.add_child(event_copy)
+		var event_label: Label=ui._label(event_title,11,WHITE,true)
+		event_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		event_copy.add_child(event_label)
 		if not club.is_empty() and key in ["TEAM_JOINED","TEAM_REJOINED","TEAM_LEFT"]:
-			event_title += " · "+club
-		var day_text := "День %d" % int(event.get("day",0)) if ui.ui_language=="ru" else "Day %d" % int(event.get("day",0))
-		panel.add_child(ui._label(day_text+"  ·  "+event_title,11,MUTED,false))
-		shown += 1
+			event_copy.add_child(ui._label(club,10,MUTED,false))
+		event_section.add_child(event_card)
+		shown+=1
 	if shown==0:
-		panel.add_child(ui._label("История будет пополняться после матчей и общения." if ui.ui_language=="ru" else "History will grow as you play and stay in touch.",11,MUTED,false))
-
+		event_section.add_child(ui._label("История будет пополняться после матчей и общения." if ru else "History will grow as you play and stay in touch.",11,MUTED,false))
+	elif events.size()>shown:
+		event_section.add_child(ui._label("Ещё %d более ранних событий" % (events.size()-shown) if ru else "%d earlier events not shown" % (events.size()-shown),10,MUTED,false))
+	panel.add_child(_link_divider())
+	panel.add_child(event_section)
 
 static func friendship_controls(ui, parent: Control, id: String) -> void:
 	if Rules.is_blocked(ui.career,id):
