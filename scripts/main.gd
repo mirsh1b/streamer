@@ -596,7 +596,7 @@ func _build_shell() -> void:
 
 	page_container = VBoxContainer.new()
 	page_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	page_container.add_theme_constant_override("separation", 10)
+	page_container.add_theme_constant_override("separation", 6)
 	content_margin.add_child(page_container)
 	page_scroll.resized.connect(_cyber_resize)
 
@@ -681,6 +681,14 @@ func _show_page(page_id: String) -> void:
 	for child in page_container.get_children():
 		page_container.remove_child(child)
 		child.queue_free()
+	# Keep page chrome compact on every workspace; preserve native font sizes.
+	# Long data is paginated by its own controls, never clipped here.
+	var compact_margin:=page_container.get_parent() as MarginContainer
+	var short_screen:=get_viewport_rect().size.y<820.0
+	compact_margin.add_theme_constant_override("margin_top",4 if short_screen or room_open else 8)
+	compact_margin.add_theme_constant_override("margin_bottom",4 if short_screen or room_open else 6)
+	page_container.add_theme_constant_override("separation",5 if short_screen or room_open else 7)
+	fixed_page_bar.add_theme_constant_override("separation",3 if short_screen or room_open else 5)
 	# Fill the available height only for the records workspace. Reset when
 	# leaving it so other pages keep their established scrolling layout.
 	var fill_records := page_id=="CYBERSHOKE" and dm_tab=="RECORDS"
@@ -1015,7 +1023,7 @@ func _section_content(id: String) -> VBoxContainer:
 	var section := VBoxContainer.new()
 	section.name = "PageContent_"+id
 	section.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	section.add_theme_constant_override("separation",6)
+	section.add_theme_constant_override("separation",4 if get_viewport_rect().size.y<820.0 or section_key=="MATCH" else 6)
 	page_container.add_child(section)
 	page_sections[id]=section
 	return section
@@ -2496,8 +2504,9 @@ func _room_option(parent: Control, heading: String, choices: Array, current: int
 
 func _build_match_controls(parent: Control) -> void:
 	var box := _match_panel(parent)
-	(box.get_parent() as MarginContainer).add_theme_constant_override("margin_top",4)
-	(box.get_parent() as MarginContainer).add_theme_constant_override("margin_bottom",4)
+	(box.get_parent() as MarginContainer).add_theme_constant_override("margin_top",2)
+	(box.get_parent() as MarginContainer).add_theme_constant_override("margin_bottom",2)
+	box.add_theme_constant_override("separation",3)
 	var controls := HFlowContainer.new()
 	controls.add_theme_constant_override("h_separation",6)
 	controls.add_theme_constant_override("v_separation",3)

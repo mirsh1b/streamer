@@ -432,6 +432,12 @@ static func room_overview(ui, lobby: Dictionary, live: bool, parent: Control = n
 	root.name="FaceitRoomOverview"
 	var wide: bool=ui.get_viewport_rect().size.x>=1000
 	var cols := Matchroom.layout(root,wide)
+	var frame:=cols[0].get_parent() as BoxContainer
+	frame.add_theme_constant_override("separation",8)
+	for index in [0,2]:
+		cols[index].add_theme_constant_override("separation",3)
+		cols[index].size_flags_stretch_ratio=1.7
+	cols[1].size_flags_stretch_ratio=0.85
 	cols[0].name="FaceitTeam0"
 	cols[2].name="FaceitTeam1"
 	for side in range(2):
@@ -449,7 +455,7 @@ static func room_overview(ui, lobby: Dictionary, live: bool, parent: Control = n
 			player["captain"]=p==roster[0]
 			player["name_tint"]=NPCParties.tint(lobby,str(p["id"]),WHITE)
 			player["name"]=NPCParties.label(lobby,str(p["id"]))+str(p["name"])
-			Matchroom.player(ui,cols[side*2],player,p.get("stats",{}),false,Callable(ui,"_open_profile").bind(str(p["id"])),func(box,payload): _room_extras(ui,box,payload),side)
+			Matchroom.compact_player(ui,cols[side*2],player,p.get("stats",{}),Callable(ui,"_open_profile").bind(str(p["id"])),func(box,payload): _room_extras(ui,box,payload),side)
 	var middle: VBoxContainer=cols[1]
 	Matchroom.map_panel(ui,middle,str(lobby.get("map","MIRAGE")),lobby.get("map_votes",{}))
 	Matchroom.label(middle,"EU CENTRAL  ·  ELO %+d / %+d"%[int(lobby.get("gain",0)),int(lobby.get("loss",0))],12,Matchroom.MUTED)
@@ -460,12 +466,14 @@ static func room_overview(ui, lobby: Dictionary, live: bool, parent: Control = n
 	elif not ui.role_selecting:
 		Matchroom.action(middle,words(ui,"LIVE SCOREBOARD","ТАБЛИЦА МАТЧА"),Callable(ui,"_select_page_section").bind("BOARD"),true)
 		Matchroom.label(middle,words(ui,"The match will result automatically.","Матч завершится автоматически."),12,Matchroom.MUTED)
-	var contacts := Matchroom.column(middle)
-	contacts.hide()
-	ui._add_match_friend_notice(contacts)
-	var toggle := Matchroom.action(middle,words(ui,"PLAYER ACTIONS","ДЕЙСТВИЯ С ИГРОКАМИ"),func(): contacts.visible=not contacts.visible)
+	# Player actions remain available through pages inside their own panel.
+	var contacts_frame:=Matchroom.column(middle)
+	contacts_frame.hide()
+	ui._add_match_friend_notice(contacts_frame)
+	var contacts:=UISizes.bounded_list(contacts_frame,136,"MatchroomContacts")
+	var toggle := Matchroom.action(middle,words(ui,"PLAYER ACTIONS","ДЕЙСТВИЯ С ИГРОКАМИ"),func(): contacts_frame.visible=not contacts_frame.visible)
 	toggle.name="MatchroomPlayerActions"
-	middle.move_child(toggle,contacts.get_index())
+	middle.move_child(toggle,contacts_frame.get_index())
 	for p in lobby.get("ours",[])+lobby.get("theirs",[]):
 		if str(p.get("id",""))=="you": continue
 		contacts.add_child(ui._nickname_button(str(p.get("id","")),str(p.get("name","")),12,Color("#e8edf4")))

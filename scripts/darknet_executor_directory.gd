@@ -331,7 +331,7 @@ static func history_rows(c: Dictionary,r: Dictionary) -> Array[Dictionary]:
 			covered[signature]=maxi(0,int(covered.get(signature,0))-1)
 			continue
 		var detail: Dictionary=review.get("detail",{}) if review.get("detail",{}) is Dictionary else {}
-		var merged:=review.duplicate()
+		var merged: Dictionary=review.duplicate()
 		merged.merge(detail,true)
 		var row:=_project(merged,int(review.get("paid",0)),str(detail.get("role","")))
 		row["closed"]=int(review.get("day",0))

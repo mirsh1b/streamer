@@ -1107,7 +1107,7 @@ static func _pro_scoreboard(ui,dialog: Window,parent: Control,m: Dictionary,boar
 			var player := CupBoard.horizontal(tile,6)
 			if width>=600:
 				player.add_child(Art.view(Art.account_avatar(ui.career,id),Vector2(34,34)))
-			var nick := ui._button(str(p[1]),_open_news_profile.bind(ui,id,dialog),false)
+			var nick: Button = ui._button(str(p[1]),_open_news_profile.bind(ui,id,dialog),false)
 			nick.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			nick.clip_text=true
 			nick.disabled=not _has_public_profile(ui,id)

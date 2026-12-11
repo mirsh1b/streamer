@@ -97,6 +97,21 @@ func _run() -> void:
 		for section in ["QUEUE","STATS","MATCHES","FRIENDS"]:
 			await press("PageSection_"+section)
 			await measure("faceit-"+section.to_lower(),section=="QUEUE")
+		# Build the actual room overview with ten existing identities; no
+		# matches, clock advancement or generated results are needed.
+		var sample: Array=c.get("faceit_players",[])
+		assert(sample.size()>=10)
+		var room_parent:=VBoxContainer.new()
+		room_parent.custom_minimum_size.x=0
+		var page_box:=game.get("page_container") as VBoxContainer
+		for child in page_box.get_children():
+			if child is Control: child.hide()
+		page_box.add_child(room_parent)
+		var portal=load("res://scripts/faceit_portal.gd")
+		portal.room_overview(game,{"ours":sample.slice(0,5),"theirs":sample.slice(5,10),"map":"MIRAGE"},true,room_parent)
+		await measure("faceit-room-five-v-five",true)
+		assert(room_parent.find_children("MatchroomCompactPlayer","PanelContainer",true,false).size()==10)
+		room_parent.queue_free()
 		await visit("AIM")
 		await press("AimTabDUELS")
 		var duel_tabs := game.find_child("AimDuelViewViews",true,false) as TabContainer
@@ -127,6 +142,10 @@ func _run() -> void:
 			await press("AimLadderNext")
 			await measure("aim-ladder-next")
 		await press("AimBrowserClose")
+		await visit("CYBERSHOKE")
+		for tab in ["SERVERS","RECORDS","PERSONAL","ANALYTICS","SUBSCRIPTIONS","PROFILES","SEASON","COACH"]:
+			game.call("_dm_tab",tab)
+			await measure("cybershoke-"+tab.to_lower(),tab=="RECORDS")
 		for page in ["LADDER","STATS","FACEIT_SEASON","PRO_STATS","OVERVIEW","TRAINING","CAREER","SOCIAL","PROFILE","INBOX","CALENDAR","LIVE","TOURNAMENTS","CLUBS","MARKET","SCENE","AWARDS","ROSTER","MENU"]:
 			await visit(page)
 			if page=="OVERVIEW":
@@ -142,6 +161,10 @@ func _run() -> void:
 				await settle()
 			else:
 				await measure(page.to_lower(),page in ["STATS","PRO_STATS","CAREER"])
+			if page=="MARKET":
+				for section in ["FINANCE","ROSTER","NEWS","AGENTS"]:
+					await press("PageSection_"+section)
+					await measure("market-"+section.to_lower(),true)
 			if page=="STATS":
 				for section in ["ELO_TREND","DETAILS","RECORDS","MAPS","ARCHIVE","LAST"]:
 					await press("PageSection_"+section)
