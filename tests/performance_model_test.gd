@@ -5,6 +5,24 @@ const S = preload("res://scripts/match_simulator.gd")
 const D = preload("res://scripts/game_data.gd")
 
 func _initialize() -> void:
+	# v6 changes only the independent map shock, not the actual readiness
+	# inputs or the random draw order. Older frozen lobbies retain exact v5.
+	assert(S.ROUND_BALANCE_VERSION==P.LOW_VARIANCE_VERSION)
+	for consistency in [0.0,50.0,100.0]:
+		for style in P.STYLES:
+			var legacy := RandomNumberGenerator.new()
+			var frozen := RandomNumberGenerator.new()
+			var current := RandomNumberGenerator.new()
+			legacy.seed=451
+			frozen.seed=451
+			current.seed=451
+			for i in range(64):
+				var expected := clampf(P.match_variation(legacy,consistency)*P.style_variation(style),-42.0,42.0)
+				assert(P.map_variation(frozen,consistency,style,5)==expected)
+				var noise := P.map_variation(current,consistency,style,P.LOW_VARIANCE_VERSION)
+				assert(absf(noise)<=P.LOW_VARIANCE_LIMIT)
+				assert(absf(P.match_contact_multiplier(noise)-1.0)<=0.034)
+				assert(legacy.state==frozen.state and frozen.state==current.state)
 	var a := {"aim":50.0,"reaction":50.0,"crosshair":50.0,"movement":50.0,"spray":50.0}
 	var b := a.duplicate()
 	b["reaction"] = 90.0

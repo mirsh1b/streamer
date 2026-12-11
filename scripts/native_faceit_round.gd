@@ -133,7 +133,7 @@ static func _valid(trace: PackedFloat64Array) -> bool:
 	return true
 
 func run(sim,ct:int,tactic:String,enemy:String,emergency:bool,captain:Array,site:String) -> PackedFloat64Array:
-	if not sim.match_constants_enabled or not sim.round_terms_enabled or not sim.power_cache_enabled or sim.round_balance_model not in [1,2,3,4,5] or Ranked.VERSION!=3 or RoundV4.VERSION!=4: return PackedFloat64Array()
+	if not sim.match_constants_enabled or not sim.round_terms_enabled or not sim.power_cache_enabled or sim.round_balance_model not in [1,2,3,4,5,Perf.LOW_VARIANCE_VERSION] or Ranked.VERSION!=3 or RoundV4.VERSION!=4: return PackedFloat64Array()
 	var data := _input(sim,ct,tactic,enemy,emergency,captain,site)
 	var saved_rng: int = sim.rng.state
 	var trace = ClassDB.class_call_static(&"NRNativeRoundV1",&"combat_checked" if _checked_combat else &"combat",data,sim.rng)

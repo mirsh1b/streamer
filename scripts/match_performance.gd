@@ -68,14 +68,26 @@ static func aggregate_headshots(profile: Dictionary, kills: int, rng: RandomNumb
 static func duel_chance(first: float, second: float, numbers: float) -> float:
 	return clampf(1.0/(1.0+exp(-clampf((first-second)/30.0+numbers*0.10,-8.0,8.0))),0.04,0.96)
 
-# A seeded, zero-centered map-day shock for every player. Most maps vary a
-# little; rare tails allow a genuine carry or off-day. Consistency dampens
-# the spread but never removes it, even for the world's best players.
+# Legacy map-day shock. Keep this exact calculation for frozen models 1..5.
+# In-progress LIVE rooms replay from their saved seed and model version.
 static func match_variation(rng: RandomNumberGenerator, consistency: float) -> float:
 	var roll := rng.randfn(0.0,1.0)
 	var tail := signf(roll)*pow(maxf(0.0,absf(roll)-1.0),1.6)*12.0
 	var stability := lerpf(1.25,0.85,clampf(consistency/100.0,0.0,1.0))
 	return clampf((roll*8.0+tail)*stability,-36.0,36.0)
+
+const LOW_VARIANCE_VERSION := 6
+const LOW_VARIANCE_LIMIT := 3.0
+
+# New maps have only a small, zero-centered execution fluctuation. Actual
+# readiness (sleep, form, fatigue, motivation, practice and tilt) is already
+# modeled elsewhere. No heavy-tailed per-map skill lottery, and no identity
+# or controller-dependent coefficients. Retain one randfn draw per player.
+static func map_variation(rng: RandomNumberGenerator, consistency: float, style: String, model: int) -> float:
+	if model<LOW_VARIANCE_VERSION:
+		return clampf(match_variation(rng,consistency)*style_variation(style),-42.0,42.0)
+	var stability := lerpf(1.25,0.85,clampf(consistency/100.0,0.0,1.0))
+	return clampf(rng.randfn(0.0,1.0)*stability*style_variation(style),-LOW_VARIANCE_LIMIT,LOW_VARIANCE_LIMIT)
 
 # Hot/cold players also take more/fewer fights, while their assigned role
 # retains its own contact weight. Never invent kills outside the round ledger.

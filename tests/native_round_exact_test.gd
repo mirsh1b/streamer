@@ -15,7 +15,7 @@ func _initialize() -> void:
 			fixture.append({"id":"npc_%04d"%i,"name":"Probe%d"%i,"elo":1000+i*150,"skill":rng.randf_range(25,92),"grief_protected":false})
 		var job := Batch.job(fixture.slice(0,5),fixture.slice(5,10),["MIRAGE","NUKE","INFERNO","ANCIENT","ANUBIS"][trial%5],777+trial)
 		var lobby: Dictionary=job["lobby"]
-		lobby["round_balance_model"]=1+trial%4
+		lobby["round_balance_model"]=1+trial%EngineModel.ROUND_BALANCE_VERSION
 		lobby["rating_model_version"]=1+floori(float(trial)/12.0)%2
 		lobby["overtime_rules_version"]=1+trial/4%3
 		lobby["ranked_grief_v1"]=true

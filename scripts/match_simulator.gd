@@ -58,7 +58,8 @@ const WEAPON_KEYS := {"PISTOL":0,"SMG":1,"RIFLE":2,"AWP":3}
 var _power_prefixes: Array[Dictionary] = []
 var _leader_bonuses: Array[float] = []
 var _ct_familiarity: Array[float] = []
-const ROUND_BALANCE_VERSION := RoleSystem.CONTROLLER_POLICY_VERSION
+# Role/controller policy stays at v5. v6 changes only map-day randomness.
+const ROUND_BALANCE_VERSION := MatchPerformanceModel.LOW_VARIANCE_VERSION
 var round_balance_model := ROUND_BALANCE_VERSION
 var rating_model_version := RatingV2.CURRENT
 var overtime_rules_version := ScoreRules.CURRENT
@@ -206,7 +207,7 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 			condition_power-=lerpf(0.05,0.12,tilt)*skill
 		var preferred_style_role := str(profile.get("preferred_role",preferred if human else role))
 		var style := RankedModel.style(development,preferred_style_role) if round_balance_model>=RankedModel.VERSION else MatchPerformanceModel.playing_style(development,preferred_style_role)
-		var match_variation := clampf(MatchPerformanceModel.match_variation(rng,float(development["consistency"]))*MatchPerformanceModel.style_variation(style),-42.0,42.0)
+		var match_variation := MatchPerformanceModel.map_variation(rng,float(development["consistency"]),style,round_balance_model)
 		var row := {"dm_warmup":participant_warmup,"playing_style":style,"match_variation":match_variation,"potential_smurf": bool(profile.get("potential_smurf", false)), "potential_account_buyer": bool(profile.get("potential_account_buyer", false)), "form": float(condition["form"]), "fatigue": float(condition["fatigue"]), "confidence": float(condition["confidence"]), "effective_ovr": Form.effective_ovr(skill,condition), "role_skill": mastery, "ovr": skill, "ct_position": profile.get("ct_position",""), "id": profile.get("id", "you" if i == 0 else "local_%d" % i), "name": profile.get("name", names[i]), "team": team_index, "role": role, "rounds": 0, "rating": 0.0}
 		row["tilt_strength"]=tilt
 		row["opening_win"]=0
