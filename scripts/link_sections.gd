@@ -930,6 +930,7 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	else:
 		label(face,loc(ui,"FACEIT не привязан","FACEIT not linked"),14,MUTED)
 	_mode_connections(ui,other_modes,id,p)
+	_comparison_card(ui,parent,id,p)
 	_activity_feed(ui,parent,id,p)
 	if LinkConnections.npc_visible(ui.career,p,"you") and Accounts.signed_in(ui.career): _guide_personal(ui,parent,id)
 	var bio_data: Dictionary=load("res://scripts/player_bio.gd").describe(p,str(ui.ui_language))
@@ -947,6 +948,122 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 # All summaries are read-only views of already recorded mode-specific data.
 # Public activity is a bounded projection, not a second persistent event log.
 # Dates are real game days; events on the same day have no invented time.
+# Public comparison uses one explicit current account per side; independent
+# modes remain keyed by person ID. No combined score or hidden skill data.
+static func _comparison_ratio(n: int,d: int,scale: float=1.0) -> Variant:
+	return float(n)*scale/float(d) if d>0 else null
+
+static func _comparison_faceit(ui,p: Dictionary,allowed: bool) -> Dictionary:
+	if not allowed: return {}
+	var recent := preload("res://scripts/faceit_recent_stats.gd").stats(p)
+	var count := int(recent.get("count",0))
+	var elo: Variant=p.get("elo")
+	return {"elo":elo if elo is int or elo is float else null,"count":count,"kd":recent["kd"] if bool(recent["kd_available"]) else null,"wr":recent["winrate"] if count>0 else null,"adr":recent["adr"] if float(recent["adr"])>=0 else null}
+
+static func _comparison_dm(c: Dictionary,id: String) -> Dictionary:
+	var report := preload("res://scripts/mode_daily_stats.gd").report(c.get("cybershoke",{}),id,int(c.get("day",1)),30)
+	var minutes := 0
+	var kills := 0
+	var deaths := 0
+	var hs := 0
+	for entry in report["days"].values():
+		for row in entry.get("weapons",{}).values():
+			if not row is Array or row.size()<4: continue
+			minutes+=int(row[0])
+			kills+=int(row[1])
+			deaths+=int(row[2])
+			hs+=int(row[3])
+	if minutes<=0: return {}
+	return {"minutes":minutes,"kills":kills,"kd":_comparison_ratio(kills,deaths),"hs":_comparison_ratio(hs,kills,100.0),"kpm":_comparison_ratio(kills,minutes)}
+
+static func _comparison_aim(c: Dictionary,p: Dictionary,id: String) -> Dictionary:
+	var s: Dictionary=c.get("aim_hub",{})
+	var r: Dictionary=s if id=="you" else s.get("npc_stats",{}).get(id,{})
+	var played := int(r.get("played",0))
+	var rating := int(preload("res://scripts/aim_hub.gd").rating(c,p))
+	return {"elo":rating if rating>0 else null,"peak":r.get("peak") if played>0 else null,"played":played,"wr":_comparison_ratio(int(r.get("wins",0)),played,100.0),"titles":int(r.get("titles" if id=="you" else "cup_titles",0))}
+
+static func _comparison_pro(c: Dictionary,id: String) -> Dictionary:
+	var report := preload("res://scripts/identity_pro_dossier.gd").build(c,id)
+	if report.is_empty(): return {}
+	var maps := int(report.get("maps",0))
+	return {"maps":maps,"wr":_comparison_ratio(int(report.get("wins",0)),maps,100.0),"rating":report.get("rating") if maps>0 else null,"titles":report.get("honors",{}).get("titles"),"mvps":report.get("honors",{}).get("mvps")}
+
+static func _comparison_value(value: Variant,format: String) -> String:
+	if value==null or not (value is int or value is float) or not is_finite(float(value)): return "—"
+	return format%value
+
+static func _comparison_section(ui,parent: Control,title: String,period: String,accent: Color,bg: Color,ours: Dictionary,theirs: Dictionary,metrics: Array) -> void:
+	var card := _identity_card(parent,accent)
+	var skin := style(bg,accent.darkened(0.65))
+	skin.border_width_top=2
+	card.get_parent().add_theme_stylebox_override("panel",skin)
+	label(card,title,19,accent)
+	label(card,period,12,MUTED)
+	var head := HBoxContainer.new()
+	card.add_child(head)
+	for caption in [loc(ui,"ПОКАЗАТЕЛЬ","METRIC"),loc(ui,"ВЫ","YOU"),"NPC"]:
+		var item := label(head,caption,12,MUTED)
+		item.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		if caption!=loc(ui,"ПОКАЗАТЕЛЬ","METRIC"): item.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	for metric in metrics:
+		var row := panel(card,bg.lightened(0.035))
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation",6)
+		row.add_child(line)
+		var caption := label(line,str(metric[0]),13,MUTED)
+		caption.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		var left: Variant=ours.get(metric[1])
+		var right: Variant=theirs.get(metric[1])
+		var comparable := (left is int or left is float) and (right is int or right is float)
+		for index in range(2):
+			var value: Variant=left if index==0 else right
+			var other: Variant=right if index==0 else left
+			var tint := accent if comparable and float(value)>float(other) else INK
+			var item := label(line,_comparison_value(value,str(metric[2])),18,tint if value!=null else MUTED)
+			item.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			item.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+
+static func _comparison_card(ui,parent: Control,id: String,p: Dictionary) -> void:
+	if id=="you" or id.is_empty() or id.begins_with("npc_alt_") or bool(p.get("is_alias",false)): return
+	var card := _identity_card(parent,PURPLE)
+	label(card,loc(ui,"Сравнение игроков","Player comparison"),22,INK)
+	label(card,loc(ui,"Сравни свои показатели с этим игроком. Только публичные данные; площадки оцениваются отдельно.","Compare your stats with this player. Public data only; platforms remain separate."),13,MUTED)
+	var toggle := button(ui,card,loc(ui,"Сравнить с собой","Compare with me"),func(): pass,PURPLE)
+	toggle.name="LinkCompareToggle"
+	var detail := VBoxContainer.new()
+	detail.add_theme_constant_override("separation",8)
+	card.add_child(detail)
+	detail.hide()
+	toggle.pressed.connect(func():
+		if detail.visible:
+			detail.hide()
+			toggle.text=loc(ui,"Сравнить с собой","Compare with me")
+			return
+		for child in detail.get_children():
+			detail.remove_child(child)
+			child.queue_free()
+		var c: Dictionary=ui.career
+		var own := World.profile(c,"you")
+		var slot := Accounts.active_id(c)
+		var account: Variant=c.get("faceit_accounts",{}).get("own",{}).get(slot)
+		var own_public := account is Dictionary and LinkConnections.own_public(account) and LinkConnections.own_connected(c,slot)
+		var npc_public := LinkConnections.public_npc(c,p)
+		var face_note := loc(ui,"Текущий аккаунт · последние 20 матчей","Current account · last 20 matches")
+		if not own_public or not npc_public:
+			face_note+=" · "+loc(ui,"Скрытые аккаунты: —","Hidden accounts: —")
+		_comparison_section(ui,detail,"FACEIT",face_note,Color("#ff864b"),Color("#211916"),_comparison_faceit(ui,own,own_public),_comparison_faceit(ui,p,npc_public),[
+			["ELO","elo","%d"],[loc(ui,"Матчи в выборке","Sample matches"),"count","%d"],["K/D","kd","%.2f"],["WR","wr","%.1f%%"],["ADR","adr","%.0f"]])
+		_comparison_section(ui,detail,"CYBERSHOKE",loc(ui,"Последние 30 игровых дней · записанные тренировки","Last 30 game days · recorded training"),CYAN,Color("#102326"),_comparison_dm(c,"you"),_comparison_dm(c,id),[
+			[loc(ui,"Минуты","Minutes"),"minutes","%d"],[loc(ui,"Убийства","Kills"),"kills","%d"],["K/D","kd","%.2f"],["HS%","hs","%.1f%%"],["K/MIN","kpm","%.2f"]])
+		_comparison_section(ui,detail,"AIM HUB",loc(ui,"Карьерная статистика дуэлей","Career duel statistics"),PURPLE,Color("#20182d"),_comparison_aim(c,own,"you"),_comparison_aim(c,p,id),[
+			["ELO","elo","%d"],[loc(ui,"Макс. ELO","Peak ELO"),"peak","%d"],[loc(ui,"Дуэли","Duels"),"played","%d"],["WR","wr","%.1f%%"],[loc(ui,"Кубки","Cups"),"titles","%d"]])
+		_comparison_section(ui,detail,"HLTV / PRO",loc(ui,"Сохранённые официальные карты · награды","Retained official maps · honors"),Color("#79b5e8"),Color("#162332"),_comparison_pro(c,"you"),_comparison_pro(c,id),[
+			[loc(ui,"Карты","Maps"),"maps","%d"],["WR","wr","%.1f%%"],["RATING","rating","%.2f"],[loc(ui,"Титулы","Titles"),"titles","%d"],["MVP","mvps","%d"]])
+		label(detail,loc(ui,"— означает отсутствие доступных данных. Цвет выделяет большее значение, а не общего победителя.","— means unavailable data. Color highlights a larger value, not an overall winner."),12,MUTED)
+		detail.show()
+		toggle.text=loc(ui,"Свернуть сравнение","Collapse comparison"))
+
 static func _activity_feed(ui,parent: Control,id: String,p: Dictionary) -> void:
 	var c: Dictionary=ui.career
 	var today := int(c.get("day",1))
