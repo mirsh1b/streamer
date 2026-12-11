@@ -131,9 +131,14 @@ static func refresh(c: Dictionary,entries: Dictionary,day: int,minute: int,tick:
 	# Small, rank-neutral supply cap: no reserved elite slots and no fake
 	# low-Elo accounts. Each advert needs one full queue tick for replies.
 	var capacity:=mini(MAX_GROUPS,floori(float(by_id.size())/8.0))
+	if s["groups"].size()>=capacity: return
 	var used:=locked(c)
 	var ids:=by_id.keys()
-	ids.sort_custom(func(a,b): return _roll("%s/%d/lfg-order"%[a,tick])<_roll("%s/%d/lfg-order"%[b,tick]))
+	# Same initial order and comparator (including equal-hash ties).
+	# Calculate each deterministic roll once, not twice per comparison.
+	var order_rolls: Dictionary={}
+	for id in ids: order_rolls[id]=_roll("%s/%d/lfg-order"%[id,tick])
+	ids.sort_custom(func(a,b): return order_rolls[a]<order_rolls[b])
 	for raw in ids:
 		if s["groups"].size()>=capacity: break
 		var id:=str(raw)
