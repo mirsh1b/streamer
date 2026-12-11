@@ -88,15 +88,15 @@ func _run() -> void:
 	await visit("OVERVIEW")
 	# Exercise the persistent morning controls through the actual career UI.
 	var morning_one := game.find_child("GlobalMorningSpeed1",true,false) as Button
-	var morning_two := game.find_child("GlobalMorningSpeed2",true,false) as Button
+	var morning_max := game.find_child("GlobalMorningSpeedMax",true,false) as Button
 	var morning_three := game.find_child("GlobalMorningSpeed3",true,false) as Button
 	var morning := game.find_child("GlobalNextMorning",true,false) as Button
 	var normal_four := game.find_child("GlobalTimeSpeed4",true,false) as Button
-	assert(is_instance_valid(morning_one) and is_instance_valid(morning_two) and is_instance_valid(morning_three) and is_instance_valid(morning) and is_instance_valid(normal_four))
+	assert(is_instance_valid(morning_one) and is_instance_valid(morning_max) and is_instance_valid(morning_three) and is_instance_valid(morning) and is_instance_valid(normal_four))
 	assert(morning_one.button_pressed and not morning_one.disabled)
 	normal_four.pressed.emit()
-	morning_two.pressed.emit()
-	assert(morning_two.button_pressed and not morning_one.button_pressed)
+	morning_max.pressed.emit()
+	assert(morning_max.button_pressed and not morning_one.button_pressed and float(game.get("morning_speed"))==0.0)
 	assert(float(game.get("clock_speed"))==4.0)
 	morning_one.pressed.emit()
 	assert(morning_one.button_pressed)
