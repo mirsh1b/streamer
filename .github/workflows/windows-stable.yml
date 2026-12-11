@@ -79,14 +79,17 @@ jobs:
           ranked="$RUNNER_TEMP/nr-ranked-candidates"
           printf '%s\n' "$candidates" > "$RUNNER_TEMP/nr-raw-candidates"
           python3 tools/test_rank_release_candidates.py
+          python3 tools/test_windows_release_gate.py
           python3 tools/rank_release_candidates.py "$RUNNER_TEMP/nr-raw-candidates" > "$ranked"
           mkdir -p "$RUNNER_TEMP/nr-publish"
           while IFS=$'\t' read -r run sha; do
             [[ "$run" =~ ^[0-9]+$ && "$sha" =~ ^[0-9a-f]{40}$ ]] || continue
             git merge-base --is-ancestor "$sha" origin/main || continue
-            # Explicitly verify the two jobs, rather than trusting a skipped job.
-            jobs=$(gh api "repos/$GH_REPO/actions/runs/$run/jobs?per_page=100" --jq '[.jobs[] | select(.conclusion=="success") | .name] | join(",")')
-            [[ ",$jobs," == *,export,* && ",$jobs," == *,windows-smoke,* ]] || continue
+            # Accept a legacy/full second Windows job, or an explicitly
+            # successful isolated Windows startup step in the fast export.
+            # A skipped smoke or a mere exported EXE is never sufficient.
+            jobs=$(gh api "repos/$GH_REPO/actions/runs/$run/jobs?per_page=100")
+            if ! python3 tools/windows_release_gate.py <<< "$jobs"; then continue; fi
             if [[ -n "$published" ]] && { [[ "$sha" == "$published" ]] || git merge-base --is-ancestor "$sha" "$published"; }; then
               echo "already_current=true" >> "$GITHUB_OUTPUT"
               echo "Newest eligible tested build is already published; no artifact download."

@@ -232,6 +232,8 @@ jobs:
           New-Item -ItemType Directory -Force $parent | Out-Null
           $ready = $false
           if ((Test-Path (Join-Path $bin 'python.exe') -PathType Leaf) -and (Test-Path (Join-Path $bin 'g++.exe') -PathType Leaf)) {
+            # gcc's child compiler/linker also needs the cached UCRT64 DLLs.
+            $env:PATH = "$bin;$env:PATH"
             try {
               & (Join-Path $bin 'python.exe') -c "import hashlib, PIL; assert hasattr(hashlib, 'file_digest')"
               if ($LASTEXITCODE -eq 0) {
@@ -486,6 +488,44 @@ jobs:
           (dest/"manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
           '@ | python -
           if ($LASTEXITCODE -ne 0) { throw 'EXE or build manifest validation failed' }
+      - name: Start exact exported EXE on isolated Windows
+        working-directory: ${{ runner.temp }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $session = "game-inline-smoke-$($env:GITHUB_RUN_ID)-$($env:GITHUB_RUN_ATTEMPT)"
+          # A fresh distribution folder contains only the two exact files.
+          # The installed compiler and engine must not supply runtime DLLs.
+          $source = Join-Path $env:RUNNER_TEMP 'nr-patch'
+          $dist = Join-Path $env:RUNNER_TEMP "$session-dist"
+          $logs = Join-Path $env:RUNNER_TEMP 'nr-logs'
+          New-Item -ItemType Directory $dist | Out-Null
+          Copy-Item -LiteralPath (Join-Path $source 'NextRound.exe') -Destination $dist
+          Copy-Item -LiteralPath (Join-Path $source 'manifest.json') -Destination $dist
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\Wbem"
+          $env:TEMP = Join-Path $env:RUNNER_TEMP "$session-temp"
+          $env:TMP = $env:TEMP
+          New-Item -ItemType Directory $env:TEMP | Out-Null
+          $env:APPDATA = Join-Path $env:RUNNER_TEMP "$session-roaming"
+          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP "$session-local"
+          New-Item -ItemType Directory -Force $env:APPDATA, $env:LOCALAPPDATA | Out-Null
+          $exe = Join-Path $dist "NextRound.exe"
+          $manifest = Get-Content (Join-Path $dist "manifest.json") -Raw | ConvertFrom-Json
+          if ($manifest.commit -ne $env:GITHUB_SHA) { throw "Commit mismatch" }
+          if ([string]$manifest.build_run_id -ne $env:GITHUB_RUN_ID) { throw "Build run mismatch" }
+          if ((Get-Item -LiteralPath $exe).Length -ne $manifest.files.'NextRound.exe'.size) { throw "Size mismatch" }
+          if ((Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant() -ne $manifest.files.'NextRound.exe'.sha256) { throw "Hash mismatch" }
+          $log = Join-Path $logs "game-windows.log"
+          $env:NR_GAME_STARTUP_REPORT = Join-Path $logs "game-windows-health.log"
+          Remove-Item -LiteralPath $log, $env:NR_GAME_STARTUP_REPORT -Force -ErrorAction SilentlyContinue
+          $p = Start-Process -FilePath $exe -ArgumentList @("--headless","--max-fps","60","--quit-after","300","--log-file",('"' + $log + '"')) -WorkingDirectory $dist -PassThru
+          if (!$p.WaitForExit(600000)) { $p.Kill(); throw "Game startup timed out" }
+          if ($p.ExitCode -ne 0) { throw "Game exit $($p.ExitCode)" }
+          if (!(Test-Path $log)) { throw "No runtime log" }
+          Get-Content $log
+          if (Select-String -Path $log -Pattern 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script') { throw "Packed game script error" }
+          if (!(Select-String -Path $log -Pattern 'MENU READY:')) { throw "Main menu did not initialize" }
+          if (!(Select-String -Path $log -Pattern 'NATIVE CORE READY: verified core and round libraries')) { throw "Packed Windows executable did not activate its native payload" }
+          if (!(Test-Path $env:NR_GAME_STARTUP_REPORT) -or !(Select-String -Path $env:NR_GAME_STARTUP_REPORT -Pattern '^Stage: Menu ready$' -Quiet) -or !(Select-String -Path $env:NR_GAME_STARTUP_REPORT -Pattern "^PID: $($p.Id)$" -Quiet)) { throw "Per-process menu readiness handshake failed" }
       - name: Upload exact embedded native payload for Windows parity tests
         if: (github.event_name == 'workflow_dispatch' && inputs.full_validation) || (github.event_name == 'schedule' && github.event.schedule == '17 3 * * *')
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -639,6 +679,9 @@ jobs:
 
   # Both Windows checks consume artifacts from export and can run independently.
   windows-smoke:
+    # Fast candidates already ran the exact same startup checks before upload.
+    # A full audit retains a second clean Windows runner and downloaded artifact.
+    if: github.event_name == 'workflow_dispatch' && inputs.full_validation || github.event_name == 'schedule' && github.event.schedule == '17 3 * * *'
     needs: export
     runs-on: ${{ ((github.event_name == 'push' && (contains(github.event.head_commit.message || '', '[pin-') || contains(github.event.head_commit.message || '', '[pin_') || contains(github.event.head_commit.message || '', 'pinned'))) || (github.event_name == 'schedule' && github.event.schedule == '8,38 * * * *') || (github.event_name == 'workflow_dispatch' && (inputs.export_runner == 'local' || inputs.export_runner == 'both'))) && 'streamer-windows-export' || 'windows-latest' }}
     timeout-minutes: 60
@@ -690,7 +733,7 @@ jobs:
     # workflow_run success event. Request publication explicitly after all
     # required jobs finish; the publisher still waits for parent success.
     needs: [dispatch-cloud, export, linux-validation, windows-native-validation, windows-smoke]
-    if: always() && !cancelled() && github.event_name == 'workflow_dispatch' && needs.export.result == 'success' && needs.windows-smoke.result == 'success' && (needs.linux-validation.result == 'success' || needs.linux-validation.result == 'skipped') && (needs.windows-native-validation.result == 'success' || needs.windows-native-validation.result == 'skipped')
+    if: always() && !cancelled() && github.event_name == 'workflow_dispatch' && needs.export.result == 'success' && (needs.windows-smoke.result == 'success' || (!inputs.full_validation && needs.windows-smoke.result == 'skipped')) && (needs.linux-validation.result == 'success' || (!inputs.full_validation && needs.linux-validation.result == 'skipped')) && (needs.windows-native-validation.result == 'success' || (!inputs.full_validation && needs.windows-native-validation.result == 'skipped'))
     runs-on: ubuntu-latest
     timeout-minutes: 3
     continue-on-error: true
