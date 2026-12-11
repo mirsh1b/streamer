@@ -6,6 +6,15 @@ const Moderation = preload("res://scripts/faceit_moderation.gd")
 const Chronicle = preload("res://scripts/npc_career_history.gd")
 const Contract = preload("res://scripts/career_contract_data.gd")
 const PRIZES := [250,180,120,90,75,60,45,35,25,20]
+const GLOBAL_PRIZES := [2500,1800,1200,900,750,600,450,350,250,200]
+
+static func prizes(worldwide: bool=false) -> Array:
+	return GLOBAL_PRIZES if worldwide else PRIZES
+
+static func prize_pool(worldwide: bool=false) -> int:
+	var total:=0
+	for amount in prizes(worldwide): total+=int(amount)
+	return total
 const MIN_MATCHES := 10
 
 static func month(day: int) -> int:
@@ -15,7 +24,7 @@ static func month(day: int) -> int:
 static func month_text(key: int) -> String:
 	return "%04d-%02d"%[floori(float(key)/12.0),posmod(key,12)+1]
 
-# OPEN keeps the original economy. GLOBAL is a separate, prize-free ranking.
+# OPEN keeps its original fund. GLOBAL is an independent higher-stakes ranking.
 # Both count the same completed main-account match at most once.
 static func state(c: Dictionary,before_serial: int=0) -> Dictionary:
 	var legacy: bool=c.get("monthly_faceit_ladder") is Dictionary
@@ -26,6 +35,7 @@ static func state(c: Dictionary,before_serial: int=0) -> Dictionary:
 		if not s.get(key) is Dictionary: s[key]={}
 	if not s.has("closed_through"): s["closed_through"]=-1
 	if not s.has("income"): s["income"]=0
+	if not s.has("global_income"): s["global_income"]=0
 	if not s.has("global_v2"):
 		var first_global:=not s.has("global_v1")
 		s["global_v1"]=true
@@ -299,7 +309,7 @@ static func standings(c: Dictionary,key: int,day: int,worldwide: bool=false) -> 
 		return str(a["id"])<str(b["id"]))
 	for i in range(result.size()):
 		result[i]["rank"]=i+1
-		result[i]["prize"]=int(PRIZES[i]) if not worldwide and i<PRIZES.size() else 0
+		result[i]["prize"]=int(prizes(worldwide)[i]) if i<prizes(worldwide).size() else 0
 	return result
 
 # Use the full current roster for live lookup, including zero-match players.
@@ -331,22 +341,25 @@ static func _snapshot(c: Dictionary,s: Dictionary,key: int,day: int,worldwide: b
 	for row in all_entries:
 		if row["id"]=="you": personal=row.duplicate(true); break
 	var paid:=0
-	if not worldwide:
-		for row in top:
-			var id:=str(row["id"])
-			var prize:=int(row["prize"])
-			if id=="you":
-				var wallet:=Contract.state(c)
-				wallet["balance"]=int(wallet["balance"])+prize
-				s["income"]=int(s["income"])+prize
-				load("res://scripts/player_mail.gd").send(c,"monthly-ladder/"+k,"INFO","FACEIT","MONTHLY LADDER", "%s · #%d · $%d"%[month_text(key),int(row["rank"]),prize])
-				paid+=prize
-			else:
-				var p:=Accounts.owner(c,id)
-				if Chronicle.prize(p,day,"monthly-ladder/"+k,prize): paid+=prize
-	return {"top":top,"own":personal,"entries":all_entries,"eligible":ranked.size(),"paid":paid,"ranking":"elo","partial":worldwide and bool(s["global_partial"].get(k,false))}
+	var event_id:=("global-monthly-ladder/" if worldwide else "monthly-ladder/")+k
+	var title: String="GLOBAL LADDER" if worldwide else "OPEN LADDER"
+	for row in top:
+		var id:=str(row["id"])
+		var prize:=int(row["prize"])
+		if prize<=0: continue
+		if id=="you":
+			var wallet:=Contract.state(c)
+			wallet["balance"]=int(wallet["balance"])+prize
+			var income_key: String="global_income" if worldwide else "income"
+			s[income_key]=int(s[income_key])+prize
+			load("res://scripts/player_mail.gd").send(c,event_id,"INFO","FACEIT",title,"%s · #%d · $%d"%[month_text(key),int(row["rank"]),prize])
+			paid+=prize
+		else:
+			var p:=Accounts.owner(c,id)
+			if not p.is_empty() and Chronicle.prize(p,day,event_id,prize): paid+=prize
+	return {"top":top,"own":personal,"entries":all_entries,"eligible":ranked.size(),"paid":paid,"pool":prize_pool(worldwide),"ranking":"elo","partial":worldwide and bool(s["global_partial"].get(k,false))}
 
-# Close each calendar month exactly once. Only OPEN can touch wallets.
+# Close each calendar month exactly once. Separate event IDs keep the two funds independent; old archives are immutable.
 static func close_before(c: Dictionary,day: int) -> void:
 	var s:=state(c)
 	var current:=month(day)

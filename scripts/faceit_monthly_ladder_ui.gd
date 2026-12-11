@@ -138,7 +138,7 @@ static func podium(ui,p: Control,rows: Array,legacy: bool,live: bool,worldwide: 
 		if not entry.is_empty(): rating.add_child(LevelBadge.make(int(entry.get("elo",650)),ui.ui_language=="ru",32))
 		var elo_label:=label(ui,rating,"—" if entry.is_empty() else str(entry.get("elo","—"))+" ELO",23 if i==0 else 17,tint,true)
 		elo_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-		var reward: String=("—" if entry.is_empty() else w(ui,"%d / %d wins","%d / %d побед")%[int(entry.get("wins",0)),int(entry.get("played",0))]) if worldwide else ("—" if entry.is_empty() and not live else "$%d"%int(entry.get("prize",L.PRIZES[i])))
+		var reward: String="—" if entry.is_empty() and not live else "$%d"%int(entry.get("prize",L.prizes(worldwide)[i]))
 		var amount:=label(ui,slot,reward,13,tint,true)
 		amount.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		if not legacy and not entry.is_empty():
@@ -195,7 +195,7 @@ static func board(ui,p: Control,rows: Array,eligible: int,picker: OptionButton,l
 	cell(ui,h,"ELO",96,11,ORANGE)
 	if wide and not legacy: cell(ui,h,w(ui,"GAP","ДО ЛИДЕРА"),80,11,MUTED)
 	cell(ui,h,w(ui,"WINS","ПОБЕДЫ"),82,11,MUTED)
-	cell(ui,h,"WR" if worldwide else w(ui,"PRIZE","ПРИЗ"),62,11,MUTED)
+	cell(ui,h,w(ui,"PRIZE","ПРИЗ"),76,11,MUTED)
 	var offset:=page*L.PRIZES.size()
 	var count:=L.PRIZES.size() if page==0 else mini(L.PRIZES.size(),rows.size()-offset)
 	for i in range(offset,offset+count):
@@ -236,12 +236,12 @@ static func board(ui,p: Control,rows: Array,eligible: int,picker: OptionButton,l
 			var gap_text: String="—" if entry.is_empty() or i==0 else "%+d"%(int(entry["elo"])-int(rows[0]["elo"]))
 			cell(ui,h,gap_text,80,12,MUTED)
 		wins_cell(ui,h,entry)
-		var prize_text: String=("—" if entry.is_empty() else "%d%%"%roundi(100.0*int(entry["wins"])/maxi(1,int(entry["played"])))) if worldwide else ("—" if entry.is_empty() and not live else "$%d"%int(entry.get("prize",L.PRIZES[i] if i<L.PRIZES.size() else 0)))
-		cell(ui,h,prize_text,62,15,tint if i<3 else TEXT)
+		var prize_text: String="—" if entry.is_empty() and not live else "$%d"%int(entry.get("prize",L.prizes(worldwide)[i] if i<L.prizes(worldwide).size() else 0))
+		cell(ui,h,prize_text,76,15,tint if i<3 else TEXT)
 		var prize_label := h.get_child(-1) as Label
 		Editorial.cell(prize_label,tint,i,false,i<3 or own)
 	if not legacy:
-		label(ui,v,w(ui,"Highest Elo wins. Equal Elo: stable account ID.","Места по Elo. При равенстве — по ID аккаунта.") if worldwide else w(ui,"Highest Elo wins. Equal Elo: stable account ID. Empty places are unpaid.","Места по Elo. При равенстве — по ID аккаунта. За незанятые места призы не начисляются."),11,MUTED)
+		label(ui,v,w(ui,"Highest Elo wins. Equal Elo: stable account ID. Empty places are unpaid.","Места по Elo. При равенстве — по ID аккаунта. За незанятые места призы не начисляются."),11,MUTED)
 	var pages:=maxi(1,ceili(float(rows.size())/L.PRIZES.size()))
 	if pages>1:
 		var nav:=row(v,6)
@@ -395,7 +395,7 @@ static func build(ui) -> void:
 	open_tab.name="MonthlyOpenLadder"
 	open_tab.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	tabs.add_child(open_tab)
-	var global_tab: Button=ui._button("GLOBAL LADDER  ·  "+w(ui,"ALL PLAYERS","ВСЕ ИГРОКИ"),func(): _change_mode(ui,true),worldwide)
+	var global_tab: Button=ui._button("GLOBAL LADDER  ·  $%d"%L.prize_pool(true),func(): _change_mode(ui,true),worldwide)
 	global_tab.name="MonthlyGlobalLadder"
 	global_tab.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	tabs.add_child(global_tab)
@@ -407,7 +407,7 @@ static func build(ui) -> void:
 	head.add_child(intro)
 	label(ui,intro,"FACEIT   /   MONTHLY RACE",11,ORANGE,true)
 	label(ui,intro,"GLOBAL LADDER" if worldwide else "OPEN LADDER",25,BLUE if worldwide else TEXT,true)
-	label(ui,intro,w(ui,"All main accounts · including professionals","Все основные аккаунты · включая профи") if worldwide else w(ui,"Non-professional main accounts · prize race","Основные аккаунты без проф. контракта · призовая гонка"),12,MUTED)
+	label(ui,intro,w(ui,"World elite · all main accounts, including professionals","Мировая элита · все основные аккаунты, включая профи") if worldwide else w(ui,"Path to pro · prize race for unsigned players","Путь в профи · призовая гонка без проф. контракта"),12,MUTED)
 	label(ui,intro,month_name(ui,key)+"  ·  "+(w(ui,"ACTIVE SEASON","ГОНКА ИДЁТ") if live else w(ui,"FINAL RESULTS","ИТОГИ")),13,BLUE,true)
 	if live:
 		var bounds:=Dates.month_bounds(day)
@@ -424,10 +424,9 @@ static func build(ui) -> void:
 	else:
 		if width>=650: crest(head)
 		hero.add_child(tiles)
-	var pool:=0
-	for prize in L.PRIZES: pool+=int(prize)
-	metric(ui,tiles,w(ui,"QUALIFIED","В ЗАЧЁТЕ") if worldwide else w(ui,"PRIZE POOL","ПРИЗОВОЙ ФОНД"),str(rows.size()) if worldwide else "$%d"%pool,BLUE if worldwide else GOLD)
-	metric(ui,tiles,w(ui,"DAYS LEFT","ДНЕЙ ДО КОНЦА") if live else (w(ui,"MONTH","МЕСЯЦ") if worldwide else w(ui,"PAID OUT","ВЫПЛАЧЕНО")),str(Dates.month_bounds(day).y-day+1) if live else (L.month_text(key) if worldwide else "$%d"%int(snapshot.get("paid",0))),BLUE)
+	var pool:=L.prize_pool(worldwide) if live else int(snapshot.get("pool",0 if worldwide else L.prize_pool(false)))
+	metric(ui,tiles,w(ui,"PRIZE POOL","ПРИЗОВОЙ ФОНД"),"$%d"%pool,BLUE if worldwide else GOLD)
+	metric(ui,tiles,w(ui,"DAYS LEFT","ДНЕЙ ДО КОНЦА") if live else w(ui,"PAID OUT","ВЫПЛАЧЕНО"),str(Dates.month_bounds(day).y-day+1) if live else "$%d"%int(snapshot.get("paid",0)),BLUE)
 	metric(ui,tiles,w(ui,"YOUR ELO","ТВОЙ ELO"),str(own_elo) if own_elo>0 else "—",ORANGE)
 	var body: BoxContainer=HBoxContainer.new() if width>=1050 else VBoxContainer.new()
 	body.add_theme_constant_override("separation",12)
@@ -517,32 +516,43 @@ static func build(ui) -> void:
 		label(ui,personal,w(ui,"Not currently eligible for the standings.","Сейчас игрок не допущен к зачёту."),12,GOLD)
 	elif played>0 and rank==0:
 		label(ui,personal,w(ui,"Finished outside the eligible standings.","Месяц завершён без допуска к зачёту."),12,MUTED)
-	if worldwide:
-		var badge:=panel(personal,Color("#222e3b"),Color("#587e9d"),8)
-		label(ui,badge,w(ui,"WORLD RANK · NO CASH PAYOUT","МИРОВОЙ РАНГ · БЕЗ ДЕНЕЖНЫХ ПРИЗОВ"),11,BLUE,true)
-		label(ui,badge,"#%d"%rank if rank>0 else "—",24,BLUE,true)
-		label(ui,badge,w(ui,"Compete with every qualified main account, including professionals.","Соревнуйся со всеми допущенными основными аккаунтами, включая профи."),11,MUTED)
-	else:
-		var prize:=panel(personal,Color("#30251e"),Color("#a76c3d"),8)
-		prize.add_theme_constant_override("separation",3)
-		label(ui,prize,w(ui,"CURRENT PROJECTED PRIZE","ТЕКУЩИЙ ПРОГНОЗ ПРИЗА") if live else w(ui,"FINAL PRIZE","ИТОГОВЫЙ ПРИЗ"),11,GOLD,true)
-		label(ui,prize,"$%d"%int(own.get("prize",0)),24,GOLD,true)
-		if live and rank>10:
-			label(ui,prize,w(ui,"Finish in the top 10 to earn at least $%d.","Заверши месяц в топ-10, чтобы получить минимум $%d.")%int(L.PRIZES[-1]),11,MUTED)
-		elif live and rank>0 and rank<=10:
-			label(ui,prize,w(ui,"Based on the current standings, not a guaranteed payout.","Прогноз по текущим местам. Выплата не гарантирована."),11,MUTED)
+	var prize:=panel(personal,Color("#222e3b") if worldwide else Color("#30251e"),Color("#587e9d") if worldwide else Color("#a76c3d"),8)
+	prize.add_theme_constant_override("separation",3)
+	var prize_tint: Color=BLUE if worldwide else GOLD
+	label(ui,prize,w(ui,"CURRENT PROJECTED PRIZE","ТЕКУЩИЙ ПРОГНОЗ ПРИЗА") if live else w(ui,"FINAL PRIZE","ИТОГОВЫЙ ПРИЗ"),11,prize_tint,true)
+	label(ui,prize,"$%d"%int(own.get("prize",0)),24,prize_tint,true)
+	if live and rank>10:
+		label(ui,prize,w(ui,"Finish in the top 10 to earn at least $%d.","Заверши месяц в топ-10, чтобы получить минимум $%d.")%int(L.prizes(worldwide)[-1]),11,MUTED)
+	elif live and rank>0 and rank<=10:
+		label(ui,prize,w(ui,"Projected prize. Final payout at month end.","Прогноз. Окончательная выплата в конце месяца."),11,MUTED)
+	elif not live and worldwide and pool==0:
+		label(ui,prize,w(ui,"Historical month before GLOBAL cash prizes.","Архивный месяц до введения денежных призов GLOBAL."),11,MUTED)
 	podium(ui,right,rows,legacy,live,worldwide)
-	var foot: BoxContainer=HBoxContainer.new() if width>=1250 else VBoxContainer.new()
+	var foot: BoxContainer=HBoxContainer.new() if width>=900 else VBoxContainer.new()
 	foot.add_theme_constant_override("separation",8)
-	right.add_child(foot)
+	ui.page_container.add_child(foot)
 	var rules:=panel(foot)
-	label(ui,rules,w(ui,"RULES","ПРАВИЛА"),17,TEXT,true)
-	for item in [w(ui,"Ranking by current ELO","Места по текущему Elo"),w(ui,"Monthly qualification resets; ELO stays","Месячный зачёт обнуляется, Elo сохраняется"),w(ui,"10 ranked matches to qualify","10 матчей для зачёта"),w(ui,"Main accounts · pros included","Основные аккаунты · включая профи") if worldwide else w(ui,"Main accounts · no pros","Основные аккаунты · без профи"),w(ui,"Reset on the first of each month","Сброс первого числа каждого месяца"),w(ui,"Generated history excluded","Предыстория вне нового зачёта")]: label(ui,rules,item,12,MUTED)
+	var rules_frame:=rules.get_parent().get_parent() as PanelContainer
+	rules_frame.size_flags_stretch_ratio=2.2
+	label(ui,rules,w(ui,"WHY TWO LADDERS?","ЗАЧЕМ ДВА ЛАДДЕРА?"),17,TEXT,true)
+	label(ui,rules,"OPEN  ·  $%d"%L.prize_pool(false),14,GOLD,true)
+	label(ui,rules,w(ui,"A fair race for unsigned players. Win money and prove yourself without competing against salaried professionals.","Шанс для игроков без проф. контракта заработать и проявить себя, не конкурируя с профессионалами."),12,MUTED)
+	label(ui,rules,"GLOBAL  ·  $%d"%L.prize_pool(true),14,BLUE,true)
+	label(ui,rules,w(ui,"The strongest world ranking. Professionals and unsigned players compete together for higher prizes.","Главный мировой рейтинг: профи и обычные игроки соревнуются вместе за повышенные призы."),12,MUTED)
+	label(ui,rules,w(ui,"HOW TO QUALIFY","КАК ПОПАСТЬ В ЗАЧЁТ"),15,TEXT,true)
+	for item in [
+		w(ui,"10 completed ranked matches in the calendar month on your main account.","10 завершённых рейтинговых матчей за календарный месяц на основном аккаунте."),
+		w(ui,"Highest current Elo ranks first; ties use stable account ID. Wins are statistics, not extra points.","Места по текущему Elo; при равенстве — по ID аккаунта. Победы — статистика, не дополнительные очки."),
+		w(ui,"OPEN excludes professional contracts; GLOBAL includes them. Signing a contract does not reset GLOBAL.","OPEN исключает проф. контракты; GLOBAL допускает их. Подписание контракта не обнуляет GLOBAL."),
+		w(ui,"Only real ranked games count. Alternate accounts, boosting and generated history do not qualify; banned players are excluded.","Только реальные рейтинговые матчи. Твинки, бустинг и предыстория не учитываются; заблокированные игроки исключаются."),
+		w(ui,"The top 10 receive their final prizes once at month end. Eligible players may win both ladders independently.","Топ-10 получает призы один раз в конце месяца. При допуске к обоим ладдерам можно получить оба приза."),
+		w(ui,"On the first day of a new month qualification resets; Elo and archived results remain.","Первого числа зачёт обнуляется; Elo и архив результатов сохраняются.")
+	]: label(ui,rules,item,12,MUTED)
 	var history:=panel(foot)
 	label(ui,history,w(ui,"MONTHLY ARCHIVE","АРХИВ МЕСЯЦЕВ"),17,TEXT,true)
 	var previous: Dictionary=archive.get(str(current-1),{})
 	var last: Dictionary=previous.get("own",{})
-	label(ui,history,(w(ui,"Last month: #%d","Прошлый месяц: #%d")%int(last["rank"]) if worldwide else w(ui,"Last month: #%d · $%d","Прошлый месяц: #%d · $%d")%[int(last["rank"]),int(last.get("prize",0))]) if int(last.get("rank",0))>0 else w(ui,"No qualified result last month","В прошлом месяце вне зачёта") if not last.is_empty() else w(ui,"No personal result last month","Нет личного результата за прошлый месяц"),13,MUTED)
+	label(ui,history,w(ui,"Last month: #%d · $%d","Прошлый месяц: #%d · $%d")%[int(last["rank"]),int(last.get("prize",0))] if int(last.get("rank",0))>0 else w(ui,"No qualified result last month","В прошлом месяце вне зачёта") if not last.is_empty() else w(ui,"No personal result last month","Нет личного результата за прошлый месяц"),13,MUTED)
 	if not previous.is_empty():
 		var archive_button: Button=ui._button(w(ui,"View last month","Прошлый месяц"),func():
 			ui.set_meta("monthly_ladder_month",current-1)

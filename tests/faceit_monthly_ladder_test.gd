@@ -29,7 +29,7 @@ func _initialize() -> void:
 	assert(not L.standings(c,key,31,true).any(func(row):return row["id"]=="pro"))
 	assert(L.record(c,pro,"pro",false,31,"9009"))
 	assert(L.standings(c,key,31,true)[0]["id"]=="pro")
-	assert(L.standings(c,key,31,true)[0]["prize"]==0)
+	assert(L.standings(c,key,31,true)[0]["prize"]==2500)
 	assert(not L.record(c,pro,"npc_alt_0001_1",true,31,"9010"))
 	c["_world_generation_active"]=true
 	assert(not L.record(c,pro,"pro",true,31,"9010"))
@@ -46,7 +46,7 @@ func _initialize() -> void:
 	assert(rows[0]["prize"]==250 and rows[9]["prize"]==20)
 	var funds:=0
 	for p in L.PRIZES: funds+=p
-	assert(funds==900)
+	assert(funds==900 and L.prize_pool(false)==900 and L.prize_pool(true)==9000)
 	# Human competes by the same scoring rule; no prize for inactive account.
 	c["faceit_accounts"]["signed_in"]=true
 	c["faceit_accounts"]["active"]="main"
@@ -78,8 +78,10 @@ func _initialize() -> void:
 	var before:=int(L.Contract.state(c)["balance"])
 	c["day"]=32
 	L.close_before(c,32)
-	assert(int(c["pro_career"]["balance"])==before+250)
-	assert(int(c["faceit_players"][10]["career_chronicle"]["prizes"])==180)
+	assert(int(c["pro_career"]["balance"])==before+2050)
+	assert(int(c["faceit_players"][10]["career_chronicle"]["prizes"])==1380)
+	assert(int(pro["career_chronicle"]["prizes"])==2500)
+	assert(int(L.state(c)["income"])==250 and int(L.state(c)["global_income"])==1800)
 	assert(L.state(c)["archive"][str(key)]["ranking"]=="elo")
 	assert(int(c["elo"])==1200)
 	assert(L.state(c)["archive"][str(key)]["paid"]==900)
@@ -87,14 +89,18 @@ func _initialize() -> void:
 	assert(global_result["top"][0]["id"]=="pro")
 	assert(global_result["top"][0]["played"]==10)
 	assert(global_result["own"]["rank"]==2)
-	assert(global_result["paid"]==0)
+	assert(global_result["paid"]==9000 and global_result["pool"]==9000)
+	assert(global_result["own"]["prize"]==1800)
+	assert(L.state(c)["archive"][str(key)]["pool"]==900)
 	assert(global_result["entries"].size()==14)
 	assert(L.standings(c,key+1,32,true).is_empty())
 	assert(L.standings(c,key+1,32).is_empty())
 	var copy: Dictionary=JSON.parse_string(JSON.stringify(c))
 	L.close_before(copy,32)
-	assert(int(copy["pro_career"]["balance"])==before+250)
+	assert(int(copy["pro_career"]["balance"])==before+2050)
 	assert(L.state(copy)["global_archive"][str(key)]==global_result)
+	assert(int(L.state(copy)["global_income"])==1800)
+	assert(int(copy["faceit_players"][10]["career_chronicle"]["prizes"])==1380)
 	assert(not L.record(copy,copy["faceit_players"][0],"npc_0000",true,31,"9999"))
 	assert(L.record(copy,copy["faceit_players"][0],"npc_0000",true,32,"9999"))
 	assert(L.state(copy)["months"][str(key+1)]["npc_0000"]["played"]==1)
@@ -106,7 +112,7 @@ func _initialize() -> void:
 	var unqualified: Dictionary=L.state(copy)["archive"][str(key+1)]["own"]
 	assert(unqualified["played"]==1 and unqualified["wins"]==1 and unqualified["rank"]==0 and unqualified["prize"]==0)
 	assert(unqualified["elo"]==1225)
-	assert(int(copy["pro_career"]["balance"])==before+250)
+	assert(int(copy["pro_career"]["balance"])==before+2050)
 	# A completely inactive month still closes and remains selectable.
 	var next_month:=L.month(63)
 	var boundary:=L.Dates.month_bounds(63).y+1
@@ -114,8 +120,20 @@ func _initialize() -> void:
 	L.close_before(copy,boundary)
 	assert(L.state(copy)["archive"][str(next_month)]["top"].is_empty())
 	assert(L.state(copy)["archive"][str(next_month)]["paid"]==0)
+	assert(L.state(copy)["global_archive"][str(next_month)]["paid"]==0)
 	L.close_before(copy,boundary)
-	assert(int(copy["pro_career"]["balance"])==before+250)
+	assert(int(copy["pro_career"]["balance"])==before+2050)
+	# Previously finalized prestige-only GLOBAL months never receive backpay.
+	var historical:=Data.fresh_career()
+	historical["day"]=32
+	var old_global: Dictionary={"top":[{"id":"you","rank":1,"prize":0}],"own":{"id":"you","rank":1,"prize":0},"eligible":1,"paid":0,"ranking":"elo"}
+	var hs:=L.state(historical)
+	hs["global_archive"][str(key)]=old_global.duplicate(true)
+	hs["closed_through"]=key
+	var historical_balance:=int(L.Contract.state(historical)["balance"])
+	L.close_before(historical,32)
+	assert(hs["global_archive"][str(key)]==old_global)
+	assert(int(L.Contract.state(historical)["balance"])==historical_balance)
 	# Legacy migration uses actual settled cards, not seeded history or fake wins.
 	var legacy:=Data.fresh_career()
 	legacy["day"]=30
@@ -167,5 +185,5 @@ func _initialize() -> void:
 	newer.erase("global_v2")
 	assert(L.state(older)["global_months"][str(key)]["npc_1234"]["played"]==12)
 	assert(not L.record(older,amateur,"npc_1234",false,30,"21"))
-	print("PASS dual monthly ladders, pro and hero parity, qualification, real-result migration, midnight, archive, replay and $900 OPEN fund")
+	print("PASS dual monthly ladders, pro and hero parity, qualification, real-result migration, midnight, archive, replay, $900 OPEN and $9000 GLOBAL funds")
 	quit()
