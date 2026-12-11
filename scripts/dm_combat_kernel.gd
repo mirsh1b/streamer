@@ -39,12 +39,109 @@ static func weapon_hit_chance(p: float,other: float,population: int,weapon: Stri
 # strength used by combat. No player's own skill enters their expectation.
 const RANK_REFERENCE_POWER := 65.0
 
+# Opt-in until the exact native/fallback and release gates are approved.
+# The shared script sampler remains the production default.
+static var native_dm_enabled := false
+
+static func native_available() -> bool:
+	return ClassDB.class_exists(&"NRNativeRoundV1") and ClassDB.class_has_method(&"NRNativeRoundV1",&"dm_slice_v1")
+
+static func _integer(value: Variant,lo: int,hi: int) -> bool:
+	return (value is int or value is float) and is_finite(float(value)) and float(value)>=float(lo) and float(value)<=float(hi) and floorf(float(value))==float(value)
+
+# A private NPC-only slice has no human encounter dictionaries to publish.
+# Prepare typed data without changing rows or counters; validate the entire
+# result before committing any changes. On rejection restore the RNG state.
+# The same reference expectation helper consumes the native contact ledger.
+static func _try_native(rows: Array,fluctuating: Dictionary,prefix: Array[float],weights: Array[float],total_weight: float,events: int,rng: RandomNumberGenerator,counts: Dictionary,ranking: Variant,weapon_power: Dictionary) -> bool:
+	var n:=rows.size()
+	if n<2 or n>64 or events<1 or events>1000000 or prefix.size()!=n or weights.size()!=n or not native_available(): return false
+	var rank_enabled: bool=ranking is Dictionary and n>=6
+	var ids: Array=[]
+	var seen: Dictionary={}
+	var powers:=PackedFloat64Array()
+	var weapons:=PackedStringArray()
+	var types:=LOADOUT_ODDS.keys()
+	var input:=PackedFloat64Array([n,events,total_weight,int(rank_enabled)])
+	for i in range(n):
+		var raw: Variant=rows[i]
+		if not raw is Dictionary: return false
+		var row: Dictionary=raw
+		var id: Variant=row.get("id")
+		if not id is String or id=="you" or id.is_empty() or seen.has(id) or row.is_read_only(): return false
+		var counter: Variant=counts.get(id)
+		if not counter is Array or counter.size()<3 or counter.is_read_only(): return false
+		var power: Variant=fluctuating.get(id)
+		if not (power is int or power is float): return false
+		var weapon:=str(row.get("weapon","AK-47"))
+		var slot:=types.find(weapon)
+		if slot<0: return false
+		var tilted: bool=row.get("habit","")=="TILT"
+		var streak: Variant=row.get("death_streak",0) if tilted else 0
+		var worst: Variant=row.get("worst_streak",0) if tilted else 0
+		if not _integer(streak,0,1000000000) or not _integer(worst,0,1000000000): return false
+		var sniper:=str(row.get("weapon",""))=="AWP"
+		var rhythm_scale:=0.0005 if sniper else 0.002
+		var hs_max:=0.25 if sniper else 0.90
+		var hs:=clampf(float(row["hs_rate"])+float(row.get("rhythm",{}).get("modifier",0.0))*rhythm_scale,0.03,hs_max)
+		seen[id]=true
+		ids.append(id)
+		powers.append(float(power))
+		weapons.append(weapon)
+		input.append_array(PackedFloat64Array([prefix[i],weights[i],float(power),slot,hs,int(tilted),int(streak),int(worst)]))
+	var saved_rng: int=rng.state
+	var raw_result: Variant=ClassDB.class_call_static(&"NRNativeRoundV1",&"dm_slice_v1",input,rng)
+	if not raw_result is PackedFloat64Array or raw_result.size()!=n*5+(n*n if rank_enabled else 0):
+		rng.state=saved_rng
+		return false
+	var result: PackedFloat64Array=raw_result
+	var kills:=0
+	var deaths:=0
+	for i in range(n):
+		var off:=i*5
+		if not _integer(result[off],0,events) or not _integer(result[off+1],0,events) or not _integer(result[off+2],0,int(result[off])) or not _integer(result[off+3],0,1000000000+events) or not _integer(result[off+4],0,1000000000+events):
+			rng.state=saved_rng
+			return false
+		kills+=int(result[off])
+		deaths+=int(result[off+1])
+	if kills!=events or deaths!=events:
+		rng.state=saved_rng
+		return false
+	var contact_counts:=PackedInt32Array()
+	if rank_enabled:
+		contact_counts.resize(n*n)
+		var total_contacts:=0
+		for i in range(n*n):
+			var value:=result[n*5+i]
+			if not _integer(value,0,events) or (i%(n+1)==0 and value!=0):
+				rng.state=saved_rng
+				return false
+			contact_counts[i]=int(value)
+			total_contacts+=int(value)
+		if total_contacts!=events:
+			rng.state=saved_rng
+			return false
+	for i in range(n):
+		var off:=i*5
+		var counter: Array=counts[ids[i]]
+		counter[0]+=int(result[off])
+		counter[1]+=int(result[off+1])
+		counter[2]+=int(result[off+2])
+		var row: Dictionary=rows[i]
+		if row.get("habit","")=="TILT":
+			if result[off]+result[off+1]>0: row["death_streak"]=int(result[off+3])
+			if result[off+1]>0: row["worst_streak"]=int(result[off+4])
+	if rank_enabled: _rank_samples(ids,powers,weapons,contact_counts,ranking,weapon_power)
+	return true
+
+
 static func ranking_expectation(weapon: String,enemy_weapon: String,enemy_power: float,population: int,weapon_power: Dictionary) -> float:
 	return weapon_hit_chance(RANK_REFERENCE_POWER+float(weapon_power.get(weapon,0.0)),enemy_power,population,weapon,enemy_weapon)
 
 static func roll(rows: Array, fluctuating: Dictionary, prefix: Array[float], weights: Array[float], total_weight: float, events: int, rng: RandomNumberGenerator, counts: Dictionary, connected: bool, encounters: Dictionary, slice_pairs: Dictionary, ranking: Variant = null, weapon_power: Dictionary = {}) -> void:
 	var n := rows.size()
 	if n<2 or events<=0: return
+	if native_dm_enabled and not connected and _try_native(rows,fluctuating,prefix,weights,total_weight,events,rng,counts,ranking,weapon_power): return
 	var ids: Array = []
 	var powers := PackedFloat64Array()
 	var weapons := PackedStringArray()
