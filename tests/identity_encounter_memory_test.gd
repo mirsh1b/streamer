@@ -91,5 +91,10 @@ func _initialize() -> void:
 	check(not M.remember_settled(reloaded,"6"),"reply replay idempotent")
 	check(M.Suspicion.summary(reloaded,"you","uid_1",100)["support"]==0,"expired communication clue")
 	check(M._reply_kind(["RUDE","CALM"]).is_empty() and M._reply_kind(["DUEL"]).is_empty(),"mixed and challenge responses ambiguous")
+	var preserved: Dictionary=dialogue[M.FIELD]["you"][M.REPLY_BRANCH].duplicate(true)
+	add(dialogue,"7",3)
+	dialogue["profile_match_archive"]["dialogue_by_match"]["7"]=[[0,1,9,"RUDE"]]
+	check(M.remember_settled(dialogue,"7"),"late settled match still retained")
+	check(dialogue[M.FIELD]["you"][M.REPLY_BRANCH]==preserved,"late match does not erase newer reply observations")
 	print("Identity encounter memory: %d checks, %d failures"%[checks,failures])
 	quit(0 if failures==0 else 1)
