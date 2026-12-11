@@ -104,11 +104,11 @@ static func _panel(parent: Control,fill: Color,edge: Color) -> VBoxContainer:
 
 static func _cell(ui,grid: GridContainer,message: String,width: int,tint: Color,fill: Color,strong: bool=false) -> Label:
 	var l := _label(ui,grid,message,15,tint,strong)
-	l.add_theme_font_size_override("font_size",15)
+	l.add_theme_font_size_override("font_size",14)
 	l.autowrap_mode=TextServer.AUTOWRAP_OFF
 	l.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	l.tooltip_text=message
-	l.custom_minimum_size=Vector2(190 if width==0 else width,31)
+	l.custom_minimum_size=Vector2(160 if width==0 else width,26)
 	l.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER if width>0 else HORIZONTAL_ALIGNMENT_LEFT
 	l.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -136,17 +136,17 @@ static func _name_link(ui,window: Window,grid: GridContainer,p: Dictionary,selec
 	b.tooltip_text=loc(ui,"Открыть профиль: ","Open profile: ")+str(p.get("name",p["id"]))
 	var mark:=RankedGrief.label(p,ui.ui_language=="ru")
 	if not mark.is_empty():
-		b.text+="\n"+mark
-		b.tooltip_text+="\n"+RankedGrief.tooltip(p,ui.ui_language=="ru")
+		b.text+="  ·  !"
+		b.tooltip_text+="\n"+mark+"\n"+RankedGrief.tooltip(p,ui.ui_language=="ru")
 		b.set_meta("grief_target",str(p["grief_target"]))
 	b.set_meta("profile_id",str(p["id"]))
 	b.set_meta("selected",selected)
-	b.custom_minimum_size=Vector2(190,46 if not mark.is_empty() else 31)
+	b.custom_minimum_size=Vector2(160,27)
 	b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	b.alignment=HORIZONTAL_ALIGNMENT_LEFT
 	b.clip_text=true
 	b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-	b.add_theme_font_size_override("font_size",15)
+	b.add_theme_font_size_override("font_size",14)
 	b.add_theme_color_override("font_color",RED if not mark.is_empty() else ink)
 	b.add_theme_color_override("font_hover_color",ORANGE)
 	b.add_theme_stylebox_override("normal",UI.surface(fill,fill,3))
@@ -161,7 +161,7 @@ static func _elo_cell(ui,window: Window,grid: GridContainer,p: Dictionary,fill: 
 	var elo := int(data["elo"])
 	var cell := Button.new()
 	cell.name="ProfileMatchElo_%d"%grid.get_child_count()
-	cell.custom_minimum_size=Vector2(100,31)
+	cell.custom_minimum_size=Vector2(100,27)
 	cell.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var style := StyleBoxFlat.new()
 	style.bg_color=fill
@@ -177,10 +177,12 @@ static func _elo_cell(ui,window: Window,grid: GridContainer,p: Dictionary,fill: 
 	cell.add_child(row)
 	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if elo>0:
-		row.add_child(Badge.make(elo,ui.ui_language=="ru",31.0))
+		var badge:=Badge.make(elo,ui.ui_language=="ru",25.0)
+		badge.custom_minimum_size=Vector2(25,25)
+		row.add_child(badge)
 	else:
 		var empty := Control.new()
-		empty.custom_minimum_size=Vector2(31,31)
+		empty.custom_minimum_size=Vector2(25,25)
 		row.add_child(empty)
 	var current := bool(data["current"])
 	var value := _label(ui,row,str(elo)+("*" if current else "") if elo>0 else "—",15,ink,true)
@@ -203,7 +205,7 @@ static func _table(ui,window: Window,parent: Control,board: Array,side: int,id: 
 	grid.name="ProfileMatchTeam%d"%side
 	grid.columns=10
 	grid.add_theme_constant_override("h_separation",0)
-	grid.add_theme_constant_override("v_separation",2)
+	grid.add_theme_constant_override("v_separation",1)
 	box.add_child(grid)
 	var state := {"key":"kills","descending":true}
 	_fill_table(ui,window,grid,team,id,rounds,state,mvp)
@@ -219,7 +221,7 @@ static func _fill_table(ui,window: Window,grid: GridContainer,team: Array,id: St
 		var button := Button.new()
 		button.name="ProfileMatchSort_"+key
 		button.text=headings[i]+(" ↓" if state["descending"] else " ↑") if state["key"]==key else headings[i]
-		button.custom_minimum_size=Vector2(190 if widths[i]==0 else widths[i],30)
+		button.custom_minimum_size=Vector2(160 if widths[i]==0 else widths[i],25)
 		button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		button.clip_text=true
 		button.add_theme_font_size_override("font_size",12)
@@ -281,6 +283,16 @@ static func return_to_match(ui) -> bool:
 	open.call_deferred(ui,origin,context["entry"],context["card"])
 	return true
 
+static func _summary_metric(ui,parent: Control,title: String,value: String,tint: Color=WHITE) -> void:
+	var box:=_panel(parent,Color("#172538"),Color("#30465e"))
+	box.add_theme_constant_override("separation",1)
+	var caption:=_label(ui,box,title,11,MUTED,true)
+	caption.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	var amount:=_hero_label(ui,box,value,22,tint)
+	amount.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	amount.tooltip_text=value
+	amount.mouse_filter=Control.MOUSE_FILTER_PASS
+
 static func open(ui,profile: Dictionary,entry: Dictionary,frozen: Dictionary={}) -> void:
 	var role_dialog := ui.get_node_or_null("PlayerRoleChoice") as Window
 	if is_instance_valid(role_dialog) and role_dialog.visible: return
@@ -322,14 +334,27 @@ static func open(ui,profile: Dictionary,entry: Dictionary,frozen: Dictionary={})
 	var outer := VBoxContainer.new()
 	outer.add_theme_constant_override("separation",6)
 	background.add_child(outer)
+	# Pin the match summary and navigation; only the selected view may
+	# scroll on exceptionally small displays or long historical records.
+	var header:=VBoxContainer.new()
+	header.name="ProfileMatchPinnedHeader"
+	header.add_theme_constant_override("separation",4)
+	outer.add_child(header)
+	var nav:=HFlowContainer.new()
+	nav.name="ProfileMatchNavigation"
+	nav.add_theme_constant_override("h_separation",4)
+	nav.add_theme_constant_override("v_separation",3)
+	outer.add_child(nav)
 	var scroll := ScrollContainer.new()
 	scroll.name="ProfileMatchScroll"
 	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_AUTO
+	scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_AUTO
 	outer.add_child(scroll)
 	var body := VBoxContainer.new()
+	body.name="ProfileMatchActiveView"
 	body.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation",7)
+	body.add_theme_constant_override("separation",5)
 	scroll.add_child(body)
 	var side := 0
 	var score := str(entry.get("score",""))
@@ -352,21 +377,24 @@ static func open(ui,profile: Dictionary,entry: Dictionary,frozen: Dictionary={})
 	var outcome := loc(ui,"НИЧЬЯ","DRAW") if draw else (loc(ui,"ПОБЕДА","VICTORY") if won else loc(ui,"ПОРАЖЕНИЕ","DEFEAT")) if result_known else loc(ui,"РЕЗУЛЬТАТ","RESULT")
 	var tint := MUTED if draw or not result_known else GREEN if won else RED
 	var map_name := str(entry.get("map",card.get("map","")))
-	var banner := _panel(body,Color("#191c21"),Color("#65402b"))
+	var banner := _panel(header,Color("#191c21"),Color("#65402b"))
 	var hero := HBoxContainer.new()
-	hero.add_theme_constant_override("separation",14)
+	hero.add_theme_constant_override("separation",9)
 	banner.add_child(hero)
 	if not map_name.is_empty():
-		var art := Art.view(Art.map_art(map_name),Vector2(250,94))
+		var art := Art.view(Art.map_art(map_name),Vector2(130,58))
 		art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		hero.add_child(art)
 	var summary := VBoxContainer.new()
 	summary.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	hero.add_child(summary)
-	_hero_label(ui,summary,map_name.to_upper()+"  ·  "+outcome+"  ·  "+MatchFormat.label(MatchFormat.version_of(card if not card.is_empty() else entry)),19,tint)
-	var score_label := _hero_label(ui,summary,score if not score.is_empty() else "—",44,WHITE)
+	summary.add_theme_constant_override("separation",0)
+	var headline:=_hero_label(ui,summary,map_name.to_upper()+"  ·  "+outcome+"  ·  "+MatchFormat.label(MatchFormat.version_of(card if not card.is_empty() else entry)),13,tint)
+	headline.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	var score_label := _hero_label(ui,summary,score if not score.is_empty() else "—",30,WHITE)
 	score_label.name="ProfileMatchScore"
-	var date_label := _label(ui,summary,_date_line(ui,card,entry),13,MUTED)
+	var date_label := _label(ui,summary,_date_line(ui,card,entry),11,MUTED)
+	date_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	date_label.name="ProfileMatchDate"
 	var rating_row: Dictionary=entry.duplicate()
 	for player in card.get("scoreboard",[]):
@@ -375,63 +403,74 @@ static func open(ui,profile: Dictionary,entry: Dictionary,frozen: Dictionary={})
 	var count:=RatingPanel.round_count(rating_row,maxi(0,own+opponent))
 	var parts:=RatingPanel.evidence(rating_row,count)
 	var best_player:=RatingPanel.best_recorded(card)
-	RatingPanel.build(body,rating_row,parts,count,ui.ui_language=="ru",str(best_player.get("id",""))==id,Art.view(Art.account_avatar(ui.career,id),Vector2(40,40)))
-	if card.is_empty():
-		var legacy := _panel(body,Color("#101c2c"),Color("#2e4965"))
-		var note := _label(ui,legacy,loc(ui,"В старом сохранении есть только личная статистика. Полное табло недоступно.","Only individual statistics were retained in this older save. Full scoreboard unavailable."),13,MUTED)
-		note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-		var details := GridContainer.new()
-		details.columns=2
-		legacy.add_child(details)
-		for key in ["kills","deaths","assists","headshots","damage","rounds","elo_delta"]:
-			_label(ui,details,ui._t(key.to_upper()),12,MUTED)
-			_label(ui,details,_metric(entry,key),13)
-	else:
-		var rounds := own+opponent
-		var nav := HFlowContainer.new()
-		body.add_child(nav)
-		var view := VBoxContainer.new()
-		body.add_child(view)
-		var group := ButtonGroup.new()
-		var best := best_player
-		var show_view := func(key: String):
-			for tab_button in group.get_buttons():
-				tab_button.set_pressed_no_signal(str(tab_button.name)=="ProfileMatchView_"+key)
-			Analysis.clear(view)
-			match key:
-				"TABLE":
-					_table(ui,window,view,card["scoreboard"],side,id,rounds,loc(ui,"КОМАНДА ИГРОКА","PLAYER TEAM"),own,ORANGE,str(best.get("id","")),opponent)
-					_table(ui,window,view,card["scoreboard"],1-side,id,rounds,loc(ui,"СОПЕРНИКИ","OPPONENTS"),opponent,GREEN if opponent>own else MUTED,str(best.get("id","")),own)
-				"COMPARE": Analysis.comparison(ui,view,card["scoreboard"],id,rounds)
-				"ROUNDS": Analysis.rounds_view(ui,view,card,side)
-				"ELO": Analysis.elo_history(ui,view,card["scoreboard"],id)
-			scroll.scroll_vertical=0
-		for tab in [["TABLE",loc(ui,"Таблица","Scoreboard")],["ROUNDS",loc(ui,"Раунды","Rounds")],["COMPARE",loc(ui,"Сравнение","Compare")],["ELO",loc(ui,"ELO · 20 матчей","Elo · 20 matches")]]:
-			var key: String=tab[0]
-			var button := Button.new()
-			button.text=tab[1]
-			button.custom_minimum_size=Vector2(170 if key=="ELO" else 120,34)
-			button.add_theme_font_size_override("font_size",14)
-			button.add_theme_stylebox_override("normal",UI.surface(Color("#20354b"),Color("#2e4965"),4))
-			button.add_theme_stylebox_override("hover",UI.surface(Color("#38271e"),ORANGE,4))
-			button.add_theme_stylebox_override("pressed",UI.surface(Color("#422818"),ORANGE,4))
-			button.add_theme_stylebox_override("hover_pressed",UI.surface(Color("#422818"),ORANGE,4))
-			button.add_theme_color_override("font_pressed_color",ORANGE)
-			button.pressed.connect(func(): show_view.call(key))
-			button.name="ProfileMatchView_"+key
-			button.toggle_mode=true
-			button.button_group=group
-			button.set_pressed_no_signal(key=="TABLE")
-			button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-			nav.add_child(button)
-		if not best.is_empty():
-			var star := _label(ui,nav,"★ MVP: %s · %.2f"%[best.get("name",best["id"]),float(best["rating"])],14,ORANGE,true)
-			star.name="ProfileMatchMVP"
-			star.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-		show_view.call("TABLE")
+	var quick:=HBoxContainer.new()
+	quick.add_theme_constant_override("separation",4)
+	quick.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	hero.add_child(quick)
+	var rate:=_metric(rating_row,"rating",2)
+	_summary_metric(ui,quick,"RATING",rate,Editorial.WIN if rate!="—" and float(rate)>=1.15 else Editorial.LOSS if rate!="—" and float(rate)<0.85 else WHITE)
+	_summary_metric(ui,quick,"K / D / A","%s / %s / %s"%[_metric(rating_row,"kills"),_metric(rating_row,"deaths"),_metric(rating_row,"assists")])
+	var delta: Variant=Analysis.delta(rating_row)
+	_summary_metric(ui,quick,"Δ ELO",Analysis.signed(delta),Analysis.delta_color(delta))
+	var group:=ButtonGroup.new()
+	var best:=best_player
+	var rounds:=maxi(0,own+opponent)
+	var show_view:=func(key: String):
+		for tab_button in group.get_buttons():
+			tab_button.set_pressed_no_signal(str(tab_button.name)=="ProfileMatchView_"+key)
+		Analysis.clear(body)
+		match key:
+			"TABLE":
+				if card.is_empty():
+					var legacy:=_panel(body,Color("#101c2c"),Color("#2e4965"))
+					var note:=_label(ui,legacy,loc(ui,"В старом сохранении есть только личная статистика. Полное табло недоступно.","Only individual statistics were retained in this older save. Full scoreboard unavailable."),13,MUTED)
+					note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+					var details:=GridContainer.new()
+					details.columns=4
+					legacy.add_child(details)
+					for field in ["kills","deaths","assists","headshots","damage","rounds","elo_delta"]:
+						_label(ui,details,ui._t(field.to_upper()),12,MUTED)
+						_label(ui,details,_metric(entry,field),14)
+				else:
+					_table(ui,window,body,card["scoreboard"],side,id,rounds,loc(ui,"КОМАНДА ИГРОКА","PLAYER TEAM"),own,ORANGE,str(best.get("id","")),opponent)
+					_table(ui,window,body,card["scoreboard"],1-side,id,rounds,loc(ui,"СОПЕРНИКИ","OPPONENTS"),opponent,GREEN if opponent>own else MUTED,str(best.get("id","")),own)
+			"RATING":
+				RatingPanel.build(body,rating_row,parts,count,ui.ui_language=="ru",str(best.get("id",""))==id,Art.view(Art.account_avatar(ui.career,id),Vector2(40,40)))
+			"COMPARE": Analysis.comparison(ui,body,card["scoreboard"],id,rounds)
+			"ROUNDS": Analysis.rounds_view(ui,body,card,side)
+			"ELO": Analysis.elo_history(ui,body,card["scoreboard"],id)
+		scroll.scroll_vertical=0
+		scroll.scroll_horizontal=0
+	var tabs: Array=[["TABLE",loc(ui,"Таблица","Scoreboard")],["RATING",loc(ui,"Отчёт Rating","Rating report")]]
+	if not card.is_empty():
+		tabs.append_array([["ROUNDS",loc(ui,"Раунды","Rounds")],["COMPARE",loc(ui,"Сравнение","Compare")],["ELO",loc(ui,"ELO · 20 матчей","Elo · 20 matches")]])
+	for tab in tabs:
+		var key: String=tab[0]
+		var button:=Button.new()
+		button.text=tab[1]
+		button.custom_minimum_size=Vector2(134 if key=="ELO" else 104,30)
+		button.add_theme_font_size_override("font_size",13)
+		button.add_theme_stylebox_override("normal",UI.surface(Color("#20354b"),Color("#2e4965"),4))
+		button.add_theme_stylebox_override("hover",UI.surface(Color("#38271e"),ORANGE,4))
+		button.add_theme_stylebox_override("pressed",UI.surface(Color("#422818"),ORANGE,4))
+		button.add_theme_stylebox_override("hover_pressed",UI.surface(Color("#422818"),ORANGE,4))
+		button.add_theme_color_override("font_pressed_color",ORANGE)
+		button.pressed.connect(func(): show_view.call(key))
+		button.name="ProfileMatchView_"+key
+		button.toggle_mode=true
+		button.button_group=group
+		button.set_pressed_no_signal(key=="TABLE")
+		button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+		nav.add_child(button)
+	if not best.is_empty():
+		var star:=_label(ui,nav,"★ MVP: %s · %.2f"%[best.get("name",best["id"]),float(best["rating"])],13,ORANGE,true)
+		star.name="ProfileMatchMVP"
+		star.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+		star.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	show_view.call("TABLE")
 	var close: Button=ui._button(loc(ui,"Закрыть","Close"),close_window,true)
 	close.name="ProfileMatchClose"
-	close.custom_minimum_size=Vector2(260,34)
+	close.custom_minimum_size=Vector2(220,30)
 	close.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
 	close.add_theme_stylebox_override("normal",UI.surface(Color("#e84e00"),ORANGE,5))
 	close.add_theme_stylebox_override("hover",UI.surface(ORANGE,Color("#ffac72"),5))
@@ -439,4 +478,4 @@ static func open(ui,profile: Dictionary,entry: Dictionary,frozen: Dictionary={})
 	close.add_theme_color_override("font_hover_color",Color.WHITE)
 	outer.add_child(close)
 	var viewport: Vector2=ui.get_viewport_rect().size
-	window.popup_centered(Vector2i(mini(1160,int(viewport.x)-40),mini(850,int(viewport.y)-58)))
+	window.popup_centered(Vector2i(maxi(1,mini(1360,int(viewport.x)-32)),maxi(1,mini(900,int(viewport.y)-54))))
