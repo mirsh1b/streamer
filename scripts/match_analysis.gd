@@ -269,8 +269,8 @@ static func build(ui, parent: Control, result: Dictionary) -> void:
 				var style_row := HBoxContainer.new()
 				style_row.add_theme_constant_override("separation",7)
 				card.add_child(style_row)
-			_tag(ui,style_row,_text(ui,"PLAYSTYLE","СТИЛЬ ИГРЫ"),ui.ACCENT)
-			_line(ui,style_row,PerformanceModel.style_label(str(row["playing_style"]),ui.ui_language=="ru"),ui.TEXT,12)
+				_tag(ui,style_row,_text(ui,"PLAYSTYLE","СТИЛЬ ИГРЫ"),ui.ACCENT)
+				_line(ui,style_row,PerformanceModel.style_label(str(row["playing_style"]),ui.ui_language=="ru"),ui.TEXT,12)
 			break
 
 	var valid := int(report["valid"])
@@ -378,45 +378,45 @@ static func build(ui, parent: Control, result: Dictionary) -> void:
 			"clutch_loss": [_text(ui,"Проигранные ситуации 1v1–1v2 без сейва","Lost 1v1–1v2 situations excluding saves"),_text(ui,"Отработай решения в меньшинстве. Такие раунды изначально сложные, низкий процент сам по себе не означает плохую игру.","Practice late-round decisions. These situations are inherently difficult; a low rate alone is not poor play."),Color("#c1a8f3")],
 			"advantage_equalized": [_text(ui,"Смерти, сравнявшие число живых игроков","Deaths that equalized alive player counts"),_text(ui,"Разбери решения в этих раундах; проверяй тайминги и риск, а не предполагаемые координаты.","Review decisions in these rounds; check risk and timing, not invented coordinates."),Color("#e6b36f")]
 		}
-	for i in range(recs.size()):
-		var rec: Dictionary = recs[i]
-		var focus := str(rec["focus"])
-		var reason: Array = reasons[rec["reason"]]
-		var tint: Color = reason[2]
-		var callout := PanelContainer.new()
-		callout.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var callout_skin: StyleBoxFlat = ui._make_style(ui.PANEL_ALT,ui.LINE,8)
-		callout_skin.border_width_left = 3
-		callout_skin.border_color = tint
-		callout.add_theme_stylebox_override("panel",callout_skin)
-		training.add_child(callout)
-		var callout_margin := MarginContainer.new()
-		for edge in ["left","right","top","bottom"]:
-			callout_margin.add_theme_constant_override("margin_"+edge,10)
-		callout.add_child(callout_margin)
-		var copy := VBoxContainer.new()
-		copy.add_theme_constant_override("separation",5)
-		callout_margin.add_child(copy)
-		var heading := HBoxContainer.new()
-		heading.add_theme_constant_override("separation",8)
-		copy.add_child(heading)
-		var focus_label: Label = ui._label(str(names[focus]),14,tint,true)
-		focus_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		heading.add_child(focus_label)
-		_tag(ui,heading,"%d / %d" % [int(rec["count"]),int(rec["sample"])],tint)
-		_line(ui,copy,str(reason[0]),ui.TEXT,12)
-		_line(ui,copy,str(reason[1]),ui.MUTED,11)
-		_line(ui,copy,_text(ui,"Раунды: ","Rounds: ")+_rounds_text(report["evidence"][rec["reason"]]),ui.MUTED,10)
-		var actions := HFlowContainer.new()
-		actions.add_theme_constant_override("h_separation",6)
-		copy.add_child(actions)
-		var button: Button = ui._button(_text(ui,"К тренировке  →","Open training  →"),Callable(ui,"_open_analysis_training").bind(focus),i==0)
-		button.name = "AnalysisTraining_"+focus.replace(" ","_")
-		button.disabled = ui.match_busy or ui.activity_busy or ui.planner_running
-		actions.add_child(button)
-		if focus=="AIM" and rec.get("reason","")=="opening_loss":
-			var dm_button: Button = ui._button(_text(ui,"План CYBERSHOKE","CYBERSHOKE plan"),Callable(ui,"_open_analysis_dm").bind(report),false)
-			dm_button.name = "AnalysisDMProgram"
-			dm_button.disabled = ui.match_busy or ui.activity_busy or ui.planner_running
-			actions.add_child(dm_button)
+		for i in range(recs.size()):
+			var rec: Dictionary = recs[i]
+			var focus := str(rec["focus"])
+			var reason: Array = reasons[rec["reason"]]
+			var tint: Color = reason[2]
+			var callout := PanelContainer.new()
+			callout.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var callout_skin: StyleBoxFlat = ui._make_style(ui.PANEL_ALT,ui.LINE,8)
+			callout_skin.border_width_left = 3
+			callout_skin.border_color = tint
+			callout.add_theme_stylebox_override("panel",callout_skin)
+			training.add_child(callout)
+			var callout_margin := MarginContainer.new()
+			for edge in ["left","right","top","bottom"]:
+				callout_margin.add_theme_constant_override("margin_"+edge,10)
+			callout.add_child(callout_margin)
+			var copy := VBoxContainer.new()
+			copy.add_theme_constant_override("separation",5)
+			callout_margin.add_child(copy)
+			var heading := HBoxContainer.new()
+			heading.add_theme_constant_override("separation",8)
+			copy.add_child(heading)
+			var focus_label: Label = ui._label(str(names[focus]),14,tint,true)
+			focus_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			heading.add_child(focus_label)
+			_tag(ui,heading,"%d / %d" % [int(rec["count"]),int(rec["sample"])],tint)
+			_line(ui,copy,str(reason[0]),ui.TEXT,12)
+			_line(ui,copy,str(reason[1]),ui.MUTED,11)
+			_line(ui,copy,_text(ui,"Раунды: ","Rounds: ")+_rounds_text(report["evidence"][rec["reason"]]),ui.MUTED,10)
+			var actions := HFlowContainer.new()
+			actions.add_theme_constant_override("h_separation",6)
+			copy.add_child(actions)
+			var button: Button = ui._button(_text(ui,"К тренировке  →","Open training  →"),Callable(ui,"_open_analysis_training").bind(focus),i==0)
+			button.name = "AnalysisTraining_"+focus.replace(" ","_")
+			button.disabled = ui.match_busy or ui.activity_busy or ui.planner_running
+			actions.add_child(button)
+			if focus=="AIM" and rec.get("reason","")=="opening_loss":
+				var dm_button: Button = ui._button(_text(ui,"План CYBERSHOKE","CYBERSHOKE plan"),Callable(ui,"_open_analysis_dm").bind(report),false)
+				dm_button.name = "AnalysisDMProgram"
+				dm_button.disabled = ui.match_busy or ui.activity_busy or ui.planner_running
+				actions.add_child(dm_button)
 
