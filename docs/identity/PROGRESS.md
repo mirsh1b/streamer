@@ -142,3 +142,22 @@ Stage 8A increment: public LINK projections reject locked/contract accounts (82a
 - [ ] Reading UX pass: per-row new/read markers, jump to first currently loaded unread and latest, search-aware group navigation, explicit load of older unread DARKNET history, distinct legacy contract channel keys, bounded 1.3 s refresh grace to allow actual exposure at fast game clocks. Navigation does not mark a message read. Static source changes only; full Godot runtime, UI and save checks remain open, no tests/CI/simulation.
 
 - [ ] 9B.6: club overview, current/historical roster distinction and source-labeled scouting gates; 28/28 isolated club report checks, full-game UI and recruitment parity still open.
+
+- [ ] 11B LINK LIVE BIO individual personas (`a78d7f8`, `d0b3fd1`): 15 individually authored player profiles, each with three goal, three victory and three setback clauses (135 original clauses per language), used alongside actual simulated event facts. Other NPCs use existing stable voice archetypes and role goals where applicable. Recent FACEIT recovery retains its verified evidence requirement; normal updates retry immediate duplicate text up to four times. No real-world team or result is imported, no gameplay attributes or RNG changed. Public interviews inform fictional writing only; source IDs retained in the persona table. Source inspection only, no Godot tests or simulations; full runtime/save gates remain open.
+
+  Research references for this iteration (HLTV article IDs):
+  - s1mple: https://www.hltv.org/news/28912 — top-level motivation and team goals.
+  - donk: https://www.hltv.org/news/43363 — team success over individual star status.
+  - m0NESY: https://www.hltv.org/news/41875 — practice and adapting to team structure.
+  - ZywOo: https://www.hltv.org/news/39332 — team connection and enjoyment of playing.
+  - NiKo: https://www.hltv.org/news/40720 — sustained high-level competition and major ambitions.
+  - karrigan: https://www.hltv.org/news/42598 — leadership, team cohesion and responsibility.
+  - ropz: https://www.hltv.org/news/43608 — focused preparation and details.
+  - Jame: https://www.hltv.org/news/43911 — addressing errors and realistic expectations.
+  - sh1ro: https://www.hltv.org/news/41938 — improvement demonstrated through actual play.
+  - b1t: https://www.hltv.org/news/45927 — enjoyment of coordinated team CS.
+  - flameZ: https://www.hltv.org/news/36779 — helping teammates excel in their roles.
+  - XANTARES: https://www.hltv.org/news/40641 — ambition for Turkish CS.
+  - Aleksib: https://www.hltv.org/news/43446 — deliberate team decisions.
+  - Twistzz: https://www.hltv.org/news/45196 — leadership and responsibility.
+  - frozen: https://www.hltv.org/news/45213 — continued improvement even after wins.
