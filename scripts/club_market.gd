@@ -727,6 +727,8 @@ static func _sync_team_friend_links(c: Dictionary, s: Dictionary, index: Diction
 				team_ids.append("you")
 				continue
 			if not index.has(member_id):
+				if c.get("npc_generations",{}).get("retired",{}).has(Accounts.owner_id(member_id)):
+					continue
 				complete = false
 				continue
 			var member: Dictionary = index[member_id]
