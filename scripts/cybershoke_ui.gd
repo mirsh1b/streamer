@@ -1248,25 +1248,58 @@ static func _analysis_period_picker(ui,parent: Control,selected: String,months: 
 	parent.add_child(picker)
 	return picker
 
+static func _analysis_month_title(key: String) -> String:
+	var parts: PackedStringArray = key.split("-")
+	if parts.size()!=2: return key
+	var names := ["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"]
+	var month := clampi(int(parts[1]),1,12)
+	return "%s %s" % [names[month-1],parts[0]]
+
+static func _analysis_period_picker(ui,parent: Control,selected: String,months: Array) -> OptionButton:
+	var picker := OptionButton.new()
+	picker.name="DMMatchupPeriod"
+	picker.custom_minimum_size=Vector2(190,42)
+	picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	picker.clip_text=true
+	picker.add_theme_font_size_override("font_size",14)
+	picker.add_theme_stylebox_override("normal",style(Color("#111e2e"),Color("#49617b"),9))
+	picker.add_theme_stylebox_override("hover",style(Color("#1c3045"),STUDIO_MINT,9))
+	picker.add_theme_stylebox_override("pressed",style(Color("#20394a"),STUDIO_MINT,9))
+	picker.add_theme_color_override("font_color",WHITE)
+	picker.add_theme_color_override("font_hover_color",WHITE)
+	picker.add_item("Все время")
+	picker.set_item_metadata(0,"ALL")
+	var selected_index := 0
+	for raw_key in months:
+		var key := str(raw_key)
+		picker.add_item(_analysis_month_title(key))
+		var index := picker.item_count-1
+		picker.set_item_metadata(index,key)
+		if key==selected: selected_index=index
+	if months.is_empty():
+		picker.add_item("Месяцы появятся позже")
+		picker.set_item_metadata(1,"")
+		picker.set_item_disabled(1,true)
+		picker.tooltip_text="В старых сохранениях общий итог сохранён без дат отдельных дуэлей. Точная помесячная разбивка начнётся с новых матчей."
+	else:
+		picker.tooltip_text="Выбери всю историю или отдельный календарный месяц."
+	picker.select(selected_index)
+	picker.item_selected.connect(func(index: int) -> void:
+		var next_period := str(picker.get_item_metadata(index))
+		if next_period.is_empty(): return
+		ui.set_meta("dm_matchup_period",next_period)
+		ui.call("_dm_tab","ANALYTICS")
+	)
+	parent.add_child(picker)
+	return picker
+
 static func _build_duel_analytics(ui,root: Control) -> void:
-	var layout := studio_layout(ui,root)
-	var box := studio_side(layout,470)
-	box.name="DMOpponentAnalysis"
-	studio_kicker(box,"DEATHMATCH / MATCHUPS")
+	var width := ui.get_viewport_rect().size.x
 	var months: Array = DM.opponent_analysis_months(ui.career)
 	var period_key := str(ui.get_meta("dm_matchup_period","ALL"))
 	if period_key!="ALL" and not months.has(period_key):
 		period_key="ALL"
 		ui.set_meta("dm_matchup_period","ALL")
-	var heading := row(box,10)
-	var title := label("Эффективность",24,WHITE,true)
-	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	heading.add_child(title)
-	var picker_column := stack(heading,3)
-	picker_column.custom_minimum_size.x=166
-	picker_column.add_child(label("ПЕРИОД",10,STUDIO_MUTE))
-	_analysis_period_picker(ui,picker_column,period_key,months)
-
 	var totals := DM.opponent_analysis(ui.career,period_key)
 	var lifetime := DM.opponent_analysis(ui.career,"ALL")
 	var all: Array = totals.get("ALL",[0,0])
@@ -1281,103 +1314,138 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 		monthly_pair[1]+=int(month_all[1])
 	var monthly_count := int(monthly_pair[0])+int(monthly_pair[1])
 	var legacy_duels := maxi(0,lifetime_count-monthly_count)
-
-	var summary := row(box,8)
-	var duels_tile := studio_panel(summary,Color("#111d2e"),Color("#3a4c66"),10)
-	duels_tile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	duels_tile.add_theme_constant_override("separation",3)
-	studio_kicker(duels_tile,"ЗАПИСАННЫЕ ДУЭЛИ",STUDIO_MUTE)
-	var duel_value := server_strong("%s"%DuelStats.format_count(duel_count),30,WHITE)
-	duel_value.name="DMMatchupDuelCount"
-	duels_tile.add_child(duel_value)
-	duels_tile.add_child(label("K %d · D %d"%[int(all[0]),int(all[1])],11,STUDIO_MUTE,true))
-
-	var kd_tile := studio_panel(summary,Color("#102a2b"),Color("#28665e"),10)
-	kd_tile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	kd_tile.add_theme_constant_override("separation",3)
-	studio_kicker(kd_tile,"СООТНОШЕНИЕ K/D",STUDIO_MINT)
+	var win_rate := 100.0*float(all[0])/maxi(1,duel_count)
 	var kd_text := DuelStats.kd(all) if duel_count>0 else "—"
-	var kd_value := server_strong(kd_text,30,STUDIO_MINT)
-	kd_value.name="DMMatchupKD"
-	kd_tile.add_child(kd_value)
-	kd_tile.add_child(label("Убийства / смерти",11,STUDIO_MUTE,true))
-
-	studio_rule(box)
 	var period_caption := "Вся сохранённая история" if period_key=="ALL" else _analysis_month_title(period_key)
-	box.add_child(label(period_caption+" · ELO и тип соперника фиксируются в момент дуэли",11,STUDIO_MUTE,true))
-	if period_key=="ALL" and legacy_duels>0:
-		box.add_child(label("Включено %s дуэлей из старых сохранений. Их даты не сохранялись, поэтому они доступны только в общем итоге."%DuelStats.format_count(legacy_duels),11,STUDIO_MUTE,true))
-	elif period_key!="ALL" and legacy_duels>0:
-		box.add_child(label("Старые дуэли без дат остаются в «Все время» и не распределяются по месяцам задним числом.",11,STUDIO_MUTE,true))
-	if months.is_empty() and lifetime_count>0:
-		box.add_child(label("Помесячный учёт начнётся с новых завершённых DM-сессий. Существующая общая статистика сохранена.",11,STUDIO_MINT,true))
 
+	# A full-width header gives the page a clear identity and keeps the period
+	# selector visible instead of burying it in the first narrow analytics card.
+	var hero := studio_panel(root,Color("#121f30"),Color("#3c5a70"),16)
+	hero.add_theme_constant_override("separation",10)
+	var hero_row: BoxContainer = HBoxContainer.new() if width>=640 else VBoxContainer.new()
+	hero_row.add_theme_constant_override("separation",12)
+	hero.add_child(hero_row)
+	var intro := stack(hero_row,4)
+	intro.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	studio_kicker(intro,"CYBERSHOKE  /  DEATHMATCH MATCHUPS",STUDIO_MINT)
+	intro.add_child(server_strong("Разбор дуэлей",26,WHITE,true))
+	intro.add_child(label("Твоя эффективность против разных типов соперников.",13,STUDIO_MUTE,true))
+	var period_column := stack(hero_row,4)
+	period_column.custom_minimum_size.x=190
+	period_column.add_child(label("ПЕРИОД АНАЛИЗА",10,STUDIO_MUTE))
+	_analysis_period_picker(ui,period_column,period_key,months)
+
+	# Three compact KPI cards create a visual summary before the detailed breakdown.
+	var metrics := row(root,8)
+	var duels_tile := studio_panel(metrics,Color("#151f2f"),Color("#354a62"),11)
+	duels_tile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	studio_kicker(duels_tile,"ДУЭЛИ",STUDIO_MUTE)
+	duels_tile.add_child(server_strong(DuelStats.format_count(duel_count),25,WHITE))
+	duels_tile.add_child(label("%d побед · %d поражений"%[int(all[0]),int(all[1])],11,STUDIO_MUTE,true))
+	var wins_tile := studio_panel(metrics,Color("#102b2b"),Color("#28665e"),11)
+	wins_tile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	studio_kicker(wins_tile,"ДОЛЯ ПОБЕД",STUDIO_MINT)
+	wins_tile.add_child(server_strong("%.1f%%"%win_rate if duel_count>0 else "—",25,STUDIO_MINT))
+	wins_tile.add_child(label("Выигранные дуэли",11,STUDIO_MUTE,true))
+	var kd_tile := studio_panel(metrics,Color("#211d31"),Color("#54456f"),11)
+	kd_tile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	studio_kicker(kd_tile,"K / D",STUDIO_VIOLET)
+	kd_tile.add_child(server_strong(kd_text,25,STUDIO_VIOLET))
+	kd_tile.add_child(label("Соотношение побед и поражений",11,STUDIO_MUTE,true))
+
+	var layout := studio_layout(ui,root)
+	var box := studio_side(layout,470)
+	box.name="DMOpponentAnalysis"
+	studio_kicker(box,"MATCHUP BREAKDOWN",STUDIO_VIOLET)
+	box.add_child(server_strong("Против кого играется сложнее",20,WHITE,true))
+	box.add_child(label(period_caption+" · ELO и стиль фиксируются в момент дуэли.",12,STUDIO_MUTE,true))
+	if period_key=="ALL" and legacy_duels>0:
+		var legacy_note := studio_panel(box,Color("#201d2d"),Color("#5a4a70"),9)
+		studio_kicker(legacy_note,"ИСТОРИЧЕСКИЙ АРХИВ",STUDIO_VIOLET)
+		legacy_note.add_child(label("%s дуэлей сохранены в общем итоге, но старые записи не содержат дат для разбивки по месяцам."%DuelStats.format_count(legacy_duels),11,STUDIO_MUTE,true))
+	elif period_key!="ALL" and legacy_duels>0:
+		var archive_note := studio_panel(box,Color("#201d2d"),Color("#5a4a70"),9)
+		archive_note.add_child(label("Старые дуэли без дат остаются в «Все время» и не распределяются по месяцам задним числом.",11,STUDIO_MUTE,true))
+	if months.is_empty() and lifetime_count>0:
+		var month_note := studio_panel(box,Color("#102725"),Color("#28665e"),9)
+		month_note.add_child(label("Помесячная история начнёт заполняться после новых завершённых DM-сессий. Существующая статистика сохранена.",11,STUDIO_MINT,true))
+
+	var rec := DuelStats.recommendation(totals) if duel_count>0 else ""
 	if duel_count<=0:
-		var empty := studio_panel(box,Color("#111c2c"),Color("#34475f"),11)
-		empty.add_child(server_strong("Пока нет данных за этот период",15,WHITE,true))
-		empty.add_child(label("После завершённой DM-сессии здесь появятся реальные дуэли, K/D и разбор типов соперников.",12,STUDIO_MUTE,true))
+		var empty := studio_panel(box,Color("#111d2c"),Color("#34475f"),13)
+		studio_kicker(empty,"ПОКА НЕТ ДАННЫХ",STUDIO_MUTE)
+		empty.add_child(server_strong("За этот период дуэлей нет",17,WHITE,true))
+		empty.add_child(label("Выбери другой месяц или заверши DM-сессию — реальные встречи появятся здесь автоматически.",12,STUDIO_MUTE,true))
 	else:
+		var category_heading := row(box,8)
+		var category_title := label("РЕЗУЛЬТАТЫ ПО ГРУППАМ",11,STUDIO_MUTE)
+		category_title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		category_heading.add_child(category_title)
+		category_heading.add_child(label("5 категорий",10,STUDIO_VIOLET))
 		for key in DuelStats.GROUPS:
 			var pair: Array = totals.get(key,[0,0])
 			var n := int(pair[0])+int(pair[1])
-			var tint := STUDIO_MUTE if n<60 else (STUDIO_MINT if int(pair[0])>=int(pair[1]) else Color("#e8a579"))
-			var line := row(box,8)
-			var title_label := label(_group_name(ui,key),14,WHITE,true)
-			title_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-			if n<60:
-				title_label.text+=" *"
-				title_label.tooltip_text="Мало данных (%d/60)"%n
-			line.add_child(title_label)
-			var win_rate := 100.0*float(pair[0])/maxi(1,n)
-			var rate_label := label("%.1f%%"%win_rate,12,tint)
-			rate_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-			line.add_child(rate_label)
-			var detail := label("%d / %d · K/D %s · %s дуэлей"%[int(pair[0]),int(pair[1]),DuelStats.kd(pair) if n>0 else "—",DuelStats.format_count(n)],11,STUDIO_MUTE,true)
-			box.add_child(detail)
-			var bar := ProgressBar.new()
-			bar.max_value=100
-			bar.value=win_rate
-			bar.tooltip_text="Доля выигранных очных перестрелок: %.1f%%"%win_rate if n>0 else "Нет измерений"
-			bar.show_percentage=false
-			bar.custom_minimum_size.y=7
-			bar.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-			bar.step=0.0
-			bar.add_theme_stylebox_override("background",style(Color("#202b3d"),Color("#202b3d"),0))
-			bar.add_theme_stylebox_override("fill",style(tint,tint,0))
-			box.add_child(bar)
-		box.add_child(label("* Менее 60 дуэлей — малая выборка. Один соперник может входить сразу в несколько групп.",11,STUDIO_MUTE,true))
-		var rec := DuelStats.recommendation(totals)
-		var advice_box := studio_panel(box,Color("#102326"),Color("#28665e"),9)
+			var category_rate := 100.0*float(pair[0])/maxi(1,n)
+			var tint := STUDIO_MUTE if n<60 else (STUDIO_MINT if int(pair[0])>=int(pair[1]) else Color("#f0a77f"))
+			var accent := STUDIO_VIOLET if key==rec else (Color("#3b536b") if n>0 else Color("#293648"))
+			var category := studio_panel(box,Color("#111b2a"),accent,10)
+			var category_row := row(category,8)
+			var category_name := server_strong(_group_name(ui,key),14,WHITE,true)
+			category_name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			category_row.add_child(category_name)
+			category_row.add_child(server_strong("%.1f%%"%category_rate if n>0 else "—",16,tint))
+			var category_detail := "%d побед · %d поражений · K/D %s"%[int(pair[0]),int(pair[1]),DuelStats.kd(pair) if n>0 else "—"] if n>0 else "Нет записанных дуэлей в этой группе"
+			category.add_child(label(category_detail,11,STUDIO_MUTE,true))
+			var progress := studio_bar(category,category_rate/100.0,tint)
+			progress.custom_minimum_size.y=8
+			progress.tooltip_text="Доля выигранных дуэлей: %.1f%%"%category_rate if n>0 else "Нет измерений"
+			if n>0 and n<60:
+				category.add_child(label("Малая выборка · %d из 60 дуэлей"%n,10,STUDIO_MUTE,true))
+			elif n>=60:
+				category.add_child(label("%s дуэлей · выборка достаточна"%DuelStats.format_count(n),10,STUDIO_MUTE,true))
+		box.add_child(label("Категории пересекаются: один соперник может относиться сразу к нескольким группам. * Для устойчивой оценки нужно не менее 60 дуэлей.",10,STUDIO_MUTE,true))
+		var advice_box := studio_panel(box,Color("#102725") if not rec.is_empty() else Color("#151d2b"),Color("#327568") if not rec.is_empty() else Color("#34445a"),11)
 		if rec.is_empty():
-			advice_box.add_child(label("Пока нет устойчиво слабой группы с достаточной выборкой.",12,STUDIO_MINT,true))
+			studio_kicker(advice_box,"АНАЛИЗ",STUDIO_MUTE)
+			advice_box.add_child(label("Пока нет устойчиво слабой группы с достаточной выборкой. Продолжай собирать реальные дуэли.",12,STUDIO_MUTE,true))
 		else:
+			studio_kicker(advice_box,"ЗОНА ВНИМАНИЯ",Color("#f0b58d"))
+			advice_box.add_child(server_strong(_group_name(ui,rec),17,WHITE,true))
 			var advice := "Проверь реакцию и постановку прицела против AWP." if rec=="SNIPER" else "Попробуй точность первого выстрела и движение; сравни следующие сессии."
-			advice_box.add_child(label("Цель для проверки: "+_group_name(ui,rec)+" · "+advice,12,STUDIO_MINT,true))
+			advice_box.add_child(label(advice,12,STUDIO_MUTE,true))
 
 	var rivals := DM.rivalries(ui.career)
-	var rival_box := studio_panel(layout)
-	studio_kicker(rival_box,"DEATHMATCH / RIVALRIES",PURPLE)
-	rival_box.add_child(label("Личные противостояния",24,WHITE,true))
-	rival_box.name="DMRivalries"
-	rival_box.add_child(label("Только ваши очные перестрелки. Встреча — сессия с ≥8 дуэлями. Для сравнения нужны 10 встреч без пересечения выборок.",12,MUTED,true))
-	rival_box.add_child(label("Личные противостояния показаны за всё время; фильтр периода слева меняет только эффективность.",11,STUDIO_MUTE,true))
 	var ids: Array = rivals.keys()
 	ids=ids.filter(func(id): return int(rivals[id].get("meetings",0))>=2)
+	var rival_box := studio_panel(layout,Color("#151b29"),Color("#45405f"),14)
+	studio_kicker(rival_box,"HEAD TO HEAD  /  ALL TIME",STUDIO_VIOLET)
+	var rival_heading := row(rival_box,8)
+	var rival_heading_title := server_strong("Личные противостояния",21,WHITE,true)
+	rival_heading_title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	rival_heading.add_child(rival_heading_title)
+	rival_heading.add_child(label("%d соперников"%ids.size(),11,STUDIO_MUTE))
+	rival_box.add_child(label("Повторные встречи с одними и теми же игроками. Здесь сохраняется вся история независимо от фильтра слева.",12,STUDIO_MUTE,true))
 	var search := LineEdit.new()
 	search.name="DMRivalSearch"
-	search.placeholder_text="Никнейм соперника"
+	search.placeholder_text="Найти соперника по нику"
 	search.clear_button_enabled=true
-	var filters := row(rival_box,6)
+	search.custom_minimum_size.y=40
 	search.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	search.add_theme_stylebox_override("normal",style(Color("#101a29"),Color("#34455d"),8))
+	var filters: BoxContainer = HBoxContainer.new() if width>=640 else VBoxContainer.new()
+	filters.add_theme_constant_override("separation",7)
+	rival_box.add_child(filters)
 	filters.add_child(search)
 	var picker := OptionButton.new()
 	picker.name="DMRivalPicker"
 	picker.clip_text=true
-	picker.custom_minimum_size.y=38
+	picker.custom_minimum_size.y=40
 	picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	picker.add_theme_stylebox_override("normal",style(Color("#101a29"),Color("#34455d"),8))
+	picker.add_theme_stylebox_override("hover",style(Color("#1b2b40"),STUDIO_VIOLET,8))
 	filters.add_child(picker)
 	var sort_line := row(rival_box,8)
-	sort_line.add_child(label("СОРТИРОВКА",11,MUTED,true))
+	sort_line.add_child(label("СОРТИРОВАТЬ",11,STUDIO_MUTE,true))
 	var sort_picker := OptionButton.new()
 	sort_picker.name="DMRivalSort"
 	sort_picker.add_item("Больше дуэлей")
@@ -1385,18 +1453,23 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 	sort_picker.add_item("Недавно встречались")
 	sort_picker.add_item("По нику")
 	sort_picker.select(0)
-	sort_picker.custom_minimum_size.x=230
+	sort_picker.custom_minimum_size=Vector2(190,38) if width>=640 else Vector2(0,38)
+	sort_picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	sort_picker.tooltip_text="Порядок списка соперников. По умолчанию — общее число дуэлей."
 	sort_line.add_child(sort_picker)
-	var duel_card := studio_panel(rival_box,Color("#121823"),EDGE,10)
-	var matchup := row(duel_card,16)
+	var duel_card := studio_panel(rival_box,Color("#101a29"),Color("#3c5069"),12)
+	studio_kicker(duel_card,"ТЕКУЩЕЕ ПРОТИВОСТОЯНИЕ",STUDIO_VIOLET)
+	var matchup := row(duel_card,10)
 	matchup.alignment=BoxContainer.ALIGNMENT_CENTER
+	var compact_matchup := width<520
+	var avatar_dimension := 50 if compact_matchup else 68
 	var own_profile: Dictionary=World.player_profile(ui.career)
 	var own_elo := int(own_profile.get("elo",0))
 	var own_side := stack(matchup,4)
 	own_side.alignment=BoxContainer.ALIGNMENT_CENTER
 	own_side.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	var own_avatar := studio_portrait(own_side,ui.career,"you",68)
+	var own_avatar := studio_portrait(own_side,ui.career,"you",avatar_dimension)
+	own_side.add_child(label("ВЫ",10,STUDIO_MUTE))
 	var own_rating := row(own_side,3)
 	own_rating.alignment=BoxContainer.ALIGNMENT_CENTER
 	if own_elo>0:
@@ -1407,12 +1480,16 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 	own_elo_label.name="DMRivalOwnElo"
 	own_rating.add_child(own_elo_label)
 	var center := stack(matchup,4)
+	center.alignment=BoxContainer.ALIGNMENT_CENTER
 	center.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	center.custom_minimum_size.x=245
-	var title := label("",18,PURPLE,true)
+	center.custom_minimum_size.x=0 if compact_matchup else 150
+	var center_tag := label("HEAD TO HEAD",9,STUDIO_VIOLET)
+	center_tag.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	center.add_child(center_tag)
+	var title := label("Выберите соперника",15,WHITE,true)
 	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	center.add_child(title)
-	var score := label("",34,WHITE,true)
+	var score := label("— : —",30 if compact_matchup else 34,WHITE,true)
 	score.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	center.add_child(score)
 	var kd_label := label("",15,GREEN)
@@ -1425,8 +1502,9 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 	enemy.name="DMRivalAvatar"
 	enemy.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	enemy.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	enemy.custom_minimum_size=Vector2(68,68)
+	enemy.custom_minimum_size=Vector2(avatar_dimension,avatar_dimension)
 	enemy_side.add_child(enemy)
+	enemy_side.add_child(label("СОПЕРНИК",10,STUDIO_MUTE))
 	var enemy_rating := row(enemy_side,3)
 	enemy_rating.alignment=BoxContainer.ALIGNMENT_CENTER
 	var enemy_badge := TextureRect.new()
@@ -1440,22 +1518,24 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 	var enemy_elo_label := label("ELO —",12,STUDIO_MINT,true)
 	enemy_elo_label.name="DMRivalElo"
 	enemy_rating.add_child(enemy_elo_label)
-	var trend := label("",14,MUTED,true)
+	var trend := label("",12,STUDIO_MUTE,true)
 	trend.name="DMRivalTrend"
-	rival_box.add_child(trend)
-	var detail := label("",14,MUTED,true)
+	duel_card.add_child(trend)
+	var detail := label("",12,STUDIO_MUTE,true)
 	detail.name="DMRivalDelta"
-	rival_box.add_child(detail)
+	duel_card.add_child(detail)
 	var share := ProgressBar.new()
 	share.name="DMRivalWinShare"
 	share.max_value=100
 	share.step=0.0
 	share.show_percentage=false
 	share.custom_minimum_size.y=8
-	share.add_theme_stylebox_override("fill",style(GREEN,GREEN,0))
+	share.add_theme_stylebox_override("background",style(Color("#263346"),Color("#263346"),0))
+	share.add_theme_stylebox_override("fill",style(STUDIO_MINT,STUDIO_MINT,0))
 	duel_card.add_child(share)
-	studio_kicker(rival_box,"ПОСЛЕДНИЕ ВСТРЕЧИ",PURPLE)
-	var recent_table := _table(rival_box,["Дата","K","D","K/D"],"DMRivalRecent",164)
+	studio_kicker(rival_box,"ИСТОРИЯ ВСТРЕЧ",STUDIO_VIOLET)
+	rival_box.add_child(label("Последние записанные серии против выбранного игрока.",11,STUDIO_MUTE,true))
+	var recent_table := _table(rival_box,["ДАТА","ПОБЕДЫ","ПОРАЖЕНИЯ","K/D"],"DMRivalRecent",164)
 	studio_tree(recent_table)
 	recent_table.add_theme_constant_override("v_separation",1)
 	var open_profile := func():
@@ -1476,7 +1556,7 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 		enemy_badge.set_meta("elo",rival_elo)
 		enemy_elo_label.text="%d ELO"%rival_elo if rival_elo>0 else "ELO —"
 		enemy_elo_label.tooltip_text="Текущий FACEIT ELO соперника."
-		title.text="Вы  VS  "+str(r["name"])
+		title.text=str(r["name"])
 		score.text="%d : %d"%[int(r["k"]),int(r["d"])]
 		kd_label.text=DuelStats.kd([r["k"],r["d"]])+" K/D"
 		var encounters := int(r["k"])+int(r["d"])
