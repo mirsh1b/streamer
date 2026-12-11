@@ -1112,7 +1112,8 @@ static func build(ui,parent: Control) -> void:
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	heading.add_theme_constant_override("separation",0)
 	header.add_child(heading)
-	heading.add_child(ui._label(_t(ui,"Новостная лента","Newsroom"),22,ui.TEXT,true))
+	heading.add_child(ui._label("LINK  /  "+_t(ui,"ЛЕНТА","FEED"),15,Color("#bba0ff"),true))
+	heading.add_child(ui._label(_t(ui,"Новостная лента","Newsroom"),28,ui.TEXT,true))
 	header.add_child(ui._label(_t(ui,"День %d  ·  %d ELO","Day %d  ·  %d ELO")%[int(ui.career.get("day",1)),int(account.get("elo",650))],15,Design.MUTED,true))
 	# Persist the initial front-page selection as well as clicked filters.
 	# Re-selecting the active tab is a no-op, not an absent state value.
@@ -1122,7 +1123,7 @@ static func build(ui,parent: Control) -> void:
 	var navigation := PanelContainer.new()
 	navigation.name="NewsCompactNavigation"
 	navigation.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	var nav_skin := UI.surface(Color("#131f2e"),Color("#30465e"),6)
+	var nav_skin := UI.surface(Color("#1e2233"),Color("#45405c"),8)
 	nav_skin.content_margin_left=6
 	nav_skin.content_margin_right=6
 	nav_skin.content_margin_top=5

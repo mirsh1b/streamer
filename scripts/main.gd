@@ -944,7 +944,7 @@ func _show_page(page_id: String) -> void:
 
 # The platform session owns its theme across internal routes and rebuilds.
 func _apply_page_theme(page_id: String) -> void:
-	var desired: Theme = FaceitPortal.platform_theme() if faceit_workspace else (CyberDesign.page_theme() if CyberDesign.enabled(page_id) else InterfaceUI.make_theme())
+	var desired: Theme = FaceitPortal.platform_theme() if faceit_workspace else (CyberDesign.native_theme(page_id) if CyberDesign.enabled(page_id) else InterfaceUI.make_theme())
 	if theme != desired:
 		theme = desired
 	_sync_faceit_shell()
@@ -956,8 +956,17 @@ func _apply_page_theme(page_id: String) -> void:
 		var panel_style: StyleBox = page_scroll.get_theme_stylebox("panel")
 		if not panel_style is StyleBoxFlat or panel_style.bg_color != FaceitPortal.BG or not page_scroll.has_theme_stylebox_override("panel"):
 			page_scroll.add_theme_stylebox_override("panel",_make_style(FaceitPortal.BG,FaceitPortal.BG,0))
-	elif page_scroll.has_theme_stylebox_override("panel"):
-		page_scroll.remove_theme_stylebox_override("panel")
+	elif not CyberDesign.platform_key(page_id).is_empty():
+		var base := CyberDesign.platform_background(page_id)
+		var accent := CyberDesign.platform_accent(page_id)
+		shell_background.color=base
+		page_scroll.add_theme_stylebox_override("panel",InterfaceUI.surface(base,base,0))
+		shell_sidebar.add_theme_stylebox_override("panel",InterfaceUI.surface(base.lightened(0.025),base.lerp(accent,0.20),0))
+		shell_topbar.add_theme_stylebox_override("panel",InterfaceUI.surface(base.lightened(0.035),base.lerp(accent,0.20),0))
+	else:
+		if page_scroll.has_theme_stylebox_override("panel"): page_scroll.remove_theme_stylebox_override("panel")
+		shell_sidebar.add_theme_stylebox_override("panel",InterfaceUI.surface(Color("#151f2b"),Color("#303e4d"),0))
+		shell_topbar.add_theme_stylebox_override("panel",InterfaceUI.surface(Color("#182431"),Color("#303e4d"),0))
 
 
 func _sync_faceit_shell() -> void:
@@ -1131,7 +1140,7 @@ func _select_page_section(id: String, reset_scroll: bool = true) -> void:
 		if faceit_workspace:
 			FaceitPortal.decorate_button(self,button,key==id)
 		elif CyberDesign.enabled(active_page):
-			CyberDesign.action(button,key==id)
+			CyberDesign.action(button,key==id,CyberDesign.platform_accent(active_page))
 	if reset_scroll:
 		page_scroll.scroll_vertical = 0
 		page_scroll.set_deferred("scroll_vertical",0)
@@ -1342,7 +1351,7 @@ func _build_roster() -> void:
 		_build_career()
 		return
 	var roster_title := str(ContractData.state(career)["amateur"].get("name","")) if ProCareer.AmateurRoster.active(career) else ("Свободный агент" if ui_language=="ru" else "Free agent")
-	_add_page_header("TEAM / ROSTER", roster_title, ("Состав появляется только после реального вступления в команду." if ui_language=="ru" else "Your roster appears only after you actually join a team."))
+	_add_page_header("HLTV / ROSTER", roster_title, ("Состав появляется только после реального вступления в команду." if ui_language=="ru" else "Your roster appears only after you actually join a team."))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 15)
 	page_container.add_child(row)
@@ -1528,12 +1537,14 @@ func _training_clock_revision() -> int:
 	return hash([career.get("day"),Attributes.ensure(career),Form.ensure(career),Roles.player_data(career),DynamicCareer.training_factor(career),Calendar.reason(career,"TRAINING"),Calendar.reason(career,"REST")])
 
 func _build_training() -> void:
-	_add_page_header("AIM HUB / OFF-SERVER", "Training & development", "Every completed match teaches you. Focus sessions develop specific skills; recovery keeps learning efficient.")
+	_add_page_header("AIM HUB / DEVELOPMENT", "Тренировки и развитие" if ui_language=="ru" else "Training & development", "Навыки, восстановление и индивидуальные занятия." if ui_language=="ru" else "Skills, recovery and individual practice.")
 	var platform_nav := HFlowContainer.new()
 	page_container.add_child(platform_nav)
-	platform_nav.add_child(_button("← AIM HUB",Callable(self,"_open_career_page").bind("AIM"),false))
-	platform_nav.add_child(_button("CYBERSHOKE ↗",Callable(self,"_open_career_page").bind("CYBERSHOKE"),false))
-	platform_nav.add_child(_button("CALENDAR",Callable(self,"_open_career_page").bind("CALENDAR"),false))
+	platform_nav.add_theme_constant_override("h_separation",8)
+	for entry in [["AIM","← AIM HUB","← AIM HUB"],["CYBERSHOKE","CYBERSHOKE ↗","CYBERSHOKE ↗"],["CALENDAR","Календарь ↗","Calendar ↗"]]:
+		var shortcut := _button(str(entry[1] if ui_language=="ru" else entry[2]),Callable(self,"_open_career_page").bind(str(entry[0])),false)
+		shortcut.custom_minimum_size.y=36
+		platform_nav.add_child(shortcut)
 
 	_section_bar("TRAINING",[["SESSIONS","Тренировки","Sessions"],["CONDITION","Состояние","Condition"],["SKILLS","Навыки","Skills"],["ROLES","Роли","Roles"]],"SESSIONS")
 	var sessions := _section_content("SESSIONS")
@@ -1650,7 +1661,7 @@ func _add_training_card(parent: Control, title: String, category: String, descri
 	art.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	art.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	var title_label := _label(title,16,CyberDesign.WHITE,true)
+	var title_label := _label(title,20,CyberDesign.WHITE,true)
 	title_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	title_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	title_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -1661,7 +1672,7 @@ func _add_training_card(parent: Control, title: String, category: String, descri
 	var target := _label(", ".join(keys),12,CyberDesign.MUTED,false)
 	target.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	details.add_child(target)
-	var description_label := _label(description,12,MUTED,false)
+	var description_label := _label(description,16,MUTED,false)
 	description_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	details.add_child(description_label)
 	var button := _button("START SESSION",Callable(self,"_train").bind(category),false)
@@ -1671,7 +1682,7 @@ func _add_training_card(parent: Control, title: String, category: String, descri
 	button.disabled = match_busy or activity_busy or not reason.is_empty() or float(forecast.get("units",0.0))<=0.00001
 	var blocked_reason := _t("Finish the current activity first.") if match_busy or activity_busy else (_t(reason) if not reason.is_empty() else _t("Daily learning budget exhausted."))
 	InterfaceUI.set_button_hint(button,blocked_reason,button.text+"\n"+_t(description))
-	button.custom_minimum_size = Vector2(102 if wide else 0,32)
+	button.custom_minimum_size = Vector2(158 if wide else 0,40)
 	button.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	CyberDesign.action(button,true,drill_tint)
 	var estimates := HBoxContainer.new()
@@ -3643,7 +3654,11 @@ func _card(parent: Control, heading: String = "", subheading: String = "", min_h
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.custom_minimum_size = Vector2(0, InterfaceUI.compact_card_height(min_height))
 	var card_skin: StyleBoxFlat = _make_style(FaceitPalette.FACEIT_PANEL,FaceitPalette.FACEIT_LINE,5) if faceit_workspace else (CyberDesign.panel() if CyberDesign.enabled(active_page) else InterfaceUI.card_style())
-	var card_accent: Color = FaceitPortal.ORANGE if faceit_workspace else (CyberDesign.CYAN if CyberDesign.enabled(active_page) else ACCENT)
+	var card_accent: Color = FaceitPortal.ORANGE if faceit_workspace else (CyberDesign.platform_accent(active_page) if CyberDesign.enabled(active_page) else ACCENT)
+	if not faceit_workspace and not CyberDesign.platform_key(active_page).is_empty():
+		var base := CyberDesign.platform_background(active_page)
+		card_skin.bg_color=base.lightened(0.055)
+		card_skin.border_color=base.lerp(card_accent,0.24)
 	panel.add_theme_stylebox_override("panel", InterfaceUI.SurfaceDetails.card(card_skin,card_skin.border_color,card_accent,not heading.is_empty()))
 	parent.add_child(panel)
 
@@ -3702,7 +3717,7 @@ func _button(text_value: String, callback: Callable, accent: bool) -> Button:
 	if faceit_workspace:
 		FaceitPortal.decorate_button(self,button,accent)
 	elif CyberDesign.enabled(active_page):
-		CyberDesign.action(button, accent)
+		CyberDesign.action(button, accent,CyberDesign.platform_accent(active_page))
 	else:
 		InterfaceUI.SurfaceDetails.action(button,ACCENT)
 	if callback.get_method() in [&"_open_profile",&"_open_context_profile",&"_preview_profile"]:
@@ -3891,7 +3906,7 @@ func _build_career() -> void:
 	var deal: Dictionary = s["contract"]
 	var trial: Dictionary = s["trial"]
 	var day := int(career["day"])
-	_add_page_header("CAREER / TRANSFER MARKET", "Your professional journey", "Earn trials through FACEIT and training. Official team matches are separate from the FACEIT ladder.")
+	_add_page_header("HLTV / CONTRACTS", "Контракты и карьера" if ui_language=="ru" else "Contracts & career", "Просмотры, предложения команд, зарплата и официальные матчи." if ui_language=="ru" else "Trials, team offers, salary and official matches.")
 	var tabs := CyberCareer.tabs(self)
 	var stages := ["UNKNOWN PLAYER","FACEIT PROSPECT","SEMI-PRO","T3 PROFESSIONAL","T2 PROFESSIONAL","T1 STAR","SCENE LEGEND"]
 	var summary := _card(page_container, "CAREER STATUS", stages[ProCareer.stage(career)], 0)

@@ -21,6 +21,58 @@ const EXTERNAL_PAGES := ["FACEIT","AIM"]
 static func enabled(page: String) -> bool:
 	return not page in EXTERNAL_PAGES
 
+# Native pages retain semantic stat colors, but share the visual identity of
+# the site that owns them. The generic palette remains for global utilities.
+static func platform_key(page: String) -> String:
+	if page in ["SCENE","CLUBS","PRO_STATS","TOURNAMENTS","CAREER","ROSTER","MARKET"]: return "hltv"
+	if page in ["NEWS","AWARDS"]: return "link"
+	if page=="TRAINING": return "aim"
+	return ""
+
+static func platform_accent(page: String) -> Color:
+	match platform_key(page):
+		"hltv": return Color("#91bfff")
+		"link": return Color("#bba0ff")
+		"aim": return Color("#ac97ff")
+	return CYAN
+
+static func platform_background(page: String) -> Color:
+	match platform_key(page):
+		"hltv": return Color("#111c2a")
+		"link": return Color("#171a27")
+		"aim": return Color("#171b29")
+	return BG
+
+static var _platform_themes: Dictionary={}
+
+static func native_theme(page: String) -> Theme:
+	var key := platform_key(page)
+	if key.is_empty(): return page_theme()
+	if _platform_themes.has(key): return _platform_themes[key]
+	var skin := page_theme().duplicate() as Theme
+	var accent := platform_accent(page)
+	var base := platform_background(page)
+	var panel_fill := base.lightened(0.055)
+	var raised := base.lightened(0.10)
+	var edge := base.lerp(accent,0.22)
+	for kind in ["Button","OptionButton"]:
+		skin.set_stylebox("normal",kind,BaseUI.surface(raised,edge,5))
+		skin.set_stylebox("hover",kind,BaseUI.surface(raised.lerp(accent,0.10),accent,5))
+		skin.set_stylebox("pressed",kind,BaseUI.surface(base.lerp(accent,0.23),accent,5))
+		skin.set_color("font_hover_color",kind,WHITE)
+		skin.set_color("font_pressed_color",kind,WHITE)
+	for kind in ["Panel","PanelContainer","TabContainer"]:
+		skin.set_stylebox("panel",kind,BaseUI.surface(panel_fill,edge,7))
+	skin.set_stylebox("normal","LineEdit",BaseUI.surface(base,edge,5))
+	skin.set_stylebox("separator","HSeparator",BaseUI.surface(edge,edge,0))
+	for kind in ["HScrollBar","VScrollBar"]:
+		skin.set_stylebox("scroll",kind,BaseUI.surface(base,base,3))
+		skin.set_stylebox("grabber",kind,BaseUI.surface(edge,edge,3))
+		skin.set_stylebox("grabber_highlight",kind,BaseUI.surface(edge.lerp(accent,0.45),edge,3))
+		skin.set_stylebox("grabber_pressed",kind,BaseUI.surface(accent,accent,3))
+	_platform_themes[key]=skin
+	return skin
+
 static func ink(color: Color) -> Color:
 	if color == BaseUI.ACCENT:
 		return CYAN
@@ -196,10 +248,11 @@ static func metric(ui, parent: Control, title: String, value: String, color: Col
 
 static func header(ui, parent: Control, kicker: String, title: String, description: String) -> void:
 	var page := str(ui.active_page)
-	var accent := VisualKit.tint(page)
+	var native := not platform_key(page).is_empty()
+	var accent := platform_accent(page) if native else VisualKit.tint(page)
 	var frame := PanelContainer.new()
-	frame.custom_minimum_size.y = 55
-	var skin := BaseUI.surface(PANEL, LINE.lerp(accent,0.45), 7)
+	frame.custom_minimum_size.y = 64 if native else 55
+	var skin := BaseUI.surface(platform_background(page).lerp(accent,0.055) if native else PANEL, LINE.lerp(accent,0.45), 7)
 	skin.border_width_left = 3
 	frame.add_theme_stylebox_override("panel", skin)
 	parent.add_child(frame)
@@ -216,11 +269,11 @@ static func header(ui, parent: Control, kicker: String, title: String, descripti
 	row.add_child(box)
 	var section: Label = ui._label(kicker, 11, accent, true)
 	box.add_child(section)
-	var title_label: Label = ui._label(str(ui._t(title)), 26, WHITE, true)
+	var title_label: Label = ui._label(str(ui._t(title)), 30 if native else 26, WHITE, true)
 	title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(title_label)
 	if not description.is_empty():
-		var detail: Label = ui._label(description, 12, MUTED, false)
+		var detail: Label = ui._label(description, 16 if native else 12, MUTED, false)
 		detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(detail)
 	# Artwork is decorative, never a mouse target or a compact-layout minimum.

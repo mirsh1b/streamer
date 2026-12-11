@@ -102,7 +102,7 @@ static func build(ui,parent: Control) -> void:
 	var ru: bool=ui.ui_language=="ru"
 	var root := VBoxContainer.new()
 	root.name="BrowserStartPage"
-	root.add_theme_constant_override("separation",20)
+	root.add_theme_constant_override("separation",16)
 	parent.add_child(root)
 	var intro := VBoxContainer.new()
 	intro.add_theme_constant_override("separation",5)
