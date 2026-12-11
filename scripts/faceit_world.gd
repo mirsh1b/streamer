@@ -1282,7 +1282,8 @@ static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionar
 	var details := {}
 	var board: Array = result.get("scoreboard", [])
 	if lobby.has("match_start") and result.get("lobby") is Dictionary and not result["lobby"].has("match_start"): result["lobby"]["match_start"]=lobby["match_start"]
-	var started_at: Variant=lobby.get("match_start",-1)
+	var result_lobby: Variant=result.get("lobby",{})
+	var started_at: Variant=lobby.get("match_start",result_lobby.get("match_start",-1) if result_lobby is Dictionary else -1)
 	var match_id := MatchArchive.record(career,result,int(career.get("day",1)),int(career.get("calendar",{}).get("minute",-1)))
 	result["profile_match_id"] = match_id
 	var news_card := NewsSnapshot.match_card(result) if board.any(func(p): return int(p.get("kills",0))>=35) else {}
