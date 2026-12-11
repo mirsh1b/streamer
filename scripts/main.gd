@@ -704,7 +704,8 @@ func _show_page(page_id: String) -> void:
 		faceit_workspace=true
 		faceit_login_required=not _faceit_can_resume()
 	# Account chooser is an entry gate, not a way to advance the game clock.
-	if faceit_workspace and (faceit_login_required or not FaceitAccounts.signed_in(career)) and page_id in FACEIT_PAGES:
+	if faceit_workspace and (faceit_login_required or not _faceit_can_resume()) and page_id in FACEIT_PAGES:
+		faceit_login_required = true
 		page_id = "FACEIT"
 		faceit_tab = "ACCOUNTS"
 	# Career routes cannot silently dismiss the site; only the exit action does.
@@ -3034,7 +3035,7 @@ func _open_profile(id: String, requested_tab: String = "") -> void:
 		return
 	if not faceit_workspace:
 		if match_busy or activity_busy or planner_running or dm_waiting or room_open or role_selecting: return
-		if not FaceitAccounts.signed_in(career):
+		if not _faceit_can_resume():
 			_faceit_enter_site()
 			return
 		set_meta("faceit_profile_origin",{"page":active_page,"social_tab":social_tab,"peer":link_dm_peer,"contact":social_contact_id,"identity":str(get_meta("link_public_identity","you")),"scroll":page_scroll.scroll_vertical if is_instance_valid(page_scroll) else 0})
@@ -6239,7 +6240,7 @@ func _faceit_open_platform_profile(id: String,expected_uid: String="") -> void:
 	if match_busy or activity_busy or planner_running or dm_waiting or room_open or role_selecting:
 		_preview_profile(id)
 		return
-	if not FaceitAccounts.signed_in(career):
+	if not _faceit_can_resume():
 		_faceit_enter_site()
 		return
 	if id.begins_with("npc_alt_") and not expected_uid.is_empty():
