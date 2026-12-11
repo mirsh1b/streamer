@@ -5,6 +5,7 @@ extends RefCounted
 const Encounters = preload("res://scripts/identity_encounters.gd")
 const Suspicion = preload("res://scripts/identity_account_suspicion.gd")
 const Session = preload("res://scripts/identity_match_session.gd")
+const Memory = preload("res://scripts/identity_encounter_memory.gd")
 const MAX_HISTORY := 80
 const BASELINE_DAYS := 3
 
@@ -78,24 +79,47 @@ static func observations(c: Dictionary, observer: String, uid: String, history_r
 					Suspicion.observe(scratch,observer,uid,event,observed_day,"PERFORMANCE",distance>=0.45)
 	return Suspicion._rows(scratch,observer,uid)
 
+# Both historical and live producers name the same ranked archive event.
+# Normalize only the derived view, never rewrite historical saved evidence.
+static func _match_id(event: Variant) -> String:
+	if not event is String: return ""
+	var id: String=""
+	if event.begins_with("ranked:"): id=event.trim_prefix("ranked:")
+	elif event.begins_with("match:"): id=event.trim_prefix("match:")
+	return id if id.is_valid_int() and int(id)>0 and str(int(id))==id else ""
+
 static func report(c: Dictionary, observer: String, uid: String, history_rows: Array, day: int) -> Dictionary:
-	var direct:=observations(c,observer,uid,history_rows,day)
-	# Future authenticated communication observations and actual conversation
-	# rumors use the same local ledger. Derived cards are not copied into saves.
-	var combined:=direct.duplicate()
+	var captured: Dictionary={}
+	var history: Array=history_rows.duplicate()
+	for id in Memory.references(c,observer):
+		if Encounters.read_match(c,observer,str(id),day).is_empty(): continue
+		captured[id]=true
+		history.append({"profile_match_id":id})
+	var combined: Array=[]
 	for raw in Suspicion._rows(c,observer,uid):
-		if raw is Dictionary: combined.append(raw)
+		var row:=Suspicion._canonical(raw)
+		if row.is_empty(): continue
+		if not row["rumor"] and row["origin"]==observer:
+			var id:=_match_id(row["event"])
+			if not id.is_empty():
+				row["event"]="ranked:"+id
+				if int(row["day"])<=day: captured[id]=true
+		combined.append(row)
+	# Actual event-time observations take precedence over a later reconstruction.
+	# Recompute only legacy encounters that were not captured by the new writer.
+	for row in observations(c,observer,uid,history,day):
+		var id:=_match_id(row["event"])
+		if id.is_empty() or captured.has(id): continue
+		row["event"]="ranked:"+id
+		combined.append(row)
 	var scratch := {}
 	scratch[Suspicion.FIELD]={observer:{uid:combined}}
 	return Suspicion.summary(scratch,observer,uid,day)
 
 # Caller must establish a real private conversation and contact permission.
-# The sender's observed history is checked before any rumor can be recorded.
+# The sender sees the same direct-evidence report as the human; a rumor alone
+# cannot satisfy SUSPICIOUS or be retransmitted as evidence.
 static func discuss(c: Dictionary, sender: String, receiver: String, uid: String, history_rows: Array, event: String, day: int, acquainted: bool) -> bool:
 	if not acquainted or sender==receiver: return false
-	var direct:=observations(c,sender,uid,history_rows,day)
-	var scratch := {}
-	scratch[Suspicion.FIELD]={sender:{uid:direct}}
-	# Hearsay cannot be used to originate another rumor.
-	if Suspicion.summary(scratch,sender,uid,day)["state"]!="SUSPICIOUS": return false
+	if report(c,sender,uid,history_rows,day)["state"]!="SUSPICIOUS": return false
 	return Suspicion.record_rumor(c,sender,receiver,uid,event,day)
