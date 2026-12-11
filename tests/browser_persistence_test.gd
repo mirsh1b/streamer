@@ -38,8 +38,25 @@ func _assert_social_routes() -> void:
 			assert(restored==("FRIENDS" if tab=="INVALID" else tab),"Social route lost: "+site+"/"+tab)
 	print("PASS all social subpages restored, invalid route rejected")
 
+func _assert_monthly_routes() -> void:
+	var fields: Dictionary={"monthly_ladder_global":true,"monthly_ladder_month":24323,"monthly_ladder_page":12,"monthly_ladder_search":"donk"}
+	var raw: Dictionary={"version":Browser.MEMORY_VERSION,"order":["faceit"],"tabs":{"faceit":{"history":[{"page":"FACEIT_MONTHLY","workspace":true,"fields":fields},{"page":"PROFILE","workspace":true,"fields":{"profile_return":"FACEIT_MONTHLY","profile_id":"npc_0030"}}],"index":1}}}
+	var parsed:=Browser.sanitize_memory(raw)
+	var routes: Array=parsed["tabs"]["faceit"]["history"]
+	assert(routes.size()==2)
+	assert(routes[0]["fields"]==fields)
+	assert(routes[1]["fields"]["profile_return"]=="FACEIT_MONTHLY")
+	fields["monthly_ladder_global"]="invalid"
+	fields["monthly_ladder_month"]=-1
+	fields["monthly_ladder_page"]=-50
+	parsed=Browser.sanitize_memory(raw)
+	var cleaned: Dictionary=parsed["tabs"]["faceit"]["history"][0]["fields"]
+	assert(not cleaned.has("monthly_ladder_global"))
+	assert(cleaned["monthly_ladder_month"]==0 and cleaned["monthly_ladder_page"]==0)
+
 func _run() -> void:
 	_assert_social_routes()
+	_assert_monthly_routes()
 	root.mode = Window.MODE_WINDOWED
 	root.size = Vector2i(1280,720)
 	var folder := "user://browser_persistence_%d" % Time.get_ticks_usec()

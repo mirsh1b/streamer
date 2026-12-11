@@ -17,7 +17,7 @@ static func month_text(key: int) -> String:
 
 # OPEN keeps the original economy. GLOBAL is a separate, prize-free ranking.
 # Both count the same completed main-account match at most once.
-static func state(c: Dictionary) -> Dictionary:
+static func state(c: Dictionary,before_serial: int=0) -> Dictionary:
 	var legacy: bool=c.get("monthly_faceit_ladder") is Dictionary
 	if not legacy:
 		c["monthly_faceit_ladder"]={"months":{},"archive":{},"closed_through":-1,"income":0}
@@ -26,9 +26,11 @@ static func state(c: Dictionary) -> Dictionary:
 		if not s.get(key) is Dictionary: s[key]={}
 	if not s.has("closed_through"): s["closed_through"]=-1
 	if not s.has("income"): s["income"]=0
-	if not s.has("global_v1"):
+	if not s.has("global_v2"):
+		var first_global:=not s.has("global_v1")
 		s["global_v1"]=true
-		if legacy and not bool(c.get("_world_generation_active",false)): _recover_global(c,s)
+		s["global_v2"]=true
+		if legacy and not bool(c.get("_world_generation_active",false)): _recover_global(c,s,before_serial,first_global)
 	return s
 
 static func npc_main_eligible(p: Dictionary) -> bool:
@@ -59,10 +61,58 @@ static func _month_rows(months: Dictionary,key: String) -> Dictionary:
 	if not months.has(key): months[key]={}
 	return months[key]
 
+# Live rooms retain their start day for history. Monthly qualification uses
+# the actual finish timestamp so a match crossing midnight is not lost.
+static func _completion_day(card: Dictionary,fallback: int) -> int:
+	var start:=int(card.get("day",fallback))
+	var finished:=int(card.get("finished_at",-1))
+	if start>=1 and finished>=(start-1)*1440:
+		return floori(float(finished)/1440.0)+1
+	return fallback
+
 # Migration is deliberately conservative. Retained real scoreboards can prove
 # old NPC results, but pruned games and historical account ownership cannot
 # always be reconstructed. Never create an old payout or invent a match.
-static func _recover_global(c: Dictionary,s: Dictionary) -> void:
+# Merge lower bounds from overlapping evidence by wins AND losses, not by
+# adding duplicate counts. Preserve the newest proven serial and rating.
+static func _merge_evidence(a: Dictionary,b: Dictionary) -> Dictionary:
+	if a.is_empty(): return b.duplicate(true)
+	if b.is_empty(): return a.duplicate(true)
+	var row: Dictionary=(b if int(b.get("serial",0))>int(a.get("serial",0)) else a).duplicate(true)
+	var wins:=maxi(int(a.get("wins",0)),int(b.get("wins",0)))
+	var losses:=maxi(maxi(0,int(a.get("played",0))-int(a.get("wins",0))),maxi(0,int(b.get("played",0))-int(b.get("wins",0))))
+	row["wins"]=wins
+	row["played"]=wins+losses
+	return row
+
+# Old OPEN counters could include the world's generated matches. Subtract
+# every possible generated win/loss for the same participant to obtain a
+# safe lower bound, even if they had a pro contract for some of those games.
+static func _generated_counts(pre: Dictionary) -> Dictionary:
+	var out: Dictionary={}
+	var cards: Array=pre.get("maps",[])
+	if int(pre.get("version",0))!=2 or cards.size()!=int(pre.get("match_count",0)): return out
+	for card in cards:
+		if not card is Dictionary: return {}
+		var day:=int(card.get("day",0))
+		var a:=int(card.get("our_score",-1))
+		var b:=int(card.get("enemy_score",-1))
+		if day<1 or a<0 or b<0 or a==b or card.get("scoreboard",[]).size()!=10: return {}
+		var rows:=_month_rows(out,str(month(day)))
+		var seen: Dictionary={}
+		for entry in card["scoreboard"]:
+			if not entry is Dictionary: return {}
+			var id:=str(entry.get("id",""))
+			var team:=int(entry.get("team",-1))
+			if id.is_empty() or seen.has(id) or team not in [0,1]: return {}
+			seen[id]=true
+			var count: Dictionary=rows.get(id,{"wins":0,"losses":0})
+			var field: String="wins" if (a>b)==(team==0) else "losses"
+			count[field]=int(count[field])+1
+			rows[id]=count
+	return out
+
+static func _recover_global(c: Dictionary,s: Dictionary,before_serial: int,first_global: bool) -> void:
 	var current:=month(int(c.get("day",1)))
 	var closed:=int(s["closed_through"])
 	var people: Dictionary={}
@@ -81,6 +131,8 @@ static func _recover_global(c: Dictionary,s: Dictionary) -> void:
 	var pre_start:=month(int(pre.get("start_day",1)))
 	var pre_end:=month(int(pre.get("end_day",1)))
 	var suffix: Dictionary={}
+	var recovered: Dictionary={}
+	var generated:=_generated_counts(pre)
 	var match_archive: Dictionary=c.get("profile_match_archive",{})
 	var cards: Dictionary=match_archive.get("maps",{})
 	var stamps: Dictionary=match_archive.get("identity_by_match",{})
@@ -89,13 +141,14 @@ static func _recover_global(c: Dictionary,s: Dictionary) -> void:
 		var serial_text:=str(mid)
 		if not serial_text.is_valid_int(): continue
 		var serial:=int(serial_text)
-		if serial<=maxi(0,pre_count): continue
+		if serial<=maxi(0,pre_count) or (before_serial>0 and serial>=before_serial): continue
 		var card: Dictionary=cards[mid]
-		var day:=int(card.get("day",0))
+		var day:=_completion_day(card,int(card.get("day",0)))
 		if day<1: continue
 		var key:=month(day)
 		if key<=closed or key>current: continue
 		var k:=str(key)
+		if not first_global and not bool(s["global_partial"].get(k,false)): continue
 		var a:=int(card.get("our_score",-1))
 		var b:=int(card.get("enemy_score",-1))
 		if a<0 or b<0 or a==b or card.get("scoreboard",[]).size()!=10: continue
@@ -119,30 +172,43 @@ static func _recover_global(c: Dictionary,s: Dictionary) -> void:
 			var won: bool=(a>b)==(team==0)
 			var player_name:=str(entry.get("name",id))
 			var elo:=int(entry["elo_after"])
-			_add(_month_rows(s["global_months"],k),id,player_name,elo,won,serial,false)
+			_add(_month_rows(recovered,k),id,player_name,elo,won,serial,false)
 			var baseline: Dictionary=s["months"].get(k,{}).get(id,{})
-			# OPEN's durable counter is useful only when it cannot include
-			# generated-world games. For the hero generation never plays.
-			if not baseline.is_empty() and (id=="you" or pre_count==0 or key<pre_start or key>pre_end) and serial>int(baseline.get("serial",0)):
+			if not baseline.is_empty() and serial>int(baseline.get("serial",0)):
 				_add(_month_rows(suffix,k),id,player_name,elo,won,serial,false)
-	# Choose the more complete proven counter; never add two overlapping histories.
+	# Recover pruned matches from durable OPEN counters, less the maximum
+	# possible generated history. The old OPEN ledger itself is untouched.
 	for k in s["months"]:
 		var key:=int(k)
 		if key<=closed or key>current: continue
-		var target:=_month_rows(s["global_months"],str(k))
+		if not first_global and not bool(s["global_partial"].get(k,false)): continue
+		var target:=_month_rows(recovered,str(k))
 		for id in s["months"][k]:
-			if id!="you" and pre_count>0 and key>=pre_start and key<=pre_end: continue
+			if id!="you" and not people.has(id): continue
+			if id=="you" and not own.has("main"): continue
 			var baseline: Dictionary=s["months"][k][id].duplicate(true)
+			if before_serial>0 and int(baseline.get("serial",0))>=before_serial: continue
+			if id!="you" and pre_count>0 and key>=pre_start and key<=pre_end:
+				if generated.is_empty(): continue
+				var g: Dictionary=generated.get(k,{}).get(id,{})
+				var wins:=maxi(0,int(baseline.get("wins",0))-int(g.get("wins",0)))
+				var losses:=maxi(0,int(baseline.get("played",0))-int(baseline.get("wins",0))-int(g.get("losses",0)))
+				baseline["wins"]=wins
+				baseline["played"]=wins+losses
 			var extra: Dictionary=suffix.get(k,{}).get(id,{})
 			if not extra.is_empty():
 				baseline["played"]=int(baseline.get("played",0))+int(extra["played"])
 				baseline["wins"]=int(baseline.get("wins",0))+int(extra["wins"])
 				for field in ["serial","name","elo"]: baseline[field]=extra[field]
-			if int(baseline.get("played",0))>int(target.get(id,{}).get("played",0)): target[id]=baseline
-	for k in s["global_months"]: s["global_partial"][k]=true
-	for k in s["months"]:
-		if int(k)>closed and int(k)<=current: s["global_partial"][k]=true
-	if not cards.is_empty() and current>closed: s["global_partial"][str(current)]=true
+			if int(baseline.get("played",0))>0: target[id]=_merge_evidence(target.get(id,{}),baseline)
+	for k in recovered:
+		var target:=_month_rows(s["global_months"],k)
+		for id in recovered[k]: target[id]=_merge_evidence(target.get(id,{}),recovered[k][id])
+		s["global_partial"][k]=true
+	if first_global:
+		for k in s["months"]:
+			if int(k)>closed and int(k)<=current: s["global_partial"][k]=true
+		if not cards.is_empty() and current>closed: s["global_partial"][str(current)]=true
 
 # Serial comes from the actual shared match archive. Generated history is not
 # a live qualification match. Existing OPEN archives and payments stay intact.
@@ -161,16 +227,23 @@ static func record(c: Dictionary,p: Dictionary,id: String,won: bool,day: int,mat
 		player_name=str(p.get("faceit_name",p.get("name",id)))
 		elo=int(p.get("elo",650))
 		open_ok=npc_eligible(p)
-	if Moderation.banned(c,id,day): return false
-	var s:=state(c)
-	var key:=month(day)
+	var serial:=int(match_id)
+	var card: Dictionary=c.get("profile_match_archive",{}).get("maps",{}).get(match_id,{})
+	var completion:=_completion_day(card,day)
+	if Moderation.banned(c,id,completion): return false
+	var s:=state(c,serial)
+	var key:=month(completion)
 	if key<=int(s["closed_through"]): return false
 	var k:=str(key)
-	var accepted:=_add(_month_rows(s["global_months"],k),id,player_name,elo,won,int(match_id))
-	if open_ok:
-		var open_accepted:=_add(_month_rows(s["months"],k),id,player_name,elo,won,int(match_id))
-		accepted=accepted or open_accepted
-	return accepted
+	var global_rows:=_month_rows(s["global_months"],k)
+	var open_row: Dictionary=s["months"].get(k,{}).get(id,{})
+	# A previously accepted GLOBAL match cannot be replayed into OPEN after
+	# the player leaves a club. The legacy OPEN high-water mark also protects
+	# records whose detailed GLOBAL evidence was pruned.
+	if serial<=maxi(int(global_rows.get(id,{}).get("serial",0)),int(open_row.get("serial",0))): return false
+	_add(global_rows,id,player_name,elo,won,serial)
+	if open_ok: _add(_month_rows(s["months"],k),id,player_name,elo,won,serial)
+	return true
 
 static func _roster(c: Dictionary) -> Dictionary:
 	var active: Dictionary={}

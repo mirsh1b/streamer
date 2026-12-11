@@ -22,12 +22,12 @@ const SITES := {
 	"scene": ["SCENE", "Про-сцена", "Pro scene"],
 	"settings": ["MENU", "Настройки", "Settings"]
 }
-const ROUTES := {"OVERVIEW":"home","NEWS":"home","TRAINING":"home","CALENDAR":"home","AWARDS":"home","INBOX":"mail","FACEIT":"faceit","LADDER":"faceit","STATS":"faceit","FACEIT_SEASON":"faceit","LIVE":"faceit","AIM":"aim","CYBERSHOKE":"cybershoke","CS_UPDATES":"cs-updates","SOCIAL":"messages","CAREER":"team","ROSTER":"team","MARKET":"market","SKIN_MARKET":"skins","DARKNET":"darknet","SCENE":"scene","CLUBS":"scene","PRO_STATS":"scene","TOURNAMENTS":"scene","MENU":"settings","PROFILE":"home"}
-const VIEW_DEFAULTS := {"ProfileFACEITView":0,"ProfileCAREERView":0,"ProfileSOCIALView":0,"ProfileModes":0,"ProfileMODESView":0,"ProfileCHEMISTRYView":0,"profile_return_scroll":0,"faceit_award_season":0,"season_top_page":0,"faceit_season_section":"TOP","faceit_tab":"PLAY","aim_tab":"DUELS","aim_platform_profile":"you","aim_cup_id":"","aim_opponent":"","aim_mode":"RIFLE","dm_tab":"SERVERS","dm_platform_profile":"you","dm_server":0,"aim_history_filter":"ALL","aim_history_index":-1,"aim_history_page":0,"social_tab":"FRIENDS","link_public_identity":"you","social_contact_id":"","social_filter":"","social_status_filter":0,"profile_id":"you","profile_tab":"ATTRIBUTES","profile_return":"LADDER","ladder_filter":"ALL","ladder_sort":"ELO","ladder_search":"","ladder_page":0,"stats_page":0,"cs_update_tab":"NOTES","cs_update_serial":-1,"live_filter":"ALL","live_watch":""}
-const VIEW_FIELDS := {"FACEIT":["faceit_tab","stats_page"],"AIM":["aim_tab","aim_platform_profile","aim_cup_id","aim_opponent","aim_mode","aim_history_filter","aim_history_index","aim_history_page"],"CYBERSHOKE":["dm_tab","dm_platform_profile","dm_server"],"SOCIAL":["social_tab","link_public_identity","social_contact_id","social_filter","social_status_filter"],"PROFILE":["profile_id","profile_tab","profile_return","profile_return_scroll","ProfileFACEITView","ProfileCAREERView","ProfileSOCIALView","ProfileModes","ProfileMODESView","ProfileCHEMISTRYView"],"LADDER":["ladder_filter","ladder_sort","ladder_search","ladder_page"],"STATS":["stats_page"],"CS_UPDATES":["cs_update_tab","cs_update_serial"],"LIVE":["live_filter","live_watch"],"FACEIT_SEASON":["faceit_award_season","season_top_page","faceit_season_section"]}
-const META_FIELDS := ["link_public_identity","aim_platform_profile","dm_platform_profile","ProfileFACEITView","ProfileCAREERView","ProfileSOCIALView","ProfileModes","ProfileMODESView","ProfileCHEMISTRYView","season_top_page"]
+const ROUTES := {"OVERVIEW":"home","NEWS":"home","TRAINING":"home","CALENDAR":"home","AWARDS":"home","INBOX":"mail","FACEIT":"faceit","LADDER":"faceit","STATS":"faceit","FACEIT_SEASON":"faceit","FACEIT_MONTHLY":"faceit","LIVE":"faceit","AIM":"aim","CYBERSHOKE":"cybershoke","CS_UPDATES":"cs-updates","SOCIAL":"messages","CAREER":"team","ROSTER":"team","MARKET":"market","SKIN_MARKET":"skins","DARKNET":"darknet","SCENE":"scene","CLUBS":"scene","PRO_STATS":"scene","TOURNAMENTS":"scene","MENU":"settings","PROFILE":"home"}
+const VIEW_DEFAULTS := {"monthly_ladder_global":false,"monthly_ladder_month":0,"monthly_ladder_page":0,"monthly_ladder_search":"","ProfileFACEITView":0,"ProfileCAREERView":0,"ProfileSOCIALView":0,"ProfileModes":0,"ProfileMODESView":0,"ProfileCHEMISTRYView":0,"profile_return_scroll":0,"faceit_award_season":0,"season_top_page":0,"faceit_season_section":"TOP","faceit_tab":"PLAY","aim_tab":"DUELS","aim_platform_profile":"you","aim_cup_id":"","aim_opponent":"","aim_mode":"RIFLE","dm_tab":"SERVERS","dm_platform_profile":"you","dm_server":0,"aim_history_filter":"ALL","aim_history_index":-1,"aim_history_page":0,"social_tab":"FRIENDS","link_public_identity":"you","social_contact_id":"","social_filter":"","social_status_filter":0,"profile_id":"you","profile_tab":"ATTRIBUTES","profile_return":"LADDER","ladder_filter":"ALL","ladder_sort":"ELO","ladder_search":"","ladder_page":0,"stats_page":0,"cs_update_tab":"NOTES","cs_update_serial":-1,"live_filter":"ALL","live_watch":""}
+const VIEW_FIELDS := {"FACEIT_MONTHLY":["monthly_ladder_global","monthly_ladder_month","monthly_ladder_page","monthly_ladder_search"],"FACEIT":["faceit_tab","stats_page"],"AIM":["aim_tab","aim_platform_profile","aim_cup_id","aim_opponent","aim_mode","aim_history_filter","aim_history_index","aim_history_page"],"CYBERSHOKE":["dm_tab","dm_platform_profile","dm_server"],"SOCIAL":["social_tab","link_public_identity","social_contact_id","social_filter","social_status_filter"],"PROFILE":["profile_id","profile_tab","profile_return","profile_return_scroll","ProfileFACEITView","ProfileCAREERView","ProfileSOCIALView","ProfileModes","ProfileMODESView","ProfileCHEMISTRYView"],"LADDER":["ladder_filter","ladder_sort","ladder_search","ladder_page"],"STATS":["stats_page"],"CS_UPDATES":["cs_update_tab","cs_update_serial"],"LIVE":["live_filter","live_watch"],"FACEIT_SEASON":["faceit_award_season","season_top_page","faceit_season_section"]}
+const META_FIELDS := ["monthly_ladder_global","monthly_ladder_month","monthly_ladder_page","monthly_ladder_search","link_public_identity","aim_platform_profile","dm_platform_profile","ProfileFACEITView","ProfileCAREERView","ProfileSOCIALView","ProfileModes","ProfileMODESView","ProfileCHEMISTRYView","season_top_page"]
 const VIEW_ENUMS := {"faceit_season_section":["TOP","MINE","ARCHIVE"],"live_filter":["ALL","FRIENDS","PROFESSIONALS","TOP ELO","FOLLOWING","RECENT"],"cs_update_tab":["NOTES","META"],"faceit_tab":["PLAY","MATCHES","ACCOUNTS","AVATARS","REPORTS"],"aim_tab":["DUELS","CUPS","HISTORY","LADDER","MONTHLY","PROFILES"],"aim_mode":["RIFLE","PISTOL","AWP"],"aim_history_filter":["ALL","RIFLE","PISTOL","AWP"],"dm_tab":["SERVERS","RECORDS","PERSONAL","ANALYTICS","SUBSCRIPTIONS","PROFILES","SEASON","COACH"],"social_tab":["FRIENDS","INCOMING","OUTGOING","INVITES","MESSAGES","COMMUNITY","FILTERS","RIVALS","PARTNERS","LFG","LINK_PROFILE","GROUPS"],"profile_tab":["ATTRIBUTES","FACEIT","CAREER","SOCIAL","MODES","CHEMISTRY"],"ladder_filter":["ALL","ROOKIE","SEMI-PRO","T3","T2","T1","LVL 1","LVL 2","LVL 3","LVL 4","LVL 5","LVL 6","LVL 7","LVL 8","LVL 9","LVL 10","ELITE"],"ladder_sort":["ELO","SEASON ELO","RATING","ADR","WIN RATE","MATCHES","K/D","HS %","AVG KILLS"]}
-const FACEIT_ROUTES := ["FACEIT","PROFILE","LADDER","STATS","SOCIAL","LIVE","FACEIT_SEASON"]
+const FACEIT_ROUTES := ["FACEIT","PROFILE","LADDER","STATS","SOCIAL","LIVE","FACEIT_SEASON","FACEIT_MONTHLY"]
 const MEMORY_SUFFIX := ".browser.json"
 const MEMORY_VERSION := 1
 const MAX_VISIBLE_TABS := 5
@@ -330,7 +330,7 @@ static func local_pages(page: String) -> Array:
 		"home": return ["OVERVIEW","NEWS","PROFILE","TRAINING","CALENDAR","AWARDS"]
 		"team": return ["CAREER","ROSTER"]
 		"scene": return ["SCENE","TOURNAMENTS","PRO_STATS"]
-		"faceit": return ["LADDER","STATS","LIVE","FACEIT_SEASON"]
+		"faceit": return ["LADDER","STATS","LIVE","FACEIT_SEASON","FACEIT_MONTHLY"]
 		_: return []
 
 func _title(site: String) -> String:
@@ -801,7 +801,12 @@ static func sanitize_memory(raw: Variant) -> Dictionary:
 				for field in VIEW_FIELDS.get(page,[]):
 					var value: Variant = saved_fields.get(field,VIEW_DEFAULTS[field])
 					var fallback: Variant = VIEW_DEFAULTS[field]
-					if fallback is int and (value is int or value is float) and is_finite(float(value)):
+					if fallback is bool and value is bool:
+						fields[field]=value
+					elif field=="monthly_ladder_month" and (value is int or value is float) and is_finite(float(value)):
+						# Absolute calendar month keys exceed 10,000 (2026*12).
+						fields[field]=int(clampf(float(value),0.0,120000.0))
+					elif fallback is int and (value is int or value is float) and is_finite(float(value)):
 						fields[field] = clampi(int(clampf(float(value),-1.0,10000.0)),-1 if field in ["aim_history_index","cs_update_serial"] else 0,4 if field=="social_status_filter" else (2 if field=="dm_server" else 10000))
 					elif fallback is String and value is String:
 						if VIEW_ENUMS.has(field) and not value in VIEW_ENUMS[field]:

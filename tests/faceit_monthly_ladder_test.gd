@@ -69,6 +69,12 @@ func _initialize() -> void:
 	assert(L.state(c)["global_months"][str(key)]["you"]["played"]==26)
 	assert(L.standings(c,key,31,true)[1]["id"]=="you")
 	wallet["contract"]=previous_contract
+	assert(not L.record(c,c,"you",true,31,str(serial)))
+	assert(L.state(c)["months"][str(key)]["you"]["played"]==25)
+	pro["career_life"]["club"]=""
+	assert(not L.record(c,pro,"pro",false,31,"9009"))
+	assert(not L.state(c)["months"][str(key)].has("pro"))
+	pro["career_life"]["club"]="T3 CLUB"
 	var before:=int(L.Contract.state(c)["balance"])
 	c["day"]=32
 	L.close_before(c,32)
@@ -129,5 +135,37 @@ func _initialize() -> void:
 	assert(not L.record(legacy,legacy["faceit_players"][0],"pro",true,29,"3"))
 	assert(L.record(legacy,legacy["faceit_players"][0],"pro",true,30,"4"))
 	assert(L.state(legacy)["global_months"][str(key)]["pro"]["played"]==3)
-	print("PASS dual monthly ladders, pro and hero parity, qualification, real-result migration, archive, no duplicate awards and $900 OPEN fund")
+	# A live room begun on the last day but settled in the next month belongs
+	# to the new month even though its history retains the earlier start day.
+	var midnight:=Data.fresh_career()
+	midnight["day"]=32
+	midnight["faceit_players"]=[pro.duplicate(true)]
+	L.close_before(midnight,32)
+	midnight["profile_match_archive"]={"maps":{"100":{"day":31,"finished_at":31*1440}}}
+	assert(L.record(midnight,midnight["faceit_players"][0],"pro",true,31,"100"))
+	assert(L.state(midnight)["global_months"][str(key+1)]["pro"]["played"]==1)
+	assert(not L.record(midnight,midnight["faceit_players"][0],"pro",true,31,"100"))
+	# Old OPEN counters include a generated win, but prove additional
+	# pruned real matches. Re-running migration must never add them twice.
+	var older:=Data.fresh_career()
+	older["day"]=30
+	var amateur: Dictionary={"id":"npc_1234","name":"Amateur","elo":2000,"career_life":{"club":""}}
+	older["faceit_players"]=[amateur]
+	var amateur_board: Array=board.duplicate(true)
+	amateur_board[0]={"id":"npc_1234","name":"Amateur","elo_after":2000,"team":0}
+	var generated: Dictionary={"day":1,"our_score":13,"enemy_score":9,"scoreboard":amateur_board}
+	older["world_prehistory"]={"version":2,"match_count":1,"start_day":1,"end_day":2,"maps":[generated]}
+	var month_rows: Dictionary={"npc_1234":{"id":"npc_1234","name":"Amateur","elo":2000,"played":12,"wins":7,"serial":20}}
+	older["monthly_faceit_ladder"]={"months":{str(key):month_rows},"archive":{},"closed_through":key-1,"income":0}
+	older["profile_match_archive"]={"maps":{"20":{"day":25,"our_score":13,"enemy_score":9,"scoreboard":amateur_board},"21":{"day":30,"our_score":9,"enemy_score":13,"scoreboard":amateur_board}}}
+	# First settlement triggers migration after the new card has been stored.
+	assert(L.record(older,amateur,"npc_1234",false,30,"21"))
+	var newer:=L.state(older)
+	assert(newer["global_months"][str(key)]["npc_1234"]["played"]==12)
+	assert(newer["global_months"][str(key)]["npc_1234"]["wins"]==6)
+	assert(newer["months"][str(key)]["npc_1234"]["played"]==13)
+	newer.erase("global_v2")
+	assert(L.state(older)["global_months"][str(key)]["npc_1234"]["played"]==12)
+	assert(not L.record(older,amateur,"npc_1234",false,30,"21"))
+	print("PASS dual monthly ladders, pro and hero parity, qualification, real-result migration, midnight, archive, replay and $900 OPEN fund")
 	quit()
