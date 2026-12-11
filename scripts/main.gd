@@ -4103,8 +4103,13 @@ func _refresh_sleep_progress_ui() -> void:
 		return
 	var s := Calendar.state(career)
 	# Clock labels are driven by the lightweight display path every frame.
-	# The other widgets only need a refresh after a settled outer slice.
-	_draw_morning_clock(true)
+	# If no animated timestamp is active, refresh the settled clock directly;
+	# activity progress still has to be visible without rebuilding the page.
+	if morning_start_stamp>=0:
+		_draw_morning_clock(true)
+	else:
+		var minute := int(s["minute"])
+		_refresh_global_time_status(minute,_playing_room(),minute>=Calendar.NIGHT or minute<Calendar.MORNING)
 	if is_instance_valid(calendar_progress_label):
 		calendar_progress_label.text = _t(activity_name) + "  ·  %d%%" % activity_progress if activity_busy else (_faceit_busy_status() if match_busy else (_t("TIME RUNNING") if clock_running else _t("TIME PAUSED")))
 	if is_instance_valid(calendar_energy_bar):
