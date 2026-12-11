@@ -227,6 +227,7 @@ static func _official_team_header(ui,parent: Control,tag: String,score: int,won:
 	logo.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
 	box.add_child(logo)
 	var title := label(ui,box,club_name(tag),18,WHITE,true)
+	title.autowrap_mode=TextServer.AUTOWRAP_OFF
 	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	title.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	var result := label(ui,box,localized_text(ui,"VICTORY","ПОБЕДА") if won else localized_text(ui,"DEFEAT","ПОРАЖЕНИЕ"),12,GREEN if won else RED,true)
@@ -254,6 +255,7 @@ static func _official_scoreboard(ui,parent: Control,m: Dictionary,side: int,focu
 	team.add_child(heading_row)
 	var heading := label(ui,heading_row,localized_text(ui,"PLAYER / ROLE","ИГРОК / РОЛЬ"),12,MUTED,true)
 	heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	heading.autowrap_mode=TextServer.AUTOWRAP_OFF
 	for title in ["K","D","A","ADR","KAST","RTG"]: overview_cell(ui,heading_row,title,48,MUTED,true)
 	var best := _best_recorded_rating(m)
 	var team_best := _best_recorded_rating(m,side)
@@ -269,6 +271,8 @@ static func _official_scoreboard(ui,parent: Control,m: Dictionary,side: int,focu
 		var edge := GOLD if top_match else (Color("#b4bfe8") if top_team else (CYAN if featured else (GREEN if won else RED)))
 		var skin := Editorial.row_skin(edge,index,false,featured or top_match or top_team)
 		skin.set_content_margin_all(5)
+		if top_match: skin.border_width_left=4
+		if featured: skin.border_width_bottom=2
 		tile.add_theme_stylebox_override("panel",skin)
 		team.add_child(tile)
 		var row := HBoxContainer.new()
@@ -282,8 +286,8 @@ static func _official_scoreboard(ui,parent: Control,m: Dictionary,side: int,focu
 		var nickname := label(ui,identity,str(raw[ProStats.NAME]),14,CYAN if featured else WHITE,true)
 		nickname.autowrap_mode=TextServer.AUTOWRAP_OFF
 		nickname.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-		var role := ui._t(str(raw[ProStats.ROLE])) if not str(raw[ProStats.ROLE]).is_empty() else "—"
-		var subtitle := label(ui,identity,role+("  ·  "+localized_text(ui,"YOUR VIEW","ВЫБРАН") if featured else ""),10,MUTED)
+		var role: String = ui._t(str(raw[ProStats.ROLE])) if not str(raw[ProStats.ROLE]).is_empty() else "—"
+		var subtitle := label(ui,identity,role+("  ·  "+localized_text(ui,"VIEWED PLAYER","В ПРОФИЛЕ") if featured else ""),10,MUTED)
 		subtitle.autowrap_mode=TextServer.AUTOWRAP_OFF
 		subtitle.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		if top_match or top_team:
@@ -355,7 +359,7 @@ static func _open_official_map(ui,m: Dictionary,focus_id: String="") -> void:
 	body.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation",8)
 	scroll.add_child(body)
-	var viewport := ui.get_viewport_rect().size
+	var viewport: Vector2 = ui.get_viewport_rect().size
 	var width := mini(1320,int(viewport.x*0.94))
 	var teams: BoxContainer=HBoxContainer.new() if width>=1160 else VBoxContainer.new()
 	teams.add_theme_constant_override("separation",8)
