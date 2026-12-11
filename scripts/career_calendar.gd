@@ -104,6 +104,9 @@ static func mark_activity(c: Dictionary, kind: String, count: int = 1) -> void:
 		s["activity_starts"].append({"at":now,"kind":kind})
 
 static func reason(c: Dictionary, kind: String, cup: bool = false) -> String:
+	# UI probes during scene handover must not initialize activities in a partial save.
+	if not c.has("day"):
+		return "Career is not loaded."
 	if not kind in ["FACEIT","OFFICIAL","TRIAL","TRAINING","REST","AIM_DUEL"]:
 		return "Unknown activity."
 	if kind != "REST" and Injuries.blocked(c,int(c.get("day",1))):
