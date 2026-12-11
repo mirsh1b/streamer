@@ -4,6 +4,7 @@ const ORANGE := Color("#ff8b45")
 const BLUE := Color("#69c8e8")
 const WHITE := Color("#eef1f5")
 const MUTED := Color("#a3abb6")
+const MatchDate = preload("res://scripts/match_datetime.gd")
 
 static func revision(game: Dictionary) -> Array:
 	return [str(game.get("id","")),int(game.get("rounds",0)),bool(game.get("finished",false))]
@@ -107,8 +108,12 @@ static func style(button: Button, game: Dictionary, result: Dictionary, map_text
 	var score_label:=label(score_box,score,18,WHITE)
 	score_label.name="LiveCardScore"
 	score_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	var meta := label(body,"%d ELO · %s %d"%[avg,"Раундов" if ru else "Rounds",int(game.get("rounds",0))],11,MUTED)
+	var start_text:=MatchDate.compact(lobby.get("match_start",-1))
+	var meta_text:="%d ELO · %s %d"%[avg,"Раундов" if ru else "Rounds",int(game.get("rounds",0))]
+	if not start_text.is_empty(): meta_text+="  ·  "+start_text
+	var meta := label(body,meta_text,10,MUTED)
 	meta.name="LiveCardMeta"
+	if not start_text.is_empty(): meta.tooltip_text=MatchDate.label(lobby.get("match_start",-1),ru)
 	button.set_meta("live_round_revision",revision(game))
 
 # Preserve the clickable Button and all of its children during score updates.
@@ -127,6 +132,8 @@ static func refresh_score(button: Button, game: Dictionary, result: Dictionary, 
 	status.text=("ИТОГ" if ru else "FINAL") if final else "● LIVE"
 	status.add_theme_color_override("font_color",MUTED if final else ORANGE)
 	numbers.text=score
-	meta.text="%d ELO · %s %d"%[avg,"Раундов" if ru else "Rounds",int(game.get("rounds",0))]
+	var start_text:=MatchDate.compact(lobby.get("match_start",-1))
+	meta.text="%d ELO · %s %d"%[avg,"Раундов" if ru else "Rounds",int(game.get("rounds",0))]+("  ·  "+start_text if not start_text.is_empty() else "")
+	meta.tooltip_text=MatchDate.label(lobby.get("match_start",-1),ru) if not start_text.is_empty() else ""
 	button.tooltip_text="%s · %s\n%s %s %s\n%d ELO"%[("ЗАВЕРШЁН" if ru else "FINAL") if final else "LIVE",str(lobby["map"]),str(lobby["ours"][0]["name"]),score,str(lobby["theirs"][0]["name"]),avg]
 	button.set_meta("live_round_revision",revision(game))
