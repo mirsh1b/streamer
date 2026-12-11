@@ -669,6 +669,7 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 		var assist_candidates: Array = []
 		var assist_weights: Array[float] = []
 		assist_weights.resize(10)
+		var site_terms := PackedFloat64Array()
 		while winner == -1:
 			if alive[0].is_empty() or alive[1].is_empty():
 				if alive[ct_team].is_empty():
@@ -699,7 +700,9 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 			if round_balance_model>=RoundV4.VERSION and not planted:
 				var utility_count:=0
 				for member in alive[t_team]: utility_count+=int(players[member]["utility"])
-				plant_chance=RoundV4.plant_chance(t_tactic,alive[t_team].size(),alive[ct_team].size(),utility_count,captain[t_team],captain[ct_team])+RoundV4.site_access(str(result["map"]).to_upper(),site,alive[ct_team],players,result["scoreboard"])
+				if site_terms.is_empty():
+					site_terms=RoundV4.site_cover_terms(str(result["map"]).to_upper(),site,alive[ct_team],players,result["scoreboard"])
+				plant_chance=RoundV4.plant_chance(t_tactic,alive[t_team].size(),alive[ct_team].size(),utility_count,captain[t_team],captain[ct_team])+RoundV4.site_access_from_terms(alive[ct_team],site_terms)
 				plant_chance=clampf(plant_chance,0.08,0.75)
 			if not emergency and not planted and step >= (3 if round_balance_model>=RoundV4.VERSION else 2) and rng.randf() < plant_chance:
 				var planter: int = RoundV4.planter(alive[t_team],players,result["scoreboard"]) if round_balance_model>=RoundV4.VERSION else int(alive[t_team].back())

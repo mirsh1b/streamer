@@ -504,7 +504,7 @@ static func _advance_v2(state: Dictionary,result: Dictionary,entry: Dictionary,f
 	for e in entry.get("events",[]):
 		var actor := int(e.get("actor",-1))
 		if actor<0 or actor>=10: continue
-		var actor_score := _score(entry,int(actor>=5))
+		var actor_score := winner_score if int(actor>=5)==winner else loser_score
 		match str(e.get("type","")):
 			"defuse": _fact_candidate(candidates,"DEFUSE",actor,"TEAM",actor_score)
 			"flash": _fact_candidate(candidates,"FLASH",actor,"TEAM",actor_score)

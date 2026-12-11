@@ -1,0 +1,8 @@
+# Build 1058 — three-day optimization baseline (2026-12-11)
+
+Published stable: ed6b869b09417a0ffe01ed93c8f5a1f9d247c5e3; Actions run 48775533198, artifact 16518991203.
+Godot 4.7.2, Linux headless, GDScript fallback, AMD EPYC 9V74, five logical CPUs. Fresh career, seed 123456 after world initialization, 1300 NPCs. Three complete calendar days: 21.286136, 23.596417, 22.731505 s; simulation 67.614058 s, mean 22.538019 s. LIVE 40.294239 s, DM 22.297183 s, midnight 2.042679 s. 596 LIVE maps, 14751 rounds. Save snapshot 1.110918 s, full save 3.758761 s, reload 1.544698 s, 6301808 bytes. Peak RSS 1558012 KiB. Total including checkpoint 72.919396 s; process 113.37 s. These are historical local baseline values, not a current-main or Windows native benchmark.
+
+First follow-up on 97700bfe9d9e39fb9bddd418d4948c04b88d19fe: freeze immutable DM weapon/style coefficients once, retain public fresh-dictionary API and unknown-loadout fallback; compute the deterministic arrival time curve once per roster fill, no mutable NPC decisions cached. Reuse fallback round site-cover terms for surviving defenders in original order; keep the native path and original public site_access method. Reuse formatted score in match chat without altering candidate ordering or RNG. No change to balance, time steps, populations, contact counts, ratings or chat frequency intended.
+
+Validation: static source review only. No Godot compile, fixture execution, new simulation, CI dispatch or measured speedup in this follow-up, per user instruction. Before claiming improvement, compare the same three-day baseline with equivalent seed, hardware, runtime backend and instrumentation. Check exact match and DM outcomes and save/reload.

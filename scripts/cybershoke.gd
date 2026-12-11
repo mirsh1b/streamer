@@ -272,6 +272,22 @@ static func skill_weights(weapon: String,style: String) -> Dictionary:
 		weights[key] = float(weights[key])/sum
 	return weights
 
+# These normalized weights depend only on immutable weapon/style constants.
+# Build once at script initialization, before any worker can read them.
+# Public skill_weights still returns a fresh, independently mutable dictionary.
+static var _mechanics_weights: Dictionary = {}
+
+static func _static_init() -> void:
+	for weapon in WEAPONS:
+		var by_style := {}
+		for style in STYLES:
+			var weights := skill_weights(weapon,style)
+			weights.make_read_only()
+			by_style[style]=weights
+		by_style.make_read_only()
+		_mechanics_weights[weapon]=by_style
+	_mechanics_weights.make_read_only()
+
 static func power(p: Dictionary, weapon: String, style: String) -> float:
 	return _effective_power(p,weapon,mechanical_strength(p,weapon,style))
 
@@ -476,7 +492,10 @@ static func mechanical_strength(p: Dictionary,weapon: String,style: String) -> f
 	return _mechanics_from_attributes(Attributes.ensure(p)["attributes"],weapon,style)
 
 static func _mechanics_from_attributes(attrs: Dictionary,weapon: String,style: String) -> float:
-	var weights := skill_weights(weapon,style)
+	var by_style: Dictionary = _mechanics_weights.get(weapon,{})
+	var weights: Dictionary = by_style.get(style,{})
+	# Unknown legacy loadouts retain the original fallback normalization.
+	if weights.is_empty(): weights=skill_weights(weapon,style)
 	var total := 0.0
 	for key in weights: total += float(attrs[key])*float(weights[key])
 	return clampf(total,0.0,100.0)
@@ -576,7 +595,13 @@ static func daily_dm_intent(p: Dictionary,day: int,category: String) -> bool:
 		chance = mini(98,roundi(float(chance)*Activity.weekend_interest(p,day)))
 	return _personal_choice(p,"dm-day/%d"%day,100)<clampi(roundi(float(chance)*TrainingPlan.motivation(p,day)),5,98)
 
-static func wants(c: Dictionary, p: Dictionary, day: int, minute: int, bucket: int,busy_index: Variant = null, profile: Dictionary = {}, camp_hint: int = -2) -> bool:
+static func _arrival_time_factor(minute: int) -> float:
+	var hour := float(minute)/60.0
+	var evening := exp(-pow((hour-19.5)/5.0,2.0))
+	var daytime := exp(-pow((hour-13.0)/6.0,2.0))
+	return 0.52+0.54*daytime+0.68*evening
+
+static func wants(c: Dictionary, p: Dictionary, day: int, minute: int, bucket: int,busy_index: Variant = null, profile: Dictionary = {}, camp_hint: int = -2, time_factor: float = -1.0) -> bool:
 	if bucket<int(p.get("dm_rest_until",-1)) or NPC_DM_LIMIT-npc_minutes(p,day)<15:
 		return false
 	var profile_enabled := not profile.is_empty()
@@ -607,9 +632,8 @@ static func wants(c: Dictionary, p: Dictionary, day: int, minute: int, bucket: i
 	# The evening preference raises actual willingness to start; night owls
 	# can still train during their own waking hours. No hard occupancy floor.
 	var hour := float(minute)/60.0
-	var evening := exp(-pow((hour-19.5)/5.0,2.0))
-	var daytime := exp(-pow((hour-13.0)/6.0,2.0))
-	var chance := float(baseline+affinity)*(0.52+0.54*daytime+0.68*evening)
+	var factor := _arrival_time_factor(minute) if time_factor<0.0 else time_factor
+	var chance := float(baseline+affinity)*factor
 	if category not in Activity.PRO_KINDS:
 		# Distribute actual first sessions across waking hours instead of
 		# exhausting everybody's budget at the beginning of their FACEIT window.
@@ -725,6 +749,7 @@ static func sync(c: Dictionary, at: int, excluded: Array = [],use_busy_index: bo
 	rng.seed = ("dm-roster/%d"%bucket).hash()
 	# Membership and game time cannot change during this synchronous fill.
 	var own_reserve := reserve_access(c)
+	var time_factor := _arrival_time_factor(minute)
 	for index in range(MAPS.size()):
 		var server: Dictionary = s["servers"][index]
 		var player_here := not active.is_empty() and int(active.get("server",-1))==index
@@ -791,7 +816,7 @@ static func sync(c: Dictionary, at: int, excluded: Array = [],use_busy_index: bo
 				if chosen_map<0: chosen_map=posmod((id+"/dm-server").hash(),3)
 				if chosen_map!=index or (rows.size()>=PUBLIC_CAPACITY-int(player_here and not own_reserve) and not npc_pass(c,p,at)):
 					continue
-				if not wants(c,p,day,minute,bucket,busy_index,{},camp_map) or Moderation.banned(c,id,day):
+				if not wants(c,p,day,minute,bucket,busy_index,{},camp_map,time_factor) or Moderation.banned(c,id,day):
 					continue
 				var departure := _departure_bucket(c,p,at,busy_index)
 				if departure<0: continue

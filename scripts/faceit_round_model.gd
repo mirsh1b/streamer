@@ -41,14 +41,34 @@ static func trade_exposure(a: Dictionary, weapon: String) -> float:
 
 # A surviving site anchor and rotations determine whether the opening produced access.
 const ANCHORS := {"MIRAGE":{"A":["A ANCHOR","CONNECTOR"],"B":["B ANCHOR","SHORT"]},"INFERNO":{"A":["A PIT","A SITE"],"B":["BANANA","B SITE"]},"ANCIENT":{"A":["A SITE","DONUT"],"B":["CAVE","B SITE"]},"NUKE":{"A":["A SITE","OUTSIDE"],"B":["RAMP","B SITE"]},"ANUBIS":{"A":["A SITE","CONNECTOR"],"B":["CANAL","B SITE"]}}
+static func _site_cover(i: int, anchors: Array, players: Array, board: Array) -> float:
+	var a: Dictionary=players[i]["development"]["attributes"]
+	var readiness:=0.7+0.3*(float(a.get("positioning",34.0))+float(a.get("game_sense",34.0)))/200.0
+	return readiness*(1.0 if board[i].get("ct_position","") in anchors else 0.30)
+
 static func site_access(map_name: String, site: String, defenders: Array, players: Array, board: Array) -> float:
 	var anchors: Array=ANCHORS.get(map_name,{}).get(site,[])
 	var cover:=0.0
 	for member in defenders:
+		cover+=_site_cover(int(member),anchors,players,board)
+	return clampf((2.3-cover)*0.025,-0.04,0.06)
+
+# Within a single round the selected site, attributes and CT assignments
+# are frozen. Only the actual surviving defender list changes.
+static func site_cover_terms(map_name: String, site: String, defenders: Array, players: Array, board: Array) -> PackedFloat64Array:
+	var anchors: Array=ANCHORS.get(map_name,{}).get(site,[])
+	var terms := PackedFloat64Array()
+	terms.resize(10)
+	for member in defenders:
 		var i:=int(member)
-		var a: Dictionary=players[i]["development"]["attributes"]
-		var readiness:=0.7+0.3*(float(a.get("positioning",34.0))+float(a.get("game_sense",34.0)))/200.0
-		cover+=readiness*(1.0 if board[i].get("ct_position","") in anchors else 0.30)
+		terms[i]=_site_cover(i,anchors,players,board)
+	return terms
+
+static func site_access_from_terms(defenders: Array, terms: PackedFloat64Array) -> float:
+	var cover:=0.0
+	# Keep the original addition order; no subtraction-based incremental sum.
+	for member in defenders:
+		cover+=terms[int(member)]
 	return clampf((2.3-cover)*0.025,-0.04,0.06)
 
 static func planter(attackers: Array, players: Array, board: Array) -> int:
