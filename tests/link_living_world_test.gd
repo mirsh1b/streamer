@@ -141,7 +141,7 @@ func _run() -> void:
 	# Context memory follows the most recent substantive question, not an action.
 	later["day"]=int(later["day"])+1
 	var question_text := "Как тренируешься?"
-	assert(D.send_text(later,saved,id,question_text,"ONLINE","",0.0))
+	assert(D.send_text(later,saved,id,question_text,"SLEEPING","",0.0))
 	var question_serial := int(saved["dialogue_serial"])
 	var answered := false
 	var next_minute := (int(later["day"])-1)*1440+int(later["calendar"]["minute"])+60
