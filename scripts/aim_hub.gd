@@ -992,7 +992,11 @@ static func _update_registration(c: Dictionary, reg: Dictionary, now: int) -> vo
 static func entry_reason(c: Dictionary, event_id: String = "") -> String:
 	if Injuries.blocked(c,int(c.get("day",1))): return "INJURED"
 	var reg := sync_cups(c,event_id)
-	var s := state(c)
+	return entry_reason_for(c,reg,state(c))
+
+# The LIVE view consumes settled data; it must not start a match on refresh.
+static func entry_reason_for(c: Dictionary,reg: Dictionary,s: Dictionary) -> String:
+	if Injuries.blocked(c,int(c.get("day",1))): return "INJURED"
 	if reg.is_empty():
 		return "CLOSED"
 	if reg["status"]=="OPEN" and reg["roster"].has("you"):
@@ -1012,7 +1016,7 @@ static func entry_reason(c: Dictionary, event_id: String = "") -> String:
 		return "FULL"
 	if int(s["played"])<5:
 		return "QUALIFICATION"
-	if int(reg.get("max_elo",0))>0 and cup_rating(c,c)>int(reg["max_elo"]):
+	if int(reg.get("max_elo",0))>0 and _cup_rating_from_state(s,c)>int(reg["max_elo"]):
 		return "RATING_LIMIT"
 	if int(Pro.state(c).get("balance",0))<entry_fee(reg): return "NO_MONEY"
 	return ""

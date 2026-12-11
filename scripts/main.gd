@@ -3835,7 +3835,7 @@ func _enter_qualification() -> void:
 
 func _save_faceit_social() -> void:
 	var saved: bool = SaveManager.stage_career(career)
-	_show_page(active_page)
+	if not AimUI.refresh_cups(self): _show_page(active_page)
 	if not saved:
 		page_container.add_child(_label("SAVE FAILED — social changes are only in memory.", 12, RED, true))
 
@@ -3918,6 +3918,7 @@ func _refresh_clock() -> void:
 		var aim_progress := page_container.find_child("AimLiveProgress",true,false) as ProgressBar
 		if is_instance_valid(aim_progress):
 			aim_progress.value = float(activity_progress)
+		AimUI.refresh_cups(self)
 
 
 func _refresh_sleep_progress_ui() -> void:
@@ -3956,6 +3957,7 @@ func _refresh_sleep_progress_ui() -> void:
 		var aim_progress := page_container.find_child("AimLiveProgress",true,false) as ProgressBar
 		if is_instance_valid(aim_progress):
 			aim_progress.value = float(activity_progress)
+		AimUI.refresh_cups(self)
 
 
 func _prune_guest_party() -> void:
@@ -4339,7 +4341,8 @@ func _live_page_interval() -> int:
 		"LIVE": return 3
 		"CYBERSHOKE": return 0 if dm_tab=="SERVERS" else 15
 		"FACEIT": return 0 if faceit_tab in ["ACCOUNTS","AVATARS"] or room_open else 15
-		"SOCIAL","INBOX","AIM","DARKNET": return 15
+		"AIM": return 0 if aim_tab=="CUPS" else 15
+		"SOCIAL","INBOX","DARKNET": return 15
 		"PROFILE","PRO_STATS": return 15
 		"LADDER","FACEIT_MONTHLY","FACEIT_SEASON","STATS": return 60
 		"OVERVIEW","TRAINING","CALENDAR","CAREER","MARKET","SKIN_MARKET","CLUBS","SCENE","TOURNAMENTS","ROSTER","AWARDS","NEWS": return 30
@@ -4388,6 +4391,7 @@ func _flush_live_page_refresh() -> bool:
 	var handled := false
 	match active_page:
 		"LIVE": handled=LiveCenter.refresh(self)
+		"AIM": handled=AimUI.refresh_cups(self)
 		"OVERVIEW":
 			var dashboard = _cyber_dashboard()
 			handled=dashboard!=null and dashboard.refresh_clock_page(self)
@@ -4445,7 +4449,8 @@ func _timed_activity(kind: String, minutes: int, pacing_speed: int = 1) -> void:
 	activity_busy = true
 	activity_name = kind
 	activity_progress = 0
-	_show_page(active_page if faceit_workspace else ("AIM" if kind == "AIM_DUEL" and active_page == "AIM" else "CALENDAR"))
+	if not (kind=="AIM_DUEL" and active_page=="AIM" and aim_tab=="CUPS" and AimUI.refresh_cups(self)):
+		_show_page(active_page if faceit_workspace else ("AIM" if kind == "AIM_DUEL" and active_page == "AIM" else "CALENDAR"))
 	var remaining := minutes
 	while remaining > 0:
 		if pacing_speed > 0:
@@ -4466,7 +4471,10 @@ func _finish_activity(save_result: int = -1) -> void:
 	var saved := SaveManager.stage_career(career) if save_result<0 else save_result==1
 	var destination := activity_return_page if active_page == "CALENDAR" and not activity_return_page.is_empty() else active_page
 	activity_return_page = ""
-	_show_page(destination)
+	if not (destination=="AIM" and AimUI.refresh_cups(self)):
+		_show_page(destination)
+	else:
+		_refresh_clock()
 	if not saved:
 		page_container.add_child(_label("SAVE FAILED — progress is only in memory.", 13, RED, true))
 
@@ -5511,9 +5519,12 @@ func _aim_play(cup: bool = false,challenge_id: String = "",money: bool = false) 
 	if not Calendar.begin(career, "AIM_DUEL",cup):
 		return
 	var start := Calendar.stamp(career)
+	if cup:
+		set_meta("aim_display_cup",Aim.state(career)["cup"].duplicate(true))
 	var result := Aim.play_money(career,randi()) if money else (Aim.cup_match(career) if cup else (Aim.play_challenge(career,challenge_id,randi()) if not challenge_id.is_empty() else Aim.ranked(career, aim_opponent, aim_mode, randi())))
 	aim_opponent = ""
 	if result.is_empty():
+		if has_meta("aim_display_cup"): remove_meta("aim_display_cup")
 		Calendar.cancel_aim_start(career)
 		if not challenge_id.is_empty():
 			aim_notice = "Не удалось начать дуэль. Вызов сохранён, попробуй позже." if ui_language=="ru" else "Could not start the duel. Challenge kept; try later."
@@ -5524,6 +5535,7 @@ func _aim_play(cup: bool = false,challenge_id: String = "",money: bool = false) 
 	if not aim_person.is_empty():
 		NPCActivity.reserve_aim(aim_person,int(career["day"]),int(Calendar.state(career)["minute"]),Calendar.AIM_MINUTES)
 	await _timed_activity("AIM_DUEL", Calendar.AIM_MINUTES)
+	if has_meta("aim_display_cup"): remove_meta("aim_display_cup")
 	aim_busy_ids.clear()
 	Calendar.record(career, "AIM_DUEL", start, "%s %d:%d" % [result["mode"], result["our_score"], result["enemy_score"]])
 	aim_tab = "CUPS" if cup else "HISTORY"
@@ -5536,7 +5548,7 @@ func _aim_pick_cup(id: String) -> void:
 	if match_busy or activity_busy or Aim.sync_cups(career,id).is_empty():
 		return
 	aim_cup_id = id
-	_show_page("AIM")
+	if not AimUI.refresh_cups(self): _show_page("AIM")
 
 func _aim_enter_cup() -> void:
 	if match_busy or activity_busy:

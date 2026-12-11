@@ -81,6 +81,9 @@ jobs:
           timeout 30s godot --headless --path . --script res://tests/matchroom_broadcast_test.gd 2>&1 | tee test-output/matchroom-broadcast.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script|Assertion failed' test-output/matchroom-broadcast.log; then exit 1; fi
           grep -F 'PASS: matchroom team colors' test-output/matchroom-broadcast.log
+          timeout 30s godot --headless --path . --script res://tests/aim_live_bracket_test.gd 2>&1 | tee test-output/aim-live-bracket.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Assertion failed' test-output/aim-live-bracket.log; then exit 1; fi
+          grep -F 'PASS: live bracket keeps unchanged match cards' test-output/aim-live-bracket.log
       - name: Verify exact optimized rankings and NPC party decisions
         shell: bash
         run: |
