@@ -3019,9 +3019,6 @@ func _set_profile_tab(tab: String) -> void:
 	if not faceit_workspace:
 		_open_link_identity(profile_id)
 		return
-	if tab=="MODES":
-		_open_link_identity(profile_id)
-		return
 	# Keep old explicit social actions compatible with the unified FACEIT profile.
 	if faceit_workspace and tab=="SOCIAL":
 		profile_tab="FACEIT"
