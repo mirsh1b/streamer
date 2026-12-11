@@ -13,7 +13,7 @@ const Snapshot = preload("res://scripts/news_event_snapshot.gd")
 
 static func _results(ui,event: Dictionary) -> void:
 	var mvp: Dictionary=event.get("mvp",{})
-	var summary := {"name":event.get("name",""),"tier":event.get("tier",""),"edition":event.get("edition",0),"champion":event.get("champion",""),"runner_up":event.get("runner_up",""),"mvp":mvp.get("name","")}
+	var summary := {"name":event.get("name",""),"tier":event.get("tier",""),"edition":event.get("edition",0),"champion":event.get("champion",""),"runner_up":event.get("runner_up",""),"mvp":mvp.get("name",""),"mvp_id":mvp.get("id","")}
 	if mvp.has("rating"): summary["rating"]=mvp["rating"]
 	ResultUI.open_event(ui,summary,Snapshot.cup_card(event),int(event.get("start",0))+3)
 
