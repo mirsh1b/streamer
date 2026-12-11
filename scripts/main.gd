@@ -4086,11 +4086,13 @@ func _build_clock_controls(parent: Control, global: bool = false) -> void:
 		clock_sleep_buttons.append(sleep)
 		morning_controls.add_child(sleep)
 		for speed in MORNING_SPEEDS:
-			var button := _button("×%d" % int(speed), Callable(self, "_set_morning_speed").bind(float(speed)), false)
-			button.name = "GlobalMorningSpeed" + str(int(speed))
+			var maximum: bool = speed==MorningSkipSpeed.MAXIMUM
+			var speed_caption := MorningSkipSpeed.caption(float(speed))
+			var button := _button(speed_caption, Callable(self, "_set_morning_speed").bind(float(speed)), false)
+			button.name = "GlobalMorningSpeed" + ("Max" if maximum else str(int(speed)))
 			button.toggle_mode = true
-			button.custom_minimum_size = Vector2(32, 28)
-			button.tooltip_text = ("Скорость перехода к утру ×%d" if ui_language=="ru" else "Next morning speed ×%d") % int(speed)
+			button.custom_minimum_size = Vector2(52 if maximum else 32, 28)
+			button.tooltip_text = ("Максимальная скорость компьютера: без искусственных задержек, все события сохраняются." if ui_language=="ru" else "Hardware-limited speed: no artificial delays, all events preserved.") if maximum else (("Скорость перехода к утру " if ui_language=="ru" else "Next morning speed ")+speed_caption)
 			button.set_meta("morning_speed", speed)
 			morning_speed_buttons.append(button)
 			morning_controls.add_child(button)
@@ -4144,7 +4146,7 @@ func _refresh_global_time_status(minute: int, room_clock: bool, night: bool, dis
 		elif activity_busy:
 			status += " · %d%%" % activity_progress
 			if activity_name == "END DAY / SLEEP":
-				status += " · ×%d" % int(morning_speed)
+				status += " · " + MorningSkipSpeed.caption(morning_speed)
 		var failed := SaveManager.has_save_failure()
 		if failed:
 			status += " · " + ("СБОЙ СОХР." if ui_language=="ru" else "SAVE ERROR")
