@@ -46,3 +46,5 @@ Next session: verify 3A dedicated CI and proceed to 3B independent LINK contacts
 - [ ] 8B: observer-local social consequences, disclosure and account-versus-person graph policy; depends on stages 4–7. No automatic public exposure of private contracts or transactions. Earlier stages remain open.
 
 - [ ] 9B.1: shared public professional dossier and conflict-aware current club display implemented, with separate checked/legacy map counts; isolated regression 92/92. Existing reputation/scouting formulas unchanged, visual and production verification still open.
+
+Stage 8A increment: public LINK projections reject locked/contract accounts (82a4778); newly captured return metadata excludes old verification (4bea5b5); trade busy check resolves human lobby aliases to their operator (4205008). Shared loan_account guard requires matching UID, slot, lock and executor/client separation before progress, sanctions or settlement (99bdc41). Inconsistent loans remain unresolved rather than automatically transferred. Static review only; legacy contract compatibility and runtime lifecycle gates remain open. No balance change or new simulation.
