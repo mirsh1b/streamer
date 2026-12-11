@@ -94,3 +94,7 @@ Every new match freezes account-local preferences for trailing, leading, close s
 ## Revision 11 — 50 individual voice packs
 
 Added 50 previously unprofiled named roster entries: 30 based on public interview/comment text or excerpts (27 direct, 3 cross-game), 20 original fictional packs without behavioral evidence. Three bilingual contexts each (team setback, trade acknowledgement, apology), with literal recipient substitution. Existing V10 renderer consumes frozen three-pair packs unchanged, so no additional generation layer or old replay path change is necessary. New lobbies carry revision 11. The source registry and per-person evidence classification are in `docs/faceit_chat_public_voice_research.md`. No tests, engine launch, simulations or CI. No balance or cap change.
+
+## Revision 12 — 50 further individual voices
+
+Added 50 previously unprofiled named roster entries: 28 with public material references (24 direct text, 2 third-party, 1 video synopsis, 1 cross-game), 22 original fictional models without behavioral evidence. Three bilingual contexts each (team setback, actual trade acknowledgement, apology). Reuses the V10 renderer and frozen account-specific packs; no new runtime layer. V1–V11 replays keep their stored voice packs. The evidence inventory is `docs/faceit_chat_public_voice_research.md`. No tests, builds, engine launch, simulations or CI. No gameplay or message-cap change.
