@@ -237,6 +237,29 @@ jobs:
           if ! gh release view "$immutable" >/dev/null 2>&1; then
             gh release create "$immutable" dist/NextRoundLauncher.exe dist/NextRoundLauncher.exe.gz --target main --prerelease --latest=false --title "$title · build $GITHUB_RUN_NUMBER"
           fi
+          # Never move the update pointer to an incomplete immutable download.
+          # Compare the uploaded bytes' metadata with the exact tested files.
+          verify_assets() {
+            local release_tag="$1"
+            shift
+            local metadata="$RUNNER_TEMP/launcher-asset-check.json"
+            gh api "repos/$GH_REPO/releases/tags/$release_tag" > "$metadata"
+            python3 - "$metadata" "$@" <<'PY'
+          import hashlib, json, pathlib, sys
+          assets = {a["name"]: a for a in json.loads(pathlib.Path(sys.argv[1]).read_text())["assets"] if a.get("state") == "uploaded"}
+          for path in map(pathlib.Path, sys.argv[2:]):
+              asset = assets.get(path.name, {})
+              if asset.get("size") != path.stat().st_size:
+                  raise SystemExit(f"Missing asset or size mismatch: {path.name}")
+              if asset.get("digest"):
+                  with path.open("rb") as stream:
+                      digest = hashlib.file_digest(stream, "sha256").hexdigest()
+                  if asset["digest"] != "sha256:" + digest:
+                      raise SystemExit(f"SHA-256 mismatch: {path.name}")
+              print(f"Verified published asset {path.name}: {path.stat().st_size} bytes")
+          PY
+          }
+          verify_assets "$immutable" dist/NextRoundLauncher.exe dist/NextRoundLauncher.exe.gz
           # Preserve the endpoint already embedded in every v1 installation.
           tag=nr-launcher-v1
           mkdir -p "$RUNNER_TEMP/previous-launcher"
@@ -250,7 +273,10 @@ jobs:
           else
             gh release create "$tag" dist/NextRoundLauncher.exe dist/launcher-preview.png --target main --prerelease --latest=false --title "$title" --notes "$notes"
           fi
+          # Confirm the EXE before advertising its manifest to installed launchers.
+          verify_assets "$tag" dist/NextRoundLauncher.exe
           gh release upload "$tag" dist/launcher-manifest.json --clobber
+          verify_assets "$tag" dist/NextRoundLauncher.exe dist/launcher-manifest.json
           # Verify the actual published pointer, not just a successful upload.
           mkdir -p "$RUNNER_TEMP/published-launcher"
           gh release download "$tag" --pattern launcher-manifest.json --dir "$RUNNER_TEMP/published-launcher" --clobber
