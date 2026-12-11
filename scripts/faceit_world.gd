@@ -372,8 +372,8 @@ static func _migrate_streamer_metadata(c: Dictionary) -> void:
 		if str(p.get("npc_occupation",""))!=occupation:
 			p["npc_occupation"]=occupation
 		for language in ["ru","en"]:
-			var field := "npc_occupation_label_"+language
-			var source_key := "occupation_label_"+language
+			var field: String = "npc_occupation_label_" + str(language)
+			var source_key: String = "occupation_label_" + str(language)
 			if str(p.get(field,"")).is_empty() and not str(source.get(source_key,"")).is_empty():
 				p[field]=str(source[source_key])
 		var schedule := str(source.get("schedule_profile","SCREEN"))
