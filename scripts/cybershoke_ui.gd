@@ -1285,6 +1285,7 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 	duel_action.focus_mode=Control.FOCUS_NONE
 	duel_action.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	duel_action.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	duel_action.custom_minimum_size.y=112
 	duel_action.tooltip_text="Открыть профиль игрока в CYBERSHOKE"
 	duel_action.add_theme_stylebox_override("normal",style(Color("#121823"),EDGE,10))
 	duel_action.add_theme_stylebox_override("hover",style(Color("#18283a"),STUDIO_MINT,10))
@@ -1292,6 +1293,11 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 	duel_action.add_theme_stylebox_override("disabled",style(Color("#121823"),EDGE,10))
 	rival_box.add_child(duel_action)
 	var duel_card := studio_panel(duel_action,Color("#121823"),EDGE,10)
+	var duel_frame := duel_card.get_parent() as PanelContainer
+	duel_frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var transparent_frame := style(Color(0,0,0,0),Color(0,0,0,0),10)
+	transparent_frame.set_border_width_all(0)
+	duel_frame.add_theme_stylebox_override("panel",transparent_frame)
 	var matchup := row(duel_card,16)
 	matchup.alignment=BoxContainer.ALIGNMENT_CENTER
 	var own_avatar := studio_portrait(matchup,ui.career,"you",68)
