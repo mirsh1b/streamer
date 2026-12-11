@@ -94,7 +94,8 @@ static func label(value: String, font_size: int = 14, color: Color = WHITE, wrap
 static func strong_label(value: String, font_size: int = 18, tint: Color = WHITE, wrap: bool = false) -> Label:
 	if _display_font==null:
 		_display_font = FontVariation.new()
-		_display_font.base_font = ThemeDB.fallback_font
+		_display_font.base_font = preload("res://scripts/interface_ui.gd").make_theme().default_font
+		if _display_font.base_font==null: _display_font.base_font=ThemeDB.fallback_font
 		_display_font.variation_embolden = 0.45
 	var l := label(value,font_size,tint,wrap)
 	l.add_theme_font_override("font",_display_font)
