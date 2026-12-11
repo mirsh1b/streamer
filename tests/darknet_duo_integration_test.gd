@@ -22,7 +22,7 @@ func _run()->void:
 	var workers: Array=[]
 	for p in c["faceit_players"]:
 		var id:=str(p["id"])
-		if not Trade.eligible(c,id,1) or not Accounts.aliases_for(c,id).is_empty() or Wallet.wallet(c,id).is_empty(): continue
+		if not Trade.eligible(c,id,1) or not Accounts.aliases_for(c,id).is_empty() or Wallet.wallet(c,id).is_empty() or not Service.worker_tier(c,p).is_empty(): continue
 		Wallet.wallet(c,id)["balance"]=500
 		if client.is_empty():
 			client=p
