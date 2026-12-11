@@ -9,7 +9,7 @@ static func _option(parent: Control, items: Array, selected: String, ui) -> Opti
 	var picker := OptionButton.new()
 	picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for item in items:
-		picker.add_item(ui._t(str(item)))
+		picker.add_item(("Автоматически" if ui.ui_language=="ru" else "Automatic") if str(item)=="AUTO TRAINING" else ui._t(str(item)))
 	picker.select(maxi(0,items.find(selected)))
 	parent.add_child(picker)
 	return picker
@@ -18,7 +18,7 @@ static func _read_plan(picks: Array, matches: SpinBox, map_picker: OptionButton,
 	var training: Array = []
 	for picker in picks:
 		if picker.selected > 0:
-			training.append(Planner.FOCUSES[picker.selected-1])
+			training.append("AUTO" if picker.selected==Planner.FOCUSES.size()+1 else Planner.FOCUSES[picker.selected-1])
 	var maps: Array = ["AUTO"]+Attributes.MAPS
 	return Planner.clean_plan({"training":training,"matches":int(matches.value),"map":maps[clampi(map_picker.selected,0,maps.size()-1)],"dm_minutes":int(extra[0].value),"dm_weapon":Planner.DM.WEAPONS[extra[1].selected],"aim_duels":int(extra[2].value),"aim_mode":Planner.Aim.MODES[extra[3].selected]})
 
@@ -112,7 +112,7 @@ static func build(ui, parent: Control) -> void:
 		column.custom_minimum_size.x = 135
 		inputs.add_child(column)
 		column.add_child(ui._label(ui._t("TRAINING")+" %d" % (index+1),12,ui.MUTED,true))
-		var choice := _option(column,["NONE"]+Planner.FOCUSES,str(p["training"][index]) if index<p["training"].size() else "NONE",ui)
+		var choice := _option(column,["NONE"]+Planner.FOCUSES+["AUTO TRAINING"],("AUTO TRAINING" if str(p["training"][index])=="AUTO" else str(p["training"][index])) if index<p["training"].size() else "NONE",ui)
 		choice.name = "PlannerTraining"+str(index)
 		choice.disabled = busy
 		picks.append(choice)
