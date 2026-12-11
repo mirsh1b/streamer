@@ -42,6 +42,34 @@ static func level(elo: int) -> int:
 static func label(elo: int) -> String:
 	return "ELITE" if elo >= ELITE_ELO else "LVL %d" % level(elo)
 
+# Professional contract status is a career identity, not a FACEIT product
+# or Elo rank. Prefer the authoritative club-market roster over stale life tags.
+static func professional_label(c: Dictionary,id: String) -> String:
+	if id.is_empty():
+		return ""
+	var market: Dictionary=c.get("club_market",{}) if c.get("club_market",{}) is Dictionary else {}
+	var clubs: Dictionary=market.get("clubs",{}) if market.get("clubs",{}) is Dictionary else {}
+	for tag in clubs:
+		var club: Dictionary=clubs[tag] if clubs[tag] is Dictionary else {}
+		var roster: Variant=club.get("roster",[])
+		if not roster is Array:
+			continue
+		for entry in roster:
+			if entry is Dictionary and str(entry.get("id",""))==id:
+				var tier:=clampi(int(club.get("tier",0)),0,2)
+				return ["T3 PRO","T2 PRO","T1 PRO"][tier]
+	if id=="you":
+		var contract: Dictionary=c.get("pro_career",{}).get("contract",{}) if c.get("pro_career",{}) is Dictionary else {}
+		var tag:=str(contract.get("tag",""))
+		if not tag.is_empty() and clubs.has(tag):
+			var tier:=clampi(int(clubs[tag].get("tier",0)),0,2)
+			return ["T3 PRO","T2 PRO","T1 PRO"][tier]
+	return ""
+
+static func player_status_label(c: Dictionary,id: String,elo: int) -> String:
+	var pro_status:=professional_label(c,id)
+	return pro_status if not pro_status.is_empty() else label(elo)
+
 static func next_elo(elo: int) -> int:
 	var current := level(elo)
 	return int(LEVEL_MAX[current-1])+1 if current < 10 else ELITE_ELO
