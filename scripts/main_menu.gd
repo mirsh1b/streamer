@@ -116,7 +116,7 @@ func _menu_boot_error(reason: String) -> void:
 	if is_instance_valid(menu_boot_notice):
 		menu_boot_notice.show()
 		move_child(menu_boot_notice,get_child_count()-1)
-		menu_boot_label.text = "Ошибка запуска меню\n" + reason + ("\n"+detail.left(900) if not detail.is_empty() else "") + "\nСохранения не удалены."
+		menu_boot_label.text = "Ошибка запуска меню\n" + _t(reason) + ("\n"+detail.left(900) if not detail.is_empty() else "") + "\nСохранения не удалены."
 	push_error("MENU STARTUP: "+reason)
 
 func _finish_menu_boot() -> void:
@@ -949,7 +949,7 @@ func _finish_enter_game() -> void:
 		var stage := str(candidate.get("startup_stage"))
 		candidate.queue_free()
 		get_window().content_scale_factor = previous_scale
-		_load_failed("Загрузка карьеры остановлена: " + stage + _recent_script_error())
+		_load_failed("Загрузка карьеры остановлена: " + _t(stage) + _recent_script_error())
 		return
 	_stop_startup_capture()
 	var health: Node = get_node_or_null("/root/StartupHealth")
