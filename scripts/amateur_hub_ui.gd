@@ -461,6 +461,7 @@ static func _change_team_history_page(ui,parent: Control,key: String,own: bool,p
 		parent.remove_child(child)
 		child.queue_free()
 	build_team_life(ui,parent,key,own)
+	if is_instance_valid(ui.page_scroll): ui.page_scroll.set_deferred("scroll_vertical",0)
 
 static func build_team_life(ui,parent: Control,key: String,own: bool) -> void:
 	var c: Dictionary=ui.career
