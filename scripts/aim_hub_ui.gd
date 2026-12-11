@@ -14,6 +14,7 @@ const FaceitBadge = preload("res://scripts/faceit_level_badge.gd")
 const Calendar = preload("res://scripts/career_calendar.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Assets = preload("res://scripts/visual_assets.gd")
+const LiveDuelView = preload("res://scripts/aim_live_duel_view.gd")
 const SurfacePolish = preload("res://scripts/ui_surface_polish.gd")
 const BG := Color("#0d1018")
 const PANEL := Color("#171c27")
@@ -416,20 +417,12 @@ static func _live_duel(ui,parent: Control) -> void:
 	var opponent: Label = label("Соперник  ·  "+str(session.get("opponent_name","OPPONENT")),16,WHITE,true)
 	opponent.name = "AimLiveOpponent"
 	identity.add_child(opponent)
-	var score_row: Control = row(live,12)
-	var you_column: Control = column(score_row,2)
-	you_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	you_column.add_child(label("ТЫ",12,GREEN))
-	you_column.add_child(label("ИГРОК",12,MUTED))
-	var score_label: Label = strong_label("0 : 0",36,WHITE)
-	score_label.name = "AimLiveScore"
-	score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	score_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	score_row.add_child(score_label)
-	var opponent_column: Control = column(score_row,2)
-	opponent_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	opponent_column.add_child(label(str(session.get("opponent_name","СОПЕРНИК")).to_upper(),12,RED))
-	opponent_column.add_child(label("СОПЕРНИК",12,MUTED))
+	var combat: Control = LiveDuelView.new() as Control
+	combat.name = "AimLiveCombat"
+	combat.custom_minimum_size = Vector2(0,126)
+	combat.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	combat.call("configure",Assets.aim_arena_art(mode),str(session.get("player_name","ИГРОК")),str(session.get("opponent_name","СОПЕРНИК")))
+	live.add_child(combat)
 	var status: Label = label("РАЗМИНКА  ·  10 МИН",14,ORANGE,true)
 	status.name = "AimLiveStatus"
 	live.add_child(status)
@@ -471,8 +464,12 @@ static func refresh_live_duel(ui) -> void:
 	var current := int(session.get("current_round",0))
 	var elapsed := int(session.get("elapsed_minutes",0))
 	var total := int(session.get("duration_minutes",Calendar.AIM_MAX_MINUTES))
-	var score_label: Label = live.find_child("AimLiveScore",true,false) as Label
-	if is_instance_valid(score_label): score_label.text = "%d : %d"%[int(score[0]),int(score[1])]
+	var combat: Control = live.find_child("AimLiveCombat",true,false) as Control
+	if is_instance_valid(combat):
+		combat.call("set_score",score)
+		var last_event: Variant = session.get("last_event",{})
+		if last_event is Dictionary and not last_event.is_empty():
+			combat.call("play_event",last_event)
 	var status: Label = live.find_child("AimLiveStatus",true,false) as Label
 	if is_instance_valid(status):
 		match phase:
