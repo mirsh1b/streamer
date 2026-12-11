@@ -761,8 +761,11 @@ static func refresh(ui) -> void:
 	if is_instance_valid(plan):
 		var member := DM.status(c)
 		plan.text = "CYBERSHOKE  "+member+(" · %dd"%ceili(float(int(s["expires"])-DM.stamp(c))/1440.0) if member in ["PREMIUM","ELITE"] else "")
-		plan.add_theme_color_override("font_color",membership_color(member))
-		plan.add_theme_stylebox_override("normal",style(membership_fill(member),membership_color(member),5))
+		# The badge's appearance depends only on membership, not on the clock.
+		if str(plan.get_meta("dm_rendered_membership",""))!=member:
+			plan.add_theme_color_override("font_color",membership_color(member))
+			plan.add_theme_stylebox_override("normal",style(membership_fill(member),membership_color(member),5))
+			plan.set_meta("dm_rendered_membership",member)
 	if ui.dm_tab=="COACH":
 		var enabled := CareerDM.active(Contracts.state(c),DM.stamp(c))
 		if bool(root.get_meta("dm_coach_rendered",false))!=enabled and not ui.activity_busy and not ui.match_busy and not ui.planner_running:
@@ -816,8 +819,6 @@ static func refresh(ui) -> void:
 			scrollbar = child
 			break
 	var scroll := scrollbar.value if is_instance_valid(scrollbar) else 0.0
-	tree.clear()
-	var head := tree.create_item()
 	var sort_mode := clampi(int(ui.get_meta("dm_roster_sort",1)),0,4)
 	# Live K/D is intentionally unavailable before joining a server.
 	if not connected and sort_mode in [3,4]:
@@ -845,9 +846,29 @@ static func refresh(ui) -> void:
 			if int(a["k"])!=int(b["k"]): return int(a["k"])>int(b["k"])
 			if int(a["d"])!=int(b["d"]): return int(a["d"])<int(b["d"])
 			return str(a["id"])<str(b["id"]))
+	# Keep existing TreeItems when the visible identity order is unchanged.
+	# Every live cell and tooltip is still updated below, even within a minute.
+	var head := tree.get_root()
+	var existing: Array[TreeItem] = []
+	if head!=null:
+		var child := head.get_first_child()
+		while child!=null:
+			existing.append(child)
+			child=child.get_next()
+	var reuse := head!=null and existing.size()==rows.size() and int(tree.get_meta("dm_rendered_columns",-1))==tree.columns
+	if reuse:
+		for i in range(rows.size()):
+			if str(existing[i].get_metadata(0))!=str(rows[i]["id"]):
+				reuse=false
+				break
+	if not reuse:
+		tree.clear()
+		existing.clear()
+		head=tree.create_item()
+		tree.set_meta("dm_rendered_columns",tree.columns)
 	var stripe := 0
 	for p in rows:
-		var item := tree.create_item(head)
+		var item: TreeItem = existing[stripe] if reuse else tree.create_item(head)
 		for col in range(tree.columns-1):
 			item.set_custom_bg_color(col,Color("#142037") if stripe%2==1 else Color("#0c1525"))
 		stripe+=1
@@ -863,7 +884,14 @@ static func refresh(ui) -> void:
 		var member := DM.status(c) if own else DM.npc_status(c,person,DM.stamp(c))
 		data.append(member)
 		for j in range(data.size()):
-			_cell(item,j,str(data[j]),membership_color(member) if j==data.size()-1 else tint)
+			var value := str(data[j])
+			var ink := membership_color(member) if j==data.size()-1 else tint
+			if not reuse:
+				_cell(item,j,value,ink)
+			else:
+				if item.get_text(j)!=value: item.set_text(j,value)
+				# Reset base colors: weapon and HS exceptions are applied below.
+				item.set_custom_color(j,ink)
 		item.set_custom_bg_color(data.size()-1,membership_fill(member))
 		item.set_tooltip_text(data.size()-1,"CYBERSHOKE "+member)
 		var weapon_col := 2
@@ -871,6 +899,8 @@ static func refresh(ui) -> void:
 			item.set_icon(weapon_col,LoadoutArt.scoreboard_icon(weapon))
 			item.set_icon_max_width(weapon_col,48 if ui.get_viewport_rect().size.x>=1450 else 34)
 			item.set_custom_color(weapon_col,LoadoutArt.scoreboard_tint(weapon))
+		elif reuse:
+			item.set_icon(weapon_col,null)
 		item.set_text_alignment(weapon_col,HORIZONTAL_ALIGNMENT_LEFT)
 		item.set_tooltip_text(weapon_col,weapon+" · "+localize(ui,"Текущее оружие","Current weapon"))
 		if connected:
@@ -888,7 +918,8 @@ static func refresh(ui) -> void:
 		item.set_icon(1,Art.account_avatar(c,str(p["id"])))
 		item.set_icon_max_width(1,20)
 		item.set_metadata(0,str(p["id"]))
-		for col in range(tree.columns): item.set_selectable(col,true)
+		if not reuse:
+			for col in range(tree.columns): item.set_selectable(col,true)
 		if own:
 			for col in range(tree.columns): item.set_custom_bg_color(col,Color("#342552"))
 		var hint := localize(ui,"Открыть профиль","Open profile")
@@ -916,7 +947,7 @@ static func refresh(ui) -> void:
 		if not hint.is_empty():
 			item.set_tooltip_text(0,hint)
 			item.set_tooltip_text(1,hint)
-	if is_instance_valid(scrollbar):
+	if not reuse and is_instance_valid(scrollbar):
 		scrollbar.set_deferred("value",scroll)
 	var info := root.find_child("DMRosterInfo",true,false) as Label
 	info.text = ("%d/%d · " % [rows.size(),DM.CAPACITY])+ (localize(ui,"K/D и HS% после входа","K/D and HS% after joining") if not connected else localize(ui,"LIVE · обновление каждые 3 мин","LIVE · updates every 3 min"))
@@ -1837,13 +1868,26 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 	var mine := studio_button(side,localize(ui,"Найти себя","Find me"),func(): pass,"DMSeasonMine")
 	var pager := {"page":int(ui.get_meta("dm_season_page",0)),"pages":1,"rank":0}
 	var page_size := 30
+	# Local to this view: compare the full source, not a hash or a clock stamp.
+	# Rebuild after any real scoring change, month change, or archive transition.
+	var ranking_cache := {"month":-1,"source":{},"rows":[]}
 	var render := func():
 		var key := int(picker.get_item_metadata(picker.selected))
 		ui.set_meta("dm_season_month",key)
 		ui.set_meta("dm_season_query",search.text)
-		var ladder := CareerDM.ladder(s,key)
 		var snapshot: Dictionary=archive.get(str(key),{})
 		var closed := not snapshot.is_empty()
+		var ladder: Array
+		if closed:
+			ladder=CareerDM.ladder(s,key)
+			ranking_cache["month"]=-1
+		else:
+			var source: Dictionary=s.get("career_seasons",{}).get(str(key),{})
+			if int(ranking_cache["month"])!=key or ranking_cache["source"]!=source:
+				ranking_cache["month"]=key
+				ranking_cache["source"]=source.duplicate(true)
+				ranking_cache["rows"]=CareerDM.ladder(s,key)
+			ladder=ranking_cache["rows"]
 		var prize_season := closed or (key==first and key>=int(award_book["first"]))
 		var amounts: Dictionary=snapshot.get("awards",{})
 		var paid: Dictionary=snapshot.get("paid_days",{})
