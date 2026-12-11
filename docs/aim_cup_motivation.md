@@ -1,6 +1,6 @@
 # AIM HUB — voluntary evening cup participation
 
-New evening registrations use interest_version=1. The ordinary duel queue and
+New evening registrations use interest_version=2. The ordinary duel queue and
 legacy registration logic retain their prior behavior. A registration whose
 candidate queue was already created is not regenerated on load.
 
@@ -40,3 +40,26 @@ The final pool and awards are still based exclusively on retained payments.
   no duplicated attempts and no duplicated payments.
 
 No simulations or tests were executed as part of this source-only change.
+
+## Version 2 refinement
+
+The shortlist now permits at most twice the seat capacity in private intentions.
+Independent identity/event-derived arrival times are sorted chronologically;
+actual registration stops at capacity. No additional invitations are generated
+at closing. Version-1 saved queues retain their existing size and arrival times.
+At registration the version-2 candidate must also satisfy the existing AIM
+routine/availability gate, including work, rest and training limits.
+
+The payout forecast uses actual retained fees, observed signup pace and a
+conservative early prior, plus the prospective entrant's own fee. It is capped
+at the advertised maximum. A subjective expected return uses public FACEIT Elo
+and, when sufficient modern AIM history exists, earned AIM rating. The current
+confirmed field is smoothed with a prior; no hidden mechanical attributes or
+future match results are used. Estimated time cost rises with draw depth, and
+professional time is more expensive. These factors modify willingness only.
+
+Follow-up audit: compare low/high purse events while holding the same public
+ratings and fatigue fixed; inspect actual fill rates and the tier distribution;
+verify that the two-capacity private shortlist never becomes a two-capacity
+roster. Check save reloads, schedule conflicts and the forecast late in signup.
+These checks have not been executed.
