@@ -1,4 +1,5 @@
 extends RefCounted
+const NeutralPalette = preload("res://scripts/ui_neutral_palette.gd")
 
 # Paint-only refinements: all existing content margins and semantic colors survive.
 static func clone_flat(theme: Theme, kind: String, key: String) -> StyleBoxFlat:
@@ -78,6 +79,8 @@ static func action(button: Button, accent: Color) -> void:
 		var source: StyleBox = button.get_theme_stylebox("pressed" if key == "hover_pressed" and not button.has_theme_stylebox_override(key) else key)
 		if not source is StyleBoxFlat: continue
 		var box := source.duplicate() as StyleBoxFlat
+		box.bg_color=NeutralPalette.surface(source.bg_color)
+		box.border_color=NeutralPalette.surface(source.border_color)
 		for side in [SIDE_LEFT,SIDE_TOP,SIDE_RIGHT,SIDE_BOTTOM]:
 			box.set_content_margin(side,source.get_margin(side))
 		box.border_width_bottom = 2 if key in ["normal","hover"] else 1

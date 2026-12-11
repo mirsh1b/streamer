@@ -1437,6 +1437,7 @@ static func apply_control_skin(theme: Theme, bg: Color, raised: Color, edge: Col
 	theme.set_color("font_color","TooltipLabel",text)
 	ControlFinish.polish(theme,bg,raised,edge,accent,text,muted)
 	SurfaceDetails.polish(theme,bg,raised,edge,accent,text,muted)
+	NeutralPalette.finish_theme(theme)
 
 
 static var _shared_theme: Theme
