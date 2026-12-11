@@ -295,7 +295,11 @@ jobs:
             # matching console binary from its original archive, not the GUI stub.
             $archive = Join-Path $env:USERPROFILE "downloads/Godot_v$($env:GODOT_VERSION)-stable_win64.exe.zip"
             if (!(Test-Path -LiteralPath $archive -PathType Leaf)) {
-              throw "Godot setup archive missing: $archive"
+              # setup-godot cleans its download directory after installation.
+              $archive = Join-Path $env:RUNNER_TEMP "Godot_v$($env:GODOT_VERSION)-stable_win64.exe.zip"
+              $uri = "https://github.com/godotengine/godot-builds/releases/download/$($env:GODOT_VERSION)-stable/Godot_v$($env:GODOT_VERSION)-stable_win64.exe.zip"
+              curl.exe --fail --location --retry 3 --connect-timeout 30 --max-time 600 --output $archive $uri
+              if ($LASTEXITCODE -ne 0) { throw "Could not recover official Godot archive" }
             }
             Add-Type -AssemblyName System.IO.Compression.FileSystem
             $zip = [IO.Compression.ZipFile]::OpenRead($archive)
@@ -483,7 +487,11 @@ jobs:
             # matching console binary from its original archive, not the GUI stub.
             $archive = Join-Path $env:USERPROFILE "downloads/Godot_v$($env:GODOT_VERSION)-stable_win64.exe.zip"
             if (!(Test-Path -LiteralPath $archive -PathType Leaf)) {
-              throw "Godot setup archive missing: $archive"
+              # setup-godot cleans its download directory after installation.
+              $archive = Join-Path $env:RUNNER_TEMP "Godot_v$($env:GODOT_VERSION)-stable_win64.exe.zip"
+              $uri = "https://github.com/godotengine/godot-builds/releases/download/$($env:GODOT_VERSION)-stable/Godot_v$($env:GODOT_VERSION)-stable_win64.exe.zip"
+              curl.exe --fail --location --retry 3 --connect-timeout 30 --max-time 600 --output $archive $uri
+              if ($LASTEXITCODE -ne 0) { throw "Could not recover official Godot archive" }
             }
             Add-Type -AssemblyName System.IO.Compression.FileSystem
             $zip = [IO.Compression.ZipFile]::OpenRead($archive)
