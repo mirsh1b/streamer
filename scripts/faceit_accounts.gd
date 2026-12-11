@@ -575,6 +575,10 @@ static func npc_profile(c: Dictionary, id: String) -> Dictionary:
 		var service = load("res://scripts/darknet_service.gd")
 		var active: Dictionary=c.get("darknet_service",{}).get("npc_active",{}).get(str(p["id"]),{})
 		if active.is_empty() or active.get("slot")!=id: return {}
+		# A reused alias slot is not the account promised by a saved contract.
+		if record.get("owner")!=p["id"] or record.has("retired_day"): return {}
+		if active.has("executor") and active["executor"]!=p["id"]: return {}
+		if active.has("uid") and active["uid"]!=record.get("account_uid",id): return {}
 		var day := int(c.get("day",1))
 		var moderation = load("res://scripts/faceit_moderation.gd")
 		if day>int(active["deadline"]) or service.worker_tier(c,p)=="T1" or moderation.banned(c,str(p["id"]),day) or moderation.banned(c,str(active["client"]),day): return {}
@@ -614,37 +618,29 @@ static func background_profile(c: Dictionary, p: Dictionary, day: int, by_owner:
 	var id:=str(p["id"])
 	var contract: Dictionary=services.get("npc_active",{}).get(id,{})
 	var helper_lead:=str(services.get("npc_helpers",{}).get(id,""))
-	# Time-resolved searches use the paid shift, not mere contract existence.
-	# Daily batches lack a precise clock but may not work on an explicitly
-	# empty plan. Preserve the legacy fallback only for unplanned contracts.
-	var paid_work:=minute<0
+	# Shared contract/day validation for both timed and abstract matchmaking.
+	var paid_work:=false
 	if not contract.is_empty() or not helper_lead.is_empty():
-		if minute>=0:
-			var work=load("res://scripts/darknet_work_history.gd")
-			paid_work=bool(work.wants_work(c,id,day,minute))
-		else:
-			var scheduled_contract: Dictionary=contract if not contract.is_empty() else services.get("npc_active",{}).get(helper_lead,{})
-			# Ready, expired and missing jobs are not working days for either
-			# participant. In particular a helper must not keep using the
-			# contracted account after the lead has finished.
-			var policy=load("res://scripts/darknet_worker_policy.gd")
-			paid_work=not scheduled_contract.is_empty() and int(scheduled_contract.get("ready_day",0))==0 and day<=int(scheduled_contract.get("deadline",0)) and (not scheduled_contract.has("kind") or bool(policy.is_boost(scheduled_contract)))
-			var shift: Dictionary=scheduled_contract.get("work_shift",{})
-			if paid_work and int(shift.get("day",0))==day:
-				var planning=load("res://scripts/darknet_shift_plan.gd")
-				paid_work=bool(planning.has_session(shift,day))
+		var work=load("res://scripts/darknet_work_history.gd")
+		paid_work=bool(work.wants_work(c,id,day,minute))
 	if not contract.is_empty() and paid_work:
 		var loan := npc_profile(c,str(contract["slot"]))
 		if not loan.is_empty(): return loan
 	if not helper_lead.is_empty() and paid_work:
 		var pair: Dictionary=services.get("npc_active",{}).get(helper_lead,{})
 		var slot:=str(pair.get("helper_account",p["id"]))
-		if slot!=str(p["id"]): return npc_profile(c,slot)
-		return primary_profile(p) if not bool(p.get("faceit_no_account",false)) else {}
+		if slot!=id:
+			var record: Dictionary=state(c)["npc"].get(slot,{})
+			if owner_id(slot)==id and record.get("owner")==id and not bool(record.get("locked",false)) and not bool(record.get("darknet_contract",false)) and not record.has("retired_day"):
+				return npc_profile(c,slot)
+		elif not bool(p.get("faceit_no_account",false)) and not bool(p.get("locked",false)):
+			return primary_profile(p)
+		# An invalid helper slot cannot select somebody else's account.
+		# Fall through to the ordinary personal account selection.
 	var alternatives: Array = by_owner.get(p["id"], [])
-	if not contract.is_empty() or not helper_lead.is_empty():
-		# A private loan is not a discretionary alt account.
-		alternatives=alternatives.filter(func(row):return not bool(row.get("darknet_contract",false)) and not bool(row.get("locked",false)))
+	# Loan/locked accounts remain unavailable even if a stale save has lost
+	# the associated contract index.
+	alternatives=alternatives.filter(func(row):return not bool(row.get("darknet_contract",false)) and not bool(row.get("locked",false)) and not row.has("retired_day"))
 	if alternatives.is_empty():
 		return primary_profile(p) if not bool(p.get("faceit_no_account",false)) else {}
 	var intent := daily_alt_intent(c,p,day,alternatives)
