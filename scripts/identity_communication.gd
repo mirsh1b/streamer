@@ -151,9 +151,9 @@ static func _remember(c: Dictionary,observer: String,uid: String,event: String,d
 # account pair. Delayed responses must match the original frozen pair.
 static func exchange(c: Dictionary,outgoing: Dictionary,incoming: Dictionary,current: Dictionary,player_read: bool) -> bool:
 	var frozen: Variant=outgoing.get(STAMP)
-	if not valid_pair(frozen) or not valid_pair(current) or frozen!=current: return false
+	if not valid_pair(frozen) or not valid_pair(current) or frozen!=current or incoming.get(STAMP)!=frozen: return false
 	if outgoing.get("source")!="PLAYER" or outgoing.get("delivery")!="READ" or incoming.get("source")!="DIRECT" or incoming.get("discussion_answer",false)!=true: return false
-	if outgoing.has("action") or incoming.has("action") or bool(outgoing.get("recall",false)): return false
+	if outgoing.has("action") or incoming.has("action") or bool(outgoing.get("recall",false)) or bool(incoming.get("recall",false)): return false
 	if not Suspicion._valid(outgoing.get("id")) or incoming.get("id")!=outgoing["id"]: return false
 	var topic: Variant=outgoing.get("topic")
 	if not Suspicion._valid(topic) or topic in EXCLUDED or incoming.get("topic")!=topic: return false
@@ -176,20 +176,40 @@ static func exchange(c: Dictionary,outgoing: Dictionary,incoming: Dictionary,cur
 		changed=_remember(c,"you",frozen["contact"],event,day,topic,npc_features) or changed
 	return changed
 
-# Called when the actual conversation is opened, not when a delayed message
-# is merely queued. Stamp on the response was assigned at real delivery.
-static func read_thread(c: Dictionary,rows: Array) -> void:
-	var sent: Dictionary={}
+# Thread/feed mirrors may differ in read-receipt metadata. Compare only
+# actual message identity, delivery and content; conflicting copies are not
+# usable evidence, even if one of them was the visible UI row.
+static func _message_identity(row: Dictionary) -> Dictionary:
+	return {
+		"id":row.get("id"),"source":row.get("source"),"serial":_int(row.get("serial")),
+		"minute":_int(row.get("minute")),"reply_to_serial":_int(row.get("reply_to_serial")),
+		"topic":row.get("topic"),"delivery":row.get("delivery"),"text":row.get("text"),
+		"reply":row.get("reply"),"discussion_answer":row.get("discussion_answer",false),
+		"recall":row.get("recall",false),"action":row.has("action"),STAMP:row.get(STAMP)
+	}
+
+# The production caller supplies the exact visible incoming serials and both
+# raw thread/feed mirrors. Null means the supplied rows were already selected
+# by an explicit reader (fixture/other trusted caller), not a public profile.
+static func read_thread(c: Dictionary,rows: Array,visible_serials: Variant=null) -> void:
+	if visible_serials!=null and not visible_serials is Array: return
+	var messages: Dictionary={}
+	var conflicts: Dictionary={}
 	for raw in rows:
-		if raw is Dictionary and raw.get("source")=="PLAYER":
-			var serial:=_int(raw.get("serial"))
-			if serial>=1: sent[serial]=raw
-	# Oldest first keeps the baseline chronological even after save/load.
-	var ordered:=rows.duplicate()
-	ordered.reverse()
-	for raw in ordered:
-		if not raw is Dictionary or raw.get("source")!="DIRECT": continue
+		if not raw is Dictionary: continue
+		var serial:=_int(raw.get("serial"))
+		if serial<1: continue
+		if messages.has(serial):
+			if _message_identity(messages[serial])!=_message_identity(raw): conflicts[serial]=true
+		else: messages[serial]=raw
+	var ids:=messages.keys()
+	ids.sort()
+	for serial in ids:
+		if conflicts.has(serial) or (visible_serials!=null and not serial in visible_serials): continue
+		var raw: Dictionary=messages[serial]
+		if raw.get("source")!="DIRECT": continue
 		var p: Variant=raw.get(STAMP)
 		if not valid_pair(p): continue
-		var serial:=_int(raw.get("reply_to_serial"))
-		if sent.has(serial): exchange(c,sent[serial],raw,p,true)
+		var question:=_int(raw.get("reply_to_serial"))
+		if conflicts.has(question) or not messages.has(question): continue
+		exchange(c,messages[question],raw,p,true)
