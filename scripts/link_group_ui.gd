@@ -255,7 +255,7 @@ static func build(ui, parent: Control, social: Dictionary) -> void:
 	input.text_changed.connect(func(value): drafts[selected]=value; ui.set_meta("LinkGroupDrafts",drafts); send.disabled=busy(ui) or str(value).strip_edges().is_empty())
 	input.text_submitted.connect(func(_value): submit.call())
 	if selected.begins_with("group:"):
-		quick_actions(ui,body,selected,input)
+		quick_actions(ui,body,selected)
 		S.label(body,S.loc(ui,"Ответы не гарантированы: у каждого свои дела и планы.","Replies are optional: everyone has their own schedule."),11,MUTED)
 	members(ui,side,selected,social)
 
@@ -298,6 +298,21 @@ static func members(ui, side: Control, key: String, social: Dictionary) -> void:
 		var group: Dictionary=G.state(ui.career)["groups"][key]
 		var ids: Array=group["members"]
 		var npc_owned := Living.npc_group(group)
+		var appointments: Dictionary=Sessions.state(ui.career)["plans"]
+		for raw in ids:
+			var id := str(raw)
+			if not appointments.has(id): continue
+			var appointment: Dictionary=appointments[id]
+			var meeting := S.panel(side,Color("#152b32"))
+			S.label(meeting,S.loc(ui,"СОГЛАСОВАННАЯ ИГРА","AGREED GAME"),11,TEAL)
+			S.label(meeting,str(World.profile(ui.career,id).get("name",id))+" · "+Sessions.time_text(int(appointment["at"])),14)
+			S.label(meeting,S.loc(ui,"Приглашение при доступности · окно 90 мин.","Invite if available · 90 min window"),11,MUTED)
+			var cancel := S.button(ui,meeting,S.loc(ui,"Отменить встречу","Cancel appointment"),func():
+				if busy(ui): return
+				Sessions.cancel(ui.career,id)
+				ui._save_faceit_social(),MUTED)
+			cancel.disabled=busy(ui)
+
 		S.label(side,S.loc(ui,"Участников: %d","Members: %d")%(ids.size()+1) if npc_owned else "%d / %d"%[ids.size()+1,G.MAX_MEMBERS],14,TEAL)
 		var owner := World.profile(ui.career,str(group.get("owner","you"))) if npc_owned else {}
 		side.add_child(ui._nickname_button(str(group.get("owner","")) if npc_owned else "you",(str(owner.get("name",group.get("owner",""))) if npc_owned else str(C.state(ui.career)["nickname"]))+" · "+S.loc(ui,"Владелец","Owner"),14,TINT))
@@ -389,7 +404,7 @@ static func members(ui, side: Control, key: String, social: Dictionary) -> void:
 	if people.size()>24: S.label(side,S.loc(ui,"Показаны первые 24","First 24 shown"),12,MUTED)
 
 # Preset messages are explicit player actions; nothing is sent on selection.
-static func quick_actions(ui,parent: Control,key: String,input: LineEdit) -> void:
+static func quick_actions(ui,parent: Control,key: String) -> void:
 	var row := HBoxContainer.new()
 	parent.add_child(row)
 	var presets := OptionButton.new()
@@ -468,6 +483,11 @@ static func appointment_dialog(ui,parent: Control,key: String) -> void:
 		var caption := Sessions.time_text(at)
 		if G.send(ui.career,key,S.loc(ui,"%s, сыграем в %s?","%s, play at %s?")%[name,caption],0,"PLAN"):
 			var accepted := Sessions.schedule(ui.career,id,0,0,at)
+			var reply_ru := "Договорились, попробую быть в "+caption+"." if accepted else "На это время договориться не получится."
+			var reply_en := "Agreed, I'll try to make "+caption+"." if accepted else "Can't agree to that time."
+			# This is an actual decision from Party Sessions, not a generated promise.
+			G.append(ui.career,key,{"id":id,"name":name,"at":now,"kind":"NPC","event":"APPOINTMENT","ru":reply_ru,"en":reply_en})
+
 			ui.social_notice=S.loc(ui,"Встреча согласована: ","Appointment agreed: ")+caption if accepted else S.loc(ui,"Договориться не удалось: время, доступность или желание NPC.","No agreement: time, availability or willingness.")
 			dialog.queue_free()
 			ui._save_faceit_social()
