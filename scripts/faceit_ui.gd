@@ -416,7 +416,7 @@ static func season_summary(ui, card: Control) -> void:
 	var gain := int(ui.career["elo"])-int(s["own_start"])
 	card.add_child(ui._label(ui._t("SEASON %02d  ·  %d DAYS LEFT") % [int(s["number"]), days_left], 12, GREEN, true))
 	card.add_child(ui._label(ui._t("Season ELO change: %+d") % gain, 12, WHITE, true))
-	card.add_child(ui._button("FACEIT SEASON TOP 20", Callable(ui, "_show_page").bind("FACEIT_SEASON"), false))
+	card.add_child(ui._button("ТОП-20 СЕЗОНА FACEIT", Callable(ui, "_show_page").bind("FACEIT_SEASON"), false))
 	var elo := int(ui.career["elo"])
 	card.add_child(ui._label(ui._t("Next season reset (3000 cap): %d → %d (%+d)") % [elo, Rules.reset_elo(elo), Rules.reset_elo(elo) - elo], 12, MUTED, false))
 	if int(s.get("last_reset", 0)) > 0:
@@ -679,7 +679,7 @@ static func social(ui) -> void:
 	var toolbar := HFlowContainer.new()
 	ui.page_container.add_child(toolbar)
 	toolbar.add_theme_constant_override("h_separation",10)
-	var title: Label=ui._label("Друзья и сообщество" if ui.ui_language=="ru" else "Friends & community",31,WHITE,true)
+	var title: Label=ui._label("Друзья и сообщество" if ui.ui_language=="ru" else "Друзья и сообщество",31,WHITE,true)
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	ui.page_container.add_child(title)
 	ui.page_container.move_child(title,toolbar.get_index())
@@ -691,8 +691,8 @@ static func social(ui) -> void:
 	toolbar.add_child(summary)
 	toolbar.add_child(ui._label("%s · %d ELO · %s ±%d" % [Accounts.nickname(ui.career),int(ui.career["elo"]),ui._t("PARTY RANGE"),Rules.party_gap(ui.career)],12,MUTED,false))
 	toolbar.add_child(ui._label(ui._t("MIXED PARTY ACTIVE: REDUCED ELO" if Rules.mixed_party(ui.career,ui.party_ids) else "TRUSTED FRIENDS CAN SOMETIMES QUEUE ACROSS RANKS"),12,GREEN if Rules.mixed_party(ui.career,ui.party_ids) else MUTED,false))
-	toolbar.add_child(ui._button("FIND PLAYERS", Callable(ui, "_show_page").bind("LADDER"), false))
-	var back: Button = ui._button("BACK TO FACEIT", Callable(ui, "_faceit_open_play"), false)
+	toolbar.add_child(ui._button("НАЙТИ ИГРОКОВ", Callable(ui, "_show_page").bind("LADDER"), false))
+	var back: Button = ui._button("НАЗАД В FACEIT", Callable(ui, "_faceit_open_play"), false)
 	back.name = "FaceitSocialBack"
 	back.disabled = ui.match_busy or ui.activity_busy
 	toolbar.add_child(back)
@@ -831,7 +831,7 @@ static func _social_workspace(ui, s: Dictionary, contacts: Array, parent: Contro
 	workspace.add_theme_constant_override("separation", 10)
 	workspace.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	parent.add_child(workspace)
-	var left: VBoxContainer = ui._card(workspace, "CONTACTS", "", 0)
+	var left: VBoxContainer = ui._card(workspace, "КОНТАКТЫ", "", 0)
 	var right: VBoxContainer = ui._card(workspace, "", "", 0)
 	right.name = "SocialContactDetails"
 	var link: bool = not ui.faceit_workspace
@@ -1038,7 +1038,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 			panel.add_child(_link_label("Нет выбранного диалога" if ui.ui_language=="ru" else "No conversation selected",23))
 			panel.add_child(ui._label("Выбери собеседника слева или найди игрока в рейтинге." if ui.ui_language=="ru" else "Select a contact or find a player in the ladder.",14,MUTED,false))
 		else:
-			panel.add_child(ui._label("Choose a friend to see details.", 14, MUTED, false))
+			panel.add_child(ui._label("Выбери друга, чтобы посмотреть подробности.", 14, MUTED, false))
 		return
 	var p := World.profile(ui.career, id)
 	if p.is_empty():
@@ -1244,7 +1244,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		message.add_theme_font_size_override("font_size",16)
 		message.add_theme_stylebox_override("normal",_link_style(Color("#1b2130"),Color("#343b50")))
 	compose.add_child(message)
-	var send: Button = _link_button(ui,"➤",func(): _submit_message(ui,id,message),true,Color("#a890ff")) if link else ui._button("SEND",func(): _submit_message(ui,id,message),true)
+	var send: Button = _link_button(ui,"➤",func(): _submit_message(ui,id,message),true,Color("#a890ff")) if link else ui._button("ОТПРАВИТЬ",func(): _submit_message(ui,id,message),true)
 	if link:
 		send.custom_minimum_size=Vector2(48,44)
 		send.text=""
@@ -1339,7 +1339,7 @@ static func _social_messages(ui, parent: Control, s: Dictionary, id: String, lim
 		if messages.size() >= limit:
 			break
 	if messages.is_empty():
-		parent.add_child(ui._label("No messages yet.",12,MUTED,false))
+		parent.add_child(ui._label("Сообщений пока нет.",12,MUTED,false))
 		return
 	messages.reverse()
 	var observer=null
@@ -1477,7 +1477,7 @@ static func _social_invites(ui, state: Dictionary, parent: Control = null) -> vo
 	if parent==null: parent=ui.page_container
 	if state["invites"].is_empty() and not state["duel_offers"].is_empty(): ui.set_meta("SocialOffer",1)
 	var views := RuntimeUI.workspace_tabs(ui,parent,"SocialOffer",["Пати (%d)"%state["invites"].size(),"1×1 (%d)"%state["duel_offers"].size()] if ui.ui_language=="ru" else ["Party (%d)"%state["invites"].size(),"1v1 (%d)"%state["duel_offers"].size()])
-	var inbox: VBoxContainer = ui._card(views[0], "INCOMING PARTY INVITES", "%d PENDING" % state["invites"].size(), 0)
+	var inbox: VBoxContainer = ui._card(views[0], "ВХОДЯЩИЕ ПРИГЛАШЕНИЯ В ПАТИ", "%d ОЖИДАЮТ ОТВЕТА" % state["invites"].size(), 0)
 	inbox.name = "SocialInvites"
 	if state["invites"].is_empty():
 		inbox.add_child(ui._label("Пока нет приглашений. Друзья могут сами позвать тебя в игру." if ui.ui_language=="ru" else "No invitations. Friends can invite you to play.", 12, MUTED, false))
@@ -1499,8 +1499,8 @@ static func _social_invites(ui, state: Dictionary, parent: Control = null) -> vo
 			initiative.tooltip_text = "Помнит ваши совместные игры и приглашения." if ui.ui_language=="ru" else "Remembers your previous games and invitations."
 			row.add_child(initiative)
 		elif state["requeue_offers"].has(id):
-			row.add_child(ui._label("WANTS TO PLAY AGAIN",11,GREEN,true))
-		var accept: Button = ui._button("ACCEPT", Callable(ui, "_respond_invite").bind(str(id), true), true)
+			row.add_child(ui._label("ХОЧЕТ СЫГРАТЬ СНОВА",11,GREEN,true))
+		var accept: Button = ui._button("ПРИНЯТЬ", Callable(ui, "_respond_invite").bind(str(id), true), true)
 		var status := Rules.presence(ui.career,str(id),ui.party_ids)
 		row.add_child(ui._label(presence_text(ui,str(id),status),12,presence_color(status),true))
 		var reason := Rules.party_accept_reason(ui.career,str(id))
@@ -1509,7 +1509,7 @@ static func _social_invites(ui, state: Dictionary, parent: Control = null) -> vo
 		row.add_child(accept)
 		if not reason.is_empty():
 			row.add_child(ui._label(ui._t(reason),11,MUTED,false))
-		var decline: Button = ui._button("DECLINE", Callable(ui, "_respond_invite").bind(str(id), false), false)
+		var decline: Button = ui._button("ОТКЛОНИТЬ", Callable(ui, "_respond_invite").bind(str(id), false), false)
 		decline.disabled = ui.match_busy or ui.activity_busy
 		row.add_child(decline)
 
@@ -1521,10 +1521,10 @@ static func _social_invites(ui, state: Dictionary, parent: Control = null) -> vo
 
 static func _social_filters(ui, state: Dictionary, parent: Control = null) -> void:
 	if parent==null: parent=ui.page_container
-	var restrictions: VBoxContainer = ui._card(parent, "COMMUNICATION FILTERS", "", 0)
+	var restrictions: VBoxContainer = ui._card(parent, "ФИЛЬТРЫ ОБЩЕНИЯ", "", 0)
 	restrictions.name = "SocialFilters"
 	if state["muted"].is_empty() and state["blocked"].is_empty():
-		restrictions.add_child(ui._label("No restricted players.", 13, MUTED, false))
+		restrictions.add_child(ui._label("Нет игроков в списке ограничений.", 13, MUTED, false))
 	for kind in ["muted", "blocked"]:
 		for id in state[kind]:
 			var p := World.profile(ui.career, str(id))
@@ -1547,7 +1547,7 @@ static func _life_profile(ui, parent: Control, p: Dictionary) -> void:
 	var world: Dictionary = ui.career.get("living_world", {})
 	var mix: Dictionary = world.get("mixes", {}).get(mix_id, {})
 	var current := club if not club.is_empty() else str(mix.get("name", "FREE AGENT"))
-	var card: VBoxContainer = ui._card(parent, "LIVING CAREER", "PERMANENT PLAYER ID / INDEPENDENT CAREER", 0)
+	var card: VBoxContainer = ui._card(parent, "КАРЬЕРА ИГРОКА", "ПОСТОЯННЫЙ ID / НЕЗАВИСИМАЯ КАРЬЕРА", 0)
 	card.add_child(ui._label(ui._t("%d years  ·  %s  ·  Form %.1f / 100  ·  Peak Elo %d") % [years, current, float(Form.ensure(p)["form"]), int(life["peak_elo"])], 13, WHITE, true))
 	card.add_child(ui._label(ui._t("Training days %d  ·  Pro maps %d  ·  Pro wins %d") % [int(life["training"]), int(life["pro_maps"]), int(life["pro_wins"])], 13, MUTED, false))
 	pro_game_panel(ui,card,development)
@@ -1919,7 +1919,7 @@ static func profile(ui) -> void:
 	var p := World.profile(ui.career, id)
 	if p.is_empty():
 		ProfileLayout.tab_bar(ui)
-		ui.page_container.add_child(ui._label("Player not found.",16,RED,true))
+		ui.page_container.add_child(ui._label("Игрок не найден.",16,RED,true))
 		return
 	# A private FACEIT account must not act as a shortcut to the person dossier.
 	var alias_account := bool(p.get("is_alias",false)) or id.begins_with("npc_alt_")
@@ -1963,7 +1963,7 @@ static func profile(ui) -> void:
 			controls.add_theme_constant_override("separation",8)
 			ui.page_container.add_child(controls)
 			if id == "you":
-				var avatar_button: Button = ui._button("CHANGE AVATAR",Callable(ui,"_set_faceit_tab").bind("AVATARS"),false)
+				var avatar_button: Button = ui._button("СМЕНИТЬ АВАТАР",Callable(ui,"_set_faceit_tab").bind("AVATARS"),false)
 				avatar_button.disabled = ui.match_busy or ui.activity_busy or ui.room_open
 				RuntimeUI.fit_flow_button(avatar_button)
 				controls.add_child(avatar_button)
@@ -1991,7 +1991,7 @@ static func profile(ui) -> void:
 		social_header.add_child(ui._label(presence_text(ui,id,status),13,presence_color(status),true))
 		ProfileLiveMatch.add_button(ui,social_header,id)
 		if Accounts.signed_in(ui.career):
-			var message_button: Button = ui._button("MESSAGE",Callable(ui,"_open_social_contact").bind(id),true)
+			var message_button: Button = ui._button("НАПИСАТЬ",Callable(ui,"_open_social_contact").bind(id),true)
 			message_button.name = "ProfileMessage"
 			message_button.disabled = ui.match_busy or ui.activity_busy or not Rules.can_message(ui.career,id)
 			social_header.add_child(message_button)
@@ -2208,7 +2208,7 @@ static func profile(ui) -> void:
 	if p.has("retired_day"):
 		ProfileLayout.label(ui,left,"RETIRED",15,MUTED,true)
 		var retirement_parent: Control=analysis if unified_faceit else right
-		var retirement: VBoxContainer = ui._card(retirement_parent,"CAREER ARCHIVE","Retired players retain their historical records.",0)
+		var retirement: VBoxContainer = ui._card(retirement_parent,"АРХИВ КАРЬЕРЫ","История завершивших карьеру игроков сохраняется.",0)
 		if person_visible:
 			retirement.add_child(ui._label("%s %d · %s %d" % [ui._t("RETIREMENT DAY"),int(p["retired_day"]),ui._t("AGE"),int(development["age"])],13,WHITE,true))
 			retirement.add_child(ui._label("%s · %d ELO · %d %s" % [str(p.get("last_club","")),int(p["elo"]),int(p["matches"]),ui._t("MATCHES")],13,MUTED,false))
@@ -2222,7 +2222,7 @@ static func profile(ui) -> void:
 			_faceit_relationships(ui,relations,p,id)
 			_faceit_account_reports(ui,extra,id)
 		if not compact_history and person_visible:
-			var honors: VBoxContainer = ui._card(extra if unified_faceit else profile_content,"CAREER HONORS","",0)
+			var honors: VBoxContainer = ui._card(extra if unified_faceit else profile_content,"НАГРАДЫ КАРЬЕРЫ","",0)
 			AwardsUI.profile(ui,honors,id)
 			FaceitSeasonUI.profile(ui,honors,id)
 		return
@@ -2230,7 +2230,7 @@ static func profile(ui) -> void:
 		var person := Accounts.owner(ui.career,id)
 		if not person.is_empty():
 			var day := int(ui.career["day"])
-			var activity_card: VBoxContainer = ui._card(left if compact_history else about,"FACEIT ACTIVITY","",0)
+			var activity_card: VBoxContainer = ui._card(left if compact_history else about,"АКТИВНОСТЬ FACEIT","",0)
 			var group := Activity.display_category(person)
 			activity_card.add_child(ui._label("%s · %s %d" % [ui._t(group),ui._t("TODAY"),Activity.count(person,day)],13,WHITE,true))
 			activity_card.add_child(ui._label("%s %d" % [ui._t("THIS WEEK"),Activity.week_count(person,day)],12,MUTED,false))
@@ -2270,8 +2270,8 @@ static func profile(ui) -> void:
 				cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				right.add_child(cards)
 				ui._add_stat_card(cards,"ELO",str(int(p["elo"])),Rules.label(int(p["elo"])))
-				ui._add_stat_card(cards,"SEASON ELO","%+d" % Rules.season_gain(ui.career,p),"Current season gain")
-				ui._add_stat_card(cards,"MATCHES",str(int(p["matches"])),"Career total")
+				ui._add_stat_card(cards,"ELO ЗА СЕЗОН","%+d" % Rules.season_gain(ui.career,p),"Изменение рейтинга в текущем сезоне")
+				ui._add_stat_card(cards,"MATCHES",str(int(p["matches"])),"Всего за карьеру")
 				ui._add_stat_card(cards,"WIN RATE","%.1f%%" % float(recent["winrate"]) if int(recent["count"])>0 else "—","Last 20")
 				ui._add_stat_card(cards,"HEADSHOTS","%.0f%%" % float(recent["hs"]) if int(recent["count"])>0 else "—","Last 20")
 				ui._add_stat_card(cards,"AVERAGE KILLS","%.1f" % float(recent["avg_kills"]) if int(recent["count"])>0 else "—","Last 20")
@@ -2283,7 +2283,7 @@ static func profile(ui) -> void:
 				ProfileLayout.compare(ui,about,p,World.account_ladder(ui.career),rank)
 				if relations!=null: _faceit_relationships(ui,relations,p,id)
 				_faceit_account_reports(ui,extra,id)
-			var season: VBoxContainer = ui._card(extra,"FACEIT SEASON","",0)
+			var season: VBoxContainer = ui._card(extra,"СЕЗОН FACEIT","",0)
 			FaceitSeasonUI.profile(ui,season,id)
 			# The controlled player's profile keeps role-specific practice and
 			# the familiar rest action; other players remain read-only.
@@ -2295,7 +2295,7 @@ static func profile(ui) -> void:
 			if not bool(p.get("is_alias",false)):
 				_life_profile(ui,profile_content,p)
 			if not compact_history:
-				var honors: VBoxContainer = ui._card(profile_content,"CAREER HONORS","",0)
+				var honors: VBoxContainer = ui._card(profile_content,"НАГРАДЫ КАРЬЕРЫ","",0)
 				AwardsUI.profile(ui,honors,id)
 				FaceitSeasonUI.profile(ui,honors,id)
 		"SOCIAL":
@@ -2387,7 +2387,7 @@ static func _faceit_account_reports(ui,parent: Control,id: String) -> void:
 		report_panel(ui,parent,id)
 
 static func _profile_social(ui, parent: Control, p: Dictionary, id: String) -> void:
-	var info: VBoxContainer = ui._card(parent, "PLAYER DETAILS", "", 0)
+	var info: VBoxContainer = ui._card(parent, "ДАННЫЕ ИГРОКА", "", 0)
 	if id != "you":
 		info.add_child(ui._label(ui._t("Personality: %s  ·  Relationship: %+d") % [ui._t(Rules.personality(id)), int(Rules.social(ui.career)["relationships"].get(id,0))], 13, WHITE, true))
 		var friend := Rules.is_friend(ui.career, id)
@@ -2403,14 +2403,14 @@ static func _profile_social(ui, parent: Control, p: Dictionary, id: String) -> v
 		info.add_child(join)
 		if not ui.social_notice.is_empty():
 			info.add_child(ui._label(ui.social_notice,12,MUTED,false))
-		var friends_card: VBoxContainer = ui._card(parent,"NPC FRIENDS","",0)
+		var friends_card: VBoxContainer = ui._card(parent,"ДРУЗЬЯ NPC","",0)
 		var friends := World.public_npc_friends(ui.career,id)
 		for member in friends:
 			friends_card.add_child(ui._profile_button(str(member),str(World.profile(ui.career,str(member)).get("name",member)),24))
 		if friends.is_empty():
-			friends_card.add_child(ui._label("NO NPC FRIENDS",12,MUTED,false))
+			friends_card.add_child(ui._label("НЕТ ДРУЗЕЙ NPC",12,MUTED,false))
 		if friend:
-			info.add_child(ui._button("MESSAGE", Callable(ui, "_open_social_contact").bind(id), true))
+			info.add_child(ui._button("НАПИСАТЬ", Callable(ui, "_open_social_contact").bind(id), true))
 			var joined: bool = id in ui.party_ids
 			var invite: Button = ui._button("REMOVE FROM PARTY" if joined else "INVITE TO PARTY",Callable(ui,"_toggle_party").bind(not joined,id),not joined)
 			var reason := Rules.party_invite_reason(ui.career,id)
@@ -2425,7 +2425,7 @@ static func _profile_social(ui, parent: Control, p: Dictionary, id: String) -> v
 			restriction.disabled = ui.activity_busy or (ui.match_busy and kind == "blocked")
 			info.add_child(restriction)
 		var shared: Dictionary = Rules.social(ui.career)["shared_matches"].get(id, {})
-		var shared_card: VBoxContainer = ui._card(parent, "PLAYED TOGETHER", "%d MATCHES · %d WINS" % [int(shared.get("played", 0)), int(shared.get("wins", 0))], 0)
+		var shared_card: VBoxContainer = ui._card(parent, "ИГРАЛИ ВМЕСТЕ", "%d МАТЧЕЙ · %d ПОБЕД" % [int(shared.get("played", 0)), int(shared.get("wins", 0))], 0)
 		var rival: Dictionary = Memories.dictionary(Rules.social(ui.career)["rivals"].get(id))
 		shared_card.add_child(ui._label(ui._t("Against: %d games · %d wins | Disputes: %d") % [int(rival.get("played", 0)), int(rival.get("wins", 0)), int(shared.get("conflicts", 0))], 12, WHITE, true))
 		if int(shared.get("rated", 0)) > 0:
@@ -2448,7 +2448,7 @@ const MatchDetails = preload("res://scripts/profile_match_details_ui.gd")
 
 static func _profile_matches(ui, parent: Control, p: Dictionary, fill_viewport: bool = false) -> void:
 	var history: Array = p.get("history", [])
-	var log: VBoxContainer = ui._card(parent, "RECENT MATCHES", "LAST 20 TRACKED RESULTS", 0)
+	var log: VBoxContainer = ui._card(parent, "ПОСЛЕДНИЕ МАТЧИ", "ПОСЛЕДНИЕ 20 УЧТЁННЫХ РЕЗУЛЬТАТОВ", 0)
 	var rows := RuntimeUI.bounded_list(log,185,"ProfileRecentMatches")
 	if fill_viewport:
 		# This tab is exclusively the match archive. All rows remain clickable;
@@ -2495,7 +2495,7 @@ static func _profile_matches(ui, parent: Control, p: Dictionary, fill_viewport: 
 		MatchDetails.wrap(ui,rows,row,p,entry,i)
 		displayed += 1
 	if displayed==0:
-		log.add_child(ui._label("No tracked matches yet.",12,MUTED,false))
+		log.add_child(ui._label("Пока нет учтённых матчей.",12,MUTED,false))
 
 
 static func duel_block_reason(ui,id: String) -> String:
@@ -2697,7 +2697,7 @@ static func duel_challenges(ui,parent: Control,result: Dictionary={},play_prefix
 
 static func post_match(ui, parent: Control, result: Dictionary) -> void:
 	duel_challenges(ui,parent,result)
-	var card: VBoxContainer = ui._card(parent, "POST MATCH", "TEAM CHAT / VOTING RESULTS", 0)
+	var card: VBoxContainer = ui._card(parent, "ПОСЛЕ МАТЧА", "ЧАТ КОМАНДЫ / РЕЗУЛЬТАТЫ ГОЛОСОВАНИЯ", 0)
 	var plan: Dictionary = result.get("lobby", {}).get("role_plan_ours", {})
 	if plan.has("signature"):
 		card.add_child(ui._label(ui._t("Negotiation: %s · commitment %+.2f · tension %.1f") % [plan.get("style", "BALANCED"), float(plan.get("commitment", 0.0)), float(plan["friction"])], 12, GREEN, true))
@@ -2738,10 +2738,10 @@ static func post_match(ui, parent: Control, result: Dictionary) -> void:
 		var notice := HFlowContainer.new()
 		card.add_child(notice)
 		notice.add_child(ui._profile_button(id,str(p["name"]),24))
-		notice.add_child(ui._label(("НАПИСАЛ ТЕБЕ" if ui.ui_language=="ru" else "SENT YOU A MESSAGE") if kind=="MESSAGE" else (("ВЫЗВАЛ НА 1×1" if ui.ui_language=="ru" else "CHALLENGED YOU TO 1V1") if kind=="DUEL" else ("WANTS TO PLAY AGAIN" if kind=="PARTY" else "SENT YOU A FRIEND REQUEST")),12,GREEN,true))
-		notice.add_child(ui._label(str(offer.get("reason","MADE A GOOD IMPRESSION")),11,MUTED,false))
+		notice.add_child(ui._label(("НАПИСАЛ ТЕБЕ" if ui.ui_language=="ru" else "SENT YOU A MESSAGE") if kind=="MESSAGE" else (("ВЫЗВАЛ НА 1×1" if ui.ui_language=="ru" else "CHALLENGED YOU TO 1V1") if kind=="DUEL" else ("ХОЧЕТ СЫГРАТЬ СНОВА" if kind=="PARTY" else "SENT YOU A FRIEND REQUEST")),12,GREEN,true))
+		notice.add_child(ui._label(str(offer.get("reason","ОСТАВИЛ ХОРОШЕЕ ВПЕЧАТЛЕНИЕ")),11,MUTED,false))
 		if kind=="MESSAGE":
-			notice.add_child(ui._button("MESSAGE",Callable(ui,"_open_social_contact").bind(id),false))
+			notice.add_child(ui._button("НАПИСАТЬ",Callable(ui,"_open_social_contact").bind(id),false))
 		else:
 			notice.add_child(ui._button(("ПРИГЛАШЕНИЯ" if ui.ui_language=="ru" else "INVITATIONS") if kind in ["PARTY","DUEL"] else "INCOMING REQUESTS",Callable(ui,"_open_duel_offers") if kind=="DUEL" else Callable(ui,"_set_social_tab").bind("INVITES" if kind=="PARTY" else "INCOMING"),false))
 	for key in ["map_votes"]:
@@ -2752,7 +2752,7 @@ static func post_match(ui, parent: Control, result: Dictionary) -> void:
 				parts.append("%s %d" % [option, int(values[option])])
 			card.add_child(ui._label("  ·  ".join(parts), 12, WHITE, false))
 	if not lobby.is_empty():
-		var reports: VBoxContainer = ui._card(parent, "REPORT A PLAYER", "Select a player to open their report form.", 0)
+		var reports: VBoxContainer = ui._card(parent, "ЖАЛОБА НА ИГРОКА", "Выбери игрока, чтобы открыть форму жалобы.", 0)
 		var row := HFlowContainer.new()
 		reports.add_child(row)
 		for p in lobby.get("ours", []) + lobby.get("theirs", []):
@@ -2760,12 +2760,12 @@ static func post_match(ui, parent: Control, result: Dictionary) -> void:
 				var report: Button = ui._profile_button(str(p["id"]), str(p["name"]), 22,120,"SOCIAL")
 				report.name = "FaceitReport_" + str(p["id"])
 				row.add_child(report)
-		var rematch: Button = ui._button("REMATCH SAME TEN PLAYERS", Callable(ui, "_request_rematch"), true)
+		var rematch: Button = ui._button("РЕВАНШ С ТЕМ ЖЕ СОСТАВОМ", Callable(ui, "_request_rematch"), true)
 		var reason: String = ui._calendar_reason("FACEIT")
 		rematch.disabled = ui.match_busy or ui.activity_busy or not reason.is_empty()
 		rematch.tooltip_text = ui._t(reason) if not reason.is_empty() else rematch.text
 		card.add_child(rematch)
-	card.add_child(ui._button("FRIENDS & INVITATIONS", Callable(ui, "_set_social_tab").bind("INVITES"), false))
+	card.add_child(ui._button("ДРУЗЬЯ И ПРИГЛАШЕНИЯ", Callable(ui, "_set_social_tab").bind("INVITES"), false))
 
 static func role_card(ui, parent: Control, p: Dictionary, editable: bool, compact: bool = false) -> void:
 	Roles.init_profile(p)
@@ -2795,7 +2795,7 @@ static func role_card(ui, parent: Control, p: Dictionary, editable: bool, compac
 			choose.disabled = ui.match_busy or ui.activity_busy or ui.planner_running or p["preferred_role"]==role
 			RuntimeUI.set_button_hint(choose,ui._t("This role is already preferred.") if p["preferred_role"]==role else ui._t("Finish the current activity first."))
 			actions.add_child(choose)
-			var train: Button = ui._button("TRAIN ROLE",Callable(ui,"_train_role").bind(role),false)
+			var train: Button = ui._button("ТРЕНИРОВАТЬ РОЛЬ",Callable(ui,"_train_role").bind(role),false)
 			train.disabled = ui.match_busy or ui.activity_busy or not ui._calendar_reason("TRAINING").is_empty() or Roles.skill(p,role)>=99.0 or float(Attributes.progress_state(Attributes.ensure(ui.career))["used"]) >= Attributes.DAILY_PRACTICE_LIMIT - 0.00001
 			if train.disabled:
 				var training_reason: String = ui._t("Finish the current activity first.") if ui.match_busy or ui.activity_busy else ui._t(ui._calendar_reason("TRAINING"))
@@ -2808,7 +2808,7 @@ static func role_card(ui, parent: Control, p: Dictionary, editable: bool, compac
 static func community(ui, parent: Control = null) -> void:
 	if parent==null: parent=ui.page_container
 	var s := Rules.social(ui.career)
-	var card: VBoxContainer = ui._card(parent, "AMATEUR COMMUNITIES", "JOIN A COMMUNITY AND FIND TEAMMATES", 0)
+	var card: VBoxContainer = ui._card(parent, "ЛЮБИТЕЛЬСКИЕ СООБЩЕСТВА", "ВСТУПИ В СООБЩЕСТВО И НАЙДИ ПАРТНЁРОВ ПО КОМАНДЕ", 0)
 	for name in Rules.COMMUNITIES:
 		var row := HBoxContainer.new()
 		card.add_child(row)
@@ -2821,7 +2821,7 @@ static func community(ui, parent: Control = null) -> void:
 	if not str(s["community"]).is_empty():
 		var progress: Dictionary = s["community_stats"].get(s["community"], {})
 		card.add_child(ui._label(ui._t("%s · %d points · %d wins / %d matches") % [Rules.community_rank(int(progress.get("points", 0))), int(progress.get("points", 0)), int(progress.get("wins", 0)), int(progress.get("played", 0))], 13, GREEN, true))
-		var leave: Button = ui._button("LEAVE COMMUNITY", Callable(ui, "_join_community").bind(""), false)
+		var leave: Button = ui._button("ПОКИНУТЬ СООБЩЕСТВО", Callable(ui, "_join_community").bind(""), false)
 		leave.disabled = ui.match_busy or ui.activity_busy or s["qualification"].get("status", "") == "ACTIVE"
 		card.add_child(leave)
 		var shown := 0
@@ -2834,10 +2834,10 @@ static func community(ui, parent: Control = null) -> void:
 			if shown >= 5:
 				break
 	var q: Dictionary = s["qualification"]
-	var qualifier: VBoxContainer = ui._card(parent, "PROSPECT QUALIFIER", "1400 ELO · 15 MATCHES · COMMUNITY MEMBERSHIP", 0)
-	qualifier.add_child(ui._label("Win 3 of your next 5 FACEIT matches. One attempt per season.", 12, MUTED, false))
+	var qualifier: VBoxContainer = ui._card(parent, "ОТБОР ПЕРСПЕКТИВНЫХ ИГРОКОВ", "1400 ELO · 15 МАТЧЕЙ · ЧЛЕНСТВО В СООБЩЕСТВЕ", 0)
+	qualifier.add_child(ui._label("Выиграй 3 из следующих 5 матчей FACEIT. Одна попытка за сезон.", 12, MUTED, false))
 	qualifier.add_child(ui._label(ui._t("%s · %d/5 played · %d wins · %d badges") % [q.get("status", "NOT ENTERED"), int(q.get("played", 0)), int(q.get("wins", 0)), int(s["qualification_titles"])], 13, WHITE, true))
-	var enter: Button = ui._button("ENTER QUALIFIER", Callable(ui, "_enter_qualification"), true)
+	var enter: Button = ui._button("ПРОЙТИ ОТБОР", Callable(ui, "_enter_qualification"), true)
 	enter.disabled = ui.match_busy or ui.activity_busy or str(s["community"]).is_empty() or int(ui.career["elo"]) < 1400 or int(ui.career["matches"]) < 15 or q.get("status", "") == "ACTIVE" or int(q.get("season", 0)) == Rules.season_number(ui.career)
 	if enter.disabled:
 		var qualifier_reason: String = ui._t("Finish the current activity first.")
@@ -2885,7 +2885,7 @@ static func attribute_panel(ui, parent: Control, development: Dictionary) -> voi
 	if compact:
 		views = RuntimeUI.workspace_tabs(ui,parent,"TrainingSkill",["Обзор","Механика","Игровой интеллект","Карты"] if ui.ui_language=="ru" else ["Overview","Mechanics","Game intelligence","Maps"])
 	var summary: Control = views[0] if compact else parent
-	var identity: VBoxContainer = ui._card(summary, "PLAYER ATTRIBUTES", "Individual development and specialization", 0)
+	var identity: VBoxContainer = ui._card(summary, "ХАРАКТЕРИСТИКИ ИГРОКА", "Индивидуальное развитие и специализация", 0)
 	var description: Label = ui._label(ui._t("%.1f OVR · Age %d · Potential %.0f · Consistency %.0f") % [Attributes.overall(development), int(development["age"]), Attributes.peak_capacity(development), float(development["consistency"])], 15, GREEN, true)
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	identity.add_child(description)
@@ -2938,7 +2938,7 @@ static func friendship_controls(ui, parent: Control, id: String) -> void:
 	var row := HFlowContainer.new()
 	parent.add_child(row)
 	if status == "FRIEND":
-		var remove: Button = ui._button("REMOVE FRIEND", Callable(ui,"_set_friend").bind(id,false),false)
+		var remove: Button = ui._button("УДАЛИТЬ ИЗ ДРУЗЕЙ", Callable(ui,"_set_friend").bind(id,false),false)
 		remove.disabled = ui.match_busy or ui.activity_busy
 		row.add_child(remove)
 		var state := Rules.social(ui.career)
@@ -2952,22 +2952,22 @@ static func friendship_controls(ui, parent: Control, id: String) -> void:
 		parent.add_child(ui._label(("Доверие: %d/100 · Дней общения: %d" if ui.ui_language=="ru" else "Trust: %d/100 · Days in touch: %d") % [int(Dialogue.bond(state,id)["trust"]),int(history["contact_days"])],11,MUTED,false))
 		return
 	if status == "PENDING":
-		row.add_child(ui._label("WAITING FOR THEIR RESPONSE",12,MUTED,true))
-		var cancel: Button = ui._button("CANCEL REQUEST",Callable(ui,"_cancel_friend_request").bind(id),false)
+		row.add_child(ui._label("ОЖИДАЕМ ОТВЕТА",12,MUTED,true))
+		var cancel: Button = ui._button("ОТМЕНИТЬ ЗАПРОС",Callable(ui,"_cancel_friend_request").bind(id),false)
 		cancel.disabled = ui.match_busy or ui.activity_busy
 		row.add_child(cancel)
 		return
 	if status == "INCOMING":
-		var accept: Button = ui._button("ACCEPT FRIEND REQUEST",Callable(ui,"_respond_friend_request").bind(id,true),true)
+		var accept: Button = ui._button("ПРИНЯТЬ ЗАПРОС В ДРУЗЬЯ",Callable(ui,"_respond_friend_request").bind(id,true),true)
 		var eligibility := Rules.friend_accept_reason(ui.career,id)
 		accept.disabled = ui.match_busy or ui.activity_busy or not eligibility.is_empty()
 		accept.tooltip_text = ui._t(eligibility) if not eligibility.is_empty() else accept.text
 		row.add_child(accept)
-		var decline: Button = ui._button("DECLINE",Callable(ui,"_respond_friend_request").bind(id,false),false)
+		var decline: Button = ui._button("ОТКЛОНИТЬ",Callable(ui,"_respond_friend_request").bind(id,false),false)
 		decline.disabled = ui.match_busy or ui.activity_busy
 		row.add_child(decline)
 		return
-	var request: Button = ui._button("SEND FRIEND REQUEST",Callable(ui,"_set_friend").bind(id,true),true)
+	var request: Button = ui._button("ОТПРАВИТЬ ЗАПРОС В ДРУЗЬЯ",Callable(ui,"_set_friend").bind(id,true),true)
 	request.disabled = ui.match_busy or ui.activity_busy or not reason.is_empty()
 	row.add_child(request)
 	if not reason.is_empty():
@@ -2980,9 +2980,9 @@ static func friendship_controls(ui, parent: Control, id: String) -> void:
 	parent.add_child(impression)
 	var played := int(state["shared_matches"].get(id,{}).get("played",0))
 	var trust := int(Dialogue.bond(state,id)["trust"])
-	parent.add_child(ui._label("%s: %d · %s: %d/100" % [ui._t("PLAYED TOGETHER"),played,ui._t("TRUST"),trust],11,MUTED,false))
+	parent.add_child(ui._label("%s: %d · %s: %d/100" % [ui._t("ИГРАЛИ ВМЕСТЕ"),played,ui._t("TRUST"),trust],11,MUTED,false))
 	if status in ["DECLINED","EXPIRED","CANCELLED","FRIENDSHIP ENDED"]:
-		parent.add_child(ui._label("LAST REQUEST: " + status,11,MUTED,false))
+		parent.add_child(ui._label("ПОСЛЕДНИЙ ЗАПРОС: " + status,11,MUTED,false))
 
 
 static func sorted_friends(s: Dictionary) -> Array:
