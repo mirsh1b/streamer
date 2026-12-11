@@ -353,11 +353,27 @@ static func chrome(fill: Color, outline: Color, radius: int = 4) -> StyleBoxFlat
 	return skin
 
 static func tab_skin(active: bool, accent: Color, hover: bool=false) -> StyleBoxFlat:
-	var skin := chrome(Color("#243447").lerp(accent,0.10) if active else (Color("#202c39").lerp(accent,0.05) if hover else Color.TRANSPARENT),Color("#364757"),6)
+	# Every service gets its own restrained glass tint; the active tab carries
+	# a stronger brand wash and a crisp accent rail without turning the strip neon.
+	var base := Color("#202c39")
+	var tint := 0.16 if active else (0.105 if hover else 0.055)
+	var skin := chrome(base.lerp(accent,tint),Color("#364757").lerp(accent,0.48 if active else (0.28 if hover else 0.12)),6)
 	skin.set_border_width_all(0)
 	skin.border_width_bottom=3 if active else 1
-	skin.border_color=accent if active else Color("#293848")
-	return SurfacePolish.tab(skin,accent,active,hover)
+	skin.border_width_top=1 if active else 0
+	skin.border_color=accent if active else accent.lerp(Color("#293848"),0.52 if hover else 0.76)
+	skin.bg_color=base.lerp(accent,0.20 if active else (0.12 if hover else 0.055))
+	return skin
+
+static func tab_text_color(active: bool, accent: Color) -> Color:
+	return Color("#f4f6fb") if active else accent.lightened(0.16)
+
+static func tab_close_hover(accent: Color) -> StyleBoxFlat:
+	var skin := chrome(Color("#202c39").lerp(accent,0.20),accent.lerp(Color.WHITE,0.18),5)
+	skin.set_border_width_all(0)
+	skin.border_width_bottom=2
+	skin.border_color=accent
+	return skin
 
 func _button(value: String, tip: String, action: Callable, selected: bool = false, button: Button = null) -> Button:
 	if button==null:
@@ -1059,9 +1075,12 @@ func _update(force: bool = false) -> void:
 					retained_button.custom_minimum_size.x = tab_width(str(id))-TAB_CHROME_WIDTH
 					retained_button.add_theme_stylebox_override("normal",tab_skin(site==id,retained_accent))
 					retained_button.add_theme_stylebox_override("hover",tab_skin(site==id,retained_accent,true))
-					retained_button.add_theme_color_override("font_color",INK if site==id else MUTED)
+					retained_button.add_theme_color_override("font_color",tab_text_color(site==id,retained_accent))
+					retained_button.add_theme_color_override("font_hover_color",tab_text_color(site==id,retained_accent).lightened(0.10))
 				if is_instance_valid(retained_close):
 					retained_close.add_theme_stylebox_override("normal",tab_skin(site==id,retained_accent))
+					retained_close.add_theme_stylebox_override("hover",tab_close_hover(retained_accent))
+					retained_close.add_theme_color_override("font_color",retained_accent)
 				continue
 			var tab_row := HBoxContainer.new()
 			tab_row.name = "BrowserTabRow_"+str(id)
@@ -1084,14 +1103,18 @@ func _update(force: bool = false) -> void:
 			button.add_theme_stylebox_override("normal",tab_skin(site==id,accent))
 			button.add_theme_stylebox_override("hover",tab_skin(site==id,accent,true))
 			button.add_theme_stylebox_override("pressed",tab_skin(true,accent))
-			button.add_theme_color_override("font_color",INK if site==id else MUTED)
+			button.add_theme_color_override("font_color",tab_text_color(site==id,accent))
+			button.add_theme_color_override("font_hover_color",tab_text_color(site==id,accent).lightened(0.10))
+			button.add_theme_color_override("font_pressed_color",Color("#ffffff"))
 			button.name = "BrowserTab_"+str(id)
 			tab_row.add_child(button)
 			if id!="home":
 				var close := _button("×","Закрыть вкладку",close_site.bind(id))
 				close.custom_minimum_size = Vector2(24,38)
 				close.add_theme_stylebox_override("normal",tab_skin(site==id,accent))
-				close.add_theme_stylebox_override("hover",chrome(Color("#44303a"),Color("#8b5660")))
+				close.add_theme_stylebox_override("hover",tab_close_hover(accent))
+				close.add_theme_color_override("font_color",accent)
+				close.add_theme_color_override("font_hover_color",Color("#ffffff"))
 				close.name = "BrowserClose_"+str(id)
 				tab_row.add_child(close)
 			var resize_handle := TabResizeHandle.new()
