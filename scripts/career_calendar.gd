@@ -295,8 +295,7 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 		if club_finish>at: step=mini(step,club_finish-at)
 		var team_finish:=TeamLife.next_finish(c,at)
 		if team_finish>at: step=mini(step,team_finish-at)
-		for boundary in TeamLife.boundaries(c,int(c["day"])):
-			if minute<int(boundary): step=mini(step,int(boundary)-minute)
+		step=TeamLife.next_boundary(c,int(c["day"]),minute,minute+step)-minute
 		if minute < CUP_TIME:
 			step = mini(step, CUP_TIME - minute)
 		# A long skip must hit exact registration/open/close times rather than
@@ -374,7 +373,7 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 				record(c,"AMATEUR CUP" if amateur_played>0 else ("OFFICIAL" if regular else "CLUB TOURNAMENT"),start,"%d maps"%played,forced_until)
 			elif reserve > 0 and (not allowed or amateur_reserve>0):
 				record(c, "MISSED AMATEUR CUP" if amateur_reserve>0 else "MISSED CLUB MATCH", start, "Forfeit" if amateur_reserve>0 else "Substitute played")
-		if int(s["minute"]) in TeamLife.boundaries(c,int(c["day"])):
+		if TeamLife.has_boundary(c,int(c["day"]),int(s["minute"])):
 			var team_minute:=int(s["minute"])
 			var start:=stamp(c)
 			var session_kind:=str(TeamLife.next_session(c,int(c["day"]),team_minute).get("kind",""))
