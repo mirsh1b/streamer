@@ -1099,6 +1099,14 @@ static func social(career: Dictionary) -> Dictionary:
 			s["friends"].append(id)
 		if not s["friend_links"].get(id,{}) is Dictionary or s["friend_links"].get(id,{}).is_empty():
 			s["friend_links"][id] = Dialogue.new_friend_link(career,s,id,"TEAMMATE")
+		# A pending friend request becomes redundant when the roster itself creates
+		# the friendship. Resolve it once so it cannot later append a duplicate link.
+		var team_request: Variant = s["friend_requests"].get(id,{})
+		if team_request is Dictionary and str(team_request.get("status","")) in ["PENDING","INCOMING"]:
+			team_request["status"] = "ACCEPTED"
+			team_request["resolved"] = day
+			team_request["reason"] = "TEAMMATE"
+			s["friend_requests"][id] = team_request
 	# Older saved snapshots are also restored after transfer.
 	for raw in s["team_friends"].duplicate():
 		var id := str(raw)
