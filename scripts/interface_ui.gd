@@ -1297,17 +1297,15 @@ const RU := {
 	"PUBLIC BIRTH DATE": "ПУБЛИЧНАЯ ДАТА РОЖДЕНИЯ"
 }
 
-static func translate(value: String, language: String) -> String:
-	if language == "ru":
-		if value == "INJURED": return "ТРАВМИРОВАН"
-		if value == "Injured. Rest or advance time to recover.": return "Травма. Отдохни или перемотай время для восстановления."
-	return str(RU.get(value, value)) if language == "ru" else value
+static func translate(value: String, _language: String = "ru") -> String:
+	if value == "INJURED": return "ТРАВМИРОВАН"
+	if value == "Injured. Rest or advance time to recover.": return "Травма. Отдохни или перемотай время для восстановления."
+	return str(RU.get(value, value))
 
 static func load_preferences(path: String = PREFS_PATH) -> Dictionary:
 	var config := ConfigFile.new()
 	config.load(path)
-	var language := str(config.get_value("interface", "language", "ru"))
-	return {"language": language if language in ["en", "ru"] else "ru", "scale": SCALE_DEFAULT, "animations": bool(config.get_value("interface", "animations", true))}
+	return {"language": "ru", "scale": SCALE_DEFAULT, "animations": bool(config.get_value("interface", "animations", true))}
 
 static func scale_index(_scale: float) -> int:
 	return 0
@@ -1322,9 +1320,9 @@ static func compact_font(requested: int) -> int:
 static func compact_card_height(requested: float) -> float:
 	return roundf(requested * 0.72)
 
-static func save_preferences(language: String, _scale: float, animations: bool, path: String = PREFS_PATH) -> Error:
+static func save_preferences(_language: String, _scale: float, animations: bool, path: String = PREFS_PATH) -> Error:
 	var config := ConfigFile.new()
-	config.set_value("interface", "language", language)
+	config.set_value("interface", "language", "ru")
 	config.set_value("interface", "scale", SCALE_DEFAULT)
 	config.set_value("interface", "density_version", DENSITY_VERSION)
 	config.set_value("interface", "animations", animations)
@@ -1513,8 +1511,9 @@ const EVENT_PATTERNS := [["^Searching · ELO ±(\\d+) · (\\d+)s$","Поиск �
 const ROLE_LINES_RU := {"Can I have my main role?":"Можно мне мою основную роль?","I practice this role every day.":"Я каждый день тренирую эту роль.","Why do I always have to fill?":"Почему я всегда должен закрывать чужую роль?","I am better on my main role.":"На своей роли я играю лучше.","I queued to play my main role.":"Я пошёл в поиск ради своей роли.","Fine. But I wanted my main role.":"Ладно. Но я хотел свою роль.","I can call the setup.":"Могу дать колл.","Let's organize the opening.":"Давайте организуем начало.","I'll coordinate rotations.":"Буду координировать перетяжки.","Works for me. I'll help.":"Подходит. Помогу.","Good plan. I'll cover you.":"Хороший план. Прикрою.","Let's make this work.":"Давайте сделаем это.","Fine by me.":"Меня устраивает.","Okay, locked.":"Хорошо, договорились.","Ready.":"Готов.","Can we review the setup?":"Можем обсудить расстановку?","Let's agree on the trade.":"Давайте договоримся о разменах.","Can we swap later if needed?":"Сможем потом поменяться?","Not my best spot, but okay.":"Не лучшая моя позиция, но ладно.","I would prefer something else.":"Я бы предпочёл другое.","I'll try to fill.":"Попробую закрыть позицию.","I'm not comfortable here.":"Мне здесь неудобно.","This isn't the setup I wanted.":"Это не та расстановка, которую я хотел.","We need a better plan.":"Нужен план получше.","I disagree with that call.":"Я не согласен с этим коллом.","Why are we forcing this setup?":"Зачем навязывать эту расстановку?","We should rethink these roles.":"Надо пересмотреть роли.","I'll play, but don't expect calls.":"Сыграю, но коллов не ждите.","I'm staying out of the discussion.":"Больше не участвую в споре.","Just start the match.":"Просто начинайте матч."}
 static var _event_regex: Array[RegEx] = []
 
-static func event_text(value: String, language: String) -> String:
-	if language != "ru" or value.is_empty():
+static func event_text(value: String, _language: String = "ru") -> String:
+	var language := "ru"
+	if value.is_empty():
 		return value
 	if RU.has(value):
 		return str(RU[value])
@@ -1561,9 +1560,8 @@ static func event_text(value: String, language: String) -> String:
 	return value
 
 
-static func career_status(value: String, language: String) -> String:
-	if language != "ru":
-		return value
+static func career_status(value: String, _language: String = "ru") -> String:
+	var language := "ru"
 	var divider := value.rfind(" / ")
 	if divider >= 0:
 		var suffix := value.substr(divider+3)
