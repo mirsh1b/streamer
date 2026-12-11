@@ -1196,7 +1196,7 @@ static func _cup_card(ui,parent:Control,event:Dictionary,selected:bool,now:int) 
 	var details := row(card,4)
 	details.add_child(fixed_label(str(event["mode"]),12,ink))
 	var fee := Aim.entry_fee(event)
-	var format_label := label("BO1 → BO3  ·  "+("$%d"%fee if fee>0 else _localized(ui,"FREE","БЕСПЛАТНО")),11,MUTED)
+	var format_label := label("BO1 → BO3  ·  "+(_localized(ui,"ENTRY $%d","ВЗНОС $%d")%fee if fee>0 else _localized(ui,"FREE","БЕСПЛАТНО")),11,ink if fee>0 else MUTED)
 	format_label.tooltip_text=_localized(ui,"Entry fee: ","Вступительный взнос: ")+("$%d"%fee if fee>0 else _localized(ui,"Free","Бесплатно"))
 	format_label.mouse_filter=Control.MOUSE_FILTER_STOP
 	format_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
@@ -2037,7 +2037,11 @@ static func _draw_cups(ui,page:Control,data:Dictionary,old_frame:Control=null) -
 			progress.name="AimCupMapProgress"
 	else:
 		conditions.add_child(label(str(statuses.get(reason,_localized(ui,"Registration open","Регистрация открыта") if reason.is_empty() else reason)),15,GREEN if reason in ["","REGISTERED"] else ORANGE,true))
-		var enter := action(conditions,_localized(ui,"REGISTER","ЗАПИСАТЬСЯ"),Callable(ui,"_aim_enter_cup"),true,false,42)
+		var fee_amount := Aim.entry_fee(reg)
+		var enter_text := _localized(ui,"REGISTER · $%d","ЗАПИСАТЬСЯ · $%d")%fee_amount if fee_amount>0 else _localized(ui,"REGISTER","ЗАПИСАТЬСЯ")
+		var enter := action(conditions,enter_text,Callable(ui,"_aim_enter_cup"),true,false,42)
+		if fee_amount>0:
+			enter.tooltip_text=_localized(ui,"Charged on registration; refunded on withdrawal before start or cancellation.","Списание при записи; возврат при выходе до старта или отмене кубка.")
 		enter.name = "AimCupEnter"
 		enter.disabled = ui.match_busy or ui.activity_busy or not reason.is_empty()
 		conditions.move_child(enter,1)
