@@ -889,8 +889,8 @@ static func _duel_round_visual_event(session: Dictionary, winner: int) -> Dictio
 		zone = "HEAD" if zone_roll < 0.31 else ("BODY" if zone_roll < 0.93 else "LEGS")
 	var damage_per_shot := _duel_visual_damage(weapon,zone)
 	var shots := maxi(1,ceili(float(DUEL_TARGET_HP)/float(damage_per_shot)))
-	var total_damage := damage_per_shot*shots
-	return {"round":round_number,"winner":winner,"loser":1-winner,"weapon":weapon,"zone":zone,"shots":shots,"damage_per_shot":damage_per_shot,"total_damage":total_damage,"target_hp":DUEL_TARGET_HP,"reaction_ms":event_rng.randi_range(145,285)}
+	var total_damage := mini(DUEL_TARGET_HP,damage_per_shot*shots)
+	return {"round":round_number,"winner":winner,"loser":1-winner,"mode":mode,"weapon":weapon,"zone":zone,"shots":shots,"damage_per_shot":damage_per_shot,"total_damage":total_damage,"target_hp":DUEL_TARGET_HP,"reaction_ms":event_rng.randi_range(145,285)}
 
 # A single shared round engine keeps live duels and background NPC matches deterministic.
 static func play_duel_round(session: Dictionary) -> int:
