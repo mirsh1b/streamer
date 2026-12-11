@@ -313,7 +313,7 @@ static func weekly(c: Dictionary,person: Dictionary,day: int,snapshot: Dictionar
 	var id := str(person.get("id",""))
 	var uid := Identity.uid_for(id)
 	if uid.is_empty() or id=="you" or posmod(day,7)!=posmod(uid.hash(),7): return
-	Ambitions.review(c,person,day)
+	Ambitions.review(c,person,day,Ambitions.faceit_evidence(c,person,id,snapshot))
 	var old := current(person,id,day)
 	if not old.is_empty() and day-int(old["day"])<7: return
 	var club := str(person.get("career_life",{}).get("club",""))
