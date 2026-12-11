@@ -485,7 +485,51 @@ static func _identity_account(ui,parent: Control,slot: String,account: Dictionar
 		var open_profile:=button(ui,card,loc(ui,"Открыть профиль FACEIT ↗","Open FACEIT profile ↗"),Callable(ui,"_open_profile").bind("you","FACEIT"),accent)
 		open_profile.disabled=open_profile.disabled or _link_busy(ui)
 
+# Public identity hub: never disclose hidden FACEIT aliases or private connections.
+static func public_identity(ui,parent: Control,id: String) -> void:
+	var p := World.profile(ui.career,id)
+	if p.is_empty() or bool(p.get("is_alias",false)) or id.begins_with("npc_alt_"): return
+	var hero := _identity_card(parent,PURPLE)
+	var top := HBoxContainer.new()
+	hero.add_child(top)
+	top.add_child(LinkVisuals.avatar(Art.account_avatar(ui.career,id),84,PURPLE))
+	var info := VBoxContainer.new()
+	info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	top.add_child(info)
+	label(info,"LINK / PLAYER IDENTITY",12,PURPLE)
+	label(info,str(p.get("name",id)),30,INK)
+	label(info,loc(ui,"Единый профиль личности","Unified player identity"),14,MUTED)
+	var cards := HBoxContainer.new()
+	cards.add_theme_constant_override("separation",10)
+	parent.add_child(cards)
+	var face := _identity_card(cards,Color("#df9164"))
+	label(face,"FACEIT",18,Color("#df9164"))
+	if not bool(p.get("faceit_no_account",false)):
+		label(face,"%s ELO"%str(p.get("elo","—")),26,INK)
+		button(ui,face,loc(ui,"Открыть FACEIT ↗","Open FACEIT ↗"),Callable(ui,"_open_profile").bind(id,"FACEIT"),Color("#df9164"))
+	else:
+		label(face,loc(ui,"Нет аккаунта","No account"),14,MUTED)
+	_mode_connections(ui,cards,id,p)
+	button(ui,parent,loc(ui,"К моему LINK","My LINK"),func(): ui.remove_meta("link_public_identity"); ui._set_social_tab("LINK_PROFILE"),PURPLE)
+
+static func _mode_connections(ui,parent: Control,id: String,p: Dictionary) -> void:
+	var dm := _identity_card(parent,CYAN)
+	label(dm,"CYBERSHOKE / DM",18,CYAN)
+	var totals: Dictionary=ui.career.get("cybershoke",{}).get("npc_totals",{}).get(id,{})
+	if id=="you": totals=load("res://scripts/cybershoke.gd").personal(ui.career)
+	var deaths := int(totals.get("d",0))
+	label(dm,"K/D  "+("%.2f"%(float(totals.get("k",0))/deaths) if deaths>0 else "—"),24,INK)
+	button(ui,dm,loc(ui,"Профиль DM ↗","DM profile ↗"),Callable(ui,"_dm_open_platform_profile").bind(id),CYAN)
+	var aim := _identity_card(parent,PURPLE)
+	label(aim,"AIM HUB / 1v1",18,PURPLE)
+	label(aim,"%d ELO"%int(load("res://scripts/aim_hub.gd").rating(ui.career,p)),24,INK)
+	button(ui,aim,loc(ui,"Профиль 1×1 ↗","1v1 profile ↗"),Callable(ui,"_aim_open_platform_profile").bind(id),PURPLE)
+
 static func identity(ui, parent: Control) -> void:
+	var target := str(ui.get_meta("link_public_identity","you"))
+	if target!="you":
+		public_identity(ui,parent,target)
+		return
 	var s:=Channels.state(ui.career)
 	var registered: bool=s["registered"]
 	var config: Variant=s.get("profile_style",{})
@@ -615,6 +659,10 @@ static func identity(ui, parent: Control) -> void:
 	for slot in inventory:
 		var record: Variant=inventory[slot]
 		if record is Dictionary: _identity_account(ui,accounts,str(slot),record,registered)
+	var modes := VBoxContainer.new()
+	modes.add_theme_constant_override("separation",8)
+	right.add_child(modes)
+	_mode_connections(ui,modes,"you",World.profile(ui.career,"you"))
 	var privacy:=_identity_card(right,PURPLE)
 	label(privacy,loc(ui,"Приватность и личность","Privacy & identity"),19)
 	chip(privacy,loc(ui,"ТОЛЬКО ТЕБЕ","ONLY YOU"),PURPLE)
