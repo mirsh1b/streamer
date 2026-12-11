@@ -175,7 +175,13 @@ static func sample_sum(rows: Array) -> Array:
 	return pair
 
 static func format_count(value: int) -> String:
-	return String.num_int64(maxi(0,value)).reverse().insert(",",3).reverse()
+	var raw := str(maxi(0,value))
+	var formatted := ""
+	for i in range(raw.length()):
+		if i>0 and (raw.length()-i)%3==0:
+			formatted += " "
+		formatted += raw.substr(i,1)
+	return formatted
 
 static func kd(pair: Array) -> String:
 	var k := int(pair[0])
