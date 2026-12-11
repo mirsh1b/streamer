@@ -19,7 +19,17 @@ const WEIGHTS = {
 	"PISTOL": {"aim": 0.30, "reaction": 0.22, "movement": 0.20, "crosshair": 0.18, "clutch": 0.10},
 	"AWP": {"aim": 0.27, "reaction": 0.35, "movement": 0.08, "crosshair": 0.18, "positioning": 0.07, "clutch": 0.05}
 }
-const MAPS = {"RIFLE": "AIM ARENA", "PISTOL": "PISTOL BOX", "AWP": "SNIPER YARD"}
+# Real Counter-Strike map names are selected deterministically per duel.
+# Mode-specific pools keep AWP and pistol sessions on believable map rotations.
+const MAP_POOLS = {
+	"RIFLE": ["MIRAGE", "INFERNO", "ANCIENT", "NUKE", "ANUBIS"],
+	"PISTOL": ["MIRAGE", "DUST II", "INFERNO", "ANCIENT", "NUKE"],
+	"AWP": ["DUST II", "MIRAGE", "ANCIENT", "NUKE", "ANUBIS"]
+}
+
+static func map_for_mode(mode: String, seed_value: int) -> String:
+	var pool: Array = MAP_POOLS.get(mode, MAP_POOLS["RIFLE"])
+	return str(pool[posmod(seed_value, pool.size())])
 const PRIZES = [0, 0, 50, 200]
 const CUP_CAPACITY := 8 # legacy saved cups
 const EVENING_CAPACITIES := [16,32,64]
@@ -769,7 +779,7 @@ static func create_duel_session(a: Dictionary,b: Dictionary,mode: String,seed_va
 	var bv := float(Attributes.ensure(b).get("consistency",50.0))
 	sa += rng.randfn(0.0,5.0-av*0.035)
 	sb += rng.randfn(0.0,5.0-bv*0.035)
-	return {"rng":rng,"sa":sa,"sb":sb,"score":[0,0],"rounds":[],"momentum":0.0,"a":str(a.get("id","you")),"b":str(b.get("id","you")),"name":str(b.get("name",b.get("player_name",""))),"mode":mode,"map":MAPS.get(mode,MAPS["RIFLE"])}
+	return {"rng":rng,"sa":sa,"sb":sb,"score":[0,0],"rounds":[],"momentum":0.0,"a":str(a.get("id","you")),"b":str(b.get("id","you")),"name":str(b.get("name",b.get("player_name",""))),"mode":mode,"map":map_for_mode(mode,seed_value)}
 
 # A single shared round engine keeps live duels and background NPC matches deterministic.
 static func play_duel_round(session: Dictionary) -> int:
@@ -801,7 +811,7 @@ static func duel_result(session: Dictionary) -> Dictionary:
 	if not duel_finished(session): return {}
 	var score: Array = session.get("score",[])
 	var timeline: Array = session.get("rounds",[])
-	return {"a":str(session.get("a","you")),"b":str(session.get("b","you")),"name":str(session.get("name","")),"mode":str(session.get("mode","RIFLE")),"map":str(session.get("map",MAPS["RIFLE"])),"our_score":int(score[0]),"enemy_score":int(score[1]),"won":int(score[0])>int(score[1]),"rounds":timeline.duplicate()}
+	return {"a":str(session.get("a","you")),"b":str(session.get("b","you")),"name":str(session.get("name","")),"mode":str(session.get("mode","RIFLE")),"map":str(session.get("map",map_for_mode(str(session.get("mode","RIFLE")),0))),"our_score":int(score[0]),"enemy_score":int(score[1]),"won":int(score[0])>int(score[1]),"rounds":timeline.duplicate()}
 
 static func _play_session_to_end(session: Dictionary) -> Dictionary:
 	if session.is_empty(): return {}
