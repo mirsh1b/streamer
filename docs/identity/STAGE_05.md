@@ -1,0 +1,29 @@
+# Stage 5 — Privacy, verified links, selective disclosure
+
+Status: IN PROGRESS (parallel assignment on 2026-12-11). Earlier stage gates are not declared passed. Work stays on existing account UID and LINK identity storage.
+
+## 5A — current ownership gate
+
+- LINK verification checks normalized inventory, legal owner and holder, exact slot/UID, duplicate UID, loan evidence, lock state and valid LINK identity. Uncertain evidence fails closed. No UID materialization, inference from nickname, or friendship-as-proof.
+- The active signed-in human account is required for new private verification and publication. Existing public NPC adoption probability is unchanged. Reading consent is read-only. Private connection does not publish; hiding removes only public visibility, disconnecting removes verification and grants.
+- Recheck at actual FACEIT/LINK navigation; unknown/unpublished connection is not represented as a confirmed hidden owner. Header age/team, person biography, reputation, schedule and person-only FACEIT tabs now have permission gates. Account match history and account social information stay separate.
+- Current implementation supports the hero's inventory slots and NPC primary accounts. NPC alternate-account explicit verification and safe account-to-person navigation are still open; do not claim full symmetric production coverage.
+
+## 5B — selective disclosure
+
+- On an existing person's LINK profile, a new disclosure panel grants/revokes access to one owned, privately verified FACEIT account for that recipient's stable LINK UID. No automatic friendship/contact creation; no implicit public link.
+- The existing account row stores a sparse `link_disclosure` map (recipient LINK UID -> exact FACEIT UID). NPC primary record stores the equivalent map and private marker. The same current ownership/recipient constraints apply; NPC APIs are explicit actions, not a new random policy. Existing NPC adoption stays unchanged.
+- Revocation can remove existing grants even after the account becomes inactive; disconnect clears grants. Transfer/primary installation and alias projection remove private disclosure metadata. No grants are inferred for legacy friendships, and no new grants are carried through a sale/loan.
+- Grant is current access, not an observer's historical knowledge or proof that the recipient read it. Stage 6/7 must consume permission-filtered projections and distinguish past disclosed evidence from current permission. NPC autonomous consent decisions are not implemented in this increment.
+
+## Validation
+
+Godot 4.7.2 supplied Linux engine, isolated project using exact source files (git blob hashes: foundation `c120002f5def201e3367e8ae7f1334b6f27b9138`, LINK identity `b3c9efd47a153b233b57dd39326784c74b42bad1`, privacy `458bdfd09b7c10a5488ec0fa4eeb14c72ed70251`, fixture `70fc56ecde02ffb9fccd9f31233dbc5afff7cf09`). First 29-check ownership suite passed, then final 60 checks passed twice. No script errors. JSON round trip, private/public states, wrong/inactive UID, revoked permissions, duplicate UID, malformed/active loan, account replacement, retired recipients, explicit NPC primary consent and selective recipient isolation covered. Not a real disk save or production sale/loan lifecycle test. No gameplay simulator, runner dispatch, new build or user save mutation. Full checkout blocked by GitHub DNS. UI and transfer wiring statically inspected only.
+
+## Remaining completion gates
+
+- Actual current-source compile/UI capture, both directions of navigation including stale browser history and profile previews, RU/EN rendering, consent revocation and save/load via SaveManager.
+- NPC alternate account verification and per-account navigation without automatic owner lookup; independent NPC decision policy must use the same permission gate.
+- Actual DARKNET sale, loan, return, account retirement/deletion and migration with old saves; verify no stale grant resurrection.
+- Audit other public account surfaces and remaining hidden person attributes (including quick preview, talent/skill hints and investigation), then coordinate stage 6/7 observer evidence. No changes to existing investigation probability or game balance in 5A/5B.
+- Confirm stage 3/4 prerequisites and full project regression before marking stage 5 done.
