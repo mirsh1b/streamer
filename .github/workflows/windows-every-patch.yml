@@ -734,7 +734,7 @@ jobs:
     # workflow_run success event. Request publication explicitly after all
     # required jobs finish; the publisher still waits for parent success.
     needs: [dispatch-cloud, export, linux-validation, windows-native-validation, windows-smoke]
-    if: always() && !cancelled() && github.event_name == 'workflow_dispatch' && needs.export.result == 'success' && (needs.windows-smoke.result == 'success' || (!inputs.full_validation && needs.windows-smoke.result == 'skipped')) && (needs.linux-validation.result == 'success' || (!inputs.full_validation && needs.linux-validation.result == 'skipped')) && (needs.windows-native-validation.result == 'success' || (!inputs.full_validation && needs.windows-native-validation.result == 'skipped'))
+    if: always() && !cancelled() && (github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event_name == 'schedule') && needs.export.result == 'success' && (needs.windows-smoke.result == 'success' || (!inputs.full_validation && needs.windows-smoke.result == 'skipped')) && (needs.linux-validation.result == 'success' || (!inputs.full_validation && needs.linux-validation.result == 'skipped')) && (needs.windows-native-validation.result == 'success' || (!inputs.full_validation && needs.windows-native-validation.result == 'skipped'))
     runs-on: ubuntu-latest
     timeout-minutes: 3
     continue-on-error: true
