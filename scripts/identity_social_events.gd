@@ -140,7 +140,7 @@ static func exchange_summary(owner: String,peer: String,own: Dictionary,other: D
 		if not b.has(key): continue
 		var row: Dictionary=a[key]
 		var mirror: Dictionary=b[key]
-		var outgoing := row.get("source")=="PLAYER"
+		var outgoing: bool=row.get("source")=="PLAYER"
 		var sent: Dictionary=row if outgoing else mirror
 		if sent.get("delivery")!="READ": continue
 		var fact := paired(peer,owner,mirror,row,now) if outgoing else paired(owner,peer,row,mirror,now)

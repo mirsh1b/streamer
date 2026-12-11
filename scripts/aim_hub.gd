@@ -479,8 +479,8 @@ static func _cup_social_factor(c: Dictionary,p: Dictionary,reg: Dictionary,day: 
 				if not known.has(other): continue
 				# Familiar opponents and a competitive rematch, not revenge
 				# for a financial loss. Never reward the amount lost.
-				var signal := weight*(1.0 if not bool(pair.get("won",false)) else 0.55)
-				encounters[other]=maxf(float(encounters.get(other,0.0)),signal)
+				var encounter_weight := weight*(1.0 if not bool(pair.get("won",false)) else 0.55)
+				encounters[other]=maxf(float(encounters.get(other,0.0)),encounter_weight)
 	var rematch := 0.0
 	for other in encounters: rematch+=float(encounters[other])
 	var own := _cup_public_strength(c,p)

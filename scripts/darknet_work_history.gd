@@ -251,7 +251,7 @@ static func _slots(person: Dictionary,day: int,c: Dictionary={},from_minute: int
 	if c.is_empty(): return slots
 	var team: Dictionary=c.get("team_life",{}).get("plan",{})
 	var id:=str(person.get("id",""))
-	var reserved:=int(team.get("day",0))==day and team.get("reserved",{}).has(id)
+	var reserved: bool=int(team.get("day",0))==day and team.get("reserved",{}).has(id)
 	var end:=clampi(int(team.get("ends",{}).get(id,1170)),990,1440)
 	# Keep the entire match-sized session outside known club practice and
 	# the evening preparation gate. Never create extra availability.

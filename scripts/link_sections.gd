@@ -144,16 +144,16 @@ static func button(ui, parent: Control, value: String, action: Callable, accent:
 
 # BoxContainer supports changing orientation without recreating its children.
 # React to the actual scroll viewport, not a stale construction-time width.
-static func _responsive_columns(ui,parent: Control,breakpoint: float,gap: int) -> BoxContainer:
+static func _responsive_columns(ui,parent: Control,width_threshold: float,gap: int) -> BoxContainer:
 	var box := BoxContainer.new()
-	box.vertical=ui.page_scroll.size.x<breakpoint
+	box.vertical=ui.page_scroll.size.x<width_threshold
 	box.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	box.add_theme_constant_override("separation",gap)
 	parent.add_child(box)
 	var viewport := ui.page_scroll as ScrollContainer
 	var update := func():
 		if not is_instance_valid(box) or box.is_queued_for_deletion() or not is_instance_valid(viewport): return
-		var vertical := viewport.size.x<breakpoint
+		var vertical := viewport.size.x<width_threshold
 		if box.vertical!=vertical: box.vertical=vertical
 	viewport.resized.connect(update)
 	box.tree_exiting.connect(func():
