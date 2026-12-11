@@ -31,7 +31,7 @@ jobs:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.ref || 'eb4c40cebe314f0025037f75e419b6626f9428b8' }}
       - uses: chickensoft-games/setup-godot@v2
         with:
-          version: 4.7.2
+          version: 4.8.0
           use-dotnet: false
           include-templates: false
       - name: Import game
