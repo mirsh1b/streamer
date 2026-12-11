@@ -157,7 +157,9 @@ static func _performer_work_window(p: Dictionary,day: int) -> Vector2i:
 	var profile := str(p.get("performer_schedule_profile","SCREEN"))
 	var music := profile=="MUSIC"
 	var is_weekend := weekend(day)
-	var chance := (86 if music else 90) if not is_weekend else (72 if music else 54)
+	var chance := 90
+	if music: chance=86
+	if is_weekend: chance=72 if music else 54
 	if life_roll(p,day,"performer-work",100)>=chance: return Vector2i.ZERO
 	var start := 0
 	var duration := 0
@@ -168,8 +170,15 @@ static func _performer_work_window(p: Dictionary,day: int) -> Vector2i:
 			start=15*60+15*life_roll(p,day,"performer-show-start",5)
 			duration=6*60+15*life_roll(p,day,"performer-show-duration",9)
 	else:
-		start=(8 if is_weekend else 7)*60+15*life_roll(p,day,"performer-start",9)
-		duration=(8 if is_weekend else 9)*60+15*life_roll(p,day,"performer-duration",13 if not is_weekend else 9)
+		var start_hour := 7
+		var duration_hours := 9
+		var duration_steps := 13
+		if is_weekend:
+			start_hour=8
+			duration_hours=8
+			duration_steps=9
+		start=start_hour*60+15*life_roll(p,day,"performer-start",9)
+		duration=duration_hours*60+15*life_roll(p,day,"performer-duration",duration_steps)
 	return Vector2i(start,mini(1440,start+duration))
 
 # Work and school are obligations, unlike a voluntary queue preference.
