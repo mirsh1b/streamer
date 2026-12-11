@@ -493,7 +493,11 @@ static func roster(ui,parent: Control,lobby: Dictionary,result: Dictionary,side:
 		nick.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		identity.add_child(nick)
 		var person := World.profile(ui.career,id)
-		var meta := Age.append_caption(("%d ELO"%elo) if elo>0 else "—",person,int(ui.career.get("day",1)),ui.ui_language)
+		var meta := ("%d ELO"%elo) if elo>0 else "—"
+		# LIVE is a public account surface. Never show an operator's age
+		# for an alias or an undisclosed primary account.
+		if id=="you" or (not id.begins_with("npc_alt_") and not bool(person.get("is_alias",false)) and load("res://scripts/link_faceit_connections.gd").visible(ui.career,person)):
+			meta=Age.append_caption(meta,person,int(ui.career.get("day",1)),ui.ui_language)
 		var role := RoleDisplay.recorded(p)
 		var role_label := text(ui,identity,role,15,RoleDisplay.ink(role),true)
 		role_label.tooltip_text=RoleDisplay.hint(role,ui.ui_language=="ru")

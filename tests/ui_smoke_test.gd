@@ -35,7 +35,15 @@ func _run() -> void:
 	var game := (load("res://scenes/main.tscn") as PackedScene).instantiate() as Control
 	game.set("preferences_path", "user://ui_prefs_test_%d.cfg" % Time.get_ticks_usec())
 	root.add_child(game)
-	game.call("_set_ui_preferences", "en", 0.8, false, false)
+	var boot_deadline := Time.get_ticks_msec()+120000
+	while not bool(game.get("startup_complete")):
+		if bool(game.get("startup_finished")) or Time.get_ticks_msec()>=boot_deadline:
+			push_error("UI smoke startup failed: "+str(game.get("startup_stage")))
+			quit(1)
+			return
+		await process_frame
+	await process_frame
+	game.call("_set_ui_preferences", "en", UIStrings.SCALE_DEFAULT, false, false)
 	await process_frame
 	await process_frame
 	var role_window := game.find_child("PlayerRoleChoice",true,false) as Window
@@ -43,7 +51,7 @@ func _run() -> void:
 		(role_window.find_child("PlayerRoleConfirm",true,false) as Button).pressed.emit()
 		await process_frame
 	assert(float(game.get("match_pacing_scale")) == 1.0)
-	assert(is_equal_approx(root.content_scale_factor, 0.8))
+	assert(is_equal_approx(root.content_scale_factor, UIStrings.SCALE_DEFAULT))
 	var compact_nav: Dictionary = game.get("nav_buttons")
 	assert(compact_nav.size() == NeonSkin.NAV.size())
 	assert(compact_nav.has("PRO_STATS"),"Professional statistics must have a direct menu entry.")
@@ -53,7 +61,7 @@ func _run() -> void:
 		assert(not nav.text.is_empty() and nav.icon != null)
 	assert((compact_nav["OVERVIEW"] as Button).custom_minimum_size.y <= 30.0)
 	var overview_box := game.get("page_container") as Control
-	for panel_name in ["CyberOverview","CyberIdentity","CyberPhase","CyberElo","CyberToday","CyberRecentResults","CyberStats","CyberFriends"]:
+	for panel_name in ["CyberOverview","CyberIdentity","CyberPhase","CyberToday","CyberRecentResults","CyberStats","CyberFriends"]:
 		assert(overview_box.find_child(panel_name,true,false)!=null, "Missing dashboard panel: "+panel_name)
 	assert(overview_box.find_child("CyberLiveList",true,false)==null,"LIVE belongs exclusively to FACEIT")
 	var browser_status := game.find_child("BrowserCareerStatus",true,false) as Label
@@ -317,7 +325,7 @@ func _run() -> void:
 	game.call("_set_ui_preferences", "ru", 0.9, false, true)
 	await process_frame
 	assert(game.get("ui_language") == "ru")
-	assert(is_equal_approx(root.content_scale_factor, 0.9))
+	assert(is_equal_approx(root.content_scale_factor, UIStrings.SCALE_DEFAULT))
 	assert((game.get("top_title") as Label).text == "НАСТРОЙКИ ИНТЕРФЕЙСА")
 	game.call("_set_ui_preferences", "en", 1.0, false, false)
 	_career_navigation(game, "SCENE")

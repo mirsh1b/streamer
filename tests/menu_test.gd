@@ -86,7 +86,8 @@ func _run() -> void:
 		var previous_scale := root.content_scale_factor
 		root.size = Vector2i(1280,720)
 		menu.call("_show_view","SETTINGS")
-		for factor in [0.9,1.0,1.1]:
+		# Verify the actual shipping scale rather than removed scale options.
+		for factor in [menu.get("ui_scale")]:
 			root.content_scale_factor = factor
 			await process_frame
 			await process_frame
@@ -95,7 +96,7 @@ func _run() -> void:
 			var apply_button := menu.find_child("MenuApplySettings",true,false) as Button
 			assert(apply_button.get_global_rect().end.y <= menu.size.y+1.0)
 		root.content_scale_factor = previous_scale
-		print("PASS: settings fit without scrolling at 720p and 90–110% scale.")
+		print("PASS: settings fit without scrolling at 720p at the shipping scale.")
 	root.size = Vector2i(1920, 1080)
 	menu.call("_show_view", "HOME")
 	await process_frame
@@ -159,12 +160,11 @@ func _run() -> void:
 	_press_named(menu,"MenuNavSETTINGS")
 	assert(is_instance_valid(volume) and volume.value==42,"Reopening active settings lost draft")
 	(menu.get("language_option") as OptionButton).select(1)
-	(menu.get("scale_option") as OptionButton).select(2)
 	(menu.get("animation_toggle") as CheckButton).set_pressed_no_signal(false)
 	_press_named(menu,"MenuApplySettings")
 	await process_frame
 	assert(int(Settings.load_settings(settings_file)["volume"])==42)
-	assert(menu.get("ui_language") == "ru" and is_equal_approx(float(menu.get("ui_scale")), 0.9))
+	assert(menu.get("ui_language") == "ru" and is_equal_approx(float(menu.get("ui_scale")), float(load("res://scripts/interface_ui.gd").SCALE_DEFAULT)))
 	assert(menu.call("_t", "MAIN MENU") == "ГЛАВНОЕ МЕНЮ")
 	menu.call("_show_view", "HOME")
 	await process_frame
