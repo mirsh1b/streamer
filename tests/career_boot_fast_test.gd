@@ -196,6 +196,12 @@ func _run() -> void:
 			assert(root.get_texture().get_image().save_png("res://test-output/compact-match-%dx%d.png" % [resolution.x,resolution.y])==OK)
 	game.set("match_busy",false)
 	game.set("room_open",false)
+	# Exercise the actual authenticated matchmaking route, not the login gate
+	# or a tab left selected by an earlier scenario.
+	assert(Rules.Accounts.signed_in(c))
+	game.set("faceit_session_confirmed",true)
+	game.set("faceit_login_required",false)
+	game.set("faceit_tab","PLAY")
 	game.call("_show_page","FACEIT")
 	await process_frame
 	await process_frame

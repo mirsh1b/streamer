@@ -726,6 +726,8 @@ static func sync(c: Dictionary, at: int, excluded: Array = [],use_busy_index: bo
 				camp_maps[str(p["id"])]=target
 	var rng := RandomNumberGenerator.new()
 	rng.seed = ("dm-roster/%d"%bucket).hash()
+	# Membership and game time cannot change during this synchronous fill.
+	var own_reserve := reserve_access(c)
 	for index in range(MAPS.size()):
 		var server: Dictionary = s["servers"][index]
 		var player_here := not active.is_empty() and int(active.get("server",-1))==index
@@ -735,7 +737,7 @@ static func sync(c: Dictionary, at: int, excluded: Array = [],use_busy_index: bo
 		# A queue claims the next naturally vacated eligible seat; never evict a
 		# retained occupant just to admit a subscription holder.
 		var queued := int(s["queue_server"])==index and not player_here
-		var queue_limit := (PUBLIC_CAPACITY if not reserve_access(c) else CAPACITY)-1
+		var queue_limit := (PUBLIC_CAPACITY if not own_reserve else CAPACITY)-1
 		for old in server["rows"]:
 			var id := str(old.get("id",""))
 			if id=="you" or not by_id.has(id):
@@ -790,7 +792,7 @@ static func sync(c: Dictionary, at: int, excluded: Array = [],use_busy_index: bo
 				var camp_map := int(camp_maps.get(id,-1))
 				var chosen_map := camp_map
 				if chosen_map<0: chosen_map=posmod((id+"/dm-server").hash(),3)
-				if chosen_map!=index or (rows.size()>=PUBLIC_CAPACITY-int(player_here and not reserve_access(c)) and not npc_pass(c,p,at)):
+				if chosen_map!=index or (rows.size()>=PUBLIC_CAPACITY-int(player_here and not own_reserve) and not npc_pass(c,p,at)):
 					continue
 				if not wants(c,p,day,minute,bucket,busy_index,{},camp_map) or Moderation.banned(c,id,day):
 					continue
@@ -1024,8 +1026,8 @@ static func _prune_records(s: Dictionary,day: int) -> void:
 			if str(scopes[key].get("id",""))!="you":
 				scopes.erase(key)
 
-static func _score(c: Dictionary, p: Dictionary, index: int, end: int) -> void:
-	var s := state(c)
+static func _score(c: Dictionary, p: Dictionary, index: int, end: int, s: Dictionary = {}) -> void:
+	if s.is_empty(): s=state(c)
 	# A record is an actual completed, sufficiently populated 15-minute window.
 	if int(p.get("sample_minutes",0))!=WINDOW or int(p.get("sample_density",0))<6*WINDOW: return
 	if index<0 or index>=MAPS.size() or str(p.get("weapon","")) not in WEAPONS: return
@@ -1180,13 +1182,15 @@ static func _track_rhythm(active: Dictionary,snapshot: Dictionary,count: Array,m
 	active["timeline_minutes"] = elapsed+minutes
 	active["rhythm"] = snapshot.duplicate(true)
 
-static func _simulate(c: Dictionary,index: int,minutes: int,end: int) -> void:
+static func _simulate(c: Dictionary,index: int,minutes: int,end: int,s: Dictionary = {}) -> void:
 	# Joining halfway into a roster window can leave different sample offsets.
 	# Split at the next completed 15-minute sample rather than dropping it.
+	# No await or external roster replacement occurs inside this window.
+	if minutes<=0: return
+	if s.is_empty(): s=state(c)
 	var cursor := end-minutes
 	while cursor<end:
 		var step := end-cursor
-		var s := state(c)
 		var rows: Array = s["servers"][index]["rows"]
 		var active: Dictionary = s["session"]
 		if not active.is_empty() and int(active.get("server",-1))==index:
@@ -1194,13 +1198,13 @@ static func _simulate(c: Dictionary,index: int,minutes: int,end: int) -> void:
 		if rows.size()>=6:
 			for participant in rows:
 				step = mini(step,WINDOW-clampi(int(participant.get("sample_minutes",0)),0,WINDOW-1))
-		_simulate_slice(c,index,step,cursor+step)
+		_simulate_slice(c,index,step,cursor+step,s)
 		cursor += step
 
-static func _simulate_slice(c: Dictionary,index: int,minutes: int,end: int) -> void:
+static func _simulate_slice(c: Dictionary,index: int,minutes: int,end: int,s: Dictionary = {}) -> void:
 	if minutes<=0:
 		return
-	var s := state(c)
+	if s.is_empty(): s=state(c)
 	var rows: Array = s["servers"][index]["rows"]
 	var n := rows.size()
 	if n<2:
@@ -1284,7 +1288,7 @@ static func _simulate_slice(c: Dictionary,index: int,minutes: int,end: int) -> v
 			p["sample_d"] = int(p["sample_d"])+int(count[1])
 			p["sample_hs"] = int(p["sample_hs"])+int(count[2])
 			if int(p["sample_minutes"])==WINDOW:
-				_score(c,p,index,end)
+				_score(c,p,index,end,s)
 				_reset_sample(p)
 		else:
 			_reset_sample(p)
@@ -1354,7 +1358,7 @@ static func advance(c: Dictionary,start: int,minutes: int,excluded: Array = []) 
 			var server: Dictionary = s["servers"][index]
 			var playing: bool = not s["session"].is_empty() and int(s["session"]["server"])==index
 			if stop==boundary or playing:
-				_simulate(c,index,clampi(stop-int(server["last"]),0,WINDOW),stop)
+				_simulate(c,index,clampi(stop-int(server["last"]),0,WINDOW),stop,s)
 				server["last"] = stop
 		cursor = stop
 	if end%WINDOW==0:

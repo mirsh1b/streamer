@@ -8,8 +8,9 @@ func _initialize() -> void:
 	call_deferred("_run")
 
 func _select_filter(body: Control,key: String) -> void:
-	if key=="FRONT":
-		(body.find_child("NewsFilter_FRONT",true,false) as Button).pressed.emit()
+	var direct := body.find_child("NewsFilter_"+key,true,false) as Button
+	if direct!=null and direct.is_visible_in_tree():
+		direct.pressed.emit()
 		return
 	for menu in body.find_children("NewsFilterMenu_*","MenuButton",true,false):
 		var popup := (menu as MenuButton).get_popup()
@@ -80,15 +81,23 @@ func _run() -> void:
 	assert(not (game.get("page_scroll") as ScrollContainer).get_h_scroll_bar().visible)
 	var toolbar := body.find_child("NewsFilterToolbar",true,false) as HFlowContainer
 	assert(toolbar!=null and toolbar.size.y<=68.0,"Compact news toolbar at 1280x720")
-	var keys := ["FRONT"]
+	var keys: Array[String] = []
+	# Wide layouts use direct topic buttons; narrow layouts use a popup.
+	for item in body.find_children("NewsFilter_*","Button",true,false):
+		if not item.is_visible_in_tree(): continue
+		var key := str(item.name).trim_prefix("NewsFilter_")
+		assert(not keys.has(key),"Duplicate visible filter "+key)
+		keys.append(key)
 	for menu in body.find_children("NewsFilterMenu_*","MenuButton",true,false):
 		var popup := (menu as MenuButton).get_popup()
 		for i in range(popup.item_count):
 			var id := str(popup.get_item_metadata(i))
 			assert(not keys.has(id),"Duplicate filter")
 			keys.append(id)
-	assert(keys.size()==15,"All original news filters must remain reachable")
-	for key in ["FRONT","STREAMERS","FACEIT_RECORDS","PRO_RECORDS","DM_RECORDS","AIM_NEWS","TRANSFERS","UPDATES","PERSONAL","CONTACTS","SCENE","ALL"]:
+	var expected := ["FRONT"]+News.TOPIC_FILTERS+News.SCOPE_FILTERS+News.JOURNAL_FILTERS
+	assert(keys.size()==expected.size(),"All news filters must remain reachable")
+	for key in expected:
+		assert(keys.has(key),"Missing filter "+key)
 		_select_filter(body,key)
 		await process_frame
 		assert(game.get_meta("news_filter")==key)

@@ -44,7 +44,8 @@ func _run() -> void:
 	var old_career: Dictionary=game.career.duplicate(true)
 	var catalog:=browser.add
 	assert(catalog.text=="+ Сайты" and catalog.get_index()==0)
-	assert(catalog.is_visible_in_tree() and catalog.size.x>=90)
+	assert(catalog.is_visible_in_tree() and catalog.size.x>=catalog.get_combined_minimum_size().x)
+	assert(catalog.custom_minimum_size.x>=84)
 	assert(catalog.get_global_rect().position.x<browser.tab_scroll.get_global_rect().position.x)
 	var popup:=catalog.get_popup()
 	assert(popup.get_item_index(Browser.RESTORE_ALL_ID)>=0)

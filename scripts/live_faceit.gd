@@ -291,8 +291,9 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 		active.append({"id": id, "seed": seed_value, "rounds": 0, "lobby": lobby, "finished": false})
 		active.back()["started_at"] = absolute
 		var followed := PackedStringArray()
+		var followed_owners: Array = s["following"]
 		for member in ours+theirs:
-			if is_following(career,str(member["id"])):
+			if Accounts.owner_id(str(member["id"])) in followed_owners:
 				followed.append(str(member["name"]))
 		if not followed.is_empty():
 			s["follow_news"].push_front({"id":id,"day":day,"name":", ".join(followed),"map":map_name})
@@ -349,8 +350,12 @@ func advance(career: Dictionary, start: int, minutes: int, excluded: Array = [],
 		var round_games := active.duplicate()
 		var workers := RoundBatch.worker_budget(OS.get_processor_count(),round_games.size(),int(ProjectSettings.get_setting("threading/worker_pool/max_threads",-1)),round_worker_limit) if parallel_rounds and (dedicated_coordinator or OS.get_thread_caller_id()==OS.get_main_thread_id()) else 1
 		var group_size := _round_group_size(round_games,workers)
+		# Reuse the lazy roster index between synchronous groups. Discard it
+		# before every yield, where the UI/controller could replace roster rows.
+		var settlement_index: Dictionary = {}
 		for offset in range(0,round_games.size(),group_size):
 			if tree != null and Time.get_ticks_usec()-slice_started >= 8000:
+				settlement_index.clear()
 				await tree.process_frame
 				slice_started = Time.get_ticks_usec()
 			var last := mini(offset+group_size,round_games.size())
@@ -358,9 +363,6 @@ func advance(career: Dictionary, start: int, minutes: int, excluded: Array = [],
 			if workers>1 and last-offset>=MIN_PARALLEL_ROOMS:
 				for i in range(offset,last): engines.append(engine(round_games[i]))
 				_play_round_group(engines,workers)
-			# The roster cannot be replaced during this synchronous settlement group.
-			# Build its index lazily, once, and discard it before the next possible yield.
-			var settlement_index: Dictionary = {}
 			# No room slice or populated engine array is needed on the serial path.
 			for index in range(offset,last):
 				var game: Dictionary = round_games[index]
