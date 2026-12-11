@@ -3,7 +3,6 @@ const Special = preload("res://scripts/special_npc.gd")
 
 # Account-local rival records reuse the existing FACEIT social ledger. Career
 # milestones belong to the save itself, not to an alternate FACEIT account.
-const RECENT_LIMIT := 12
 const MILESTONES := ["FIRST_CONTRACT","FIRST_TROPHY","FIRST_PRO_WIN","WORLD_TOP20","MILLION","MAJOR"]
 
 static func dictionary(value: Variant) -> Dictionary:
@@ -80,7 +79,6 @@ static func rivals(s: Dictionary, result: Dictionary, day: int, personalities: D
 			notes.append({"id":id,"name":r["name"],"kind":Special.REMARK})
 		var recent := array(r.get("recent"))
 		recent.append(entry)
-		while recent.size() > RECENT_LIMIT: recent.pop_front()
 		r["recent"] = recent
 		records[id] = r
 	result["rival_notes"] = notes
