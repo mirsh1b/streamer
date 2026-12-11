@@ -158,7 +158,14 @@ func _initialize() -> void:
 	assert(float(Form.ensure(copy)["fatigue"])==recovered)
 	# Weekly activity is a property of the calendar, not a save/load reroll.
 	assert(A.weekday(1)==1 and A.weekday(5)==5 and A.weekday(6)==6 and A.weekday(7)==0)
-	assert(A.cup_start_on_or_after(3)==3 and A.cup_start_on_or_after(18)==24)
+	# Cup dates follow the current calendar and skip the winter/summer breaks.
+	var first_cup := A.cup_start_on_or_after(3)
+	var later_cup := A.cup_start_on_or_after(18)
+	assert(first_cup>=3 and later_cup>=18)
+	for start in [first_cup,later_cup]:
+		assert(A.weekday(start)==3)
+		for offset in range(4):
+			assert(not LifePhase.offseason(start+offset))
 	var schedule_c := {"day":1,"tournaments":{"next_start":1000,"events":[],"archive":[]}}
 	var weekday_pairs := 0
 	var weekend_pairs := 0
