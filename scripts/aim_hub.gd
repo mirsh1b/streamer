@@ -394,6 +394,40 @@ static func _cup_public_field(c: Dictionary,reg: Dictionary) -> float:
 	# A handful of early signups is not a representative field.
 	return (total+baseline*6.0)/float(count+6)
 
+# Bounded memory of actual settled cups, separate from ordinary duel streaks.
+# Recent costly losses discourage entry; there is no loss-chasing bonus.
+static func _cup_experience_factor(c: Dictionary,p: Dictionary,reg: Dictionary,day: int) -> float:
+	var stats: Dictionary=c.get("aim_hub",{}).get("npc_stats",{}).get(str(p.get("id","")),{})
+	var history: Variant=stats.get("recent_cups",[])
+	if not history is Array: return 1.0
+	var fee := entry_fee(reg)
+	var mode := str(reg.get("mode",""))
+	var weight_sum := 0.0
+	var disappointment := 0.0
+	var satisfaction := 0.0
+	var recent_load := 0.0
+	for result in history:
+		if not result is Dictionary: continue
+		var age := day-int(result.get("day",day))
+		if age<0 or age>28: continue
+		var weight := pow(0.5,float(age)/7.0)
+		var same_mode := str(result.get("mode",""))==mode
+		var paid := maxi(0,int(result.get("fee",0)))
+		var prize := maxi(0,int(result.get("prize",0)))
+		var net := prize-paid
+		if fee>0 and paid>0:
+			weight_sum+=weight
+			if net<0: disappointment+=weight
+			elif net>0: satisfaction+=weight*minf(1.0,float(net)/maxf(1.0,float(paid)*4.0))
+		if same_mode and age<=7 and int(result.get("wins",0))>0:
+			satisfaction+=weight*0.12
+		if age<=2: recent_load+=weight
+	var caution := lerpf(0.16,0.42,1.0-_cup_trait(p,"risk"))
+	var loss_factor := 1.0-caution*disappointment/(2.0+weight_sum)
+	var success_factor := 1.0+minf(0.12,satisfaction*0.035)
+	var variety_factor := 1.0-minf(0.20,recent_load*0.04)
+	return clampf(loss_factor*success_factor*variety_factor,0.65,1.12)
+
 static func cup_willingness(c: Dictionary,p: Dictionary,reg: Dictionary,day: int,at: int,ceiling: bool=false,field: float=-1.0) -> float:
 	var id := str(p.get("id",""))
 	if id.is_empty() or id=="you" or id.begins_with("npc_alt_") or p.has("retired_day") or bool(p.get("retired",false)): return 0.0
@@ -466,6 +500,8 @@ static func cup_willingness(c: Dictionary,p: Dictionary,reg: Dictionary,day: int
 	# never receives an unconditional invitation or a free entry.
 	if Special.is_identity(id) and Special.wants_cup(day):
 		willingness*=1.30
+	if int(reg.get("interest_version",0))>=4:
+		willingness*=_cup_experience_factor(c,p,reg,day)
 	return clampf(willingness,0.0,0.92)
 
 # A confirmed entry reserves the advertised competition window only for
@@ -503,7 +539,7 @@ static func _prefers_later_cup(c: Dictionary,p: Dictionary,reg: Dictionary,day: 
 		var offer: Dictionary=other
 		if not bool(other.get("queue_ready",false)):
 			offer=other.duplicate()
-			offer["interest_version"]=3
+			offer["interest_version"]=4
 		var chance := cup_willingness(c,p,offer,day,evaluation_at,false)
 		var choice := float(Activity.life_roll(p,day,"cup-choice/"+str(other.get("id","")),10000))/10000.0
 		if choice>=chance: continue
@@ -926,7 +962,7 @@ static func _recruit_evening(c: Dictionary,reg: Dictionary) -> void:
 	var capacity := int(reg["capacity"])
 	# No artificial refill at closing time. The initially interested, eligible
 	# candidates can register; withdrawals leave actual vacant slots.
-	reg["interest_version"]=3
+	reg["interest_version"]=4
 	# More people may consider registering than there are seats. They are
 	# private intentions, not entrants; a full cup closes their attempts.
 	var queue := _cup_candidates(c,rng,capacity*2,[],recruitment_prize(reg),0,capacity==64,reg)
@@ -1073,6 +1109,9 @@ static func _start_registered_cup(c: Dictionary, reg: Dictionary) -> void:
 	if pooled_prizes(reg):
 		bracket["pooled_prizes"]=true
 		bracket["locked_pool"]=int(reg["locked_pool"])
+	if modern:
+		# Preserve real paid amounts even when registration is pruned.
+		bracket["cup_entry_snapshot"]=reg.get("entry_paid",{}).duplicate()
 	reg["status"] = "STARTED"
 	if human:
 		s["cup"] = bracket
@@ -1407,6 +1446,32 @@ static func leave_cup(c: Dictionary, event_id: String = "") -> bool:
 	return true
 
 # Individual NPC prize earnings live in AIM Hub, not the user's bank or club budget.
+static func _remember_cup_experience(s: Dictionary,cup: Dictionary,day: int,paid_awards: Dictionary) -> void:
+	if not cup.get("cup_entry_snapshot") is Dictionary: return
+	var snapshot: Dictionary=cup["cup_entry_snapshot"]
+	var champion := str(cup.get("champion",""))
+	var roster: Array=cup.get("roster",[])
+	if champion.is_empty() or not champion in roster: return
+	var wins := {}
+	for result in cup.get("results",[]):
+		if not result is Dictionary or bool(result.get("bye",false)) or bool(result.get("forfeit",false)): continue
+		var winner := str(result.get("winner",""))
+		if not winner.is_empty(): wins[winner]=int(wins.get(winner,0))+1
+	var seen := {}
+	var event := str(cup.get("id",""))+"/"+str(cup.get("seed",0))
+	for raw in roster:
+		var id := str(raw)
+		if id.is_empty() or id=="you" or seen.has(id): continue
+		seen[id]=true
+		var stats: Dictionary=s["npc_stats"].get(id,{})
+		if stats.is_empty(): continue
+		var history: Array=stats.get("recent_cups",[]) if stats.get("recent_cups",[]) is Array else []
+		if history.any(func(row): return row is Dictionary and str(row.get("event",""))==event): continue
+		history.push_front({"event":event,"day":day,"mode":str(cup.get("mode","")),"fee":maxi(0,int(snapshot.get(id,0))),"prize":maxi(0,int(paid_awards.get(id,0))),"wins":int(wins.get(id,0)),"champion":id==champion})
+		while history.size()>12: history.pop_back()
+		stats["recent_cups"]=history
+		s["npc_stats"][id]=stats
+
 static func _award_npc_cup(c: Dictionary, cup: Dictionary) -> void:
 	if bool(cup.get("npc_prizes_paid",false)):
 		return
@@ -1426,6 +1491,7 @@ static func _award_npc_cup(c: Dictionary, cup: Dictionary) -> void:
 			if result is Dictionary and int(result.get("stage",-1))==rounds_for(int(cup.get("capacity",8)))-2:
 				var loser := str(result["b"] if result["winner"]==result["a"] else result["a"])
 				awards[loser] = semifinal_prize(cup)
+	var paid_awards := {}
 	for id in awards:
 		if id.is_empty() or id=="you":
 			continue
@@ -1440,9 +1506,11 @@ static func _award_npc_cup(c: Dictionary, cup: Dictionary) -> void:
 		if not wallet.is_empty():
 			wallet["balance"] = int(wallet.get("balance",0))+amount
 			wallet["prizes"] = int(wallet.get("prizes",0))+amount
+			paid_awards[id]=amount
 		stats["cup_titles"] = int(stats["cup_titles"])+int(id==champion)
 		DailyProfile.cup(s,str(id),int(c.get("day",1)),id==champion,amount)
 		s["npc_stats"][id] = stats
+	_remember_cup_experience(s,cup,int(c.get("day",1)),paid_awards)
 	cup["npc_prizes_paid"] = true
 
 static func _finish_cup(c: Dictionary, status: String, prize: int) -> void:
