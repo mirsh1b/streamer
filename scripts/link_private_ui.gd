@@ -10,6 +10,7 @@ const PURPLE := Color("#a890ff")
 const CYAN := Color("#56dce2")
 const MUTED := Color("#a3aec5")
 const INK := Color("#e9edf7")
+const GREEN := Color("#7ed9a2")
 
 static func _loc(_ui,ru: String,_en: String) -> String:
 	return ru
@@ -124,29 +125,35 @@ static func build(ui,parent: Control) -> void:
 		latest[raw]=int(thread[0].get("serial",0)) if not thread.is_empty() else 0
 	ids.sort_custom(func(a,b): return latest[a]>latest[b] if latest[a]!=latest[b] else str(a)<str(b))
 	Sections.label(sidebar,("КОНТАКТЫ И ДИАЛОГИ" if query.is_empty() else "РЕЗУЛЬТАТЫ ПОИСКА")+"  ·  "+str(ids.size()),12,MUTED)
-	var list := ItemList.new()
-	list.name="LinkPrivateContacts"
-	list.size_flags_vertical=Control.SIZE_EXPAND_FILL
-	list.custom_minimum_size.y=200
-	list.add_theme_font_size_override("font_size",15)
-	list.add_theme_constant_override("v_separation",10)
-	list.add_theme_stylebox_override("panel",Sections.style(Color("#11141d"),Color("#282d3c")))
-	list.add_theme_stylebox_override("selected",Sections.style(Color("#33294b"),PURPLE))
-	list.add_theme_stylebox_override("selected_focus",Sections.style(Color("#33294b"),PURPLE))
-	sidebar.add_child(list)
+	var contact_scroll := ScrollContainer.new()
+	contact_scroll.name="LinkPrivateContacts"
+	contact_scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	contact_scroll.custom_minimum_size.y=200
+	contact_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	sidebar.add_child(contact_scroll)
+	var contact_stack := VBoxContainer.new()
+	contact_stack.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	contact_stack.add_theme_constant_override("separation",7)
+	contact_scroll.add_child(contact_stack)
+	var contact_details: Dictionary = {}
 	for raw in ids:
 		var id := str(raw)
 		var a := Inbox.author(ui.career,id,true)
 		if a.is_empty(): continue
 		var unread := Inbox.Dialogue.unread(s,id)
-		var marker := "⊘  " if id in s["blocked"] else ("◌  " if id in s["muted"] else "")
-		var index := list.add_item(marker+str(a["name"])+( "  ·  %d"%unread if unread>0 else ""))
-		list.set_item_metadata(index,id)
-		list.set_item_tooltip(index,str(a["name"])+" · "+_status(ui,id))
-		if unread>0: list.set_item_custom_fg_color(index,CYAN)
-		if id==ui.link_dm_peer: list.select(index)
-	list.item_selected.connect(func(index: int): _select(ui,str(list.get_item_metadata(index))))
-	if ids.is_empty(): Sections.label(sidebar,"Введите минимум 2 символа имени. Старые диалоги остались в FACEIT.",13,MUTED)
+		var status := _status(ui,id)
+		var tint := CYAN if unread>0 else (GREEN if status in ["ONLINE","IN MATCH"] else MUTED)
+		var detail := ("Новых сообщений · %d" % unread) if unread>0 else status
+		var contact := Visuals.contact_card(contact_stack,Art.avatar(id),str(a["name"]),"ЛИЧНЫЕ СООБЩЕНИЯ",detail,tint,id==ui.link_dm_peer)
+		contact.name="LinkPrivateContact_"+id
+		contact.tooltip_text=str(a["name"])+" · "+status
+		contact.pressed.connect(_select.bind(ui,id))
+		var contact_margin := contact.get_child(0) as MarginContainer
+		var contact_row := contact_margin.get_child(0) as HBoxContainer
+		var contact_copy := contact_row.get_child(1) as VBoxContainer
+		contact_details[id]=contact_copy.get_child(2) as Label
+	if ids.is_empty():
+		Sections.label(sidebar,"Введите минимум 2 символа имени. Старые диалоги остались в FACEIT.",13,MUTED)
 	var chat := Sections.panel(workspace,Color("#151823"),1.0)
 	var id: String=ui.link_dm_peer
 	var peer := Inbox.author(ui.career,id,true)
@@ -234,11 +241,12 @@ static func build(ui,parent: Control) -> void:
 		if nav!=null: nav.text="▣  Личные сообщения"+(" (%d)"%total if total>0 else "")
 		var updated:=Inbox.contact_history(ui.career,"you",id)
 		counts.text="Прочитано: %d исход. / %d вход."%[int(updated["sent_read"]),int(updated["received_read"])]
-		for index in range(list.item_count):
-			if str(list.get_item_metadata(index))!=id: continue
-			var marker:="⊘  " if id in s["blocked"] else ("◌  " if id in s["muted"] else "")
-			list.set_item_text(index,marker+str(peer["name"])+("  ·  %d"%unread if unread>0 else ""))
-			list.set_item_custom_fg_color(index,CYAN if unread>0 else INK)
+		for contact_id in contact_details.keys():
+			var contact_label: Label=contact_details[contact_id]
+			var contact_unread := Inbox.Dialogue.unread(s,str(contact_id))
+			var contact_status := _status(ui,str(contact_id))
+			contact_label.text=("Новых сообщений · %d" % contact_unread) if contact_unread>0 else contact_status
+			contact_label.add_theme_color_override("font_color",CYAN if contact_unread>0 else (GREEN if contact_status in ["ONLINE","IN MATCH"] else MUTED))
 	update_count.call()
 	var observer=load("res://scripts/chat_read_visibility.gd").attach(ui,messages,func(serials: Array) -> Dictionary:
 		if ui.link_dm_peer!=id or ui.social_tab!="LINK_DM" or ui.faceit_workspace or not is_same(s,Inbox.existing_state(ui.career)): return {}
