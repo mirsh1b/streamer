@@ -7,6 +7,7 @@ const SurfacePolish=preload("res://scripts/ui_surface_polish.gd")
 const AgeUI = preload("res://scripts/player_age_ui.gd")
 const UISizes = preload("res://scripts/interface_ui.gd")
 const ProfileName = preload("res://scripts/profile_name_badge.gd")
+const LevelBadge = preload("res://scripts/faceit_level_badge.gd")
 const CharacterLinks = preload("res://scripts/character_profile_links.gd")
 const Special = preload("res://scripts/special_npc.gd")
 const Athlete = preload("res://scripts/athlete_life.gd")
@@ -921,9 +922,13 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 		var right := VBoxContainer.new()
 		right.custom_minimum_size.x = 112
 		rating_row.add_child(right)
-		var rank_text := localized_text(ui,"IN ARCHIVE","В АРХИВЕ") if pro else "%s · EU %s"%[Rules.label(int(p["elo"])),"#%d"%rank if rank>0 else "—"]
+		var career_status:=Rules.professional_label(ui.career,str(p.get("id","")))
+		var pro_member:=career_status.ends_with("PRO")
+		var rank_text := localized_text(ui,"IN ARCHIVE","В АРХИВЕ") if pro else ("%s · EU %s"%["LVL %d"%LevelBadge.level(int(p["elo"])),"#%d"%rank if rank>0 else "—"] if pro_member else "%s · EU %s"%[Rules.label(int(p["elo"])),"#%d"%rank if rank>0 else "—"])
 		var rank_label := label(ui,right,rank_text,12 if pro else 14,WHITE,true)
 		rank_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		if not pro:
+			rank_label.tooltip_text=LevelBadge.description(int(p["elo"]),ru,rank)
 		rank_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		label(ui,right,"%s %d" % [localized_text(ui,"MAPS","КАРТЫ") if pro else localized_text(ui,"MATCHES","МАТЧИ"),played.size() if pro else int(p["matches"])],11,MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		profile_rule(performance)
