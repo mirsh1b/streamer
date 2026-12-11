@@ -498,7 +498,13 @@ static func _prefers_later_cup(c: Dictionary,p: Dictionary,reg: Dictionary,day: 
 		if _cup_entry_conflict(c,id,other): continue
 		if not Activity.commitment(c,p,day,posmod(later,1440)).is_empty(): continue
 		var evaluation_at := maxi(at,int(other.get("open",at)))
-		var chance := cup_willingness(c,p,other,day,evaluation_at,false)
+		# Pending events use the same new preference model before their
+		# own shortlist has been generated; never mutate their real state.
+		var offer: Dictionary=other
+		if not bool(other.get("queue_ready",false)):
+			offer=other.duplicate()
+			offer["interest_version"]=3
+		var chance := cup_willingness(c,p,offer,day,evaluation_at,false)
 		var choice := float(Activity.life_roll(p,day,"cup-choice/"+str(other.get("id","")),10000))/10000.0
 		if choice>=chance: continue
 		# Waiting and uncertain availability reduce the value of the alternative.
@@ -530,8 +536,12 @@ static func _cup_candidates(c: Dictionary, rng: RandomNumberGenerator, count: in
 	var public_field := _cup_public_field(c,evening) if not evening.is_empty() else -1.0
 	for p in c.get("faceit_players",[]):
 		var id := str(p["id"])
-		if id in excluded or Moderation.banned(c,id) or Injuries.blocked(p,day) or Activity.faceit_busy(c,id,busy_index) or Activity.dm_busy(c,id,day,minute) or Activity.aim_busy(p,day,minute):
+		if id in excluded or Moderation.banned(c,id) or Injuries.blocked(p,day):
 			continue
+		# Opening is only the moment the tournament becomes known. A player
+		# currently in a match may still register later in the two-hour window.
+		if evening.is_empty() or int(evening.get("interest_version",0))<3:
+			if Activity.faceit_busy(c,id,busy_index) or Activity.dm_busy(c,id,day,minute) or Activity.aim_busy(p,day,minute): continue
 		var weight := activity_weight(c,p,true,day,first_prize)
 		if weight<=0.0: continue
 		if max_elo>0:
@@ -1330,7 +1340,12 @@ static func _update_registration(c: Dictionary, reg: Dictionary, now: int) -> vo
 				var minute := int(c.get("calendar",{}).get("minute",480))
 				special_busy = str(id) in World.live_ids(c) or Activity.dm_busy(c,str(id),day,minute)
 			var occupied := modern and not entrant.is_empty() and (Activity.faceit_busy(c,str(id),busy_index) or Activity.dm_busy(c,str(id),day_now,minute_now) or Activity.aim_busy(entrant,day_now,minute_now))
-			if entrant.is_empty() or Moderation.banned(c,str(id)) or Injuries.blocked(entrant,day_now) or activity_weight(c,entrant,true,-1,recruitment_prize(reg))<=0.0 or special_busy or occupied:
+			var unavailable := false
+			if modern and int(reg.get("interest_version",0))>=3 and not entrant.is_empty() and not occupied:
+				# Check actual starting availability, not merely the absence of
+				# another live match. A real-life errand or work can intervene.
+				unavailable=not Activity.can_train_aim(c,entrant,day_now,minute_now,busy_index)
+			if entrant.is_empty() or Moderation.banned(c,str(id)) or Injuries.blocked(entrant,day_now) or activity_weight(c,entrant,true,-1,recruitment_prize(reg))<=0.0 or special_busy or occupied or unavailable:
 				_refund_entry(c,reg,str(id))
 				roster.erase(id)
 		if not modern and roster.size()<capacity:
