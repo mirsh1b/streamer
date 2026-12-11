@@ -57,6 +57,8 @@ var connection: Label
 var news_title: Label
 var news_body: Label
 var news_meta: Label
+var news_excerpt: Label
+var home_controls: Array[Control] = []
 var hero_state: Label
 var hero_state_card: Panel
 var transfer_hint: Label
@@ -98,6 +100,7 @@ var last_download_error := ""
 var curl_download_path := ""
 var native_http: NativeHTTP
 var prefer_native := false
+var bold_font: SystemFont
 
 
 func _ready() -> void:
@@ -298,10 +301,11 @@ func label(text: String, r: Rect2, size_px: int = 18, color: Color = WHITE, bold
 	l.add_theme_font_size_override("font_size",size_px)
 	l.add_theme_color_override("font_color",color)
 	if bold:
-		var font := SystemFont.new()
-		font.font_names = PackedStringArray(["Segoe UI","DejaVu Sans"])
-		font.font_weight = 700
-		l.add_theme_font_override("font",font)
+		if bold_font==null:
+			bold_font=SystemFont.new()
+			bold_font.font_names=PackedStringArray(["Segoe UI","DejaVu Sans"])
+			bold_font.font_weight=700
+		l.add_theme_font_override("font",bold_font)
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(l)
@@ -454,6 +458,7 @@ func build() -> void:
 	self_version.tooltip_text="Внутренняя сборка №%d"%_self_number()
 	self_button = button("↻  Обновить лаунчер",Rect2(1240,56,365,40),self_action)
 	self_button.name = "UpdateLauncher"
+	var home_first := get_child_count()
 	var hero_card := panel(Rect2(40,123,1065,330),"101217","30343d")
 	hero_card.name="LauncherHeroCard"
 	var artwork := TextureRect.new()
@@ -520,6 +525,7 @@ func build() -> void:
 	discard_patch.add_theme_font_size_override("font_size",14)
 	status = label("Готов к проверке",Rect2(539,562,458,32),17,WHITE,true)
 	status.mouse_filter=Control.MOUSE_FILTER_PASS
+	status.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	progress = ProgressBar.new()
 	progress.position = Vector2(539,601)
 	progress.show_percentage = false
@@ -539,6 +545,7 @@ func build() -> void:
 	percent.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	details = label("Сборки из GitHub Releases",Rect2(539,629,540,21),14,MUTED)
 	details.mouse_filter = Control.MOUSE_FILTER_PASS
+	details.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	transfer_hint=label("",Rect2(539,654,267,30),14,Color("f3ab7d"),true)
 	transfer_hint.name="TransferEta"
 	transfer_hint.visible=false
@@ -577,10 +584,18 @@ func build() -> void:
 	news_meta.name="LauncherNewsMeta"
 	news_title = label("Последняя сборка",Rect2(16,40,435,45),23,WHITE,true,featured)
 	news_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	news_body = label("Проверка релизов покажет доступную версию игры.",Rect2(16,89,435,54),17,Color("d4c7bf"),false,featured)
-	news_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	news_body.size = Vector2(435,54)
-	button("Читать историю обновлений  ›",Rect2(16,144,435,30),show_tab.bind(1),false,featured).add_theme_font_size_override("font_size",14)
+	news_body = label("Проверка релизов покажет доступную версию игры.",Rect2(16,87,435,45),17,Color("f4e3d6"),true,featured)
+	news_body.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	news_body.max_lines_visible=2
+	news_body.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	news_body.size=Vector2(435,45)
+	news_excerpt=label("",Rect2(16,134,435,43),14,MUTED,false,featured)
+	news_excerpt.name="LauncherNewsExcerpt"
+	news_excerpt.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	news_excerpt.max_lines_visible=2
+	news_excerpt.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	news_excerpt.mouse_filter=Control.MOUSE_FILTER_PASS
+	news_excerpt.size=Vector2(435,43)
 	var card_icons := [preload("res://nav_service.svg"),preload("res://save_backup.svg")]
 	var card_headers := ["КАРЬЕРА","СТАБИЛЬНОСТЬ"]
 	var card_titles := ["Планируй путь к вершине","Проверка целостности"]
@@ -609,6 +624,17 @@ func build() -> void:
 	for i in range(trust_rows.size()):
 		label("✓",Rect2(18,51+i*35,24,28),18,GREEN,true,trust)
 		label(trust_rows[i],Rect2(48,51+i*35,400,28),16,MUTED,false,trust)
+	# Keep the persistent navigation outside the home-page visibility group.
+	# Hidden home controls cannot receive Tab or pointer input under a page.
+	for index in range(home_first,get_child_count()):
+		var node := get_child(index) as Control
+		if node!=null: home_controls.append(node)
+	var footer := panel(Rect2(40,878,1584,22),"0d1014","252933")
+	label("NEXT ROUND  /  ЛОКАЛЬНАЯ КАРЬЕРА",Rect2(12,1,640,20),12,MUTED,true,footer)
+	var footer_build := label("v1  ·  Сборка №%d"%_self_number(),Rect2(650,1,420,20),12,MUTED,false,footer)
+	footer_build.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	var footer_help := label("Tab — навигация   ·   Esc — главная",Rect2(1072,1,500,20),12,MUTED,false,footer)
+	footer_help.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 
 func show_tab(tab: int) -> void:
 	if tab<0 or tab>4: return
@@ -620,7 +646,15 @@ func show_tab(tab: int) -> void:
 		overlay.queue_free()
 		overlay = null
 	tab_status = null
-	if tab == 0: return
+	for node in home_controls:
+		node.visible=tab==0
+	# Visibility may be restored after refresh while a patch operation is live.
+	# Reapply dynamic visibility on the home page instead of showing every row.
+	if tab==0:
+		discard_patch.visible=not pending_patch.is_empty()
+		transfer_hint.visible=downloading
+		nav[0].grab_focus()
+		return
 	overlay = panel(Rect2(40,118,1568,750),"101217","343943")
 	animate_page(overlay)
 	panel(Rect2(15,10,1538,65),"171a20","30343d",overlay)
@@ -713,6 +747,7 @@ func show_tab(tab: int) -> void:
 			save_path_label.name="SaveFolderPath"
 			save_path_label.mouse_filter=Control.MOUSE_FILTER_PASS
 			save_path_label.tooltip_text=save_path_label.text
+			save_path_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 			var copy := save_secondary("Копировать путь",Rect2(1220,4,236,32),"CopySavePath",preload("res://save_copy.svg"),copy_save_path,path_panel)
 			copy.tooltip_text="Скопировать полный путь к папке сохранений"
 			refresh_save_controls()
@@ -920,7 +955,7 @@ func refresh() -> void:
 	_refresh_launch_recovery()
 	update_button.text = "ПРОДОЛЖИТЬ" if not pending_patch.is_empty() else ("↓  УСТАНОВИТЬ" if not installed_ok else "↻  ОБНОВИТЬ")
 	update_button.disabled = locked or (installed_ok and (not pinned_commit.is_empty() or (pending_patch.is_empty() and remote_ok and same_build)))
-	discard_patch.visible = not pending_patch.is_empty()
+	discard_patch.visible = selected_tab==0 and not pending_patch.is_empty()
 	discard_patch.disabled = locked
 	discard_patch.tooltip_text = "Выбрать другую сборку; уже записанные части останутся на диске"
 	var update_primary := not installed_ok or update_available() or not pending_patch.is_empty()
@@ -934,8 +969,10 @@ func refresh() -> void:
 	news_title.text=BuildInfo.title(feed) if not feed.is_empty() else "Последняя сборка"
 	news_body.text=str(items[0]["title"]) if not items.is_empty() else "Важные изменения появятся в новостях."
 	news_meta.text="01 / ПОСЛЕДНЕЕ ОБНОВЛЕНИЕ" if items.is_empty() else str(items[0]["category"]).to_upper()+"  /  "+News.date_caption(str(items[0]["date"]))
-	news_body.tooltip_text=str(items[0]["body"]) if not items.is_empty() else ""
+	news_body.tooltip_text=str(items[0]["title"]) if not items.is_empty() else ""
 	news_body.mouse_filter=Control.MOUSE_FILTER_PASS
+	news_excerpt.text=str(items[0]["body"]) if not items.is_empty() else "Открой ленту новостей, чтобы узнать подробности."
+	news_excerpt.tooltip_text=news_excerpt.text
 	if selected_tab==1: render_news()
 	refresh_save_controls()
 	refresh_settings_summary()
@@ -1934,7 +1971,9 @@ func smooth_progress(target: float, delta: float) -> void:
 func _process(_delta: float) -> void:
 	poll_playtime()
 	if not is_instance_valid(transfer_hint): return
-	if transfer_hint.visible!=downloading: transfer_hint.visible=downloading
+	var show_eta := selected_tab==0 and downloading
+	if transfer_hint.visible!=show_eta: transfer_hint.visible=show_eta
+	if status.tooltip_text!=status.text: status.tooltip_text=status.text
 	if downloading:
 		var received := disk_bytes(curl_download_path) if not curl_download_path.is_empty() else http.get_downloaded_bytes()
 		if not range_jobs.is_empty():

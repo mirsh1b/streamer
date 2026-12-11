@@ -94,7 +94,11 @@ func run() -> void:
 	await click("Nav1")
 	await create_timer(0.20).timeout
 	assert(is_equal_approx(app.overlay.modulate.a,1.0))
+	assert(not app.play.is_visible_in_tree(),"Home actions must not be focusable under another page")
+	assert(not app.find_child("OpenSavesHome",true,false).is_visible_in_tree())
 	await click("Nav0")
+	assert(app.play.is_visible_in_tree())
+	assert(app.find_child("OpenSavesHome",true,false).is_visible_in_tree())
 	print("PASS: persistent total playtime, partial record rejection, smooth progress and tab animation")
 	await click("UpdateLauncher")
 	await idle()
