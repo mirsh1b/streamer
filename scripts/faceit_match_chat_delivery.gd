@@ -512,7 +512,7 @@ static func decorate(words: Dictionary,p: Dictionary,voice: Dictionary,topic: St
 
 # Fan language reflects fictional individual restraint, not pro status (which
 # remains a hard gate in the caller). No friendship is actually created.
-const FAN_LOW := [["{name}, респект за игру",null],["{name}, приятно встретить на сервере",null],[null,"gl hf, {name}"],["{name}, удачной игры",null]]
+const FAN_LOW := [["{name}, респект за игру",null],["{name}, приятно встретить на сервере",null],["gl hf, {name}",null],["{name}, удачной игры",null]]
 const FAN_HIGH := [["ебать, {name}, можно после игры в друзья?",null],["{name}, не ожидал тебя встретить, жесть",null],["{name}, легенда, можно потом добавить?",null],["{name}, вот это лобби, ахах",null],["{name}, реально рад, что попались вместе",null],["{name}, можно после катки написать?",null]]
 static func fan(name: String,voice: Dictionary,rng: RandomNumberGenerator) -> Dictionary:
 	var quiet: bool=str(voice.get("style","")) in ["RESERVED","ANALYTICAL","CALM"] or float(voice.get("sociability",50))<45.0
