@@ -859,7 +859,7 @@ static func _broadcast_killfeed(ui,body: Control,m: Dictionary) -> void:
 		chip.custom_minimum_size=Vector2(29,29)
 		chip.add_theme_stylebox_override("panel",ui._make_style(Color("#202c37"),tint,3))
 		flow.add_child(chip)
-		var icon := ui._label(glyph,16,tint,true)
+		var icon: Label = ui._label(glyph,16,tint,true)
 		icon.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		icon.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		icon.tooltip_text=actor_name+" → "+target_name
@@ -908,7 +908,7 @@ static func _match_view(ui,body: VBoxContainer,opts: Dictionary,maps: Array) -> 
 		_broadcast_team(ui,box,opts,m,0)
 		_broadcast_killfeed(ui,box,m)
 		_broadcast_team(ui,box,opts,m,1)
-		var note := ui._label("K (HS) · убийства (хедшоты)     A (F) · ассисты (флеш-ассисты)     1vsX · выигранные клатчи",10,MUTED,false)
+		var note: Label = ui._label("K (HS) · убийства (хедшоты)     A (F) · ассисты (флеш-ассисты)     1vsX · выигранные клатчи",10,MUTED,false)
 		note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(note)
 		return

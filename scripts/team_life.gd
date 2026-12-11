@@ -339,7 +339,7 @@ static func scrim_report(result: Dictionary,side: int,opponent: String) -> Dicti
 # actual match evidence required by training, chemistry and the scrim report.
 static func _settle_training(c: Dictionary,t: Dictionary,day: int,duration: int=90,focus: String="TRAIN") -> void:
 	var activity=load("res://scripts/npc_activity.gd")
-	var professional:=str(t.get("tier","")) in activity.PRO_KINDS
+	var professional: bool = str(t.get("tier","")) in activity.PRO_KINDS
 	var focus_key: String=""
 	match focus:
 		"DEMO": focus_key="pro_demo"
