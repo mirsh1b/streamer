@@ -1616,23 +1616,32 @@ static func _calendar_level(entry: Dictionary,mode: int) -> int:
 	total+=int(int(entry.get("aim",0))>0 or int(entry.get("cups",0))>0)
 	return total
 
-static func _calendar_map_word(count: int) -> String:
+static func _calendar_ru_word(count: int,one: String,few: String,many: String) -> String:
 	var last_two:=posmod(count,100)
-	if last_two>=11 and last_two<=14: return "карт"
+	if last_two>=11 and last_two<=14: return many
 	var last:=posmod(count,10)
-	if last==1: return "карта"
-	if last>=2 and last<=4: return "карты"
-	return "карт"
+	if last==1: return one
+	if last>=2 and last<=4: return few
+	return many
+
+static func _calendar_map_word(count: int) -> String:
+	return _calendar_ru_word(count,"карта","карты","карт")
 
 static func _calendar_detail(ui,day: int,entry: Dictionary) -> String:
 	var calendar = preload("res://scripts/career_calendar.gd")
 	var date: String=calendar.display_date(day,str(ui.ui_language))
 	if entry.is_empty(): return date+" · "+"Нет доступных записей"
 	var parts := PackedStringArray()
-	if entry.has("faceit"): parts.append("FACEIT: "+"%d матч."%int(entry["faceit"]))
+	if entry.has("faceit"):
+		var matches_count:=maxi(0,int(entry["faceit"]))
+		parts.append("FACEIT: %d %s."%[matches_count,_calendar_ru_word(matches_count,"матч","матча","матчей")])
 	if entry.has("dm"): parts.append("DM: "+"%d мин."%int(entry["dm"]))
-	if entry.has("aim"): parts.append("AIM: "+"%d дуэлей"%int(entry["aim"]))
-	if entry.has("cups"): parts.append("AIM: "+"%d кубков"%int(entry["cups"]))
+	if entry.has("aim"):
+		var duels_count:=maxi(0,int(entry["aim"]))
+		parts.append("AIM: %d %s"%[duels_count,_calendar_ru_word(duels_count,"дуэль","дуэли","дуэлей")])
+	if entry.has("cups"):
+		var cups_count:=maxi(0,int(entry["cups"]))
+		parts.append("AIM: %d %s"%[cups_count,_calendar_ru_word(cups_count,"кубок","кубка","кубков")])
 	if entry.has("pro"):
 		var official_maps:=int(entry["pro"])
 		parts.append("HLTV: %d %s"%[official_maps,_calendar_map_word(official_maps)])

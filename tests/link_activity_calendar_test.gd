@@ -1,5 +1,8 @@
 extends SceneTree
 
+class DummyUI:
+	var ui_language := "ru"
+
 const Activity = preload("res://scripts/npc_activity.gd")
 const LinkSections = preload("res://scripts/link_sections.gd")
 
@@ -60,5 +63,18 @@ func _run() -> void:
 	var empty: Dictionary = {"day":190}
 	var no_records: Dictionary = LinkSections._calendar_data(empty,"you",profile,101,190)
 	assert(no_records.is_empty(),"Plans without completed activity must not create calendar entries")
-	print("PASS: professional activity calendar storage, exact participants, legacy scrim recovery and 90-day retention")
+
+	var details:=LinkSections._calendar_detail(DummyUI.new(),100,{"faceit":2,"aim":1,"cups":2,"pro":5,"pro_scrims":2})
+	assert(details.contains("FACEIT: 2 матча."),"FACEIT count must use correct Russian plural")
+	assert(details.contains("AIM: 1 дуэль"),"One duel must use singular form")
+	assert(details.contains("AIM: 2 кубка"),"Two cups must use the few form")
+	assert(details.contains("HLTV: 5 карт"),"Five official maps must use the many form")
+	assert(details.contains("Прак: 2 карты"),"Two scrim maps must use the few form")
+	var faceit_plural_cases: Array=[[1,"матч"],[2,"матча"],[5,"матчей"],[21,"матч"],[22,"матча"],[25,"матчей"]]
+	for plural_case in faceit_plural_cases:
+		var count:=int(plural_case[0])
+		var expected_word:=str(plural_case[1])
+		var faceit_detail:=LinkSections._calendar_detail(DummyUI.new(),100,{"faceit":count})
+		assert(faceit_detail.contains("FACEIT: %d %s."%[count,expected_word]),"Incorrect FACEIT plural for %d"%count)
+	print("PASS: professional activity calendar storage, exact participants, legacy scrim recovery, 90-day retention and Russian pluralization")
 	quit()
