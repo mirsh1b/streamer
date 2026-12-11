@@ -1098,6 +1098,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	var show_person: bool=load("res://scripts/link_faceit_connections.gd").person_fields_visible(ui.career,p)
 	if show_person: AgeUI.chip(identity,p,int(ui.career.get("day",1)),ui.ui_language,Color("#ffb37b"))
 	var status := str(contact["status"])
+	var current_teammate := World.current_team_friend_ids(ui.career,"you").has(id)
 	var subtitle: Label = ui._label("%s · %d ELO · %s" % [Rules.label(int(p["elo"])),int(p["elo"]),presence_text(ui,id,status)],12,presence_color(status),true)
 	subtitle.name = "SocialPresence"
 	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1119,7 +1120,8 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		account.add_child(rank)
 		LinkSections.chip(rank,"LVL %d"%Rules.level(int(p["elo"])),Color("#ff985d"))
 		rank.add_child(_link_label("%d Elo"%int(p["elo"]),18,Color("#e2e5f0")))
-		account.add_child(_link_label(("✓ В друзьях" if ui.ui_language=="ru" else "✓ Friend") if Rules.is_friend(ui.career,id) else ("Не в друзьях" if ui.ui_language=="ru" else "Not a friend"),13,Color("#8ba4c3")))
+		var friend_caption := "✓ ТОВАРИЩ ПО КОМАНДЕ · ДРУГ" if current_teammate and ui.ui_language=="ru" else ("✓ TEAMMATE · FRIEND" if current_teammate else (("✓ В друзьях" if ui.ui_language=="ru" else "✓ Friend") if Rules.is_friend(ui.career,id) else ("Не в друзьях" if ui.ui_language=="ru" else "Not a friend")))
+		account.add_child(_link_label(friend_caption,13,Color("#8ba4c3")))
 	if show_person and Accounts.owner_id(id)==id and status!="RETIRED":
 		var person := Accounts.owner(ui.career,id)
 		var day := int(ui.career["day"])
@@ -1159,7 +1161,6 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	actions.add_child(more)
 	var menu := more.get_popup()
 	var bond := Dialogue.bond(s,id)
-	var current_teammate := World.current_team_friend_ids(ui.career,"you").has(id)
 	if Rules.is_friend(ui.career,id):
 		menu.add_item(ui._t("UNPIN FRIEND" if bool(bond["favorite"]) else "PIN FRIEND"),0)
 	menu.add_item(ui._t("UNMUTE" if id in s["muted"] else "MUTE"),1)
