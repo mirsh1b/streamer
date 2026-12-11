@@ -5,7 +5,7 @@ const Attributes = preload("res://scripts/player_attributes.gd")
 
 # All profile headers use exactly the same classification, wording and colors
 # as match badges. No additional talent rolls and no exposed internal classes.
-static func add(ui,parent: Control,profile: Dictionary,nickname: String,size: int,tint: Color,name_limit: float = 240.0,node_name: String = "ProfileNickname") -> Label:
+static func add(ui,parent: Control,profile: Dictionary,nickname: String,size: int,tint: Color,name_limit: float = 240.0,node_name: String = "ProfileNickname", show_faceit_level: bool = true) -> Label:
 	var kind := Attributes.prospect_kind(profile)
 	var row := HFlowContainer.new()
 	row.name="ProfileNameRow"
@@ -22,7 +22,7 @@ static func add(ui,parent: Control,profile: Dictionary,nickname: String,size: in
 	nick.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	nick.mouse_filter=Control.MOUSE_FILTER_PASS
 	nick.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-	if int(profile.get("elo",-1))>=100:
+	if show_faceit_level and int(profile.get("elo",-1))>=100:
 		row.add_child(LevelBadge.make(int(profile["elo"]),str(ui.ui_language)=="ru",LevelBadge.PROFILE_SIZE))
 	row.add_child(nick)
 	if kind.is_empty():
