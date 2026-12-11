@@ -261,6 +261,25 @@ static func _open_news_profile(ui,id: String,dialog: Window=null) -> void:
 	ui.set_meta("news_link_return",id)
 	ui._open_link_identity(id)
 
+static func _show_author(ui,id: String,dialog: Window=null) -> void:
+	if id.is_empty() or ui.match_busy or ui.activity_busy or ui.planner_running: return
+	if is_instance_valid(dialog):
+		dialog.hide()
+		dialog.queue_free()
+	ui.set_meta("news_filter","STREAMERS")
+	ui.set_meta("news_author",id)
+	ui.set_meta("news_query","")
+	ui.set_meta("news_period",0)
+	ui.set_meta("news_page",0)
+	ui.set_meta("news_selected","")
+	ui._show_page("NEWS")
+
+static func _clear_author(ui) -> void:
+	ui.set_meta("news_author","")
+	ui.set_meta("news_page",0)
+	ui.set_meta("news_selected","")
+	ui._show_page("NEWS")
+
 static func _comment_section(ui,parent: Control,row: Dictionary,dialog: Window=null) -> void:
 	if row["source"] not in ["NPC_POST","STREAM_POST"]: return
 	var replies := _array(row.get("comments"))
@@ -410,6 +429,8 @@ static func _read_story(ui,row: Dictionary) -> void:
 		actions.add_child(ui._button(_t(ui,"Открыть музей →","Open museum →"),func(): dialog.hide(); dialog.queue_free(); ui.set_meta("cyber_career_tab","MUSEUM"); ui._open_career_page("CAREER"),false))
 	if bool(row.get("profile",false)) and _has_public_profile(ui,str(row.get("id",""))):
 		actions.add_child(ui._button(_t(ui,"Профиль LINK →","LINK profile →"),_open_news_profile.bind(ui,str(row["id"]),dialog),false))
+	if source in ["NPC_POST","STREAM_POST"]:
+		actions.add_child(ui._button(_t(ui,"Все публикации автора","All author posts"),_show_author.bind(ui,str(row["id"]),dialog),false))
 	var close := func():
 		dialog.hide()
 		dialog.queue_free()
@@ -582,6 +603,9 @@ static func _audience_card(ui,parent: Control,row: Dictionary,dialog: Window,pro
 	var note: Label=ui._label(note_text,11,Design.MUTED,false)
 	note.tooltip_text=Audience.tooltip(id,ui.ui_language=="ru")
 	card.add_child(note)
+	var posts: Button=ui._button(_t(ui,"Публикации →","Posts →"),_show_author.bind(ui,id,dialog),false)
+	_compact_action(posts)
+	card.add_child(posts)
 
 static func _open_audience(ui) -> void:
 	if ui.match_busy or ui.activity_busy or ui.planner_running: return
@@ -752,6 +776,10 @@ static func _preview(ui, parent: Control, row: Dictionary) -> void:
 		profile.custom_minimum_size.x = 130
 		_compact_action(profile)
 		actions.add_child(profile)
+	if row["source"] in ["NPC_POST","STREAM_POST"]:
+		var author_posts: Button=ui._button(_t(ui,"Все записи автора","All author posts"),_show_author.bind(ui,str(row["id"])),false)
+		_compact_action(author_posts)
+		actions.add_child(author_posts)
 	var why := _t(ui,"Публичное событие игрового мира.","A public event in the simulated world.")
 	if row["category"]=="PERSONAL": why = _t(ui,"Событие связано с твоей карьерой.","This event concerns your career.")
 	elif row["category"]=="CONTACTS": why = _t(ui,"Есть история знакомства: дружба, матч или повторные встречи.","There is a recorded connection: friendship, a match or repeated encounters.")
@@ -848,7 +876,8 @@ static func _compact_card(parent: Control) -> VBoxContainer:
 	return body
 
 static func _choose_filter(ui,key: String) -> void:
-	if str(ui.get_meta("news_filter","FRONT"))==key: return
+	if str(ui.get_meta("news_filter","FRONT"))==key and str(ui.get_meta("news_author","")).is_empty(): return
+	ui.set_meta("news_author","")
 	ui.set_meta("news_filter",key)
 	ui.set_meta("news_page",0)
 	ui.set_meta("news_selected","")
@@ -1001,7 +1030,8 @@ static func build(ui,parent: Control) -> void:
 		ui._show_page("NEWS"))
 	var min_day := maxi(0,int(ui.career.get("day",1))-period+1) if period>0 else 0
 	var predicate := Callable() if query.is_empty() else _matches_query.bind(ui,query)
-	var rows := Data.collect(ui.career,filter,predicate,min_day)
+	var author_id := str(ui.get_meta("news_author","")) if filter=="STREAMERS" else ""
+	var rows := Data.collect(ui.career,filter,predicate,min_day,author_id)
 	rows.sort_custom(Data._sort)
 	var pages := maxi(1,ceili(float(rows.size())/PAGE_SIZE))
 	var page := clampi(int(ui.get_meta("news_page",0)),0,pages-1)
@@ -1017,6 +1047,14 @@ static func build(ui,parent: Control) -> void:
 	var section: Label=ui._label(_category(ui,filter),14,Design.CYAN,true)
 	section.tooltip_text=str(subtitles.get(filter,_category(ui,filter)))
 	summary.add_child(section)
+	if not author_id.is_empty():
+		var info := Audience.entry(author_id)
+		var author_name := str(info[0]) if not info.is_empty() else author_id
+		var author_chip: Button=ui._button(author_name+"  ×",_clear_author.bind(ui),false)
+		author_chip.name="NewsAuthorFilter"
+		author_chip.tooltip_text=_t(ui,"Вернуться ко всем стримерам","Return to all streamers")
+		_compact_action(author_chip,true)
+		summary.add_child(author_chip)
 	if filter=="STREAMERS":
 		var directory: Button=ui._button(_t(ui,"Аудитория стримеров","Streamer audience"),_open_audience.bind(ui),false)
 		directory.name="NewsAudienceDirectory"
@@ -1042,6 +1080,7 @@ static func build(ui,parent: Control) -> void:
 		var empty: VBoxContainer = ui._card(root,title,"",0)
 		var hint := _t(ui,"Новости появятся после реальных событий. Попробуй другой фильтр.","News appears after real events. Try another filter.")
 		if period>0: hint = _t(ui,"В выбранном периоде ничего нет. Выбери «За всё время».","No stories in this period. Select All time.")
+		elif not author_id.is_empty(): hint = _t(ui,"У автора нет доступных сохранённых публикаций. Записи появятся по ходу карьеры.","No retained posts for this author. Posts will appear during the career.")
 		elif filter=="SAVED": hint = _t(ui,"Сохраняй новости кнопкой «Сохранить» в карточке.","Save stories using the Save button in the preview.")
 		elif filter=="UNREAD": hint = _t(ui,"Все новости прочитаны.","You're caught up.")
 		empty.add_child(ui._label(hint,14,ui.MUTED,false))

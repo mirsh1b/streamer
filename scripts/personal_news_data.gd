@@ -518,12 +518,18 @@ static func mark_read(c: Dictionary,rows: Array) -> void:
 		keys.sort_custom(func(a,b): return int(entries[a])<int(entries[b]) if int(entries[a])!=int(entries[b]) else str(a)<str(b))
 		for key in keys.slice(0,entries.size()-READ_LIMIT): entries.erase(key)
 
-static func collect(c: Dictionary,category: String = "ALL",predicate: Callable = Callable(),min_day: int = 0) -> Array:
+static func collect(c: Dictionary,category: String = "ALL",predicate: Callable = Callable(),min_day: int = 0,author_id: String = "") -> Array:
 	var today := int(c.get("day",1))
 	var merged := {}
 	var s := _state(c)
 	var bookmarks := _dict(s.get("saved"))
 	var stream_archive := {}
+	if not author_id.is_empty():
+		for value in StreamJournal.author_rows(s,author_id):
+			var row := _dict(value)
+			if _valid(row,today):
+				stream_archive[row["key"]]=true
+				merged[row["key"]]=row
 	var record_archive := _dict(s.get("record_archive"))
 	for value in record_archive.values():
 		var row := _dict(value)
@@ -558,6 +564,7 @@ static func collect(c: Dictionary,category: String = "ALL",predicate: Callable =
 		if category=="SAVED" and not bookmarks.has(row["key"]): continue
 		if category=="ARCHIVE" and not _dict(s.get("archive")).has(row["key"]) and not stream_archive.has(row["key"]) and not record_archive.has(row["key"]): continue
 		if int(row["day"])<min_day: continue
+		if not author_id.is_empty() and (row["source"] not in ["NPC_POST","STREAM_POST"] or str(row.get("id",""))!=author_id): continue
 		if category=="UNREAD" and read(c,str(row["key"])): continue
 		if category=="ALL" and row["source"]=="STREAM_POST": continue
 		row = row.duplicate(false)
@@ -582,13 +589,13 @@ static func collect(c: Dictionary,category: String = "ALL",predicate: Callable =
 		selected.append(row)
 	# Search all retained stories in the chosen category before applying the feed cap.
 	# Matching rows are paginated by the UI; do not silently drop older matches.
-	if predicate.is_valid():
+	if predicate.is_valid() or not author_id.is_empty():
 		selected.sort_custom(_sort)
 		return selected
 	if category not in ["ALL","UNREAD"]:
 		if category in ["FACEIT_RECORDS","PRO_RECORDS","AIM_NEWS"]: selected=_editorial_records(selected,category)
 		selected.sort_custom(_sort)
-		return selected.slice(0,24 if category=="FRONT" else (ARCHIVE_LIMIT+RECORD_LIMIT*4 if category=="ARCHIVE" else (RECORD_LIMIT+LIMIT if category in RECORD_TOPICS else LIMIT)))
+		return selected.slice(0,24 if category=="FRONT" else (ARCHIVE_LIMIT+RECORD_LIMIT*4 if category=="ARCHIVE" else (RECORD_LIMIT+LIMIT if category in RECORD_TOPICS else (StreamJournal.LIMIT+40 if category=="STREAMERS" else LIMIT))))
 	for group in buckets.values(): group.sort_custom(_sort)
 	var out: Array = []
 	while out.size()<LIMIT:

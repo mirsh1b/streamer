@@ -5,6 +5,7 @@ extends RefCounted
 const Special = preload("res://scripts/special_npc.gd")
 const LIMIT := 180
 const DAILY_LIMIT := 6
+const AUTHOR_LIMIT := 8
 const COMMENT_DAILY_LIMIT := 4
 const THREAD_LIMIT := 3
 const COMMENT_AGE := 45
@@ -188,6 +189,12 @@ static func capture(c: Dictionary,s: Dictionary,day: int) -> void:
 	if day<1 or int(state.get("last_day",0))>=day: return
 	var posts := _array(state.get("posts"))
 	var authors := _dict(state.get("authors"))
+	var by_author := _dict(state.get("by_author"))
+	# Migrate retained posts from previous versions without inventing older posts.
+	if not state.has("by_author"):
+		for raw in posts:
+			var prior := _dict(raw)
+			_remember(by_author,prior)
 	var candidates: Array = []
 	for raw in _array(c.get("faceit_players")):
 		var p := _dict(raw)
@@ -213,6 +220,7 @@ static func capture(c: Dictionary,s: Dictionary,day: int) -> void:
 		# Don't publish identical text twice in succession for one author.
 		if str(row["data"]["text"])==str(author.get("text","")): continue
 		posts.append(row)
+		_remember(by_author,row)
 		authors[id]={"day":day,"kind":row["data"]["kind"],"text":row["data"]["text"]}
 		published+=1
 	while posts.size()>LIMIT: posts.pop_front()
@@ -222,7 +230,22 @@ static func capture(c: Dictionary,s: Dictionary,day: int) -> void:
 	state["last_day"]=day
 	state["posts"]=posts
 	state["authors"]=authors
+	state["by_author"]=by_author
 	s["stream_journal"]=state
+
+static func _remember(by_author: Dictionary,row: Dictionary) -> void:
+	var id := str(row.get("id",""))
+	if id.is_empty() or not row.has("key"): return
+	var entries := _array(by_author.get(id))
+	for prior in entries:
+		if prior is Dictionary and prior.get("key","")==row["key"]: return
+	entries.append(row.duplicate(true))
+	while entries.size()>AUTHOR_LIMIT: entries.pop_front()
+	by_author[id]=entries
+
+static func author_rows(s: Dictionary,id: String) -> Array:
+	var state := _dict(s.get("stream_journal"))
+	return _array(_dict(state.get("by_author")).get(id))
 
 static func rows(s: Dictionary) -> Array:
 	return _array(_dict(s.get("stream_journal")).get("posts"))
