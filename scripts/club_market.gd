@@ -111,7 +111,7 @@ static func state(c: Dictionary) -> Dictionary:
 				_rebalance_all_club_payroll(c,current)
 				current["salary_distribution_v1"]=true
 			if not bool(current.get("team_friend_links_v1",false)):
-				_sync_life(c,current,int(c.get("day",1)))
+				_sync_team_friend_links(c,current,_profile_index(c))
 				current["team_friend_links_v1"]=true
 				c["club_market"]=current
 			return current
@@ -710,6 +710,29 @@ static func _remember_human_team_friends(c: Dictionary, team_ids: Array) -> void
 	_remember_team_friends(social,"you",team_ids)
 	c["faceit_social"] = social
 
+# Record each roster as a reciprocal FACEIT friend group. Team links are
+# account-scoped snapshots and remain after transfers.
+static func _sync_team_friend_links(c: Dictionary, s: Dictionary, index: Dictionary) -> void:
+	var human_tag := str(c.get("pro_career",{}).get("contract",{}).get("tag",""))
+	for tag in s.get("clubs",{}):
+		var team_ids: Array = []
+		for d in s["clubs"][tag].get("roster",[]):
+			var member_id := str(d.get("id",""))
+			if not index.has(member_id):
+				continue
+			var member: Dictionary = index[member_id]
+			if member.has("retired_day") or bool(member.get("faceit_no_account",false)):
+				continue
+			team_ids.append(member_id)
+		if str(tag) == human_tag:
+			team_ids.append("you")
+		for member_id in team_ids:
+			if member_id == "you":
+				var npc_ids: Array = team_ids.filter(func(value): return str(value) != "you")
+				_remember_human_team_friends(c,npc_ids)
+			elif index.has(member_id):
+				_remember_person_team_friends(index[member_id],team_ids)
+
 static func _sync_life(c: Dictionary, s: Dictionary, day: int, known_players: Dictionary = {}) -> void:
 	var life: Dictionary = c.get("living_world",{})
 	if life.is_empty() or not life.get("clubs", {}) is Dictionary:
@@ -726,27 +749,7 @@ static func _sync_life(c: Dictionary, s: Dictionary, day: int, known_players: Di
 		if life["clubs"].has(tag):
 			life["clubs"][tag]["roster"] = ids
 			life["clubs"][tag]["offer"] = {}
-	# Team membership creates reciprocal account-level friend links. Keep the
-	# snapshot after transfers, just as a real accepted FACEIT friendship remains.
-	var human_tag := str(c.get("pro_career",{}).get("contract",{}).get("tag",""))
-	for tag in s["clubs"]:
-		var team_ids: Array = []
-		for d in s["clubs"][tag]["roster"]:
-			var member_id := str(d.get("id",""))
-			if not index.has(member_id):
-				continue
-			var member: Dictionary = index[member_id]
-			if member.has("retired_day") or bool(member.get("faceit_no_account",false)):
-				continue
-			team_ids.append(member_id)
-		if str(tag) == human_tag:
-			team_ids.append("you")
-		for member_id in team_ids:
-			if member_id == "you":
-				var npc_ids: Array = team_ids.filter(func(value): return str(value) != "you")
-				_remember_human_team_friends(c,npc_ids)
-		elif index.has(member_id):
-			_remember_person_team_friends(index[member_id],team_ids)
+	_sync_team_friend_links(c,s,index)
 	for p in index.values():
 		var id := str(p["id"])
 		var data: Dictionary = p.get("career_life",{})
