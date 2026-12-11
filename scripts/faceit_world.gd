@@ -1174,17 +1174,21 @@ static func public_npc_friends(c: Dictionary,id: String) -> Array:
 	if not payload is Dictionary: return []
 	var social: Variant=payload.get("faceit_social",account.get("faceit_social",{}))
 	var out: Array = []
+	var blocked: Array = []
 	if social is Dictionary:
 		if bool(social.get("friendship_v2",false)) and social.get("friends",[]) is Array:
 			out.append_array(social.get("friends",[]))
 		if social.get("team_friends",[]) is Array:
 			out.append_array(social.get("team_friends",[]))
+		if social.get("blocked",[]) is Array:
+			blocked = social.get("blocked",[])
 	out.append_array(team_friend_ids(c,id))
 	var unique: Dictionary = {}
 	for raw in out:
 		var friend_id := str(raw)
-		if not friend_id.is_empty() and friend_id != id:
-			unique[friend_id] = true
+		if friend_id.is_empty() or friend_id == id or friend_id in blocked or Accounts.owner_id(friend_id) in blocked:
+			continue
+		unique[friend_id] = true
 	var result: Array = unique.keys()
 	result.sort()
 	return result
