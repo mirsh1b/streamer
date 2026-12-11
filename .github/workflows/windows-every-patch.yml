@@ -525,8 +525,9 @@ jobs:
       - name: Start exact exported EXE on Windows
         working-directory: ${{ runner.temp }}
         run: |
-          $env:APPDATA = Join-Path $env:RUNNER_TEMP 'game-smoke-roaming'
-          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'game-smoke-local'
+          $session = "game-smoke-$($env:GITHUB_RUN_ID)-$($env:GITHUB_RUN_ATTEMPT)"
+          $env:APPDATA = Join-Path $env:RUNNER_TEMP "$session-roaming"
+          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP "$session-local"
           New-Item -ItemType Directory -Force $env:APPDATA, $env:LOCALAPPDATA | Out-Null
           $dist = Join-Path $env:RUNNER_TEMP "nr-windows-smoke"
           $exe = Join-Path $dist "NextRound.exe"
@@ -535,6 +536,7 @@ jobs:
           if ((Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant() -ne $manifest.files.'NextRound.exe'.sha256) { throw "Hash mismatch" }
           $log = Join-Path $PWD "game-windows.log"
           $env:NR_GAME_STARTUP_REPORT = Join-Path $PWD "game-windows-health.log"
+          Remove-Item -LiteralPath $log, $env:NR_GAME_STARTUP_REPORT -Force -ErrorAction SilentlyContinue
           $p = Start-Process -FilePath $exe -ArgumentList @("--headless","--max-fps","60","--quit-after","300","--log-file",('"' + $log + '"')) -WorkingDirectory $dist -PassThru
           if (!$p.WaitForExit(600000)) { $p.Kill(); throw "Game startup timed out" }
           if ($p.ExitCode -ne 0) { throw "Game exit $($p.ExitCode)" }
