@@ -845,7 +845,7 @@ func _show_page(page_id: String) -> void:
 			elif not faceit_workspace:
 				FaceitUI.link_guest(self)
 			else:
-				_add_page_header("From faceit to legend / SOCIAL","FRIENDS" if faceit_workspace else "LINK","")
+				_add_page_header("NEXT ROUND / ОБЩЕНИЕ","FRIENDS" if faceit_workspace else "LINK","")
 				var login := _card(page_container,"FRIENDS" if faceit_workspace else "LINK","",0)
 				login.add_child(_label("Войди в FACEIT, чтобы пользоваться друзьями и сообщениями.",14,TEXT,false))
 				login.add_child(_button("FACEIT",Callable(self,"_set_faceit_tab").bind("ACCOUNTS"),true))
@@ -853,7 +853,7 @@ func _show_page(page_id: String) -> void:
 			top_title.text = "FACEIT LADDER"
 			StatsUI.build_ladder(self)
 		"STATS":
-			top_title.text = "FACEIT · STATISTICS"
+			top_title.text = "FACEIT · СТАТИСТИКА"
 			StatsUI.build_stats(self)
 		"TOURNAMENTS":
 			top_title.text = "TOURNAMENT CENTRE"
@@ -862,7 +862,7 @@ func _show_page(page_id: String) -> void:
 			top_title.text = "LINK · НАГРАДЫ"
 			AwardsUI.build(self)
 		"FACEIT_MONTHLY":
-			top_title.text = "FACEIT MONTHLY LADDER"
+			top_title.text = "FACEIT · РЕЙТИНГ МЕСЯЦА"
 			load("res://scripts/faceit_monthly_ladder_ui.gd").build(self)
 		"FACEIT_SEASON":
 			top_title.text = "FACEIT SEASON TOP 20"
@@ -880,7 +880,7 @@ func _show_page(page_id: String) -> void:
 			top_title.text = "CLUB RANKINGS"
 			TournamentUI.clubs(self)
 		"CAREER":
-			top_title.text = "HLTV · CONTRACTS"
+			top_title.text = "HLTV · КОНТРАКТЫ"
 			_build_career()
 		"CALENDAR":
 			top_title.text = "CALENDAR"
@@ -901,10 +901,10 @@ func _show_page(page_id: String) -> void:
 			top_title.text = "PRO STATS"
 			ProStatsUI.build(self)
 		"SCENE":
-			top_title.text = "HLTV · PRO SCENE"
+			top_title.text = "HLTV · ПРО-СЦЕНА"
 			_build_pro_scene()
 		"TRAINING":
-			top_title.text = "AIM HUB · DEVELOPMENT"
+			top_title.text = "AIM HUB · РАЗВИТИЕ"
 			_build_training()
 		_:
 			active_page = "OVERVIEW"
@@ -1343,7 +1343,7 @@ func _build_roster() -> void:
 		_build_career()
 		return
 	var roster_title := str(ContractData.state(career)["amateur"].get("name","")) if ProCareer.AmateurRoster.active(career) else ("Свободный агент")
-	_add_page_header("TEAM / ROSTER", roster_title, ("Состав появляется только после реального вступления в команду."))
+	_add_page_header("КОМАНДА / СОСТАВ", roster_title, ("Состав появляется только после реального вступления в команду."))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 15)
 	page_container.add_child(row)
@@ -1408,7 +1408,7 @@ func _open_retired_archive(archive: ItemList) -> void:
 
 
 func _build_pro_scene() -> void:
-	_add_page_header("HLTV / PROFESSIONAL SCENE", "Профессиональная сцена", "Команды, матчи, турниры и карьера")
+	_add_page_header("HLTV / ПРОФЕССИОНАЛЬНАЯ СЦЕНА", "Профессиональная сцена", "Команды, матчи, турниры и карьера")
 	# Ranking, statistics, market and calendar have permanent HLTV sidebar links.
 	# Avoid repeating the same navigation above every tier.
 	_section_bar("PRO_SCENE",[["T3","Тир-3","Tier 3"],["T2","Тир-2","Tier 2"],["T1","Тир-1","Tier 1"],["MIXES","Миксы","Mixes"],["NEWS","Новости","News"],["GENERATIONS","Поколения","Generations"]],"T3")
@@ -1529,7 +1529,7 @@ func _training_clock_revision() -> int:
 	return hash([career.get("day"),Attributes.ensure(career),Form.ensure(career),Roles.player_data(career),DynamicCareer.training_factor(career),Calendar.reason(career,"TRAINING"),Calendar.reason(career,"REST")])
 
 func _build_training() -> void:
-	_add_page_header("AIM HUB / OFF-SERVER", "Training & development", "Every completed match teaches you. Focus sessions develop specific skills; recovery keeps learning efficient.")
+	_add_page_header("AIM HUB / ТРЕНИРОВКИ", "Тренировки и развитие", "Каждый сыгранный матч развивает навыки. Целевые тренировки улучшают отдельные умения, а отдых помогает эффективнее учиться.")
 	var platform_nav := HFlowContainer.new()
 	page_container.add_child(platform_nav)
 	platform_nav.add_child(_button("← AIM HUB",Callable(self,"_open_career_page").bind("AIM"),false))
@@ -3905,7 +3905,7 @@ func _career_action(action: String, tag: String = "") -> void:
 	var saved := SaveManager.stage_career(career)
 	_show_page("CAREER")
 	if not saved:
-		page_container.add_child(_label("SAVE FAILED — progress is only in memory.", 13, RED, true))
+		page_container.add_child(_label("Не удалось сохранить прогресс. Он пока только в памяти.", 13, RED, true))
 
 
 func _career_button(parent: Control, title: String, action: String, tag: String = "", accent: bool = false) -> void:
@@ -4105,7 +4105,7 @@ func _set_preferred_role(role: String) -> void:
 	var saved: bool = SaveManager.stage_career(career)
 	_show_page(active_page)
 	if not saved:
-		page_container.add_child(_label("SAVE FAILED — role preference is only in memory.", 12, RED, true))
+		page_container.add_child(_label("Не удалось сохранить выбранную роль. Изменение пока только в памяти.", 12, RED, true))
 
 
 func _train_role(role: String) -> void:
@@ -5029,7 +5029,7 @@ func _finish_activity(save_result: int = -1) -> void:
 	else:
 		_refresh_clock()
 	if not saved:
-		page_container.add_child(_label("SAVE FAILED — progress is only in memory.", 13, RED, true))
+		page_container.add_child(_label("Не удалось сохранить прогресс. Он пока только в памяти.", 13, RED, true))
 
 
 func _can_start_rest() -> bool:
@@ -5473,7 +5473,7 @@ func _save_planner_plan(day: int, plan: Dictionary, weekly: bool) -> void:
 	var saved := SaveManager.stage_career(career)
 	_show_page("CALENDAR")
 	if not saved:
-		page_container.add_child(_label("SAVE FAILED — progress is only in memory.",13,RED,true))
+		page_container.add_child(_label("Не удалось сохранить прогресс. Он пока только в памяти.",13,RED,true))
 
 
 func _clear_planner_day(day: int) -> void:
@@ -5485,7 +5485,7 @@ func _clear_planner_day(day: int) -> void:
 	var saved := SaveManager.stage_career(career)
 	_show_page("CALENDAR")
 	if not saved:
-		page_container.add_child(_label("SAVE FAILED — progress is only in memory.",13,RED,true))
+		page_container.add_child(_label("Не удалось сохранить прогресс. Он пока только в памяти.",13,RED,true))
 
 
 func _set_planner_days(value: int) -> void:
@@ -5852,7 +5852,7 @@ func _toggle_live_follow(id: String,lobby: Dictionary={}) -> void:
 		return
 	live_world.toggle_follow(career,id,lobby)
 	if not SaveManager.stage_career(career):
-		social_notice = "SAVE FAILED — progress is only in memory."
+		social_notice = "Не удалось сохранить прогресс. Он пока только в памяти."
 	if active_page=="LIVE":
 		if live_filter=="FOLLOWING" and not live_world.find_game(career,live_watch) in LiveCenter.filter_games(self):
 			live_watch=""
@@ -6017,7 +6017,7 @@ func _faceit_pin_input(old_pin: LineEdit, new_pin: LineEdit) -> void:
 	if ok:
 		social_notice = FaceitPortal.words(self,"Local PIN updated.","Локальный PIN обновлён.")
 		if not SaveManager.stage_career(career):
-			social_notice = "SAVE FAILED — progress is only in memory."
+			social_notice = "Не удалось сохранить прогресс. Он пока только в памяти."
 	else:
 		social_notice = FaceitPortal.words(self,"Incorrect current PIN or invalid new PIN.","Неверный текущий PIN или недопустимый новый PIN.")
 	_show_page("FACEIT")
@@ -6028,7 +6028,7 @@ func _faceit_set_avatar(choice: int) -> void:
 		return
 	if FaceitAccounts.set_avatar(career,choice):
 		if not SaveManager.stage_career(career):
-			social_notice = "SAVE FAILED — progress is only in memory."
+			social_notice = "Не удалось сохранить прогресс. Он пока только в памяти."
 		_show_page("PROFILE" if active_page=="PROFILE" else "FACEIT")
 
 
