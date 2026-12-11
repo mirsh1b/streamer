@@ -414,7 +414,13 @@ static func events(ui,parent: Control,tag: String,archive: bool,preview: bool=fa
 			_cup_link(ui,parent,e,text_value,D.GREEN if won else D.RED)
 	if archive:
 		for e in state["archive"]:
-			if str(e.get("champion",""))!=tag: continue
+			if tag not in e.get("teams",[]) and str(e.get("champion",""))!=tag: continue
 			count+=1
-			_cup_link(ui,parent,e,"Чемпион · %s #%d  ↗"%[e["name"],e["edition"]],D.GOLD)
+			var champion:=str(e.get("champion",""))==tag
+			_cup_link(ui,parent,e,("Чемпион · " if champion else "Архив · ")+str(e.get("name","Турнир"))+" #%d  ↗"%int(e.get("edition",0)),D.GOLD if champion else D.MUTED)
+			for m in e.get("matches",[]):
+				if tag not in [str(m.get("a","")),str(m.get("b",""))]: continue
+				var won: bool=(str(m.get("a",""))==tag and int(m.get("a_maps",0))>int(m.get("b_maps",0))) or (str(m.get("b",""))==tag and int(m.get("b_maps",0))>int(m.get("a_maps",0)))
+				var archived_match: String="%s  %d:%d  %s  ↗"%[str(m.get("a","")),int(m.get("a_maps",0)),int(m.get("b_maps",0)),str(m.get("b",""))]
+				_cup_link(ui,parent,e,archived_match,D.GREEN if won else D.RED)
 	if count==0: line(ui,parent,"Пока нет турнирных записей")
