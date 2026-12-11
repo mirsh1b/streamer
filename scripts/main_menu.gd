@@ -182,6 +182,13 @@ func _apply_boot_display() -> void:
 		return
 	get_window().content_scale_factor = ui_scale
 	Settings.apply(settings_values)
+	# Window mode/resolution changes can trigger a later layout pass after the
+	# home view was built. Re-anchor the fresh menu after the viewport settles.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if is_instance_valid(menu_shell) and current_view == "HOME":
+		menu_shell.scroll_horizontal = 0
+		menu_shell.scroll_vertical = 0
 
 
 func _draw() -> void:

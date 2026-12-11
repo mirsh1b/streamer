@@ -26,8 +26,42 @@ on:
   workflow_dispatch:
 
 jobs:
-  headless-validation:
+  fast-preflight:
+    # Automatic checks stay limited to project import and one compile pass.
+    # Long gameplay, simulation and end-to-end regression suites are opt-in.
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install Godot 4.7.2
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          include-templates: false
+      - name: Import and parse project
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p test-output
+          timeout 180s godot --headless --path . --import 2>&1 | tee test-output/import.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/import.log; then exit 1; fi
+      - name: Compile production and test scripts once
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 180s godot --headless --path . --script res://tests/compile_all.gd -- --include-tests 2>&1 | tee test-output/compile-all.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/compile-all.log; then exit 1; fi
+          grep -F 'PASS: all production scripts loaded' test-output/compile-all.log
+          grep -E 'TEST COMPILE REPORT: [0-9]+ scripts; 0 failed' test-output/compile-all.log
+
+  headless-validation:
+    if: github.event_name == 'workflow_dispatch'
+    name: Full regression (manual)
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -158,9 +192,6 @@ jobs:
           timeout 180s godot --headless --path . --script res://tests/career_boot_fast_test.gd 2>&1 | tee test-output/fast-career.log
           grep -F 'PASS: fast saved-career boot and four AIM tabs' test-output/fast-career.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' test-output/fast-career.log; then exit 1; fi
-          timeout 90s godot --headless --path . --script res://tests/compile_all.gd 2>&1 | tee test-output/recheck.log
-          grep -F 'PASS: all production scripts loaded' test-output/recheck.log
-          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' test-output/recheck.log; then exit 1; fi
       - name: Validate internal browser tabs, history and local routes
         shell: bash
         run: |

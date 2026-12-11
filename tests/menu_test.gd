@@ -71,6 +71,13 @@ func _run() -> void:
 	assert(menu.find_child("MainMenuShell",true,false)!=null)
 	assert(menu.find_child("PrimaryCareerAction",true,false)!=null)
 	await process_frame
+	await process_frame
+	var initial_shell := menu.get("menu_shell") as ScrollContainer
+	var initial_header := menu.find_child("MenuHeaderBrand",true,false) as Control
+	var initial_home_nav := menu.find_child("MenuNavHOME",true,false) as Button
+	assert(initial_shell!=null and initial_shell.scroll_vertical==0,"Fresh home menu must start at the top after display settings are applied")
+	assert(initial_header!=null and initial_header.get_global_rect().position.y>=initial_shell.get_global_rect().position.y-1.0,"Main menu header must remain visible after display settings are applied")
+	assert(initial_home_nav!=null and initial_home_nav.get_global_rect().position.y>=initial_shell.get_global_rect().position.y-1.0,"First navigation item must remain visible after display settings are applied")
 	for window_size in [Vector2i(1920, 1080), Vector2i(1280, 720)]:
 		root.mode = Window.MODE_WINDOWED
 		root.size = window_size
@@ -80,6 +87,10 @@ func _run() -> void:
 			await process_frame
 			await process_frame
 			var body := menu.get("content") as Control
+			if window_size == Vector2i(1280, 720) and view == "HOME":
+				assert(initial_shell.scroll_vertical==0,"720p home must remain anchored at the top")
+				assert(initial_header.get_global_rect().position.y>=initial_shell.get_global_rect().position.y-1.0,"720p home header is clipped")
+				assert(initial_home_nav.get_global_rect().position.y>=initial_shell.get_global_rect().position.y-1.0,"720p first navigation item is clipped")
 			_assert_buttons(body)
 			if view == "SLOTS":
 				_assert_slot_action_text(body)
