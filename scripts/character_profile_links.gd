@@ -62,7 +62,7 @@ static func _pulse(button: Button, skin: StyleBoxFlat, arrow: Label, accent: Col
 
 static func _platform_button(ui, parent: Control, id: String, key: String, title: String, subtitle: String, accent: Color, unavailable: bool) -> void:
 	var button := Button.new()
-	button.name={"FACEIT":"CharacterOpenFaceit","CYBERSHOKE":"CharacterOpenCybershoke","AIM":"CharacterOpenAim"}[key]
+	button.name={"FACEIT":"CharacterOpenFaceit","CYBERSHOKE":"CharacterOpenCybershoke","AIM":"CharacterOpenAim","LINK":"CharacterOpenLink"}[key]
 	button.custom_minimum_size=Vector2(190,60)
 	button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	button.disabled=blocked(ui) or unavailable
@@ -91,7 +91,7 @@ static func _platform_button(ui, parent: Control, id: String, key: String, title
 	row.add_theme_constant_override("separation",7)
 	row.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	margin.add_child(row)
-	var icon := Assets.view(Assets.nav_icon("FACEIT" if key=="FACEIT" else ("TRAINING" if key=="CYBERSHOKE" else "AIM")),Vector2(22,22))
+	var icon := Assets.view(Assets.nav_icon("FACEIT" if key=="FACEIT" else ("TRAINING" if key=="CYBERSHOKE" else ("LINK" if key=="LINK" else "AIM"))),Vector2(22,22))
 	icon.modulate=accent if not button.disabled else MUTED
 	icon.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	row.add_child(icon)
@@ -133,12 +133,16 @@ static func faceit_button(ui, parent: Control, p: Dictionary) -> void:
 	var faceit_note := loc(ui,"Ranked profile","Рейтинг и матчи") if signed else loc(ui,"Sign in first","Сначала войти")
 	if unavailable: faceit_note=loc(ui,"No account","Нет аккаунта")
 	if ui.faceit_workspace: faceit_note=loc(ui,"Current platform","Текущая платформа")
+	_platform_button(ui,grid,id,"LINK","LINK",loc(ui,"Identity & accounts","Личность и аккаунты"),Color("#a890ff"),not visible_modes)
 	_platform_button(ui,grid,id,"FACEIT","FACEIT",faceit_note,FACEIT_ACCENT,unavailable or ui.faceit_workspace)
 	_platform_button(ui,grid,id,"CYBERSHOKE","CYBERSHOKE",loc(ui,"DM profile","Профиль DM") if visible_modes else loc(ui,"Not public","Не раскрыт"),DM_ACCENT,not visible_modes)
 	_platform_button(ui,grid,id,"AIM","AIM HUB",loc(ui,"Duels & cups","Дуэли и кубки") if visible_modes else loc(ui,"Not public","Не раскрыт"),AIM_ACCENT,not visible_modes)
 
 static func open_platform(ui, id: String, key: String, unavailable: bool = false) -> void:
 	if unavailable or blocked(ui) or ui.active_page!="PROFILE" or ui.profile_id!=id: return
+	if key=="LINK":
+		ui._open_link_identity(id)
+		return
 	if key=="FACEIT":
 		open_faceit(ui,id)
 		return
