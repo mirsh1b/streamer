@@ -127,7 +127,11 @@ func _initialize() -> void:
 	Rules.set_restriction(c,ids[1],"blocked",true)
 	assert(Rules.friend_status(c,ids[1]).is_empty())
 	assert(not Rules.is_friend(c,ids[1]))
+	# Secondary FACEIT registration is paid; provision the fixture wallet.
+	if not c.get("pro_career") is Dictionary: c["pro_career"]={}
+	c["pro_career"]["balance"]=Accounts.REGISTRATION_FEE
 	assert(Accounts.create(c,"SocialAlt"))
+	assert(int(c["pro_career"]["balance"])==0)
 	assert(Rules.social(c)["friends"].is_empty())
 	assert(Rules.social(c)["friend_requests"].is_empty())
 	assert(Accounts.switch(c,"main"))

@@ -14,6 +14,13 @@ func clock(c: Dictionary,stamp: int) -> void:
 	c["day"]=floori(float(stamp)/1440.0)+1
 	c["calendar"]["minute"]=posmod(stamp,1440)
 
+func latest_direct_reply(history: Array) -> Dictionary:
+	for row in history:
+		if not row is Dictionary or row.get("source","")!="DIRECT": continue
+		var reply: Variant=row.get("reply")
+		if reply is Dictionary and not reply.is_empty(): return reply
+	return {}
+
 func _run() -> void:
 	var a := {"id":"npc_91001","name":"Synthetic A","elo":2400,"career_life":{"relations":{},"club":""}}
 	var b := {"id":"npc_91002","name":"Synthetic B","elo":2450,"career_life":{"relations":{},"club":""}}
@@ -87,8 +94,13 @@ func _run() -> void:
 	# Direct memory survives the removal of the visible feed. An explicit
 	# recall repeats the true answer, not invented history or relationship XP.
 	var id: String=b["id"]
+	# This fixture targets the immediate cold-contact path. Ordinary messages
+	# to friends are intentionally paced and are covered by deferred-reply tests.
+	var was_friend: bool=id in ss["friends"]
+	ss["friends"].erase(id)
 	assert(D.send_text(saved,ss,id,"Как тренируешься?","ONLINE","",0.0))
-	var answer: Dictionary=D.thread_messages(ss,id)[0]["reply"]
+	var answer := latest_direct_reply(D.thread_messages(ss,id))
+	assert(not answer.is_empty(),"An online cold contact must return an immediate reply")
 	assert(ss["link_topic_memory"][id]["topics"]["TRAIN"]["ru"]==answer["ru"])
 	var old_trust := int(D.bond(ss,id)["trust"])
 	ss["dm_threads"].erase(id)
@@ -97,10 +109,11 @@ func _run() -> void:
 	clock(restored,D.minute(saved)+1440)
 	var rs := Rules.social(restored)
 	assert(D.send_text(restored,rs,id,"Напомни, что ты говорил про тренировки?","ONLINE","",0.0))
-	var recall: Dictionary=D.thread_messages(rs,id)[0]["reply"]
-	assert(bool(recall["recall"]) and str(recall["ru"]).contains(str(answer["ru"])))
+	var recall := latest_direct_reply(D.thread_messages(rs,id))
+	assert(bool(recall.get("recall",false)) and str(recall.get("ru","")).contains(str(answer["ru"])))
 	assert(int(D.bond(rs,id)["trust"])==old_trust)
 	assert(rs["link_topic_memory"][id]["topics"]["TRAIN"]["ru"]==answer["ru"])
+	if was_friend: rs["friends"].append(id)
 	assert(M.recall(rs,"npc_unknown","TRAIN",[],D.minute(restored))["ru"].begins_with("Не могу"))
 	assert(M.recall(rs,id,"TRAIN",[],D.minute(restored)+M.TTL+1)["ru"].begins_with("Не могу"))
 	# New groups have a two-speaker maximum; both replies respect cooldowns.

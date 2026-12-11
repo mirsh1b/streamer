@@ -31,7 +31,7 @@ static func latest_end(p: Dictionary) -> int:
 	return end
 
 static func reserve(p: Dictionary,day: int,minute: int,duration: int,kind: String) -> void:
-	if p.is_empty() or duration<=0: return
+	if duration<=0: return
 	var start:=stamp(day,minute)
 	var end:=start+duration
 	var kept: Array=[]
