@@ -59,3 +59,5 @@ Stage 8A increment: public LINK projections reject locked/contract accounts (82a
 
 - [x] 7A: observer-local, account-UID-pair evidence projection and exact duplicate/conflicting-event handling. Shared human/NPC API; indirect evidence cannot confirm identity. Isolated Godot 4.7.2 regression: 28 checks, zero failures, tested blobs verified on main. See [STAGE_07.md](STAGE_07.md).
 - [ ] 7B: production encounter/contact/history adapters and permission-safe investigation replacement, localized UI and real save/game validation. Depends on unresolved stages 3–6. Existing legacy investigation remains active and is not treated as verified by the new helper. No gameplay or balance changes, no CI dispatch, no earlier stage marked complete.
+
+- [ ] 9B.2: private shared operator-based FACEIT evidence and on-demand human scouting report; local 19/19 twice and prior 46/46, full runtime and qualification policy still open. No gameplay threshold/weight changes.

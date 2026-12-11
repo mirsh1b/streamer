@@ -89,3 +89,7 @@ Local Godot 4.7.2 supplied Linux engine: exact helper and fixture hashes verifie
 ## Stage 9B dossier — 2026-12-11
 
 Local Godot 4.7.2, two final passes of 20 evidence + 10 integration + 16 dossier checks, zero failures (92 total). Isolated project using exact helper scripts and extracted production ProStats.state/record and AnnualAwards._player/track_map. No full checkout, no real match simulation, no runner dispatch. Helper blob 7df52888a3a125e2414c84640ce08b8219305227 and fixture 68c41ee399abed97544219c1fc4c82f0d47ec693. UI wiring static only. Account switching fixture is data-only, not an actual sale/loan lifecycle. Remaining gates documented in STAGE_09.md.
+
+## Stage 9B.2 ranked personal evidence — 2026-12-11
+
+Exact helper and fixture tested locally in the supplied Godot 4.7.2 isolated project, 19 checks twice; repeat also passed 20+10+16 prior isolated checks. 84 total checks, zero failures. New helper blob f8c7deb75f31dbdefd2e743613440df605e79f92, fixture a82311ee638d67d356877c59c6c6fc2e48f06523. Test data covers operator vs owner, purchased inventory independence, equal NPC alias and hero credit, JSON, complete/invalid stamps, inconsistent settlement and invalid map dates. Prior ProStats/Awards methods are extracted fixtures, not a fresh full checkout. DNS prevents direct clone; no actual save/load, full UI compile, runner dispatch or career simulation. See STAGE_09.md.

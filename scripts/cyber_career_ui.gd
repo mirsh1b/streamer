@@ -6,6 +6,7 @@ const Art = preload("res://scripts/visual_assets.gd")
 const Awards = preload("res://scripts/annual_awards.gd")
 const AwardsUI = preload("res://scripts/awards_ui.gd")
 const Pro = preload("res://scripts/pro_career.gd")
+const PersonEvidence = preload("res://scripts/identity_ranked_person_evidence.gd")
 const Agents = preload("res://scripts/career_agents.gd")
 const Market = preload("res://scripts/club_market.gd")
 const Dynamic = preload("res://scripts/dynamic_career.gd")
@@ -115,6 +116,35 @@ static func referral(ui,parent: Control,entry: Dictionary) -> void:
 	credit.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	parent.add_child(credit)
 
+# Private self-report only, on demand. Do not expose operator/owner stamps
+# to public FACEIT, LINK, HLTV or NPC scouting views.
+static func _personal_ranked_report(ui,parent: Control) -> void:
+	var box := VBoxContainer.new()
+	box.name="ScoutPersonEvidence"
+	box.visible=false
+	var toggle: Button=ui._button(loc(ui,"My recorded personal experience","Мой подтверждённый личный опыт"),func():
+		if box.visible:
+			box.hide()
+			return
+		for child in box.get_children():
+			box.remove_child(child)
+			child.queue_free()
+		var data := PersonEvidence.summary(ui.career,"you")
+		var count := int(data["maps"])
+		var head: Label=ui._label(loc(ui,"PERSONAL FACEIT EXPERIENCE · %d MAPS","ЛИЧНЫЙ ОПЫТ FACEIT · %d КАРТ")%count,15,Design.CYAN,true)
+		head.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(head)
+		_value(ui,box,loc(ui,"Owned at match time","Свой аккаунт на момент матча"),str(data["own_maps"]),Design.WHITE)
+		_value(ui,box,loc(ui,"Different recorded owner","Другой зафиксированный владелец"),str(data["other_maps"]),Design.WHITE)
+		_value(ui,box,loc(ui,"Owner not established","Владелец не установлен"),str(data["unknown_owner_maps"]),Design.MUTED)
+		_value(ui,box,loc(ui,"Wins / mean rating","Победы / средний рейтинг"),"%d / %.2f"%[int(data["wins"]),float(data["rating"])] if count>0 else "—",Design.WHITE)
+		var note: Label=ui._label(loc(ui,"Only retained matches with a complete identity stamp and settled Elo evidence. Not lifetime experience; does not yet change the scouting score.","Только сохранённые матчи с полными данными об участниках и подтверждённым изменением ELO. Не весь карьерный опыт; пока не влияет на балл скаутинга."),12,Design.MUTED,false)
+		note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(note)
+		box.show(),false)
+	parent.add_child(toggle)
+	parent.add_child(box)
+
 static func scouting(ui,parent: Control,tier: String,report: Dictionary) -> void:
 	var eligible := bool(report["eligible"])
 	var score := float(report["score"])
@@ -142,6 +172,7 @@ static func scouting(ui,parent: Control,tier: String,report: Dictionary) -> void
 		var hint: Label=ui._label(loc(ui,"More experience or base skill required.","Не хватает опыта или базового навыка."),12,Design.MUTED,false)
 		hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		card.add_child(hint)
+	if tier=="T3": _personal_ranked_report(ui,card)
 	var details := VBoxContainer.new()
 	details.name="ScoutFactors_"+tier
 	details.visible=false
