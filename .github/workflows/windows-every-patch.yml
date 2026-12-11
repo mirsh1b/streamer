@@ -340,6 +340,14 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $dest = Join-Path $env:RUNNER_TEMP 'nr-patch'
           $logs = Join-Path $env:RUNNER_TEMP 'nr-logs'
+          # Persistent runners may retain files from an interrupted previous export.
+          foreach ($dir in @($dest, $logs)) {
+            if (Test-Path -LiteralPath $dir) {
+              $item = Get-Item -LiteralPath $dir -Force
+              if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Unexpected export directory reparse point: $dir" }
+              Remove-Item -LiteralPath $dir -Recurse -Force
+            }
+          }
           New-Item -ItemType Directory -Force $dest, $logs | Out-Null
           $godot = Join-Path $env:USERPROFILE "godot/Godot_v$($env:GODOT_VERSION)-stable_win64_console.exe"
           if (!(Test-Path -LiteralPath $godot -PathType Leaf)) {
@@ -422,6 +430,7 @@ jobs:
           '@ | python -
           if ($LASTEXITCODE -ne 0) { throw 'EXE or build manifest validation failed' }
       - name: Upload exact embedded native payload for Windows parity tests
+        if: (github.event_name == 'workflow_dispatch' && inputs.full_validation) || (github.event_name == 'schedule' && github.event.schedule == '17 3 * * *')
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: native-payload-${{ github.sha }}
