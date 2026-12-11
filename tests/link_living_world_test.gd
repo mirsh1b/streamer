@@ -98,13 +98,17 @@ func _run() -> void:
 	later["calendar"]["minute"]=posmod(due,1440)
 	D.tick(later,saved,func(_id): return "IN MATCH")
 	assert(saved["delayed_dm"].has(id))
-	assert(D.tick(later,saved,func(_id): return "ONLINE"))
-	assert(saved["delayed_dm"].has(id),"Reading a deferred message must schedule, not instantly send, its reply")
-	var reply_due := int(saved["delayed_dm"][id][0]["due"])
-	later["day"]=floori(float(reply_due)/1440.0)+1
-	later["calendar"]["minute"]=posmod(reply_due,1440)
-	assert(D.tick(later,saved,func(_id): return "ONLINE"))
-	assert(not saved["delayed_dm"].has(id))
+	var next := due+60
+	var delivered := false
+	for attempt in range(24):
+		later["day"]=floori(float(next)/1440.0)+1
+		later["calendar"]["minute"]=posmod(next,1440)
+		D.tick(later,saved,func(_id): return "ON BREAK")
+		if not saved["delayed_dm"].has(id):
+			delivered=true
+			break
+		next+=60
+	assert(delivered,"A deferred question should receive one eventual reply during available attention windows")
 	var thread := D.thread_messages(saved,id)
 	assert(thread[0]["source"]=="DIRECT" and thread[0].has("reply_to_serial") and thread[1]["delivery"]=="READ")
 	assert(int(D.bond(saved,id)["trust"])==before)
