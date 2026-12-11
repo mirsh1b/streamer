@@ -154,6 +154,8 @@ static func cancel(c: Dictionary, owner: String, uid: String) -> bool:
 static func _install_primary(p: Dictionary, a: Dictionary) -> void:
 	# Replacing a primary account must never carry an old public identity link.
 	p["link_faceit_public_uid"]=""
+	p.erase("link_faceit_private_uid")
+	p.erase("link_disclosure")
 	var data: Dictionary=a["data"]
 	p["faceit_account_uid"]=a["uid"]
 	p["faceit_name"]=a["name"]
@@ -182,10 +184,13 @@ static func _take(c: Dictionary, owner: String, a: Dictionary, day: int) -> void
 		var source: Dictionary=s["own"][slot]
 		source.erase("link_private_uid")
 		source.erase("link_public_uid")
+		source.erase("link_disclosure")
 	else:
 		var holder := person(c,owner)
-		if holder.get("link_faceit_public_uid","")==a["uid"]:
+		if holder.get("link_faceit_public_uid","")==a["uid"] or holder.get("link_faceit_private_uid","")==a["uid"]:
 			holder["link_faceit_public_uid"]=""
+			holder.erase("link_faceit_private_uid")
+			holder.erase("link_disclosure")
 	var followers=load("res://scripts/faceit_followers.gd")
 	followers.move_account(c,_graph_key(owner,slot),"account-transfer:"+str(a["uid"]))
 	if owner=="you":
@@ -234,6 +239,8 @@ static func _take(c: Dictionary, owner: String, a: Dictionary, day: int) -> void
 	else:
 		p["faceit_no_account"]=true
 		p["link_faceit_public_uid"]=""
+		p.erase("link_faceit_private_uid")
+		p.erase("link_disclosure")
 		p.erase("faceit_account_uid")
 		p.erase("faceit_account_payload")
 		p.erase("faceit_result_totals")
