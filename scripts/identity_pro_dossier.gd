@@ -18,65 +18,93 @@ static func _nonnegative(value: Variant) -> int:
 static func _active(deal: Dictionary,day: int,start_key: String) -> bool:
 	return _int(deal.get(start_key)) and _int(deal.get("end")) and int(deal[start_key])<=day and day<int(deal["end"])
 
-static func membership(c: Dictionary,id: String) -> Dictionary:
-	if not Evidence.person_id(id): return {"status":"UNKNOWN"}
+static func _claim(claims: Dictionary,id: String,team: String,role: String) -> void:
+	if claims.has(id): claims[id]={"status":"CONFLICT"}
+	else: claims[id]={"status":"ACTIVE","team":team,"role":role}
+
+static func memberships(c: Dictionary) -> Dictionary:
 	var day := int(c.get("day",1))
 	var clubs := _dict(_dict(c.get("club_market")).get("clubs"))
-	var claims: Array=[]
+	var retired := _dict(_dict(c.get("npc_generations")).get("retired"))
+	var claims := {}
 	for tag in clubs:
+		if not tag is String or tag.is_empty(): continue
 		for raw in _array(_dict(clubs[tag]).get("roster")):
 			var deal := _dict(raw)
-			if deal.get("id")!=id: continue
-			if not _active(deal,day,"signed_day"): continue
-			claims.append({"team":str(tag),"role":str(deal.get("role",""))})
-	if id=="you":
-		var deal := _dict(_dict(c.get("pro_career")).get("contract"))
-		var tag := str(deal.get("tag",""))
-		if not tag.is_empty() and _active(deal,day,"start"):
-			if not clubs.has(tag) or not claims.is_empty(): return {"status":"CONFLICT"}
-			claims.append({"team":tag,"role":str(deal.get("role",c.get("preferred_role","")))})
-		elif not claims.is_empty(): return {"status":"CONFLICT"}
-	if claims.size()>1: return {"status":"CONFLICT"}
-	if claims.is_empty(): return {"status":"NONE"}
-	var result: Dictionary=claims[0]
-	result["status"]="ACTIVE"
-	return result
+			var id: Variant=deal.get("id")
+			if not Evidence.person_id(id) or not _active(deal,day,"signed_day"): continue
+			_claim(claims,id,tag,str(deal.get("role","")))
+	var deal := _dict(_dict(c.get("pro_career")).get("contract"))
+	var tag := str(deal.get("tag",""))
+	if not tag.is_empty() and _active(deal,day,"start"):
+		if not clubs.has(tag) or claims.has("you"): claims["you"]={"status":"CONFLICT"}
+		else: _claim(claims,"you",tag,str(deal.get("role",c.get("preferred_role",""))))
+	elif claims.has("you"): claims["you"]={"status":"CONFLICT"}
+	for id in retired:
+		if id!="you" and claims.has(id): claims[id]={"status":"CONFLICT"}
+	for raw in _array(c.get("faceit_players")):
+		var person := _dict(raw)
+		var id := str(person.get("id",""))
+		if id!="you" and person.has("retired_day") and claims.has(id): claims[id]={"status":"CONFLICT"}
+	return claims
 
-static func build(c: Dictionary,id: String) -> Dictionary:
-	if not Evidence.person_id(id): return {}
-	var stats := _dict(c.get("pro_stats"))
-	var maps := _array(stats.get("maps"))
+static func membership(c: Dictionary,id: String) -> Dictionary:
+	if not Evidence.person_id(id): return {"status":"UNKNOWN"}
+	return _dict(memberships(c).get(id,{"status":"NONE"}))
+
+# One read-only archive projection for HLTV and the person dossier.
+# Ambiguous serials are excluded in their entirety, never rewritten.
+static func valid_maps(c: Dictionary) -> Array:
+	var maps := _array(_dict(c.get("pro_stats")).get("maps"))
 	var serials := {}
 	for raw in maps:
 		var m := _dict(raw)
 		if _int(m.get("id")) and int(m["id"])>0:
 			var serial := int(m["id"])
 			serials[serial]=int(serials.get(serial,0))+1
-	var out := {"maps":0,"verified_maps":0,"legacy_maps":0,"wins":0,"rating_sum":0.0,"rating":0.0,"tiers":{"T1":0,"T2":0,"T3":0},"discarded":_nonnegative(stats.get("discarded")),"membership":membership(c,id),"honors":{}}
+	var out: Array=[]
 	var today := int(c.get("day",1))
 	for raw in maps:
 		var m := _dict(raw)
 		if not _int(m.get("id")) or int(serials.get(int(m["id"]),0))!=1: continue
 		if not _int(m.get("day")) or int(m["day"])<1 or int(m["day"])>today: continue
-		if not _int(m.get("score_a")) or not _int(m.get("score_b")): continue
+		if not _int(m.get("score_a")) or not _int(m.get("score_b")) or not _int(m.get("rounds")): continue
 		var a := int(m["score_a"])
 		var b := int(m["score_b"])
-		if a<0 or b<0 or a==b: continue
+		if a<0 or b<0 or a==b or int(m["rounds"])!=a+b: continue
+		var metadata_ok := true
+		for key in ["a","b","tier","event","map"]:
+			if not m.get(key) is String: metadata_ok=false
+		if not metadata_ok or m["a"].is_empty() or m["b"].is_empty() or m["a"]==m["b"]: continue
+		var rows := _array(m.get("rows"))
+		if rows.size()!=10: continue
 		var board: Array=[]
-		var personal: Array=[]
-		for p in _array(m.get("rows")):
-			if not p is Array or p.size()<11: break
+		for p in rows:
+			if not p is Array or p.size()<11 or not p[1] is String or not p[10] is String: break
+			var numbers_ok := true
+			for i in range(3,9):
+				if not _int(p[i]) or float(p[i])<0.0: numbers_ok=false
+			if not numbers_ok: break
 			board.append({"id":p[0],"team":p[2],"rating":p[9]})
-			if p[0]==id: personal=p
-		if personal.is_empty() or board.size()!=_array(m.get("rows")).size() or not Evidence.board_valid(board): continue
-		out["maps"]+=1
-		var verified: bool=_int(m.get("person_evidence_version")) and int(m["person_evidence_version"])==1
-		out["verified_maps"]+=int(verified)
-		out["legacy_maps"]+=int(not verified)
-		out["wins"]+=int((int(personal[2])==0)==(a>b))
-		out["rating_sum"]+=float(personal[9])
-		var tier := str(m.get("tier",""))
-		if out["tiers"].has(tier): out["tiers"][tier]+=1
+		if Evidence.board_valid(board): out.append(m)
+	return out
+
+static func build(c: Dictionary,id: String) -> Dictionary:
+	if not Evidence.person_id(id): return {}
+	var stats := _dict(c.get("pro_stats"))
+	var out := {"maps":0,"verified_maps":0,"legacy_maps":0,"wins":0,"rating_sum":0.0,"rating":0.0,"tiers":{"T1":0,"T2":0,"T3":0},"discarded":_nonnegative(stats.get("discarded")),"membership":membership(c,id),"honors":{}}
+	for m in valid_maps(c):
+		for personal in m["rows"]:
+			if personal[0]!=id: continue
+			out["maps"]+=1
+			var verified: bool=_int(m.get("person_evidence_version")) and int(m["person_evidence_version"])==1
+			out["verified_maps"]+=int(verified)
+			out["legacy_maps"]+=int(not verified)
+			out["wins"]+=int((int(personal[2])==0)==(int(m["score_a"])>int(m["score_b"])))
+			out["rating_sum"]+=float(personal[9])
+			var tier := str(m.get("tier",""))
+			if out["tiers"].has(tier): out["tiers"][tier]+=1
+			break
 	if int(out["maps"])>0: out["rating"]=float(out["rating_sum"])/float(out["maps"])
 	var honors := _dict(_dict(_dict(c.get("annual_awards")).get("honors")).get(id))
 	for key in ["titles","mvps","top20","number_one"]:

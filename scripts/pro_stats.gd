@@ -1,5 +1,6 @@
 extends RefCounted
 const IdentityEvidence = preload("res://scripts/identity_pro_evidence.gd")
+const Dossier = preload("res://scripts/identity_pro_dossier.gd")
 
 # One compact record per official map; no FACEIT, trials or training.
 # Layout: ID, nickname, side, kills, deaths, assists, damage, HS, KAST rounds, rating, role.
@@ -61,9 +62,7 @@ static func record(c: Dictionary,result: Dictionary,day: int,tag_a: String,tag_b
 static func filtered(c: Dictionary,days: int = 0,tier: String = "",map_name: String = "",event_name: String = "",team: String = "") -> Array:
 	var result: Array = []
 	var cutoff := int(c.get("day",1))-days+1
-	for m in state(c)["maps"]:
-		if not m is Dictionary or not m.get("rows") is Array:
-			continue
+	for m in Dossier.valid_maps(c):
 		if days > 0 and int(m.get("day",0)) < cutoff:
 			continue
 		if not tier.is_empty() and m.get("tier","") != tier:
@@ -199,22 +198,16 @@ static func player_summary(played: Array) -> Dictionary:
 	return result[0] if not result.is_empty() else {}
 
 static func roster(c: Dictionary) -> Array:
-	var index := {}
+	var index := {"you":str(c.get("player_name","you"))}
 	for p in c.get("faceit_players",[]):
-		if p is Dictionary: index[str(p.get("id",""))] = p
-	var result: Array = []
-	var market: Dictionary = c.get("club_market",{}) if c.get("club_market",{}) is Dictionary else {}
-	var clubs: Dictionary = market.get("clubs",{}) if market.get("clubs",{}) is Dictionary else {}
-	for tag in clubs:
-		if not clubs[tag] is Dictionary: continue
-		var club: Dictionary = clubs[tag]
-		for deal in club.get("roster",[]):
-			if not deal is Dictionary: continue
-			var id := str(deal.get("id",""))
-			if not index.has(id): continue
-			var p: Dictionary = index[id]
-			result.append({"id":id,"name":str(p.get("name",id)),"team":str(tag),"role":str(deal.get("role",""))})
-	var contract: Dictionary = c.get("pro_career",{}).get("contract",{})
-	if not str(contract.get("tag","")).is_empty():
-		result.append({"id":"you","name":str(c.get("player_name","you")),"team":str(contract["tag"]),"role":str(c.get("preferred_role",""))})
+		if not p is Dictionary or not IdentityEvidence.person_id(p.get("id")) or p.has("retired_day"): continue
+		var id: String=p["id"]
+		if id=="you": continue
+		index[id]=str(p.get("name",id)) if not index.has(id) else ""
+	var result: Array=[]
+	var memberships := Dossier.memberships(c)
+	for id in memberships:
+		var claim: Dictionary=memberships[id]
+		if claim.get("status")!="ACTIVE" or str(index.get(id,"")).is_empty(): continue
+		result.append({"id":id,"name":index[id],"team":claim["team"],"role":claim["role"]})
 	return result
