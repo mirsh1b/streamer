@@ -2,6 +2,7 @@ extends RefCounted
 const Encounters=preload("res://scripts/identity_encounters.gd")
 const BoostEvidence=preload("res://scripts/identity_boost_evidence.gd")
 const Memory=preload("res://scripts/identity_encounter_memory.gd")
+const DisclosureHistory=preload("res://scripts/identity_disclosure_history.gd")
 const INK:=Color("#ededed")
 const MUTED:=Color("#adadad")
 const ACCENT:=Color("#ff8c56")
@@ -46,6 +47,8 @@ static func build(ui,parent: Control,profile: Dictionary,id: String) -> void:
 	var raw_history: Variant=ui.career.get("faceit_history",[])
 	var day: int=int(ui.career.get("day",1))
 	_account_changes(ui,card,target,day,ru,BoostEvidence.history(ui.career))
+	var known:=DisclosureHistory.comparison(ui.career,"you",target)
+	_show_disclosures(ui,card,known,ru)
 	var history:=Memory.history(ui.career,"you",raw_history if raw_history is Array else [],day)
 	var views:=Encounters.recent(ui.career,"you",history,day)
 	var candidates: Dictionary={}
@@ -64,7 +67,7 @@ static func build(ui,parent: Control,profile: Dictionary,id: String) -> void:
 	_text(ui,card,("Личных матчей в памяти: %d" if ru else "Personal matches remembered: %d")%views.size(),11,MUTED)
 	if target_count>0:
 		_text(ui,card,("Встречались: %d · Последняя встреча: день %d" if ru else "Encounters: %d · Last seen: day %d")%[target_count,last_day],13,INK,true)
-	if target_count==0 or candidates.is_empty():
+	if (target_count==0 and known["first_days"].is_empty()) or candidates.is_empty():
 		_text(ui,card,"Недостаточно сохранённых личных встреч для сравнения." if ru else "Not enough recorded personal encounters to compare.",14,ACCENT,true)
 		return
 	var options: Array=candidates.values()
@@ -93,6 +96,8 @@ static func build(ui,parent: Control,profile: Dictionary,id: String) -> void:
 		var states: Dictionary={"UNKNOWN":["Недостаточно сведений","Not enough evidence"],"POSSIBLE":["Слабое совпадение","Weak similarity"],"MIXED":["Противоречивые сведения","Mixed evidence"],"COUNTER_EVIDENCE":["Одновременная игра","Simultaneous play"]}
 		var state: Array=states.get(evidence["state"],states["UNKNOWN"])
 		_text(ui,result,str(state[0 if ru else 1]),17,INK,true)
+		var pair_history:=DisclosureHistory.comparison(ui.career,"you",target,str(candidate["uid"]))
+		_show_disclosures(ui,result,pair_history,ru,true)
 		var metrics:=HFlowContainer.new()
 		metrics.add_theme_constant_override("h_separation",6)
 		metrics.add_theme_constant_override("v_separation",6)
@@ -106,10 +111,28 @@ static func build(ui,parent: Control,profile: Dictionary,id: String) -> void:
 	)
 
 
+# Historical disclosure is deliberately separate from suspicion metrics.
+# No person name, owner lookup, current verification or navigation is added.
+static func _show_disclosures(ui,parent: Control,known: Dictionary,ru: bool,pair: bool=false) -> void:
+	var days: Array=known["first_days"]
+	var shared: Array=known["shared"]
+	if (pair and shared.is_empty()) or (not pair and days.is_empty()): return
+	var pane:=VBoxContainer.new()
+	pane.name="HistoricalDisclosure"
+	pane.add_theme_constant_override("separation",4)
+	parent.add_child(pane)
+	_text(ui,pane,"ПРОЧИТАННОЕ РАСКРЫТИЕ LINK" if ru else "ACKNOWLEDGED LINK DISCLOSURE",11,COUNTER,true)
+	if pair:
+		_text(ui,pane,"Один человек ранее лично раскрыл тебе оба аккаунта." if ru else "A person previously shared both accounts directly with you.",14,INK,true)
+		for row in shared:
+			_text(ui,pane,("Первый аккаунт: день %d · Второй: день %d" if ru else "First account: day %d · Second: day %d")%[row["first_day"],row["second_day"]],12,MUTED)
+	else:
+		_text(ui,pane,("Лично прочитанные раскрытия: %d · Первое: день %d" if ru else "Acknowledged disclosures: %d · First: day %d")%[days.size(),days[0]],13,INK,true)
+	_text(ui,pane,"Это исторические сведения, не доказательство текущего владельца. Они не открывают доступ к закрытому профилю." if ru else "Historical knowledge, not proof of the current owner. It does not unlock a private profile.",11,MUTED)
+
 static func _account_changes(ui,parent: Control,uid: String,day: int,ru: bool,history_rows: Array) -> void:
 	var dossier:=BoostEvidence.dossier(ui.career,"you",uid,history_rows,day)
 	var report: Dictionary=dossier["summary"]
-	if report["state"]=="UNKNOWN" and int(report["support"])+int(report["counter"])+int(report["rumors"])+int(report.get("ambiguous",0))==0: return
 	var pane:=VBoxContainer.new()
 	pane.name="AccountChangeEvidence"
 	pane.add_theme_constant_override("separation",5)
@@ -155,7 +178,7 @@ static func _account_changes(ui,parent: Control,uid: String,day: int,ru: bool,hi
 		rows.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		rows.add_theme_constant_override("separation",5)
 		scroll.add_child(rows)
-		var channel_names: Dictionary={"STYLE":["Стиль игры","Play style"],"PERFORMANCE":["Результативность","Performance"],"COMMUNICATION":["Ответ на критику","Response to criticism"],"RUMOR":["Личный разговор","Private conversation"]}
+		var channel_names: Dictionary={"STYLE":["Стиль игры","Play style"],"PERFORMANCE":["Результативность","Performance"],"COMMUNICATION":["Манера общения","Communication style"],"RUMOR":["Личный разговор","Private conversation"]}
 		var kind_names: Dictionary={"SUPPORT":["Отклонение","Change observed"],"COUNTER":["Привычное поведение","Usual behavior"],"HEARSAY":["Непроверенный слух","Unverified hearsay"],"DISPUTED":["Противоречивые записи","Conflicting records"]}
 		for row in timeline:
 			var kind:=str(row["kind"])
