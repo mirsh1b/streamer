@@ -5950,6 +5950,21 @@ func _return_from_character_platform(site: String,id: String) -> bool:
 	if is_instance_valid(page_scroll): page_scroll.set_deferred("scroll_vertical",int(saved.get("scroll",0)))
 	return active_page=="PROFILE"
 
+func _faceit_open_platform_profile(id: String) -> void:
+	if career.is_empty() or FaceitWorld.profile(career,id).is_empty(): return
+	if match_busy or activity_busy or planner_running or dm_waiting or room_open or role_selecting:
+		_preview_profile(id)
+		return
+	if not FaceitAccounts.signed_in(career):
+		_faceit_enter_site()
+		return
+	_remember_character_platform("FACEIT",id)
+	faceit_workspace=true
+	faceit_login_required=false
+	set_meta("platform_transition","FACEIT")
+	_open_profile(id,"FACEIT")
+	if is_instance_valid(page_scroll): page_scroll.set_deferred("scroll_vertical",0)
+
 func _aim_open_platform_profile(id: String) -> void:
 	if career.is_empty() or id.is_empty() or id.begins_with("npc_alt_"): return
 	var p := FaceitWorld.profile(career,id)
