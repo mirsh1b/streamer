@@ -86,6 +86,11 @@ func _run() -> void:
 		# not merely a FACEIT friendship or a LINK address-book entry.
 		assert(Inbox.send(c,id,"Хорошая катка, давай держать связь."), "Player LINK message must be recorded")
 		assert(Inbox.send(c,"you","Да, я на связи.",id), "NPC LINK reply must be recorded")
+		# Reciprocal contact is based on authenticated read receipts, not merely
+		# two outgoing messages. Have both sides read the mirrored incoming DM.
+		Inbox.mark_read(c,id)
+		Inbox.mark_read(c,"you",id)
+		assert(Inbox.reciprocal(c,"you",id), "Both LINK messages must have valid reciprocal read receipts")
 		var inbox_state: Dictionary = Inbox.state(c)
 		var inbox_bonds: Dictionary = inbox_state.get("bonds",{})
 		var inbox_bond: Dictionary = inbox_bonds.get(id,{})
