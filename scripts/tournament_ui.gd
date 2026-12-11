@@ -75,7 +75,7 @@ static func build(ui) -> void:
 		var card := Design.accent_card(ui,events_col,"%s  #%d" % [str(e["name"]).to_upper(),e["edition"]],ui._t("%s  /  DAY %d–%d  /  $%d PRIZE") % [e["tier"],e["start"],int(e["start"])+3,e["prize"]],_tier_color(str(e["tier"])))
 		card.add_child(ui._badge("ЗАВЕРШЁН" if bool(e["finished"]) else "ИДЁТ ТУРНИР",Design.ALT,Design.GREEN if bool(e["finished"]) else Design.CYAN))
 		var event_details: Button=ui._button("ОТКРЫТЬ ТУРНИР И РЕЗУЛЬТАТЫ  ↗",_results.bind(ui,e.duplicate(true)),false)
-		event_details.name="TournamentEventDetails_"+str(e.get("edition",0))
+		event_details.name="TournamentEventDetails_"+str(e.get("tier",""))+"_"+str(e.get("edition",0))
 		event_details.disabled=ui.match_busy or ui.activity_busy or ui.planner_running or ui.role_selecting or ui.room_open or ui.dm_waiting
 		event_details.tooltip_text="Открыть сохранённую сетку, матчи и составы"
 		var event_brand:=str(e.get("champion",""))
@@ -107,7 +107,7 @@ static func build(ui) -> void:
 				details.append("%s %d:%d"%[map.get("map","—"),int(map.get("a",0)),int(map.get("b",0))])
 			var match_text: String="%s  ·  %s %d:%d %s  |  %s%s  ↗"%["ФИНАЛ BO3" if bool(m.get("final",false)) else "ГРУППА BO1",m.get("a","—"),int(m.get("a_maps",0)),int(m.get("b_maps",0)),m.get("b","—"),", ".join(details)," · ТЫ ИГРАЛ" if not str(m.get("player_tag","")).is_empty() else ""]
 			var match_link: Button=ui._button(match_text,_results.bind(ui,e.duplicate(true)),false)
-			match_link.name="TournamentMatch_%d_%d"%[int(e.get("edition",0)),match_index]
+			match_link.name="TournamentMatch_%s_%d_%d"%[str(e.get("tier","")),int(e.get("edition",0)),match_index]
 			match_link.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			match_link.disabled=ui.match_busy or ui.activity_busy or ui.planner_running or ui.role_selecting or ui.room_open or ui.dm_waiting
 			match_link.custom_minimum_size.y=46
@@ -155,7 +155,7 @@ static func build(ui) -> void:
 		var champion := str(e.get("champion",""))
 		if not champion.is_empty(): archive_head.add_child(Art.view(Art.logo(champion),Vector2(38,38)))
 		var archive_title: Button=ui._button("%s #%d  ↗"%[e.get("name",""),e.get("edition",0)],_results.bind(ui,e.duplicate(true)),false)
-		archive_title.name="TournamentArchiveTitle_"+str(e.get("edition",0))
+		archive_title.name="TournamentArchiveTitle_"+str(e.get("tier",""))+"_"+str(e.get("edition",0))
 		archive_title.disabled=ui.match_busy or ui.activity_busy or ui.planner_running or ui.role_selecting or ui.room_open or ui.dm_waiting
 		archive_title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		archive_title.alignment=HORIZONTAL_ALIGNMENT_LEFT
