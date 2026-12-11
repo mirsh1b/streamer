@@ -84,7 +84,7 @@ static func history(person: Dictionary,id: String,today: int) -> Array:
 	var raw: Variant=_dict(person.get(Identity.FIELD,{})).get(ARCHIVE,[])
 	if not raw is Array: return result
 	var seen := {}
-	for row in raw
+	for row in raw:
 		if not row is Dictionary or not row.get("peer") is String: continue
 		var peer: String=row["peer"]
 		if peer==id or peer=="you" or Identity.uid_for(peer).is_empty() or row.get("peer_uid")!=Identity.uid_for(peer) or not Identity.valid_name(row.get("name")): continue

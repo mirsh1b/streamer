@@ -46,7 +46,7 @@ static func history(person: Dictionary,today: int) -> Array:
 	var result: Array=[]
 	var raw: Variant=person.get("career_life",{}).get(HISTORY,[])
 	if not raw is Array: return result
-	for row in raw
+	for row in raw:
 		if not row is Dictionary or row.get("kind") not in ["FRIENDSHIP","RECONCILED","DRIFTED","SEPARATED","STRAINED","COOLED"]: continue
 		var day := _integer(row.get("day"))
 		var peer: Variant=row.get("peer")
