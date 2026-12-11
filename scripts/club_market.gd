@@ -753,11 +753,11 @@ static func _remember_team_friends(c: Dictionary,social: Dictionary,own_id: Stri
 		var friend_id := str(raw)
 		if friend_id.is_empty() or friend_id == own_id or not _team_friend_allowed(c,own_id,friend_id,social,index):
 			continue
+		Dialogue.sync_team_status(c,social,friend_id,true,club_tag)
 		if not team_friends.has(friend_id):
 			team_friends.append(friend_id)
 		if not friends.has(friend_id):
 			friends.append(friend_id)
-		Dialogue.sync_team_status(c,social,friend_id,true,club_tag)
 		var request: Variant = requests.get(friend_id,{})
 		if request is Dictionary and str(request.get("status","")) in ["PENDING","INCOMING"]:
 			request["status"] = "ACCEPTED"
