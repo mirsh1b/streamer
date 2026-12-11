@@ -65,6 +65,18 @@ static func _pair(ru: String,_legacy_en: String="") -> Dictionary:
 static func _pick(options: Array, seed: int) -> String:
 	return str(options[posmod(seed,options.size())])
 
+static func _media_line(id: String,topic_key: String,seed: int) -> Dictionary:
+	var profile := Streamers.lookup_profile(id)
+	var voices: Variant=profile.get("media_dialogue",{})
+	if not voices is Dictionary: return {}
+	var row: Variant=voices.get(topic_key,{})
+	if not row is Dictionary: return {}
+	var ru: Variant=row.get("ru",[])
+	var en: Variant=row.get("en",[])
+	if not ru is Array or ru.is_empty(): return {}
+	if not en is Array or en.is_empty(): en=ru
+	return {"ru":_pick(ru,seed),"en":_pick(en,seed)}
+
 # Never generate a positive invitation unless the actual party mutation
 # has succeeded. These fictional lines describe a recorded game outcome.
 static func friend_reply_text(id: String,result: String,serial: int) -> Dictionary:
@@ -85,6 +97,13 @@ static func party_reply_text(id: String,result: String,status: String,detail: St
 	if original_name(id)=="evilarthas":
 		if result=="PARTY INVITATION ACCEPTED": return Special.voice("ACCEPT",seed)
 		if result=="PARTY INVITATION DECLINED": return Special.voice("DECLINE",seed)
+	var media_topic := ""
+	if result=="PARTY INVITATION ACCEPTED": media_topic="PARTY_ACCEPT"
+	elif result=="PARTY INVITATION DECLINED": media_topic="PARTY_DECLINE"
+	elif result in Situations.CONTEXTS: media_topic="BUSY"
+	if not media_topic.is_empty():
+		var authored := _media_line(id,media_topic,seed)
+		if not authored.is_empty(): return authored
 	var voice: Array = Situations.TONES.get(tone,Situations.TONES["CALM"])
 	if result=="PARTY INVITATION ACCEPTED":
 		var ru := ["го, залетел в пати","ок, я в лобби, собирай остальных","давай одну, уже в пати","я зашёл, решаем по ролям","го, готов, я в твоём лобби"]
@@ -141,6 +160,11 @@ static func reply(id: String, raw: String, status: String, detail: String, bond:
 		var context: Array = Situations.CONTEXTS.get(status,Situations.CONTEXTS["OFFLINE"])
 		var reason := str(context[0])+(" ("+detail+")" if not detail.is_empty() else "")
 		return _pair(_pick(["да бля, занят щас, "+reason,"ёпта, не до каток, "+reason,"да отстань пока, "+reason],seed))
+	var media_topic := key
+	if key=="PLAY" and status not in ["ONLINE","PARTY","QUEUED FOR FACEIT"]:
+		media_topic="BUSY"
+	var authored := _media_line(id,media_topic,seed)
+	if not authored.is_empty(): return authored
 	if key=="HELLO" and status=="ONLINE" and warmth>=30.0:
 		if name=="m0nesy": return _pair("привет бро) всё норм, ты как?")
 		if name=="donk": return _pair("ку, норм, ты как?")
