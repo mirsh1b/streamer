@@ -160,6 +160,13 @@ const CLOCK_SPEEDS := [1.0, 2.0, 4.0, 8.0]
 const MORNING_SPEEDS := MorningSkipSpeed.SPEEDS
 const MORNING_STEP_INTERVAL := MorningSkipSpeed.STEP_INTERVAL
 var morning_speed := 1.0
+# Presentation only: never write interpolated minutes into the career.
+var morning_start_stamp := -1
+var morning_target_stamp := -1
+var morning_committed_stamp := -1
+var morning_display_stamp := -1.0
+var morning_last_drawn := -1
+var morning_last_drawn_progress := -1
 const ROOM_CLOCK_SPEEDS := [0.5, 1.0, 2.0, 4.0, 8.0]
 const CLOCK_MINUTES_PER_SECOND := 5.0
 var clock_running := false
@@ -3901,11 +3908,9 @@ func _refresh_sleep_progress_ui() -> void:
 	if career.is_empty():
 		return
 	var s := Calendar.state(career)
-	# Update the global clock/progress without scanning or rebuilding controls.
-	var minute := int(s["minute"])
-	_refresh_global_time_status(minute,false,minute>=Calendar.NIGHT or minute<Calendar.MORNING)
-	if is_instance_valid(calendar_status_label):
-		calendar_status_label.text = Calendar.display_stamp(career,ui_language) + "  ·  " + _t("ENERGY") + " %d / 100" % int(s["energy"])
+	# Clock labels are driven by the lightweight display path every frame.
+	# The other widgets only need a refresh after a settled outer slice.
+	_draw_morning_clock(true)
 	if is_instance_valid(calendar_progress_label):
 		calendar_progress_label.text = _t(activity_name) + "  ·  %d%%" % activity_progress if activity_busy else (_faceit_busy_status() if match_busy else (_t("TIME RUNNING") if clock_running else _t("TIME PAUSED")))
 	if is_instance_valid(calendar_energy_bar):
@@ -3954,7 +3959,7 @@ func _prune_guest_party() -> void:
 	PartySessions.finish_wait(self)
 
 
-func _advance_clock(minutes: int, occupied: bool = false, extra_excluded: Array = [], smooth: bool = false, refresh_clock: bool = true) -> void:
+func _advance_clock(minutes: int, occupied: bool = false, extra_excluded: Array = [], smooth: bool = false, refresh_clock: bool = true, settled_progress: Callable = Callable()) -> void:
 	var excluded: Array = aim_busy_ids.duplicate()
 	excluded.append_array(extra_excluded)
 	if match_busy:
@@ -3964,9 +3969,9 @@ func _advance_clock(minutes: int, occupied: bool = false, extra_excluded: Array 
 	excluded.append_array(party_ids)
 	var live_progress := Callable(self,"_advance_live_segment").bind(get_tree() if smooth else null)
 	if smooth:
-		await Calendar.advance(career,minutes,occupied,excluded,get_tree(),live_progress)
+		await Calendar.advance(career,minutes,occupied,excluded,get_tree(),live_progress,{},settled_progress)
 	else:
-		Calendar.advance(career,minutes,occupied,excluded,null,live_progress)
+		Calendar.advance(career,minutes,occupied,excluded,null,live_progress,{},settled_progress)
 	Aim.expire(career)
 	# _refresh_clock below already refreshes the population snapshot.
 	_refresh_queue_count(not refresh_clock)
@@ -4105,7 +4110,13 @@ func _faceit_busy_status() -> String:
 		return "ПОДТВЕРЖДЕНИЕ МАТЧА" if ui_language=="ru" else "MATCH ACCEPTANCE"
 	return "ПОИСК МАТЧА" if ui_language=="ru" else "MATCH SEARCH"
 
-func _refresh_global_time_status(minute: int, room_clock: bool, night: bool) -> void:
+func _refresh_global_time_status(minute: int, room_clock: bool, night: bool, display_day: int = -1) -> void:
+	# A speed change or save notification must not jump the visual clock ahead.
+	if display_day<1 and activity_busy and activity_name=="END DAY / SLEEP" and morning_start_stamp>=0:
+		var shown := clampi(floori(morning_display_stamp),morning_start_stamp,morning_committed_stamp)
+		display_day=floori(float(shown)/1440.0)+1
+		minute=posmod(shown,1440)
+		night=minute>=Calendar.NIGHT or minute<Calendar.MORNING
 	if is_instance_valid(global_clock_status):
 		var status := _faceit_busy_status() if match_busy else (_t(activity_name) if activity_busy else _t("TIME RUNNING" if clock_running else "TIME PAUSED"))
 		if night and not match_busy and not activity_busy:
@@ -4129,7 +4140,9 @@ func _refresh_global_time_status(minute: int, room_clock: bool, night: bool) -> 
 		if not global_clock_status.has_theme_color_override("font_color") or global_clock_status.get_theme_color("font_color")!=status_color:
 			global_clock_status.add_theme_color_override("font_color",status_color)
 		global_clock_status.tooltip_text = ("Не удалось сохранить карьеру. Игра повторит запись; не закрывай окно." if ui_language=="ru" else "Save failed. The game will retry; keep the window open.") if failed else ""
-		global_clock_status.text = "%s  %s  ·  %s" % [Calendar.display_date(int(career["day"]),ui_language), Calendar.clock_text(minute), status]
+		var day := int(career["day"]) if display_day<1 else display_day
+		var caption := "%s  %s  ·  %s" % [Calendar.display_date(day,ui_language), Calendar.clock_text(minute), status]
+		if global_clock_status.text!=caption: global_clock_status.text=caption
 
 
 func _refresh_time_controls() -> void:
@@ -4283,6 +4296,8 @@ func _process(delta: float) -> void:
 		return
 	if closing_career:
 		return
+	if activity_busy and activity_name=="END DAY / SLEEP":
+		_animate_morning_clock(delta)
 	if not match_busy and not activity_busy and not planner_running:
 		if close_requested:
 			# Re-enter the shared OS-close path only once the active work settled.
@@ -4477,6 +4492,34 @@ func _morning_wait_seconds(speed: float, elapsed_usec: int) -> float:
 	return MorningSkipSpeed.wait_seconds(speed,match_pacing_scale,elapsed_usec)
 
 
+func _morning_segment_committed(stamp: int) -> void:
+	# Called only after all events for a calendar segment have settled.
+	if morning_start_stamp<0: return
+	morning_committed_stamp=maxi(morning_committed_stamp,stamp)
+	activity_progress=clampi(roundi(100.0*float(morning_committed_stamp-morning_start_stamp)/float(maxi(1,morning_target_stamp-morning_start_stamp))),0,100)
+
+
+func _animate_morning_clock(delta: float) -> void:
+	if morning_start_stamp<0: return
+	morning_display_stamp=MorningSkipSpeed.display_step(morning_display_stamp,morning_committed_stamp,delta,morning_speed)
+	_draw_morning_clock()
+
+
+func _draw_morning_clock(force: bool = false) -> void:
+	if morning_start_stamp<0: return
+	var shown := clampi(floori(morning_display_stamp),morning_start_stamp,morning_committed_stamp)
+	if not force and shown==morning_last_drawn and activity_progress==morning_last_drawn_progress: return
+	morning_last_drawn=shown
+	morning_last_drawn_progress=activity_progress
+	var day := floori(float(shown)/1440.0)+1
+	var minute := posmod(shown,1440)
+	_refresh_global_time_status(minute,false,minute>=Calendar.NIGHT or minute<Calendar.MORNING,day)
+	if is_instance_valid(calendar_status_label):
+		calendar_status_label.text=Calendar.display_date(day,ui_language)+"  "+Calendar.clock_text(minute)+"  ·  "+_t("ENERGY")+" %d / 100"%int(career.get("calendar",{}).get("energy",100))
+	if is_instance_valid(calendar_progress_label):
+		calendar_progress_label.text=_t(activity_name)+"  ·  %d%%"%activity_progress
+
+
 func _calendar_sleep() -> void:
 	if not startup_complete or match_busy or activity_busy or planner_running:
 		return
@@ -4487,6 +4530,12 @@ func _calendar_sleep() -> void:
 	activity_busy = true
 	activity_name = "END DAY / SLEEP"
 	activity_progress = 0
+	morning_start_stamp=(int(career["day"])-1)*1440+int(Calendar.state(career)["minute"])
+	morning_target_stamp=morning_start_stamp+minutes
+	morning_committed_stamp=morning_start_stamp
+	morning_display_stamp=float(morning_start_stamp)
+	morning_last_drawn=-1
+	morning_last_drawn_progress=-1
 	_show_page(active_page if faceit_workspace else "CALENDAR")
 	_refresh_time_controls()
 	await get_tree().process_frame
@@ -4495,6 +4544,7 @@ func _calendar_sleep() -> void:
 	var slept_minutes := 0
 	while remaining > 0:
 		var step_started := Time.get_ticks_usec()
+		var frame_started := Engine.get_process_frames()
 		var minute := int(Calendar.state(career)["minute"])
 		var sleeping := minute >= Calendar.NIGHT or minute < Calendar.MORNING
 		if sleeping and sleep_start.is_empty():
@@ -4505,13 +4555,13 @@ func _calendar_sleep() -> void:
 		var before := int(career["day"]) * 1440 + minute
 		# Keep every NPC, match, training and event tick; only avoid rebuilding
 		# unrelated UI panels while the player is waiting for the next morning.
-		await _advance_clock(step,sleeping,[],true,false)
+		await _advance_clock(step,sleeping,[],true,false,Callable(self,"_morning_segment_committed"))
 		var after := int(career["day"]) * 1440 + int(Calendar.state(career)["minute"])
 		var elapsed := maxi(1, after - before)
 		if sleeping:
 			slept_minutes += elapsed
 		remaining -= elapsed
-		activity_progress = clampi(roundi(100.0 * float(minutes - remaining) / maxf(1.0, minutes)), 0, 100)
+		_morning_segment_committed(after-1440)
 		_refresh_sleep_progress_ui()
 		if remaining > 0:
 			# Simulation work counts toward pacing instead of paying a fixed
@@ -4519,8 +4569,13 @@ func _calendar_sleep() -> void:
 			var wait_seconds := _morning_wait_seconds(morning_speed,Time.get_ticks_usec()-step_started)
 			if wait_seconds > 0.0:
 				await get_tree().create_timer(wait_seconds).timeout
-			else:
+			elif Engine.get_process_frames()==frame_started:
+				# Fast slices still yield once; expensive slices already yielded.
 				await get_tree().process_frame
+	# Snap only the presentation to the final, actually committed timestamp.
+	morning_display_stamp=float(morning_committed_stamp)
+	_draw_morning_clock(true)
+	morning_start_stamp=-1
 	Calendar.complete_sleep(career, slept_minutes)
 	if slept_minutes >= Calendar.MIN_SLEEP_MINUTES:
 		DynamicCareer.activity(career, "SLEEP")

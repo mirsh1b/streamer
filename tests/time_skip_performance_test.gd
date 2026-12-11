@@ -34,6 +34,13 @@ func _test_morning_speed() -> void:
 	var x3 := MorningSkipSpeed.wait_seconds(3.0,1.0,0)
 	assert(x1>0.0 and is_equal_approx(x2,x1/2.0) and is_equal_approx(x3,x1/3.0),"×1/×2/×3 must change only the pacing delay")
 	assert(is_equal_approx(MorningSkipSpeed.wait_seconds(3.0,1.0,100000),0.0),"Completed simulation work must not receive an extra wait")
+	# Presentation advances only toward settled minutes, across midnight too.
+	var a := MorningSkipSpeed.display_step(1438.0,1453,1.0/60.0,1.0)
+	var b := MorningSkipSpeed.display_step(1438.0,1453,1.0/60.0,3.0)
+	assert(a>1438.0 and b>a and b<=1453.0)
+	assert(MorningSkipSpeed.display_step(1438.0,1453,0.0,1.0)==1438.0)
+	assert(MorningSkipSpeed.display_step(1438.0,1453,2.0,3.0)==1453.0)
+	assert(MorningSkipSpeed.display_step(1453.0,1453,1.0,1.0)==1453.0)
 
 
 func _test_ranked_queue_gate() -> void:

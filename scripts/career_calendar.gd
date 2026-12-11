@@ -227,7 +227,7 @@ static func record(c: Dictionary, activity: String, start: String, detail: Strin
 
 # Only midnight advances salary, season and the independent NPC ladder.
 # Scheduled club matches simulate at 18:00; a busy or tired player is replaced.
-static func advance(c: Dictionary, minutes: int, occupied: bool = false, excluded: Array = [], tree: SceneTree = null, live_progress: Callable = Callable(), profile: Dictionary = {}) -> void:
+static func advance(c: Dictionary, minutes: int, occupied: bool = false, excluded: Array = [], tree: SceneTree = null, live_progress: Callable = Callable(), profile: Dictionary = {}, settled_progress: Callable = Callable()) -> void:
 	var s := state(c)
 	var npc_only:=bool(c.get("_world_generation_active",false))
 	Aim.Monthly.sync(c)
@@ -347,6 +347,8 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			if profile.has("midnight_us"):
 				profile["midnight_us"] = int(profile["midnight_us"])+Time.get_ticks_usec()-midnight_started
 		Aim.sync_cups(c)
+		if settled_progress.is_valid():
+			settled_progress.call((int(c["day"])-1)*1440+int(s["minute"]))
 		if tree != null and Time.get_ticks_usec()-frame_started >= 8000 and remaining>0:
 			await tree.process_frame
 			frame_started = Time.get_ticks_usec()
