@@ -17,6 +17,9 @@ var _updating := false
 var _pages: Array = []
 var _rows: Array[Control] = []
 var _layout_width := -1.0
+var _layout_budget := -1.0
+var _fit_scroll: ScrollContainer
+var _fit_bottom := 24.0
 var _heights: Array[float] = []
 var _language := "en"
 
@@ -82,6 +85,28 @@ func setup(height: float, start_latest: bool = false) -> VBoxContainer:
 	_schedule()
 	return body
 
+# Opt-in for a list that is the last content on a dedicated page.
+# Measure the real viewport after headers/tabs have been laid out.
+# The list's own height is deliberately not part of the budget.
+func fit_to_viewport(scroll: ScrollContainer, bottom_reserve: float = 24.0) -> void:
+	if not is_instance_valid(scroll): return
+	if is_instance_valid(_fit_scroll) and _fit_scroll.resized.is_connected(_schedule):
+		_fit_scroll.resized.disconnect(_schedule)
+	_fit_scroll = scroll
+	_fit_bottom = maxf(0.0,bottom_reserve)
+	scroll.resized.connect(_schedule)
+	if not item_rect_changed.is_connected(_schedule): item_rect_changed.connect(_schedule)
+	_schedule()
+
+func _available_budget() -> float:
+	if not is_instance_valid(_fit_scroll) or not _fit_scroll.is_ancestor_of(self) or _fit_scroll.size.y<=0.0:
+		return _budget
+	var top := get_global_rect().position.y-_fit_scroll.get_global_rect().position.y+float(_fit_scroll.scroll_vertical)
+	var scrollbar := _fit_scroll.get_h_scroll_bar()
+	var scrollbar_height := scrollbar.size.y if scrollbar.visible else 0.0
+	var nav_height := maxf(34.0,nav.get_combined_minimum_size().y+float(get_theme_constant("separation")))
+	return maxf(64.0,floorf(_fit_scroll.size.y-maxf(0.0,top)-scrollbar_height-_fit_bottom-nav_height))
+
 func _watch_row(node: Node) -> void:
 	if node is Control and not node.minimum_size_changed.is_connected(_schedule):
 		node.minimum_size_changed.connect(_schedule)
@@ -107,13 +132,15 @@ func _rebuild() -> void:
 		if node is Control and not node.is_queued_for_deletion(): rows.append(node)
 	var heights: Array[float] = []
 	for row in rows: heights.append(_row_height(row,width))
-	if width == _layout_width and rows == _rows and heights == _heights:
+	var budget := _available_budget()
+	if width == _layout_width and budget == _layout_budget and rows == _rows and heights == _heights:
 		return
 	var anchor: Variant = null
 	if not _pages.is_empty() and not _pages[page].is_empty():
 		anchor = _pages[page][0]
 	_updating = true
 	_layout_width = width
+	_layout_budget = budget
 	_rows = rows
 	_heights = heights
 	_pages.clear()
@@ -123,7 +150,7 @@ func _rebuild() -> void:
 	for i in range(_rows.size()):
 		var row := _rows[i]
 		var height := _heights[i]
-		if not current.is_empty() and used+gap+height>_budget:
+		if not current.is_empty() and used+gap+height>budget:
 			_pages.append(current)
 			current = []
 			used = 0.0

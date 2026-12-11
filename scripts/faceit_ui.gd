@@ -2002,7 +2002,9 @@ static func profile(ui) -> void:
 		overview=views[0]
 		about=views[1]
 		about.name="ProfileAboutList"
-		analysis=RuntimeUI.bounded_list(views[2],280,"ProfileAnalysisList")
+		# The dedicated FACEIT match tab has its own responsive pager. Do not
+		# constrain that pager inside a second 280px list.
+		analysis=views[2] if unified_faceit else RuntimeUI.bounded_list(views[2],280,"ProfileAnalysisList")
 		extra=RuntimeUI.bounded_list(views[3],280,"ProfileDetailList")
 		training=RuntimeUI.bounded_list(views[4],280,"ProfileTrainingList") if str(ui.profile_tab)=="ATTRIBUTES" and id=="you" else extra
 		metrics=views[metrics_index] if metrics_index>=0 else overview
@@ -2151,7 +2153,7 @@ static func profile(ui) -> void:
 				ui._add_stat_card(cards,"AVERAGE KILLS","%.1f" % float(recent["avg_kills"]) if int(recent["count"])>0 else "—","Last 20")
 			if not hud_overview:
 				ProfileLayout.history(ui,analysis,p)
-			_profile_matches(ui,analysis,p)
+			_profile_matches(ui,analysis,p,unified_faceit)
 			if unified_faceit:
 				# Keep comparison in About; the match archive has its own destination.
 				ProfileLayout.compare(ui,about,p,World.account_ladder(ui.career),rank)
@@ -2298,10 +2300,14 @@ static func _profile_social(ui, parent: Control, p: Dictionary, id: String) -> v
 
 const MatchDetails = preload("res://scripts/profile_match_details_ui.gd")
 
-static func _profile_matches(ui, parent: Control, p: Dictionary) -> void:
+static func _profile_matches(ui, parent: Control, p: Dictionary, fill_viewport: bool = false) -> void:
 	var history: Array = p.get("history", [])
 	var log: VBoxContainer = ui._card(parent, "RECENT MATCHES", "LAST 20 TRACKED RESULTS", 0)
 	var rows := RuntimeUI.bounded_list(log,185,"ProfileRecentMatches")
+	if fill_viewport:
+		# This tab is exclusively the match archive. All rows remain clickable;
+		# resizing only changes page boundaries, not the history or its order.
+		rows.get_parent().fit_to_viewport(ui.page_scroll,24.0)
 	var displayed := 0
 	for i in range(history.size()-1,-1,-1):
 		if displayed>=20: break
