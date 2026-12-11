@@ -824,73 +824,74 @@ static func dashboard(ui) -> void:
 	var main:=VBoxContainer.new()
 	main.name="FaceitPortalBanner"
 	main.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	main.add_theme_constant_override("separation",10)
+	main.add_theme_constant_override("separation",6)
 	ui.page_container.add_child(main)
 	var hero:=panel(ui,main)
-	MatchmakingDesign.surface(hero,true)
+	MatchmakingDesign.compact_surface(hero,true)
 	var header_row:=HFlowContainer.new()
-	header_row.add_theme_constant_override("h_separation",16)
-	header_row.add_theme_constant_override("v_separation",8)
+	header_row.add_theme_constant_override("h_separation",10)
+	header_row.add_theme_constant_override("v_separation",4)
 	hero.add_child(header_row)
 	var intro:=VBoxContainer.new()
 	intro.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	intro.add_theme_constant_override("separation",2)
 	header_row.add_child(intro)
-	line(ui,intro,"FACEIT  /  CS2  /  EU CENTRAL",11,ORANGE,true)
-	var title:=line(ui,intro,words(ui,"COMPETITIVE MATCHMAKING","СОРЕВНОВАТЕЛЬНЫЙ МАТЧМЕЙКИНГ"),25,WHITE,true)
+	var title:=line(ui,intro,words(ui,"COMPETITIVE MATCHMAKING","СОРЕВНОВАТЕЛЬНЫЙ МАТЧМЕЙКИНГ"),21,WHITE,true)
 	title.name="FaceitPlayTitle"
-	line(ui,intro,"5V5   ·   "+words(ui,"RANKED  •  SOLO / PARTY","РЕЙТИНГОВЫЙ РЕЖИМ  •  СОЛО / ГРУППА"),12,MUTED)
-	if ui.get_viewport_rect().size.x>=1150:
-		var arena:=Art.view(Art.faceit_banner(),Vector2(128,58))
-		arena.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-		header_row.add_child(arena)
+	line(ui,intro,"CS2  ·  EU CENTRAL  ·  5V5  ·  "+words(ui,"RANKED","РЕЙТИНГ"),13,MUTED)
 	var rating_row:=HBoxContainer.new()
 	rating_row.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	header_row.add_child(rating_row)
 	var elo:=int(c["elo"])
-	var hero_badge:=LevelBadge.make(elo,ui.ui_language=="ru",60.0,rank)
+	var hero_badge:=LevelBadge.make(elo,ui.ui_language=="ru",40.0,rank)
 	hero_badge.modulate=Color(1.25,1.25,1.25,1.0)
 	rating_row.add_child(hero_badge)
 	var rank_info:=VBoxContainer.new()
 	rank_info.add_theme_constant_override("separation",0)
 	rating_row.add_child(rank_info)
-	line(ui,rank_info,"%d ELO"%elo,26,WHITE,true)
+	line(ui,rank_info,"%d ELO"%elo,23,WHITE,true)
 	line(ui,rank_info,"LVL %d  ·  EU %s"%[LevelBadge.level(elo),"#%d"%rank if rank>0 else "—"],12,ORANGE,true)
 	# One preparation workspace and one search button. On wide screens
 	# the queue console stays next to the roster, not below the fold.
-	var wide: bool=ui.get_viewport_rect().size.x>=1370.0
+	var available_width: float=ui.page_scroll.size.x-28.0 if is_instance_valid(ui.page_scroll) and ui.page_scroll.size.x>100.0 else ui.get_viewport_rect().size.x-180.0
+	var wide: bool=available_width>=1100.0
 	# Keep the sole matchmaking action outside the scrolling workspace.
 	var action_card:=panel(ui,ui.fixed_page_bar)
 	action_card.name="FaceitQueueAction"
-	MatchmakingDesign.surface(action_card,true)
+	MatchmakingDesign.compact_surface(action_card,true)
 	var setup: BoxContainer=HBoxContainer.new() if wide else VBoxContainer.new()
 	setup.name="FaceitMatchSetup"
-	setup.add_theme_constant_override("separation",10)
+	setup.add_theme_constant_override("separation",7)
 	main.add_child(setup)
-	var maps_col:=_column(setup,620.0 if wide else 0.0,1.8)
-	var queue_col:=_column(setup,370.0 if wide else 0.0,1.0)
+	var maps_col:=_column(setup,600.0 if wide else 0.0,1.65)
+	var queue_col:=_column(setup,400.0 if wide else 0.0,1.0)
+	for col in [maps_col,queue_col]: col.add_theme_constant_override("separation",6)
 	var party:=panel(ui,maps_col)
 	party.name="FaceitPartyCard"
-	MatchmakingDesign.surface(party)
+	MatchmakingDesign.compact_surface(party)
 	ui._build_faceit_party(party)
 	ui._build_map_cards(maps_col)
-	line(ui,action_card,words(ui,"MATCH SEARCH","ПОИСК МАТЧА"),12,ORANGE,true)
-	ui.queue_console=MatchmakingDesign.search_console(ui,action_card)
+	var action_row: BoxContainer=HBoxContainer.new() if wide else VBoxContainer.new()
+	action_row.add_theme_constant_override("separation",10)
+	action_card.add_child(action_row)
+	# Keep telemetry in the main workspace, not in the fixed action strip.
+	# The fixed strip stays one row even during search.
+	ui.queue_console=MatchmakingDesign.search_console(ui,maps_col,true)
 	var queue:=panel(ui,queue_col,words(ui,"MATCH READINESS","ГОТОВНОСТЬ К МАТЧУ"))
 	queue.name="FaceitMatchSettings"
-	MatchmakingDesign.surface(queue)
+	MatchmakingDesign.compact_surface(queue)
 	ui._build_faceit_queue(queue)
 	var status: Label=ui.match_status_label
 	var search_button: Button=ui.find_match_button
-	status.reparent(action_card,false)
+	status.reparent(action_row,false)
 	status.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	status.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-	search_button.reparent(action_card,false)
-	search_button.custom_minimum_size=Vector2(0,48)
-	search_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	search_button.reparent(action_row,false)
+	search_button.custom_minimum_size=Vector2(252 if wide else 0,38)
+	search_button.size_flags_horizontal=Control.SIZE_FILL if wide else Control.SIZE_EXPAND_FILL
 	var market:=panel(ui,queue_col,words(ui,"LIVE QUEUE","ОЧЕРЕДЬ LIVE"))
 	market.name="FaceitQueueMarket"
-	MatchmakingDesign.surface(market)
+	MatchmakingDesign.compact_surface(market)
 	ui._build_faceit_activity(market)
 	var count: Label=ui.queue_count_label
 	count.reparent(market,false)
@@ -899,10 +900,10 @@ static func dashboard(ui) -> void:
 	count.visible=not ui.match_busy
 	var recap:=panel(ui,queue_col)
 	recap.name="FaceitSkillStrip"
-	MatchmakingDesign.surface(recap)
+	MatchmakingDesign.compact_surface(recap)
 	var recap_row:=HFlowContainer.new()
-	recap_row.add_theme_constant_override("h_separation",16)
-	recap_row.add_theme_constant_override("v_separation",5)
+	recap_row.add_theme_constant_override("h_separation",12)
+	recap_row.add_theme_constant_override("v_separation",3)
 	recap.add_child(recap_row)
 	var form:=VBoxContainer.new()
 	form.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -925,7 +926,7 @@ static func dashboard(ui) -> void:
 	if not last.get("lobby",{}).is_empty():
 		var recent_match:=orange_button(ui,words(ui,"LAST MATCH","ПОСЛЕДНИЙ МАТЧ")+"  ·  %d:%d"%[int(last.get("our_score",0)),int(last.get("enemy_score",0))],Callable(ui,"_open_previous_room"),false)
 		recent_match.disabled=ui.match_busy or ui.activity_busy
-		recent_match.custom_minimum_size.y=42
+		recent_match.custom_minimum_size.y=32
 		recent_match.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 		recap.add_child(recent_match)
 

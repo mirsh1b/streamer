@@ -28,6 +28,15 @@ static func surface(body: VBoxContainer,accent: bool=false) -> void:
 	for side in ["top","bottom","left","right"]: margin.add_theme_constant_override("margin_"+side,11)
 	body.add_theme_constant_override("separation",8)
 
+# Match lobby only: smaller vertical margins without reducing text sizes.
+static func compact_surface(body: VBoxContainer,accent: bool=false) -> void:
+	surface(body,accent)
+	var margin:=body.get_parent() as MarginContainer
+	if margin==null: return
+	for side in ["top","bottom"]: margin.add_theme_constant_override("margin_"+side,5)
+	for side in ["left","right"]: margin.add_theme_constant_override("margin_"+side,8)
+	body.add_theme_constant_override("separation",4)
+
 static func cta(button: Button,searching: bool) -> void:
 	var fill:=Color("#402139") if searching else Color("#f15c20")
 	var edge:=Color("#ce6b85") if searching else Color("#ff9a66")
@@ -69,11 +78,11 @@ static func _search_metric(ui, grid: GridContainer, caption: String, tint: Color
 	body.add_child(value)
 	return value
 
-static func search_console(ui, parent: Control) -> Dictionary:
+static func search_console(ui, parent: Control, compact: bool=false) -> Dictionary:
 	var ru: bool=ui.ui_language=="ru"
 	var root := VBoxContainer.new()
 	root.name="FaceitSearchConsole"
-	root.add_theme_constant_override("separation",8)
+	root.add_theme_constant_override("separation",3 if compact else 8)
 	parent.add_child(root)
 	var header := HBoxContainer.new()
 	root.add_child(header)
@@ -85,7 +94,7 @@ static func search_console(ui, parent: Control) -> Dictionary:
 	speed.name="FaceitSearchSpeed"
 	header.add_child(speed)
 	var grid := GridContainer.new()
-	grid.columns=2
+	grid.columns=4 if compact else 2
 	grid.add_theme_constant_override("h_separation",6)
 	grid.add_theme_constant_override("v_separation",6)
 	root.add_child(grid)
@@ -94,10 +103,10 @@ static func search_console(ui, parent: Control) -> Dictionary:
 	var queued := _search_metric(ui,grid,"◉  NPC ИЩУТ" if ru else "◉  NPCS QUEUED",Color("#b9a2ff"),"FaceitSearchQueued")
 	var compatible := _search_metric(ui,grid,"✓  ПОДХОДЯТ ПО ELO" if ru else "✓  RATING COMPATIBLE",Color("#79e4b2"),"FaceitSearchCompatible")
 	var slots_panel:=PanelContainer.new()
-	slots_panel.add_theme_stylebox_override("panel",skin(Color("#10263a"),Color("#315e7a"),7,8))
+	slots_panel.add_theme_stylebox_override("panel",skin(Color("#10263a"),Color("#315e7a"),7,4 if compact else 8))
 	root.add_child(slots_panel)
 	var slots_body:=VBoxContainer.new()
-	slots_body.add_theme_constant_override("separation",6)
+	slots_body.add_theme_constant_override("separation",3 if compact else 6)
 	slots_panel.add_child(slots_body)
 	var slots_header:=HBoxContainer.new()
 	slots_body.add_child(slots_header)
@@ -268,11 +277,11 @@ static func _image(parent: Control,texture: Texture2D) -> TextureRect:
 	rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	return rect
 
-static func map_card(parent: Control,map_name: String,texture: Texture2D,action: Callable,ru: bool) -> Button:
+static func map_card(parent: Control,map_name: String,texture: Texture2D,action: Callable,ru: bool,compact: bool=false) -> Button:
 	var button:=Button.new()
 	button.name="FaceitMap_"+map_name
 	button.set_meta("map_name",map_name)
-	button.custom_minimum_size=Vector2(105,152)
+	button.custom_minimum_size=Vector2(100,86) if compact else Vector2(105,152)
 	button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	button.toggle_mode=true
 	button.clip_contents=true
@@ -301,18 +310,18 @@ static func map_card(parent: Control,map_name: String,texture: Texture2D,action:
 	name_label.add_theme_color_override("font_color",INK)
 	button.add_child(name_label)
 	name_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	name_label.offset_top=-42
-	name_label.offset_bottom=-19
+	name_label.offset_top=-46
+	name_label.offset_bottom=-23
 	var tag:=Label.new()
 	tag.name="MapPreference"
 	tag.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	tag.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	tag.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	tag.add_theme_font_size_override("font_size",10)
+	tag.add_theme_font_size_override("font_size",13)
 	button.add_child(tag)
 	tag.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	tag.offset_top=-20
-	tag.offset_bottom=-3
+	tag.offset_top=-23
+	tag.offset_bottom=-2
 	button.set_meta("tag",tag)
 	button.set_meta("ru",ru)
 	button.mouse_entered.connect(func(): paint_map(button,button.button_pressed))

@@ -1207,7 +1207,7 @@ func _build_faceit_queue(parent: Control) -> void:
 	var day_state := Calendar.state(career)
 	var readiness:=PanelContainer.new()
 	readiness.name="FaceitReadiness"
-	readiness.add_theme_stylebox_override("panel",MatchmakingDesign.skin(Color("#18202a"),Color("#374553"),6,7))
+	readiness.add_theme_stylebox_override("panel",MatchmakingDesign.skin(Color("#18202a"),Color("#374553"),6,4))
 	parent.add_child(readiness)
 	var gauges:=HBoxContainer.new()
 	gauges.add_theme_constant_override("separation",10)
@@ -1225,7 +1225,8 @@ func _build_faceit_queue(parent: Control) -> void:
 	var meter:=_progress(fatigue,fatigue_tint)
 	meter.custom_minimum_size.y=5
 	energy.add_child(meter)
-	energy.add_child(_label(_t(Calendar.fatigue_label(career)),11,MUTED,false))
+	fatigue_line.tooltip_text=_t(Calendar.fatigue_label(career))
+	fatigue_line.mouse_filter=Control.MOUSE_FILTER_PASS
 	var streak:=VBoxContainer.new()
 	streak.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	streak.add_theme_constant_override("separation",3)
@@ -1234,15 +1235,13 @@ func _build_faceit_queue(parent: Control) -> void:
 	var limit:=int(Calendar.MAX_STRAIGHT_MATCHES)
 	var games_label:=_label(FaceitPortal.words(self,"MATCHES WITHOUT BREAK","МАТЧИ БЕЗ ПЕРЕРЫВА"),10,MUTED,true)
 	games_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	games_label.text += "  %d/%d"%[used,limit]
+	games_label.add_theme_color_override("font_color",RED if used>=limit else TEXT)
 	streak.add_child(games_label)
-	streak.add_child(_label("%d / %d"%[used,limit],15,RED if used>=limit else TEXT,true))
 	var match_meter:=_progress(clampf(100.0*float(used)/maxf(1.0,float(limit)),0.0,100.0),RED if used>=limit else FACEIT_ORANGE)
 	match_meter.custom_minimum_size.y=5
 	streak.add_child(match_meter)
 	if not reason.is_empty() and not match_busy:
-		var warning := _label(reason,12,RED,false)
-		warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		parent.add_child(warning)
 		var recovery := HFlowContainer.new()
 		parent.add_child(recovery)
 		var rest := _button("REST",Callable(self,"_calendar_rest"),false)
@@ -3359,18 +3358,19 @@ func _build_map_cards(parent: Control = null) -> void:
 	var target: Control=page_container if parent==null else parent
 	var card:=FaceitPortal.panel(self,target,FaceitPortal.words(self,"MAP PREFERENCE","ПРЕДПОЧТИТЕЛЬНАЯ КАРТА"),0)
 	card.name="FaceitMapPool"
-	MatchmakingDesign.surface(card)
-	var note:=_label(FaceitPortal.words(self,"Choose your preference. The final map is decided by the match vote.","Выбери предпочтение. Итоговая карта определяется голосованием участников."),12,MUTED,false)
-	note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	card.add_child(note)
+	MatchmakingDesign.compact_surface(card)
+	var heading:=card.get_child(0) as Label
+	if is_instance_valid(heading):
+		heading.tooltip_text=FaceitPortal.words(self,"Choose your preference. The final map is decided by the match vote.","Выбери предпочтение. Итоговая карта определяется голосованием участников.")
+		heading.mouse_filter=Control.MOUSE_FILTER_PASS
 	var row:=HFlowContainer.new()
-	row.add_theme_constant_override("h_separation",7)
-	row.add_theme_constant_override("v_separation",7)
+	row.add_theme_constant_override("h_separation",5)
+	row.add_theme_constant_override("v_separation",5)
 	card.add_child(row)
 	for i in range(VisualAssets.MAPS.size()):
 		var map_name: String=VisualAssets.MAPS[i]
-		var button:=MatchmakingDesign.map_card(row,map_name,VisualAssets.map_art(map_name),Callable(self,"_on_map_selected").bind(i),ui_language=="ru")
-		if get_viewport_rect().size.y<900.0: button.custom_minimum_size.y=112
+		var button:=MatchmakingDesign.map_card(row,map_name,VisualAssets.map_art(map_name),Callable(self,"_on_map_selected").bind(i),ui_language=="ru",true)
+		if get_viewport_rect().size.y>=1000.0: button.custom_minimum_size.y=108
 		map_cards.append(button)
 	_refresh_map_cards()
 
@@ -6056,7 +6056,9 @@ func _cyber_band() -> int:
 		if width >= float(boundary):
 			band += 1
 	var height := get_viewport_rect().size.y
-	return band*3+(0 if height<820.0 else (1 if height<1000.0 else 2))
+	var faceit_width: float=page_scroll.size.x-28.0 if is_instance_valid(page_scroll) and page_scroll.size.x>100.0 else get_viewport_rect().size.x-180.0
+	var dashboard_band:=1 if active_page=="FACEIT" and faceit_width>=1100.0 else 0
+	return band*6+(0 if height<820.0 else (2 if height<1000.0 else 4))+dashboard_band
 
 func _cyber_resize() -> void:
 	if not is_instance_valid(page_scroll):
