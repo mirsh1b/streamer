@@ -317,13 +317,23 @@ static func lineup(c: Dictionary,t: Dictionary,day: int,live: Array,minute: int=
 # A small identity snapshot keeps old match history readable after a roster changes.
 # It is historical evidence only; it never feeds the match engine or career ratings.
 static func team_snapshot(c: Dictionary,t: Dictionary) -> Dictionary:
+	var key:=str(t.get("key",""))
+	var team_name: String=""
+	var mixes: Dictionary=c.get("living_world",{}).get("mixes",{})
+	var mix: Dictionary=mixes.get(key,{})
+	if not str(mix.get("name","")).is_empty(): team_name=str(mix["name"])
+	var amateur: Dictionary=c.get("pro_career",{}).get("amateur",{})
+	if team_name.is_empty() and key==own_key(c) and not amateur.is_empty(): team_name=str(amateur.get("name",""))
+	if team_name.is_empty():
+		var club: Dictionary=load("res://scripts/pro_career.gd").team(key)
+		team_name=str(club.get("name",key))
 	var members: Array=[]
 	for raw_id in t.get("ids",[]):
 		var id:=str(raw_id)
 		var person: Dictionary=c if id=="you" else A.owner(c,id)
 		if person.is_empty(): continue
 		members.append({"id":id,"name":str(person.get("player_name",person.get("name",id))),"role":str(t.get("roles",{}).get(id,person.get("preferred_role","")))})
-	return {"key":str(t.get("key","")),"tier":str(t.get("tier","")),"members":members}
+	return {"key":key,"name":team_name,"tier":str(t.get("tier","")),"members":members}
 
 static func _scrim_board(result: Dictionary,side: int) -> Array:
 	var board: Array=[]
