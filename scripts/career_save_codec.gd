@@ -80,6 +80,10 @@ static func write_text(path: String, serialized: String) -> bool:
 # the saved file independently, but no longer encodes a second huge string
 # merely to compute the expected checksum before calling this writer.
 static func write_text_digest(path: String, serialized: String) -> String:
+	# Character count is a conservative lower bound on UTF-8 byte count.
+	# Very large text can use NRZ2 without allocating a second full archive.
+	if serialized.length()>=CHUNKED_FROM_BYTES:
+		return _write_chunked_text(path,serialized)
 	var raw := serialized.to_utf8_buffer()
 	var digest := _raw_digest(raw)
 	if digest.length()!=64: return ""
@@ -103,6 +107,49 @@ static func write_text_digest(path: String, serialized: String) -> String:
 	file.close()
 	return digest if success else ""
 
+
+# Encode bounded character slices; even four-byte Unicode code points fit
+# inside the existing frame limit. Hash the exact concatenated UTF-8 bytes.
+# Header is patched only after all frames are written. A partial checkpoint
+# has an invalid header and cannot be accepted by the recovery reader.
+static func _write_chunked_text(path: String, serialized: String, chars_per_frame: int = 2 * 1024 * 1024) -> String:
+	if serialized.is_empty() or chars_per_frame<=0 or chars_per_frame>CHUNK_BYTES/4: return ""
+	var ctx:=HashingContext.new()
+	if ctx.start(HashingContext.HASH_SHA256)!=OK: return ""
+	var file:=FileAccess.open(path,FileAccess.WRITE)
+	if file==null: return ""
+	file.store_buffer(CHUNK_MAGIC.to_ascii_buffer())
+	file.store_64(0)
+	file.store_buffer("0".repeat(64).to_ascii_buffer())
+	var total:=0
+	var cursor:=0
+	while cursor<serialized.length():
+		var count:=mini(chars_per_frame,serialized.length()-cursor)
+		var block:=serialized.substr(cursor,count).to_utf8_buffer()
+		if block.is_empty() or block.size()>CHUNK_BYTES or ctx.update(block)!=OK:
+			file.close()
+			return ""
+		var packed:=block.compress(FileAccess.COMPRESSION_ZSTD)
+		var compress_block:=not packed.is_empty() and packed.size()<block.size()
+		file.store_32(block.size())
+		file.store_32(packed.size() if compress_block else 0)
+		file.store_buffer(packed if compress_block else block)
+		if file.get_error()!=OK:
+			file.close()
+			return ""
+		total+=block.size()
+		cursor+=count
+	var digest:=ctx.finish().hex_encode()
+	if digest.length()!=64:
+		file.close()
+		return ""
+	file.seek(4)
+	file.store_64(total)
+	file.store_buffer(digest.to_ascii_buffer())
+	file.flush()
+	var ok:=file.get_error()==OK
+	file.close()
+	return digest if ok else ""
 
 # NRZ2 header: magic, total UTF-8 bytes (u64), SHA-256 (64 ASCII).
 # Each following frame: raw bytes (u32), stored bytes (u32; zero = plain),
