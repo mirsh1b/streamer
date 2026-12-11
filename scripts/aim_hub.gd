@@ -428,6 +428,69 @@ static func _cup_experience_factor(c: Dictionary,p: Dictionary,reg: Dictionary,d
 	var variety_factor := 1.0-minf(0.20,recent_load*0.04)
 	return clampf(loss_factor*success_factor*variety_factor,0.65,1.12)
 
+# Use only the advertised AIM roster, established social bonds and actual
+# prior cup pairings. Never inspect hidden aliases or the candidate queue.
+static func _cup_social_factor(c: Dictionary,p: Dictionary,reg: Dictionary,day: int,field: float) -> float:
+	var id := str(p.get("id",""))
+	var life: Dictionary=p.get("career_life",{})
+	var bonds: Dictionary=life.get("social_bonds",{}) if life.get("social_bonds",{}) is Dictionary else {}
+	var legacy: Dictionary=life.get("relations",{}) if life.get("relations",{}) is Dictionary else {}
+	var known := {}
+	var roster: Array=reg.get("roster",[])
+	for raw in roster:
+		var other := str(raw)
+		if other.is_empty() or other==id or other.begins_with("npc_alt_"): continue
+		known[other]=true
+	var friend_pull := 0.0
+	var friction := 0.0
+	var sociability := _cup_trait(p,"social-cup")
+	var competitive := _cup_trait(p,"competitive")
+	for other in known:
+		# Player-account social state can belong to an active alternate.
+		# Only direct AIM encounters below may affect interest in "you".
+		if other=="you": continue
+		var record: Variant=bonds.get(other,{})
+		if record is Dictionary and not record.is_empty():
+			var trust := clampf(float(record.get("trust",40))/100.0,0.0,1.0)
+			var tension := clampf(float(record.get("tension",0))/100.0,0.0,1.0)
+			if record.get("status","")=="FRIEND":
+				friend_pull+=trust*(1.0-tension)
+			elif record.get("status","")=="FORMER" or tension>=0.55:
+				friction+=tension
+		elif legacy.has(other):
+			var score := int(legacy[other])
+			if score>=2: friend_pull+=minf(0.7,float(score)*0.10)
+			elif score<0: friction+=minf(0.8,float(-score)*0.10)
+	var history: Variant=c.get("aim_hub",{}).get("npc_stats",{}).get(id,{}).get("recent_cups",[])
+	var encounters := {}
+	if history is Array:
+		for item in history:
+			if not item is Dictionary: continue
+			var age := day-int(item.get("day",day))
+			if age<0 or age>28: continue
+			var weight := pow(0.5,float(age)/10.0)
+			var pairs: Variant=item.get("opponents",[])
+			if not pairs is Array: continue
+			for pair in pairs:
+				if not pair is Dictionary: continue
+				var other := str(pair.get("id",""))
+				if not known.has(other): continue
+				# Familiar opponents and a competitive rematch, not revenge
+				# for a financial loss. Never reward the amount lost.
+				var signal := weight*(1.0 if not bool(pair.get("won",false)) else 0.55)
+				encounters[other]=maxf(float(encounters.get(other,0.0)),signal)
+	var rematch := 0.0
+	for other in encounters: rematch+=float(encounters[other])
+	var own := _cup_public_strength(c,p)
+	var strength_gap := clampf((field-own)/1400.0,-0.5,0.75)
+	var prestige := strength_gap*lerpf(0.03,0.24,competitive)
+	# Weak fields can still appeal financially. Prestige is a small
+	# independent sporting motive, not an actual change in match odds.
+	var social := minf(0.16,friend_pull*lerpf(0.025,0.085,sociability))
+	var rivalry := minf(0.15,rematch*lerpf(0.025,0.09,competitive))
+	var avoidance := minf(0.18,friction*lerpf(0.10,0.045,competitive))
+	return clampf(1.0+prestige+social+rivalry-avoidance,0.72,1.32)
+
 static func cup_willingness(c: Dictionary,p: Dictionary,reg: Dictionary,day: int,at: int,ceiling: bool=false,field: float=-1.0) -> float:
 	var id := str(p.get("id",""))
 	if id.is_empty() or id=="you" or id.begins_with("npc_alt_") or p.has("retired_day") or bool(p.get("retired",false)): return 0.0
@@ -502,6 +565,8 @@ static func cup_willingness(c: Dictionary,p: Dictionary,reg: Dictionary,day: int
 		willingness*=1.30
 	if int(reg.get("interest_version",0))>=4:
 		willingness*=_cup_experience_factor(c,p,reg,day)
+	if int(reg.get("interest_version",0))>=5:
+		willingness*=_cup_social_factor(c,p,reg,day,opponent)
 	return clampf(willingness,0.0,0.92)
 
 # A confirmed entry reserves the advertised competition window only for
@@ -539,7 +604,7 @@ static func _prefers_later_cup(c: Dictionary,p: Dictionary,reg: Dictionary,day: 
 		var offer: Dictionary=other
 		if not bool(other.get("queue_ready",false)):
 			offer=other.duplicate()
-			offer["interest_version"]=4
+			offer["interest_version"]=5
 		var chance := cup_willingness(c,p,offer,day,evaluation_at,false)
 		var choice := float(Activity.life_roll(p,day,"cup-choice/"+str(other.get("id","")),10000))/10000.0
 		if choice>=chance: continue
@@ -962,7 +1027,7 @@ static func _recruit_evening(c: Dictionary,reg: Dictionary) -> void:
 	var capacity := int(reg["capacity"])
 	# No artificial refill at closing time. The initially interested, eligible
 	# candidates can register; withdrawals leave actual vacant slots.
-	reg["interest_version"]=4
+	reg["interest_version"]=5
 	# More people may consider registering than there are seats. They are
 	# private intentions, not entrants; a full cup closes their attempts.
 	var queue := _cup_candidates(c,rng,capacity*2,[],recruitment_prize(reg),0,capacity==64,reg)
@@ -1453,10 +1518,22 @@ static func _remember_cup_experience(s: Dictionary,cup: Dictionary,day: int,paid
 	var roster: Array=cup.get("roster",[])
 	if champion.is_empty() or not champion in roster: return
 	var wins := {}
+	var opponents := {}
 	for result in cup.get("results",[]):
 		if not result is Dictionary or bool(result.get("bye",false)) or bool(result.get("forfeit",false)): continue
 		var winner := str(result.get("winner",""))
-		if not winner.is_empty(): wins[winner]=int(wins.get(winner,0))+1
+		var left := str(result.get("a",""))
+		var right := str(result.get("b",""))
+		if left.is_empty() or right.is_empty() or left==right or left.begins_with("npc_alt_") or right.begins_with("npc_alt_"): continue
+		if winner!=left and winner!=right: continue
+		if not left in roster or not right in roster: continue
+		wins[winner]=int(wins.get(winner,0))+1
+		for pair in [[left,right],[right,left]]:
+			var entrant := str(pair[0])
+			if entrant=="you": continue
+			var played: Array=opponents.get(entrant,[])
+			played.append({"id":str(pair[1]),"won":winner==entrant})
+			opponents[entrant]=played
 	var seen := {}
 	var event := str(cup.get("id",""))+"/"+str(cup.get("seed",0))
 	for raw in roster:
@@ -1468,7 +1545,7 @@ static func _remember_cup_experience(s: Dictionary,cup: Dictionary,day: int,paid
 		Schema.fill(stats,{"played":0,"wins":0,"losses":0,"peak":int(s.get("npc_delta",{}).get(id,0))})
 		var history: Array=stats.get("recent_cups",[]) if stats.get("recent_cups",[]) is Array else []
 		if history.any(func(row): return row is Dictionary and str(row.get("event",""))==event): continue
-		history.push_front({"event":event,"day":day,"mode":str(cup.get("mode","")),"fee":maxi(0,int(snapshot.get(id,0))),"prize":maxi(0,int(paid_awards.get(id,0))),"wins":int(wins.get(id,0)),"champion":id==champion})
+		history.push_front({"event":event,"day":day,"mode":str(cup.get("mode","")),"fee":maxi(0,int(snapshot.get(id,0))),"prize":maxi(0,int(paid_awards.get(id,0))),"wins":int(wins.get(id,0)),"champion":id==champion,"opponents":opponents.get(id,[])})
 		while history.size()>12: history.pop_back()
 		stats["recent_cups"]=history
 		s["npc_stats"][id]=stats
