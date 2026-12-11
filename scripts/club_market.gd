@@ -40,12 +40,62 @@ static func salary_quote(p: Dictionary, tier: int, role: String, cash: int, rati
 	var quality := clampf((Roles.skill(p,role)*0.6+float(p.get("skill",50))*0.4)/100.0,0.0,1.0)
 	var performance := lerpf(1.0,clampf(rating,0.65,1.45),clampf(float(maps)/20.0,0.0,1.0))
 	var finances := clampf(sqrt(float(maxi(cash,0))/float(START_CASH[tier])),0.55,1.45)
+	var overall := Attributes.overall(Attributes.ensure(p.duplicate(true)))
+	quality = clampf((quality*0.35+overall/100.0*0.65),0.0,1.0)
+	var quality_curve := pow(clampf(quality/0.58,0.55,1.65),1.35)
 	var elite := 1.0 + 1.8*pow(clampf((quality-0.85)/0.15,0.0,1.0),1.5) if tier==2 else 1.0
-	return maxi(1,roundi(float(BASE_WAGE[tier])*(0.45+quality*1.1)*performance*finances*elite))
+	return maxi(1,roundi(float(BASE_WAGE[tier])*(0.45+quality*1.1)*quality_curve*performance*finances*elite))
 
 static func _new_deal(p: Dictionary, tier: int, role: String, day: int, duration: int = 0, cash: int = -1) -> Dictionary:
 	var daily := salary_quote(p,tier,role,START_CASH[tier] if cash<0 else cash)
 	return {"id":p["id"],"signed_day":day,"role":role,"daily":daily,"end":day+(CONTRACT_DAYS[tier] if duration <= 0 else duration),"buyout":daily*35,"form":1.0,"maps":0}
+
+
+# Reallocate each club's existing NPC payroll by actual player overall.
+# The total daily payroll is conserved exactly per club, so the average wage
+# does not change; only the split between stronger and weaker players changes.
+static func _rebalance_club_payroll(c: Dictionary, club_data: Dictionary) -> void:
+	var roster: Array = club_data.get("roster",[])
+	if roster.size()<2: return
+	var index := _profile_index(c)
+	var total := 0
+	var weights: Array[float] = []
+	for deal in roster:
+		total += maxi(1,int(deal.get("daily",1)))
+		var profile: Dictionary = index.get(str(deal.get("id","")), {})
+		var ovr := float(profile.get("skill",35.0))
+		if not profile.is_empty():
+			ovr = Attributes.overall(Attributes.ensure(profile.duplicate(true)))
+			var role := str(deal.get("role",profile.get("preferred_role","ENTRY")))
+			ovr = ovr*0.78+Roles.skill(profile.duplicate(true),role)*0.22
+		weights.append(pow(maxf(1.0,ovr),2.0))
+	var distributable := maxi(0,total-roster.size())
+	var weight_sum := 0.0
+	for weight in weights: weight_sum += weight
+	if weight_sum<=0.0: return
+	var assigned := roster.size()
+	var fractions: Array[Dictionary] = []
+	for i in range(roster.size()):
+		var exact := float(distributable)*weights[i]/weight_sum
+		var whole := floori(exact)
+		roster[i]["daily"] = 1+whole
+		assigned += whole
+		fractions.append({"index":i,"fraction":exact-float(whole),"weight":weights[i]})
+	fractions.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+		if not is_equal_approx(float(a["fraction"]),float(b["fraction"])):
+			return float(a["fraction"])>float(b["fraction"])
+		return float(a["weight"])>float(b["weight"]))
+	var remainder := total-assigned
+	for i in range(remainder):
+		var target := int(fractions[i%fractions.size()]["index"])
+		roster[target]["daily"] = int(roster[target]["daily"])+1
+	for deal in roster:
+		deal["buyout"] = maxi(1,int(deal["daily"]))*35
+
+static func _rebalance_all_club_payroll(c: Dictionary, market_state: Dictionary) -> void:
+	for club_data in market_state.get("clubs",{}).values():
+		if club_data is Dictionary:
+			_rebalance_club_payroll(c,club_data)
 
 static func state(c: Dictionary) -> Dictionary:
 	var current: Dictionary = c.get("club_market", {}) if c.get("club_market", {}) is Dictionary else {}
@@ -56,6 +106,10 @@ static func state(c: Dictionary) -> Dictionary:
 				complete = false
 				break
 		if complete:
+			if not bool(current.get("salary_distribution_v1",false)):
+				_rebalance_all_club_payroll(c,current)
+				current["salary_distribution_v1"]=true
+				c["club_market"]=current
 			return current
 	var index := _profile_index(c)
 	var by_name := {}
@@ -141,6 +195,9 @@ static func state(c: Dictionary) -> Dictionary:
 			saved["tier"] = tier
 			saved["roster"] = roster
 			s["clubs"][tag] = saved
+	if not bool(s.get("salary_distribution_v1",false)):
+		_rebalance_all_club_payroll(c,s)
+		s["salary_distribution_v1"]=true
 	c["club_market"] = s
 	_sync_life(c, s, int(c["day"]))
 	s["startup_schema_v2"] = true
