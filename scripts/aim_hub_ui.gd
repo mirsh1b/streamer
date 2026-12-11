@@ -1122,7 +1122,8 @@ static func _duels(ui, page: Control, s: Dictionary, cal: Dictionary) -> void:
 		var choose := action(card, "ВЫБРАНО" if selected else "ВЫБРАТЬ", Callable(ui, "_aim_select_mode").bind(i), false, selected, 37)
 		choose.name = "AimMode" + mode
 		choose.disabled = ui.match_busy or ui.activity_busy
-		var caption := label(str(Aim.MAPS[mode]), 12, MUTED)
+		var caption := label(Aim.map_pool_label(mode), 12, MUTED)
+		caption.tooltip_text = Aim.map_pool_description(mode)
 		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		card.add_child(caption)
 		var mode_stat: Dictionary = s["mode_stats"].get(mode,{})
@@ -1181,7 +1182,9 @@ static func _duels(ui, page: Control, s: Dictionary, cal: Dictionary) -> void:
 	var controls := panel(right,"РЕЙТИНГОВЫЙ ПОДБОР",ORANGE,Color("#18263a"),7)
 	controls.name = "AimRankedControls"
 	controls.add_theme_constant_override("separation",7)
-	controls.add_child(label("%s  /  %s  ·  1v1" % [ui.aim_mode,str(Aim.MAPS[ui.aim_mode])],14,ORANGE,true))
+	var map_summary := label("%s  /  %s  ·  1v1" % [ui.aim_mode,Aim.map_pool_label(ui.aim_mode)],14,ORANGE,true)
+	map_summary.tooltip_text = Aim.map_pool_description(ui.aim_mode)
+	controls.add_child(map_summary)
 	right.move_child(controls.get_parent(),0)
 	_queue_widget(ui,controls)
 	duel_tabs.tab_changed.connect(func(index: int):

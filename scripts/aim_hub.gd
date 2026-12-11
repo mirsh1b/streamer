@@ -40,6 +40,17 @@ const MAPS = {
 static func map_for_mode(mode: String, seed_value: int) -> String:
 	var pool: Array = MAP_POOLS.get(mode, MAP_POOLS["RIFLE"])
 	return str(pool[posmod(seed_value, pool.size())])
+
+static func map_pool_label(mode: String) -> String:
+	var pool: Array = MAP_POOLS.get(mode, MAP_POOLS["RIFLE"])
+	return str(pool[0]) + " +%d" % maxi(0,pool.size()-1)
+
+static func map_pool_description(mode: String) -> String:
+	var pool: Array = MAP_POOLS.get(mode, MAP_POOLS["RIFLE"])
+	var names := PackedStringArray()
+	for map_name in pool:
+		names.append(str(map_name))
+	return ", ".join(names)
 const PRIZES = [0, 0, 50, 200]
 const CUP_CAPACITY := 8 # legacy saved cups
 const EVENING_CAPACITIES := [16,32,64]
