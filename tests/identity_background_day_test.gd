@@ -63,6 +63,7 @@ func _run() -> void:
 	check(c.get("recovery_background_results",[]).is_empty(),"normal day has no recovery entries")
 	print("BASELINE MAPS: ",maps," ROUNDS: ",rounds)
 	var normal := c.duplicate(true)
+	check(c.get("profile_match_archive",{}).get("background_settlement_receipts",{}).size()==maps,"one private receipt per settled map")
 	c=fixture()
 	var before: Dictionary={}
 	for p in c["faceit_players"]: before[p["id"]]=[p["elo"],p["matches"],p["history"].duplicate(true)]
@@ -70,6 +71,7 @@ func _run() -> void:
 	await World.call("_background_day",c,[],21,self)
 	check(changed,"injected account changes during cooperative batch")
 	var recovery: Array=c.get("recovery_background_results",[])
+	check(c.get("profile_match_archive",{}).get("background_settlement_receipts",{}).is_empty(),"quarantined maps have no completion receipt")
 	check(recovery.size()==maps,"all conflicting compact results retained")
 	var totals: Dictionary=c["background_simulation"]
 	check(int(totals["last_maps"])==0 and int(totals["last_rounds"])==0,"only settled maps and rounds count")
@@ -103,6 +105,7 @@ func _run() -> void:
 	World.call("_background_day",c,[],21)
 	check(c==prior,"completed day cannot settle again in memory")
 	var loaded: Dictionary=Schema.call("normalize",JSON.parse_string(JSON.stringify(c)))
+	check(loaded.get("profile_match_archive",{}).get("background_settlement_receipts",{}).size()==maps,"receipts survive schema normalization")
 	prior=loaded.duplicate(true)
 	World.call("_background_day",loaded,[],21)
 	check(loaded==prior,"completed day cannot settle again after normalization")

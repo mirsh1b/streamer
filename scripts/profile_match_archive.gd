@@ -1,5 +1,6 @@
 extends RefCounted
 const MatchIdentity = preload("res://scripts/identity_match_session.gd")
+const BackgroundReceipt = preload("res://scripts/identity_background_receipt.gd")
 
 const Snapshot = preload("res://scripts/news_event_snapshot.gd")
 const MAX_UNREFERENCED := 256
@@ -65,6 +66,7 @@ static func prune(c: Dictionary) -> void:
 		for id in s["identity_by_match"].keys():
 			if not s["maps"].has(id) and not _prehistory_card_exists(maps,id):
 				s["identity_by_match"].erase(id)
+	BackgroundReceipt.prune(s,c.get("world_prehistory"))
 
 static func record(c: Dictionary,result: Dictionary,day: int,end_minute: int=-1) -> String:
 	var card := Snapshot.match_card(result)

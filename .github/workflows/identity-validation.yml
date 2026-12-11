@@ -51,9 +51,9 @@ jobs:
           run_test identity_match_evidence_game_test 'IDENTITY MATCH EVIDENCE GAME: 15 checks; 0 failures'
           run_test identity_background_settlement_test 'IDENTITY BACKGROUND SETTLEMENT: 24 checks; 0 failures'
           run_test identity_background_recovery_test 'IDENTITY BACKGROUND RECOVERY: 16 checks; 0 failures'
-          run_test identity_background_receipt_test 'IDENTITY BACKGROUND RECEIPT: 20 checks; 0 failures'
+          run_test identity_background_receipt_test 'IDENTITY BACKGROUND RECEIPT: 24 checks; 0 failures'
           run_test identity_background_rebind_test 'IDENTITY BACKGROUND REBIND: 42 checks; 0 failures'
-          run_test identity_background_day_test 'IDENTITY BACKGROUND DAY: 18 checks; 0 failures'
+          run_test identity_background_day_test 'IDENTITY BACKGROUND DAY: 21 checks; 0 failures'
       - uses: actions/upload-artifact@v4
         if: always()
         with:

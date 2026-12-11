@@ -1,6 +1,7 @@
 extends RefCounted
 const MatchIdentity = preload("res://scripts/identity_match_session.gd")
 const BackgroundIdentity = preload("res://scripts/identity_background_settlement.gd")
+const BackgroundReceipt = preload("res://scripts/identity_background_receipt.gd")
 const RankedPolicy = preload("res://scripts/ranked_search_policy.gd")
 const WaitTurn = preload("res://scripts/ranked_wait_turn.gd")
 const RankedGrief = preload("res://scripts/ranked_grief.gd")
@@ -1156,6 +1157,12 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 		var group: Array = groups[n]
 		# Validate frozen identity before any per-match mutation. Preserve the
 		# rejected compact result and its original inputs for reconciliation.
+		var receipt := BackgroundReceipt.prepare(jobs[n],result,day)
+		var proof_conflict := "INVALID_RECEIPT_INPUT" if day>0 and receipt.is_empty() else BackgroundReceipt.conflict(career,receipt)
+		if proof_conflict=="ALREADY_SETTLED": continue
+		if not proof_conflict.is_empty():
+			BackgroundIdentity.preserve(career,jobs[n],result,day,proof_conflict)
+			continue
 		var conflict := BackgroundIdentity.prepare(career,jobs[n],result,group,persons,claimed)
 		if not conflict.is_empty():
 			BackgroundIdentity.preserve(career,jobs[n],result,day,conflict)
@@ -1218,6 +1225,11 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 		Moderation.observe(career, group, report_rows, day, rng, false)
 		if day>0: LinkChannels.observe(career,str(match_id),result,persons,day,1080)
 		BackgroundIdentity.mark_settled(jobs[n],claimed)
+		if not BackgroundReceipt.record(career,receipt,match_id):
+			# Settlement already ran. Retain the evidence; never replay it
+			# automatically just because the completion proof could not link.
+			BackgroundIdentity.preserve(career,jobs[n],result,day,"RECEIPT_WRITE_FAILED")
+			push_error("Background match settled but receipt could not link: "+match_id)
 		if tree!=null and Time.get_ticks_usec()-budget_start>=4000:
 			await tree.process_frame
 			budget_start = Time.get_ticks_usec()

@@ -18,7 +18,8 @@ Current: stage 2 — IN PROGRESS (user-approved deferral of outstanding stage 1 
       - [x] 2B.2a: preflight helper, production loop guard and preservation of rejected compact results/original jobs authored; helper tested against build 921 and old full-day regression reproduced. Subsequent full-checkout CI 48736566798 passed the 10-check day gate on 9b01a98.
       - [ ] 2B.2b: reconcile legitimately delayed/conflicting results without replay or double settlement; verify save/load, prehistory and long-run overhead.
         - Recovery record deduplication and malformed-result preflight implemented; exact candidate tested on published build 921 (16 checks x 3). Dedicated CI 48736566798 passed the full suite on 9b01a98; newer head and actual single-settlement reconciliation remain open.
-        - Isolated receipt preparation helper and 20-check fixture added; existing local data-only run passed. No production wiring, replay, or real transaction/save proof yet.
+        - Same-pass equivalent-record reconciliation and completed-day fence: full-checkout CI 48741449765 passed on df27751.
+        - Hardened receipt proof binds actual archived card and private UID stamp; logical job key ignores presentation/owner fields. Exact candidate helper passed 24 checks x 3 against release 951; production preflight, post-settlement recording and archive pruning wired. Current combined CI and historical recovery/atomic persistence remain open.
 - [ ] Stages 3–12 (see MASTER_PLAN.md).
 
-Next session: verify new dedicated CI and continue 2B.2b historical reconciliation design, including chronology and safe transaction boundaries. Do not start stage 3 or enable automatic UID materialization. Stage 1 historical user saves/final regression and long-run overhead remain open.
+Next session: verify new dedicated CI and continue 2B.2b transaction chronology and safe persistence; never replay unproven history. Stage 1 historical user saves/final regression and long-run overhead remain open.
