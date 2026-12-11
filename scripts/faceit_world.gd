@@ -1,6 +1,7 @@
 extends RefCounted
 const LinkConnections = preload("res://scripts/link_faceit_connections.gd")
 const LinkIdentity = preload("res://scripts/identity_link.gd")
+const LinkProfileStatus = preload("res://scripts/link_profile_status.gd")
 const MatchIdentity = preload("res://scripts/identity_match_session.gd")
 const BackgroundIdentity = preload("res://scripts/identity_background_settlement.gd")
 const BackgroundContract = preload("res://scripts/identity_background_contract.gd")
@@ -1100,11 +1101,13 @@ static func advance_world(career: Dictionary, excluded: Array = [], target_day: 
 			totals["last_maps"] = 0
 			totals["last_rounds"] = 0
 			career["background_simulation"] = totals
+		var status_snapshot := LinkProfileStatus.faceit_snapshot(career) if not bool(career.get("_world_generation_active",false)) else {}
 		var chronicle_budget: int=Time.get_ticks_usec()
 		for p in career["faceit_players"]:
 			Chronicle.observe(p,day)
 			if not bool(career.get("_world_generation_active",false)):
 				LinkIdentity.review_appearance(p,career.get("annual_awards",{}).get("honors",{}).get(str(p["id"]),{}),day)
+				LinkProfileStatus.weekly(career,p,day,status_snapshot)
 			if tree!=null and Time.get_ticks_usec()-chronicle_budget>=8000:
 				await tree.process_frame
 				chronicle_budget=Time.get_ticks_usec()
