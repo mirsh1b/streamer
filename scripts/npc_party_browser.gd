@@ -199,23 +199,42 @@ func render() -> void:
 		count_label.text+=tr2("  ·  first 40 shown","  ·  показаны первые 40")
 
 func acceptance_tooltip(preview: Dictionary) -> String:
-	var lines: Array[String]=["Каждый участник принимает решение отдельно. Для вступления должны согласиться все."]
+	var lines: Array[String]=[tr2("Each member decides independently; everyone must accept.","Каждый участник принимает решение отдельно — согласиться должны все.")]
 	for member in preview.get("members",[]):
 		if not member is Dictionary: continue
-		var notes: Array[String]=["разница ELO %d" % int(member.get("elo_gap",0))]
+		var notes: Array[String]=[]
+		notes.append(tr2("ELO %d · gap %d","ELO %d · разница %d") % [int(member.get("elo",0)),int(member.get("elo_gap",0))])
 		if bool(member.get("friend",false)):
-			notes.append("твой друг")
+			notes.append(tr2("friendship L%d · %d days","дружба ур. %d · %d дн.") % [int(member.get("friendship_level",1)),int(member.get("friendship_days",0))])
 		elif float(member.get("vouch",0.0))>=0.005:
-			notes.append("знакомый друг может поручиться")
+			notes.append(tr2("friend's vouch +%.1f pp","поручительство друга +%.1f п.п.") % (float(member.get("vouch",0.0))*100.0))
+		var shared := int(member.get("shared_games",0))
+		var rivals := int(member.get("rival_games",0))
+		var contact_days := int(member.get("contact_days",0))
+		if shared>0: notes.append(tr2("%d games together","совместных матчей: %d") % shared)
+		if rivals>0: notes.append(tr2("%d games as opponents","встреч соперниками: %d") % rivals)
+		if contact_days>0: notes.append(tr2("%d days in contact","дней общения: %d") % contact_days)
+		notes.append(tr2("trust %d · chemistry %d · tension %d","доверие %d · химия %d · напряжение %d") % [int(member.get("trust",40)),int(member.get("chemistry",0)),int(member.get("tension",0))])
+		if bool(member.get("friend",false)):
+			var history_bonus := float(member.get("history_bonus",0.0))
+			var personality_bonus := float(member.get("personality_bonus",0.0))+float(member.get("sociability_bonus",0.0))
+			if history_bonus>=0.001:
+				notes.append(tr2("shared history +%.1f pp","общая история +%.1f п.п.") % (history_bonus*100.0))
+			if absf(personality_bonus)>=0.001:
+				var sign := "+" if personality_bonus>0.0 else ""
+				notes.append(tr2("personality %s%.1f pp","характер %s%.1f п.п.") % [sign,personality_bonus*100.0])
 		var memory := float(member.get("memory",0.0))
-		if int(member.get("encounters",0))>0:
-			if memory>=0.16: notes.append("помнит хорошую игру")
-			elif memory<=-0.16: notes.append("помнит неудачную игру")
-			else: notes.append("помнит прошлые матчи")
-		else:
-			notes.append("раньше не встречались")
-		lines.append("%s — %.1f%% (%s)" % [str(member.get("name","NPC")),float(member.get("chance",0.0))*100.0,", ".join(PackedStringArray(notes))])
-	lines.append("Репутация: %d/100. ELO и отношения учитываются отдельно. Память о матчах постепенно ослабевает." % int(preview.get("respect",0)))
+		if shared+rivals+contact_days>0:
+			if memory>=0.16: notes.append(tr2("remembers a good game","помнит хорошую игру"))
+			elif memory<=-0.16: notes.append(tr2("remembers a poor game","помнит неудачную игру"))
+			else: notes.append(tr2("match memory is fading","воспоминание о матче ослабевает"))
+			if int(member.get("memory_age",-1))>=0:
+				notes.append(tr2("impression %d days ago","впечатление %d дн. назад") % int(member.get("memory_age",0)))
+		elif not bool(member.get("friend",false)):
+			notes.append(tr2("no previous contact","раньше не встречались"))
+		lines.append("%s — %.1f%%\n  %s" % [str(member.get("name","NPC")),float(member.get("chance",0.0))*100.0," · ".join(PackedStringArray(notes))])
+	lines.append(tr2("Your reputation: %d/100. Elo and relationships are judged separately; match memory fades over time.","Твоя репутация: %d/100. ELO и отношения оцениваются отдельно, память о матчах постепенно ослабевает.") % int(preview.get("respect",0)))
+	lines.append(tr2("Overall chance is the product of every member's individual chance.","Общий шанс — произведение индивидуальных шансов всех участников."))
 	return "\n".join(PackedStringArray(lines))
 
 func add_card(entry: Dictionary) -> void:
@@ -259,26 +278,36 @@ func add_card(entry: Dictionary) -> void:
 		rating.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		row.add_child(rating)
 	var row:=Parties.bond(players[0],players[1])
-	body.add_child(text_label(tr2("Team bond · trust %d/100 · %d shared games","Связь · доверие %d/100 · игр в пати: %d") % [int(row["trust"]),int(row["games"])],12,MUTED))
+	body.add_child(text_label(tr2("Group chemistry · trust %d/100 · %d games together","Связь внутри группы · доверие %d/100 · совместных игр: %d") % [int(row["trust"]),int(row["games"])],12,MUTED))
 	var preview: Dictionary=entry.get("preview",{})
 	if str(entry["reason"]).is_empty():
 		var chance := clampf(float(preview.get("chance",0.0)),0.0,1.0)
 		var odds_color := GREEN if chance>=0.45 else (ORANGE if chance>=0.20 else MUTED)
-		var odds := text_label("Общий шанс вступления: %.1f%%" % (chance*100.0),13,odds_color)
+		var odds := text_label(tr2("Overall chance to join: %.1f%%","Общий шанс вступления: %.1f%%") % (chance*100.0),13,odds_color)
 		odds.tooltip_text=acceptance_tooltip(preview)
 		body.add_child(odds)
 		var member_odds: Array[String]=[]
 		for member in preview.get("members",[]):
 			if not member is Dictionary: continue
 			var member_label := "%s — %.0f%%" % [str(member.get("name","NPC")),float(member.get("chance",0.0))*100.0]
+			var signals: Array[String]=[]
 			if bool(member.get("friend",false)):
-				member_label+=" · друг"
+				signals.append(tr2("friend L%d","друг ур.%d") % int(member.get("friendship_level",1)))
 			elif float(member.get("vouch",0.0))>=0.005:
-				member_label+=" · поручительство"
+				signals.append(tr2("vouched","есть поручительство"))
+			var shared := int(member.get("shared_games",0))
+			var rivals := int(member.get("rival_games",0))
+			if shared>0: signals.append(tr2("%d together","вместе %d") % shared)
+			if rivals>0: signals.append(tr2("%d rivals","соперники %d") % rivals)
+			var memory := float(member.get("memory",0.0))
+			if memory>=0.16: signals.append(tr2("good memory","хорошее впечатление"))
+			elif memory<=-0.16: signals.append(tr2("bad memory","плохое впечатление"))
+			if not signals.is_empty():
+				member_label+=" · "+" / ".join(PackedStringArray(signals))
 			member_odds.append(member_label)
-		var breakdown := text_label("Отклик: "+" · ".join(PackedStringArray(member_odds)),11,MUTED)
+		var breakdown := text_label(tr2("Responses: ","Отклик: ")+" · ".join(PackedStringArray(member_odds)),11,MUTED)
 		breakdown.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-		breakdown.custom_minimum_size.y=16
+		breakdown.custom_minimum_size.y=28
 		breakdown.tooltip_text=acceptance_tooltip(preview)
 		body.add_child(breakdown)
 	if players.size()==3:
