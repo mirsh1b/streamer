@@ -23,5 +23,11 @@ Status: implementation increment in main; runtime validation pending. Do not mar
 - Team appointments are planned before the current day's DARKNET shift forecasts, so known training reservations are already available to the work planner. Abstract daily background batches still lack minute-level chronology, but an explicitly planned day must contain a complete 90-minute paid session before a loan can be selected. Unplanned legacy contracts keep their previous fallback. Existing whole-day background commitment gates remain conservative; no additional maps or sleep exceptions.
 - Real months-long career behavior, frequency of suspicion, performance and balance have not been measured. No new simulation or test was run.
 
+## Follow-up: persistent familiarity and evidence consistency
+- Repeatedly encountered teammates now retain a compact observer-local baseline of up to 12 separate days for up to 16 familiar accounts. Retention uses the existing 90-day evidence window. Ordinary 20-match reference eviction no longer erases all familiarity; no additional full match cards are pinned. The same validated numeric observations are used after JSON reload, and older ratings with incompatible models are excluded.
+- The dated UI history now normalizes aliases of the same match ID and groups consistent observations by day/channel, like the summary. Conflicting same-day observations are displayed as disputed, including profiles with only disputed evidence. Hearsay remains distinct from direct evidence.
+- Daily background account selection excludes missing, ready, expired and non-boost orders, for both leads and helpers. This is a contract lifecycle correction, not a change to the work quota, prices or eligibility.
+- Regression fixtures cover a reunion after unrelated matches and save reload, opposing-team isolation and conflicting same-day observations. Fixtures were added, not run.
+
 ## Verification to perform when authorized
 Check identity encounter memory and UI, customer history, paid shift plan, team practice attendance, human/LIVE selection and old saves. Compare career-level outcomes with matched seeds and audit no unauthorized identity exposure. New trust/referral, resolved communication/privacy, JSON round-trip, evidence expiry and empty/fragmented work-plan regression assertions were added but not executed.
