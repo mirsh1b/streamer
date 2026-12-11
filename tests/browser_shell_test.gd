@@ -212,13 +212,20 @@ func _run() -> void:
 	game.call("_refresh_time_controls")
 	var next_morning := game.find_child("GlobalNextMorning",true,false) as Button
 	assert(next_morning!=null and next_morning.disabled)
-	for speed in [2,3,1,3]:
-		var speed_button := game.find_child("GlobalMorningSpeed%d"%speed,true,false) as Button
-		assert(speed_button!=null and not speed_button.disabled)
+	# Exercise the current three UI options, including the unpaced MAX mode.
+	assert(game.find_child("GlobalMorningSpeed2",true,false)==null)
+	for speed in [3.0,0.0,1.0,0.0,3.0]:
+		var speed_name := "GlobalMorningSpeedMax" if speed==0.0 else "GlobalMorningSpeed%d"%int(speed)
+		var speed_button := game.find_child(speed_name,true,false) as Button
+		assert(speed_button!=null and not speed_button.disabled,"Missing or disabled morning speed: "+speed_name)
 		speed_button.pressed.emit()
-		assert(float(game.get("morning_speed"))==float(speed))
+		assert(float(game.get("morning_speed"))==speed)
 		assert(float(game.get("clock_speed"))==saved_clock_speed)
 		assert(speed_button.button_pressed)
+		if speed==0.0:
+			game.call("_refresh_sleep_progress_ui")
+			var max_status := game.get("global_clock_status") as Label
+			assert(max_status.text.contains("×MAX"),"MAX must be visible while sleep is running")
 	game.set("activity_progress",37)
 	game.call("_refresh_sleep_progress_ui")
 	var time_status := game.get("global_clock_status") as Label
