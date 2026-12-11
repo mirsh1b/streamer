@@ -18,10 +18,10 @@ jobs:
       - name: Checkout current main
         uses: actions/checkout@v4
 
-      - name: Install Godot 4.8
+      - name: Install Godot 4.7.2
         uses: chickensoft-games/setup-godot@v2
         with:
-          version: 4.8.0
+          version: 4.7.2.0
           use-dotnet: false
           include-templates: false
 
@@ -29,7 +29,7 @@ jobs:
         run: |
           mkdir -p test-output
           godot --version | tee test-output/engine-version.log
-          grep -F "4.8.stable" test-output/engine-version.log
+          grep -F "4.7.2.stable" test-output/engine-version.log
 
       - name: Import project with supported engine
         run: |
