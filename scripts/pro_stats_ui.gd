@@ -453,8 +453,8 @@ static func _interactive_match_result(ui,row: HBoxContainer,body: VBoxContainer,
 	surface.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	surface.focus_mode=Control.FOCUS_ALL
 	surface.tooltip_text="Открыть подробный протокол матча"
-	var normal_style := ui._make_style(BG if alternate else Color("#323d49"),LINE,0)
-	var hover_style := ui._make_style(Color("#3a5064"),BLUE,1)
+	var normal_style: StyleBoxFlat = ui._make_style(BG if alternate else Color("#323d49"),LINE,0)
+	var hover_style: StyleBoxFlat = ui._make_style(Color("#3a5064"),BLUE,1)
 	surface.add_theme_stylebox_override("panel",normal_style)
 	var set_hover := func(active: bool) -> void:
 		if is_instance_valid(surface):
