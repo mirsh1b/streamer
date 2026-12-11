@@ -1613,6 +1613,7 @@ static func _profile_friend_ids(ui,id: String) -> Array:
 		var key := str(member)
 		if key.is_empty() or key==id: continue
 		if id=="you" and not Rules.is_friend(ui.career,key) and not team_ids.has(key): continue
+		if key=="you" and Rules.is_blocked(ui.career,id): continue
 		if key=="you" and not Rules.is_friend(ui.career,id) and not team_ids.has("you"): continue
 		unique[key]=true
 	if id!="you" and (Rules.is_friend(ui.career,id) or team_ids.has("you")): unique["you"]=true
