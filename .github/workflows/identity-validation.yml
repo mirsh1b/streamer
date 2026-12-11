@@ -47,6 +47,8 @@ jobs:
           run_test identity_save_guard_test 'IDENTITY SAVE GUARD: 28 checks; 0 failures'
           run_test identity_match_session_test 'IDENTITY MATCH SESSION: 32 checks; 0 failures'
           run_test identity_match_session_game_test 'IDENTITY MATCH GAME: 28 checks; 0 failures'
+          run_test identity_match_evidence_test 'IDENTITY MATCH EVIDENCE: 22 checks; 0 failures'
+          run_test identity_match_evidence_game_test 'IDENTITY MATCH EVIDENCE GAME: 15 checks; 0 failures'
       - uses: actions/upload-artifact@v4
         if: always()
         with:

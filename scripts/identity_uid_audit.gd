@@ -2,6 +2,7 @@ extends RefCounted
 
 # Offline migration gate. No gameplay consumer and no second ownership ledger.
 const Identity = preload("res://scripts/identity_foundation.gd")
+const MatchEvidence = preload("res://scripts/identity_match_evidence.gd")
 
 static func _dict(value: Variant) -> Dictionary:
 	return value if value is Dictionary else {}
@@ -150,8 +151,11 @@ static func _shape_issues(c: Dictionary) -> Array:
 static func _report(c: Dictionary, entries: Array) -> Dictionary:
 	var snapshot := Identity.snapshot(c)
 	var refs := _references(c)
+	var historical := MatchEvidence.scan(c)
+	for uid in historical["refs"]:
+		for source in historical["refs"][uid]: _reference(refs,uid,source)
 	var locations := {}
-	var report := {"missing":[],"invalid":[],"duplicates":{},"review":[],"issues":snapshot["issues"]+_shape_issues(c),"conflicts":snapshot["conflicts"],"ready":false}
+	var report := {"missing":[],"invalid":[],"duplicates":{},"review":[],"issues":snapshot["issues"]+_shape_issues(c)+historical["issues"],"conflicts":snapshot["conflicts"],"ready":false}
 	for entry in entries:
 		var uid: String=entry["uid"]
 		var path: String=entry["path"]

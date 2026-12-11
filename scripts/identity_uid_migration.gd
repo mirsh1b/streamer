@@ -1,4 +1,5 @@
 extends RefCounted
+const MatchEvidence = preload("res://scripts/identity_match_evidence.gd")
 
 # Repair existing allocation counters from surviving evidence. A slot is not
 # an account UID; a sold or borrowed UID can live under a different holder.
@@ -77,6 +78,9 @@ static func repair(c: Dictionary, accounts: Dictionary) -> void:
 	for uid in _dict(service.get("posted_uids")):
 		_observe(uid,marks)
 	_history(_dict(c.get("faceit_moderation")).get("loss_ledger"),marks)
+	# Match evidence reserves the UID even after the last account is deleted.
+	var historical := MatchEvidence.scan(c,accounts)
+	for uid in historical["refs"]: _observe(uid,marks)
 	# Counters are monotonic; do not lower an existing valid high-water mark.
 	accounts["next_alt_serial"]=maxi(_counter(accounts.get("next_alt_serial",1)),int(marks["you"]))
 	var serials := _dict(accounts.get("next_npc_serial"))
