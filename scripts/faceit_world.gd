@@ -933,6 +933,10 @@ static func _append(profile: Dictionary, entry: Dictionary, delta: int) -> void:
 	if not entry.has("elo_before"): entry["elo_before"]=old_elo
 	entry["elo_after"]=int(profile["elo"])
 	entry["elo_delta_actual"]=int(profile["elo"])-old_elo
+	var match_day := int(entry.get("day",0))
+	if match_day>0:
+		var period := Rules.season_period(match_day)
+		RecentStats.record_season_peak(profile,entry,period,(period-1)*Rules.SEASON_DAYS+1)
 	if profile.has("career_life"):
 		profile["career_life"]["peak_elo"] = maxi(int(profile["career_life"]["peak_elo"]), int(profile["elo"]))
 	if profile.has("peak_elo"):
