@@ -61,7 +61,7 @@ func _test_exact_hot_paths() -> void:
 		for role in ["SUPPORT","RIFLER"]:
 			for utility in [0,1,3]:
 				for chemistry in [0.8,1.0,1.2]:
-					var expected := (0.65+0.60*quality)*(1.35 if role=="SUPPORT" and utility>0 else 1.0)*chemistry
+					var expected: float = (0.65+0.60*quality)*(1.35 if role=="SUPPORT" and utility>0 else 1.0)*chemistry
 					assert(RankedModel.assist_weight_from_quality(quality,utility,role,chemistry)==expected)
 	var club := {"cash":100,"sponsor":0,"operations":0,"wages":0,"income":0,"ledger":[]}
 	ClubMarket._post_club(club,"sponsor",50,2)

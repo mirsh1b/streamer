@@ -803,12 +803,13 @@ static func cup_pairs(cup: Dictionary) -> Array:
 # The complete bracket uses one coordinate system for all match cards
 # and connectors; varying font metrics cannot displace the winner paths.
 class CupTreeCanvas extends Control:
-	const CARD_W := 206.0
-	const CARD_H := 104.0
-	const PITCH := 122.0
-	const GAP := 30.0
-	const HEAD := 42.0
+	const CARD_W := 220.0
+	const CARD_H := 116.0
+	const PITCH := 138.0
+	const GAP := 36.0
+	const HEAD := 46.0
 	var stages: Array=[]
+	var ink := Color("#ff922f")
 	func _ready() -> void:
 		mouse_filter=Control.MOUSE_FILTER_PASS
 		queue_redraw()
@@ -816,6 +817,13 @@ class CupTreeCanvas extends Control:
 		var factor := float(1<<stage)
 		return Vector2(float(stage)*(CARD_W+GAP)+CARD_W*0.5,HEAD+(float(index)+0.5)*PITCH*factor)
 	func _draw() -> void:
+		if stages.is_empty(): return
+		# Distinct column lanes make a 64-person draw readable at a glance.
+		for stage in range(stages.size()):
+			var x := float(stage)*(CARD_W+GAP)
+			var lane := Rect2(Vector2(x,0),Vector2(CARD_W,size.y))
+			draw_rect(lane,Color(ink,0.035 if stage==stages.size()-1 else 0.015))
+			draw_line(Vector2(x,HEAD-8),Vector2(x+CARD_W,HEAD-8),Color(ink,0.55 if stage==stages.size()-1 else 0.18),1.0,true)
 		for stage in range(stages.size()-1):
 			for i in range(stages[stage].size()):
 				var src := match_center(stage,i)+Vector2(CARD_W*0.5,0)
@@ -823,10 +831,74 @@ class CupTreeCanvas extends Control:
 				var middle := src.x+GAP*0.5
 				var match_row: Dictionary=stages[stage][i]
 				var winner := str(match_row.get("winner",""))
-				var tint := Color("#465366") if winner.is_empty() else (Color("#ffad60") if winner=="you" else Color("#67c79d"))
-				draw_polyline(PackedVector2Array([src,Vector2(middle,src.y),Vector2(middle,dst.y),dst]),tint,2.0,true)
-				draw_circle(src,2.4,tint)
-				draw_circle(dst,2.4,tint)
+				var bye := bool(match_row.get("bye",false))
+				var tint := Color("#3d495b") if winner.is_empty() else (Color("#ffad60") if winner=="you" else (Color("#7f9e97") if bye else Color("#67c79d")))
+				# Stop at each next-round input separately, rather than drawing
+				# the two paths over one shared vertical segment.
+				dst.y+=-12.0 if i%2==0 else 12.0
+				var points := PackedVector2Array([src,Vector2(middle,src.y),Vector2(middle,dst.y),dst])
+				if not winner.is_empty(): draw_polyline(points,Color(tint,0.12),6.0,true)
+				draw_polyline(points,tint,2.2 if not winner.is_empty() else 1.2,true)
+				draw_circle(src,2.5,tint,true,-1.0,true)
+				draw_circle(dst,2.5,tint,true,-1.0,true)
+
+# Read-only navigation overview of the real canvas. No polling and no
+# per-frame redraw: only data changes, resizing or scrollbar movement.
+class CupMiniMap extends Control:
+	var canvas: CupTreeCanvas
+	var viewport_scroll: ScrollContainer
+	func _ready() -> void:
+		mouse_filter=Control.MOUSE_FILTER_STOP
+		mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+		resized.connect(queue_redraw)
+	func area() -> Rect2:
+		return Rect2(Vector2(8,7),Vector2(maxf(1.0,size.x-16.0),maxf(1.0,size.y-14.0)))
+	func _draw() -> void:
+		if not is_instance_valid(canvas) or not is_instance_valid(viewport_scroll): return
+		var field := area()
+		var extent := canvas.custom_minimum_size
+		if extent.x<=0 or extent.y<=0: return
+		var ratio := field.size/extent
+		draw_style_box(_background(),Rect2(Vector2.ZERO,size))
+		for stage in range(canvas.stages.size()):
+			for i in range(canvas.stages[stage].size()):
+				var pair: Dictionary=canvas.stages[stage][i]
+				var center := field.position+canvas.match_center(stage,i)*ratio
+				var own: bool=pair.get("a","")=="you" or pair.get("b","")=="you"
+				var resolved: bool=not str(pair.get("winner","")).is_empty()
+				var tint := Color("#ffad60") if own else (Color("#67c79d") if resolved else Color("#4b576b"))
+				var width := maxf(2.0,CupTreeCanvas.CARD_W*ratio.x*0.78)
+				var height := maxf(1.0,CupTreeCanvas.CARD_H*ratio.y*0.65)
+				draw_rect(Rect2(center-Vector2(width,height)*0.5,Vector2(width,height)),tint)
+		var horizontal := viewport_scroll.get_h_scroll_bar()
+		var vertical := viewport_scroll.get_v_scroll_bar()
+		var origin := Vector2(horizontal.value,vertical.value)
+		var visible_size := Vector2(horizontal.page,vertical.page).min(extent)
+		var visible_box := Rect2(field.position+origin*ratio,visible_size*ratio).intersection(field)
+		draw_rect(visible_box,Color(canvas.ink,0.12))
+		draw_rect(visible_box,canvas.ink,false,1.5,true)
+	func _background() -> StyleBoxFlat:
+		var box := StyleBoxFlat.new()
+		box.bg_color=Color("#101722")
+		box.border_color=Color("#374359")
+		box.set_border_width_all(1)
+		box.set_corner_radius_all(6)
+		return box
+	func _gui_input(event:InputEvent) -> void:
+		if not is_instance_valid(canvas) or not is_instance_valid(viewport_scroll): return
+		if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
+			_go(event.position)
+			accept_event()
+		elif event is InputEventMouseMotion and (event.button_mask&MOUSE_BUTTON_MASK_LEFT)!=0:
+			_go(event.position)
+			accept_event()
+	func _go(point:Vector2) -> void:
+		var field := area()
+		var fraction := ((point-field.position)/field.size).clamp(Vector2.ZERO,Vector2.ONE)
+		var pos := fraction*canvas.custom_minimum_size
+		viewport_scroll.scroll_horizontal=roundi(pos.x-viewport_scroll.get_h_scroll_bar().page*0.5)
+		viewport_scroll.scroll_vertical=roundi(pos.y-viewport_scroll.get_v_scroll_bar().page*0.5)
+		queue_redraw()
 
 static func _round_captions(ui,capacity: int) -> Array:
 	var captions: Array=[]
@@ -915,6 +987,10 @@ static func _bracket(ui,parent:Control,cup:Dictionary) -> void:
 		var scroll := bracket.find_child("AimBracketScroll",true,false) as ScrollContainer
 		if is_instance_valid(scroll): scroll.set_deferred("scroll_vertical",0),false,false,34)
 	jump.custom_minimum_size.x=94
+	var overview := HFlowContainer.new()
+	overview.name="AimBracketTotals"
+	overview.add_theme_constant_override("h_separation",6)
+	bracket.add_child(overview)
 	var legend := HFlowContainer.new()
 	bracket.add_child(legend)
 	_cup_chip(legend,_localized(ui,"YOUR MATCH","ТВОЙ МАТЧ"),ORANGE)
@@ -923,6 +999,9 @@ static func _bracket(ui,parent:Control,cup:Dictionary) -> void:
 	var live := label("",12,GREEN,true)
 	live.name="AimBracketLiveStatus"
 	bracket.add_child(live)
+	var inspector := column(bracket,4)
+	inspector.name="AimMatchInspector"
+	inspector.hide()
 	var target := column(bracket,0)
 	target.name="AimBracketTarget"
 	bracket.set_meta("cup_picker",picker)
@@ -990,8 +1069,12 @@ static func _sync_bracket(ui,bracket:Control,cup:Dictionary,stages:Array,selecti
 			var color := GREEN if int(r[0])+int(r[1])==int(r[2]) else (ORANGE if bool(r[3]) else MUTED)
 			_cup_chip(ribbon,"%s  %d/%d"%[str(captions[stage]),int(r[0])+int(r[1]),int(r[2])],color)
 		ribbon.set_meta("revision",progress_signature)
+	_refresh_bracket_totals(ui,bracket,stages)
+	_refresh_match_inspector(ui,bracket,cup,stages)
 	var status := bracket.find_child("AimBracketLiveStatus",true,false) as Label
-	status.text=_localized(ui,"● LIVE · updates with the game clock","● LIVE · обновляется по игровому времени")
+	var ended: bool=str(cup.get("status","")) in ["FINISHED","CHAMPION","ELIMINATED","EXPIRED","CANCELLED"]
+	status.text=_localized(ui,"ARCHIVE · final results","АРХИВ · итоговые результаты") if ended else _localized(ui,"● LIVE · updates with the game clock","● LIVE · обновляется по игровому времени")
+	status.add_theme_color_override("font_color",MUTED if ended else GREEN)
 	var items := _bracket_items(cup,stages,selection)
 	var keys: Array=[]
 	for pair in items: keys.append(_match_key(pair))
@@ -1014,9 +1097,24 @@ static func _sync_bracket(ui,bracket:Control,cup:Dictionary,stages:Array,selecti
 		if selection==0:
 			var canvas := CupTreeCanvas.new()
 			canvas.stages=stages
+			canvas.ink=_cup_ink(Aim.prize_pool(cup))
 			canvas.custom_minimum_size=Vector2(stages.size()*(CupTreeCanvas.CARD_W+CupTreeCanvas.GAP)-CupTreeCanvas.GAP,CupTreeCanvas.HEAD+maxi(1,stages[0].size())*CupTreeCanvas.PITCH)
 			scroll.add_child(canvas)
 			layout=canvas
+			var overview_map := CupMiniMap.new()
+			overview_map.name="AimBracketMiniMap"
+			overview_map.canvas=canvas
+			overview_map.viewport_scroll=scroll
+			overview_map.custom_minimum_size.y=88
+			overview_map.tooltip_text=_localized(ui,"Click or drag to navigate the complete bracket","Нажми или перетащи, чтобы перемещаться по всей сетке")
+			target.add_child(overview_map)
+			target.move_child(overview_map,0)
+			scroll.get_h_scroll_bar().value_changed.connect(func(_value:float):
+				if is_instance_valid(overview_map): overview_map.queue_redraw())
+			scroll.get_v_scroll_bar().value_changed.connect(func(_value:float):
+				if is_instance_valid(overview_map): overview_map.queue_redraw())
+			scroll.get_h_scroll_bar().changed.connect(overview_map.queue_redraw)
+			scroll.get_v_scroll_bar().changed.connect(overview_map.queue_redraw)
 			for stage in range(stages.size()):
 				var h := strong_label(str(captions[stage]),13,ORANGE if stage==stages.size()-1 else WHITE)
 				h.position=Vector2(stage*(CupTreeCanvas.CARD_W+CupTreeCanvas.GAP),0)
@@ -1039,6 +1137,8 @@ static func _sync_bracket(ui,bracket:Control,cup:Dictionary,stages:Array,selecti
 			var canvas := layout as CupTreeCanvas
 			canvas.stages=stages
 			canvas.queue_redraw()
+			var current_map := target.get_node_or_null("AimBracketMiniMap") as CupMiniMap
+			if is_instance_valid(current_map): current_map.queue_redraw()
 	# Only add/remove a slot when the selected path changes. Stable match IDs
 	# preserve the scroll container and unaffected clickable profile controls.
 	for key in slots.keys():
@@ -1071,7 +1171,7 @@ static func _sync_bracket(ui,bracket:Control,cup:Dictionary,stages:Array,selecti
 			child.queue_free()
 		if selection==stages.size()+1:
 			slot.add_child(strong_label(str(captions[int(pair["stage"])]),12,MUTED))
-		_bracket_pair(ui,slot,pair,cup)
+		_bracket_pair(ui,slot,pair,cup,bracket)
 		fingerprints[key]=signature
 		if was_present and slot.is_visible_in_tree() and not str(pair.get("winner","")).is_empty():
 			slot.modulate=Color(1.0,1.0,1.0,0.78)
@@ -1091,7 +1191,7 @@ static func _sync_bracket(ui,bracket:Control,cup:Dictionary,stages:Array,selecti
 	target.set_meta("layout_key",layout_key)
 	target.set_meta("keys",keys)
 
-static func _bracket_pair(ui,parent:Control,pair:Dictionary,cup:Dictionary) -> void:
+static func _bracket_pair(ui,parent:Control,pair:Dictionary,cup:Dictionary,bracket:Control=null) -> void:
 	var mine: bool=pair.get("a","")=="you" or pair.get("b","")=="you"
 	var bye := bool(pair.get("bye",false))
 	var finished := not str(pair.get("winner","")).is_empty()
@@ -1107,7 +1207,19 @@ static func _bracket_pair(ui,parent:Control,pair:Dictionary,cup:Dictionary) -> v
 	frame.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	c.add_theme_constant_override("separation",2)
 	var head := row(c,4)
-	head.add_child(fixed_label("M%02d"%(int(pair.get("match_index",0))+1),10,MUTED))
+	var match_caption := "M%02d"%(int(pair.get("match_index",0))+1)
+	if is_instance_valid(bracket):
+		var inspect := action(head,match_caption+"  ↗",func():
+			bracket.set_meta("inspected_match",_match_key(pair))
+			_refresh_match_inspector(ui,bracket,bracket.get_meta("cup_model",{}),bracket.get_meta("cup_stages",[])),false,false,22)
+		inspect.name="AimInspectMatch"
+		inspect.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+		inspect.custom_minimum_size.x=58
+		inspect.add_theme_font_size_override("font_size",11)
+		inspect.tooltip_text=_localized(ui,"Open match details","Открыть детали матча")
+		inspect.add_theme_stylebox_override("normal",surface(Color("#202a39"),LINE,2))
+	else:
+		head.add_child(fixed_label(match_caption,10,MUTED))
 	var status := _localized(ui,"● LIVE","● LIVE") if playing else (_localized(ui,"BYE","BYE") if bye else (_localized(ui,"FORFEIT","НЕЯВКА") if forfeit else (_localized(ui,"FINAL","СЫГРАН") if finished else (_localized(ui,"NEXT","СЛЕДУЮЩИЙ") if current else _localized(ui,"PENDING","ОЖИДАНИЕ")))))
 	var tag := label(status,10,ORANGE if current and not finished else (GREEN if finished and not bye and not forfeit else MUTED))
 	tag.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -1132,7 +1244,8 @@ static func _bracket_pair(ui,parent:Control,pair:Dictionary,cup:Dictionary) -> v
 		var caption := ("BYE" if bye else _localized(ui,"TBD","—")) if id.is_empty() else name_for(ui,id)
 		var n := profile_link(ui,r,id,caption+(" *" if projected else ""),12,tint)
 		if projected: n.tooltip_text+=" · "+_localized(ui,"Expected entrant, not registered","Ожидаемый участник, не зарегистрирован")
-		r.add_child(fixed_label(scores[i] if scores.size()==2 else "—",15,tint,23))
+		var score_label := fixed_label(scores[i] if scores.size()==2 else "—",16,GREEN if won and not bye else tint,26)
+		r.add_child(score_label)
 	var map_scores: Array[String]=[]
 	if best_of==3:
 		for map_result in pair.get("maps",[]):
@@ -1144,6 +1257,110 @@ static func _bracket_pair(ui,parent:Control,pair:Dictionary,cup:Dictionary) -> v
 	details.tooltip_text=footer
 	details.mouse_filter=Control.MOUSE_FILTER_STOP
 	c.add_child(details)
+
+static func _refresh_bracket_totals(ui,bracket:Control,stages:Array) -> void:
+	var totals := bracket.find_child("AimBracketTotals",true,false) as HFlowContainer
+	if not is_instance_valid(totals): return
+	var matches:=0
+	var played:=0
+	var byes:=0
+	var forfeits:=0
+	for stage in stages:
+		for pair in stage:
+			matches+=1
+			if bool(pair.get("bye",false)): byes+=1
+			elif bool(pair.get("forfeit",false)): forfeits+=1
+			elif not str(pair.get("winner","")).is_empty(): played+=1
+	var revision: Array=[matches,played,byes,forfeits]
+	if totals.get_meta("revision",[])==revision: return
+	totals.set_meta("revision",revision)
+	for child in totals.get_children():
+		totals.remove_child(child)
+		child.queue_free()
+	_cup_chip(totals,_localized(ui,"PLAYED %d","СЫГРАНО %d")%played,GREEN)
+	_cup_chip(totals,"BYE %d"%byes,MUTED)
+	if forfeits>0: _cup_chip(totals,_localized(ui,"FORFEITS %d","НЕЯВКИ %d")%forfeits,RED)
+	_cup_chip(totals,_localized(ui,"LEFT %d","ОСТАЛОСЬ %d")%(matches-played-byes-forfeits),ORANGE)
+
+# Match details are derived only from actual recorded rounds and maps.
+# The inspector follows its match key, even when that match settles.
+static func _refresh_match_inspector(ui,bracket:Control,cup:Dictionary,stages:Array) -> void:
+	var inspector := bracket.find_child("AimMatchInspector",true,false) as Control
+	if not is_instance_valid(inspector): return
+	var key := str(bracket.get_meta("inspected_match",""))
+	if key.is_empty():
+		inspector.hide()
+		return
+	var match_row: Dictionary={}
+	for stage in stages:
+		for pair in stage:
+			if _match_key(pair)==key:
+				match_row=pair
+				break
+		if not match_row.is_empty(): break
+	if match_row.is_empty():
+		inspector.hide()
+		return
+	var round_history: Array=[match_row.get("rounds",[])]
+	for map_result in match_row.get("maps",[]): round_history.append(map_result.get("rounds",[]))
+	var signature := [key,_pair_signature(match_row,cup),round_history]
+	if inspector.get_meta("revision",[])==signature:
+		inspector.show()
+		return
+	inspector.set_meta("revision",signature)
+	for child in inspector.get_children():
+		inspector.remove_child(child)
+		child.queue_free()
+	var details := panel(inspector,"",_cup_ink(Aim.prize_pool(cup)),Color("#111824"),8)
+	var top := row(details,6)
+	var captions := _round_captions(ui,int(cup.get("capacity",8)))
+	var title := strong_label("%s  /  M%02d"%[str(captions[int(match_row["stage"])]),int(match_row["match_index"])+1],15,WHITE)
+	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	top.add_child(title)
+	var close := action(top,"×",func():
+		bracket.set_meta("inspected_match","")
+		inspector.hide(),false,false,28)
+	close.custom_minimum_size.x=34
+	close.size_flags_horizontal=Control.SIZE_SHRINK_END
+	var versus := row(details,6)
+	var scores: PackedStringArray=str(match_row.get("score","—:—")).split(":")
+	for side in range(2):
+		var id := str(match_row.get("a" if side==0 else "b",""))
+		var winner: bool=not id.is_empty() and id==str(match_row.get("winner",""))
+		var team := column(versus,2)
+		if not id.is_empty(): avatar(team,ui,id,30)
+		profile_link(ui,team,id,name_for(ui,id),14,GREEN if winner else (ORANGE if id=="you" else WHITE))
+		var number := strong_label(scores[side] if scores.size()==2 else "—",25,GREEN if winner else WHITE)
+		number.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		team.add_child(number)
+	if bool(match_row.get("bye",false)):
+		details.add_child(label(_localized(ui,"Free advance. No map was played.","Проход без игры. Карта не игралась."),12,MUTED,true))
+	elif bool(match_row.get("forfeit",false)):
+		details.add_child(label(_localized(ui,"Forfeit. No fabricated round history.","Неявка. История раундов не выдумывается."),12,MUTED,true))
+	else:
+		var maps: Array=match_row.get("maps",[])
+		if maps.is_empty() and not match_row.get("rounds",[]).is_empty():
+			maps=[{"rounds":match_row["rounds"]}]
+		for i in range(maps.size()):
+			var map_result: Dictionary=maps[i]
+			var rounds: Array=map_result.get("rounds",[])
+			if rounds.is_empty(): continue
+			var track := HFlowContainer.new()
+			track.add_theme_constant_override("h_separation",3)
+			track.add_theme_constant_override("v_separation",3)
+			details.add_child(fixed_label(_localized(ui,"MAP %d","КАРТА %d")%(i+1),11,MUTED))
+			details.add_child(track)
+			for j in range(rounds.size()):
+				var side:=int(rounds[j])
+				if side!=0 and side!=1: continue
+				var tile:=ColorRect.new()
+				tile.color=Color("#70d8a5") if side==0 else Color("#718cc2")
+				tile.custom_minimum_size=Vector2(12,9)
+				tile.tooltip_text="%s %d · %s"%[_localized(ui,"Round","Раунд"),j+1,name_for(ui,str(match_row.get("a" if side==0 else "b","")))]
+				track.add_child(tile)
+		if maps.is_empty():
+			details.add_child(label(_localized(ui,"Round details appear after a real map settles.","Раунды появятся после завершения реальной карты."),12,MUTED,true))
+	inspector.show()
 
 static func _cup_stamp(stamp: int) -> String:
 	return Calendar.date_text(floori(float(stamp)/1440.0)+1)+" "+Calendar.clock_text(stamp%1440)
@@ -1191,6 +1408,8 @@ static func _cup_view_data(ui) -> Dictionary:
 		bracket=Aim.preview_bracket(copied)
 		bracket["id"]=str(reg["id"])
 		bracket["status"]=str(reg["status"])
+		bracket["first_prize"]=Aim.prize_for(reg,true)
+		bracket["second_prize"]=Aim.prize_for(reg,false)
 	else:
 		bracket=bracket.duplicate()
 	bracket["display_live"]=display_live and active
