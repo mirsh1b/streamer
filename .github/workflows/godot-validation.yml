@@ -188,6 +188,9 @@ jobs:
           timeout 30s godot --headless --path . --script res://tests/generation_memo_scope_test.gd 2>&1 | tee test-output/generation-memo.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Assertion failed' test-output/generation-memo.log; then exit 1; fi
           grep -F 'PASS: isolated generation memo' test-output/generation-memo.log
+          timeout 30s godot --headless --path . --script res://tests/optimization_fixture_test.gd 2>&1 | tee test-output/optimization-fixture.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Assertion failed' test-output/optimization-fixture.log; then exit 1; fi
+          grep -F 'PASS: exact visible ranking rows and verified cooperative save' test-output/optimization-fixture.log
       - name: Verify visible main menu before simulation
         shell: bash
         run: |
