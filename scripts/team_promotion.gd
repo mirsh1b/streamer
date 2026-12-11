@@ -178,6 +178,8 @@ static func accept(c: Dictionary,accepted: bool) -> bool:
 static func commit_group(c: Dictionary,proposal: Dictionary,day: int) -> bool:
 	var previous: Dictionary=proposal.get("team",{})
 	if previous.is_empty() or int(proposal.get("day",0))!=day: return false
+	# Guard the final roster mutation too; acceptance can be followed by a save edit.
+	if str(previous.get("key",""))=="player" and not Pro.profile_link_ready(c): return false
 	var fresh:=group(c,str(previous["key"]),day)
 	if fresh.is_empty() or not same(fresh["ids"],previous["ids"]) or fresh["roles"]!=previous["roles"]: return false
 	var tag:=str(proposal["tag"])
@@ -231,7 +233,15 @@ static func commit_group(c: Dictionary,proposal: Dictionary,day: int) -> bool:
 static func market_review(c: Dictionary,day: int) -> void:
 	var o: Dictionary=state(c)["offer"]
 	if o.get("status","") in ["PENDING","ACCEPTED"] and day>=int(o.get("day",0)):
-		o["status"]="SIGNED" if o["status"]=="ACCEPTED" and commit_group(c,o,day) else "CANCELLED"
+		var offer_team: Variant=o.get("team",{})
+		var player_offer := offer_team is Dictionary and str(offer_team.get("key",""))=="player"
+		if o.get("status","")=="ACCEPTED" and player_offer and not Pro.profile_link_ready(c):
+			# Do not destroy an accepted promotion if the player temporarily lost
+			# their connection. It remains accepted and retries after relinking.
+			o["link_required"]=true
+		else:
+			o.erase("link_required")
+			o["status"]="SIGNED" if o["status"]=="ACCEPTED" and commit_group(c,o,day) else "CANCELLED"
 	var keys: Array=c.get("living_world",{}).get("mixes",{}).keys()
 	keys.sort()
 	for key in keys:

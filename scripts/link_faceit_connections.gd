@@ -186,7 +186,17 @@ static func pro_member(c: Dictionary, person_id: String) -> bool:
 	var status := str(ProDossier.membership(c,person_id).get("status",""))
 	if status in ["ACTIVE","CONFLICT"]: return true
 	if person_id=="you":
-		var deal: Dictionary=c.get("pro_career",{}).get("contract",{})
+		# An accepted amateur-to-pro promotion is already a binding commitment:
+		# keep at least one LINK-connected FACEIT account until the transfer lands.
+		var promotion_state: Variant=c.get("team_promotion",{})
+		if promotion_state is Dictionary:
+			var promotion_offer: Variant=promotion_state.get("offer",{})
+			if promotion_offer is Dictionary and promotion_offer.get("status","")=="ACCEPTED":
+				var promotion_team: Variant=promotion_offer.get("team",{})
+				if promotion_team is Dictionary and str(promotion_team.get("key",""))=="player":
+					return true
+		var deal: Variant=c.get("pro_career",{}).get("contract",{})
+		if not deal is Dictionary: return false
 		var day := int(c.get("day",1))
 		return not str(deal.get("tag","")).is_empty() and int(deal.get("start",day))<=day and day<int(deal.get("end",0))
 	for raw in c.get("faceit_players",[]):

@@ -328,7 +328,13 @@ static func build_promotion(ui,parent: Control,busy: bool) -> void:
 			var p:=A.owner(c,id)
 			panel.add_child(ui._profile_button(id,str(p.get("name",id))+" · "+str(role),28,80))
 		label(ui,panel,"Твоя зарплата: $%d/день"%int(offer["human"].get("daily",0)),14,LIME,true)
-		if status=="ACCEPTED": label(ui,panel,"Принято · ждём трансферного окна",13,AMBER,true)
+		if status=="ACCEPTED":
+			var link_ready := P.profile_link_ready(c)
+			if link_ready:
+				label(ui,panel,"Принято · ждём трансферного окна",13,AMBER,true)
+			else:
+				label(ui,panel,"Переход принят, но оформление приостановлено: восстанови привязку FACEIT к LINK. Предложение не будет потеряно.",13,AMBER,true)
+				button(ui,panel,"Восстановить привязку FACEIT ↔ LINK",Callable(ui,"_open_pro_link_setup"),busy,true)
 		else:
 			var link_ready := P.profile_link_ready(c)
 			if not link_ready:

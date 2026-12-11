@@ -543,7 +543,7 @@ static func _link_change(ui,slot: String,expected_uid: String,connect: bool) -> 
 		ui.social_notice=""
 		ui._save_faceit_social()
 	elif not connect and LinkConnections.pro_member(c,"you"):
-		ui.social_notice="Пока действует профессиональный контракт, нужно оставить хотя бы одну привязку FACEIT к LINK."
+		ui.social_notice="Пока действует профессиональный контракт или ожидается уже принятый переход, нужно оставить хотя бы одну привязку FACEIT к LINK."
 		ui._show_page("SOCIAL")
 
 static func _link_publish(ui,slot: String,expected_uid: String,publish: bool) -> void:
