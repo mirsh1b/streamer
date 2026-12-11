@@ -1080,12 +1080,15 @@ static func advance_world(career: Dictionary, excluded: Array = [], target_day: 
 		trading.daily(career,day,reserved)
 		if tree!=null: await tree.process_frame
 		Moderation.review(career, day)
+		# Reserve the actual team calendar before forecasting or assigning
+		# paid shifts. Otherwise a morning plan could overlap an appointment
+		# created later in the same day. Existing live gates still apply.
+		if day==int(career["day"]) and not bool(career.get("_world_generation_active",false)):
+			load("res://scripts/team_life.gd").plan(career,day)
 		var services = load("res://scripts/darknet_service.gd")
 		services.daily(career,day,reserved)
 		if tree!=null: await tree.process_frame
 		AntiCheat.daily(career,day)
-		if day==int(career["day"]) and not bool(career.get("_world_generation_active",false)):
-			load("res://scripts/team_life.gd").plan(career,day)
 		if not clock_driven:
 			if tree!=null:
 				await _background_day_impl(career,excluded if day==today else [],day,tree)
