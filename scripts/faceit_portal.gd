@@ -463,12 +463,13 @@ static func _room_extras(ui,box: Control,p: Dictionary) -> void:
 	var recent: Dictionary=World.stats(p)
 	var history: Array=p.get("history",[])
 	var losses:=0
-	for row in history:
-		if not row is Dictionary or not row.has("win") or bool(row["win"]): break
+	for index in range(history.size()-1,-1,-1):
+		var row: Variant=history[index]
+		if not row is Dictionary or not row.has("won") or bool(row["won"]): break
 		losses+=1
 		if losses>=3: break
 	if losses>=3 and int(recent.get("count",0))>=3:
-		var tilt := line(ui,box,words(ui,"TILTED","В ТИЛЬТЕ"),11,ORANGE,true)
+		var tilt := line(ui,box,words(ui,"POSSIBLE TILT","ВОЗМОЖЕН ТИЛЬТ"),11,ORANGE,true)
 		tilt.name="TiltBadge"
 		tilt.tooltip_text=words(ui,"Three recent losses; possible tilt, not a confirmed mental state.","Три недавних поражения: возможный тильт, не подтверждённое состояние.")
 
@@ -733,8 +734,8 @@ static func _friends(ui, parent: Control) -> void:
 		var caption := AgeUI.append_caption(str(player["name"]),player,int(c.get("day",1)),ui.ui_language) if show_person else str(player["name"])
 		var friend_name := line(ui,info,caption,13,WHITE,true)
 		if show_person: friend_name.tooltip_text=AgeUI.hint(player,int(c.get("day",1)),ui.ui_language)
-		var status := Rules.presence(c,str(id),ui.party_ids,live)
-		var detail := Rules.presence_detail(c,str(id),status)
+		var status := Rules.public_presence(c,str(id),Rules.presence(c,str(id),ui.party_ids,live))
+		var detail := Rules.public_presence_detail(c,str(id),status)
 		var tint := Color("#61d66c") if status in ["ONLINE","PARTY","QUEUED FOR FACEIT"] else (Color("#ffb35a") if status in ["IN TOURNAMENT","PREPARING FOR TOURNAMENT","TEAM MATCH DAY","IN MATCH","TEAM PRACTICE","STREAMING"] else MUTED)
 		line(ui,info,ui._t(status)+(" · "+detail if not detail.is_empty() else ""),11,tint)
 		var action := orange_button(ui,"›",Callable(ui,"_open_profile").bind(str(id)),false)

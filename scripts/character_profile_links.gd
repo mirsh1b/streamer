@@ -122,7 +122,7 @@ static func faceit_button(ui, parent: Control, p: Dictionary) -> void:
 	var id := str(p["id"])
 	var signed := Accounts.signed_in(ui.career)
 	var unavailable := id!="you" and bool(p.get("faceit_no_account",false))
-	var visible_modes := Modes.accessible(p)
+	var visible_modes := Modes.accessible(p) and (not ui.faceit_workspace or load("res://scripts/link_faceit_connections.gd").person_fields_visible(ui.career,p))
 	var strip := VBoxContainer.new()
 	strip.name="CharacterPlatformLinks"
 	strip.add_theme_constant_override("separation",5)
@@ -152,7 +152,7 @@ static func open_platform(ui, id: String, key: String, unavailable: bool = false
 		open_faceit(ui,id)
 		return
 	var person: Dictionary=ui.career if id=="you" else load("res://scripts/faceit_world.gd").profile(ui.career,id)
-	if id!="you" and not Modes.accessible(person): return
+	if id!="you" and (not Modes.accessible(person) or (ui.faceit_workspace and not load("res://scripts/link_faceit_connections.gd").person_fields_visible(ui.career,person))): return
 	# The destination records the source before switching workspaces.
 	ui.clock_running=false
 	ui.clock_accumulator=0.0

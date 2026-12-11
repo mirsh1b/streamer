@@ -503,6 +503,34 @@ static func presence(c: Dictionary, id: String, party: Array = [], live: Variant
 		if SharedQueue.queued(c,id): return SharedQueue.STATUS
 	return status
 
+# Account-facing status projection. Keep the actual person schedule and
+# admission rules in presence(); hiding the reason must never allow an
+# unavailable person to queue. Exact match and queue slots are observable.
+static func public_presence(c: Dictionary,id: String,status: String) -> String:
+	if id=="you": return status
+	if status=="IN MATCH":
+		for game in c.get("live_faceit",{}).get("active",[]):
+			if not game is Dictionary or bool(game.get("finished",false)): continue
+			var lobby: Variant=game.get("lobby")
+			if not lobby is Dictionary: continue
+			var stamps: Variant=lobby.get("_identity_at_start")
+			if not stamps is Dictionary or not stamps.get(id) is Dictionary: continue
+			var row: Dictionary=stamps[id]
+			var account := contact_profile(c,id)
+			var uid := str(account.get("account_uid",id)) if id.begins_with("npc_alt_") else str(account.get("faceit_account_uid","faceit_primary_"+id))
+			if not account.is_empty() and row.get("slot")==id and row.get("account_uid")==uid: return "IN MATCH"
+		return "OFFLINE"
+	if status in ["ONLINE","OFFLINE","BANNED","PARTY"]: return status
+	if status==SharedQueue.STATUS: return status if SharedQueue.queued(c,id) else "OFFLINE"
+	# Injury, profession, sleep, training and personal schedule are not
+	# necessarily public FACEIT information.
+	var profile := contact_profile(c,id)
+	if not id.begins_with("npc_alt_") and load("res://scripts/link_faceit_connections.gd").person_fields_visible(c,profile): return status
+	return "OFFLINE"
+
+static func public_presence_detail(c: Dictionary,id: String,status: String) -> String:
+	return presence_detail(c,id,public_presence(c,id,status))
+
 static func presence_detail(c: Dictionary, id: String, status: String) -> String:
 	var day := int(c.get("day",1))
 	if status=="INJURED":

@@ -2914,7 +2914,12 @@ func _open_context_profile(id: String, requested_tab: String = "") -> void:
 func _link_contact_has_identity(id: String) -> bool:
 	if id.is_empty() or id.begins_with("npc_alt_"): return false
 	var p := FaceitWorld.profile(career,id)
-	return not p.is_empty() and not bool(p.get("is_alias",false)) and (not bool(p.get("account_buyer",false)) or load("res://scripts/link_sections.gd").faceit_connection(career,p))
+	if p.is_empty() or bool(p.get("is_alias",false)): return false
+	# Legacy FACEIT social screens can be mounted outside the FACEIT shell.
+	# Their account contacts do not establish person-level LINK identity.
+	if faceit_workspace or (active_page=="SOCIAL" and social_tab not in ["LINK_DM","LINK_PROFILE","GROUPS"]):
+		return load("res://scripts/link_faceit_connections.gd").person_fields_visible(career,p)
+	return not bool(p.get("account_buyer",false)) or load("res://scripts/link_sections.gd").faceit_connection(career,p)
 
 func _open_link_contact_profile(id: String) -> void:
 	if _link_contact_has_identity(id):

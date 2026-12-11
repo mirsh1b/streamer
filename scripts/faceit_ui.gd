@@ -327,7 +327,7 @@ static func party(ui, card: Control) -> void:
 			elo.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 			level_row.add_child(elo)
 			if id!="you":
-				var status:=Rules.presence(ui.career,id,ui.party_ids)
+				var status:=Rules.public_presence(ui.career,id,Rules.presence(ui.career,id,ui.party_ids))
 				var status_label: Label=ui._label(ui._t(status),13,presence_color(status),false)
 				status_label.tooltip_text=presence_text(ui,id,status)
 				status_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -695,7 +695,7 @@ static func social(ui) -> void:
 			_social_workspace(ui, state, contacts)
 
 static func _social_status(ui, id: String, live: Variant) -> String:
-	return Rules.presence(ui.career,id,ui.party_ids,live)
+	return Rules.public_presence(ui.career,id,Rules.presence(ui.career,id,ui.party_ids,live))
 
 static func presence_color(status: String) -> Color:
 	if status in ["ONLINE","PARTY","QUEUED FOR FACEIT"]:
@@ -705,8 +705,9 @@ static func presence_color(status: String) -> Color:
 	return RED if status in ["BANNED","INJURED"] else MUTED
 
 static func presence_text(ui, id: String, status: String) -> String:
-	var detail := Rules.presence_detail(ui.career,id,status)
-	return ui._t(status)+(" · "+detail if not detail.is_empty() else "")
+	var shown := Rules.public_presence(ui.career,id,status)
+	var detail := Rules.public_presence_detail(ui.career,id,shown)
+	return ui._t(shown)+(" · "+detail if not detail.is_empty() else "")
 
 # Cheap change detection on clock steps; never rebuild the entire site on
 # every simulated minute. Actual actions still revalidate on click.
@@ -734,8 +735,8 @@ static func presence_signature(ui) -> String:
 		if seen.has(id):
 			continue
 		seen[id] = true
-		var status := Rules.presence(ui.career,id,ui.party_ids,live)
-		var detail := Rules.presence_detail(ui.career,id,status)
+		var status := Rules.public_presence(ui.career,id,Rules.presence(ui.career,id,ui.party_ids,live))
+		var detail := Rules.public_presence_detail(ui.career,id,status)
 		# Waiting counters change with the clock, but don't force a full
 		# interface rebuild on each three-minute simulation quantum.
 		if status=="QUEUED FOR FACEIT":
@@ -947,7 +948,7 @@ static func _fill_contacts(ui, list: ItemList, results: Label, contacts: Array) 
 		var index := list.item_count
 		var pending:=Dialogue.unread(Rules.social(ui.career),str(contact["id"]))
 		if pending>0: text+="  (%d)"%pending
-		list.add_item(text, Art.avatar(str(contact["id"])))
+		list.add_item(text, Art.account_avatar(ui.career,str(contact["id"])))
 		list.set_item_metadata(index, contact["id"])
 		if card_parent!=null:
 			var history := Dialogue.thread_messages(Rules.social(ui.career),str(contact["id"]))
@@ -963,7 +964,7 @@ static func _fill_contacts(ui, list: ItemList, results: Label, contacts: Array) 
 			if not history.is_empty():
 				var at := int(history[0].get("minute",0))
 				display_name += "  ·  %02d:%02d"%[floori(float(posmod(at,1440))/60.0),posmod(at,60)]
-			var card := LinkVisuals.contact_card(card_parent,Art.avatar(str(contact["id"])),display_name,preview,"%d Elo · %s"%[int(contact["elo"]),presence_text(ui,str(contact["id"]),str(contact["status"]))],presence,false)
+			var card := LinkVisuals.contact_card(card_parent,Art.account_avatar(ui.career,str(contact["id"])),display_name,preview,"%d Elo · %s"%[int(contact["elo"]),presence_text(ui,str(contact["id"]),str(contact["status"]))],presence,false)
 			card.name="LinkContact_%s"%str(contact["id"])
 			card.set_meta("contact_index",index)
 			card.tooltip_text=text
@@ -1037,7 +1038,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		frame.add_child(details)
 		var chat_header := HBoxContainer.new()
 		chat.add_child(chat_header)
-		chat_header.add_child(LinkVisuals.avatar(Art.avatar(id),48,Color("#48d98b") if str(contact["status"]) in ["ONLINE","PARTY","QUEUED FOR FACEIT"] else presence_color(str(contact["status"]))))
+		chat_header.add_child(LinkVisuals.avatar(Art.account_avatar(ui.career,id),48,Color("#48d98b") if str(contact["status"]) in ["ONLINE","PARTY","QUEUED FOR FACEIT"] else presence_color(str(contact["status"]))))
 		var chat_identity := VBoxContainer.new()
 		chat_identity.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		chat_header.add_child(chat_identity)
@@ -1048,7 +1049,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		chat.add_child(_link_divider())
 	var header := HBoxContainer.new()
 	details.add_child(header)
-	header.add_child(LinkVisuals.avatar(Art.avatar(id),68) if link else Art.view(Art.avatar(id),Vector2(48,48)))
+	header.add_child(LinkVisuals.avatar(Art.account_avatar(ui.career,id),68) if link else Art.view(Art.account_avatar(ui.career,id),Vector2(48,48)))
 	var identity := VBoxContainer.new()
 	identity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(identity)
@@ -1058,7 +1059,8 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	nick.clip_text = true
 	nick.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	identity.add_child(nick)
-	AgeUI.chip(identity,p,int(ui.career.get("day",1)),ui.ui_language,Color("#ffb37b"))
+	var show_person: bool=load("res://scripts/link_faceit_connections.gd").person_fields_visible(ui.career,p)
+	if show_person: AgeUI.chip(identity,p,int(ui.career.get("day",1)),ui.ui_language,Color("#ffb37b"))
 	var status := str(contact["status"])
 	var subtitle: Label = ui._label("%s · %d ELO · %s" % [Rules.label(int(p["elo"])),int(p["elo"]),presence_text(ui,id,status)],12,presence_color(status),true)
 	subtitle.name = "SocialPresence"
@@ -1082,7 +1084,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		LinkSections.chip(rank,"LVL %d"%Rules.level(int(p["elo"])),Color("#ff985d"))
 		rank.add_child(_link_label("%d Elo"%int(p["elo"]),18,Color("#e2e5f0")))
 		account.add_child(_link_label(("✓ В друзьях" if ui.ui_language=="ru" else "✓ Friend") if Rules.is_friend(ui.career,id) else ("Не в друзьях" if ui.ui_language=="ru" else "Not a friend"),13,Color("#8ba4c3")))
-	if Accounts.owner_id(id)==id and status!="RETIRED":
+	if show_person and Accounts.owner_id(id)==id and status!="RETIRED":
 		var person := Accounts.owner(ui.career,id)
 		var day := int(ui.career["day"])
 		var category := Activity.display_category(person)
@@ -1347,7 +1349,7 @@ static func _social_messages(ui, parent: Control, s: Dictionary, id: String, lim
 			space.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			space.size_flags_stretch_ratio=0.25
 			if own: message_line.add_child(space)
-			else: message_line.add_child(LinkVisuals.avatar(Art.avatar(sender),36))
+			else: message_line.add_child(LinkVisuals.avatar(Art.account_avatar(ui.career,sender),36))
 			bubble.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			bubble.add_theme_stylebox_override("panel",_link_style(Color("#15333c") if own else Color("#202636"),Color("#315563") if own else Color("#30394e")))
 			message_line.add_child(bubble)
@@ -1636,7 +1638,7 @@ static func _connection_row(ui,parent: Control,entry: Dictionary,kind: String,cl
 	var panel := PanelContainer.new()
 	var skin := _connection_style(ui,Color("#152331"),Color("#293d4d"),8,8)
 	skin.border_width_left=3
-	var status := Rules.presence(ui.career,id,ui.party_ids) if id!="you" else ""
+	var status := Rules.public_presence(ui.career,id,Rules.presence(ui.career,id,ui.party_ids)) if id!="you" else ""
 	skin.border_color=presence_color(status).darkened(0.35) if not status.is_empty() else (ConnectionPalette.FACEIT_LINE if ui.faceit_workspace else Color("#344b5a"))
 	panel.add_theme_stylebox_override("panel",skin)
 	parent.add_child(panel)
@@ -1949,7 +1951,7 @@ static func profile(ui) -> void:
 	else: ui.page_container.add_child(compact_row)
 	var social_header: Control = compact_row
 	if id!="you":
-		var status := Rules.presence(ui.career,id,ui.party_ids)
+		var status := Rules.public_presence(ui.career,id,Rules.presence(ui.career,id,ui.party_ids))
 		social_header.add_child(ui._label(presence_text(ui,id,status),13,presence_color(status),true))
 		ProfileLiveMatch.add_button(ui,social_header,id)
 		if Accounts.signed_in(ui.career):
