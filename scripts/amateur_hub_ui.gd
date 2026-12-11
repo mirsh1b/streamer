@@ -312,17 +312,21 @@ static func _team_detail(ui,parent: Control,c: Dictionary,title: String,key: Str
 			var kills:=int(raw.get("kills",0))
 			var deaths:=int(raw.get("deaths",0))
 			var assists:=int(raw.get("assists",0))
-			var kda:=label(ui,row,"%d / %d / %d"%[kills,deaths,assists],12,INK,true)
-			kda.custom_minimum_size.x=72
+			var frag_box:=D.column(row)
+			frag_box.add_theme_constant_override("separation",1)
+			var kda:=label(ui,frag_box,"%d / %d / %d"%[kills,deaths,assists],12,INK,true)
 			kda.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+			var extra:=PackedStringArray()
+			if raw.has("headshots"): extra.append("HS %d"%int(raw["headshots"]))
+			var rounds:=int(raw.get("rounds",0))
+			if raw.has("damage") and rounds>0: extra.append("ADR %d"%roundi(float(raw["damage"])/float(rounds)))
+			if not extra.is_empty():
+				var extra_label:=label(ui,frag_box," · ".join(extra),10,D.MUTED)
+				extra_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 			var rating:=float(raw.get("rating",0.0))
 			var rtg:=label(ui,row,"%.2f"%rating,13,LIME if rating>=1.15 else (AMBER if rating>=0.95 else Color("#ed8585")),true)
 			rtg.custom_minimum_size.x=48
 			rtg.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-			if raw.has("damage"):
-				var damage:=label(ui,row,"%d DMG"%int(raw["damage"]),11,D.MUTED)
-				damage.custom_minimum_size.x=65
-				damage.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 
 static func _round_timeline(ui,parent: Control,report: Dictionary) -> void:
 	var rounds: Array=report.get("round_log",[])
