@@ -1,6 +1,6 @@
 # AIM HUB — voluntary evening cup participation
 
-New evening registrations use interest_version=3. The ordinary duel queue and
+New evening registrations use interest_version=4. The ordinary duel queue and
 legacy registration logic retain their prior behavior. A registration whose
 candidate queue was already created is not regenerated on load.
 
@@ -91,3 +91,29 @@ player who defers for a later cup but misses it; a participant unavailable at
 start receives exactly one refund; adjacent vs overlapping windows; different
 weapon preferences among otherwise identical players. No tests or simulations
 were run for these changes.
+
+## Version 4: remembered outcomes
+
+Newly started modern brackets copy the actual retained entry ledger. Only
+settled cups with a confirmed champion and this snapshot contribute to the
+NPC's bounded recent_cups history (12 events per identity). Records contain
+the event key, settlement day, mode, actual fee, credited prize, competitive
+match wins and champion status. BYEs and forfeits are not counted as wins.
+Cancelled registrations do not contribute. The existing payout guard plus
+per-event deduplication prevent duplicate memories. No speculative legacy
+history is created. The user profile retains its existing history.
+
+V4 decisions incorporate a time-decaying experience factor (seven-day
+half-life, 28-day cutoff). Paid losses discourage further paid participation,
+especially for risk-averse players; successful results give a small bounded
+positive signal, and frequent recent participation increases desire for
+variety. The factor is clamped to 0.65–1.12. This never changes skill, ELO,
+prizes, or wallet balances and never encourages chasing a loss. Previous
+registration queue versions keep their decision rules. Public AIM profiles
+show up to four recorded NPC cup results and net credited prizes minus fees,
+respecting the selected time filter. Private preferences remain private.
+
+Follow-up verification: settle a paid loss, a paid win, a free cup, a
+cancelled cup and a forfeit; inspect the saved records and actual wallets;
+reload and confirm deduplication; compare future decision factors while
+holding other inputs constant. No tests or simulations executed.
