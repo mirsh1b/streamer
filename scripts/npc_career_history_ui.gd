@@ -210,8 +210,12 @@ static func _list(ui,body: VBoxContainer,report: Dictionary,id: String,section: 
 			head.add_child(info)
 			item=line(ui,info,map_name+"  ·  "+str(row["score"]),INK,16,true)
 			var match_date:=MatchDate.format(row.get("started_at",-1))
-			var date_caption:=MatchDate.label(row.get("started_at",-1),ui.ui_language=="ru") if not match_date.is_empty() else ("Время начала не сохранено" if ui.ui_language=="ru" else "Start time not saved")
-			line(ui,info,str(row["source"])+"  ·  "+date_caption if int(row["day"])==-999999 else str(row["source"])+"  ·  "+archive_date(int(row["day"]))+("  ·  "+match_date if not match_date.is_empty() else "  ·  "+date_caption),MUTED,11)
+			var date_caption: String
+			if int(row["day"])==-999999:
+				date_caption="Время начала не сохранено" if match_date.is_empty() else MatchDate.label(row.get("started_at",-1),ui.ui_language=="ru")
+			else:
+				date_caption=archive_date(int(row["day"]))+"  ·  "+match_date if not match_date.is_empty() else archive_date(int(row["day"]))+"  ·  Время начала не сохранено"
+			line(ui,info,str(row["source"])+"  ·  "+date_caption,MUTED,11)
 			var kda:=VBoxContainer.new()
 			kda.custom_minimum_size.x=92
 			head.add_child(kda)
