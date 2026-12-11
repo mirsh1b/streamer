@@ -663,7 +663,7 @@ static func localize_legacy(value: String, language: String) -> String:
 static func owner_read(s: Dictionary,id: String,msg: Dictionary) -> bool:
 	return msg.get("source","")=="PLAYER" or bool(msg.get("owner_seen",false)) or int(msg.get("serial",0))<=int(s.get("link_seen",{}).get(id,0))
 
-static func mark_visible(s: Dictionary,id: String,serials: Array,now: int,c: Dictionary={},confirmed_out: Array=[]) -> bool:
+static func mark_visible(s: Dictionary,id: String,serials: Array,now: int,c: Dictionary={},confirmed_out: Variant=null) -> bool:
 	if id.is_empty() or serials.is_empty() or now<0: return false
 	if id in s.get("blocked",[]) or id in s.get("muted",[]): return false
 	var changed:=false
@@ -710,7 +710,7 @@ static func mark_visible(s: Dictionary,id: String,serials: Array,now: int,c: Dic
 				changed=true
 		confirmed.append(serial)
 		# Report only serials that passed all copy and chronology checks.
-		confirmed_out.append(serial)
+		if confirmed_out is Array: confirmed_out.append(serial)
 	if changed and not c.is_empty() and not confirmed.is_empty(): Communication.read_thread(c,observed,confirmed,now)
 	return changed
 
