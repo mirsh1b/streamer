@@ -137,7 +137,7 @@ static func _party_memory(c: Dictionary,s: Dictionary,id: String) -> float:
 	var m: Dictionary=s["impressions"].get(id,{})
 	var day := int(m.get("party_day",m.get("day",1)))
 	var age := maxi(0,int(c.get("day",1))-day)
-		# Keep a match impression recognizable for several weeks without letting it dominate.
+	# Keep a match impression recognizable for several weeks without letting it dominate.
 	return float(m.get("party_impact",m.get("impact",0.0)))*pow(0.975,float(age))
 
 static func _interest(c: Dictionary,s: Dictionary,id: String,encounter_weight: float = 0.42,quality_weight: float = 0.15,familiarity_weight: float = 1.0,party_memory: bool = false) -> float:
