@@ -123,14 +123,14 @@ func _finish_menu_boot() -> void:
 	# Let the loading notice reach the renderer before any file access.
 	await get_tree().process_frame
 	_begin_startup_capture()
-	menu_boot_stage = "Loading interface preferences"
+	menu_boot_stage = "Загрузка настроек интерфейса"
 	var prefs := InterfaceUI.load_preferences(preferences_path)
 	ui_language = "ru"
 	ui_scale = float(prefs.get("scale",InterfaceUI.SCALE_DEFAULT))
 	if not is_finite(ui_scale):
 		ui_scale = InterfaceUI.SCALE_DEFAULT
 	animate_pages = bool(prefs.get("animations",true))
-	menu_boot_stage = "Building navigation"
+	menu_boot_stage = "Создание навигации"
 	# Native theme and the menu's own overrides suffice even without the career theme.
 	_build_shell()
 	if not is_instance_valid(content) or nav.size()!=4:
@@ -141,15 +141,15 @@ func _finish_menu_boot() -> void:
 	# Paint the full menu before inspecting potentially large save files.
 	_show_view("HOME")
 	if not is_instance_valid(content) or content.get_child_count()==0:
-		_menu_boot_error("Building home")
+		_menu_boot_error("Создание главной страницы")
 		return
 	if is_instance_valid(menu_boot_notice):
 		menu_boot_notice.hide()
 	await get_tree().process_frame
-	menu_boot_stage = "Reading save slots"
+	menu_boot_stage = "Чтение слотов сохранений"
 	var saves := get_node_or_null("/root/SaveManager")
 	if saves == null or not saves.has_method("slot_info") or not saves.has_method("migrate_legacy"):
-		_menu_boot_error("SaveManager is unavailable. Details: user://logs/startup-health.txt")
+		_menu_boot_error("Модуль сохранений недоступен. Подробности: user://logs/startup-health.txt")
 		return
 	saves.call("leave_slot")
 	saves.call("migrate_legacy")
@@ -157,9 +157,9 @@ func _finish_menu_boot() -> void:
 	if current_view == "HOME":
 		_show_view("HOME")
 	if content.find_child("PrimaryCareerAction",true,false)==null:
-		_menu_boot_error("No actionable career button after save scan")
+		_menu_boot_error("После проверки сохранений нет доступной кнопки карьеры")
 		return
-	menu_boot_stage = "Applying display settings"
+	menu_boot_stage = "Применение настроек экрана"
 	settings_values = Settings.load_settings(settings_path)
 	_apply_boot_display.call_deferred()
 	menu_boot_complete = true
@@ -843,16 +843,16 @@ func _create_from_input() -> void:
 	await get_tree().process_frame
 	var dependency_errors := _career_compile_diagnostic(true)
 	if not dependency_errors.is_empty():
-		_load_failed("Career dependencies did not compile. " + dependency_errors + _recent_script_error())
+		_load_failed("Не удалось скомпилировать модули карьеры. " + dependency_errors + _recent_script_error())
 		return
 	var world := load("res://scripts/faceit_world.gd") as Script
 	if world == null or not world.can_instantiate():
-		_load_failed("World script could not be loaded." + _career_compile_diagnostic())
+		_load_failed("Не удалось загрузить модуль игрового мира." + _career_compile_diagnostic())
 		return
 	generation_task = WorldTask.new()
 	if generation_task.start(world, fresh, creation_world_days) != OK:
 		generation_task = null
-		_load_failed("Unable to start world generation.")
+		_load_failed("Не удалось начать создание мира.")
 		return
 	# Poll only the immutable progress snapshot. No shared career reads here.
 	while generation_task.running():
@@ -862,7 +862,7 @@ func _create_from_input() -> void:
 	var generated := generation_task.join()
 	generation_task = null
 	if generated.is_empty():
-		_load_failed("Initial match history could not be generated.")
+		_load_failed("Не удалось создать начальную историю матчей.")
 		return
 	_update_loading({"stage": "save", "done": int(generated["world_prehistory"]["match_count"]), "total": int(generated["world_prehistory"]["match_count"]), "rounds": int(generated["world_prehistory"]["rounds"])})
 	await get_tree().process_frame
@@ -910,23 +910,23 @@ func _finish_enter_game() -> void:
 	await get_tree().process_frame
 	var dependency_errors := _career_compile_diagnostic(true)
 	if not dependency_errors.is_empty():
-		_load_failed("Career dependencies did not compile. " + dependency_errors + _recent_script_error())
+		_load_failed("Не удалось скомпилировать модули карьеры. " + dependency_errors + _recent_script_error())
 		return
 	var packed := ResourceLoader.load(MainScene) as PackedScene
 	if packed == null or not packed.can_instantiate():
-		_load_failed("Career scene could not be loaded. " + _career_compile_diagnostic() + _recent_script_error())
+		_load_failed("Не удалось загрузить сцену карьеры. " + _career_compile_diagnostic() + _recent_script_error())
 		return
 	var node := packed.instantiate()
 	var candidate := node as Control
 	if candidate == null:
 		if is_instance_valid(node):
 			node.free()
-		_load_failed("Career scene could not be instantiated. " + _recent_script_error())
+		_load_failed("Не удалось создать сцену карьеры. " + _recent_script_error())
 		return
 	var script: Script = candidate.get_script()
 	if script == null or not script.can_instantiate():
 		candidate.free()
-		_load_failed("Career script did not compile. " + _career_compile_diagnostic() + _recent_script_error())
+		_load_failed("Не удалось скомпилировать модуль карьеры. " + _career_compile_diagnostic() + _recent_script_error())
 		return
 	var tree := get_tree()
 	# A rejected candidate must not leave the menu at a different UI scale.
@@ -943,13 +943,13 @@ func _finish_enter_game() -> void:
 		await tree.process_frame
 	if not is_instance_valid(candidate):
 		get_window().content_scale_factor = previous_scale
-		_load_failed("Career scene disappeared during initialization." + _recent_script_error())
+		_load_failed("Сцена карьеры исчезла во время загрузки." + _recent_script_error())
 		return
 	if not bool(candidate.get("startup_complete")):
 		var stage := str(candidate.get("startup_stage"))
 		candidate.queue_free()
 		get_window().content_scale_factor = previous_scale
-		_load_failed("Career initialization stopped: " + stage + _recent_script_error())
+		_load_failed("Загрузка карьеры остановлена: " + stage + _recent_script_error())
 		return
 	_stop_startup_capture()
 	var health: Node = get_node_or_null("/root/StartupHealth")
