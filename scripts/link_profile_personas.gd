@@ -5,6 +5,7 @@ extends RefCounted
 # Never import real teams, current form, achievements or dates into a save.
 const Personality = preload("res://scripts/npc_chat_personality.gd")
 const CatalogVoice = preload("res://scripts/link_profile_catalog_voice.gd")
+const Streamers = preload("res://scripts/russian_streamers.gd")
 const PROFILES := {
 	"s1mple": ["COMPETITIVE","28912",["Хочу снова бороться за первое место","Моя цель — вернуться на вершину HLTV","Надо вернуть свой лучший CS"],["Трофей есть, но моя планка выше","Хочу, чтобы такие победы стали нормой","За результатом должна стоять стабильность"],["Не тот результат, за которым я пришёл","Пора доказывать свой уровень на сервере","Не хочу привыкать к поражениям"],["I want to fight for first place again","My goal is to reach the HLTV summit again","Need to get my best CS back"],["A trophy, but my standard is higher","Want wins like this to become normal","Results need consistency behind them"],["Not the result I came for","Time to prove my level on the server","I don't want to get used to losing"]],
 	"donk": ["AMBITIOUS","43363",["Хочу прибавлять и выигрывать вместе с командой","Нужно лучше использовать свои моменты","Каждый матч — шанс стать полезнее"],["Кубок наш, но ещё есть куда расти","Рад за ребят, дальше работаем","Хочу закрепить именно командный результат"],["Надо делать больше для команды","Посмотрю, где мог сыграть полезнее","Ошибки не повод переставать работать"],["Want to grow and win together","Need to make more of my opportunities","Every match is a chance to contribute more"],["Our cup, still room to grow","Happy for the guys, back to work","Want to build on the team result"],["Need to do more for the team","I'll review where I could contribute more","Mistakes aren't a reason to stop working"]],
@@ -44,6 +45,13 @@ static func style(person: Dictionary,fallback: String) -> String:
 static func phrase(person: Dictionary,topic: String,seed: int,language: String) -> String:
 	var row := _row(person)
 	var lang := 0 if language=="ru" else 1
+	var catalog := Streamers.lookup_profile(str(person.get("id","")))
+	var authored_pack: Variant=catalog.get("media_dialogue",{})
+	if authored_pack is Dictionary:
+		var authored: Variant=authored_pack.get(topic,{})
+		if authored is Dictionary:
+			var choices: Variant=authored.get("ru" if lang==0 else "en",[])
+			if choices is Array and not choices.is_empty(): return str(choices[posmod(seed,choices.size())])
 	if not row.is_empty():
 		var group := 2
 		if topic=="WIN": group=3
