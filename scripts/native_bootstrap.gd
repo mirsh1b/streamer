@@ -31,9 +31,11 @@ func _init() -> void:
 		rounds.enabled=true
 		# Experimental DM remains off in ordinary releases until parity and
 		# performance gates pass on both supported platforms.
-		var dm = load("res://scripts/dm_combat_kernel.gd")
-		dm.native_dm_enabled=OS.get_environment("NR_ENABLE_NATIVE_DM")=="1" and dm.native_available()
-		if dm.native_dm_enabled: print("NATIVE DM EXPERIMENT READY")
+		if OS.get_environment("NR_ENABLE_NATIVE_DM")=="1":
+			var dm: Script=load("res://scripts/dm_combat_kernel.gd")
+			if dm!=null and dm.can_instantiate():
+				dm.native_dm_enabled=dm.native_available()
+				if dm.native_dm_enabled: print("NATIVE DM EXPERIMENT READY")
 		print("NATIVE CORE READY: verified core and round libraries")
 
 func _load_payload(id:String,digest:String,platform:String) -> bool:
