@@ -60,7 +60,7 @@ func _run() -> void:
 	assert(is_instance_valid(login) and not login.disabled and login.is_visible_in_tree(),"FACEIT account picker unavailable")
 	login.pressed.emit()
 	assert(not game.get("faceit_login_required"),"FACEIT login failed")
-	game.call("_open_profile",str(p["id"]))
+	game.call("_open_profile",str(p["id"]),"FACEIT")
 	game.call("_set_profile_tab","FACEIT")
 	assert(game.get("active_page")=="PROFILE" and game.get("profile_id")==str(p["id"]))
 	var history_tabs := game.find_child("ProfileFACEITViewTabs",true,false) as TabContainer
@@ -69,7 +69,7 @@ func _run() -> void:
 	for frame in range(4): await process_frame
 	# The overview preview and the full history are distinct lists. Navigate
 	# the actual analysis pager instead of clicking a hidden overview row.
-	var analysis := history_tabs.get_tab_control(2).find_child("ProfileAnalysisList",true,false) as Control
+	var analysis := history_tabs.get_tab_control(2) as Control
 	assert(is_instance_valid(analysis) and analysis.is_visible_in_tree())
 	var recent := analysis.find_child("ProfileRecentMatches",true,false) as Control
 	assert(is_instance_valid(recent))

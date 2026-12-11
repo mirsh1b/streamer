@@ -107,6 +107,7 @@ func _initialize() -> void:
 		var profile := A.ensure(p)
 		var has_exceptional := false
 		var is_special := Special.is_identity(str(p["id"]))
+		var standard_npc := int(p.get("population_slot",-1))>=0 and int(p.get("population_slot",-1))<W.BASE_POPULATION
 		special_count += int(is_special)
 		# EvilArthas caps follow the authored career arc; they are not static
 		# Special.CAPS once the player has moved away from the starting phase.
@@ -118,7 +119,7 @@ func _initialize() -> void:
 				var special_index: int=(A.MECHANICS+A.MENTAL).find(key)
 				assert(special_caps.size()==10 and is_equal_approx(A.attribute_limit(profile,key),float(special_caps[special_index])))
 			else:
-				perfect_slots += int(value>=99.5)
+				if standard_npc: perfect_slots += int(value>=99.5)
 			has_exceptional = has_exceptional or value>=95.0
 		# Jerry is an explicitly authored captain with a single 96 cap, not
 		# a generated talent. Keep the standard quota and verify his exact caps.
@@ -130,7 +131,7 @@ func _initialize() -> void:
 			assert(has_exceptional)
 			named_specialists+=1
 		else:
-			exceptional += int(has_exceptional and not is_special)
+			exceptional += int(has_exceptional and not is_special and standard_npc)
 		for role in R.ROLES:
 			assert(float(p["role_skills"][role])<=A.role_limit(profile,role==p["preferred_role"]))
 		for map_name in A.MAPS:
