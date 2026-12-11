@@ -146,6 +146,7 @@ static func _consume(c: Dictionary,offer: Dictionary) -> void:
 	Ledger.consume(s,str(offer["id"]))
 
 static func _invalid_post_reason(c: Dictionary,row: Dictionary,day: int) -> String:
+	if not Ledger.posted_valid(state(c),str(row.get("id",""))): return "ESCROW_DISPUTED"
 	if not Policy.is_boost(row): return "SERVICE_REMOVED"
 	var client:=str(row["client"])
 	if day>int(row.get("search_deadline",row["deadline"])): return "SEARCH_EXPIRED"
@@ -223,6 +224,7 @@ static func track_outcome(s: Dictionary,row: Dictionary,worker: String) -> void:
 
 static func refund_post(c: Dictionary,id: String,day: int,reason: String="CUSTOMER_CANCELLED") -> bool:
 	var s:=state(c)
+	if not Ledger.posted_valid(s,id): return false
 	var row: Dictionary=s["posted"].get(id,{})
 	if row.is_empty(): return false
 	var wallet:=Wallet.wallet(c,str(row["client"]))
@@ -246,6 +248,7 @@ static func offers(c: Dictionary,limit: int=MAX_OFFERS,at_day: int=-1) -> Array:
 	var day:=int(c.get("day",1)) if at_day<0 else at_day
 	var result: Array=[]
 	for row in s["posted"].values():
+		if not row is Dictionary or not Ledger.posted_valid(s,str(row.get("id",""))): continue
 		if at_day<0 and row["client"]=="you": continue
 		if _valid_post(c,row,day) and not Trade.busy(c,str(row["client"])): result.append(row.duplicate(true))
 	var current:=int(Accounts.primary(c,"elo",650))
