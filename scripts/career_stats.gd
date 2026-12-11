@@ -41,6 +41,30 @@ static func percent(n: float, d: float) -> String:
 static func _valid_role_counter(value: Variant) -> bool:
 	return (value is int or value is float) and is_finite(float(value)) and float(value)>=0.0 and floorf(float(value))==float(value)
 
+static func _role_kd_row_key(entry: Dictionary) -> String:
+	var match_id := str(entry.get("profile_match_id",""))
+	if not match_id.is_empty():
+		return "match:"+match_id
+	return "legacy:%s|%s|%s|%s|%s|%s|%s" % [str(entry.get("day","")),str(entry.get("number",entry.get("matches",""))),str(entry.get("map","")),str(entry.get("opponent","")),str(entry.get("score","")),str(entry.get("role","")),"%s/%s" % [str(entry.get("kills","")),str(entry.get("deaths",""))]]
+
+# Match history and the short recent feed overlap. Merge them by recorded
+# match identity so legacy saves gain any extra known rows without double count.
+static func _role_kd_rows(career: Dictionary) -> Array:
+	var result: Array=[]
+	var seen: Dictionary={}
+	for key in ["match_archive","faceit_history"]:
+		var raw_rows: Variant=career.get(key,[])
+		if not raw_rows is Array: continue
+		for raw in raw_rows:
+			if not raw is Dictionary: continue
+			var entry: Dictionary=raw
+			var identity := _role_kd_row_key(entry)
+			if seen.has(identity): continue
+			seen[identity]=true
+			result.append(entry)
+	return result
+
+
 static func _add_role_kd_row(daily: Dictionary, raw: Variant) -> void:
 	if not raw is Dictionary: return
 	var entry: Dictionary=raw
@@ -79,12 +103,8 @@ static func _record_role_kd_daily(career: Dictionary,latest_entry: Dictionary) -
 	var daily: Dictionary=raw_daily if raw_daily is Dictionary else {}
 	if int(career.get("role_kd_daily_version",0))!=ROLE_KD_HISTORY_VERSION or not raw_daily is Dictionary:
 		daily={}
-		var source: Variant=career.get("match_archive",[])
-		if not source is Array or source.is_empty():
-			source=career.get("faceit_history",[])
-		if source is Array:
-			for row in source:
-				_add_role_kd_row(daily,row)
+		for row in _role_kd_rows(career):
+			_add_role_kd_row(daily,row)
 		career["role_kd_daily_version"]=ROLE_KD_HISTORY_VERSION
 	else:
 		_add_role_kd_row(daily,latest_entry)
@@ -119,12 +139,7 @@ static func role_kd(career: Dictionary,role: String,window_days: int,current_day
 			deaths+=int(raw_deaths)
 			matches+=int(raw_matches)
 	else:
-		var raw_rows: Variant=career.get("match_archive",[])
-		var rows: Array=raw_rows if raw_rows is Array else []
-		if rows.is_empty():
-			raw_rows=career.get("faceit_history",[])
-			rows=raw_rows if raw_rows is Array else []
-		for raw_row in rows:
+		for raw_row in _role_kd_rows(career):
 			if not raw_row is Dictionary: continue
 			var entry: Dictionary=raw_row
 			if bool(entry.get("generated_history",false)) or entry.has("prehistory_id"): continue
@@ -255,10 +270,13 @@ static func record(career: Dictionary, result: Dictionary) -> void:
 	var news_card := preload("res://scripts/news_event_snapshot.gd").match_card(result)
 	if not news_card.is_empty(): archive[-1]["news_match"]=news_card
 	if result.has("profile_match_id"): archive[-1]["profile_match_id"]=result["profile_match_id"]
+	# Rebuild the rolling role ledger before trimming the bounded archive.
+	# This preserves the oldest still-retained row on the first upgraded match.
+	career["match_archive"] = archive
+	_record_role_kd_daily(career,archive[-1])
 	while archive.size() > 200:
 		archive.pop_front()
 	career["match_archive"] = archive
-	_record_role_kd_daily(career,archive[-1])
 
 # Ranking metadata is sufficient for Elo, season and match-count ordering.
 # Retain the exact source profile only for the current synchronous UI build;
