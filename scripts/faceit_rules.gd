@@ -1153,15 +1153,16 @@ static func social(career: Dictionary) -> Dictionary:
 	# Promote current roster members into the real account friend list so every
 	# FACEIT system (party, messages, requeue, matchmaking and profile UI) sees
 	# the same relationship. The snapshot remains after later transfers.
-	for id in current_team_friend_ids(career,"you"):
+	var current_team_ids: Array = current_team_friend_ids(career,"you")
+	var current_team_tag := str(career.get("pro_career",{}).get("contract",{}).get("tag",""))
+	for id in current_team_ids:
 		if _blocked(s,id):
 			continue
+		Dialogue.sync_team_status(career,s,id,true,current_team_tag)
 		if not s["team_friends"].has(id):
 			s["team_friends"].append(id)
 		if not s["friends"].has(id):
 			s["friends"].append(id)
-		if not s["friend_links"].get(id,{}) is Dictionary or s["friend_links"].get(id,{}).is_empty():
-			s["friend_links"][id] = Dialogue.new_friend_link(career,s,id,"TEAMMATE")
 		# A pending friend request becomes redundant when the roster itself creates
 		# the friendship. Resolve it once so it cannot later append a duplicate link.
 		var team_request: Variant = s["friend_requests"].get(id,{})
@@ -1170,6 +1171,13 @@ static func social(career: Dictionary) -> Dictionary:
 			team_request["resolved"] = day
 			team_request["reason"] = "TEAMMATE"
 			s["friend_requests"][id] = team_request
+	# A transfer ends the shared roster spell, not the friendship itself.
+	# Record the departure once; old team snapshots remain in the friends list.
+	for raw_former in s["team_friends"].duplicate():
+		var former_id := str(raw_former)
+		if former_id.is_empty() or former_id == "you" or current_team_ids.has(former_id) or not s["friends"].has(former_id) or _blocked(s,former_id):
+			continue
+		Dialogue.sync_team_status(career,s,former_id,false)
 	# Older saved snapshots are also restored after transfer.
 	for raw in s["team_friends"].duplicate():
 		var id := str(raw)
