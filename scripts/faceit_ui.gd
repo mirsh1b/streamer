@@ -2886,7 +2886,7 @@ static func _role_kd_panel(ui,parent: Control,role: String,period: String,summar
 	var heading := HBoxContainer.new()
 	heading.add_theme_constant_override("separation",6)
 	stack.add_child(heading)
-	var period_label := ui._label(ui._t(period),9,tint,true)
+	var period_label: Label = ui._label(ui._t(period),9,tint,true)
 	period_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	heading.add_child(period_label)
 	heading.add_child(ui._label(ui._t("%d maps")%maps,9,MUTED,true))
@@ -2895,7 +2895,7 @@ static func _role_kd_panel(ui,parent: Control,role: String,period: String,summar
 	stack.add_child(detail)
 	detail.add_child(ui._label("%.2f"%kd if available else "—",18,value_ink,true))
 	detail.add_child(ui._label("K/D",9,MUTED,true))
-	var totals := ui._label("K %d   ·   D %d"%[kills,deaths],9,MUTED,false)
+	var totals: Label = ui._label("K %d   ·   D %d"%[kills,deaths],9,MUTED,false)
 	totals.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	totals.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	totals.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
