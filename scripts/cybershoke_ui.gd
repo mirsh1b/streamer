@@ -2011,22 +2011,42 @@ static func _weapon_profile_row(ui,parent: Control,weapon: String,a: Array,total
 static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
 	var c: Dictionary=ui.career
 	var directory := studio_panel(root,Color("#181e2a"),STUDIO_EDGE,7)
-	var controls := row(directory,12)
-	var back := studio_button(controls,"‹ Назад",Callable(ui,"_dm_back_from_platform_profile"),"DMProfileBack")
-	back.size_flags_horizontal=Control.SIZE_FILL
-	var directory_title := label("БАЗА ИГРОКОВ",16,STUDIO_MINT)
-	directory_title.custom_minimum_size.x=158
-	controls.add_child(directory_title)
+	var compact_toolbar := ui.get_viewport_rect().size.x < 760.0
 	var search := LineEdit.new()
 	search.name="DMProfileSearch"
 	search.placeholder_text="Поиск по никнейму"
 	search.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	search.clear_button_enabled=true
 	search.tooltip_text="Введите никнейм. Enter открывает первое совпадение."
-	controls.add_child(search)
-	var mine := studio_button(controls,"Мой профиль",Callable(ui,"_dm_open_platform_profile").bind("you"),"DMProfileMine")
-	mine.size_flags_horizontal=Control.SIZE_FILL
-	mine.custom_minimum_size.x=130
+	if compact_toolbar:
+		# Keep navigation usable on phone/narrow windows. A single horizontal
+		# row used to squeeze the back button between fixed-width controls.
+		var controls := stack(directory,8)
+		var heading := row(controls,8)
+		var back := studio_button(heading,"‹ Назад",Callable(ui,"_dm_back_from_platform_profile"),"DMProfileBack")
+		back.size_flags_horizontal=Control.SIZE_FILL
+		back.custom_minimum_size=Vector2(96,39)
+		var directory_title := label("БАЗА ИГРОКОВ",15,STUDIO_MINT)
+		directory_title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		directory_title.clip_text=true
+		heading.add_child(directory_title)
+		var search_controls := row(controls,8)
+		search.custom_minimum_size.x=80
+		search_controls.add_child(search)
+		var mine := studio_button(search_controls,"Мой профиль",Callable(ui,"_dm_open_platform_profile").bind("you"),"DMProfileMine")
+		mine.size_flags_horizontal=Control.SIZE_FILL
+		mine.custom_minimum_size=Vector2(112,39)
+	else:
+		var controls := row(directory,12)
+		var back := studio_button(controls,"‹ Назад",Callable(ui,"_dm_back_from_platform_profile"),"DMProfileBack")
+		back.size_flags_horizontal=Control.SIZE_FILL
+		var directory_title := label("БАЗА ИГРОКОВ",16,STUDIO_MINT)
+		directory_title.custom_minimum_size.x=158
+		controls.add_child(directory_title)
+		controls.add_child(search)
+		var mine := studio_button(controls,"Мой профиль",Callable(ui,"_dm_open_platform_profile").bind("you"),"DMProfileMine")
+		mine.size_flags_horizontal=Control.SIZE_FILL
+		mine.custom_minimum_size.x=130
 	# Inline suggestions exist only during a search; no full-directory popup.
 	var results_note := label("",12,STUDIO_MUTE,true)
 	results_note.name="DMProfileSearchHint"
