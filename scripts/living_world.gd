@@ -54,6 +54,33 @@ static func _note(s: Dictionary, p: Dictionary, day: int, message: String) -> vo
 	if news.size() > 80:
 		news.pop_back()
 
+static func _advance_retired_person(c: Dictionary,p: Dictionary,day: int) -> bool:
+	var retired_day:=int(p.get("retired_day",p.get("day",0)))
+	if retired_day>=day or int(p.get("day",retired_day))>=day: return false
+	var life: Variant=p.get("career_life",{})
+	if not life is Dictionary: life={}
+	if not life.get("events") is Array: life["events"]=[]
+	if not life.get("relations") is Dictionary: life["relations"]={}
+	if not life.get("social_bonds") is Dictionary: life["social_bonds"]={}
+	p["career_life"]=life
+	p["day"]=day
+	var medical:=Injuries.daily(p,day,int(c.get("world_seed",0)),false)
+	if not medical.is_empty():
+		var e: Dictionary=medical["episode"]
+		var world_state: Dictionary=c.get("living_world",{})
+		if str(medical["event"])=="RETURNED":
+			_note(world_state,p,day,"%s returned from the injury; recovery continues."%p.get("name",p.get("id","NPC")))
+		elif str(medical["event"])=="RECOVERED":
+			_note(world_state,p,day,"%s fully recovered from the injury."%p.get("name",p.get("id","NPC")))
+	var condition: Dictionary=Form.npc_sleep(p,day)
+	AdaptiveTraining.daily(p,day)
+	var development: Dictionary=Attributes.sync_age(p,day)
+	Attributes.prospect_daily_decay(p,day)
+	Roles.age_roles(p,day)
+	life["form"]=float(condition.get("form",55.0))-55.0
+	p["career_life"]=life
+	return true
+
 static func ensure(c: Dictionary) -> Dictionary:
 	var s: Dictionary = c.get("living_world", {}) if c.get("living_world", {}) is Dictionary else {}
 	var day := int(c.get("day", 1))
@@ -733,6 +760,18 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 		SkinFinance.bootstrap(c,day)
 		by_id = index(c)
 		Schema.prune_npc_contacts(by_id)
+	var generation_state: Dictionary=Generations.state(c)
+	var retired_profiles: Dictionary=generation_state.get("retired",{})
+	var retired_ids: Array=retired_profiles.keys()
+	retired_ids.sort()
+	var retired_slice_started:=Time.get_ticks_usec()
+	for retired_id in retired_ids:
+		var retired_person: Variant=retired_profiles[retired_id]
+		if not retired_person is Dictionary: continue
+		_advance_retired_person(c,retired_person,day)
+		if tree!=null and Time.get_ticks_usec()-retired_slice_started>=8000:
+			await tree.process_frame
+			retired_slice_started=Time.get_ticks_usec()
 	if Activity.weekday(day)==6:
 		_review_mixes(s, by_id, day, rng, c)
 	if Activity.weekend(day) and not clocked:
@@ -740,11 +779,16 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 			await _mix_fixtures(s,by_id,day,rng,c,tree)
 		else:
 			_mix_fixtures(s,by_id,day,rng,c)
-	# Retirement above is the only roster replacement; its branch rebuilds by_id.
+	# Retired people leave competition, not the world. They keep aging and
+	# remain part of the social graph, while the active roster stays unchanged.
+	var social_by_id: Dictionary=by_id.duplicate()
+	for retired_id in retired_profiles:
+		var retired_person: Variant=retired_profiles[retired_id]
+		if retired_person is Dictionary: social_by_id[str(retired_id)]=retired_person
 	if tree != null:
-		await social_day(c,day,by_id,tree)
+		await social_day(c,day,social_by_id,tree)
 	else:
-		social_day(c,day,by_id)
+		social_day(c,day,social_by_id)
 	s["last_day"] = day
 	s["days"] = int(s["days"]) + 1
 

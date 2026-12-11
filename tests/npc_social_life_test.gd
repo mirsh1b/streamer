@@ -2,6 +2,8 @@ extends SceneTree
 const Parties = preload("res://scripts/npc_parties.gd")
 const Schema = preload("res://scripts/save_schema.gd")
 const World = preload("res://scripts/living_world.gd")
+const Attributes = preload("res://scripts/player_attributes.gd")
+const Roles = preload("res://scripts/role_system.gd")
 
 func person(id: String,elo: int,club: String="") -> Dictionary:
 	return {"id":id,"elo":elo,"career_life":{"relations":{},"club":club}}
@@ -73,5 +75,16 @@ func _initialize() -> void:
 	assert(a["career_life"]["relations"].size()>=20,"Legacy relation-score map must not stop accepting contacts at 12.")
 	World.social_day({"living_world":{"events":[]}},700,{"a":a})
 	assert(a["career_life"]["social_bonds"].has("retired_peer"),"A weekly social pass must not erase a retired person's historical bond.")
-	print("PASS: trust, conflicts, unlimited bonds, retired contacts, unbounded relation scores and reputation history.")
+	var retiree:=person("retired_life_test",3900)
+	retiree["skill"]=70.0
+	retiree["day"]=1
+	retiree["retired_day"]=1
+	Attributes.ensure(retiree,"retired_life_test")
+	Roles.init_profile(retiree)
+	var retired_world: Dictionary={"world_seed":7,"living_world":{"events":[]}}
+	assert(World._advance_retired_person(retired_world,retiree,2),"Retired NPC must continue its post-career life simulation.")
+	assert(retiree["day"]==2 and retiree["condition"]["history"].size()==1)
+	assert(int(retiree["development"]["age_day"])>=2)
+	assert(not World._advance_retired_person(retired_world,retiree,2),"A retired NPC must not be advanced twice on the same day.")
+	print("PASS: trust, conflicts, unlimited bonds, retired contacts, post-career aging, condition history and reputation history.")
 	quit()
