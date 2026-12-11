@@ -4128,7 +4128,7 @@ func _build_career() -> void:
 		var promotion_state: Variant=career.get("team_promotion",{})
 		var promotion_offer: Variant=promotion_state.get("offer",{}) if promotion_state is Dictionary else {}
 		var promotion_team: Variant=promotion_offer.get("team",{}) if promotion_offer is Dictionary else {}
-		var accepted_promotion := promotion_offer is Dictionary and promotion_offer.get("status","")=="ACCEPTED" and promotion_team is Dictionary and str(promotion_team.get("key",""))=="player"
+		var accepted_promotion: bool = promotion_offer is Dictionary and promotion_offer.get("status","")=="ACCEPTED" and promotion_team is Dictionary and str(promotion_team.get("key",""))=="player"
 		var requirement_text := "Переход в профессиональную команду уже принят. Для завершения трансфера нужно восстановить привязку FACEIT к LINK." if accepted_promotion else ("Текущий профессиональный контракт требует привязки FACEIT к LINK. Официальные матчи и продление станут доступны после привязки." if pro_member else "Перед подписанием профессионального контракта создай профиль LINK и привяжи хотя бы один свой аккаунт FACEIT. Публиковать связь не обязательно.")
 		_career_line(link_required,requirement_text,true)
 		link_required.add_child(_button("ПРИВЯЗАТЬ FACEIT К LINK",Callable(self,"_open_pro_link_setup"),true))
