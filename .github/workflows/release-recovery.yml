@@ -5,7 +5,16 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/release-recovery.yml', 'tools/release_recovery.py', 'tools/test_release_recovery.py']
+    # Include the imported policy and candidate ranking modules. Otherwise
+    # their fixes are invisible until GitHub's next (possibly delayed) cron.
+    paths:
+      - '.github/workflows/release-recovery.yml'
+      - 'tools/release_recovery.py'
+      - 'tools/game_recovery_policy.py'
+      - 'tools/rank_release_candidates.py'
+      - 'tools/test_release_recovery.py'
+      - 'tools/test_game_recovery_policy.py'
+      - 'tools/test_rank_release_candidates.py'
 permissions:
   actions: write
   contents: read
