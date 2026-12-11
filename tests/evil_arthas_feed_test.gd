@@ -2,7 +2,7 @@ extends SceneTree
 const Special=preload("res://scripts/special_npc.gd")
 
 func profile(day: int, history: Variant) -> Dictionary:
-	return {"id":Special.ID,"special_npc_joined_day":1,"elo":1650,"skill":89.0,"matches":3,"history":history,"arthas_feed":{"stage":Special.arc_stage(day-1),"last_day":day-100,"serial":0,"posts":[]}}
+	return {"id":Special.ID,"special_npc_joined_day":1,"elo":1650,"skill":50.0,"matches":3,"history":history,"arthas_feed":{"stage":Special.arc_stage(day-1),"last_day":day-100,"serial":0,"posts":[]}}
 
 func posts(p: Dictionary) -> Array:
 	return p["arthas_feed"]["posts"]
@@ -30,6 +30,16 @@ func _initialize() -> void:
 	var grief:=profile(day,[{"day":99,"griefed_by":"npc_gen_17"}])
 	Special.daily_post(grief,day)
 	assert(posts(grief).size()==1 and posts(grief)[0]["text"].contains("руинит"))
+	var queued:=profile(day,[{"day":99,"griefed_by":"npc_gen_17","profile_match_id":"grief-99"}])
+	queued["arthas_feed"]["last_day"]=day-3
+	Special.daily_post(queued,day)
+	assert(posts(queued).is_empty() and queued["arthas_feed"].has("pending_grief"),"A recent grievance must survive the post cooldown")
+	queued=JSON.parse_string(JSON.stringify(queued))
+	queued["history"]=[]
+	Special.daily_post(queued,day+18)
+	assert(posts(queued).size()==1 and posts(queued)[0]["kind"]=="MATCH_REACTION" and posts(queued)[0]["profile_match_id"]=="grief-99","A queued grievance must publish when the cooldown clears")
+	Special.daily_post(queued,day+19)
+	assert(posts(queued).size()==1,"A queued grievance must not publish twice")
 	var future:=profile(day,[{"day":101,"griefed_by":"npc_gen_17"}])
 	Special.daily_post(future,day)
 	assert(posts(future).is_empty())
@@ -42,7 +52,7 @@ func _initialize() -> void:
 	assert(posts(after).size()==1)
 	# Four years of deterministic synthetic match history, a persisted feed,
 	# skipped/inactive days and round-trips. No Elo or skill intervention.
-	var p: Dictionary={"id":Special.ID,"special_npc_joined_day":1,"elo":1650,"skill":89.0,"matches":0,"history":[]}
+	var p: Dictionary={"id":Special.ID,"special_npc_joined_day":1,"elo":1650,"skill":50.0,"matches":0,"history":[]}
 	var count:=0
 	var after_count:=0
 	var milestones:=0
@@ -62,7 +72,7 @@ func _initialize() -> void:
 		Special.daily_post(p,d)
 		assert(int(p["arthas_feed"]["serial"])==new_serial)
 		assert(posts(p).size()<=Special.POST_LIMIT)
-		assert(int(p["elo"])==1650 and float(p["skill"])==89.0)
+		assert(int(p["elo"])==1650 and float(p["skill"])==50.0)
 		if d%90==0: p=JSON.parse_string(JSON.stringify(p))
 	assert(milestones==Special.ARC_POSTS.size() and after_count>0)
 	print("PASS: EvilArthas recent results, incomplete history, confirmed grief, active aftermath, 1460-day feed; posts=",count," milestones=",milestones," aftermath reactions=",after_count," matches=",p["matches"])

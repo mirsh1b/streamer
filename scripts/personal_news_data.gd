@@ -511,19 +511,28 @@ static func capture(c: Dictionary) -> void:
 		if source=="MATCH" and int(row.get("milestone",0))>0:
 			s["elo_crossings"][str(int(row["milestone"]))] = int(row["order"])
 	var buckets := {"PERSONAL":[],"CONTACTS":[],"SCENE":[],"UPDATES":[]}
+	var authored_posts: Array=[]
 	var social := _dict(primary(c).get("faceit_social"))
 	for key in archive.keys():
 		var row := _dict(archive[key])
 		if not _valid(row,today): archive.erase(key)
 		else:
 			row["category"] = _current_category(row,social)
-			buckets[row["category"]].append(row)
-	# Separate quotas protect a player's story from thousands of scene transfers.
+			if str(row.get("source",""))=="NPC_POST":
+				authored_posts.append(row)
+			else:
+				buckets[row["category"]].append(row)
+	# Keep authored character posts outside the scene-match quota.
 	for category in buckets:
 		var entries: Array = buckets[category]
 		entries.sort_custom(_sort)
 		var quota := 80 if category=="PERSONAL" else 60 if category=="CONTACTS" else 40 if category=="SCENE" else 0
 		for row in entries.slice(quota): archive.erase(row["key"])
+	authored_posts.sort_custom(_sort)
+	for row in authored_posts.slice(Special.POST_LIMIT): archive.erase(row["key"])
+	var retained: Array=archive.values()
+	retained.sort_custom(_sort)
+	for row in retained.slice(ARCHIVE_LIMIT+Special.POST_LIMIT): archive.erase(row["key"])
 
 static func saved(c: Dictionary,key: String) -> bool:
 	return _dict(_state(c).get("saved")).has(key)

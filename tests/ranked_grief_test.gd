@@ -32,7 +32,9 @@ func _run() -> void:
 		if t==0:
 			targeted+=1
 			chosen_seed=seed_value
-	assert(targeted>650 and targeted<1300 and count<1500)
+		else:
+			assert(Grief.eligible(profiles[t]))
+	assert(targeted>250 and targeted<400 and count<1500)
 	assert(Grief.chance(750)>Grief.chance(100))
 	var ordinary:=profiles.duplicate(true)
 	ordinary[0]["id"]="you"
@@ -41,7 +43,10 @@ func _run() -> void:
 		var event:=Grief.plan(ordinary,lobby,751,seed_value)
 		if not event.is_empty():
 			ordinary_count+=1
-			assert(int(event["actor"])!=0)
+			var actor_index:=int(event["actor"])
+			var target_index:=int(event["target"])
+			assert(actor_index!=0 and target_index!=0)
+			assert(Grief.eligible(ordinary[actor_index]) and Grief.eligible(ordinary[target_index]))
 	assert(ordinary_count>50 and ordinary_count<160)
 	var party_lobby:=lobby.duplicate()
 	party_lobby["party_groups"]=[[Special.ID,profiles[3]["id"],profiles[4]["id"]]]

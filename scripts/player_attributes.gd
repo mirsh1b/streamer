@@ -276,10 +276,33 @@ static func _talent_schema(data: Dictionary, profile: Dictionary, identity: Stri
 		data["evil_arthas_v1"]=true
 		if first:
 			data["arthas_arc_elapsed"]=0
-			data["consistency"]=87.0
+			data["consistency"]=Special.CONSISTENCY_START
 			profile["preferred_role"]="RIFLER"
-			profile["role_skills"]={"RIFLER":94.0,"ENTRY":91.0,"SUPPORT":74.0,"AWP":88.0,"IGL":68.0}
-			data["maps"]={"MIRAGE":93.0,"INFERNO":89.0,"ANCIENT":84.0,"NUKE":85.0,"ANUBIS":81.0}
+			profile["role_skills"]=Special.ROLE_START.duplicate(true)
+			data["maps"]=Special.MAP_START.duplicate(true)
+		var rebalance_v3 := not bool(data.get("arthas_balance_v3",false))
+		if rebalance_v3:
+			var balance_day := clampi(int(data.get("arthas_arc_elapsed",0)),0,Special.ARC_DAYS)
+			var balance_values: Array=Special.arc_attributes(balance_day)
+			var balance_caps: Dictionary={}
+			for i in range(special_keys.size()):
+				var key: String=special_keys[i]
+				var cap: float=float(balance_values[i])
+				data["attributes"][key]=minf(float(data["attributes"][key]),cap)
+				balance_caps[key]=cap
+			data["attribute_caps"]=balance_caps
+			var role_skills: Dictionary=profile.get("role_skills",{}) if profile.get("role_skills",{}) is Dictionary else {}
+			for role in Special.ROLE_START:
+				var role_cap: float=float(Special.ROLE_START[role])
+				role_skills[role]=minf(float(role_skills.get(role,role_cap)),role_cap)
+			profile["role_skills"]=role_skills
+			var maps: Dictionary=data.get("maps",{}) if data.get("maps",{}) is Dictionary else {}
+			for map_name in Special.MAP_START:
+				var map_cap: float=float(Special.MAP_START[map_name])
+				maps[map_name]=minf(float(maps.get(map_name,map_cap)),map_cap)
+			data["maps"]=maps
+			data["consistency"]=minf(float(data.get("consistency",Special.CONSISTENCY_START)),float(Special.CONSISTENCY_START))
+			data["arthas_balance_v3"]=true
 		for map_name in MAPS:
 			data["maps"][map_name]=minf(float(data["maps"][map_name]),map_limit(data))
 		return

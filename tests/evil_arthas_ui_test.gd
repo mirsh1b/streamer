@@ -37,6 +37,7 @@ func _run() -> void:
 	game=current_scene as Control
 	assert(bool(game.get("startup_complete")))
 	game.set("clock_running",false)
+	game.set("faceit_workspace",false)
 	game.call("_set_ui_preferences","ru",1.0,false,false)
 	root.mode=Window.MODE_WINDOWED
 	root.content_scale_size=Vector2i.ZERO

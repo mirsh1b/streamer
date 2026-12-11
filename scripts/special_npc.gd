@@ -6,7 +6,10 @@ const NAME := "EvilArthas"
 const START_ELO := 650
 const AGE := 30
 const POTENTIAL := 99.0
-const START := [76.0,79.0,73.0,78.0,88.0,99.0,98.0,76.0,48.0,96.0]
+const START := [38.0,42.0,34.0,40.0,52.0,72.0,68.0,48.0,42.0,64.0]
+const ROLE_START := {"RIFLER":60.0,"ENTRY":56.0,"SUPPORT":50.0,"AWP":52.0,"IGL":46.0}
+const MAP_START := {"MIRAGE":58.0,"INFERNO":56.0,"ANCIENT":54.0,"NUKE":55.0,"ANUBIS":52.0}
+const CONSISTENCY_START := 65.0
 const CAPS := [100.0,100.0,100.0,100.0,100.0,100.0,100.0,100.0,90.0,100.0]
 const ARC_DAYS := 365
 const PEAK_DAY := 200
@@ -216,13 +219,22 @@ static func _record_day(record: Dictionary) -> int:
 	if not (value is int or value is float) or not is_finite(float(value)) or float(value)<1.0 or float(value)>2147483647.0: return -1
 	return int(value)
 
-static func _recent_grief(history: Array,day: int) -> bool:
-	for record in history:
+static func _recent_grief_record(history: Array,day: int) -> Dictionary:
+	for index in range(history.size()-1,-1,-1):
+		var record: Variant=history[index]
 		if not record is Dictionary: continue
 		var played:=_record_day(record)
 		var actor: Variant=record.get("griefed_by","")
-		if played>=day-2 and played<=day and actor is String and not actor.strip_edges().is_empty(): return true
-	return false
+		if played>=day-2 and played<=day and actor is String and not actor.strip_edges().is_empty():
+			var reference: Dictionary={"day":played,"actor":actor}
+			for key in ["profile_match_id","prehistory_id"]:
+				var value: Variant=record.get(key,"")
+				if value is String and not value.strip_edges().is_empty(): reference[key]=value
+			return reference
+	return {}
+
+static func _recent_grief(history: Array,day: int) -> bool:
+	return not _recent_grief_record(history,day).is_empty()
 
 # A streak consists of the latest three known outcomes within a week,
 # including at least one match in the last three calendar days.
@@ -247,6 +259,13 @@ static func daily_post(p: Dictionary,day: int) -> void:
 	var stage:=arc_stage(elapsed)
 	var state: Dictionary=p.get("arthas_feed",{}) if p.get("arthas_feed",{}) is Dictionary else {}
 	var posts: Array=state.get("posts",[]) if state.get("posts",[]) is Array else []
+	var history: Array=p.get("history",[]) if p.get("history",[]) is Array else []
+	var pending_grief: Dictionary=state.get("pending_grief",{}) if state.get("pending_grief",{}) is Dictionary else {}
+	if pending_grief.is_empty():
+		var recent_grief := _recent_grief_record(history,day)
+		if not recent_grief.is_empty():
+			pending_grief=recent_grief
+			state["pending_grief"]=pending_grief
 	var match_ref: Dictionary={}
 	var kind:=""
 	var ru:=""
@@ -258,16 +277,12 @@ static func daily_post(p: Dictionary,day: int) -> void:
 		en=str(milestone[3])
 		state["stage"]=stage
 	else:
-		var history: Array=p.get("history",[]) if p.get("history",[]) is Array else []
 		var gap:=day-int(state.get("last_day",-1000))
 		var aftermath:=elapsed>=ARC_DAYS
-		if gap>=(42 if aftermath else 21) and _recent_grief(history,day):
+		if gap>=(42 if aftermath else 21) and not pending_grief.is_empty():
 			kind="MATCH_REACTION"
-			for i in range(history.size()-1,-1,-1):
-				var record: Variant=history[i]
-				if record is Dictionary and _recent_grief([record],day):
-					match_ref=record
-					break
+			match_ref=pending_grief.duplicate(true)
+			state.erase("pending_grief")
 			ru="В катке снова был намеренный саботаж. Лучше закончу на сегодня." if aftermath else "Ну вот опять. Чел в моей тиме специально руинит. Заебали эти любители внимания. Можно просто сыграть нормально?"
 			en="Another game with deliberate sabotage. Better call it a day." if aftermath else "Here we go again. Someone on my team is deliberately throwing. Sick of these attention seekers. Can we just play a normal game?"
 			if not aftermath:
@@ -294,7 +309,7 @@ static func daily_post(p: Dictionary,day: int) -> void:
 		var serial:=int(state.get("serial",0))+1
 		state["serial"]=serial
 		state["last_day"]=day
-		posts.append({"profile_match_id":str(match_ref.get("profile_match_id","")),"prehistory_id":str(match_ref.get("prehistory_id","")),"serial":serial,"day":day,"kind":kind,"text":ru,"text_en":en,"ovr":float(p.get("skill",89.0)),"elo":int(p.get("elo",START_ELO))})
+		posts.append({"profile_match_id":str(match_ref.get("profile_match_id","")),"prehistory_id":str(match_ref.get("prehistory_id","")),"serial":serial,"day":day,"kind":kind,"text":ru,"text_en":en,"ovr":float(p.get("skill",50.0)),"elo":int(p.get("elo",START_ELO))})
 		while posts.size()>POST_LIMIT: posts.pop_front()
 	state["posts"]=posts
 	p["arthas_feed"]=state

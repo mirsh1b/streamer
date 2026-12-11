@@ -54,6 +54,7 @@ static func plan(profiles: Array,lobby: Dictionary,day: int,seed_value: int) -> 
 	if target<0 and rng.randf()<BASE_CHANCE:
 		var choices: Array=[]
 		for i in range(10):
+			if not eligible(profiles[i]): continue
 			if not _actors(profiles,lobby,i).is_empty(): choices.append(i)
 		if not choices.is_empty():
 			target=int(choices[rng.randi_range(0,choices.size()-1)])

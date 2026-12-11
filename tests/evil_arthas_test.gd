@@ -25,7 +25,7 @@ func _run() -> void:
 	assert(not p.is_empty())
 	var d:=A.ensure(p)
 	assert(p["name"]==Special.NAME and int(p["elo"])==650 and int(p["matches"])==0)
-	assert(int(d["age"])==30 and is_equal_approx(float(d["potential"]),99.0) and is_equal_approx(float(p["skill"]),89.0))
+	assert(int(d["age"])==30 and is_equal_approx(float(d["potential"]),99.0) and is_equal_approx(float(p["skill"]),50.0))
 	assert(d["talent_class"]=="PRODIGY" and A.prospect_kind(p)=="GENIUS" and A.prospect_label("GENIUS","ru")=="Гений")
 	assert(Bio.describe(p,"ru")["kind"]=="FICTION" and Activity.chronotype(p)=="NIGHT")
 	var custom := Art.character_texture(Special.ID)
@@ -173,7 +173,7 @@ func _run() -> void:
 	var saved:Dictionary=JSON.parse_string(JSON.stringify(before))
 	saved["elo"]=987
 	A.ensure(saved)
-	assert(int(saved["elo"])==987 and is_equal_approx(float(saved["skill"]),89.0))
+	assert(int(saved["elo"])==987 and is_equal_approx(float(saved["skill"]),50.0))
 	var checkpoints: Dictionary={}
 	for day in range(2,1097):
 		A.sync_age(saved,day)
@@ -187,15 +187,24 @@ func _run() -> void:
 		assert(int(saved["elo"])==987 and int(saved["matches"])==int(before["matches"]))
 		assert(is_equal_approx(float(saved["skill"]),A.overall(A.ensure(saved))))
 		if day%90==0: saved=JSON.parse_string(JSON.stringify(saved))
-	assert(is_equal_approx(float(checkpoints[540]),99.0))
-	assert(is_equal_approx(float(checkpoints[720]),99.0))
-	assert(float(checkpoints[810])<80.0 and float(checkpoints[1095])==68.0)
+	assert(is_equal_approx(float(checkpoints[540]),70.0))
+	assert(is_equal_approx(float(checkpoints[720]),70.0))
+	assert(float(checkpoints[810])<80.0 and float(checkpoints[1095])==70.0)
 	assert(float(saved["development"]["peak_ovr"])==99.0)
 	assert(saved["arthas_feed"]["posts"].size()==Special.ARC_POSTS.size())
 	var probe: Dictionary={"day":1096,"faceit_players":[saved],"player_name":"QA"}
+	var seeded_archive: Dictionary={}
+	for index in range(45):
+		var key: String="npc-match:qa:%d"%index
+		seeded_archive[key]={"key":key,"source":"NPC_MATCH","category":"SCENE","day":1096,"order":index,"priority":3,"id":"npc_gen_%d"%index,"person":"QA","profile":true,"data":{"kills":40}}
+	probe["personal_news"]={"archive":seeded_archive}
 	News.capture(probe)
+	var retained_archive: Dictionary=probe["personal_news"]["archive"]
+	assert(retained_archive.has("npc-post:"+Special.ID+":1"),"NPC posts must survive the scene-match archive quota")
+	assert(retained_archive.size()<=News.ARCHIVE_LIMIT+Special.POST_LIMIT)
 	var rows:=News.collect(probe,"ALL",func(row):return row["source"]=="NPC_POST")
 	assert(rows.size()==Special.ARC_POSTS.size())
+	assert(News.collect(probe,"STREAMERS").size()==Special.ARC_POSTS.size())
 	assert(rows[0]["data"]["kind"]=="AFTERMATH")
 	var peak: Dictionary=rows.filter(func(row):return row["data"]["kind"]=="PEAK")[0]
 	assert(float(peak["data"]["ovr"])==99.0 and News.toggle_saved(probe,peak))
@@ -210,7 +219,7 @@ func _run() -> void:
 	late["development"].erase("arthas_arc_elapsed")
 	late["development"].erase("attribute_caps")
 	A.sync_age(late,1000)
-	assert(float(late["skill"])==89.0 and Special.arc_elapsed(late,1000)==0)
+	assert(float(late["skill"])==50.0 and Special.arc_elapsed(late,1000)==0)
 	Special.daily_post(late,1000)
 	late["history"]=[{"day":1035,"won":false},{"day":1035,"won":false},{"day":1035,"won":true}]
 	Special.daily_post(late,1035)
@@ -220,6 +229,6 @@ func _run() -> void:
 	assert(Special.profile_status(saved,1096,"ru")=="Играю для себя")
 	var old_elo:=int(saved["elo"])
 	A.sync_age(saved,1097)
-	assert(float(saved["skill"])<=68.0 and int(saved["elo"])==old_elo)
+	assert(float(saved["skill"])<=70.0 and int(saved["elo"])==old_elo)
 	print("PASS: EvilArthas exact 1095-day arc, peak, crash, saved posts, language, mute and Elo preservation ",checkpoints)
 	quit()
