@@ -677,7 +677,7 @@ static func moment(voice: Dictionary,topic: String,channel: String,name: String,
 		# acknowledgement that does not contain the word trade.
 		var words := Speech._format(pair,name,facts)
 		if topic=="TRADE" and not line.to_lower().contains("размен") and not line.to_lower().contains("трейд"):
-			words=Speech._add(Speech._format(["{name}, хороший размен","{name}, nice trade"],name,{}),[words["ru"],words["en"]])
+			words=Speech._add(Speech._format(["{name}, хороший размен"],name,{}),[words["ru"],words["en"]])
 		return Persona._cadence(words,voice,name,channel,topic,rng,same_party)
 	var words := Social.moment(voice,topic,channel,name,rng,facts,same_party,same_side,side,match_context)
 	if p.is_empty() or channel!="TEAM" or not same_side or topic not in ["LOSS","DRY","HALF","STREAK","MATCH_POINT","ECO","SAVE","TRADE","FLASH","COMEBACK"]: return words
@@ -702,6 +702,6 @@ static func reply(voice: Dictionary,topic: String,channel: String,name: String,r
 			return Persona._cadence(Speech._format(pack[2],name,{}),voice,name,channel,topic,rng,same_party)
 		if same_party and rng.randf()<0.35:
 			var pair := Speech._choose(PARTY_BANK,int(p.get("reply",0)),rng)
-			var words := Speech._format([str(pair[0])+", {name}",str(pair[1])+", {name}"],name,{})
+			var words := Speech._format([str(pair[0])+", {name}",str(pair[0])+", {name}"],name,{})
 			return Persona._cadence(words,voice,name,channel,topic,rng,same_party)
 	return Social.reply(voice,topic,channel,name,rng,same_party,same_side)
