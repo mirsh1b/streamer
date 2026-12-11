@@ -1,4 +1,5 @@
 extends RefCounted
+const ConnectionPalette = preload("res://scripts/ui_neutral_palette.gd")
 const RoleDisplay = preload("res://scripts/role_choice.gd")
 const Editorial = preload("res://scripts/profile_editorial.gd")
 const BanCalendar = preload("res://scripts/career_calendar.gd")
@@ -1521,21 +1522,21 @@ static func _profile_friend_ids(ui,id: String) -> Array:
 static func _connection_loc(ui,ru: String,en: String) -> String:
 	return ru if ui.ui_language=="ru" else en
 
-static func _connection_style(bg: Color,edge: Color,radius: int=8,pad: int=8) -> StyleBoxFlat:
+static func _connection_style(ui,bg: Color,edge: Color,radius: int=8,pad: int=8) -> StyleBoxFlat:
 	var skin := StyleBoxFlat.new()
-	skin.bg_color=bg
-	skin.border_color=edge
+	skin.bg_color=ConnectionPalette.faceit_surface(bg) if ui.faceit_workspace else bg
+	skin.border_color=ConnectionPalette.faceit_surface(edge) if ui.faceit_workspace else edge
 	skin.set_border_width_all(1)
 	skin.set_corner_radius_all(radius)
 	skin.set_content_margin_all(pad)
 	return skin
 
 static func _connection_button(ui,b: Button,tint: Color,active: bool=false) -> void:
-	b.add_theme_stylebox_override("normal",_connection_style(Color("#233448").lerp(tint,0.12) if active else Color("#162331"),tint if active else Color("#304252"),7,7))
-	b.add_theme_stylebox_override("hover",_connection_style(Color("#263747"),tint,7,7))
-	b.add_theme_stylebox_override("pressed",_connection_style(Color("#29414d"),tint,7,7))
-	b.add_theme_stylebox_override("hover_pressed",_connection_style(Color("#29414d"),tint,7,7))
-	var focus := _connection_style(Color.TRANSPARENT,tint,7,0)
+	b.add_theme_stylebox_override("normal",_connection_style(ui,Color("#233448").lerp(tint,0.12) if active else Color("#162331"),tint if active else Color("#304252"),7,7))
+	b.add_theme_stylebox_override("hover",_connection_style(ui,Color("#263747"),tint,7,7))
+	b.add_theme_stylebox_override("pressed",_connection_style(ui,Color("#29414d"),tint,7,7))
+	b.add_theme_stylebox_override("hover_pressed",_connection_style(ui,Color("#29414d"),tint,7,7))
+	var focus := _connection_style(ui,Color.TRANSPARENT,tint,7,0)
 	focus.draw_center=false
 	b.add_theme_stylebox_override("focus",focus)
 	b.add_theme_color_override("font_color",WHITE)
@@ -1580,10 +1581,10 @@ static func _connection_snapshot(ui,id: String,kind: String) -> Dictionary:
 static func _connection_row(ui,parent: Control,entry: Dictionary,kind: String,close: Callable,tint: Color) -> void:
 	var id := str(entry["id"])
 	var panel := PanelContainer.new()
-	var skin := _connection_style(Color("#152331"),Color("#293d4d"),8,8)
+	var skin := _connection_style(ui,Color("#152331"),Color("#293d4d"),8,8)
 	skin.border_width_left=3
 	var status := Rules.presence(ui.career,id,ui.party_ids) if id!="you" else ""
-	skin.border_color=presence_color(status).darkened(0.35) if not status.is_empty() else Color("#344b5a")
+	skin.border_color=presence_color(status).darkened(0.35) if not status.is_empty() else (ConnectionPalette.FACEIT_LINE if ui.faceit_workspace else Color("#344b5a"))
 	panel.add_theme_stylebox_override("panel",skin)
 	parent.add_child(panel)
 	var line := HBoxContainer.new()
@@ -1673,7 +1674,7 @@ static func _connection_render(ui,body: VBoxContainer,scroll: ScrollContainer,en
 	scroll.scroll_vertical=0
 	if matches.is_empty():
 		var empty := PanelContainer.new()
-		empty.add_theme_stylebox_override("panel",_connection_style(Color("#142330"),Color("#2b3c4b"),9,18))
+		empty.add_theme_stylebox_override("panel",_connection_style(ui,Color("#142330"),Color("#2b3c4b"),9,18))
 		body.add_child(empty)
 		var msg: Label=ui._label(_connection_loc(ui,"Никого не найдено","No matches") if not needle.is_empty() else (_connection_loc(ui,"Пока нет доступных подписчиков","No visible followers yet") if kind=="FOLLOWERS" else _connection_loc(ui,"Пока нет доступных друзей","No visible friends yet")),15,MUTED,true)
 		msg.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -1688,7 +1689,7 @@ static func _open_connections(ui,id: String,kind: String) -> void:
 	if owner.is_empty(): return
 	var snapshots := {"FOLLOWERS":_connection_snapshot(ui,id,"FOLLOWERS"),"FRIENDS":_connection_snapshot(ui,id,"FRIENDS")}
 	var state := {"kind":kind}
-	var tint := Color("#d6a178") if ui.faceit_workspace else Color("#78c9c4")
+	var tint := ConnectionPalette.FACEIT_ORANGE if ui.faceit_workspace else Color("#78c9c4")
 	var window := Window.new()
 	window.name="ProfileConnections"
 	window.title=_connection_loc(ui,"Социальные связи","Connections")
@@ -1703,14 +1704,14 @@ static func _open_connections(ui,id: String,kind: String) -> void:
 	window.window_input.connect(func(event: InputEvent):
 		if event.is_action_pressed("ui_cancel"): close.call())
 	var surface := PanelContainer.new()
-	surface.add_theme_stylebox_override("panel",_connection_style(Color("#0c1722"),Color("#355064"),10,16))
+	surface.add_theme_stylebox_override("panel",_connection_style(ui,Color("#0c1722"),Color("#355064"),10,16))
 	window.add_child(surface)
 	surface.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var outer := VBoxContainer.new()
 	outer.add_theme_constant_override("separation",10)
 	surface.add_child(outer)
 	var header := PanelContainer.new()
-	var header_skin := _connection_style(Color("#182b3b"),tint.darkened(0.45),9,12)
+	var header_skin := _connection_style(ui,Color("#182b3b"),tint.darkened(0.45),9,12)
 	header_skin.border_width_left=3
 	header.add_theme_stylebox_override("panel",header_skin)
 	outer.add_child(header)
@@ -1749,8 +1750,8 @@ static func _open_connections(ui,id: String,kind: String) -> void:
 	search.placeholder_text=_connection_loc(ui,"Поиск по никнейму…","Search nickname…")
 	search.clear_button_enabled=true
 	search.custom_minimum_size.y=38
-	search.add_theme_stylebox_override("normal",_connection_style(Color("#142432"),Color("#365061"),7,9))
-	search.add_theme_stylebox_override("focus",_connection_style(Color("#182c3b"),tint,7,9))
+	search.add_theme_stylebox_override("normal",_connection_style(ui,Color("#142432"),Color("#365061"),7,9))
+	search.add_theme_stylebox_override("focus",_connection_style(ui,Color("#182c3b"),tint,7,9))
 	search.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	search.custom_minimum_size.x=150
 	filters.add_child(search)
@@ -1760,7 +1761,7 @@ static func _open_connections(ui,id: String,kind: String) -> void:
 	sorting.add_item(_connection_loc(ui,"По ELO","By ELO"),1)
 	sorting.add_item(_connection_loc(ui,"По имени","By name"),2)
 	sorting.custom_minimum_size=Vector2(130,38)
-	sorting.add_theme_stylebox_override("normal",_connection_style(Color("#142432"),Color("#365061"),7,8))
+	sorting.add_theme_stylebox_override("normal",_connection_style(ui,Color("#142432"),Color("#365061"),7,8))
 	filters.add_child(sorting)
 	var known := CheckButton.new()
 	known.name="ConnectionKnownOnly"
