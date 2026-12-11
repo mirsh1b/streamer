@@ -1499,35 +1499,191 @@ static func _calendar_credit(days: Dictionary,day: Variant,key: String,amount: i
 	entry[key]=int(entry.get(key,0))+amount
 	days[d]=entry
 
-static func _calendar_data(c: Dictionary,id: String,p: Dictionary,first: int,today: int) -> Dictionary:
-	var days := {}
-	var daily = preload("res://scripts/mode_daily_stats.gd")
-	for key in ["cybershoke","aim_hub"]:
-		var report: Dictionary=daily.report(c.get(key,{}),id,today,90)["days"]
-		for stamp in report:
-			var entry: Variant=report[stamp]
-			if not entry is Dictionary: continue
-			if key=="cybershoke":
-				var minutes := 0
-				for row in entry.get("weapons",{}).values():
-					if row is Array and row.size()>=4: minutes+=maxi(0,int(row[0]))
-				_calendar_credit(days,int(stamp),"dm",minutes,first,today)
-			else:
-				_calendar_credit(days,int(stamp),"aim",int(entry.get("played",0)),first,today)
-				_calendar_credit(days,int(stamp),"cups",int(entry.get("titles",0)),first,today)
+static func _calendar_day_valid(value: Variant,first: int,today: int) -> bool:
+	return (value is int or value is float) and is_finite(float(value)) and float(value)==floorf(float(value)) and int(value)>=first and int(value)<=today
+
+static func _calendar_match_fingerprint(row: Dictionary) -> String:
+	return JSON.stringify([
+		int(row.get("day",0)),str(row.get("map","")).to_upper(),str(row.get("score","")),
+		int(row.get("kills",-1)),int(row.get("deaths",-1)),int(row.get("assists",-1)),
+		str(row.get("rating","")),int(row.get("elo_before",-1)),int(row.get("elo_after",-1)),
+		int(row.get("finished_at",-1)),int(row.get("number",-1))
+	])
+
+# Histories from old saves can overlap after account migration. Deduplicate by
+# the real match id first, then by the complete recorded scoreboard fingerprint.
+static func _calendar_add_match(out: Array,indexes: Dictionary,raw: Variant,first: int,today: int) -> void:
+	if not raw is Dictionary: return
+	var row: Dictionary=raw
+	if not _calendar_day_valid(row.get("day",0),first,today): return
+	if bool(row.get("generated_history",false)) or row.has("prehistory_id"): return
+	var match_id:=str(row.get("profile_match_id",row.get("match_id","")))
+	var map_name:=str(row.get("map","")).strip_edges()
+	var score:=str(row.get("score","")).strip_edges()
+	if match_id.is_empty() and map_name.is_empty() and score.is_empty(): return
+	var fingerprint:="row:"+_calendar_match_fingerprint(row)
+	var identity:="match:"+match_id if not match_id.is_empty() else fingerprint
+	var existing_index:=int(indexes.get(identity,indexes.get(fingerprint,-1)))
+	if existing_index>=0 and existing_index<out.size():
+		var existing: Dictionary=out[existing_index]
+		for field in row:
+			if not existing.has(field) or existing[field]==null or (existing[field] is String and str(existing[field]).is_empty()):
+				existing[field]=row[field]
+		out[existing_index]=existing
+		indexes[identity]=existing_index
+		indexes[fingerprint]=existing_index
+		return
+	var copy: Dictionary=row.duplicate(true)
+	var new_index:=out.size()
+	out.append(copy)
+	indexes[identity]=new_index
+	indexes[fingerprint]=new_index
+
+static func _calendar_faceit_matches(c: Dictionary,id: String,p: Dictionary,first: int,today: int) -> Array:
 	var histories: Array=[]
 	if id=="you":
-		for slot in c.get("faceit_accounts",{}).get("own",{}):
-			var account: Variant=c["faceit_accounts"]["own"][slot]
-			if account is Dictionary and LinkConnections.own_public(account) and LinkConnections.own_connected(c,str(slot)):
-				histories.append(Accounts.value(c,str(slot),"history",[]))
+		# The self profile is private to the player. Its active FACEIT history is
+		# stored in faceit_history, not in the public-account history field.
+		var profile_history: Variant=p.get("history",[])
+		if profile_history is Array: histories.append(profile_history)
+		var active_slot:=Accounts.active_id(c)
+		if not active_slot.is_empty():
+			for key in ["faceit_history","history","match_archive"]:
+				var rows: Variant=Accounts.value(c,active_slot,key,[])
+				if rows is Array: histories.append(rows)
 	elif LinkConnections.public_npc(c,p):
-		histories.append(p.get("history",[]))
+		for key in ["history","faceit_history","match_archive"]:
+			var rows: Variant=p.get(key,[])
+			if rows is Array: histories.append(rows)
+		var payload: Variant=p.get("faceit_account_payload",{})
+		if payload is Dictionary:
+			for key in ["history","match_archive"]:
+				var rows: Variant=payload.get(key,[])
+				if rows is Array: histories.append(rows)
+	else:
+		return []
+	var out: Array=[]
+	var indexes: Dictionary={}
 	for history in histories:
 		if not history is Array: continue
-		for row in history:
-			if not row is Dictionary or not row.get("won") is bool or bool(row.get("generated_history",false)) or row.has("prehistory_id"): continue
-			_calendar_credit(days,row.get("day"),"faceit",1,first,today)
+		for raw in history:
+			_calendar_add_match(out,indexes,raw,first,today)
+	# Public NPC scoreboards can outlive a short legacy history array. Recover
+	# only a row that is still present in the real archived scoreboard.
+	if id!="you":
+		var archive: Variant=c.get("profile_match_archive",{})
+		var maps: Variant=archive.get("maps",{}) if archive is Dictionary else {}
+		if maps is Dictionary:
+			for key in maps:
+				var card: Variant=maps[key]
+				if not card is Dictionary or not _calendar_day_valid(card.get("day",0),first,today): continue
+				var board: Variant=card.get("scoreboard",[])
+				if not board is Array: continue
+				for player in board:
+					if not player is Dictionary or str(player.get("id",""))!=id: continue
+					var side:=int(player.get("team",-1))
+					var a:=int(card.get("our_score",-1))
+					var b:=int(card.get("enemy_score",-1))
+					if side not in [0,1] or a<0 or b<0: break
+					var own:=a if side==0 else b
+					var against:=b if side==0 else a
+					var recovered: Dictionary=player.duplicate(true)
+					recovered.merge({
+						"id":id,"day":int(card["day"]),"map":str(card.get("map","")),
+						"score":"%d:%d"%[own,against],"won":own>against,
+						"profile_match_id":str(key),"team":side,
+						"our_score":own,"enemy_score":against,"rounds":a+b
+					},true)
+					if card.has("finished_at"): recovered["finished_at"]=card["finished_at"]
+					_calendar_add_match(out,indexes,recovered,first,today)
+					break
+	out.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+		var ad:=int(a.get("day",0))
+		var bd:=int(b.get("day",0))
+		if ad!=bd: return ad>bd
+		return int(a.get("finished_at",0))>int(b.get("finished_at",0))
+	)
+	return out
+
+static func _calendar_since(report: Dictionary) -> int:
+	var since:=maxi(0,int(report.get("since",0)))
+	if since>0: return since
+	var rows: Variant=report.get("days",{})
+	if rows is Dictionary:
+		for key in rows:
+			var text_key:=str(key)
+			if not text_key.is_valid_int(): continue
+			var day:=int(text_key)
+			if day>0 and (since==0 or day<since): since=day
+	return since
+
+static func _calendar_data(c: Dictionary,id: String,p: Dictionary,first: int,today: int,faceit_matches: Array=[]) -> Dictionary:
+	var days := {}
+	var daily = preload("res://scripts/mode_daily_stats.gd")
+	var dm_state: Dictionary=c.get("cybershoke",{}) if c.get("cybershoke",{}) is Dictionary else {}
+	var aim_state: Dictionary=c.get("aim_hub",{}) if c.get("aim_hub",{}) is Dictionary else {}
+	var dm_report: Dictionary=daily.report(dm_state,id,today,90)
+	var aim_report: Dictionary=daily.report(aim_state,id,today,90)
+	var dm_since:=_calendar_since(dm_report)
+	var aim_since:=_calendar_since(aim_report)
+	for stamp in dm_report.get("days",{}):
+		var entry: Variant=dm_report["days"][stamp]
+		if not entry is Dictionary: continue
+		var minutes:=0
+		for row in entry.get("weapons",{}).values():
+			if row is Array and row.size()>=4: minutes+=maxi(0,int(row[0]))
+		_calendar_credit(days,int(stamp),"dm",minutes,first,today)
+	for stamp in aim_report.get("days",{}):
+		var entry: Variant=aim_report["days"][stamp]
+		if not entry is Dictionary: continue
+		_calendar_credit(days,int(stamp),"aim",int(entry.get("played",0)),first,today)
+		_calendar_credit(days,int(stamp),"cups",int(entry.get("titles",0)),first,today)
+
+	# Older saves kept exact 15-minute comparison windows before daily ledgers
+	# existed. Reuse those real windows only before the daily ledger's start day.
+	var samples_root: Variant=dm_state.get("comparison_samples",{})
+	var samples: Variant=samples_root.get(id,[]) if samples_root is Dictionary else []
+	if samples is Array:
+		var weapons: Array=["AK-47","M4A1-S","M4A4","AWP","Desert Eagle","USP-S","Glock-18"]
+		for sample in samples:
+			if not sample is Array or sample.size()!=8: continue
+			var sample_day: Variant=sample[0]
+			if not _calendar_day_valid(sample_day,first,today): continue
+			if dm_since>0 and int(sample_day)>=dm_since: continue
+			var map_index: Variant=sample[1]
+			if not (map_index is int or map_index is float) or not is_finite(float(map_index)) or float(map_index)!=floorf(float(map_index)) or int(map_index)<0 or int(map_index)>=3: continue
+			if not str(sample[2]) in weapons: continue
+			_calendar_credit(days,sample_day,"dm",15,first,today)
+
+	# Older AIM saves recorded every completed duel in the result history. New
+	# daily buckets supersede those rows from their own start day onward.
+	var legacy_duels: Array=[]
+	if id=="you":
+		var personal_history: Variant=aim_state.get("history",[])
+		if personal_history is Array: legacy_duels=personal_history
+	else:
+		var npc_history: Variant=aim_state.get("npc_history",[])
+		if npc_history is Array:
+			for row in npc_history:
+				if row is Dictionary and (str(row.get("a",""))==id or str(row.get("b",""))==id):
+					legacy_duels.append(row)
+		if legacy_duels.is_empty():
+			var npc_stats: Variant=aim_state.get("npc_stats",{})
+			var person_stats: Variant=npc_stats.get(id,{}) if npc_stats is Dictionary else {}
+			var recent: Variant=person_stats.get("recent",[]) if person_stats is Dictionary else []
+			if recent is Array: legacy_duels=recent
+	for duel in legacy_duels:
+		if not duel is Dictionary: continue
+		var duel_day: Variant=duel.get("day",0)
+		if not _calendar_day_valid(duel_day,first,today): continue
+		if aim_since>0 and int(duel_day)>=aim_since: continue
+		_calendar_credit(days,duel_day,"aim",1,first,today)
+
+	var matches: Array=faceit_matches if not faceit_matches.is_empty() else _calendar_faceit_matches(c,id,p,first,today)
+	for entry in matches:
+		if entry is Dictionary:
+			_calendar_credit(days,entry.get("day",0),"faceit",1,first,today)
+
 	var serials := {}
 	var maps: Array=c.get("pro_stats",{}).get("maps",[])
 	for raw in maps:
@@ -1538,7 +1694,7 @@ static func _calendar_data(c: Dictionary,id: String,p: Dictionary,first: int,tod
 	for raw in maps:
 		if not raw is Dictionary or not raw.get("rows") is Array or int(raw.get("id",0))<=0 or int(serials.get(int(raw.get("id",0)),0))!=1: continue
 		var day: Variant=raw.get("day")
-		if not (day is int or day is float) or int(day)<first or int(day)>today: continue
+		if not _calendar_day_valid(day,first,today): continue
 		var board: Array=[]
 		var played := false
 		for row in raw["rows"]:
@@ -1582,9 +1738,8 @@ static func _calendar_data(c: Dictionary,id: String,p: Dictionary,first: int,tod
 			for event in history:
 				if not event is Dictionary or str(event.get("kind",""))!="SCRIM": continue
 				var event_day: Variant=event.get("day",0)
-				if not (event_day is int or event_day is float) or not is_finite(float(event_day)) or float(event_day)!=floorf(float(event_day)): continue
+				if not _calendar_day_valid(event_day,first,today): continue
 				var scrim_day:=int(event_day)
-				if scrim_day<first or scrim_day>today: continue
 				var report: Variant=event.get("report",{})
 				if not report is Dictionary: continue
 				var board: Variant=report.get("board",[])
@@ -1675,7 +1830,8 @@ static func _activity_calendar(ui,parent: Control,id: String,p: Dictionary) -> v
 	var c: Dictionary=ui.career
 	var today := int(c.get("day",1))
 	var first := maxi(1,today-89)
-	var data := _calendar_data(c,id,p,first,today)
+	var faceit_matches:=_calendar_faceit_matches(c,id,p,first,today)
+	var data := _calendar_data(c,id,p,first,today,faceit_matches)
 	var card := _identity_card(parent,CYAN)
 	card.name="LinkActivityCalendar"
 	label(card,"Календарь активности",22,INK)
@@ -1687,73 +1843,173 @@ static func _activity_calendar(ui,parent: Control,id: String,p: Dictionary) -> v
 	for name in ["Все площадки","FACEIT","CYBERSHOKE","AIM HUB","HLTV / PRO"]: filter.add_item(name)
 	card.add_child(filter)
 	var summary := label(card,"",15,INK)
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_AUTO
-	scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	card.add_child(scroll)
-	var graph := HBoxContainer.new()
-	graph.add_theme_constant_override("separation",3)
-	scroll.add_child(graph)
-	var weekday_labels := VBoxContainer.new()
-	weekday_labels.add_theme_constant_override("separation",3)
-	graph.add_child(weekday_labels)
-	var header := label(weekday_labels,"",12,MUTED)
-	header.custom_minimum_size.y=22
-	for name in (["Пн","Вт","Ср","Чт","Пт","Сб","Вс"] if ui.ui_language=="ru" else ["M","T","W","T","F","S","S"]):
-		var day_label := label(weekday_labels,name,12,MUTED)
-		day_label.custom_minimum_size.y=19
-		day_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-	var detail := Label.new()
-	detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	detail.add_theme_color_override("font_color",INK)
-	detail.add_theme_font_size_override("font_size",13)
-	var cells := {}
-	var start := first-int(dates.weekday(first))
-	for week_start in range(start,today+1,7):
-		var column := VBoxContainer.new()
-		column.add_theme_constant_override("separation",3)
-		graph.add_child(column)
-		var d: Dictionary=dates.date(maxi(first,week_start))
-		var month := str(d["month"]) if week_start==start or int(d["day"])<=7 else ""
-		var month_label := label(column,month,12,MUTED)
-		month_label.custom_minimum_size=Vector2(19,22)
-		month_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		for offset in range(7):
-			var day := week_start+offset
-			if day<first or day>today:
-				var blank := Control.new()
-				blank.custom_minimum_size=Vector2(19,19)
-				column.add_child(blank)
-				continue
-			var cell := Button.new()
-			cell.custom_minimum_size=Vector2(19,19)
-			cell.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-			var entry: Dictionary=data.get(day,{})
-			var tip := _calendar_detail(ui,day,entry)
-			cell.tooltip_text=tip
-			cell.pressed.connect(func(): detail.text=tip)
-			column.add_child(cell)
-			cells[day]=cell
-	card.add_child(detail)
-	detail.text=_calendar_detail(ui,today,data.get(today,{}))
+	var detail := label(card,"",13,INK)
+	detail.name="LinkActivityCalendarSelectedDay"
+	var cells: Dictionary={}
+	var selected_day:=today
+	if not faceit_matches.is_empty(): selected_day=int(faceit_matches[0].get("day",today))
+	var match_heading:=label(card,"",16,CYAN,true)
+	match_heading.name="LinkActivityCalendarMatchHeading"
+	var match_list:=VBoxContainer.new()
+	match_list.name="LinkActivityCalendarMatchList"
+	match_list.add_theme_constant_override("separation",6)
+	card.add_child(match_list)
+	var faceit_counts: Dictionary={}
+	for entry in faceit_matches:
+		var day:=int(entry.get("day",0))
+		faceit_counts[day]=int(faceit_counts.get(day,0))+1
+	var render_matches := func(day: int):
+		for child in match_list.get_children():
+			match_list.remove_child(child)
+			child.queue_free()
+		var selected: Array=[]
+		for entry in faceit_matches:
+			if int(entry.get("day",0))==day: selected.append(entry)
+		match_heading.text="FACEIT · матчи за "+calendar.date_text(day)+" · "+str(selected.size())
+		if selected.is_empty():
+			var empty_text: String="В этот день нет сохранённых матчей FACEIT. Выбери другую подсвеченную дату."
+			if faceit_matches.is_empty(): empty_text="За последние 90 игровых дней в этом сохранении не найдено доступных записей FACEIT."
+			note(ui,match_list,empty_text,MUTED)
+			return
+		var open_match := func(entry: Dictionary):
+			load("res://scripts/profile_match_details_ui.gd").open(ui,{"id":id,"name":str(p.get("name",id))},entry)
+		for index in range(selected.size()):
+			var entry: Dictionary=selected[index]
+			var won_value: Variant=entry.get("won")
+			var tint:=CYAN
+			var outcome: String="МАТЧ"
+			if won_value is bool:
+				if bool(won_value):
+					tint=Color("#73d5a1")
+					outcome="ПОБЕДА"
+				else:
+					tint=RED
+					outcome="ПОРАЖЕНИЕ"
+			var map_name:=str(entry.get("map","FACEIT MATCH")).to_upper()
+			var score:=str(entry.get("score",""))
+			if score.is_empty() and entry.has("our_score") and entry.has("enemy_score"):
+				score="%d:%d"%[int(entry["our_score"]),int(entry["enemy_score"])]
+			if score.is_empty(): score="— : —"
+			var match_button:=button(ui,match_list,"",open_match.bind(entry.duplicate(true)),tint)
+			match_button.name="LinkActivityCalendarMatch_%d"%index
+			match_button.custom_minimum_size.y=62
+			match_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			match_button.tooltip_text="Открыть сохранённую статистику матча"
+			var inset:=MarginContainer.new()
+			inset.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			match_button.add_child(inset)
+			inset.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			for edge in ["left","right"]: inset.add_theme_constant_override("margin_"+edge,8)
+			for edge in ["top","bottom"]: inset.add_theme_constant_override("margin_"+edge,5)
+			var line:=HBoxContainer.new()
+			line.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			line.add_theme_constant_override("separation",9)
+			inset.add_child(line)
+			var picture:=Art.view(Art.map_art(map_name),Vector2(62,42))
+			picture.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			line.add_child(picture)
+			var info:=VBoxContainer.new()
+			info.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			info.alignment=BoxContainer.ALIGNMENT_CENTER
+			info.add_theme_constant_override("separation",2)
+			line.add_child(info)
+			var title_row:=HBoxContainer.new()
+			title_row.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			title_row.add_theme_constant_override("separation",6)
+			info.add_child(title_row)
+			label(title_row,outcome,11,tint,true)
+			var map_label:=label(title_row,map_name,13,INK,true)
+			map_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			map_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+			var score_label:=label(title_row,score,16,INK,true)
+			score_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+			var stats:=PackedStringArray()
+			if entry.has("kills") and entry.has("deaths"):
+				stats.append("K/D/A %d/%d/%d"%[int(entry.get("kills",0)),int(entry.get("deaths",0)),int(entry.get("assists",0))])
+			var rating: Variant=entry.get("rating")
+			if rating is int or rating is float:
+				stats.append("RTG %.2f"%float(rating))
+			var delta: Variant=entry.get("elo_delta_actual",entry.get("delta"))
+			if delta==null and entry.has("elo_before") and entry.has("elo_after"):
+				delta=int(entry["elo_after"])-int(entry["elo_before"])
+			if delta is int or delta is float:
+				stats.append("ELO %+d"%int(delta))
+			if stats.is_empty(): stats.append("Открыть сохранённую статистику ›")
+			label(info," · ".join(stats),11,MUTED)
 	var legend := label(card,"",12,MUTED)
+	legend.name="LinkActivityCalendarLegend"
 	var refresh := func(mode: int):
-		var tint: Color=[Color("#69d6a5"),Color("#ff864b"),CYAN,PURPLE,Color("#79b5e8")][mode]
+		var tint: Color=[Color("#69d6a5"),Color("#ff864b"),CYAN,PURPLE,Color("#79b5e8")][clampi(mode,0,4)]
 		var active := 0
 		for day in cells:
 			var cell: Button=cells[day]
 			var level := _calendar_level(data.get(day,{}),mode)
 			active+=int(level>0)
-			cell.add_theme_stylebox_override("normal",_calendar_skin(tint,level))
-			cell.add_theme_stylebox_override("hover",_calendar_skin(tint,level))
-			cell.add_theme_stylebox_override("pressed",_calendar_skin(tint,level))
+			var focused: bool=int(day)==selected_day
+			cell.add_theme_stylebox_override("normal",_calendar_skin(tint,level,focused))
+			cell.add_theme_stylebox_override("hover",_calendar_skin(tint,level,focused))
+			cell.add_theme_stylebox_override("pressed",_calendar_skin(tint,level,focused))
 			cell.add_theme_stylebox_override("focus",_calendar_skin(tint,level,true))
+			var ink:=Color("#f4f6fb") if level>0 or focused else MUTED
+			cell.add_theme_color_override("font_color",ink)
+			cell.add_theme_color_override("font_hover_color",Color.WHITE)
+			cell.add_theme_color_override("font_pressed_color",Color.WHITE)
+			cell.add_theme_color_override("font_focus_color",Color.WHITE)
 		summary.text="Дней с записями: %d / %d"%[active,today-first+1]
 		var notes := ["Яркость: число площадок (1–4)","Яркость: 1–4+ матчей","Яркость: интервалы по 30 мин., максимум 4","Яркость: дуэли или кубки (1–4+)","Яркость: карты, тренировки и праки (1–4+)"]
-		legend.text=str(notes[mode])+" · "+"Серый: нет доступных записей, не обязательно отдых."
+		legend.text=str(notes[clampi(mode,0,4)])+" · "+"Серый: нет доступных записей, не обязательно отдых."
+		legend.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	var select_day := func(day: int):
+		selected_day=day
+		detail.text=_calendar_detail(ui,day,data.get(day,{}))
+		var count:=int(faceit_counts.get(day,0))
+		if count>0: detail.text+="\nFACEIT: %d %s"%[count,_calendar_ru_word(count,"матч","матча","матчей")]
+		render_matches.call(day)
+		refresh.call(filter.selected)
+	var grid:=GridContainer.new()
+	grid.name="LinkActivityCalendarGrid"
+	grid.columns=7
+	grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation",5)
+	grid.add_theme_constant_override("v_separation",5)
+	card.add_child(grid)
+	for name in (["Пн","Вт","Ср","Чт","Пт","Сб","Вс"] if ui.ui_language=="ru" else ["M","T","W","T","F","S","S"]):
+		var day_header:=label(grid,name,11,MUTED,true)
+		day_header.custom_minimum_size.y=20
+		day_header.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		day_header.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	for offset in range(int(dates.weekday(first))):
+		var blank:=Control.new()
+		blank.custom_minimum_size.y=34
+		grid.add_child(blank)
+	for day in range(first,today+1):
+		var cell:=Button.new()
+		cell.name="LinkActivityCalendarDay%d"%day
+		cell.text=str(dates.date(day).get("day",day))
+		cell.custom_minimum_size=Vector2(0,34)
+		cell.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		cell.add_theme_font_size_override("font_size",13)
+		cell.alignment=HORIZONTAL_ALIGNMENT_CENTER
+		cell.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+		var tip:=_calendar_detail(ui,day,data.get(day,{}))
+		var match_count:=int(faceit_counts.get(day,0))
+		if match_count>0: tip+="\nFACEIT: %d %s"%[match_count,_calendar_ru_word(match_count,"матч","матча","матчей")]
+		cell.tooltip_text=tip
+		cell.pressed.connect(select_day.bind(day))
+		grid.add_child(cell)
+		cells[day]=cell
+	for offset in range(posmod(7-int(dates.weekday(first))-(today-first+1),7)):
+		var blank:=Control.new()
+		blank.custom_minimum_size.y=34
+		grid.add_child(blank)
+	var selected_count:=int(faceit_counts.get(selected_day,0))
+	detail.text=_calendar_detail(ui,selected_day,data.get(selected_day,{}))
+	if selected_count>0: detail.text+="\nFACEIT: %d %s"%[selected_count,_calendar_ru_word(selected_count,"матч","матча","матчей")]
+	render_matches.call(selected_day)
+	refresh.call(filter.selected)
 	filter.item_selected.connect(refresh)
-	refresh.call(0)
 
 # Public wall posts are stored snapshots, not fabricated match histories.
 static func _wall_text(ui,post: Dictionary) -> String:
