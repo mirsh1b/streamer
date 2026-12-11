@@ -793,7 +793,7 @@ static func _profile_cup_experience(ui,parent:Control,id:String,days:int,embedde
 	if entries.size()>4:
 		var more := action(card,_localized(ui,"Show all %d","Показать все %d")%entries.size(),Callable(),false,false,28)
 		more.pressed.connect(func():
-			var expanded := not history.get_child(4).visible
+			var expanded: bool=not history.get_child(4).visible
 			for i in range(4,history.get_child_count()): history.get_child(i).visible=expanded
 			more.text=_localized(ui,"Show fewer","Свернуть список") if expanded else _localized(ui,"Show all %d","Показать все %d")%entries.size()
 			more.tooltip_text=more.text)
