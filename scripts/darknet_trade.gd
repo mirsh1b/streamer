@@ -190,6 +190,16 @@ static func _take(c: Dictionary, owner: String, a: Dictionary, day: int) -> void
 	var s:=Accounts.state(c)
 	var slot:=str(a["slot"])
 	_ensure_social(c,owner,a)
+	# A transfer never carries the previous holder's LINK verification.
+	# Keep physical-person identity and private relationships on that person.
+	if owner=="you":
+		var source: Dictionary=s["own"][slot]
+		source.erase("link_private_uid")
+		source.erase("link_public_uid")
+	else:
+		var holder := person(c,owner)
+		if holder.get("link_faceit_public_uid","")==a["uid"]:
+			holder["link_faceit_public_uid"]=""
 	var followers=load("res://scripts/faceit_followers.gd")
 	followers.move_account(c,_graph_key(owner,slot),"account-transfer:"+str(a["uid"]))
 	if owner=="you":
