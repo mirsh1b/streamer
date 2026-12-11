@@ -87,7 +87,7 @@ static func _chat_profile(c: Dictionary,profile: Dictionary,row: Dictionary) -> 
 	elif operator==str(profile.get("id","")) and row.get("owner_id")==operator and not bool(profile.get("account_buyer",false)) and not bool(profile.get("is_alias",false)):
 		var handle := str(profile.get("public_handle",""))
 		var uid := str(row.get("account_uid",""))
-		var consent := not uid.is_empty() and profile.get("link_faceit_public_uid","")==uid
+		var consent: bool=not uid.is_empty() and profile.get("link_faceit_public_uid","")==uid
 		publicly_known=pro and ((not handle.is_empty() and handle.to_lower()==str(row.get("nick","")).to_lower()) or (consent and active_club))
 	# Only the voice parameters cross into the chat engine; no owner ID or
 	# real-world handle is copied from a hidden alias. Internal only.
