@@ -1740,6 +1740,8 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 	var teams := [[], []]
 	var records := {}
 	var lobby: Dictionary = result.get("lobby",{})
+	var actual_started_at:=started_at
+	if actual_started_at<0: actual_started_at=int(lobby.get("match_start",Activity.LifeTime.NONE))
 	if not result.get("scoreboard") is Array or result["scoreboard"].size()!=10: return false
 	for row in result["scoreboard"]:
 		if not row is Dictionary or not row.get("team") in [0,1]: return false
@@ -1753,7 +1755,7 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 	if teams[0].size()!=5 or teams[1].size()!=5: return false
 	var deltas := Balance.npc_deltas(teams[0], teams[1], delta)
 	Generations.recycle_win(career,deltas,teams[0] if delta>0 else teams[1])
-	if started_at>=0 and result.get("lobby") is Dictionary and not result["lobby"].has("match_start"): result["lobby"]["match_start"]=started_at
+	if actual_started_at>=0 and result.get("lobby") is Dictionary and not result["lobby"].has("match_start"): result["lobby"]["match_start"]=actual_started_at
 	var match_id := MatchArchive.record(career,result,day,end_minute if end_minute>=0 else int(career.get("calendar",{}).get("minute",-1)))
 	var news_card := NewsSnapshot.match_card(result) if result["scoreboard"].any(func(p): return int(p.get("kills",0))>=35) else {}
 	for row in result["scoreboard"]:
@@ -1766,7 +1768,7 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 		entry["won"] = bool(result["won"]) == side_a
 		entry["map"] = result["map"]
 		entry["day"] = day
-		if started_at>=0 and MatchDate.valid_stamp(started_at): entry["started_at"]=started_at
+		if actual_started_at>=0 and MatchDate.valid_stamp(actual_started_at): entry["started_at"]=actual_started_at
 		entry["rounds"] = result["rounds"].size()
 		entry["overtime_rules_version"] = int(result.get("overtime_rules_version",2))
 		entry["score"] = "%d:%d" % [result["our_score"],result["enemy_score"]] if side_a else "%d:%d" % [result["enemy_score"],result["our_score"]]
