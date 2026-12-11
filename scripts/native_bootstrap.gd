@@ -2,14 +2,19 @@ extends Node
 # Payload is part of the authenticated game pack, never downloaded at runtime.
 # Only load our exact build, and never trust a previously extracted DLL blindly.
 const PAYLOAD := "res://generated/native_runtime/"
-const ENGINE := "4.7.2.stable.official.ed1daf0bf"
+const SUPPORTED_ENGINE_BUILDS := {
+	"4.7.2.stable.official.ed1daf0bf": [4, 7, 2, "ed1daf0bf"],
+	"4.8.stable.official.6b1d9928d": [4, 8, 0, "6b1d9928d"]
+}
 
 func _init() -> void:
 	TranslationServer.set_locale("ru")
 	if not FileAccess.file_exists(PAYLOAD+"manifest.json"): return
 	if OS.has_environment("NR_DISABLE_NATIVE") and OS.get_environment("NR_DISABLE_NATIVE")=="1": return
 	var manifest = JSON.parse_string(FileAccess.get_file_as_string(PAYLOAD+"manifest.json"))
-	if not manifest is Dictionary or manifest.get("engine","")!=ENGINE or not _engine_matches() or manifest.get("platform","")!=OS.get_name() or not OS.has_feature("x86_64"): return
+	if not manifest is Dictionary: return
+	var engine := str(manifest.get("engine",""))
+	if not SUPPORTED_ENGINE_BUILDS.has(engine) or not _engine_matches(engine) or manifest.get("platform","")!=OS.get_name() or not OS.has_feature("x86_64"): return
 	var platform := OS.get_name()
 	if platform not in ["Linux","Windows"]: return
 	var ready := true
@@ -68,6 +73,8 @@ func _load_payload(id:String,digest:String,platform:String) -> bool:
 	var status := GDExtensionManager.load_extension(descriptor)
 	return status==GDExtensionManager.LOAD_STATUS_OK or status==GDExtensionManager.LOAD_STATUS_ALREADY_LOADED
 
-func _engine_matches() -> bool:
+func _engine_matches(engine: String) -> bool:
+	var expected: Array = SUPPORTED_ENGINE_BUILDS.get(engine, [])
+	if expected.size()!=4: return false
 	var v:=Engine.get_version_info()
-	return int(v.get("major",0))==4 and int(v.get("minor",0))==7 and int(v.get("patch",0))==2 and str(v.get("hash","")).begins_with("ed1daf0bf")
+	return int(v.get("major",0))==int(expected[0]) and int(v.get("minor",0))==int(expected[1]) and int(v.get("patch",0))==int(expected[2]) and str(v.get("hash","")).begins_with(str(expected[3]))
