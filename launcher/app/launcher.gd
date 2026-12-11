@@ -322,6 +322,34 @@ func button(text: String, r: Rect2, action: Callable, accent: bool = false, pare
 	b.mouse_exited.connect(func(): animate_button(b,Color.WHITE))
 	return b
 
+# Shared visual treatment for the two real career-folder shortcuts.
+func save_shortcut(r: Rect2, node_name: String, parent: Node = self) -> Button:
+	var b := button("Переход к папке с сейвами",r,open_save_folder,false,parent)
+	b.name = node_name
+	b.icon = preload("res://save_folder.svg")
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.add_theme_constant_override("icon_max_width",20)
+	b.add_theme_constant_override("h_separation",10)
+	b.add_theme_font_size_override("font_size",15)
+	b.add_theme_color_override("font_color",Color("ffe7d4"))
+	b.add_theme_color_override("font_hover_color",WHITE)
+	b.add_theme_color_override("font_pressed_color",WHITE)
+	var states := {"normal":["211a16","74401f"],"hover":["382318","ff8a43"],"pressed":["502819","ff5700"]}
+	for state in states:
+		var colors: Array = states[state]
+		var skin := style(Color(colors[0]),Color(colors[1]),7)
+		skin.content_margin_left = 12
+		skin.content_margin_right = 12
+		skin.content_margin_top = 4
+		skin.content_margin_bottom = 4
+		b.add_theme_stylebox_override(state,skin)
+	var focus := style(Color.TRANSPARENT,Color("ffd0a5"),7)
+	focus.set_border_width_all(2)
+	b.add_theme_stylebox_override("focus",focus)
+	b.tooltip_text = game_data_path().path_join("careers")
+	return b
+
 func animate_button(b: Button, tint: Color) -> void:
 	if b.has_meta("hover_tween"):
 		var old: Tween=b.get_meta("hover_tween")
@@ -409,11 +437,11 @@ func build() -> void:
 	panel(Rect2(40,700,1065,78),"111917","294337")
 	label("▣  Сервис обновлений",Rect2(64,709,310,30),20,WHITE,true)
 	connection = label("● Не проверен",Rect2(117,739,280,26),17,MUTED,true)
-	label("Локальные сохранения",Rect2(420,712,290,27),17,MUTED)
-	var saves_button := button("Переход к папке с сейвами",Rect2(420,740,360,32),open_save_folder)
-	saves_button.name = "OpenSavesHome"
-	saves_button.add_theme_font_size_override("font_size",15)
-	saves_button.tooltip_text = game_data_path().path_join("careers")
+	var save_card := panel(Rect2(399,706,395,66),"181615","4b3529")
+	save_card.name = "LocalSavesCard"
+	label("ЛОКАЛЬНЫЕ СОХРАНЕНИЯ",Rect2(12,3,242,22),13,WHITE,true,save_card)
+	label("НА ЭТОМ ПК",Rect2(278,3,107,22),12,GREEN,true,save_card)
+	save_shortcut(Rect2(10,27,375,33),"OpenSavesHome",save_card)
 	label("Канал обновлений",Rect2(815,712,245,27),17,MUTED)
 	label("● Stable",Rect2(815,740,200,25),17,GREEN)
 	panel(Rect2(40,786,1065,83),"181416","42251b")
@@ -497,18 +525,23 @@ func show_tab(tab: int) -> void:
 			button("Открыть папку игры",Rect2(35,190,300,52),func(): open_folder(U.directory(local) if U.valid(local) else U.root()),false,overlay).name = "OpenGameFolder"
 			button("Вернуть предыдущую версию",Rect2(35,260,360,52),func(): show_tab(0); rollback(),false,overlay).name = "Rollback"
 			button("Снять фиксацию версии",Rect2(420,260,300,52),func(): show_tab(0); resume_updates(),false,overlay).name = "ResumeUpdates"
-			var saves_button := button("Переход к папке с сейвами",Rect2(35,330,300,52),open_save_folder,false,overlay)
-			saves_button.name = "OpenSaves"
-			saves_button.tooltip_text = game_data_path().path_join("careers")
-			button("Создать резервную копию",Rect2(350,330,350,52),manual_backup,false,overlay).name = "BackupCareer"
-			button("Резервные копии",Rect2(715,330,270,52),func(): open_folder(backup_path()),false,overlay).name = "OpenBackups"
-			label("Игра: "+ProjectSettings.globalize_path(U.root()),Rect2(35,400,1400,40),18,WHITE,false,overlay).tooltip_text=ProjectSettings.globalize_path(U.root())
-			label("Сохранения остаются в AppData · перенос папки игры их не удаляет.",Rect2(35,435,1400,30),16,MUTED,false,overlay)
-			label("Фиксация: " + (pinned_commit.left(12) if not pinned_commit.is_empty() else "отключена"),Rect2(35,465,1400,45),20,ORANGE,false,overlay)
-			var storage_label := label("Проверка диска…",Rect2(35,525,1400,40),19,WHITE,false,overlay)
+			var save_card := panel(Rect2(35,330,1498,148),"181615","513829",overlay)
+			save_card.name = "SaveManagementCard"
+			label("СОХРАНЕНИЯ И РЕЗЕРВНЫЕ КОПИИ",Rect2(18,9,800,29),20,WHITE,true,save_card)
+			label("●  Локальные данные",Rect2(1230,10,250,27),15,GREEN,true,save_card)
+			label("Карьеры хранятся отдельно от установки игры.",Rect2(18,39,1440,25),16,MUTED,false,save_card)
+			save_shortcut(Rect2(18,73,365,45),"OpenSaves",save_card)
+			button("Создать резервную копию",Rect2(397,73,350,45),manual_backup,false,save_card).name = "BackupCareer"
+			button("Резервные копии",Rect2(761,73,270,45),func(): open_folder(backup_path()),false,save_card).name = "OpenBackups"
+			var save_path_label := label(game_data_path().path_join("careers"),Rect2(18,120,1460,22),13,MUTED,false,save_card)
+			save_path_label.mouse_filter=Control.MOUSE_FILTER_PASS
+			save_path_label.tooltip_text=save_path_label.text
+			label("Игра: "+ProjectSettings.globalize_path(U.root()),Rect2(35,486,1400,35),18,WHITE,false,overlay).tooltip_text=ProjectSettings.globalize_path(U.root())
+			label("Фиксация: " + (pinned_commit.left(12) if not pinned_commit.is_empty() else "отключена"),Rect2(35,524,1400,35),20,ORANGE,false,overlay)
+			var storage_label := label("Проверка диска…",Rect2(35,565,1400,35),19,WHITE,false,overlay)
 			storage_label.name="StorageInfo"
 			show_storage.call_deferred(storage_label)
-			label("Копии создаются перед сменой версии; оригиналы не изменяются.",Rect2(35,575,1400,35),16,MUTED,false,overlay)
+			label("Копии создаются перед сменой версии; оригиналы не изменяются.",Rect2(35,610,1400,35),16,MUTED,false,overlay)
 
 func news_source() -> Dictionary:
 	if U.valid(remote): return News.snapshot(remote)
