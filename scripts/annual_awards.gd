@@ -176,6 +176,7 @@ static func complete_event(c: Dictionary, event: Dictionary, day: int) -> bool:
 	bucket["events"].push_front(result)
 	bucket["seen"][event_key] = true
 	_news(s, {"kind": "MVP", "year": year, "event": event["name"], "name": winner["name"], "id": winner["id"], "rating": mvp["rating"]})
+	load("res://scripts/link_profile_status.gd").tournament(c,event,day,event_key,str(winner["id"]))
 	return true
 
 static func standings(c: Dictionary, year: int) -> Array:
@@ -249,6 +250,7 @@ static func close_before(c: Dictionary, day: int) -> void:
 			h["best_rank"] = mini(int(h["best_rank"]), rank)
 		s["years"][key] = {"year": year, "top": top, "young": young, "team": _club_winner(bucket), "events": bucket["events"].duplicate(true), "eligible": ranked.size()}
 		s["active"].erase(key)
+		load("res://scripts/link_profile_status.gd").top20(c,day,year,top)
 		if not top.is_empty():
 			_news(s, {"kind": "YEAR", "year": year, "id": top[0]["id"], "name": top[0]["name"], "rating": top[0]["rating"]})
 		for id in s["honors"]:
