@@ -324,6 +324,10 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			aim_window_day=int(c["day"])
 			aim_windows=Aim.npc_duel_windows(aim_window_day)
 		for aim_minute in aim_windows:
+			# Also recover a save resumed exactly on a scheduled window. The
+			# persisted window ledger makes this safe after a normal boundary tick.
+			if minute==int(aim_minute):
+				Aim.advance_npc_duels(c,int(c["day"]),excluded,int(aim_minute))
 			if minute<int(aim_minute):
 				step = mini(step,int(aim_minute)-minute)
 		if clock_driven:
