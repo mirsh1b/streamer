@@ -152,6 +152,17 @@ static func section_heading(ui, parent: Control, title: String) -> void:
 	var heading := label(ui,parent,title,12,Color("#aebdcb"),true)
 	emphasize(heading)
 
+# Presentation-only thresholds; missing samples stay neutral.
+static func performance_tint(value: float, available: bool, thresholds: Array) -> Color:
+	if not available or not is_finite(value):
+		return MUTED
+	var palette := [Color("#ef7885"), Color("#e9ad72"), Color("#aabed1"), Color("#62d5a5"), Color("#91f5bd")]
+	var tier := 0
+	for threshold in thresholds:
+		if value >= float(threshold):
+			tier += 1
+	return palette[tier]
+
 static func profile_stat(ui, parent: Control, title: String, value: String, tint: Color) -> void:
 	var column := VBoxContainer.new()
 	column.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -409,10 +420,10 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	stats.add_theme_constant_override("h_separation",12)
 	stats.add_theme_constant_override("v_separation",5 if ui.get_viewport_rect().size.y>=820.0 else 2)
 	performance.add_child(stats)
-	profile_stat(ui,stats,localized_text(ui,"RATING","РЕЙТИНГ"),"%.2f" % float(recent["rating"]) if float(recent["rating"])>=0 else "—",CYAN)
-	profile_stat(ui,stats,"K/D","%.2f" % float(recent["kd"]) if int(recent["count"])>0 else "—",WHITE)
-	profile_stat(ui,stats,"ADR","%.1f" % float(recent["adr"]) if float(recent["adr"])>=0 else "—",WHITE)
-	profile_stat(ui,stats,localized_text(ui,"WIN RATE","ПОБЕДЫ, %"),"%.0f%%" % float(recent["winrate"]) if int(recent["count"])>0 else "—",GOLD)
+	profile_stat(ui,stats,localized_text(ui,"RATING","РЕЙТИНГ"),"%.2f" % float(recent["rating"]) if float(recent["rating"])>=0 else "—",performance_tint(float(recent["rating"]),float(recent["rating"])>=0 and int(recent["count"])>0,[0.85,1.0,1.15,1.35]))
+	profile_stat(ui,stats,"K/D","%.2f" % float(recent["kd"]) if int(recent["count"])>0 else "—",performance_tint(float(recent["kd"]),int(recent["count"])>0,[0.75,0.95,1.15,1.5]))
+	profile_stat(ui,stats,"ADR","%.1f" % float(recent["adr"]) if float(recent["adr"])>=0 else "—",performance_tint(float(recent["adr"]),float(recent["adr"])>=0 and int(recent["count"])>0,[55.0,70.0,85.0,105.0]))
+	profile_stat(ui,stats,localized_text(ui,"WIN RATE","ПОБЕДЫ, %"),"%.0f%%" % float(recent["winrate"]) if int(recent["count"])>0 else "—",performance_tint(float(recent["winrate"]),int(recent["count"])>0,[35.0,45.0,55.0,65.0]))
 	var condition_panel := performance
 	if three:
 		profile_rule(summary,true)
