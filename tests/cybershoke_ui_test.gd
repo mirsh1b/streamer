@@ -106,6 +106,8 @@ func _run() -> void:
 	assert(last.get_icon_max_width(0)==24)
 	assert(last.get_text(board.columns-1) in ["FREE","PREMIUM","ELITE","PRO"])
 	assert(last.get_text(board.columns-2)=="AK-47")
+	assert(last.get_icon(board.columns-2)==preload("res://scripts/dm_loadout_art.gd").icon("AK-47"))
+	assert(last.get_icon_max_width(board.columns-2)==28)
 	board.scroll_to_item(last,true)
 	await process_frame
 	await process_frame
@@ -189,6 +191,14 @@ func _run() -> void:
 	assert(time_status.text.contains("%d мин"%elapsed) and not time_status.text.contains("%"))
 	var live_board := body.find_child("DMScoreboard",true,false) as Tree
 	assert(live_board.columns==9 and live_board.get_column_title(7)=="Оружие")
+	var live_weapons := {}
+	for participant in DM.state(c)["servers"][int(game.get("dm_server"))]["rows"]:
+		live_weapons[str(participant["id"])]=str(participant["weapon"])
+	for live_item in live_board.get_root().get_children():
+		var live_weapon := str(live_weapons[str(live_item.get_metadata(0))])
+		assert(live_item.get_text(7)==("Deagle" if live_weapon=="Desert Eagle" else live_weapon))
+		assert(live_item.get_icon(7)==preload("res://scripts/dm_loadout_art.gd").icon(live_weapon))
+		assert(live_item.get_icon_max_width(7)==28)
 	var rhythm := body.find_child("DMRhythm",true,false) as Label
 	assert(rhythm!=null and rhythm.text.contains("Фокус"))
 	assert((body.find_child("DMDuration",true,false) as OptionButton).disabled)

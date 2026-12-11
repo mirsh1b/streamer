@@ -356,7 +356,7 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 			refresh(ui))
 	for i in range(1,tree.columns):
 		tree.set_column_expand(i,false)
-		tree.set_column_custom_minimum_width(i,78 if i==tree.columns-1 else (96 if i==tree.columns-2 else (55 if i==1 else (35 if i==2 else 43))))
+		tree.set_column_custom_minimum_width(i,78 if i==tree.columns-1 else (116 if i==tree.columns-2 else (55 if i==1 else (35 if i==2 else 43))))
 	var info := label("",12,MUTED,true)
 	info.name = "DMRosterInfo"
 	roster.add_child(info)
@@ -840,14 +840,22 @@ static func refresh(ui) -> void:
 		if connected:
 			data.append_array([str(int(p["k"])),str(int(p["d"])),"%.2f"%(float(p["k"])/maxf(1.0,float(p["d"]))),_live_hs(p)])
 		var weapon := str(p.get("weapon","—"))
-		data.append(weapon)
+		data.append("Deagle" if weapon=="Desert Eagle" else weapon)
 		var member := DM.status(c) if own else DM.npc_status(c,person,DM.stamp(c))
 		data.append(member)
 		for j in range(data.size()):
 			_cell(item,j,str(data[j]),membership_color(member) if j==data.size()-1 else tint)
 		item.set_custom_bg_color(data.size()-1,membership_fill(member))
 		item.set_tooltip_text(data.size()-1,"CYBERSHOKE "+member)
-		item.set_tooltip_text(data.size()-2,weapon+" · "+localize(ui,"Текущее оружие","Current weapon"))
+		var weapon_col := data.size()-2
+		if weapon in DM.WEAPONS:
+			# Use the participant's live loadout, never the local player's selection.
+			# Thumbnails are cached and capped to preserve the compact 20-row board.
+			item.set_icon(weapon_col,LoadoutArt.icon(weapon))
+			item.set_icon_max_width(weapon_col,28)
+			item.set_custom_color(weapon_col,LoadoutArt.tint(weapon))
+		item.set_text_alignment(weapon_col,HORIZONTAL_ALIGNMENT_LEFT)
+		item.set_tooltip_text(weapon_col,weapon+" · "+localize(ui,"Текущее оружие","Current weapon"))
 		if connected:
 			var hs_hint := localize(ui,"HS за всё пребывание: ","HS for entire visit: ")+_live_hs(p)
 			if own:
