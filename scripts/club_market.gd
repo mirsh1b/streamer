@@ -502,15 +502,45 @@ static func _market_day(c: Dictionary, day: int, index: Dictionary, tree: SceneT
 				await tree.process_frame
 				slice_started = Time.get_ticks_usec()
 			var d: Dictionary = roster[i]
+			var p: Dictionary = index.get(str(d["id"]),{})
+			# Existing saves may contain an old long Papich contract. Bring it
+			# down to his solo-first 28-day ceiling before considering renewal.
+			if Special.is_identity(str(d.get("id",""))):
+				var life: Dictionary=p.get("career_life",{}) if p.get("career_life",{}) is Dictionary else {}
+				var signed_day := int(d.get("signed_day",life.get("joined",day)))
+				var solo_end := signed_day+Special.TEAM_TERM_DAYS
+				d["end"]=mini(int(d.get("end",solo_end)),solo_end)
 			if day < int(d["end"]):
 				continue
-			var p: Dictionary = index.get(str(d["id"]),{})
 			if c.get("tournaments",{}).get("pending_people",{}).has(str(d["id"])): continue
 			var role_count := 0
 			for member in roster:
 				if member["role"] == d["role"]:
 					role_count += 1
 			var candidate := _find_candidate(pool,str(d["role"]),tier,Roles.skill(p,str(d["role"]))+3.0+Respect.selection_bonus(Respect.score(c,p,0)),c) if not p.is_empty() else {}
+			if Special.is_identity(str(d.get("id",""))):
+				# Papich does not roll into a normal renewal. Replace him when
+				# possible; otherwise release an extra or keep only a 7-day
+				# emergency hold so a five-player lineup is never broken.
+				var replacement: Dictionary=_new_deal(candidate,tier,str(d["role"]),day,0,maxi(0,int(b["cash"]))) if not candidate.is_empty() else {}
+				if not replacement.is_empty() and affordable(c,tag,maxi(0,int(replacement["daily"])-int(d["daily"]))) and not outgoing.has(tag):
+					roster[i]=replacement
+					pool.erase(candidate)
+					moved_today[str(candidate["id"])]=true
+					moved_today[str(d["id"])]=true
+					if not p.is_empty(): Special.team_left(p,day)
+					outgoing[tag]=true
+					_event(s,day,"RELEASE",str(d["id"]),tag,"FREE")
+					_event(s,day,"SIGN",str(candidate["id"]),"FREE",tag)
+				elif roster.size()>5 and not outgoing.has(tag):
+					outgoing[tag]=true
+					roster.remove_at(i)
+					if not p.is_empty(): Special.team_left(p,day)
+					moved_today[str(d["id"])]=true
+					_event(s,day,"RELEASE",str(d["id"]),tag,"FREE")
+				else:
+					d["end"]=day+7
+				continue
 			# Preserve a legal five even during financial trouble; release extras or replace expired starters.
 			if role_count > 1 and roster.size()>5 and (float(d["form"]) < 0.95 or int(b["cash"]) < 0):
 				if outgoing.has(tag):
@@ -578,7 +608,7 @@ static func _market_day(c: Dictionary, day: int, index: Dictionary, tree: SceneT
 				if same_role < 2:
 					continue
 				var p: Dictionary = index.get(str(d["id"]),{})
-				if p.is_empty() or c.get("tournaments",{}).get("pending_people",{}).has(str(d["id"])) or moved_today.has(str(d["id"])) or not transfer_eligible(p,d,day,int(seller["tier"])):
+				if Special.is_identity(str(d.get("id",""))) or p.is_empty() or c.get("tournaments",{}).get("pending_people",{}).has(str(d["id"])) or moved_today.has(str(d["id"])) or not transfer_eligible(p,d,day,int(seller["tier"])):
 					continue
 				var value := _npc_score(p,d,c)
 				var local_best := 0.0
@@ -629,6 +659,8 @@ static func replace_retiree(c: Dictionary, id: String, day: int, reason: String 
 	for p in c.get("faceit_players", []):
 		if used.has(p["id"]) or _ac_excluded(p) or not LinkConnections.npc_pro_linkable(p) or p.has("retired_day") or str(p.get("npc_category",""))=="ATHLETE" or int(p.get("development", {}).get("age", 25)) >= 35:
 			continue
+		if Special.is_identity(str(p.get("id",""))) and not Special.accepts_team_offer(p,day,tag):
+			continue
 		# A future rookie cannot use an emergency vacancy to bypass the real
 		# amateur/ranked route. Established pros still qualify as emergency cover.
 		if p.has("debut_day") and int(p.get("career_life",{}).get("pro_maps",0))==0:
@@ -643,7 +675,9 @@ static func replace_retiree(c: Dictionary, id: String, day: int, reason: String 
 			return false
 		roster.remove_at(position)
 	else:
-		roster[position] = _new_deal(candidate, int(b["tier"]), role, day)
+		var duration := Special.TEAM_TERM_DAYS if Special.is_identity(str(candidate.get("id",""))) else 0
+		roster[position] = _new_deal(candidate, int(b["tier"]), role, day,duration)
+		if Special.is_identity(str(candidate.get("id",""))): Special.team_joined(candidate,day)
 		_event(s, day, "SIGN", str(candidate["id"]), "FREE", tag)
 	_event(s, day, reason, id, tag, "")
 	_sync_life(c, s, day)
