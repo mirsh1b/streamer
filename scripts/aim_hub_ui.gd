@@ -2118,6 +2118,8 @@ static func _draw_cups(ui,page:Control,data:Dictionary,old_frame:Control=null) -
 	var rules := panel(roster_view,_localized(ui,"RULES","ПРАВИЛА"),LINE,PANEL,6)
 	var modern := int(reg.get("format_version",0))==Aim.EVENING_VERSION
 	rules.add_child(label(_localized(ui,"Registration closes before the draw. At least two entrants are required; the bracket size follows the confirmed roster. BYEs do not count as played maps.","Жеребьёвка после закрытия регистрации. Нужно минимум два участника; размер сетки зависит от фактического состава. BYE не считается сыгранной картой.") if modern else _localized(ui,"Legacy cup: full roster required. Cup duels do not change AIM Elo.","Старый кубок: требуется полный состав. Кубковые дуэли не меняют AIM Elo."),13,MUTED,true))
+	if modern:
+		rules.add_child(label(_localized(ui,"Entrants choose voluntarily. Prize estimates, entry cost, income, competitive interests and availability affect their decisions. A full roster is not guaranteed.","Участники записываются добровольно. На решение влияют ожидаемый фонд, взнос, доход, интерес к дуэлям и занятость. Полный состав не гарантирован."),12,MUTED,true))
 	line(rules,_localized(ui,"Format","Формат"),"BO1 → BO3")
 	line(rules,_localized(ui,"Finalist prize","Приз финалиста"),"$%d" % Aim.prize_for(reg,false))
 	var bracket: Dictionary=data["bracket"]
