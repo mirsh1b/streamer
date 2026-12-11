@@ -254,6 +254,8 @@ func _build_create() -> void:
 	var hint := _label(_local("2–20 символов • Стартовый рейтинг 650 Elo","2–20 characters • Starting rating 650 Elo"),16,FAINT,true)
 	form.add_child(hint)
 	var ru := ui_language == "ru"
+	# Reuse the base history picker in the actual polished creation screen.
+	_build_world_history_picker(form, ru)
 	form.add_child(_label(_local("ИГРОВАЯ РОЛЬ","PLAYING ROLE"),15,HOT,true))
 	creation_role_picker = RoleChoice.picker(creation_role,ru)
 	creation_role_picker.name = "MenuRolePicker"
