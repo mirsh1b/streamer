@@ -147,7 +147,7 @@ static func build(ui,parent: Control) -> void:
 		var contact := Visuals.contact_card(contact_stack,Art.avatar(id),str(a["name"]),"ЛИЧНЫЕ СООБЩЕНИЯ",detail,tint,id==ui.link_dm_peer)
 		contact.name="LinkPrivateContact_"+id
 		contact.tooltip_text=str(a["name"])+" · "+status
-		contact.pressed.connect(_select.bind(ui,id))
+		contact.pressed.connect(func(): _select(ui,id))
 		var contact_margin := contact.get_child(0) as MarginContainer
 		var contact_row := contact_margin.get_child(0) as HBoxContainer
 		var contact_copy := contact_row.get_child(1) as VBoxContainer
@@ -257,27 +257,50 @@ static func build(ui,parent: Control) -> void:
 	for row in history:
 		var mine: bool=row.get("source","")=="PLAYER"
 		var line := HBoxContainer.new()
+		line.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		line.alignment=BoxContainer.ALIGNMENT_END if mine else BoxContainer.ALIGNMENT_BEGIN
+		line.add_theme_constant_override("separation",0)
 		messages.add_child(line)
+		if mine:
+			var leading_space := Control.new()
+			leading_space.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			line.add_child(leading_space)
 		var bubble := PanelContainer.new()
-		bubble.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		bubble.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+		bubble.custom_minimum_size.x=minf(460.0,maxf(210.0,ui.page_scroll.size.x*0.52))
 		var bubble_style:=Sections.style(Color("#302542") if mine else Color("#1b2433"),Color("#514474") if mine else Color("#344357"))
+		bubble_style.set_corner_radius_all(11)
 		bubble_style.border_width_right=3 if mine else 1
 		bubble_style.border_width_left=1 if mine else 3
+		bubble_style.shadow_color=Color(0,0,0,0.16)
+		bubble_style.shadow_size=3
+		bubble_style.shadow_offset=Vector2(0,2)
 		bubble.add_theme_stylebox_override("panel",bubble_style)
 		line.add_child(bubble)
+		var bubble_margin := MarginContainer.new()
+		for edge in ["left","right","top","bottom"]:
+			bubble_margin.add_theme_constant_override("margin_"+edge,10 if edge in ["left","right"] else 8)
+		bubble.add_child(bubble_margin)
 		var column := VBoxContainer.new()
-		bubble.add_child(column)
+		column.add_theme_constant_override("separation",5)
+		bubble_margin.add_child(column)
 		var stamp := int(row.get("minute",0))
 		var stamp_text := "%s  ·  %s %d  ·  %02d:%02d"%[str(row.get("author_name","Ты" if mine else peer["name"])),"День",floori(float(stamp)/1440.0)+1,floori(float(posmod(stamp,1440))/60.0),posmod(stamp,60)]
 		if mine: stamp_text+="  ·  "+str(load("res://scripts/chat_read_visibility.gd").delivery(ui.ui_language=="ru",row.get("delivery","")=="READ",row.get("read_minute")))
-		Sections.label(column,stamp_text,12,PURPLE if mine else CYAN)
+		var stamp_label := Sections.label(column,stamp_text,10,PURPLE if mine else CYAN)
+		stamp_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		if not mine and not Inbox.Dialogue.owner_read(s,id,row): observer.watch(bubble,int(row.get("serial",0)),column)
-		Sections.label(column,Inbox.Dialogue.message_text(row,str(ui.ui_language)),15,INK)
+		var message_label := Sections.label(column,Inbox.Dialogue.message_text(row,str(ui.ui_language)),15,INK)
+		message_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		message_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		if mine and row.get("link_request_result") in ["SHARED","NO_NEW_ACCESS"]:
 			var shared: bool=row["link_request_result"]=="SHARED"
 			Sections.chip(column,"ДОСТУП ПРЕДОСТАВЛЕН" if shared else "НОВЫЙ ДОСТУП НЕ ПРЕДОСТАВЛЕН",CYAN if shared else MUTED)
 			if shared: Sections.label(column,"На момент ответа. Текущий доступ — в профиле LINK.",11,MUTED)
+		if not mine:
+			var trailing_space := Control.new()
+			trailing_space.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			line.add_child(trailing_space)
 	observer.navigation(chat,scroll)
 	Sections.remember_chat_scroll(ui,scroll,"private:"+id)
 	var compose := HBoxContainer.new()
