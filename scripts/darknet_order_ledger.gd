@@ -163,3 +163,18 @@ static func mark_settled(s: Dictionary,contract: Dictionary,executor: String) ->
 	if key.is_empty(): return
 	if not s.has("settlement_receipts"): s["settlement_receipts"]={}
 	s["settlement_receipts"][key]=true
+
+# A stamped match must belong to this borrowed account and this operator.
+# Old, genuinely unstamped matches retain the existing compatibility path.
+# Never infer a historical owner from the current inventory.
+static func match_belongs_to_loan(result: Dictionary,contract: Dictionary,executor: String) -> bool:
+	var lobby: Variant=result.get("lobby",{})
+	if not lobby is Dictionary: return false
+	if not lobby.has("_identity_at_start"): return true
+	var stamp: Variant=lobby["_identity_at_start"]
+	if not stamp is Dictionary: return false
+	var slot:=str(contract.get("slot",""))
+	var participant:= "you" if executor=="you" else slot
+	var row: Variant=stamp.get(participant,{})
+	if not row is Dictionary or row.is_empty(): return false
+	return row.get("account_uid")==contract.get("uid") and row.get("slot")==slot and row.get("operator_id")==executor and row.get("owner_id")==contract.get("client")
