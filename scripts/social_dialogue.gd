@@ -498,13 +498,13 @@ static func unread(s: Dictionary,id: String) -> int:
 		if not owner_read(s,id,msg): count+=1
 	return count
 
-static func mark_read(s: Dictionary,id: String,c: Dictionary={}) -> void:
+static func mark_read(s: Dictionary,id: String,_c: Dictionary={}) -> void:
 	if id.is_empty(): return
 	if not s.get("link_seen") is Dictionary: s["link_seen"]={}
 	var history := thread_messages(s,id)
 	if not history.is_empty():
 		s["link_seen"][id]=maxi(int(s["link_seen"].get(id,0)),int(history[0].get("serial",0)))
-		if not c.is_empty(): Communication.read_thread(c,history)
+		# Legacy watermark is not proof of actual message exposure.
 
 static func tick(c: Dictionary, s: Dictionary, status_for: Callable = Callable(), context_for: Callable = Callable()) -> bool:
 	var now := minute(c)
@@ -591,8 +591,14 @@ static func mark_visible(s: Dictionary,id: String,serials: Array,now: int,c: Dic
 				row["owner_read_minute"]=now
 				changed=true
 	if changed and not c.is_empty():
-		var visible:=thread_messages(s,id).filter(func(row): return row.get("source")=="PLAYER" or int(row.get("serial",-1)) in serials)
-		Communication.read_thread(c,visible)
+		# Preserve both mirrors until communication validates their content.
+		# The display helper deduplicates serials and would hide conflicts.
+		var observed: Array=[]
+		for ledger in [s.get("dm_threads",{}).get(id,[]),s.get("dialogue_feed",[])]:
+			if not ledger is Array: continue
+			for row in ledger:
+				if row is Dictionary and row.get("id")==id: observed.append(row)
+		Communication.read_thread(c,observed,serials)
 	return changed
 
 static func total_unread(s: Dictionary) -> int:
