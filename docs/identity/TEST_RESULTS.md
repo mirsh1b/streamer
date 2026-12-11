@@ -107,3 +107,7 @@ Local Godot 4.7.2 supplied Linux engine; exact helper, foundation, identity and 
 ## Stage 9B.3 archive/roster projection — 2026-12-11
 
 Local Godot 4.7.2 isolated project: initial 18+16, repeat 18+16+20+10+19 checks, total 117/117. Exact helper af26a23cc0a990caedff4e75e041d4d3e0747858 and fixture ba2a3e6b38d5028d09a94ed9871c8678e43c1bf9; extracted ProStats.filtered and roster method SHA256 (trimmed text) 94de472009e306982ec05922dba00f0bd7e8d8750b34a1d31f6d12694fe6624b / 198213587492fe4db2d1173a2cadaeaeb34355582aecade6b5cc6f9c79f99ce4. JSON only. No full checkout (GitHub DNS), GUI, actual career/save simulation or new CI. See STAGE_09.md.
+
+## Stage 9B.4 qualifier priority — 2026-12-11
+
+Local supplied Godot 4.7.2, exact helper 939b308e2c6f3d40c5625cdaf91b764caf6360d1 and fixture ba22fd25d794a1fb812865897c399dc4747ed0a7. Initial compile error corrected, then two 16-check passes with zero failures. JSON only, no game/CI, production hooks static only. See STAGE_09.md.

@@ -1,4 +1,5 @@
 extends RefCounted
+const QualificationIdentity = preload("res://scripts/identity_qualification.gd")
 const AmateurRoster = preload("res://scripts/amateur_roster.gd")
 const Chemistry = preload("res://scripts/team_chemistry.gd")
 const Memories = preload("res://scripts/career_memories.gd")
@@ -162,7 +163,7 @@ static func scout(c: Dictionary) -> void:
 		return
 	var day := int(c["day"])
 	var qualification: Dictionary = c.get("faceit_social", {}).get("qualification", {})
-	var fast_track: bool = qualification.get("status", "") == "QUALIFIED" and day <= int(qualification.get("scouting_until", 0))
+	var fast_track: bool = QualificationIdentity.until(c,"you",day,qualification)>0
 	if day < int(s["next_scout"]) and not fast_track:
 		return
 	var current: Dictionary = s["contract"]
@@ -228,7 +229,7 @@ static func scout(c: Dictionary) -> void:
 				break
 		s["next_scout"] = day + maxi(6,14-roundi(Respect.score(c)/12.5))
 		if fast_track and s["invitations"].size() + s["offers"].size() > count_before:
-			qualification["scouting_until"] = 0
+			QualificationIdentity.consume(c,"you",qualification)
 		return
 
 # A genuine club teammate can get a qualified or nearly qualified player a

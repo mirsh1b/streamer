@@ -1,4 +1,5 @@
 extends RefCounted
+const QualificationIdentity = preload("res://scripts/identity_qualification.gd")
 const RankedPolicy = preload("res://scripts/ranked_search_policy.gd")
 const MatchFormat = preload("res://scripts/match_score_rules.gd")
 const RatingV2 = preload("res://scripts/match_rating_v2.gd")
@@ -1132,7 +1133,7 @@ static func after_match(career: Dictionary, result: Dictionary) -> void:
 	result["social_offers"] = offers
 	result["team_chat"] = chat
 	result["team_chat_ru"] = chat_ru
-	advance_qualification(career, bool(result["won"]))
+	advance_qualification(career, bool(result["won"]),result)
 
 
 static func is_blocked(career: Dictionary, id: String) -> bool:
@@ -1309,21 +1310,27 @@ static func start_qualification(career: Dictionary) -> bool:
 		return false
 	if q.get("status", "") == "ACTIVE" or int(q.get("season", 0)) == season_number(career):
 		return false
-	s["qualification"] = {"status": "ACTIVE", "season": season_number(career), "played": 0, "wins": 0}
+	s["qualification"] = {"status": "ACTIVE", "season": season_number(career), "played": 0, "wins": 0, "identity_version":1}
+	QualificationIdentity.begin(career,"you",QualificationIdentity.active_uid(career),season_number(career),int(career["day"]))
 	return true
 
-static func advance_qualification(career: Dictionary, won: bool) -> void:
+static func advance_qualification(career: Dictionary, won: bool,result: Dictionary={}) -> void:
 	var s := social(career)
 	var q: Dictionary = s["qualification"]
 	if q.get("status", "") != "ACTIVE":
 		return
+	var uid := QualificationIdentity.active_uid(career)
+	var lobby: Dictionary=result.get("lobby",{})
+	var stamp: Dictionary=lobby.get("_identity_at_start",{}).get("you",{})
+	QualificationIdentity.observe(career,q,"you",uid,stamp,int(career["day"]))
 	q["played"] = int(q["played"]) + 1
 	q["wins"] = int(q["wins"]) + int(won)
 	if int(q["played"]) >= 5:
 		q["status"] = "QUALIFIED" if int(q["wins"]) >= 3 else "FAILED"
 		if q["status"] == "QUALIFIED":
 			s["qualification_titles"] = int(s["qualification_titles"]) + 1
-			q["scouting_until"] = int(career["day"]) + 30
+			q["scouting_until"] = int(career["day"]) + 30 if not q.has("identity_version") else 0
+		if q.has("identity_version"): QualificationIdentity.finish(career,q,"you",uid,int(career["day"]))
 
 static func visible_chat(career: Dictionary, team: Array, line: String) -> bool:
 	for p in team:

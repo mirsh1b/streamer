@@ -1,4 +1,5 @@
 extends RefCounted
+const QualificationIdentity = preload("res://scripts/identity_qualification.gd")
 const ConnectionPalette = preload("res://scripts/ui_neutral_palette.gd")
 const RoleDisplay = preload("res://scripts/role_choice.gd")
 const Editorial = preload("res://scripts/profile_editorial.gd")
@@ -2726,8 +2727,11 @@ static func community(ui, parent: Control = null) -> void:
 			else: qualifier_reason = ui._t("The attempt for this season has already been used.")
 		RuntimeUI.set_button_hint(enter,qualifier_reason)
 	qualifier.add_child(enter)
-	if q.get("status", "") == "QUALIFIED":
-		qualifier.add_child(ui._label(ui._t("Scout priority until day %d (normal professional eligibility still applies).") % int(q.get("scouting_until", 0)), 12, GREEN, true))
+	var scout_until := QualificationIdentity.until(ui.career,"you",int(ui.career["day"]),q)
+	if scout_until>0:
+		var priority: Label=ui._label(("Личный приоритет скаутинга до дня %d. Обычные условия допуска действуют." if ui.ui_language=="ru" else "Personal scouting priority until day %d. Normal eligibility still applies.")%scout_until,12,GREEN,true)
+		priority.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		qualifier.add_child(priority)
 
 const ProGame = preload("res://scripts/pro_game_skill.gd")
 
