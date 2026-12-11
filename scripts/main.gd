@@ -6289,6 +6289,9 @@ func _build_dynamic_career(parent: Control, goal_parent: Control, transfer_paren
 
 
 func _cyber_band() -> int:
+	if active_page=="FACEIT_MONTHLY":
+		var monthly_layout: Script=load("res://scripts/faceit_monthly_layout.gd")
+		return 10000+int(monthly_layout.band(monthly_layout.content_width(self)))
 	var width := CyberDesign.width(self)
 	var band := 0
 	for boundary in [740.0,750.0,760.0,850.0,880.0,950.0,1000.0,1100.0,1150.0,1240.0,1370.0]:
