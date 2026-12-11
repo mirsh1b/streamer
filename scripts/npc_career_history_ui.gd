@@ -81,10 +81,10 @@ static func build(ui,parent: Control,p: Dictionary) -> Dictionary:
 	return report
 
 static func _open_match_record(ui,id: String,entry: Dictionary) -> void:
-	var profile: Dictionary=ui.career if id=="you" else Accounts.owner(ui.career,Accounts.owner_id(id))
+	var profile: Dictionary=ui.career.duplicate(false) if id=="you" else Accounts.owner(ui.career,Accounts.owner_id(id)).duplicate(false)
 	if profile.is_empty(): profile={"id":id,"name":id}
 	if not profile.has("id"): profile["id"]=Accounts.owner_id(id)
-	if not profile.has("name"): profile["name"]=str(profile["id"])
+	if not profile.has("name"): profile["name"]=str(profile.get("player_name",profile["id"]))
 	MatchDetails.open(ui,profile,entry.duplicate(true))
 
 static func _open_team_record(ui,tag: String) -> void:
