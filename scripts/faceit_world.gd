@@ -1100,6 +1100,8 @@ static func advance_world(career: Dictionary, excluded: Array = [], target_day: 
 		var chronicle_budget: int=Time.get_ticks_usec()
 		for p in career["faceit_players"]:
 			Chronicle.observe(p,day)
+			if not bool(career.get("_world_generation_active",false)):
+				LinkIdentity.review_appearance(p,career.get("annual_awards",{}).get("honors",{}).get(str(p["id"]),{}),day)
 			if tree!=null and Time.get_ticks_usec()-chronicle_budget>=8000:
 				await tree.process_frame
 				chronicle_budget=Time.get_ticks_usec()
