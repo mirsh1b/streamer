@@ -38,7 +38,7 @@ const DATA = {
 	"npc_900030": ["Shoke",206000,"Twitch","https://streamerradar.com/streamers/twitch/shoke"],
 	"npc_900031": ["Renatko",551000,"Twitch","https://streamscharts.com/channels/renatko"],
 	"npc_900032": ["Baby Melo",100000,"Twitch","https://ucuzagb.com/en/twitch/babymelo_22"],
-	"npc_900033": ["CS2NEWS",-1,"",""],
+	"npc_900033": ["CS2NEWS",19000,"Twitch","https://streammetrix.com/channels/tw/step_csgonews"],
 	"npc_900034": ["swetsi",7200,"Twitch","https://castaccord.com/ru/stats/twitch/swetsi7"],
 	"npc_900035": ["Solo",369000,"Twitch","https://ucuzagb.com/en/twitch/solo"],
 	"npc_900036": ["Nix",1300000,"Twitch","https://www.twitchmetrics.net/c/67708794-nix"],
@@ -54,12 +54,12 @@ const DATA = {
 	"npc_900046": ["RachelR",412000,"Twitch","https://www.followercharts.com/games/twitch/counter-strike"],
 	"npc_900047": ["Dadte",30100,"Twitch","https://streamersbase.ru/streamers/dadte"],
 	"npc_900048": ["FpSSS",84200,"Twitch","https://ndbx.top/ru/twitch/fpssssssssssssssssssss"],
-	"npc_900049": ["YUNGWAY",-1,"",""],
+	"npc_900049": ["YUNGWAY",24600,"Twitch","https://castaccord.com/ru/stats/twitch/yungwayting"],
 	"npc_900050": ["Cooman",446000,"Twitch","https://ucuzagb.com/en/twitch/justcooman"],
-	"npc_900051": ["Bulah",-1,"",""],
+	"npc_900051": ["Bulah",72700,"Telegram","https://t.me/markbulahmoney"],
 	"npc_900052": ["leva2k",567000,"Twitch","https://www.twitchmetrics.net/c/162757011-leva2k"],
 	"npc_900053": ["Ufenok77",-1,"",""],
-	"npc_900054": ["relax",-1,"",""],
+	"npc_900054": ["relax",145000,"Twitch","https://streamscharts.com/channels/relaxcis"],
 	"npc_900055": ["dyrachyo",534000,"Twitch","https://castaccord.com/stats/twitch/dyrachyo"],
 	"npc_900056": ["Stariy bog",849000,"Twitch","https://castaccord.com/stats/twitch/stariy_bog"],
 	"npc_900057": ["kuertov",340000,"Twitch","https://streammetrix.com/channels/tw/kuertov"],
@@ -79,6 +79,30 @@ const DATA = {
 	"npc_900150": ["FURIOUSSS",525000,"Twitch","https://ucuzagb.com/en/twitch/furi"]
 }
 
+# Fictional starting audiences only; never presented as real channel counts.
+# Keep the raw public reference at -1 until an actual source is available.
+const GAME_ESTIMATES = {"npc_900006":2500,"npc_900025":6500,"npc_900041":12000,"npc_900053":15000}
+
+static func estimated(id: String) -> bool:
+	return GAME_ESTIMATES.has(id) and int(DATA[id][1])<0
+
+static func count(id: String) -> int:
+	var data := entry(id)
+	if data.is_empty(): return -1
+	return int(GAME_ESTIMATES.get(id,-1)) if int(data[1])<0 else int(data[1])
+
+static func platform(id: String) -> String:
+	var data := entry(id)
+	return "" if data.is_empty() else ("GAME" if estimated(id) else str(data[2]))
+
+static func tint(id: String) -> Color:
+	match platform(id):
+		"Twitch": return Color("#b69aff")
+		"Kick": return Color("#7de68a")
+		"YouTube": return Color("#ff8b89")
+		"Telegram": return Color("#65cfff")
+		_: return Color("#e5ba73")
+
 static func entry(id: String) -> Array:
 	return DATA.get(id,[])
 
@@ -93,12 +117,14 @@ static func compact(count: int,ru: bool) -> String:
 static func caption(id: String,ru: bool) -> String:
 	var data := entry(id)
 	if data.is_empty(): return ""
+	if estimated(id): return "≈ "+compact(count(id),ru)+" · "+("игровая оценка" if ru else "game estimate")
 	if int(data[1])<0: return "Аудитория не подтверждена" if ru else "Audience unverified"
 	return "≈ "+compact(int(data[1]),ru)+" · "+str(data[2])
 
 static func tooltip(id: String,ru: bool) -> String:
 	var data := entry(id)
 	if data.is_empty(): return ""
+	if estimated(id): return "Вымышленная стартовая аудитория для игры. Реальное число не подтверждено." if ru else "Fictional starting audience for gameplay. Real count unverified."
 	if int(data[1])<0: return "Нет надёжной публичной цифры; не считается нулём." if ru else "No reliable public count; not zero."
 	return (("Ориентир аудитории, проверено "+CHECKED+". Не платные подписки.\n") if ru else ("Public audience reference, checked "+CHECKED+". Not paid subscriptions.\n"))+str(data[3])
 
@@ -106,8 +132,9 @@ static func rows() -> Array:
 	var result: Array=[]
 	for id in DATA:
 		var data: Array=DATA[id]
-		result.append({"id":str(id),"name":str(data[0]),"count":int(data[1]),"platform":str(data[2])})
+		result.append({"id":str(id),"name":str(data[0]),"count":count(str(id)),"platform":platform(str(id)),"estimated":estimated(str(id))})
 	result.sort_custom(func(a,b):
+		if bool(a["estimated"])!=bool(b["estimated"]): return not bool(a["estimated"])
 		if int(a["count"])!=int(b["count"]): return int(a["count"])>int(b["count"])
 		return str(a["name"]).nocasecmp_to(str(b["name"]))<0)
 	return result

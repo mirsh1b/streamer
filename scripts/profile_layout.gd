@@ -1,4 +1,5 @@
 extends RefCounted
+const Audience = preload("res://scripts/streamer_audience_reference.gd")
 
 const ProfileHUD=preload("res://scripts/faceit_profile_hud.gd")
 const Editorial = preload("res://scripts/profile_editorial.gd")
@@ -609,6 +610,12 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	identity.add_child(details)
 	var nickname := ProfileName.add(ui,details,p,str(p["name"]),34 if ui.get_viewport_rect().size.y>=820.0 else 29,WHITE,185.0,"ProfileNickname",not pro)
 	emphasize(nickname)
+	var audience := Audience.caption(id,ui.ui_language=="ru")
+	if not audience.is_empty():
+		var audience_label := label(ui,details,audience,13,Audience.tint(id),true)
+		audience_label.name="ProfileStreamerAudience"
+		audience_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		audience_label.tooltip_text=Audience.tooltip(id,ui.ui_language=="ru")
 	var identity_meta := HFlowContainer.new()
 	identity_meta.add_theme_constant_override("h_separation",7)
 	identity_meta.add_theme_constant_override("v_separation",3)

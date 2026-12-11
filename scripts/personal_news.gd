@@ -513,11 +513,53 @@ static func _preview_metrics(ui,parent: Control,row: Dictionary) -> void:
 static func _audience_label(ui,parent: Control,id: String) -> void:
 	var value := Audience.caption(id,ui.ui_language=="ru")
 	if value.is_empty(): return
-	var label: Label=ui._label(value,12,Color("#c49bff"),true)
+	var label: Label=ui._label(value,12,Audience.tint(id),true)
 	label.name="NewsAudienceReference"
 	label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	label.tooltip_text=Audience.tooltip(id,ui.ui_language=="ru")
 	parent.add_child(label)
+
+# Directory pages are intentionally bounded: do not instantiate all portraits
+# on every search, and keep platform-specific figures clearly identified.
+static func _audience_card(ui,parent: Control,row: Dictionary,dialog: Window,profiles: Dictionary) -> void:
+	var id := str(row["id"])
+	var tint := Audience.tint(id)
+	var card := _compact_card(parent)
+	var frame := card.get_parent().get_parent() as PanelContainer
+	frame.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	frame.custom_minimum_size.x=238
+	var skin := UI.surface(Color("#101e2e").lerp(tint,0.07),Color("#30465e").lerp(tint,0.45),7)
+	skin.border_width_left=3
+	frame.add_theme_stylebox_override("panel",skin)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation",8)
+	card.add_child(top)
+	top.add_child(_thumb(ui,{"id":id,"profile":true,"source":"STREAM_POST","category":"SCENE","data":{}},Vector2(48,48)))
+	var copy := VBoxContainer.new()
+	copy.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	top.add_child(copy)
+	var nick: Label=ui._label(str(row["name"]),16,ui.TEXT,true)
+	nick.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	copy.add_child(nick)
+	var kind: String=_t(ui,"ИГРОВАЯ ОЦЕНКА","GAME ESTIMATE") if bool(row["estimated"]) else str(row["platform"]).to_upper()
+	copy.add_child(ui._label(kind,11,tint,true))
+	var line := HBoxContainer.new()
+	card.add_child(line)
+	var value: Label=ui._label("≈ "+Audience.compact(int(row["count"]),ui.ui_language=="ru"),23,tint,true)
+	value.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	value.tooltip_text=Audience.tooltip(id,ui.ui_language=="ru")
+	line.add_child(value)
+	if profiles.has(id):
+		var profile: Button=ui._button(_t(ui,"Профиль ↗","Profile ↗"),func():
+			if ui.match_busy or ui.activity_busy or ui.planner_running: return
+			dialog.hide()
+			dialog.queue_free()
+			ui._open_profile(id,"CAREER"),false)
+		_compact_action(profile)
+		line.add_child(profile)
+	var note: Label=ui._label(_t(ui,"Не подтверждено вне игры","Not verified outside game") if bool(row["estimated"]) else _t(ui,"Публичная аудитория","Public audience"),11,Design.MUTED,false)
+	note.tooltip_text=Audience.tooltip(id,ui.ui_language=="ru")
+	card.add_child(note)
 
 static func _open_audience(ui) -> void:
 	if ui.match_busy or ui.activity_busy or ui.planner_running: return
@@ -528,29 +570,82 @@ static func _open_audience(ui) -> void:
 	dialog.theme=Design.page_theme()
 	dialog.ok_button_text=_t(ui,"Назад","Back")
 	var viewport: Vector2=ui.get_viewport_rect().size
+	var extent := clampf(viewport.x-100.0,280.0,1020.0)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size=Vector2(clampf(viewport.x-100.0,280.0,760.0),clampf(viewport.y-160.0,200.0,620.0))
+	scroll.custom_minimum_size=Vector2(extent,clampf(viewport.y-160.0,200.0,660.0))
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	dialog.add_child(scroll)
 	var body := VBoxContainer.new()
 	body.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation",4)
+	body.add_theme_constant_override("separation",7)
 	scroll.add_child(body)
-	var intro: Label=ui._label(_t(ui,"Публичные ориентиры, проверены 11.12.2026. Числа округлены; площадки не суммируются. Неизвестные значения — не ноль.","Public audience reference checked 2026-12-11. Rounded; platforms are not combined. Unknown values are not zero."),13,Design.MUTED,false)
+	var all := Audience.rows()
+	var profiles := {}
+	for raw in _array(ui.career.get("faceit_players")):
+		if raw is Dictionary: profiles[str(raw.get("id",""))]=true
+	for id in _dict(_dict(ui.career.get("npc_generations")).get("retired")): profiles[str(id)]=true
+	var known := 0
+	for row in all: known+=int(not bool(row["estimated"]))
+	body.add_child(ui._label(_t(ui,"МЕДИЙНАЯ СЦЕНА · %d АВТОРА","MEDIA SCENE · %d CREATORS")%all.size(),21,ui.TEXT,true))
+	var intro: Label=ui._label(_t(ui,"%d публичных ориентиров · %d игровых оценок. Площадки не суммируются; числа не являются платными подписками.","%d public references · %d game estimates. Platforms are not combined; counts are not paid subscriptions.")%[known,all.size()-known],12,Design.MUTED,false)
 	intro.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(intro)
-	for row in Audience.rows():
-		var id := str(row["id"])
-		var line := HBoxContainer.new()
-		line.add_theme_constant_override("separation",8)
-		var card := _compact_card(body)
-		card.add_child(line)
-		var author := {"id":id,"profile":true,"source":"STREAM_POST","category":"SCENE","data":{}}
-		line.add_child(_thumb(ui,author,Vector2(36,36)))
-		var nick: Label=ui._label(str(row["name"]),14,ui.TEXT,true)
-		nick.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		line.add_child(nick)
-		_audience_label(ui,line,id)
+	var bar := HFlowContainer.new()
+	body.add_child(bar)
+	var search := LineEdit.new()
+	search.placeholder_text=_t(ui,"Найти стримера…","Find a streamer…")
+	search.custom_minimum_size.x=170
+	search.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	bar.add_child(search)
+	var filter := OptionButton.new()
+	var keys := ["ALL","Twitch","Kick","YouTube","Telegram","GAME"]
+	for key in keys:
+		filter.add_item(_t(ui,"Все площадки","All platforms") if key=="ALL" else (_t(ui,"Игровые оценки","Game estimates") if key=="GAME" else key))
+	bar.add_child(filter)
+	var nav := HBoxContainer.new()
+	body.add_child(nav)
+	var prev := Button.new()
+	prev.text="‹"
+	_compact_action(prev)
+	nav.add_child(prev)
+	var status: Label=ui._label("",12,Design.MUTED,true)
+	status.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	status.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	nav.add_child(status)
+	var next := Button.new()
+	next.text="›"
+	_compact_action(next)
+	nav.add_child(next)
+	var grid := GridContainer.new()
+	grid.columns=3 if extent>=820.0 else (2 if extent>=550.0 else 1)
+	grid.add_theme_constant_override("h_separation",6)
+	grid.add_theme_constant_override("v_separation",6)
+	body.add_child(grid)
+	var page := {"index":0}
+	var render := func():
+		for child in grid.get_children():
+			grid.remove_child(child)
+			child.queue_free()
+		var matches: Array=[]
+		var query := search.text.strip_edges().to_lower()
+		var selected: String=keys[filter.selected]
+		for row in all:
+			if selected!="ALL" and row["platform"]!=selected: continue
+			if not query.is_empty() and not str(row["name"]).to_lower().contains(query): continue
+			matches.append(row)
+		var pages := maxi(1,ceili(float(matches.size())/12.0))
+		page["index"]=clampi(int(page["index"]),0,pages-1)
+		status.text=_t(ui,"%d авторов · %d / %d","%d creators · %d / %d")%[matches.size(),int(page["index"])+1,pages]
+		prev.disabled=int(page["index"])==0
+		next.disabled=int(page["index"])>=pages-1
+		for row in matches.slice(int(page["index"])*12,(int(page["index"])+1)*12):
+			_audience_card(ui,grid,row,dialog,profiles)
+		if matches.is_empty(): grid.add_child(ui._label(_t(ui,"Ничего не найдено","No matches"),14,Design.MUTED,false))
+	search.text_changed.connect(func(_value: String): page["index"]=0; render.call())
+	filter.item_selected.connect(func(_index: int): page["index"]=0; render.call())
+	prev.pressed.connect(func(): page["index"]=int(page["index"])-1; render.call())
+	next.pressed.connect(func(): page["index"]=int(page["index"])+1; render.call())
+	render.call()
 	var close := func():
 		dialog.hide()
 		dialog.queue_free()
