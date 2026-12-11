@@ -40,7 +40,24 @@ const LOSS_POSTS = [
 	["Минус эло, плюс седые волосы.","Less Elo, more gray hair."],
 	["Сначала демка. Потом уже буду орать.","Demo first. I'll rage later."],
 	["Невероятная игра. Только не в хорошем смысле.","Incredible game. Not in a good way."],
-	["Всё, перерыв. На таком тильте играть бессмысленно.","Break time. No point playing this tilted."]
+	["Всё, перерыв. На таком тильте играть бессмысленно.","Break time. No point playing this tilted."],
+	["Почему я стреляю как будто мышка в киселе?","Why does my mouse feel like it's stuck in jelly?"],
+	["БЛЯТЬ, ОДНА ПУЛЯ НУЖНА БЫЛА.","FUCK, I NEEDED ONE BULLET."],
+	["В голове раунд выигран, на сервере почему-то нет.","Won the round in my head, somehow not on the server."],
+	["Чета величайший сегодня не загрузился.","Looks like the greatest didn't load today."],
+	["Сколько можно пикать на одну и ту же флешку? И я туда же.","How many times can we peek the same flash? And I did it too."],
+	["Надо было сейвить. Решил изображать бессмертного.","Should've saved. Decided to pretend I was immortal."],
+	["Не понимаю, зачем полез. Сам себе заруинил.","No idea why I pushed. Ruined it myself."],
+	["Сука, этот тайминг мне теперь сниться будет.","Fuck, that timing will haunt my dreams."],
+	["Мышление на месте, исполнение где-то в отпуске.","Game sense is here, execution is on vacation."],
+	["Ещё одна такая серия и пойду играть в шахматы.","One more streak like this and I'm switching to chess."],
+	["Зачем я вообще перезаряжался? Полмагазина было.","Why did I reload? Had half a magazine."],
+	["Сегодня даже разминка требует разминки.","Today even my warmup needs a warmup."],
+	["Надо перестать спорить с монитором. Он не отвечает.","Need to stop arguing with the monitor. It doesn't answer."],
+	["Думал, щас верну эло. Ага, вернул, только не себе.","Thought I'd get my Elo back. Sure did, just not for myself."],
+	["Всё, чай и тишина. Никаких каток.","Tea and silence. No more games."],
+	["Какой же я сегодня деревянный, невероятно.","Unbelievably stiff today."],
+	["Пора признать: сегодня не мой сервер.","Time to admit it: not my server today."]
 ]
 const WIN_POSTS = [
 	["Наконец-то катка без цирка. Просто взял и выиграл.","Finally, a game without the circus. Just played and won."],
@@ -55,7 +72,23 @@ const WIN_POSTS = [
 	["Наконец-то руки догнали голову.","Finally my hands caught up with my brain."],
 	["Величайший вышел на разминку.","The greatest came out for a warmup."],
 	["650 эло было только началом.","650 Elo was only the beginning."],
-	["Вот ради таких каток и запускаю игру.","These are the games I queue for."]
+	["Вот ради таких каток и запускаю игру.","These are the games I queue for."],
+	["ГЕНИАЛЬНО. Просто гениально.","GENIUS. Simply genius."],
+	["Мне даже стрелять особо не пришлось, всё по таймингам.","Barely had to shoot, all timing."],
+	["Вот это контра, а не беготня с автоматом.","Now that's CS, not running around with a rifle."],
+	["Кто там говорил, что соло не апается?","Who said you can't climb solo?"],
+	["Я им весь раунд прочитал ещё на закупе.","Read their whole round during buy time."],
+	["Трон прогрелся. Можно играть.","Throne warmed up. Ready to play."],
+	["Наконец-то гранаты летят туда, куда я хочу.","Finally my grenades go where I want them."],
+	["Чета сегодня даже мышка понимает мои мысли.","Even my mouse seems to read my mind today."],
+	["Вот бы всегда так спокойно закрывать карты.","Wish every map could end this smoothly."],
+	["Не надо мне объяснять клатчи, я их сам играю.","Don't explain clutches to me, I play them myself."],
+	["Красота. Ни одного лишнего движения.","Beautiful. Not a single wasted move."],
+	["Сначала голова, потом кнопки. Запоминайте.","Brain first, buttons second. Remember that."],
+	["А ведь ещё недавно калибровался.","And I was calibrating not long ago."],
+	["Сегодня рейтинг сам идёт навстречу.","Today the rating is coming to me."],
+	["Ну всё, на сегодня величия достаточно.","That's enough greatness for today."],
+	["Хорошая серия. Главное сейчас не зазнаться. Хотя поздно.","Good streak. Don't get cocky now. Too late, though."]
 ]
 const GRIEF_POSTS = [
 	["Заебали руинеры. Дайте одну нормальную катку.","Fucking sick of griefers. Give me one normal game."],
@@ -67,7 +100,24 @@ const GRIEF_POSTS = [
 	["Руинить ради реакции на стриме — это вообще зачем?","Throwing for a stream reaction — what's the point?"],
 	["Опять вместо катки проверка нервной системы.","Another nervous system test instead of a match."],
 	["Я не обязан выигрывать раунд за пятерых каждый раз.","I shouldn't have to win every round for five people."],
-	["Закрываю стрим. Хочу хотя бы спокойно поиграть.","Ending the stream. I just want to play in peace."]
+	["Закрываю стрим. Хочу хотя бы спокойно поиграть.","Ending the stream. I just want to play in peace."],
+	["Да сколько можно, я не в симулятор няни зашёл.","Enough, I didn't queue a babysitting simulator."],
+	["Четыре человека, один план. Казалось бы, несложно.","Four people, one plan. Sounds simple enough."],
+	["Опять кто-то решил устроить шоу вместо игры.","Someone decided to put on a show instead of playing again."],
+	["Мне теперь каждую катку с выключенным стримом играть?","Do I have to play every game off stream now?"],
+	["СУКА ДАЙТЕ ДОИГРАТЬ РАУНД.","FOR FUCK'S SAKE LET ME FINISH THE ROUND."],
+	["Я уже больше слежу за своими, чем за противниками.","I'm watching my own team more than the enemy."],
+	["Рейтинг на кону, а у человека какие-то свои приколы.","Rating on the line and someone's doing their own comedy routine."],
+	["Репорт отправил. Дальше пусть система разбирается.","Report sent. Let the system handle it."],
+	["Вместо тактики приходится придумывать, как пережить собственную команду.","Instead of tactics I'm figuring out how to survive my own team."],
+	["Ну не хотите выигрывать, зачем вообще нажимать поиск?","If you don't want to win, why queue at all?"],
+	["Мне за это ещё и эло снимают. Великолепно.","And I lose Elo for this too. Wonderful."],
+	["Какой нахуй командный шутер, если команда против тебя?","What kind of fucking team shooter is this when your team is against you?"],
+	["Хочу играть в контру, а не в угадайку с руинерами.","I want to play CS, not guess the griefer."],
+	["У меня терпение не бесконечное, если что.","My patience isn't infinite, by the way."],
+	["С такими катками даже победа не радует.","With games like these even winning feels bad."],
+	["Дайте кнопку поиска адекватной катки.","Give me a button to queue a sane match."],
+	["Всё. Сегодня больше никаких экспериментов с соло.","That's it. No more solo experiments today."]
 ]
 const REMARK := "EVILARTHAS_WIN"
 const AIM_POWER_BONUS := 2.5
