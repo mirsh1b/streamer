@@ -48,3 +48,9 @@ Next session: verify 3A dedicated CI and proceed to 3B independent LINK contacts
 - [ ] 9B.1: shared public professional dossier and conflict-aware current club display implemented, with separate checked/legacy map counts; isolated regression 92/92. Existing reputation/scouting formulas unchanged, visual and production verification still open.
 
 Stage 8A increment: public LINK projections reject locked/contract accounts (82a4778); newly captured return metadata excludes old verification (4bea5b5); trade busy check resolves human lobby aliases to their operator (4205008). Shared loan_account guard requires matching UID, slot, lock and executor/client separation before progress, sanctions or settlement (99bdc41). Inconsistent loans remain unresolved rather than automatically transferred. Static review only; legacy contract compatibility and runtime lifecycle gates remain open. No balance change or new simulation.
+
+### Stage 11 — assigned parallel interface work (IN PROGRESS)
+
+- [ ] 11A: shared native table/list surfaces, workspace-accent header and keyboard focus polish (`6bfb6f5`); branded flow button text/icon width handling (`473fe27`). Static source review only. Existing margins, data sources, input actions and gameplay preserved; no simulation or CI dispatch.
+- [ ] 11B: integrated person/account UI, public/private visibility, navigation, RU/EN and compact viewport audit across LINK, FACEIT, CYBERSHOKE, AIM HUB, HLTV and DARKNET. Earlier identity gates remain open.
+- [ ] 11C: current-source Godot validation and comparable in-game captures at 720p/1080p, keyboard focus, long localized labels, save/load and human/NPC parity. No completion claim until verified.
