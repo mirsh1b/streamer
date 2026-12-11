@@ -1000,10 +1000,10 @@ static func history_snapshot(data: Dictionary, day: int) -> Dictionary:
 			return {}
 		attribute_values[key] = clampf(float(value),0.0,100.0)
 	for key in MAPS:
-		var value: Variant = maps.get(key)
-		if not _finite_number(value):
+		var map_value: Variant = maps.get(key)
+		if not _finite_number(map_value):
 			return {}
-		map_values[key] = clampf(float(value),0.0,100.0)
+		map_values[key] = clampf(float(map_value),0.0,100.0)
 	var current_ovr := snappedf(average(attribute_values,MECHANICS+MENTAL),0.1)
 	return {
 		"day":maxi(1,day),
