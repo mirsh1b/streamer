@@ -677,6 +677,12 @@ func _show_page(page_id: String) -> void:
 	for child in page_container.get_children():
 		page_container.remove_child(child)
 		child.queue_free()
+	# Fill the available height only for the records workspace. Reset when
+	# leaving it so other pages keep their established scrolling layout.
+	var fill_records := page_id=="CYBERSHOKE" and dm_tab=="RECORDS"
+	page_container.size_flags_vertical=Control.SIZE_EXPAND_FILL if fill_records else Control.SIZE_FILL
+	var content_margin := page_container.get_parent() as MarginContainer
+	content_margin.size_flags_vertical=Control.SIZE_EXPAND_FILL if fill_records else Control.SIZE_FILL
 	# Detach the outgoing controls before propagating the incoming site theme.
 	_apply_page_theme(page_id)
 	# Standalone sites do not need an empty or unrelated career sidebar.

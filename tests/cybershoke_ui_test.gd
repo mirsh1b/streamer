@@ -125,6 +125,12 @@ func _run() -> void:
 	view.refresh(game)
 	game.call("_dm_tab","RECORDS")
 	await process_frame
+	await process_frame
+	var records := body.find_child("DMRecords",true,false) as Tree
+	assert(records!=null and records.size_flags_vertical==Control.SIZE_EXPAND_FILL)
+	assert(records.get_global_rect().end.y<=scroll.get_global_rect().end.y,"Records must remain within the page viewport")
+	assert(scroll.get_global_rect().end.y-records.get_global_rect().end.y<110.0,"Records should use the free space below the filters")
+	assert(not (body.find_child("DMComparison",true,false) as Label).visible,"Empty comparison must not reserve space")
 	var filters := ["DMRecordMap","DMRecordWeapon","DMRecordPeriod","DMRecordLevel"]
 	for key in filters:
 		assert(body.find_child(key,true,false) is OptionButton)

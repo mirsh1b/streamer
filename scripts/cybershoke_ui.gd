@@ -565,7 +565,12 @@ static func _record_picker(parent: Control,values: Array,key: String,selected: i
 	return picker
 
 static func _build_records(ui,root: Control) -> void:
+	# The outer ScrollContainer supplies the viewport height. Let only the
+	# records card and its native Tree consume the remaining space.
 	var box := studio_panel(root)
+	var frame := box.get_parent() as PanelContainer
+	frame.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	box.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	studio_kicker(box,"DEATHMATCH / RECORD BOOK")
 	box.add_child(label(localize(ui,"Лучшие 15 минут каждого игрока · минимум 6 участников · сортировка K, затем D","Best 15 minutes per player · at least 6 participants · ranked by K, then D"),13,MUTED,true))
 	var filters := row(box,5)
@@ -577,7 +582,8 @@ static func _build_records(ui,root: Control) -> void:
 	for i in range(1,11):
 		levels.append(localize(ui,"Уровень %d","Level %d")%i)
 	var level_picker := _record_picker(filters,levels,"DMRecordLevel",int(saved[3]))
-	var tree := _table(box,[localize(ui,"Игрок","Player"),"ELO",localize(ui,"Карта","Map"),localize(ui,"Оружие","Weapon"),"K","D","K/D","HS%",localize(ui,"День","Day")],"DMRecords",330)
+	var tree := _table(box,[localize(ui,"Игрок","Player"),"ELO",localize(ui,"Карта","Map"),localize(ui,"Оружие","Weapon"),"K","D","K/D","HS%",localize(ui,"День","Day")],"DMRecords",180)
+	tree.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	studio_tree(tree)
 	tree.select_mode=Tree.SELECT_ROW
 	ProfileHover.attach_tree(tree,0,GREEN,false)
@@ -589,7 +595,8 @@ static func _build_records(ui,root: Control) -> void:
 	box.add_child(label(localize(ui,"Ник — профиль DM. Другие столбцы — сравнение с вашим рекордом за 30 дней.","Nickname opens DM profile. Other columns compare your 30-day personal best."),13,MUTED,true))
 	var comparison := label("",15,WHITE,true)
 	comparison.name = "DMComparison"
-	comparison.custom_minimum_size.y = 48
+	comparison.custom_minimum_size.y = 0
+	comparison.hide()
 	box.add_child(comparison)
 	var update := func(_index: int):
 		var indices := [map_picker.selected,weapon_picker.selected,period_picker.selected,level_picker.selected]
@@ -620,7 +627,9 @@ static func _render_records(ui,tree: Tree,summary: Label,indices: Array) -> void
 	if previous_selection!=null and previous_selection.get_metadata(0) is Dictionary:
 		selected_id=str(previous_selection.get_metadata(0).get("id",""))
 	var comparison := summary.get_parent().get_node_or_null("DMComparison") as Label
-	if is_instance_valid(comparison): comparison.text=""
+	if is_instance_valid(comparison):
+		comparison.text=""
+		comparison.hide()
 	var scroll: VScrollBar
 	for child in tree.get_children(true):
 		if child is VScrollBar: scroll=child; break
@@ -676,6 +685,7 @@ static func _render_records(ui,tree: Tree,summary: Label,indices: Array) -> void
 			var selected := tree.get_selected()
 			if selected==null or not is_instance_valid(comparison): return
 			var record: Dictionary = selected.get_metadata(0)
+			comparison.show()
 			if int(record.get("combat_version",0))<2:
 				comparison.text = localize(ui,"Архивный рекорд: сравнение с новыми правилами недоступно.","Historical record: comparison with current rules is unavailable.")
 				return
