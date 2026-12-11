@@ -703,6 +703,8 @@ func _show_page(page_id: String) -> void:
 		if match_busy or activity_busy or role_selecting: return
 		faceit_workspace=true
 		faceit_login_required=not _faceit_can_resume()
+	if page_id == "FACEIT":
+		faceit_workspace = true
 	# Account chooser is an entry gate, not a way to advance the game clock.
 	if faceit_workspace and (faceit_login_required or not _faceit_can_resume()) and page_id in FACEIT_PAGES:
 		faceit_login_required = true
@@ -711,8 +713,6 @@ func _show_page(page_id: String) -> void:
 	# Career routes cannot silently dismiss the site; only the exit action does.
 	if faceit_workspace and page_id not in FACEIT_PAGES:
 		return
-	if page_id == "FACEIT":
-		faceit_workspace = true
 	if room_open and not match_busy and page_id!="FACEIT" and page_id!="PROFILE":
 		room_open = false
 	if page_id in ["CAREER", "MARKET", "CLUBS", "SCENE", "TOURNAMENTS"] and startup_complete:
