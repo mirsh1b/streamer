@@ -66,3 +66,5 @@ Stage 8A increment: public LINK projections reject locked/contract accounts (82a
 
 - [ ] 10A: actual answered dialogue context, explicit eligible-response metadata, private-thread read-only projection; isolated Godot 4.7.2 checks 19/19. Current-source production/save verification and symmetric person-local LINK integration still open. See [STAGE_10.md](STAGE_10.md).
 - [ ] 10B–10D: actual social events, recipient-local secrets and voluntary disclosure, integrated UI and symmetry/save validation; depends on earlier identity gates. No automatic disclosure, balance change or new world simulation.
+
+- [ ] 11B LINK PROFILE 2.0: public activity feed and on-demand comparison (`0e83a04`, `e0d534d`). Comparison uses separately authorized current FACEIT accounts, 20 retained matches, 30 days of DM aggregates, career AIM data and public professional dossier; no overall score or hidden-account inference. Static review only; Godot layout, localization, current-account switching, privacy and human/NPC regression gates remain open.
