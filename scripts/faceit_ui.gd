@@ -1412,9 +1412,10 @@ static func _social_messages(ui, parent: Control, s: Dictionary, id: String, lim
 		if msg.get("source","")=="PLAYER":
 			body.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if not ui.faceit_workspace else HORIZONTAL_ALIGNMENT_RIGHT
 			body.add_theme_color_override("font_color",Color("#d8fbf8") if not ui.faceit_workspace else GREEN)
-			if msg.has("delivery"):
-				var read := str(msg["delivery"])=="READ"
-				var delivery: Label = ui._label(str(load("res://scripts/chat_read_visibility.gd").delivery(ui.ui_language=="ru",read,msg.get("read_minute"))),10,MUTED,false)
+			# An unread outgoing message is normal delivery state, not a toast.
+			# Keep the thread compact; unread totals remain visible in the contact list.
+			if str(msg.get("delivery",""))=="READ":
+				var delivery: Label = ui._label(str(load("res://scripts/chat_read_visibility.gd").delivery(ui.ui_language=="ru",true,msg.get("read_minute"))),9,MUTED,false)
 				delivery.name = "SocialMessageDelivery"
 				delivery.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 				row.add_child(delivery)
