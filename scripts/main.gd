@@ -3043,15 +3043,18 @@ func _open_profile(id: String, requested_tab: String = "") -> void:
 	if career.is_empty() or id.is_empty(): return
 	var target := FaceitWorld.profile(career,id)
 	if target.is_empty(): return
-	# Explicit FACEIT chemistry is account-scoped, not a LINK profile.
-	# Keep the default LINK route for generic person navigation.
+	# Busy matches/training still allow a read-only quick preview. Apply this
+	# before LINK routing so a generic click cannot silently disappear.
+	if match_busy or activity_busy or planner_running or dm_waiting:
+		_preview_profile(id)
+		return
+	if not faceit_workspace and (room_open or role_selecting): return
 	# Explicit FACEIT sub-tabs (SOCIAL, CAREER, RIVAL, CHEMISTRY, etc.) must
 	# remain on FACEIT. Only an unqualified profile click defaults to LINK.
 	if not faceit_workspace and requested_tab.is_empty() and _link_contact_has_identity(id):
 		_open_link_identity(id)
 		return
 	if not faceit_workspace:
-		if match_busy or activity_busy or planner_running or dm_waiting or room_open or role_selecting: return
 		if not _faceit_can_resume():
 			_faceit_enter_site()
 			return
@@ -3060,10 +3063,6 @@ func _open_profile(id: String, requested_tab: String = "") -> void:
 		faceit_login_required=false
 	if has_meta("profile_match_return") and get_meta("profile_match_return").get("target","")!=id: remove_meta("profile_match_return")
 	if career.is_empty() or id.is_empty() or FaceitWorld.profile(career,id).is_empty():
-		return
-	# Viewing information must not destroy a live room or interrupt training.
-	if match_busy or activity_busy or planner_running or dm_waiting:
-		_preview_profile(id)
 		return
 	if active_page!="PROFILE":
 		profile_return_scroll = page_scroll.scroll_vertical if is_instance_valid(page_scroll) else 0

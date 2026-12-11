@@ -77,11 +77,12 @@ func _run() -> void:
 	var before_energy:=int(c["calendar"]["energy"])
 	await shot("res://test-output/aim-clickable-bracket.png")
 	link.pressed.emit()
-	assert(game.get("active_page")=="PROFILE" and game.get("profile_id")==id)
-	assert(game.get("profile_tab")=="MODES" and int(game.get_meta("ProfileModes"))==2)
+	assert(game.get("active_page")=="AIM" and game.get("aim_tab")=="PROFILES")
+	var aim_profile:=body.find_child("AimPlatformProfile",true,false) as Control
+	assert(is_instance_valid(aim_profile) and str(aim_profile.get_meta("profile_id"))==id)
 	await process_frame
 	await shot("res://test-output/aim-clicked-player.png")
-	var back:=game.find_child("ProfileBack",true,false) as Button
+	var back:=body.find_child("AimProfileBack",true,false) as Button
 	assert(is_instance_valid(back))
 	back.pressed.emit()
 	assert(game.get("active_page")=="AIM" and game.get("aim_tab")=="CUPS" and game.get("aim_cup_id")==cup_id)
