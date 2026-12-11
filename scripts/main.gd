@@ -58,6 +58,7 @@ const FaceitWorld = preload("res://scripts/faceit_world.gd")
 const NPCParties = preload("res://scripts/npc_parties.gd")
 const FaceitAccounts = preload("res://scripts/faceit_accounts.gd")
 const FaceitPortal = preload("res://scripts/faceit_portal.gd")
+const FaceitPalette = preload("res://scripts/ui_neutral_palette.gd")
 const MusicUI = preload("res://scripts/music_settings_ui.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
 const RoleChoice = preload("res://scripts/role_choice.gd")
@@ -874,6 +875,9 @@ func _show_page(page_id: String) -> void:
 		FaceitPortal.chrome(self,faceit_sidebar,faceit_top)
 	InterfaceUI.stabilize_layout(page_container)
 	InterfaceUI.stabilize_layout(fixed_page_bar)
+	if faceit_workspace:
+		FaceitPalette.faceit_controls(page_container)
+		FaceitPalette.faceit_controls(fixed_page_bar)
 	fixed_page_bar.visible = fixed_page_bar.get_child_count()>0
 	cyber_layout_band = _cyber_band()
 	_refresh_topbar()
@@ -929,13 +933,13 @@ func _sync_faceit_shell() -> void:
 		faceit_top.theme = FaceitPortal.platform_theme()
 	var shell_skin_key := "faceit" if faceit_workspace else "career"
 	if str(get_meta("applied_shell_skin",""))==shell_skin_key:
-		shell_background.color = Color("#0b1422") if faceit_workspace else CyberDesign.BG
+		shell_background.color = FaceitPalette.FACEIT_BG if faceit_workspace else CyberDesign.BG
 		return
 	set_meta("applied_shell_skin",shell_skin_key)
 	var time_panel := find_child("GlobalTimeControls",true,false) as PanelContainer
 	if is_instance_valid(time_panel):
 		time_panel.theme = FaceitPortal.platform_theme() if faceit_workspace else CyberDesign.page_theme()
-		time_panel.add_theme_stylebox_override("panel",_make_style(Color("#111d30"),Color("#2b4566"),0) if faceit_workspace else _make_style(Color("#101923"),Color("#303e4d"),0))
+		time_panel.add_theme_stylebox_override("panel",_make_style(FaceitPalette.FACEIT_PANEL,FaceitPalette.FACEIT_LINE,0) if faceit_workspace else _make_style(Color("#101923"),Color("#303e4d"),0))
 		for node in time_panel.find_children("*","Button",true,false):
 			var control := node as Button
 			if faceit_workspace:
@@ -943,9 +947,9 @@ func _sync_faceit_shell() -> void:
 			else:
 				CyberDesign.action(control,control.name=="GlobalTimeToggle")
 	shell_sidebar.custom_minimum_size.x = 166 if faceit_workspace else 184
-	shell_background.color = Color("#0b1422") if faceit_workspace else CyberDesign.BG
-	shell_sidebar.add_theme_stylebox_override("panel",_make_style(Color("#111e32"),Color("#2b4566"),0) if faceit_workspace else _make_style(Color("#151f2b"),Color("#303e4d"),0))
-	shell_topbar.add_theme_stylebox_override("panel",_make_style(Color("#111d30"),Color("#2b4566"),0) if faceit_workspace else _make_style(Color("#182431"),Color("#303e4d"),0))
+	shell_background.color = FaceitPalette.FACEIT_BG if faceit_workspace else CyberDesign.BG
+	shell_sidebar.add_theme_stylebox_override("panel",_make_style(FaceitPalette.FACEIT_BG,FaceitPalette.FACEIT_LINE,0) if faceit_workspace else _make_style(Color("#151f2b"),Color("#303e4d"),0))
+	shell_topbar.add_theme_stylebox_override("panel",_make_style(FaceitPalette.FACEIT_PANEL,FaceitPalette.FACEIT_LINE,0) if faceit_workspace else _make_style(Color("#182431"),Color("#303e4d"),0))
 
 
 func _open_career_page(page_id: String) -> void:
@@ -2741,6 +2745,7 @@ func _refresh_round_timeline() -> void:
 		var number := _match_metric(str(i+1), 0.0, tint, true)
 		tile.add_child(number)
 		room_timeline.add_child(tile)
+	if faceit_workspace: FaceitPalette.faceit_controls(room_timeline)
 	room_timeline_round = room_round
 
 
@@ -3487,7 +3492,7 @@ func _card(parent: Control, heading: String = "", subheading: String = "", min_h
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.custom_minimum_size = Vector2(0, InterfaceUI.compact_card_height(min_height))
-	var card_skin: StyleBoxFlat = _make_style(Color("#152337"),Color("#304b68"),7) if faceit_workspace else (CyberDesign.panel() if CyberDesign.enabled(active_page) else InterfaceUI.card_style())
+	var card_skin: StyleBoxFlat = _make_style(FaceitPalette.FACEIT_PANEL,FaceitPalette.FACEIT_LINE,5) if faceit_workspace else (CyberDesign.panel() if CyberDesign.enabled(active_page) else InterfaceUI.card_style())
 	var card_accent: Color = FaceitPortal.ORANGE if faceit_workspace else (CyberDesign.CYAN if CyberDesign.enabled(active_page) else ACCENT)
 	panel.add_theme_stylebox_override("panel", InterfaceUI.SurfaceDetails.card(card_skin,card_skin.border_color,card_accent,not heading.is_empty()))
 	parent.add_child(panel)
@@ -3568,6 +3573,8 @@ func _label(text_value: String, size: int, color: Color, strong: bool) -> Label:
 			ink = FaceitPortal.WHITE
 		elif color == MUTED or color == FAINT:
 			ink = FaceitPortal.MUTED
+		else:
+			ink = FaceitPalette.faceit_ink(color)
 	elif CyberDesign.enabled(active_page):
 		ink = CyberDesign.ink(color)
 	label.add_theme_color_override("font_color", ink)
@@ -3583,8 +3590,8 @@ func _make_style(background: Color, border: Color, radius: int) -> StyleBoxFlat:
 		background = CyberDesign.surface_color(background)
 		border = CyberDesign.surface_color(border)
 	var style := StyleBoxFlat.new()
-	style.bg_color = InterfaceUI.surface_tint(background)
-	style.border_color = InterfaceUI.surface_tint(border)
+	style.bg_color = FaceitPalette.faceit_surface(background) if faceit_workspace else InterfaceUI.surface_tint(background)
+	style.border_color = FaceitPalette.faceit_surface(border) if faceit_workspace else InterfaceUI.surface_tint(border)
 	style.set_border_width_all(1)
 	style.set_corner_radius_all(radius)
 	style.content_margin_left = 0
@@ -3601,7 +3608,7 @@ func _progress(value: float, fill_color: Color) -> ProgressBar:
 	bar.value = clampf(value, 0.0, 100.0)
 	bar.show_percentage = false
 	bar.custom_minimum_size = Vector2(0, 9)
-	bar.add_theme_stylebox_override("background", _make_style(Color("#132135"),Color("#2b4662"),5) if faceit_workspace else (_make_style(CyberDesign.ALT, CyberDesign.LINE, 5) if CyberDesign.enabled(active_page) else _make_style(PANEL_ALT, PANEL_ALT, 5)))
+	bar.add_theme_stylebox_override("background", _make_style(FaceitPalette.FACEIT_RAISED,FaceitPalette.FACEIT_LINE,4) if faceit_workspace else (_make_style(CyberDesign.ALT, CyberDesign.LINE, 5) if CyberDesign.enabled(active_page) else _make_style(PANEL_ALT, PANEL_ALT, 5)))
 	var ink := FaceitPortal.ORANGE if faceit_workspace and fill_color==ACCENT else (CyberDesign.ink(fill_color) if not faceit_workspace and CyberDesign.enabled(active_page) else fill_color)
 	bar.add_theme_stylebox_override("fill", InterfaceUI.SurfaceDetails.progress_fill(_make_style(ink, ink, 5),ink))
 	return bar
@@ -3609,7 +3616,7 @@ func _progress(value: float, fill_color: Color) -> ProgressBar:
 
 func _add_rule(parent: Control) -> void:
 	var rule := ColorRect.new()
-	rule.color = LINE
+	rule.color = FaceitPalette.FACEIT_LINE if faceit_workspace else LINE
 	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rule.custom_minimum_size = Vector2(0, 1)
 	parent.add_child(rule)
