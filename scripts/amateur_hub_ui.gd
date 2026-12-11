@@ -324,6 +324,37 @@ static func _team_detail(ui,parent: Control,c: Dictionary,title: String,key: Str
 				damage.custom_minimum_size.x=65
 				damage.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 
+static func _round_timeline(ui,parent: Control,report: Dictionary) -> void:
+	var rounds: Array=report.get("round_log",[])
+	if rounds.is_empty(): return
+	var box:=surface(ui,parent,true)
+	label(ui,box,"ХОД МАТЧА · %d РАУНДОВ"%rounds.size(),13,INK,true)
+	var grid:=GridContainer.new()
+	grid.columns=2 if D.width(ui)<700.0 else 3
+	grid.add_theme_constant_override("h_separation",6)
+	grid.add_theme_constant_override("v_separation",6)
+	box.add_child(grid)
+	for raw in rounds:
+		if not raw is Dictionary: continue
+		var won:=bool(raw.get("won",false))
+		var card:=surface(ui,grid,true)
+		card.custom_minimum_size=Vector2(0,68)
+		var heading:=D.row(card,true,5)
+		var round_name:=label(ui,heading,"РАУНД %02d"%int(raw.get("number",0)),11,D.MUTED,true)
+		round_name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		label(ui,heading,"ПОБЕДА" if won else "ПОРАЖЕНИЕ",10,LIME if won else Color("#ed8585"),true)
+		var score:=label(ui,card,"%d : %d"%[int(raw.get("own_score",0)),int(raw.get("enemy_score",0))],18,INK,true)
+		score.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		var detail_text: String="%d : %d фрагов"%[int(raw.get("own_kills",0)),int(raw.get("enemy_kills",0))]
+		var alive:=int(raw.get("own_alive",-1))
+		var enemy_alive:=int(raw.get("enemy_alive",-1))
+		if alive>=0 and enemy_alive>=0: detail_text+="  ·  живы %d:%d"%[alive,enemy_alive]
+		var side:=str(raw.get("side",""))
+		if not side.is_empty(): detail_text+="  ·  "+("CT" if side=="CT" else "T")
+		var site:=str(raw.get("site",""))
+		if not site.is_empty(): detail_text+=" / "+site
+		label(ui,card,detail_text,10,D.MUTED)
+
 static func _show_history_detail(ui,detail: VBoxContainer,c: Dictionary,key: String,event: Dictionary) -> void:
 	_clear_detail(detail)
 	detail.visible=true
@@ -378,6 +409,7 @@ static func _show_history_detail(ui,detail: VBoxContainer,c: Dictionary,key: Str
 		var rival_board: Array=report.get("opponent_board",[])
 		_team_detail(ui,teams,c,own_name,own_key,str(own_team.get("tier","")),own_board,own_team.get("members",[]),LIME)
 		_team_detail(ui,teams,c,rival_name,rival_key,str(rival_team.get("tier","")),rival_board,rival_team.get("members",[]),D.CYAN)
+		_round_timeline(ui,detail,report)
 		if rival_board.is_empty() and rival_team.is_empty():
 			label(ui,detail,"Для этой старой записи сохранены соперник и счёт, но не его индивидуальная таблица.",11,D.MUTED)
 	else:
