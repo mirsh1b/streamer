@@ -303,6 +303,22 @@ static func _talent_schema(data: Dictionary, profile: Dictionary, identity: Stri
 			data["maps"]=maps
 			data["consistency"]=minf(float(data.get("consistency",Special.CONSISTENCY_START)),float(Special.CONSISTENCY_START))
 			data["arthas_balance_v3"]=true
+		# Re-apply the authored curve to saves that already completed v3.
+		# Changing the peak constants alone would otherwise wait for the next
+		# game day, or leave a completed arc at its previous 99 OVR forever.
+		var rebalance_v4 := not bool(data.get("arthas_balance_v4",false))
+		if rebalance_v4:
+			var balance_day_v4 := clampi(int(data.get("arthas_arc_elapsed",0)),0,Special.ARC_DAYS)
+			var balance_values_v4: Array=Special.arc_attributes(balance_day_v4)
+			var balance_caps_v4: Dictionary={}
+			for i in range(special_keys.size()):
+				var key: String=special_keys[i]
+				var cap: float=float(balance_values_v4[i])
+				data["attributes"][key]=minf(float(data["attributes"][key]),cap)
+				balance_caps_v4[key]=cap
+			data["attribute_caps"]=balance_caps_v4
+			data["potential"]=Special.POTENTIAL
+			data["arthas_balance_v4"]=true
 		for map_name in MAPS:
 			data["maps"][map_name]=minf(float(data["maps"][map_name]),map_limit(data))
 		return
