@@ -1422,7 +1422,11 @@ static func _social_messages(ui, parent: Control, s: Dictionary, id: String, lim
 	if observer!=null:
 		var scroller: Node=parent.get_parent()
 		while scroller!=null and not scroller is ScrollContainer: scroller=scroller.get_parent()
-		if scroller is ScrollContainer and scroller.get_parent() is Control:
+		# FACEIT's compact history uses a paged list inside the main page
+		# ScrollContainer. It has no dedicated chat scroller; attaching chat
+		# navigation to page_scroll would add orphan buttons beside the page
+		# and duplicate them on every live refresh.
+		if scroller is ScrollContainer and scroller!=ui.page_scroll and scroller.get_parent() is Control:
 			observer.navigation(scroller.get_parent(),scroller)
 
 static func _open_request_count(state: Dictionary) -> int:
