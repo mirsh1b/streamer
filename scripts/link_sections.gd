@@ -1084,6 +1084,7 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	_profile_wall(ui,parent,id,person)
 	_appearance_history_card(ui,parent,id,person)
 	_ambition_card(ui,parent,id,person,accent)
+	_public_friendships_card(ui,parent,id,accent)
 	_relationship_card(ui,parent,id,accent)
 	_congratulations_card(ui,parent,id,person,accent)
 	_bio_history_card(ui,parent,id,person,public_uid,accent)
@@ -1708,6 +1709,31 @@ static func _relationship_peer(ui,parent: Control,row: Dictionary,kind: String,a
 	elif peer=="you":
 		chip(tile,"Это ты",accent)
 	else:
+		button(ui,tile,"Профиль LINK  ›",Callable(ui,"_open_link_identity").bind(peer),accent)
+
+static func _public_friendships_card(ui,parent: Control,id: String,accent: Color) -> void:
+	var api = preload("res://scripts/link_public_friendships.gd")
+	if id=="you": return
+	var rows := api.rows(ui.career,id)
+	if rows.is_empty(): return
+	var card := _identity_card(parent,accent)
+	card.name="LinkPublicFriendships"
+	label(card,"Друзья LINK",21,INK)
+	label(card,"Оба игрока согласились показать дружбу в профиле. Личные отношения и переписка остаются закрыты.",12,MUTED)
+	var calendar = preload("res://scripts/career_calendar.gd")
+	for row in rows:
+		var tile := panel(card,Color("#151d2b"))
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation",8)
+		tile.add_child(line)
+		var peer := str(row["id"])
+		line.add_child(LinkVisuals.avatar(Art.avatar(peer),40))
+		var info := VBoxContainer.new()
+		info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		line.add_child(info)
+		label(info,str(row["name"]),16,INK)
+		chip(info,"Взаимная дружба",Color("#69d6a5"))
+		label(info,"В LINK с "+calendar.date_text(int(row["day"])),12,MUTED)
 		button(ui,tile,"Профиль LINK  ›",Callable(ui,"_open_link_identity").bind(peer),accent)
 
 static func _relationship_card(ui,parent: Control,id: String,accent: Color) -> void:
