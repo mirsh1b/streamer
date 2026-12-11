@@ -11,6 +11,7 @@ const DM = preload("res://scripts/cybershoke.gd")
 const DuelStats = preload("res://scripts/dm_duel_stats.gd")
 const ProgressUI = preload("res://scripts/dm_progress_ui.gd")
 const CareerDM = preload("res://scripts/dm_career.gd")
+const Moderation = preload("res://scripts/faceit_moderation.gd")
 const Dates = preload("res://scripts/career_dates.gd")
 const CareerChart = preload("res://scripts/dm_progress_chart.gd")
 const SharedSkin = preload("res://scripts/interface_ui.gd")
@@ -1628,7 +1629,7 @@ static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
 		identity.add_child(label(localize(ui,"Сессии: %d · записано %d мин.","Visits: %d · %d min recorded")%[int(ledger.get("sessions",0)),int(detailed[0])],13,STUDIO_MUTE,true))
 		if ledger.is_empty(): hero.add_child(label(localize(ui,"Подробная история появится после новых тренировок.","Detailed history fills after new sessions."),13,MUTED,true))
 		var first := Dates.month_bounds(int(c.get("day",1))).x
-		var ladder := CareerDM.ladder(s,first)
+		var ladder := CareerDM.ladder(s,first,c)
 		var rank := 0
 		for i in range(ladder.size()):
 			if str(ladder[i]["id"])==id: rank=i+1; break
@@ -1807,13 +1808,18 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 	for key in months:
 		picker.add_item(Dates.month_title(int(key),ui.ui_language))
 		picker.set_item_metadata(picker.item_count-1,int(key))
+	var legacy_months: Array=s.get("legacy_career_seasons",{}).keys()
+	legacy_months.sort_custom(func(a,b): return int(a)>int(b))
+	for key in legacy_months:
+		picker.add_item(Dates.month_title(int(key),ui.ui_language)+" · "+localize(ui,"старые правила","legacy rules"))
+		picker.set_item_metadata(picker.item_count-1,-int(key))
 	var search := LineEdit.new()
 	search.name="DMSeasonSearch"
 	search.placeholder_text=localize(ui,"Найти игрока","Find player")
 	search.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	card.add_child(search)
-	var rules := label(localize(ui,"120 мин. · 100 перестрелок · 6+ игроков","120 min · 100 engagements · 6+ players"),13,STUDIO_MUTE,true)
-	rules.tooltip_text=localize(ui,"Очки: K/D, сила соперников и стабильность. Статусы актуальны на сегодня.","Points: K/D, opponent strength and stability. Memberships shown are current.")
+	var rules := label("",13,STUDIO_MUTE,true)
+	rules.tooltip_text=localize(ui,"Очки: результат относительно ожидаемой эффективности оружия против реальных соперников, с поправкой на стабильность. За день нужны 15 мин. и 20 контактов. Активный бан исключает из призового рейтинга.","Points: performance relative to expected weapon efficiency against actual opponents, adjusted for stability. A day requires 15 min and 20 contacts. Active bans exclude players from cash ranking.")
 	rules.mouse_filter=Control.MOUSE_FILTER_STOP
 	side.add_child(rules)
 	var fund_card := studio_panel(side,Color("#242638"),Color("#746244"),10)
@@ -1892,25 +1898,31 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 	var page_size := 30
 	# Local to this view: compare the full source, not a hash or a clock stamp.
 	# Rebuild after any real scoring change, month change, or archive transition.
-	var ranking_cache := {"month":-1,"source":{},"rows":[]}
+	var ranking_cache := {"month":-1,"source":{},"bans":{},"rows":[]}
 	var render := func():
-		var key := int(picker.get_item_metadata(picker.selected))
-		ui.set_meta("dm_season_month",key)
+		var selected_key := int(picker.get_item_metadata(picker.selected))
+		var legacy := selected_key<0
+		var key := absi(selected_key)
+		ui.set_meta("dm_season_month",selected_key)
 		ui.set_meta("dm_season_query",search.text)
-		var snapshot: Dictionary=archive.get(str(key),{})
+		var snapshot: Dictionary=CareerDM.legacy_snapshot(s,key) if legacy else archive.get(str(key),{})
 		var closed := not snapshot.is_empty()
+		var version := int(snapshot.get("ranking_version",1)) if closed else CareerDM.RANK_VERSION
 		var ladder: Array
 		if closed:
-			ladder=CareerDM.ladder(s,key)
+			ladder=snapshot.get("rows",[])
 			ranking_cache["month"]=-1
 		else:
 			var source: Dictionary=s.get("career_seasons",{}).get(str(key),{})
-			if int(ranking_cache["month"])!=key or ranking_cache["source"]!=source:
+			var bans: Dictionary=ui.career.get("faceit_moderation",{}).get("bans",{})
+			if int(ranking_cache["month"])!=key or ranking_cache["source"]!=source or ranking_cache["bans"]!=bans:
 				ranking_cache["month"]=key
 				ranking_cache["source"]=source.duplicate(true)
-				ranking_cache["rows"]=CareerDM.ladder(s,key)
+				ranking_cache["bans"]=bans.duplicate(true)
+				ranking_cache["rows"]=CareerDM.ladder(s,key,ui.career)
 			ladder=ranking_cache["rows"]
-		var prize_season := closed or (key==first and key>=int(award_book["first"]))
+		rules.text=localize(ui,"300 мин. · 500 контактов · 7 дней · 6+ игроков","300 min · 500 contacts · 7 days · 6+ players") if version>=2 else localize(ui,"Старые правила · 120 мин. · 100 контактов","Legacy rules · 120 min · 100 contacts")
+		var prize_season := not legacy and (closed or (key==first and key>=int(award_book["first"])))
 		var amounts: Dictionary=snapshot.get("awards",{})
 		var paid: Dictionary=snapshot.get("paid_days",{})
 		var paid_total := 0
@@ -1923,6 +1935,7 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 			pool_labels[i].text="#%d\n$%d"%[i+1,CareerDM.prize(i+1)] if not closed else "#%d\n$%d"%[i+1,int(amounts.get(str(ladder[i]["id"]),0)) if i<ladder.size() else 0]
 		fund_note.text=localize(ui,"5 мест · по итогам месяца","5 places · month-end payout") if prize_season else localize(ui,"Сезон до введения призовых","Season before prize program")
 		if closed: fund_note.text=localize(ui,"Выплачено $%d · ожидает $%d","Paid $%d · pending $%d")%[paid_total,awarded_total-paid_total]
+		if legacy: fund_note.text=localize(ui,"Архив до ребаланса · без новых выплат","Pre-rebalance archive · no new payouts")
 		earned.text=localize(ui,"За карьеру получено: $%d","Career prizes received: $%d")%int(award_book["earned"].get("you",0))
 		for i in range(3):
 			leaders[i].text=str(ladder[i]["name"]) if i<ladder.size() else "—"
@@ -1983,11 +1996,26 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 		var own_amount := int(amounts.get("you",0)) if closed else (CareerDM.prize(rank) if prize_season else 0)
 		if own_amount>0:
 			note.text+="\n"+(localize(ui,"Получено: $%d","Received: $%d") if closed and paid.has("you") else (localize(ui,"Ожидается: $%d","Pending: $%d") if closed else localize(ui,"Текущий приз: $%d","Projected prize: $%d")))%own_amount
-		qualifying.text=localize(ui,"Квалификация\n%d / 120 мин. · %d / 100 перестрелок","Qualification\n%d / 120 min · %d / 100 engagements")%[total[0],int(total[1])+int(total[2])]
-		qualify_bar.value=clampf(minf(float(total[0])/120.0,float(int(total[1])+int(total[2]))/100.0),0.0,1.0)
+		var min_minutes := CareerDM.MIN_RANK_MINUTES if version>=2 else 120
+		var min_contacts := CareerDM.MIN_RANK_ENCOUNTERS if version>=2 else 100
+		var rank_days := int(snapshot.get("own_rank_days",0)) if closed else int(own.get("rank_days",0))
+		qualifying.text=localize(ui,"Квалификация\n%d / %d мин. · %d / %d контактов","Qualification\n%d / %d min · %d / %d contacts")%[total[0],min_minutes,int(total[1])+int(total[2]),min_contacts]
+		var progress := minf(float(total[0])/float(min_minutes),float(int(total[1])+int(total[2]))/float(min_contacts))
+		if version>=2:
+			qualifying.text+="\n"+localize(ui,"%d / %d игровых дней","%d / %d active days")%[rank_days,CareerDM.MIN_RANK_DAYS]
+			progress=minf(progress,float(rank_days)/float(CareerDM.MIN_RANK_DAYS))
+		if not closed and Moderation.banned(ui.career,"you"):
+			qualifying.text+="\n"+localize(ui,"Дисквалификация: активный бан","Disqualified: active ban")
+			progress=0.0
+		qualify_bar.value=clampf(progress,0.0,1.0)
 		var bounds := Dates.month_bounds(key)
 		season_dates.text=Calendar.date_text(bounds.x)+" — "+Calendar.date_text(bounds.y)+"\n"+(localize(ui,"Дней до конца: %d","Days remaining: %d")%maxi(0,bounds.y-day+1) if day<=bounds.y else localize(ui,"Сезон завершён","Season complete"))
 		month_bar.value=clampf(float(day-bounds.x+1)/float(bounds.y-bounds.x+1),0.0,1.0)
+		if legacy:
+			season_dates.text+="\n"+localize(ui,"Архив до ребаланса","Pre-rebalance archive")
+		elif version>=2:
+			var tracked := int(snapshot.get("tracked_from",key)) if closed else maxi(key,int(s.get("ranking_started_day",key)))
+			if tracked>key: season_dates.text+="\n"+localize(ui,"Новые правила с %s","New rules from %s")%Calendar.date_text(tracked)
 		if ladder.is_empty(): note.text+=" · "+localize(ui,"Недостаточно новых данных","Not enough new data")
 	picker.select(0)
 	for i in range(picker.item_count):

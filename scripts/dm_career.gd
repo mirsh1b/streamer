@@ -7,8 +7,12 @@ const PLAN_PRICES := [0,50,500,1000]
 const PLAN_NAMES := ["FREE","COACH BASIC","COACH PRO","COACH ELITE"]
 const Progress = preload("res://scripts/dm_progress.gd")
 const TERM := 30*1440
-const MIN_RANK_MINUTES := 120
-const MIN_RANK_ENCOUNTERS := 100
+const RANK_VERSION := 2
+const MIN_RANK_MINUTES := 300
+const MIN_RANK_ENCOUNTERS := 500
+const MIN_RANK_DAYS := 7
+const MIN_DAY_MINUTES := 15
+const MIN_DAY_ENCOUNTERS := 20
 const MAX_SEASONS := 12
 const PRIZES := [200,120,80,60,40]
 const PRIZE_FUND := 500
@@ -26,7 +30,20 @@ static func month(s: Dictionary,day: int) -> int:
 		s["career_month"]=Dates.month_bounds(day).x
 	return int(s["career_month"])
 
-static func record(s: Dictionary,p: Dictionary,map_name: String,day: int,minutes: int,count: Array,n: int,opposition: float) -> void:
+# A live migration cannot invent the opponent mix of past encounters.
+# Preserve old provisional tables separately, never combine them with new scores.
+static func migrate_rankings(s: Dictionary,day: int) -> void:
+	if int(s.get("ranking_version",0))>=RANK_VERSION: return
+	var old: Dictionary=s.get("career_seasons",{})
+	if not old.is_empty():
+		s["legacy_career_seasons"]=old
+		s["career_seasons"]={}
+	var awards := award_state(s,day)
+	awards["next"]=maxi(int(awards["next"]),Dates.month_bounds(day).x)
+	s["ranking_version"]=RANK_VERSION
+	s["ranking_started_day"]=day
+
+static func record(s: Dictionary,p: Dictionary,map_name: String,day: int,minutes: int,count: Array,n: int,_opposition: float,rank_sample: Array = [],rank_eligible: bool = true) -> void:
 	if minutes<=0 or n<2: return
 	var id := str(p.get("id",""))
 	if id.is_empty(): return
@@ -49,8 +66,16 @@ static func record(s: Dictionary,p: Dictionary,map_name: String,day: int,minutes
 	profile["last_day"]=day
 	profile["name"]=str(p.get("name",id))
 	profiles[id]=profile
-	# Crowded DM only; do not farm a single weak opponent for ranked points.
-	if n<6: return
+	# Career totals are unconditional. Cash-ranked samples need authentic
+	# contact expectations from the exact combat slice, and a valid account.
+	if n<6 or not rank_eligible or rank_sample.size()!=2: return
+	var contacts := int(count[0])+int(count[1])
+	var expected := float(rank_sample[0])
+	var exposure := float(rank_sample[1])
+	if contacts<0 or int(count[0])<0 or int(count[1])<0 or not is_finite(expected) or not is_finite(exposure): return
+	if expected<0.0 or expected>float(contacts)+0.00001 or exposure<0.0 or exposure>float(contacts)+0.00001: return
+	migrate_rankings(s,day)
+	if day<int(s.get("ranking_started_day",day)): return
 	var key := str(month(s,day))
 	if s.get("season_awards",{}).get("archive",{}).has(key): return
 	if not s.get("career_seasons") is Dictionary: s["career_seasons"]={}
@@ -62,34 +87,87 @@ static func record(s: Dictionary,p: Dictionary,map_name: String,day: int,minutes
 		while keys.size()>MAX_SEASONS: seasons.erase(keys.pop_front())
 	var season: Dictionary=seasons[key]
 	var r: Dictionary=season.get(id,{})
-	if r.is_empty(): r={"name":str(p.get("name",id)),"total":blank(),"weighted_k":0.0,"weighted_d":0.0}
+	if r.is_empty():
+		r={"name":str(p.get("name",id)),"total":blank(),"expected":0.0,"exposure":0.0,"rank_days":0}
+	if day<int(r.get("rate_day",-1)): return
 	add(r["total"],count,minutes)
-	# Opponent strength is the actual mean power of the other occupants.
-	# Shrink the effect so strong opponents matter without dominating results.
-	var weight := clampf(0.75+opposition/100.0*0.5,0.75,1.25)
-	r["weighted_k"]=float(r["weighted_k"])+float(count[0])*weight
-	r["weighted_d"]=float(r["weighted_d"])+float(count[1])/weight
-	# Daily rate variance is independent of how each combat day was sliced.
+	r["expected"]=float(r["expected"])+expected
+	r["exposure"]=float(r["exposure"])+exposure
+	# Stability is measured on actual daily normalized performance.
 	if int(r.get("rate_day",-1))!=day:
-		if float(r.get("rate_k",0.0))+float(r.get("rate_d",0.0))>=50.0:
-			var rate := _daily_rate(r)
+		if int(r.get("day_contacts",0))>=50:
+			var rate := _normalized_day(r)
 			r["rate_days"]=int(r.get("rate_days",0))+1
 			r["rate_sum"]=float(r.get("rate_sum",0.0))+rate
 			r["rate_sq"]=float(r.get("rate_sq",0.0))+rate*rate
 		r["rate_day"]=day
-		r["rate_k"]=0.0
-		r["rate_d"]=0.0
-	r["rate_k"]=float(r["rate_k"])+float(count[0])*weight
-	r["rate_d"]=float(r["rate_d"])+float(count[1])/weight
+		r["day_minutes"]=0
+		r["day_contacts"]=0
+		r["day_residual"]=0.0
+		r["day_exposure"]=0.0
+		r["day_qualified"]=false
+	r["day_minutes"]=int(r["day_minutes"])+minutes
+	r["day_contacts"]=int(r["day_contacts"])+contacts
+	r["day_residual"]=float(r["day_residual"])+float(count[0])-expected
+	r["day_exposure"]=float(r["day_exposure"])+exposure
+	if not bool(r["day_qualified"]) and int(r["day_minutes"])>=MIN_DAY_MINUTES and int(r["day_contacts"])>=MIN_DAY_ENCOUNTERS:
+		r["rank_days"]=int(r["rank_days"])+1
+		r["day_qualified"]=true
 	r["name"]=str(p.get("name",id))
 	season[id]=r
 
-static func _daily_rate(r: Dictionary) -> float:
+static func _normalized_day(r: Dictionary) -> float:
+	return clampf(0.5+float(r.get("day_residual",0.0))/(float(r.get("day_exposure",0.0))+40.0),0.0,1.0)
+
+static func points(r: Dictionary) -> int:
+	# A reference player performing as expected scores 1000 on any loadout.
+	# Sensitivity normalization compensates for different baseline probabilities;
+	# a 200-contact prior keeps short/lucky samples from dominating the ladder.
+	var total: Array=r.get("total",blank())
+	var residual := float(total[1])-float(r.get("expected",0.0))
+	var exposure := float(r.get("exposure",0.0))
+	var days := int(r.get("rate_days",0))
+	var sum := float(r.get("rate_sum",0.0))
+	var squared := float(r.get("rate_sq",0.0))
+	if int(r.get("day_contacts",0))>=50:
+		var rate := _normalized_day(r)
+		days+=1
+		sum+=rate
+		squared+=rate*rate
+	var deviation := sqrt(maxf(0.0,squared/days-pow(sum/days,2.0))) if days>=3 else 0.0
+	return clampi(roundi(1000.0+2000.0*residual/(exposure+200.0)-100.0*deviation),0,2000)
+
+static func qualified(r: Dictionary) -> bool:
+	var totals: Array=r.get("total",blank())
+	return int(totals[0])>=MIN_RANK_MINUTES and int(totals[1])+int(totals[2])>=MIN_RANK_ENCOUNTERS and int(r.get("rank_days",0))>=MIN_RANK_DAYS
+
+static func ladder(s: Dictionary,first: int,c: Dictionary = {},day: int = -1) -> Array:
+	var closed: Dictionary=s.get("season_awards",{}).get("archive",{}).get(str(first),{})
+	if not closed.is_empty(): return closed.get("rows",[])
+	var result := []
+	var season: Dictionary=s.get("career_seasons",{}).get(str(first),{})
+	var moderation: Script=load("res://scripts/faceit_moderation.gd") if not c.is_empty() else null
+	for id in season:
+		var r: Dictionary=season[id]
+		if not qualified(r): continue
+		if moderation!=null and moderation.banned(c,str(id),day): continue
+		result.append({"id":str(id),"name":str(r["name"]),"total":r["total"],"points":points(r),"rank_days":int(r["rank_days"]),"expected":float(r["expected"]),"exposure":float(r["exposure"])})
+	result.sort_custom(func(a,b):
+		if int(a["points"])==int(b["points"]):
+			if int(a["rank_days"])!=int(b["rank_days"]): return int(a["rank_days"])>int(b["rank_days"])
+			var ac := int(a["total"][1])+int(a["total"][2])
+			var bc := int(b["total"][1])+int(b["total"][2])
+			if ac!=bc: return ac>bc
+			return str(a["id"])<str(b["id"])
+		return int(a["points"])>int(b["points"]))
+	return result
+
+static func _legacy_daily_rate(r: Dictionary) -> float:
 	var k := float(r.get("rate_k",0.0))
 	var d := float(r.get("rate_d",0.0))
 	return (k+20.0)/(k+d+40.0)
 
-static func points(r: Dictionary) -> int:
+static func _legacy_points(r: Dictionary) -> int:
 	# Bayesian smoothing: small samples cannot dominate via a lucky streak.
 	var k := float(r.get("weighted_k",0.0))
 	var d := float(r.get("weighted_d",0.0))
@@ -97,27 +175,25 @@ static func points(r: Dictionary) -> int:
 	var sum := float(r.get("rate_sum",0.0))
 	var squared := float(r.get("rate_sq",0.0))
 	if float(r.get("rate_k",0.0))+float(r.get("rate_d",0.0))>=50.0:
-		var rate := _daily_rate(r)
+		var rate := _legacy_daily_rate(r)
 		days+=1
 		sum+=rate
 		squared+=rate*rate
 	var deviation := sqrt(maxf(0.0,squared/days-pow(sum/days,2.0))) if days>=3 else 0.0
 	return clampi(roundi(2000.0*(k+100.0)/(k+d+200.0)-100.0*deviation),0,2000)
 
-static func ladder(s: Dictionary,first: int) -> Array:
-	var closed: Dictionary=s.get("season_awards",{}).get("archive",{}).get(str(first),{})
-	if not closed.is_empty(): return closed.get("rows",[])
-	var result := []
-	var season: Dictionary=s.get("career_seasons",{}).get(str(first),{})
-	for id in season:
-		var r: Dictionary=season[id]
-		var totals: Array=r["total"]
-		if int(totals[0])<MIN_RANK_MINUTES or int(totals[1])+int(totals[2])<MIN_RANK_ENCOUNTERS: continue
-		result.append({"id":str(id),"name":str(r["name"]),"total":totals,"points":points(r)})
-	result.sort_custom(func(a,b):
-		if int(a["points"])==int(b["points"]): return str(a["id"])<str(b["id"])
-		return int(a["points"])>int(b["points"]))
-	return result
+# Old provisional standings are readable but never pay new cash awards.
+static func legacy_snapshot(s: Dictionary,first: int) -> Dictionary:
+	var source: Dictionary=s.get("legacy_career_seasons",{}).get(str(first),{})
+	var rows := []
+	for id in source:
+		var r: Dictionary=source[id]
+		var totals: Array=r.get("total",blank())
+		if int(totals[0])<120 or int(totals[1])+int(totals[2])<100: continue
+		rows.append({"id":str(id),"name":str(r.get("name",id)),"total":totals,"points":_legacy_points(r)})
+	rows.sort_custom(func(a,b): return int(a["points"])>int(b["points"]) if int(a["points"])!=int(b["points"]) else str(a["id"])<str(b["id"]))
+	return {"rows":rows,"fund":0,"awards":{},"paid_days":{},"own_total":source.get("you",{}).get("total",blank()),"ranking_version":1}
+
 
 # The first eligible month is the current month on installation. Existing
 # historical tables remain readable but never create retroactive awards.
@@ -151,6 +227,7 @@ static func _credit_award(c: Dictionary,id: String,amount: int,day: int) -> bool
 	return true
 
 static func sync_awards(c: Dictionary,s: Dictionary,day: int) -> void:
+	migrate_rankings(s,day)
 	var awards := award_state(s,day)
 	# Called from the DM clock at bucket boundaries; cheap on normal ticks.
 	if day<=int(awards["last_day"]): return
@@ -161,8 +238,9 @@ static func sync_awards(c: Dictionary,s: Dictionary,day: int) -> void:
 	while first<current:
 		var key := str(first)
 		if not archive.has(key):
-			var rows := ladder(s,first).duplicate(true)
-			var snapshot := {"rows":rows,"fund":PRIZE_FUND,"awards":{},"paid_days":{},"closed_day":day,"own_total":s.get("career_seasons",{}).get(key,{}).get("you",{}).get("total",blank()).duplicate()}
+			var rows := ladder(s,first,c,Dates.month_bounds(first).y).duplicate(true)
+			var own: Dictionary=s.get("career_seasons",{}).get(key,{}).get("you",{})
+			var snapshot := {"rows":rows,"fund":PRIZE_FUND,"awards":{},"paid_days":{},"closed_day":day,"own_total":own.get("total",blank()).duplicate(),"own_rank_days":int(own.get("rank_days",0)),"ranking_version":RANK_VERSION,"tracked_from":maxi(first,int(s.get("ranking_started_day",first)))}
 			for i in range(mini(PRIZES.size(),rows.size())):
 				var id := str(rows[i]["id"])
 				var amount := prize(i+1)

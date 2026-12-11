@@ -35,7 +35,14 @@ static func weapon_hit_chance(p: float,other: float,population: int,weapon: Stri
 		result += float(CONTEXT_WEIGHTS[i])*adjusted/(adjusted+(1.0-base)*float(enemy[i]))
 	return result
 
-static func roll(rows: Array, fluctuating: Dictionary, prefix: Array[float], weights: Array[float], total_weight: float, events: int, rng: RandomNumberGenerator, counts: Dictionary, connected: bool, encounters: Dictionary, slice_pairs: Dictionary) -> void:
+# Fixed reference mechanics, with the same weapon power and actual opponent
+# strength used by combat. No player's own skill enters their expectation.
+const RANK_REFERENCE_POWER := 65.0
+
+static func ranking_expectation(weapon: String,enemy_weapon: String,enemy_power: float,population: int,weapon_power: Dictionary) -> float:
+	return weapon_hit_chance(RANK_REFERENCE_POWER+float(weapon_power.get(weapon,0.0)),enemy_power,population,weapon,enemy_weapon)
+
+static func roll(rows: Array, fluctuating: Dictionary, prefix: Array[float], weights: Array[float], total_weight: float, events: int, rng: RandomNumberGenerator, counts: Dictionary, connected: bool, encounters: Dictionary, slice_pairs: Dictionary, ranking: Variant = null, weapon_power: Dictionary = {}) -> void:
 	var n := rows.size()
 	if n<2 or events<=0: return
 	var ids: Array = []
@@ -75,6 +82,9 @@ static func roll(rows: Array, fluctuating: Dictionary, prefix: Array[float], wei
 	var chances := PackedFloat64Array()
 	chances.resize(n*n)
 	chances.fill(-1.0)
+	var rank_enabled := ranking is Dictionary and n>=6
+	var contact_counts := PackedInt32Array()
+	if rank_enabled: contact_counts.resize(n*n)
 	for i in range(events):
 		var a := clampi(prefix.bsearch(rng.randf()*total_weight,false),0,n-1)
 		var value := rng.randf()*remaining[a]
@@ -83,6 +93,7 @@ static func roll(rows: Array, fluctuating: Dictionary, prefix: Array[float], wei
 		var b := clampi(prefix.bsearch(value,false),0,n-1)
 		if b==a: b=(a+1)%n
 		var pair := a*n+b
+		if rank_enabled: contact_counts[pair]+=1
 		var chance := chances[pair]
 		if chance<0.0:
 			chance=weapon_hit_chance(powers[a],powers[b],n,weapons[a],weapons[b])
@@ -115,3 +126,38 @@ static func roll(rows: Array, fluctuating: Dictionary, prefix: Array[float], wei
 		counter[0]+=kills[j]
 		counter[1]+=deaths[j]
 		counter[2]+=hs_counts[j]
+
+	# Only the optional money ladder consumes this output. No extra RNG calls,
+	# and no weapon expectation calculation inside the encounter loop.
+	if rank_enabled:
+		_rank_samples(ids,powers,weapons,contact_counts,ranking,weapon_power)
+
+static func _rank_samples(ids: Array,powers: PackedFloat64Array,weapons: PackedStringArray,contacts: PackedInt32Array,ranking: Dictionary,weapon_power: Dictionary) -> void:
+	var n := ids.size()
+	var types := LOADOUT_ODDS.keys()
+	var slots := PackedInt32Array()
+	for weapon in weapons: slots.append(maxi(0,types.find(weapon)))
+	# Reference expectation depends on own weapon type and the actual enemy.
+	# Cache at most seven probabilities per enemy, not one per encounter.
+	var cache := PackedFloat64Array()
+	cache.resize(types.size()*n)
+	cache.fill(-1.0)
+	var expected := PackedFloat64Array()
+	var exposure := PackedFloat64Array()
+	expected.resize(n)
+	exposure.resize(n)
+	for a in range(n):
+		for b in range(a+1,n):
+			var count := contacts[a*n+b]+contacts[b*n+a]
+			if count<=0: continue
+			var ab := slots[a]*n+b
+			var ba := slots[b]*n+a
+			if cache[ab]<0.0: cache[ab]=ranking_expectation(weapons[a],weapons[b],powers[b],n,weapon_power)
+			if cache[ba]<0.0: cache[ba]=ranking_expectation(weapons[b],weapons[a],powers[a],n,weapon_power)
+			var pa := cache[ab]
+			var pb := cache[ba]
+			expected[a]+=float(count)*pa
+			expected[b]+=float(count)*pb
+			exposure[a]+=float(count)*4.0*pa*(1.0-pa)
+			exposure[b]+=float(count)*4.0*pb*(1.0-pb)
+	for i in range(n): ranking[ids[i]]=[expected[i],exposure[i]]

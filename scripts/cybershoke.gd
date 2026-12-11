@@ -93,6 +93,7 @@ static func state(c: Dictionary) -> Dictionary:
 	c["cybershoke"] = s
 	_migrate_records(s)
 	_migrate_combat_records(s)
+	CareerDM.migrate_rankings(s,int(c.get("day",1)))
 	if not s.get("comparison_samples") is Dictionary:
 		s["comparison_samples"] = {}
 	if not s.get("npc_totals") is Dictionary:
@@ -1257,7 +1258,8 @@ static func _simulate_slice(c: Dictionary,index: int,minutes: int,end: int) -> v
 	# uses AWP. Reduce the absolute encounter budget proportionally too.
 	var expected := float(n*minutes)*density*3.5*lerpf(1.0,AWP_CONTACT_TEMPO,float(awp_count)/float(n))
 	var events := floori(expected)+int(rng.randf()<fposmod(expected,1.0))
-	CombatKernel.roll(rows,fluctuating,prefix,weights,total_weight,events,rng,counts,connected,encounters,slice_pairs)
+	var ranking := {}
+	CombatKernel.roll(rows,fluctuating,prefix,weights,total_weight,events,rng,counts,connected,encounters,slice_pairs,ranking,WEAPON_POWER)
 	var combat_day := floori(float(maxi(0,end-1))/1440.0)+1
 	var counter_keys := ["k","d","hs"]
 	if connected:
@@ -1268,7 +1270,8 @@ static func _simulate_slice(c: Dictionary,index: int,minutes: int,end: int) -> v
 		_record_npc_combat(s,p,count,minutes,combat_day)
 		DailyProfile.dm(s,str(p["id"]),combat_day,str(p["weapon"]),count,minutes)
 		if p["id"]!="you" or connected:
-			CareerDM.record(s,p,str(MAPS[index]),combat_day,minutes,count,n,opposing)
+			var rank_sample: Array=ranking.get(p["id"],[0.0,0.0] if int(count[0])+int(count[1])==0 else [])
+			CareerDM.record(s,p,str(MAPS[index]),combat_day,minutes,count,n,opposing,rank_sample,not Moderation.banned(c,str(p["id"]),combat_day))
 		for i in range(3):
 			var key: String = counter_keys[i]
 			p[key] = int(p[key])+int(count[i])

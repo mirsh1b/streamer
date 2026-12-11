@@ -62,38 +62,40 @@ func _run() -> void:
 			rows.append(entry)
 		s["servers"][0]["rows"]=rows
 		s["servers"][0]["last"]=DM.stamp(c)
-		if day<16:
+		if day<19:
 			Calendar.state(c)["energy"]=100
 			Form.ensure(c)["fatigue"]=0.0
 			assert(DM.join(c,0,"AK-47","TAP"))
-			for i in range(10):
+			for i in range(15):
 				assert(DM.train_step(c))
 				DM._simulate(c,0,3,DM.stamp(c)+3)
 				Calendar.state(c)["minute"]+=3
-			assert(DM.finish(c)["minutes"]==30)
-			for i in range(2):
-				DM._simulate(c,0,15,DM.stamp(c)+15)
-				Calendar.state(c)["minute"]+=15
+			assert(DM.finish(c)["minutes"]==45)
+			DM._simulate(c,0,15,DM.stamp(c)+15)
+			Calendar.state(c)["minute"]+=15
 		else:
 			for i in range(4):
 				DM._simulate(c,0,15,DM.stamp(c)+15)
 				Calendar.state(c)["minute"]+=15
-	assert(DM.personal(c)["minutes"]==120)
+	assert(DM.personal(c)["minutes"]==315)
 	# Exercise more than one leaderboard page with actual combat from two
 	# additional disjoint cohorts, not artificial rating rows.
-	var start := DM.stamp(c)
-	for map_index in [1,2]:
-		var extra := []
-		for i in range(12):
-			var person: Dictionary=c["faceit_players"][12*map_index+i]
-			Form.ensure(person)["fatigue"]=0.0
-			var entry := DM.row(person,"AK-47" if i%2==0 else "AWP")
-			entry["joined_at"]=start
-			entry["departure_bucket"]=999999
-			extra.append(entry)
-		s["servers"][map_index]["rows"]=extra
-		for step in range(1,9): DM._simulate(c,map_index,15,start+step*15)
-	Calendar.state(c)["minute"]+=120
+	for day in range(12,19):
+		c["day"]=day
+		Calendar.state(c)["minute"]=20*60
+		var start := DM.stamp(c)
+		for map_index in [1,2]:
+			var extra := []
+			for i in range(12):
+				var person: Dictionary=c["faceit_players"][12*map_index+i]
+				Form.ensure(person)["fatigue"]=0.0
+				var entry := DM.row(person,"AK-47" if i%2==0 else "AWP")
+				entry["joined_at"]=start
+				entry["departure_bucket"]=999999
+				extra.append(entry)
+			s["servers"][map_index]["rows"]=extra
+			for step in range(1,5): DM._simulate(c,map_index,15,start+step*15)
+		Calendar.state(c)["minute"]+=60
 	assert(CareerDM.ladder(s,1).size()==37)
 	game.call("_dm_open_platform_profile",who)
 	await process_frame
