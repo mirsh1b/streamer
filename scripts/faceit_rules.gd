@@ -572,6 +572,14 @@ static func inbox_context(c: Dictionary,s: Dictionary,id: String) -> Dictionary:
 	var friendship := Dialogue.friendship(c,s,id)
 	return {"friend":id in s["friends"],"friend_level":int(friendship["level"]),"friend_active":bool(friendship["active"]),"target_respect":Respect.score(c,target,-1,true),"authority":Respect.score(c,{},-1,true),"sender_elo":int(c.get("elo",650)),"target_elo":int(target.get("elo",650)),"encounters":encounters,"professional":kind in ["T1","T2","T3"],"patience":traits["patience"],"sociability":traits["sociability"],"sender_account":Accounts.active_id(c)}
 
+# The inbox uses the active account's real relationship and current presence.
+static func tick_dialogue(c: Dictionary,party: Array = []) -> bool:
+	var s := social(c)
+	if not Accounts.signed_in(c): return false
+	return Dialogue.tick(c,s,func(id: String) -> String: return presence(c,id,party),func(id: String) -> Dictionary:
+		if not Dialogue.can_write(s,id) or _blocked(s,id) or contact_profile(c,id).is_empty() or bool(Accounts.owner(c,id).get("faceit_no_account",false)): return {}
+		return inbox_context(c,s,id))
+
 static func send_message(c: Dictionary,id: String,value: String,party: Array = []) -> bool:
 	if value.strip_edges().is_empty() or not can_message(c,id):
 		return false
