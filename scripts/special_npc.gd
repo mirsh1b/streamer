@@ -30,12 +30,44 @@ const LOSS_POSTS = [
 	["Чета на сервере опять цирк. Стрим включишь — уже кто-то ждёт за углом. Может, просто совпадение, но достало.","Another circus on the server. Turn on the stream and someone is waiting around the corner. Maybe coincidence, but I'm tired of it."],
 	["Два раунда отдали просто так. Потом ещё кто-то учит меня играть. Невероятно.","We threw two rounds away. Then someone teaches me how to play. Incredible."],
 	["Не матч, а экзамен на терпение. В следующий раз без лишних разговоров.","Not a match, a patience exam. Next time, less talk."],
-	["Чета не попадаю. Ладно, хотя бы демку посмотрю, а не буду винить весь сервер.","I'm not hitting shots. Fine, I'll review the demo instead of blaming the entire server."]
+	["Чета не попадаю. Ладно, хотя бы демку посмотрю, а не буду винить весь сервер.","I'm not hitting shots. Fine, I'll review the demo instead of blaming the entire server."],
+	["Сука ну добавьте антистрайп.","For fuck's sake, add anti-strafe."],
+	["Чета руки сегодня вообще не мои.","These hands don't feel like mine today."],
+	["Я всё прочитал, вышел правильно и не попал. Гениально.","Read everything, peeked correctly, missed. Brilliant."],
+	["Как можно три раза подряд отдать один и тот же раунд?","How do you throw the same round three times?"],
+	["Прицел на голове, а результат где?","Crosshair on the head, where's the result?"],
+	["Не хочу ещё одну. Хочу понять, что это было.","I don't want another game. I want to understand what that was."],
+	["Минус эло, плюс седые волосы.","Less Elo, more gray hair."],
+	["Сначала демка. Потом уже буду орать.","Demo first. I'll rage later."],
+	["Невероятная игра. Только не в хорошем смысле.","Incredible game. Not in a good way."],
+	["Всё, перерыв. На таком тильте играть бессмысленно.","Break time. No point playing this tilted."]
 ]
 const WIN_POSTS = [
 	["Наконец-то катка без цирка. Просто взял и выиграл.","Finally, a game without the circus. Just played and won."],
 	["Трон ещё работает. Не списывайте раньше времени.","The throne still works. Don't write me off yet."],
-	["Нормально размялся. Теперь можно и отдохнуть.","Decent warmup. Now I can rest."]
+	["Нормально размялся. Теперь можно и отдохнуть.","Decent warmup. Now I can rest."],
+	["Я БЛЯТЬ ЛУЧШИЙ В МИРЕ.","I'M THE FUCKING BEST IN THE WORLD."],
+	["Чета изи. А где сама игра?","Kinda easy. Where was the actual game?"],
+	["Вот это я понимаю, прочитал сервер.","Now that's reading the server."],
+	["Пока они думают, я уже на следующем раунде.","While they're thinking, I'm already on the next round."],
+	["Не аимом единым, господа.","Aim isn't everything, gentlemen."],
+	["Клатч? Обычный рабочий момент.","Clutch? Just another day at work."],
+	["Наконец-то руки догнали голову.","Finally my hands caught up with my brain."],
+	["Величайший вышел на разминку.","The greatest came out for a warmup."],
+	["650 эло было только началом.","650 Elo was only the beginning."],
+	["Вот ради таких каток и запускаю игру.","These are the games I queue for."]
+]
+const GRIEF_POSTS = [
+	["Заебали руинеры. Дайте одну нормальную катку.","Fucking sick of griefers. Give me one normal game."],
+	["Я сюда играть пришёл, а не воспитывать четырёх человек.","I came here to play, not raise four people."],
+	["Ну зачем заходить в рейтинг, если специально отдаёшь раунды?","Why queue ranked if you're throwing rounds on purpose?"],
+	["Весь раунд придумал, всё прочитал, и тут начинается цирк.","Read the entire round, planned everything, and then the circus starts."],
+	["Можно мне команду, которая хочет выиграть? Один раз.","Can I get a team that wants to win? Just once."],
+	["Сука, я уже устал не от игры, а от этого саботажа.","Fuck, I'm tired of the sabotage, not the game."],
+	["Руинить ради реакции на стриме — это вообще зачем?","Throwing for a stream reaction — what's the point?"],
+	["Опять вместо катки проверка нервной системы.","Another nervous system test instead of a match."],
+	["Я не обязан выигрывать раунд за пятерых каждый раз.","I shouldn't have to win every round for five people."],
+	["Закрываю стрим. Хочу хотя бы спокойно поиграть.","Ending the stream. I just want to play in peace."]
 ]
 const REMARK := "EVILARTHAS_WIN"
 const AIM_POWER_BONUS := 2.5
@@ -182,6 +214,11 @@ static func daily_post(p: Dictionary,day: int) -> void:
 			kind="MATCH_REACTION"
 			ru="В катке снова был намеренный саботаж. Лучше закончу на сегодня." if aftermath else "Ну вот опять. Чел в моей тиме специально руинит. Заебали эти любители внимания. Можно просто сыграть нормально?"
 			en="Another game with deliberate sabotage. Better call it a day." if aftermath else "Here we go again. Someone on my team is deliberately throwing. Sick of these attention seekers. Can we just play a normal game?"
+			if not aftermath:
+				var lines: Array=GRIEF_POSTS[posmod(int(state.get("grief_cursor",0)),GRIEF_POSTS.size())]
+				state["grief_cursor"]=int(state.get("grief_cursor",0))+1
+				ru=str(lines[0])
+				en=str(lines[1])
 		elif gap>=(70 if aftermath else 35):
 			var wins:=_recent_streak(history,day)
 			if wins>=0 and (wins<=1 or (wins==3 and gap>=(90 if aftermath else 60))):
@@ -191,7 +228,10 @@ static func daily_post(p: Dictionary,day: int) -> void:
 					en="Good streak. Playing calmly, for fun." if wins==3 else "Not my best streak. I'll rest and come back."
 				else:
 					var variants: Array=LOSS_POSTS if wins<=1 else WIN_POSTS
-					var lines: Array=variants[posmod(("%s/%d/%d"%[ID,day,int(p.get("matches",0))]).hash(),variants.size())]
+					var cursor_key: String="loss_cursor" if wins<=1 else "win_cursor"
+					var cursor: int=int(state.get(cursor_key,0))
+					var lines: Array=variants[posmod(cursor,variants.size())]
+					state[cursor_key]=cursor+1
 					ru=str(lines[0])
 					en=str(lines[1])
 	if not kind.is_empty():
