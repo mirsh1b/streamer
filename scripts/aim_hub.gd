@@ -328,7 +328,86 @@ static func _cup_rating_from_state(s: Dictionary,p: Dictionary) -> int:
 	var baseline := roundi(1000.0+(average-35.0)*24.0)
 	return maxi(baseline,_rating_from_state(s,p))
 
-static func _cup_candidates(c: Dictionary, rng: RandomNumberGenerator, count: int, excluded: Array = [], first_prize: int = 200, max_elo: int = 0, prefer_special: bool = false) -> Array:
+# Private financial preference, stable per identity. No score/skill changes,
+# no account aliases, no save mutation and no simulation RNG consumption.
+static func _cup_trait(p: Dictionary,salt: String) -> float:
+	return float(Activity.life_roll(p,0,"cup-personality/"+salt,10001))/10000.0
+
+static func _cup_daily_income(c: Dictionary,p: Dictionary,wallet: Dictionary) -> float:
+	var income := maxf(0.0,float(wallet.get("recent_salary",0))/7.0)
+	var tag := str(p.get("career_life",{}).get("club",""))
+	if not tag.is_empty():
+		for deal in c.get("club_market",{}).get("clubs",{}).get(tag,{}).get("roster",[]):
+			if deal is Dictionary and str(deal.get("id",""))==str(p.get("id","")):
+				income=maxf(income,float(deal.get("daily",0)))
+				break
+	return income
+
+# At opening use the advertised ceiling to shortlist interested people.
+# At their actual signup time estimate the final pot from paid fees plus a
+# conservative forecast of the remaining window. It is not a guaranteed prize.
+static func cup_interest_pool(reg: Dictionary,at: int,ceiling: bool=false) -> int:
+	if not pooled_prizes(reg): return prize_pool(reg)
+	var maximum := maxi(0,int(reg.get("capacity",0))*entry_fee(reg))
+	if ceiling: return maximum
+	var collected := collected_fees(reg)
+	var span := maxi(1,int(reg.get("close",at))-int(reg.get("open",at)))
+	var remaining := clampf(float(int(reg.get("close",at))-at)/float(span),0.0,1.0)
+	return maxi(collected,mini(maximum,collected+roundi(float(maximum)*0.68*remaining)))
+
+# Willingness is not a lottery weight that must eventually fill all slots.
+# High-income players value their time; enthusiasts retain non-cash motives.
+static func cup_willingness(c: Dictionary,p: Dictionary,reg: Dictionary,day: int,at: int,ceiling: bool=false) -> float:
+	var id := str(p.get("id",""))
+	if id.is_empty() or id=="you" or id.begins_with("npc_alt_") or p.has("retired_day") or bool(p.get("retired",false)): return 0.0
+	var group := activity_group(c,p)
+	var wallet: Dictionary=c.get("skin_market",{}).get("npc",{}).get(id,{})
+	var fee := entry_fee(reg)
+	var cash := maxi(0,int(wallet.get("balance",0)))
+	if fee>cash: return 0.0
+	var affinity := _cup_trait(p,"competitive")
+	var money_drive := _cup_trait(p,"money")
+	var risk := _cup_trait(p,"risk")
+	var income := _cup_daily_income(c,p,wallet)
+	var professional := group in ["T1","T2","T3"]
+	var minimum := float({"FREE":12.0,"GRINDER":15.0,"T3":42.0,"T2":85.0,"T1":145.0}[group])
+	# The same player can become more selective after earning a contract.
+	minimum *= lerpf(0.55,1.65,_cup_trait(p,"reservation-price"))
+	minimum += income*(0.75 if professional else 0.35)
+	minimum += minf(75.0,sqrt(float(cash))*0.40)
+	var prize := float(cup_interest_pool(reg,at,ceiling))
+	var first := prize*0.80
+	var attraction := first/(first+maxf(1.0,minimum))
+	if professional: attraction*=attraction
+	# Savings goals raise the appeal of a meaningful payout, but a large
+	# entry fee relative to liquid cash still discourages risk.
+	var goal_cost := maxi(0,int(wallet.get("goal_cost",0)))
+	var goal_day := int(wallet.get("goal_day",day+90))
+	var urgency := 0.0
+	if goal_cost>cash and goal_day>=day and goal_day-day<=30:
+		urgency=clampf(float(goal_cost-cash)/maxf(1.0,float(goal_cost)),0.0,1.0)*0.20
+	var financial := (0.65+0.70*money_drive+urgency)*attraction
+	var sport := (0.012+0.075*affinity*affinity) if professional else (0.055+0.23*affinity)
+	var base := float({"FREE":0.48,"GRINDER":0.94,"T3":0.60,"T2":0.53,"T1":0.46}[group])
+	var willingness := base*(sport+financial)
+	if fee>0:
+		var share := float(fee)/maxf(1.0,float(cash))
+		var caution := 0.50 if wallet.get("style","")=="SAVER" else 0.75
+		willingness*=1.0-clampf(share*lerpf(1.65,0.65,risk)*caution,0.0,0.90)
+	var fatigue := float(Form.ensure(p)["fatigue"])
+	willingness*=clampf((60.0-fatigue)/30.0,0.0,1.0)
+	willingness*=0.75+0.50*float(Activity.life_roll(p,day,"cup-mood",101))/100.0
+	# The special identity retains a genuine competitive preference, but
+	# never receives an unconditional invitation or a free entry.
+	if Special.is_identity(id) and Special.wants_cup(day):
+		willingness*=1.30
+	return clampf(willingness,0.0,0.92)
+
+static func _wants_evening_cup(c: Dictionary,p: Dictionary,reg: Dictionary,day: int,at: int,ceiling: bool=false) -> bool:
+	var roll := float(Activity.life_roll(p,day,"cup-choice/"+str(reg.get("id","")),10000))/10000.0
+	return roll<cup_willingness(c,p,reg,day,at,ceiling)
+
+static func _cup_candidates(c: Dictionary, rng: RandomNumberGenerator, count: int, excluded: Array = [], first_prize: int = 200, max_elo: int = 0, prefer_special: bool = false, evening: Dictionary = {}) -> Array:
 	var candidates: Array = []
 	# One snapshot for this synchronous selection: no match can begin/end
 	# while the candidates are being collected. Preserve the same owner IDs,
@@ -348,8 +427,13 @@ static func _cup_candidates(c: Dictionary, rng: RandomNumberGenerator, count: in
 		if max_elo>0:
 			if aim_state.is_empty(): aim_state=state(c)
 			if _cup_rating_from_state(aim_state,p)>max_elo: continue
+		if not evening.is_empty():
+			if not _wants_evening_cup(c,p,evening,day,int(evening.get("open",0)),true): continue
+			# Once interested, all candidates compete for an arrival slot on
+			# equal terms; don't apply the old pro penalty a second time.
+			weight=1.0
 		var priority := -log(maxf(0.0000001,rng.randf()))/weight
-		if prefer_special and Special.is_identity(id) and Special.wants_cup(day):
+		if evening.is_empty() and prefer_special and Special.is_identity(id) and Special.wants_cup(day):
 			if not id in World.live_ids(c) and not Activity.dm_busy(c,id,day,minute):
 				priority=-1.0
 		candidates.append({"id":id,"priority":priority})
@@ -722,7 +806,8 @@ static func _recruit_evening(c: Dictionary,reg: Dictionary) -> void:
 	var capacity := int(reg["capacity"])
 	# No artificial refill at closing time. The initially interested, eligible
 	# candidates can register; withdrawals leave actual vacant slots.
-	var queue := _cup_candidates(c,rng,capacity,[],recruitment_prize(reg),0,capacity==64)
+	reg["interest_version"]=1
+	var queue := _cup_candidates(c,rng,capacity,[],recruitment_prize(reg),0,capacity==64,reg)
 	var slots: Array=[]
 	var span := rng.randi_range(90,119)
 	for i in range(queue.size()):
@@ -1092,6 +1177,10 @@ static func _update_registration(c: Dictionary, reg: Dictionary, now: int) -> vo
 				registration_busy=Activity.faceit_busy_index(c)
 				registration_busy_ready=true
 			if Injuries.blocked(p,day_at) or Activity.faceit_busy(c,id,registration_busy) or Activity.dm_busy(c,id,day_at,minute_at) or Activity.aim_busy(p,day_at,minute_at) or activity_weight(c,p,true,day_at,recruitment_prize(reg))<=0.0: continue
+		if modern_registration and int(reg.get("interest_version",0))>=1:
+			# One stable decision, evaluated against the current paid pool.
+			# Never reroll when the player opens a menu or reloads a save.
+			if not _wants_evening_cup(c,p,reg,floori(float(arrival)/1440.0)+1,arrival): continue
 		if _charge_entry(c,reg,id):
 			roster.append(id)
 			if not modern_registration: draw_slots(reg)
