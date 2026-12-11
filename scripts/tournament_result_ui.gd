@@ -45,6 +45,20 @@ static func emphasis(item: Label) -> void:
 static func words(ru: bool, a: String, b: String) -> String:
 	return a if ru else b
 
+static func _open_team_from_dialog(ui,tag: String) -> void:
+	var dialog:=ui.get_node_or_null("TournamentResultDialog") as Window
+	if is_instance_valid(dialog):
+		dialog.hide()
+		dialog.queue_free()
+	ui._open_club_page(tag)
+
+static func _open_player_from_dialog(ui,id: String) -> void:
+	var dialog:=ui.get_node_or_null("TournamentResultDialog") as Window
+	if is_instance_valid(dialog):
+		dialog.hide()
+		dialog.queue_free()
+	ui._open_profile(id)
+
 static func text(parent: Control, value: String, px: int=14, ink: Color=INK, wrap: bool=false) -> Label:
 	var item := Label.new()
 	item.text=value
@@ -91,7 +105,7 @@ static func team(parent: Control,tag: String,ink: Color,logo_size: int=26,ui=nul
 	if not tag.is_empty() and tag!="—":
 		line.add_child(Art.view(Art.logo(tag),Vector2(logo_size,logo_size)))
 	if ui!=null and not tag.is_empty() and tag!="—":
-		var link: Button=ui._button(tag,Callable(ui,"_open_club_page").bind(tag),false)
+		var link: Button=ui._button(tag,_open_team_from_dialog.bind(ui,tag),false)
 		link.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		link.alignment=HORIZONTAL_ALIGNMENT_LEFT
 		link.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -266,7 +280,7 @@ static func build(parent: Control,data: Dictionary,series: Array,day: int,ru: bo
 		emblem.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
 		winner.add_child(emblem)
 	if ui!=null and not champion.is_empty():
-		var champion_link: Button=ui._button(champion,Callable(ui,"_open_club_page").bind(champion),false)
+		var champion_link: Button=ui._button(champion,_open_team_from_dialog.bind(ui,champion),false)
 		champion_link.name="CupChampionTeamLink"
 		champion_link.custom_minimum_size.y=44
 		champion_link.add_theme_font_size_override("font_size",26)
@@ -288,8 +302,12 @@ static func build(parent: Control,data: Dictionary,series: Array,day: int,ru: bo
 		text(award,"MVP",12,GOLD)
 		var mvp_id:=str(data.get("mvp_id",""))
 		if ui!=null and not mvp_id.is_empty():
-			var mvp_link: Button=ui._profile_button(mvp_id,mvp,30,0)
+			var mvp_link: Button=ui._button(mvp,_open_player_from_dialog.bind(ui,mvp_id),false)
 			mvp_link.name="CupMVPProfileLink"
+			mvp_link.icon=Art.avatar(mvp_id)
+			mvp_link.expand_icon=true
+			mvp_link.add_theme_constant_override("icon_max_width",28)
+			mvp_link.tooltip_text="Открыть профиль игрока"
 			award.add_child(mvp_link)
 		else:
 			text(award,mvp,21,INK,true)
