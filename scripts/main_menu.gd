@@ -721,8 +721,8 @@ func _show_loading(nickname: String, new_world: bool) -> void:
 			loading_steps.append(step)
 		column.add_child(_label(_loading_text("Каждый матч рассчитывается движком. Новый сейв будет записан после проверки истории.", "Every match runs the full engine. The save is written after history verification."), 14, MUTED, true))
 	else:
-		loading_percent.hide()
-		loading_bar.indeterminate = true
+		loading_bar.indeterminate = false
+		loading_percent.show()
 	_update_loading({"stage": "population" if new_world else "enter"})
 
 
@@ -947,7 +947,7 @@ func _finish_enter_game() -> void:
 	if health != null:
 		health.call("mark","Career ready")
 	_update_loading({"stage": "ready"})
-	# For a newly generated world, show the real completion rather than
+	# For both existing and newly generated careers, show real completion rather than
 	# removing the overlay in the same frame as the final progress update.
 	if is_instance_valid(loading_overlay) and not loading_bar.indeterminate:
 		while loading_bar.value<100.0:
