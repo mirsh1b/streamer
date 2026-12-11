@@ -105,6 +105,8 @@ func _run() -> void:
 		for frame in range(4): await process_frame
 	var button := match_buttons[0] as Button
 	assert(button.is_visible_in_tree() and not button.disabled)
+	# Exercise the standalone detail window; FACEIT workspace uses the full-page archive route.
+	game.faceit_workspace=false
 	button.pressed.emit()
 	for frame in range(3): await process_frame
 	var detail := game.get_node_or_null("ProfileMatchDetails") as Window
