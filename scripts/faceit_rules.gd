@@ -232,6 +232,32 @@ static func current_team_friend_ids(c: Dictionary, id: String) -> Array:
 static func _current_team_mate(c: Dictionary, id: String) -> bool:
 	return id != "you" and current_team_friend_ids(c,"you").has(id)
 
+# A former teammate can be unfriended or blocked. Remove the reciprocal
+# account-scoped team snapshot too, so the NPC does not keep showing "you".
+static func _remove_reciprocal_team_friend(c: Dictionary, id: String) -> void:
+	if id.is_empty() or id == "you" or id.begins_with("npc_alt_"):
+		return
+	var person := Accounts.owner(c,id)
+	if person.is_empty():
+		return
+	var payload: Variant = person.get("faceit_account_payload",{})
+	var raw_social: Variant = payload.get("faceit_social",person.get("faceit_social",{})) if payload is Dictionary else person.get("faceit_social",{})
+	var social: Dictionary = raw_social.duplicate(true) if raw_social is Dictionary else {}
+	var team_friends: Variant = social.get("team_friends",[])
+	if team_friends is Array:
+		team_friends.erase("you")
+	var friends: Variant = social.get("friends",[])
+	if friends is Array:
+		friends.erase("you")
+	var links: Variant = social.get("friend_links",{})
+	if links is Dictionary:
+		links.erase("you")
+	if payload is Dictionary and not payload.is_empty():
+		payload["faceit_social"] = social
+		person["faceit_account_payload"] = payload
+	else:
+		person["faceit_social"] = social
+
 static func _friend_reason(c: Dictionary, s: Dictionary, id: String) -> String:
 	if c.get("npc_generations", {}).get("retired", {}).has(Accounts.owner_id(id)):
 		return "RETIRED"
@@ -1064,7 +1090,9 @@ static func _review_friendships(c: Dictionary,s: Dictionary,day: int) -> void:
 		if day-since < 7:
 			continue
 		s["friends"].erase(id)
-		s["team_friends"].erase(id)
+		if s["team_friends"].has(id):
+			s["team_friends"].erase(id)
+			_remove_reciprocal_team_friend(c,id)
 		s["friend_links"].erase(id)
 		s["party_reciprocity"].erase(id)
 		s["reciprocal_offers"].erase(id)
@@ -1213,6 +1241,7 @@ static func set_friend(career: Dictionary, id: String, enabled: bool) -> void:
 		return
 	if id in s["team_friends"]:
 		s["team_friends"].erase(id)
+		_remove_reciprocal_team_friend(career,id)
 	if id in s["friends"]:
 		s["friends"].erase(id)
 		s["friend_links"].erase(id)
@@ -1519,7 +1548,9 @@ static func set_restriction(career: Dictionary, id: String, kind: String, enable
 				affected.append(candidate)
 		for target in affected:
 			s["friends"].erase(target)
-			s["team_friends"].erase(target)
+			if s["team_friends"].has(target):
+				s["team_friends"].erase(target)
+				_remove_reciprocal_team_friend(career,str(target))
 			s["friend_links"].erase(target)
 			s["party_reciprocity"].erase(target)
 			s["reciprocal_offers"].erase(target)
