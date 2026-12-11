@@ -610,9 +610,13 @@ static func background_profile(c: Dictionary, p: Dictionary, day: int, by_owner:
 	var a: Dictionary = alternatives[roll % alternatives.size()]
 	return npc_profile(c, str(a["id"]))
 
+# Cheap necessary conditions, shared with callers that can avoid scanning history.
+static func suspicion_eligible(p: Dictionary) -> bool:
+	return p.get("id", "you") != "you" and int(p.get("elo", 0)) <= 1800 and int(p.get("matches", 0)) <= 100
+
 static func suspected(p: Dictionary, recent: Dictionary) -> bool:
 	# Observable signal, including talented legitimate newcomers; not an identity claim.
-	return p.get("id", "you") != "you" and int(p.get("elo", 0)) <= 1800 and int(p.get("matches", 0)) <= 100 and int(recent.get("count", 0)) >= 5 and float(recent.get("kd", 0.0)) >= 1.35 and float(recent.get("rating", -1.0)) >= 1.20
+	return suspicion_eligible(p) and int(recent.get("count", 0)) >= 5 and float(recent.get("kd", 0.0)) >= 1.35 and float(recent.get("rating", -1.0)) >= 1.20
 
 const INVESTIGATION_METHODS := ["HISTORY", "STYLE", "CONTACTS", "ASK"]
 const CLUE_LABELS := {"HISTORY": "Recent results and account activity", "STYLE": "Role and play-style similarities", "CONTACTS": "Shared competitive contacts", "ASK": "Private conversation"}
