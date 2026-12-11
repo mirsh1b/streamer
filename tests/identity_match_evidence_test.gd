@@ -52,5 +52,12 @@ func _initialize() -> void:
 	d["last_match"]["lobby"][Evidence.KEY]["b"]["operator_id"]="npc_0001"
 	check(Evidence.scan(d)["issues"].size()==1,"duplicate operator in one stamp diagnosed")
 	check(Evidence.scan({"last_match":result("x")},{"own":{"alt":{"data":{"last_match":result("y")}}}})["refs"].has("y"),"normalization inventory override")
+	d={"recovery_background_results":[{"lobby":{},"recovery_job":result("original_job_uid")}]}
+	scan=Evidence.scan(d)
+	check(scan["refs"]["original_job_uid"].has("recovery_background_results/job"),"preserve UID from original job when result lost stamp")
+	d["recovery_background_results"].append({"recovery_job":null})
+	check(Evidence.scan(d)["issues"].size()==1,"malformed recovery job diagnosed")
+	d["recovery_background_results"].append({"unparsed_recovery":"legacy corruption"})
+	check(Evidence.scan(d)["issues"].size()==2,"unparsed recovery ledger diagnosed")
 	print("IDENTITY MATCH EVIDENCE: ",checks," checks; ",failures," failures")
 	quit(0 if failures==0 else 1)

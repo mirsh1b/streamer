@@ -1,5 +1,6 @@
 extends RefCounted
 const MatchIdentity = preload("res://scripts/identity_match_session.gd")
+const BackgroundIdentity = preload("res://scripts/identity_background_settlement.gd")
 const RankedPolicy = preload("res://scripts/ranked_search_policy.gd")
 const WaitTurn = preload("res://scripts/ranked_wait_turn.gd")
 const RankedGrief = preload("res://scripts/ranked_grief.gd")
@@ -1135,10 +1136,18 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 		results = batch.run(jobs)
 	var budget_start := Time.get_ticks_usec()
 	var round_total := 0
+	var settled_maps := 0
 	var follower_ranks := Followers.ranks(career)
 	for n in range(results.size()):
 		var result: Dictionary = results[n]
 		var group: Array = groups[n]
+		# Validate frozen identity before any per-match mutation. Preserve the
+		# rejected compact result and its original inputs for reconciliation.
+		var conflict := BackgroundIdentity.verify(career,jobs[n],result,group,persons)
+		if not conflict.is_empty():
+			BackgroundIdentity.preserve(career,jobs[n],result,day,conflict)
+			continue
+		settled_maps += 1
 		var a: Array = group.slice(0, 5)
 		var b: Array = group.slice(5, 10)
 		var won := bool(result["won"])
@@ -1198,10 +1207,10 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 			await tree.process_frame
 			budget_start = Time.get_ticks_usec()
 	var totals: Dictionary = career.get("background_simulation", {})
-	totals["maps"] = int(totals.get("maps", 0)) + results.size()
+	totals["maps"] = int(totals.get("maps", 0)) + settled_maps
 	totals["rounds"] = int(totals.get("rounds", 0)) + round_total
 	totals["last_day"] = day
-	totals["last_maps"] = results.size()
+	totals["last_maps"] = settled_maps
 	totals["last_rounds"] = round_total
 	career["background_simulation"] = totals
 	if day%30==0: Chemistry.prune(career,day)

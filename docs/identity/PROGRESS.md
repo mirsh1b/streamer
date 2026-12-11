@@ -13,8 +13,10 @@ Current: stage 2 — IN PROGRESS (user-approved deferral of outstanding stage 1 
   - [x] 2A: selected-profile match-time identity helper, human same-slot UID protection, private archive and production hooks authored; isolated and published-PCK helper tests passed. Dedicated full-checkout CI 48578666142 passed on 2A commit.
   - [ ] 2B: symmetric NPC settlement/session validation and historical UID reference audit.
     - Existing parallel main changes already added ordinary/LIVE NPC session checks, bounded recovery and private-evidence retention for compacted v2 prehistory; audit their remaining edges separately.
-    - [x] 2B.1: historical match-stamp evidence scanner, allocation-counter protection and conservative missing-field audit; exact new modules tested with released build 921. Full-checkout regression for this patch pending.
-    - [ ] 2B.2: background settlement/session preflight, recovery/reconciliation of delayed valid results and conflict handling; verify compacted prehistory and long-run overhead on current code.
+    - [x] 2B.1: historical match-stamp evidence scanner, allocation-counter protection and conservative missing-field audit; exact new modules tested with released build 921. Full-checkout CI 48733791332 stopped on outdated expected session-test count (38 passed vs expected 32); following suites did not execute.
+    - [ ] 2B.2: background settlement and recovery (in progress).
+      - [x] 2B.2a: preflight helper, production loop guard and preservation of rejected compact results/original jobs authored; helper tested against build 921 and old full-day regression reproduced. Full current-checkout day test pending.
+      - [ ] 2B.2b: reconcile legitimately delayed/conflicting results without replay or double settlement; verify save/load, prehistory and long-run overhead.
 - [ ] Stages 3–12 (see MASTER_PLAN.md).
 
-Next session: check dedicated CI and continue 2B.2 (not stage 3). Stage 1B.2b / 1C remain deferred in part, but dedicated 2A full-source integration passed. Automatic UID materialization remains off. Release 921 (ec8d1ee) is a new Windows-smoke-tested baseline, not the latest source.
+Next session: verify new dedicated CI (including 2B.1 suites previously not executed and background day gate), fix regressions, continue 2B.2b, not stage 3. Stage 1 historical user saves and final gates remain deferred; automatic UID materialization off.

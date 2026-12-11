@@ -48,6 +48,13 @@ static func _results(value: Variant, source: String, out: Dictionary) -> void:
 			_issue(out,source)
 			continue
 		_result(row,source,out)
+		if source=="recovery_background_results":
+			# A corrupt worker result may have lost its stamp; the original
+			# queued job is independent surviving evidence.
+			if row.has("recovery_job"):
+				if row["recovery_job"] is Dictionary: _result(row["recovery_job"],source+"/job",out)
+				else: _issue(out,source+"/job")
+			if row.has("unparsed_recovery"): _issue(out,source)
 
 static func _last_matches(value: Variant, source: String, out: Dictionary) -> void:
 	var row := _dict(value)
