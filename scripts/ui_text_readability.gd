@@ -63,11 +63,14 @@ static func polish(node: Node) -> void:
 		var label := node as Label
 		var prose := label.text.length()>32 or label.text.contains("\n")
 		_floor(label,"font_size",CONTROL_TEXT if prose else CAPTION)
+		if prose and label.get_parent() is VBoxContainer and not label.clip_text and label.text_overrun_behavior==TextServer.OVERRUN_NO_TRIMMING and label.max_lines_visible<=0:
+			label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		if prose and label.autowrap_mode!=TextServer.AUTOWRAP_OFF and label.get_theme_constant("line_spacing")<3:
 			label.add_theme_constant_override("line_spacing",3)
 		fit_wrapped_label(label)
 		if (label.clip_text or label.text_overrun_behavior!=TextServer.OVERRUN_NO_TRIMMING) and label.tooltip_text.is_empty() and not label.text.is_empty():
 			label.tooltip_text=label.text
+			if label.mouse_filter==Control.MOUSE_FILTER_IGNORE: label.mouse_filter=Control.MOUSE_FILTER_PASS
 	elif node is Button:
 		var button := node as Button
 		if not button.text.is_empty():
