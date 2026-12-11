@@ -10,6 +10,7 @@ const Art = preload("res://scripts/visual_assets.gd")
 const Badge = preload("res://scripts/faceit_level_badge.gd")
 const Age = preload("res://scripts/player_age_ui.gd")
 const World = preload("res://scripts/faceit_world.gd")
+const ProfileLiveMatch = preload("res://scripts/profile_live_match.gd")
 const UI = preload("res://scripts/interface_ui.gd")
 const Studio = preload("res://scripts/studio_art.gd")
 const ORANGE := Color("#ff8b45")
@@ -77,7 +78,7 @@ static func view_snapshot(ui, games: Array, selected: Dictionary) -> Dictionary:
 	var visible := games.slice(page*4,page*4+4)
 	var ids: Array=[]
 	for g in visible: ids.append(str(g["id"]))
-	var context: Array=[ui.live_filter,ui.live_watch,ui.get_meta("live_map_filter","ALL"),ui.get_meta("live_elo_filter",0),ui.career.get("day",1),ui.career.get("elo",650),state["following"],state["active"].size(),ui.ui_language,ids]
+	var context: Array=[ui.live_filter,ui.live_watch,ui.get_meta("live_map_filter","ALL"),ui.get_meta("live_elo_filter",0),ui.career.get("day",1),ui.career.get("elo",650),state["following"],state["active"].size(),ui.ui_language,ids,ProfileLiveMatch.pinned(ui),bool(selected.get("finished",false))]
 	return {"structure":hash([context,games.size(),page,str(selected.get("id",""))]),"revision":Cards.visible_revision(games,page,selected,context),"visible":visible}
 
 
@@ -144,7 +145,7 @@ static func refresh(ui,force: bool=false) -> bool:
 	if root==null: return false
 	if not force:
 		var games := filter_games(ui)
-		var selected: Dictionary=ui.live_world.find_game(ui.career,ui.live_watch) if not str(ui.live_watch).is_empty() else {}
+		var selected := ProfileLiveMatch.select(ui,games)
 		var snapshot := view_snapshot(ui,games,selected)
 		if int(root.get_meta("revision",-1))==int(snapshot["revision"]): return true
 		# Do not destroy an open native filter popup during a clock refresh.
@@ -168,6 +169,7 @@ static func refresh(ui,force: bool=false) -> bool:
 
 static func set_filter(ui,key: String,value: Variant) -> void:
 	if ui.has_meta(key) and ui.get_meta(key)==value: return
+	ProfileLiveMatch.clear_pin(ui)
 	ui.set_meta(key,value)
 	ui.live_watch=""
 	ui.set_meta("live_list_page",0)
@@ -180,6 +182,7 @@ static func reset_strip_scroll(ui) -> void:
 	if strip!=null: strip.set_deferred("scroll_horizontal",0)
 
 static func reset_filters(ui) -> void:
+	ProfileLiveMatch.clear_pin(ui)
 	ui.live_filter="ALL"
 	ui.live_watch=""
 	ui.set_meta("live_map_filter","ALL")
@@ -198,12 +201,13 @@ static func populate(ui,root: Control) -> void:
 	var c: Dictionary=ui.career
 	var s: Dictionary=ui.live_world.state(c)
 	var games := filter_games(ui)
-	var selected: Dictionary=ui.live_world.find_game(c,ui.live_watch) if not str(ui.live_watch).is_empty() else {}
-	if selected.is_empty() and not games.is_empty(): selected=games[0]
-	ui.live_watch=str(selected.get("id",""))
+	var selected := ProfileLiveMatch.select(ui,games)
+	var pin := ProfileLiveMatch.pinned(ui)
+	ui.live_watch=str(selected.get("id",pin.get("id","")))
 	var snapshot := view_snapshot(ui,games,selected)
 	root.set_meta("revision",snapshot["revision"])
 	root.set_meta("structure",snapshot["structure"])
+	ProfileLiveMatch.add_banner(ui,root,selected)
 	var head := Portal.panel(ui,root)
 	compact_panel(head)
 	var top := row(head,12)

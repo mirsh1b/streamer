@@ -1592,7 +1592,9 @@ static func profile(ui) -> void:
 		control.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		if control is Button:
 			control.custom_minimum_size.y = 30
-			if control.name=="ProfileWatchLive": ProfileHUD.button(ui,control,true)
+			if control.name=="ProfileWatchLive":
+				ProfileHUD.button(ui,control,true)
+				ProfileLiveMatch.fit_caption(control)
 			elif social_slot!=null: ProfileHUD.button(ui,control)
 	ui.top_title.text = ProfileLayout.localized_text(ui,"PLAYER PROFILE","ПРОФИЛЬ ИГРОКА") + " · " + str(p["name"])
 	if ui.profile_tab=="MODES":

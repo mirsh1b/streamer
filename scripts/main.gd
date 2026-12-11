@@ -2,6 +2,7 @@ extends Control
 const DMProgress = preload("res://scripts/dm_progress.gd")
 const MorningSkipSpeed = preload("res://scripts/morning_skip_speed.gd")
 const LiveCenter = preload("res://scripts/faceit_live_center.gd")
+const ProfileLiveMatch = preload("res://scripts/profile_live_match.gd")
 const AgeUI = preload("res://scripts/player_age_ui.gd")
 const GameBrand = preload("res://scripts/game_brand.gd")
 const Matchroom = preload("res://scripts/matchroom_layout.gd")
@@ -651,6 +652,7 @@ func _show_page(page_id: String) -> void:
 		clock_accumulator = 0.0
 	if page_id == "AIM" and changed_page:
 		aim_return_page = active_page if not active_page.is_empty() else "OVERVIEW"
+	if active_page=="LIVE" and page_id!="LIVE": ProfileLiveMatch.clear_pin(self)
 	active_page = page_id
 	if page_container == null:
 		return
@@ -5332,8 +5334,9 @@ func _open_live_list() -> void:
 func _set_live_filter(value: String) -> void:
 	if not value in ["ALL","FRIENDS","PROFESSIONALS","TOP ELO","FOLLOWING","RECENT"]:
 		return
-	if live_filter==value or active_page!="LIVE":
+	if active_page!="LIVE" or (live_filter==value and ProfileLiveMatch.pinned(self).is_empty()):
 		return
+	ProfileLiveMatch.clear_pin(self)
 	live_filter = value
 	live_watch = ""
 	set_meta("live_list_page",0)
@@ -5358,6 +5361,10 @@ func _toggle_live_follow(id: String) -> void:
 func _watch_live(id: String) -> void:
 	if match_busy or activity_busy or planner_running or live_world.find_game(career,id).is_empty():
 		return
+	var pin := ProfileLiveMatch.pinned(self)
+	if not pin.is_empty() and (pin.get("id")!=id or ProfileLiveMatch.pinned_game(self).is_empty()):
+		ProfileLiveMatch.clear_pin(self)
+		live_watch=""
 	if live_watch==id and active_page=="LIVE" and faceit_workspace:
 		return
 	if live_watch != id:
