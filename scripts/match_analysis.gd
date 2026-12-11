@@ -166,9 +166,9 @@ static func _text(ui, ru: String, en: String) -> String:
 	return ru if ui.ui_language == "ru" else en
 
 static func _line(ui, parent: Control, value: String, color: Color, size: int = 14) -> void:
-	var label: Label = ui._label(value, size, color, false)
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	parent.add_child(label)
+	var item: Label = ui._label(value, size, color, false)
+	item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	parent.add_child(item)
 
 static func _rounds_text(numbers: Array) -> String:
 	var labels := PackedStringArray()
@@ -176,95 +176,248 @@ static func _rounds_text(numbers: Array) -> String:
 		labels.append(str(n))
 	return ", ".join(labels) + (" …" if numbers.size() > 12 else "")
 
+static func _metric_tile(ui,parent: Control,heading: String,value: String,detail: String,tint: Color,ratio: float=-1.0) -> void:
+	var frame := PanelContainer.new()
+	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	frame.custom_minimum_size = Vector2(132,86)
+	var skin: StyleBoxFlat = ui._make_style(ui.PANEL_ALT,ui.LINE,8)
+	skin.border_width_left = 3
+	skin.border_color = tint.darkened(0.25)
+	frame.add_theme_stylebox_override("panel",skin)
+	parent.add_child(frame)
+	var margin := MarginContainer.new()
+	for edge in ["left","right","top","bottom"]:
+		margin.add_theme_constant_override("margin_"+edge,9)
+	frame.add_child(margin)
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation",3)
+	margin.add_child(body)
+	_line(ui,body,heading.to_upper(),ui.MUTED,10)
+	var amount: Label = ui._label(value,24,tint,true)
+	amount.autowrap_mode = TextServer.AUTOWRAP_OFF
+	body.add_child(amount)
+	var note: Label = ui._label(detail,10,ui.MUTED,false)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.add_child(note)
+	if ratio >= 0.0:
+		var meter: ProgressBar = ui._progress(clampf(ratio,0.0,1.0)*100.0,tint)
+		meter.custom_minimum_size.y = 5
+		meter.show_percentage = false
+		meter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		body.add_child(meter)
+
+static func _tag(ui,parent: Control,value: String,tint: Color) -> void:
+	var chip := PanelContainer.new()
+	chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	chip.add_theme_stylebox_override("panel",ui._make_style(tint.darkened(0.82),tint.darkened(0.38),5))
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left",7)
+	margin.add_theme_constant_override("margin_right",7)
+	margin.add_theme_constant_override("margin_top",3)
+	margin.add_theme_constant_override("margin_bottom",3)
+	chip.add_child(margin)
+	var text: Label = ui._label(value,9,tint,true)
+	text.autowrap_mode = TextServer.AUTOWRAP_OFF
+	margin.add_child(text)
+	parent.add_child(chip)
+
+static func _fact_card(ui,parent: Control,heading: String,body_text: String,tint: Color) -> void:
+	var frame := PanelContainer.new()
+	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var skin: StyleBoxFlat = ui._make_style(ui.PANEL_ALT,ui.LINE,7)
+	skin.border_width_left = 2
+	skin.border_color = tint.darkened(0.35)
+	frame.add_theme_stylebox_override("panel",skin)
+	parent.add_child(frame)
+	var margin := MarginContainer.new()
+	for edge in ["left","right","top","bottom"]:
+		margin.add_theme_constant_override("margin_"+edge,9)
+	frame.add_child(margin)
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation",3)
+	margin.add_child(stack)
+	_line(ui,stack,heading,ui.TEXT,12)
+	_line(ui,stack,body_text,ui.MUTED,11)
+
+static func _note_card(ui,parent: Control,heading: String,body_text: String,tint: Color) -> void:
+	var frame := PanelContainer.new()
+	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var skin: StyleBoxFlat = ui._make_style(ui.PANEL,ui.LINE,8)
+	skin.border_width_left = 3
+	skin.border_color = tint
+	frame.add_theme_stylebox_override("panel",skin)
+	parent.add_child(frame)
+	var margin := MarginContainer.new()
+	for edge in ["left","right","top","bottom"]:
+		margin.add_theme_constant_override("margin_"+edge,10)
+	frame.add_child(margin)
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation",4)
+	margin.add_child(stack)
+	_line(ui,stack,heading, tint,12)
+	_line(ui,stack,body_text,ui.MUTED,11)
+
 static func build(ui, parent: Control, result: Dictionary) -> void:
 	var report := analyze(result)
 	var card: VBoxContainer = ui._card(parent, _text(ui,"Разбор матча","Match review"), "", 0)
 	card.name = "MatchAnalysis"
+	card.add_theme_constant_override("separation",10)
 	var board: Variant = result.get("scoreboard",[])
 	if board is Array:
 		for row in board:
 			if row is Dictionary and row.get("id","")=="you" and row.get("playing_style","") in PerformanceModel.STYLES:
-				_line(ui,card,_text(ui,"Стиль: ","Style: ")+PerformanceModel.style_label(str(row["playing_style"]),ui.ui_language=="ru"),ui.ACCENT)
-				break
-	_line(ui,card,_text(ui,"Разобрано %d / %d раундов","%d / %d rounds analyzed") % [report["valid"],report["total"]],ui.MUTED,12)
-	if report["valid"] == 0:
-		_line(ui,card,_text(ui,"Нет журнала раундов. Для этого матча анализ недоступен.","No usable round ledger. Analysis unavailable for this match."),ui.MUTED)
+				var style_row := HBoxContainer.new()
+				style_row.add_theme_constant_override("separation",7)
+				card.add_child(style_row)
+			_tag(ui,style_row,_text(ui,"PLAYSTYLE","СТИЛЬ ИГРЫ"),ui.ACCENT)
+			_line(ui,style_row,PerformanceModel.style_label(str(row["playing_style"]),ui.ui_language=="ru"),ui.TEXT,12)
+			break
+
+	var valid := int(report["valid"])
+	var total := int(report["total"])
+	var coverage := float(valid)/float(total) if total>0 else 0.0
+	var coverage_tint := Color("#83d6ac") if coverage>=0.8 else Color("#e6b36f")
+	var sample_header := HBoxContainer.new()
+	sample_header.add_theme_constant_override("separation",8)
+	card.add_child(sample_header)
+	var sample_title: Label = ui._label(_text(ui,"ROUND LEDGER","ЖУРНАЛ РАУНДОВ"),10,ui.MUTED,true)
+	sample_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sample_header.add_child(sample_title)
+	_tag(ui,sample_header,"%d / %d  ·  %.0f%%" % [valid,total,coverage*100.0],coverage_tint)
+	if total>0:
+		var coverage_bar: ProgressBar = ui._progress(coverage*100.0,coverage_tint)
+		coverage_bar.custom_minimum_size.y = 5
+		coverage_bar.show_percentage = false
+		card.add_child(coverage_bar)
+	_line(ui,card,_text(ui,"Проверены только раунды с полным и согласованным журналом событий.","Only rounds with a complete, internally consistent event ledger are included."),ui.MUTED,11)
+	if valid == 0:
+		_note_card(ui,card,_text(ui,"АНАЛИЗ НЕДОСТУПЕН","ANALYSIS UNAVAILABLE"),_text(ui,"Нет пригодного журнала раундов. Статистика не подменяется нулями и догадками.","No usable round ledger is available. Missing data is not replaced with zeroes or guesses."),ui.MUTED)
 		return
+
 	var m: Dictionary = report["metrics"]
 	var openings: int = m["opening_win"] + m["opening_loss"]
-	var overview := HFlowContainer.new()
-	overview.add_theme_constant_override("h_separation", 8)
-	overview.add_theme_constant_override("v_separation", 6)
+	var contested_clutches: int = m["clutch_size"]-m["clutch_save"]
+	var overview := GridContainer.new()
+	overview.columns = 2
+	overview.add_theme_constant_override("h_separation",7)
+	overview.add_theme_constant_override("v_separation",7)
+	overview.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.add_child(overview)
-	var tiles := [
-		[_text(ui,"Первые дуэли","Openings"), "%d / %d" % [m["opening_win"], openings], _text(ui,"Победы / попытки","Wins / attempts")],
-		[_text(ui,"Размены","Trades"), str(m["trade_kills"]), _text(ui,"Твоих разменов","Trade kills")],
-		[_text(ui,"Клатчи","Clutches"), "%d / %d" % [m["clutch_win"], m["clutch_size"]-m["clutch_save"]], _text(ui,"Победы / без сейвов","Wins / contested")],
-		[_text(ui,"Гранаты","Utility"), str(m["utility_assists"]), _text(ui,"Ассисты гранатами","Utility assists")]
-	]
-	for tile in tiles:
-		var metric: VBoxContainer = ui._card(overview, "", "", 0)
-		(metric.get_parent().get_parent() as Control).custom_minimum_size.x = 130
-		_line(ui,metric,str(tile[0]),ui.MUTED,12)
-		_line(ui,metric,str(tile[1]),ui.TEXT,24)
-		_line(ui,metric,str(tile[2]),ui.MUTED,11)
+	_metric_tile(ui,overview,_text(ui,"Первые дуэли","OPENINGS"),"%d / %d" % [m["opening_win"],openings],_text(ui,"Победы / попытки","Wins / attempts"),Color("#e6b36f"),float(m["opening_win"])/float(openings) if openings>0 else -1.0)
+	_metric_tile(ui,overview,_text(ui,"Размены","TRADES"),str(m["trade_kills"]),_text(ui,"Твоих разменов","Trade kills"),Color("#8fc9ed"))
+	_metric_tile(ui,overview,_text(ui,"Клатчи","CLUTCHES"),"%d / %d" % [m["clutch_win"],contested_clutches],_text(ui,"Победы / без сейвов","Wins / contested"),Color("#c1a8f3"),float(m["clutch_win"])/float(contested_clutches) if contested_clutches>0 else -1.0)
+	_metric_tile(ui,overview,_text(ui,"Гранаты","UTILITY"),str(m["utility_assists"]),_text(ui,"Ассисты гранатами","Utility assists"),Color("#83d6ac"))
+
+	var details_frame := PanelContainer.new()
+	details_frame.add_theme_stylebox_override("panel",ui._make_style(ui.PANEL,ui.LINE,8))
+	card.add_child(details_frame)
+	var details_margin := MarginContainer.new()
+	for edge in ["left","right","top","bottom"]:
+		details_margin.add_theme_constant_override("margin_"+edge,9)
+	details_frame.add_child(details_margin)
+	var details_stack := VBoxContainer.new()
+	details_stack.add_theme_constant_override("separation",7)
+	details_margin.add_child(details_stack)
 	var details := VBoxContainer.new()
 	details.name = "AnalysisDetails"
 	details.hide()
-	var toggle: Button = ui._button(_text(ui,"Подробнее о раундах","Round details"), func(): pass, false)
+	details.add_theme_constant_override("separation",6)
+	var toggle_row := HBoxContainer.new()
+	toggle_row.add_theme_constant_override("separation",8)
+	details_stack.add_child(toggle_row)
+	var toggle_caption: Label = ui._label(_text(ui,"РАЗБОР ПО ЭПИЗОДАМ","ROUND-BY-ROUND DETAIL"),10,ui.MUTED,true)
+	toggle_caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	toggle_row.add_child(toggle_caption)
+	var toggle: Button = ui._button(_text(ui,"Показать  ↓","Show details  ↓"),func(): pass,false)
 	toggle.name = "AnalysisDetailsToggle"
+	toggle.custom_minimum_size = Vector2(124,30)
 	toggle.pressed.connect(func():
 		details.visible = not details.visible
-		toggle.text = _text(ui,"Свернуть подробности","Hide details") if details.visible else _text(ui,"Подробнее о раундах","Round details"))
+		toggle.text = _text(ui,"Скрыть  ↑","Hide details  ↑") if details.visible else _text(ui,"Показать  ↓","Show details  ↓")
+	)
+	toggle_row.add_child(toggle)
+
 	var facts := [
-		[_text(ui,"Первые дуэли","Opening duels"),_text(ui,"%d побед / %d поражений (участие в %d раундах)","%d wins / %d losses (in %d rounds)") % [m["opening_win"],m["opening_loss"],openings]],
-		[_text(ui,"Результат первых дуэлей","Opening impact"),_text(ui,"После твоего первого фрага команда выиграла %d из %d раундов; после первой смерти — %d из %d.","Team won %d of %d rounds after your opening kill; %d of %d after your opening death.") % [m["opening_converted"],m["opening_win"],m["opening_recovered"],m["opening_loss"]]],
-		[_text(ui,"Размены","Trades"),_text(ui,"%d разменов тобой; %d из %d твоих смертей при живых союзниках разменяли","%d trade kills; %d of %d deaths with teammates alive were traded") % [m["trade_kills"],m["traded_deaths"],m["tradeable_deaths"]]],
-		[_text(ui,"Клатчи 1v1 и сложнее","Clutches 1v1 and harder"),_text(ui,"%d побед / %d поражений / %d сохранений оружия","%d wins / %d losses / %d saves") % [m["clutch_win"],m["clutch_size"]-m["clutch_win"]-m["clutch_save"],m["clutch_save"]]],
-		[_text(ui,"Клатчи по сложности","Clutch difficulty"),_text(ui,"1v1: %d / %d побед. 1v1–1v2: %d / %d побед (без сейвов).", "1v1: %d / %d wins. 1v1–1v2: %d / %d wins (excluding saves).") % [m["one_on_one_win"],m["one_on_one"],m["close_win"],m["close_clutch"]-m["close_save"]]],
-		[_text(ui,"Игра с командой","Team contribution"),_text(ui,"%d ассистов гранатами, из них %d флешками","%d utility assists, including %d flash assists") % [m["utility_assists"],m["flash_assists"]]],
-		[_text(ui,"Численное преимущество","Numbers advantage"),_text(ui,"%d смертей при преимуществе; в %d случаях твоя смерть сравняла число живых игроков.","%d deaths with a numbers advantage; %d of them equalized alive player counts.") % [m["advantage_deaths"],m["advantage_equalized"]]]
+		[_text(ui,"Первые дуэли","Opening duels"),_text(ui,"%d побед / %d поражений (участие в %d раундах)","%d wins / %d losses (in %d rounds)") % [m["opening_win"],m["opening_loss"],openings],Color("#e6b36f")],
+		[_text(ui,"Результат первых дуэлей","Opening impact"),_text(ui,"После твоего первого фрага команда выиграла %d из %d раундов; после первой смерти — %d из %d.","Team won %d of %d rounds after your opening kill; %d of %d after your opening death.") % [m["opening_converted"],m["opening_win"],m["opening_recovered"],m["opening_loss"]],Color("#e6b36f")],
+		[_text(ui,"Размены","Trades"),_text(ui,"%d разменов тобой; %d из %d твоих смертей при живых союзниках разменяли","%d trade kills; %d of %d deaths with teammates alive were traded") % [m["trade_kills"],m["traded_deaths"],m["tradeable_deaths"]],Color("#8fc9ed")],
+		[_text(ui,"Клатчи 1v1 и сложнее","Clutches 1v1 and harder"),_text(ui,"%d побед / %d поражений / %d сохранений оружия","%d wins / %d losses / %d saves") % [m["clutch_win"],m["clutch_size"]-m["clutch_win"]-m["clutch_save"],m["clutch_save"]],Color("#c1a8f3")],
+		[_text(ui,"Клатчи по сложности","Clutch difficulty"),_text(ui,"1v1: %d / %d побед. 1v1–1v2: %d / %d побед (без сейвов).","1v1: %d / %d wins. 1v1–1v2: %d / %d wins (excluding saves).") % [m["one_on_one_win"],m["one_on_one"],m["close_win"],m["close_clutch"]-m["close_save"]],Color("#c1a8f3")],
+		[_text(ui,"Игра с командой","Team contribution"),_text(ui,"%d ассистов гранатами, из них %d флешками","%d utility assists, including %d flash assists") % [m["utility_assists"],m["flash_assists"]],Color("#83d6ac")],
+		[_text(ui,"Численное преимущество","Numbers advantage"),_text(ui,"%d смертей при преимуществе; в %d случаях твоя смерть сравняла число живых игроков.","%d deaths with a numbers advantage; %d of them equalized alive player counts.") % [m["advantage_deaths"],m["advantage_equalized"]],Color("#e6b36f")]
 	]
 	for fact in facts:
-		details.add_child(ui._label(str(fact[0]),14,ui.TEXT,true))
-		_line(ui,details,str(fact[1]),ui.MUTED)
+		_fact_card(ui,details,str(fact[0]),str(fact[1]),fact[2])
 	if openings >= 4 and m["opening_win"] > m["opening_loss"]:
-		_line(ui,card,_text(ui,"Сильная сторона: чаще выигрывал первые дуэли, чем проигрывал.","Strength: won more opening duels than lost."),ui.ACCENT)
+		_note_card(ui,details,_text(ui,"СИЛЬНАЯ СТОРОНА","STRENGTH"),_text(ui,"Чаще выигрывал первые дуэли, чем проигрывал.","You won more opening duels than you lost."),Color("#83d6ac"))
 	if m["clutch_win"] > 0:
-		_line(ui,details,_text(ui,"Выигранные клатчи — раунды: ","Won clutches — rounds: ")+_rounds_text(report["evidence"]["clutch_win"]),ui.ACCENT)
-	_line(ui,details,_text(ui,"Позиционирование: движок не хранит координаты. Смерть без размена или при преимуществе — повод разобрать раунд, а не доказанная ошибка позиции.","Positioning: no spatial telemetry. Untraded or advantage deaths are review cues, not proven positioning errors."),ui.MUTED,12)
+		_note_card(ui,details,_text(ui,"РЕШАЮЩИЕ РАУНДЫ","CLUTCH ROUNDS"),_text(ui,"Выигранные клатчи: ","Won clutches: ")+_rounds_text(report["evidence"]["clutch_win"]),Color("#c1a8f3"))
+	_note_card(ui,details,_text(ui,"ГРАНИЦЫ АНАЛИЗА","ANALYSIS LIMITS"),_text(ui,"Движок не хранит координаты. Смерть без размена или при преимуществе — повод разобрать раунд, а не доказанная ошибка позиции.","The game does not store coordinates. Untraded or advantage deaths are review cues, not proven positioning errors."),ui.MUTED)
+	details_stack.add_child(details)
+
 	var recs: Array = report["recommendations"]
 	if recs.is_empty():
-		_line(ui,card,_text(ui,"Недостаточно данных или нет повторяющихся проблем по заданным критериям. Не назначаем тренировку наугад.","Insufficient evidence or no repeated pattern under the review rules. No arbitrary training recommendation."),ui.MUTED)
-		card.add_child(toggle)
-		card.add_child(details)
-		return
-	var training: VBoxContainer = ui._card(card,_text(ui,"Что потренировать","Suggested practice"),"",0)
-	var names := {"AIM":"AIM LAB","TEAM PLAY":"TEAM PLAY LAB","CLUTCH":"CLUTCH LAB","GAME SENSE":"DEMO REVIEW"}
-	var reasons := {
-		"opening_loss": [_text(ui,"Проигранные первые дуэли","Lost opening duels"),_text(ui,"Отработай первый выстрел и наведение. Исход дуэли зависит также от соперника и закупки.","Practice first-shot accuracy and crosshair placement. Opponents and equipment also affect outcomes.")],
-		"untraded": [_text(ui,"Неразменянные смерти при живых союзниках","Untraded deaths with teammates alive"),_text(ui,"Отработай совместные выходы и коммуникацию. Это командный показатель, а не только твоя ошибка.","Practice coordinated entries and communication. This is a team measure, not solely your fault.")],
-		"clutch_loss": [_text(ui,"Проигранные ситуации 1v1–1v2 без сейва","Lost 1v1–1v2 situations excluding saves"),_text(ui,"Отработай решения в меньшинстве. Такие раунды изначально сложные, низкий процент сам по себе не означает плохую игру.","Practice late-round decisions. These situations are inherently difficult; a low rate alone is not poor play.")],
-		"advantage_equalized": [_text(ui,"Смерти, сравнявшие число живых игроков","Deaths that equalized alive player counts"),_text(ui,"Разбери решения в этих раундах; проверяй тайминги и риск, а не предполагаемые координаты.","Review decisions in these rounds; check risk and timing, not invented coordinates.")]
-	}
+		var enough_sample := valid>=12 and valid*5>=total*4
+		_note_card(ui,card,_text(ui,"БЕЗ СЛУЧАЙНЫХ СОВЕТОВ","NO GUESSWORK"),_text(ui,"Для рекомендаций нужны минимум 12 проверенных раундов и покрытие не ниже 80%. Сейчас данных недостаточно.","Coaching requires at least 12 verified rounds and at least 80% ledger coverage. The current sample does not meet that bar.") if not enough_sample else _text(ui,"По заданным критериям повторяющихся проблем не обнаружено. Дополнительная тренировка не назначается наугад.","No repeated issue met the review thresholds. No arbitrary training recommendation is assigned."),ui.MUTED)
+	else:
+		var training := VBoxContainer.new()
+		training.name = "SuggestedPractice"
+		training.add_theme_constant_override("separation",8)
+		card.add_child(training)
+		var training_header := HBoxContainer.new()
+		training_header.add_theme_constant_override("separation",8)
+		training.add_child(training_header)
+		var training_title: Label = ui._label(_text(ui,"ПЛАН РАБОТЫ","PRACTICE PLAN"),12,ui.TEXT,true)
+		training_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		training_header.add_child(training_title)
+		_tag(ui,training_header,"%d %s" % [recs.size(),_text(ui,"НАПРАВЛЕНИЯ","FOCUS AREAS")],ui.ACCENT)
+		var names := {"AIM":"AIM LAB","TEAM PLAY":"TEAM PLAY LAB","CLUTCH":"CLUTCH LAB","GAME SENSE":"DEMO REVIEW"}
+		var reasons := {
+			"opening_loss": [_text(ui,"Проигранные первые дуэли","Lost opening duels"),_text(ui,"Отработай первый выстрел и наведение. Исход дуэли зависит также от соперника и закупки.","Practice first-shot accuracy and crosshair placement. Opponents and equipment also affect outcomes."),Color("#e6b36f")],
+			"untraded": [_text(ui,"Неразменянные смерти при живых союзниках","Untraded deaths with teammates alive"),_text(ui,"Отработай совместные выходы и коммуникацию. Это командный показатель, а не только твоя ошибка.","Practice coordinated entries and communication. This is a team measure, not solely your fault."),Color("#8fc9ed")],
+			"clutch_loss": [_text(ui,"Проигранные ситуации 1v1–1v2 без сейва","Lost 1v1–1v2 situations excluding saves"),_text(ui,"Отработай решения в меньшинстве. Такие раунды изначально сложные, низкий процент сам по себе не означает плохую игру.","Practice late-round decisions. These situations are inherently difficult; a low rate alone is not poor play."),Color("#c1a8f3")],
+			"advantage_equalized": [_text(ui,"Смерти, сравнявшие число живых игроков","Deaths that equalized alive player counts"),_text(ui,"Разбери решения в этих раундах; проверяй тайминги и риск, а не предполагаемые координаты.","Review decisions in these rounds; check risk and timing, not invented coordinates."),Color("#e6b36f")]
+		}
 	for i in range(recs.size()):
 		var rec: Dictionary = recs[i]
-		var target: VBoxContainer = training if i == 0 else details
 		var focus := str(rec["focus"])
 		var reason: Array = reasons[rec["reason"]]
-		target.add_child(ui._label(str(names[focus]),16,ui.TEXT,true))
-		_line(ui,target,"%s: %d / %d" % [reason[0],rec["count"],rec["sample"]],ui.ACCENT)
-		_line(ui,target,str(reason[1]),ui.MUTED,13)
-		_line(ui,target,_text(ui,"Раунды: ","Rounds: ")+_rounds_text(report["evidence"][rec["reason"]]),ui.MUTED,12)
-		var button: Button = ui._button(_text(ui,"К тренировке","Open training"),Callable(ui,"_open_analysis_training").bind(focus),i == 0)
+		var tint: Color = reason[2]
+		var callout := PanelContainer.new()
+		callout.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var callout_skin: StyleBoxFlat = ui._make_style(ui.PANEL_ALT,ui.LINE,8)
+		callout_skin.border_width_left = 3
+		callout_skin.border_color = tint
+		callout.add_theme_stylebox_override("panel",callout_skin)
+		training.add_child(callout)
+		var callout_margin := MarginContainer.new()
+		for edge in ["left","right","top","bottom"]:
+			callout_margin.add_theme_constant_override("margin_"+edge,10)
+		callout.add_child(callout_margin)
+		var copy := VBoxContainer.new()
+		copy.add_theme_constant_override("separation",5)
+		callout_margin.add_child(copy)
+		var heading := HBoxContainer.new()
+		heading.add_theme_constant_override("separation",8)
+		copy.add_child(heading)
+		var focus_label: Label = ui._label(str(names[focus]),14,tint,true)
+		focus_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		heading.add_child(focus_label)
+		_tag(ui,heading,"%d / %d" % [int(rec["count"]),int(rec["sample"])],tint)
+		_line(ui,copy,str(reason[0]),ui.TEXT,12)
+		_line(ui,copy,str(reason[1]),ui.MUTED,11)
+		_line(ui,copy,_text(ui,"Раунды: ","Rounds: ")+_rounds_text(report["evidence"][rec["reason"]]),ui.MUTED,10)
+		var actions := HFlowContainer.new()
+		actions.add_theme_constant_override("h_separation",6)
+		callout.add_child(actions)
+		copy.add_child(actions)
+		var button: Button = ui._button(_text(ui,"К тренировке  →","Open training  →"),Callable(ui,"_open_analysis_training").bind(focus),i==0)
 		button.name = "AnalysisTraining_"+focus.replace(" ","_")
 		button.disabled = ui.match_busy or ui.activity_busy or ui.planner_running
-		target.add_child(button)
+		actions.add_child(button)
 		if focus=="AIM" and rec.get("reason","")=="opening_loss":
-			var dm_button: Button = ui._button(_text(ui,"Программа CYBERSHOKE","CYBERSHOKE drill plan"),Callable(ui,"_open_analysis_dm").bind(report),false)
+			var dm_button: Button = ui._button(_text(ui,"План CYBERSHOKE","CYBERSHOKE plan"),Callable(ui,"_open_analysis_dm").bind(report),false)
 			dm_button.name = "AnalysisDMProgram"
 			dm_button.disabled = ui.match_busy or ui.activity_busy or ui.planner_running
-			target.add_child(dm_button)
+			actions.add_child(dm_button)
 
-	card.add_child(toggle)
-	card.add_child(details)
