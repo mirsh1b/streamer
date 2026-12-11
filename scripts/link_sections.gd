@@ -2151,6 +2151,19 @@ static func _feed_follow_button(ui,parent: Control,id: String,accent: Color) -> 
 		action.disabled=true
 		action.tooltip_text="Достигнут лимит подписок"
 
+static func _wall_support_line(ui,parent: Control,post: Dictionary,id: String,tint: Color) -> void:
+	var api = preload("res://scripts/link_wall_reactions.gd")
+	var rows := api.rows(post,id,int(ui.career.get("day",1)))
+	if rows.is_empty(): return
+	var line := HFlowContainer.new()
+	line.add_theme_constant_override("h_separation",5)
+	parent.add_child(line)
+	label(line,"Поддержали · "+str(rows.size()),12,tint)
+	for reaction in rows:
+		var peer := str(reaction["id"])
+		var item := button(ui,line,str(reaction["name"]),Callable(ui,"_open_link_identity").bind(peer),tint)
+		item.tooltip_text="Публичная реакция в LINK"
+
 static func _feed_event_tile(ui,parent: Control,row: Dictionary,accent: Color) -> void:
 	var api = preload("res://scripts/link_personal_feed.gd")
 	var calendar = preload("res://scripts/career_calendar.gd")
@@ -2177,6 +2190,7 @@ static func _feed_event_tile(ui,parent: Control,row: Dictionary,accent: Color) -
 	if kind=="POST":
 		chip(tile,"КАРЬЕРНОЕ ДОСТИЖЕНИЕ" if data.get("kind")=="AWARD" else "НОВАЯ КОМАНДА" if data.get("kind")=="TEAM" else "ПУБЛИКАЦИЯ",tint)
 		label(tile,_wall_text(ui,data),16,INK)
+		_wall_support_line(ui,tile,data,peer,tint)
 		if bool(data.get("redesigned",false)): label(tile,"Также обновил оформление",12,MUTED)
 	elif kind=="BIO":
 		chip(tile,"ОБНОВИЛ ОПИСАНИЕ",tint)
@@ -2390,6 +2404,7 @@ static func _profile_wall(ui,parent: Control,id: String,person: Dictionary) -> v
 			if post["kind"]=="AWARD": chip(tile,"КАРЬЕРНОЕ ДОСТИЖЕНИЕ",tint)
 			elif post["kind"]=="TEAM": chip(tile,"НОВАЯ КОМАНДА",tint)
 			label(tile,_wall_text(ui,post),15,INK)
+			_wall_support_line(ui,tile,post,id,tint)
 			if bool(post.get("redesigned",false)):
 				label(tile,"Обновил оформление профиля",12,MUTED)
 			if own:
