@@ -113,7 +113,10 @@ static func build(ui) -> void:
 		ui._career_line(news_rows,"No moves yet. Clubs review contracts every seven career days.")
 	for e in s["news"].slice(0,12):
 		var person := World.profile(c,str(e["id"]))
-		ui._career_line(news_rows,ui._t("DAY %d · %s · %s · %s → %s · $%d")%[e["day"],ui._t(str(e["kind"])),person.get("name",e["id"]),e["from"],e["to"],e["fee"]])
+		var transfer := VBoxContainer.new()
+		news_rows.add_child(transfer)
+		transfer.add_child(ui._nickname_button(str(e["id"]),str(person.get("name",e["id"])),14,Design.WHITE))
+		ui._career_line(transfer,ui._t("DAY %d · %s · %s → %s · $%d")%[e["day"],ui._t(str(e["kind"])),e["from"],e["to"],e["fee"]])
 	var free: Array=Market.free_agents(c)
 	var agents := Design.accent_card(ui,agents_page,"FREE AGENTS",ui._t("TOP 20 OF %d AVAILABLE PLAYERS")%free.size(),Design.VIOLET)
 	var agent_rows := Layout.bounded_list(agents,260,"MarketAgentsList")
