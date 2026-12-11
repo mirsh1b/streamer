@@ -5,67 +5,120 @@ const FIELD := "identity_account_suspicion_v1"
 const CHANNELS := ["STYLE","COMMUNICATION","PERFORMANCE"]
 const WINDOW := 90
 const LIMIT := 64
+const SUBJECT_LIMIT := 32
 
-static func _valid(s: String) -> bool:
-	return not s.is_empty() and s.length()<=256 and s==s.strip_edges()
+static func _valid(s: Variant) -> bool:
+	return s is String and not s.is_empty() and s.length()<=256 and s==s.strip_edges()
+
+static func _dict(value: Variant) -> Dictionary:
+	return value if value is Dictionary else {}
+
+static func _day(value: Variant) -> bool:
+	return (value is int or value is float) and is_finite(float(value)) and float(value)>=1.0 and float(value)<=2147483647.0 and floor(float(value))==float(value)
 
 static func _rows(c: Dictionary, observer: String, uid: String) -> Array:
-	var root: Dictionary=c.get(FIELD,{})
-	var local: Dictionary=root.get(observer,{})
-	return local.get(uid,[])
+	var local:=_dict(_dict(c.get(FIELD)).get(observer))
+	var rows: Variant=local.get(uid,[])
+	return rows if rows is Array else []
 
-static func observe(c: Dictionary, observer: String, uid: String, event: String, day: int, channel: String, changed: bool) -> bool:
-	if not _valid(observer) or not _valid(uid) or not _valid(event) or day<1 or not channel in CHANNELS: return false
-	var root: Dictionary=c.get(FIELD,{})
-	var local: Dictionary=root.get(observer,{})
-	var rows: Array=local.get(uid,[])
-	for row in rows:
-		if row.get("event")==event and row.get("channel")==channel: return false
-	rows.append({"event":event,"day":day,"channel":channel,"changed":changed,"origin":observer,"rumor":false})
-	rows.sort_custom(func(a,b): return int(a["day"])<int(b["day"]))
+static func _canonical(raw: Variant) -> Dictionary:
+	if not raw is Dictionary or not _valid(raw.get("event")) or not _day(raw.get("day")) or not _valid(raw.get("origin")) or not raw.get("rumor") is bool or not raw.get("changed") is bool: return {}
+	var channel: Variant=raw.get("channel")
+	if not channel is String: return {}
+	if (raw["rumor"] and (channel!="RUMOR" or raw["changed"])) or (not raw["rumor"] and not channel in CHANNELS): return {}
+	return {"event":raw["event"],"day":int(raw["day"]),"channel":channel,"changed":raw["changed"],"origin":raw["origin"],"rumor":raw["rumor"]}
+
+static func _append(c: Dictionary, observer: String, uid: String, candidate: Dictionary) -> bool:
+	if c.is_read_only() or not _valid(observer) or not _valid(uid): return false
+	var root: Variant=c.get(FIELD,{})
+	if not root is Dictionary or root.is_read_only(): return false
+	var local: Variant=root.get(observer,{})
+	if not local is Dictionary or local.is_read_only(): return false
+	var raw_rows: Variant=local.get(uid,[])
+	if not raw_rows is Array or raw_rows.is_read_only(): return false
+	var row:=_canonical(candidate)
+	if row.is_empty(): return false
+	var rows: Array=[]
+	for raw in raw_rows:
+		var old:=_canonical(raw)
+		if old.is_empty(): continue
+		if old==row: return false
+		if row["rumor"] and old["rumor"] and old["origin"]==row["origin"] and absi(int(old["day"])-int(row["day"]))<=WINDOW: return false
+		rows.append(old)
+	rows.append(row)
+	rows.sort_custom(func(a,b): return int(a["day"])<int(b["day"]) if a["day"]!=b["day"] else str(a["event"])<str(b["event"]))
 	while rows.size()>LIMIT: rows.pop_front()
 	local[uid]=rows
+	# A rumor or observation can never grow a single observer's ledger forever.
+	while local.size()>SUBJECT_LIMIT:
+		var oldest: String=""
+		var oldest_day:=2147483647
+		for subject in local:
+			if subject==uid or not subject is String: continue
+			var last_day:=0
+			var existing: Variant=local[subject]
+			if existing is Array:
+				for raw in existing:
+					var item:=_canonical(raw)
+					if not item.is_empty(): last_day=maxi(last_day,int(item["day"]))
+			if oldest.is_empty() or last_day<oldest_day or (last_day==oldest_day and subject<oldest):
+				oldest=subject
+				oldest_day=last_day
+		if oldest.is_empty(): break
+		local.erase(oldest)
 	root[observer]=local
 	c[FIELD]=root
 	return true
+
+static func observe(c: Dictionary, observer: String, uid: String, event: String, day: int, channel: String, changed: bool) -> bool:
+	if not channel in CHANNELS: return false
+	return _append(c,observer,uid,{"event":event,"day":day,"channel":channel,"changed":changed,"origin":observer,"rumor":false})
 
 static func summary(c: Dictionary, observer: String, uid: String, day: int) -> Dictionary:
 	var support:=0
 	var counter:=0
 	var channels: Dictionary={}
 	var events: Dictionary={}
+	var days: Dictionary={}
 	var rumors: Dictionary={}
-	for row in _rows(c,observer,uid):
+	var unique := {}
+	var conflicts := {}
+	for raw in _rows(c,observer,uid):
+		var row:=_canonical(raw)
+		if row.is_empty(): continue
 		var age:=day-int(row["day"])
 		if age<0 or age>WINDOW: continue
-		if bool(row["rumor"]):
-			rumors[row["origin"]]=true
+		if row["rumor"]:
+			if row["origin"]!=observer: rumors[row["origin"]]=true
 			continue
-		if bool(row["changed"]):
+		if row["origin"]!=observer: continue
+		var key:=JSON.stringify([row["event"],row["channel"]])
+		if unique.has(key) and unique[key]!=row: conflicts[key]=true
+		else: unique[key]=row
+	for key in unique:
+		if conflicts.has(key): continue
+		var row: Dictionary=unique[key]
+		if row["changed"]:
 			support+=1
 			channels[row["channel"]]=true
 			events[row["event"]]=true
+			days[row["day"]]=true
 		else: counter+=1
 	var state:="UNKNOWN"
-	if support>counter and events.size()>=2: state="POSSIBLE"
-	if support-counter>=3 and events.size()>=3 and channels.size()>=2: state="SUSPICIOUS"
+	if support>counter and events.size()>=2 and days.size()>=2: state="POSSIBLE"
+	if support-counter>=3 and events.size()>=3 and days.size()>=3 and channels.size()>=2: state="SUSPICIOUS"
+	if state=="UNKNOWN" and counter>0 and support<=counter: state="COUNTER_EVIDENCE"
 	if state=="UNKNOWN" and not rumors.is_empty(): state="HEARSAY"
-	return {"state":state,"support":support,"counter":counter,"channels":channels.keys(),"rumors":rumors.size(),"confirmed":false}
+	var kinds:=channels.keys()
+	kinds.sort()
+	return {"state":state,"support":support,"counter":counter,"channels":kinds,"rumors":rumors.size(),"ambiguous":conflicts.size(),"confirmed":false}
 
-# Call only on an actual private conversation between acquainted people.
-# A rumor cannot be retransmitted as direct evidence or create confirmation.
+# Internal writer, after a caller has authenticated a private conversation and
+# independently verified the sender's direct evidence. Never a broadcast.
+static func record_rumor(c: Dictionary, sender: String, receiver: String, uid: String, event: String, day: int) -> bool:
+	if not _valid(sender) or sender==receiver: return false
+	return _append(c,receiver,uid,{"event":event,"day":day,"channel":"RUMOR","changed":false,"origin":sender,"rumor":true})
+
 static func share(c: Dictionary, sender: String, receiver: String, uid: String, event: String, day: int, acquainted: bool) -> bool:
-	if not acquainted or sender==receiver or not _valid(receiver) or not _valid(event): return false
-	if summary(c,sender,uid,day)["state"]!="SUSPICIOUS": return false
-	var root: Dictionary=c.get(FIELD,{})
-	var local: Dictionary=root.get(receiver,{})
-	var rows: Array=local.get(uid,[])
-	for row in rows:
-		if row.get("origin")==sender and bool(row.get("rumor",false)): return false
-	rows.append({"event":event,"day":day,"channel":"RUMOR","changed":false,"origin":sender,"rumor":true})
-	rows.sort_custom(func(a,b): return int(a["day"])<int(b["day"]))
-	while rows.size()>LIMIT: rows.pop_front()
-	local[uid]=rows
-	root[receiver]=local
-	c[FIELD]=root
-	return true
+	if not acquainted or summary(c,sender,uid,day)["state"]!="SUSPICIOUS": return false
+	return record_rumor(c,sender,receiver,uid,event,day)

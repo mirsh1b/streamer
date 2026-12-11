@@ -33,6 +33,7 @@ const Rules = preload("res://scripts/faceit_rules.gd")
 const Dialogue = preload("res://scripts/social_dialogue.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
+const BoostEvidence = preload("res://scripts/identity_boost_evidence.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
 const Roles = preload("res://scripts/role_system.gd")
 const Art = preload("res://scripts/visual_assets.gd")
@@ -2989,7 +2990,67 @@ static func accounts(ui, parent: Control) -> void:
 	if not ui.social_notice.is_empty():
 		card.add_child(ui._label(ui.social_notice, 12, MUTED, false))
 
+# Account control changes are a separate hypothesis from owning a smurf.
+static func boost_inquiry(ui,parent: Control,id: String) -> void:
+	var profile:=World.profile(ui.career,id)
+	var uid:=BoostEvidence.account_uid(ui.career,profile)
+	if uid.is_empty(): return
+	var day:=int(ui.career.get("day",1))
+	var ru: bool=ui.ui_language=="ru"
+	var evidence:=BoostEvidence.report(ui.career,"you",uid,BoostEvidence.history(ui.career),day)
+	var card: VBoxContainer=ui._card(parent,"Подозрение в смене игрока" if ru else "Possible account operator change","Только личные встречи и частные разговоры" if ru else "Personal encounters and private conversations only",0)
+	card.name="BoostSuspicion"
+	var labels := {"UNKNOWN":["Недостаточно наблюдений","Insufficient observations"],"POSSIBLE":["Есть необычные изменения","Unusual changes noticed"],"SUSPICIOUS":["Повторяющиеся несоответствия","Repeated inconsistencies"],"COUNTER_EVIDENCE":["Обычная игра ослабляет подозрения","Normal play weakens suspicion"],"HEARSAY":["Слух, не личное наблюдение","Hearsay, not personal evidence"]}
+	var state: String=evidence["state"]
+	var headline: Array=labels.get(state,labels["UNKNOWN"])
+	var tint:=Color("#f4bd63") if state in ["POSSIBLE","SUSPICIOUS","HEARSAY"] else MUTED
+	card.add_child(ui._label(headline[0 if ru else 1],16,tint,true))
+	var detail: Label=ui._label(("Изменения: %d  ·  Опровержения: %d  ·  Источники слухов: %d" if ru else "Changes: %d  ·  Counter-evidence: %d  ·  Rumor sources: %d")%[evidence["support"],evidence["counter"],evidence["rumors"]],13,WHITE,false)
+	detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	card.add_child(detail)
+	var channels: Array=[]
+	for channel in evidence["channels"]:
+		match channel:
+			"STYLE": channels.append("роль на знакомой карте" if ru else "role on familiar map")
+			"PERFORMANCE": channels.append("результаты матчей" if ru else "match performance")
+			"COMMUNICATION": channels.append("общение" if ru else "communication")
+	if not channels.is_empty():
+		var sources: Label=ui._label(("Наблюдения: " if ru else "Observed: ")+", ".join(channels),12,MUTED,false)
+		sources.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		card.add_child(sources)
+	var disclaimer: Label=ui._label("Тренировки, новая роль и форма могут объяснить изменения. Это не доказательство буста." if ru else "Training, a new role or form can explain changes. This is not proof of boosting.",12,MUTED,false)
+	disclaimer.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	card.add_child(disclaimer)
+	# Choose a real contact; do not reveal which NPC holds private evidence
+	# before the player actually asks them.
+	var picker:=OptionButton.new()
+	picker.name="BoostRumorContact"
+	picker.clip_text=true
+	picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var social:=Rules.social(ui.career)
+	var friends: Array=social.get("friends",[])
+	for friend in friends:
+		if not friend is String or friend==id or friend in social.get("blocked",[]) or friend in social.get("muted",[]): continue
+		var contact:=Rules.contact_profile(ui.career,friend)
+		if contact.is_empty(): continue
+		picker.add_item(str(contact.get("name",friend)))
+		picker.set_item_metadata(picker.item_count-1,friend)
+	if picker.item_count>0:
+		card.add_child(picker)
+		var request := func():
+			if picker.selected>=0: ui.call("_ask_boost_contact",id,str(picker.get_item_metadata(picker.selected)))
+		var ask: Button=ui._button("Спросить знакомого" if ru else "Ask a contact",request,false)
+		ask.name="BoostRumorAsk"
+		ask.disabled=ui.match_busy or ui.activity_busy
+		card.add_child(ask)
+	var notice: Dictionary=ui.get_meta("boost_contact_notice",{})
+	if notice.get("uid")==uid and int(notice.get("day",0))==day:
+		var message: Label=ui._label(str(notice.get("text","")),12,MUTED,false)
+		message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		card.add_child(message)
+
 static func account_inquiry(ui, parent: Control, id: String, direct: bool) -> void:
+	boost_inquiry(ui,parent,id)
 	# Do not present the old hidden-owner shortlist or guessed confidence as
 	# evidence. Preserve its saved rows until stage 5/6 migration is defined.
 	var recognition=load("res://scripts/identity_recognition_ui.gd")

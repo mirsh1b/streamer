@@ -3,6 +3,7 @@ extends RefCounted
 # Read-only adapter for personal encounters. Private stamps authenticate the
 # participant and account keys; the projection contains only scoreboard facts.
 const Recognition = preload("res://scripts/identity_recognition.gd")
+const Rating = preload("res://scripts/match_rating_v2.gd")
 
 static func _dict(value: Variant) -> Dictionary:
 	return value if value is Dictionary else {}
@@ -44,7 +45,7 @@ static func read_match(c: Dictionary, observer: String, event: String, as_of_day
 		var uid: Variant=stamp.get("account_uid")
 		var operator: Variant=stamp.get("operator_id")
 		if not _key(uid) or not _key(operator) or accounts.has(uid) or operators.has(operator): return {}
-		if stamp.get("nick")!=name: return {}
+		if not _key(stamp.get("nick")) or stamp["nick"]!=name: return {}
 		operators[operator]=true
 		if operator==observer:
 			own_uid=uid
@@ -54,6 +55,9 @@ static func read_match(c: Dictionary, observer: String, event: String, as_of_day
 		for key in ["rating","kills","deaths","assists","damage","headshots"]:
 			var value: Variant=raw.get(key)
 			if (value is int or value is float) and is_finite(float(value)) and float(value)>=0.0: visible[key]=float(value)
+		var version:=Rating.recorded_version(raw)
+		if visible.has("rating") and version>0: visible["rating_model_version"]=version
+		else: visible.erase("rating")
 		accounts[uid]=visible
 	if sides!=[5,5] or own_uid.is_empty(): return {}
 	accounts.erase(own_uid)

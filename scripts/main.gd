@@ -57,6 +57,7 @@ const MatchIncidents = preload("res://scripts/match_incidents.gd")
 const FaceitWorld = preload("res://scripts/faceit_world.gd")
 const NPCParties = preload("res://scripts/npc_parties.gd")
 const FaceitAccounts = preload("res://scripts/faceit_accounts.gd")
+const BoostEvidence = preload("res://scripts/identity_boost_evidence.gd")
 const FaceitPortal = preload("res://scripts/faceit_portal.gd")
 const FaceitPalette = preload("res://scripts/ui_neutral_palette.gd")
 const MusicUI = preload("res://scripts/music_settings_ui.gd")
@@ -5894,6 +5895,30 @@ func _account_investigate(id: String, method: String) -> void:
 		return
 	if FaceitAccounts.investigate_method(career, id, method):
 		_save_faceit_social()
+
+
+func _ask_boost_contact(target: String, contact: String) -> void:
+	if match_busy or activity_busy or target==contact or not FaceitRules.is_friend(career,contact) or FaceitRules.is_muted(career,contact) or not FaceitRules.can_message(career,contact): return
+	var uid:=BoostEvidence.account_uid(career,FaceitWorld.profile(career,target))
+	if uid.is_empty(): return
+	var day:=int(career.get("day",1))
+	var ru:=ui_language=="ru"
+	var notice: String=""
+	var status:=FaceitRules.presence(career,contact,party_ids)
+	var shared:=false
+	if not status in ["ONLINE",SharedQueue.STATUS]:
+		notice="Знакомый сейчас недоступен." if ru else "Your contact is unavailable."
+	else:
+		var profile:=FaceitWorld.profile(career,contact)
+		var stamp:=BoostEvidence.Session.capture(career,profile)
+		var observer:=str(stamp.get("operator_id",""))
+		var event: String="private-inquiry:%s:%s:%d"%[contact,uid,day]
+		if not observer.is_empty():
+			shared=BoostEvidence.discuss(career,observer,"you",uid,BoostEvidence.history(profile),event,day,true)
+		notice=("Знакомый замечал необычную игру. Это только его мнение, не доказательство." if ru else "Your contact noticed unusual play. This is an opinion, not proof.") if shared else ("Новых сведений от знакомого нет." if ru else "No new information from this contact.")
+	set_meta("boost_contact_notice",{"uid":uid,"day":day,"text":notice})
+	if shared: _save_faceit_social()
+	else: _show_page(active_page)
 
 
 func _submit_faceit_report(id: String, reason: String) -> void:
