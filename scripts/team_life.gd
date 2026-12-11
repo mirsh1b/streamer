@@ -367,6 +367,31 @@ static func remember(c: Dictionary,t: Dictionary,day: int,kind: String,detail: S
 
 # Store a compact, side-correct report for both teams. Scrims remain separate
 # from ranked Elo and official HLTV statistics.
+static func _scrim_round_log(result: Dictionary,side: int) -> Array:
+	var history: Array=[]
+	for raw in result.get("rounds",[]):
+		if not raw is Dictionary: continue
+		var alive: Array=raw.get("alive_counts",[])
+		var winner:=str(raw.get("winner",""))
+		var own_won: bool=(winner=="YOU") if side==0 else (winner=="OPPONENT")
+		var own_alive:=int(alive[side]) if alive.size()>side else -1
+		var enemy_alive:=int(alive[1-side]) if alive.size()>1-side else -1
+		history.append({
+			"number":int(raw.get("number",history.size()+1)),
+			"won":own_won,
+			"own_score":int(raw.get("our_score",0) if side==0 else raw.get("enemy_score",0)),
+			"enemy_score":int(raw.get("enemy_score",0) if side==0 else raw.get("our_score",0)),
+			"own_kills":int(raw.get("our_kills",0) if side==0 else raw.get("enemy_kills",0)),
+			"enemy_kills":int(raw.get("enemy_kills",0) if side==0 else raw.get("our_kills",0)),
+			"own_alive":own_alive,
+			"enemy_alive":enemy_alive,
+			"side":str(raw.get("side","")),
+			"site":str(raw.get("site","")),
+			"reason":str(raw.get("reason","")),
+			"note":str(raw.get("note",""))
+		})
+	return history
+
 static func scrim_report(result: Dictionary,side: int,opponent: String,own_team: Dictionary={},opponent_team: Dictionary={},round_count: int=0) -> Dictionary:
 	return {
 		"map":str(result.get("map","")),
@@ -376,6 +401,7 @@ static func scrim_report(result: Dictionary,side: int,opponent: String,own_team:
 		"own":int(result.get("our_score",0) if side==0 else result.get("enemy_score",0)),
 		"enemy":int(result.get("enemy_score",0) if side==0 else result.get("our_score",0)),
 		"rounds":round_count,
+		"round_log":_scrim_round_log(result,side),
 		"board":_scrim_board(result,side),
 		"opponent_board":_scrim_board(result,1-side),
 		"own_team":own_team.duplicate(true),
