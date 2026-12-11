@@ -814,7 +814,7 @@ static func _profile_cups_section(ui,parent:Control,id:String,days:int) -> void:
 		line(card,_localized(ui,"Net earnings","Чистый доход"),("+$%d"%net) if net>=0 else ("−$%d"%absi(net)),GREEN if net>0 else RED if net<0 else MUTED)
 	var details := column(card,4)
 	details.hide()
-	var toggle := action(card,_localized(ui,"Details & archive  ▾","Подробности и архив  ▾"),Callable(),false,false,28)
+	var toggle := action(card,_localized(ui,"Details & archive  ▾","Подробности и архив  ▾"),func(): pass,false,false,28)
 	toggle.name="AimProfileCupsToggle"
 	# Keep expansion local to the viewed profile; changing the player resets it.
 	toggle.pressed.connect(func():
