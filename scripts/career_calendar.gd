@@ -394,6 +394,9 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 				World.advance_world(c,excluded,-1,null,clock_driven)
 			if not npc_only: Pro.tick(c)
 			AmateurCircuit.auto_schedule(c)
+			# World.advance_world already prepares the current day team plan.
+			# Keep the second call until its post-scheduling dependencies are audited.
+			if tree!=null: await tree.process_frame
 			if not npc_only: TeamLife.plan(c,int(c["day"]))
 			PersonalNewsData.capture(c)
 			if profile.has("midnight_us"):
@@ -401,6 +404,6 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 		Aim.sync_cups(c)
 		if settled_progress.is_valid():
 			settled_progress.call((int(c["day"])-1)*1440+int(s["minute"]))
-		if tree != null and Time.get_ticks_usec()-frame_started >= 8000 and remaining>0:
+		if tree != null and Time.get_ticks_usec()-frame_started >= 8000:
 			await tree.process_frame
 			frame_started = Time.get_ticks_usec()
