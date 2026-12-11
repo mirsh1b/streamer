@@ -1662,9 +1662,10 @@ static func _connection_snapshot(ui,id: String,kind: String) -> Dictionary:
 	var hidden:=0
 	var seen: Dictionary={}
 	var my_friends: Dictionary={}
+	var own_social: Dictionary=Rules.social(ui.career) if Accounts.signed_in(ui.career) else {}
 	var team_ids: Array=World.current_team_friend_ids(ui.career,id)
 	if Accounts.signed_in(ui.career):
-		for friend in Rules.social(ui.career)["friends"]:
+		for friend in own_social["friends"]:
 			if not Rules.is_blocked(ui.career,str(friend)): my_friends[str(friend)]=true
 		for friend in World.team_friend_ids(ui.career,"you"):
 			if not Rules.is_blocked(ui.career,str(friend)): my_friends[str(friend)]=true
@@ -1685,7 +1686,14 @@ static func _connection_snapshot(ui,id: String,kind: String) -> Dictionary:
 			hidden+=1
 			continue
 		seen[target]=true
-		visible.append({"id":target,"name":str(p.get("name","—")),"elo":int(p.get("elo",0)),"since":int(edges.get(raw,0)),"role":str(p.get("preferred_role","")),"known":my_friends.has(target),"teammate":team_ids.has(target),"following":Accounts.signed_in(ui.career) and Rules.Followers.follows(ui.career,Rules.Followers.key(ui.career,target),Rules.Followers.key(ui.career,"you"))})
+		var entry: Dictionary={"id":target,"name":str(p.get("name","—")),"elo":int(p.get("elo",0)),"since":int(edges.get(raw,0)),"role":str(p.get("preferred_role","")),"known":my_friends.has(target),"teammate":team_ids.has(target),"following":Accounts.signed_in(ui.career) and Rules.Followers.follows(ui.career,Rules.Followers.key(ui.career,target),Rules.Followers.key(ui.career,"you"))}
+		if Accounts.signed_in(ui.career) and my_friends.has(target):
+			var friendship := Dialogue.friendship(ui.career,own_social,target)
+			entry["friend_level"] = int(friendship.get("level",1))
+			entry["friend_days"] = int(friendship.get("days",0))
+			entry["friend_matches"] = int(friendship.get("matches",0))
+			entry["friend_trust"] = int(Dialogue.bond(own_social,target).get("trust",40))
+		visible.append(entry)
 	visible.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
 		if kind=="FOLLOWERS" and int(a["since"])!=int(b["since"]): return int(a["since"])>int(b["since"])
 		return str(a["name"]).nocasecmp_to(str(b["name"]))<0 if str(a["name"]).nocasecmp_to(str(b["name"]))!=0 else str(a["id"])<str(b["id"]))
@@ -1736,6 +1744,11 @@ static func _connection_row(ui,parent: Control,entry: Dictionary,kind: String,cl
 	var details := PackedStringArray()
 	var role := str(entry.get("role",""))
 	if not role.is_empty(): details.append(ui._t(role))
+	if bool(entry.get("known",false)):
+		var level_names := ["","Друг","Приятель","Близкий друг","Давний друг"] if ui.ui_language=="ru" else ["","Friend","Established friend","Close friend","Longtime friend"]
+		var friend_level := clampi(int(entry.get("friend_level",1)),1,4)
+		var friend_detail := "%s · %d дн. · %d матчей" % [level_names[friend_level],int(entry.get("friend_days",0)),int(entry.get("friend_matches",0))] if ui.ui_language=="ru" else "%s · %d days · %d matches" % [level_names[friend_level],int(entry.get("friend_days",0)),int(entry.get("friend_matches",0))]
+		details.append(friend_detail)
 	if kind=="FOLLOWERS" and int(entry["since"])>0:
 		details.append("С "+BanCalendar.date_text(int(entry["since"])))
 	if not details.is_empty():
