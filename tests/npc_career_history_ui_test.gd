@@ -272,7 +272,16 @@ func _run() -> void:
 	# Real source-shaped data for three independent statistics views.
 	var id := str(p["id"])
 	var pro_state := Pro.state(career)
-	pro_state["maps"].append({"id":999999,"day":30,"a":"QA","b":"TEST","tier":"T2","event":"QA","map":"MIRAGE","score_a":13,"score_b":7,"rounds":20,"rows":[[id,str(p["name"]),0,24,10,5,2000,12,16,1.5,"AWP"]]})
+	# Professional dossiers accept only complete, identity-valid ten-player
+	# scoreboards. Keep this synthetic QA map structurally identical to a real
+	# archived map so the test exercises the public statistics projection.
+	var pro_rows: Array = []
+	for index in range(10):
+		var row_id := id if index==0 else "npc_chronicle_qa_%02d" % index
+		var row_name := str(p["name"]) if index==0 else "QA Player %02d" % index
+		var side := 0 if index<5 else 1
+		pro_rows.append([row_id,row_name,side,24 if index==0 else 10,10,5,2000,12,16,1.5,"AWP"])
+	pro_state["maps"].append({"id":999999,"day":30,"a":"QA","b":"TEST","tier":"T2","event":"QA","map":"MIRAGE","score_a":13,"score_b":7,"rounds":20,"rows":pro_rows})
 	var dm_state := DM.state(career)
 	dm_state["comparison_samples"][id] = [[29,0,"AK-47",2,3,50,25,30],[30,1,"AK-47",2,3,40,20,20]]
 	var opponent: Dictionary = career["faceit_players"][1]
