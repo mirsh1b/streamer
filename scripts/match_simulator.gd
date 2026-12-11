@@ -34,9 +34,11 @@ const MAX_REGULAR_OVERTIME_INDEX := 204
 const ROUND_TIMER_TICKS := 12
 # Match-local K/D momentum is separate from the V7 condition-power modifier.
 const ROUND_MOMENTUM_DECAY := 0.86
+# Preserve the old replay curve, but keep modern match form from snowballing.
 const ROUND_MOMENTUM_LEGACY_PER_KD := 0.7
-const ROUND_MOMENTUM_PER_KD := 0.48
-const ROUND_MOMENTUM_LIMIT := 8.0
+const ROUND_MOMENTUM_LEGACY_LIMIT := 8.0
+const ROUND_MOMENTUM_PER_KD := 0.18
+const ROUND_MOMENTUM_LIMIT := 3.0
 const COUNTERS = ["kills", "deaths", "assists", "damage", "headshots", "multi", "kas"]
 var rng := RandomNumberGenerator.new()
 var result: Dictionary = {}
@@ -978,8 +980,10 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 			p["saved"] = alive[side].has(i)
 			var payout: int = 0 if side == t_team and side != winner and reason == "TIME EXPIRED" and bool(p["saved"]) else reward
 			p["money"] = mini(16000, int(p["money"]) + payout)
-			var momentum_per_kd := ROUND_MOMENTUM_LEGACY_PER_KD if round_balance_model==1 else ROUND_MOMENTUM_PER_KD
-			p["form"] = clampf(float(p["form"]) * ROUND_MOMENTUM_DECAY + float(int(d["kills"]) - int(d["deaths"])) * momentum_per_kd, -ROUND_MOMENTUM_LIMIT, ROUND_MOMENTUM_LIMIT)
+			var legacy_momentum := round_balance_model==1
+			var momentum_per_kd := ROUND_MOMENTUM_LEGACY_PER_KD if legacy_momentum else ROUND_MOMENTUM_PER_KD
+			var momentum_limit := ROUND_MOMENTUM_LEGACY_LIMIT if legacy_momentum else ROUND_MOMENTUM_LIMIT
+			p["form"] = clampf(float(p["form"]) * ROUND_MOMENTUM_DECAY + float(int(d["kills"]) - int(d["deaths"])) * momentum_per_kd, -momentum_limit, momentum_limit)
 			buys[i]["reward"] = payout
 			buys[i]["saved"] = p["saved"]
 			buys[i]["cash_end"] = p["money"]
@@ -1136,7 +1140,8 @@ func resolve_incident(event: Dictionary,action: String) -> void:
 	if new_policy and action=="GRIEF" and str(result["scoreboard"][index]["id"])!="you" and bool(players[index].get("grief_protected",false)):
 		action="FOCUS"
 	var effects := Incidents.effect(action)
-	players[index]["form"] = clampf(float(players[index]["form"])+float(effects["form"]),-ROUND_MOMENTUM_LIMIT,ROUND_MOMENTUM_LIMIT)
+	var incident_momentum_limit := ROUND_MOMENTUM_LEGACY_LIMIT if round_balance_model==1 else ROUND_MOMENTUM_LIMIT
+	players[index]["form"] = clampf(float(players[index]["form"])+float(effects["form"]),-incident_momentum_limit,incident_momentum_limit)
 	cohesion[side] = clampf(cohesion[side]+float(effects["cohesion"]),0.05,1.0)
 	var resolved := event.duplicate(true)
 	resolved["action"] = action
