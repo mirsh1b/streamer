@@ -3,6 +3,7 @@ extends RefCounted
 # Career-local LINK identity, public memberships and channel history.
 # FACEIT qualifier membership is separate; switching accounts cannot rename old posts.
 const Rules = preload("res://scripts/faceit_rules.gd")
+const Identity = preload("res://scripts/identity_link.gd")
 const Special = preload("res://scripts/special_npc.gd")
 const Groups = preload("res://scripts/link_group_store.gd")
 const Voice = preload("res://scripts/link_chat_voice.gd")
@@ -25,17 +26,13 @@ static func state(c: Dictionary) -> Dictionary:
 			if history is Array and history.any(func(row): return row is Dictionary and row.get("id","")=="you"):
 				s["registered"]=true
 				if not group in s["memberships"]: s["memberships"].append(group)
+	Identity.initialize_player(s)
 	return s
 
 static func register(c: Dictionary, raw: String) -> bool:
 	var name := raw.strip_edges()
-	if name.length()<2 or name.length()>32: return false
-	for i in range(name.length()):
-		if name.unicode_at(i)<32 or name.unicode_at(i)==127: return false
-	var s := state(c)
-	s["nickname"]=name
-	s["registered"]=true
-	return true
+	if not Identity.valid_name(name): return false
+	return Identity.register_player(state(c),name)
 
 static func member(c: Dictionary, group: String) -> bool:
 	return group in Rules.COMMUNITIES and group in state(c)["memberships"]
@@ -64,7 +61,10 @@ static func post(c: Dictionary, group: String, raw: String) -> bool:
 	var rows := posts(c,group)
 	var at := (int(c.get("day",1))-1)*1440+int(c.get("calendar",{}).get("minute",0))
 	if not rows.is_empty() and rows.back() is Dictionary and rows.back().get("id","")=="you" and rows.back().get("text","")==text and int(rows.back().get("at",-1))==at: return false
-	append(c,group,{"id":"you","name":state(c)["nickname"],"text":text,"at":at,"kind":"PLAYER"})
+	var author := Identity.player_author(state(c))
+	if author.is_empty(): return false
+	author.merge({"text":text,"at":at,"kind":"PLAYER"})
+	append(c,group,author)
 	return true
 
 # Deterministic, bounded public chat after actual completed FACEIT matches.
@@ -82,7 +82,7 @@ static func observe(c: Dictionary, match_id: String, result: Dictionary, people:
 		var person: Dictionary=people[id]
 		if person.has("public_handle") or person.has("reference_stats") or bool(person.get("streamer_pack",false)) or person.has("retired_day"): continue
 		if int(row.get("team",-1)) not in [0,1] or str(row.get("name","")).is_empty(): continue
-		if Pacing.allowed(c,Rules.community_for(id),id,at): eligible.append(row)
+		if not Identity.npc_author(id,person).is_empty() and Pacing.allowed(c,Rules.community_for(id),id,at): eligible.append(row)
 	if eligible.is_empty(): return
 	var author := Voice.select_author(eligible,match_id)
 	var group := Rules.community_for(str(author["id"]))
@@ -91,7 +91,8 @@ static func observe(c: Dictionary, match_id: String, result: Dictionary, people:
 		if old is Dictionary and old.get("match_id","")==match_id: return
 	var id := str(author["id"])
 	var line := Voice.match_message(id,match_id,author,result)
-	line.merge({"id":id,"name":str(author["name"]),"at":at,"kind":"NPC","match_id":match_id})
+	line.merge(Identity.npc_author(id,people[id]),true)
+	line.merge({"at":at,"kind":"NPC","match_id":match_id})
 	append(c,group,line)
 	s["last_npc"][group]=at
 	Pacing.record(c,group,id,match_id,at)

@@ -1,11 +1,14 @@
 extends RefCounted
 
+const Identity = preload("res://scripts/identity_link.gd")
+
 # A public connection belongs to a specific FACEIT account, not its holder.
 static func primary_uid(person: Dictionary) -> String:
 	return str(person.get("faceit_account_uid","faceit_primary_"+str(person.get("id",""))))
 
 # Stable simulated adoption without consuming gameplay randomness.
 static func initialize_npc(person: Dictionary) -> void:
+	Identity.initialize_npc(person)
 	var id := str(person.get("id",""))
 	if id.is_empty() or id=="you" or id.begins_with("npc_alt_") or bool(person.get("is_alias",false)): return
 	if person.has("link_faceit_public_uid"): return

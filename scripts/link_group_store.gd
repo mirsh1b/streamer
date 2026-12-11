@@ -3,6 +3,7 @@ extends RefCounted
 # Career-local group rooms. Access is derived from the primary FACEIT account
 # and the current contract, never from browser state or an editable UI label.
 const Accounts = preload("res://scripts/faceit_accounts.gd")
+const Identity = preload("res://scripts/identity_link.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
 const Special = preload("res://scripts/special_npc.gd")
 const Voice = preload("res://scripts/link_chat_voice.gd")
@@ -237,7 +238,9 @@ static func send(c: Dictionary, key: String, raw: String, quote_seq: int=0,promp
 	var stamp := (int(c.get("day",1))-1)*1440+int(c.get("calendar",{}).get("minute",0))
 	var rows := messages(c,key)
 	if not rows.is_empty() and rows.back().get("id","")=="you" and rows.back().get("text","")==value and int(rows.back().get("at",-1))==stamp: return false
-	var entry := {"id":"you","name":str(c["link_channels"]["nickname"]),"text":value,"at":stamp,"kind":"PLAYER"}
+	var entry := Identity.player_author(c["link_channels"])
+	if entry.is_empty(): return false
+	entry.merge({"text":value,"at":stamp,"kind":"PLAYER"})
 	if quote_seq>0:
 		var quote := message_by_seq(c,key,quote_seq)
 		if quote.is_empty(): return false
@@ -273,6 +276,11 @@ static func tick(c: Dictionary,status_for: Callable) -> bool:
 			job["due"]=stamp+30
 			continue
 		var token := "chat:%s:%d:%d"%[str(key),int(source["seq"]),int(job.get("turn",0))]
+		var author := Identity.npc_author(str(reply["id"]),Accounts.owner(c,str(reply["id"])))
+		if author.is_empty():
+			job["due"]=stamp+30
+			continue
+		reply.merge(author,true)
 		append(c,str(key),reply)
 		Pacing.record(c,str(key),str(reply["id"]),token,stamp)
 		if not Discussion.continue_thread(job,reply,stamp): s["pending_replies"].erase(key)
@@ -292,7 +300,10 @@ static func observe(c: Dictionary, match_id: String, result: Dictionary, people:
 		var plan: Dictionary=group.get("plan",{})
 		var owner := str(group.get("owner",""))
 		if plan.get("created_match","")!=match_id or not people.has(owner) or not Pacing.allowed(c,key,owner,stamp): continue
-		append(c,key,{"id":owner,"name":str(people[owner]["name"]),"at":stamp,"kind":"NPC","match_id":match_id,"ru":"Если завтра у всех получится, соберёмся между 18 и 22. Посмотрим по расписанию.","en":"If everyone is free tomorrow, let's try between 18:00 and 22:00. Depends on our schedules.","event":"PLAN"})
+		var author := Identity.npc_author(owner,people[owner])
+		if author.is_empty(): continue
+		author.merge({"at":stamp,"kind":"NPC","match_id":match_id,"ru":"Если завтра у всех получится, соберёмся между 18 и 22. Посмотрим по расписанию.","en":"If everyone is free tomorrow, let's try between 18:00 and 22:00. Depends on our schedules.","event":"PLAN"})
+		append(c,key,author)
 		Pacing.record(c,key,owner,match_id,stamp)
 		return true
 	if posmod((match_id+"/link-groups").hash(),100)>=8: return false
@@ -304,6 +315,7 @@ static func observe(c: Dictionary, match_id: String, result: Dictionary, people:
 		if not id.begins_with("npc_") or id.begins_with("npc_alt_") or not people.has(id) or Special.is_identity(id): continue
 		var p: Dictionary=people[id]
 		if p.has("public_handle") or p.has("reference_stats") or bool(p.get("streamer_pack",false)) or p.has("retired_day") or int(row.get("team",-1)) not in [0,1] or str(row.get("name","")).is_empty(): continue
+		if Identity.npc_author(id,p).is_empty(): continue
 		var keys: Array=[]
 		for limit in [2000,3000]:
 			if not bool(p.get("faceit_no_account",false)) and int(p.get("elo",0))>=limit: keys.append("elo:%d"%limit)
@@ -331,7 +343,8 @@ static func observe(c: Dictionary, match_id: String, result: Dictionary, people:
 		var row := Voice.select_author(rows,match_id+str(key))
 		var id := str(row["id"])
 		var line := Voice.match_message(id,match_id,row,result)
-		line.merge({"id":id,"name":str(row["name"]),"at":stamp,"kind":"NPC","match_id":match_id})
+		line.merge(Identity.npc_author(id,people[id]),true)
+		line.merge({"at":stamp,"kind":"NPC","match_id":match_id})
 		if Pacing.lane(str(key))=="private" and not history.is_empty():
 			var previous: Dictionary=history.back()
 			if previous.get("id","")!=id and previous.get("kind","")=="NPC" and stamp-int(previous.get("at",stamp))<=1440 and posmod((match_id+str(key)+"/reply").hash(),100)<60:

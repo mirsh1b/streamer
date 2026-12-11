@@ -1,5 +1,6 @@
 extends RefCounted
 const LinkConnections = preload("res://scripts/link_faceit_connections.gd")
+const LinkIdentity = preload("res://scripts/identity_link.gd")
 
 const Rules = preload("res://scripts/faceit_rules.gd")
 const World = preload("res://scripts/faceit_world.gd")
@@ -814,12 +815,7 @@ static func _identity_account(ui,parent: Control,slot: String,account: Dictionar
 
 # Read only the public primary account and the canonical person, never an alias.
 static func public_identity_name(person: Dictionary) -> String:
-	if bool(person.get("is_alias",false)) or str(person.get("id","")).begins_with("npc_alt_"): return ""
-	var fields: Array=["faceit_name","name","public_handle"] if LinkConnections.npc_connected(person) else ["name","public_handle"]
-	for key in fields:
-		var value: Variant=person.get(key,"")
-		if value is String and not value.strip_edges().is_empty(): return value.strip_edges()
-	return ""
+	return LinkIdentity.npc_name(person)
 
 # Public identity hub: never disclose hidden FACEIT aliases or private connections.
 static func public_identity(ui,parent: Control,id: String) -> void:

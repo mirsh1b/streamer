@@ -1,6 +1,6 @@
 # Progress
 
-Current: stage 2 — IN PROGRESS (user-approved deferral of outstanding stage 1 gates).
+Current: stage 3 — IN PROGRESS (user-approved deferral of outstanding stages 1 and 2 gates).
 
 - [x] 1A: audited current storage conventions and added internal read-only identity snapshot + isolated regression test.
 - [ ] 1B: UID lifetime, normalization and migration (in progress).
@@ -23,9 +23,13 @@ Current: stage 2 — IN PROGRESS (user-approved deferral of outstanding stage 1 
         - Same-pass NPC boost/duo contract-instance fence and scalar recovery evidence implemented; 15 local data-only checks passed on build 1005. Full production wiring, real service lifecycle and cross-save chronology still require validation.
         - Runtime checkpoint boundary: block disk/queued snapshots throughout cooperative background settlement and the surrounding world advance; no runtime marker in durable saves. Local 26-check integration test x3 passed against release 988 with candidate guard wrappers; dedicated full-source CI 48760500246 passed on 2b98c75. Historical replay and all-calendar interruption handling remain open.
         - Private historical recovery audit and malformed receipt hardening implemented; 26 local data-only checks passed on release 1009. Audit does not replay or delete evidence; full current-source regression and actual old saves remain open.
-- [ ] Stages 3–12 (see MASTER_PLAN.md).
+- [ ] 3: Independent LINK identity, contacts, messages and presence.
+  - [x] 3A: stable career-local LINK UID and nickname independent of FACEIT, existing human registration, implicit NPC identity preserved, public/group authorship and world initialization wired. Exact helper and both store candidates passed local 26+24 checks x3 on Godot/build 1009; full current checkout and graphical header regression pending.
+  - [ ] 3B: independent LINK contacts, direct-message threads and reply memory, account-independent access and conservative legacy migration. Do not copy ambiguous FACEIT friendships as personal acquaintances.
+  - [ ] 3C: presence/navigation, full save/load, symmetric human/NPC and UI regression.
+- [ ] Stages 4–12 (see MASTER_PLAN.md).
 
-Next session: validate the contract-instance fence in actual settlement and continue 2B.2b historical chronology and review of unproven records; verify full-source audit regression when authorized. Never replay unproven history. Stage 1 historical user saves/final regression and long-run overhead remain open.
+Next session: verify 3A dedicated CI and proceed to 3B independent LINK contacts and private messages. Stage 2B.2b historical replay/contract chronology/all-calendar checkpoint gates and stage 1 historical saves remain deferred technical debt; no automatic replay or FACEIT UID materialization.
 
 2B.2b checkpoint increment (3452dd9): move aggregate map/round credit into the synchronous per-match settlement slice before yielding; preserve same-day counters on receipt skips. Static source review only; current-source regression, interrupted-day scheduling/rest effects and disk recovery remain open. Stage remains IN PROGRESS.
 

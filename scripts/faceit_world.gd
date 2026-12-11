@@ -1,5 +1,6 @@
 extends RefCounted
 const LinkConnections = preload("res://scripts/link_faceit_connections.gd")
+const LinkIdentity = preload("res://scripts/identity_link.gd")
 const MatchIdentity = preload("res://scripts/identity_match_session.gd")
 const BackgroundIdentity = preload("res://scripts/identity_background_settlement.gd")
 const BackgroundContract = preload("res://scripts/identity_background_contract.gd")
@@ -232,6 +233,9 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable(), ge
 		if not bool(career.get("link_npc_connections_v1",false)):
 			for person in players: LinkConnections.initialize_npc(person)
 			career["link_npc_connections_v1"]=true
+		if not bool(career.get("link_npc_identity_v1",false)):
+			for person in players: LinkIdentity.initialize_npc(person)
+			career["link_npc_identity_v1"]=true
 		AntiCheat.initialize(career)
 		_migrate_npc_sleep(career)
 		if not bool(career.get("chronicle_v1",false)):
