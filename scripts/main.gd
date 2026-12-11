@@ -2970,8 +2970,8 @@ func _nickname_button(id: String, caption: String, font_size: int = 13, tint: Co
 	button.add_theme_stylebox_override("disabled",StyleBoxEmpty.new())
 	button.add_theme_color_override("font_color",tint)
 	button.add_theme_color_override("font_disabled_color",tint)
-	button.add_theme_color_override("font_hover_color",ACCENT)
-	button.add_theme_color_override("font_pressed_color",ACCENT)
+	button.add_theme_color_override("font_hover_color",FaceitPortal.ORANGE if faceit_workspace else ACCENT)
+	button.add_theme_color_override("font_pressed_color",FaceitPortal.ORANGE if faceit_workspace else ACCENT)
 	button.disabled = id.is_empty() or FaceitWorld.profile(career,id).is_empty()
 	button.focus_mode = Control.FOCUS_NONE if button.disabled else Control.FOCUS_ALL
 	button.mouse_default_cursor_shape = Control.CURSOR_ARROW if button.disabled else Control.CURSOR_POINTING_HAND
