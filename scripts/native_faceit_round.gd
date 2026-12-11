@@ -18,7 +18,7 @@ var headshot_cache: Array[Dictionary] = []
 # rows per player (3 site classes x 2 weapon classes x 2 kit states).
 const ROW_CACHE_LIMIT := 12
 var row_cache: Array[Dictionary] = []
-static var enabled := available()
+static var enabled := false
 # Payload capability is immutable after native bootstrap. Older payloads
 # still use the original combat entry point and script-side validator.
 var _checked_combat := ClassDB.class_exists(&"NRNativeRoundV1") and ClassDB.class_has_method(&"NRNativeRoundV1",&"combat_checked")
