@@ -22,6 +22,30 @@ const ORANGE := Color("#ff793c")
 const GREEN := Color("#61d66c")
 const RED := Color("#f27479")
 static var _bold_font: SystemFont
+static var _numeric_font: SystemFont
+
+# Fixed-width digits keep 3- and 4-digit Elo on the same baseline.
+static func _number(label: Label,px: int=14) -> void:
+	if _numeric_font==null:
+		_numeric_font=SystemFont.new()
+		_numeric_font.font_names=PackedStringArray(["Consolas","DejaVu Sans Mono","Noto Sans Mono"])
+		_numeric_font.font_weight=600
+	label.add_theme_font_override("font",_numeric_font)
+	label.add_theme_font_size_override("font_size",px)
+	label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	label.autowrap_mode=TextServer.AUTOWRAP_OFF
+	label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+
+static func _row_height(grid: GridContainer) -> float:
+	return float(grid.get_meta("row_height",32.0))
+
+static func _column_width(grid: GridContainer,index: int) -> float:
+	var widths: Array=grid.get_meta("column_widths",[106,208,92,190,42,42,42,62,54,68])
+	return float(widths[index])
+
+static func _column_flags(index: int) -> int:
+	# Leave spare room to the nickname, role and Elo movement, not K/D/A.
+	return Control.SIZE_EXPAND_FILL if index in [1,2,3] else Control.SIZE_FILL
 
 static func loc(ui,ru: String,en: String) -> String:
 	return ru if ui.ui_language=="ru" else en
@@ -129,10 +153,13 @@ static func _cell(ui,grid: GridContainer,message: String,width: int,tint: Color,
 	l.autowrap_mode=TextServer.AUTOWRAP_OFF
 	l.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	l.tooltip_text=message
-	l.custom_minimum_size=Vector2(160 if width==0 else width,26)
+	var column:=posmod(grid.get_child_count()-1,10)
+	l.custom_minimum_size=Vector2(_column_width(grid,column),_row_height(grid))
 	l.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER if width>0 else HORIZONTAL_ALIGNMENT_LEFT
-	l.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	l.size_flags_horizontal=_column_flags(column)
+	l.size_flags_vertical=Control.SIZE_FILL
+	if column>=4: _number(l,14)
 	var style := StyleBoxFlat.new()
 	style.bg_color=fill
 	style.content_margin_left=8 if width==0 else 2
@@ -162,8 +189,9 @@ static func _name_link(ui,window: Window,grid: GridContainer,p: Dictionary,selec
 		b.set_meta("grief_target",str(p["grief_target"]))
 	b.set_meta("profile_id",str(p["id"]))
 	b.set_meta("selected",selected)
-	b.custom_minimum_size=Vector2(220,28)
+	b.custom_minimum_size=Vector2(_column_width(grid,1),_row_height(grid))
 	b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	b.size_flags_vertical=Control.SIZE_FILL
 	b.alignment=HORIZONTAL_ALIGNMENT_LEFT
 	b.clip_text=true
 	b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
@@ -182,8 +210,9 @@ static func _elo_cell(ui,window: Window,grid: GridContainer,p: Dictionary,fill: 
 	var elo := int(data["elo"])
 	var cell := Button.new()
 	cell.name="ProfileMatchElo_%d"%grid.get_child_count()
-	cell.custom_minimum_size=Vector2(100,27)
-	cell.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	cell.custom_minimum_size=Vector2(_column_width(grid,0),_row_height(grid))
+	cell.size_flags_horizontal=Control.SIZE_FILL
+	cell.size_flags_vertical=Control.SIZE_FILL
 	var style := StyleBoxFlat.new()
 	style.bg_color=fill
 	cell.add_theme_stylebox_override("normal",style)
@@ -200,15 +229,18 @@ static func _elo_cell(ui,window: Window,grid: GridContainer,p: Dictionary,fill: 
 	if elo>0:
 		var badge:=Badge.make(elo,ui.ui_language=="ru",25.0)
 		badge.custom_minimum_size=Vector2(25,25)
+		badge.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 		row.add_child(badge)
 	else:
 		var empty := Control.new()
 		empty.custom_minimum_size=Vector2(25,25)
 		row.add_child(empty)
 	var current := bool(data["current"])
-	var value := _label(ui,row,str(elo)+("*" if current else "") if elo>0 else "—",15,ink,true)
-	value.custom_minimum_size.x=58
-	value.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
+	var value := _label(ui,row,str(elo)+("*" if current else "") if elo>0 else "—",14,ink,true)
+	_number(value)
+	value.custom_minimum_size.x=62
+	value.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	value.size_flags_vertical=Control.SIZE_FILL
 	cell.tooltip_text=loc(ui,"Текущий Elo: рейтинг на дату матча не сохранён","Current Elo, historical value unavailable") if current else loc(ui,"ELO перед матчем или сохранённый рейтинг","Pre-match or recorded Elo") if elo>0 else loc(ui,"ELO не сохранён","Elo unavailable")
 	cell.tooltip_text+="\n"+loc(ui,"Открыть профиль","Open profile")
 	_pass(row)
@@ -217,22 +249,29 @@ static func _table(ui,window: Window,parent: Control,board: Array,side: int,id: 
 	var team := board.filter(func(p): return int(p.get("team",-1))==side)
 	var team_ink:=ResultBadge.tint(ResultBadge.outcome(score,other)) if other>=0 else tint
 	var box := _panel(parent,Color("#101c2c"),team_ink.darkened(0.60))
-	box.add_theme_constant_override("separation",2)
+	box.add_theme_constant_override("separation",4)
 	var skin: StyleBoxFlat=box.get_parent().get_theme_stylebox("panel").duplicate()
 	skin.border_width_left=3
+	skin.content_margin_top=5
+	skin.content_margin_bottom=5
 	skin.border_color=team_ink.darkened(0.35)
 	box.get_parent().add_theme_stylebox_override("panel",skin)
 	var head := HBoxContainer.new()
 	box.add_child(head)
-	var title := _hero_label(ui,head,caption,15,team_ink)
+	var title := _hero_label(ui,head,caption,18,team_ink)
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	ResultBadge.make(head,score,other,ui.ui_language=="ru")
 	_hero_label(ui,head,str(score),20,ResultBadge.tint(ResultBadge.outcome(score,other)) if other>=0 else tint)
 	var grid := GridContainer.new()
 	grid.name="ProfileMatchTeam%d"%side
 	grid.columns=10
-	grid.add_theme_constant_override("h_separation",0)
-	grid.add_theme_constant_override("v_separation",1)
+	grid.add_theme_constant_override("h_separation",1)
+	grid.add_theme_constant_override("v_separation",2)
+	var viewport: Vector2=ui.get_viewport_rect().size
+	var compact:=viewport.x<1100.0
+	grid.set_meta("column_widths",[98,158,84,184,34,34,34,52,48,57] if compact else [106,218,100,212,44,44,44,66,60,74])
+	grid.set_meta("row_height",clampf(floorf((minf(1000.0,viewport.y-54.0)-270.0)/10.0),28.0,64.0))
+	grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	box.add_child(grid)
 	var state := {"key":"kills","descending":true}
 	_fill_table(ui,window,grid,team,id,rounds,state,mvp)
@@ -240,7 +279,6 @@ static func _table(ui,window: Window,parent: Control,board: Array,side: int,id: 
 static func _fill_table(ui,window: Window,grid: GridContainer,team: Array,id: String,rounds: int,state: Dictionary,mvp: String) -> void:
 	if not is_instance_valid(grid) or not is_instance_valid(window): return
 	Analysis.clear(grid)
-	var widths := [100,0,72,150,42,42,42,64,58,66]
 	var headings := ["LVL / ELO",loc(ui,"Игрок","Player"),loc(ui,"Роль","Role"),loc(ui,"ELO ДО → ПОСЛЕ","ELO BEFORE → AFTER"),"K","D","A","ADR","HS%","Rating"]
 	var keys := ["elo","name","role","delta","kills","deaths","assists","adr","hs","rating"]
 	for i in range(headings.size()):
@@ -248,12 +286,12 @@ static func _fill_table(ui,window: Window,grid: GridContainer,team: Array,id: St
 		var button := Button.new()
 		button.name="ProfileMatchSort_"+key
 		button.text=headings[i]+(" ↓" if state["descending"] else " ↑") if state["key"]==key else headings[i]
-		button.custom_minimum_size=Vector2(220 if widths[i]==0 else widths[i],24)
-		button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		button.custom_minimum_size=Vector2(_column_width(grid,i),29)
+		button.size_flags_horizontal=_column_flags(i)
 		button.clip_text=true
 		button.add_theme_font_size_override("font_size",12)
 		button.add_theme_color_override("font_color",ORANGE if state["key"]==key else MUTED)
-		var head_skin := UI.surface(Color("#30323a") if state["key"]==key else Color("#252a32"),ORANGE.darkened(0.35) if state["key"]==key else Color("#343d49"),3)
+		var head_skin := UI.surface(Color("#38281f") if state["key"]==key else Color("#1b2c3e"),ORANGE if state["key"]==key else Color("#3b5269"),4)
 		head_skin.border_width_bottom=2
 		button.add_theme_stylebox_override("normal",head_skin)
 		button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
@@ -285,8 +323,9 @@ static func _fill_table(ui,window: Window,grid: GridContainer,team: Array,id: St
 		var after: Variant=p.get("elo_after")
 		var transition := "%s → %s"%[str(int(before)) if Analysis.number(before) else "—",str(int(after)) if Analysis.number(after) else "—"]
 		var tile := PanelContainer.new()
-		tile.custom_minimum_size=Vector2(150,28)
+		tile.custom_minimum_size=Vector2(_column_width(grid,3),_row_height(grid))
 		tile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		tile.size_flags_vertical=Control.SIZE_FILL
 		var tile_skin:=UI.surface(fill,fill,3)
 		tile_skin.content_margin_top=0
 		tile_skin.content_margin_bottom=0
@@ -294,22 +333,36 @@ static func _fill_table(ui,window: Window,grid: GridContainer,team: Array,id: St
 		grid.add_child(tile)
 		var movement := HBoxContainer.new()
 		movement.alignment=BoxContainer.ALIGNMENT_CENTER
-		movement.add_theme_constant_override("separation",5)
+		movement.add_theme_constant_override("separation",4)
+		movement.size_flags_vertical=Control.SIZE_FILL
 		tile.add_child(movement)
-		_label(ui,movement,str(int(before)) if Analysis.number(before) else "—",12,MUTED)
-		_label(ui,movement,"→",12,MUTED)
-		_label(ui,movement,str(int(after)) if Analysis.number(after) else "—",14,WHITE,true)
+		var old_elo:=_label(ui,movement,str(int(before)) if Analysis.number(before) else "—",14,MUTED)
+		_number(old_elo)
+		old_elo.custom_minimum_size.x=54
+		old_elo.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+		old_elo.size_flags_vertical=Control.SIZE_FILL
+		var arrow:=_label(ui,movement,"→",14,MUTED)
+		arrow.custom_minimum_size.x=16
+		arrow.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		arrow.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		var new_elo:=_label(ui,movement,str(int(after)) if Analysis.number(after) else "—",14,WHITE,true)
+		_number(new_elo)
+		new_elo.custom_minimum_size.x=54
+		new_elo.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+		new_elo.size_flags_vertical=Control.SIZE_FILL
 		var delta_ink := Analysis.delta_color(d)
 		var chip := PanelContainer.new()
-		chip.custom_minimum_size.x=38
-		var chip_skin:=UI.surface(Color("#172333").lerp(delta_ink,0.15),delta_ink.darkened(0.55),4)
+		chip.custom_minimum_size=Vector2(45,24)
+		chip.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+		var chip_skin:=UI.surface(Color("#172333").lerp(delta_ink,0.18),delta_ink.darkened(0.35),5)
 		chip_skin.content_margin_top=1
 		chip_skin.content_margin_bottom=1
 		chip_skin.content_margin_left=3
 		chip_skin.content_margin_right=3
 		chip.add_theme_stylebox_override("panel",chip_skin)
 		movement.add_child(chip)
-		var change := _label(ui,chip,Analysis.signed(d),12,delta_ink,true)
+		var change := _label(ui,chip,Analysis.signed(d),14,delta_ink,true)
+		_number(change)
 		change.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		tile.tooltip_text=transition+"  ("+Analysis.signed(d)+")"
 		for key in ["kills","deaths","assists"]: _cell(ui,grid,_metric(p,key),42,ink,fill,selected)
@@ -542,6 +595,8 @@ static func open(ui,profile: Dictionary,entry: Dictionary,frozen: Dictionary={})
 		star.name="ProfileMatchMVP"
 		star.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 		star.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		star.custom_minimum_size.x=92
+		star.tooltip_text=star.text
 	show_view.call("TABLE")
 	var close: Button=ui._button(loc(ui,"Закрыть","Close"),close_window,true)
 	close.name="ProfileMatchClose"
@@ -554,4 +609,4 @@ static func open(ui,profile: Dictionary,entry: Dictionary,frozen: Dictionary={})
 	close.add_theme_color_override("font_hover_color",Color.WHITE)
 	navigation_row.add_child(close)
 	var viewport: Vector2=ui.get_viewport_rect().size
-	window.popup_centered(Vector2i(maxi(1,mini(1360,int(viewport.x)-32)),maxi(1,mini(900,int(viewport.y)-54))))
+	window.popup_centered(Vector2i(maxi(1,mini(1640,int(viewport.x)-32)),maxi(1,mini(1000,int(viewport.y)-54))))
