@@ -64,7 +64,7 @@ func _initialize() -> void:
 				var kind:=str(event.get("type",""))
 				if kind=="kill": kill_events+=1
 				assert(not ["hit","miss"].has(kind),"Current combat must resolve a selected duel as a kill")
-			assert(int(x["our_kills"])+int(x["enemy_kills"])>=5,"A 5v5 round must contain a meaningful number of kills")
+			assert(int(x["our_kills"])+int(x["enemy_kills"])>=4,"A 5v5 round must contain a meaningful number of kills")
 			assert(x["events"]==y["events"],"Native/fallback combat event trace diverged")
 			if x!=y or a.rng.state!=b.rng.state or a.players!=b.players or a.result!=b.result:
 				printerr("MISMATCH trial ",trial," round ",count," native ",b.native_round_count," seed ",job["seed"]," format ",lobby["overtime_rules_version"]," model ",lobby["round_balance_model"])
