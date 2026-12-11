@@ -1,12 +1,40 @@
 extends RefCounted
 # Small transaction primitives shared by the posted-order and duo paths.
+static func _whole(value: Variant) -> bool:
+	return value is int or (value is float and is_finite(value) and value==floor(value) and absf(value)<9007199254740992.0)
+
+# Missing old reverse indexes are acceptable only if the funded posting is
+# unique. Contradictory indexes or duplicate escrow claims stay untouched.
+static func posted_valid(s: Dictionary,id: String) -> bool:
+	var rows: Variant=s.get("posted",{})
+	var clients: Variant=s.get("posted_clients",{})
+	var uids: Variant=s.get("posted_uids",{})
+	if not rows is Dictionary or not clients is Dictionary or not uids is Dictionary: return false
+	var row: Variant=rows.get(id,{})
+	if not row is Dictionary or row.is_empty() or row.get("id")!=id: return false
+	var client: Variant=row.get("client")
+	var uid: Variant=row.get("uid")
+	var escrow: Variant=row.get("escrow")
+	if not client is String or client.is_empty() or not uid is String or uid.is_empty(): return false
+	if not _whole(escrow) or escrow<=0: return false
+	if clients.has(client) and clients[client]!=id: return false
+	if uids.has(uid) and uids[uid]!=id: return false
+	for key in rows:
+		if key==id: continue
+		var other: Variant=rows[key]
+		if not other is Dictionary or other.get("id")==id or other.get("client")==client or other.get("uid")==uid: return false
+	return true
+
 static func reserve(s: Dictionary,wallet: Dictionary,row: Dictionary) -> bool:
 	var id:=str(row.get("id",""))
 	var client:=str(row.get("client",""))
 	var uid:=str(row.get("uid",""))
+	if not _whole(row.get("escrow")): return false
 	var cost:=int(row.get("escrow",0))
 	if id.is_empty() or client.is_empty() or uid.is_empty() or cost<=0 or int(wallet.get("balance",0))<cost: return false
 	if s["posted"].has(id) or s["posted_clients"].has(client) or s["posted_uids"].has(uid): return false
+	for other in s["posted"].values():
+		if not other is Dictionary or other.get("id")==id or other.get("client")==client or other.get("uid")==uid: return false
 	wallet["balance"]=int(wallet["balance"])-cost
 	wallet["darknet_service_spent"]=int(wallet.get("darknet_service_spent",0))+cost
 	s["posted"][id]=row.duplicate(true)
@@ -16,6 +44,7 @@ static func reserve(s: Dictionary,wallet: Dictionary,row: Dictionary) -> bool:
 
 # Reprice a still-posted order, without touching an accepted contract.
 static func resize(s: Dictionary,wallet: Dictionary,id: String,start: int,base: int,cost: int,available: int) -> bool:
+	if not posted_valid(s,id): return false
 	var row: Dictionary=s["posted"].get(id,{})
 	if wallet.is_empty() or row.is_empty() or cost<=0 or base<=0 or not bool(row.get("reserved",false)): return false
 	var delta:=cost-int(row["escrow"])
@@ -30,6 +59,7 @@ static func resize(s: Dictionary,wallet: Dictionary,id: String,start: int,base: 
 	return true
 
 static func consume(s: Dictionary,id: String) -> Dictionary:
+	if not posted_valid(s,id): return {}
 	var row: Dictionary=s["posted"].get(id,{})
 	if row.is_empty(): return {}
 	s["posted"].erase(id)
@@ -133,6 +163,8 @@ static func settlement_key(contract: Dictionary,executor: String) -> String:
 	var id:=str(contract.get("id",""))
 	var uid:=str(contract.get("uid",""))
 	var client:=str(contract.get("client",""))
+	if not _whole(contract.get("accepted")) or not _whole(contract.get("settlement_serial",0)): return ""
+	if int(contract.get("settlement_serial",0))<0: return ""
 	var accepted:=int(contract.get("accepted",0))
 	if id.is_empty() or uid.is_empty() or client.is_empty() or executor.is_empty() or accepted<1: return ""
 	return JSON.stringify([id,uid,client,executor,accepted,int(contract.get("settlement_serial",0))]).sha256_text()
