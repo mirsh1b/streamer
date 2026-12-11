@@ -328,6 +328,12 @@ static func avatars(ui) -> void:
 		grid.add_child(button)
 
 static func profile_banner(ui, profile: Dictionary, rank: int, club_tag: String = "", club_name: String = "") -> void:
+	var link_ui = load("res://scripts/link_sections.gd")
+	var linked: bool=link_ui.faceit_connection(ui.career,profile)
+	var person_visible: bool=str(profile["id"])=="you" or linked
+	if not person_visible:
+		club_tag=""
+		club_name=""
 	var card := panel(ui,ui.page_container)
 	card.name = "FaceitProfileBanner"
 	ProfileHUD.shell(ui,card,Color("#a34c25"),Color("#14171c"),12)
@@ -360,8 +366,8 @@ static func profile_banner(ui, profile: Dictionary, rank: int, club_tag: String 
 	var rank_line := line(ui,identity_meta,"LVL %d · EU %s" % [LevelBadge.level(int(profile["elo"])),"#%d" % rank if rank>0 else "—"],14,ORANGE,true)
 	rank_line.autowrap_mode=TextServer.AUTOWRAP_OFF
 	rank_line.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
-	AgeUI.chip(identity_meta,profile,int(ui.career.get("day",1)),ui.ui_language,Color("#ffb37b"),13)
-	if Special.is_identity(str(profile["id"])):
+	if person_visible: AgeUI.chip(identity_meta,profile,int(ui.career.get("day",1)),ui.ui_language,Color("#ffb37b"),13)
+	if person_visible and Special.is_identity(str(profile["id"])):
 		var signature := line(ui,identity_meta,"♛ "+Special.profile_status(profile,int(ui.career.get("day",1)),ui.ui_language),12,Color("#e6bc7c"),true)
 		signature.name="EvilArthasStatus"
 		signature.tooltip_text=words(ui,"Fictional character signature, not a real-world statement.","Шуточный статус игрового персонажа, не цитата реального человека.")
@@ -402,12 +408,10 @@ static func profile_banner(ui, profile: Dictionary, rank: int, club_tag: String 
 	for control in buttons.get_children():
 		if control is Button: ProfileHUD.button(ui,control,control.name!="FaceitProfileTeamLink" and str(profile["id"])!="you")
 	# Resolve the current account at click time. No owner lookup for aliases.
-	var link_ui = load("res://scripts/link_sections.gd")
-	var linked: bool=link_ui.faceit_connection(ui.career,profile)
 	var link_id := str(profile["id"])
 	var link := Button.new()
 	link.name="FaceitProfileLink"
-	link.text=words(ui,"LINK profile ↗","Профиль LINK ↗") if linked else words(ui,"LINK not linked","LINK не привязан")
+	link.text=words(ui,"LINK profile ↗","Профиль LINK ↗") if linked else words(ui,"LINK not disclosed","Связь с LINK не раскрыта")
 	link.icon=Art.nav_icon("LINK",false)
 	link.add_theme_constant_override("icon_max_width",17)
 	link.expand_icon=true
