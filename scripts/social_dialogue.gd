@@ -83,8 +83,11 @@ static func sync_team_status(c: Dictionary,s: Dictionary,id: String,is_current: 
 	var links: Dictionary = raw_links if raw_links is Dictionary else {}
 	var raw_link: Variant = links.get(id,{})
 	var link: Dictionary = raw_link if raw_link is Dictionary else {}
-	if link.is_empty():
-		link = new_friend_link(c,s,id,"TEAMMATE")
+	var raw_team_friends: Variant = s.get("team_friends",[])
+	var existing_team_snapshot := raw_team_friends is Array and id in raw_team_friends
+	var created_link := link.is_empty()
+	if created_link:
+		link = new_friend_link(c,s,id,"LEGACY_TEAMMATE" if existing_team_snapshot else "TEAMMATE")
 	var raw_spells: Variant = link.get("team_spells",[])
 	var spells: Array = raw_spells.duplicate(true) if raw_spells is Array else []
 	var day := int(c.get("day",1))
@@ -102,6 +105,8 @@ static func sync_team_status(c: Dictionary,s: Dictionary,id: String,is_current: 
 				s["friend_links"] = links
 				record_friendship_event(s,id,"TEAM_LEFT",day,{"club":str(active_spell.get("club",""))})
 			var event_key := "TEAM_JOINED" if spells.is_empty() else "TEAM_REJOINED"
+			if spells.is_empty() and (existing_team_snapshot or (not created_link and str(link.get("source",""))=="TEAMMATE")):
+				event_key = "TEAM_HISTORY_IMPORTED"
 			spells.append({"club":club,"joined_day":day,"left_day":-1})
 			while spells.size() > 20:
 				spells.pop_front()
