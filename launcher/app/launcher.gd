@@ -408,14 +408,26 @@ func animate_page(page: Control) -> void:
 
 func set_button_icon(b: Button, glyph: Texture2D, width_px: int=20) -> void:
 	b.icon=glyph
+	b.icon_alignment=HORIZONTAL_ALIGNMENT_LEFT
+	b.alignment=HORIZONTAL_ALIGNMENT_LEFT
+	b.add_theme_font_size_override("font_size",16)
 	b.add_theme_constant_override("icon_max_width",width_px)
-	b.add_theme_constant_override("h_separation",9)
+	b.add_theme_constant_override("h_separation",8)
+	for state in ["normal","hover","pressed","disabled"]:
+		var skin := b.get_theme_stylebox(state).duplicate() as StyleBoxFlat
+		skin.content_margin_left=10
+		skin.content_margin_right=10
+		b.add_theme_stylebox_override(state,skin)
 
 func nav_skin(b: Button, active: bool) -> void:
 	var normal := style(Color("2c201a") if active else Color("111318"),Color("a95127") if active else Color("252830"),8)
 	if active: normal.border_width_bottom=3
+	var hover := style(Color("33251d") if active else Color("20232a"),Color("c36a37"),8)
+	for skin in [normal,hover]:
+		skin.content_margin_left=12
+		skin.content_margin_right=10
 	b.add_theme_stylebox_override("normal",normal)
-	b.add_theme_stylebox_override("hover",style(Color("33251d") if active else Color("20232a"),Color("c36a37"),8))
+	b.add_theme_stylebox_override("hover",hover)
 	b.add_theme_color_override("font_color",Color("ffd1b0") if active else Color("b4b8c2"))
 
 func build() -> void:
@@ -490,7 +502,7 @@ func build() -> void:
 	var version_card := panel(Rect2(40,553,1065,140),"12151a","30343d")
 	version_card.name="LauncherVersionCard"
 	panel(Rect2(52,558,466,89),"0e1014","252933")
-	panel(Rect2(525,558,569,89),"0e1014","252933")
+	panel(Rect2(525,558,569,94),"0e1014","252933")
 	label("Установлена",Rect2(64,560,143,40),16,MUTED)
 	installed_label = label("Не установлена",Rect2(217,560,292,40),14,WHITE,true)
 	installed_label.name = "InstalledGameBuild"
@@ -509,15 +521,23 @@ func build() -> void:
 	status = label("Готов к проверке",Rect2(539,562,458,32),17,WHITE,true)
 	status.mouse_filter=Control.MOUSE_FILTER_PASS
 	progress = ProgressBar.new()
-	progress.position = Vector2(539,603)
-	progress.size = Vector2(540,14)
+	progress.position = Vector2(539,601)
 	progress.show_percentage = false
-	progress.add_theme_stylebox_override("background",style(Color("20242c"),Color("30353f"),8))
-	progress.add_theme_stylebox_override("fill",style(ORANGE,Color("ff9250"),8))
+	var track := style(Color("20242c"),Color("30353f"),8)
+	var fill := style(ORANGE,Color("ff9250"),8)
+	for skin in [track,fill]:
+		skin.content_margin_top=0
+		skin.content_margin_bottom=0
+		skin.content_margin_left=0
+		skin.content_margin_right=0
+	progress.add_theme_stylebox_override("background",track)
+	progress.add_theme_stylebox_override("fill",fill)
 	add_child(progress)
+	# Set size after installing the theme to avoid the default minimum height.
+	progress.size = Vector2(540,16)
 	percent = label("0%",Rect2(1002,562,77,32),22,WHITE,true)
 	percent.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	details = label("Сборки из GitHub Releases",Rect2(539,621,540,24),14,MUTED)
+	details = label("Сборки из GitHub Releases",Rect2(539,629,540,21),14,MUTED)
 	details.mouse_filter = Control.MOUSE_FILTER_PASS
 	transfer_hint=label("",Rect2(539,654,267,30),14,Color("f3ab7d"),true)
 	transfer_hint.name="TransferEta"
@@ -564,7 +584,7 @@ func build() -> void:
 	var card_icons := [preload("res://nav_service.svg"),preload("res://save_backup.svg")]
 	var card_headers := ["КАРЬЕРА","СТАБИЛЬНОСТЬ"]
 	var card_titles := ["Планируй путь к вершине","Проверка целостности"]
-	var card_notes := ["Тренировки, FACEIT, турниры и контракты.","Контроль SHA-256 перед установкой и запуском."]
+	var card_notes := ["Тренировки, FACEIT, турниры и контракты.","Контроль SHA-256 файлов\nперед установкой и запуском."]
 	for i in range(2):
 		var story := panel(Rect2(1140,381+i*125,467,113),"16191f","30343d")
 		var tile := panel(Rect2(12,15,74,83),"231c18","543727",story)
@@ -578,9 +598,11 @@ func build() -> void:
 		tile.add_child(art)
 		label(card_headers[i],Rect2(102,8,345,23),13,Color("f3ab7d"),true,story)
 		label(card_titles[i],Rect2(102,32,345,32),19,WHITE,true,story)
-		var note := label(card_notes[i],Rect2(102,65,345,40),15,MUTED,false,story)
+		var note := label(card_notes[i],Rect2(102,64,345,44),14,MUTED,false,story)
 		note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-		note.size=Vector2(345,40)
+		note.vertical_alignment=VERTICAL_ALIGNMENT_TOP
+		note.add_theme_constant_override("line_spacing",1)
+		note.size=Vector2(345,44)
 	var trust := panel(Rect2(1140,635,467,216),"12171a","304039")
 	label("БЕЗОПАСНОЕ ОБНОВЛЕНИЕ",Rect2(17,12,430,33),17,WHITE,true,trust)
 	var trust_rows := ["Только проверенные сборки","Контроль файлов перед установкой","Предыдущая версия сохраняется","Карьеры остаются на диске"]
@@ -901,6 +923,9 @@ func refresh() -> void:
 	discard_patch.visible = not pending_patch.is_empty()
 	discard_patch.disabled = locked
 	discard_patch.tooltip_text = "Выбрать другую сборку; уже записанные части останутся на диске"
+	var update_primary := not installed_ok or update_available() or not pending_patch.is_empty()
+	update_button.add_theme_stylebox_override("normal",style(ORANGE if update_primary else Color("191b20"),Color("ff863e") if update_primary else Color("343740")))
+	update_button.add_theme_stylebox_override("hover",style(Color("ff7529") if update_primary else Color("27262a"),Color("ff9b59")))
 	update_button.tooltip_text = "Установка обновления по желанию, без автоматического запуска игры"
 	connection.text = "● Доступен" if online else "● Не проверен / офлайн"
 	connection.add_theme_color_override("font_color",GREEN if online else MUTED)
@@ -1015,20 +1040,60 @@ func log_download(message: String) -> void:
 	f.store_line(Time.get_datetime_string_from_system() + " | " + message)
 	f.close()
 
+func dialog_theme() -> Theme:
+	var skin := Theme.new()
+	skin.default_font_size=17
+	var surface := style(Color("15191f"),Color("414650"),12)
+	surface.content_margin_left=16
+	surface.content_margin_right=16
+	surface.content_margin_top=14
+	surface.content_margin_bottom=14
+	skin.set_stylebox("panel","AcceptDialog",surface)
+	skin.set_color("font_color","Label",WHITE)
+	skin.set_color("font_color","Button",WHITE)
+	skin.set_constant("buttons_separation","AcceptDialog",10)
+	for state in ["normal","hover","pressed","disabled"]:
+		var button_skin := style(Color("20242b") if state=="normal" else Color("32271f"),Color("424751") if state=="normal" else Color("a95c32"),8)
+		button_skin.content_margin_left=14
+		button_skin.content_margin_right=14
+		button_skin.content_margin_top=8
+		button_skin.content_margin_bottom=8
+		skin.set_stylebox(state,"Button",button_skin)
+	var focus := style(Color.TRANSPARENT,Color("ffd0a5"),8)
+	focus.set_border_width_all(2)
+	skin.set_stylebox("focus","Button",focus)
+	return skin
+
 func show_download_log() -> void:
 	var all := FileAccess.get_file_as_string(DOWNLOAD_LOG) if FileAccess.file_exists(DOWNLOAD_LOG) else "Загрузок пока не было"
 	if FileAccess.file_exists(GAME_LOG):
 		all+="\n--- Лог запуска игры ---\n"+FileAccess.get_file_as_string(GAME_LOG).right(65536)
 	var existing := get_node_or_null("LaunchDiagnostics") as AcceptDialog
 	if is_instance_valid(existing):
+		var current := existing.get_node_or_null("DiagnosticLogText") as TextEdit
+		if is_instance_valid(current):
+			current.text=all
+			current.set_caret_line(maxi(0,current.get_line_count()-1))
 		existing.popup_centered()
 		return
 	var dialog := AcceptDialog.new()
 	dialog.name = "LaunchDiagnostics"
-	dialog.title = "Диагностика загрузки и запуска"
+	dialog.title = "NEXT ROUND · Диагностика загрузки и запуска"
+	dialog.theme=dialog_theme()
+	dialog.ok_button_text="Закрыть"
 	var viewer := TextEdit.new()
+	viewer.name="DiagnosticLogText"
 	viewer.editable = false
-	viewer.custom_minimum_size = Vector2(820,380)
+	viewer.custom_minimum_size = Vector2(780,350)
+	viewer.add_theme_font_size_override("font_size",14)
+	viewer.add_theme_color_override("font_color",Color("d9dce3"))
+	viewer.add_theme_color_override("font_readonly_color",Color("d9dce3"))
+	var log_skin := style(Color("0b0d11"),Color("343943"),8)
+	log_skin.content_margin_left=12
+	log_skin.content_margin_right=12
+	log_skin.content_margin_top=10
+	log_skin.content_margin_bottom=10
+	viewer.add_theme_stylebox_override("read_only",log_skin)
 	viewer.text = all
 	dialog.add_child(viewer)
 	dialog.add_button("Копировать все",true,"copy")
@@ -1036,7 +1101,7 @@ func show_download_log() -> void:
 	if direct_launch_offered and OS.get_name()=="Windows" and U.standalone(local) and U.launch_present(local) and not _game_running():
 		dialog.add_button("Запустить EXE напрямую",true,"direct")
 	dialog.custom_action.connect(func(action: StringName):
-		if action==&"copy": DisplayServer.clipboard_set(all)
+		if action==&"copy": DisplayServer.clipboard_set(viewer.text)
 		elif action==&"folder": OS.shell_open(ProjectSettings.globalize_path("user://"))
 		elif action==&"direct":
 			dialog.hide()
@@ -1428,7 +1493,10 @@ func _refresh_launch_recovery() -> void:
 func launch_recovery() -> void:
 	if direct_game_open:
 		var dialog := ConfirmationDialog.new()
+		dialog.theme=dialog_theme()
 		dialog.title="Игра уже закрыта?"
+		dialog.ok_button_text="Игра закрыта"
+		dialog.cancel_button_text="Отмена"
 		dialog.dialog_text="Подтверди, что закрыл игру. Это снова разрешит обновление и запуск."
 		dialog.confirmed.connect(func():
 			direct_game_open=false
@@ -1444,6 +1512,8 @@ func launch_recovery() -> void:
 		var target := game_pid
 		var dialog := ConfirmationDialog.new()
 		dialog.name = "ConfirmCancelLaunch"
+		dialog.theme=dialog_theme()
+		dialog.cancel_button_text="Отмена"
 		dialog.title = "Остановить зависший запуск?"
 		dialog.dialog_text = "Останови процесс только если окно игры не появилось. Если игра уже открылась, нажми «Отмена». Сохранения и файлы установки не удаляются."
 		dialog.ok_button_text = "Остановить запуск"
