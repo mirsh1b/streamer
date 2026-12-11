@@ -77,6 +77,11 @@ static func prune(c: Dictionary) -> void:
 		for id in s["identity_by_match"].keys():
 			if not s["maps"].has(id) and not _prehistory_card_exists(maps,id):
 				s["identity_by_match"].erase(id)
+	# Resolved team dialogue is observer-private, and only useful while the
+	# corresponding settled encounter remains available.
+	if s.get("dialogue_by_match") is Dictionary:
+		for id in s["dialogue_by_match"].keys():
+			if not s["maps"].has(id): s["dialogue_by_match"].erase(id)
 	BackgroundReceipt.prune(s,c.get("world_prehistory"))
 
 static func record(c: Dictionary,result: Dictionary,day: int,end_minute: int=-1) -> String:
@@ -104,7 +109,37 @@ static func record(c: Dictionary,result: Dictionary,day: int,end_minute: int=-1)
 	if not evidence.is_empty():
 		if not s.get("identity_by_match") is Dictionary: s["identity_by_match"]={}
 		s["identity_by_match"][id]=evidence
+		if day>0 and not bool(c.get("_world_generation_active",false)):
+			var dialogue:=_resolved_dialogue(result,card["scoreboard"])
+			if not dialogue.is_empty():
+				if not s.get("dialogue_by_match") is Dictionary: s["dialogue_by_match"]={}
+				s["dialogue_by_match"][id]=dialogue
 	return id
+
+# Only compact outcomes from actual resolved in-match criticism. No dialogue
+# text, private effects, hidden personality or automatic reply generation.
+static func _resolved_dialogue(result: Dictionary,board: Array) -> Array:
+	var out: Array=[]
+	var events: Variant=result.get("incidents",[])
+	if not events is Array or board.size()!=10: return out
+	var rounds:=int(result.get("our_score",0))+int(result.get("enemy_score",0))
+	for raw in events:
+		if not raw is Dictionary: continue
+		var speaker: Variant=raw.get("speaker_index")
+		var target: Variant=raw.get("target_index")
+		var round_no: Variant=raw.get("round")
+		if not _dialogue_int(speaker,0,9) or not _dialogue_int(target,0,9) or not _dialogue_int(round_no,1,rounds) or speaker==target: continue
+		var a: Dictionary=board[int(speaker)]
+		var b: Dictionary=board[int(target)]
+		if a["team"]!=b["team"] or raw.get("speaker")!=a["id"] or raw.get("target")!=b["id"]: continue
+		var action: Variant=raw.get("action")
+		if not action is String or not action in ["FOCUS","CALM","RUDE","GRIEF","DUEL"]: continue
+		var entry: Array=[int(speaker),int(target),int(round_no),action]
+		if not entry in out: out.append(entry)
+	return out
+
+static func _dialogue_int(value: Variant,low: int,high: int) -> bool:
+	return (value is int or value is float) and is_finite(float(value)) and floor(float(value))==float(value) and float(value)>=low and float(value)<=high
 
 # Called after the real settlement, including clamping at the Elo floor.
 static func record_elo(c: Dictionary,match_id: String,entry: Dictionary) -> void:
