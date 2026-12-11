@@ -33,6 +33,8 @@ func _initialize() -> void:
 	assert(Aim.novice_cup_eligible(probe,rookie_candidate))
 	assert(not Aim.novice_cup_eligible(probe,semi_pro_candidate))
 	assert(not Aim.novice_cup_eligible(probe,contracted_candidate))
+	var contracted_player := {"player_name":"ROOKIE","elo":700,"matches":10,"pro_career":{"contract":{"tag":"TEAM","status":"ACTIVE"}}}
+	assert(not Aim.novice_cup_eligible(probe,contracted_player))
 	probe["faceit_players"]=[semi_pro_candidate,contracted_candidate]
 	var saved_rookie_event := {"id":"3-evening-0","status":"OPEN","roster":["semi_pro_candidate","contracted_candidate","you"],"queue":["semi_pro_candidate","contracted_candidate"],"slots":[10,20],"queue_ready":true,"attempted":{"semi_pro_candidate":true}}
 	Aim._migrate_rookie_registration(probe,saved_rookie_event)
