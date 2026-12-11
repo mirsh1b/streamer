@@ -164,9 +164,10 @@ static func _metric(ui, parent: Control, name: String, value: String, note: Stri
 
 static func build_ladder(ui) -> void:
 	var career: Dictionary = ui.career
-	# Only statistic-based ordering needs the entire population’s recent history.
+	# Global Elo rank and filters need metadata only. Defer recent match
+	# aggregation until we know which rows can participate in the sort.
 	var detailed := str(ui.ladder_sort) not in ["ELO","SEASON ELO","MATCHES"]
-	var rankings: Array = Stats.rankings(career,detailed)
+	var rankings: Array = Stats.rankings(career,false)
 	var own_rank := 0
 	for entry in rankings:
 		if entry["id"] == "you":
@@ -232,25 +233,27 @@ static func build_ladder(ui) -> void:
 			continue
 		filtered.append(entry)
 	var sort_mode: String = ui.ladder_sort
-	# The unfiltered rows are already ordered by Elo and rank; filtering preserves order.
+	# Compute detailed statistics only for the filtered population. Non-stat
+	# sorts still fill the visible rows below, exactly as before.
+	if detailed:
+		for entry in filtered: Stats.complete_ranking_row(entry)
+	# Sorting by Elo needs no sort. Other modes compute a key once per row
+	# instead of reconstructing it in each comparator call.
 	if sort_mode != "ELO":
-		filtered.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-			var av := float(a["elo"])
-			var bv := float(b["elo"])
-			if sort_mode == "SEASON ELO":
-				av = float(a["season_gain"])
-				bv = float(b["season_gain"])
-			elif sort_mode == "WIN RATE":
-				av = float(a["winrate"]) if int(a["count"]) > 0 else -1.0
-				bv = float(b["winrate"]) if int(b["count"]) > 0 else -1.0
-			elif sort_mode == "MATCHES":
-				av = float(a["matches"])
-				bv = float(b["matches"])
-			elif sort_mode in ["K/D", "HS %", "AVG KILLS", "ADR", "RATING"]:
-				var key: String = {"K/D": "kd", "HS %": "hs", "AVG KILLS": "avg_kills", "ADR": "adr", "RATING": "rating"}[sort_mode]
-				av = float(a[key]) if int(a["count"]) > 0 and (key!="kd" or bool(a.get("kd_available",false))) else -1.0
-				bv = float(b[key]) if int(b["count"]) > 0 and (key!="kd" or bool(b.get("kd_available",false))) else -1.0
-			return av > bv if av != bv else int(a["rank"]) < int(b["rank"]))
+		var keys: Dictionary={}
+		var stat_key: String={"K/D":"kd","HS %":"hs","AVG KILLS":"avg_kills","ADR":"adr","RATING":"rating"}.get(sort_mode,"")
+		for entry in filtered:
+			var value:=float(entry["elo"])
+			if sort_mode=="SEASON ELO": value=float(entry["season_gain"])
+			elif sort_mode=="MATCHES": value=float(entry["matches"])
+			elif sort_mode=="WIN RATE": value=float(entry["winrate"]) if int(entry["count"])>0 else -1.0
+			elif not stat_key.is_empty():
+				value=float(entry[stat_key]) if int(entry["count"])>0 and (stat_key!="kd" or bool(entry.get("kd_available",false))) else -1.0
+			keys[int(entry["rank"])]=value
+		filtered.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+			var av: float=keys[int(a["rank"])]
+			var bv: float=keys[int(b["rank"])]
+			return av>bv if av!=bv else int(a["rank"])<int(b["rank"]))
 	var page_size := clampi(floori((ui.page_scroll.size.y-420.0)/64.0),3,12)
 	var pages := maxi(1, ceili(float(filtered.size()) / float(page_size)))
 	ui.ladder_page = clampi(int(ui.ladder_page), 0, pages - 1)
