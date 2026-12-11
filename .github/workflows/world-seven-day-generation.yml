@@ -12,7 +12,7 @@ permissions:
 # Share the NPC-world validation lane so this full-population soak waits for
 # the already-running NPC/LIVE regression instead of competing with it.
 concurrency:
-  group: npc-live-validation-push-${{ github.ref }}
+  group: world-seven-day-generation-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
