@@ -948,7 +948,7 @@ static func _review_friendships(c: Dictionary,s: Dictionary,day: int) -> void:
 
 static func social(career: Dictionary) -> Dictionary:
 	var s: Dictionary = career.get("faceit_social", {}) if career.get("faceit_social", {}) is Dictionary else {}
-	var defaults := {"friends": STARTER_FRIENDS.duplicate() if Accounts.active_id(career) == "main" else [], "invites": [], "relationships": {}, "country": "EU", "last_invite_day": 0, "muted": [], "blocked": [], "shared_matches": {}, "queue_hour": 19, "community": "", "qualification": {}, "qualification_titles": 0, "invite_expiry": {}, "invite_cooldown": {}, "community_stats": {}, "commendations": {}, "season_titles": {}, "rivals": {}, "bonds": {}, "dialogue_feed": [], "dm_threads": {}, "dialogue_serial": 0, "last_social_tick": -10000, "last_unsolicited": -10000, "friend_requests": {}, "friend_cooldown": {}, "request_day": -1, "request_count": 0, "legacy_contacts": [], "friend_links": {}, "party_cooldown": {}, "friend_review_day": -1, "impressions": {}, "requeue_offers": {}, "requeue_until": {}, "social_offer_count": 0, "social_offer_day": -1, "dm_encounters": {}, "dm_offer_day": -10000, "dm_pending_offer": {}, "party_reciprocity": {}, "reciprocal_offers": {}, "reciprocal_tick": -10000, "reciprocal_day": -1, "reciprocal_prune_day": -1, "opponent_contact_until": {}, "opponent_party_offers": {}, "duel_offers": {}}
+	var defaults := {"friends": STARTER_FRIENDS.duplicate() if Accounts.active_id(career) == "main" else [], "team_friends": [], "invites": [], "relationships": {}, "country": "EU", "last_invite_day": 0, "muted": [], "blocked": [], "shared_matches": {}, "queue_hour": 19, "community": "", "qualification": {}, "qualification_titles": 0, "invite_expiry": {}, "invite_cooldown": {}, "community_stats": {}, "commendations": {}, "season_titles": {}, "rivals": {}, "bonds": {}, "dialogue_feed": [], "dm_threads": {}, "dialogue_serial": 0, "last_social_tick": -10000, "last_unsolicited": -10000, "friend_requests": {}, "friend_cooldown": {}, "request_day": -1, "request_count": 0, "legacy_contacts": [], "friend_links": {}, "party_cooldown": {}, "friend_review_day": -1, "impressions": {}, "requeue_offers": {}, "requeue_until": {}, "social_offer_count": 0, "social_offer_day": -1, "dm_encounters": {}, "dm_offer_day": -10000, "dm_pending_offer": {}, "party_reciprocity": {}, "reciprocal_offers": {}, "reciprocal_tick": -10000, "reciprocal_day": -1, "reciprocal_prune_day": -1, "opponent_contact_until": {}, "opponent_party_offers": {}, "duel_offers": {}}
 	for key in defaults:
 		var fallback = defaults[key]
 		var value = s.get(key)
@@ -995,6 +995,17 @@ static func social(career: Dictionary) -> Dictionary:
 			s["requeue_until"].erase(id)
 	career["faceit_social"] = s
 	_migrate_friends(career,s)
+	# Professional teammates are account friends from the moment the roster link
+	# is recorded. Keep the team snapshot after transfers and deduplicate it.
+	for raw in s["team_friends"].duplicate():
+		var id := str(raw)
+		if id.is_empty() or id == "you" or _blocked(s,id):
+			continue
+		if not s["friends"].has(id):
+			s["friends"].append(id)
+		# The roster link is immediate; it does not wait for an NPC request roll.
+		if not s["friend_links"].get(id,{}) is Dictionary or s["friend_links"].get(id,{}).is_empty():
+			s["friend_links"][id] = Dialogue.new_friend_link(career,s,id,"TEAMMATE")
 	# Repair missing legacy links once, without restarting existing friendship dates.
 	for raw in s["friends"]:
 		var id := str(raw)
