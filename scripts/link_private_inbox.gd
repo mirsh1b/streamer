@@ -423,7 +423,16 @@ static func mark_visible(c: Dictionary,id: String,serials: Array,owner: String="
 	var s:=existing_state(c,owner)
 	if s.is_empty() or not s["dm_threads"].has(id): return false
 	var now:=Dialogue.minute(c)
-	var selected: Array=Dialogue.thread_messages(s,id).filter(func(row): return row is Dictionary and row.get("source")!="PLAYER" and int(row.get("serial",-1)) in serials)
+	# The display projection deduplicates local serials. Receipt validation
+	# must see both saved indexes, including contradictory copies, while
+	# still limiting exposure to the serials actually visible to the reader.
+	var selected: Array=[]
+	for ledger in [s["dm_threads"].get(id,[]),s["dialogue_feed"]]:
+		if not ledger is Array: continue
+		for row in ledger:
+			if not row is Dictionary or row.get("id")!=id or row.get("source")!="DIRECT": continue
+			var serial := SocialEvents._integer(row.get("serial"))
+			if serial>0 and serial in serials: selected.append(row)
 	if selected.is_empty(): return false
 	var changed:=Dialogue.mark_visible(s,id,serials,now)
 	var other:=existing_state(c,id)
