@@ -170,6 +170,10 @@ static func current_team_friend_ids(c: Dictionary, id: String) -> Array:
 				roster = life_roster
 				roster_authoritative = true
 				self_in_roster = false
+			elif clubs is Dictionary and not clubs.is_empty():
+				# A populated market with no matching roster entry means this
+				# player has left the professional roster; ignore stale life tags.
+				return []
 	if tag.is_empty():
 		return []
 	var roster_ids: Array = []
