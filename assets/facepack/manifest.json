@@ -1,12 +1,12 @@
 {
   "version": 1,
-  "style": "semi-realistic 2D",
+  "style": "semi-realistic 2D and photorealistic human portraits",
   "size": [
     256,
     256
   ],
-  "count": 1095,
-  "notes": "Generated illustrations. Public-figure images are approximate artistic interpretations, not verified photographic likenesses or transformations of source photographs. Fictional NPCs are invented character art.",
+  "count": 1345,
+  "notes": "AI-generated portraits. Public-figure images are artistic interpretations, not verified photographic likenesses. Fictional NPCs are invented characters. The final 36 FACEIT NPC portraits use a photorealistic human style; previous artwork is preserved in the repository archive.",
   "portraits": [
     {
       "id": "npc_0000",
@@ -1081,10 +1081,1990 @@
       "source_commit": "3f89076a5baba6f387a75111c49cb5f7301e3eef"
     },
     {
+      "id": "npc_0137",
+      "name": "JBa",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "e4567a693c0e5f92c70bbe48cb782e9e11e34b4f",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0138",
+      "name": "s1n",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "c95ab06bbea5af9b9edf1c396c64deacc35ca90d",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0139",
+      "name": "slaxz-",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "594cf7002779abda143ce3cd53f186cacd00cbe3",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0140",
+      "name": "Swisher",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "4526ee2620febb1bf030bd65499c8233b2d8415c",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0141",
+      "name": "blameF",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "90f236f7f996fe18dda8e9c1e764ac21028d1cb2",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0142",
+      "name": "fEAR",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "b626b7f36747800df3227755b81baf428cf7a199",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0143",
+      "name": "jackasmo",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "43f3edb54acd14bc9b1bc27e6341747acc62d58f",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0144",
+      "name": "jambo",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "bbd5ad4c04e7d710f6f5179666b447cfd3025e1a",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0145",
+      "name": "bobeksde",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "fa3991fabc64437f15b14a119c84e48b44a13f35",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0146",
+      "name": "dex",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "f29ddb3e453fa830a3491f58f9404ff914b8f040",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0147",
+      "name": "JW",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "34dcebe8e6be296540ff9bd1eb913b93025ebdf7",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0148",
+      "name": "nitr0",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "de6e444f4a677a657ee26692f8969758cce6d9d9",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0149",
+      "name": "maxster",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "170b083a94664b35e50d6b82697cdc6802df322b",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0150",
+      "name": "Ro1f",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "440e9c2ee6ffc1f11a6f784bf15c6a52c4c991a0",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0151",
+      "name": "INS",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "18ed3261427c2bcecfa2821c888e16cfb5dcbb5d",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0152",
+      "name": "jks",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "8b8f64bd2119f69849267a602b95c2578109d5a9",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0153",
+      "name": "nettik",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "6b02539921559fcb47a46ba02d3cb21d89d2ee10",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0154",
+      "name": "regali",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "e76e1c1332b4563592711f9225ba6d6d379692e7",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0155",
+      "name": "Vexite",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "c040afde9794437be4b7e5879afca385fa511fa5",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0156",
+      "name": "kashl1d",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "75cd8d2f8a210955c7bd9fad8a658ff356ec5dee",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0157",
+      "name": "qw1nk1",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "7db401b4738cc8e18f9e8bd67d4d266ea461647c",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0158",
+      "name": "relaxxie",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "e1c131f09dfb98a4dd456880324944319aab4f32",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0159",
+      "name": "X5G7V",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "fbace6fd0027b9a02ba68a062885bdbbdc1670d3",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0160",
+      "name": "xeedo",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "bd6a6a120b5549d56abeb50adfc1b5364910006c",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0161",
+      "name": "bnox",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "3ecc00a09d8b6de53e0349705f43f978fef4e20e",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0162",
+      "name": "cej0t",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "5869610219204e16d4f8edf60d21ba79c41ef189",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0163",
+      "name": "kraghen",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "abf28930d7f0848cbb4c95280e88f3f0744280a5",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0164",
+      "name": "raalz",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "ec3feb72d6726bb7beb3a9543a2715197a82adef",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0165",
+      "name": "shield",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "c756376b1b961ae4c3a274a5af7cfa3cc9dbaf7f",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0166",
+      "name": "max",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "bb45c66ca261f5e1bd05fde1d637993a3b7434e6",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0167",
+      "name": "FreeZe",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "ef7d9f1b8dff870e0b54cbf2ec80e5d3834352f5",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0168",
+      "name": "gr1ks",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "4672235f308e2dee67f75f843dcf01a3c4d07833",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0169",
+      "name": "JDC",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "9c954340ef5f959bfa269d5c57b0671bf9e170e4",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0170",
+      "name": "prosus",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "9b88631cfaa0b369911b78fe03f8234c890c3c52",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0171",
+      "name": "Anlelele",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "34be6a6775512d451e8ae4f9c6c5d972657c3380",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0172",
+      "name": "nut nut",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "aa9e5d45dc2e8ec39fbfb3deca879f8f6ff53c3c",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0173",
+      "name": "sirah",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "713ff0749c72ff80767308c4dbf8a83859554033",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0174",
+      "name": "TMB",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "af310c71002b0a9b24a1d1884f8027a4e6fe6327",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0175",
+      "name": "afro",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "146d22663256fb714b7dadb93b28c11ae09555a0",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0176",
+      "name": "AZUWU",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "6e3883c7e23d25de58ddb07c899e48d30cb36754",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0177",
+      "name": "Bymas",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "188b37e2e4f93ef6673d1ee1966f505818ec51ed",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0178",
+      "name": "Gizmy",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "5ec0f800346f603e944e47253ab0abed6ac5f9d9",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0179",
+      "name": "ryu",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "6c7e56bb56c45221fdbfc20e1b11690e6785b67a",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0180",
+      "name": "arT",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "e0ac5e1ace86f26f9626a0b76e6dcfdd93fac5db",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0181",
+      "name": "decenty",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "486dbfe4742ba2653042a743be5b3905a780ba25",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0182",
+      "name": "kye",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "88e80660e6b913bc6ed1b06b10fcca8354dd8126",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0183",
+      "name": "Lake",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "255f6b6f30192ee42981b7504084437d27f3b1a8",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0184",
+      "name": "Lucaozy",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "139d238f5f939e7481012628927776be1d20d51d",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0185",
+      "name": "zevy",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "408d7aa025b0cdec1c9ac26e4226f448e3b1ea6a",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0186",
+      "name": "myltsi",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "a40b207813b4745fc6d5ec169be537281eaf62d6",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0187",
+      "name": "Neityu",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "a2598009233fb8c7f17e37f4f349c4b94dcc7300",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0188",
+      "name": "podi",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "73a6913001a61802f9bb87b87b5c549e12f42a03",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0189",
+      "name": "rigoN",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "a48e68981fff2224e972fd4c20d64482c03187f5",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0190",
+      "name": "beastik",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "c614a74be987072440de7d55af84c33d888aa44c",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0191",
+      "name": "kisserek",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "fe5ff5211f88dcff48389f7ef00b8e7e3a3a2ed2",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0192",
+      "name": "Pepo",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "3b643fc7be3d0d99d75f076504b60759828b34bb",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0193",
+      "name": "SHOCK",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "b86d6c60c346d6f8afa0bb1f4855b4965056bffd",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0194",
+      "name": "stressarN",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "645969317fd59a2952e4ebb7f9a1e77febacc6ac",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0195",
+      "name": "buda",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "9bc4c1818c089cdec670ccbc327b58daf4b09a59",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0196",
+      "name": "cass1n",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "faaec8dfca8e6dbd1131a9fc5460883819b39049",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0197",
+      "name": "Noktse",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "5db5b44cd04eaa278061ba0c765e57d9e31e9a4a",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0198",
+      "name": "timo",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "c4e1243905f798ebdecc4831470c5060151d5834",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0199",
+      "name": "tomaszin",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "46c7b13059195bab4f5d755583e859b0aef4de8c",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0200",
+      "name": "avid",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "e391370748c89efb8371b7e07e52ebd13194ac0b",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0201",
+      "name": "eraa",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "dc64712ad3fda52cd12e6dbc7038fd5ad0c7ebda",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0202",
+      "name": "poiii",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "c32849e39ec8d2740333df2842b81887c77a2d4d",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0203",
+      "name": "twist",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "1776fed2d111733fa4b505b18a50dd98cd82bf33",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0204",
+      "name": "upE",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "d112bbc05b5baa0e67f91b53b0db3e13906b9856",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0205",
+      "name": "bajmi",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "a6b08c38fcd70ed615edda8326347e57c99d21fe",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0206",
+      "name": "moonwalk",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "5d3fcb2047bd147744fc4b12ed41e25c6d9de9b5",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0207",
+      "name": "olimp",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "e2b1fd9a1f295f5fdc4f21338d4d0bafcf7b07e7",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0208",
+      "name": "reiko",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "9ac4a8ec3662c7f3a6612798201a6e80699f2c2c",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0209",
+      "name": "SaMey",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "af7f79ffa1e4975eda07329a840817bf29af427b",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0210",
+      "name": "alpha",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "7638c38cda5ec70b2fc0079c67a3d8ac29a617bb",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0211",
+      "name": "bl1x1",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "77380655305734fefd2a0698ac6a33a9523bf3ea",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0212",
+      "name": "glowiing",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "2b2ce8a6ef815fdc75bb81a3d12c4ca537813bad",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0213",
+      "name": "notineki",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "5fad4ec166603b1b029aa496a4c59cabf93ad028",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0214",
+      "name": "zorte",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "f4ba7c5b5d95856021902319a720c4f6fff66361",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0215",
+      "name": "C4LLM3SU3",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "1609097aff55fd3ba50fd05781822ba8e8adcdc5",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0216",
+      "name": "EmiliaQAQ",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "9848f398332f749a228e1779364b2d33e29e1ef6",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0217",
+      "name": "Starry",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "e27f76d3c9e34fd025ee629543e2a1551b10c037",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0218",
+      "name": "Westmelon",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "74cb7ddf0e8893627961bae79f371bd66861218b",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0219",
+      "name": "z4kr",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "bb219a9a3217a257220511bc40ad5a7c165c4081",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0220",
+      "name": "AntyVirus",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "c1d99bef1a5131504a2e4c103c7db01604c32eeb",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0221",
+      "name": "fanatyk",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "6919e1d9967a8f6642f743e6cc065e67d26884f1",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0222",
+      "name": "Frontsiderr",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "4b5dd1e929c8d4b2defad1530f6985de5bc7185f",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0223",
+      "name": "SpavaQu",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "3b66cbdd9f8f3eb2b23e280801ab6b4784412ef8",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0224",
+      "name": "suonko",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "6919707a06867ad6f6b9c805e4c00322d3bdc870",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0225",
+      "name": "cairne",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "c2a26ec57f17287076046117d30a1a643fe7717a",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0226",
+      "name": "Dawy",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "b2795e7dbc0a0883f47b60d31dcea2751ef3f743",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0227",
+      "name": "Flierax",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "e5029e90aff1a4918e7040a626d9d472247b36a5",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0228",
+      "name": "onic",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "eb0965762119d68fff54a08c5f4ee2344572671d",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0229",
+      "name": "zeRRoFIX",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "24fc4b43df1198143c976f62c5653a4b8bfe9ef9",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0230",
+      "name": "doc",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "f9ec1a6e34af89a986ce814ce1b43bfdc384854c",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0231",
+      "name": "gafolo",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "e8e10bf01c2b67c5b0112fdf39d12c2915ab4f08",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0232",
+      "name": "koala",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "2f72725763fc95f3ee3606303ff6b2aa823a0945",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0233",
+      "name": "maxxkor",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "29107be3b6116e681e338198e021ee96f338d9dc",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0234",
+      "name": "rdnzao",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "e7d927180b69b6034d1def124838f2b741e02d58",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0235",
+      "name": "adamb",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "8364a52a485a798bc83c7a9bf77104a19228a3c0",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0236",
+      "name": "arrozdoce",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "89f0fc7de0bed1bcfaa89f5e7121fd5b9a92e929",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0237",
+      "name": "Chr1zN",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "8c3bd098406fb2f386559f3cd220cf77d2690915",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0238",
+      "name": "nicoodoz",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "e77049eeb133c39dac821e11a50cadc791c5b4c9",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0239",
+      "name": "spooke",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "7d767aba17a4c5fbca1a1c98ee5db72cee93585c",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0240",
+      "name": "ICY",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "f6661af7cca5642ff50e9f5e189cae97545e9e0b",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0241",
+      "name": "Perfecto",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "f9669b7428284940a2b57fac71d82aea7514f3b5",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0242",
+      "name": "tO0RO",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "33674387976d36b010fe401d765c4fa3cf5b742f",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0243",
+      "name": "brnz4n",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "e01496589c0df3259a904efb17e0ab87aee073af",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0244",
+      "name": "exit",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "877ccb2f3eb54b7f39ae71a078ded2c857f312f4",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0245",
+      "name": "insani",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "c993de314632bd85ad7108879998566c2e869a3e",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0246",
+      "name": "kl1m",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "7f23352410f21d586a254ed589a515f5b7e95a48",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0247",
+      "name": "Qikert",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "800f66803eb1b7dabcab712f18d164a5019017fe",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0248",
+      "name": "nawwk",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "c2ab353dfc2ae288f9cc4ab21de93a5bf14c0fa6",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0249",
+      "name": "h1te",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "14d02c5f6933edd6daebbf0ec70510f8c389d08c",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0250",
+      "name": "MaSvAl",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "975546482b07f1562a5d0277337014858a77370d",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0251",
+      "name": "sFade8",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "8a9c010707dd9e7520ad98b7e020d0fde759de56",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0252",
+      "name": "sstiNiX",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "6d5024b86d3f672ed131725715501be400f7844d",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0253",
+      "name": "tENZY",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "46ddee9eb90ed8ea47671dd5b21eff7944c8d310",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0254",
+      "name": "mag1k3Y",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "c0508486754dabc5dbc953399d7e45227e943985",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0255",
+      "name": "Sdaim",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "e5cd43579e53d368119e9973e47cdfdc7c3d35e1",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0256",
+      "name": "SELLTER",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "64083e21e77f27ead4c2b6ec19862f15ecfc69e2",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0257",
+      "name": "tex1y",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "6cf7782d5c16821862f0e787b169fb12901812a8",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0258",
+      "name": "yiksrezo",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "148544b48eb0e347c27540a9a6d8b32611353b88",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0259",
+      "name": "ChildKing",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "5f358cd5a7c706a32bd0c5828573e2aa62d8b783",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0260",
+      "name": "L1haNg",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "961abc0de65d67c85d6b667cab75edd916c45cbe",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0261",
+      "name": "Marek",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "c1a9a8abd450ccd00a3d606756b195b6ffa01fec",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0262",
+      "name": "Summer",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "e94f4aec03a7003fb7fe7f4bb428639eec1e549f",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0263",
+      "name": "Attacker",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "321d274253bcdd65f80fba4bfc088adf648d426f",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0264",
+      "name": "JamYoung",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "b6921aafb881d3eecc036352dc0ed08a10d86dbc",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0265",
+      "name": "Jee",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "86825d6825a2498d2cc5e7fd5bfe52d6c1430044",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0266",
+      "name": "Mercury",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "5de63e4f846ead915c3adca0d4dbe05f73d0e9ed",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0267",
+      "name": "Moseyuh",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "9876daa5ee315387a14ac6dbbb2c496d2d9d1595",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0268",
+      "name": "Beccie",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "b8dff12ea18856c7df21cb0053ceaf634d6dbf96",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0269",
+      "name": "Cabbi",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "2edefcf3a72e392dec877d921fafc6aa85946e13",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0270",
+      "name": "MistR",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "fd19489c9264a41a0bfbf8dd3600a8b83025c5bd",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0271",
+      "name": "smooya",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "6617009d3d77f9fff51a120a501d7fc3af2a3d33",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0272",
+      "name": "Zyphon",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "5a6073667d50e64a9226d6462bb7d587d1dcbb77",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0273",
+      "name": "HUASOPEEK",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "87f96e52fc6927acd4a3d0ccd0d1a74023f2cbbe",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0274",
+      "name": "levi",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "306524d215cb8a70bd14e62cb46c0661ecbdee43",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0275",
+      "name": "Luken",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "5ad2c48d24b73b111b846a80f54bc1a8e37a7cfc",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0276",
+      "name": "urban0",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "97a235a5de6712243bab413fc50836e48572e15f",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0277",
+      "name": "dycha",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "2f2f08ff89ec0db1643a080ec0fad1ed5eb13bd6",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0278",
+      "name": "flayy",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "0aa0207e76e84661a6adec20cafaa4a2ab8122a3",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0279",
+      "name": "innocent",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "98ccea960eeb325755ec868a3d6b87a367781c64",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0280",
+      "name": "Qlocuu",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "1f1a829eedd94708f42237ce8af8c6bcade074cb",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0281",
+      "name": "Sobol",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "cf0220a2bddc526d5342640dec10424fe49452ee",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0282",
+      "name": "clax",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "63317660156e719440ca29903ecf5f36f766a438",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0283",
+      "name": "danistzz",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "7b1264ea7cc16eb640d0196e00536f2d6e6cbd1f",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0284",
+      "name": "Norwi",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "34e919d1e70188822389234ce42c1f28ae1b8eae",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0285",
+      "name": "Patsi",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "1d85f2bd32b924ec3d0101dc5919836f94eeda82",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0286",
+      "name": "r3salt",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "b1b77cf614c4cb0c6a34e6489e4ccb07b95852ee",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0287",
+      "name": "flouzer",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "6946674938aa5b5e434a4c8bb7a71d3b261d716f",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0288",
+      "name": "m1QUSE",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "97284a75c32296e29ca6bcb7d9309f28c2c965f8",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0289",
+      "name": "Re1GN",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "cc56070fc3749ba73375b8d7233235423a7a30e4",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0290",
+      "name": "senka",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "13553ae777e19054cbb4e84a46101e714b66adb9",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0291",
+      "name": "z1k4",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "3c6fb4ec0792980b248e75b7aba10bad7d720fca",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0292",
+      "name": "draken",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "6a69df22b1265f9f69762c93af67e9125a17b239",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0293",
+      "name": "HEAP",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "b0ac1601b35e1b6b00dbc0c6c6b97b0d7c20655b",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0294",
+      "name": "jocab",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "6f40eae755ea30fcccb03f0f42c314c50b3798ac",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0295",
+      "name": "Lekr0",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "a60136852d869be63edcb16f663c7d4c2013dd18",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0296",
+      "name": "Sapec",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "f57a1d9f949105748837b3fdf1b3f6035b8ed7b5",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0297",
+      "name": "Senzu",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "5f74da1a53e58be4b19f2fe186f3f8639db2d378",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0298",
+      "name": "Wolffe",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "3ff9729dd83c79463faad5dd2628fc38ff77c23b",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0299",
+      "name": "mason",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "7ade89a7cb83eee9ad53be21bc7dd98551dd6754",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0300",
+      "name": "brett",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "f3e0323693235d7565443a994e2ba47ef86d751a",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0301",
+      "name": "Andrew",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "907bc5819c6a43c4ba5912e9d0ec2bdbf1289f42",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0302",
+      "name": "f0rest",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "08f31b8bc6b6b6fd152660e6dc053af0bb7fb435",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0303",
+      "name": "GeT_RiGhT",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "99127966cc6c02bdc4aa20d5b78f5f608be8876f",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0304",
+      "name": "HeatoN",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "ca30c85d7fd1b4eb1803ea47e9891b356a4c52d5",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0305",
+      "name": "SpawN",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "843a0ba230f91f4cdd46121f4eedcba3cfe2f605",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0306",
+      "name": "Potti",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "61fe6b629c984db995564a9a228ad65ae3c908a8",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0307",
+      "name": "markeloff",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "ccf49a4d7fad35435485293a4df335fc258d758a",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0308",
+      "name": "Edward",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "34fd028b8a93a3f1ea4169f54d5696cf10547323",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0309",
+      "name": "Zeus",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "2e4400d11bb3052a26b16fcb57e32f2d9ca480dd",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0310",
+      "name": "FalleN",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "090cd068b32d9dc41194d453a9632616a0a34809",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0311",
+      "name": "Dosia",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "bbf58f258cbdca1d108466ad29068d5b7f43b992",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0312",
+      "name": "GuardiaN",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "3de4f292f7ddc520dfca70f127ad927da8ffc780",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0313",
+      "name": "kennyS",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "ebb255e76d84c8cde9e79d0f571f332b865355d2",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0314",
+      "name": "shox",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "9c7f63deb1b37300176e76edd5412c2deb831226",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0315",
+      "name": "flusha",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "4a85170e0d2e81fc58b1f64a9963f6d7acd9653f",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0316",
+      "name": "olofmeister",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "947d07cf981052b3e0b0dc4e49749b4bdf18e32f",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0317",
+      "name": "Xyp9x",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "a9df5861b3758cd173cca999533b0a5be3f743c9",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0318",
+      "name": "pashaBiceps",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "7548d6dab91d8f7bb31a0a170cdf0512105d96c8",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0319",
+      "name": "ScreaM",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "028333c8fccb535b638a006b1fb0bc031cfe6354",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0320",
+      "name": "dupreeh",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "09da20bb5ea19126109b7dae419c6a1ab13bb6cf",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0321",
+      "name": "Hiko",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "334ceb837d61f7a5c92e08575cc08125a10da44a",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0322",
+      "name": "Lobanjica",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "9c96fd5e9e1be93862fa7eb81b2e9d7a5fd5a622",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0323",
+      "name": "ohnePixel",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "b6a0476be677fbcf15eac3589b35f70479a9cbdf",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0324",
+      "name": "CeRq",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "4d703e2d717f173755bf374b4112d3227be0f42e",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0325",
+      "name": "Anomaly",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "51b4269a65bfdcfda9d71c42eee5c243c57dbef8",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0326",
+      "name": "freakazoid",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "613195f01aa58fa65a79be2ecce1ce5721e492d5",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0327",
+      "name": "Pimp",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "a1e35068301aa503a267802ded9bc6334233ccae",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0328",
+      "name": "n0thing",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "7503f2c00221b30fb460964ee5656499a093dcd7",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0329",
+      "name": "stewie2k",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "07abaf409da0110f78f760ecca66801285627826",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0330",
+      "name": "jasonR",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "5df9d5f34dfcf7df5a62ec26540b2fedba05f137",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0331",
+      "name": "Tarik",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "d6e6a5d4ac0a4b6b56f91dcd43199808afbd7177",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0332",
+      "name": "D0cC",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "8bd3ba60d6accccec21e77c6bb7b57f5913a8b58",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0333",
+      "name": "joispoi24",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "93750e1186b6478a94c6b2ce1228018971025b29",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
       "id": "npc_0334",
       "name": "eren-",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "058118320ef189e28cbc78a216396184df1188b7"
+    },
+    {
+      "id": "npc_0335",
+      "name": "HObbit",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "50bde5c77ee73e499e9004f79a8ba68f17eb0e52",
+      "size": [
+        160,
+        160
+      ]
     },
     {
       "id": "npc_0336",
@@ -1145,6 +3125,16 @@
       "name": "danya",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "32e1daadba2bf04714eee61b700c8e847812b047"
+    },
+    {
+      "id": "npc_0346",
+      "name": "felps",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "e72ada60d6c2d370f340177d287c5fec0c4b34a1",
+      "size": [
+        160,
+        160
+      ]
     },
     {
       "id": "npc_0347",
@@ -1375,6 +3365,16 @@
       "git_blob": "16c3360c050df38b27683cb946b7d97e3f906cd5"
     },
     {
+      "id": "npc_0385",
+      "name": "isak",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "56a4b9b7601e55ee115d02a9f53b225eca915d35",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
       "id": "npc_0386",
       "name": "underpassKid",
       "kind": "AI_FICTIONAL_CHARACTER",
@@ -1511,6 +3511,16 @@
       "name": "senpai.exe",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "807c82f79923987231104f935c87efd3a4c79811"
+    },
+    {
+      "id": "npc_0409",
+      "name": "junior",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "36f4397578bbda094d88ef2f8b2de5a65baa251e",
+      "size": [
+        160,
+        160
+      ]
     },
     {
       "id": "npc_0410",
@@ -1711,10 +3721,40 @@
       "git_blob": "8d2a76d2fe3345de369c8f65c0897f06ab0a81fb"
     },
     {
+      "id": "npc_0443",
+      "name": "F1KU",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "130c74714ba3e9205ce1211d535b5363e13bcc8e",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
       "id": "npc_0444",
       "name": "citrusAim",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "686e135c16f4eae39a07f30ed465291aca0a8fc0"
+    },
+    {
+      "id": "npc_0445",
+      "name": "phzy",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "463fedb4bec57c0f9da8ee8f043915a540a890c2",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0446",
+      "name": "stanislaw",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "284ff6aa4b0e41dee22f0422021407385f76eb29",
+      "size": [
+        160,
+        160
+      ]
     },
     {
       "id": "npc_0447",
@@ -1727,6 +3767,26 @@
       "name": "stakan",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "9fe21d4dba6a039da93928209adaf41df792c883"
+    },
+    {
+      "id": "npc_0449",
+      "name": "electroNic",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "d001a322cff8ed844c76ef2aa1839c834ae069f1",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0450",
+      "name": "nexa",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "29ec3079ec1b8578bac0713c0f6bf5249dfacd78",
+      "size": [
+        160,
+        160
+      ]
     },
     {
       "id": "npc_0451",
@@ -1817,6 +3877,16 @@
       "name": "bean2007",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "e8304afdbbb7e8c74efc7081cffd5596e4811885"
+    },
+    {
+      "id": "npc_0466",
+      "name": "BOROS",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "c64cf5825f8bf35a76eca982f9b6424ff3a27429",
+      "size": [
+        160,
+        160
+      ]
     },
     {
       "id": "npc_0467",
@@ -2137,6 +4207,16 @@
       "git_blob": "f230bd24f433b9bfd40e44e533e1a850b2bed36f"
     },
     {
+      "id": "npc_0520",
+      "name": "szejn",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "d86c1a339dfa9424785833e0491d5ec1e642c1cc",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
       "id": "npc_0521",
       "name": "sugar",
       "kind": "AI_FICTIONAL_CHARACTER",
@@ -2215,6 +4295,16 @@
       "git_blob": "32cf88a5af7ef374f8f60d3d426f2ba90f06a0b5"
     },
     {
+      "id": "npc_0534",
+      "name": "REZ",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "f47ab4ee26a5c26341486b1bf92981cb5987acfa",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
       "id": "npc_0535",
       "name": "notcandy",
       "kind": "AI_FICTIONAL_CHARACTER",
@@ -2243,6 +4333,16 @@
       "name": "roronoa-",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "907cd8b0311af4f11a2f8704bd3ed463716e8c84"
+    },
+    {
+      "id": "npc_0540",
+      "name": "alex",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "304dbe954db79ba2613bf14defc1a371de6d2395",
+      "size": [
+        160,
+        160
+      ]
     },
     {
       "id": "npc_0541",
@@ -2321,6 +4421,16 @@
       "name": "ancient_flash",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "c59ca3652e9029373d16f1b565b0633d2f93b024"
+    },
+    {
+      "id": "npc_0554",
+      "name": "snow",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "52b98de37479d48b133f36c1016862db91985e1b",
+      "size": [
+        160,
+        160
+      ]
     },
     {
       "id": "npc_0555",
@@ -2465,6 +4575,16 @@
       "name": "teammatezero.rat",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "e81a80e63d1435bbaf6513fee0897c9896349e28"
+    },
+    {
+      "id": "npc_0579",
+      "name": "Brollan",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "e961afa36e0ef1446c907b4b14dc506428c93efd",
+      "size": [
+        160,
+        160
+      ]
     },
     {
       "id": "npc_0580",
@@ -2695,10 +4815,40 @@
       "git_blob": "0cfa2f4d1f1714aae8f5c1e19992f624d65cb8df"
     },
     {
+      "id": "npc_0618",
+      "name": "aliStair",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "1509cccf4da5747a60242df9c50e83099b45897c",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
       "id": "npc_0619",
       "name": "pixel",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "c559f5c900950a6f370aaa2f213354d166572cc0"
+    },
+    {
+      "id": "npc_0620",
+      "name": "dexter",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "efbfb45b9a908c937b9894d7198d1e2b096614c2",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0621",
+      "name": "Liazz",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "386d9b141b3083503e92adcdecf72cfa9aaf8f23",
+      "size": [
+        160,
+        160
+      ]
     },
     {
       "id": "npc_0622",
@@ -2965,6 +5115,16 @@
       "git_blob": "141d47e6a1fb48546f27e5a21e5a24343f4a5011"
     },
     {
+      "id": "npc_0666",
+      "name": "tabseN",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "8812625367d1e6567bc75cdd9fdda5e124bbc563",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
       "id": "npc_0667",
       "name": "-rifle-",
       "kind": "AI_FICTIONAL_CHARACTER",
@@ -2999,6 +5159,16 @@
       "name": "faded",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "adef0936b5a3086299466fe17753061f35bd3a6b"
+    },
+    {
+      "id": "npc_0673",
+      "name": "Ax1Le",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "fc1709b62e9d8d9b1f48ac7decc6c2f5967ba762",
+      "size": [
+        160,
+        160
+      ]
     },
     {
       "id": "npc_0674",
@@ -3185,6 +5355,16 @@
       "name": "crouchpeek-",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "41505d7b78d60397be37b91c38455820783cf0af"
+    },
+    {
+      "id": "npc_0705",
+      "name": "TeSeS",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "060e948dba53fd26f3f3023e39b017fcceed3cf5",
+      "size": [
+        160,
+        160
+      ]
     },
     {
       "id": "npc_0706",
@@ -3625,6 +5805,16 @@
       "git_blob": "c74cd98780760ceeb5440ceee10f4741ad620109"
     },
     {
+      "id": "npc_0779",
+      "name": "coldzera",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "558e971499602462d6a7bdd3f4e4b06402e21e15",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
       "id": "npc_0780",
       "name": "nuke-",
       "kind": "AI_FICTIONAL_CHARACTER",
@@ -3835,16 +6025,126 @@
       "git_blob": "8b295dcd0d5e4e776cb6083c94b258bb2eb3805e"
     },
     {
+      "id": "npc_0815",
+      "name": "ryzhiy.exe",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "050c519b851efd547f724f7cb879435c00188c94",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0816",
+      "name": "CePbIu.nerpa",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "e0abe719b5aedee5208c84a3934741d605593f22",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0817",
+      "name": "karrigan",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "1eb17043f39a830347a8985ba0ee344cf9fd56ac",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0818",
+      "name": "-1337skill-",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "2ec04e9bc79e0b27bb79a32e02bce160134fb209",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
       "id": "npc_0819",
       "name": "peach2004",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "784e85ce89ee1e2af05009da1e5b51970ce33585"
     },
     {
+      "id": "npc_0820",
+      "name": "vsegdaodin_43",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "41b9b89845e0cf659b99d1f20bd2278527f7b988",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0821",
+      "name": "notnerpa",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "d8a9c9278c452d380a7dc36a3946f97596912d70",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
       "id": "npc_0822",
       "name": "awp_wolf",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "00b4ee5ce482d0899c5e6bbb036638a2c72f4741"
+    },
+    {
+      "id": "npc_0823",
+      "name": "MrNobody_20",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "09ecd69d594c82f71f61e8c360b8cd6789a6aa0f",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0824",
+      "name": "danya_ZloyKot",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "c4a6308f4c0e6c8a4c4c1a4d2b8fd268cbf182a4",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0825",
+      "name": "l3ftal0n3",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "383bb23fa09d461da08732d6755d58a603df5929",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0826",
+      "name": "PainOrbit",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "c2239e5f30d37284be8ba86ba3d6f3dbe4392db0",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0827",
+      "name": "r0maNik",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "d1cd005df3462d77025c204cf229d52c7a976683",
+      "size": [
+        160,
+        160
+      ]
     },
     {
       "id": "npc_0828",
@@ -3923,6 +6223,26 @@
       "name": "nightPlatform",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "b546d521bf532d8e481672bba9cb19edec531a25"
+    },
+    {
+      "id": "npc_0841",
+      "name": "Cooper",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "c8cccfb29284eb3858fa2ec7e77186f0b0a0ace3",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0842",
+      "name": "fl0m",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "bb9508a317c924b3f27ac20ec780824072e38015",
+      "size": [
+        160,
+        160
+      ]
     },
     {
       "id": "npc_0843",
@@ -4231,6 +6551,16 @@
       "git_blob": "6590948bf1b1ee433ecc4316559150017498caf6"
     },
     {
+      "id": "npc_0894",
+      "name": "acoR",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "d13e45b97015baee23fd57ea0971f19eb6cc282a",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
       "id": "npc_0895",
       "name": "echo_kinetic",
       "kind": "AI_FICTIONAL_CHARACTER",
@@ -4351,10 +6681,30 @@
       "git_blob": "a5ef5edc5811e2b18f3bced02f66c0c07c5feb99"
     },
     {
+      "id": "npc_0915",
+      "name": "DemQQ",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "ff188e44e5582b9fe6935ec462697c50c1dd6049",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
       "id": "npc_0916",
       "name": "killerbee_1.6veteran",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "2103811c0cfc520fa266202504cd60aa414b9c2e"
+    },
+    {
+      "id": "npc_0917",
+      "name": "Woro2k",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "9cb2409353e47be384f980665f3e7f1292698eee",
+      "size": [
+        160,
+        160
+      ]
     },
     {
       "id": "npc_0918",
@@ -4397,6 +6747,16 @@
       "name": "smokex",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "5f846a38a0ef9b654a56804269fcf329a2d02d93"
+    },
+    {
+      "id": "npc_0925",
+      "name": "KRIMZ",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "91caa7dd3b3cf39117d323e09c1cb6b359b89f1b",
+      "size": [
+        160,
+        160
+      ]
     },
     {
       "id": "npc_0926",
@@ -4609,10 +6969,30 @@
       "git_blob": "4a044f304b8896406f7d5a318f2649db17152115"
     },
     {
+      "id": "npc_0961",
+      "name": "Snax",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "62f4cda33350602e6d0eec1d2035e38afa2ea5a0",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
       "id": "npc_0962",
       "name": "ak47.longplayer",
       "kind": "AI_FICTIONAL_CHARACTER",
       "git_blob": "cd95dec58c717447aaa9a1f95f516878fbc333bb"
+    },
+    {
+      "id": "npc_0963",
+      "name": "jabbi",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "aa9b5fd86099505bf1523787fb0fafff6f63eb02",
+      "size": [
+        160,
+        160
+      ]
     },
     {
       "id": "npc_0964",
@@ -4811,6 +7191,36 @@
       "name": "chopper",
       "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
       "git_blob": "45afbfcac1393d10592ddd620a323b2d7e82d201"
+    },
+    {
+      "id": "npc_0997",
+      "name": "kyxsan",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "91556615ce9db3a2b317958019f2fa97e1f1d286",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0998",
+      "name": "kyousuke",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "75311aafb29e91c41c659a78f175ed7819be6cec",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_0999",
+      "name": "yuurih",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "a320648207865bffb8c9913e73bc46a0869febd9",
+      "size": [
+        160,
+        160
+      ]
     },
     {
       "id": "npc_900000",
@@ -6963,471 +9373,561 @@
       "source_tile": 27
     },
     {
+      "id": "npc_900255",
+      "name": "FrostGauge",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "270f3d43a6bb055e9d997b5d0534418926653fac",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900256",
+      "name": "WheatGlide",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "5e38d71bc2b4cffd6c79c3d4f70f7c620381d144",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900257",
+      "name": "ThistleTempo",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "e6cc1fb19dda110829d718a6bbfd05469b4f6e7f",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900258",
+      "name": "SableTakt",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "1c551d42be14a5f779fba4ac7fc427fb63b4d68d",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900259",
+      "name": "MossVane",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "6fd0fa273defbccc244a782d5b3642259296432a",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900260",
+      "name": "CobaltKnot",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "cf89bc41ca2fa95353ae9b4d5d29e7c61d0e7fb5",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900261",
+      "name": "JuniperChalk",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "d8709894f2d7bd91480d9c5aaa9f39e8f8967732",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900262",
+      "name": "SatinScope",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "caf185176bd8d5e5f4e4fcb0f09335e9e1559a9e",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900263",
+      "name": "FjordSway",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "674b1fa867f527113865b7adb377e74764926e23",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
       "id": "npc_900264",
       "name": "WrenDrift",
       "kind": "AI_FICTIONAL_CHARACTER",
-      "git_blob": "9591f4679ae627a9af633c99afbd0225f6b00f96",
+      "git_blob": "1965691a34240caaa67cc535eec50f8d66bdeac1",
       "size": [
-        176,
-        176
+        160,
+        160
       ],
-      "source_sheet": "male_only_original_50_2026_12_11",
-      "source_tile": 25,
+      "source_sheet": "realistic_human_roster_36_v1",
+      "source_tile": 1,
       "design_age": 18
     },
     {
       "id": "npc_900265",
       "name": "TundraChalk",
       "kind": "AI_FICTIONAL_CHARACTER",
-      "git_blob": "a31cc3f597e7704c96e6854d3a0c2e2aa3eac413",
+      "git_blob": "2c216813651ea10935fd8b25a54794138a9e75ca",
       "size": [
-        176,
-        176
+        160,
+        160
       ],
-      "source_sheet": "male_only_original_50_2026_12_11",
-      "source_tile": 1,
+      "source_sheet": "realistic_human_roster_36_v1",
+      "source_tile": 2,
       "design_age": 25
     },
     {
       "id": "npc_900266",
       "name": "FernScope",
       "kind": "AI_FICTIONAL_CHARACTER",
-      "git_blob": "ff8ca0de87e8c22c6928c2bc1bc40dce5f696d20",
+      "git_blob": "098870193497f82fa09cf8fae39e87e92fd1f7a4",
       "size": [
-        176,
-        176
+        160,
+        160
       ],
-      "source_sheet": "male_only_original_50_2026_12_11",
-      "source_tile": 18,
+      "source_sheet": "realistic_human_roster_36_v1",
+      "source_tile": 3,
       "design_age": 22
     },
     {
       "id": "npc_900267",
       "name": "LynxSway",
       "kind": "AI_FICTIONAL_CHARACTER",
-      "git_blob": "9ec21e49c0164874e2d305c9d19aa38c39ed9701",
+      "git_blob": "7001ace0d17cf2eee8ead870e5f9933c7b1d59f4",
       "size": [
-        176,
-        176
+        160,
+        160
       ],
-      "source_sheet": "male_only_original_50_2026_12_11",
-      "source_tile": 2,
+      "source_sheet": "realistic_human_roster_36_v1",
+      "source_tile": 4,
       "design_age": 29
     },
     {
       "id": "npc_900268",
       "name": "HazeDrift",
       "kind": "AI_FICTIONAL_CHARACTER",
-      "git_blob": "4fde392cbd2643d038c9643bc69dbac16d2a7861",
+      "git_blob": "cce829ec3f6d9431c7a056443173d16f468aec65",
       "size": [
-        176,
-        176
+        160,
+        160
       ],
-      "source_sheet": "male_only_original_50_2026_12_11",
-      "source_tile": 45,
+      "source_sheet": "realistic_human_roster_36_v1",
+      "source_tile": 5,
       "design_age": 18
     },
     {
       "id": "npc_900269",
       "name": "DunePulse",
       "kind": "AI_FICTIONAL_CHARACTER",
-      "git_blob": "c128a12ec82a1fcb01c1ff09c1e427824fb26cb0",
+      "git_blob": "c8fca56175e7056c45c2fafcc24f7a31a9779de4",
       "size": [
-        176,
-        176
+        160,
+        160
       ],
-      "source_sheet": "male_only_original_50_2026_12_11",
-      "source_tile": 12,
+      "source_sheet": "realistic_human_roster_36_v1",
+      "source_tile": 6,
       "design_age": 32
     },
     {
       "id": "npc_900270",
       "name": "BorealSkein",
       "kind": "AI_FICTIONAL_CHARACTER",
-      "git_blob": "8fba42150cae6000d4e784bbbfb6f38c3066f8ac",
+      "git_blob": "f0820b18853821b508ddf0b6874f65f7151d9c42",
       "size": [
-        176,
-        176
+        160,
+        160
       ],
-      "source_sheet": "male_only_original_50_2026_12_11",
-      "source_tile": 9,
+      "source_sheet": "realistic_human_roster_36_v1",
+      "source_tile": 7,
       "design_age": 28
     },
     {
       "id": "npc_900271",
       "name": "CinderRidge",
       "kind": "AI_FICTIONAL_CHARACTER",
-      "git_blob": "e1af58f1832bc9c4dfb2b215e65e47b691e32aee",
+      "git_blob": "95ecde32cbbd225bac1c651ac81aa2f0970f1e88",
       "size": [
-        176,
-        176
+        160,
+        160
       ],
-      "source_sheet": "male_only_original_50_2026_12_11",
-      "source_tile": 15,
+      "source_sheet": "realistic_human_roster_36_v1",
+      "source_tile": 8,
       "design_age": 21
     },
     {
       "id": "npc_900272",
       "name": "RavenHold",
       "kind": "AI_FICTIONAL_CHARACTER",
-      "git_blob": "581565fcb5fe940c7e003edc404fffd02b96b16f",
+      "git_blob": "9772de9ab79e2623104278a86fd2996346572556",
       "size": [
-        176,
-        176
+        160,
+        160
       ],
-      "source_sheet": "male_only_original_50_2026_12_11",
-      "source_tile": 32,
+      "source_sheet": "realistic_human_roster_36_v1",
+      "source_tile": 9,
       "design_age": 32
     },
     {
       "id": "npc_900273",
       "name": "SaffronShift",
       "kind": "AI_FICTIONAL_CHARACTER",
-      "git_blob": "e5029929a2a6e650a35973848852202610a4a547",
+      "git_blob": "1f5b3e3f5fd9043eff9bb6369d71ffe34c02f9f3",
       "size": [
-        176,
-        176
+        160,
+        160
       ],
-      "source_sheet": "male_only_original_50_2026_12_11",
-      "source_tile": 21,
+      "source_sheet": "realistic_human_roster_36_v1",
+      "source_tile": 10,
       "design_age": 20
     },
     {
       "id": "npc_900274",
       "name": "SeaglassLoop",
       "kind": "AI_FICTIONAL_CHARACTER",
-      "git_blob": "bb821873f41b7f117774fbd32c5c765b150a8530",
+      "git_blob": "1fed5a5526dec78f539bdac914a0f49731ce1b58",
       "size": [
-        176,
-        176
+        160,
+        160
       ],
-      "source_sheet": "male_only_original_50_2026_12_11",
-      "source_tile": 34,
+      "source_sheet": "realistic_human_roster_36_v1",
+      "source_tile": 11,
       "design_age": 27
     },
     {
       "id": "npc_900275",
       "name": "BrambleTrace",
       "kind": "AI_FICTIONAL_CHARACTER",
-      "git_blob": "159544077610d8af5ff9e396e19135a0fa81eb27",
+      "git_blob": "77ee036a9aa18a5f19f7f22e944faf1ab355ee3b",
       "size": [
-        176,
-        176
+        160,
+        160
       ],
-      "source_sheet": "male_only_original_50_2026_12_11",
-      "source_tile": 26,
+      "source_sheet": "realistic_human_roster_36_v1",
+      "source_tile": 12,
       "design_age": 19
     },
     {
       "id": "npc_900276",
       "name": "ClayHush",
       "kind": "AI_FICTIONAL_CHARACTER",
-      "git_blob": "5a1b346596a5baf2b894a14cf982b24e3eea6613",
+      "git_blob": "4388cffb36a026cc9a643128a61ce81c467b22f7",
       "size": [
-        176,
-        176
+        160,
+        160
       ],
-      "source_sheet": "male_only_original_50_2026_12_11",
-      "source_tile": 4,
+      "source_sheet": "realistic_human_roster_36_v1",
+      "source_tile": 13,
       "design_age": 24
     },
     {
       "id": "npc_900277",
       "name": "MartenTide",
       "kind": "AI_FICTIONAL_CHARACTER",
-      "git_blob": "f243abc343ac6517b6d4140d1e73bd25a52702c9",
+      "git_blob": "00f2d2b16fd038c9dd90204e20d03855041af5ea",
       "size": [
-        176,
-        176
+        160,
+        160
       ],
-      "source_sheet": "male_only_original_50_2026_12_11",
-      "source_tile": 40,
+      "source_sheet": "realistic_human_roster_36_v1",
+      "source_tile": 14,
       "design_age": 39
     },
     {
       "id": "npc_900278",
       "name": "VioletCrate",
       "kind": "AI_FICTIONAL_CHARACTER",
-      "git_blob": "8bfc1d7c594e9d7980d25363bff6d65785b1031f",
+      "git_blob": "f82526d8292a5ffc4964ebeb660c171ea3e92935",
       "size": [
-        176,
-        176
+        160,
+        160
       ],
-      "source_sheet": "male_only_original_50_2026_12_11",
-      "source_tile": 7,
+      "source_sheet": "realistic_human_roster_36_v1",
+      "source_tile": 15,
       "design_age": 27
     },
     {
       "id": "npc_900279",
       "name": "ReedRim",
       "kind": "AI_FICTIONAL_CHARACTER",
-      "git_blob": "878a4161f7619acb380bd7a75670b8fb16f33f90",
+      "git_blob": "1aab02781985525b62ec2a07d1843a94f844a23f",
       "size": [
-        176,
-        176
+        160,
+        160
       ],
-      "source_sheet": "male_only_original_50_2026_12_11",
-      "source_tile": 8,
+      "source_sheet": "realistic_human_roster_36_v1",
+      "source_tile": 16,
       "design_age": 27
     },
     {
       "id": "npc_900280",
       "name": "HeronMote",
       "kind": "AI_FICTIONAL_CHARACTER",
-      "git_blob": "78532725714d58599c776eb09f74752dcfd5a985",
+      "git_blob": "8c0b78ca9128f7e6dbbb29f100f905eea8b9ea37",
       "size": [
-        176,
-        176
+        160,
+        160
       ],
-      "source_sheet": "male_only_original_50_2026_12_11",
-      "source_tile": 6,
+      "source_sheet": "realistic_human_roster_36_v1",
+      "source_tile": 17,
       "design_age": 29
     },
     {
       "id": "npc_900281",
       "name": "AlderGrit",
       "kind": "AI_FICTIONAL_CHARACTER",
-      "git_blob": "ef10eb4c6b3c5f83ca56181363bd018db63727a9",
+      "git_blob": "94154077e7c11657d9c32c3f17100df3cf661aa8",
       "size": [
-        176,
-        176
+        160,
+        160
       ],
-      "source_sheet": "male_only_original_50_2026_12_11",
-      "source_tile": 11,
+      "source_sheet": "realistic_human_roster_36_v1",
+      "source_tile": 18,
       "design_age": 20
     },
     {
       "id": "npc_900282",
       "name": "MicaTurn",
       "kind": "AI_FICTIONAL_CHARACTER",
-      "git_blob": "e3bfcc74ac74ceb01b34c56a91002f67b3dcd6fa",
+      "git_blob": "3a9b07e9c0d731e79c4319d2e787663823334540",
       "size": [
-        176,
-        176
+        160,
+        160
       ],
-      "source_sheet": "male_only_original_50_2026_12_11",
-      "source_tile": 14,
+      "source_sheet": "realistic_human_roster_36_v1",
+      "source_tile": 19,
       "design_age": 21
     },
     {
       "id": "npc_900283",
       "name": "KiteMark",
       "kind": "AI_FICTIONAL_CHARACTER",
-      "git_blob": "35190ae468345e80c95b553ace8a6622a8727e29",
+      "git_blob": "8ee1aa116c5653d0e516fb27119e7695615611b0",
       "size": [
-        176,
-        176
+        160,
+        160
       ],
-      "source_sheet": "male_only_original_50_2026_12_11",
-      "source_tile": 30,
+      "source_sheet": "realistic_human_roster_36_v1",
+      "source_tile": 20,
       "design_age": 41
     },
     {
       "id": "npc_900284",
       "name": "CrescentSwivel",
       "kind": "AI_FICTIONAL_CHARACTER",
-      "git_blob": "56cdec69c56d179c5eecd0456d78469b440f35e9",
+      "git_blob": "ddcffd534a079f3f820cb68a854cea0d8c7f5933",
       "size": [
-        176,
-        176
+        160,
+        160
       ],
-      "source_sheet": "male_only_original_50_2026_12_11",
-      "source_tile": 31,
+      "source_sheet": "realistic_human_roster_36_v1",
+      "source_tile": 21,
       "design_age": 26
     },
     {
       "id": "npc_900285",
       "name": "IrisTap",
       "kind": "AI_FICTIONAL_CHARACTER",
-      "git_blob": "b552eaa2a7a26d85fd3233a7d3888fe3a69407c2",
+      "git_blob": "fce7b540d22bcd96ed277ba7415c76bfd1707f57",
       "size": [
-        176,
-        176
+        160,
+        160
       ],
-      "source_sheet": "male_only_original_50_2026_12_11",
-      "source_tile": 24,
+      "source_sheet": "realistic_human_roster_36_v1",
+      "source_tile": 22,
       "design_age": 19
     },
     {
       "id": "npc_900286",
       "name": "MapleDash",
       "kind": "AI_FICTIONAL_CHARACTER",
-      "git_blob": "888f3bfeb6f733e4fa34f5a80cae03b52433b6c0",
+      "git_blob": "cd0f4124fb49ab8ee3ad6aecfe8a391d2cccac77",
       "size": [
-        176,
-        176
+        160,
+        160
       ],
-      "source_sheet": "male_only_original_50_2026_12_11",
-      "source_tile": 28,
+      "source_sheet": "realistic_human_roster_36_v1",
+      "source_tile": 23,
       "design_age": 19
     },
     {
       "id": "npc_900287",
       "name": "FallowPace",
       "kind": "AI_FICTIONAL_CHARACTER",
-      "git_blob": "802c245b275f6643056ea32272a8b40f56b5d8fd",
+      "git_blob": "d8d04c2e2f7666c8cc379f6ecc7de5a322e93103",
       "size": [
-        176,
-        176
+        160,
+        160
       ],
-      "source_sheet": "male_only_original_50_2026_12_11",
-      "source_tile": 35,
+      "source_sheet": "realistic_human_roster_36_v1",
+      "source_tile": 24,
       "design_age": 19
     },
     {
       "id": "npc_900288",
       "name": "FlintWick",
       "kind": "AI_FICTIONAL_CHARACTER",
-      "git_blob": "ad7d7f98a318d6bac758ff7c31a4136597828e56",
+      "git_blob": "b089632809365d9ab775190a01a3c20c97384e63",
       "size": [
-        176,
-        176
+        160,
+        160
       ],
-      "source_sheet": "male_only_original_50_2026_12_11",
-      "source_tile": 42,
+      "source_sheet": "realistic_human_roster_36_v1",
+      "source_tile": 25,
       "design_age": 32
     },
     {
       "id": "npc_900289",
       "name": "MarbleLatch",
       "kind": "AI_FICTIONAL_CHARACTER",
-      "git_blob": "ac239be4e296fcffb7e224a667d8fad85cd8cd4f",
+      "git_blob": "43d3bcc3d669dac78f2ab74f027b6b15cfc9ed75",
       "size": [
-        176,
-        176
+        160,
+        160
       ],
-      "source_sheet": "male_only_original_50_2026_12_11",
-      "source_tile": 27,
+      "source_sheet": "realistic_human_roster_36_v1",
+      "source_tile": 26,
       "design_age": 21
     },
     {
       "id": "npc_900290",
       "name": "RookThread",
       "kind": "AI_FICTIONAL_CHARACTER",
-      "git_blob": "929668b56158ecb62ea942ca0748e7d2f371fea4",
+      "git_blob": "a6bc98f48868a22f05bce8bdafa22881fb9c901c",
       "size": [
-        176,
-        176
+        160,
+        160
       ],
-      "source_sheet": "male_only_original_50_2026_12_11",
-      "source_tile": 37,
+      "source_sheet": "realistic_human_roster_36_v1",
+      "source_tile": 27,
       "design_age": 27
     },
     {
       "id": "npc_900291",
       "name": "EmberFrame",
       "kind": "AI_FICTIONAL_CHARACTER",
-      "git_blob": "ad003fea04f6a346d528c74e4cfeec09517d4329",
+      "git_blob": "1798a9710ca1705fc90b2aeebc222ba573f2f0a6",
       "size": [
-        176,
-        176
+        160,
+        160
       ],
-      "source_sheet": "male_only_original_50_2026_12_11",
-      "source_tile": 48,
+      "source_sheet": "realistic_human_roster_36_v1",
+      "source_tile": 28,
       "design_age": 26
     },
     {
       "id": "npc_900292",
       "name": "AshenRift",
       "kind": "AI_FICTIONAL_CHARACTER",
-      "git_blob": "3aa418b2d6aa3ad67eadbd887ecab69b297b9ed7",
+      "git_blob": "5f1f93856774d888d892e6e8e32952fe4f3fd221",
       "size": [
-        176,
-        176
+        160,
+        160
       ],
-      "source_sheet": "male_only_original_50_2026_12_11",
-      "source_tile": 22,
+      "source_sheet": "realistic_human_roster_36_v1",
+      "source_tile": 29,
       "design_age": 34
     },
     {
       "id": "npc_900293",
       "name": "PloverStep",
       "kind": "AI_FICTIONAL_CHARACTER",
-      "git_blob": "0771176d57e050c7c870684c99e8dcab1a639775",
+      "git_blob": "941fdaac8d5f668cc547b77fe993423eb19e71ae",
       "size": [
-        176,
-        176
+        160,
+        160
       ],
-      "source_sheet": "male_only_original_50_2026_12_11",
-      "source_tile": 44,
+      "source_sheet": "realistic_human_roster_36_v1",
+      "source_tile": 30,
       "design_age": 19
     },
     {
       "id": "npc_900294",
       "name": "BirchBeam",
       "kind": "AI_FICTIONAL_CHARACTER",
-      "git_blob": "d07173684477c47e582911626566a0aad958292b",
+      "git_blob": "838d5e2d026536d8c5605ee3ffc6c88d993dd3af",
       "size": [
-        176,
-        176
+        160,
+        160
       ],
-      "source_sheet": "male_only_original_50_2026_12_11",
-      "source_tile": 10,
+      "source_sheet": "realistic_human_roster_36_v1",
+      "source_tile": 31,
       "design_age": 31
     },
     {
       "id": "npc_900295",
       "name": "PineFlick",
       "kind": "AI_FICTIONAL_CHARACTER",
-      "git_blob": "272e1233c389e1384980b315f3d4998e807ed4a3",
+      "git_blob": "9ecf090863cad474b10719fe329f87c21612dfcd",
       "size": [
-        176,
-        176
+        160,
+        160
       ],
-      "source_sheet": "male_only_original_50_2026_12_11",
-      "source_tile": 20,
+      "source_sheet": "realistic_human_roster_36_v1",
+      "source_tile": 32,
       "design_age": 35
     },
     {
       "id": "npc_900296",
       "name": "SparrowPry",
       "kind": "AI_FICTIONAL_CHARACTER",
-      "git_blob": "c71011495e3f8714ed845bc78eeb461c4d23c769",
+      "git_blob": "54d2fad0ab78b29d7bd972af8e09a429ad71244c",
       "size": [
-        176,
-        176
+        160,
+        160
       ],
-      "source_sheet": "male_only_original_50_2026_12_11",
-      "source_tile": 41,
+      "source_sheet": "realistic_human_roster_36_v1",
+      "source_tile": 33,
       "design_age": 22
     },
     {
       "id": "npc_900297",
       "name": "WillowWire",
       "kind": "AI_FICTIONAL_CHARACTER",
-      "git_blob": "f57cc9a6d4169ebcef3240bfb1c395d4acf23eb3",
+      "git_blob": "0bed68e6001d2a8bdee972be969793d624aa8709",
       "size": [
-        176,
-        176
+        160,
+        160
       ],
-      "source_sheet": "male_only_original_50_2026_12_11",
-      "source_tile": 38,
+      "source_sheet": "realistic_human_roster_36_v1",
+      "source_tile": 34,
       "design_age": 27
     },
     {
       "id": "npc_900298",
       "name": "HollowRelay",
       "kind": "AI_FICTIONAL_CHARACTER",
-      "git_blob": "80d7309392ca5873c8c59da7ec139ecf8a986915",
+      "git_blob": "4465be46596b110b7941655092ec5f57949621d3",
       "size": [
-        176,
-        176
+        160,
+        160
       ],
-      "source_sheet": "male_only_original_50_2026_12_11",
-      "source_tile": 50,
+      "source_sheet": "realistic_human_roster_36_v1",
+      "source_tile": 35,
       "design_age": 40
     },
     {
       "id": "npc_900299",
       "name": "LarchArc",
       "kind": "AI_FICTIONAL_CHARACTER",
-      "git_blob": "b1bfa290928c7ba48d7c36c13ebfe6c99d6c23df",
+      "git_blob": "92cf8db1126b7d7b1eb0177fdbf5857b4d1f77a0",
       "size": [
-        176,
-        176
+        160,
+        160
       ],
-      "source_sheet": "male_only_original_50_2026_12_11",
-      "source_tile": 47,
+      "source_sheet": "realistic_human_roster_36_v1",
+      "source_tile": 36,
       "design_age": 30
     },
     {
@@ -7980,5 +10480,49 @@
       ],
       "source_commit": "f625350c3a94ad4ac7f903d11893123f2ffa3854"
     }
-  ]
+  ],
+  "special_portraits": [
+    {
+      "id": "npc_900130",
+      "name": "EvilArthas",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "path": "assets/characters/evil_arthas.webp",
+      "git_blob": "a2e8ca30471336ddb1adf19f59a7830a7433658d",
+      "format": "webp"
+    },
+    {
+      "id": "npc_900151",
+      "name": "Cristiano Ronaldo",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "path": "assets/characters/npc_900151.svg",
+      "git_blob": "e78e4698629dcbe690b2521d8630701681b87312",
+      "format": "svg"
+    },
+    {
+      "id": "npc_900152",
+      "name": "Lionel Messi",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "path": "assets/characters/npc_900152.svg",
+      "git_blob": "49c6a8b4188fa5d8d9facfffdf879386aaee7564",
+      "format": "svg"
+    },
+    {
+      "id": "npc_900153",
+      "name": "Neymar Jr",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "path": "assets/characters/npc_900153.svg",
+      "git_blob": "38c76082c7436b5367345d68cb4d446f4326803b",
+      "format": "svg"
+    },
+    {
+      "id": "npc_900154",
+      "name": "LeBron James",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "path": "assets/characters/npc_900154.svg",
+      "git_blob": "c67002bec18dc1b90268352caf822b7066f2e8e5",
+      "format": "svg"
+    }
+  ],
+  "special_portraits_count": 5,
+  "total_unique_portraits": 1350
 }
