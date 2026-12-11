@@ -103,6 +103,13 @@ func _initialize()->void:
 	assert(Trade.purchase(c,buyer,uid,1))
 	assert(Trade.publish(c,buyer,uid,150,2))
 	assert(Trade.purchase(c,next_buyer,uid,2))
-	assert(Trade.state(c)["resale_profit"][buyer]==42)
+	# Commission is rounded down to whole dollars: floor(150*5/100)=7.
+	# Assert both the actual money transfer and its historical cost basis.
+	assert(Trade.fee(150)==7)
+	assert(Trade.state(c)["resale_profit"][buyer]==43)
+	var trade_state:=Trade.state(c)
+	var last_sale: Dictionary=trade_state["history"][str(trade_state["serial"])]
+	assert(int(last_sale["fee"])==7 and int(last_sale["resale_profit"])==43)
+	assert(trade_state["cost_basis"][uid]=={"owner":next_buyer,"price":150})
 	print("PASS NPC contract escrow/return/reputation, real batch input, T1 promotion/refund, resale margin. Weekly eligibility: ",rates)
 	quit()
