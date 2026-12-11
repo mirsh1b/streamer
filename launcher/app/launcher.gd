@@ -56,6 +56,10 @@ var available_label: Label
 var connection: Label
 var news_title: Label
 var news_body: Label
+var news_meta: Label
+var hero_state: Label
+var hero_state_card: Panel
+var transfer_hint: Label
 var news_cache: Dictionary = {}
 var news_page := 0
 var news_signature := ""
@@ -448,7 +452,12 @@ func build() -> void:
 	artwork.stretch_mode=TextureRect.STRETCH_SCALE
 	artwork.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	hero_card.add_child(artwork)
-	label("NEXT ROUND  /  CAREER SIMULATOR",Rect2(28,16,650,30),15,Color("f7a16b"),true,hero_card)
+	label("NEXT ROUND  /  CAREER SIMULATOR",Rect2(28,16,382,30),15,Color("f7a16b"),true,hero_card)
+	hero_state_card=panel(Rect2(418,17,260,28),"1a2026","39404a",hero_card)
+	hero_state_card.name="LauncherHeroStateCard"
+	hero_state=label("●  ПРОВЕРКА СОСТОЯНИЯ",Rect2(10,1,240,26),13,MUTED,true,hero_state_card)
+	hero_state.name="LauncherHeroState"
+	hero_state.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	var hero := TextureRect.new()
 	hero.name = "LauncherBrandHero"
 	hero.position = Vector2(16,55)
@@ -497,17 +506,22 @@ func build() -> void:
 	discard_patch = button("Выбрать новый патч",Rect2(293,654,220,30),discard_pending)
 	discard_patch.name = "DiscardPatch"
 	discard_patch.add_theme_font_size_override("font_size",14)
-	status = label("Готов к проверке",Rect2(526,565,568,32),17,WHITE,true)
+	status = label("Готов к проверке",Rect2(539,562,458,32),17,WHITE,true)
+	status.mouse_filter=Control.MOUSE_FILTER_PASS
 	progress = ProgressBar.new()
-	progress.position = Vector2(526,612)
-	progress.size = Vector2(488,15)
+	progress.position = Vector2(539,603)
+	progress.size = Vector2(540,14)
 	progress.show_percentage = false
 	progress.add_theme_stylebox_override("background",style(Color("20242c"),Color("30353f"),8))
 	progress.add_theme_stylebox_override("fill",style(ORANGE,Color("ff9250"),8))
 	add_child(progress)
-	percent = label("0%",Rect2(1034,600,70,37),22,WHITE,true)
-	details = label("Сборки из GitHub Releases",Rect2(526,654,280,30),14,MUTED)
+	percent = label("0%",Rect2(1002,562,77,32),22,WHITE,true)
+	percent.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	details = label("Сборки из GitHub Releases",Rect2(539,621,540,24),14,MUTED)
 	details.mouse_filter = Control.MOUSE_FILTER_PASS
+	transfer_hint=label("",Rect2(539,654,267,30),14,Color("f3ab7d"),true)
+	transfer_hint.name="TransferEta"
+	transfer_hint.visible=false
 	recovery_button = button("Папка игры",Rect2(812,654,180,30),launch_recovery)
 	recovery_button.name = "LaunchRecovery"
 	recovery_button.add_theme_font_size_override("font_size",14)
@@ -539,7 +553,8 @@ func build() -> void:
 	button("Все новости ›",Rect2(1476,135,133,35),show_tab.bind(1)).name = "AllNews"
 	var featured := panel(Rect2(1140,185,467,184),"1d1816","66412c")
 	featured.name="LauncherFeaturedNews"
-	label("01 / ПОСЛЕДНЕЕ ОБНОВЛЕНИЕ",Rect2(16,8,425,28),13,Color("ffad79"),true,featured)
+	news_meta=label("01 / ПОСЛЕДНЕЕ ОБНОВЛЕНИЕ",Rect2(16,8,435,28),13,Color("ffad79"),true,featured)
+	news_meta.name="LauncherNewsMeta"
 	news_title = label("Последняя сборка",Rect2(16,40,435,45),23,WHITE,true,featured)
 	news_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	news_body = label("Проверка релизов покажет доступную версию игры.",Rect2(16,89,435,54),17,Color("d4c7bf"),false,featured)
@@ -622,25 +637,44 @@ func show_tab(tab: int) -> void:
 			shot_path.tooltip_text=shot_path.text
 			shot_path.mouse_filter=Control.MOUSE_FILTER_PASS
 		4:
-			panel(Rect2(25,91,1518,229),"15191e","343b45",overlay)
-			label("ОБНОВЛЕНИЯ И УСТАНОВКА",Rect2(49,92,1400,21),13,ORANGE,true,overlay)
+			panel(Rect2(35,91,1498,229),"15191e","343b45",overlay)
+			label("ОБНОВЛЕНИЯ И УСТАНОВКА",Rect2(53,99,780,23),13,ORANGE,true,overlay)
+			var update_info := panel(Rect2(845,109,669,193),"101217","30343d",overlay)
+			label("ПОЛИТИКА ОБНОВЛЕНИЙ",Rect2(16,10,635,28),14,Color("f3ab7d"),true,update_info)
+			var auto_game_state := label("",Rect2(16,48,635,29),18,WHITE,true,update_info)
+			auto_game_state.name="SettingsAutoGameState"
+			var auto_launcher_state := label("",Rect2(16,80,635,29),18,WHITE,true,update_info)
+			auto_launcher_state.name="SettingsAutoLauncherState"
+			label("Обновления не запускаются во время игры.",Rect2(16,119,635,26),16,MUTED,false,update_info)
+			label("Предыдущая версия и сохранения остаются на диске.",Rect2(16,149,635,26),16,MUTED,false,update_info)
 			var toggle := CheckButton.new()
 			toggle.name = "AutoCheck"
 			toggle.text = "Автоматически проверять и устанавливать обновления игры"
-			toggle.position = Vector2(49,121)
+			toggle.position = Vector2(53,132)
+			toggle.add_theme_font_size_override("font_size",18)
 			toggle.button_pressed = auto_update
-			toggle.toggled.connect(func(value): auto_update=value; _save_settings(); tab_status.text="Настройки сохранены" if U.read("user://settings.json").get("auto_check") == value else "Ошибка записи настроек")
+			toggle.toggled.connect(func(value):
+				auto_update=value
+				_save_settings()
+				tab_status.text="Настройки сохранены" if U.read("user://settings.json").get("auto_check")==value else "Ошибка записи настроек"
+				refresh_settings_summary())
 			overlay.add_child(toggle)
 			self_toggle = CheckButton.new()
 			self_toggle.name = "AutoLauncherUpdate"
 			self_toggle.text = "Автоматически устанавливать обновления лаунчера"
-			self_toggle.position = Vector2(49,154)
+			self_toggle.position = Vector2(53,168)
+			self_toggle.add_theme_font_size_override("font_size",18)
 			self_toggle.button_pressed = auto_self
-			self_toggle.toggled.connect(func(value): auto_self=value; _save_settings())
+			self_toggle.toggled.connect(func(value):
+				auto_self=value
+				_save_settings()
+				tab_status.text="Настройки сохранены" if U.read("user://settings.json").get("auto_self")==value else "Ошибка записи настроек"
+				refresh_settings_summary())
 			overlay.add_child(self_toggle)
-			button("Открыть папку игры",Rect2(35,190,300,52),func(): open_folder(U.directory(local) if U.valid(local) else U.root()),false,overlay).name = "OpenGameFolder"
-			button("Вернуть предыдущую версию",Rect2(35,260,360,52),func(): show_tab(0); rollback(),false,overlay).name = "Rollback"
-			button("Снять фиксацию версии",Rect2(420,260,300,52),func(): show_tab(0); resume_updates(),false,overlay).name = "ResumeUpdates"
+			save_secondary("Открыть папку игры",Rect2(53,215,345,40),"OpenGameFolder",preload("res://save_folder.svg"),func(): open_folder(U.directory(local) if U.valid(local) else U.root()),overlay)
+			button("Вернуть предыдущую версию",Rect2(53,265,365,40),func(): show_tab(0); rollback(),false,overlay).name = "Rollback"
+			button("Снять фиксацию версии",Rect2(430,265,360,40),func(): show_tab(0); resume_updates(),false,overlay).name = "ResumeUpdates"
+			refresh_settings_summary()
 			var save_card := panel(Rect2(35,330,1498,196),"181615","513829",overlay)
 			save_card.name = "SaveManagementCard"
 			label("СОХРАНЕНИЯ И РЕЗЕРВНЫЕ КОПИИ",Rect2(18,10,800,29),20,WHITE,true,save_card)
@@ -796,6 +830,47 @@ func capture_launcher() -> void:
 func update_available() -> bool:
 	return online and U.valid(remote) and remote.get("commit")!=local.get("commit") and pinned_commit.is_empty()
 
+func refresh_settings_summary() -> void:
+	if selected_tab!=4 or not is_instance_valid(overlay): return
+	var game_auto := overlay.find_child("SettingsAutoGameState",true,false) as Label
+	var launcher_auto := overlay.find_child("SettingsAutoLauncherState",true,false) as Label
+	if is_instance_valid(game_auto):
+		game_auto.text="Игра  /  "+("Автоматически" if auto_update else "Вручную")
+		game_auto.add_theme_color_override("font_color",GREEN if auto_update else MUTED)
+	if is_instance_valid(launcher_auto):
+		launcher_auto.text="Лаунчер  /  "+("Автоматически" if auto_self else "Вручную")
+		launcher_auto.add_theme_color_override("font_color",GREEN if auto_self else MUTED)
+
+func refresh_hero_state(installed_ok: bool, remote_ok: bool, same_build: bool) -> void:
+	var caption := "●  УСТАНОВЛЕНА"
+	var tint := MUTED
+	if launching or (game_pid>0 and not game_ready):
+		caption="●  ЗАПУСК ИГРЫ"
+		tint=Color("f3ab7d")
+	elif _game_running():
+		caption="●  ИГРА ЗАПУЩЕНА"
+		tint=GREEN
+	elif busy:
+		caption="●  ИДЁТ ОПЕРАЦИЯ"
+		tint=Color("f3ab7d")
+	elif not pinned_commit.is_empty() and installed_ok:
+		caption="●  ВЕРСИЯ ЗАФИКСИРОВАНА"
+		tint=Color("f3ab7d")
+	elif not pending_patch.is_empty():
+		caption="●  НЕЗАВЕРШЁННЫЙ ПАТЧ"
+		tint=Color("f3ab7d")
+	elif not installed_ok:
+		caption="●  НЕ УСТАНОВЛЕНА"
+	elif same_build:
+		caption="●  АКТУАЛЬНАЯ ВЕРСИЯ"
+		tint=GREEN
+	elif remote_ok and update_available():
+		caption="●  ДОСТУПНО ОБНОВЛЕНИЕ"
+		tint=Color("f3ab7d")
+	hero_state.text=caption
+	hero_state.add_theme_color_override("font_color",tint)
+	hero_state_card.add_theme_stylebox_override("panel",style(Color("171c21"),tint.darkened(0.60),7))
+
 func refresh() -> void:
 	# Build numbers are presentation only; equality still uses the complete SHA.
 	var installed_ok := U.valid(local)
@@ -808,6 +883,7 @@ func refresh() -> void:
 	installed_label.tooltip_text = BuildInfo.tooltip(local) if installed_ok else ""
 	available_label.tooltip_text = BuildInfo.tooltip(remote) if remote_ok else "Проверка релиза недоступна"
 	available_label.add_theme_color_override("font_color",GREEN if same_build else (ORANGE if update_available() else MUTED))
+	refresh_hero_state(installed_ok,remote_ok,same_build)
 	var locked := busy or _game_running()
 	self_button.disabled = locked or not _self_supported()
 	self_button.text = "↻  Обновить лаунчер v1" if self_available() else "↻  Обновить лаунчер"
@@ -832,8 +908,12 @@ func refresh() -> void:
 	var items: Array=feed.get("news",[])
 	news_title.text=BuildInfo.title(feed) if not feed.is_empty() else "Последняя сборка"
 	news_body.text=str(items[0]["title"]) if not items.is_empty() else "Важные изменения появятся в новостях."
+	news_meta.text="01 / ПОСЛЕДНЕЕ ОБНОВЛЕНИЕ" if items.is_empty() else str(items[0]["category"]).to_upper()+"  /  "+News.date_caption(str(items[0]["date"]))
+	news_body.tooltip_text=str(items[0]["body"]) if not items.is_empty() else ""
+	news_body.mouse_filter=Control.MOUSE_FILTER_PASS
 	if selected_tab==1: render_news()
 	refresh_save_controls()
+	refresh_settings_summary()
 
 func self_available() -> bool:
 	return SelfUpdate.valid(self_remote) and int(self_remote["number"])>_self_number()
@@ -1783,6 +1863,8 @@ func smooth_progress(target: float, delta: float) -> void:
 
 func _process(_delta: float) -> void:
 	poll_playtime()
+	if not is_instance_valid(transfer_hint): return
+	if transfer_hint.visible!=downloading: transfer_hint.visible=downloading
 	if downloading:
 		var received := disk_bytes(curl_download_path) if not curl_download_path.is_empty() else http.get_downloaded_bytes()
 		if not range_jobs.is_empty():
@@ -1806,8 +1888,10 @@ func _process(_delta: float) -> void:
 			speed_sample_ms = now
 			speed_sample_bytes = amount
 		details.text = "%.1f / %.1f МБ  ·  %.1f МБ/с" % [float(amount)/1048576.0,float(download_total)/1048576.0,speed_mbps]
-		var eta := " · осталось ~%d сек."%ceili(float(maxi(0,download_total-amount))/1048576.0/speed_mbps) if speed_mbps>0.01 else ""
-		details.tooltip_text=details.text+eta
+		var seconds_left := ceili(float(maxi(0,download_total-amount))/1048576.0/speed_mbps) if speed_mbps>0.01 else -1
+		var eta := "Осталось ~%d:%02d"%[floori(float(seconds_left)/60.0),seconds_left%60] if seconds_left>=0 else "Расчёт времени…"
+		if transfer_hint.text!=eta: transfer_hint.text=eta
+		details.tooltip_text=details.text+" · "+eta
 	if game_pid>0:
 		var now := Time.get_ticks_msec()
 		if now-launch_poll_ms>=500 and (not game_ready or launch_cancelled):
