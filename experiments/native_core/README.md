@@ -4,7 +4,7 @@ The two shipping GDExtensions use the official Godot 4.8 x86-64 ABI (`4.8.stable
 
 - native_round.cpp: combat event simulation for round models 1–4, MR12/MR15 versions; purchases, captain selection, event recording, settlement, rating and save data remain authoritative in GDScript. No event is discarded. The original loop remains the fallback.
 - native_core.cpp: exact party balancing, ranked interest, daily routine profiles, training motivation and attribute growth. The live injury/availability/commitment checks and common player/NPC training credit ledger remain in GDScript.
-- `tools/build_native_payload.py` accepts only the pinned official Godot 4.8 ABI derives the exact ABI header from the supplied Godot binary, and builds both modules. Native payloads are hashed and embedded as raw bytes in the pack. They are extracted and rechecked at runtime. Unsupported engine/platform or absent payload uses the regular game. Set NR_DISABLE_NATIVE=1 before launch to run the ordinary script path.
+- `tools/build_native_payload.py` accepts only the pinned official Godot 4.8 ABI. It derives the exact ABI header from the supplied Godot binary and builds both modules. Native payloads are hashed and embedded as raw bytes in the pack. They are extracted and rechecked at runtime. Unsupported engine/platform or absent payload uses the regular game. Set NR_DISABLE_NATIVE=1 before launch to run the ordinary script path.
 - Windows release publication requires actual Windows parity tests with the exact native payload and successful startup of the packed executable with native activation. The launcher retains the existing EXE/PCK/manifest contract.
 
 The isolated `run.py` fixture also pins its ABI check to Godot 4.8.

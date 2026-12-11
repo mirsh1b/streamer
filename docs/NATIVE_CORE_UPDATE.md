@@ -6,7 +6,7 @@
 - Production native bootstrap, payload builder and both C++ modules are pinned to official `4.8.stable.official.6b1d9928d`; Godot 4.7.2 native payloads are no longer accepted by the shipping runtime.
 - Full validation, 720p UI smoke and Windows export workflows use Godot 4.8. Windows archive/template paths use `4.8`, while setup-godot receives `4.8.0`.
 - Root and launcher setup documentation now names Godot 4.8. The isolated V3 combat prototype remains explicitly historical and pinned to its separately tested 4.7.2 API fixture; it is not included in shipping builds.
-- Native module rebuild, project import, export, startup and save-compatibility verification remain pending an approved test pass. No CI, test or simulation was started during this source migration.
+- Native module rebuild, project import, export, startup and save-compatibility verification remain pending an approved test pass. No tests or simulations were manually dispatched. Pushes to `main` automatically triggered the repository's configured GitHub Actions workflows.
 
 Начало: 2026-12-11, исходная ревизия 301fda5b5872b534ec803e872b75e12715fdb73a.
 
