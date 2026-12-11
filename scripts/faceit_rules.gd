@@ -1501,12 +1501,19 @@ const SCOUTING_FIELD := "faceit_scouting_v1"
 const SCOUTING_DAILY_RETENTION := 0.9995
 const SCOUTING_BASE_GAIN := 12.5 # 2.5x the former 5% per encounter.
 
+static func _legacy_scouting_progress(career: Dictionary, id: String) -> float:
+	var social_state: Variant = career.get("faceit_social", {})
+	if not social_state is Dictionary: return 0.0
+	var together := int(social_state.get("shared_matches", {}).get(id, {}).get("played", 0))
+	var against := int(social_state.get("rivals", {}).get(id, {}).get("played", 0))
+	return minf(100.0, SCOUTING_BASE_GAIN * (float(together) * 2.0 + float(against) * 1.5))
+
 static func scouting_progress(career: Dictionary, id: String) -> float:
 	if id.is_empty() or id == "you": return 0.0
 	var root: Variant = career.get(SCOUTING_FIELD, {})
-	if not root is Dictionary: return 0.0
+	if not root is Dictionary: return _legacy_scouting_progress(career, id)
 	var row: Variant = root.get(id, {})
-	if not row is Dictionary: return 0.0
+	if not row is Dictionary: return _legacy_scouting_progress(career, id)
 	var stored := clampf(float(row.get("progress", 0.0)), 0.0, 100.0)
 	var age := maxi(0, int(career.get("day", 1)) - int(row.get("last_day", career.get("day", 1))))
 	return clampf(stored * pow(SCOUTING_DAILY_RETENTION, float(age)), 0.0, 100.0)
@@ -1528,7 +1535,7 @@ static func _record_scouting_match(career: Dictionary, lobby: Dictionary) -> voi
 				multiplier = 3.0 if id in party else 2.0
 			var previous: Variant = root.get(id, {})
 			var row: Dictionary = previous.duplicate(true) if previous is Dictionary else {}
-			var progress := clampf(float(row.get("progress", 0.0)), 0.0, 100.0)
+			var progress := clampf(float(row.get("progress", _legacy_scouting_progress(career, id))), 0.0, 100.0)
 			var age := maxi(0, day - int(row.get("last_day", day)))
 			progress *= pow(SCOUTING_DAILY_RETENTION, float(age))
 			row["progress"] = minf(100.0, progress + SCOUTING_BASE_GAIN * multiplier)
