@@ -181,7 +181,7 @@ static func _date_line(ui,card: Dictionary,entry: Dictionary) -> String:
 		parts.append("Время начала не сохранено")
 	if MatchDate.valid_stamp(finished):
 		parts.append("Завершён: "+MatchDate.format(finished))
-	return "  ·  ".join(parts)
+	return parts[0] if parts.size()==1 else parts[0]+"  ·  "+parts[1]
 
 static func _name_link(ui,window: Node,grid: GridContainer,p: Dictionary,selected: bool,ink: Color,fill: Color) -> Button:
 	var b := Button.new()
