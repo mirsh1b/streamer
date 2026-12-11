@@ -271,6 +271,9 @@ var preferences_path := InterfaceUI.PREFS_PATH
 var scoreboard_sort := "KILLS"
 var scoreboard_ascending := false
 var queue_generation := 0
+var queue_clock_advancing := false
+var queue_cancel_pending := false
+var queue_cancel_refresh := true
 var match_pacing_scale := 1.0 # Regression tests can accelerate waits without changing the state machine.
 const REST_SPEEDS := [0, 1, 2, 4]
 var rest_speed := 0 # No artificial timer at maximum speed.
@@ -298,8 +301,8 @@ var room_journal_round := -1
 var room_timeline: GridContainer
 var room_timeline_round := -1
 var room_details_open := false
-const SEARCH_MIN_SECONDS := 4
-const SEARCH_STEP_SECONDS := 2
+const SEARCH_STEP_MINUTES := 3
+const SEARCH_LIMIT_MINUTES := 60
 const ACCEPT_SECONDS := 15
 const WARMUP_SECONDS := 4.0
 const ROUND_SECONDS := 1.0
@@ -1719,7 +1722,9 @@ func _run_match() -> void:
 	pending_lobby = {}
 	var started_at := SharedQueue.stamp(int(career["day"]),int(Calendar.state(career)["minute"]))
 	SharedQueue.begin_human(career,queued_party,started_at)
-	SharedQueue.refresh(career,int(career["day"]),int(Calendar.state(career)["minute"]),FaceitWorld.live_ids(career),queued_party+aim_busy_ids)
+	queue_cancel_pending=false
+	queue_cancel_refresh=true
+	clock_accumulator=0.0
 	var ranges := FaceitRules.search_ranges(career,queued_party)
 	var stage := 0
 	var waited_minutes := 0
@@ -1732,9 +1737,28 @@ func _run_match() -> void:
 		var radius := int(ranges[mini(stage,ranges.size()-1)])
 		SharedQueue.set_human_radius(career,radius)
 		_update_queue_status(radius,waited_minutes)
-		var wait_seconds := SEARCH_MIN_SECONDS if stage==0 else SEARCH_STEP_SECONDS
-		await get_tree().create_timer(float(wait_seconds)*match_pacing_scale).timeout
+		# Search owns the clock while normal manual time is locked. Use the
+		# ordinary three-minute simulation quantum and 1x career-time rate.
+		# The radius stays unchanged throughout this actual waiting interval.
+		var step := mini(SEARCH_STEP_MINUTES,SEARCH_LIMIT_MINUTES-waited_minutes)
+		if step<=0: break
+		await get_tree().create_timer(float(step)/CLOCK_MINUTES_PER_SECOND*maxf(0.05,match_pacing_scale)).timeout
 		if token!=queue_generation or not match_busy: return
+		var before := SharedQueue.stamp(int(career["day"]),int(Calendar.state(career)["minute"]))
+		queue_clock_advancing=true
+		await _advance_clock(step,true,queued_party,true)
+		queue_clock_advancing=false
+		# A cooperative simulation can yield to Cancel or OS-close. Never
+		# unlock the career or save it halfway through a calendar segment.
+		if queue_cancel_pending:
+			var refresh_cancel := queue_cancel_refresh and not close_requested
+			_cancel_search(refresh_cancel)
+			return
+		if token!=queue_generation or not match_busy: return
+		var after := SharedQueue.stamp(int(career["day"]),int(Calendar.state(career)["minute"]))
+		if after<=before: break
+		waited_minutes=after-started_at
+		_update_queue_status(radius,waited_minutes)
 		failure_reason=Calendar.reason(career,"FACEIT")
 		if not failure_reason.is_empty(): break
 		# Friends cannot be silently retained past the start of work, practice,
@@ -1752,16 +1776,10 @@ func _run_match() -> void:
 		pending_lobby={}
 		_show_queue_rejection()
 		_refresh_queue_count()
-		if waited_minutes>=60: break
-		# The range for the next poll is visible to the shared scheduler
-		# before it allocates new background matches at an arrival tick.
+		if waited_minutes>=SEARCH_LIMIT_MINUTES: break
+		# A failed poll can widen the next interval only after world time
+		# has actually advanced. The shared scheduler sees that same radius.
 		stage+=1
-		SharedQueue.set_human_radius(career,int(ranges[mini(stage,ranges.size()-1)]))
-		var before := SharedQueue.stamp(int(career["day"]),int(Calendar.state(career)["minute"]))
-		_advance_clock(mini(3,60-waited_minutes),true,queued_party)
-		var after := SharedQueue.stamp(int(career["day"]),int(Calendar.state(career)["minute"]))
-		if after<=before: break
-		waited_minutes=after-started_at
 	_cancel_search(false)
 	if failure_reason.is_empty():
 		match_status = ("Поиск завершён: нет подходящего матча за %d мин." if ui_language=="ru" else "Search ended: no suitable match after %d min.") % waited_minutes
@@ -1916,6 +1934,15 @@ func _cancel_search(refresh: bool = true) -> void:
 	# A live match must settle rather than be silently cancelled.
 	if not match_busy or (room_open and not role_selecting):
 		return
+	if queue_clock_advancing:
+		queue_cancel_pending=true
+		queue_cancel_refresh=queue_cancel_refresh and refresh
+		match_status="Отмена поиска · завершаем текущий шаг мира" if ui_language=="ru" else "Cancelling search · settling current world step"
+		if is_instance_valid(match_status_label): match_status_label.text=match_status
+		if is_instance_valid(find_match_button): find_match_button.disabled=true
+		return
+	queue_cancel_pending=false
+	queue_cancel_refresh=true
 	queue_generation += 1
 	_close_accept_dialog()
 	SharedQueue.release_human(career)
@@ -4218,7 +4245,9 @@ func _faceit_busy_status() -> String:
 		return _t("MATCH IN PROGRESS")
 	if not pending_lobby.is_empty():
 		return "ПОДТВЕРЖДЕНИЕ МАТЧА" if ui_language=="ru" else "MATCH ACCEPTANCE"
-	return "ПОИСК МАТЧА" if ui_language=="ru" else "MATCH SEARCH"
+	if queue_cancel_pending:
+		return "ОТМЕНА ПОИСКА" if ui_language=="ru" else "CANCELLING SEARCH"
+	return "ПОИСК МАТЧА · ВРЕМЯ ИДЁТ" if ui_language=="ru" else "MATCH SEARCH · TIME RUNNING"
 
 func _refresh_global_time_status(minute: int, room_clock: bool, night: bool, display_day: int = -1) -> void:
 	# A speed change or save notification must not jump the visual clock ahead.
@@ -4275,8 +4304,9 @@ func _refresh_time_controls() -> void:
 			button.tooltip_text = "Завершить текущую активность и сохранить" if ui_language=="ru" else "Finish current activity and save"
 			button.disabled = planner_cancel
 		else:
-			button.text = _t("PAUSE TIME" if running else "CONTINUE TIME")
-			button.tooltip_text = button.text
+			var search_clock := match_busy and pending_lobby.is_empty() and not room_open
+			button.text = ("ВРЕМЯ ИДЁТ" if ui_language=="ru" else "TIME RUNNING") if search_clock else _t("PAUSE TIME" if running else "CONTINUE TIME")
+			button.tooltip_text = ("Во время поиска мир продолжает жить. Отменить поиск можно в FACEIT." if ui_language=="ru" else "The world advances during search. Cancel the search in FACEIT.") if search_clock else button.text
 			button.disabled = busy
 	for index in range(clock_speed_buttons.size()-1,-1,-1):
 		var button := clock_speed_buttons[index]
