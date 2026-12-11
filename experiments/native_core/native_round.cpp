@@ -95,8 +95,8 @@ bool round_input(const double*p,int64_t n){
       for(int phase=0;phase<3;++phase)if(q[22+phase*20+19]<=0)return false;
     }return true;
 }
-// A contact can emit support, hit/miss and return-fire events. Reserve room
-// for all 12 contact ticks plus objective events in the checked trace ABI.
+// Each duel resolves one elimination. Reserve room for the complete ordered
+// kill ledger plus objective events in the checked trace ABI.
 struct RoundTrace {
     std::array<double,ROUND_TRACE_MAX_VALUES> data;
     size_t length=6;
@@ -174,6 +174,7 @@ void simulate(const double*p,const RoundRng&r,RoundTrace&out){
         bool hs=r.f()<rows[killer][17];
         event(KILL,killer,victim,helper,int(utility)|int(flash)*2|int(hs)*4|int(trade)*8,damage,trade?last_victim:-1);
         alive[def].remove(victim);last_killer=killer;last_loser=def;last_victim=victim;++step;
+    }
     out.data[0]=winner;out.data[1]=reason;out.data[2]=planted;out.data[3]=clutch[0];out.data[4]=clutch[1];out.data[5]=plant_step;
 }
 #include "trace_validation.inc"
