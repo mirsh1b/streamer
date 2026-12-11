@@ -631,6 +631,20 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 	ensure_world(career)
 	if not Accounts.has_account(career) or Injuries.blocked(career,int(career.get("day",1))) or Moderation.banned(career, "you") or not Rules.queue_party_reason(career,party).is_empty():
 		return {}
+	var live := {}
+	for id in live_ids(career)+extra_excluded+Queue.reserved(career): live[Accounts.owner_id(str(id))]=true
+	for id in party:
+		if Injuries.blocked(Accounts.owner(career,str(id)),int(career.get("day",1))) or Generations.retired(career, str(id)) or live.has(id) or live.has(Accounts.owner_id(str(id))) or Moderation.banned(career, str(id)) or (search_range >= 0 and not Rules.available(career,str(id),int(career.get("day",1)),int(career.get("calendar",{}).get("minute",Rules.queue_hour(career)*60)))):
+			return {}
+	var hour := Rules.queue_hour(career)
+	var day := int(career.get("day", 1))
+	var minute := int(career.get("calendar",{}).get("minute",hour*60))
+	if queued_only:
+		Queue.refresh(career,day,minute,live.keys(),party)
+		# Distinct owners are a necessary lower bound for a real 5v5.
+		# No full account ladder, role partition or random offer is useful
+		# until at least this many actual queue entries exist.
+		if Queue.count(career)<9-party.size(): return {}
 	var rng := RandomNumberGenerator.new()
 	if seed_value >= 0:
 		rng.seed = seed_value
@@ -643,11 +657,6 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 		var p: Dictionary = table[i]
 		by_id[p["id"]] = p
 		ranks[p["id"]] = i + 1
-	var live := {}
-	for id in live_ids(career)+extra_excluded+Queue.reserved(career): live[Accounts.owner_id(str(id))]=true
-	for id in party:
-		if Injuries.blocked(Accounts.owner(career,str(id)),int(career.get("day",1))) or Generations.retired(career, str(id)) or live.has(id) or live.has(Accounts.owner_id(str(id))) or Moderation.banned(career, str(id)) or (search_range >= 0 and not Rules.available(career,str(id),int(career.get("day",1)),int(career.get("calendar",{}).get("minute",Rules.queue_hour(career)*60)))):
-			return {}
 	var fixed: Array = [by_id["you"]]
 	var used := {"you": true}
 	for id in party:
@@ -668,11 +677,6 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 		if potential_account_buyer(p):
 			fixed_has_suspect = true
 	var allow_rare := rare_account_buyer_roll(rng) and not fixed_has_suspect
-	var hour := Rules.queue_hour(career)
-	var day := int(career.get("day", 1))
-	var minute := int(career.get("calendar",{}).get("minute",hour*60))
-	if queued_only:
-		Queue.refresh(career,day,minute,live.keys(),party)
 	var queued_owners := Queue.entries_of(career) if queued_only else {}
 	var blocked := {}
 	for blocked_id in Rules.social(career)["blocked"]:
