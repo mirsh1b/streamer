@@ -78,6 +78,16 @@ func _run() -> void:
 	print("Interrupted save after second recovery: Elo ",recovered_elo," (expected 1500)")
 	if not require(recovered_elo==1500,"Newer temporary snapshot lost from recovery backup"):
 		return
+	# A valid older primary must not mask a complete interrupted checkpoint.
+	var old_primary := FileAccess.open(interrupted_path,FileAccess.WRITE)
+	old_primary.store_string(JSON.stringify({"player_name":"Probe1","elo":1500,"day":13}))
+	old_primary.close()
+	var newest := FileAccess.open(interrupted_path+".tmp",FileAccess.WRITE)
+	newest.store_string(JSON.stringify({"player_name":"Probe1","elo":1600,"day":14}))
+	newest.close()
+	if not require(int(saves.call("slot_info",1)["elo"])==1600,"Valid older primary masked pending checkpoint"): return
+	if not require(bool(saves.call("open_slot",1)),"Valid-primary recovery failed"): return
+	if not require(int(saves.call("_read",interrupted_path)["elo"])==1600,"Pending checkpoint was not promoted"): return
 	saves.call("leave_slot")
 	var cleanup: DirAccess = DirAccess.open(folder)
 	for filename in cleanup.get_files():

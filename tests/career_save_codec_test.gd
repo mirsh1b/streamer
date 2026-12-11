@@ -17,6 +17,8 @@ func _run() -> void:
 	assert(save._write_disk(path,c))
 	assert(Codec.compressed(path))
 	assert(Codec.read_text(path)==original)
+	assert(Codec.verify_digest(path,original.sha256_text()))
+	assert(not Codec.verify_digest(path,"wrong".sha256_text()))
 	assert(save._read(path)["history"]==c["history"])
 	assert(Codec.read_text(path+".pre_compression.bak")==original)
 	assert(Codec.read_text(path+".bak")==original)

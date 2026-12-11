@@ -53,13 +53,25 @@ func _parse_save(serialized: String) -> Dictionary:
 	return parsed
 
 
+# A .tmp is written before the primary is replaced. Equal timestamps are
+# possible on coarse filesystems; in that case the pending write wins.
+func _temp_is_newer(path: String) -> bool:
+	return FileAccess.file_exists(path+".tmp") and (not FileAccess.file_exists(path) or FileAccess.get_modified_time(path+".tmp")>=FileAccess.get_modified_time(path))
+
+func _recovery_source(path: String) -> Dictionary:
+	if _temp_is_newer(path):
+		var pending := _read(path+".tmp")
+		if not pending.is_empty(): return {"path":path+".tmp","data":pending}
+	var primary := _read(path)
+	if not primary.is_empty(): return {"path":path,"data":primary}
+	if not _temp_is_newer(path):
+		var pending := _read(path+".tmp")
+		if not pending.is_empty(): return {"path":path+".tmp","data":pending}
+	var backup := _read(path+".bak")
+	return {} if backup.is_empty() else {"path":path+".bak","data":backup}
+
 func _read_recoverable(path: String) -> Dictionary:
-	var parsed := _read(path)
-	if not parsed.is_empty():
-		return parsed
-	# A fully written temporary file can survive an interrupted commit.
-	parsed = _read(path + ".tmp")
-	return _read(path + ".bak") if parsed.is_empty() else parsed
+	return _recovery_source(path).get("data",{})
 
 
 func _readable(value: Dictionary) -> bool:
@@ -162,18 +174,17 @@ func _backup_before_migration(path: String, backup_suffix: String) -> bool:
 	var backup := absolute + backup_suffix
 	if FileAccess.file_exists(backup):
 		return not _read(backup).is_empty()
-	for suffix in ["", ".tmp", ".bak"]:
-		var source := absolute + str(suffix)
-		if _read(source).is_empty():
-			continue
-		var temp := backup + ".tmp"
-		if DirAccess.copy_absolute(source, temp) != OK:
-			return false
-		if FileAccess.get_sha256(source) != FileAccess.get_sha256(temp) or _read(temp).is_empty():
-			DirAccess.remove_absolute(temp)
-			return false
-		return DirAccess.rename_absolute(temp, backup) == OK
-	return false
+	var selected := _recovery_source(absolute)
+	if selected.is_empty(): return false
+	var source: String = selected["path"]
+	selected.clear()
+	var temp := backup+".tmp"
+	if DirAccess.copy_absolute(source,temp)!=OK: return false
+	var digest := FileAccess.get_sha256(source)
+	if digest.is_empty() or digest!=FileAccess.get_sha256(temp):
+		DirAccess.remove_absolute(temp)
+		return false
+	return DirAccess.rename_absolute(temp,backup)==OK
 
 
 func _write(path: String, career: Dictionary) -> bool:
@@ -188,7 +199,7 @@ func _write(path: String, career: Dictionary) -> bool:
 # Worker receives an owned snapshot and absolute path. No scene-tree access,
 # cache mutations or access to the live career from this function.
 func _write_disk(absolute: String, career: Dictionary) -> bool:
-	if IdentityCheckpoint.blocked(career): return false
+	if IdentityCheckpoint.blocked(career) or not _readable(career): return false
 	if DirAccess.make_dir_recursive_absolute(absolute.get_base_dir()) != OK:
 		return false
 	var temp := absolute + ".tmp"
@@ -202,8 +213,19 @@ func _write_disk(absolute: String, career: Dictionary) -> bool:
 		primary_valid = not known.is_empty() and FileAccess.get_sha256(absolute)==known
 		if not primary_valid:
 			primary_valid = not _read(absolute).is_empty()
-	if not primary_valid and not _read(temp).is_empty():
-		if DirAccess.rename_absolute(temp, backup) != OK:
+	# Do not overwrite a newer verified interrupted write with a fresh temp.
+	# Keep it as a fallback even if the next checkpoint fails before commit.
+	if (not primary_valid or _temp_is_newer(absolute)) and not _read(temp).is_empty():
+		if primary_valid:
+			var pending_stage := backup+".tmp"
+			var pending_digest := FileAccess.get_sha256(temp)
+			if pending_digest.is_empty() or DirAccess.copy_absolute(temp,pending_stage)!=OK or FileAccess.get_sha256(pending_stage)!=pending_digest or DirAccess.rename_absolute(pending_stage,backup)!=OK:
+				DirAccess.remove_absolute(pending_stage)
+				return false
+			# Atomic replacement: if the OS refuses, leave both originals intact.
+			if DirAccess.rename_absolute(temp,absolute)!=OK: return false
+			_verified_primary_digests[absolute]=pending_digest
+		elif DirAccess.rename_absolute(temp,backup)!=OK:
 			return false
 	var serialized := JSON.stringify(career)
 	var expected_digest := serialized.sha256_text()
@@ -212,11 +234,12 @@ func _write_disk(absolute: String, career: Dictionary) -> bool:
 	if not written:
 		DirAccess.remove_absolute(temp)
 		return false
-	var verified := Codec.read_text(temp)
-	if verified.sha256_text()!=expected_digest or _parse_save(verified).is_empty():
+	# The writer owns a readable dictionary and Godot generated the JSON.
+	# Verify exact bytes from disk, including the compressed header and digest,
+	# without allocating a second parsed world or a second UTF-32 String.
+	if not Codec.verify_digest(temp,expected_digest):
 		DirAccess.remove_absolute(temp)
 		return false
-	verified = ""
 	# Preserve the last uncompressed career once so an older build or recovery
 	# utility can still access it. Rotation only touches the normal .bak.
 	if primary_valid and Codec.compressed(temp) and not Codec.compressed(absolute):
@@ -517,8 +540,9 @@ func open_slot(slot: int) -> bool:
 	var info := slot_info(slot)
 	if not bool(info.get("occupied", false)) or bool(info.get("damaged", false)):
 		return false
-	if _read(slot_path(slot)).is_empty() and not repair_slot(slot):
-		push_warning("Save recovery could not write primary; using backup.")
+	var path := slot_path(slot)
+	if (_temp_is_newer(path) or _read(path).is_empty()) and not repair_slot(slot):
+		push_warning("Save recovery could not write primary; using recovery source.")
 	_frozen_prehistory = {}
 	active_slot = slot
 	save_path = slot_path(slot)
@@ -629,15 +653,15 @@ func repair_slot(slot: int) -> bool:
 	var path: String = slot_path(slot)
 	if path.is_empty():
 		return false
-	if not _read(path).is_empty():
-		return true
-	var recovered: Dictionary = _read_recoverable(path)
-	if recovered.is_empty():
-		return false
 	var original: String = ProjectSettings.globalize_path(path)
-	var source: String = original+".tmp" if not _read(original+".tmp").is_empty() else original+".bak"
+	var selected := _recovery_source(original)
+	if selected.is_empty(): return false
+	var source: String = selected["path"]
+	if source==original: return true
+	var recovered: Dictionary = selected["data"]
 	var recovery: String = original+".recovered."+str(Time.get_ticks_usec())
-	if DirAccess.copy_absolute(source,recovery)!=OK or _read(recovery).is_empty():
+	var digest := FileAccess.get_sha256(source)
+	if digest.is_empty() or DirAccess.copy_absolute(source,recovery)!=OK or FileAccess.get_sha256(recovery)!=digest:
 		return false
 	if not _write(path,recovered):
 		return false
