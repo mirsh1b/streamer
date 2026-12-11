@@ -184,11 +184,19 @@ static func build(ui, parent: Control, social: Dictionary) -> void:
 		row.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		row.alignment=BoxContainer.ALIGNMENT_END if id=="you" else BoxContainer.ALIGNMENT_BEGIN
 		history.add_child(row)
-		row.add_child(V.avatar(Art.avatar("link_player" if id=="you" else id),38))
+		var avatar := V.avatar(Art.avatar("link_player" if id=="you" else id),38)
+		if id!="you": row.add_child(avatar)
 		var bubble := S.panel(row,Color("#18313b") if id=="you" else Color("#202636"))
 		var bubble_frame := bubble.get_parent() as PanelContainer
 		bubble_frame.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
 		bubble_frame.custom_minimum_size.x=minf(520.0,maxf(220.0,ui.page_scroll.size.x*0.55))
+		var bubble_skin := bubble_frame.get_theme_stylebox("panel").duplicate() as StyleBoxFlat
+		bubble_skin.set_corner_radius_all(10)
+		bubble_skin.border_width_left=1 if id=="you" else 3
+		bubble_skin.border_width_right=3 if id=="you" else 1
+		bubble_skin.border_color=TEAL if id=="you" else TINT
+		bubble_frame.add_theme_stylebox_override("panel",bubble_skin)
+		if id=="you": row.add_child(avatar)
 		bubble.add_theme_constant_override("separation",5)
 		var at := int(msg.get("at",0))
 		var heading := HBoxContainer.new()
