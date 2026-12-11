@@ -469,6 +469,21 @@ func save_career(career: Dictionary) -> bool:
 		push_warning("Career save failed: " + save_path)
 	return saved
 
+# Emergency exit may be requested while a gameplay coroutine is stuck or
+# halfway through an activity. Capture the current owned snapshot immediately;
+# the normal writer still verifies the .tmp bytes and preserves the last good
+# .bak before replacing the primary save. If the new write fails, report whether
+# the previous primary, interrupted .tmp, or backup remains recoverable.
+func save_career_emergency(career: Dictionary) -> Dictionary:
+	if not IdentityCheckpoint.blocked(career) and _readable(career):
+		var snapshot := _career_snapshot(career)
+		if _write(save_path,snapshot):
+			return {"saved":true,"recoverable":true,"source":"current_checkpoint"}
+	var fallback := _recovery_source(save_path)
+	var recoverable := not fallback.is_empty()
+	fallback.clear()
+	return {"saved":false,"recoverable":recoverable,"source":"last_verified_checkpoint" if recoverable else "none"}
+
 
 func reset_career() -> Dictionary:
 	var fresh: Dictionary = _new_career()

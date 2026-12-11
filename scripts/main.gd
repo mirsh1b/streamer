@@ -32,6 +32,7 @@ const ProLiveUI = preload("res://scripts/pro_live_match_ui.gd")
 
 const CyberDesign = preload("res://scripts/cyber_design.gd")
 const VisualKit = preload("res://scripts/ui_visuals.gd")
+const ExitDialogUI = preload("res://scripts/exit_dialog.gd")
 const BrowserShell = preload("res://scripts/browser_shell.gd")
 var browser_shell: VBoxContainer
 var browser_state := {}
@@ -197,6 +198,11 @@ const AUTOSAVE_INTERVAL_MS := 5 * 60 * 1000
 var next_autosave_ms := 0
 var close_requested := false
 var closing_career := false
+var exit_dialog: Window
+var close_restore_valid := false
+var close_restore_clock_running := false
+var close_restore_clock_accumulator := 0.0
+var close_restore_room_paused := true
 var clock_refresh_due := false
 var clock_refresh_not_before := 0
 var last_live_refresh := 0
@@ -5012,16 +5018,63 @@ func _exit_tree() -> void:
 	if is_instance_valid(Soundtrack): Soundtrack.set_radio_embedded(false)
 	Chronicle.clear_index()
 
+func _close_activity_label() -> String:
+	if match_busy:
+		if room_open: return "МАТЧ FACEIT · В ПРОЦЕССЕ"
+		if not pending_lobby.is_empty(): return "ПОДТВЕРЖДЕНИЕ МАТЧА"
+		return "ПОИСК МАТЧА FACEIT"
+	if planner_running: return "ПЛАНИРОВЩИК КАРЬЕРЫ"
+	if clock_step_active: return "ШАГ ИГРОВОГО ВРЕМЕНИ"
+	if activity_busy and not activity_name.is_empty(): return _t(activity_name)
+	return "ТЕКУЩАЯ АКТИВНОСТЬ"
+
+func _show_exit_dialog() -> void:
+	if not is_instance_valid(exit_dialog):
+		exit_dialog = ExitDialogUI.new()
+		exit_dialog.name = "ExitDialog"
+		exit_dialog.connect("stay_requested",Callable(self,"_cancel_pending_close"))
+		exit_dialog.connect("wait_requested",Callable(self,"_wait_for_close"))
+		exit_dialog.connect("emergency_exit_requested",Callable(self,"_request_emergency_exit"))
+		add_child(exit_dialog)
+	exit_dialog.call("set_activity_label",_close_activity_label())
+	if not exit_dialog.visible:
+		exit_dialog.popup_centered(Vector2i(700,430))
+
+func _wait_for_close() -> void:
+	if is_instance_valid(exit_dialog): exit_dialog.hide()
+
+func _cancel_pending_close() -> void:
+	if closing_career or not close_requested:
+		return
+	close_requested = false
+	planner_cancel = false
+	dm_stop = false
+	if close_restore_valid:
+		clock_running = close_restore_clock_running
+		clock_accumulator = close_restore_clock_accumulator
+		if _playing_room(): room_paused = close_restore_room_paused
+	close_restore_valid = false
+	if is_instance_valid(exit_dialog): exit_dialog.hide()
+	_refresh_time_controls()
+
+func _request_emergency_exit() -> void:
+	Soundtrack.call("request_emergency_quit")
+
 func prepare_close() -> bool:
 	if not startup_complete or career.is_empty() or closing_career:
 		return true
-	clock_running = false
-	clock_accumulator = 0.0
 	# Searches and unstarted role selection can be cancelled safely.
 	# Do not rebuild a page just before saving and quitting.
 	if match_busy and (not room_open or role_selecting):
 		_cancel_search(false)
 	if match_busy or activity_busy or planner_running or clock_step_active:
+		if not close_requested:
+			close_restore_clock_running = clock_running
+			close_restore_clock_accumulator = clock_accumulator
+			close_restore_room_paused = room_paused
+			close_restore_valid = true
+		clock_running = false
+		clock_accumulator = 0.0
 		close_requested = true
 		if planner_running:
 			planner_cancel = true
@@ -5029,35 +5082,53 @@ func prepare_close() -> bool:
 			dm_stop = true
 		if _playing_room():
 			room_paused = false
-		if find_child("CareerCloseNotice",false,false) == null:
-			var pending := AcceptDialog.new()
-			pending.ok_button_text = "Закрыть"
-			pending.name = "CareerCloseNotice"
-			pending.title = "Выход из игры"
-			pending.dialog_text = "Игра сохранится и закроется после завершения текущей активности. Если требуется выбор, сделай его."
-			pending.confirmed.connect(pending.queue_free)
-			pending.canceled.connect(pending.queue_free)
-			add_child(pending)
-			pending.popup_centered()
+		_show_exit_dialog()
 		return false
+	clock_running = false
+	clock_accumulator = 0.0
 	close_requested = false
+	close_restore_valid = false
 	closing_career = true
 	if SaveManager.save_career(career):
 		if is_instance_valid(browser_shell):
 			browser_shell.flush_memory()
 		return true
 	closing_career = false
-	if find_child("CareerCloseNotice",false,false) == null:
-		var notice := AcceptDialog.new()
-		notice.ok_button_text = "Закрыть"
-		notice.name = "CareerCloseNotice"
-		notice.title = "ОШИБКА СОХРАНЕНИЯ"
-		notice.dialog_text = "Не удалось сохранить карьеру. Оставайся в игре и попробуй ещё раз."
-		notice.confirmed.connect(notice.queue_free)
-		notice.canceled.connect(notice.queue_free)
-		add_child(notice)
-		notice.popup_centered()
+	_show_exit_dialog()
+	exit_dialog.call("set_save_failure")
 	return false
+
+func begin_emergency_close() -> void:
+	if not startup_complete or career.is_empty():
+		return
+	# Freeze all new work immediately. Unlike a normal exit, this path never
+	# waits for a stuck activity, match loop or planner coroutine to settle.
+	if match_busy and (not room_open or role_selecting):
+		_cancel_search(false)
+	clock_running = false
+	clock_accumulator = 0.0
+	close_requested = true
+	if planner_running:
+		planner_cancel = true
+	if activity_name == "DEATHMATCH":
+		dm_stop = true
+	if _playing_room():
+		room_paused = true
+	closing_career = true
+	if is_instance_valid(exit_dialog):
+		exit_dialog.call("set_saving")
+
+func finish_emergency_close() -> Dictionary:
+	if not startup_complete or career.is_empty():
+		return {"saved":false,"recoverable":true,"source":"no_active_career"}
+	if is_instance_valid(browser_shell):
+		browser_shell.flush_memory()
+	var report: Dictionary = SaveManager.save_career_emergency(career)
+	if is_instance_valid(exit_dialog):
+		exit_dialog.call("set_save_result",report)
+	return report
+
+
 
 
 func _pause_clock(_save: bool = true) -> void:

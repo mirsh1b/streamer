@@ -33,6 +33,7 @@ var audio_available := true
 var player: AudioStreamPlayer
 var persist_timer: Timer
 var _closing := false
+var _quit_in_progress := false
 var render_thread: Thread
 var render_index := -1
 var mini_player: CanvasLayer
@@ -108,11 +109,12 @@ func shutdown() -> void:
 
 # OS close and in-game Exit use the same save/flush/shutdown path.
 func request_quit() -> void:
-	if _closing: return
+	if _closing or _quit_in_progress: return
 	var tree := get_tree()
 	var scene := tree.current_scene
 	if is_instance_valid(scene) and scene.has_method("prepare_close") and not bool(scene.call("prepare_close")):
 		return
+	_quit_in_progress = true
 	# The final career checkpoint is committed. Reject further GUI input and
 	# stop gameplay during the audio teardown delay.
 	tree.root.gui_disable_input = true
@@ -120,6 +122,34 @@ func request_quit() -> void:
 	shutdown()
 	# Give the audio server time to release the playback before teardown.
 	await tree.create_timer(0.2).timeout
+	tree.quit()
+
+# Emergency exit deliberately bypasses prepare_close(): that path waits for
+# active work to settle and can therefore trap the player in a broken activity.
+# Freeze the game, let the updated status render, synchronously commit the best
+# available checkpoint, then perform the same audio-safe teardown.
+func request_emergency_quit() -> void:
+	if _closing or _quit_in_progress: return
+	_quit_in_progress = true
+	var tree := get_tree()
+	var scene := tree.current_scene
+	if is_instance_valid(scene) and scene.has_method("begin_emergency_close"):
+		scene.call("begin_emergency_close")
+	tree.root.gui_disable_input = true
+	await tree.process_frame
+	tree.paused = true
+	var report: Dictionary = {}
+	if is_instance_valid(scene) and scene.has_method("finish_emergency_close"):
+		var result: Variant = scene.call("finish_emergency_close")
+		if result is Dictionary:
+			report = result
+	if not bool(report.get("saved",false)):
+		if bool(report.get("recoverable",false)):
+			push_warning("Emergency exit: current checkpoint failed; the last verified career save remains recoverable.")
+		else:
+			push_error("Emergency exit: no verified career checkpoint is available.")
+	shutdown()
+	await tree.create_timer(0.65).timeout
 	tree.quit()
 
 func _notification(what: int) -> void:
