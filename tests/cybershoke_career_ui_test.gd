@@ -161,8 +161,15 @@ func _run() -> void:
 	assert(str(game.get_meta("dm_platform_profile"))==who)
 	var chosen := str(profile_results.get_item_metadata(0))
 	profile_search.text_submitted.emit(profile_search.text)
+	# Profile routing is deferred to avoid freeing the emitting search widget.
+	await process_frame
+	await process_frame
 	assert(str(game.get_meta("dm_platform_profile"))==chosen)
+	profile_search=body.find_child("DMProfileSearch",true,false) as LineEdit
+	profile_results=body.find_child("DMProfileSearchResults",true,false) as ItemList
+	assert(is_instance_valid(profile_search) and is_instance_valid(profile_results))
 	assert(not profile_results.visible and profile_search.text.is_empty())
+	assert(body.find_child("DMProfileChart",true,false)!=null)
 	game.call("_dm_tab","SEASON")
 	await process_frame
 	var board := body.find_child("DMSeasonBoard",true,false) as Tree

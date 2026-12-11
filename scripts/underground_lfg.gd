@@ -233,7 +233,7 @@ static func finish(c: Dictionary,lobby: Dictionary,won: bool,by_id: Dictionary) 
 		row["matches"]=int(row.get("matches",0))+1
 		var a: Dictionary=by_id.get(ids[0],{})
 		var b: Dictionary=by_id.get(ids[1],{})
-		var victory:=won==(ids[0] in ours)
+		var victory: bool = won == (ids[0] in ours)
 		var fatigue:=maxf(float(a.get("condition",{}).get("fatigue",0.0)),float(b.get("condition",{}).get("fatigue",0.0)))
 		var chance:=clampf((0.55 if victory else 0.25)-maxf(0.0,fatigue-40.0)*0.008-float(row["matches"]-1)*0.15,0.0,0.70)
 		if not a.is_empty() and not b.is_empty() and int(row["matches"])<3 and Parties.compatible(a,b) and _roll("%s/%d/%d/lfg-rematch"%[key,now,row["matches"]])<chance:
