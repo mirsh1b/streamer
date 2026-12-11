@@ -60,7 +60,7 @@ func _run() -> void:
 	for size in [Vector2i(1280,720),Vector2i(1600,900)]:
 		root.size=size
 		await settle()
-		game.call("_open_profile",ids[0])
+		game.call("_open_profile",ids[0],"CHEMISTRY")
 		await click("ProfileChemistry")
 		var v:=Chemistry.pair_score(c,me,ids[0],day)
 		assert((game.find_child("ChemistryScore",true,false) as Label).text=="%.1f / 100"%v)

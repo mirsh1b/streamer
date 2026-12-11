@@ -64,6 +64,7 @@ func _run():
 	assert(game.get("startup_complete"))
 	game.call("_set_ui_preferences","ru",1.0,false,false)
 	game.set("clock_running",false)
+	game.call("_show_page","OVERVIEW")
 	await settle()
 	assert(game.find_child("CyberLiveList",true,false)==null,"Career must not duplicate FACEIT LIVE")
 	var tabs:=game.find_child("CyberOverview",true,false) as TabContainer

@@ -124,6 +124,10 @@ func _run() -> void:
 	c["faceit_social"] = saved_social
 	assert(browser.get("career_status").text.contains("63%"))
 	assert(int(c["day"])==day and int(c["elo"])==elo)
+	# A clean browser session opens only Home; create the tabs this scenario reorders.
+	browser.call("_ensure","skins")
+	browser.call("_ensure","cs-updates")
+	browser.call("_update")
 	assert(browser.call("move_tab","skins","faceit",false))
 	assert(browser.call("toggle_pin","faceit"))
 	assert(browser.call("toggle_pin","cs-updates"))

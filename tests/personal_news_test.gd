@@ -71,6 +71,11 @@ func _run() -> void:
 	var mail := preload("res://scripts/player_mail.gd")
 	mail.send(career,"qa-news","CAREER","Career office","CAREER_UPDATE","QA test")
 	var message: Dictionary = career["player_mail"]["messages"][0]
+	# The local sidebar is scoped to the current LINK site. Open its
+	# AWARDS page first so the NEWS navigation entry is visible.
+	game.call("_open_career_page","AWARDS")
+	await process_frame
+	await process_frame
 	var nav := game.find_child("CareerNavNEWS",true,false) as Button
 	assert(nav!=null and nav.is_visible_in_tree())
 	nav.pressed.emit()

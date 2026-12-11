@@ -223,7 +223,9 @@ static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status:
 	var closing: bool=action.is_empty() and not recall and (attention.closing(value) or attention.withdraw_previous(value))
 	# Only ordinary conversation is paced. Immediate competitive action,
 	# spam moderation, apologies and praise keep their established rules.
-	var paced: bool=action.is_empty() and not closing and topic not in ["INSULT","APOLOGY","PRAISE","PLAY","FRIEND"] and _ordinary_message({"text":value,"topic":topic}) and not attention.active_conversation(history.filter(func(row): return owner_read(s,id,row)),now)
+	# Cold contacts have no delayed-inbox context. Reply immediately rather than
+	# marking their first ordinary message unread with nowhere to deliver it.
+	var paced: bool=action.is_empty() and not closing and (friend or not context.is_empty()) and topic not in ["INSULT","APOLOGY","PRAISE","PLAY","FRIEND"] and _ordinary_message({"text":value,"topic":topic}) and not attention.active_conversation(history.filter(func(row): return owner_read(s,id,row)),now)
 	var deferred: bool=allowed and paced and not removed and count<3
 	var context_text := value
 	# Explicit follow-up questions inherit the last actual discussion topic,
