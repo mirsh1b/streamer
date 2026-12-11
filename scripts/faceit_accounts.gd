@@ -624,8 +624,13 @@ static func background_profile(c: Dictionary, p: Dictionary, day: int, by_owner:
 			paid_work=bool(work.wants_work(c,id,day,minute))
 		else:
 			var scheduled_contract: Dictionary=contract if not contract.is_empty() else services.get("npc_active",{}).get(helper_lead,{})
+			# Ready, expired and missing jobs are not working days for either
+			# participant. In particular a helper must not keep using the
+			# contracted account after the lead has finished.
+			var policy=load("res://scripts/darknet_worker_policy.gd")
+			paid_work=not scheduled_contract.is_empty() and int(scheduled_contract.get("ready_day",0))==0 and day<=int(scheduled_contract.get("deadline",0)) and (not scheduled_contract.has("kind") or bool(policy.is_boost(scheduled_contract)))
 			var shift: Dictionary=scheduled_contract.get("work_shift",{})
-			if int(shift.get("day",0))==day:
+			if paid_work and int(shift.get("day",0))==day:
 				var planning=load("res://scripts/darknet_shift_plan.gd")
 				paid_work=bool(planning.has_session(shift,day))
 	if not contract.is_empty() and paid_work:
