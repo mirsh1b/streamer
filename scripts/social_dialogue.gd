@@ -89,7 +89,9 @@ static func sync_team_status(c: Dictionary,s: Dictionary,id: String,is_current: 
 	var spells: Array = raw_spells.duplicate(true) if raw_spells is Array else []
 	var day := int(c.get("day",1))
 	if is_current:
-		var active_spell: Dictionary = spells.back() if not spells.is_empty() and spells.back() is Dictionary else {}
+		var active_spell: Dictionary = {}
+		if not spells.is_empty() and spells.back() is Dictionary:
+			active_spell = spells.back()
 		var same_spell := not active_spell.is_empty() and int(active_spell.get("left_day",-1)) < 0 and str(active_spell.get("club","")) == club
 		if not same_spell:
 			if not active_spell.is_empty() and int(active_spell.get("left_day",-1)) < 0:
@@ -109,7 +111,9 @@ static func sync_team_status(c: Dictionary,s: Dictionary,id: String,is_current: 
 			record_friendship_event(s,id,event_key,day,{"club":club})
 	else:
 		if not spells.is_empty():
-			var active_spell: Dictionary = spells.back() if spells.back() is Dictionary else {}
+			var active_spell: Dictionary = {}
+			if spells.back() is Dictionary:
+				active_spell = spells.back()
 			if not active_spell.is_empty() and int(active_spell.get("left_day",-1)) < 0:
 				active_spell["left_day"] = day
 				spells[spells.size()-1] = active_spell
