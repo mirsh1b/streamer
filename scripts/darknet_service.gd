@@ -633,6 +633,7 @@ static func accept(c: Dictionary, token: String, agreed_price: int=-1, agreed_du
 	active["scheduled_maps"]=bid_capacity(capacity_curve,day,int(active["deadline"]))
 	active["completion_forecast"]=Business.forecast(offer,worker_elo,int(active["scheduled_maps"]),int(active["deadline"])-day+1,Business.evidence(s,"you"))
 	active["account_profile_v2"]=true
+	Ledger.begin_contract(s,active)
 	s["active"]=active
 	return true
 
@@ -727,7 +728,8 @@ static func record_match(c: Dictionary,result: Dictionary) -> void:
 # Never transfer a disputed loan or distribute escrow before proving live
 # ownership. Historical evidence is not removed and no recovery is inferred.
 static func _return_safe(c: Dictionary,s: Dictionary,contract: Dictionary,executor: String) -> bool:
-	if not Ledger.unique_loan(s,contract,executor): return false
+	if not Ledger.unique_loan(s,contract,executor) or Ledger.already_settled(s,contract,executor): return false
+	if not bool(contract.get("account_profile_v2",false)): return false
 	var a := loan_account(c,contract,executor)
 	if a.is_empty(): return false
 	if not Ledger.unique_live_uid(c,str(a["uid"]),executor,str(a["slot"])): return false
@@ -791,6 +793,7 @@ static func close(c: Dictionary, claim: bool) -> bool:
 		Work.record(s,"you",client,helper,int(record["closed"]),completed,earned,int(record["maps"]),str(record["status"]),record,"LEAD")
 		Work.note_customer(s,client,"you",int(record["closed"]),str(record["status"]))
 		if not helper.is_empty(): Work.record(s,helper,client,"you",int(record["closed"]),completed,share,int(record["maps"]),str(record["status"]),record,"DUO")
+	Ledger.mark_settled(s,active,"you")
 	s["active"]={}
 	return true
 
@@ -1064,6 +1067,7 @@ static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int
 	active["helper_account"]=partner_slot
 	Work.plan(active,day,person,Trade.person(c,helper) if not helper.is_empty() else {},int(c.get("calendar",{}).get("minute",0)),c)
 	active["account_profile_v2"]=true
+	Ledger.begin_contract(s,active)
 	s["npc_active"][executor]=active
 	s["npc_clients"][client]=executor
 	if not helper.is_empty(): s["npc_helpers"][helper]=executor
@@ -1154,6 +1158,7 @@ static func close_npc(c: Dictionary,executor: String,day: int,cancel: bool=false
 		Work.record(s,executor,client,helper,day,success,paid-share,maps,str(row["status"]),row,"LEAD")
 		Work.note_customer(s,client,executor,day,str(row["status"]))
 		if not helper.is_empty(): Work.record(s,helper,client,executor,day,success,share,maps,str(row["status"]),row,"DUO")
+	Ledger.mark_settled(s,active,executor)
 	s["npc_active"].erase(executor)
 	s["npc_clients"].erase(client)
 	return true
