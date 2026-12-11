@@ -849,21 +849,21 @@ func _show_page(page_id: String) -> void:
 
 # The platform session owns its theme across internal routes and rebuilds.
 func _apply_page_theme(page_id: String) -> void:
-	theme = FaceitPortal.platform_theme() if faceit_workspace else (CyberDesign.page_theme() if CyberDesign.enabled(page_id) else InterfaceUI.make_theme())
+	var desired: Theme = FaceitPortal.platform_theme() if faceit_workspace else (CyberDesign.page_theme() if CyberDesign.enabled(page_id) else InterfaceUI.make_theme())
+	if theme != desired:
+		theme = desired
 	_sync_faceit_shell()
+	if page_container.theme != desired:
+		page_container.theme = desired
+	if page_scroll.theme != desired:
+		page_scroll.theme = desired
 	if faceit_workspace:
-		page_container.theme = FaceitPortal.platform_theme()
-		page_scroll.theme = FaceitPortal.platform_theme()
-		page_scroll.add_theme_stylebox_override("panel",_make_style(FaceitPortal.BG,FaceitPortal.BG,0))
-	elif CyberDesign.enabled(page_id):
-		page_container.theme = CyberDesign.page_theme()
-		page_scroll.theme = CyberDesign.page_theme()
+		var panel_style: StyleBox = page_scroll.get_theme_stylebox("panel")
+		if not panel_style is StyleBoxFlat or panel_style.bg_color != FaceitPortal.BG or not page_scroll.has_theme_stylebox_override("panel"):
+			page_scroll.add_theme_stylebox_override("panel",_make_style(FaceitPortal.BG,FaceitPortal.BG,0))
+	elif page_scroll.has_theme_stylebox_override("panel"):
 		page_scroll.remove_theme_stylebox_override("panel")
-	else:
-		# AIM keeps its own builder and original base theme.
-		page_container.theme = InterfaceUI.make_theme()
-		page_scroll.theme = InterfaceUI.make_theme()
-		page_scroll.remove_theme_stylebox_override("panel")
+
 
 func _sync_faceit_shell() -> void:
 	if not is_instance_valid(faceit_sidebar) or not is_instance_valid(faceit_top):
