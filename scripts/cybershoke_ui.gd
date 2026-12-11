@@ -298,7 +298,11 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	sorting.add_item(localize(ui,"Убийства / K","Kills / K"))
 	sorting.add_item(localize(ui,"ELO ↓","ELO ↓"))
 	sorting.add_item(localize(ui,"ELO ↑","ELO ↑"))
-	sorting.select(clampi(int(ui.get_meta("dm_roster_sort",1)),0,2))
+	sorting.add_item("K/D ↓")
+	sorting.add_item("K/D ↑")
+	sorting.set_item_disabled(3,not connected)
+	sorting.set_item_disabled(4,not connected)
+	sorting.select(clampi(int(ui.get_meta("dm_roster_sort",1)),0,4))
 	sorting.add_theme_font_size_override("font_size",12)
 	for kind in ["normal","hover","pressed"]:
 		sorting.add_theme_stylebox_override(kind,style(ALT,EDGE,3))
@@ -344,6 +348,11 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 		elif connected and column==3:
 			ui.set_meta("dm_roster_sort",0)
 			sorting.select(0)
+			refresh(ui)
+		elif connected and column==5:
+			var mode := 4 if int(ui.get_meta("dm_roster_sort",1))==3 else 3
+			ui.set_meta("dm_roster_sort",mode)
+			sorting.select(mode)
 			refresh(ui))
 	for i in range(1,tree.columns):
 		tree.set_column_expand(i,false)
@@ -783,7 +792,16 @@ static func refresh(ui) -> void:
 	var scroll := scrollbar.value if is_instance_valid(scrollbar) else 0.0
 	tree.clear()
 	var head := tree.create_item()
-	var sort_mode := int(ui.get_meta("dm_roster_sort",1))
+	var sort_mode := clampi(int(ui.get_meta("dm_roster_sort",1)),0,4)
+	# Live K/D is intentionally unavailable before joining a server.
+	if not connected and sort_mode in [3,4]:
+		sort_mode = 1
+		ui.set_meta("dm_roster_sort",sort_mode)
+	var sorting := root.find_child("DMRosterSort",true,false) as OptionButton
+	if is_instance_valid(sorting):
+		sorting.set_item_disabled(3,not connected)
+		sorting.set_item_disabled(4,not connected)
+		sorting.select(sort_mode)
 	if sort_mode in [1,2]:
 		rows.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
 			var ea := int(a["elo"])
@@ -792,6 +810,12 @@ static func refresh(ui) -> void:
 			return ea>eb if sort_mode==1 else ea<eb)
 	elif connected:
 		rows.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+			if sort_mode in [3,4]:
+				# Compare the same K/max(1,D) ratio shown in the scoreboard,
+				# without rounding or dividing by zero.
+				var ka := int(a["k"])*maxi(1,int(b["d"]))
+				var kb := int(b["k"])*maxi(1,int(a["d"]))
+				if ka!=kb: return ka>kb if sort_mode==3 else ka<kb
 			if int(a["k"])!=int(b["k"]): return int(a["k"])>int(b["k"])
 			if int(a["d"])!=int(b["d"]): return int(a["d"])<int(b["d"])
 			return str(a["id"])<str(b["id"]))
