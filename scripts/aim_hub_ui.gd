@@ -733,6 +733,17 @@ static func _profile_cup_experience(ui,parent:Control,id:String,days:int) -> voi
 		var amount := column(line_row,1)
 		amount.add_child(fixed_label(("+$%d"%net) if net>=0 else ("−$%d"%absi(net)),15,GREEN if net>0 else RED if net<0 else MUTED))
 		amount.add_child(fixed_label(_localized(ui,"Net","Чистыми"),10,MUTED))
+		var opponents: Variant=item.get("opponents",[])
+		if opponents is Array and not opponents.is_empty():
+			var last: Variant=opponents.back()
+			if last is Dictionary:
+				var other := str(last.get("id",""))
+				if not other.is_empty() and not other.begins_with("npc_alt_"):
+					var encounter := row(card,4)
+					var result_text := _localized(ui,"WIN","ПОБЕДА") if bool(last.get("won",false)) else _localized(ui,"LOSS","ПОРАЖЕНИЕ")
+					encounter.add_child(fixed_label(result_text,10,GREEN if bool(last.get("won",false)) else RED))
+					var opponent_link := profile_link(ui,encounter,other,name_for(ui,other),11,MUTED)
+					opponent_link.tooltip_text=_localized(ui,"Last played pairing in this cup","Последняя сыгранная пара в этом кубке")
 
 static func _platform_profile(ui, page: Control) -> void:
 	var id := str(ui.get_meta("aim_platform_profile","you"))
@@ -2154,7 +2165,7 @@ static func _draw_cups(ui,page:Control,data:Dictionary,old_frame:Control=null) -
 	var modern := int(reg.get("format_version",0))==Aim.EVENING_VERSION
 	rules.add_child(label(_localized(ui,"Registration closes before the draw. At least two entrants are required; the bracket size follows the confirmed roster. BYEs do not count as played maps.","Жеребьёвка после закрытия регистрации. Нужно минимум два участника; размер сетки зависит от фактического состава. BYE не считается сыгранной картой.") if modern else _localized(ui,"Legacy cup: full roster required. Cup duels do not change AIM Elo.","Старый кубок: требуется полный состав. Кубковые дуэли не меняют AIM Elo."),13,MUTED,true))
 	if modern:
-		rules.add_child(label(_localized(ui,"Entrants choose voluntarily. Prize estimates, entry cost, income, competitive interests and availability affect their decisions. A full roster is not guaranteed.","Участники записываются добровольно. На решение влияют ожидаемый фонд, взнос, доход, интерес к дуэлям и занятость. Полный состав не гарантирован."),12,MUTED,true))
+		rules.add_child(label(_localized(ui,"Entrants choose voluntarily. Prize estimates, entry cost, income, prior results, familiar opponents and availability affect their decisions. A full roster is not guaranteed.","Участники записываются добровольно. На решение влияют фонд, взнос, доход, прошлые результаты, знакомые соперники и занятость. Полный состав не гарантирован."),12,MUTED,true))
 	line(rules,_localized(ui,"Format","Формат"),"BO1 → BO3")
 	line(rules,_localized(ui,"Finalist prize","Приз финалиста"),"$%d" % Aim.prize_for(reg,false))
 	var bracket: Dictionary=data["bracket"]
