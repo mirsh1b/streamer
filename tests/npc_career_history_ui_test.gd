@@ -192,8 +192,8 @@ func _run() -> void:
 	assert(not is_instance_valid(detail))
 	assert(game.get("profile_tab")=="FACEIT")
 	print("PASS: prehistory match opens safe archived profile fallback without false identity linking")
-	game.call("_set_profile_tab","CAREER")
-	assert(game.get("profile_tab")=="CAREER")
+	game.call("_open_profile",origin_id,"CAREER")
+	assert(game.get("active_page")=="PROFILE" and game.get("profile_tab")=="CAREER")
 	for frame in range(5): await process_frame
 	var panel := game.find_child("NPCCareerChronicle",true,false) as Control
 	assert(is_instance_valid(panel) and panel.is_visible_in_tree())
