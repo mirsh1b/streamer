@@ -5874,7 +5874,7 @@ func _open_social_contact(id: String) -> void:
 
 
 func _set_social_tab(tab: String) -> void:
-	if not tab in ["FRIENDS","INCOMING","OUTGOING","INVITES","MESSAGES","COMMUNITY","FILTERS","RIVALS","PARTNERS","LFG","LINK_PROFILE","GROUPS"]:
+	if not tab in ["FRIENDS","INCOMING","OUTGOING","INVITES","MESSAGES","COMMUNITY","FILTERS","RIVALS","PARTNERS","LFG","LINK_PROFILE","GROUPS","LINK_GUIDE"]:
 		return
 	if tab=="LINK_PROFILE" and has_meta("link_public_identity"): remove_meta("link_public_identity")
 	social_tab = tab
