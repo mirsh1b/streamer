@@ -66,7 +66,6 @@ static func _advance_retired_person(c: Dictionary,p: Dictionary,day: int) -> boo
 	p["day"]=day
 	var medical:=Injuries.daily(p,day,int(c.get("world_seed",0)),false)
 	if not medical.is_empty():
-		var e: Dictionary=medical["episode"]
 		var world_state: Dictionary=c.get("living_world",{})
 		if str(medical["event"])=="RETURNED":
 			_note(world_state,p,day,"%s returned from the injury; recovery continues."%p.get("name",p.get("id","NPC")))
@@ -74,7 +73,7 @@ static func _advance_retired_person(c: Dictionary,p: Dictionary,day: int) -> boo
 			_note(world_state,p,day,"%s fully recovered from the injury."%p.get("name",p.get("id","NPC")))
 	var condition: Dictionary=Form.npc_sleep(p,day)
 	AdaptiveTraining.daily(p,day)
-	var development: Dictionary=Attributes.sync_age(p,day)
+	Attributes.sync_age(p,day)
 	Attributes.prospect_daily_decay(p,day)
 	Roles.age_roles(p,day)
 	life["form"]=float(condition.get("form",55.0))-55.0

@@ -1141,7 +1141,7 @@ static func history_at(data: Dictionary, day: int) -> Dictionary:
 	var low:=0
 	var high:=rows.size()-1
 	while low<=high:
-		var middle: int=(low+high)/2
+		var middle: int=int((low+high)/2)
 		var entry: Variant=rows[middle]
 		if not entry is Dictionary: return {}
 		var entry_day:=int(entry.get("day",-1))
