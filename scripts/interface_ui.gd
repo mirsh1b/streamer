@@ -1614,6 +1614,27 @@ static func fit_flow_button(button: Button) -> void:
 		if button.tooltip_text.is_empty():
 			button.tooltip_text = button.text
 
+# Godot Button is not a Container: manually anchored content does not
+# contribute to its minimum size. Bind only composite tiles that opt in.
+# Reflow is signal-driven, not a per-frame traversal, and never shrinks fonts.
+static func fit_anchored_button(button: Button,content: Control,padding: Vector2=Vector2.ZERO,fit_width: bool=false) -> void:
+	var floor_size := button.custom_minimum_size
+	var state := {"pending":false}
+	var fit := func():
+		state["pending"]=false
+		if not is_instance_valid(button) or not is_instance_valid(content) or not button.is_inside_tree() or button.is_queued_for_deletion(): return
+		var required := content.get_combined_minimum_size()+padding
+		var target := Vector2(maxf(floor_size.x,required.x) if fit_width else floor_size.x,maxf(floor_size.y,required.y))
+		if not button.custom_minimum_size.is_equal_approx(target):
+			button.custom_minimum_size=target
+	var schedule := func():
+		if bool(state["pending"]): return
+		state["pending"]=true
+		fit.call_deferred()
+	content.minimum_size_changed.connect(schedule)
+	content.resized.connect(schedule)
+	schedule.call()
+
 static func set_button_hint(button: Button, reason: String, normal: String = "") -> void:
 	var caption := normal if not normal.is_empty() else button.text
 	button.tooltip_text = caption

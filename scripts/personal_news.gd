@@ -15,7 +15,7 @@ const Data = preload("res://scripts/personal_news_data.gd")
 const Audience = preload("res://scripts/streamer_audience_reference.gd")
 const Design = preload("res://scripts/cyber_design.gd")
 const PAGE_SIZE := 10
-const FEED_ROW_HEIGHT := 64
+const FEED_ROW_HEIGHT := 70
 const FEED_GAP := 3
 const TOPIC_FILTERS := ["STREAMERS","FACEIT_RECORDS","PRO_RECORDS","DM_RECORDS","AIM_NEWS","TRANSFERS","UPDATES"]
 const SCOPE_FILTERS := ["PERSONAL","CONTACTS","SCENE","ALL"]
@@ -738,7 +738,7 @@ static func _preview(ui, parent: Control, row: Dictionary) -> void:
 	UI.stabilize_layout(box)
 
 static func _row_height(row: Dictionary) -> int:
-	return 82 if row["source"] in ["NPC_POST","STREAM_POST"] else FEED_ROW_HEIGHT
+	return 92 if row["source"] in ["NPC_POST","STREAM_POST"] else FEED_ROW_HEIGHT
 
 static func _feed_row(ui,parent: Control,preview: Control,row: Dictionary,group: ButtonGroup,selected: bool) -> void:
 	var index := parent.get_child_count()
@@ -799,6 +799,7 @@ static func _feed_row(ui,parent: Control,preview: Control,row: Dictionary,group:
 	if row["source"] in ["NPC_POST","STREAM_POST"]:
 		summary.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		summary.max_lines_visible=2
+	UI.fit_anchored_button(button,pad)
 	button.pressed.connect(func():
 		for other in group.get_buttons(): other.set_pressed_no_signal(other==button)
 		_preview(ui,preview,row))
@@ -841,7 +842,7 @@ static func _short_filter(ui,key: String) -> String:
 static func _compact_action(button: Button,active: bool=false) -> void:
 	Design.action(button,active)
 	button.custom_minimum_size.y=28
-	button.add_theme_font_size_override("font_size",12)
+	button.add_theme_font_size_override("font_size",UI.TextReadability.CONTROL_TEXT)
 	button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	for state in ["normal","hover","pressed","hover_pressed","disabled","focus"]:
 		var source := button.get_theme_stylebox(state) as StyleBoxFlat
@@ -929,7 +930,7 @@ static func build(ui,parent: Control) -> void:
 	search.max_length = 80
 	search.text = query
 	search.custom_minimum_size = Vector2(170,28)
-	search.add_theme_font_size_override("font_size",12)
+	search.add_theme_font_size_override("font_size",UI.TextReadability.CONTROL_TEXT)
 	var search_skin := UI.surface(Color("#0e1928"),Color("#30465e"),5)
 	search_skin.content_margin_left=8
 	search_skin.content_margin_right=8

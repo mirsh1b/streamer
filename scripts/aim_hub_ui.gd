@@ -88,6 +88,7 @@ static func label(value: String, font_size: int = 14, color: Color = WHITE, wrap
 	else:
 		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		l.clip_text = true
+		l.tooltip_text=value
 	return l
 
 static func strong_label(value: String, font_size: int = 18, tint: Color = WHITE, wrap: bool = false) -> Label:

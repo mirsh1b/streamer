@@ -637,6 +637,7 @@ func _build_world_history_picker(parent: Control, ru: bool) -> void:
 		var name_label := _label(names_ru[i] if ru else names_en[i], 13, MUTED, true)
 		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		stack.add_child(name_label)
+		InterfaceUI.fit_anchored_button(button,stack,Vector2(20,16),true)
 		button.set_pressed_no_signal(days == creation_world_days)
 		number.add_theme_color_override("font_color", LIME if button.button_pressed else TEXT)
 		button.toggled.connect(func(active: bool):

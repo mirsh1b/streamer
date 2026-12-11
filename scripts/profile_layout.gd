@@ -381,6 +381,7 @@ static func _wrap_official(ui,parent: Control,row: HBoxContainer,entry: Dictiona
 	label(ui,row,"›",14,CYAN,true)
 	MatchDetails._pass(margin)
 	parent.add_child(b)
+	Layout.fit_anchored_button(b,margin,Vector2(0,6))
 
 static func overview_cell(ui, parent: Control, value: String, extent: float, tint: Color, strong: bool=false) -> Label:
 	var item := label(ui,parent,value,12,tint,strong)
