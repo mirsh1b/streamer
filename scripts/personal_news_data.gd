@@ -379,7 +379,7 @@ static func _snapshot(row: Dictionary) -> Dictionary:
 	if row["source"] in ["NPC_POST","STREAM_POST"]:
 		item["comments"]=_comment_snapshot(_array(row.get("comments")),int(row.get("day",0)))
 	var data := {}
-	for key in ["number","map","score","elo","delta","kills","deaths","assists","won","id","kind","subject","sender","detail","from","to","text","text_en","ovr","wins","losses","days","remark","known","name","champion","runner_up","mvp","rating","personal_win","tier","year","rank","status","expires","rounds","headshots","damage","adr","role","fee","edition","start","elo_delta","opponent","seed","engine_version","team","day","serial","changes_count","minutes","points","against","mode","played","team_a","team_b","score_a","score_b"]:
+	for key in ["profile_match_id","prehistory_id","number","map","score","elo","delta","kills","deaths","assists","won","id","kind","subject","sender","detail","from","to","text","text_en","ovr","wins","losses","days","remark","known","name","champion","runner_up","mvp","rating","personal_win","tier","year","rank","status","expires","rounds","headshots","damage","adr","role","fee","edition","start","elo_delta","opponent","seed","engine_version","team","day","serial","changes_count","minutes","points","against","mode","played","team_a","team_b","score_a","score_b"]:
 		var value: Variant = row["data"].get(key)
 		if value is String: data[key] = value.left(1000)
 		elif value is int or value is float or value is bool: data[key] = value
