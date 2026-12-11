@@ -37,7 +37,8 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-# Keep the latest automatic pending push, without interrupting running or explicit checks.
+# Run the complete seeded suite on one runner. Import once, fail fast within
+# each test, and avoid fanning sixteen Godot runners out on every match change.
 concurrency:
   group: nr-check-match-style-validation-${{ (github.event_name != 'push' || contains(github.event.head_commit.message || '', '[pin-') || contains(github.event.head_commit.message || '', '[pin_')) && format('explicit-{0}', github.run_id) || github.ref }}
   cancel-in-progress: false
@@ -45,11 +46,9 @@ concurrency:
 jobs:
   simulation:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        test: [match_rating_v2_test, faceit_round_v4_test, ranked_match_model_test, match_style_test, ovr_impact_test, match_variance_test, performance_model_test, match_engine_test, npc_match_batch_test, pro_game_skill_test, pro_career_test, cs_meta_schedule_test, cs_meta_engine_test, team_chemistry_test, team_chemistry_balance_test, club_party_preference_test]
+    timeout-minutes: 20
+    env:
+      TESTS: "match_rating_v2_test faceit_round_v4_test ranked_match_model_test match_style_test ovr_impact_test match_variance_test performance_model_test match_engine_test npc_match_batch_test pro_game_skill_test pro_career_test cs_meta_schedule_test cs_meta_engine_test team_chemistry_test team_chemistry_balance_test club_party_preference_test"
     steps:
       - uses: actions/checkout@v4
       - uses: chickensoft-games/setup-godot@v2
@@ -58,23 +57,30 @@ jobs:
           use-dotnet: false
           include-templates: false
       - name: Import project
+        run: bash tools/run_godot_test.sh 120 test-output/import.log godot --headless --path . --import
+      - name: Run seeded match regression sequentially
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p test-output
-          timeout 90s godot --headless --path . --import 2>&1 | tee test-output/import.log
-          if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/import.log; then exit 1; fi
-      - name: Run seeded match regression
-        shell: bash
-        env:
-          TEST: ${{ matrix.test }}
-        run: |
-          set -euo pipefail
-          timeout 360s godot --headless --path . --script "res://tests/$TEST.gd" 2>&1 | tee "test-output/$TEST.log"
-          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' "test-output/$TEST.log"; then exit 1; fi
-          grep -F 'PASS:' "test-output/$TEST.log"
+          read -r -a tests <<< "$TESTS"
+          failed=0
+          for test in "${tests[@]}"; do
+            echo "::group::$test"
+            log="test-output/$test.log"
+            if ! bash tools/run_godot_test.sh 90 "$log" godot --headless --path . --script "res://tests/$test.gd"; then
+              echo "::error title=$test failed::Godot reported an error or timed out."
+              failed=1
+            elif ! grep -F 'PASS:' "$log"; then
+              echo "::error title=$test missing pass marker::The test exited without its PASS marker."
+              failed=1
+            fi
+            echo "::endgroup::"
+          done
+          exit "$failed"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ${{ matrix.test }}
+          name: match-style-regression
           path: test-output/*.log
+          if-no-files-found: warn
