@@ -637,6 +637,135 @@ static func _cash_duels(ui, page: Control, offer: Dictionary) -> void:
 	decline.name = "AimCashDecline"
 	decline.disabled = busy
 
+# Original vector trophies: three silhouettes, not a generic currency icon.
+# No runtime texture downloads, timers or animated redraws.
+class CupEmblem extends Control:
+	var tier: int = 0
+	var ink := Color("#b39aff")
+	func _ready() -> void:
+		mouse_filter=Control.MOUSE_FILTER_IGNORE
+		resized.connect(queue_redraw)
+	func _draw() -> void:
+		var s := minf(size.x,size.y)/96.0
+		if s<=0.0: return
+		draw_set_transform(size*0.5,0.0,Vector2(s,s))
+		draw_circle(Vector2.ZERO,41,Color(ink,0.045),true,-1.0,true)
+		draw_arc(Vector2.ZERO,39,0.0,TAU,64,Color(ink,0.26),1.0,true)
+		draw_arc(Vector2.ZERO,45,-PI*0.8,PI*0.1,40,Color(ink,0.38),1.0,true)
+		for side in [-1,1]:
+			var x := float(side)
+			if tier==2:
+				for i in range(3):
+					var y := -16.0+float(i)*12.0
+					draw_colored_polygon(PackedVector2Array([Vector2(x*19,y+8),Vector2(x*(39-i*4),y-6),Vector2(x*(28-i*2),y+9)]),Color(ink,0.24+0.12*i))
+			else:
+				draw_polyline(PackedVector2Array([Vector2(x*18,-19),Vector2(x*31,-19),Vector2(x*31,-4),Vector2(x*25,3),Vector2(x*15,4)]),Color(ink,0.80),2.6,true)
+		var outline := PackedVector2Array([Vector2(-19,-24),Vector2(19,-24),Vector2(17,-4),Vector2(10,9),Vector2(4,13),Vector2(4,24),Vector2(15,27),Vector2(15,32),Vector2(-15,32),Vector2(-15,27),Vector2(-4,24),Vector2(-4,13),Vector2(-10,9),Vector2(-17,-4)])
+		draw_colored_polygon(outline,ink.darkened(0.58))
+		var shine := PackedVector2Array([Vector2(-19,-24),Vector2(0,-24),Vector2(0,13),Vector2(-10,9),Vector2(-17,-4)])
+		draw_colored_polygon(shine,ink.darkened(0.27))
+		outline.append(outline[0])
+		draw_polyline(outline,ink,1.8,true)
+		draw_line(Vector2(-20,-24),Vector2(20,-24),ink.lightened(0.42),2.4,true)
+		draw_line(Vector2(-14,28),Vector2(14,28),ink.lightened(0.15),1.5,true)
+		if tier==0:
+			draw_arc(Vector2(0,-8),7,0,TAU,32,ink.lightened(0.45),2,true)
+			draw_circle(Vector2(0,-8),2.0,ink.lightened(0.35))
+		elif tier==1:
+			draw_polyline(PackedVector2Array([Vector2(-9,-12),Vector2(0,-3),Vector2(9,-12)]),ink.lightened(0.45),2.2,true)
+			draw_polyline(PackedVector2Array([Vector2(-9,-5),Vector2(0,4),Vector2(9,-5)]),ink.lightened(0.25),2.2,true)
+		else:
+			draw_colored_polygon(PackedVector2Array([Vector2(-10,-13),Vector2(-5,-5),Vector2(0,-16),Vector2(5,-5),Vector2(10,-13),Vector2(8,1),Vector2(-8,1)]),ink.lightened(0.42))
+		draw_set_transform(Vector2.ZERO)
+
+static func _cup_ink(fund: int) -> Color:
+	return GOLD if fund>=200 else (ORANGE if fund>=50 else VIOLET)
+
+static func _cup_title(ui, fund: int) -> String:
+	if fund==10: return _localized(ui,"ROOKIE CUP","КУБОК НОВИЧКОВ")
+	if fund==50: return _localized(ui,"CHALLENGER CUP","КУБОК ПРЕТЕНДЕНТОВ")
+	if fund==200: return _localized(ui,"MASTERS CUP","КУБОК МАСТЕРОВ")
+	return _localized(ui,"DAILY CUP","ЕЖЕДНЕВНЫЙ КУБОК")
+
+static func _cup_status(ui,status: String) -> String:
+	match status:
+		"OPEN": return _localized(ui,"SIGNUPS OPEN","РЕГИСТРАЦИЯ")
+		"PENDING": return _localized(ui,"UPCOMING","СКОРО")
+		"STARTED","ACTIVE": return _localized(ui,"IN PROGRESS","ИДЁТ ТУРНИР")
+		"FINISHED","CHAMPION","ELIMINATED": return _localized(ui,"COMPLETED","ЗАВЕРШЁН")
+		"CANCELLED": return _localized(ui,"CANCELLED","ОТМЕНЁН")
+		"EXPIRED": return _localized(ui,"EXPIRED","ВРЕМЯ ВЫШЛО")
+		_: return status
+
+static func _cup_status_color(status: String) -> Color:
+	return GREEN if status=="OPEN" else (ORANGE if status in ["ACTIVE","STARTED"] else (RED if status in ["CANCELLED","EXPIRED"] else MUTED))
+
+static func _cup_chip(parent: Control,caption: String,ink: Color) -> void:
+	var chip := PanelContainer.new()
+	chip.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+	chip.add_theme_stylebox_override("panel",surface(Color("#131923").lerp(ink,0.09),ink.darkened(0.58),4))
+	parent.add_child(chip)
+	chip.add_child(fixed_label(caption,11,ink))
+
+static func _cup_countdown(ui,reg: Dictionary,now: int) -> String:
+	var status := str(reg.get("status",""))
+	var at := int(reg.get("open",now)) if status=="PENDING" else int(reg.get("close",now))
+	if not status in ["OPEN","PENDING"]: return _cup_status(ui,status)
+	var left := maxi(0,at-now)
+	return _localized(ui,"Opens in %02d:%02d","До регистрации %02d:%02d")%[left/60,left%60] if status=="PENDING" else _localized(ui,"Starts in %02d:%02d","До старта %02d:%02d")%[left/60,left%60]
+
+static func _cup_card(ui,parent:Control,event:Dictionary,selected:bool,now:int) -> void:
+	var id := str(event["id"])
+	var fund := Aim.prize_pool(event)
+	var ink := _cup_ink(fund)
+	var status := str(event["status"])
+	var cap := int(event["capacity"])
+	var enrolled: Array=event["roster"]
+	var frame := PanelContainer.new()
+	frame.name="AimCupCard_"+id
+	frame.custom_minimum_size.x=212
+	frame.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var skin := surface(Color("#181d29").lerp(ink,0.10 if selected else 0.035),ink if selected else ink.darkened(0.70),10)
+	skin.border_width_top=3
+	skin.shadow_color=Color(ink,0.12 if selected else 0.025)
+	skin.shadow_size=4
+	frame.add_theme_stylebox_override("panel",skin)
+	parent.add_child(frame)
+	var card := column(frame,6)
+	var top := row(card,6)
+	_cup_chip(top,_cup_status(ui,status),_cup_status_color(status))
+	var spacer := Control.new()
+	spacer.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	top.add_child(spacer)
+	top.add_child(fixed_label(Calendar.clock_text(int(event["close"])%1440),16,WHITE))
+	var hero := row(card,6)
+	var copy := column(hero,2)
+	copy.add_child(strong_label(_cup_title(ui,fund),12,ink,true))
+	copy.add_child(strong_label("$%d"%fund,36,WHITE))
+	copy.add_child(label(_localized(ui,"PRIZE POOL","ПРИЗОВОЙ ФОНД"),10,MUTED))
+	var art := CupEmblem.new()
+	art.ink=ink
+	art.tier=2 if fund>=200 else (1 if fund>=50 else 0)
+	art.custom_minimum_size=Vector2(86,86)
+	art.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	hero.add_child(art)
+	var details := row(card,4)
+	details.add_child(fixed_label(str(event["mode"]),12,ink))
+	var format_label := label("BO1 / BO3",12,MUTED)
+	format_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	format_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	details.add_child(format_label)
+	line(card,_localized(ui,"Registered","Записано"),"%d / %d"%[enrolled.size(),cap],WHITE)
+	var bar := meter(card,float(enrolled.size()),float(cap),6)
+	bar.add_theme_stylebox_override("fill",surface(ink,ink,0))
+	card.add_child(label(_cup_countdown(ui,event,now),12,MUTED,true))
+	var pick := action(card,_localized(ui,"SELECTED CUP","ВЫБРАННЫЙ КУБОК") if selected else _localized(ui,"VIEW CUP  ›","ОТКРЫТЬ КУБОК  ›"),Callable(ui,"_aim_pick_cup").bind(id),false,selected,36)
+	pick.name="AimCupSelect_"+id
+	pick.disabled=ui.match_busy or ui.activity_busy
+	if selected:
+		pick.add_theme_stylebox_override("normal",surface(ink.darkened(0.78),ink,5))
+		pick.add_theme_color_override("font_color",ink)
+
 static func cup_pairs(cup: Dictionary) -> Array:
 	var stages: Array = []
 	var capacity := int(cup.get("capacity",8))
@@ -658,28 +787,42 @@ static func cup_pairs(cup: Dictionary) -> Array:
 						pair["b"] = series["b"]
 						pair["score"] = "%d:%d" % series["wins"]
 						pair["maps"] = series["maps"]
+			# Add display metadata on a shallow copy, never mutate saved results.
+			pair=pair.duplicate()
+			pair["stage"]=stage
+			pair["match_index"]=i
 			stages[stage].append(pair)
 			next.append(str(pair.get("winner","")))
 		entrants = next
 	return stages
 
-class BracketLines extends Control:
-	var pairs := 1
+# The complete bracket uses one coordinate system for all match cards
+# and connectors; varying font metrics cannot displace the winner paths.
+class CupTreeCanvas extends Control:
+	const CARD_W := 206.0
+	const CARD_H := 104.0
+	const PITCH := 122.0
+	const GAP := 30.0
+	const HEAD := 42.0
+	var stages: Array=[]
 	func _ready() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		custom_minimum_size.x = maxf(20.0,custom_minimum_size.x)
-		resized.connect(queue_redraw)
+		mouse_filter=Control.MOUSE_FILTER_PASS
+		queue_redraw()
+	func match_center(stage:int,index:int) -> Vector2:
+		var factor := float(1<<stage)
+		return Vector2(float(stage)*(CARD_W+GAP)+CARD_W*0.5,HEAD+(float(index)+0.5)*PITCH*factor)
 	func _draw() -> void:
-		var unit := size.y / float(pairs * 2)
-		for i in range(pairs):
-			var y1 := (float(i * 2) + 0.5) * unit
-			var y2 := y1 + unit
-			var middle := size.x * 0.5
-			var ink := Color("#ff922f")
-			draw_line(Vector2(0,y1), Vector2(middle,y1), ink, 1.5)
-			draw_line(Vector2(0,y2), Vector2(middle,y2), ink, 1.5)
-			draw_line(Vector2(middle,y1), Vector2(middle,y2), ink, 1.5)
-			draw_line(Vector2(middle,(y1+y2)*0.5), Vector2(size.x,(y1+y2)*0.5), ink, 1.5)
+		for stage in range(stages.size()-1):
+			for i in range(stages[stage].size()):
+				var src := match_center(stage,i)+Vector2(CARD_W*0.5,0)
+				var dst := match_center(stage+1,i>>1)-Vector2(CARD_W*0.5,0)
+				var middle := src.x+GAP*0.5
+				var match_row: Dictionary=stages[stage][i]
+				var winner := str(match_row.get("winner",""))
+				var tint := Color("#485466") if winner.is_empty() else (Color("#ff922f") if winner=="you" else Color("#5d9c7c"))
+				draw_polyline(PackedVector2Array([src,Vector2(middle,src.y),Vector2(middle,dst.y),dst]),tint,2.0,true)
+				draw_circle(src,2.4,tint)
+				draw_circle(dst,2.4,tint)
 
 static func _round_captions(ui,capacity: int) -> Array:
 	var captions: Array=[]
@@ -701,7 +844,7 @@ static func _bracket(ui, parent: Control, cup: Dictionary) -> void:
 	if stages.is_empty(): return
 	var captions := _round_captions(ui,int(cup.get("capacity",8)))
 	var ribbon := HFlowContainer.new()
-	ribbon.add_theme_constant_override("h_separation",8)
+	ribbon.add_theme_constant_override("h_separation",5)
 	ribbon.add_theme_constant_override("v_separation",4)
 	bracket.add_child(ribbon)
 	for stage in range(stages.size()):
@@ -709,7 +852,7 @@ static func _bracket(ui, parent: Control, cup: Dictionary) -> void:
 		for pair in stages[stage]:
 			if not str(pair.get("winner","")).is_empty() or bool(pair.get("bye",false)): completed+=1
 		var stage_color := GREEN if completed==stages[stage].size() else (ORANGE if int(cup.get("stage",-1))==stage else MUTED)
-		ribbon.add_child(fixed_label("%s  %d/%d"%[str(captions[stage]),completed,stages[stage].size()],11,stage_color))
+		_cup_chip(ribbon,"%s  %d/%d"%[str(captions[stage]),completed,stages[stage].size()],stage_color)
 	var toolbar := row(bracket,8)
 	var picker := OptionButton.new()
 	picker.name="AimBracketRound"
@@ -717,16 +860,36 @@ static func _bracket(ui, parent: Control, cup: Dictionary) -> void:
 	picker.add_item(_localized(ui,"Full bracket · scroll","Вся сетка · прокрутка"))
 	for caption in captions: picker.add_item(str(caption))
 	var event_key := str(cup.get("id","preview"))
-	var selected := int(ui.get_meta("AimBracketRoundIndex",0)) if str(ui.get_meta("AimBracketRoundEvent",""))==event_key else (int(cup.get("stage",0))+1 if stages.size()>4 and ui.get_viewport_rect().size.x<1700.0 else 0)
+	var selected := int(ui.get_meta("AimBracketRoundIndex",0)) if str(ui.get_meta("AimBracketRoundEvent",""))==event_key else (int(cup.get("stage",0))+1 if stages.size()>3 else 0)
 	selected=clampi(selected,0,stages.size())
 	picker.select(selected)
 	toolbar.add_child(picker)
-	toolbar.add_child(fixed_label(_localized(ui,"BYE = free advance","BYE = проход без игры"),12,MUTED))
+	var previous := action(toolbar,"‹",func():
+		var choice := maxi(0,picker.selected-1)
+		picker.select(choice)
+		picker.item_selected.emit(choice),false,false,32)
+	previous.size_flags_horizontal=Control.SIZE_SHRINK_END
+	previous.custom_minimum_size.x=38
+	var following := action(toolbar,"›",func():
+		var choice := mini(stages.size(),picker.selected+1)
+		picker.select(choice)
+		picker.item_selected.emit(choice),false,false,32)
+	following.size_flags_horizontal=Control.SIZE_SHRINK_END
+	following.custom_minimum_size.x=38
+	previous.disabled=selected==0
+	following.disabled=selected==stages.size()
+	var legend := HFlowContainer.new()
+	bracket.add_child(legend)
+	_cup_chip(legend,_localized(ui,"YOUR MATCH","ТВОЙ МАТЧ"),ORANGE)
+	_cup_chip(legend,_localized(ui,"WINNER","ПОБЕДИТЕЛЬ"),GREEN)
+	_cup_chip(legend,_localized(ui,"BYE · no map","BYE · без матча"),MUTED)
 	var target := column(bracket,0)
 	_render_bracket(ui,target,cup,stages,captions,selected)
 	picker.item_selected.connect(func(index:int):
 		ui.set_meta("AimBracketRoundEvent",event_key)
 		ui.set_meta("AimBracketRoundIndex",index)
+		previous.disabled=index==0
+		following.disabled=index==stages.size()
 		for child in target.get_children():
 			target.remove_child(child)
 			child.queue_free()
@@ -738,74 +901,92 @@ static func _render_bracket(ui,parent:Control,cup:Dictionary,stages:Array,captio
 	scroll.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	scroll.custom_minimum_size.y=clampf(ui.get_viewport_rect().size.y*0.52,320.0,590.0)
 	parent.add_child(scroll)
-	var layout := column(scroll,6)
 	if selection>0:
+		var layout := column(scroll,8)
+		var stage := selection-1
 		var grid := GridContainer.new()
-		grid.columns=3 if ui.get_viewport_rect().size.x>=1450.0 else 2
+		grid.columns=3 if ui.get_viewport_rect().size.x>=1550.0 else 2
 		grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		grid.add_theme_constant_override("h_separation",8)
 		grid.add_theme_constant_override("v_separation",8)
 		layout.add_child(grid)
-		for pair in stages[selection-1]: _bracket_pair(ui,grid,pair,cup)
+		# The local player's match is visible first without changing draw order.
+		var pairs: Array=stages[stage].duplicate()
+		pairs.sort_custom(func(a:Dictionary,b:Dictionary) -> bool:
+			var own_a: bool = a.get("a","")=="you" or a.get("b","")=="you"
+			var own_b: bool = b.get("a","")=="you" or b.get("b","")=="you"
+			return own_a if own_a!=own_b else int(a["match_index"])<int(b["match_index"]))
+		for pair in pairs: _bracket_pair(ui,grid,pair,cup)
 		return
-	var headers := row(layout,0)
-	var body := row(layout,0)
-	var width := 182.0
+	var canvas := CupTreeCanvas.new()
+	canvas.stages=stages
+	canvas.custom_minimum_size=Vector2(stages.size()*(CupTreeCanvas.CARD_W+CupTreeCanvas.GAP)-CupTreeCanvas.GAP,CupTreeCanvas.HEAD+maxi(1,stages[0].size())*CupTreeCanvas.PITCH)
+	scroll.add_child(canvas)
 	for stage in range(stages.size()):
-		var h := strong_label(str(captions[stage]),13,ORANGE if stage==stages.size()-1 else WHITE,true)
-		h.custom_minimum_size=Vector2(width,34)
+		var h := strong_label(str(captions[stage]),13,ORANGE if stage==stages.size()-1 else WHITE)
+		h.position=Vector2(stage*(CupTreeCanvas.CARD_W+CupTreeCanvas.GAP),0)
+		h.size=Vector2(CupTreeCanvas.CARD_W,32)
 		h.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		h.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-		headers.add_child(h)
-		var col := column(body,0)
-		col.custom_minimum_size=Vector2(width,maxi(220,stages[0].size()*82))
-		col.size_flags_horizontal=Control.SIZE_FILL
-		for pair in stages[stage]:
-			var cellbox := VBoxContainer.new()
-			cellbox.size_flags_vertical=Control.SIZE_EXPAND_FILL
-			cellbox.alignment=BoxContainer.ALIGNMENT_CENTER
-			col.add_child(cellbox)
-			_bracket_pair(ui,cellbox,pair,cup)
-		if stage<stages.size()-1:
-			var spacer := Control.new()
-			spacer.custom_minimum_size.x=20
-			headers.add_child(spacer)
-			var links := BracketLines.new()
-			links.custom_minimum_size.x=20
-			links.pairs=stages[stage+1].size()
-			body.add_child(links)
+		canvas.add_child(h)
+		for index in range(stages[stage].size()):
+			var slot := VBoxContainer.new()
+			slot.position=canvas.match_center(stage,index)-Vector2(CupTreeCanvas.CARD_W,CupTreeCanvas.CARD_H)*0.5
+			slot.size=Vector2(CupTreeCanvas.CARD_W,CupTreeCanvas.CARD_H)
+			canvas.add_child(slot)
+			_bracket_pair(ui,slot,stages[stage][index],cup)
 
-static func _bracket_pair(ui,parent: Control,pair: Dictionary,cup: Dictionary) -> void:
-	var compact: bool = ui.get_viewport_rect().size.y<900.0
-	var mine: bool = pair.get("a","") == "you" or pair.get("b","") == "you"
+static func _bracket_pair(ui,parent:Control,pair:Dictionary,cup:Dictionary) -> void:
+	var mine: bool=pair.get("a","")=="you" or pair.get("b","")=="you"
 	var bye := bool(pair.get("bye",false))
 	var finished := not str(pair.get("winner","")).is_empty()
+	var forfeit := bool(pair.get("forfeit",false))
+	var best_of := int(pair.get("best_of",1))
+	var current: bool = int(pair.get("stage",-1))==int(cup.get("stage",-2)) and str(cup.get("status",""))=="ACTIVE"
 	var edge := ORANGE if mine else (Color("#3b6652") if finished and not bye else LINE)
-	var c := panel(parent,"",edge,Color("#302319") if mine else (Color("#172b25") if finished and not bye else ALT),3 if compact else 5)
-	c.get_parent().custom_minimum_size.x=156
-	if bye:
-		c.add_child(label(_localized(ui,"BYE · no map played","BYE · без матча"),11,MUTED))
-	c.add_theme_constant_override("separation",0 if compact else 2)
-	var scores: PackedStringArray = str(pair.get("score","—:—")).split(":")
+	var c := panel(parent,"",edge,Color("#302319") if mine else Color("#171d29"),4)
+	var frame := c.get_parent() as Control
+	frame.custom_minimum_size=Vector2(184,CupTreeCanvas.CARD_H)
+	frame.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	c.add_theme_constant_override("separation",2)
+	var head := row(c,4)
+	head.add_child(fixed_label("M%02d"%(int(pair.get("match_index",0))+1),10,MUTED))
+	var status := _localized(ui,"BYE","BYE") if bye else (_localized(ui,"FORFEIT","НЕЯВКА") if forfeit else (_localized(ui,"FINAL","СЫГРАН") if finished else (_localized(ui,"NEXT","СЛЕДУЮЩИЙ") if current else _localized(ui,"PENDING","ОЖИДАНИЕ"))))
+	var tag := label(status,10,ORANGE if current and not finished else (GREEN if finished and not bye and not forfeit else MUTED))
+	tag.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	tag.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	head.add_child(tag)
+	var scores: PackedStringArray=str(pair.get("score","—:—")).split(":")
 	for i in range(2):
 		var id := str(pair.get("a" if i==0 else "b",""))
-		var r := row(c,4)
+		var won: bool = not id.is_empty() and id==str(pair.get("winner",""))
+		var projected: bool=id in cup.get("projected",[])
+		var plate := PanelContainer.new()
+		plate.add_theme_stylebox_override("panel",surface(Color("#22382e") if won and not bye else (Color("#33271f") if id=="you" else Color("#111722")),Color("#375b49") if won and not bye else Color("#283244"),2))
+		c.add_child(plate)
+		var r := row(plate,4)
 		if not id.is_empty():
-			avatar(r,ui,id,16 if compact else 23)
-		var projected: bool = id in cup.get("projected",[])
-		var tint := ORANGE if id=="you" else (MUTED if projected else (GREEN if not id.is_empty() and id==pair.get("winner","") else WHITE))
-		var caption := (_localized(ui,"BYE","BYE") if bye else _localized(ui,"Vacant slot","Свободный слот")) if id.is_empty() else name_for(ui,id)
-		var n := profile_link(ui,r,id,caption+(" *" if projected else ""),12 if compact else 14,tint)
-		if projected:
-			n.tooltip_text += " · "+_localized(ui,"Expected entrant, not registered","Ожидаемый участник, не зарегистрирован")
-		var score := label(scores[i] if scores.size()==2 else "—",12 if compact else 14,tint)
-		score.custom_minimum_size.x = 24
-		r.add_child(score)
-	if int(pair.get("best_of",1))==3:
-		var scores_by_map: Array[String] = []
+			avatar(r,ui,id,20)
+		else:
+			var empty := Control.new()
+			empty.custom_minimum_size=Vector2(20,20)
+			r.add_child(empty)
+		var tint := ORANGE if id=="you" else (GREEN if won else (MUTED if projected or id.is_empty() or finished else WHITE))
+		var caption := ("BYE" if bye else _localized(ui,"TBD","—")) if id.is_empty() else name_for(ui,id)
+		var n := profile_link(ui,r,id,caption+(" *" if projected else ""),12,tint)
+		if projected: n.tooltip_text+=" · "+_localized(ui,"Expected entrant, not registered","Ожидаемый участник, не зарегистрирован")
+		r.add_child(fixed_label(scores[i] if scores.size()==2 else "—",15,tint,23))
+	var map_scores: Array[String]=[]
+	if best_of==3:
 		for map_result in pair.get("maps",[]):
-			scores_by_map.append("%d:%d" % [int(map_result["our_score"]),int(map_result["enemy_score"])])
-		c.add_child(label("BO3"+(" · "+" / ".join(scores_by_map) if not scores_by_map.is_empty() else ""),12,MUTED,true))
+			map_scores.append("%d:%d"%[int(map_result["our_score"]),int(map_result["enemy_score"])])
+	var footer := "BO%d"%best_of
+	if bye: footer=_localized(ui,"Free advance · no map","Проход без игры")
+	elif not map_scores.is_empty(): footer+=" · "+" / ".join(map_scores)
+	var details := label(footer,10,MUTED)
+	details.tooltip_text=footer
+	details.mouse_filter=Control.MOUSE_FILTER_STOP
+	c.add_child(details)
 
 static func _cup_stamp(stamp: int) -> String:
 	return Calendar.date_text(floori(float(stamp)/1440.0)+1)+" "+Calendar.clock_text(stamp%1440)
@@ -820,33 +1001,16 @@ static func _cups(ui, page: Control, s: Dictionary) -> void:
 	var active: bool = cup.get("status","")=="ACTIVE" and str(cup.get("id","legacy"))==str(reg["id"])
 	var roster: Array = reg["roster"]
 	var capacity := int(reg.get("capacity",8))
-	heading(page,_localized(ui,"Daily cups","Ежедневные кубки"),_localized(ui,"Registration · bracket · prize pool","Регистрация · сетка · призовой фонд"))
-	var listing := panel(page,"",LINE,PANEL,6)
+	heading(page,_localized(ui,"Evening circuit","Вечерняя серия кубков"),_localized(ui,"Three daily tournaments · real opponents · single elimination","Три турнира каждый день · реальные соперники · на выбывание"))
+	var listing := panel(page,"",LINE,PANEL,8)
 	var cards := HFlowContainer.new()
 	cards.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	cards.add_theme_constant_override("h_separation",8)
-	cards.add_theme_constant_override("v_separation",8)
+	cards.add_theme_constant_override("h_separation",10)
+	cards.add_theme_constant_override("v_separation",10)
 	listing.add_child(cards)
+	var now := (int(ui.career.get("day",1))-1)*1440+int(Calendar.state(ui.career)["minute"])
 	for event in events:
-		var id := str(event["id"])
-		var card := panel(cards,"",ORANGE if id==str(reg["id"]) else LINE,Color("#302319") if id==str(reg["id"]) else ALT,6)
-		var status := str(event["status"])
-		var statuses := {"OPEN":_localized(ui,"Registration","Регистрация"),"PENDING":_localized(ui,"Soon","Скоро"),"STARTED":_localized(ui,"Playing","Идёт"),"FINISHED":_localized(ui,"Finished","Завершён"),"CANCELLED":_localized(ui,"Cancelled","Отменён")}
-		card.get_parent().custom_minimum_size.x=205
-		var fund := Aim.prize_pool(event)
-		var accent := GOLD if fund>=200 else (ORANGE if fund>=50 else VIOLET)
-		var info := row(card,8)
-		mark(info,Vector2(42,42),accent,"CASH")
-		var title := column(info,2)
-		title.add_child(strong_label("$%d"%fund,30,accent))
-		title.add_child(label("%s  /  %s"%[Calendar.clock_text(int(event["close"])%1440),str(event["mode"])],13,WHITE,true))
-		meter(card,float(event["roster"].size()),float(event.get("capacity",8)),7)
-		line(card,_localized(ui,"Players","Участники"),"%d / %d"%[event["roster"].size(),int(event.get("capacity",8))],accent)
-		card.add_child(label(str(statuses.get(status,status)),13,GREEN if status=="OPEN" else MUTED,true))
-		var pick := action(card,_localized(ui,"VIEW BRACKET","СМОТРЕТЬ СЕТКУ"),Callable(ui,"_aim_pick_cup").bind(id),false,id==str(reg["id"]),34)
-		pick.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		pick.name = "AimCupSelect_"+id
-		pick.disabled = ui.match_busy or ui.activity_busy
+		_cup_card(ui,cards,event,str(event["id"])==str(reg["id"]),now)
 	var wide: bool = ui.get_viewport_rect().size.x>=1060.0
 	var content: Control = row(page,8) if wide else column(page)
 	var body := column(content,8)
@@ -857,21 +1021,38 @@ static func _cups(ui, page: Control, s: Dictionary) -> void:
 	var side := column(content,6)
 	if wide:
 		side.custom_minimum_size.x = 245
-	var conditions := panel(side,_localized(ui,"REGISTRATION","РЕГИСТРАЦИЯ"),ORANGE,PANEL,6)
-	line(conditions,_localized(ui,"Registered","Записано"),"%d / %d"%[roster.size(),capacity],ORANGE)
+	var ink := _cup_ink(Aim.prize_pool(reg))
+	var conditions := panel(side,"",ink,PANEL,10)
+	conditions.add_child(strong_label(_cup_title(ui,Aim.prize_pool(reg)),18,ink,true))
+	_cup_chip(conditions,_cup_status(ui,str(reg["status"])),_cup_status_color(str(reg["status"])))
+	var purse := row(conditions,6)
+	var purse_art := CupEmblem.new()
+	purse_art.ink=ink
+	purse_art.tier=2 if capacity>=64 else (1 if capacity>=32 else 0)
+	purse_art.custom_minimum_size=Vector2(58,58)
+	purse.add_child(purse_art)
+	var purse_text := column(purse,2)
+	purse_text.add_child(strong_label("$%d"%Aim.prize_pool(reg),29,WHITE))
+	purse_text.add_child(label(_localized(ui,"TOTAL PRIZE","ОБЩИЙ ФОНД"),11,MUTED))
+	line(conditions,_localized(ui,"Registered","Записано"),"%d / %d"%[roster.size(),capacity],ink)
+	var fill := meter(conditions,float(roster.size()),float(capacity),7)
+	fill.add_theme_stylebox_override("fill",surface(ink,ink,0))
+	conditions.add_child(HSeparator.new())
 	conditions.name = "AimCupRegistration"
 	line(conditions,_localized(ui,"Opens","Открытие"),_cup_stamp(int(reg["open"])))
 	line(conditions,_localized(ui,"Deadline / start","Закрытие / старт"),_cup_stamp(int(reg["close"])))
 	line(conditions,_localized(ui,"AIM rating limit","Лимит рейтинга AIM"),str(int(reg["max_elo"])) if int(reg.get("max_elo",0))>0 else _localized(ui,"Open","Открытый"))
-	line(conditions,_localized(ui,"Prize pool","Призовой фонд"),"$%d"%Aim.prize_pool(reg),GOLD)
-	line(conditions,_localized(ui,"Winner prize","Приз чемпиона"),"$%d" % Aim.prize_for(reg,true))
-	line(conditions,_localized(ui,"Runner-up","2-е место"),"$%d"%Aim.prize_for(reg,false))
+	var awards := row(conditions,6)
+	metric(awards,_localized(ui,"1st place","1-е место"),"$%d"%Aim.prize_for(reg,true),GOLD)
+	metric(awards,_localized(ui,"2nd place","2-е место"),"$%d"%Aim.prize_for(reg,false),WHITE)
 	if Aim.entry_fee(reg)>0:
 		line(conditions,_localized(ui,"Semifinalists","3–4-е места"),"$100")
 		line(conditions,_localized(ui,"Entry fee","Вступительный взнос"),"$%d"%Aim.entry_fee(reg),ORANGE)
+	else:
+		line(conditions,_localized(ui,"Entry fee","Вступительный взнос"),_localized(ui,"FREE","БЕСПЛАТНО"),GREEN)
 	line(conditions,_localized(ui,"Play five duels","Сыграть 5 дуэлей"),"%d / 5" % mini(5,int(s["played"])),GREEN if int(s["played"])>=5 else MUTED)
 	var reason := Aim.entry_reason(ui.career,str(reg["id"]))
-	var statuses := {"NO_MONEY":_localized(ui,"Insufficient funds for entry","Недостаточно денег для участия"),"REGISTERED":_localized(ui,"You are registered — advance time until start","Ты записан — продвинь время до старта"),"COMPLETED":_localized(ui,"Your cup is finished","Твой кубок завершён"),"FULL":_localized(ui,"All places taken","Все места заняты"),"CLOSED":_localized(ui,"Registration closed","Регистрация закрыта"),"NOT_OPEN":_localized(ui,"Registration not open yet","Регистрация ещё не открыта"),"QUALIFICATION":_localized(ui,"Play five duels first","Сначала сыграй 5 дуэлей"),"ACTIVE_CUP":_localized(ui,"Finish your active cup","Заверши текущий кубок"),"RATING_LIMIT":_localized(ui,"Above rating limit — choose an open cup","Рейтинг выше лимита — выбери открытый кубок")}
+	var statuses := {"INJURED":_localized(ui,"Unavailable due to injury","Недоступно из-за травмы"),"NO_MONEY":_localized(ui,"Insufficient funds for entry","Недостаточно денег для участия"),"REGISTERED":_localized(ui,"You are registered — advance time until start","Ты записан — продвинь время до старта"),"COMPLETED":_localized(ui,"Your cup is finished","Твой кубок завершён"),"FULL":_localized(ui,"All places taken","Все места заняты"),"CLOSED":_localized(ui,"Registration closed","Регистрация закрыта"),"NOT_OPEN":_localized(ui,"Registration not open yet","Регистрация ещё не открыта"),"QUALIFICATION":_localized(ui,"Play five duels first","Сначала сыграй 5 дуэлей"),"ACTIVE_CUP":_localized(ui,"Finish your active cup","Заверши текущий кубок"),"RATING_LIMIT":_localized(ui,"Above rating limit — choose an open cup","Рейтинг выше лимита — выбери открытый кубок")}
 	if active:
 		var names := _round_captions(ui,int(cup["capacity"]))
 		var final := Aim.is_final(cup)
@@ -883,13 +1064,20 @@ static func _cups(ui, page: Control, s: Dictionary) -> void:
 			line(conditions,_localized(ui,"Series score","Счёт серии"),"%d:%d"%own_score,ORANGE)
 			line(conditions,_localized(ui,"Next map","Следующая карта"),"%d / 3"%(series["maps"].size()+1))
 			line(conditions,_localized(ui,"Per map","За карту"),"%d %s · %d %s"%[Calendar.AIM_MINUTES,_localized(ui,"min","мин"),Calendar.AIM_ENERGY,_localized(ui,"energy","энергии")])
-		profile_line(ui,conditions,_localized(ui,"Opponent","Соперник"),Aim.next_opponent(cup))
+		var opponent_id := Aim.next_opponent(cup)
+		var matchup := panel(conditions,_localized(ui,"NEXT MATCH","СЛЕДУЮЩИЙ МАТЧ"),ink,Color("#111620"),6)
+		for player_id in ["you",opponent_id]:
+			var person := row(matchup,6)
+			if not str(player_id).is_empty(): avatar(person,ui,str(player_id),30)
+			profile_link(ui,person,str(player_id),name_for(ui,str(player_id)),14,ORANGE if player_id=="you" else WHITE)
+			var profile: Dictionary = ui.career if player_id=="you" else World.profile(ui.career,str(player_id))
+			if not profile.is_empty(): person.add_child(fixed_label("%d"%Aim.rating(ui.career,profile),13,MUTED,35))
 		line(conditions,_localized(ui,"Play before","Сыграть до"),_cup_stamp(Aim.deadline_stamp(cup)))
 		var next := action(conditions,_localized(ui,"PLAY NEXT MAP","ИГРАТЬ СЛЕДУЮЩУЮ КАРТУ") if final else _localized(ui,"PLAY CUP ROUND","ИГРАТЬ ЭТАП КУБКА"),Callable(ui,"_aim_play").bind(true),true,false,42)
 		next.name = "AimCupPlay"
 		next.disabled = ui.match_busy or ui.activity_busy or not Calendar.reason(ui.career,"AIM_DUEL",true).is_empty() or (int(ui.career["day"])-1)*1440+int(Calendar.state(ui.career)["minute"])+Calendar.AIM_MINUTES>Aim.deadline_stamp(cup)
 	else:
-		conditions.add_child(label(str(statuses.get(reason,_localized(ui,"Registration open","Регистрация открыта"))),15,GREEN if reason in ["","REGISTERED"] else ORANGE,true))
+		conditions.add_child(label(str(statuses.get(reason,_localized(ui,"Registration open","Регистрация открыта") if reason.is_empty() else reason)),15,GREEN if reason in ["","REGISTERED"] else ORANGE,true))
 		var enter := action(conditions,_localized(ui,"REGISTER","ЗАПИСАТЬСЯ"),Callable(ui,"_aim_enter_cup"),true,false,42)
 		enter.name = "AimCupEnter"
 		enter.disabled = ui.match_busy or ui.activity_busy or not reason.is_empty()
@@ -911,7 +1099,20 @@ static func _cups(ui, page: Control, s: Dictionary) -> void:
 	if preview:
 		bracket_view.add_child(label(_localized(ui,"* Expected player, not yet registered.","* Ожидаемый игрок, ещё не зарегистрирован."),12,MUTED,true))
 	elif bracket.has("champion"):
-		profile_line(ui,bracket_view,_localized(ui,"Champion","Чемпион"),str(bracket["champion"]),GREEN)
+		var champion := panel(bracket_view,_localized(ui,"CHAMPION","ЧЕМПИОН"),GOLD,Color("#29251c"),8)
+		var champion_row := row(champion,10)
+		var champion_id := str(bracket["champion"])
+		var emblem := CupEmblem.new()
+		emblem.tier=2
+		emblem.ink=GOLD
+		emblem.custom_minimum_size=Vector2(58,58)
+		champion_row.add_child(emblem)
+		avatar(champion_row,ui,champion_id,44)
+		var winner_copy := column(champion_row,3)
+		profile_link(ui,winner_copy,champion_id,name_for(ui,champion_id),18,GOLD)
+		winner_copy.add_child(label(_localized(ui,"Winner prize","Приз чемпиона"),12,MUTED))
+		champion_row.add_child(fixed_label("$%d"%Aim.prize_for(bracket,true),26,GOLD))
+		bracket_view.move_child(champion.get_parent(),0)
 	var entrants := panel(roster_view,_localized(ui,"REGISTERED PLAYERS","ЗАПИСАВШИЕСЯ ИГРОКИ"),LINE,PANEL,6)
 	entrants.name = "AimCupEntrants"
 	roster_view.move_child(entrants.get_parent(),0)
@@ -937,11 +1138,11 @@ static func _cups(ui, page: Control, s: Dictionary) -> void:
 	next_page.disabled=roster_page+1>=roster_pages or ui.match_busy or ui.activity_busy
 	entrants.add_child(roster_grid)
 	for i in range(roster_page*16,mini(capacity,(roster_page+1)*16)):
-		var slot := panel(roster_grid,"",LINE,ALT,2)
+		var slot := panel(roster_grid,"",LINE,ALT,5)
 		var r := row(slot,5)
 		var id := str(roster[i]) if i<roster.size() else ""
 		if not id.is_empty():
-			avatar(r,ui,id,18)
+			avatar(r,ui,id,26)
 		var nick := profile_link(ui,r,id,"%02d  %s" % [i+1,name_for(ui,id) if not id.is_empty() else _localized(ui,"Free slot","Свободное место")],12,ORANGE if id=="you" else (MUTED if id.is_empty() else WHITE))
 		if not id.is_empty():
 			var profile: Dictionary = ui.career if id=="you" else World.profile(ui.career,id)
@@ -950,7 +1151,7 @@ static func _cups(ui, page: Control, s: Dictionary) -> void:
 					var group := Aim.activity_group(ui.career,profile)
 					var group_name := _localized(ui,"FACEIT grinder","FACEIT-гриндер") if group=="GRINDER" else (_localized(ui,"Free agent","Свободный агент") if group=="FREE" else group+" PRO")
 					nick.tooltip_text += " · "+group_name+" · "+_localized(ui,"AIM prize earnings","Призовые AIM")+": $%d" % int(s["npc_stats"].get(id,{}).get("cup_prize",0))
-					if ui.get_viewport_rect().size.y>=820.0:
+					if ui.get_viewport_rect().size.x>=1450.0:
 						r.add_child(label(group_name,11,MUTED))
 				r.add_child(fixed_label("%d Elo" % Aim.rating(ui.career,profile),13,MUTED,58))
 	if not active and preview and not cup.is_empty() and cup.has("champion"):

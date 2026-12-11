@@ -303,7 +303,7 @@ static func report(p: Dictionary,s: Dictionary,id: String,day: int,plan: int = 1
 		# A rolling, optional programme. The player still pays time and energy.
 		var recent_total: Array=out["recent"]["total"]
 		var busy := int(recent_total[0])>=300
-		var focused := out["reason"] in ["OPENING","WEAPON"]
+		var focused: bool = str(out["reason"]) in ["OPENING","WEAPON"]
 		out["duration"]=15 if busy else (45 if focused else 30)
 		out["programme"]=[int(out["duration"]),0,30,0,30,0,15]
 		if id=="you": out["warmup"]=Progress.faceit_period(s,day,30)

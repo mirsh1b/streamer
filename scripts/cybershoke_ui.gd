@@ -2154,7 +2154,7 @@ static func _coach_diagnostics(ui,root: Control,r: Dictionary) -> void:
 		var a: Array=weapons[w]
 		if int(a[0])<=0: continue
 		var sufficient := int(a[0])>=30 and int(a[1])+int(a[2])>=50
-		var focus := str(r["weapon"])==str(w) and r["reason"]=="WEAPON"
+		var focus: bool = str(r["weapon"])==str(w) and str(r["reason"])=="WEAPON"
 		var item := table.create_item(head)
 		var values := [str(w),a[0],"%.2f"%(float(a[1])/maxf(1.0,float(a[2]))),"%.2f"%(float(a[1])/float(a[0])),_live_hs({"k":a[1],"hs":a[3]}),localize(ui,"Мало данных","Low sample") if not sufficient else (localize(ui,"Приоритет","Focus") if focus else localize(ui,"Достаточно","Sufficient"))]
 		for j in range(values.size()): _cell(item,j,str(values[j]),STUDIO_VIOLET if focus else WHITE)
