@@ -1495,12 +1495,57 @@ static func _winner(votes: Dictionary, preferred: String) -> String:
 			winner = str(option)
 	return winner
 
+# Match-based scouting is private to the human career. Progress is stored
+# separately from social counters so old match totals cannot reveal hidden stats.
+const SCOUTING_FIELD := "faceit_scouting_v1"
+const SCOUTING_DAILY_RETENTION := 0.9995
+const SCOUTING_BASE_GAIN := 12.5 # 2.5x the former 5% per encounter.
+
+static func scouting_progress(career: Dictionary, id: String) -> float:
+	if id.is_empty() or id == "you": return 0.0
+	var root: Variant = career.get(SCOUTING_FIELD, {})
+	if not root is Dictionary: return 0.0
+	var row: Variant = root.get(id, {})
+	if not row is Dictionary: return 0.0
+	var stored := clampf(float(row.get("progress", 0.0)), 0.0, 100.0)
+	var age := maxi(0, int(career.get("day", 1)) - int(row.get("last_day", career.get("day", 1))))
+	return clampf(stored * pow(SCOUTING_DAILY_RETENTION, float(age)), 0.0, 100.0)
+
+static func _record_scouting_match(career: Dictionary, lobby: Dictionary) -> void:
+	var root: Variant = career.get(SCOUTING_FIELD, {})
+	if not root is Dictionary or root.is_read_only(): root = {}
+	var day := maxi(1, int(career.get("day", 1)))
+	var party: Array = lobby.get("party_ids", []) if lobby.get("party_ids", []) is Array else []
+	for side in ["ours", "theirs"]:
+		var participants: Variant = lobby.get(side, [])
+		if not participants is Array: continue
+		for raw in participants:
+			if not raw is Dictionary: continue
+			var id := str(raw.get("id", "")).strip_edges()
+			if id.is_empty() or id == "you": continue
+			var multiplier := 1.5
+			if side == "ours":
+				multiplier = 3.0 if id in party else 2.0
+			var previous: Variant = root.get(id, {})
+			var row: Dictionary = previous.duplicate(true) if previous is Dictionary else {}
+			var progress := clampf(float(row.get("progress", 0.0)), 0.0, 100.0)
+			var age := maxi(0, day - int(row.get("last_day", day)))
+			progress *= pow(SCOUTING_DAILY_RETENTION, float(age))
+			row["progress"] = minf(100.0, progress + SCOUTING_BASE_GAIN * multiplier)
+			row["last_day"] = day
+			row["encounters"] = maxi(0, int(row.get("encounters", 0))) + 1
+			row["side"] = "ALLY" if side == "ours" else "ENEMY"
+			row["party_matches"] = maxi(0, int(row.get("party_matches", 0))) + int(side == "ours" and id in party)
+			root[id] = row
+	career[SCOUTING_FIELD] = root
+
 static func after_match(career: Dictionary, result: Dictionary) -> void:
 	var s := social(career)
 	var relations: Dictionary = s["relationships"]
 	var lobby: Dictionary = result.get("lobby", {})
 	if lobby.is_empty():
 		return
+	_record_scouting_match(career, lobby)
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 	var chat: Array = []
