@@ -4,6 +4,7 @@ const Data = preload("res://scripts/game_data.gd")
 const Form = preload("res://scripts/player_form.gd")
 const DM = preload("res://scripts/cybershoke.gd")
 const Coach = preload("res://scripts/dm_career.gd")
+const TrainingPlan = preload("res://scripts/npc_training_plan.gd")
 
 func _initialize() -> void:
 	var c := Data.fresh_career()
@@ -63,11 +64,12 @@ func _initialize() -> void:
 	_condition_parity()
 	_fractional_growth()
 	_coach_history()
-	print("PASS: preview, targeted drills, loss learning, official/team credits, fatigue, daily budget, rollover, persistence, full DM coach history.")
+	_npc_match_history()
+	print("PASS: preview, targeted drills, loss learning, official/team credits, fatigue, daily budget, rollover, persistence, complete player/NPC coaching history.")
 	quit()
 
 func _coach_history() -> void:
-	var p: Dictionary={"id":"coach_history_npc"}
+	var p: Dictionary={"id":"you"}
 	for day in range(1,31):
 		Coach.observe(p,{"rating":1.0,"won":true,"profile_match_id":"coach_%d"%day},day)
 	assert(p["dm_coach_matches"].size()==30,"DM coach must retain more than the former 20-match cap.")
@@ -77,7 +79,17 @@ func _coach_history() -> void:
 	Coach.observe(p,{"rating":1.0,"won":true,"profile_match_id":"coach_31"},31)
 	assert(p["dm_coach_matches"].size()==31 and p["dm_coach_recent_matches"].size()==30)
 	assert(int(p["dm_coach_recent_matches"][0]["day"])==2)
-	assert(int(Coach.report(p,{},"coach_history_npc",31)["matches"])==30)
+	assert(int(Coach.report(p,{},"you",31)["matches"])==30)
+
+func _npc_match_history() -> void:
+	var npc: Dictionary={"id":"npc_training_history","skill":70.0}
+	for day in range(1,41):
+		TrainingPlan.observe(npc,{"rating":1.0,"won":true,"rounds":24,"profile_match_id":"npc_match_%d"%day},day)
+	var state: Dictionary=npc["adaptive_training"]
+	assert(state["matches"].size()==40,"NPC training history must retain every settled match.")
+	assert(state["recent_matches"].size()==30 and int(state["recent_matches"][0]["day"])==11,"The rolling coaching window must remain separate from lifetime history.")
+	TrainingPlan.observe(npc,{"rating":1.0,"won":true,"rounds":24,"profile_match_id":"npc_match_40"},40)
+	assert(state["matches"].size()==40,"Duplicate match settlement must not duplicate the NPC career history.")
 
 # Matched initial skills and neutral talent, away from either age ceiling.
 func _match_parity() -> void:

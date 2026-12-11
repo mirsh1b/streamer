@@ -26,6 +26,14 @@ static func observe(p: Dictionary,entry: Dictionary,day: int) -> void:
 	if day<1 or not entry.has("rating") or not entry.has("won") or int(entry.get("rounds",0))<12: return
 	var s := state(p)
 	var rows: Array = s["matches"]
+	var raw_recent: Variant=s.get("recent_matches",null)
+	var recent: Array=[]
+	if raw_recent is Array:
+		recent=raw_recent
+	else:
+		for previous in rows:
+			if previous is Dictionary and int(previous.get("day",0))>=day-29 and int(previous.get("day",0))<=day:
+				recent.append(previous)
 	var match_id := str(entry.get("profile_match_id",""))
 	var seen: Dictionary
 	if not s.has("match_ids") or not s.get("match_ids") is Dictionary:
@@ -37,27 +45,33 @@ static func observe(p: Dictionary,entry: Dictionary,day: int) -> void:
 	else:
 		seen=s["match_ids"]
 	if not match_id.is_empty() and match_id!="0" and seen.has(match_id): return
-	DMCoach.observe(p,entry,day)
-	rows.append({"id":match_id,"day":day,"won":bool(entry["won"]),"rating":float(entry["rating"]),"k":int(entry.get("kills",0)),"d":int(entry.get("deaths",0)),"ow":int(entry.get("opening_win",0)),"ol":int(entry.get("opening_loss",0)),"opening_known":entry.has("opening_win") and entry.has("opening_loss")})
+	var match_row: Dictionary={"id":match_id,"day":day,"won":bool(entry["won"]),"rating":float(entry["rating"]),"k":int(entry.get("kills",0)),"d":int(entry.get("deaths",0)),"ow":int(entry.get("opening_win",0)),"ol":int(entry.get("opening_loss",0)),"opening_known":entry.has("opening_win") and entry.has("opening_loss")}
+	rows.append(match_row)
+	recent.append(match_row)
+	for i in range(recent.size()-1,-1,-1):
+		if int(recent[i].get("day",0))<day-29 or int(recent[i].get("day",0))>day:
+			recent.remove_at(i)
+	s["recent_matches"]=recent
+	if str(p.get("id",""))=="you": DMCoach.observe(p,entry,day)
 	if not match_id.is_empty() and match_id!="0": seen[match_id]=true
 	s["new_matches"] = int(s.get("new_matches",0))+1
 	if rows.size()<5 or day<int(s.get("next_review",0)) or int(s["new_matches"])<5: return
-	var recent := rows.filter(func(r): return int(r["day"])>=day-21)
-	if recent.size()<5: return
-	recent = recent.slice(maxi(0,recent.size()-8))
+	var recent_window := recent.filter(func(r): return int(r["day"])>=day-21)
+	if recent_window.size()<5: return
+	recent_window = recent_window.slice(maxi(0,recent_window.size()-8))
 	var losses := 0
 	var rating := 0.0
 	var ow := 0
 	var ol := 0
-	for r in recent:
+	for r in recent_window:
 		losses += int(not r["won"])
 		rating += float(r["rating"])
 		if bool(r["opening_known"]):
 			ow += int(r["ow"])
 			ol += int(r["ol"])
 	var streak := 0
-	for i in range(recent.size()-1,-1,-1):
-		if bool(recent[i]["won"]): break
+	for i in range(recent_window.size()-1,-1,-1):
+		if bool(recent_window[i]["won"]): break
 		streak += 1
 	var focus := ""
 	var reason := ""
@@ -70,7 +84,7 @@ static func observe(p: Dictionary,entry: Dictionary,day: int) -> void:
 	s["next_review"] = day+7
 	s["new_matches"] = 0
 	if not focus.is_empty():
-		s["plan"] = {"focus":focus,"reason":reason,"start":day+1,"until":day+8,"sample":recent.size(),"losses":losses,"streak":streak,"rating":rating/recent.size(),"opening_win":ow,"opening_loss":ol,"minutes":0}
+		s["plan"] = {"focus":focus,"reason":reason,"start":day+1,"until":day+8,"sample":recent_window.size(),"losses":losses,"streak":streak,"rating":rating/recent_window.size(),"opening_win":ow,"opening_loss":ol,"minutes":0}
 	else:
 		s["plan"] = {}
 

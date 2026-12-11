@@ -343,9 +343,12 @@ static func observe(p: Dictionary,entry: Dictionary,day: int) -> void:
 	p["dm_coach_recent_matches"]=recent
 
 static func report(p: Dictionary,s: Dictionary,id: String,day: int,plan: int = 1) -> Dictionary:
-	var raw_rows: Variant=p.get("dm_coach_recent_matches",null)
-	if not raw_rows is Array:
-		raw_rows=p.get("dm_coach_matches",p.get("adaptive_training",{}).get("matches",[]) if id!="you" else [])
+	var raw_rows: Variant
+	if id=="you":
+		raw_rows=p.get("dm_coach_recent_matches",p.get("dm_coach_matches",[]))
+	else:
+		var adaptive: Variant=p.get("adaptive_training",{})
+		raw_rows=adaptive.get("recent_matches",adaptive.get("matches",[])) if adaptive is Dictionary else []
 	var rows: Array=raw_rows if raw_rows is Array else []
 	var n := 0
 	var rating := 0.0
