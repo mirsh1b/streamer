@@ -53,12 +53,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for test in identity_reservation_perf_test identity_profile_checkpoint_test; do
+          for test in identity_reservation_perf_test identity_profile_checkpoint_test identity_encounter_refs_test identity_encounter_memory_test; do
             timeout 30s godot --headless --path . --script "res://tests/$test.gd" 2>&1 | tee "test-output/$test.log"
             if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script|^FAIL:' "test-output/$test.log"; then exit 1; fi
           done
           grep -F 'IDENTITY RESERVATION: 17 checks; 0 failures' test-output/identity_reservation_perf_test.log
-          grep -F 'IDENTITY PROFILE CHECKPOINT: 13 checks; 0 failures' test-output/identity_profile_checkpoint_test.log
+          grep -F 'IDENTITY PROFILE CHECKPOINT: 25 checks; 0 failures' test-output/identity_profile_checkpoint_test.log
+          grep -F 'IDENTITY ENCOUNTER REFS: 16 checks; 0 failures' test-output/identity_encounter_refs_test.log
+          grep -F 'Identity encounter memory: 26 checks, 0 failures' test-output/identity_encounter_memory_test.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:

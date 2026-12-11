@@ -39,5 +39,34 @@ func _initialize() -> void:
 	loaded=JSON.parse_string(JSON.stringify(c))
 	loaded["background_simulation"].erase("identity_completed_day")
 	check(not Checkpoint.inspect(c,loaded)["verified"],"lost completed-day fence rejected")
+	c["identity_knowledge_v1"]={"you":{"_ranked_encounters":["1","2"],"npc_0001":{"link_name":{"old":{"day":3,"value":"Nick"}}}}}
+	c["identity_account_suspicion_v1"]={"npc_0001":{"uid":[{"day":3,"changed":true}]}}
+	c["link_private_inbox"]={"version":1,"people":{"link:you":{"owner_uid":"link:you","dm_threads":{"npc_0001":[{"text":"hello","at":720}]}}}}
+	loaded=JSON.parse_string(JSON.stringify(c))
+	report=Checkpoint.inspect(c,loaded)
+	check(report["verified"],"private knowledge and inbox survive JSON")
+	check(report["knowledge_observers"]==1 and report["suspicion_observers"]==1 and report["inbox_people"]==1,"private ledger counts")
+	loaded["identity_knowledge_v1"]["you"]["_ranked_encounters"].pop_back()
+	check(not Checkpoint.inspect(c,loaded)["verified"],"lost personal encounter")
+	loaded=JSON.parse_string(JSON.stringify(c))
+	loaded["identity_knowledge_v1"]["you"]["npc_0001"]["link_name"]["old"]["value"]="Other"
+	check(not Checkpoint.inspect(c,loaded)["verified"],"changed private knowledge")
+	loaded=JSON.parse_string(JSON.stringify(c))
+	loaded["identity_account_suspicion_v1"]["npc_0001"]["uid"][0]["changed"]=false
+	check(not Checkpoint.inspect(c,loaded)["verified"],"changed suspicion")
+	loaded=JSON.parse_string(JSON.stringify(c))
+	loaded["link_private_inbox"]["people"]["link:you"]["dm_threads"]["npc_0001"][0]["text"]="other"
+	check(not Checkpoint.inspect(c,loaded)["verified"],"changed private dialogue")
+	loaded=JSON.parse_string(JSON.stringify(c))
+	loaded["link_private_inbox"]["version"]=2
+	check(not Checkpoint.inspect(c,loaded)["verified"],"changed inbox version")
+	check(not Checkpoint.inspect({"identity_knowledge_v1":{}},{})["verified"],"lost empty private root")
+	check(not Checkpoint.inspect({"identity_account_suspicion_v1":[]},{"identity_account_suspicion_v1":[]})["verified"],"malformed private root")
+	check(not Checkpoint.inspect({"link_private_inbox":{"people":[]}},{"link_private_inbox":{"people":[]}})["verified"],"malformed inbox people")
+	c["identity_suspicion_last_shared"]={"npc_0001":3}
+	loaded=JSON.parse_string(JSON.stringify(c))
+	check(Checkpoint.inspect(c,loaded)["verified"],"private rumor cooldown survives reload")
+	loaded["identity_suspicion_last_shared"]["npc_0001"]=1
+	check(not Checkpoint.inspect(c,loaded)["verified"],"changed rumor cooldown")
 	print("IDENTITY PROFILE CHECKPOINT: ",checks," checks; ",failures," failures")
 	quit(0 if failures==0 else 1)

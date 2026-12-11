@@ -21,6 +21,31 @@ static func _same_rows(a: Variant,b: Variant) -> bool:
 		return true
 	return false
 
+# The newly introduced private person-level state is not account history.
+# Missing roots are legitimate on older saves; a present root must survive.
+static func _optional_dict(c: Dictionary, restored: Dictionary, field: String) -> bool:
+	if c.has(field)!=restored.has(field): return false
+	if not c.has(field): return true
+	return c[field] is Dictionary and restored[field] is Dictionary and _same_rows(c[field],restored[field])
+
+static func _inbox_equal(c: Dictionary, restored: Dictionary) -> bool:
+	const FIELD:="link_private_inbox"
+	if c.has(FIELD)!=restored.has(FIELD): return false
+	if not c.has(FIELD): return true
+	var a: Variant=c[FIELD]
+	var b: Variant=restored[FIELD]
+	if not a is Dictionary or not b is Dictionary or a.size()!=b.size(): return false
+	if not a.get("people") is Dictionary or not b.get("people") is Dictionary: return false
+	for key in a:
+		if not b.has(key): return false
+		if key=="people":
+			if not _same_rows(a[key],b[key]): return false
+		elif not _same_record(a[key],b[key]): return false
+	return true
+
+static func _count(value: Variant) -> int:
+	return value.size() if value is Dictionary else 0
+
 # Read-only diagnostic, not normalization or ownership proof. Counts only
 # in the result: no private identifiers or evidence in shared workflow logs.
 static func inspect(c: Dictionary, restored: Dictionary) -> Dictionary:
@@ -60,4 +85,9 @@ static func inspect(c: Dictionary, restored: Dictionary) -> Dictionary:
 		var rows: Variant=c.get(field,[])
 		if not rows is Array or not _same_rows(rows,restored.get(field,[])): same=false
 		else: recovery+=rows.size()
-	return {"verified":same,"uids":reserved.size(),"issues":original["issues"].size(),"stamps":stamps,"receipts":receipts,"recovery":recovery,"audit_us":audit_us,"reserve_us":reserve_us}
+	for field in ["identity_knowledge_v1","identity_account_suspicion_v1","identity_suspicion_last_shared"]:
+		if not _optional_dict(c,restored,field): same=false
+	if not _inbox_equal(c,restored): same=false
+	var inbox: Variant=c.get("link_private_inbox",{})
+	var inbox_people:=_count(inbox.get("people",{})) if inbox is Dictionary else 0
+	return {"verified":same,"uids":reserved.size(),"issues":original["issues"].size(),"stamps":stamps,"receipts":receipts,"recovery":recovery,"audit_us":audit_us,"reserve_us":reserve_us,"knowledge_observers":_count(c.get("identity_knowledge_v1",{})),"suspicion_observers":_count(c.get("identity_account_suspicion_v1",{})),"inbox_people":inbox_people}

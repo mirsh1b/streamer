@@ -18,8 +18,9 @@ func _initialize() -> void:
 # Opt-in diagnostics never advance the calendar or repair evidence.
 func _identity_checkpoint(c: Dictionary, restored: Dictionary, elapsed: int) -> bool:
 	var report:=IdentityProfile.inspect(c,restored)
-	print("IDENTITY_CHECKPOINT day=%d uids=%d issues=%d stamps=%d receipts=%d recovery=%d audit_us=%d reserve_us=%d memory_bytes=%d verified=%s"%[
+	print("IDENTITY_CHECKPOINT day=%d uids=%d issues=%d stamps=%d receipts=%d recovery=%d knowledge_observers=%d suspicion_observers=%d inbox_people=%d audit_us=%d reserve_us=%d memory_bytes=%d verified=%s"%[
 		elapsed,report["uids"],report["issues"],report["stamps"],report["receipts"],report["recovery"],
+		report["knowledge_observers"],report["suspicion_observers"],report["inbox_people"],
 		report["audit_us"],report["reserve_us"],OS.get_static_memory_usage(),str(report["verified"])])
 	return bool(report["verified"])
 
@@ -49,6 +50,8 @@ func _run() -> void:
 		await live.advance(c,start,minutes,excluded+dm_occupied,self)
 		profile["live_us"] += Time.get_ticks_usec()-live_start
 	var samples: Array[int] = []
+	var memory_start:=OS.get_static_memory_usage()
+	var memory_high:=memory_start
 	var save := Save.new()
 	save.save_path = "user://core_year_probe_%d.json"%started
 	print("PROFILE_START target_days=%d population=%d" % [days,c["faceit_players"].size()])
@@ -63,6 +66,7 @@ func _run() -> void:
 		assert(int(Market.state(c)["last_day"])==int(c["day"]))
 		var elapsed := Time.get_ticks_usec()-t
 		samples.append(elapsed)
+		memory_high=maxi(memory_high,OS.get_static_memory_usage())
 		var maps := int(live.state(c)["completed_maps"])
 		print("DAY %d elapsed_us=%d dm_us=%d live_us=%d midnight_us=%d population=%d completed_live_maps=%d completed_live_rounds=%d memory_bytes=%d" % [i+1,elapsed,int(profile["dm_us"])-int(before["dm_us"]),int(profile["live_us"])-int(before["live_us"]),int(profile["midnight_us"])-int(before["midnight_us"]),c["faceit_players"].size(),maps,int(live.state(c)["completed_rounds"]),OS.get_static_memory_usage()])
 		Report.day(i+1,days,{"elapsed_us":elapsed,"total_us":Time.get_ticks_usec()-started,"population":c["faceit_players"].size(),"maps":maps,"rounds":live.state(c)["completed_rounds"],"dm_us":int(profile["dm_us"])-int(before["dm_us"]),"live_us":int(profile["live_us"])-int(before["live_us"]),"midnight_us":int(profile["midnight_us"])-int(before["midnight_us"]),"memory_bytes":OS.get_static_memory_usage()})
@@ -91,7 +95,7 @@ func _run() -> void:
 	var total := 0
 	for us in samples: total+=us
 	samples.sort()
-	print("PROFILE_RESULT completed_days=%d target_days=%d total_us=%d mean_us=%d p95_us=%d max_us=%d" % [samples.size(),days,Time.get_ticks_usec()-started,roundi(float(total)/samples.size()),samples[floori(float(samples.size()-1)*0.95)],samples[-1]])
+	print("PROFILE_RESULT completed_days=%d target_days=%d total_us=%d mean_us=%d p50_us=%d p95_us=%d max_us=%d memory_start_bytes=%d memory_last_bytes=%d memory_day_high_bytes=%d" % [samples.size(),days,Time.get_ticks_usec()-started,roundi(float(total)/samples.size()),samples[maxi(0,ceili(float(samples.size())*0.50)-1)],samples[maxi(0,ceili(float(samples.size())*0.95)-1)],samples[-1],memory_start,OS.get_static_memory_usage(),memory_high])
 	print("PROFILE_BREAKDOWN dm_us=%d live_us=%d midnight_us=%d" % [profile["dm_us"],profile["live_us"],profile["midnight_us"]])
 	for suffix in ["",".bak",".tmp"]:
 		var path: String = save.save_path+suffix

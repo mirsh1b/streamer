@@ -4,12 +4,13 @@ extends RefCounted
 # references are stored, not another copy of match or identity evidence.
 const Encounters=preload("res://scripts/identity_encounters.gd")
 const Suspicion=preload("res://scripts/identity_account_suspicion.gd")
+const Refs=preload("res://scripts/identity_encounter_refs.gd")
 const FIELD:="identity_knowledge_v1"
 const BRANCH:="_ranked_encounters"
 const REPLY_BRANCH:="_ranked_reply_baseline"
 const REPLY_DAYS:=12
 const REPLY_SUBJECTS:=32
-const WINDOW:=20 # existing recent-match window, now per physical observer
+const WINDOW:=Refs.WINDOW # existing recent-match window, now per physical observer
 
 static func _dict(value: Variant) -> Dictionary:
 	return value if value is Dictionary else {}
@@ -29,13 +30,7 @@ static func _settled(row: Dictionary) -> bool:
 	return int(row["elo_before"])>=0 and int(row["elo_after"])>=0 and int(row["elo_after"])-int(row["elo_before"])==int(row["elo_delta_actual"])
 
 static func _refs(raw: Variant) -> Array:
-	var ids: Dictionary={}
-	if raw is Array:
-		for id in raw:
-			if _event(id): ids[id]=true
-	var out:=ids.keys()
-	out.sort_custom(func(a,b): return int(a)<int(b))
-	return out.slice(-WINDOW)
+	return Refs.normalize(raw)
 
 # Called after archive Elo recording, never on a reservation or preview. A
 # single match is authenticated once, then remembered by exactly its ten
@@ -76,9 +71,9 @@ static func remember_settled(c: Dictionary,event: String) -> bool:
 		if not local is Dictionary or local.is_read_only(): continue
 		var old: Variant=local.get(BRANCH,[])
 		if not old is Array: continue # preserve malformed knowledge for repair
-		var next:=_refs(old+[event])
-		if next==old: continue
 		var prior_refs:=_refs(old)
+		var next:=Refs.with_event(prior_refs,event)
+		if next==old: continue
 		if not event in old and event in next and (prior_refs.is_empty() or int(event)>int(prior_refs[-1])):
 			_compare_encounters(c,str(observer),event,prior_refs,int(day),archive)
 			if _dict(archive.get("dialogue_by_match")).has(event):
