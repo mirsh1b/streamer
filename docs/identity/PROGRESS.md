@@ -61,3 +61,8 @@ Stage 8A increment: public LINK projections reject locked/contract accounts (82a
 - [ ] 7B: production encounter/contact/history adapters and permission-safe investigation replacement, localized UI and real save/game validation. Depends on unresolved stages 3–6. Existing legacy investigation remains active and is not treated as verified by the new helper. No gameplay or balance changes, no CI dispatch, no earlier stage marked complete.
 
 - [ ] 9B.2: private shared operator-based FACEIT evidence and on-demand human scouting report; local 19/19 twice and prior 46/46, full runtime and qualification policy still open. No gameplay threshold/weight changes.
+
+### Stage 10 — assigned parallel work (IN PROGRESS)
+
+- [ ] 10A: actual answered dialogue context, explicit eligible-response metadata, private-thread read-only projection; isolated Godot 4.7.2 checks 19/19. Current-source production/save verification and symmetric person-local LINK integration still open. See [STAGE_10.md](STAGE_10.md).
+- [ ] 10B–10D: actual social events, recipient-local secrets and voluntary disclosure, integrated UI and symmetry/save validation; depends on earlier identity gates. No automatic disclosure, balance change or new world simulation.

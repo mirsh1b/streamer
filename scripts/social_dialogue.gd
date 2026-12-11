@@ -3,6 +3,7 @@ const Chat = preload("res://scripts/npc_chat_personality.gd")
 const Policy = preload("res://scripts/social_message_policy.gd")
 const LinkVoice = preload("res://scripts/link_chat_voice.gd")
 const LinkMemory = preload("res://scripts/link_dm_memory.gd")
+const DialogueContext = preload("res://scripts/identity_dialogue_context.gd")
 
 # Every intent has eight distinct bodies and eight openings/closings per language.
 # 12 × 8 × 8 × 8 = 6144 distinct messages per language before NPC names.
@@ -221,14 +222,10 @@ static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status:
 	# not an invented memory. Action requests are never inferred from context.
 	var normalized := value.to_lower().strip_edges().trim_suffix("?").trim_suffix(".")
 	if not recall and topic=="OTHER" and normalized in ["а подробнее","можно подробнее","расскажи подробнее","а дальше","почему","подробнее","tell me more","can you explain","what do you mean","why"]:
-		for msg in history:
-			if now-int(msg.get("minute",now))>7*1440: break
-			if msg.get("source","")!="PLAYER" or bool(msg.get("recall",false)): continue
-			var previous := str(msg.get("topic","OTHER"))
-			if previous in ["OTHER","PLAY","FRIEND","INSULT","APOLOGY"]: continue
-			topic=previous
-			context_text=str(msg.get("context_text",msg.get("text",value)))
-			break
+		var previous := DialogueContext.last_answered(history,id,now)
+		if not previous.is_empty():
+			topic=str(previous["topic"])
+			context_text=str(previous["context_text"])
 	if removed:
 		Policy.end_friendship(s,id,now,relation)
 		answer = {"ru":"Хватит. Я удаляю тебя из друзей, не пиши пока.","en":"Enough. I'm removing you from my friends list. Give me some space."}
@@ -255,7 +252,7 @@ static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status:
 	feed.push_front(outgoing)
 	s["dialogue_serial"] = serial
 	if not answer.is_empty():
-		var incoming := {"id":id,"source":"DIRECT","reply":answer,"topic":topic,"minute":now,"serial":serial+1,"reply_to_serial":serial}
+		var incoming := {"id":id,"source":"DIRECT","reply":answer,"topic":topic,"minute":now,"serial":serial+1,"reply_to_serial":serial,"discussion_answer":not removed and not recall and action.is_empty() and count<3}
 		if not action.is_empty() and not removed:
 			incoming["action"] = action.duplicate(true)
 		elif not removed and not recall and count<3: LinkMemory.remember(s,id,topic,answer,now)
@@ -471,7 +468,7 @@ static func _deliver_delayed(c: Dictionary,s: Dictionary,status_for: Callable,no
 				if msg.get("source","")=="PLAYER" and msg.get("id","")==id and int(msg.get("serial",-1))==int(entry["serial"]): msg["delivery"]="READ"
 		items.pop_front()
 		if items.is_empty(): pending.erase(id)
-		var incoming := {"id":id,"source":"DIRECT","reply":answer,"topic":str(outgoing.get("topic","OTHER")),"minute":now,"serial":serial,"reply_to_serial":int(entry["serial"])}
+		var incoming := {"id":id,"source":"DIRECT","reply":answer,"topic":str(outgoing.get("topic","OTHER")),"minute":now,"serial":serial,"reply_to_serial":int(entry["serial"]),"discussion_answer":not bool(outgoing.get("recall",false))}
 		if not bool(outgoing.get("recall",false)): LinkMemory.remember(s,str(id),str(outgoing.get("topic","OTHER")),answer,now)
 		thread.push_front(incoming)
 		s["dm_threads"][id]=thread.slice(0,60)
