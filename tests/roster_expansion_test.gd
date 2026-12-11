@@ -5,12 +5,14 @@ const Streamers = preload("res://scripts/russian_streamers.gd")
 const Bio = preload("res://scripts/player_bio.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Names = preload("res://scripts/npc_nicknames.gd")
+const Personality = preload("res://scripts/npc_chat_personality.gd")
+const Personas = preload("res://scripts/link_profile_personas.gd")
 
 func _initialize() -> void:
 	_nickname_regression()
 	var c := Data.fresh_career()
 	World.ensure_world(c)
-	assert(World.POPULATION==1300 and World.POPULATION==Streamers.TOTAL and World.roster_complete(c["faceit_players"],c))
+	assert(World.POPULATION==1350 and World.POPULATION==Streamers.TOTAL and World.roster_complete(c["faceit_players"],c))
 	var ids := {}
 	var names := {}
 	var counts := {}
@@ -30,7 +32,7 @@ func _initialize() -> void:
 		assert(str(ru["text"]).length()>=120 and str(en["text"]).length()>=120)
 		assert(not lore.has(ru["text"]))
 		lore[ru["text"]]=true
-		assert(ru["kind"]==("FICTION" if p["npc_category"]=="FACEIT" or (p["npc_category"]=="ATHLETE" and int(source.get("source_elo",0))==0) or str(p["id"])=="npc_900130" else "REFERENCE"))
+		assert(ru["kind"]==("FICTION" if p["npc_category"]=="FACEIT" or (p["npc_category"]=="ATHLETE" and int(source.get("source_elo",0))==0) or str(p["id"])=="npc_900130" or bool(source.get("media_pack_v1",false)) else "REFERENCE"))
 		assert(Bio.describe({"id":p["id"],"is_alias":true},"ru")["kind"]=="PRIVATE")
 	# Real names and birth dates, explicitly fictional Counter-Strike profiles.
 	for spec in [["npc_900151","Cristiano Ronaldo","1985-02-05"],["npc_900152","Lionel Messi","1987-06-24"]]:
@@ -193,7 +195,7 @@ func _initialize() -> void:
 	pre_patch["faceit_players"]=pre_patch["faceit_players"].slice(0,1155)
 	var original_roster: Array=pre_patch["faceit_players"].duplicate(true)
 	World.ensure_world(pre_patch)
-	assert(pre_patch["faceit_players"].size()==1300)
+	assert(pre_patch["faceit_players"].size()==World.POPULATION)
 	assert(pre_patch["faceit_players"].slice(0,1155)==original_roster)
 	for slot in range(1155,1300):
 		var added: Dictionary=pre_patch["faceit_players"][slot]
@@ -203,7 +205,42 @@ func _initialize() -> void:
 	var expanded_once: Array=pre_patch["faceit_players"].duplicate(true)
 	World.ensure_world(pre_patch)
 	assert(pre_patch["faceit_players"]==expanded_once)
-	print("PASS: 1155 -> 1300 migration preserves existing records and appends exactly 145 identities")
+	print("PASS: 1155 -> 1350 migration preserves existing records and appends 145 FACEIT and 50 media identities")
+	# MEDIA PACK: preserve the entire old 1300-slot roster and append only
+	# the new identities. They start empty, even when the save is mid-career.
+	var media_legacy := pre_patch
+	expanded_once.clear()
+	media_legacy["faceit_players"]=media_legacy["faceit_players"].slice(0,1300)
+	var media_original: Array=media_legacy["faceit_players"].duplicate(true)
+	var old_minted:=int(media_legacy.get("faceit_accounts",{}).get("minted_elo",0))
+	World.ensure_world(media_legacy)
+	assert(media_legacy["faceit_players"].size()==1350)
+	assert(media_legacy["faceit_players"].slice(0,1300)==media_original)
+	var minted:=0
+	var goals: Dictionary={}
+	for slot in range(1300,1350):
+		var p: Dictionary=media_legacy["faceit_players"][slot]
+		var id: String=Streamers.seed_identity(slot)
+		var source:=Streamers.roster_profile(id)
+		assert(p["id"]==id and p["npc_category"]=="STREAMER" and source["media_pack_v1"])
+		assert(p["matches"]==0 and p["history"].is_empty())
+		assert(source["reference_status"]=="FICTION" and Bio.describe(p,"ru")["kind"]=="FICTION" and Bio.describe(p,"en")["kind"]=="FICTION")
+		assert(p["preferred_role"]==source["role"] and p["development"]["signature_style"]==source["legend_stats"]["style"])
+		assert(p.get("link_identity",{}).get("link_uid","")!="")
+		var trait:=Personality.traits(id)
+		assert(trait["curated"] and trait["style"]==source["media_traits"][0] and trait["ambition"]==source["media_traits"][3])
+		var goal:=Personality.media_goal(id)
+		assert(goal.size()==2 and not goals.has(goal[0]))
+		goals[goal[0]]=true
+		assert(Personas.phrase(p,"GENERAL",1,"ru").contains(goal[0]))
+		assert(Personality.media_goal("npc_alt_"+id.trim_prefix("npc_")+"_1").is_empty())
+		minted+=int(p["elo"])
+	assert(int(media_legacy["faceit_accounts"]["minted_elo"])==old_minted+minted)
+	var media_once: Array=media_legacy["faceit_players"].duplicate(true)
+	World.ensure_world(media_legacy)
+	assert(media_legacy["faceit_players"]==media_once)
+	assert(int(media_legacy["faceit_accounts"]["minted_elo"])==old_minted+minted)
+	print("PASS: 1300 -> 1350 fictional creator expansion and stable private identities")
 	var once: Array=legacy["faceit_players"].duplicate(true)
 	World.ensure_world(legacy)
 	assert(legacy["faceit_players"]==once)

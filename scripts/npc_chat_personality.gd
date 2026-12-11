@@ -34,7 +34,15 @@ static func original_name(id: String) -> String:
 	var slot := int(id.trim_prefix("npc_"))
 	return Names.for_index(slot).to_lower() if slot>=0 and slot<Names.NAMES.size() else ""
 
+static func media_goal(id: String) -> Array:
+	var profile := Streamers.lookup_profile(id)
+	return profile.get("media_goal",[]) if bool(profile.get("media_pack_v1",false)) else []
+
 static func traits(id: String) -> Dictionary:
+	var profile := Streamers.lookup_profile(id)
+	if bool(profile.get("media_pack_v1",false)):
+		var media: Array=profile["media_traits"]
+		return {"style":media[0],"patience":media[1],"sociability":media[2],"ambition":media[3],"curated":true}
 	var name := original_name(id)
 	var row: Array = CURATED.get(name,[])
 	if not row.is_empty():
@@ -140,4 +148,9 @@ static func reply(id: String, raw: String, status: String, detail: String, bond:
 		if name=="donk": return _pair("ку, норм, ты как?","Hey, all good, you?")
 		if name=="deko": return _pair("ку, чё хотел","Hey, what's up?")
 		if name=="zywoo": return _pair("Привет! Всё хорошо, спасибо.","Hey! I'm good, thanks.")
+	# Personal aspirations only; do not claim a match, invitation or action.
+	if key=="GOALS" and status=="ONLINE" and warmth>=30.0:
+		var goal := media_goal(id)
+		if goal.size()==2:
+			return _pair("Моя цель: "+str(goal[0]).to_lower().substr(0,1)+str(goal[0]).substr(1)+".","My goal: "+str(goal[1])+".")
 	return Situations.compose(key,status,detail,tone,seed,warmth,friend)

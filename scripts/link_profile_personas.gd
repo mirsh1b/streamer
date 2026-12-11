@@ -50,6 +50,12 @@ static func phrase(person: Dictionary,topic: String,seed: int,language: String) 
 		elif topic=="LOSS": group=4
 		var choices: Array=row[group+3*lang]
 		return str(choices[posmod(seed,choices.size())])
+	# Individual fictional media goals supplement the catalog voice, without
+	# overriding its actual event reactions or disclosing an alternate account.
+	if not bool(person.get("is_alias",false)) and topic in ["GENERAL","PRO","FREE","DM","AIM","FACEIT"]:
+		var media := Personality.media_goal(str(person.get("id","")))
+		if media.size()==2 and posmod(seed,3)!=0:
+			return ("Цель: " if lang==0 else "Goal: ")+str(media[lang])
 	var catalog_phrase := CatalogVoice.phrase(person,topic,seed,language)
 	if not catalog_phrase.is_empty(): return catalog_phrase
 	if topic not in ["GENERAL","PRO","FREE","DM","AIM","FACEIT"]: return ""
