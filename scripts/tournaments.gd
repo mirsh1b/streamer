@@ -40,6 +40,7 @@ static func state(c: Dictionary) -> Dictionary:
 				if not entry.has(key):
 					entry[key] = 0
 			s["clubs"][tag] = entry
+	s["next_start"]=Activity.LifePhase.cup_start(int(s["next_start"]))
 	c["tournaments"] = s
 	return s
 

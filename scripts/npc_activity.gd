@@ -4,6 +4,7 @@ const Special = preload("res://scripts/special_npc.gd")
 const Athlete = preload("res://scripts/athlete_life.gd")
 const Injuries = preload("res://scripts/player_injuries.gd")
 const LifeTime = preload("res://scripts/life_activity_time.gd")
+const LifePhase = preload("res://scripts/npc_life_phase.gd")
 
 const Data = preload("res://scripts/game_data.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
@@ -228,10 +229,10 @@ static func personal_busy(p: Dictionary,day: int,minute: int) -> bool:
 static func daily_mode_interest(p: Dictionary,day: int,mode: String) -> float:
 	if native_daily_enabled and mode in ["FACEIT","DM"]:
 		var native := _native_day(p,day)
-		if not native.is_empty(): return native[7 if mode=="FACEIT" else 8]
+		if not native.is_empty(): return native[7 if mode=="FACEIT" else 8]*LifePhase.factor(p,day,mode)
 	var personal := life_roll(p,0,"mode/"+mode,101)
 	var today := life_roll(p,day,"mode/"+mode,101)
-	return 0.60+0.004*float(personal)+0.006*float(today)
+	return (0.60+0.004*float(personal)+0.006*float(today))*LifePhase.factor(p,day,mode)
 
 static func rating_reaction(p: Dictionary, day: int) -> String:
 	var state: Dictionary = p.get("ranked_psychology",{})
@@ -249,10 +250,10 @@ static func monthly_ladder_interest(p: Dictionary,kind: String,day: int,minute: 
 
 static func wants_ranked(p: Dictionary,day: int,minute: int) -> bool:
 	var kind := category(p)
-	if monthly_ladder_interest(p,kind,day,minute): return true
+	if monthly_ladder_interest(p,kind,day,minute) and life_roll(p,day,"ladder-life/%d"%floori(float(minute)/15.0))<clampi(roundi(100.0*LifePhase.factor(p,day,"FACEIT")),0,100): return true
 	# Read all mutable inputs at the exact decision point, never before a yield.
 	# Only the pure intent formula is native; all actual availability stays here.
-	if native_ranked_enabled and _memo_allowed() and not Athlete.is_athlete(p):
+	if day<=1 and native_ranked_enabled and _memo_allowed() and not Athlete.is_athlete(p):
 		var code := NATIVE_RANK_KINDS.find(kind)
 		if code>=0:
 			var input := PackedFloat64Array([day,minute,str(p.get("id","")).hash(),code,int(marathon(p,day)),int(rating_reaction(p,day)=="CHASE")])
@@ -413,7 +414,7 @@ static func tournament(c: Dictionary, p: Dictionary, day: int) -> String:
 	if upcoming>0 and day>=upcoming:
 		var cycle := floori(float(day-upcoming)/CUP_INTERVAL)
 		var stage := (day-upcoming)%CUP_INTERVAL
-		if stage<CUP_DAYS:
+		if stage>=0 and stage<CUP_DAYS:
 			_load_clubs()
 			var tier := str(tiers.get(club,""))
 			if club in entrants(division_tags.get(tier,[]),int(cups.get("edition",0))+1+cycle):
@@ -430,10 +431,10 @@ static func amateur_day(p: Dictionary, day: int) -> bool:
 # not the human has a contract. Wednesday is the midweek round; weekends
 # have two rounds. Existing cup days remain protected from double-booking.
 static func cup_start_on_or_after(day: int) -> int:
-	return day+posmod(3-weekday(day),7)
+	return LifePhase.cup_start(day)
 
 static func regular_matchday(c: Dictionary,day: int) -> bool:
-	if weekday(day) not in [2,5,6]: return false
+	if weekday(day) not in [2,5,6] or LifePhase.offseason(day): return false
 	var cups: Dictionary=c.get("tournaments",{})
 	for e in cups.get("events",[]):
 		var stage := day-int(e.get("start",day+1))
@@ -442,7 +443,9 @@ static func regular_matchday(c: Dictionary,day: int) -> bool:
 		var stage := day-int(e.get("start",day+1))
 		if stage>=0 and stage<CUP_DAYS: return false
 	var next := int(cups.get("next_start",cup_start_on_or_after(int(c.get("day",1))+2)))
-	return day<next or posmod(day-next,CUP_INTERVAL)>=CUP_DAYS
+	next=LifePhase.cup_start(next)
+	while day>=next+CUP_INTERVAL: next=LifePhase.cup_start(next+CUP_INTERVAL)
+	return day<next or day-next>=CUP_DAYS
 
 # Circle rotation: each club has exactly one symmetric opponent per round;
 # an odd division has a rotating bye instead of a duplicated participant.
@@ -506,9 +509,13 @@ static func pending_club_fixture(c: Dictionary,p: Dictionary,day: int) -> Dictio
 		var maps:=_cup_maps_for(club,event.get("teams",[]),stage,event)
 		if maps>0: return {"kind":"IN TOURNAMENT","maps":maps}
 	var upcoming:=int(cups.get("next_start",-2147483648))
+	if upcoming!=-2147483648: upcoming=LifePhase.cup_start(upcoming)
 	if upcoming!=-2147483648 and day>=upcoming:
-		var cycle:=floori(float(day-upcoming)/CUP_INTERVAL)
-		var stage:=(day-upcoming)%CUP_INTERVAL
+		var cycle:=0
+		while day>=upcoming+CUP_INTERVAL:
+			upcoming=LifePhase.cup_start(upcoming+CUP_INTERVAL)
+			cycle+=1
+		var stage:=day-upcoming
 		if stage<CUP_DAYS:
 			_load_clubs()
 			var tags:=entrants(division_tags.get(str(tiers.get(club,"")),[]),int(cups.get("edition",0))+1+cycle)
@@ -674,7 +681,7 @@ static func _training_eligible(p: Dictionary,day: int,kind: String) -> bool:
 	if rating_reaction(p,day)=="TRAIN": chance += 25
 	if bool(p.get("faceit_no_account",false)) and p.get("faceit_reentry",{}).get("decision")=="TRAIN":
 		chance+=20
-	chance = clampi(roundi(float(chance+training_focus(p,day)*10+Attributes.prospect_training_bonus(p,day))*AdaptiveTraining.motivation(p,day)),5,95)
+	chance = clampi(roundi(float(chance+training_focus(p,day)*10+Attributes.prospect_training_bonus(p,day))*AdaptiveTraining.motivation(p,day)*LifePhase.factor(p,day,"TRAIN")),5,95)
 	return _roll(p,day,"training")<chance
 
 # Fictional, stable individual queue schedules with overnight wraparound.
@@ -925,6 +932,7 @@ static func record(p: Dictionary, day: int, minute: int, background: bool = fals
 	s["weeks"][wk] = int(s["weeks"].get(wk,0))+1
 	if not background:
 		var rest := 15+_roll(p,day+count(p,day),"break")%(16 if marathon(p,day) else 76)
+		if day>1: rest=roundi(float(rest)*LifePhase.discipline(p))
 		var ended := (day-1)*1440+minute
 		s["last_end"] = ended
 		s["until"] = maxi(int(s["until"]),ended+rest)

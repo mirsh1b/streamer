@@ -611,6 +611,12 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 	var rng := _rng("career-day-%d" % day)
 	var injury_seed := Injuries.seed_for(c)
 	var by_id := index(c)
+	var starters: Dictionary={}
+	if clocked:
+		# One lineup lookup per club, not per NPC. The same selection as official play.
+		for tag in c.get("club_market",{}).get("clubs",{}):
+			var human: bool=str(c.get("pro_career",{}).get("contract",{}).get("tag",""))==str(tag) and int(c.get("pro_career",{}).get("bench_since",0))==0
+			for member in Market.lineup(c,str(tag),human): starters[str(member.get("id",""))]=true
 	var occupied := {}
 	for id in excluded:
 		occupied[str(id)] = true
@@ -621,6 +627,9 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 			await tree.process_frame
 			slice_started = Time.get_ticks_usec()
 		Form.ensure(p)
+		if clocked:
+			var club:=str(p.get("career_life",{}).get("club",""))
+			Activity.LifePhase.update(p,day,club,not club.is_empty() and not starters.has(str(p["id"])),not Activity.pending_club_fixture(c,p,day).is_empty())
 		var medical := Injuries.daily(p,day,injury_seed)
 		if not medical.is_empty():
 			var e: Dictionary = medical["episode"]
@@ -686,6 +695,12 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 		Market.advance(c,day,null,by_id)
 	if tree != null and Time.get_ticks_usec()-slice_started >= 8000:
 		await tree.process_frame
+	if clocked:
+		# A transfer may change the phase after the morning evaluation.
+		for p in by_id.values():
+			var club:=str(p.get("career_life",{}).get("club",""))
+			if club!=str(p.get("life_phase_v1",{}).get("club","")):
+				Activity.LifePhase.update(p,day,club,false,not Activity.pending_club_fixture(c,p,day).is_empty())
 	if tree != null:
 		await SkinFinance.advance(c,day,tree)
 	else:
