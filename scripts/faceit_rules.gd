@@ -196,7 +196,7 @@ static func current_team_friend_ids(c: Dictionary, id: String) -> Array:
 	return out
 
 static func _current_team_mate(c: Dictionary, id: String) -> bool:
-	return id != "you" and current_team_friend_ids(c,id).has("you")
+	return id != "you" and current_team_friend_ids(c,"you").has(id)
 
 static func _friend_reason(c: Dictionary, s: Dictionary, id: String) -> String:
 	if c.get("npc_generations", {}).get("retired", {}).has(Accounts.owner_id(id)):
