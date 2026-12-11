@@ -5833,10 +5833,10 @@ func _set_live_filter(value: String) -> void:
 	browser_shell.observe()
 
 
-func _toggle_live_follow(id: String) -> void:
+func _toggle_live_follow(id: String,lobby: Dictionary={}) -> void:
 	if match_busy or activity_busy:
 		return
-	live_world.toggle_follow(career,id)
+	live_world.toggle_follow(career,id,lobby)
 	if not SaveManager.stage_career(career):
 		social_notice = "SAVE FAILED — progress is only in memory."
 	if active_page=="LIVE":

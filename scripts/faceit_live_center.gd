@@ -496,7 +496,8 @@ static func roster(ui,parent: Control,lobby: Dictionary,result: Dictionary,side:
 		var meta := ("%d ELO"%elo) if elo>0 else "—"
 		# LIVE is a public account surface. Never show an operator's age
 		# for an alias or an undisclosed primary account.
-		if id=="you" or (not id.begins_with("npc_alt_") and not bool(person.get("is_alias",false)) and load("res://scripts/link_faceit_connections.gd").visible(ui.career,person)):
+		var same_account: bool=not ui.live_world.match_follow_uid(lobby,id).is_empty() and ui.live_world.match_follow_uid(lobby,id)==ui.live_world.current_follow_uid(ui.career,id)
+		if id=="you" or (same_account and not id.begins_with("npc_alt_") and not bool(person.get("is_alias",false)) and load("res://scripts/link_faceit_connections.gd").visible(ui.career,person)):
 			meta=Age.append_caption(meta,person,int(ui.career.get("day",1)),ui.ui_language)
 		var role := RoleDisplay.recorded(p)
 		var role_label := text(ui,identity,role,15,RoleDisplay.ink(role),true)
@@ -514,10 +515,12 @@ static func roster(ui,parent: Control,lobby: Dictionary,result: Dictionary,side:
 		fixed(ui,entry,"%.0f"%(float(p.get("damage",0))/float(p["rounds"])) if int(p.get("rounds",0))>0 else "—",54,17)
 		var rating := float(p["rating"])
 		fixed(ui,entry,"%.2f"%rating if int(p.get("rounds",0))>0 else "—",60,17,GREEN if rating>=1.0 else RED)
-		var followed: bool=ui.live_world.is_following(ui.career,id)
-		var follow := action(ui,entry,"★" if followed else "☆",Callable(ui,"_toggle_live_follow").bind(id),false)
+		var follow_uid: String=ui.live_world.match_follow_uid(lobby,id)
+		var followed: bool=ui.live_world.is_following(ui.career,id,lobby)
+		var follow := action(ui,entry,"★" if followed else "☆",Callable(ui,"_toggle_live_follow").bind(id,lobby),false)
 		follow.name="LiveFollow_"+id
 		follow.custom_minimum_size=Vector2(26,26)
 		follow.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-		follow.tooltip_text=loc(ui,"Перестать следить","Unfollow") if followed else loc(ui,"Следить за игроком","Follow player")
-		follow.disabled=person.is_empty() or person.has("retired_day")
+		follow.tooltip_text=loc(ui,"Перестать следить за аккаунтом","Unfollow account") if followed else loc(ui,"Следить за аккаунтом","Follow account")
+		follow.disabled=follow_uid.is_empty() or (not followed and ui.live_world.state(ui.career)["following"].size()>=40)
+		if follow_uid.is_empty(): follow.tooltip_text=loc(ui,"В старом матче нет подтверждённого ID аккаунта","Legacy match has no verified account ID")

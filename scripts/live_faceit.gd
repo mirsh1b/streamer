@@ -63,6 +63,20 @@ func _play_round_group(engines: Array, workers: int) -> void:
 func state(career: Dictionary) -> Dictionary:
 	var s: Dictionary = career.get("live_faceit", {}) if career.get("live_faceit", {}) is Dictionary else {}
 	Schema.fill(s, {"active": [], "recent": [], "serial": 0, "carry": 0, "last_spawn": -1, "daily_completed": {}, "completed_maps": 0, "completed_rounds": 0, "following": [], "follow_news": []})
+	# Legacy entries named people, not the account originally selected.
+	# Preserve the original primary account UID only; never guess aliases
+	# or subscribe to whichever replacement account that person now uses.
+	if not bool(s.get("following_uid_v1",false)):
+		var migrated: Array=[]
+		var legacy: Array=s["following"] if s["following"] is Array else []
+		for raw in legacy:
+			if not raw is String or not raw.begins_with("npc_") or raw.begins_with("npc_alt_"): continue
+			var uid := "faceit_primary_"+str(raw)
+			if not uid in migrated: migrated.append(uid)
+		s["following_legacy_people"]=legacy.duplicate()
+		s["following"]=migrated
+		s["following_uid_v1"]=true
+	if not s["following"] is Array: s["following"]=[]
 	s["carry"] = clampi(int(s["carry"]),0,ROUND_MINUTES-1)
 	career["live_faceit"] = s
 	return s
@@ -291,9 +305,10 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 		active.append({"id": id, "seed": seed_value, "rounds": 0, "lobby": lobby, "finished": false})
 		active.back()["started_at"] = absolute
 		var followed := PackedStringArray()
-		var followed_owners: Array = s["following"]
+		var followed_accounts: Array = s["following"]
 		for member in ours+theirs:
-			if Accounts.owner_id(str(member["id"])) in followed_owners:
+			var uid := match_follow_uid(lobby,str(member["id"]))
+			if not uid.is_empty() and uid in followed_accounts:
 				followed.append(str(member["name"]))
 		if not followed.is_empty():
 			s["follow_news"].push_front({"id":id,"day":day,"name":", ".join(followed),"map":map_name})
@@ -429,19 +444,38 @@ func top_games(career: Dictionary) -> Array:
 	return all_games(career).slice(0,LIMIT)
 
 
-func is_following(career: Dictionary, id: String) -> bool:
-	return Accounts.owner_id(id) in state(career)["following"]
+# Frozen account UID, never the operator or current slot owner. Old
+# rooms without an authenticated snapshot remain watchable but cannot
+# manufacture a cross-account subscription.
+static func match_follow_uid(lobby: Dictionary,id: String) -> String:
+	if id=="you" or id.is_empty(): return ""
+	var stamps: Variant=lobby.get("_identity_at_start")
+	if not stamps is Dictionary: return ""
+	var row: Variant=stamps.get(id)
+	if not row is Dictionary or row.get("slot")!=id or not row.get("account_uid") is String: return ""
+	var uid: String=row["account_uid"]
+	if uid.is_empty() or uid!=uid.strip_edges(): return ""
+	return uid
 
-func toggle_follow(career: Dictionary, id: String) -> void:
-	var owner := Accounts.owner_id(id)
-	var p := Accounts.owner(career,owner)
-	if p.is_empty() or owner=="you" or p.has("retired_day"):
-		return
-	var followed: Array = state(career)["following"]
-	if owner in followed:
-		followed.erase(owner)
+static func current_follow_uid(career: Dictionary,id: String) -> String:
+	if id=="you" or id.is_empty(): return ""
+	var profile := World.profile(career,id)
+	if profile.is_empty() or profile.has("retired_day"): return ""
+	var stamp := MatchIdentity.capture(career,profile)
+	return str(stamp.get("account_uid",""))
+
+func is_following(career: Dictionary,id: String,lobby: Dictionary={}) -> bool:
+	var uid := current_follow_uid(career,id) if lobby.is_empty() else match_follow_uid(lobby,id)
+	return not uid.is_empty() and uid in state(career)["following"]
+
+func toggle_follow(career: Dictionary,id: String,lobby: Dictionary={}) -> void:
+	var uid := current_follow_uid(career,id) if lobby.is_empty() else match_follow_uid(lobby,id)
+	if uid.is_empty(): return
+	var followed: Array=state(career)["following"]
+	if uid in followed:
+		followed.erase(uid)
 	elif followed.size()<40:
-		followed.append(owner)
+		followed.append(uid)
 
 func feed(career: Dictionary, filter: String) -> Array:
 	if filter=="RECENT":
@@ -462,7 +496,7 @@ func feed(career: Dictionary, filter: String) -> Array:
 			"PROFESSIONALS","FOLLOWING":
 				for side in ["ours","theirs"]:
 					for p in lobby[side]:
-						if (not str(p.get("career_life",{}).get("club","")).is_empty() if filter=="PROFESSIONALS" else Accounts.owner_id(str(p["id"])) in followed):
+						if (not str(p.get("career_life",{}).get("club","")).is_empty() if filter=="PROFESSIONALS" else (not match_follow_uid(lobby,str(p["id"])).is_empty() and match_follow_uid(lobby,str(p["id"])) in followed)):
 							include=true
 							break
 					if include: break

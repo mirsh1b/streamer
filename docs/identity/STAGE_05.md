@@ -80,3 +80,9 @@ Static 5F follow-up: private chat shows only currently granted accounts with nic
 - Route explicit profile requests through the same authenticated receipt callback for visible reads, deferred first reads and delayed replies. Old or undated receipts cannot trigger new grants. Conflicting private request metadata in detached saved indexes fails closed. Existing grant/UID/restriction policy unchanged.
 - Initialize the news front-page selection explicitly instead of leaving absent metadata when the default tab is clicked. The age UI regression now checks both undisclosed and explicitly published accounts; it does not restore age leaks.
 - Source review against existing failed CI logs only. No new tests, builds or simulations executed; fresh Windows and focused identity checks remain required.
+
+## Release audit — LIVE follows by account UID
+
+- LIVE follow buttons, following feed and new-match notifications use the frozen account UID, not the operator ID or alias prefix. A follow does not reveal the operator's other accounts. Historical rooms without an identity stamp remain watchable but cannot create a follow. Age display additionally requires the same current account UID and existing disclosure permission.
+- Legacy owner-based subscriptions migrate once to the original canonical primary UID; the original person list is retained as archival migration data. The old schema cannot identify which alternate was originally clicked, so no alternate or replacement account is inferred. Existing 40-account cap and match balance unchanged.
+- Source review only; no test, build or simulation launched. Runtime save migration and GUI click verification pending.
