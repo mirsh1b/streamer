@@ -420,11 +420,20 @@ static func _streamer(c: Dictionary, slot: int) -> Dictionary:
 	var day := int(c.get("day",1))
 	var category := str(source.get("category","STREAMER"))
 	var p := {"id":id,"population_slot":slot,"name":display,"npc_category":category,"streamer_pack":category=="STREAMER","country":"EU","elo":int(source["seed_elo"]),"skill":float(source["base"]),"matches":0,"history":[],"day":day,"preferred_role":source["role"]}
+	if source.has("occupation"): p["npc_occupation"]=str(source["occupation"])
+	if source.has("occupation_label_ru"): p["npc_occupation_label_ru"]=str(source["occupation_label_ru"])
+	if source.has("occupation_label_en"): p["npc_occupation_label_en"]=str(source["occupation_label_en"])
+	if source.has("schedule_profile"): p["performer_schedule_profile"]=str(source["schedule_profile"])
+	if source.get("life_preferences",{}) is Dictionary: p["life_preferences"]=source["life_preferences"].duplicate(true)
 	if category!="FACEIT":
 		p["public_handle"]=candidate
 		var reference := source.duplicate(true)
 		reference.erase("ru")
 		reference.erase("en")
+		# Keep long authored dialogue and life preferences in the static catalog
+		# and live profile rather than duplicating them into every match snapshot.
+		reference.erase("media_dialogue")
+		reference.erase("life_preferences")
 		p["reference_stats"]=reference
 	if slot>=Streamers.LEGACY_TOTAL:
 		p["extra_roster"]=true
@@ -1428,7 +1437,7 @@ static func rematch(career: Dictionary, previous: Dictionary, respect_schedule: 
 # Freeze match-relevant data without duplicating long career histories.
 static func live_snapshot(p: Dictionary) -> Dictionary:
 	var out := {}
-	for key in ["id","name","elo","skill","development","condition","preferred_role","role_skills","role_matches","role","role_skill","ct_position","account_buyer","potential_account_buyer","is_alias","respect","npc_category","streamer_pack","country","matches","population_slot","public_handle","reference_stats","_ac_mode","ranked_psychology","darknet_duo_partner"]:
+	for key in ["id","name","elo","skill","development","condition","preferred_role","role_skills","role_matches","role","role_skill","ct_position","account_buyer","potential_account_buyer","is_alias","respect","npc_category","streamer_pack","npc_occupation","npc_occupation_label_ru","npc_occupation_label_en","performer_schedule_profile","life_preferences","country","matches","population_slot","public_handle","reference_stats","_ac_mode","ranked_psychology","darknet_duo_partner"]:
 		if p.has(key):
 			var value = p[key]
 			out[key] = value.duplicate(true) if value is Dictionary or value is Array else value
