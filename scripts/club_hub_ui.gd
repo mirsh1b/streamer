@@ -369,7 +369,7 @@ static func member(ui,parent: Control,p: Dictionary,deal: Dictionary,starter: bo
 
 static func _open_cup_result(ui,event: Dictionary) -> void:
 	var mvp: Dictionary=event.get("mvp",{})
-	var summary: Dictionary={"name":event.get("name",""),"tier":event.get("tier",""),"edition":event.get("edition",0),"champion":event.get("champion",""),"runner_up":event.get("runner_up",""),"mvp":mvp.get("name","")}
+	var summary: Dictionary={"name":event.get("name",""),"tier":event.get("tier",""),"edition":event.get("edition",0),"champion":event.get("champion",""),"runner_up":event.get("runner_up",""),"mvp":mvp.get("name",""),"mvp_id":mvp.get("id","")}
 	if mvp.has("rating"): summary["rating"]=mvp["rating"]
 	TournamentResult.open_event(ui,summary,EventSnapshot.cup_card(event),int(event.get("start",0))+3)
 
