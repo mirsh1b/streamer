@@ -14,6 +14,8 @@ var high := 2.0
 var hovered := -1
 var keyboard_index := -1
 var open_match: Callable
+signal match_highlighted(index: int)
+var external_hover := -1
 
 static func sample_history(profile: Dictionary) -> Array:
 	var history: Variant = profile.get("history",[])
@@ -47,13 +49,14 @@ func configure(profile: Dictionary,ru: bool,on_match: Callable=Callable()) -> vo
 	open_match=on_match
 	hovered=-1
 	keyboard_index=-1
+	external_hover=-1
 	focus_mode=Control.FOCUS_ALL if open_match.is_valid() and not samples.is_empty() else Control.FOCUS_NONE
 	russian=ru
 	high=2.0
 	for entry in samples:
 		var rating:=rating_of(entry)
 		if rating>=0: high=maxf(high,ceilf(rating*2.0)/2.0)
-	custom_minimum_size.y=150
+	custom_minimum_size.y=166
 	size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	mouse_filter=Control.MOUSE_FILTER_PASS
 	tooltip_text=" "
@@ -63,7 +66,7 @@ func _ready() -> void:
 	resized.connect(queue_redraw)
 	mouse_exited.connect(func(): _hover(-1))
 	focus_entered.connect(queue_redraw)
-	focus_exited.connect(queue_redraw)
+	focus_exited.connect(func(): _notify_highlight())
 
 func plot() -> Rect2:
 	return Rect2(31,12,maxf(1.0,size.x-44),maxf(1.0,size.y-44))
@@ -116,14 +119,33 @@ func _hit(at: Vector2) -> int:
 			best=i
 	return best
 
+func highlighted_index() -> int:
+	if hovered>=0: return hovered
+	if external_hover>=0: return external_hover
+	if keyboard_index>=0: return keyboard_index
+	for i in range(samples.size()-1,-1,-1):
+		if samples[i] is Dictionary: return i
+	return -1
+
+func _notify_highlight() -> void:
+	match_highlighted.emit(highlighted_index())
+	queue_redraw()
+
+func preview_match(index: int) -> void:
+	if external_hover==index: return
+	external_hover=index
+	_notify_highlight()
+
 func _hover(index: int) -> void:
 	if hovered==index: return
 	hovered=index
 	mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND if index>=0 and open_match.is_valid() else Control.CURSOR_ARROW
-	queue_redraw()
+	_notify_highlight()
 
 func _activate(index: int) -> void:
 	if not open_match.is_valid() or index<0 or index>=samples.size() or not samples[index] is Dictionary: return
+	keyboard_index=index
+	_notify_highlight()
 	open_match.call(index)
 
 func _gui_input(event: InputEvent) -> void:
@@ -143,7 +165,7 @@ func _gui_input(event: InputEvent) -> void:
 			while index>=0 and index<samples.size() and not samples[index] is Dictionary:
 				index+=direction
 			if index>=0 and index<samples.size(): keyboard_index=index
-			queue_redraw()
+			_notify_highlight()
 			accept_event()
 		elif event.keycode in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE] and not event.echo and keyboard_index>=0:
 			accept_event()
@@ -153,14 +175,25 @@ func _draw() -> void:
 	if size.x<60 or size.y<45: return
 	var rect:=plot()
 	var font:=get_theme_default_font()
-	for tick in range(3):
-		var value:=high*float(tick)/2.0
+	# Quiet plotting surface, reference line at 1.00 and readable half-point ticks.
+	draw_rect(rect,Color("#111820"))
+	for i in range(samples.size()):
+		if i%5!=0 and i!=samples.size()-1: continue
+		var x:=position_for(i,0.0).x
+		draw_line(Vector2(x,rect.position.y),Vector2(x,rect.end.y),Color("#202c35"),1.0)
+	var tick_step:=0.5 if high<=3.0 else ceilf(high/5.0)
+	var ticks:=ceili(high/tick_step)
+	for tick in range(ticks+1):
+		var value:=minf(high,float(tick)*tick_step)
 		var y:=rect.end.y-rect.size.y*value/high
-		draw_line(Vector2(rect.position.x,y),Vector2(rect.end.x,y),Color("#303c48"),1.0)
+		draw_line(Vector2(rect.position.x,y),Vector2(rect.end.x,y),Color("#2b3945"),1.0)
 		draw_string(font,Vector2(1,y+4),"%.1f"%value,HORIZONTAL_ALIGNMENT_LEFT,-1,10,MUTED)
 	var baseline:=rect.end.y-rect.size.y/high
 	for x in range(int(rect.position.x),int(rect.end.x),9):
-		draw_line(Vector2(x,baseline),Vector2(minf(x+4,rect.end.x),baseline),Color("#61717c"),1.0)
+		draw_line(Vector2(x,baseline),Vector2(minf(x+4,rect.end.x),baseline),Color("#76838d"),1.0)
+	# If the scale does not include 1.0 as a regular tick, label the benchmark.
+	if not is_equal_approx(fposmod(1.0,tick_step),0.0):
+		draw_string(font,Vector2(1,baseline+4),"1.0",HORIZONTAL_ALIGNMENT_LEFT,-1,10,MUTED)
 	var found:=false
 	for i in range(samples.size()):
 		if rating_of(samples[i])<0.0: continue
@@ -175,25 +208,44 @@ func _draw() -> void:
 				var strip:=PackedVector2Array([a,b])
 				if b.y<rect.end.y-0.01: strip.append(Vector2(b.x,rect.end.y))
 				if a.y<rect.end.y-0.01: strip.append(Vector2(a.x,rect.end.y))
-				if strip.size()>=3: draw_colored_polygon(strip,Color(0.22,0.68,0.75,0.10))
-		draw_polyline(segment,Color(CYAN,0.13),5.0,true)
+				if strip.size()>=3:
+					var colors:=PackedColorArray()
+					for vertex in strip:
+						var opacity:=0.025+0.15*clampf((rect.end.y-vertex.y)/rect.size.y,0.0,1.0)
+						colors.append(Color(CYAN,opacity))
+					draw_polygon(strip,colors)
+		draw_polyline(segment,Color(CYAN,0.07),7.0,true)
+		draw_polyline(segment,Color(CYAN,0.15),4.0,true)
 		draw_polyline(segment,CYAN,2.0,true)
 	# Paint markers above all segments, preserving exact match positions.
-	var active:=hovered if hovered>=0 else keyboard_index if has_focus() else -1
+	var active:=highlighted_index()
 	for i in range(samples.size()):
 		if not samples[i] is Dictionary: continue
 		var point:=_marker(i)
 		var tint:=GREEN if samples[i].get("won")==true else RED if samples[i].get("won")==false else MUTED
 		if i==active:
-			draw_line(Vector2(point.x,rect.position.y),Vector2(point.x,rect.end.y),Color(CYAN,0.30),1.0,true)
-			draw_circle(point,9.0,Color(tint,0.16),true,-1,true)
+			draw_rect(Rect2(clampf(point.x-5.0,rect.position.x,rect.end.x-10.0),rect.position.y,10.0,rect.size.y),Color(CYAN,0.035))
+			draw_line(Vector2(point.x,rect.position.y),Vector2(point.x,rect.end.y),Color(CYAN,0.34),1.0,true)
+			draw_circle(point,10.0,Color(tint,0.09),true,-1,true)
+			draw_circle(point,7.5,Color(tint,0.15),true,-1,true)
 		if rating_of(samples[i])<0.0:
 			draw_arc(point,4.0,0,TAU,20,tint,1.4,true)
 		else:
 			draw_circle(point,4.5 if i==active else 3.2,Color("#15191f"),true,-1,true)
 			draw_circle(point,3.2 if i==active else 2.4,tint,true,-1,true)
-		if i==active or i==samples.size()-1:
-			draw_arc(point,6.0,0,TAU,24,CYAN,1.3,true)
+		if i==active:
+			draw_arc(point,6.0,0,TAU,24,CYAN,1.6,true)
+		elif i==samples.size()-1:
+			draw_arc(point,5.0,0,TAU,24,Color(CYAN,0.55),1.0,true)
+	if active>=0 and rating_of(samples[active])>=0.0:
+		var point:=_marker(active)
+		var value:="%.2f"%rating_of(samples[active])
+		var width:=font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,11).x+12.0
+		var tag:=Rect2(clampf(point.x-width*0.5,rect.position.x,maxf(rect.position.x,rect.end.x-width)),maxf(0.0,point.y-29.0),width,18.0)
+		if point.y-29.0<0.0: tag.position.y=minf(rect.end.y-18.0,point.y+10.0)
+		var skin:=Finish.style(Color("#20343e"),Color("#466e7d"),4)
+		draw_style_box(skin,tag)
+		draw_string(font,tag.position+Vector2(6,13),value,HORIZONTAL_ALIGNMENT_LEFT,-1,11,INK)
 	if not found:
 		draw_string(font,Vector2(rect.position.x+8,rect.get_center().y),"Нет данных рейтинга" if russian else "No rating data",HORIZONTAL_ALIGNMENT_LEFT,-1,12,MUTED)
 	if not samples.is_empty():

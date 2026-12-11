@@ -135,9 +135,9 @@ static func performance(ui,parent: Control,p: Dictionary) -> void:
 	var heading:=HBoxContainer.new()
 	body.add_child(heading)
 	label(ui,heading,words(ui,"RATING TREND","ДИНАМИКА РЕЙТИНГА"),13,WHITE,true).size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	label(ui,heading,words(ui,"LAST 20 MATCHES","20 МАТЧЕЙ"),11,MUTED)
-	body.name="ProfileHudTrend"
 	var history:=Insights.sample_history(p)
+	label(ui,heading,words(ui,"LAST %d MATCHES","ПОСЛЕДНИЕ %d МАТЧЕЙ")%history.size(),11,MUTED)
+	body.name="ProfileHudTrend"
 	var values: Array=[]
 	for item in history:
 		var value:=Insights.rating_of(item)
@@ -151,35 +151,116 @@ static func performance(ui,parent: Control,p: Dictionary) -> void:
 	var offset:=maxi(0,p.get("history",[]).size()-history.size())
 	for i in range(history.size()):
 		entries.append(match_details.history_entry(ui,p,offset+i))
-	chart.configure(p,ui.ui_language=="ru",func(index: int):
+	var open_entry:=func(index: int):
 		if index>=0 and index<entries.size() and not entries[index].is_empty():
-			match_details.open(ui,p,entries[index]))
+			match_details.open(ui,p,entries[index])
+	chart.configure(p,ui.ui_language=="ru",open_entry)
 	body.add_child(chart)
 	if not history.is_empty():
-		var hint:=label(ui,body,words(ui,"Click a match point · green: win, red: loss","Нажмите на точку матча · зелёная: победа, красная: поражение"),11,MUTED)
-		hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		_trend_preview(ui,body,chart,entries,open_entry)
 	if not values.is_empty():
 		var insight:=HFlowContainer.new()
 		insight.add_theme_constant_override("h_separation",12)
 		body.add_child(insight)
 		label(ui,insight,words(ui,"Best %.2f","Лучший %.2f")%float(values.max()),12,CYAN,true)
+		var total:=0.0
+		for value in values: total+=float(value)
+		label(ui,insight,words(ui,"Average %.2f","Средний %.2f")%(total/float(values.size())),12,MUTED)
 		var last:=Insights.rating_of(history.back())
 		label(ui,insight,words(ui,"Latest ","Последний ")+("%.2f"%last if last>=0.0 else "—"),12,MUTED)
 	var form:=HFlowContainer.new()
 	form.add_theme_constant_override("h_separation",4)
 	body.add_child(form)
 	label(ui,form,words(ui,"FORM","ФОРМА"),11,MUTED,true)
-	for item in history.slice(maxi(0,history.size()-10)):
-		if not item is Dictionary or not item.get("won") is bool:
+	for i in range(maxi(0,history.size()-10),history.size()):
+		var item: Variant=history[i]
+		if not item is Dictionary:
 			label(ui,form,"—",12,MUTED)
 			continue
-		var won:=bool(item["won"])
-		var tile:=label(ui,form,"W" if won else "L",12,GREEN if won else RED,true)
-		Finish.result_badge(tile,won)
+		var known: bool=item.get("won") is bool
+		var won:=bool(item.get("won",false))
+		var tint:=GREEN if known and won else RED if known else MUTED
+		var tile:=Button.new()
+		tile.name="ProfileFormMatch%d"%i
+		tile.text=("W" if won else "L") if known else "—"
+		tile.custom_minimum_size=Vector2(24,22)
+		tile.add_theme_font_size_override("font_size",11)
+		for state in ["normal","hover","pressed","focus"]:
+			var skin:=Finish.style(Color("#20312b") if known and won else Color("#35232a") if known else Color("#242b34"),tint if state!="normal" else Color("#38434b"),4)
+			skin.set_content_margin_all(2)
+			if state=="focus": skin.draw_center=false
+			tile.add_theme_stylebox_override(state,skin)
+		tile.add_theme_color_override("font_color",tint)
+		tile.add_theme_color_override("font_hover_color",WHITE)
+		tile.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+		tile.tooltip_text=words(ui,"Open match","Открыть матч")
+		tile.mouse_entered.connect(chart.preview_match.bind(i))
+		tile.mouse_exited.connect(chart.preview_match.bind(-1))
+		tile.pressed.connect(open_entry.bind(i))
+		form.add_child(tile)
 	var map_panel:=panel(ui,parent,words(ui,"MAP POOL · LAST 20 MATCHES","КАРТЫ · ПОСЛЕДНИЕ 20 МАТЧЕЙ"))
 	map_panel.name="ProfileHudMapPool"
 	Insights.map_cards(map_panel,p,ui.ui_language=="ru")
 	account_status(ui,parent,p)
+
+# Fixed-size inline preview: hover never moves surrounding cards or obscures the curve.
+static func _trend_preview(ui,parent: Control,chart,entries: Array,open_entry: Callable) -> void:
+	var preview:=panel(ui,parent)
+	preview.name="ProfileHudTrendPreview"
+	shell(ui,preview,Color("#354b58"),Color("#18212a"),8)
+	var row:=HBoxContainer.new()
+	row.add_theme_constant_override("separation",7)
+	preview.add_child(row)
+	var image:=TextureRect.new()
+	image.custom_minimum_size=Vector2(48,38)
+	image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	image.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	row.add_child(image)
+	var info:=VBoxContainer.new()
+	info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	info.add_theme_constant_override("separation",2)
+	row.add_child(info)
+	var title:=label(ui,info,"—",13,WHITE,true)
+	title.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	var subtitle:=label(ui,info,"—",11,MUTED)
+	subtitle.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	var rtg:=VBoxContainer.new()
+	rtg.add_theme_constant_override("separation",0)
+	row.add_child(rtg)
+	label(ui,rtg,"RTG",10,MUTED)
+	var number:=label(ui,rtg,"—",20,CYAN,true)
+	number.custom_minimum_size.x=43
+	var activate:=func():
+		var index:=int(preview.get_meta("match_index",-1))
+		if index>=0: open_entry.call(index)
+	var action: Button=ui._button("›",activate,false)
+	action.custom_minimum_size=Vector2(30,34)
+	button(ui,action)
+	action.tooltip_text=words(ui,"Open match details","Открыть статистику матча")
+	row.add_child(action)
+	var update:=func(index: int):
+		preview.set_meta("match_index",index)
+		var e: Dictionary=entries[index] if index>=0 and index<entries.size() else {}
+		action.disabled=e.is_empty()
+		var map_name:=str(e.get("map","")).to_upper()
+		image.texture=Insights.Art.map_art(map_name) if map_name in Insights.Art.MAPS else null
+		title.text=("%s  %s"%[map_name,str(e.get("score",""))]).strip_edges() if not e.is_empty() else "—"
+		var outcome:=words(ui,"WIN","ПОБЕДА") if e.get("won")==true else (words(ui,"LOSS","ПОРАЖЕНИЕ") if e.get("won")==false else "—")
+		var kd: String="%d/%d"%[int(e["kills"]),int(e["deaths"])] if e.has("kills") and e.has("deaths") else "—"
+		subtitle.text=outcome+"  ·  K/D "+kd
+		subtitle.add_theme_color_override("font_color",GREEN if e.get("won")==true else RED if e.get("won")==false else MUTED)
+		var rating:=Insights.rating_of(e)
+		number.text="%.2f"%rating if rating>=0.0 else "—"
+		number.add_theme_color_override("font_color",GREEN if rating>=1.0 else RED if rating>=0.0 else MUTED)
+	chart.match_highlighted.connect(update)
+	update.call(chart.highlighted_index())
+	var legend:=HFlowContainer.new()
+	legend.add_theme_constant_override("h_separation",10)
+	parent.add_child(legend)
+	label(ui,legend,"● "+words(ui,"Win","Победа"),11,GREEN)
+	label(ui,legend,"● "+words(ui,"Loss","Поражение"),11,RED)
+	label(ui,legend,"○ "+words(ui,"No rating","Нет рейтинга"),11,MUTED)
+	label(ui,legend,words(ui,"Click point to open","Нажмите на точку"),11,MUTED)
 
 # Restriction card is a real responsive Godot layout, not a screenshot.
 static func account_status(ui,parent: Control,p: Dictionary) -> void:
