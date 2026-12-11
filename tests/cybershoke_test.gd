@@ -168,9 +168,9 @@ func _run() -> void:
 	assert(DM.npc_minutes(npc_probe,2)==DM.NPC_DM_LIMIT and DM.npc_minutes(npc_probe,3)==0)
 	print("PASS: NPC load and persistent personal totals")
 	assert(DM.wallet_cents(restored)==1501)
-	var old_save := Data.fresh_career()
-	old_save["cybershoke"] = {"subscription":"PREMIUM","expires":99999}
-	assert(DM.tier(old_save)=="ELITE")
+	var legacy_subscription_save := Data.fresh_career()
+	legacy_subscription_save["cybershoke"] = {"subscription":"PREMIUM","expires":99999}
+	assert(DM.tier(legacy_subscription_save)=="ELITE")
 	var lite_save := Data.fresh_career()
 	lite_save["cybershoke"] = {"subscription":"LITE","expires":99999}
 	assert(DM.tier(lite_save)=="PREMIUM")
