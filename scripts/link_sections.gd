@@ -2505,6 +2505,40 @@ static func _profile_wall(ui,parent: Control,id: String,person: Dictionary) -> v
 	footer.visible=rows.size()>page_size
 	paint.call(0)
 
+static func _activity_feed_row(parent: Control,event: Dictionary,art) -> void:
+	var site := str(event.get("site",""))
+	var tint := Color("#ff864b") if site=="faceit" else CYAN if site=="cybershoke" else PURPLE
+	var row := HBoxContainer.new()
+	row.custom_minimum_size.y=32
+	row.add_theme_constant_override("separation",8)
+	parent.add_child(row)
+	var badge := PanelContainer.new()
+	badge.custom_minimum_size=Vector2(28,28)
+	badge.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	var badge_skin := StyleBoxFlat.new()
+	badge_skin.bg_color=tint.darkened(0.82)
+	badge_skin.set_corner_radius_all(6)
+	badge_skin.set_content_margin_all(3)
+	badge.add_theme_stylebox_override("panel",badge_skin)
+	row.add_child(badge)
+	var mark := TextureRect.new()
+	mark.texture=art.icon(site)
+	mark.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	mark.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	mark.custom_minimum_size=Vector2(22,22)
+	mark.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	badge.add_child(mark)
+	var info := VBoxContainer.new()
+	info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	info.add_theme_constant_override("separation",0)
+	row.add_child(info)
+	var title := label(info,str(event.get("title","")),14,tint)
+	title.autowrap_mode=TextServer.AUTOWRAP_OFF
+	title.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	var detail := label(info,str(event.get("detail","")),12,INK)
+	detail.autowrap_mode=TextServer.AUTOWRAP_OFF
+	detail.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+
 static func _activity_feed(ui,parent: Control,id: String,p: Dictionary) -> void:
 	var c: Dictionary=ui.career
 	var today := int(c.get("day",1))
@@ -2556,42 +2590,78 @@ static func _activity_feed(ui,parent: Control,id: String,p: Dictionary) -> void:
 			events.append({"day":day,"site":"faceit","title":"Матчи FACEIT","detail":str(account["name"])+" · "+"%d матч. · %d побед"%[item[0],item[1]]})
 	events.sort_custom(func(a: Dictionary,b: Dictionary): return int(a["day"])>int(b["day"]) if a["day"]!=b["day"] else str(a["site"])+str(a["title"])<str(b["site"])+str(b["title"]))
 	var card := _identity_card(parent,PURPLE)
+	card.name="LinkActivityFeed"
 	label(card,"Лента активности",22,INK)
-	label(card,"Последние 30 игровых дней · публичные записи",13,MUTED)
+	label(card,"Последние 30 игровых дней · публичные записи",12,MUTED)
 	if events.is_empty():
 		label(card,"Пока нет доступных событий.",14,MUTED)
 		return
+	var day_groups: Array=[]
+	for event in events:
+		var event_day := int(event["day"])
+		if day_groups.is_empty() or int(day_groups[day_groups.size()-1]["day"])!=event_day:
+			day_groups.append({"day":event_day,"events":[]})
+		var current_group: Dictionary=day_groups[day_groups.size()-1]
+		var grouped_events: Array=current_group["events"]
+		grouped_events.append(event)
+		current_group["events"]=grouped_events
 	var list := VBoxContainer.new()
-	list.add_theme_constant_override("separation",6)
+	list.add_theme_constant_override("separation",8)
 	card.add_child(list)
 	var art = preload("res://scripts/browser_site_art.gd")
 	var calendar = preload("res://scripts/career_calendar.gd")
-	var shown := mini(12,events.size())
-	for i in range(shown):
-		var event: Dictionary=events[i]
-		var site := str(event["site"])
-		var tint := Color("#ff864b") if site=="faceit" else CYAN if site=="cybershoke" else PURPLE
-		var tile := panel(list,Color("#151b29"))
-		var skin := style(Color("#151b29"),tint.darkened(0.65))
-		skin.border_width_left=3
-		tile.get_parent().add_theme_stylebox_override("panel",skin)
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation",9)
-		tile.add_child(row)
-		var mark := TextureRect.new()
-		mark.texture=art.icon(site)
-		mark.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-		mark.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		mark.custom_minimum_size=Vector2(32,32)
-		row.add_child(mark)
-		var info := VBoxContainer.new()
-		info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		row.add_child(info)
-		label(info,str(event["title"]),15,tint)
-		label(info,str(event["detail"]),13,INK)
-		label(info,calendar.date_text(int(event["day"])),12,MUTED)
-	if events.size()>shown:
-		label(card,"Показано %d из %d записей"%[shown,events.size()],12,MUTED)
+	var expanded_key := "LinkActivityFeedExpanded_"+id
+	var more := Button.new()
+	more.name="LinkActivityFeedMore"
+	more.flat=true
+	more.custom_minimum_size.y=28
+	more.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	more.add_theme_font_size_override("font_size",12)
+	more.add_theme_color_override("font_color",PURPLE)
+	more.add_theme_color_override("font_hover_color",INK)
+	more.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+	more.add_theme_stylebox_override("hover",StyleBoxEmpty.new())
+	more.add_theme_stylebox_override("pressed",StyleBoxEmpty.new())
+	card.add_child(more)
+	var paint := func():
+		for child in list.get_children():
+			list.remove_child(child)
+			child.queue_free()
+		var expanded := bool(ui.get_meta(expanded_key,false))
+		var shown := events.size() if expanded else mini(12,events.size())
+		var remaining := shown
+		for day_group in day_groups:
+			if remaining<=0: break
+			var block := VBoxContainer.new()
+			block.add_theme_constant_override("separation",3)
+			list.add_child(block)
+			var heading := HBoxContainer.new()
+			heading.add_theme_constant_override("separation",8)
+			block.add_child(heading)
+			label(heading,calendar.date_text(int(day_group["day"])),11,MUTED)
+			var rule := ColorRect.new()
+			rule.color=Color("#283246")
+			rule.custom_minimum_size=Vector2(0,1)
+			rule.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			rule.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+			rule.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			heading.add_child(rule)
+			for event in day_group["events"]:
+				if remaining<=0: break
+				_activity_feed_row(block,event,art)
+				remaining-=1
+		if events.size()>12:
+			more.visible=true
+			if expanded:
+				more.text="Свернуть историю"
+			else:
+				more.text="Показать всё · %d"%[events.size()]
+		else:
+			more.visible=false
+	more.pressed.connect(func():
+		ui.set_meta(expanded_key,not bool(ui.get_meta(expanded_key,false)))
+		paint.call())
+	paint.call()
 
 static func _mode_metric_grid(body: Control,values: Array,bg: Color,accent: Color) -> void:
 	var grid := GridContainer.new()
