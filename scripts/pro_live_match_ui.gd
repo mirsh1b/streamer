@@ -240,6 +240,9 @@ static func _hero(ui,parent: Control,session: Dictionary,result: Dictionary,stag
 	var center:=_v(body,3)
 	center.custom_minimum_size.x=205
 	center.alignment=BoxContainer.ALIGNMENT_CENTER
+	var score_caption:=_label(null,center,"СЧЁТ МАТЧА" if ui.ui_language=="ru" else "MATCH SCORE",8,FAINT,true)
+	score_caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	center.add_child(score_caption)
 	var score:=_h(center,3)
 	score.alignment=BoxContainer.ALIGNMENT_CENTER
 	_score_value(score,str(result.get("our_score",0)),HOME,48)
@@ -248,7 +251,9 @@ static func _hero(ui,parent: Control,session: Dictionary,result: Dictionary,stag
 	_score_value(score,str(result.get("enemy_score",0)),AWAY,48)
 	var map_name:=str(session.get("map",result.get("map","MIRAGE"))).to_upper()
 	var rounds: Array=result.get("rounds",[])
-	var round_text:=_label(null,center,"%s  ·  BEST OF 1" % map_name,10,Color("#c6d3e1"),true)
+	var format_caption:=Format.label(Format.version_of(result))+"  ·  BO1"
+	if ui.ui_language=="ru": format_caption=Format.label(Format.version_of(result))+"  ·  ОДНА КАРТА"
+	var round_text:=_label(null,center,map_name+"  ·  "+format_caption,10,Color("#c6d3e1"),true)
 	round_text.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	center.add_child(round_text)
 	var stage_text:=stage
@@ -308,7 +313,9 @@ static func _team_card(ui,parent: Control,result: Dictionary,session: Dictionary
 	title_stack.add_child(title)
 	var roster_caption:="СТАРТОВАЯ ПЯТЁРКА  ·  "+str(roster.size())+" ИГРОКОВ" if ui.ui_language=="ru" else "STARTING FIVE  ·  "+str(roster.size())+" PLAYERS"
 	title_stack.add_child(_label(null,title_stack,roster_caption,9,tint,true))
-	_pill(top,"КОМАНДА A" if side==0 and ui.ui_language=="ru" else "КОМАНДА B" if ui.ui_language=="ru" else "TEAM A" if side==0 else "TEAM B",tint,Color("#1b2937"),9)
+	var team_label:="TEAM A" if side==0 else "TEAM B"
+	if ui.ui_language=="ru": team_label="КОМАНДА A" if side==0 else "КОМАНДА B"
+	_pill(top,team_label,tint,Color("#1b2937"),9)
 	_line(box,Color(tint.r,tint.g,tint.b,0.35))
 	var heading:=_h(box,2)
 	var identity:=_label(null,heading,"ИГРОК" if ui.ui_language=="ru" else "PLAYER",9,MUTED,true)
@@ -441,7 +448,8 @@ static func _killfeed(ui,parent: Control,result: Dictionary) -> void:
 		var recap_row:=_h(recap,7)
 		var round_number:=int(latest.get("number",rounds.size()))
 		var winner_text:="КОМАНДА A ВЗЯЛА РАУНД %02d" % round_number if winner_side==0 else "КОМАНДА B ВЗЯЛА РАУНД %02d" % round_number
-		if not ru: winner_text="TEAM A TAKES ROUND %02d" % round_number if winner_side==0 else "TEAM B TAKES ROUND %02d" % round_number
+		if not ru:
+			winner_text="TEAM A TAKES ROUND %02d" % round_number if winner_side==0 else "TEAM B TAKES ROUND %02d" % round_number
 		var headline:=_label(null,recap_row,winner_text,10,winner_tint,true)
 		headline.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		recap_row.add_child(headline)
@@ -508,6 +516,9 @@ static func _timeline(ui,parent: Control,result: Dictionary) -> void:
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	heading.add_child(title)
 	heading.add_child(_label(null,heading,str(rounds.size())+(" РАУНДОВ" if ru else " ROUNDS"),9,MUTED,true))
+	var legend:=_h(box,5)
+	_pill(legend,"A · ВАША КОМАНДА" if ru else "A · YOU",HOME,Color("#2a211d"),8)
+	_pill(legend,"B · СОПЕРНИК" if ru else "B · OPPONENT",AWAY,Color("#1c2938"),8)
 	var flow:=HFlowContainer.new()
 	flow.add_theme_constant_override("h_separation",4)
 	flow.add_theme_constant_override("v_separation",4)
