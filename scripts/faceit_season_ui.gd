@@ -34,6 +34,45 @@ static func _line(ui, parent: Control, message: String, color: Color) -> void:
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	parent.add_child(label)
 
+static func top_page_size(height: float) -> int:
+	return 6 if height<820.0 else (9 if height<1000.0 else 12)
+
+static func _change_top_page(ui,index: int) -> void:
+	ui.set_meta("season_top_page",index)
+	ui._show_page("FACEIT_SEASON")
+	var target: Control=ui.page_container.find_child("SeasonTopPagerHeader",true,false) as Control
+	if is_instance_valid(target): ui.page_scroll.ensure_control_visible.call_deferred(target)
+
+# Explicit minimum widths: the shared button factory trims long text, so
+# a shrink-to-minimum HBox could previously leave navigation at zero width.
+static func _top_pager(ui,parent: Control,page: int,pages: int,limit: int,page_size: int,header: bool) -> void:
+	var nav := HBoxContainer.new()
+	nav.name="SeasonTopPagerHeader" if header else "SeasonTopPagerFooter"
+	nav.add_theme_constant_override("separation",6)
+	parent.add_child(nav)
+	var count: Label=ui._label(loc(ui,"Ranks %d–%d / %d","Места %d–%d из %d")%[page*page_size+1,mini(limit,(page+1)*page_size),limit],12,ui.MUTED,true)
+	count.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	count.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	nav.add_child(count)
+	if pages<=1: return
+	var previous: Button=ui._button(loc(ui,"‹ Back","‹ Назад"),func(): _change_top_page(ui,page-1),false)
+	previous.name="SeasonTopPrevious" if header else "SeasonTopPreviousFooter"
+	previous.custom_minimum_size=Vector2(96,32)
+	previous.text=loc(ui,"‹ Back","‹ Назад")
+	previous.disabled=page==0
+	nav.add_child(previous)
+	var current: Label=ui._label("%d / %d"%[page+1,pages],13,ui.TEXT,true)
+	current.custom_minimum_size.x=54
+	current.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	current.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	nav.add_child(current)
+	var next: Button=ui._button(loc(ui,"Next ›","Далее ›"),func(): _change_top_page(ui,page+1),true)
+	next.name="SeasonTopNext" if header else "SeasonTopNextFooter"
+	next.custom_minimum_size=Vector2(104,32)
+	next.text=loc(ui,"Next ›","Далее ›")
+	next.disabled=page>=pages-1
+	nav.add_child(next)
+
 static func build(ui) -> void:
 	var c: Dictionary = ui.career
 	Rules.sync_season(c)
@@ -100,7 +139,13 @@ static func build(ui) -> void:
 			_line(ui,top,caption,ui.ACCENT)
 		else:
 			top.add_child(ui._profile_button("you" if bool(leader.get("own",false)) else leader_id,caption,26,100,"FACEIT"))
+	var limit := mini(20,rows.size())
+	var page_size := top_page_size(ui.get_viewport_rect().size.y)
+	var pages := maxi(1,ceili(float(limit)/float(page_size)))
+	var page := clampi(int(ui.get_meta("season_top_page",0)),0,pages-1)
+	ui.set_meta("season_top_page",page)
 	if not rows.is_empty():
+		_top_pager(ui,top,page,pages,limit,page_size,true)
 		var columns:=HBoxContainer.new()
 		columns.add_theme_constant_override("separation",8)
 		top.add_child(columns)
@@ -112,10 +157,6 @@ static func build(ui) -> void:
 		value(ui,columns,loc(ui,"LEVEL / ELO","УРОВЕНЬ / ELO"),128,ui.MUTED,11)
 		value(ui,columns,loc(ui,"GAIN","ПРИРОСТ"),60,ui.MUTED,11)
 		value(ui,columns,loc(ui,"GAMES","ИГРЫ"),44,ui.MUTED,11)
-	var limit := mini(20,rows.size())
-	var page_size := 6 if ui.get_viewport_rect().size.y<820.0 else (9 if ui.get_viewport_rect().size.y<1000.0 else 12)
-	var pages := maxi(1,ceili(float(limit)/float(page_size)))
-	var page := clampi(int(ui.get_meta("season_top_page",0)),0,pages-1)
 	for index in range(page*page_size,mini(limit,(page+1)*page_size)):
 		var p: Dictionary = rows[index]
 		var frame:=PanelContainer.new()
@@ -148,15 +189,7 @@ static func build(ui) -> void:
 		value(ui,line,"%d ELO"%int(p["elo"]),88,ui.ACCENT,15)
 		value(ui,line,"%+d"%int(p["gain"]),60,Color("#79cf98") if int(p["gain"])>=0 else Color("#eb7878"))
 		value(ui,line,str(p["played"]),44,ui.MUTED)
-	var pager := HBoxContainer.new()
-	top.add_child(pager)
-	var previous: Button=ui._button("PREVIOUS",func(): ui.set_meta("season_top_page",page-1); ui._show_page("FACEIT_SEASON"),false)
-	previous.disabled=page==0
-	pager.add_child(previous)
-	pager.add_child(ui._label("%d / %d"%[page+1,pages],12,ui.MUTED,true))
-	var next: Button=ui._button("NEXT",func(): ui.set_meta("season_top_page",page+1); ui._show_page("FACEIT_SEASON"),false)
-	next.disabled=page>=pages-1
-	pager.add_child(next)
+	if pages>1: _top_pager(ui,top,page,pages,limit,page_size,false)
 	var mine: VBoxContainer = ui._card(own_page, "YOUR SEASON RESULT", Accounts.nickname(c), 0)
 	if personal.is_empty():
 		_line(ui, mine, ui._t("Not eligible or not tracked in this season."), ui.MUTED)

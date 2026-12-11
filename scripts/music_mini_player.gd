@@ -3,8 +3,8 @@ extends CanvasLayer
 const INK := Color("#f4f3f6")
 const MUTED := Color("#9697a5")
 const ACCENT := Color("#ff8154")
-const SURFACE := Color("#17171e")
-const BORDER := Color("#39343e")
+const SURFACE := Color("#142033")
+const BORDER := Color("#344b67")
 const WIDTH := 350.0
 
 class Cover extends Control:
@@ -45,6 +45,12 @@ var cover: Cover
 var ui_theme: Theme
 var icon_cache := {}
 var last_tick := 0.0
+var overlay: Control
+var dock: HBoxContainer
+var dragging := false
+var drag_offset := Vector2.ZERO
+const EDGE_MARGIN := 8.0
+const POPUP_GAP := 8.0
 
 func _style(fill: Color, edge: Color, radius: int=8, pad: int=8) -> StyleBoxFlat:
 	var s:=StyleBoxFlat.new()
@@ -59,8 +65,8 @@ func _make_theme() -> Theme:
 	var t:=Theme.new()
 	t.default_font_size=14
 	for type in ["Button","OptionButton"]:
-		t.set_stylebox("normal",type,_style(Color("#24232b"),BORDER,7,5))
-		t.set_stylebox("hover",type,_style(Color("#35303a"),ACCENT,7,5))
+		t.set_stylebox("normal",type,_style(Color("#1a2b41"),BORDER,7,5))
+		t.set_stylebox("hover",type,_style(Color("#273f5b"),ACCENT,7,5))
 		t.set_stylebox("pressed",type,_style(Color("#493129"),ACCENT,7,5))
 		var focus:=_style(Color.TRANSPARENT,ACCENT,7,5)
 		focus.draw_center=false
@@ -72,7 +78,7 @@ func _make_theme() -> Theme:
 	t.set_color("font_color","PopupMenu",INK)
 	t.set_color("font_hover_color","PopupMenu",INK)
 	t.set_constant("v_separation","PopupMenu",7)
-	t.set_stylebox("slider","HSlider",_style(Color("#39343e"),Color("#39343e"),3,3))
+	t.set_stylebox("slider","HSlider",_style(Color("#344b67"),Color("#344b67"),3,3))
 	t.set_stylebox("grabber_area","HSlider",_style(ACCENT,ACCENT,3,3))
 	t.set_stylebox("grabber_area_highlight","HSlider",_style(Color("#ffad85"),ACCENT,3,3))
 	return t
@@ -80,6 +86,7 @@ func _make_theme() -> Theme:
 func _icon(key: String) -> Texture2D:
 	if icon_cache.has(key): return icon_cache[key]
 	var shapes: Dictionary={
+		"grip":"<path d='M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01' stroke-width='3.2'/>",
 		"radio":"<path d='M4 13v-2m4 6V7m4 14V3m4 14V7m4 6v-2'/>",
 		"close":"<path d='m6 6 12 12M18 6 6 18'/>",
 		"prev":"<path d='M5 5v14'/><path fill='white' d='m19 5-11 7 11 7z'/>",
@@ -133,28 +140,26 @@ func setup(service: Node) -> void:
 	music=service
 	layer=25
 	ui_theme=_make_theme()
-	var anchor:=Control.new()
-	add_child(anchor)
-	anchor.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	anchor.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	anchor.theme=ui_theme
-	toggle=_button(anchor,"radio","Радио / Radio · F8",_flip,94,36)
+	overlay=Control.new()
+	add_child(overlay)
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	overlay.theme=ui_theme
+	dock=HBoxContainer.new()
+	dock.name="MiniMusicDock"
+	dock.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	dock.add_theme_constant_override("separation",2)
+	overlay.add_child(dock)
+	_grip(dock,"MiniMusicDockGrip",36)
+	toggle=_button(dock,"radio","Радио / Radio · F8",_flip,94,36)
 	toggle.name="MiniMusicToggle"
 	toggle.text="RADIO"
 	toggle.icon_alignment=HORIZONTAL_ALIGNMENT_LEFT
-	toggle.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	toggle.offset_left=-106
-	toggle.offset_right=-12
-	toggle.offset_top=-48
-	toggle.offset_bottom=-12
 	popup=PanelContainer.new()
 	popup.name="MiniMusicPanel"
-	anchor.add_child(popup)
-	popup.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	popup.offset_left=-WIDTH-12
-	popup.offset_right=-12
-	popup.offset_top=-371
-	popup.offset_bottom=-60
+	overlay.add_child(popup)
+	popup.custom_minimum_size.x=WIDTH
+	popup.size=Vector2(WIDTH,311)
 	var panel_style:=_style(SURFACE,BORDER,12,12)
 	panel_style.shadow_color=Color(0,0,0,0.45)
 	panel_style.shadow_size=10
@@ -163,7 +168,8 @@ func setup(service: Node) -> void:
 	var body:=VBoxContainer.new()
 	body.add_theme_constant_override("separation",7)
 	popup.add_child(body)
-	var header:=_row(body)
+	var header:=_row(body,5)
+	_grip(header,"MiniMusicPanelGrip",28)
 	_label(header,"NEXT ROUND  /  RADIO",14,ACCENT)
 	_spacer(header)
 	_label(header,"F8",11,MUTED)
@@ -239,15 +245,94 @@ func setup(service: Node) -> void:
 	body.add_child(picker)
 	picker.item_selected.connect(func(i:int): music.select_track(i))
 	popup.hide()
+	overlay.resized.connect(_layout_overlay,CONNECT_DEFERRED)
+	popup.resized.connect(_layout_overlay,CONNECT_DEFERRED)
+	dock.resized.connect(_layout_overlay,CONNECT_DEFERRED)
+	_layout_overlay.call_deferred()
 	set_process(false)
 	music.changed.connect(refresh)
 	refresh()
+
+# Store a relative position rather than raw pixels so the radio remains
+# reachable after changing resolution, fullscreen mode or UI scale.
+static func dock_travel(area: Vector2,extent: Vector2) -> Vector2:
+	return (area-extent-Vector2.ONE*EDGE_MARGIN*2.0).max(Vector2.ZERO)
+
+static func dock_origin(area: Vector2,extent: Vector2,fraction: Vector2) -> Vector2:
+	var margin := (area-extent).max(Vector2.ZERO).min(Vector2.ONE*EDGE_MARGIN)
+	return margin+dock_travel(area,extent)*fraction.clamp(Vector2.ZERO,Vector2.ONE)
+
+static func dock_fraction(area: Vector2,extent: Vector2,origin: Vector2) -> Vector2:
+	var travel := dock_travel(area,extent)
+	var margin := dock_origin(area,extent,Vector2.ZERO)
+	var offset := origin-margin
+	return Vector2(clampf(offset.x/travel.x,0.0,1.0) if travel.x>0.0 else 0.0,clampf(offset.y/travel.y,0.0,1.0) if travel.y>0.0 else 0.0)
+
+func _grip(parent: Control,node_name: String,height: float) -> void:
+	var grip:=Button.new()
+	grip.name=node_name
+	grip.icon=_icon("grip")
+	grip.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	grip.custom_minimum_size=Vector2(26,height)
+	grip.mouse_default_cursor_shape=Control.CURSOR_MOVE
+	grip.focus_mode=Control.FOCUS_NONE
+	grip.tooltip_text="Перетащить радио / Drag radio"
+	parent.add_child(grip)
+	grip.gui_input.connect(func(event: InputEvent):
+		if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
+			drag_offset=overlay.get_local_mouse_position()-dock.position
+			dragging=true
+			grip.accept_event())
+
+func _layout_overlay() -> void:
+	if not is_instance_valid(overlay) or not is_instance_valid(dock) or not is_instance_valid(popup): return
+	if overlay.size.x<=0.0 or overlay.size.y<=0.0: return
+	dock.size=dock.get_combined_minimum_size()
+	dock.position=dock_origin(overlay.size,dock.size,music.radio_position)
+	if not popup.visible: return
+	popup.size=Vector2(WIDTH,311).max(popup.get_combined_minimum_size())
+	var available := overlay.size
+	var lower := dock.position.y+dock.size.y+POPUP_GAP
+	var upper := dock.position.y-popup.size.y-POPUP_GAP
+	var y := upper if upper>=EDGE_MARGIN else lower
+	# If there is no vertical room, try alongside the dock.
+	var x := dock.position.x+dock.size.x-popup.size.x
+	if upper<EDGE_MARGIN and lower+popup.size.y>available.y-EDGE_MARGIN:
+		y=dock.position.y
+		var left := dock.position.x-popup.size.x-POPUP_GAP
+		var right := dock.position.x+dock.size.x+POPUP_GAP
+		if left>=EDGE_MARGIN: x=left
+		elif right+popup.size.x<=available.x-EDGE_MARGIN: x=right
+	var max_origin := (available-popup.size-Vector2.ONE*EDGE_MARGIN).max(Vector2.ONE*EDGE_MARGIN)
+	popup.position=Vector2(x,y).clamp(Vector2.ONE*EDGE_MARGIN,max_origin)
+
+func _input(event: InputEvent) -> void:
+	if not dragging: return
+	if event is InputEventMouseMotion:
+		if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+			_finish_drag()
+			return
+		music.radio_position=dock_fraction(overlay.size,dock.size,overlay.get_local_mouse_position()-drag_offset)
+		_layout_overlay()
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
+		_finish_drag()
+		get_viewport().set_input_as_handled()
+
+func _finish_drag() -> void:
+	if not dragging: return
+	dragging=false
+	music.save_preferences()
+
+func _notification(what: int) -> void:
+	if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT: _finish_drag()
 
 func _flip() -> void:
 	popup.visible=not popup.visible
 	set_process(popup.visible)
 	if popup.visible:
 		refresh()
+		_layout_overlay.call_deferred()
 	else:
 		picker.get_popup().hide()
 		var focus:=get_viewport().gui_get_focus_owner()
@@ -277,7 +362,7 @@ func _tick() -> void:
 	duration.text=_clock(total) if total>0.0 else "—"
 
 func _selected(b: Button, active: bool) -> void:
-	b.add_theme_stylebox_override("normal",_style(Color("#493129") if active else Color("#24232b"),ACCENT if active else BORDER,7,5))
+	b.add_theme_stylebox_override("normal",_style(Color("#493129") if active else Color("#1a2b41"),ACCENT if active else BORDER,7,5))
 	b.add_theme_color_override("icon_normal_color",ACCENT if active else MUTED)
 
 func _word(ru: String, en: String) -> String:

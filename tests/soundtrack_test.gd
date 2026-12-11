@@ -37,12 +37,19 @@ func _run() -> void:
 	instance.select_track(3)
 	instance.set_music_volume(44)
 	instance.set_enabled(false)
+	instance.radio_position=Vector2(0.23,0.61)
 	assert(instance.save_preferences())
 	var restored := Music.new()
 	restored.settings_path = instance.settings_path
 	restored.allow_audio = false
 	root.add_child(restored)
 	assert(restored.track_index==3 and restored.music_volume==44 and not restored.enabled and restored.play_mode==Music.REPEAT)
+	assert(restored.radio_position.is_equal_approx(Vector2(0.23,0.61)))
+	var area:=Vector2(1280,720)
+	var extent:=Vector2(124,36)
+	var origin:=Music.MiniPlayer.dock_origin(area,extent,restored.radio_position)
+	assert(Music.MiniPlayer.dock_fraction(area,extent,origin).is_equal_approx(restored.radio_position))
+	assert(Music.MiniPlayer.dock_origin(area,extent,Vector2(5,-3))==Music.MiniPlayer.dock_origin(area,extent,Vector2(1,0)))
 	# Real UI is bound to the permanent autoload, not an individual career.
 	var ui := MusicUI.new()
 	root.add_child(ui)

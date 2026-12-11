@@ -5,8 +5,12 @@ const Rules = preload("res://scripts/faceit_rules.gd")
 const Awards = preload("res://scripts/faceit_season_awards.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const World = preload("res://scripts/faceit_world.gd")
+const SeasonUI = preload("res://scripts/faceit_season_ui.gd")
 
 func _initialize() -> void:
+	assert(SeasonUI.top_page_size(720)==6)
+	assert(SeasonUI.top_page_size(900)==9)
+	assert(SeasonUI.top_page_size(1080)==12)
 	var c := Data.fresh_career()
 	World.ensure_world(c)
 	Rules.sync_season(c)

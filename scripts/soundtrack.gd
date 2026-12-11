@@ -27,6 +27,7 @@ var track_index := 0
 var music_volume := 30
 var enabled := true
 var play_mode := ORDER
+var radio_position := Vector2.ONE
 var allow_audio := true
 var audio_available := true
 var player: AudioStreamPlayer
@@ -68,6 +69,8 @@ func load_preferences() -> void:
 		music_volume = clampi(int(cfg.get_value("music","volume",30)),0,100)
 		enabled = bool(cfg.get_value("music","enabled",true))
 		play_mode = clampi(int(cfg.get_value("music","mode",ORDER)),ORDER,REPEAT)
+		var stored: Variant=cfg.get_value("music","radio_position",Vector2.ONE)
+		if stored is Vector2 and stored.is_finite(): radio_position=stored.clamp(Vector2.ZERO,Vector2.ONE)
 
 func save_preferences() -> bool:
 	var cfg := ConfigFile.new()
@@ -75,6 +78,7 @@ func save_preferences() -> bool:
 	cfg.set_value("music","volume",music_volume)
 	cfg.set_value("music","enabled",enabled)
 	cfg.set_value("music","mode",play_mode)
+	cfg.set_value("music","radio_position",radio_position)
 	var ok := cfg.save(settings_path) == OK
 	if not ok:
 		push_warning("Music preferences could not be saved.")
