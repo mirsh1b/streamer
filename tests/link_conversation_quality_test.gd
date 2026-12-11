@@ -6,6 +6,7 @@ const D=preload("res://scripts/social_dialogue.gd")
 const Rules=preload("res://scripts/faceit_rules.gd")
 const M=preload("res://scripts/link_dm_memory.gd")
 const P=preload("res://scripts/link_chat_pacing.gd")
+const Inbox=preload("res://scripts/link_private_inbox.gd")
 
 func _initialize() -> void: call_deferred("_run")
 
@@ -20,7 +21,15 @@ func _run() -> void:
 	assert(C.register(c,"LinkProbe"))
 	var social := Rules.social(c)
 	social["friends"]=[a["id"],b["id"]]
-	for id in social["friends"]: D.bond(social,id)["trust"]=75
+	for id in social["friends"]:
+		D.bond(social,id)["trust"]=75
+		# Group invitations and restrictions are LINK-person scoped, not FACEIT.
+		assert(Inbox.send(c,"you","Привет из LINK",id))
+		Inbox.mark_read(c,id)
+		assert(Inbox.send(c,id,"Привет из профиля LINK"))
+		Inbox.mark_read(c,"you",id)
+		assert(Inbox.reciprocal(c,"you",id))
+		Inbox.state(c)["bonds"][id]={"trust":75,"tension":0}
 	# Mixed legacy/new history: preserve the old text, quote and read marker.
 	c["link_groups"]={"groups":{"group:1":{"name":"Legacy","members":[a["id"],b["id"]]}},"history":{"group:1":[{"id":a["id"],"ru":"старый текст","en":"old text","kind":"NPC","at":500},{"id":b["id"],"ru":"новый текст","en":"new text","kind":"NPC","at":510,"seq":1},{"id":"you","text":"reply","at":520,"seq":2,"reply_to":{"seq":1,"ru":"новый текст","en":"new text"}}]},"read":{"group:1":1},"message_seq":2}
 	var key := "group:1"
@@ -35,11 +44,15 @@ func _run() -> void:
 	assert(G.send(c,key,"Как улучшить аим?"))
 	assert(G.state(c)["pending_replies"][key]["source"]==4,"No reply queue flood")
 	var before: Dictionary=social["bonds"].duplicate(true)
+	var link_before: Dictionary=Inbox.state(c)["bonds"].duplicate(true)
+	var before_count := G.messages(c,key).size()
 	var due := int(pending["due"])
 	clock(c,due-1)
-	assert(not G.tick(c,func(_id): return "ONLINE"))
+	G.tick(c,func(_id): return "ONLINE")
+	assert(G.messages(c,key).size()==before_count)
 	clock(c,due)
-	assert(not G.tick(c,func(id): return "SLEEPING" if id==a["id"] else "ONLINE"))
+	G.tick(c,func(id): return "SLEEPING" if id==a["id"] else "ONLINE")
+	assert(G.messages(c,key).size()==before_count)
 	var saved: Dictionary=JSON.parse_string(JSON.stringify(c))
 	clock(saved,due+30)
 	assert(G.tick(saved,func(_id): return "ONLINE"))
@@ -49,20 +62,27 @@ func _run() -> void:
 	for member in before:
 		for field in ["trust","chemistry","tension","messages"]:
 			assert(int(Rules.social(saved)["bonds"][member][field])==int(before[member][field]))
-	assert(not G.tick(saved,func(_id): return "ONLINE"))
+	assert(Inbox.state(saved)["bonds"]==link_before)
+	var after_reply_count := G.messages(saved,key).size()
+	G.tick(saved,func(_id): return "ONLINE")
+	assert(G.messages(saved,key).size()==after_reply_count)
 	# A blocked member does not reply or inflate unread counts. Unknown/action
 	# prompts are not interpreted as an implicit party operation.
 	var ss := Rules.social(saved)
-	ss["blocked"].append(a["id"])
+	assert(Inbox.restrict(saved,str(a["id"]),"blocked",true))
+	G.mark_read(saved,key)
 	clock(saved,due+400)
 	assert(G.send(saved,key,"Го FACEIT в пати?"))
 	assert(G.state(saved)["pending_replies"].is_empty())
 	assert(G.send(saved,key,"Как тренируешься?",1))
 	var blocked_due := int(G.state(saved)["pending_replies"][key]["due"])
 	clock(saved,blocked_due)
-	assert(not G.tick(saved,func(_id): return "ONLINE"))
+	var blocked_count := G.messages(saved,key).size()
+	G.tick(saved,func(_id): return "ONLINE")
+	assert(G.messages(saved,key).size()==blocked_count)
 	clock(saved,int(G.state(saved)["pending_replies"][key]["expires"]))
-	assert(not G.tick(saved,func(_id): return "ONLINE") and G.state(saved)["pending_replies"].is_empty())
+	G.tick(saved,func(_id): return "ONLINE")
+	assert(G.messages(saved,key).size()==blocked_count and G.state(saved)["pending_replies"].is_empty())
 	assert(G.unread(saved,key)==0)
 	# Direct memory survives the removal of the visible feed. An explicit
 	# recall repeats the true answer, not invented history or relationship XP.
@@ -86,7 +106,7 @@ func _run() -> void:
 	# New groups have a two-speaker maximum; both replies respect cooldowns.
 	var discussion_key := G.create(restored,"Discussion")
 	assert(not discussion_key.is_empty())
-	rs["blocked"].erase(a["id"])
+	assert(Inbox.restrict(restored,str(a["id"]),"blocked",false))
 	assert(G.invite(restored,discussion_key,a["id"]) and G.invite(restored,discussion_key,b["id"]))
 	# Select a sequence for which both NPCs actually want to participate.
 	var choice := int(G.state(restored)["message_seq"])+1
@@ -97,7 +117,7 @@ func _run() -> void:
 		var willing := true
 		for member in [a["id"],b["id"]]:
 			var traits: Dictionary=personality.traits(str(member))
-			var bond: Dictionary=rs["bonds"].get(member,{})
+			var bond: Dictionary=Inbox.state(restored)["bonds"].get(member,{})
 			var chance := clampf(0.12+float(traits["sociability"])*0.004+float(bond.get("trust",40))*0.004-float(bond.get("tension",0))*0.005,0.12,0.83)
 			if float(posmod((discussion_key+str(member)+str(candidate)+"/willing").hash(),1000))/1000.0>=chance:
 				willing=false
@@ -117,7 +137,9 @@ func _run() -> void:
 	assert(G.tick(restored,func(member): return "ONLINE" if member==a["id"] else "SLEEPING"))
 	assert(G.state(restored)["pending_replies"][discussion_key]["turn"]==1)
 	clock(restored,int(job["due"])-1)
-	assert(not G.tick(restored,func(_member): return "ONLINE"))
+	var waiting_count := G.messages(restored,discussion_key).size()
+	G.tick(restored,func(_member): return "ONLINE")
+	assert(G.messages(restored,discussion_key).size()==waiting_count)
 	clock(restored,int(job["due"]))
 	assert(G.tick(restored,func(_member): return "ONLINE"))
 	var end := G.messages(restored,discussion_key)
