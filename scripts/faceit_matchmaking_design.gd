@@ -316,25 +316,59 @@ static func _match_found_stream() -> AudioStream:
 		if packaged!=null: return packaged
 	return _match_found_chime()
 
+# Fade linear amplitude rather than dB, preserving the recording's attack
+# while avoiding an audible cut when the acceptance window closes.
+const FOUND_VOLUME_DB := -5.0
+const FOUND_FADE_IN := 0.18
+const FOUND_FADE_OUT := 0.45
+const FOUND_TAIL := 0.55
+
+static func _found_gain(player: AudioStreamPlayer, gain: float) -> void:
+	player.volume_db=linear_to_db(maxf(gain,0.0001))
+
 static func stop_match_found(host: Node) -> void:
-	var previous:=host.get_node_or_null("FaceitMatchFoundAudio") as AudioStreamPlayer
-	if previous!=null:
-		previous.stop()
-		host.remove_child(previous)
-		previous.queue_free()
+	var player:=host.get_node_or_null("FaceitMatchFoundAudio") as AudioStreamPlayer
+	if player==null or player.is_queued_for_deletion(): return
+	if player.has_meta("closing"): return
+	player.set_meta("closing",true)
+	_stop_motion(player,"envelope")
+	if not player.playing:
+		player.queue_free()
+		return
+	var release:=player.create_tween()
+	release.tween_method(func(gain: float): _found_gain(player,gain),db_to_linear(player.volume_db),0.0,FOUND_FADE_OUT).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	release.tween_callback(player.stop)
+	release.tween_callback(player.queue_free)
+	player.set_meta("envelope",release)
 
 static func play_match_found(host: Node) -> void:
 	if DisplayServer.get_name()=="headless" or not host.is_inside_tree(): return
-	stop_match_found(host)
+	# A fresh offer replaces a previous alert, including one still fading out.
+	var previous:=host.get_node_or_null("FaceitMatchFoundAudio") as AudioStreamPlayer
+	if previous!=null:
+		_stop_motion(previous,"envelope")
+		previous.stop()
+		host.remove_child(previous)
+		previous.queue_free()
 	if AudioServer.is_bus_mute(0) or AudioServer.get_bus_volume_db(0)<=-79.0: return
 	var player:=AudioStreamPlayer.new()
 	player.name="FaceitMatchFoundAudio"
 	player.bus=&"Master"
 	player.stream=_match_found_stream()
-	player.volume_db=-5.0
+	player.volume_db=-80.0
 	host.add_child(player)
 	player.finished.connect(player.queue_free)
 	player.play()
+	var peak:=db_to_linear(FOUND_VOLUME_DB)
+	var duration:=player.stream.get_length()
+	var attack:=minf(FOUND_FADE_IN,duration*0.25) if duration>0.0 else FOUND_FADE_IN
+	var tail:=minf(FOUND_TAIL,duration*0.40)
+	var envelope:=player.create_tween()
+	envelope.tween_method(func(gain: float): _found_gain(player,gain),0.0,peak,attack).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	if duration>0.0:
+		envelope.tween_interval(maxf(0.0,duration-attack-tail))
+		envelope.tween_method(func(gain: float): _found_gain(player,gain),peak,0.0,tail).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	player.set_meta("envelope",envelope)
 
 static func animate_match_offer(frame: PanelContainer) -> void:
 	var style:=frame.get_theme_stylebox("panel").duplicate() as StyleBoxFlat
