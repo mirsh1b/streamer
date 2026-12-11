@@ -46,6 +46,9 @@ func _run() -> void:
 	assert(jobs == frozen, "Workers must never mutate input snapshots.")
 	assert(serial == parallel, "Thread count must not change any round or scoreboard.")
 	var metrics := batch.worker_metrics()
+	assert(int(metrics["jobs"])==jobs.size(),"Completed batch retains scalar diagnostics")
+	assert(batch._jobs.is_empty() and batch._results.is_empty() and batch._retry_indices.is_empty(),"Completed runner must not retain full snapshots")
+	assert(parallel==serial and jobs==frozen,"Reference release must not clear caller arrays")
 	assert(int(metrics["peak"])>=1 and int(metrics["peak"])<=int(metrics["budget"]))
 	print("WORKERS actual ",metrics)
 	for limit in [1,2,6,12,24,48]:
