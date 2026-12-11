@@ -10,6 +10,7 @@ const Rules = preload("res://scripts/faceit_rules.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
 const Pro = preload("res://scripts/career_contract_data.gd")
+const ProCareer = preload("res://scripts/pro_career.gd")
 const Memories = preload("res://scripts/career_memories.gd")
 const Schema = preload("res://scripts/save_schema.gd")
 const MODES = ["RIFLE", "PISTOL", "AWP"]
@@ -25,6 +26,7 @@ const EVENING_CAPACITIES := [16,32,64]
 const EVENING_FUNDS := [10,50,200]
 const EVENING_STARTS := [1020,1140,1260]
 const EVENING_VERSION := 2
+const ROOKIE_FILTER_VERSION := 2
 const CUP_OPEN_MINUTE := 480
 const CUP_CLOSE_OFFSET := 2 * 1440 + 1080
 const NPC_DUEL_HOUR := 19 # legacy fixture; daily activity now chooses its own hour
@@ -264,7 +266,7 @@ static func _rating_from_state(s: Dictionary,p: Dictionary) -> int:
 	var average := (_weighted(a["attributes"], "RIFLE") + _weighted(a["attributes"], "PISTOL") + _weighted(a["attributes"], "AWP")) / 3.0
 	return clampi(roundi(1000.0 + (average - 35.0) * 24.0) + int(s["npc_delta"].get(p["id"], 0)) + int((float(a.get("consistency", 50.0)) - 50.0) * 2.0), 100, 4000)
 
-# Participation is driven by the current contract, not celebrity names or raw aim.
+# Participation follows the player's actual competitive tier, not celebrity names or raw aim.
 static func activity_group(c: Dictionary, p: Dictionary) -> String:
 	var life: Dictionary = p.get("career_life",{}) if p.get("career_life",{}) is Dictionary else {}
 	var tag := str(life.get("club",""))
@@ -274,17 +276,36 @@ static func activity_group(c: Dictionary, p: Dictionary) -> String:
 			return ["T3","T2","T1"][clampi(int(market.get("tier",0)),0,2)]
 		var tier := str(c.get("living_world",{}).get("clubs",{}).get(tag,{}).get("tier","T3"))
 		return tier if tier in ["T1","T2","T3"] else "T3"
+
+	# The human career's stage preserves professional history after a contract ends.
+	if p.has("player_name"):
+		var stage := ProCareer.stage(p)
+		if stage == 2: return "SEMI_PRO"
+		if stage >= 3: return ["T3","T2","T1"][clampi(stage-3,0,2)]
+
+	# NPC mix players and amateur-circuit entrants are semi-professionals even
+	# when their FACEIT Elo or match count is still modest.
+	var pro_career: Variant=p.get("pro_career",{})
+	if pro_career is Dictionary:
+		var contract: Variant=pro_career.get("contract",{})
+		if contract is Dictionary and not str(contract.get("tag","")).is_empty():
+			var contract_tier := str(contract.get("tier","T3"))
+			return contract_tier if contract_tier in ["T1","T2","T3"] else "T3"
+		var amateur: Variant=pro_career.get("amateur",{})
+		if amateur is Dictionary and not amateur.is_empty(): return "SEMI_PRO"
+		var amateur_circuit: Variant=pro_career.get("amateur_circuit",{})
+		if amateur_circuit is Dictionary and not amateur_circuit.is_empty(): return "SEMI_PRO"
+
+	var category := Activity.category(p)
+	if category == "SEMI_PRO": return "SEMI_PRO"
+	if category in ["T1","T2","T3"]: return category
 	if int(p.get("elo",650))>=1800 or int(p.get("matches",0))>=650 or bool(p.get("streamer_pack",false)):
 		return "GRINDER"
 	return "FREE"
 
-# The $10-entry newcomer event is an actual beginner division, not a low-prize
-# open cup. Established grinders and contracted club players enter from cup 2.
+# The first evening cup has a $10 prize pool and is reserved for beginners.
+# Semi-pro mixes, contracted pros and established grinders enter from cup 2.
 static func novice_cup_eligible(c: Dictionary,p: Dictionary) -> bool:
-	var pro_career: Variant=p.get("pro_career",{})
-	if pro_career is Dictionary:
-		var contract: Variant=pro_career.get("contract",{})
-		if contract is Dictionary and not str(contract.get("tag","")).is_empty(): return false
 	return activity_group(c,p)=="FREE"
 
 static func _club_played_today(c: Dictionary, p: Dictionary, day: int) -> bool:
@@ -304,7 +325,7 @@ static func activity_weight(c: Dictionary, p: Dictionary, cup: bool = false, day
 	if p.has("retired_day") or Injuries.blocked(p,activity_day):
 		return 0.0
 	var group := activity_group(c,p)
-	var weights := {"GRINDER":1.0,"FREE":0.30,"T3":0.265,"T2":0.125,"T1":0.060} if not cup else {"GRINDER":1.0,"FREE":0.22,"T3":0.095,"T2":0.040,"T1":0.022}
+	var weights := {"GRINDER":1.0,"FREE":0.30,"SEMI_PRO":0.28,"T3":0.265,"T2":0.125,"T1":0.060} if not cup else {"GRINDER":1.0,"FREE":0.22,"SEMI_PRO":0.15,"T3":0.095,"T2":0.040,"T1":0.022}
 	var weight := float(weights[group])
 	# Stable individual interests, so not every free agent is an AIM grinder.
 	weight *= 0.75+float(posmod(str(p.get("id","")).hash(),51))/100.0
@@ -516,7 +537,7 @@ static func cup_willingness(c: Dictionary,p: Dictionary,reg: Dictionary,day: int
 	var risk := _cup_trait(p,"risk")
 	var income := _cup_daily_income(c,p,wallet)
 	var professional := group in ["T1","T2","T3"]
-	var minimum := float({"FREE":12.0,"GRINDER":15.0,"T3":42.0,"T2":85.0,"T1":145.0}[group])
+	var minimum := float({"FREE":12.0,"GRINDER":15.0,"SEMI_PRO":35.0,"T3":42.0,"T2":85.0,"T1":145.0}[group])
 	# The same player can become more selective after earning a contract.
 	minimum *= lerpf(0.55,1.65,_cup_trait(p,"reservation-price"))
 	minimum += income*(0.75 if professional else 0.35)
@@ -554,7 +575,7 @@ static func cup_willingness(c: Dictionary,p: Dictionary,reg: Dictionary,day: int
 		urgency=clampf(float(goal_cost-cash)/maxf(1.0,float(goal_cost)),0.0,1.0)*0.20
 	var financial := (0.65+0.70*money_drive+urgency)*attraction
 	var sport := (0.012+0.075*affinity*affinity) if professional else (0.055+0.23*affinity)
-	var base := float({"FREE":0.48,"GRINDER":0.94,"T3":0.60,"T2":0.53,"T1":0.46}[group])
+	var base := float({"FREE":0.48,"GRINDER":0.94,"SEMI_PRO":0.62,"T3":0.60,"T2":0.53,"T1":0.46}[group])
 	var willingness := base*(sport+financial)
 	if fee>0:
 		var share := float(fee)/maxf(1.0,float(cash))
@@ -1095,7 +1116,7 @@ static func _new_registration(_c: Dictionary, day: int, index: int) -> Dictionar
 	rng.seed = day*7919+3659+index*1723
 	var first: int = [8,40,160][index]
 	var at := (day-1)*1440+int(EVENING_STARTS[index])
-	return {"id":"%d-evening-%d"%[day,index],"format_version":EVENING_VERSION,"eligibility_band":"ROOKIE" if index==0 else "OPEN","day":day,"week":floori(float(day-1)/7.0),"capacity":int(EVENING_CAPACITIES[index]),"entry_fee":[0,2,5][index],"max_elo":0,"first_prize":int(first),"second_prize":int(EVENING_FUNDS[index])-int(first),"open":at-120,"close":at,"deadline_stamp":at+120,"seed":rng.randi(),"mode":MODES[(day+index-1)%MODES.size()],"status":"PENDING","roster":[],"queue":[],"slots":[],"queue_ready":false,"bracket":{}}
+	return {"id":"%d-evening-%d"%[day,index],"format_version":EVENING_VERSION,"eligibility_band":"ROOKIE" if index==0 else "OPEN","rookie_filter_version":ROOKIE_FILTER_VERSION,"day":day,"week":floori(float(day-1)/7.0),"capacity":int(EVENING_CAPACITIES[index]),"entry_fee":[0,2,5][index],"max_elo":0,"first_prize":int(first),"second_prize":int(EVENING_FUNDS[index])-int(first),"open":at-120,"close":at,"deadline_stamp":at+120,"seed":rng.randi(),"mode":MODES[(day+index-1)%MODES.size()],"status":"PENDING","roster":[],"queue":[],"slots":[],"queue_ready":false,"bracket":{}}
 
 static func _recruit_evening(c: Dictionary,reg: Dictionary) -> void:
 	if int(reg.get("format_version",0))!=EVENING_VERSION or bool(reg.get("queue_ready",false)): return
@@ -1277,10 +1298,11 @@ static func _start_registered_cup(c: Dictionary, reg: Dictionary) -> void:
 
 static func _migrate_rookie_registration(c: Dictionary,reg: Dictionary) -> void:
 	if not str(reg.get("id","")).ends_with("-evening-0"): return
-	if str(reg.get("eligibility_band",""))=="ROOKIE": return
 	reg["eligibility_band"]="ROOKIE"
-	# Do not rewrite an already-started bracket. Pending/open legacy cups are
-	# rebalanced in place so saved careers cannot keep pro entrants in cup 1.
+	if int(reg.get("rookie_filter_version",0))>=ROOKIE_FILTER_VERSION: return
+	reg["rookie_filter_version"]=ROOKIE_FILTER_VERSION
+	# Never rewrite a started or finished bracket. Recheck pending/open cups
+	# once so older saves cannot retain semi-pro or professional entrants.
 	if str(reg.get("status","")) not in ["PENDING","OPEN"]: return
 	var kept: Array=[]
 	for raw in reg.get("roster",[]):

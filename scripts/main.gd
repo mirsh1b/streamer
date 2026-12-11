@@ -562,7 +562,7 @@ func _build_shell() -> void:
 	(footer_card.get_parent().get_parent() as Control).hide()
 	career_status_label = _label(InterfaceUI.career_status(ContractData.status(career),ui_language), 13, ACCENT, true)
 	footer_card.add_child(career_status_label)
-	var menu_button := _button("MAIN MENU", Callable(self, "_return_to_menu"), false)
+	var menu_button := _button("В ГЛАВНОЕ МЕНЮ", Callable(self, "_return_to_menu"), false)
 	menu_button.name = "CareerMainMenu"
 	menu_button.custom_minimum_size.y = 29
 	side_column.add_child(menu_button)
@@ -601,6 +601,14 @@ func _build_shell() -> void:
 	top_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	top_row.add_theme_constant_override("separation", 8)
 	top_margin.add_child(top_row)
+
+	var top_menu_button := _button("В МЕНЮ", Callable(self, "_return_to_menu"), false)
+	top_menu_button.name = "CareerTopMenuButton"
+	top_menu_button.custom_minimum_size = Vector2(92, 26)
+	top_menu_button.add_theme_font_size_override("font_size", 11)
+	top_menu_button.tooltip_text = "Сохранить карьеру и вернуться в главное меню"
+	top_menu_button.disabled = match_busy or activity_busy or planner_running
+	top_row.add_child(top_menu_button)
 
 	top_title = _label("CAREER HUB", 17, TEXT, true)
 	top_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1194,14 +1202,21 @@ func _refresh_topbar() -> void:
 
 
 func _return_to_menu() -> void:
-	if activity_busy:
-		_show_page("CALENDAR")
+	if activity_busy or planner_running:
+		var notice := AcceptDialog.new()
+		notice.ok_button_text = "Закрыть"
+		notice.title = "АКТИВНОСТЬ НЕ ЗАВЕРШЕНА"
+		notice.dialog_text = "Сначала заверши текущую активность, затем возвращайся в главное меню."
+		notice.confirmed.connect(notice.queue_free)
+		notice.canceled.connect(notice.queue_free)
+		add_child(notice)
+		notice.popup_centered()
 		return
 	if match_busy:
 		var notice := AcceptDialog.new()
 		notice.ok_button_text = "Закрыть"
-		notice.title = _t("MATCH IN PROGRESS")
-		notice.dialog_text = _t("Finish or decline the match before returning to the main menu.")
+		notice.title = "МАТЧ ЕЩЁ ИДЁТ"
+		notice.dialog_text = "Сначала заверши матч или отклони найденную игру."
 		notice.confirmed.connect(notice.queue_free)
 		notice.canceled.connect(notice.queue_free)
 		add_child(notice)
@@ -1210,8 +1225,8 @@ func _return_to_menu() -> void:
 	if not SaveManager.save_career(career):
 		var notice := AcceptDialog.new()
 		notice.ok_button_text = "Закрыть"
-		notice.title = _t("SAVE FAILED")
-		notice.dialog_text = _t("Career could not be saved. Stay here and retry.")
+		notice.title = "ОШИБКА СОХРАНЕНИЯ"
+		notice.dialog_text = "Не удалось сохранить карьеру. Оставайся в игре и попробуй ещё раз."
 		notice.confirmed.connect(notice.queue_free)
 		notice.canceled.connect(notice.queue_free)
 		add_child(notice)
@@ -2758,7 +2773,7 @@ func _build_live_board(parent: Control) -> void:
 		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		heading.add_child(name)
-		heading.add_child(_label("YOUR TEAM" if side == 0 else "OPPONENT", 10, Broadcast.team_tint(side), true))
+		heading.add_child(_label("ВАША КОМАНДА" if side == 0 else "СОПЕРНИКИ", 10, Broadcast.team_tint(side), true))
 		if not match_busy:
 			var own_score:=int(room_result.get("our_score",-1))
 			var enemy_score:=int(room_result.get("enemy_score",-1))
@@ -3470,7 +3485,7 @@ func _build_match_room() -> void:
 		room_open = false
 		_build_faceit()
 		return
-	var top := Matchroom.header(self,fixed_page_bar,[lobby.get("ours",[]),lobby.get("theirs",[])],0,0,"MATCH FOUND")
+	var top := Matchroom.header(self,fixed_page_bar,[lobby.get("ours",[]),lobby.get("theirs",[])],0,0,"МАТЧ НАЙДЕН")
 	room_score_label=top["score"]
 	room_phase_label=top["phase"]
 	var options := [["OVERVIEW","Матч","Match room"],["BOARD","Счёт","Scoreboard"],["EVENTS","Раунды","Rounds"],["CHAT","Чат","Chat"]]
@@ -4385,7 +4400,7 @@ func _build_menu() -> void:
 	var music_ui := MusicUI.new()
 	music_ui.language = ui_language
 	music_panel.add_child(music_ui)
-	var return_button := _button("MAIN MENU", Callable(self, "_return_to_menu"), false)
+	var return_button := _button("В ГЛАВНОЕ МЕНЮ", Callable(self, "_return_to_menu"), false)
 	return_button.disabled = match_busy or activity_busy
 	menu.add_child(return_button)
 
@@ -4487,6 +4502,14 @@ func _refresh_clock() -> void:
 		var main_menu := career_sidebar.find_child("CareerMainMenu",true,false) as Button
 		if is_instance_valid(main_menu) and main_menu.disabled!=navigation_locked:
 			main_menu.disabled = navigation_locked
+	if is_instance_valid(career_top):
+		var top_menu := career_top.find_child("CareerTopMenuButton",true,false) as Button
+		if is_instance_valid(top_menu) and top_menu.disabled!=navigation_locked:
+			top_menu.disabled = navigation_locked
+	if is_instance_valid(faceit_top):
+		var faceit_menu := faceit_top.find_child("FaceitMainMenu",true,false) as Button
+		if is_instance_valid(faceit_menu) and faceit_menu.disabled!=navigation_locked:
+			faceit_menu.disabled = navigation_locked
 	if is_instance_valid(calendar_status_label):
 		var calendar_status_label_caption: String = Calendar.display_stamp(career,ui_language) + "  ·  " + _t("ENERGY") + " %d / 100" % int(s["energy"])
 		if calendar_status_label.text!=calendar_status_label_caption: calendar_status_label.text=calendar_status_label_caption
@@ -4964,8 +4987,8 @@ func prepare_close() -> bool:
 		var notice := AcceptDialog.new()
 		notice.ok_button_text = "Закрыть"
 		notice.name = "CareerCloseNotice"
-		notice.title = _t("SAVE FAILED")
-		notice.dialog_text = _t("Career could not be saved. Stay here and retry.")
+		notice.title = "ОШИБКА СОХРАНЕНИЯ"
+		notice.dialog_text = "Не удалось сохранить карьеру. Оставайся в игре и попробуй ещё раз."
 		notice.confirmed.connect(notice.queue_free)
 		notice.canceled.connect(notice.queue_free)
 		add_child(notice)

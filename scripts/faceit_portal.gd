@@ -115,7 +115,7 @@ static func header(ui) -> void:
 	exit_button.custom_minimum_size=Vector2(104,42)
 	exit_button.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	exit_button.disabled=ui.match_busy or ui.activity_busy
-	exit_button.tooltip_text="Вернуться в главное меню карьеры"
+	exit_button.tooltip_text="Вернуться в карьеру"
 	row.add_child(exit_button)
 	var nav := HFlowContainer.new()
 	banner.add_child(nav)
@@ -496,10 +496,13 @@ static func room_overview(ui, lobby: Dictionary, live: bool, parent: Control = n
 			team_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			Matchroom.ResultBadge.make(result_row,a if side==0 else b,b if side==0 else a,ui.ui_language=="ru")
 		var roster: Array=lobby.get("ours" if side==0 else "theirs",[])
+		var captain: Dictionary=Matchroom.highest_elo_player(roster)
+		var captain_key := str(captain.get("id",captain.get("name","")))
 		for p in roster:
 			if not p is Dictionary: continue
 			var player: Dictionary=p.duplicate(false)
-			player["captain"]=p==roster[0]
+			var player_key := str(p.get("id",p.get("name","")))
+			player["captain"]=not captain_key.is_empty() and player_key==captain_key
 			player["name_tint"]=NPCParties.tint(lobby,str(p["id"]),WHITE)
 			player["name"]=NPCParties.label(lobby,str(p["id"]))+str(p["name"])
 			Matchroom.compact_player(ui,cols[side*2],player,p.get("stats",{}),Callable(ui,"_open_profile").bind(str(p["id"])),func(box,payload): _room_extras(ui,box,payload),side)
@@ -541,14 +544,14 @@ static func _clear(parent: Control) -> void:
 
 static func chrome(ui, sidebar: ScrollContainer, top: HBoxContainer) -> void:
 	var c: Dictionary = ui.career
-	var busy: bool = ui.match_busy or ui.activity_busy
+	var busy: bool = ui.match_busy or ui.activity_busy or ui.planner_running
 	var logged_in: bool = Accounts.signed_in(c) and not ui.faceit_login_required
 	var account_text := Accounts.nickname(c) if logged_in else "ВОЙТИ"
 	var account_icon := Art.account_avatar(c,"you")
 	# Preserve existing controls, focus and search input when a data refresh
 	# leaves the surrounding FACEIT navigation unchanged.
 	var signature: Array = [ui.active_page,ui.faceit_tab,ui.ui_language,busy,logged_in,ui.room_open,ui.ladder_search if ui.active_page=="LADDER" else "",account_text,account_icon,int(c.get("elo",650)) if logged_in else 0,sidebar.get_instance_id()]
-	if top.get_meta("nr_chrome_signature",[])==signature and sidebar.get_child_count()==(1 if logged_in else 0) and top.get_child_count()==(3 if logged_in else 2):
+	if top.get_meta("nr_chrome_signature",[])==signature and sidebar.get_child_count()==(1 if logged_in else 0) and top.get_child_count()==(4 if logged_in else 3):
 		return
 	_clear(sidebar)
 	_clear(top)
@@ -568,6 +571,14 @@ static func chrome(ui, sidebar: ScrollContainer, top: HBoxContainer) -> void:
 		back.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
 		back.clip_text=false
 		top.add_child(back)
+		var menu_button := orange_button(ui,"← В МЕНЮ",Callable(ui,"_return_to_menu"),false)
+		menu_button.name="FaceitMainMenu"
+		menu_button.custom_minimum_size.x=112
+		menu_button.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+		menu_button.disabled=busy
+		menu_button.tooltip_text="Сохранить карьеру и вернуться в главное меню"
+		SharedSkin.set_button_hint(menu_button,"Сначала заверши текущую активность." if busy else menu_button.tooltip_text)
+		top.add_child(menu_button)
 		return
 	var margin := MarginContainer.new()
 	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -650,6 +661,14 @@ static func chrome(ui, sidebar: ScrollContainer, top: HBoxContainer) -> void:
 		elo_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 		elo_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		elo_label.custom_minimum_size.x = 76
+	var menu_button := orange_button(ui,"В МЕНЮ",Callable(ui,"_return_to_menu"),false)
+	menu_button.name="FaceitMainMenu"
+	menu_button.custom_minimum_size.x=96
+	menu_button.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	menu_button.disabled=busy
+	menu_button.tooltip_text="Сохранить карьеру и вернуться в главное меню"
+	SharedSkin.set_button_hint(menu_button,"Сначала заверши текущую активность." if busy else menu_button.tooltip_text)
+	top.add_child(menu_button)
 
 static func _submit_search(_value: String, ui, entry: LineEdit) -> void:
 	ui._faceit_search_player(entry)

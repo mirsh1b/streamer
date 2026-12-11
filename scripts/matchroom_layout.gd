@@ -89,20 +89,31 @@ static func action(parent: Control,caption: String,callback: Callable,primary: b
 	parent.add_child(b)
 	return b
 
+static func highest_elo_player(team: Array) -> Dictionary:
+	var leader: Dictionary={}
+	var leader_rating := -2147483648
+	var leader_key := ""
+	for raw in team:
+		if not raw is Dictionary: continue
+		var member: Dictionary=raw
+		var rating := int(member.get("elo",member.get("elo_before",0)))
+		var key := str(member.get("name",""))+"/"+str(member.get("id",""))
+		if leader.is_empty() or rating>leader_rating or (rating==leader_rating and key<leader_key):
+			leader=member
+			leader_rating=rating
+			leader_key=key
+	return leader
+
 static func header(ui,parent: Control,teams: Array,a: int,b: int,status: String) -> Dictionary:
 	var box := panel(parent)
 	box.name="MatchroomHeader"
 	var frame := box.get_parent() as PanelContainer
 	frame.add_theme_stylebox_override("panel",Broadcast.skin(Color("#18212d"),Broadcast.HOME,6,true))
 	var row := horizontal(box,10)
-	var first: Dictionary=teams[0][0] if not teams[0].is_empty() else {}
-	var second: Dictionary=teams[1][0] if not teams[1].is_empty() else {}
-	var first_leader: Dictionary=first
-	var second_leader: Dictionary=second
-	for member in teams[0]:
-		if int(member.get("elo",member.get("elo_before",0)))>int(first_leader.get("elo",first_leader.get("elo_before",0))): first_leader=member
-	for member in teams[1]:
-		if int(member.get("elo",member.get("elo_before",0)))>int(second_leader.get("elo",second_leader.get("elo_before",0))): second_leader=member
+	var first_team: Array=teams[0] if teams.size()>0 and teams[0] is Array else []
+	var second_team: Array=teams[1] if teams.size()>1 and teams[1] is Array else []
+	var first_leader: Dictionary=highest_elo_player(first_team)
+	var second_leader: Dictionary=highest_elo_player(second_team)
 	var left_stack:=column(row)
 	left_stack.add_theme_constant_override("separation",3)
 	var left := label(left_stack,"team_"+str(first_leader.get("name","A")),16)
@@ -113,7 +124,7 @@ static func header(ui,parent: Control,teams: Array,a: int,b: int,status: String)
 	left.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	left.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	left.add_theme_color_override("font_color",Broadcast.HOME)
-	row.add_child(avatar(ui,first,Vector2(42,42)))
+	row.add_child(avatar(ui,first_leader,Vector2(42,42)))
 	var sa := label(row,str(a),38)
 	sa.custom_minimum_size.x=54
 	sa.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -128,7 +139,7 @@ static func header(ui,parent: Control,teams: Array,a: int,b: int,status: String)
 	sb.custom_minimum_size.x=54
 	sb.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	sb.add_theme_stylebox_override("normal",Broadcast.skin(Color("#223147"),Broadcast.AWAY,1,true))
-	row.add_child(avatar(ui,second,Vector2(42,42)))
+	row.add_child(avatar(ui,second_leader,Vector2(42,42)))
 	var right_stack:=column(row)
 	right_stack.add_theme_constant_override("separation",3)
 	var right := label(right_stack,"team_"+str(second_leader.get("name","B")),16)
