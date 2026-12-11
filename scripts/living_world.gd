@@ -654,7 +654,9 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 		if tree != null and Time.get_ticks_usec()-slice_started >= 8000:
 			await tree.process_frame
 			slice_started = Time.get_ticks_usec()
-		Form.ensure(p)
+		# LifePhase.update (clocked) or npc_sleep (background) initializes
+		# condition before it is consumed below; avoid a redundant full history
+		# validation here. The final Form.ensure still reads the live condition.
 		if clocked:
 			var club:=str(p.get("career_life",{}).get("club",""))
 			var competitive: bool=bool(club_competition.get(club,false)) if not club.is_empty() else Activity.category(p) in ["TALENT","GRINDER","SEMI_PRO"]
@@ -677,8 +679,10 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 		else: Form.npc_sleep(p,day)
 		AdaptiveTraining.daily(p,day)
 		var life: Dictionary = p["career_life"]
-		age(p, day)
-		var development := Attributes.ensure(p)
+		# Age synchronization already normalizes/migrates development and
+		# recalculates skill. Reuse its dictionary instead of repeating that
+		# full pass for every NPC every day.
+		var development: Dictionary = Attributes.sync_age(p,day)
 		life["peak_elo"] = maxi(int(life["peak_elo"]), int(p["elo"]))
 		life["form"] = float(Form.ensure(p)["form"])-55.0
 		life["talent"] = Attributes.talent_rate(development)
@@ -695,7 +699,6 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 		elif Activity.training_today(c,p,day) and float(Form.ensure(p)["fatigue"])<60.0 and not occupied.has(str(p["id"])):
 			_train_person(p,day,rng)
 		Roles.age_roles(p,day)
-		p["skill"] = Attributes.overall(development)
 		if Special.is_identity(str(p["id"])):
 			Special.daily_post(p,day)
 		if day % 28 == 0:
