@@ -10,6 +10,26 @@ func check(ok: bool, label: String) -> void:
 		failures+=1
 		printerr("FAIL: ",label)
 
+# JSON restores integral numbers as floats. Compare the entire saved
+# structure, allowing only exact numeric equivalence across those two
+# types; missing keys, changed voice settings and all other type changes
+# must still fail. The identity stamp itself remains an exact string map.
+func same_saved_value(expected: Variant,actual: Variant) -> bool:
+	if expected is Dictionary:
+		if not actual is Dictionary or expected.size()!=actual.size(): return false
+		for key in expected:
+			if not actual.has(key) or not same_saved_value(expected[key],actual[key]): return false
+		return true
+	if expected is Array:
+		if not actual is Array or expected.size()!=actual.size(): return false
+		for i in range(expected.size()):
+			if not same_saved_value(expected[i],actual[i]): return false
+		return true
+	if typeof(expected)!=typeof(actual):
+		if not ((expected is int and actual is float) or (expected is float and actual is int)): return false
+		return is_finite(float(expected)) and is_finite(float(actual)) and absf(float(expected))<=9007199254740991.0 and float(expected)==float(actual)
+	return expected==actual
+
 func fixture() -> Dictionary:
 	return {"faceit_accounts":{"active":"main","own":{"main":{"account_uid":"bought_human"},"alt_1":{"account_uid":"other"}},"npc":{"npc_alt_0001_1":{"owner":"npc_0001","account_uid":"bought_npc"},"npc_alt_0002_1":{"owner":"npc_0002","darknet_contract":true,"locked":true,"account_uid":"borrowed_npc"}}},"darknet_service":{"npc_active":{"npc_0002":{"uid":"borrowed_npc","slot":"npc_alt_0002_1","client":"npc_0003","kind":"BOOST"}}}}
 
@@ -62,7 +82,7 @@ func _initialize() -> void:
 	you["name"]="NewNick"
 	check(lobby[Session.KEY]["you"]["nick"]=="HumanNick" and Session.matches_human(c,lobby),"rename does not rewrite old nick")
 	var restored: Dictionary=JSON.parse_string(JSON.stringify(lobby))
-	check(Session.matches_human(c,restored) and restored==lobby,"save roundtrip")
+	check(Session.matches_human(c,restored) and restored[Session.KEY]==lobby[Session.KEY] and same_saved_value(lobby,restored),"save roundtrip")
 	var archive := Session.for_archive({"lobby":lobby},[{"id":"you"},{"id":"npc_alt_0002_1"},{"id":"unknown"}])
 	check(archive.size()==2 and archive["npc_alt_0002_1"]["owner_id"]=="npc_0003","archive includes only actual board rows")
 	lobby[Session.KEY]["you"]["nick"]="tampered"
