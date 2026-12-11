@@ -1044,29 +1044,111 @@ static func npc_party(career: Dictionary, id: String) -> Array:
 			return members
 	return []
 
+# A professional roster is an immediate, reciprocal FACEIT friend group in
+# this simulation. Use the actual career-life club tag, never nickname matching.
+# Alternate accounts stay account-scoped and do not inherit their owner's team.
+static func current_team_friend_ids(c: Dictionary, id: String) -> Array:
+	if id.begins_with("npc_alt_"):
+		return []
+	var tag := ""
+	var blocked: Array = []
+	if id == "you":
+		tag = str(c.get("pro_career",{}).get("contract",{}).get("tag",""))
+		if tag.is_empty():
+			return []
+		blocked = Rules.social(c).get("blocked",[])
+	else:
+		var person := RosterLookup.active(c.get("faceit_players",[]),id)
+		if person.is_empty() or bool(person.get("faceit_no_account",false)) or person.has("retired_day"):
+			return []
+		tag = str(person.get("career_life",{}).get("club",""))
+		var payload: Variant = person.get("faceit_account_payload",{})
+		var social: Variant = payload.get("faceit_social",person.get("faceit_social",{})) if payload is Dictionary else person.get("faceit_social",{})
+		if social is Dictionary and social.get("blocked",[]) is Array:
+			blocked = social.get("blocked",[])
+	if tag.is_empty():
+		return []
+	var out: Array = []
+	for candidate in c.get("faceit_players",[]):
+		if not candidate is Dictionary:
+			continue
+		var other_id := str(candidate.get("id",""))
+		if other_id.is_empty() or other_id == id or candidate.has("retired_day") or bool(candidate.get("faceit_no_account",false)):
+			continue
+		if str(candidate.get("career_life",{}).get("club","")) != tag:
+			continue
+		if other_id in blocked or Accounts.owner_id(other_id) in blocked:
+			continue
+		out.append(other_id)
+	if id != "you" and str(c.get("pro_career",{}).get("contract",{}).get("tag","")) == tag and not Rules.is_blocked(c,id):
+		out.append("you")
+	out.sort()
+	return out
+
+# Persisted team links survive transfers; current teammates are included even
+# before the next career-save/market synchronization.
+static func team_friend_ids(c: Dictionary, id: String) -> Array:
+	var out: Array = current_team_friend_ids(c,id)
+	var account: Dictionary = {}
+	if id == "you":
+		var own_social := Rules.social(c)
+		var saved: Variant = own_social.get("team_friends",[])
+		if saved is Array:
+			out.append_array(saved)
+	elif id.begins_with("npc_alt_"):
+		var record := Accounts.alias_record(c,id)
+		var payload: Variant = record.get("faceit_account_payload",{})
+		var social: Variant = payload.get("faceit_social",{}) if payload is Dictionary else {}
+		if social is Dictionary and social.get("team_friends",[]) is Array:
+			out.append_array(social.get("team_friends",[]))
+	else:
+		account = RosterLookup.active(c.get("faceit_players",[]),id)
+		var payload: Variant = account.get("faceit_account_payload",{}) if not account.is_empty() else {}
+		var social: Variant = payload.get("faceit_social",account.get("faceit_social",{})) if payload is Dictionary else {}
+		if social is Dictionary and social.get("team_friends",[]) is Array:
+			out.append_array(social.get("team_friends",[]))
+	var unique: Dictionary = {}
+	for raw in out:
+		var friend_id := str(raw)
+		if not friend_id.is_empty() and friend_id != id:
+			unique[friend_id] = true
+	var result: Array = unique.keys()
+	result.sort()
+	return result
+
 static func npc_friends(career: Dictionary, id: String) -> Array:
 	var by_id := Life.index(career)
 	if id.begins_with("npc_alt_"):
 		var account:=Accounts.alias_record(career,id)
-		return account.get("faceit_account_payload",{}).get("faceit_social",{}).get("friends",[]).duplicate()
+		var payload: Variant=account.get("faceit_account_payload",{})
+		var social: Variant=payload.get("faceit_social",{}) if payload is Dictionary else {}
+		var alias_friends: Array=social.get("friends",[]).duplicate() if social is Dictionary and social.get("friends",[]) is Array else []
+		return alias_friends
 	if not by_id.has(id):
 		return []
 	var p: Dictionary = by_id[id]
 	if bool(p.get("faceit_no_account",false)): return []
 	var social: Dictionary=p.get("faceit_account_payload",{}).get("faceit_social",p.get("faceit_social",{}))
-	if bool(social.get("friendship_v2",false)): return social.get("friends",[]).duplicate()
 	var out: Array = []
-	for other in by_id.values():
-		if NPCParties.friends(p,other):
-			out.append(str(other["id"]))
-	out.sort()
-	return out
+	if bool(social.get("friendship_v2",false)) and social.get("friends",[]) is Array:
+		out.append_array(social.get("friends",[]))
+	else:
+		for other in by_id.values():
+			if NPCParties.friends(p,other):
+				out.append(str(other["id"]))
+	out.append_array(team_friend_ids(career,id))
+	var unique: Dictionary = {}
+	for raw in out:
+		var friend_id := str(raw)
+		if not friend_id.is_empty() and friend_id != id:
+			unique[friend_id] = true
+	var result: Array = unique.keys()
+	result.sort()
+	return result
 
-# Public FACEIT friends only. Older person-level relationship ledgers
-# cannot be converted into a public list of account friendships.
+# Public FACEIT friends are account-scoped, plus explicit professional-team links.
+# Legacy person-level relationship ledgers are not exposed as account friends.
 static func public_npc_friends(c: Dictionary,id: String) -> Array:
-	# Read the exact inventory row; alias profile projections contain some
-	# person fields for simulation and must not supply a fallback ledger.
 	var account: Dictionary={}
 	if id.begins_with("npc_alt_"):
 		var inventory: Variant=c.get("faceit_accounts")
@@ -1080,8 +1162,21 @@ static func public_npc_friends(c: Dictionary,id: String) -> Array:
 	var payload: Variant=account.get("faceit_account_payload",{})
 	if not payload is Dictionary: return []
 	var social: Variant=payload.get("faceit_social",account.get("faceit_social",{}))
-	if not social is Dictionary or not bool(social.get("friendship_v2",false)) or not social.get("friends") is Array: return []
-	return social["friends"].duplicate()
+	var out: Array = []
+	if social is Dictionary:
+		if bool(social.get("friendship_v2",false)) and social.get("friends",[]) is Array:
+			out.append_array(social.get("friends",[]))
+		if social.get("team_friends",[]) is Array:
+			out.append_array(social.get("team_friends",[]))
+	out.append_array(team_friend_ids(c,id))
+	var unique: Dictionary = {}
+	for raw in out:
+		var friend_id := str(raw)
+		if not friend_id.is_empty() and friend_id != id:
+			unique[friend_id] = true
+	var result: Array = unique.keys()
+	result.sort()
+	return result
 
 static func recent_loss_streak(p: Dictionary) -> int:
 	var history: Variant=p.get("history",[])
