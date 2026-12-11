@@ -1883,6 +1883,7 @@ static func _activity_calendar(ui,parent: Control,id: String,p: Dictionary) -> v
 	match_heading.name="LinkActivityCalendarMatchHeading"
 	var match_list:=VBoxContainer.new()
 	match_list.name="LinkActivityCalendarMatchList"
+	match_list.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	match_list.add_theme_constant_override("separation",6)
 	card.add_child(match_list)
 	var faceit_counts: Dictionary={}
@@ -1923,8 +1924,10 @@ static func _activity_calendar(ui,parent: Control,id: String,p: Dictionary) -> v
 			if score.is_empty(): score="— : —"
 			var match_button:=button(ui,match_list,"",open_match.bind(entry.duplicate(true)),tint)
 			match_button.name="LinkActivityCalendarMatch_%d"%index
-			match_button.custom_minimum_size.y=62
+			match_button.custom_minimum_size=Vector2(0,72)
 			match_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			match_button.size_flags_vertical=Control.SIZE_SHRINK_BEGIN
+			match_button.clip_contents=true
 			match_button.tooltip_text="Открыть сохранённую статистику матча"
 			var inset:=MarginContainer.new()
 			inset.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -1934,11 +1937,13 @@ static func _activity_calendar(ui,parent: Control,id: String,p: Dictionary) -> v
 			for edge in ["top","bottom"]: inset.add_theme_constant_override("margin_"+edge,5)
 			var line:=HBoxContainer.new()
 			line.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			line.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			line.add_theme_constant_override("separation",9)
 			inset.add_child(line)
 			var picture:=Art.view(Art.map_art(map_name),Vector2(62,42))
 			picture.mouse_filter=Control.MOUSE_FILTER_IGNORE
 			picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			picture.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 			line.add_child(picture)
 			var info:=VBoxContainer.new()
 			info.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -1948,13 +1953,17 @@ static func _activity_calendar(ui,parent: Control,id: String,p: Dictionary) -> v
 			line.add_child(info)
 			var title_row:=HBoxContainer.new()
 			title_row.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			title_row.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			title_row.add_theme_constant_override("separation",6)
 			info.add_child(title_row)
-			label(title_row,outcome,11,tint,true)
+			var outcome_label:=label(title_row,outcome,11,tint,true)
+			outcome_label.autowrap_mode=TextServer.AUTOWRAP_OFF
+			outcome_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 			var map_label:=label(title_row,map_name,13,INK,true)
 			map_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			map_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 			var score_label:=label(title_row,score,16,INK,true)
+			score_label.autowrap_mode=TextServer.AUTOWRAP_OFF
 			score_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 			var stats:=PackedStringArray()
 			if entry.has("kills") and entry.has("deaths"):
@@ -1968,7 +1977,10 @@ static func _activity_calendar(ui,parent: Control,id: String,p: Dictionary) -> v
 			if delta is int or delta is float:
 				stats.append("ELO %+d"%int(delta))
 			if stats.is_empty(): stats.append("Открыть сохранённую статистику ›")
-			label(info," · ".join(stats),11,MUTED)
+			var stats_label:=label(info," · ".join(stats),11,MUTED)
+			stats_label.autowrap_mode=TextServer.AUTOWRAP_OFF
+			stats_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+			stats_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var legend := label(card,"",12,MUTED)
 	legend.name="LinkActivityCalendarLegend"
 	var refresh := func(mode: int):
