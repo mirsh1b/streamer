@@ -936,7 +936,17 @@ func _finish_enter_game() -> void:
 	candidate.hide()
 	candidate.set("preferences_path", preferences_path)
 	tree.root.add_child(candidate)
-	await tree.process_frame
+	# _ready now yields during the staged career initialization. A single
+	# process frame is not a completion signal; keep the menu until ready.
+	var deadline := Time.get_ticks_msec()+120000
+	while is_instance_valid(candidate) and not bool(candidate.get("startup_complete")):
+		if bool(candidate.get("startup_finished")) or Time.get_ticks_msec()>=deadline:
+			break
+		await tree.process_frame
+	if not is_instance_valid(candidate):
+		get_window().content_scale_factor = previous_scale
+		_load_failed("Career scene disappeared during initialization." + _recent_script_error())
+		return
 	if not bool(candidate.get("startup_complete")):
 		var stage := str(candidate.get("startup_stage"))
 		candidate.queue_free()
