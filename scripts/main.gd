@@ -1831,6 +1831,11 @@ func _run_match() -> void:
 	queue_search_info.clear()
 	clock_accumulator=0.0
 	var ranges := FaceitRules.search_ranges(career,queued_party)
+	if ranges.is_empty():
+		_cancel_search(false)
+		match_status = "Поиск недоступен. Попробуй позже." if ui_language=="ru" else "Search unavailable. Try again later."
+		_show_page("FACEIT")
+		return
 	var stage := 0
 	var waited_minutes := 0
 	var failure_reason := ""
@@ -2044,8 +2049,10 @@ func _offer_match(token: int) -> void:
 		vote_cards.append(vote_card)
 	choose.call(vote_map.selected)
 	accept_dialog.add_child(frame)
-	accept_dialog.confirmed.connect(_accept_match)
-	accept_dialog.canceled.connect(_decline_match)
+	accept_dialog.confirmed.connect(func():
+		if token==queue_generation: _accept_match())
+	accept_dialog.canceled.connect(func():
+		if token==queue_generation: _decline_match())
 	add_child(accept_dialog)
 	var yes:=accept_dialog.get_ok_button()
 	var no:=accept_dialog.get_cancel_button()
@@ -2120,8 +2127,8 @@ func _accept_match() -> void:
 		map_choice = vote_map.get_item_text(vote_map.selected)
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
-	FaceitWorld.claim_shared(career,pending_lobby)
-	SharedQueue.reserve_human(career,pending_lobby,true)
+	# Role selection reserves the offer; only actual start consumes the queue.
+	SharedQueue.reserve_human(career,pending_lobby,false)
 	FaceitRules.vote(pending_lobby, map_choice, "EU CENTRAL", rng)
 	queue_generation += 1
 	_close_accept_dialog()
@@ -2329,8 +2336,16 @@ func _confirm_roles() -> void:
 		match_status = _t(party_error)
 		_show_page("FACEIT")
 		return
+	if not FaceitAccounts.matches_session(career,pending_lobby) or not FaceitWorld.matches_npc_sessions(career,pending_lobby):
+		_cancel_search(false)
+		match_status = "Состав изменился. Начни новый поиск." if ui_language=="ru" else "Roster changed. Start a new search."
+		_show_page("FACEIT")
+		return
 	if not Calendar.begin(career, "FACEIT"):
 		return
+	role_selecting = false
+	FaceitWorld.claim_shared(career,pending_lobby)
+	SharedQueue.reserve_human(career,pending_lobby,true)
 	calendar_start_stamp = Calendar.stamp(career)
 	room_quick_sim = false
 	incident_waiting = false
@@ -2338,7 +2353,6 @@ func _confirm_roles() -> void:
 	incident_answer = ""
 	match_friend_notice = ""
 	_advance_clock(10, true)
-	role_selecting = false
 	Roles.prepare(pending_lobby,requested_role,insist_role,requested_ct,str(pending_lobby["map"]),negotiation_context)
 	room_stage = "WARMUP"
 	room_paused = false
@@ -3330,6 +3344,7 @@ func _finish_match(result: Dictionary) -> void:
 	pending_lobby = {}
 	room_round = result["rounds"].size()
 	var saved: bool = SaveManager.stage_career(career)
+	if saved: _request_chat_read_save()
 	match_status = "Match complete: %d - %d  |  %s ELO" % [int(result["our_score"]), int(result["enemy_score"]), _signed(int(result["elo_delta"]))]
 	if not saved:
 		match_status += "  |  Save failed. Progress is only in memory."

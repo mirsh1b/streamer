@@ -12,3 +12,11 @@ Scope: static review of current main, SaveManager disk/recovery path, browser ro
 ## Not verified
 
 Actual build/compilation, disk interruption/recovery on Windows, historical player saves, planner cancellation/queue lifecycle, and browser scroll behavior require runtime validation. Existing game-design limits and match/economy rules are unchanged. This is a focused broadening of the audit, not a claim that every script or bug in the project has been examined. No new tests or simulations run.
+
+
+## Matchmaking and market follow-up
+
+- Manual search handles empty rating ranges; acceptance callbacks scoped to their generation. Role selection reserves rather than consumes NPC entries; match start revalidates account/roster before energy and queue claim. Planner checks the same identity.
+- Refuse already archived result objects and missing essential scoreboard/round/score data before settlement. This is not a persistent exactly-once ledger. Manual settlement requests the existing near-term autosave.
+- Skin listing validates current owner; swap rechecks quote after normalization before moving cash/items.
+- Static review only; runtime, save, balance regression and compilation remain open. No tests, simulation, export or CI.

@@ -22,6 +22,18 @@ const RankedPsychology = preload("res://scripts/npc_parties.gd")
 
 # Called only by the match room after claiming the completion.
 static func apply_faceit_result(career: Dictionary, pending_lobby: Dictionary, result: Dictionary) -> bool:
+	# A fresh simulator result has no archive identity; a reused settled
+	# result must not award ELO and career counters twice.
+	if not str(result.get("profile_match_id","")).is_empty():
+		push_warning("FACEIT result already archived; refusing repeat settlement.")
+		return false
+	var board: Variant=result.get("scoreboard")
+	var rounds: Variant=result.get("rounds")
+	if not board is Array or board.is_empty() or not board[0] is Dictionary or board[0].get("id")!="you" or not board[0].get("role") is String or not rounds is Array or rounds.is_empty(): return false
+	for field in ["our_score","enemy_score","elo_delta","player_rating"]:
+		var value: Variant=result.get(field)
+		if not (value is int or value is float) or not is_finite(float(value)): return false
+	if not result.get("won") is bool or not result.get("map") is String or not result.get("opponent") is String: return false
 	if not MuseumAccounts.matches_session(career, pending_lobby) or not FaceitWorld.matches_npc_sessions(career,pending_lobby):
 		push_warning("Ignoring FACEIT result for a different or missing account.")
 		# Preserve rejected results for diagnosis, never in the played-match history.

@@ -183,7 +183,7 @@ static func _floor(s: Dictionary,l: Dictionary,is_friend: bool) -> int:
 	return mini(_ask(s,l),maxi(1,ceili(float(quote(s,str(l.get("id",""))))*float(pct)/100.0)))
 
 static func listing(c: Dictionary,owner: String) -> Dictionary:
-	if _blocked(c,owner) or c.get("npc_generations",{}).get("retired",{}).has(owner): return {}
+	if not _active(c,owner) or _blocked(c,owner) or c.get("npc_generations",{}).get("retired",{}).has(owner): return {}
 	var s: Dictionary = c.get("skin_market",{})
 	var l: Dictionary = s.get("listings",{}).get(owner,{})
 	if not listing_valid(s,owner,l,int(c.get("day",1))): return {}
@@ -321,6 +321,8 @@ static func accept_swap(c: Dictionary,owner: String,id: String,want: String,expe
 	var q := swap_quote(c,owner,id)
 	if q.is_empty() or str(q["want"])!=want or int(q["net"])!=expected_net: return false
 	var s: Dictionary = _market().state(c)
+	var fresh:=swap_quote(c,owner,id)
+	if fresh.is_empty() or str(fresh["want"])!=want or int(fresh["net"])!=expected_net: return false
 	var a := quote(s,id)
 	var b := quote(s,want)
 	_credit(c,s,"you",-expected_net)

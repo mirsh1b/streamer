@@ -310,7 +310,7 @@ static func step(c: Dictionary, advance: Callable, stop_requested: Callable=Call
 					waited=elapsed
 				SharedQueue.release_human(c)
 				if _stopping(stop_requested): return "STOPPED"
-				if lobby.get("ours",[]).size()==5 and lobby.get("theirs",[]).size()==5 and Calendar.begin(c,kind):
+				if lobby.get("ours",[]).size()==5 and lobby.get("theirs",[]).size()==5 and Accounts.matches_session(c,lobby) and World.matches_npc_sessions(c,lobby) and Calendar.begin(c,kind):
 					start=Calendar.stamp(c)
 					World.claim_shared(c,lobby)
 					lobby["auto_role_seed"] = seed_value
