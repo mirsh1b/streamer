@@ -115,7 +115,9 @@ static func build(ui) -> void:
 			var champion_tag:=str(e.get("champion",""))
 			if not champion_tag.is_empty():
 				var champion_link: Button=ui._button("ЧЕМПИОН: "+champion_tag+"  ↗",Callable(ui,"_open_club_page").bind(champion_tag),false)
-				champion_link.tooltip_text="Открыть страницу чемпиона"
+				champion_link.disabled=ui.match_busy or ui.activity_busy or ui.planner_running or ui.role_selecting or ui.room_open or ui.dm_waiting
+				champion_link.disabled=ui.match_busy or ui.activity_busy or ui.planner_running or ui.role_selecting or ui.room_open or ui.dm_waiting
+			champion_link.tooltip_text="Открыть страницу чемпиона"
 				TeamBackdrops.button(champion_link,champion_tag)
 				card.add_child(champion_link)
 			if e.has("mvp"):
@@ -156,7 +158,7 @@ static func build(ui) -> void:
 			archive_head.add_child(champion_link)
 		_line(ui,archive_card,"Призовые клуба: $%d"%roundi(float(e.get("prize",0))*0.6),Design.GOLD)
 		var archive_button: Button=ui._button("СЕТКА ТУРНИРА →",_results.bind(ui,e),false)
-		archive_button.disabled=ui.match_busy or ui.activity_busy or ui.planner_running
+		archive_button.disabled=ui.match_busy or ui.activity_busy or ui.planner_running or ui.role_selecting or ui.room_open or ui.dm_waiting
 		archive_card.add_child(archive_button)
 	if s["archive"].is_empty():
 		_line(ui, history, "No completed events yet.", ui.MUTED)
