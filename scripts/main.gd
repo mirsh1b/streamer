@@ -70,7 +70,6 @@ const ProCareer = preload("res://scripts/pro_career.gd")
 const ClubMarket = preload("res://scripts/club_market.gd")
 const ClubMarketUI = preload("res://scripts/club_market_ui.gd")
 const InterfaceUI = preload("res://scripts/interface_ui.gd")
-const OverviewGraph = preload("res://scripts/elo_graph.gd")
 const VisualAssets = preload("res://scripts/visual_assets.gd")
 const PlayerProfile = preload("res://scripts/player_profile.gd")
 const CareerProgress = preload("res://scripts/career_progress.gd")
@@ -1165,7 +1164,7 @@ func _build_overview() -> void:
 	if dashboard != null:
 		dashboard.overview(self)
 	var complete := true
-	for panel_name in ["CyberIdentity","CyberPhase","CyberElo","CyberToday","CyberRecentResults","CyberStats","CyberFriends"]:
+	for panel_name in ["CyberIdentity","CyberPhase","CyberToday","CyberRecentResults","CyberStats","CyberFriends"]:
 		if page_container.find_child(panel_name,true,false) == null:
 			complete = false
 			break

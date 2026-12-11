@@ -17,14 +17,12 @@ const Rules = preload("res://scripts/faceit_rules.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const AccountModel = preload("res://scripts/faceit_accounts.gd")
 const Stats = preload("res://scripts/career_stats.gd")
-const Graph = preload("res://scripts/elo_graph.gd")
 const ModerationModel = preload("res://scripts/faceit_moderation.gd")
 
 static func jump(ui, parent: Control, title: String, page: String, primary: bool = false) -> void:
 	parent.add_child(ui._button(title, Callable(ui, "_show_page").bind(page), primary))
 
 static func overview(ui) -> void:
-	var c: Dictionary = ui.career
 	var root: Control = ui.page_container
 	var width := Design.width(ui)
 	career_hero(ui, root)
@@ -34,7 +32,7 @@ static func overview(ui) -> void:
 	tabs.use_hidden_tabs_for_min_size = false
 	root.add_child(tabs)
 	var pages: Array[VBoxContainer] = []
-	var captions := ["Обзор", "Матчи и статистика", "Друзья", "Форма и ELO"] if ui.ui_language == "ru" else ["Overview", "Matches & stats", "Friends", "Form & ELO"]
+	var captions := ["Обзор", "Матчи и статистика", "Друзья", "Форма"] if ui.ui_language == "ru" else ["Overview", "Matches & stats", "Friends", "Form"]
 	for caption in captions:
 		var page := VBoxContainer.new()
 		page.add_theme_constant_override("separation", 8)
@@ -45,12 +43,6 @@ static func overview(ui) -> void:
 	hub_overview(ui, pages[0], width)
 	var analytics := Design.row(pages[3], wide)
 	phase(ui, analytics)
-	var trend := Design.accent_card(ui, analytics, "ELO PROGRESSION", "FACEIT · %d ELO" % int(c.get("elo",650)))
-	trend.name = "CyberElo"
-	var graph := Graph.new()
-	graph.language = str(ui.ui_language)
-	trend.add_child(graph)
-	graph.set_values(c.get("match_archive", []))
 	var matches := Design.row(pages[1], wide)
 	results(ui, matches)
 	statistics(ui, matches)
@@ -286,13 +278,6 @@ static func hub_overview(ui, parent: Control, width: float) -> void:
 	var f := FormModel.ensure(c)
 	Design.meter(ui, form, "FORM", float(f["form"]), Design.CYAN)
 	Design.meter(ui, form, "CONFIDENCE", float(f["confidence"]), Design.VIOLET)
-	if ui.get_viewport_rect().size.y >= 820:
-		form.add_child(ui._label(hub_text(ui,"Elo trend","ДИНАМИКА ELO"),11,Design.MUTED,false))
-		var graph := Graph.new()
-		graph.language = str(ui.ui_language)
-		form.add_child(graph)
-		graph.custom_minimum_size.y = 90
-		graph.set_values(c.get("match_archive", []))
 	results(ui, right, 3 if ui.get_viewport_rect().size.y >= 820 else 2)
 	var mail := hub_card(ui, right, hub_text(ui,"NOTIFICATIONS","УВЕДОМЛЕНИЯ") + " · %d" % Mail.unread(c))
 	mail.name = "CareerHubMail"
@@ -322,17 +307,12 @@ static func career_snapshot(ui, parent: Control, wide: bool) -> void:
 	Design.meter(ui, form, "FORM", float(f["form"]), Design.VIOLET)
 	Design.meter(ui, form, "MOTIVATION", float(d["motivation"]), Design.PINK)
 	Design.meter(ui, form, "CONFIDENCE", float(f["confidence"]), Design.CYAN)
-	var progress := Design.accent_card(ui, row, "ELO PROGRESSION", "", Design.GOLD)
+	var progress := Design.accent_card(ui, row, "FACEIT", "", Design.GOLD)
 	var values := Design.row(progress, true)
 	Design.metric(ui, values, "ELO", str(int(c.get("elo", 650))), Design.GOLD)
 	var totals := Stats.safe_stats(c.get("stats_totals", {}))
 	Design.metric(ui, values, "MATCHES", str(int(totals["matches"])))
 	Design.metric(ui, values, "WIN RATE", Stats.percent(float(totals["wins"]), float(totals["matches"])), Design.GREEN)
-	if ui.get_viewport_rect().size.y >= 820:
-		var graph := Graph.new()
-		graph.language = str(ui.ui_language)
-		progress.add_child(graph)
-		graph.set_values(c.get("match_archive", []))
 
 static func identity(ui, parent: Control) -> void:
 	var c: Dictionary = ui.career
