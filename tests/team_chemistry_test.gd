@@ -28,6 +28,12 @@ func _initialize() -> void:
 		var helper := -1
 		for event in round["events"]:
 			if event["type"] in ["flash","grenade","assist"]: helper=int(event["actor"])
+			# Utility emitted before a hit/miss describes that contact only; the
+			# simulator resets its trade chain when either player disengages.
+			if event["type"] in ["hit","miss"]:
+				helper=-1
+				last=-1
+				continue
 			if event["type"]!="kill": continue
 			var actor := int(event["actor"])
 			var victim := int(event["target"])
