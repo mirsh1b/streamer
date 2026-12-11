@@ -14,6 +14,21 @@ func _initialize()->void:
 		assert(W.wants_work(c,"npc_1",20,minute)==W.wants_work(c,"mate",20,minute))
 		count+=int(W.wants_work(c,"npc_1",20,minute))
 	assert(count>0 and count<96 and not W.wants_work(c,"npc_1",31,0))
+	# Modern contract records cannot authorize unrelated helpers, or a
+	# malformed current shift. The abstract day uses the same validity gate.
+	var current: Dictionary={"id":"job","deadline":30,"accepted":18,"helper":"npc_2","work_shift":{"day":20,"windows":[{"start":1200,"end":1290}]}}
+	var work_c: Dictionary={"darknet_service":{"npc_active":{"npc_1":current},"npc_helpers":{"npc_2":"npc_1","npc_3":"npc_1"}}}
+	assert(W.wants_work(work_c,"npc_1",20,-1) and W.wants_work(work_c,"npc_2",20,1200))
+	assert(not W.wants_work(work_c,"npc_3",20,-1) and not W.wants_work(work_c,"npc_3",20,1200))
+	assert(not W.wants_work(work_c,"npc_1",17,-1) and not W.wants_work(work_c,"npc_1",19,1200))
+	assert(not W.wants_work(work_c,"npc_1",20,1290) and not W.wants_work(work_c,"npc_1",20,1440))
+	current["work_shift"]={"day":20,"windows":[]}
+	assert(not W.wants_work(work_c,"npc_1",20,-1) and not W.wants_work(work_c,"npc_2",20,1200))
+	current["work_shift"]="damaged"
+	assert(not W.wants_work(work_c,"npc_1",20,-1) and not W.wants_work(work_c,"npc_2",20,1200))
+	current.erase("work_shift")
+	current["ready_day"]=20
+	assert(not W.wants_work(work_c,"npc_1",20,-1))
 	assert(W.demand(1)==115 and W.demand(32)==100)
 	for day in range(20,120): W.record(s,"npc_1","client_%d"%day,"",day,true,1,1,"COMPLETED")
 	assert(W.profile(s,"npc_1")["reviews"].size()==32 and W.profile(s,"npc_1")["customers"].size()==32)
