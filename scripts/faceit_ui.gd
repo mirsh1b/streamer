@@ -1746,15 +1746,15 @@ static func _connection_row(ui,parent: Control,entry: Dictionary,kind: String,cl
 	name_line.add_child(name_label)
 	if bool(entry.get("teammate",false)):
 		var team_mark: Label=ui._label("Состав · Друг" if ui.ui_language=="ru" else "TEAM · FRIEND",11,Color("#83d5b5"),true)
-		team_mark.tooltip_text="Текущий профессиональный состав · автоматически добавлен в друзья FACEIT" if ui.ui_language=="ru" else "Current professional roster · automatic FACEIT friend"
+		team_mark.tooltip_text=("Текущий профессиональный состав · автоматически добавлен в друзья FACEIT · доверие %d/100" if ui.ui_language=="ru" else "Current professional roster · automatic FACEIT friend · trust %d/100") % int(entry.get("friend_trust",40))
 		name_line.add_child(team_mark)
 	elif bool(entry.get("former_teammate",false)):
 		var former_team_mark: Label=ui._label("Бывший состав · Друг" if ui.ui_language=="ru" else "FORMER TEAMMATE · FRIEND",11,Color("#83d5b5"),true)
-		former_team_mark.tooltip_text="Раньше были в одном профессиональном составе; дружба сохранилась после трансфера" if ui.ui_language=="ru" else "Former professional teammates; friendship survived the transfer"
+		former_team_mark.tooltip_text=("Раньше были в одном профессиональном составе; дружба сохранилась после трансфера · доверие %d/100" if ui.ui_language=="ru" else "Former professional teammates; friendship survived the transfer · trust %d/100") % int(entry.get("friend_trust",40))
 		name_line.add_child(former_team_mark)
 	elif bool(entry.get("known",false)):
 		var friend_mark: Label=ui._label("Друг" if ui.ui_language=="ru" else "Friend",11,Color("#83d5b5"),true)
-		friend_mark.tooltip_text="Уже в твоём списке друзей" if ui.ui_language=="ru" else "Already in your FACEIT friends list"
+		friend_mark.tooltip_text=("Уже в твоём списке друзей · доверие %d/100" if ui.ui_language=="ru" else "Already in your FACEIT friends list · trust %d/100") % int(entry.get("friend_trust",40))
 		name_line.add_child(friend_mark)
 	elif bool(entry.get("following",false)):
 		name_line.add_child(ui._label("Подписка",11,tint,false))
