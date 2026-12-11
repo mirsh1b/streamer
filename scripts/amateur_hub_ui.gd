@@ -304,6 +304,7 @@ static func _team_detail(ui,parent: Control,c: Dictionary,title: String,key: Str
 static func _show_history_detail(ui,detail: VBoxContainer,c: Dictionary,key: String,event: Dictionary) -> void:
 	_clear_detail(detail)
 	detail.visible=true
+	if detail.get_parent() is Control: (detail.get_parent() as Control).visible=true
 	var kind:=str(event.get("kind",""))
 	var report: Dictionary=event.get("report",{})
 	var day:=int(event.get("day",0))
@@ -360,6 +361,7 @@ static func _show_history_detail(ui,detail: VBoxContainer,c: Dictionary,key: Str
 static func _show_session_detail(ui,detail: VBoxContainer,c: Dictionary,session: Dictionary,key: String) -> void:
 	_clear_detail(detail)
 	detail.visible=true
+	if detail.get_parent() is Control: (detail.get_parent() as Control).visible=true
 	var kind:=str(session.get("kind","TRAIN"))
 	var header:=D.row(detail,true,8)
 	var title:=label(ui,header,"ЗАПЛАНИРОВАННЫЙ ПРАК" if kind=="SCRIM" else "ЗАПЛАНИРОВАННОЕ ЗАНЯТИЕ",16,D.CYAN if kind=="SCRIM" else LIME,true)
@@ -421,6 +423,7 @@ static func build_team_life(ui,parent: Control,key: String,own: bool) -> void:
 	var detail:=surface(ui,parent,true)
 	detail.name="TeamLifeEventDetail"
 	detail.visible=false
+	if detail.get_parent() is Control: (detail.get_parent() as Control).visible=false
 	var week:=D.row(panel,false,6)
 	var appointments:=TeamLife.day_sessions(c,key,int(c["day"]))
 	if appointments.is_empty(): label(ui,week,"Сегодня нет командных занятий",12,D.MUTED)
