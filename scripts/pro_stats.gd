@@ -16,6 +16,12 @@ const HS := 7
 const KAST := 8
 const RATING := 9
 const ROLE := 10
+# Broadcast scoreboard fields are appended so existing archived rows stay readable.
+const MULTI := 11
+const OPENING_WINS := 12
+const OPENING_LOSSES := 13
+const CLUTCH_WINS := 14
+const FLASH_ASSISTS := 15
 
 static func state(c: Dictionary) -> Dictionary:
 	var s: Dictionary = c.get("pro_stats",{}) if c.get("pro_stats",{}) is Dictionary else {}
@@ -37,22 +43,57 @@ static func record(c: Dictionary,result: Dictionary,day: int,tag_a: String,tag_b
 	var rounds := a_score+b_score
 	if board.size() != 10 or rounds <= 0 or a_score == b_score or tag_a == tag_b:
 		return false
+	var played_rounds: Array = result.get("rounds",[]) if result.get("rounds",[]) is Array else []
+	# Per-player additions are derived from the actual ordered round events.
+	# Keep them separate from the public row until identity/side validation passes.
+	var individual: Array = []
+	for i in range(board.size()):
+		individual.append({"clutch_wins":0,"flash_assists":0})
+	for raw_round in played_rounds:
+		if not raw_round is Dictionary: continue
+		for raw_event in raw_round.get("events",[]):
+			if not raw_event is Dictionary: continue
+			var actor := int(raw_event.get("actor",-1))
+			if actor<0 or actor>=individual.size(): continue
+			var detail: Dictionary=individual[actor]
+			match str(raw_event.get("type","")):
+				"clutch": detail["clutch_wins"]=int(detail["clutch_wins"])+1
+				"flash": detail["flash_assists"]=int(detail["flash_assists"])+1
+			individual[actor]=detail
+	var killfeed: Array = []
+	var feed_round := played_rounds.size()
+	if not played_rounds.is_empty():
+		var final_round: Dictionary=played_rounds.back()
+		for raw_event in final_round.get("events",[]):
+			if not raw_event is Dictionary: continue
+			var kind := str(raw_event.get("type",""))
+			if kind not in ["kill","flash","grenade","assist"]: continue
+			var actor := int(raw_event.get("actor",-1))
+			var target := int(raw_event.get("target",-1))
+			if actor<0 or actor>=board.size(): continue
+			if kind=="kill" and (target<0 or target>=board.size()): continue
+			var flags := (1 if bool(raw_event.get("headshot",false)) else 0) | (2 if bool(raw_event.get("trade",false)) else 0)
+			killfeed.append([kind,actor,target,flags,str(raw_event.get("weapon",""))])
 	var seen := {}
 	var sides := [0,0]
 	var rows: Array = []
-	for p in board:
+	for player_index in range(board.size()):
+		var p: Dictionary=board[player_index]
 		var id := str(p.get("id",""))
 		var side := int(p.get("team",-1))
 		if id.is_empty() or seen.has(id) or side not in [0,1] or not p.has("rating"):
 			return false
 		seen[id] = true
 		sides[side] += 1
-		rows.append([id,str(p.get("name",id)),side,int(p.get("kills",0)),int(p.get("deaths",0)),int(p.get("assists",0)),int(p.get("damage",0)),int(p.get("headshots",0)),int(p.get("kas",0)),float(p["rating"]),str(p.get("role",""))])
+		var detail: Dictionary=individual[player_index]
+		rows.append([id,str(p.get("name",id)),side,int(p.get("kills",0)),int(p.get("deaths",0)),int(p.get("assists",0)),int(p.get("damage",0)),int(p.get("headshots",0)),int(p.get("kas",0)),float(p["rating"]),str(p.get("role","")),int(p.get("multi",0)),int(p.get("opening_win",0)),int(p.get("opening_loss",0)),int(detail.get("clutch_wins",0)),int(detail.get("flash_assists",0))])
 	if sides != [5,5]:
 		return false
 	var s := state(c)
 	s["serial"] = int(s["serial"])+1
-	s["maps"].append({"id":int(s["serial"]),"day":day,"a":tag_a,"b":tag_b,"tier":tier,"event":event_name,"map":str(result.get("map","")),"score_a":a_score,"score_b":b_score,"rounds":rounds,"overtime_rules_version":int(result.get("overtime_rules_version",2)),"rating_model_version":int(result.get("rating_model_version",1)),"rows":rows,"person_evidence_version":1 if not ours.is_empty() and not theirs.is_empty() else 0})
+	var map_record := {"id":int(s["serial"]),"day":day,"a":tag_a,"b":tag_b,"tier":tier,"event":event_name,"map":str(result.get("map","")),"score_a":a_score,"score_b":b_score,"rounds":rounds,"overtime_rules_version":int(result.get("overtime_rules_version",2)),"rating_model_version":int(result.get("rating_model_version",1)),"rows":rows,"person_evidence_version":1 if not ours.is_empty() and not theirs.is_empty() else 0}
+	map_record["killfeed"]={"round":feed_round,"events":killfeed}
+	s["maps"].append(map_record)
 	if s["maps"].size() > MAX_MAPS:
 		var excess: int = s["maps"].size()-MAX_MAPS
 		s["maps"] = s["maps"].slice(excess)
