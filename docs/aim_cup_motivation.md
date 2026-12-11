@@ -1,6 +1,6 @@
 # AIM HUB — voluntary evening cup participation
 
-New evening registrations use interest_version=2. The ordinary duel queue and
+New evening registrations use interest_version=3. The ordinary duel queue and
 legacy registration logic retain their prior behavior. A registration whose
 candidate queue was already created is not regenerated on load.
 
@@ -63,3 +63,31 @@ ratings and fatigue fixed; inspect actual fill rates and the tier distribution;
 verify that the two-capacity private shortlist never becomes a two-capacity
 roster. Check save reloads, schedule conflicts and the forecast late in signup.
 These checks have not been executed.
+
+## Version 3: alternatives, preferences and availability
+
+New candidate queues distinguish initial interest from actual availability.
+Being in an ordinary match when registration opens does not exclude someone
+from considering a later signup. Existing hard injury, ban, fatigue and team
+commitment gates remain. At actual signup and the start of the competition,
+version-3 participants must pass the AIM activity/routine gate. A failed
+start check removes the entrant and uses the existing entry refund path
+before the prize pool is frozen.
+
+Each NPC has a stable preference for each weapon mode. The AWP role gets a
+small additional interest in AWP cups, with no restriction on other formats.
+Players compare the current opportunity to later same-day cups using public
+prize forecasts, their own willingness and an individual patience trait.
+Waiting discounts for time and uncertain availability prevent later cups
+from being treated as guaranteed seats. A deterministic deferral choice can
+cause an NPC to pass on a cheaper tournament; it does not reserve them a
+seat in the later event. Confirmed registrations with overlapping advertised
+competition windows are incompatible. Adjacent windows remain allowed,
+subject to real availability. No new fees, match odds or prize rules change.
+Existing version-1/2 queues are not regenerated.
+
+Additional audit cases: an NPC occupied at opening but free at signup; a
+player who defers for a later cup but misses it; a participant unavailable at
+start receives exactly one refund; adjacent vs overlapping windows; different
+weapon preferences among otherwise identical players. No tests or simulations
+were run for these changes.
