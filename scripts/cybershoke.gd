@@ -40,7 +40,10 @@ const COMPARISON_WINDOWS := 24
 const PLAYER_COMPARISON_WINDOWS := 96
 # Contact tempo changes encounter frequency, not the underlying skill score.
 const CAREER_TEMPO := {"AGGRESSIVE":1.30,"PRECISION_AWP":0.87,"COMPLETE":1.0,"RIFLE_PRECISION":1.04,"POSITIONAL":0.90,"TEAM_SUPPORT":0.93,"TACTICIAN":0.96}
-const WEAPON_TEMPO := {"AK-47":1.0,"M4A1-S":0.97,"M4A4":1.03,"AWP":0.88,"Desert Eagle":0.94,"USP-S":0.90,"Glock-18":0.94}
+# Effective encounter cadence includes repositioning and time between shots.
+# AWP is dangerous in a duel but cannot maintain automatic-rifle throughput.
+const AWP_CONTACT_TEMPO := 0.62
+const WEAPON_TEMPO := {"AK-47":1.0,"M4A1-S":0.97,"M4A4":1.03,"AWP":AWP_CONTACT_TEMPO,"Desert Eagle":0.94,"USP-S":0.90,"Glock-18":0.94}
 # In mixed-weapon FFA, pistols trade stopping power for targeted practice.
 const WEAPON_POWER := {"AK-47":0.0,"M4A1-S":-0.8,"M4A4":-0.5,"AWP":1.5,"Desert Eagle":-4.0,"USP-S":-6.0,"Glock-18":-6.5}
 const BASE_WEIGHTS := {"aim":0.30,"reaction":0.20,"crosshair":0.15,"spray":0.15,"movement":0.10,"positioning":0.10}
@@ -338,7 +341,8 @@ static func tempo(p: Dictionary,weapon: String) -> float:
 	return _tempo_from_style(style,weapon)
 
 static func _tempo_from_style(style: String,weapon: String) -> float:
-	return clampf(float(CAREER_TEMPO.get(style,1.0))*float(WEAPON_TEMPO.get(weapon,1.0)),0.70,1.40)
+	var minimum := 0.48 if weapon=="AWP" else 0.70
+	return clampf(float(CAREER_TEMPO.get(style,1.0))*float(WEAPON_TEMPO.get(weapon,1.0)),minimum,1.40)
 
 static func _window_variation(id: String,stability: float,end: int) -> float:
 	# Maintain a hot/cold spell for the full 15-minute window. Independent
@@ -1225,13 +1229,17 @@ static func _simulate_slice(c: Dictionary,index: int,minutes: int,end: int) -> v
 	var prefix: Array[float] = []
 	var weights: Array[float] = []
 	var total_weight := 0.0
+	var awp_count := 0
 	for p in rows:
 		var shock := _window_variation(str(p["id"]),float(p.get("consistency",60.0)),end)
 		var rhythm: Dictionary = p.get("rhythm",{})
 		var modifier := float(rhythm.get("modifier",0.0))
 		fluctuating[p["id"]] = float(p["power"])+shock+modifier
 		var focus_factor := lerpf(0.88,1.04,clampf(float(rhythm.get("focus",80.0))/100.0,0.0,1.0))
-		var weight := clampf(float(p.get("tempo",1.0))*clampf(1.0+shock*0.012,0.78,1.22)*focus_factor,0.50,1.75)
+		var sniper := str(p["weapon"])=="AWP"
+		if sniper: awp_count+=1
+		var minimum := 0.35 if sniper else 0.50
+		var weight := clampf(float(p.get("tempo",1.0))*clampf(1.0+shock*0.012,0.78,1.22)*focus_factor,minimum,1.75)
 		weights.append(weight)
 		total_weight += weight
 		prefix.append(total_weight)
@@ -1239,7 +1247,9 @@ static func _simulate_slice(c: Dictionary,index: int,minutes: int,end: int) -> v
 	# Preserve the old expected event rate (3.5 kills per contact group),
 	# but draw a fresh pairing for each death rather than 2–5 consecutive
 	# kills from one selected opponent. Fractional events are unbiased.
-	var expected := float(n*minutes)*density*3.5
+	# Relative contact weights alone do not slow a server where everyone
+	# uses AWP. Reduce the absolute encounter budget proportionally too.
+	var expected := float(n*minutes)*density*3.5*lerpf(1.0,AWP_CONTACT_TEMPO,float(awp_count)/float(n))
 	var events := floori(expected)+int(rng.randf()<fposmod(expected,1.0))
 	CombatKernel.roll(rows,fluctuating,prefix,weights,total_weight,events,rng,counts,connected,encounters,slice_pairs)
 	var combat_day := floori(float(maxi(0,end-1))/1440.0)+1

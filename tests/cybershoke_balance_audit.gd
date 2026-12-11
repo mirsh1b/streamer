@@ -184,6 +184,11 @@ func _run() -> void:
 		assert(glock>0.20 and glock<0.30)
 		assert(kernel.weapon_hit_chance(95.0,35.0,population,"Glock-18","AK-47")>glock)
 		assert(kernel.weapon_hit_chance(65.0,65.0,population,"Desert Eagle","AK-47")>glock)
+		var awp := kernel.weapon_hit_chance(65.0,65.0,population,"AWP","AK-47")
+		assert(awp>0.56 and awp<0.60)
+	assert(is_equal_approx(DM._tempo_from_style("COMPLETE","AWP"),0.62))
+	assert(DM._tempo_from_style("PRECISION_AWP","AWP")<0.60)
+	assert(DM._tempo_from_style("AGGRESSIVE","AWP")<DM._tempo_from_style("COMPLETE","AK-47"))
 	var result := []
 	for skill in [35.0,55.0,65.0,75.0,95.0]:
 		result.append(_measure(skill,"COMPLETE",70.0,"AK-47",20))
