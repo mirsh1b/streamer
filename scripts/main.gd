@@ -4898,11 +4898,17 @@ func _flush_live_page_refresh() -> bool:
 	var now := Time.get_ticks_msec()
 	var minimum := 250 if active_page=="LIVE" else LIVE_PAGE_MIN_MS
 	if now<clock_refresh_not_before or now-last_live_refresh<minimum: return false
-	# Only inspect focus and popup windows when a refresh can actually run.
-	if not _live_page_safe(): return false
+	# While a popup or active reading interaction protects the page, do not
+	# scan the entire control tree every rendered frame. The pending refresh
+	# remains queued and resumes within 80 ms after the guard clears.
+	if not _live_page_safe():
+		clock_refresh_not_before=now+80
+		return false
 	if active_page in ["SOCIAL","DARKNET"]:
 		for observer in get_tree().get_nodes_in_group("chat_read_observers"):
-			if is_instance_valid(observer) and observer.protects_refresh(self): return false
+			if is_instance_valid(observer) and observer.protects_refresh(self):
+				clock_refresh_not_before=now+80
+				return false
 	last_live_refresh=now
 	var scroll_x := page_scroll.scroll_horizontal if is_instance_valid(page_scroll) else 0
 	var scroll_y := page_scroll.scroll_vertical if is_instance_valid(page_scroll) else 0
