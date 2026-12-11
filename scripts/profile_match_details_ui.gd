@@ -381,12 +381,19 @@ static func _fill_table(ui,window: Node,grid: GridContainer,team: Array,id: Stri
 static func _open_match_player(ui,window: Node,p: Dictionary) -> void:
 	if not is_instance_valid(window): return
 	var id := str(p["id"])
+	var context := NewsBoard.archive_context(ui,window)
+	var current := NewsBoard.current_archive_profile(ui.career,p,context)
 	if not window is Window:
-		ui._open_profile(id)
+		if current.is_empty():
+			NewsBoard._archive_player(ui,p,NewsBoard.rating(ui.career,p))
+			return
+		if ui.match_busy or ui.activity_busy or ui.planner_running or ui.dm_waiting: return
+		ui.remove_meta("faceit_archive_view")
+		ui._open_profile(id,"FACEIT")
 		return
 	if not window.visible: return
-	if not ui.match_busy and not ui.activity_busy and not ui.planner_running and not ui.dm_waiting and not World.profile(ui.career,id).is_empty():
-		var context: Dictionary=window.get_meta("return_context",{}).duplicate(false)
+	if not ui.match_busy and not ui.activity_busy and not ui.planner_running and not ui.dm_waiting and not current.is_empty():
+		context=context.duplicate(false)
 		context["target"]=id
 		ui.set_meta("profile_match_return",context)
 	NewsBoard._open_player(ui,window,p)

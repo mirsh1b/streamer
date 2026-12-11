@@ -23,7 +23,8 @@ static func avatar(ui,p: Dictionary,dimensions: Vector2) -> TextureRect:
 		shader.code="shader_type canvas_item; void fragment(){ COLOR.a *= 1.0-smoothstep(0.47,0.5,length(UV-vec2(0.5))); }"
 		_avatar_material=ShaderMaterial.new()
 		_avatar_material.shader=shader
-	var image := Art.view(Art.account_avatar(ui.career,str(p.get("id","")),str(p.get("account_id",""))),dimensions)
+	var texture: Texture2D=Art.avatar("archive/"+str(p.get("name","FACEIT"))) if bool(p.get("archive_only",false)) else Art.account_avatar(ui.career,str(p.get("id","")),str(p.get("account_id","")))
+	var image := Art.view(texture,dimensions)
 	image.material=_avatar_material
 	return image
 

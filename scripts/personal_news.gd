@@ -429,6 +429,7 @@ static func _read_story(ui,row: Dictionary) -> void:
 			dialog.title=_t(ui,"FACEIT · Архив матча","FACEIT · Match archive")
 			var review := Callable()
 			if Data.can_review_match(ui.career,row): review=func(): dialog.hide(); dialog.queue_free(); _open_match_review(ui,row)
+			dialog.set_meta("news_archive_context",{"card":card,"entry":_post_entry(row)})
 			MatchBoard.build_room(ui,dialog,content,card,focus,content_width,review)
 			# The demo action exists only when the actual round log is available.
 			for tab_name in ["NewsMatchRoomTab","NewsMatchStatsTab"]:

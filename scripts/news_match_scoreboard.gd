@@ -14,20 +14,14 @@ const ROW_HEIGHT := 42
 static func loc(ui,ru: String,en: String) -> String:
 	return ru if ui.ui_language=="ru" else en
 
-# Recorded match Elo takes precedence. Old saves may only have a live
-# account rating; never substitute the account owner's hidden identity.
+# A historical match must not borrow a replacement account's current Elo.
 static func _valid_elo(value: Variant) -> bool:
 	return (value is int or value is float) and is_finite(float(value)) and float(value)>=100 and float(value)<=1000000.0
 
-static func rating(c: Dictionary,p: Dictionary) -> Dictionary:
+static func rating(_c: Dictionary,p: Dictionary) -> Dictionary:
 	for key in ["elo_before","elo","elo_after"]:
 		var value: Variant=p.get(key)
 		if _valid_elo(value): return {"elo":int(value),"current":false}
-	var id := str(p.get("id",""))
-	# "you" can refer to an older or sold account. Don't borrow active Elo.
-	if id!="you" and not id.is_empty():
-		var profile := World.profile(c,id)
-		if _valid_elo(profile.get("elo")): return {"elo":int(profile["elo"]),"current":true}
 	return {"elo":0,"current":false}
 
 static func _metric(p: Dictionary,key: String) -> String:
@@ -77,15 +71,51 @@ static func _archive_player(ui,p: Dictionary,elo: Dictionary) -> void:
 	ui.add_child(archive)
 	archive.popup_centered(Vector2i(440,150))
 
+# Resolve a live account only from the actual archived match's immutable
+# participant UID. Never derive identity from the slot or nickname alone.
+static func current_archive_profile(c: Dictionary,p: Dictionary,context: Dictionary) -> Dictionary:
+	var entry: Variant=context.get("entry")
+	var card: Variant=context.get("card")
+	if not entry is Dictionary or not card is Dictionary: return {}
+	var match_id := str(entry.get("profile_match_id",""))
+	if match_id.is_empty(): return {}
+	var archive: Variant=c.get("profile_match_archive")
+	if not archive is Dictionary or not archive.get("maps") is Dictionary or not archive.get("identity_by_match") is Dictionary: return {}
+	var saved: Variant=archive["maps"].get(match_id)
+	if not saved is Dictionary: return {}
+	var snapshot=load("res://scripts/news_event_snapshot.gd")
+	var recorded: Dictionary=snapshot.match_card(saved)
+	if recorded.is_empty() or recorded!=snapshot.match_card(card): return {}
+	var id := str(p.get("id",""))
+	var matched := false
+	for row in recorded["scoreboard"]:
+		if row.get("id")==id and row.get("name")==p.get("name") and row.get("team")==p.get("team"):
+			matched=true
+			break
+	if not matched: return {}
+	var stamps: Variant=archive["identity_by_match"].get(match_id)
+	if not stamps is Dictionary or not stamps.get(id) is Dictionary: return {}
+	var stamp: Dictionary=stamps[id]
+	if stamp.get("nick")!=p.get("name") or not stamp.get("account_uid") is String or str(stamp["account_uid"]).is_empty(): return {}
+	var current := World.profile(c,id)
+	if current.is_empty(): return {}
+	var current_stamp: Dictionary=load("res://scripts/identity_match_session.gd").capture(c,current)
+	if current_stamp.is_empty() or current_stamp.get("slot")!=stamp.get("slot") or current_stamp.get("account_uid")!=stamp["account_uid"]: return {}
+	return current
+
+static func archive_context(ui,origin: Node) -> Dictionary:
+	if origin is Window:
+		return origin.get_meta("return_context",origin.get_meta("news_archive_context",{}))
+	return ui.get_meta("faceit_archive_view",{})
+
 static func _open_player(ui,dialog: Window,p: Dictionary) -> void:
 	if not is_instance_valid(dialog) or not dialog.visible: return
-	var id := str(p.get("id",""))
-	var exists := not World.profile(ui.career,id).is_empty()
+	var current := current_archive_profile(ui.career,p,archive_context(ui,dialog))
 	var elo := rating(ui.career,p)
 	dialog.hide()
 	dialog.queue_free()
-	if exists:
-		ui._open_profile(id,"FACEIT")
+	if not current.is_empty():
+		ui._open_profile(str(p["id"]),"FACEIT")
 	else:
 		_archive_player(ui,p,elo)
 
@@ -264,7 +294,7 @@ static func build(ui,dialog: Window,parent: Control,card: Dictionary,focus: Stri
 	var mvp := str(best.get("id",""))
 	_team(ui,dialog,teams,card["scoreboard"],0,focus,left_score,right_score,featured_side==0,mvp)
 	_team(ui,dialog,teams,card["scoreboard"],1,focus,right_score,left_score,featured_side==1,mvp)
-	var note := _label(parent,loc(ui,"ELO — из записи матча; * — текущий рейтинг, если старый матч его не сохранил. Нажми на игрока, чтобы открыть профиль.","Elo is recorded at the match; * is current Elo when the archive has none. Click any player to view their profile."),0,Design.MUTED,11)
+	var note := _label(parent,loc(ui,"ELO — только из записи матча. Без подтверждённого ID доступна архивная карточка.","Recorded match Elo only. Without verified account identity, the historical card remains available."),0,Design.MUTED,11)
 	note.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
 	note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 
@@ -272,7 +302,10 @@ static func build(ui,dialog: Window,parent: Control,card: Dictionary,focus: Stri
 # explicitly labelled current rather than passed off as historical data.
 static func build_room(ui,dialog: Window,parent: Control,card: Dictionary,focus: String,width: float,review: Callable=Callable()) -> void:
 	var teams: Array=[[],[]]
-	for p in card["scoreboard"]: teams[int(p["team"])].append(p)
+	for p in card["scoreboard"]:
+		var historical: Dictionary=p.duplicate(false)
+		historical["archive_only"]=true
+		teams[int(p["team"])].append(historical)
 	var header := Matchroom.header(ui,parent,teams,int(card["our_score"]),int(card["enemy_score"]),loc(ui,"Завершён","Finished"))
 	Matchroom.set_score(header["score"],int(card["our_score"]),int(card["enemy_score"]),true)
 	var tabs := Matchroom.horizontal(parent)
@@ -309,11 +342,10 @@ static func build_room(ui,dialog: Window,parent: Control,card: Dictionary,focus:
 			player["elo"]=int(elo["elo"])
 			player["elo_current"]=bool(elo["current"])
 			player["captain"]=p==teams[side][0]
-			var profile := World.profile(ui.career,str(p["id"])) if str(p["id"])!="you" else {}
-			if profile.has("matches"): player["matches"]=profile["matches"]
+			# Do not substitute current history/matches or avatar for an old slot.
 			var award:=MVPBadge.kind(str(p["id"]),mvp,team_best)
 			var recorded:=func(box,payload): _recorded_strip(ui,box,payload,side,award,str(payload.get("id",""))==focus)
-			Matchroom.player(ui,cols[side*2],player,World.stats(profile) if not profile.is_empty() else {},true,_open_player.bind(ui,dialog,p),recorded,side,true)
+			Matchroom.player(ui,cols[side*2],player,{},true,_open_player.bind(ui,dialog,p),recorded,side,true)
 	var middle: VBoxContainer=cols[1]
 	_archive_summary(ui,dialog,middle,card,best,focus)
 	_team_comparison(ui,middle,teams)
