@@ -3,7 +3,7 @@ extends RefCounted
 # Compact, original site marks for the 18 px tab and 24 px menu slots.
 # Retain the public accent palette and one cached texture per known site.
 static var _cache: Dictionary = {}
-const COLORS := {"home":"#64d9e3","faceit":"#ff782f","aim":"#ac97ff","cybershoke":"#52cdb0","cs-updates":"#ffb16d","messages":"#a994f5","mail":"#64d9e3","team":"#ffd073","market":"#51d9a5","skins":"#b9f447","darknet":"#f08db6","scene":"#91bfff","settings":"#a5b8ce"}
+const COLORS := {"home":"#64d9e3","faceit":"#ff6a24","aim":"#df6cff","cybershoke":"#12d9b6","cs-updates":"#ffb43b","messages":"#b58cff","mail":"#25d9f2","team":"#ffd073","market":"#51d9a5","skins":"#b8ef38","darknet":"#ff4c89","scene":"#55a9ff","settings":"#a5b8ce"}
 const SHAPES := {
 	"home":"<path d='M4.6 11.2 12 4.8l7.4 6.4v7.5h-5V13h-4.8v5.7h-5z' fill='currentColor' stroke='none'/><path d='M3.3 12.3 12 4.5l8.7 7.8' stroke-width='1.5'/>",
 	"faceit":"<path d='M5 5.2 19.8 12 5 18.8l4.8-6.8z' fill='currentColor' stroke='none'/><path d='M4.6 20h8.2' stroke-width='1.3' opacity='.55'/>",
@@ -19,8 +19,23 @@ const SHAPES := {
 	"scene":"<path d='M8 4.6h8v6.2c0 3-1.6 4.8-4 4.8s-4-1.8-4-4.8z' fill='currentColor' fill-opacity='.22'/><path d='M8 6.5H4.5v2.6c0 2.3 1.6 3.7 3.8 3.7M16 6.5h3.5v2.6c0 2.3-1.6 3.7-3.8 3.7M12 15.6V19M8.6 19.4h6.8'/>",
 	"settings":"<path d='M10.1 4.2h3.8l.7 2.4 2.2 1.3 2.4-.5 1.8 3.2-1.7 1.8v2.3l1.7 1.8-1.8 3.2-2.4-.5-2.2 1.3-.7 2.1h-3.8l-.7-2.1-2.2-1.3-2.4.5L3 16.5l1.7-1.8v-2.3L3 10.6l1.8-3.2 2.4.5 2.2-1.3z' transform='translate(0 -1.5)' fill='currentColor' fill-opacity='.14' stroke-width='1.3'/><circle cx='12' cy='12' r='3'/>"}
 
+const SECONDARY_COLORS := {
+	"messages":"#f06ed4","faceit":"#ffc05b","scene":"#7de0ff","aim":"#ff83cb",
+	"cybershoke":"#8cff65","mail":"#4f8dff","cs-updates":"#ff633f","skins":"#2fd6a2","darknet":"#9d6bff"
+}
+const SURFACE_COLORS := {
+	"messages":"#251936","faceit":"#2d1b14","scene":"#14243a","aim":"#27162f",
+	"cybershoke":"#102c29","mail":"#112b36","cs-updates":"#302014","skins":"#202b14","darknet":"#301629"
+}
+
 static func accent(site: String) -> Color:
 	return Color(str(COLORS.get(site,"#64d9e3")))
+
+static func secondary(site: String) -> Color:
+	return Color(str(SECONDARY_COLORS.get(site, COLORS.get(site, "#64d9e3"))))
+
+static func surface_color(site: String) -> Color:
+	return Color(str(SURFACE_COLORS.get(site, "#142234")))
 
 static func badge_svg(site: String) -> String:
 	if not SHAPES.has(site): site="home"
