@@ -9,42 +9,42 @@ const Rules = preload("res://scripts/faceit_rules.gd")
 const Cal = preload("res://scripts/career_calendar.gd")
 const Strings = preload("res://scripts/interface_ui.gd")
 
-static func loc(ui,en: String,ru: String) -> String:
-	return ru if ui.ui_language=="ru" else en
+static func loc(_ui,_en: String,ru: String) -> String:
+	return ru
 
 static func subject(ui,m: Dictionary) -> String:
 	match str(m.get("subject","")):
-		"WELCOME_MAIL": return loc(ui,"Welcome to your career mailbox","Добро пожаловать в карьерную почту")
-		"TRIAL_INVITE": return loc(ui,"Trial through a friend","Просмотр по рекомендации") if m.get("terms",{}).get("source","")=="NETWORK" else loc(ui,"Invitation to trial","Приглашение на просмотр")
-		"NETWORK_INTRO": return loc(ui,"Introduction through a friend","Знакомство через друга")
-		"NETWORK_MIX": return loc(ui,"Invitation to a FACEIT mix","Приглашение в FACEIT-микс")
-		"CONTRACT_OFFER": return loc(ui,"First-team contract offer","Предложение контракта")
-		"EXPIRY_REMINDER": return loc(ui,"Offer expires tomorrow","Срок предложения истекает завтра")
-		"FACEIT_ELO_REFUND": return loc(ui,"FACEIT: Elo returned","FACEIT: возврат ELO")
-		"FACEIT: ELO correction", "FACEIT_ELO_REVOKED": return loc(ui,"FACEIT: Elo adjustment","FACEIT: корректировка ELO")
-		"CAREER_UPDATE": return loc(ui,"Career update","Новости карьеры")
-		"DM_PRO_ONLINE": return loc(ui,"Pro players online in DM","Профессионалы онлайн на DM")
-		"DM_ELITE_DROP": return loc(ui,"ELITE: a skin has dropped!","ELITE: тебе выпал скин!")
-		"MEDICAL_INJURY": return loc(ui,"Injury report","Травма игрока")
-		"MEDICAL_RETURNED": return loc(ui,"Return to play","Возвращение к игре")
-		"MEDICAL_RECOVERED": return loc(ui,"Fully recovered","Полное восстановление")
-		"BIRTHDAY": return loc(ui,"Happy birthday!","С днём рождения!")
-		"SALARY": return loc(ui,"Salary statement","Ведомость зарплаты")
-		"AIM_MONTHLY_RESULT": return loc(ui,"AIM HUB: monthly results","AIM HUB: итоги месяца")
-		"DM_MONTHLY_RESULT": return loc(ui,"CYBERSHOKE: season results","CYBERSHOKE: итоги сезона")
+		"WELCOME_MAIL": return "Добро пожаловать в карьерную почту"
+		"TRIAL_INVITE": return "Просмотр по рекомендации" if m.get("terms",{}).get("source","")=="NETWORK" else "Приглашение на просмотр"
+		"NETWORK_INTRO": return "Знакомство через друга"
+		"NETWORK_MIX": return "Приглашение в FACEIT-микс"
+		"CONTRACT_OFFER": return "Предложение контракта"
+		"EXPIRY_REMINDER": return "Срок предложения истекает завтра"
+		"FACEIT_ELO_REFUND": return "FACEIT: возврат ELO"
+		"FACEIT: ELO correction", "FACEIT_ELO_REVOKED": return "FACEIT: корректировка ELO"
+		"CAREER_UPDATE": return "Новости карьеры"
+		"DM_PRO_ONLINE": return "Профессионалы онлайн на DM"
+		"DM_ELITE_DROP": return "ELITE: тебе выпал скин!"
+		"MEDICAL_INJURY": return "Травма игрока"
+		"MEDICAL_RETURNED": return "Возвращение к игре"
+		"MEDICAL_RECOVERED": return "Полное восстановление"
+		"BIRTHDAY": return "С днём рождения!"
+		"SALARY": return "Ведомость зарплаты"
+		"AIM_MONTHLY_RESULT": return "AIM HUB: итоги месяца"
+		"DM_MONTHLY_RESULT": return "CYBERSHOKE: итоги сезона"
 	return ui._t(str(m.get("subject","")))
 
 static func sender(ui,m: Dictionary) -> String:
 	var name := str(m.get("sender",""))
-	return loc(ui,"Career office","Карьерный центр") if name=="Career office" else name
+	return "Карьерный центр" if name=="Career office" else name
 
 static func status_text(ui,m: Dictionary,active: Dictionary) -> String:
-	if not active.is_empty(): return loc(ui,"Awaiting response","Ожидает ответа")
+	if not active.is_empty(): return "Ожидает ответа"
 	match str(m.get("status","")):
-		"ACCEPTED": return loc(ui,"Accepted","Принято")
-		"DECLINED": return loc(ui,"Declined","Отклонено")
-		"EXPIRED": return loc(ui,"Expired","Срок истёк")
-		"CLOSED": return loc(ui,"No longer available","Больше недоступно")
+		"ACCEPTED": return "Принято"
+		"DECLINED": return "Отклонено"
+		"EXPIRED": return "Срок истёк"
+		"CLOSED": return "Больше недоступно"
 	return ""
 
 static func is_connection(m: Dictionary) -> bool:
@@ -129,9 +129,9 @@ static func build(ui,parent: Control) -> void:
 	identity.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	identity.add_theme_constant_override("separation",1)
 	masthead.add_child(identity)
-	identity.add_child(ui._label(loc(ui,"CAREER CORRESPONDENCE","КАРЬЕРНАЯ ПЕРЕПИСКА"),11,Color("#a994f5"),true))
-	identity.add_child(ui._label(loc(ui,"Mailbox","Почта"),36,ui.TEXT,true))
-	var count_line: Label = ui._label(loc(ui,"%d unread · %d offers · %d connections","Новых: %d · Предложений: %d · Связей: %d")%[unread,pending_offers,pending_network],13,ui.MUTED,false)
+	identity.add_child(ui._label("КАРЬЕРНАЯ ПЕРЕПИСКА",11,Color("#a994f5"),true))
+	identity.add_child(ui._label("Почта",36,ui.TEXT,true))
+	var count_line: Label = ui._label("Новых: %d · Предложений: %d · Связей: %d"%[unread,pending_offers,pending_network],13,ui.MUTED,false)
 	count_line.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	identity.add_child(count_line)
 	var emblem := TextureRect.new()
@@ -150,13 +150,13 @@ static func build(ui,parent: Control) -> void:
 		if spec[0]=="OFFERS" and pending_offers>0: caption += " (%d)"%pending_offers
 		if spec[0]=="NETWORK" and pending_network>0: caption += " (%d)"%pending_network
 		button(ui,bar,caption,"MailFilter_"+str(spec[0]),Callable(ui,"_mail_filter").bind(str(spec[0])),ui.mail_filter==spec[0])
-	var read_all := button(ui,bar,loc(ui,"Mark all read","Прочитать все"),"MailReadAll",Callable(ui,"_mail_read_all"))
+	var read_all := button(ui,bar,"Прочитать все","MailReadAll",Callable(ui,"_mail_read_all"))
 	var busy: bool = ui.match_busy or ui.activity_busy or ui.planner_running
 	read_all.disabled=Mail.bulk_unread(ui.career)==0 or busy
-	UISizes.set_button_hint(read_all,ui._t("Finish the current activity first.") if busy else loc(ui,"No ordinary unread letters; reward letters must be opened.","Нет обычных непрочитанных писем; награды нужно открыть."))
+	UISizes.set_button_hint(read_all,ui._t("Finish the current activity first.") if busy else "Нет обычных непрочитанных писем; награды нужно открыть.")
 	for m in Mail.state(ui.career)["messages"]:
 		if m is Dictionary and Mail.requires_open(m):
-			box.add_child(ui._label(loc(ui,"Open the ELITE reward letter to acknowledge it.","Открой письмо о награде ELITE, чтобы отметить его прочитанным."),13,ui.ACCENT,true))
+			box.add_child(ui._label("Открой письмо о награде ELITE, чтобы отметить его прочитанным.",13,ui.ACCENT,true))
 			break
 	var visible: Array=[]
 	for m in Mail.state(ui.career)["messages"]:
@@ -191,7 +191,7 @@ static func build(ui,parent: Control) -> void:
 	list_frame.add_child(list)
 	var list_head:=HBoxContainer.new()
 	list.add_child(list_head)
-	var folder_title: Label=ui._label(loc(ui,"Letters","Письма"),20,ui.TEXT,true)
+	var folder_title: Label=ui._label("Письма",20,ui.TEXT,true)
 	folder_title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	list_head.add_child(folder_title)
 	list_head.add_child(ui._label(str(visible.size()),14,ui.MUTED,false))
@@ -232,9 +232,9 @@ static func build(ui,parent: Control) -> void:
 		var active := Mail.opportunity(ui.career,m)
 		var remaining := int(m.get("expires",0))-int(ui.career.get("day",1))
 		if not active.is_empty():
-			var deadline: Label=ui._label(loc(ui,"%dd left","%d дн.")%remaining,12,ui.RED if remaining<=1 else ui.ACCENT,true)
+			var deadline: Label=ui._label("%d дн."%remaining,12,ui.RED if remaining<=1 else ui.ACCENT,true)
 			deadline.name="MailDeadline_"+str(m["id"])
-			deadline.tooltip_text=loc(ui,"Awaiting response · deadline","Ожидает ответа · срок")
+			deadline.tooltip_text="Ожидает ответа · срок"
 			deadline.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 			row.add_child(deadline)
 		var date: Label=ui._label(Cal.date_text(int(m["day"])),12,ui.MUTED,false)
@@ -254,11 +254,11 @@ static func build(ui,parent: Control) -> void:
 		glyph.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		glyph.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
 		empty.add_child(glyph)
-		var heading: Label=ui._label(loc(ui,"No letters in this folder.","В этой папке нет писем."),14,ui.TEXT,true)
+		var heading: Label=ui._label("В этой папке нет писем.",14,ui.TEXT,true)
 		heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		empty.add_child(heading)
-		var hints := {"UNREAD":loc(ui,"You are up to date.","Все сообщения прочитаны."),"OFFERS":loc(ui,"New offers will appear here.","Новые предложения появятся здесь."),"NETWORK":loc(ui,"Introductions and mix invitations appear here.","Знакомства и приглашения в миксы появятся здесь."),"ARCHIVE":loc(ui,"Archived letters will appear here.","Здесь будут письма из архива.")}
-		var note: Label=ui._label(str(hints.get(str(ui.mail_filter),loc(ui,"New career messages will appear here.","Новые сообщения карьеры появятся здесь."))),12,ui.MUTED,false)
+		var hints := {"UNREAD":"Все сообщения прочитаны.","OFFERS":"Новые предложения появятся здесь.","NETWORK":"Знакомства и приглашения в миксы появятся здесь.","ARCHIVE":"Здесь будут письма из архива."}
+		var note: Label=ui._label(str(hints.get(str(ui.mail_filter),"Новые сообщения карьеры появятся здесь.")),12,ui.MUTED,false)
 		note.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		empty.add_child(note)
@@ -268,11 +268,11 @@ static func build(ui,parent: Control) -> void:
 		list.add_child(pager)
 		var prev := button(ui,pager,"‹","MailPrev",Callable(ui,"_mail_page").bind(-1))
 		prev.disabled=ui.mail_page<=0
-		UISizes.set_button_hint(prev,loc(ui,"First page","Первая страница"),loc(ui,"Previous page","Предыдущая страница"))
+		UISizes.set_button_hint(prev,"Первая страница","Предыдущая страница")
 		pager.add_child(ui._label("%d / %d"%[ui.mail_page+1,pages],12,ui.MUTED,false))
 		var next := button(ui,pager,"›","MailNext",Callable(ui,"_mail_page").bind(1))
 		next.disabled=ui.mail_page+1>=pages
-		UISizes.set_button_hint(next,loc(ui,"Last page","Последняя страница"),loc(ui,"Next page","Следующая страница"))
+		UISizes.set_button_hint(next,"Последняя страница","Следующая страница")
 
 	if wide:
 		var reader_frame:=PanelContainer.new()
@@ -298,10 +298,10 @@ static func build(ui,parent: Control) -> void:
 			emblem_empty.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			emblem_empty.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
 			reader.add_child(emblem_empty)
-			var empty_title: Label=ui._label(loc(ui,"Choose a letter","Выбери письмо"),20,ui.TEXT,true)
+			var empty_title: Label=ui._label("Выбери письмо",20,ui.TEXT,true)
 			empty_title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 			reader.add_child(empty_title)
-			var empty_note: Label=ui._label(loc(ui,"Open a letter to read its details.","Открой письмо, чтобы прочитать подробности."),14,ui.MUTED,true)
+			var empty_note: Label=ui._label("Открой письмо, чтобы прочитать подробности.",14,ui.MUTED,true)
 			empty_note.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 			reader.add_child(empty_note)
 		else:
@@ -310,7 +310,7 @@ static func build(ui,parent: Control) -> void:
 static func letter_view(ui,box: VBoxContainer,selected: Dictionary) -> void:
 	var nav := HBoxContainer.new()
 	box.add_child(nav)
-	button(ui,nav,loc(ui,"←  Back to letters","←  К письмам"),"MailClose",Callable(ui,"_mail_open").bind(0))
+	button(ui,nav,"←  К письмам","MailClose",Callable(ui,"_mail_open").bind(0))
 	var detail := VBoxContainer.new()
 	detail.name="MailDetail"
 	detail.add_theme_constant_override("separation",12)
@@ -347,60 +347,60 @@ static func letter_view(ui,box: VBoxContainer,selected: Dictionary) -> void:
 	if not status.is_empty(): detail.add_child(ui._label(status,13,ui.ACCENT if not active.is_empty() else ui.MUTED,true))
 	var content := ""
 	match str(selected["subject"]):
-		"WELCOME_MAIL": content=loc(ui,"Clubs will send actual trial invitations and contracts here. Check your mail after advancing time.","Сюда будут приходить реальные приглашения на просмотр и контракты клубов. Проверяй почту после перемотки времени.")
+		"WELCOME_MAIL": content="Сюда будут приходить реальные приглашения на просмотр и контракты клубов. Проверяй почту после перемотки времени."
 		"TRIAL_INVITE":
-			content=loc(ui,"We invite you to a three-map trial. Your performance will determine whether you receive a contract.","Приглашаем тебя на просмотр из трёх карт. По результатам решим, предложить ли контракт.")
+			content="Приглашаем тебя на просмотр из трёх карт. По результатам решим, предложить ли контракт."
 			if selected.get("terms",{}).get("source","")=="NETWORK":
-				content=loc(ui,"%s recommended you to our staff. ","%s порекомендовал тебя нашему тренерскому штабу. ")%str(selected["terms"].get("recommended_name",""))+content
+				content="%s порекомендовал тебя нашему тренерскому штабу. "%str(selected["terms"].get("recommended_name",""))+content
 		"NETWORK_INTRO":
-			content=loc(ui,"%s told me about you. Let's add each other and keep in touch.","%s рассказал мне о тебе. Давай добавимся и будем на связи.")%str(selected.get("terms",{}).get("recommended_name",""))
+			content="%s рассказал мне о тебе. Давай добавимся и будем на связи."%str(selected.get("terms",{}).get("recommended_name",""))
 		"NETWORK_MIX":
-			content=loc(ui,"Want to play a FACEIT mix? Party: %s. Join when everyone is available. The normal queue rules apply.","Го сыграем FACEIT-микс? Пати: %s. Присоединяйся, когда все свободны. Действуют обычные правила поиска.")%" + ".join(PackedStringArray(selected.get("terms",{}).get("names",[])))
-		"CONTRACT_OFFER": content=loc(ui,"We would like to offer you a place in our roster. Review the current terms below.","Хотим предложить тебе место в составе. Ознакомься с условиями ниже.")
-		"EXPIRY_REMINDER": content=loc(ui,"Review your current opportunities before the deadline.","Проверь актуальные предложения до истечения срока.")
+			content="Го сыграем FACEIT-микс? Пати: %s. Присоединяйся, когда все свободны. Действуют обычные правила поиска."%" + ".join(PackedStringArray(selected.get("terms",{}).get("names",[])))
+		"CONTRACT_OFFER": content="Хотим предложить тебе место в составе. Ознакомься с условиями ниже."
+		"EXPIRY_REMINDER": content="Проверь актуальные предложения до истечения срока."
 		"MEDICAL_INJURY":
 			var injury: Dictionary = selected.get("terms",{})
-			content = loc(ui,"%s. Expected full recovery: %s. Return to play: %s. Recovery reduces training and match readiness.","%s. Полное восстановление: %s. Возвращение к игре: %s. Пока идёт восстановление, эффективность тренировок и игр снижена.") % [Injuries.title(injury,ui.ui_language=="ru"),Cal.date_text(int(injury.get("end",selected["day"]))),Cal.date_text(int(injury.get("leave_until",selected["day"])))]
-		"MEDICAL_RETURNED": content=loc(ui,"You can play and train again. Your readiness will gradually return to normal.","Можно снова играть и тренироваться. Готовность постепенно вернётся в норму.")
-		"MEDICAL_RECOVERED": content=loc(ui,"The injury no longer affects your performance.","Травма больше не влияет на твою эффективность.")
+			content = "%s. Полное восстановление: %s. Возвращение к игре: %s. Пока идёт восстановление, эффективность тренировок и игр снижена." % [Injuries.title(injury,ui.ui_language=="ru"),Cal.date_text(int(injury.get("end",selected["day"]))),Cal.date_text(int(injury.get("leave_until",selected["day"])))]
+		"MEDICAL_RETURNED": content="Можно снова играть и тренироваться. Готовность постепенно вернётся в норму."
+		"MEDICAL_RECOVERED": content="Травма больше не влияет на твою эффективность."
 		"DM_ELITE_DROP":
 			var reward: Dictionary = selected.get("terms",{})
-			content = loc(ui,"A rare gift for your actual CYBERSHOKE training on %s: %s (%s). Market value when received: $%d in career currency. The item is already in your inventory. Keep it or trade it; this is a bonus, not regular income.","Редкий подарок за реальную тренировку на CYBERSHOKE (%s): %s (%s). Стоимость на момент получения: $%d игровых денег. Предмет уже в твоём инвентаре. Можешь оставить его или продать; это бонус, а не регулярный доход.")%[str(reward.get("map","")),str(reward.get("name",selected.get("detail",""))),str(reward.get("wear","")),int(reward.get("value",0))]
-		"DM_PRO_ONLINE": content=loc(ui,"At the time of this notice, %s were training on %s. Open CYBERSHOKE to check current availability.","На момент уведомления %s тренировались на %s. Открой CYBERSHOKE, чтобы проверить, кто сейчас на сервере.")%[str(selected.get("detail","")),str(selected.get("tag",""))]
-		"BIRTHDAY": content=loc(ui,"Congratulations! You are now %s.","Поздравляем! Тебе исполнилось %s.")%str(selected["detail"])
+			content = "Редкий подарок за реальную тренировку на CYBERSHOKE (%s): %s (%s). Стоимость на момент получения: $%d игровых денег. Предмет уже в твоём инвентаре. Можешь оставить его или продать; это бонус, а не регулярный доход."%[str(reward.get("map","")),str(reward.get("name",selected.get("detail",""))),str(reward.get("wear","")),int(reward.get("value",0))]
+		"DM_PRO_ONLINE": content="На момент уведомления %s тренировались на %s. Открой CYBERSHOKE, чтобы проверить, кто сейчас на сервере."%[str(selected.get("detail","")),str(selected.get("tag",""))]
+		"BIRTHDAY": content="Поздравляем! Тебе исполнилось %s."%str(selected["detail"])
 		"FACEIT_ELO_REFUND":
 			var terms: Dictionary = selected.get("terms", {})
-			content = loc(ui,"Report #%d confirmed. +%d ELO returned to %s for %d match(es). No match results have been changed.","Жалоба №%d подтверждена. +%d Elo возвращено на аккаунт %s. Матчей с компенсацией: %d. Результаты матчей не изменены.") % [int(terms.get("case", 0)), int(terms.get("elo", 0)), str(terms.get("account", "")), int(terms.get("matches", 0))]
-		"SALARY": content=loc(ui,"Salary credited: $%s.","Начислена зарплата: $%s.")%str(selected["detail"])
+			content = "Жалоба №%d подтверждена. +%d Elo возвращено на аккаунт %s. Матчей с компенсацией: %d. Результаты матчей не изменены." % [int(terms.get("case", 0)), int(terms.get("elo", 0)), str(terms.get("account", "")), int(terms.get("matches", 0))]
+		"SALARY": content="Начислена зарплата: $%s."%str(selected["detail"])
 		"AIM_MONTHLY_RESULT":
 			var terms: Dictionary = selected.get("terms",{})
 			var dates: Script = load("res://scripts/career_dates.gd")
-			content = loc(ui,"%s: place #%d, %d monthly Elo, %d ranked duels. Prize credited: $%d. The new month starts at zero; your lifetime AIM Elo remains unchanged.","%s: место #%d, %d Elo месяца, %d рейтинговых дуэлей. Начислено: $%d. Новый месяц начинается с нуля; общий AIM Elo сохранён.")%[dates.month_title(int(terms.get("month",1)),ui.ui_language),int(terms.get("rank",0)),int(terms.get("elo",0)),int(terms.get("played",0)),int(terms.get("prize",0))]
+			content = "%s: место #%d, %d Elo месяца, %d рейтинговых дуэлей. Начислено: $%d. Новый месяц начинается с нуля; общий AIM Elo сохранён."%[dates.month_title(int(terms.get("month",1)),ui.ui_language),int(terms.get("rank",0)),int(terms.get("elo",0)),int(terms.get("played",0)),int(terms.get("prize",0))]
 		"DM_MONTHLY_RESULT":
 			var terms: Dictionary=selected.get("terms",{})
 			var dates: Script=load("res://scripts/career_dates.gd")
-			content=loc(ui,"%s: place #%d, %d points. Prize credited: $%d. The new season has started; lifetime DM statistics are preserved.","%s: место #%d, %d очков. Начислено: $%d. Новый сезон начался; общая статистика DM сохранена.")%[dates.month_title(int(terms.get("month",1)),ui.ui_language),int(terms.get("rank",0)),int(terms.get("points",0)),int(terms.get("prize",0))]
+			content="%s: место #%d, %d очков. Начислено: $%d. Новый сезон начался; общая статистика DM сохранена."%[dates.month_title(int(terms.get("month",1)),ui.ui_language),int(terms.get("rank",0)),int(terms.get("points",0)),int(terms.get("prize",0))]
 		_: content=Strings.event_text(str(selected.get("detail","")),ui.ui_language)
 	var text: Label=ui._label(content,15,ui.TEXT,false)
 	text.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	detail.add_child(text)
 	if int(selected.get("expires",0))>0:
 		var remaining := int(selected["expires"])-int(ui.career["day"])
-		var deadline := loc(ui,"Deadline: ","Срок: ")+Cal.date_text(int(selected["expires"]))
+		var deadline := "Срок: "+Cal.date_text(int(selected["expires"]))
 		if not active.is_empty():
-			deadline += loc(ui," · %d days left"," · осталось %d дн.")%remaining
+			deadline += " · осталось %d дн."%remaining
 		var expiry: Label=ui._label(deadline,13,ui.RED if not active.is_empty() and remaining<=1 else ui.MUTED,true)
 		expiry.name="MailExpiryDetail"
 		expiry.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		detail.add_child(expiry)
 	if selected["kind"]=="OFFER" and is_connection(selected):
-		var credit: Label=ui._label(loc(ui,"Recommended by: %s","Рекомендовал: %s")%str(selected.get("terms",{}).get("recommended_name","—")),13,ui.ACCENT,true)
+		var credit: Label=ui._label("Рекомендовал: %s"%str(selected.get("terms",{}).get("recommended_name","—")),13,ui.ACCENT,true)
 		credit.name="MailReferralCredit"
 		credit.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		detail.add_child(credit)
 	if selected["kind"]=="OFFER":
 		var terms: Dictionary=active if not active.is_empty() else selected.get("terms",{})
-		var summary: Label=ui._label(loc(ui,"Salary $%d/day · win bonus $%d · %d days","Зарплата $%d/день · бонус $%d · срок %d дн.")%[int(terms.get("daily",0)),int(terms.get("win_bonus",0)),int(terms.get("duration",0))],14,ui.TEXT,true)
+		var summary: Label=ui._label("Зарплата $%d/день · бонус $%d · срок %d дн."%[int(terms.get("daily",0)),int(terms.get("win_bonus",0)),int(terms.get("duration",0))],14,ui.TEXT,true)
 		summary.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		detail.add_child(summary)
 	var actions := HFlowContainer.new()
@@ -408,37 +408,37 @@ static func letter_view(ui,box: VBoxContainer,selected: Dictionary) -> void:
 	var busy: bool = ui.match_busy or ui.activity_busy or ui.planner_running
 	var busy_reason: String = ui._t("Finish the current activity first.")
 	if not active.is_empty():
-		var titles := {"TRIAL":loc(ui,"Accept trial","Принять приглашение"),"OFFER":loc(ui,"Sign contract","Подписать контракт"),"INTRO":loc(ui,"Accept friendship","Принять заявку"),"MIX":loc(ui,"Join mix","Вступить в микс")}
+		var titles := {"TRIAL":"Принять приглашение","OFFER":"Подписать контракт","INTRO":"Принять заявку","MIX":"Вступить в микс"}
 		var accept := button(ui,actions,str(titles[selected["kind"]]),"MailAccept",Callable(ui,"_mail_action").bind("accept",int(selected["id"])),true)
 		var p: Dictionary=ui.career.get("pro_career",{})
 		var reason := ""
 		match str(selected["kind"]):
 			"TRIAL":
-				if not p.get("trial",{}).is_empty(): reason=loc(ui,"Trial already active","Уже идёт просмотр")
+				if not p.get("trial",{}).is_empty(): reason="Уже идёт просмотр"
 			"OFFER":
-				if not p.get("loan",{}).is_empty(): reason=loc(ui,"Loan active","Действует аренда")
+				if not p.get("loan",{}).is_empty(): reason="Действует аренда"
 			"INTRO":
-				reason=loc(ui,"Sign in to your main FACEIT account","Войди в основной аккаунт FACEIT") if Accounts.active_id(ui.career)!="main" or not Accounts.signed_in(ui.career) else ui._t(Rules.friend_accept_reason(ui.career,str(selected["tag"])))
+				reason="Войди в основной аккаунт FACEIT" if Accounts.active_id(ui.career)!="main" or not Accounts.signed_in(ui.career) else ui._t(Rules.friend_accept_reason(ui.career,str(selected["tag"])))
 			"MIX":
 				if not ui.party_ids.is_empty():
-					reason=loc(ui,"Leave your current party first","Сначала выйди из текущей пати")
+					reason="Сначала выйди из текущей пати"
 				else:
 					var blocked := Network.mix_reason(ui.career,active)
 					if not blocked.is_empty():
-						reason=loc(ui,"The players are unavailable or queue rules prevent joining. Try later.","Игроки заняты или правила поиска не позволяют вступить. Попробуй позже.")
+						reason="Игроки заняты или правила поиска не позволяют вступить. Попробуй позже."
 		accept.disabled=busy or not reason.is_empty()
 		UISizes.set_button_hint(accept,busy_reason if busy else reason)
 		if not reason.is_empty():
 			var explanation: Label = ui._label(reason,12,ui.MUTED,false)
 			explanation.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			detail.add_child(explanation)
-		var decline := button(ui,actions,loc(ui,"Decline","Отклонить"),"MailDecline",Callable(ui,"_mail_action").bind("decline",int(selected["id"])))
+		var decline := button(ui,actions,"Отклонить","MailDecline",Callable(ui,"_mail_action").bind("decline",int(selected["id"])))
 		decline.disabled=busy or (selected["kind"]=="INTRO" and (Accounts.active_id(ui.career)!="main" or not Accounts.signed_in(ui.career)))
-		UISizes.set_button_hint(decline,busy_reason if busy else loc(ui,"Sign in to your main FACEIT account","Войди в основной аккаунт FACEIT"))
+		UISizes.set_button_hint(decline,busy_reason if busy else "Войди в основной аккаунт FACEIT")
 		if selected["kind"] in ["TRIAL","OFFER"]:
-			button(ui,actions,loc(ui,"Compare / negotiate","Сравнить / обсудить условия"),"MailTransfers",Callable(ui,"_show_page").bind("CAREER")).disabled=ui.match_busy or ui.activity_busy or ui.planner_running
+			button(ui,actions,"Сравнить / обсудить условия","MailTransfers",Callable(ui,"_show_page").bind("CAREER")).disabled=ui.match_busy or ui.activity_busy or ui.planner_running
 		elif selected["kind"]=="INTRO" and Accounts.active_id(ui.career)=="main" and Accounts.signed_in(ui.career):
-			button(ui,actions,loc(ui,"Open profile","Открыть профиль"),"MailContact",Callable(ui,"_open_profile").bind(str(selected["tag"]),"SOCIAL")).disabled=ui.match_busy or ui.activity_busy or ui.planner_running
-	var archive := button(ui,actions,loc(ui,"Restore","Вернуть во входящие") if bool(selected.get("archived",false)) else loc(ui,"Archive","В архив"),"MailArchive",Callable(ui,"_mail_action").bind("archive",int(selected["id"])))
+			button(ui,actions,"Открыть профиль","MailContact",Callable(ui,"_open_profile").bind(str(selected["tag"]),"SOCIAL")).disabled=ui.match_busy or ui.activity_busy or ui.planner_running
+	var archive := button(ui,actions,"Вернуть во входящие" if bool(selected.get("archived",false)) else "В архив","MailArchive",Callable(ui,"_mail_action").bind("archive",int(selected["id"])))
 	archive.disabled=not active.is_empty() or busy
-	UISizes.set_button_hint(archive,busy_reason if busy else loc(ui,"Respond to the active offer before archiving.","Сначала ответь на действующее предложение."))
+	UISizes.set_button_hint(archive,busy_reason if busy else "Сначала ответь на действующее предложение.")

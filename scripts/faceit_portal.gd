@@ -27,8 +27,8 @@ const WHITE := Palette.FACEIT_TEXT
 const MUTED := Palette.FACEIT_MUTED
 const BG := Palette.FACEIT_BG
 
-static func words(ui, en: String, ru: String) -> String:
-	return ru if str(ui.ui_language)=="ru" else en
+static func words(_ui, _en: String, ru: String) -> String:
+	return ru
 
 static func line(ui, parent: Control, value: String, size: int = 12, tint: Color = WHITE, strong: bool = false) -> Label:
 	var item: Label = ui._label(value,size,tint,strong)
@@ -101,19 +101,19 @@ static func header(ui) -> void:
 		line(ui,name_row,Accounts.nickname(c),25,WHITE,true)
 		AgeUI.chip(name_row,profile,int(c.get("day",1)),ui.ui_language,Color("#ffb37b"))
 	else:
-		line(ui,text,words(ui,"Enter the arena","Твой путь на FACEIT начинается здесь"),34,WHITE,true)
-		line(ui,text,words(ui,"Choose your account to access competitive matchmaking.","Выбери аккаунт, чтобы открыть соревновательный матчмейкинг."),16,MUTED)
+		line(ui,text,"Твой путь на FACEIT начинается здесь",34,WHITE,true)
+		line(ui,text,"Выбери аккаунт, чтобы открыть соревновательный матчмейкинг.",16,MUTED)
 	if (Accounts.signed_in(c) and not ui.faceit_login_required):
 		line(ui,text,"%s · %d ELO · EU CENTRAL" % ["LVL %d"%LevelBadge.level(int(profile["elo"])),int(profile["elo"])],14,ORANGE,true)
-		line(ui,text,words(ui,"LOCAL PLATFORM SESSION","ЛОКАЛЬНАЯ СЕССИЯ ПЛАТФОРМЫ"),10,MUTED)
+		line(ui,text,"ЛОКАЛЬНАЯ СЕССИЯ ПЛАТФОРМЫ",10,MUTED)
 	else:
-		line(ui,text,words(ui,"Your career and account data stay saved.","Данные карьеры и аккаунтов сохраняются."),12,MUTED)
+		line(ui,text,"Данные карьеры и аккаунтов сохраняются.",12,MUTED)
 	var art := Art.view(Art.faceit_banner(),Vector2(175,88) if logged_in else Vector2(220,128))
 	row.add_child(art)
 	var nav := HFlowContainer.new()
 	banner.add_child(nav)
 	if (Accounts.signed_in(c) and not ui.faceit_login_required) and ui.faceit_tab != "PLAY":
-		for item in [["ACCOUNTS",words(ui,"ACCOUNTS","АККАУНТЫ")],["AVATARS",words(ui,"AVATAR","АВАТАРКА")]]:
+		for item in [["ACCOUNTS","АККАУНТЫ"],["AVATARS","АВАТАРКА"]]:
 			var tab: Button = orange_button(ui,str(item[1]),Callable(ui,"_set_faceit_tab").bind(str(item[0])),ui.faceit_tab==item[0])
 			tab.name = "FaceitAccountTab" + str(item[0])
 			tab.disabled = ui.match_busy or ui.activity_busy or ui.room_open
@@ -126,8 +126,8 @@ static func accounts(ui) -> void:
 	MatchmakingDesign.surface(card)
 	card.name = "FaceitAccountPicker"
 	line(ui,card,"FACEIT / CS2",12,ORANGE,true)
-	line(ui,card,words(ui,"Choose your account","Выбери аккаунт"),36,WHITE,true)
-	line(ui,card,words(ui,"Local simulation only. Do not enter real FACEIT credentials.","Это внутриигровая авторизация. Не вводи реальные пароли FACEIT."),12,MUTED)
+	line(ui,card,"Выбери аккаунт",36,WHITE,true)
+	line(ui,card,"Это внутриигровая авторизация. Не вводи реальные пароли FACEIT.",12,MUTED)
 	var busy: bool = ui._faceit_account_busy()
 	var confirmed: bool = Accounts.signed_in(c) and not ui.faceit_login_required
 	var slots := _flow(card)
@@ -148,7 +148,7 @@ static func accounts(ui) -> void:
 	for slot in range(positions.size()):
 		var key := str(positions[slot])
 		if key.is_empty():
-			var empty := panel(ui,slots,words(ui,"FREE SLOT","СВОБОДНЫЙ СЛОТ"),220)
+			var empty := panel(ui,slots,"СВОБОДНЫЙ СЛОТ",220)
 			var empty_frame := empty.get_parent().get_parent() as PanelContainer
 			empty_frame.add_theme_stylebox_override("panel",ui._make_style(Color("#19181c"),Color("#3b2b31"),9))
 			var empty_space := Control.new()
@@ -156,8 +156,8 @@ static func accounts(ui) -> void:
 			empty.add_child(empty_space)
 			var placeholder := line(ui,empty,"＋",42,Color("#80616a"),true)
 			placeholder.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-			line(ui,empty,words(ui,"New account","Новый аккаунт"),18,MUTED,true).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-			line(ui,empty,words(ui,"Registration · $100","Регистрация · $100"),12,ORANGE).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+			line(ui,empty,"Новый аккаунт",18,MUTED,true).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+			line(ui,empty,"Регистрация · $100",12,ORANGE).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 			var bottom_space := Control.new()
 			bottom_space.size_flags_vertical=Control.SIZE_EXPAND_FILL
 			empty.add_child(bottom_space)
@@ -174,7 +174,7 @@ static func accounts(ui) -> void:
 		skin.shadow_color=Color(accent,0.08 if featured else 0.02)
 		skin.shadow_size=3 if featured else 1
 		frame.add_theme_stylebox_override("panel",skin)
-		line(ui,entry,words(ui,"HIGHEST ELO","МАКСИМАЛЬНЫЙ ELO") if featured else words(ui,"ACCOUNT","АККАУНТ"),12,accent,true)
+		line(ui,entry,"МАКСИМАЛЬНЫЙ ELO" if featured else "АККАУНТ",12,accent,true)
 		var row := HBoxContainer.new()
 		entry.add_child(row)
 		row.add_child(Art.view(Art.account_avatar(c,"you",key),Vector2(96,96) if featured else Vector2(76,76)))
@@ -182,8 +182,8 @@ static func accounts(ui) -> void:
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(info)
 		line(ui,info,str(account["name"]),19,WHITE,true)
-		line(ui,info,words(ui,"MAIN ACCOUNT","ОСНОВНОЙ АККАУНТ") if key=="main" else words(ui,"ALT ACCOUNT","ДОПОЛНИТЕЛЬНЫЙ"),11,MUTED)
-		line(ui,info,words(ui,"LEVEL %d","УРОВЕНЬ %d")%level,14,accent,true)
+		line(ui,info,"ОСНОВНОЙ АККАУНТ" if key=="main" else "ДОПОЛНИТЕЛЬНЫЙ",11,MUTED)
+		line(ui,info,"УРОВЕНЬ %d"%level,14,accent,true)
 		var totals: Dictionary = Accounts.value(c,key,"stats_totals",{})
 		var deaths := int(totals.get("deaths",0))
 		var kd := "%.2f" % (float(totals.get("kills",0))/deaths) if deaths>0 else "—"
@@ -196,13 +196,13 @@ static func accounts(ui) -> void:
 		entry.add_child(metrics)
 		var kd_tile := panel(ui,metrics,"K/D")
 		line(ui,kd_tile,kd,20,MUTED if deaths<=0 else Color("#65d6a0") if float(kd)>=1.15 else Color("#ef7885") if float(kd)<0.85 else WHITE,true)
-		var match_tile := panel(ui,metrics,words(ui,"MATCHES","МАТЧИ"))
+		var match_tile := panel(ui,metrics,"МАТЧИ")
 		line(ui,match_tile,str(int(Accounts.value(c,key,"matches",0))),20,WHITE,true)
 		var spacer := Control.new()
 		spacer.size_flags_vertical=Control.SIZE_EXPAND_FILL
 		entry.add_child(spacer)
 		var active: bool = key==state["active"] and confirmed
-		var status_text := words(ui,"● SIGNED IN","● В СЕТИ") if active else words(ui,"● LAST USED","● ПОСЛЕДНИЙ ВХОД") if key==state["active"] else words(ui,"○ READY TO SIGN IN","○ ГОТОВ К ВХОДУ")
+		var status_text := "● В СЕТИ" if active else "● ПОСЛЕДНИЙ ВХОД" if key==state["active"] else "○ ГОТОВ К ВХОДУ"
 		line(ui,entry,status_text,11,Color("#65d6a0") if active else ORANGE if key==state["active"] else MUTED,true)
 		var has_pin := not str(account.get("pin_digest","")).is_empty()
 		var pin: LineEdit = null
@@ -214,7 +214,7 @@ static func accounts(ui) -> void:
 			pin.max_length = 8
 			pin.placeholder_text = "PIN (4–8)"
 			actions.add_child(pin)
-		var login := orange_button(ui,words(ui,"ACTIVE","АКТИВЕН") if active else words(ui,"SIGN IN","ВОЙТИ"),Callable(ui,"_faceit_sign_in_input").bind(key,pin),not active)
+		var login := orange_button(ui,"АКТИВЕН" if active else "ВОЙТИ",Callable(ui,"_faceit_sign_in_input").bind(key,pin),not active)
 		login.name = "FaceitLogin_" + key
 		login.custom_minimum_size.y=46
 		login.add_theme_font_size_override("font_size",18)
@@ -224,7 +224,7 @@ static func accounts(ui) -> void:
 		login.disabled = active or busy
 		SharedSkin.set_button_hint(login,ui._t("Already signed in.") if active else ui._t("Finish the current activity first."))
 		actions.add_child(login)
-		var remove := orange_button(ui,words(ui,"DELETE","УДАЛИТЬ"),Callable(ui,"_faceit_delete_input").bind(key),false)
+		var remove := orange_button(ui,"УДАЛИТЬ",Callable(ui,"_faceit_delete_input").bind(key),false)
 		remove.name = "FaceitDelete_" + key
 		remove.custom_minimum_size.y=30
 		remove.add_theme_font_size_override("font_size",12)
@@ -232,17 +232,17 @@ static func accounts(ui) -> void:
 		remove.add_theme_stylebox_override("hover",ui._make_style(Color("#cf4049"),Color("#ef646c"),4))
 		remove.add_theme_stylebox_override("pressed",ui._make_style(Color("#822029"),Color("#a92d35"),4))
 		remove.disabled = busy or bool(account.get("locked", false))
-		SharedSkin.set_button_hint(remove,words(ui,"Borrowed account must be returned to its owner.","Временный аккаунт нужно вернуть владельцу.") if bool(account.get("locked",false)) else ui._t("Finish the current activity first."))
+		SharedSkin.set_button_hint(remove,"Временный аккаунт нужно вернуть владельцу." if bool(account.get("locked",false)) else ui._t("Finish the current activity first."))
 		actions.add_child(remove)
 		if active:
-			line(ui,entry,words(ui,"PIN enabled","PIN включён") if has_pin else words(ui,"No local PIN","Без локального PIN"),11,MUTED)
-	var create_card := panel(ui,card,words(ui,"NEW ACCOUNT","НОВЫЙ АККАУНТ"))
+			line(ui,entry,"PIN включён" if has_pin else "Без локального PIN",11,MUTED)
+	var create_card := panel(ui,card,"НОВЫЙ АККАУНТ")
 	MatchmakingDesign.surface(create_card)
 	var funds := HBoxContainer.new()
 	create_card.add_child(funds)
-	var wallet := line(ui,funds,words(ui,"Balance: $%d","Баланс: $%d") % int(c.get("pro_career",{}).get("balance",0)),16,Color("#65d6a0") if Accounts.can_afford_registration(c) else Color("#efad79"),true)
+	var wallet := line(ui,funds,"Баланс: $%d" % int(c.get("pro_career",{}).get("balance",0)),16,Color("#65d6a0") if Accounts.can_afford_registration(c) else Color("#efad79"),true)
 	wallet.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	line(ui,funds,words(ui,"Registration fee · $100","Стоимость регистрации · $100"),13,ORANGE,true)
+	line(ui,funds,"Стоимость регистрации · $100",13,ORANGE,true)
 	var capacity := ProgressBar.new()
 	capacity.max_value=Accounts.LIMIT
 	capacity.value=state["own"].size()
@@ -251,50 +251,50 @@ static func accounts(ui) -> void:
 	capacity.add_theme_stylebox_override("background",ui._make_style(Color("#1d1b20"),Color("#3c2c33"),3))
 	capacity.add_theme_stylebox_override("fill",ui._make_style(Color("#a65a66"),Color("#b76b76"),3))
 	create_card.add_child(capacity)
-	line(ui,create_card,words(ui,"Slots used: %d / %d","Занято слотов: %d / %d") % [state["own"].size(),Accounts.LIMIT],12,MUTED,true)
+	line(ui,create_card,"Занято слотов: %d / %d" % [state["own"].size(),Accounts.LIMIT],12,MUTED,true)
 	var nick := LineEdit.new()
-	nick.placeholder_text = words(ui,"New FACEIT nickname","Новый ник FACEIT")
+	nick.placeholder_text = "Новый ник FACEIT"
 	nick.max_length = 20
 	var registration_row := _flow(create_card)
 	registration_row.add_theme_constant_override("h_separation",10)
 	nick.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	nick.custom_minimum_size.y=42
 	registration_row.add_child(nick)
-	var create := orange_button(ui,words(ui,"REGISTER · $100","РЕГИСТРАЦИЯ · $100"),Callable(ui,"_faceit_create_input").bind(nick))
+	var create := orange_button(ui,"РЕГИСТРАЦИЯ · $100",Callable(ui,"_faceit_create_input").bind(nick))
 	create.name = "FaceitRegisterAccount"
 	create.custom_minimum_size.y=42
 	create.disabled = busy or state["own"].size()>=Accounts.LIMIT or not Accounts.can_afford_registration(c)
-	var registration_reason: String = ui._t("Finish the current activity first.") if busy else ui._t("No free account slots.") if state["own"].size()>=Accounts.LIMIT else words(ui,"You need $100 to register.","Для регистрации необходимо $100.")
+	var registration_reason: String = ui._t("Finish the current activity first.") if busy else ui._t("No free account slots.") if state["own"].size()>=Accounts.LIMIT else "Для регистрации необходимо $100."
 	SharedSkin.set_button_hint(create,registration_reason)
 	if state["own"].size()>=Accounts.LIMIT:
 		line(ui,create_card,ui._t("No free account slots."),12,MUTED)
 	if not Accounts.can_afford_registration(c):
-		line(ui,create_card,words(ui,"You need $100 to register.","Для регистрации необходимо $100."),12,MUTED)
+		line(ui,create_card,"Для регистрации необходимо $100.",12,MUTED)
 	create.custom_minimum_size.x=190
 	registration_row.add_child(create)
 	if confirmed and Accounts.active_id(c)=="main" and int(c["matches"])==0:
-		var rename := orange_button(ui,words(ui,"SET MAIN NICKNAME","ИЗМЕНИТЬ ОСНОВНОЙ НИК"),Callable(ui,"_faceit_rename_input").bind(nick),false)
+		var rename := orange_button(ui,"ИЗМЕНИТЬ ОСНОВНОЙ НИК",Callable(ui,"_faceit_rename_input").bind(nick),false)
 		rename.disabled = busy
 		SharedSkin.set_button_hint(rename,ui._t("Finish the current activity first."))
 		create_card.add_child(rename)
 	if confirmed:
-		var security := panel(ui,card,words(ui,"LOCAL ACCOUNT PIN","ЛОКАЛЬНЫЙ PIN"))
-		line(ui,security,words(ui,"Optional convenience lock, not secure online authentication. Leave new PIN blank to remove it.","Необязательная локальная блокировка, не интернет-авторизация. Пустой новый PIN удаляет блокировку."),11,MUTED)
+		var security := panel(ui,card,"ЛОКАЛЬНЫЙ PIN")
+		line(ui,security,"Необязательная локальная блокировка, не интернет-авторизация. Пустой новый PIN удаляет блокировку.",11,MUTED)
 		var old_pin := LineEdit.new()
 		old_pin.secret = true
 		old_pin.max_length = 8
-		old_pin.placeholder_text = words(ui,"Current PIN (if set)","Текущий PIN (если есть)")
+		old_pin.placeholder_text = "Текущий PIN (если есть)"
 		security.add_child(old_pin)
 		var new_pin := LineEdit.new()
 		new_pin.secret = true
 		new_pin.max_length = 8
-		new_pin.placeholder_text = words(ui,"New PIN, 4–8 digits","Новый PIN, 4–8 цифр")
+		new_pin.placeholder_text = "Новый PIN, 4–8 цифр"
 		security.add_child(new_pin)
-		var change := orange_button(ui,words(ui,"SAVE PIN","СОХРАНИТЬ PIN"),Callable(ui,"_faceit_pin_input").bind(old_pin,new_pin),false)
+		var change := orange_button(ui,"СОХРАНИТЬ PIN",Callable(ui,"_faceit_pin_input").bind(old_pin,new_pin),false)
 		change.disabled = busy
 		SharedSkin.set_button_hint(change,ui._t("Finish the current activity first."))
 		security.add_child(change)
-		var logout := orange_button(ui,words(ui,"SIGN OUT","ВЫЙТИ ИЗ АККАУНТА"),Callable(ui,"_faceit_sign_out"),false)
+		var logout := orange_button(ui,"ВЫЙТИ ИЗ АККАУНТА",Callable(ui,"_faceit_sign_out"),false)
 		logout.name = "FaceitSignOut"
 		logout.disabled = busy
 		SharedSkin.set_button_hint(logout,ui._t("Finish the current activity first."))
@@ -304,16 +304,16 @@ static func accounts(ui) -> void:
 
 static func avatars(ui) -> void:
 	var c: Dictionary = ui.career
-	var card := panel(ui,ui.page_container,words(ui,"CHOOSE YOUR AVATAR","ВЫБЕРИ АВАТАРКУ"))
+	var card := panel(ui,ui.page_container,"ВЫБЕРИ АВАТАРКУ")
 	card.name = "FaceitAvatarPicker"
-	line(ui,card,words(ui,"30 unique variants for this account. Changes do not affect your other accounts.","30 вариантов для этого аккаунта. Другие аккаунты не меняются."),12,MUTED)
+	line(ui,card,"30 вариантов для этого аккаунта. Другие аккаунты не меняются.",12,MUTED)
 	var state := Accounts.state(c)
 	var key := "you:"+str(c.get("player_name","ROOKIE"))+":"+str(state["active"])
 	var grid := HFlowContainer.new()
 	grid.add_theme_constant_override("h_separation",8)
 	grid.add_theme_constant_override("v_separation",8)
 	card.add_child(grid)
-	var labels := [words(ui,"ANIME","АНИМЕ"),words(ui,"MASCOT","МАСКОТ"),words(ui,"EMBLEM","ЭМБЛЕМА"),words(ui,"PIXEL","ПИКСЕЛЬ"),words(ui,"CYBER","КИБЕР")]
+	var labels := ["АНИМЕ","МАСКОТ","ЭМБЛЕМА","ПИКСЕЛЬ","КИБЕР"]
 	var selected := Accounts.avatar_choice(c)
 	for i in range(Accounts.AVATAR_CHOICES):
 		var button := orange_button(ui,"%s %02d" % [labels[i%5],i+1],Callable(ui,"_faceit_set_avatar").bind(i),selected==i)
@@ -361,7 +361,7 @@ static func profile_banner(ui, profile: Dictionary, rank: int, club_tag: String 
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(text)
 	text.add_theme_constant_override("separation",3)
-	line(ui,text,words(ui,"FACEIT  /  PLAYER PROFILE","FACEIT  /  ПРОФИЛЬ ИГРОКА"),11,ProfileHUD.ORANGE,true)
+	line(ui,text,"FACEIT  /  ПРОФИЛЬ ИГРОКА",11,ProfileHUD.ORANGE,true)
 	ProfileName.add(ui,text,profile,str(profile["name"]),28 if compact else 34,WHITE,280.0)
 	var identity_meta := HFlowContainer.new()
 	identity_meta.add_theme_constant_override("h_separation",8)
@@ -373,13 +373,13 @@ static func profile_banner(ui, profile: Dictionary, rank: int, club_tag: String 
 	if person_visible and Special.is_identity(str(profile["id"])):
 		var signature := line(ui,identity_meta,"♛ "+Special.profile_status(profile,int(ui.career.get("day",1)),ui.ui_language),12,Color("#e6bc7c"),true)
 		signature.name="EvilArthasStatus"
-		signature.tooltip_text=words(ui,"Fictional character signature, not a real-world statement.","Шуточный статус игрового персонажа, не цитата реального человека.")
+		signature.tooltip_text="Шуточный статус игрового персонажа, не цитата реального человека."
 	var buttons := HFlowContainer.new()
 	buttons.name="ProfileHudPrimaryActions"
 	buttons.add_theme_constant_override("h_separation",6)
 	text.add_child(buttons)
 	if str(profile["id"])=="you" and Accounts.signed_in(ui.career):
-		var edit := orange_button(ui,words(ui,"CHANGE AVATAR","СМЕНИТЬ АВАТАРКУ"),Callable(ui,"_set_faceit_tab").bind("AVATARS"),false)
+		var edit := orange_button(ui,"СМЕНИТЬ АВАТАРКУ",Callable(ui,"_set_faceit_tab").bind("AVATARS"),false)
 		edit.disabled = ui.match_busy or ui.activity_busy or ui.room_open
 		buttons.add_child(edit)
 	elif str(profile["id"])!="you" and Accounts.signed_in(ui.career):
@@ -406,7 +406,7 @@ static func profile_banner(ui, profile: Dictionary, rank: int, club_tag: String 
 		team_link.expand_icon=true
 		team_link.custom_minimum_size.x=clampf(team_link.get_theme_font("font").get_string_size(team_link.text,HORIZONTAL_ALIGNMENT_LEFT,-1,team_link.get_theme_font_size("font_size")).x+38.0,124.0,260.0)
 		team_link.disabled = ui.match_busy or ui.activity_busy or ui.planner_running or ui.room_open or ui.role_selecting or ui.dm_waiting
-		team_link.tooltip_text = words(ui,"Open club profile","Открыть страницу команды")
+		team_link.tooltip_text = "Открыть страницу команды"
 		buttons.add_child(team_link)
 	for control in buttons.get_children():
 		if control is Button: ProfileHUD.button(ui,control,control.name!="FaceitProfileTeamLink" and str(profile["id"])!="you")
@@ -415,13 +415,13 @@ static func profile_banner(ui, profile: Dictionary, rank: int, club_tag: String 
 	var link_account_uid := str(profile.get("account_uid",link_id))
 	var link := Button.new()
 	link.name="FaceitProfileLink"
-	link.text=words(ui,"LINK profile ↗","Профиль LINK ↗") if linked else words(ui,"LINK not disclosed","Связь с LINK не раскрыта")
+	link.text="Профиль LINK ↗" if linked else "Связь с LINK не раскрыта"
 	link.icon=Art.nav_icon("LINK",false)
 	link.add_theme_constant_override("icon_max_width",17)
 	link.expand_icon=true
 	link.custom_minimum_size=Vector2(145,30)
 	link.disabled=not linked or ui.match_busy or ui.activity_busy or ui.planner_running or ui.room_open or ui.role_selecting or ui.dm_waiting
-	link.tooltip_text=words(ui,"Open linked identity","Открыть привязанный профиль личности") if linked else words(ui,"No public connection for this account","У этого аккаунта нет доступной привязки LINK")
+	link.tooltip_text="Открыть привязанный профиль личности" if linked else "У этого аккаунта нет доступной привязки LINK"
 	buttons.add_child(link)
 	ProfileHUD.button(ui,link,false)
 	var accent := Color("#b39aff") if linked else Color("#91a6be")
@@ -446,7 +446,7 @@ static func profile_banner(ui, profile: Dictionary, rank: int, club_tag: String 
 	elo_value.name="ProfileHudElo"
 	elo_value.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	var gain := Rules.season_gain(ui.career,profile)
-	var season := ProfileHUD.label(ui,elo_box,words(ui,"Season %+d","Сезон %+d")%gain,12,ProfileHUD.GREEN if gain>0 else ProfileHUD.RED if gain<0 else ProfileHUD.MUTED,true)
+	var season := ProfileHUD.label(ui,elo_box,"Сезон %+d"%gain,12,ProfileHUD.GREEN if gain>0 else ProfileHUD.RED if gain<0 else ProfileHUD.MUTED,true)
 	season.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	ProfileFinish.rank_meter(elo_box,int(profile["elo"]),ui.ui_language=="ru")
 	var social := VBoxContainer.new()
@@ -462,9 +462,9 @@ static func _room_extras(ui,box: Control,p: Dictionary) -> void:
 	# account's recent loss streak as an observable warning instead.
 	var losses := int(p.get("recent_loss_streak",World.recent_loss_streak(p)))
 	if losses>=3:
-		var tilt := line(ui,box,words(ui,"POSSIBLE TILT","ВОЗМОЖЕН ТИЛЬТ"),11,ORANGE,true)
+		var tilt := line(ui,box,"ВОЗМОЖЕН ТИЛЬТ",11,ORANGE,true)
 		tilt.name="TiltBadge"
-		tilt.tooltip_text=words(ui,"Three recent losses; possible tilt, not a confirmed mental state.","Три недавних поражения: возможный тильт, не подтверждённое состояние.")
+		tilt.tooltip_text="Три недавних поражения: возможный тильт, не подтверждённое состояние."
 
 static func room_overview(ui, lobby: Dictionary, live: bool, parent: Control = null) -> VBoxContainer:
 	var root := Matchroom.column(ui.page_container if parent==null else parent)
@@ -485,7 +485,7 @@ static func room_overview(ui, lobby: Dictionary, live: bool, parent: Control = n
 			var a:=int(ui.room_result.get("our_score",-1))
 			var b:=int(ui.room_result.get("enemy_score",-1))
 			var result_row:=Matchroom.horizontal(cols[side*2],6)
-			var team_label:=Matchroom.label(result_row,words(ui,"YOUR TEAM","ВАША КОМАНДА") if side==0 else words(ui,"OPPONENTS","СОПЕРНИКИ"),12,Matchroom.MUTED)
+			var team_label:=Matchroom.label(result_row,"ВАША КОМАНДА" if side==0 else "СОПЕРНИКИ",12,Matchroom.MUTED)
 			team_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			Matchroom.ResultBadge.make(result_row,a if side==0 else b,b if side==0 else a,ui.ui_language=="ru")
 		var roster: Array=lobby.get("ours" if side==0 else "theirs",[])
@@ -500,18 +500,18 @@ static func room_overview(ui, lobby: Dictionary, live: bool, parent: Control = n
 	Matchroom.map_panel(ui,middle,str(lobby.get("map","MIRAGE")),lobby.get("map_votes",{}))
 	Matchroom.label(middle,"EU CENTRAL  ·  ELO %+d / %+d"%[int(lobby.get("gain",0)),int(lobby.get("loss",0))],12,Matchroom.MUTED)
 	if not live:
-		Matchroom.action(middle,words(ui,"WATCH DEMO","СМОТРЕТЬ РАУНДЫ"),Callable(ui,"_select_page_section").bind("EVENTS"))
-		Matchroom.action(middle,words(ui,"BACK TO MATCHMAKING","В МАТЧМЕЙКИНГ"),Callable(ui,"_close_room"),true)
-		Matchroom.action(middle,words(ui,"CONTACT / REPORT PLAYER","ЖАЛОБА НА ИГРОКА"),Callable(ui,"_select_page_section").bind("SOCIAL"))
+		Matchroom.action(middle,"СМОТРЕТЬ РАУНДЫ",Callable(ui,"_select_page_section").bind("EVENTS"))
+		Matchroom.action(middle,"В МАТЧМЕЙКИНГ",Callable(ui,"_close_room"),true)
+		Matchroom.action(middle,"ЖАЛОБА НА ИГРОКА",Callable(ui,"_select_page_section").bind("SOCIAL"))
 	elif not ui.role_selecting:
-		Matchroom.action(middle,words(ui,"LIVE SCOREBOARD","ТАБЛИЦА МАТЧА"),Callable(ui,"_select_page_section").bind("BOARD"),true)
-		Matchroom.label(middle,words(ui,"The match will result automatically.","Матч завершится автоматически."),12,Matchroom.MUTED)
+		Matchroom.action(middle,"ТАБЛИЦА МАТЧА",Callable(ui,"_select_page_section").bind("BOARD"),true)
+		Matchroom.label(middle,"Матч завершится автоматически.",12,Matchroom.MUTED)
 	# Player actions remain available through pages inside their own panel.
 	var contacts_frame:=Matchroom.column(middle)
 	contacts_frame.hide()
 	ui._add_match_friend_notice(contacts_frame)
 	var contacts:=UISizes.bounded_list(contacts_frame,136,"MatchroomContacts")
-	var toggle := Matchroom.action(middle,words(ui,"PLAYER ACTIONS","ДЕЙСТВИЯ С ИГРОКАМИ"),func(): contacts_frame.visible=not contacts_frame.visible)
+	var toggle := Matchroom.action(middle,"ДЕЙСТВИЯ С ИГРОКАМИ",func(): contacts_frame.visible=not contacts_frame.visible)
 	toggle.name="MatchroomPlayerActions"
 	middle.move_child(toggle,contacts_frame.get_index())
 	for p in lobby.get("ours",[])+lobby.get("theirs",[]):
@@ -520,7 +520,7 @@ static func room_overview(ui, lobby: Dictionary, live: bool, parent: Control = n
 		ui._add_match_friend_action(contacts,str(p.get("id","")))
 	if not ui.party_ids.is_empty():
 		var party := Matchroom.panel(middle)
-		Matchroom.label(party,words(ui,"PARTY","ПАТИ")+"  %d / 5"%(ui.party_ids.size()+1),13)
+		Matchroom.label(party,"ПАТИ"+"  %d / 5"%(ui.party_ids.size()+1),13)
 		for id in ui.party_ids:
 			var person := World.profile(ui.career,str(id))
 			if not person.is_empty(): party.add_child(ui._nickname_button(str(id),str(person["name"]),12,Matchroom.MUTED))
@@ -536,7 +536,7 @@ static func chrome(ui, sidebar: ScrollContainer, top: HBoxContainer) -> void:
 	var c: Dictionary = ui.career
 	var busy: bool = ui.match_busy or ui.activity_busy
 	var logged_in: bool = Accounts.signed_in(c) and not ui.faceit_login_required
-	var account_text := Accounts.nickname(c) if logged_in else words(ui,"SIGN IN","ВОЙТИ")
+	var account_text := Accounts.nickname(c) if logged_in else "ВОЙТИ"
 	var account_icon := Art.account_avatar(c,"you")
 	# Preserve existing controls, focus and search input when a data refresh
 	# leaves the surrounding FACEIT navigation unchanged.
@@ -554,7 +554,7 @@ static func chrome(ui, sidebar: ScrollContainer, top: HBoxContainer) -> void:
 		brand.custom_minimum_size.x=135
 		brand.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		brand.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-		var back:=orange_button(ui,words(ui,"← BACK TO CAREER","← В КАРЬЕРУ"),Callable(ui,"_exit_faceit_workspace"),false)
+		var back:=orange_button(ui,"← В КАРЬЕРУ",Callable(ui,"_exit_faceit_workspace"),false)
 		back.name="ExitFaceit"
 		back.disabled=busy
 		back.custom_minimum_size.x=155
@@ -575,16 +575,16 @@ static func chrome(ui, sidebar: ScrollContainer, top: HBoxContainer) -> void:
 	line(ui,nav,"CS2  ·  EU CENTRAL",11,MUTED,true)
 	
 	var items := [
-		["PLAY",words(ui,"Play","Играть"),Callable(ui,"_faceit_open_play")],
-		["PROFILE",words(ui,"Profile","Профиль"),Callable(ui,"_faceit_profile")],
-		["LADDER",words(ui,"Ranking","Рейтинг"),Callable(ui,"_show_page").bind("LADDER")],
-		["STATS",words(ui,"Track","Статистика"),Callable(ui,"_show_page").bind("STATS")],
-		["MATCHES",words(ui,"Match history","История матчей"),Callable(ui,"_set_faceit_tab").bind("MATCHES")],
-		["SOCIAL",words(ui,"Friends","Друзья"),Callable(ui,"_show_page").bind("SOCIAL")],
-		["LIVE",words(ui,"LIVE matches","LIVE · Матчи"),Callable(ui,"_open_live_list")],
-		["FACEIT_MONTHLY",words(ui,"Monthly ladder","Ладдер месяца"),Callable(ui,"_show_page").bind("FACEIT_MONTHLY")],
-		["FACEIT_SEASON",words(ui,"Season","Сезон"),Callable(ui,"_show_page").bind("FACEIT_SEASON")],
-		["REPORTS",words(ui,"Reports","Жалобы"),Callable(ui,"_set_faceit_tab").bind("REPORTS")]
+		["PLAY","Играть",Callable(ui,"_faceit_open_play")],
+		["PROFILE","Профиль",Callable(ui,"_faceit_profile")],
+		["LADDER","Рейтинг",Callable(ui,"_show_page").bind("LADDER")],
+		["STATS","Статистика",Callable(ui,"_show_page").bind("STATS")],
+		["MATCHES","История матчей",Callable(ui,"_set_faceit_tab").bind("MATCHES")],
+		["SOCIAL","Друзья",Callable(ui,"_show_page").bind("SOCIAL")],
+		["LIVE","LIVE · Матчи",Callable(ui,"_open_live_list")],
+		["FACEIT_MONTHLY","Ладдер месяца",Callable(ui,"_show_page").bind("FACEIT_MONTHLY")],
+		["FACEIT_SEASON","Сезон",Callable(ui,"_show_page").bind("FACEIT_SEASON")],
+		["REPORTS","Жалобы",Callable(ui,"_set_faceit_tab").bind("REPORTS")]
 	]
 	for item in items:
 		var key := str(item[0])
@@ -607,7 +607,7 @@ static func chrome(ui, sidebar: ScrollContainer, top: HBoxContainer) -> void:
 		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		SharedSkin.set_button_hint(button,ui._t("Finish the current activity first.") if busy else ui._t("Sign in to FACEIT first."))
 		nav.add_child(button)
-	var exit_button := orange_button(ui,words(ui,"← BACK TO CAREER","← В КАРЬЕРУ"),Callable(ui,"_exit_faceit_workspace"),false)
+	var exit_button := orange_button(ui,"← В КАРЬЕРУ",Callable(ui,"_exit_faceit_workspace"),false)
 	exit_button.name = "ExitFaceit"
 	exit_button.disabled = busy
 	SharedSkin.set_button_hint(exit_button,ui._t("Finish the current activity first."))
@@ -620,7 +620,7 @@ static func chrome(ui, sidebar: ScrollContainer, top: HBoxContainer) -> void:
 
 	var search := LineEdit.new()
 	search.name = "FaceitSearch"
-	search.placeholder_text = words(ui,"Search FACEIT · Enter","Поиск в FACEIT · Enter")
+	search.placeholder_text = "Поиск в FACEIT · Enter"
 	if ui.active_page == "LADDER":
 		search.text = ui.ladder_search
 	search.custom_minimum_size.x = 180
@@ -667,7 +667,7 @@ static func _column(parent: Control, minimum: float, ratio: float = 1.0) -> VBox
 static func _metric_row(ui, parent: Control, profile: Dictionary, stats: Dictionary) -> void:
 	var row := _flow(parent)
 	var rated := int(stats["count"])>0
-	for item in [["Rating","%.2f" % float(stats["rating"]) if float(stats["rating"])>=0 else "—"],["K/D","%.2f" % float(stats["kd"]) if rated else "—"],["ADR","%.1f" % float(stats["adr"]) if float(stats["adr"])>=0 else "—"],["HS%","%.0f%%" % float(stats["hs"]) if rated else "—"],[words(ui,"Win rate","Победы, %"),"%.0f%%" % float(stats["winrate"]) if rated else "—"]]:
+	for item in [["Rating","%.2f" % float(stats["rating"]) if float(stats["rating"])>=0 else "—"],["K/D","%.2f" % float(stats["kd"]) if rated else "—"],["ADR","%.1f" % float(stats["adr"]) if float(stats["adr"])>=0 else "—"],["HS%","%.0f%%" % float(stats["hs"]) if rated else "—"],["Победы, %","%.0f%%" % float(stats["winrate"]) if rated else "—"]]:
 		var frame := PanelContainer.new()
 		frame.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		frame.custom_minimum_size.x=54
@@ -689,7 +689,7 @@ static func _trend(ui, parent: Control, profile: Dictionary) -> void:
 		if item is Dictionary and (item.get("rating") is float or item.get("rating") is int) and float(item["rating"])>=0:
 			samples.append(float(item["rating"]))
 	var chart := Charts.new()
-	chart.configure("TREND",samples,PackedStringArray([words(ui,"NO MATCH DATA","НЕТ ДАННЫХ МАТЧЕЙ"),words(ui,"LAST 20 MATCHES","ПОСЛЕДНИЕ 20 МАТЧЕЙ")]))
+	chart.configure("TREND",samples,PackedStringArray(["НЕТ ДАННЫХ МАТЧЕЙ","ПОСЛЕДНИЕ 20 МАТЧЕЙ"]))
 	parent.add_child(chart)
 
 static func _results(ui, parent: Control, profile: Dictionary) -> void:
@@ -697,7 +697,7 @@ static func _results(ui, parent: Control, profile: Dictionary) -> void:
 	parent.add_child(results)
 	var history: Array = profile.get("history",[])
 	if history.is_empty():
-		line(ui,results,words(ui,"No matches yet","Матчей пока нет"),12,MUTED)
+		line(ui,results,"Матчей пока нет",12,MUTED)
 	for item in history.slice(maxi(0,history.size()-5)):
 		var won := bool(item.get("won",false))
 		var chip := PanelContainer.new()
@@ -710,7 +710,7 @@ static func _results(ui, parent: Control, profile: Dictionary) -> void:
 static func _friends(ui, parent: Control) -> void:
 	var c: Dictionary = ui.career
 	var social := Rules.social(c)
-	var card := panel(ui,parent,words(ui,"FRIENDS","ДРУЗЬЯ")+" · "+str(social["friends"].size()))
+	var card := panel(ui,parent,"ДРУЗЬЯ"+" · "+str(social["friends"].size()))
 	var count := 0
 	var live := World.live_ids(c)
 	for id in social["friends"]:
@@ -736,8 +736,8 @@ static func _friends(ui, parent: Control) -> void:
 		row.add_child(action)
 		count += 1
 	if count==0:
-		line(ui,card,words(ui,"Find players in the ladder or after a match.","Найди игроков в рейтинге или после матча."),12,MUTED)
-	var all_friends := orange_button(ui,words(ui,"ALL FRIENDS","ВСЕ ДРУЗЬЯ"),Callable(ui,"_show_page").bind("SOCIAL"),false)
+		line(ui,card,"Найди игроков в рейтинге или после матча.",12,MUTED)
+	var all_friends := orange_button(ui,"ВСЕ ДРУЗЬЯ",Callable(ui,"_show_page").bind("SOCIAL"),false)
 	all_friends.disabled = ui.match_busy or ui.activity_busy
 	card.add_child(all_friends)
 	var pending_in := 0
@@ -753,13 +753,13 @@ static func _friends(ui, parent: Control) -> void:
 const MatchDetails = preload("res://scripts/profile_match_details_ui.gd")
 
 static func _history_list(ui, parent: Control, profile: Dictionary, hud: bool=false, trend_chart=null) -> void:
-	var card := panel(ui,parent,words(ui,"RECENT MATCHES","ПОСЛЕДНИЕ МАТЧИ"))
+	var card := panel(ui,parent,"ПОСЛЕДНИЕ МАТЧИ")
 	if hud:
 		card.name="ProfileHudMatches"
 		ProfileHUD.shell(ui,card)
 		var heading:=HBoxContainer.new()
 		card.add_child(heading)
-		ProfileHUD.label(ui,heading,words(ui,"MAP / SCORE","КАРТА / СЧЁТ"),11,ProfileHUD.MUTED).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		ProfileHUD.label(ui,heading,"КАРТА / СЧЁТ",11,ProfileHUD.MUTED).size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		var kd_head := ProfileHUD.label(ui,heading,"K/D",11,ProfileHUD.MUTED)
 		kd_head.custom_minimum_size.x=60
 		kd_head.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -770,7 +770,7 @@ static func _history_list(ui, parent: Control, profile: Dictionary, hud: bool=fa
 		ProfileHUD.label(ui,heading," ",11,ProfileHUD.MUTED).custom_minimum_size.x=14
 	var history: Array = profile.get("history",[])
 	if history.is_empty():
-		line(ui,card,words(ui,"Play a match to see your results.","Сыграй матч, чтобы увидеть результаты."),12,MUTED)
+		line(ui,card,"Сыграй матч, чтобы увидеть результаты.",12,MUTED)
 	for i in range(history.size()-1,maxi(-1,history.size()-6),-1):
 		var item: Dictionary=history[i]
 		var row:=HBoxContainer.new()
@@ -794,7 +794,7 @@ static func _history_list(ui, parent: Control, profile: Dictionary, hud: bool=fa
 		result_chip.add_theme_stylebox_override("panel",ui._make_style(Color("#1b252d").lerp(tint,0.12),Color("#39434e").lerp(tint,0.40),4))
 		result_chip.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 		row.add_child(result_chip)
-		var outcome:=line(ui,result_chip,(words(ui,"WIN","ПОБЕДА") if won else words(ui,"LOSS","ПОРАЖЕНИЕ")) if result_known else "—",11,tint,true)
+		var outcome:=line(ui,result_chip,("ПОБЕДА" if won else "ПОРАЖЕНИЕ") if result_known else "—",11,tint,true)
 		outcome.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		if hud and result_known: ProfileFinish.result_badge(outcome,won)
 		if hud:
@@ -803,14 +803,14 @@ static func _history_list(ui, parent: Control, profile: Dictionary, hud: bool=fa
 			map_info.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 			map_info.add_theme_constant_override("separation",0)
 			row.add_child(map_info)
-			var map_label:=line(ui,map_info,map_name if not map_name.is_empty() else words(ui,"Match","Матч"),11,MUTED,true)
+			var map_label:=line(ui,map_info,map_name if not map_name.is_empty() else "Матч",11,MUTED,true)
 			map_label.autowrap_mode=TextServer.AUTOWRAP_OFF
 			map_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 			var score_label:=line(ui,map_info,score if not score.is_empty() else "—",17,WHITE,true)
 			score_label.autowrap_mode=TextServer.AUTOWRAP_OFF
 			score_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		else:
-			var desc:=line(ui,row,("%s  %s"%[map_name,score]).strip_edges() if not (map_name+score).is_empty() else words(ui,"Match","Матч"),12,WHITE)
+			var desc:=line(ui,row,("%s  %s"%[map_name,score]).strip_edges() if not (map_name+score).is_empty() else "Матч",12,WHITE)
 			desc.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		var kd_label := line(ui,row,"%d/%d" % [int(item.get("kills",0)),int(item.get("deaths",0))] if item.has("kills") else "—",12,MUTED)
 		var rating:=ProfileHUD.Insights.rating_of(item)
@@ -859,7 +859,7 @@ static func _history_list(ui, parent: Control, profile: Dictionary, hud: bool=fa
 				select_row.call(trend_chart.highlighted_index())
 	if str(profile["id"])=="you" and (not ui.faceit_workspace or ui.faceit_tab!="MATCHES"):
 		var route:=Callable(ui,"_set_faceit_tab").bind("MATCHES") if ui.faceit_workspace else Callable(ui,"_show_page").bind("STATS")
-		var more := orange_button(ui,words(ui,"ALL MATCHES","ВСЕ МАТЧИ"),route,false)
+		var more := orange_button(ui,"ВСЕ МАТЧИ",route,false)
 		more.disabled = ui.match_busy or ui.activity_busy
 		card.add_child(more)
 
@@ -886,9 +886,9 @@ static func dashboard(ui) -> void:
 	intro.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	intro.add_theme_constant_override("separation",2)
 	header_row.add_child(intro)
-	var title:=line(ui,intro,words(ui,"COMPETITIVE MATCHMAKING","СОРЕВНОВАТЕЛЬНЫЙ МАТЧМЕЙКИНГ"),21,WHITE,true)
+	var title:=line(ui,intro,"СОРЕВНОВАТЕЛЬНЫЙ МАТЧМЕЙКИНГ",21,WHITE,true)
 	title.name="FaceitPlayTitle"
-	line(ui,intro,"CS2  ·  EU CENTRAL  ·  5V5  ·  "+words(ui,"RANKED","РЕЙТИНГ"),13,MUTED)
+	line(ui,intro,"CS2  ·  EU CENTRAL  ·  5V5  ·  "+"РЕЙТИНГ",13,MUTED)
 	var rating_row:=HBoxContainer.new()
 	rating_row.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	header_row.add_child(rating_row)
@@ -927,7 +927,7 @@ static func dashboard(ui) -> void:
 	# Keep telemetry in the main workspace, not in the fixed action strip.
 	# The fixed strip stays one row even during search.
 	ui.queue_console=MatchmakingDesign.search_console(ui,maps_col,true)
-	var queue:=panel(ui,queue_col,words(ui,"MATCH READINESS","ГОТОВНОСТЬ К МАТЧУ"))
+	var queue:=panel(ui,queue_col,"ГОТОВНОСТЬ К МАТЧУ")
 	queue.name="FaceitMatchSettings"
 	MatchmakingDesign.compact_surface(queue)
 	ui._build_faceit_queue(queue)
@@ -939,7 +939,7 @@ static func dashboard(ui) -> void:
 	search_button.reparent(action_row,false)
 	search_button.custom_minimum_size=Vector2(252 if wide else 0,38)
 	search_button.size_flags_horizontal=Control.SIZE_FILL if wide else Control.SIZE_EXPAND_FILL
-	var market:=panel(ui,queue_col,words(ui,"LIVE QUEUE","ОЧЕРЕДЬ LIVE"))
+	var market:=panel(ui,queue_col,"ОЧЕРЕДЬ LIVE")
 	market.name="FaceitQueueMarket"
 	MatchmakingDesign.compact_surface(market)
 	ui._build_faceit_activity(market)
@@ -958,23 +958,23 @@ static func dashboard(ui) -> void:
 	var form:=VBoxContainer.new()
 	form.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	recap_row.add_child(form)
-	line(ui,form,words(ui,"RECENT FORM","ПОСЛЕДНЯЯ ФОРМА"),11,MUTED,true)
+	line(ui,form,"ПОСЛЕДНЯЯ ФОРМА",11,MUTED,true)
 	_results(ui,form,profile)
 	var rate:=VBoxContainer.new()
 	recap_row.add_child(rate)
-	line(ui,rate,"RATING · "+words(ui,"LAST 20","ПОСЛЕДНИЕ 20"),11,MUTED,true)
+	line(ui,rate,"RATING · "+"ПОСЛЕДНИЕ 20",11,MUTED,true)
 	var rtg:=float(stats.get("rating",-1.0))
 	line(ui,rate,"%.2f"%rtg if rtg>=0.0 else "—",22,WHITE,true)
 	var season:=Rules.sync_season(c)
 	var season_info:=VBoxContainer.new()
 	recap_row.add_child(season_info)
-	line(ui,season_info,words(ui,"SEASON %d","СЕЗОН %d")%int(season["number"]),11,MUTED,true)
+	line(ui,season_info,"СЕЗОН %d"%int(season["number"]),11,MUTED,true)
 	var change:=elo-int(season["own_start"])
 	line(ui,season_info,"%+d ELO"%change,22,Color("#91e6ad") if change>0 else Color("#f39aa5") if change<0 else WHITE,true)
-	line(ui,season_info,words(ui,"%d days left","Осталось дней: %d")%Rules.season_days_left(c),11,MUTED)
+	line(ui,season_info,"Осталось дней: %d"%Rules.season_days_left(c),11,MUTED)
 	var last: Dictionary=c.get("last_match",{})
 	if not last.get("lobby",{}).is_empty():
-		var recent_match:=orange_button(ui,words(ui,"LAST MATCH","ПОСЛЕДНИЙ МАТЧ")+"  ·  %d:%d"%[int(last.get("our_score",0)),int(last.get("enemy_score",0))],Callable(ui,"_open_previous_room"),false)
+		var recent_match:=orange_button(ui,"ПОСЛЕДНИЙ МАТЧ"+"  ·  %d:%d"%[int(last.get("our_score",0)),int(last.get("enemy_score",0))],Callable(ui,"_open_previous_room"),false)
 		recent_match.disabled=ui.match_busy or ui.activity_busy
 		recent_match.custom_minimum_size.y=32
 		recent_match.size_flags_vertical=Control.SIZE_SHRINK_CENTER
@@ -984,8 +984,8 @@ static func match_history(ui) -> void:
 	var root:=panel(ui,ui.page_container)
 	MatchmakingDesign.surface(root,true)
 	line(ui,root,"FACEIT  /  CS2",11,ORANGE,true)
-	line(ui,root,words(ui,"Match history","История матчей"),36,WHITE,true)
-	line(ui,root,words(ui,"Recorded matches · newest first. Click a match number to open its scoreboard.","Сохранённые матчи · сначала новые. Нажми на номер, чтобы открыть табло."),16,MUTED)
+	line(ui,root,"История матчей",36,WHITE,true)
+	line(ui,root,"Сохранённые матчи · сначала новые. Нажми на номер, чтобы открыть табло.",16,MUTED)
 	var archive_ui=load("res://scripts/stats_ui.gd")
 	if archive_ui.build_match_archive(ui,ui.page_container,"FACEIT")==0:
 		# Older saves can have recent personal records without a detailed archive.
@@ -993,7 +993,7 @@ static func match_history(ui) -> void:
 		if not profile.get("history",[]).is_empty(): _history_list(ui,ui.page_container,profile,true)
 
 static func profile_metrics(ui, parent: Control, profile: Dictionary, stats: Dictionary, rank: int) -> void:
-	var card := panel(ui,parent,words(ui,"CURRENT GAME","СЕЙЧАС ИГРАЕТ В"))
+	var card := panel(ui,parent,"СЕЙЧАС ИГРАЕТ В")
 	card.name = "ProfileIdentity"
 	var row := HBoxContainer.new()
 	card.add_child(row)
@@ -1001,24 +1001,24 @@ static func profile_metrics(ui, parent: Control, profile: Dictionary, stats: Dic
 	var text := _column(row,130)
 	line(ui,text,"CS2 5V5",19,WHITE,true)
 	line(ui,text,"%d ELO · LVL %d · EU %s" % [int(profile["elo"]),LevelBadge.level(int(profile["elo"])),"#%d" % rank if rank>0 else "—"],16,ORANGE,true)
-	line(ui,text,words(ui,"Matches","Матчи")+": "+str(profile["matches"]),12,MUTED)
+	line(ui,text,"Матчи"+": "+str(profile["matches"]),12,MUTED)
 	_metric_row(ui,card,profile,stats)
 	_results(ui,card,profile)
-	var status := panel(ui,parent,words(ui,"ACCOUNT STATUS","СТАТУС АККАУНТА"))
+	var status := panel(ui,parent,"СТАТУС АККАУНТА")
 	if Moderation.banned(ui.career,str(profile["id"])):
-		line(ui,status,words(ui,"MATCHMAKING SUSPENDED","МАТЧМЕЙКИНГ ЗАБЛОКИРОВАН"),14,Color("#f27479"),true)
+		line(ui,status,"МАТЧМЕЙКИНГ ЗАБЛОКИРОВАН",14,Color("#f27479"),true)
 		# Person-wide enforcement is real, but the expiry is not evidence that
 		# this particular public account received the original sanction.
 		if str(profile["id"])=="you":
-			line(ui,status,words(ui,"Until day","До дня")+": "+str(Moderation.ban_until(ui.career,str(profile["id"]))),12,MUTED)
+			line(ui,status,"До дня"+": "+str(Moderation.ban_until(ui.career,str(profile["id"]))),12,MUTED)
 	else:
-		line(ui,status,words(ui,"No active restriction","Нет активной блокировки"),13,Color("#61d66c"),true)
+		line(ui,status,"Нет активной блокировки",13,Color("#61d66c"),true)
 	_history_list(ui,parent,profile)
 
 static func profile_sidebar(ui, parent: Control) -> void:
 	var c: Dictionary = ui.career
 	var s := Accounts.state(c)
-	var card := panel(ui,parent,words(ui,"MY ACCOUNTS","МОИ АККАУНТЫ")+" · %d/%d" % [s["own"].size(),Accounts.LIMIT])
+	var card := panel(ui,parent,"МОИ АККАУНТЫ"+" · %d/%d" % [s["own"].size(),Accounts.LIMIT])
 	for key in s["own"]:
 		var id := str(key)
 		var row := HBoxContainer.new()
@@ -1027,11 +1027,11 @@ static func profile_sidebar(ui, parent: Control) -> void:
 		var info := _column(row,90)
 		line(ui,info,str(s["own"][key]["name"]),13,ORANGE if key==s["active"] else WHITE,true)
 		line(ui,info,"%d ELO" % int(Accounts.value(c,id,"elo",650)),11,MUTED)
-	var manage := orange_button(ui,words(ui,"MANAGE ACCOUNTS","УПРАВЛЕНИЕ АККАУНТАМИ"),Callable(ui,"_set_faceit_tab").bind("ACCOUNTS"),false)
+	var manage := orange_button(ui,"УПРАВЛЕНИЕ АККАУНТАМИ",Callable(ui,"_set_faceit_tab").bind("ACCOUNTS"),false)
 	manage.disabled = ui.match_busy or ui.activity_busy or ui.room_open
 	card.add_child(manage)
 	_friends(ui,parent)
-	var avatar_card := panel(ui,parent,words(ui,"AVATAR SETTINGS","НАСТРОЙКА АВАТАРКИ"))
+	var avatar_card := panel(ui,parent,"НАСТРОЙКА АВАТАРКИ")
 	var grid := _flow(avatar_card)
 	var key := "you:"+str(c.get("player_name","ROOKIE"))+":"+Accounts.active_id(c)
 	for i in range(6):
@@ -1042,7 +1042,7 @@ static func profile_sidebar(ui, parent: Control) -> void:
 		button.add_theme_constant_override("icon_max_width",40)
 		button.disabled = ui.match_busy or ui.activity_busy or ui.room_open
 		grid.add_child(button)
-	var picker := orange_button(ui,words(ui,"ALL AVATARS","ВСЕ АВАТАРКИ"),Callable(ui,"_set_faceit_tab").bind("AVATARS"))
+	var picker := orange_button(ui,"ВСЕ АВАТАРКИ",Callable(ui,"_set_faceit_tab").bind("AVATARS"))
 	picker.disabled = ui.match_busy or ui.activity_busy or ui.room_open
 	avatar_card.add_child(picker)
 

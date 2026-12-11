@@ -33,8 +33,8 @@ const MUTED := Color("#b5c2d5")
 const GREEN := Color("#25efcf")
 static var cached_theme: Theme
 
-static func localize(ui, ru: String, en: String) -> String:
-	return ru if ui.ui_language=="ru" else en
+static func localize(_ui, ru: String, _en: String) -> String:
+	return ru
 
 static func style(fill: Color, edge: Color = EDGE, pad: int = 8) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
@@ -188,13 +188,13 @@ static func action(parent: Control, title: String, callback: Callable, key: Stri
 	return b
 
 static func style_name(ui, style_id: String) -> String:
-	return str({"BALANCED":localize(ui,"Смешанный","Balanced"),"TAP":localize(ui,"Тапы / HS","Taps / HS"),"SPRAY":localize(ui,"Контроль спрея","Spray control"),"FLICK":localize(ui,"Флики / реакция","Flicks / reaction"),"MOVEMENT":localize(ui,"Стрейф / стоп","Strafe / stop")}.get(style_id,style_id))
+	return str({"BALANCED":"Смешанный","TAP":"Тапы / HS","SPRAY":"Контроль спрея","FLICK":"Флики / реакция","MOVEMENT":"Стрейф / стоп"}.get(style_id,style_id))
 
 static func skill_name(ui, key: String) -> String:
-	return str({"aim":localize(ui,"Аим","Aim"),"reaction":localize(ui,"Реакция","Reaction"),"spray":localize(ui,"Спрей","Spray"),"movement":localize(ui,"Движение","Movement"),"crosshair":localize(ui,"Прицел","Crosshair")}.get(key,key))
+	return str({"aim":"Аим","reaction":"Реакция","spray":"Спрей","movement":"Движение","crosshair":"Прицел"}.get(key,key))
 
 static func _why(ui, reason: String) -> String:
-	return str({"ENERGY":localize(ui,"Нет энергии. Нужен отдых.","No energy. Rest first."),"FATIGUE":localize(ui,"Слишком высокая усталость.","Too fatigued. Rest first."),"CLUB":localize(ui,"Скоро матч клуба.","Club match soon."),"INJURED":localize(ui,"Травма. Нужен отдых.","Injured. Rest first.")}.get(reason,""))
+	return str({"ENERGY":"Нет энергии. Нужен отдых.","FATIGUE":"Слишком высокая усталость.","CLUB":"Скоро матч клуба.","INJURED":"Травма. Нужен отдых."}.get(reason,""))
 
 static func membership_color(plan: String) -> Color:
 	match plan:
@@ -237,11 +237,11 @@ static func build(ui,sync_roster: bool = true) -> void:
 	title.clip_text=false
 	title.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
 	brand.add_child(title)
-	var items := [["SERVERS",localize(ui,"Серверы","Servers")],["RECORDS",localize(ui,"Рекорды","Records")],["PERSONAL",localize(ui,"Моя статистика","My stats")],["ANALYTICS",localize(ui,"Аналитика","Analytics")],["PROFILES",localize(ui,"Профили DM","DM profiles")],["SEASON",localize(ui,"Рейтинг","Ranking")],["COACH","COACH"],["SUBSCRIPTIONS",localize(ui,"Подписки","Subscriptions")]]
+	var items := [["SERVERS","Серверы"],["RECORDS","Рекорды"],["PERSONAL","Моя статистика"],["ANALYTICS","Аналитика"],["PROFILES","Профили DM"],["SEASON","Рейтинг"],["COACH","COACH"],["SUBSCRIPTIONS","Подписки"]]
 	for info in items:
 		var b := _nav_button(ui,top,info)
 		b.disabled=ui.activity_busy
-	var development := action(top,localize(ui,"Навыки и форма ↗","Skills & condition ↗"),Callable(ui,"_open_career_page").bind("TRAINING"),"DMDevelopment")
+	var development := action(top,"Навыки и форма ↗",Callable(ui,"_open_career_page").bind("TRAINING"),"DMDevelopment")
 	development.disabled=ui.activity_busy or ui.match_busy
 	var plan := server_strong("",14,membership_color(DM.status(c)))
 	plan.name = "DMPlan"
@@ -331,7 +331,7 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 		headline.add_child(count)
 		var seats := row(body,2)
 		seats.name = "DMSeats%d"%i
-		seats.tooltip_text = localize(ui,"18 обычных + 2 резервных места","18 public + 2 reserve seats")
+		seats.tooltip_text = "18 обычных + 2 резервных места"
 		for slot in range(DM.CAPACITY):
 			var cell := ColorRect.new()
 			cell.custom_minimum_size = Vector2(0,3)
@@ -348,7 +348,7 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 		var footer := row(body,4)
 		access.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		footer.add_child(access)
-		var b := action(footer,localize(ui,"✓ Выбран","✓ Selected") if selected else localize(ui,"Открыть ›","Open ›"),Callable(ui,"_dm_select").bind(i),"DMServer%d"%i,selected)
+		var b := action(footer,"✓ Выбран" if selected else "Открыть ›",Callable(ui,"_dm_select").bind(i),"DMServer%d"%i,selected)
 		b.size_flags_horizontal=Control.SIZE_FILL
 		b.custom_minimum_size.x=100
 		b.custom_minimum_size.y = 30
@@ -370,11 +370,11 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	(roster.get_parent() as PanelContainer).add_theme_stylebox_override("panel",roster_skin)
 	roster.add_theme_constant_override("separation",3)
 	var roster_header := row(roster,6)
-	var roster_title := server_strong(str(DM.MAPS[ui.dm_server]).to_upper()+"  /  "+("LIVE" if connected else localize(ui,"СОСТАВ","ROSTER")),17,WHITE)
+	var roster_title := server_strong(str(DM.MAPS[ui.dm_server]).to_upper()+"  /  "+("LIVE" if connected else "СОСТАВ"),17,WHITE)
 	roster_title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	roster_header.add_child(roster_title)
 	if connected:
-		var live_chip := label(localize(ui,"● В ИГРЕ","● LIVE"),11,Color("#4deba6"))
+		var live_chip := label("● В ИГРЕ",11,Color("#4deba6"))
 		live_chip.add_theme_stylebox_override("normal",style(Color("#102f2d"),Color("#1c6b59"),3))
 		roster_header.add_child(live_chip)
 	var roster_spacer := Control.new()
@@ -382,9 +382,9 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	roster_header.add_child(roster_spacer)
 	var sorting := OptionButton.new()
 	sorting.name = "DMRosterSort"
-	sorting.add_item(localize(ui,"Убийства / K","Kills / K"))
-	sorting.add_item(localize(ui,"ELO ↓","ELO ↓"))
-	sorting.add_item(localize(ui,"ELO ↑","ELO ↑"))
+	sorting.add_item("Убийства / K")
+	sorting.add_item("ELO ↓")
+	sorting.add_item("ELO ↑")
 	sorting.add_item("K/D ↓")
 	sorting.add_item("K/D ↑")
 	sorting.set_item_disabled(3,not connected)
@@ -398,7 +398,7 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 		ui.set_meta("dm_roster_sort",index)
 		refresh(ui))
 	# Stable column IDs: rank, player, weapon, ELO, level, live metrics, membership.
-	var tree := _table(roster,["#",localize(ui,"Игрок","Player"),localize(ui,"Оружие","Weapon"),"ELO",localize(ui,"Ур.","Lvl")]+(["K","D","K/D","HS%"] if connected else [])+[localize(ui,"Статус","Status")],"DMScoreboard",0)
+	var tree := _table(roster,["#","Игрок","Оружие","ELO","Ур."]+(["K","D","K/D","HS%"] if connected else [])+["Статус"],"DMScoreboard",0)
 	tree.add_theme_font_size_override("font_size",16)
 	tree.add_theme_font_size_override("title_button_font_size",15)
 	tree.add_theme_font_override("title_button_font",UISizes.strong_font(UISizes.make_theme().default_font))
@@ -477,7 +477,7 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	control.add_theme_constant_override("separation",6)
 	var training_header := row(control,8)
 	server_icon(training_header,"AIM",PURPLE,25)
-	var heading := server_strong(localize(ui,"ТРЕНИРОВКА / СНАРЯЖЕНИЕ","TRAINING / LOADOUT"),20,WHITE,true)
+	var heading := server_strong("ТРЕНИРОВКА / СНАРЯЖЕНИЕ",20,WHITE,true)
 	heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	training_header.add_child(heading)
 	control.add_child(HSeparator.new())
@@ -634,17 +634,17 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	notice.name = "DMNotice"
 	control.add_child(notice)
 	if connected or ui.dm_waiting:
-		var leave := studio_button(control,localize(ui,"Покинуть сервер","Leave server") if connected else localize(ui,"Отменить очередь","Cancel queue"),Callable(ui,"_dm_leave"),"DMLeave",true)
+		var leave := studio_button(control,"Покинуть сервер" if connected else "Отменить очередь",Callable(ui,"_dm_leave"),"DMLeave",true)
 		server_button_skin(leave,true)
 	else:
-		var play := studio_button(control,localize(ui,"Подключиться","Connect"),Callable(ui,"_dm_enter").bind(false),"DMJoin",true)
+		var play := studio_button(control,"Подключиться",Callable(ui,"_dm_enter").bind(false),"DMJoin",true)
 		server_button_skin(play,true)
 		play.disabled = not DM.reason(ui.career).is_empty() or ui.match_busy
 		SharedSkin.set_button_hint(play,ui._t("Finish the current activity first.") if ui.match_busy else _why(ui,DM.reason(ui.career)))
-		var pro := action(control,localize(ui,"К про-игроку · ELITE","Join a pro · ELITE"),Callable(ui,"_dm_enter").bind(true),"DMJoinPro")
+		var pro := action(control,"К про-игроку · ELITE",Callable(ui,"_dm_enter").bind(true),"DMJoinPro")
 		server_button_skin(pro,false)
 		pro.disabled = DM.tier(ui.career)!="ELITE" or not DM.reason(ui.career).is_empty() or ui.match_busy
-		SharedSkin.set_button_hint(pro,ui._t("Finish the current activity first.") if ui.match_busy else localize(ui,"Требуется тариф ELITE.","ELITE membership required.") if DM.tier(ui.career)!="ELITE" else _why(ui,DM.reason(ui.career)))
+		SharedSkin.set_button_hint(pro,ui._t("Finish the current activity first.") if ui.match_busy else "Требуется тариф ELITE." if DM.tier(ui.career)!="ELITE" else _why(ui,DM.reason(ui.career)))
 	# Optional drill details belong below the full roster, never above it.
 	_program_card(ui,root,s)
 
@@ -694,17 +694,17 @@ static func _build_records(ui,root: Control) -> void:
 	frame.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	box.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	studio_kicker(box,"DEATHMATCH / RECORD BOOK")
-	box.add_child(label(localize(ui,"Лучшие 15 минут каждого игрока · минимум 6 участников · сортировка K, затем D","Best 15 minutes per player · at least 6 participants · ranked by K, then D"),13,MUTED,true))
+	box.add_child(label("Лучшие 15 минут каждого игрока · минимум 6 участников · сортировка K, затем D",13,MUTED,true))
 	var filters := row(box,5)
 	var saved: Array = ui.get_meta("dm_record_filters",[0,0,0,0])
-	var map_picker := _record_picker(filters,[localize(ui,"Все карты","All maps")]+Array(DM.MAPS),"DMRecordMap",int(saved[0]))
-	var weapon_picker := _record_picker(filters,[localize(ui,"Всё оружие","All weapons")]+Array(DM.WEAPONS),"DMRecordWeapon",int(saved[1]))
-	var period_picker := _record_picker(filters,[localize(ui,"Новые правила · всё время","Current rules · all time"),localize(ui,"Сегодня","Today"),localize(ui,"7 дней","7 days"),localize(ui,"30 дней","30 days"),localize(ui,"Архив до ребаланса","Pre-rebalance archive")],"DMRecordPeriod",int(saved[2]))
-	var levels := [localize(ui,"Все уровни","All levels")]
+	var map_picker := _record_picker(filters,["Все карты"]+Array(DM.MAPS),"DMRecordMap",int(saved[0]))
+	var weapon_picker := _record_picker(filters,["Всё оружие"]+Array(DM.WEAPONS),"DMRecordWeapon",int(saved[1]))
+	var period_picker := _record_picker(filters,["Новые правила · всё время","Сегодня","7 дней","30 дней","Архив до ребаланса"],"DMRecordPeriod",int(saved[2]))
+	var levels := ["Все уровни"]
 	for i in range(1,11):
-		levels.append(localize(ui,"Уровень %d","Level %d")%i)
+		levels.append("Уровень %d"%i)
 	var level_picker := _record_picker(filters,levels,"DMRecordLevel",int(saved[3]))
-	var tree := _table(box,[localize(ui,"Игрок","Player"),"ELO",localize(ui,"Карта","Map"),localize(ui,"Оружие","Weapon"),"K","D","K/D","HS%",localize(ui,"День","Day")],"DMRecords",180)
+	var tree := _table(box,["Игрок","ELO","Карта","Оружие","K","D","K/D","HS%","День"],"DMRecords",180)
 	tree.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	studio_tree(tree)
 	tree.select_mode=Tree.SELECT_ROW
@@ -714,7 +714,7 @@ static func _build_records(ui,root: Control) -> void:
 	var summary := label("",14,PURPLE,true)
 	summary.name="DMRecordsSummary"
 	box.add_child(summary)
-	box.add_child(label(localize(ui,"Ник — профиль DM. Другие столбцы — сравнение с вашим рекордом за 30 дней.","Nickname opens DM profile. Other columns compare your 30-day personal best."),13,MUTED,true))
+	box.add_child(label("Ник — профиль DM. Другие столбцы — сравнение с вашим рекордом за 30 дней.",13,MUTED,true))
 	var comparison := label("",15,WHITE,true)
 	comparison.name = "DMComparison"
 	comparison.custom_minimum_size.y = 0
@@ -770,10 +770,10 @@ static func _render_records(ui,tree: Tree,summary: Label,indices: Array) -> void
 		var data := ["%02d  %s"%[i+1,str(p.get("name",""))+(" · DM LEGEND" if bool(p.get("legend",false)) else "")],str(int(p.get("elo",0))),str(p.get("map","")),str(p.get("weapon","")),str(int(p.get("k",0))),str(int(p.get("d",0))),"%.2f"%(float(p.get("k",0))/maxf(1.0,float(p.get("d",0)))),"%d%%"%roundi(100.0*float(p.get("hs",0))/maxf(1.0,float(p.get("k",0)))),str(int(p.get("day",0)))]
 		for j in range(data.size()):
 			_cell(item,j,str(data[j]),PURPLE if own else WHITE)
-	summary.text = localize(ui,"Нет результатов для выбранных фильтров.","No results for the selected filters.") if best.is_empty() else localize(ui,"Игроков: %d · Твоё место: %s","Players: %d · Your rank: %s")%[best.size(),"#%d"%rank if rank>0 else "—"]
+	summary.text = "Нет результатов для выбранных фильтров." if best.is_empty() else "Игроков: %d · Твоё место: %s"%[best.size(),"#%d"%rank if rank>0 else "—"]
 	box_record_note(ui,summary)
 	if days==-1:
-		summary.text += " · "+localize(ui,"Архив старых правил","Historical rules archive")
+		summary.text += " · "+"Архив старых правил"
 	# Select a public record to compare it with your own matching best.
 	for item in head.get_children():
 		var rank_index := item.get_index()
@@ -784,7 +784,7 @@ static func _render_records(ui,tree: Tree,summary: Label,indices: Array) -> void
 		if rank_index<3 or str(record.get("id",""))=="you":
 			for col in range(tree.columns): item.set_custom_bg_color(col,Color("#283649"))
 		item.set_metadata(0,record)
-		item.set_tooltip_text(0,localize(ui,"Нажми: профиль и сравнение рекордов","Click: player card and record comparison"))
+		item.set_tooltip_text(0,"Нажми: профиль и сравнение рекордов")
 		if not selected_id.is_empty() and str(record.get("id",""))==selected_id and str(record.get("id",""))!="you":
 			item.select(0)
 	if is_instance_valid(scroll): scroll.set_deferred("value",old_scroll)
@@ -809,18 +809,18 @@ static func _render_records(ui,tree: Tree,summary: Label,indices: Array) -> void
 			var record: Dictionary = selected.get_metadata(0)
 			comparison.show()
 			if int(record.get("combat_version",0))<2:
-				comparison.text = localize(ui,"Архивный рекорд: сравнение с новыми правилами недоступно.","Historical record: comparison with current rules is unavailable.")
+				comparison.text = "Архивный рекорд: сравнение с новыми правилами недоступно."
 				return
 			var result := DM.compare_records(ui.career,str(record.get("id","")),str(record.get("map","")),str(record.get("weapon","")),Rules.level(int(record.get("elo",0))))
 			if result.is_empty():
-				comparison.text = str(record.get("name",""))+" · "+localize(ui,"Нет сопоставимого личного рекорда за 30 дней.","No comparable personal best in the last 30 days.")
+				comparison.text = str(record.get("name",""))+" · "+"Нет сопоставимого личного рекорда за 30 дней."
 				return
 			var own: Dictionary = result["player"]
 			var rival: Dictionary = result["npc"]
-			comparison.text = localize(ui,"Вы / ","You / ")+str(record.get("name",""))+" · "+str(result["map"])+" · "+str(result["weapon"])+" · "+localize(ui,"Ур. ","Lvl ")+str(result["level"])+"\nK/D %.2f / %.2f · HS %.1f%% / %.1f%% · K/min %.2f / %.2f"%[own["kd"],rival["kd"],own["hs_percent"],rival["hs_percent"],own["kpm"],rival["kpm"]])
+			comparison.text = "Вы / "+str(record.get("name",""))+" · "+str(result["map"])+" · "+str(result["weapon"])+" · "+"Ур. "+str(result["level"])+"\nK/D %.2f / %.2f · HS %.1f%% / %.1f%% · K/min %.2f / %.2f"%[own["kd"],rival["kd"],own["hs_percent"],rival["hs_percent"],own["kpm"],rival["kpm"]])
 
 static func box_record_note(ui,summary: Label) -> void:
-	summary.tooltip_text = localize(ui,"Рекорды прежней боевой модели сохранены в архиве. Новые результаты учитываются отдельно.","Records from the previous combat model are preserved in the archive. New results are tracked separately.")
+	summary.tooltip_text = "Рекорды прежней боевой модели сохранены в архиве. Новые результаты учитываются отдельно."
 
 static func _build_subscriptions(ui,root: Control) -> void:
 	var c: Dictionary=ui.career
@@ -828,11 +828,11 @@ static func _build_subscriptions(ui,root: Control) -> void:
 	var top := row(root,8)
 	var heading := stack(top,3)
 	studio_kicker(heading,"CYBERSHOKE / MEMBERSHIP")
-	heading.add_child(label(localize(ui,"Выберите свой тариф","Choose your membership"),25,WHITE))
+	heading.add_child(label("Выберите свой тариф",25,WHITE))
 	var funds := stack(top,2)
-	funds.add_child(label(localize(ui,"Игровой баланс","Career balance"),12,MUTED))
+	funds.add_child(label("Игровой баланс",12,MUTED))
 	funds.add_child(label("$%.2f"%(float(DM.wallet_cents(c))/100.0),24,GREEN))
-	root.add_child(label(localize(ui,"30 игровых дней · без автопродления · без бонусов к навыкам","30 career days · no auto-renewal · no skill bonuses"),13,MUTED))
+	root.add_child(label("30 игровых дней · без автопродления · без бонусов к навыкам",13,MUTED))
 	var plans := row(root,8)
 	for plan in DM.TIERS:
 		var selected: bool=current==plan
@@ -841,10 +841,10 @@ static func _build_subscriptions(ui,root: Control) -> void:
 		studio_kicker(card,"CYBERSHOKE",tint)
 		card.add_child(label(plan,28,tint))
 		card.add_child(label("$0" if plan=="FREE" else DM.price_label(plan),34,WHITE))
-		card.add_child(label(localize(ui,"Бессрочно","No expiry") if plan=="FREE" else localize(ui,"За 30 игровых дней","Per 30 career days"),12,MUTED))
+		card.add_child(label("Бессрочно" if plan=="FREE" else "За 30 игровых дней",12,MUTED))
 		studio_rule(card)
-		var features := [localize(ui,"Обычные слоты и очередь","Public seats and queue"),localize(ui,"Базовая статистика","Basic statistics")] if plan=="FREE" else [localize(ui,"2 резервных места","2 reserve seats"),localize(ui,"Расширенная статистика оружия","Advanced weapon statistics")]
-		if plan=="ELITE": features.append_array([localize(ui,"Шанс получить скин за DM","Chance of DM skin gifts"),localize(ui,"Уведомления о Tier 1–3","Tier 1–3 online alerts")])
+		var features := ["Обычные слоты и очередь","Базовая статистика"] if plan=="FREE" else ["2 резервных места","Расширенная статистика оружия"]
+		if plan=="ELITE": features.append_array(["Шанс получить скин за DM","Уведомления о Tier 1–3"])
 		for feature in features: card.add_child(label("+  "+str(feature),14,WHITE,true))
 		var spacer := Control.new()
 		spacer.size_flags_vertical=Control.SIZE_EXPAND_FILL
@@ -852,19 +852,19 @@ static func _build_subscriptions(ui,root: Control) -> void:
 		if selected: card.add_child(label(localize(ui,"БАЗОВЫЙ ТАРИФ" if DM.player_pro(c) else "ВАШ ТАРИФ","BASE PLAN" if DM.player_pro(c) else "YOUR PLAN"),12,GREEN))
 		if plan!="FREE":
 			var cost := DM.purchase_cost(c,plan)
-			var title := localize(ui,"Продлить","Renew") if selected else localize(ui,"Купить / улучшить","Buy / upgrade")
+			var title := "Продлить" if selected else "Купить / улучшить"
 			if cost>=0: title+=" · $%.2f"%(float(cost)/100.0)
 			var buy := studio_button(card,title,Callable(ui,"_dm_buy").bind(plan),"DMPlan_"+plan,true)
 			buy.disabled=cost<0 or DM.wallet_cents(c)<cost or ui.activity_busy or ui.match_busy
-			SharedSkin.set_button_hint(buy,ui._t("Finish the current activity first.") if ui.activity_busy or ui.match_busy else localize(ui,"Этот тариф ниже текущего.","This plan is below your current tier.") if cost<0 else localize(ui,"Недостаточно средств для оплаты.","Insufficient funds for this purchase."))
+			SharedSkin.set_button_hint(buy,ui._t("Finish the current activity first.") if ui.activity_busy or ui.match_busy else "Этот тариф ниже текущего." if cost<0 else "Недостаточно средств для оплаты.")
 	var lower := studio_layout(ui,root)
 	var verified := studio_panel(lower,Color("#172e30"),membership_color("PRO"),12)
 	studio_kicker(verified,"TIER 1 / VERIFIED",membership_color("PRO"))
 	verified.add_child(label("CYBERSHOKE PRO",24,membership_color("PRO")))
-	verified.add_child(label(localize(ui,"Бесплатно при действующем контракте Tier 1. Два резервных места. При уходе из Tier 1 оплаченный тариф сохраняется.","Free with an active Tier 1 contract. Two reserved seats. Paid plan remains when leaving Tier 1."),13,WHITE,true))
+	verified.add_child(label("Бесплатно при действующем контракте Tier 1. Два резервных места. При уходе из Tier 1 оплаченный тариф сохраняется.",13,WHITE,true))
 	verified.add_child(label(localize(ui,"ПОДТВЕРЖДЁН" if DM.player_pro(c) else "Требуется контракт Tier 1","VERIFIED" if DM.player_pro(c) else "Tier 1 contract required"),13,GREEN if DM.player_pro(c) else MUTED))
 	var community := studio_panel(lower,PANEL,EDGE,12)
-	studio_kicker(community,localize(ui,"СООБЩЕСТВО / ЖИВОЙ МИР","COMMUNITY / LIVING WORLD"))
+	studio_kicker(community,"СООБЩЕСТВО / ЖИВОЙ МИР")
 	var counts := {"FREE":0,"PREMIUM":0,"ELITE":0,"PRO":0}
 	var now := DM.stamp(c)
 	for npc in c.get("faceit_players",[]):
@@ -886,11 +886,11 @@ static func _build_subscriptions(ui,root: Control) -> void:
 			block.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			block.size_flags_stretch_ratio=float(counts[kind])/maxf(1.0,float(total))
 			segments.add_child(block)
-	community.add_child(label(localize(ui,"%d NPC · покупки из собственных кошельков","%d NPCs · purchases from their own wallets")%total,12,MUTED,true))
+	community.add_child(label("%d NPC · покупки из собственных кошельков"%total,12,MUTED,true))
 	if current=="ELITE":
 		var alerts := CheckButton.new()
 		alerts.name="DMProAlerts"
-		alerts.text=localize(ui,"Уведомления о профи онлайн","Pro online alerts")
+		alerts.text="Уведомления о профи онлайн"
 		alerts.button_pressed=bool(DM.state(c).get("pro_alerts",true))
 		alerts.toggled.connect(Callable(ui,"_dm_alerts"))
 		community.add_child(alerts)
@@ -898,12 +898,12 @@ static func _build_subscriptions(ui,root: Control) -> void:
 	var coach_row := row(coach,10)
 	var coach_copy := stack(coach_row,2)
 	studio_kicker(coach_copy,"CYBERSHOKE COACH")
-	coach_copy.add_child(label(localize(ui,"Три тарифа · от $50 / 30 дней","Three plans · from $50 / 30 days"),14,WHITE))
-	var link := studio_button(coach_row,localize(ui,"Открыть COACH  ›","Open COACH  ›"),Callable(ui,"_dm_tab").bind("COACH"),"DMCoachLink")
+	coach_copy.add_child(label("Три тарифа · от $50 / 30 дней",14,WHITE))
+	var link := studio_button(coach_row,"Открыть COACH  ›",Callable(ui,"_dm_tab").bind("COACH"),"DMCoachLink")
 	link.size_flags_horizontal=Control.SIZE_FILL
-	root.add_child(label(localize(ui,"При 20/20 никто не выкидывается. Подарки ELITE не гарантированы.","Nobody is kicked at 20/20. ELITE gifts are not guaranteed."),12,MUTED,true))
+	root.add_child(label("При 20/20 никто не выкидывается. Подарки ELITE не гарантированы.",12,MUTED,true))
 	var credit := int(DM.state(c)["credit_cents"])
-	if credit>0: root.add_child(label(localize(ui,"Включая сдачу CYBERSHOKE: $","Includes CYBERSHOKE change: $")+"%.2f"%(float(credit)/100.0),12,MUTED,true))
+	if credit>0: root.add_child(label("Включая сдачу CYBERSHOKE: $"+"%.2f"%(float(credit)/100.0),12,MUTED,true))
 	if not str(ui.dm_notice).is_empty(): root.add_child(label(str(ui.dm_notice),14,GREEN,true))
 
 static func refresh(ui) -> void:
@@ -945,23 +945,23 @@ static func refresh(ui) -> void:
 				var eta := int(metrics["eta"])
 				var wait := "≈%dм"%eta if eta>0 and ui.ui_language=="ru" else ("≈%dm"%eta if eta>0 else ("—" if eta<0 else "0"))
 				line.text = "ELO %s  ·  ⏱ %s"%[str(metrics["avg_elo"]) if int(metrics["avg_elo"])>=0 else "—",wait]
-				line.tooltip_text = localize(ui,"Средний ELO · механика /100 без формы · среднее время на сервере (мин) · ожидаемая очередь для вашего тарифа. Прогноз по текущим выходам, не гарантия.","Mean Elo · mechanics /100 without form · mean elapsed session (min) · estimated queue for your plan. Based on scheduled departures, not guaranteed.")
-				line.tooltip_text += "\n"+localize(ui,"Механика: %.0f · Средняя сессия: %d мин","Mechanics: %.0f · Mean session: %d min")%[float(metrics["mechanics"]),int(metrics["avg_minutes"])] if float(metrics["mechanics"])>=0 and int(metrics["avg_minutes"])>=0 else ""
-				if not metrics["groups"].is_empty(): line.tooltip_text += "\n"+localize(ui,"Одноклубники онлайн: ","Clubmates online: ")+", ".join(metrics["groups"])
+				line.tooltip_text = "Средний ELO · механика /100 без формы · среднее время на сервере (мин) · ожидаемая очередь для вашего тарифа. Прогноз по текущим выходам, не гарантия."
+				line.tooltip_text += "\n"+"Механика: %.0f · Средняя сессия: %d мин"%[float(metrics["mechanics"]),int(metrics["avg_minutes"])] if float(metrics["mechanics"])>=0 and int(metrics["avg_minutes"])>=0 else ""
+				if not metrics["groups"].is_empty(): line.tooltip_text += "\n"+"Одноклубники онлайн: "+", ".join(metrics["groups"])
 			var access := root.find_child("DMAccess%d"%i,true,false) as Label
 			if is_instance_valid(access):
 				if occupancy>=DM.CAPACITY:
-					access.text = localize(ui,"Очередь","Queue")
-					access.tooltip_text=localize(ui,"Сервер заполнен: очередь для всех тарифов.","Server full: all plans wait.")
+					access.text = "Очередь"
+					access.tooltip_text="Сервер заполнен: очередь для всех тарифов."
 				elif occupancy>=DM.PUBLIC_CAPACITY:
-					access.text = localize(ui,"Резерв","Reserved")
-					access.tooltip_text=localize(ui,"FREE: очередь. Платные тарифы и PRO могут войти через резерв.","FREE: queue. Paid plans and PRO may use reserved seats.")
+					access.text = "Резерв"
+					access.tooltip_text="FREE: очередь. Платные тарифы и PRO могут войти через резерв."
 				else:
-					access.text = localize(ui,"Свободно: %d","Open: %d")%(DM.PUBLIC_CAPACITY-occupancy)
-					access.tooltip_text=localize(ui,"Свободные обычные места.","Available public seats.")
+					access.text = "Свободно: %d"%(DM.PUBLIC_CAPACITY-occupancy)
+					access.tooltip_text="Свободные обычные места."
 				if not metrics["groups"].is_empty():
-					access.text += " · "+(localize(ui,"Сбор ","Camp ")+str(metrics["camp_groups"][0]) if not metrics["camp_groups"].is_empty() else str(metrics["groups"][0]))
-					access.tooltip_text += "\n"+localize(ui,"Реально присутствующие одноклубники: ","Clubmates actually present: ")+", ".join(metrics["groups"])
+					access.text += " · "+("Сбор "+str(metrics["camp_groups"][0]) if not metrics["camp_groups"].is_empty() else str(metrics["groups"][0]))
+					access.tooltip_text += "\n"+"Реально присутствующие одноклубники: "+", ".join(metrics["groups"])
 	var active: Dictionary = s["session"]
 	var connected := not active.is_empty()
 	var rows: Array = s["servers"][ui.dm_server]["rows"].duplicate()
@@ -1032,7 +1032,7 @@ static func refresh(ui) -> void:
 		var tint := PURPLE if own else (GREEN if bool(p.get("pro",false)) or s["legends"].has(str(p["id"])) else WHITE)
 		var tag := " · DM LEGEND" if s["legends"].has(str(p["id"])) else (" · DM" if bool(p.get("specialist",false)) else "")
 		var person: Dictionary = c if own else World.profile(c,str(p["id"]))
-		var nickname := str(p["name"])+(localize(ui," (вы)"," (you)") if own else tag)
+		var nickname := str(p["name"])+(" (вы)" if own else tag)
 		var weapon := str(p.get("weapon","—"))
 		var data := [str(stripe),AgeUI.append_caption(nickname,person,int(c.get("day",1)),ui.ui_language),"Deagle" if weapon=="Desert Eagle" else weapon,str(int(p["elo"])),str(LevelBadge.level(int(p["elo"])))]
 		if connected:
@@ -1060,9 +1060,9 @@ static func refresh(ui) -> void:
 		elif reuse:
 			item.set_icon(weapon_col,null)
 		item.set_text_alignment(weapon_col,HORIZONTAL_ALIGNMENT_LEFT)
-		item.set_tooltip_text(weapon_col,weapon+" · "+localize(ui,"Текущее оружие","Current weapon"))
+		item.set_tooltip_text(weapon_col,weapon+" · "+"Текущее оружие")
 		if connected:
-			var hs_hint := localize(ui,"HS за всё пребывание: ","HS for entire visit: ")+_live_hs(p)
+			var hs_hint := "HS за всё пребывание: "+_live_hs(p)
 			if own:
 				var selected_stat: Dictionary = active.get("weapon_stats",{}).get(weapon,{})
 				hs_hint += "\n"+weapon+" · HS "+_live_hs(selected_stat)+" · K "+str(int(selected_stat.get("k",0)))
@@ -1080,37 +1080,37 @@ static func refresh(ui) -> void:
 			for col in range(tree.columns): item.set_selectable(col,true)
 		if own:
 			for col in range(tree.columns): item.set_custom_bg_color(col,Color("#342552"))
-		var hint := localize(ui,"Открыть профиль","Open profile")
+		var hint := "Открыть профиль"
 		var age_hint := AgeUI.hint(person,int(c.get("day",1)),ui.ui_language)
 		if not age_hint.is_empty(): hint+="\n"+age_hint
 		if connected and not own and p.has("joined_at"):
-			hint+="\n"+localize(ui,"На сервере: %d мин","On server: %d min")%maxi(0,DM.stamp(c)-int(p["joined_at"]))
+			hint+="\n"+"На сервере: %d мин"%maxi(0,DM.stamp(c)-int(p["joined_at"]))
 		if connected and not own and p.get("rhythm") is Dictionary:
 			if not hint.is_empty(): hint+="\n"
 			hint+=_rhythm_text(ui,p["rhythm"])
 		if not own and not str(p.get("habit","")).is_empty():
-			hint+="\n"+localize(ui,"Привычка: ","Habit: ")+_habit_name(ui,str(p["habit"]))
+			hint+="\n"+"Привычка: "+_habit_name(ui,str(p["habit"]))
 		if not own and str(p.get("training_focus","")) in ["OPENING","MECHANICS"]:
 			if not hint.is_empty(): hint+="\n"
-			hint+=localize(ui,"План: первые дуэли","Plan: opening duels") if p["training_focus"]=="OPENING" else localize(ui,"План: слабая механика","Plan: weak mechanics")
+			hint+="План: первые дуэли" if p["training_focus"]=="OPENING" else "План: слабая механика"
 		if not own and not str(p.get("club","")).is_empty():
 			if not hint.is_empty(): hint+="\n"
-			hint+=localize(ui,"Команда: ","Club: ")+str(p["club"])
+			hint+="Команда: "+str(p["club"])
 		if bool(p.get("pro",false)) and not own:
 			var profile := Rules.contact_profile(c,str(p["id"]))
 			if not profile.is_empty():
 				var window := DM.pro_window(c,profile,int(c.get("day",1)))
 				if not hint.is_empty(): hint+="\n"
-				hint+=localize(ui,"Обычное игровое время DM: ","Usual career DM time: ")+Calendar.clock_text(window.x)+"–"+Calendar.clock_text(window.y)
+				hint+="Обычное игровое время DM: "+Calendar.clock_text(window.x)+"–"+Calendar.clock_text(window.y)
 		if not hint.is_empty():
 			item.set_tooltip_text(0,hint)
 			item.set_tooltip_text(1,hint)
 	if not reuse and is_instance_valid(scrollbar):
 		scrollbar.set_deferred("value",scroll)
 	var info := root.find_child("DMRosterInfo",true,false) as Label
-	info.text = ("%d/%d · " % [rows.size(),DM.CAPACITY])+ (localize(ui,"K/D и HS% после входа","K/D and HS% after joining") if not connected else localize(ui,"LIVE · обновление каждые 3 мин","LIVE · updates every 3 min"))
+	info.text = ("%d/%d · " % [rows.size(),DM.CAPACITY])+ ("K/D и HS% после входа" if not connected else "LIVE · обновление каждые 3 мин")
 	var status := root.find_child("DMStatus",true,false) as Label
-	status.text = localize(ui,"● В ИГРЕ","● CONNECTED") if connected else (localize(ui,"● ОЖИДАНИЕ СЛОТА","● WAITING FOR SLOT") if ui.dm_waiting else localize(ui,"Без ограничений ELO · FFA","Any ELO · FFA"))
+	status.text = "● В ИГРЕ" if connected else ("● ОЖИДАНИЕ СЛОТА" if ui.dm_waiting else "Без ограничений ELO · FFA")
 	var preview := root.find_child("DMWeaponPreview",true,false) as TextureRect
 	if is_instance_valid(preview): preview.texture=LoadoutArt.texture(ui.dm_weapon)
 	var lighting := root.find_child("DMWeaponGlow",true,false) as TextureRect
@@ -1121,25 +1121,25 @@ static func refresh(ui) -> void:
 	if is_instance_valid(category):
 		var kind := LoadoutArt.category(ui.dm_weapon)
 		category.add_theme_color_override("font_color",LoadoutArt.tint(ui.dm_weapon))
-		category.text=localize(ui,"ВИНТОВКА","RIFLE") if kind=="RIFLE" else (localize(ui,"СНАЙПЕР","SNIPER") if kind=="SNIPER" else localize(ui,"ПИСТОЛЕТ","PISTOL"))
+		category.text="ВИНТОВКА" if kind=="RIFLE" else ("СНАЙПЕР" if kind=="SNIPER" else "ПИСТОЛЕТ")
 		category.tooltip_text=""
 		if connected:
 			var selected_stat: Dictionary = active.get("weapon_stats",{}).get(ui.dm_weapon,{})
 			category.text += " · HS "+_live_hs(selected_stat)
-			category.tooltip_text=localize(ui,"HS только с этим оружием за текущую сессию","HS only with this weapon in the current session")
+			category.tooltip_text="HS только с этим оружием за текущую сессию"
 	var energy := root.find_child("DMEnergy",true,false) as Label
-	energy.text = localize(ui,"Энергия %d / 100","Energy %d / 100")%int(Calendar.state(c)["energy"])
+	energy.text = "Энергия %d / 100"%int(Calendar.state(c)["energy"])
 	var fatigue_label := root.find_child("DMFatigue",true,false) as Label
 	if is_instance_valid(fatigue_label):
 		var fatigue_value := float(Form.ensure(c)["fatigue"])
-		fatigue_label.text=localize(ui,"Усталость %.0f/100","Fatigue %.0f/100")%fatigue_value
+		fatigue_label.text="Усталость %.0f/100"%fatigue_value
 		var fatigue_bar := root.find_child("DMFatigueBar",true,false) as ProgressBar
 		if is_instance_valid(fatigue_bar): fatigue_bar.value=fatigue_value
 		fatigue_label.add_theme_color_override("font_color",Color("#ffad6e") if fatigue_value>=35.0 else Color("#e6bc92"))
 	(root.find_child("DMEnergyBar",true,false) as ProgressBar).value = float(Calendar.state(c)["energy"])
 	var stat := root.find_child("DMSessionStats",true,false) as Label
 	var summary: Dictionary = active if connected else s["last_session"]
-	stat.text = localize(ui,"Новая сессия","New session") if summary.is_empty() else (localize(ui,"LIVE · Текущая сессия","LIVE · Current session") if connected else localize(ui,"Последняя сессия","Last session"))+"  ·  %d min"%int(summary["minutes"])
+	stat.text = "Новая сессия" if summary.is_empty() else ("LIVE · Текущая сессия" if connected else "Последняя сессия")+"  ·  %d min"%int(summary["minutes"])
 	var session_values := [str(int(summary.get("k",0))),str(int(summary.get("d",0))),"%.2f"%(float(summary.get("k",0))/maxf(1.0,float(summary.get("d",0)))),_live_hs(summary)]
 	for i in range(4):
 		var value := root.find_child("DMLiveValue"+["K","D","KD","HS"][i],true,false) as Label
@@ -1147,16 +1147,16 @@ static func refresh(ui) -> void:
 			value.text="—" if summary.is_empty() else session_values[i]
 			if i==2:
 				value.add_theme_color_override("font_color",MUTED if summary.is_empty() else (GREEN if float(summary.get("k",0))>=maxf(1.0,float(summary.get("d",0))) else Color("#ff8b9b")))
-			if i==3: value.tooltip_text=localize(ui,"HS за всю сессию, включая смену оружия","HS for the whole session, including weapon changes")
+			if i==3: value.tooltip_text="HS за всю сессию, включая смену оружия"
 	if connected and int(active.get("target_minutes",0))>0:
-		stat.text += "\n"+localize(ui,"Осталось %d мин","%d min remaining")%maxi(0,int(active["target_minutes"])-int(active["minutes"]))
+		stat.text += "\n"+"Осталось %d мин"%maxi(0,int(active["target_minutes"])-int(active["minutes"]))
 	var rhythm_label := root.find_child("DMRhythm",true,false) as Label
 	if is_instance_valid(rhythm_label):
 		var rhythm: Dictionary = summary.get("rhythm",{}) if summary.get("rhythm",{}) is Dictionary else {}
 		rhythm_label.visible = connected or not rhythm.is_empty()
 		var rhythm_line := root.find_child("DMRhythmLine",true,false) as Control
 		if is_instance_valid(rhythm_line): rhythm_line.visible=rhythm_label.visible
-		rhythm_label.text = localize(ui,"Форма: ожидание первой перестрелки","Rhythm: waiting for first encounter") if rhythm.is_empty() else _rhythm_text(ui,rhythm)
+		rhythm_label.text = "Форма: ожидание первой перестрелки" if rhythm.is_empty() else _rhythm_text(ui,rhythm)
 		if not rhythm.is_empty():
 			rhythm_label.modulate=Color.WHITE
 		rhythm_label.add_theme_color_override("font_color",Color("#ff8b9b") if rhythm.get("phase")=="FADING" else Color("#c59bff"))
@@ -1164,15 +1164,15 @@ static func refresh(ui) -> void:
 	if is_instance_valid(warmup):
 		var bonus := Form.dm_warmup_bonus(c)
 		var remaining := maxi(0,Form.RoundV4.WARMUP_WINDOW-(Form.dm_clock(c)-int(Form.ensure(c).get("dm_warmup",{}).get("end",-10000))))
-		warmup.text = localize(ui,"Разминка +%.2f / +%.2f · осталось %d мин · следующий матч","Warm-up +%.2f / +%.2f · %d min left · next match")%[bonus,Form.RoundV4.WARMUP_MAX,remaining] if bonus>0.0 else localize(ui,"Разминка до +%.2f · %d мин · 9–30 мин DM","Warm-up up to +%.2f · %d min · 9–30 min DM")%[Form.RoundV4.WARMUP_MAX,Form.RoundV4.WARMUP_WINDOW]
+		warmup.text = "Разминка +%.2f / +%.2f · осталось %d мин · следующий матч"%[bonus,Form.RoundV4.WARMUP_MAX,remaining] if bonus>0.0 else "Разминка до +%.2f · %d мин · 9–30 мин DM"%[Form.RoundV4.WARMUP_MAX,Form.RoundV4.WARMUP_WINDOW]
 	var gains := root.find_child("DMGains",true,false) as Label
 	var keys := DM.focus(ui.dm_weapon,ui.dm_style)
 	var lines: Array[String] = []
 	for key in keys:
 		var value := float(active.get("gain",{}).get(key,0.0)) if connected else 0.0
 		lines.append(skill_name(ui,str(key))+(" +%.3f"%value if connected else ""))
-	gains.text = localize(ui,"Лимит обучения: %.2f ед. осталось","Learning budget: %.2f left")%Attributes.remaining_practice(c)
-	gains.tooltip_text=localize(ui,"Развиваем: ","Training: ")+" · ".join(lines)
+	gains.text = "Лимит обучения: %.2f ед. осталось"%Attributes.remaining_practice(c)
+	gains.tooltip_text="Развиваем: "+" · ".join(lines)
 	var attributes: Dictionary=Attributes.ensure(c)["attributes"]
 	for i in range(3):
 		var cell := root.find_child("DMSkillCell%d"%i,true,false) as PanelContainer
@@ -1184,12 +1184,12 @@ static func refresh(ui) -> void:
 		var value := cell.find_child("DMSkillValue%d"%i,true,false) as Label
 		skill.text=skill_name(ui,key)
 		value.text="+%.3f"%float(active.get("gain",{}).get(key,0.0)) if connected else "%.1f"%float(attributes.get(key,0.0))
-		cell.tooltip_text=localize(ui,"Прирост за текущую сессию","Gain in this session") if connected else localize(ui,"Текущий уровень навыка","Current skill value")
+		cell.tooltip_text="Прирост за текущую сессию" if connected else "Текущий уровень навыка"
 	var notice := root.find_child("DMNotice",true,false) as Label
-	notice.text = str(ui.dm_notice) if not str(ui.dm_notice).is_empty() else (_why(ui,DM.reason(c)) if not DM.reason(c).is_empty() else localize(ui,"−1 энергия / 3 мин. Чем меньше игроков, тем ниже отдача.","−1 energy / 3 min. Sparse servers yield less practice."))
+	notice.text = str(ui.dm_notice) if not str(ui.dm_notice).is_empty() else (_why(ui,DM.reason(c)) if not DM.reason(c).is_empty() else "−1 энергия / 3 мин. Чем меньше игроков, тем ниже отдача.")
 	var join := root.find_child("DMJoin",true,false) as Button
 	if is_instance_valid(join):
-		join.text = localize(ui,"Подключиться","Connect") if DM.can_join(c,ui.dm_server) else localize(ui,"Встать в очередь","Join queue")
+		join.text = "Подключиться" if DM.can_join(c,ui.dm_server) else "Встать в очередь"
 		join.disabled = not DM.reason(c).is_empty() or ui.match_busy
 		SharedSkin.set_button_hint(join,ui._t("Finish the current activity first.") if ui.match_busy else _why(ui,DM.reason(c)))
 
@@ -1208,19 +1208,19 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 	var layout := studio_layout(ui,root)
 	var box := studio_side(layout,440)
 	studio_kicker(box,"DEATHMATCH / MATCHUPS")
-	box.add_child(label(localize(ui,"Эффективность","Matchup performance"),24,WHITE,true))
+	box.add_child(label("Эффективность",24,WHITE,true))
 	box.name="DMOpponentAnalysis"
 	var all: Array = totals.get("ALL",[0,0])
 	var summary := row(box,8)
 	var duels := stack(summary,2)
-	duels.add_child(label(localize(ui,"Дуэлей","Duels"),12,MUTED))
+	duels.add_child(label("Дуэлей",12,MUTED))
 	duels.add_child(label(str(int(all[0])+int(all[1])),27,WHITE))
 	var ratio := stack(summary,2)
 	ratio.add_child(label("K/D",12,MUTED))
 	ratio.add_child(label(DuelStats.kd(all) if int(all[0])+int(all[1])>0 else "—",27,GREEN))
 	studio_rule(box)
-	var note := label(localize(ui,"Группы пересекаются · ELO на момент дуэли","Overlapping groups · Elo at time of duel"),12,MUTED,true)
-	note.tooltip_text=localize(ui,"С игрового дня %s. Тип соперника фиксируется в момент перестрелки.","Since career day %s. Opponent style captured at the time of each duel.")%str(totals.get("since","—"))
+	var note := label("Группы пересекаются · ELO на момент дуэли",12,MUTED,true)
+	note.tooltip_text="С игрового дня %s. Тип соперника фиксируется в момент перестрелки."%str(totals.get("since","—"))
 	box.add_child(note)
 	for key in DuelStats.GROUPS:
 		var pair: Array = totals.get(key,[0,0])
@@ -1237,33 +1237,33 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 		var bar := ProgressBar.new()
 		bar.max_value=100
 		bar.value=100.0*float(pair[0])/maxi(1,n)
-		bar.tooltip_text=localize(ui,"Доля выигранных очных перестрелок: %.1f%%","Share of direct duels won: %.1f%%")%bar.value if n>0 else localize(ui,"Нет измерений","No samples")
+		bar.tooltip_text="Доля выигранных очных перестрелок: %.1f%%"%bar.value if n>0 else "Нет измерений"
 		bar.show_percentage=false
 		bar.custom_minimum_size.y=5
 		bar.step=0.0
 		bar.add_theme_stylebox_override("fill",style(tint,tint,0))
 		box.add_child(bar)
-		if n<60: title.tooltip_text=localize(ui,"Мало данных (%d/60)","Small sample (%d/60)")%n
+		if n<60: title.tooltip_text="Мало данных (%d/60)"%n
 		if n<60: title.text+=" *"
-	box.add_child(label(localize(ui,"* Менее 60 дуэлей — малая выборка","* Under 60 duels — small sample"),11,MUTED,true))
+	box.add_child(label("* Менее 60 дуэлей — малая выборка",11,MUTED,true))
 	var rec := DuelStats.recommendation(totals)
 	if rec.is_empty():
-		box.add_child(label(localize(ui,"Пока нет устойчиво слабой группы с достаточной выборкой.","No consistently weak group with enough data yet."),13,MUTED,true))
+		box.add_child(label("Пока нет устойчиво слабой группы с достаточной выборкой.",13,MUTED,true))
 	else:
-		var advice := localize(ui,"Проверь реакцию и постановку прицела против AWP.","Practice reaction and crosshair placement against AWP.") if rec=="SNIPER" else localize(ui,"Попробуй точность первого выстрела и движение; сравни следующие сессии.","Try first-shot precision and movement; compare future sessions.")
-		box.add_child(label(localize(ui,"Цель для проверки: ","Target to investigate: ")+_group_name(ui,rec)+" · "+advice,13,GREEN,true))
+		var advice := "Проверь реакцию и постановку прицела против AWP." if rec=="SNIPER" else "Попробуй точность первого выстрела и движение; сравни следующие сессии."
+		box.add_child(label("Цель для проверки: "+_group_name(ui,rec)+" · "+advice,13,GREEN,true))
 	var rivals := DM.rivalries(ui.career)
 	var rival_box := studio_panel(layout)
 	studio_kicker(rival_box,"DEATHMATCH / RIVALRIES",PURPLE)
-	rival_box.add_child(label(localize(ui,"Личные противостояния","Head-to-head rivalries"),24,WHITE,true))
+	rival_box.add_child(label("Личные противостояния",24,WHITE,true))
 	rival_box.name="DMRivalries"
-	rival_box.add_child(label(localize(ui,"Только ваши очные перестрелки. Встреча — сессия с ≥8 дуэлями. Для сравнения нужны 10 встреч без пересечения выборок.","Only direct duels. A meeting is a session with ≥8 duels. Ten meetings are needed for non-overlapping trend samples."),12,MUTED,true))
+	rival_box.add_child(label("Только ваши очные перестрелки. Встреча — сессия с ≥8 дуэлями. Для сравнения нужны 10 встреч без пересечения выборок.",12,MUTED,true))
 	var ids: Array = rivals.keys()
 	ids=ids.filter(func(id): return int(rivals[id].get("meetings",0))>=2)
 	ids.sort_custom(func(a,b): return int(rivals[a]["meetings"])>int(rivals[b]["meetings"]))
 	var search := LineEdit.new()
 	search.name="DMRivalSearch"
-	search.placeholder_text=localize(ui,"Никнейм соперника","Opponent nickname")
+	search.placeholder_text="Никнейм соперника"
 	var filters := row(rival_box,6)
 	search.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	filters.add_child(search)
@@ -1308,13 +1308,13 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 	share.custom_minimum_size.y=8
 	share.add_theme_stylebox_override("fill",style(GREEN,GREEN,0))
 	duel_card.add_child(share)
-	studio_kicker(rival_box,localize(ui,"ПОСЛЕДНИЕ ВСТРЕЧИ","RECENT MEETINGS"),PURPLE)
-	var recent_table := _table(rival_box,[localize(ui,"Дата","Date"),"K","D","K/D"],"DMRivalRecent",164)
+	studio_kicker(rival_box,"ПОСЛЕДНИЕ ВСТРЕЧИ",PURPLE)
+	var recent_table := _table(rival_box,["Дата","K","D","K/D"],"DMRivalRecent",164)
 	studio_tree(recent_table)
 	recent_table.add_theme_constant_override("v_separation",1)
 	var open_profile := func():
 		if picker.selected>=0: ui.call_deferred("_dm_open_platform_profile",str(picker.get_item_metadata(picker.selected)))
-	var profile_button := studio_button(rival_box,localize(ui,"Профиль соперника  ›","Opponent profile  ›"),open_profile,"DMRivalProfile")
+	var profile_button := studio_button(rival_box,"Профиль соперника  ›",open_profile,"DMRivalProfile")
 	var render := func(i: int):
 		if i<0 or i>=picker.item_count: return
 		var id := str(picker.get_item_metadata(i))
@@ -1322,12 +1322,12 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 		own_avatar.show()
 		enemy.show()
 		enemy.texture=Art.account_avatar(ui.career,id)
-		title.text=localize(ui,"Вы  VS  ","You  VS  ")+str(r["name"])
+		title.text="Вы  VS  "+str(r["name"])
 		score.text="%d : %d"%[int(r["k"]),int(r["d"])]
 		kd_label.text=DuelStats.kd([r["k"],r["d"]])+" K/D"
 		var encounters := int(r["k"])+int(r["d"])
 		share.value=100.0*float(r["k"])/maxi(1,encounters)
-		trend.text=localize(ui,"Встреч: %d · Дуэлей: %d · Победы: %.1f%% · Последняя: %s","Meetings: %d · Duels: %d · Won: %.1f%% · Last: %s")%[int(r["meetings"]),encounters,share.value,Calendar.date_text(int(r.get("last_day",1)))]
+		trend.text="Встреч: %d · Дуэлей: %d · Победы: %.1f%% · Последняя: %s"%[int(r["meetings"]),encounters,share.value,Calendar.date_text(int(r.get("last_day",1)))]
 		profile_button.disabled=Rules.contact_profile(ui.career,id).is_empty()
 		recent_table.clear()
 		var recent_root := recent_table.create_item()
@@ -1343,11 +1343,11 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 			var recent := DuelStats.sample_sum(r["recent"])
 			var before := float(first[0])/maxi(1,int(first[0])+int(first[1]))
 			var after := float(recent[0])/maxi(1,int(recent[0])+int(recent[1]))
-			detail.text=localize(ui,"Первые 5 / последние 5: ","First 5 / last 5: ")+DuelStats.kd(first)+" → "+DuelStats.kd(recent)
+			detail.text="Первые 5 / последние 5: "+DuelStats.kd(first)+" → "+DuelStats.kd(recent)
 			if not is_equal_approx(before,after):
 				detail.add_theme_color_override("font_color",GREEN if after>before else Color("#e8a579"))
 		else:
-			detail.text=localize(ui,"Динамика появится после 10 встреч.","Trend unlocks after ten meetings.")
+			detail.text="Динамика появится после 10 встреч."
 	var fill := func(query: String):
 		picker.clear()
 		var needle := query.to_lower().strip_edges()
@@ -1362,13 +1362,13 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 			picker.select(0)
 			render.call(0)
 		else:
-			title.text=localize(ui,"Пока нет повторных встреч","No repeated meetings yet") if ids.is_empty() else localize(ui,"Соперник не найден","No matching opponent")
+			title.text="Пока нет повторных встреч" if ids.is_empty() else "Соперник не найден"
 			score.text="—"
 			kd_label.text=""
 			enemy.texture=null
 			own_avatar.hide()
 			enemy.hide()
-			trend.text=localize(ui,"Тренируйтесь с одними и теми же игроками.","Train with the same players over time.") if ids.is_empty() else localize(ui,"Попробуйте другой никнейм.","Try another nickname.")
+			trend.text="Тренируйтесь с одними и теми же игроками." if ids.is_empty() else "Попробуйте другой никнейм."
 			detail.text=""
 			share.value=0
 			recent_table.clear()
@@ -1381,16 +1381,16 @@ static func _rhythm_text(ui,rhythm: Dictionary) -> String:
 	var phase := str(rhythm.get("phase","IDLE"))
 	var ru: String = {"COLD":"Холодный старт","WARMING":"Разогрев","PEAK":"Пик","FADING":"Спад концентрации","IDLE":"Нет соперников"}.get(phase,"—")
 	var en: String = {"COLD":"Cold start","WARMING":"Warming up","PEAK":"Peak","FADING":"Focus fading","IDLE":"No opponents"}.get(phase,"—")
-	return localize(ui,ru,en)+" · "+localize(ui,"Фокус %.0f%%","Focus %.0f%%")%float(rhythm.get("focus",0.0))+" · %+.1f"%float(rhythm.get("modifier",0.0))
+	return localize(ui,ru,en)+" · "+"Фокус %.0f%%"%float(rhythm.get("focus",0.0))+" · %+.1f"%float(rhythm.get("modifier",0.0))
 
 static func _session_rhythm(ui,root: Control,s: Dictionary) -> void:
 	var last: Dictionary = s["last_session"]
 	var timeline: Array = last.get("timeline",[]) if last.get("timeline",[]) is Array else []
 	if timeline.is_empty():
 		return
-	var box := panel(root,localize(ui,"Динамика последней тренировки","Last session rhythm"))
-	box.add_child(label(localize(ui,"Фактические 6-минутные отрезки · K/D зависит и от состава сервера","Measured 6-minute intervals · K/D also depends on opponents"),12,MUTED,true))
-	var table := _table(box,[localize(ui,"Мин.","Min"),"K / D","K/D","HS%",localize(ui,"Фокус","Focus"),localize(ui,"Соп.","Opp."),localize(ui,"Фаза","Phase")],"DMRhythmHistory",mini(220,48+timeline.size()*24))
+	var box := panel(root,"Динамика последней тренировки")
+	box.add_child(label("Фактические 6-минутные отрезки · K/D зависит и от состава сервера",12,MUTED,true))
+	var table := _table(box,["Мин.","K / D","K/D","HS%","Фокус","Соп.","Фаза"],"DMRhythmHistory",mini(220,48+timeline.size()*24))
 	var head := table.create_item()
 	for part in timeline:
 		if not part is Dictionary or int(part.get("minutes",0))<=0:
@@ -1424,26 +1424,26 @@ static func _session_rhythm(ui,root: Control,s: Dictionary) -> void:
 		bar.custom_minimum_size.y = 7
 		col.add_child(bar)
 		col.add_child(label(str(int(part.get("start",0))+int(part.get("minutes",0))),11,MUTED))
-	box.add_child(label(localize(ui,"Убийств в минуту · последние 12 отрезков","Kills/min · last 12 intervals"),11,MUTED,true))
+	box.add_child(label("Убийств в минуту · последние 12 отрезков",11,MUTED,true))
 
 static func _build_personal(ui,root: Control,s: Dictionary) -> void:
 	# The personal page was more than two screens tall. Keep every statistic
 	# but place it in an explicit viewport-sized section with local scrolling.
 	var views := ViewportFit.tabs(ui,root,"DMPersonalView",[
-		localize(ui,"Динамика","Progress"),localize(ui,"История","History"),
-		localize(ui,"Подготовка","Preparation"),localize(ui,"Сравнение","Compare"),
-		localize(ui,"Игроки DM","DM players")])
+		"Динамика","История",
+		"Подготовка","Сравнение",
+		"Игроки DM"])
 	ProgressUI.build(ui,views[0],s)
 	var box := studio_panel(views[1])
 	var header := row(box,8)
-	var heading := label(localize(ui,"ВСЯ КАРЬЕРА / DEATHMATCH","LIFETIME / DEATHMATCH"),15,PURPLE)
+	var heading := label("ВСЯ КАРЬЕРА / DEATHMATCH",15,PURPLE)
 	heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	header.add_child(heading)
-	var profile_link := studio_button(header,localize(ui,"Мой профиль DM  ›","My DM profile  ›"),Callable(ui,"_dm_open_platform_profile").bind("you"),"DMOwnProfileLink")
+	var profile_link := studio_button(header,"Мой профиль DM  ›",Callable(ui,"_dm_open_platform_profile").bind("you"),"DMOwnProfileLink")
 	profile_link.size_flags_horizontal=Control.SIZE_FILL
 	var total := DM.personal(ui.career)
 	var metrics := row(box)
-	for value in [[localize(ui,"Сессии","Sessions"),str(total["sessions"])],[localize(ui,"Время, мин","Minutes"),str(total["minutes"])],["K / D","%d / %d"%[total["k"],total["d"]]],["K/D",DuelStats.kd([total["k"],total["d"]])],["HS%","%d%%"%roundi(100.0*float(total["hs"])/maxf(1.0,float(total["k"])))]]:
+	for value in [["Сессии",str(total["sessions"])],["Время, мин",str(total["minutes"])],["K / D","%d / %d"%[total["k"],total["d"]]],["K/D",DuelStats.kd([total["k"],total["d"]])],["HS%","%d%%"%roundi(100.0*float(total["hs"])/maxf(1.0,float(total["k"])))]]:
 		var metric := studio_panel(metrics,BG,EDGE,8)
 		metric.add_child(label(str(value[0]),12,MUTED))
 		metric.add_child(label(str(value[1]),25,PURPLE))
@@ -1451,9 +1451,9 @@ static func _build_personal(ui,root: Control,s: Dictionary) -> void:
 	var gain_line: Array[String] = []
 	for key in Attributes.MECHANICS:
 		gain_line.append("%s +%.3f"%[skill_name(ui,key),float(gains.get(key,0.0))])
-	box.add_child(label(localize(ui,"Развитие: ","Skill gains: ")+" · ".join(gain_line),13,GREEN,true))
-	box.add_child(label(localize(ui,"Учитываются сохранённые сессии. Последние 20 тренировок — ниже.","Totals cover recorded sessions. Last 20 sessions below."),12,MUTED,true))
-	var history := _table(box,[localize(ui,"День","Day"),localize(ui,"Карта","Map"),localize(ui,"Оружие","Weapon"),localize(ui,"Мин.","Min"),"K","D","K/D","HS%"],"DMHistory",220)
+	box.add_child(label("Развитие: "+" · ".join(gain_line),13,GREEN,true))
+	box.add_child(label("Учитываются сохранённые сессии. Последние 20 тренировок — ниже.",12,MUTED,true))
+	var history := _table(box,["День","Карта","Оружие","Мин.","K","D","K/D","HS%"],"DMHistory",220)
 	studio_tree(history)
 	var head := history.create_item()
 	for session in s["history"]:
@@ -1466,16 +1466,16 @@ static func _build_personal(ui,root: Control,s: Dictionary) -> void:
 		for j in range(data.size()):
 			_cell(item,j,str(data[j]),GREEN if j==6 and int(session.get("k",0))>int(session.get("d",0)) else WHITE)
 	if s["history"].is_empty():
-		box.add_child(label(localize(ui,"Проведите первую тренировку.","Complete your first session."),14,MUTED,true))
+		box.add_child(label("Проведите первую тренировку.",14,MUTED,true))
 	_session_rhythm(ui,views[2],s)
 	if DM.tier(ui.career)!="FREE":
-		var breakdown := panel(views[1],localize(ui,"Оружие · последние 20 сессий","Weapons · last 20 sessions"))
+		var breakdown := panel(views[1],"Оружие · последние 20 сессий")
 		var totals := DM.weapon_history(ui.career)
 		for w in totals:
 			var stat: Dictionary = totals[w]
 			breakdown.add_child(label("%s · %d min · %d/%d · %.2f K/D · %.1f K/min · %d%% HS"%[w,int(stat["minutes"]),int(stat["k"]),int(stat["d"]),float(stat["k"])/maxf(1.0,float(stat["d"])),float(stat["k"])/maxf(1.0,float(stat["minutes"])),roundi(100.0*float(stat["hs"])/maxf(1.0,float(stat["k"])))],13,WHITE,true))
 		if totals.is_empty():
-			breakdown.add_child(label(localize(ui,"Разбивка появится после новых тренировок.","Weapon breakdown appears after new sessions."),13,MUTED))
+			breakdown.add_child(label("Разбивка появится после новых тренировок.",13,MUTED))
 	_program_card(ui,views[2],s)
 	_comparison_card(ui,views[3],s)
 	_legends_card(ui,views[4],s)
@@ -1486,7 +1486,7 @@ static func _build_personal(ui,root: Control,s: Dictionary) -> void:
 			known.append(str(id))
 	known.sort_custom(func(a,b): return int(contacts[a]["last_day"])>int(contacts[b]["last_day"]))
 	if not known.is_empty():
-		var people := panel(views[4],localize(ui,"Знакомые по DM","Familiar faces from DM"))
+		var people := panel(views[4],"Знакомые по DM")
 		for i in range(mini(6,known.size())):
 			var id: String = known[i]
 			var contact: Dictionary = contacts[id]
@@ -1494,44 +1494,44 @@ static func _build_personal(ui,root: Control,s: Dictionary) -> void:
 			if profile.is_empty():
 				continue
 			var line := row(people)
-			var person: Button = ui._nickname_button(id,str(profile.get("name",id))+" · "+localize(ui,"%d дней встреч","%d days encountered")%int(contact["days"]),14,GREEN)
+			var person: Button = ui._nickname_button(id,str(profile.get("name",id))+" · "+"%d дней встреч"%int(contact["days"]),14,GREEN)
 			if bool(profile.get("retired",false))==false:
 				var habit := DM.pro_window(ui.career,profile,int(ui.career.get("day",1)))
 				if not str(profile.get("career_life",{}).get("club","")).is_empty():
-					person.tooltip_text = localize(ui,"Обычное окно DM: ","Usual DM window: ")+Calendar.clock_text(habit.x)+"–"+Calendar.clock_text(habit.y)
+					person.tooltip_text = "Обычное окно DM: "+Calendar.clock_text(habit.x)+"–"+Calendar.clock_text(habit.y)
 			line.add_child(person)
-			action(line,localize(ui,"Профиль","Profile"),Callable(ui,"_dm_open_platform_profile").bind(id),"DMContact%d"%i)
+			action(line,"Профиль",Callable(ui,"_dm_open_platform_profile").bind(id),"DMContact%d"%i)
 	if views[4].get_child_count()==0:
-		views[4].add_child(label(localize(ui,"Знакомые игроки и легенды появятся после тренировок.","Familiar players and legends will appear after sessions."),14,MUTED,true))
+		views[4].add_child(label("Знакомые игроки и легенды появятся после тренировок.",14,MUTED,true))
 
 static func _program_card(ui,root: Control,s: Dictionary) -> void:
 	var p: Dictionary = s.get("program",{})
 	if p.is_empty():
 		return
-	var box := panel(root,localize(ui,"Программа · первые дуэли","Drill plan · opening duels"))
+	var box := panel(root,"Программа · первые дуэли")
 	box.name = "DMProgram"
 	var before := int(p.get("baseline_w",0))+int(p.get("baseline_l",0))
 	var after := int(p.get("review_w",0))+int(p.get("review_l",0))
 	var baseline := 100.0*float(p.get("baseline_w",0))/maxf(1.0,float(before))
 	var follow := 100.0*float(p.get("review_w",0))/maxf(1.0,float(after))
-	box.add_child(label(localize(ui,"Исходный матч: %d / %d первых дуэлей (%.0f%%)","Baseline match: %d / %d opening duels (%.0f%%)")%[int(p.get("baseline_w",0)),before,baseline],13,MUTED,true))
+	box.add_child(label("Исходный матч: %d / %d первых дуэлей (%.0f%%)"%[int(p.get("baseline_w",0)),before,baseline],13,MUTED,true))
 	if p.get("status","")=="TRAINING":
-		box.add_child(label(localize(ui,"AK-47 · одиночные · 15–30 мин · %d / 3 дней","AK-47 · tap · 15–30 min · %d / 3 days")%int(p.get("sessions",0)),14,GREEN,true))
-		var prepare := action(box,localize(ui,"Выбрать тренировку","Prepare drill"),Callable(ui,"_open_analysis_dm").bind({}),"DMPrepareProgram")
+		box.add_child(label("AK-47 · одиночные · 15–30 мин · %d / 3 дней"%int(p.get("sessions",0)),14,GREEN,true))
+		var prepare := action(box,"Выбрать тренировку",Callable(ui,"_open_analysis_dm").bind({}),"DMPrepareProgram")
 		prepare.disabled = ui.activity_busy or ui.match_busy
 	else:
 		var completed := str(p.get("status",""))=="COMPLETE"
-		box.add_child(label(localize(ui,"Повторная проверка: %d матчей, %d / %d дуэлей (%.0f%%)","Follow-up: %d matches, %d / %d duels (%.0f%%)")%[int(p.get("review_matches",0)),int(p.get("review_w",0)),after,follow] if after>0 else localize(ui,"Сыграйте следующие матчи FACEIT для сравнения.","Play subsequent FACEIT matches for review."),14,GREEN,true))
-		box.add_child(label(localize(ui,"Наблюдаемая разница: %+.1f п.п. Это не доказательство эффекта тренировки.","Observed change: %+.1f pp. This is not proof of a causal training effect.")%(follow-baseline) if completed else localize(ui,"Нужно ≥3 матчей и ≥12 первых дуэлей после программы.","Need ≥3 matches and ≥12 opening duels after the plan."),12,MUTED,true))
+		box.add_child(label("Повторная проверка: %d матчей, %d / %d дуэлей (%.0f%%)"%[int(p.get("review_matches",0)),int(p.get("review_w",0)),after,follow] if after>0 else "Сыграйте следующие матчи FACEIT для сравнения.",14,GREEN,true))
+		box.add_child(label("Наблюдаемая разница: %+.1f п.п. Это не доказательство эффекта тренировки."%(follow-baseline) if completed else "Нужно ≥3 матчей и ≥12 первых дуэлей после программы.",12,MUTED,true))
 
 static func _comparison_card(ui,root: Control,s: Dictionary) -> void:
-	var box := panel(root,localize(ui,"Сравнить с игроком","Compare with a player"))
+	var box := panel(root,"Сравнить с игроком")
 	box.name = "DMCompare"
-	box.add_child(label(localize(ui,"Реальные 15-минутные отрезки: та же карта, оружие, плотность и близкая сила соперников. Минимум 2 отрезка у каждого.","Real 15-minute windows: same map, weapon, population band and similar opponent strength. At least two windows each."),12,MUTED,true))
+	box.add_child(label("Реальные 15-минутные отрезки: та же карта, оружие, плотность и близкая сила соперников. Минимум 2 отрезка у каждого.",12,MUTED,true))
 	var controls := row(box,5)
 	var search := LineEdit.new()
 	search.name = "DMCompareSearch"
-	search.placeholder_text = localize(ui,"Никнейм NPC","NPC nickname")
+	search.placeholder_text = "Никнейм NPC"
 	search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	controls.add_child(search)
 	var picker := OptionButton.new()
@@ -1548,7 +1548,7 @@ static func _comparison_card(ui,root: Control,s: Dictionary) -> void:
 		var id := str(picker.get_item_metadata(i))
 		var r := DM.comparison(ui.career,id)
 		if r.is_empty():
-			output.text = localize(ui,"Пока нет достаточных сопоставимых отрезков. Старые рекорды не подставляются.","Not enough comparable windows yet. Old records are not substituted.")
+			output.text = "Пока нет достаточных сопоставимых отрезков. Старые рекорды не подставляются."
 			return
 		var a: Dictionary = r["own"]
 		var b: Dictionary = r["npc"]
@@ -1556,9 +1556,9 @@ static func _comparison_card(ui,root: Control,s: Dictionary) -> void:
 		var l: Dictionary = r["late"]
 		var density := str(["6–9","10–14","15–20"][int(r["density"])])
 		output.text = "%s · %s · %s players · %d–%d strength\n"%[r["map"],r["weapon"],density,int(r["opposition"])*15,mini(100,int(r["opposition"])*15+14)]
-		output.text += localize(ui,"Вы / NPC · %d / %d отрезков","You / NPC · %d / %d windows")%[a["windows"],b["windows"]]+"\n"
+		output.text += "Вы / NPC · %d / %d отрезков"%[a["windows"],b["windows"]]+"\n"
 		output.text += "K/D %.2f / %.2f · HS %.1f%% / %.1f%% · K/min %.2f / %.2f\n"%[a["kd"],b["kd"],a["hs_pct"],b["hs_pct"],a["kpm"],b["kpm"]]
-		output.text += localize(ui,"Ваша динамика (раньше → позже): ","Your trend (earlier → later): ")+"K/D %.2f → %.2f · HS %.1f%% → %.1f%% · K/min %.2f → %.2f"%[e["kd"],l["kd"],e["hs_pct"],l["hs_pct"],e["kpm"],l["kpm"]]
+		output.text += "Ваша динамика (раньше → позже): "+"K/D %.2f → %.2f · HS %.1f%% → %.1f%% · K/min %.2f → %.2f"%[e["kd"],l["kd"],e["hs_pct"],l["hs_pct"],e["kpm"],l["kpm"]]
 	var fill := func(query: String):
 		picker.clear()
 		var needle := query.strip_edges().to_lower()
@@ -1579,7 +1579,7 @@ static func _comparison_card(ui,root: Control,s: Dictionary) -> void:
 			picker.select(0)
 			render.call(0)
 		else:
-			output.text = localize(ui,"Введите никнейм игрока. Сопоставимые данные появляются после тренировок.","Enter a player's nickname. Comparable data fills after training.")
+			output.text = "Введите никнейм игрока. Сопоставимые данные появляются после тренировок."
 	search.text_changed.connect(fill)
 	picker.item_selected.connect(render)
 	fill.call("")
@@ -1588,9 +1588,9 @@ static func _legends_card(ui,root: Control,s: Dictionary) -> void:
 	var legends: Dictionary = s.get("legends",{})
 	if legends.is_empty():
 		return
-	var box := panel(root,localize(ui,"Легенды Deathmatch","Deathmatch legends"))
+	var box := panel(root,"Легенды Deathmatch")
 	box.name = "DMLegends"
-	box.add_child(label(localize(ui,"Репутация заработана результатами DM, а не официальным рейтингом.","Reputation earned through DM results, not official rating."),12,MUTED,true))
+	box.add_child(label("Репутация заработана результатами DM, а не официальным рейтингом.",12,MUTED,true))
 	var ids := legends.keys()
 	ids.sort_custom(func(a,b): return float(legends[a]["k"])/maxf(1.0,float(legends[a]["d"]))>float(legends[b]["k"])/maxf(1.0,float(legends[b]["d"])))
 	for i in range(mini(6,ids.size())):
@@ -1599,7 +1599,7 @@ static func _legends_card(ui,root: Control,s: Dictionary) -> void:
 		var line := row(box)
 		line.add_child(ui._nickname_button(id,"%s · %.2f K/D · %d×15 min"%[r["name"],float(r["k"])/maxf(1.0,float(r["d"])),int(r["windows"])],14,GREEN))
 		if not Rules.contact_profile(ui.career,id).is_empty():
-			action(line,localize(ui,"Профиль","Profile"),Callable(ui,"_dm_open_platform_profile").bind(id),"DMLegend%d"%i)
+			action(line,"Профиль",Callable(ui,"_dm_open_platform_profile").bind(id),"DMLegend%d"%i)
 
 # Platform profiles and seasonal rankings share exact recorded combat totals.
 # Career workspace: handcrafted, native Godot controls, not raster mockups.
@@ -1705,7 +1705,7 @@ static func studio_tree(tree: Tree) -> void:
 
 static func _summary_values(parent: Control,ui,a: Array) -> void:
 	var metrics := row(parent,6)
-	for entry in [["K/D","%.2f"%(float(a[1])/maxf(1.0,float(a[2])))],["HS%","%.1f%%"%(100.0*float(a[3])/maxf(1.0,float(a[1])))],["K/min","%.2f"%(float(a[1])/maxf(1.0,float(a[0])))],[localize(ui,"Часы","Hours"),"%.1f"%(float(a[0])/60.0)]]:
+	for entry in [["K/D","%.2f"%(float(a[1])/maxf(1.0,float(a[2])))],["HS%","%.1f%%"%(100.0*float(a[3])/maxf(1.0,float(a[1])))],["K/min","%.2f"%(float(a[1])/maxf(1.0,float(a[0])))],["Часы","%.1f"%(float(a[0])/60.0)]]:
 		var cell := studio_panel(metrics,Color("#121823"),STUDIO_EDGE,8)
 		cell.add_child(label(str(entry[0]),13,STUDIO_MUTE))
 		cell.add_child(label(str(entry[1]) if int(a[0])>0 else "—",29,STUDIO_VIOLET))
@@ -1735,10 +1735,10 @@ static func _weapon_distribution(ui,parent: Control,group: Dictionary,keys: Arra
 	# contains more weapon minutes than its recorded total.
 	if tracked<=0 or tracked>total: return
 	var top := row(parent,5)
-	var caption := label(localize(ui,"Время с оружием","Weapon usage"),12,STUDIO_MUTE)
+	var caption := label("Время с оружием",12,STUDIO_MUTE)
 	caption.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	top.add_child(caption)
-	var duration := label(localize(ui,"%d мин.","%d min")%total,13,STUDIO_INK)
+	var duration := label("%d мин."%total,13,STUDIO_INK)
 	duration.custom_minimum_size.x=65
 	duration.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	top.add_child(duration)
@@ -1766,7 +1766,7 @@ static func _weapon_distribution(ui,parent: Control,group: Dictionary,keys: Arra
 		rest.color=Color("#40516c")
 		rest.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		rest.size_flags_stretch_ratio=float(total-tracked)
-		rest.tooltip_text=localize(ui,"Без разбивки: %d мин.","Unclassified: %d min")%(total-tracked)
+		rest.tooltip_text="Без разбивки: %d мин."%(total-tracked)
 		segments.add_child(rest)
 
 static func _weapon_profile_row(ui,parent: Control,weapon: String,a: Array,total: int,leading: bool) -> void:
@@ -1793,38 +1793,38 @@ static func _weapon_profile_row(ui,parent: Control,weapon: String,a: Array,total
 	share.set_meta("percentage",percentage)
 	share.custom_minimum_size.x=64
 	share.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	share.tooltip_text=localize(ui,"Доля записанного времени DM","Share of recorded DM time")
+	share.tooltip_text="Доля записанного времени DM"
 	line.add_child(share)
 	var details := row(body,4)
 	var performance := label("%.2f K/D · %.0f%% HS"%[float(a[1])/maxf(1.0,float(a[2])),100.0*float(a[3])/maxf(1.0,float(a[1]))],12,STUDIO_INK)
 	performance.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	performance.tooltip_text=performance.text
 	details.add_child(performance)
-	var duration := label(localize(ui,"%d мин.","%d min")%int(a[0]),12,STUDIO_MUTE)
+	var duration := label("%d мин."%int(a[0]),12,STUDIO_MUTE)
 	duration.custom_minimum_size.x=65
 	duration.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	details.add_child(duration)
 	studio_bar(body,percentage/100.0,tint)
 	if leading:
-		frame.tooltip_text=localize(ui,"Самое используемое оружие по времени DM","Most-used weapon by DM time")
+		frame.tooltip_text="Самое используемое оружие по времени DM"
 
 static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
 	var c: Dictionary=ui.career
 	var directory := studio_panel(root,Color("#181e2a"),STUDIO_EDGE,7)
 	var controls := row(directory,12)
-	var back := studio_button(controls,localize(ui,"‹ Назад","‹ Back"),Callable(ui,"_dm_back_from_platform_profile"),"DMProfileBack")
+	var back := studio_button(controls,"‹ Назад",Callable(ui,"_dm_back_from_platform_profile"),"DMProfileBack")
 	back.size_flags_horizontal=Control.SIZE_FILL
-	var directory_title := label(localize(ui,"БАЗА ИГРОКОВ","PLAYER DIRECTORY"),16,STUDIO_MINT)
+	var directory_title := label("БАЗА ИГРОКОВ",16,STUDIO_MINT)
 	directory_title.custom_minimum_size.x=158
 	controls.add_child(directory_title)
 	var search := LineEdit.new()
 	search.name="DMProfileSearch"
-	search.placeholder_text=localize(ui,"Поиск по никнейму","Search nickname")
+	search.placeholder_text="Поиск по никнейму"
 	search.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	search.clear_button_enabled=true
-	search.tooltip_text=localize(ui,"Введите никнейм. Enter открывает первое совпадение.","Type a nickname. Enter opens the first match.")
+	search.tooltip_text="Введите никнейм. Enter открывает первое совпадение."
 	controls.add_child(search)
-	var mine := studio_button(controls,localize(ui,"Мой профиль","My profile"),Callable(ui,"_dm_open_platform_profile").bind("you"),"DMProfileMine")
+	var mine := studio_button(controls,"Мой профиль",Callable(ui,"_dm_open_platform_profile").bind("you"),"DMProfileMine")
 	mine.size_flags_horizontal=Control.SIZE_FILL
 	mine.custom_minimum_size.x=130
 	# Inline suggestions exist only during a search; no full-directory popup.
@@ -1849,7 +1849,7 @@ static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
 		ui.set_meta("dm_platform_profile",id)
 		var person: Dictionary=c if id=="you" else World.profile(c,id)
 		if person.is_empty() or id.begins_with("npc_alt_") or bool(person.get("is_alias",false)):
-			content.add_child(label(localize(ui,"Этот профиль недоступен.","This profile is unavailable."),14,MUTED,true))
+			content.add_child(label("Этот профиль недоступен.",14,MUTED,true))
 			return
 		var ledger: Dictionary=s.get("career_profiles",{}).get(id,{})
 		var layout := studio_layout(ui,content)
@@ -1861,37 +1861,37 @@ static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
 		var name := str(World.player_profile(c).get("name","You")) if id=="you" else str(person.get("name",id))
 		name_block.add_child(label(name,26,WHITE))
 		var club := str(c.get("pro_career",{}).get("contract",{}).get("tag","")) if id=="you" else str(person.get("career_life",{}).get("club",""))
-		name_block.add_child(label(localize(ui,"Игрок Deathmatch","Deathmatch player") if club.is_empty() else club,14,STUDIO_MUTE,true))
+		name_block.add_child(label("Игрок Deathmatch" if club.is_empty() else club,14,STUDIO_MUTE,true))
 		var member := DM.status(c) if id=="you" else DM.npc_status(c,person,DM.stamp(c))
 		var badge := membership_badge(identity,member)
 		badge.add_theme_font_size_override("font_size",16)
 		studio_rule(identity)
 		var hero := studio_panel(layout)
-		studio_kicker(hero,localize(ui,"ПРОИЗВОДИТЕЛЬНОСТЬ / ВСЯ КАРЬЕРА","PERFORMANCE / CAREER"),STUDIO_VIOLET)
+		studio_kicker(hero,"ПРОИЗВОДИТЕЛЬНОСТЬ / ВСЯ КАРЬЕРА",STUDIO_VIOLET)
 		var legacy: Dictionary=DM.personal(c) if id=="you" else s.get("npc_totals",{}).get(id,{})
 		var all_time := [int(legacy.get("minutes",0)),int(legacy.get("k",0)),int(legacy.get("d",0)),int(legacy.get("hs",0))]
 		_summary_values(hero,ui,all_time)
-		hero.add_child(label(localize(ui,"Убийства / смерти: ","Kills / deaths: ")+"%d / %d"%[all_time[1],all_time[2]],14,STUDIO_MUTE))
+		hero.add_child(label("Убийства / смерти: "+"%d / %d"%[all_time[1],all_time[2]],14,STUDIO_MUTE))
 		var detailed: Array=ledger.get("total",[0,0,0,0])
-		identity.add_child(label(localize(ui,"Сессии: %d · записано %d мин.","Visits: %d · %d min recorded")%[int(ledger.get("sessions",0)),int(detailed[0])],13,STUDIO_MUTE,true))
-		if ledger.is_empty(): hero.add_child(label(localize(ui,"Подробная история появится после новых тренировок.","Detailed history fills after new sessions."),13,MUTED,true))
+		identity.add_child(label("Сессии: %d · записано %d мин."%[int(ledger.get("sessions",0)),int(detailed[0])],13,STUDIO_MUTE,true))
+		if ledger.is_empty(): hero.add_child(label("Подробная история появится после новых тренировок.",13,MUTED,true))
 		var first := Dates.month_bounds(int(c.get("day",1))).x
 		var ladder := CareerDM.ladder(s,first,c)
 		var rank := 0
 		for i in range(ladder.size()):
 			if str(ladder[i]["id"])==id: rank=i+1; break
-		studio_kicker(identity,localize(ui,"ПОЗИЦИЯ СЕЗОНА","SEASON POSITION"))
+		studio_kicker(identity,"ПОЗИЦИЯ СЕЗОНА")
 		var rank_line := row(identity,9)
 		var rank_label := label("#%d"%rank if rank>0 else "—",34,STUDIO_MINT)
 		rank_label.custom_minimum_size.x=65
 		rank_line.add_child(rank_label)
 		var season_link := studio_button(rank_line,Dates.month_title(int(c.get("day",1)),ui.ui_language)+" ›",Callable(ui,"_dm_tab").bind("SEASON"),"DMProfileSeason")
-		season_link.tooltip_text=localize(ui,"Открыть сезонный рейтинг","Open season ranking")
-		var global := studio_button(identity,localize(ui,"Профиль LINK  ›","LINK profile  ›"),Callable(ui,"_open_link_identity").bind(id),"DMGlobalProfile")
+		season_link.tooltip_text="Открыть сезонный рейтинг"
+		var global := studio_button(identity,"Профиль LINK  ›",Callable(ui,"_open_link_identity").bind(id),"DMGlobalProfile")
 		global.disabled=ui.activity_busy
 		var lower := studio_layout(ui,content)
 		var detail := studio_side(lower,302)
-		for pair in [["maps",localize(ui,"Карты","Maps")],["weapons",localize(ui,"Оружие","Weapons")]]:
+		for pair in [["maps","Карты"],["weapons","Оружие"]]:
 			var card := stack(detail,4)
 			studio_kicker(card,str(pair[1]).to_upper(),STUDIO_VIOLET)
 			var is_weapon: bool=pair[0]=="weapons"
@@ -1905,15 +1905,15 @@ static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
 			if is_weapon:
 				_weapon_distribution(ui,card,group,keys,tracked_minutes)
 				if not keys.is_empty() and int(group[keys[0]][0])>0:
-					var favorite := label(localize(ui,"Основное: ","Most played: ")+str(keys[0]),13,weapon_share_color(str(keys[0])))
+					var favorite := label("Основное: "+str(keys[0]),13,weapon_share_color(str(keys[0])))
 					favorite.name="DMFavoriteWeapon"
-					favorite.tooltip_text=localize(ui,"По записанным минутам DM, не по выбранной роли.","Based on recorded DM minutes, not selected role.")
+					favorite.tooltip_text="По записанным минутам DM, не по выбранной роли."
 					card.add_child(favorite)
 				for key in keys:
 					_weapon_profile_row(ui,card,str(key),group[key],tracked_minutes,key==keys[0] and int(group[key][0])>0)
 				if tracked_minutes>0:
-					var caption := label(localize(ui,"По записанному времени DM","Recorded DM time"),12,STUDIO_MUTE)
-					caption.tooltip_text=localize(ui,"Минуты с оружием / все минуты подробной истории DM. Старые тренировки без разбивки не учитываются.","Weapon minutes / all minutes in the detailed DM ledger. Older sessions without a breakdown are excluded.")
+					var caption := label("По записанному времени DM",12,STUDIO_MUTE)
+					caption.tooltip_text="Минуты с оружием / все минуты подробной истории DM. Старые тренировки без разбивки не учитываются."
 					card.add_child(caption)
 			else:
 				for key in keys:
@@ -1932,17 +1932,17 @@ static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
 		studio_rule(hero)
 		var chart_card := stack(hero,4)
 		var chart_header := row(chart_card,8)
-		var chart_title := label(localize(ui,"ДИНАМИКА","PERFORMANCE TREND"),13,STUDIO_MINT)
+		var chart_title := label("ДИНАМИКА",13,STUDIO_MINT)
 		chart_title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		chart_header.add_child(chart_title)
 		var metric := OptionButton.new()
 		metric.name="DMProfileMetric"
-		for value in ["K/min","HS%",localize(ui,"Минуты","Minutes")]: metric.add_item(value)
+		for value in ["K/min","HS%","Минуты"]: metric.add_item(value)
 		metric.custom_minimum_size.x=105
 		chart_header.add_child(metric)
 		var period := OptionButton.new()
 		period.name="DMProfilePeriod"
-		for value in [7,30,90]: period.add_item(localize(ui,"%d дн.","%d days")%value)
+		for value in [7,30,90]: period.add_item("%d дн."%value)
 		period.custom_minimum_size.x=105
 		chart_header.add_child(period)
 		var history_days: Dictionary=s.get("profile_days",{}).get(id,{}).get("days",{})
@@ -1966,10 +1966,10 @@ static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
 		metric.item_selected.connect(func(_i): redraw.call())
 		period.item_selected.connect(func(_i): redraw.call())
 		redraw.call()
-		chart_card.add_child(label(localize(ui,"Дни без данных — пропуски на графике.","Missing days are gaps, not zeros."),12,MUTED,true))
+		chart_card.add_child(label("Дни без данных — пропуски на графике.",12,MUTED,true))
 		var recent := studio_panel(lower)
-		studio_kicker(recent,localize(ui,"ИСТОРИЯ / ПОСЛЕДНИЕ 7 АКТИВНЫХ ДНЕЙ","HISTORY / LAST 7 ACTIVE DAYS"))
-		var tree := _table(recent,[localize(ui,"Дата","Date"),localize(ui,"Оружие","Weapon"),"min","K","D","K/D","HS%"],"DMProfileHistory",193)
+		studio_kicker(recent,"ИСТОРИЯ / ПОСЛЕДНИЕ 7 АКТИВНЫХ ДНЕЙ")
+		var tree := _table(recent,["Дата","Оружие","min","K","D","K/D","HS%"],"DMProfileHistory",193)
 		studio_tree(tree)
 		tree.set_column_expand_ratio(0,2)
 		tree.set_column_expand_ratio(1,2)
@@ -1999,8 +1999,8 @@ static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
 				for j in range(values.size()): _cell(item,j,str(values[j]),STUDIO_VIOLET if j==1 else WHITE)
 			if has_activity: active_days+=1
 			if active_days>=7: break
-		if active_days==0: recent.add_child(label(localize(ui,"Пока нет истории тренировок.","No recorded practice yet."),13,MUTED))
-		else: recent.add_child(label(localize(ui,"Статистика по каждому оружию за день. Несколько тренировок с одной пушкой суммируются.","Per-weapon daily stats. Multiple visits with the same weapon are combined."),12,STUDIO_MUTE,true))
+		if active_days==0: recent.add_child(label("Пока нет истории тренировок.",13,MUTED))
+		else: recent.add_child(label("Статистика по каждому оружию за день. Несколько тренировок с одной пушкой суммируются.",12,STUDIO_MUTE,true))
 	var fill := func(query: String):
 		results.clear()
 		results.hide()
@@ -2020,16 +2020,16 @@ static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
 			matches.append({"id":id,"name":nickname,"key":key,"rank":rank})
 		results_note.show()
 		if matches.is_empty():
-			results_note.text=localize(ui,"Никнейм не найден. Уточните запрос.","No matching nickname. Refine your search.")
+			results_note.text="Никнейм не найден. Уточните запрос."
 			return
 		matches.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
 			if int(a["rank"])!=int(b["rank"]): return int(a["rank"])<int(b["rank"])
 			if str(a["key"])!=str(b["key"]): return str(a["key"])<str(b["key"])
 			return str(a["id"])<str(b["id"]))
 		var visible_count := mini(6,matches.size())
-		results_note.text=localize(ui,"Найдено: %d · показано: %d","Matches: %d · showing: %d")%[matches.size(),visible_count]
+		results_note.text="Найдено: %d · показано: %d"%[matches.size(),visible_count]
 		if matches.size()>visible_count:
-			results_note.text+=" · "+localize(ui,"Уточните никнейм","Refine nickname")
+			results_note.text+=" · "+"Уточните никнейм"
 		for i in range(visible_count):
 			results.add_item(str(matches[i]["name"]))
 			results.set_item_metadata(i,str(matches[i]["id"]))
@@ -2058,10 +2058,10 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 	var layout := studio_layout(ui,root)
 	var side := studio_side(layout,290)
 	studio_kicker(side,"CYBERSHOKE / COMPETITION")
-	side.add_child(label(localize(ui,"Сезон DM","DM season"),29,WHITE))
+	side.add_child(label("Сезон DM",29,WHITE))
 	var filters := stack(side,8)
 	var card := studio_panel(layout)
-	studio_kicker(card,localize(ui,"ТОП ИГРОКОВ / DEATHMATCH","TOP PLAYERS / DEATHMATCH"),STUDIO_VIOLET)
+	studio_kicker(card,"ТОП ИГРОКОВ / DEATHMATCH",STUDIO_VIOLET)
 	var picker := OptionButton.new()
 	picker.name="DMSeasonPicker"
 	picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -2079,19 +2079,19 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 	var legacy_months: Array=s.get("legacy_career_seasons",{}).keys()
 	legacy_months.sort_custom(func(a,b): return int(a)>int(b))
 	for key in legacy_months:
-		picker.add_item(Dates.month_title(int(key),ui.ui_language)+" · "+localize(ui,"старые правила","legacy rules"))
+		picker.add_item(Dates.month_title(int(key),ui.ui_language)+" · "+"старые правила")
 		picker.set_item_metadata(picker.item_count-1,-int(key))
 	var search := LineEdit.new()
 	search.name="DMSeasonSearch"
-	search.placeholder_text=localize(ui,"Найти игрока","Find player")
+	search.placeholder_text="Найти игрока"
 	search.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	card.add_child(search)
 	var rules := label("",13,STUDIO_MUTE,true)
-	rules.tooltip_text=localize(ui,"Очки: результат относительно ожидаемой эффективности оружия против реальных соперников, с поправкой на стабильность. За день нужны 15 мин. и 20 контактов. Активный бан исключает из призового рейтинга.","Points: performance relative to expected weapon efficiency against actual opponents, adjusted for stability. A day requires 15 min and 20 contacts. Active bans exclude players from cash ranking.")
+	rules.tooltip_text="Очки: результат относительно ожидаемой эффективности оружия против реальных соперников, с поправкой на стабильность. За день нужны 15 мин. и 20 контактов. Активный бан исключает из призового рейтинга."
 	rules.mouse_filter=Control.MOUSE_FILTER_STOP
 	side.add_child(rules)
 	var fund_card := studio_panel(side,Color("#242638"),Color("#746244"),10)
-	studio_kicker(fund_card,localize(ui,"ПРИЗОВОЙ ФОНД","PRIZE POOL"),Color("#ffcf83"))
+	studio_kicker(fund_card,"ПРИЗОВОЙ ФОНД",Color("#ffcf83"))
 	var fund_value := label("",32,Color("#ffcf83"))
 	fund_card.add_child(fund_value)
 	var fund_note := label("",12,STUDIO_MUTE,true)
@@ -2128,7 +2128,7 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 		place.add_child(reward)
 		leader_prizes.append(reward)
 	studio_rule(side)
-	studio_kicker(side,localize(ui,"МОЯ ПОЗИЦИЯ","MY POSITION"))
+	studio_kicker(side,"МОЯ ПОЗИЦИЯ")
 	var note := label("",21,STUDIO_MINT,true)
 	note.name="DMSeasonSummary"
 	side.add_child(note)
@@ -2139,7 +2139,7 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 	var season_dates := label("",15,STUDIO_MUTE,true)
 	side.add_child(season_dates)
 	var month_bar := studio_bar(side,0.0,STUDIO_VIOLET)
-	var tree := _table(card,["#",localize(ui,"Игрок","Player"),localize(ui,"Статус","Status"),"min","K/D","HS%",localize(ui,"Очки","Points"),localize(ui,"Призовые","Prize")],"DMSeasonBoard",360)
+	var tree := _table(card,["#","Игрок","Статус","min","K/D","HS%","Очки","Призовые"],"DMSeasonBoard",360)
 	studio_tree(tree)
 	tree.select_mode=Tree.SELECT_ROW
 	ProfileHover.attach_tree(tree,1,STUDIO_MINT,true)
@@ -2161,7 +2161,7 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 	for button in [prev,next]:
 		button.custom_minimum_size.x=42
 		button.size_flags_horizontal=Control.SIZE_FILL
-	var mine := studio_button(side,localize(ui,"Найти себя","Find me"),func(): pass,"DMSeasonMine")
+	var mine := studio_button(side,"Найти себя",func(): pass,"DMSeasonMine")
 	var pager := {"page":int(ui.get_meta("dm_season_page",0)),"pages":1,"rank":0}
 	var page_size := 30
 	# Local to this view: compare the full source, not a hash or a clock stamp.
@@ -2189,7 +2189,7 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 				ranking_cache["bans"]=bans.duplicate(true)
 				ranking_cache["rows"]=CareerDM.ladder(s,key,ui.career)
 			ladder=ranking_cache["rows"]
-		rules.text=localize(ui,"300 мин. · 500 контактов · 7 дней · 6+ игроков","300 min · 500 contacts · 7 days · 6+ players") if version>=2 else localize(ui,"Старые правила · 120 мин. · 100 контактов","Legacy rules · 120 min · 100 contacts")
+		rules.text="300 мин. · 500 контактов · 7 дней · 6+ игроков" if version>=2 else "Старые правила · 120 мин. · 100 контактов"
 		var prize_season := not legacy and (closed or (key==first and key>=int(award_book["first"])))
 		var amounts: Dictionary=snapshot.get("awards",{})
 		var paid: Dictionary=snapshot.get("paid_days",{})
@@ -2201,20 +2201,20 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 		prize_strip.visible=prize_season
 		for i in range(pool_labels.size()):
 			pool_labels[i].text="#%d\n$%d"%[i+1,CareerDM.prize(i+1)] if not closed else "#%d\n$%d"%[i+1,int(amounts.get(str(ladder[i]["id"]),0)) if i<ladder.size() else 0]
-		fund_note.text=localize(ui,"5 мест · по итогам месяца","5 places · month-end payout") if prize_season else localize(ui,"Сезон до введения призовых","Season before prize program")
-		if closed: fund_note.text=localize(ui,"Выплачено $%d · ожидает $%d","Paid $%d · pending $%d")%[paid_total,awarded_total-paid_total]
-		if legacy: fund_note.text=localize(ui,"Архив до ребаланса · без новых выплат","Pre-rebalance archive · no new payouts")
-		earned.text=localize(ui,"За карьеру получено: $%d","Career prizes received: $%d")%int(award_book["earned"].get("you",0))
+		fund_note.text="5 мест · по итогам месяца" if prize_season else "Сезон до введения призовых"
+		if closed: fund_note.text="Выплачено $%d · ожидает $%d"%[paid_total,awarded_total-paid_total]
+		if legacy: fund_note.text="Архив до ребаланса · без новых выплат"
+		earned.text="За карьеру получено: $%d"%int(award_book["earned"].get("you",0))
 		for i in range(3):
 			leaders[i].text=str(ladder[i]["name"]) if i<ladder.size() else "—"
 			leaders[i].set_meta("profile_id",str(ladder[i]["id"]) if i<ladder.size() else "")
 			leaders[i].disabled=i>=ladder.size()
-			leaders[i].tooltip_text=localize(ui,"Открыть профиль DM","Open DM profile") if i<ladder.size() else ""
-			leader_scores[i].text=localize(ui,"%d очков","%d points")%int(ladder[i]["points"]) if i<ladder.size() else "—"
+			leaders[i].tooltip_text="Открыть профиль DM" if i<ladder.size() else ""
+			leader_scores[i].text="%d очков"%int(ladder[i]["points"]) if i<ladder.size() else "—"
 			var amount := (int(amounts.get(str(ladder[i]["id"]),0)) if closed else (CareerDM.prize(i+1) if prize_season else 0)) if i<ladder.size() else 0
 			var paid_here := closed and i<ladder.size() and paid.has(str(ladder[i]["id"]))
-			leader_prizes[i].text=("$%d"%amount+(" ✓" if paid_here else " · "+localize(ui,"ожидает","pending") if closed else "")) if amount>0 else "—"
-			leader_prizes[i].tooltip_text=localize(ui,"Начислено","Paid") if closed and i<ladder.size() and paid.has(str(ladder[i]["id"])) else (localize(ui,"Ожидает выплаты","Pending payout") if closed else localize(ui,"Приз при сохранении места","Projected prize"))
+			leader_prizes[i].text=("$%d"%amount+(" ✓" if paid_here else " · "+"ожидает" if closed else "")) if amount>0 else "—"
+			leader_prizes[i].tooltip_text="Начислено" if closed and i<ladder.size() and paid.has(str(ladder[i]["id"])) else ("Ожидает выплаты" if closed else "Приз при сохранении места")
 		tree.clear()
 		var head := tree.create_item()
 		var rank := 0
@@ -2242,49 +2242,49 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 			for j in range(values.size()): _cell(item,j,str(values[j]),membership_color(member) if j==2 else (PURPLE if id=="you" else WHITE))
 			item.set_metadata(0,id)
 			for col in range(tree.columns): item.set_selectable(col,true)
-			item.set_tooltip_text(1,localize(ui,"Открыть профиль DM","Open DM profile"))
+			item.set_tooltip_text(1,"Открыть профиль DM")
 			item.set_text_alignment(1,HORIZONTAL_ALIGNMENT_LEFT)
 			item.set_icon(1,Art.account_avatar(ui.career,id))
 			item.set_icon_max_width(1,25)
 			item.set_custom_color(6,STUDIO_MINT)
 			item.set_custom_color(7,STUDIO_MINT if amount>0 and closed and paid.has(id) else (Color("#ffcf83") if amount>0 else STUDIO_MUTE))
 			if amount>0:
-				item.set_tooltip_text(7,localize(ui,"Начислено","Paid") if closed and paid.has(id) else (localize(ui,"Ожидает выплаты","Pending payout") if closed else localize(ui,"Прогноз, выплата в конце месяца","Projected, paid at month end")))
+				item.set_tooltip_text(7,"Начислено" if closed and paid.has(id) else ("Ожидает выплаты" if closed else "Прогноз, выплата в конце месяца"))
 			if amount>0 or i<3 or id=="you":
 				for col in range(tree.columns): item.set_custom_bg_color(col,Color("#293047") if id=="you" else (Color("#30293a") if i==0 and amount>0 else Color("#202939")))
 				if amount>0: item.set_custom_color(0,Color("#ffcf83"))
-		page_info.text=localize(ui,"%d–%d из %d · клик: профиль DM","%d–%d of %d · click: DM profile")%[offset+1 if not matched.is_empty() else 0,mini(offset+page_size,matched.size()),matched.size()]
+		page_info.text="%d–%d из %d · клик: профиль DM"%[offset+1 if not matched.is_empty() else 0,mini(offset+page_size,matched.size()),matched.size()]
 		prev.disabled=int(pager["page"])==0
 		next.disabled=int(pager["page"])>=int(pager["pages"])-1
 		pager["rank"]=rank
 		mine.disabled=rank==0
-		note.text=("#%d"%rank if rank>0 else "—")+"\n"+localize(ui,"Участников: %d","Ranked players: %d")%ladder.size()
+		note.text=("#%d"%rank if rank>0 else "—")+"\n"+"Участников: %d"%ladder.size()
 		var own: Dictionary=s.get("career_seasons",{}).get(str(key),{}).get("you",{})
 		var total: Array=snapshot.get("own_total",[0,0,0,0]) if closed else own.get("total",[0,0,0,0])
 		var own_amount := int(amounts.get("you",0)) if closed else (CareerDM.prize(rank) if prize_season else 0)
 		if own_amount>0:
-			note.text+="\n"+(localize(ui,"Получено: $%d","Received: $%d") if closed and paid.has("you") else (localize(ui,"Ожидается: $%d","Pending: $%d") if closed else localize(ui,"Текущий приз: $%d","Projected prize: $%d")))%own_amount
+			note.text+="\n"+("Получено: $%d" if closed and paid.has("you") else ("Ожидается: $%d" if closed else "Текущий приз: $%d"))%own_amount
 		var min_minutes := CareerDM.MIN_RANK_MINUTES if version>=2 else 120
 		var min_contacts := CareerDM.MIN_RANK_ENCOUNTERS if version>=2 else 100
 		var rank_days := int(snapshot.get("own_rank_days",0)) if closed else int(own.get("rank_days",0))
-		qualifying.text=localize(ui,"Квалификация\n%d / %d мин. · %d / %d контактов","Qualification\n%d / %d min · %d / %d contacts")%[total[0],min_minutes,int(total[1])+int(total[2]),min_contacts]
+		qualifying.text="Квалификация\n%d / %d мин. · %d / %d контактов"%[total[0],min_minutes,int(total[1])+int(total[2]),min_contacts]
 		var progress := minf(float(total[0])/float(min_minutes),float(int(total[1])+int(total[2]))/float(min_contacts))
 		if version>=2:
-			qualifying.text+="\n"+localize(ui,"%d / %d игровых дней","%d / %d active days")%[rank_days,CareerDM.MIN_RANK_DAYS]
+			qualifying.text+="\n"+"%d / %d игровых дней"%[rank_days,CareerDM.MIN_RANK_DAYS]
 			progress=minf(progress,float(rank_days)/float(CareerDM.MIN_RANK_DAYS))
 		if not closed and Moderation.banned(ui.career,"you"):
-			qualifying.text+="\n"+localize(ui,"Дисквалификация: активный бан","Disqualified: active ban")
+			qualifying.text+="\n"+"Дисквалификация: активный бан"
 			progress=0.0
 		qualify_bar.value=clampf(progress,0.0,1.0)
 		var bounds := Dates.month_bounds(key)
-		season_dates.text=Calendar.date_text(bounds.x)+" — "+Calendar.date_text(bounds.y)+"\n"+(localize(ui,"Дней до конца: %d","Days remaining: %d")%maxi(0,bounds.y-day+1) if day<=bounds.y else localize(ui,"Сезон завершён","Season complete"))
+		season_dates.text=Calendar.date_text(bounds.x)+" — "+Calendar.date_text(bounds.y)+"\n"+("Дней до конца: %d"%maxi(0,bounds.y-day+1) if day<=bounds.y else "Сезон завершён")
 		month_bar.value=clampf(float(day-bounds.x+1)/float(bounds.y-bounds.x+1),0.0,1.0)
 		if legacy:
-			season_dates.text+="\n"+localize(ui,"Архив до ребаланса","Pre-rebalance archive")
+			season_dates.text+="\n"+"Архив до ребаланса"
 		elif version>=2:
 			var tracked := int(snapshot.get("tracked_from",key)) if closed else maxi(key,int(s.get("ranking_started_day",key)))
-			if tracked>key: season_dates.text+="\n"+localize(ui,"Новые правила с %s","New rules from %s")%Calendar.date_text(tracked)
-		if ladder.is_empty(): note.text+=" · "+localize(ui,"Недостаточно новых данных","Not enough new data")
+			if tracked>key: season_dates.text+="\n"+"Новые правила с %s"%Calendar.date_text(tracked)
+		if ladder.is_empty(): note.text+=" · "+"Недостаточно новых данных"
 	picker.select(0)
 	for i in range(picker.item_count):
 		if int(picker.get_item_metadata(i))==int(ui.get_meta("dm_season_month",first)):
@@ -2337,11 +2337,11 @@ static func _build_coach(ui,root: Control,s: Dictionary) -> void:
 		var banner := row(lab,18)
 		var copy := stack(banner,8)
 		copy.add_child(label("COACH",48,WHITE))
-		copy.add_child(label(localize(ui,"Тренируйся с целью.","Train with purpose."),26,STUDIO_MINT,true))
-		copy.add_child(label(localize(ui,"Персональный анализ FACEIT и DM. Узнай, где теряешь эффективность, и получи план следующей тренировки.","Personal FACEIT and DM analysis. Find where you lose efficiency and prepare your next drill."),17,STUDIO_INK,true))
+		copy.add_child(label("Тренируйся с целью.",26,STUDIO_MINT,true))
+		copy.add_child(label("Персональный анализ FACEIT и DM. Узнай, где теряешь эффективность, и получи план следующей тренировки.",17,STUDIO_INK,true))
 		studio_illustration(banner)
 		studio_rule(lab)
-		for feature in [["01 / FACEIT",localize(ui,"До 20 последних матчей: рейтинг, первые дуэли.","Up to 20 recent matches: rating and opening duels.")],["02 / DM",localize(ui,"Сравнение реальной эффективности оружия.","Recorded weapon performance.")],["03 / PLAN",localize(ui,"Оружие, стиль и длительность новой тренировки.","Recommended weapon, style and session duration.")]]:
+		for feature in [["01 / FACEIT","До 20 последних матчей: рейтинг, первые дуэли."],["02 / DM","Сравнение реальной эффективности оружия."],["03 / PLAN","Оружие, стиль и длительность новой тренировки."]]:
 			var entry := row(lab,12)
 			var key := label(str(feature[0]),15,STUDIO_VIOLET)
 			key.custom_minimum_size.x=125
@@ -2349,21 +2349,21 @@ static func _build_coach(ui,root: Control,s: Dictionary) -> void:
 			var desc := label(str(feature[1]),15,STUDIO_INK,true)
 			desc.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			entry.add_child(desc)
-		studio_kicker(side,localize(ui,"ВАШ БАЛАНС","YOUR BALANCE"))
+		studio_kicker(side,"ВАШ БАЛАНС")
 		side.add_child(label("$%d"%int(wallet["balance"]),40,STUDIO_MINT))
 		studio_rule(side)
-		side.add_child(label(localize(ui,"Выберите уровень анализа ниже. Лицензия на 30 игровых дней, без автопродления.","Choose your analysis level below. 30 career days, no auto-renewal."),16,STUDIO_INK,true))
-		side.add_child(label(localize(ui,"Не даёт скрытых бонусов к навыкам и не гарантирует победы.","No hidden skill boosts or guaranteed wins."),13,STUDIO_MUTE,true))
+		side.add_child(label("Выберите уровень анализа ниже. Лицензия на 30 игровых дней, без автопродления.",16,STUDIO_INK,true))
+		side.add_child(label("Не даёт скрытых бонусов к навыкам и не гарантирует победы.",13,STUDIO_MUTE,true))
 		if not str(ui.dm_notice).is_empty(): side.add_child(label(str(ui.dm_notice),14,STUDIO_MUTE,true))
 		_coach_plans(ui,root,wallet,now)
 		return
 	studio_kicker(lab,"COACH  /  PERFORMANCE LAB")
 	var title := row(lab,10)
 	var heading := stack(title,3)
-	heading.add_child(label(str(CareerDM.PLAN_NAMES[plan])+" / "+localize(ui,"Диагностика формы","Performance diagnostics"),28,WHITE,true))
-	heading.add_child(label(localize(ui,"Данные за последние 30 дней","Evidence from the last 30 days"),14,STUDIO_MUTE))
+	heading.add_child(label(str(CareerDM.PLAN_NAMES[plan])+" / "+"Диагностика формы",28,WHITE,true))
+	heading.add_child(label("Данные за последние 30 дней",14,STUDIO_MUTE))
 	var days := ceili(float(int(wallet["dm_coach_until"])-now)/1440.0)
-	var license := label(localize(ui,"АКТИВЕН · %d ДН.","ACTIVE · %d DAYS")%days,14,STUDIO_MINT)
+	var license := label("АКТИВЕН · %d ДН."%days,14,STUDIO_MINT)
 	license.add_theme_stylebox_override("normal",style(Color("#1c3c39"),Color("#396c63"),8))
 	license.custom_minimum_size.x=180
 	license.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -2376,11 +2376,11 @@ static func _build_coach(ui,root: Control,s: Dictionary) -> void:
 	var face := row(lab,12)
 	var results := stack(face,4)
 	studio_kicker(results,"FACEIT",STUDIO_VIOLET)
-	results.add_child(label(localize(ui,"Матчей: %d","Matches: %d")%int(r["matches"]),17,STUDIO_INK))
+	results.add_child(label("Матчей: %d"%int(r["matches"]),17,STUDIO_INK))
 	results.add_child(label("%.2f"%float(r["rating"]) if int(r["matches"])>0 else "—",36,WHITE))
-	results.add_child(label(localize(ui,"Средний рейтинг","Average rating"),13,STUDIO_MUTE))
+	results.add_child(label("Средний рейтинг",13,STUDIO_MUTE))
 	var duels := stack(face,4)
-	studio_kicker(duels,localize(ui,"ПЕРВЫЕ ДУЭЛИ","OPENING DUELS"),STUDIO_VIOLET)
+	studio_kicker(duels,"ПЕРВЫЕ ДУЭЛИ",STUDIO_VIOLET)
 	var total := int(r["ow"])+int(r["ol"])
 	var rate := float(r["ow"])/maxf(1.0,float(total))
 	duels.add_child(label("%.0f%%"%(rate*100.0) if total>0 else "—",36,Color("#ffb19a") if total>=8 and rate<0.45 else STUDIO_MINT))
@@ -2389,21 +2389,21 @@ static func _build_coach(ui,root: Control,s: Dictionary) -> void:
 	studio_rule(lab)
 	studio_kicker(lab,"DEATHMATCH",STUDIO_VIOLET)
 	_summary_values(lab,ui,a)
-	lab.add_child(label(localize(ui,"Записано: %d минут · %d убийств / %d смертей","Recorded: %d min · %d kills / %d deaths")%[a[0],a[1],a[2]],13,STUDIO_MUTE,true))
-	studio_kicker(side,localize(ui,"СЛЕДУЮЩАЯ ТРЕНИРОВКА","NEXT DRILL"))
+	lab.add_child(label("Записано: %d минут · %d убийств / %d смертей"%[a[0],a[1],a[2]],13,STUDIO_MUTE,true))
+	studio_kicker(side,"СЛЕДУЮЩАЯ ТРЕНИРОВКА")
 	studio_bar(side,float(int(wallet["dm_coach_until"])-now)/float(CareerDM.TERM),STUDIO_MINT)
-	side.add_child(label(localize(ui,"Лицензия: %d из 30 дней","License: %d of 30 days")%days,13,STUDIO_MUTE))
-	var messages := {"INSUFFICIENT":localize(ui,"Недостаточно данных","Not enough evidence"),"OPENING":localize(ui,"Первые перестрелки","Opening duels"),"WEAPON":localize(ui,"Контроль оружия","Weapon control"),"MAINTAIN":localize(ui,"Поддержание формы","Maintain form")}
+	side.add_child(label("Лицензия: %d из 30 дней"%days,13,STUDIO_MUTE))
+	var messages := {"INSUFFICIENT":"Недостаточно данных","OPENING":"Первые перестрелки","WEAPON":"Контроль оружия","MAINTAIN":"Поддержание формы"}
 	side.add_child(label(str(messages[reason]),26,WHITE,true))
 	if reason=="INSUFFICIENT":
-		side.add_child(label(localize(ui,"Сыграйте 5 матчей FACEIT или проведите 60 минут DM. Рекомендации появятся после достаточной выборки.","Play 5 FACEIT matches or 60 minutes DM. Advice appears after enough evidence."),16,STUDIO_MUTE,true))
+		side.add_child(label("Сыграйте 5 матчей FACEIT или проведите 60 минут DM. Рекомендации появятся после достаточной выборки.",16,STUDIO_MUTE,true))
 	else:
 		studio_rule(side)
 		side.add_child(label(str(r["weapon"]),31,STUDIO_VIOLET))
 		side.add_child(label(style_name(ui,str(r["style"]))+"  /  %d min"%int(r["duration"]),17,STUDIO_INK,true))
-		var prepare := studio_button(side,localize(ui,"Подготовить тренировку  ›","Prepare drill  ›"),Callable(ui,"_dm_coach_prepare"),"DMCoachPrepare",true)
+		var prepare := studio_button(side,"Подготовить тренировку  ›",Callable(ui,"_dm_coach_prepare"),"DMCoachPrepare",true)
 		prepare.disabled=ui.activity_busy or ui.match_busy or ui.planner_running
-		side.add_child(label(localize(ui,"План основан на записанных результатах, без гарантии улучшения.","Plan based on recorded results, with no guaranteed improvement."),14,STUDIO_MUTE,true))
+		side.add_child(label("План основан на записанных результатах, без гарантии улучшения.",14,STUDIO_MUTE,true))
 	if not str(ui.dm_notice).is_empty(): side.add_child(label(str(ui.dm_notice),13,STUDIO_MUTE,true))
 	if plan>=2: _coach_diagnostics(ui,root,r)
 	if plan>=3: _coach_programme(ui,root,r)
@@ -2415,19 +2415,19 @@ static func _build_coach(ui,root: Control,s: Dictionary) -> void:
 static func _coach_plans(ui,root: Control,wallet: Dictionary,now: int) -> void:
 	var current := CareerDM.tier(wallet,now)
 	var panel := studio_panel(root)
-	studio_kicker(panel,localize(ui,"ТАРИФЫ / 30 ИГРОВЫХ ДНЕЙ","PLANS / 30 CAREER DAYS"),STUDIO_MINT)
+	studio_kicker(panel,"ТАРИФЫ / 30 ИГРОВЫХ ДНЕЙ",STUDIO_MINT)
 	var cards := studio_layout(ui,panel)
 	var descriptions := [
-		[localize(ui,"Диагностика и следующий шаг","Diagnostics & next step"),localize(ui,"До 20 последних матчей FACEIT","Up to 20 recent FACEIT matches"),localize(ui,"Первые дуэли и общая статистика DM","Opening duels and DM totals"),localize(ui,"Оружие, стиль и план тренировки","Weapon, style and drill")],
-		[localize(ui,"Разбор слабых сторон","Identify weak points"),localize(ui,"Всё из BASIC","Everything in BASIC"),localize(ui,"Таблица эффективности каждого оружия","Performance by weapon"),localize(ui,"Последние 7 дней против предыдущих 7","Last 7 days vs previous 7"),localize(ui,"Выбор слабой пушки по свежей выборке","Recent evidence-based weapon focus")],
-		[localize(ui,"Персональная программа","Personal programme"),localize(ui,"Всё из PRO","Everything in PRO"),localize(ui,"План на 7 дней с восстановлением","7-day plan with recovery"),localize(ui,"Длительность с учётом нагрузки","Duration based on recent workload"),localize(ui,"FACEIT с разминкой и без неё","FACEIT warm-up comparison")]
+		["Диагностика и следующий шаг","До 20 последних матчей FACEIT","Первые дуэли и общая статистика DM","Оружие, стиль и план тренировки"],
+		["Разбор слабых сторон","Всё из BASIC","Таблица эффективности каждого оружия","Последние 7 дней против предыдущих 7","Выбор слабой пушки по свежей выборке"],
+		["Персональная программа","Всё из PRO","План на 7 дней с восстановлением","Длительность с учётом нагрузки","FACEIT с разминкой и без неё"]
 	]
 	for level in range(1,4):
 		var accent: Color=[STUDIO_MINT,STUDIO_VIOLET,Color("#efc27d")][level-1]
 		var card := studio_panel(cards,Color("#172333") if level==2 else STUDIO_SURFACE,accent,12)
 		studio_kicker(card,"0%d / "%level+str(CareerDM.PLAN_NAMES[level]),accent)
 		card.add_child(label("$%d"%CareerDM.price(level),36,WHITE))
-		card.add_child(label(localize(ui,"за 30 дней","per 30 days"),13,STUDIO_MUTE))
+		card.add_child(label("за 30 дней",13,STUDIO_MUTE))
 		studio_rule(card)
 		card.add_child(label(str(descriptions[level-1][0]),19,accent,true))
 		for feature in descriptions[level-1].slice(1):
@@ -2437,30 +2437,30 @@ static func _coach_plans(ui,root: Control,wallet: Dictionary,now: int) -> void:
 		card.add_child(gap)
 		var cost := CareerDM.quote(wallet,now,level)
 		if current==level:
-			card.add_child(label(localize(ui,"ТЕКУЩИЙ ТАРИФ","CURRENT PLAN"),15,accent,true))
+			card.add_child(label("ТЕКУЩИЙ ТАРИФ",15,accent,true))
 		elif cost>=0:
 			var key := "DMCoachBuy" if level==1 else "DMCoachBuy%d"%level
-			var action := localize(ui,"Активировать · $%d","Activate · $%d")%cost if current==0 else localize(ui,"Повысить · $%d","Upgrade · $%d")%cost
+			var action := "Активировать · $%d"%cost if current==0 else "Повысить · $%d"%cost
 			var button := studio_button(card,action,Callable(ui,"_dm_coach_buy").bind(level),key,true)
 			button.disabled=int(wallet.get("balance",0))<cost or ui.activity_busy or ui.match_busy or ui.planner_running
-			card.add_child(label(localize(ui,"После покупки: $%d","After purchase: $%d")%(int(wallet["balance"])-cost) if int(wallet["balance"])>=cost else localize(ui,"Недостаточно средств","Insufficient funds"),13,STUDIO_MUTE,true))
+			card.add_child(label("После покупки: $%d"%(int(wallet["balance"])-cost) if int(wallet["balance"])>=cost else "Недостаточно средств",13,STUDIO_MUTE,true))
 		else:
-			card.add_child(label(localize(ui,"Доступен после окончания лицензии","Available when licence expires"),13,STUDIO_MUTE,true))
-	if current>0: panel.add_child(label(localize(ui,"Доплата за повышение рассчитывается по оставшимся дням. Дата окончания не меняется.","Upgrade cost is proportional to remaining time. Expiry is unchanged."),13,STUDIO_MUTE,true))
+			card.add_child(label("Доступен после окончания лицензии",13,STUDIO_MUTE,true))
+	if current>0: panel.add_child(label("Доплата за повышение рассчитывается по оставшимся дням. Дата окончания не меняется.",13,STUDIO_MUTE,true))
 
 static func _coach_diagnostics(ui,root: Control,r: Dictionary) -> void:
 	var section := studio_panel(root)
-	studio_kicker(section,"PRO / "+localize(ui,"ДИНАМИКА И ОРУЖИЕ","TREND & WEAPONS"),STUDIO_VIOLET)
+	studio_kicker(section,"PRO / "+"ДИНАМИКА И ОРУЖИЕ",STUDIO_VIOLET)
 	var comparison := studio_layout(ui,section)
 	for key in ["recent","previous"]:
 		var window: Dictionary=r[key]
 		var a: Array=window["total"]
 		var box := studio_panel(comparison,Color("#121823"))
-		studio_kicker(box,localize(ui,"ПОСЛЕДНИЕ 7 ДНЕЙ","LAST 7 DAYS") if key=="recent" else localize(ui,"ПРЕДЫДУЩИЕ 7 ДНЕЙ","PREVIOUS 7 DAYS"))
+		studio_kicker(box,"ПОСЛЕДНИЕ 7 ДНЕЙ" if key=="recent" else "ПРЕДЫДУЩИЕ 7 ДНЕЙ")
 		_summary_values(box,ui,a)
-		box.add_child(label(localize(ui,"%d активных дней · %d мин. записано","%d active days · %d min recorded")%[window["active_days"],a[0]],13,STUDIO_MUTE,true))
-		if int(a[0])<30: box.add_child(label(localize(ui,"Малая выборка — сравнение ненадёжно","Small sample — comparison is uncertain"),13,Color("#efc27d"),true))
-	var table := _table(section,[localize(ui,"Оружие","Weapon"),"min","K/D","K/min","HS%",localize(ui,"Выборка","Sample")],"DMCoachWeapons",194)
+		box.add_child(label("%d активных дней · %d мин. записано"%[window["active_days"],a[0]],13,STUDIO_MUTE,true))
+		if int(a[0])<30: box.add_child(label("Малая выборка — сравнение ненадёжно",13,Color("#efc27d"),true))
+	var table := _table(section,["Оружие","min","K/D","K/min","HS%","Выборка"],"DMCoachWeapons",194)
 	studio_tree(table)
 	table.set_column_expand_ratio(0,2)
 	table.set_column_expand_ratio(5,2)
@@ -2474,17 +2474,17 @@ static func _coach_diagnostics(ui,root: Control,r: Dictionary) -> void:
 		var sufficient := int(a[0])>=30 and int(a[1])+int(a[2])>=50
 		var focus: bool = str(r["weapon"])==str(w) and str(r["reason"])=="WEAPON"
 		var item := table.create_item(head)
-		var values := [str(w),a[0],"%.2f"%(float(a[1])/maxf(1.0,float(a[2]))),"%.2f"%(float(a[1])/float(a[0])),_live_hs({"k":a[1],"hs":a[3]}),localize(ui,"Мало данных","Low sample") if not sufficient else (localize(ui,"Приоритет","Focus") if focus else localize(ui,"Достаточно","Sufficient"))]
+		var values := [str(w),a[0],"%.2f"%(float(a[1])/maxf(1.0,float(a[2]))),"%.2f"%(float(a[1])/float(a[0])),_live_hs({"k":a[1],"hs":a[3]}),"Мало данных" if not sufficient else ("Приоритет" if focus else "Достаточно")]
 		for j in range(values.size()): _cell(item,j,str(values[j]),STUDIO_VIOLET if focus else WHITE)
-	section.add_child(label(localize(ui,"Оружие: последние 30 дней. Минимум для оценки — 30 минут и 50 убийств/смертей. Сравнение не учитывает все различия между серверами.","Weapons: last 30 days. Minimum evidence: 30 minutes and 50 kills/deaths. Server conditions can affect comparisons."),13,STUDIO_MUTE,true))
+	section.add_child(label("Оружие: последние 30 дней. Минимум для оценки — 30 минут и 50 убийств/смертей. Сравнение не учитывает все различия между серверами.",13,STUDIO_MUTE,true))
 
 static func _coach_programme(ui,root: Control,r: Dictionary) -> void:
 	var panel := studio_panel(root,Color("#1c2230"),Color("#806848"),12)
-	studio_kicker(panel,"ELITE / "+localize(ui,"ПЛАН И ВОССТАНОВЛЕНИЕ","PROGRAMME & RECOVERY"),Color("#efc27d"))
+	studio_kicker(panel,"ELITE / "+"ПЛАН И ВОССТАНОВЛЕНИЕ",Color("#efc27d"))
 	if r["reason"]=="INSUFFICIENT":
-		panel.add_child(label(localize(ui,"Сначала соберите данные для персонального плана.","Collect evidence before starting a personalised programme."),15,STUDIO_MUTE,true))
+		panel.add_child(label("Сначала соберите данные для персонального плана.",15,STUDIO_MUTE,true))
 	else:
-		var week := _table(panel,[localize(ui,"День","Day"),localize(ui,"Задача","Task"),localize(ui,"Оружие","Weapon"),"min"],"DMCoachWeek",225)
+		var week := _table(panel,["День","Задача","Оружие","min"],"DMCoachWeek",225)
 		studio_tree(week)
 		week.set_column_expand_ratio(1,3)
 		var head := week.create_item()
@@ -2492,20 +2492,20 @@ static func _coach_programme(ui,root: Control,r: Dictionary) -> void:
 		for i in range(programme.size()):
 			var duration := int(programme[i])
 			var item := week.create_item(head)
-			var values := [localize(ui,"Сегодня","Today") if i==0 else "+%d"%i,localize(ui,"Восстановление","Recovery") if duration==0 else style_name(ui,str(r["style"])),str(r["weapon"]) if duration>0 else "—",str(duration) if duration>0 else "—"]
+			var values := ["Сегодня" if i==0 else "+%d"%i,"Восстановление" if duration==0 else style_name(ui,str(r["style"])),str(r["weapon"]) if duration>0 else "—",str(duration) if duration>0 else "—"]
 			for j in range(values.size()): _cell(item,j,str(values[j]),STUDIO_MINT if duration>0 and i==0 else WHITE)
-		panel.add_child(label(localize(ui,"План пересчитывается по последним данным. Нагрузку можно уменьшить; отдых и тренировки не запускаются автоматически.","Rolling plan adapts to recorded data. Reduce load if needed; drills and recovery never run automatically."),13,STUDIO_MUTE,true))
+		panel.add_child(label("План пересчитывается по последним данным. Нагрузку можно уменьшить; отдых и тренировки не запускаются автоматически.",13,STUDIO_MUTE,true))
 	var warmup: Dictionary=r.get("warmup",{})
 	studio_rule(panel)
-	studio_kicker(panel,localize(ui,"FACEIT / ВЛИЯНИЕ РАЗМИНКИ","FACEIT / WARM-UP COMPARISON"),Color("#efc27d"))
+	studio_kicker(panel,"FACEIT / ВЛИЯНИЕ РАЗМИНКИ",Color("#efc27d"))
 	var cards := studio_layout(ui,panel)
 	for key in ["warm","none"]:
 		var data: Dictionary=warmup.get(key,{})
 		var n := int(data.get("matches",0))
 		var card := studio_panel(cards,Color("#121823"))
-		studio_kicker(card,localize(ui,"С РАЗМИНКОЙ","WITH WARM-UP") if key=="warm" else localize(ui,"БЕЗ РАЗМИНКИ","WITHOUT WARM-UP"))
+		studio_kicker(card,"С РАЗМИНКОЙ" if key=="warm" else "БЕЗ РАЗМИНКИ")
 		card.add_child(label("%.2f"%(float(data.get("rating",0.0))/float(n)) if n>0 else "—",32,WHITE))
-		card.add_child(label(localize(ui,"Средний рейтинг · %d матчей","Average rating · %d matches")%n,13,STUDIO_MUTE,true))
-		card.add_child(label(localize(ui,"Победы: %.0f%%","Win rate: %.0f%%")%(100.0*float(data.get("wins",0))/float(n)) if n>0 else "—",16,STUDIO_INK,true))
-		if n<5: card.add_child(label(localize(ui,"Недостаточно матчей для вывода","Not enough matches for a conclusion"),13,Color("#efc27d"),true))
-	panel.add_child(label(localize(ui,"Последние 30 дней, только записанные матчи. Разница рейтинга не доказывает причинный эффект разминки.","Last 30 days, recorded matches only. Rating differences do not prove a causal warm-up effect."),13,STUDIO_MUTE,true))
+		card.add_child(label("Средний рейтинг · %d матчей"%n,13,STUDIO_MUTE,true))
+		card.add_child(label("Победы: %.0f%%"%(100.0*float(data.get("wins",0))/float(n)) if n>0 else "—",16,STUDIO_INK,true))
+		if n<5: card.add_child(label("Недостаточно матчей для вывода",13,Color("#efc27d"),true))
+	panel.add_child(label("Последние 30 дней, только записанные матчи. Разница рейтинга не доказывает причинный эффект разминки.",13,STUDIO_MUTE,true))

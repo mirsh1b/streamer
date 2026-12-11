@@ -22,8 +22,8 @@ const RED := Color("#ee718b")
 const MUTED := Color("#a3aec5")
 const INK := Color("#e9edf7")
 
-static func loc(ui, ru: String, en: String) -> String:
-	return ru if ui.ui_language=="ru" else en
+static func loc(_ui, ru: String, _en: String) -> String:
+	return ru
 
 static func style(bg: Color, edge: Color) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
@@ -244,15 +244,15 @@ static func server_card(ui, parent: Control, name: String, count: int, selected:
 	copy.add_theme_constant_override("separation",2)
 	row.add_child(copy)
 	copy.add_child(LinkVisuals.contact_label(name,14,INK))
-	copy.add_child(LinkVisuals.contact_label(loc(ui,"%d участников","%d members")%count,12,MUTED))
+	copy.add_child(LinkVisuals.contact_label("%d участников"%count,12,MUTED))
 	return b
 
 static func classic(ui, parent: Control, s: Dictionary) -> void:
 	var row := columns(ui,parent)
 	row.name="LinkClassicWorkspace"
 	var servers := panel(row,Color("#111622"),0.66)
-	label(servers,loc(ui,"Серверы","Servers"),21)
-	label(servers,loc(ui,"СООБЩЕСТВА LINK","LINK COMMUNITIES"),11,MUTED)
+	label(servers,"Серверы",21)
+	label(servers,"СООБЩЕСТВА LINK",11,MUTED)
 	var selected := str(ui.get_meta("LinkClassicServer",s.get("community","")))
 	if not selected in Rules.COMMUNITIES: selected=Rules.COMMUNITIES[0]
 	var groups := {}
@@ -264,8 +264,8 @@ static func classic(ui, parent: Control, s: Dictionary) -> void:
 		b.name="LinkCommunity_"+name.replace(" ","_")
 	var channel := clampi(int(ui.get_meta("LinkClassicChannel",0)),0,3)
 	divider(servers)
-	label(servers,loc(ui,"КАНАЛЫ","CHANNELS"),12,MUTED)
-	var names := [loc(ui,"общий","general"),loc(ui,"правила","rules"),loc(ui,"поиск-пати","looking-for-party"),loc(ui,"квалификация","qualifier")]
+	label(servers,"КАНАЛЫ",12,MUTED)
+	var names := ["общий","правила","поиск-пати","квалификация"]
 	for i in range(4):
 		var channel_button := button(ui,servers,names[i],func(): ui.set_meta("LinkClassicChannel",i); ui._set_social_tab("COMMUNITY"),PURPLE,channel==i)
 		channel_button.name="LinkChannel%d"%i
@@ -282,45 +282,45 @@ static func classic(ui, parent: Control, s: Dictionary) -> void:
 	var joined: bool=Channels.member(ui.career,selected)
 	var membership := HBoxContainer.new()
 	body.add_child(membership)
-	var membership_label := label(membership,loc(ui,"Ты участник сообщества","You are a member") if joined else loc(ui,"Открытое сообщество LINK","Open LINK community"),13,CYAN if joined else MUTED)
+	var membership_label := label(membership,"Ты участник сообщества" if joined else "Открытое сообщество LINK",13,CYAN if joined else MUTED)
 	membership_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	membership_label.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-	var join := button(ui,membership,loc(ui,"Покинуть сообщество","Leave community") if joined else loc(ui,"Вступить в сообщество","Join community"),func():
+	var join := button(ui,membership,"Покинуть сообщество" if joined else "Вступить в сообщество",func():
 		if Channels.set_membership(ui.career,selected,not joined): ui._save_faceit_social(),PURPLE,true)
 	join.name="LinkCommunityJoin"
 	join.size_flags_horizontal=Control.SIZE_SHRINK_END
 	join.custom_minimum_size.x=204
 	join.disabled=join.disabled or not registered
 	if not registered:
-		button(ui,body,loc(ui,"Создать профиль LINK","Create LINK profile"),Callable(ui,"_set_social_tab").bind("LINK_PROFILE"),PURPLE,true)
+		button(ui,body,"Создать профиль LINK",Callable(ui,"_set_social_tab").bind("LINK_PROFILE"),PURPLE,true)
 	match channel:
 		1:
-			label(body,loc(ui,"Правила сообщества","Community rules"),19,PURPLE)
-			label(body,loc(ui,"Уважай игроков, учитывай их расписание. Доступность пати и согласие определяет симуляция. Жалобы рассматриваются на FACEIT.","Respect players and their schedules. Availability and consent are determined by the simulation. Reports are reviewed on FACEIT."),15)
+			label(body,"Правила сообщества",19,PURPLE)
+			label(body,"Уважай игроков, учитывай их расписание. Доступность пати и согласие определяет симуляция. Жалобы рассматриваются на FACEIT.",15)
 		2:
-			label(body,loc(ui,"Поиск реальной группы","Find a real group"),19,RED)
-			var lfg_link := button(ui,body,loc(ui,"Открыть Underground","Open Underground"),Callable(ui,"_set_social_tab").bind("LFG"),RED,true)
+			label(body,"Поиск реальной группы",19,RED)
+			var lfg_link := button(ui,body,"Открыть Underground",Callable(ui,"_set_social_tab").bind("LFG"),RED,true)
 			lfg_link.disabled=lfg_link.disabled or not Accounts.signed_in(ui.career)
 		3:
 			if not Accounts.signed_in(ui.career):
-				label(body,loc(ui,"Квалификация доступна после входа в FACEIT. Профиль и сообщества LINK останутся твоими.","Sign into FACEIT to enter the qualifier. Your LINK profile and communities remain yours."),15,MUTED)
+				label(body,"Квалификация доступна после входа в FACEIT. Профиль и сообщества LINK останутся твоими.",15,MUTED)
 			var faceit_joined: bool=s.get("community","")==selected
-			var connect := button(ui,body,loc(ui,"Покинуть сообщество FACEIT","Leave FACEIT community") if faceit_joined else loc(ui,"Вступить в сообщество FACEIT","Join FACEIT community"),Callable(ui,"_join_community").bind("" if faceit_joined else selected),CYAN,true)
+			var connect := button(ui,body,"Покинуть сообщество FACEIT" if faceit_joined else "Вступить в сообщество FACEIT",Callable(ui,"_join_community").bind("" if faceit_joined else selected),CYAN,true)
 			connect.disabled=connect.disabled or not Accounts.signed_in(ui.career) or s["qualification"].get("status","")=="ACTIVE"
 			var progress: Dictionary=s["community_stats"].get(selected,{})
-			label(body,"%s  ·  %d %s  ·  %d/%d"%[Rules.community_rank(int(progress.get("points",0))),int(progress.get("points",0)),loc(ui,"очков","points"),int(progress.get("wins",0)),int(progress.get("played",0))],18,CYAN)
+			label(body,"%s  ·  %d %s  ·  %d/%d"%[Rules.community_rank(int(progress.get("points",0))),int(progress.get("points",0)),"очков",int(progress.get("wins",0)),int(progress.get("played",0))],18,CYAN)
 			label(body,"PROSPECT QUALIFIER",19)
 			var q: Dictionary=s["qualification"]
-			label(body,loc(ui,"1400 Elo · 15 матчей · 3 победы из 5","1400 Elo · 15 matches · 3 wins out of 5"),13,MUTED)
+			label(body,"1400 Elo · 15 матчей · 3 победы из 5",13,MUTED)
 			label(body,"%s · %d/5 · %d W"%[ui._t(str(q.get("status","NOT ENTERED"))),int(q.get("played",0)),int(q.get("wins",0))],15)
-			var enter := button(ui,body,loc(ui,"Участвовать","Enter qualifier"),Callable(ui,"_enter_qualification"),PURPLE,true)
+			var enter := button(ui,body,"Участвовать",Callable(ui,"_enter_qualification"),PURPLE,true)
 			enter.disabled=enter.disabled or not Accounts.signed_in(ui.career) or not faceit_joined or int(ui.career["elo"])<1400 or int(ui.career["matches"])<15 or q.get("status","")=="ACTIVE" or int(q.get("season",0))==Rules.season_number(ui.career)
 		_:
 			general(ui,body,s,selected,joined)
 	var members := panel(row,Color("#111622"),0.95)
 	var members_title := HBoxContainer.new()
 	members.add_child(members_title)
-	label(members_title,loc(ui,"Участники","Members"),19).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	label(members_title,"Участники",19).size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	chip(members_title,str(groups[selected].size()),MUTED)
 	divider(members)
 	var people: Array=groups[selected]
@@ -344,7 +344,7 @@ static func classic(ui, parent: Control, s: Dictionary) -> void:
 		profile(ui,list,public,"LVL %d · %d Elo · %s"%[Rules.level(int(public.get("elo",0))),int(public.get("elo",0)),ui._t(status)])
 		shown+=1
 		if shown>=24: break
-	label(members,loc(ui,"Показаны первые %d по рейтингу","Top %d by rating")%shown,12,MUTED)
+	label(members,"Показаны первые %d по рейтингу"%shown,12,MUTED)
 
 
 # The post already carries the archive key allocated at real match settlement.
@@ -384,7 +384,7 @@ static func message_body(ui, parent: Control, msg: Dictionary) -> void:
 	link.size_flags_horizontal=Control.SIZE_FILL
 	link.custom_minimum_size.y=58
 	link.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-	link.tooltip_text=loc(ui,"Открыть реальный матч и статистику игроков","Open actual match and player statistics")
+	link.tooltip_text="Открыть реальный матч и статистику игроков"
 	for state_name in ["normal","hover","pressed","hover_pressed","focus"]:
 		var skin := style(Color("#131b2a") if state_name=="normal" else Color("#202b3d"),tint.darkened(0.55) if state_name=="normal" else tint)
 		skin.border_width_left=3
@@ -409,7 +409,7 @@ static func message_body(ui, parent: Control, msg: Dictionary) -> void:
 	var map_label := label(info,map_name.to_upper()+"  ·  FACEIT",12,MUTED)
 	map_label.autowrap_mode=TextServer.AUTOWRAP_OFF
 	map_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-	var outcome := loc(ui,"ПОБЕДА","VICTORY") if own>enemy else loc(ui,"ПОРАЖЕНИЕ","DEFEAT") if own<enemy else loc(ui,"НИЧЬЯ","DRAW")
+	var outcome := "ПОБЕДА" if own>enemy else "ПОРАЖЕНИЕ" if own<enemy else "НИЧЬЯ"
 	label(info,outcome,12,tint).autowrap_mode=TextServer.AUTOWRAP_OFF
 	var score := label(content,"%d : %d"%[own,enemy],22,INK)
 	score.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
@@ -463,10 +463,10 @@ static func general(ui, body: Control, s: Dictionary, group: String, joined: boo
 	scroll.add_child(history)
 	var shown := 0
 	var private_social: Dictionary=load("res://scripts/link_private_inbox.gd").existing_state(ui.career)
-	var new_count:=label(body,loc(ui,"Новых: %d","Unread: %d")%Channels.unread(ui.career,group),12,CYAN)
+	var new_count:=label(body,"Новых: %d"%Channels.unread(ui.career,group),12,CYAN)
 	var observer=load("res://scripts/chat_read_visibility.gd").attach(ui,history,func(serials: Array) -> Dictionary:
 		var changed:=Channels.mark_visible(ui.career,group,serials,int(load("res://scripts/chat_read_visibility.gd").stamp(ui.career)))
-		new_count.text=loc(ui,"Новых: %d","Unread: %d")%Channels.unread(ui.career,group)
+		new_count.text="Новых: %d"%Channels.unread(ui.career,group)
 		return {"changed":changed,"confirmed":load("res://scripts/chat_read_visibility.gd").confirmed(Channels.posts(ui.career,group),serials,"public_seq",func(row): return bool(row.get("player_seen",false)))})
 	for msg in Channels.identify_posts(ui.career,group):
 		if not msg is Dictionary: continue
@@ -485,15 +485,15 @@ static func general(ui, body: Control, s: Dictionary, group: String, joined: boo
 		if id!="you" and not bool(msg.get("player_seen",false)): observer.watch(bubble,int(msg.get("public_seq",0)),bubble)
 		shown+=1
 	if shown==0:
-		label(history,loc(ui,"Начало истории канала","Start of channel history"),20,PURPLE)
-		label(history,loc(ui,"Здесь появляются сообщения участников после реально завершённых матчей. Вступи, чтобы написать первым.","Members post here after actual completed matches. Join to start the conversation."),14,MUTED)
+		label(history,"Начало истории канала",20,PURPLE)
+		label(history,"Здесь появляются сообщения участников после реально завершённых матчей. Вступи, чтобы написать первым.",14,MUTED)
 	observer.navigation(body,scroll)
 	remember_chat_scroll(ui,scroll,"public:"+group)
 	var composer := HBoxContainer.new()
 	body.add_child(composer)
 	var input := LineEdit.new()
 	input.name="LinkPublicInput"
-	input.placeholder_text=loc(ui,"Написать в #общий…","Message #general…") if joined else loc(ui,"Вступи в сообщество, чтобы писать","Join the community to post")
+	input.placeholder_text="Написать в #общий…" if joined else "Вступи в сообщество, чтобы писать"
 	input.max_length=300
 	input_style(input)
 	input.editable=joined and bool(Channels.state(ui.career)["registered"]) and not ui.match_busy and not ui.activity_busy and not ui.planner_running
@@ -721,11 +721,11 @@ static func _faceit_microstats(ui,body: Control,profile: Dictionary,peak: int,ba
 	metrics.add_theme_constant_override("h_separation",5)
 	metrics.add_theme_constant_override("v_separation",5)
 	body.add_child(metrics)
-	_faceit_tile(metrics,loc(ui,"ПИК СЕЗОНА · ЗАПИСАННЫЙ","SEASON PEAK · RECORDED"),str(season_max) if season_max>=100 else "—",accent)
-	_faceit_tile(metrics,loc(ui,"МАКС. ELO ЗА КАРЬЕРУ","ALL-TIME PEAK"),str(peak) if peak>=100 else "—",INK)
-	_faceit_tile(metrics,loc(ui,"ELO · ПОСЛЕДНИЕ %d","ELO · LAST %d")%latest.size(),_faceit_delta(delta_sum) if known>0 and known==latest.size() else "—",Color("#83d5a5") if known>0 and known==latest.size() and delta_sum>0 else Color("#ed8585") if known>0 and known==latest.size() and delta_sum<0 else INK)
-	_faceit_tile(metrics,loc(ui,"ПОБЕДЫ · %d МАТЧ.","WIN RATE · %d MATCHES")%count,"%.0f%%"%float(recent["winrate"]) if count>0 else "—",Color("#83d5a5") if count>0 and float(recent["winrate"])>=50.0 else INK)
-	label(body,loc(ui,"ПОСЛЕДНИЕ МАТЧИ · %d/20","RECENT MATCHES · %d/20")%count,11,Color("#b0b0b0"))
+	_faceit_tile(metrics,"ПИК СЕЗОНА · ЗАПИСАННЫЙ",str(season_max) if season_max>=100 else "—",accent)
+	_faceit_tile(metrics,"МАКС. ELO ЗА КАРЬЕРУ",str(peak) if peak>=100 else "—",INK)
+	_faceit_tile(metrics,"ELO · ПОСЛЕДНИЕ %d"%latest.size(),_faceit_delta(delta_sum) if known>0 and known==latest.size() else "—",Color("#83d5a5") if known>0 and known==latest.size() and delta_sum>0 else Color("#ed8585") if known>0 and known==latest.size() and delta_sum<0 else INK)
+	_faceit_tile(metrics,"ПОБЕДЫ · %d МАТЧ."%count,"%.0f%%"%float(recent["winrate"]) if count>0 else "—",Color("#83d5a5") if count>0 and float(recent["winrate"])>=50.0 else INK)
+	label(body,"ПОСЛЕДНИЕ МАТЧИ · %d/20"%count,11,Color("#b0b0b0"))
 	var values := HFlowContainer.new()
 	values.add_theme_constant_override("h_separation",12)
 	body.add_child(values)
@@ -737,9 +737,9 @@ static func _faceit_microstats(ui,body: Control,profile: Dictionary,peak: int,ba
 	for entry in history.slice(maxi(0,history.size()-5)):
 		if not entry is Dictionary or not entry.get("won") is bool: continue
 		chip(form,"W" if bool(entry["won"]) else "L",Color("#83d5a5") if bool(entry["won"]) else Color("#ed8585"))
-	label(body,loc(ui,"ПОСЛЕДНИЕ 2 МАТЧА","LAST 2 MATCHES"),12,accent)
+	label(body,"ПОСЛЕДНИЕ 2 МАТЧА",12,accent)
 	if latest.is_empty():
-		label(body,loc(ui,"История матчей пока недоступна","No match history available yet"),13,MUTED)
+		label(body,"История матчей пока недоступна",13,MUTED)
 	else:
 		for entry in latest: _faceit_match_preview(ui,body,entry)
 
@@ -781,7 +781,7 @@ static func _identity_account(ui,parent: Control,slot: String,account: Dictionar
 		if int(elo)>=100:
 			var badge=load("res://scripts/faceit_level_badge.gd")
 			stats.add_child(badge.make(int(elo),ui.ui_language=="ru",24.0))
-	label(stats,(str(int(elo))+" ELO" if elo is int or elo is float else "— ELO")+"  ·  "+(str(int(matches)) if matches is int or matches is float else "—")+" "+loc(ui,"матчей","matches"),12,MUTED)
+	label(stats,(str(int(elo))+" ELO" if elo is int or elo is float else "— ELO")+"  ·  "+(str(int(matches)) if matches is int or matches is float else "—")+" "+"матчей",12,MUTED)
 	if connected:
 		var account_history: Variant=Accounts.value(c,slot,"history",[])
 		var account_peak: Variant=Accounts.value(c,slot,"peak_elo",0)
@@ -793,17 +793,17 @@ static func _identity_account(ui,parent: Control,slot: String,account: Dictionar
 	var status:=HFlowContainer.new()
 	status.add_theme_constant_override("h_separation",5)
 	card.add_child(status)
-	chip(status,loc(ui,"ПРИВЯЗАН","CONNECTED") if connected else loc(ui,"НЕ ПРИВЯЗАН","NOT CONNECTED"),CYAN if connected else MUTED)
-	if active: chip(status,loc(ui,"ВХОД ВЫПОЛНЕН","SIGNED IN"),Color("#8cdfaf"))
+	chip(status,"ПРИВЯЗАН" if connected else "НЕ ПРИВЯЗАН",CYAN if connected else MUTED)
+	if active: chip(status,"ВХОД ВЫПОЛНЕН",Color("#8cdfaf"))
 	var published := connected and LinkConnections.own_public(account)
-	if connected: chip(status,loc(ui,"ПУБЛИЧНО","PUBLIC") if published else loc(ui,"ПРИВАТНО","PRIVATE"),CYAN if published else PURPLE)
+	if connected: chip(status,"ПУБЛИЧНО" if published else "ПРИВАТНО",CYAN if published else PURPLE)
 	var wins: Variant=Accounts.value(c,slot,"wins",null)
 	var losses: Variant=Accounts.value(c,slot,"losses",null)
 	if (wins is int or wins is float) and (losses is int or losses is float) and float(wins)>=0.0 and float(losses)>=0.0 and float(wins)+float(losses)>0.0:
 		var ratio: float=float(wins)/(float(wins)+float(losses))
 		var result:=HBoxContainer.new()
 		card.add_child(result)
-		var count:=label(result,loc(ui,"%d побед · %d поражений","%d wins · %d losses")%[int(wins),int(losses)],11,MUTED)
+		var count:=label(result,"%d побед · %d поражений"%[int(wins),int(losses)],11,MUTED)
 		count.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		label(result,"%.1f%% WR"%(ratio*100.0),13,CYAN if ratio>=0.5 else RED)
 		var track:=ProgressBar.new()
@@ -822,19 +822,19 @@ static func _identity_account(ui,parent: Control,slot: String,account: Dictionar
 		track.add_theme_stylebox_override("fill",fill)
 		card.add_child(track)
 	if not eligible:
-		label(card,loc(ui,"Привязка недоступна: аккаунт заблокирован для операций, временно передан или владение не подтверждено.","Connection unavailable: account is locked, loaned or ownership is uncertain."),12,MUTED)
-	var action:=button(ui,card,loc(ui,"Отвязать аккаунт","Disconnect account") if connected else loc(ui,"Привязать аккаунт","Connect account"),_link_change.bind(ui,slot,uid,not connected),CYAN if connected else PURPLE,not connected and eligible and active and registered)
+		label(card,"Привязка недоступна: аккаунт заблокирован для операций, временно передан или владение не подтверждено.",12,MUTED)
+	var action:=button(ui,card,"Отвязать аккаунт" if connected else "Привязать аккаунт",_link_change.bind(ui,slot,uid,not connected),CYAN if connected else PURPLE,not connected and eligible and active and registered)
 	action.name="LinkAccountToggle_"+slot
 	action.disabled=action.disabled or _link_busy(ui) or (not connected and (not eligible or not registered or not active))
-	action.tooltip_text=loc(ui,"Личная привязка. Не публикует связь между аккаунтами.","Private connection. Does not publish account relationships.") if not action.disabled else loc(ui,"Для привязки войди в этот аккаунт FACEIT и создай профиль LINK.","Sign into this FACEIT account and register LINK before connecting.")
+	action.tooltip_text="Личная привязка. Не публикует связь между аккаунтами." if not action.disabled else "Для привязки войди в этот аккаунт FACEIT и создай профиль LINK."
 	LinkVisuals.decorate(action,"LINK",CYAN if connected else PURPLE,18)
 	if connected:
-		var visibility := button(ui,card,loc(ui,"Скрыть связь с LINK","Hide LINK connection") if published else loc(ui,"Показывать LINK в FACEIT","Show LINK on FACEIT"),_link_publish.bind(ui,slot,uid,not published),PURPLE)
+		var visibility := button(ui,card,"Скрыть связь с LINK" if published else "Показывать LINK в FACEIT",_link_publish.bind(ui,slot,uid,not published),PURPLE)
 		visibility.name="LinkAccountVisibility_"+slot
 		visibility.disabled=visibility.disabled or _link_busy(ui) or (not published and (not active or not registered or not eligible))
-		visibility.tooltip_text=loc(ui,"Публичная связь раскрывает только этот аккаунт. Остальные связи остаются приватными.","A public connection reveals only this account. Other connections remain private.")
+		visibility.tooltip_text="Публичная связь раскрывает только этот аккаунт. Остальные связи остаются приватными."
 	if active and eligible:
-		var open_profile:=button(ui,card,loc(ui,"Открыть профиль FACEIT ↗","Open FACEIT profile ↗"),Callable(ui,"_open_profile").bind("you","FACEIT"),accent)
+		var open_profile:=button(ui,card,"Открыть профиль FACEIT ↗",Callable(ui,"_open_profile").bind("you","FACEIT"),accent)
 		open_profile.disabled=open_profile.disabled or _link_busy(ui)
 
 # Read only the public primary account and the canonical person, never an alias.
@@ -862,10 +862,10 @@ static func _disclosure_card(ui,parent: Control,recipient: String,nickname: Stri
 		if box==null:
 			box=_identity_card(parent,PURPLE)
 			box.name="LinkSelectiveDisclosure"
-			label(box,loc(ui,"Выборочное раскрытие","Selective disclosure"),18,INK)
-			label(box,loc(ui,"Разреши только этому пользователю увидеть связь с выбранным FACEIT-аккаунтом. Остальные связи не публикуются.","Allow only this LINK user to see the selected FACEIT connection. Other accounts stay private."),13,MUTED)
+			label(box,"Выборочное раскрытие",18,INK)
+			label(box,"Разреши только этому пользователю увидеть связь с выбранным FACEIT-аккаунтом. Остальные связи не публикуются.",13,MUTED)
 		var caption := str(account.get("name","FACEIT"))
-		var action := button(ui,box,loc(ui,"Отозвать доступ: ","Revoke access: ")+caption if shared else loc(ui,"Раскрыть для ","Share with ")+nickname+" · "+caption,_share_account.bind(ui,str(slot),uid,recipient,not shared),PURPLE)
+		var action := button(ui,box,"Отозвать доступ: "+caption if shared else "Раскрыть для "+nickname+" · "+caption,_share_account.bind(ui,str(slot),uid,recipient,not shared),PURPLE)
 		action.name="LinkDisclosure_"+str(slot)
 		action.disabled=action.disabled or _link_busy(ui) or (not shared and not can_share)
 
@@ -880,12 +880,12 @@ static func _acknowledge_disclosure(ui,subject: String,slot: String,uid: String)
 static func _disclosure_memory_action(ui,parent: Control,subject: String,slot: String,uid: String,history: Dictionary) -> void:
 	if not DisclosureMemory.current_grant(ui.career,"you",subject,slot,uid): return
 	if history.has(uid):
-		chip(parent,loc(ui,"ЛИЧНОЕ РАСКРЫТИЕ · ДЕНЬ %d","PRIVATE DISCLOSURE · DAY %d")%int(history[uid]),CYAN)
+		chip(parent,"ЛИЧНОЕ РАСКРЫТИЕ · ДЕНЬ %d"%int(history[uid]),CYAN)
 		return
-	var action := button(ui,parent,loc(ui,"Запомнить личное раскрытие","Remember private disclosure"),_acknowledge_disclosure.bind(ui,subject,slot,uid),PURPLE)
+	var action := button(ui,parent,"Запомнить личное раскрытие",_acknowledge_disclosure.bind(ui,subject,slot,uid),PURPLE)
 	action.name="LinkRememberDisclosure_"+slot
 	action.disabled=action.disabled or _link_busy(ui)
-	action.tooltip_text=loc(ui,"Сохранить факт, что ты узнал об этой связи. Это не публикует аккаунт и не создаёт дружбу.","Remember that you learned this connection. This does not publish the account or create a friendship.")
+	action.tooltip_text="Сохранить факт, что ты узнал об этой связи. Это не публикует аккаунт и не создаёт дружбу."
 
 static func public_identity_name(person: Dictionary) -> String:
 	return LinkIdentity.npc_name(person)
@@ -904,7 +904,7 @@ static func _identity_highlights(ui,parent: Control,id: String) -> void:
 	var aim: Dictionary=c.get("aim_hub",{})
 	var duels: Dictionary=aim if id=="you" else aim.get("npc_stats",{}).get(id,{})
 	var items: Array=[]
-	for entry in [["HLTV #1",honors.get("number_one",0),Color("#efc36c")],["HLTV TOP 20",honors.get("top20",0),Color("#79b5e8")],["MVP",honors.get("mvps",0),Color("#eaa1cb")],[loc(ui,"Титулы PRO","PRO titles"),honors.get("titles",0),Color("#efc36c")],[loc(ui,"Кубки AIM","AIM cups"),duels.get("titles" if id=="you" else "cup_titles",0),PURPLE]]:
+	for entry in [["HLTV #1",honors.get("number_one",0),Color("#efc36c")],["HLTV TOP 20",honors.get("top20",0),Color("#79b5e8")],["MVP",honors.get("mvps",0),Color("#eaa1cb")],["Титулы PRO",honors.get("titles",0),Color("#efc36c")],["Кубки AIM",duels.get("titles" if id=="you" else "cup_titles",0),PURPLE]]:
 		if (entry[1] is int or entry[1] is float) and is_finite(float(entry[1])) and int(entry[1])>0: items.append(entry)
 	if items.is_empty(): return
 	var highlights := HFlowContainer.new()
@@ -923,16 +923,16 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	if person.is_empty(): person=p
 	if bool(person.get("is_alias",false)): return
 	if str(ui.get_meta("news_link_return",""))==id:
-		button(ui,parent,loc(ui,"← К новостям","← Back to news"),func():
+		button(ui,parent,"← К новостям",func():
 			ui.remove_meta("news_link_return")
 			ui.remove_meta("link_public_identity")
 			ui._open_career_page("NEWS"),PURPLE)
 	elif str(ui.get_meta("character_platform_return_LINK",{}).get("id",""))==id:
-		button(ui,parent,loc(ui,"← Назад","← Back"),func(): ui._return_from_character_platform("LINK",id),PURPLE)
+		button(ui,parent,"← Назад",func(): ui._return_from_character_platform("LINK",id),PURPLE)
 	elif str(ui.get_meta("link_identity_origin",{}).get("id",""))==id:
-		button(ui,parent,loc(ui,"← К переписке","← Back to conversation"),func(): ui._back_from_link_identity(id),PURPLE)
+		button(ui,parent,"← К переписке",func(): ui._back_from_link_identity(id),PURPLE)
 	else:
-		button(ui,parent,loc(ui,"← Мой LINK","← My LINK"),func(): ui._set_social_tab("LINK_PROFILE"),PURPLE)
+		button(ui,parent,"← Мой LINK",func(): ui._set_social_tab("LINK_PROFILE"),PURPLE)
 	var look := _npc_profile_look(person,id)
 	var accent: Color=LINK_ACCENTS[look.x]
 	var hero := _identity_card(parent,accent)
@@ -959,7 +959,7 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	top.add_child(info)
 	label(info,"LINK / PLAYER IDENTITY",12,accent)
 	var nickname := public_identity_name(person)
-	if nickname.is_empty(): nickname=loc(ui,"Неизвестный игрок","Unknown player")
+	if nickname.is_empty(): nickname="Неизвестный игрок"
 	var public_name := label(info,nickname,30,INK)
 	public_name.name="LinkPublicNickname"
 	public_name.autowrap_mode=TextServer.AUTOWRAP_OFF
@@ -969,7 +969,7 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	public_name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	public_name.tooltip_text=nickname
 	public_name.mouse_filter=Control.MOUSE_FILTER_PASS
-	label(info,loc(ui,"Единый профиль личности","Unified player identity"),14,MUTED)
+	label(info,"Единый профиль личности",14,MUTED)
 	var status_api = preload("res://scripts/link_profile_status.gd")
 	var live_bio := status_api.current(person,id,int(ui.career.get("day",1)))
 	# Share the public-ownership check across the current card and history.
@@ -980,41 +980,41 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 		var quote_skin := style(Color("#151d2b"),accent.darkened(0.55))
 		quote_skin.border_width_left=3
 		quote.get_parent().add_theme_stylebox_override("panel",quote_skin)
-		label(quote,loc(ui,"О СЕБЕ","ABOUT ME"),12,accent)
+		label(quote,"О СЕБЕ",12,accent)
 		var status_text := label(quote,str(live_bio.get("ru" if ui.ui_language=="ru" else "en","")),16,INK)
 		status_text.name="LinkNpcLiveBio"
 		var bio_calendar = preload("res://scripts/career_calendar.gd")
 		var bio_detail := str(live_bio.get("detail",""))
-		label(quote,loc(ui,"Обновлено","Updated")+" · "+bio_calendar.date_text(int(live_bio["day"]))+(" · "+bio_detail if not bio_detail.is_empty() else ""),12,MUTED)
+		label(quote,"Обновлено"+" · "+bio_calendar.date_text(int(live_bio["day"]))+(" · "+bio_detail if not bio_detail.is_empty() else ""),12,MUTED)
 		chip(quote,_bio_topic_label(ui,str(live_bio["topic"])),accent)
 	else:
-		label(hero,loc(ui,"Описание пока не добавлено.","No profile description yet."),12,MUTED)
+		label(hero,"Описание пока не добавлено.",12,MUTED)
 	var updated := int(appearance.get("updated",0))
 	if updated>0 and updated<=int(ui.career.get("day",1)):
 		var calendar = preload("res://scripts/career_calendar.gd")
-		label(info,loc(ui,"Оформление обновлено","Appearance updated")+" · "+calendar.date_text(updated),12,accent)
+		label(info,"Оформление обновлено"+" · "+calendar.date_text(updated),12,accent)
 		var reason := str(appearance.get("reason",""))
-		if reason=="AWARD": label(info,loc(ui,"После нового карьерного достижения","After a new career achievement"),12,MUTED)
-		elif reason=="TEAM": label(info,loc(ui,"После перехода в команду","After joining a team"),12,MUTED)
+		if reason=="AWARD": label(info,"После нового карьерного достижения",12,MUTED)
+		elif reason=="TEAM": label(info,"После перехода в команду",12,MUTED)
 	if id!="you" and not load("res://scripts/link_private_inbox.gd").author(ui.career,id,true).is_empty():
-		button(ui,hero,loc(ui,"Написать в LINK","Message on LINK"),Callable(ui,"_open_link_dm").bind(id),accent)
+		button(ui,hero,"Написать в LINK",Callable(ui,"_open_link_dm").bind(id),accent)
 	var life: Dictionary=person.get("career_life",{})
 	var club := str(life.get("club",""))
 	if id=="you": club=str(ui.career.get("pro_career",{}).get("contract",{}).get("tag",""))
 	var club_record: Dictionary=Pro.team(club,ui.career) if not club.is_empty() else {}
-	var club_display:=str(club_record.get("name",loc(ui,"Неизвестная команда","Unknown team")))
+	var club_display:=str(club_record.get("name","Неизвестная команда"))
 	var facts := _responsive_columns(ui,hero,780.0,8)
-	_identity_metric(facts,loc(ui,"КОМАНДА","TEAM"),club_display if not club.is_empty() else loc(ui,"Нет команды","No team"),accent)
+	_identity_metric(facts,"КОМАНДА",club_display if not club.is_empty() else "Нет команды",accent)
 	var day:=int(ui.career.get("day",1))
 	var language:=str(ui.ui_language)
 	var age:=AgeUI.caption(person,day,language)
-	var age_value:=_identity_metric(facts,loc(ui,"ВОЗРАСТ","AGE"),age if not age.is_empty() else "—",CYAN)
+	var age_value:=_identity_metric(facts,"ВОЗРАСТ",age if not age.is_empty() else "—",CYAN)
 	age_value.name="LinkPublicAge"
 	age_value.tooltip_text=AgeUI.hint(person,day,language)
 	age_value.mouse_filter=Control.MOUSE_FILTER_PASS
 	var role:=str(person.get("role",""))
 	if not role in RoleUI.ROLES: role=str(person.get("preferred_role",""))
-	var role_value:=_identity_metric(facts,loc(ui,"РОЛЬ","ROLE"),RoleUI.title(role,language=="ru") if role in RoleUI.ROLES else "—",RoleUI.ink(role))
+	var role_value:=_identity_metric(facts,"РОЛЬ",RoleUI.title(role,language=="ru") if role in RoleUI.ROLES else "—",RoleUI.ink(role))
 	role_value.name="LinkPublicRole"
 	_identity_highlights(ui,hero,id)
 	_disclosure_card(ui,parent,id,nickname)
@@ -1022,11 +1022,11 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	if not remembered_disclosures.is_empty():
 		var memory := _identity_card(parent,PURPLE)
 		memory.name="LinkDisclosureMemory"
-		label(memory,loc(ui,"Личная память","Private memory"),18,INK)
-		label(memory,loc(ui,"Ранее узнанных связей с FACEIT: %d","Previously learned FACEIT connections: %d")%remembered_disclosures.size(),14,INK)
-		label(memory,loc(ui,"Прошлое знание не даёт доступ к скрытым, проданным или отозванным аккаунтам.","Historical knowledge does not grant access to hidden, sold or revoked accounts."),12,MUTED)
-	label(parent,loc(ui,"Игровые площадки","Gaming platforms"),22,INK)
-	label(parent,loc(ui,"Рейтинги и история каждой площадки учитываются отдельно.","Ratings and history are tracked separately on each platform."),13,MUTED)
+		label(memory,"Личная память",18,INK)
+		label(memory,"Ранее узнанных связей с FACEIT: %d"%remembered_disclosures.size(),14,INK)
+		label(memory,"Прошлое знание не даёт доступ к скрытым, проданным или отозванным аккаунтам.",12,MUTED)
+	label(parent,"Игровые площадки",22,INK)
+	label(parent,"Рейтинги и история каждой площадки учитываются отдельно.",13,MUTED)
 	var primary_visible := LinkConnections.npc_visible(ui.career,p,"you")
 	var disclosed_alts := LinkConnections.visible_npc_alts(ui.career,id,"you")
 	var has_faceit := primary_visible or not disclosed_alts.is_empty()
@@ -1046,37 +1046,37 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 		other_modes=stack
 	if primary_visible:
 		var published := LinkConnections.public_npc(ui.career,p)
-		chip(face,loc(ui,"Публичная привязка","Public connection") if published else loc(ui,"Раскрыт вам лично","Shared privately with you"),CYAN if published else PURPLE)
+		chip(face,"Публичная привязка" if published else "Раскрыт вам лично",CYAN if published else PURPLE)
 		var face_rating: Variant=p.get("elo",null)
 		var rating_row := HBoxContainer.new()
 		face.add_child(rating_row)
 		if (face_rating is int or face_rating is float) and int(face_rating)>=100:
 			rating_row.add_child(load("res://scripts/faceit_level_badge.gd").make(int(face_rating),ui.ui_language=="ru",32.0))
 		label(rating_row,"%s ELO"%str(face_rating) if face_rating!=null else "— ELO",26,INK)
-		label(face,loc(ui,"Соревновательный аккаунт · 5×5","Competitive account · 5v5"),13,MUTED)
+		label(face,"Соревновательный аккаунт · 5×5",13,MUTED)
 		var peak := int(p.get("peak_elo",0))
 		if peak<100 and not p.has("faceit_account_payload"):
 			peak=int(p.get("career_life",{}).get("peak_elo",0))
 		var season: Dictionary=ui.career.get("faceit_season",{})
 		var baseline := int(season.get("npc_start",{}).get(id,0)) if int(season.get("number",0))==Rules.season_number(ui.career) else 0
 		_faceit_microstats(ui,face,p,maxi(peak,int(p.get("elo",0))),baseline)
-		_platform_action(ui,face,loc(ui,"Открыть FACEIT ↗","Open FACEIT ↗"),Callable(ui,"_faceit_open_platform_profile").bind(id),Color("#ff864b"))
+		_platform_action(ui,face,"Открыть FACEIT ↗",Callable(ui,"_faceit_open_platform_profile").bind(id),Color("#ff864b"))
 		_disclosure_memory_action(ui,face,id,id,LinkConnections.primary_uid(p),remembered_disclosures)
 	if not disclosed_alts.is_empty():
-		label(face,loc(ui,"Раскрытые аккаунты","Disclosed accounts"),15,INK)
+		label(face,"Раскрытые аккаунты",15,INK)
 		for alt in disclosed_alts:
 			var account_card := _identity_card(face,Color("#ff864b"))
 			var is_public := bool(alt.get("public",false))
-			chip(account_card,loc(ui,"Публичный аккаунт","Public account") if is_public else loc(ui,"Раскрыт вам лично","Shared privately with you"),CYAN if is_public else PURPLE)
+			chip(account_card,"Публичный аккаунт" if is_public else "Раскрыт вам лично",CYAN if is_public else PURPLE)
 			label(account_card,str(alt["name"]),19,INK)
 			var account_stats := HBoxContainer.new()
 			account_card.add_child(account_stats)
 			account_stats.add_child(load("res://scripts/faceit_level_badge.gd").make(int(alt["elo"]),ui.ui_language=="ru",28.0))
-			label(account_stats,"%d ELO · "%int(alt["elo"])+loc(ui,"%d матчей","%d matches")%int(alt["matches"]),14,INK)
-			_platform_action(ui,account_card,loc(ui,"Открыть аккаунт ↗","Open account ↗"),Callable(ui,"_faceit_open_platform_profile").bind(str(alt["slot"]),str(alt["uid"])),Color("#ff864b"))
+			label(account_stats,"%d ELO · "%int(alt["elo"])+"%d матчей"%int(alt["matches"]),14,INK)
+			_platform_action(ui,account_card,"Открыть аккаунт ↗",Callable(ui,"_faceit_open_platform_profile").bind(str(alt["slot"]),str(alt["uid"])),Color("#ff864b"))
 			_disclosure_memory_action(ui,face,id,str(alt["slot"]),str(alt["uid"]),remembered_disclosures)
 	elif not primary_visible:
-		_platform_empty(ui,face,loc(ui,"Нет доступной привязки","No visible connection"),loc(ui,"Здесь появятся только публичные или лично раскрытые аккаунты FACEIT.","Only public or personally shared FACEIT accounts appear here."),Color("#ff864b"))
+		_platform_empty(ui,face,"Нет доступной привязки","Здесь появятся только публичные или лично раскрытые аккаунты FACEIT.",Color("#ff864b"))
 	_mode_connections(ui,other_modes,id,p)
 	_achievement_showcase(ui,parent,id,p)
 	_career_timeline(ui,parent,id,person)
@@ -1094,12 +1094,12 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	var bio_text := str(bio_data.get("text","")).strip_edges()
 	if not bio_text.is_empty() and str(bio_data.get("kind",""))!="PRIVATE":
 		var biography := _identity_card(parent,accent)
-		label(biography,loc(ui,"О личности","About the player"),22,INK)
+		label(biography,"О личности",22,INK)
 		var historical := str(bio_data.get("kind",""))=="VERIFIED"
-		chip(biography,loc(ui,"Историческая справка","Historical background") if historical else loc(ui,"Игровая биография","In-game biography"),accent)
+		chip(biography,"Историческая справка" if historical else "Игровая биография",accent)
 		label(biography,bio_text,14,INK)
 		if historical:
-			label(biography,loc(ui,"История до начала карьеры не определяет текущую команду в симуляции.","Background history does not determine the current simulated team."),12,MUTED)
+			label(biography,"История до начала карьеры не определяет текущую команду в симуляции.",12,MUTED)
 
 
 # All summaries are read-only views of already recorded mode-specific data.
@@ -1154,8 +1154,8 @@ static func _career_timeline_rows(ui,c: Dictionary,id: String,person: Dictionary
 		var dest := str(raw.get("to",""))
 		var day: Variant=raw.get("day")
 		var kind := str(raw["kind"])
-		var title := loc(ui,"Трансфер","Transfer") if kind=="TRANSFER" else loc(ui,"Контракт","Contract") if kind=="SIGN" else loc(ui,"Уход из команды","Left team")
-		if kind=="RETIREMENT": title=loc(ui,"Завершение карьеры","Retirement")
+		var title := "Трансфер" if kind=="TRANSFER" else "Контракт" if kind=="SIGN" else "Уход из команды"
+		if kind=="RETIREMENT": title="Завершение карьеры"
 		var detail := origin+" → "+dest if kind=="TRANSFER" else dest if kind=="SIGN" else origin
 		if detail.is_empty(): continue
 		_career_event(rows,seen,today,day,"team",title,detail,origin+"/"+dest)
@@ -1167,13 +1167,13 @@ static func _career_timeline_rows(ui,c: Dictionary,id: String,person: Dictionary
 			var origin := str(raw.get("from",""))
 			var dest := str(raw.get("to",""))
 			if origin.is_empty() or dest.is_empty() or origin==dest: continue
-			_career_event(rows,seen,today,raw.get("day"),"team",loc(ui,"Трансфер","Transfer"),origin+" → "+dest,origin+"/"+dest)
+			_career_event(rows,seen,today,raw.get("day"),"team","Трансфер",origin+" → "+dest,origin+"/"+dest)
 			destinations[str(raw.get("day"))+"/"+dest]=true
 		var deal: Dictionary=pro.get("contract",{})
 		var membership := preload("res://scripts/identity_pro_dossier.gd").membership(c,id)
 		var tag := str(deal.get("tag",""))
 		if membership.get("status")=="ACTIVE" and membership.get("team")==tag and not destinations.has(str(deal.get("start"))+"/"+tag):
-			_career_event(rows,seen,today,deal.get("start"),"team",loc(ui,"Начало текущего контракта","Current contract started"),tag)
+			_career_event(rows,seen,today,deal.get("start"),"team","Начало текущего контракта",tag)
 	else:
 		# Chronicle rows are observations, not proof of the precise signing
 		# date. Never interpret a recorded mix as a professional club.
@@ -1181,7 +1181,7 @@ static func _career_timeline_rows(ui,c: Dictionary,id: String,person: Dictionary
 			if not raw is Array or raw.size()!=2 or not raw[1] is String: continue
 			var tag: String=raw[1]
 			if tag.begins_with("MIX:") or destinations.has(str(raw[0])+"/"+tag): continue
-			_career_event(rows,seen,today,raw[0],"team",loc(ui,"Команда в хронике","Recorded team"),tag if not tag.is_empty() else loc(ui,"Без профессиональной команды","No professional team"))
+			_career_event(rows,seen,today,raw[0],"team","Команда в хронике",tag if not tag.is_empty() else "Без профессиональной команды")
 	# Named titles require actual event participation for the champion club.
 	# Archive is bounded; aggregate honors stay in the achievement showcase.
 	var events: Array=c.get("tournaments",{}).get("archive",[])
@@ -1193,7 +1193,7 @@ static func _career_timeline_rows(ui,c: Dictionary,id: String,person: Dictionary
 		if champion.is_empty() or name.is_empty() or not (start is int or start is float): continue
 		var played: Dictionary=raw.get("award_players",{}).get(id,{})
 		if int(played.get("clubs",{}).get(champion,0))<=0: continue
-		_career_event(rows,seen,today,int(start)+3,"title",loc(ui,"Победа в турнире","Tournament victory"),name+" · "+champion,str(raw.get("tier",""))+"/"+str(raw.get("edition",""))+"/"+str(start))
+		_career_event(rows,seen,today,int(start)+3,"title","Победа в турнире",name+" · "+champion,str(raw.get("tier",""))+"/"+str(raw.get("edition",""))+"/"+str(start))
 	var awards: Dictionary=c.get("annual_awards",{})
 	for bucket in awards.get("active",{}).values()+awards.get("years",{}).values():
 		if not bucket is Dictionary: continue
@@ -1223,9 +1223,9 @@ static func _career_timeline_rows(ui,c: Dictionary,id: String,person: Dictionary
 		if first.is_empty() or item["day"]<first["day"] or (item["day"]==first["day"] and item["serial"]<first["serial"]): first=item
 		if latest.is_empty() or item["day"]>latest["day"] or (item["day"]==latest["day"] and item["serial"]>latest["serial"]): latest=item
 	if not first.is_empty():
-		_career_event(rows,seen,today,first["day"],"map",loc(ui,"Первая сохранённая официальная карта","Earliest retained official map"),first["detail"],str(first["serial"]))
+		_career_event(rows,seen,today,first["day"],"map","Первая сохранённая официальная карта",first["detail"],str(first["serial"]))
 	if not latest.is_empty() and latest!=first:
-		_career_event(rows,seen,today,latest["day"],"map",loc(ui,"Последняя официальная карта","Latest official map"),latest["detail"],str(latest["serial"]))
+		_career_event(rows,seen,today,latest["day"],"map","Последняя официальная карта",latest["detail"],str(latest["serial"]))
 	rows.sort_custom(func(a: Dictionary,b: Dictionary): return int(a["day"])>int(b["day"]) if a["day"]!=b["day"] else str(a["kind"])+str(a["detail"])<str(b["kind"])+str(b["detail"]))
 	return rows
 
@@ -1233,23 +1233,23 @@ static func _career_timeline(ui,parent: Control,id: String,person: Dictionary) -
 	if not preload("res://scripts/identity_pro_evidence.gd").person_id(id): return
 	var card := _identity_card(parent,Color("#79b5e8"))
 	card.name="LinkCareerTimeline"
-	label(card,loc(ui,"История карьеры","Career timeline"),22,INK)
-	label(card,loc(ui,"Команды, официальные карты и турнирные награды. Только сохранившиеся записи.","Teams, official maps and tournament honors. Retained records only."),13,MUTED)
+	label(card,"История карьеры",22,INK)
+	label(card,"Команды, официальные карты и турнирные награды. Только сохранившиеся записи.",13,MUTED)
 	var detail := VBoxContainer.new()
-	var toggle := button(ui,card,loc(ui,"Открыть хронологию","Open timeline"),func(): pass,Color("#79b5e8"))
+	var toggle := button(ui,card,"Открыть хронологию",func(): pass,Color("#79b5e8"))
 	card.add_child(detail)
 	detail.hide()
 	toggle.pressed.connect(func():
 		if detail.visible:
 			detail.hide()
-			toggle.text=loc(ui,"Открыть хронологию","Open timeline")
+			toggle.text="Открыть хронологию"
 			return
 		for child in detail.get_children():
 			detail.remove_child(child)
 			child.queue_free()
 		var rows := _career_timeline_rows(ui,ui.career,id,person)
 		if rows.is_empty():
-			label(detail,loc(ui,"Публичная история пока отсутствует.","No public career history yet."),14,MUTED)
+			label(detail,"Публичная история пока отсутствует.",14,MUTED)
 		else:
 			var calendar = preload("res://scripts/career_calendar.gd")
 			var list := VBoxContainer.new()
@@ -1279,9 +1279,9 @@ static func _career_timeline(ui,parent: Control,id: String,person: Dictionary) -
 				label(info,calendar.date_text(int(event["day"])),12,MUTED)
 				label(info,str(event["caption"]),15,tint)
 				label(info,str(event["detail"]),14,INK)
-			label(detail,loc(ui,"Показано %d из %d сохранённых записей","Showing %d of %d retained entries")%[mini(40,rows.size()),rows.size()],12,MUTED)
+			label(detail,"Показано %d из %d сохранённых записей"%[mini(40,rows.size()),rows.size()],12,MUTED)
 		detail.show()
-		toggle.text=loc(ui,"Свернуть хронологию","Collapse timeline"))
+		toggle.text="Свернуть хронологию")
 
 static func _achievement_showcase(ui,parent: Control,id: String,p: Dictionary) -> void:
 	if id.is_empty() or id.begins_with("npc_alt_") or bool(p.get("is_alias",false)): return
@@ -1298,25 +1298,25 @@ static func _achievement_showcase(ui,parent: Control,id: String,p: Dictionary) -
 			var peak: Variant=Accounts.value(c,str(slot),"peak_elo",0)
 			var played: Variant=Accounts.value(c,str(slot),"matches",0)
 			if (peak is int or peak is float) and int(peak)>=100 and (played is int or played is float) and int(played)>0:
-				_achievement_add(rows,"faceit",loc(ui,"Пик FACEIT","FACEIT peak"),int(peak),str(account.get("name","FACEIT"))+" · ELO",orange)
+				_achievement_add(rows,"faceit","Пик FACEIT",int(peak),str(account.get("name","FACEIT"))+" · ELO",orange)
 	elif LinkConnections.public_npc(c,p):
 		var peak: Variant=p.get("peak_elo",p.get("faceit_account_payload",{}).get("peak_elo",0))
 		if (peak is int or peak is float) and int(peak)>=100 and int(p.get("matches",0))>0:
-			_achievement_add(rows,"faceit",loc(ui,"Пик FACEIT","FACEIT peak"),int(peak),str(p.get("name","FACEIT"))+" · ELO",orange)
+			_achievement_add(rows,"faceit","Пик FACEIT",int(peak),str(p.get("name","FACEIT"))+" · ELO",orange)
 	var dm: Dictionary=c.get("cybershoke",{}).get("records",{}).get(id,{})
 	if dm.get("id")==id and int(dm.get("combat_version",0))==2 and int(dm.get("day",0))>0 and int(dm.get("day",0))<=int(c.get("day",1)):
-		_achievement_add(rows,"dm",loc(ui,"Рекорд DM","DM record"),int(dm.get("k",0)),str(dm.get("map",""))+" · "+str(dm.get("weapon",""))+" · "+loc(ui,"убийств / 15 мин.","kills / 15 min"),CYAN)
+		_achievement_add(rows,"dm","Рекорд DM",int(dm.get("k",0)),str(dm.get("map",""))+" · "+str(dm.get("weapon",""))+" · "+"убийств / 15 мин.",CYAN)
 	var aim: Dictionary=c.get("aim_hub",{})
 	var duels: Dictionary=aim if id=="you" else aim.get("npc_stats",{}).get(id,{})
 	if int(duels.get("played",0))>0:
-		_achievement_add(rows,"aim_peak",loc(ui,"Пик AIM HUB","AIM HUB peak"),int(duels.get("peak",0)),"ELO · 1×1",PURPLE)
-	_achievement_add(rows,"aim_cup",loc(ui,"Кубки AIM HUB","AIM HUB cups"),int(duels.get("titles" if id=="you" else "cup_titles",0)),loc(ui,"Выигранные кубки","Cups won"),PURPLE)
+		_achievement_add(rows,"aim_peak","Пик AIM HUB",int(duels.get("peak",0)),"ELO · 1×1",PURPLE)
+	_achievement_add(rows,"aim_cup","Кубки AIM HUB",int(duels.get("titles" if id=="you" else "cup_titles",0)),"Выигранные кубки",PURPLE)
 	# Public professional honors already use person IDs, not account slots.
 	var honors: Dictionary=c.get("annual_awards",{}).get("honors",{}).get(id,{})
-	_achievement_add(rows,"pro_title",loc(ui,"Титулы HLTV / PRO","HLTV / PRO titles"),int(honors.get("titles",0)),loc(ui,"Официальные турниры","Official tournaments"),gold)
-	_achievement_add(rows,"mvp","MVP",int(honors.get("mvps",0)),loc(ui,"Награды турниров","Tournament awards"),Color("#eaa1cb"))
-	_achievement_add(rows,"top20","HLTV TOP 20",int(honors.get("top20",0)),loc(ui,"Годовой рейтинг","Annual rankings"),Color("#79b5e8"))
-	_achievement_add(rows,"number_one","HLTV #1",int(honors.get("number_one",0)),loc(ui,"Лучший игрок года","Player of the year"),gold)
+	_achievement_add(rows,"pro_title","Титулы HLTV / PRO",int(honors.get("titles",0)),"Официальные турниры",gold)
+	_achievement_add(rows,"mvp","MVP",int(honors.get("mvps",0)),"Награды турниров",Color("#eaa1cb"))
+	_achievement_add(rows,"top20","HLTV TOP 20",int(honors.get("top20",0)),"Годовой рейтинг",Color("#79b5e8"))
+	_achievement_add(rows,"number_one","HLTV #1",int(honors.get("number_one",0)),"Лучший игрок года",gold)
 	# Editorial order only: prestigious actual honors first, then account
 	# records. Do not rank players or compare unrelated units.
 	var priority := ["number_one","pro_title","mvp","top20","aim_cup","dm","aim_peak","faceit"]
@@ -1335,10 +1335,10 @@ static func _achievement_showcase(ui,parent: Control,id: String,p: Dictionary) -
 	rows.sort_custom(func(a: Dictionary,b: Dictionary): return priority.find(a["kind"])<priority.find(b["kind"]) if a["kind"]!=b["kind"] else str(a["detail"])<str(b["detail"]))
 	var card := _identity_card(parent,gold)
 	card.name="LinkAchievementShowcase"
-	label(card,loc(ui,"Витрина достижений","Achievement showcase"),22,INK)
-	label(card,loc(ui,"Только сохранённые публичные рекорды и награды. Пики ELO относятся к аккаунтам.","Recorded public records and honors only. ELO peaks belong to accounts."),13,MUTED)
+	label(card,"Витрина достижений",22,INK)
+	label(card,"Только сохранённые публичные рекорды и награды. Пики ELO относятся к аккаунтам.",13,MUTED)
 	if rows.is_empty():
-		label(card,loc(ui,"Пока нет доступных достижений.","No available achievements yet."),14,MUTED)
+		label(card,"Пока нет доступных достижений.",14,MUTED)
 		return
 	var grid := GridContainer.new()
 	grid.columns=2
@@ -1420,10 +1420,10 @@ static func _comparison_section(ui,parent: Control,title: String,period: String,
 	label(card,period,12,MUTED)
 	var head := HBoxContainer.new()
 	card.add_child(head)
-	for caption in [loc(ui,"ПОКАЗАТЕЛЬ","METRIC"),loc(ui,"ВЫ","YOU"),"NPC"]:
+	for caption in ["ПОКАЗАТЕЛЬ","ВЫ","NPC"]:
 		var item := label(head,caption,12,MUTED)
 		item.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		if caption!=loc(ui,"ПОКАЗАТЕЛЬ","METRIC"): item.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		if caption!="ПОКАЗАТЕЛЬ": item.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	for metric in metrics:
 		var row := panel(card,bg.lightened(0.035))
 		var line := HBoxContainer.new()
@@ -1445,9 +1445,9 @@ static func _comparison_section(ui,parent: Control,title: String,period: String,
 static func _comparison_card(ui,parent: Control,id: String,p: Dictionary) -> void:
 	if id=="you" or id.is_empty() or id.begins_with("npc_alt_") or bool(p.get("is_alias",false)): return
 	var card := _identity_card(parent,PURPLE)
-	label(card,loc(ui,"Сравнение игроков","Player comparison"),22,INK)
-	label(card,loc(ui,"Сравни свои показатели с этим игроком. Только публичные данные; площадки оцениваются отдельно.","Compare your stats with this player. Public data only; platforms remain separate."),13,MUTED)
-	var toggle := button(ui,card,loc(ui,"Сравнить с собой","Compare with me"),func(): pass,PURPLE)
+	label(card,"Сравнение игроков",22,INK)
+	label(card,"Сравни свои показатели с этим игроком. Только публичные данные; площадки оцениваются отдельно.",13,MUTED)
+	var toggle := button(ui,card,"Сравнить с собой",func(): pass,PURPLE)
 	toggle.name="LinkCompareToggle"
 	var detail := VBoxContainer.new()
 	detail.add_theme_constant_override("separation",8)
@@ -1456,7 +1456,7 @@ static func _comparison_card(ui,parent: Control,id: String,p: Dictionary) -> voi
 	toggle.pressed.connect(func():
 		if detail.visible:
 			detail.hide()
-			toggle.text=loc(ui,"Сравнить с собой","Compare with me")
+			toggle.text="Сравнить с собой"
 			return
 		for child in detail.get_children():
 			detail.remove_child(child)
@@ -1467,20 +1467,20 @@ static func _comparison_card(ui,parent: Control,id: String,p: Dictionary) -> voi
 		var account: Variant=c.get("faceit_accounts",{}).get("own",{}).get(slot)
 		var own_public := account is Dictionary and LinkConnections.own_public(account) and LinkConnections.own_connected(c,slot)
 		var npc_public := LinkConnections.public_npc(c,p)
-		var face_note := loc(ui,"Текущий аккаунт · последние 20 матчей","Current account · last 20 matches")
+		var face_note := "Текущий аккаунт · последние 20 матчей"
 		if not own_public or not npc_public:
-			face_note+=" · "+loc(ui,"Скрытые аккаунты: —","Hidden accounts: —")
+			face_note+=" · "+"Скрытые аккаунты: —"
 		_comparison_section(ui,detail,"FACEIT",face_note,Color("#ff864b"),Color("#211916"),_comparison_faceit(ui,own,own_public),_comparison_faceit(ui,p,npc_public),[
-			["ELO","elo","%d"],[loc(ui,"Матчи в выборке","Sample matches"),"count","%d"],["K/D","kd","%.2f"],["WR","wr","%.1f%%"],["ADR","adr","%.0f"]])
-		_comparison_section(ui,detail,"CYBERSHOKE",loc(ui,"Последние 30 игровых дней · записанные тренировки","Last 30 game days · recorded training"),CYAN,Color("#102326"),_comparison_dm(c,"you"),_comparison_dm(c,id),[
-			[loc(ui,"Минуты","Minutes"),"minutes","%d"],[loc(ui,"Убийства","Kills"),"kills","%d"],["K/D","kd","%.2f"],["HS%","hs","%.1f%%"],["K/MIN","kpm","%.2f"]])
-		_comparison_section(ui,detail,"AIM HUB",loc(ui,"Карьерная статистика дуэлей","Career duel statistics"),PURPLE,Color("#20182d"),_comparison_aim(c,own,"you"),_comparison_aim(c,p,id),[
-			["ELO","elo","%d"],[loc(ui,"Макс. ELO","Peak ELO"),"peak","%d"],[loc(ui,"Дуэли","Duels"),"played","%d"],["WR","wr","%.1f%%"],[loc(ui,"Кубки","Cups"),"titles","%d"]])
-		_comparison_section(ui,detail,"HLTV / PRO",loc(ui,"Сохранённые официальные карты · награды","Retained official maps · honors"),Color("#79b5e8"),Color("#162332"),_comparison_pro(c,"you"),_comparison_pro(c,id),[
-			[loc(ui,"Карты","Maps"),"maps","%d"],["WR","wr","%.1f%%"],["RATING","rating","%.2f"],[loc(ui,"Титулы","Titles"),"titles","%d"],["MVP","mvps","%d"]])
-		label(detail,loc(ui,"— означает отсутствие доступных данных. Цвет выделяет большее значение, а не общего победителя.","— means unavailable data. Color highlights a larger value, not an overall winner."),12,MUTED)
+			["ELO","elo","%d"],["Матчи в выборке","count","%d"],["K/D","kd","%.2f"],["WR","wr","%.1f%%"],["ADR","adr","%.0f"]])
+		_comparison_section(ui,detail,"CYBERSHOKE","Последние 30 игровых дней · записанные тренировки",CYAN,Color("#102326"),_comparison_dm(c,"you"),_comparison_dm(c,id),[
+			["Минуты","minutes","%d"],["Убийства","kills","%d"],["K/D","kd","%.2f"],["HS%","hs","%.1f%%"],["K/MIN","kpm","%.2f"]])
+		_comparison_section(ui,detail,"AIM HUB","Карьерная статистика дуэлей",PURPLE,Color("#20182d"),_comparison_aim(c,own,"you"),_comparison_aim(c,p,id),[
+			["ELO","elo","%d"],["Макс. ELO","peak","%d"],["Дуэли","played","%d"],["WR","wr","%.1f%%"],["Кубки","titles","%d"]])
+		_comparison_section(ui,detail,"HLTV / PRO","Сохранённые официальные карты · награды",Color("#79b5e8"),Color("#162332"),_comparison_pro(c,"you"),_comparison_pro(c,id),[
+			["Карты","maps","%d"],["WR","wr","%.1f%%"],["RATING","rating","%.2f"],["Титулы","titles","%d"],["MVP","mvps","%d"]])
+		label(detail,"— означает отсутствие доступных данных. Цвет выделяет большее значение, а не общего победителя.",12,MUTED)
 		detail.show()
-		toggle.text=loc(ui,"Свернуть сравнение","Collapse comparison"))
+		toggle.text="Свернуть сравнение")
 
 # A calendar cell summarizes retained public evidence, never offline status.
 # Different units stay separate; the combined view counts active platforms.
@@ -1557,13 +1557,13 @@ static func _calendar_level(entry: Dictionary,mode: int) -> int:
 static func _calendar_detail(ui,day: int,entry: Dictionary) -> String:
 	var calendar = preload("res://scripts/career_calendar.gd")
 	var date: String=calendar.display_date(day,str(ui.ui_language))
-	if entry.is_empty(): return date+" · "+loc(ui,"Нет доступных записей","No available records")
+	if entry.is_empty(): return date+" · "+"Нет доступных записей"
 	var parts := PackedStringArray()
-	if entry.has("faceit"): parts.append("FACEIT: "+loc(ui,"%d матч.","%d matches")%int(entry["faceit"]))
-	if entry.has("dm"): parts.append("DM: "+loc(ui,"%d мин.","%d min")%int(entry["dm"]))
-	if entry.has("aim"): parts.append("AIM: "+loc(ui,"%d дуэлей","%d duels")%int(entry["aim"]))
-	if entry.has("cups"): parts.append("AIM: "+loc(ui,"%d кубков","%d cups")%int(entry["cups"]))
-	if entry.has("pro"): parts.append("HLTV: "+loc(ui,"%d карт","%d maps")%int(entry["pro"]))
+	if entry.has("faceit"): parts.append("FACEIT: "+"%d матч."%int(entry["faceit"]))
+	if entry.has("dm"): parts.append("DM: "+"%d мин."%int(entry["dm"]))
+	if entry.has("aim"): parts.append("AIM: "+"%d дуэлей"%int(entry["aim"]))
+	if entry.has("cups"): parts.append("AIM: "+"%d кубков"%int(entry["cups"]))
+	if entry.has("pro"): parts.append("HLTV: "+"%d карт"%int(entry["pro"]))
 	return date+" · "+" / ".join(parts)
 
 static func _calendar_skin(tint: Color,level: int,focused: bool=false) -> StyleBoxFlat:
@@ -1584,13 +1584,13 @@ static func _activity_calendar(ui,parent: Control,id: String,p: Dictionary) -> v
 	var data := _calendar_data(c,id,p,first,today)
 	var card := _identity_card(parent,CYAN)
 	card.name="LinkActivityCalendar"
-	label(card,loc(ui,"Календарь активности","Activity calendar"),22,INK)
+	label(card,"Календарь активности",22,INK)
 	var calendar = preload("res://scripts/career_calendar.gd")
 	var dates = preload("res://scripts/career_dates.gd")
-	label(card,calendar.date_text(first)+" — "+calendar.date_text(today)+" · "+loc(ui,"до 90 игровых дней","up to 90 game days"),13,MUTED)
+	label(card,calendar.date_text(first)+" — "+calendar.date_text(today)+" · "+"до 90 игровых дней",13,MUTED)
 	var filter := OptionButton.new()
 	filter.name="LinkActivityCalendarFilter"
-	for name in [loc(ui,"Все площадки","All platforms"),"FACEIT","CYBERSHOKE","AIM HUB","HLTV / PRO"]: filter.add_item(name)
+	for name in ["Все площадки","FACEIT","CYBERSHOKE","AIM HUB","HLTV / PRO"]: filter.add_item(name)
 	card.add_child(filter)
 	var summary := label(card,"",15,INK)
 	var scroll := ScrollContainer.new()
@@ -1655,9 +1655,9 @@ static func _activity_calendar(ui,parent: Control,id: String,p: Dictionary) -> v
 			cell.add_theme_stylebox_override("hover",_calendar_skin(tint,level))
 			cell.add_theme_stylebox_override("pressed",_calendar_skin(tint,level))
 			cell.add_theme_stylebox_override("focus",_calendar_skin(tint,level,true))
-		summary.text=loc(ui,"Дней с записями: %d / %d","Days with records: %d / %d")%[active,today-first+1]
-		var notes := [loc(ui,"Яркость: число площадок (1–4)","Intensity: active platforms (1–4)"),loc(ui,"Яркость: 1–4+ матчей","Intensity: 1–4+ matches"),loc(ui,"Яркость: интервалы по 30 мин., максимум 4","Intensity: 30-min bands, capped at 4"),loc(ui,"Яркость: дуэли или кубки (1–4+)","Intensity: duels or cups (1–4+)"),loc(ui,"Яркость: 1–4+ официальных карт","Intensity: 1–4+ official maps")]
-		legend.text=str(notes[mode])+" · "+loc(ui,"Серый: нет доступных записей, не обязательно отдых.","Gray: no available records, not necessarily rest.")
+		summary.text="Дней с записями: %d / %d"%[active,today-first+1]
+		var notes := ["Яркость: число площадок (1–4)","Яркость: 1–4+ матчей","Яркость: интервалы по 30 мин., максимум 4","Яркость: дуэли или кубки (1–4+)","Яркость: 1–4+ официальных карт"]
+		legend.text=str(notes[mode])+" · "+"Серый: нет доступных записей, не обязательно отдых."
 	filter.item_selected.connect(refresh)
 	refresh.call(0)
 
@@ -1667,13 +1667,13 @@ static func _wall_text(ui,post: Dictionary) -> String:
 	var voice := clampi(int(post.get("style",0)),0,2)
 	if post["kind"]=="TEAM":
 		var team := str(post["team"])
-		var variants := [loc(ui,"Новая глава. Теперь в %s.","New chapter. Now with %s."),loc(ui,"Перехожу в %s. Время работать.","Joining %s. Time to work."),loc(ui,"Новый этап карьеры — %s.","Next career chapter — %s.")]
+		var variants := ["Новая глава. Теперь в %s.","Перехожу в %s. Время работать.","Новый этап карьеры — %s."]
 		return str(variants[voice])%team
 	var parts := PackedStringArray()
-	for item in [["titles",loc(ui,"Титулы","Titles")],["mvps","MVP"],["top20","HLTV TOP 20"]]:
+	for item in [["titles","Титулы"],["mvps","MVP"],["top20","HLTV TOP 20"]]:
 		var count := int(post.get(item[0],0))
 		if count>0: parts.append(str(item[1])+" +"+str(count))
-	var intros := [loc(ui,"Новый результат в карьере.","A new career milestone."),loc(ui,"Работа продолжается.","The work continues."),loc(ui,"Ещё одна глава.","Another chapter.")]
+	var intros := ["Новый результат в карьере.","Работа продолжается.","Ещё одна глава."]
 	return str(intros[voice])+(" · "+" / ".join(parts) if not parts.is_empty() else "")
 
 static func _relationship_peer(ui,parent: Control,row: Dictionary,kind: String,accent: Color) -> void:
@@ -1691,32 +1691,32 @@ static func _relationship_peer(ui,parent: Control,row: Dictionary,kind: String,a
 	var against := int(row["against"])
 	var day := int(row["last_against"] if kind=="opponents" else row["last_together"])
 	if kind=="opponents":
-		label(info,loc(ui,"Карт друг против друга","Maps against each other")+" · "+str(against),13,accent)
-		label(info,loc(ui,"Победы против него","Wins against peer")+" · "+str(row["against_wins"])+" / "+str(against),12,MUTED)
-		if not str(row.get("last_opponent_team","")).is_empty(): label(info,loc(ui,"Последняя команда соперника","Last opposing team")+" · "+str(row["last_opponent_team"]),12,MUTED)
+		label(info,"Карт друг против друга"+" · "+str(against),13,accent)
+		label(info,"Победы против него"+" · "+str(row["against_wins"])+" / "+str(against),12,MUTED)
+		if not str(row.get("last_opponent_team","")).is_empty(): label(info,"Последняя команда соперника"+" · "+str(row["last_opponent_team"]),12,MUTED)
 	else:
-		label(info,loc(ui,"Совместных карт","Maps together")+" · "+str(together),13,accent)
+		label(info,"Совместных карт"+" · "+str(together),13,accent)
 		var team := str(row.get("current_team",row.get("last_team","")))
 		if not team.is_empty(): label(info,team,12,MUTED)
 		if together>0:
-			label(info,loc(ui,"Победы вместе","Wins together")+" · "+str(row["wins"])+" / "+str(together),12,MUTED)
+			label(info,"Победы вместе"+" · "+str(row["wins"])+" / "+str(together),12,MUTED)
 	if day>0:
 		var calendar = preload("res://scripts/career_calendar.gd")
-		label(info,loc(ui,"Последняя карта","Last map")+" · "+calendar.date_text(day),12,MUTED)
+		label(info,"Последняя карта"+" · "+calendar.date_text(day),12,MUTED)
 	if not bool(row.get("active",true)):
-		chip(tile,loc(ui,"Завершил карьеру","Retired"),MUTED)
+		chip(tile,"Завершил карьеру",MUTED)
 	elif peer=="you":
-		chip(tile,loc(ui,"Это ты","You"),accent)
+		chip(tile,"Это ты",accent)
 	else:
-		button(ui,tile,loc(ui,"Профиль LINK  ›","LINK profile  ›"),Callable(ui,"_open_link_identity").bind(peer),accent)
+		button(ui,tile,"Профиль LINK  ›",Callable(ui,"_open_link_identity").bind(peer),accent)
 
 static func _relationship_card(ui,parent: Control,id: String,accent: Color) -> void:
 	var api = preload("res://scripts/link_profile_relationships.gd")
 	var card := _identity_card(parent,accent)
 	card.name="LinkRelationshipNetwork"
-	label(card,loc(ui,"Игровое окружение","Competitive network"),22,INK)
-	label(card,loc(ui,"Публичные составы и подтверждённые профессиональные карты. Это не список друзей.","Public rosters and verified professional maps. Not a friends list."),12,MUTED)
-	var toggle := button(ui,card,loc(ui,"Посмотреть окружение","Show network"),func(): pass,accent)
+	label(card,"Игровое окружение",22,INK)
+	label(card,"Публичные составы и подтверждённые профессиональные карты. Это не список друзей.",12,MUTED)
+	var toggle := button(ui,card,"Посмотреть окружение",func(): pass,accent)
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation",8)
 	card.add_child(body)
@@ -1724,62 +1724,62 @@ static func _relationship_card(ui,parent: Control,id: String,accent: Color) -> v
 	toggle.pressed.connect(func():
 		if body.visible:
 			body.hide()
-			toggle.text=loc(ui,"Посмотреть окружение","Show network")
+			toggle.text="Посмотреть окружение"
 			return
 		if body.get_child_count()==0:
 			var network := api.public_network(ui.career,id)
-			label(body,loc(ui,"Подтверждённых карт в доступном архиве","Verified maps in retained archive")+" · "+str(network["maps"]),13,MUTED)
+			label(body,"Подтверждённых карт в доступном архиве"+" · "+str(network["maps"]),13,MUTED)
 			var any := false
-			for section in [["teammates",loc(ui,"Текущая команда","Current roster"),Color("#69d6a5")],["former",loc(ui,"Играли в одной команде","Played on the same side"),Color("#79b5e8")],["opponents",loc(ui,"Соперники по матчам","Match opponents"),Color("#efad89")]]:
+			for section in [["teammates","Текущая команда",Color("#69d6a5")],["former","Играли в одной команде",Color("#79b5e8")],["opponents","Соперники по матчам",Color("#efad89")]]:
 				var rows: Array=network[section[0]]
 				if rows.is_empty(): continue
 				any=true
 				label(body,section[1],17,section[2])
 				for row in rows: _relationship_peer(ui,body,row,str(section[0]),section[2])
-			if not any: label(body,loc(ui,"Пока нет подтверждённых публичных связей в PRO.","No verified public PRO connections yet."),14,MUTED)
+			if not any: label(body,"Пока нет подтверждённых публичных связей в PRO.",14,MUTED)
 		body.show()
-		toggle.text=loc(ui,"Свернуть окружение","Collapse network"))
+		toggle.text="Свернуть окружение")
 	if id=="you": return
 	var inbox = preload("res://scripts/link_private_inbox.gd")
 	if LinkIdentity.player_author(ui.career.get("link_channels",{})).is_empty(): return
 	var contact := api.personal_contact(ui.career,id)
 	var personal := panel(card,Color("#151d2b"))
-	label(personal,loc(ui,"Ваше знакомство","Your connection"),17,accent)
-	label(personal,loc(ui,"Видно только тебе · личный LINK","Only visible to you · personal LINK"),12,MUTED)
+	label(personal,"Ваше знакомство",17,accent)
+	label(personal,"Видно только тебе · личный LINK",12,MUTED)
 	if bool(contact.get("blocked",false)) or bool(contact.get("muted",false)):
-		label(personal,loc(ui,"Общение ограничено твоими настройками.","Communication is restricted by your settings."),13,MUTED)
+		label(personal,"Общение ограничено твоими настройками.",13,MUTED)
 		return
 	if bool(contact.get("reciprocal",false)):
-		chip(personal,loc(ui,"Взаимное общение","Reciprocal conversation"),Color("#69d6a5"))
+		chip(personal,"Взаимное общение",Color("#69d6a5"))
 	elif int(contact.get("sent_read",0))+int(contact.get("received_read",0))>0:
-		chip(personal,loc(ui,"Первый контакт","First contact"),accent)
+		chip(personal,"Первый контакт",accent)
 	else:
-		label(personal,loc(ui,"Нет подтверждённой истории общения.","No verified conversation history."),13,MUTED)
+		label(personal,"Нет подтверждённой истории общения.",13,MUTED)
 	if not contact.is_empty():
-		label(personal,loc(ui,"Прочитано твоих сообщений","Your messages read")+" · "+str(contact["sent_read"]),13,MUTED)
-		label(personal,loc(ui,"Прочитано тобой","Messages you read")+" · "+str(contact["received_read"]),13,MUTED)
+		label(personal,"Прочитано твоих сообщений"+" · "+str(contact["sent_read"]),13,MUTED)
+		label(personal,"Прочитано тобой"+" · "+str(contact["received_read"]),13,MUTED)
 		var stamp := int(contact["last_message_minute"])
 		if stamp>=0:
 			var calendar = preload("res://scripts/career_calendar.gd")
-			label(personal,loc(ui,"Последнее подтверждённое сообщение","Last verified message")+" · "+calendar.date_text(floori(float(stamp)/1440.0)+1),12,MUTED)
+			label(personal,"Последнее подтверждённое сообщение"+" · "+calendar.date_text(floori(float(stamp)/1440.0)+1),12,MUTED)
 	var saved := bool(contact.get("saved",false))
 	if saved or not inbox.author(ui.career,id).is_empty():
-		button(ui,personal,loc(ui,"Убрать из контактов","Remove contact") if saved else loc(ui,"Сохранить контакт","Save contact"),func():
+		button(ui,personal,"Убрать из контактов" if saved else "Сохранить контакт",func():
 			if not _link_busy(ui) and inbox.set_contact(ui.career,id,not saved): ui._save_faceit_social(),accent)
-		label(personal,loc(ui,"Контакт не означает дружбу или приглашение в команду.","A saved contact does not imply friendship or a team invitation."),12,MUTED)
+		label(personal,"Контакт не означает дружбу или приглашение в команду.",12,MUTED)
 
 static func _saved_contacts_card(ui,parent: Control,accent: Color) -> void:
 	var api = preload("res://scripts/link_profile_relationships.gd")
 	if LinkIdentity.player_author(ui.career.get("link_channels",{})).is_empty(): return
 	var card := _identity_card(parent,accent)
 	card.name="LinkSavedContacts"
-	label(card,loc(ui,"Мои контакты","My contacts"),20,INK)
-	label(card,loc(ui,"Личная адресная книга LINK, не список друзей FACEIT.","Private LINK address book, not a FACEIT friends list."),12,MUTED)
+	label(card,"Мои контакты",20,INK)
+	label(card,"Личная адресная книга LINK, не список друзей FACEIT.",12,MUTED)
 	var rows := api.saved_contacts(ui.career)
 	if rows.is_empty():
-		label(card,loc(ui,"Сохраняй контакты через карточки знакомых.","Save contacts from other profiles."),14,MUTED)
+		label(card,"Сохраняй контакты через карточки знакомых.",14,MUTED)
 		return
-	var toggle := button(ui,card,loc(ui,"Показать контакты","Show contacts")+" · "+str(rows.size()),func(): pass,accent)
+	var toggle := button(ui,card,"Показать контакты"+" · "+str(rows.size()),func(): pass,accent)
 	var body := VBoxContainer.new()
 	card.add_child(body)
 	body.hide()
@@ -1813,19 +1813,19 @@ static func _saved_contacts_card(ui,parent: Control,accent: Color) -> void:
 			line.add_child(info)
 			label(info,str(row["name"]),15,INK)
 			if bool(row["active"]):
-				button(ui,tile,loc(ui,"Профиль LINK","LINK profile"),Callable(ui,"_open_link_identity").bind(peer),accent)
+				button(ui,tile,"Профиль LINK",Callable(ui,"_open_link_identity").bind(peer),accent)
 			else:
-				chip(info,loc(ui,"Завершил карьеру","Retired"),MUTED)
+				chip(info,"Завершил карьеру",MUTED)
 	prev.pressed.connect(func(): render_page.call(int(body.get_meta("page",0))-1))
 	next.pressed.connect(func(): render_page.call(int(body.get_meta("page",0))+1))
 	toggle.pressed.connect(func():
 		if body.visible:
 			body.hide()
-			toggle.text=loc(ui,"Показать контакты","Show contacts")+" · "+str(rows.size())
+			toggle.text="Показать контакты"+" · "+str(rows.size())
 			return
 		render_page.call(int(body.get_meta("page",0)))
 		body.show()
-		toggle.text=loc(ui,"Свернуть контакты","Collapse contacts"))
+		toggle.text="Свернуть контакты")
 
 static func _congratulations_card(ui,parent: Control,id: String,person: Dictionary,accent: Color) -> void:
 	var api = preload("res://scripts/link_profile_relationships.gd")
@@ -1836,9 +1836,9 @@ static func _congratulations_card(ui,parent: Control,id: String,person: Dictiona
 	if rows.is_empty(): return
 	var card := _identity_card(parent,accent)
 	card.name="LinkPublicCongratulations"
-	label(card,loc(ui,"Поздравления","Congratulations"),20,INK)
-	label(card,loc(ui,"Публичные сообщения участников выигранных турниров","Public messages from participants in won tournaments"),12,MUTED)
-	var toggle := button(ui,card,loc(ui,"Показать поздравления","Show congratulations")+" · "+str(rows.size()),func(): pass,accent)
+	label(card,"Поздравления",20,INK)
+	label(card,"Публичные сообщения участников выигранных турниров",12,MUTED)
+	var toggle := button(ui,card,"Показать поздравления"+" · "+str(rows.size()),func(): pass,accent)
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation",6)
 	card.add_child(body)
@@ -1846,7 +1846,7 @@ static func _congratulations_card(ui,parent: Control,id: String,person: Dictiona
 	toggle.pressed.connect(func():
 		if body.visible:
 			body.hide()
-			toggle.text=loc(ui,"Показать поздравления","Show congratulations")+" · "+str(rows.size())
+			toggle.text="Показать поздравления"+" · "+str(rows.size())
 			return
 		if body.get_child_count()==0:
 			var calendar = preload("res://scripts/career_calendar.gd")
@@ -1860,32 +1860,32 @@ static func _congratulations_card(ui,parent: Control,id: String,person: Dictiona
 				head.add_child(info)
 				label(info,str(row["author_name"]),15,INK)
 				label(info,calendar.date_text(int(row["day"]))+" · "+str(row.get("name","")),12,MUTED)
-				chip(tile,"MVP" if bool(row.get("mvp",false)) else loc(ui,"ТИТУЛ","TITLE"),Color("#efc36c"))
+				chip(tile,"MVP" if bool(row.get("mvp",false)) else "ТИТУЛ",Color("#efc36c"))
 				label(tile,api.reaction_text(row,str(ui.ui_language)),15,INK)
 		body.show()
-		toggle.text=loc(ui,"Свернуть поздравления","Collapse congratulations"))
+		toggle.text="Свернуть поздравления")
 
 static func _ambition_label(ui,kind: String) -> String:
 	match kind:
 		"TOP1": return "HLTV #1"
 		"TOP20": return "HLTV TOP 20"
-		"TITLES": return loc(ui,"Турнирные титулы","Tournament titles")
-		"T1_TITLES": return loc(ui,"Титулы Tier 1","Tier 1 titles")
+		"TITLES": return "Турнирные титулы"
+		"T1_TITLES": return "Титулы Tier 1"
 		"MVP": return "MVP"
-		"AIM_CUPS": return loc(ui,"Кубки AIM HUB","AIM HUB cups")
-		"AIM_WINS": return loc(ui,"Победы в дуэлях","Duel wins")
-		"DM_MINUTES": return loc(ui,"Минуты DM","DM minutes")
-		"DM_KILLS": return loc(ui,"Убийства в DM","DM kills")
-		"AIM_DUELS": return loc(ui,"Сыгранные дуэли AIM HUB","AIM HUB duels played")
+		"AIM_CUPS": return "Кубки AIM HUB"
+		"AIM_WINS": return "Победы в дуэлях"
+		"DM_MINUTES": return "Минуты DM"
+		"DM_KILLS": return "Убийства в DM"
+		"AIM_DUELS": return "Сыгранные дуэли AIM HUB"
 		"TOP5": return "HLTV TOP 5"
-		"FACEIT_WINS": return loc(ui,"Победы FACEIT","FACEIT wins")
+		"FACEIT_WINS": return "Победы FACEIT"
 	return kind
 
 static func _ambition_outcome(ui,row: Dictionary) -> String:
 	match str(row.get("outcome","")):
-		"ACHIEVED": return loc(ui,"Достигнута","Achieved")
-		"RECONSIDERED": return loc(ui,"Пересмотрена","Reconsidered")
-		"CHANGED": return loc(ui,"Изменена игроком","Changed by player")
+		"ACHIEVED": return "Достигнута"
+		"RECONSIDERED": return "Пересмотрена"
+		"CHANGED": return "Изменена игроком"
 	return ""
 
 static func _ambition_card(ui,parent: Control,id: String,person: Dictionary,accent: Color) -> void:
@@ -1906,8 +1906,8 @@ static func _ambition_card(ui,parent: Control,id: String,person: Dictionary,acce
 	var rows := api.history(owner,today,str(goal_evidence.get("uid","")))
 	var card := _identity_card(parent,accent)
 	card.name="LinkAmbitionCard"
-	label(card,loc(ui,"Карьерная цель","Career ambition"),22,INK)
-	label(card,loc(ui,"Личная цель · только реальные результаты","Personal goal · recorded results only"),12,MUTED)
+	label(card,"Карьерная цель",22,INK)
+	label(card,"Личная цель · только реальные результаты",12,MUTED)
 	var calendar = preload("res://scripts/career_calendar.gd")
 	if not current.is_empty():
 		var tile := panel(card,Color("#151d2b"))
@@ -1919,8 +1919,8 @@ static func _ambition_card(ui,parent: Control,id: String,person: Dictionary,acce
 		var achieved := progress>=target
 		var tint := Color("#69d6a5") if achieved else accent
 		label(tile,_ambition_label(ui,str(current["kind"])),19,tint)
-		label(tile,loc(ui,"Цель поставлена","Goal set")+" · "+calendar.date_text(int(current["started"])),12,MUTED)
-		if current["kind"]=="FACEIT_WINS": label(tile,loc(ui,"Привязано к публичному аккаунту","Bound to public account"),12,Color("#ff864b"))
+		label(tile,"Цель поставлена"+" · "+calendar.date_text(int(current["started"])),12,MUTED)
+		if current["kind"]=="FACEIT_WINS": label(tile,"Привязано к публичному аккаунту",12,Color("#ff864b"))
 		if progress>=0:
 			label(tile,"%d / %d"%[progress,target],28,tint)
 			var bar := ProgressBar.new()
@@ -1935,14 +1935,14 @@ static func _ambition_card(ui,parent: Control,id: String,person: Dictionary,acce
 			bar.add_theme_stylebox_override("background",track)
 			bar.add_theme_stylebox_override("fill",fill)
 			tile.add_child(bar)
-			chip(tile,loc(ui,"ЦЕЛЬ ДОСТИГНУТА","GOAL ACHIEVED") if achieved else loc(ui,"В ПРОЦЕССЕ","IN PROGRESS"),tint)
-			label(tile,loc(ui,"Учитываются результаты после постановки цели.","Only results after the goal was set count."),12,MUTED)
+			chip(tile,"ЦЕЛЬ ДОСТИГНУТА" if achieved else "В ПРОЦЕССЕ",tint)
+			label(tile,"Учитываются результаты после постановки цели.",12,MUTED)
 			if not achieved and progress>0 and int(current.get("progress_day",0))>=int(current["started"]) and int(current["progress_day"])<=today and not own:
-				label(tile,loc(ui,"Последний отмеченный прогресс","Last observed progress")+" · "+calendar.date_text(int(current["progress_day"])),12,MUTED)
+				label(tile,"Последний отмеченный прогресс"+" · "+calendar.date_text(int(current["progress_day"])),12,MUTED)
 		else:
-			label(tile,loc(ui,"Прогресс недоступен: исходный счётчик изменился.","Progress unavailable: the source counter changed."),13,MUTED)
+			label(tile,"Прогресс недоступен: исходный счётчик изменился.",13,MUTED)
 	else:
-		label(card,loc(ui,"Пока нет поставленной цели.","No goal has been set yet."),14,MUTED)
+		label(card,"Пока нет поставленной цели.",14,MUTED)
 	if own:
 		var kind := OptionButton.new()
 		kind.name="LinkAmbitionKind"
@@ -1967,31 +1967,31 @@ static func _ambition_card(ui,parent: Control,id: String,person: Dictionary,acce
 		if not current.is_empty():
 			for i in range(target_choice.item_count):
 				if int(target_choice.get_item_metadata(i))==int(current["target"]): target_choice.select(i)
-		var note := label(card,loc(ui,"Новая цель считает только будущие результаты.","New goals count future results only."),12,MUTED)
-		if goal_evidence.is_empty(): label(card,loc(ui,"Для цели FACEIT нужен активный публично подключённый аккаунт.","FACEIT goals require an active publicly connected account."),12,MUTED)
-		var apply := button(ui,card,loc(ui,"Поставить цель","Set goal"),func(): pass,accent)
+		var note := label(card,"Новая цель считает только будущие результаты.",12,MUTED)
+		if goal_evidence.is_empty(): label(card,"Для цели FACEIT нужен активный публично подключённый аккаунт.",12,MUTED)
+		var apply := button(ui,card,"Поставить цель",func(): pass,accent)
 		apply.name="LinkAmbitionApply"
 		kind.item_selected.connect(func(_index: int):
 			apply.set_meta("confirm",false)
-			apply.text=loc(ui,"Поставить цель","Set goal"))
+			apply.text="Поставить цель")
 		target_choice.item_selected.connect(func(_index: int):
 			apply.set_meta("confirm",false)
-			apply.text=loc(ui,"Поставить цель","Set goal"))
+			apply.text="Поставить цель")
 		apply.pressed.connect(func():
 			if _link_busy(ui) or target_choice.selected<0: return
 			if not current.is_empty() and not bool(apply.get_meta("confirm",false)):
 				apply.set_meta("confirm",true)
-				apply.text=loc(ui,"Подтвердить новую цель","Confirm new goal")
+				apply.text="Подтвердить новую цель"
 				return
 			var latest_evidence := api.faceit_evidence(ui.career,person,id,status_api.faceit_snapshot(ui.career))
 			if api.set_player(ui.career,owner,str(kinds[kind.selected]),int(target_choice.get_item_metadata(target_choice.selected)),int(ui.career.get("day",1)),latest_evidence):
 				ui._save_faceit_social()
 			else:
-				note.text=loc(ui,"Не удалось изменить цель. Проверь выбранные параметры.","Could not change the goal. Check the selection.")
+				note.text="Не удалось изменить цель. Проверь выбранные параметры."
 				apply.set_meta("confirm",false)
-				apply.text=loc(ui,"Поставить цель","Set goal"))
+				apply.text="Поставить цель")
 	if rows.is_empty(): return
-	var toggle := button(ui,card,loc(ui,"Архив целей","Goal archive")+" · "+str(rows.size()),func(): pass,accent)
+	var toggle := button(ui,card,"Архив целей"+" · "+str(rows.size()),func(): pass,accent)
 	var archive := VBoxContainer.new()
 	archive.add_theme_constant_override("separation",6)
 	card.add_child(archive)
@@ -1999,7 +1999,7 @@ static func _ambition_card(ui,parent: Control,id: String,person: Dictionary,acce
 	toggle.pressed.connect(func():
 		if archive.visible:
 			archive.hide()
-			toggle.text=loc(ui,"Архив целей","Goal archive")+" · "+str(rows.size())
+			toggle.text="Архив целей"+" · "+str(rows.size())
 			return
 		if archive.get_child_count()==0:
 			for row in rows:
@@ -2009,24 +2009,24 @@ static func _ambition_card(ui,parent: Control,id: String,person: Dictionary,acce
 				label(entry,"%d / %d · "%[int(row["progress"]),int(row["target"])]+_ambition_outcome(ui,row),14,tint)
 				label(entry,calendar.date_text(int(row["started"]))+" — "+calendar.date_text(int(row["ended"])),12,MUTED)
 		archive.show()
-		toggle.text=loc(ui,"Свернуть архив","Collapse archive"))
+		toggle.text="Свернуть архив")
 
 static func _bio_topic_label(ui,topic: String) -> String:
 	match topic:
-		"WIN_MVP": return loc(ui,"Титул + MVP","Title + MVP")
-		"WIN": return loc(ui,"Победа в турнире","Tournament victory")
-		"LOSS": return loc(ui,"После турнира","After tournament")
+		"WIN_MVP": return "Титул + MVP"
+		"WIN": return "Победа в турнире"
+		"LOSS": return "После турнира"
 		"MVP": return "MVP"
 		"TOP1": return "HLTV #1"
 		"TOP": return "HLTV TOP 20"
-		"TEAM": return loc(ui,"Новая команда","New team")
-		"FREE": return loc(ui,"Без клуба","Free agent")
+		"TEAM": return "Новая команда"
+		"FREE": return "Без клуба"
 		"FACEIT_UP","FACEIT_DOWN","FACEIT": return "FACEIT"
-		"AIM_CUP": return loc(ui,"Кубок AIM HUB","AIM HUB cup")
+		"AIM_CUP": return "Кубок AIM HUB"
 		"AIM": return "AIM HUB"
 		"DM": return "CYBERSHOKE"
-		"PRO": return loc(ui,"Командная игра","Team play")
-	return loc(ui,"Карьерные цели","Career goals")
+		"PRO": return "Командная игра"
+	return "Карьерные цели"
 
 static func _bio_history_card(ui,parent: Control,id: String,person: Dictionary,public_uid: String,accent: Color) -> void:
 	var status_api = preload("res://scripts/link_profile_status.gd")
@@ -2034,9 +2034,9 @@ static func _bio_history_card(ui,parent: Control,id: String,person: Dictionary,p
 	if rows.is_empty(): return
 	var card := _identity_card(parent,accent)
 	card.name="LinkBioHistory"
-	label(card,loc(ui,"История описаний","Description history"),19,INK)
-	label(card,loc(ui,"Предыдущие сохранённые статусы игрока","Previous saved player statuses"),12,MUTED)
-	var toggle := button(ui,card,loc(ui,"Показать архив","Show archive")+" · "+str(rows.size()),func(): pass,accent)
+	label(card,"История описаний",19,INK)
+	label(card,"Предыдущие сохранённые статусы игрока",12,MUTED)
+	var toggle := button(ui,card,"Показать архив"+" · "+str(rows.size()),func(): pass,accent)
 	var list := VBoxContainer.new()
 	list.add_theme_constant_override("separation",7)
 	card.add_child(list)
@@ -2044,7 +2044,7 @@ static func _bio_history_card(ui,parent: Control,id: String,person: Dictionary,p
 	toggle.pressed.connect(func():
 		if list.visible:
 			list.hide()
-			toggle.text=loc(ui,"Показать архив","Show archive")+" · "+str(rows.size())
+			toggle.text="Показать архив"+" · "+str(rows.size())
 			return
 		if list.get_child_count()==0:
 			var calendar = preload("res://scripts/career_calendar.gd")
@@ -2061,14 +2061,14 @@ static func _bio_history_card(ui,parent: Control,id: String,person: Dictionary,p
 				var detail := str(revision.get("detail",""))
 				if not detail.is_empty(): label(tile,detail,12,MUTED)
 		list.show()
-		toggle.text=loc(ui,"Свернуть архив","Collapse archive"))
+		toggle.text="Свернуть архив")
 
 static func _appearance_history_card(ui,parent: Control,id: String,person: Dictionary) -> void:
 	var rows := LinkIdentity.appearance_history(person,id,int(ui.career.get("day",1)))
 	if rows.is_empty(): return
 	var card := _identity_card(parent,PURPLE)
-	label(card,loc(ui,"История оформления","Appearance history"),19,INK)
-	var toggle := button(ui,card,loc(ui,"Посмотреть прошлые обложки","View previous covers"),func(): pass,PURPLE)
+	label(card,"История оформления",19,INK)
+	var toggle := button(ui,card,"Посмотреть прошлые обложки",func(): pass,PURPLE)
 	var list := VBoxContainer.new()
 	list.add_theme_constant_override("separation",7)
 	card.add_child(list)
@@ -2076,7 +2076,7 @@ static func _appearance_history_card(ui,parent: Control,id: String,person: Dicti
 	toggle.pressed.connect(func():
 		if list.visible:
 			list.hide()
-			toggle.text=loc(ui,"Посмотреть прошлые обложки","View previous covers")
+			toggle.text="Посмотреть прошлые обложки"
 			return
 		if list.get_child_count()==0:
 			var calendar = preload("res://scripts/career_calendar.gd")
@@ -2088,9 +2088,9 @@ static func _appearance_history_card(ui,parent: Control,id: String,person: Dicti
 				art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
 				tile.add_child(art)
 				label(tile,calendar.date_text(int(revision["updated"])),13,tint)
-				label(tile,loc(ui,"После карьерного достижения","After a career milestone") if revision["reason"]=="AWARD" else loc(ui,"После перехода в команду","After joining a team"),12,MUTED)
+				label(tile,"После карьерного достижения" if revision["reason"]=="AWARD" else "После перехода в команду",12,MUTED)
 		list.show()
-		toggle.text=loc(ui,"Свернуть историю","Collapse history"))
+		toggle.text="Свернуть историю")
 
 static func _profile_wall(ui,parent: Control,id: String,person: Dictionary) -> void:
 	var own := id=="you"
@@ -2104,8 +2104,8 @@ static func _profile_wall(ui,parent: Control,id: String,person: Dictionary) -> v
 	var today := int(ui.career.get("day",1))
 	var card := _identity_card(parent,PURPLE)
 	card.name="LinkProfileWall"
-	label(card,loc(ui,"Личная страница","Personal wall"),22,INK)
-	label(card,loc(ui,"Публичные публикации · отдельно от личной переписки","Public posts · separate from private messages"),13,MUTED)
+	label(card,"Личная страница",22,INK)
+	label(card,"Публичные публикации · отдельно от личной переписки",13,MUTED)
 	var display_name := str(owner.get("nickname","")) if own else public_identity_name(person)
 	var page_size := 8
 	var rows := LinkIdentity.wall_rows(owner,today)
@@ -2120,19 +2120,19 @@ static func _profile_wall(ui,parent: Control,id: String,person: Dictionary) -> v
 		var input := LineEdit.new()
 		input.name="LinkWallComposer"
 		input.max_length=280
-		input.placeholder_text=loc(ui,"Поделиться новостью…","Share an update…")
+		input.placeholder_text="Поделиться новостью…"
 		input_style(input)
 		card.add_child(input)
 		var status := label(card,"",12,MUTED)
-		var publish := button(ui,card,loc(ui,"Опубликовать","Publish"),func():
+		var publish := button(ui,card,"Опубликовать",func():
 			if _link_busy(ui): return
 			if LinkIdentity.post_player(owner,input.text,int(ui.career.get("day",1))):
 				input.clear()
 				ui._save_faceit_social()
-			else: status.text=loc(ui,"Введите текст публикации (до 280 символов).","Enter a post (up to 280 characters)."),PURPLE,true)
+			else: status.text="Введите текст публикации (до 280 символов).",PURPLE,true)
 		publish.name="LinkWallPublish"
 	if rows.is_empty():
-		label(card,loc(ui,"Пока нет публикаций.","No posts yet."),14,MUTED)
+		label(card,"Пока нет публикаций.",14,MUTED)
 		return
 	var list := VBoxContainer.new()
 	list.add_theme_constant_override("separation",8)
@@ -2170,23 +2170,23 @@ static func _profile_wall(ui,parent: Control,id: String,person: Dictionary) -> v
 			head.add_child(info)
 			label(info,display_name,14,INK)
 			label(info,calendar.date_text(int(post["day"])),12,MUTED)
-			if serial==pin: chip(tile,loc(ui,"ЗАКРЕПЛЕНО","PINNED"),Color("#efc36c"))
-			if post["kind"]=="AWARD": chip(tile,loc(ui,"КАРЬЕРНОЕ ДОСТИЖЕНИЕ","CAREER MILESTONE"),tint)
-			elif post["kind"]=="TEAM": chip(tile,loc(ui,"НОВАЯ КОМАНДА","NEW TEAM"),tint)
+			if serial==pin: chip(tile,"ЗАКРЕПЛЕНО",Color("#efc36c"))
+			if post["kind"]=="AWARD": chip(tile,"КАРЬЕРНОЕ ДОСТИЖЕНИЕ",tint)
+			elif post["kind"]=="TEAM": chip(tile,"НОВАЯ КОМАНДА",tint)
 			label(tile,_wall_text(ui,post),15,INK)
 			if bool(post.get("redesigned",false)):
-				label(tile,loc(ui,"Обновил оформление профиля","Updated profile appearance"),12,MUTED)
+				label(tile,"Обновил оформление профиля",12,MUTED)
 			if own:
 				var actions := HFlowContainer.new()
 				tile.add_child(actions)
-				button(ui,actions,loc(ui,"Открепить","Unpin") if serial==pin else loc(ui,"Закрепить","Pin"),func():
+				button(ui,actions,"Открепить" if serial==pin else "Закрепить",func():
 					if not _link_busy(ui) and LinkIdentity.pin_player(owner,serial,int(ui.career.get("day",1))): ui._save_faceit_social(),PURPLE)
-				var remove := button(ui,actions,loc(ui,"Удалить","Delete"),func(): pass,RED)
+				var remove := button(ui,actions,"Удалить",func(): pass,RED)
 				remove.pressed.connect(func():
 					if _link_busy(ui): return
 					if not bool(remove.get_meta("confirmed",false)):
 						remove.set_meta("confirmed",true)
-						remove.text=loc(ui,"Подтвердить удаление","Confirm deletion")
+						remove.text="Подтвердить удаление"
 						return
 					if LinkIdentity.delete_player_post(owner,serial): ui._save_faceit_social())
 	prev.pressed.connect(func(): paint.call(int(list.get_meta("wall_page",0))-1))
@@ -2209,17 +2209,17 @@ static func _activity_feed(ui,parent: Control,id: String,p: Dictionary) -> void:
 				minutes+=int(row[0])
 				kills+=int(row[1])
 		if minutes>0:
-			events.append({"day":int(key),"site":"cybershoke","title":loc(ui,"Тренировка DM","DM training"),"detail":loc(ui,"%d мин. · %d убийств","%d min · %d kills")%[minutes,kills]})
+			events.append({"day":int(key),"site":"cybershoke","title":"Тренировка DM","detail":"%d мин. · %d убийств"%[minutes,kills]})
 	var aim: Dictionary=daily.report(c.get("aim_hub",{}),id,today,30)["days"]
 	for key in aim:
 		var entry: Dictionary=aim[key]
 		var played := int(entry.get("played",0))
 		var wins := int(entry.get("wins",0))
 		if played>0:
-			events.append({"day":int(key),"site":"aim","title":loc(ui,"Дуэли 1×1","1v1 duels"),"detail":loc(ui,"%d дуэлей · %d побед","%d duels · %d wins")%[played,wins]})
+			events.append({"day":int(key),"site":"aim","title":"Дуэли 1×1","detail":"%d дуэлей · %d побед"%[played,wins]})
 		var titles := int(entry.get("titles",0))
 		if titles>0:
-			events.append({"day":int(key),"site":"aim","title":loc(ui,"Победа в кубке","Cup victory"),"detail":loc(ui,"Кубки: %d","Cups: %d")%titles})
+			events.append({"day":int(key),"site":"aim","title":"Победа в кубке","detail":"Кубки: %d"%titles})
 	var histories: Array=[]
 	if id=="you":
 		var inventory: Dictionary=c.get("faceit_accounts",{}).get("own",{})
@@ -2242,13 +2242,13 @@ static func _activity_feed(ui,parent: Control,id: String,p: Dictionary) -> void:
 			by_day[day]=item
 		for day in by_day:
 			var item: Array=by_day[day]
-			events.append({"day":day,"site":"faceit","title":loc(ui,"Матчи FACEIT","FACEIT matches"),"detail":str(account["name"])+" · "+loc(ui,"%d матч. · %d побед","%d matches · %d wins")%[item[0],item[1]]})
+			events.append({"day":day,"site":"faceit","title":"Матчи FACEIT","detail":str(account["name"])+" · "+"%d матч. · %d побед"%[item[0],item[1]]})
 	events.sort_custom(func(a: Dictionary,b: Dictionary): return int(a["day"])>int(b["day"]) if a["day"]!=b["day"] else str(a["site"])+str(a["title"])<str(b["site"])+str(b["title"]))
 	var card := _identity_card(parent,PURPLE)
-	label(card,loc(ui,"Лента активности","Activity feed"),22,INK)
-	label(card,loc(ui,"Последние 30 игровых дней · публичные записи","Last 30 game days · public records"),13,MUTED)
+	label(card,"Лента активности",22,INK)
+	label(card,"Последние 30 игровых дней · публичные записи",13,MUTED)
 	if events.is_empty():
-		label(card,loc(ui,"Пока нет доступных событий.","No available activity yet."),14,MUTED)
+		label(card,"Пока нет доступных событий.",14,MUTED)
 		return
 	var list := VBoxContainer.new()
 	list.add_theme_constant_override("separation",6)
@@ -2280,7 +2280,7 @@ static func _activity_feed(ui,parent: Control,id: String,p: Dictionary) -> void:
 		label(info,str(event["detail"]),13,INK)
 		label(info,calendar.date_text(int(event["day"])),12,MUTED)
 	if events.size()>shown:
-		label(card,loc(ui,"Показано %d из %d записей","Showing %d of %d entries")%[shown,events.size()],12,MUTED)
+		label(card,"Показано %d из %d записей"%[shown,events.size()],12,MUTED)
 
 static func _mode_metric_grid(body: Control,values: Array,bg: Color,accent: Color) -> void:
 	var grid := GridContainer.new()
@@ -2336,16 +2336,16 @@ static func _dm_recent_metrics(ui,body: Control,id: String) -> void:
 			favorite=str(weapon)
 			favorite_minutes=int(weapons[weapon])
 	if days.is_empty():
-		label(body,loc(ui,"Нет записей за последние 30 дней.","No records in the last 30 days."),12,MUTED)
+		label(body,"Нет записей за последние 30 дней.",12,MUTED)
 		return
-	label(body,loc(ui,"ПОСЛЕДНИЕ 30 ДНЕЙ · %d дн. с данными","LAST 30 DAYS · %d recorded days")%days.size(),11,MUTED)
+	label(body,"ПОСЛЕДНИЕ 30 ДНЕЙ · %d дн. с данными"%days.size(),11,MUTED)
 	_mode_metric_grid(body,[
 		["K/D","%.2f"%(float(kills)/deaths) if deaths>0 else "—"],
 		["HS%","%.0f%%"%(100.0*hs/kills) if kills>0 else "—"],
 		["K/MIN","%.1f"%(float(kills)/minutes) if minutes>0 else "—"],
-		[loc(ui,"МИН.","MIN"),str(minutes) if minutes>0 else "—"],
-		[loc(ui,"РЕКОРД 15М","BEST 15M"),str(best) if best>0 else "—"],
-		[loc(ui,"ОРУЖИЕ","WEAPON"),favorite]],Color("#153034"),CYAN)
+		["МИН.",str(minutes) if minutes>0 else "—"],
+		["РЕКОРД 15М",str(best) if best>0 else "—"],
+		["ОРУЖИЕ",favorite]],Color("#153034"),CYAN)
 
 static func _aim_recent_metrics(ui,body: Control,id: String,recorded: Dictionary) -> void:
 	var source: Variant=recorded.get("history" if id=="you" else "recent",[])
@@ -2386,18 +2386,18 @@ static func _aim_recent_metrics(ui,body: Control,id: String,recorded: Dictionary
 		token.tooltip_text=result.tooltip_text
 	if count==0:
 		form.free()
-		label(body,loc(ui,"Нет сохранённых недавних дуэлей.","No retained recent duels."),12,MUTED)
+		label(body,"Нет сохранённых недавних дуэлей.",12,MUTED)
 		return
-	label(body,loc(ui,"ПОСЛЕДНИЕ ДУЭЛИ · %d/20","RECENT DUELS · %d/20")%count,11,MUTED)
+	label(body,"ПОСЛЕДНИЕ ДУЭЛИ · %d/20"%count,11,MUTED)
 	_mode_metric_grid(body,[
 		["WR","%.0f%%"%(100.0*wins/count) if count>0 else "—"],
 		["W / L","%d / %d"%[wins,count-wins] if count>0 else "—"],
 		["Δ ELO","%+d"%delta if count>0 and delta_count==count else "—"],
-		[loc(ui,"РАУНДЫ +","ROUNDS +"),str(rounds_for) if count>0 else "—"],
-		[loc(ui,"РАУНДЫ −","ROUNDS −"),str(rounds_against) if count>0 else "—"],
-		[loc(ui,"СР. СЧЁТ","AVG SCORE"),"%.1f"%(float(rounds_for)/count) if count>0 else "—"]],Color("#2b203c"),PURPLE)
+		["РАУНДЫ +",str(rounds_for) if count>0 else "—"],
+		["РАУНДЫ −",str(rounds_against) if count>0 else "—"],
+		["СР. СЧЁТ","%.1f"%(float(rounds_for)/count) if count>0 else "—"]],Color("#2b203c"),PURPLE)
 	if count>0:
-		label(body,loc(ui,"ФОРМА · СВЕЖИЕ СЛЕВА","FORM · NEWEST FIRST"),11,MUTED)
+		label(body,"ФОРМА · СВЕЖИЕ СЛЕВА",11,MUTED)
 		body.add_child(form)
 		var track := ProgressBar.new()
 		track.max_value=1.0
@@ -2436,14 +2436,14 @@ static func _mode_connections(ui,parent: Control,id: String,p: Dictionary) -> vo
 	var kills := int(totals.get("k",0))
 	var minutes := int(totals.get("minutes",0))
 	if kills>0 or deaths>0 or minutes>0:
-		label(dm,loc(ui,"КАРЬЕРНЫЙ K/D","CAREER K/D"),11,MUTED)
+		label(dm,"КАРЬЕРНЫЙ K/D",11,MUTED)
 		label(dm,("%.2f"%(float(kills)/deaths) if deaths>0 else "—"),32,CYAN)
-		label(dm,loc(ui,"Убийства / смерти","Kills / deaths")+" · %d / %d"%[kills,deaths],13,MUTED)
-		label(dm,loc(ui,"Тренировки: %d мин.","Training: %d min.")%minutes,13,MUTED)
+		label(dm,"Убийства / смерти"+" · %d / %d"%[kills,deaths],13,MUTED)
+		label(dm,"Тренировки: %d мин."%minutes,13,MUTED)
 	else:
-		_platform_empty(ui,dm,loc(ui,"Нет карьерной статистики","No career statistics"),loc(ui,"Накопленные результаты тренировок пока отсутствуют.","No accumulated training results yet."),CYAN)
+		_platform_empty(ui,dm,"Нет карьерной статистики","Накопленные результаты тренировок пока отсутствуют.",CYAN)
 	_dm_recent_metrics(ui,dm,id)
-	_platform_action(ui,dm,loc(ui,"Профиль DM ↗","DM profile ↗"),Callable(ui,"_dm_open_platform_profile").bind(id),CYAN)
+	_platform_action(ui,dm,"Профиль DM ↗",Callable(ui,"_dm_open_platform_profile").bind(id),CYAN)
 	var aim := _platform_card(parent,"aim","AIM HUB","DUELS / 1V1",PURPLE,Color("#20182d"))
 	var aim_state: Dictionary=ui.career.get("aim_hub",{})
 	var recorded: Dictionary=aim_state if id=="you" else aim_state.get("npc_stats",{}).get(id,{})
@@ -2453,21 +2453,21 @@ static func _mode_connections(ui,parent: Control,id: String,p: Dictionary) -> vo
 	var cups := int(recorded.get("titles" if id=="you" else "cup_titles",0))
 	var peak := maxi(rating,int(recorded.get("peak",0)))
 	if rating>0 or played>0 or wins>0 or cups>0 or peak>0:
-		label(aim,loc(ui,"РЕЙТИНГ ДУЭЛЕЙ","DUEL RATING"),11,MUTED)
-		label(aim,"%d ELO"%rating if rating>0 else loc(ui,"Без рейтинга","Unranked"),30,PURPLE)
-		label(aim,loc(ui,"Записанные дуэли: %d","Recorded duels: %d")%played,13,MUTED)
-		label(aim,loc(ui,"Победы: %d","Wins: %d")%wins+(" · %.1f%% WR"%(100.0*wins/played) if played>0 else ""),13,MUTED)
-		label(aim,loc(ui,"Кубки: %d","Cups: %d")%cups,13,MUTED)
-		label(aim,loc(ui,"Макс. ELO: %s","Peak ELO: %s")%(str(peak) if peak>0 else "—"),15,PURPLE)
+		label(aim,"РЕЙТИНГ ДУЭЛЕЙ",11,MUTED)
+		label(aim,"%d ELO"%rating if rating>0 else "Без рейтинга",30,PURPLE)
+		label(aim,"Записанные дуэли: %d"%played,13,MUTED)
+		label(aim,"Победы: %d"%wins+(" · %.1f%% WR"%(100.0*wins/played) if played>0 else ""),13,MUTED)
+		label(aim,"Кубки: %d"%cups,13,MUTED)
+		label(aim,"Макс. ELO: %s"%(str(peak) if peak>0 else "—"),15,PURPLE)
 	else:
-		_platform_empty(ui,aim,loc(ui,"Без рейтинга","Unranked"),loc(ui,"Записанных результатов дуэлей пока нет.","No recorded duel results yet."),PURPLE)
+		_platform_empty(ui,aim,"Без рейтинга","Записанных результатов дуэлей пока нет.",PURPLE)
 	_aim_recent_metrics(ui,aim,id,recorded)
-	_platform_action(ui,aim,loc(ui,"Профиль 1×1 ↗","1v1 profile ↗"),Callable(ui,"_aim_open_platform_profile").bind(id),PURPLE)
+	_platform_action(ui,aim,"Профиль 1×1 ↗",Callable(ui,"_aim_open_platform_profile").bind(id),PURPLE)
 
 # Eight reusable thumbnail controls, loaded only when the gallery opens.
 # Lazy cover thumbnails use exactly the same artwork as the profile hero.
 static func _cover_gallery(ui,parent: Control,palette: OptionButton,cover: OptionButton,motif: OptionButton) -> void:
-	var toggle := button(ui,parent,loc(ui,"Галерея обложек","Cover gallery"),func(): pass,PURPLE)
+	var toggle := button(ui,parent,"Галерея обложек",func(): pass,PURPLE)
 	toggle.name="LinkCoverGalleryToggle"
 	toggle.toggle_mode=true
 	var gallery := GridContainer.new()
@@ -2521,7 +2521,7 @@ static func _cover_gallery(ui,parent: Control,palette: OptionButton,cover: Optio
 	motif.item_selected.connect(func(_index: int): repaint.call())
 
 static func _avatar_gallery(ui,parent: Control,choice: OptionButton,accent: Color) -> void:
-	var toggle:=button(ui,parent,loc(ui,"Галерея аватаров","Avatar gallery"),func(): pass,accent)
+	var toggle:=button(ui,parent,"Галерея аватаров",func(): pass,accent)
 	toggle.name="LinkAvatarGalleryToggle"
 	toggle.toggle_mode=true
 	LinkVisuals.decorate(toggle,"LINK_PROFILE",accent,18)
@@ -2596,7 +2596,7 @@ static func identity(ui, parent: Control) -> void:
 		public_identity(ui,parent,target)
 		return
 	if str(ui.get_meta("character_platform_return_LINK",{}).get("id",""))=="you":
-		button(ui,parent,loc(ui,"← Назад","← Back"),func(): ui._return_from_character_platform("LINK","you"),PURPLE)
+		button(ui,parent,"← Назад",func(): ui._return_from_character_platform("LINK","you"),PURPLE)
 	var s:=Channels.state(ui.career)
 	var registered: bool=s["registered"]
 	var config: Variant=s.get("profile_style",{})
@@ -2633,7 +2633,7 @@ static func identity(ui, parent: Control) -> void:
 	var identity_tag:=label(info,"LINK  /  SOCIAL NETWORK",12,accent)
 	var name:=label(info,str(s["nickname"]),32)
 	name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-	label(info,loc(ui,"Личный профиль","Personal profile") if registered else loc(ui,"Профиль ещё не создан","Profile not registered"),14,MUTED)
+	label(info,"Личный профиль" if registered else "Профиль ещё не создан",14,MUTED)
 	var bio:=str(config.get("bio","")).strip_edges()
 	var bio_label:=label(info,bio.left(240),14,INK)
 	bio_label.visible=not bio.is_empty()
@@ -2651,9 +2651,9 @@ static func identity(ui, parent: Control) -> void:
 	for slot in inventory:
 		if _link_connected(ui.career,str(slot)): connected+=1
 	var overview:=_responsive_columns(ui,root,780.0,8)
-	_identity_metric(overview,loc(ui,"ПРИВЯЗКИ FACEIT","FACEIT CONNECTIONS"),"%d / %d"%[connected,inventory.size()],accent)
-	_identity_metric(overview,loc(ui,"СООБЩЕСТВА","COMMUNITIES"),"%d / %d"%[s["memberships"].size(),Rules.COMMUNITIES.size()],CYAN)
-	_identity_metric(overview,loc(ui,"ВИДИМОСТЬ СВЯЗЕЙ","CONNECTION VISIBILITY"),loc(ui,"Личная","Private"),PURPLE)
+	_identity_metric(overview,"ПРИВЯЗКИ FACEIT","%d / %d"%[connected,inventory.size()],accent)
+	_identity_metric(overview,"СООБЩЕСТВА","%d / %d"%[s["memberships"].size(),Rules.COMMUNITIES.size()],CYAN)
+	_identity_metric(overview,"ВИДИМОСТЬ СВЯЗЕЙ","Личная",PURPLE)
 	var workspace := _responsive_columns(ui,root,1040.0,12)
 	var left:=VBoxContainer.new()
 	left.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -2664,30 +2664,30 @@ static func identity(ui, parent: Control) -> void:
 	right.size_flags_stretch_ratio=1.2
 	workspace.add_child(right)
 	var editor:=_identity_card(left,accent)
-	label(editor,loc(ui,"Настройка профиля","Edit profile"),22)
-	label(editor,loc(ui,"Изменения видны сразу в шапке. Сохрани, когда закончишь.","Preview changes in the header. Save when you're ready."),12,MUTED)
-	label(editor,loc(ui,"Имя LINK","LINK name"),12,MUTED)
+	label(editor,"Настройка профиля",22)
+	label(editor,"Изменения видны сразу в шапке. Сохрани, когда закончишь.",12,MUTED)
+	label(editor,"Имя LINK",12,MUTED)
 	var edit:=LineEdit.new()
 	edit.name="LinkIdentityName"
 	edit.text=str(s["nickname"])
 	edit.max_length=32
 	input_style(edit)
 	editor.add_child(edit)
-	label(editor,loc(ui,"Описание профиля LINK","LINK profile description"),12,MUTED)
+	label(editor,"Описание профиля LINK",12,MUTED)
 	var about:=LineEdit.new()
 	about.name="LinkIdentityBio"
 	about.max_length=240
 	about.text=bio.left(240)
-	about.placeholder_text=loc(ui,"Например: AWP · ищу стак","e.g. AWP · looking for a stack")
+	about.placeholder_text="Например: AWP · ищу стак"
 	input_style(about)
 	editor.add_child(about)
 	var bio_count := label(editor,"%d / 240"%about.text.length(),12,MUTED)
 	bio_count.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	label(editor,loc(ui,"Описание сохраняется в твоём профиле. NPC обновляют свои описания самостоятельно.","Your description is saved in your profile. NPCs update their own descriptions autonomously."),12,MUTED)
-	label(editor,loc(ui,"Цвет оформления","Profile accent"),12,MUTED)
+	label(editor,"Описание сохраняется в твоём профиле. NPC обновляют свои описания самостоятельно.",12,MUTED)
+	label(editor,"Цвет оформления",12,MUTED)
 	var palette:=OptionButton.new()
 	palette.name="LinkIdentityAccent"
-	for title in [loc(ui,"Аметист","Amethyst"),loc(ui,"Неон","Neon"),loc(ui,"Закат","Sunset"),loc(ui,"Малина","Rose"),loc(ui,"Лёд","Ice"),loc(ui,"Изумруд","Emerald"),loc(ui,"Золото","Gold"),loc(ui,"Титан","Titanium")]: palette.add_item(title)
+	for title in ["Аметист","Неон","Закат","Малина","Лёд","Изумруд","Золото","Титан"]: palette.add_item(title)
 	palette.select(accent_index)
 	input_style(palette)
 	editor.add_child(palette)
@@ -2717,31 +2717,31 @@ static func identity(ui, parent: Control) -> void:
 		swatch.pressed.connect(func(): palette.select(i); palette.item_selected.emit(i))
 		swatches.add_child(swatch)
 		color_buttons.append(swatch)
-	label(editor,loc(ui,"Стиль обложки","Cover style"),12,MUTED)
+	label(editor,"Стиль обложки",12,MUTED)
 	var cover:=OptionButton.new()
 	cover.name="LinkIdentityCover"
-	for caption in [loc(ui,"Орбита","Orbit"),loc(ui,"Схема","Circuit"),loc(ui,"Волна","Wave"),loc(ui,"Импульс","Pulse"),loc(ui,"Прицел","Scope"),loc(ui,"Спектр","Spectrum")]:
+	for caption in ["Орбита","Схема","Волна","Импульс","Прицел","Спектр"]:
 		cover.add_item(caption)
 	cover.select(banner_index)
 	input_style(cover)
 	editor.add_child(cover)
-	label(editor,loc(ui,"Графический знак","Graphic motif"),12,MUTED)
+	label(editor,"Графический знак",12,MUTED)
 	var motif:=OptionButton.new()
 	motif.name="LinkIdentityMotif"
-	for caption in [loc(ui,"Без знака","None"),loc(ui,"Гексагон","Hexagon"),loc(ui,"Вершина","Summit"),loc(ui,"Радар","Radar"),loc(ui,"Переплетение","Interlace")]: motif.add_item(caption)
+	for caption in ["Без знака","Гексагон","Вершина","Радар","Переплетение"]: motif.add_item(caption)
 	motif.select(motif_index)
 	input_style(motif)
 	editor.add_child(motif)
 	_cover_gallery(ui,editor,palette,cover,motif)
-	label(editor,loc(ui,"Главная витрина","Featured showcase"),12,MUTED)
+	label(editor,"Главная витрина",12,MUTED)
 	var showcase:=OptionButton.new()
 	showcase.name="LinkIdentityShowcasePreference"
-	for caption in [loc(ui,"Все достижения","All achievements"),"FACEIT","CYBERSHOKE","AIM HUB","HLTV / PRO"]: showcase.add_item(caption)
+	for caption in ["Все достижения","FACEIT","CYBERSHOKE","AIM HUB","HLTV / PRO"]: showcase.add_item(caption)
 	showcase.select(showcase_index)
 	input_style(showcase)
 	editor.add_child(showcase)
-	label(editor,loc(ui,"Выбранная площадка будет первой в витрине. Награды не скрываются.","The selected platform appears first. No honors are hidden."),12,MUTED)
-	label(editor,loc(ui,"Аватар LINK","LINK avatar"),12,MUTED)
+	label(editor,"Выбранная площадка будет первой в витрине. Награды не скрываются.",12,MUTED)
+	label(editor,"Аватар LINK",12,MUTED)
 	var avatars:=HBoxContainer.new()
 	editor.add_child(avatars)
 	var preview:=Art.view(Art.avatar("link_player",avatar_index),Vector2(54,54))
@@ -2749,18 +2749,18 @@ static func identity(ui, parent: Control) -> void:
 	var choice:=OptionButton.new()
 	choice.name="LinkIdentityAvatar"
 	choice.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	choice.add_item(loc(ui,"По умолчанию","Default"))
-	for i in range(30): choice.add_item(loc(ui,"Аватар %d","Avatar %d")%(i+1))
+	choice.add_item("По умолчанию")
+	for i in range(30): choice.add_item("Аватар %d"%(i+1))
 	choice.select(avatar_index+1)
 	input_style(choice)
 	avatars.add_child(choice)
 	var arrows:=HBoxContainer.new()
 	editor.add_child(arrows)
-	var prev:=button(ui,arrows,loc(ui,"‹  Предыдущий","‹  Previous"),func():
+	var prev:=button(ui,arrows,"‹  Предыдущий",func():
 		var index:=posmod(choice.selected-1,choice.item_count)
 		choice.select(index)
 		choice.item_selected.emit(index),accent)
-	var next:=button(ui,arrows,loc(ui,"Следующий  ›","Next  ›"),func():
+	var next:=button(ui,arrows,"Следующий  ›",func():
 		var index:=posmod(choice.selected+1,choice.item_count)
 		choice.select(index)
 		choice.item_selected.emit(index),accent)
@@ -2772,15 +2772,15 @@ static func identity(ui, parent: Control) -> void:
 	var save_profile:=func():
 		if _link_busy(ui): return
 		if not Channels.register(ui.career,edit.text):
-			notice.text=loc(ui,"Имя: от 2 до 32 символов.","Name: 2 to 32 characters.")
+			notice.text="Имя: от 2 до 32 символов."
 			notice.show()
 			return
 		Channels.state(ui.career)["profile_style"]={"accent":palette.selected,"avatar":choice.selected-1,"banner":cover.selected,"motif":motif.selected,"showcase":showcase.selected,"bio":about.text.strip_edges().left(240)}
 		root.set_meta("link_edit_dirty",false)
 		ui._save_faceit_social()
-	var save:=button(ui,editor,loc(ui,"Сохранить профиль","Save profile") if registered else loc(ui,"Создать профиль","Create profile"),save_profile,accent,true)
+	var save:=button(ui,editor,"Сохранить профиль" if registered else "Создать профиль",save_profile,accent,true)
 	save.name="LinkIdentitySave"
-	var reset:=button(ui,editor,loc(ui,"Отменить изменения","Discard changes"),func():
+	var reset:=button(ui,editor,"Отменить изменения",func():
 		edit.text=str(s["nickname"])
 		about.text=bio.left(240)
 		palette.select(accent_index)
@@ -2823,7 +2823,7 @@ static func identity(ui, parent: Control) -> void:
 			var photo:=Art.avatar("link_player",choice.selected-1)
 			preview.texture=photo
 			hero_photo.texture=photo
-		preview_status.text=loc(ui,"ПРЕДПРОСМОТР · НЕ СОХРАНЕНО","PREVIEW · UNSAVED")
+		preview_status.text="ПРЕДПРОСМОТР · НЕ СОХРАНЕНО"
 		preview_status.visible=dirty
 		preview_status.add_theme_color_override("font_color",tint)
 		save.disabled=_link_busy(ui) or (registered and not dirty)
@@ -2839,28 +2839,28 @@ static func identity(ui, parent: Control) -> void:
 	edit.text_submitted.connect(func(_value: String): 
 		if not save.disabled: save.pressed.emit())
 	var community:=_identity_card(left,CYAN)
-	label(community,loc(ui,"Мои сообщества","My communities"),20)
+	label(community,"Мои сообщества",20)
 	for group in Rules.COMMUNITIES:
 		var row:=HBoxContainer.new()
 		community.add_child(row)
 		var title:=label(row,group,14,INK)
 		title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		var joined:=Channels.member(ui.career,group)
-		chip(row,loc(ui,"Участник","Member") if joined else loc(ui,"Не вступил","Not joined"),CYAN if joined else MUTED)
+		chip(row,"Участник" if joined else "Не вступил",CYAN if joined else MUTED)
 		var go:=button(ui,row,"↗",func(): ui.set_meta("LinkClassicServer",group); ui._set_social_tab("COMMUNITY"),CYAN)
 		go.size_flags_horizontal=Control.SIZE_SHRINK_END
-		go.tooltip_text=loc(ui,"Открыть сообщество","Open community")
+		go.tooltip_text="Открыть сообщество"
 	var accounts:=_identity_card(right,Color("#ff9454"))
-	label(accounts,loc(ui,"Привязанные аккаунты","Connected accounts"),23)
-	label(accounts,loc(ui,"Управляй личными связями FACEIT. Вход в нужный аккаунт подтверждает доступ к нему.","Manage your private FACEIT connections. Sign into an account to confirm access."),13,MUTED)
-	var manage:=button(ui,accounts,loc(ui,"Войти / выбрать аккаунт FACEIT ↗","Sign in / choose FACEIT account ↗"),func():
+	label(accounts,"Привязанные аккаунты",23)
+	label(accounts,"Управляй личными связями FACEIT. Вход в нужный аккаунт подтверждает доступ к нему.",13,MUTED)
+	var manage:=button(ui,accounts,"Войти / выбрать аккаунт FACEIT ↗",func():
 		if _link_busy(ui): return
 		ui.faceit_login_required=not ui._faceit_can_resume()
 		ui._set_faceit_tab("ACCOUNTS"),Color("#ff9454"))
 	manage.name="LinkManageFaceit"
 	manage.disabled=manage.disabled or _link_busy(ui)
 	LinkVisuals.decorate(manage,"FACEIT",Color("#ff9454"),18)
-	if inventory.is_empty(): label(accounts,loc(ui,"У тебя пока нет аккаунтов FACEIT.","You have no FACEIT accounts yet."),14,MUTED)
+	if inventory.is_empty(): label(accounts,"У тебя пока нет аккаунтов FACEIT.",14,MUTED)
 	var ordered_slots: Array=inventory.keys()
 	ordered_slots.sort_custom(func(a,b):
 		var a_active: bool=ui._faceit_can_resume() and Accounts.active_id(ui.career)==str(a)
@@ -2887,18 +2887,18 @@ static func identity(ui, parent: Control) -> void:
 	_saved_contacts_card(ui,right,accent)
 	_congratulations_card(ui,right,"you",{},accent)
 	var privacy:=_identity_card(right,PURPLE)
-	label(privacy,loc(ui,"Приватность и личность","Privacy & identity"),19)
-	chip(privacy,loc(ui,"ТОЛЬКО ТЕБЕ","ONLY YOU"),PURPLE)
-	label(privacy,loc(ui,"Привязки приватны по умолчанию. Ты можешь отдельно опубликовать связь конкретного аккаунта. ELO, друзья и история матчей не объединяются. Диалоги и приглашения работают через текущий FACEIT-профиль.","Connections are private by default. You can publish a specific account connection separately. Elo, friends and match history remain separate. Messages and invites use the current FACEIT profile."),13,MUTED)
+	label(privacy,"Приватность и личность",19)
+	chip(privacy,"ТОЛЬКО ТЕБЕ",PURPLE)
+	label(privacy,"Привязки приватны по умолчанию. Ты можешь отдельно опубликовать связь конкретного аккаунта. ELO, друзья и история матчей не объединяются. Диалоги и приглашения работают через текущий FACEIT-профиль.",13,MUTED)
 
 static func hq(ui, parent: Control) -> void:
 	var tabs := HBoxContainer.new()
 	parent.add_child(tabs)
 	var planning: bool=ui.get_meta("LinkHQPlanning",false)
-	var team_tab := button(ui,tabs,loc(ui,"#  команда","#  team"),func(): ui.set_meta("LinkHQPlanning",false); ui._set_social_tab("PARTNERS"),CYAN,not planning)
+	var team_tab := button(ui,tabs,"#  команда",func(): ui.set_meta("LinkHQPlanning",false); ui._set_social_tab("PARTNERS"),CYAN,not planning)
 	team_tab.name="LinkHQTeam"
 	team_tab.custom_minimum_size.x=150
-	var practice_tab := button(ui,tabs,loc(ui,"#  напарники и тренировки","#  partners and practice"),func(): ui.set_meta("LinkHQPlanning",true); ui._set_social_tab("PARTNERS"),CYAN,planning)
+	var practice_tab := button(ui,tabs,"#  напарники и тренировки",func(): ui.set_meta("LinkHQPlanning",true); ui._set_social_tab("PARTNERS"),CYAN,planning)
 	practice_tab.name="LinkHQPlanning"
 	practice_tab.custom_minimum_size.x=240
 	if planning:
@@ -2911,7 +2911,7 @@ static func hq(ui, parent: Control) -> void:
 	var pro := Contract.state(ui.career)
 	var tag := str(pro["contract"].get("tag",""))
 	var players: Array=[]
-	var name := loc(ui,"Моя пати FACEIT","My FACEIT party")
+	var name := "Моя пати FACEIT"
 	if not tag.is_empty():
 		var team := Pro.team(tag,ui.career)
 		if not team.is_empty():
@@ -2935,13 +2935,13 @@ static func hq(ui, parent: Control) -> void:
 	var team_copy := VBoxContainer.new()
 	team_copy.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	head.add_child(team_copy)
-	label(team_copy,loc(ui,"КОМАНДНЫЙ ШТАБ","TEAM WORKSPACE"),11,CYAN)
+	label(team_copy,"КОМАНДНЫЙ ШТАБ",11,CYAN)
 	label(team_copy,name,27)
 	chip(head,"ESPORTS HQ",CYAN)
 	if not tag.is_empty():
-		var club := button(ui,hero,loc(ui,"Открыть клуб","Open club"),Callable(ui,"_open_club_page").bind(tag),CYAN)
+		var club := button(ui,hero,"Открыть клуб",Callable(ui,"_open_club_page").bind(tag),CYAN)
 		LinkVisuals.decorate(club,"ARROW",CYAN,18)
-	var team_chat := button(ui,hero,loc(ui,"Чат команды","Team chat"),func():
+	var team_chat := button(ui,hero,"Чат команды",func():
 		var key := preload("res://scripts/link_group_store.gd").team_key(ui.career)
 		ui.set_meta("LinkGroupRoom",key if not key.is_empty() else "team:none")
 		ui._set_social_tab("GROUPS"),CYAN,true)
@@ -2949,11 +2949,11 @@ static func hq(ui, parent: Control) -> void:
 	LinkVisuals.decorate(team_chat,"MESSAGES",CYAN,18)
 	var metrics := HBoxContainer.new()
 	hero.add_child(metrics)
-	for stat in [[str(players.size())+"/5",loc(ui,"Состав","Roster")],[str(roundi(Pro.average(players))),loc(ui,"Средний Elo","Average Elo")],[str(Sessions.state(ui.career)["plans"].size()),loc(ui,"Договорённости","Sessions")]]:
+	for stat in [[str(players.size())+"/5","Состав"],[str(roundi(Pro.average(players))),"Средний Elo"],[str(Sessions.state(ui.career)["plans"].size()),"Договорённости"]]:
 		var tile := panel(metrics,Color("#151b26"))
 		label(tile,str(stat[0]),26,CYAN)
 		label(tile,str(stat[1]),12,MUTED)
-	label(roster,loc(ui,"Состав команды","Team roster"),20)
+	label(roster,"Состав команды",20)
 	slots(roster,players.size(),CYAN)
 	divider(roster)
 	for p in players:
@@ -2964,52 +2964,52 @@ static func hq(ui, parent: Control) -> void:
 		var empty := HBoxContainer.new()
 		slot.add_child(empty)
 		if tag.is_empty():
-			var invite := button(ui,empty,loc(ui,"Свободное место","Open slot"),Callable(ui,"_set_social_tab").bind("LFG"),CYAN)
-			invite.tooltip_text=loc(ui,"Найти игрока","Find player")
+			var invite := button(ui,empty,"Свободное место",Callable(ui,"_set_social_tab").bind("LFG"),CYAN)
+			invite.tooltip_text="Найти игрока"
 			invite.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
 			LinkVisuals.decorate(invite,"PLUS",CYAN,18)
 		else:
 			chip(empty,"+",CYAN)
-			label(empty,loc(ui,"Свободное место","Open slot"),14,MUTED)
+			label(empty,"Свободное место",14,MUTED)
 	if tag.is_empty():
-		label(center,loc(ui,"У тебя пока нет контракта с профессиональной командой.","You are not signed to a professional club yet."),14,MUTED)
-		button(ui,center,loc(ui,"Найти тиммейтов","Find teammates"),Callable(ui,"_set_social_tab").bind("LFG"),CYAN)
+		label(center,"У тебя пока нет контракта с профессиональной командой.",14,MUTED)
+		button(ui,center,"Найти тиммейтов",Callable(ui,"_set_social_tab").bind("LFG"),CYAN)
 	var session := Sessions.state(ui.career)
 	divider(center)
-	label(center,loc(ui,"Совместные игры","Upcoming sessions"),20)
+	label(center,"Совместные игры",20)
 	for id in session["plans"]:
 		var plan: Dictionary=session["plans"][id]
 		var p := World.profile(ui.career,str(id))
 		if p.is_empty(): continue
 		var event := panel(center,Color("#192a35"))
 		label(event,str(p["name"])+" · "+Sessions.time_text(int(plan["at"])),18,CYAN)
-		label(event,loc(ui,"До %d матчей · по доступности NPC","Up to %d matches · subject to NPC availability")%int(plan.get("target",0)),13,MUTED)
+		label(event,"До %d матчей · по доступности NPC"%int(plan.get("target",0)),13,MUTED)
 	if session["plans"].is_empty():
 		var empty := panel(center,Color("#191f2b"))
-		label(empty,loc(ui,"Нет запланированных игр","No scheduled sessions"),18)
-		label(empty,loc(ui,"Договорись с напарником заранее — время и доступность проверяются симуляцией.","Arrange a session with a teammate — timing and availability are checked by the simulation."),14,MUTED)
-	button(ui,center,loc(ui,"Договориться о тренировке или матчах","Schedule practice or games"),func(): ui.set_meta("LinkHQPlanning",true); ui._set_social_tab("PARTNERS"),CYAN,true)
-	button(ui,center,loc(ui,"Календарь карьеры","Career calendar"),Callable(ui,"_show_page").bind("CALENDAR"),CYAN)
+		label(empty,"Нет запланированных игр",18)
+		label(empty,"Договорись с напарником заранее — время и доступность проверяются симуляцией.",14,MUTED)
+	button(ui,center,"Договориться о тренировке или матчах",func(): ui.set_meta("LinkHQPlanning",true); ui._set_social_tab("PARTNERS"),CYAN,true)
+	button(ui,center,"Календарь карьеры",Callable(ui,"_show_page").bind("CALENDAR"),CYAN)
 	career_opportunities(ui,center)
 
 static func career_opportunities(ui,parent: Control) -> void:
 	var card := panel(parent,Color("#18212c"))
 	card.name="LinkHQOpportunities"
-	label(card,loc(ui,"Карьерные возможности","Career opportunities"),19,CYAN)
+	label(card,"Карьерные возможности",19,CYAN)
 	var opportunities: Array=[]
 	for letter in ui.career.get("player_mail",{}).get("messages",[]):
 		if letter is Dictionary and not CareerMail.opportunity(ui.career,letter).is_empty(): opportunities.append(letter)
 	if opportunities.is_empty():
-		label(card,loc(ui,"Нет активных приглашений. Новые предложения появляются только из событий карьеры.","No active invitations. New opportunities arise only from career events."),13,MUTED)
+		label(card,"Нет активных приглашений. Новые предложения появляются только из событий карьеры.",13,MUTED)
 	else:
 		for letter in opportunities.slice(0,3):
 			var row := HBoxContainer.new()
 			card.add_child(row)
 			var kind := str(letter.get("kind",""))
-			var titles := {"TRIAL":loc(ui,"Просмотр","Trial"),"OFFER":loc(ui,"Контракт","Contract"),"INTRO":loc(ui,"Рекомендация","Introduction"),"MIX":loc(ui,"Микс","Mix invitation")}
+			var titles := {"TRIAL":"Просмотр","OFFER":"Контракт","INTRO":"Рекомендация","MIX":"Микс"}
 			label(row,str(letter.get("sender",""))+" · "+str(titles.get(kind,kind)),14).size_flags_horizontal=Control.SIZE_EXPAND_FILL
-			chip(row,loc(ui,"до дня %d","until day %d")%int(letter.get("expires",0)),CYAN)
-	var inbox := button(ui,card,loc(ui,"Открыть приглашения (%d)","Open invitations (%d)")%opportunities.size(),Callable(ui.browser_shell,"open_site").bind("mail"),CYAN,not opportunities.is_empty())
+			chip(row,"до дня %d"%int(letter.get("expires",0)),CYAN)
+	var inbox := button(ui,card,"Открыть приглашения (%d)"%opportunities.size(),Callable(ui.browser_shell,"open_site").bind("mail"),CYAN,not opportunities.is_empty())
 	inbox.name="LinkHQCareerMail"
 	LinkVisuals.decorate(inbox,"ARROW",CYAN,18)
 
@@ -3018,46 +3018,46 @@ static func lfg(ui, parent: Control) -> void:
 	var body := panel(layout,Color("#151722"),2.3)
 	body.name="LinkLFGWorkspace"
 	var side := panel(layout,Color("#111622"),0.9)
-	label(side,loc(ui,"Быстрый поиск","Quick search"),20)
+	label(side,"Быстрый поиск",20)
 	var top := HBoxContainer.new()
 	body.add_child(top)
 	Studio.art(top,"LFG",Vector2(76,42))
 	var title := label(top,"UNDERGROUND",25)
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	chip(top,"LFG / FACEIT",RED)
-	label(body,loc(ui,"Живые объявления · единая очередь FACEIT · вступление по согласию","Live adverts · shared FACEIT queue · consent required"),13,MUTED)
+	label(body,"Живые объявления · единая очередь FACEIT · вступление по согласию",13,MUTED)
 	var tools := VBoxContainer.new()
 	side.add_child(tools)
 	var search := LineEdit.new()
 	search.name="LinkLFGSearch"
-	search.placeholder_text=loc(ui,"Ник игрока","Player nickname")
+	search.placeholder_text="Ник игрока"
 	input_style(search)
 	search.text=str(ui.get_meta("LinkLFGQuery",""))
 	tools.add_child(search)
-	label(tools,loc(ui,"Средний Elo группы","Average party Elo"),12,MUTED)
+	label(tools,"Средний Elo группы",12,MUTED)
 	var elo := OptionButton.new()
-	for value in [0,1000,1500,2000,2500,3000]: elo.add_item(loc(ui,"Любой Elo","Any Elo") if value==0 else "%d+ Elo"%value,value)
-	elo.add_item(loc(ui,"До 1000 Elo","Under 1000 Elo"),-1)
-	elo.add_item(loc(ui,"Мой диапазон","My range"),-2)
+	for value in [0,1000,1500,2000,2500,3000]: elo.add_item("Любой Elo" if value==0 else "%d+ Elo"%value,value)
+	elo.add_item("До 1000 Elo",-1)
+	elo.add_item("Мой диапазон",-2)
 	elo.select(clampi(int(ui.get_meta("LinkLFGElo",0)),0,elo.item_count-1))
 	input_style(elo)
 	tools.add_child(elo)
-	label(tools,loc(ui,"Роль участника","Member role"),12,MUTED)
+	label(tools,"Роль участника",12,MUTED)
 	var role := OptionButton.new()
-	for value in ["ANY","RIFLER","AWP","SUPPORT","IGL","ENTRY"]: role.add_item(loc(ui,"Любая роль","Any role") if value=="ANY" else value)
+	for value in ["ANY","RIFLER","AWP","SUPPORT","IGL","ENTRY"]: role.add_item("Любая роль" if value=="ANY" else value)
 	role.select(clampi(int(ui.get_meta("LinkLFGRole",0)),0,role.item_count-1))
 	input_style(role)
 	tools.add_child(role)
-	button(ui,tools,loc(ui,"Обновить","Refresh"),Callable(ui,"_set_social_tab").bind("LFG"),RED)
+	button(ui,tools,"Обновить",Callable(ui,"_set_social_tab").bind("LFG"),RED)
 	divider(side)
-	label(side,loc(ui,"Моя пати","My party"),20)
+	label(side,"Моя пати",20)
 	slots(side,ui.party_ids.size()+1,RED)
 	for id in ["you"]+ui.party_ids:
 		var p := World.profile(ui.career,str(id))
 		if not p.is_empty(): profile(ui,side,p,"%d Elo"%int(p.get("elo",0)))
-	label(side,loc(ui,"Объявления живут в общей очереди. Состав и согласие проверяются при отклике. Большая разница ELO запрещена.","Adverts use the shared queue. Lineup and consent are checked on request. Large Elo gaps are blocked."),13,MUTED)
+	label(side,"Объявления живут в общей очереди. Состав и согласие проверяются при отклике. Большая разница ELO запрещена.",13,MUTED)
 	if not ui.party_ids.is_empty() and is_instance_valid(ui.browser_shell):
-		button(ui,side,loc(ui,"Перейти в FACEIT","Open FACEIT"),Callable(ui,"_faceit_open_play"),CYAN,true)
+		button(ui,side,"Перейти в FACEIT",Callable(ui,"_faceit_open_play"),CYAN,true)
 	var status := label(body,"",13,MUTED)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size.y=clampf(ui.page_scroll.size.y*0.48,180.0,480.0)
@@ -3107,12 +3107,12 @@ static func lfg(ui, parent: Control) -> void:
 			info.size_flags_stretch_ratio=1.1
 			line.add_child(info)
 			var queued: bool=g["phase"]=="QUEUED"
-			label(info,loc(ui,"Дуэт · в поиске","Duo · searching") if queued else loc(ui,"Ищет напарника","Looking for teammate"),16,CYAN if queued else INK)
+			label(info,"Дуэт · в поиске" if queued else "Ищет напарника",16,CYAN if queued else INK)
 			var tags := HBoxContainer.new()
 			info.add_child(tags)
 			chip(tags,str(first.get("preferred_role","—")),role_color(str(first.get("preferred_role",""))))
-			if not queued: chip(tags,loc(ui,"Ищет ","Needs ")+str(g["role"]),role_color(str(g["role"])))
-			if int(g["matches"])>0: chip(tags,loc(ui,"Сыграно: %d","Played: %d")%int(g["matches"]),CYAN)
+			if not queued: chip(tags,"Ищет "+str(g["role"]),role_color(str(g["role"])))
+			if int(g["matches"])>0: chip(tags,"Сыграно: %d"%int(g["matches"]),CYAN)
 			chip(tags,"%d Elo"%g["avg"],MUTED)
 			var lineup := HBoxContainer.new()
 			lineup.add_theme_constant_override("separation",5)
@@ -3132,9 +3132,9 @@ static func lfg(ui, parent: Control) -> void:
 			slots(info,g["ids"].size(),RED)
 			var reason := str(g["reason"])
 			var ids: Array=g["ids"]
-			var join := button(ui,line,loc(ui,"Откликнуться","Request to join"),func():
+			var join := button(ui,line,"Откликнуться",func():
 				if registry.members(ui.career,str(ids[0]))!=ids:
-					ui.social_notice=loc(ui,"Состав изменился. Обнови поиск.","Party changed. Refresh search.")
+					ui.social_notice="Состав изменился. Обнови поиск."
 					ui._set_social_tab("LFG")
 				else: ui._request_join_npc_party(str(ids[0]),true),RED,true)
 			join.name="LinkLFGJoin"
@@ -3145,8 +3145,8 @@ static func lfg(ui, parent: Control) -> void:
 			LinkVisuals.decorate(join,"ARROW",RED,16)
 			join.disabled=join.disabled or not reason.is_empty() or not ui.party_ids.is_empty() or ui.room_open
 			if not reason.is_empty(): label(card,ui._t(reason),12,MUTED)
-		status.text=loc(ui,"Групп: %d · показано: %d","Groups: %d · displayed: %d")%[count,mini(count,40)]
-		if count==0: label(rows,loc(ui,"Подходящих групп сейчас нет. Попробуй изменить фильтры.","No matching groups right now. Try changing filters."),15,MUTED)
+		status.text="Групп: %d · показано: %d"%[count,mini(count,40)]
+		if count==0: label(rows,"Подходящих групп сейчас нет. Попробуй изменить фильтры.",15,MUTED)
 	search.text_changed.connect(func(value): ui.set_meta("LinkLFGQuery",value); render.call())
 	elo.item_selected.connect(func(index): ui.set_meta("LinkLFGElo",index); render.call())
 	role.item_selected.connect(func(index): ui.set_meta("LinkLFGRole",index); render.call())
@@ -3166,13 +3166,13 @@ static func communication_guide(ui, parent: Control) -> void:
 	intro.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	top.add_child(intro)
 	chip(intro,"LINK  /  KNOWLEDGE BASE",PURPLE)
-	label(intro,loc(ui,"Справочник общения","Communication guide"),28)
-	label(intro,loc(ui,"Находи общий язык с игроками","Find common ground with players"),15,MUTED)
+	label(intro,"Справочник общения",28)
+	label(intro,"Находи общий язык с игроками",15,MUTED)
 	var metrics := VBoxContainer.new()
 	top.add_child(metrics)
 	label(metrics,"35",30,CYAN)
-	label(metrics,loc(ui,"ТЕМ  /  6 РАЗДЕЛОВ","TOPICS  /  6 SECTIONS"),11,MUTED)
-	label(hero,loc(ui,"Выбери вопрос, скопируй его и отправь в личном диалоге. NPC отвечают с учётом характера, отношений и доступности.","Choose a prompt, copy it and send it in a direct message. NPC replies depend on personality, relationships and availability."),15)
+	label(metrics,"ТЕМ  /  6 РАЗДЕЛОВ",11,MUTED)
+	label(hero,"Выбери вопрос, скопируй его и отправь в личном диалоге. NPC отвечают с учётом характера, отношений и доступности.",15)
 	var groups: Array = [["Тренировки","Practice","#56dce2",[["TRAIN","Подход к тренировкам","Practice approach"],["AIM","Советы по точности","Accuracy advice"],["AWP","Игра со снайперской винтовкой","Sniper advice"],["UTILITY","Гранаты и тайминги","Utility and timing"],["MOVEMENT","Остановки и пики","Movement and peeks"],["MAP","Изучение карт","Map knowledge"],["DEMO","Разбор ошибок","Review mistakes"],["EQUIPMENT","Настройки и оборудование","Settings and gear"]]],["Тактика и роли","Tactics & roles","#a890ff",[["ROLE","Выбор позиции","Choose a role"],["IGL","Капитанские решения","Calling decisions"],["ECONOMY","Закупки и экономика раунда","Round economy"],["CLUTCH","Решения в меньшинстве","Clutch decisions"],["COMMUNICATION","Обмен информацией","Team information"],["ENTRY","Первый контакт","Opening duels"],["SUPPORT","Помощь тиммейтам","Supporting teammates"],["LURK","Игра на отрезании","Lurking"]]],["Карьера и результаты","Career & results","#efad89",[["TEAM","Выбор состава","Roster choices"],["EVENT","Подготовка к турнирам","Tournament preparation"],["ELO","Подход к рейтингу","Rating advice"],["RANK","Прогресс по рангу","Rank progression"],["GOALS","Личные цели","Personal goals"],["FEEDBACK","Общие советы по игре","General feedback"],["CELEBRATE","Обсудить успех","Discuss success"],["LOSS","Обсудить поражение","Discuss a loss"]]],["Жизнь и расписание","Life & schedule","#9dcc9a",[["SCHEDULE","Когда удобно общаться или играть","Availability discussion"],["REST","Восстановление","Recovery"],["STREAM","Обсудить стримы","Discuss streaming"],["WORK","Обсудить работу","Discuss work"],["STUDY","Обсудить учёбу","Discuss studies"],["TILT","Справляться с эмоциями","Manage tilt"],["PLAY","Обсудить совместную игру; не автоматический инвайт","Discuss playing; not an automatic invite"]]],["Отношения","Relationships","#ee718b",[["HELLO","Начать разговор","Start a conversation"],["FRIEND","Обсудить знакомство","Discuss friendship"],["PRAISE","Выразить уважение","Show appreciation"],["APOLOGY","Попытаться сгладить конфликт","Try to ease conflict"]]]]
 	groups.append(["Совместная игра","Party guide","#ed985b",[]])
 	var selected := clampi(int(ui.get_meta("LinkGuideCategory",0)),0,groups.size()-1)
@@ -3193,20 +3193,20 @@ static func communication_guide(ui, parent: Control) -> void:
 	var section := HBoxContainer.new()
 	body.add_child(section)
 	label(section,loc(ui,group[0],group[1]),22,accent).size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	chip(section,loc(ui,"МЕХАНИКА","MECHANICS") if selected==5 else loc(ui,"%d вопросов","%d prompts")%group[3].size(),accent)
+	chip(section,"МЕХАНИКА" if selected==5 else "%d вопросов"%group[3].size(),accent)
 	if selected==5 or selected==4: _guide_mechanics(ui,body,selected==5,accent)
-	if selected==4: label(body,loc(ui,"Примеры сообщений","Message examples"),20,accent)
+	if selected==4: label(body,"Примеры сообщений",20,accent)
 	var bank = preload("res://scripts/npc_dialogue_situations.gd")
 	var search := LineEdit.new()
 	input_style(search)
-	search.placeholder_text=loc(ui,"Поиск по всем 35 темам…","Search all 35 topics…")
+	search.placeholder_text="Поиск по всем 35 темам…"
 	search.clear_button_enabled=true
 	body.add_child(search)
 	var results := label(body,"",13,MUTED)
 	var empty := panel(body,Color("#191f2d"))
-	label(empty,loc(ui,"Ничего не найдено","No matching topics"),20,PURPLE)
-	label(empty,loc(ui,"Попробуй короткое слово: аим, пати, доверие, тренировка.","Try a short keyword: aim, party, trust, practice."),14,MUTED)
-	button(ui,empty,loc(ui,"Очистить поиск","Clear search"),func(): search.clear(); search.text_changed.emit(""),PURPLE)
+	label(empty,"Ничего не найдено",20,PURPLE)
+	label(empty,"Попробуй короткое слово: аим, пати, доверие, тренировка.",14,MUTED)
+	button(ui,empty,"Очистить поиск",func(): search.clear(); search.text_changed.emit(""),PURPLE)
 	var empty_frame := empty.get_parent() as Control
 	empty_frame.hide()
 	var grid := GridContainer.new()
@@ -3226,7 +3226,7 @@ static func communication_guide(ui, parent: Control) -> void:
 				var topic: Dictionary=bank.TOPICS[item[0]]
 				var haystack := (str(item)+" "+str(topic["ru"])+" "+str(topic["en"])+" "+str(category[0])+" "+str(category[1])).to_lower()
 				if query.is_empty() or haystack.contains(query): entries.append([item,Color(category[2]),loc(ui,category[0],category[1])])
-		results.text=loc(ui,"Найдено тем: %d","Topics found: %d")%entries.size() if not query.is_empty() else ""
+		results.text="Найдено тем: %d"%entries.size() if not query.is_empty() else ""
 		results.visible=not query.is_empty()
 		empty_frame.visible=not query.is_empty() and entries.is_empty()
 		grid.visible=not entries.is_empty()
@@ -3249,25 +3249,25 @@ static func communication_guide(ui, parent: Control) -> void:
 			label(heading,str(entry[2]),12,card_accent)
 			var bubble := panel(tile,Color("#222938"))
 			label(bubble,phrase,17)
-			label(tile,loc(ui,"ЗАЧЕМ ПИСАТЬ","WHY ASK"),11,card_accent)
+			label(tile,"ЗАЧЕМ ПИСАТЬ",11,card_accent)
 			label(tile,loc(ui,item[1],item[2]),14,INK)
-			var copy := button(ui,tile,loc(ui,"Копировать вопрос  ›","Copy prompt  ›"),func(): DisplayServer.clipboard_set(phrase),card_accent)
+			var copy := button(ui,tile,"Копировать вопрос  ›",func(): DisplayServer.clipboard_set(phrase),card_accent)
 			copy.custom_minimum_size.y=38
 			copy.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-			copy.pressed.connect(func(): copy.text=loc(ui,"Скопировано ✓","Copied ✓"))
+			copy.pressed.connect(func(): copy.text="Скопировано ✓")
 			if phrases.size()>1:
 				var alternate := str(phrases[1])
-				label(tile,loc(ui,"Другой вариант","Alternative wording"),12,MUTED)
+				label(tile,"Другой вариант",12,MUTED)
 				var alt := button(ui,tile,alternate,func(): DisplayServer.clipboard_set(alternate),card_accent)
 				alt.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 				alt.custom_minimum_size.y=36
 				alt.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 				alt.tooltip_text=alternate
-				alt.pressed.connect(func(): alt.text=loc(ui,"Скопировано ✓","Copied ✓"))
+				alt.pressed.connect(func(): alt.text="Скопировано ✓")
 	search.text_changed.connect(render)
 	render.call("")
 	var note := panel(body,Color("#171c29"))
-	label(note,loc(ui,"Важно: общение не гарантирует ответ, приглашение в пати или прирост навыков. Не спамь одинаковыми вопросами.","Note: messaging does not guarantee a reply, party invitation or skill gain. Avoid repeating the same questions."),13,MUTED)
+	label(note,"Важно: общение не гарантирует ответ, приглашение в пати или прирост навыков. Не спамь одинаковыми вопросами.",13,MUTED)
 
 
 static func _guide_mechanics(ui, parent: Control, party: bool, accent: Color) -> void:
@@ -3303,16 +3303,16 @@ static func _guide_mechanics(ui, parent: Control, party: bool, accent: Color) ->
 		label(tile,loc(ui,item[3],item[4]),15)
 	if party:
 		var status := panel(parent,Color("#252019"))
-		label(status,loc(ui,"ТВОЁ ЛОББИ","YOUR LOBBY"),12,accent)
+		label(status,"ТВОЁ ЛОББИ",12,accent)
 		var occupancy := clampi(ui.party_ids.size()+1,1,5)
-		label(status,loc(ui,"%d из 5 игроков","%d of 5 players")%occupancy,24,INK)
+		label(status,"%d из 5 игроков"%occupancy,24,INK)
 		slots(status,occupancy,accent)
-		label(status,loc(ui,"Свободных мест: %d","Open slots: %d")%(5-occupancy),14,MUTED)
-		button(ui,parent,loc(ui,"Открыть поиск пати  ›","Open party finder  ›"),Callable(ui,"_set_social_tab").bind("LFG"),accent,true).disabled=not Accounts.signed_in(ui.career) or ui.match_busy or ui.activity_busy or ui.planner_running
+		label(status,"Свободных мест: %d"%(5-occupancy),14,MUTED)
+		button(ui,parent,"Открыть поиск пати  ›",Callable(ui,"_set_social_tab").bind("LFG"),accent,true).disabled=not Accounts.signed_in(ui.career) or ui.match_busy or ui.activity_busy or ui.planner_running
 	else:
 		_guide_action_cards(ui,parent)
 		var progress := panel(parent,Color("#201b35"))
-		label(progress,loc(ui,"Уровни дружбы · обычный путь","Friendship levels · standard path"),19,PURPLE)
+		label(progress,"Уровни дружбы · обычный путь",19,PURPLE)
 		for step in [["2","7","50","5","3"],["3","30","65","12","8"],["4","90","75","25","15"]]:
 			var stage := panel(progress,Color("#191b2b"))
 			var line := HBoxContainer.new()
@@ -3321,14 +3321,14 @@ static func _guide_mechanics(ui, parent: Control, party: bool, accent: Color) ->
 			var detail := VBoxContainer.new()
 			detail.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			line.add_child(detail)
-			label(detail,loc(ui,"Уровень %s · от %s дней","Level %s · from %s days")%[step[0],step[1]],17)
-			label(detail,loc(ui,"Доверие от %s · %s матчей ИЛИ %s дней общения","Trust %s+ · %s matches OR %s contact days")%[step[2],step[3],step[4]],14,MUTED)
-		label(progress,loc(ui,"Для активности преимуществ нужно доверие от 45 и напряжение ниже 40. У друзей детства есть отдельные условия.","Active benefits require trust of at least 45 and tension below 40. Childhood friends have separate conditions."),13,MUTED)
+			label(detail,"Уровень %s · от %s дней"%[step[0],step[1]],17)
+			label(detail,"Доверие от %s · %s матчей ИЛИ %s дней общения"%[step[2],step[3],step[4]],14,MUTED)
+		label(progress,"Для активности преимуществ нужно доверие от 45 и напряжение ниже 40. У друзей детства есть отдельные условия.",13,MUTED)
 
 
 static func _guide_action_cards(ui, parent: Control) -> void:
-	label(parent,loc(ui,"Что улучшает отношения","What improves relationships"),20,RED)
-	label(parent,loc(ui,"Специальные действия с друзьями · не обычные текстовые сообщения","Friend-only social actions · not ordinary text messages"),13,MUTED)
+	label(parent,"Что улучшает отношения",20,RED)
+	label(parent,"Специальные действия с друзьями · не обычные текстовые сообщения",13,MUTED)
 	var grid := GridContainer.new()
 	grid.columns=2 if ui.page_scroll.size.x>=1180 else 1
 	grid.add_theme_constant_override("h_separation",10)
@@ -3344,7 +3344,7 @@ static func _guide_action_cards(ui, parent: Control) -> void:
 			cell.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			values.add_child(cell)
 			label(cell,item[j+2],23,Color("#9dcc9a") if item[j+2]!="0" else MUTED)
-			label(cell,[loc(ui,"Доверие","Trust"),loc(ui,"Сыгранность","Chemistry"),loc(ui,"Напряжение","Tension")][j],12,MUTED)
+			label(cell,["Доверие","Сыгранность","Напряжение"][j],12,MUTED)
 
 
 static func _guide_personal(ui, parent: Control, id: String) -> void:
@@ -3354,20 +3354,20 @@ static func _guide_personal(ui, parent: Control, id: String) -> void:
 	var muted: bool=id in social.get("muted",[])
 	var bond: Dictionary=social.get("bonds",{}).get(id,{})
 	var card := _identity_card(parent,RED)
-	chip(card,loc(ui,"ЛИЧНАЯ ПОДСКАЗКА","PERSONAL GUIDE"),RED)
-	label(card,loc(ui,"Как развивать знакомство","Build your relationship"),22)
-	label(card,loc(ui,"Только для тебя · текущий аккаунт FACEIT","Only you · current FACEIT account"),12,MUTED)
+	chip(card,"ЛИЧНАЯ ПОДСКАЗКА",RED)
+	label(card,"Как развивать знакомство",22)
+	label(card,"Только для тебя · текущий аккаунт FACEIT",12,MUTED)
 	if blocked or muted:
-		label(card,loc(ui,"Общение ограничено настройками контакта.","Communication is restricted by contact settings."),15,RED)
+		label(card,"Общение ограничено настройками контакта.",15,RED)
 		return
 	if bond.is_empty() and not friend:
-		label(card,loc(ui,"Пока нет истории отношений. Начни с обычного знакомства или совместной игры.","No relationship history yet. Start with a conversation or a shared game."),15)
+		label(card,"Пока нет истории отношений. Начни с обычного знакомства или совместной игры.",15)
 	else:
 		var trust := clampi(int(bond.get("trust",40)),0,100)
 		var chemistry := clampi(int(bond.get("chemistry",0)),0,100)
 		var tension := clampi(int(bond.get("tension",0)),0,100)
 		var metrics := columns(ui,card)
-		for entry in [[loc(ui,"Доверие","Trust"),trust,CYAN],[loc(ui,"Сыгранность","Chemistry"),chemistry,PURPLE],[loc(ui,"Напряжение","Tension"),tension,RED]]:
+		for entry in [["Доверие",trust,CYAN],["Сыгранность",chemistry,PURPLE],["Напряжение",tension,RED]]:
 			var tile := panel(metrics,Color("#191f2d"))
 			label(tile,entry[0],13,MUTED)
 			label(tile,"%d / 100"%entry[1],24,entry[2])
@@ -3381,15 +3381,15 @@ static func _guide_personal(ui, parent: Control, id: String) -> void:
 			fill.set_corner_radius_all(4)
 			bar.add_theme_stylebox_override("fill",fill)
 			tile.add_child(bar)
-		var advice := loc(ui,"Поддерживай контакт и играй вместе без конфликтов.","Stay in touch and play together without conflict.")
+		var advice := "Поддерживай контакт и играй вместе без конфликтов."
 		if tension>=40:
-			advice=loc(ui,"Отношения напряжены. Дай собеседнику время; если вы друзья, используй извинение при конфликте.","Relations are strained. Give them time; if you are friends, use the apology action after conflict.")
+			advice="Отношения напряжены. Дай собеседнику время; если вы друзья, используй извинение при конфликте."
 		elif not friend:
-			advice=loc(ui,"Вы пока не друзья. Общайся без давления и предложи дружбу, когда знакомство станет устойчивее.","You are not friends yet. Talk without pressure and offer friendship once rapport improves.")
+			advice="Вы пока не друзья. Общайся без давления и предложи дружбу, когда знакомство станет устойчивее."
 		elif trust<45:
-			advice=loc(ui,"Доверие пока невысокое. Помогают спокойное общение и совместные матчи.","Trust is still low. Calm conversations and shared matches can help.")
+			advice="Доверие пока невысокое. Помогают спокойное общение и совместные матчи."
 		elif chemistry<40:
-			advice=loc(ui,"Развивай сыгранность через совместные матчи и обсуждение тактики.","Build chemistry through shared matches and tactical discussion.")
-		label(card,loc(ui,"РЕКОМЕНДАЦИЯ","RECOMMENDATION"),12,RED)
+			advice="Развивай сыгранность через совместные матчи и обсуждение тактики."
+		label(card,"РЕКОМЕНДАЦИЯ",12,RED)
 		label(card,advice,15)
-	button(ui,card,loc(ui,"Открыть справочник отношений  ›","Open relationship guide  ›"),func(): ui.set_meta("LinkGuideCategory",4); ui._set_social_tab("LINK_GUIDE"),RED,true)
+	button(ui,card,"Открыть справочник отношений  ›",func(): ui.set_meta("LinkGuideCategory",4); ui._set_social_tab("LINK_GUIDE"),RED,true)

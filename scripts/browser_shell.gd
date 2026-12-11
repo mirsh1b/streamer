@@ -110,8 +110,8 @@ class TabButton extends Button:
 		if _can_drop_data(position,data):
 			browser.call_deferred("move_tab",str(data["site"]),site_id,position.x>=size.x*0.5)
 
-func tr_ui(ru: String, en: String) -> String:
-	return ru if game.get("ui_language")=="ru" else en
+func tr_ui(ru: String, _en: String) -> String:
+	return ru
 
 func setup(ui: Control, memory: Dictionary) -> void:
 	game = ui
@@ -154,7 +154,7 @@ func setup(ui: Control, memory: Dictionary) -> void:
 	overflow.custom_minimum_size = Vector2(70,30)
 	overflow.add_theme_stylebox_override("normal",chrome(PANEL,BORDER))
 	overflow.add_theme_stylebox_override("hover",chrome(Color("#2a3c50"),BORDER))
-	overflow.tooltip_text = tr_ui("Остальные открытые вкладки","Other open tabs")
+	overflow.tooltip_text = "Остальные открытые вкладки"
 	top.add_child(overflow)
 	overflow.get_popup().id_pressed.connect(func(i: int):
 		if i==MANAGE_TABS_ID:
@@ -165,14 +165,14 @@ func setup(ui: Control, memory: Dictionary) -> void:
 	_tab_context.name = "BrowserTabContext"
 	add_child(_tab_context)
 	_tab_context.id_pressed.connect(func(i: int): _tab_action(i,_context_site))
-	var home_button := _button("⌂",tr_ui("Стартовая страница","Start page"),func(): game.call("_open_career_page","OVERVIEW"))
+	var home_button := _button("⌂","Стартовая страница",func(): game.call("_open_career_page","OVERVIEW"))
 	home_button.name="BrowserHome"
 	top.add_child(home_button)
 	top.move_child(home_button,0)
 	add = MenuButton.new()
 	add.name = "BrowserNewTab"
-	add.text = tr_ui("+ Сайты","+ Sites")
-	add.tooltip_text = tr_ui("Открыть сайт или восстановить все вкладки","Open a site or restore all tabs")
+	add.text = "+ Сайты"
+	add.tooltip_text = "Открыть сайт или восстановить все вкладки"
 	add.custom_minimum_size = Vector2(96,34)
 	add.add_theme_font_size_override("font_size",17)
 	add.add_theme_color_override("font_color",INK)
@@ -182,7 +182,7 @@ func setup(ui: Control, memory: Dictionary) -> void:
 	# Outside the scroll container, always first even when every tab is closed.
 	top.move_child(add,1)
 	# Visible even when the scrollable browser tabs overflow at narrow widths.
-	skin_shortcut = _button(tr_ui("СКИНЫ","SKIN MARKET"),tr_ui("Открыть торговую площадку скинов","Open skin market"),open_site.bind("skins"))
+	skin_shortcut = _button("СКИНЫ","Открыть торговую площадку скинов",open_site.bind("skins"))
 	skin_shortcut.name = "BrowserSkinShortcut"
 	skin_shortcut.custom_minimum_size = Vector2(124,30)
 	skin_shortcut.add_theme_color_override("font_color",Color("#b7d4a3"))
@@ -190,7 +190,7 @@ func setup(ui: Control, memory: Dictionary) -> void:
 	top.add_child(skin_shortcut)
 	var popup := add.get_popup()
 	var keys: Array = []
-	popup.add_item(tr_ui("Восстановить все вкладки","Restore all tabs"),RESTORE_ALL_ID)
+	popup.add_item("Восстановить все вкладки",RESTORE_ALL_ID)
 	popup.add_separator()
 	for group in SITE_GROUPS:
 		for id in group[2]:
@@ -219,9 +219,9 @@ func setup(ui: Control, memory: Dictionary) -> void:
 	row.size_flags_stretch_ratio=1.15
 	row.add_theme_constant_override("separation",3)
 	tools_row.add_child(row)
-	back = _button("←",tr_ui("Назад","Back"),go.bind(-1)); back.name = "BrowserBack"; row.add_child(back)
-	forward = _button("→",tr_ui("Вперёд","Forward"),go.bind(1)); forward.name = "BrowserForward"; row.add_child(forward)
-	reload = _button("↻",tr_ui("Обновить страницу","Reload page"),refresh); reload.name = "BrowserReload"; row.add_child(reload)
+	back = _button("←","Назад",go.bind(-1)); back.name = "BrowserBack"; row.add_child(back)
+	forward = _button("→","Вперёд",go.bind(1)); forward.name = "BrowserForward"; row.add_child(forward)
+	reload = _button("↻","Обновить страницу",refresh); reload.name = "BrowserReload"; row.add_child(reload)
 	address = LineEdit.new()
 	address.name = "BrowserAddress"
 	address.custom_minimum_size.y = 34
@@ -232,10 +232,10 @@ func setup(ui: Control, memory: Dictionary) -> void:
 	address_focus.set_border_width_all(2)
 	address.add_theme_stylebox_override("focus",address_focus)
 	address.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	address.placeholder_text = tr_ui("Введите адрес площадки","Enter a site address")
+	address.placeholder_text = "Введите адрес площадки"
 	address.text_submitted.connect(_address_entered)
 	row.add_child(address)
-	go_button = _button("↗",tr_ui("Перейти","Go"),func(): _address_entered(address.text))
+	go_button = _button("↗","Перейти",func(): _address_entered(address.text))
 	go_button.name = "BrowserGo"
 	row.add_child(go_button)
 	address.text_changed.connect(func(_value: String): _hint_error=false; hint.hide())
@@ -254,13 +254,13 @@ func setup(ui: Control, memory: Dictionary) -> void:
 	career_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	career_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status_row.add_child(career_status)
-	notification_button = _button(tr_ui("Почта","Mail"),tr_ui("Входящие письма","Inbox"),open_inbox)
+	notification_button = _button("Почта","Входящие письма",open_inbox)
 	notification_button.name = "BrowserNotifications"
 	notification_button.custom_minimum_size.y = 29
 	notification_button.icon=SiteArt.icon("mail")
 	notification_button.add_theme_constant_override("icon_max_width",16)
 	status_row.add_child(notification_button)
-	social_notification_button = _button(tr_ui("Приглашения","Invitations"),tr_ui("Заявки и приглашения FACEIT","FACEIT requests and invitations"),open_social_invites)
+	social_notification_button = _button("Приглашения","Заявки и приглашения FACEIT",open_social_invites)
 	social_notification_button.name = "BrowserSocialNotifications"
 	social_notification_button.custom_minimum_size.y = 29
 	social_notification_button.icon=SiteArt.icon("messages")
@@ -378,16 +378,16 @@ func _show_tab_context(site: String) -> void:
 	_context_site = site
 	_tab_context.clear()
 	var pinned: bool = state["pinned"].has(site)
-	_tab_context.add_item(tr_ui("Открепить","Unpin") if pinned else tr_ui("Закрепить","Pin"),0)
+	_tab_context.add_item("Открепить" if pinned else "Закрепить",0)
 	_tab_context.set_item_disabled(0,not pinned and state["pinned"].size()>=MAX_PINNED_TABS)
-	_tab_context.add_item(tr_ui("Переместить влево","Move left"),1)
-	_tab_context.add_item(tr_ui("Переместить вправо","Move right"),2)
+	_tab_context.add_item("Переместить влево",1)
+	_tab_context.add_item("Переместить вправо",2)
 	_tab_context.set_item_disabled(1,state["order"].find(site)==0)
 	_tab_context.set_item_disabled(2,state["order"].find(site)==state["order"].size()-1)
-	_tab_context.add_item(tr_ui("Закрыть","Close"),3)
+	_tab_context.add_item("Закрыть",3)
 	_tab_context.set_item_disabled(3,site=="home")
 	_tab_context.add_separator()
-	_tab_context.add_item(tr_ui("Все вкладки…","Manage tabs…"),4)
+	_tab_context.add_item("Все вкладки…",4)
 	_tab_context.position = Vector2i(get_viewport().get_mouse_position())
 	_tab_context.popup()
 
@@ -406,8 +406,8 @@ func _show_tab_manager() -> void:
 	if not is_instance_valid(_manager):
 		_manager = AcceptDialog.new()
 		_manager.name = "BrowserTabManager"
-		_manager.title = tr_ui("Управление вкладками","Manage tabs")
-		_manager.ok_button_text = tr_ui("Готово","Done")
+		_manager.title = "Управление вкладками"
+		_manager.ok_button_text = "Готово"
 		var dialog_theme := theme.duplicate() as Theme
 		dialog_theme.set_stylebox("panel","AcceptDialog",SharedUI.surface(PANEL,BORDER,8))
 		for style_name in ["embedded_border","embedded_unfocused_border"]:
@@ -434,7 +434,7 @@ func _refresh_manager() -> void:
 		_manager_rows.remove_child(child)
 		child.queue_free()
 	var help := Label.new()
-	help.text = tr_ui("Закреплено %d/%d · ↑ ↓ меняют общий порядок","Pinned %d/%d · ↑ ↓ change tab order") % [state["pinned"].size(),MAX_PINNED_TABS]
+	help.text = "Закреплено %d/%d · ↑ ↓ меняют общий порядок" % [state["pinned"].size(),MAX_PINNED_TABS]
 	_manager_rows.add_child(help)
 	var order: Array = state["order"].filter(func(id): return id!="home")
 	var visible := visible_sites()
@@ -451,28 +451,28 @@ func _refresh_manager() -> void:
 		emblem.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		row.add_child(emblem)
 		var label := Label.new()
-		label.text = _title(id)+( " · "+tr_ui("скрыта","hidden") if not visible.has(id) else "")
+		label.text = _title(id)+( " · "+"скрыта" if not visible.has(id) else "")
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		label.add_theme_color_override("font_color",MUTED if not visible.has(id) else INK)
 		row.add_child(label)
-		var pin := _button("★" if pinned else "☆",tr_ui("Открепить","Unpin") if pinned else tr_ui("Закрепить","Pin"),_tab_action.bind(0,id))
+		var pin := _button("★" if pinned else "☆","Открепить" if pinned else "Закрепить",_tab_action.bind(0,id))
 		pin.name = "BrowserManagerPin_"+id
 		if pinned: pin.add_theme_color_override("font_color",Color("#f5c66a"))
 		pin.disabled = not pinned and state["pinned"].size()>=MAX_PINNED_TABS
-		SharedUI.set_button_hint(pin,tr_ui("Достигнут лимит закреплённых вкладок.","Pinned tab limit reached."),pin.tooltip_text)
+		SharedUI.set_button_hint(pin,"Достигнут лимит закреплённых вкладок.",pin.tooltip_text)
 		row.add_child(pin)
-		var up := _button("↑",tr_ui("Выше","Move up"),_tab_action.bind(1,id))
+		var up := _button("↑","Выше",_tab_action.bind(1,id))
 		up.name = "BrowserManagerUp_"+id
 		up.disabled = i==0
-		SharedUI.set_button_hint(up,tr_ui("Это первая вкладка.","This is the first tab."),up.tooltip_text)
+		SharedUI.set_button_hint(up,"Это первая вкладка.",up.tooltip_text)
 		row.add_child(up)
-		var down := _button("↓",tr_ui("Ниже","Move down"),_tab_action.bind(2,id))
+		var down := _button("↓","Ниже",_tab_action.bind(2,id))
 		down.disabled = i==order.size()-1
-		SharedUI.set_button_hint(down,tr_ui("Это последняя вкладка.","This is the last tab."),down.tooltip_text)
+		SharedUI.set_button_hint(down,"Это последняя вкладка.",down.tooltip_text)
 		row.add_child(down)
-		var close := _button("×",tr_ui("Закрыть","Close"),_tab_action.bind(3,id))
+		var close := _button("×","Закрыть",_tab_action.bind(3,id))
 		close.disabled = id=="home"
-		SharedUI.set_button_hint(close,tr_ui("Основную вкладку закрыть нельзя.","The home tab cannot be closed."),close.tooltip_text)
+		SharedUI.set_button_hint(close,"Основную вкладку закрыть нельзя.",close.tooltip_text)
 		row.add_child(close)
 
 func move_tab(source: String, target: String, after: bool = false) -> bool:
@@ -681,12 +681,12 @@ func _address_entered(raw: String) -> void:
 		value="messages"+value.substr(4)
 	var parts := value.split("/",false)
 	if value.contains(":") or parts.is_empty() or not SITES.has(parts[0]) or parts.size()>2:
-		_show_error(tr_ui("Это игровой браузер. Выбери вкладку или нажми +.","This is a game browser. Choose a site using the tabs or +."))
+		_show_error("Это игровой браузер. Выбери вкладку или нажми +.")
 		return
 	var site := str(parts[0])
 	var page := str(SITES[site][0]) if parts.size()==1 else str(parts[1]).to_upper()
 	if not ROUTES.has(page) or (ROUTES[page]!=site and not (site=="faceit" and page in FACEIT_ROUTES)):
-		_show_error(tr_ui("Страница не найдена","Page not found"))
+		_show_error("Страница не найдена")
 		return
 	remember_faceit_view()
 	_hint_error = false
@@ -746,15 +746,15 @@ func refresh_status(known_unread: int = -1) -> void:
 	var pro: Dictionary = c.get("pro_career",{})
 	var dynamic: Dictionary = c.get("dynamic_career",{})
 	var contract: Dictionary = pro.get("contract",{})
-	var team := str(contract.get("tag",tr_ui("Без команды","Free agent")))
+	var team := str(contract.get("tag","Без команды"))
 	# FACEIT already shows the signed-in account Elo; the global clock owns time.
 	var parts := PackedStringArray([AgeUI.append_caption(str(c.get("player_name","ROOKIE")),c,int(c.get("day",1)),str(game.get("ui_language")))])
 	if not bool(game.get("faceit_workspace")) or not bool(c.get("faceit_accounts",{}).get("signed_in",true)):
 		parts.append("%d ELO" % int(c.get("elo",650)))
 	parts.append(team)
 	parts.append("$%d" % int(pro.get("balance",0)))
-	parts.append("%s %d%%" % [tr_ui("Энергия","Energy"),int(calendar.get("energy",100))])
-	parts.append("%s %.0f%%" % [tr_ui("Мотивация","Motivation"),float(dynamic.get("motivation",70))])
+	parts.append("%s %d%%" % ["Энергия",int(calendar.get("energy",100))])
+	parts.append("%s %.0f%%" % ["Мотивация",float(dynamic.get("motivation",70))])
 	var status_text := "  ·  ".join(parts)
 	if career_status.text!=status_text: career_status.text=status_text
 	var social: Dictionary = c.get("faceit_social",{})
@@ -768,7 +768,7 @@ func refresh_status(known_unread: int = -1) -> void:
 			for letter in mailbox["messages"]:
 				if letter is Dictionary and not bool(letter.get("read",false)) and not bool(letter.get("archived",false)):
 					pending += 1
-	var mail_text := tr_ui("Почта","Mail")+(" (%d)"%pending if pending>0 else "")
+	var mail_text := "Почта"+(" (%d)"%pending if pending>0 else "")
 	if notification_button.text!=mail_text: notification_button.text=mail_text
 	var social_pending := 0
 	if bool(c.get("faceit_accounts",{}).get("signed_in",true)):
@@ -777,7 +777,7 @@ func refresh_status(known_unread: int = -1) -> void:
 			if entry is Dictionary and entry.get("status","")=="INCOMING":
 				social_pending += 1
 	if social_notification_button.visible!=(social_pending>0): social_notification_button.visible=social_pending>0
-	var invitation_text := tr_ui("Приглашения","Invitations")+" (%d)"%social_pending
+	var invitation_text := "Приглашения"+" (%d)"%social_pending
 	if social_notification_button.text!=invitation_text: social_notification_button.text=invitation_text
 
 # UI-only state is small, slot-local and never writes/overwrites the career.
@@ -910,9 +910,9 @@ func _update(force: bool = false) -> void:
 				_overflow_sites.append(id)
 		if not _overflow_sites.is_empty():
 			hidden_menu.add_separator()
-			hidden_menu.add_item(tr_ui("Управление вкладками…","Manage tabs…"),MANAGE_TABS_ID)
+			hidden_menu.add_item("Управление вкладками…",MANAGE_TABS_ID)
 		overflow.visible = not _overflow_sites.is_empty()
-		overflow.text = tr_ui("Ещё","More")+" "+str(_overflow_sites.size())
+		overflow.text = "Ещё"+" "+str(_overflow_sites.size())
 		skin_shortcut.hide()
 		for id in visible_order:
 			if existing.has(id):
@@ -937,7 +937,7 @@ func _update(force: bool = false) -> void:
 			var draggable := TabButton.new()
 			draggable.browser = self
 			draggable.site_id = str(id)
-			var button := _button(("★ " if state["pinned"].has(id) else "")+_title(id),_title(id)+" — "+tr_ui("перетащи; ПКМ — управление","drag; right click to manage"),open_site.bind(id),site==id,draggable)
+			var button := _button(("★ " if state["pinned"].has(id) else "")+_title(id),_title(id)+" — "+"перетащи; ПКМ — управление",open_site.bind(id),site==id,draggable)
 			button.custom_minimum_size = Vector2(100,38)
 			button.clip_text=false
 			button.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
@@ -953,7 +953,7 @@ func _update(force: bool = false) -> void:
 			button.name = "BrowserTab_"+str(id)
 			tab_row.add_child(button)
 			if id!="home":
-				var close := _button("×",tr_ui("Закрыть вкладку","Close tab"),close_site.bind(id))
+				var close := _button("×","Закрыть вкладку",close_site.bind(id))
 				close.custom_minimum_size = Vector2(28,38)
 				close.add_theme_stylebox_override("normal",tab_skin(site==id,accent))
 				close.add_theme_stylebox_override("hover",chrome(Color("#44303a"),Color("#8b5660")))
@@ -964,7 +964,7 @@ func _update(force: bool = false) -> void:
 		address.text = "next-round.local/"+("link" if site=="messages" else "hltv" if site=="scene" else site)
 		if site=="home" and route["page"]=="OVERVIEW":
 			address.text=""
-			address.placeholder_text=tr_ui("Выберите сайт","Choose a site")
+			address.placeholder_text="Выберите сайт"
 		elif route["page"]!=SITES[site][0]:
 			address.text += "/"+str(route["page"]).to_lower()
 	if not _hint_error:
@@ -985,29 +985,29 @@ func _set_enabled() -> void:
 	var tab: Dictionary = state["tabs"][state["active"]]
 	back.disabled = busy or int(tab["index"])==0
 	forward.disabled = busy or int(tab["index"])>=tab["history"].size()-1
-	var busy_hint := tr_ui("Заверши текущую активность.","Finish the current activity first.")
+	var busy_hint := "Заверши текущую активность."
 	var home_button := find_child("BrowserHome",true,false) as Button
 	if is_instance_valid(home_button):
 		home_button.disabled=busy
-		SharedUI.set_button_hint(home_button,busy_hint,tr_ui("Стартовая страница","Start page"))
-	SharedUI.set_button_hint(back,busy_hint if busy else tr_ui("Нет предыдущей страницы.","No previous page."),tr_ui("Назад","Back"))
-	SharedUI.set_button_hint(forward,busy_hint if busy else tr_ui("Нет следующей страницы.","No next page."),tr_ui("Вперёд","Forward"))
+		SharedUI.set_button_hint(home_button,busy_hint,"Стартовая страница")
+	SharedUI.set_button_hint(back,busy_hint if busy else "Нет предыдущей страницы.","Назад")
+	SharedUI.set_button_hint(forward,busy_hint if busy else "Нет следующей страницы.","Вперёд")
 	reload.disabled = busy
-	SharedUI.set_button_hint(reload,busy_hint,tr_ui("Обновить страницу","Reload page"))
+	SharedUI.set_button_hint(reload,busy_hint,"Обновить страницу")
 	add.disabled = busy
-	SharedUI.set_button_hint(add,busy_hint,tr_ui("Открыть сайт или восстановить все вкладки","Open a site or restore all tabs"))
+	SharedUI.set_button_hint(add,busy_hint,"Открыть сайт или восстановить все вкладки")
 	overflow.disabled = busy
-	SharedUI.set_button_hint(overflow,busy_hint,tr_ui("Остальные открытые вкладки","Other open tabs"))
+	SharedUI.set_button_hint(overflow,busy_hint,"Остальные открытые вкладки")
 	address.editable = not busy
-	address.tooltip_text = busy_hint if busy else tr_ui("Внутренний адрес сайта NEXT ROUND","Internal NEXT ROUND site address")
+	address.tooltip_text = busy_hint if busy else "Внутренний адрес сайта NEXT ROUND"
 	go_button.disabled = busy
-	SharedUI.set_button_hint(go_button,busy_hint,tr_ui("Перейти","Go"))
+	SharedUI.set_button_hint(go_button,busy_hint,"Перейти")
 	skin_shortcut.disabled = busy
-	SharedUI.set_button_hint(skin_shortcut,busy_hint,tr_ui("Открыть торговую площадку скинов","Open skin market"))
+	SharedUI.set_button_hint(skin_shortcut,busy_hint,"Открыть торговую площадку скинов")
 	notification_button.disabled = busy
-	SharedUI.set_button_hint(notification_button,busy_hint,tr_ui("Входящие письма","Inbox"))
+	SharedUI.set_button_hint(notification_button,busy_hint,"Входящие письма")
 	social_notification_button.disabled = busy
-	SharedUI.set_button_hint(social_notification_button,busy_hint,tr_ui("Заявки и приглашения FACEIT","FACEIT requests and invitations"))
+	SharedUI.set_button_hint(social_notification_button,busy_hint,"Заявки и приглашения FACEIT")
 	for node in tabs.find_children("*","Button",true,false):
 		node.disabled = busy and not (bool(game.get("planner_running")) and str(node.name).begins_with("BrowserTab_"))
 

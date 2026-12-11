@@ -64,8 +64,8 @@ static func open_site(ui: Control) -> void:
 	ui.page_container.add_child(site)
 	site.setup(ui)
 
-func trn(ru: String,en: String) -> String:
-	return ru if host.ui_language=="ru" else en
+func trn(ru: String,_en: String) -> String:
+	return ru
 
 func setup(ui: Control) -> void:
 	host=ui
@@ -188,7 +188,7 @@ func _progress(parent: Control,done: int,total: int,caption: String) -> void:
 	parent.add_child(bar)
 
 func _nav(parent: Control) -> void:
-	var names := {"market":trn("Аккаунты","Accounts"),"sell":trn("Продажа","Sell"),"boost":trn("Буст","Boost"),"boosters":trn("Исполнители","Executors"),"deals":trn("Мои сделки","My deals"),"messages":trn("Сообщения","Messages"),"risks":trn("Правила","Rules")}
+	var names := {"market":"Аккаунты","sell":"Продажа","boost":"Буст","boosters":"Исполнители","deals":"Мои сделки","messages":"Сообщения","risks":"Правила"}
 	for key in Data.SECTIONS:
 		var title:=str(names[key])
 		if key=="messages":
@@ -243,11 +243,11 @@ func _render() -> void:
 	top.add_child(brand)
 	_label(brand,"DARKNET //",34,MARKET_ACCENT)
 	_label(brand,"PRIVATE MARKET  /  FICTIONAL NETWORK",12,AMBER)
-	_label(brand,trn("РЫНОК КИБЕРСПОРТА  ·  АНОНИМНАЯ ЗОНА","ESPORTS MARKET  ·  ANONYMOUS ZONE"),11,MUTED)
+	_label(brand,"РЫНОК КИБЕРСПОРТА  ·  АНОНИМНАЯ ЗОНА",11,MUTED)
 	var funds: Dictionary=Market.funds(c,"you")
-	_stat(top,trn("Баланс","Balance"),"$%d"%int(funds["balance"]),GREEN).name="DarknetLiveBalance"
-	_stat(top,trn("Доступно","Available"),"$%d"%int(funds["available"])).name="DarknetLiveAvailable"
-	_stat(top,trn("Игровой день","Career day"),str(int(c.get("day",1)))).name="DarknetLiveDay"
+	_stat(top,"Баланс","$%d"%int(funds["balance"]),GREEN).name="DarknetLiveBalance"
+	_stat(top,"Доступно","$%d"%int(funds["available"])).name="DarknetLiveAvailable"
+	_stat(top,"Игровой день",str(int(c.get("day",1)))).name="DarknetLiveDay"
 	_nav(_flow(header))
 	root_body=VBoxContainer.new()
 	root_body.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -268,12 +268,12 @@ func _render() -> void:
 	SharedUI.stabilize_layout(self)
 
 func _market() -> void:
-	_section(root_body,trn("Рынок аккаунтов","Account market"),trn("Аккаунты FACEIT на продажу. Сравнивай рейтинг, историю и цену.","FACEIT accounts for sale. Compare rating, history and price."))
+	_section(root_body,"Рынок аккаунтов","Аккаунты FACEIT на продажу. Сравнивай рейтинг, историю и цену.")
 	var filters := _box(root_body)
 	var row := _flow(filters)
 	var search := LineEdit.new()
 	search.name="DarknetSearch"
-	search.placeholder_text=trn("Никнейм, лот или продавец","Nickname, lot or seller")
+	search.placeholder_text="Никнейм, лот или продавец"
 	search.text=needle
 	search.custom_minimum_size.x=220
 	search.clear_button_enabled=true
@@ -303,13 +303,13 @@ func _market() -> void:
 	price.custom_minimum_size.x=140
 	row.add_child(price)
 	var sort := OptionButton.new()
-	sort.add_item(trn("Дорогие первыми","Highest price first"))
-	sort.add_item(trn("Дешёвые первыми","Lowest price first"))
-	sort.add_item(trn("По ELO","Highest Elo"))
-	sort.add_item(trn("Сначала новые","Newest first"))
+	sort.add_item("Дорогие первыми")
+	sort.add_item("Дешёвые первыми")
+	sort.add_item("По ELO")
+	sort.add_item("Сначала новые")
 	sort.select(market_sort)
 	row.add_child(sort)
-	var apply := _button(row,trn("Применить","Apply"),func():
+	var apply := _button(row,"Применить",func():
 		needle=search.text.strip_edges()
 		min_elo=int(elo.value)
 		max_elo=maxi(min_elo,int(ceiling.value))
@@ -319,7 +319,7 @@ func _market() -> void:
 		page=0
 		_render(),true)
 	apply.name="DarknetApplyFilters"
-	_button(row,trn("Сбросить","Reset"),func():
+	_button(row,"Сбросить",func():
 		needle=""
 		min_elo=400
 		max_elo=10000
@@ -334,28 +334,28 @@ func _market() -> void:
 	if market_sort==1: filtered.reverse()
 	elif market_sort==2: filtered.sort_custom(func(a,b):return int(a["elo"])>int(b["elo"]) if a["elo"]!=b["elo"] else str(a["lot"])<str(b["lot"]))
 	elif market_sort==3: filtered.sort_custom(func(a,b):return int(a.get("listed",0))>int(b.get("listed",0)) if a.get("listed",0)!=b.get("listed",0) else str(a["lot"])<str(b["lot"]))
-	_label(root_body,trn("Найдено: %d / %d","Found: %d / %d")%[filtered.size(),offers.size()],12,MUTED)
+	_label(root_body,"Найдено: %d / %d"%[filtered.size(),offers.size()],12,MUTED)
 	if filtered.is_empty():
 		var empty_row:=_flow(root_body)
 		var empty_panel:=_box(empty_row,PANEL,310)
-		_label(empty_panel,trn("Предложения","Listings"),20,TEXT)
+		_label(empty_panel,"Предложения",20,TEXT)
 		var glyph:=_label(empty_panel,"◇",34,MARKET_ACCENT)
 		glyph.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		var empty_title:=_label(empty_panel,trn("Нет подходящих предложений","No matching listings"),18,TEXT)
+		var empty_title:=_label(empty_panel,"Нет подходящих предложений",18,TEXT)
 		empty_title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		var empty_detail:=_label(empty_panel,trn("Новые предложения могут появляться каждую игровую неделю. Измени фильтры или вернись позже.","New listings may appear each game week. Change filters or return later."),14,MUTED)
+		var empty_detail:=_label(empty_panel,"Новые предложения могут появляться каждую игровую неделю. Измени фильтры или вернись позже.",14,MUTED)
 		empty_detail.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		var shortcuts:=VBoxContainer.new()
 		shortcuts.custom_minimum_size.x=210
 		shortcuts.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		empty_row.add_child(shortcuts)
 		var deals_card:=_box(shortcuts)
-		_label(deals_card,trn("Мои сделки","My deals"),18,TEXT)
-		_label(deals_card,trn("Текущие и завершённые сделки.","Current and completed deals."),13,MUTED)
-		_button(deals_card,trn("Открыть сделки →","Open deals →"),_view.bind("deals"))
+		_label(deals_card,"Мои сделки",18,TEXT)
+		_label(deals_card,"Текущие и завершённые сделки.",13,MUTED)
+		_button(deals_card,"Открыть сделки →",_view.bind("deals"))
 		var rules_card:=_box(shortcuts)
-		_label(rules_card,trn("Правила площадки","Market rules"),18,TEXT)
-		_button(rules_card,trn("Открыть правила →","Open rules →"),_view.bind("risks"))
+		_label(rules_card,"Правила площадки",18,TEXT)
+		_button(rules_card,"Открыть правила →",_view.bind("risks"))
 		return
 	# Browser chrome consumes part of the window: budget against the real workspace.
 	var page_size := clampi(floori((host.page_scroll.size.y-400.0)/70.0),3,PAGE_SIZE)
@@ -370,7 +370,7 @@ func _market() -> void:
 	root_body.add_child(content)
 	var list := _box(content)
 	var pagination := _flow(list)
-	_label(pagination,trn("Лоты · %d из %d","Listings · %d of %d")%[page+1,ceili(float(filtered.size())/page_size)],14,TEXT).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	_label(pagination,"Лоты · %d из %d"%[page+1,ceili(float(filtered.size())/page_size)],14,TEXT).size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var prev := _button(pagination,"‹",_change_page.bind(-1))
 	prev.custom_minimum_size.x=38
 	prev.disabled=page==0
@@ -380,7 +380,7 @@ func _market() -> void:
 	for a in visible_rows:
 		var id := str(a["lot"])
 		var metric := Data.metrics(a["history"])
-		var state_text:=trn("Твой лот","Your listing") if a["own"] else (trn("В продаже","For sale") if a["available"] else trn("Занят","Busy"))
+		var state_text:="Твой лот" if a["own"] else ("В продаже" if a["available"] else "Занят")
 		var button := _button(list,"%s    $%d\n%d ELO · K/D %s · %s"%[str(a["name"]),int(a["price"]),int(a["elo"]),str(metric["kd"]),state_text],_select_lot.bind(id),id==selected)
 		button.name="DarknetLot_"+id
 		button.icon=Badge.texture(int(a["elo"]))
@@ -405,48 +405,48 @@ func _detail(parent: Control,a: Dictionary) -> void:
 	var box := _box(parent,RAISED,290)
 	_label(box,str(a["name"]),22)
 	_label(box,"FACEIT // #%s"%str(a["lot"]),13,MUTED)
-	_label(box,trn("Твоё объявление","Your listing") if a["own"] else (trn("В продаже","For sale") if a["available"] else trn("Владелец занят","Seller busy")),12,GREEN if a["available"] else MUTED)
+	_label(box,"Твоё объявление" if a["own"] else ("В продаже" if a["available"] else "Владелец занят"),12,GREEN if a["available"] else MUTED)
 	var head := _flow(box)
 	head.add_child(Badge.make(int(a["elo"]),host.ui_language=="ru",Badge.MARKET_SIZE))
 	_label(head,"%d ELO"%int(a["elo"]),28,RED)
 	var price_bar:=_flow(box)
-	_stat(price_bar,trn("Цена","Price"),"$%d"%int(a["price"]),GREEN)
-	_stat(price_bar,trn("Уровень FACEIT","FACEIT level"),str(Badge.level(int(a["elo"]))))
+	_stat(price_bar,"Цена","$%d"%int(a["price"]),GREEN)
+	_stat(price_bar,"Уровень FACEIT",str(Badge.level(int(a["elo"]))))
 	if a["own"]:
-		_button(box,trn("Изменить объявление","Manage listing"),_view.bind("sell"),true)
+		_button(box,"Изменить объявление",_view.bind("sell"),true)
 	else:
 		var allowed:=Trade.can_purchase(c,"you",Trade.resolve_lot(c,str(a["lot"])),int(c.get("day",1)),int(a["price"]))
-		var buy:=_button(box,trn("Купить аккаунт","Buy account"),_confirm_buy.bind(str(a["lot"]),int(a["price"]),str(a["name"])),true)
+		var buy:=_button(box,"Купить аккаунт",_confirm_buy.bind(str(a["lot"]),int(a["price"]),str(a["name"])),true)
 		buy.name="DarknetBuy"
 		buy.disabled=not allowed
-		if not allowed: _label(box,trn("Недостаточно денег, нет свободного слота или владелец занят.","Insufficient funds, no free slot or seller is busy."),12,MUTED)
+		if not allowed: _label(box,"Недостаточно денег, нет свободного слота или владелец занят.",12,MUTED)
 	var stats := Data.metrics(a["history"])
 	var metrics := _flow(box)
 	for item in [["K/D",stats["kd"]],["ADR",stats["adr"]],["WR",stats["wr"]]]:
 		var card := _box(metrics,BG,68)
 		_label(card,str(item[0]),11,MUTED)
 		_label(card,str(item[1]),18)
-	_label(box,trn("Статистика последних %d матчей","Last %d matches")%a["history"].size(),11,MUTED)
-	_label(box,trn("Матчей всего: %d","Total matches: %d")%int(a["matches"]))
+	_label(box,"Статистика последних %d матчей"%a["history"].size(),11,MUTED)
+	_label(box,"Матчей всего: %d"%int(a["matches"]))
 	var wins:=int(a.get("wins",0))
 	var losses:=int(a.get("losses",0))
-	_label(box,trn("Победы / поражения: %d / %d","Wins / losses: %d / %d")%[wins,losses],13,MUTED)
-	if wins+losses<int(a["matches"]): _label(box,trn("Неизвестных результатов: %d","Unknown results: %d")%(int(a["matches"])-wins-losses),12,MUTED)
-	_label(box,trn("Возраст аккаунта: %d дн.","Account age: %d days")%maxi(0,int(c.get("day",1))-int(a["created"])),12,MUTED)
-	_label(box,trn("Продавец: %s","Seller: %s")%str(a["seller"]),13,MUTED)
-	_label(box,trn("Комиссия удерживается у продавца. Покупка не повышает навыки персонажа.","The fee is withheld from the seller. Buying does not improve character skill."),12,MUTED)
-	_label(box,trn("Последние матчи","Recent matches"),16)
+	_label(box,"Победы / поражения: %d / %d"%[wins,losses],13,MUTED)
+	if wins+losses<int(a["matches"]): _label(box,"Неизвестных результатов: %d"%(int(a["matches"])-wins-losses),12,MUTED)
+	_label(box,"Возраст аккаунта: %d дн."%maxi(0,int(c.get("day",1))-int(a["created"])),12,MUTED)
+	_label(box,"Продавец: %s"%str(a["seller"]),13,MUTED)
+	_label(box,"Комиссия удерживается у продавца. Покупка не повышает навыки персонажа.",12,MUTED)
+	_label(box,"Последние матчи",16)
 	var history: Array=a["history"]
-	if history.is_empty(): _label(box,trn("Нет доступной истории","No available history"),12,MUTED)
+	if history.is_empty(): _label(box,"Нет доступной истории",12,MUTED)
 	for row in history.slice(maxi(0,history.size()-5)):
 		var won: bool=bool(row.get("won",false))
-		var outcome := (trn("Победа","Win") if won else trn("Поражение","Loss")) if row.has("won") else "—"
+		var outcome := ("Победа" if won else "Поражение") if row.has("won") else "—"
 		_label(box,"%s  %s  %s"%[str(row.get("map","—")),str(row.get("score","—")),outcome],12,(GREEN if won else RED) if row.has("won") else MUTED)
 
 func _confirm_buy(lot: String,price: int,nickname: String) -> void:
 	var dialog:=ConfirmationDialog.new()
-	dialog.title=trn("Подтверждение покупки","Confirm purchase")
-	dialog.dialog_text=trn("Купить %s за $%d? Аккаунт займёт свободный слот. Навыки не изменятся.","Buy %s for $%d? It will occupy a free slot. Skills do not change.")%[nickname,price]
+	dialog.title="Подтверждение покупки"
+	dialog.dialog_text="Купить %s за $%d? Аккаунт займёт свободный слот. Навыки не изменятся."%[nickname,price]
 	add_child(dialog)
 	dialog.confirmed.connect(func():dialog.queue_free();_trade("buy",lot,price))
 	dialog.canceled.connect(dialog.queue_free)
@@ -458,7 +458,7 @@ func _trade(kind: String,uid: String,price: int,confirmed: bool=false) -> void:
 	var old_uid:=Trade.slot_uid(c,"you",old_slot)
 	var saver:=host.get_node_or_null("/root/SaveManager")
 	var ok:=saver!=null and Trade.action(c,kind,uid,price,Callable(saver,"stage_career"),confirmed)
-	notice=trn("Операция выполнена.","Operation completed.") if ok else trn("Операция отклонена: проверь деньги, слот, статус объявления и сохранение.","Operation rejected: check funds, slot, listing status and save.")
+	notice="Операция выполнена." if ok else "Операция отклонена: проверь деньги, слот, статус объявления и сохранение."
 	if ok:
 		if old_slot!=Accounts.active_id(c) or old_uid!=Trade.slot_uid(c,"you",Accounts.active_id(c)):
 			if host.has_method("_reset_faceit_account_view"): host._reset_faceit_account_view(not Accounts.signed_in(c))
@@ -485,25 +485,25 @@ func _save(kind: String,id: String,amount: int,remove: bool = false) -> void:
 	if host.match_busy or host.activity_busy or host.planner_running or host.room_open: return
 	var saver := host.get_node_or_null("/root/SaveManager")
 	var ok := saver!=null and Data.change_draft(c,kind,id,amount,Callable(saver,"stage_career"),remove)
-	notice=trn("Черновик обновлён. Деньги и аккаунты не изменены.","Draft updated. Money and accounts are unchanged.") if ok else trn("Не удалось сохранить черновик.","Could not save draft.")
+	notice="Черновик обновлён. Деньги и аккаунты не изменены." if ok else "Не удалось сохранить черновик."
 	_render()
 
 func _sell() -> void:
-	_section(root_body,trn("Продажа аккаунта","Sell account"),trn("Управляй объявлением и заранее проверяй чистую выплату.","Manage your listing and check the exact net payout."))
+	_section(root_body,"Продажа аккаунта","Управляй объявлением и заранее проверяй чистую выплату.")
 	var box := _box(root_body)
-	_label(box,trn("1. Выбери свой аккаунт","1. Select your account"),16)
+	_label(box,"1. Выбери свой аккаунт",16)
 	var owned := Data.own_accounts(c)
 	var a := _own_picker(box,owned)
 	if a.is_empty():
-		_label(box,trn("Нет аккаунтов для продажи.","No owned accounts."),14,MUTED)
+		_label(box,"Нет аккаунтов для продажи.",14,MUTED)
 		return
 	var profile:=_flow(box)
 	profile.add_child(Badge.make(int(a["elo"]),host.ui_language=="ru",48))
 	_stat(profile,"ELO",str(a["elo"]))
-	_stat(profile,trn("Матчи","Matches"),str(a["matches"]))
-	_stat(profile,trn("Оценка рынка","Market estimate"),"$%d"%int(a["quote"]),GREEN)
-	_label(box,trn("2. Цена объявления","2. Listing price"),16)
-	_label(box,trn("Если продать последний аккаунт, для FACEIT понадобится другой аккаунт. Новая регистрация стоит $100.","After selling the last account, FACEIT requires another account. New registration costs $100.") if owned.size()==1 else trn("Навыки, деньги и карьера останутся у персонажа.","Skills, money and career stay with the character."),13,MUTED)
+	_stat(profile,"Матчи",str(a["matches"]))
+	_stat(profile,"Оценка рынка","$%d"%int(a["quote"]),GREEN)
+	_label(box,"2. Цена объявления",16)
+	_label(box,"Если продать последний аккаунт, для FACEIT понадобится другой аккаунт. Новая регистрация стоит $100." if owned.size()==1 else "Навыки, деньги и карьера останутся у персонажа.",13,MUTED)
 	var uid:=Trade.slot_uid(c,"you",str(a["id"]))
 	var existing: Dictionary=Trade.state(c)["listings"].get(uid,{})
 	var draft: Dictionary=Data.drafts(c).get("sale",{}).get(str(a["id"]),{})
@@ -515,24 +515,24 @@ func _sell() -> void:
 	price.value=maxi(1,int(existing.get("price",draft.get("amount",a["quote"]))))
 	box.add_child(price)
 	var amounts:=_flow(box)
-	var net:=_stat(amounts,trn("Ты получишь","Net payout"),"",GREEN)
-	var fee:=_stat(amounts,trn("Комиссия","Fee"),"",MUTED)
+	var net:=_stat(amounts,"Ты получишь","",GREEN)
+	var fee:=_stat(amounts,"Комиссия","",MUTED)
 	var refresh:=func(v):
 		net.text="$%d"%(int(v)-Trade.fee(int(v)))
 		fee.text="$%d"%Trade.fee(int(v))
 	price.value_changed.connect(refresh)
 	refresh.call(price.value)
 	var check:=CheckBox.new()
-	check.text=trn("Подтверждаю риск потери доступа к FACEIT","Confirm loss-of-access risk")
+	check.text="Подтверждаю риск потери доступа к FACEIT"
 	check.visible=owned.size()==1
 	box.add_child(check)
-	var btn := _button(box,trn("Выставить на продажу","Publish listing") if existing.is_empty() else trn("Изменить цену","Change price"),func():_trade("publish",uid,int(price.value),check.button_pressed),true)
+	var btn := _button(box,"Выставить на продажу" if existing.is_empty() else "Изменить цену",func():_trade("publish",uid,int(price.value),check.button_pressed),true)
 	btn.name="DarknetSaveSale"
 	btn.disabled=int(a["quote"])<=0 or not Service.state(c)["active"].is_empty() or (owned.size()==1 and not check.button_pressed)
 	check.toggled.connect(func(v):btn.disabled=int(a["quote"])<=0 or not Service.state(c)["active"].is_empty() or not v)
 	if not existing.is_empty():
-		_button(box,trn("Снять объявление","Cancel listing"),_trade.bind("cancel",uid,0))
-	_label(box,trn("Объявление действует 28 игровых дней. До покупки аккаунт остаётся у тебя.","Listing expires after 28 game days. You retain the account until purchase."),12,MUTED)
+		_button(box,"Снять объявление",_trade.bind("cancel",uid,0))
+	_label(box,"Объявление действует 28 игровых дней. До покупки аккаунт остаётся у тебя.",12,MUTED)
 
 func _service_action(kind: String, token: String = "") -> void:
 	if host.match_busy or host.activity_busy or host.planner_running or host.room_open: return
@@ -540,10 +540,10 @@ func _service_action(kind: String, token: String = "") -> void:
 	var old_uid:=Trade.slot_uid(c,"you",old_slot)
 	var saver := host.get_node_or_null("/root/SaveManager")
 	var ok := saver!=null and Service.action(c,kind,token,Callable(saver,"stage_career"))
-	notice=trn("Договор оформлен.","Contract recorded.") if ok else trn("Операция недоступна: проверь срок, цель, слот и статус аккаунта.","Unavailable: check deadline, target, slot and account status.")
-	if kind in ["bid","bid_flexible"]: notice=trn("Заказ получен.","Contract awarded.") if ok else trn("Заявка не прошла: конкуренция, тариф или ограничения аккаунта.","Bid unsuccessful: competition, rate or account restrictions.")
+	notice="Договор оформлен." if ok else "Операция недоступна: проверь срок, цель, слот и статус аккаунта."
+	if kind in ["bid","bid_flexible"]: notice="Заказ получен." if ok else "Заявка не прошла: конкуренция, тариф или ограничения аккаунта."
 	if kind=="invite_duo":
-		notice=trn("Напарник согласился. Пригласи его в FACEIT перед матчем.","Partner accepted. Invite them in FACEIT before a match.") if ok else trn("Исполнитель не согласился или сейчас недоступен.","Executor declined or is unavailable.")
+		notice="Напарник согласился. Пригласи его в FACEIT перед матчем." if ok else "Исполнитель не согласился или сейчас недоступен."
 	if ok:
 		if old_slot!=Accounts.active_id(c) or old_uid!=Trade.slot_uid(c,"you",Accounts.active_id(c)):
 			if host.has_method("_reset_faceit_account_view"): host._reset_faceit_account_view(not Accounts.signed_in(c))
@@ -556,8 +556,8 @@ func _customer_action(kind: String,uid: String="",target: int=0,budget_percent: 
 	var old_uid:=Trade.slot_uid(c,"you",old_slot)
 	var saver:=host.get_node_or_null("/root/SaveManager")
 	var ok:=saver!=null and Service.customer_action(c,kind,uid,target,Callable(saver,"stage_career"),budget_percent,manual,expected)
-	notice=trn("Заказ обновлён.","Order updated.") if ok else trn("Не удалось оформить заказ: проверь баланс, аккаунт и занятость.","Order failed: check balance, account and availability.")
-	if kind=="choose" and not ok: notice=trn("Условия или доступность исполнителя изменились. Проверь обновлённые предложения.","Terms or availability changed. Review the refreshed bids.")
+	notice="Заказ обновлён." if ok else "Не удалось оформить заказ: проверь баланс, аккаунт и занятость."
+	if kind=="choose" and not ok: notice="Условия или доступность исполнителя изменились. Проверь обновлённые предложения."
 	if ok:
 		if old_slot!=Accounts.active_id(c) or old_uid!=Trade.slot_uid(c,"you",Accounts.active_id(c)):
 			if host.has_method("_reset_faceit_account_view"): host._reset_faceit_account_view(not Accounts.signed_in(c))
@@ -570,12 +570,12 @@ func _confirm_contract_close(customer: bool) -> void:
 	var pending:=customer and str(row.get("executor","")).is_empty()
 	var detail: Dictionary={"refund":row.get("escrow",0)} if pending else (Service.customer_progress(c,row) if customer else Service.progress(c))
 	var dialog:=ConfirmationDialog.new()
-	dialog.title=trn("Закрытие договора","Close contract")
-	dialog.ok_button_text=trn("Подтвердить","Confirm")
-	dialog.cancel_button_text=trn("Продолжить договор","Keep contract")
+	dialog.title="Закрытие договора"
+	dialog.ok_button_text="Подтвердить"
+	dialog.cancel_button_text="Продолжить договор"
 	var amount:=int(detail.get("refund",0)) if customer else int(detail.get("payable",0))
-	dialog.dialog_text=(trn("Ожидаемый возврат: $%d.","Estimated refund: $%d.") if customer else trn("Ожидаемая выплата: $%d.","Estimated payout: $%d."))%amount
-	dialog.dialog_text+="\n"+trn("Заказ будет закрыт. Уже сыгранные матчи и ELO сохранятся.","The contract will close. Played matches and Elo will be preserved.")
+	dialog.dialog_text=("Ожидаемый возврат: $%d." if customer else "Ожидаемая выплата: $%d.")%amount
+	dialog.dialog_text+="\n"+"Заказ будет закрыт. Уже сыгранные матчи и ELO сохранятся."
 	add_child(dialog)
 	dialog.confirmed.connect(func():
 		if customer: _customer_action("cancel")
@@ -590,104 +590,104 @@ func _contract_dashboard(parent: Control,row: Dictionary,p: Dictionary,customer:
 	parent.add_child(view)
 	view.setup(row,p,int(c.get("day",1)),customer,host.ui_language)
 	var date:=Dates.date(int(row.get("deadline",c.get("day",1))))
-	_label(parent,trn("Дедлайн: %02d.%02d.%04d","Deadline: %02d.%02d.%04d")%[int(date["day"]),int(date["month"]),int(date["year"])],12,MUTED)
-	_button(parent,trn("Открыть закрытый канал договора  ›","Open private contract channel  ›"),_view.bind("messages"))
+	_label(parent,"Дедлайн: %02d.%02d.%04d"%[int(date["day"]),int(date["month"]),int(date["year"])],12,MUTED)
+	_button(parent,"Открыть закрытый канал договора  ›",_view.bind("messages"))
 
 func _customer_order() -> void:
 	var box:=_box(root_body)
-	_label(box,trn("Твой заказ","Your order"),21)
+	_label(box,"Твой заказ",21)
 	var row:=Service.customer_order(c)
 	if not row.is_empty():
 		var executor:=str(row.get("executor",""))
-		_label(box,trn("Ожидает исполнителя","Waiting for executor") if executor.is_empty() else trn("Выполняется","In progress"),16,RED)
+		_label(box,"Ожидает исполнителя" if executor.is_empty() else "Выполняется",16,RED)
 		var order_stats:=_flow(box)
-		_stat(order_stats,trn("Стартовый ELO","Starting Elo"),str(row["start"]))
-		_stat(order_stats,trn("Цель","Target"),str(row["target"]))
-		_stat(order_stats,trn("Резерв","Escrow"),"$%d"%int(row["escrow"]),AMBER)
+		_stat(order_stats,"Стартовый ELO",str(row["start"]))
+		_stat(order_stats,"Цель",str(row["target"]))
+		_stat(order_stats,"Резерв","$%d"%int(row["escrow"]),AMBER)
 		if executor.is_empty():
-			_label(box,trn("Поиск до дня %d · работа %d дн. с назначения","Search until day %d · work %d days from assignment")%[int(row.get("search_deadline",row["deadline"])),Service.Policy.work_term(row)],13)
+			_label(box,"Поиск до дня %d · работа %d дн. с назначения"%[int(row.get("search_deadline",row["deadline"])),Service.Policy.work_term(row)],13)
 		else:
-			_label(box,trn("Срок: день %d · Матчей: %d","Due day %d · Maps: %d")%[int(row["deadline"]),int(row.get("completed_maps",0))],13)
+			_label(box,"Срок: день %d · Матчей: %d"%[int(row["deadline"]),int(row.get("completed_maps",0))],13)
 		if not executor.is_empty():
-			_label(box,trn("Исполнитель: %s","Executor: %s")%Data.alias(executor),16)
+			_label(box,"Исполнитель: %s"%Data.alias(executor),16)
 			_contract_dashboard(box,row,Service.customer_progress(c,row),true)
 			if row.has("completion_forecast"):
-				_label(box,trn("Оценка на момент назначения (не текущая):","Estimate at assignment (not current):"),11,MUTED)
+				_label(box,"Оценка на момент назначения (не текущая):",11,MUTED)
 				_forecast_line(box,row)
-			if bool(row.get("flexible",false)): _label(box,trn("Согласованы скидка и увеличенный срок.","Discount and longer term agreed."),13,GREEN)
-			if row.has("advertised_elo"): _label(box,trn("Заявленный ELO: %d · тариф %d%%","Claimed Elo: %d · rate %d%%")%[row["advertised_elo"],row["tariff_percent"]],13,MUTED)
+			if bool(row.get("flexible",false)): _label(box,"Согласованы скидка и увеличенный срок.",13,GREEN)
+			if row.has("advertised_elo"): _label(box,"Заявленный ELO: %d · тариф %d%%"%[row["advertised_elo"],row["tariff_percent"]],13,MUTED)
 			var helper:=str(row.get("helper",""))
-			if not helper.is_empty(): _label(box,trn("Совместный буст · напарник %s","Duo boost · partner %s")%Data.alias(helper),13,MUTED)
-			_label(box,trn("Аккаунт временно недоступен. Вернётся с результатами сыгранных матчей.","Account is on loan and returns with actual match results."),12,MUTED)
+			if not helper.is_empty(): _label(box,"Совместный буст · напарник %s"%Data.alias(helper),13,MUTED)
+			_label(box,"Аккаунт временно недоступен. Вернётся с результатами сыгранных матчей.",12,MUTED)
 			var request: Dictionary=row.get("extension_request",{})
 			if request.get("status","")=="PENDING" and Service.extension_available(c,row,executor,int(c.get("day",1))):
-				_label(box,trn("Исполнитель просит ещё %d дней. Цена и цель не меняются.","Executor requests %d more days. Price and target stay unchanged.")%int(request["days"]),14,AMBER)
-				_button(box,trn("Согласовать новый срок","Approve deadline"),_customer_action.bind("extend","",0))
-				_button(box,trn("Отклонить","Decline"),_customer_action.bind("decline_extension","",0))
+				_label(box,"Исполнитель просит ещё %d дней. Цена и цель не меняются."%int(request["days"]),14,AMBER)
+				_button(box,"Согласовать новый срок",_customer_action.bind("extend","",0))
+				_button(box,"Отклонить",_customer_action.bind("decline_extension","",0))
 		else:
 			if bool(row.get("manual_choice",false)):
-				_label(box,trn("Отклики исполнителей","Executor bids"),18)
+				_label(box,"Отклики исполнителей",18)
 				var bids:=Service.customer_bids(c)
-				if bids.is_empty(): _label(box,trn("Сейчас нет доступных откликов. Проверь позже.","No available bids now. Check later."),13,MUTED)
+				if bids.is_empty(): _label(box,"Сейчас нет доступных откликов. Проверь позже.",13,MUTED)
 				var groups: Dictionary={}
 				for bid in bids:
 					var id:=str(bid["id"])
 					if not groups.has(id): groups[id]=[]
 					groups[id].append(bid)
-				if not groups.is_empty(): _label(box,trn("%d исполнителей · %d предложений","%d executors · %d offers")%[groups.size(),bids.size()],12,MUTED)
+				if not groups.is_empty(): _label(box,"%d исполнителей · %d предложений"%[groups.size(),bids.size()],12,MUTED)
 				for id in groups:
 					var variants: Array=groups[id]
 					var bid: Dictionary=variants[0]
 					var item:=_box(box,RAISED)
 					_label(item,Data.alias(str(id)),18)
 					var badges:=_flow(item)
-					_stat(badges,trn("Заявленный ELO","Claimed Elo"),str(int(bid["claimed"])))
-					_stat(badges,trn("Репутация","Reputation"),"%d/100"%int(bid["rating"]),GREEN)
+					_stat(badges,"Заявленный ELO",str(int(bid["claimed"])))
+					_stat(badges,"Репутация","%d/100"%int(bid["rating"]),GREEN)
 					var done:=int(bid.get("verified_done",0))
 					var failed:=int(bid.get("verified_failed",0))
-					_stat(badges,trn("Выполнено / сорвано","Completed / failed"),"%d / %d"%[done,failed])
+					_stat(badges,"Выполнено / сорвано","%d / %d"%[done,failed])
 					if done+failed>0:
-						_label(item,trn("Успешность по закрытым договорам: %d%%","Closed-contract completion: %d%%")%roundi(100.0*done/(done+failed)),12,MUTED)
+						_label(item,"Успешность по закрытым договорам: %d%%"%roundi(100.0*done/(done+failed)),12,MUTED)
 					else:
-						_label(item,trn("Нет подтверждённой истории. Заявленный ELO не проверен.","No verified history. Claimed Elo is unverified."),12,AMBER)
-					if int(bid["previous_successes"])+int(bid["previous_failures"])>0: _label(item,trn("Ваши прошлые заказы: %d успешно / %d сорвано","Your past orders: %d completed / %d failed")%[int(bid["previous_successes"]),int(bid["previous_failures"])],12,MUTED)
+						_label(item,"Нет подтверждённой истории. Заявленный ELO не проверен.",12,AMBER)
+					if int(bid["previous_successes"])+int(bid["previous_failures"])>0: _label(item,"Ваши прошлые заказы: %d успешно / %d сорвано"%[int(bid["previous_successes"]),int(bid["previous_failures"])],12,MUTED)
 					match str(bid.get("relationship","UNKNOWN")):
-						"CIRCLE": _label(item,trn("Ваш проверенный круг","Your trusted circle"),13,GREEN)
-						"KNOWN": _label(item,trn("Знакомый исполнитель","Known executor"),13,GREEN)
-						"REFERRED": _label(item,trn("Личная рекомендация проверенного исполнителя","Personal recommendation from a trusted executor"),13,GREEN)
-						"DISTRUST": _label(item,trn("Есть негативный личный опыт","Negative personal experience"),13,AMBER)
+						"CIRCLE": _label(item,"Ваш проверенный круг",13,GREEN)
+						"KNOWN": _label(item,"Знакомый исполнитель",13,GREEN)
+						"REFERRED": _label(item,"Личная рекомендация проверенного исполнителя",13,GREEN)
+						"DISTRUST": _label(item,"Есть негативный личный опыт",13,AMBER)
 					for offer in variants:
 						var quote_box:=_box(item,BG)
-						var title:=trn("Встречное предложение · +%d дн.","Counter-offer · +%d days")%int(offer["extra_days"]) if bool(offer["flexible"]) else trn("Стандартные условия","Standard terms")
+						var title:="Встречное предложение · +%d дн."%int(offer["extra_days"]) if bool(offer["flexible"]) else "Стандартные условия"
 						_label(quote_box,title,13,GREEN if bool(offer["flexible"]) else TEXT)
 						var details:=_flow(quote_box)
-						_stat(details,trn("Цена","Price"),"$%d"%int(offer["quote"]),GREEN)
-						_stat(details,trn("Вернётся из резерва","Escrow returned"),"$%d"%maxi(0,int(row["escrow"])-int(offer["quote"])))
-						_stat(details,trn("Срок работы","Work term"),trn("%d дн.","%d days")%maxi(0,int(offer["due"])-int(c.get("day",1))))
-						_label(quote_box,trn("Ориентир %d матчей · прогноз по графику %d","Estimated %d maps · projected schedule %d")%[int(offer["estimated_maps"]),int(offer["scheduled_maps"])],12,MUTED)
+						_stat(details,"Цена","$%d"%int(offer["quote"]),GREEN)
+						_stat(details,"Вернётся из резерва","$%d"%maxi(0,int(row["escrow"])-int(offer["quote"])))
+						_stat(details,"Срок работы","%d дн."%maxi(0,int(offer["due"])-int(c.get("day",1))))
+						_label(quote_box,"Ориентир %d матчей · прогноз по графику %d"%[int(offer["estimated_maps"]),int(offer["scheduled_maps"])],12,MUTED)
 						_forecast_line(quote_box,offer)
-						_button(quote_box,trn("Принять условия","Accept terms"),_customer_action.bind("choose",str(id),int(bool(offer["flexible"])),100,true,{"quote":int(offer["quote"]),"due":int(offer["due"])}))
+						_button(quote_box,"Принять условия",_customer_action.bind("choose",str(id),int(bool(offer["flexible"])),100,true,{"quote":int(offer["quote"]),"due":int(offer["due"])}))
 			if not bool(row.get("manual_choice",false)):
-				_label(box,trn("Автоподбор: заказ будет назначен при наличии подходящего исполнителя.","Automatic selection: the order will be assigned when a suitable executor is available."),13,GREEN)
-				_button(box,trn("Выбирать самостоятельно","Choose manually"),_customer_action.bind("manual"))
+				_label(box,"Автоподбор: заказ будет назначен при наличии подходящего исполнителя.",13,GREEN)
+				_button(box,"Выбирать самостоятельно",_customer_action.bind("manual"))
 			else:
-				_button(box,trn("Включить автоматический поиск","Enable automatic matching"),_customer_action.bind("auto"))
-			_label(box,trn("Резерв хранится до назначения. При изменении ELO цена пересчитывается в рамках бюджета; иначе заявка закрывается.","Escrow stays reserved until assignment. Elo changes trigger repricing within budget or closure."),12,MUTED)
-		_button(box,trn("Отменить заказ","Cancel order"),_confirm_contract_close.bind(true))
+				_button(box,"Включить автоматический поиск",_customer_action.bind("auto"))
+			_label(box,"Резерв хранится до назначения. При изменении ELO цена пересчитывается в рамках бюджета; иначе заявка закрывается.",12,MUTED)
+		_button(box,"Отменить заказ",_confirm_contract_close.bind(true))
 		return
 	if not Service.state(c)["active"].is_empty():
-		_label(box,trn("Сначала заверши текущую работу на чужом аккаунте.","Finish the current job first."),13,MUTED)
+		_label(box,"Сначала заверши текущую работу на чужом аккаунте.",13,MUTED)
 		return
-	_label(box,trn("1. Выбери аккаунт","1. Choose account"),14,MUTED)
+	_label(box,"1. Выбери аккаунт",14,MUTED)
 	var a:=_own_picker(box,Data.own_accounts(c))
 	if a.is_empty():
-		_label(box,trn("Нет аккаунтов для заказа.","No owned accounts."),13,MUTED)
+		_label(box,"Нет аккаунтов для заказа.",13,MUTED)
 		return
 	var start:=int(a["elo"])
 	if start>=5000:
-		_label(box,trn("Нет доступной цели.","No available target."),13,MUTED)
+		_label(box,"Нет доступной цели.",13,MUTED)
 		return
-	_label(box,trn("2. Укажи желаемый ELO","2. Set target Elo"),14,MUTED)
+	_label(box,"2. Укажи желаемый ELO",14,MUTED)
 	var target:=SpinBox.new()
 	target.name="DarknetOrderTarget"
 	target.min_value=start+1
@@ -700,27 +700,27 @@ func _customer_order() -> void:
 		var preset:=_button(presets,"+%d ELO"%gap,func():target.value=mini(5000,start+gap))
 		preset.name="DarknetTargetPreset_"+str(gap)
 		preset.disabled=start+gap>5000
-	_label(box,trn("3. Выбери предельный бюджет","3. Choose maximum budget"),14,MUTED)
+	_label(box,"3. Выбери предельный бюджет",14,MUTED)
 	var budget:=OptionButton.new()
 	budget.name="DarknetOrderBudget"
-	budget.add_item(trn("Эконом · до 80% тарифа","Economy · up to 80%"),80)
-	budget.add_item(trn("Стандарт · до 100% тарифа","Standard · up to 100%"),100)
-	budget.add_item(trn("Расширенный · до 130% тарифа","Extended · up to 130%"),130)
+	budget.add_item("Эконом · до 80% тарифа",80)
+	budget.add_item("Стандарт · до 100% тарифа",100)
+	budget.add_item("Расширенный · до 130% тарифа",130)
 	budget.select(1)
 	box.add_child(budget)
 	var manual:=CheckBox.new()
 	manual.name="DarknetManualChoice"
-	manual.text=trn("Выбрать исполнителя вручную","Choose executor manually")
+	manual.text="Выбрать исполнителя вручную"
 	manual.button_pressed=manual_order
 	box.add_child(manual)
 	manual.toggled.connect(func(value):manual_order=value;_remember())
-	_label(box,trn("Сними галочку для автоматического назначения по тем же критериям цены и репутации.","Uncheck for automatic assignment using the same price and reputation criteria."),12,MUTED)
+	_label(box,"Сними галочку для автоматического назначения по тем же критериям цены и репутации.",12,MUTED)
 	var order_summary:=_flow(box)
-	var cost:=_stat(order_summary,trn("Резерв","Escrow"),"$%d"%Service.price(start,int(target.value)),AMBER)
-	var remaining:=_stat(order_summary,trn("Доступно после резерва","Available after escrow"),"",GREEN)
+	var cost:=_stat(order_summary,"Резерв","$%d"%Service.price(start,int(target.value)),AMBER)
+	var remaining:=_stat(order_summary,"Доступно после резерва","",GREEN)
 	var period:=_label(box,"",13,MUTED)
 	var uid:=Trade.slot_uid(c,"you",str(a["id"]))
-	var btn:=_button(box,trn("Разместить заказ","Place order"),func():_customer_action("post",uid,int(target.value),budget.get_selected_id(),manual.button_pressed),true)
+	var btn:=_button(box,"Разместить заказ",func():_customer_action("post",uid,int(target.value),budget.get_selected_id(),manual.button_pressed),true)
 	btn.name="DarknetPlaceOrder"
 	var refresh_price:=func():
 		var gap:=int(target.value)-start
@@ -730,24 +730,24 @@ func _customer_order() -> void:
 		remaining.text="$%d"%left
 		remaining.add_theme_color_override("font_color",GREEN if left>=0 else RED)
 		btn.disabled=left<0 or amount<=0 or bool(a.get("locked",false)) or Trade.state(c)["listings"].has(uid) or not Trade.eligible(c,"you",int(c.get("day",1))) or Trade.busy(c,"you")
-		btn.text=trn("Недостаточно средств","Insufficient funds") if left<0 else trn("Разместить заказ · $%d","Place order · $%d")%amount
-		period.text=trn("Поиск до %d дн. · работа %d дн. с назначения","Search up to %d days · work %d days from assignment")%[Service.Policy.search_days(gap),Service.Policy.standard_days(gap)]
+		btn.text="Недостаточно средств" if left<0 else "Разместить заказ · $%d"%amount
+		period.text="Поиск до %d дн. · работа %d дн. с назначения"%[Service.Policy.search_days(gap),Service.Policy.standard_days(gap)]
 	live_form_refresh=refresh_price
 	refresh_price.call()
 	target.value_changed.connect(func(_v):refresh_price.call())
 	budget.item_selected.connect(func(_i):refresh_price.call())
-	_label(box,trn("Выбранный бюджет — максимум. Неиспользованная сумма возвращается при назначении. ELO исполнителя заявлен им самим; успех не гарантирован.","Selected budget is a maximum. Unused funds are returned on assignment. Executor Elo is self-reported; success is not guaranteed."),12,MUTED)
+	_label(box,"Выбранный бюджет — максимум. Неиспользованная сумма возвращается при назначении. ELO исполнителя заявлен им самим; успех не гарантирован.",12,MUTED)
 
 func _boost() -> void:
-	_section(root_body,trn("Буст","Boost"),trn("Оформляй заказ или конкурируй за работу исполнителем.","Post an order or compete for work as an executor."))
+	_section(root_body,"Буст","Оформляй заказ или конкурируй за работу исполнителем.")
 	var dashboard:=MarketStatus.new()
 	root_body.add_child(dashboard)
 	dashboard.setup(Service.state(c),int(c.get("day",1)),host.ui_language)
 	var tabs:=_flow(root_body)
-	var buy:=_button(tabs,trn("Заказать буст","Order boost"),_set_boost_mode.bind("customer"),boost_mode=="customer")
+	var buy:=_button(tabs,"Заказать буст",_set_boost_mode.bind("customer"),boost_mode=="customer")
 	buy.name="DarknetBoostCustomer"
 	buy.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	var work:=_button(tabs,trn("Работа бустером","Work as booster"),_set_boost_mode.bind("work"),boost_mode=="work")
+	var work:=_button(tabs,"Работа бустером",_set_boost_mode.bind("work"),boost_mode=="work")
 	work.name="DarknetBoostWork"
 	work.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	if boost_mode=="customer": _customer_order()
@@ -770,122 +770,122 @@ func _work() -> void:
 	var box := _box(root_body)
 	var s := Service.state(c)
 	var stats:=_flow(box)
-	_stat(stats,trn("Заработано","Earned"),"$%d"%int(s["earned"]),GREEN)
-	_stat(stats,trn("Выполнено","Completed"),str(s["completed"]))
-	_stat(stats,trn("Сорвано","Failed"),str(s["cancelled"]),AMBER)
-	_stat(stats,trn("Репутация","Reputation"),"%d/100"%Service.rating(s,"you"))
+	_stat(stats,"Заработано","$%d"%int(s["earned"]),GREEN)
+	_stat(stats,"Выполнено",str(s["completed"]))
+	_stat(stats,"Сорвано",str(s["cancelled"]),AMBER)
+	_stat(stats,"Репутация","%d/100"%Service.rating(s,"you"))
 	var clients:=Service.Business.client_summary(s,"you")
 	var relationships:=_flow(box)
-	_stat(relationships,trn("Довольные клиенты","Satisfied clients"),str(clients["satisfied"]),GREEN)
-	_stat(relationships,trn("Повторные клиенты","Repeat clients"),str(Service.repeat_clients(s,"you")))
+	_stat(relationships,"Довольные клиенты",str(clients["satisfied"]),GREEN)
+	_stat(relationships,"Повторные клиенты",str(Service.repeat_clients(s,"you")))
 	var trust:=Service.Work.relationship_summary(s,"you")
-	_stat(relationships,trn("Доверенный круг","Trusted circle"),str(trust["circle"]),GREEN)
-	_stat(relationships,trn("Недоверие клиентов","Client distrust"),str(trust["distrust"]),AMBER)
-	_label(box,trn("Личные связи влияют на выбор исполнителя. Закрытые предложения открываются всем после истечения приоритета.","Personal relationships affect executor selection. Private offers open to everyone after priority expires."),12,MUTED)
+	_stat(relationships,"Доверенный круг",str(trust["circle"]),GREEN)
+	_stat(relationships,"Недоверие клиентов",str(trust["distrust"]),AMBER)
+	_label(box,"Личные связи влияют на выбор исполнителя. Закрытые предложения открываются всем после истечения приоритета.",12,MUTED)
 	var month:=Service.Business.totals(s,"you",Service.Business.month_key(int(c.get("day",1))))
-	_stat(relationships,trn("Выплаты за месяц","Monthly payouts"),"$%d"%int(month["earned"]),GREEN)
-	_button(box,trn("Финансы и архив","Finances and archive"),_view.bind("deals"))
+	_stat(relationships,"Выплаты за месяц","$%d"%int(month["earned"]),GREEN)
+	_button(box,"Финансы и архив",_view.bind("deals"))
 	var tracked:=int(s.get("work_maps",0))
-	if tracked>0: _label(box,trn("Учтено матчей: %d · Раундов: %d (с этого обновления)","Tracked maps: %d · Rounds: %d (since this update)")%[tracked,int(s.get("work_rounds",0))],13,MUTED)
-	_label(box,trn("Резерв заказчика · минимум 3 матча · риск блокировки. Оплата за реальный прогресс; при бане — возврат.","Customer escrow · minimum 3 maps · suspension risk. Payment for actual progress; ban means refund."),13,MUTED)
-	_label(box,trn("Исполнители планируют несколько матчей в свободные часы; при отставании увеличивают рабочую смену. Сон, работа и лимиты FACEIT сохраняются.","Workers plan multiple maps in their free hours and extend work shifts when behind schedule. Sleep, work and FACEIT limits remain."),12,MUTED)
-	_button(box,trn("Условия и риски","Terms and risks"),_view.bind("risks"))
-	if not s["npc_helpers"].is_empty(): _label(box,trn("Совместных договоров NPC: %d","NPC duo contracts: %d")%s["npc_helpers"].size(),13,MUTED)
+	if tracked>0: _label(box,"Учтено матчей: %d · Раундов: %d (с этого обновления)"%[tracked,int(s.get("work_rounds",0))],13,MUTED)
+	_label(box,"Резерв заказчика · минимум 3 матча · риск блокировки. Оплата за реальный прогресс; при бане — возврат.",13,MUTED)
+	_label(box,"Исполнители планируют несколько матчей в свободные часы; при отставании увеличивают рабочую смену. Сон, работа и лимиты FACEIT сохраняются.",12,MUTED)
+	_button(box,"Условия и риски",_view.bind("risks"))
+	if not s["npc_helpers"].is_empty(): _label(box,"Совместных договоров NPC: %d"%s["npc_helpers"].size(),13,MUTED)
 	var active: Dictionary=s["active"]
 	if not active.is_empty():
 		var p := Service.progress(c)
-		_label(box,"%s · %d → %d ELO · %s"%[trn("Буст","Boost"),active["start"],active["target"],Data.alias(str(active["client"]))],20)
+		_label(box,"%s · %d → %d ELO · %s"%["Буст",active["start"],active["target"],Data.alias(str(active["client"]))],20)
 		_contract_dashboard(box,active,p,false)
 		var full_net:=int(active["escrow"])-Trade.fee(int(active["escrow"]))
 		if not str(active.get("helper","")).is_empty(): full_net-=floori(float(full_net)/2.0)
-		_label(box,trn("К получению сейчас $%d · при выполнении $%d","Payable now $%d · on completion $%d")%[int(p.get("payable",0)),full_net],18,GREEN)
+		_label(box,"К получению сейчас $%d · при выполнении $%d"%[int(p.get("payable",0)),full_net],18,GREEN)
 		if not str(active.get("helper","")).is_empty():
-			_label(box,trn("Совместный договор: %s · доля напарника 50%%","Duo contract: %s · partner share 50%%")%Data.alias(str(active["helper"])),13,MUTED)
+			_label(box,"Совместный договор: %s · доля напарника 50%%"%Data.alias(str(active["helper"])),13,MUTED)
 		elif active["kind"]=="BOOST" and int(active.get("completed_maps",0))==0:
-			_label(box,trn("Для совместного исполнения пригласи напарника обычным способом в FACEIT и вернись сюда до первого матча. После повторного входа пригласи того же участника.","Invite a teammate normally in FACEIT, return here before your first match and invite the same teammate again after login."),12,MUTED)
+			_label(box,"Для совместного исполнения пригласи напарника обычным способом в FACEIT и вернись сюда до первого матча. После повторного входа пригласи того же участника.",12,MUTED)
 			for helper in host.party_ids:
-				_button(box,trn("Предложить совместную работу: %s","Offer a duo job: %s")%Data.alias(Accounts.owner_id(str(helper))),_service_action.bind("duo",str(helper)))
+				_button(box,"Предложить совместную работу: %s"%Data.alias(Accounts.owner_id(str(helper))),_service_action.bind("duo",str(helper)))
 			var candidates:=Service.helper_candidates(c)
 			for helper in candidates:
 				if helper in host.party_ids: continue
-				_button(box,trn("Предложить договор: %s","Offer contract: %s")%Data.alias(Accounts.owner_id(str(helper))),_service_action.bind("invite_duo",str(helper)))
+				_button(box,"Предложить договор: %s"%Data.alias(Accounts.owner_id(str(helper))),_service_action.bind("invite_duo",str(helper)))
 			if candidates.is_empty() and host.party_ids.is_empty():
-				_label(box,trn("Сейчас нет подходящих исполнителей. Проверь позже: занятость, рейтинг и согласие имеют значение.","No suitable workers now. Check later: availability, rating and consent matter."),12,MUTED)
+				_label(box,"Сейчас нет подходящих исполнителей. Проверь позже: занятость, рейтинг и согласие имеют значение.",12,MUTED)
 		var status := str(p.get("status",""))
-		_label(box,str({"ACTIVE":trn("В работе","In progress"),"READY":trn("Цель выполнена","Target reached"),"EXPIRED":trn("Срок истёк","Expired"),"BANNED":trn("Блокировка","Suspended"),"INELIGIBLE":trn("Контракт TIER 1","TIER 1 contract"),"SERVICE_REMOVED":trn("Услуга отключена · полный возврат","Service removed · full refund")}.get(status,status)),14,RED if status!="READY" else GREEN)
+		_label(box,str({"ACTIVE":"В работе","READY":"Цель выполнена","EXPIRED":"Срок истёк","BANNED":"Блокировка","INELIGIBLE":"Контракт TIER 1","SERVICE_REMOVED":"Услуга отключена · полный возврат"}.get(status,status)),14,RED if status!="READY" else GREEN)
 		var request: Dictionary=active.get("extension_request",{})
 		if request.is_empty() and Service.extension_available(c,active,"you",int(c.get("day",1))):
-			_button(box,trn("Запросить ещё %d дней","Request %d more days")%Service.Business.extension_days(active),_service_action.bind("extend",""))
+			_button(box,"Запросить ещё %d дней"%Service.Business.extension_days(active),_service_action.bind("extend",""))
 		elif not request.is_empty():
-			_label(box,trn("Продление: ","Extension: ")+str({"ACCEPTED":trn("согласовано","accepted"),"DECLINED":trn("отклонено","declined"),"PENDING":trn("ожидает ответа","pending")}.get(request.get("status",""),"")),13,AMBER)
-		var claim := _button(box,trn("Вернуть аккаунт и получить оплату","Return account and collect"),_service_action.bind("claim",""),true)
+			_label(box,"Продление: "+str({"ACCEPTED":"согласовано","DECLINED":"отклонено","PENDING":"ожидает ответа"}.get(request.get("status",""),"")),13,AMBER)
+		var claim := _button(box,"Вернуть аккаунт и получить оплату",_service_action.bind("claim",""),true)
 		claim.name="DarknetClaimService"
 		claim.disabled=status!="READY"
-		if claim.disabled: claim.tooltip_text=claim.text+"\n"+trn("Выплата доступна после выполнения условий договора.","Payment is available after the contract requirements are met.")
-		_button(box,trn("Отменить и вернуть аккаунт","Cancel and return account"),_confirm_contract_close.bind(false))
+		if claim.disabled: claim.tooltip_text=claim.text+"\n"+"Выплата доступна после выполнения условий договора."
+		_button(box,"Отменить и вернуть аккаунт",_confirm_contract_close.bind(false))
 		return
 	var rows: Array=Service.offers(c) if bool(s.get("posted_initialized",false)) else []
 	var hero_elo:=int(Accounts.primary(c,"elo",650))
 	if job_eligible: rows=rows.filter(func(row):return hero_elo>=int(row["target"])+100)
 	if job_sort==1: rows.sort_custom(func(a,b):return int(a["price"])>int(b["price"]) if int(a["price"])!=int(b["price"]) else str(a["id"])<str(b["id"]))
 	elif job_sort==2: rows.sort_custom(func(a,b):return int(a.get("search_deadline",a.get("deadline",0)))<int(b.get("search_deadline",b.get("deadline",0))) if int(a.get("search_deadline",a.get("deadline",0)))!=int(b.get("search_deadline",b.get("deadline",0))) else str(a["id"])<str(b["id"]))
-	_label(box,trn("Биржа заказов","Job board"),20)
+	_label(box,"Биржа заказов",20)
 	var filters:=_flow(box)
 	var sort:=OptionButton.new()
 	sort.name="DarknetJobSort"
-	for title in [trn("По близости ELO","Closest Elo"),trn("По бюджету","Highest budget"),trn("Скоро истекают","Expiring first")]: sort.add_item(title)
+	for title in ["По близости ELO","По бюджету","Скоро истекают"]: sort.add_item(title)
 	sort.select(job_sort)
 	filters.add_child(sort)
 	sort.item_selected.connect(func(i):job_sort=i;job_page=0;_render())
 	var eligible:=CheckBox.new()
 	eligible.name="DarknetJobEligible"
-	eligible.text=trn("Подходящие по ELO","Eligible by Elo")
+	eligible.text="Подходящие по ELO"
 	eligible.button_pressed=job_eligible
 	filters.add_child(eligible)
 	eligible.toggled.connect(func(value):job_eligible=value;job_page=0;_render())
 	var controls:=_flow(box)
 	var pages:=maxi(1,ceili(float(rows.size())/JOB_PAGE_SIZE))
 	job_page=clampi(job_page,0,pages-1)
-	_label(controls,trn("Найдено: %d · %d/%d","Found: %d · %d/%d")%[rows.size(),job_page+1,pages],13,MUTED).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	_label(controls,"Найдено: %d · %d/%d"%[rows.size(),job_page+1,pages],13,MUTED).size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var prev:=_button(controls,"‹",_job_page.bind(-1))
 	prev.disabled=job_page==0
 	var next:=_button(controls,"›",_job_page.bind(1))
 	next.disabled=job_page+1>=pages
 	var can_accept: bool = Service.player_tier(c)!="T1" and Accounts.state(c)["own"].size()>0 and Accounts.state(c)["own"].size()<Accounts.LIMIT and Service.customer_order(c).is_empty()
-	if Service.player_tier(c)=="T1": _label(box,trn("Игроки TIER 1 не выполняют заказы DARKNET.","TIER 1 players cannot take DARKNET jobs."),13,RED)
-	if not can_accept: _label(box,trn("Нужен собственный аккаунт и один свободный слот.","An owned account and one free slot are required."),13,RED)
-	if rows.is_empty(): _label(box,trn("Нет подходящих заказов. Загляни позже.","No eligible jobs. Check back later."),13,MUTED)
+	if Service.player_tier(c)=="T1": _label(box,"Игроки TIER 1 не выполняют заказы DARKNET.",13,RED)
+	if not can_accept: _label(box,"Нужен собственный аккаунт и один свободный слот.",13,RED)
+	if rows.is_empty(): _label(box,"Нет подходящих заказов. Загляни позже.",13,MUTED)
 	var curve:=Service.player_capacity(c,int(c.get("day",1))) if not rows.is_empty() else []
 	for row in rows.slice(job_page*JOB_PAGE_SIZE,(job_page+1)*JOB_PAGE_SIZE):
 		var card:=_box(box,RAISED)
 		var line:=_flow(card)
-		var kind_label:=trn("БУСТ","BOOST")
+		var kind_label:="БУСТ"
 		_label(line,kind_label,12,GREEN)
 		_label(line,Data.alias(str(row["client"])),13,MUTED).size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		var overview:=_flow(card)
 		overview.add_child(Badge.make(int(row["start"]),host.ui_language=="ru",38))
 		_label(overview,"%d → %d ELO"%[row["start"],row["target"]],21)
-		_stat(overview,trn("Резерв заказчика","Customer reserve"),"$%d"%int(row["price"]),GREEN)
-		_stat(overview,trn("Срок работы","Work term"),trn("%d дн.","%d days")%Service.Policy.work_term(row))
-		_label(card,trn("Поиск исполнителя ещё %d дн.","Executor search: %d days left")%maxi(0,int(row.get("search_deadline",row.get("deadline",0)))-int(c.get("day",1))),12,MUTED)
+		_stat(overview,"Резерв заказчика","$%d"%int(row["price"]),GREEN)
+		_stat(overview,"Срок работы","%d дн."%Service.Policy.work_term(row))
+		_label(card,"Поиск исполнителя ещё %d дн."%maxi(0,int(row.get("search_deadline",row.get("deadline",0)))-int(c.get("day",1))),12,MUTED)
 		var priority:=Service.Business.priority_workers(row,int(c.get("day",1)))
 		var priority_ok:=priority.is_empty() or priority.has("you")
-		if priority.has("you"): _label(card,trn("Личный заказ · приоритет доверенного круга до завтра","Personal order · trusted circle priority until tomorrow"),13,GREEN)
-		elif not priority.is_empty(): _label(card,trn("Закрытый круг · публичный доступ с завтра","Private circle · public access tomorrow"),12,AMBER)
+		if priority.has("you"): _label(card,"Личный заказ · приоритет доверенного круга до завтра",13,GREEN)
+		elif not priority.is_empty(): _label(card,"Закрытый круг · публичный доступ с завтра",12,AMBER)
 		var rating_ok:=hero_elo>=int(row["target"])+100
-		if not rating_ok: _label(card,trn("Необходим ELO от %d","Requires Elo %d or higher")%(int(row["target"])+100),12,AMBER)
+		if not rating_ok: _label(card,"Необходим ELO от %d"%(int(row["target"])+100),12,AMBER)
 		var regular:=Service.player_offer(c,row,false,curve)
 		var flexible:=Service.player_offer(c,row,true,curve)
 		if not regular.is_empty():
-			_label(card,trn("Прогноз: %d матчей по плану / %d ориентир · до дня %d","Forecast: %d planned / %d estimated maps · due day %d")%[int(regular["scheduled_maps"]),int(regular["estimated_maps"]),int(regular["due"])],12,MUTED)
+			_label(card,"Прогноз: %d матчей по плану / %d ориентир · до дня %d"%[int(regular["scheduled_maps"]),int(regular["estimated_maps"]),int(regular["due"])],12,MUTED)
 			_forecast_line(card,regular)
 		var actions:=_flow(card)
 		var net:=maxi(0,int(regular.get("quote",0))-Trade.fee(int(regular.get("quote",0))))
-		var btn:=_button(actions,trn("Заявка · чистыми $%d","Bid · net $%d")%net,_service_action.bind("bid",str(row["id"])),true)
+		var btn:=_button(actions,"Заявка · чистыми $%d"%net,_service_action.bind("bid",str(row["id"])),true)
 		btn.name="DarknetAcceptService_"+str(row["id"])
 		btn.disabled=not can_accept or not priority_ok or not rating_ok or regular.is_empty() or int(regular.get("quote",0))>int(row["price"])
 		if not flexible.is_empty():
-			var alt:=_button(actions,trn("Встречная $%d · до дня %d","Counter $%d · due day %d")%[int(flexible["quote"]),int(flexible["due"])],_service_action.bind("bid_flexible",str(row["id"])))
+			var alt:=_button(actions,"Встречная $%d · до дня %d"%[int(flexible["quote"]),int(flexible["due"])],_service_action.bind("bid_flexible",str(row["id"])))
 			alt.disabled=not can_accept or not priority_ok or not rating_ok or int(flexible["quote"])>int(row["price"])
 
 func _boosters() -> void:
@@ -898,10 +898,10 @@ func _forecast_line(parent: Control,offer: Dictionary) -> void:
 	var estimate: Dictionary=offer.get("completion_forecast",{})
 	if int(estimate.get("percent",-1))<0: return
 	var percent:=int(estimate["percent"])
-	_label(parent,trn("Оценка цели к сроку: ~%d%% · выборка %d матчей","Estimated target by deadline: ~%d%% · sample %d maps")%[percent,int(estimate["sample"])],13,AMBER if percent<50 else GREEN)
-	if bool(estimate.get("similar_rating",false)): _label(parent,trn("Опыт на близком ELO","Experience at similar Elo"),11,MUTED)
-	elif int(estimate["sample"])<12: _label(parent,trn("Мало подтверждённых матчей — высокая неопределённость","Few verified maps — high uncertainty"),11,AMBER)
-	_label(parent,trn("Модельная оценка, не гарантия. Учитывает график и доступные реальные результаты.","Model estimate, not a guarantee. Uses schedule and available actual results."),11,MUTED)
+	_label(parent,"Оценка цели к сроку: ~%d%% · выборка %d матчей"%[percent,int(estimate["sample"])],13,AMBER if percent<50 else GREEN)
+	if bool(estimate.get("similar_rating",false)): _label(parent,"Опыт на близком ELO",11,MUTED)
+	elif int(estimate["sample"])<12: _label(parent,"Мало подтверждённых матчей — высокая неопределённость",11,AMBER)
+	_label(parent,"Модельная оценка, не гарантия. Учитывает график и доступные реальные результаты.",11,MUTED)
 
 func _business_finances(parent: Control,totals: Dictionary) -> void:
 	var key:=Service.Business.month_key(int(c.get("day",1)))
@@ -915,7 +915,7 @@ func _business_finances(parent: Control,totals: Dictionary) -> void:
 	if not finance_year in years: finance_year=current_year
 	var year:=finance_year
 	var card:=_box(parent,RAISED)
-	_label(card,trn("Финансы бустера","Booster finances"),22)
+	_label(card,"Финансы бустера",22)
 	var select:=OptionButton.new()
 	select.name="DarknetFinanceYear"
 	for value in years: select.add_item(str(value))
@@ -924,7 +924,7 @@ func _business_finances(parent: Control,totals: Dictionary) -> void:
 	select.item_selected.connect(func(i):finance_year=str(years[i]);_render())
 	var month_select:=OptionButton.new()
 	month_select.name="DarknetFinanceMonth"
-	month_select.add_item(trn("Текущий месяц","Current month"))
+	month_select.add_item("Текущий месяц")
 	for month in range(1,13): month_select.add_item("%s-%02d"%[year,month])
 	month_select.select(finance_month)
 	card.add_child(month_select)
@@ -932,21 +932,21 @@ func _business_finances(parent: Control,totals: Dictionary) -> void:
 	var month_key:=key if finance_month==0 else "%s-%02d"%[year,finance_month]
 	for period in [month_key,year]:
 		var data:=Service.Business.totals(totals,"you",period)
-		_label(card,(trn("Текущий месяц · ","Current month · ") if period==month_key and finance_month==0 else (trn("Месяц · ","Month · ") if period==month_key else trn("Год · ","Year · ")))+period,14,MUTED)
+		_label(card,("Текущий месяц · " if period==month_key and finance_month==0 else ("Месяц · " if period==month_key else "Год · "))+period,14,MUTED)
 		var metrics:=_flow(card)
-		_stat(metrics,trn("Чистые выплаты","Net payouts"),"$%d"%int(data["earned"]),GREEN)
-		_stat(metrics,trn("Расходы на буст","Boost spending"),"$%d"%int(data["spent"]),AMBER)
-		_stat(metrics,trn("Выполнено / сорвано","Completed / failed"),"%d / %d"%[data["completed"],data["failed"]])
-		_stat(metrics,trn("Матчи","Maps"),str(data["maps"]))
+		_stat(metrics,"Чистые выплаты","$%d"%int(data["earned"]),GREEN)
+		_stat(metrics,"Расходы на буст","$%d"%int(data["spent"]),AMBER)
+		_stat(metrics,"Выполнено / сорвано","%d / %d"%[data["completed"],data["failed"]])
+		_stat(metrics,"Матчи",str(data["maps"]))
 		var closed:=int(data["completed"])+int(data["failed"])
-		_stat(metrics,trn("Успешность","Completion"),"%d%%"%roundi(100.0*int(data["completed"])/closed) if closed>0 else "—")
+		_stat(metrics,"Успешность","%d%%"%roundi(100.0*int(data["completed"])/closed) if closed>0 else "—")
 		var net:=int(data["earned"])-int(data["spent"])
-		_stat(metrics,trn("Итог по бусту","Boost net cash"),("$%d"%net) if net>=0 else ("−$%d"%absi(net)),GREEN if net>=0 else AMBER)
+		_stat(metrics,"Итог по бусту",("$%d"%net) if net>=0 else ("−$%d"%absi(net)),GREEN if net>=0 else AMBER)
 	var months:=Service.Business.year_months(totals,"you",year)
-	_label(card,trn("Доходы и расходы · 12 месяцев","Income and expenses · 12 months"),16)
+	_label(card,"Доходы и расходы · 12 месяцев",16)
 	var legend:=_flow(card)
-	_label(legend,trn("● Выплаты","● Payouts"),12,GREEN)
-	_label(legend,trn("● Расходы","● Spending"),12,AMBER)
+	_label(legend,"● Выплаты",12,GREEN)
+	_label(legend,"● Расходы",12,AMBER)
 	var chart:=FinanceChart.new()
 	card.add_child(chart)
 	chart.setup(months,int(key.substr(5,2)) if year==current_year else 12,host.ui_language)
@@ -954,23 +954,23 @@ func _business_finances(parent: Control,totals: Dictionary) -> void:
 		var month:=str(data["month"])
 		if month>key: continue
 		_label(card,"%s  ·  +$%d  /  −$%d  ·  %d / %d"%[month,data["earned"],data["spent"],data["completed"],data["failed"]],13,MUTED)
-	_label(card,trn("Учитываются закрытые договоры. Старые данные — только сохранившаяся история; активный резерв не считается доходом.","Closed contracts only. Older data covers retained history; active escrow is not income."),11,MUTED)
+	_label(card,"Учитываются закрытые договоры. Старые данные — только сохранившаяся история; активный резерв не считается доходом.",11,MUTED)
 
 func _deals() -> void:
-	_section(root_body,trn("Мои сделки","My deals"),trn("История денег, заказов и объявлений в одном месте.","Money, orders and listings in one place."))
+	_section(root_body,"Мои сделки","История денег, заказов и объявлений в одном месте.")
 	var finances:=_box(root_body)
 	var wallet:=Service.Wallet.wallet(c,"you")
 	var totals:=Service.state(c)
 	_business_finances(root_body,totals)
 	var finance_stats:=_flow(finances)
-	_stat(finance_stats,trn("Заработано","Earned"),"$%d"%int(wallet.get("darknet_service_earned",totals["earned"])),GREEN)
-	_stat(finance_stats,trn("Списано за заказы","Customer debits"),"$%d"%int(wallet.get("darknet_service_spent",0)),AMBER)
-	_stat(finance_stats,trn("Перепродажа","Resale profit"),"$%d"%int(Trade.state(c)["resale_profit"].get("you",0)))
-	_label(finances,trn("Списания включают текущий резерв; возвраты уже вычтены.","Debits include active escrow; refunds are already deducted."),12,MUTED)
+	_stat(finance_stats,"Заработано","$%d"%int(wallet.get("darknet_service_earned",totals["earned"])),GREEN)
+	_stat(finance_stats,"Списано за заказы","$%d"%int(wallet.get("darknet_service_spent",0)),AMBER)
+	_stat(finance_stats,"Перепродажа","$%d"%int(Trade.state(c)["resale_profit"].get("you",0)))
+	_label(finances,"Списания включают текущий резерв; возвраты уже вычтены.",12,MUTED)
 	for h in totals["history"].slice(0,12):
-		_label(finances,trn("День %d · %d → %d ELO · +$%d · Комиссия $%d","Day %d · %d → %d Elo · +$%d · Fee $%d")%[int(h["closed"]),int(h["start"]),int(h.get("final_elo",h["start"])),int(h["paid"]),int(h["fee"])],13,GREEN)
+		_label(finances,"День %d · %d → %d ELO · +$%d · Комиссия $%d"%[int(h["closed"]),int(h["start"]),int(h.get("final_elo",h["start"])),int(h["paid"]),int(h["fee"])],13,GREEN)
 	var customer:=_box(root_body)
-	_label(customer,trn("Мои заказы на буст","My boost orders"),18)
+	_label(customer,"Мои заказы на буст",18)
 	var found_order:=false
 	for row in Service.state(c)["npc_history"]:
 		if row["client"]!="you": continue
@@ -978,18 +978,18 @@ func _deals() -> void:
 		var status: String=str({"COMPLETED":"Выполнен","UNASSIGNED":"Не принят","CANCELLED":"Отменён","EXPIRED":"Срок истёк","BANNED":"Блокировка","INELIGIBLE":"Исполнитель недоступен"}.get(row["status"],row["status"]))
 		var card:=_box(customer,BG)
 		var executor:=str(row.get("executor",""))
-		_label(card,Data.alias(executor) if not executor.is_empty() else trn("Без исполнителя","Unassigned"),16,TEXT)
+		_label(card,Data.alias(executor) if not executor.is_empty() else "Без исполнителя",16,TEXT)
 		_label(card,"%d → %d ELO · %s"%[int(row["start"]),int(row.get("final_elo",row["start"])),status if host.ui_language=="ru" else str(row["status"])],16,GREEN if row["status"]=="COMPLETED" else AMBER)
 		var stats:=_flow(card)
-		_stat(stats,trn("Матчей","Maps"),str(int(row.get("maps",0))))
-		_stat(stats,trn("Списано за работу","Paid for work"),"$%d"%int(row.get("paid",0)))
-		_stat(stats,trn("Возврат","Refund"),"$%d"%int(row.get("refund",0)),GREEN)
-		_label(card,trn("Закрыт: день %d","Closed: day %d")%int(row.get("closed",0)),12,MUTED)
+		_stat(stats,"Матчей",str(int(row.get("maps",0))))
+		_stat(stats,"Списано за работу","$%d"%int(row.get("paid",0)))
+		_stat(stats,"Возврат","$%d"%int(row.get("refund",0)),GREEN)
+		_label(card,"Закрыт: день %d"%int(row.get("closed",0)),12,MUTED)
 		if Room.participant(row,executor,"you"): _contract_room(card,row,executor,false)
-	if not found_order: _label(customer,trn("Нет закрытых заказов","No closed orders"),12,MUTED)
+	if not found_order: _label(customer,"Нет закрытых заказов",12,MUTED)
 	var market:=Trade.state(c)
 	var active:=_box(root_body)
-	_label(active,trn("Мои объявления","My listings"),18)
+	_label(active,"Мои объявления",18)
 	var found:=false
 	for uid in market["listings"]:
 		var lot: Dictionary=market["listings"][uid]
@@ -998,11 +998,11 @@ func _deals() -> void:
 		var account:=Trade.find(c,"you",str(uid))
 		var row:=_flow(active)
 		_label(row,"%s · $%d"%[str(account.get("name","—")),int(lot["price"])])
-		_button(row,trn("Снять","Cancel"),_trade.bind("cancel",str(uid),0))
-	if not found: _label(active,trn("Нет активных объявлений","No active listings"),12,MUTED)
+		_button(row,"Снять",_trade.bind("cancel",str(uid),0))
+	if not found: _label(active,"Нет активных объявлений",12,MUTED)
 	var history:=_box(root_body)
-	_label(history,trn("История сделок","Trade history"),18)
-	_label(history,trn("Прибыль перепродажи: $%d","Realized resale profit: $%d")%int(market["resale_profit"].get("you",0)),14,GREEN)
+	_label(history,"История сделок",18)
+	_label(history,"Прибыль перепродажи: $%d"%int(market["resale_profit"].get("you",0)),14,GREEN)
 	var ids: Array=market["history"].keys()
 	ids.sort_custom(func(a,b):return int(a)>int(b))
 	var count:=0
@@ -1010,26 +1010,26 @@ func _deals() -> void:
 		var deal: Dictionary=market["history"][id]
 		var sold: bool=deal["seller"]=="you"
 		if not sold and deal["buyer"]!="you": continue
-		_label(history,"%s · %s · %d ELO · %s$%d"%[trn("Продажа","Sale") if sold else trn("Покупка","Purchase"),str(deal["name"]),int(deal["elo"]),"+" if sold else "-",int(deal["price"])-int(deal["fee"]) if sold else int(deal["price"])],13,GREEN if sold else RED)
+		_label(history,"%s · %s · %d ELO · %s$%d"%["Продажа" if sold else "Покупка",str(deal["name"]),int(deal["elo"]),"+" if sold else "-",int(deal["price"])-int(deal["fee"]) if sold else int(deal["price"])],13,GREEN if sold else RED)
 		count+=1
 		if count>=50: break
-	if count==0: _label(history,trn("Пока нет завершённых сделок","No completed trades yet"),12,MUTED)
-	_label(root_body,trn("Старые черновики и заказы буста","Legacy drafts and boost orders"),14,MUTED)
+	if count==0: _label(history,"Пока нет завершённых сделок",12,MUTED)
+	_label(root_body,"Старые черновики и заказы буста",14,MUTED)
 	var data := Data.drafts(c)
 	for kind in ["sale","boost"]:
 		var card := _box(root_body)
-		_label(card,trn("Продажа","Sale") if kind=="sale" else trn("Буст","Boost"),17)
+		_label(card,"Продажа" if kind=="sale" else "Буст",17)
 		var rows: Dictionary=data.get(kind,{})
-		if rows.is_empty(): _label(card,trn("Нет черновиков","No drafts"),12,MUTED)
+		if rows.is_empty(): _label(card,"Нет черновиков",12,MUTED)
 		for id in rows:
 			var row: Dictionary=rows[id]
 			var line := _flow(card)
 			_label(line,"%s · %d ELO · %s"%[str(id),int(row["elo"]),("$%d"%int(row["amount"]) if kind=="sale" else "%d ELO"%int(row["amount"]))],13)
-			_button(line,trn("Удалить","Delete"),_save.bind(kind,str(id),0,true))
+			_button(line,"Удалить",_save.bind(kind,str(id),0,true))
 
 # Contract inbox is derived from actual state, not generated dialogue.
 func _failure_text(row: Dictionary) -> String:
-	var reasons: Dictionary={"NO_MATCHES":trn("Нет сыгранных матчей","No maps played"),"MINIMUM_MAPS":trn("Меньше трёх матчей","Fewer than three maps"),"NO_NET_ELO":trn("Нет чистого прироста к цели","No net progress"),"TARGET_NOT_REACHED":trn("Цель не достигнута в срок","Target not reached in time"),"SEARCH_EXPIRED":trn("Истёк срок поиска исполнителя","Search deadline expired"),"ACCOUNT_CHANGED":trn("ELO изменился до назначения","Elo changed before assignment"),"ACCOUNT_UNAVAILABLE":trn("Аккаунт недоступен","Account unavailable"),"CUSTOMER_UNAVAILABLE":trn("Заказчик недоступен","Customer unavailable"),"CUSTOMER_CANCELLED":trn("Заказчик снял заявку","Customer withdrew order"),"SERVICE_REMOVED":trn("Услуга отключена · полный возврат","Service removed · full refund")}
+	var reasons: Dictionary={"NO_MATCHES":"Нет сыгранных матчей","MINIMUM_MAPS":"Меньше трёх матчей","NO_NET_ELO":"Нет чистого прироста к цели","TARGET_NOT_REACHED":"Цель не достигнута в срок","SEARCH_EXPIRED":"Истёк срок поиска исполнителя","ACCOUNT_CHANGED":"ELO изменился до назначения","ACCOUNT_UNAVAILABLE":"Аккаунт недоступен","CUSTOMER_UNAVAILABLE":"Заказчик недоступен","CUSTOMER_CANCELLED":"Заказчик снял заявку","SERVICE_REMOVED":"Услуга отключена · полный возврат"}
 	return str(reasons.get(str(row.get("failure_reason","")),""))
 
 func _business_attention() -> int:
@@ -1049,7 +1049,7 @@ func _business_attention() -> int:
 	return count
 
 func _messages() -> void:
-	_section(root_body,trn("Закрытые каналы","Private channels"),trn("Личные сообщения участников, журнал договоров и расчёты. Не связаны с LINK или FACEIT.","Participant messages, contract logs and settlements. Separate from LINK and FACEIT."))
+	_section(root_body,"Закрытые каналы","Личные сообщения участников, журнал договоров и расчёты. Не связаны с LINK или FACEIT.")
 	var s:=Service.state(c)
 	var current:=Service.customer_order(c)
 	var own: Dictionary=s["active"]
@@ -1058,25 +1058,25 @@ func _messages() -> void:
 		if not Service.Business.priority_workers(job,int(c.get("day",1))).has("you"): continue
 		priority_offers+=1
 		var offer:=_box(root_body,RAISED)
-		_label(offer,trn("ПОВТОРНЫЙ ЗАКАЗ","RETURNING CUSTOMER"),12,GREEN)
+		_label(offer,"ПОВТОРНЫЙ ЗАКАЗ",12,GREEN)
 		_label(offer,"%s  ·  %d → %d ELO"%[Data.alias(str(job["client"])),int(job["start"]),int(job["target"])],19)
-		_label(offer,trn("Приоритет до завтра · резерв $%d","Priority until tomorrow · escrow $%d")%int(job["price"]),13,MUTED)
-		_button(offer,trn("К предложениям","View jobs"),_open_boost_mode.bind("work"),true)
+		_label(offer,"Приоритет до завтра · резерв $%d"%int(job["price"]),13,MUTED)
+		_button(offer,"К предложениям",_open_boost_mode.bind("work"),true)
 	for row in [current,own]:
 		if row.is_empty(): continue
 		var box:=_box(root_body,RAISED)
 		var other:=str(row.get("client","")) if row==own else str(row.get("executor",""))
-		_label(box,Data.alias(other) if not other.is_empty() else trn("Площадка DARKNET","DARKNET marketplace"),18)
-		_label(box,trn("Заказ %d → %d ELO · срок до дня %d","Order %d → %d Elo · due day %d")%[int(row["start"]),int(row["target"]),int(row["deadline"])],15)
+		_label(box,Data.alias(other) if not other.is_empty() else "Площадка DARKNET",18)
+		_label(box,"Заказ %d → %d ELO · срок до дня %d"%[int(row["start"]),int(row["target"]),int(row["deadline"])],15)
 		if row==current and other.is_empty():
-			_label(box,trn("Заказ размещён. Доступные предложения находятся в разделе буста.","Order posted. Available bids are in the boost section."),13,MUTED)
+			_label(box,"Заказ размещён. Доступные предложения находятся в разделе буста.",13,MUTED)
 		else:
-			_label(box,trn("Заказ принят · сыграно матчей: %d","Order accepted · maps played: %d")%int(row.get("completed_maps",0)),13,MUTED)
+			_label(box,"Заказ принят · сыграно матчей: %d"%int(row.get("completed_maps",0)),13,MUTED)
 		var request: Dictionary=row.get("extension_request",{})
-		if request.get("status","")=="PENDING": _label(box,trn("Запрос продления: +%d дн. · ожидает ответа","Extension request: +%d days · awaiting reply")%int(request.get("days",0)),13,AMBER)
-		elif request.get("status","")=="DECLINED": _label(box,trn("Продление отклонено","Extension declined"),13,AMBER)
-		elif bool(row.get("extended",false)): _label(box,trn("Продление согласовано в день %d","Extension agreed on day %d")%int(row.get("extension_day",0)),13,GREEN)
-		_button(box,trn("Открыть заказ","Open order"),_open_boost_mode.bind("work" if row==own else "customer"),true)
+		if request.get("status","")=="PENDING": _label(box,"Запрос продления: +%d дн. · ожидает ответа"%int(request.get("days",0)),13,AMBER)
+		elif request.get("status","")=="DECLINED": _label(box,"Продление отклонено",13,AMBER)
+		elif bool(row.get("extended",false)): _label(box,"Продление согласовано в день %d"%int(row.get("extension_day",0)),13,GREEN)
+		_button(box,"Открыть заказ",_open_boost_mode.bind("work" if row==own else "customer"),true)
 		if not other.is_empty(): _contract_room(box,row,"you" if row==own else other,true)
 	var closed: Array=s["history"].duplicate()
 	for row in s["npc_history"]:
@@ -1085,29 +1085,29 @@ func _messages() -> void:
 	var pages:=maxi(1,ceili(float(closed.size())/12.0))
 	var archive_page:=clampi(int(host.get_meta("darknet_archive_page",0)),0,pages-1)
 	var archive_nav:=_flow(root_body)
-	_label(archive_nav,trn("Архив каналов · %d / %d","Channel archive · %d / %d")%[archive_page+1,pages],15,MUTED)
+	_label(archive_nav,"Архив каналов · %d / %d"%[archive_page+1,pages],15,MUTED)
 	for offset in [-1,1]:
 		var button:=_button(archive_nav,"‹" if offset<0 else "›",_archive_page.bind(archive_page+offset))
 		button.disabled=archive_page+offset<0 or archive_page+offset>=pages
 	for row in closed.slice(archive_page*12,(archive_page+1)*12):
 		var box:=_box(root_body)
 		var status:=str(row.get("status",""))
-		var statuses: Dictionary={"COMPLETED":trn("Выполнен","Completed"),"EXPIRED":trn("Срок истёк","Expired"),"BANNED":trn("Блокировка","Suspended"),"CANCELLED":trn("Отменён","Cancelled"),"UNASSIGNED":trn("Не принят","Unassigned"),"INELIGIBLE":trn("Недоступен","Ineligible"),"SERVICE_REMOVED":trn("Услуга отключена","Service removed")}
-		_label(box,trn("День %d · %s","Day %d · %s")%[int(row.get("closed",0)),str(statuses.get(status,status))],17,GREEN if status=="COMPLETED" else AMBER)
-		_label(box,trn("Матчей: %d · выплата $%d · возврат $%d","Maps: %d · payment $%d · refund $%d")%[int(row.get("maps",0)),int(row.get("paid",0)),int(row.get("refund",0))],13,MUTED)
+		var statuses: Dictionary={"COMPLETED":"Выполнен","EXPIRED":"Срок истёк","BANNED":"Блокировка","CANCELLED":"Отменён","UNASSIGNED":"Не принят","INELIGIBLE":"Недоступен","SERVICE_REMOVED":"Услуга отключена"}
+		_label(box,"День %d · %s"%[int(row.get("closed",0)),str(statuses.get(status,status))],17,GREEN if status=="COMPLETED" else AMBER)
+		_label(box,"Матчей: %d · выплата $%d · возврат $%d"%[int(row.get("maps",0)),int(row.get("paid",0)),int(row.get("refund",0))],13,MUTED)
 		var why:=_failure_text(row)
 		if not why.is_empty(): _label(box,why,12,RED)
 		var executor:=str(row.get("executor","you" if row.get("client")!="you" else ""))
 		if Room.participant(row,executor,"you"): _contract_room(box,row,executor,false)
-	if priority_offers==0 and current.is_empty() and own.is_empty() and closed.is_empty(): _empty(trn("Пока тихо","All quiet"),trn("Здесь появятся реальные события твоих заказов.","Actual order events will appear here."))
+	if priority_offers==0 and current.is_empty() and own.is_empty() and closed.is_empty(): _empty("Пока тихо","Здесь появятся реальные события твоих заказов.")
 
 func _risks() -> void:
-	_section(root_body,trn("Правила и риски","Rules and risks"),trn("Теневая карьера не гарантирует прибыль или безопасность аккаунта.","A shadow career guarantees neither profit nor account safety."))
+	_section(root_body,"Правила и риски","Теневая карьера не гарантирует прибыль или безопасность аккаунта.")
 	for rule in [
-		[trn("01 / Блокировка аккаунта","01 / Account suspension"),trn("Санкции влияют на доступ к FACEIT и карьеру. При блокировке по заказу средства возвращаются заказчику.","Sanctions affect FACEIT access and career. An order ban refunds the customer."),RED],
-		[trn("02 / Резерв и выплата","02 / Escrow and payout"),trn("Комиссия 5% с округлением вниз до целого доллара. Выплата зависит от достигнутого ELO; минимум 3 матча.","5% fee rounded down to whole dollars. Payment depends on achieved Elo; minimum 3 maps."),AMBER],
-		[trn("03 / Владение аккаунтом","03 / Account ownership"),trn("Покупка не меняет навыки. Продажа последнего аккаунта лишает доступа к FACEIT; новая регистрация стоит $100.","Buying does not change skill. Selling the last account removes FACEIT access; registration costs $100."),TEXT],
-		[trn("04 / Репутация и конкуренция","04 / Reputation and competition"),trn("Заявленный ELO исполнителя может быть неверным. Проверяй историю и реальные результаты. Цена не гарантирует успех.","Claimed executor Elo may be inaccurate. Check actual order history. Price does not guarantee success."),TEXT]]:
+		["01 / Блокировка аккаунта","Санкции влияют на доступ к FACEIT и карьеру. При блокировке по заказу средства возвращаются заказчику.",RED],
+		["02 / Резерв и выплата","Комиссия 5% с округлением вниз до целого доллара. Выплата зависит от достигнутого ELO; минимум 3 матча.",AMBER],
+		["03 / Владение аккаунтом","Покупка не меняет навыки. Продажа последнего аккаунта лишает доступа к FACEIT; новая регистрация стоит $100.",TEXT],
+		["04 / Репутация и конкуренция","Заявленный ELO исполнителя может быть неверным. Проверяй историю и реальные результаты. Цена не гарантирует успех.",TEXT]]:
 		var panel:=_box(root_body)
 		_label(panel,str(rule[0]),18,rule[2])
 		_label(panel,str(rule[1]),14,MUTED)
@@ -1124,13 +1124,13 @@ func _contract_room(parent: Control,row: Dictionary,executor: String,writable: b
 	var peer:=executor if row.get("client")=="you" else str(row.get("client",""))
 	var entries:=Room.messages(row,executor,"you",host.ui_language)
 	var panel:=_box(parent,BG)
-	_label(panel,"// "+trn("ЗАКРЫТЫЙ КАНАЛ","PRIVATE CHANNEL")+"  ·  "+Data.alias(peer),12,AMBER)
+	_label(panel,"// "+"ЗАКРЫТЫЙ КАНАЛ"+"  ·  "+Data.alias(peer),12,AMBER)
 	var route_key:=token if not token.is_empty() else "legacy:"+JSON.stringify([row.get("id",""),row.get("client",""),executor,row.get("closed",0)]).sha256_text()
 	var opened: Dictionary=host.get_meta("darknet_room_open",{})
 	var expanded:=bool(opened.get(route_key,false))
 	var unread:=Room.unread(row,executor,"you")
-	var count_label:=str(entries.size())+(trn(" · новых %d"," · %d new")%unread if unread>0 else "")
-	var channel_button:=_button(panel,(trn("Свернуть","Collapse") if expanded else trn("Открыть переписку","Open conversation"))+"  ·  "+count_label,func():
+	var count_label:=str(entries.size())+(" · новых %d"%unread if unread>0 else "")
+	var channel_button:=_button(panel,("Свернуть" if expanded else "Открыть переписку")+"  ·  "+count_label,func():
 		opened[route_key]=not expanded
 		host.set_meta("darknet_room_open",opened)
 		_render.call_deferred(),expanded)
@@ -1139,11 +1139,11 @@ func _contract_room(parent: Control,row: Dictionary,executor: String,writable: b
 		if not Room.current_record(c,row,executor,"you"): return {}
 		var changed:=Room.mark_read(row,executor,"you",indices,int(load("res://scripts/chat_read_visibility.gd").stamp(c)))
 		var remaining:=Room.unread(row,executor,"you")
-		channel_button.text=trn("Свернуть","Collapse")+"  ·  "+str(entries.size())+(trn(" · новых %d"," · %d new")%remaining if remaining>0 else "")
+		channel_button.text="Свернуть"+"  ·  "+str(entries.size())+(" · новых %d"%remaining if remaining>0 else "")
 		var nav:=find_child("DarknetNav_messages",true,false) as Button
 		if nav!=null:
 			var attention:=_business_attention()
-			nav.text=trn("Сообщения","Messages")+("  ·  "+str(attention) if attention>0 else "")
+			nav.text="Сообщения"+("  ·  "+str(attention) if attention>0 else "")
 		return {"changed":changed,"confirmed":load("res://scripts/chat_read_visibility.gd").confirmed(Room.messages(row,executor,"you",host.ui_language),indices,"index",func(entry): return bool(entry["read"]))})
 	var timeline:=ContractView.new()
 	timeline.ru=host.ui_language=="ru"
@@ -1155,28 +1155,28 @@ func _contract_room(parent: Control,row: Dictionary,executor: String,writable: b
 	for old in entries.slice(0,entries.size()-count):
 		if not bool(old["mine"]) and not bool(old["read"]): hidden_unread+=1
 	if hidden_unread>0:
-		_button(panel,trn("Загрузить непрочитанные из архива · %d","Load older unread messages · %d")%hidden_unread,func():
+		_button(panel,"Загрузить непрочитанные из архива · %d"%hidden_unread,func():
 			shown[route_key]=entries.size()
 			host.set_meta("darknet_room_history",shown)
 			_render.call_deferred(),true)
 	if count<entries.size():
-		_button(panel,trn("Показать ещё сообщения","Show older messages"),func():
+		_button(panel,"Показать ещё сообщения",func():
 			shown[route_key]=count+20
 			host.set_meta("darknet_room_history",shown)
 			_render.call_deferred())
 	for entry in entries.slice(entries.size()-count):
 		var bubble:=_box(panel,RAISED if bool(entry["mine"]) else PANEL)
-		var author:=trn("Ты","You") if bool(entry["mine"]) else Data.alias(peer)
-		_label(bubble,"%s  ·  %s %d  ·  %02d:%02d"%[author,trn("День","Day"),int(entry["day"]),floori(float(entry["minute"])/60.0),int(entry["minute"])%60],12,GREEN if bool(entry["mine"]) else AMBER)
+		var author:="Ты" if bool(entry["mine"]) else Data.alias(peer)
+		_label(bubble,"%s  ·  %s %d  ·  %02d:%02d"%[author,"День",int(entry["day"]),floori(float(entry["minute"])/60.0),int(entry["minute"])%60],12,GREEN if bool(entry["mine"]) else AMBER)
 		if entry.has("quoted_text"):
 			var quote:=_box(bubble,BG)
-			_label(quote,trn("↳ Ответ на сообщение","↳ Reply to message"),11,AMBER)
+			_label(quote,"↳ Ответ на сообщение",11,AMBER)
 			_label(quote,str(entry["quoted_text"]),12,MUTED)
 		_label(bubble,str(entry["text"]),14,TEXT)
 		if bool(entry["mine"]): _label(bubble,str(load("res://scripts/chat_read_visibility.gd").delivery(host.ui_language=="ru",bool(entry["read"]),entry.get("read_minute"))),11,MUTED)
 		elif not bool(entry["read"]): observer.watch(bubble,int(entry["index"]),bubble)
 	if not entries.is_empty():
-		var jump:=_button(panel,trn("К первому непрочитанному","Jump to first unread"),func():
+		var jump:=_button(panel,"К первому непрочитанному",func():
 			var ancestor: Node=panel.get_parent()
 			while ancestor!=null and not ancestor is ScrollContainer: ancestor=ancestor.get_parent()
 			if ancestor is ScrollContainer:
@@ -1184,17 +1184,17 @@ func _contract_room(parent: Control,row: Dictionary,executor: String,writable: b
 				observer.jump_unread())
 		panel.move_child(jump,timeline.get_index()+1)
 		jump.disabled=unread==0
-	if entries.is_empty(): _label(panel,trn("Переписка пока пуста.","No private messages yet."),13,MUTED)
+	if entries.is_empty(): _label(panel,"Переписка пока пуста.",13,MUTED)
 	if not writable or token.is_empty():
-		_label(panel,trn("Архив: отправка недоступна.","Archive: sending unavailable."),12,MUTED)
+		_label(panel,"Архив: отправка недоступна.",12,MUTED)
 		return
 	if entries.size()>=Room.LIMIT:
-		_label(panel,trn("Лимит канала достигнут. Старые сообщения сохранены.","Channel limit reached. Older messages are retained."),12,AMBER)
+		_label(panel,"Лимит канала достигнут. Старые сообщения сохранены.",12,AMBER)
 		return
 	var drafts: Dictionary=host.get_meta("darknet_room_drafts",{})
 	var input:=LineEdit.new()
 	input.name="DarknetPrivateMessage"
-	input.placeholder_text=trn("Сообщение участнику договора…","Message the other participant…")
+	input.placeholder_text="Сообщение участнику договора…"
 	input.max_length=300
 	input.text=str(drafts.get(token,""))
 	input.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -1202,9 +1202,9 @@ func _contract_room(parent: Control,row: Dictionary,executor: String,writable: b
 	input.text_changed.connect(func(value: String):
 		drafts[token]=value
 		host.set_meta("darknet_room_drafts",drafts))
-	_button(panel,trn("Отправить","Send"),_send_contract_message.bind(token,input),true)
+	_button(panel,"Отправить",_send_contract_message.bind(token,input),true)
 	input.text_submitted.connect(func(_value: String): _send_contract_message(token,input))
-	_label(panel,trn("Только участники договора. Ответ зависит от игрового времени и занятости. Переписка не изменяет условия заказа.","Contract participants only. Replies depend on game time and availability. Chat does not change order terms."),11,MUTED)
+	_label(panel,"Только участники договора. Ответ зависит от игрового времени и занятости. Переписка не изменяет условия заказа.",11,MUTED)
 
 func _send_contract_message(token: String,input: LineEdit) -> void:
 	if not is_instance_valid(input) or not input.editable or host.match_busy or host.activity_busy or host.planner_running or host.room_open: return
@@ -1217,18 +1217,18 @@ func _send_contract_message(token: String,input: LineEdit) -> void:
 	var old: Variant=row.get(Room.CHAT,[])
 	if old is Array: old=old.duplicate(true)
 	if not Room.send(c,token,"you",input.text):
-		input.tooltip_text=trn("Сообщение не отправлено: пустой текст, повтор или лимит канала.","Not sent: empty text, duplicate or channel limit.")
+		input.tooltip_text="Сообщение не отправлено: пустой текст, повтор или лимит канала."
 		return
 	if not saver.stage_career(c):
 		if existed: row[Room.CHAT]=old
 		else: row.erase(Room.CHAT)
-		notice=trn("Не удалось сохранить сообщение.","Message could not be saved.")
+		notice="Не удалось сохранить сообщение."
 	else:
 		var drafts: Dictionary=host.get_meta("darknet_room_drafts",{})
 		drafts.erase(token)
 		host.set_meta("darknet_room_drafts",drafts)
 		input.editable=false
-		notice=trn("Сообщение записано в канал договора.","Message recorded in the contract channel.")
+		notice="Сообщение записано в канал договора."
 	_render.call_deferred()
 
 
