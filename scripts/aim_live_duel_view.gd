@@ -96,8 +96,8 @@ func _draw() -> void:
             left_health = 1.0 - fall
         elif loser == 1:
             right_health = 1.0 - fall
-    _draw_health_bar(left_base.x, h - 10.0, left_health, BLUE)
-    _draw_health_bar(right_base.x, h - 10.0, right_health, RED)
+    _draw_health_bar(left_base.x, 34.0, left_health, BLUE)
+    _draw_health_bar(right_base.x, 34.0, right_health, RED)
 
     if not has_event or winner not in [0, 1]:
         _draw_text("РАЗМИНКА  ·  БОЙЦЫ ГОТОВЫ", center + Vector2(0, 30), 10, MUTED, HORIZONTAL_ALIGNMENT_CENTER, w * 0.38)
@@ -140,7 +140,7 @@ func _draw() -> void:
     var killed := str(event_data.get("victim", opponent_name if winner == 0 else player_name))
     var weapon := str(event_data.get("weapon", "AK-47"))
     var shots := maxi(1, int(event_data.get("shots", 1)))
-    var bullet_caption := "ПУЛЯ" if shots == 1 else "ПУЛИ"
+    var bullet_caption := "ПУЛЯ" if shots == 1 else ("ПУЛИ" if shots in [2, 3, 4] else "ПУЛЬ")
     var reaction := int(event_data.get("reaction_ms", 0))
     var detail := "%s  ·  %d %s  ·  %d МС" % [zone_label, shots, bullet_caption, reaction]
     _draw_text(detail, Vector2(w * 0.5, h - 30), 9, IMPACT, HORIZONTAL_ALIGNMENT_CENTER, w * 0.52)
