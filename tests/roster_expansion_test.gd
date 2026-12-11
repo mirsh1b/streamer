@@ -219,15 +219,26 @@ func _initialize() -> void:
 	assert(media_legacy["faceit_players"].size()==Streamers.TOTAL)
 	assert(media_legacy["faceit_players"].slice(0,1300)==media_original)
 	var minted:=0
+	var media_count:=0
 	var goals: Dictionary={}
 	for slot in range(1300,Streamers.TOTAL):
 		var p: Dictionary=media_legacy["faceit_players"][slot]
 		var id: String=Streamers.seed_identity(slot)
 		var source:=Streamers.roster_profile(id)
-		assert(p["id"]==id and p["npc_category"]=="STREAMER" and source["media_pack_v1"])
+		assert(p["id"]==id and p["npc_category"]=="STREAMER")
 		assert(p["matches"]==0 and p["history"].is_empty())
+		assert(p["preferred_role"]==source["role"])
+		# Evgeniy25CM was added as a sourced FACEIT profile between media-pack
+		# append batches. Keep him in the world, but do not misclassify him as
+		# a fictional media personality or require a media-only dialogue pack.
+		if not bool(source.get("media_pack_v1",false)):
+			assert(source["reference_status"]=="PUBLIC_ELO" and int(source.get("source_elo",0))>0)
+			assert(p["reference_stats"].get("source_elo")==source["source_elo"])
+			assert(Bio.describe(p,"ru")["kind"]=="REFERENCE" and Bio.describe(p,"en")["kind"]=="REFERENCE")
+			continue
+		media_count+=1
 		assert(source["reference_status"]=="FICTION" and Bio.describe(p,"ru")["kind"]=="FICTION" and Bio.describe(p,"en")["kind"]=="FICTION")
-		assert(p["preferred_role"]==source["role"] and p["development"]["signature_style"]==source["legend_stats"]["style"])
+		assert(p["development"]["signature_style"]==source["legend_stats"]["style"])
 		assert(p.get("link_identity",{}).get("link_uid","")!="")
 		var media_trait:=Personality.traits(id)
 		assert(media_trait["curated"] and media_trait["style"]==source["media_traits"][0] and media_trait["ambition"]==source["media_traits"][3])
@@ -237,6 +248,7 @@ func _initialize() -> void:
 		assert(Personas.phrase(p,"GENERAL",1,"ru").contains(goal[0]))
 		assert(Personality.media_goal("npc_alt_"+id.trim_prefix("npc_")+"_1").is_empty())
 		minted+=int(p["elo"])
+	assert(media_count==64,"Expected 64 fictional media-pack NPCs; separately sourced NPCs remain in the appended roster")
 	assert(int(media_legacy["faceit_accounts"]["minted_elo"])==old_minted+minted)
 	var media_once: Array=media_legacy["faceit_players"].duplicate(true)
 	World.ensure_world(media_legacy)
