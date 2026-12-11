@@ -150,7 +150,10 @@ static func build(ui) -> void:
 			for e in Market.state(c)["news"]:
 				if tag not in [str(e.get("from","")),str(e.get("to",""))]: continue
 				var p := World.profile(c,str(e.get("id","")))
-				line(ui,transfer_rows,"%s · %s → %s · $%d"%[p.get("name",e.get("id","")),e.get("from",""),e.get("to",""),e.get("fee",0)],D.WHITE)
+				var transfer := HBoxContainer.new()
+				transfer_rows.add_child(transfer)
+				transfer.add_child(ui._nickname_button(str(e.get("id","")),str(p.get("name",e.get("id",""))),14,D.WHITE))
+				line(ui,transfer,"%s → %s · $%d"%[e.get("from",""),e.get("to",""),e.get("fee",0)],D.WHITE)
 				count+=1
 			if count==0: line(ui,transfer_rows,loc(ui,"Трансферов пока нет","No transfers yet"))
 		3:
