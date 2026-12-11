@@ -3019,13 +3019,13 @@ static func attribute_panel(ui, parent: Control, development: Dictionary) -> voi
 	parent.add_child(history_bar)
 	var current_roots: Array[Control]=[]
 	var historical_roots: Array[Control]=[]
-	var history_button := ui._button("30 ДНЕЙ НАЗАД" if ru else "30 DAYS AGO",Callable(ui,"_toggle_training_history").bind(history_bar,current_roots,historical_roots,historical_day),false)
+	var history_button: Button = ui._button("30 ДНЕЙ НАЗАД" if ru else "30 DAYS AGO",Callable(ui,"_toggle_training_history").bind(history_bar,current_roots,historical_roots,historical_day),false)
 	history_button.name="TrainingHistoryToggle"
 	history_button.custom_minimum_size=Vector2(178,36)
 	history_button.disabled=historical_state.is_empty()
 	history_button.tooltip_text=("Показать точные характеристики на 30 игровых дней раньше." if ru else "Show the exact player attributes from 30 in-game days earlier.")
 	history_bar.add_child(history_button)
-	var history_hint := ui._label("",12,MUTED,false)
+	var history_hint: Label = ui._label("",12,MUTED,false)
 	history_hint.name="TrainingHistoryHint"
 	history_hint.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	history_hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
