@@ -41,16 +41,17 @@ static func label(parent: Control, value: String, size: int=14, color: Color=INK
 	l.text=value
 	l.add_theme_color_override("font_color",color)
 	l.add_theme_font_size_override("font_size",size)
-	if size>=16: l.add_theme_font_override("font",heading_font())
+	if size>=16: l.add_theme_font_override("font",heading_font(parent.get_theme_default_font()))
 	l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	parent.add_child(l)
 	return l
 
 static var _heading: FontVariation
-static func heading_font() -> FontVariation:
-	if _heading==null:
+static func heading_font(base: Font = null) -> FontVariation:
+	if base==null: base=ThemeDB.fallback_font
+	if _heading==null or _heading.base_font!=base:
 		_heading=FontVariation.new()
-		_heading.base_font=ThemeDB.fallback_font
+		_heading.base_font=base
 		_heading.variation_embolden=0.55
 	return _heading
 
@@ -161,7 +162,7 @@ static func _responsive_columns(ui,parent: Control,breakpoint: float,gap: int) -
 static func columns(ui, parent: Control) -> BoxContainer:
 	var row: BoxContainer=HBoxContainer.new() if ui.page_scroll.size.x>=1180 else VBoxContainer.new()
 	row.add_theme_constant_override("separation",10)
-	row.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	row.size_flags_vertical=Control.SIZE_EXPAND_FILL if row is HBoxContainer else Control.SIZE_SHRINK_BEGIN
 	parent.add_child(row)
 	return row
 
@@ -319,7 +320,7 @@ static func classic(ui, parent: Control, s: Dictionary) -> void:
 	var ranked := people.duplicate()
 	ranked.sort_custom(func(a,b): return int(a["elo"])>int(b["elo"]))
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size.y=300
+	scroll.custom_minimum_size.y=clampf(ui.page_scroll.size.y*0.42,180.0,420.0)
 	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	members.add_child(scroll)
@@ -446,7 +447,7 @@ static func general(ui, body: Control, s: Dictionary, group: String, joined: boo
 	var scroll := ScrollContainer.new()
 	scroll.name="LinkPublicHistory"
 	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
-	scroll.custom_minimum_size.y=250
+	scroll.custom_minimum_size.y=clampf(ui.page_scroll.size.y*0.48,180.0,460.0)
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(scroll)
 	var history := VBoxContainer.new()
@@ -1545,7 +1546,7 @@ static func lfg(ui, parent: Control) -> void:
 		button(ui,side,loc(ui,"Перейти в FACEIT","Open FACEIT"),Callable(ui,"_faceit_open_play"),CYAN,true)
 	var status := label(body,"",13,MUTED)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size.y=320
+	scroll.custom_minimum_size.y=clampf(ui.page_scroll.size.y*0.48,180.0,480.0)
 	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(scroll)
