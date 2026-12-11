@@ -220,7 +220,7 @@ func _legacy_dm_wants(c: Dictionary,p: Dictionary,day: int,minute: int,bucket: i
 		chance *= 1.30
 	chance *= lerpf(1.0,0.43,float(DM.npc_minutes(p,day))/DM.NPC_DM_LIMIT)
 	chance *= Activity.daily_mode_interest(p,day,"DM")*DM.TrainingPlan.motivation(p,day)*DM.Habits.interest(DM.npc_habit(p,day))
-	if Activity.count(p,day)>0 and Activity.count(p,day)<Activity.daily_limit(p,day):
+	if Activity.count(p,day)>0:
 		chance *= 1.12
 	return DM._personal_choice(p,"dm-arrival/%d"%bucket,100)<clampi(roundi(chance),2,90)
 
