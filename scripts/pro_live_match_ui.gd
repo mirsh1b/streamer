@@ -203,9 +203,11 @@ static func _team_identity(ui,parent: Control,team: Dictionary,side: int,team_ze
 		name_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		name_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		if side==1: name_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+		stack.add_child(name_label)
 	var team_label:="КОМАНДА A" if side==0 else "КОМАНДА B"
 	var subtitle:=_label(null,stack,team_label+" · "+_side_caption(team_zero_ct,side),9,tint,true)
 	if side==1: subtitle.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	stack.add_child(subtitle)
 	if side==0:
 		row.add_child(logo)
 		row.add_child(stack)
