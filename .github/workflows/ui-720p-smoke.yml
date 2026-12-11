@@ -71,7 +71,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: matchroom-720p-godot-4-8
+          name: matchroom-720p-godot-4-7-2
           path: |
             test-output/import.log
             test-output/career_boot_fast_test.log
