@@ -23,7 +23,7 @@ static func month_bounds(day: int) -> Vector2i:
 	if month==2 and year%4==0 and (year%100!=0 or year%400==0): length=29
 	return Vector2i(first,first+length-1)
 
-static func month_title(day: int, language: String = "en") -> String:
+static func month_title(day: int, _language: String = "ru") -> String:
 	var current := date(day)
-	var names := ["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"] if language=="ru" else ["January","February","March","April","May","June","July","August","September","October","November","December"]
+	var names := ["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"]
 	return "%s %d"%[names[int(current["month"])-1],int(current["year"])]
