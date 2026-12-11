@@ -3,16 +3,16 @@ const NeutralPalette = preload("res://scripts/ui_neutral_palette.gd")
 
 # FACEIT matchmaking visual components. All actions and validation stay in
 # their existing gameplay controllers; no timers or simulation work here.
-const ORANGE:=Color("#ff692c")
-const INK:=Color("#f0f3f8")
-const MUTED:=Color("#a8b4c3")
+const ORANGE:=Color("#ff5500")
+const INK:=Color("#f3f3f3")
+const MUTED:=Color("#b3b3b3")
 static var _shade: GradientTexture2D
 static var _invite: Texture2D
 
 static func skin(fill: Color,edge: Color,radius: int=8,pad: int=8,accent: bool=false) -> StyleBoxFlat:
 	var s:=StyleBoxFlat.new()
-	s.bg_color=NeutralPalette.surface(fill)
-	s.border_color=NeutralPalette.surface(edge)
+	s.bg_color=NeutralPalette.faceit_surface(fill)
+	s.border_color=NeutralPalette.faceit_surface(edge)
 	s.set_border_width_all(1)
 	if accent: s.border_width_top=3
 	s.set_corner_radius_all(radius)
@@ -24,7 +24,7 @@ static func surface(body: VBoxContainer,accent: bool=false) -> void:
 	if margin==null: return
 	var panel:=margin.get_parent() as PanelContainer
 	if panel==null: return
-	panel.add_theme_stylebox_override("panel",skin(Color("#201b2b") if accent else Color("#142337"),Color("#b06743") if accent else Color("#304c70"),8,0,accent))
+	panel.add_theme_stylebox_override("panel",skin(Color("#1e1e1e") if accent else Color("#222222"),Color("#b06743") if accent else Color("#464646"),8,0,accent))
 	for side in ["top","bottom","left","right"]: margin.add_theme_constant_override("margin_"+side,11)
 	body.add_theme_constant_override("separation",8)
 
@@ -45,8 +45,8 @@ static func cta(button: Button,searching: bool) -> void:
 		if state=="hover": s.bg_color=fill.lightened(0.13)
 		elif state=="pressed": s.bg_color=fill.darkened(0.16)
 		elif state=="disabled":
-			s.bg_color=Color("#18243a")
-			s.border_color=Color("#354d69")
+			s.bg_color=Color("#242424")
+			s.border_color=Color("#484848")
 		elif state=="focus":
 			s.draw_center=false
 			s.border_color=Color("#ffca9e")
@@ -55,14 +55,14 @@ static func cta(button: Button,searching: bool) -> void:
 	button.add_theme_color_override("font_color",INK)
 	button.add_theme_color_override("font_hover_color",Color.WHITE)
 	button.add_theme_color_override("font_pressed_color",Color.WHITE)
-	button.add_theme_color_override("font_disabled_color",Color("#8094b4"))
+	button.add_theme_color_override("font_disabled_color",Color("#929292"))
 
 # Search telemetry is presentation only. Values are supplied by the
 # controller after each settled world step; no extra matchmaking pass.
 static func _search_metric(ui, grid: GridContainer, caption: String, tint: Color, node_name: String) -> Label:
 	var card := PanelContainer.new()
 	card.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	var surface_style:=skin(Color("#101e32").lerp(tint,0.13),Color("#2a4668").lerp(tint,0.65),7,9)
+	var surface_style:=skin(Color("#1e1e1e").lerp(tint,0.13),Color("#414141").lerp(tint,0.65),7,9)
 	surface_style.border_width_left=3
 	card.add_theme_stylebox_override("panel",surface_style)
 	grid.add_child(card)
@@ -98,12 +98,12 @@ static func search_console(ui, parent: Control, compact: bool=false) -> Dictiona
 	grid.add_theme_constant_override("h_separation",6)
 	grid.add_theme_constant_override("v_separation",6)
 	root.add_child(grid)
-	var elapsed := _search_metric(ui,grid,"◷  В ОЧЕРЕДИ, МИН" if ru else "◷  WAIT, MIN",Color("#71c9ff"),"FaceitSearchElapsed")
+	var elapsed := _search_metric(ui,grid,"◷  В ОЧЕРЕДИ, МИН" if ru else "◷  WAIT, MIN",Color("#ffad77"),"FaceitSearchElapsed")
 	var radius := _search_metric(ui,grid,"◇  ДИАПАЗОН ELO" if ru else "◇  ELO RANGE",ORANGE,"FaceitSearchRadius")
 	var queued := _search_metric(ui,grid,"◉  NPC ИЩУТ" if ru else "◉  NPCS QUEUED",Color("#b9a2ff"),"FaceitSearchQueued")
 	var compatible := _search_metric(ui,grid,"✓  ПОДХОДЯТ ПО ELO" if ru else "✓  RATING COMPATIBLE",Color("#79e4b2"),"FaceitSearchCompatible")
 	var slots_panel:=PanelContainer.new()
-	slots_panel.add_theme_stylebox_override("panel",skin(Color("#10263a"),Color("#315e7a"),7,4 if compact else 8))
+	slots_panel.add_theme_stylebox_override("panel",skin(Color("#242424"),Color("#535353"),7,4 if compact else 8))
 	root.add_child(slots_panel)
 	var slots_body:=VBoxContainer.new()
 	slots_body.add_theme_constant_override("separation",3 if compact else 6)
@@ -126,7 +126,7 @@ static func search_console(ui, parent: Control, compact: bool=false) -> Dictiona
 		slots_row.add_child(cell)
 		slots.append(cell)
 	var slot_styles: Array[StyleBoxFlat]=[
-		skin(Color("#152e4b"),Color("#315b84"),3,0),
+		skin(Color("#2b2b2b"),Color("#525252"),3,0),
 		skin(Color("#206f55"),Color("#79e4b2"),3,0),
 		skin(Color("#694723"),Color("#ffb568"),3,0),
 		skin(Color("#30234d"),Color("#8663c1"),3,0)]
@@ -139,7 +139,7 @@ static func search_console(ui, parent: Control, compact: bool=false) -> Dictiona
 	bar.step=0.0
 	bar.show_percentage=false
 	bar.custom_minimum_size.y=7
-	bar.add_theme_stylebox_override("background",skin(Color("#101d32"),Color("#345277"),4,0))
+	bar.add_theme_stylebox_override("background",skin(Color("#1d1d1d"),Color("#4c4c4c"),4,0))
 	bar.add_theme_stylebox_override("fill",skin(ORANGE,ORANGE,4,0))
 	root.add_child(bar)
 	var hint: Label=ui._label("",12,MUTED,false)
@@ -186,7 +186,7 @@ static func refresh_search_console(controls: Dictionary, data: Dictionary, ru: b
 	else:
 		hint="Подбор состава и принятие приглашений." if ru else "Assembling teams and checking invitations."
 	_caption(controls["hint"],hint)
-	var state_ink:=Color("#ffb568") if cancelling or queued<needed or (compatible>=0 and compatible<needed) else Color("#79e4b2") if compatible>=needed else Color("#a8b4c3")
+	var state_ink:=Color("#ffb568") if cancelling or queued<needed or (compatible>=0 and compatible<needed) else Color("#79e4b2") if compatible>=needed else Color("#b3b3b3")
 	var compatible_label: Label=controls["compatible"]
 	var live_label: Label=controls["live"]
 	var hint_label: Label=controls["hint"]
@@ -236,7 +236,7 @@ static func portrait(parent: Control,texture: Texture2D,height: float,action: Ca
 	button.add_child(frame)
 	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var paint:=func(active: bool):
-		var outline:=skin(Color.TRANSPARENT,ORANGE if active or own else Color("#4b6071"),5,0)
+		var outline:=skin(Color.TRANSPARENT,ORANGE if active or own else Color("#595959"),5,0)
 		outline.draw_center=false
 		outline.set_border_width_all(2 if active or own else 1)
 		frame.add_theme_stylebox_override("panel",outline)
@@ -334,7 +334,7 @@ static func map_card(parent: Control,map_name: String,texture: Texture2D,action:
 static func paint_map(button: Button,selected: bool,allow_hover: bool=true) -> void:
 	var hover:=allow_hover and button.is_hovered() and not button.disabled
 	var emphasis:=selected or hover or button.has_focus()
-	var outline:=skin(Color.TRANSPARENT,ORANGE if emphasis else Color("#4b5762"),4,0)
+	var outline:=skin(Color.TRANSPARENT,ORANGE if emphasis else Color("#525252"),4,0)
 	outline.draw_center=false
 	outline.set_border_width_all(2 if emphasis else 1)
 	if selected: outline.border_width_bottom=4
