@@ -71,7 +71,7 @@ static func dm_today(c: Dictionary) -> int:
 
 # Use actual server admission, energy expenditure, training and calendar
 # settlement. There is no separate fast-forward score generator.
-static func _dm_session(c: Dictionary,p: Dictionary,advance: Callable,reserve: int) -> String:
+static func _dm_session(c: Dictionary,p: Dictionary,advance: Callable,reserve: int,stop_requested: Callable=Callable()) -> String:
 	var minutes_left := int(p["dm_minutes"])-dm_today(c)
 	if minutes_left<DM.STEP: return ""
 	if not DM.reason(c).is_empty(): return ""
@@ -91,6 +91,7 @@ static func _dm_session(c: Dictionary,p: Dictionary,advance: Callable,reserve: i
 	if not DM.join(c,server,str(p["dm_weapon"]),"BALANCED"): return ""
 	var played := 0
 	while played<minutes_left and DM.reason(c).is_empty():
+		if _stopping(stop_requested): break
 		var at := int(Calendar.state(c)["minute"])
 		if at+DM.STEP>Calendar.NIGHT or (reserve>0 and at+DM.STEP>=Calendar.CUP_TIME): break
 		if int(Calendar.state(c)["energy"])<=reserve*Calendar.MATCH_ENERGY: break
@@ -183,7 +184,11 @@ static func _contract_observe(c: Dictionary,reason: String) -> void:
 	var history=load("res://scripts/darknet_work_history.gd")
 	history.observe(service,"you",(int(c.get("day",1))-1)*1440+int(Calendar.state(c)["minute"]),reason,"planner")
 
-static func step(c: Dictionary, advance: Callable) -> String:
+static func _stopping(stop_requested: Callable) -> bool:
+	return stop_requested.is_valid() and bool(stop_requested.call())
+
+static func step(c: Dictionary, advance: Callable, stop_requested: Callable=Callable(), sleep_advance: Callable=Callable()) -> String:
+	if _stopping(stop_requested): return "STOPPED"
 	var service: Dictionary = c.get("darknet_service",{}).get("active",{})
 	if not service.is_empty() and (str(service.get("kind",""))!="BOOST" or int(service.get("target",0))<=int(service.get("start",0)) or int(c.get("day",1))>int(service.get("deadline",0)) or Calendar.Moderation.banned(c,"you") or str(c.get("pro_career",{}).get("contract",{}).get("tier",""))=="T1"):
 		var jobs = load("res://scripts/darknet_service.gd")
@@ -194,12 +199,19 @@ static func step(c: Dictionary, advance: Callable) -> String:
 	if minute < Calendar.MORNING or minute >= Calendar.NIGHT:
 		var start := Calendar.stamp(c)
 		var slept := Calendar.minutes_to_morning(c)
-		await advance.call(slept,true,[])
-		Calendar.complete_sleep(c,slept)
-		Dynamic.activity(c,"SLEEP")
-		Calendar.record(c,"SLEEP",start)
+		var start_minute := int(s["minute"])
+		if sleep_advance.is_valid():
+			await sleep_advance.call(slept,true,[])
+		else:
+			await advance.call(slept,true,[])
+		# Credit only elapsed sleep when cancelled, not a full night's recovery.
+		var elapsed := clampi((int(c["day"])-day)*1440+int(Calendar.state(c)["minute"])-start_minute,0,slept)
+		if elapsed>0:
+			Calendar.complete_sleep(c,elapsed)
+			Dynamic.activity(c,"SLEEP")
+			Calendar.record(c,"SLEEP",start)
 		prune(c)
-		return "SLEEP"
+		return "SLEEP" if elapsed>0 else "STOPPED"
 	var p := plan(c,day)
 	var training_index := int(s["training"])
 	var faceit_count := _faceit_today(c)
@@ -213,11 +225,13 @@ static func step(c: Dictionary, advance: Callable) -> String:
 		var dm_pending := dm_today(c)<int(p["dm_minutes"])
 		var aim_pending := int(s["aim"])<int(p["aim_duels"])
 		if dm_pending and int(s["energy"])>reserve*Calendar.MATCH_ENERGY:
-			var dm_result := await _dm_session(c,p,advance,reserve)
+			var dm_result := await _dm_session(c,p,advance,reserve,stop_requested)
 			if not dm_result.is_empty(): return dm_result
+			if _stopping(stop_requested): return "STOPPED"
 		if aim_pending:
 			var aim_result := await _aim_session(c,p,advance,reserve)
 			if not aim_result.is_empty(): return aim_result
+			if _stopping(stop_requested): return "STOPPED"
 		if (dm_pending or aim_pending) and Calendar.reason(c,"REST").is_empty() and (int(s["energy"])<=Calendar.AIM_ENERGY+reserve*Calendar.MATCH_ENERGY or float(Form.ensure(c)["fatigue"])>=Calendar.FATIGUE_LIMIT):
 			await _rest(c,advance)
 			return "REST"
@@ -268,7 +282,7 @@ static func step(c: Dictionary, advance: Callable) -> String:
 				var waited := 0
 				SharedQueue.begin_human(c,party,search_start)
 				for stage in range(11):
-					if not Calendar.reason(c,kind).is_empty(): break
+					if _stopping(stop_requested) or not Calendar.reason(c,kind).is_empty(): break
 					var radius := int(ranges[mini(stage,ranges.size()-1)])
 					SharedQueue.set_human_radius(c,radius)
 					lobby = World.search_shared(c,party,map_name,seed_value,radius)
@@ -285,6 +299,7 @@ static func step(c: Dictionary, advance: Callable) -> String:
 					if elapsed<=waited: break
 					waited=elapsed
 				SharedQueue.release_human(c)
+				if _stopping(stop_requested): return "STOPPED"
 				if lobby.get("ours",[]).size()==5 and lobby.get("theirs",[]).size()==5 and Calendar.begin(c,kind):
 					start=Calendar.stamp(c)
 					World.claim_shared(c,lobby)

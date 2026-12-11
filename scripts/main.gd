@@ -4254,12 +4254,16 @@ func _advance_clock(minutes: int, occupied: bool = false, extra_excluded: Array 
 
 # Cooperative planner-only advancement. Do not yield halfway through the
 # calendar mutation itself; finish all LIVE rounds before settling the activity.
-func _advance_planner_clock(minutes: int, occupied: bool = false, extra_excluded: Array = []) -> void:
+func _planner_stop_requested() -> bool:
+	return planner_cancel or close_requested
+
+func _advance_planner_clock(minutes: int, occupied: bool = false, extra_excluded: Array = [], interrupt_sleep: bool=false) -> void:
 	var excluded: Array = aim_busy_ids.duplicate()
 	excluded.append_array(extra_excluded)
 	excluded.append_array(party_ids)
 	var started := Time.get_ticks_usec()
-	await Calendar.advance(career,minutes,occupied,excluded,get_tree(),Callable(self,"_advance_live_segment").bind(get_tree()),planner_profile)
+	var interrupt := Callable(self,"_planner_stop_requested") if not occupied or interrupt_sleep else Callable()
+	await Calendar.advance(career,minutes,occupied,excluded,get_tree(),Callable(self,"_advance_live_segment").bind(get_tree()),planner_profile,Callable(),interrupt)
 	planner_profile["calendar_us"] = int(planner_profile.get("calendar_us",0))+Time.get_ticks_usec()-started
 	started = Time.get_ticks_usec()
 	Aim.expire(career)
@@ -4421,8 +4425,8 @@ func _refresh_time_controls() -> void:
 			clock_toggle_buttons.remove_at(index)
 			continue
 		if planner_running:
-			button.text = ("СОХРАНЕНИЕ" if planner_step_name=="SAVE" else ("ОСТАНОВКА" if planner_cancel else "СТОП")) if ui_language=="ru" else ("SAVING" if planner_step_name=="SAVE" else ("STOPPING" if planner_cancel else "STOP"))
-			button.tooltip_text = "Завершить текущую активность и сохранить" if ui_language=="ru" else "Finish current activity and save"
+			button.text = ("ОСТАНОВКА" if planner_cancel else "СТОП") if ui_language=="ru" else ("STOPPING" if planner_cancel else "STOP")
+			button.tooltip_text = "Остановить на безопасном шаге; сохранение в фоне" if ui_language=="ru" else "Stop at a safe boundary; save in background"
 			button.disabled = planner_cancel
 		else:
 			var search_clock := match_busy and pending_lobby.is_empty() and not room_open
@@ -5253,10 +5257,8 @@ func _refresh_planner_estimate() -> void:
 	if is_instance_valid(pace): pace.text = _planner_duration(rate) if rate>0.0 else "—"
 	if is_instance_valid(progress): progress.value = fraction*100.0
 	if is_instance_valid(detail):
-		if planner_running and planner_step_name=="SAVE":
-			detail.text = "Сохранение на диск…" if ru else "Saving to disk…"
-		elif planner_running and planner_cancel:
-			detail.text = "Завершаем текущую активность…" if ru else "Finishing current activity…"
+		if planner_running and planner_cancel:
+			detail.text = "Остановка запрошена · завершаем безопасный шаг…" if ru else "Stop requested · settling the current step…"
 		elif rate<=0.0:
 			detail.text = "Оценка появится после первого игрового часа." if ru else "Estimate available after the first simulated hour."
 		else:
@@ -5276,10 +5278,8 @@ func _refresh_planner_controls() -> void:
 		if planner_running:
 			var done := clampi(day-planner_start_day,0,planner_target_day-planner_start_day)
 			status.text = ("%d / %d дней · %s" if ru else "%d / %d days · %s") % [done,planner_target_day-planner_start_day,Calendar.stamp(career)]
-			if planner_step_name=="SAVE":
-				status.text += " · " + ("Сохранение на диск" if ru else "Saving to disk")
-			elif planner_cancel:
-				status.text += " · " + ("Остановка после текущей активности" if ru else "Stopping after current activity")
+			if planner_cancel:
+				status.text += " · " + ("Остановка…" if ru else "Stopping…")
 			elif not planner_step_name.is_empty():
 				status.text += " · " + _t(planner_step_name)
 		elif planner_days > 0:
@@ -5292,7 +5292,7 @@ func _refresh_planner_controls() -> void:
 		InterfaceUI.set_button_hint(start,start_reason)
 	if is_instance_valid(stop):
 		stop.disabled = not planner_running or planner_cancel
-		InterfaceUI.set_button_hint(stop,_t("Stopping after the current activity.") if planner_cancel else _t("No simulation is running."))
+		InterfaceUI.set_button_hint(stop,("Остановка запрошена." if ru else "Stop requested.") if planner_cancel else _t("No simulation is running."))
 
 
 func _request_planner_site(site: String) -> void:
@@ -5346,35 +5346,30 @@ func _simulate_calendar_days() -> void:
 	await get_tree().process_frame
 	while int(career["day"])<target and not planner_cancel:
 		var old_stamp := Calendar.stamp(career)
-		planner_step_name = await Planner.step(career,Callable(self,"_advance_planner_clock"))
+		planner_step_name = await Planner.step(career,Callable(self,"_advance_planner_clock"),Callable(self,"_planner_stop_requested"),Callable(self,"_advance_planner_clock").bind(true))
 		if Calendar.stamp(career)==old_stamp:
 			planner_cancel = true
 			break
 		activity_progress = clampi(roundi(100.0*float(int(career["day"])-int(before["day"]))/float(days)),0,100)
 		# A planner step is fully settled: checkpoint only if the wall-clock timer is due.
-		if Time.get_ticks_msec() >= next_autosave_ms or SaveManager.retry_due():
+		if not planner_cancel and not close_requested and Time.get_ticks_msec() >= next_autosave_ms:
 			Planner.report(career,before,days,true)
 			var checkpoint_started := Time.get_ticks_usec()
 			_periodic_checkpoint()
 			planner_profile["checkpoint_submit_us"] = int(planner_profile["checkpoint_submit_us"])+Time.get_ticks_usec()-checkpoint_started
 		_refresh_clock()
 		await get_tree().process_frame
-	Planner.report(career,before,days,int(career["day"])<target)
-	# Only settled activities reach this point. Keep the planner lock until
-	# the newest immutable checkpoint has reached disk, without blocking frames.
-	planner_cancel = true
-	planner_step_name = "SAVE"
-	_refresh_planner_controls()
-	_refresh_time_controls()
-	await get_tree().process_frame
+	Planner.report(career,before,days,planner_cancel or int(career["day"])<target)
+	# Do not lock the UI waiting for disk. The writer owns an immutable snapshot.
+	# Explicit exit/slot changes still drain writes, and save errors stay visible.
 	var save_started := Time.get_ticks_usec()
-	var final_saved := SaveManager.queue_social_save(career)
-	if final_saved:
-		final_saved = await SaveManager.flush_queued_saves()
-	planner_profile["final_save_us"] = Time.get_ticks_usec()-save_started
+	var final_queued := SaveManager.queue_social_save(career)
+	if final_queued:
+		next_autosave_ms = Time.get_ticks_msec()+AUTOSAVE_INTERVAL_MS
+	planner_profile["final_save_submit_us"] = Time.get_ticks_usec()-save_started
 	planner_profile["total_us"] = Time.get_ticks_usec()-run_started
 	planner_profile["days"] = int(career["day"])-int(before["day"])
-	planner_profile["saved"] = final_saved
+	planner_profile["save_queued"] = final_queued
 	print("PLANNER_PROFILE ",JSON.stringify(planner_profile))
 	planner_running = false
 	planner_days = 0
@@ -5388,8 +5383,8 @@ func _simulate_calendar_days() -> void:
 	var pending_site := planner_pending_site
 	planner_pending_page = ""
 	planner_pending_site = ""
-	_finish_activity(1 if final_saved else 0)
-	if final_saved and not close_requested:
+	_finish_activity(1 if final_queued else 0)
+	if not close_requested:
 		if not pending_site.is_empty() and is_instance_valid(browser_shell):
 			browser_shell.open_site(pending_site)
 		elif not pending_page.is_empty():

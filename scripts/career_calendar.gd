@@ -240,7 +240,7 @@ static func record(c: Dictionary, activity: String, start: String, detail: Strin
 
 # Only midnight advances salary, season and the independent NPC ladder.
 # Scheduled club matches simulate at 18:00; a busy or tired player is replaced.
-static func advance(c: Dictionary, minutes: int, occupied: bool = false, excluded: Array = [], tree: SceneTree = null, live_progress: Callable = Callable(), profile: Dictionary = {}, settled_progress: Callable = Callable()) -> void:
+static func advance(c: Dictionary, minutes: int, occupied: bool = false, excluded: Array = [], tree: SceneTree = null, live_progress: Callable = Callable(), profile: Dictionary = {}, settled_progress: Callable = Callable(), stop_requested: Callable = Callable()) -> void:
 	var s := state(c)
 	var npc_only:=bool(c.get("_world_generation_active",false))
 	Aim.Monthly.sync(c)
@@ -253,6 +253,8 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 	var aim_window_day := -1
 	var aim_windows: Array = []
 	while remaining > 0:
+		# Stop only between fully settled calendar segments, never mid-transaction.
+		if stop_requested.is_valid() and bool(stop_requested.call()): break
 		var minute := int(s["minute"])
 		var step := mini(remaining, 1440 - minute)
 		if minute < CUP_TIME:
