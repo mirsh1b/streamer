@@ -2,6 +2,7 @@ extends RefCounted
 # Offline fictional account service. A contract loans a real account and escrows
 # existing NPC cash; ordinary ranked matches are the only source of progress.
 const Trade = preload("res://scripts/darknet_trade.gd")
+const LinkConsent = preload("res://scripts/link_faceit_connections.gd")
 const Terms = preload("res://scripts/darknet_service_terms.gd")
 const Policy = preload("res://scripts/darknet_worker_policy.gd")
 const Work = preload("res://scripts/darknet_work_history.gd")
@@ -498,10 +499,9 @@ static func _restore_customer(c: Dictionary,a: Dictionary,active: Dictionary,day
 	var meta: Dictionary=active.get("return_meta",{}).duplicate(true)
 	meta.merge({"name":a["name"],"owner":"you","account_uid":a["uid"],"created":a["created"],"data":a["data"].duplicate(true)},true)
 	meta.erase("locked")
-	# A returned loan is not a fresh verification by the original holder.
-	meta.erase("link_private_uid")
-	meta.erase("link_public_uid")
-	meta.erase("link_disclosure")
+	meta.erase("darknet_contract")
+	# Return snapshots can predate the selective-disclosure implementation.
+	LinkConsent.strip_account_consent(meta)
 	meta["avatar_seed"]=str(a.get("avatar_seed",meta.get("avatar_seed",a["uid"])))
 	meta["avatar_choice"]=int(a.get("avatar_choice",meta.get("avatar_choice",-1)))
 	meta["avatar_portrait"]=int(a.get("avatar_portrait",meta.get("avatar_portrait",-1)))
@@ -698,7 +698,7 @@ static func record_match(c: Dictionary,result: Dictionary) -> void:
 	if active.is_empty() or not Policy.is_boost(active) or not Accounts.has_account(c): return
 	var slot:=Accounts.active_id(c)
 	if slot!=str(active.get("slot","")) or loan_account(c,active,"you").is_empty(): return
-	if not Ledger.unique_loan(state(c),active,"you") or not Ledger.match_belongs_to_loan(result,active,"you"): return
+	if not Ledger.unique_loan(state(c),active,"you") or Ledger.already_settled(state(c),active,"you") or not Ledger.match_belongs_to_loan(result,active,"you"): return
 	if Moderation.banned(c,"you"): return
 	var helper:=str(active.get("helper_account",""))
 	if not helper.is_empty() and not Ledger.duo_match(result,helper): return
@@ -715,13 +715,16 @@ static func record_match(c: Dictionary,result: Dictionary) -> void:
 # Never transfer a disputed loan or distribute escrow before proving live
 # ownership. Historical evidence is not removed and no recovery is inferred.
 static func _return_safe(c: Dictionary,s: Dictionary,contract: Dictionary,executor: String) -> bool:
+	if Ledger.settlement_key(contract,executor).is_empty(): return false
 	if not Ledger.unique_loan(s,contract,executor) or Ledger.already_settled(s,contract,executor): return false
 	if not bool(contract.get("account_profile_v2",false)): return false
 	var a := loan_account(c,contract,executor)
 	if a.is_empty(): return false
 	if not Ledger.unique_live_uid(c,str(a["uid"]),executor,str(a["slot"])): return false
 	var client := str(contract.get("client",""))
-	if client!="you" and Trade.person(c,client).is_empty(): return false
+	if client!="you":
+		var recipient := Trade.person(c,client)
+		if recipient.is_empty() or recipient.has("retired_day") or bool(recipient.get("retired",false)): return false
 	# Existing original slots can be occupied by another legitimate UID.
 	# The normal return path allocates a different slot, never overwrites it.
 	return Trade.inventory(c,client).size()<Accounts.LIMIT
@@ -1025,9 +1028,9 @@ static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int
 	if client=="you":
 		return_meta=Accounts.state(c)["own"][a["slot"]].duplicate(true)
 		return_meta.erase("data")
-		return_meta.erase("link_private_uid")
-		return_meta.erase("link_public_uid")
-		return_meta.erase("link_disclosure")
+		LinkConsent.strip_account_consent(return_meta)
+		return_meta.erase("darknet_contract")
+		return_meta.erase("locked")
 	Trade._take(c,client,a,day)
 	Trade._give(c,executor,a)
 	var loan := Trade.find(c,executor,uid)
@@ -1085,7 +1088,7 @@ static func record_npc_match(c: Dictionary,record: Dictionary,match_id: String,d
 	var executor := str(record.get("owner",""))
 	var active: Dictionary=state(c)["npc_active"].get(executor,{})
 	if active.is_empty() or not Policy.is_boost(active) or active["slot"]!=record["id"] or active["uid"]!=record.get("account_uid"): return
-	if not Ledger.unique_loan(state(c),active,executor) or not Ledger.match_belongs_to_loan(result,active,executor): return
+	if not Ledger.unique_loan(state(c),active,executor) or Ledger.already_settled(state(c),active,executor) or not Ledger.match_belongs_to_loan(result,active,executor): return
 	if Moderation.banned(c,executor,day) or worker_tier(c,Trade.person(c,executor))=="T1": return
 	var helper:=str(active.get("helper",""))
 	if not helper.is_empty() and not Duo.played(result,str(record["id"]),str(active.get("helper_account",helper))): return
