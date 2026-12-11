@@ -1261,6 +1261,9 @@ static func _social_menu_action(action: int, ui, panel: Control, s: Dictionary, 
 static func _social_messages(ui, parent: Control, s: Dictionary, id: String, limit: int) -> void:
 	var messages: Array = []
 	var source: Array = s["dialogue_feed"] if id.is_empty() else Dialogue.thread_messages(s,id)
+	var originals := {}
+	for item in source:
+		if item.get("source","")=="PLAYER": originals[int(item.get("serial",-1))]=item
 	for msg in source:
 		if not id.is_empty() and msg["id"] != id:
 			continue
@@ -1312,6 +1315,11 @@ static func _social_messages(ui, parent: Control, s: Dictionary, id: String, lim
 			row.add_child(open)
 		else:
 			row.add_child(ui._label(heading,11,MUTED,true))
+		var original: Dictionary=originals.get(int(msg.get("reply_to_serial",-2)),{})
+		if not original.is_empty() and str(original.get("id",""))==sender and int(msg.get("minute",0))>int(original.get("minute",0)):
+			var quote: Label=ui._label(("↳ Ответ на: " if ui.ui_language=="ru" else "↳ Reply to: ")+str(original.get("text","")).replace("\n"," ").left(110),11,Color("#78c9c9"),false)
+			quote.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+			row.add_child(quote)
 		var body: Label = _link_label("",16) if not ui.faceit_workspace else ui._label("",13,WHITE,false)
 		body.text = Dialogue.message_text(msg,ui.ui_language)
 		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
