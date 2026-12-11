@@ -62,6 +62,25 @@ func _run() -> void:
 	file.store_32(Codec.CHUNK_BYTES+1)
 	file.close()
 	assert(not Codec.verify_digest(path,large.sha256_text()))
+	# Force the streaming text path with tiny frames, including multibyte
+	# characters at boundaries. No huge synthetic allocation is required.
+	var text := JSON.stringify({"name":"Тест 🎮 / ä / 中","history":"Юникод 😀\n".repeat(300),"precision":0.12345678901234567},"",true,true)
+	for chars in [1,7,31,128]:
+		var digest:=Codec._write_chunked_text(path,text,chars)
+		assert(digest==text.sha256_text())
+		assert(Codec.read_text(path)==text)
+		assert(Codec.verify_digest(path,digest))
+		file=FileAccess.open(path,FileAccess.READ)
+		assert(file.get_buffer(4).get_string_from_ascii()==Codec.CHUNK_MAGIC)
+		assert(file.get_64()==text.to_utf8_buffer().size())
+		file.close()
+	# An incomplete streaming header must never become a valid recovery.
+	file=FileAccess.open(path,FileAccess.READ_WRITE)
+	file.seek(4)
+	file.store_64(0)
+	file.close()
+	assert(Codec.read_text(path).is_empty())
+	assert(not Codec.verify_digest(path,text.sha256_text()))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	print("PASS: exact UTF-8 checksum, old NRZ1 compatibility, small JSON, corrupt checksum, truncated header and oversized declaration")
 	quit()
