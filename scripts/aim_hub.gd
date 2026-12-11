@@ -1463,8 +1463,9 @@ static func _remember_cup_experience(s: Dictionary,cup: Dictionary,day: int,paid
 		var id := str(raw)
 		if id.is_empty() or id=="you" or seen.has(id): continue
 		seen[id]=true
-		var stats: Dictionary=s["npc_stats"].get(id,{})
-		if stats.is_empty(): continue
+		var stats: Dictionary=s["npc_stats"].get(id,{}) if s["npc_stats"].get(id,{}) is Dictionary else {}
+		# An entrant eliminated by forfeit still has a real fee and outcome.
+		Schema.fill(stats,{"played":0,"wins":0,"losses":0,"peak":int(s.get("npc_delta",{}).get(id,0))})
 		var history: Array=stats.get("recent_cups",[]) if stats.get("recent_cups",[]) is Array else []
 		if history.any(func(row): return row is Dictionary and str(row.get("event",""))==event): continue
 		history.push_front({"event":event,"day":day,"mode":str(cup.get("mode","")),"fee":maxi(0,int(snapshot.get(id,0))),"prize":maxi(0,int(paid_awards.get(id,0))),"wins":int(wins.get(id,0)),"champion":id==champion})
