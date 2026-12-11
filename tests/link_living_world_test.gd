@@ -95,8 +95,12 @@ func _run() -> void:
 	assert(D.send_text(c,social,id,"Чего хочешь добиться в карьере?","SLEEPING","",0.0))
 	assert(social["delayed_dm"].has(id))
 	var sent_messages: Array = D.thread_messages(social,id)
-	assert(not sent_messages.is_empty() and sent_messages.back().get("source","")=="PLAYER")
-	var sent_serial := int(sent_messages.back().get("serial",-1))
+	var sent_message: Dictionary={}
+	for message in sent_messages:
+		if message.get("source","")=="PLAYER" and message.get("text","")=="Чего хочешь добиться в карьере?" and int(message.get("serial",-1))>int(sent_message.get("serial",-1)):
+			sent_message=message
+	assert(not sent_message.is_empty(),"The new career question must be present in the LINK inbox")
+	var sent_serial := int(sent_message.get("serial",-1))
 	var queued: Array = social["delayed_dm"][id]
 	var scheduled: Dictionary={}
 	for item in queued:
