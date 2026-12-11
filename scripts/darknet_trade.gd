@@ -125,12 +125,18 @@ static func resolve_lot(c: Dictionary, lot: String) -> String:
 static func fee(price: int) -> int:
 	return floori(float(maxi(0,price))*FEE_PERCENT/100.0)
 
+# Linked FACEIT identity is a career prerequisite, not a transferable asset.
+# A borrowed/locked service account is exempt so its contract can be returned.
+static func can_transfer(c: Dictionary,owner: String,a: Dictionary) -> bool:
+	if owner!="you" or bool(a.get("locked",false)) or bool(a.get("darknet_contract",false)): return true
+	return LinkConsent.can_transfer_own_account(c,str(a.get("slot","")))
+
 static func publish(c: Dictionary, owner: String, uid: String, price: int, day: int, confirmed: bool=false) -> bool:
 	if c.get("darknet_service",{}).get("posted_uids",{}).has(uid): return false
 	if owner=="you" and not c.get("darknet_service",{}).get("active",{}).is_empty(): return false
 	if uid.is_empty() or price<1 or price>MAX_PRICE or not eligible(c,owner,day) or busy(c,owner): return false
 	var a:=find(c,owner,uid)
-	if a.is_empty() or a["locked"]: return false
+	if a.is_empty() or a["locked"] or not can_transfer(c,owner,a): return false
 	if owner=="you" and inventory(c,owner).size()==1 and not confirmed: return false
 	var s:=state(c)
 	var rows: Dictionary=s["listings"]
@@ -313,7 +319,7 @@ static func can_purchase(c: Dictionary,buyer: String,uid: String,day: int,expect
 	if seller=="you" and inventory(c,seller).size()==1 and not bool(row.get("last_confirmed",false)): return false
 	if seller==buyer or not eligible(c,buyer,day) or not eligible(c,seller,day) or busy(c,buyer) or busy(c,seller): return false
 	var a:=find(c,seller,uid)
-	if a.is_empty() or a["locked"]: return false
+	if a.is_empty() or a["locked"] or not can_transfer(c,seller,a): return false
 	if Registration.wallet(c,seller).is_empty() or Registration.wallet(c,buyer).is_empty(): return false
 	return Pricing.can_buy(c,buyer,price,inventory(c,buyer).size())
 

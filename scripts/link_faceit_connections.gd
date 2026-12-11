@@ -214,6 +214,14 @@ static func can_disconnect_own(c: Dictionary, slot: String) -> bool:
 		if str(other_slot)!=slot and own_connected(c,str(other_slot)): return true
 	return false
 
+static func can_transfer_own_account(c: Dictionary, slot: String) -> bool:
+	if not pro_member(c,"you"): return true
+	# A transfer may remove the current account from the owner's inventory.
+	# Require another valid LINK connection to survive the transfer.
+	if not own_has_connection(c): return false
+	if own_connected(c,slot): return can_disconnect_own(c,slot)
+	return true
+
 static func can_delete_own_account(c: Dictionary, slot: String) -> bool:
 	if not pro_member(c,"you"): return true
 	var own: Variant=c.get("faceit_accounts",{}).get("own",{})

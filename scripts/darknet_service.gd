@@ -124,7 +124,7 @@ static func post(c: Dictionary,offer: Dictionary,day: int) -> bool:
 	var percent:=int(offer.get("budget_percent",100))
 	if percent<60 or percent>130: return false
 	var cost:=Policy.quote(base,percent)
-	if a.is_empty() or a["locked"] or Trade.state(c)["listings"].has(uid) or wallet.is_empty(): return false
+	if a.is_empty() or a["locked"] or not Trade.can_transfer(c,client,a) or Trade.state(c)["listings"].has(uid) or wallet.is_empty(): return false
 	if int(a["data"]["elo"])!=start or cost<=0 or int(offer.get("price",0))!=base or int(Market.funds(c,client)["available"])<cost: return false
 	if kind!="BOOST" or target<=start or target-start>1000: return false
 	var row:=offer.duplicate(true)
@@ -613,6 +613,7 @@ static func accept(c: Dictionary, token: String, agreed_price: int=-1, agreed_du
 	if agreed_due!=-1:
 		var expected_due:=day+work_days+(Policy.counter_days(work_days) if flexible else 0)
 		if agreed_due!=expected_due or agreed_due>day+Policy.MAX_WORK_DAYS: return false
+	if not Trade.can_transfer(c,client,a): return false
 	Trade._take(c,client,a,day)
 	Trade._give(c,"you",a)
 	var loan := Trade.find(c,"you",str(offer["uid"]))
@@ -762,6 +763,7 @@ static func close(c: Dictionary, claim: bool) -> bool:
 	var refund := Wallet.wallet(c,client)
 	var player := Wallet.wallet(c,"you")
 	if a.is_empty() or customer.is_empty() or refund.is_empty() or player.is_empty(): return false
+	if not Trade.can_transfer(c,"you",a): return false
 	var helper:=str(active.get("helper",""))
 	var helper_wallet:=Wallet.wallet(c,helper) if not helper.is_empty() else {}
 	if not helper.is_empty() and helper_wallet.is_empty(): return false
@@ -1045,6 +1047,7 @@ static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int
 	var capacity_curve:=npc_capacity(c,person,day,28,Terms.distance(offer))
 	var return_meta: Dictionary={}
 	if client=="you":
+		if not Trade.can_transfer(c,client,a): return false
 		return_meta=Accounts.state(c)["own"][a["slot"]].duplicate(true)
 		return_meta.erase("data")
 		LinkConsent.strip_account_consent(return_meta)
