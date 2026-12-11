@@ -32,7 +32,15 @@ func _run() -> void:
 	var game := (load("res://scenes/main.tscn") as PackedScene).instantiate() as Control
 	game.set("preferences_path",path+".cfg")
 	root.add_child(game)
-	assert(game.get("startup_complete"))
+	# Career initialization now yields across frames. Wait for the real terminal
+	# state, not just Node._ready invocation; fail promptly on an aborted boot.
+	var boot_deadline := Time.get_ticks_msec()+120000
+	while not bool(game.get("startup_complete")):
+		if bool(game.get("startup_finished")) or Time.get_ticks_msec()>=boot_deadline:
+			push_error("Career startup failed: "+str(game.get("startup_stage")))
+			quit(1)
+			return
+		await process_frame
 	game.call("_set_ui_preferences","ru",1.0,false,false)
 	game.set("clock_running",false)
 	await process_frame
