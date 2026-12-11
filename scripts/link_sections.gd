@@ -1122,7 +1122,7 @@ static func lfg(ui, parent: Control) -> void:
 			if band==-2 and not registry.compatible_elo(int(g["avg"]),int(ui.career["elo"])): continue
 			if band>=0 and int(g["avg"])<band: continue
 			if not query.is_empty() and not g["players"].any(func(p): return str(p["name"]).to_lower().contains(query)): continue
-			if role.selected>0 and not g["players"].any(func(p): return str(p.get("preferred_role",""))==role.get_item_text(role.selected)): continue
+			if role.selected>0 and str(g["role"])!=role.get_item_text(role.selected) and not g["players"].any(func(p): return str(p.get("preferred_role",""))==role.get_item_text(role.selected)): continue
 			count+=1
 			if count>40: continue
 			var card := panel(rows,Color("#191d29"))

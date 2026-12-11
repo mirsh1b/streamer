@@ -213,6 +213,9 @@ static func refresh(c: Dictionary, day: int, minute: int, busy_ids: Array = [], 
 # Each invitation is resolved once. The nonce is stored, so reopening a UI
 # cannot reroll the same offer. Human-party members already agreed to queue.
 static func invite(c: Dictionary, lobby: Dictionary, day: int, minute: int, require_queue: bool = true) -> Array:
+	if require_queue:
+		var invalid:=LFG.invalid_members(c,lobby)
+		if not invalid.is_empty(): return invalid
 	var s := state(c)
 	var now := stamp(day,minute)
 	var entries: Dictionary = s["entries"]
@@ -237,6 +240,7 @@ static func invite(c: Dictionary, lobby: Dictionary, day: int, minute: int, requ
 	for id in rejected:
 		_leave_owner(s,Accounts.owner_id(str(id)),now,DECLINE_COOLDOWN)
 	s["declined"] = int(s["declined"])+rejected.size()
+	if not rejected.is_empty(): LFG.prune(c,entries,now)
 	return rejected
 
 static func consume(c: Dictionary, lobby: Dictionary) -> void:

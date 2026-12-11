@@ -6,6 +6,7 @@ const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Parties = preload("res://scripts/npc_parties.gd")
 const Activity = preload("res://scripts/npc_activity.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
+const Personality = preload("res://scripts/npc_chat_personality.gd")
 const MAX_GROUPS := 12
 const POST_COOLDOWN := 120
 const ROLES := ["RIFLER","AWP","SUPPORT","IGL","ENTRY"]
@@ -114,8 +115,9 @@ static func refresh(c: Dictionary,entries: Dictionary,day: int,minute: int,tick:
 			var bond:=Parties.bond(leader,p)
 			var fatigue:=maxf(float(leader.get("condition",{}).get("fatigue",0.0)),float(p.get("condition",{}).get("fatigue",0.0)))
 			var distance:=absi(int(leader["elo"])-int(p["elo"]))
-			var personality:=_roll(id+"/lfg-personality")*0.16-0.08
-			var chance:=clampf(0.22+personality+(0.10 if role_fit else 0.0)+(float(bond["trust"])-40.0)*0.004+(Parties.reputation(p)-50.0)*0.002-float(distance)*0.00035-maxf(0.0,fatigue-45.0)*0.004,0.04,0.62)
+			var personality: Dictionary=Personality.traits(id)
+			var sociability: float=(float(personality["sociability"])-50.0)*0.003
+			var chance:=clampf(0.22+sociability+(0.10 if role_fit else 0.0)+(float(bond["trust"])-40.0)*0.004+(Parties.reputation(p)-50.0)*0.002-float(distance)*0.00035-maxf(0.0,fatigue-45.0)*0.004,0.04,0.62)
 			if _roll("%s/%s/%d/lfg-answer"%[key,id,tick])>=chance: continue
 			var score:=float(bond["trust"])-float(bond["tension"])-float(distance)*0.10+(15.0 if role_fit else 0.0)+Parties.reputation(p)*0.25
 			if score>best_score or (score==best_score and id<best):
@@ -138,8 +140,16 @@ static func refresh(c: Dictionary,entries: Dictionary,day: int,minute: int,tick:
 		if used.has(id) or s["cooldown"].has(id) or now+15>=int(entries[id]["until"]): continue
 		var p: Dictionary=by_id[id]
 		var kind:=Activity.category(p)
-		var chance:=0.035 if kind in ["T1","T2","T3"] else 0.12
+		var traits:=Personality.traits(id)
+		var chance: float=(0.035 if kind in ["T1","T2","T3"] else 0.12)*lerpf(0.65,1.35,float(traits["sociability"])/100.0)
 		if _roll("%s/%d/lfg-post"%[id,tick])>=chance: continue
+		# Do not lock an isolated player behind an advert with no possible reply.
+		var nearby:=0
+		for other in by_id:
+			if other!=id and not used.has(other) and not s["cooldown"].has(other) and compatible_elo(int(p["elo"]),int(by_id[other]["elo"])):
+				nearby+=1
+				if nearby>=2: break
+		if nearby<2: continue
 		var roles:=ROLES.duplicate()
 		roles.erase(str(p.get("preferred_role","RIFLER")))
 		var desired: String=roles[posmod(("%s/%d/lfg-role"%[id,tick]).hash(),roles.size())]
@@ -149,11 +159,12 @@ static func refresh(c: Dictionary,entries: Dictionary,day: int,minute: int,tick:
 
 static func public_rows(c: Dictionary) -> Array:
 	var entries: Dictionary=c.get("shared_faceit_queue",{}).get("entries",{})
+	var now:=(int(c.get("day",1))-1)*1440+int(c.get("calendar",{}).get("minute",0))
 	var out: Array=[]
 	for row in c.get("underground_lfg",{}).get("groups",{}).values():
-		if not row is Dictionary or str(row.get("phase","")) not in ["OPEN","QUEUED"]: continue
+		if not row is Dictionary or str(row.get("phase","")) not in ["OPEN","QUEUED"] or now>=int(row.get("until",0)): continue
 		var members: Array=row.get("members",[])
-		if not members.is_empty() and members.all(func(id): return entries.has(id)): out.append(row.duplicate(true))
+		if not members.is_empty() and members.all(func(id): return entries.has(id) and now<int(entries[id].get("until",0))): out.append(row.duplicate(true))
 	return out
 
 static func members(c: Dictionary,id: String) -> Array:
@@ -180,6 +191,25 @@ static func transfer(c: Dictionary,id: String,now: int) -> void:
 		if id in s["groups"][key]["members"]:
 			_drop(s,str(key),now)
 			return
+
+# Last-line offer guard shared by manual and autonomous rooms. Group marks
+# alone are insufficient: both actual IDs must be on the same recorded side.
+static func invalid_members(c: Dictionary,lobby: Dictionary) -> Array:
+	var invalid: Array=[]
+	var ours:=Parties.ids(lobby.get("ours",[]))
+	var theirs:=Parties.ids(lobby.get("theirs",[]))
+	var selected: Dictionary={}
+	for id in ours+theirs: selected[Accounts.owner_id(str(id))]=true
+	for row in c.get("underground_lfg",{}).get("groups",{}).values():
+		var ids: Array=row.get("members",[])
+		if not ids.any(func(id): return selected.has(id)): continue
+		if str(row.get("phase",""))=="PLAYING": continue
+		var same_side:=ids.all(func(id): return id in ours) or ids.all(func(id): return id in theirs)
+		var marked: bool=lobby.get("party_groups",[]).any(func(group): return ids.all(func(id): return id in group))
+		if row.get("phase","")!="QUEUED" or ids.size()!=2 or not same_side or not marked:
+			for id in ours+theirs:
+				if Accounts.owner_id(str(id)) in ids: invalid.append(id)
+	return invalid
 
 static func claim(c: Dictionary,lobby: Dictionary) -> void:
 	var s:=state(c)

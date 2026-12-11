@@ -637,7 +637,7 @@ static func request_party(c: Dictionary, id: String, online: bool, busy: bool, e
 		chance = minf(chance,interest)
 	var roll := float(posmod(("%s/%s/%d/party" % [Accounts.active_id(c),id,now]).hash(),10000))/10000.0
 	var starter: bool = id in STARTER_FRIENDS and Accounts.active_id(c) == "main"
-	var accepted: bool = online and not busy and (starter or roll < chance)
+	var accepted: bool = online and not busy and ((starter and not public_lfg) or roll < chance)
 	if emit_message:
 		Dialogue.emit(c,s,id,"ACCEPT" if accepted else "BUSY","PARTY")
 	if not accepted:
@@ -657,7 +657,7 @@ static func request_party(c: Dictionary, id: String, online: bool, busy: bool, e
 # Preview exact admission constraints without granting a temporary guest pass.
 static func join_party_reason(c: Dictionary, members: Array,public_lfg: bool = false) -> String:
 	if public_lfg:
-		if members.size() not in [1,2]: return "NO AVAILABLE NPC PARTY"
+		if members.size() not in [1,2] or SharedQueue.LFG.members(c,str(members[0]))!=members: return "NO AVAILABLE NPC PARTY"
 		var low:=int(c.get("elo",650))
 		var high:=low
 		for raw in members:
