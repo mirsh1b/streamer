@@ -3874,11 +3874,6 @@ func _refresh_clock() -> void:
 		var main_menu := career_sidebar.find_child("CareerMainMenu",true,false) as Button
 		if is_instance_valid(main_menu):
 			main_menu.disabled = navigation_locked
-	# BrowserShell owns the global status and mail button. Keep the local mail badge current.
-	var unread := PlayerMail.unread(career)
-	var mail_nav := nav_buttons.get("INBOX") as Button
-	if is_instance_valid(mail_nav):
-		mail_nav.text = ("ПОЧТА" if ui_language=="ru" else "MAIL") + (" · %d" % unread if unread>0 else "")
 	if is_instance_valid(calendar_status_label):
 		calendar_status_label.text = Calendar.display_stamp(career,ui_language) + "  ·  " + _t("ENERGY") + " %d / 100" % int(s["energy"])
 	if is_instance_valid(calendar_progress_label):
@@ -3907,8 +3902,14 @@ func _refresh_clock() -> void:
 		FaceitUI.refresh_online(self)
 	if active_page in ["FACEIT","SOCIAL","AIM"]:
 		FaceitUI.refresh_duel_challenges(self)
+	# Share a fresh count immediately before both badges are drawn.
+	var unread := PlayerMail.unread(career)
+	var mail_nav := nav_buttons.get("INBOX") as Button
+	if is_instance_valid(mail_nav):
+		var mail_caption := ("ПОЧТА" if ui_language=="ru" else "MAIL") + (" · %d" % unread if unread>0 else "")
+		if mail_nav.text!=mail_caption: mail_nav.text=mail_caption
 	if is_instance_valid(browser_shell):
-		browser_shell.refresh_status()
+		browser_shell.refresh_status(unread)
 
 	if active_page == "AIM" and is_instance_valid(page_container):
 		var aim_energy := page_container.find_child("AimEnergy",true,false) as Label

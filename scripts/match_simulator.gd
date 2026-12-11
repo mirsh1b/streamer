@@ -652,6 +652,14 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 		cached_powers.resize(10)
 		powers.resize(10)
 		contacts.resize(10)
+		# Attributes do not change during a round; only alive lists, equipment,
+		# utility and counters do. Lazily cache the pure support calculation.
+		var support_quality: Array[float] = []
+		support_quality.resize(10)
+		support_quality.fill(-1.0)
+		var assist_candidates: Array = []
+		var assist_weights: Array[float] = []
+		assist_weights.resize(10)
 		while winner == -1:
 			if alive[0].is_empty() or alive[1].is_empty():
 				if alive[ct_team].is_empty():
@@ -766,19 +774,20 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 				for member in alive[attacking]:
 					if member==killer: continue
 					count+=1
-					quality+=RankedModel.support_quality(players[int(member)]["development"]["attributes"])
+					var support_index := int(member)
+					if support_quality[support_index]<0.0:
+						support_quality[support_index]=RankedModel.support_quality(players[support_index]["development"]["attributes"])
+					quality+=support_quality[support_index]
 				if count>0 and rng.randf()<RankedModel.assist_chance(quality/float(count),count,cohesion[attacking],trade):
-					var candidates: Array=[]
-					var weights: Array[float]=[]
-					weights.resize(10)
-					weights.fill(0.0)
+					assist_candidates.clear()
 					for member in alive[attacking]:
 						if member==killer: continue
 						var candidate:=int(member)
-						var attrs: Dictionary=players[candidate]["development"]["attributes"]
-						candidates.append(candidate)
-						weights[candidate]=RankedModel.assist_weight(attrs,int(players[candidate]["utility"]),str(result["scoreboard"][candidate]["role"]),_pair_factor(killer,candidate))
-					helper=_pick(candidates,weights)
+						assist_candidates.append(candidate)
+						# Every candidate was visited in the quality pass immediately above.
+						# _pick reads only these freshly written indices, not unused weights.
+						assist_weights[candidate]=RankedModel.assist_weight_from_quality(support_quality[candidate],int(players[candidate]["utility"]),str(result["scoreboard"][candidate]["role"]),_pair_factor(killer,candidate))
+					helper=_pick(assist_candidates,assist_weights)
 					var attrs: Dictionary=players[helper]["development"]["attributes"]
 					var role: String=str(result["scoreboard"][helper]["role"])
 					utility=int(players[helper]["utility"])>0 and rng.randf()<RankedModel.utility_chance(attrs,role)

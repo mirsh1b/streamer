@@ -65,8 +65,9 @@ static func price(c: Dictionary,id: String) -> int:
 
 static func value(ids: Array, c: Dictionary = {}) -> int:
 	var total := 0
+	var market: Dictionary = c.get("skin_market",{})
 	for id in ids:
-		total += price(c,str(id))
+		total += price_in(market,str(id))
 	return total
 
 static func respect_value(total: int) -> float:
@@ -331,9 +332,13 @@ static func _tick(c: Dictionary,s: Dictionary,p: Dictionary,f: Dictionary,day: i
 	f["reserve"] = reserve
 	if int(f["balance"])<daily_cost*5 and not f["ids"].is_empty():
 		var lowest := str(f["ids"][0])
+		var lowest_price := sell_price(lowest,c)
 		for raw in f["ids"]:
 			var key := str(raw)
-			if sell_price(key,c)<sell_price(lowest,c): lowest=key
+			var quote := sell_price(key,c)
+			if quote<lowest_price:
+				lowest=key
+				lowest_price=quote
 		_npc_sell(s,f,lowest,day,owner)
 		return
 	if day>=int(f["goal_day"]):

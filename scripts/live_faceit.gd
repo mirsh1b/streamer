@@ -346,6 +346,9 @@ func advance(career: Dictionary, start: int, minutes: int, excluded: Array = [],
 			if workers>1 and last-offset>=MIN_PARALLEL_ROOMS:
 				for i in range(offset,last): engines.append(engine(round_games[i]))
 				_play_round_group(engines,workers)
+			# The roster cannot be replaced during this synchronous settlement group.
+			# Build its index lazily, once, and discard it before the next possible yield.
+			var settlement_index: Dictionary = {}
 			# No room slice or populated engine array is needed on the serial path.
 			for index in range(offset,last):
 				var game: Dictionary = round_games[index]
@@ -357,7 +360,10 @@ func advance(career: Dictionary, start: int, minutes: int, excluded: Array = [],
 					var began := int(game.get("started_at",ended-1))
 					var played_day := floori(float(began)/1440.0)+1
 					var end_minute := ended-(played_day-1)*1440
-					if not World.settle_live(career,match_engine.result,played_day,end_minute):
+					if settlement_index.is_empty():
+						for person in career["faceit_players"]:
+							settlement_index[person["id"]]=person
+					if not World.settle_live(career,match_engine.result,played_day,end_minute,settlement_index):
 						# Preserve the room for diagnosis rather than count an unapplied result.
 						var recovery: Array = Schema.dictionary_rows(s.get("recovery_rooms",[]))
 						recovery.append(game)

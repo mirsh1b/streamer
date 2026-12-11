@@ -41,7 +41,10 @@ static func support_quality(a: Dictionary) -> float:
 	return clampf((float(a.get("utility",34.0))*0.40+float(a.get("communication",34.0))*0.30+float(a.get("aim",34.0))*0.30)/100.0,0.0,1.0)
 
 static func assist_weight(a: Dictionary, utility: int, role: String, chemistry: float) -> float:
-	return (0.65+0.60*support_quality(a))*(1.35 if role=="SUPPORT" and utility>0 else 1.0)*chemistry
+	return assist_weight_from_quality(support_quality(a),utility,role,chemistry)
+
+static func assist_weight_from_quality(quality: float,utility: int,role: String,chemistry: float) -> float:
+	return (0.65+0.60*quality)*(1.35 if role=="SUPPORT" and utility>0 else 1.0)*chemistry
 
 static func assist_chance(quality: float, count: int, cohesion: float, trade: bool) -> float:
 	if count<=0: return 0.0

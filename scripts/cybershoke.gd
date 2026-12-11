@@ -579,12 +579,12 @@ static func daily_dm_intent(p: Dictionary,day: int,category: String) -> bool:
 		chance = mini(98,roundi(float(chance)*Activity.weekend_interest(p,day)))
 	return _personal_choice(p,"dm-day/%d"%day,100)<clampi(roundi(float(chance)*TrainingPlan.motivation(p,day)),5,98)
 
-static func wants(c: Dictionary, p: Dictionary, day: int, minute: int, bucket: int,busy_index: Variant = null, profile: Dictionary = {}) -> bool:
+static func wants(c: Dictionary, p: Dictionary, day: int, minute: int, bucket: int,busy_index: Variant = null, profile: Dictionary = {}, camp_hint: int = -2) -> bool:
 	if bucket<int(p.get("dm_rest_until",-1)) or NPC_DM_LIMIT-npc_minutes(p,day)<15:
 		return false
 	var profile_enabled := not profile.is_empty()
 	var category := Activity.category(p)
-	var camp := camp_target(c,p,day,minute)>=0
+	var camp := (camp_target(c,p,day,minute) if camp_hint==-2 else camp_hint)>=0
 	# Most NPCs do not intend to warm up in this 15-minute window. Check that
 	# deterministic intent before the more expensive availability/routine scan.
 	if not camp:
@@ -714,10 +714,15 @@ static func sync(c: Dictionary, at: int, excluded: Array = [],use_busy_index: bo
 	# FACEIT membership cannot change during this synchronous roster fill.
 	var busy_index: Variant = Activity.faceit_busy_index(c,live_owners) if use_busy_index else null
 	var camp_candidates := [[],[],[]]
+	var camp_maps := {}
+	# Camp membership is stable during synchronous server filling. Cache only
+	# this window's positive decisions; non-camp hours need no roster scan.
 	if minute>=19*60 and minute<20*60:
 		for p in players:
 			var target := camp_target(c,p,day,minute)
-			if target>=0: camp_candidates[target].append(p)
+			if target>=0:
+				camp_candidates[target].append(p)
+				camp_maps[str(p["id"])]=target
 	var rng := RandomNumberGenerator.new()
 	rng.seed = ("dm-roster/%d"%bucket).hash()
 	for index in range(MAPS.size()):
@@ -781,11 +786,12 @@ static func sync(c: Dictionary, at: int, excluded: Array = [],use_busy_index: bo
 				var p: Dictionary = camp[j] if j<camp.size() else players[(offset+j-camp.size())%players.size()]
 				var id := str(p["id"])
 				if used.has(id): continue
-				var chosen_map := camp_target(c,p,day,minute)
+				var camp_map := int(camp_maps.get(id,-1))
+				var chosen_map := camp_map
 				if chosen_map<0: chosen_map=posmod((id+"/dm-server").hash(),3)
 				if chosen_map!=index or (rows.size()>=PUBLIC_CAPACITY-int(player_here and not reserve_access(c)) and not npc_pass(c,p,at)):
 					continue
-				if not wants(c,p,day,minute,bucket,busy_index) or Moderation.banned(c,id,day):
+				if not wants(c,p,day,minute,bucket,busy_index,{},camp_map) or Moderation.banned(c,id,day):
 					continue
 				var departure := _departure_bucket(c,p,at,busy_index)
 				if departure<0: continue
@@ -799,7 +805,7 @@ static func sync(c: Dictionary, at: int, excluded: Array = [],use_busy_index: bo
 				entry["departure_bucket"] = departure
 				entry["training_focus"] = str(TrainingPlan.current(p,day).get("focus",""))
 				entry["habit"] = npc_habit(p,day)
-				if camp_target(c,p,day,minute)==index: entry["camp"]=TrainingPlan.club(p)
+				if camp_map==index: entry["camp"]=TrainingPlan.club(p)
 				rows.append(entry)
 				used[id] = true
 		if player_here:
@@ -1258,10 +1264,11 @@ static func _simulate_slice(c: Dictionary,index: int,minutes: int,end: int) -> v
 		DuelStats.observe_slice(active,rows,slice_pairs,combat_day)
 	for p in rows:
 		var count: Array = counts[p["id"]]
+		var opposing := (total_base_power-float(p["power"]))/float(n-1)
 		_record_npc_combat(s,p,count,minutes,combat_day)
 		DailyProfile.dm(s,str(p["id"]),combat_day,str(p["weapon"]),count,minutes)
 		if p["id"]!="you" or connected:
-			CareerDM.record(s,p,str(MAPS[index]),combat_day,minutes,count,n,(total_base_power-float(p["power"]))/float(n-1))
+			CareerDM.record(s,p,str(MAPS[index]),combat_day,minutes,count,n,opposing)
 		for i in range(3):
 			var key: String = counter_keys[i]
 			p[key] = int(p[key])+int(count[i])
@@ -1269,7 +1276,6 @@ static func _simulate_slice(c: Dictionary,index: int,minutes: int,end: int) -> v
 			p["sample_minutes"] = int(p["sample_minutes"])+minutes
 			p["sample_density"] = int(p.get("sample_density",0))+n*minutes
 			# Comparable conditions include actual mean opponent power, not Elo.
-			var opposing := (total_base_power-float(p["power"]))/float(n-1)
 			p["sample_opposition"] = float(p.get("sample_opposition",0.0))+opposing*minutes
 			p["sample_k"] = int(p["sample_k"])+int(count[0])
 			p["sample_d"] = int(p["sample_d"])+int(count[1])

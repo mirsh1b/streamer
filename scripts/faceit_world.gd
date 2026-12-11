@@ -1279,20 +1279,24 @@ static func live_ids(career: Dictionary) -> Array:
 	var ids: Array = []
 	var seen := {}
 	var live: Dictionary = career.get("live_faceit", {}) if career.get("live_faceit", {}) is Dictionary else {}
-	for game in Schema.dictionary_rows(live.get("active", [])):
+	var games: Variant = live.get("active",[])
+	if not games is Array: return ids
+	for game in games:
+		if not game is Dictionary: continue
 		var lobby: Dictionary = game.get("lobby", {}) if game.get("lobby", {}) is Dictionary else {}
 		if not lobby.get("ours",[]) is Array or not lobby.get("theirs",[]) is Array:
 			continue
-		for p in lobby.get("ours", []) + lobby.get("theirs", []):
-			if not p is Dictionary or not p.has("id"):
-				continue
-			var id := str(p["id"])
-			ids.append(id)
-			seen[id]=true
-			var owner := Accounts.owner_id(id)
-			if owner != id and not seen.has(owner):
-				ids.append(owner)
-				seen[owner]=true
+		# Preserve side order and alias/owner emission, without allocating a joined array.
+		for side in ["ours","theirs"]:
+			for p in lobby.get(side,[]):
+				if not p is Dictionary or not p.has("id"): continue
+				var id := str(p["id"])
+				ids.append(id)
+				seen[id]=true
+				var owner := Accounts.owner_id(id)
+				if owner != id and not seen.has(owner):
+					ids.append(owner)
+					seen[owner]=true
 	return ids
 
 
@@ -1309,12 +1313,14 @@ static func _record_party_social(career: Dictionary, lobby: Dictionary, won: boo
 		Life.social_match(teams[0],teams[1],won,rng,career)
 	Life.party_match(career,lobby,won,rng,by_id)
 
-static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -1, end_minute: int = -1) -> bool:
+static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -1, end_minute: int = -1, roster_index: Dictionary = {}) -> bool:
 	var day := int(career["day"]) if end_day < 0 else end_day
 	var minute := int(career.get("calendar",{}).get("minute",0)) if end_minute < 0 else end_minute
-	var by_id := {}
-	for p in career["faceit_players"]:
-		by_id[p["id"]] = p
+	var by_id := roster_index
+	if by_id.is_empty():
+		by_id={}
+		for p in career["faceit_players"]:
+			by_id[p["id"]] = p
 	var delta := int(result["elo_delta"])
 	var teams := [[], []]
 	var records := {}

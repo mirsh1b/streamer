@@ -153,12 +153,18 @@ static func post(c: Dictionary, tag: String, category: String, amount: int, day:
 	var b := club(c,tag)
 	if b.is_empty() or amount == 0:
 		return
+	_post_club(b,category,amount,int(c["day"]) if day < 0 else day)
+
+# Daily clearing already owns a normalized club record. Reuse it instead
+# of revalidating the entire club market for each individual ledger line.
+static func _post_club(b: Dictionary,category: String,amount: int,day: int) -> void:
+	if b.is_empty() or amount==0: return
 	b["cash"] = int(b["cash"])+amount
 	if b.has(category):
 		b[category] = int(b[category])+absi(amount)
 	if amount > 0:
 		b["income"] = int(b["income"])+amount
-	b["ledger"].push_front({"day":int(c["day"]) if day < 0 else day,"category":category,"amount":amount})
+	b["ledger"].push_front({"day":day,"category":category,"amount":amount})
 	if b["ledger"].size()>90:
 		b["ledger"].pop_back()
 
@@ -563,10 +569,11 @@ static func replace_retiree(c: Dictionary, id: String, day: int, reason: String 
 	_sync_life(c, s, day)
 	return true
 
-static func advance(c: Dictionary, through_day: int = -1, tree: SceneTree = null) -> void:
+static func advance(c: Dictionary, through_day: int = -1, tree: SceneTree = null, known_players: Dictionary = {}) -> void:
 	var s := state(c)
 	var today := int(c["day"]) if through_day < 0 else through_day
-	var index := _profile_index(c)
+	if today<=int(s["last_day"]): return
+	var index := _profile_index(c) if known_players.is_empty() else known_players
 	var slice_started := Time.get_ticks_usec()
 	for day in range(int(s["last_day"])+1,today+1):
 		for tag in s["clubs"]:
@@ -579,9 +586,9 @@ static func advance(c: Dictionary, through_day: int = -1, tree: SceneTree = null
 			for d in b["roster"]:
 				wages += int(d["daily"])
 				if index.has(str(d["id"])): Chronicle.salary(index[str(d["id"])],day,int(d["daily"]))
-			post(c,tag,"sponsor",SPONSOR[tier],day)
-			post(c,tag,"operations",-OPERATIONS[tier],day)
-			post(c,tag,"wages",-wages,day)
+			_post_club(b,"sponsor",SPONSOR[tier],day)
+			_post_club(b,"operations",-OPERATIONS[tier],day)
+			_post_club(b,"wages",-wages,day)
 		if day-int(s["last_market"]) >= 7:
 			if tree != null:
 				await _market_day(c,day,index,tree)

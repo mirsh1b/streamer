@@ -11,6 +11,8 @@ const MorningSkipSpeed = preload("res://scripts/morning_skip_speed.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
 const MatchPerf = preload("res://scripts/match_performance.gd")
 const TrainingPlan = preload("res://scripts/npc_training_plan.gd")
+const RankedModel = preload("res://scripts/ranked_match_model.gd")
+const ClubMarket = preload("res://scripts/club_market.gd")
 
 
 func _initialize() -> void:
@@ -19,6 +21,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_test_morning_speed()
+	_test_exact_hot_paths()
 	await _test_ranked_queue_gate()
 	await _test_same_tick_cleanup()
 	await _test_offer_across_tick()
@@ -47,6 +50,26 @@ func _test_morning_speed() -> void:
 	assert(MorningSkipSpeed.display_step(1438.0,1453,0.0,1.0)==1438.0)
 	assert(MorningSkipSpeed.display_step(1438.0,1453,2.0,3.0)==1453.0)
 	assert(MorningSkipSpeed.display_step(1453.0,1453,1.0,1.0)==1453.0)
+
+
+func _test_exact_hot_paths() -> void:
+	# Test order, duplicates and owner expansion, including malformed legacy rooms.
+	var c := {"live_faceit":{"active":[null,{"lobby":{"ours":[{"id":"npc_alt_0123_1"},{}],"theirs":[{"id":"npc_0123"},{"id":"npc_0001"}]}},{"lobby":{"ours":[{"id":"npc_0002"}],"theirs":[{"id":"npc_alt_0001_2"}]}}]}}
+	assert(World.live_ids(c)==["npc_alt_0123_1","npc_0123","npc_0123","npc_0001","npc_0002","npc_alt_0001_2"])
+	for attributes in [{},{"utility":0.0,"communication":100.0,"aim":63.4},{"utility":100.0,"communication":100.0,"aim":100.0}]:
+		var quality := RankedModel.support_quality(attributes)
+		for role in ["SUPPORT","RIFLER"]:
+			for utility in [0,1,3]:
+				for chemistry in [0.8,1.0,1.2]:
+					var expected := (0.65+0.60*quality)*(1.35 if role=="SUPPORT" and utility>0 else 1.0)*chemistry
+					assert(RankedModel.assist_weight_from_quality(quality,utility,role,chemistry)==expected)
+	var club := {"cash":100,"sponsor":0,"operations":0,"wages":0,"income":0,"ledger":[]}
+	ClubMarket._post_club(club,"sponsor",50,2)
+	ClubMarket._post_club(club,"operations",-20,2)
+	ClubMarket._post_club(club,"wages",-30,2)
+	ClubMarket._post_club(club,"wages",0,2)
+	assert(club["cash"]==100 and club["income"]==50 and club["sponsor"]==50 and club["operations"]==20 and club["wages"]==30)
+	assert(club["ledger"]==[{"day":2,"category":"wages","amount":-30},{"day":2,"category":"operations","amount":-20},{"day":2,"category":"sponsor","amount":50}])
 
 
 func _test_ranked_queue_gate() -> void:

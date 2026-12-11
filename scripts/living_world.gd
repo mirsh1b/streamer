@@ -492,9 +492,9 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 		await tree.process_frame
 		slice_started = Time.get_ticks_usec()
 	if tree != null:
-		await Market.advance(c,day,tree)
+		await Market.advance(c,day,tree,by_id)
 	else:
-		Market.advance(c,day)
+		Market.advance(c,day,null,by_id)
 	if tree != null and Time.get_ticks_usec()-slice_started >= 8000:
 		await tree.process_frame
 	if tree != null:

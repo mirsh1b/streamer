@@ -667,7 +667,7 @@ func open_social_invites() -> void:
 	if social.get("invites",[]).is_empty() and not social.get("duel_offers",{}).is_empty(): game.set_meta("SocialOffer",1)
 	game.call("_show_page","SOCIAL")
 
-func refresh_status() -> void:
+func refresh_status(known_unread: int = -1) -> void:
 	if not is_instance_valid(career_status):
 		return
 	var c: Dictionary = game.get("career")
@@ -686,25 +686,30 @@ func refresh_status() -> void:
 	parts.append("$%d" % int(pro.get("balance",0)))
 	parts.append("%s %d%%" % [tr_ui("Энергия","Energy"),int(calendar.get("energy",100))])
 	parts.append("%s %.0f%%" % [tr_ui("Мотивация","Motivation"),float(dynamic.get("motivation",70))])
-	career_status.text = "  ·  ".join(parts)
+	var status_text := "  ·  ".join(parts)
+	if career_status.text!=status_text: career_status.text=status_text
 	var social: Dictionary = c.get("faceit_social",{})
-	var pending := 0
-	# Mail and the existing career badge count the same unread letters.
-	# Do not count offers again: actionable offers already have a mail entry.
-	var mailbox: Variant = c.get("player_mail",{})
-	if mailbox is Dictionary and mailbox.get("messages") is Array:
-		for letter in mailbox["messages"]:
-			if letter is Dictionary and not bool(letter.get("read",false)) and not bool(letter.get("archived",false)):
-				pending += 1
-	notification_button.text = tr_ui("Почта","Mail")+(" (%d)"%pending if pending>0 else "")
+	var pending := known_unread
+	# The clock already counted the same letters. Other callers still read the
+	# current mailbox, without using a persistent cache that could go stale.
+	if pending<0:
+		pending=0
+		var mailbox: Variant = c.get("player_mail",{})
+		if mailbox is Dictionary and mailbox.get("messages") is Array:
+			for letter in mailbox["messages"]:
+				if letter is Dictionary and not bool(letter.get("read",false)) and not bool(letter.get("archived",false)):
+					pending += 1
+	var mail_text := tr_ui("Почта","Mail")+(" (%d)"%pending if pending>0 else "")
+	if notification_button.text!=mail_text: notification_button.text=mail_text
 	var social_pending := 0
 	if bool(c.get("faceit_accounts",{}).get("signed_in",true)):
 		social_pending += social.get("invites",[]).size()+social.get("duel_offers",{}).size()
 		for entry in social.get("friend_requests",{}).values():
 			if entry is Dictionary and entry.get("status","")=="INCOMING":
 				social_pending += 1
-	social_notification_button.visible = social_pending>0
-	social_notification_button.text = tr_ui("Приглашения","Invitations")+" (%d)"%social_pending
+	if social_notification_button.visible!=(social_pending>0): social_notification_button.visible=social_pending>0
+	var invitation_text := tr_ui("Приглашения","Invitations")+" (%d)"%social_pending
+	if social_notification_button.text!=invitation_text: social_notification_button.text=invitation_text
 
 # UI-only state is small, slot-local and never writes/overwrites the career.
 # Reject malformed/foreign routes instead of replaying arbitrary properties.

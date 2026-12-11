@@ -105,8 +105,9 @@ static func refresh(c: Dictionary, day: int, minute: int, busy_ids: Array = [], 
 		profile["queue_snapshot_copies"] = int(profile.get("queue_snapshot_copies",0))+(2 if staged else 0)
 	var reservations := reserved(c)
 	var busy := {}
-	for raw in busy_ids+excluded+reservations:
-		busy[Accounts.owner_id(str(raw))] = true
+	for group in [busy_ids,excluded,reservations]:
+		for raw in group:
+			busy[Accounts.owner_id(str(raw))] = true
 	# Immediate exclusion even between arrival ticks. Pending invitations
 	# remain queued until claimed; in ordinary play the clock is paused.
 	var human: Dictionary = s["human"]
@@ -146,10 +147,11 @@ static func refresh(c: Dictionary, day: int, minute: int, busy_ids: Array = [], 
 			slice_started = Time.get_ticks_usec()
 		var id := str(person.get("id",""))
 		if id.is_empty() or busy.has(id): continue
-		seen[id] = true
 		if profile_enabled:
 			profile["population_checks"] = int(profile.get("population_checks",0))+1
 		var existing := entries.has(id)
+		# Only surviving/new queue entries can need the final stale-ID check.
+		if existing: seen[id]=true
 		var banned := Moderation.banned(c,id,day)
 		var tracked:=contracts.has(id)
 		# Existing queue members and cooldowns still receive the full availability
@@ -186,6 +188,7 @@ static func refresh(c: Dictionary, day: int, minute: int, busy_ids: Array = [], 
 		if tracked: observations[id]="QUEUE_JOIN"
 		var patience := 18+posmod(("%s/%d/patience" % [id,tick]).hash(),43)
 		entries[id] = {"since":now,"until":now+patience}
+		seen[id]=true
 		s["joined"] = int(s["joined"])+1
 	for id in entries.keys():
 		if not seen.has(id) and not id in pending: entries.erase(id)
