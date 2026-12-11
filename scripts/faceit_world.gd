@@ -573,7 +573,11 @@ static func ladder(career: Dictionary) -> Array:
 	return entries
 
 static func account_entries(career: Dictionary) -> Array:
-	var entries: Array = career.get("faceit_players", []).filter(func(p):return not bool(p.get("faceit_no_account",false))).map(func(p):return Accounts.primary_profile(p))
+	# Preserve roster order without a separate filtered array.
+	var entries: Array=[]
+	for p in career.get("faceit_players",[]):
+		if not bool(p.get("faceit_no_account",false)):
+			entries.append(Accounts.primary_profile(p))
 	if Accounts.has_account(career):
 		entries.append(player_profile(career))
 	entries.append_array(Accounts.npc_profiles(career))
