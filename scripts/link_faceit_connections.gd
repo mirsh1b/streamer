@@ -12,6 +12,7 @@ static func initialize_npc(person: Dictionary) -> void:
 	var id := str(person.get("id",""))
 	if id.is_empty() or id=="you" or id.begins_with("npc_alt_") or bool(person.get("is_alias",false)): return
 	if person.has("link_faceit_public_uid"): return
+	if bool(person.get("locked",false)) or bool(person.get("darknet_contract",false)): return
 	if bool(person.get("faceit_no_account",false)) or bool(person.get("account_buyer",false)): return
 	var uid := primary_uid(person)
 	if uid.is_empty(): return
@@ -21,10 +22,11 @@ static func initialize_npc(person: Dictionary) -> void:
 static func npc_connected(person: Dictionary) -> bool:
 	var id := str(person.get("id",""))
 	if id.is_empty() or id=="you" or id.begins_with("npc_alt_") or bool(person.get("is_alias",false)): return false
-	if bool(person.get("faceit_no_account",false)) or bool(person.get("account_buyer",false)) or bool(person.get("locked",false)): return false
+	if bool(person.get("faceit_no_account",false)) or bool(person.get("account_buyer",false)) or bool(person.get("locked",false)) or bool(person.get("darknet_contract",false)): return false
 	var uid := primary_uid(person)
 	return not uid.is_empty() and person.get("link_faceit_public_uid","")==uid
 
 static func own_public(account: Dictionary) -> bool:
+	if bool(account.get("locked",false)) or bool(account.get("darknet_contract",false)): return false
 	var uid := str(account.get("account_uid",""))
 	return not uid.is_empty() and account.get("link_private_uid","")==uid and account.get("link_public_uid","")==uid
