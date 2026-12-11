@@ -4,6 +4,7 @@ const Data = preload("res://scripts/game_data.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
 const Form = preload("res://scripts/player_form.gd")
 const TrainingMemo = preload("res://scripts/npc_training_plan.gd")
+const LifePhase = preload("res://scripts/npc_life_phase.gd")
 func _initialize() -> void:
 	var c := Data.fresh_career()
 	var p := {"id":"npc_probe","skill":90.0,"career_life":{"club":"unknown"},"development":{"age":22}}
@@ -24,18 +25,19 @@ func _initialize() -> void:
 	var teams: Array = division["teams"]
 	var entrants := A.entrants(teams,1)
 	p["career_life"]["club"] = entrants[0]
-	c["tournaments"]={"next_start":day+1,"edition":0,"events":[],"archive":[]}
-	for d in range(day+1,day+5):
+	var cup_start := LifePhase.cup_start(day+1)
+	c["tournaments"]={"next_start":cup_start,"edition":0,"events":[],"archive":[]}
+	for d in range(cup_start,cup_start+4):
 		assert(A.club_day(c,p,d))
 		assert(A.commitment(c,p,d,12*60).is_empty())
 		assert(not A.can_play(c,p,d,0,true)) # Legacy day-only catch-up.
-		assert(A.commitment(c,p,d,19*60)==("" if d==day+2 else "IN TOURNAMENT"))
+		assert(A.commitment(c,p,d,19*60)==("" if d==cup_start+1 else "IN TOURNAMENT"))
 	assert(A.commitment(c,p,day,22*60)!="PREPARING FOR TOURNAMENT")
-	assert(not A.club_day(c,p,day+5))
+	assert(not A.club_day(c,p,cup_start+4))
 	if teams.size()>3:
 		var outsider := p.duplicate(true)
 		outsider["career_life"]["club"] = str(teams[3]["tag"])
-		assert(not A.club_day(c,outsider,day+1))
+		assert(not A.club_day(c,outsider,cup_start))
 	c["tournaments"]={"next_start":day+15,"edition":1,"events":[],"archive":[{"name":"TEST CUP","start":day+1,"teams":entrants,"finished":true}]}
 	assert(A.tournament(c,p,day+2)=="TEST CUP")
 	var public := p.duplicate(true)
