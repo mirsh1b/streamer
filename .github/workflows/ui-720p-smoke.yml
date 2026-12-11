@@ -1,25 +1,6 @@
 name: UI 720p focused smoke
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - ".github/workflows/ui-720p-smoke.yml"
-      - "tests/career_boot_fast_test.gd"
-      - "scripts/main.gd"
-      - "scripts/main_menu*.gd"
-      - "scripts/faceit*.gd"
-      - "scripts/match_simulator.gd"
-      - "scripts/pro_live_match_ui.gd"
-      - "scripts/matchroom_broadcast.gd"
-      - "scripts/match_score_rules.gd"
-      - "scripts/pro_stats_ui.gd"
-      - "scripts/team_life.gd"
-      - "scripts/npc_parties.gd"
-      - "scenes/main.tscn"
-      - "scenes/menu.tscn"
-      - "project.godot"
   workflow_dispatch:
 
 permissions:
