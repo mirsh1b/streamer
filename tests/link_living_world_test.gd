@@ -89,7 +89,9 @@ func _run() -> void:
 	var before := int(D.bond(social,id)["trust"])
 	assert(D.send_text(c,social,id,"Чего хочешь добиться в карьере?","SLEEPING","",0.0))
 	assert(social["delayed_dm"].has(id))
-	var due := int(social["delayed_dm"][id]["due"])
+	var queued: Array = social["delayed_dm"][id]
+	assert(not queued.is_empty() and queued[0] is Dictionary)
+	var due := int(queued[0]["due"])
 	var later: Dictionary=JSON.parse_string(JSON.stringify(c))
 	var saved := Rules.social(later)
 	later["day"]=floori(float(due)/1440.0)+1
