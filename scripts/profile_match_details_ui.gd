@@ -1,4 +1,5 @@
 extends RefCounted
+const FaceitPalette = preload("res://scripts/ui_neutral_palette.gd")
 const RoleDisplay = preload("res://scripts/role_choice.gd")
 const MatchFormat = preload("res://scripts/match_score_rules.gd")
 const Editorial = preload("res://scripts/profile_editorial.gd")
@@ -17,8 +18,8 @@ const RankedGrief=preload("res://scripts/ranked_grief.gd")
 const ResultBadge=preload("res://scripts/match_result_badge.gd")
 const MVPBadge=preload("res://scripts/match_mvp_badge.gd")
 const WHITE := Color("#e8e8eb")
-const MUTED := Color("#9eb2c9")
-const ORANGE := Color("#ff793c")
+const MUTED := FaceitPalette.FACEIT_MUTED
+const ORANGE := FaceitPalette.FACEIT_ORANGE
 const GREEN := Color("#61d66c")
 const RED := Color("#f27479")
 static var _bold_font: SystemFont
@@ -445,15 +446,16 @@ static func open(ui,profile: Dictionary,entry: Dictionary,frozen: Dictionary={})
 	window.close_requested.connect(close_window)
 	window.window_input.connect(func(event: InputEvent):
 		if event.is_action_pressed("ui_cancel"): close_window.call())
-	var theme := Theme.new()
+	var theme: Theme=ui.theme.duplicate() as Theme if ui.faceit_workspace and ui.theme!=null else Theme.new()
 	for key in ["embedded_border","embedded_unfocused_border"]:
 		var original := ThemeDB.get_default_theme().get_stylebox(key,"Window") as StyleBoxFlat
 		if original!=null:
 			var frame := original.duplicate() as StyleBoxFlat
-			frame.bg_color=Color("#1b2d43")
-			frame.border_color=Color("#385978")
+			frame.bg_color=FaceitPalette.FACEIT_RAISED
+			frame.border_color=FaceitPalette.FACEIT_LINE
 			theme.set_stylebox(key,"Window",frame)
 	theme.set_color("title_color","Window",WHITE)
+	FaceitPalette.finish_faceit_theme(theme)
 	window.theme=theme
 	ui.add_child(window)
 	var background := PanelContainer.new()
@@ -572,6 +574,7 @@ static func open(ui,profile: Dictionary,entry: Dictionary,frozen: Dictionary={})
 			"COMPARE": Analysis.comparison(ui,body,card["scoreboard"],id,rounds)
 			"ROUNDS": Analysis.rounds_view(ui,body,card,side)
 			"ELO": Analysis.elo_history(ui,body,card["scoreboard"],id)
+		FaceitPalette.faceit_controls(body)
 		scroll.scroll_vertical=0
 		scroll.scroll_horizontal=0
 	var tabs: Array=[["TABLE",loc(ui,"Таблица","Scoreboard")],["RATING",loc(ui,"Отчёт Rating","Rating report")]]
@@ -619,6 +622,7 @@ static func open(ui,profile: Dictionary,entry: Dictionary,frozen: Dictionary={})
 	close.add_theme_color_override("font_hover_color",Color.WHITE)
 	navigation_row.add_child(close)
 	var viewport: Vector2=ui.get_viewport_rect().size
+	FaceitPalette.faceit_controls(background)
 	background.modulate.a=0.0
 	window.popup_centered(Vector2i(maxi(1,mini(1640,int(viewport.x)-32)),maxi(1,mini(1000,int(viewport.y)-54))))
 	var reveal := background.create_tween()
