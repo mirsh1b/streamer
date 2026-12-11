@@ -1622,6 +1622,7 @@ static func profile(ui) -> void:
 			captions[2]="Связи и матчи" if ui.ui_language=="ru" else "Connections & matches"
 			captions[3]="Аккаунт и жалобы" if ui.ui_language=="ru" else "Account & reports"
 		elif unified_faceit:
+			captions[2]="Матчи" if ui.ui_language=="ru" else "Matches"
 			captions[3]="Аккаунт и жалобы" if ui.ui_language=="ru" else "Account & reports"
 		if str(ui.profile_tab)=="ATTRIBUTES" and id=="you":
 			captions.append("Тренировки" if ui.ui_language=="ru" else "Training")
@@ -1803,12 +1804,12 @@ static func profile(ui) -> void:
 				ui._add_stat_card(cards,"WIN RATE","%.1f%%" % float(recent["winrate"]) if int(recent["count"])>0 else "—","Last 20")
 				ui._add_stat_card(cards,"HEADSHOTS","%.0f%%" % float(recent["hs"]) if int(recent["count"])>0 else "—","Last 20")
 				ui._add_stat_card(cards,"AVERAGE KILLS","%.1f" % float(recent["avg_kills"]) if int(recent["count"])>0 else "—","Last 20")
-			ProfileLayout.history(ui,analysis,p)
+			if not hud_overview:
+				ProfileLayout.history(ui,analysis,p)
 			_profile_matches(ui,analysis,p)
 			if unified_faceit:
-				# History and match archive are already rendered directly above.
-				# Only add the comparison and relationship controls here.
-				ProfileLayout.compare(ui,analysis,p,World.account_ladder(ui.career),rank)
+				# Keep comparison in About; the match archive has its own destination.
+				ProfileLayout.compare(ui,about,p,World.account_ladder(ui.career),rank)
 				if relations!=null: _faceit_relationships(ui,relations,p,id)
 				_faceit_account_reports(ui,extra,id)
 			var season: VBoxContainer = ui._card(extra,"FACEIT SEASON","",0)
