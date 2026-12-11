@@ -192,10 +192,12 @@ func _trend() -> void:
 	if right-left<12.0 or bottom-top<18.0:
 		_center_text("—",size*0.5,12,MUTED)
 		return
-	var tint := BLUE if local_scale else (CYAN if gauge_color==LIME else gauge_color)
+	var tint := Color("#54cbd0") if local_scale else (CYAN if gauge_color==LIME else gauge_color)
 	var reference := lerpf(bottom,top,(1.0-limits.x)/span)
 	# Subtle region above the 1.00 reference; underlying data remains unchanged.
-	draw_rect(Rect2(Vector2(left,top),Vector2(right-left,reference-top)),Color(tint,0.035))
+	draw_rect(Rect2(Vector2(left,top),Vector2(right-left,reference-top)),Color(tint,0.045))
+	if local_scale:
+		draw_rect(Rect2(Vector2(left,reference),Vector2(right-left,bottom-reference)),Color("#ef7885",0.035))
 	for tick in trend_ticks(limits,bottom-top,local_scale):
 		var y := lerpf(bottom,top,(tick-limits.x)/span)
 		var reference_tick := is_equal_approx(tick,1.0)
@@ -213,6 +215,14 @@ func _trend() -> void:
 		var y := lerpf(bottom,top,clampf((values[i]-limits.x)/span,0.0,1.0))
 		points.append(Vector2(x,y))
 	_draw_segment(points,bottom,tint)
+	if local_scale:
+		for i in range(values.size()):
+			if not is_finite(values[i]): continue
+			var x := (left+right)*0.5 if values.size()==1 else lerpf(left,right,float(i)/float(values.size()-1))
+			var y := lerpf(bottom,top,clampf((values[i]-limits.x)/span,0.0,1.0))
+			var ink := Color("#ef7885") if values[i]<0.85 else (Color("#e9ad72") if values[i]<1.0 else (Color("#aabed1") if values[i]<1.15 else (Color("#62d5a5") if values[i]<1.35 else Color("#91f5bd"))))
+			draw_circle(Vector2(x,y),4.4,Color("#102131"),true,-1.0,true)
+			draw_circle(Vector2(x,y),3.1,ink,true,-1.0,true)
 	_center_text(captions[1] if captions.size()>1 else "RECENT MATCHES",Vector2((left+right)*0.5,size.y-5.0),10,MUTED,right-left,9)
 
 func _draw_segment(points: PackedVector2Array,bottom: float,tint: Color) -> void:
@@ -226,5 +236,5 @@ func _draw_segment(points: PackedVector2Array,bottom: float,tint: Color) -> void
 		if extent>0.01: draw_colored_polygon(area,Color(tint,0.12))
 		draw_polyline(points,tint,2.4,true)
 	for point in points:
-		draw_circle(point,4.0,Color("#182431"),true,-1.0,true)
-		draw_circle(point,2.6,tint,true,-1.0,true)
+		draw_circle(point,4.0,Color("#102131"),true,-1.0,true)
+		draw_circle(point,2.8,tint,true,-1.0,true)
