@@ -1673,7 +1673,16 @@ static func _connection_snapshot(ui,id: String,kind: String) -> Dictionary:
 	var my_friends: Dictionary={}
 	var own_social: Dictionary=Rules.social(ui.career) if Accounts.signed_in(ui.career) else {}
 	var team_ids: Array=World.current_team_friend_ids(ui.career,id)
+	var current_user_team_ids: Array=[]
+	var former_user_team_ids: Array=[]
 	if Accounts.signed_in(ui.career):
+		current_user_team_ids=World.current_team_friend_ids(ui.career,"you")
+		var saved_team_ids: Variant=own_social.get("team_friends",[])
+		if saved_team_ids is Array:
+			for saved_team_id in saved_team_ids:
+				var former_id := str(saved_team_id)
+				if not former_id.is_empty() and not current_user_team_ids.has(former_id) and not Rules.is_blocked(ui.career,former_id):
+					former_user_team_ids.append(former_id)
 		for friend in own_social["friends"]:
 			if not Rules.is_blocked(ui.career,str(friend)): my_friends[str(friend)]=true
 		for friend in World.team_friend_ids(ui.career,"you"):
@@ -1695,7 +1704,7 @@ static func _connection_snapshot(ui,id: String,kind: String) -> Dictionary:
 			hidden+=1
 			continue
 		seen[target]=true
-		var entry: Dictionary={"id":target,"name":str(p.get("name","—")),"elo":int(p.get("elo",0)),"since":int(edges.get(raw,0)),"role":str(p.get("preferred_role","")),"known":my_friends.has(target),"teammate":team_ids.has(target),"following":Accounts.signed_in(ui.career) and Rules.Followers.follows(ui.career,Rules.Followers.key(ui.career,target),Rules.Followers.key(ui.career,"you"))}
+		var entry: Dictionary={"id":target,"name":str(p.get("name","—")),"elo":int(p.get("elo",0)),"since":int(edges.get(raw,0)),"role":str(p.get("preferred_role","")),"known":my_friends.has(target),"teammate":team_ids.has(target),"former_teammate":former_user_team_ids.has(target),"following":Accounts.signed_in(ui.career) and Rules.Followers.follows(ui.career,Rules.Followers.key(ui.career,target),Rules.Followers.key(ui.career,"you"))}
 		if Accounts.signed_in(ui.career) and my_friends.has(target):
 			var friendship := Dialogue.friendship(ui.career,own_social,target)
 			entry["friend_level"] = int(friendship.get("level",1))
@@ -1739,6 +1748,10 @@ static func _connection_row(ui,parent: Control,entry: Dictionary,kind: String,cl
 		var team_mark: Label=ui._label("Состав · Друг" if ui.ui_language=="ru" else "TEAM · FRIEND",11,Color("#83d5b5"),true)
 		team_mark.tooltip_text="Текущий профессиональный состав · автоматически добавлен в друзья FACEIT" if ui.ui_language=="ru" else "Current professional roster · automatic FACEIT friend"
 		name_line.add_child(team_mark)
+	elif bool(entry.get("former_teammate",false)):
+		var former_team_mark: Label=ui._label("Бывший состав · Друг" if ui.ui_language=="ru" else "FORMER TEAMMATE · FRIEND",11,Color("#83d5b5"),true)
+		former_team_mark.tooltip_text="Раньше были в одном профессиональном составе; дружба сохранилась после трансфера" if ui.ui_language=="ru" else "Former professional teammates; friendship survived the transfer"
+		name_line.add_child(former_team_mark)
 	elif bool(entry.get("known",false)):
 		var friend_mark: Label=ui._label("Друг" if ui.ui_language=="ru" else "Friend",11,Color("#83d5b5"),true)
 		friend_mark.tooltip_text="Уже в твоём списке друзей" if ui.ui_language=="ru" else "Already in your FACEIT friends list"
