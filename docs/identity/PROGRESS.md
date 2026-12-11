@@ -54,3 +54,8 @@ Stage 8A increment: public LINK projections reject locked/contract accounts (82a
 - [ ] 11A: shared native table/list surfaces, workspace-accent header and keyboard focus polish (`6bfb6f5`); branded flow button text/icon width handling (`473fe27`). Static source review only. Existing margins, data sources, input actions and gameplay preserved; no simulation or CI dispatch.
 - [ ] 11B: integrated person/account UI, public/private visibility, navigation, RU/EN and compact viewport audit across LINK, FACEIT, CYBERSHOKE, AIM HUB, HLTV and DARKNET. Earlier identity gates remain open.
 - [ ] 11C: current-source Godot validation and comparable in-game captures at 720p/1080p, keyboard focus, long localized labels, save/load and human/NPC parity. No completion claim until verified.
+
+### Stage 7 — parallel assigned work (IN PROGRESS)
+
+- [x] 7A: observer-local, account-UID-pair evidence projection and exact duplicate/conflicting-event handling. Shared human/NPC API; indirect evidence cannot confirm identity. Isolated Godot 4.7.2 regression: 28 checks, zero failures, tested blobs verified on main. See [STAGE_07.md](STAGE_07.md).
+- [ ] 7B: production encounter/contact/history adapters and permission-safe investigation replacement, localized UI and real save/game validation. Depends on unresolved stages 3–6. Existing legacy investigation remains active and is not treated as verified by the new helper. No gameplay or balance changes, no CI dispatch, no earlier stage marked complete.
