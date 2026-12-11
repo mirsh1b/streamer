@@ -86,6 +86,8 @@ func _run() -> void:
 	assert(G.leave(restored,key) and G.messages(restored,key).is_empty() and key not in G.visible_keys(restored))
 	# Friend's sleeping inbox: one delayed ordinary reply, never a delayed join.
 	var id: String=ids[0]
+	# Start from a clean unread count; this generated NPC may have prior history.
+	D.mark_read(c,id)
 	var before := int(D.bond(social,id)["trust"])
 	# Isolate this question from any older world-generated deferred messages.
 	var old_pending: Dictionary = social.get("delayed_dm",{})
@@ -122,7 +124,14 @@ func _run() -> void:
 		next+=60
 	assert(delivered,"A deferred question should receive one eventual reply during available attention windows")
 	var thread := D.thread_messages(saved,id)
-	assert(thread[0]["source"]=="DIRECT" and thread[0].has("reply_to_serial") and thread[1]["delivery"]=="READ")
+	var original: Dictionary={}
+	var reply: Dictionary={}
+	for message in thread:
+		if int(message.get("serial",-1))==sent_serial and message.get("source","")=="PLAYER":
+			original=message
+		elif int(message.get("reply_to_serial",-2))==sent_serial and message.get("source","")=="DIRECT":
+			reply=message
+	assert(not original.is_empty() and not reply.is_empty() and original.get("delivery","")=="READ")
 	assert(int(D.bond(saved,id)["trust"])==before)
 	assert(D.unread(saved,id)==1)
 	D.mark_read(saved,id)
