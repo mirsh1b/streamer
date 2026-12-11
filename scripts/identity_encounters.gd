@@ -62,7 +62,7 @@ static func read_match(c: Dictionary, observer: String, event: String, as_of_day
 	if sides!=[5,5] or own_uid.is_empty(): return {}
 	accounts.erase(own_uid)
 	var map_name: Variant=card.get("map","")
-	return {"event":event,"day":int(day),"map":map_name if _key(map_name) else "","accounts":accounts,"own_team":own_team,"rounds":int(card.get("our_score",0))+int(card.get("enemy_score",0))}
+	return {"event":event,"day":int(day),"map":map_name if _key(map_name) else "","accounts":accounts,"own_team":own_team}
 
 # Callers supply their own recent history (human/NPC). Even a foreign history
 # entry cannot grant access: read_match rechecks the frozen observer operator.
