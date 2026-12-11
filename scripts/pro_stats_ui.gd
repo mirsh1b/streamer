@@ -113,9 +113,12 @@ static func _option(ui,parent: Control,body: VBoxContainer,opts: Dictionary,key:
 	option.custom_minimum_size.x = 120
 	for title in labels:
 		option.add_item(str(title))
+		option.get_popup().set_item_tooltip(option.item_count-1,str(title))
 	group.add_child(option)
 	var selected := values.find(opts.get(key))
 	option.select(maxi(0,selected))
+	option.tooltip_text=option.get_item_text(option.selected)
+	option.item_selected.connect(func(index: int): option.tooltip_text=option.get_item_text(index))
 	option.item_selected.connect(_filter.bind(ui,body,opts,key,values))
 
 static func _filter(index: int,ui,body: VBoxContainer,opts: Dictionary,key: String,values: Array) -> void:
@@ -235,6 +238,8 @@ static func _cell(ui,parent: Control,value: String,width: int,color: Color = WHI
 	label.custom_minimum_size.x = width
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	label.tooltip_text=value
+	label.mouse_filter=Control.MOUSE_FILTER_PASS
 	parent.add_child(label)
 
 static func _line(ui,parent: Control,alternate: bool = false) -> HBoxContainer:
