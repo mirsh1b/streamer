@@ -177,6 +177,7 @@ static func complete_event(c: Dictionary, event: Dictionary, day: int) -> bool:
 	bucket["seen"][event_key] = true
 	_news(s, {"kind": "MVP", "year": year, "event": event["name"], "name": winner["name"], "id": winner["id"], "rating": mvp["rating"]})
 	load("res://scripts/link_profile_status.gd").tournament(c,event,day,event_key,str(winner["id"]))
+	load("res://scripts/link_profile_relationships.gd").celebrate(c,event,day,event_key,str(winner["id"]))
 	return true
 
 static func standings(c: Dictionary, year: int) -> Array:
