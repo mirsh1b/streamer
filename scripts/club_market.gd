@@ -746,15 +746,15 @@ static func _remember_team_friends(c: Dictionary,social: Dictionary,own_id: Stri
 	var raw_team: Variant = social.get("team_friends",[])
 	var team_friends: Array = []
 	if raw_team is Array:
-		for raw_friend in raw_team:
-			var saved_team_id := str(raw_friend)
+		for raw_team_friend in raw_team:
+			var saved_team_id := str(raw_team_friend)
 			if not saved_team_id.is_empty() and saved_team_id != own_id and not team_friends.has(saved_team_id):
 				team_friends.append(saved_team_id)
 	var raw_friends: Variant = social.get("friends",[])
 	var friends: Array = []
 	if raw_friends is Array:
-		for raw_friend in raw_friends:
-			var saved_friend_id := str(raw_friend)
+		for raw_account_friend in raw_friends:
+			var saved_friend_id := str(raw_account_friend)
 			if not saved_friend_id.is_empty() and saved_friend_id != own_id and not friends.has(saved_friend_id):
 				friends.append(saved_friend_id)
 	var raw_requests: Variant = social.get("friend_requests",{})
