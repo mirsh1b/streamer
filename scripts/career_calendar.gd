@@ -328,6 +328,8 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 				step = mini(step,int(aim_minute)-minute)
 		if clock_driven:
 			step=World.Life.next_personal_boundary(c,int(c["day"]),minute,minute+step)-minute
+		if live_progress.is_valid():
+			step = mini(step,15)
 		# Deathmatch is a world service, not a side effect of the main-scene
 		# callback. Advance its NPC population for every calendar caller,
 		# whether or not a human has an active session or the UI is on CYBERSHOKE.
@@ -338,9 +340,6 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 		var segment_excluded:=excluded.duplicate()
 		segment_excluded.append_array(dm_occupied)
 		if live_progress.is_valid():
-			step = mini(step,15)
-			# DM must see the final segment length. The 15-minute cap is applied
-			# before DM.advance below, so this call is intentionally moved above.
 			if tree != null:
 				await live_progress.call(at,step,segment_excluded)
 			else:
