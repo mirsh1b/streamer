@@ -148,7 +148,7 @@ static func freeze(c: Dictionary, lobby: Dictionary, ours: Array, theirs: Array)
 	for id in chat_profiles.keys():
 		if not records.has(id): chat_profiles.erase(id)
 	lobby["_faceit_chat_v1"]=chat_profiles
-	lobby["_faceit_chat_revision"]=14
+	lobby["_faceit_chat_revision"]=15
 
 # Legacy lobbies have no stamp: preserve the old slot check in Accounts.
 # New stamped lobbies fail closed for the human if the account UID changed.
