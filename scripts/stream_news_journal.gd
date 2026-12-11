@@ -61,6 +61,8 @@ static func _post(p: Dictionary,day: int,scene: Dictionary,last_kind: String) ->
 	var data := {"kind":"OPINION","text":"","text_en":""}
 	if choice==0 and not match_row.is_empty() and last_kind!="MATCH_RECAP":
 		data["kind"]="MATCH_RECAP"
+		data["profile_match_id"]=str(match_row.get("profile_match_id",""))
+		data["prehistory_id"]=str(match_row.get("prehistory_id",""))
 		data["map"]=str(match_row["map"])
 		data["kills"]=int(match_row["kills"])
 		data["score"]=str(match_row.get("score",""))
