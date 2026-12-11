@@ -1,10 +1,10 @@
 extends "res://scripts/main_menu_brand.gd"
 ## All changes are scoped to the launch menu, not the career workspace.
 
-const SURFACE := Color("#201519")
-const EDGE := Color("#533039")
-const FAINT := Color("#b9a3a6")
-const HOT := Color("#ff514b")
+const SURFACE := Color("#191d25")
+const EDGE := Color("#343b46")
+const FAINT := Color("#aeb6c4")
+const HOT := Color("#e48b7d")
 
 func _skin_box(fill: Color, outline: Color, width: int = 1) -> StyleBoxFlat:
 	var s := _style(fill, outline, 7)
@@ -23,19 +23,19 @@ func _build_shell() -> void:
 		skin.set_color("font_hover_color",kind,BRAND_WHITE)
 		skin.set_color("font_pressed_color",kind,BRAND_WHITE)
 		skin.set_color("font_disabled_color",kind,FAINT.darkened(0.3))
-		skin.set_stylebox("normal",kind,_skin_box(Color("#110e12"),EDGE))
-		skin.set_stylebox("hover",kind,_skin_box(Color("#391a22"),HOT))
-		skin.set_stylebox("pressed",kind,_skin_box(Color("#54202a"),HOT))
-		skin.set_stylebox("disabled",kind,_skin_box(Color("#181416"),Color("#302429")))
+		skin.set_stylebox("normal",kind,_skin_box(Color("#10141b"),EDGE))
+		skin.set_stylebox("hover",kind,_skin_box(Color("#282c36"),HOT))
+		skin.set_stylebox("pressed",kind,_skin_box(Color("#452a30"),HOT))
+		skin.set_stylebox("disabled",kind,_skin_box(Color("#171a20"),Color("#303641")))
 		skin.set_stylebox("focus",kind,_skin_box(Color.TRANSPARENT,HOT,2))
-	skin.set_stylebox("panel","PopupMenu",_skin_box(Color("#21151b"),EDGE))
+	skin.set_stylebox("panel","PopupMenu",_skin_box(Color("#191d25"),EDGE))
 	skin.set_stylebox("panel","AcceptDialog",_skin_box(SURFACE,HOT))
 	skin.set_stylebox("embedded_border","Window",_skin_box(SURFACE,EDGE,2))
 	skin.set_stylebox("embedded_unfocused_border","Window",_skin_box(SURFACE,EDGE))
-	skin.set_stylebox("slider","HSlider",_skin_box(Color("#322329"),Color("#322329")))
-	skin.set_stylebox("grabber_area","HSlider",_skin_box(Color("#db292e"),HOT))
+	skin.set_stylebox("slider","HSlider",_skin_box(Color("#343b46"),Color("#343b46")))
+	skin.set_stylebox("grabber_area","HSlider",_skin_box(Color("#b72830"),HOT))
 	skin.set_stylebox("grabber_area_highlight","HSlider",_skin_box(HOT,HOT))
-	InterfaceUI.apply_control_skin(skin,Color("#110e12"),SURFACE,EDGE,HOT,BRAND_WHITE,FAINT)
+	InterfaceUI.apply_control_skin(skin,Color("#10141b"),SURFACE,EDGE,HOT,BRAND_WHITE,FAINT)
 	theme = skin
 	super._build_shell()
 	for key in nav:
@@ -48,6 +48,14 @@ func _build_shell() -> void:
 		exit.custom_minimum_size.y = 44
 		exit.add_theme_font_size_override("font_size",16)
 
+func _show_view(view: String) -> void:
+	super._show_view(view)
+	for key in nav:
+		var item: Button=nav[key]
+		var active: bool=key==current_view or (key=="SLOTS" and current_view=="CREATE")
+		item.add_theme_stylebox_override("normal",_skin_box(Color("#35252a") if active else Color("#1c222c"),HOT if active else EDGE))
+		item.add_theme_color_override("font_color",Color("#f4b4a6") if active else BRAND_WHITE)
+
 func _button(value: String, action: Callable, primary: bool = false) -> Button:
 	var button := super._button(value,action,primary)
 	button.custom_minimum_size.y = 43
@@ -58,11 +66,11 @@ func _button(value: String, action: Callable, primary: bool = false) -> Button:
 	button.add_theme_color_override("font_color",BRAND_WHITE)
 	button.add_theme_color_override("font_hover_color",BRAND_WHITE)
 	button.add_theme_color_override("font_pressed_color",BRAND_WHITE)
-	var normal := _skin_box(Color("#bc1924") if primary else Color("#251a20"),HOT if primary else EDGE)
+	var normal := _skin_box(Color("#b72830") if primary else Color("#1c222c"),HOT if primary else EDGE)
 	if primary: normal.border_width_bottom=2
 	button.add_theme_stylebox_override("normal",normal)
-	button.add_theme_stylebox_override("hover",_skin_box(Color("#c51d2b") if primary else Color("#42202a"),HOT))
-	button.add_theme_stylebox_override("pressed",_skin_box(Color("#8b1420"),HOT))
+	button.add_theme_stylebox_override("hover",_skin_box(Color("#d03940") if primary else Color("#282c36"),HOT))
+	button.add_theme_stylebox_override("pressed",_skin_box(Color("#92232b"),HOT))
 	InterfaceUI.SurfaceDetails.action(button,HOT)
 	return button
 
