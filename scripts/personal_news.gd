@@ -12,6 +12,7 @@ const ORANGE := Color("#ff954c")
 const GREEN := Color("#98dd91")
 
 const Data = preload("res://scripts/personal_news_data.gd")
+const Audience = preload("res://scripts/streamer_audience_reference.gd")
 const Design = preload("res://scripts/cyber_design.gd")
 const PAGE_SIZE := 10
 const FEED_ROW_HEIGHT := 64
@@ -303,6 +304,7 @@ static func _read_story(ui,row: Dictionary) -> void:
 	scroll.add_child(content)
 	if not cup_event:
 		_event_line(ui,content,_title(ui,row),22)
+		if row["source"] in ["NPC_POST","STREAM_POST"]: _audience_label(ui,content,str(row.get("id","")))
 		if int(row.get("day",0))>0: _event_line(ui,content,_t(ui,"День %d","Day %d")%int(row["day"]),12)
 		_event_line(ui,content,_detail(ui,row),15)
 	var m: Dictionary=row["data"]
@@ -508,6 +510,56 @@ static func _preview_metrics(ui,parent: Control,row: Dictionary) -> void:
 		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		column.add_child(caption)
 
+static func _audience_label(ui,parent: Control,id: String) -> void:
+	var value := Audience.caption(id,ui.ui_language=="ru")
+	if value.is_empty(): return
+	var label: Label=ui._label(value,12,Color("#c49bff"),true)
+	label.name="NewsAudienceReference"
+	label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	label.tooltip_text=Audience.tooltip(id,ui.ui_language=="ru")
+	parent.add_child(label)
+
+static func _open_audience(ui) -> void:
+	if ui.match_busy or ui.activity_busy or ui.planner_running: return
+	if is_instance_valid(ui.get_node_or_null("NewsAudienceDialog")): return
+	var dialog := AcceptDialog.new()
+	dialog.name="NewsAudienceDialog"
+	dialog.title=_t(ui,"Аудитория стримеров","Streamer audience")
+	dialog.theme=Design.page_theme()
+	dialog.ok_button_text=_t(ui,"Назад","Back")
+	var viewport: Vector2=ui.get_viewport_rect().size
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size=Vector2(clampf(viewport.x-100.0,280.0,760.0),clampf(viewport.y-160.0,200.0,620.0))
+	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	dialog.add_child(scroll)
+	var body := VBoxContainer.new()
+	body.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation",4)
+	scroll.add_child(body)
+	var intro: Label=ui._label(_t(ui,"Публичные ориентиры, проверены 11.12.2026. Числа округлены; площадки не суммируются. Неизвестные значения — не ноль.","Public audience reference checked 2026-12-11. Rounded; platforms are not combined. Unknown values are not zero."),13,Design.MUTED,false)
+	intro.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	body.add_child(intro)
+	for row in Audience.rows():
+		var id := str(row["id"])
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation",8)
+		var card := _compact_card(body)
+		card.add_child(line)
+		var author := {"id":id,"profile":true,"source":"STREAM_POST","category":"SCENE","data":{}}
+		line.add_child(_thumb(ui,author,Vector2(36,36)))
+		var nick: Label=ui._label(str(row["name"]),14,ui.TEXT,true)
+		nick.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		line.add_child(nick)
+		_audience_label(ui,line,id)
+	var close := func():
+		dialog.hide()
+		dialog.queue_free()
+	dialog.confirmed.connect(close)
+	dialog.canceled.connect(close)
+	dialog.close_requested.connect(close)
+	ui.add_child(dialog)
+	dialog.popup_centered()
+
 static func _preview(ui, parent: Control, row: Dictionary) -> void:
 	for child in parent.get_children():
 		parent.remove_child(child)
@@ -539,6 +591,7 @@ static func _preview(ui, parent: Control, row: Dictionary) -> void:
 	title.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	headline.add_child(title)
+	if row["source"] in ["NPC_POST","STREAM_POST"]: _audience_label(ui,headline,str(row.get("id","")))
 	var detail := _detail(ui,row)
 	if not detail.is_empty():
 		var summary: Label = ui._label(detail,14,ui.MUTED,false)
@@ -649,6 +702,9 @@ static func _feed_row(ui,parent: Control,preview: Control,row: Dictionary,group:
 	var kicker: Label = ui._label(("● " if not Data.read(ui.career,str(row["key"])) else "")+_short_filter(ui,Data.topic(row))+"  ·  "+_stamp(ui,row),11,tint,true)
 	if row["source"] in ["NPC_POST","STREAM_POST"] and not _array(row.get("comments")).is_empty():
 		kicker.text+="  ·  "+_t(ui,"%d отв.","%d replies")%_array(row.get("comments")).size()
+	if row["source"] in ["NPC_POST","STREAM_POST"]:
+		var audience := Audience.caption(str(row.get("id","")),ui.ui_language=="ru")
+		if not audience.is_empty(): kicker.text+="  ·  "+audience
 	var headline: Label = ui._label(_title(ui,row),13,ui.TEXT,true)
 	var summary: Label = ui._label(_detail(ui,row),11,Design.MUTED,false)
 	for label in [kicker,headline,summary]:
@@ -829,6 +885,11 @@ static func build(ui,parent: Control) -> void:
 	var section: Label=ui._label(_category(ui,filter),14,Design.CYAN,true)
 	section.tooltip_text=str(subtitles.get(filter,_category(ui,filter)))
 	summary.add_child(section)
+	if filter=="STREAMERS":
+		var directory: Button=ui._button(_t(ui,"Аудитория стримеров","Streamer audience"),_open_audience.bind(ui),false)
+		directory.name="NewsAudienceDirectory"
+		_compact_action(directory)
+		summary.add_child(directory)
 	var count_label: Label=ui._label(_t(ui,"%d событий · %d новых","%d stories · %d unread")%[rows.size(),unread],12,Design.MUTED,false)
 	count_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	count_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
