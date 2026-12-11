@@ -62,20 +62,34 @@ static func build(ui) -> void:
 			var row := HBoxContainer.new()
 			card.add_child(row)
 			row.add_child(Art.view(Art.logo(tag), Vector2(32,32)))
-			var label: Label = ui._label(str(team["name"]), 14, ui.TEXT, true)
-			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-			label.tooltip_text=label.text
-			label.mouse_filter=Control.MOUSE_FILTER_PASS
-			row.add_child(label)
+			var team_link: Button=ui._button(str(team["name"])+"  ↗",Callable(ui,"_open_club_page").bind(tag),false)
+			team_link.name="TournamentTeam_"+tag
+			team_link.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			team_link.alignment=HORIZONTAL_ALIGNMENT_LEFT
+			team_link.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+			team_link.tooltip_text=str(team["name"])+" · Открыть страницу команды"
+			TeamBackdrops.button(team_link,tag)
+			row.add_child(team_link)
 			var stats: Dictionary = e["table"][tag]
 			row.add_child(ui._label(ui._t("%dW / %dL   ·   %+d RD") % [stats["wins"], stats["losses"], stats["round_diff"]], 12, Design.MUTED, true))
 		Design.separator(card)
-		for m in e["matches"]:
-			var details := PackedStringArray()
-			for map in m["maps"]:
-				details.append("%s %d:%d" % [map["map"], map["a"], map["b"]])
-			_line(ui, card, "%s  ·  %s %d:%d %s  |  %s%s" % ["ФИНАЛ BO3" if m["final"] else "ГРУППА BO1", m["a"], m["a_maps"], m["b_maps"], m["b"], ", ".join(details), " · ТЫ ИГРАЛ" if not str(m["player_tag"]).is_empty() else ""], ui.ACCENT if not str(m["player_tag"]).is_empty() else ui.TEXT)
+		for match_index in range(e["matches"].size()):
+			var m: Dictionary=e["matches"][match_index]
+			var details:=PackedStringArray()
+			for map in m.get("maps",[]):
+				details.append("%s %d:%d"%[map.get("map","—"),int(map.get("a",0)),int(map.get("b",0))])
+			var match_text: String="%s  ·  %s %d:%d %s  |  %s%s  ↗"%["ФИНАЛ BO3" if bool(m.get("final",false)) else "ГРУППА BO1",m.get("a","—"),int(m.get("a_maps",0)),int(m.get("b_maps",0)),m.get("b","—"),", ".join(details)," · ТЫ ИГРАЛ" if not str(m.get("player_tag","")).is_empty() else ""]
+			var match_link: Button=ui._button(match_text,_results.bind(ui,e.duplicate(true)),false)
+			match_link.name="TournamentMatch_%d_%d"%[int(e.get("edition",0)),match_index]
+			match_link.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			match_link.custom_minimum_size.y=46
+			match_link.alignment=HORIZONTAL_ALIGNMENT_LEFT
+			match_link.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+			match_link.tooltip_text="Открыть сетку, соперников и сохранённые результаты турнира"
+			match_link.add_theme_stylebox_override("normal",ui._make_style(Color("#202b37"),Color("#3a4b5c"),5))
+			match_link.add_theme_stylebox_override("hover",ui._make_style(Color("#2b4052"),Design.CYAN,5))
+			match_link.add_theme_stylebox_override("pressed",ui._make_style(Color("#1a2a38"),Design.CYAN,5))
+			card.add_child(match_link)
 		if bool(e["finished"]):
 			var result_button: Button=ui._button("СЕТКА ТУРНИРА →",_results.bind(ui,e),true)
 			result_button.disabled=ui.match_busy or ui.activity_busy or ui.planner_running
@@ -98,10 +112,15 @@ static func build(ui) -> void:
 		var archive_head := ResultUI.horizontal(archive_card)
 		var champion := str(e.get("champion",""))
 		if not champion.is_empty(): archive_head.add_child(Art.view(Art.logo(champion),Vector2(38,38)))
-		var caption: Label=ui._label("%s #%d  ·  %s"%[e.get("name",""),e.get("edition",0),champion],15,Design.WHITE,true)
+		var caption: Label=ui._label("%s #%d"%[e.get("name",""),e.get("edition",0)],15,Design.WHITE,true)
 		caption.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		caption.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		archive_head.add_child(caption)
+		if not champion.is_empty():
+			var champion_link: Button=ui._button(champion+"  ↗",Callable(ui,"_open_club_page").bind(champion),false)
+			champion_link.tooltip_text="Открыть страницу чемпиона"
+			TeamBackdrops.button(champion_link,champion)
+			archive_head.add_child(champion_link)
 		_line(ui,archive_card,"Призовые клуба: $%d"%roundi(float(e.get("prize",0))*0.6),Design.GOLD)
 		var archive_button: Button=ui._button("СЕТКА ТУРНИРА →",_results.bind(ui,e),false)
 		archive_button.disabled=ui.match_busy or ui.activity_busy or ui.planner_running
