@@ -887,10 +887,8 @@ static func public_identity_name(person: Dictionary) -> String:
 # Cosmetic defaults are tied to the stable LINK person, never a FACEIT slot,
 # account nickname, hidden personality attribute or simulation RNG.
 static func _npc_profile_look(person: Dictionary,id: String) -> Vector2i:
-	var identity := LinkIdentity.npc_identity(person,id)
-	var uid := str(identity.get("link_uid",""))
-	if uid.is_empty(): return Vector2i.ZERO
-	return Vector2i(posmod((uid+"/link-color-v1").hash(),LINK_ACCENTS.size()),posmod((uid+"/link-cover-v1").hash(),LINK_COVER_COUNT))
+	var appearance := LinkIdentity.appearance(person,id)
+	return Vector2i(int(appearance["accent"]),int(appearance["banner"]))
 
 # Public highlights are facts, not invented personality traits or presence.
 static func _identity_highlights(ui,parent: Control,id: String) -> void:
@@ -929,7 +927,8 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	var look := _npc_profile_look(person,id)
 	var accent: Color=LINK_ACCENTS[look.x]
 	var hero := _identity_card(parent,accent)
-	var motif_index := posmod((LinkIdentity.uid_for(id)+"/link-motif-v1").hash(),LINK_MOTIF_COUNT)
+	var appearance := LinkIdentity.appearance(person,id)
+	var motif_index := int(appearance["motif"])
 	var banner := Art.view(_identity_banner(look.x,look.y,motif_index),Vector2(0,125))
 	banner.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	banner.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
@@ -962,6 +961,10 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	public_name.tooltip_text=nickname
 	public_name.mouse_filter=Control.MOUSE_FILTER_PASS
 	label(info,loc(ui,"Единый профиль личности","Unified player identity"),14,MUTED)
+	var updated := int(appearance.get("updated",0))
+	if updated>0 and updated<=int(ui.career.get("day",1)):
+		var calendar = preload("res://scripts/career_calendar.gd")
+		label(info,loc(ui,"Оформление обновлено","Appearance updated")+" · "+calendar.date_text(updated),12,accent)
 	if id!="you" and not load("res://scripts/link_private_inbox.gd").author(ui.career,id,true).is_empty():
 		button(ui,hero,loc(ui,"Написать в LINK","Message on LINK"),Callable(ui,"_open_link_dm").bind(id),accent)
 	var life: Dictionary=person.get("career_life",{})
@@ -1267,7 +1270,9 @@ static func _achievement_showcase(ui,parent: Control,id: String,p: Dictionary) -
 		var config: Variant=c.get("link_channels",{}).get("profile_style",{})
 		if config is Dictionary: featured=clampi(int(config.get("showcase",0)),0,4)
 	else:
-		featured=posmod((LinkIdentity.uid_for(id)+"/link-showcase-v1").hash(),5)
+		var person := Accounts.owner(c,id)
+		if person.is_empty(): person=p
+		featured=int(LinkIdentity.appearance(person,id)["showcase"])
 	var groups := [[],["faceit"],["dm"],["aim_cup","aim_peak"],["number_one","pro_title","mvp","top20"]]
 	var preferred: Array=groups[featured]
 	for kind in preferred: priority.erase(kind)
