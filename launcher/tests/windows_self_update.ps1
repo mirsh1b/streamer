@@ -26,7 +26,10 @@ function Check-Update([string]$mode) {
             target=$target; parent=$parent.Id; old_sha=$original; headless=$true
             manifest=@{number=2;attempt=1;tag='nr-launcher-build-2-1';commit=('d'*40);size=(Get-Item $part).Length;sha256=$hash}
         }
-        $job | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8NoBOM (Join-Path $jobs "$token.json")
+        # Windows PowerShell 5.1 has no utf8NoBOM encoding name.
+        # Write BOM-free JSON in both Windows PowerShell and pwsh.
+        $jobJson = $job | ConvertTo-Json -Depth 5
+        [System.IO.File]::WriteAllText((Join-Path $jobs "$token.json"), $jobJson, (New-Object System.Text.UTF8Encoding($false)))
         $worker = Start-Process -FilePath $helper -ArgumentList @('--headless','--','--apply-launcher-update',$token) -PassThru
         if ($mode -ne 'corrupt') {
             Start-Sleep -Milliseconds 500
