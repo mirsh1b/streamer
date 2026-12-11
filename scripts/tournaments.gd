@@ -130,7 +130,9 @@ static func _series(c: Dictionary, event: Dictionary, a: String, b: String, day:
 		var minute:=Activity.LifeTime.FIXTURE_TIME+elapsed
 		var unavailable:=func(p: Dictionary)->bool: return Activity.fixture_unavailable(c,p,day,minute,live)
 		ours=Market.lineup(c,a,not player_tag.is_empty(),unavailable)
-		theirs=Market.lineup(c,b,false,unavailable)
+		var chosen: Array=ours.map(func(p):return str(p["id"]))
+		var enemy_unavailable:=func(p: Dictionary)->bool: return str(p.get("id","")) in chosen or unavailable.call(p)
+		theirs=Market.lineup(c,b,false,enemy_unavailable)
 		if ours.size()!=5 or theirs.size()!=5:
 			forfeit=true
 			forfeit_winner=a if ours.size()==5 else (b if theirs.size()==5 else "")
@@ -238,7 +240,9 @@ static func _clock_map_start(c: Dictionary,s: Dictionary,job: Dictionary,event: 
 	var human: bool=not str(job["player_tag"]).is_empty() and str(c.get("pro_career",{}).get("contract",{}).get("tag",""))==a and not Injuries.blocked(c,day) and int(calendar.state(c)["energy"])>=calendar.MATCH_ENERGY and float(Activity.Form.ensure(c)["fatigue"])<calendar.FATIGUE_LIMIT
 	var unavailable:=func(p: Dictionary)->bool: return Activity.fixture_unavailable(c,p,day,minute,live)
 	var ours:=Market.lineup(c,a,human,unavailable)
-	var theirs:=Market.lineup(c,b,false,unavailable)
+	var chosen: Array=ours.map(func(p):return str(p["id"]))
+	var enemy_unavailable:=func(p: Dictionary)->bool: return str(p.get("id","")) in chosen or unavailable.call(p)
+	var theirs:=Market.lineup(c,b,false,enemy_unavailable)
 	if ours.size()!=5 or theirs.size()!=5:
 		_clock_complete(c,s,job,event,true,a if ours.size()==5 else (b if theirs.size()==5 else ""))
 		return false

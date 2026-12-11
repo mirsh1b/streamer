@@ -248,12 +248,17 @@ static func build_team_life(ui,parent: Control,key: String,own: bool) -> void:
 	var panel:=surface(ui,parent,true)
 	panel.name="TeamLifePanel"
 	label(ui,panel,loc(ui,"TEAM LIFE  /  WEEKLY PROGRAM","ЖИЗНЬ КОМАНДЫ  /  РАСПИСАНИЕ"),19,INK,true)
-	var week:=D.row(panel,true,6)
-	for spec in [["ВТ","TUE","ТРЕНИРОВКА","PRACTICE","18:00 — 19:30"],["ЧТ","THU","ПРАКК","SCRIM","18:00 — 19:00"]]:
+	var week:=D.row(panel,false,6)
+	var appointments:=TeamLife.day_sessions(c,key,int(c["day"]))
+	if appointments.is_empty(): label(ui,week,loc(ui,"No team sessions today","Сегодня нет командных занятий"),12,D.MUTED)
+	for slot in appointments:
 		var tile:=surface(ui,week)
-		label(ui,tile,loc(ui,spec[1],spec[0])+"  /  "+loc(ui,spec[3],spec[2]),12,LIME,true)
-		label(ui,tile,spec[4],17,INK,true)
-	label(ui,panel,loc(ui,"Wednesday and Friday are backup days. Five available players required; official matches first.","Среда и пятница — резервные дни. Нужна свободная пятёрка; официальные матчи важнее."),12,D.MUTED)
+		label(ui,tile,TeamLife.focus_label(slot,ui.ui_language=="ru"),12,LIME,true)
+		var at:=int(slot.get("start",TeamLife.TIME))
+		var timing:=Calendar.clock_text(at)+" — "+Calendar.clock_text(at+int(slot.get("duration",90)))
+		if slot["kind"]=="SCRIM": timing+=" "+loc(ui,"(est.)","(план)")
+		label(ui,tile,timing,15,INK,true)
+	label(ui,panel,loc(ui,"Five available players required; official matches first.","Нужна свободная пятёрка; официальные матчи важнее."),12,D.MUTED)
 	var stats:=TeamLife.summary(c,key)
 	var tiles:=GridContainer.new()
 	tiles.columns=3 if D.width(ui)>=700 else 2
@@ -265,8 +270,8 @@ static func build_team_life(ui,parent: Control,key: String,own: bool) -> void:
 	if not session.is_empty():
 		var scheduled:=str(session["kind"])
 		var appointment:=surface(ui,panel,true)
-		label(ui,appointment,loc(ui,"TODAY 18:00 · CONFIRMED","СЕГОДНЯ 18:00 · ПОДТВЕРЖДЕНО"),11,LIME,true)
-		label(ui,appointment,loc(ui,"Role practice","Тренировка ролей") if scheduled=="TRAIN" else loc(ui,"Practice match","Тренировочный матч"),16,INK,true)
+		label(ui,appointment,loc(ui,"TODAY ","СЕГОДНЯ ")+Calendar.clock_text(int(session.get("start",TeamLife.TIME)))+loc(ui," · SCHEDULED"," · ЗАПЛАНИРОВАНО"),11,LIME,true)
+		label(ui,appointment,TeamLife.focus_label(session,ui.ui_language=="ru"),16,INK,true)
 		if own: label(ui,appointment,loc(ui,"Reserve %d energy","Оставь %d энергии")%(Calendar.TRAIN_ENERGY if scheduled=="TRAIN" else Calendar.MATCH_ENERGY),12,AMBER)
 		for t in session["teams"]:
 			if t["key"]==key: continue

@@ -1092,7 +1092,7 @@ static func advance_world(career: Dictionary, excluded: Array = [], target_day: 
 		# paid shifts. Otherwise a morning plan could overlap an appointment
 		# created later in the same day. Existing live gates still apply.
 		if day==int(career["day"]) and not bool(career.get("_world_generation_active",false)):
-			load("res://scripts/team_life.gd").plan(career,day)
+			load("res://scripts/team_life.gd").plan(career,day,clock_driven)
 		var services = load("res://scripts/darknet_service.gd")
 		services.daily(career,day,reserved)
 		if tree!=null: await tree.process_frame

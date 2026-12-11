@@ -338,7 +338,8 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			var amateur_reserve := AmateurCircuit.player_reserve(c,int(c["day"]))
 			var reserve := Cups.player_reserve(c, int(c["day"])) + amateur_reserve
 			var regular := not Cups.Activity.regular_fixture(c,int(c["day"])).is_empty()
-			var allowed := not npc_only and not occupied and forced_until<=LifeTime.stamp(int(c["day"]),CUP_TIME) and not Injuries.blocked(c,int(c["day"])) and reserve > 0 and int(s["energy"]) >= MATCH_ENERGY * reserve and float(Form.ensure(c)["fatigue"]) + 12.0 * float(maxi(0, reserve - 1)) < FATIGUE_LIMIT
+			var initial_reserve:=1 if clock_driven and amateur_reserve==0 and reserve>0 else reserve
+			var allowed := not npc_only and not occupied and forced_until<=LifeTime.stamp(int(c["day"]),CUP_TIME) and not Injuries.blocked(c,int(c["day"])) and reserve > 0 and int(s["energy"]) >= MATCH_ENERGY * initial_reserve and float(Form.ensure(c)["fatigue"]) + 12.0 * float(maxi(0, initial_reserve - 1)) < FATIGUE_LIMIT
 			if tree!=null:
 				await Cups.advance(c,allowed,tree,clock_driven)
 			else:

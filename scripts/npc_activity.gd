@@ -622,6 +622,10 @@ static func commitment(c: Dictionary, p: Dictionary, day: int, minute: int = 0, 
 	if not actual.is_empty(): return actual
 	var pending: Dictionary=c.get("tournaments",{}).get("pending_people",{}).get(str(p.get("id","")),{})
 	if not pending.is_empty() and LifeTime.stamp(day,minute)==int(pending.get("end",LifeTime.NONE)): return str(pending.get("kind","IN TOURNAMENT"))
+	var at:=LifeTime.stamp(day,minute)
+	if int(c.get("team_life",{}).get("pending_people",{}).get(str(p.get("id","")),LifeTime.NONE))==at: return "TEAM PRACTICE"
+	var personal: Dictionary=p.get("npc_activity",{})
+	if int(personal.get("training_started_day",LifeTime.NONE))==day and int(personal.get("last_end",LifeTime.NONE))==at: return "TRAINING"
 	if Athlete.is_athlete(p):
 		var duty:=Athlete.duty(p,day,minute)
 		if not duty.is_empty(): return duty

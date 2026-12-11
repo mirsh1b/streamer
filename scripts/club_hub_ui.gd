@@ -135,24 +135,33 @@ static func overview_life(ui,parent: Control,tag: String,signed: bool,compact: b
 	more.name="ClubScheduleDetails"
 	D.action(more,false,D.GREEN)
 	title.add_child(more)
-	var week:=D.row(schedule,true,6)
-	for spec in [[loc(ui,"ВТ · ТРЕНИРОВКА","TUE · PRACTICE"),"18:00 — 19:30",D.GREEN],[loc(ui,"ЧТ · ПРАКК","THU · SCRIM"),"18:00 — 19:00",ICE]]:
-		var entry:=card(week,spec[2],Color("#101e2b"),5)
-		caption(entry,spec[0],11,spec[2],true)
-		caption(entry,spec[1],16,INK,true)
+	var week:=D.row(schedule,false,5)
+	var appointments:=Life.day_sessions(ui.career,tag,int(ui.career["day"]))
+	if appointments.is_empty(): caption(week,loc(ui,"Сегодня нет командных занятий","No team sessions today"),12,D.MUTED,false,true)
+	for slot in appointments:
+		var tint:=ICE if slot["kind"]=="SCRIM" else D.GREEN
+		var entry:=card(week,tint,Color("#101e2b"),5)
+		var heading_text:=Life.focus_label(slot,ui.ui_language=="ru")
+		var at:=int(slot.get("start",Life.TIME))
+		var duration:=int(slot.get("duration",90))
+		caption(entry,heading_text,12,tint,true,true)
+		var timing:=Calendar.clock_text(at)+" — "+Calendar.clock_text(at+duration)
+		if slot["kind"]=="SCRIM": timing+=" "+loc(ui,"(план)","(est.)")
+		if bool(slot.get("done",false)): timing+=" · "+loc(ui,"старт обработан","start processed")
+		caption(entry,timing,13,INK,true,true)
 	var stats:=Life.summary(ui.career,tag)
 	var counters:=D.row(schedule,true,5)
 	stat(counters,loc(ui,"Тренировки","Practice"),str(stats.get("training",0)),D.GREEN,true)
 	stat(counters,loc(ui,"Пракки","Scrims"),str(stats.get("scrims",0)),ICE,true)
 	stat(counters,loc(ui,"Пропуски","Missed"),str(stats.get("missed",0)),AMBER,true)
-	caption(schedule,loc(ui,"Ср / Пт — резерв. Официальные матчи в приоритете.","Wed / Fri are backup days. Official matches take priority."),11,D.MUTED,false,true)
+	caption(schedule,loc(ui,"План меняется с календарём. Прак может затянуться; официальные матчи в приоритете.","Schedule follows the calendar. Scrims may run long; official matches take priority."),11,D.MUTED,false,true)
 	var status:=card(split,ICE,Color("#142331"),8)
 	status.name="ClubOverviewEvents"
 	caption(status,loc(ui,"ТЕКУЩАЯ СИТУАЦИЯ","CLUB STATUS"),14 if compact else 16,INK,true)
 	var appointment:=Life.appointment(ui.career,tag,int(ui.career["day"]))
 	if not appointment.is_empty():
 		var training:=str(appointment.get("kind",""))=="TRAIN"
-		caption(status,loc(ui,"Сегодня · 18:00 · Тренировка","Today · 18:00 · Practice") if training else loc(ui,"Сегодня · 18:00 · Пракк","Today · 18:00 · Scrim"),13,D.GREEN,true,true)
+		caption(status,loc(ui,"Сегодня · ","Today · ")+Calendar.clock_text(int(appointment.get("start",Life.TIME)))+" · "+Life.focus_label(appointment,ui.ui_language=="ru"),13,D.GREEN,true,true)
 		if signed: caption(status,loc(ui,"Оставь %d энергии","Reserve %d energy")%(Calendar.TRAIN_ENERGY if training else Calendar.MATCH_ENERGY),11,AMBER)
 		for t in appointment.get("teams",[]):
 			if str(t.get("key",""))!=tag:

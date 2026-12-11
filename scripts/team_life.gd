@@ -18,6 +18,7 @@ static func state(c: Dictionary) -> Dictionary:
 	if not s.get("plan") is Dictionary: s["plan"]={}
 	if not s.get("teams") is Dictionary: s["teams"]={}
 	if not s.get("pending_sessions") is Array: s["pending_sessions"]=[]
+	if not s.get("pending_people") is Dictionary: s["pending_people"]={}
 	return s
 
 static func own_key(c: Dictionary) -> String:
@@ -48,6 +49,24 @@ static func scheduled(c: Dictionary,day: int) -> String:
 
 static func appointment(c: Dictionary,key: String,day: int) -> Dictionary:
 	return next_session(c,day,int(c.get("calendar",{}).get("minute",0)),key)
+
+static func day_sessions(c: Dictionary,key: String,day: int) -> Array:
+	var p: Dictionary=c.get("team_life",{}).get("plan",{})
+	var result: Array=[]
+	if int(p.get("day",0))!=day: return result
+	for session in p.get("sessions",[]):
+		if session["teams"].any(func(team):return str(team["key"])==key):
+			result.append(session)
+	result.sort_custom(func(a,b):return int(a.get("start",TIME))<int(b.get("start",TIME)))
+	return result
+
+static func focus_label(session: Dictionary,ru: bool=false) -> String:
+	var focus:=str(session.get("focus",session.get("kind","TRAIN")))
+	var labels: Dictionary={"TRAIN":["Тренировка","Practice"],"DEMO":["Разбор демо","Demo review"],"TACTICS":["Тактика","Tactics"],"OPPONENT":["Подготовка к сопернику","Opponent prep"],"BOOTCAMP":["Буткемп","Bootcamp"],"SCRIM":["Прак","Scrim"]}
+	var names: Array=labels.get(focus,labels["TRAIN"])
+	var label:=str(names[0 if ru else 1])
+	if focus=="BOOTCAMP" and session.get("kind","")=="SCRIM": label+=" · "+("прак" if ru else "scrim")
+	return label
 
 static func session_spans(c: Dictionary,id: String,day: int) -> Array:
 	var p: Dictionary=c.get("team_life",{}).get("plan",{})
@@ -343,6 +362,8 @@ static func finish_due(c: Dictionary,at: int) -> void:
 		if int(job.get("end",LifeTime.NONE))>at: break
 		var day:=int(job["day"])
 		var teams: Array=job["teams"]
+		for team in teams:
+			for id in team["ids"]: c["team_life"].get("pending_people",{}).erase(str(id))
 		if str(job["kind"])=="TRAIN":
 			for t in teams: _settle_training(c,t,day,int(job.get("duration",90)),str(job.get("focus","TRAIN")))
 		elif str(job["kind"])=="SCRIM":
@@ -394,6 +415,8 @@ static func advance(c: Dictionary,day: int,allow_human: bool,tree: SceneTree=nul
 					else: activity.reserve_activity(person,day,minute,length,"TEAM PRACTICE")
 					p["ends"][id]=minute+length
 			if defer_settlement:
+				for t in teams:
+					for id in t["ids"]: state(c)["pending_people"][str(id)]=LifeTime.stamp(day,minute+length)
 				pending.append({"kind":"TRAIN","day":day,"end":LifeTime.stamp(day,minute+length),"teams":teams.duplicate(true),"duration":length,"focus":focus})
 			else:
 				for t in teams: _settle_training(c,t,day,length,focus)
@@ -418,6 +441,7 @@ static func advance(c: Dictionary,day: int,allow_human: bool,tree: SceneTree=nul
 				p["ends"][str(row["id"])]=minute+duration
 			var round_count: int=result["rounds"].size()
 			if defer_settlement:
+				for row in result["scoreboard"]: state(c)["pending_people"][str(row["id"])]=LifeTime.stamp(day,minute+duration)
 				pending.append({"kind":"SCRIM","day":day,"end":LifeTime.stamp(day,minute+duration),"teams":teams.duplicate(true),"round_count":round_count,"result":_compact_scrim(result)})
 			else: _settle_scrim(c,teams,result,round_count,day)
 			if human: human_result={"kind":"SCRIM","minutes":duration,"map":map_name,"score":"%d:%d"%[result["our_score"],result["enemy_score"]]}
