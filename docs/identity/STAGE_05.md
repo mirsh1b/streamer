@@ -50,3 +50,9 @@ Static follow-up: existing UID-based NPC consent APIs now also accept unambiguou
 - No runtime compilation, tests, simulations, runner dispatch, builds or graphical captures. SaveManager disk round trip, production sale/loan/return and remaining public surfaces still need validation. Stage remains IN PROGRESS.
 
 Static 5E follow-up: alias projection now uses the shared consent scrubber so new and old primary decision fields cannot travel into a projected alias. LINK account cards distinguish private access from public publication and display account-specific level/ELO and match counts. The existing observer memory action remains separate; no grant implies an observation. Graphical validation remains pending.
+
+## 5F — consent notice lifecycle (source-only)
+
+- Pending selective notices are cancelled on disconnect, reconnect, sale/loan removal, slot promotion, account deletion and retirement. Only the affected subject/slot/UID is removed. Previously acknowledged evidence is deliberately preserved.
+- Human account deletion uses copy-on-write pending notice cleanup in the existing staged save transaction; failed persistence cannot erase the live queue. Successful persistence adopts the staged queue including deletion of the last pending entry.
+- Read-only own account rows reject consent mutation. No tests, builds, simulations or graphical runs performed; runtime validation remains outstanding.

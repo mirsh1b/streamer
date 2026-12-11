@@ -24,6 +24,23 @@ static func _notice(c: Dictionary,subject: String,slot: String,uid: String,recip
 	raw[key]={"subject":subject,"slot":slot,"uid":uid,"recipient":recipient,"at":(int(day)-1)*1440+int(minute)}
 	c[DISCLOSURE_PENDING]=raw
 
+# Copy-on-write: account deletion can operate on a shallow staged career.
+# Do not mutate the live queue before its SaveManager transaction commits.
+static func cancel_pending(c: Dictionary,subject: String,slot: String="",uid: String="") -> void:
+	if c.is_read_only() or Identity.uid_for(subject).is_empty(): return
+	var raw: Variant=c.get(DISCLOSURE_PENDING)
+	if not raw is Dictionary: return
+	var remaining: Dictionary=raw.duplicate()
+	for key in raw:
+		var row: Variant=raw[key]
+		if not row is Dictionary or row.get("subject")!=subject: continue
+		if not slot.is_empty() and row.get("slot")!=slot: continue
+		if not uid.is_empty() and row.get("uid")!=uid: continue
+		remaining.erase(key)
+	if remaining.size()==raw.size(): return
+	if remaining.is_empty(): c.erase(DISCLOSURE_PENDING)
+	else: c[DISCLOSURE_PENDING]=remaining
+
 static func _has_grant(row: Dictionary,uid: String,recipient: String) -> bool:
 	var grants: Variant=row.get("link_disclosure",{})
 	return grants is Dictionary and grants.get(recipient)==uid
@@ -112,12 +129,13 @@ static func public_npc(c: Dictionary, person: Dictionary) -> bool:
 static func change_own(c: Dictionary, slot: String, uid: String, action: String) -> bool:
 	var state: Dictionary=c.get("faceit_accounts",{})
 	var account: Variant=state.get("own",{}).get(slot)
-	if not account is Dictionary or uid.is_empty() or account.get("account_uid")!=uid or account.get("owner")!="you": return false
+	if not account is Dictionary or account.is_read_only() or uid.is_empty() or account.get("account_uid")!=uid or account.get("owner")!="you": return false
 	# Revocation remains possible for an inactive, locked or unregistered account.
 	if action=="DISCONNECT":
 		account.erase("link_private_uid")
 		account.erase("link_public_uid")
 		account.erase("link_disclosure")
+		cancel_pending(c,"you",slot,uid)
 		return true
 	if action=="HIDE":
 		account.erase("link_public_uid")
@@ -128,6 +146,7 @@ static func change_own(c: Dictionary, slot: String, uid: String, action: String)
 		# Connecting never implicitly publishes an old or malformed marker.
 		account.erase("link_public_uid")
 		account.erase("link_disclosure")
+		cancel_pending(c,"you",slot,uid)
 		return true
 	if account.get("link_private_uid")!=uid: return false
 	account["link_public_uid"]=uid
@@ -181,7 +200,7 @@ static func share_own(c: Dictionary, slot: String, uid: String, recipient: Strin
 	if recipient=="you": return false
 	var state: Dictionary=c.get("faceit_accounts",{})
 	var row: Variant=state.get("own",{}).get(slot)
-	if not row is Dictionary or row.get("owner")!="you" or row.get("account_uid")!=uid: return false
+	if not row is Dictionary or row.is_read_only() or row.get("owner")!="you" or row.get("account_uid")!=uid: return false
 	if disclose and (state.get("active")!=slot or not bool(state.get("signed_in",false)) or not own_connected(c,slot)): return false
 	var target := recipient_uid(c,recipient) if disclose else Identity.uid_for(recipient)
 	var already := _has_grant(row,uid,target)
@@ -209,6 +228,7 @@ static func change_npc(c: Dictionary, id: String, uid: String, action: String) -
 			raw.erase("link_faceit_private_uid")
 			raw.erase("link_disclosure")
 			raw["link_primary_auto_disabled_uid"]=uid
+			cancel_pending(c,id,id,uid)
 			return true
 		if action=="HIDE":
 			if npc_connected(raw): raw["link_faceit_private_uid"]=uid
@@ -219,6 +239,7 @@ static func change_npc(c: Dictionary, id: String, uid: String, action: String) -
 			raw["link_faceit_private_uid"]=uid
 			raw["link_faceit_public_uid"]=""
 			raw.erase("link_disclosure")
+			cancel_pending(c,id,id,uid)
 			return true
 		if raw.get("link_faceit_private_uid")!=uid: return false
 		raw["link_faceit_public_uid"]=uid
@@ -284,6 +305,7 @@ static func change_npc_alt(c: Dictionary,id: String,slot: String,uid: String,act
 		row.erase("link_consent_owner")
 		# Explicit disconnect is a durable decision, even with no previous recipients.
 		row["link_auto_disclosure_disabled"]=true
+		cancel_pending(c,id,slot,uid)
 		return true
 	if action=="HIDE":
 		row.erase("link_public_uid")
@@ -294,6 +316,7 @@ static func change_npc_alt(c: Dictionary,id: String,slot: String,uid: String,act
 		row["link_private_uid"]=uid
 		row.erase("link_public_uid")
 		row.erase("link_disclosure")
+		cancel_pending(c,id,slot,uid)
 		return true
 	if row.get("link_private_uid")!=uid or row.get("link_consent_owner")!=id: return false
 	row["link_public_uid"]=uid

@@ -204,6 +204,7 @@ static func replace(c: Dictionary, slot: int, day: int, reason: String = "") -> 
 	var medical := reason=="INJURY" or (not injury.is_empty() and bool(injury.get("career_ending",false)) and int(injury["severity"]) == 3)
 	p["retirement_reason"]= "INJURY" if medical else "CAREER_END"
 	_news(c,p,day,("%s завершил карьеру после тяжёлой травмы." if medical else "%s завершил карьеру.") % p["name"],"RETIREMENT")
+	LinkConnections.cancel_pending(c,id)
 	var archived_person := p.duplicate(true)
 	LinkConnections.strip_account_consent(archived_person)
 	s["retired"][id] = archived_person

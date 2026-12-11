@@ -309,6 +309,7 @@ static func delete_owned(c: Dictionary, id: String, pin: String = "") -> bool:
 	var listings: Dictionary = c.get("darknet_market", {}).get("listings", {})
 	if listings.has(uid) and str(listings[uid].get("seller", "")) == "you":
 		listings.erase(uid)
+	LinkConsent.cancel_pending(c,"you",id,uid)
 	s["own"].erase(id)
 	if str(s["active"]) == id:
 		s["active"] = ""
@@ -363,8 +364,10 @@ static func transition(c: Dictionary, action: String, value: String, pin: String
 	c["faceit_accounts"] = staged["faceit_accounts"]
 	if action == "create":
 		c["pro_career"] = staged["pro_career"]
-	if action == "delete" and staged.has("darknet_market"):
-		c["darknet_market"] = staged["darknet_market"]
+	if action == "delete":
+		if staged.has("darknet_market"): c["darknet_market"] = staged["darknet_market"]
+		if staged.has(LinkConsent.DISCLOSURE_PENDING): c[LinkConsent.DISCLOSURE_PENDING]=staged[LinkConsent.DISCLOSURE_PENDING]
+		else: c.erase(LinkConsent.DISCLOSURE_PENDING)
 	for key in ACCOUNT_KEYS:
 		if staged.has(key):
 			c[key] = staged[key]

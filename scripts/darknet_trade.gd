@@ -2,6 +2,7 @@ extends RefCounted
 # Offline fictional economy. Listing IDs identify accounts, not their current
 # owner or local slot. No external credentials, accounts or payment services.
 const Accounts = preload("res://scripts/faceit_accounts.gd")
+const LinkConsent = preload("res://scripts/link_faceit_connections.gd")
 const LoanLedger = preload("res://scripts/darknet_order_ledger.gd")
 const Pricing = preload("res://scripts/faceit_account_market.gd")
 const Registration = preload("res://scripts/faceit_registration.gd")
@@ -181,6 +182,7 @@ static func _take(c: Dictionary, owner: String, a: Dictionary, day: int) -> void
 	var s:=Accounts.state(c)
 	var slot:=str(a["slot"])
 	_ensure_social(c,owner,a)
+	LinkConsent.cancel_pending(c,owner,slot,str(a["uid"]))
 	# A transfer never carries the previous holder's LINK verification.
 	# Keep physical-person identity and private relationships on that person.
 	if owner=="you":
@@ -237,6 +239,8 @@ static func _take(c: Dictionary, owner: String, a: Dictionary, day: int) -> void
 		promoted["avatar_choice"]=int(other.get("avatar_choice",-1))
 		promoted["avatar_portrait"]=int(other.get("avatar_portrait",-1))
 		followers.move_account(c,str(other["id"]),owner)
+		# Promotion changes the slot; do not deliver an obsolete slot notice.
+		LinkConsent.cancel_pending(c,owner,str(other["id"]),str(promoted["uid"]))
 		_install_primary(p,promoted)
 		s["npc"].erase(other["id"])
 	else:
