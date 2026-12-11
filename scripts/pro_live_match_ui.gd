@@ -182,7 +182,7 @@ static func _club_link(ui,parent: Control,tag: String,title: String,tint: Color,
 	link.add_theme_color_override("font_hover_color",tint.lightened(0.18))
 	link.add_theme_font_size_override("font_size",size)
 	link.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-	link.tooltip_text=title+" · Открыть страницу команды"
+	link.tooltip_text="Страница команды откроется после завершения активной операции" if link.disabled else title+" · Открыть страницу команды"
 	parent.add_child(link)
 	return link
 
