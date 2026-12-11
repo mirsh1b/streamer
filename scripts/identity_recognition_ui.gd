@@ -1,5 +1,6 @@
 extends RefCounted
 const Encounters=preload("res://scripts/identity_encounters.gd")
+const AccountSuspicion=preload("res://scripts/identity_account_suspicion.gd")
 const Memory=preload("res://scripts/identity_encounter_memory.gd")
 const INK:=Color("#ededed")
 const MUTED:=Color("#adadad")
@@ -44,6 +45,7 @@ static func build(ui,parent: Control,profile: Dictionary,id: String) -> void:
 	var target: String=raw_uid
 	var raw_history: Variant=ui.career.get("faceit_history",[])
 	var day: int=int(ui.career.get("day",1))
+	_account_changes(ui,card,target,day,ru)
 	var history:=Memory.history(ui.career,"you",raw_history if raw_history is Array else [],day)
 	var views:=Encounters.recent(ui.career,"you",history,day)
 	var candidates: Dictionary={}
@@ -102,3 +104,25 @@ static func build(ui,parent: Control,profile: Dictionary,id: String) -> void:
 			_text(ui,result,"%s %d · %s"%["День" if ru else "Day",int(row["day"]),label],12,MUTED)
 		_text(ui,result,"Одновременная игра относится к операторам в том матче, а не к владельцам аккаунтов." if ru else "Simultaneous play concerns operators in that match, not account ownership.",11,MUTED)
 	)
+
+
+static func _account_changes(ui,parent: Control,uid: String,day: int,ru: bool) -> void:
+	var report:=AccountSuspicion.summary(ui.career,"you",uid,day)
+	if report["state"]=="UNKNOWN" and int(report["support"])+int(report["counter"])+int(report["rumors"])==0: return
+	var pane:=VBoxContainer.new()
+	pane.name="AccountChangeEvidence"
+	pane.add_theme_constant_override("separation",5)
+	parent.add_child(pane)
+	var states: Dictionary={"UNKNOWN":["Недостаточно данных","Insufficient evidence"],"POSSIBLE":["Есть сомнения","Some doubts"],"SUSPICIOUS":["Повторяющиеся несоответствия","Repeated inconsistencies"],"COUNTER_EVIDENCE":["Обычное поведение наблюдалось","Normal behavior observed"],"HEARSAY":["Непроверенный слух","Unverified hearsay"]}
+	var status: Array=states.get(report["state"],states["UNKNOWN"])
+	_text(ui,pane,"ПОВЕДЕНИЕ АККАУНТА" if ru else "ACCOUNT BEHAVIOR",11,MUTED,true)
+	_text(ui,pane,str(status[0 if ru else 1]),16,ACCENT if report["state"] in ["POSSIBLE","SUSPICIOUS","HEARSAY"] else COUNTER,true)
+	_text(ui,pane,("Личных признаков: %d · Против: %d · Слухов: %d" if ru else "Personal clues: %d · Counter: %d · Hearsay: %d")%[int(report["support"]),int(report["counter"]),int(report["rumors"])],12,MUTED)
+	var labels: Array[String]=[]
+	for channel in report["channels"]:
+		match str(channel):
+			"STYLE": labels.append("стиль игры" if ru else "play style")
+			"PERFORMANCE": labels.append("результативность" if ru else "performance")
+			"COMMUNICATION": labels.append("общение" if ru else "communication")
+	if not labels.is_empty(): _text(ui,pane,", ".join(labels),12,INK)
+	_text(ui,pane,"Это не доказательство буста или смены владельца. Форма, роль и случайность тоже меняются." if ru else "This is not proof of boosting or ownership change. Form, roles and chance also vary.",11,MUTED)
