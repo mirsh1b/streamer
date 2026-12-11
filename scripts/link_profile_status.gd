@@ -5,6 +5,7 @@ extends RefCounted
 # Short forms intentionally trade variation count for a more natural profile.
 const Identity = preload("res://scripts/identity_link.gd")
 const Personality = preload("res://scripts/npc_chat_personality.gd")
+const Personas = preload("res://scripts/link_profile_personas.gd")
 const Daily = preload("res://scripts/mode_daily_stats.gd")
 const Foundation = preload("res://scripts/identity_foundation.gd")
 const Connections = preload("res://scripts/link_faceit_connections.gd")
@@ -52,27 +53,26 @@ static func render(topic: String,voice: String,variant: int,language: String,len
 	if length==3: return first+". "+goal+". "+sign+"."
 	return first+". "+goal+". "+sign+". "+end+"."
 
-static func _build(person: Dictionary,topic: String,day: int,detail: String,source: String) -> Dictionary:
+static func _build(person: Dictionary,topic: String,day: int,detail: String,source: String,attempt: int=0) -> Dictionary:
 	var id := str(person.get("id",""))
 	var traits := Personality.traits(id)
-	var voice := str(traits.get("style","CALM"))
-	var n := posmod((id+"/bio/"+str(day)+"/"+topic+"/"+source).hash(),FULL_VARIANTS)
+	var voice := Personas.style(person,str(traits.get("style","CALM")))
+	var n := posmod((id+"/bio/"+str(day)+"/"+topic+"/"+source+"/"+str(attempt)).hash(),FULL_VARIANTS)
 	var length := 2+posmod((id+"/bio-length/"+str(day)).hash(),3)
 	if voice=="RESERVED": length=mini(length,2)
 	var ru := render(topic,voice,n,"ru",length)
 	var en := render(topic,voice,n,"en",length)
-	# Curated ambitions belong to the fictional career character, never
-	# presented as a quotation or private fact about the real person.
-	var original := Personality.original_name(id)
-	if original=="s1mple" and topic in ["GENERAL","PRO","FREE","LOSS"] and posmod(n,3)==0:
-		ru="Иду к возвращению в топ-1 HLTV! "+_part(Contexts[topic],2,(n>>3)%8)+"."
-		en="Working toward a return to HLTV #1! "+_part(Contexts[topic],3,(n>>3)%8)+"."
-	elif original=="donk" and topic in ["PRO","WIN","TOP"] and posmod(n,3)==0:
-		ru="Хочу быть сильнее, чем вчера. "+_part(Contexts[topic],0,n%8)+". "+_part(Contexts[topic],2,(n>>3)%8)+"."
-		en="Want to be stronger than yesterday. "+_part(Contexts[topic],1,n%8)+". "+_part(Contexts[topic],3,(n>>3)%8)+"."
-	elif original=="deko" and topic=="LOSS" and posmod(n,3)==0:
-		ru="Турнир проебан, сорян. "+_part(Contexts[topic],2,(n>>3)%8)+"."
-		en="Fucked up the tournament, sorry. "+_part(Contexts[topic],3,(n>>3)%8)+"."
+	# Preserve the actual event clause; individual phrases are aspirations or
+	# reactions, not imported real-world results. Long forms are kept for
+	# occasional updates rather than forcing identical four-sentence bios.
+	var personal_ru := Personas.phrase(person,topic,n>>3,"ru")
+	var personal_en := Personas.phrase(person,topic,n>>3,"en")
+	if not personal_ru.is_empty() and not personal_en.is_empty():
+		ru=_part(Contexts.get(topic,Contexts["GENERAL"]),0,n%8)+". "+personal_ru+"."
+		en=_part(Contexts.get(topic,Contexts["GENERAL"]),1,n%8)+". "+personal_en+"."
+		if length>=3 and voice!="RESERVED":
+			ru+=" "+_part(Voices.get(voice,Voices["CALM"]),0,(n>>6)%8)+"."
+			en+=" "+_part(Voices.get(voice,Voices["CALM"]),1,(n>>6)%8)+"."
 	return {"day":day,"topic":topic,"voice":voice,"ru":ru,"en":en,"detail":detail,"source":source}
 
 static func current(person: Dictionary,id: String,today: int) -> Dictionary:
@@ -92,12 +92,18 @@ static func _write(person: Dictionary,topic: String,day: int,detail: String="",s
 	var prior := current(person,str(person["id"]),day)
 	if not prior.is_empty() and int(prior["day"])==day and prior.get("source")==source: return
 	var status := _build(person,topic,day,detail,source)
+	# Avoid repeating the last displayed description on consecutive updates.
+	for attempt in range(1,5):
+		if prior.is_empty() or (status["ru"]!=prior.get("ru") and status["en"]!=prior.get("en")): break
+		status=_build(person,topic,day,detail,source,attempt)
 	if recovery_faceit:
 		var n := posmod((str(person["id"])+"/recover/"+str(day)).hash(),4)
 		var ru := ["После неудачного турнира снова играю FACEIT. Надо вернуть форму.","Турнир не забрали. Гринжу FACEIT, хочу исправить ошибки.","Без трофея, извините. Сейчас катки на FACEIT и работа над собой.","Турнир остался позади. Возвращаюсь к форме через FACEIT."]
 		var en := ["Playing FACEIT after a disappointing tournament. Need to regain form.","No tournament win. Grinding FACEIT and fixing mistakes.","No trophy, sorry. FACEIT games and working on myself now.","Tournament behind me. Rebuilding form through FACEIT."]
-		status["ru"]=ru[n]
-		status["en"]=en[n]
+		var personal_ru := Personas.phrase(person,"FACEIT",n,"ru")
+		var personal_en := Personas.phrase(person,"FACEIT",n,"en")
+		status["ru"]=ru[n]+(" "+personal_ru+"." if not personal_ru.is_empty() else "")
+		status["en"]=en[n]+(" "+personal_en+"." if not personal_en.is_empty() else "")
 		status["requires_public_faceit"]=true
 	owner["profile_status"]=status
 
