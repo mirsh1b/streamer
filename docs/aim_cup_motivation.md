@@ -1,6 +1,6 @@
 # AIM HUB — voluntary evening cup participation
 
-New evening registrations use interest_version=4. The ordinary duel queue and
+New evening registrations use interest_version=5. The ordinary duel queue and
 legacy registration logic retain their prior behavior. A registration whose
 candidate queue was already created is not regenerated on load.
 
@@ -117,3 +117,29 @@ Follow-up verification: settle a paid loss, a paid win, a free cup, a
 cancelled cup and a forfeit; inspect the saved records and actual wallets;
 reload and confirm deduplication; compare future decision factors while
 holding other inputs constant. No tests or simulations executed.
+
+## Version 5: sporting prestige and familiar opponents
+
+New registrations add a bounded sporting/social factor (0.72–1.32).
+The factor uses confirmed entrants, not hidden candidate intentions. A
+strong field may attract competitively motivated NPCs, while the existing
+expected-return model still accounts for difficulty. The prestige signal
+is attenuated when only a few people have signed up. Established friendships
+and legacy relationship scores may increase interest; tension and former
+friendships may reduce it. Recent actual cup pairings may motivate sporting
+rematches. No friendships or feuds are invented, and financial losses are
+not rewarded. Player FACEIT bonds are excluded because they may belong to
+an alternate account.
+
+Newly settled cups store actual opponent IDs and match outcomes alongside
+bounded experience records. BYEs, forfeits, invalid pairings and alternate
+IDs are excluded. Public AIM profiles show the last played pairing of each
+recorded cup; private motives remain private. The opening shortlist uses
+an upper bound for the social multiplier; actual signup uses the observed
+roster. Earlier registration versions keep their decision rules. Match
+odds, fees and payouts are unchanged.
+
+Follow-up audit: compare otherwise identical decisions before and after a
+friend, former rival or tense contact joins; inspect empty roster neutrality,
+multiplier limits, identity privacy, save reloads and settled opponent
+history. No tests or simulations executed.
