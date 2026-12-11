@@ -87,11 +87,23 @@ func _run() -> void:
 	# Friend's sleeping inbox: one delayed ordinary reply, never a delayed join.
 	var id: String=ids[0]
 	var before := int(D.bond(social,id)["trust"])
+	# Isolate this question from any older world-generated deferred messages.
+	var old_pending: Dictionary = social.get("delayed_dm",{})
+	old_pending.erase(id)
+	social["delayed_dm"] = old_pending
 	assert(D.send_text(c,social,id,"Чего хочешь добиться в карьере?","SLEEPING","",0.0))
 	assert(social["delayed_dm"].has(id))
+	var sent_messages: Array = D.thread_messages(social,id)
+	assert(not sent_messages.is_empty() and sent_messages.back().get("source","")=="PLAYER")
+	var sent_serial := int(sent_messages.back().get("serial",-1))
 	var queued: Array = social["delayed_dm"][id]
-	assert(not queued.is_empty() and queued[0] is Dictionary)
-	var due := int(queued[0]["due"])
+	var scheduled: Dictionary={}
+	for item in queued:
+		if item is Dictionary and int(item.get("serial",-2))==sent_serial:
+			scheduled=item
+			break
+	assert(not scheduled.is_empty() and scheduled.has("due"),"The new question must own its deferred reply timer")
+	var due := int(scheduled["due"])
 	var later: Dictionary=JSON.parse_string(JSON.stringify(c))
 	var saved := Rules.social(later)
 	later["day"]=floori(float(due)/1440.0)+1

@@ -27,7 +27,8 @@ jobs:
           path: reference-v3
       - uses: chickensoft-games/setup-godot@v2
         with:
-          version: 4.8.0
+          # V3 is a frozen experiment built against its original 4.7.2 ABI.
+          version: 4.7.2
           use-dotnet: false
           include-templates: false
       - name: Compile isolated native module and compare complete matches
