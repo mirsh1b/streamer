@@ -48,7 +48,7 @@ func _run() -> void:
 	var career: Dictionary = game.get("career")
 	var p: Dictionary={}
 	for candidate in career["faceit_players"]:
-		if candidate is Dictionary and str(candidate.get("id",""))!="you" and not bool(candidate.get("is_alias",false)) and not str(candidate.get("id","")).begins_with("npc_alt_") and not candidate.get("history",[]).is_empty() and LinkSections.faceit_connection(career,str(candidate.get("id",""))):
+		if candidate is Dictionary and str(candidate.get("id",""))!="you" and not bool(candidate.get("is_alias",false)) and not str(candidate.get("id","")).begins_with("npc_alt_") and not candidate.get("history",[]).is_empty() and LinkSections.faceit_connection(career,candidate):
 			p=candidate
 			break
 	assert(not p.is_empty(),"Career chronicle fixture requires a real, non-alias NPC identity")
