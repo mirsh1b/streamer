@@ -297,18 +297,40 @@ static func _match_found_chime() -> AudioStreamWAV:
 	_found_chime.data=samples
 	return _found_chime
 
-static func play_match_found(host: Node) -> void:
-	if DisplayServer.get_name()=="headless" or not host.is_inside_tree(): return
-	if AudioServer.is_bus_mute(0) or AudioServer.get_bus_volume_db(0)<=-79.0: return
+# Optional user-provided recording. Keep it outside saves and the launcher
+# installation; no network request or third-party download during matchmaking.
+const MATCH_FOUND_CUSTOM_PATH := "user://faceit-match-found.mp3"
+const MATCH_FOUND_PACKAGED_PATH := "res://assets/audio/faceit-match-found.mp3"
+
+static func _match_found_stream() -> AudioStream:
+	if FileAccess.file_exists(MATCH_FOUND_CUSTOM_PATH):
+		var file:=FileAccess.open(MATCH_FOUND_CUSTOM_PATH,FileAccess.READ)
+		if file!=null:
+			var size:=file.get_length()
+			if size>0 and size<=5*1024*1024:
+				var bytes:=file.get_buffer(size)
+				var custom:=AudioStreamMP3.load_from_buffer(bytes)
+				if custom!=null: return custom
+	if ResourceLoader.exists(MATCH_FOUND_PACKAGED_PATH,"AudioStream"):
+		var packaged:=ResourceLoader.load(MATCH_FOUND_PACKAGED_PATH,"AudioStream") as AudioStream
+		if packaged!=null: return packaged
+	return _match_found_chime()
+
+static func stop_match_found(host: Node) -> void:
 	var previous:=host.get_node_or_null("FaceitMatchFoundAudio") as AudioStreamPlayer
 	if previous!=null:
 		previous.stop()
 		host.remove_child(previous)
 		previous.queue_free()
+
+static func play_match_found(host: Node) -> void:
+	if DisplayServer.get_name()=="headless" or not host.is_inside_tree(): return
+	stop_match_found(host)
+	if AudioServer.is_bus_mute(0) or AudioServer.get_bus_volume_db(0)<=-79.0: return
 	var player:=AudioStreamPlayer.new()
 	player.name="FaceitMatchFoundAudio"
 	player.bus=&"Master"
-	player.stream=_match_found_chime()
+	player.stream=_match_found_stream()
 	player.volume_db=-5.0
 	host.add_child(player)
 	player.finished.connect(player.queue_free)
