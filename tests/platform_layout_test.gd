@@ -1,6 +1,7 @@
 extends SceneTree
 const Data = preload("res://scripts/game_data.gd")
 const Aim = preload("res://scripts/aim_hub.gd")
+const AimUI = preload("res://scripts/aim_hub_ui.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -18,6 +19,8 @@ func _press(game: Node, name: String) -> void:
 	await _settle()
 
 func _run() -> void:
+	assert(is_equal_approx(float(AimUI.profile_round_share({"score":13,"against":7})),65.0))
+	assert(AimUI.profile_round_share({"score":0,"against":0})==null)
 	root.mode=Window.MODE_WINDOWED
 	root.size=Vector2i(1600,900)
 	var saves := root.get_node("SaveManager")
@@ -57,9 +60,23 @@ func _run() -> void:
 	var id := str(events[1]["id"])
 	for resolution in [Vector2i(1600,900),Vector2i(1280,720)]:
 		root.size=resolution
-		for tab in ["DUELS","CUPS","HISTORY","LADDER"]:
+		for tab in ["DUELS","CUPS","HISTORY","LADDER","PROFILES"]:
 			await _press(game,"AimTab"+tab)
 			assert(not (game.get("page_scroll") as ScrollContainer).get_h_scroll_bar().visible,"AIM overflow "+tab)
+		assert(game.find_child("AimProfileDossier",true,false)!=null)
+		assert(game.find_child("AimProfileTrend",true,false)!=null)
+		assert(game.find_child("AimProfileDisciplines",true,false)!=null)
+		assert(game.find_child("AimProfileHistory",true,false)!=null)
+		var period:=game.find_child("ProfileAimPeriod",true,false) as OptionButton
+		assert(period!=null and period.item_count==3)
+		period.select(1)
+		period.item_selected.emit(1)
+		await _settle()
+		assert(game.find_child("AimProfilePerformance",true,false)!=null)
+		assert(not (game.get("page_scroll") as ScrollContainer).get_h_scroll_bar().visible)
+		period.select(0)
+		period.item_selected.emit(0)
+		await _settle()
 		await _press(game,"AimTabCUPS")
 		await _press(game,"AimCupSelect_"+id)
 		assert(game.find_child("AimCupBracket",true,false)!=null)
