@@ -678,6 +678,34 @@ static func advance(c: Dictionary, through_day: int = -1, tree: SceneTree = null
 
 # Living World remains the source of player relationships and career history.
 # Market contracts are the sole authority for professional membership.
+static func _remember_team_friends(social: Dictionary, own_id: String, team_ids: Array) -> void:
+	var stored: Variant = social.get("team_friends",[])
+	var friends: Array = stored if stored is Array else []
+	for raw in team_ids:
+		var friend_id := str(raw)
+		if friend_id.is_empty() or friend_id == own_id or friends.has(friend_id):
+			continue
+		friends.append(friend_id)
+	friends.sort()
+	social["team_friends"] = friends
+
+static func _remember_person_team_friends(p: Dictionary, team_ids: Array) -> void:
+	var payload: Variant = p.get("faceit_account_payload",{})
+	var raw_social: Variant = payload.get("faceit_social",p.get("faceit_social",{})) if payload is Dictionary else p.get("faceit_social",{})
+	var social: Dictionary = raw_social.duplicate(true) if raw_social is Dictionary else {}
+	_remember_team_friends(social,str(p.get("id","")),team_ids)
+	if payload is Dictionary and not payload.is_empty():
+		payload["faceit_social"] = social
+		p["faceit_account_payload"] = payload
+	else:
+		p["faceit_social"] = social
+
+static func _remember_human_team_friends(c: Dictionary, team_ids: Array) -> void:
+	var raw_social: Variant = c.get("faceit_social",{})
+	var social: Dictionary = raw_social.duplicate(true) if raw_social is Dictionary else {}
+	_remember_team_friends(social,"you",team_ids)
+	c["faceit_social"] = social
+
 static func _sync_life(c: Dictionary, s: Dictionary, day: int, known_players: Dictionary = {}) -> void:
 	var life: Dictionary = c.get("living_world",{})
 	if life.is_empty() or not life.get("clubs", {}) is Dictionary:
@@ -694,6 +722,27 @@ static func _sync_life(c: Dictionary, s: Dictionary, day: int, known_players: Di
 		if life["clubs"].has(tag):
 			life["clubs"][tag]["roster"] = ids
 			life["clubs"][tag]["offer"] = {}
+	# Team membership creates reciprocal account-level friend links. Keep the
+	# snapshot after transfers, just as a real accepted FACEIT friendship remains.
+	var human_tag := str(c.get("pro_career",{}).get("contract",{}).get("tag",""))
+	for tag in s["clubs"]:
+		var team_ids: Array = []
+		for d in s["clubs"][tag]["roster"]:
+			var member_id := str(d.get("id",""))
+			if not index.has(member_id):
+				continue
+			var member: Dictionary = index[member_id]
+			if member.has("retired_day") or bool(member.get("faceit_no_account",false)):
+				continue
+			team_ids.append(member_id)
+		if str(tag) == human_tag:
+			team_ids.append("you")
+		for member_id in team_ids:
+			if member_id == "you":
+				var npc_ids: Array = team_ids.filter(func(value): return str(value) != "you")
+				_remember_human_team_friends(c,npc_ids)
+		elif index.has(member_id):
+			_remember_person_team_friends(index[member_id],team_ids)
 	for p in index.values():
 		var id := str(p["id"])
 		var data: Dictionary = p.get("career_life",{})
