@@ -36,6 +36,7 @@ const GREEN := Color(0.76, 0.96, 0.28)
 const WHITE := Color(0.91, 0.94, 0.97)
 const MUTED := Color(0.60, 0.65, 0.71)
 const RED := Color(0.96, 0.31, 0.34)
+static var _activity_icons: Dictionary = {}
 
 # The activity strip is built once. Clock ticks only update values and bars.
 static func update_online_label(ui, label: Label) -> void:
@@ -51,6 +52,10 @@ static func update_online_label(ui, label: Label) -> void:
 	var levels: Array=population["queue_levels"]
 	var total := maxi(1,int(population["searching"]))
 	var own_level := Rules.level(int(ui.career.get("elo",650)))
+	var own_count := frame.find_child("FaceitOwnQueueLevel",true,false) as Label
+	if is_instance_valid(own_count):
+		own_count.text=Portal.words(ui,"YOUR LVL %d · %d","ТВОЙ УР. %d · %d")%[own_level,int(levels[own_level-1])]
+		own_count.tooltip_text=Portal.words(ui,"Searching at your official FACEIT level, including you if queued.","Ищут на вашем официальном уровне FACEIT, включая вас, если вы в поиске.")
 	for i in range(10):
 		var tile := frame.find_child("FaceitQueueLevel%d"%(i+1),true,false) as PanelContainer
 		if not is_instance_valid(tile): continue
@@ -59,26 +64,54 @@ static func update_online_label(ui, label: Label) -> void:
 		var bar := tile.find_child("Share",true,false) as ProgressBar
 		var badge := tile.find_child("Badge",true,false) as TextureRect
 		if is_instance_valid(count):
-			count.text=str(amount)
-			count.add_theme_color_override("font_color",WHITE if amount>0 else MUTED)
+			var next_text := str(amount)
+			if count.text!=next_text: count.text=next_text
+			var ink := Color("#ffc18c") if i+1==own_level and amount>0 else (WHITE if amount>0 else Color("#737d8b"))
+			if count.get_theme_color("font_color")!=ink: count.add_theme_color_override("font_color",ink)
 		if is_instance_valid(bar): bar.value=100.0*float(amount)/float(total)
-		if is_instance_valid(badge): badge.modulate=Color.WHITE if amount>0 else Color(1.0,1.0,1.0,0.42)
+		if is_instance_valid(badge): badge.modulate=Color.WHITE if amount>0 or i+1==own_level else Color(1.0,1.0,1.0,0.48)
 		var lower := 0 if i==0 else int(Rules.LEVEL_MAX[i-1])+1
 		var elo_range := "%d–%d"%[lower,int(Rules.LEVEL_MAX[i])] if i<9 else "%d+"%lower
 		tile.tooltip_text=Portal.words(ui,"Level %d · %s ELO · %d searching","Уровень %d · %s ELO · ищут: %d")%[i+1,elo_range,amount]
+		tile.tooltip_text+="\n"+Portal.words(ui,"Share of queue: %.1f%%","Доля очереди: %.1f%%")%(100.0*float(amount)/float(total))
 		if i+1==own_level: tile.tooltip_text+="\n"+Portal.words(ui,"Your current level","Ваш текущий уровень")
 		if i==9: tile.tooltip_text+="\n"+Portal.words(ui,"Includes extended levels 11–20","Включая расширенные уровни 11–20")
 		var skin := tile.get_theme_stylebox("panel") as StyleBoxFlat
 		if skin!=null:
-			skin.border_color=Portal.ORANGE if i+1==own_level else Color("#373d46")
-			skin.bg_color=Color("#31271f") if i+1==own_level else Color("#1b2028")
+			var own := i+1==own_level
+			var border := Portal.ORANGE if own else (Color("#3d4958") if amount>0 else Color("#2a3039"))
+			var surface := Color("#35251c") if own else (Color("#222a35") if amount>0 else Color("#191e26"))
+			if skin.border_color!=border: skin.border_color=border
+			if skin.bg_color!=surface: skin.bg_color=surface
+			var top := 2 if own else 1
+			if skin.border_width_top!=top: skin.border_width_top=top
 	label.tooltip_text=Portal.words(ui,"Available NPCs: %d · Confirming: %d","Доступны для FACEIT: %d · Подтверждают матч: %d")%[population["available"],population["accepting"]]
 	label.mouse_filter=Control.MOUSE_FILTER_PASS
+
+# Small original vector UI glyphs. Rasterize once and reuse across pages.
+static func _activity_icon(key: String,tint: Color) -> Texture2D:
+	if _activity_icons.has(key): return _activity_icons[key] as Texture2D
+	var shape := ""
+	match key:
+		"FaceitOnlineCount":
+			shape='<circle cx="9" cy="7" r="3"/><path d="M3 19v-2a6 6 0 0 1 12 0v2M16 4a3 3 0 0 1 0 6M18 13a5 5 0 0 1 3 4v2"/>'
+		"FaceitPlayingCount":
+			shape='<circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/><circle cx="12" cy="12" r="1"/>'
+		_:
+			shape='<circle cx="10" cy="10" r="6"/><path d="m15 15 6 6M7 10h6m-3-3v6"/>'
+	var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24"><g fill="none" stroke="#%s" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">%s</g></svg>'%[tint.to_html(false),shape]
+	var image := Image.new()
+	if image.load_svg_from_string(svg)!=OK: return null
+	var texture := ImageTexture.create_from_image(image)
+	_activity_icons[key]=texture
+	return texture
 
 static func _activity_metric(ui,parent: Control,title: String,key: String,tint: Color) -> Label:
 	var cell := PanelContainer.new()
 	cell.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	var skin: StyleBoxFlat=ui._make_style(Color("#202731"),Color("#3a4350"),4)
+	var skin: StyleBoxFlat=ui._make_style(Color("#202731"),Color("#3a4350"),5)
+	skin.border_width_left=2
+	skin.border_color=tint.darkened(0.55)
 	skin.content_margin_left=6
 	skin.content_margin_right=6
 	skin.content_margin_top=3
@@ -88,13 +121,24 @@ static func _activity_metric(ui,parent: Control,title: String,key: String,tint: 
 	var values := HBoxContainer.new()
 	values.add_theme_constant_override("separation",5)
 	cell.add_child(values)
-	var caption: Label=ui._label(title,11,MUTED,false)
-	caption.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var icon := TextureRect.new()
+	icon.texture=_activity_icon(key,tint)
+	icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.custom_minimum_size=Vector2(17,17)
+	icon.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	values.add_child(icon)
+	var details := VBoxContainer.new()
+	details.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	details.add_theme_constant_override("separation",0)
+	values.add_child(details)
+	var caption: Label=ui._label(title,10,MUTED,false)
 	caption.clip_text=true
-	values.add_child(caption)
-	var number: Label=ui._label("0",15,tint,false)
+	details.add_child(caption)
+	var number: Label=ui._label("0",20,tint,true)
 	number.name=key
-	values.add_child(number)
+	details.add_child(number)
 	return number
 
 static func _queue_activity(ui,card: Control) -> void:
@@ -111,13 +155,28 @@ static func _queue_activity(ui,card: Control) -> void:
 	var metrics := HBoxContainer.new()
 	metrics.add_theme_constant_override("separation",4)
 	body.add_child(metrics)
-	var online := _activity_metric(ui,metrics,Portal.words(ui,"● Online","● В сети"),"FaceitOnlineCount",GREEN)
-	_activity_metric(ui,metrics,Portal.words(ui,"In match","В матчах"),"FaceitPlayingCount",Color("#8ac5ed"))
-	_activity_metric(ui,metrics,Portal.words(ui,"Searching","Ищут"),"FaceitSearchingCount",Portal.ORANGE)
-	var title: Label=ui._label(Portal.words(ui,"QUEUE BY LEVEL · MAIN ELO","ПОИСК ПО УРОВНЯМ · ELO"),10,MUTED,false)
+	var online := _activity_metric(ui,metrics,Portal.words(ui,"ONLINE","В СЕТИ"),"FaceitOnlineCount",GREEN)
+	_activity_metric(ui,metrics,Portal.words(ui,"IN MATCH","В МАТЧАХ"),"FaceitPlayingCount",Color("#8ac5ed"))
+	_activity_metric(ui,metrics,Portal.words(ui,"SEARCHING","ИЩУТ"),"FaceitSearchingCount",Portal.ORANGE)
+	var section := HBoxContainer.new()
+	section.add_theme_constant_override("separation",4)
+	body.add_child(section)
+	var title: Label=ui._label(Portal.words(ui,"QUEUE BY LEVEL","ПОИСК ПО УРОВНЯМ"),11,MUTED,true)
+	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	title.clip_text=true
 	title.tooltip_text=Portal.words(ui,"NPC main-account ELO; your active ELO. Extended levels are grouped under 10.","ELO основных аккаунтов NPC, ваш активный ELO. Расширенные уровни объединены с 10-м.")
 	title.mouse_filter=Control.MOUSE_FILTER_PASS
-	body.add_child(title)
+	section.add_child(title)
+	var own_chip := PanelContainer.new()
+	var chip_skin: StyleBoxFlat=ui._make_style(Color("#36271e"),Color("#795038"),4)
+	chip_skin.content_margin_left=5
+	chip_skin.content_margin_right=5
+	own_chip.add_theme_stylebox_override("panel",chip_skin)
+	section.add_child(own_chip)
+	var own_count: Label=ui._label("",10,Color("#ffc18c"),true)
+	own_count.name="FaceitOwnQueueLevel"
+	own_count.mouse_filter=Control.MOUSE_FILTER_PASS
+	own_chip.add_child(own_count)
 	var levels := HBoxContainer.new()
 	levels.name="FaceitQueueElo"
 	levels.add_theme_constant_override("separation",3)
@@ -128,7 +187,12 @@ static func _queue_activity(ui,card: Control) -> void:
 		tile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		tile.custom_minimum_size.x=29
 		tile.mouse_filter=Control.MOUSE_FILTER_PASS
-		tile.add_theme_stylebox_override("panel",ui._make_style(Color("#1b2028"),Color("#373d46"),2))
+		var tile_skin: StyleBoxFlat=ui._make_style(Color("#1b2028"),Color("#373d46"),4)
+		tile_skin.content_margin_left=2
+		tile_skin.content_margin_right=2
+		tile_skin.content_margin_top=3
+		tile_skin.content_margin_bottom=2
+		tile.add_theme_stylebox_override("panel",tile_skin)
 		levels.add_child(tile)
 		var column := VBoxContainer.new()
 		column.add_theme_constant_override("separation",0)
@@ -141,10 +205,10 @@ static func _queue_activity(ui,card: Control) -> void:
 		badge.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		badge.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 		badge.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		badge.custom_minimum_size=Vector2(23,23)
+		badge.custom_minimum_size=Vector2(26,26)
 		badge.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		column.add_child(badge)
-		var count: Label=ui._label("0",12,WHITE,false)
+		var count: Label=ui._label("0",14,WHITE,true)
 		count.name="Count"
 		count.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		count.mouse_filter=Control.MOUSE_FILTER_IGNORE
