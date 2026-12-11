@@ -216,20 +216,29 @@ static func _plan_pro_day(c: Dictionary,p: Dictionary,day: int,weekday: int) -> 
 		for id in e["ids"]:
 			var person: Dictionary=c if id=="you" else A.owner(c,str(id))
 			team_interest+=1.0 if id=="you" else float(activity.LifePhase.factor(person,day,"TEAM"))
-		e["second_scrim"]=bool(e["bootcamp"]) or team_interest>=4.75
+		var style:=float(activity.LifePhase.roll({"id":str(tag)},"club-intensity",101))/100.0
+		var today:=float(activity.LifePhase.roll({"id":str(tag)},"club-day/%d"%day,101))/100.0
+		var appetite:=team_interest/5.0
+		e["rest_day"]=not bool(e["fixture"]) and not bool(e["bootcamp"]) and today<lerpf(0.16,0.04,style)
+		e["second_scrim"]=bool(e["bootcamp"]) or appetite*0.60+style*0.25+today*0.15>=0.76
+		e["training_start"]=675+15*activity.LifePhase.roll({"id":str(tag)},"club-training-start/%d"%day,5)
+		e["training_length"]=30+15*activity.LifePhase.roll({"id":str(tag)},"club-training-length/%d"%day,5)
+		e["prefer_demo"]=activity.LifePhase.roll({"id":str(tag)},"club-focus/%d"%day,100)<45
 		buckets[tier].append(e)
 	for tier in buckets:
 		var teams: Array=buckets[tier]
 		teams.sort_custom(func(a,b):return str(a["key"])<str(b["key"]))
 		for team in teams:
 			var fixture:=bool(team["fixture"])
-			if fixture or weekday in [0,1,3,4] or bool(team["bootcamp"]):
-				var focus: String="OPPONENT" if fixture else ("BOOTCAMP" if bool(team["bootcamp"]) else ("DEMO" if weekday in [0,3] else "TACTICS"))
-				_book(p,"TRAIN",[team],720,60 if focus!="BOOTCAMP" else 90,focus)
+			if fixture or (not bool(team["rest_day"]) and (weekday in [0,1,3,4] or bool(team["bootcamp"]))):
+				var focus: String="OPPONENT" if fixture else ("BOOTCAMP" if bool(team["bootcamp"]) else ("DEMO" if bool(team["prefer_demo"]) else "TACTICS"))
+				var duration:=int(team["training_length"])
+				if focus=="BOOTCAMP": duration=90
+				_book(p,"TRAIN",[team],int(team["training_start"]),duration,focus)
 		# Midweek and weekend league matches take precedence. Pro teams have
 		# two practice maps on free Tuesday/Thursday/Friday, spaced 3.5h apart.
 		if not weekday in [1,3,4] and not teams.any(func(t):return bool(t["bootcamp"])): continue
-		var free: Array=teams.filter(func(t):return not bool(t["fixture"]) and (weekday in [1,3,4] or bool(t["bootcamp"])))
+		var free: Array=teams.filter(func(t):return not bool(t["fixture"]) and not bool(t["rest_day"]) and (weekday in [1,3,4] or bool(t["bootcamp"])))
 		if free.size()<2: continue
 		for at in [870,1080]:
 			var rotated: Array=free.filter(func(t):return bool(t["second_scrim"])) if at==1080 else free.duplicate()
@@ -237,7 +246,10 @@ static func _plan_pro_day(c: Dictionary,p: Dictionary,day: int,weekday: int) -> 
 			var offset:=posmod(day+(0 if at==870 else 1),rotated.size())
 			rotated=rotated.slice(offset)+rotated.slice(0,offset)
 			for i in range(0,rotated.size()-1,2):
-				_book(p,"SCRIM",rotated.slice(i,i+2),at,100,"BOOTCAMP" if bool(rotated[i]["bootcamp"]) and bool(rotated[i+1]["bootcamp"]) else "SCRIM")
+				var pair:=rotated.slice(i,i+2)
+				var pair_id:=str(pair[0]["key"])+"/"+str(pair[1]["key"])
+				var jitter:=15*(activity.LifePhase.roll({"id":pair_id},"scrim-time/%d/%d"%[day,at],3)-1)
+				_book(p,"SCRIM",pair,at+jitter,100,"BOOTCAMP" if bool(pair[0]["bootcamp"]) and bool(pair[1]["bootcamp"]) else "SCRIM")
 
 static func _book(p: Dictionary,kind: String,teams: Array,start: int,duration: int,focus: String) -> void:
 	var index: int=p["sessions"].size()

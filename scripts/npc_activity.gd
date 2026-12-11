@@ -214,7 +214,7 @@ static func meal_window(p: Dictionary,day: int,evening: bool) -> Vector2i:
 	return Vector2i(start,mini(1440,start+duration)) if start<1440 else Vector2i.ZERO
 
 static func flexible_busy(p: Dictionary,day: int,minute: int) -> bool:
-	if _personal_errand(p,day,minute): return true
+	if LifePhase.event_busy(p,day,minute) or _personal_errand(p,day,minute): return true
 	for evening in [false,true]:
 		var meal:=meal_window(p,day,evening)
 		if minute>=meal.x and minute<meal.y: return true
@@ -279,7 +279,9 @@ static func _wants_ranked(p: Dictionary,day: int,minute: int,time_factor: float)
 	if marathon(p,day):
 		chance *= 1.6
 	if rating_reaction(p,day)=="CHASE": chance *= 1.35
-	return life_roll(p,day,"ranked-arrival/%d"%floori(float(minute)/15.0))<clampi(roundi(chance),3,85)
+	if day<=1: return life_roll(p,day,"ranked-arrival/%d"%floori(float(minute)/15.0))<clampi(roundi(chance),3,85)
+	# No artificial minimum probability: a person can genuinely lose interest.
+	return life_roll(p,day,"ranked-arrival/%d"%floori(float(minute)/15.0),10000)<clampi(roundi(chance*100.0),0,8500)
 
 static func day_type(p: Dictionary, day: int) -> String:
 	if Athlete.is_athlete(p): return "NORMAL"
@@ -605,7 +607,7 @@ static func fixture_unavailable(c: Dictionary,p: Dictionary,day: int,minute: int
 	if owner.is_empty(): return true
 	if id in live or id in c.get("shared_faceit_queue",{}).get("human",{}).get("ids",[]) or Injuries.blocked(owner,day) or owner.has("retired_day") or bool(owner.get("retired",false)): return true
 	if bool(c.get("clock_faceit_v2",false)) and day==int(c.get("day",day)):
-		if not work_status(owner,day,minute).is_empty(): return true
+		if not work_status(owner,day,minute).is_empty() or LifePhase.event_busy(owner,day,minute,true): return true
 		var personal: Dictionary=owner.get("npc_activity",{})
 		var at:=LifeTime.stamp(day,minute)
 		if int(personal.get("sleep_plan_day",LifeTime.NONE))==day and at>=int(personal.get("sleep_plan_start",at+1)) and at<int(personal.get("sleep_plan_end",at)): return true
@@ -785,6 +787,8 @@ static func forecast_ranked_windows(p: Dictionary,day: int,from_minute: int=0,c:
 	var work:=work_window(p,day)
 	if work!=Vector2i.ZERO: blocks.append(work)
 	if not Athlete.is_athlete(p):
+		var event:=LifePhase.event(p,day)
+		if not event.is_empty(): blocks.append(Vector2i(int(event["start"]),int(event["end"])))
 		var errand:=errand_window(p,day)
 		if errand!=Vector2i.ZERO: blocks.append(errand)
 		var carry:=errand_window(p,day-1)

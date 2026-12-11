@@ -10,10 +10,95 @@ static func roll(p: Dictionary,salt: String,modulo: int=101) -> int:
 	x=((x^(x>>16))*0x45d9f3b)&0xffffffff
 	return posmod(x^(x>>16),maxi(1,modulo))
 
+# Independent fictional preferences: competitive strength is not ranked appetite.
+# Optional designer-authored preferences are game data, not inferred biography.
 static func interest_trait(p: Dictionary,mode: String) -> float:
-	# A broad range, not a match-count target. Independent interests allow
-	# someone to enjoy both practice and ranked or neither.
-	return 0.60+0.008*float(roll(p,mode))
+	var configured: Variant=p.get("life_preferences",{}).get(mode,null) if p.get("life_preferences",{}) is Dictionary else null
+	if (configured is int or configured is float) and is_finite(float(configured)):
+		return clampf(float(configured),0.02,2.50)
+	var u:=float(roll(p,"interest-v2/"+mode,1001))/1000.0
+	if mode=="FACEIT":
+		# Low interest is genuinely low; high interest is not a map quota.
+		if u<0.12: return lerpf(0.03,0.18,u/0.12)
+		if u<0.35: return lerpf(0.18,0.70,(u-0.12)/0.23)
+		if u<0.82: return lerpf(0.70,1.30,(u-0.35)/0.47)
+		return lerpf(1.30,2.40,(u-0.82)/0.18)
+	if mode in ["TEAM","TRAIN","AIM","DM"]: return lerpf(0.35,1.65,u)
+	return lerpf(0.65,1.35,u)
+
+const INTEREST_MODES=["FACEIT","TRAIN","TEAM","AIM","DM","REST","OTHER"]
+const FOCUS_MODES=["FACEIT","TEAM","TRAIN","AIM","DM","OTHER","REST","BALANCED"]
+
+static func _focus(p: Dictionary,epoch: int) -> String:
+	# Weight the multi-week preference shift by this person's interests,
+	# without preventing unusual phases or making everybody switch together.
+	var weights: Array=[]
+	var total:=0.0
+	for key in FOCUS_MODES:
+		var w:=0.8 if key=="BALANCED" else interest_trait(p,key)
+		weights.append(w)
+		total+=w
+	var pick:=float(roll(p,"focus/%d"%epoch,10000))/10000.0*total
+	for i in range(weights.size()):
+		pick-=float(weights[i])
+		if pick<0.0: return str(FOCUS_MODES[i])
+	return "BALANCED"
+
+static func _focus_multiplier(focus: String,activity: String) -> float:
+	if focus=="BALANCED": return 1.0
+	if focus==activity: return 1.8
+	if focus=="OTHER": return 0.33 if activity=="FACEIT" else (0.85 if activity=="TEAM" else 0.65)
+	if focus=="REST": return 0.45 if activity=="FACEIT" else 0.70
+	if activity=="FACEIT": return 0.56
+	if activity=="TEAM": return 0.90
+	return 0.80
+
+# Different identity-specific epoch lengths and offsets, with a gradual
+# transition over the first three days. This is pure date/identity data:
+# no rerolls when UI opens, the account changes, or a save is loaded.
+static func _rhythm(p: Dictionary,day: int) -> Dictionary:
+	var length:=9+roll(p,"rhythm-length",24)
+	var shifted:=day+roll(p,"rhythm-offset",length)
+	var epoch:=floori(float(shifted)/float(length))
+	var fraction:=clampf(float(posmod(shifted,length)+1)/3.0,0.0,1.0)
+	var current:=_focus(p,epoch)
+	var previous:=_focus(p,epoch-1) if fraction<1.0 else current
+	var factors: Dictionary={}
+	for activity in INTEREST_MODES:
+		var swing:=lerpf(_focus_multiplier(previous,activity),_focus_multiplier(current,activity),fraction)
+		var noise:=0.75+0.005*float(roll(p,"mood/%s/%d"%[activity,day]))
+		factors[activity]=swing*noise
+	return {"day":day,"focus":current,"until":day+length-posmod(shifted,length)-1,"factors":factors}
+
+static func rhythm(p: Dictionary,day: int) -> Dictionary:
+	var saved: Dictionary=p.get("life_rhythm_v2",{})
+	if int(saved.get("day",0))==day and saved.get("factors") is Dictionary: return saved
+	return _rhythm(p,day)
+
+# A rare outside obligation or a voluntary evening doing something else.
+# These are fictional time windows, not results from an external game.
+static func _event(p: Dictionary,day: int,focus: String) -> Dictionary:
+	if day<=1: return {}
+	var chance:=roll(p,"unexpected/%d"%day,10000)
+	var kind: String=""
+	if chance<65: kind="URGENT"
+	elif chance<250: kind="SOCIAL"
+	elif chance< (1800 if focus=="OTHER" else 550): kind="OTHER_GAME"
+	if kind.is_empty(): return {}
+	var start:= (600+15*roll(p,"event-start/%d"%day,53)) if kind=="URGENT" else (960+15*roll(p,"event-start/%d"%day,29))
+	var duration:= (60+15*roll(p,"event-duration/%d"%day,13)) if kind=="URGENT" else (45+15*roll(p,"event-duration/%d"%day,10))
+	return {"kind":kind,"start":start,"end":mini(1440,start+duration)}
+
+static func event(p: Dictionary,day: int) -> Dictionary:
+	if day<=1: return {}
+	var saved: Dictionary=p.get("life_rhythm_v2",{})
+	if int(saved.get("day",0))==day and saved.get("event") is Dictionary: return saved["event"]
+	return _event(p,day,str(rhythm(p,day).get("focus","BALANCED")))
+
+static func event_busy(p: Dictionary,day: int,minute: int,urgent_only: bool=false) -> bool:
+	var planned:=event(p,day)
+	if planned.is_empty() or (urgent_only and planned["kind"]!="URGENT"): return false
+	return minute>=int(planned["start"]) and minute<int(planned["end"])
 
 static func discipline(p: Dictionary) -> float:
 	return 0.60+0.008*float(roll(p,"DISCIPLINE"))
@@ -39,7 +124,7 @@ static func mode(p: Dictionary,day: int) -> String:
 
 static func factor(p: Dictionary,day: int,activity: String) -> float:
 	if day<=1: return 1.0
-	var base:=interest_trait(p,activity)
+	var base:=interest_trait(p,activity)*float(rhythm(p,day).get("factors",{}).get(activity,1.0))
 	if activity=="TRAIN": base*=discipline(p)
 	match mode(p,day):
 		"RECOVERY": return base*(0.35 if activity=="FACEIT" else 0.50)
@@ -50,6 +135,11 @@ static func factor(p: Dictionary,day: int,activity: String) -> float:
 	return base
 
 static func update(p: Dictionary,day: int,club: String,bench: bool,competitive: bool) -> void:
+	var saved: Dictionary=p.get("life_rhythm_v2",{})
+	if int(saved.get("day",0))!=day or not saved.get("event") is Dictionary:
+		var daily:=_rhythm(p,day)
+		daily["event"]=_event(p,day,str(daily["focus"]))
+		p["life_rhythm_v2"]=daily
 	var old: Dictionary=p.get("life_phase_v1",{})
 	if int(old.get("day",0))==day and str(old.get("club",""))==club and bool(old.get("bench",false))==bench: return
 	var condition:=Form.ensure(p)
