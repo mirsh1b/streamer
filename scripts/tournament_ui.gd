@@ -116,7 +116,6 @@ static func build(ui) -> void:
 			if not champion_tag.is_empty():
 				var champion_link: Button=ui._button("ЧЕМПИОН: "+champion_tag+"  ↗",Callable(ui,"_open_club_page").bind(champion_tag),false)
 				champion_link.disabled=ui.match_busy or ui.activity_busy or ui.planner_running or ui.role_selecting or ui.room_open or ui.dm_waiting
-				champion_link.disabled=ui.match_busy or ui.activity_busy or ui.planner_running or ui.role_selecting or ui.room_open or ui.dm_waiting
 			champion_link.tooltip_text="Открыть страницу чемпиона"
 				TeamBackdrops.button(champion_link,champion_tag)
 				card.add_child(champion_link)
@@ -153,6 +152,7 @@ static func build(ui) -> void:
 		archive_head.add_child(caption)
 		if not champion.is_empty():
 			var champion_link: Button=ui._button(champion+"  ↗",Callable(ui,"_open_club_page").bind(champion),false)
+			champion_link.disabled=ui.match_busy or ui.activity_busy or ui.planner_running or ui.role_selecting or ui.room_open or ui.dm_waiting
 			champion_link.tooltip_text="Открыть страницу чемпиона"
 			TeamBackdrops.button(champion_link,champion)
 			archive_head.add_child(champion_link)
