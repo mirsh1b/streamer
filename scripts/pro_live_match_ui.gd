@@ -147,7 +147,7 @@ static func _score_value(parent: Control,value: String,tint: Color,size: int=48)
 	label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	parent.add_child(label)
 
-static func _team_identity(parent: Control,team: Dictionary,side: int,large: bool=true) -> void:
+static func _team_identity(parent: Control,team: Dictionary,side: int,large: bool=true,ru: bool=false) -> void:
 	var tint: Color=HOME if side==0 else AWAY
 	var row:=_h(parent,9)
 	var logo_size:=58 if large else 40
@@ -158,10 +158,12 @@ static func _team_identity(parent: Control,team: Dictionary,side: int,large: boo
 	name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	stack.add_child(name)
-	var subtitle:=_label(null,stack,"HOME SIDE" if side==0 else "AWAY SIDE",9,tint,true)
+	var subtitle_text:="ДОМАШНЯЯ КОМАНДА" if side==0 else "ГОСТЕВАЯ КОМАНДА"
+	if not ru: subtitle_text="HOME SIDE" if side==0 else "AWAY SIDE"
+	var subtitle:=_label(null,stack,subtitle_text,9,tint,true)
 	stack.add_child(subtitle)
 
-static func _map_tile(parent: Control,map_name: String,rounds_played: int,format_label: String) -> void:
+static func _map_tile(parent: Control,map_name: String,rounds_played: int,format_label: String,ru: bool=false) -> void:
 	var frame:=PanelContainer.new()
 	frame.custom_minimum_size=Vector2(174,108)
 	frame.size_flags_horizontal=Control.SIZE_SHRINK_END
@@ -180,20 +182,23 @@ static func _map_tile(parent: Control,map_name: String,rounds_played: int,format
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	root.add_child(shade)
+	var margins:=MarginContainer.new()
+	margins.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margins.add_theme_constant_override("margin_left",10)
+	margins.add_theme_constant_override("margin_right",8)
+	margins.add_theme_constant_override("margin_top",7)
+	margins.add_theme_constant_override("margin_bottom",8)
+	root.add_child(margins)
 	var content:=VBoxContainer.new()
-	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	content.alignment=BoxContainer.ALIGNMENT_END
 	content.add_theme_constant_override("separation",2)
-	content.add_theme_constant_override("margin_left",10)
-	content.add_theme_constant_override("margin_right",8)
-	content.add_theme_constant_override("margin_top",7)
-	content.add_theme_constant_override("margin_bottom",8)
-	root.add_child(content)
-	var caption:=_label(null,content,"OFFICIAL MAP",9,Color("#dce8f4"),true)
+	margins.add_child(content)
+	var caption:=_label(null,content,"КАРТА МАТЧА" if ru else "OFFICIAL MAP",9,Color("#dce8f4"),true)
 	content.add_child(caption)
 	var title:=_label(null,content,map_name,18,INK,true)
 	content.add_child(title)
-	var progress:=_label(null,content,"ROUND %02d  /  %s" % [rounds_played,format_label],9,Color("#c1d0df"),true)
+	var round_prefix:="РАУНД" if ru else "ROUND"
+	var progress:=_label(null,content,"%s %02d  /  %s" % [round_prefix,rounds_played,format_label],9,Color("#c1d0df"),true)
 	content.add_child(progress)
 
 static func _hero(ui,parent: Control,session: Dictionary,result: Dictionary,stage: String) -> void:
@@ -217,7 +222,7 @@ static func _hero(ui,parent: Control,session: Dictionary,result: Dictionary,stag
 	var left:=_v(body,3)
 	left.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var home:=_team_data(result,session,0)
-	_team_identity(left,home,0,true)
+	_team_identity(left,home,0,true,ui.ui_language=="ru")
 	var center:=_v(body,3)
 	center.custom_minimum_size.x=205
 	center.alignment=BoxContainer.ALIGNMENT_CENTER
@@ -244,8 +249,8 @@ static func _hero(ui,parent: Control,session: Dictionary,result: Dictionary,stag
 	center.add_child(phase)
 	var right:=_v(body,3)
 	right.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	_team_identity(right,_team_data(result,session,1),1,true)
-	_map_tile(body,map_name,rounds.size(),Format.label(Format.version_of(result)))
+	_team_identity(right,_team_data(result,session,1),1,true,ui.ui_language=="ru")
+	_map_tile(body,map_name,rounds.size(),Format.label(Format.version_of(result)),ui.ui_language=="ru")
 	var meta:=_h(frame,8)
 	var opponent:=_label(null,meta,str(session.get("opponent","OPPONENT")),10,MUTED,false)
 	opponent.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -258,8 +263,12 @@ static func _hero(ui,parent: Control,session: Dictionary,result: Dictionary,stag
 	progress.show_percentage=false
 	progress.max_value=float(maxi(Format.regulation(Format.version_of(result)),maxi(rounds.size(),1)))
 	progress.value=float(rounds.size())
-	progress.add_theme_stylebox_override("background",_skin(Color("#1a2938"),LINE,3,false))
-	progress.add_theme_stylebox_override("fill",_skin(Color("#79b9ef"),Color("#79b9ef"),3,false))
+	var progress_background:=_skin(Color("#1a2938"),LINE,3,false)
+	progress_background.set_content_margin_all(0)
+	var progress_fill:=_skin(Color("#79b9ef"),Color("#79b9ef"),3,false)
+	progress_fill.set_content_margin_all(0)
+	progress.add_theme_stylebox_override("background",progress_background)
+	progress.add_theme_stylebox_override("fill",progress_fill)
 	frame.add_child(progress)
 
 static func _stat_header(ui,parent: Control) -> void:
@@ -292,11 +301,11 @@ static func _team_card(ui,parent: Control,result: Dictionary,session: Dictionary
 	title_stack.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var title:=_label(null,title_stack,str(team.get("name",team.get("tag","TEAM"))),16,INK,true)
 	title_stack.add_child(title)
-	title_stack.add_child(_label(null,title_stack,"STARTING FIVE  ·  "+str(roster.size())+" PLAYERS",9,tint,true))
+	title_stack.add_child(_label(null,title_stack,("СТАРТОВАЯ ПЯТЁРКА  ·  "+str(roster.size())+" ИГРОКОВ") if ui.ui_language=="ru" else ("STARTING FIVE  ·  "+str(roster.size())+" PLAYERS"),9,tint,true))
 	_pill(top,"TEAM A" if side==0 else "TEAM B",tint,Color("#1b2937"),9)
 	_line(box,Color(tint.r,tint.g,tint.b,0.35))
 	var heading:=_h(box,2)
-	var identity:=_label(null,heading,"PLAYER",9,MUTED,true)
+	var identity:=_label(null,heading,"ИГРОК" if ui.ui_language=="ru" else "PLAYER",9,MUTED,true)
 	identity.custom_minimum_size.x=176
 	identity.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	heading.add_child(identity)
@@ -358,7 +367,7 @@ static func _killfeed(ui,parent: Control,result: Dictionary) -> void:
 	var box:=_card(parent,Color("#0e1925"),LINE,false,9)
 	box.name="ProLiveKillfeed"
 	var heading:=_h(box,6)
-	var title:=_label(null,heading,"ПОСЛЕДНИЙ РАУНД · KILLFEED" if ru else "LATEST ROUND · KILLFEED",11,INK,true)
+	var title:=_label(null,heading,"ПОСЛЕДНИЙ РАУНД · ЛЕНТА СОБЫТИЙ" if ru else "LATEST ROUND · KILLFEED",11,INK,true)
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	heading.add_child(title)
 	var events: Array=[]
@@ -368,7 +377,7 @@ static func _killfeed(ui,parent: Control,result: Dictionary) -> void:
 	for raw in events:
 		if not raw is Dictionary: continue
 		if str(raw.get("type","")) in ["kill","flash","grenade","assist","clutch"]: count+=1
-	_pill(heading,str(count)+" EVENTS",MUTED,Color("#192838"),8)
+	_pill(heading,str(count)+(" СОБЫТИЙ" if ru else " EVENTS"),MUTED,Color("#192838"),8)
 	var flow:=HFlowContainer.new()
 	flow.add_theme_constant_override("h_separation",5)
 	flow.add_theme_constant_override("v_separation",5)
@@ -411,10 +420,10 @@ static func _timeline(ui,parent: Control,result: Dictionary) -> void:
 	var box:=_card(parent,Color("#0e1925"),LINE,false,9)
 	box.name="ProLiveRoundTimeline"
 	var heading:=_h(box,6)
-	var title:=_label(null,heading,"ХРОНОЛОГИЯ КАРТЫ" if ru else "MAP TIMELINE",11,INK,true)
+	var title:=_label(null,heading,"ХОД МАТЧА" if ru else "MAP TIMELINE",11,INK,true)
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	heading.add_child(title)
-	heading.add_child(_label(null,heading,str(rounds.size())+" ROUNDS",9,MUTED,true))
+	heading.add_child(_label(null,heading,str(rounds.size())+(" РАУНДОВ" if ru else " ROUNDS"),9,MUTED,true))
 	var flow:=HFlowContainer.new()
 	flow.add_theme_constant_override("h_separation",4)
 	flow.add_theme_constant_override("v_separation",4)
@@ -450,7 +459,7 @@ static func _mvp(ui,parent: Control,result: Dictionary) -> void:
 	_avatar(row,str(player.get("id","unknown")),tint,52)
 	var stack:=_v(row,2)
 	stack.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	stack.add_child(_label(null,stack,"PLAYER OF THE MATCH",9,tint,true))
+	stack.add_child(_label(null,stack,"ИГРОК МАТЧА" if ui.ui_language=="ru" else "PLAYER OF THE MATCH",9,tint,true))
 	stack.add_child(_label(null,stack,str(player.get("name","—")),17,INK,true))
 	stack.add_child(_label(null,stack,"%d K  ·  %d D  ·  %d A" % [int(player.get("kills",0)),int(player.get("deaths",0)),int(player.get("assists",0))],10,MUTED,false))
 	var rating:=_label(null,row,"%.2f" % float(player.get("rating",0.0)),26,tint,true)
