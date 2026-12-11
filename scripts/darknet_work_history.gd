@@ -244,8 +244,21 @@ static func _slots(person: Dictionary,day: int,c: Dictionary={},from_minute: int
 	if person.is_empty(): return []
 	var activity=load("res://scripts/npc_activity.gd")
 	if activity.personal_day_off(person,day) or activity.rating_reaction(person,day)=="REST": return []
-	if not c.is_empty() and not activity.commitment(c,person,day,0,true).is_empty(): return []
-	return Shift.slots_in_windows(activity.forecast_ranked_windows(person,day,from_minute))
+	# Whole-day fixtures still block contracts. A training reservation only
+	# blocks its actual time range, not the person's entire evening.
+	if not c.is_empty() and not activity.commitment(c,person,day,0,true,true).is_empty(): return []
+	var slots:=Shift.slots_in_windows(activity.forecast_ranked_windows(person,day,from_minute))
+	if c.is_empty(): return slots
+	var team: Dictionary=c.get("team_life",{}).get("plan",{})
+	var id:=str(person.get("id",""))
+	var reserved:=int(team.get("day",0))==day and team.get("reserved",{}).has(id)
+	var end:=clampi(int(team.get("ends",{}).get(id,1170)),990,1440)
+	# Keep the entire match-sized session outside known club practice and
+	# the evening preparation gate. No new availability or extra quota.
+	var preparation: bool=not str(activity.commitment(c,person,day,1260,false,true)).is_empty()
+	return slots.filter(func(minute):
+		var at:=int(minute)
+		return (not reserved or at+Shift.STEP<=990 or at>=end) and (not preparation or at+Shift.STEP<=1260))
 
 # A pair needs sustainable common hours, not merely one overlapping session.
 # Use the same calendar windows and normal daily/weekly quotas as solo play.
