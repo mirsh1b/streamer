@@ -627,6 +627,7 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 	Market.state(c)
 	if day <= int(s["last_day"]):
 		return
+		var condition: Dictionary
 	if clocked:
 		s["personal_clock_day"]=day
 		s["sleep_slots"]={}
@@ -656,9 +657,9 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 			slice_started = Time.get_ticks_usec()
 		# LifePhase.update (clocked) or npc_sleep (background) initializes
 		# condition before it is consumed below; avoid a redundant full history
-		# validation here. The final Form.ensure still reads the live condition.
+		# validation here; reuse the condition dictionary returned by the
+		# clocked life-phase or background sleep transition below.
 		if clocked:
-		var condition: Dictionary
 			var club:=str(p.get("career_life",{}).get("club",""))
 			var competitive: bool=bool(club_competition.get(club,false)) if not club.is_empty() else Activity.category(p) in ["TALENT","GRINDER","SEMI_PRO"]
 			condition=Activity.LifePhase.update(p,day,club,not club.is_empty() and not starters.has(str(p["id"])),competitive)
@@ -670,7 +671,6 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 				"RETURNED": _note(s,p,day,"%s вернулся к игре после травмы, восстановление продолжается." % p["name"])
 				"RECOVERED": _note(s,p,day,"%s полностью восстановился после травмы." % p["name"])
 		if clocked:
-		var condition: Dictionary
 			var window:=Activity.sleep_window(p,day)
 			var ledger:=Activity.ledger(p)
 			ledger["sleep_plan_day"]=day
@@ -691,7 +691,6 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 		if not Attributes.prospect_kind(p).is_empty(): Chronicle.phase(p,day,Attributes.prospect_phase(p,day))
 		Attributes.prospect_daily_decay(p,day)
 		if clocked:
-		var condition: Dictionary
 			var minute:=Activity.training_plan_minute(p,day)
 			var ledger:=Activity.ledger(p)
 			ledger["training_retries"]=0
@@ -797,4 +796,4 @@ static func record_pro(c: Dictionary, tag: String, team: Array, won: bool, board
 		if recorded.has(id):
 			Chronicle.match_result(p,recorded[id],day,"PRO")
 			Form.update(p,"MATCH",day,rating,won,int(recorded[id].get("rounds",rounds)),true)
-		life["form"] = float(condition["form"])-55.0
+		life["form"] = float(Form.ensure(p)["form"])-55.0
