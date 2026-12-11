@@ -806,7 +806,7 @@ static func can_investigate(c: Dictionary, id: String, method: String) -> bool:
 			return false
 	var known_friends: Array = social.get("friends",[]).duplicate() if social.get("friends",[]) is Array else []
 	var player_muted: Variant = social.get("muted",[])
-	var muted_by_player := player_muted is Array and (id in player_muted or owner_id(id) in player_muted)
+	var muted_by_player: bool = player_muted is Array and (id in player_muted or owner_id(id) in player_muted)
 	var team_friends: Variant = social.get("team_friends",[])
 	if team_friends is Array:
 		for friend_id in team_friends:
