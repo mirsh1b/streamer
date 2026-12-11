@@ -3,6 +3,7 @@ const H = preload("res://scripts/npc_career_history.gd")
 const Data = preload("res://scripts/game_data.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const LinkSections = preload("res://scripts/link_sections.gd")
+const LinkConnections = preload("res://scripts/link_faceit_connections.gd")
 const ModeStats = preload("res://scripts/profile_mode_stats.gd")
 const Pro = preload("res://scripts/pro_stats.gd")
 const DM = preload("res://scripts/cybershoke.gd")
@@ -48,10 +49,17 @@ func _run() -> void:
 	var career: Dictionary = game.get("career")
 	var p: Dictionary={}
 	for candidate in career["faceit_players"]:
-		if candidate is Dictionary and str(candidate.get("id",""))!="you" and not bool(candidate.get("is_alias",false)) and not str(candidate.get("id","")).begins_with("npc_alt_") and not candidate.get("history",[]).is_empty() and LinkSections.faceit_connection(career,candidate):
-			p=candidate
-			break
-	assert(not p.is_empty(),"Career chronicle fixture requires a real, non-alias NPC identity")
+		if not candidate is Dictionary: continue
+		var candidate_id := str(candidate.get("id",""))
+		if candidate_id.is_empty() or candidate_id=="you" or bool(candidate.get("is_alias",false)) or candidate_id.begins_with("npc_alt_") or candidate.get("history",[]).is_empty(): continue
+		var candidate_uid := LinkConnections.primary_uid(candidate)
+		if candidate_uid.is_empty(): continue
+		# Make the fixture's NPC identity visible through the real consent API.
+		if not LinkConnections.change_npc(career,candidate_id,candidate_uid,"CONNECT"): continue
+		if not LinkConnections.change_npc(career,candidate_id,candidate_uid,"PUBLISH"): continue
+		p=candidate
+		break
+	assert(not p.is_empty() and LinkSections.faceit_connection(career,p),"Career chronicle fixture requires a published, visible non-alias NPC identity")
 	# Controlled QA record, not production history or fabricated save migration.
 	p["career_chronicle"]={"version":1,"since":1,"samples":[[1,850,390],[8,960,402],[15,900,409],[22,1040,427],[29,1120,451]],"teams":[[1,""],[15,"QA CLUB"]],"best":[],"phases":[],"wages":1200,"prizes":200,"paid_day":29,"prize_events":{}}
 	career["day"]=30
