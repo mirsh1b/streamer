@@ -42,6 +42,8 @@ static func observations(c: Dictionary, observer: String, uid: String, history_r
 		var view:=Encounters.read_match(c,observer,event,day)
 		if view.is_empty() or day-int(view["day"])>Suspicion.WINDOW or not view["accounts"].has(uid): continue
 		var target: Dictionary=view["accounts"][uid]
+		# Historical fallback must obey the same observer boundary as live evidence.
+		if int(target["team"])!=int(view["own_team"]): continue
 		cards.append({"event":event,"day":view["day"],"map":view["map"],"role":target["role"],"rating":target.get("rating"),"rating_model_version":target.get("rating_model_version",0)})
 	cards.sort_custom(func(a,b): return int(a["day"])<int(b["day"]) if a["day"]!=b["day"] else int(a["event"])<int(b["event"]))
 	# Three earlier encounters on separate days establish a personal baseline.
@@ -84,11 +86,11 @@ static func observations(c: Dictionary, observer: String, uid: String, history_r
 static func _match_id(event: Variant) -> String:
 	if not event is String: return ""
 	var id: String=""
-	if event.begins_with("ranked:"): id=event.trim_prefix("ranked:")
-	elif event.begins_with("match:"): id=event.trim_prefix("match:")
+	var canonical:=Suspicion.event_key(event)
+	if canonical.begins_with("ranked:"): id=canonical.trim_prefix("ranked:")
 	return id if id.is_valid_int() and int(id)>0 and str(int(id))==id else ""
 
-static func report(c: Dictionary, observer: String, uid: String, history_rows: Array, day: int) -> Dictionary:
+static func _merged(c: Dictionary, observer: String, uid: String, history_rows: Array, day: int) -> Dictionary:
 	var captured: Dictionary={}
 	var history: Array=history_rows.duplicate()
 	for id in Memory.references(c,observer):
@@ -114,7 +116,16 @@ static func report(c: Dictionary, observer: String, uid: String, history_rows: A
 		combined.append(row)
 	var scratch := {}
 	scratch[Suspicion.FIELD]={observer:{uid:combined}}
-	return Suspicion.summary(scratch,observer,uid,day)
+	return scratch
+
+# The profile and conversation layer consume the same detached projection.
+# This is a read operation; never persist reconstructed clues just by opening UI.
+static func report(c: Dictionary, observer: String, uid: String, history_rows: Array, day: int) -> Dictionary:
+	return Suspicion.summary(_merged(c,observer,uid,history_rows,day),observer,uid,day)
+
+static func dossier(c: Dictionary, observer: String, uid: String, history_rows: Array, day: int) -> Dictionary:
+	var scratch:=_merged(c,observer,uid,history_rows,day)
+	return {"summary":Suspicion.summary(scratch,observer,uid,day),"timeline":Suspicion.timeline(scratch,observer,uid,day)}
 
 # Caller must establish a real private conversation and contact permission.
 # The sender sees the same direct-evidence report as the human; a rumor alone
