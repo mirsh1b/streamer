@@ -56,6 +56,15 @@ static func prune(c: Dictionary) -> void:
 	for key in ["retired","retired_aliases"]:
 		for p in generations.get(key,{}).values():
 			_keep_account(p,used)
+	# Visible LINK posts are references just like player match histories.
+	for channels in [c.get("link_channels",{}).get("channels",{}),c.get("link_groups",{}).get("history",{})]:
+		if not channels is Dictionary: continue
+		for messages in channels.values():
+			if not messages is Array: continue
+			for msg in messages:
+				if msg is Dictionary:
+					var key := str(msg.get("match_id",""))
+					if not key.is_empty(): used[key]=true
 	for id in s["maps"].keys():
 		if not used.has(id): s["maps"].erase(id)
 	# World generation moves version-2 cards into a permanent, indexed archive.

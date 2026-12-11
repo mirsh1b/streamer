@@ -201,7 +201,7 @@ static func build(ui, parent: Control, social: Dictionary) -> void:
 			var cited := S.panel(bubble,Color("#151a26"))
 			S.label(cited,"↳ "+str(quote.get("name","")),12,TINT)
 			S.label(cited,C.message(quote,ui.ui_language).left(160),12,MUTED)
-		S.label(bubble,C.message(msg,ui.ui_language),15)
+		S.message_body(ui,bubble,msg)
 		if msg.has("reaction"): S.chip(bubble,str(msg["reaction"]),TEAL)
 		rows_for_search.append({"node":row,"text":(str(msg.get("name",""))+" "+C.message(msg,ui.ui_language)).to_lower()})
 	var apply_search := func(value):

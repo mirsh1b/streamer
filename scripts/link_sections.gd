@@ -318,6 +318,63 @@ static func classic(ui, parent: Control, s: Dictionary) -> void:
 		if shown>=24: break
 	label(members,loc(ui,"Показаны первые %d по рейтингу","Top %d by rating")%shown,12,MUTED)
 
+
+# The post already carries the archive key allocated at real match settlement.
+# Never infer a different match from the same map or score.
+static func message_body(ui, parent: Control, msg: Dictionary) -> void:
+	var message := Channels.message(msg,ui.ui_language)
+	var key := str(msg.get("match_id",""))
+	var id := str(msg.get("id",""))
+	var split := message.find(" · ")
+	if key.is_empty() or id.is_empty() or split<0 or msg.get("kind","")!="NPC":
+		label(parent,message,15)
+		return
+	var caption := message.left(split)
+	var card: Dictionary = ui.career.get("profile_match_archive",{}).get("maps",{}).get(key,{})
+	var participant: Dictionary = {}
+	for row in card.get("scoreboard",[]):
+		if row is Dictionary and str(row.get("id",""))==id:
+			participant=row
+			break
+	if participant.is_empty() or int(participant.get("team",-1)) not in [0,1]:
+		label(parent,message,15)
+		return
+	var side := int(participant["team"])
+	var own := int(card.get("our_score",-1) if side==0 else card.get("enemy_score",-1))
+	var enemy := int(card.get("enemy_score",-1) if side==0 else card.get("our_score",-1))
+	var map_name := str(card.get("map",""))
+	if own<0 or enemy<0 or map_name.is_empty() or caption!="%s %d:%d"%[map_name,own,enemy]:
+		label(parent,message,15)
+		return
+	var tint := CYAN if own>enemy else RED if own<enemy else PURPLE
+	var entry := participant.duplicate()
+	entry.merge({"profile_match_id":key,"map":map_name,"score":"%d:%d"%[own,enemy],"day":card.get("day",0),"won":own>enemy},true)
+	var profile := {"id":id,"name":str(msg.get("name",id))}
+	var link := button(ui,parent,"FACEIT   ·   "+caption+"   ›",func():
+		load("res://scripts/profile_match_details_ui.gd").open(ui,profile,entry,card),tint)
+	link.name="LinkMatch_"+key
+	link.size_flags_horizontal=Control.SIZE_FILL
+	link.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	link.tooltip_text=loc(ui,"Открыть реальный матч и статистику игроков","Open actual match and player statistics")
+	link.add_theme_stylebox_override("normal",style(Color("#161e2d"),tint.darkened(0.55)))
+	link.add_theme_stylebox_override("hover",style(Color("#232d40"),tint))
+	link.add_theme_stylebox_override("pressed",style(Color("#151b28"),tint))
+	link.add_theme_color_override("font_color",tint)
+	link.add_theme_color_override("font_hover_color",INK)
+	link.add_theme_stylebox_override("focus",style(Color.TRANSPARENT,tint))
+	link.mouse_entered.connect(func(): _animate_match_link(link,Color.WHITE))
+	link.mouse_exited.connect(func(): _animate_match_link(link,Color(0.88,0.90,0.96)))
+	link.modulate=Color(0.88,0.90,0.96)
+	label(parent,message.substr(split+3),15)
+
+static func _animate_match_link(link: Button, target: Color) -> void:
+	if link.has_meta("LinkHoverTween"):
+		var previous: Tween = link.get_meta("LinkHoverTween")
+		if previous!=null and previous.is_valid(): previous.kill()
+	var tween := link.create_tween()
+	link.set_meta("LinkHoverTween",tween)
+	tween.tween_property(link,"modulate",target,0.16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
 static func general(ui, body: Control, s: Dictionary, group: String, joined: bool) -> void:
 	divider(body)
 	var scroll := ScrollContainer.new()
@@ -340,8 +397,11 @@ static func general(ui, body: Control, s: Dictionary, group: String, joined: boo
 		row.add_child(LinkVisuals.avatar(Art.avatar("link_player" if id=="you" else id),38))
 		var bubble := panel(row,Color("#193039") if id=="you" else Color("#202636"))
 		var at := int(msg.get("at",0))
-		label(bubble,"%s  ·  D%d %02d:%02d"%[str(msg.get("name","")),floori(float(at)/1440.0)+1,floori(float(posmod(at,1440))/60.0),posmod(at,60)],14,CYAN if id=="you" else PURPLE)
-		label(bubble,Channels.message(msg,ui.ui_language),15)
+		var heading := HBoxContainer.new()
+		bubble.add_child(heading)
+		heading.add_child(ui._nickname_button(id,str(msg.get("name","")),14,CYAN if id=="you" else PURPLE))
+		label(heading,"D%d %02d:%02d"%[floori(float(at)/1440.0)+1,floori(float(posmod(at,1440))/60.0),posmod(at,60)],12,MUTED)
+		message_body(ui,bubble,msg)
 		shown+=1
 	if shown==0:
 		label(history,loc(ui,"Начало истории канала","Start of channel history"),20,PURPLE)
