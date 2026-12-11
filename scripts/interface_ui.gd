@@ -1632,9 +1632,11 @@ static func fit_anchored_button(button: Button,content: Control,padding: Vector2
 
 static func set_button_hint(button: Button, reason: String, normal: String = "") -> void:
 	var caption := normal if not normal.is_empty() else button.text
-	button.tooltip_text = caption
 	if button.disabled and not reason.is_empty():
-		button.tooltip_text += ("\n" if not caption.is_empty() else "") + reason
+		caption += ("\n" if not caption.is_empty() else "") + reason
+	# Assign the final tooltip only when it actually changes. Clock-driven
+	# controls otherwise rewrite a disabled hint twice every refresh.
+	if button.tooltip_text!=caption: button.tooltip_text=caption
 
 static func ensure_button_caption(button: Button) -> void:
 	if not button.text.is_empty() and button.tooltip_text.is_empty() and (button.clip_text or button.text_overrun_behavior != TextServer.OVERRUN_NO_TRIMMING):
