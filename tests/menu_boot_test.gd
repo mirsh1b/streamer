@@ -51,20 +51,20 @@ func _run() -> void:
 	assert(shell!=null and shell.is_visible_in_tree() and shell.size.x>0.0 and shell.size.y>0.0)
 	assert(action!=null and action.is_visible_in_tree() and not action.disabled)
 	assert(root.title == "From faceit to legend")
-	assert(menu.find_child("BrandHomeSettings",true,false)!=null)
-	assert(menu.find_child("BrandHomeExit",true,false)!=null)
-	var art := menu.find_child("HomeBrand",true,false) as TextureRect
-	assert(art!=null and art.is_visible_in_tree() and art.texture!=null and art.texture.get_size()==Vector2(1265,797))
-	assert(art.expand_mode==TextureRect.EXPAND_IGNORE_SIZE and art.stretch_mode==TextureRect.STRETCH_KEEP_ASPECT_CENTERED and art.mouse_filter==Control.MOUSE_FILTER_IGNORE)
-	action.pressed.emit()
+	assert(menu.find_child("HomeSettings",true,false)!=null)
+	assert(menu.find_child("HomeAbout",true,false)!=null)
+	assert(menu.find_child("HomeNewCareer",true,false)!=null)
+	assert(menu.find_child("HomeSaveSlots",true,false)!=null)
+	# Continue now resumes the latest save; use the explicit slots action here.
+	(menu.find_child("HomeSaveSlots",true,false) as Button).pressed.emit()
 	assert(menu.get("current_view")=="SLOTS")
 	# Inspect creation without submitting a nickname or generating a world.
 	menu.call("_start_create",2)
 	await process_frame
-	var choices := menu.find_child("MenuWorldDays",true,false) as HFlowContainer
+	var choices := menu.find_child("MenuWorldDays",true,false) as GridContainer
 	var gallery := menu.find_child("PlayerPortraitGallery",true,false) as Control
 	assert(choices!=null and gallery!=null)
-	assert(choices.get_global_rect().position.y<gallery.get_global_rect().position.y,"History choice must precede portraits")
+	assert(choices.get_global_rect().position.x<gallery.get_global_rect().position.x,"History choice must be in the left creation column")
 	assert(menu.get("creation_world_days")==1)
 	assert(choices.get_child_count()==6)
 	var start_day := menu.find_child("MenuWorldStartDay",true,false) as Label
@@ -72,7 +72,7 @@ func _run() -> void:
 	for days in [7,14,30,90,360,1]:
 		var option := choices.find_child("WorldDays%d"%days,true,false) as Button
 		assert(option!=null and not option.disabled)
-		option.set_pressed_no_signal(true)
+		option.button_pressed = true
 		option.pressed.emit()
 		assert(menu.get("creation_world_days")==days)
 		assert(start_day.text.ends_with(str(days+1)))
