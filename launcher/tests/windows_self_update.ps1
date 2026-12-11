@@ -52,7 +52,28 @@ function Check-Update([string]$mode) {
         if ((Get-FileHash $target -Algorithm SHA256).Hash.ToLowerInvariant() -ne $original) { throw 'Unexpected target hash' }
     } finally {
         if (!$parent.HasExited) { Stop-Process -Id $parent.Id -Force -ErrorAction SilentlyContinue }
-        Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $target } | Stop-Process -Force -ErrorAction SilentlyContinue
+        # A repeated success case deliberately reuses the same executable.
+        # Stop-Process requests termination, but the Windows image can remain
+        # locked until the exact process has exited. Wait before the next copy.
+        $children = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $target })
+        foreach ($child in $children) {
+            if (!$child.HasExited) { Stop-Process -Id $child.Id -Force -ErrorAction SilentlyContinue }
+            if (!$child.WaitForExit(10000)) { throw "Launcher fixture process $($child.Id) did not exit" }
+        }
+        if (!$parent.WaitForExit(10000)) { throw 'Original launcher fixture did not exit' }
+        # The file can also be briefly held by the OS after process exit.
+        # Require exclusive access to the actual fixture before reusing it.
+        $deadline = [DateTime]::UtcNow.AddSeconds(10)
+        do {
+            try {
+                $handle = [System.IO.File]::Open($target, [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
+                $handle.Dispose()
+                break
+            } catch [System.IO.IOException] {
+                if ([DateTime]::UtcNow -ge $deadline) { throw }
+                Start-Sleep -Milliseconds 100
+            }
+        } while ($true)
     }
 }
 Check-Update 'corrupt'
