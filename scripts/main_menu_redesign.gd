@@ -364,7 +364,9 @@ func _build_home() -> void:
 	about_button.disabled = menu_boot_pending
 	left.add_child(about_button)
 
-	var footer := _home_label("NEXT ROUND  ·  ЛОКАЛЬНАЯ КАРЬЕРА  ·  GODOT 4.7.2", 12, Color("#71869a"), true)
+	var engine_version_info: Dictionary = Engine.get_version_info()
+	var engine_version_label := "%d.%d" % [int(engine_version_info.get("major", 0)), int(engine_version_info.get("minor", 0))]
+	var footer := _home_label("NEXT ROUND  ·  ЛОКАЛЬНАЯ КАРЬЕРА  ·  GODOT " + engine_version_label, 12, Color("#71869a"), true)
 	footer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	root.add_child(footer)
 
