@@ -78,3 +78,8 @@ Stage 8A increment: public LINK projections reject locked/contract accounts (82a
 - [ ] 3C: dedicated LINK_DM view with search, contacts/history, composer, actual routine status, profile button, route persistence and back/forward tracking authored. Full candidate scene/checkout, graphical comparison, complete group/public presence integration and production save/load remain open. No Actions test dispatch or career simulation.
 
 - [ ] 11B LINK PROFILE 2.0: achievement showcase (`73a8367`), eight cached vector emblems, responsive grid, public verified FACEIT account peak only, retained v2 DM record, AIM peaks/cups and public person-level annual professional honors. No legacy slot-keyed FACEIT season awards exposed, no invented achievements or gameplay changes. Static source review only; runtime rendering, privacy and save/load gates remain open.
+
+### Stage 5 — parallel assigned work (IN PROGRESS)
+
+- [ ] 5A: current ownership / UID / loan / registration verification and private/public LINK access gates implemented; navigation and person dossier restrictions wired. 29 isolated checks passed.
+- [ ] 5B: per-recipient LINK disclosure and revocation for owned human slots and NPC primary accounts, UI and transfer cleanup implemented. Final 60 isolated checks passed twice. Full current-project integration, NPC alternate account parity, actual save/sale/loan/return and remaining public surfaces are open. See [STAGE_05.md](STAGE_05.md). No earlier stage marked complete.
