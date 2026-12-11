@@ -63,7 +63,14 @@ func _initialize() -> void:
 	s["plans"][id] = {"at":Dialogue.minute(c),"expires":Dialogue.minute(c)+90,"target":2,"notified":true}
 	Sessions.resolve_plan(c,id,false)
 	assert(not s["plans"].has(id) and not Series.active(s).has(id))
-	Activity.ledger(p)["days"][str(c["day"])] = Activity.daily_limit(p,int(c["day"]))
-	assert(Series.capacity(c,id,Dialogue.minute(c),4)==0)
-	print("PASS real consent, two-game series, rest and unique ready message, save format, completion, quota cap")
+	# Match counts are historical statistics, not a series eligibility gate.
+	var before_capacity := Series.capacity(c,id,Dialogue.minute(c),4)
+	var ledger := Activity.ledger(p)
+	ledger["days"][str(c["day"])] = 100
+	ledger["weeks"][str(Activity.week(int(c["day"])))] = 1000
+	assert(Series.capacity(c,id,Dialogue.minute(c),4)==before_capacity,"match statistics must not impose removed quotas")
+	# The actual remaining time window still constrains voluntary agreements.
+	var last_minute := (int(c["day"])-1)*1440+1439
+	assert(Series.capacity(c,id,last_minute,4)==0,"less than one match of scheduled time remains")
+	print("PASS real consent, two-game series, rest and unique ready message, save format, completion, schedule cap without match quotas")
 	quit()
