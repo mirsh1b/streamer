@@ -60,14 +60,13 @@ jobs:
             echo "needed=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          dir="$RUNNER_TEMP/nr-launcher-current"
-          mkdir -p "$dir"
-          if gh release download nr-launcher-v1 --pattern launcher-manifest.json --dir "$dir" && published=$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["commit"])' "$dir/launcher-manifest.json"); then
-            if [[ "$published" =~ ^[0-9a-f]{40}$ ]] && git cat-file -e "$published^{commit}" && git merge-base --is-ancestor "$published" HEAD && git diff --quiet "$published" HEAD -- launcher/ .github/workflows/windows-launcher.yml; then
-              echo "needed=false" >> "$GITHUB_OUTPUT"
-              echo "Published launcher already contains the current launcher source."
-              exit 0
-            fi
+          # Reuse the recovery watchdog's actual EXE/manifest integrity check.
+          # An HTTP/API error is not proof of a missing release: fail closed.
+          published=$(python3 -c 'import sys; sys.path.insert(0,"tools"); import release_recovery as r; print(r.published_launcher())')
+          if [[ "$published" =~ ^[0-9a-f]{40}$ ]] && git cat-file -e "$published^{commit}" && git merge-base --is-ancestor "$published" HEAD && git diff --quiet "$published" HEAD -- launcher/ .github/workflows/windows-launcher.yml; then
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+            echo "Published launcher has current source and matching EXE metadata."
+            exit 0
           fi
           echo "needed=true" >> "$GITHUB_OUTPUT"
   build:
@@ -142,6 +141,13 @@ jobs:
           name: NextRoundLauncher
           path: dist/
           if-no-files-found: error
+      - name: Preserve launcher diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: launcher-failure-logs-${{ github.run_id }}-${{ github.run_attempt }}
+          path: dist/*.log
+          if-no-files-found: warn
   windows-smoke:
     needs: build
     runs-on: ${{ github.repository == 'mirsh1b/streamer' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && (inputs.export_runner == 'local' || inputs.export_runner == 'both') && 'streamer-windows-export' || 'windows-latest' }}
