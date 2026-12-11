@@ -80,7 +80,7 @@ static func _valid_registration(reg: Dictionary) -> bool:
 	if not reg.get("roster") is Array or not reg.get("queue") is Array or not reg.get("slots") is Array or not reg.get("bracket",{}) is Dictionary:
 		return false
 	var capacity := int(reg.get("capacity",8))
-	if not capacity in [2,4,8,16,32,64] or reg["roster"].size()>capacity or reg["queue"].size()!=reg["slots"].size() or reg["queue"].size()>capacity:
+	if not capacity in [2,4,8,16,32,64] or reg["roster"].size()>capacity or reg["queue"].size()!=reg["slots"].size() or reg["queue"].size()>capacity*(2 if int(reg.get("interest_version",0))>=2 else 1):
 		return false
 	var seen := {}
 	for id in reg["roster"]:
@@ -357,7 +357,36 @@ static func cup_interest_pool(reg: Dictionary,at: int,ceiling: bool=false) -> in
 
 # Willingness is not a lottery weight that must eventually fill all slots.
 # High-income players value their time; enthusiasts retain non-cash motives.
-static func cup_willingness(c: Dictionary,p: Dictionary,reg: Dictionary,day: int,at: int,ceiling: bool=false) -> float:
+# A player's estimate uses public ranked performance, never hidden match
+# power or a prediction from the duel engine. Unrated AIM accounts fall
+# back to FACEIT Elo rather than being treated as mechanically helpless.
+static func _cup_public_strength(c: Dictionary,p: Dictionary) -> float:
+	var id := str(p.get("id",""))
+	var s: Dictionary=c.get("aim_hub",{})
+	var faceit := clampf(float(Accounts.value(c,"main","elo",650) if id=="you" else p.get("elo",650)),100.0,5000.0)
+	var played := int(s.get("played",0)) if id=="you" else int(s.get("npc_stats",{}).get(id,{}).get("played",0))
+	var aim_elo := float(s.get("elo",0)) if id=="you" else float(s.get("npc_delta",{}).get(id,0))
+	# Earned AIM ratings starting at zero are not calibrated for new accounts.
+	var evidence := clampf(float(played)/40.0,0.0,0.45) if aim_elo>=500.0 else 0.0
+	return lerpf(faceit,clampf(aim_elo,100.0,4000.0),evidence)
+
+static func _cup_public_field(c: Dictionary,reg: Dictionary) -> float:
+	var total := 0.0
+	var count := 0
+	for raw in reg.get("roster",[]):
+		var id := str(raw)
+		var person: Dictionary=c if id=="you" else Accounts.owner(c,id)
+		if person.is_empty(): continue
+		# The career dictionary does not always contain the synthetic ID.
+		if id=="you":
+			person={"id":"you"}
+		total+=_cup_public_strength(c,person)
+		count+=1
+	var baseline := 1200.0+float(int(reg.get("capacity",16))-16)*10.0
+	# A handful of early signups is not a representative field.
+	return (total+baseline*6.0)/float(count+6)
+
+static func cup_willingness(c: Dictionary,p: Dictionary,reg: Dictionary,day: int,at: int,ceiling: bool=false,field: float=-1.0) -> float:
 	var id := str(p.get("id",""))
 	if id.is_empty() or id=="you" or id.begins_with("npc_alt_") or p.has("retired_day") or bool(p.get("retired",false)): return 0.0
 	var group := activity_group(c,p)
@@ -379,6 +408,26 @@ static func cup_willingness(c: Dictionary,p: Dictionary,reg: Dictionary,day: int
 	var first := maxf(0.0,prize-float(floori(prize*0.20))-float(fee))
 	var attraction := first/(first+maxf(1.0,minimum))
 	if professional: attraction*=attraction
+	# Estimate the chance of reaching the money over the projected draw.
+	# This is subjective confidence, not an actual change to match odds.
+	var capacity := maxi(2,int(reg.get("capacity",16)))
+	var projected_count := capacity if ceiling else clampi(roundi(float(cup_interest_pool(reg,at))/float(maxi(1,fee))),2,capacity) if fee>0 else capacity
+	var stages := maxi(1,ceili(log(float(projected_count))/log(2.0)))
+	var opponent := field if field>=0.0 else _cup_public_field(c,reg)
+	var confidence := lerpf(-160.0,160.0,_cup_trait(p,"confidence"))
+	var single := clampf(1.0/(1.0+pow(10.0,(opponent-_cup_public_strength(c,p)-confidence)/950.0)),0.20,0.80)
+	var final_chance := pow(single,maxi(0,stages-1))
+	var winner_chance := final_chance*single
+	var runner_chance := final_chance*(1.0-single)
+	var expected := winner_chance*float(cup_interest_pool(reg,at,ceiling)-floori(prize*0.20))+runner_chance*float(floori(prize*0.20))-float(fee)
+	var odds_factor := clampf(0.55+final_chance*float(projected_count)*0.20,0.55,1.35)
+	var value_factor := clampf(1.0+expected/maxf(12.0,minimum)*0.50,0.55,1.30)
+	attraction*=odds_factor*value_factor
+	# A long evening is more expensive for contracted pros and less
+	# attractive when the NPC prefers a short practice session.
+	var time_cost := float(stages+1)*15.0
+	attraction*=1.0/(1.0+time_cost/(240.0 if professional else 480.0))
+	
 	# Savings goals raise the appeal of a meaningful payout, but a large
 	# entry fee relative to liquid cash still discourages risk.
 	var goal_cost := maxi(0,int(wallet.get("goal_cost",0)))
@@ -403,9 +452,9 @@ static func cup_willingness(c: Dictionary,p: Dictionary,reg: Dictionary,day: int
 		willingness*=1.30
 	return clampf(willingness,0.0,0.92)
 
-static func _wants_evening_cup(c: Dictionary,p: Dictionary,reg: Dictionary,day: int,at: int,ceiling: bool=false) -> bool:
+static func _wants_evening_cup(c: Dictionary,p: Dictionary,reg: Dictionary,day: int,at: int,ceiling: bool=false,field: float=-1.0) -> bool:
 	var roll := float(Activity.life_roll(p,day,"cup-choice/"+str(reg.get("id","")),10000))/10000.0
-	return roll<cup_willingness(c,p,reg,day,at,ceiling)
+	return roll<cup_willingness(c,p,reg,day,at,ceiling,field)
 
 static func _cup_candidates(c: Dictionary, rng: RandomNumberGenerator, count: int, excluded: Array = [], first_prize: int = 200, max_elo: int = 0, prefer_special: bool = false, evening: Dictionary = {}) -> Array:
 	var candidates: Array = []
@@ -418,6 +467,7 @@ static func _cup_candidates(c: Dictionary, rng: RandomNumberGenerator, count: in
 	# Normalize the rating/cup ledger only when an eligible candidate needs
 	# the cap. No state changes for uncapped or empty candidate selections.
 	var aim_state: Dictionary = {}
+	var public_field := _cup_public_field(c,evening) if not evening.is_empty() else -1.0
 	for p in c.get("faceit_players",[]):
 		var id := str(p["id"])
 		if id in excluded or Moderation.banned(c,id) or Injuries.blocked(p,day) or Activity.faceit_busy(c,id,busy_index) or Activity.dm_busy(c,id,day,minute) or Activity.aim_busy(p,day,minute):
@@ -428,7 +478,7 @@ static func _cup_candidates(c: Dictionary, rng: RandomNumberGenerator, count: in
 			if aim_state.is_empty(): aim_state=state(c)
 			if _cup_rating_from_state(aim_state,p)>max_elo: continue
 		if not evening.is_empty():
-			if not _wants_evening_cup(c,p,evening,day,int(evening.get("open",0)),true): continue
+			if not _wants_evening_cup(c,p,evening,day,int(evening.get("open",0)),true,public_field): continue
 			# Once interested, all candidates compete for an arrival slot on
 			# equal terms; don't apply the old pro penalty a second time.
 			weight=1.0
@@ -806,12 +856,22 @@ static func _recruit_evening(c: Dictionary,reg: Dictionary) -> void:
 	var capacity := int(reg["capacity"])
 	# No artificial refill at closing time. The initially interested, eligible
 	# candidates can register; withdrawals leave actual vacant slots.
-	reg["interest_version"]=1
-	var queue := _cup_candidates(c,rng,capacity,[],recruitment_prize(reg),0,capacity==64,reg)
+	reg["interest_version"]=2
+	# More people may consider registering than there are seats. They are
+	# private intentions, not entrants; a full cup closes their attempts.
+	var queue := _cup_candidates(c,rng,capacity*2,[],recruitment_prize(reg),0,capacity==64,reg)
 	var slots: Array=[]
-	var span := rng.randi_range(90,119)
-	for i in range(queue.size()):
-		slots.append(int(reg["open"])+floori(float(i)*span/maxi(1,capacity-1)))
+	var arrivals: Array=[]
+	var window := maxi(1,int(reg["close"])-int(reg["open"]))
+	for raw in queue:
+		var id := str(raw)
+		var offset := Activity.life_roll({"id":id},int(reg.get("day",1)),"cup-arrival/"+str(reg["id"]),window)
+		arrivals.append({"id":id,"at":int(reg["open"])+offset})
+	arrivals.sort_custom(func(x:Dictionary,y:Dictionary)->bool: return int(x["at"])<int(y["at"]) if x["at"]!=y["at"] else str(x["id"])<str(y["id"]))
+	queue.clear()
+	for arrival in arrivals:
+		queue.append(arrival["id"])
+		slots.append(arrival["at"])
 	reg["queue"]=queue
 	reg["slots"]=slots
 
@@ -1177,6 +1237,8 @@ static func _update_registration(c: Dictionary, reg: Dictionary, now: int) -> vo
 				registration_busy=Activity.faceit_busy_index(c)
 				registration_busy_ready=true
 			if Injuries.blocked(p,day_at) or Activity.faceit_busy(c,id,registration_busy) or Activity.dm_busy(c,id,day_at,minute_at) or Activity.aim_busy(p,day_at,minute_at) or activity_weight(c,p,true,day_at,recruitment_prize(reg))<=0.0: continue
+		if modern_registration and int(reg.get("interest_version",0))>=2:
+			if not Activity.can_train_aim(c,p,day_at,minute_at,registration_busy): continue
 		if modern_registration and int(reg.get("interest_version",0))>=1:
 			# One stable decision, evaluated against the current paid pool.
 			# Never reroll when the player opens a menu or reloads a save.
