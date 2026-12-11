@@ -69,6 +69,32 @@ static func polish(theme: Theme, bg: Color, raised: Color, edge: Color, accent: 
 	theme.set_color("font_selected_color","RichTextLabel",text)
 	theme.set_color("selection_color","RichTextLabel",accent.darkened(0.52))
 	theme.set_color("font_outline_color","RichTextLabel",Color.TRANSPARENT)
+	# Native tables and lists use the workspace palette, including their empty
+	# surface and header. Keep inherited geometry and semantic row colors.
+	for kind in ["Tree","ItemList"]:
+		var panel := clone_flat(theme,kind,"panel")
+		panel.bg_color=bg.lerp(raised,0.12)
+		panel.border_color=edge
+		panel.set_corner_radius_all(7)
+		theme.set_stylebox("panel",kind,panel)
+		theme.set_color("font_color",kind,text)
+		theme.set_color("font_selected_color",kind,text)
+		theme.set_color("font_hovered_selected_color",kind,text)
+	for key in ["title_button_normal","title_button_hover","title_button_pressed"]:
+		var header := clone_flat(theme,"Tree",key)
+		header.bg_color=raised.lerp(accent,0.05 if key=="title_button_normal" else 0.13)
+		header.border_color=edge.lerp(accent,0.35 if key=="title_button_normal" else 0.75)
+		header.border_width_bottom=2
+		header.set_corner_radius_all(4)
+		theme.set_stylebox(key,"Tree",header)
+	# Visible keyboard focus must not obscure the input or its current text.
+	for kind in ["LineEdit","TextEdit","Button","OptionButton","MenuButton","CheckBox","CheckButton"]:
+		var outline := clone_flat(theme,kind,"focus")
+		outline.draw_center=false
+		outline.border_color=accent.lightened(0.18)
+		outline.set_border_width_all(2)
+		outline.set_corner_radius_all(6)
+		theme.set_stylebox("focus",kind,outline)
 	var fill := clone_flat(theme,"ProgressBar","fill")
 	theme.set_stylebox("fill","ProgressBar",progress_fill(fill,accent))
 
