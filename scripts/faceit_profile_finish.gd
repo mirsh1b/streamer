@@ -2,9 +2,9 @@ extends RefCounted
 
 const Badge = preload("res://scripts/faceit_level_badge.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
-const WARM := Color("#ff8b45")
-const MUTED := Color("#a8b4c3")
-const WHITE := Color("#f0f3f8")
+const WARM := Color("#ff5500")
+const MUTED := Color("#b3b3b3")
+const WHITE := Color("#f3f3f3")
 const GREEN := Color("#78dc9c")
 const RED := Color("#f18b91")
 
@@ -45,7 +45,7 @@ static func meter(parent: Control,fraction: float,tint: Color) -> ProgressBar:
 	bar.custom_minimum_size.y=5
 	bar.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	bar.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	bar.add_theme_stylebox_override("background",style(Color("#29303b"),Color("#29303b"),2))
+	bar.add_theme_stylebox_override("background",style(Color("#2f2f2f"),Color("#2f2f2f"),2))
 	bar.add_theme_stylebox_override("fill",style(tint,tint,2))
 	parent.add_child(bar)
 	return bar
@@ -62,7 +62,7 @@ static func portrait(parent: Control,image: Control,tint: Color=WARM) -> void:
 	panel.name="ProfileHudPortraitFrame"
 	panel.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	panel.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	var s:=style(Color("#111820"),Color(tint.r,tint.g,tint.b,0.8),9)
+	var s:=style(Color("#191919"),Color(tint.r,tint.g,tint.b,0.8),9)
 	s.set_border_width_all(2)
 	s.set_content_margin_all(4)
 	panel.add_theme_stylebox_override("panel",s)
