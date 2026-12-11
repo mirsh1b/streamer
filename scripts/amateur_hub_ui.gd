@@ -525,7 +525,9 @@ static func build_team_life(ui,parent: Control,key: String,own: bool) -> void:
 	var history: Array=stats.get("history",[])
 	label(ui,panel,"ИСТОРИЯ КОМАНДЫ · %d"%history.size(),14,INK,true)
 	if stats.has("history_full_since"):
-		label(ui,panel,"Полная история сохраняется с игрового дня %d; более ранние события могли быть ограничены старой версией."%int(stats["history_full_since"]),11,D.MUTED)
+		label(ui,panel,"Полная история сохраняется с игрового дня %d."%int(stats["history_full_since"]),11,D.MUTED)
+	if stats.has("history_may_be_truncated_before"):
+		label(ui,panel,"Записи до игрового дня %d могли быть ограничены старой версией."%int(stats["history_may_be_truncated_before"]),11,AMBER)
 	if history.is_empty():
 		label(ui,panel,"Пока нет завершённых занятий и матчей.",12,D.MUTED)
 	else:
