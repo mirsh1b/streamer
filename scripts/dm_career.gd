@@ -364,10 +364,11 @@ static func report(p: Dictionary,s: Dictionary,id: String,day: int,plan: int = 1
 	var dm: Array=blank()
 	var weapons := {}
 	var book: Dictionary=s.get("profile_days",{}).get(id,{}).get("days",{})
-	for key in book:
-		if int(key)<day-29 or int(key)>day: continue
-		for w in book[key].get("weapons",{}):
-			var a: Array=book[key]["weapons"][w]
+	for date in range(maxi(1,day-29),day+1):
+		var daily: Variant=book.get(str(date),book.get(date,{}))
+		if not daily is Dictionary: continue
+		for w in daily.get("weapons",{}):
+			var a: Array=daily["weapons"][w]
 			add(dm,[a[1],a[2],a[3]],int(a[0]))
 			var total: Array=weapons.get(w,blank())
 			add(total,[a[1],a[2],a[3]],int(a[0]))
@@ -425,9 +426,10 @@ static func dm_window(s: Dictionary,id: String,day: int,length: int) -> Dictiona
 	var weapons := {}
 	var active_days := 0
 	var book: Dictionary=s.get("profile_days",{}).get(id,{}).get("days",{})
-	for key in book:
-		if int(key)<maxi(1,day-length+1) or int(key)>day: continue
-		var entries: Dictionary=book[key].get("weapons",{})
+	for date in range(maxi(1,day-length+1),day+1):
+		var daily: Variant=book.get(str(date),book.get(date,{}))
+		if not daily is Dictionary: continue
+		var entries: Dictionary=daily.get("weapons",{})
 		var minutes := 0
 		for w in entries:
 			var a: Array=entries[w]
