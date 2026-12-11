@@ -1077,7 +1077,15 @@ static func _pro_scoreboard(ui,dialog: Window,parent: Control,m: Dictionary,boar
 	var score := CupBoard.text(line,"%d : %d"%[sa,sb],36,gold)
 	score.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	CupBoard.team(line,str(m.get("team_b","")),green if sb>sa else muted,48)
-	CupBoard.text(hero,str(m.get("map","")).to_upper()+"  ·  "+_t(ui,"МАТЧ ЗАВЕРШЁН","MATCH FINISHED"),13,muted)
+	var map_row := CupBoard.horizontal(hero,10)
+	var map_name := str(m.get("map",""))
+	var preview := Art.view(Art.map_art(map_name),Vector2(112,52))
+	preview.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	map_row.add_child(preview)
+	var map_info := CupBoard.column(map_row)
+	map_info.add_theme_constant_override("separation",2)
+	CupBoard.text(map_info,map_name.to_upper(),19,cyan)
+	CupBoard.text(map_info,_t(ui,"МАТЧ ЗАВЕРШЁН","MATCH FINISHED")+"  ·  "+_t(ui,"%d раундов","%d rounds")%(sa+sb),12,muted)
 	var best: Array=board[0]
 	for p in board:
 		if float(p[9])>float(best[9]): best=p
@@ -1108,15 +1116,23 @@ static func _pro_scoreboard(ui,dialog: Window,parent: Control,m: Dictionary,boar
 			if width>=600:
 				player.add_child(Art.view(Art.account_avatar(ui.career,id),Vector2(34,34)))
 			var nick: Button = ui._button(str(p[1]),_open_news_profile.bind(ui,id,dialog),false)
+			nick.alignment=HORIZONTAL_ALIGNMENT_LEFT
+			nick.add_theme_font_size_override("font_size",15)
+			nick.add_theme_stylebox_override("normal",UI.surface(Color("#192837"),Color("#192837"),4))
+			nick.add_theme_stylebox_override("hover",UI.surface(Color("#243e50"),cyan,4))
 			nick.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			nick.clip_text=true
 			nick.disabled=not _has_public_profile(ui,id)
 			player.add_child(nick)
-			if not award.is_empty(): CupBoard.text(player,award,11,gold if award=="MVP" else cyan)
+			if not award.is_empty():
+				if width>=760: load("res://scripts/match_mvp_badge.gd").make(player,award,ui.ui_language=="ru")
+				else: CupBoard.text(player,award,11,gold if award=="MVP" else cyan)
 			for index in [3,4,5,9]:
 				var value := float(p[index])
 				var ink := green if index==9 and value>=1.15 else (red if index==9 and value<0.85 else Color("#eef4fa"))
-				var cell := CupBoard.surface(grid,Color("#34485b"),Color("#192837"),5)
+				var base := Color("#192837") if int(rows.find(p))%2==0 else Color("#142230")
+				if index==9: base=base.lerp(ink,0.12)
+				var cell := CupBoard.surface(grid,ink.darkened(0.65) if index==9 else Color("#293b4d"),base,5)
 				var number := CupBoard.text(cell,"%.2f"%value if index==9 else str(int(value)),17,ink)
 				number.custom_minimum_size.x=54 if index==9 else 30
 				number.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
