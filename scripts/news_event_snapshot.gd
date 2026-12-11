@@ -33,6 +33,8 @@ static func match_card(result: Dictionary) -> Dictionary:
 	var a := int(result["our_score"])
 	var b := int(result["enemy_score"])
 	var card := {"map":str(result.get("map","")).left(40),"our_score":a,"enemy_score":b,"scoreboard":rows}
+	if result.has("combat_flow_version"):
+		card["combat_flow_version"] = int(result["combat_flow_version"])
 	var lobby: Variant=result.get("lobby",{})
 	if lobby is Dictionary:
 		var started: Variant=lobby.get("match_start",-1)
