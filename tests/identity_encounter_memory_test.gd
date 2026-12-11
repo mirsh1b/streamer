@@ -70,5 +70,26 @@ func _initialize() -> void:
 	M.history(c,"you",[],29)
 	M.retain(c,{})
 	check(c==before,"read-only projections")
+	# Actual resolved replies: three distinct prior days establish the
+	# observed baseline. Missing/ambiguous replies are not counter-evidence.
+	var dialogue: Dictionary={"profile_match_archive":{"maps":{},"identity_by_match":{},"dialogue_by_match":{}}}
+	for day in range(1,7):
+		var id:=str(day)
+		add(dialogue,id,day)
+		if day<=3: dialogue["profile_match_archive"]["dialogue_by_match"][id]=[[0,1,9,"FOCUS"]]
+		elif day==4: dialogue["profile_match_archive"]["dialogue_by_match"][id]=[[0,1,9,"RUDE"]]
+		elif day==6: dialogue["profile_match_archive"]["dialogue_by_match"][id]=[[0,1,9,"CALM"]]
+		check(M.remember_settled(dialogue,id),"resolved reply fixture "+id)
+	var report:=M.Suspicion.summary(dialogue,"you","uid_1",6)
+	check(report["support"]==1 and report["counter"]==1,"changed and familiar communication replies")
+	check(not report["confirmed"],"communication never proves identity")
+	check(M.Suspicion.summary(dialogue,"npc_3","uid_1",6)==report,"NPC teammate receives same evidence")
+	check(M.Suspicion.summary(dialogue,"npc_6","uid_1",6)["support"]==0 and M.Suspicion.summary(dialogue,"npc_6","uid_1",6)["counter"]==0,"opponents cannot hear team reply")
+	check(not dialogue[M.FIELD]["npc_2"].has(M.REPLY_BRANCH),"self reply excluded")
+	var reloaded: Dictionary=JSON.parse_string(JSON.stringify(dialogue))
+	check(M.Suspicion.timeline(reloaded,"you","uid_1",6)==M.Suspicion.timeline(dialogue,"you","uid_1",6),"dated evidence survives JSON roundtrip")
+	check(not M.remember_settled(reloaded,"6"),"reply replay idempotent")
+	check(M.Suspicion.summary(reloaded,"you","uid_1",100)["support"]==0,"expired communication clue")
+	check(M._reply_kind(["RUDE","CALM"]).is_empty() and M._reply_kind(["DUEL"]).is_empty(),"mixed and challenge responses ambiguous")
 	print("Identity encounter memory: %d checks, %d failures"%[checks,failures])
 	quit(0 if failures==0 else 1)
