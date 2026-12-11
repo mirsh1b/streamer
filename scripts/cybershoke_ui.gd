@@ -1245,51 +1245,6 @@ static func _analysis_month_title(key: String) -> String:
 static func _analysis_period_picker(ui,parent: Control,selected: String,months: Array) -> OptionButton:
 	var picker := OptionButton.new()
 	picker.name="DMMatchupPeriod"
-	picker.custom_minimum_size=Vector2(166,38)
-	picker.size_flags_horizontal=Control.SIZE_FILL
-	picker.clip_text=true
-	picker.add_theme_font_size_override("font_size",13)
-	picker.add_theme_stylebox_override("normal",style(Color("#152338"),Color("#3d5672"),8))
-	picker.add_theme_stylebox_override("hover",style(Color("#1d3048"),STUDIO_MINT,8))
-	picker.add_theme_stylebox_override("pressed",style(Color("#20394a"),STUDIO_MINT,8))
-	picker.add_theme_color_override("font_color",WHITE)
-	picker.add_theme_color_override("font_hover_color",WHITE)
-	picker.add_item("Все время")
-	picker.set_item_metadata(0,"ALL")
-	var selected_index := 0
-	for raw_key in months:
-		var key := str(raw_key)
-		picker.add_item(_analysis_month_title(key))
-		var index := picker.item_count-1
-		picker.set_item_metadata(index,key)
-		if key==selected: selected_index=index
-	if months.is_empty():
-		picker.add_item("Месяцы — после новых дуэлей")
-		picker.set_item_metadata(1,"")
-		picker.set_item_disabled(1,true)
-		picker.tooltip_text="В старых сохранениях общий итог сохранён без дат отдельных дуэлей. Точная помесячная разбивка начнётся с новых матчей."
-	else:
-		picker.tooltip_text="Выбери весь архив или отдельный календарный месяц."
-	picker.select(selected_index)
-	picker.item_selected.connect(func(index: int) -> void:
-		var next_period := str(picker.get_item_metadata(index))
-		if next_period.is_empty(): return
-		ui.set_meta("dm_matchup_period",next_period)
-		ui.call("_dm_tab","ANALYTICS")
-	)
-	parent.add_child(picker)
-	return picker
-
-static func _analysis_month_title(key: String) -> String:
-	var parts: PackedStringArray = key.split("-")
-	if parts.size()!=2: return key
-	var names := ["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"]
-	var month := clampi(int(parts[1]),1,12)
-	return "%s %s" % [names[month-1],parts[0]]
-
-static func _analysis_period_picker(ui,parent: Control,selected: String,months: Array) -> OptionButton:
-	var picker := OptionButton.new()
-	picker.name="DMMatchupPeriod"
 	picker.custom_minimum_size=Vector2(190,42)
 	picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	picker.clip_text=true
