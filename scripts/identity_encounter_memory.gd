@@ -65,7 +65,13 @@ static func remember_settled(c: Dictionary,event: String) -> bool:
 			if parts.size()!=4 or operator!="npc_"+parts[2] or slot!=id: return false
 		elif operator!=id or slot!=id: return false
 		people[operator]=true
-	if Encounters.read_match(c,str(people.keys()[0]),event,int(day)).is_empty(): return false
+	# All current and overlapping prior boards are decoded at most once
+	# during this settlement. No cache survives a save, transfer or match.
+	var prepared:=Encounters._prepare_match(c,event,int(day))
+	if prepared.is_empty(): return false
+	var decoded: Dictionary={}
+	decoded[event]=prepared
+	var has_dialogue:=_dict(archive.get("dialogue_by_match")).has(event)
 	var root: Variant=c.get(FIELD,{})
 	if not root is Dictionary or root.is_read_only(): return false
 	var changed:=false
@@ -78,9 +84,12 @@ static func remember_settled(c: Dictionary,event: String) -> bool:
 		var next:=Refs.with_event(prior_refs,event)
 		if next==old: continue
 		if not event in old and event in next and (prior_refs.is_empty() or int(event)>int(prior_refs[-1])):
-			_compare_encounters(c,str(observer),event,prior_refs,int(day),archive,local)
-			if _dict(archive.get("dialogue_by_match")).has(event):
-				_remember_replies(c,local,str(observer),event,int(day))
+			# The projection is private to this observer and is reused for
+			# both their familiar teammate and communication observations.
+			var view:=Encounters._observer_view(prepared,str(observer))
+			_compare_encounters(c,str(observer),event,prior_refs,int(day),archive,local,view,decoded)
+			if has_dialogue:
+				_remember_replies(c,local,str(observer),event,int(day),view)
 		local[BRANCH]=next
 		root[observer]=local
 		changed=true
@@ -90,9 +99,8 @@ static func remember_settled(c: Dictionary,event: String) -> bool:
 # Compare actual teammates against at least three earlier observations of
 # the same stable account. No operator comparison or hidden skill input.
 # A normal change of form or role can create the same weak clues.
-static func _compare_encounters(c: Dictionary,observer: String,event: String,old: Array,day: int,archive: Dictionary,local: Dictionary) -> void:
+static func _compare_encounters(c: Dictionary,observer: String,event: String,old: Array,day: int,archive: Dictionary,local: Dictionary,current: Dictionary,decoded: Dictionary) -> void:
 	if old.is_empty() and not local.has(FAMILIAR_BRANCH): return
-	var current:=Encounters.read_match(c,observer,event,day)
 	if current.is_empty(): return
 	var targets: Dictionary={}
 	for uid in current["accounts"]:
@@ -128,7 +136,7 @@ static func _compare_encounters(c: Dictionary,observer: String,event: String,old
 				overlap=true
 				break
 		if not overlap: continue
-		var view:=Encounters.read_match(c,observer,prior,day)
+		var view:=Encounters._settlement_view(c,observer,prior,day,decoded)
 		if view.is_empty(): continue
 		for uid in targets:
 			var sample:=_dict(view["accounts"].get(uid))
@@ -215,8 +223,7 @@ static func _reply_kind(responses: Variant) -> String:
 		kind=next
 	return kind
 
-static func _remember_replies(c: Dictionary,local: Dictionary,observer: String,event: String,day: int) -> void:
-	var view:=Encounters.read_match(c,observer,event,day)
+static func _remember_replies(c: Dictionary,local: Dictionary,observer: String,event: String,day: int,view: Dictionary) -> void:
 	if view.is_empty(): return
 	var old: Variant=local.get(REPLY_BRANCH,{})
 	if not old is Dictionary or old.is_read_only(): return
