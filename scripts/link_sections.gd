@@ -511,6 +511,7 @@ static func general(ui, body: Control, s: Dictionary, group: String, joined: boo
 # removes that row; Trade._put creates a new row without this marker.
 const LINK_ACCENTS := [Color("#ac92ff"),Color("#55e0da"),Color("#f5a46f"),Color("#ed8ebf"),Color("#79b5e8"),Color("#90d399"),Color("#efc36c"),Color("#c1cbd9")]
 const LINK_COVER_COUNT := 6
+const LINK_MOTIF_COUNT := 5
 const LINK_BANNER_CACHE_LIMIT := 24
 static var _identity_banners: Dictionary={}
 
@@ -545,10 +546,11 @@ static func faceit_connection(c: Dictionary,profile: Dictionary) -> bool:
 	Accounts.state(c)
 	return LinkConnections.visible(c,profile)
 
-static func _identity_banner(index: int,design: int=0) -> Texture2D:
+static func _identity_banner(index: int,design: int=0,motif: int=0) -> Texture2D:
 	index=clampi(index,0,LINK_ACCENTS.size()-1)
 	design=clampi(design,0,LINK_COVER_COUNT-1)
-	var key:=index*LINK_COVER_COUNT+design
+	motif=clampi(motif,0,LINK_MOTIF_COUNT-1)
+	var key:=(index*LINK_COVER_COUNT+design)*LINK_MOTIF_COUNT+motif
 	if _identity_banners.has(key): return _identity_banners[key]
 	var hex: String=Color(LINK_ACCENTS[index]).to_html(false)
 	var svg: String='<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="180" viewBox="0 0 1000 180"><defs><linearGradient id="g"><stop stop-color="#131a31"/><stop offset="1" stop-color="#'+hex+'" stop-opacity=".48"/></linearGradient><pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M36 0H0V36" fill="none" stroke="#'+hex+'" stroke-opacity=".12"/></pattern></defs><rect width="1000" height="180" fill="#121726"/><rect width="1000" height="180" fill="url(#g)"/><rect width="1000" height="180" fill="url(#grid)"/><g fill="none" stroke="#'+hex+'" opacity=".65" stroke-width="2"><path d="M610 180L790 0M650 180L830 0M845 180L1000 25"/><circle cx="850" cy="90" r="63"/><circle cx="850" cy="90" r="49" stroke-dasharray="4 7"/><path d="M825 106l-8 8a18 18 0 0 1-25-25l27-27a18 18 0 0 1 25 0m31 12 8-8a18 18 0 0 1 25 25l-27 27a18 18 0 0 1-25 0m-26-12 40-40" stroke-width="8" stroke-linecap="round"/></g></svg>'
@@ -562,6 +564,15 @@ static func _identity_banner(index: int,design: int=0) -> Texture2D:
 		svg=svg.replace("</svg>",'<g fill="none" stroke="#'+hex+'" opacity=".55" stroke-width="2"><circle cx="235" cy="90" r="67"/><circle cx="235" cy="90" r="49" stroke-dasharray="9 6"/><circle cx="235" cy="90" r="26"/><path d="M235 8V48M235 132V172M153 90H193M277 90H317M335 90H570M365 76H490"/></g></svg>')
 	elif design==5:
 		svg=svg.replace("</svg>",'<g fill="#'+hex+'" opacity=".18"><path d="M0 180L180 0H330L150 180Z"/><path d="M240 180L420 0H470L290 180Z"/><path d="M510 180L690 0H730L550 180Z"/></g><g stroke="#'+hex+'" stroke-width="2" opacity=".55"><path d="M30 154H170M100 26H260M320 154H460M395 26H555"/></g></svg>')
+	# Small independent foreground marks; no names, account IDs or rank claims.
+	var motif_shape := ""
+	match motif:
+		1: motif_shape='<path d="M66 54L106 30L146 54V102L106 126L66 102Z"/><path d="M90 78L106 62L122 78L106 94Z"/>'
+		2: motif_shape='<path d="M66 108L106 40L146 108M80 108L106 64L132 108M94 108L106 88L118 108"/>'
+		3: motif_shape='<circle cx="106" cy="78" r="44"/><circle cx="106" cy="78" r="26" stroke-dasharray="4 7"/><path d="M106 24V52M106 104V132M52 78H80M132 78H160"/>'
+		4: motif_shape='<path d="M62 50H90L122 106H150M62 78H90L122 50H150M62 106H90L122 78H150"/>'
+	if not motif_shape.is_empty():
+		svg=svg.replace("</svg>",'<g fill="none" stroke="#'+hex+'" opacity=".82" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">'+motif_shape+'</g></svg>')
 	var image:=Image.new()
 	if image.load_svg_from_string(svg)!=OK: return null
 	var texture:=ImageTexture.create_from_image(image)
@@ -918,7 +929,8 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	var look := _npc_profile_look(person,id)
 	var accent: Color=LINK_ACCENTS[look.x]
 	var hero := _identity_card(parent,accent)
-	var banner := Art.view(_identity_banner(look.x,look.y),Vector2(0,125))
+	var motif_index := posmod((LinkIdentity.uid_for(id)+"/link-motif-v1").hash(),LINK_MOTIF_COUNT)
+	var banner := Art.view(_identity_banner(look.x,look.y,motif_index),Vector2(0,125))
 	banner.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	banner.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	hero.add_child(banner)
@@ -1250,6 +1262,16 @@ static func _achievement_showcase(ui,parent: Control,id: String,p: Dictionary) -
 	# Editorial order only: prestigious actual honors first, then account
 	# records. Do not rank players or compare unrelated units.
 	var priority := ["number_one","pro_title","mvp","top20","aim_cup","dm","aim_peak","faceit"]
+	var featured := 0
+	if id=="you":
+		var config: Variant=c.get("link_channels",{}).get("profile_style",{})
+		if config is Dictionary: featured=clampi(int(config.get("showcase",0)),0,4)
+	else:
+		featured=posmod((LinkIdentity.uid_for(id)+"/link-showcase-v1").hash(),5)
+	var groups := [[],["faceit"],["dm"],["aim_cup","aim_peak"],["number_one","pro_title","mvp","top20"]]
+	var preferred: Array=groups[featured]
+	for kind in preferred: priority.erase(kind)
+	priority=preferred+priority
 	rows.sort_custom(func(a: Dictionary,b: Dictionary): return priority.find(a["kind"])<priority.find(b["kind"]) if a["kind"]!=b["kind"] else str(a["detail"])<str(b["detail"]))
 	var card := _identity_card(parent,gold)
 	card.name="LinkAchievementShowcase"
@@ -1907,6 +1929,8 @@ static func identity(ui, parent: Control) -> void:
 	var accent_index:=clampi(int(config.get("accent",0)),0,LINK_ACCENTS.size()-1)
 	var avatar_index:=clampi(int(config.get("avatar",-1)),-1,29)
 	var banner_index:=clampi(int(config.get("banner",0)),0,LINK_COVER_COUNT-1)
+	var motif_index:=clampi(int(config.get("motif",0)),0,LINK_MOTIF_COUNT-1)
+	var showcase_index:=clampi(int(config.get("showcase",0)),0,4)
 	var accent: Color=LINK_ACCENTS[accent_index]
 	var root:=VBoxContainer.new()
 	root.name="LinkIdentityPanel"
@@ -1914,7 +1938,7 @@ static func identity(ui, parent: Control) -> void:
 	root.add_theme_constant_override("separation",12)
 	parent.add_child(root)
 	var hero:=_identity_card(root,accent)
-	var banner:=Art.view(_identity_banner(accent_index,banner_index),Vector2(0,125))
+	var banner:=Art.view(_identity_banner(accent_index,banner_index,motif_index),Vector2(0,125))
 	banner.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	banner.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	hero.add_child(banner)
@@ -2013,6 +2037,21 @@ static func identity(ui, parent: Control) -> void:
 	cover.select(banner_index)
 	input_style(cover)
 	editor.add_child(cover)
+	label(editor,loc(ui,"Графический знак","Graphic motif"),12,MUTED)
+	var motif:=OptionButton.new()
+	motif.name="LinkIdentityMotif"
+	for caption in [loc(ui,"Без знака","None"),loc(ui,"Гексагон","Hexagon"),loc(ui,"Вершина","Summit"),loc(ui,"Радар","Radar"),loc(ui,"Переплетение","Interlace")]: motif.add_item(caption)
+	motif.select(motif_index)
+	input_style(motif)
+	editor.add_child(motif)
+	label(editor,loc(ui,"Главная витрина","Featured showcase"),12,MUTED)
+	var showcase:=OptionButton.new()
+	showcase.name="LinkIdentityShowcasePreference"
+	for caption in [loc(ui,"Все достижения","All achievements"),"FACEIT","CYBERSHOKE","AIM HUB","HLTV / PRO"]: showcase.add_item(caption)
+	showcase.select(showcase_index)
+	input_style(showcase)
+	editor.add_child(showcase)
+	label(editor,loc(ui,"Выбранная площадка будет первой в витрине. Награды не скрываются.","The selected platform appears first. No honors are hidden."),12,MUTED)
 	label(editor,loc(ui,"Аватар LINK","LINK avatar"),12,MUTED)
 	var avatars:=HBoxContainer.new()
 	editor.add_child(avatars)
@@ -2047,7 +2086,7 @@ static func identity(ui, parent: Control) -> void:
 			notice.text=loc(ui,"Имя: от 2 до 32 символов.","Name: 2 to 32 characters.")
 			notice.show()
 			return
-		Channels.state(ui.career)["profile_style"]={"accent":palette.selected,"avatar":choice.selected-1,"banner":cover.selected,"bio":about.text.strip_edges().left(120)}
+		Channels.state(ui.career)["profile_style"]={"accent":palette.selected,"avatar":choice.selected-1,"banner":cover.selected,"motif":motif.selected,"showcase":showcase.selected,"bio":about.text.strip_edges().left(120)}
 		root.set_meta("link_edit_dirty",false)
 		ui._save_faceit_social()
 	var save:=button(ui,editor,loc(ui,"Сохранить профиль","Save profile") if registered else loc(ui,"Создать профиль","Create profile"),save_profile,accent,true)
@@ -2057,6 +2096,8 @@ static func identity(ui, parent: Control) -> void:
 		about.text=bio.left(120)
 		palette.select(accent_index)
 		cover.select(banner_index)
+		motif.select(motif_index)
+		showcase.select(showcase_index)
 		choice.select(avatar_index+1)
 		palette.item_selected.emit(accent_index)
 		choice.item_selected.emit(avatar_index+1)
@@ -2065,16 +2106,16 @@ static func identity(ui, parent: Control) -> void:
 	var refresh_preview:=func():
 		var selected:=clampi(palette.selected,0,LINK_ACCENTS.size()-1)
 		var tint: Color=LINK_ACCENTS[selected]
-		var dirty:=edit.text!=str(s["nickname"]) or about.text!=bio.left(120) or selected!=accent_index or choice.selected-1!=avatar_index or cover.selected!=banner_index
+		var dirty:=edit.text!=str(s["nickname"]) or about.text!=bio.left(120) or selected!=accent_index or choice.selected-1!=avatar_index or cover.selected!=banner_index or motif.selected!=motif_index or showcase.selected!=showcase_index
 		root.set_meta("link_edit_dirty",dirty)
 		name.text=edit.text.strip_edges() if not edit.text.strip_edges().is_empty() else "—"
 		bio_label.text=about.text
 		bio_label.visible=not about.text.strip_edges().is_empty()
 		# Do not recreate styleboxes or fetch art on every text keystroke.
-		var visual_key: String="%d:%d"%[selected,cover.selected]
+		var visual_key: String="%d:%d:%d"%[selected,cover.selected,motif.selected]
 		if str(root.get_meta("link_visual_key",""))!=visual_key:
 			root.set_meta("link_visual_key",visual_key)
-			banner.texture=_identity_banner(selected,cover.selected)
+			banner.texture=_identity_banner(selected,cover.selected,motif.selected)
 			identity_tag.add_theme_color_override("font_color",tint)
 			var frame:=hero.get_parent() as PanelContainer
 			var skin:=style(Color("#141d31"),tint.darkened(0.55))
@@ -2095,6 +2136,8 @@ static func identity(ui, parent: Control) -> void:
 	about.text_changed.connect(func(_value: String): refresh_preview.call())
 	palette.item_selected.connect(func(_index: int): refresh_preview.call())
 	cover.item_selected.connect(func(_index: int): refresh_preview.call())
+	motif.item_selected.connect(func(_index: int): refresh_preview.call())
+	showcase.item_selected.connect(func(_index: int): refresh_preview.call())
 	choice.item_selected.connect(func(_index: int): refresh_preview.call())
 	refresh_preview.call()
 	edit.text_submitted.connect(func(_value: String): 
