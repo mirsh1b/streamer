@@ -1,6 +1,7 @@
 extends SceneTree
 const RatingPanel = preload("res://scripts/rating_performance_ui.gd")
 const Rating = preload("res://scripts/match_rating_v2.gd")
+const MVPBadge = preload("res://scripts/match_mvp_badge.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -20,6 +21,18 @@ func _run() -> void:
 	assert(RatingPanel.best_recorded({"scoreboard":[a,b]}).is_empty())
 	assert(RatingPanel.best_recorded({"scoreboard":[a,b],"mvp_id":"b"})==b)
 	assert(RatingPanel.best_recorded({"scoreboard":[a,{"id":"b","rating":1.2}]})==a)
+	var losing_team := [{"id":"b","rating":1.2},{"id":"c","rating":1.0},{"id":"d","rating":0.8},{"id":"e","rating":0.7},{"id":"f","rating":0.6}]
+	var copy := losing_team.duplicate(true)
+	assert(MVPBadge.team_mvp(losing_team,"a")=="b")
+	assert(MVPBadge.team_mvp(losing_team,"b")=="")
+	assert(MVPBadge.team_mvp(losing_team,"")=="")
+	losing_team.reverse()
+	assert(MVPBadge.team_mvp(losing_team,"a")=="b")
+	losing_team[0]["rating"]=1.2
+	assert(MVPBadge.team_mvp(losing_team,"a")=="")
+	assert(MVPBadge.team_mvp(copy.slice(0,4),"a")=="")
+	assert(MVPBadge.kind("a","a","b")=="MVP")
+	assert(MVPBadge.kind("b","a","b")=="TEAM MVP")
 	var cases:=0
 	for width in [1040,520,360]:
 		for ru in [true,false]:

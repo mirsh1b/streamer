@@ -15,6 +15,7 @@ const World = preload("res://scripts/faceit_world.gd")
 const Archive = preload("res://scripts/profile_match_archive.gd")
 const RankedGrief=preload("res://scripts/ranked_grief.gd")
 const ResultBadge=preload("res://scripts/match_result_badge.gd")
+const MVPBadge=preload("res://scripts/match_mvp_badge.gd")
 const WHITE := Color("#e8e8eb")
 const MUTED := Color("#9eb2c9")
 const ORANGE := Color("#ff793c")
@@ -237,6 +238,7 @@ static func _fill_table(ui,window: Window,grid: GridContainer,team: Array,id: St
 			_fill_table.call_deferred(ui,window,grid,team,id,rounds,state,mvp))
 		grid.add_child(button)
 	var sorted := Analysis.sorted(ui,team,state["key"],state["descending"],rounds)
+	var team_best := MVPBadge.team_mvp(team,mvp) if rounds>0 else ""
 	for i in range(sorted.size()):
 		var p: Dictionary=sorted[i]
 		var selected := str(p["id"])==id
@@ -244,7 +246,8 @@ static func _fill_table(ui,window: Window,grid: GridContainer,team: Array,id: St
 		var fill := Color("#3d271b") if selected else Color("#152438") if i%2==0 else Color("#101c2c")
 		_elo_cell(ui,window,grid,p,fill,ink)
 		var nick := _name_link(ui,window,grid,p,selected,ink,fill)
-		if str(p["id"])==mvp: nick.text+=" ★"; nick.tooltip_text+=" · MVP (Rating)"
+		var award := MVPBadge.kind(str(p["id"]),mvp if rounds>0 else "",team_best)
+		MVPBadge.attach_to_button(nick,award,ui.ui_language=="ru")
 		var role := RoleDisplay.recorded(p)
 		var role_cell := _cell(ui,grid,role,72,RoleDisplay.ink(role),fill,true)
 		role_cell.name="ProfileMatchRole_%d"%i
@@ -463,7 +466,12 @@ static func open(ui,profile: Dictionary,entry: Dictionary,frozen: Dictionary={})
 		button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 		nav.add_child(button)
 	if not best.is_empty():
-		var star:=_label(ui,nav,"★ MVP: %s · %.2f"%[best.get("name",best["id"]),float(best["rating"])],13,ORANGE,true)
+		var award_header := HBoxContainer.new()
+		award_header.add_theme_constant_override("separation",6)
+		award_header.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+		nav.add_child(award_header)
+		MVPBadge.make(award_header,"MVP",ui.ui_language=="ru")
+		var star:=_label(ui,award_header,"%s · %.2f"%[best.get("name",best["id"]),float(best["rating"])],13,MVPBadge.GOLD,true)
 		star.name="ProfileMatchMVP"
 		star.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 		star.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS

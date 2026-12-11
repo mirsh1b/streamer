@@ -6,6 +6,8 @@ const Matchroom = preload("res://scripts/matchroom_layout.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Badge = preload("res://scripts/faceit_level_badge.gd")
 const Design = preload("res://scripts/cyber_design.gd")
+const MVPBadge = preload("res://scripts/match_mvp_badge.gd")
+const RatingPanel = preload("res://scripts/rating_performance_ui.gd")
 const WIDTHS := [52,30,30,30,43]
 const ROW_HEIGHT := 44
 
@@ -87,7 +89,7 @@ static func _open_player(ui,dialog: Window,p: Dictionary) -> void:
 	else:
 		_archive_player(ui,p,elo)
 
-static func _team(ui,dialog: Window,parent: Control,board: Array,side: int,focus: String,score: int,other: int,featured: bool) -> void:
+static func _team(ui,dialog: Window,parent: Control,board: Array,side: int,focus: String,score: int,other: int,featured: bool,mvp: String="") -> void:
 	var panel := PanelContainer.new()
 	panel.name="NewsMatchTeam%d"%side
 	panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -125,6 +127,8 @@ static func _team(ui,dialog: Window,parent: Control,board: Array,side: int,focus
 	for i in range(headings.size()): _label(headers,headings[i],WIDTHS[i],Design.MUTED,11)
 	_label(headers,"",12,Design.MUTED,11)
 	var index := 0
+	var team := board.filter(func(p): return int(p["team"])==side)
+	var team_best := MVPBadge.team_mvp(team,mvp)
 	for p in board:
 		if int(p["team"])!=side: continue
 		var id := str(p["id"])
@@ -137,7 +141,10 @@ static func _team(ui,dialog: Window,parent: Control,board: Array,side: int,focus
 		b.set_meta("profile_id",id)
 		b.set_meta("elo",elo["elo"])
 		b.set_meta("elo_current",elo["current"])
-		b.custom_minimum_size=Vector2(0,ROW_HEIGHT+14 if not RankedGrief.label(p,ui.ui_language=="ru").is_empty() else ROW_HEIGHT)
+		var award := MVPBadge.kind(id,mvp,team_best)
+		var row_height := ROW_HEIGHT+14 if not RankedGrief.label(p,ui.ui_language=="ru").is_empty() else ROW_HEIGHT
+		if not award.is_empty(): row_height+=24
+		b.custom_minimum_size=Vector2(0,row_height)
 		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 		b.add_theme_stylebox_override("normal",_style(Color("#12323d") if selected else Design.BG,Design.CYAN.darkened(0.35) if selected else Design.LINE))
@@ -186,6 +193,10 @@ static func _team(ui,dialog: Window,parent: Control,board: Array,side: int,focus
 			warning.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
 			warning.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 			warning.tooltip_text=RankedGrief.tooltip(p,ui.ui_language=="ru")
+		if not award.is_empty():
+			var insignia := MVPBadge.make(identity,award,ui.ui_language=="ru")
+			insignia.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+			b.tooltip_text+=" · "+MVPBadge.description(award,ui.ui_language=="ru")
 		var elo_text := str(elo["elo"])+("*" if bool(elo["current"]) else "") if int(elo["elo"])>0 else "—"
 		var elo_label := _label(row,elo_text,WIDTHS[0],tint,12)
 		elo_label.name="NewsMatchElo"
@@ -214,8 +225,10 @@ static func build(ui,dialog: Window,parent: Control,card: Dictionary,focus: Stri
 	teams.add_theme_constant_override("separation",8)
 	teams.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	parent.add_child(teams)
-	_team(ui,dialog,teams,card["scoreboard"],0,focus,left_score,right_score,featured_side==0)
-	_team(ui,dialog,teams,card["scoreboard"],1,focus,right_score,left_score,featured_side==1)
+	var best := RatingPanel.best_recorded(card) if left_score+right_score>0 else {}
+	var mvp := str(best.get("id",""))
+	_team(ui,dialog,teams,card["scoreboard"],0,focus,left_score,right_score,featured_side==0,mvp)
+	_team(ui,dialog,teams,card["scoreboard"],1,focus,right_score,left_score,featured_side==1,mvp)
 	var note := _label(parent,loc(ui,"ELO — из записи матча; * — текущий рейтинг, если старый матч его не сохранил. Нажми на игрока, чтобы открыть профиль.","Elo is recorded at the match; * is current Elo when the archive has none. Click any player to view their profile."),0,Design.MUTED,11)
 	note.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
 	note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
