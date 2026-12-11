@@ -99,7 +99,17 @@ static func _team(ui,dialog: Window,parent: Control,board: Array,side: int,focus
 	column.add_theme_constant_override("separation",3)
 	margin.add_child(column)
 	var title := _row(column)
-	var heading := _label(title,loc(ui,"Команда героя","Featured team") if featured else loc(ui,"Соперники","Opponents"),0,Design.WHITE,14)
+	# Matchroom.header uses the first recorded participant as captain.
+	# Keep the same team identity and colour regardless of the news subject.
+	var captain: Dictionary={}
+	for p in board:
+		if int(p["team"])==side:
+			captain=p
+			break
+	var team_name: String="team_"+str(captain.get("name","A" if side==0 else "B"))
+	var heading := _label(title,team_name,0,Matchroom.Broadcast.team_tint(side),14)
+	heading.name="NewsMatchTeamName"
+	heading.tooltip_text=team_name+(" · "+loc(ui,"Команда героя","Featured team") if featured else "")
 	heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
 	heading.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -180,12 +190,17 @@ static func _team(ui,dialog: Window,parent: Control,board: Array,side: int,focus
 		_label(row,"›",12,Design.CYAN,15)
 
 static func build(ui,dialog: Window,parent: Control,card: Dictionary,focus: String,available_width: float) -> void:
-	var side := 0
+	# The saved team index is the canonical display order: team 0 first,
+	# team 1 second, exactly as in the header and the room roster.
+	# The featured player controls highlighting only, never team order.
+	var featured_side := -1
 	for p in card["scoreboard"]:
-		if str(p["id"])==focus: side=int(p["team"])
-	var own := int(card["our_score"] if side==0 else card["enemy_score"])
-	var other := int(card["enemy_score"] if side==0 else card["our_score"])
-	var summary := _label(parent,"%s  ·  %d : %d"%[card["map"],own,other],0,Design.CYAN,23)
+		if str(p["id"])==focus:
+			featured_side=int(p["team"])
+			break
+	var left_score := int(card["our_score"])
+	var right_score := int(card["enemy_score"])
+	var summary := _label(parent,"%s  ·  %d : %d"%[card["map"],left_score,right_score],0,Design.CYAN,23)
 	summary.name="NewsMatchScore"
 	summary.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
 	var teams: BoxContainer=HBoxContainer.new() if available_width>=800.0 else VBoxContainer.new()
@@ -193,8 +208,8 @@ static func build(ui,dialog: Window,parent: Control,card: Dictionary,focus: Stri
 	teams.add_theme_constant_override("separation",8)
 	teams.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	parent.add_child(teams)
-	_team(ui,dialog,teams,card["scoreboard"],side,focus,own,other,true)
-	_team(ui,dialog,teams,card["scoreboard"],1-side,focus,other,own,false)
+	_team(ui,dialog,teams,card["scoreboard"],0,focus,left_score,right_score,featured_side==0)
+	_team(ui,dialog,teams,card["scoreboard"],1,focus,right_score,left_score,featured_side==1)
 	var note := _label(parent,loc(ui,"ELO — из записи матча; * — текущий рейтинг, если старый матч его не сохранил. Нажми на игрока, чтобы открыть профиль.","Elo is recorded at the match; * is current Elo when the archive has none. Click any player to view their profile."),0,Design.MUTED,11)
 	note.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
 	note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -233,7 +248,7 @@ static func build_room(ui,dialog: Window,parent: Control,card: Dictionary,focus:
 			player["captain"]=p==teams[side][0]
 			var profile := World.profile(ui.career,str(p["id"])) if str(p["id"])!="you" else {}
 			if profile.has("matches"): player["matches"]=profile["matches"]
-			Matchroom.player(ui,cols[side*2],player,World.stats(profile) if not profile.is_empty() else {},true,_open_player.bind(ui,dialog,p))
+			Matchroom.player(ui,cols[side*2],player,World.stats(profile) if not profile.is_empty() else {},true,_open_player.bind(ui,dialog,p),Callable(),side)
 	var middle: VBoxContainer=cols[1]
 	Matchroom.map_panel(ui,middle,str(card["map"]))
 	Matchroom.label(middle,loc(ui,"Сохранённый результат матча","Recorded match result"),12,Matchroom.MUTED)
