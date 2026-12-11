@@ -3,9 +3,9 @@ extends Control
 const Art = preload("res://scripts/visual_assets.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Finish = preload("res://scripts/faceit_profile_finish.gd")
-const INK := Color("#eef2f6")
-const MUTED := Color("#a8b4c3")
-const CYAN := Color("#55d8e8")
+const INK := Color("#f1f1f1")
+const MUTED := Color("#b3b3b3")
+const CYAN := Color("#ff7b32")
 const GREEN := Color("#78dc9c")
 const RED := Color("#f18b91")
 var samples: Array = []
@@ -178,21 +178,21 @@ func _draw() -> void:
 	var rect:=plot()
 	var font:=get_theme_default_font()
 	# Quiet plotting surface, reference line at 1.00 and readable half-point ticks.
-	draw_rect(rect,Color("#111820"))
+	draw_rect(rect,Color("#191919"))
 	for i in range(samples.size()):
 		if i%5!=0 and i!=samples.size()-1: continue
 		var x:=position_for(i,0.0).x
-		draw_line(Vector2(x,rect.position.y),Vector2(x,rect.end.y),Color("#202c35"),1.0)
+		draw_line(Vector2(x,rect.position.y),Vector2(x,rect.end.y),Color("#2a2a2a"),1.0)
 	var tick_step:=0.5 if high<=3.0 else ceilf(high/5.0)
 	var ticks:=ceili(high/tick_step)
 	for tick in range(ticks+1):
 		var value:=minf(high,float(tick)*tick_step)
 		var y:=rect.end.y-rect.size.y*value/high
-		draw_line(Vector2(rect.position.x,y),Vector2(rect.end.x,y),Color("#2b3945"),1.0)
+		draw_line(Vector2(rect.position.x,y),Vector2(rect.end.x,y),Color("#363636"),1.0)
 		draw_string(font,Vector2(1,y+4),"%.1f"%value,HORIZONTAL_ALIGNMENT_LEFT,-1,10,MUTED)
 	var baseline:=rect.end.y-rect.size.y/high
 	for x in range(int(rect.position.x),int(rect.end.x),9):
-		draw_line(Vector2(x,baseline),Vector2(minf(x+4,rect.end.x),baseline),Color("#76838d"),1.0)
+		draw_line(Vector2(x,baseline),Vector2(minf(x+4,rect.end.x),baseline),Color("#818181"),1.0)
 	# If the scale does not include 1.0 as a regular tick, label the benchmark.
 	if not is_equal_approx(fposmod(1.0,tick_step),0.0):
 		draw_string(font,Vector2(1,baseline+4),"1.0",HORIZONTAL_ALIGNMENT_LEFT,-1,10,MUTED)
@@ -233,7 +233,7 @@ func _draw() -> void:
 		if rating_of(samples[i])<0.0:
 			draw_arc(point,4.0,0,TAU,20,tint,1.4,true)
 		else:
-			draw_circle(point,4.5 if i==active else 3.2,Color("#15191f"),true,-1,true)
+			draw_circle(point,4.5 if i==active else 3.2,Color("#1a1a1a"),true,-1,true)
 			draw_circle(point,3.2 if i==active else 2.4,tint,true,-1,true)
 		if i==active:
 			draw_arc(point,6.0,0,TAU,24,CYAN,1.6,true)
@@ -245,7 +245,7 @@ func _draw() -> void:
 		var width:=font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,11).x+12.0
 		var tag:=Rect2(clampf(point.x-width*0.5,rect.position.x,maxf(rect.position.x,rect.end.x-width)),maxf(0.0,point.y-29.0),width,18.0)
 		if point.y-29.0<0.0: tag.position.y=minf(rect.end.y-18.0,point.y+10.0)
-		var skin:=Finish.style(Color("#20343e"),Color("#466e7d"),4)
+		var skin:=Finish.style(Color("#303030"),Color("#616161"),4)
 		draw_style_box(skin,tag)
 		draw_string(font,tag.position+Vector2(6,13),value,HORIZONTAL_ALIGNMENT_LEFT,-1,11,INK)
 	if not found:
@@ -301,10 +301,10 @@ static func map_cards(parent: Control,profile: Dictionary,ru: bool) -> void:
 		var wr:=float(stats["winrate"])
 		var rating:=float(stats["rating"])
 		var tint:=GREEN if wr>=50.0 else RED
-		var skin:=Finish.style(Color("#1a232d"),Color("#3b4a57"),7)
+		var skin:=Finish.style(Color("#232323"),Color("#464646"),7)
 		skin.set_content_margin_all(8)
 		skin.border_width_top=2
-		skin.border_color=Color("#35414a").lerp(tint,0.28)
+		skin.border_color=Color("#3e3e3e").lerp(tint,0.28)
 		card.add_theme_stylebox_override("panel",skin)
 		flow.add_child(card)
 		var body:=VBoxContainer.new()
@@ -340,7 +340,7 @@ static func map_cards(parent: Control,profile: Dictionary,ru: bool) -> void:
 			var marker:=PanelContainer.new()
 			marker.custom_minimum_size=Vector2(17,17)
 			var marker_tint:=GREEN if known and bool(result) else RED if known else MUTED
-			var marker_skin:=Finish.style(Color("#202a33").lerp(marker_tint,0.10),Color("#35414a").lerp(marker_tint,0.35),3)
+			var marker_skin:=Finish.style(Color("#292929").lerp(marker_tint,0.10),Color("#3e3e3e").lerp(marker_tint,0.35),3)
 			marker_skin.set_content_margin_all(1)
 			marker.add_theme_stylebox_override("panel",marker_skin)
 			recent.add_child(marker)
