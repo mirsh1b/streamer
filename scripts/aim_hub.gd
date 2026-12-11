@@ -443,7 +443,7 @@ static func _record_npc(c: Dictionary, p: Dictionary, won: bool, delta: int, due
 		var opponent := str(duel.get("b","")) if side_a else str(duel.get("a",""))
 		var opponent_name := str(duel.get("name",opponent)) if side_a else str(duel.get("a_name",opponent))
 		recent.push_front({"day":int(duel.get("day",c.get("day",1))),"opponent":opponent,"name":opponent_name,"mode":mode,"score":int(duel["our_score"] if side_a else duel["enemy_score"]),"against":int(duel["enemy_score"] if side_a else duel["our_score"]),"won":won,"ranked":bool(duel.get("ranked",not bool(duel.get("friendly_challenge",false)))),"delta":new_rating-old})
-		while recent.size()>12: recent.pop_back()
+		while recent.size()>20: recent.pop_back()
 		stats["recent"] = recent
 	s["npc_stats"][id] = stats
 
