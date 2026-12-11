@@ -268,7 +268,7 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 				var reaction: Dictionary = plan.get("reactions", {}).get(board[i]["id"], {})
 				players[i]["form"] = float(players[i]["form"]) + float(reaction.get("commitment", 0.0)) * 2.0
 	starts_ct = rng.randf() >= 0.5
-	result = {"engine_version": 2, "performance_model": 5, "position_model": CTPositions.VERSION, "won": false, "lobby": lobby, "our_score": 0, "enemy_score": 0, "opponent": opponent, "opponent_tier": tier, "opponent_elo": enemy_elo, "map": map_name, "elo_delta": 0, "player_rating": 0.0, "mvp": "", "mvp_index": 0, "rounds": [], "our_kills": 0, "enemy_kills": 0, "scoreboard": board, "combat_flow_version": 2}
+	result = {"engine_version": 2, "performance_model": 5, "position_model": CTPositions.VERSION, "won": false, "lobby": lobby, "our_score": 0, "enemy_score": 0, "opponent": opponent, "opponent_tier": tier, "opponent_elo": enemy_elo, "map": map_name, "elo_delta": 0, "player_rating": 0.0, "mvp": "", "mvp_index": 0, "rounds": [], "our_kills": 0, "enemy_kills": 0, "scoreboard": board, "combat_flow_version": 3}
 	result["round_balance_model"] = round_balance_model
 	result["rating_model_version"] = rating_model_version
 	result["overtime_rules_version"] = overtime_rules_version
