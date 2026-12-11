@@ -1508,6 +1508,11 @@ static func profile(ui) -> void:
 		ProfileLayout.tab_bar(ui)
 		ui.page_container.add_child(ui._label("Player not found.",16,RED,true))
 		return
+	# The general profile has one overview, one official match tab and one
+	# skills tab. Preserve older callers that requested the old statistics page.
+	if not ui.faceit_workspace and str(ui.profile_tab)=="FACEIT":
+		ui.profile_tab="ATTRIBUTES"
+		ui.set_meta("ProfileATTRIBUTESView",2)
 	# Normalize old persisted/caller-selected social routes before drawing any tabs.
 	if ui.faceit_workspace and str(ui.profile_tab)=="SOCIAL":
 		ui.profile_tab="FACEIT"
@@ -1647,14 +1652,10 @@ static func profile(ui) -> void:
 			captions.append("Тренировки" if ui.ui_language=="ru" else "Training")
 		var metrics_index := -1
 		var maps_index := -1
-		# ATTRIBUTES already renders the exact same ScoutHUD in its metrics
-		# pane. Keep one skills destination; FACEIT match stats are distinct.
-		if not ui.faceit_workspace and str(ui.profile_tab) in ["ATTRIBUTES","FACEIT"]:
+		# General character skills are a single subtab, separate from pro maps.
+		if not ui.faceit_workspace and str(ui.profile_tab)=="ATTRIBUTES":
 			metrics_index=captions.size()
-			if str(ui.profile_tab)=="ATTRIBUTES":
-				captions.append("Навыки" if ui.ui_language=="ru" else "Skills")
-			else:
-				captions.append("ПРО-статистика" if ui.ui_language=="ru" else "Pro stats")
+			captions.append("Навыки" if ui.ui_language=="ru" else "Skills")
 		# Map knowledge is private and is rendered only for the controlled player.
 		if str(ui.profile_tab)=="ATTRIBUTES" and id=="you":
 			maps_index=captions.size()
@@ -1727,7 +1728,7 @@ static func profile(ui) -> void:
 		RuntimeUI.fit_flow_button(role_change)
 		role_change.custom_minimum_size.y=30
 		role_row.add_child(role_change)
-	if not ui.faceit_workspace and str(ui.profile_tab) in ["ATTRIBUTES","CAREER"]:
+	if not ui.faceit_workspace and str(ui.profile_tab)=="CAREER":
 		ProfileLayout.CharacterLinks.pro_card(ui,left,p,ProfileLayout.club_tag(ui.career,p))
 	# Above secondary reputation and activity panels; in FACEIT this is the
 	# first card of the right column, so the existing match list stays intact.
@@ -1812,10 +1813,6 @@ static func profile(ui) -> void:
 		ProfileLayout.label(ui,left,ui._t("FACEIT matchmaking suspended.")+" · "+BanCalendar.date_text(Moderation.ban_until(ui.career,id)),12,RED,true)
 	match str(ui.profile_tab):
 		"FACEIT":
-			if not ui.faceit_workspace:
-				ProfileLayout.CharacterLinks.pro_card(ui,right,p,ProfileLayout.club_tag(ui.career,p))
-				ProfileLayout.match_desk(ui,analysis,p,ProfileLayout.official_maps(ui,p),true)
-				return
 			if not hud_overview:
 				var cards := GridContainer.new()
 				cards.columns = 3 if not ui.faceit_workspace and ui.page_scroll.size.x>=820.0 else 2
@@ -1867,6 +1864,7 @@ static func profile(ui) -> void:
 				ProfileLayout.history(ui,analysis,p)
 				ProfileLayout.compare(ui,analysis,p,World.account_ladder(ui.career),rank)
 			else:
+				ProfileLayout.CharacterLinks.pro_card(ui,analysis,p,ProfileLayout.club_tag(ui.career,p))
 				ProfileLayout.match_desk(ui,analysis,p,ProfileLayout.official_maps(ui,p),true)
 			if ui.faceit_workspace and id=="you" and Accounts.signed_in(ui.career):
 				var profile_side := VBoxContainer.new()
