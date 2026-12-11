@@ -620,7 +620,8 @@ static func assemble_ranked(career: Dictionary, fixed: Array, pool: Array, picke
 	var waiting := Callable()
 	if queued_only:
 		var now := Queue.stamp(day,minute)
-		waiting = func(id: String) -> int: return Queue.waiting(career,id,now)
+		var waiting_entries := Queue.entries_of(career)
+		waiting = func(id: String) -> int: return Queue.waiting_in(waiting_entries,id,now)
 	for i in range(10-fixed.size()-picked.size()-ally_group.size()-enemy_group.size()):
 		picked.append(pool.pop_at(RankedPolicy.pick_index(pool,rng,waiting)))
 	var teams := RankedPolicy.partition(fixed+ally_group,enemy_group,picked,rng,wide,22.0 if queued_only else 35.0)
