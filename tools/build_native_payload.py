@@ -30,6 +30,17 @@ def main():
     for value in (ENGINE, args.platform, str(args.lto), subprocess.check_output([args.cxx, "--version"], text=True), subprocess.check_output([args.cxx, "-dumpmachine"], text=True)):
         fingerprint.update(value.encode() + b"\0")
     fingerprint.update(Path(__file__).read_bytes())
+    shared = fingerprint.copy()
+    for source in sorted(sources.rglob("*")):
+        if source.is_file() and source.relative_to(sources).as_posix() not in ("native_core.cpp", "native_round.cpp"):
+            shared.update(source.relative_to(sources).as_posix().encode() + b"\0")
+            shared.update(hashlib.sha256(source.read_bytes()).digest())
+    module_keys = {}
+    for name in ("core", "round"):
+        module = shared.copy()
+        module.update((sources / ("native_" + name + ".cpp")).read_bytes())
+        module_keys[name] = module.hexdigest()
+    cached = {}
     for source in sorted(sources.rglob("*")):
         if source.is_file():
             fingerprint.update(source.relative_to(sources).as_posix().encode() + b"\0")
@@ -53,11 +64,26 @@ def main():
         flags = ["-O3", "-std=c++17", "-march=x86-64", "-mtune=generic", "-shared", "-fno-fast-math", "-ffp-contract=off", "-Wall", "-Wextra", "-Werror", "-I", str(temp)]
         flags += ["-static", "-static-libgcc", "-static-libstdc++"] if args.platform == "Windows" else ["-fPIC"]
         if args.lto: flags.append("-flto")
-        manifest = {"engine": ENGINE, "platform": args.platform, "cache_key": cache_key}
+        manifest = {"engine": ENGINE, "platform": args.platform, "cache_key": cache_key, "module_keys": module_keys}
         payloads = {}
         for name in ("core", "round"):
             binary = temp / (name + (".dll" if args.platform == "Windows" else ".so"))
-            subprocess.run([args.cxx, *flags, str(sources / ("native_" + name + ".cpp")), "-o", str(binary)], check=True, timeout=120)
+            # Only reuse a module if neither its own source nor shared inputs changed.
+            # Cross-inclusion of the other translation unit disables partial reuse.
+            other = "round" if name == "core" else "core"
+            source = sources / ("native_" + name + ".cpp")
+            try:
+                if isinstance(cached, dict) and cached.get("module_keys", {}).get(name) == module_keys[name] and not any(("native_" + other + ".cpp").encode() in p.read_bytes() for p in sources.rglob("*") if p.is_file()):
+                    data = (output / (name + ".bin")).read_bytes()
+                    magic = b"MZ" if args.platform == "Windows" else b"\x7fELF"
+                    if data.startswith(magic) and hashlib.sha256(data).hexdigest() == cached.get(name):
+                        payloads[name] = data
+                        manifest[name] = cached[name]
+                        print("PASS reused native module", name)
+                        continue
+            except (OSError, ValueError, TypeError, AttributeError):
+                pass
+            subprocess.run([args.cxx, *flags, str(source), "-o", str(binary)], check=True, timeout=120)
             data = binary.read_bytes()
             magic = b"MZ" if args.platform == "Windows" else b"\x7fELF"
             if not data.startswith(magic):
