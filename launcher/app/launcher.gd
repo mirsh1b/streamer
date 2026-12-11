@@ -991,15 +991,28 @@ func refresh() -> void:
 	play.text = "ЗАПУСК…" if launching or (game_pid>0 and not game_ready) else ("ИГРА ЗАПУЩЕНА" if _game_running() else "▶  ИГРАТЬ")
 	play.tooltip_text = "Запустить установленную версию без скачивания обновлений"
 	_refresh_launch_recovery()
-	update_button.text = "ПРОДОЛЖИТЬ" if not pending_patch.is_empty() else ("↓  УСТАНОВИТЬ" if not installed_ok else "↻  ОБНОВИТЬ")
+	var pending_number := int(BuildInfo.metadata(pending_patch).get("stable_number",0)) if not pending_patch.is_empty() else 0
+	var remote_number := int(BuildInfo.metadata(remote).get("stable_number",0)) if remote_ok else 0
+	var newer_patch_available := not pending_patch.is_empty() and remote_ok and remote.get("commit")!=pending_patch.get("commit") and remote.get("commit")!=local.get("commit") and pinned_commit.is_empty()
+	update_button.text = ("ПРОДОЛЖИТЬ №%d"%pending_number if pending_number>0 else "ПРОДОЛЖИТЬ") if not pending_patch.is_empty() else ("↓  УСТАНОВИТЬ" if not installed_ok else "↻  ОБНОВИТЬ")
 	update_button.disabled = locked or (installed_ok and (not pinned_commit.is_empty() or (pending_patch.is_empty() and remote_ok and same_build)))
 	discard_patch.visible = selected_tab==0 and not pending_patch.is_empty()
 	discard_patch.disabled = locked
-	discard_patch.tooltip_text = "Выбрать другую сборку; уже записанные части останутся на диске"
+	if newer_patch_available:
+		discard_patch.text = "СКАЧАТЬ №%d"%remote_number if remote_number>0 else "СКАЧАТЬ НОВУЮ"
+		discard_patch.tooltip_text = "Заменить незавершённый патч №%d на проверенную версию №%d и сразу начать загрузку."%[pending_number,remote_number]
+	else:
+		discard_patch.text = "СБРОСИТЬ ПАТЧ"
+		discard_patch.tooltip_text = "Отменить незавершённый патч. Чтобы продолжить его, нажми «ПРОДОЛЖИТЬ»."
 	var update_primary := not installed_ok or update_available() or not pending_patch.is_empty()
 	update_button.add_theme_stylebox_override("normal",style(ORANGE if update_primary else Color("191b20"),Color("ff863e") if update_primary else Color("343740")))
 	update_button.add_theme_stylebox_override("hover",style(Color("ff7529") if update_primary else Color("27262a"),Color("ff9b59")))
-	update_button.tooltip_text = "Установка обновления по желанию, без автоматического запуска игры"
+	if not pending_patch.is_empty():
+		var pending_caption := "№%d"%pending_number if pending_number>0 else "выбранную версию"
+		var newer_caption := " Для перехода на новую версию нажми нижнюю кнопку." if newer_patch_available else ""
+		update_button.tooltip_text = "Продолжить загрузку "+pending_caption+" без повторного скачивания проверенных частей."+newer_caption
+	else:
+		update_button.tooltip_text = "Скачать проверенное обновление без автоматического запуска игры"
 	connection.text = "● Доступен" if online else "● Не проверен / офлайн"
 	connection.add_theme_color_override("font_color",GREEN if online else MUTED)
 	var feed := news_source()
@@ -1509,9 +1522,22 @@ func check_remote() -> bool:
 		reason="Ошибка TLS · проверь дату, время и сертификаты Windows; подробности в логах"
 	if not ok: report_download_error(reason)
 	else:
+		# A completed metadata check is not download progress. Never leave a
+		# stale percentage from a previous interrupted transfer on screen.
+		if not downloading:
+			progress.value = 0.0
+			percent.text = "0%"
 		details.text = "Проверка релиза выполнена"
 		details.tooltip_text = ""
 	online = ok
+	if ok and not pending_patch.is_empty() and remote.get("commit")!=pending_patch.get("commit") and remote.get("commit")!=local.get("commit"):
+		var pending_number := int(BuildInfo.metadata(pending_patch).get("stable_number",0))
+		var remote_number := int(BuildInfo.metadata(remote).get("stable_number",0))
+		if pending_number>0 and remote_number>0:
+			details.text = "Незавершён патч №%d · доступна новая версия №%d"%(pending_number,remote_number)
+		else:
+			details.text = "Есть незавершённый патч · доступна более новая версия"
+		details.tooltip_text = "Нажми нижнюю кнопку, чтобы заменить старый патч и сразу начать загрузку новой версии."
 	if not ok: remote = {}
 	checking_remote = false
 	busy = false
@@ -1541,13 +1567,40 @@ func update_game() -> void:
 	await install(remote.duplicate(true))
 
 func discard_pending() -> void:
-	if busy or _game_running(): return
+	if busy or _game_running() or pending_patch.is_empty(): return
+	var previous := pending_patch.duplicate(true)
+	# When a newer verified release is already known, this button now selects
+	# it and starts the download in one action. It no longer silently just
+	# deletes the resume pointer and leaves the user wondering what to click.
+	if pinned_commit.is_empty() and online and U.valid(remote) and remote.get("commit")!=previous.get("commit") and remote.get("commit")!=local.get("commit"):
+		var selected := remote.duplicate(true)
+		if not U.atomic_write(U.state_path("pending-update.json"),selected):
+			status.text = "Не удалось сохранить выбранную сборку"
+			return
+		pending_patch=selected.duplicate(true)
+		status.text = "Выбрана новая сборка · начинаю загрузку"
+		var completed := await install(selected)
+		if completed:
+			cleanup_abandoned_patch(previous)
+		return
 	if FileAccess.file_exists(U.state_path("pending-update.json")) and DirAccess.remove_absolute(U.state_path("pending-update.json"))!=OK:
 		status.text = "Не удалось изменить выбранную сборку"
 		return
 	pending_patch={}
-	status.text = "Можно выбрать новое обновление"
+	progress.value=0.0
+	percent.text="0%"
+	download_total=0
+	download_done=0
+	status.text = "Незавершённый патч сброшен"
+	details.text = "Нажми «Обновить», чтобы начать загрузку доступной версии."
 	refresh()
+
+func cleanup_abandoned_patch(manifest: Dictionary) -> void:
+	if not U.valid(manifest) or manifest.get("commit")==local.get("commit"): return
+	var folder := U.directory(manifest)
+	for name in DirAccess.get_files_at(folder):
+		if name=="NextRound.exe.part" or name.begins_with("NextRound.exe.part.delta-") or name=="NextRound.pck.part":
+			DirAccess.remove_absolute(folder.path_join(name))
 
 # Never terminate a game automatically because its log is slow or missing.
 # The explicit recovery action targets only a child PID created by this launcher.
