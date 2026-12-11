@@ -278,6 +278,11 @@ static func activity_group(c: Dictionary, p: Dictionary) -> String:
 		return "GRINDER"
 	return "FREE"
 
+# The $10-entry newcomer event is an actual beginner division, not a low-prize
+# open cup. Established grinders and contracted club players enter from cup 2.
+static func novice_cup_eligible(c: Dictionary,p: Dictionary) -> bool:
+	return activity_group(c,p)=="FREE"
+
 static func _club_played_today(c: Dictionary, p: Dictionary, day: int) -> bool:
 	var tag := str(p.get("career_life",{}).get("club",""))
 	if tag.is_empty():
@@ -496,6 +501,7 @@ static func _cup_social_factor(c: Dictionary,p: Dictionary,reg: Dictionary,day: 
 static func cup_willingness(c: Dictionary,p: Dictionary,reg: Dictionary,day: int,at: int,ceiling: bool=false,field: float=-1.0) -> float:
 	var id := str(p.get("id",""))
 	if id.is_empty() or id=="you" or id.begins_with("npc_alt_") or p.has("retired_day") or bool(p.get("retired",false)): return 0.0
+	if str(reg.get("eligibility_band",""))=="ROOKIE" and not novice_cup_eligible(c,p): return 0.0
 	var group := activity_group(c,p)
 	var wallet: Dictionary=c.get("skin_market",{}).get("npc",{}).get(id,{})
 	var fee := entry_fee(reg)
@@ -644,6 +650,7 @@ static func _cup_candidates(c: Dictionary, rng: RandomNumberGenerator, count: in
 		var id := str(p["id"])
 		if id in excluded or Moderation.banned(c,id) or Injuries.blocked(p,day):
 			continue
+		if str(evening.get("eligibility_band",""))=="ROOKIE" and not novice_cup_eligible(c,p): continue
 		# Opening is only the moment the tournament becomes known. A player
 		# currently in a match may still register later in the two-hour window.
 		if evening.is_empty() or int(evening.get("interest_version",0))<3:
@@ -1084,7 +1091,7 @@ static func _new_registration(_c: Dictionary, day: int, index: int) -> Dictionar
 	rng.seed = day*7919+3659+index*1723
 	var first: int = [8,40,160][index]
 	var at := (day-1)*1440+int(EVENING_STARTS[index])
-	return {"id":"%d-evening-%d"%[day,index],"format_version":EVENING_VERSION,"day":day,"week":floori(float(day-1)/7.0),"capacity":int(EVENING_CAPACITIES[index]),"entry_fee":[0,2,5][index],"max_elo":0,"first_prize":int(first),"second_prize":int(EVENING_FUNDS[index])-int(first),"open":at-120,"close":at,"deadline_stamp":at+120,"seed":rng.randi(),"mode":MODES[(day+index-1)%MODES.size()],"status":"PENDING","roster":[],"queue":[],"slots":[],"queue_ready":false,"bracket":{}}
+	return {"id":"%d-evening-%d"%[day,index],"format_version":EVENING_VERSION,"eligibility_band":"ROOKIE" if index==0 else "OPEN","day":day,"week":floori(float(day-1)/7.0),"capacity":int(EVENING_CAPACITIES[index]),"entry_fee":[0,2,5][index],"max_elo":0,"first_prize":int(first),"second_prize":int(EVENING_FUNDS[index])-int(first),"open":at-120,"close":at,"deadline_stamp":at+120,"seed":rng.randi(),"mode":MODES[(day+index-1)%MODES.size()],"status":"PENDING","roster":[],"queue":[],"slots":[],"queue_ready":false,"bracket":{}}
 
 static func _recruit_evening(c: Dictionary,reg: Dictionary) -> void:
 	if int(reg.get("format_version",0))!=EVENING_VERSION or bool(reg.get("queue_ready",false)): return
@@ -1492,6 +1499,7 @@ static func _update_registration(c: Dictionary, reg: Dictionary, now: int) -> vo
 		var p := World.profile(c,id)
 		if p.is_empty() or p.has("retired_day") or Moderation.banned(c,id): continue
 		if modern_registration:
+			if str(reg.get("eligibility_band",""))=="ROOKIE" and not novice_cup_eligible(c,p): continue
 			if not registration_busy_ready:
 				registration_busy=Activity.faceit_busy_index(c)
 				registration_busy_ready=true
@@ -1571,6 +1579,8 @@ static func entry_reason_for(c: Dictionary,reg: Dictionary,s: Dictionary) -> Str
 		return "FULL"
 	if int(s["played"])<5:
 		return "QUALIFICATION"
+	if str(reg.get("eligibility_band",""))=="ROOKIE" and not novice_cup_eligible(c,c):
+		return "RATING_LIMIT"
 	if int(reg.get("max_elo",0))>0 and _cup_rating_from_state(s,c)>int(reg["max_elo"]):
 		return "RATING_LIMIT"
 	if int(Pro.state(c).get("balance",0))<entry_fee(reg): return "NO_MONEY"
