@@ -607,6 +607,34 @@ static func _platform_card(parent: Control,site: String,title: String,subtitle: 
 	body.add_child(rule)
 	return body
 
+static func _faceit_microstats(ui,body: Control,profile: Dictionary,peak: int) -> void:
+	var accent := Color("#ff864b")
+	var peak_row := HBoxContainer.new()
+	body.add_child(peak_row)
+	var peak_caption := label(peak_row,loc(ui,"Макс. ELO","Peak ELO"),12,MUTED)
+	peak_caption.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	label(peak_row,str(peak) if peak>=100 else "—",17,accent)
+	var recent := preload("res://scripts/faceit_recent_stats.gd").stats(profile)
+	var count := int(recent.get("count",0))
+	label(body,loc(ui,"ПОСЛЕДНИЕ МАТЧИ · %d/20","RECENT MATCHES · %d/20")%count,11,MUTED)
+	var metrics := GridContainer.new()
+	metrics.columns=3
+	metrics.add_theme_constant_override("h_separation",5)
+	metrics.add_theme_constant_override("v_separation",5)
+	body.add_child(metrics)
+	var values := [
+		["K/D","%.2f"%float(recent["kd"]) if bool(recent["kd_available"]) else "—"],
+		["WR","%.0f%%"%float(recent["winrate"]) if count>0 else "—"],
+		["ADR","%.0f"%float(recent["adr"]) if float(recent["adr"])>=0 else "—"],
+		["K / GAME","%.1f"%float(recent["avg_kills"]) if count>0 else "—"],
+		["K/R","%.2f"%float(recent["kr"]) if bool(recent["kr_available"]) else "—"],
+		["RATING","%.2f"%float(recent["rating"]) if float(recent["rating"])>=0 else "—"]]
+	for entry in values:
+		var tile := panel(metrics,Color("#2b211c"))
+		tile.add_theme_constant_override("separation",1)
+		label(tile,str(entry[0]),11,MUTED)
+		label(tile,str(entry[1]),18,INK)
+
 static func _platform_action(ui,body: Control,title: String,callback: Callable,accent: Color) -> void:
 	var space := Control.new()
 	space.size_flags_vertical=Control.SIZE_EXPAND_FILL
@@ -650,6 +678,10 @@ static func _identity_account(ui,parent: Control,slot: String,account: Dictionar
 			var badge=load("res://scripts/faceit_level_badge.gd")
 			stats.add_child(badge.make(int(elo),ui.ui_language=="ru",24.0))
 	label(stats,(str(int(elo))+" ELO" if elo is int or elo is float else "— ELO")+"  ·  "+(str(int(matches)) if matches is int or matches is float else "—")+" "+loc(ui,"матчей","matches"),12,MUTED)
+	if connected:
+		var account_history: Variant=Accounts.value(c,slot,"history",[])
+		var account_peak: Variant=Accounts.value(c,slot,"peak_elo",0)
+		_faceit_microstats(ui,card,{"history":account_history},maxi(int(account_peak) if account_peak is int or account_peak is float else 0,int(elo) if elo is int or elo is float else 0))
 	var status:=HFlowContainer.new()
 	status.add_theme_constant_override("h_separation",5)
 	card.add_child(status)
@@ -780,6 +812,10 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 			rating_row.add_child(load("res://scripts/faceit_level_badge.gd").make(int(face_rating),ui.ui_language=="ru",32.0))
 		label(rating_row,"%s ELO"%str(face_rating) if face_rating!=null else "— ELO",26,INK)
 		label(face,loc(ui,"Соревновательный аккаунт · 5×5","Competitive account · 5v5"),13,MUTED)
+		var peak := int(p.get("peak_elo",0))
+		if peak<100 and not p.has("faceit_account_payload"):
+			peak=int(p.get("career_life",{}).get("peak_elo",0))
+		_faceit_microstats(ui,face,p,maxi(peak,int(p.get("elo",0))))
 		_platform_action(ui,face,loc(ui,"Открыть FACEIT ↗","Open FACEIT ↗"),Callable(ui,"_faceit_open_platform_profile").bind(id),Color("#ff864b"))
 	else:
 		label(face,loc(ui,"FACEIT не привязан","FACEIT not linked"),14,MUTED)
