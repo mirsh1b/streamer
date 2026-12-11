@@ -15,7 +15,7 @@ func player(id: String, ovr: float, xp: float) -> Dictionary:
 func _run() -> void:
 	var rookie := {"id":"npc_900123","skill":90.0,"elo":4500,"matches":5000,"career_life":{"club":"TOP","pro_maps":0}}
 	var d := Attr.ensure(rookie)
-	assert(Skill.level(d)==10.0,"High FACEIT rating or a contract must not grant scene skill")
+	assert(Skill.level(d)==0.0,"High FACEIT rating or a contract must not grant scene skill before the first official pro map")
 	var ovr := Attr.overall(d)
 	var before := Skill.level(d)
 	for i in range(50): Skill.record(d,"T2",24)
