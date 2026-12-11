@@ -1491,7 +1491,8 @@ static func _background_day_impl(career: Dictionary, excluded: Array, day: int, 
 		if stage.is_empty():
 			# No complete ranked lobby exists at this time. Keep these NPCs
 			# available for later life activities instead of manufacturing a match.
-			players.push_front(anchor) if party.is_empty() else null
+			if party.is_empty():
+				players.push_front(anchor)
 			break
 		var search_pool: Array = stage["pool"].duplicate()
 		while group.size()<10:
