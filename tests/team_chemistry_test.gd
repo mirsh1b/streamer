@@ -63,6 +63,10 @@ func _initialize() -> void:
 		for other in graph[id]:
 			assert(graph[id][other]==graph[other][id] and graph[id][other][0]==1)
 	assert(Chemistry.row(c,"ours_0","theirs_0").is_empty())
+	var practice: Dictionary={}
+	Chemistry.record_practice(practice,["practice_a","practice_b"],1,180)
+	Chemistry.record_practice(practice,["practice_a","practice_b"],2,180)
+	assert(practice["team_practice_links"]["practice_a"]["practice_b"]["total_minutes"]==360.0,"Lifetime team-practice minutes must not be lost when the live bonus saturates.")
 	var before := graph.duplicate(true)
 	Chemistry.record(c,result,1)
 	assert(graph==before)
@@ -121,10 +125,10 @@ func _initialize() -> void:
 	for i in range(80):
 		var other := "new_%d"%i
 		Chemistry._store(graph,"ours_0",other,[1,0,0,0,2,31+i,50.0],31+i)
-	assert(graph["ours_0"].size()==Chemistry.LIMIT)
+	assert(graph["ours_0"].size()==84,"All teammate chemistry links must survive; no 24-pair ceiling.")
 	for id in graph:
 		for other in graph[id]: assert(graph[id][other]==graph[other][id])
 	Chemistry.prune(c,1000)
-	assert(graph.is_empty())
+	assert(graph.size()==90 and graph["ours_0"].size()==84,"Valid old chemistry evidence must remain stored after a year.")
 	print("PASS: symmetric NPC chemistry; exact event evidence; 30 maps; save round trip; worker parity; decay; bounded graph; %d/20 changed match ledgers"%changed)
 	quit()

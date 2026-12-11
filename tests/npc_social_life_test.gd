@@ -1,5 +1,6 @@
 extends SceneTree
 const Parties = preload("res://scripts/npc_parties.gd")
+const Schema = preload("res://scripts/save_schema.gd")
 
 func person(id: String,elo: int,club: String="") -> Dictionary:
 	return {"id":id,"elo":elo,"career_life":{"relations":{},"club":club}}
@@ -48,8 +49,22 @@ func _initialize() -> void:
 		for p in group:
 			assert(not seen.has(p["id"]))
 			seen[p["id"]]=true
+	var peers: Array=[]
 	for i in range(40):
-		Parties.interact(a,person("new%d"%i,3900),30,2)
-	assert(a["career_life"]["social_bonds"].size()<=Parties.BOND_LIMIT)
-	print("PASS: persistent mutual trust, 19 counted matches, friendship durability, breakup and 14-day recovery, stable groups, bounded records")
+		var peer:=person("new%d"%i,3900)
+		peers.append(peer)
+		Parties.interact(a,peer,30,2)
+	assert(a["career_life"]["social_bonds"].size()==41,"NPCs must retain all distinct social bonds, not stop at an arbitrary contact count.")
+	var retired:=person("retired_peer",3900)
+	Parties.interact(a,retired,31,2)
+	var by_id: Dictionary={"a":a,"b":b}
+	for peer in peers: by_id[peer["id"]]=peer
+	Schema.normalize_npc_contacts(by_id)
+	Schema.reconcile_npc_bonds(by_id)
+	assert(a["career_life"]["social_bonds"].size()==42,"Save normalization must preserve all active and retired social memories.")
+	assert(a["career_life"]["social_bonds"].has("retired_peer"),"Retirement must not erase the surviving NPC's historical relationship.")
+	Parties.record_ranked(a,1,32)
+	Parties.sanction({},a,33,true)
+	assert(a["community_reputation_history"].size()==2 and a["community_reputation_history"][-1]["reason"]=="CHEATING","Reputation changes must retain their full event history.")
+	print("PASS: trust, conflicts, unlimited bonds, retired contacts and full reputation history.")
 	quit()

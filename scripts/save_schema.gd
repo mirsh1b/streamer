@@ -284,8 +284,8 @@ static func normalize_mail(value: Variant,day: int) -> Dictionary:
 		if not compatible(s["salary_by_club"][k],0): s["salary_by_club"].erase(k)
 	return s
 
-# Active contacts never refer to a recycled population slot. Archived NPC
-# profiles remain untouched, including their career and relationship history.
+# NPC identities are never recycled. A peer missing from the active roster is
+# retired/archived, not stale; keep that relationship as historical memory.
 static func prune_npc_contacts(by_id: Dictionary) -> void:
 	for id in by_id:
 		var life: Dictionary = by_id[id].get("career_life",{})
@@ -293,7 +293,7 @@ static func prune_npc_contacts(by_id: Dictionary) -> void:
 			var records = life.get(key,{})
 			if not records is Dictionary: continue
 			for other in records.keys():
-				if other==id or not by_id.has(other): records.erase(other)
+				if str(other)==str(id) or str(other).is_empty(): records.erase(other)
 
 static func normalize_npc_contacts(by_id: Dictionary) -> void:
 	prune_npc_contacts(by_id)
@@ -326,28 +326,37 @@ static func _bond_priority(row: Dictionary) -> int:
 
 static func reconcile_npc_bonds(by_id: Dictionary) -> void:
 	var edges: Dictionary={}
+	var archived: Dictionary={}
 	for id in by_id:
 		var life: Dictionary=by_id[id]["career_life"]
-		for other in life.get("social_bonds",{}):
-			var a := str(id) if str(id)<str(other) else str(other)
-			var b := str(other) if a==str(id) else str(id)
-			var key := a+"/"+b
-			var row: Dictionary=life["social_bonds"][other]
-			if not edges.has(key):
-				edges[key]={"a":a,"b":b,"row":row.duplicate(true)}
-			else:
-				var previous: Dictionary=edges[key]["row"]
-				if int(row["last_day"])>int(previous["last_day"]):
-					edges[key]["row"]=row.duplicate(true)
-				elif int(row["last_day"])==int(previous["last_day"]):
-					previous["trust"]=mini(int(previous["trust"]),int(row["trust"]))
-					previous["tension"]=maxi(int(previous["tension"]),int(row["tension"]))
-					previous["cooldown"]=maxi(int(previous["cooldown"]),int(row["cooldown"]))
-					previous["games"]=maxi(int(previous["games"]),int(row["games"]))
-					previous["wins"]=mini(int(previous["games"]),maxi(int(previous["wins"]),int(row["wins"])))
-					previous["conflicts"]=maxi(int(previous["conflicts"]),int(row["conflicts"]))
-					if row["status"]=="FORMER" or previous["status"]=="FORMER": previous["status"]="FORMER"
-					elif row["status"]!=previous["status"]: previous["status"]="CONTACT"
+		var stored: Variant=life.get("social_bonds",{})
+		var retained: Dictionary={}
+		if stored is Dictionary:
+			for other in stored:
+				var row: Variant=stored[other]
+				if not by_id.has(str(other)):
+					if row is Dictionary: retained[str(other)]=row.duplicate(true)
+					continue
+				if not row is Dictionary: continue
+				var a := str(id) if str(id)<str(other) else str(other)
+				var b := str(other) if a==str(id) else str(id)
+				var key := a+"/"+b
+				if not edges.has(key):
+					edges[key]={"a":a,"b":b,"row":row.duplicate(true)}
+				else:
+					var previous: Dictionary=edges[key]["row"]
+					if int(row["last_day"])>int(previous["last_day"]):
+						edges[key]["row"]=row.duplicate(true)
+					elif int(row["last_day"])==int(previous["last_day"]):
+						previous["trust"]=mini(int(previous["trust"]),int(row["trust"]))
+						previous["tension"]=maxi(int(previous["tension"]),int(row["tension"]))
+						previous["cooldown"]=maxi(int(previous["cooldown"]),int(row["cooldown"]))
+						previous["games"]=maxi(int(previous["games"]),int(row["games"]))
+						previous["wins"]=mini(int(previous["games"]),maxi(int(previous["wins"]),int(row["wins"])))
+						previous["conflicts"]=maxi(int(previous["conflicts"]),int(row["conflicts"]))
+						if row["status"]=="FORMER" or previous["status"]=="FORMER": previous["status"]="FORMER"
+						elif row["status"]!=previous["status"]: previous["status"]="CONTACT"
+			archived[str(id)]=retained
 	var ordered := edges.values()
 	ordered.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
 		var ar: Dictionary=a["row"]
@@ -360,11 +369,11 @@ static func reconcile_npc_bonds(by_id: Dictionary) -> void:
 		return (str(a["a"])+"/"+str(a["b"]))<(str(b["a"])+"/"+str(b["b"])))
 	for id in by_id:
 		var life: Dictionary=by_id[id]["career_life"]
-		if not life.is_empty(): life["social_bonds"]={}
+		if not life.is_empty(): life["social_bonds"]=archived.get(str(id),{})
 	for edge in ordered:
+		if not by_id.has(edge["a"]) or not by_id.has(edge["b"]): continue
 		var al: Dictionary=by_id[edge["a"]]["career_life"]
 		var bl: Dictionary=by_id[edge["b"]]["career_life"]
 		if al.is_empty() or bl.is_empty(): continue
-		if al["social_bonds"].size()>=32 or bl["social_bonds"].size()>=32: continue
 		al["social_bonds"][edge["b"]]=edge["row"].duplicate(true)
 		bl["social_bonds"][edge["a"]]=edge["row"].duplicate(true)

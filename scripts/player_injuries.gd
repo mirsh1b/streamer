@@ -59,6 +59,17 @@ static func penalty(s: Dictionary, day: int = -1) -> float:
 static func practice_factor(s: Dictionary) -> float:
 	return clampf(1.0-penalty(s)*0.025,0.50,1.0)
 
+# Append-only per-person medical timeline. Current injury state remains separate.
+static func _record_history(s: Dictionary,day: int,event: String,e: Dictionary) -> void:
+	var raw: Variant=s.get("injury_history",[])
+	var rows: Array=raw if raw is Array else []
+	var episode_start:=int(e.get("start",0))
+	for row in rows:
+		if row is Dictionary and row.get("event")==event and int(row.get("episode_start",-1))==episode_start:
+			return
+	rows.append({"day":day,"event":event,"episode_start":episode_start,"episode":e.duplicate(true)})
+	s["injury_history"]=rows
+
 # Public for deterministic regression tests; production uses daily().
 static func start_episode(p: Dictionary, day: int, severity: int, rng: RandomNumberGenerator) -> Dictionary:
 	var s := condition(p)
@@ -89,6 +100,7 @@ static func start_episode(p: Dictionary, day: int, severity: int, rng: RandomNum
 	s["injury"] = e
 	s["injury_day"] = day
 	s["injury_count"] = maxi(0,_integer(s.get("injury_count",0)))+1
+	_record_history(s,day,"INJURY",e)
 	p["condition"] = s
 	return e
 
@@ -102,9 +114,11 @@ static func daily(p: Dictionary, day: int, world_seed: int, allow_new: bool = tr
 		if day >= int(e["end"]):
 			s.erase("injury")
 			s["injury_cooldown"] = day+COOLDOWN_DAYS
+			_record_history(s,day,"RECOVERED",e)
 			return {"event":"RECOVERED","episode":e.duplicate(true)}
 		if int(e["leave_until"]) > int(e["start"]) and day >= int(e["leave_until"]) and not bool(e.get("returned",false)):
 			e["returned"] = true
+			_record_history(s,day,"RETURNED",e)
 			return {"event":"RETURNED","episode":e.duplicate(true)}
 		return {}
 	# Invalid legacy data never blocks a save or creates an infinite injury.

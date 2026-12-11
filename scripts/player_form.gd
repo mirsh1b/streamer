@@ -6,17 +6,24 @@ const Injuries = preload("res://scripts/player_injuries.gd")
 # Form is temporary and independent of permanent attributes and role mastery.
 static func ensure(p: Dictionary, identity: String = "") -> Dictionary:
 	var state: Dictionary = p.get("condition", {}) if p.get("condition", {}) is Dictionary else {}
-	var complete := state.get("history", null) is Array
-	if complete:
-		for entry in state["history"]:
-			if not entry is Dictionary or not (entry.get("form") is int or entry.get("form") is float):
-				complete = false
-				break
+	var history_valid := state.get("history",null) is Array
+	# Validate/migrate history once. Never rescan an unbounded lifetime diary
+	# on every NPC update; versioned rows are already normalized.
+	if int(state.get("history_schema_version",0))!=1 or not history_valid:
+		var history: Array=[]
+		if history_valid:
+			for entry in state["history"]:
+				if entry is Dictionary and (entry.get("form") is int or entry.get("form") is float) and is_finite(float(entry["form"])):
+					history.append(entry)
+		state["history"]=history
+		state["history_schema_version"]=1
+	var complete := true
 	for key in ["form", "fatigue", "confidence", "trend", "steps"]:
 		if not (state.get(key) is int or state.get(key) is float):
 			complete = false
 	if complete:
 		state["strain"] = strain(state)
+		p["condition"]=state
 		return state
 	var id := identity if not identity.is_empty() else str(p.get("id","you"))
 	var rng := RandomNumberGenerator.new()
@@ -154,11 +161,9 @@ static func update(p: Dictionary, action: String, day: int, rating: float = 1.0,
 	if npc and action=="MATCH": ControllerRules.record_match(p,day,rating,won)
 	if npc and action in ["REST","SLEEP"]: ControllerRules.record_recovery(p,day,action)
 	if npc and action=="TRAIN": ControllerRules.record_training(p,day,fatigue,units)
-	if not npc:
-		var history: Array = s["history"]
-		history.append({"day":day,"action":action,"form":s["form"],"fatigue":fatigue,"confidence":s["confidence"]})
-		while history.size()>60:
-			history.pop_front()
+	# Every persistent profile keeps its own complete form/fatigue/recovery timeline.
+	var history: Array = s["history"]
+	history.append({"day":day,"action":action,"form":s["form"],"fatigue":fatigue,"confidence":s["confidence"]})
 
 # NPCs sleep overnight independently of FACEIT availability or club schedule.
 # The stamp prevents loading a save, an extra world refresh, or catch-up

@@ -11,7 +11,6 @@ const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Market = preload("res://scripts/club_market.gd")
 const Schema = preload("res://scripts/save_schema.gd")
 const REVIEW_INTERVAL := 28
-const MAX_REPLACEMENTS := 12
 const SCREAM_ID := "npc_0319"
 const FIRST_ID := 1000
 const Blueprint = preload("res://scripts/generation_blueprint.gd")
@@ -174,8 +173,6 @@ static func _news(c: Dictionary, p: Dictionary, day: int, text: String, kind: St
 		while life["events"].size() > 80:
 			life["events"].pop_back()
 	p["career_life"]["events"].push_front(event.duplicate())
-	while p["career_life"]["events"].size() > 12:
-		p["career_life"]["events"].pop_back()
 
 # One atomic replacement between completed matches. No identity is ever reused.
 static func replace(c: Dictionary, slot: int, day: int, reason: String = "") -> bool:
@@ -314,14 +311,14 @@ static func _restore_scream_prime(c: Dictionary,day: int,s: Dictionary) -> void:
 	s["elo_removed"]=maxi(0,int(s.get("elo_removed",0))-restored_elo)
 	_news(c,p,day,"%s вернулся в активную карьеру в своей прайм-версии."%str(p.get("name","ScreaM")),"CAREER_RETURN")
 
-# Decisions survive busy sessions and reloads. The same 12-per-28-day budget
-# remains; a delayed player does not consume another retirement RNG draw.
+# Decisions survive busy sessions and reloads. Every unreserved pending
+# retirement is processed; no monthly quota silently delays life-cycle events.
 static func review(c: Dictionary, day: int, excluded: Array = []) -> int:
 	var s := state(c)
 	_restore_scream_prime(c,day,s)
 	var pending: Dictionary=s["pending_retirements_v2"]
 	var scheduled := day%REVIEW_INTERVAL==0 and day>int(s["last_review"])
-	if not scheduled and (pending.is_empty() or int(s["review_replacements_v2"])>=MAX_REPLACEMENTS):
+	if not scheduled and pending.is_empty():
 		return 0
 	if day<=int(s["last_attempt_v2"]): return 0
 	s["last_attempt_v2"]=day
@@ -365,7 +362,6 @@ static func review(c: Dictionary, day: int, excluded: Array = []) -> int:
 			if int(a["day"])!=int(b["day"]): return int(a["day"])<int(b["day"])
 			return str(a["id"])<str(b["id"]))
 		for candidate in candidates:
-			if int(s["review_replacements_v2"])>=MAX_REPLACEMENTS: break
 			if replace(c,int(candidate["slot"]),day,str(candidate["reason"])):
 				count+=1
 				s["review_replacements_v2"]=int(s["review_replacements_v2"])+1

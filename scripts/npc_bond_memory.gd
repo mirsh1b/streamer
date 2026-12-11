@@ -1,10 +1,9 @@
 extends RefCounted
 
-# A bounded private diary of actual social transitions. It does not feed
-# matchmaking, social score, or gameplay. No account aliases are recorded.
+# A private append-only diary of actual social transitions. It does not feed
+# matchmaking or social score. No account aliases are recorded.
 const Identity = preload("res://scripts/identity_link.gd")
 const HISTORY := "bond_events_v1"
-const LIMIT := 24
 
 static func _integer(value: Variant) -> int:
 	if not (value is int or value is float) or not is_finite(float(value)) or floorf(float(value))!=float(value) or float(value)<0 or float(value)>1000000000: return -1
@@ -23,7 +22,6 @@ static func _append(person: Dictionary,peer: Dictionary,day: int,kind: String) -
 	for event in rows:
 		if event is Dictionary and event.get("day")==day and event.get("peer")==id and event.get("kind")==kind: return
 	rows.push_front({"day":day,"peer":id,"kind":kind})
-	if rows.size()>LIMIT: rows.resize(LIMIT)
 	life[HISTORY]=rows
 
 static func observe(a: Dictionary,b: Dictionary,day: int,before: Dictionary,after: Dictionary,reason: String) -> void:
@@ -48,7 +46,7 @@ static func history(person: Dictionary,today: int) -> Array:
 	var result: Array=[]
 	var raw: Variant=person.get("career_life",{}).get(HISTORY,[])
 	if not raw is Array: return result
-	for row in raw.slice(0,LIMIT):
+	for row in raw
 		if not row is Dictionary or row.get("kind") not in ["FRIENDSHIP","RECONCILED","DRIFTED","SEPARATED","STRAINED","COOLED"]: continue
 		var day := _integer(row.get("day"))
 		var peer: Variant=row.get("peer")

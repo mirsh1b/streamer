@@ -49,8 +49,6 @@ static func _note(s: Dictionary, p: Dictionary, day: int, message: String) -> vo
 	var event := {"day": day, "id": str(p["id"]), "text": message}
 	var history: Array = p["career_life"]["events"]
 	history.push_front(event.duplicate())
-	if history.size() > 12:
-		history.pop_back()
 	var news: Array = s["events"]
 	news.push_front(event)
 	if news.size() > 80:

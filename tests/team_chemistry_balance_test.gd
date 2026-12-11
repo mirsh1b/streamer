@@ -126,7 +126,7 @@ func _rotating_npcs() -> void:
 	var good:=0
 	var neutral:=0
 	for id in graph:
-		assert(graph[id].size()<=C.LIMIT)
+		assert(graph[id].size()>0)
 		for other in graph[id]:
 			assert(graph[id][other]==graph[other][id])
 			if str(id)<str(other):

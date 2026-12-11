@@ -6,7 +6,6 @@ const Identity = preload("res://scripts/identity_link.gd")
 const FIELD := "public_friendships_v1"
 const LIMIT := 12
 const ARCHIVE := "public_friendship_archive_v1"
-const ARCHIVE_LIMIT := 12
 
 static func _dict(raw: Variant) -> Dictionary:
 	return raw if raw is Dictionary else {}
@@ -64,7 +63,6 @@ static func _remember_end(person: Dictionary,peer: Dictionary,start: int,day: in
 	for row in rows:
 		if row is Dictionary and row.get("peer")==peer_id and row.get("published")==start: return
 	rows.push_front({"peer":peer_id,"peer_uid":author["link_uid"],"name":author["nickname"],"published":start,"ended":day})
-	if rows.size()>ARCHIVE_LIMIT: rows.resize(ARCHIVE_LIMIT)
 	owner[ARCHIVE]=rows
 
 static func revoke(a: Dictionary,b: Dictionary,day: int=0) -> void:
@@ -86,7 +84,7 @@ static func history(person: Dictionary,id: String,today: int) -> Array:
 	var raw: Variant=_dict(person.get(Identity.FIELD,{})).get(ARCHIVE,[])
 	if not raw is Array: return result
 	var seen := {}
-	for row in raw.slice(0,ARCHIVE_LIMIT):
+	for row in raw
 		if not row is Dictionary or not row.get("peer") is String: continue
 		var peer: String=row["peer"]
 		if peer==id or peer=="you" or Identity.uid_for(peer).is_empty() or row.get("peer_uid")!=Identity.uid_for(peer) or not Identity.valid_name(row.get("name")): continue

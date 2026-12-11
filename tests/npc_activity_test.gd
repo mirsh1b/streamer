@@ -6,6 +6,10 @@ const Form = preload("res://scripts/player_form.gd")
 const TrainingMemo = preload("res://scripts/npc_training_plan.gd")
 const LifePhase = preload("res://scripts/npc_life_phase.gd")
 func _initialize() -> void:
+	var calendar_probe: Dictionary={"id":"calendar_retention_probe"}
+	A.record_calendar(calendar_probe,1,"pro_demo",1)
+	A.record_calendar(calendar_probe,3650,"pro_demo",2)
+	assert(A.ledger(calendar_probe)["calendar"].has("1") and A.ledger(calendar_probe)["calendar"].has("3650"),"Completed training calendar must retain all career years.")
 	var c := Data.fresh_career()
 	var p := {"id":"npc_probe","skill":90.0,"career_life":{"club":"unknown"},"development":{"age":22}}
 	assert(A.category(p)=="T3")

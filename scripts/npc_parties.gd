@@ -6,7 +6,7 @@ const BondMemory = preload("res://scripts/npc_bond_memory.gd")
 const PublicFriends = preload("res://scripts/link_public_friendships.gd")
 
 # Long-lived, symmetric relationship records. Legacy relations remain readable.
-const BOND_LIMIT := 32
+const REPUTATION_HISTORY := "community_reputation_history"
 const PARTY_INITIATIVE := 60
 const CLUB_INITIATIVE_BONUS := 10
 const CLUB_PARTNER_PREFERENCE := 12.0
@@ -14,14 +14,27 @@ const CLUB_PARTNER_PREFERENCE := 12.0
 static func reputation(p: Dictionary) -> float:
 	return clampf(float(p.get("community_reputation",50.0)),0.0,100.0)
 
+static func _record_reputation(p: Dictionary,day: int,reason: String,before: float,after: float) -> void:
+	if is_equal_approx(before,after): return
+	var raw: Variant=p.get(REPUTATION_HISTORY,[])
+	var rows: Array=raw if raw is Array else []
+	rows.append({"day":day,"reason":reason,"before":before,"after":after,"delta":snappedf(after-before,0.01)})
+	p[REPUTATION_HISTORY]=rows
+
 static func record_ranked(p: Dictionary, delta: int, day: int) -> void:
+	var before:=reputation(p)
 	ControllerRules.record_ranked(p,delta,day)
 	# Reliability improves slowly through participation, not through wins alone.
-	p["community_reputation"]=minf(75.0,reputation(p)+0.04) if reputation(p)<75.0 else reputation(p)
+	var after:=minf(75.0,before+0.04) if before<75.0 else before
+	p["community_reputation"]=after
+	_record_reputation(p,day,"RANKED_PARTICIPATION",before,after)
 
 static func sanction(c: Dictionary,p: Dictionary,day: int,cheating: bool) -> void:
 	if p.is_empty(): return
-	p["community_reputation"]=maxf(0.0,reputation(p)-(40.0 if cheating else 8.0))
+	var before:=reputation(p)
+	var after:=maxf(0.0,before-(40.0 if cheating else 8.0))
+	p["community_reputation"]=after
+	_record_reputation(p,day,"CHEATING" if cheating else "CONDUCT_SANCTION",before,after)
 	if not cheating: return
 	for other in c.get("faceit_players",[]):
 		if other["id"]==p["id"] or not friends(p,other): continue
@@ -85,11 +98,6 @@ static func compatible(a: Dictionary,b: Dictionary,known_bond: Dictionary = {}) 
 	var row := bond(a,b) if known_bond.is_empty() else known_bond
 	return int(row["tension"])<55 and str(row["status"])!="FORMER"
 
-static func _can_store(a: Dictionary,b: Dictionary) -> bool:
-	var raw = a.get("career_life",{}).get("social_bonds",{})
-	var bonds: Dictionary = raw if raw is Dictionary else {}
-	return bonds.has(str(b["id"])) or bonds.size()<BOND_LIMIT
-
 static func _store(a: Dictionary,b: Dictionary,row: Dictionary) -> void:
 	var life: Dictionary = a["career_life"]
 	if not life.get("social_bonds",{}) is Dictionary or not life.has("social_bonds"):
@@ -99,7 +107,7 @@ static func _store(a: Dictionary,b: Dictionary,row: Dictionary) -> void:
 # Explicit events: party matches count once, other contacts do not inflate stats.
 # A bad match can cause tension, but old friends need repeated friction to split.
 static func interact(a: Dictionary,b: Dictionary,day: int,delta: int,played: bool=false,won: bool=false,remember: bool=true) -> String:
-	if a["id"]==b["id"] or not _can_store(a,b) or not _can_store(b,a):
+	if a["id"]==b["id"]:
 		return ""
 	var row := bond(a,b)
 	var before := str(row["status"])

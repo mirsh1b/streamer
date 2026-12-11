@@ -1,6 +1,5 @@
 extends RefCounted
 # Small, person-owned learning diary; no forecasts from invented round data.
-const LIMIT := 12
 const DMCoach = preload("res://scripts/dm_career.gd")
 const MOTIVATION_MEMO_DAYS := 4
 const MOTIVATION_MEMO_IDS := 4096
@@ -28,10 +27,19 @@ static func observe(p: Dictionary,entry: Dictionary,day: int) -> void:
 	var s := state(p)
 	var rows: Array = s["matches"]
 	var match_id := str(entry.get("profile_match_id",""))
-	if not match_id.is_empty() and match_id!="0" and rows.any(func(r): return str(r.get("id",""))==match_id): return
+	var seen: Dictionary
+	if not s.has("match_ids") or not s.get("match_ids") is Dictionary:
+		seen={}
+		for previous in rows:
+			if previous is Dictionary and not str(previous.get("id","")).is_empty() and str(previous.get("id",""))!="0":
+				seen[str(previous["id"])]=true
+		s["match_ids"]=seen
+	else:
+		seen=s["match_ids"]
+	if not match_id.is_empty() and match_id!="0" and seen.has(match_id): return
 	DMCoach.observe(p,entry,day)
 	rows.append({"id":match_id,"day":day,"won":bool(entry["won"]),"rating":float(entry["rating"]),"k":int(entry.get("kills",0)),"d":int(entry.get("deaths",0)),"ow":int(entry.get("opening_win",0)),"ol":int(entry.get("opening_loss",0)),"opening_known":entry.has("opening_win") and entry.has("opening_loss")})
-	while rows.size()>LIMIT: rows.pop_front()
+	if not match_id.is_empty() and match_id!="0": seen[match_id]=true
 	s["new_matches"] = int(s.get("new_matches",0))+1
 	if rows.size()<5 or day<int(s.get("next_review",0)) or int(s["new_matches"])<5: return
 	var recent := rows.filter(func(r): return int(r["day"])>=day-21)

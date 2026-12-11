@@ -5,7 +5,6 @@ const Special = preload("res://scripts/special_npc.gd")
 # Record: maps, wins, trades, assists, available trade opportunities,
 # last played day, smoothed cooperation evidence.
 const FIELD := "team_chemistry"
-const LIMIT := 24
 const NEUTRAL := 50.0
 const VERSION := 1
 const MAX_COUNT := 1000000
@@ -70,7 +69,8 @@ static func record_practice(c: Dictionary,ids: Array,day: int,minutes: int) -> v
 			var links: Dictionary=graph.get(str(a),{})
 			var old: Dictionary=links.get(str(b),{})
 			var retained:=float(old.get("minutes",0))/(1.0+float(maxi(0,day-int(old.get("day",day))))/30.0)
-			links[str(b)]={"minutes":minf(540.0,retained+float(minutes)),"day":day}
+			var total_minutes:=maxf(0.0,_number(old.get("total_minutes",old.get("minutes",0))))+float(maxi(0,minutes))
+			links[str(b)]={"minutes":minf(540.0,retained+float(maxi(0,minutes))),"total_minutes":total_minutes,"day":day}
 			graph[str(a)]=links
 	c["team_practice_links"]=graph
 
@@ -121,23 +121,7 @@ static func _unlink(graph: Dictionary,a: String,b: String) -> void:
 	if aa.is_empty(): graph.erase(a)
 	if bb.is_empty(): graph.erase(b)
 
-static func _space(graph: Dictionary,a: String,b: String,day: int) -> void:
-	var links := _dict(graph.get(a))
-	if links.has(b) or links.size()<LIMIT: return
-	var weakest := ""
-	var weakest_value := INF
-	for key in links:
-		var v: Variant = links[key]
-		var strength := -10000.0
-		if valid_record(v): strength=minf(30.0,float(v[0]))*2.0-maxf(0.0,float(day-int(v[5])))/5.0
-		if strength<weakest_value or (strength==weakest_value and str(key)<weakest):
-			weakest=str(key)
-			weakest_value=strength
-	if not weakest.is_empty(): _unlink(graph,a,weakest)
-
-static func _store(graph: Dictionary,a: String,b: String,v: Array,day: int) -> void:
-	_space(graph,a,b,day)
-	_space(graph,b,a,day)
+static func _store(graph: Dictionary,a: String,b: String,v: Array,_day: int) -> void:
 	if not graph.get(a) is Dictionary: graph[a]={}
 	if not graph.get(b) is Dictionary: graph[b]={}
 	graph[a][b]=v
@@ -229,19 +213,31 @@ static func record(c: Dictionary,result: Dictionary,day: int = -1) -> void:
 		_store(graph,a,b,v,at)
 	result["chemistry_recorded"]=true
 
-static func prune(c: Dictionary,day: int) -> void:
-	var practice: Dictionary=c.get("team_practice_links",{})
-	for a in practice.keys():
-		var links: Dictionary=practice[a]
-		for b in links.keys():
-			if day-int(links[b].get("day",0))>120: links.erase(b)
-		if links.is_empty(): practice.erase(a)
+static func prune(c: Dictionary,_day: int) -> void:
+	# Cleanup malformed rows only. Valid old links remain available as history;
+	# score() naturally fades their influence without deleting the evidence.
+	var practice: Variant=c.get("team_practice_links",{})
+	if practice is Dictionary:
+		for a in practice.keys():
+			var links: Variant=practice[a]
+			if not links is Dictionary:
+				practice.erase(a)
+				continue
+			for b in links.keys():
+				var entry: Variant=links[b]
+				if not entry is Dictionary:
+					links.erase(b)
+					continue
+				var minutes: Variant=entry.get("minutes",0)
+				var at: Variant=entry.get("day",0)
+				if not (minutes is int or minutes is float) or not is_finite(float(minutes)) or float(minutes)<0.0 or not (at is int or at is float) or not is_finite(float(at)):
+					links.erase(b)
+			if links.is_empty(): practice.erase(a)
 	var graph := _dict(c.get(FIELD))
 	for a in graph.keys():
 		var links := _dict(graph.get(a))
 		for b in links.keys():
-			var v: Variant=links[b]
-			if not valid_record(v) or day-int(v[5])>365: _unlink(graph,str(a),str(b))
+			if not valid_record(links[b]): _unlink(graph,str(a),str(b))
 
 static func normalize(c: Dictionary) -> void:
 	var migrate := int(c.get(BALANCE_KEY,0))<BALANCE_VERSION
