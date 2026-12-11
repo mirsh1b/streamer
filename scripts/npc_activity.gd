@@ -248,7 +248,18 @@ static func monthly_ladder_interest(p: Dictionary,kind: String,day: int,minute: 
 	if roll>=12: return false
 	return roll<6 or Dates.month_bounds(day).y-day<7
 
+const RANKED_ARRIVAL_BASE := {"T1":16,"T2":20,"T3":25,"GRINDER":38,"TALENT":35,"SEMI_PRO":28,"STREAMER":31,"STUDENT":24,"CASUAL":22,"VETERAN":15}
+
+# Pure clock-only factor; safe to share across a cooperative queue scan.
+static func ranked_time_factor(minute: int) -> float:
+	var hour := float(minute)/60.0
+	var peak := exp(-pow((hour-19.5)/5.5,2.0))
+	return 0.50+0.65*peak
+
 static func wants_ranked(p: Dictionary,day: int,minute: int) -> bool:
+	return _wants_ranked(p,day,minute,-1.0)
+
+static func _wants_ranked(p: Dictionary,day: int,minute: int,time_factor: float) -> bool:
 	var kind := category(p)
 	if monthly_ladder_interest(p,kind,day,minute) and life_roll(p,day,"ladder-life/%d"%floori(float(minute)/15.0))<clampi(roundi(100.0*LifePhase.factor(p,day,"FACEIT")),0,100): return true
 	# Read all mutable inputs at the exact decision point, never before a yield.
@@ -260,10 +271,9 @@ static func wants_ranked(p: Dictionary,day: int,minute: int) -> bool:
 			var result = ClassDB.class_call_static(&"NRNativeCoreV1",&"compute",1,input)
 			if result is PackedFloat64Array and result.size()==1 and (result[0]==0.0 or result[0]==1.0):
 				return result[0]==1.0
-	var base := float({"T1":16,"T2":20,"T3":25,"GRINDER":38,"TALENT":35,"SEMI_PRO":28,"STREAMER":31,"STUDENT":24,"CASUAL":22,"VETERAN":15}.get(kind,22))
-	var hour := float(minute)/60.0
-	var peak := exp(-pow((hour-19.5)/5.5,2.0))
-	var chance := base*(0.50+0.65*peak)*daily_mode_interest(p,day,"FACEIT")*weekend_interest(p,day)
+	var base := float(RANKED_ARRIVAL_BASE.get(kind,22))
+	var factor := ranked_time_factor(minute) if time_factor<0.0 else time_factor
+	var chance := base*factor*daily_mode_interest(p,day,"FACEIT")*weekend_interest(p,day)
 	if Athlete.is_athlete(p):
 		chance *= float(Athlete.config(p).get("chance",38))/100.0
 	if marathon(p,day):
