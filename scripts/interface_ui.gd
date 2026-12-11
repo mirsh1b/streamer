@@ -1316,6 +1316,7 @@ const RU := {
 }
 
 static func translate(value: String, _language: String = "ru") -> String:
+	if _language.to_lower() == "en": return value
 	if value == "INJURED": return "ТРАВМИРОВАН"
 	if value == "Injured. Rest or advance time to recover.": return "Травма. Отдохни или перемотай время для восстановления."
 	return str(RU.get(value, value))
@@ -1323,7 +1324,9 @@ static func translate(value: String, _language: String = "ru") -> String:
 static func load_preferences(path: String = PREFS_PATH) -> Dictionary:
 	var config := ConfigFile.new()
 	config.load(path)
-	return {"language": "ru", "scale": SCALE_DEFAULT, "animations": bool(config.get_value("interface", "animations", true))}
+	var language := str(config.get_value("interface", "language", "ru")).to_lower()
+	if language not in ["ru","en"]: language = "ru"
+	return {"language": language, "scale": SCALE_DEFAULT, "animations": bool(config.get_value("interface", "animations", true))}
 
 static func scale_index(_scale: float) -> int:
 	return 0
@@ -1340,7 +1343,8 @@ static func compact_card_height(requested: float) -> float:
 
 static func save_preferences(_language: String, _scale: float, animations: bool, path: String = PREFS_PATH) -> Error:
 	var config := ConfigFile.new()
-	config.set_value("interface", "language", "ru")
+	var language := "en" if _language.to_lower() == "en" else "ru"
+	config.set_value("interface", "language", language)
 	config.set_value("interface", "scale", SCALE_DEFAULT)
 	config.set_value("interface", "density_version", DENSITY_VERSION)
 	config.set_value("interface", "animations", animations)
@@ -1530,8 +1534,8 @@ const ROLE_LINES_RU := {"Can I have my main role?":"Можно мне мою о�
 static var _event_regex: Array[RegEx] = []
 
 static func event_text(value: String, _language: String = "ru") -> String:
-	var language := "ru"
-	if value.is_empty():
+	var language := "en" if _language.to_lower() == "en" else "ru"
+	if language == "en" or value.is_empty():
 		return value
 	if RU.has(value):
 		return str(RU[value])
@@ -1579,7 +1583,8 @@ static func event_text(value: String, _language: String = "ru") -> String:
 
 
 static func career_status(value: String, _language: String = "ru") -> String:
-	var language := "ru"
+	var language := "en" if _language.to_lower() == "en" else "ru"
+	if language == "en": return value
 	var divider := value.rfind(" / ")
 	if divider >= 0:
 		var suffix := value.substr(divider+3)
