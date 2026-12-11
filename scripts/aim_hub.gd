@@ -454,11 +454,63 @@ static func cup_willingness(c: Dictionary,p: Dictionary,reg: Dictionary,day: int
 	var fatigue := float(Form.ensure(p)["fatigue"])
 	willingness*=clampf((60.0-fatigue)/30.0,0.0,1.0)
 	willingness*=0.75+0.50*float(Activity.life_roll(p,day,"cup-mood",101))/100.0
+	if int(reg.get("interest_version",0))>=3:
+		# Weapons preference is independent of skill: an AWP specialist may
+		# still enjoy pistol cups. It is never a hard restriction.
+		var mode := str(reg.get("mode","RIFLE"))
+		var affinity_for_mode := lerpf(0.80,1.20,_cup_trait(p,"mode/"+mode))
+		var role := str(p.get("preferred_role","")).to_upper()
+		if role=="AWP" and mode=="AWP": affinity_for_mode*=1.14
+		willingness*=affinity_for_mode
 	# The special identity retains a genuine competitive preference, but
 	# never receives an unconditional invitation or a free entry.
 	if Special.is_identity(id) and Special.wants_cup(day):
 		willingness*=1.30
 	return clampf(willingness,0.0,0.92)
+
+# A confirmed entry reserves the advertised competition window only for
+# other cup signups. It does not force the NPC out of ordinary life.
+static func _cup_entry_conflict(c: Dictionary,id: String,reg: Dictionary) -> bool:
+	var start := int(reg.get("close",0))
+	var finish := int(reg.get("deadline_stamp",start+120))
+	for other in c.get("aim_hub",{}).get("daily_cups",[]):
+		if not other is Dictionary or str(other.get("id",""))==str(reg.get("id","")): continue
+		if other.get("status","") not in ["OPEN","STARTED"] or not id in other.get("roster",[]): continue
+		var other_start := int(other.get("close",0))
+		var other_finish := int(other.get("deadline_stamp",other_start+120))
+		if start<other_finish and other_start<finish: return true
+	return false
+
+# Optional preference for saving one's evening for a later, more attractive
+# cup. The comparison uses only public event information, not other NPCs'
+# hidden intentions. A possible future event is not a guaranteed seat.
+static func _prefers_later_cup(c: Dictionary,p: Dictionary,reg: Dictionary,day: int,at: int,current: float) -> bool:
+	var id := str(p.get("id",""))
+	var start := int(reg.get("close",0))
+	var finish := int(reg.get("deadline_stamp",start+120))
+	var best := current
+	for other in c.get("aim_hub",{}).get("daily_cups",[]):
+		if not other is Dictionary or other.get("status","") not in ["OPEN","PENDING"]: continue
+		if int(other.get("format_version",0))!=EVENING_VERSION or str(other.get("id",""))==str(reg.get("id","")): continue
+		var later := int(other.get("close",0))
+		if later<=start or later<=at or later>=day*1440: continue
+		if other.get("roster",[]).size()>=int(other.get("capacity",0)) or id in other.get("roster",[]): continue
+		if _cup_entry_conflict(c,id,other): continue
+		if not Activity.commitment(c,p,day,posmod(later,1440)).is_empty(): continue
+		var evaluation_at := maxi(at,int(other.get("open",at)))
+		var chance := cup_willingness(c,p,other,day,evaluation_at,false)
+		var choice := float(Activity.life_roll(p,day,"cup-choice/"+str(other.get("id","")),10000))/10000.0
+		if choice>=chance: continue
+		# Waiting and uncertain availability reduce the value of the alternative.
+		var patience := _cup_trait(p,"wait-for-prize")
+		var delay := float(later-start)
+		var overlap := later<finish+30
+		var discount := lerpf(0.65,0.93,patience)/(1.0+delay/960.0)
+		if not overlap: discount*=0.78
+		best=maxf(best,chance*discount)
+	if best<=current+0.015: return false
+	var preference := clampf((best-current)/maxf(0.05,best)*lerpf(0.55,1.0,_cup_trait(p,"wait-for-prize")),0.0,0.90)
+	return float(Activity.life_roll(p,day,"cup-defer/"+str(reg.get("id","")),10000))/10000.0<preference
 
 static func _wants_evening_cup(c: Dictionary,p: Dictionary,reg: Dictionary,day: int,at: int,ceiling: bool=false,field: float=-1.0) -> bool:
 	var roll := float(Activity.life_roll(p,day,"cup-choice/"+str(reg.get("id","")),10000))/10000.0
@@ -864,7 +916,7 @@ static func _recruit_evening(c: Dictionary,reg: Dictionary) -> void:
 	var capacity := int(reg["capacity"])
 	# No artificial refill at closing time. The initially interested, eligible
 	# candidates can register; withdrawals leave actual vacant slots.
-	reg["interest_version"]=2
+	reg["interest_version"]=3
 	# More people may consider registering than there are seats. They are
 	# private intentions, not entrants; a full cup closes their attempts.
 	var queue := _cup_candidates(c,rng,capacity*2,[],recruitment_prize(reg),0,capacity==64,reg)
@@ -1247,9 +1299,15 @@ static func _update_registration(c: Dictionary, reg: Dictionary, now: int) -> vo
 			if Injuries.blocked(p,day_at) or Activity.faceit_busy(c,id,registration_busy) or Activity.dm_busy(c,id,day_at,minute_at) or Activity.aim_busy(p,day_at,minute_at) or activity_weight(c,p,true,day_at,recruitment_prize(reg))<=0.0: continue
 		if modern_registration and int(reg.get("interest_version",0))>=2:
 			if not Activity.can_train_aim(c,p,day_at,minute_at,registration_busy): continue
-		if modern_registration and int(reg.get("interest_version",0))>=1:
-			# One stable decision, evaluated against the current paid pool.
-			# Never reroll when the player opens a menu or reloads a save.
+		if modern_registration and int(reg.get("interest_version",0))>=3:
+			if _cup_entry_conflict(c,id,reg): continue
+			var decision_day := floori(float(arrival)/1440.0)+1
+			var willingness := cup_willingness(c,p,reg,decision_day,arrival)
+			var roll := float(Activity.life_roll(p,decision_day,"cup-choice/"+str(reg.get("id","")),10000))/10000.0
+			if roll>=willingness: continue
+			if _prefers_later_cup(c,p,reg,decision_day,arrival,willingness): continue
+		elif modern_registration and int(reg.get("interest_version",0))>=1:
+			# Preserve the previous rules for already-created registration queues.
 			if not _wants_evening_cup(c,p,reg,floori(float(arrival)/1440.0)+1,arrival): continue
 		if _charge_entry(c,reg,id):
 			roster.append(id)
