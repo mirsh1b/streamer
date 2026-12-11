@@ -419,6 +419,8 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			s["minute"] = next_minute - 1440
 			# Midnight resets daily counters, never restores the player without sleep.
 			var previous_age := int(Attributes.ensure(c)["age"])
+			if not npc_only:
+				Attributes.record_history(c,int(c["day"]))
 			var previous_season := int(Rules.sync_season(c)["number"])
 			c["day"] = int(c.get("day", 1)) + 1
 			# Midnight counters reset before starting a possible next official map.
