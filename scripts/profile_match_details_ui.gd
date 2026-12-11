@@ -177,7 +177,7 @@ static func _date_line(ui,card: Dictionary,entry: Dictionary) -> String:
 	var caption := Analysis._history_date({"day":day}) if Analysis.number(day) else loc(ui,"Дата не сохранена","Date unavailable")
 	return caption+" · "+loc(ui,"Время не сохранено","Time unavailable")
 
-static func _name_link(ui,window: Window,grid: GridContainer,p: Dictionary,selected: bool,ink: Color,fill: Color) -> Button:
+static func _name_link(ui,window: Node,grid: GridContainer,p: Dictionary,selected: bool,ink: Color,fill: Color) -> Button:
 	var b := Button.new()
 	b.name="ProfileMatchNickname_%d"%grid.get_child_count()
 	b.text=("▸ " if selected else "")+str(p.get("name",p["id"]))
@@ -205,7 +205,7 @@ static func _name_link(ui,window: Window,grid: GridContainer,p: Dictionary,selec
 	grid.add_child(b)
 	return b
 
-static func _elo_cell(ui,window: Window,grid: GridContainer,p: Dictionary,fill: Color,ink: Color) -> void:
+static func _elo_cell(ui,window: Node,grid: GridContainer,p: Dictionary,fill: Color,ink: Color) -> void:
 	var data := NewsBoard.rating(ui.career,p)
 	var elo := int(data["elo"])
 	var cell := Button.new()
@@ -245,7 +245,7 @@ static func _elo_cell(ui,window: Window,grid: GridContainer,p: Dictionary,fill: 
 	cell.tooltip_text+="\n"+loc(ui,"Открыть профиль","Open profile")
 	_pass(row)
 
-static func _table(ui,window: Window,parent: Control,board: Array,side: int,id: String,rounds: int,caption: String,score: int,tint: Color,mvp: String="",other: int=-1) -> void:
+static func _table(ui,window: Node,parent: Control,board: Array,side: int,id: String,rounds: int,caption: String,score: int,tint: Color,mvp: String="",other: int=-1) -> void:
 	var team := board.filter(func(p): return int(p.get("team",-1))==side)
 	var team_ink:=ResultBadge.tint(ResultBadge.outcome(score,other)) if other>=0 else tint
 	var box := _panel(parent,Color("#101c2c"),team_ink.darkened(0.60))
@@ -276,7 +276,7 @@ static func _table(ui,window: Window,parent: Control,board: Array,side: int,id: 
 	var state := {"key":"kills","descending":true}
 	_fill_table(ui,window,grid,team,id,rounds,state,mvp)
 
-static func _fill_table(ui,window: Window,grid: GridContainer,team: Array,id: String,rounds: int,state: Dictionary,mvp: String) -> void:
+static func _fill_table(ui,window: Node,grid: GridContainer,team: Array,id: String,rounds: int,state: Dictionary,mvp: String) -> void:
 	if not is_instance_valid(grid) or not is_instance_valid(window): return
 	Analysis.clear(grid)
 	var headings := ["LVL / ELO",loc(ui,"Игрок","Player"),loc(ui,"Роль","Role"),loc(ui,"ELO ДО → ПОСЛЕ","ELO BEFORE → AFTER"),"K","D","A","ADR","HS%","Rating"]
@@ -377,9 +377,13 @@ static func _fill_table(ui,window: Window,grid: GridContainer,team: Array,id: St
 		var rating_fill:=fill.lerp(rating_tint,0.12) if rating_tint!=ink else fill
 		_cell(ui,grid,_metric(p,"rating",2),66,rating_tint,rating_fill,true)
 
-static func _open_match_player(ui,window: Window,p: Dictionary) -> void:
-	if not is_instance_valid(window) or not window.visible: return
+static func _open_match_player(ui,window: Node,p: Dictionary) -> void:
+	if not is_instance_valid(window): return
 	var id := str(p["id"])
+	if not window is Window:
+		ui._open_profile(id)
+		return
+	if not window.visible: return
 	if not ui.match_busy and not ui.activity_busy and not ui.planner_running and not ui.dm_waiting and not World.profile(ui.career,id).is_empty():
 		var context: Dictionary=window.get_meta("return_context",{}).duplicate(false)
 		context["target"]=id
@@ -413,6 +417,12 @@ static func _summary_metric(ui,parent: Control,title: String,value: String,tint:
 	amount.mouse_filter=Control.MOUSE_FILTER_PASS
 
 static func open(ui,profile: Dictionary,entry: Dictionary,frozen: Dictionary={}) -> void:
+	if frozen.is_empty() and ui.faceit_workspace and not ui.match_busy and not ui.activity_busy and not ui.planner_running and not ui.dm_waiting and not ui.role_selecting:
+		var archived := Archive.resolve(ui.career,str(profile["id"]),entry)
+		if not archived.is_empty():
+			ui.set_meta("faceit_archive_view",{"profile":profile.duplicate(false),"entry":entry.duplicate(true),"card":archived,"scroll":ui.page_scroll.scroll_vertical,"tab":ui.profile_tab,"view":ui.get_meta("ProfileFACEITView",0)})
+			ui._show_page("FACEIT")
+			return
 	var role_dialog := ui.get_node_or_null("PlayerRoleChoice") as Window
 	if is_instance_valid(role_dialog) and role_dialog.visible: return
 	var old: Node=ui.get_node_or_null("ProfileMatchDetails")
@@ -613,3 +623,53 @@ static func open(ui,profile: Dictionary,entry: Dictionary,frozen: Dictionary={})
 	window.popup_centered(Vector2i(maxi(1,mini(1640,int(viewport.x)-32)),maxi(1,mini(1000,int(viewport.y)-54))))
 	var reveal := background.create_tween()
 	reveal.tween_property(background,"modulate:a",1.0,0.19).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+# Read-only archived match page: never touches the player's live room or result.
+static func build_archive(ui, parent: Control) -> void:
+	var context: Dictionary=ui.get_meta("faceit_archive_view",{})
+	var card: Dictionary=context.get("card",{})
+	var profile: Dictionary=context.get("profile",{})
+	var entry: Dictionary=context.get("entry",{})
+	var id:=Archive.recorded_id(card,str(profile.get("id","")),entry)
+	var side:=0
+	for p in card.get("scoreboard",[]):
+		if str(p["id"])==id: side=int(p["team"]); break
+	var own:=int(card.get("our_score",0) if side==0 else card.get("enemy_score",0))
+	var other:=int(card.get("enemy_score",0) if side==0 else card.get("our_score",0))
+	var head:=_panel(parent,Color("#191c21"),Color("#65402b"))
+	var line:=HBoxContainer.new()
+	head.add_child(line)
+	var back: Button=ui._button(loc(ui,"← Назад к профилю","← Back to profile"),func():
+		ui.remove_meta("faceit_archive_view")
+		ui._open_profile(str(profile["id"]),str(context["tab"]))
+		ui.set_meta("ProfileFACEITView",context["view"])
+		ui._show_page("PROFILE")
+		ui.page_scroll.set_deferred("scroll_vertical",int(context["scroll"])),false)
+	line.add_child(back)
+	_hero_label(ui,line,"FACEIT  /  "+loc(ui,"ЗАВЕРШЁННЫЙ МАТЧ","COMPLETED MATCH"),18,ORANGE)
+	var hero:=HBoxContainer.new()
+	head.add_child(hero)
+	hero.add_child(Art.view(Art.map_art(str(card.get("map",""))),Vector2(180,82)))
+	var info:=VBoxContainer.new()
+	hero.add_child(info)
+	_hero_label(ui,info,str(card.get("map","")).to_upper()+"   "+str(own)+" : "+str(other),30,WHITE)
+	_label(ui,info,_date_line(ui,card,entry),13,MUTED)
+	_label(ui,info,"MATCH #"+str(entry.get("profile_match_id",entry.get("prehistory_id","—"))),12,MUTED)
+	var nav:=HBoxContainer.new()
+	parent.add_child(nav)
+	var body:=VBoxContainer.new()
+	parent.add_child(body)
+	var best:=RatingPanel.best_recorded(card)
+	var show:=func(key: String):
+		Analysis.clear(body)
+		match key:
+			"TABLE":
+				_table(ui,parent,body,card["scoreboard"],side,id,own+other,loc(ui,"КОМАНДА ИГРОКА","PLAYER TEAM"),own,ORANGE,str(best.get("id","")),other)
+				_table(ui,parent,body,card["scoreboard"],1-side,id,own+other,loc(ui,"СОПЕРНИКИ","OPPONENTS"),other,MUTED,str(best.get("id","")),own)
+			"ROUNDS": Analysis.rounds_view(ui,body,card,side)
+			"COMPARE": Analysis.comparison(ui,body,card["scoreboard"],id,own+other)
+			"ELO": Analysis.elo_history(ui,body,card["scoreboard"],id)
+	for tab in [["TABLE",loc(ui,"Таблица","Scoreboard")],["ROUNDS",loc(ui,"Раунды","Rounds")],["COMPARE",loc(ui,"Сравнение","Compare")],["ELO","ELO"]]:
+		var key: String=tab[0]
+		nav.add_child(ui._button(str(tab[1]),func(): show.call(key),false))
+	show.call("TABLE")
