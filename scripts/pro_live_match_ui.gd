@@ -78,7 +78,9 @@ static func _event_totals(result: Dictionary) -> Dictionary:
 static func _team(ui,parent: Control,result: Dictionary,side: int,totals: Dictionary) -> void:
 	var lobby: Dictionary=result.get("lobby",{})
 	var roster: Array=lobby.get("ours" if side==0 else "theirs",[])
-	var fallback_tag:=str(roster[0].get("team_tag",roster[0].get("club_tag",roster[0].get("name","TEAM"))) if not roster.is_empty() else ("TEAM A" if side==0 else "TEAM B")
+	var fallback_tag: String = "TEAM A" if side == 0 else "TEAM B"
+	if not roster.is_empty():
+		fallback_tag = str(roster[0].get("team_tag", roster[0].get("club_tag", roster[0].get("name", "TEAM"))))
 	var team_data: Dictionary=result.get("team_meta",{}).get(str(side),{})
 	var tag:=str(team_data.get("tag",fallback_tag))
 	var display_name:=str(team_data.get("name",tag))

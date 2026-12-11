@@ -30,7 +30,7 @@ jobs:
           persist-credentials: false
       - uses: chickensoft-games/setup-godot@ac93246ea68518a384c1c280a496e5989341f2f6 # v2
         with:
-          version: 4.7.2
+          version: 4.8
           use-dotnet: false
           include-templates: false
       - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2
@@ -48,13 +48,14 @@ jobs:
           godot_bin=godot
           startup_timeout=4500s
           if [[ "$RUNNER_OS" == Windows ]]; then
-            godot_bin="$(cygpath -u "$USERPROFILE")/godot/Godot_v4.7.2-stable_win64_console.exe"
+            godot_bin="$(cygpath -u "$USERPROFILE")/godot/Godot_v4.8-stable_win64_console.exe"
             diagnostic_home="$(cygpath -u "$RUNNER_TEMP")/nr-startup-diagnostic"
             mkdir -p "$diagnostic_home/roaming" "$diagnostic_home/local"
             export APPDATA="$(cygpath -w "$diagnostic_home/roaming")"
             export LOCALAPPDATA="$(cygpath -w "$diagnostic_home/local")"
           fi
           "$godot_bin" --version | tee test-output/engine.log
+          grep -F "4.8.stable" test-output/engine.log
           import_failed=0
           compile_failed=0
           timeout 360s "$godot_bin" --headless --path . --import 2>&1 | tee test-output/import.log || import_failed=1

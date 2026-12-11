@@ -49,7 +49,7 @@ permissions:
   contents: read
 
 env:
-  GODOT_VERSION: '4.7.2'
+  GODOT_VERSION: '4.8'
 
 # Never interrupt an active candidate. New ordinary pushes replace only the
 # pending automatic hosted request; manual/pinned and local/audit lanes stay separate.
