@@ -485,9 +485,9 @@ const VERIFIED = {
   },
   "npc_0319": {
     "name": "ScreaM",
-    "ru": "Адиль Бенрильтом — бельгийский рифлер, выступавший за ведущие франкоязычные команды Counter-Strike. После выступлений за G2 перешёл в EnVyUs в феврале 2017 года, продолжив карьеру на международной сцене.",
-    "en": "Adil Benrlitom is a Belgian rifler who represented leading French-speaking Counter-Strike teams. After playing for G2, he joined EnVyUs in February 2017 and continued competing internationally.",
-    "source": "https://www.hltv.org/news/19897/official-scream-joins-envyus"
+    "ru": "Адиль «ScreaM» Бенрильтом — бельгийский рифлер, известный исключительной точностью стрельбы и фирменными хедшотами. В 2013 году занял 7-е место, а в 2016-м — 9-е место в рейтинге HLTV Top 20. Стал MVP ECS Season 1 Finals 2016 с рейтингом 1.35 и 69.8% хедшотов на турнире. В NEXT ROUND его альтернативная игровая версия возвращается молодым игроком в прайме.",
+    "en": "Adil “ScreaM” Benrlitom is a Belgian rifler renowned for exceptional precision and signature headshots. He placed 7th in the 2013 and 9th in the 2016 HLTV Top 20. He was MVP of ECS Season 1 Finals 2016 with a 1.35 rating and 69.8% headshots at the event. NEXT ROUND presents an alternate, young prime-era version of the player.",
+    "source": "https://www.hltv.org/news/19610/top-20-players-of-2016-scream-9"
   },
   "npc_0320": {
     "name": "dupreeh",
