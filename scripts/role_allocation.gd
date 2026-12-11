@@ -180,8 +180,14 @@ static func assign_roles(team: Array, wanted: Dictionary, permutations: Array, s
 				value+=clampf(float(p.get("respect",0.0))*0.05,0.0,5.0)
 				value+=_claim_priority_bonus(p,wanted_role)
 				if claimants[role].size()>1:
-					# Role-specific experience is a real tie-breaker, not just a tiny nudge.
-					value+=1.0+minf(5.0,log(1.0+maxf(0.0,float(p.get("role_matches",{}).get(role,0)))))
+					var matches := maxf(0.0,float(p.get("role_matches",{}).get(role,0)))
+					var established_pro := not _reference_role(p).is_empty() or not _contract_tier(p).is_empty() or _legend_bonus(p)>0.0
+					if established_pro:
+						# Professionals' proven role experience carries more weight in a direct conflict.
+						value+=1.0+minf(5.0,log(1.0+matches))
+					else:
+						# Preserve the existing flexible experience weighting for ordinary NPCs.
+						value+=1.0+minf(3.0,log(1.0+matches)*0.7)
 			by_role[role]=value
 		scores.append(by_role)
 	var selected := _pick(scores,permutations,seed_value)
