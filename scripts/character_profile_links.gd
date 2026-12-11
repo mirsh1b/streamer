@@ -184,7 +184,7 @@ static func open_faceit(ui, id: String, unavailable: bool = false) -> void:
 	if is_instance_valid(ui.page_scroll): ui.page_scroll.set_deferred("scroll_vertical",0)
 
 # A compact pre-debut state, not fake zero-valued match metrics.
-static func empty_pro(ui,parent: Control,current_team: String="") -> void:
+static func empty_pro(ui,parent: Control,current_team: String="",archive_only: bool=false) -> void:
 	var frame := PanelContainer.new()
 	frame.name="ProfileProEmptyState"
 	frame.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -209,30 +209,31 @@ static func empty_pro(ui,parent: Control,current_team: String="") -> void:
 	words.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	words.add_theme_constant_override("separation",3)
 	row.add_child(words)
-	var title := _label(loc(ui,"AWAITING FIRST OFFICIAL MAP","ДО ПЕРВОЙ ОФИЦИАЛЬНОЙ КАРТЫ"),13,WHITE)
+	var known_archive_only := archive_only or not current_team.is_empty()
+	var title := _label(loc(ui,"NO OFFICIAL MAPS IN ARCHIVE","НЕТ ОФИЦИАЛЬНЫХ КАРТ В АРХИВЕ") if known_archive_only else loc(ui,"AWAITING FIRST OFFICIAL MAP","ДО ПЕРВОЙ ОФИЦИАЛЬНОЙ КАРТЫ"),13,WHITE)
 	title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	title.clip_text=false
 	words.add_child(title)
-	var detail := _label(loc(ui,"Rating and match history will appear after the first official result.","Рейтинг и история появятся после первой официальной карты.") if current_team.is_empty() else loc(ui,"No official results in the archive yet.","В архиве пока нет официальных результатов."),12,MUTED)
+	var detail := _label(loc(ui,"Rating and match history will appear after the first official result.","Рейтинг и история появятся после первой официальной карты.") if not known_archive_only else loc(ui,"Only recorded official results are shown.","Здесь отображаются только записанные официальные результаты."),12,MUTED)
 	detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	detail.clip_text=false
 	words.add_child(detail)
 
-static func pro_card(ui, parent: Control, p: Dictionary, current_team: String) -> void:
+static func pro_card(ui, parent: Control, p: Dictionary, current_team: String, recorded_maps: Variant=null) -> void:
 	var id := str(p["id"])
 	# A public smurf must not reveal the owner's professional identity.
 	if bool(p.get("is_alias",false)) or id.begins_with("npc_alt_"):
 		return
 	var card: VBoxContainer = ui._card(parent,loc(ui,"PRO STATS · TEAM MATCHES","ПРО-СТАТИСТИКА · КОМАНДНЫЕ МАТЧИ"),"",0)
 	card.name = "CharacterProStats"
-	var played := Stats.player_maps(Stats.filtered(ui.career),id)
+	var played: Array = recorded_maps if recorded_maps is Array else Stats.player_maps(Stats.filtered(ui.career),id)
 	if played.is_empty():
 		var empty_metrics := VBoxContainer.new()
 		empty_metrics.name="CharacterProMetrics"
 		card.add_child(empty_metrics)
 		empty_metrics.set_meta("pro_maps",0)
 		empty_metrics.set_meta("pro_team","")
-		empty_pro(ui,empty_metrics,current_team)
+		empty_pro(ui,empty_metrics,current_team,p.has("retired_day"))
 		return
 	var hint: Label = ui._label(loc(ui,"Official competitive maps only · available archive","Только официальные карты · доступный архив"),12,MUTED,false)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
