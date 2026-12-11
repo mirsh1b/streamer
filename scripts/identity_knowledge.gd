@@ -35,7 +35,8 @@ static func observe(c: Dictionary, observer: String, subject: String, kind: Stri
 		return false
 	var row := {"value": value, "source": source, "day": day}
 	if events.has(event_id):
-		return events[event_id] == row
+		var old: Variant = events[event_id]
+		return old is Dictionary and old.get("value") == value and old.get("source") == source
 	events[event_id] = row
 	facts[kind] = events
 	local[subject] = facts
@@ -55,3 +56,20 @@ static func evidence(c: Dictionary, observer: String, subject: String, kind: Str
 	if not node is Dictionary:
 		return {}
 	return node.duplicate(true)
+
+# Only a message actually read or answered is evidence. Legacy messages
+# without explicit LINK authorship are deliberately not reconstructed.
+static func read_link_message(c: Dictionary, observer: String, message: Dictionary, day: int) -> bool:
+	var subject: Variant = message.get("id")
+	var name: Variant = message.get("name")
+	var uid: Variant = message.get("link_uid")
+	var seq: Variant = message.get("seq")
+	if not subject is String or not name is String or not uid is String:
+		return false
+	if subject == observer or not valid_person(subject) or uid != Identity.uid_for(subject) or not Identity.valid_name(name):
+		return false
+	if not (seq is int or seq is float):
+		return false
+	if not is_finite(float(seq)) or float(seq) < 1 or float(seq) > 9007199254740991.0 or floor(float(seq)) != float(seq):
+		return false
+	return observe(c, observer, subject, "link_name", name, "direct", "link-group:%d" % int(seq), day)
