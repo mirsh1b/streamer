@@ -5,6 +5,7 @@ const TACTICS := ["BALANCED","FAST","DEFAULT"]
 const REASONS := ["ELIMINATION","DEFUSE","BOMB EXPLODED","TIME EXPIRED"]
 const WEAPONS := {"PISTOL":0,"SMG":1,"RIFLE":2,"AWP":3}
 const Perf = preload("res://scripts/match_performance.gd")
+const Form = preload("res://scripts/player_form.gd")
 const Ranked = preload("res://scripts/ranked_match_model.gd")
 const RoundV4 = preload("res://scripts/faceit_round_model.gd")
 const Positions = preload("res://scripts/ct_positions.gd")
@@ -64,7 +65,7 @@ func _phase_data(sim,i:int,weapon:String,ct:bool,tactic:String,code:int) -> Pack
 
 func _input(sim,ct:int,tactic:String,enemy:String,emergency:bool,captain:Array,site:String) -> PackedFloat64Array:
 	_prepare(sim)
-	var data := PackedFloat64Array([mini(sim.round_balance_model,4),ct,TACTICS.find(tactic),TACTICS.find(enemy),int(emergency),sim.decider_team,sim.cohesion[0],sim.cohesion[1],sim.morale[0],sim.morale[1],int(int(sim.meta_snapshot.get("serial",0))>0),int(sim.chemistry_active)])
+	var data := PackedFloat64Array([sim.round_balance_model,ct,TACTICS.find(tactic),TACTICS.find(enemy),int(emergency),sim.decider_team,sim.cohesion[0],sim.cohesion[1],sim.morale[0],sim.morale[1],int(int(sim.meta_snapshot.get("serial",0))>0),int(sim.chemistry_active)])
 	data.append_array(pair_factors)
 	data.append_array(PackedFloat64Array(captain))
 	var anchors: Array = RoundV4.ANCHORS.get(str(sim.result["map"]).to_upper(),{}).get(site,[])
@@ -133,7 +134,7 @@ static func _valid(trace: PackedFloat64Array) -> bool:
 	return true
 
 func run(sim,ct:int,tactic:String,enemy:String,emergency:bool,captain:Array,site:String) -> PackedFloat64Array:
-	if not sim.match_constants_enabled or not sim.round_terms_enabled or not sim.power_cache_enabled or sim.round_balance_model not in [1,2,3,4,5,Perf.LOW_VARIANCE_VERSION] or Ranked.VERSION!=3 or RoundV4.VERSION!=4: return PackedFloat64Array()
+	if not sim.match_constants_enabled or not sim.round_terms_enabled or not sim.power_cache_enabled or sim.round_balance_model not in [1,2,3,4,5,Perf.LOW_VARIANCE_VERSION,Form.COMBAT_BALANCE_VERSION] or Ranked.VERSION!=3 or RoundV4.VERSION!=4: return PackedFloat64Array()
 	var data := _input(sim,ct,tactic,enemy,emergency,captain,site)
 	var saved_rng: int = sim.rng.state
 	var trace = ClassDB.class_call_static(&"NRNativeRoundV1",&"combat_checked" if _checked_combat else &"combat",data,sim.rng)
