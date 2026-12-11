@@ -19,12 +19,22 @@ const WEIGHTS = {
 	"PISTOL": {"aim": 0.30, "reaction": 0.22, "movement": 0.20, "crosshair": 0.18, "clutch": 0.10},
 	"AWP": {"aim": 0.27, "reaction": 0.35, "movement": 0.08, "crosshair": 0.18, "positioning": 0.07, "clutch": 0.05}
 }
-# Real Counter-Strike map names are selected deterministically per duel.
-# Mode-specific pools keep AWP and pistol sessions on believable map rotations.
+# Dedicated Counter-Strike 2 Workshop maps for AIM 1v1 duels.
+# Workshop item IDs are kept in comments so every displayed name is traceable.
+# RIFLE: aim_redline (3162558887), 1v1 aim map (3401556007)
+# PISTOL: 1v1 Pistol Aim Pro (3076226447), aim_pistol_cs2 (3778249348)
+# AWP: AWP LEGO 2 (official) (3077655898), awp_india (3070290869)
 const MAP_POOLS = {
-	"RIFLE": ["MIRAGE", "INFERNO", "ANCIENT", "NUKE", "ANUBIS"],
-	"PISTOL": ["MIRAGE", "DUST II", "INFERNO", "ANCIENT", "NUKE"],
-	"AWP": ["DUST II", "MIRAGE", "ANCIENT", "NUKE", "ANUBIS"]
+	"RIFLE": ["aim_redline", "1v1 aim map"],
+	"PISTOL": ["1v1 Pistol Aim Pro", "aim_pistol_cs2"],
+	"AWP": ["AWP LEGO 2 (official)", "awp_india"]
+}
+
+# First Workshop map is the default label used by AIM mode-selection cards.
+const MAPS = {
+	"RIFLE": "aim_redline",
+	"PISTOL": "1v1 Pistol Aim Pro",
+	"AWP": "AWP LEGO 2 (official)"
 }
 
 static func map_for_mode(mode: String, seed_value: int) -> String:
