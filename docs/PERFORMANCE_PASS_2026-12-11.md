@@ -40,3 +40,13 @@ Base revision c1a1e7748da6e12b8675883ba1405d7be303a418.
 - Extend existing codec, worker and artwork fixtures to cover Unicode frame boundaries, exact digest/readback, incomplete header refusal, reference release and fallback-art sharing.
 
 Validation: inspected exact source changes and main commit references only. No Godot compile, regression execution, career simulation, CI dispatch, memory benchmark, frame-time trace or measured compression throughput in this pass. Before release, verify seeded serial/parallel results, actual disk recovery, large multilingual checkpoints, ranking filter/sort parity and full current-build UI. Compare 5- and 10-year runs for memory high-water mark, save size/time, CPU utilization, frame times and actual simulation distributions. Historical records must not be discarded to obtain lower memory numbers. No changes to balance, NPC population or gameplay frequencies intended.
+
+## Follow-up: daily NPC normalization and LIVE candidate ordering
+
+Base revision: 76ad08039aafdad7031681875287fb5b1b374624.
+
+- Daily NPC development: Attributes.sync_age now returns the exact normalized development dictionary it already produced. living_world.daily reuses it instead of immediately calling Attributes.ensure a second time for the same NPC. The final OVR calculation is also omitted because age synchronization already refreshes it, and prospect setback decay refreshes it itself when it changes attributes. Age, caps, talent, progression, special-identity arcs and skill values remain on their existing paths.
+- Daily NPC condition: remove the preliminary Form.ensure call from the per-player loop. The clocked path initializes condition in LifePhase.update; the background path initializes it in Form.npc_sleep; the later live-condition read still uses Form.ensure. Injury and training updates remain in the same order.
+- LIVE matchmaking: sort the eligible candidate roster once by descending Elo. Subsequent iterations only filter that array; party formation and ranked-pool selection work on separate copies. Remove the repeated full-roster sort inside the room-spawn loop while retaining candidate order, waiting-time selection, seeded RNG calls, party selection and room order.
+
+Static source review only. No Godot compile, tests, simulation, CI dispatch or runtime benchmark executed, per owner instruction. These are reductions in repeated source operations, not a measured FPS/day-time claim. Before reporting a numeric gain, compare equivalent current-main workloads and verify seeded matchmaking/settlement parity.
