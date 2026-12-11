@@ -90,3 +90,30 @@ The requested behavior-detection scope is implemented in the source: settled per
 Read-time hardening: validate the actual signed-in account UID against both frozen message stamps and the contact's physical operator slot; reject future/expired messages, mismatched stamps, recalled/action responses and conflicting mirrors. Player observations are dated by the actual visible read, not the original send/reply date; opening an inbox cannot recreate the NPC's earlier delivery knowledge. Existing exact-visible mirror validation and read receipt behavior are preserved. Canonical event deduplication retains conflicting evidence and avoids consuming history with equivalent prefixes. Autonomous rumor cooldowns fail closed on malformed/read-only state and are suppressed during prehistory. No extra simulation loop, random draws, economic or sanctions changes.
 
 The 35-check communication fixture and 14-check visibility fixture were updated for this contract; these new revisions were not executed, per the user's no-test/no-simulation instruction. Earlier isolated passing results above apply only to their recorded blobs. The requested development increment is handed off without claiming a verified build or closing the full stage 7 gate. Runtime/SaveManager/visual and long-career regression remain deferred; no invented NPC text or new separate chat simulation is added.
+
+## Local verification requested by the owner (2026-12-11)
+
+Snapshot checked: `33e65be97a7ff18f723ad921f83041650ecc8533`. After the run, all eleven fixture files and tested stage-7 implementation blobs were unchanged at main `feedf2ffbe25a3345ae21e6210d21890fb45d244`. Godot 4.7.2.stable.official.ed1daf0bf, Linux, isolated local project.
+
+| Suite | Checks | Failures |
+|---|---:|---:|
+| identity_recognition_test | 28 | 0 |
+| identity_disclosure_history_test | 21 | 0 |
+| identity_communication_visibility_test | 14 | 0 |
+| identity_communication_test | 35 | 0 |
+| identity_encounters_test | 18 | 0 |
+| identity_encounter_memory_test | 43 | 0 |
+| identity_encounter_archive_test | 10 | 0 |
+| identity_encounter_integration_test | 32 | 0 |
+| identity_recognition_ui_test | 16 | 0 |
+| identity_boost_evidence_test | 23 | 0 |
+| identity_encounter_refs_test | 16 | 0 |
+| **Total** | **256** | **0** |
+
+All eleven processes exited 0. Exact tested core blobs: recognition 72a1fd2779073cb0cc8229faaaa0b4411c9e199d, disclosure history d77c263ca2a74035f607de5b6e952c3743e5cff4, suspicion 1734e759bfdfb9af8a2b192935ebceca2f603851, communication 79270970af5889dfec4fb34581b2edf25e67ebc1, encounters 68f56be1d65d2c7387de01bf33d0f3f1cfa146ee, memory 4d785bc1293a35e5679ee4fad9ef916941ef15eb, refs 2d723ca01297c85c0ef28b08cc42e5d676bafb15, archive 0954a33458fd530668ee7e511dcd80785c9add0d, boost dossier f037e521af69c2c896ac8db4df61593d426dd3a3, UI be913d4f2ece9dafbe0b527fbd914aa24443e537. Existing isolated dependency copies (including match-session capture and LINK identity helpers) are not a full exact main checkout; the session dependency changed in parallel. UI fixtures instantiate actual controls with a fake host, not the current full game. Archive fixtures and JSON round trips are not SaveManager disk integration.
+
+Reference-window benchmark: 62,382 us old versus 16,851 us optimized, median of seven repeats over 1,300 synthetic observer windows (3.70x for this operation only); 5,000 seeded equivalence cases passed. No claim about overall world speed.
+
+Existing Identity lifecycle validation run [48775533203](https://github.com/mirsh1b/streamer/actions/runs/48775533203) failed on older revision ed6b869b09417a0ffe01ed93c8f5a1f9d247c5e3 at identity_match_session_test (37/38, save roundtrip), before reaching recognition. Current test now compares numeric JSON values across integral/float types, but a full current-session regression has not been run here. Successful Windows export alone is not evidence that the identity suite passed. Previous failure not claimed fixed by this pass.
+
+Stage 7 targeted regression is green. Full current-project compile, real SaveManager disk checkpoint/reload, production transaction/revocation/social lifecycle, live graphical verification and long-career overhead gates remain open. Direct git checkout blocked by DNS; no full current Linux source package available in this pass. No code, balance or sanction changes; no world/calendar simulation or GitHub Actions dispatch; no user save modified. Stage remains IN PROGRESS.
