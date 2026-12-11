@@ -126,3 +126,39 @@ static func _account_changes(ui,parent: Control,uid: String,day: int,ru: bool) -
 			"COMMUNICATION": labels.append("общение" if ru else "communication")
 	if not labels.is_empty(): _text(ui,pane,", ".join(labels),12,INK)
 	_text(ui,pane,"Это не доказательство буста или смены владельца. Форма, роль и случайность тоже меняются." if ru else "This is not proof of boosting or ownership change. Form, roles and chance also vary.",11,MUTED)
+	var timeline:=AccountSuspicion.timeline(ui.career,"you",uid,day)
+	if timeline.is_empty(): return
+	var toggle:=Button.new()
+	toggle.name="AccountEvidenceHistoryToggle"
+	toggle.text=("История наблюдений · %d" if ru else "Observation history · %d")%timeline.size()
+	toggle.alignment=HORIZONTAL_ALIGNMENT_LEFT
+	toggle.toggle_mode=true
+	toggle.custom_minimum_size.y=34
+	pane.add_child(toggle)
+	var history:=VBoxContainer.new()
+	history.name="AccountEvidenceHistory"
+	history.add_theme_constant_override("separation",4)
+	history.hide()
+	pane.add_child(history)
+	# Lazy details; opening/closing never records more evidence.
+	toggle.toggled.connect(func(open: bool):
+		history.visible=open
+		if not open or history.get_child_count()>0: return
+		var scroll:=ScrollContainer.new()
+		scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+		scroll.custom_minimum_size.y=minf(260.0,maxf(48.0,36.0*timeline.size()))
+		history.add_child(scroll)
+		var rows:=VBoxContainer.new()
+		rows.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		rows.add_theme_constant_override("separation",5)
+		scroll.add_child(rows)
+		var channel_names: Dictionary={"STYLE":["Стиль игры","Play style"],"PERFORMANCE":["Результативность","Performance"],"COMMUNICATION":["Ответ на критику","Response to criticism"],"RUMOR":["Личный разговор","Private conversation"]}
+		var kind_names: Dictionary={"SUPPORT":["Отклонение","Change observed"],"COUNTER":["Привычное поведение","Usual behavior"],"HEARSAY":["Непроверенный слух","Unverified hearsay"],"DISPUTED":["Противоречивые записи","Conflicting records"]}
+		for row in timeline:
+			var kind:=str(row["kind"])
+			var channel: Array=channel_names.get(row["channel"],["Наблюдение","Observation"])
+			var label: Array=kind_names.get(kind,["Неизвестно","Unknown"])
+			var tint:=ACCENT if kind=="SUPPORT" or kind=="HEARSAY" else COUNTER
+			_text(ui,rows,"%s %d · %s — %s"%["День" if ru else "Day",int(row["day"]),str(channel[0 if ru else 1]),str(label[0 if ru else 1])],12,tint)
+		_text(ui,rows,"История охватывает последние 90 игровых дней. Слухи не учитываются как доказательства." if ru else "History covers the last 90 in-game days. Hearsay never counts as direct evidence.",11,MUTED)
+	)
