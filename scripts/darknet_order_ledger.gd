@@ -138,13 +138,17 @@ static func settlement_key(contract: Dictionary,executor: String) -> String:
 	return JSON.stringify([id,uid,client,executor,accepted,int(contract.get("settlement_serial",0))]).sha256_text()
 
 static func begin_contract(s: Dictionary,contract: Dictionary) -> void:
-	var serial:=maxi(0,int(s.get("settlement_serial",0)))+1
+	var serial:=maxi(0,int(s.get("settlement_serial",0)))
+	# Preserve known allocated serials when loading an older counter.
+	for row in [s.get("active",{})]+s.get("npc_active",{}).values()+s.get("history",[])+s.get("npc_history",[]):
+		if row is Dictionary: serial=maxi(serial,int(row.get("settlement_serial",0)))
+	serial+=1
 	s["settlement_serial"]=serial
 	contract["settlement_serial"]=serial
 
 static func already_settled(s: Dictionary,contract: Dictionary,executor: String) -> bool:
 	var key:=settlement_key(contract,executor)
-	if key.is_empty(): return false
+	if key.is_empty(): return true
 	var receipts: Variant=s.get("settlement_receipts",{})
 	if not receipts is Dictionary: return true
 	if receipts.has(key): return true
@@ -162,6 +166,7 @@ static func mark_settled(s: Dictionary,contract: Dictionary,executor: String) ->
 	var key:=settlement_key(contract,executor)
 	if key.is_empty(): return
 	if not s.has("settlement_receipts"): s["settlement_receipts"]={}
+	if not s["settlement_receipts"] is Dictionary: return
 	s["settlement_receipts"][key]=true
 
 # A stamped match must belong to this borrowed account and this operator.
