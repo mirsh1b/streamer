@@ -122,7 +122,8 @@ func _run() -> void:
 	search.text_changed.emit("no_match_9888")
 	var history := game.find_child("LinkGroupHistory",true,false) as ScrollContainer
 	for child in history.get_child(0).get_children():
-		if child is Control: assert(not child.visible)
+		var control := child as Control
+		if control != null: assert(not control.visible)
 	search.text_changed.emit("")
 	root.size=Vector2i(1280,720)
 	game.call("_set_social_tab","GROUPS")
