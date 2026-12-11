@@ -7,30 +7,65 @@ const FIT = {"ENTRY":["aim","reaction","movement"],"AWP":["aim","reaction","posi
 
 const Nicknames = preload("res://scripts/npc_nicknames.gd")
 const Respect = preload("res://scripts/player_respect.gd")
-const GameData = preload("res://scripts/game_data.gd")
-static var _club_tier_cache: Dictionary = {}
-static var _club_tier_cache_ready := false
-static var _club_tier_cache_mutex := Mutex.new()
 
-# Build the immutable roster-tier lookup once. LIVE can restore several matches
-# concurrently, so never let worker threads initialize this shared Dictionary.
+# Immutable snapshot of GameData.scene_rosters() tiers. Role assignment also
+# runs inside LIVE/background worker threads, so it must not traverse scene
+# data or touch Godot Nodes while resolving a player's club tier.
+const CLUB_TIER_BY_TAG := {
+	"POL": "T3",
+	"LBC": "T3",
+	"NTH": "T3",
+	"VRS036": "T3",
+	"VRS037": "T3",
+	"VRS038": "T3",
+	"VRS039": "T3",
+	"VRS040": "T3",
+	"VRS041": "T3",
+	"VRS042": "T3",
+	"VRS043": "T3",
+	"VRS044": "T3",
+	"VRS045": "T3",
+	"VRS046": "T3",
+	"VRS047": "T3",
+	"VRS048": "T3",
+	"VNT": "T2",
+	"CDF": "T2",
+	"ZHR": "T2",
+	"VRS020": "T2",
+	"VRS021": "T2",
+	"VRS022": "T2",
+	"VRS023": "T2",
+	"VRS024": "T2",
+	"VRS025": "T2",
+	"VRS026": "T2",
+	"VRS027": "T2",
+	"VRS028": "T2",
+	"VRS029": "T2",
+	"VRS030": "T2",
+	"VRS031": "T2",
+	"VRS032": "T2",
+	"AUR": "T1",
+	"VRX": "T1",
+	"NVP": "T1",
+	"VRS001": "T1",
+	"VRS005": "T1",
+	"VRS006": "T1",
+	"VRS007": "T1",
+	"VRS008": "T1",
+	"VRS009": "T1",
+	"VRS010": "T1",
+	"VRS011": "T1",
+	"VRS012": "T1",
+	"VRS013": "T1",
+	"VRS014": "T1",
+	"VRS015": "T1",
+	"VRS016": "T1"
+}
+
+# Kept as the shared initialization entry point used by RoleSystem. The tier
+# lookup is now a static immutable table and needs no thread-affine warmup.
 static func warm_cache() -> void:
-	if _club_tier_cache_ready:
-		return
-	_club_tier_cache_mutex.lock()
-	if not _club_tier_cache_ready:
-		var tiers: Dictionary = {}
-		for division in GameData.scene_rosters():
-			var division_tier := str(division.get("tier", "")).to_upper()
-			for club in division.get("teams", []):
-				if not club is Dictionary:
-					continue
-				var tag := str(club.get("tag", ""))
-				if not tag.is_empty():
-					tiers[tag] = division_tier
-		_club_tier_cache = tiers
-		_club_tier_cache_ready = true
-	_club_tier_cache_mutex.unlock()
+	pass
 
 static func _reference_id(p: Dictionary) -> String:
 	var id := str(p.get("id", ""))
@@ -77,8 +112,7 @@ static func _contract_tier(p: Dictionary) -> String:
 	var club_tag := str(life.get("club", ""))
 	if club_tag.is_empty():
 		return ""
-	warm_cache()
-	return str(_club_tier_cache.get(club_tag, ""))
+ 	return str(CLUB_TIER_BY_TAG.get(club_tag, ""))
 
 static func _is_amateur(p: Dictionary) -> bool:
 	var raw_life: Variant = p.get("career_life", {})
