@@ -807,7 +807,8 @@ static func _sync_team_friend_links(c: Dictionary, s: Dictionary, index: Diction
 			if member_id.is_empty():
 				continue
 			if member_id == "you":
-				team_ids.append("you")
+				if str(tag) == human_tag:
+					team_ids.append("you")
 				continue
 			if not index.has(member_id):
 				if c.get("npc_generations",{}).get("retired",{}).has(Accounts.owner_id(member_id)):
