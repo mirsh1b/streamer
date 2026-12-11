@@ -487,15 +487,19 @@ static func _pass_mouse_events(node: Node) -> void:
 	for child in node.get_children():
 		_pass_mouse_events(child)
 
-static func _match_surface(ui,surface: Button,content: Control,body: VBoxContainer,opts: Dictionary,match_id: int,alternate: bool) -> void:
+static func _match_surface(ui,surface: Button,content: Control,body: VBoxContainer,opts: Dictionary,match_id: int,alternate: bool,result_card: bool=false) -> void:
 	_pass_mouse_events(content)
 	surface.name="HLTVMatch_"+str(match_id)
 	surface.mouse_filter=Control.MOUSE_FILTER_STOP
 	surface.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	surface.focus_mode=Control.FOCUS_ALL
 	surface.tooltip_text="Открыть подробный протокол матча"
-	var normal_style: StyleBoxFlat = ui._make_style(BG if alternate else Color("#323d49"),LINE,0)
-	var hover_style: StyleBoxFlat = ui._make_style(Color("#3a5064"),BLUE,1)
+	var normal_style: StyleBoxFlat
+	if result_card:
+		normal_style=ui._make_style(Color("#182533") if alternate else Color("#1c2938"),Color("#3a5064"),8)
+	else:
+		normal_style=ui._make_style(BG if alternate else Color("#323d49"),LINE,0)
+	var hover_style: StyleBoxFlat = ui._make_style(Color("#3a5064") if not result_card else Color("#24384b"),BLUE,1)
 	var pressed_style: StyleBoxFlat = ui._make_style(Color("#263c50"),BLUE,1)
 	surface.add_theme_stylebox_override("normal",normal_style)
 	surface.add_theme_stylebox_override("hover",hover_style)
@@ -593,7 +597,7 @@ static func _result_card(ui,box: VBoxContainer,body: VBoxContainer,opts: Diction
 		_result_event_link(ui,meta,body,opts,m,true)
 		team_row.add_child(meta)
 		_result_match_button(ui,team_row,body,opts,m)
-	_match_surface(ui,card,margin,body,opts,int(m["id"]),index%2==0)
+	_match_surface(ui,card,margin,body,opts,int(m["id"]),index%2==0,true)
 
 static func _results(ui,body: VBoxContainer,opts: Dictionary,maps: Array) -> void:
 	var reversed := maps.duplicate()
