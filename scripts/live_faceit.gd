@@ -338,28 +338,62 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 		started += 1
 
 
+# Shared constructor for ordinary viewing and private replay jobs. It owns
+# its engine and never writes to the live cache or persisted room.
+static func _restore_engine(game: Dictionary) -> Simulator:
+	var match_engine := Simulator.new()
+	var frozen: Dictionary = game["lobby"]
+	# Missing versions belong to rooms saved before those rule changes.
+	# Never mutate the persisted lobby during deterministic replay.
+	if not frozen.has("round_balance_model") or not frozen.has("overtime_rules_version") or not frozen.has("rating_model_version"):
+		frozen = frozen.duplicate()
+		if not frozen.has("rating_model_version"):
+			frozen["rating_model_version"] = Simulator.RatingV2.LEGACY
+		if not frozen.has("round_balance_model"):
+			frozen["round_balance_model"] = 1
+		if not frozen.has("overtime_rules_version"):
+			frozen["overtime_rules_version"] = Simulator.ScoreRules.LEGACY
+	match_engine.start_match({}, str(frozen["map"]), int(game["seed"]), frozen)
+	for i in range(int(game["rounds"])):
+		if match_engine.finished:
+			break
+		match_engine.play_round()
+	return match_engine
+
 func engine(game: Dictionary) -> Simulator:
-	var id := str(game["id"])
-	if not simulators.has(id):
-		var match_engine := Simulator.new()
-		var frozen: Dictionary = game["lobby"]
-		# Missing versions belong to rooms saved before those rule changes.
-		# Never mutate the persisted lobby during deterministic replay.
-		if not frozen.has("round_balance_model") or not frozen.has("overtime_rules_version") or not frozen.has("rating_model_version"):
-			frozen = frozen.duplicate()
-			if not frozen.has("rating_model_version"):
-				frozen["rating_model_version"] = Simulator.RatingV2.LEGACY
-			if not frozen.has("round_balance_model"):
-				frozen["round_balance_model"] = 1
-			if not frozen.has("overtime_rules_version"):
-				frozen["overtime_rules_version"] = Simulator.ScoreRules.LEGACY
-		match_engine.start_match({}, str(frozen["map"]), int(game["seed"]), frozen)
-		for i in range(int(game["rounds"])):
-			if match_engine.finished:
-				break
-			match_engine.play_round()
-		simulators[id] = match_engine
+	var id:=str(game["id"])
+	if not simulators.has(id): simulators[id]=_restore_engine(game)
 	return simulators[id]
+
+# Restore only missing engines. Tasks use immutable room inputs while the
+# coordinator is synchronously joined, then publish in original room order.
+# Never schedule a duplicate room ID or enter the pool from a pool worker.
+func _prepare_round_group(games: Array,offset: int,last: int,workers: int) -> Array:
+	var missing: Array=[]
+	var seen: Dictionary={}
+	for i in range(offset,last):
+		var game: Dictionary=games[i]
+		var id:=str(game["id"])
+		if seen.has(id): return []
+		seen[id]=true
+		if not simulators.has(id): missing.append(game)
+	if workers>1 and missing.size()>=2 and (dedicated_coordinator or OS.get_thread_caller_id()==OS.get_main_thread_id()):
+		Simulator.RoleSystem.warm_cache()
+		var restored: Array=[]
+		restored.resize(missing.size())
+		var lock:=Mutex.new()
+		var replay:=func(i: int):
+			var sim:=_restore_engine(missing[i])
+			lock.lock()
+			restored[i]=sim
+			lock.unlock()
+		var task:=WorkerThreadPool.add_group_task(replay,missing.size(),mini(workers,missing.size()),true,"Restore independent LIVE matches")
+		WorkerThreadPool.wait_for_group_task_completion(task)
+		for i in range(missing.size()):
+			if restored[i] is Simulator: simulators[str(missing[i]["id"])]=restored[i]
+	var engines: Array=[]
+	for i in range(offset,last): engines.append(engine(games[i]))
+	return engines
 
 
 func match_result(game: Dictionary) -> Dictionary:
@@ -400,8 +434,8 @@ func advance(career: Dictionary, start: int, minutes: int, excluded: Array = [],
 			var last := cursor
 			var engines: Array = []
 			if workers>1 and last-offset>=MIN_PARALLEL_ROOMS:
-				for i in range(offset,last): engines.append(engine(round_games[i]))
-				_play_round_group(engines,workers)
+				engines=_prepare_round_group(round_games,offset,last,workers)
+				if not engines.is_empty(): _play_round_group(engines,workers)
 			# No room slice or populated engine array is needed on the serial path.
 			for index in range(offset,last):
 				var game: Dictionary = round_games[index]
