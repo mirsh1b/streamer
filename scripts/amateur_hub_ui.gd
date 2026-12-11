@@ -452,6 +452,17 @@ static func _history_button(ui,parent: Control,event: Dictionary,index: int,c: D
 	desc.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	desc.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 
+const TEAM_HISTORY_PAGE_SIZE:=20
+
+static func _change_team_history_page(ui,parent: Control,key: String,own: bool,page: int) -> void:
+	var pages: Dictionary=ui.get_meta("TeamLifeHistoryPages",{})
+	pages[key]=maxi(0,page)
+	ui.set_meta("TeamLifeHistoryPages",pages)
+	for child in parent.get_children():
+		parent.remove_child(child)
+		child.queue_free()
+	build_team_life(ui,parent,key,own)
+
 static func build_team_life(ui,parent: Control,key: String,own: bool) -> void:
 	var c: Dictionary=ui.career
 	var panel:=surface(ui,parent,true)
@@ -514,12 +525,36 @@ static func build_team_life(ui,parent: Control,key: String,own: bool) -> void:
 		button(ui,appointment,"Открыть составы и подробности ↗",_show_session_detail.bind(ui,detail,c,session.duplicate(true),key),false)
 	var history: Array=stats.get("history",[])
 	label(ui,panel,"ИСТОРИЯ КОМАНДЫ · %d"%history.size(),14,INK,true)
+	if stats.has("history_full_since"):
+		label(ui,panel,"Полная история сохраняется с игрового дня %d; более ранние события могли быть ограничены старой версией."%int(stats["history_full_since"]),11,D.MUTED)
 	if history.is_empty():
 		label(ui,panel,"Пока нет завершённых занятий и матчей.",12,D.MUTED)
 	else:
-		for i in range(history.size()):
+		var history_pages: Dictionary=ui.get_meta("TeamLifeHistoryPages",{})
+		var page_count:=maxi(1,ceili(float(history.size())/float(TEAM_HISTORY_PAGE_SIZE)))
+		var history_page:=clampi(int(history_pages.get(key,0)),0,page_count-1)
+		var history_start:=history_page*TEAM_HISTORY_PAGE_SIZE
+		var history_end:=mini(history.size(),history_start+TEAM_HISTORY_PAGE_SIZE)
+		for i in range(history_start,history_end):
 			var event: Dictionary=history[i]
 			_history_button(ui,panel,event,i,c,key,detail)
+		if page_count>1:
+			var pager:=D.row(panel,true,6)
+			var previous:=ui._button("‹",_change_team_history_page.bind(ui,parent,key,own,history_page-1),false)
+			previous.name="TeamLifeHistoryPrevious"
+			previous.disabled=history_page==0
+			previous.custom_minimum_size.x=42
+			D.action(previous,false,D.CYAN)
+			pager.add_child(previous)
+			var page_label:=label(ui,pager,"Страница %d / %d · %d событий"%(history_page+1,page_count,history.size()),12,D.MUTED,true)
+			page_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			page_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+			var next:=ui._button("›",_change_team_history_page.bind(ui,parent,key,own,history_page+1),false)
+			next.name="TeamLifeHistoryNext"
+			next.disabled=history_page>=page_count-1
+			next.custom_minimum_size.x=42
+			D.action(next,false,D.CYAN)
+			pager.add_child(next)
 static func build_promotion(ui,parent: Control,busy: bool) -> void:
 	var c: Dictionary=ui.career
 	var panel:=surface(ui,parent,true)
