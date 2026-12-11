@@ -419,6 +419,9 @@ static func _market_day(c: Dictionary, day: int, index: Dictionary, tree: SceneT
 	# The roster mutates while clubs are visited; without this guard a newly
 	# signed reserve can be bought repeatedly by subsequent clubs on the same day.
 	var moved_today := {}
+	# Routine departures are paced per club, including sales to other clubs.
+	# Emergency replacements (retirement, sanctions) are independent.
+	var outgoing := {}
 	var slice_started := Time.get_ticks_usec()
 	for tag in s["clubs"]:
 		if tree != null and Time.get_ticks_usec()-slice_started >= 8000:
@@ -441,7 +444,11 @@ static func _market_day(c: Dictionary, day: int, index: Dictionary, tree: SceneT
 					role_count += 1
 			var candidate := _find_candidate(pool,str(d["role"]),tier,Roles.skill(p,str(d["role"]))+3.0+Respect.selection_bonus(Respect.score(c,p,0)),c) if not p.is_empty() else {}
 			# Preserve a legal five even during financial trouble; release extras or replace expired starters.
-			if role_count > 1 and (float(d["form"]) < 0.95 or int(b["cash"]) < 0):
+			if role_count > 1 and roster.size()>5 and (float(d["form"]) < 0.95 or int(b["cash"]) < 0):
+				if outgoing.has(tag):
+					d["end"] = day+7
+					continue
+				outgoing[tag] = true
 				roster.remove_at(i)
 				if not p.is_empty():
 					moved_today[str(p["id"])] = true
@@ -449,6 +456,10 @@ static func _market_day(c: Dictionary, day: int, index: Dictionary, tree: SceneT
 			elif not candidate.is_empty():
 				var next := _new_deal(candidate,tier,str(d["role"]),day,0,maxi(0,int(b["cash"])))
 				if affordable(c,tag,maxi(0,int(next["daily"])-int(d["daily"]))):
+					if outgoing.has(tag):
+						d["end"] = day+7
+						continue
+					outgoing[tag] = true
 					roster[i] = next
 					pool.erase(candidate)
 					moved_today[str(candidate["id"])] = true
@@ -486,7 +497,7 @@ static func _market_day(c: Dictionary, day: int, index: Dictionary, tree: SceneT
 			if tree != null and Time.get_ticks_usec()-slice_started >= 8000:
 				await tree.process_frame
 				slice_started = Time.get_ticks_usec()
-			if other == tag:
+			if other == tag or outgoing.has(other):
 				continue
 			var seller: Dictionary = s["clubs"][other]
 			if int(seller["tier"]) > tier or seller["roster"].size() <= 5:
@@ -515,6 +526,7 @@ static func _market_day(c: Dictionary, day: int, index: Dictionary, tree: SceneT
 		if not best_deal.is_empty():
 			var fee := int(best_deal["buyout"])
 			s["clubs"][best_origin]["roster"].erase(best_deal)
+			outgoing[best_origin] = true
 			var bought := best_deal.duplicate(true)
 			bought["end"] = day+CONTRACT_DAYS[tier]
 			bought["signed_day"] = day
