@@ -968,6 +968,21 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	public_name.tooltip_text=nickname
 	public_name.mouse_filter=Control.MOUSE_FILTER_PASS
 	label(info,loc(ui,"Единый профиль личности","Unified player identity"),14,MUTED)
+	var live_bio := preload("res://scripts/link_profile_status.gd").current(person,id,int(ui.career.get("day",1)))
+	# A formerly public FACEIT status is hidden after its connection is revoked.
+	if not live_bio.is_empty() and (live_bio.get("topic")!="FACEIT" or LinkConnections.public_npc(ui.career,p)):
+		var quote := panel(hero,Color("#151d2b"))
+		var quote_skin := style(Color("#151d2b"),accent.darkened(0.55))
+		quote_skin.border_width_left=3
+		quote.get_parent().add_theme_stylebox_override("panel",quote_skin)
+		label(quote,loc(ui,"О СЕБЕ","ABOUT ME"),12,accent)
+		var status_text := label(quote,str(live_bio.get("ru" if ui.ui_language=="ru" else "en","")),16,INK)
+		status_text.name="LinkNpcLiveBio"
+		var bio_calendar = preload("res://scripts/career_calendar.gd")
+		var bio_detail := str(live_bio.get("detail",""))
+		label(quote,loc(ui,"Обновлено","Updated")+" · "+bio_calendar.date_text(int(live_bio["day"]))+(" · "+bio_detail if not bio_detail.is_empty() else ""),12,MUTED)
+	else:
+		label(hero,loc(ui,"Описание пока не добавлено.","No profile description yet."),12,MUTED)
 	var updated := int(appearance.get("updated",0))
 	if updated>0 and updated<=int(ui.career.get("day",1)):
 		var calendar = preload("res://scripts/career_calendar.gd")
@@ -2187,7 +2202,7 @@ static func identity(ui, parent: Control) -> void:
 	name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	label(info,loc(ui,"Личный профиль","Personal profile") if registered else loc(ui,"Профиль ещё не создан","Profile not registered"),14,MUTED)
 	var bio:=str(config.get("bio","")).strip_edges()
-	var bio_label:=label(info,bio.left(120),13,INK)
+	var bio_label:=label(info,bio.left(240),14,INK)
 	bio_label.visible=not bio.is_empty()
 	var preview_status:=label(info,"",11,accent)
 	preview_status.hide()
@@ -2219,14 +2234,17 @@ static func identity(ui, parent: Control) -> void:
 	edit.max_length=32
 	input_style(edit)
 	editor.add_child(edit)
-	label(editor,loc(ui,"О себе · только локальная карточка","About · local profile card only"),12,MUTED)
+	label(editor,loc(ui,"Описание профиля LINK","LINK profile description"),12,MUTED)
 	var about:=LineEdit.new()
 	about.name="LinkIdentityBio"
-	about.max_length=120
-	about.text=bio.left(120)
+	about.max_length=240
+	about.text=bio.left(240)
 	about.placeholder_text=loc(ui,"Например: AWP · ищу стак","e.g. AWP · looking for a stack")
 	input_style(about)
 	editor.add_child(about)
+	var bio_count := label(editor,"%d / 240"%about.text.length(),12,MUTED)
+	bio_count.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	label(editor,loc(ui,"Описание сохраняется в твоём профиле. NPC обновляют свои описания самостоятельно.","Your description is saved in your profile. NPCs update their own descriptions autonomously."),12,MUTED)
 	label(editor,loc(ui,"Цвет оформления","Profile accent"),12,MUTED)
 	var palette:=OptionButton.new()
 	palette.name="LinkIdentityAccent"
@@ -2318,14 +2336,14 @@ static func identity(ui, parent: Control) -> void:
 			notice.text=loc(ui,"Имя: от 2 до 32 символов.","Name: 2 to 32 characters.")
 			notice.show()
 			return
-		Channels.state(ui.career)["profile_style"]={"accent":palette.selected,"avatar":choice.selected-1,"banner":cover.selected,"motif":motif.selected,"showcase":showcase.selected,"bio":about.text.strip_edges().left(120)}
+		Channels.state(ui.career)["profile_style"]={"accent":palette.selected,"avatar":choice.selected-1,"banner":cover.selected,"motif":motif.selected,"showcase":showcase.selected,"bio":about.text.strip_edges().left(240)}
 		root.set_meta("link_edit_dirty",false)
 		ui._save_faceit_social()
 	var save:=button(ui,editor,loc(ui,"Сохранить профиль","Save profile") if registered else loc(ui,"Создать профиль","Create profile"),save_profile,accent,true)
 	save.name="LinkIdentitySave"
 	var reset:=button(ui,editor,loc(ui,"Отменить изменения","Discard changes"),func():
 		edit.text=str(s["nickname"])
-		about.text=bio.left(120)
+		about.text=bio.left(240)
 		palette.select(accent_index)
 		cover.select(banner_index)
 		motif.select(motif_index)
@@ -2340,9 +2358,10 @@ static func identity(ui, parent: Control) -> void:
 	var refresh_preview:=func():
 		var selected:=clampi(palette.selected,0,LINK_ACCENTS.size()-1)
 		var tint: Color=LINK_ACCENTS[selected]
-		var dirty:=edit.text!=str(s["nickname"]) or about.text!=bio.left(120) or selected!=accent_index or choice.selected-1!=avatar_index or cover.selected!=banner_index or motif.selected!=motif_index or showcase.selected!=showcase_index
+		var dirty:=edit.text!=str(s["nickname"]) or about.text!=bio.left(240) or selected!=accent_index or choice.selected-1!=avatar_index or cover.selected!=banner_index or motif.selected!=motif_index or showcase.selected!=showcase_index
 		root.set_meta("link_edit_dirty",dirty)
 		name.text=edit.text.strip_edges() if not edit.text.strip_edges().is_empty() else "—"
+		bio_count.text="%d / 240"%about.text.length()
 		bio_label.text=about.text
 		bio_label.visible=not about.text.strip_edges().is_empty()
 		# Do not recreate styleboxes or fetch art on every text keystroke.
