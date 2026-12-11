@@ -201,6 +201,7 @@ static func legacy_rankings(ui) -> void:
 		row.add_child(column)
 		var team_link: Button=ui._button("#%d  %s  /  %s  ↗"%[team["rank"],team["name"],team["tier"]],Callable(ui,"_open_club_page").bind(str(team["tag"])),false)
 		team_link.name="LegacyClubRank_"+str(team["tag"])
+		team_link.disabled=ui.match_busy or ui.activity_busy or ui.planner_running or ui.role_selecting or ui.room_open or ui.dm_waiting
 		team_link.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		team_link.alignment=HORIZONTAL_ALIGNMENT_LEFT
 		team_link.tooltip_text=str(team["name"])+" · Открыть страницу команды"
