@@ -42,3 +42,9 @@ Static follow-up: existing UID-based NPC consent APIs now also accept unambiguou
 
 - Quick preview suppresses internal OVR for other players; age and role require visible person identity. Alias general-profile routes are redirected to the account workspace; stale attribute tabs cannot bypass the permission gate. Rating anomaly uses observable stats rather than the hidden purchase flag.
 - Return metadata between LINK and FACEIT records the exact alternate slot, UID and permitted owner; stale/revoked links are checked before navigation. No runtime tests, simulations, builds or graphical captures were run. Stage remains IN PROGRESS.
+
+## 5E — real addressed requests and archive cleanup (source-only)
+
+- A primary account may be selectively disclosed after an actual paired, read LINK message explicitly requesting that profile. Existing recent FRIEND relationship/trust/tension/cooldown is required. No extra random draw, invented contact, public publication or automatic alt disclosure. Repeated grants and explicit disconnection/revocation are guarded by UID-bound decisions. Delayed responses use the original paired question only. Exact RU/EN request phrases are deliberately narrow.
+- New retired archive copies strip current consent and decision fields while retaining career/account history. Primary replacement removes UID-bound decisions. SaveManager uses the existing JSON transaction; no parallel save system or forced migration added.
+- No runtime compilation, tests, simulations, runner dispatch, builds or graphical captures. SaveManager disk round trip, production sale/loan/return and remaining public surfaces still need validation. Stage remains IN PROGRESS.

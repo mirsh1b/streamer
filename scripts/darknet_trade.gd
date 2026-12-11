@@ -157,6 +157,8 @@ static func _install_primary(p: Dictionary, a: Dictionary) -> void:
 	p["link_faceit_public_uid"]=""
 	p.erase("link_faceit_private_uid")
 	p.erase("link_disclosure")
+	p.erase("link_primary_disclosure_decisions")
+	p.erase("link_primary_auto_disabled_uid")
 	var data: Dictionary=a["data"]
 	p["faceit_account_uid"]=a["uid"]
 	p["faceit_name"]=a["name"]
@@ -242,6 +244,8 @@ static func _take(c: Dictionary, owner: String, a: Dictionary, day: int) -> void
 		p["link_faceit_public_uid"]=""
 		p.erase("link_faceit_private_uid")
 		p.erase("link_disclosure")
+		p.erase("link_primary_disclosure_decisions")
+		p.erase("link_primary_auto_disabled_uid")
 		p.erase("faceit_account_uid")
 		p.erase("faceit_account_payload")
 		p.erase("faceit_result_totals")

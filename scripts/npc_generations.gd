@@ -204,7 +204,9 @@ static func replace(c: Dictionary, slot: int, day: int, reason: String = "") -> 
 	var medical := reason=="INJURY" or (not injury.is_empty() and bool(injury.get("career_ending",false)) and int(injury["severity"]) == 3)
 	p["retirement_reason"]= "INJURY" if medical else "CAREER_END"
 	_news(c,p,day,("%s завершил карьеру после тяжёлой травмы." if medical else "%s завершил карьеру.") % p["name"],"RETIREMENT")
-	s["retired"][id] = p.duplicate(true)
+	var archived_person := p.duplicate(true)
+	LinkConnections.strip_account_consent(archived_person)
+	s["retired"][id] = archived_person
 	s["pending_retirements_v2"].erase(id)
 	s["retired_count"] = int(s["retired_count"]) + 1
 	s["elo_removed"] = int(s["elo_removed"]) + (0 if bool(p.get("faceit_no_account",false)) else int(p["elo"]))
@@ -213,7 +215,9 @@ static func replace(c: Dictionary, slot: int, day: int, reason: String = "") -> 
 		var alias: Dictionary = accounts["npc"][alias_id]
 		if alias["owner"] != id:
 			continue
-		s["retired_aliases"][alias_id] = alias.duplicate(true)
+		var archived_alias := alias.duplicate(true)
+		LinkConnections.strip_account_consent(archived_alias)
+		s["retired_aliases"][alias_id] = archived_alias
 		s["elo_removed"] = int(s["elo_removed"]) + int(alias["elo"])
 		accounts["npc"].erase(alias_id)
 	var fresh := newcomer(c, slot, day)

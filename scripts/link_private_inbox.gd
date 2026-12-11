@@ -6,6 +6,7 @@ const Identity = preload("res://scripts/identity_link.gd")
 const Channels = preload("res://scripts/link_channel_store.gd")
 const Dialogue = preload("res://scripts/social_dialogue.gd")
 const SocialEvents = preload("res://scripts/identity_social_events.gd")
+const LinkConsent = preload("res://scripts/link_faceit_connections.gd")
 const Activity = preload("res://scripts/npc_activity.gd")
 const Lookup = preload("res://scripts/roster_lookup.gd")
 const Respect = preload("res://scripts/player_respect.gd")
@@ -168,6 +169,8 @@ static func _mirror(c: Dictionary,owner: String,peer_id: String,msg: Dictionary)
 	if msg.get("source","")=="PLAYER" and msg.get("delivery","")=="READ":
 		other["link_seen"][owner]=maxi(int(other["link_seen"].get(owner,0)),int(entry["serial"]))
 		SocialEvents.remember_read(c,peer_id,owner,entry,msg,Dialogue.minute(c))
+		if peer_id!="you" and msg.get("text") is String and not SocialEvents.paired(peer_id,owner,entry,msg,Dialogue.minute(c)).is_empty():
+			LinkConsent.consider_primary_request(c,peer_id,owner,msg["text"],int(c.get("day",1)))
 	elif entry["source"]=="PLAYER" and entry.has("reply_to_serial"):
 		other["link_seen"][owner]=maxi(int(other["link_seen"].get(owner,0)),int(entry["reply_to_serial"]))
 		# A delivered delayed reply proves only its original question was read.
@@ -176,6 +179,14 @@ static func _mirror(c: Dictionary,owner: String,peer_id: String,msg: Dictionary)
 		if not own.is_empty():
 			var answered: Array=thread.filter(func(row): return row is Dictionary and row.get("serial")==entry["reply_to_serial"])
 			SocialEvents.mark_receipts(c,peer_id,owner,answered,own["dm_threads"].get(peer_id,[]),own["dialogue_feed"],Dialogue.minute(c))
+			# Deferred answers establish receipt only for their paired question.
+			if peer_id!="you":
+				for question in answered:
+					if not question.get("text") is String: continue
+					for sent in own["dm_threads"].get(peer_id,[]):
+						if sent is Dictionary and sent.get("delivery")=="READ" and not SocialEvents.paired(peer_id,owner,question,sent,Dialogue.minute(c)).is_empty():
+							LinkConsent.consider_primary_request(c,peer_id,owner,question["text"],int(c.get("day",1)))
+							break
 
 static func _stamp_new(c: Dictionary,s: Dictionary,owner: String,before: int) -> void:
 	var own := author(c,owner)

@@ -173,10 +173,12 @@ static func npc_visible(c: Dictionary, person: Dictionary, viewer: String) -> bo
 static func change_npc(c: Dictionary, id: String, uid: String, action: String) -> bool:
 	for raw in c.get("faceit_players",[]):
 		if not raw is Dictionary or raw.get("id")!=id or primary_uid(raw)!=uid: continue
+		if raw.is_read_only(): return false
 		if action=="DISCONNECT":
 			raw["link_faceit_public_uid"]=""
 			raw.erase("link_faceit_private_uid")
 			raw.erase("link_disclosure")
+			raw["link_primary_auto_disabled_uid"]=uid
 			return true
 		if action=="HIDE":
 			if npc_connected(raw): raw["link_faceit_private_uid"]=uid
@@ -198,12 +200,17 @@ static func share_npc(c: Dictionary,id: String,uid: String,recipient: String,dis
 	if id==recipient: return false
 	for raw in c.get("faceit_players",[]):
 		if not raw is Dictionary or raw.get("id")!=id or primary_uid(raw)!=uid: continue
+		if raw.is_read_only(): return false
 		var target := recipient_uid(c,recipient) if disclose else Identity.uid_for(recipient)
 		if target.is_empty(): return false
-		if disclose:
-			if not eligible(c,id,id,uid) or (raw.get("link_faceit_private_uid")!=uid and not npc_connected(raw)): return false
-			raw["link_faceit_private_uid"]=uid
-		return _set_grant(raw,uid,target,disclose)
+		if disclose and (not eligible(c,id,id,uid) or (raw.get("link_faceit_private_uid")!=uid and not npc_connected(raw))): return false
+		if not _set_grant(raw,uid,target,disclose): return false
+		if disclose: raw["link_faceit_private_uid"]=uid
+		var decisions: Variant=raw.get("link_primary_disclosure_decisions",{})
+		decisions=decisions.duplicate() if decisions is Dictionary else {}
+		decisions[target]=uid
+		raw["link_primary_disclosure_decisions"]=decisions
+		return true
 	var slot := _alias_slot_by_uid(c,id,uid)
 	return not slot.is_empty() and share_npc_alt(c,id,slot,uid,recipient,disclose)
 
@@ -284,12 +291,7 @@ static func consider_alt_disclosure(c: Dictionary,p: Dictionary,intent: Dictiona
 	var slot := str(intent.get("account",""))
 	var friend := str(intent.get("friend",""))
 	if friend.is_empty() or friend==id: return
-	var life: Variant=p.get("career_life",{})
-	if not life is Dictionary: return
-	var bonds: Variant=life.get("social_bonds",{})
-	if not bonds is Dictionary: return
-	var bond: Variant=bonds.get(friend,{})
-	if not bond is Dictionary or bond.get("status")!="FRIEND" or float(bond.get("trust",0))<55.0 or int(bond.get("tension",0))>=35 or int(bond.get("cooldown",0))>day or int(bond.get("last_day",0))<day-30 or int(bond.get("last_day",0))>day: return
+	if not _trusted_friend(p,friend,day): return
 	var target := recipient_uid(c,friend)
 	if target.is_empty(): return
 	var raw: Variant=c.get("faceit_accounts",{}).get("npc",{}).get(slot)
@@ -331,3 +333,43 @@ static func visible_npc_alts(c: Dictionary,id: String,viewer: String) -> Array:
 		if not npc_alt_visible(c,id,slot,uid,viewer): continue
 		out.append({"slot":slot,"uid":uid,"name":str(row.get("name","FACEIT")),"elo":int(row.get("elo",650)),"matches":int(row.get("matches",0))})
 	return out
+
+# Shared relationship gate for voluntary consent. A friendship is never
+# account ownership evidence and reading a message is not a grant by itself.
+static func _trusted_friend(p: Dictionary,friend: String,day: int) -> bool:
+	var life: Variant=p.get("career_life",{})
+	if not life is Dictionary: return false
+	var bonds: Variant=life.get("social_bonds",{})
+	if not bonds is Dictionary: return false
+	var bond: Variant=bonds.get(friend,{})
+	if not bond is Dictionary or bond.get("status")!="FRIEND": return false
+	var trust: Variant=bond.get("trust",0)
+	if not (trust is int or trust is float) or not is_finite(float(trust)) or float(trust)<55.0: return false
+	return int(bond.get("tension",0))<35 and int(bond.get("cooldown",0))<=day and int(bond.get("last_day",0))>=maxi(1,day-30) and int(bond.get("last_day",0))<=day
+
+# An actual addressed, read LINK request, not a random daily reveal. The inbox
+# validates paired message copies. Only this primary account may be disclosed.
+static func consider_primary_request(c: Dictionary,id: String,peer: String,raw: String,day: int) -> bool:
+	if id=="you" or id==peer or day<1: return false
+	var request := raw.strip_edges().to_lower()
+	if request.ends_with("?") or request.ends_with("!"): request=request.left(request.length()-1).strip_edges()
+	if not request in ["скинь свой фейсит","скинь свой faceit","покажи свой профиль faceit","send your faceit profile","show me your faceit profile"]: return false
+	var recipient := recipient_uid(c,peer)
+	if recipient.is_empty(): return false
+	for p in c.get("faceit_players",[]):
+		if not p is Dictionary or p.get("id")!=id or p.is_read_only(): continue
+		if not _trusted_friend(p,peer,day): return false
+		var uid := primary_uid(p)
+		if p.get("link_primary_auto_disabled_uid")==uid or not eligible(c,id,id,uid): return false
+		var decisions: Variant=p.get("link_primary_disclosure_decisions",{})
+		if not decisions is Dictionary or decisions.get(recipient)==uid: return false
+		if npc_connected(p): return false
+		if p.get("link_faceit_private_uid")!=uid:
+			if not change_npc(c,id,uid,"CONNECT"): return false
+		return share_npc(c,id,uid,peer,true)
+	return false
+
+# Consent is current access, not an archive fact or transferable account asset.
+static func strip_account_consent(row: Dictionary) -> void:
+	for key in ["link_private_uid","link_public_uid","link_disclosure","link_consent_owner","link_disclosure_decisions","link_auto_disclosure_disabled","link_faceit_private_uid","link_faceit_public_uid","link_primary_disclosure_decisions","link_primary_auto_disabled_uid"]:
+		row.erase(key)
