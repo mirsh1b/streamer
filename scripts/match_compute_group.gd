@@ -10,7 +10,7 @@ static func worker_count(jobs: int) -> int:
 	if OS.get_thread_caller_id()!=OS.get_main_thread_id(): return 1
 	return Batch.worker_budget(OS.get_processor_count(),jobs,int(ProjectSettings.get_setting("threading/worker_pool/max_threads",-1)))
 
-static func _finish(sim: RefCounted) -> void:
+static func _finish(sim) -> void:
 	while not sim.finished: sim.play_round()
 
 static func finish_group(engines: Array,parallel: bool=true) -> void:
