@@ -84,11 +84,27 @@ func _ready() -> void:
 	status_column.add_theme_constant_override("separation", 7)
 	status_margin.add_child(status_column)
 
+	var status_header := HBoxContainer.new()
+	status_header.add_theme_constant_override("separation", 10)
+	status_column.add_child(status_header)
+
+	var sad_face := Label.new()
+	sad_face.text = "😞"
+	sad_face.add_theme_font_size_override("font_size", 30)
+	sad_face.add_theme_color_override("font_color", Color("#ffb0a7"))
+	sad_face.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	status_header.add_child(sad_face)
+
+	var status_heading := VBoxContainer.new()
+	status_heading.add_theme_constant_override("separation", 2)
+	status_heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	status_header.add_child(status_heading)
+
 	_status_title = Label.new()
 	_status_title.text = "АКТИВНОСТЬ НЕ ЗАВЕРШЕНА"
 	_status_title.add_theme_font_size_override("font_size", 12)
 	_status_title.add_theme_color_override("font_color", Color("#ff9b72"))
-	status_column.add_child(_status_title)
+	status_heading.add_child(_status_title)
 
 	_activity_value = Label.new()
 	_activity_value.text = "Текущая активность"
@@ -104,7 +120,7 @@ func _ready() -> void:
 	status_column.add_child(_status_body)
 
 	var warning := Label.new()
-	warning.text = "ЭКСТРЕННЫЙ ВЫХОД МОЖЕТ ПРЕРВАТЬ НЕЗАВЕРШЁННОЕ ДЕЙСТВИЕ. ПОСЛЕДНЯЯ ПРОВЕРЕННАЯ КОПИЯ СОХРАНЕНИЯ ОСТАНЕТСЯ В РЕЗЕРВЕ."
+	warning.text = "АВАРИЙНОЕ ЗАКРЫТИЕ ПРЕРЫВАЕТ ТЕКУЩЕЕ ДЕЙСТВИЕ. ПОСЛЕДНЯЯ ПРОВЕРЕННАЯ КОПИЯ СОХРАНЕНИЯ ОСТАНЕТСЯ В РЕЗЕРВЕ."
 	warning.add_theme_font_size_override("font_size", 10)
 	warning.add_theme_color_override("font_color", Color("#8093a3"))
 	warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -132,7 +148,7 @@ func _ready() -> void:
 	)
 	actions.add_child(_wait_button)
 
-	_emergency_button = _make_button("😢  ЭКСТРЕННО ВЫЙТИ", Color("#6b3039"), Color("#b6535e"), Color("#fff0f0"))
+	_emergency_button = _make_button("😞  ЭКСТРЕННОЕ ЗАКРЫТИЕ", Color("#6b3039"), Color("#b6535e"), Color("#fff0f0"))
 	_emergency_button.pressed.connect(func():
 		if _saving:
 			return
