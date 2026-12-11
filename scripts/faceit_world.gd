@@ -1452,8 +1452,8 @@ static func _background_day_impl(career: Dictionary, excluded: Array, day: int, 
 		if not Activity.can_play(career,p,day,1080,true) or Form.background_rest(p,day):
 			Form.update(p,"REST",day,1.0,false,0,true,480,240)
 			continue
-		if not Activity.wants_ranked(p,day,1080):
-			continue
+		# Queue membership is the authoritative intent decision here; it
+		# also includes NPCs entering through an active ranked-work contract.
 		var profile:=Accounts.background_profile(career,p,day,aliases,1080)
 		if not profile.is_empty(): players.append(profile)
 	# Keep duo loans out of ordinary draws. A pair is admitted only together.
