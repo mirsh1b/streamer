@@ -8,7 +8,7 @@ on:
   # this watchdog also catches up the newest queued main snapshot and repairs
   # a missed Stable pointer without bypassing the Windows smoke-test gate.
   workflow_run:
-    workflows: ["Windows EXE - every patch"]
+    workflows: ["Windows EXE - every patch", "Windows Stable game", "Windows launcher"]
     types: [completed]
     branches: [main]
   push:
