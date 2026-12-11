@@ -28,8 +28,8 @@ static func surface(body: VBoxContainer,accent: bool=false) -> void:
 	body.add_theme_constant_override("separation",8)
 
 static func cta(button: Button,searching: bool) -> void:
-	var fill:=Color("#263440") if searching else Color("#f15c20")
-	var edge:=Color("#6a8195") if searching else Color("#ff9a66")
+	var fill:=Color("#342a29") if searching else Color("#f15c20")
+	var edge:=Color("#b97750") if searching else Color("#ff9a66")
 	for state in ["normal","hover","pressed","disabled","focus"]:
 		var s:=skin(fill,edge,7,8)
 		if state=="hover": s.bg_color=fill.lightened(0.13)
@@ -52,12 +52,14 @@ static func cta(button: Button,searching: bool) -> void:
 static func _search_metric(ui, grid: GridContainer, caption: String, tint: Color, node_name: String) -> Label:
 	var card := PanelContainer.new()
 	card.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	card.add_theme_stylebox_override("panel",skin(Color("#111820"),Color("#344450"),6,9))
+	var surface_style:=skin(Color("#111820").lerp(tint,0.07),Color("#344450").lerp(tint,0.48),7,9)
+	surface_style.border_width_left=3
+	card.add_theme_stylebox_override("panel",surface_style)
 	grid.add_child(card)
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation",3)
 	card.add_child(body)
-	var heading: Label=ui._label(caption,11,MUTED,true)
+	var heading: Label=ui._label(caption,11,tint.lerp(INK,0.25),true)
 	heading.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(heading)
 	var value: Label=ui._label("—",23,tint,true)
@@ -86,10 +88,38 @@ static func search_console(ui, parent: Control) -> Dictionary:
 	grid.add_theme_constant_override("h_separation",6)
 	grid.add_theme_constant_override("v_separation",6)
 	root.add_child(grid)
-	var elapsed := _search_metric(ui,grid,"В ОЧЕРЕДИ, МИН" if ru else "WAIT, MIN",INK,"FaceitSearchElapsed")
-	var radius := _search_metric(ui,grid,"ДИАПАЗОН ELO" if ru else "ELO RANGE",ORANGE,"FaceitSearchRadius")
-	var queued := _search_metric(ui,grid,"NPC ИЩУТ" if ru else "NPCS QUEUED",INK,"FaceitSearchQueued")
-	var compatible := _search_metric(ui,grid,"ПОДХОДЯТ ПО ELO" if ru else "RATING COMPATIBLE",Color("#91e6ad"),"FaceitSearchCompatible")
+	var elapsed := _search_metric(ui,grid,"◷  В ОЧЕРЕДИ, МИН" if ru else "◷  WAIT, MIN",Color("#71c9ff"),"FaceitSearchElapsed")
+	var radius := _search_metric(ui,grid,"◇  ДИАПАЗОН ELO" if ru else "◇  ELO RANGE",ORANGE,"FaceitSearchRadius")
+	var queued := _search_metric(ui,grid,"◉  NPC ИЩУТ" if ru else "◉  NPCS QUEUED",Color("#b9a2ff"),"FaceitSearchQueued")
+	var compatible := _search_metric(ui,grid,"✓  ПОДХОДЯТ ПО ELO" if ru else "✓  RATING COMPATIBLE",Color("#79e4b2"),"FaceitSearchCompatible")
+	var slots_panel:=PanelContainer.new()
+	slots_panel.add_theme_stylebox_override("panel",skin(Color("#121b23"),Color("#344450"),7,8))
+	root.add_child(slots_panel)
+	var slots_body:=VBoxContainer.new()
+	slots_body.add_theme_constant_override("separation",6)
+	slots_panel.add_child(slots_body)
+	var slots_header:=HBoxContainer.new()
+	slots_body.add_child(slots_header)
+	var slots_title: Label=ui._label("ПУЛ СОПЕРНИКОВ" if ru else "CANDIDATE POOL",11,MUTED,true)
+	slots_title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	slots_header.add_child(slots_title)
+	var slots_value: Label=ui._label("—",12,INK,true)
+	slots_header.add_child(slots_value)
+	var slots_row:=HBoxContainer.new()
+	slots_row.add_theme_constant_override("separation",4)
+	slots_body.add_child(slots_row)
+	var slots: Array[Panel]=[]
+	for i in range(9):
+		var cell:=Panel.new()
+		cell.custom_minimum_size=Vector2(0,12)
+		cell.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		slots_row.add_child(cell)
+		slots.append(cell)
+	var slot_styles: Array[StyleBoxFlat]=[
+		skin(Color("#24313e"),Color("#3a4855"),3,0),
+		skin(Color("#206f55"),Color("#79e4b2"),3,0),
+		skin(Color("#694723"),Color("#ffb568"),3,0),
+		skin(Color("#333044"),Color("#665881"),3,0)]
 	var limit: Label=ui._label("ЛИМИТ ОЖИДАНИЯ" if ru else "SEARCH TIME LIMIT",10,MUTED,true)
 	root.add_child(limit)
 	var bar := ProgressBar.new()
@@ -107,10 +137,14 @@ static func search_console(ui, parent: Control) -> Dictionary:
 	hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(hint)
 	root.hide()
-	return {"root":root,"live":live,"speed":speed,"elapsed":elapsed,"radius":radius,"queued":queued,"compatible":compatible,"bar":bar,"hint":hint}
+	return {"root":root,"live":live,"speed":speed,"elapsed":elapsed,"radius":radius,"queued":queued,"compatible":compatible,"bar":bar,"hint":hint,"slots":slots,"slots_value":slots_value,"slot_styles":slot_styles}
 
 static func _caption(label: Label, caption: String) -> void:
 	if label.text!=caption: label.text=caption
+
+static func _tint(label: Label, tint: Color) -> void:
+	if label.get_theme_color("font_color")!=tint:
+		label.add_theme_color_override("font_color",tint)
 
 static func refresh_search_console(controls: Dictionary, data: Dictionary, ru: bool) -> void:
 	var root: Control=controls.get("root") as Control
@@ -142,6 +176,25 @@ static func refresh_search_console(controls: Dictionary, data: Dictionary, ru: b
 	else:
 		hint="Подбор состава и принятие приглашений." if ru else "Assembling teams and checking invitations."
 	_caption(controls["hint"],hint)
+	var state_ink:=Color("#ffb568") if cancelling or queued<needed or (compatible>=0 and compatible<needed) else Color("#79e4b2") if compatible>=needed else Color("#a8b4c3")
+	var compatible_label: Label=controls["compatible"]
+	var live_label: Label=controls["live"]
+	var hint_label: Label=controls["hint"]
+	_tint(compatible_label,state_ink)
+	_tint(hint_label,state_ink)
+	_tint(live_label,Color("#ffb568") if cancelling else Color("#79e4b2"))
+	_caption(controls["slots_value"],("%d / %d" %[mini(compatible,needed),needed]) if compatible>=0 else "— / %d"%needed)
+	var slots: Array=controls["slots"]
+	var styles: Array=controls["slot_styles"]
+	for i in range(slots.size()):
+		var cell: Panel=slots[i]
+		cell.visible=i<needed
+		if not cell.visible: continue
+		# This is a count of eligible candidates, never a reserved lobby.
+		var state:=3 if compatible<0 else 1 if i<compatible else 2 if queued<needed else 0
+		if int(cell.get_meta("pool_state",-1))!=state:
+			cell.add_theme_stylebox_override("panel",styles[state])
+			cell.set_meta("pool_state",state)
 	var bar: ProgressBar=controls["bar"]
 	bar.max_value=float(limit)
 	if int(bar.get_meta("target",-1))!=waited:
