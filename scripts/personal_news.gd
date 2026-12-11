@@ -22,6 +22,7 @@ const SCOPE_FILTERS := ["PERSONAL","CONTACTS","SCENE","ALL"]
 const JOURNAL_FILTERS := ["UNREAD","SAVED","ARCHIVE"]
 const ClubData = preload("res://scripts/game_data.gd")
 const World = preload("res://scripts/faceit_world.gd")
+const MatchArchive = preload("res://scripts/profile_match_archive.gd")
 static var _club_names: Dictionary = {}
 
 static func _dict(value: Variant) -> Dictionary:
@@ -175,12 +176,19 @@ static func _matches_query(row: Dictionary,ui,query: String) -> bool:
 		if not haystack.contains(term): return false
 	return true
 
+static func _post_entry(row: Dictionary) -> Dictionary:
+	var data := _dict(row.get("data"))
+	var entry := {"profile_match_id":str(data.get("profile_match_id","")),"prehistory_id":str(data.get("prehistory_id",""))}
+	# Cross-check fields when the publication actually retained them.
+	for key in ["map","score","kills","deaths","assists"]:
+		if data.has(key) and str(data[key])!="": entry[key]=data[key]
+	return entry
+
 static func _post_match(ui,row: Dictionary) -> Dictionary:
 	if row["source"] not in ["NPC_POST","STREAM_POST"]: return {}
-	var m: Dictionary=row["data"]
-	var entry: Dictionary={"profile_match_id":str(m.get("profile_match_id","")),"prehistory_id":str(m.get("prehistory_id",""))}
+	var entry := _post_entry(row)
 	if entry["profile_match_id"].is_empty() and entry["prehistory_id"].is_empty(): return {}
-	return preload("res://scripts/profile_match_archive.gd").resolve(ui.career,str(row["id"]),entry)
+	return MatchArchive.resolve(ui.career,str(row["id"]),entry)
 
 static func _open_pro_reaction(ui,row: Dictionary,dialog: Window=null) -> void:
 	if ui.match_busy or ui.activity_busy or ui.planner_running: return
@@ -194,8 +202,7 @@ static func _open_pro_reaction(ui,row: Dictionary,dialog: Window=null) -> void:
 static func _open_post_match(ui,row: Dictionary) -> void:
 	if ui.match_busy or ui.activity_busy or ui.planner_running: return
 	if _post_match(ui,row).is_empty(): return
-	var m: Dictionary=row["data"]
-	var entry: Dictionary={"profile_match_id":str(m.get("profile_match_id","")),"prehistory_id":str(m.get("prehistory_id",""))}
+	var entry := _post_entry(row)
 	preload("res://scripts/profile_match_details_ui.gd").open(ui,{"id":str(row["id"]),"name":str(row["person"])},entry)
 
 static func _open_match_review(ui,row: Dictionary) -> void:
@@ -431,6 +438,8 @@ static func _read_story(ui,row: Dictionary) -> void:
 		if not rows.is_empty(): _event_table(content,[_t(ui,"Игрок","Player"),"RTG"],rows,350)
 	elif source=="TRANSFER" and str(m.get("kind",""))=="TRANSFER" and int(m.get("fee",0))>0:
 		_event_line(ui,content,_t(ui,"Сумма трансфера: $%d","Transfer fee: $%d")%int(m["fee"]))
+	if source in ["NPC_POST","STREAM_POST"]:
+		_attachment(ui,content,row,Data.reaction_match(ui.career,row),_post_match(ui,row),dialog)
 	_comment_section(ui,content,row,dialog)
 	if source=="STREAM_POST":
 		_event_line(ui,content,_t(ui,"Вымышленная публикация NPC, не реальная цитата.","Fictional NPC publication, not a real-world quote."),12)
@@ -438,10 +447,6 @@ static func _read_story(ui,row: Dictionary) -> void:
 		_event_line(ui,content,_t(ui,"Источник: сохранённое событие игрового мира.","Source: recorded simulation event."),12)
 	var actions := HFlowContainer.new()
 	content.add_child(actions)
-	if not Data.reaction_match(ui.career,row).is_empty():
-		actions.add_child(ui._button(_t(ui,"Открыть матч PRO →","Open PRO match →"),_open_pro_reaction.bind(ui,row,dialog),true))
-	if not _post_match(ui,row).is_empty():
-		actions.add_child(ui._button(_t(ui,"Смотреть матч →","View match →"),func(): dialog.hide(); dialog.queue_free(); _open_post_match(ui,row),true))
 	if Data.can_review_match(ui.career,row):
 		actions.add_child(ui._button(_t(ui,"Разбор раундов →","Round review →"),func(): dialog.hide(); dialog.queue_free(); _open_match_review(ui,row),true))
 	if source=="MAIL" and not bool(row.get("mail_missing",false)):
@@ -722,6 +727,93 @@ static func _open_audience(ui) -> void:
 	ui.add_child(dialog)
 	dialog.popup_centered()
 
+# Attachment previews use recorded final scores only, never inferred teams,
+# current ratings or new matches. Reuse resolved evidence for the action.
+static func _attachment_team(ui,parent: Control,tag: String,won: bool) -> void:
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation",2)
+	parent.add_child(col)
+	var logo := Art.view(Art.logo(tag),Vector2(36,36))
+	logo.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+	col.add_child(logo)
+	var title: Label=ui._label(_club_name(ui,tag),13,GREEN if won else Design.MUTED,true)
+	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	title.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	title.tooltip_text=title.text
+	col.add_child(title)
+
+static func _attachment(ui,parent: Control,row: Dictionary,pro: Dictionary,faceit: Dictionary,dialog: Window=null) -> void:
+	if pro.is_empty() and faceit.is_empty(): return
+	var professional := not pro.is_empty()
+	var data := _dict(pro.get("data")) if professional else faceit
+	var tint := Color("#70cbdc") if professional else Color("#ff954c")
+	var panel := _compact_card(parent)
+	panel.name="NewsMatchAttachment"
+	var frame := panel.get_parent().get_parent() as PanelContainer
+	frame.add_theme_stylebox_override("panel",Design.panel(tint,false))
+	panel.add_child(ui._label(("PRO" if professional else "FACEIT")+"  ·  "+_t(ui,"ПРИКРЕПЛЁННЫЙ МАТЧ","ATTACHED MATCH"),12,tint,true))
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation",5)
+	panel.add_child(line)
+	var sa := int(data.get("score_a",0) if professional else data.get("our_score",-1))
+	var sb := int(data.get("score_b",0) if professional else data.get("enemy_score",-1))
+	if professional:
+		_attachment_team(ui,line,str(data.get("team_a","")),sa>sb)
+	else:
+		var team_a: Label=ui._label(_t(ui,"Команда A","Team A"),13,GREEN if sa>sb else Design.MUTED,true)
+		team_a.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		team_a.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		line.add_child(team_a)
+	var center := VBoxContainer.new()
+	center.add_theme_constant_override("separation",1)
+	center.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	line.add_child(center)
+	var score: Label=ui._label("%d : %d"%[sa,sb],26,ui.TEXT,true)
+	score.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	center.add_child(score)
+	var map_name := str(data.get("map",""))
+	var map_label: Label=ui._label(map_name.capitalize(),13,tint,true)
+	map_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	center.add_child(map_label)
+	if professional:
+		_attachment_team(ui,line,str(data.get("team_b","")),sb>sa)
+	else:
+		var team_b: Label=ui._label(_t(ui,"Команда B","Team B"),13,GREEN if sb>sa else Design.MUTED,true)
+		team_b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		team_b.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		line.add_child(team_b)
+	var stats := ""
+	if professional:
+		stats="%s  ·  %d/%d/%d  ·  %.2f RTG"%[pro.get("person",""),int(data.get("kills",0)),int(data.get("deaths",0)),int(data.get("assists",0)),float(data.get("rating",0))]
+	else:
+		var id := MatchArchive.recorded_id(faceit,str(row.get("id","")),_post_entry(row))
+		for p in _array(faceit.get("scoreboard")):
+			if p is Dictionary and str(p.get("id",""))==id:
+				if p.has("kills") and p.has("deaths") and p.has("assists"):
+					stats="%s  ·  %d/%d/%d"%[p.get("name",row.get("person","")),int(p["kills"]),int(p["deaths"]),int(p["assists"])]
+				break
+	if not stats.is_empty():
+		var stat: Label=ui._label(stats,13,Design.MUTED,true)
+		stat.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		stat.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		panel.add_child(stat)
+	var action: Callable
+	if professional:
+		action=_open_pro_reaction.bind(ui,row,dialog)
+	else:
+		action=func():
+			if ui.match_busy or ui.activity_busy or ui.planner_running: return
+			if _post_match(ui,row).is_empty(): return
+			if is_instance_valid(dialog):
+				dialog.hide()
+				dialog.queue_free()
+			_open_post_match(ui,row)
+	var button: Button=ui._button(_t(ui,"Открыть таблицу матча →","Open scoreboard →"),action,true)
+	button.name="NewsAttachedMatch"
+	_compact_action(button,true)
+	panel.add_child(button)
+
 static func _preview(ui, parent: Control, row: Dictionary) -> void:
 	for child in parent.get_children():
 		parent.remove_child(child)
@@ -759,6 +851,9 @@ static func _preview(ui, parent: Control, row: Dictionary) -> void:
 		var summary: Label = ui._label(detail,14,ui.MUTED,false)
 		summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(summary)
+	var pro_attachment := Data.reaction_match(ui.career,row)
+	var faceit_attachment := _post_match(ui,row)
+	_attachment(ui,box,row,pro_attachment,faceit_attachment)
 	_preview_metrics(ui,box,row)
 	var actions := HFlowContainer.new()
 	actions.add_theme_constant_override("h_separation",5)
@@ -769,14 +864,6 @@ static func _preview(ui, parent: Control, row: Dictionary) -> void:
 	_compact_action(read_button,true)
 	read_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	actions.add_child(read_button)
-	if not Data.reaction_match(ui.career,row).is_empty():
-		var pro_button: Button=ui._button(_t(ui,"Открыть матч PRO →","Open PRO match →"),_open_pro_reaction.bind(ui,row),false)
-		_compact_action(pro_button)
-		actions.add_child(pro_button)
-	if not _post_match(ui,row).is_empty():
-		var match_button: Button=ui._button(_t(ui,"Смотреть матч →","View match →"),_open_post_match.bind(ui,row),false)
-		_compact_action(match_button)
-		actions.add_child(match_button)
 	var saved := Data.saved(ui.career,str(row["key"]))
 	var bookmark: Button = ui._button(_t(ui,"Сохранено","Saved") if saved else _t(ui,"Сохранить","Save"),_save_story.bind(ui,row),false)
 	bookmark.name = "NewsBookmark"
