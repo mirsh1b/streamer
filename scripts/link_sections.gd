@@ -703,10 +703,13 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	label(info,loc(ui,"Единый профиль личности","Unified player identity"),14,MUTED)
 	var life: Dictionary=person.get("career_life",{})
 	var club := str(life.get("club",""))
+	if id=="you": club=str(ui.career.get("pro_career",{}).get("contract",{}).get("tag",""))
+	var club_record: Dictionary=Pro.team(club,ui.career) if not club.is_empty() else {}
+	var club_display:=str(club_record.get("name",loc(ui,"Неизвестная команда","Unknown team")))
 	var facts: BoxContainer=HBoxContainer.new() if ui.page_scroll.size.x>=780 else VBoxContainer.new()
 	facts.add_theme_constant_override("separation",8)
 	hero.add_child(facts)
-	_identity_metric(facts,loc(ui,"КОМАНДА","TEAM"),club if not club.is_empty() else loc(ui,"Нет команды","No team"),PURPLE)
+	_identity_metric(facts,loc(ui,"КОМАНДА","TEAM"),club_display if not club.is_empty() else loc(ui,"Нет команды","No team"),PURPLE)
 	var day:=int(ui.career.get("day",1))
 	var language:=str(ui.ui_language)
 	var age:=AgeUI.caption(person,day,language)
@@ -733,7 +736,7 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 			rating_row.add_child(load("res://scripts/faceit_level_badge.gd").make(int(face_rating),ui.ui_language=="ru",32.0))
 		label(rating_row,"%s ELO"%str(face_rating) if face_rating!=null else "— ELO",26,INK)
 		label(face,loc(ui,"Соревновательный аккаунт · 5×5","Competitive account · 5v5"),13,MUTED)
-		button(ui,face,loc(ui,"Открыть FACEIT ↗","Open FACEIT ↗"),Callable(ui,"_open_profile").bind(id,"FACEIT"),Color("#df9164"))
+		button(ui,face,loc(ui,"Открыть FACEIT ↗","Open FACEIT ↗"),Callable(ui,"_faceit_open_platform_profile").bind(id),Color("#df9164"))
 	else:
 		label(face,loc(ui,"FACEIT не привязан","FACEIT not linked"),14,MUTED)
 	_mode_connections(ui,cards,id,p)
