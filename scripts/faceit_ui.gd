@@ -1740,12 +1740,12 @@ static func _connection_row(ui,parent: Control,entry: Dictionary,kind: String,cl
 		team_mark.tooltip_text="Текущий профессиональный состав · автоматически добавлен в друзья FACEIT" if ui.ui_language=="ru" else "Current professional roster · automatic FACEIT friend"
 		name_line.add_child(team_mark)
 	elif bool(entry.get("known",false)):
-		var friend_mark: Label=ui._label("Друг",11,Color("#83d5b5"),true)
-		friend_mark.tooltip_text="Уже в твоём списке друзей"
+		var friend_mark: Label=ui._label("Друг" if ui.ui_language=="ru" else "Friend",11,Color("#83d5b5"),true)
+		friend_mark.tooltip_text="Уже в твоём списке друзей" if ui.ui_language=="ru" else "Already in your FACEIT friends list"
 		name_line.add_child(friend_mark)
 	elif bool(entry.get("following",false)):
 		name_line.add_child(ui._label("Подписка",11,tint,false))
-	var sub := "Твой аккаунт" if id=="you" else presence_text(ui,id,status)
+	var sub := ("Твой аккаунт" if ui.ui_language=="ru" else "Your account") if id=="you" else presence_text(ui,id,status)
 	var state_label: Label=ui._label(("●  " if not status.is_empty() else "")+sub,12,presence_color(status) if not status.is_empty() else MUTED,false)
 	state_label.autowrap_mode=TextServer.AUTOWRAP_OFF
 	state_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -1774,7 +1774,7 @@ static func _connection_row(ui,parent: Control,entry: Dictionary,kind: String,cl
 	var level: Label=ui._label("ELO · "+Rules.label(int(entry["elo"])) if int(entry["elo"])>0 else "ELO",11,MUTED,false)
 	level.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	score.add_child(level)
-	var open: Button=ui._button("Профиль ›",func():
+	var open: Button=ui._button("Профиль ›" if ui.ui_language=="ru" else "Profile ›",func():
 		if ui.match_busy or ui.activity_busy or ui.planner_running or ui.dm_waiting or ui.room_open or ui.role_selecting: return
 		if World.profile(ui.career,id).is_empty(): return
 		close.call()
