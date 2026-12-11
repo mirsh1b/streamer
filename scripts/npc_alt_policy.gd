@@ -135,7 +135,7 @@ static func choose(c: Dictionary,p: Dictionary,alternatives: Array,day: int) -> 
 	candidates.sort_custom(func(a,b): return str(a["id"])<str(b["id"]))
 	var return_id := str(p.get("_ac_return_account",""))
 	var expiry := int(p.get("_ac_banned_until",0))
-	if expiry>0 and day>=expiry and day<expiry+14 and not return_id.is_empty():
+	if expiry>0 and day>=expiry and day<expiry+14 and int(p.get("_ac_return_expiry",0))==expiry and not return_id.is_empty():
 		for a in candidates:
 			if str(a["id"])==return_id:
 				return {"day":day,"account":return_id,"reason":"RETURN_AFTER_BAN","role":"","inputs":{"ban_expired":expiry}}

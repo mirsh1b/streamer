@@ -803,7 +803,7 @@ static func waiting_search_owners(career: Dictionary, candidates: Array, by_id: 
 		var owner := Accounts.owner_id(str(row["id"]))
 		if party_owners.has(owner) or owner in blocked: continue
 		var person: Dictionary = by_id.get(owner,{})
-		if person.is_empty() or potential_account_buyer(person) or DarknetDuo.loan(person) or Moderation.banned(career,owner,day): continue
+		if person.is_empty() or potential_account_buyer(row) or DarknetDuo.loan(row) or Moderation.banned(career,owner,day): continue
 		primary.append(row)
 	return WaitTurn.hold(primary,Queue.entries_of(career),since,now,center,radius,9-party.size())
 

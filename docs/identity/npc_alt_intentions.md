@@ -18,7 +18,9 @@ No combat formula, kill cap, rating reward or shared activity cap is changed.
   original motive is not reconstructed. New voluntary registrations require a
   stronger personal motive, sufficient money, and all existing registration,
   special-identity and alias-count guards. At most one voluntary registration
-  per world week; there is no guarantee of a registration. Registration after
+  per world week; there is no guarantee of a registration. An existing alt
+  satisfies the ordinary motives: a second voluntary account requires an actual
+  incompatible friend-rank gap. Registration after
   a served anti-cheat ban has a separate willingness decision. A returning
   account is preferred only during the first 14 days after expiry, not forever.
 * Ordinary queue intent is persisted in the person's private dictionary for the
@@ -31,7 +33,9 @@ No combat formula, kill cap, rating reward or shared activity cap is changed.
   group; the existing compatibility and availability rules still apply. Hidden
   aliases never gain public club affiliation.
 * Only successful ASK disclosure records a motive for the player's investigation
-  card. Statistical identity clues do not expose private future decisions.
+  card. Confirmed friends can ask again on a later day, including after an
+  indirect identity investigation; previous disclosures remain dated snapshots.
+  Statistical identity clues do not expose private future decisions.
 
 ## Validation pending
 

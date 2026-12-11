@@ -2627,6 +2627,10 @@ static func account_inquiry(ui, parent: Control, id: String, direct: bool) -> vo
 	meter.show_percentage = false
 	card.add_child(meter)
 	var responses := {"NO_MATCH": "No reliable account link found.", "REFUSED": "NPC: I prefer not to discuss my main account.", "EVASIVE": "NPC: Why do you need to know? Just play.", "NOT_MY_ALT": "NPC: This is my account. Nothing to share.", "CLUE_FOUND": "Possible connection found. More evidence needed.", "MAIN_FOUND": "Linked main account confirmed.", "MAIN_DISCLOSED": "NPC shared his main account."}
+	var ru: bool=ui.ui_language=="ru"
+	responses["MOTIVE_DISCLOSED"]="NPC рассказал о причине." if ru else "NPC explained the past decision."
+	responses["MOTIVE_UNKNOWN"]="Нет подтверждённой причины в истории." if ru else "No recorded reason for the past decision."
+	responses["MOTIVE_REFUSED"]="NPC предпочёл не обсуждать это." if ru else "NPC preferred not to discuss it."
 	if not str(info["reply"]).is_empty():
 		card.add_child(ui._label(str(responses.get(info["reply"], "")), 13, WHITE, false))
 	if not str(info["revealed"]).is_empty():
@@ -2636,12 +2640,17 @@ static func account_inquiry(ui, parent: Control, id: String, direct: bool) -> vo
 			card.add_child(ui._profile_button(str(main["id"]), "%s · %d ELO" % [main["name"], int(main["elo"])], 32))
 		var disclosure: Dictionary=info.get("disclosed_alt_motive",{})
 		if not disclosure.is_empty():
-			var ru: bool=ui.ui_language=="ru"
 			var heading := ("ПРИЧИНА СОЗДАНИЯ" if ru else "WHY CREATED") if disclosure.get("kind","")=="CREATE" else ("ПОЧЕМУ ИГРАЛ НА ТВИНКЕ" if ru else "WHY USED ALT")
 			card.add_child(ui._label(heading+" · "+ui._t("DAY")+" "+str(disclosure.get("day",1)),12,MUTED,true))
 			var explanation: Label=ui._label(Accounts.alt_motive_label(str(disclosure.get("reason","")),ru),14,WHITE,false)
 			explanation.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 			card.add_child(explanation)
+		if Rules.is_friend(ui.career,id):
+			var ask: Button=ui._button("СПРОСИТЬ О ПРИЧИНЕ" if ru else "ASK ABOUT MOTIVE",Callable(ui,"_account_investigate").bind(id,"ASK"),false)
+			ask.disabled=ui.match_busy or ui.activity_busy or not Accounts.can_investigate(ui.career,id,"ASK")
+			card.add_child(ask)
+		elif not direct and not Rules.is_blocked(ui.career,id):
+			friendship_controls(ui,card,id)
 	else:
 		for method in Accounts.INVESTIGATION_METHODS:
 			if info["clues"].has(method):

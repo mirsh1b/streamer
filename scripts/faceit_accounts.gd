@@ -472,7 +472,7 @@ static func _create_npc(c: Dictionary, p: Dictionary, rng: RandomNumberGenerator
 		return false
 	serials[owner_key] = serial + 1
 	s["npc"][id] = {"id": id, "owner": p["id"], "name": name, "elo": elo, "matches": history.size(), "history": history, "created": int(c.get("day", 1)), "peak_elo": elo}
-	s["npc"][id]["alt_origin"] = {"day":int(c.get("day",1)),"reason":"HISTORICAL_IMPORT" if established else str(motive.get("reason","UNRECORDED")),"inputs":motive.get("inputs",{}).duplicate(true)}
+	s["npc"][id]["alt_origin"] = {"owner":owner_key,"day":int(c.get("day",1)),"reason":"HISTORICAL_IMPORT" if established else str(motive.get("reason","UNRECORDED")),"inputs":motive.get("inputs",{}).duplicate(true)}
 	s["minted_elo"] = int(s["minted_elo"]) + elo
 	return true
 
@@ -503,12 +503,15 @@ static func daily(c: Dictionary, day: int) -> void:
 		if not Registration.can_pay(c, str(p["id"])):
 			continue
 		p["_ac_return_checked"]=true
+		p.erase("_ac_return_account")
+		p.erase("_ac_return_expiry")
 		var return_rng := RandomNumberGenerator.new()
 		return_rng.seed=("%s/%d/ac-return" % [p["id"],expiry]).hash()
 		if AltPolicy.return_willing(p,expiry) and str(p["id"]).trim_prefix("npc_").is_valid_int():
 			if _create_npc(c,p,return_rng,false,{"reason":"RETURN_AFTER_BAN","inputs":{"ban_expired":expiry}}):
 				var created: Array=aliases_for(c,str(p["id"]))
 				p["_ac_return_account"]=str(created.back()["id"])
+				p["_ac_return_expiry"]=expiry
 	if day % 7 == 0:
 		var anti = load("res://scripts/faceit_anticheat.gd")
 		AccountMarket.refresh(c,day,func(p): return anti.protected_identity(p))
@@ -523,7 +526,15 @@ static func daily(c: Dictionary, day: int) -> void:
 		if int(c.get("faceit_moderation",{}).get("bans",{}).get(id,0))>day or int(p.get("_ac_banned_until",0))>day: continue
 		if not Registration.can_pay(c,id): continue
 		var motive := AltPolicy.registration(c,p,day)
-		if not motive.is_empty(): candidates.append({"person":p,"motive":motive})
+		if motive.is_empty(): continue
+		var existing := aliases_for(c,id).filter(func(row): return not bool(row.get("darknet_contract",false)) and not row.has("retired_day"))
+		# An account already owned normally satisfies the motive. Only a genuine
+		# incompatible friend rank can justify a second voluntary registration.
+		if not existing.is_empty():
+			if motive.get("reason","")!="FRIENDS": continue
+			var partner := owner(c,str(motive.get("friend","")))
+			if partner.is_empty() or existing.any(func(row): return absi(int(row.get("elo",650))-int(partner.get("elo",650)))<=450): continue
+		candidates.append({"person":p,"motive":motive})
 	candidates.sort_custom(func(a,b): return float(a["motive"]["score"])>float(b["motive"]["score"]) if float(a["motive"]["score"])!=float(b["motive"]["score"]) else str(a["person"]["id"])<str(b["person"]["id"]))
 	for option in candidates:
 		if _create_npc(c,option["person"],rng,false,option["motive"]): break
@@ -700,6 +711,7 @@ static func disclosed_alt_motive(record: Dictionary) -> Dictionary:
 		if str(e.get("reason","")) in ["UNRECORDED",""]: return {}
 		return {"reason":str(e["reason"]),"day":int(e["day"]),"kind":"USE"}
 	var origin: Dictionary=record.get("alt_origin",{})
+	if str(origin.get("owner",""))!=str(record.get("owner","")): return {}
 	var reason := str(origin.get("reason",""))
 	if reason in ["","HISTORICAL_IMPORT","UNRECORDED"]: return {}
 	return {"reason":reason,"day":int(origin.get("day",1)),"kind":"CREATE"}
@@ -746,7 +758,9 @@ static func can_investigate(c: Dictionary, id: String, method: String) -> bool:
 	if method in ["ASK", "CONTACTS"] and (not id in social.get("friends", []) or id in social.get("muted", [])):
 		return false
 	var info := investigation(c, id)
-	return int(c.get("day", 1)) > int(info["last_day"]) and str(info["revealed"]).is_empty()
+	# A trusted contact can be asked about a past decision even after their
+	# identity was established indirectly. The same daily limit applies.
+	return int(c.get("day", 1)) > int(info["last_day"]) and (str(info["revealed"]).is_empty() or method=="ASK")
 
 # A shortlist deliberately contains plausible unrelated players. It is not proof.
 static func _shortlist(c: Dictionary, id: String, rng: RandomNumberGenerator) -> Array:
@@ -807,13 +821,15 @@ static func investigate_method(c: Dictionary, id: String, method: String) -> boo
 	var confidence := int(info["confidence"])
 	var reply := "NO_MATCH"
 	if method == "ASK":
+		var already_known := not str(info["revealed"]).is_empty()
 		var chance := clampf(0.08 + float(trust) * 0.006 + float(confidence) * 0.002, 0.08, 0.76)
 		if not record.is_empty() and rng.randf() < chance:
 			info["revealed"] = record["owner"]
-			info["disclosed_alt_motive"]=disclosed_alt_motive(record)
-			reply = "MAIN_DISCLOSED"
+			var disclosure := disclosed_alt_motive(record)
+			if not disclosure.is_empty(): info["disclosed_alt_motive"]=disclosure
+			reply = ("MOTIVE_UNKNOWN" if disclosure.is_empty() else "MOTIVE_DISCLOSED") if already_known else "MAIN_DISCLOSED"
 		else:
-			reply = ["REFUSED", "EVASIVE", "NOT_MY_ALT"][rng.randi_range(0, 2)] if not record.is_empty() else "NOT_MY_ALT"
+			reply = "MOTIVE_REFUSED" if already_known else (["REFUSED", "EVASIVE", "NOT_MY_ALT"][rng.randi_range(0, 2)] if not record.is_empty() else "NOT_MY_ALT")
 	else:
 		var chance := {"HISTORY": 0.72, "STYLE": 0.58, "CONTACTS": 0.48}
 		var found := rng.randf() < float(chance[method]) if not record.is_empty() else rng.randf() < 0.12
