@@ -409,7 +409,6 @@ static func build(ui, parent: Control, result: Dictionary) -> void:
 		_line(ui,copy,_text(ui,"Раунды: ","Rounds: ")+_rounds_text(report["evidence"][rec["reason"]]),ui.MUTED,10)
 		var actions := HFlowContainer.new()
 		actions.add_theme_constant_override("h_separation",6)
-		callout.add_child(actions)
 		copy.add_child(actions)
 		var button: Button = ui._button(_text(ui,"К тренировке  →","Open training  →"),Callable(ui,"_open_analysis_training").bind(focus),i==0)
 		button.name = "AnalysisTraining_"+focus.replace(" ","_")
