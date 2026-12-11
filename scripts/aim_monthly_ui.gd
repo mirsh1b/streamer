@@ -76,15 +76,24 @@ static func _current(ui,page: Control,skin: Script,active: Dictionary,s: Diction
 	skin.metric(metrics,"Участники",str(ranks.size()))
 	skin.metric(metrics,"Дуэли",str(int(active["matches"])))
 	skin.metric(metrics,"Дней до конца",str(days),ORANGE)
-	var archive_access: HBoxContainer = skin.row(page,5)
-	var archive_button: Button = skin.action(archive_access,"ПРОШЛЫЕ МЕСЯЦЫ →",_navigate.bind(ui,"aim_monthly_view",2),false,false,32)
+	var archive_banner: VBoxContainer = skin.panel(page,"",VIOLET.darkened(0.50),Color("#1b2231"),6)
+	archive_banner.name="AimMonthlyArchiveShortcut"
+	var archive_banner_skin: StyleBoxFlat=skin.surface(Color("#20283a"),Color("#62578d"),7)
+	archive_banner_skin.border_width_left=3
+	archive_banner_skin.shadow_color=Color(VIOLET,0.10)
+	archive_banner_skin.shadow_size=3
+	(archive_banner.get_parent() as PanelContainer).add_theme_stylebox_override("panel",archive_banner_skin)
+	var archive_access: HBoxContainer = skin.row(archive_banner,9)
+	var archive_icon: TextureRect=Assets.view(load("res://assets/aim/monthly_medal_gold.svg"),Vector2(34,34))
+	archive_access.add_child(archive_icon)
+	var archive_copy: VBoxContainer=skin.column(archive_access,1)
+	archive_copy.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	archive_copy.add_child(skin.strong_label("ИСТОРИЯ ЛАДДЕРА",14,WHITE))
+	archive_copy.add_child(skin.label("Завершённые месяцы · победители · твои результаты",11,MUTED,true))
+	var archive_button: Button = skin.action(archive_access,"ОТКРЫТЬ АРХИВ  →",_navigate.bind(ui,"aim_monthly_view",2),false,true,32)
 	archive_button.name="AimMonthlyOpenArchive"
-	archive_button.custom_minimum_size.x=210
-	archive_button.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
-	var archive_hint: Label=skin.label("Все сохранённые итоги и таблицы по месяцам",12,MUTED,true)
-	archive_hint.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	archive_hint.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-	archive_access.add_child(archive_hint)
+	archive_button.custom_minimum_size.x=174
+	archive_button.size_flags_horizontal=Control.SIZE_SHRINK_END
 	if int(active["tracked_from"])>int(active["start"]):
 		var note: Label = skin.label("В этом сохранении учёт начался с игрового дня %d. Более ранние дуэли не восстанавливаются."%int(active["tracked_from"]),12,MUTED,true)
 		page.add_child(note)
@@ -204,43 +213,66 @@ static func _display_index(rows: Array,id: String) -> int:
 
 static func _table(ui,board: Control,skin: Script,ranks: Array,key: String,closed: bool,start: int,archive: Dictionary = {}) -> void:
 	board.add_theme_constant_override("separation",4)
-	var header: VBoxContainer = skin.panel(board,"",EDGE,Color("#101620"),2 if closed else 3)
-	var controls: HBoxContainer = skin.row(header,5)
-	controls.add_child(skin.label("СОРТИРОВКА",11,MUTED))
+	var header: VBoxContainer = skin.panel(board,"",EDGE,Color("#101620"),4 if closed else 5)
+	var sort_key:=str(ui.get_meta("aim_monthly_sort","elo"))
+	if not SORT_IDS.has(sort_key): sort_key="elo"
+	var descending:=bool(ui.get_meta("aim_monthly_sort_desc",true))
+	var display_rows:=_sorted_rows(ranks,sort_key,descending,closed,archive)
+	var own := Monthly.own_rank(ranks)
+	var own_display_index:=_display_index(display_rows,"you")
+	var toolbar: VBoxContainer=skin.panel(header,"",VIOLET.darkened(0.55),Color("#1b2432"),5)
+	toolbar.name="AimMonthlySortToolbar"
+	var toolbar_skin: StyleBoxFlat=skin.surface(Color("#1b2432"),Color("#4b5270"),6)
+	toolbar_skin.border_width_left=2
+	(toolbar.get_parent() as PanelContainer).add_theme_stylebox_override("panel",toolbar_skin)
+	var controls: HBoxContainer = skin.row(toolbar,6)
+	var sort_caption: Label=skin.fixed_label("СОРТ:",11,ORANGE,46)
+	sort_caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	controls.add_child(sort_caption)
 	var sort_picker := OptionButton.new()
 	sort_picker.name="AimMonthlySort"
 	sort_picker.tooltip_text="Выбери показатель для сортировки таблицы"
 	for sort_label in SORT_LABELS: sort_picker.add_item(sort_label)
-	var sort_key:=str(ui.get_meta("aim_monthly_sort","elo"))
-	if not SORT_IDS.has(sort_key): sort_key="elo"
 	sort_picker.select(SORT_IDS.find(sort_key))
-	sort_picker.custom_minimum_size=Vector2(118,30)
+	sort_picker.custom_minimum_size=Vector2(146,32)
 	sort_picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	sort_picker.add_theme_stylebox_override("normal",skin.surface(Color("#202737"),EDGE,4))
-	sort_picker.add_theme_stylebox_override("hover",skin.surface(Color("#2b3445"),ORANGE,4))
+	sort_picker.add_theme_stylebox_override("normal",skin.surface(Color("#202b3d"),Color("#52617a"),5))
+	sort_picker.add_theme_stylebox_override("hover",skin.surface(Color("#2b3549"),ORANGE,5))
+	sort_picker.add_theme_stylebox_override("pressed",skin.surface(Color("#34291f"),ORANGE,5))
 	sort_picker.add_theme_color_override("font_color",WHITE)
-	sort_picker.add_theme_font_size_override("font_size",12)
+	sort_picker.add_theme_color_override("font_hover_color",WHITE)
+	sort_picker.add_theme_color_override("font_pressed_color",WHITE)
+	sort_picker.add_theme_font_size_override("font_size",13)
 	sort_picker.item_selected.connect(func(index: int):
 		ui.set_meta("aim_monthly_sort",SORT_IDS[index])
 		ui.set_meta("aim_monthly_sort_desc",SORT_IDS[index]!="rank")
 		ui.set_meta(key,0)
 		ui._show_page("AIM"))
 	controls.add_child(sort_picker)
-	var descending:=bool(ui.get_meta("aim_monthly_sort_desc",true))
 	var direction: Button=skin.action(controls,"↓" if descending else "↑",func():
 		ui.set_meta("aim_monthly_sort_desc",not bool(ui.get_meta("aim_monthly_sort_desc",true)))
 		ui.set_meta(key,0)
-		ui._show_page("AIM"),false,false,30)
+		ui._show_page("AIM"),false,true,32)
 	direction.name="AimMonthlySortDirection"
-	direction.custom_minimum_size.x=38
+	direction.custom_minimum_size.x=40
 	direction.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
 	direction.tooltip_text="По убыванию" if descending else "По возрастанию"
-	var display_rows:=_sorted_rows(ranks,sort_key,descending,closed,archive)
-	var own := Monthly.own_rank(ranks)
-	var own_display_index:=_display_index(display_rows,"you")
-	var hr: HBoxContainer = skin.row(header,5)
+	if ui.get_viewport_rect().size.x>=760.0:
+		var count_badge: Label=skin.fixed_label("%d ИГРОКОВ"%ranks.size(),10,VIOLET,88)
+		var count_skin: StyleBoxFlat=skin.surface(Color("#25263a"),Color("#61578a"),5)
+		count_skin.content_margin_left=6
+		count_skin.content_margin_right=6
+		count_badge.add_theme_stylebox_override("normal",count_skin)
+		controls.add_child(count_badge)
+	var column_shell: VBoxContainer=skin.panel(header,"",Color("#35435a"),Color("#18212f"),4)
+	column_shell.name="AimMonthlyColumnHeader"
+	var hr: HBoxContainer = skin.row(column_shell,5)
+	hr.custom_minimum_size.y=25
 	for spec in [["#",30],["Игрок",80],["Elo",60],["Матчи",48],["W/L",56],["WR",55],["Приз",58]]:
-		_cell(ui,skin,hr,str(spec[0]),float(spec[1]),MUTED,closed,str(spec[0])=="Игрок")
+		var heading_cell: Label=_cell(ui,skin,hr,str(spec[0]),float(spec[1]),Color("#b7c2d3"),closed,str(spec[0])=="Игрок")
+		heading_cell.add_theme_font_size_override("font_size",10)
+		if str(spec[0])=="WR": heading_cell.tooltip_text="Win Rate · процент побед"
+		elif str(spec[0])=="W/L": heading_cell.tooltip_text="Победы / поражения"
 	var count := display_rows.size()
 	var height: int = ui.get_window().size.y
 	var page_size := clampi(4+floori(float(height-720)/130.0),4,6) if closed else clampi(5+floori(float(height-720)/80.0),4,9)
@@ -262,14 +294,21 @@ static func _table(ui,board: Control,skin: Script,ranks: Array,key: String,close
 	var pager: HBoxContainer = skin.row(board,5)
 	var prev: Button = skin.action(pager,"‹",_navigate.bind(ui,key,current-1),false,false,32)
 	prev.name = "AimMonthlyPrevious"
+	prev.tooltip_text="Предыдущая страница"
 	prev.disabled = current==0
-	pager.add_child(skin.fixed_label("%d / %d"%[current+1,pages],13,MUTED,62))
+	var page_badge: Label=skin.fixed_label("%d / %d"%[current+1,pages],12,WHITE,66)
+	var page_skin: StyleBoxFlat=skin.surface(Color("#202a3a"),Color("#3b4a61"),5)
+	page_skin.content_margin_left=7
+	page_skin.content_margin_right=7
+	page_badge.add_theme_stylebox_override("normal",page_skin)
+	pager.add_child(page_badge)
 	var next: Button = skin.action(pager,"›",_navigate.bind(ui,key,current+1),false,false,32)
 	next.name = "AimMonthlyNext"
+	next.tooltip_text="Следующая страница"
 	next.disabled = current>=pages-1
 	if own>0 and own_display_index>=0:
 		var mine_page:=floori(float(own_display_index)/page_size)
-		var mine: Button = skin.action(pager,"Моё место",_navigate.bind(ui,key,mine_page),false,false,32)
+		var mine: Button = skin.action(pager,"МОЁ МЕСТО  →",_navigate.bind(ui,key,mine_page),false,true,32)
 		mine.name = "AimMonthlyMyRank"
 		mine.disabled = own_display_index>=first and own_display_index<last
 	if not closed and own>5 and ranks.size()>=5:
@@ -279,24 +318,50 @@ static func _table(ui,board: Control,skin: Script,ranks: Array,key: String,close
 static func _table_row(ui,board: Control,skin: Script,data: Dictionary,rank: int,closed: bool,start: int,archive: Dictionary = {}) -> void:
 	var own := str(data["id"])=="you"
 	var color := _ink(rank)
-	var frame: VBoxContainer = skin.panel(board,"",ORANGE if own else (color.darkened(0.55) if rank in [1,2,3,4,5] else EDGE),Color("#33271d") if own else DARK.lerp(color,0.10 if rank in [1,2,3,4,5] else 0.02),2 if closed else 3)
+	var podium := rank in [1,2,3]
+	var row_fill := Color("#33271d") if own else (Color("#282a32").lerp(color,0.15 if rank==1 else 0.09) if podium else (Color("#1c2634") if rank%2==0 else Color("#18212d")))
+	var row_edge := ORANGE if own else (color.darkened(0.48) if rank in [1,2,3,4,5] else EDGE)
+	var frame: VBoxContainer = skin.panel(board,"",row_edge,row_fill,3)
+	frame.custom_minimum_size.y=43 if closed else 40
 	var r: HBoxContainer = skin.row(frame,5)
+	r.custom_minimum_size.y=33
 	var rank_label := _cell(ui,skin,r,str(rank) if rank>0 else "—",30,ORANGE if own else color,closed)
 	skin.rank_style(rank_label,rank,ORANGE if own else color,own)
-	var person: HBoxContainer = skin.row(r,4)
+	var person: HBoxContainer = skin.row(r,5)
 	person.custom_minimum_size.x = _width(ui,80,closed)
-	skin.avatar(person,ui,str(data["id"]),28 if closed else 24)
-	var link: Button = skin.profile_link(ui,person,str(data["id"]),str(data["name"]),14,ORANGE if own else WHITE)
-	link.tooltip_text += " · %s"%"Рейтинг месяца"
+	skin.avatar(person,ui,str(data["id"]),30 if closed else 26)
+	var link: Button = skin.profile_link(ui,person,str(data["id"]),str(data["name"]),14 if closed else 15,ORANGE if own else WHITE)
+	link.tooltip_text += " · Рейтинг месяца"
+	link.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var elo_label := _cell(ui,skin,r,str(int(data["elo"])),60,ORANGE if own else color if rank in [1,2,3,4,5] else WHITE,closed)
-	elo_label.add_theme_font_size_override("font_size",15)
-	_cell(ui,skin,r,str(int(data["played"])),48,WHITE,closed)
-	_cell(ui,skin,r,"%d / %d"%[int(data["wins"]),int(data["losses"])],56,WHITE,closed)
-	_cell(ui,skin,r,skin.winrate(int(data["wins"]),int(data["played"])),55,WHITE,closed)
+	elo_label.add_theme_font_size_override("font_size",16 if rank in [1,2,3] else 15)
+	var played_label: Label=_cell(ui,skin,r,str(int(data["played"])),48,MUTED if int(data["played"])<5 else WHITE,closed)
+	played_label.add_theme_font_size_override("font_size",13)
+	var wl_label: Label=_cell(ui,skin,r,"%d / %d"%[int(data["wins"]),int(data["losses"])],56,WHITE,closed)
+	wl_label.add_theme_font_size_override("font_size",12)
+	var wins:=int(data["wins"])
+	var losses:=int(data["losses"])
+	var winrate_color:=GREEN if wins>losses else (Color("#e08c98") if losses>wins else WHITE)
+	var winrate_label: Label=_cell(ui,skin,r,skin.winrate(wins,int(data["played"])),55,winrate_color,closed)
+	winrate_label.add_theme_font_size_override("font_size",12)
+	var winrate_skin: StyleBoxFlat=skin.surface(Color("#19342c") if wins>losses else (Color("#35242b") if losses>wins else Color("#252d3b")),GREEN.darkened(0.55) if wins>losses else (Color("#80505b") if losses>wins else EDGE),4)
+	winrate_skin.content_margin_left=4
+	winrate_skin.content_margin_right=4
+	winrate_label.add_theme_stylebox_override("normal",winrate_skin)
 	var prize := Monthly.archived_prize(archive,rank) if closed and not archive.is_empty() else Monthly.prize(rank)
 	var waiting: bool = closed and Monthly.state(ui.career)["pending"].has("%d:%s"%[start,str(data["id"])])
-	var prize_label: Label = _cell(ui,skin,r,("$%d"%prize) if prize>0 else "—",58,MUTED if waiting or prize==0 else color,closed)
-	if waiting: prize_label.tooltip_text = "Выплата ожидается"
+	var prize_tint:=GOLD if rank==1 else color
+	var prize_label: Label = _cell(ui,skin,r,("$%d"%prize) if prize>0 else "—",58,MUTED if waiting or prize==0 else prize_tint,closed)
+	prize_label.add_theme_font_size_override("font_size",13)
+	if prize>0 and not waiting:
+		var prize_skin: StyleBoxFlat=skin.surface(Color("#30291f"),prize_tint.darkened(0.50),4)
+		prize_skin.content_margin_left=5
+		prize_skin.content_margin_right=5
+		prize_label.add_theme_stylebox_override("normal",prize_skin)
+	elif waiting:
+		prize_label.tooltip_text="Выплата ожидается"
+		var waiting_skin: StyleBoxFlat=skin.surface(Color("#242a34"),EDGE,4)
+		prize_label.add_theme_stylebox_override("normal",waiting_skin)
 
 static func _rules(ui,page: Control,skin: Script,active: Dictionary,s: Dictionary) -> void:
 	var wide: bool = ui.get_viewport_rect().size.x>=1060.0
@@ -460,11 +525,19 @@ static func _archive(ui,page: Control,skin: Script,s: Dictionary) -> void:
 	var selected: Dictionary = archives[index]
 	var start := int(selected["start"])
 	var stats := Monthly.progress(s)
-	var timeline: VBoxContainer = skin.panel(page,"",EDGE,DARK,4)
-	var strip: HBoxContainer = skin.row(timeline,6)
+	var timeline: VBoxContainer = skin.panel(page,"АРХИВ ИТОГОВ",VIOLET,DARK,7)
+	var strip: Control = skin.column(timeline,7) if ui.get_viewport_rect().size.x<1060.0 else skin.row(timeline,6)
 	var navigation: VBoxContainer = skin.column(strip,4)
 	navigation.custom_minimum_size.x=246
 	navigation.size_flags_stretch_ratio=1.0
+	var navigation_heading: HBoxContainer=skin.row(navigation,4)
+	navigation_heading.add_child(skin.strong_label("ВЫБОР МЕСЯЦА",12,ORANGE))
+	var saved_badge: Label=skin.fixed_label("%d СОХРАНЕНО"%archives.size(),10,VIOLET,92)
+	var saved_skin: StyleBoxFlat=skin.surface(Color("#25263a"),Color("#61578a"),5)
+	saved_skin.content_margin_left=5
+	saved_skin.content_margin_right=5
+	saved_badge.add_theme_stylebox_override("normal",saved_skin)
+	navigation_heading.add_child(saved_badge)
 	var controls: HBoxContainer = skin.row(navigation,4)
 	var older: Button = skin.action(controls,"‹",_select_month.bind(ui,int(archives[mini(index+1,archives.size()-1)]["start"])),false,false,34)
 	older.name="AimArchiveOlder"
@@ -486,7 +559,7 @@ static func _archive(ui,page: Control,skin: Script,s: Dictionary) -> void:
 	newer.custom_minimum_size.x=38
 	newer.disabled=index==0
 	newer.tooltip_text="Следующий месяц"
-	navigation.add_child(skin.label("Все завершённые месяцы доступны в списке.",11,MUTED,true))
+	navigation.add_child(skin.label("Выбери любой сохранённый месяц или листай стрелками.",11,MUTED,true))
 	var view_row: HBoxContainer = skin.row(navigation,4)
 	view_row.add_child(skin.fixed_label("%d / %d мес."%[archives.size()-index,archives.size()],12,MUTED,98))
 	var table_view := int(ui.get_meta("aim_monthly_archive_table",1))==1
@@ -520,6 +593,12 @@ static func _archive(ui,page: Control,skin: Script,s: Dictionary) -> void:
 		place.add_child(skin.label("ТВОЁ МЕСТО",10,MUTED))
 		var pos: Label = skin.strong_label("#%d"%int(own["rank"]) if int(own["rank"])>0 else "—",17,ORANGE)
 		place.add_child(pos)
+		var card_details: HBoxContainer=skin.row(card,4)
+		var card_players: Label=skin.label("%d ИГРОКОВ"%rows.size(),10,MUTED)
+		card_players.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		card_details.add_child(card_players)
+		card_details.add_child(skin.fixed_label("%d ДУЭЛЕЙ"%int(month["matches"]),10,MUTED,76))
+		card_details.add_child(skin.fixed_label("$%d"%int(month["fund"]),12,GOLD,52))
 		card.tooltip_text="Победитель / твоё место"+" · %d / $%d"%[rows.size(),int(month["fund"])]
 		pick.tooltip_text=Dates.month_title(int(month["start"]),ui.ui_language)+"\n"+"%d игроков · %d дуэлей · фонд $%d"%[rows.size(),int(month["matches"]),int(month["fund"])]
 	var content: Control = skin.row(page,9) if ui.get_viewport_rect().size.x>=1060 else skin.column(page,8)
