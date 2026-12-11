@@ -495,6 +495,11 @@ func _build_shell() -> void:
 	brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	side_column.add_child(brand)
 
+	var site_brand := _label("HLTV",30,Color("#91bfff"),true)
+	site_brand.name="PlatformSidebarBrand"
+	site_brand.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	site_brand.hide()
+	side_column.add_child(site_brand)
 	var brand_rule := HSeparator.new()
 	brand_rule.add_theme_stylebox_override("separator", InterfaceUI.surface(Color("#303e4d"), Color("#303e4d"), 0))
 	side_column.add_child(brand_rule)
@@ -508,11 +513,11 @@ func _build_shell() -> void:
 				caption = str(item[2] if ui_language == "ru" else item[1])
 				break
 		if page_id == "PROFILE":
-			caption = "LINK"
+			caption = "МОЙ LINK" if ui_language=="ru" else "MY LINK"
 		elif page_id == "MARKET":
 			caption = "РЫНОК КЛУБОВ" if ui_language=="ru" else "CLUB MARKET"
 		elif page_id == "NEWS":
-			caption = "НОВОСТИ" if ui_language=="ru" else "NEWS"
+			caption = "ЛИЧНЫЕ СОБЫТИЯ" if ui_language=="ru" else "PERSONAL EVENTS"
 		elif page_id == "CAREER":
 			caption = "КОНТРАКТЫ" if ui_language=="ru" else "CONTRACTS"
 		elif page_id == "SCENE":
@@ -543,6 +548,8 @@ func _build_shell() -> void:
 	side_column.add_child(spacer)
 
 	var footer_card := _card(side_column, "PLAYER STATUS", "", 84)
+	# The global browser status line is now the sole persistent status strip.
+	(footer_card.get_parent().get_parent() as Control).hide()
 	career_status_label = _label(InterfaceUI.career_status(ContractData.status(career),ui_language), 13, ACCENT, true)
 	footer_card.add_child(career_status_label)
 	var menu_button := _button("MAIN MENU", Callable(self, "_return_to_menu"), false)
@@ -685,11 +692,12 @@ func _show_page(page_id: String) -> void:
 	if page_id=="PROFILE" and not faceit_workspace:
 		_open_profile(profile_id)
 		return
-	# LIVE is an internal FACEIT route even when restored from a legacy career link.
-	if page_id == "LIVE":
-		if match_busy or activity_busy or role_selecting:
-			return
-		faceit_workspace = true
+	# Native FACEIT routes retain the site's theme and its authentication gate,
+	# including direct shortcuts from LINK and old news entries.
+	if page_id in ["LIVE","LADDER","STATS","FACEIT_SEASON","FACEIT_MONTHLY"] and not faceit_workspace:
+		if match_busy or activity_busy or role_selecting: return
+		faceit_workspace=true
+		faceit_login_required=not _faceit_can_resume()
 	# Account chooser is an entry gate, not a way to advance the game clock.
 	if faceit_workspace and (faceit_login_required or not FaceitAccounts.signed_in(career)) and page_id in FACEIT_PAGES:
 		page_id = "FACEIT"
@@ -758,6 +766,13 @@ func _show_page(page_id: String) -> void:
 	_apply_page_theme(page_id)
 	# Standalone sites do not need an empty or unrelated career sidebar.
 	var local_pages: Array = BrowserShell.local_pages(page_id)
+	var site_brand := career_sidebar.find_child("PlatformSidebarBrand",true,false) as Label
+	var old_brand := career_sidebar.find_child("CareerBrand",true,false) as Control
+	if is_instance_valid(site_brand):
+		site_brand.text="LINK" if page_id in ["NEWS","AWARDS"] else "HLTV"
+		site_brand.add_theme_color_override("font_color",Color("#bba0ff") if page_id in ["NEWS","AWARDS"] else Color("#91bfff"))
+		site_brand.visible=not faceit_workspace and not local_pages.is_empty()
+	if is_instance_valid(old_brand): old_brand.hide()
 	shell_sidebar.visible = (FaceitAccounts.signed_in(career) and not faceit_login_required) if faceit_workspace else not local_pages.is_empty()
 	shell_topbar.visible = page_id not in ["AIM","CYBERSHOKE","CS_UPDATES","DARKNET"]
 	if page_id == "AIM":
@@ -831,7 +846,7 @@ func _show_page(page_id: String) -> void:
 			top_title.text = "FACEIT LADDER"
 			StatsUI.build_ladder(self)
 		"STATS":
-			top_title.text = "CAREER ANALYTICS"
+			top_title.text = "FACEIT · STATISTICS"
 			StatsUI.build_stats(self)
 		"TOURNAMENTS":
 			top_title.text = "TOURNAMENT CENTRE"
@@ -4222,10 +4237,10 @@ func _build_inbox() -> void:
 
 
 func _build_menu() -> void:
-	_add_page_header("From faceit to legend", "Continue your career", "Display and language preferences are stored separately from your career.")
+	_add_page_header("BROWSER / SETTINGS", "Настройки" if ui_language=="ru" else "Settings", "Display and language preferences are stored separately from your career.")
 	var menu := HFlowContainer.new()
 	page_container.add_child(menu)
-	menu.add_child(_button("CONTINUE CAREER", Callable(self, "_show_page").bind("OVERVIEW"), true))
+	menu.add_child(_button("Новая вкладка" if ui_language=="ru" else "New tab", Callable(self, "_show_page").bind("OVERVIEW"), true))
 	var views := InterfaceUI.workspace_tabs(self,page_container,"CareerSettings",["Экран и язык","Музыка"] if ui_language=="ru" else ["Display & language","Music"])
 	var settings := _card(views[0], "DISPLAY & LANGUAGE", "", 0)
 	settings.add_child(_label("LANGUAGE", 14, TEXT, true))
@@ -4859,7 +4874,7 @@ func _live_page_interval() -> int:
 		"SOCIAL","INBOX","DARKNET": return 15
 		"PROFILE","PRO_STATS": return 15
 		"LADDER","FACEIT_MONTHLY","FACEIT_SEASON","STATS": return 60
-		"OVERVIEW","TRAINING","CALENDAR","CAREER","MARKET","SKIN_MARKET","CLUBS","SCENE","TOURNAMENTS","ROSTER","AWARDS","NEWS": return 30
+		"TRAINING","CALENDAR","CAREER","MARKET","SKIN_MARKET","CLUBS","SCENE","TOURNAMENTS","ROSTER","AWARDS","NEWS": return 30
 		_: return 0
 
 func _live_page_stamp() -> int:

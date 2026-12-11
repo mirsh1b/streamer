@@ -241,6 +241,8 @@ static func build(ui,sync_roster: bool = true) -> void:
 	for info in items:
 		var b := _nav_button(ui,top,info)
 		b.disabled=ui.activity_busy
+	var development := action(top,localize(ui,"Навыки и форма ↗","Skills & condition ↗"),Callable(ui,"_open_career_page").bind("TRAINING"),"DMDevelopment")
+	development.disabled=ui.activity_busy or ui.match_busy
 	var plan := server_strong("",14,membership_color(DM.status(c)))
 	plan.name = "DMPlan"
 	plan.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

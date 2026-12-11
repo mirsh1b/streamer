@@ -2302,6 +2302,12 @@ static func identity(ui, parent: Control) -> void:
 	var preview_status:=label(info,"",11,accent)
 	preview_status.hide()
 	if registered: _identity_highlights(ui,hero,"you")
+	var private_nav := HFlowContainer.new()
+	private_nav.add_theme_constant_override("h_separation",8)
+	private_nav.add_theme_constant_override("v_separation",6)
+	hero.add_child(private_nav)
+	for entry in [["TRAINING","Развитие и состояние","Development & condition"],["CALENDAR","Календарь","Calendar"],["CAREER","HLTV · Контракт","HLTV · Contract"]]:
+		button(ui,private_nav,loc(ui,str(entry[1]),str(entry[2])),Callable(ui,"_open_career_page").bind(str(entry[0])),accent)
 	var inventory: Dictionary=Accounts.state(ui.career)["own"]
 	var connected:=0
 	for slot in inventory:

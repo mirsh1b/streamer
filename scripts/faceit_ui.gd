@@ -566,7 +566,7 @@ static func _link_navigation(ui, nav: VBoxContainer, state: Dictionary, guest: b
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	nav.add_child(spacer)
-	var find := _link_button(ui,"Найти игрока" if ru else "Find a player",Callable(ui,"_show_page").bind("LADDER"),true,cyan)
+	var find := _link_button(ui,"Найти игрока" if ru else "Find a player",Callable(ui,"_open_career_page").bind("LADDER"),true,cyan)
 	LinkVisuals.decorate(find,"PLUS",cyan)
 	find.custom_minimum_size.y = 36
 	nav.add_child(find)

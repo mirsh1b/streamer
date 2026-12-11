@@ -349,12 +349,12 @@ static func _clean_pins(raw: Variant, opened: Dictionary) -> Array:
 	var pins: Array = []
 	if raw is Array:
 		for id in raw:
-			if id is String and opened.has(id) and not pins.has(id) and pins.size()<MAX_PINNED_TABS:
+			if id is String and id!="home" and opened.has(id) and not pins.has(id) and pins.size()<MAX_PINNED_TABS:
 				pins.append(id)
 	return pins
 
 func toggle_pin(site: String) -> bool:
-	if _busy() or not state["tabs"].has(site): return false
+	if _busy() or site=="home" or not state["tabs"].has(site): return false
 	var pins: Array = state["pinned"]
 	if pins.has(site): pins.erase(site)
 	elif pins.size()<MAX_PINNED_TABS: pins.append(site)
@@ -432,7 +432,7 @@ func _refresh_manager() -> void:
 	var help := Label.new()
 	help.text = tr_ui("Закреплено %d/%d · ↑ ↓ меняют общий порядок","Pinned %d/%d · ↑ ↓ change tab order") % [state["pinned"].size(),MAX_PINNED_TABS]
 	_manager_rows.add_child(help)
-	var order: Array = state["order"]
+	var order: Array = state["order"].filter(func(id): return id!="home")
 	var visible := visible_sites()
 	for i in range(order.size()):
 		var id := str(order[i])
@@ -637,8 +637,7 @@ func _restore() -> void:
 	var route: Dictionary = tab["history"][tab["index"]]
 	_restoring = true
 	game.set("faceit_workspace",bool(route["workspace"]))
-	if bool(route["workspace"]):
-		game.set("faceit_login_required",not bool(game.call("_faceit_can_resume")))
+	game.set("faceit_login_required",bool(route["workspace"]) and not bool(game.call("_faceit_can_resume")))
 	for field in VIEW_FIELDS.get(route["page"],[]):
 		_set_view_field(field,route["fields"].get(field,VIEW_DEFAULTS[field]))
 	game.call("_show_page",str(route["page"]))
@@ -702,6 +701,8 @@ func _address_entered(raw: String) -> void:
 		game.set("room_open",false)
 	for field in VIEW_FIELDS.get(page,[]):
 		_set_view_field(field,VIEW_DEFAULTS[field])
+	if site=="messages" and page=="SOCIAL":
+		game.set("social_tab","LINK_PROFILE")
 	game.call("_show_page",page)
 	_update()
 
