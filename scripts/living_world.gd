@@ -29,7 +29,12 @@ const MIN_ELO := [1400, 1750, 2100]
 static func index(c: Dictionary) -> Dictionary:
 	var out := {}
 	for p in c.get("faceit_players", []):
-		out[str(p["id"])] = p
+		if not p is Dictionary:
+			continue
+		var id := str(p.get("id",""))
+		if id.is_empty():
+			continue
+		out[id] = p
 	return out
 
 static func _rng(key: String) -> RandomNumberGenerator:
