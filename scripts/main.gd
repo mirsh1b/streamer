@@ -612,6 +612,12 @@ func _build_shell() -> void:
 	faceit_top.add_theme_constant_override("separation",8)
 	faceit_top.hide()
 	top_margin.add_child(faceit_top)
+	faceit_top.alignment = BoxContainer.ALIGNMENT_END
+	var faceit_menu_button := _button("← В МЕНЮ",Callable(self,"_return_to_menu"),false)
+	faceit_menu_button.name = "FaceitMainMenu"
+	faceit_menu_button.tooltip_text = "Вернуться в главное меню"
+	faceit_menu_button.custom_minimum_size = Vector2(112,30)
+	faceit_top.add_child(faceit_menu_button)
 
 	# One persistent clock, outside both workspace headers and page contents.
 	var time_panel := PanelContainer.new()
@@ -1188,8 +1194,6 @@ func _refresh_topbar() -> void:
 
 
 func _return_to_menu() -> void:
-	if faceit_workspace:
-		return
 	if activity_busy:
 		_show_page("CALENDAR")
 		return
