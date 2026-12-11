@@ -11,6 +11,12 @@ on:
       - 'tests/link_conversation_*.gd'
       - '.github/workflows/link-living-validation.yml'
   workflow_dispatch:
+    inputs:
+      run_soak:
+        description: 'Run the 30-day background soak (long; explicit opt-in)'
+        type: boolean
+        required: false
+        default: false
 
 concurrency:
   # Keep the latest ordinary push waiting while the running validation finishes.
@@ -23,21 +29,28 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - name: Install Godot 4.8
-        run: |
-          mkdir -p "$HOME/bin"
-          curl -fL --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/godot.zip
-          unzip -o /tmp/godot.zip -d "$HOME/bin"
-          mv "$HOME/bin/Godot_v4.8-stable_linux.x86_64" "$HOME/bin/godot"
-          chmod +x "$HOME/bin/godot"
-          echo "$HOME/bin" >> "$GITHUB_PATH"
+      - name: Install Godot 4.8.0
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.8.0
+          use-dotnet: false
+          include-templates: false
       - name: Import project
-        run: timeout 120s godot --headless --path . --editor --import
-      - name: Core, UI and 30-day real background simulation
+        run: bash tools/run_godot_test.sh 120 test-output/import.log godot --headless --path . --editor --import
+      - name: Core and UI regression
         run: |
-          set -o pipefail
-          for test in link_conversation_quality_test link_conversation_ui_test link_living_world_test link_living_ui_test link_living_soak_test; do
-            timeout 240s godot --headless --path . --script "res://tests/$test.gd" 2>&1 | tee "/tmp/$test.log"
-            grep -F 'PASS LINK' "/tmp/$test.log"
-            if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed' "/tmp/$test.log"; then exit 1; fi
+          set -euo pipefail
+          for test in link_conversation_quality_test link_conversation_ui_test link_living_world_test link_living_ui_test; do
+            bash tools/run_godot_test.sh 120 "test-output/$test.log" godot --headless --path . --script "res://tests/$test.gd"
+            grep -F 'PASS LINK' "test-output/$test.log"
           done
+      - name: 30-day background simulation (manual opt-in)
+        if: inputs.run_soak
+        run: |
+          bash tools/run_godot_test.sh 240 test-output/link_living_soak_test.log godot --headless --path . --script res://tests/link_living_soak_test.gd
+          grep -F 'PASS LINK 30-day soak' test-output/link_living_soak_test.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: link-living-validation
+          path: test-output/
