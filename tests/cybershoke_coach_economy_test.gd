@@ -35,7 +35,9 @@ func _initialize() -> void:
 		spent+=paid
 		if not Coach.npc_drill(c,p,119*1440).is_empty(): followers+=1
 	assert(buyers>0 and active>0 and followers>0)
-	assert(c["faceit_players"][0]["dm_coach_matches"].size()==20)
+	var training_archive: Dictionary=c["faceit_players"][0].get("adaptive_training",{})
+	assert(training_archive.get("matches",[]).size()==60)
+	assert(training_archive.get("recent_matches",[]).size()==15)
 	var snapshot := JSON.stringify(c)
 	Market.advance(c,120)
 	assert(JSON.stringify(c)==snapshot)
