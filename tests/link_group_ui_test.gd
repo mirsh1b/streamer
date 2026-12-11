@@ -2,6 +2,7 @@ extends SceneTree
 const G=preload("res://scripts/link_group_store.gd")
 const C=preload("res://scripts/link_channel_store.gd")
 const A=preload("res://scripts/faceit_accounts.gd")
+const Inbox=preload("res://scripts/link_private_inbox.gd")
 
 func _initialize() -> void: call_deferred("_run")
 
@@ -39,6 +40,21 @@ func _run() -> void:
 	var browser := game.get("browser_shell") as Control
 	var c: Dictionary=game.get("career")
 	assert(C.register(c,"LinkProbe"))
+	# An actual reciprocal LINK relationship, not an imported FACEIT friend.
+	game.set("clock_running",false)
+	var peer := ""
+	for person in c["faceit_players"]:
+		var id := str(person.get("id",""))
+		if not Inbox.author(c,id).is_empty():
+			peer=id
+			break
+	assert(not peer.is_empty())
+	assert(Inbox.send(c,"you","Hello from LINK",peer))
+	Inbox.mark_read(c,peer)
+	assert(Inbox.send(c,peer,"Hello from the player"))
+	Inbox.mark_read(c,"you",peer)
+	assert(Inbox.reciprocal(c,"you",peer))
+	Inbox.state(c)["bonds"][peer]={"trust":50,"tension":0}
 	browser.call("_address_entered","next-round.local/link")
 	if not A.signed_in(c):
 		browser.call("open_site","faceit")

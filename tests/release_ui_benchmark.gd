@@ -27,12 +27,20 @@ func _run() -> void:
 	root.mode = Window.MODE_WINDOWED
 	root.size = Vector2i(1920,1080)
 	root.add_child(game)
+	var boot_deadline := Time.get_ticks_msec()+120000
+	while not bool(game.get("startup_complete")):
+		if bool(game.get("startup_finished")) or Time.get_ticks_msec()>=boot_deadline:
+			push_error("UI benchmark startup failed: "+str(game.get("startup_stage")))
+			quit(1)
+			return
+		await process_frame
 	await process_frame
-	await process_frame
-	if not bool(game.get("startup_complete")):
-		push_error("UI benchmark startup failed")
-		quit(1)
-		return
+	var role_window := game.find_child("PlayerRoleChoice",true,false) as Window
+	if is_instance_valid(role_window):
+		var confirm := role_window.find_child("PlayerRoleConfirm",true,false) as Button
+		assert(is_instance_valid(confirm) and not confirm.disabled)
+		confirm.pressed.emit()
+		await process_frame
 	game.call("_set_ui_preferences", "ru", 1.0, false, false)
 	Engine.max_fps = 0
 	if DisplayServer.get_name() != "headless":

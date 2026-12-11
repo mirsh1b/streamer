@@ -3,6 +3,7 @@ const G=preload("res://scripts/link_group_store.gd")
 const C=preload("res://scripts/link_channel_store.gd")
 const R=preload("res://scripts/faceit_rules.gd")
 const A=preload("res://scripts/faceit_accounts.gd")
+const Inbox=preload("res://scripts/link_private_inbox.gd")
 
 func _initialize() -> void: call_deferred("_run")
 
@@ -29,6 +30,16 @@ func _run() -> void:
 	R.social(c)["bonds"][npc["id"]]={"trust":20}
 	assert(not G.invite(c,key,npc["id"]))
 	R.social(c)["bonds"][npc["id"]]["trust"]=50
+	assert(not G.invite(c,key,npc["id"]),"FACEIT friendship alone is not LINK consent")
+	var peer := str(npc["id"])
+	assert(Inbox.send(c,"you","Hello from LINK",peer))
+	Inbox.mark_read(c,peer)
+	assert(Inbox.send(c,peer,"Hello from the player"))
+	Inbox.mark_read(c,"you",peer)
+	assert(Inbox.reciprocal(c,"you",peer),"Actual reciprocal LINK reads required")
+	Inbox.state(c)["bonds"][peer]={"trust":20,"tension":0}
+	assert(not G.invite(c,key,peer))
+	Inbox.state(c)["bonds"][peer]["trust"]=50
 	assert(G.invite(c,key,npc["id"]))
 	assert(not G.invite(c,key,npc["id"]))
 	assert(G.send(c,key,"hello"))

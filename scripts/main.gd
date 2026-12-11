@@ -4212,6 +4212,12 @@ func _build_menu() -> void:
 
 
 func _set_ui_preferences(language: String, _scale: float, animations: bool, persist: bool = true) -> void:
+	# Loading can yield for world generation. Never rebuild a career shell
+	# against partially restored data, or compete with startup's own shell.
+	if not startup_complete:
+		if persist and InterfaceUI.save_preferences(language if language in ["ru","en"] else "ru",InterfaceUI.SCALE_DEFAULT,animations,preferences_path)!=OK:
+			push_warning("Interface preferences could not be saved.")
+		return
 	var old_page := active_page
 	var old_workspace := faceit_workspace
 	ui_language = language if language in ["en", "ru"] else "ru"
