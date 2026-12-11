@@ -122,7 +122,7 @@ static func faceit_button(ui, parent: Control, p: Dictionary) -> void:
 	var id := str(p["id"])
 	var signed := Accounts.signed_in(ui.career)
 	var unavailable := id!="you" and bool(p.get("faceit_no_account",false))
-	var visible_modes := Modes.accessible(p) and (not ui.faceit_workspace or load("res://scripts/link_faceit_connections.gd").person_fields_visible(ui.career,p))
+	var visible_modes: bool=Modes.accessible(p) and (not ui.faceit_workspace or load("res://scripts/link_faceit_connections.gd").person_fields_visible(ui.career,p))
 	var strip := VBoxContainer.new()
 	strip.name="CharacterPlatformLinks"
 	strip.add_theme_constant_override("separation",5)
