@@ -17,8 +17,8 @@ static func pair(players: Array) -> Array:
 	return []
 # A queued helper can briefly wait for the other worker during their shared
 # paid shift. Normal patience, cooldown, availability and queue rules remain.
-static func wait_for_partner(shift: Dictionary,day: int,minute: int,waited: int,partner_ready: bool) -> bool:
-	return not partner_ready and waited<15 and Shift.inside(shift,day,minute)
+static func wait_for_partner(shift: Variant,day: int,minute: int,waited: int,partner_ready: bool) -> bool:
+	return shift is Dictionary and not partner_ready and waited>=0 and waited<15 and Shift.inside(shift,day,minute)
 
 # The ordinary list includes the helper, but not the loan. Count only loans
 # with a real, compatible queued helper and never count the same helper twice.
