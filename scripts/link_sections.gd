@@ -1714,8 +1714,8 @@ static func _relationship_peer(ui,parent: Control,row: Dictionary,kind: String,a
 static func _public_friendships_card(ui,parent: Control,id: String,person: Dictionary,accent: Color) -> void:
 	var api = preload("res://scripts/link_public_friendships.gd")
 	if id=="you": return
-	var rows := api.rows(ui.career,id)
-	var history := api.history(person,id,int(ui.career.get("day",1)))
+	var rows: Array = api.rows(ui.career,id)
+	var history: Array = api.history(person,id,int(ui.career.get("day",1)))
 	if rows.is_empty() and history.is_empty(): return
 	var card := _identity_card(parent,accent)
 	card.name="LinkPublicFriendships"
@@ -1774,7 +1774,7 @@ static func _relationship_card(ui,parent: Control,id: String,accent: Color) -> v
 			toggle.text="Посмотреть окружение"
 			return
 		if body.get_child_count()==0:
-			var network := api.public_network(ui.career,id)
+			var network: Dictionary = api.public_network(ui.career,id)
 			label(body,"Подтверждённых карт в доступном архиве"+" · "+str(network["maps"]),13,MUTED)
 			var any := false
 			for section in [["teammates","Текущая команда",Color("#69d6a5")],["former","Играли в одной команде",Color("#79b5e8")],["opponents","Соперники по матчам",Color("#efad89")]]:
@@ -1789,7 +1789,7 @@ static func _relationship_card(ui,parent: Control,id: String,accent: Color) -> v
 	if id=="you": return
 	var inbox = preload("res://scripts/link_private_inbox.gd")
 	if LinkIdentity.player_author(ui.career.get("link_channels",{})).is_empty(): return
-	var contact := api.personal_contact(ui.career,id)
+	var contact: Dictionary = api.personal_contact(ui.career,id)
 	var personal := panel(card,Color("#151d2b"))
 	label(personal,"Ваше знакомство",17,accent)
 	label(personal,"Видно только тебе · личный LINK",12,MUTED)
@@ -1822,7 +1822,7 @@ static func _saved_contacts_card(ui,parent: Control,accent: Color) -> void:
 	card.name="LinkSavedContacts"
 	label(card,"Мои контакты",20,INK)
 	label(card,"Личная адресная книга LINK, не список друзей FACEIT.",12,MUTED)
-	var rows := api.saved_contacts(ui.career)
+	var rows: Array = api.saved_contacts(ui.career)
 	if rows.is_empty():
 		label(card,"Сохраняй контакты через карточки знакомых.",14,MUTED)
 		return
@@ -1879,7 +1879,7 @@ static func _congratulations_card(ui,parent: Control,id: String,person: Dictiona
 	var owner: Dictionary=ui.career.get("link_channels",{}) if id=="you" else person.get(LinkIdentity.FIELD,{})
 	if id=="you" and LinkIdentity.player_author(owner).is_empty(): return
 	if id!="you" and LinkIdentity.npc_identity(person,id).is_empty(): return
-	var rows := api.celebrations(owner,int(ui.career.get("day",1)))
+	var rows: Array = api.celebrations(owner,int(ui.career.get("day",1)))
 	if rows.is_empty(): return
 	var card := _identity_card(parent,accent)
 	card.name="LinkPublicCongratulations"

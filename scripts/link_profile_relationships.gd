@@ -179,7 +179,7 @@ static func celebrate(c: Dictionary,event: Dictionary,day: int,event_key: String
 			var author := Identity.npc_author(peer,participants[peer])
 			if author.is_empty(): continue
 			var voice := Personas.style(participants[peer],str(Personality.traits(peer).get("style","CALM")))
-			var medal := id==mvp_id
+			var medal: bool = id==mvp_id
 			_store(owner,{"event":event_key,"name":str(event.get("name","")),"day":day,"author":peer,"author_name":author["name"],"author_uid":author["link_uid"],"voice":voice,"variant":posmod((peer+"/"+str(id)+"/"+event_key).hash(),3),"mvp":medal})
 
 static func celebrations(owner: Dictionary,today: int) -> Array:
