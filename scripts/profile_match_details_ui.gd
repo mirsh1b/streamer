@@ -177,10 +177,10 @@ static func _date_line(ui,card: Dictionary,entry: Dictionary) -> String:
 	var start_text:=MatchDate.format(started)
 	if not start_text.is_empty():
 		parts.append("Начало: "+start_text)
-	else:
-		parts.append("Время начала не сохранено")
 	if MatchDate.valid_stamp(finished):
 		parts.append("Завершён: "+MatchDate.format(finished))
+	if parts.is_empty():
+		parts.append("Время матча не сохранено")
 	return parts[0] if parts.size()==1 else parts[0]+"  ·  "+parts[1]
 
 static func _name_link(ui,window: Node,grid: GridContainer,p: Dictionary,selected: bool,ink: Color,fill: Color) -> Button:
