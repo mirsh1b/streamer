@@ -117,13 +117,14 @@ static func current_team_friend_ids(c: Dictionary, id: String) -> Array:
 		return []
 	var tag := ""
 	var own_blocked: Array = []
+	var own_person: Dictionary = {}
 	if id == "you":
 		tag = str(c.get("pro_career",{}).get("contract",{}).get("tag",""))
 		var initial_player_social: Variant = c.get("faceit_social",{})
 		if initial_player_social is Dictionary and initial_player_social.get("blocked",[]) is Array:
 			own_blocked = initial_player_social.get("blocked",[])
 	else:
-		var own_person := Accounts.owner(c,id)
+		own_person = Accounts.owner(c,id)
 		if own_person.is_empty() or own_person.has("retired_day") or bool(own_person.get("faceit_no_account",false)):
 			return []
 		tag = str(own_person.get("career_life",{}).get("club",""))
@@ -131,17 +132,48 @@ static func current_team_friend_ids(c: Dictionary, id: String) -> Array:
 		var own_social: Variant = own_payload.get("faceit_social",own_person.get("faceit_social",{})) if own_payload is Dictionary else own_person.get("faceit_social",{})
 		if own_social is Dictionary and own_social.get("blocked",[]) is Array:
 			own_blocked = own_social.get("blocked",[])
+	var market: Variant = c.get("club_market",{})
+	var clubs: Variant = market.get("clubs",{}) if market is Dictionary else {}
+	var roster: Variant = []
+	var roster_authoritative := false
+	var self_in_roster := id == "you"
+	if id == "you":
+		if tag.is_empty():
+			return []
+		var player_club: Variant = clubs.get(tag,{}) if clubs is Dictionary else {}
+		var player_roster: Variant = player_club.get("roster",[]) if player_club is Dictionary else []
+		if player_club is Dictionary and player_club.has("roster") and player_roster is Array:
+			roster = player_roster
+			roster_authoritative = true
+	else:
+		# Search the market's real rosters first. Career-life club tags can lag
+		# behind a transfer, while the contract ledger already knows the move.
+		if clubs is Dictionary:
+			for candidate_tag in clubs:
+				var candidate_club: Variant = clubs[candidate_tag]
+				var candidate_roster: Variant = candidate_club.get("roster",[]) if candidate_club is Dictionary else []
+				if not candidate_roster is Array:
+					continue
+				for row in candidate_roster:
+					if row is Dictionary and str(row.get("id","")) == id:
+						tag = str(candidate_tag)
+						roster = candidate_roster
+						roster_authoritative = true
+						self_in_roster = true
+						break
+				if roster_authoritative:
+					break
+		if not roster_authoritative and not tag.is_empty():
+			var life_club: Variant = clubs.get(tag,{}) if clubs is Dictionary else {}
+			var life_roster: Variant = life_club.get("roster",[]) if life_club is Dictionary else []
+			if life_club is Dictionary and life_club.has("roster") and life_roster is Array:
+				roster = life_roster
+				roster_authoritative = true
+				self_in_roster = false
 	if tag.is_empty():
 		return []
 	var roster_ids: Array = []
-	var roster_authoritative := false
-	var self_in_roster := id == "you"
-	var market: Variant = c.get("club_market",{})
-	var clubs: Variant = market.get("clubs",{}) if market is Dictionary else {}
-	var club: Variant = clubs.get(tag,{}) if clubs is Dictionary else {}
-	var roster: Variant = club.get("roster",[]) if club is Dictionary else []
-	if club is Dictionary and club.has("roster") and roster is Array:
-		roster_authoritative = true
+	if roster_authoritative:
 		for row in roster:
 			if not row is Dictionary:
 				continue
@@ -152,14 +184,12 @@ static func current_team_friend_ids(c: Dictionary, id: String) -> Array:
 				self_in_roster = true
 			elif not roster_ids.has(member_id):
 				roster_ids.append(member_id)
-	if not roster_authoritative:
+	else:
 		for candidate in c.get("faceit_players",[]):
 			if not candidate is Dictionary:
 				continue
 			var member_id := str(candidate.get("id",""))
-			if member_id.is_empty():
-				continue
-			if str(candidate.get("career_life",{}).get("club","")) != tag:
+			if member_id.is_empty() or str(candidate.get("career_life",{}).get("club","")) != tag:
 				continue
 			if member_id == id:
 				self_in_roster = true
