@@ -3,7 +3,7 @@ import json
 import os
 import subprocess
 from pathlib import Path
-from game_recovery_policy import active_game_build
+from game_recovery_policy import active_game_build, parked_scheduled_run
 
 REPO = os.environ.get("GH_REPO", "")
 ACTIVE = {"queued", "pending", "in_progress", "waiting", "requested"}
@@ -223,7 +223,7 @@ def stable():
         note("Game: matching or recent Windows build retained.")
         return
     head = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-    exact = [r for r in rows if r["head_sha"] == head]
+    exact = [r for r in rows if r["head_sha"] == head and not parked_scheduled_run(r)]
     if not exact:
         if any(same_game(r["head_sha"]) for r in good) or same_game(published):
             note("Game: no runtime or build-input changes since the tested version.")
