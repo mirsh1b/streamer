@@ -97,6 +97,9 @@ func _run() -> void:
 	assert(Accounts.switch(c,"main"))
 	assert(int(Rules.social(c)["rivals"][rival]["played"])==3)
 	assert(is_equal_approx(float(M.museum(c)["best"]["rating"]),max_rating))
+	# The test mutates an isolated career dictionary; publish it to the live UI
+	# before exercising the account-scoped rival projection.
+	game.set("career",c)
 	print("PASS: three actual match settlements, event ledger, account isolation and museum record")
 	game.call("_set_ui_preferences","ru",1.0,false,false)
 	root.mode=Window.MODE_WINDOWED

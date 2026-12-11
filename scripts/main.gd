@@ -2695,15 +2695,15 @@ func _build_live_board(parent: Control) -> void:
 	var boards := HFlowContainer.new()
 	boards.name = "FaceitLiveBoard"
 	boards.add_theme_constant_override("h_separation",6)
-	boards.add_theme_constant_override("v_separation",6)
+	boards.add_theme_constant_override("v_separation",4 if compact else 6)
 	parent.add_child(boards)
 	for side in range(2):
 		var box := _match_panel(boards)
-		box.add_theme_constant_override("separation",2 if compact else 3)
+		box.add_theme_constant_override("separation",1 if compact else 3)
 		if compact:
 			var margin := box.get_parent() as MarginContainer
-			margin.add_theme_constant_override("margin_top",5)
-			margin.add_theme_constant_override("margin_bottom",5)
+			margin.add_theme_constant_override("margin_top",3)
+			margin.add_theme_constant_override("margin_bottom",3)
 		var heading := HBoxContainer.new()
 		box.add_child(heading)
 		heading.add_child(VisualAssets.view(VisualAssets.logo(_match_team_name(side)), Vector2(26,26)))
@@ -2742,7 +2742,7 @@ func _build_live_board(parent: Control) -> void:
 			var snapshot: Dictionary = team[i%5] if team.size() == 5 else {}
 			var identity := str(p["id"])
 			var player := _profile_button(identity, str(p["name"]), 24, 140)
-			player.custom_minimum_size.y = 28
+			player.custom_minimum_size.y = 25 if compact else 28
 			player.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			player.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
 			player.add_theme_stylebox_override("disabled", StyleBoxEmpty.new())
