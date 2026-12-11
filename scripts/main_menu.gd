@@ -51,6 +51,7 @@ var loading_elapsed: Label
 var loading_steps: Array[Label] = []
 var loading_started := 0
 var loading_last: Dictionary = {}
+var loading_target := 0.0
 var startup_capture: Logger
 var startup_log_offset: int = 0
 var menu_boot_stage := "Starting main menu"
@@ -653,6 +654,7 @@ func _show_loading(nickname: String, new_world: bool) -> void:
 		loading_overlay.queue_free()
 	loading_started = Time.get_ticks_msec()
 	loading_last = {}
+	loading_target = 0.0
 	loading_steps.clear()
 	var overlay := ColorRect.new()
 	overlay.name = "WorldLoadingOverlay"
@@ -697,6 +699,7 @@ func _show_loading(nickname: String, new_world: bool) -> void:
 	loading_bar.name = "GenerationProgress"
 	loading_bar.min_value = 0
 	loading_bar.max_value = 100
+	loading_bar.step = 0.0
 	loading_bar.show_percentage = false
 	loading_bar.custom_minimum_size.y = 14
 	loading_bar.add_theme_stylebox_override("background", _style(Color("#281316"), LINE, 5))
@@ -727,9 +730,11 @@ func _update_loading(data: Dictionary) -> void:
 	var done := int(data.get("done", loading_last.get("done", 0)))
 	var total := int(data.get("total", loading_last.get("total", 0)))
 	var rounds := int(data.get("rounds", loading_last.get("rounds", 0)))
-	loading_last = {"stage": stage, "done": done, "total": total, "rounds": rounds}
+	var snapshot := {"stage": stage, "done": done, "total": total, "rounds": rounds}
+	if snapshot==loading_last: return
+	loading_last = snapshot
 	var fraction := clampf(float(done) / maxf(1.0, total), 0.0, 1.0)
-	var progress := 2
+	var progress := 2.0
 	var active := 0
 	var text := _loading_text("Создание персонажей и рейтингов", "Creating players and ratings")
 	match stage:
@@ -740,16 +745,20 @@ func _update_loading(data: Dictionary) -> void:
 			progress = 5 + floori(4.0*fraction)
 			active = 1
 			text = _loading_text("Симуляция предыстории AIM HUB", "Simulating AIM HUB history")
-		"live_history":
-			progress = 10 + floori(78.0 * fraction)
+		"live_history", "live_minutes":
+			progress = 10.0 + 78.0 * fraction
 			active = 1
 			text = _loading_text("Симуляция жизни NPC · FACEIT, тренировки, турниры", "Simulating NPC life · FACEIT, practice, tournaments")
 		"main_matches", "aliases":
 			progress = 10 + floori(78.0 * fraction)
 			active = 1 if stage == "main_matches" else 2
 			text = _loading_text("Симуляция основных матчей FACEIT", "Simulating main FACEIT matches") if active == 1 else _loading_text("Симуляция дополнительных аккаунтов", "Simulating alternate accounts")
+		"archive":
+			progress = 88.0 + 4.0*fraction
+			active = 2
+			text = _loading_text("Сбор и проверка архива матчей", "Collecting and checking match archive")
 		"validate":
-			progress = 90
+			progress = 94
 			active = 3
 			text = _loading_text("Проверка архива и состояния мира", "Verifying history and world state")
 		"save":
@@ -767,16 +776,35 @@ func _update_loading(data: Dictionary) -> void:
 		"failed":
 			text = _loading_text("Не удалось создать мир", "World generation failed")
 	loading_stage.text = text
-	loading_bar.value = maxi(int(loading_bar.value), progress)
-	loading_percent.text = "%d%%" % int(loading_bar.value)
-	if stage in ["aim_history","live_history"]:
+	# Only real completed work raises the target. Presentation catches up
+	# smoothly in _process rather than jumping directly to the new value.
+	loading_target = maxf(loading_target,progress)
+	if stage=="live_minutes":
+		var completed_days := floori(float(done)/1440.0)
+		var total_days := ceili(float(total)/1440.0)
+		var within_day := done%1440
+		loading_counts.text = _loading_text("Дни: %d / %d · +%02d:%02d · Раунды: %d", "Days: %d / %d · +%02d:%02d · Rounds: %d") % [completed_days,total_days,floori(float(within_day)/60.0),within_day%60,rounds]
+	elif stage in ["aim_history","live_history"]:
 		loading_counts.text = _loading_text("Дни: %d / %d    •    Раунды: %d", "Days: %d / %d    •    Rounds: %d") % [done,total,rounds]
 	else:
 		loading_counts.text = _loading_text("Матчи: %d / %d    •    Раунды: %d", "Matches: %d / %d    •    Rounds: %d") % [done, total, rounds] if total > 0 else _loading_text("Подготовка данных…", "Preparing data…")
-	var seconds := maxi(0, floori(float(Time.get_ticks_msec() - loading_started) / 1000.0))
-	loading_elapsed.text = _loading_text("Прошло: %02d:%02d", "Elapsed: %02d:%02d") % [floori(float(seconds) / 60.0), seconds % 60]
 	for i in range(loading_steps.size()):
 		loading_steps[i].add_theme_color_override("font_color", LIME if i <= active else MUTED)
+
+
+func _process(delta: float) -> void:
+	if not is_instance_valid(loading_overlay): return
+	if not loading_bar.indeterminate:
+		var gap := maxf(0.0,loading_target-loading_bar.value)
+		if gap>0.0:
+			# Bound movement even after a stalled frame; never invent progress.
+			var rate := clampf(gap*5.0,12.0,80.0)
+			loading_bar.value = move_toward(loading_bar.value,loading_target,rate*minf(delta,0.1))
+		var caption := "%d%%"%floori(loading_bar.value)
+		if loading_percent.text!=caption: loading_percent.text=caption
+	var seconds := maxi(0, floori(float(Time.get_ticks_msec() - loading_started) / 1000.0))
+	var elapsed := _loading_text("Прошло: %02d:%02d", "Elapsed: %02d:%02d") % [floori(float(seconds) / 60.0), seconds % 60]
+	if loading_elapsed.text!=elapsed: loading_elapsed.text=elapsed
 
 
 func _hide_loading() -> void:
@@ -916,6 +944,11 @@ func _finish_enter_game() -> void:
 	if health != null:
 		health.call("mark","Career ready")
 	_update_loading({"stage": "ready"})
+	# For a newly generated world, show the real completion rather than
+	# removing the overlay in the same frame as the final progress update.
+	if is_instance_valid(loading_overlay) and not loading_bar.indeterminate:
+		while loading_bar.value<100.0:
+			await tree.process_frame
 	await tree.process_frame
 	candidate.show()
 	tree.current_scene = candidate

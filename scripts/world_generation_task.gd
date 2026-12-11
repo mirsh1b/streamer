@@ -50,9 +50,20 @@ static func generate_new(world: Script, fresh: Dictionary, report: Callable=Call
 	var segment:=func(start: int, minutes: int, excluded: Array):
 		var dm_busy: Array=dm.advance(fresh,start,minutes,excluded)
 		live.advance(fresh,start,minutes,excluded+dm_busy)
-	if report.is_valid(): report.call("live_history",0,days,0)
+	# Report only settled calendar segments, including the midnight systems.
+	# Observing the private worker state does not split a step, consume RNG,
+	# or change the simulated timeline. Keep day-end reports for callers.
+	var initial_stamp := (int(fresh["day"])-1)*1440+start_minute
+	var total_minutes := days*1440
+	var settled := Callable()
+	if report.is_valid():
+		report.call("live_minutes",0,total_minutes,0)
+		settled = func(stamp: int):
+			var elapsed := clampi(stamp-initial_stamp,0,total_minutes)
+			var completed := int(fresh.get("live_faceit",{}).get("completed_rounds",0))
+			report.call("live_minutes",elapsed,total_minutes,completed)
 	for i in range(days):
-		clock.advance(fresh,1440,true,["you"],null,segment)
+		clock.advance(fresh,1440,true,["you"],null,segment,{},settled)
 		if int(fresh["day"])!=i+2 or int(calendar["minute"])!=start_minute: return {}
 		var daily: Dictionary=live.state(fresh)
 		print("WORLD HISTORY DAY ",i+1,"/",days," maps=",daily["completed_maps"]," rounds=",daily["completed_rounds"]," ms=",Time.get_ticks_msec()-started)
@@ -64,6 +75,7 @@ static func generate_new(world: Script, fresh: Dictionary, report: Callable=Call
 	var rounds:=0
 	var count:=int(state["completed_maps"])
 	if count<=0 or cards.size()!=count or not state.get("recovery_rooms",[]).is_empty(): return {}
+	if report.is_valid(): report.call("archive",0,count,0)
 	for i in range(1,count+1):
 		var card: Dictionary=cards.get(str(i),{})
 		if card.get("scoreboard",[]).size()!=10: return {}
@@ -74,6 +86,8 @@ static func generate_new(world: Script, fresh: Dictionary, report: Callable=Call
 			owners[owner]=true
 		rounds+=int(card["our_score"])+int(card["enemy_score"])
 		maps.append(card)
+		if report.is_valid() and (i%64==0 or i==count):
+			report.call("archive",i,count,rounds)
 	if rounds!=int(state["completed_rounds"]) or int(fresh["matches"])!=before_matches or int(fresh["elo"])!=before_elo or int(fresh.get("pro_career",{}).get("balance",0))!=0: return {}
 	# History is immutable after generation, just like the legacy archive.
 	# Keep numeric match IDs and the serial: live matches continue from there.
