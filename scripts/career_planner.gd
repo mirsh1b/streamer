@@ -222,7 +222,12 @@ static func step(c: Dictionary, advance: Callable, stop_requested: Callable=Call
 	var training_index := int(s["training"])
 	var faceit_count := _faceit_today(c)
 	var kind := ""
-	if training_index < p["training"].size() and Attributes.remaining_practice(c) > 0.00001:
+	# A queued training item is not necessarily executable: the rolling
+	# 24-hour quota, energy, fatigue or a reserved appointment may block it.
+	# Do not let an unavailable training item starve otherwise valid FACEIT
+	# matches for the rest of the day.
+	var training_available := training_index < p["training"].size() and Attributes.remaining_practice(c) > 0.00001 and Calendar.reason(c,"TRAINING").is_empty()
+	if training_available:
 		kind = "TRAINING"
 	elif faceit_count < int(p["matches"]) and Accounts.signed_in(c):
 		kind = "FACEIT"
