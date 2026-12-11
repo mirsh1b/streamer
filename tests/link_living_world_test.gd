@@ -119,12 +119,28 @@ func _run() -> void:
 	assert(not saved["delayed_dm"].has(id))
 	# Context memory follows the most recent substantive question, not an action.
 	later["day"]=int(later["day"])+1
-	assert(D.send_text(later,saved,id,"Как тренируешься?","ONLINE","",0.0))
+	var question_text := "Как тренируешься?"
+	assert(D.send_text(later,saved,id,question_text,"ONLINE","",0.0))
+	var question_serial := int(saved["dialogue_serial"])
+	var answered := false
+	var next_minute := (int(later["day"])-1)*1440+int(later["calendar"]["minute"])+60
+	for attempt in range(24):
+		for msg in D.thread_messages(saved,id):
+			if msg.get("source","")=="DIRECT" and int(msg.get("reply_to_serial",-1))==question_serial:
+				answered=true
+				break
+		if answered: break
+		later["day"]=floori(float(next_minute)/1440.0)+1
+		later["calendar"]["minute"]=posmod(next_minute,1440)
+		D.tick(later,saved,func(_id): return "ON BREAK")
+		next_minute+=60
+	assert(answered,"A substantive question must be answered before it can become follow-up context")
 	assert(D.send_text(later,saved,id,"А подробнее?","ONLINE","",0.0))
-	var latest := D.thread_messages(saved,id)
-	for msg in latest:
-		if msg.get("source","")=="PLAYER":
-			assert(msg.get("topic","")=="TRAIN" and msg.get("context_text","")=="Как тренируешься?")
+	var followup: Dictionary={}
+	for msg in D.thread_messages(saved,id):
+		if msg.get("source","")=="PLAYER" and msg.get("text","")=="А подробнее?":
+			followup=msg
 			break
+	assert(followup.get("topic","")=="TRAIN" and followup.get("context_text","")==question_text)
 	print("PASS LINK living world: actual party foundation, private invitations, plan settlement, permissions, unread, persistence and delayed friend replies")
 	quit()
