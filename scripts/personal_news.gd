@@ -223,6 +223,49 @@ static func _fit_match_dialog(dialog: Window,scroll: ScrollContainer,content: Co
 	dialog.reset_size()
 	dialog.move_to_center()
 
+static func _comment_section(ui,parent: Control,row: Dictionary,dialog: Window=null) -> void:
+	if row["source"] not in ["NPC_POST","STREAM_POST"]: return
+	var replies := _array(row.get("comments"))
+	var panel := _compact_card(parent)
+	panel.name="NewsDiscussion"
+	panel.add_child(ui._label(_t(ui,"ОБСУЖДЕНИЕ · %d","DISCUSSION · %d")%replies.size(),12,Color("#c49bff"),true))
+	if replies.is_empty():
+		var empty: Label=ui._label(_t(ui,"Пока никто не ответил.","No replies yet."),12,Design.MUTED,false)
+		empty.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		panel.add_child(empty)
+		return
+	for reply in replies:
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation",8)
+		panel.add_child(line)
+		var author := {"id":str(reply["id"]),"profile":bool(reply.get("profile",false)),"source":"STREAM_POST","category":"SCENE","data":{}}
+		line.add_child(_thumb(ui,author,Vector2(36,36)))
+		var copy := VBoxContainer.new()
+		copy.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		copy.add_theme_constant_override("separation",2)
+		line.add_child(copy)
+		var heading := HFlowContainer.new()
+		copy.add_child(heading)
+		if bool(reply.get("profile",false)):
+			var id := str(reply["id"])
+			var button: Button=ui._button(str(reply["name"]),func():
+				if ui.match_busy or ui.activity_busy or ui.planner_running: return
+				if is_instance_valid(dialog):
+					dialog.hide()
+					dialog.queue_free()
+				ui._open_profile(id,"CAREER"),false)
+			_compact_action(button)
+			button.add_theme_color_override("font_color",Color("#c49bff"))
+			heading.add_child(button)
+		else:
+			heading.add_child(ui._label(str(reply["name"]),12,Color("#c49bff"),true))
+		heading.add_child(ui._label(_t(ui,"День %d","Day %d")%int(reply["day"]),11,Design.MUTED,false))
+		if str(reply.get("kind",""))=="DISCUSS":
+			heading.add_child(ui._label(_t(ui,"Дискуссия","Discussion"),11,Color("#e4ae72"),false))
+		var message: Label=ui._label(str(reply["text"] if ui.ui_language=="ru" else reply["text_en"]),13,ui.TEXT,false)
+		message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		copy.add_child(message)
+
 static func _read_story(ui,row: Dictionary) -> void:
 	if ui.match_busy or ui.activity_busy or ui.planner_running: return
 	var role_dialog := ui.get_node_or_null("PlayerRoleChoice") as Window
@@ -325,6 +368,7 @@ static func _read_story(ui,row: Dictionary) -> void:
 		if not rows.is_empty(): _event_table(content,[_t(ui,"Игрок","Player"),"RTG"],rows,350)
 	elif source=="TRANSFER" and str(m.get("kind",""))=="TRANSFER" and int(m.get("fee",0))>0:
 		_event_line(ui,content,_t(ui,"Сумма трансфера: $%d","Transfer fee: $%d")%int(m["fee"]))
+	_comment_section(ui,content,row,dialog)
 	if source=="STREAM_POST":
 		_event_line(ui,content,_t(ui,"Вымышленная публикация NPC, не реальная цитата.","Fictional NPC publication, not a real-world quote."),12)
 	else:
@@ -356,7 +400,7 @@ static func _read_story(ui,row: Dictionary) -> void:
 	back.add_theme_color_override("font_color",Color("#edf3fa"))
 	back.add_theme_color_override("font_hover_color",Color("#edf3fa"))
 	dialog.popup_centered()
-	if match_event or cup_event:
+	if match_event or cup_event or source in ["NPC_POST","STREAM_POST"]:
 		_fit_match_dialog(dialog,scroll,content,maxf(200.0,viewport.y-120.0))
 	ui._show_page("NEWS")
 
@@ -544,6 +588,7 @@ static func _preview(ui, parent: Control, row: Dictionary) -> void:
 	why_label.tooltip_text=why
 	why_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(why_label)
+	_comment_section(ui,box,row)
 	UI.stabilize_layout(box)
 
 static func _row_height(row: Dictionary) -> int:
@@ -602,6 +647,8 @@ static func _feed_row(ui,parent: Control,preview: Control,row: Dictionary,group:
 	copy.add_theme_constant_override("separation",1)
 	line.add_child(copy)
 	var kicker: Label = ui._label(("● " if not Data.read(ui.career,str(row["key"])) else "")+_short_filter(ui,Data.topic(row))+"  ·  "+_stamp(ui,row),11,tint,true)
+	if row["source"] in ["NPC_POST","STREAM_POST"] and not _array(row.get("comments")).is_empty():
+		kicker.text+="  ·  "+_t(ui,"%d отв.","%d replies")%_array(row.get("comments")).size()
 	var headline: Label = ui._label(_title(ui,row),13,ui.TEXT,true)
 	var summary: Label = ui._label(_detail(ui,row),11,Design.MUTED,false)
 	for label in [kicker,headline,summary]:

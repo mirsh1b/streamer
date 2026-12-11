@@ -5,6 +5,9 @@ extends RefCounted
 const Special = preload("res://scripts/special_npc.gd")
 const LIMIT := 180
 const DAILY_LIMIT := 6
+const COMMENT_DAILY_LIMIT := 4
+const THREAD_LIMIT := 3
+const COMMENT_AGE := 45
 const VOICES = [
 	[["Без лишних слов.","По делу.","Вот такие мысли.","Спокойно, без суеты."],["No extra words.","Straight to business.","Just some thoughts.","Keeping it calm."]],
 	[["Ну что, народ.","Вот это контент.","Чат, как вам такое?","Ладно, погнали дальше."],["Alright, chat.","Now that's content.","Chat, what do you think?","Anyway, on we go."]],
@@ -79,6 +82,95 @@ static func _post(p: Dictionary,day: int,scene: Dictionary,last_kind: String) ->
 	# Plans are intentions, not scheduled or rewarded gameplay actions.
 	return {"key":"stream:%s:%d"%[id,day],"source":"STREAM_POST","category":"SCENE","day":day,"order":0,"priority":2,"id":id,"person":str(p.get("name",id)),"profile":true,"data":data}
 
+# Comments have their own bounded, deterministic daily schedule. Neither
+# writing nor reading them changes friendships, Elo, activity or gameplay RNG.
+const REPLIES = {
+	"MATCH_RECAP":[["Сильная карта, но интересно, что было в ключевых раундах.","Главное теперь повторить это на дистанции.","Я бы ещё демку глянул, фраги не всё показывают.","Нормальный результат. Дальше будет интереснее."],["Strong map, but I'd like to see the key rounds.","The next step is repeating that over time.","I'd watch the demo too; kills don't tell the whole story.","Solid result. The next games will be interesting."]],
+	"PRO_REACTION":[["На таком уровне даже одна ошибка может перевернуть карту.","Рейтинг впечатляет, но командную работу тоже надо учитывать.","Вот это повод посмотреть запись матча.","Интересно, насколько стабильно он будет так играть."],["At that level even one mistake can flip a map.","Impressive rating, but teamwork matters too.","That's a good reason to watch the replay.","Curious how consistently they can do that."]],
+	"MEME":[["Чат оценит.","Слишком знакомая ситуация.","Вот тут спорить сложно.","Пожалуй, это мем дня."],["Chat will appreciate that.","Painfully familiar.","Hard to argue with that.","Might be the meme of the day."]],
+	"PLAN":[["Хороший план. Главное, не перегореть.","Я бы начал с короткой разминки.","Лучше выбрать одну задачу и довести её до конца.","Посмотрим, что из этого выйдет."],["Good plan. Just don't burn out.","I'd start with a short warm-up.","Better pick one goal and finish it.","Let's see how it goes."]],
+	"OPINION":[["Согласен не со всем. В матче многое зависит от состава.","Спорный момент, но мысль понятна.","Я бы не стал делать из этого универсальное правило.","В этом есть смысл, особенно на длинной дистанции."],["I don't agree with all of it. A lot depends on the lineup.","Debatable, but I get the point.","I wouldn't make that a universal rule.","That makes sense, especially over a long stretch."]],
+	"PERSONAL":[["Интересно, как дальше пойдёт карьера.","Посмотрим, что покажут следующие игры.","Буду следить за результатами.","У каждого свой путь в игре."],["Curious how the career develops next.","Let's see what the next games show.","I'll keep an eye on the results.","Everyone has their own path in the game."]]
+}
+
+static func _capture_comments(c: Dictionary,state: Dictionary,posts: Array,day: int) -> void:
+	var threads := _dict(state.get("threads"))
+	var last := _dict(state.get("comment_authors"))
+	var targets: Array = []
+	var commenters: Array = []
+	for raw in _array(c.get("faceit_players")):
+		var p := _dict(raw)
+		var id := str(p.get("id",""))
+		if id.is_empty() or p.has("retired_day"): continue
+		if _eligible(p) or Special.is_identity(id):
+			if day-int(last.get(id,-100))>=2:
+				commenters.append(p)
+		if Special.is_identity(id):
+			for value in _array(_dict(p.get("arthas_feed")).get("posts")):
+				var m := _dict(value)
+				var age := day-int(m.get("day",0))
+				if age<1 or age>3 or not m.has("serial"): continue
+				targets.append({"key":"npc-post:%s:%d"%[id,int(m["serial"])],"id":id,"data":m,"day":int(m["day"])})
+	for raw in posts:
+		var row := _dict(raw)
+		var age := day-int(row.get("day",0))
+		if age>=1 and age<=3 and row.has("key"): targets.append(row)
+	# Retain a short thread even if the original post has left the live list.
+	for key in threads.keys():
+		var thread := _array(threads[key])
+		if thread.is_empty() or day-int(_dict(thread.back()).get("day",0))>COMMENT_AGE: threads.erase(key)
+	for id in last.keys():
+		if day-int(last[id])>COMMENT_AGE: last.erase(id)
+	targets.sort_custom(func(a,b):
+		var aa := int(a.get("day",0))
+		var bb := int(b.get("day",0))
+		return aa>bb if aa!=bb else str(a.get("key",""))<str(b.get("key","")))
+	var count := 0
+	for target in targets:
+		if count>=COMMENT_DAILY_LIMIT: break
+		var key := str(target["key"])
+		var thread := _array(threads.get(key))
+		if thread.size()>=THREAD_LIMIT or posmod(("%s:%d:discussion"%[key,day]).hash(),3)!=0: continue
+		var author := str(target.get("id",""))
+		var existing := {}
+		for reply in thread:
+			if reply is Dictionary: existing[str(reply.get("id",""))]=true
+		var chosen: Dictionary = {}
+		var best := -1
+		for p in commenters:
+			var id := str(p["id"])
+			if id==author or existing.has(id) or day-int(last.get(id,-100))<2: continue
+			var weight := posmod(("%s:%s:%d:reply"%[key,id,day]).hash(),1000)
+			# Prefer a variety of actual authors; no invented relationship scores.
+			if weight>best:
+				best=weight
+				chosen=p
+		if chosen.is_empty(): continue
+		var id := str(chosen["id"])
+		var kind := str(_dict(target.get("data")).get("kind","PERSONAL"))
+		var pool: Array = REPLIES.get(kind,REPLIES["PERSONAL"])
+		var index := posmod(("%s:%s:%d:word"%[id,key,day]).hash(),pool[0].size())
+		var ru := str(pool[0][index])
+		var en := str(pool[1][index])
+		# A reply is allowed to disagree about gameplay, never fabricate a
+		# personal accusation, result, chat relationship or financial event.
+		var tone := "DISCUSS" if kind=="OPINION" and index<3 else "REPLY"
+		var duplicate := false
+		for reply in thread:
+			if reply is Dictionary and str(reply.get("text",""))==ru:
+				duplicate=true
+				break
+		if duplicate: continue
+		thread.append({"id":id,"name":str(chosen.get("name",id)),"day":day,"text":ru,"text_en":en,"kind":tone})
+		threads[key]=thread
+		last[id]=day
+		count+=1
+	state["threads"]=threads
+	state["comment_authors"]=last
+
+static func comments(s: Dictionary,key: String) -> Array:
+	return _array(_dict(_dict(s.get("stream_journal")).get("threads")).get(key))
+
 static func capture(c: Dictionary,s: Dictionary,day: int) -> void:
 	var state := _dict(s.get("stream_journal"))
 	if day<1 or int(state.get("last_day",0))>=day: return
@@ -114,6 +206,7 @@ static func capture(c: Dictionary,s: Dictionary,day: int) -> void:
 	while posts.size()>LIMIT: posts.pop_front()
 	for id in authors.keys():
 		if day-int(_dict(authors[id]).get("day",0))>90: authors.erase(id)
+	_capture_comments(c,state,posts,day)
 	state["last_day"]=day
 	state["posts"]=posts
 	state["authors"]=authors

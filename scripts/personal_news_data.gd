@@ -356,11 +356,28 @@ static func _valid(row: Dictionary,today: int) -> bool:
 	if source=="MATCH" and not row.has("milestone"): return false
 	return true
 
+static func _comment_snapshot(raw: Array,post_day: int) -> Array:
+	var result: Array = []
+	var seen := {}
+	for value in raw:
+		if not value is Dictionary: continue
+		var id := str(value.get("id",""))
+		var day := int(value.get("day",0))
+		var ru := str(value.get("text","")).strip_edges()
+		var en := str(value.get("text_en","")).strip_edges()
+		if id.is_empty() or seen.has(id) or day<post_day or ru.is_empty() or en.is_empty(): continue
+		seen[id]=true
+		result.append({"id":id.left(128),"name":str(value.get("name",id)).left(100),"day":day,"text":ru.left(400),"text_en":en.left(400),"kind":str(value.get("kind","REPLY"))})
+		if result.size()>=StreamJournal.THREAD_LIMIT: break
+	return result
+
 static func _snapshot(row: Dictionary) -> Dictionary:
 	# Copy only presentation fields; never retain full save or match ledgers.
 	var item := {}
 	for key in ["key","source","category","day","order","priority","id","person","profile","milestone"]:
 		if row.has(key): item[key] = row[key]
+	if row["source"] in ["NPC_POST","STREAM_POST"]:
+		item["comments"]=_comment_snapshot(_array(row.get("comments")),int(row.get("day",0)))
 	var data := {}
 	for key in ["number","map","score","elo","delta","kills","deaths","assists","won","id","kind","subject","sender","detail","from","to","text","text_en","ovr","wins","losses","days","remark","known","name","champion","runner_up","mvp","rating","personal_win","tier","year","rank","status","expires","rounds","headshots","damage","adr","role","fee","edition","start","elo_delta","opponent","seed","engine_version","team","day","serial","changes_count","minutes","points","against","mode","played","team_a","team_b","score_a","score_b"]:
 		var value: Variant = row["data"].get(key)
@@ -491,6 +508,15 @@ static func collect(c: Dictionary,category: String = "ALL",predicate: Callable =
 		if category=="FACEIT_RECORDS" and int(row["data"].get("kills",0))<35: continue
 		if bool(row.get("profile",false)) and not profiles.has(str(row.get("id",""))): row["profile"] = false
 		if row["source"]=="MAIL" and not live_mail.has(row["key"]): row["mail_missing"] = true
+		if row["source"] in ["NPC_POST","STREAM_POST"]:
+			var replies := _comment_snapshot(StreamJournal.comments(s,str(row["key"]))+_array(row.get("comments")),int(row.get("day",0)))
+			var visible_replies: Array = []
+			for reply in replies:
+				var id := str(reply["id"])
+				if int(reply["day"])>today or id==str(row.get("id","")) or id in _array(social.get("blocked")) or id in _array(social.get("muted")): continue
+				reply["profile"]=profiles.has(id)
+				visible_replies.append(reply)
+			row["comments"]=visible_replies
 		if predicate.is_valid() and not bool(predicate.call(row)): continue
 		buckets[row["category"]].append(row)
 		selected.append(row)
