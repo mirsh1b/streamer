@@ -196,21 +196,22 @@ static func _team_identity(ui,parent: Control,team: Dictionary,side: int,team_ze
 	stack.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var tag:=str(team.get("tag",""))
 	var team_name:=str(team.get("name",tag if not tag.is_empty() else "TEAM"))
-	var name:=_club_link(ui,stack,tag,team_name,INK,18 if large else 15,side==1) if not tag.is_empty() else _label(null,stack,team_name,18 if large else 15,INK,true)
-	name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	if not tag.is_empty():
+		_club_link(ui,stack,tag,team_name,INK,18 if large else 15,side==1)
+	else:
+		var name_label:=_label(null,stack,team_name,18 if large else 15,INK,true)
+		name_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		name_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		if side==1: name_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	var team_label:="КОМАНДА A" if side==0 else "КОМАНДА B"
 	var subtitle:=_label(null,stack,team_label+" · "+_side_caption(team_zero_ct,side),9,tint,true)
+	if side==1: subtitle.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	if side==0:
 		row.add_child(logo)
 		row.add_child(stack)
 	else:
-		name.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-		subtitle.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 		row.add_child(stack)
 		row.add_child(logo)
-	stack.add_child(name)
-	stack.add_child(subtitle)
 
 static func _map_tile(parent: Control,map_name: String,rounds_played: int,format_label: String,ru: bool=false) -> void:
 	var frame:=PanelContainer.new()
