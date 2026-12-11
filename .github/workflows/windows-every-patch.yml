@@ -13,6 +13,10 @@ on:
       - 'tests/reliability_patch_test.gd'
   workflow_dispatch:
     inputs:
+      full_validation:
+        description: 'Run full gameplay and native regression suite'
+        type: boolean
+        default: false
       export_runner:
         description: 'Run Windows export and checks in cloud, on either local PC, or both'
         type: choice
@@ -26,6 +30,7 @@ on:
     # Independent lanes: hosted Windows is always scheduled; either local PC can take the optional local lane.
     - cron: '5,20,35,50 * * * *'
     - cron: '8,38 * * * *'
+    - cron: '17 3 * * *'
 
 permissions:
   contents: read
@@ -37,7 +42,7 @@ env:
 # Local runner outages must never block the independent hosted schedule.
 concurrency:
   # One active and one pending per lane. The optional local lane never holds the cloud lane.
-  group: next-round-game-build-${{ github.event_name == 'schedule' && (github.event.schedule == '8,38 * * * *' && 'scheduled-local' || 'scheduled-cloud') || format('pinned-{0}', github.run_id) }}
+  group: next-round-game-build-${{ github.event_name == 'schedule' && (github.event.schedule == '17 3 * * *' && 'daily-audit' || github.event.schedule == '8,38 * * * *' && 'scheduled-local' || 'scheduled-cloud') || format('pinned-{0}', github.run_id) }}
   cancel-in-progress: false
 
 jobs:
@@ -59,10 +64,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          gh workflow run windows-every-patch.yml --ref main -f export_runner=cloud
+          gh workflow run windows-every-patch.yml --ref main -f export_runner=cloud -f full_validation=false
           echo "Requested a separate cloud build from main. The local export is queued independently." >> "$GITHUB_STEP_SUMMARY"
 
   linux-validation:
+    # Full simulation is reserved for explicit manual runs and the daily audit.
+    if: github.event_name == 'workflow_dispatch' && inputs.full_validation || github.event_name == 'schedule' && github.event.schedule == '17 3 * * *'
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
@@ -394,6 +401,7 @@ jobs:
           retention-days: 7
 
   windows-native-validation:
+    if: github.event_name == 'workflow_dispatch' && inputs.full_validation || github.event_name == 'schedule' && github.event.schedule == '17 3 * * *'
     needs: export
     runs-on: ${{ (github.event_name == 'push' || (github.event_name == 'schedule' && github.event.schedule == '8,38 * * * *') || (github.event_name == 'workflow_dispatch' && (inputs.export_runner == 'local' || inputs.export_runner == 'both'))) && 'streamer-windows-export' || 'windows-latest' }}
     timeout-minutes: 240
