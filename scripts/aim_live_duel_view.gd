@@ -91,7 +91,8 @@ func _draw() -> void:
     var winner := int(event_data.get("winner", -1)) if has_event else -1
     var loser := int(event_data.get("loser", 1 - winner)) if has_event else -1
     var shots := maxi(1, int(event_data.get("shots", 1))) if has_event else 1
-    var damage_per_shot := maxi(1, int(event_data.get("damage_per_shot", ceili(float(TARGET_HP) / float(shots))))) if has_event else 1
+    var target_hp := maxi(1, int(event_data.get("target_hp", TARGET_HP))) if has_event else TARGET_HP
+    var damage_per_shot := maxi(1, int(event_data.get("damage_per_shot", ceili(float(target_hp) / float(shots))))) if has_event else 1
     var landed_shots := 0
     var last_impact_time := SHOT_START
     for shot_index in range(shots):
@@ -99,8 +100,8 @@ func _draw() -> void:
         if has_event and animation_elapsed >= impact_time:
             landed_shots += 1
             last_impact_time = impact_time
-    var applied_damage := mini(TARGET_HP, landed_shots * damage_per_shot)
-    var victim_health := clampf(1.0 - float(applied_damage) / float(TARGET_HP), 0.0, 1.0)
+    var applied_damage := mini(target_hp, landed_shots * damage_per_shot)
+    var victim_health := clampf(1.0 - float(applied_damage) / float(target_hp), 0.0, 1.0)
     var fall_start := maxf(0.34, last_impact_time + 0.06) if has_event else ANIMATION_LENGTH
     var fall := clampf((animation_elapsed - fall_start) / FALL_DURATION, 0.0, 1.0) if has_event and landed_shots >= shots else 0.0
     _draw_actor(left_base, BLUE, 1.0, has_event and loser == 0, fall)
@@ -161,7 +162,6 @@ func _draw() -> void:
     var killed := str(event_data.get("victim", opponent_name if winner == 0 else player_name))
     var weapon := str(event_data.get("weapon", "AK-47"))
     var total_damage := maxi(0, int(event_data.get("total_damage", damage_per_shot * shots)))
-    var bullet_caption := "ПУЛЯ" if shots == 1 else ("ПУЛИ" if shots in [2, 3, 4] else "ПУЛЬ")
     var reaction := int(event_data.get("reaction_ms", 0))
     var detail := "%s  ·  %d × %d = %d УРОН  ·  %d МС" % [zone_label, damage_per_shot, shots, total_damage, reaction]
     _draw_text(detail, Vector2(w * 0.5, h - 30), 9, IMPACT, HORIZONTAL_ALIGNMENT_CENTER, w * 0.52)
