@@ -147,7 +147,8 @@ static func build(ui,parent: Control) -> void:
 		var contact := Visuals.contact_card(contact_stack,Art.avatar(id),str(a["name"]),"ЛИЧНЫЕ СООБЩЕНИЯ",detail,tint,id==ui.link_dm_peer)
 		contact.name="LinkPrivateContact_"+id
 		contact.tooltip_text=str(a["name"])+" · "+status
-		contact.pressed.connect(func(): _select(ui,id))
+		var selected_peer_id := id
+		contact.pressed.connect(func(): _select(ui,selected_peer_id))
 		var contact_margin := contact.get_child(0) as MarginContainer
 		var contact_row := contact_margin.get_child(0) as HBoxContainer
 		var contact_copy := contact_row.get_child(1) as VBoxContainer
