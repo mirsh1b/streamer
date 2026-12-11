@@ -35,7 +35,7 @@ static func faceit_evidence(c: Dictionary,person: Dictionary,id: String,snapshot
 		uid=str(account.get("account_uid",""))
 		raw=c
 	else:
-		if person.get("id")!=id or not Connections.npc_connected(person) or Identity.npc_identity(person,id).is_empty(): return {}
+		if person.get("id")!=id or person.has("retired_day") or bool(person.get("retired",false)) or not Connections.npc_connected(person) or Identity.npc_identity(person,id).is_empty(): return {}
 		uid=Connections.primary_uid(person)
 		raw=_dict(person.get("faceit_account_payload",{}))
 		if raw.is_empty(): raw=_dict(person.get("faceit_result_totals",{}))
@@ -192,9 +192,9 @@ static func view(c: Dictionary,owner: Dictionary,id: String,today: int,evidence:
 	out["progress"]=_progress(c,id,row,evidence)
 	return out
 
-static func npc_view(c: Dictionary,person: Dictionary,id: String,today: int) -> Dictionary:
+static func npc_view(c: Dictionary,person: Dictionary,id: String,today: int,evidence: Dictionary={}) -> Dictionary:
 	if Identity.npc_identity(person,id).is_empty(): return {}
-	return view(c,_dict(person.get(Identity.FIELD,{})),id,today)
+	return view(c,_dict(person.get(Identity.FIELD,{})),id,today,evidence)
 
 static func history(owner: Dictionary,today: int,public_uid: String="") -> Array:
 	var result: Array=[]
@@ -232,9 +232,9 @@ static func _remaining_ru(n: int,forms: Array) -> String:
 	var index := 2 if tens>=11 and tens<=14 else 0 if digit==1 else 1 if digit>=2 and digit<=4 else 2
 	return "%d %s"%[n,str(forms[index])]
 
-static func bio_clause(c: Dictionary,person: Dictionary,day: int,language: String) -> String:
+static func bio_clause(c: Dictionary,person: Dictionary,day: int,language: String,evidence: Dictionary={}) -> String:
 	var id := str(person.get("id",""))
-	var row := npc_view(c,person,id,day)
+	var row := npc_view(c,person,id,day,evidence)
 	if row.is_empty() or int(row["progress"])<0 or int(row["progress"])>=int(row["target"]): return ""
 	var remaining := int(row["target"])-int(row["progress"])
 	var ru := language=="ru"
@@ -247,6 +247,7 @@ static func bio_clause(c: Dictionary,person: Dictionary,day: int,language: Strin
 		"AIM_CUPS": return ("Цель — выиграть ещё "+_remaining_ru(remaining,["кубок","кубка","кубков"])+" AIM HUB.") if ru else ("Goal: win %d more AIM HUB cup%s."%[remaining,"" if remaining==1 else "s"])
 		"AIM_WINS": return ("Цель — ещё "+_remaining_ru(remaining,["победа","победы","побед"])+" в дуэлях.") if ru else ("Goal: %d more duel wins."%remaining)
 		"DM_MINUTES": return ("Цель — ещё "+_remaining_ru(remaining,["минута","минуты","минут"])+" DM.") if ru else ("Goal: %d more DM minutes."%remaining)
+		"FACEIT_WINS": return ("Цель — ещё "+_remaining_ru(remaining,["победа","победы","побед"])+" на FACEIT.") if ru else ("Goal: %d more FACEIT wins."%remaining)
 		"DM_KILLS": return ("Цель — ещё "+_remaining_ru(remaining,["убийство","убийства","убийств"])+" в DM.") if ru else ("Goal: %d more DM kills."%remaining)
 		"AIM_DUELS": return ("Цель — сыграть ещё "+_remaining_ru(remaining,["дуэль","дуэли","дуэлей"])+".") if ru else ("Goal: play %d more duels."%remaining)
 		"TOP5": return ("Цель — ещё "+_remaining_ru(remaining,["попадание","попадания","попаданий"])+" в TOP 5 HLTV.") if ru else ("Goal: %d more annual HLTV TOP 5 finish(es)."%remaining)
