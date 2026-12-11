@@ -84,7 +84,11 @@ static func level(data: Dictionary) -> float:
 static func multiplier(value: float, tier: String, trial: bool = false) -> float:
 	if not TARGETS.has(tier): return 1.0
 	var target := float(TARGETS[tier])
-	var gap := clampf((target-clampf(value,BASE,CAP))/target,0.0,1.0)
+	# The old 10-point floor was a combat baseline, not earned experience.
+	# Convert the new zero-based display level back to the exact v2 combat
+	# curve so this data migration does not make rookies unexpectedly weaker.
+	var combat_level:=LEGACY_BASE+(CAP-LEGACY_BASE)*clampf(value,BASE,CAP)/CAP
+	var gap := clampf((target-clampf(combat_level,LEGACY_BASE,CAP))/target,0.0,1.0)
 	return 1.0-float(PRESSURE[tier])*gap*(0.55 if trial else 1.0)
 
 static func record(data: Dictionary, tier: String, rounds: int) -> void:
