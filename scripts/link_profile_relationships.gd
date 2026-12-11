@@ -8,7 +8,6 @@ const Personality = preload("res://scripts/npc_chat_personality.gd")
 const Personas = preload("res://scripts/link_profile_personas.gd")
 const Inbox = preload("res://scripts/link_private_inbox.gd")
 const REACTION_FIELD := "profile_congratulations"
-const REACTION_LIMIT := 16
 const DISPLAY_LIMIT := 8
 
 static func _dict(raw: Variant) -> Dictionary:
@@ -136,7 +135,6 @@ static func _store(owner: Dictionary,entry: Dictionary) -> void:
 	for row in old:
 		if row is Dictionary and row.get("event")==entry["event"] and row.get("author")==entry["author"]: return
 	old.push_front(entry)
-	if old.size()>REACTION_LIMIT: old.resize(REACTION_LIMIT)
 	owner[REACTION_FIELD]=old
 
 # Called only from the accepted official tournament settlement. Celebration
@@ -187,7 +185,7 @@ static func celebrations(owner: Dictionary,today: int) -> Array:
 	var old: Variant=owner.get(REACTION_FIELD,[])
 	if not old is Array: return result
 	var seen := {}
-	for row in old.slice(0,REACTION_LIMIT):
+	for row in old:
 		if not row is Dictionary or not row.get("event") is String or row["event"].is_empty(): continue
 		var day := _integer(row.get("day"))
 		var author := str(row.get("author",""))
