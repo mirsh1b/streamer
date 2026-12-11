@@ -107,7 +107,7 @@ func _run() -> void:
 	assert(last.get_text(board.columns-1) in ["FREE","PREMIUM","ELITE","PRO"])
 	assert(last.get_text(2)=="AK-47")
 	assert(last.get_icon(2)==preload("res://scripts/dm_loadout_art.gd").scoreboard_icon("AK-47"))
-	assert(last.get_icon_max_width(2)==34)
+	assert(last.get_icon_max_width(2)==preload("res://scripts/dm_loadout_art.gd").scoreboard_width(false))
 	board.scroll_to_item(last,true)
 	await process_frame
 	await process_frame
@@ -204,7 +204,7 @@ func _run() -> void:
 		var live_weapon := str(live_weapons[str(live_item.get_metadata(0))])
 		assert(live_item.get_text(2)==("Deagle" if live_weapon=="Desert Eagle" else live_weapon))
 		assert(live_item.get_icon(2)==preload("res://scripts/dm_loadout_art.gd").scoreboard_icon(live_weapon))
-		assert(live_item.get_icon_max_width(2)==34)
+		assert(live_item.get_icon_max_width(2)==preload("res://scripts/dm_loadout_art.gd").scoreboard_width(false))
 	var rhythm := body.find_child("DMRhythm",true,false) as Label
 	assert(rhythm!=null and rhythm.text.contains("Фокус"))
 	assert((body.find_child("DMDuration",true,false) as OptionButton).disabled)

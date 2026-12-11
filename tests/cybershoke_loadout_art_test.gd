@@ -16,6 +16,12 @@ func _initialize() -> void:
 		var icon := Art.icon(weapon)
 		assert(icon!=null and icon.get_size()==Vector2(56,28) and icon==Art.icon(weapon))
 		assert(icon.get_image().get_used_rect().has_area())
+		var match_icon := Art.scoreboard_icon(weapon)
+		assert(match_icon!=null and match_icon==Art.scoreboard_icon(weapon))
+		assert(match_icon.get_size()==Vector2(Art.MATCH_ICON_SIZE))
+		var used := match_icon.get_image().get_used_rect()
+		assert(used.has_area() and used.size.x>20 and used.size.y>8)
+		if weapon=="Desert Eagle": assert(used.size.y>=20,"Deagle should occupy the full pistol height")
 		assert(not seen.has(path))
 		seen[path]=true
 	assert(seen.size()==DM.WEAPONS.size())

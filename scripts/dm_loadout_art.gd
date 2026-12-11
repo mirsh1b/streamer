@@ -16,6 +16,8 @@ static var cache: Dictionary = {}
 static var icon_cache: Dictionary = {}
 static var glow_cache: Dictionary = {}
 static var scoreboard_cache: Dictionary = {}
+const MATCH_ICON_SIZE := Vector2i(64,28)
+const MATCH_ICON_NARROW_WIDTH := 54
 
 static func _fallback(weapon: String) -> Texture2D:
 	var shape := ""
@@ -88,10 +90,43 @@ static func icon(weapon: String) -> Texture2D:
 	icon_cache[weapon]=result
 	return result
 
-# Flat, transparent vector silhouettes for the compact LIVE scoreboard.
-# Separate from the inventory artwork; only seven textures are ever cached.
+# The live board uses detailed local artwork at a bounded size. Crop the
+# transparent padding and fit each weapon by BOTH dimensions: a pistol
+# must fill the vertical space, not be a tiny drawing in a rifle-sized view.
+static func _match_art(weapon: String) -> Texture2D:
+	var path := str(FILES.get(weapon,""))
+	if path.is_empty() or not ResourceLoader.exists(path,"Texture2D"): return null
+	var source := texture(weapon)
+	if source==null: return null
+	var image := source.get_image()
+	if image==null or image.is_empty(): return null
+	if image.is_compressed() and image.decompress()!=OK: return null
+	image.convert(Image.FORMAT_RGBA8)
+	var bounds := image.get_used_rect()
+	if not bounds.has_area(): return null
+	image=image.get_region(bounds)
+	var pistol := category(weapon)=="PISTOL"
+	var max_w := 58 if pistol else 62
+	var max_h := 26 if pistol else 24
+	var factor := minf(float(max_w)/float(image.get_width()),float(max_h)/float(image.get_height()))
+	var w := maxi(1,roundi(float(image.get_width())*factor))
+	var h := maxi(1,roundi(float(image.get_height())*factor))
+	image.resize(w,h,Image.INTERPOLATE_LANCZOS)
+	var thumb := Image.create_empty(MATCH_ICON_SIZE.x,MATCH_ICON_SIZE.y,false,Image.FORMAT_RGBA8)
+	thumb.fill(Color.TRANSPARENT)
+	thumb.blit_rect(image,Rect2i(Vector2i.ZERO,image.get_size()),Vector2i((MATCH_ICON_SIZE.x-w)>>1,(MATCH_ICON_SIZE.y-h)>>1))
+	return ImageTexture.create_from_image(thumb)
+
+static func scoreboard_width(wide: bool) -> int:
+	return MATCH_ICON_SIZE.x if wide else MATCH_ICON_NARROW_WIDTH
+
+# Cached real weapon sprites, with original vector art as an offline fallback.
 static func scoreboard_icon(weapon: String) -> Texture2D:
 	if scoreboard_cache.has(weapon): return scoreboard_cache[weapon]
+	var detailed := _match_art(weapon)
+	if detailed!=null:
+		scoreboard_cache[weapon]=detailed
+		return detailed
 	var shape := ""
 	match weapon:
 		"AK-47":
@@ -103,13 +138,13 @@ static func scoreboard_icon(weapon: String) -> Texture2D:
 		"AWP":
 			shape='<path d="M3 22L23 14H72L82 17H117V20H82L72 24H48L43 34H35L37 24H29L19 32H3Z"/><path d="M36 12V8H44V5H66V8H74V12H67V15H43V12Z M53 24H67V31H53Z"/>'
 		"Desert Eagle":
-			shape='<path d="M33 8H89V20H58L54 37H40L39 21H33Z M58 21H72V25H58Z"/>'
+			shape='<path d="M16 5H104L109 9V20H63L60 24H52L47 40H27L26 21H16Z" fill="#c6d0dc"/><path d="M16 5H104L109 9H16Z" fill="#f3f5ff"/><path d="M28 22H49L44 39H28Z" fill="#526178"/><path d="M50 20H75V25L67 31H55L53 27H65L70 23H50Z" fill="#8f9eb0"/><path d="M21 11H24V17H21Z M27 11H30V17H27Z M33 11H36V17H33Z M40 11H43V17H40Z M97 11H104V16H97Z" fill="#667588"/>'
 		"USP-S":
 			shape='<path d="M21 10H62V8H100V18H62V22H47L43 37H30L31 21H21Z M47 22H58V26H47Z"/>'
 		"Glock-18":
 			shape='<path d="M32 10H83V21H56L53 37H39L37 21H32Z M57 22H69V26H57Z"/>'
 		_: return null
-	var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="22" viewBox="0 0 122 42"><g fill="%s">%s</g></svg>'%[scoreboard_tint(weapon).to_html(false).insert(0,"#"),shape]
+	var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="28" viewBox="0 0 122 42"><g fill="%s">%s</g></svg>'%[scoreboard_tint(weapon).to_html(false).insert(0,"#"),shape]
 	var image := Image.new()
 	if image.load_svg_from_string(svg)!=OK: return icon(weapon)
 	var result := ImageTexture.create_from_image(image)

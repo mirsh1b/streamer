@@ -419,6 +419,8 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	tree.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	tree.set_column_title_alignment(1,HORIZONTAL_ALIGNMENT_LEFT)
 	tree.set_column_title_alignment(2,HORIZONTAL_ALIGNMENT_LEFT)
+	# Keep room for the larger artwork and full weapon name at 720p too.
+	tree.set_column_custom_minimum_width(2,146 if ui.get_viewport_rect().size.x>=1450 else 126)
 	tree.select_mode=Tree.SELECT_ROW
 	ProfileHover.attach_tree(tree,1,GREEN,true)
 	tree.item_mouse_selected.connect(func(_position: Vector2, mouse_button: int):
@@ -1048,7 +1050,7 @@ static func refresh(ui) -> void:
 		var weapon_col := 2
 		if weapon in DM.WEAPONS:
 			item.set_icon(weapon_col,LoadoutArt.scoreboard_icon(weapon))
-			item.set_icon_max_width(weapon_col,48 if ui.get_viewport_rect().size.x>=1450 else 34)
+			item.set_icon_max_width(weapon_col,LoadoutArt.scoreboard_width(ui.get_viewport_rect().size.x>=1450))
 			item.set_custom_color(weapon_col,LoadoutArt.scoreboard_tint(weapon))
 		elif reuse:
 			item.set_icon(weapon_col,null)
