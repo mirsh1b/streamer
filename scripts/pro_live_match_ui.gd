@@ -172,7 +172,21 @@ static func _side_caption(team_zero_ct: bool,side: int) -> String:
 	var team_is_ct:=team_zero_ct if side==0 else not team_zero_ct
 	return "CT · ЗАЩИТА" if team_is_ct else "T · АТАКА"
 
-static func _team_identity(parent: Control,team: Dictionary,side: int,team_zero_ct: bool,large: bool=true) -> void:
+static func _club_link(ui,parent: Control,tag: String,title: String,tint: Color,size: int=14,right: bool=false) -> Button:
+	var link: Button=ui._button(title,Callable(ui,"_open_club_page").bind(tag),false)
+	link.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	link.alignment=HORIZONTAL_ALIGNMENT_RIGHT if right else HORIZONTAL_ALIGNMENT_LEFT
+	link.disabled=ui.match_busy or ui.activity_busy or ui.planner_running or ui.role_selecting or ui.room_open or ui.dm_waiting
+	link.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+	link.add_theme_color_override("font_color",tint)
+	link.add_theme_color_override("font_hover_color",tint.lightened(0.18))
+	link.add_theme_font_size_override("font_size",size)
+	link.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	link.tooltip_text=title+" · Открыть страницу команды"
+	parent.add_child(link)
+	return link
+
+static func _team_identity(ui,parent: Control,team: Dictionary,side: int,team_zero_ct: bool,large: bool=true) -> void:
 	var tint: Color=_side_tint(team_zero_ct,side)
 	var row:=_h(parent,9)
 	var logo_size:=58 if large else 40
@@ -180,7 +194,9 @@ static func _team_identity(parent: Control,team: Dictionary,side: int,team_zero_
 	var stack:=VBoxContainer.new()
 	stack.add_theme_constant_override("separation",2)
 	stack.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	var name:=_label(null,stack,str(team.get("name",team.get("tag","TEAM"))),18 if large else 15,INK,true)
+	var tag:=str(team.get("tag",""))
+	var team_name:=str(team.get("name",tag if not tag.is_empty() else "TEAM"))
+	var name:=_club_link(ui,stack,tag,team_name,INK,18 if large else 15,side==1) if not tag.is_empty() else _label(null,stack,team_name,18 if large else 15,INK,true)
 	name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	var team_label:="КОМАНДА A" if side==0 else "КОМАНДА B"
@@ -258,7 +274,7 @@ static func _hero(ui,parent: Control,session: Dictionary,result: Dictionary,stag
 	var left:=_v(body,3)
 	left.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var home:=_team_data(result,session,0)
-	_team_identity(left,home,0,team_zero_ct,true)
+	_team_identity(ui,left,home,0,team_zero_ct,true)
 	var center:=_v(body,3)
 	center.custom_minimum_size.x=205
 	center.alignment=BoxContainer.ALIGNMENT_CENTER
@@ -291,7 +307,7 @@ static func _hero(ui,parent: Control,session: Dictionary,result: Dictionary,stag
 	center.add_child(phase)
 	var right:=_v(body,3)
 	right.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	_team_identity(right,_team_data(result,session,1),1,team_zero_ct,true)
+	_team_identity(ui,right,_team_data(result,session,1),1,team_zero_ct,true)
 	_map_tile(body,map_name,rounds.size(),Format.label(Format.version_of(result)),ui.ui_language=="ru")
 	var meta:=_h(frame,8)
 	var opponent:=_label(null,meta,str(session.get("opponent","OPPONENT")),10,MUTED,false)
@@ -333,8 +349,12 @@ static func _team_card(ui,parent: Control,result: Dictionary,session: Dictionary
 	top.add_child(Art.view(Art.logo(str(team.get("tag","TEAM"))),Vector2(38,38)))
 	var title_stack:=_v(top,1)
 	title_stack.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	var title:=_label(null,title_stack,str(team.get("name",team.get("tag","TEAM"))),16,INK,true)
-	title_stack.add_child(title)
+	var tag:=str(team.get("tag",""))
+	var title_text:=str(team.get("name",tag if not tag.is_empty() else "TEAM"))
+	if not tag.is_empty():
+		_club_link(ui,title_stack,tag,title_text,INK,16)
+	else:
+		title_stack.add_child(_label(null,title_stack,title_text,16,INK,true))
 	var roster_caption:="СТАРТОВАЯ ПЯТЁРКА  ·  "+str(roster.size())+" ИГРОКОВ" if ui.ui_language=="ru" else "STARTING FIVE  ·  "+str(roster.size())+" PLAYERS"
 	title_stack.add_child(_label(null,title_stack,roster_caption,9,tint,true))
 	var team_label:="TEAM A" if side==0 else "TEAM B"
@@ -387,15 +407,18 @@ static func _team_card(ui,parent: Control,result: Dictionary,session: Dictionary
 		box.add_child(row_frame)
 		var row:=_h(row_frame,3)
 		row.custom_minimum_size.y=52 if is_top else 50
-		_avatar(row,str(player.get("id","unknown")),gold if is_top else tint,38)
 		var identity_stack:=_v(row,1)
 		identity_stack.custom_minimum_size.x=132
 		identity_stack.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		var name_line:=_h(identity_stack,3)
 		name_line.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		var name:=_label(null,name_line,str(player.get("name","UNKNOWN")),12,INK,true)
-		name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		name_line.add_child(name)
+		var player_id:=str(player.get("id",""))
+		var player_name:=str(player.get("name","UNKNOWN"))
+		var player_link: Button=ui._profile_button(player_id,player_name,26,0)
+		player_link.name="ProLivePlayer_"+player_id
+		player_link.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		player_link.add_theme_font_size_override("font_size",12)
+		name_line.add_child(player_link)
 		if is_top:
 			var top_label:="ЛИДЕР" if ui.ui_language=="ru" else "TOP"
 			if stage=="FINAL" and int(result.get("mvp_index",-1))==i:
@@ -525,8 +548,26 @@ static func _killfeed(ui,parent: Control,result: Dictionary) -> void:
 			_pill(top,"HS",Color("#e7c56e"),Color("#302b1d"),7)
 		if is_trade:
 			_pill(top,"TRADE",GREEN,Color("#1c3028"),7)
-		var names:=_label(null,body,actor_name+"  →  "+target_name,10,INK,true)
-		body.add_child(names)
+		var names:=_h(body,2)
+		var actor_id:=str(board[actor].get("id",""))
+		if not actor_id.is_empty():
+			var actor_link: Button=ui._profile_button(actor_id,actor_name,18,64)
+			actor_link.name="ProLiveKillActor_"+actor_id
+			actor_link.custom_minimum_size.y=24
+			actor_link.add_theme_font_size_override("font_size",9)
+			names.add_child(actor_link)
+		else:
+			names.add_child(_label(null,names,actor_name,9,INK,true))
+		names.add_child(_label(null,names,"→",9,MUTED,true))
+		var target_id:=str(board[target].get("id","")) if target>=0 and target<board.size() else ""
+		if not target_id.is_empty():
+			var target_link: Button=ui._profile_button(target_id,target_name,18,64)
+			target_link.name="ProLiveKillTarget_"+target_id
+			target_link.custom_minimum_size.y=24
+			target_link.add_theme_font_size_override("font_size",9)
+			names.add_child(target_link)
+		else:
+			names.add_child(_label(null,names,target_name,9,MUTED,false))
 		var weapon:=str(raw.get("weapon",""))
 		if not weapon.is_empty():
 			body.add_child(_label(null,body,weapon,8,FAINT,false))
@@ -597,14 +638,23 @@ static func _mvp(ui,parent: Control,result: Dictionary) -> void:
 	var box:=_card(parent,Color("#14231f") if won else Color("#24191e"),tint,true,10)
 	box.name="ProLiveMVP"
 	var top:=_h(box,8)
-	_avatar(top,str(player.get("id","unknown")),gold,54)
 	var stack:=_v(top,2)
 	stack.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	stack.add_child(_label(null,stack,"★  ИГРОК МАТЧА" if ui.ui_language=="ru" else "★  PLAYER OF THE MATCH",9,gold,true))
-	stack.add_child(_label(null,stack,str(player.get("name","—")),18,INK,true))
+	var player_id:=str(player.get("id",""))
+	var player_name:=str(player.get("name","—"))
+	var player_link: Button=ui._profile_button(player_id,player_name,34,0)
+	player_link.name="ProLiveMVPProfile"
+	player_link.add_theme_font_size_override("font_size",18)
+	stack.add_child(player_link)
 	var side:=int(player.get("team",0))
 	var team:=_team_data(result,{},side)
-	stack.add_child(_label(null,stack,str(team.get("name",team.get("tag","TEAM")))+"  ·  "+str(player.get("role","PLAYER")),9,MUTED,false))
+	var team_tag:=str(team.get("tag",""))
+	var team_title:=str(team.get("name",team_tag if not team_tag.is_empty() else "TEAM"))+"  ·  "+str(player.get("role","PLAYER"))
+	if not team_tag.is_empty():
+		_club_link(ui,stack,team_tag,team_title,MUTED,9)
+	else:
+		stack.add_child(_label(null,stack,team_title,9,MUTED,false))
 	var rating:=_label(null,top,"%.2f" % float(player.get("rating",0.0)),28,gold,true)
 	top.add_child(rating)
 	var metrics:=_h(box,6)
