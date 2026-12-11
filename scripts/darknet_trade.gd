@@ -39,7 +39,11 @@ static func eligible(c: Dictionary, owner: String, day: int) -> bool:
 static func busy(c: Dictionary, owner: String) -> bool:
 	var q: Dictionary=c.get("shared_faceit_queue",{})
 	if owner=="you": return Accounts.session_busy(c)
-	if q.get("entries",{}).has(owner) or owner in q.get("human",{}).get("ids",[]) or owner in q.get("human",{}).get("party",[]): return true
+	if q.get("entries",{}).has(owner): return true
+	# Human invitations can reference an alternate slot rather than a person.
+	# Resolve both lists to the physical operator before allowing a transfer.
+	for id in q.get("human",{}).get("ids",[])+q.get("human",{}).get("party",[]):
+		if Accounts.owner_id(str(id))==owner: return true
 	for game in c.get("live_faceit",{}).get("active",[]):
 		var lobby: Dictionary=game.get("lobby",{})
 		for p in lobby.get("ours",[])+lobby.get("theirs",[]):
