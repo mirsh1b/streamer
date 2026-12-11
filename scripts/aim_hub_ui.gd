@@ -726,16 +726,9 @@ static func _profile_cup_career(ui,parent:Control,id:String) -> void:
 		var totals: Dictionary=book.get("total",{}) if index==0 else months.get(keys[index-1],{})
 		var titles := int(totals.get("titles",0))
 		var entries := int(totals.get("entered",0))
-		var grid := GridContainer.new()
-		grid.columns=2
-		grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		grid.add_theme_constant_override("h_separation",5)
-		grid.add_theme_constant_override("v_separation",5)
-		content.add_child(grid)
-		_profile_metric(grid,_localized(ui,"Titles","Титулы"),str(titles),GOLD)
-		_profile_metric(grid,_localized(ui,"Finals","Финалы"),str(int(totals.get("finals",0))),WHITE)
-		_profile_metric(grid,_localized(ui,"Cups","Участий"),str(entries),VIOLET)
-		_profile_metric(grid,_localized(ui,"Match wins","Победы"),str(int(totals.get("wins",0))),GREEN)
+		# Compact detail rows instead of four large nested metric cards.
+		line(content,_localized(ui,"Titles / finals","Титулы / финалы"),"%d / %d"%[titles,int(totals.get("finals",0))],GOLD)
+		line(content,_localized(ui,"Cups / match wins","Кубки / победы"),"%d / %d"%[entries,int(totals.get("wins",0))],WHITE)
 		line(content,_localized(ui,"Title rate","Доля титулов"),"%.1f%%"%(100.0*float(titles)/maxi(1,entries)),GOLD)
 		line(content,_localized(ui,"Prizes","Призовые"),"$%d"%int(totals.get("prizes",0)),GREEN)
 		line(content,_localized(ui,"Entry fees","Взносы"),"$%d"%int(totals.get("fees",0)),MUTED)
@@ -794,6 +787,48 @@ static func _profile_cup_experience(ui,parent:Control,id:String,days:int) -> voi
 					encounter.add_child(fixed_label(result_text,10,GREEN if bool(last.get("won",false)) else RED))
 					var opponent_link := profile_link(ui,encounter,other,name_for(ui,other),11,MUTED)
 					opponent_link.tooltip_text=_localized(ui,"Last played pairing in this cup","Последняя сыгранная пара в этом кубке")
+
+# A single compact tournament summary. Detailed month archive and recent
+# results are built only on demand; no empty panel for new profiles.
+static func _profile_cups_section(ui,parent:Control,id:String,days:int) -> void:
+	var book := Aim.cup_career_report(ui.career,id)
+	var aim: Dictionary=ui.career.get("aim_hub",{})
+	var saved: Variant=aim.get("recent_cups",[]) if id=="you" else aim.get("npc_stats",{}).get(id,{}).get("recent_cups",[])
+	var has_recent := false
+	var today := int(ui.career.get("day",1))
+	if saved is Array:
+		for item in saved:
+			if not item is Dictionary: continue
+			var age := today-int(item.get("day",today))
+			if age>=0 and (days==0 or age<days):
+				has_recent=true
+				break
+	if book.is_empty() and not has_recent: return
+	var card := _profile_card(parent,GOLD)
+	card.name="AimProfileCupsSection"
+	_profile_caption(card,_localized(ui,"CUP CAREER","ТУРНИРНАЯ КАРЬЕРА"),GOLD)
+	if not book.is_empty():
+		var total: Dictionary=book.get("total",{})
+		line(card,_localized(ui,"Recorded titles / cups","Учтённые титулы / кубки"),"%d / %d"%[int(total.get("titles",0)),int(total.get("entered",0))],GOLD)
+		var net := int(total.get("prizes",0))-int(total.get("fees",0))
+		line(card,_localized(ui,"Net earnings","Чистый доход"),("+$%d"%net) if net>=0 else ("−$%d"%absi(net)),GREEN if net>0 else RED if net<0 else MUTED)
+	var details := column(card,4)
+	details.hide()
+	var toggle := action(card,_localized(ui,"Details & archive  ▾","Подробности и архив  ▾"),Callable(),false,false,28)
+	toggle.name="AimProfileCupsToggle"
+	# Keep expansion local to the viewed profile; changing the player resets it.
+	toggle.pressed.connect(func():
+		if details.visible:
+			details.hide()
+			toggle.text=_localized(ui,"Details & archive  ▾","Подробности и архив  ▾")
+		else:
+			if details.get_child_count()==0:
+				_profile_cup_career(ui,details,id)
+				_profile_cup_experience(ui,details,id,days)
+			details.show()
+			toggle.text=_localized(ui,"Hide details  ▴","Скрыть подробности  ▴")
+		toggle.tooltip_text=toggle.text)
+	card.move_child(toggle,details.get_index())
 
 static func _platform_profile(ui, page: Control) -> void:
 	var id := str(ui.get_meta("aim_platform_profile","you"))
@@ -861,8 +896,7 @@ static func _platform_profile(ui, page: Control) -> void:
 		_profile_modes(ui,left,report)
 		var right := column(layout,6)
 		_profile_performance(ui,right,report,days)
-		_profile_cup_career(ui,right,id)
-		_profile_cup_experience(ui,right,id,days)
+		_profile_cups_section(ui,right,id,days)
 		_profile_history(ui,right,report)
 	period.item_selected.connect(render)
 	render.call(period.selected)
