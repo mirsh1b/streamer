@@ -136,9 +136,12 @@ static func _collect(events: Array,seen: Dictionary,p: Dictionary,id: String,sou
 		if _positive(day) and not redesigned.has(int(day)):
 			_event(events,seen,id,name,source,"COVER",day,revision,"cover/"+str(day),first,today)
 
-static func feed(c: Dictionary) -> Array:
+static func feed(c: Dictionary,source_filter: String="ALL",kind_filter: String="ALL") -> Array:
 	var pool := sources(c)
 	var events: Array=[]
+	if source_filter in ["FOLLOW","CONTACT","TEAM"]:
+		for id in pool.keys():
+			if not source_filter in pool[id]: pool.erase(id)
 	if pool.is_empty(): return events
 	var seen := {}
 	var today := int(c.get("day",1))
@@ -154,8 +157,20 @@ static func feed(c: Dictionary) -> Array:
 		if visited.has(id): continue
 		var retired := _dict(_dict(c.get("npc_generations",{})).get("retired",{}).get(id,{}))
 		if not retired.is_empty(): _collect(events,seen,retired,id,pool[id],today,first)
+	if kind_filter in ["POST","BIO","COVER"]:
+		events=events.filter(func(row): return row["kind"]==kind_filter)
 	events.sort_custom(func(a: Dictionary,b: Dictionary):
 		if a["day"]!=b["day"]: return int(a["day"])>int(b["day"])
 		if a["id"]==b["id"] and a["kind"]=="POST" and b["kind"]=="POST": return int(a["payload"]["serial"])>int(b["payload"]["serial"])
 		return str(a["key"])<str(b["key"]))
 	return events.slice(0,FEED_LIMIT)
+
+static func subscriptions(c: Dictionary) -> Array:
+	var result: Array=[]
+	for id in following(c):
+		if not id is String or not is_following(c,id): continue
+		var p := Inbox.person(c,id,true)
+		var identity := Identity.npc_identity(p,id)
+		result.append({"id":id,"name":str(identity.get("nickname",id)),"active":not Identity.npc_author(id,p).is_empty()})
+	result.sort_custom(func(a: Dictionary,b: Dictionary): return str(a["name"]).to_lower()<str(b["name"]).to_lower() if a["name"]!=b["name"] else str(a["id"])<str(b["id"]))
+	return result
