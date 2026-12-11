@@ -48,8 +48,8 @@ static func _column_flags(index: int) -> int:
 	# Leave spare room to the nickname, role and Elo movement, not K/D/A.
 	return Control.SIZE_EXPAND_FILL if index in [1,2,3] else Control.SIZE_FILL
 
-static func loc(ui,ru: String,en: String) -> String:
-	return ru if ui.ui_language=="ru" else en
+static func loc(_ui,ru: String,_en: String) -> String:
+	return ru
 
 static func _label(ui,parent: Control,message: String,size: int = 13,tint: Color = WHITE,strong: bool = false) -> Label:
 	var label: Label = ui._label(message,size,tint,strong)
@@ -89,7 +89,7 @@ static func wrap(ui,parent: Control,row: HBoxContainer,profile: Dictionary,entry
 	b.custom_minimum_size = Vector2(0,32)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	b.tooltip_text = loc(ui,"Открыть статистику матча","Open match statistics")
+	b.tooltip_text = "Открыть статистику матча"
 	var tint := Editorial.outcome(entry)
 	b.add_theme_stylebox_override("normal",Editorial.row_skin(tint,index))
 	b.add_theme_stylebox_override("hover",Editorial.row_skin(tint,index,true))
@@ -173,16 +173,16 @@ static func _date_line(ui,card: Dictionary,entry: Dictionary) -> String:
 	var stamp: Variant=card.get("finished_at",entry.get("finished_at"))
 	if (stamp is int or stamp is float) and is_finite(float(stamp)) and float(stamp)>=0.0 and float(stamp)<1000000000.0:
 		var day := floori(float(stamp)/1440.0)+1
-		return loc(ui,"Завершён: %s · %s","Finished: %s · %s")%[Calendar.date_text(day),Calendar.clock_text(int(stamp)%1440)]
+		return "Завершён: %s · %s"%[Calendar.date_text(day),Calendar.clock_text(int(stamp)%1440)]
 	var day: Variant=entry.get("day",card.get("day"))
-	var caption := Analysis._history_date({"day":day}) if Analysis.number(day) else loc(ui,"Дата не сохранена","Date unavailable")
-	return caption+" · "+loc(ui,"Время не сохранено","Time unavailable")
+	var caption := Analysis._history_date({"day":day}) if Analysis.number(day) else "Дата не сохранена"
+	return caption+" · "+"Время не сохранено"
 
 static func _name_link(ui,window: Node,grid: GridContainer,p: Dictionary,selected: bool,ink: Color,fill: Color) -> Button:
 	var b := Button.new()
 	b.name="ProfileMatchNickname_%d"%grid.get_child_count()
 	b.text=("▸ " if selected else "")+str(p.get("name",p["id"]))
-	b.tooltip_text=loc(ui,"Открыть профиль: ","Open profile: ")+str(p.get("name",p["id"]))
+	b.tooltip_text="Открыть профиль: "+str(p.get("name",p["id"]))
 	var mark:=RankedGrief.label(p,ui.ui_language=="ru")
 	if not mark.is_empty():
 		b.text+="  ·  !"
@@ -242,8 +242,8 @@ static func _elo_cell(ui,window: Node,grid: GridContainer,p: Dictionary,fill: Co
 	value.custom_minimum_size.x=62
 	value.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	value.size_flags_vertical=Control.SIZE_FILL
-	cell.tooltip_text=loc(ui,"Текущий Elo: рейтинг на дату матча не сохранён","Current Elo, historical value unavailable") if current else loc(ui,"ELO перед матчем или сохранённый рейтинг","Pre-match or recorded Elo") if elo>0 else loc(ui,"ELO не сохранён","Elo unavailable")
-	cell.tooltip_text+="\n"+loc(ui,"Открыть профиль","Open profile")
+	cell.tooltip_text="Текущий Elo: рейтинг на дату матча не сохранён" if current else "ELO перед матчем или сохранённый рейтинг" if elo>0 else "ELO не сохранён"
+	cell.tooltip_text+="\n"+"Открыть профиль"
 	_pass(row)
 
 static func _table(ui,window: Node,parent: Control,board: Array,side: int,id: String,rounds: int,caption: String,score: int,tint: Color,mvp: String="",other: int=-1) -> void:
@@ -280,7 +280,7 @@ static func _table(ui,window: Node,parent: Control,board: Array,side: int,id: St
 static func _fill_table(ui,window: Node,grid: GridContainer,team: Array,id: String,rounds: int,state: Dictionary,mvp: String) -> void:
 	if not is_instance_valid(grid) or not is_instance_valid(window): return
 	Analysis.clear(grid)
-	var headings := ["LVL / ELO",loc(ui,"Игрок","Player"),loc(ui,"Роль","Role"),loc(ui,"ELO ДО → ПОСЛЕ","ELO BEFORE → AFTER"),"K","D","A","ADR","HS%","Rating"]
+	var headings := ["LVL / ELO","Игрок","Роль","ELO ДО → ПОСЛЕ","K","D","A","ADR","HS%","Rating"]
 	var keys := ["elo","name","role","delta","kills","deaths","assists","adr","hs","rating"]
 	for i in range(headings.size()):
 		var key: String=keys[i]
@@ -296,7 +296,7 @@ static func _fill_table(ui,window: Node,grid: GridContainer,team: Array,id: Stri
 		head_skin.border_width_bottom=2
 		button.add_theme_stylebox_override("normal",head_skin)
 		button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-		button.tooltip_text=loc(ui,"Сортировать: ","Sort: ")+headings[i]
+		button.tooltip_text="Сортировать: "+headings[i]
 		button.pressed.connect(func():
 			state["descending"]=not state["descending"] if state["key"]==key else key not in ["name","role"]
 			state["key"]=key
@@ -443,7 +443,7 @@ static func open(ui,profile: Dictionary,entry: Dictionary,frozen: Dictionary={})
 	window.name="ProfileMatchDetails"
 	window.set_meta("return_context",{"profile":{"id":id,"name":str(profile.get("name",id))},"entry":entry.duplicate(true),"card":card.duplicate(true),"tab":str(ui.profile_tab),"scroll":ui.page_scroll.scroll_vertical if is_instance_valid(ui.page_scroll) else 0})
 	id=Archive.recorded_id(card,id,entry)
-	window.title=loc(ui,"FACEIT · Статистика матча","FACEIT · Match details")
+	window.title="FACEIT · Статистика матча"
 	window.transient=true
 	window.exclusive=true
 	window.visible=false
@@ -516,7 +516,7 @@ static func open(ui,profile: Dictionary,entry: Dictionary,frozen: Dictionary={})
 	var draw := known and own==opponent
 	var won := own>opponent if known else bool(entry.get("won",false))
 	var result_known := known or entry.has("won")
-	var outcome := loc(ui,"НИЧЬЯ","DRAW") if draw else (loc(ui,"ПОБЕДА","VICTORY") if won else loc(ui,"ПОРАЖЕНИЕ","DEFEAT")) if result_known else loc(ui,"РЕЗУЛЬТАТ","RESULT")
+	var outcome := "НИЧЬЯ" if draw else ("ПОБЕДА" if won else "ПОРАЖЕНИЕ") if result_known else "РЕЗУЛЬТАТ"
 	var tint := MUTED if draw or not result_known else GREEN if won else RED
 	var map_name := str(entry.get("map",card.get("map","")))
 	var banner := _panel(header,Color("#191c21"),Color("#65402b"))
@@ -565,7 +565,7 @@ static func open(ui,profile: Dictionary,entry: Dictionary,frozen: Dictionary={})
 			"TABLE":
 				if card.is_empty():
 					var legacy:=_panel(body,Color("#101c2c"),Color("#2e4965"))
-					var note:=_label(ui,legacy,loc(ui,"В старом сохранении есть только личная статистика. Полное табло недоступно.","Only individual statistics were retained in this older save. Full scoreboard unavailable."),13,MUTED)
+					var note:=_label(ui,legacy,"В старом сохранении есть только личная статистика. Полное табло недоступно.",13,MUTED)
 					note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 					var details:=GridContainer.new()
 					details.columns=4
@@ -574,8 +574,8 @@ static func open(ui,profile: Dictionary,entry: Dictionary,frozen: Dictionary={})
 						_label(ui,details,ui._t(field.to_upper()),12,MUTED)
 						_label(ui,details,_metric(entry,field),14)
 				else:
-					_table(ui,window,body,card["scoreboard"],side,id,rounds,loc(ui,"КОМАНДА ИГРОКА","PLAYER TEAM"),own,ORANGE,str(best.get("id","")),opponent)
-					_table(ui,window,body,card["scoreboard"],1-side,id,rounds,loc(ui,"СОПЕРНИКИ","OPPONENTS"),opponent,GREEN if opponent>own else MUTED,str(best.get("id","")),own)
+					_table(ui,window,body,card["scoreboard"],side,id,rounds,"КОМАНДА ИГРОКА",own,ORANGE,str(best.get("id","")),opponent)
+					_table(ui,window,body,card["scoreboard"],1-side,id,rounds,"СОПЕРНИКИ",opponent,GREEN if opponent>own else MUTED,str(best.get("id","")),own)
 			"RATING":
 				RatingPanel.build(body,rating_row,parts,count,ui.ui_language=="ru",str(best.get("id",""))==id,Art.view(Art.account_avatar(ui.career,id),Vector2(40,40)))
 			"COMPARE": Analysis.comparison(ui,body,card["scoreboard"],id,rounds)
@@ -584,9 +584,9 @@ static func open(ui,profile: Dictionary,entry: Dictionary,frozen: Dictionary={})
 		FaceitPalette.faceit_controls(body)
 		scroll.scroll_vertical=0
 		scroll.scroll_horizontal=0
-	var tabs: Array=[["TABLE",loc(ui,"Таблица","Scoreboard")],["RATING",loc(ui,"Отчёт Rating","Rating report")]]
+	var tabs: Array=[["TABLE","Таблица"],["RATING","Отчёт Rating"]]
 	if not card.is_empty():
-		tabs.append_array([["ROUNDS",loc(ui,"Раунды","Rounds")],["COMPARE",loc(ui,"Сравнение","Compare")],["ELO",loc(ui,"ELO · 20 матчей","Elo · 20 matches")]])
+		tabs.append_array([["ROUNDS","Раунды"],["COMPARE","Сравнение"],["ELO","ELO · 20 матчей"]])
 	for tab in tabs:
 		var key: String=tab[0]
 		var button:=Button.new()
@@ -618,7 +618,7 @@ static func open(ui,profile: Dictionary,entry: Dictionary,frozen: Dictionary={})
 		star.custom_minimum_size.x=92
 		star.tooltip_text=star.text
 	show_view.call("TABLE")
-	var close: Button=ui._button(loc(ui,"Закрыть","Close"),close_window,true)
+	var close: Button=ui._button("Закрыть",close_window,true)
 	close.name="ProfileMatchClose"
 	close.custom_minimum_size=Vector2(106,30)
 	close.size_flags_horizontal=Control.SIZE_SHRINK_END
@@ -650,14 +650,14 @@ static func build_archive(ui, parent: Control) -> void:
 	var head:=_panel(parent,Color("#191c21"),Color("#65402b"))
 	var line:=HBoxContainer.new()
 	head.add_child(line)
-	var back: Button=ui._button(loc(ui,"← Назад к профилю","← Back to profile"),func():
+	var back: Button=ui._button("← Назад к профилю",func():
 		ui.remove_meta("faceit_archive_view")
 		ui._open_profile(str(profile["id"]),str(context["tab"]))
 		ui.set_meta("ProfileFACEITView",context["view"])
 		ui._show_page("PROFILE")
 		ui.page_scroll.set_deferred("scroll_vertical",int(context["scroll"])),false)
 	line.add_child(back)
-	_hero_label(ui,line,"FACEIT  /  "+loc(ui,"ЗАВЕРШЁННЫЙ МАТЧ","COMPLETED MATCH"),18,ORANGE)
+	_hero_label(ui,line,"FACEIT  /  "+"ЗАВЕРШЁННЫЙ МАТЧ",18,ORANGE)
 	var hero:=HBoxContainer.new()
 	head.add_child(hero)
 	hero.add_child(Art.view(Art.map_art(str(card.get("map",""))),Vector2(180,82)))
@@ -675,12 +675,12 @@ static func build_archive(ui, parent: Control) -> void:
 		Analysis.clear(body)
 		match key:
 			"TABLE":
-				_table(ui,parent,body,card["scoreboard"],side,id,own+other,loc(ui,"КОМАНДА ИГРОКА","PLAYER TEAM"),own,ORANGE,str(best.get("id","")),other)
-				_table(ui,parent,body,card["scoreboard"],1-side,id,own+other,loc(ui,"СОПЕРНИКИ","OPPONENTS"),other,MUTED,str(best.get("id","")),own)
+				_table(ui,parent,body,card["scoreboard"],side,id,own+other,"КОМАНДА ИГРОКА",own,ORANGE,str(best.get("id","")),other)
+				_table(ui,parent,body,card["scoreboard"],1-side,id,own+other,"СОПЕРНИКИ",other,MUTED,str(best.get("id","")),own)
 			"ROUNDS": Analysis.rounds_view(ui,body,card,side)
 			"COMPARE": Analysis.comparison(ui,body,card["scoreboard"],id,own+other)
 			"ELO": Analysis.elo_history(ui,body,card["scoreboard"],id)
-	for tab in [["TABLE",loc(ui,"Таблица","Scoreboard")],["ROUNDS",loc(ui,"Раунды","Rounds")],["COMPARE",loc(ui,"Сравнение","Compare")],["ELO","ELO"]]:
+	for tab in [["TABLE","Таблица"],["ROUNDS","Раунды"],["COMPARE","Сравнение"],["ELO","ELO"]]:
 		var key: String=tab[0]
 		nav.add_child(ui._button(str(tab[1]),func(): show.call(key),false))
 	show.call("TABLE")

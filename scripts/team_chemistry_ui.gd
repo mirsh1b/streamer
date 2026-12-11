@@ -16,8 +16,8 @@ const RED:=Color("#f18e97")
 const LINE:=Color("#39434e")
 const PANEL:=Color("#15191f")
 
-static func loc(ui,ru: String,en: String) -> String:
-	return ru if ui.ui_language=="ru" else en
+static func loc(_ui,ru: String,_en: String) -> String:
+	return ru
 
 static func tint(value: float) -> Color:
 	return GREEN if value>50.05 else (RED if value<49.95 else CYAN)
@@ -140,14 +140,14 @@ static func build(ui,parent: Control,p: Dictionary) -> void:
 	if not choice.is_empty():
 		portraits.add_child(Art.view(Art.account_avatar(c,"you" if choice.get("mine",false) else str(choice["id"])),Vector2(44,44)))
 	var info:=stack(top,2)
-	label(info,loc(ui,"СЫГРАННОСТЬ  /  5×5","TEAM CHEMISTRY  /  5v5"),11,HUD.ORANGE)
+	label(info,"СЫГРАННОСТЬ  /  5×5",11,HUD.ORANGE)
 	var pair_text:=str(p.get("name","You"))
-	if not choice.is_empty(): pair_text+="  ×  "+(loc(ui,"Ты","You") if choice.get("mine",false) else str(choice["name"]))
+	if not choice.is_empty(): pair_text+="  ×  "+("Ты" if choice.get("mine",false) else str(choice["name"]))
 	label(info,pair_text,20,WHITE,true)
-	var state:=loc(ui,"Нет совместных карт","No shared maps") if record.is_empty() else (loc(ui,"Хорошая сыгранность","Positive chemistry") if relative>0.025 else (loc(ui,"Слабая сыгранность","Negative chemistry") if relative< -0.025 else loc(ui,"Нейтральная","Neutral")))
-	label(info,state+" · "+loc(ui,"50 — нейтрально","50 is neutral"),12,color)
+	var state:="Нет совместных карт" if record.is_empty() else ("Хорошая сыгранность" if relative>0.025 else ("Слабая сыгранность" if relative< -0.025 else "Нейтральная"))
+	label(info,state+" · "+"50 — нейтрально",12,color)
 	if not choice.is_empty():
-		var link: Button=ui._profile_button("you" if choice.get("mine",false) else str(choice["id"]),loc(ui,"Профиль партнёра ↗","Partner profile ↗"),22,0)
+		var link: Button=ui._profile_button("you" if choice.get("mine",false) else str(choice["id"]),"Профиль партнёра ↗",22,0)
 		link.name="ChemistrySelectedProfile"
 		link.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
 		link.size_flags_vertical=Control.SIZE_SHRINK_CENTER
@@ -174,7 +174,7 @@ static func build(ui,parent: Control,p: Dictionary) -> void:
 		leaders.sort_custom(func(a,b): return float(a["score"])>float(b["score"]))
 		if not leaders.is_empty():
 			var showcase:=panel(parent)
-			label(showcase,loc(ui,"ЛУЧШИЕ СВЯЗКИ","TOP DUOS"),12,HUD.ORANGE)
+			label(showcase,"ЛУЧШИЕ СВЯЗКИ",12,HUD.ORANGE)
 			showcase.name="ChemistryTopDuos"
 			var cards:=HFlowContainer.new()
 			cards.add_theme_constant_override("h_separation",7)
@@ -189,32 +189,32 @@ static func build(ui,parent: Control,p: Dictionary) -> void:
 				var rec: Array=item["record"]
 				var score_line:=row(duo,6)
 				label(score_line,"%.1f / 100"%float(item["score"]),18,tint(float(item["score"]))).size_flags_horizontal=Control.SIZE_EXPAND_FILL
-				label(score_line,loc(ui,"%d карт · %.0f%% побед","%d maps · %.0f%% wins")%[int(rec[0]),100.0*float(rec[1])/maxi(1,int(rec[0]))],11,MUTED).vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+				label(score_line,"%d карт · %.0f%% побед"%[int(rec[0]),100.0*float(rec[1])/maxi(1,int(rec[0]))],11,MUTED).vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 				Finish.percent_meter(duo,float(item["score"]),tint(float(item["score"])))
 	var columns:=row(parent,9)
 	var left:=panel(columns)
 	(left.get_parent() as Control).size_flags_stretch_ratio=1.35
-	label(left,loc(ui,"ВЛИЯНИЕ НА МАТЧ","MATCH EFFECTS"),14,CYAN)
-	effect(left,loc(ui,"Размены","Trades"),"%+.1f%%"%relative,loc(ui,"Вес пары при размене; шанс зависит от всех живых союзников.","Pair weight for trades; chance also depends on living teammates."),color,"ChemistryTradeEffect")
-	effect(left,loc(ui,"Помощь гранатами","Utility support"),"%+.1f%%"%relative,loc(ui,"Относительная поправка к шансу помощи этого партнёра.","Relative modifier to this partner's utility-assist chance."),color,"ChemistryUtilityEffect")
-	effect(left,loc(ui,"Координация команды","Team coordination"),"%+.2f п.п."%cohesion if ui.ui_language=="ru" else "%+.2f pp"%cohesion,loc(ui,"Вклад одной пары в начальную координацию 5×5 до ограничений.","One pair's initial 5v5 cohesion contribution before caps."),color,"ChemistryTeamEffect")
-	effect(left,loc(ui,"Выбор партнёра для ассиста","Assist selection"),"%+.1f%%"%relative,loc(ui,"Вес партнёра при выборе обычного ассистента, не итоговая вероятность.","Partner weight when choosing a regular assist, not the final probability."),color,"ChemistryAssistEffect")
-	label(left,loc(ui,"Не повышает напрямую AIM, урон или ELO.","Does not directly increase aim, damage or Elo."),11,MUTED,true)
+	label(left,"ВЛИЯНИЕ НА МАТЧ",14,CYAN)
+	effect(left,"Размены","%+.1f%%"%relative,"Вес пары при размене; шанс зависит от всех живых союзников.",color,"ChemistryTradeEffect")
+	effect(left,"Помощь гранатами","%+.1f%%"%relative,"Относительная поправка к шансу помощи этого партнёра.",color,"ChemistryUtilityEffect")
+	effect(left,"Координация команды","%+.2f п.п."%cohesion if ui.ui_language=="ru" else "%+.2f pp"%cohesion,"Вклад одной пары в начальную координацию 5×5 до ограничений.",color,"ChemistryTeamEffect")
+	effect(left,"Выбор партнёра для ассиста","%+.1f%%"%relative,"Вес партнёра при выборе обычного ассистента, не итоговая вероятность.",color,"ChemistryAssistEffect")
+	label(left,"Не повышает напрямую AIM, урон или ELO.",11,MUTED,true)
 
 	var right:=panel(columns)
-	label(right,loc(ui,"СОВМЕСТНЫЕ РЕЗУЛЬТАТЫ","SHARED RESULTS"),14,CYAN)
+	label(right,"СОВМЕСТНЫЕ РЕЗУЛЬТАТЫ",14,CYAN)
 	var metrics:=row(right,5)
 	var maps:=int(record[0]) if not record.is_empty() else 0
-	stat(metrics,loc(ui,"Карты","Maps"),str(maps))
-	stat(metrics,loc(ui,"Размены","Trades"),str(int(record[2])) if maps>0 else "0")
-	stat(metrics,loc(ui,"Ассисты","Assists"),str(int(record[3])) if maps>0 else "0")
-	var summary:=loc(ui,"Нет записанных совместных матчей.","No shared matches recorded.")
+	stat(metrics,"Карты",str(maps))
+	stat(metrics,"Размены",str(int(record[2])) if maps>0 else "0")
+	stat(metrics,"Ассисты",str(int(record[3])) if maps>0 else "0")
+	var summary:="Нет записанных совместных матчей."
 	if maps>0:
-		summary=loc(ui,"Процент побед: %.0f%% · последняя карта: %d дн. назад","Win rate %.0f%% · last map %d days ago")%[100.0*float(record[1])/maps,maxi(0,int(c.get("day",1))-int(record[5]))]
+		summary="Процент побед: %.0f%% · последняя карта: %d дн. назад"%[100.0*float(record[1])/maps,maxi(0,int(c.get("day",1))-int(record[5]))]
 	label(right,summary,11,MUTED,true)
-	label(right,loc(ui,"ИГРОВЫЕ ПАРТНЁРЫ","TEAMMATES"),12,CYAN)
+	label(right,"ИГРОВЫЕ ПАРТНЁРЫ",12,CYAN)
 	if candidates.is_empty():
-		label(right,loc(ui,"Сыграй совместные матчи, чтобы появились игровые связи.","Play matches together to build teammate chemistry."),13,MUTED,true)
+		label(right,"Сыграй совместные матчи, чтобы появились игровые связи.",13,MUTED,true)
 	else:
 		var limit:=3
 		var page:=floori(float(selected)/limit)
@@ -231,7 +231,7 @@ static func build(ui,parent: Control,p: Dictionary) -> void:
 		next.disabled=last>=candidates.size()
 		for i in range(first,last):
 			var item: Dictionary=candidates[i]
-			var nickname: String=loc(ui,"С тобой","With you") if item.get("mine",false) else str(item["name"])
+			var nickname: String="С тобой" if item.get("mine",false) else str(item["name"])
 			var elo:=int(item.get("elo",650))
 			var b:=button(right,"","ChemistryPartner_%d"%i,select.bind(ui,id,str(item["id"])),i==selected)
 			b.custom_minimum_size.y=UI.PLAYER_CARD_HEIGHT
@@ -259,4 +259,4 @@ static func build(ui,parent: Control,p: Dictionary) -> void:
 			_ignore_mouse(content)
 			b.tooltip_text=AgeUI.append_caption("%s · LVL %d · %d ELO · %.1f"%[nickname,LevelBadge.level(elo),elo,float(item["score"])],person,int(c.get("day",1)),ui.ui_language)
 
-	label(parent,loc(ui,"Сыгранность зависит от разменов, помощи и результатов. Пары с низкой сыгранностью реже играют вместе. После 30 дней без совместных игр показатель постепенно возвращается к 50.","Chemistry depends on effective trades and support, not just wins. Weak pairs party less often. After 30 days apart it gradually returns to 50."),11,MUTED,true)
+	label(parent,"Сыгранность зависит от разменов, помощи и результатов. Пары с низкой сыгранностью реже играют вместе. После 30 дней без совместных игр показатель постепенно возвращается к 50.",11,MUTED,true)

@@ -102,8 +102,8 @@ static func open_site(host: Control) -> void:
 	host.page_container.add_child(content)
 	content.setup(host,{"id":"you","name":str(host.career.get("player_name","ROOKIE"))},true)
 
-func loc(ru: String,en: String) -> String:
-	return ru if ui.ui_language=="ru" else en
+func loc(ru: String,_en: String) -> String:
+	return ru
 
 func owns() -> bool:
 	return str(person.get("id",""))=="you" and not AccountCases.account_uid(ui.career).is_empty()
@@ -154,39 +154,39 @@ func setup(host: Control,p: Dictionary,in_browser: bool = false) -> void:
 	var header := Label.new()
 	if embedded:
 		brand.add_child(_label("SKIN / MARKET",13,ACCENT))
-	header.text=loc("Торговая площадка","Skin marketplace") if embedded else str(person.get("name",""))+" / "+loc("КОЛЛЕКЦИЯ","COLLECTION")
+	header.text="Торговая площадка" if embedded else str(person.get("name",""))+" / "+"КОЛЛЕКЦИЯ"
 	header.add_theme_color_override("font_color",INK)
 	header.add_theme_font_size_override("font_size",34 if embedded else 22)
 	brand.add_child(header)
 	if embedded:
 		var tagline := Label.new()
-		tagline.text=loc("Реальные скины CS2 · живой игровой рынок","Real CS2 skins · live in-game market")
+		tagline.text="Реальные скины CS2 · живой игровой рынок"
 		tagline.add_theme_font_size_override("font_size",14)
 		tagline.add_theme_color_override("font_color",MUTED)
 		brand.add_child(tagline)
-		wallet_value=_metric(header_row,loc("БАЛАНС","BALANCE"),ACCENT)
-		collection_value=_metric(header_row,loc("КОЛЛЕКЦИЯ","COLLECTION"),INK)
-		activity_value=_metric(header_row,loc("ЛОТЫ ИГРОКОВ","PLAYER LISTINGS"),INK)
+		wallet_value=_metric(header_row,"БАЛАНС",ACCENT)
+		collection_value=_metric(header_row,"КОЛЛЕКЦИЯ",INK)
+		activity_value=_metric(header_row,"ЛОТЫ ИГРОКОВ",INK)
 	var nav := HFlowContainer.new()
 	nav.add_theme_constant_override("h_separation",5)
 	nav.add_theme_constant_override("v_separation",4)
 	root.add_child(nav)
 	if owns() or embedded:
 		var own_button := Button.new()
-		own_button.text = loc("Инвентарь","Inventory")
+		own_button.text = "Инвентарь"
 		own_button.pressed.connect(func(): _view("inventory"))
 		own_button.name="SkinMarketInventory"
 		view_buttons["inventory"]=own_button
 		nav.add_child(own_button)
 		var market_button := Button.new()
-		market_button.text = loc("Торговая площадка","Market")
+		market_button.text = "Торговая площадка"
 		market_button.pressed.connect(func(): _view("market"))
 		market_button.name="SkinMarketCatalog"
 		view_buttons["market"]=market_button
 		nav.add_child(market_button)
 		if embedded: nav.move_child(market_button,0)
 		var peer_button := Button.new()
-		peer_button.text = loc("От игроков","Player listings")
+		peer_button.text = "От игроков"
 		peer_button.pressed.connect(func(): _view("peer"))
 		peer_button.name="SkinMarketPeer"
 		view_buttons["peer"]=peer_button
@@ -198,7 +198,7 @@ func setup(host: Control,p: Dictionary,in_browser: bool = false) -> void:
 		nav.add_child(my_lots)
 		var cases_button := Button.new()
 		cases_button.name="SkinMarketCases"
-		cases_button.text=loc("Кейсы","Cases")
+		cases_button.text="Кейсы"
 		cases_button.pressed.connect(func(): _view("cases"))
 		view_buttons["cases"]=cases_button
 		nav.add_child(cases_button)
@@ -208,18 +208,18 @@ func setup(host: Control,p: Dictionary,in_browser: bool = false) -> void:
 		view_buttons["offers"]=inbox_button
 		nav.add_child(inbox_button)
 		var history_button := Button.new()
-		history_button.text=loc("История","History")
+		history_button.text="История"
 		history_button.name="SkinMarketHistory"
 		history_button.pressed.connect(func(): _view("history"))
 		view_buttons["history"]=history_button
 		nav.add_child(history_button)
 	elif str(person.get("id",""))!="you" and not bool(person.get("is_alias",false)) and str(ui.career.get("faceit_accounts",{}).get("active","main"))=="main":
 		var own_button := Button.new()
-		own_button.text=loc("Инвентарь","Inventory")
+		own_button.text="Инвентарь"
 		own_button.pressed.connect(func(): _view("inventory"))
 		nav.add_child(own_button)
 		var peer_button := Button.new()
-		peer_button.text=loc("Лоты игрока","Player listings")
+		peer_button.text="Лоты игрока"
 		peer_button.pressed.connect(func(): _view("peer"))
 		nav.add_child(peer_button)
 	summary = Label.new()
@@ -234,7 +234,7 @@ func setup(host: Control,p: Dictionary,in_browser: bool = false) -> void:
 	root.add_child(finance_label)
 	query = LineEdit.new()
 	query.name="SkinMarketSearch"
-	query.placeholder_text = loc("Поиск: оружие или название скина","Search: weapon or skin name")
+	query.placeholder_text = "Поиск: оружие или название скина"
 	query.clear_button_enabled=true
 	query.text = str(memory.get("query",""))
 	query.text_changed.connect(func(_value: String):
@@ -250,8 +250,8 @@ func setup(host: Control,p: Dictionary,in_browser: bool = false) -> void:
 	query.custom_minimum_size.x = 220 if embedded else 160
 	filters.add_child(query)
 	sort_picker = OptionButton.new()
-	for caption in [loc("Название A–Z","Name A–Z"),loc("Цена ↓","Price ↓"),loc("Цена ↑","Price ↑"),loc("Популярные","Popular")]: sort_picker.add_item(caption)
-	sort_picker.tooltip_text=loc("Сортировка каталога","Catalogue sorting")
+	for caption in ["Название A–Z","Цена ↓","Цена ↑","Популярные"]: sort_picker.add_item(caption)
+	sort_picker.tooltip_text="Сортировка каталога"
 	sort_picker.item_selected.connect(func(_index: int):
 		page_index=0
 		refresh())
@@ -260,7 +260,7 @@ func setup(host: Control,p: Dictionary,in_browser: bool = false) -> void:
 	filters.add_child(sort_picker)
 	category_picker=OptionButton.new()
 	category_picker.name="SkinMarketCategory"
-	for caption in [loc("Все предметы","All items"),loc("Винтовки","Rifles"),"AWP",loc("Пистолеты","Pistols"),"SMG",loc("Тяжёлое","Heavy"),loc("Ножи","Knives"),loc("Перчатки","Gloves")]: category_picker.add_item(caption)
+	for caption in ["Все предметы","Винтовки","AWP","Пистолеты","SMG","Тяжёлое","Ножи","Перчатки"]: category_picker.add_item(caption)
 	category_picker.select(clampi(int(memory.get("category",0)),0,KINDS.size()-1))
 	category_picker.item_selected.connect(func(_index: int):
 		page_index=0
@@ -268,7 +268,7 @@ func setup(host: Control,p: Dictionary,in_browser: bool = false) -> void:
 
 	affordable_picker=CheckButton.new()
 	affordable_picker.name="SkinMarketAffordable"
-	affordable_picker.text=loc("По карману","Affordable")
+	affordable_picker.text="По карману"
 	affordable_picker.button_pressed=bool(memory.get("affordable",false))
 	affordable_picker.toggled.connect(func(_pressed: bool):
 		page_index=0
@@ -295,42 +295,42 @@ func setup(host: Control,p: Dictionary,in_browser: bool = false) -> void:
 	else:
 		root.add_child(facet_panel)
 		root.move_child(facet_panel,body.get_index())
-	var facet_title := _label(loc("ФИЛЬТРЫ","FILTERS"),13,ACCENT)
+	var facet_title := _label("ФИЛЬТРЫ",13,ACCENT)
 	facets.add_child(facet_title)
 	category_picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	facets.add_child(category_picker)
 	rarity_picker=OptionButton.new()
 	rarity_picker.name="SkinMarketRarity"
-	for rarity in RARITIES: rarity_picker.add_item(loc("Любая редкость","Any rarity") if str(rarity).is_empty() else _rarity(str(rarity)))
+	for rarity in RARITIES: rarity_picker.add_item("Любая редкость" if str(rarity).is_empty() else _rarity(str(rarity)))
 	rarity_picker.select(clampi(int(memory.get("rarity",0)),0,RARITIES.size()-1))
 	rarity_picker.item_selected.connect(func(_value: int): _filter_changed())
 	facets.add_child(rarity_picker)
-	var min_label := _label(loc("Цена от, $","Min price, $"),12,MUTED)
+	var min_label := _label("Цена от, $",12,MUTED)
 	facets.add_child(min_label)
 	price_min=_price_input("SkinMarketMinPrice",int(memory.get("min_price",0)))
 	facets.add_child(price_min)
-	var max_label := _label(loc("Цена до, $","Max price, $"),12,MUTED)
-	max_label.tooltip_text=loc("0 — без ограничения","0 — no limit")
+	var max_label := _label("Цена до, $",12,MUTED)
+	max_label.tooltip_text="0 — без ограничения"
 	facets.add_child(max_label)
 	price_max=_price_input("SkinMarketMaxPrice",int(memory.get("max_price",0)))
 	facets.add_child(price_max)
 	stock_picker=CheckBox.new()
 	stock_picker.name="SkinMarketInStock"
-	stock_picker.text=loc("В наличии","In stock")
+	stock_picker.text="В наличии"
 	stock_picker.button_pressed=bool(memory.get("in_stock",false))
 	stock_picker.toggled.connect(func(_value: bool): _filter_changed())
 	facets.add_child(stock_picker)
-	affordable_picker.text=loc("По карману","Affordable")
+	affordable_picker.text="По карману"
 	facets.add_child(affordable_picker)
 	favorite_picker=CheckBox.new()
 	favorite_picker.name="SkinMarketFavorites"
-	favorite_picker.text=loc("Избранное","Favorites")
+	favorite_picker.text="Избранное"
 	favorite_picker.button_pressed=bool(memory.get("favorites_only",false))
 	favorite_picker.toggled.connect(func(_value: bool): _filter_changed())
 	facets.add_child(favorite_picker)
 	var reset := Button.new()
 	reset.name="SkinMarketReset"
-	reset.text=loc("Сбросить","Reset")
+	reset.text="Сбросить"
 	reset.pressed.connect(_reset_filters)
 	facets.add_child(reset)
 	var center := VBoxContainer.new()
@@ -392,7 +392,7 @@ func setup(host: Control,p: Dictionary,in_browser: bool = false) -> void:
 	prev_button = Button.new()
 	prev_button.text = "‹"
 	prev_button.custom_minimum_size=Vector2(42,30)
-	prev_button.tooltip_text=loc("Предыдущая страница","Previous page")
+	prev_button.tooltip_text="Предыдущая страница"
 	prev_button.pressed.connect(func():
 		page_index = maxi(0,page_index-1)
 		refresh()
@@ -405,7 +405,7 @@ func setup(host: Control,p: Dictionary,in_browser: bool = false) -> void:
 	next_button = Button.new()
 	next_button.text = "›"
 	next_button.custom_minimum_size=Vector2(42,30)
-	next_button.tooltip_text=loc("Следующая страница","Next page")
+	next_button.tooltip_text="Следующая страница"
 	next_button.pressed.connect(func():
 		page_index += 1
 		refresh()
@@ -417,20 +417,20 @@ func setup(host: Control,p: Dictionary,in_browser: bool = false) -> void:
 	message.add_theme_color_override("font_color",INK)
 	root.add_child(message)
 	confirm = ConfirmationDialog.new()
-	confirm.title=loc("Подтверждение сделки","Confirm trade")
-	confirm.ok_button_text=loc("Подтвердить","Confirm")
-	confirm.cancel_button_text=loc("Отмена","Cancel")
+	confirm.title="Подтверждение сделки"
+	confirm.ok_button_text="Подтвердить"
+	confirm.cancel_button_text="Отмена"
 	confirm.confirmed.connect(_trade)
 	add_child(confirm)
 	listing_dialog=ConfirmationDialog.new()
-	listing_dialog.title=loc("Выставить предмет","List an item")
-	listing_dialog.ok_button_text=loc("Выставить","List item")
-	listing_dialog.cancel_button_text=loc("Отмена","Cancel")
+	listing_dialog.title="Выставить предмет"
+	listing_dialog.ok_button_text="Выставить"
+	listing_dialog.cancel_button_text="Отмена"
 	listing_dialog.confirmed.connect(_post_listing)
 	add_child(listing_dialog)
 	var listing_box := VBoxContainer.new()
 	listing_dialog.add_child(listing_box)
-	listing_box.add_child(_label(loc("Цена лота, $ · 14 игровых дней","Listing price, $ · 14 game days"),14,INK))
+	listing_box.add_child(_label("Цена лота, $ · 14 игровых дней",14,INK))
 	listing_price=SpinBox.new()
 	listing_price.name="SkinMarketListingPrice"
 	listing_price.step=1
@@ -440,7 +440,7 @@ func setup(host: Control,p: Dictionary,in_browser: bool = false) -> void:
 	listing_demand.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	listing_box.add_child(listing_demand)
 	listing_price.value_changed.connect(func(_value: float): _update_listing_demand())
-	var listing_note := _label(loc("Предмет останется в инвентаре до покупки. Продажа не гарантирована.","Item stays in your inventory until bought. A sale is not guaranteed."),12,MUTED)
+	var listing_note := _label("Предмет останется в инвентаре до покупки. Продажа не гарантирована.",12,MUTED)
 	listing_note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	listing_box.add_child(listing_note)
 	refresh()
@@ -493,30 +493,30 @@ func refresh() -> void:
 		wallet_value.text="$%d"%Market.wallet(ui.career) if owns() else "—"
 		collection_value.text="$%d"%collection_total
 		activity_value.text=str(ui.career.get("skin_market",{}).get("listings",{}).size())
-	summary.text = loc("Предметов: %d · Стоимость: $%d · Уважение: +%.1f","Items: %d · Value: $%d · Respect: +%.1f") % [ids.size(),collection_total,Market.respect_value(collection_total)]
-	if owns() and not embedded: summary.text += loc(" · Баланс: $%d"," · Balance: $%d") % Market.wallet(ui.career)
+	summary.text = "Предметов: %d · Стоимость: $%d · Уважение: +%.1f" % [ids.size(),collection_total,Market.respect_value(collection_total)]
+	if owns() and not embedded: summary.text += " · Баланс: $%d" % Market.wallet(ui.career)
 	summary.visible=not embedded or market_view=="inventory"
 	var f := Market.finance(ui.career,person)
 	finance_label.text = ""
 	if not f.is_empty() and f.has("finance_version"):
-		var styles := {"SAVER":loc("Экономный","Saver"),"COLLECTOR":loc("Коллекционер","Collector"),"BALANCED":loc("Умеренный","Balanced"),"TRADER":loc("Трейдер","Trader"),"SPENDER":loc("Транжира","Spender"),"FAMILY":loc("Семьянин","Family-oriented"),"GRINDER":loc("Хардворкер","Hard worker")}
-		var goals := {"PC":loc("Обновить ПК","PC upgrade"),"HOME":loc("Дом / быт","Home"),"TRAVEL":loc("Путешествие","Travel"),"RESERVE":loc("Накопления","Savings")}
+		var styles := {"SAVER":"Экономный","COLLECTOR":"Коллекционер","BALANCED":"Умеренный","TRADER":"Трейдер","SPENDER":"Транжира","FAMILY":"Семьянин","GRINDER":"Хардворкер"}
+		var goals := {"PC":"Обновить ПК","HOME":"Дом / быт","TRAVEL":"Путешествие","RESERVE":"Накопления"}
 		var wish := Market.item(str(f.get("wish","")))
-		finance_label.text = loc("Свободные деньги: $%d · %s · Цель: %s\nМечтает о: %s · Доходы: $%d · Расходы: $%d","Cash: $%d · %s · Goal: %s\nWants: %s · Income: $%d · Expenses: $%d") % [int(f["balance"]),styles.get(f["style"],""),goals.get(f["life_goal"],""),wish.get("name","—"),int(f["salary"])+int(f["prizes"])+int(f["other_income"])+int(f["sold_skin"]),int(f["living"])+int(f["goals_spent"])+int(f["spent_skin"])]
+		finance_label.text = "Свободные деньги: $%d · %s · Цель: %s\nМечтает о: %s · Доходы: $%d · Расходы: $%d" % [int(f["balance"]),styles.get(f["style"],""),goals.get(f["life_goal"],""),wish.get("name","—"),int(f["salary"])+int(f["prizes"])+int(f["other_income"])+int(f["sold_skin"]),int(f["living"])+int(f["goals_spent"])+int(f["spent_skin"])]
 		if int(f.get("case_count",0))>0:
-			finance_label.text+=loc("\nОткрыто кейсов: %d · Потрачено: $%d","\nCases opened: %d · Spent: $%d")%[int(f["case_count"]),int(f.get("case_spent",0))]
+			finance_label.text+="\nОткрыто кейсов: %d · Потрачено: $%d"%[int(f["case_count"]),int(f.get("case_spent",0))]
 		if f.has("collection_goal"):
-			finance_label.text += loc("\nЦель: $%d · Желанный размер коллекции: %d","\nGoal: $%d · Preferred collection size: %d") % [int(f["goal_cost"]),int(f["collection_goal"])]
+			finance_label.text += "\nЦель: $%d · Желанный размер коллекции: %d" % [int(f["goal_cost"]),int(f["collection_goal"])]
 	elif owns() and market_view=="market":
 		var market: Dictionary = ui.career.get("skin_market",{})
-		finance_label.text = loc("Сделок за карьеру: %d · Оборот: $%d · Единый рынок NPC и игрока","Career trades: %d · Volume: $%d · Shared NPC/player market") % [int(market.get("transactions",0)),int(market.get("volume",0))]
+		finance_label.text = "Сделок за карьеру: %d · Оборот: $%d · Единый рынок NPC и игрока" % [int(market.get("transactions",0)),int(market.get("volume",0))]
 	finance_label.visible = not finance_label.text.is_empty()
 	page_grid=null
 	for child in list.get_children():
 		list.remove_child(child)
 		child.queue_free()
-	if is_instance_valid(inbox_button): inbox_button.text=loc("Предложения (%d)","Offers (%d)") % (0 if Peer.friend_offer(ui.career).is_empty() else 1)
-	if view_buttons.has("my_listings"): view_buttons["my_listings"].text=loc("Мои лоты (%d)","My listings (%d)")%Peer.player_listings(ui.career).size()
+	if is_instance_valid(inbox_button): inbox_button.text="Предложения (%d)" % (0 if Peer.friend_offer(ui.career).is_empty() else 1)
+	if view_buttons.has("my_listings"): view_buttons["my_listings"].text="Мои лоты (%d)"%Peer.player_listings(ui.career).size()
 	catalogue_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_SHOW_NEVER if market_view=="cases" else ScrollContainer.SCROLL_MODE_DISABLED
 	var catalogue_view := market_view in ["inventory","market"]
 	inspection_panel.visible=catalogue_view
@@ -528,7 +528,7 @@ func refresh() -> void:
 	affordable_picker.visible=market_view=="market"
 	favorite_picker.visible=owns()
 	if embedded and not owns():
-		finance_label.text=loc("Кейсы и инвентарь текущего аккаунта. Торговля пока доступна с основного.","Cases and inventory of the current account. Trading still requires the main account.")
+		finance_label.text="Кейсы и инвентарь текущего аккаунта. Торговля пока доступна с основного."
 		finance_label.visible=true
 	if market_view=="cases":
 		_page(0)
@@ -536,7 +536,7 @@ func refresh() -> void:
 			var cases := CasePanel.new()
 			list.add_child(cases)
 			cases.setup(ui,self)
-		else: _empty_peer(loc("Войди в Steam-аккаунт и заверши текущую активность.","Sign into an account and finish the current activity."))
+		else: _empty_peer("Войди в Steam-аккаунт и заверши текущую активность.")
 		_remember()
 		return
 	if market_view=="my_listings":
@@ -601,7 +601,7 @@ func refresh() -> void:
 		grid.add_child(_tile(id,int(quotes[id]),ids))
 	_fit_grid.call_deferred()
 	_show_item(ids)
-	if filtered.is_empty(): _empty_peer(loc("Ничего не найдено. Измени запрос или сбрось фильтры.","No matching items. Change the query or reset filters."))
+	if filtered.is_empty(): _empty_peer("Ничего не найдено. Измени запрос или сбрось фильтры.")
 	_remember()
 
 func _fit_grid() -> void:
@@ -614,12 +614,12 @@ func _fit_grid() -> void:
 	page_grid.columns=clampi(floori((available+TILE_GAP)/float(TILE_WIDTH+TILE_GAP)),1,7)
 
 func _update_section() -> void:
-	var titles := {"market":loc("Каталог предметов","Item catalogue"),"inventory":loc("Коллекция","Collection"),"peer":loc("Лоты игроков","Player listings"),"offers":loc("Входящие предложения","Incoming offers"),"history":loc("История операций","Transaction history"),"my_listings":loc("Мои объявления","My listings"),"cases":loc("Кейсы и коллекции","Cases & collections")}
-	var descriptions := {"market":loc("Рыночные цены · выбери предмет для подробностей","Market quotes · select an item for details"),"inventory":loc("Управляй коллекцией и выставляй предметы на продажу","Manage your collection and list items for sale"),"peer":loc("Сравни цены, договаривайся с продавцами","Compare prices and negotiate with sellers"),"offers":loc("Личные предложения от знакомых игроков","Personal offers from friends"),"history":loc("Последние операции с предметами и игровыми деньгами","Recent item and career-cash transactions"),"my_listings":loc("Активные лоты, срок действия и спрос","Active listings, expiry and demand"),"cases":loc("Игровые предметы · случайный результат","In-game items · random result")}
+	var titles := {"market":"Каталог предметов","inventory":"Коллекция","peer":"Лоты игроков","offers":"Входящие предложения","history":"История операций","my_listings":"Мои объявления","cases":"Кейсы и коллекции"}
+	var descriptions := {"market":"Рыночные цены · выбери предмет для подробностей","inventory":"Управляй коллекцией и выставляй предметы на продажу","peer":"Сравни цены, договаривайся с продавцами","offers":"Личные предложения от знакомых игроков","history":"Последние операции с предметами и игровыми деньгами","my_listings":"Активные лоты, срок действия и спрос","cases":"Игровые предметы · случайный результат"}
 	section_title.text=str(titles.get(market_view,""))
 	section_detail.text=str(descriptions.get(market_view,""))
 	if market_view=="inventory" and str(person.get("id",""))!="you":
-		section_detail.text=loc("Предметы и стоимость коллекции игрока","Player items and collection value")
+		section_detail.text="Предметы и стоимость коллекции игрока"
 	section_count.text=""
 
 func _remember() -> void:
@@ -658,7 +658,7 @@ func _show_item(ids: Array) -> void:
 			target.remove_child(child)
 			child.queue_free()
 	if selected_id.is_empty():
-		inspector.add_child(_label(loc("Выбери предмет","Select an item"),16,MUTED))
+		inspector.add_child(_label("Выбери предмет",16,MUTED))
 		return
 	var id := selected_id
 	var row := Market.item(id)
@@ -690,50 +690,50 @@ func _show_item(ids: Array) -> void:
 	var price_label := _label("$%d"%price,25,ACCENT)
 	price_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	price_row.add_child(price_label)
-	var stock_label := _label(loc("В наличии: %d","Stock: %d")%Market.stock(ui.career,id),12,MUTED)
+	var stock_label := _label("В наличии: %d"%Market.stock(ui.career,id),12,MUTED)
 	price_row.add_child(stock_label)
 	stock_label.visible=market_view=="market"
-	inspector.add_child(_label(loc("История цены · 30 дней","Price history · 30 days"),14,INK))
+	inspector.add_child(_label("История цены · 30 дней",14,INK))
 	var samples := History.quotes(ui.career,id)
 	if samples.size()>=2:
 		var first := int(samples[0][1])
 		var last := int(samples[-1][1])
 		var change := (float(last)-first)/maxf(1.0,float(first))*100.0
-		inspector.add_child(_label(loc("$%d → $%d · %+.1f%%","$%d → $%d · %+.1f%%")%[first,last,change],12,ACCENT if change>=0 else Color("#f08484")))
+		inspector.add_child(_label("$%d → $%d · %+.1f%%"%[first,last,change],12,ACCENT if change>=0 else Color("#f08484")))
 		var chart := PriceChart.new()
 		chart.name="SkinMarketPriceChart"
 		chart.setup(samples)
 		inspector.add_child(chart)
 	else:
-		var note := _label(loc("История начнёт отображаться после двух завершённых игровых дней.","History appears after two completed game days."),12,MUTED)
+		var note := _label("История начнёт отображаться после двух завершённых игровых дней.",12,MUTED)
 		note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		inspector.add_child(note)
 	if owns():
 		var action := Button.new()
 		action.name="SkinMarketTradeAction"
-		action.text=loc("Купить · $%d","Buy · $%d")%price if market_view=="market" else loc("Продать · $%d","Sell · $%d")%Market.sell_price(id,ui.career)
+		action.text="Купить · $%d"%price if market_view=="market" else "Продать · $%d"%Market.sell_price(id,ui.career)
 		action.custom_minimum_size.y=38
 		_style_market_action(action,true,7,7)
 		action.disabled=market_view=="market" and (ids.has(id) or Market.wallet(ui.career)<price or Market.stock(ui.career,id)<=0)
 		action.pressed.connect(_confirm.bind(id))
 		inspector_footer.add_child(action)
 		if market_view=="inventory":
-			inspector_footer.add_child(_label(loc("Мгновенная продажа · комиссия 5%","Instant sale · 5% fee"),12,MUTED))
+			inspector_footer.add_child(_label("Мгновенная продажа · комиссия 5%",12,MUTED))
 			var lot := Peer.player_listing(ui.career,id)
 			var listing_button := Button.new()
 			listing_button.name="SkinMarketListAction"
-			listing_button.text=loc("Выставить на продажу","List for sale") if lot.is_empty() else loc("Снять лот · $%d","Cancel listing · $%d")%int(lot["price"])
+			listing_button.text="Выставить на продажу" if lot.is_empty() else "Снять лот · $%d"%int(lot["price"])
 			listing_button.custom_minimum_size.y=34
 			if lot.is_empty(): listing_button.pressed.connect(_open_listing.bind(id))
 			else: listing_button.pressed.connect(_cancel_listing.bind(id))
 			inspector_footer.add_child(listing_button)
 		elif action.disabled:
-			var reason := loc("Уже в коллекции","Already owned") if ids.has(id) else (loc("Нет в наличии","Sold out") if Market.stock(ui.career,id)<=0 else loc("Недостаточно денег","Insufficient funds"))
+			var reason := "Уже в коллекции" if ids.has(id) else ("Нет в наличии" if Market.stock(ui.career,id)<=0 else "Недостаточно денег")
 			SharedUI.set_button_hint(action,reason)
 			inspector_footer.add_child(_label(reason,12,MUTED))
 	if market_view=="market":
 		inspector.add_child(HSeparator.new())
-		inspector.add_child(_label(loc("Предложения от игроков","Player offers"),15,INK))
+		inspector.add_child(_label("Предложения от игроков",15,INK))
 		var offers: Array = Peer.listings(ui.career).filter(func(q): return str(q["id"])==id)
 		offers.sort_custom(func(a,b): return int(a["ask"])<int(b["ask"]))
 		for q in offers.slice(0,3):
@@ -744,11 +744,11 @@ func _show_item(ids: Array) -> void:
 			seller.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 			offer.add_child(seller)
 			var bargain := Button.new()
-			bargain.text=loc("Торг","Trade")
+			bargain.text="Торг"
 			bargain.disabled=not owns()
 			bargain.pressed.connect(_browse_offers.bind(id))
 			offer.add_child(bargain)
-		if offers.is_empty(): inspector.add_child(_label(loc("Нет активных лотов","No active listings"),12,MUTED))
+		if offers.is_empty(): inspector.add_child(_label("Нет активных лотов",12,MUTED))
 
 func _confirm(id: String) -> void:
 	if not _cases_allowed(): return
@@ -759,7 +759,7 @@ func _confirm(id: String) -> void:
 	pending_mode=market_view
 	pending_amount=Market.price(ui.career,id) if pending_mode=="market" else Market.sell_price(id,ui.career)
 	var row := Market.item(id)
-	confirm.dialog_text = (loc("Купить %s за $%d?","Buy %s for $%d?") % [row["name"],Market.price(ui.career,id)]) if market_view=="market" else (loc("Продать %s за $%d? Комиссия 5%.","Sell %s for $%d? 5% fee.") % [row["name"],Market.sell_price(id,ui.career)])
+	confirm.dialog_text = ("Купить %s за $%d?" % [row["name"],Market.price(ui.career,id)]) if market_view=="market" else ("Продать %s за $%d? Комиссия 5%." % [row["name"],Market.sell_price(id,ui.career)])
 	confirm.popup_centered()
 
 func _trade() -> void:
@@ -772,7 +772,7 @@ func _trade() -> void:
 	if not owns() or pending.is_empty() or ui.match_busy or ui.activity_busy or ui.room_open or ui.planner_running: return
 	if market_view!=pending_mode or pending_amount!=(Market.price(ui.career,pending) if pending_mode=="market" else Market.sell_price(pending,ui.career)):
 		pending=""
-		message.text=loc("Цена изменилась. Подтверди новую цену.","Price changed. Confirm the new quote.")
+		message.text="Цена изменилась. Подтверди новую цену."
 		refresh()
 		return
 	var market := Market.state(ui.career)
@@ -789,15 +789,15 @@ func _trade() -> void:
 		for key in previous: market[key] = previous[key]
 		ui.career["pro_career"]["balance"] = cash
 		ok = false
-	message.text = loc("Операция выполнена.","Transaction completed.") if ok else loc("Операция не выполнена или сохранение недоступно.","Transaction or save failed.")
+	message.text = "Операция выполнена." if ok else "Операция не выполнена или сохранение недоступно."
 	if ok and is_instance_valid(ui.browser_shell): ui.browser_shell.refresh_status()
 	refresh()
 
 func _page(count: int) -> void:
 	var pages := maxi(1,ceili(float(count)/PAGE_SIZE))
 	page_index=clampi(page_index,0,pages-1)
-	page_label.text=loc("%d–%d из %d  ·  %d / %d","%d–%d of %d  ·  %d / %d")%[page_index*PAGE_SIZE+1 if count>0 else 0,mini((page_index+1)*PAGE_SIZE,count),count,page_index+1,pages]
-	section_count.text=loc("Всего: %d","Total: %d")%count if market_view!="cases" else ""
+	page_label.text="%d–%d из %d  ·  %d / %d"%[page_index*PAGE_SIZE+1 if count>0 else 0,mini((page_index+1)*PAGE_SIZE,count),count,page_index+1,pages]
+	section_count.text="Всего: %d"%count if market_view!="cases" else ""
 	paging_bar.visible=pages>1 or market_view in ["market","inventory"]
 	prev_button.disabled=page_index==0
 	next_button.disabled=page_index+1>=pages
@@ -824,32 +824,32 @@ func _peer_allowed() -> bool:
 func _refresh_peer() -> void:
 	if not _peer_allowed():
 		_page(0)
-		_empty_peer(loc("Торговля доступна на основном аккаунте.","Trading is available on your main account."))
+		_empty_peer("Торговля доступна на основном аккаунте.")
 		return
 	if market_view=="offers":
 		var offer := Peer.friend_offer(ui.career)
 		_page(0 if offer.is_empty() else 1)
 		if offer.is_empty():
-			_empty_peer(loc("Нет новых предложений. Друзья присылают их редко.","No new offers. Friends send them occasionally."))
+			_empty_peer("Нет новых предложений. Друзья присылают их редко.")
 			return
 		var text := _offer_text(offer)
 		var offer_panel := _panel(list,Color("#1c2727"),Color("#53694b"),12)
 		var offer_body := VBoxContainer.new()
 		offer_panel.add_child(offer_body)
-		offer_body.add_child(_label(loc("ЛИЧНОЕ ПРЕДЛОЖЕНИЕ","PERSONAL OFFER"),12,ACCENT))
+		offer_body.add_child(_label("ЛИЧНОЕ ПРЕДЛОЖЕНИЕ",12,ACCENT))
 		var offer_text := _label(text,16,INK)
 		offer_text.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		offer_body.add_child(offer_text)
 		var actions := HBoxContainer.new()
 		offer_body.add_child(actions)
 		var accept := Button.new()
-		accept.text=loc("Принять","Accept")
+		accept.text="Принять"
 		_style_market_action(accept,true,6,7)
 		accept.disabled= str(offer["kind"]) in ["SELL","SWAP"] and int(offer["amount"])>Market.wallet(ui.career)
 		accept.pressed.connect(func(): _confirm_peer({"action":"friend","owner":offer["owner"],"offer":offer},text))
 		actions.add_child(accept)
 		var decline := Button.new()
-		decline.text=loc("Отклонить","Decline")
+		decline.text="Отклонить"
 		decline.pressed.connect(_decline)
 		actions.add_child(decline)
 		return
@@ -860,7 +860,7 @@ func _refresh_peer() -> void:
 	rows.sort_custom(func(a,b): return int(a["ask"])<int(b["ask"]) if int(a["ask"])!=int(b["ask"]) else str(a["owner"])<str(b["owner"]))
 	_page(rows.size())
 	if rows.is_empty():
-		_empty_peer(loc("Нет активных объявлений. Проверяй в другие игровые дни.","No active listings. Check again on another game day."))
+		_empty_peer("Нет активных объявлений. Проверяй в другие игровые дни.")
 		return
 	for raw in rows.slice(page_index*PAGE_SIZE,(page_index+1)*PAGE_SIZE):
 		var q: Dictionary = raw
@@ -892,15 +892,15 @@ func _refresh_peer() -> void:
 		var asking := int(q["ask"])
 		var difference := float(asking-quote)*100.0/maxf(1.0,float(quote))
 		var info := Label.new()
-		info.text=loc("Рынок $%d · %+.1f%% · ещё %d дн.","Market $%d · %+.1f%% · %d days left") % [quote,difference,maxi(0,int(q["expires"])-int(ui.career.get("day",1)))]
-		if str(q.get("source",""))=="case": info.text+=loc(" · Выпало из кейса"," · Case drop")
+		info.text="Рынок $%d · %+.1f%% · ещё %d дн." % [quote,difference,maxi(0,int(q["expires"])-int(ui.career.get("day",1)))]
+		if str(q.get("source",""))=="case": info.text+=" · Выпало из кейса"
 		info.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		info.add_theme_color_override("font_color",MUTED)
 		info.add_theme_font_size_override("font_size",12)
 		detail.add_child(info)
 		if Peer.friend(ui.career,owner):
 			var friend_label := Label.new()
-			friend_label.text=loc("Друг · готов к скидке","Friend · open to a discount")
+			friend_label.text="Друг · готов к скидке"
 			friend_label.add_theme_color_override("font_color",Color("#b9f447"))
 			detail.add_child(friend_label)
 		var actions := VBoxContainer.new()
@@ -914,11 +914,11 @@ func _refresh_peer() -> void:
 		amount.max_value=int(q["ask"])
 		amount.step=1
 		amount.value=int(q["ask"])
-		amount.tooltip_text=loc("Твоя предлагаемая цена","Your offered price")
+		amount.tooltip_text="Твоя предлагаемая цена"
 		amount.custom_minimum_size.x=116
 		actions.add_child(amount)
 		var buy := Button.new()
-		buy.text=loc("Купить / торг","Buy / negotiate")
+		buy.text="Купить / торг"
 		_style_market_action(buy,true,6,5)
 		buy.disabled=key in ui.career.get("skin_market",{}).get("own",[])
 		buy.pressed.connect(_negotiate.bind(owner,key,amount))
@@ -926,39 +926,39 @@ func _refresh_peer() -> void:
 		var swap := Peer.swap_quote(ui.career,owner,key)
 		if not swap.is_empty():
 			var swap_button := Button.new()
-			swap_button.text=loc("Обмен с доплатой","Trade with cash")
+			swap_button.text="Обмен с доплатой"
 			swap_button.pressed.connect(func(): _confirm_peer({"action":"swap","owner":owner,"id":key,"want":swap["want"],"net":swap["net"]},_swap_text(key,str(swap["want"]),int(swap["net"]))))
 			actions.add_child(swap_button)
 
 func _swap_text(id: String,want: String,net: int) -> String:
-	var adjustment := loc("Ты доплачиваешь $%d","You pay $%d") % net if net>0 else (loc("Тебе доплатят $%d","You receive $%d") % -net if net<0 else loc("Без доплаты","No cash adjustment"))
-	return loc("Получишь %s\nОтдашь %s\n%s","Receive %s\nGive %s\n%s") % [Market.item(id).get("name",id),Market.item(want).get("name",want),adjustment]
+	var adjustment := "Ты доплачиваешь $%d" % net if net>0 else ("Тебе доплатят $%d" % -net if net<0 else "Без доплаты")
+	return "Получишь %s\nОтдашь %s\n%s" % [Market.item(id).get("name",id),Market.item(want).get("name",want),adjustment]
 
 func _offer_text(q: Dictionary) -> String:
 	var item_name := str(Market.item(str(q["id"])).get("name",q["id"]))
-	var text := str(q["name"])+" · "+loc("Предложение друга","Friend offer")+"\n"
+	var text := str(q["name"])+" · "+"Предложение друга"+"\n"
 	match str(q["kind"]):
-		"SELL": text+=loc("Продаст тебе %s за $%d","Sell you %s for $%d") % [item_name,q["amount"]]
-		"BUY": text+=loc("Купит у тебя %s за $%d","Buy your %s for $%d") % [item_name,q["amount"]]
+		"SELL": text+="Продаст тебе %s за $%d" % [item_name,q["amount"]]
+		"BUY": text+="Купит у тебя %s за $%d" % [item_name,q["amount"]]
 		"SWAP": text+=_swap_text(str(q["id"]),str(q["want"]),int(q["amount"]))
-	return text+"\n"+loc("Действует до дня %d","Expires on day %d") % int(q["expires"])
+	return text+"\n"+"Действует до дня %d" % int(q["expires"])
 
 func _negotiate(owner: String,key: String,amount: SpinBox) -> void:
 	if not _peer_allowed(): return
 	var q := Peer.listing(ui.career,owner)
 	if q.is_empty() or str(q["id"])!=key:
-		message.text=loc("Лот уже недоступен.","Listing no longer available.")
+		message.text="Лот уже недоступен."
 		refresh()
 		return
 	var offered := roundi(amount.value)
 	if offered<int(q["minimum"]):
-		message.text=loc("NPC отказался. Встречная цена: $%d. Нажми ещё раз, чтобы подтвердить.","NPC refused. Counteroffer: $%d. Click again to confirm.") % int(q["minimum"])
+		message.text="NPC отказался. Встречная цена: $%d. Нажми ещё раз, чтобы подтвердить." % int(q["minimum"])
 		amount.value=int(q["minimum"])
 		return
 	if offered>Market.wallet(ui.career):
-		message.text=loc("Недостаточно денег.","Insufficient cash.")
+		message.text="Недостаточно денег."
 		return
-	_confirm_peer({"action":"buy","owner":owner,"id":key,"amount":offered},loc("Купить %s у %s за $%d?","Buy %s from %s for $%d?") % [Market.item(key).get("name",key),q["name"],offered])
+	_confirm_peer({"action":"buy","owner":owner,"id":key,"amount":offered},"Купить %s у %s за $%d?" % [Market.item(key).get("name",key),q["name"],offered])
 
 func _confirm_peer(data: Dictionary,text: String) -> void:
 	if not _peer_allowed(): return
@@ -996,7 +996,7 @@ func _settle_peer() -> void:
 		else: market["listings"][owner]=old_listing
 		ui.career["pro_career"]["balance"]=cash
 		ok=false
-	message.text=loc("Сделка выполнена.","Trade completed.") if ok else loc("Сделка недоступна или сохранение не удалось.","Trade unavailable or save failed.")
+	message.text="Сделка выполнена." if ok else "Сделка недоступна или сохранение не удалось."
 	if ok and is_instance_valid(ui.browser_shell): ui.browser_shell.refresh_status()
 	if ok and market_view=="offers": page_index=0
 	refresh()
@@ -1007,7 +1007,7 @@ func _decline() -> void:
 	if Peer.decline_friend(ui.career):
 		if not ui.get_node("/root/SaveManager").stage_career(ui.career):
 			market["friend_offer"]=old
-			message.text=loc("Не удалось сохранить.","Could not save.")
+			message.text="Не удалось сохранить."
 		refresh()
 
 func _style_market_action(button: Button, active: bool, radius: int, padding: int) -> void:
@@ -1144,14 +1144,14 @@ func _tile(id: String,price: int,ids: Array) -> Button:
 	footer.add_child(cost)
 	if market_view=="market":
 		var stock := Market.stock(ui.career,id)
-		var status := _label(loc("×%d","×%d")%stock if stock>0 else loc("Нет","Out"),11,MUTED)
+		var status := _label("×%d"%stock if stock>0 else "Нет",11,MUTED)
 		status.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		footer.add_child(status)
 	if owns():
 		var star := Button.new()
 		star.name="SkinFavorite_"+id
 		star.text="★" if History.favorite(ui.career,id) else "☆"
-		star.tooltip_text=loc("Избранное","Favorite")
+		star.tooltip_text="Избранное"
 		star.add_theme_color_override("font_color",ACCENT if History.favorite(ui.career,id) else MUTED)
 		star.add_theme_stylebox_override("normal",_surface(Color("#212632"),EDGE,5,2))
 		tile.add_child(star)
@@ -1170,7 +1170,7 @@ func _toggle_favorite(id: String) -> void:
 	if not History.toggle(market,id): return
 	if not ui.get_node("/root/SaveManager").stage_career(ui.career):
 		market["favorites"]=before
-		message.text=loc("Не удалось сохранить избранное.","Could not save favorites.")
+		message.text="Не удалось сохранить избранное."
 	refresh()
 
 func _browse_offers(id: String) -> void:
@@ -1180,13 +1180,13 @@ func _browse_offers(id: String) -> void:
 func _refresh_history() -> void:
 	if not owns():
 		_page(0)
-		_empty_peer(loc("История доступна на основном аккаунте.","History requires the main account."))
+		_empty_peer("История доступна на основном аккаунте.")
 		return
 	var records: Array = ui.career.get("skin_market",{}).get("player_history",[])
 	_page(records.size())
-	section_detail.text=loc("Последние 60 личных сделок · только фактические операции","Last 60 personal trades · actual transactions only")
+	section_detail.text="Последние 60 личных сделок · только фактические операции"
 	if records.is_empty():
-		_empty_peer(loc("Ты ещё не совершал сделок.","No transactions yet."))
+		_empty_peer("Ты ещё не совершал сделок.")
 		return
 	for entry in records.slice(page_index*PAGE_SIZE,(page_index+1)*PAGE_SIZE):
 		var id := str(entry.get("id",""))
@@ -1206,21 +1206,21 @@ func _refresh_history() -> void:
 		var detail := VBoxContainer.new()
 		detail.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		row.add_child(detail)
-		var kind := loc("Кейс","Case") if entry.has("case") else (loc("Обмен","Swap") if not swap.is_empty() else (loc("Покупка","Buy") if received else loc("Продажа","Sell")))
-		detail.add_child(_label(kind+" · "+loc("День %d","Day %d")%int(entry.get("day",0)),12,MUTED))
+		var kind := "Кейс" if entry.has("case") else ("Обмен" if not swap.is_empty() else ("Покупка" if received else "Продажа"))
+		detail.add_child(_label(kind+" · "+"День %d"%int(entry.get("day",0)),12,MUTED))
 		var name := _label(str(Market.item(id).get("name",id)),14,INK)
 		name.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		detail.add_child(name)
 		if not swap.is_empty():
-			var other := _label(loc("Второй предмет: ","Other item: ")+str(Market.item(swap).get("name",swap)),12,MUTED)
+			var other := _label("Второй предмет: "+str(Market.item(swap).get("name",swap)),12,MUTED)
 			other.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 			detail.add_child(other)
 		if entry.has("case") and int(entry.get("payout",0))>0:
-			detail.add_child(_label(loc("Дубликат продан за $%d","Duplicate sold for $%d")%int(entry["payout"]),12,MUTED))
+			detail.add_child(_label("Дубликат продан за $%d"%int(entry["payout"]),12,MUTED))
 		var cash_amount := int(entry.get("amount",0))
 		if entry.has("case"): cash_amount-=int(entry.get("payout",0))
 		var cash_delta := -cash_amount if received else cash_amount
-		var amount_text := loc("Оборот $%d","Volume $%d")%int(entry.get("amount",0)) if not swap.is_empty() else (("−$%d"%-cash_delta) if cash_delta<0 else ("+$%d"%cash_delta if cash_delta>0 else "$0"))
+		var amount_text := "Оборот $%d"%int(entry.get("amount",0)) if not swap.is_empty() else (("−$%d"%-cash_delta) if cash_delta<0 else ("+$%d"%cash_delta if cash_delta>0 else "$0"))
 		var amount := _label(amount_text,16,INK if not swap.is_empty() or cash_delta==0 else (Color("#f08484") if cash_delta<0 else ACCENT))
 		amount.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		row.add_child(amount)
@@ -1228,7 +1228,7 @@ func _refresh_history() -> void:
 func _open_listing(id: String) -> void:
 	if not owns() or not _peer_allowed() or not id in Market.inventory(ui.career,person): return
 	if Peer.player_listings(ui.career).size()>=Peer.MAX_PLAYER_LISTINGS:
-		message.text=loc("Достигнут лимит: 10 активных лотов.","Limit reached: 10 active listings.")
+		message.text="Достигнут лимит: 10 активных лотов."
 		return
 	ui._pause_clock(false)
 	listing_id=id
@@ -1236,14 +1236,14 @@ func _open_listing(id: String) -> void:
 	listing_price.min_value=maxi(1,ceili(float(price)*0.95))
 	listing_price.max_value=floori(float(price)*1.5)
 	listing_price.value=price
-	listing_dialog.title=loc("Выставить: ","List: ")+str(Market.item(id).get("name",id))
+	listing_dialog.title="Выставить: "+str(Market.item(id).get("name",id))
 	_update_listing_demand()
 	listing_dialog.popup_centered()
 
 func _update_listing_demand() -> void:
 	if listing_id.is_empty() or not is_instance_valid(listing_demand): return
 	var demand := Peer.demand(ui.career,listing_id,roundi(listing_price.value))
-	listing_demand.text=loc("Ищут скин: %d · имеют деньги: %d\nОбычная цена: $%d","Looking for this skin: %d · can afford: %d\nMarket price: $%d")%[demand["wanted"],demand["affordable"],Market.price(ui.career,listing_id)]
+	listing_demand.text="Ищут скин: %d · имеют деньги: %d\nОбычная цена: $%d"%[demand["wanted"],demand["affordable"],Market.price(ui.career,listing_id)]
 
 func _post_listing() -> void:
 	if not owns() or not _peer_allowed() or listing_id.is_empty(): return
@@ -1255,7 +1255,7 @@ func _post_listing() -> void:
 	if ok and not ui.get_node("/root/SaveManager").stage_career(ui.career):
 		market["player_listings"]=old
 		ok=false
-	message.text=loc("Лот опубликован на 14 дней.","Listing posted for 14 days.") if ok else loc("Не удалось выставить предмет.","Could not post listing.")
+	message.text="Лот опубликован на 14 дней." if ok else "Не удалось выставить предмет."
 	refresh()
 
 func _cancel_listing(id: String) -> void:
@@ -1266,19 +1266,19 @@ func _cancel_listing(id: String) -> void:
 	if ok and not ui.get_node("/root/SaveManager").stage_career(ui.career):
 		market["player_listings"]=old
 		ok=false
-	message.text=loc("Лот снят. Предмет в инвентаре.","Listing cancelled. Item remains in inventory.") if ok else loc("Лот недоступен или сохранение не удалось.","Listing unavailable or save failed.")
+	message.text="Лот снят. Предмет в инвентаре." if ok else "Лот недоступен или сохранение не удалось."
 	refresh()
 
 func _refresh_my_listings() -> void:
 	var rows := Peer.player_listings(ui.career) if owns() else []
 	_page(rows.size())
 	section_count.text="%d / %d"%[rows.size(),Peer.MAX_PLAYER_LISTINGS]
-	section_detail.text=loc("NPC покупают только при наличии денег и интереса","NPCs buy only if interested and able to afford them")
+	section_detail.text="NPC покупают только при наличии денег и интереса"
 	if rows.is_empty():
-		_empty_peer(loc("Нет объявлений. Выбери предмет в инвентаре и нажми «Выставить на продажу».","No listings. Select an inventory item and choose List for sale."))
+		_empty_peer("Нет объявлений. Выбери предмет в инвентаре и нажми «Выставить на продажу».")
 		if owns():
 			var browse := Button.new()
-			browse.text=loc("Открыть инвентарь","Open inventory")
+			browse.text="Открыть инвентарь"
 			browse.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
 			_style_market_action(browse,true,6,7)
 			browse.pressed.connect(func(): _view("inventory"))
@@ -1304,7 +1304,7 @@ func _refresh_my_listings() -> void:
 		title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		detail.add_child(title)
 		var demand := Peer.demand(ui.career,id,int(q["price"]))
-		var info := _label(loc("Рынок $%d · ещё %d дн.\nИщут: %d · имеют деньги: %d","Market $%d · %d days left\nLooking: %d · can afford: %d")%[Market.price(ui.career,id),maxi(0,int(q["expires"])-int(ui.career.get("day",1))),demand["wanted"],demand["affordable"]],12,MUTED)
+		var info := _label("Рынок $%d · ещё %d дн.\nИщут: %d · имеют деньги: %d"%[Market.price(ui.career,id),maxi(0,int(q["expires"])-int(ui.career.get("day",1))),demand["wanted"],demand["affordable"]],12,MUTED)
 		info.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		detail.add_child(info)
 		var action_box := VBoxContainer.new()
@@ -1314,7 +1314,7 @@ func _refresh_my_listings() -> void:
 		ask.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 		action_box.add_child(ask)
 		var button := Button.new()
-		button.text=loc("Снять лот","Cancel listing")
+		button.text="Снять лот"
 		button.name="SkinCancel_"+id
 		button.custom_minimum_size.y=32
 		button.pressed.connect(_cancel_listing.bind(id))

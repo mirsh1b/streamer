@@ -14,8 +14,8 @@ const CYAN := Color("#50cddd")
 const GREEN := Color("#78d7a2")
 const RED := Color("#f18181")
 
-static func loc(ui,ru: String,en: String) -> String:
-	return ru if ui.ui_language=="ru" else en
+static func loc(_ui,ru: String,_en: String) -> String:
+	return ru
 
 static func note(ui,parent: Control,message: String,tint: Color = MUTED) -> Label:
 	var label: Label = ui._label(message,12,tint,false)
@@ -87,11 +87,11 @@ static func build(ui,parent: Control,p: Dictionary) -> void:
 	root.add_theme_constant_override("separation",8)
 	parent.add_child(root)
 	if not Stats.accessible(p):
-		note(ui,root,loc(ui,"Для этого аккаунта нет публичной статистики других режимов.","Other-mode statistics are not public for this account."))
+		note(ui,root,"Для этого аккаунта нет публичной статистики других режимов.")
 		return
-	var title: Label = ui._label(loc(ui,"СТАТИСТИКА ПО РЕЖИМАМ","PERFORMANCE BY MODE"),22,WHITE,true)
+	var title: Label = ui._label("СТАТИСТИКА ПО РЕЖИМАМ",22,WHITE,true)
 	root.add_child(title)
-	note(ui,root,loc(ui,"Независимые результаты • только сыгранные матчи и сохранённые тренировки.","Independent records • played matches and recorded training only."))
+	note(ui,root,"Независимые результаты • только сыгранные матчи и сохранённые тренировки.")
 	var pages := Layout.workspace_tabs(ui,root,"ProfileModes",["PRO / 5v5","CYBERSHOKE / DM","AIM / 1 на 1" if ui.ui_language=="ru" else "AIM / 1v1"])
 	_pro(ui,pages[0],str(p["id"]))
 	_dm(ui,pages[1],str(p["id"]))
@@ -100,7 +100,7 @@ static func build(ui,parent: Control,p: Dictionary) -> void:
 static func _period(ui,parent: Control,key: String,render_content: Callable) -> void:
 	var filter := OptionButton.new()
 	filter.name = "Profile"+key+"Period"
-	for title in [loc(ui,"За всё время","All time"),loc(ui,"За 30 дней","Last 30 days"),loc(ui,"За 365 дней","Last 365 days")]: filter.add_item(title)
+	for title in ["За всё время","За 30 дней","За 365 дней"]: filter.add_item(title)
 	var meta_key := "profile_"+key.to_lower()+"_period"
 	filter.select(clampi(int(ui.get_meta(meta_key,0)),0,2))
 	parent.add_child(filter)
@@ -124,19 +124,19 @@ static func _pro_content(ui,parent: Control,id: String,days: int) -> void:
 	var report := Stats.professional(ui.career,id,days)
 	var s: Dictionary = report["summary"]
 	if s.is_empty():
-		note(ui,card(ui,parent,loc(ui,"Официальная сцена","Official scene"),ORANGE),loc(ui,"В выбранном периоде нет записанных официальных карт.","No official maps recorded in this period."))
+		note(ui,card(ui,parent,"Официальная сцена",ORANGE),"В выбранном периоде нет записанных официальных карт.")
 		return
 	var count := int(s["maps"])
-	metrics(ui,parent,[["RATING","%.2f"%float(s["rating"])],["ADR","%.1f"%float(s["adr"])],["KAST","%.1f%%"%float(s["kast"])],["K/D","%.2f"%float(s["kd"])],[loc(ui,"Карты","Maps"),str(count)],[loc(ui,"Победы","Win rate"),pct(int(s["wins"]),count)]],ORANGE)
+	metrics(ui,parent,[["RATING","%.2f"%float(s["rating"])],["ADR","%.1f"%float(s["adr"])],["KAST","%.1f%%"%float(s["kast"])],["K/D","%.2f"%float(s["kd"])],["Карты",str(count)],["Победы",pct(int(s["wins"]),count)]],ORANGE)
 	var matches: Array = report["matches"]
-	var chart := card(ui,parent,loc(ui,"Форма · последние 20 карт","Form · last 20 maps"),ORANGE)
+	var chart := card(ui,parent,"Форма · последние 20 карт",ORANGE)
 	var values := []
 	for entry in matches.slice(0,20): values.push_front(float(entry["row"][Pro.RATING]))
 	var graph := Graph.new()
 	graph.name = "ProfileProTrend"
-	graph.configure("TREND",values,PackedStringArray(["",loc(ui,"От старых к новым","Oldest to newest")]),ORANGE)
+	graph.configure("TREND",values,PackedStringArray(["","От старых к новым"]),ORANGE)
 	chart.add_child(graph)
-	var body := card(ui,parent,loc(ui,"Последние официальные карты","Recent official maps"),ORANGE)
+	var body := card(ui,parent,"Последние официальные карты",ORANGE)
 	var rows := []
 	var colors := []
 	for entry in matches.slice(0,8):
@@ -146,8 +146,8 @@ static func _pro_content(ui,parent: Control,id: String,days: int) -> void:
 		var won := Pro.player_won(entry)
 		rows.append([("W" if won else "L")+" "+str(match_data["map"]),str(match_data["b"] if side_a else match_data["a"]),"%d:%d"%([match_data["score_a"],match_data["score_b"]] if side_a else [match_data["score_b"],match_data["score_a"]]),"%d/%d/%d"%[player[Pro.K],player[Pro.D],player[Pro.A]],"%.1f"%(float(player[Pro.DMG])/maxf(1.0,float(match_data["rounds"]))),"%.2f"%float(player[Pro.RATING])])
 		colors.append(GREEN if won else RED)
-	table(ui,body,[loc(ui,"Карта","Map"),loc(ui,"Против","Opponent"),loc(ui,"Счёт","Score"),"K/D/A","ADR","RTG"],rows,colors)
-	note(ui,parent,loc(ui,"Только официальные карты из сохранённого архива; FACEIT и тренировки не учитываются.","Recorded official maps only; FACEIT and practice excluded."))
+	table(ui,body,["Карта","Против","Счёт","K/D/A","ADR","RTG"],rows,colors)
+	note(ui,parent,"Только официальные карты из сохранённого архива; FACEIT и тренировки не учитываются.")
 
 static func _dm(ui,parent: Control,id: String) -> void:
 	parent.name = "ProfileDMStats"
@@ -163,35 +163,35 @@ static func _dm_content(ui,parent: Control,id: String,days: int) -> void:
 	var d := int(s.get("d",0))
 	var live: Dictionary = report["live"]
 	if not live.is_empty():
-		var banner := card(ui,parent,loc(ui,"● СЕЙЧАС НА DM","● LIVE ON DM"),GREEN)
+		var banner := card(ui,parent,"● СЕЙЧАС НА DM",GREEN)
 		note(ui,banner,"%s · %s · %d K / %d D"%[live["map"],live["weapon"],live["k"],live["d"]],WHITE)
 	if minutes>0:
-		var sixth := [loc(ui,"Сессии","Sessions"),str(s.get("sessions",0))] if report["personal"] else ([loc(ui,"С игрового дня","Since career day"),str(s.get("since",0))] if report["cumulative"] else [loc(ui,"Отрезки по 15 мин","15-min windows"),str(s.get("windows",0))])
-		if days>0: sixth = [loc(ui,"Смерти","Deaths"),str(d)]
-		metrics(ui,parent,[["K/D",ratio(k,d)],["HS%",pct(int(s.get("hs",0)),k)],[loc(ui,"Убийств / мин","Kills / min"),"%.2f"%(float(k)/minutes)],[loc(ui,"Убийства","Kills"),str(k)],[loc(ui,"Время, мин","Minutes"),str(minutes)],sixth],PURPLE)
+		var sixth := ["Сессии",str(s.get("sessions",0))] if report["personal"] else (["С игрового дня",str(s.get("since",0))] if report["cumulative"] else ["Отрезки по 15 мин",str(s.get("windows",0))])
+		if days>0: sixth = ["Смерти",str(d)]
+		metrics(ui,parent,[["K/D",ratio(k,d)],["HS%",pct(int(s.get("hs",0)),k)],["Убийств / мин","%.2f"%(float(k)/minutes)],["Убийства",str(k)],["Время, мин",str(minutes)],sixth],PURPLE)
 		if days>0:
-			note(ui,parent,loc(ui,"Боевые минуты за выбранный период; текущая сессия показана отдельно.","Combat minutes within the selected period; live session shown separately."))
+			note(ui,parent,"Боевые минуты за выбранный период; текущая сессия показана отдельно.")
 		elif report["cumulative"]:
-			note(ui,parent,loc(ui,"Все боевые минуты с начала учёта. Старые 15-минутные отрезки доступны ниже и не суммируются повторно.","All combat minutes since tracking began. Older 15-minute samples below are not double-counted."))
+			note(ui,parent,"Все боевые минуты с начала учёта. Старые 15-минутные отрезки доступны ниже и не суммируются повторно.")
 		else:
 			note(ui,parent,loc(ui,"Сохранённые завершённые сессии." if report["personal"] else "Выборка последних сохранённых 15-минутных отрезков с достаточным онлайном, не вся карьера.","Recorded completed sessions." if report["personal"] else "Recent recorded 15-minute windows with sufficient population, not lifetime totals."))
 	else:
-		note(ui,parent,loc(ui,"Пока нет завершённых измерений DM.","No completed DM samples yet."))
+		note(ui,parent,"Пока нет завершённых измерений DM.")
 	var best: Dictionary = report["best"]
 	if not best.is_empty():
-		var record := card(ui,parent,loc(ui,"Личный рекорд · 15 минут","Personal best · 15 minutes"),PURPLE)
+		var record := card(ui,parent,"Личный рекорд · 15 минут",PURPLE)
 		note(ui,record,"%s · %s · %d K / %d D · %s K/D"%[best.get("map",""),best.get("weapon",""),int(best.get("k",0)),int(best.get("d",0)),ratio(int(best.get("k",0)),int(best.get("d",0)))],WHITE)
 	var rows := []
 	for weapon in report["weapons"]:
 		var v: Dictionary = report["weapons"][weapon]
 		rows.append([weapon,str(v["minutes"]),ratio(int(v["k"]),int(v["d"])),pct(int(v["hs"]),int(v["k"])),"%.2f"%(float(v["k"])/maxf(1.0,float(v["minutes"])))])
 	if not rows.is_empty():
-		table(ui,card(ui,parent,loc(ui,"Оружие · весь учёт","Weapons · cumulative") if report["cumulative"] else loc(ui,"Оружие · сохранённая выборка","Weapons · recorded sample"),PURPLE),[loc(ui,"Оружие","Weapon"),loc(ui,"Мин","Min"),"K/D","HS%","K/min"],rows)
+		table(ui,card(ui,parent,"Оружие · весь учёт" if report["cumulative"] else "Оружие · сохранённая выборка",PURPLE),["Оружие","Мин","K/D","HS%","K/min"],rows)
 	rows = []
 	for v in report["recent"].slice(0,6):
-		rows.append([loc(ui,"День %d","Day %d")%int(v[0]),DM.MAPS[int(v[1])],str(v[2]),"%d/%d"%[v[5],v[6]],pct(int(v[7]),int(v[5]))])
+		rows.append(["День %d"%int(v[0]),DM.MAPS[int(v[1])],str(v[2]),"%d/%d"%[v[5],v[6]],pct(int(v[7]),int(v[5]))])
 	if not rows.is_empty():
-		table(ui,card(ui,parent,loc(ui,"Недавние отрезки","Recent windows"),PURPLE),[loc(ui,"Дата","Date"),loc(ui,"Карта","Map"),loc(ui,"Оружие","Weapon"),"K/D","HS%"],rows)
+		table(ui,card(ui,parent,"Недавние отрезки",PURPLE),["Дата","Карта","Оружие","K/D","HS%"],rows)
 
 static func build_aim_platform(ui,parent: Control,p: Dictionary) -> void:
 	if not Stats.accessible(p): return
@@ -207,30 +207,30 @@ static func _aim(ui,parent: Control,p: Dictionary) -> void:
 
 static func _period_coverage(ui,parent: Control,days: int,since: int) -> void:
 	if since==0 or since>int(ui.career.get("day",1))-days+1:
-		note(ui,parent,loc(ui,"Неполный архив: до начала дневного учёта доступны только сохранённые результаты.","Partial archive: only retained results are available before daily tracking."))
+		note(ui,parent,"Неполный архив: до начала дневного учёта доступны только сохранённые результаты.")
 
 static func _aim_content(ui,parent: Control,p: Dictionary,days: int,tint: Color = CYAN) -> void:
 	var s := Stats.duels(ui.career,p,days)
 	if days>0: _period_coverage(ui,parent,days,int(s["since"]))
 	var played := int(s["played"])
-	metrics(ui,parent,[["AIM ELO",str(s["rating"]),loc(ui,"Текущий рейтинг","Current rating")],[loc(ui,"Пик ELO","Peak Elo"),str(s["peak"]) if s["peak"]!=null else "—"],[loc(ui,"Победы","Win rate"),pct(int(s["wins"]),played)],[loc(ui,"Дуэли","Duels"),str(played)],[loc(ui,"П / Пор.","W / L"),"%d / %d"%[s["wins"],s["losses"]]],[loc(ui,"Кубки","Cup titles"),str(s["titles"]) if s["titles"]!=null else "—"]],tint)
+	metrics(ui,parent,[["AIM ELO",str(s["rating"]),"Текущий рейтинг"],["Пик ELO",str(s["peak"]) if s["peak"]!=null else "—"],["Победы",pct(int(s["wins"]),played)],["Дуэли",str(played)],["П / Пор.","%d / %d"%[s["wins"],s["losses"]]],["Кубки",str(s["titles"]) if s["titles"]!=null else "—"]],tint)
 	note(ui,parent,loc(ui,"Матчи и кубки — общая статистика персонажа." if s["own"] else "Победы и поражения — только рейтинговые дуэли. Кубки учитываются отдельно.","Matches and cups are character-wide." if s["own"] else "Wins and losses are ranked duels only. Cup titles are separate."))
 	if played==0:
-		note(ui,parent,loc(ui,"Пока нет записанных дуэлей. Начальный рейтинг рассчитан движком, а не по сыгранным матчам.","No recorded duels yet. Initial rating is the engine's estimate, not match results."))
+		note(ui,parent,"Пока нет записанных дуэлей. Начальный рейтинг рассчитан движком, а не по сыгранным матчам.")
 	var modes: Array = []
 	for mode in s["modes"]:
 		var row: Dictionary = s["modes"][mode]
 		modes.append([ui._t(str(mode)),str(int(row.get("played",0))),pct(int(row.get("wins",0)),int(row.get("played",0)))])
 	if not modes.is_empty():
-		table(ui,card(ui,parent,loc(ui,"Режимы · записанные дуэли","Modes · recorded duels"),tint),[loc(ui,"Режим","Mode"),loc(ui,"Дуэли","Duels"),"Win%"],modes)
+		table(ui,card(ui,parent,"Режимы · записанные дуэли",tint),["Режим","Дуэли","Win%"],modes)
 	var rows := []
 	var colors := []
 	for entry in s["recent"].slice(0,8):
 		var opponent := str(entry.get("name",entry["opponent"]))
 		if str(entry["opponent"])=="you": opponent = str(ui.career.get("player_name","You"))
-		rows.append([("W" if entry["won"] else "L")+" "+opponent,ui._t(str(entry["mode"])),"%d:%d"%[entry["score"],entry["against"]],"%+d"%int(entry["delta"]) if entry.get("delta")!=null else "—",loc(ui,"День %d","Day %d")%int(entry["day"])])
+		rows.append([("W" if entry["won"] else "L")+" "+opponent,ui._t(str(entry["mode"])),"%d:%d"%[entry["score"],entry["against"]],"%+d"%int(entry["delta"]) if entry.get("delta")!=null else "—","День %d"%int(entry["day"])])
 		colors.append(GREEN if entry["won"] else RED)
 	if not rows.is_empty():
-		table(ui,card(ui,parent,loc(ui,"Последние дуэли","Recent duels"),tint),[loc(ui,"Соперник","Opponent"),loc(ui,"Режим","Mode"),loc(ui,"Счёт","Score"),"ELO",loc(ui,"Дата","Date")],rows,colors)
+		table(ui,card(ui,parent,"Последние дуэли",tint),["Соперник","Режим","Счёт","ELO","Дата"],rows,colors)
 	else:
-		note(ui,parent,loc(ui,"Подробная история пока не сохранена.","No detailed history retained yet."))
+		note(ui,parent,"Подробная история пока не сохранена.")
