@@ -24,8 +24,8 @@ bool settle_numbers(GDExtensionConstTypePtr input,double *out){
         auto p=x+RESULT_H+i*RESULT_STRIDE;
         for(int j=1;j<7;++j)if(!int_range(p[j],0,1e12))return false;
         ResultPlayer r{p[0],p[1],p[2],p[3],p[4],p[5],p[6]};
-        const double momentum_delta=(r.round_kills-r.round_deaths)*(version==1?0.7:(version>=3?0.18:0.48));
-        const double momentum_limit=version>=3?3.0:8.0;
+        const double momentum_delta=(r.round_kills-r.round_deaths)*(version==1?0.7:0.48);
+        const double momentum_limit=8.0;
         out[4+i*2]=std::clamp(r.form*0.86+momentum_delta,-momentum_limit,momentum_limit);
         double rating=std::clamp(0.29+r.kills/rounds*0.75-r.deaths/rounds*0.32+r.assists/rounds*0.25+std::clamp(r.kas/rounds,0.0,1.0)*0.45,0.25,2.5),step=0.01;
         GDExtensionConstTypePtr args[]={&rating,&step};engine_snapped(&out[5+i*2],args,2);

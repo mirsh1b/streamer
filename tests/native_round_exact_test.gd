@@ -7,6 +7,9 @@ func _initialize() -> void:
 	var new_us := 0
 	var rounds := 0
 	var native_count := 0
+	var nonlethal_contacts := 0
+	var timer_expiries := 0
+	var timeouts_before_six_kills := 0
 	var rng := RandomNumberGenerator.new()
 	rng.seed=451
 	for trial in range(160):
@@ -38,6 +41,8 @@ func _initialize() -> void:
 			b.grief_plan=a.grief_plan.duplicate(true)
 		var count:=0
 		while not a.finished:
+			var form_before: Array[float] = []
+			for i in range(10): form_before.append(float(a.players[i]["form"]))
 			var tactic: String=["AUTO_META","BALANCED","FAST","DEFAULT"][count%4]
 			var buy: String=["AUTO","FORCE","SAVE"][count%3] if trial%4==0 else "AUTO"
 			var start:=Time.get_ticks_usec()
@@ -46,6 +51,17 @@ func _initialize() -> void:
 			start=Time.get_ticks_usec()
 			var y:=b.play_round(tactic,buy)
 			new_us+=Time.get_ticks_usec()-start
+			for i in range(10):
+				var row: Dictionary=x["player_rounds"][i]
+				var kd:=int(row["kills"])-int(row["deaths"])
+				var expected_form:=clampf(form_before[i]*EngineModel.ROUND_MOMENTUM_DECAY+float(kd)*EngineModel.ROUND_MOMENTUM_PER_KD,-EngineModel.ROUND_MOMENTUM_LIMIT,EngineModel.ROUND_MOMENTUM_LIMIT)
+				assert(is_equal_approx(float(a.players[i]["form"]),expected_form),"K/D momentum formula drifted for player "+str(i))
+			for event in x["events"]:
+				var kind:=str(event.get("type",""))
+				if kind in ["hit","miss"]: nonlethal_contacts+=1
+			if str(x["reason"])=="TIME EXPIRED":
+				timer_expiries+=1
+				if int(x["our_kills"])+int(x["enemy_kills"])<6: timeouts_before_six_kills+=1
 			if x!=y or a.rng.state!=b.rng.state or a.players!=b.players or a.result!=b.result:
 				printerr("MISMATCH trial ",trial," round ",count," native ",b.native_round_count," seed ",job["seed"]," format ",lobby["overtime_rules_version"]," model ",lobby["round_balance_model"])
 				printerr(JSON.stringify(x));printerr(JSON.stringify(y));printerr(a.rng.state," / ",b.rng.state)
@@ -57,5 +73,8 @@ func _initialize() -> void:
 		rounds+=count
 		native_count+=b.native_round_count
 	assert(rounds==native_count,"Native silently fell back")
-	print("PASS exact native complete combat ",rounds," rounds / 160 matches, RNG, equipment, events, Rating 1.0/2.0, legacy and MR15; baseline_us=",old_us," native_us=",new_us)
+	assert(nonlethal_contacts>0,"Combat must include misses or non-lethal hits")
+	assert(timer_expiries>0,"Contact timer must be exercised")
+	assert(timeouts_before_six_kills>0,"Timer must be able to expire before six kills")
+	print("PASS exact native complete combat ",rounds," rounds / 160 matches; nonlethal_contacts=",nonlethal_contacts," timeouts_before_six_kills=",timeouts_before_six_kills," RNG, form, equipment, events, Rating 1.0/2.0, legacy and MR15; baseline_us=",old_us," native_us=",new_us)
 	quit()

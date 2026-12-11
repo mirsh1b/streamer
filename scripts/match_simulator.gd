@@ -32,9 +32,10 @@ const BUY_MODES = ["AUTO", "FORCE", "SAVE"]
 const FULL_BUY_CASH := 3700
 const MAX_REGULAR_OVERTIME_INDEX := 204
 const ROUND_TIMER_TICKS := 12
-const ROUND_MOMENTUM_DECAY := 0.72
-const ROUND_MOMENTUM_PER_KD := 0.18
-const ROUND_MOMENTUM_LIMIT := 3.0
+# Match-local K/D momentum is separate from the V7 condition-power modifier.
+const ROUND_MOMENTUM_DECAY := 0.86
+const ROUND_MOMENTUM_PER_KD := 0.48
+const ROUND_MOMENTUM_LIMIT := 8.0
 const COUNTERS = ["kills", "deaths", "assists", "damage", "headshots", "multi", "kas"]
 var rng := RandomNumberGenerator.new()
 var result: Dictionary = {}

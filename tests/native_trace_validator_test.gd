@@ -7,8 +7,13 @@ func _initialize() -> void:
 		PackedFloat64Array([0,0,0,-1,-1,-1,1,0,5,-1,0,0,-1]),
 		PackedFloat64Array([1,2,1,-1,-1,2,2,5,-1,-1,0,0,-1,1,5,0,6,1,41,-1,1,1,5,-1,8,0,0,4,-1,-1,-1,0,0,-1]),
 		PackedFloat64Array([0,1,1,-1,-1,3,3,2,-1,-1,0,0,-1]),
-		PackedFloat64Array([0,3,0,-1,-1,-1,7,-1,-1,-1,0,0,-1])]
-	var checked := 0
+		PackedFloat64Array([0,3,0,-1,-1,-1,7,-1,-1,-1,0,0,-1]),
+		PackedFloat64Array([1,2,1,-1,-1,10,2,5,-1,-1,0,0,-1,4,-1,-1,-1,0,0,-1]),
+		PackedFloat64Array([1,2,1,-1,-1,11,2,5,-1,-1,0,0,-1,4,-1,-1,-1,0,0,-1])]
+	var too_late := PackedFloat64Array([1,2,1,-1,-1,12,2,5,-1,-1,0,0,-1,4,-1,-1,-1,0,0,-1])
+	assert(not Bridge._valid(too_late))
+	assert(ClassDB.class_call_static(&"NRNativeRoundV1",&"validate_trace",too_late)==0)
+	var checked := 1
 	for trace in traces:
 		assert(Bridge._valid(trace))
 		assert(ClassDB.class_call_static(&"NRNativeRoundV1",&"validate_trace",trace)==1)
