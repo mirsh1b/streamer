@@ -103,6 +103,7 @@ static func _team(ui,parent: Control,result: Dictionary,side: int,totals: Dictio
 	for spec in [["OP.\nDUELS",70],["2+\nKILLS",58],["KAST",56],["1vsX",50],["K (HS)",68],["A (F)",60],["D",38],["ADR",58]]:
 		_metric(ui,heading,str(spec[0]),int(spec[1]),tint,true)
 	var board: Array=result.get("scoreboard",[])
+	var rounds: Array=result.get("rounds",[])
 	var rounds_played: int=rounds.size()
 	for i in range(side*5,mini(side*5+5,board.size())):
 		var p: Dictionary=board[i]
@@ -238,7 +239,7 @@ static func _render(ui,parent: Control,session: Dictionary,stage: String) -> voi
 	var phase:=HBoxContainer.new()
 	phase.alignment=BoxContainer.ALIGNMENT_CENTER
 	top.add_child(phase)
-	var phase_tint:=GREEN if stage=="FINAL" else (AWAY if "HALFTIME" in stage else HOME)
+	var phase_tint:=GREEN if stage=="FINAL" else (AWAY if stage.begins_with("HALFTIME") or stage.begins_with("OVERTIME") else HOME)
 	phase.add_child(_label(ui,phase,stage,12,phase_tint,true))
 	if stage!="FINAL":
 		var skip:=ui._button("ПРОПУСТИТЬ ЭФИР  →",Callable(ui,"_skip_pro_live"),false)
