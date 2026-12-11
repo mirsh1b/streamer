@@ -127,9 +127,8 @@ static func accounts(ui) -> void:
 	line(ui,card,words(ui,"Local simulation only. Do not enter real FACEIT credentials.","Это внутриигровая авторизация. Не вводи реальные пароли FACEIT."),12,MUTED)
 	var busy: bool = ui._faceit_account_busy()
 	var confirmed: bool = Accounts.signed_in(c) and not ui.faceit_login_required
-	var slots := HFlowContainer.new()
-	slots.add_theme_constant_override("h_separation",10)
-	slots.add_theme_constant_override("v_separation",10)
+	var slots := HBoxContainer.new()
+	slots.add_theme_constant_override("separation",12)
 	card.add_child(slots)
 	var ranked: Array = state["own"].keys()
 	ranked.sort_custom(func(a, b):
@@ -146,16 +145,22 @@ static func accounts(ui) -> void:
 	for slot in range(positions.size()):
 		var key := str(positions[slot])
 		if key.is_empty():
-			var empty := panel(ui,slots,words(ui,"FREE SLOT","СВОБОДНЫЙ СЛОТ"),260)
+			var empty := panel(ui,slots,words(ui,"FREE SLOT","СВОБОДНЫЙ СЛОТ"),220)
 			var empty_frame := empty.get_parent().get_parent() as PanelContainer
 			empty_frame.add_theme_stylebox_override("panel",ui._make_style(Color("#141d2a"),Color("#34455c"),9))
+			var empty_space := Control.new()
+			empty_space.size_flags_vertical=Control.SIZE_EXPAND_FILL
+			empty.add_child(empty_space)
 			var placeholder := line(ui,empty,"＋",42,Color("#657f9d"),true)
 			placeholder.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 			line(ui,empty,words(ui,"New account","Новый аккаунт"),18,MUTED,true).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 			line(ui,empty,words(ui,"Registration · $100","Регистрация · $100"),12,ORANGE).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+			var bottom_space := Control.new()
+			bottom_space.size_flags_vertical=Control.SIZE_EXPAND_FILL
+			empty.add_child(bottom_space)
 			continue
 		var account: Dictionary = state["own"][key]
-		var entry := panel(ui,slots,"",260)
+		var entry := panel(ui,slots,"",220)
 		var elo := int(Accounts.value(c,key,"elo",650))
 		var featured := slot==1
 		var level := LevelBadge.level(elo)
@@ -163,11 +168,13 @@ static func accounts(ui) -> void:
 		var frame := entry.get_parent().get_parent() as PanelContainer
 		var skin: StyleBoxFlat = ui._make_style(Color("#18283b").lerp(accent,0.12 if featured else 0.05),accent if featured else accent.darkened(0.55),9)
 		skin.border_width_top=3 if featured else 1
+		skin.shadow_color=Color(accent,0.16 if featured else 0.06)
+		skin.shadow_size=5 if featured else 2
 		frame.add_theme_stylebox_override("panel",skin)
 		line(ui,entry,words(ui,"HIGHEST ELO","МАКСИМАЛЬНЫЙ ELO") if featured else words(ui,"ACCOUNT","АККАУНТ"),12,accent,true)
 		var row := HBoxContainer.new()
 		entry.add_child(row)
-		row.add_child(Art.view(Art.account_avatar(c,"you",key),Vector2(86,86)))
+		row.add_child(Art.view(Art.account_avatar(c,"you",key),Vector2(96,96) if featured else Vector2(76,76)))
 		var info := VBoxContainer.new()
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(info)
@@ -180,7 +187,16 @@ static func accounts(ui) -> void:
 		entry.add_child(account_rating)
 		account_rating.add_child(LevelBadge.make(elo,ui.ui_language=="ru",42.0))
 		line(ui,account_rating,"%d ELO"%elo,26 if featured else 22,accent,true).size_flags_vertical=Control.SIZE_SHRINK_CENTER
-		line(ui,entry,"K/D  "+kd,14,WHITE,true)
+		var metrics := HBoxContainer.new()
+		metrics.add_theme_constant_override("separation",8)
+		entry.add_child(metrics)
+		var kd_tile := panel(ui,metrics,"K/D")
+		line(ui,kd_tile,kd,20,WHITE,true)
+		var match_tile := panel(ui,metrics,words(ui,"MATCHES","МАТЧИ"))
+		line(ui,match_tile,str(int(Accounts.value(c,key,"matches",0))),20,WHITE,true)
+		var spacer := Control.new()
+		spacer.size_flags_vertical=Control.SIZE_EXPAND_FILL
+		entry.add_child(spacer)
 		var active: bool = key==state["active"] and confirmed
 		if key==state["active"] and not confirmed:
 			line(ui,entry,words(ui,"LAST USED","ПОСЛЕДНИЙ ВХОД"),11,ORANGE,true)
@@ -215,7 +231,15 @@ static func accounts(ui) -> void:
 	var create_card := panel(ui,card,words(ui,"NEW ACCOUNT","НОВЫЙ АККАУНТ"))
 	MatchmakingDesign.surface(create_card)
 	line(ui,create_card,words(ui,"Balance: $%d","Баланс: $%d") % int(c.get("pro_career",{}).get("balance",0)),13,WHITE,true)
-	line(ui,create_card,"%d / %d" % [state["own"].size(),Accounts.LIMIT],12,ORANGE,true)
+	var capacity := ProgressBar.new()
+	capacity.max_value=Accounts.LIMIT
+	capacity.value=state["own"].size()
+	capacity.show_percentage=false
+	capacity.custom_minimum_size.y=6
+	capacity.add_theme_stylebox_override("background",ui._make_style(Color("#152235"),Color("#263b51"),3))
+	capacity.add_theme_stylebox_override("fill",ui._make_style(ORANGE,ORANGE,3))
+	create_card.add_child(capacity)
+	line(ui,create_card,words(ui,"Slots used: %d / %d","Занято слотов: %d / %d") % [state["own"].size(),Accounts.LIMIT],12,MUTED,true)
 	var nick := LineEdit.new()
 	nick.placeholder_text = words(ui,"New FACEIT nickname","Новый ник FACEIT")
 	nick.max_length = 20
