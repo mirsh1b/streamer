@@ -1635,8 +1635,8 @@ static func profile(ui) -> void:
 	else:
 		columns.add_child(right)
 	if hud_overview:
-		ProfileHUD.performance(ui,left,p)
-		Portal._history_list(ui,right,p,true)
+		var trend_chart:=ProfileHUD.performance(ui,left,p)
+		Portal._history_list(ui,right,p,true,trend_chart)
 	elif ui.faceit_workspace:
 		Portal.profile_metrics(ui,left,p,recent,rank)
 	else:

@@ -130,7 +130,7 @@ static func summary(ui,parent: Control,stats: Dictionary) -> void:
 	metric(ui,flow,words(ui,"WIN RATE","ПОБЕДЫ"),"%.1f%%"%float(stats["winrate"]) if played else "—",GREEN if played and float(stats["winrate"])>=50.0 else WHITE,float(stats["winrate"]) if played else -1.0)
 	metric(ui,flow,words(ui,"KILLS / MATCH","УБИЙСТВ / МАТЧ"),"%.1f"%float(stats["avg_kills"]) if played else "—")
 
-static func performance(ui,parent: Control,p: Dictionary) -> void:
+static func performance(ui,parent: Control,p: Dictionary) -> Control:
 	var body:=panel(ui,parent)
 	var heading:=HBoxContainer.new()
 	body.add_child(heading)
@@ -198,10 +198,19 @@ static func performance(ui,parent: Control,p: Dictionary) -> void:
 		tile.mouse_exited.connect(chart.preview_match.bind(-1))
 		tile.pressed.connect(open_entry.bind(i))
 		form.add_child(tile)
+		var regular:=tile.get_theme_stylebox("normal") as StyleBoxFlat
+		var highlighted:=regular.duplicate() as StyleBoxFlat
+		highlighted.border_color=CYAN
+		highlighted.bg_color=regular.bg_color.lerp(CYAN,0.15)
+		var select_tile:=func(index: int):
+			tile.add_theme_stylebox_override("normal",highlighted if index==i else regular)
+		chart.match_highlighted.connect(select_tile)
+		select_tile.call(chart.highlighted_index())
 	var map_panel:=panel(ui,parent,words(ui,"MAP POOL · LAST 20 MATCHES","КАРТЫ · ПОСЛЕДНИЕ 20 МАТЧЕЙ"))
 	map_panel.name="ProfileHudMapPool"
 	Insights.map_cards(map_panel,p,ui.ui_language=="ru")
 	account_status(ui,parent,p)
+	return chart
 
 # Fixed-size inline preview: hover never moves surrounding cards or obscures the curve.
 static func _trend_preview(ui,parent: Control,chart,entries: Array,open_entry: Callable) -> void:

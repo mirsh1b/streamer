@@ -37,7 +37,7 @@ static func maps(profile: Dictionary) -> Array:
 	var result: Array = []
 	for name in grouped:
 		var stats := World.stats({"history":grouped[name]})
-		if int(stats["count"])>0: result.append({"map":name,"stats":stats})
+		if int(stats["count"])>0: result.append({"map":name,"stats":stats,"entries":grouped[name]})
 	result.sort_custom(func(a: Dictionary,b: Dictionary):
 		var ac:=int(a["stats"]["count"])
 		var bc:=int(b["stats"]["count"])
@@ -272,40 +272,81 @@ func _get_tooltip(at_position: Vector2) -> String:
 	if hit>=0 and open_match.is_valid(): result+="\n"+("Нажмите, чтобы открыть матч" if russian else "Click to open match")
 	return result
 
+# Compact map dossier; every number comes from the same last-20 window.
+static func _map_stat(parent: Control,caption: String,value: String,tint: Color=INK) -> void:
+	var cell:=VBoxContainer.new()
+	cell.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	cell.add_theme_constant_override("separation",1)
+	parent.add_child(cell)
+	Finish.small_label(cell,caption,MUTED,10)
+	Finish.small_label(cell,value,tint,16)
+
 static func map_cards(parent: Control,profile: Dictionary,ru: bool) -> void:
 	var data:=maps(profile)
 	if data.is_empty():
 		Finish.small_label(parent,"Нет записанных карт" if ru else "No recorded maps")
 		return
 	var flow:=HFlowContainer.new()
-	flow.add_theme_constant_override("h_separation",6)
-	flow.add_theme_constant_override("v_separation",6)
+	flow.add_theme_constant_override("h_separation",7)
+	flow.add_theme_constant_override("v_separation",7)
 	parent.add_child(flow)
 	for item in data:
 		var stats: Dictionary=item["stats"]
+		var map_name:=str(item["map"])
+		var entries: Array=item["entries"]
 		var card:=PanelContainer.new()
-		card.custom_minimum_size.x=168
+		card.name="ProfileMapCard_"+map_name
+		card.custom_minimum_size.x=182
 		card.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		var skin:=Finish.style(Color("#1b232b"),Color("#35414a"),6)
-		skin.set_content_margin_all(7)
+		var wr:=float(stats["winrate"])
+		var rating:=float(stats["rating"])
+		var tint:=GREEN if wr>=50.0 else RED
+		var skin:=Finish.style(Color("#1a232d"),Color("#3b4a57"),7)
+		skin.set_content_margin_all(8)
+		skin.border_width_top=2
+		skin.border_color=Color("#35414a").lerp(tint,0.28)
 		card.add_theme_stylebox_override("panel",skin)
 		flow.add_child(card)
 		var body:=VBoxContainer.new()
-		body.add_theme_constant_override("separation",4)
+		body.add_theme_constant_override("separation",7)
 		card.add_child(body)
 		var row:=HBoxContainer.new()
+		row.add_theme_constant_override("separation",7)
 		body.add_child(row)
-		row.add_child(Art.view(Art.map_art(str(item["map"])),Vector2(46,32)))
+		var picture:=Art.view(Art.map_art(map_name),Vector2(62,43))
+		picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		row.add_child(picture)
 		var info:=VBoxContainer.new()
 		info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		info.add_theme_constant_override("separation",0)
+		info.add_theme_constant_override("separation",2)
 		row.add_child(info)
-		Finish.small_label(info,str(item["map"]).capitalize(),INK,13)
+		var name_label:=Finish.small_label(info,map_name,INK,14)
+		name_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		Finish.small_label(info,("Матчей: %d" if ru else "Matches: %d")%int(stats["count"]))
-		var bottom:=HBoxContainer.new()
-		body.add_child(bottom)
-		var wr:=float(stats["winrate"])
-		Finish.small_label(bottom,"%.0f%% WR"%wr,GREEN if wr>=50.0 else RED,12).size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		var rating:=float(stats["rating"])
-		Finish.small_label(bottom,"%.2f RTG"%rating if rating>=0 else "— RTG",INK,12)
-		Finish.percent_meter(body,wr,GREEN if wr>=50.0 else RED)
+		var metrics:=HBoxContainer.new()
+		metrics.add_theme_constant_override("separation",6)
+		body.add_child(metrics)
+		_map_stat(metrics,"WR","%.0f%%"%wr,tint)
+		_map_stat(metrics,"K/D","%.2f"%float(stats["kd"]) if bool(stats.get("kd_available",false)) else "—")
+		_map_stat(metrics,"RTG","%.2f"%rating if rating>=0.0 else "—",GREEN if rating>=1.0 else RED if rating>=0.0 else MUTED)
+		Finish.percent_meter(body,wr,tint)
+		var recent:=HBoxContainer.new()
+		recent.add_theme_constant_override("separation",3)
+		body.add_child(recent)
+		Finish.small_label(recent,"ФОРМА" if ru else "FORM",MUTED,10)
+		for entry in entries.slice(maxi(0,entries.size()-5)):
+			var result: Variant=entry.get("won")
+			var known: bool=result is bool
+			var marker:=PanelContainer.new()
+			marker.custom_minimum_size=Vector2(17,17)
+			var marker_tint:=GREEN if known and bool(result) else RED if known else MUTED
+			var marker_skin:=Finish.style(Color("#202a33").lerp(marker_tint,0.10),Color("#35414a").lerp(marker_tint,0.35),3)
+			marker_skin.set_content_margin_all(1)
+			marker.add_theme_stylebox_override("panel",marker_skin)
+			recent.add_child(marker)
+			var result_label:=Finish.small_label(marker,("W" if bool(result) else "L") if known else "—",marker_tint,10)
+			result_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+			result_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+			marker.tooltip_text=("Победа" if bool(result) else "Поражение") if ru and known else ("Win" if bool(result) else "Loss") if known else ("Нет результата" if ru else "Result unavailable")
+		if int(stats["count"])<3:
+			Finish.small_label(body,"Малая выборка" if ru else "Small sample",MUTED,10)

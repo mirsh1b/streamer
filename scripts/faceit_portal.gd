@@ -615,7 +615,7 @@ static func _friends(ui, parent: Control) -> void:
 
 const MatchDetails = preload("res://scripts/profile_match_details_ui.gd")
 
-static func _history_list(ui, parent: Control, profile: Dictionary, hud: bool=false) -> void:
+static func _history_list(ui, parent: Control, profile: Dictionary, hud: bool=false, trend_chart=null) -> void:
 	var card := panel(ui,parent,words(ui,"RECENT MATCHES","ПОСЛЕДНИЕ МАТЧИ"))
 	if hud:
 		card.name="ProfileHudMatches"
@@ -639,27 +639,45 @@ static func _history_list(ui, parent: Control, profile: Dictionary, hud: bool=fa
 		var row:=HBoxContainer.new()
 		var detail:=MatchDetails.history_entry(ui,profile,i)
 		var won:=bool(item.get("won",false))
+		var result_known: bool=item.get("won") is bool
+		var tint:=ProfileHUD.GREEN if result_known and won else ProfileHUD.RED if result_known else ProfileHUD.MUTED
 		var map_name:=str(detail.get("map",""))
 		var score:=str(detail.get("score",""))
 		var delta: String="%+d"%int(detail["delta"]) if detail.has("delta") else "—"
 		if map_name in Art.MAPS:
-			row.add_child(Art.view(Art.map_art(map_name),Vector2(64,34) if hud else Vector2(46,27)))
+			var picture:=Art.view(Art.map_art(map_name),Vector2(66,38) if hud else Vector2(46,27))
+			if hud: picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			row.add_child(picture)
+		elif hud:
+			var empty_art:=Control.new()
+			empty_art.custom_minimum_size=Vector2(66,38)
+			row.add_child(empty_art)
 		var result_chip := PanelContainer.new()
 		result_chip.custom_minimum_size.x=74
-		result_chip.add_theme_stylebox_override("panel",ui._make_style(Color("#173623") if won else Color("#401c20"),Color("#24482d") if won else Color("#642b31"),4))
+		result_chip.add_theme_stylebox_override("panel",ui._make_style(Color("#1b252d").lerp(tint,0.12),Color("#39434e").lerp(tint,0.40),4))
+		result_chip.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 		row.add_child(result_chip)
-		var outcome:=line(ui,result_chip,words(ui,"WIN","ПОБЕДА") if won else words(ui,"LOSS","ПОРАЖЕНИЕ"),11,Color("#79cf98") if won else Color("#eb7878"),true)
+		var outcome:=line(ui,result_chip,(words(ui,"WIN","ПОБЕДА") if won else words(ui,"LOSS","ПОРАЖЕНИЕ")) if result_known else "—",11,tint,true)
 		outcome.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		if hud: ProfileFinish.result_badge(outcome,won)
-		var desc := line(ui,row,("%s  %s" % [map_name,score]).strip_edges() if not (map_name+score).is_empty() else words(ui,"Match","Матч"),12,WHITE)
-		desc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if hud and result_known: ProfileFinish.result_badge(outcome,won)
 		if hud:
-			desc.add_theme_font_size_override("font_size",13)
-			desc.autowrap_mode=TextServer.AUTOWRAP_OFF
-			desc.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-			desc.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+			var map_info:=VBoxContainer.new()
+			map_info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			map_info.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+			map_info.add_theme_constant_override("separation",0)
+			row.add_child(map_info)
+			var map_label:=line(ui,map_info,map_name if not map_name.is_empty() else words(ui,"Match","Матч"),11,MUTED,true)
+			map_label.autowrap_mode=TextServer.AUTOWRAP_OFF
+			map_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+			var score_label:=line(ui,map_info,score if not score.is_empty() else "—",17,WHITE,true)
+			score_label.autowrap_mode=TextServer.AUTOWRAP_OFF
+			score_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		else:
+			var desc:=line(ui,row,("%s  %s"%[map_name,score]).strip_edges() if not (map_name+score).is_empty() else words(ui,"Match","Матч"),12,WHITE)
+			desc.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		var kd_label := line(ui,row,"%d/%d" % [int(item.get("kills",0)),int(item.get("deaths",0))] if item.has("kills") else "—",12,MUTED)
-		var rt_label := line(ui,row,"%.2f" % float(item["rating"]) if item.has("rating") else "—",13,ProfileHUD.GREEN if float(item.get("rating",-1))>=1.0 else ProfileHUD.RED if item.has("rating") else MUTED,true)
+		var rating:=ProfileHUD.Insights.rating_of(item)
+		var rt_label:=line(ui,row,"%.2f"%rating if rating>=0.0 else "—",15 if hud else 13,ProfileHUD.GREEN if rating>=1.0 else ProfileHUD.RED if rating>=0.0 else MUTED,true)
 		if hud:
 			kd_label.custom_minimum_size.x=60
 			kd_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -678,12 +696,30 @@ static func _history_list(ui, parent: Control, profile: Dictionary, hud: bool=fa
 		MatchDetails.wrap(ui,card,row,profile,detail,i)
 		if hud:
 			var hit:=card.get_child(card.get_child_count()-1) as Button
-			hit.custom_minimum_size.y=40
 			ProfileHUD.button(ui,hit)
+			hit.custom_minimum_size.y=48
 			var match_style:=hit.get_theme_stylebox("normal").duplicate() as StyleBoxFlat
+			match_style.bg_color=Color("#1a232d").lerp(tint,0.045)
 			match_style.border_width_left=3
-			match_style.border_color=Color("#315b45") if won else Color("#643a42")
+			match_style.border_color=Color("#39434e").lerp(tint,0.43)
+			var selected_style:=match_style.duplicate() as StyleBoxFlat
+			selected_style.bg_color=Color("#203641")
+			selected_style.border_color=ProfileHUD.CYAN
+			var hover_style:=selected_style.duplicate() as StyleBoxFlat
+			hover_style.bg_color=Color("#29434e")
+			var pressed_style:=hover_style.duplicate() as StyleBoxFlat
+			pressed_style.bg_color=Color("#314c58")
 			hit.add_theme_stylebox_override("normal",match_style)
+			hit.add_theme_stylebox_override("hover",hover_style)
+			hit.add_theme_stylebox_override("pressed",pressed_style)
+			if trend_chart!=null:
+				var chart_index:=i-maxi(0,history.size()-20)
+				hit.mouse_entered.connect(trend_chart.preview_match.bind(chart_index))
+				hit.mouse_exited.connect(trend_chart.preview_match.bind(-1))
+				var select_row:=func(index: int):
+					hit.add_theme_stylebox_override("normal",selected_style if index==chart_index else match_style)
+				trend_chart.match_highlighted.connect(select_row)
+				select_row.call(trend_chart.highlighted_index())
 	if str(profile["id"])=="you":
 		var more := orange_button(ui,words(ui,"ALL MATCHES","ВСЕ МАТЧИ"),Callable(ui,"_show_page").bind("STATS"),false)
 		more.disabled = ui.match_busy or ui.activity_busy
