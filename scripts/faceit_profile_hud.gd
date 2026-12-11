@@ -4,7 +4,7 @@ extends Control
 const WHITE := Color("#f1f1f1")
 const MUTED := Color("#b3b3b3")
 const ORANGE := Color("#ff5500")
-const CYAN := Color("#ff7b32")
+const CYAN := Color("#8bc9ec")
 const GREEN := Color("#78dc9c")
 const RED := Color("#f18b91")
 const Finish = preload("res://scripts/faceit_profile_finish.gd")
