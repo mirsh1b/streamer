@@ -172,19 +172,24 @@ static func errand_window(p: Dictionary,day: int) -> Vector2i:
 	if native_daily_enabled:
 		var native:=_native_day(p,day)
 		if not native.is_empty():
-			return Vector2i(int(native[5]),int(native[5]+native[6])) if native[5]>=0.0 else Vector2i.ZERO
+			if native[5]<0.0: return Vector2i.ZERO
+			var start:=int(native[5])
+			var window:=schedule(p,day)
+			if window.x>window.y and start<window.y: start+=1440
+			return Vector2i(start,start+int(native[6]))
 	if day==1 or day_type(p,day)!="NORMAL" or life_roll(p,day,"real-life-errand")>=38: return Vector2i.ZERO
 	var window:=schedule(p,day)
 	var span:=posmod(window.y-window.x,1440)
 	if span<240: return Vector2i.ZERO
-	var start:=posmod(window.x+60+life_roll(p,day,"errand-start",maxi(1,span-180)),1440)
+	var start:=window.x+60+life_roll(p,day,"errand-start",maxi(1,span-180))
 	return Vector2i(start,start+30+15*life_roll(p,day,"errand-length",7))
 
 static func _personal_errand(p: Dictionary,day: int,minute: int) -> bool:
 	var today:=errand_window(p,day)
 	if minute>=today.x and minute<today.y: return true
+	if day==1: return false
 	var previous:=errand_window(p,day-1)
-	return previous.y>1440 and minute<previous.y-1440
+	return previous.y>1440 and minute>=maxi(0,previous.x-1440) and minute<previous.y-1440
 
 # Meals are flexible: a real ongoing activity takes priority. If a scheduled
 # meal overlaps a recorded competitive/practice interval, move it after it.
@@ -750,7 +755,7 @@ static func forecast_ranked_windows(p: Dictionary,day: int,from_minute: int=0,c:
 		var errand:=errand_window(p,day)
 		if errand!=Vector2i.ZERO: blocks.append(errand)
 		var carry:=errand_window(p,day-1)
-		if carry.y>1440: blocks.append(Vector2i(0,carry.y-1440))
+		if day!=1 and carry.y>1440: blocks.append(Vector2i(maxi(0,carry.x-1440),carry.y-1440))
 		for evening in [false,true]:
 			var meal:=meal_window(p,day,evening)
 			if meal!=Vector2i.ZERO: blocks.append(meal)
@@ -763,6 +768,9 @@ static func forecast_ranked_windows(p: Dictionary,day: int,from_minute: int=0,c:
 			if practice>=0: blocks.append(Vector2i(practice,practice+LifeTime.TRAIN_MINUTES))
 	var origin:=LifeTime.stamp(day,0)
 	var ledger_data: Dictionary=p.get("npc_activity",{})
+	for fields in [["aim_start","aim_until"],["aim_cup_start","aim_cup_until"]]:
+		var span:=LifeTime.clip_span(day,int(ledger_data.get(fields[0],LifeTime.NONE)),int(ledger_data.get(fields[1],LifeTime.NONE)))
+		if span!=Vector2i.ZERO: blocks.append(span)
 	var rest_end:=int(ledger_data.get("until",LifeTime.NONE))-origin
 	var last_end:=int(ledger_data.get("last_end",LifeTime.NONE))-origin
 	if rest_end>maxi(0,last_end): blocks.append(Vector2i(maxi(0,last_end),mini(1440,rest_end)))
@@ -857,6 +865,7 @@ static func reserve_aim(p: Dictionary,day: int,minute: int,duration: int) -> voi
 		s["aim_day"] = day
 	s["aim_start"] = at
 	s["aim_until"] = at+duration
+	LifeTime.record_elapsed(p,at,at+duration,"AIM DUEL")
 	mark_activity_end(p,at+duration)
 	s["until"] = at+duration+15 if day<1 and int(s["until"])==0 else maxi(int(s["until"]),at+duration+15)
 

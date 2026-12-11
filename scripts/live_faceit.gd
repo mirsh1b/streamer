@@ -377,7 +377,7 @@ func advance(career: Dictionary, start: int, minutes: int, excluded: Array = [],
 					if settlement_index.is_empty():
 						for person in career["faceit_players"]:
 							settlement_index[person["id"]]=person
-					if not World.settle_live(career,match_engine.result,played_day,end_minute,settlement_index):
+					if not World.settle_live(career,match_engine.result,played_day,end_minute,settlement_index,int(game.get("started_at",Activity.LifeTime.NONE))):
 						# Preserve the room for diagnosis rather than count an unapplied result.
 						var recovery: Array = Schema.dictionary_rows(s.get("recovery_rooms",[]))
 						recovery.append(game)

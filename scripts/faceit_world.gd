@@ -1056,6 +1056,8 @@ static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionar
 				TrainingPlan.observe(person,details[id],int(career["day"]))
 				if not bool(record.get("darknet_contract",false)):
 					MonthlyLadder.record(career,person,id,bool(details[id]["won"]),int(career["day"]),match_id)
+				var end_at:=Activity.LifeTime.stamp(int(career["day"]),int(career.get("calendar",{}).get("minute",0)))
+				Activity.LifeTime.record_elapsed(person,int(lobby.get("match_start",Activity.LifeTime.NONE)),end_at,"IN MATCH")
 				Activity.record(person,int(career["day"]),int(career.get("calendar",{}).get("minute",0)))
 				Roles.experience(person, str(details[id].get("role", person["preferred_role"])), 0.45 if bool(details[id]["won"]) else 0.30)
 				Attributes.practice(person, str(result["map"]), str(details[id].get("role", "RIFLER")), float(details[id].get("rating", 1.0)), true,"FACEIT",result["rounds"].size(),int(career["day"]))
@@ -1426,7 +1428,7 @@ static func _record_party_social(career: Dictionary, lobby: Dictionary, won: boo
 	Life.party_match(career,lobby,won,rng,by_id)
 	LFG.finish(career,lobby,won,by_id)
 
-static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -1, end_minute: int = -1, roster_index: Dictionary = {}) -> bool:
+static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -1, end_minute: int = -1, roster_index: Dictionary = {},started_at: int=Activity.LifeTime.NONE) -> bool:
 	var day := int(career["day"]) if end_day < 0 else end_day
 	var minute := int(career.get("calendar",{}).get("minute",0)) if end_minute < 0 else end_minute
 	var by_id := roster_index
@@ -1482,6 +1484,7 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 		TrainingPlan.observe(person,entry,day)
 		if not bool(record.get("darknet_contract",false)):
 			MonthlyLadder.record(career,person,id,bool(entry["won"]),day,match_id)
+		Activity.LifeTime.record_elapsed(person,started_at,Activity.LifeTime.stamp(day,minute),"IN MATCH")
 		Activity.record(person,day,minute)
 		Roles.experience(person, str(row["role"]), 0.45 if bool(entry["won"]) else 0.30)
 		Attributes.practice(person, str(result["map"]), str(row["role"]), float(row["rating"]), true,"FACEIT",result["rounds"].size(),day)

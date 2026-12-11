@@ -43,6 +43,19 @@ static func reserve(p: Dictionary,day: int,minute: int,duration: int,kind: Strin
 	kept.append({"start":start,"end":end,"kind":kind})
 	p["life_intervals"]=kept
 
+# Use actual engine timestamps, never estimate a historical start.
+static func record_elapsed(p: Dictionary,start: int,end: int,kind: String) -> void:
+	if start==NONE or end<=start or end-start>1440: return
+	var day:=floori(float(start)/1440.0)+1
+	reserve(p,day,posmod(start,1440),end-start,kind)
+
+static func clip_span(day: int,start: int,end: int) -> Vector2i:
+	if start==NONE or end<=start: return Vector2i.ZERO
+	var origin:=stamp(day,0)
+	var left:=maxi(0,start-origin)
+	var right:=mini(1440,end-origin)
+	return Vector2i(left,right) if left<right else Vector2i.ZERO
+
 static func blocks(p: Dictionary,day: int) -> Array:
 	var start:=stamp(day,0)
 	var result: Array=[]

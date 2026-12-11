@@ -673,13 +673,14 @@ static func _departure_bucket(c: Dictionary,p: Dictionary,at: int,busy_index: Va
 			break
 	return end_bucket if end_bucket*WINDOW-at>=minimum else -1
 
-static func _rest_after_dm(p: Dictionary,bucket: int) -> void:
+static func _rest_after_dm(p: Dictionary,bucket: int,at: int,joined_at: int=Activity.LifeTime.NONE) -> void:
 	if p.is_empty(): return
 	# All departures, including a real-life interruption, have a cooldown.
 	# Stable individual breaks of 30–60 game minutes (from bucket start).
 	p["dm_rest_until"]=maxi(int(p.get("dm_rest_until",-1)),bucket+2+_personal_choice(p,"dm-rest-v4/%d"%bucket,3))
-	p["dm_last_end"]=bucket*WINDOW
-	Activity.mark_activity_end(p,bucket*WINDOW)
+	p["dm_last_end"]=at
+	Activity.LifeTime.record_elapsed(p,joined_at,at,"DEATHMATCH")
+	Activity.mark_activity_end(p,at)
 
 static func sync(c: Dictionary, at: int, excluded: Array = [],use_busy_index: bool = true) -> void:
 	var s := state(c)
@@ -698,7 +699,7 @@ static func sync(c: Dictionary, at: int, excluded: Array = [],use_busy_index: bo
 			var rows: Array = server["rows"]
 			for i in range(rows.size()-1,-1,-1):
 				if forbidden.has(str(rows[i]["id"])) and rows[i]["id"]!="you":
-					_rest_after_dm(World.profile(c,str(rows[i]["id"])),bucket)
+					_rest_after_dm(World.profile(c,str(rows[i]["id"])),bucket,at,int(rows[i].get("joined_at",Activity.LifeTime.NONE)))
 					rows.remove_at(i)
 		_reindex(s)
 		_notify_pro(c,s,at)
@@ -740,22 +741,22 @@ static func sync(c: Dictionary, at: int, excluded: Array = [],use_busy_index: bo
 				continue
 			var p: Dictionary = by_id[id]
 			if used.has(id) or rows.size()>=target:
-				if forbidden.has(id) or rows.size()>=target: _rest_after_dm(p,bucket)
+				if forbidden.has(id) or rows.size()>=target: _rest_after_dm(p,bucket,at,int(old.get("joined_at",Activity.LifeTime.NONE)))
 				continue
 			if not dm_available(c,p,day,minute,busy_index) or Moderation.banned(c,id,day):
-				_rest_after_dm(p,bucket)
+				_rest_after_dm(p,bucket,at,int(old.get("joined_at",Activity.LifeTime.NONE)))
 				continue
 			# Legacy rows have no actual start timestamp. Give them one valid
 			# remaining session without clearing existing kills/deaths.
 			if not old.has("joined_at") or not old.has("departure_bucket"):
 				var departure := _departure_bucket(c,p,at,busy_index)
 				if departure<0:
-					_rest_after_dm(p,bucket)
+					_rest_after_dm(p,bucket,at,int(old.get("joined_at",Activity.LifeTime.NONE)))
 					continue
 				old["departure_bucket"]=departure
 				old["joined_at"]=at
 			if Habits.tilt_exit(old,at,WINDOW):
-				_rest_after_dm(p,bucket)
+				_rest_after_dm(p,bucket,at,int(old.get("joined_at",Activity.LifeTime.NONE)))
 				continue
 			if not old.has("habit"): old["habit"]=npc_habit(p,day)
 			if bucket>=int(old["departure_bucket"]):
@@ -767,7 +768,7 @@ static func sync(c: Dictionary, at: int, excluded: Array = [],use_busy_index: bo
 					old["departure_bucket"]=bucket+1
 					old["record_extension"]=true
 				else:
-					_rest_after_dm(p,bucket)
+					_rest_after_dm(p,bucket,at,int(old.get("joined_at",Activity.LifeTime.NONE)))
 					continue
 			_refresh_power(p,old)
 			# Existing occupants keep their seats; only new admissions check reserves.
