@@ -38,6 +38,12 @@ Status: DARKNET social-life implementation pass closed in main; runtime validati
 ## Completion boundary
 The requested marketplace, behavioral suspicion and double-life features are implemented in code. The current communication evidence measures resolved match criticism responses, not unrestricted chat authorship or voice recognition. Private rumors use actual team sessions; they are not public accusations or sanctions. Abstract background days retain their existing conservative calendar granularity. Runtime compilation, visual review, save/load and long-career behavior remain verification gates; no new tests, simulations or builds were launched for this pass.
 
+## Post-implementation bug audit
+- Clock-driven and abstract work selection now validate the same saved shift intervals, including integral JSON numbers, real day bounds and minimum complete-session length. Invalid/missing window fields cannot crash the shift reader or authorize work.
+- Late settlement of an older match cannot overwrite a familiar-account or communication baseline containing more recent dates. The actual match reference is still retained under the normal history rules.
+- Evidence storage canonicalizes equivalent ranked match identifiers and removes duplicate records before applying the existing bounded memory budget. Contradictions remain distinct and disputed.
+- Regression assertions were added to the existing shift and encounter tests; no tests, builds or simulations were executed.
+
 ## Verification to perform when authorized
 Check identity encounter memory and UI, customer history, paid shift plan, team practice attendance, human/LIVE selection and old saves. Compare career-level outcomes with matched seeds and audit no unauthorized identity exposure. New trust/referral, resolved communication/privacy, JSON round-trip, evidence expiry and empty/fragmented work-plan regression assertions were added but not executed.
 
