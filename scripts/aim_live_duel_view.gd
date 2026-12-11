@@ -12,6 +12,23 @@ const SHOT_START := 0.12
 const SHOT_INTERVAL := 0.12
 const SHOT_TRAVEL := 0.075
 const FALL_DURATION := 0.34
+const WEAPON_CLASSES := ["RIFLE","PISTOL","AWP"]
+
+static func effective_damage(target_hp: int, damage_per_shot: int, landed_shots: int) -> int:
+	return mini(maxi(0,target_hp),maxi(0,damage_per_shot)*maxi(0,landed_shots))
+
+static func effective_hit_damage(target_hp: int, damage_per_shot: int, landed_shots: int) -> int:
+	if landed_shots <= 0:
+		return 0
+	var damage_before_last := maxi(0,landed_shots-1)*maxi(0,damage_per_shot)
+	return mini(maxi(0,damage_per_shot),maxi(0,target_hp-damage_before_last))
+
+static func weapon_class_label(event_data: Dictionary) -> String:
+	var weapon := str(event_data.get("weapon","")).strip_edges().to_upper()
+	if weapon in WEAPON_CLASSES:
+		return weapon
+	var mode := str(event_data.get("mode","RIFLE")).strip_edges().to_upper()
+	return mode if mode in WEAPON_CLASSES else "RIFLE"
 
 var arena_texture: Texture2D
 var player_name := "ИГРОК"
@@ -100,8 +117,9 @@ func _draw() -> void:
         if has_event and animation_elapsed >= impact_time:
             landed_shots += 1
             last_impact_time = impact_time
-    var applied_damage := mini(target_hp, landed_shots * damage_per_shot)
+    var applied_damage := effective_damage(target_hp, damage_per_shot, landed_shots)
     var victim_health := clampf(1.0 - float(applied_damage) / float(target_hp), 0.0, 1.0)
+    var latest_hit_damage := effective_hit_damage(target_hp, damage_per_shot, landed_shots)
     var fall_start := maxf(0.34, last_impact_time + 0.06) if has_event else ANIMATION_LENGTH
     var fall := clampf((animation_elapsed - fall_start) / FALL_DURATION, 0.0, 1.0) if has_event and landed_shots >= shots else 0.0
     _draw_actor(left_base, BLUE, 1.0, has_event and loser == 0, fall)
@@ -147,7 +165,7 @@ func _draw() -> void:
             draw_line(hit_point + ray * 3.0, hit_point + ray * (8.0 + 5.0 * impact_fade), Color(1.0, 0.70, 0.31, impact_fade), 1.8, true)
         draw_circle(hit_point, 3.0 + 3.0 * impact_fade, Color(1.0, 0.91, 0.66, impact_fade))
         if animation_elapsed - last_impact_time < 0.24:
-            _draw_text("-%d HP" % damage_per_shot, hit_point + Vector2(0, -12.0 - float(landed_shots - 1) * 5.0), 10, IMPACT, HORIZONTAL_ALIGNMENT_CENTER, 72)
+            _draw_text("-%d HP" % latest_hit_damage, hit_point + Vector2(0, -12.0 - float(landed_shots - 1) * 5.0), 10, IMPACT, HORIZONTAL_ALIGNMENT_CENTER, 72)
 
     var zone_label := "В ГОЛОВУ" if zone == "HEAD" else ("В КОРПУС" if zone == "BODY" else "ПО НОГАМ")
     var kill_label := "ХЕДШОТ" if zone == "HEAD" else ("ПОПАДАНИЕ В КОРПУС" if zone == "BODY" else "ПОПАДАНИЕ ПО НОГАМ")
@@ -160,8 +178,8 @@ func _draw() -> void:
 
     var killer := str(event_data.get("killer", player_name if winner == 0 else opponent_name))
     var killed := str(event_data.get("victim", opponent_name if winner == 0 else player_name))
-    var weapon := str(event_data.get("weapon", "AK-47"))
-    var total_damage := maxi(0, int(event_data.get("total_damage", damage_per_shot * shots)))
+    var weapon := weapon_class_label(event_data)
+    var total_damage := effective_damage(target_hp, damage_per_shot, shots)
     var reaction := int(event_data.get("reaction_ms", 0))
     var detail := "%s  ·  %d × %d = %d УРОН  ·  %d МС" % [zone_label, damage_per_shot, shots, total_damage, reaction]
     _draw_text(detail, Vector2(w * 0.5, h - 30), 9, IMPACT, HORIZONTAL_ALIGNMENT_CENTER, w * 0.52)
