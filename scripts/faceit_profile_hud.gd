@@ -144,8 +144,20 @@ static func performance(ui,parent: Control,p: Dictionary) -> void:
 		if value>=0.0: values.append(value)
 	var chart:=Insights.new()
 	chart.name="ProfileHudRatingChart"
-	chart.configure(p,ui.ui_language=="ru")
+	# Capture the exact archived row for each chart point, even when another
+	# match is added while the profile is open. Never resolve by rating alone.
+	var match_details=load("res://scripts/profile_match_details_ui.gd")
+	var entries: Array=[]
+	var offset:=maxi(0,p.get("history",[]).size()-history.size())
+	for i in range(history.size()):
+		entries.append(match_details.history_entry(ui,p,offset+i))
+	chart.configure(p,ui.ui_language=="ru",func(index: int):
+		if index>=0 and index<entries.size() and not entries[index].is_empty():
+			match_details.open(ui,p,entries[index]))
 	body.add_child(chart)
+	if not history.is_empty():
+		var hint:=label(ui,body,words(ui,"Click a match point · green: win, red: loss","Нажмите на точку матча · зелёная: победа, красная: поражение"),11,MUTED)
+		hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	if not values.is_empty():
 		var insight:=HFlowContainer.new()
 		insight.add_theme_constant_override("h_separation",12)

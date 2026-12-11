@@ -634,28 +634,14 @@ static func _history_list(ui, parent: Control, profile: Dictionary, hud: bool=fa
 	var history: Array = profile.get("history",[])
 	if history.is_empty():
 		line(ui,card,words(ui,"Play a match to see your results.","Сыграй матч, чтобы увидеть результаты."),12,MUTED)
-	var archive: Array = ui.career.get("match_archive",[]) if str(profile["id"])=="you" else []
 	for i in range(history.size()-1,maxi(-1,history.size()-6),-1):
-		var item: Dictionary = history[i]
-		var row := HBoxContainer.new()
-		var detail: Dictionary = item.duplicate()
-		var won := bool(item.get("won",false))
-		var map_name := str(item.get("map",""))
-		var score := str(item.get("score",""))
-		if score.is_empty() and item.has("our_score") and item.has("enemy_score"):
-			score = "%d:%d" % [int(item["our_score"]),int(item["enemy_score"])]
-		var delta := "—"
-		var j := archive.size()-(history.size()-i)
-		if j>=0 and j<archive.size():
-			var archived: Dictionary = archive[j]
-			# Only enrich a history row when it is demonstrably the same match.
-			if int(archived.get("number",-1))==int(profile["matches"])-(history.size()-1-i) and int(archived.get("kills",-1))==int(item.get("kills",-2)) and int(archived.get("deaths",-1))==int(item.get("deaths",-2)):
-				map_name = str(archived.get("map",map_name))
-				score = str(archived.get("score",score))
-				for key in ["news_match","profile_match_id","day"]:
-					if archived.has(key): detail[key] = archived[key]
-				if archived.has("delta"):
-					delta = "%+d" % int(archived["delta"])
+		var item: Dictionary=history[i]
+		var row:=HBoxContainer.new()
+		var detail:=MatchDetails.history_entry(ui,profile,i)
+		var won:=bool(item.get("won",false))
+		var map_name:=str(detail.get("map",""))
+		var score:=str(detail.get("score",""))
+		var delta: String="%+d"%int(detail["delta"]) if detail.has("delta") else "—"
 		if map_name in Art.MAPS:
 			row.add_child(Art.view(Art.map_art(map_name),Vector2(64,34) if hud else Vector2(46,27)))
 		var result_chip := PanelContainer.new()

@@ -11,6 +11,9 @@ const RED := Color("#f18b91")
 var samples: Array = []
 var russian := true
 var high := 2.0
+var hovered := -1
+var keyboard_index := -1
+var open_match: Callable
 
 static func sample_history(profile: Dictionary) -> Array:
 	var history: Variant = profile.get("history",[])
@@ -39,14 +42,18 @@ static func maps(profile: Dictionary) -> Array:
 		return ac>bc if ac!=bc else str(a["map"])<str(b["map"]))
 	return result
 
-func configure(profile: Dictionary,ru: bool) -> void:
+func configure(profile: Dictionary,ru: bool,on_match: Callable=Callable()) -> void:
 	samples=sample_history(profile)
+	open_match=on_match
+	hovered=-1
+	keyboard_index=-1
+	focus_mode=Control.FOCUS_ALL if open_match.is_valid() and not samples.is_empty() else Control.FOCUS_NONE
 	russian=ru
 	high=2.0
 	for entry in samples:
 		var rating:=rating_of(entry)
 		if rating>=0: high=maxf(high,ceilf(rating*2.0)/2.0)
-	custom_minimum_size.y=112
+	custom_minimum_size.y=150
 	size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	mouse_filter=Control.MOUSE_FILTER_PASS
 	tooltip_text=" "
@@ -54,14 +61,93 @@ func configure(profile: Dictionary,ru: bool) -> void:
 
 func _ready() -> void:
 	resized.connect(queue_redraw)
+	mouse_exited.connect(func(): _hover(-1))
+	focus_entered.connect(queue_redraw)
+	focus_exited.connect(queue_redraw)
 
 func plot() -> Rect2:
-	return Rect2(31,9,maxf(1.0,size.x-44),maxf(1.0,size.y-32))
+	return Rect2(31,12,maxf(1.0,size.x-44),maxf(1.0,size.y-44))
 
 func position_for(i: int,rating: float) -> Vector2:
 	var rect:=plot()
 	var x:=rect.get_center().x if samples.size()==1 else rect.position.x+rect.size.x*float(i)/maxi(1,samples.size()-1)
 	return Vector2(x,rect.end.y-rect.size.y*rating/high)
+
+# Monotone cubic Hermite interpolation: passes through recorded ratings,
+# flattens at genuine extrema and cannot create fictitious peaks or dips.
+static func _tangent(a: float,b: float) -> float:
+	if a*b<=0.0: return 0.0
+	return 2.0*a*b/(a+b)
+
+func _curve_segment(i: int) -> PackedVector2Array:
+	var a:=rating_of(samples[i-1])
+	var b:=rating_of(samples[i])
+	var delta:=b-a
+	var before:=rating_of(samples[i-2]) if i>=2 else -1.0
+	var after:=rating_of(samples[i+1]) if i+1<samples.size() else -1.0
+	var m0:=_tangent(a-before,delta) if before>=0.0 else delta
+	var m1:=_tangent(delta,after-b) if after>=0.0 else delta
+	var points:=PackedVector2Array()
+	for step in range(13):
+		var t:=float(step)/12.0
+		var t2:=t*t
+		var t3:=t2*t
+		var rating:=clampf((2.0*t3-3.0*t2+1.0)*a+(t3-2.0*t2+t)*m0+(-2.0*t3+3.0*t2)*b+(t3-t2)*m1,minf(a,b),maxf(a,b))
+		var pos:=position_for(i-1,rating)
+		pos.x=lerpf(position_for(i-1,a).x,position_for(i,b).x,t)
+		points.append(pos)
+	return points
+
+func _marker(i: int) -> Vector2:
+	var rating:=rating_of(samples[i])
+	var pos:=position_for(i,maxf(0.0,rating))
+	# Unknown ratings are represented separately, below the numeric axis.
+	if rating<0.0: pos.y=plot().end.y+8.0
+	return pos
+
+func _hit(at: Vector2) -> int:
+	var best:=-1
+	var distance:=13.0
+	for i in range(samples.size()):
+		if not samples[i] is Dictionary: continue
+		var d:=at.distance_to(_marker(i))
+		if d<distance:
+			distance=d
+			best=i
+	return best
+
+func _hover(index: int) -> void:
+	if hovered==index: return
+	hovered=index
+	mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND if index>=0 and open_match.is_valid() else Control.CURSOR_ARROW
+	queue_redraw()
+
+func _activate(index: int) -> void:
+	if not open_match.is_valid() or index<0 or index>=samples.size() or not samples[index] is Dictionary: return
+	open_match.call(index)
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		_hover(_hit(event.position))
+	elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
+		var index:=_hit(event.position)
+		if index>=0 and open_match.is_valid():
+			keyboard_index=index
+			grab_focus()
+			accept_event()
+			_activate(index)
+	elif event is InputEventKey and event.pressed and open_match.is_valid() and has_focus():
+		if event.keycode in [KEY_LEFT,KEY_RIGHT]:
+			var direction:=1 if event.keycode==KEY_RIGHT else -1
+			var index:=keyboard_index+direction if keyboard_index>=0 else (0 if direction>0 else samples.size()-1)
+			while index>=0 and index<samples.size() and not samples[index] is Dictionary:
+				index+=direction
+			if index>=0 and index<samples.size(): keyboard_index=index
+			queue_redraw()
+			accept_event()
+		elif event.keycode in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE] and not event.echo and keyboard_index>=0:
+			accept_event()
+			_activate(keyboard_index)
 
 func _draw() -> void:
 	if size.x<60 or size.y<45: return
@@ -75,45 +161,62 @@ func _draw() -> void:
 	var baseline:=rect.end.y-rect.size.y/high
 	for x in range(int(rect.position.x),int(rect.end.x),9):
 		draw_line(Vector2(x,baseline),Vector2(minf(x+4,rect.end.x),baseline),Color("#61717c"),1.0)
-	var previous:=Vector2.ZERO
-	var connected:=false
 	var found:=false
 	for i in range(samples.size()):
-		var rating:=rating_of(samples[i])
-		if rating<0:
-			connected=false
-			continue
+		if rating_of(samples[i])<0.0: continue
 		found=true
-		var point:=position_for(i,rating)
-		if connected:
-			var polygon:=PackedVector2Array([previous,point])
-			if point.y<rect.end.y-0.01: polygon.append(Vector2(point.x,rect.end.y))
-			if previous.y<rect.end.y-0.01: polygon.append(Vector2(previous.x,rect.end.y))
-			if polygon.size()>=3: draw_colored_polygon(polygon,Color(0.22,0.68,0.75,0.10))
-			draw_line(previous,point,CYAN,2.0,true)
+		if i==0 or rating_of(samples[i-1])<0.0: continue
+		var segment:=_curve_segment(i)
+		if rating_of(samples[i])>0.0 or rating_of(samples[i-1])>0.0:
+			# Use strips to avoid degenerate polygon triangles at zero ratings.
+			for j in range(1,segment.size()):
+				var a:=segment[j-1]
+				var b:=segment[j]
+				var strip:=PackedVector2Array([a,b])
+				if b.y<rect.end.y-0.01: strip.append(Vector2(b.x,rect.end.y))
+				if a.y<rect.end.y-0.01: strip.append(Vector2(a.x,rect.end.y))
+				if strip.size()>=3: draw_colored_polygon(strip,Color(0.22,0.68,0.75,0.10))
+		draw_polyline(segment,Color(CYAN,0.13),5.0,true)
+		draw_polyline(segment,CYAN,2.0,true)
+	# Paint markers above all segments, preserving exact match positions.
+	var active:=hovered if hovered>=0 else keyboard_index if has_focus() else -1
+	for i in range(samples.size()):
+		if not samples[i] is Dictionary: continue
+		var point:=_marker(i)
 		var tint:=GREEN if samples[i].get("won")==true else RED if samples[i].get("won")==false else MUTED
-		draw_circle(point,3.0,tint,true,-1,true)
-		if i==samples.size()-1: draw_arc(point,6,0,TAU,24,CYAN,1.3,true)
-		previous=point
-		connected=true
+		if i==active:
+			draw_line(Vector2(point.x,rect.position.y),Vector2(point.x,rect.end.y),Color(CYAN,0.30),1.0,true)
+			draw_circle(point,9.0,Color(tint,0.16),true,-1,true)
+		if rating_of(samples[i])<0.0:
+			draw_arc(point,4.0,0,TAU,20,tint,1.4,true)
+		else:
+			draw_circle(point,4.5 if i==active else 3.2,Color("#15191f"),true,-1,true)
+			draw_circle(point,3.2 if i==active else 2.4,tint,true,-1,true)
+		if i==active or i==samples.size()-1:
+			draw_arc(point,6.0,0,TAU,24,CYAN,1.3,true)
 	if not found:
 		draw_string(font,Vector2(rect.position.x+8,rect.get_center().y),"Нет данных рейтинга" if russian else "No rating data",HORIZONTAL_ALIGNMENT_LEFT,-1,12,MUTED)
-	else:
-		draw_string(font,Vector2(rect.position.x,rect.end.y+17),"Раньше" if russian else "Earlier",HORIZONTAL_ALIGNMENT_LEFT,-1,10,MUTED)
+	if not samples.is_empty():
+		draw_string(font,Vector2(rect.position.x,rect.end.y+26),"Раньше" if russian else "Earlier",HORIZONTAL_ALIGNMENT_LEFT,-1,10,MUTED)
 		var last: String="Последний матч" if russian else "Latest match"
-		draw_string(font,Vector2(rect.end.x-font.get_string_size(last,HORIZONTAL_ALIGNMENT_LEFT,-1,10).x,rect.end.y+17),last,HORIZONTAL_ALIGNMENT_LEFT,-1,10,MUTED)
+		draw_string(font,Vector2(rect.end.x-font.get_string_size(last,HORIZONTAL_ALIGNMENT_LEFT,-1,10).x,rect.end.y+26),last,HORIZONTAL_ALIGNMENT_LEFT,-1,10,MUTED)
 
 func _get_tooltip(at_position: Vector2) -> String:
 	if samples.is_empty(): return ""
 	var rect:=plot()
-	var i:=clampi(roundi((at_position.x-rect.position.x)/rect.size.x*maxi(0,samples.size()-1)),0,samples.size()-1)
+	var hit:=_hit(at_position)
+	var i:=hit if hit>=0 else (0 if samples.size()==1 else clampi(roundi((at_position.x-rect.position.x)/rect.size.x*maxi(0,samples.size()-1)),0,samples.size()-1))
 	var entry: Variant=samples[i]
 	if not entry is Dictionary: return ""
 	var rating:=rating_of(entry)
 	var score:=str(entry.get("score",""))
 	if score.is_empty() and entry.has("our_score") and entry.has("enemy_score"):
 		score="%d:%d"%[int(entry["our_score"]),int(entry["enemy_score"])]
-	return "%s · %s\nRating: %s"%[str(entry.get("map","")),score,"%.2f"%rating if rating>=0 else "—"]
+	var outcome: String=("Победа" if russian else "Win") if entry.get("won")==true else (("Поражение" if russian else "Loss") if entry.get("won")==false else "—")
+	var kd: String="%d / %d"%[int(entry["kills"]),int(entry["deaths"])] if entry.has("kills") and entry.has("deaths") else "—"
+	var result: String="%s · %s · %s\nRating: %s  ·  K/D: %s"%[str(entry.get("map","")),score,outcome,"%.2f"%rating if rating>=0 else "—",kd]
+	if hit>=0 and open_match.is_valid(): result+="\n"+("Нажмите, чтобы открыть матч" if russian else "Click to open match")
+	return result
 
 static func map_cards(parent: Control,profile: Dictionary,ru: bool) -> void:
 	var data:=maps(profile)

@@ -34,6 +34,26 @@ static func _pass(node: Control) -> void:
 	for child in node.get_children():
 		if child is Control: _pass(child)
 
+# One identity-preserving resolver for chart points and history rows.
+static func history_entry(ui,profile: Dictionary,index: int) -> Dictionary:
+	var history: Array=profile.get("history",[])
+	if index<0 or index>=history.size() or not history[index] is Dictionary: return {}
+	var item: Dictionary=history[index]
+	var detail:=item.duplicate()
+	var score:=str(item.get("score",""))
+	if score.is_empty() and item.has("our_score") and item.has("enemy_score"):
+		score="%d:%d"%[int(item["our_score"]),int(item["enemy_score"])]
+	detail["score"]=score
+	if str(profile.get("id",""))=="you":
+		var archive: Array=ui.career.get("match_archive",[])
+		var j:=archive.size()-(history.size()-index)
+		if j>=0 and j<archive.size():
+			var archived: Dictionary=archive[j]
+			if int(archived.get("number",-1))==int(profile.get("matches",0))-(history.size()-1-index) and int(archived.get("kills",-1))==int(item.get("kills",-2)) and int(archived.get("deaths",-1))==int(item.get("deaths",-2)):
+				for key in ["map","score","news_match","profile_match_id","day","delta"]:
+					if archived.has(key): detail[key]=archived[key]
+	return detail
+
 # Full-width hit target with the existing thumbnail, result and metrics.
 static func wrap(ui,parent: Control,row: HBoxContainer,profile: Dictionary,entry: Dictionary,index: int) -> void:
 	var b: Button = ui._button("",func(): open(ui,profile,entry),false)
