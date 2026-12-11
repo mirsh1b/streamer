@@ -48,8 +48,8 @@ permissions:
   contents: read
 
 env:
-  GODOT_VERSION: '4.8.0'
-  # Godot 4.8-stable release; setup-godot requires the full semver input.
+  GODOT_VERSION: '4.8'
+  # Archive and template paths use 4.8; setup-godot requires full semver 4.8.0.
   GODOT_SETUP_VERSION: '4.8.0'
 
 # Never interrupt an active candidate. New ordinary pushes replace only the
