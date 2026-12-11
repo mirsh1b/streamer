@@ -1936,7 +1936,7 @@ func _run_match() -> void:
 		# simulation work toward pacing rather than sleeping on top of it.
 		var step := mini(SEARCH_STEP_MINUTES,SEARCH_LIMIT_MINUTES-waited_minutes)
 		if step<=0: break
-		var interval := float(step)/CLOCK_MINUTES_PER_SECOND/maxf(1.0,clock_speed)*maxf(0.05,match_pacing_scale)
+		var interval: float = 0.0 if is_equal_approx(clock_speed,CLOCK_MAX_SPEED) else float(step)/CLOCK_MINUTES_PER_SECOND/maxf(1.0,clock_speed)*maxf(0.05,match_pacing_scale)
 		var delay := maxf(0.0,interval-float(last_step_us)/1000000.0)
 		if delay>0.0:
 			await get_tree().create_timer(delay).timeout
@@ -4900,8 +4900,11 @@ func _refresh_time_controls() -> void:
 		if not is_instance_valid(button) or button.is_queued_for_deletion():
 			clock_speed_buttons.remove_at(index)
 			continue
-		if button.disabled!=speed_disabled: button.disabled=speed_disabled
-		var selected:=is_equal_approx(float(button.get_meta("clock_speed")),shown_speed)
+		var button_speed: float = float(button.get_meta("clock_speed"))
+		var unsupported_mode_speed: bool = (room_clock and not button_speed in ROOM_CLOCK_SPEEDS) or (dm_clock and is_equal_approx(button_speed,CLOCK_MAX_SPEED))
+		var button_disabled: bool = speed_disabled or unsupported_mode_speed
+		if button.disabled!=button_disabled: button.disabled=button_disabled
+		var selected:=is_equal_approx(button_speed,shown_speed)
 		if button.button_pressed!=selected: button.set_pressed_no_signal(selected)
 	for index in range(clock_sleep_buttons.size()-1,-1,-1):
 		var button := clock_sleep_buttons[index]
