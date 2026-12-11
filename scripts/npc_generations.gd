@@ -12,6 +12,7 @@ const Market = preload("res://scripts/club_market.gd")
 const Schema = preload("res://scripts/save_schema.gd")
 const REVIEW_INTERVAL := 28
 const MAX_REPLACEMENTS := 12
+const SCREAM_ID := "npc_0319"
 const FIRST_ID := 1000
 const Blueprint = preload("res://scripts/generation_blueprint.gd")
 const Dates = preload("res://scripts/career_dates.gd")
@@ -274,7 +275,6 @@ static func distribution(c: Dictionary, day: int) -> Dictionary:
 # Restore ScreaM from the retired archive when upgrading an existing save.
 # The replacement NPC remains active; no existing career or FACEIT Elo is discarded.
 static func _restore_scream_prime(c: Dictionary,day: int,s: Dictionary) -> void:
-	const SCREAM_ID := "npc_0319"
 	var retired: Dictionary=s.get("retired",{}) if s.get("retired",{}) is Dictionary else {}
 	if not retired.has(SCREAM_ID):
 		return
