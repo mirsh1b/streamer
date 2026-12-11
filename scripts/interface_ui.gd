@@ -33,6 +33,22 @@ const MAP_COLORS := [Color("#d4a36f"), Color("#c66e50"), Color("#73a585"), Color
 const NAV_ITEMS := [["OVERVIEW","OVERVIEW","ОБЗОР"],["FACEIT","FACEIT","FACEIT"],["AIM","AIM 1V1","АИМ 1 НА 1"],["ROSTER","SQUAD","СОСТАВ"],["SCENE","PRO SCENE","ПРО-СЦЕНА"],["PRO_STATS","PRO STATS","ПРО-СТАТИСТИКА"],["TRAINING","TRAINING","ТРЕНИРОВКИ"],["LADDER","RANKING","РЕЙТИНГ"],["STATS","STATISTICS","СТАТИСТИКА"],["CAREER","TRANSFERS","ТРАНСФЕРЫ"],["TOURNAMENTS","TOURNAMENTS","ТУРНИРЫ"],["SOCIAL","FRIENDS","ДРУЗЬЯ"],["LIVE","LIVE MATCHES","ТЕКУЩИЕ МАТЧИ"],["INBOX","MAIL","ПОЧТА"],["MENU","INTERFACE","ИНТЕРФЕЙС"],["CALENDAR","CALENDAR","КАЛЕНДАРЬ"],["AWARDS","AWARDS","НАГРАДЫ"],["FACEIT_SEASON","FACEIT TOP 20","ТОП-20 FACEIT"]]
 
 const RU := {
+	"Starting main menu": "Запуск главного меню",
+	"Save could not be read; original files retained": "Не удалось прочитать сохранение; исходные файлы сохранены",
+	"Restoring role data": "Восстановление данных ролей",
+	"Loading FACEIT world": "Загрузка мира FACEIT",
+	"World population incomplete; original save retained": "Население мира загружено не полностью; исходное сохранение не изменено",
+	"Restoring live rooms": "Восстановление текущих матчей",
+	"Restoring social and season data": "Восстановление социальных данных и сезона",
+	"Social state initialization failed; original save retained": "Не удалось восстановить социальные данные; исходное сохранение не изменено",
+	"Restoring FACEIT season": "Восстановление сезона FACEIT",
+	"Season initialization failed; original save retained": "Не удалось восстановить сезон; исходное сохранение не изменено",
+	"Restoring professional contract data": "Восстановление профессиональных контрактов",
+	"Restoring NPC finances": "Восстановление финансов NPC",
+	"Restoring tournament calendar": "Восстановление календаря турниров",
+	"Preparing interface": "Подготовка интерфейса",
+	"Building career overview": "Создание главной страницы карьеры",
+	"Ready": "Готово",
 	"Awaiting match acceptance.": "Ожидается подтверждение матча.",
 	"Your party members are on a break.": "У напарников перерыв. Дождись их возвращения.",
 	"Current day cannot be moved back.": "Нельзя менять расписание прошедших дней.",
