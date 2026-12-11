@@ -35,17 +35,38 @@ var simulators: Dictionary = {}
 # scene, career, shared queue or persisted room is touched by these tasks.
 # Join synchronously before publishing/settling, so UI cannot read live engines
 # while they are being mutated. Settlement always keeps original room order.
-# Retain the proven group size/threshold. A malformed restored snapshot may
-# contain duplicate room IDs, which alias a Simulator. Fall back to the exact
-# serial path rather than advancing one engine on two workers.
-static func _round_group_size(games: Array, workers: int) -> int:
-	if workers<=1 or games.size()<MIN_PARALLEL_ROOMS: return 1
-	var seen := {}
-	for game in games:
-		var id := str(game["id"])
-		if seen.has(id): return 1
-		seen[id]=true
-	return ROUND_GROUP_SIZE
+# Small whole ticks retain the proven serial threshold. For larger ticks,
+# distribute rooms evenly over batches, avoiding an undersized serial tail.
+# Scale the target batch with the CPU budget (bounded by existing LIVE room
+# capacity). Duplicate IDs may alias a Simulator, so they remain serial.
+static func _round_group_plan(games: Array,workers: int) -> Array[int]:
+	var count:=games.size()
+	var groups: Array[int]=[]
+	if count==0: return groups
+	var seen: Dictionary={}
+	var serial:=workers<=1 or count<MIN_PARALLEL_ROOMS
+	if not serial:
+		for game in games:
+			var id:=str(game["id"])
+			if seen.has(id):
+				serial=true
+				break
+			seen[id]=true
+	if serial:
+		groups.resize(count)
+		groups.fill(1)
+		return groups
+	var target:=clampi(maxi(ROUND_GROUP_SIZE,workers),ROUND_GROUP_SIZE,CLOCK_ROOM_LIMIT)
+	var batches:=mini(ceili(float(count)/float(target)),maxi(1,floori(float(count)/float(MIN_PARALLEL_ROOMS))))
+	var base:=floori(float(count)/float(batches))
+	var extra:=count%batches
+	for i in range(batches): groups.append(base+int(i<extra))
+	return groups
+
+# Compatibility for diagnostics that only ask about the first group.
+static func _round_group_size(games: Array,workers: int) -> int:
+	var plan:=_round_group_plan(games,workers)
+	return 1 if plan.is_empty() else plan[0]
 
 func _play_round_group(engines: Array, workers: int) -> void:
 	if workers>1 and engines.size()>=MIN_PARALLEL_ROOMS:
@@ -364,16 +385,19 @@ func advance(career: Dictionary, start: int, minutes: int, excluded: Array = [],
 		var recent: Array = s["recent"]
 		var round_games := active.duplicate()
 		var workers := RoundBatch.worker_budget(OS.get_processor_count(),round_games.size(),int(ProjectSettings.get_setting("threading/worker_pool/max_threads",-1)),round_worker_limit) if parallel_rounds and (dedicated_coordinator or OS.get_thread_caller_id()==OS.get_main_thread_id()) else 1
-		var group_size := _round_group_size(round_games,workers)
+		var group_plan := _round_group_plan(round_games,workers)
 		# Reuse the lazy roster index between synchronous groups. Discard it
 		# before every yield, where the UI/controller could replace roster rows.
 		var settlement_index: Dictionary = {}
-		for offset in range(0,round_games.size(),group_size):
+		var cursor:=0
+		for group_size in group_plan:
+			var offset:=cursor
+			cursor+=group_size
 			if tree != null and Time.get_ticks_usec()-slice_started >= 8000:
 				settlement_index.clear()
 				await tree.process_frame
 				slice_started = Time.get_ticks_usec()
-			var last := mini(offset+group_size,round_games.size())
+			var last := cursor
 			var engines: Array = []
 			if workers>1 and last-offset>=MIN_PARALLEL_ROOMS:
 				for i in range(offset,last): engines.append(engine(round_games[i]))
