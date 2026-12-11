@@ -377,7 +377,7 @@ const LINK_ACCENTS := [Color("#ac92ff"),Color("#55e0da"),Color("#f5a46f"),Color(
 static var _identity_banners: Dictionary={}
 
 static func _link_busy(ui) -> bool:
-	return ui.match_busy or ui.activity_busy or ui.planner_running or Accounts.session_busy(ui.career)
+	return ui._faceit_account_busy()
 
 static func _link_eligible(c: Dictionary,slot: String) -> bool:
 	var owned: Dictionary=Accounts.state(c)["own"]
@@ -413,7 +413,7 @@ static func _link_change(ui,slot: String,expected_uid: String,connect: bool) -> 
 	var account: Variant=inventory.get(slot)
 	if not account is Dictionary or account.get("account_uid","")!=expected_uid: return
 	if connect:
-		if not Channels.state(c)["registered"] or not _link_eligible(c,slot) or not Accounts.signed_in(c) or Accounts.active_id(c)!=slot: return
+		if not Channels.state(c)["registered"] or not _link_eligible(c,slot) or not ui._faceit_can_resume() or Accounts.active_id(c)!=slot: return
 		account["link_private_uid"]=expected_uid
 	else:
 		account.erase("link_private_uid")
@@ -447,7 +447,7 @@ static func _identity_account(ui,parent: Control,slot: String,account: Dictionar
 	var accent:=Color("#ff9454")
 	var eligible:=_link_eligible(c,slot)
 	var connected:=_link_connected(c,slot)
-	var active:=Accounts.signed_in(c) and Accounts.active_id(c)==slot
+	var active: bool=ui._faceit_can_resume() and Accounts.active_id(c)==slot
 	var uid:=str(account.get("account_uid",""))
 	var card:=_identity_card(parent,accent if connected else PURPLE.darkened(0.35))
 	card.name="LinkFaceitAccount_"+slot
@@ -558,6 +558,7 @@ static func identity(ui, parent: Control) -> void:
 	palette.name="LinkIdentityAccent"
 	for title in [loc(ui,"Аметист","Amethyst"),loc(ui,"Неон","Neon"),loc(ui,"Закат","Sunset"),loc(ui,"Малина","Rose")]: palette.add_item(title)
 	palette.select(accent_index)
+	palette.item_selected.connect(func(index: int): banner.texture=_identity_banner(index))
 	input_style(palette)
 	editor.add_child(palette)
 	label(editor,loc(ui,"Аватар LINK","LINK avatar"),12,MUTED)
@@ -576,14 +577,15 @@ static func identity(ui, parent: Control) -> void:
 	avatars.add_child(choice)
 	var notice:=label(editor,"",12,RED)
 	notice.hide()
-	var save:=button(ui,editor,loc(ui,"Сохранить профиль","Save profile") if registered else loc(ui,"Создать профиль","Create profile"),func():
+	var save_profile:=func():
 		if _link_busy(ui): return
 		if not Channels.register(ui.career,edit.text):
 			notice.text=loc(ui,"Имя: от 2 до 32 символов.","Name: 2 to 32 characters.")
 			notice.show()
 			return
 		Channels.state(ui.career)["profile_style"]={"accent":palette.selected,"avatar":choice.selected-1,"bio":about.text.strip_edges().left(120)}
-		ui._save_faceit_social(),accent,true)
+		ui._save_faceit_social()
+	var save:=button(ui,editor,loc(ui,"Сохранить профиль","Save profile") if registered else loc(ui,"Создать профиль","Create profile"),save_profile,accent,true)
 	save.name="LinkIdentitySave"
 	edit.text_submitted.connect(func(_value: String): 
 		if not save.disabled: save.pressed.emit())
@@ -602,6 +604,13 @@ static func identity(ui, parent: Control) -> void:
 	var accounts:=_identity_card(right,Color("#ff9454"))
 	label(accounts,loc(ui,"Привязанные аккаунты","Connected accounts"),23)
 	label(accounts,loc(ui,"Управляй личными связями FACEIT. Вход в нужный аккаунт подтверждает доступ к нему.","Manage your private FACEIT connections. Sign into an account to confirm access."),13,MUTED)
+	var manage:=button(ui,accounts,loc(ui,"Войти / выбрать аккаунт FACEIT ↗","Sign in / choose FACEIT account ↗"),func():
+		if _link_busy(ui): return
+		ui.faceit_login_required=not ui._faceit_can_resume()
+		ui._set_faceit_tab("ACCOUNTS"),Color("#ff9454"))
+	manage.name="LinkManageFaceit"
+	manage.disabled=manage.disabled or _link_busy(ui)
+	LinkVisuals.decorate(manage,"FACEIT",Color("#ff9454"),18)
 	if inventory.is_empty(): label(accounts,loc(ui,"У тебя пока нет аккаунтов FACEIT.","You have no FACEIT accounts yet."),14,MUTED)
 	for slot in inventory:
 		var record: Variant=inventory[slot]
