@@ -561,12 +561,8 @@ static func _audience_card(ui,parent: Control,row: Dictionary,dialog: Window,pro
 	value.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	value.tooltip_text=Audience.tooltip(id,ui.ui_language=="ru")
 	line.add_child(value)
-	if profiles.has(id):
-		var profile: Button=ui._button(_t(ui,"Профиль ↗","Profile ↗"),func():
-			if ui.match_busy or ui.activity_busy or ui.planner_running: return
-			dialog.hide()
-			dialog.queue_free()
-			ui._open_profile(id,"CAREER"),false)
+	if profiles.has(id) and _has_public_profile(ui,id):
+		var profile: Button=ui._button(_t(ui,"Профиль LINK ↗","LINK profile ↗"),_open_news_profile.bind(ui,id,dialog),false)
 		_compact_action(profile)
 		line.add_child(profile)
 	var note: Label=ui._label(_t(ui,"Не подтверждено вне игры","Not verified outside game") if bool(row["estimated"]) else _t(ui,"Публичная аудитория","Public audience"),11,Design.MUTED,false)
