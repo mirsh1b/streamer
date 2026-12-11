@@ -134,14 +134,14 @@ static func factor(p: Dictionary,day: int,activity: String) -> float:
 		"COMPETITION": return base*(0.85 if activity=="FACEIT" else 1.10)
 	return base
 
-static func update(p: Dictionary,day: int,club: String,bench: bool,competitive: bool) -> void:
+static func update(p: Dictionary,day: int,club: String,bench: bool,competitive: bool) -> Dictionary:
 	var saved: Dictionary=p.get("life_rhythm_v2",{})
 	if int(saved.get("day",0))!=day or not saved.get("event") is Dictionary:
 		var daily:=_rhythm(p,day)
 		daily["event"]=_event(p,day,str(daily["focus"]))
 		p["life_rhythm_v2"]=daily
 	var old: Dictionary=p.get("life_phase_v1",{})
-	if int(old.get("day",0))==day and str(old.get("club",""))==club and bool(old.get("bench",false))==bench: return
+	if int(old.get("day",0))==day and str(old.get("club",""))==club and bool(old.get("bench",false))==bench: return Form.ensure(p)
 	var condition:=Form.ensure(p)
 	var mode_now:="NORMAL"
 	var until:=day
@@ -158,3 +158,4 @@ static func update(p: Dictionary,day: int,club: String,bench: bool,competitive: 
 		mode_now="OFFSEASON" if offseason(day) else ("BENCH" if bench else ("COMPETITION" if competitive else "SEASON"))
 	elif formerly_pro or (competitive and interest_trait(p,"TEAM")>=1.0): mode_now="FREE_AGENT"
 	p["life_phase_v1"]={"day":day,"mode":mode_now,"since":int(old.get("since",day)) if str(old.get("mode",""))==mode_now else day,"until":until,"club":club,"bench":bench,"ever_pro":formerly_pro}
+	return condition
