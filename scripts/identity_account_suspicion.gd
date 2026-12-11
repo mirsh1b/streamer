@@ -183,3 +183,28 @@ static func team_conversation(c: Dictionary,ids: Array,event: String,day: int) -
 	var sender_index:=posmod(hash(event+"/speaker"),people.size())
 	var receiver_index:=(sender_index+1+posmod(hash(event+"/listener"),people.size()-1))%people.size()
 	return conversation(c,people[sender_index],people[receiver_index],event,day,true)
+
+
+# Detached observer-only timeline. Conflicting entries are shown as disputed
+# rather than silently promoted to evidence; raw internal identities are not
+# needed for the screen and never returned.
+static func timeline(c: Dictionary,observer: String,uid: String,day: int) -> Array:
+	var unique: Dictionary={}
+	var conflicts: Dictionary={}
+	for raw in _rows(c,observer,uid):
+		var row:=_canonical(raw)
+		if row.is_empty() or int(row["day"])>day or int(row["day"])<day-WINDOW: continue
+		if row["rumor"] and row["origin"]==observer: continue
+		if not row["rumor"] and row["origin"]!=observer: continue
+		var key:=JSON.stringify([row["event"],row["channel"],row["origin"]])
+		if unique.has(key) and unique[key]!=row: conflicts[key]=true
+		else: unique[key]=row
+	var result: Array=[]
+	for key in unique:
+		var row: Dictionary=unique[key]
+		result.append({"day":row["day"],"channel":row["channel"],"kind":"DISPUTED" if conflicts.has(key) else ("HEARSAY" if row["rumor"] else ("SUPPORT" if row["changed"] else "COUNTER"))})
+	result.sort_custom(func(a,b):
+		if a["day"]!=b["day"]: return int(a["day"])>int(b["day"])
+		if a["channel"]!=b["channel"]: return str(a["channel"])<str(b["channel"])
+		return str(a["kind"])<str(b["kind"]))
+	return result
