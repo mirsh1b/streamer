@@ -55,7 +55,7 @@ static func build(ui,page: Control) -> void:
 		subtitle.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		title.add_child(subtitle)
 	else:
-		skin.heading(page,loc(ui,"MONTHLY LADDER","ЛАДДЕР МЕСЯЦА"),loc(ui,"Monthly ranked AIM duels · Top 5 receive in-game cash","Рейтинг AIM-дуэлей за месяц · Топ-5 получают призовые"))
+		skin.heading(page,loc(ui,"MONTHLY LADDER","ЛАДДЕР МЕСЯЦА"),loc(ui,"Monthly ranked AIM duels · Top 5 receive in-game cash","Рейтинг AIM-дуэлей за месяц · Топ-5 получают призовые"),"CHART")
 	var tabs: HBoxContainer = skin.row(page,7)
 	for i in range(sections.size()):
 		var button: Button = skin.action(tabs,str(sections[i]),_navigate.bind(ui,"aim_monthly_view",i),false,selected==i,35)
@@ -107,6 +107,7 @@ static func _prize_panel(ui,parent: Control,skin: Script,days: int,total: int) -
 		var r: HBoxContainer = skin.row(frame,5)
 		var rank: Label = skin.fixed_label("%02d"%(i+1),14,color,30)
 		r.add_child(rank)
+		skin.rank_style(rank,i+1,color)
 		var title: Label = skin.label(loc(ui,"Place %d","%d место")%(i+1),14,WHITE)
 		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		r.add_child(title)
@@ -116,7 +117,10 @@ static func _prize_panel(ui,parent: Control,skin: Script,days: int,total: int) -
 	picture.size_flags_stretch_ratio = 1.0
 	_art(picture,172,true)
 	skin.line(parent,loc(ui,"Days left","Осталось дней"),"%d / %d"%[days,total],ORANGE)
-	skin.meter(parent,float(days),float(total),6)
+	var time_bar: ProgressBar = skin.meter(parent,float(days),float(total),6)
+	time_bar.add_theme_stylebox_override("fill",skin.surface(GOLD,GOLD,0))
+	time_bar.mouse_filter=Control.MOUSE_FILTER_STOP
+	time_bar.tooltip_text=loc(ui,"%d calendar days elapsed","Прошло календарных дней: %d")%maxi(0,total-days)
 
 static func _personal(ui,parent: Control,skin: Script,ranks: Array,own: int,earned: int) -> void:
 	var data: Dictionary = ranks[own-1] if own>0 else {"elo":0,"played":0,"wins":0}
@@ -131,6 +135,8 @@ static func _personal(ui,parent: Control,skin: Script,ranks: Array,own: int,earn
 		var value: Label = skin.strong_label(str(spec[1]),22,spec[2])
 		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		tile.add_child(value)
+	if int(data["played"])>0:
+		skin.line(parent,loc(ui,"Win rate · W / L","Винрейт · В / П"),"%s · %d / %d"%[skin.winrate(int(data["wins"]),int(data["played"])),int(data["wins"]),int(data["played"])-int(data["wins"])])
 	skin.line(parent,loc(ui,"Projected / career prizes","Текущий приз / заработано"),"$%d  /  $%d"%[Monthly.prize(own),earned],GOLD)
 	if own==0:
 		parent.add_child(skin.label(loc(ui,"Play a ranked duel to enter the ladder.","Сыграй рейтинговую дуэль, чтобы получить место."),12,MUTED,true))
@@ -188,7 +194,8 @@ static func _table_row(ui,board: Control,skin: Script,data: Dictionary,rank: int
 	var color := _ink(rank)
 	var frame: VBoxContainer = skin.panel(board,"",ORANGE if own else (color.darkened(0.55) if rank in [1,2,3,4,5] else EDGE),Color("#33271d") if own else DARK.lerp(color,0.10 if rank in [1,2,3,4,5] else 0.02),2 if closed else 3)
 	var r: HBoxContainer = skin.row(frame,5)
-	_cell(ui,skin,r,str(rank) if rank>0 else "—",30,ORANGE if own else color,closed)
+	var rank_label := _cell(ui,skin,r,str(rank) if rank>0 else "—",30,ORANGE if own else color,closed)
+	skin.rank_style(rank_label,rank,ORANGE if own else color,own)
 	var person: HBoxContainer = skin.row(r,4)
 	person.custom_minimum_size.x = _width(ui,80,closed)
 	skin.avatar(person,ui,str(data["id"]),28 if closed else 24)
@@ -272,6 +279,7 @@ class HistoryChart extends Control:
 	func _draw() -> void:
 		var font := ThemeDB.fallback_font
 		var area := _plot()
+		draw_rect(area,Color("#0d1320"))
 		var rank_mode := metric_key=="rank"
 		var tint := ORANGE if rank_mode else VIOLET
 		var ceiling := 1
@@ -282,6 +290,7 @@ class HistoryChart extends Control:
 			var y := area.position.y+area.size.y*float(i)/2.0
 			draw_line(Vector2(area.position.x,y),Vector2(area.end.x,y),EDGE,1.0,true)
 			var tick := roundi(lerpf(1.0,float(ceiling),float(i)/2.0)) if rank_mode else roundi(float(ceiling)*(1.0-float(i)/2.0))
+			if rank_mode and ceiling<=2 and i==1: continue
 			if rank_mode and ceiling==1 and i>0: continue
 			draw_string(font,Vector2(2,y+4),("#" if rank_mode else "")+str(tick),HORIZONTAL_ALIGNMENT_LEFT,-1,11,MUTED)
 		var previous := Vector2.ZERO
@@ -408,6 +417,7 @@ static func _archive(ui,page: Control,skin: Script,s: Dictionary) -> void:
 		card.add_theme_constant_override("separation",2)
 		var pick: Button = skin.action(card,("◆  " if i==index else "")+Dates.month_title(int(month["start"]),ui.ui_language),_select_month.bind(ui,int(month["start"])),false,i==index,29)
 		var card_skin: StyleBoxFlat = skin.surface(Color("#372b21") if i==index else Color("#202737"),GOLD if i==index else EDGE,4)
+		card_skin.border_width_bottom=2 if i==index else 1
 		card_skin.border_width_top=2 if i==index else 1
 		card_skin.shadow_color=Color(GOLD,0.13) if i==index else Color.TRANSPARENT
 		card_skin.shadow_size=4 if i==index else 0
@@ -423,6 +433,7 @@ static func _archive(ui,page: Control,skin: Script,s: Dictionary) -> void:
 		var pos: Label = skin.strong_label("#%d"%int(own["rank"]) if int(own["rank"])>0 else "—",17,ORANGE)
 		place.add_child(pos)
 		card.tooltip_text=loc(ui,"Winner / your place","Победитель / твоё место")+" · %d / $%d"%[rows.size(),int(month["fund"])]
+		pick.tooltip_text=Dates.month_title(int(month["start"]),ui.ui_language)+"\n"+loc(ui,"%d players · %d duels · $%d fund","%d игроков · %d дуэлей · фонд $%d")%[rows.size(),int(month["matches"]),int(month["fund"])]
 	var content: Control = skin.row(page,9) if ui.get_viewport_rect().size.x>=1060 else skin.column(page,8)
 	var left: VBoxContainer = skin.column(content,7)
 	left.size_flags_stretch_ratio=1.5

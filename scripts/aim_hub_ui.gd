@@ -208,7 +208,7 @@ static func line(parent: Control, left: String, right: String, tint: Color = WHI
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	r.add_child(b)
 
-static func heading(parent: Control, title: String, subtitle: String) -> void:
+static func heading(parent: Control, title: String, subtitle: String, glyph: String = "TARGET") -> void:
 	var strip := HBoxContainer.new()
 	strip.add_theme_constant_override("separation",10)
 	parent.add_child(strip)
@@ -217,6 +217,7 @@ static func heading(parent: Control, title: String, subtitle: String) -> void:
 	rail.custom_minimum_size.x=5
 	rail.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	strip.add_child(rail)
+	mark(strip,Vector2(42,42),ORANGE,glyph)
 	var copy := column(strip,2)
 	copy.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	copy.add_child(strong_label(title,28,WHITE,true))
@@ -287,6 +288,33 @@ class ArenaMark extends Control:
 		var center := size*0.5
 		var radius := minf(size.x,size.y)*0.34
 		if radius<=0.0: return
+		if glyph=="CHART":
+			var origin := center+Vector2(-radius*0.9,radius*0.8)
+			draw_line(origin,origin+Vector2(0,-radius*1.65),Color(ink,0.6),1.5,true)
+			draw_line(origin,origin+Vector2(radius*1.8,0),Color(ink,0.6),1.5,true)
+			for i in range(3):
+				var height := radius*(0.62+0.43*i)
+				var rect := Rect2(origin+Vector2(radius*(0.2+0.54*i),-height),Vector2(radius*0.36,height))
+				draw_rect(rect,Color(ink,0.24))
+				draw_rect(rect,ink,false,1.3,true)
+			return
+		if glyph=="HISTORY":
+			draw_arc(center,radius,0,TAU,48,ink,2.0,true)
+			draw_arc(center,radius*1.21,-PI*0.3,PI*1.15,32,Color(ink,0.3),1.0,true)
+			draw_line(center,center+Vector2(0,-radius*0.58),ink,2.0,true)
+			draw_line(center,center+Vector2(radius*0.46,radius*0.18),ink,2.0,true)
+			draw_circle(center,2.0,ink)
+			return
+		if glyph=="CUP":
+			var rim := center+Vector2(0,-radius*0.72)
+			var bowl := PackedVector2Array([rim+Vector2(-radius*0.58,0),rim+Vector2(radius*0.58,0),center+Vector2(radius*0.40,radius*0.30),center+Vector2(0,radius*0.56),center+Vector2(-radius*0.40,radius*0.30)])
+			draw_colored_polygon(bowl,Color(ink,0.22))
+			draw_polyline(PackedVector2Array([bowl[0],bowl[1],bowl[2],bowl[3],bowl[4],bowl[0]]),ink,1.8,true)
+			draw_arc(rim+Vector2(-radius*0.63,radius*0.39),radius*0.37,PI*0.5,PI*1.5,24,ink,1.8,true)
+			draw_arc(rim+Vector2(radius*0.63,radius*0.39),radius*0.37,-PI*0.5,PI*0.5,24,ink,1.8,true)
+			draw_line(bowl[3],center+Vector2(0,radius*0.94),ink,2.0,true)
+			draw_line(center+Vector2(-radius*0.48,radius*0.94),center+Vector2(radius*0.48,radius*0.94),ink,2.0,true)
+			return
 		if glyph=="CASH":
 			for i in range(3):
 				var c := center+Vector2((i-1)*radius*0.65,(1-i)*radius*0.35)
@@ -391,6 +419,8 @@ static func build(ui) -> void:
 		b.name = "AimTab"+tab
 		b.icon = Assets.nav_icon({"DUELS":"AIM","CUPS":"TOURNAMENTS","HISTORY":"STATS","LADDER":"LADDER","MONTHLY":"LADDER"}[tab],false)
 		b.add_theme_color_override("icon_normal_color",ORANGE if ui.aim_tab==tab else MUTED)
+		b.add_theme_color_override("icon_hover_color",ORANGE)
+		b.add_theme_color_override("icon_pressed_color",ORANGE)
 		b.disabled = busy
 	if ui.activity_busy and ui.activity_name == "AIM_DUEL" and ui.aim_tab!="CUPS":
 		var live := panel(page, _localized(ui, "DUEL IN PROGRESS", "ДУЭЛЬ ИДЁТ"), ORANGE)
@@ -441,6 +471,7 @@ static func _queue_widget(ui,parent: Control) -> void:
 	host.add_theme_constant_override("separation",3)
 	var status := label("",12,GREEN)
 	status.name = "AimQueueStatus"
+	status.mouse_filter = Control.MOUSE_FILTER_STOP
 	status.tooltip_text = _localized(ui,"Eligible NPCs currently searching, across all ranked disciplines. Refreshes every 3 game minutes.","Доступные NPC, которые сейчас ищут рейтинговую дуэль. Обновление каждые 3 игровые минуты.")
 	host.add_child(status)
 	var modes := row(host,4)
@@ -479,8 +510,9 @@ static func _duels(ui, page: Control, s: Dictionary, cal: Dictionary) -> void:
 	for i in range(Aim.MODES.size()):
 		var mode: String = Aim.MODES[i]
 		var selected: bool = ui.aim_mode == mode
-		var mode_ink := ORANGE if selected else VIOLET
-		var card := panel(modes, "",mode_ink if selected else LINE,Color("#30241d") if selected else ALT,7)
+		var discipline_ink: Color = [Color("#ffb25f"),Color("#7fcfdc"),Color("#b39aff")][i]
+		var mode_ink := ORANGE if selected else discipline_ink
+		var card := panel(modes, "",mode_ink if selected else discipline_ink.darkened(0.65),Color("#30241d") if selected else ALT.lerp(discipline_ink,0.045),7)
 		var badge_row := row(card,4)
 		mark(badge_row,Vector2(30,26),mode_ink)
 		var code := strong_label("0%d / %s"%[i+1,mode],18,mode_ink)
@@ -501,6 +533,10 @@ static func _duels(ui, page: Control, s: Dictionary, cal: Dictionary) -> void:
 		var discipline_stats := label(_localized(ui,"%d games · %d wins","%d дуэлей · %d побед") % [played,wins],13,MUTED,true)
 		discipline_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		card.add_child(discipline_stats)
+		var rate := meter(card,float(wins),float(maxi(1,played)),4)
+		rate.add_theme_stylebox_override("fill",surface(discipline_ink,discipline_ink,0))
+		rate.mouse_filter=Control.MOUSE_FILTER_STOP
+		rate.tooltip_text=_localized(ui,"Win rate: ","Винрейт: ")+winrate(wins,played)
 	if not offer.is_empty():
 		var invitation := action(left,_localized(ui,"Cash duel invitation available →","Есть предложение денежной дуэли →"),func(): duel_tabs.current_tab = 2,false,false,38)
 		invitation.name = "AimCashInvitation"
@@ -557,6 +593,7 @@ static func _duels(ui, page: Control, s: Dictionary, cal: Dictionary) -> void:
 	slot.name = "AimOpponentSlot"
 	var slot_row := row(slot,6)
 	slot_row.custom_minimum_size.y = 44
+	slot_row.mouse_filter = Control.MOUSE_FILTER_PASS
 	if found: avatar(slot_row,ui,str(p["id"]),36)
 	else: mark(slot_row,Vector2(36,36),MUTED)
 	var info := column(slot_row,1)
@@ -649,7 +686,13 @@ static func _cash_duels(ui, page: Control, offer: Dictionary) -> void:
 		pick.disabled = busy
 	var stakes := row(cash_search,6)
 	for stake in [5,25,50,100,250]:
-		var search := action(stakes,"$%d"%stake,Callable(ui,"_aim_find_money").bind(stake),false,false,44)
+		var available := balance>=stake and not busy and not grouped and reason.is_empty() and offer.is_empty()
+		var stake_card := panel(stakes,"",GOLD.darkened(0.5) if available else LINE,ALT.lerp(GOLD,0.06) if available else PANEL,3)
+		stake_card.add_theme_constant_override("separation",2)
+		var search := action(stake_card,"$%d"%stake,Callable(ui,"_aim_find_money").bind(stake),false,false,36)
+		var pot := label(_localized(ui,"Pot $%d","Банк $%d")%(2*stake),11,GOLD if available else MUTED)
+		pot.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		stake_card.add_child(pot)
 		search.name = "AimCashStake%d"%stake
 		search.tooltip_text = _localized(ui,"Entry $%d · Winner receives $%d","Взнос $%d · Победитель получает $%d")%[stake,2*stake]
 		search.disabled = busy or grouped or not reason.is_empty() or balance<stake or not offer.is_empty()
@@ -813,7 +856,10 @@ static func _cup_card(ui,parent:Control,event:Dictionary,selected:bool,now:int) 
 	hero.add_child(art)
 	var details := row(card,4)
 	details.add_child(fixed_label(str(event["mode"]),12,ink))
-	var format_label := label("BO1 / BO3",12,MUTED)
+	var fee := Aim.entry_fee(event)
+	var format_label := label("BO1 → BO3  ·  "+("$%d"%fee if fee>0 else _localized(ui,"FREE","БЕСПЛАТНО")),11,MUTED)
+	format_label.tooltip_text=_localized(ui,"Entry fee: ","Вступительный взнос: ")+("$%d"%fee if fee>0 else _localized(ui,"Free","Бесплатно"))
+	format_label.mouse_filter=Control.MOUSE_FILTER_STOP
 	format_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	format_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	details.add_child(format_label)
@@ -1561,7 +1607,7 @@ static func _draw_cups(ui,page:Control,data:Dictionary,old_frame:Control=null) -
 	var active: bool=data["active"]
 	var roster: Array=reg["roster"]
 	var capacity := int(reg.get("capacity",8))
-	heading(page,_localized(ui,"Evening circuit","Вечерняя серия кубков"),_localized(ui,"Three daily tournaments · real opponents · single elimination","Три турнира каждый день · реальные соперники · на выбывание"))
+	heading(page,_localized(ui,"Evening circuit","Вечерняя серия кубков"),_localized(ui,"Three daily tournaments · real opponents · single elimination","Три турнира каждый день · реальные соперники · на выбывание"),"CUP")
 	var listing := panel(page,"",LINE,PANEL,8)
 	var cards := HFlowContainer.new()
 	cards.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -1737,7 +1783,7 @@ static func cell(parent: Control, value: String, width: float, tint: Color = WHI
 	return l
 
 static func _history(ui, page: Control, s: Dictionary) -> void:
-	heading(page,_localized(ui,"Duel history","История дуэлей"),_localized(ui,"Career archive · ranked, cups, friendly and cash","Архив карьеры · рейтинг, кубки, товарищеские и денежные"))
+	heading(page,_localized(ui,"Duel history","История дуэлей"),_localized(ui,"Career archive · ranked, cups, friendly and cash","Архив карьеры · рейтинг, кубки, товарищеские и денежные"),"HISTORY")
 	var source: Array = s["history"]
 	var recent_wins := 0
 	for match_row in source:
@@ -1786,14 +1832,20 @@ static func _history(ui, page: Control, s: Dictionary) -> void:
 		var linebox := panel(history,"",ORANGE if selected else LINE,Color("#302319") if selected else ALT,3)
 		var rrow := row(linebox,4)
 		cell(rrow,str(int(r.get("day",1))),37,MUTED)
+		if ui.get_viewport_rect().size.x>=1450.0: avatar(rrow,ui,str(r.get("b","")),24)
 		var opponent := profile_link(ui,rrow,str(r.get("b","")),str(r.get("name","—")),13)
 		opponent.custom_minimum_size.x = 60
-		cell(rrow,str(r.get("mode","—")),52)
+		var type_ink := ORANGE if bool(r.get("ranked",false)) else (GOLD if r.has("money_stake") else (VIOLET if bool(r.get("friendly_challenge",false)) else WHITE))
+		var mode_cell := cell(rrow,str(r.get("mode","—")),52,type_ink)
+		mode_cell.mouse_filter=Control.MOUSE_FILTER_STOP
+		mode_cell.tooltip_text=_localized(ui,"Ranked","Рейтинг") if bool(r.get("ranked",false)) else (_localized(ui,"Cash","Деньги") if r.has("money_stake") else (_localized(ui,"Friendly","Товарищеская") if bool(r.get("friendly_challenge",false)) else _localized(ui,"Cup","Кубок")))
 		var report := action(rrow,"%d:%d" % [int(r.get("our_score",0)),int(r.get("enemy_score",0))],Callable(ui,"_aim_pick_history").bind(int(idx)),false,selected,28)
 		report.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		report.custom_minimum_size.x = 55
 		report.tooltip_text = _localized(ui,"Open duel report","Открыть разбор дуэли")
 		report.add_theme_color_override("font_color",tint)
+		var score_skin := surface(ALT.lerp(tint,0.12),ORANGE if selected else tint.darkened(0.60),3)
+		report.add_theme_stylebox_override("normal",score_skin)
 		cell(rrow,"%+d" % int(r.get("elo_delta",0)) if bool(r.get("ranked",false)) else "—",41,tint)
 	if visible.is_empty():
 		history.add_child(label(_localized(ui,"No duels yet.","Дуэлей пока нет."),16,MUTED,true))
@@ -1832,6 +1884,17 @@ static func _history(ui, page: Control, s: Dictionary) -> void:
 	var outcome := strong_label(_localized(ui,"VICTORY","ПОБЕДА") if bool(last.get("won",false)) else _localized(ui,"DEFEAT","ПОРАЖЕНИЕ"),15,tint)
 	outcome.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	center.add_child(outcome)
+	var score_share := row(center,2)
+	var scores := [maxi(0,int(last.get("our_score",0))),maxi(0,int(last.get("enemy_score",0)))]
+	for side in range(2):
+		if scores[side]==0: continue
+		var segment := ColorRect.new()
+		segment.color = GREEN if side==0 else RED
+		segment.custom_minimum_size.y=4
+		segment.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		segment.size_flags_stretch_ratio=float(scores[side])
+		segment.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		score_share.add_child(segment)
 	var b := column(duel,4)
 	avatar(b,ui,str(last.get("b","")),46)
 	var enemy_link := profile_link(ui,b,str(last.get("b","")),str(last.get("name","—")),16)
@@ -1881,6 +1944,7 @@ class DuelMomentum extends Control:
 	func _ready() -> void:
 		custom_minimum_size = Vector2(0,94)
 		mouse_filter = Control.MOUSE_FILTER_STOP
+		tooltip_text = " "
 		resized.connect(queue_redraw)
 	func _draw() -> void:
 		if points.is_empty(): return
@@ -1897,18 +1961,28 @@ class DuelMomentum extends Control:
 		for i in range(points.size()):
 			var p: Dictionary = points[i]
 			var point := Vector2(area.position.x+area.size.x*float(i+1)/points.size(),zero-float(p["diff"])/bound*area.size.y*0.5)
-			var ink := GREEN if int(p["diff"])>=0 else RED
+			var ink := GREEN if point.y<zero or (is_equal_approx(point.y,zero) and last.y<=zero) else RED
+			var start_zero := is_equal_approx(last.y,zero)
+			var end_zero := is_equal_approx(point.y,zero)
+			# Round differences change by exactly one, so sign changes pass
+			# through zero. Avoid duplicate vertices on those endpoints.
+			if start_zero and not end_zero:
+				draw_colored_polygon(PackedVector2Array([last,point,Vector2(point.x,zero)]),Color(ink,0.10))
+			elif end_zero and not start_zero:
+				draw_colored_polygon(PackedVector2Array([last,point,Vector2(last.x,zero)]),Color(ink,0.10))
+			elif not start_zero and not end_zero:
+				draw_colored_polygon(PackedVector2Array([last,point,Vector2(point.x,zero),Vector2(last.x,zero)]),Color(ink,0.10))
 			draw_line(last,point,Color(ink,0.2),5.0,true)
 			draw_line(last,point,ink,2.0,true)
 			draw_circle(point,2.8,ink)
 			last = point
 		draw_string(font,Vector2(area.position.x,size.y-3),"0",HORIZONTAL_ALIGNMENT_LEFT,-1,10,MUTED)
 		draw_string(font,Vector2(area.end.x-15,size.y-3),str(points.size()),HORIZONTAL_ALIGNMENT_LEFT,-1,10,MUTED)
-	func _gui_input(event: InputEvent) -> void:
-		if event is InputEventMouseMotion and not points.is_empty():
-			var index := clampi(roundi((event.position.x-31)/maxf(1.0,size.x-46)*points.size())-1,0,points.size()-1)
-			var p: Dictionary = points[index]
-			tooltip_text = ("Раунд %d · %d:%d" if ru else "Round %d · %d:%d")%[index+1,int(p["a"]),int(p["b"])]
+	func _get_tooltip(at: Vector2) -> String:
+		if points.is_empty(): return ""
+		var index := clampi(roundi((at.x-31)/maxf(1.0,size.x-46)*points.size())-1,0,points.size()-1)
+		var p: Dictionary = points[index]
+		return ("Раунд %d · %d:%d · отрыв %+d" if ru else "Round %d · %d:%d · lead %+d")%[index+1,int(p["a"]),int(p["b"]),int(p["diff"])]
 
 static func _round_breakdown(ui,detail: Control,last: Dictionary) -> void:
 	var data := round_report(last)
@@ -1965,7 +2039,7 @@ static func _ladder_width(ui, index: int) -> float:
 	return base[index]*factor
 
 static func _ladder(ui, page: Control, s: Dictionary) -> void:
-	heading(page,_localized(ui,"AIM HUB ladder","Ладдер AIM HUB"),_localized(ui,"Global ranking · All disciplines · Earned Elo","Общий рейтинг · Все дисциплины · Заработанный Elo"))
+	heading(page,_localized(ui,"AIM HUB ladder","Ладдер AIM HUB"),_localized(ui,"Global ranking · All disciplines · Earned Elo","Общий рейтинг · Все дисциплины · Заработанный Elo"),"CHART")
 	var ranks := Aim.ladder(ui.career)
 	var own_rank := 0
 	var own_row: Dictionary = {}
@@ -2024,6 +2098,15 @@ static func _ladder(ui, page: Control, s: Dictionary) -> void:
 		my_page.disabled = own_rank>current*page_size and own_rank<=mini(limit,(current+1)*page_size)
 	board.add_child(label(_localized(ui,"Only players with ranked duels have a place. New players start at 0 Elo.","Место получают только сыгравшие рейтинговую дуэль. Новые игроки начинают с 0 Elo.") if int(s["rating_version"])>=Aim.RATING_VERSION else _localized(ui,"Legacy rating history is preserved.","История прежнего рейтинга сохранена."),12,MUTED,true))
 
+# A small fixed-width rank plaque, shared by lifetime and seasonal boards.
+static func rank_style(rank_label: Label,rank: int,tint: Color,own: bool=false) -> void:
+	if rank<1 or (rank>5 and not own): return
+	rank_label.add_theme_font_size_override("font_size",14)
+	var plate := surface(Color("#19202b").lerp(tint,0.15),tint.darkened(0.42),0)
+	plate.set_corner_radius_all(5)
+	plate.border_width_bottom=2
+	rank_label.add_theme_stylebox_override("normal",plate)
+
 static func _ladder_row(ui, board: Control, p: Dictionary, rank: int, s: Dictionary) -> void:
 	var own: bool = p["id"]=="you"
 	var medals := [GOLD,Color("#bac9e5"),Color("#dc9c74")]
@@ -2031,7 +2114,8 @@ static func _ladder_row(ui, board: Control, p: Dictionary, rank: int, s: Diction
 	var fill := Color("#33271d") if own else (PANEL.lerp(rank_ink,0.12) if rank in [1,2,3] else (ALT if rank%2==0 else PANEL))
 	var c := panel(board,"",ORANGE if own else (rank_ink.darkened(0.55) if rank in [1,2,3] else LINE),fill,3)
 	var r := row(c,5)
-	cell(r,str(rank) if rank>0 else "—",_ladder_width(ui,0),ORANGE if own else rank_ink)
+	var rank_label := cell(r,str(rank) if rank>0 else "—",_ladder_width(ui,0),ORANGE if own else rank_ink)
+	rank_style(rank_label,rank,ORANGE if own else rank_ink,own)
 	var person := row(r,4)
 	person.custom_minimum_size.x = 100
 	avatar(person,ui,str(p["id"]),24)
