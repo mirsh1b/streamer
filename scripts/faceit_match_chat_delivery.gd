@@ -152,29 +152,29 @@ const THEMES := {
     "good": [
       [
         "хорошо довели момент",
-        "closed that play well"
+        null
       ],
       [
         "важно закрепить результат",
-        "need to build on that result"
+        null
       ],
       [
         "вот так надо заканчивать раунд",
-        "that's how to close a round"
+        null
       ]
     ],
     "bad": [
       [
         "свою игру тоже надо поправить",
-        "need to fix my own game too"
+        null
       ],
       [
         "давайте каждый подумает, что улучшить",
-        "everyone think what to improve"
+        null
       ],
       [
         "разберём свои решения после игры",
-        "review our own decisions afterwards"
+        null
       ]
     ]
   },
@@ -182,29 +182,29 @@ const THEMES := {
     "good": [
       [
         "вместе проще играть",
-        "easier when we play together"
+        null
       ],
       [
         "хорошо чувствуем друг друга",
-        "nice understanding between us"
+        null
       ],
       [
         "такие связки надо сохранять",
-        "keep that coordination"
+        null
       ]
     ],
     "bad": [
       [
         "давайте больше инфы друг другу",
-        "let's share more info"
+        null
       ],
       [
         "надо понимать, кто что делает",
-        "need to know what everyone is doing"
+        null
       ],
       [
         "попробуем сыграть более вместе",
-        "let's play closer together"
+        null
       ]
     ]
   },
@@ -212,29 +212,29 @@ const THEMES := {
     "good": [
       [
         "погнали дальше",
-        "keep it going"
+        null
       ],
       [
         "не сбавляем",
-        "don't slow down"
+        null
       ],
       [
         "ещё раунд заберём постараемся",
-        "let's try to take another"
+        null
       ]
     ],
     "bad": [
       [
         "ещё ничего не закончено",
-        "nothing's over yet"
+        null
       ],
       [
         "давайте следующий заберём",
-        "let's take the next one"
+        null
       ],
       [
         "надо собраться и дальше работать",
-        "regroup and keep working"
+        null
       ]
     ]
   },
@@ -242,29 +242,29 @@ const THEMES := {
     "good": [
       [
         "спокойно продолжаем",
-        "stay calm and keep going"
+        null
       ],
       [
         "не торопимся дальше",
-        "no need to rush"
+        null
       ],
       [
         "играем свою игру",
-        "play our own game"
+        null
       ]
     ],
     "bad": [
       [
         "без паники, один раунд за раз",
-        "no panic, one round at a time"
+        null
       ],
       [
         "ничего, продолжаем спокойно",
-        "it's fine, keep calm"
+        null
       ],
       [
         "не надо давить друг на друга",
-        "no need to pressure each other"
+        null
       ]
     ]
   },
@@ -272,29 +272,29 @@ const THEMES := {
     "good": [
       [
         "хорошо, что не молчим",
-        "good that we're communicating"
+        null
       ],
       [
         "так и подсказываем друг другу",
-        "keep giving each other info"
+        null
       ],
       [
         "каждый может помочь решить раунд",
-        "everyone can help solve the round"
+        null
       ]
     ],
     "bad": [
       [
         "предлагайте варианты, не молчите",
-        "offer ideas, don't go quiet"
+        null
       ],
       [
         "если видите возможность, говорите",
-        "if you see an opportunity, call it"
+        null
       ],
       [
         "не ждём, что один всё решит",
-        "don't wait for one person to fix everything"
+        null
       ]
     ]
   },
@@ -302,29 +302,29 @@ const THEMES := {
     "good": [
       [
         "решения тоже важны",
-        "decisions matter too"
+        null
       ],
       [
         "надо и дальше читать игру",
-        "keep reading the game"
+        null
       ],
       [
         "не только стрельба решает",
-        "not just about shooting"
+        null
       ]
     ],
     "bad": [
       [
         "посмотрим, что можно прочитать иначе",
-        "let's see what we can read differently"
+        null
       ],
       [
         "надо учитывать их ответы",
-        "need to consider their responses"
+        null
       ],
       [
         "не повторяем одно решение на автомате",
-        "don't repeat the same decision automatically"
+        null
       ]
     ]
   },
@@ -332,29 +332,29 @@ const THEMES := {
     "good": [
       [
         "отмечаем полезную инфу",
-        "note the useful info"
+        null
       ],
       [
         "продолжаем подсказывать",
-        "keep sharing feedback"
+        null
       ],
       [
         "вот так и учимся",
-        "that's how we learn"
+        null
       ]
     ],
     "bad": [
       [
         "давайте конкретно, что не сработало",
-        "let's be specific about what failed"
+        null
       ],
       [
         "говорите, если план не получается",
-        "say if the plan isn't working"
+        null
       ],
       [
         "лучше полезная инфа, чем спор",
-        "useful info beats arguing"
+        null
       ]
     ]
   },
@@ -362,29 +362,29 @@ const THEMES := {
     "good": [
       [
         "закупку тоже учитываем",
-        "keep the buy in mind"
+        null
       ],
       [
         "без лишних рисков",
-        "avoid unnecessary risks"
+        null
       ],
       [
         "сохраняем ресурсы",
-        "preserve resources"
+        null
       ]
     ],
     "bad": [
       [
         "посмотрим общий банк",
-        "check the team economy"
+        null
       ],
       [
         "не усложняем следующий раунд",
-        "don't make the next round harder"
+        null
       ],
       [
         "сначала решаем по закупу",
-        "sort the buy first"
+        null
       ]
     ]
   },
@@ -392,29 +392,29 @@ const THEMES := {
     "good": [
       [
         "помогаем друг другу",
-        "keep helping each other"
+        null
       ],
       [
         "гранаты и размены важны",
-        "utility and trades matter"
+        null
       ],
       [
         "держимся вместе",
-        "stick together"
+        null
       ]
     ],
     "bad": [
       [
         "попробуем лучше поддержать друг друга",
-        "let's support each other better"
+        null
       ],
       [
         "согласуем флешки заранее",
-        "coordinate flashes first"
+        null
       ],
       [
         "не остаёмся по одному",
-        "don't get isolated"
+        null
       ]
     ]
   },
@@ -422,29 +422,29 @@ const THEMES := {
     "good": [
       [
         "заходим под размен",
-        "go in with trades"
+        null
       ],
       [
         "держим темп",
-        "keep the pace"
+        null
       ],
       [
         "пользуемся моментом",
-        "use the opening"
+        null
       ]
     ],
     "bad": [
       [
         "не пикаем по одному",
-        "don't peek one by one"
+        null
       ],
       [
         "лучше заходить вместе",
-        "better to go in together"
+        null
       ],
       [
         "не форсируем лишние дуэли",
-        "don't force extra duels"
+        null
       ]
     ]
   }
@@ -512,8 +512,8 @@ static func decorate(words: Dictionary,p: Dictionary,voice: Dictionary,topic: St
 
 # Fan language reflects fictional individual restraint, not pro status (which
 # remains a hard gate in the caller). No friendship is actually created.
-const FAN_LOW := [["{name}, респект за игру","respect, {name}"],["{name}, приятно встретить на сервере","nice to see you on the server, {name}"],["gl hf, {name}","gl hf, {name}"],["{name}, удачной игры","have a good game, {name}"]]
-const FAN_HIGH := [["ебать, {name}, можно после игры в друзья?","holy shit, {name}, mind if I add you after?"],["{name}, не ожидал тебя встретить, жесть","didn't expect to see you here, {name}, wild"],["{name}, легенда, можно потом добавить?","legend {name}, can I add you later?"],["{name}, вот это лобби, ахах","what a lobby, {name}, haha"],["{name}, реально рад, что попались вместе","really happy to share a server with you, {name}"],["{name}, можно после катки написать?","{name}, mind if I message you after?"]]
+const FAN_LOW := [["{name}, респект за игру",null],["{name}, приятно встретить на сервере",null],[null,"gl hf, {name}"],["{name}, удачной игры",null]]
+const FAN_HIGH := [["ебать, {name}, можно после игры в друзья?",null],["{name}, не ожидал тебя встретить, жесть",null],["{name}, легенда, можно потом добавить?",null],["{name}, вот это лобби, ахах",null],["{name}, реально рад, что попались вместе",null],["{name}, можно после катки написать?",null]]
 static func fan(name: String,voice: Dictionary,rng: RandomNumberGenerator) -> Dictionary:
 	var quiet: bool=str(voice.get("style","")) in ["RESERVED","ANALYTICAL","CALM"] or float(voice.get("sociability",50))<45.0
 	var bank: Array=FAN_LOW if quiet else FAN_HIGH
