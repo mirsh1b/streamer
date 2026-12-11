@@ -144,20 +144,8 @@ func _build_settings() -> void:
 	vsync_toggle.button_pressed = bool(settings_values["vsync"])
 	display.add_child(vsync_toggle)
 	var interface := _panel(left)
-	_section(interface,_local("02   ИНТЕРФЕЙС","02   INTERFACE"),_local("Язык, масштаб и переходы","Language, scale and transitions"))
-	var prefs := HBoxContainer.new()
-	prefs.add_theme_constant_override("separation",10)
-	interface.add_child(prefs)
-	var lang := VBoxContainer.new()
-	lang.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	prefs.add_child(lang)
-	language_option = _option(lang,"LANGUAGE",["English","Русский"],1 if ui_language == "ru" else 0)
-	var scale := VBoxContainer.new()
-	scale.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	prefs.add_child(scale)
-	# The current interface scale is fixed by InterfaceUI, not a saved per-menu selection.
-	var fixed_scale := _option(scale,"UI SCALE",InterfaceUI.SCALE_LABELS,InterfaceUI.scale_index(ui_scale))
-	fixed_scale.disabled = InterfaceUI.SCALE_LABELS.size() <= 1
+	_section(interface,"02   ИНТЕРФЕЙС","Масштаб и переходы")
+	interface.add_child(_label("Масштаб интерфейса · %d%%"%roundi(InterfaceUI.SCALE_DEFAULT*100.0),16,BRAND_WHITE))
 	animation_toggle = CheckButton.new()
 	animation_toggle.text = _t("PAGE ANIMATIONS")
 	animation_toggle.button_pressed = animate_pages
