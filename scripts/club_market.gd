@@ -7,6 +7,7 @@ const Respect = preload("res://scripts/player_respect.gd")
 # A single persistent roster/finance ledger; FACEIT IDs remain the source of player identity.
 const Data = preload("res://scripts/game_data.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
+const Dialogue = preload("res://scripts/social_dialogue.gd")
 const LinkConnections = preload("res://scripts/link_faceit_connections.gd")
 const Form = preload("res://scripts/player_form.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
@@ -718,32 +719,79 @@ static func advance(c: Dictionary, through_day: int = -1, tree: SceneTree = null
 
 # Living World remains the source of player relationships and career history.
 # Market contracts are the sole authority for professional membership.
-static func _remember_team_friends(social: Dictionary, own_id: String, team_ids: Array) -> void:
-	var stored: Variant = social.get("team_friends",[])
-	var friends: Array = stored if stored is Array else []
+static func _account_social_for(c: Dictionary,member_id: String,index: Dictionary) -> Dictionary:
+	if member_id == "you":
+		var raw_player: Variant = c.get("faceit_social",{})
+		return raw_player if raw_player is Dictionary else {}
+	var person: Dictionary = index.get(member_id,{})
+	if person.is_empty():
+		return {}
+	var payload: Variant = person.get("faceit_account_payload",{})
+	var raw_social: Variant = payload.get("faceit_social",person.get("faceit_social",{})) if payload is Dictionary else person.get("faceit_social",{})
+	return raw_social if raw_social is Dictionary else {}
+
+static func _team_friend_allowed(c: Dictionary,own_id: String,friend_id: String,own_social: Dictionary,index: Dictionary) -> bool:
+	var own_blocked: Variant = own_social.get("blocked",[])
+	if own_blocked is Array and (friend_id in own_blocked or Accounts.owner_id(friend_id) in own_blocked):
+		return false
+	var friend_social := _account_social_for(c,friend_id,index)
+	var friend_blocked: Variant = friend_social.get("blocked",[])
+	if friend_blocked is Array and (own_id in friend_blocked or Accounts.owner_id(own_id) in friend_blocked):
+		return false
+	return true
+
+static func _remember_team_friends(c: Dictionary,social: Dictionary,own_id: String,team_ids: Array,club_tag: String,index: Dictionary) -> void:
+	var raw_team: Variant = social.get("team_friends",[])
+	var team_friends: Array = raw_team.duplicate() if raw_team is Array else []
+	var raw_friends: Variant = social.get("friends",[])
+	var friends: Array = raw_friends.duplicate() if raw_friends is Array else []
+	var raw_links: Variant = social.get("friend_links",{})
+	var links: Dictionary = raw_links if raw_links is Dictionary else {}
+	var raw_requests: Variant = social.get("friend_requests",{})
+	var requests: Dictionary = raw_requests if raw_requests is Dictionary else {}
 	for raw in team_ids:
 		var friend_id := str(raw)
-		if friend_id.is_empty() or friend_id == own_id or friends.has(friend_id):
+		if friend_id.is_empty() or friend_id == own_id or not _team_friend_allowed(c,own_id,friend_id,social,index):
 			continue
-		friends.append(friend_id)
+		if not team_friends.has(friend_id):
+			team_friends.append(friend_id)
+		if not friends.has(friend_id):
+			friends.append(friend_id)
+		Dialogue.sync_team_status(c,social,friend_id,true,club_tag)
+		var request: Variant = requests.get(friend_id,{})
+		if request is Dictionary and str(request.get("status","")) in ["PENDING","INCOMING"]:
+			request["status"] = "ACCEPTED"
+			request["resolved"] = int(c.get("day",1))
+			request["reason"] = "TEAMMATE"
+			requests[friend_id] = request
+	# Former teammates remain friends, but their active roster spell closes.
+	for raw_former in team_friends.duplicate():
+		var former_id := str(raw_former)
+		if former_id.is_empty() or former_id == own_id or team_ids.has(former_id) or not friends.has(former_id):
+			continue
+		Dialogue.sync_team_status(c,social,former_id,false)
+	team_friends.sort()
 	friends.sort()
-	social["team_friends"] = friends
+	social["team_friends"] = team_friends
+	social["friends"] = friends
+	social["friend_links"] = links
+	social["friend_requests"] = requests
 
-static func _remember_person_team_friends(p: Dictionary, team_ids: Array) -> void:
+static func _remember_person_team_friends(c: Dictionary,p: Dictionary,team_ids: Array,club_tag: String,index: Dictionary) -> void:
 	var payload: Variant = p.get("faceit_account_payload",{})
 	var raw_social: Variant = payload.get("faceit_social",p.get("faceit_social",{})) if payload is Dictionary else p.get("faceit_social",{})
 	var social: Dictionary = raw_social.duplicate(true) if raw_social is Dictionary else {}
-	_remember_team_friends(social,str(p.get("id","")),team_ids)
+	_remember_team_friends(c,social,str(p.get("id","")),team_ids,club_tag,index)
 	if payload is Dictionary and not payload.is_empty():
 		payload["faceit_social"] = social
 		p["faceit_account_payload"] = payload
 	else:
 		p["faceit_social"] = social
 
-static func _remember_human_team_friends(c: Dictionary, team_ids: Array) -> void:
+static func _remember_human_team_friends(c: Dictionary,team_ids: Array,club_tag: String,index: Dictionary) -> void:
 	var raw_social: Variant = c.get("faceit_social",{})
 	var social: Dictionary = raw_social.duplicate(true) if raw_social is Dictionary else {}
-	_remember_team_friends(social,"you",team_ids)
+	_remember_team_friends(c,social,"you",team_ids,club_tag,index)
 	c["faceit_social"] = social
 
 # Record each roster as a reciprocal FACEIT friend group. Team links are
@@ -769,14 +817,12 @@ static func _sync_team_friend_links(c: Dictionary, s: Dictionary, index: Diction
 			if member.has("retired_day") or bool(member.get("faceit_no_account",false)):
 				continue
 			team_ids.append(member_id)
-		if str(tag) == human_tag:
-			team_ids.append("you")
 		for member_id in team_ids:
 			if member_id == "you":
 				var npc_ids: Array = team_ids.filter(func(value): return str(value) != "you")
-				_remember_human_team_friends(c,npc_ids)
+				_remember_human_team_friends(c,npc_ids,str(tag),index)
 			elif index.has(member_id):
-				_remember_person_team_friends(index[member_id],team_ids)
+				_remember_person_team_friends(c,index[member_id],team_ids,str(tag),index)
 	return complete
 
 static func _sync_life(c: Dictionary, s: Dictionary, day: int, known_players: Dictionary = {}) -> void:
