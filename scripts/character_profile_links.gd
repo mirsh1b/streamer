@@ -42,10 +42,13 @@ static func _label(text: String, size_value: int, tint: Color) -> Label:
 	l.clip_text=true
 	return l
 
-static func _pulse(button: Button, skin: StyleBoxFlat, arrow: Label, accent: Color, on: bool, animate: bool) -> void:
-	if not is_instance_valid(button) or not is_instance_valid(arrow) or button.disabled or not button.is_inside_tree(): return
-	var old: Variant=button.get_meta("platform_hover_tween") if button.has_meta("platform_hover_tween") else null
-	if old is Tween and old.is_valid(): old.kill()
+static func _pulse(button: Button, skin: StyleBoxFlat, arrow: Label, accent: Color, on: bool, animate: bool, tween_slot: Array[Tween]) -> void:
+	if not is_instance_valid(button) or not is_instance_valid(arrow) or button.disabled or not button.is_inside_tree() or button.is_queued_for_deletion(): return
+	# Each button owns an initialized animation slot, without dynamic metadata.
+	if not tween_slot.is_empty():
+		var old: Tween=tween_slot[0]
+		if old!=null and old.is_valid(): old.kill()
+		tween_slot.clear()
 	var bg := Color("#142233").lerp(accent,0.18 if on else 0.075)
 	var edge := accent if on else accent.darkened(0.48)
 	if not animate:
@@ -58,7 +61,7 @@ static func _pulse(button: Button, skin: StyleBoxFlat, arrow: Label, accent: Col
 	t.tween_property(skin,"bg_color",bg,0.19)
 	t.tween_property(skin,"border_color",edge,0.19)
 	t.tween_property(arrow,"modulate",Color.WHITE if on else Color(1,1,1,0.72),0.19)
-	button.set_meta("platform_hover_tween",t)
+	tween_slot.append(t)
 
 static func _platform_button(ui, parent: Control, id: String, key: String, title: String, subtitle: String, accent: Color, unavailable: bool) -> void:
 	var button := Button.new()
@@ -108,10 +111,11 @@ static func _platform_button(ui, parent: Control, id: String, key: String, title
 	arrow.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	arrow.modulate=Color(1,1,1,0.72)
 	row.add_child(arrow)
-	button.mouse_entered.connect(func(): _pulse(button,normal,arrow,accent,true,bool(ui.animate_pages)))
-	button.mouse_exited.connect(func(): _pulse(button,normal,arrow,accent,button.has_focus(),bool(ui.animate_pages)))
-	button.focus_entered.connect(func(): _pulse(button,normal,arrow,accent,true,bool(ui.animate_pages)))
-	button.focus_exited.connect(func(): _pulse(button,normal,arrow,accent,button.is_hovered(),bool(ui.animate_pages)))
+	var tween_slot: Array[Tween]=[]
+	button.mouse_entered.connect(func(): _pulse(button,normal,arrow,accent,true,bool(ui.animate_pages),tween_slot))
+	button.mouse_exited.connect(func(): _pulse(button,normal,arrow,accent,button.has_focus(),bool(ui.animate_pages),tween_slot))
+	button.focus_entered.connect(func(): _pulse(button,normal,arrow,accent,true,bool(ui.animate_pages),tween_slot))
+	button.focus_exited.connect(func(): _pulse(button,normal,arrow,accent,button.is_hovered(),bool(ui.animate_pages),tween_slot))
 	button.pressed.connect(open_platform.bind(ui,id,key,unavailable))
 
 static func faceit_button(ui, parent: Control, p: Dictionary) -> void:
@@ -178,6 +182,41 @@ static func open_faceit(ui, id: String, unavailable: bool = false) -> void:
 	ui._show_page("PROFILE")
 	if is_instance_valid(ui.page_scroll): ui.page_scroll.set_deferred("scroll_vertical",0)
 
+# A compact pre-debut state, not fake zero-valued match metrics.
+static func empty_pro(ui,parent: Control,current_team: String="") -> void:
+	var frame := PanelContainer.new()
+	frame.name="ProfileProEmptyState"
+	frame.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	frame.add_theme_stylebox_override("panel",_skin(CYAN,Color("#112b35"),Color("#315361")))
+	parent.add_child(frame)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation",10)
+	frame.add_child(row)
+	var badge := VBoxContainer.new()
+	badge.custom_minimum_size.x=48
+	badge.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	badge.add_theme_constant_override("separation",1)
+	row.add_child(badge)
+	var count := _label("00",24,CYAN)
+	count.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	badge.add_child(count)
+	var unit := _label(loc(ui,"MAPS","КАРТ"),10,MUTED)
+	unit.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	badge.add_child(unit)
+	var words := VBoxContainer.new()
+	words.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	words.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	words.add_theme_constant_override("separation",3)
+	row.add_child(words)
+	var title := _label(loc(ui,"AWAITING FIRST OFFICIAL MAP","ДО ПЕРВОЙ ОФИЦИАЛЬНОЙ КАРТЫ"),13,WHITE)
+	title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	title.clip_text=false
+	words.add_child(title)
+	var detail := _label(loc(ui,"Rating and match history will appear after the first official result.","Рейтинг и история появятся после первой официальной карты.") if current_team.is_empty() else loc(ui,"No official results in the archive yet.","В архиве пока нет официальных результатов."),12,MUTED)
+	detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	detail.clip_text=false
+	words.add_child(detail)
+
 static func pro_card(ui, parent: Control, p: Dictionary, current_team: String) -> void:
 	var id := str(p["id"])
 	# A public smurf must not reveal the owner's professional identity.
@@ -190,7 +229,9 @@ static func pro_card(ui, parent: Control, p: Dictionary, current_team: String) -
 		var empty_metrics := VBoxContainer.new()
 		empty_metrics.name="CharacterProMetrics"
 		card.add_child(empty_metrics)
-		_render(ui,empty_metrics,played,"")
+		empty_metrics.set_meta("pro_maps",0)
+		empty_metrics.set_meta("pro_team","")
+		empty_pro(ui,empty_metrics,current_team)
 		return
 	var hint: Label = ui._label(loc(ui,"Official competitive maps only · available archive","Только официальные карты · доступный архив"),12,MUTED,false)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
