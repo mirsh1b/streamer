@@ -119,9 +119,9 @@ static func current_team_friend_ids(c: Dictionary, id: String) -> Array:
 	var own_blocked: Array = []
 	if id == "you":
 		tag = str(c.get("pro_career",{}).get("contract",{}).get("tag",""))
-		var player_social: Variant = c.get("faceit_social",{})
-		if player_social is Dictionary and player_social.get("blocked",[]) is Array:
-			own_blocked = player_social.get("blocked",[])
+		var initial_player_social: Variant = c.get("faceit_social",{})
+		if initial_player_social is Dictionary and initial_player_social.get("blocked",[]) is Array:
+			own_blocked = initial_player_social.get("blocked",[])
 	else:
 		var own_person := Accounts.owner(c,id)
 		if own_person.is_empty() or own_person.has("retired_day") or bool(own_person.get("faceit_no_account",false)):
