@@ -401,6 +401,48 @@ static func finish_due(c: Dictionary,at: int) -> void:
 			_settle_scrim(c,teams,job["result"],int(job["round_count"]),day)
 		pending.pop_front()
 
+# Fixed, disjoint physical rosters are the only safe scrim batching unit.
+# Alias slots, a human, malformed plans and immediate settlement are barriers.
+static func _parallel_scrim_ids(session: Dictionary) -> Array:
+	if session.get("kind")!="SCRIM": return []
+	var teams: Variant=session.get("teams")
+	if not teams is Array or teams.size()!=2: return []
+	var ids: Array=[]
+	var keys: Dictionary={}
+	for team in teams:
+		if not team is Dictionary or not team.get("ids") is Array or team["ids"].size()!=5: return []
+		var key: String=str(team.get("key",""))
+		if key.is_empty() or keys.has(key): return []
+		keys[key]=true
+		for id in team["ids"]:
+			if not id is String or not id.begins_with("npc_") or id.begins_with("npc_alt_") or id in ids: return []
+			ids.append(id)
+	return ids
+
+static func _publish_scrim(c: Dictionary,p: Dictionary,pending: Array,teams: Array,result: Dictionary,day: int,minute: int,defer_settlement: bool) -> int:
+	var activity=load("res://scripts/npc_activity.gd")
+	var duration: int=activity.LifeTime.map_minutes(result["rounds"].size())
+	activity.reserve_roster(c,result["scoreboard"],day,minute,duration,"TEAM PRACTICE")
+	for row in result["scoreboard"]:
+		p["ends"][str(row["id"])]=minute+duration
+	var round_count: int=result["rounds"].size()
+	if defer_settlement:
+		for row in result["scoreboard"]: state(c)["pending_people"][str(row["id"])]=LifeTime.stamp(day,minute+duration)
+		pending.append({"kind":"SCRIM","day":day,"end":LifeTime.stamp(day,minute+duration),"teams":teams.duplicate(true),"round_count":round_count,"result":_compact_scrim(result)})
+	else: _settle_scrim(c,teams,result,round_count,day)
+	return duration
+
+static func _flush_scrims(c: Dictionary,p: Dictionary,pending: Array,queued: Array,day: int,minute: int) -> void:
+	if queued.is_empty(): return
+	var engines: Array=[]
+	for entry in queued: engines.append(entry["engine"])
+	var compute: Script=load("res://scripts/match_compute_group.gd")
+	compute.finish_group(engines)
+	# Settlement and chronological reservations stay on the coordinator.
+	for entry in queued:
+		_publish_scrim(c,p,pending,entry["teams"],entry["engine"].result,day,minute,true)
+	queued.clear()
+
 static func advance(c: Dictionary,day: int,allow_human: bool,tree: SceneTree=null,defer_settlement: bool=false,minute: int=TIME) -> Dictionary:
 	var p: Dictionary=state(c)["plan"]
 	if int(p.get("day",0))!=day or bool(p.get("settled",false)): return {}
@@ -409,10 +451,25 @@ static func advance(c: Dictionary,day: int,allow_human: bool,tree: SceneTree=nul
 	var live: Array=world.live_ids(c)
 	var human_result: Dictionary={}
 	var pending: Array=state(c)["pending_sessions"]
+	# Experimental until exact calendar/settlement parity has been measured.
+	var parallel:=defer_settlement and OS.get_environment("NR_ENABLE_PARALLEL_SCRIMS")=="1" and OS.get_thread_caller_id()==OS.get_main_thread_id()
+	var queued: Array=[]
+	var reserved_ids: Dictionary={}
 	for session in p["sessions"]:
 		if bool(session.get("done",false)) or int(session.get("start",TIME))!=minute: continue
+		var candidate:=_parallel_scrim_ids(session) if parallel else []
+		var overlap:=false
+		for id in candidate:
+			if reserved_ids.has(id):
+				overlap=true
+				break
+		# Flush before anything that might depend on previous occupancy.
+		if candidate.is_empty() or overlap or queued.size()>=12:
+			_flush_scrims(c,p,pending,queued,day,minute)
+			reserved_ids.clear()
 		session["done"]=true
-		if tree!=null: await tree.process_frame
+		# Do not expose a half-published batch to UI/save callbacks.
+		if tree!=null and queued.is_empty(): await tree.process_frame
 		var teams: Array=session["teams"]
 		var lineups: Array=[]
 		var blocked:=false
@@ -424,6 +481,8 @@ static func advance(c: Dictionary,day: int,allow_human: bool,tree: SceneTree=nul
 			if members.size()!=5: blocked=true
 			lineups.append(members)
 		if blocked:
+			_flush_scrims(c,p,pending,queued,day,minute)
+			reserved_ids.clear()
 			for t in teams:
 				remember(c,t,day,"MISSED","Roster unavailable")
 				for id in t["ids"]: p["reserved"].erase(id)
@@ -465,16 +524,20 @@ static func advance(c: Dictionary,day: int,allow_human: bool,tree: SceneTree=nul
 			if teams[0]["tier"]!="AMATEUR": lobby["pro_tier"]=teams[0]["tier"]
 			load("res://scripts/club_market.gd").prepare_lobby(lobby,map_name)
 			Chemistry.freeze(c,lobby,day)
-			var result: Dictionary=load("res://scripts/match_simulator.gd").new().simulate_match(c if human else {},map_name,seed,lobby)
-			var duration: int=activity.LifeTime.map_minutes(result["rounds"].size())
-			activity.reserve_roster(c,result["scoreboard"],day,minute,duration,"TEAM PRACTICE")
-			for row in result["scoreboard"]:
-				p["ends"][str(row["id"])]=minute+duration
-			var round_count: int=result["rounds"].size()
-			if defer_settlement:
-				for row in result["scoreboard"]: state(c)["pending_people"][str(row["id"])]=LifeTime.stamp(day,minute+duration)
-				pending.append({"kind":"SCRIM","day":day,"end":LifeTime.stamp(day,minute+duration),"teams":teams.duplicate(true),"round_count":round_count,"result":_compact_scrim(result)})
-			else: _settle_scrim(c,teams,result,round_count,day)
-			if human: human_result={"kind":"SCRIM","minutes":duration,"map":map_name,"score":"%d:%d"%[result["our_score"],result["enemy_score"]]}
+			var simulator=load("res://scripts/match_simulator.gd").new()
+			var actual_ids: Array=(ours+theirs).map(func(member): return str(member.get("id","")))
+			if not candidate.is_empty() and not human and actual_ids==candidate:
+				# Initialization (including any lazy role caches) remains serial.
+				# Each initialized engine owns its detached match inputs and RNG.
+				simulator.start_match({},map_name,seed,lobby)
+				queued.append({"engine":simulator,"teams":teams})
+				for id in candidate: reserved_ids[id]=true
+			else:
+				_flush_scrims(c,p,pending,queued,day,minute)
+				reserved_ids.clear()
+				var result: Dictionary=simulator.simulate_match(c if human else {},map_name,seed,lobby)
+				var duration:=_publish_scrim(c,p,pending,teams,result,day,minute,defer_settlement)
+				if human: human_result={"kind":"SCRIM","minutes":duration,"map":map_name,"score":"%d:%d"%[result["our_score"],result["enemy_score"]]}
+	_flush_scrims(c,p,pending,queued,day,minute)
 	p["settled"]=p["sessions"].all(func(session):return bool(session.get("done",false)))
 	return human_result
