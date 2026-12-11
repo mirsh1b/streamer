@@ -8,6 +8,14 @@ const World = preload("res://scripts/faceit_world.gd")
 const Art = preload("res://scripts/visual_assets.gd")
 const Design = preload("res://scripts/cyber_design.gd")
 const Layout = preload("res://scripts/interface_ui.gd")
+const Roles = preload("res://scripts/role_choice.gd")
+const INK := Color("#edf4fb")
+const MUTED := Color("#a5b6c8")
+const GOLD := Color("#efbd72")
+const GREEN := Color("#8bd6a7")
+const RED := Color("#ee9495")
+const BLUE := Color("#8ccce7")
+static var _numbers: SystemFont
 
 static func competition(ui, parent: Control, tag: String) -> void:
 	var c: Dictionary = ui.career
@@ -27,108 +35,446 @@ static func competition(ui, parent: Control, tag: String) -> void:
 	var b := Market.club(c,tag)
 	ui._career_line(parent,ui._t("Club cash $%d · daily payroll $%d") % [b["cash"],Market.wage_bill(c,tag)])
 
+# Market UI only. All amounts and events come from the existing saved ledger.
+static func _money(value: int, signed: bool=false) -> String:
+	var digits:=str(absi(value))
+	var grouped:=""
+	for i in range(digits.length()):
+		if i>0 and (digits.length()-i)%3==0: grouped+=" "
+		grouped+=digits[i]
+	return ("−" if value<0 else ("+" if signed and value>0 else ""))+"$"+grouped
+
+static func _surface(parent: Control,accent: Color=BLUE,padding: int=10) -> VBoxContainer:
+	var panel:=PanelContainer.new()
+	panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var skin:=Layout.surface(Color("#172432"),accent.darkened(0.58),8)
+	skin.border_width_left=2
+	for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]: skin.set_content_margin(side,padding)
+	panel.add_theme_stylebox_override("panel",skin)
+	parent.add_child(panel)
+	var body:=VBoxContainer.new()
+	body.add_theme_constant_override("separation",7)
+	panel.add_child(body)
+	return body
+
+static func _text(parent: Control,value: String,px: int=14,tint: Color=INK,strong: bool=false,wrap: bool=false) -> Label:
+	var item:=Label.new()
+	item.text=value
+	item.add_theme_font_size_override("font_size",px)
+	item.add_theme_color_override("font_color",tint)
+	if strong:
+		if _numbers==null:
+			_numbers=SystemFont.new()
+			_numbers.font_names=PackedStringArray(["Segoe UI","Noto Sans","DejaVu Sans"])
+			_numbers.font_weight=700
+		item.add_theme_font_override("font",_numbers)
+	if wrap: item.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	else:
+		item.clip_text=true
+		item.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		item.tooltip_text=value
+		item.mouse_filter=Control.MOUSE_FILTER_PASS
+	parent.add_child(item)
+	return item
+
+static func _metric(parent: Control,title: String,value: String,tint: Color,px: int=25) -> void:
+	var box:=_surface(parent,tint,8)
+	box.add_theme_constant_override("separation",3)
+	_text(box,title,12,MUTED,true)
+	_text(box,value,px,tint,true)
+
+static func _button(ui,parent: Control,title: String,action: Callable,tint: Color=BLUE,primary: bool=false) -> Button:
+	var button: Button=ui._button(title,action,primary)
+	button.custom_minimum_size=Vector2(0,32)
+	button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	button.clip_text=true
+	button.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	Design.action(button,primary,tint)
+	parent.add_child(button)
+	return button
+
+static func _club_name(ui,tag: String) -> String:
+	if tag=="FREE": return _loc(ui,"Free agent","Свободный агент")
+	if tag.is_empty(): return "—"
+	return str(Pro.team(tag).get("name",tag))
+
+static func _choose_club(ui,tag: String) -> void:
+	ui.set_meta("market_selected_club",tag)
+	ui._show_page("MARKET")
+
+# Search operates on the small club directory only, not the world simulation.
+static func _directory(ui,parent: Control,tags: Array,clubs: Dictionary,tag: String,wide: bool) -> void:
+	var box:=_surface(parent,GOLD,9)
+	box.name="MarketClubDirectory"
+	if wide:
+		var frame:=box.get_parent() as PanelContainer
+		frame.custom_minimum_size.x=238
+		frame.size_flags_horizontal=Control.SIZE_FILL
+	_text(box,_loc(ui,"CLUB DIRECTORY","КЛУБЫ"),15,GOLD,true)
+	var filters:=Design.row(box,not wide,5)
+	var search:=LineEdit.new()
+	search.name="MarketClubSearch"
+	search.placeholder_text=_loc(ui,"Search club or tag…","Найти клуб…")
+	search.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	search.custom_minimum_size.y=34
+	search.text=str(ui.get_meta("market_club_search",""))
+	filters.add_child(search)
+	var tier:=OptionButton.new()
+	tier.name="MarketTierFilter"
+	tier.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	tier.custom_minimum_size.y=32
+	for title in [_loc(ui,"All tiers","Все уровни"),"T1","T2","T3"]: tier.add_item(title)
+	tier.select(clampi(int(ui.get_meta("market_club_tier",0)),0,3))
+	filters.add_child(tier)
+	var picker:=OptionButton.new()
+	picker.name="MarketClubPicker"
+	picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	picker.clip_text=true
+	picker.custom_minimum_size.y=34
+	box.add_child(picker)
+	var list:=ItemList.new()
+	list.name="MarketClubDirectoryList"
+	list.custom_minimum_size.y=272
+	list.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	list.fixed_icon_size=Vector2i(23,23)
+	list.add_theme_constant_override("v_separation",7)
+	list.visible=wide
+	box.add_child(list)
+	var count:=_text(box,"",12,MUTED)
+	var refresh:=func():
+		var query:=search.text.strip_edges().to_lower()
+		var tier_filter:=tier.selected
+		picker.clear()
+		list.clear()
+		var selected_index:=-1
+		for option in tags:
+			var id:=str(option)
+			var name:=_club_name(ui,id)
+			var level:=int(clubs[id]["tier"])
+			if tier_filter>0 and level!=3-tier_filter: continue
+			if not query.is_empty() and not (name+" "+id).to_lower().contains(query): continue
+			var title:="%s  ·  %s"%[Pro.TIERS[level],name]
+			var icon:=Art.logo(id)
+			picker.add_icon_item(icon,title)
+			picker.set_item_metadata(picker.item_count-1,id)
+			list.add_item(title,icon)
+			list.set_item_metadata(list.item_count-1,id)
+			if id==tag: selected_index=picker.item_count-1
+		picker.disabled=picker.item_count==0
+		picker.select(selected_index)
+		if selected_index>=0: list.select(selected_index)
+		count.text=_loc(ui,"%d / %d clubs","Клубов: %d / %d")%[picker.item_count,tags.size()]
+		if picker.item_count==0: count.text=_loc(ui,"No matching clubs","Ничего не найдено")
+	search.text_changed.connect(func(value: String):
+		ui.set_meta("market_club_search",value)
+		refresh.call())
+	tier.item_selected.connect(func(index: int):
+		ui.set_meta("market_club_tier",index)
+		refresh.call())
+	picker.item_selected.connect(func(index: int): _choose_club(ui,str(picker.get_item_metadata(index))))
+	list.item_selected.connect(func(index: int): _choose_club(ui,str(list.get_item_metadata(index))))
+	refresh.call()
+	if wide: picker.hide()
+
+static func _club_header(ui,parent: Control,tag: String,b: Dictionary) -> void:
+	var hero:=_surface(parent,GOLD,11)
+	hero.name="MarketClubHero"
+	var line:=Design.row(hero,true,10)
+	line.add_child(Art.view(Art.logo(tag),Vector2(62,62)))
+	var identity:=Design.column(line)
+	identity.add_theme_constant_override("separation",2)
+	_text(identity,Pro.TIERS[int(b["tier"])]+"  /  "+tag,12,GOLD,true)
+	_text(identity,_club_name(ui,tag),28,INK,true)
+	var human: Dictionary=ContractData.state(ui.career)["contract"]
+	var count: int=b.get("roster",[]).size()+int(str(human.get("tag",""))==tag)
+	_text(identity,_loc(ui,"%d players under contract","Игроков на контракте: %d")%count,12,MUTED)
+	var link:=_button(ui,line,_loc(ui,"Club profile →","Профиль клуба →"),Callable(ui,"_open_club_page").bind(tag),GOLD)
+	link.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+	link.custom_minimum_size.x=125
+	if int(b["cash"])<0: _text(hero,_loc(ui,"Financial deficit — new signings blocked.","Дефицит бюджета — новые контракты заблокированы."),13,RED,true,true)
+
+static func _category(ui,key: String) -> String:
+	match key:
+		"sponsor": return _loc(ui,"Sponsorship","Спонсоры")
+		"prizes": return _loc(ui,"Prize money","Призовые")
+		"transfer_in": return _loc(ui,"Player sales","Продажи игроков")
+		"transfer_out": return _loc(ui,"Player purchases","Покупки игроков")
+		"wages": return _loc(ui,"Salaries","Зарплаты")
+		"operations": return _loc(ui,"Operating costs","Расходы клуба")
+		"bonuses": return _loc(ui,"Bonuses","Бонусы")
+	return ui._t(key)
+
+static func _bar(parent: Control,value: int,peak: int,tint: Color) -> void:
+	var bar:=ProgressBar.new()
+	bar.show_percentage=false
+	bar.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	bar.custom_minimum_size.y=7
+	bar.max_value=float(maxi(1,peak))
+	bar.value=float(maxi(0,value))
+	var background:=Layout.surface(Color("#0e1925"),Color("#24374a"),3)
+	var fill:=Layout.surface(tint.darkened(0.17),tint,3)
+	for skin in [background,fill]:
+		skin.content_margin_top=0
+		skin.content_margin_bottom=0
+	bar.add_theme_stylebox_override("background",background)
+	bar.add_theme_stylebox_override("fill",fill)
+	parent.add_child(bar)
+
+static func _breakdown(ui,parent: Control,b: Dictionary,keys: Array,tint: Color,heading: String) -> int:
+	var card:=_surface(parent,tint,9)
+	var total:=0
+	var peak:=1
+	for key in keys:
+		var value:=int(b.get(key,0))
+		total+=value
+		peak=maxi(peak,value)
+	_text(card,heading,12,tint,true)
+	_text(card,_money(total),24,tint,true)
+	for key in keys:
+		var value:=int(b.get(key,0))
+		var row:=Design.row(card,true,6)
+		_text(row,_category(ui,str(key)),13,MUTED).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		var amount:=_text(row,_money(value),14,INK,true)
+		amount.custom_minimum_size.x=86
+		amount.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+		_bar(card,value,peak,tint)
+	return total
+
+static func _finance(ui,parent: Control,b: Dictionary,tag: String) -> void:
+	_club_header(ui,parent,tag,b)
+	var tier:=int(b["tier"])
+	var payroll:=Market.wage_bill(ui.career,tag)
+	var projected:=int(Market.SPONSOR[tier])-int(Market.OPERATIONS[tier])-payroll
+	var metrics:=Design.row(parent,Design.width(ui)>=650.0,6)
+	_metric(metrics,_loc(ui,"CLUB CASH","КАССА КЛУБА"),_money(int(b["cash"])),GREEN if int(b["cash"])>=0 else RED,30)
+	_metric(metrics,_loc(ui,"DAILY PAYROLL","ЗАРПЛАТЫ / ДЕНЬ"),_money(payroll),GOLD)
+	_metric(metrics,_loc(ui,"7-DAY FORECAST","ПРОГНОЗ / 7 ДНЕЙ"),_money(projected*7,true),GREEN if projected>=0 else RED)
+	var split:=Design.row(parent,Design.width(ui)>=1200.0,7)
+	var ledger:=_surface(split,BLUE,10)
+	ledger.name="MarketFinanceLedger"
+	ledger.get_parent().size_flags_stretch_ratio=1.2
+	_text(ledger,_loc(ui,"FINANCIAL SUMMARY · ALL TIME","ФИНАНСЫ · ЗА ВСЁ ВРЕМЯ"),15,INK,true)
+	var income_keys:=["sponsor","prizes","transfer_in"]
+	var expense_keys:=["wages","operations","transfer_out","bonuses"]
+	var breakdown:=Design.row(ledger,Design.width(ui)>=1440.0,6)
+	var income:=_breakdown(ui,breakdown,b,income_keys,GREEN,_loc(ui,"RECORDED INCOME","ДОХОДЫ"))
+	var expenses:=_breakdown(ui,breakdown,b,expense_keys,RED,_loc(ui,"RECORDED EXPENSES","РАСХОДЫ"))
+	var total:=income-expenses
+	var net:=Design.row(ledger,true,5)
+	_text(net,_loc(ui,"Net recorded categories","Баланс учтённых статей"),13,MUTED,true).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	_text(net,_money(total,true),18,GREEN if total>=0 else RED,true)
+	var forecast:=_surface(ledger,BLUE,8)
+	_text(forecast,_loc(ui,"DAILY OPERATING FLOW","ЕЖЕДНЕВНЫЙ ДЕНЕЖНЫЙ ПОТОК"),12,BLUE,true)
+	for entry in [[_loc(ui,"Sponsors","Спонсоры"),int(Market.SPONSOR[tier])],[_loc(ui,"Operations","Расходы клуба"),-int(Market.OPERATIONS[tier])],[_loc(ui,"Payroll","Зарплаты"),-payroll]]:
+		var line:=Design.row(forecast,true,4)
+		_text(line,str(entry[0]),13,MUTED).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		_text(line,_money(int(entry[1]),true),14,GREEN if int(entry[1])>=0 else RED,true)
+	_text(forecast,_loc(ui,"Forecast excludes transfers, prizes and bonuses.","Прогноз без трансферов, призовых и бонусов."),11,MUTED,false,true)
+	var history:=_surface(split,GOLD,10)
+	history.name="MarketTransactionHistory"
+	_text(history,_loc(ui,"RECENT TRANSACTIONS","ПОСЛЕДНИЕ ОПЕРАЦИИ"),15,GOLD,true)
+	var entries: Array=b.get("ledger",[])
+	_text(history,_loc(ui,"Saved operations: %d","Сохранено операций: %d")%entries.size(),12,MUTED)
+	var rows:=Layout.bounded_list(history,300,"MarketLedgerList")
+	if entries.is_empty(): _text(rows,_loc(ui,"No transactions recorded yet.","Пока нет записанных операций."),14,MUTED,false,true)
+	for raw in entries:
+		if not raw is Dictionary: continue
+		var amount:=int(raw.get("amount",0))
+		var line:=Design.row(rows,true,6)
+		_text(line,_loc(ui,"Day %d","День %d")%int(raw.get("day",0)),11,MUTED)
+		_text(line,_category(ui,str(raw.get("category",""))),13,INK).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		var number:=_text(line,_money(amount,true),14,GREEN if amount>=0 else RED,true)
+		number.custom_minimum_size.x=86
+		number.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+		Design.separator(rows)
+
+static func _roster(ui,parent: Control,b: Dictionary,tag: String) -> void:
+	_club_header(ui,parent,tag,b)
+	var c: Dictionary=ui.career
+	var contract_state:=ContractData.state(c)
+	var human: Dictionary=contract_state["contract"]
+	var signed:=str(human.get("tag",""))==tag
+	var starters: Dictionary={}
+	for person in Market.lineup(c,tag,signed and int(contract_state["bench_since"])==0): starters[person["id"]]=true
+	var card:=_surface(parent,BLUE)
+	_text(card,_loc(ui,"ROSTER & CONTRACTS","СОСТАВ И КОНТРАКТЫ"),16,INK,true)
+	_text(card,_loc(ui,"Daily payroll: %s","Общая зарплата в день: %s")%_money(Market.wage_bill(c,tag)),13,GOLD,true)
+	var deals: Array=b["roster"].duplicate()
+	if signed:
+		var player_deal:=human.duplicate()
+		player_deal["id"]="you"
+		player_deal["role"]=str(c.get("preferred_role","ENTRY"))
+		deals.append(player_deal)
+	deals.sort_custom(func(a: Dictionary,b: Dictionary): return int(starters.has(a["id"]))>int(starters.has(b["id"])))
+	var rows:=Layout.bounded_list(card,300,"MarketRosterList")
+	for deal in deals:
+		var id:=str(deal["id"])
+		var person:=World.profile(c,id)
+		if person.is_empty() and id!="you": continue
+		var role:=str(deal.get("role",""))
+		var starting:=starters.has(id)
+		var tile:=_surface(rows,Roles.ink(role),7)
+		var line:=Design.row(tile,Design.width(ui)>=1200.0,8)
+		var player:=Design.row(line,true,6)
+		player.size_flags_stretch_ratio=1.2
+		player.add_child(Art.view(Art.account_avatar(c,id),Vector2(42,42)))
+		var info:=Design.column(player)
+		info.add_theme_constant_override("separation",2)
+		var nick: Button=ui._nickname_button(id,str(person.get("name",c.get("player_name",""))),16,INK)
+		info.add_child(nick)
+		_text(info,Roles.title(role,ui.ui_language=="ru")+"  ·  "+_loc(ui,"STARTER","ОСНОВА") if starting else Roles.title(role,ui.ui_language=="ru")+"  ·  "+_loc(ui,"RESERVE","ЗАПАС"),12,Roles.ink(role),true)
+		AgeUI.chip(info,person,int(c.get("day",1)),ui.ui_language,BLUE,11)
+		var stats:=Design.row(line,true,5)
+		_metric(stats,_loc(ui,"PER WEEK","В НЕДЕЛЮ"),_money(int(deal.get("daily",0))*7),GOLD,16)
+		_metric(stats,_loc(ui,"FORM","ФОРМА"),"%.2f"%float(deal["form"]) if deal.has("form") else "—",BLUE,16)
+		_metric(stats,_loc(ui,"CONTRACT","КОНТРАКТ"),_loc(ui,"Day %d","День %d")%int(deal["end"]) if deal.has("end") else "—",INK,16)
+
+static func _news(ui,parent: Control,events: Array) -> void:
+	var card:=_surface(parent,BLUE,10)
+	card.name="CyberMarketNews"
+	_text(card,_loc(ui,"TRANSFER CENTRE","ТРАНСФЕРНЫЙ ЦЕНТР"),22,INK,true)
+	_text(card,_loc(ui,"Recorded market moves · newest first","Сохранённые переходы · сначала новые"),13,MUTED)
+	var filters:=Design.row(card,true,6)
+	var query:=LineEdit.new()
+	query.placeholder_text=_loc(ui,"Player or club…","Игрок или клуб…")
+	query.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	filters.add_child(query)
+	var kind:=OptionButton.new()
+	kind.custom_minimum_size.x=132
+	var types:=["","TRANSFER","SIGN","RELEASE","RENEW"]
+	for label in [_loc(ui,"All events","Все события"),_loc(ui,"Transfers","Трансферы"),_loc(ui,"Signings","Подписания"),_loc(ui,"Releases","Уходы"),_loc(ui,"Renewals","Продления")]: kind.add_item(label)
+	filters.add_child(kind)
+	var rows:=Layout.bounded_list(card,350,"MarketNewsList")
+	var records: Array=[]
+	for event in events:
+		if not event is Dictionary: continue
+		var person:=World.profile(ui.career,str(event.get("id","")))
+		records.append({"event":event,"name":str(person.get("name",event.get("id","")))})
+	var render:=func():
+		for child in rows.get_children(): rows.remove_child(child); child.queue_free()
+		var needle:=query.text.strip_edges().to_lower()
+		var count:=0
+		for record in records:
+			var e: Dictionary=record["event"]
+			var origin:=str(e.get("from",""))
+			var destination:=str(e.get("to",""))
+			var event_kind:=str(e.get("kind",""))
+			if kind.selected>0 and event_kind!=types[kind.selected]: continue
+			if not needle.is_empty() and not (str(record["name"])+" "+origin+" "+destination+" "+_club_name(ui,origin)+" "+_club_name(ui,destination)).to_lower().contains(needle): continue
+			var tile:=_surface(rows,GREEN if event_kind=="SIGN" else GOLD if event_kind=="TRANSFER" else BLUE,7)
+			var top:=Design.row(tile,true,5)
+			_text(top,_loc(ui,"Day %d","День %d")%int(e.get("day",0)),12,MUTED)
+			var nick: Button=ui._nickname_button(str(e.get("id","")),str(record["name"]),16,INK)
+			top.add_child(nick)
+			_text(top,ui._t(event_kind),12,GOLD,true)
+			var clubs:=Design.row(tile,true,5)
+			_text(clubs,_club_name(ui,origin),14,MUTED,true).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			_text(clubs,"→",18,BLUE,true)
+			_text(clubs,_club_name(ui,destination),14,INK,true).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			_text(clubs,_money(int(e.get("fee",0))),15,GREEN,true)
+			count+=1
+		if count==0: _text(rows,_loc(ui,"No matching market moves.","Нет подходящих событий."),14,MUTED,false,true)
+	query.text_changed.connect(func(_value: String): render.call())
+	kind.item_selected.connect(func(_index: int): render.call())
+	render.call()
+
+static func _agents(ui,parent: Control,free: Array) -> void:
+	var card:=_surface(parent,Design.VIOLET,10)
+	_text(card,_loc(ui,"FREE AGENT DATABASE","БАЗА СВОБОДНЫХ АГЕНТОВ"),22,INK,true)
+	var filters:=Design.row(card,true,6)
+	var search:=LineEdit.new()
+	search.placeholder_text=_loc(ui,"Search nickname…","Найти по нику…")
+	search.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	filters.add_child(search)
+	var role:=OptionButton.new()
+	role.custom_minimum_size.x=150
+	role.add_item(_loc(ui,"All roles","Все роли"))
+	for id in Roles.ROLES: role.add_item(Roles.title(id,ui.ui_language=="ru"))
+	filters.add_child(role)
+	var sort:=OptionButton.new()
+	sort.add_item(_loc(ui,"By skill","По навыку"))
+	sort.add_item(_loc(ui,"By Elo","По Elo"))
+	filters.add_child(sort)
+	var rows:=Layout.bounded_list(card,330,"MarketAgentsList")
+	var pager:=Design.row(card,true,6)
+	var page:=[0]
+	var prev:=_button(ui,pager,"‹",func(): page[0]-=1; card.get_meta("agent_render").call())
+	var summary:=_text(pager,"",13,MUTED,true)
+	summary.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	summary.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	var next:=_button(ui,pager,"›",func(): page[0]+=1; card.get_meta("agent_render").call())
+	prev.size_flags_horizontal=Control.SIZE_FILL
+	next.size_flags_horizontal=Control.SIZE_FILL
+	prev.custom_minimum_size.x=44
+	next.custom_minimum_size.x=44
+	var render:=func():
+		for child in rows.get_children(): rows.remove_child(child); child.queue_free()
+		var needle:=search.text.strip_edges().to_lower()
+		var found:=free.filter(func(p): return (needle.is_empty() or str(p.get("name","")).to_lower().contains(needle)) and (role.selected==0 or str(p.get("preferred_role",""))==Roles.ROLES[role.selected-1]))
+		if sort.selected==1: found.sort_custom(func(a,b): return int(a.get("elo",0))>int(b.get("elo",0)))
+		var pages:=maxi(1,ceili(float(found.size())/20.0))
+		page[0]=clampi(int(page[0]),0,pages-1)
+		summary.text=_loc(ui,"%d players · page %d / %d","Игроков: %d · страница %d / %d")%[found.size(),int(page[0])+1,pages]
+		prev.disabled=int(page[0])==0
+		next.disabled=int(page[0])>=pages-1
+		for p in found.slice(int(page[0])*20,(int(page[0])+1)*20):
+			var key:=str(p.get("preferred_role",""))
+			var tile:=_surface(rows,Roles.ink(key),6)
+			var line:=Design.row(tile,true,8)
+			line.add_child(Art.view(Art.account_avatar(ui.career,str(p["id"])),Vector2(32,32)))
+			var nick: Button=ui._nickname_button(str(p["id"]),str(p["name"]),15,INK)
+			line.add_child(nick)
+			AgeUI.chip(line,p,int(ui.career.get("day",1)),ui.ui_language,BLUE,11)
+			var role_label:=_text(line,Roles.title(key,ui.ui_language=="ru"),13,Roles.ink(key),true)
+			role_label.custom_minimum_size.x=90
+			var elo:=_text(line,"%d ELO"%int(p["elo"]),15,BLUE,true)
+			elo.custom_minimum_size.x=80
+			var skill:=_text(line,_loc(ui,"Skill %.0f","Навык %.0f")%float(p["skill"]),14,GOLD,true)
+			skill.custom_minimum_size.x=80
+		if found.is_empty(): _text(rows,_loc(ui,"No matching free agents.","Нет подходящих игроков."),14,MUTED,false,true)
+	card.set_meta("agent_render",render)
+	search.text_changed.connect(func(_value: String): page[0]=0; render.call())
+	role.item_selected.connect(func(_index: int): page[0]=0; render.call())
+	sort.item_selected.connect(func(_index: int): page[0]=0; render.call())
+	render.call()
+
 static func build(ui) -> void:
-	var c: Dictionary = ui.career
-	var s := Market.state(c)
-	ui._add_page_header("EU / CLUB ECONOMY","Club market","")
-	ui._section_bar("CLUB_MARKET",[["FINANCE","Финансы","Finances"],["ROSTER","Состав","Roster"],["NEWS","Трансферы","Transfer news"],["AGENTS","Свободные агенты","Free agents"]],"FINANCE")
+	var c: Dictionary=ui.career
+	var s:=Market.state(c)
+	var header:=_surface(ui.page_container,GOLD,10)
+	var line:=Design.row(header,true,8)
+	var identity:=Design.column(line)
+	identity.add_theme_constant_override("separation",2)
+	_text(identity,"EU  /  CLUB ECONOMY",11,GOLD,true)
+	_text(identity,_loc(ui,"Club market","Рынок клубов"),26,INK,true)
+	_text(line,_loc(ui,"%d clubs","Клубов: %d")%s["clubs"].size(),16,BLUE,true)
+	var tabs: HFlowContainer=ui._section_bar("CLUB_MARKET",[["FINANCE","Финансы","Finances"],["ROSTER","Состав","Roster"],["NEWS","Трансферы","Transfer news"],["AGENTS","Свободные агенты","Free agents"]],"FINANCE")
+	for button in tabs.get_children():
+		if button is Button:
+			button.custom_minimum_size=Vector2(125,34)
+			button.add_theme_font_size_override("font_size",14)
 	var finances: VBoxContainer=ui._section_content("FINANCE")
 	var squad: VBoxContainer=ui._section_content("ROSTER")
 	var headlines: VBoxContainer=ui._section_content("NEWS")
 	var agents_page: VBoxContainer=ui._section_content("AGENTS")
 	var tags: Array=s["clubs"].keys()
-	tags.sort_custom(func(a,b): return int(s["clubs"][a]["tier"])>int(s["clubs"][b]["tier"]) if int(s["clubs"][a]["tier"])!=int(s["clubs"][b]["tier"]) else str(Pro.team(str(a)).get("name",a)).nocasecmp_to(str(Pro.team(str(b)).get("name",b)))<0)
+	tags.sort_custom(func(a,b): return int(s["clubs"][a]["tier"])>int(s["clubs"][b]["tier"]) if int(s["clubs"][a]["tier"])!=int(s["clubs"][b]["tier"]) else _club_name(ui,str(a)).nocasecmp_to(_club_name(ui,str(b)))<0)
 	if tags.is_empty():
-		finances.add_child(ui._label(_loc(ui,"No clubs available","Нет доступных клубов"),14,Design.MUTED,false))
+		_text(finances,_loc(ui,"No clubs available","Нет доступных клубов"),14,MUTED)
 		ui._finish_sections("FINANCE")
 		return
-	var tag := str(ui.get_meta("market_selected_club",str(tags[0])))
-	if not tag in tags:
-		tag=str(tags[0])
+	var tag:=str(ui.get_meta("market_selected_club",str(tags[0])))
+	if not tag in tags: tag=str(tags[0])
 	var b: Dictionary=s["clubs"][tag]
-	for parent in [finances,squad]:
-		var picker := OptionButton.new()
-		picker.name="MarketClubPicker"
-		picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		for option in tags:
-			picker.add_item("%s · %s"%[Pro.TIERS[int(s["clubs"][option]["tier"])],str(Pro.team(str(option)).get("name",option))])
-		picker.select(tags.find(tag))
-		picker.item_selected.connect(func(index: int):
-			ui.set_meta("market_selected_club",str(tags[index]))
-			ui._show_page("MARKET"))
-		parent.add_child(picker)
-	var card := Design.accent_card(ui,finances,str(Pro.team(tag)["name"]),Pro.TIERS[int(b["tier"])],Design.RED if int(b["cash"])<0 else Design.CYAN)
-	var heading := HBoxContainer.new()
-	card.add_child(heading)
-	heading.add_child(Art.view(Art.logo(tag),Vector2(45,45)))
-	var info := VBoxContainer.new()
-	info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	heading.add_child(info)
-	var metrics := Design.row(info,true,4)
-	Design.metric(ui,metrics,_loc(ui,"CASH","КАССА"),"$%d"%int(b["cash"]),Design.RED if int(b["cash"])<0 else Design.GREEN)
-	Design.metric(ui,metrics,_loc(ui,"DAILY WAGES","ЗАРПЛАТЫ / ДЕНЬ"),"$%d"%Market.wage_bill(c,tag),Design.GOLD)
-	if int(b["cash"])<0:
-		ui._career_line(info,"FINANCIAL DEFICIT — new signings blocked.",true)
-	var projected: int=int(Market.SPONSOR[int(b["tier"])])-int(Market.OPERATIONS[int(b["tier"])])-Market.wage_bill(c,tag)
-	Design.metric(ui,metrics,_loc(ui,"7-DAY NET FLOW","ЧИСТЫЙ ПОТОК / 7 ДН."),"$%d"%(projected*7),Design.GREEN if projected>=0 else Design.RED)
-	var note: Label=ui._label(_loc(ui,"Estimated sponsorship income minus operating costs and wages for seven days. Transfers, prizes and bonuses are excluded.","Прогноз изменения кассы: спонсорские выплаты минус расходы и зарплаты за 7 дней. Без трансферов, призовых и бонусов."),12,Design.MUTED,false)
-	note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	info.add_child(note)
-	var ledger := Design.accent_card(ui,finances,_loc(ui,"CLUB LEDGER","ФИНАНСЫ КЛУБА"),"",Design.CYAN)
-	ledger.name="MarketFinanceLedger"
-	var income := Design.row(ledger,true,5)
-	Design.metric(ui,income,_loc(ui,"SPONSORS","СПОНСОРЫ"),"$%d"%int(b["sponsor"]),Design.GREEN)
-	Design.metric(ui,income,_loc(ui,"PRIZES","ПРИЗОВЫЕ"),"$%d"%int(b["prizes"]),Design.GREEN)
-	Design.metric(ui,income,_loc(ui,"TRANSFER IN","ПРОДАЖИ"),"$%d"%int(b["transfer_in"]),Design.GREEN)
-	var expenses := Design.row(ledger,true,5)
-	Design.metric(ui,expenses,_loc(ui,"WAGES PAID","ЗАРПЛАТЫ"),"$%d"%int(b["wages"]),Design.GOLD)
-	Design.metric(ui,expenses,_loc(ui,"OPERATIONS","РАСХОДЫ КЛУБА"),"$%d"%int(b["operations"]),Design.GOLD)
-	Design.metric(ui,expenses,_loc(ui,"TRANSFER OUT","ПОКУПКИ"),"$%d"%int(b["transfer_out"]),Design.GOLD)
-	ui._career_line(ledger,ui._t("BONUSES $%d")%int(b["bonuses"]))
-	var roster := Design.accent_card(ui,squad,str(Pro.team(tag)["name"]),_loc(ui,"Players and contracts","Игроки и контракты"))
-	var roster_rows := Layout.bounded_list(roster,240,"MarketRosterList")
-	var starters := {}
-	var human: Dictionary=ContractData.state(c)["contract"]
-	var include: bool=str(human.get("tag",""))==tag and int(ContractData.state(c)["bench_since"])==0
-	for person in Market.lineup(c,tag,include):
-		starters[person["id"]]=true
-	if include:
-		ui._career_line(roster_rows,ui._t("YOU · STARTER · ")+ui._t(str(c["preferred_role"])),true)
-	for deal in b["roster"]:
-		var person := World.profile(c,str(deal["id"]))
-		if person.is_empty():
-			continue
-		var row := HBoxContainer.new()
-		roster_rows.add_child(row)
-		row.add_child(ui._profile_button(str(person["id"]),str(person["name"]),24))
-		AgeUI.chip(row,person,int(c.get("day",1)),ui.ui_language,Design.CYAN,11)
-		var label: Label=ui._label(ui._t("%s · %s · %.2f form · $%d/week · until day %d")%[ui._t("STARTER" if starters.has(person["id"]) else "RESERVE"),ui._t(str(deal["role"])),deal["form"],int(deal["daily"])*7,deal["end"]],12,ui.MUTED,false)
-		label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-		label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		row.add_child(label)
-	var news := Design.accent_card(ui,headlines,"TRANSFER NEWS","LATEST MARKET MOVES",Design.PINK)
-	news.name="CyberMarketNews"
-	var news_rows := Layout.bounded_list(news,260,"MarketNewsList")
-	if s["news"].is_empty():
-		ui._career_line(news_rows,"No moves yet. Clubs review contracts every seven career days.")
-	for e in s["news"].slice(0,12):
-		var person := World.profile(c,str(e["id"]))
-		var transfer := VBoxContainer.new()
-		news_rows.add_child(transfer)
-		transfer.add_child(ui._nickname_button(str(e["id"]),str(person.get("name",e["id"])),14,Design.WHITE))
-		ui._career_line(transfer,ui._t("DAY %d · %s · %s → %s · $%d")%[e["day"],ui._t(str(e["kind"])),e["from"],e["to"],e["fee"]])
-	var free: Array=Market.free_agents(c)
-	var agents := Design.accent_card(ui,agents_page,"FREE AGENTS",ui._t("TOP 20 OF %d AVAILABLE PLAYERS")%free.size(),Design.VIOLET)
-	var agent_rows := Layout.bounded_list(agents,260,"MarketAgentsList")
-	for person in free.slice(0,20):
-		var row := HBoxContainer.new()
-		agent_rows.add_child(row)
-		row.add_child(ui._profile_button(str(person["id"]),str(person["name"]),28))
-		AgeUI.chip(row,person,int(c.get("day",1)),ui.ui_language,Design.CYAN,11)
-		var label: Label=ui._label(ui._t("%s · %d ELO · %.0f SKILL")%[ui._t(str(person["preferred_role"])),person["elo"],person["skill"]],12,ui.MUTED,false)
-		label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-		row.add_child(label)
+	var wide:=Design.width(ui)>=1200.0
+	for section in [finances,squad]:
+		var split:=Design.row(section,wide,8)
+		_directory(ui,split,tags,s["clubs"],tag,wide)
+		var content:=Design.column(split)
+		if section==finances: _finance(ui,content,b,tag)
+		else: _roster(ui,content,b,tag)
+	_news(ui,headlines,s["news"])
+	_agents(ui,agents_page,Market.free_agents(c))
 	ui._finish_sections("FINANCE")
 
 static func _loc(ui,en: String,ru: String) -> String:
