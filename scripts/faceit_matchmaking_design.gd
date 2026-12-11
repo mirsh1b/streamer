@@ -1,4 +1,5 @@
 extends RefCounted
+const NeutralPalette = preload("res://scripts/ui_neutral_palette.gd")
 
 # FACEIT matchmaking visual components. All actions and validation stay in
 # their existing gameplay controllers; no timers or simulation work here.
@@ -10,8 +11,8 @@ static var _invite: Texture2D
 
 static func skin(fill: Color,edge: Color,radius: int=8,pad: int=8,accent: bool=false) -> StyleBoxFlat:
 	var s:=StyleBoxFlat.new()
-	s.bg_color=fill
-	s.border_color=edge
+	s.bg_color=NeutralPalette.surface(fill)
+	s.border_color=NeutralPalette.surface(edge)
 	s.set_border_width_all(1)
 	if accent: s.border_width_top=3
 	s.set_corner_radius_all(radius)

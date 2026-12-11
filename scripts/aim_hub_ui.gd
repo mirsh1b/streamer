@@ -32,8 +32,8 @@ static func _localized(ui, en: String, ru: String) -> String:
 
 static func surface(fill: Color, edge: Color = LINE, pad: int = 8) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
-	s.bg_color = fill
-	s.border_color = edge
+	s.bg_color = SharedSkin.surface_tint(fill)
+	s.border_color = SharedSkin.surface_tint(edge)
 	s.set_border_width_all(1)
 	s.set_corner_radius_all(9)
 	s.anti_aliasing = true
@@ -587,7 +587,7 @@ static func _duels(ui, page: Control, s: Dictionary, cal: Dictionary) -> void:
 	var slots := row(today, 4)
 	for i in range(Calendar.MAX_AIM_CUP if int(cal["aim"])>Calendar.MAX_AIM else Calendar.MAX_AIM):
 		var c := ColorRect.new()
-		c.color = ORANGE if i < int(cal["aim"]) else Color("#34373b")
+		c.color = ORANGE if i < int(cal["aim"]) else Color("#29435e")
 		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		c.custom_minimum_size.y = 7
 		slots.add_child(c)
@@ -601,7 +601,7 @@ static func _duels(ui, page: Control, s: Dictionary, cal: Dictionary) -> void:
 	var d: Dictionary = s["mode_stats"].get(ui.aim_mode,{})
 	line(rules, _localized(ui, "Discipline W / games", "Победы / дуэли"), "%d / %d" % [int(d.get("wins",0)),int(d.get("played",0))])
 	var reason := Calendar.reason(ui.career, "AIM_DUEL")
-	var controls := panel(right,_localized(ui,"RANKED MATCHMAKING","РЕЙТИНГОВЫЙ ПОДБОР"),ORANGE,Color("#231e1d"),7)
+	var controls := panel(right,_localized(ui,"RANKED MATCHMAKING","РЕЙТИНГОВЫЙ ПОДБОР"),ORANGE,Color("#18263a"),7)
 	controls.name = "AimRankedControls"
 	controls.add_theme_constant_override("separation",4)
 	controls.add_child(label("%s  /  %s  ·  1v1" % [ui.aim_mode,str(Aim.MAPS[ui.aim_mode])],14,ORANGE,true))

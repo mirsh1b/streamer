@@ -197,8 +197,8 @@ func _draw() -> void:
 
 func _style(fill: Color, outline: Color, radius: int = 12) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
-	s.bg_color = fill
-	s.border_color = outline
+	s.bg_color = InterfaceUI.surface_tint(fill)
+	s.border_color = InterfaceUI.surface_tint(outline)
 	s.set_border_width_all(1)
 	s.set_corner_radius_all(radius)
 	s.content_margin_left = 8

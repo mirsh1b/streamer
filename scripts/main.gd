@@ -3386,7 +3386,7 @@ func _card(parent: Control, heading: String = "", subheading: String = "", min_h
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.custom_minimum_size = Vector2(0, InterfaceUI.compact_card_height(min_height))
-	var card_skin: StyleBoxFlat = _make_style(Color("#202124"),Color("#393a3f"),7) if faceit_workspace else (CyberDesign.panel() if CyberDesign.enabled(active_page) else InterfaceUI.card_style())
+	var card_skin: StyleBoxFlat = _make_style(Color("#152337"),Color("#304b68"),7) if faceit_workspace else (CyberDesign.panel() if CyberDesign.enabled(active_page) else InterfaceUI.card_style())
 	var card_accent: Color = FaceitPortal.ORANGE if faceit_workspace else (CyberDesign.CYAN if CyberDesign.enabled(active_page) else ACCENT)
 	panel.add_theme_stylebox_override("panel", InterfaceUI.SurfaceDetails.card(card_skin,card_skin.border_color,card_accent,not heading.is_empty()))
 	parent.add_child(panel)
@@ -3482,8 +3482,8 @@ func _make_style(background: Color, border: Color, radius: int) -> StyleBoxFlat:
 		background = CyberDesign.surface_color(background)
 		border = CyberDesign.surface_color(border)
 	var style := StyleBoxFlat.new()
-	style.bg_color = background
-	style.border_color = border
+	style.bg_color = InterfaceUI.surface_tint(background)
+	style.border_color = InterfaceUI.surface_tint(border)
 	style.set_border_width_all(1)
 	style.set_corner_radius_all(radius)
 	style.content_margin_left = 0
@@ -3500,7 +3500,7 @@ func _progress(value: float, fill_color: Color) -> ProgressBar:
 	bar.value = clampf(value, 0.0, 100.0)
 	bar.show_percentage = false
 	bar.custom_minimum_size = Vector2(0, 9)
-	bar.add_theme_stylebox_override("background", _make_style(Color("#28282a"),Color("#343436"),5) if faceit_workspace else (_make_style(CyberDesign.ALT, CyberDesign.LINE, 5) if CyberDesign.enabled(active_page) else _make_style(PANEL_ALT, PANEL_ALT, 5)))
+	bar.add_theme_stylebox_override("background", _make_style(Color("#132135"),Color("#2b4662"),5) if faceit_workspace else (_make_style(CyberDesign.ALT, CyberDesign.LINE, 5) if CyberDesign.enabled(active_page) else _make_style(PANEL_ALT, PANEL_ALT, 5)))
 	var ink := FaceitPortal.ORANGE if faceit_workspace and fill_color==ACCENT else (CyberDesign.ink(fill_color) if not faceit_workspace and CyberDesign.enabled(active_page) else fill_color)
 	bar.add_theme_stylebox_override("fill", InterfaceUI.SurfaceDetails.progress_fill(_make_style(ink, ink, 5),ink))
 	return bar

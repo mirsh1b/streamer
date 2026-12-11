@@ -1336,14 +1336,10 @@ static func save_preferences(language: String, scale: float, animations: bool, p
 	return config.save(path)
 
 # Convert legacy dark grey surfaces only. Leave semantic/team colors alone.
+const NeutralPalette = preload("res://scripts/ui_neutral_palette.gd")
+
 static func surface_tint(value: Color) -> Color:
-	if value.a<=0.0: return value
-	var high := maxf(value.r,maxf(value.g,value.b))
-	var low := minf(value.r,minf(value.g,value.b))
-	if high>0.32 or high-low>0.018: return value
-	var navy := Color("#090e17").lerp(Color("#304b68"),clampf(high/0.32,0.0,1.0))
-	navy.a=value.a
-	return navy
+	return NeutralPalette.surface(value)
 
 static func surface(fill: Color, outline: Color, radius: int = 8) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
@@ -1359,6 +1355,9 @@ static func surface(fill: Color, outline: Color, radius: int = 8) -> StyleBoxFla
 
 # Shared native controls for all three workspaces; preserve their brand accents.
 static func apply_control_skin(theme: Theme, bg: Color, raised: Color, edge: Color, accent: Color, text: Color, muted: Color) -> void:
+	bg=surface_tint(bg)
+	raised=surface_tint(raised)
+	edge=surface_tint(edge)
 	for kind in ["LineEdit", "TextEdit", "ItemList", "Tree", "PopupMenu"]:
 		theme.set_color("font_color", kind, text)
 		theme.set_color("font_selected_color", kind, text)

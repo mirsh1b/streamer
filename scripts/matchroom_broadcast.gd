@@ -1,4 +1,5 @@
 extends RefCounted
+const NeutralPalette = preload("res://scripts/ui_neutral_palette.gd")
 
 # Presentation only: colours encode team identity, not skill or win probability.
 const HOME := Color("#ffab70")
@@ -12,8 +13,8 @@ static func team_tint(side: int) -> Color:
 
 static func skin(fill: Color,tint: Color,padding: int=0,accented: bool=false) -> StyleBoxFlat:
 	var s:=StyleBoxFlat.new()
-	s.bg_color=fill
-	s.border_color=fill.lerp(tint,0.42 if accented else 0.19)
+	s.bg_color=NeutralPalette.surface(fill)
+	s.border_color=NeutralPalette.surface(s.bg_color.lerp(tint,0.42 if accented else 0.19))
 	s.set_border_width_all(1)
 	if accented: s.border_width_left=3
 	s.set_corner_radius_all(7)
