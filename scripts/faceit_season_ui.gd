@@ -7,18 +7,18 @@ const Rules = preload("res://scripts/faceit_rules.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Badge = preload("res://scripts/faceit_level_badge.gd")
 const GOLD := Color("#f5ce83")
-const SILVER := Color("#c7d7e8")
+const SILVER := Color("#d5d5d5")
 const BRONZE := Color("#e9a47e")
 
 static func loc(ui,en: String,ru: String) -> String:
 	return ru if ui.ui_language=="ru" else en
 
 static func tint(rank: int) -> Color:
-	return GOLD if rank==1 else SILVER if rank==2 else BRONZE if rank==3 else Color("#99a5b5")
+	return GOLD if rank==1 else SILVER if rank==2 else BRONZE if rank==3 else Color("#a4a4a4")
 
 static func skin(ui,content: Control,accent: Color) -> void:
 	var frame := content.get_parent().get_parent() as PanelContainer
-	frame.add_theme_stylebox_override("panel",ui._make_style(Color("#18212c"),accent.darkened(0.55),7))
+	frame.add_theme_stylebox_override("panel",ui._make_style(Color("#212121"),accent.darkened(0.55),7))
 
 static func value(ui,parent: Control,message: String,width: float,color: Color,px: int=13) -> Label:
 	var l: Label=ui._label(message,px,color,true)
@@ -128,7 +128,7 @@ static func build(ui) -> void:
 		if bool(archive.get("partial", false)):
 			_line(ui, overview, ui._t("Partial season: NPC activity tracked from this update; no historic medals."), ui.MUTED)
 	var top: VBoxContainer = ui._card(top_page, "FACEIT SEASON TOP 20", "", 0)
-	skin(ui,top,Color("#72879e"))
+	skin(ui,top,Color("#848484"))
 	if rows.is_empty():
 		_line(ui, top, ui._t("No eligible accounts yet."), ui.MUTED)
 	else:
@@ -162,7 +162,7 @@ static func build(ui) -> void:
 		var frame:=PanelContainer.new()
 		var medal:=tint(int(p["rank"]))
 		var highlighted: bool=str(p["id"])==active_key
-		frame.add_theme_stylebox_override("panel",ui._make_style(Color("#202833").lerp(medal,0.12) if int(p["rank"])<=3 else Color("#19232f"),ui.ACCENT if highlighted else medal.darkened(0.65),5))
+		frame.add_theme_stylebox_override("panel",ui._make_style(Color("#282828").lerp(medal,0.12) if int(p["rank"])<=3 else Color("#232323"),ui.ACCENT if highlighted else medal.darkened(0.65),5))
 		top.add_child(frame)
 		var line := HBoxContainer.new()
 		line.add_theme_constant_override("separation",8)
@@ -179,7 +179,7 @@ static func build(ui) -> void:
 			var button: Button = ui._profile_button("you" if bool(p["own"]) else id, nickname, 25, 115)
 			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			button.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
-			button.add_theme_stylebox_override("hover",ui._make_style(Color("#394654"),medal,4))
+			button.add_theme_stylebox_override("hover",ui._make_style(Color("#424242"),medal,4))
 			line.add_child(button)
 		var preferred := RoleDisplay.preferred(p)
 		if number==current:
