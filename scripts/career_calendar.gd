@@ -274,6 +274,9 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 	var frame_started := Time.get_ticks_usec()
 	var aim_window_day := -1
 	var aim_windows: Array = []
+	# Fixed, ascending cup boundaries: reuse for this advancement only.
+	# Mutable team and personal schedules must still be read at every step.
+	var cup_boundaries := Aim.evening_boundaries()
 	var forced_until:=LifeTime.latest_end(c)
 	var initial_at:=LifeTime.stamp(int(c["day"]),int(s["minute"]))
 	if tree!=null: await Cups.finish_due(c,initial_at,tree)
@@ -298,8 +301,10 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			step = mini(step, CUP_TIME - minute)
 		# A long skip must hit exact registration/open/close times rather than
 		# resolving evening cups only at an unrelated activity boundary.
-		for cup_minute in Aim.evening_boundaries():
-			if minute<int(cup_minute): step=mini(step,int(cup_minute)-minute)
+		for cup_minute in cup_boundaries:
+			if minute<int(cup_minute):
+				step=mini(step,int(cup_minute)-minute)
+				break
 		# Windows are deterministic functions of the date alone. Recompute at
 		# midnight, not at every three/fifteen-minute segment.
 		if aim_window_day!=int(c["day"]):
