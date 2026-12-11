@@ -56,6 +56,24 @@ static func pair_score(c: Dictionary,a: String,b: String,day: int) -> float:
 	return NEUTRAL if v.is_empty() else _score_valid(v,day)
 
 # Freeze ten identities and a tiny matrix, never the social graph.
+# Joint tactical preparation contributes separately from observed match
+# evidence. No fake games, trades or wins are added to the chemistry graph.
+static func practice_bonus(c: Dictionary,a: String,b: String,day: int) -> float:
+	var row: Dictionary=c.get("team_practice_links",{}).get(a,{}).get(b,{})
+	return minf(3.0,float(row.get("minutes",0))/180.0)/(1.0+float(maxi(0,day-int(row.get("day",day))))/30.0)
+
+static func record_practice(c: Dictionary,ids: Array,day: int,minutes: int) -> void:
+	var graph: Dictionary=c.get("team_practice_links",{})
+	for a in ids:
+		for b in ids:
+			if a==b: continue
+			var links: Dictionary=graph.get(str(a),{})
+			var old: Dictionary=links.get(str(b),{})
+			var retained:=float(old.get("minutes",0))/(1.0+float(maxi(0,day-int(old.get("day",day))))/30.0)
+			links[str(b)]={"minutes":minf(540.0,retained+float(minutes)),"day":day}
+			graph[str(a)]=links
+	c["team_practice_links"]=graph
+
 static func freeze(c: Dictionary,lobby: Dictionary,day: int = -1) -> void:
 	var roster: Array = lobby.get("ours",[])+lobby.get("theirs",[])
 	if roster.size()!=10: return
@@ -70,6 +88,7 @@ static func freeze(c: Dictionary,lobby: Dictionary,day: int = -1) -> void:
 		for i in range(side*5,side*5+5):
 			for j in range(i+1,side*5+5):
 				var value := pair_score(c,str(ids[i]),str(ids[j]),at)
+				if official: value=clampf(value+practice_bonus(c,str(ids[i]),str(ids[j]),at),25.0,85.0)
 				scores[i*10+j]=value
 				scores[j*10+i]=value
 	lobby["chemistry"]={"version":VERSION,"ids":ids,"scores":scores}
@@ -211,6 +230,12 @@ static func record(c: Dictionary,result: Dictionary,day: int = -1) -> void:
 	result["chemistry_recorded"]=true
 
 static func prune(c: Dictionary,day: int) -> void:
+	var practice: Dictionary=c.get("team_practice_links",{})
+	for a in practice.keys():
+		var links: Dictionary=practice[a]
+		for b in links.keys():
+			if day-int(links[b].get("day",0))>120: links.erase(b)
+		if links.is_empty(): practice.erase(a)
 	var graph := _dict(c.get(FIELD))
 	for a in graph.keys():
 		var links := _dict(graph.get(a))

@@ -556,12 +556,10 @@ static func _pending_blocks(c: Dictionary,p: Dictionary,day: int,ignore_team_res
 	var amateur:=pending_amateur_maps(c,p,day)
 	if amateur>0 or pending_mix_fixture(c,p,day): blocks.append({"kind":"TEAM MATCH DAY","span":Vector2i(LifeTime.PREP_START,mini(1440,LifeTime.FIXTURE_TIME+maxi(1,amateur)*100))})
 	var id:=str(p.get("id",""))
-	var plan: Dictionary=c.get("team_life",{}).get("plan",{})
-	if not ignore_team_reservation and int(plan.get("day",0))==day and plan.get("reserved",{}).has(id):
-		# Old saves may have settled sessions but no timed occupation entries.
-		var end:=int(plan.get("ends",{}).get(id,1170))
-		if not bool(plan.get("settled",false)) or LifeTime.status(p,day,1080)!="TEAM PRACTICE":
-			blocks.append({"kind":"TEAM PRACTICE","span":Vector2i(990,mini(1440,end))})
+	if not ignore_team_reservation:
+		var team_life=load("res://scripts/team_life.gd")
+		for span in team_life.session_spans(c,id,day):
+			blocks.append({"kind":"TEAM PRACTICE","span":span})
 	var personal: Dictionary=p.get("npc_activity",{})
 	if int(personal.get("training_plan_day",LifeTime.NONE))==day:
 		var start:=int(personal.get("training_plan_minute",0))

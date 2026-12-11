@@ -30,41 +30,67 @@ static func own_key(c: Dictionary) -> String:
 static func summary(c: Dictionary,key: String) -> Dictionary:
 	return state(c)["teams"].get(key,{})
 
-static func scheduled(c: Dictionary,day: int) -> String:
-	var p: Dictionary=state(c)["plan"]
-	if int(p.get("day",0))!=day or bool(p.get("settled",false)): return ""
+static func next_session(c: Dictionary,day: int,minute: int=0,team_key: String="") -> Dictionary:
+	var p: Dictionary=c.get("team_life",{}).get("plan",{})
+	if int(p.get("day",0))!=day or bool(p.get("settled",false)): return {}
+	var best: Dictionary={}
 	for session in p.get("sessions",[]):
+		var start:=int(session.get("start",TIME))
+		if bool(session.get("done",false)) or start<minute: continue
+		var found:=false
 		for team in session["teams"]:
-			if "you" in team["ids"]: return str(session["kind"])
-	return ""
+			if (team_key.is_empty() and "you" in team["ids"]) or (not team_key.is_empty() and str(team["key"])==team_key): found=true
+		if found and (best.is_empty() or start<int(best.get("start",TIME))): best=session
+	return best
+
+static func scheduled(c: Dictionary,day: int) -> String:
+	return str(next_session(c,day,int(c.get("calendar",{}).get("minute",0))).get("kind",""))
 
 static func appointment(c: Dictionary,key: String,day: int) -> Dictionary:
-	var p: Dictionary=state(c)["plan"]
-	if int(p.get("day",0))!=day or bool(p.get("settled",false)): return {}
+	return next_session(c,day,int(c.get("calendar",{}).get("minute",0)),key)
+
+static func session_spans(c: Dictionary,id: String,day: int) -> Array:
+	var p: Dictionary=c.get("team_life",{}).get("plan",{})
+	if int(p.get("day",0))!=day or bool(p.get("settled",false)): return []
+	var spans: Array=[]
 	for session in p.get("sessions",[]):
-		if session["teams"].any(func(t):return t["key"]==key): return session
-	return {}
+		if bool(session.get("done",false)): continue
+		if not session["teams"].any(func(t):return id in t["ids"]): continue
+		var start:=int(session.get("start",TIME))
+		var duration:=int(session.get("duration",100 if session["kind"]=="SCRIM" else 90))
+		spans.append(Vector2i(maxi(0,start-45),mini(1440,start+duration)))
+	return spans
 
 static func reserved(c: Dictionary,id: String,day: int,minute: int,background: bool=false) -> bool:
-	var plan: Dictionary=c.get("team_life",{}).get("plan",{})
-	return int(plan.get("day",0))==day and (background or (minute>=TIME-90 and minute<int(plan.get("ends",{}).get(id,TIME+90)))) and plan.get("reserved",{}).has(id)
+	for span in session_spans(c,id,day):
+		if background or (minute>=span.x and minute<span.y): return true
+	return false
+
+static func boundaries(c: Dictionary,day: int) -> Array:
+	var p: Dictionary=c.get("team_life",{}).get("plan",{})
+	if int(p.get("day",0))!=day or bool(p.get("settled",false)): return []
+	var result: Array=[]
+	for session in p.get("sessions",[]):
+		var at:=int(session.get("start",TIME))
+		if not bool(session.get("done",false)) and not at in result: result.append(at)
+	return result
 
 # An agreed team appointment is not a request to enter the ranked queue.
 # Real obligations and recovery still win; queue preference/limits do not
 # turn an otherwise free evening into an automatic cancellation.
-static func available(c: Dictionary,p: Dictionary,day: int,planning: bool=false) -> bool:
+static func available(c: Dictionary,p: Dictionary,day: int,planning: bool=false,minute: int=TIME) -> bool:
 	var activity=load("res://scripts/npc_activity.gd")
 	if p.is_empty() or p.has("retired_day") or Injuries.blocked(p,day): return false
-	if not activity.work_status(p,day,TIME).is_empty(): return false
-	if not activity.pending_club_fixture(c,p,day).is_empty() or activity.pending_amateur_maps(c,p,day)>0 or activity.pending_mix_fixture(c,p,day): return false
+	if not activity.work_status(p,day,minute).is_empty(): return false
+	if minute>=activity.LifeTime.PREP_START and (not activity.pending_club_fixture(c,p,day).is_empty() or activity.pending_amateur_maps(c,p,day)>0 or activity.pending_mix_fixture(c,p,day)): return false
 	# Midnight fatigue/queue occupancy cannot decide the evening lineup.
 	if planning: return true
 	if activity.personal_day_off(p,day) and activity.category(p) not in activity.PRO_KINDS: return false
-	if activity.fixture_unavailable(c,p,day,TIME,[]): return false
-	var status: String=activity.routine_status(c,p,day,TIME,false,true,true)
-	return status in ["ONLINE","OFFLINE","ON BREAK"] and activity.available_fatigue(p,day,TIME)<60.0
+	if activity.fixture_unavailable(c,p,day,minute,[]): return false
+	var status: String=activity.routine_status(c,p,day,minute,false,true,true)
+	return status in ["ONLINE","OFFLINE","ON BREAK"] and activity.available_fatigue(p,day,minute)<60.0
 
-static func entry(c: Dictionary,key: String,tier: String,lineup: Array,day: int) -> Dictionary:
+static func entry(c: Dictionary,key: String,tier: String,lineup: Array,day: int,minute: int=TIME) -> Dictionary:
 	if lineup.size()!=5: return {}
 	var ids: Array=[]
 	var roles: Dictionary={}
@@ -77,7 +103,7 @@ static func entry(c: Dictionary,key: String,tier: String,lineup: Array,day: int)
 			if Injuries.blocked(c,day): return {}
 			continue
 		var p:=A.owner(c,id)
-		if not available(c,p,day,true): return {}
+		if not available(c,p,day,true,minute): return {}
 	return {"key":key,"tier":tier,"ids":ids,"roles":roles}
 
 # Tuesday/Thursday are preferred; Wednesday/Friday retry a missed session.
@@ -88,13 +114,15 @@ static func completed_this_week(c: Dictionary,key: String,day: int,kind: String)
 		if event.get("kind","")==kind: return true
 	return false
 
-static func plan(c: Dictionary,day: int) -> void:
+static func plan(c: Dictionary,day: int,clocked: bool=false) -> void:
 	var s:=state(c)
 	if int(s["plan"].get("day",0))==day: return
 	var p: Dictionary={"day":day,"sessions":[],"reserved":{},"ends":{},"settled":false}
 	s["plan"]=p
 	var activity=load("res://scripts/npc_activity.gd")
 	var weekday: int=activity.weekday(day)
+	if clocked:
+		_plan_pro_day(c,p,day,weekday)
 	if not weekday in [1,2,3,4]: return
 	var kind: String="TRAIN" if weekday<=2 else "SCRIM"
 	var circuit=load("res://scripts/amateur_circuit.gd")
@@ -110,7 +138,7 @@ static func plan(c: Dictionary,day: int) -> void:
 		var mix: Dictionary=c["living_world"]["mixes"][key]
 		var e:=entry(c,str(key),"AMATEUR",circuit.lineup(c,{"key":key,"roster":mix["roster"]},day,false),day)
 		if not e.is_empty(): buckets["AMATEUR"].append(e)
-	for tag in market.state(c)["clubs"]:
+	for tag in ([] if clocked else market.state(c)["clubs"].keys()):
 		var club: Dictionary=market.club(c,str(tag))
 		var tier: String=["T3","T2","T1"][int(club["tier"])]
 		var human:=str(deal.get("tag",""))==str(tag) and int(pro.get("bench_since",0))==0
@@ -136,9 +164,57 @@ static func plan(c: Dictionary,day: int) -> void:
 				if id!="you":
 					p["reserved"][id]=true
 					p["ends"][id]=TIME+(60 if pair.size()==2 else 90)
-			p["sessions"].append({"kind":kind,"teams":pair})
+			p["sessions"].append({"kind":kind,"teams":pair,"start":TIME,"duration":100 if kind=="SCRIM" else 90})
 
-static func lineup(c: Dictionary,t: Dictionary,day: int,live: Array) -> Array:
+# Professional calendar: discrete slots, not a weekly hard cap. Each scrim
+# is a real separate map; the later slot is revalidated against overtime.
+static func _plan_pro_day(c: Dictionary,p: Dictionary,day: int,weekday: int) -> void:
+	var activity=load("res://scripts/npc_activity.gd")
+	if activity.LifePhase.offseason(day): return
+	var market=load("res://scripts/club_market.gd")
+	var deal: Dictionary=c.get("pro_career",{}).get("contract",{})
+	var buckets: Dictionary={"T1":[],"T2":[],"T3":[]}
+	var seen: Dictionary={}
+	for tag in market.state(c)["clubs"]:
+		var club: Dictionary=market.club(c,str(tag))
+		var tier: String=["T3","T2","T1"][int(club["tier"])]
+		var human:=str(deal.get("tag",""))==str(tag) and int(c.get("pro_career",{}).get("bench_since",0))==0
+		var e:=entry(c,str(tag),tier,market.lineup(c,str(tag),human),day,720)
+		if e.is_empty() or e["ids"].any(func(id):return seen.has(id)): continue
+		for id in e["ids"]: seen[id]=true
+		var proxy: Dictionary={"career_life":{"club":str(tag)}}
+		e["fixture"]=not activity.pending_club_fixture(c,proxy,day).is_empty()
+		e["bootcamp"]=posmod(activity.week(day)+posmod(str(tag).hash(),6),6)==0 and weekday in [0,1,2]
+		buckets[tier].append(e)
+	for tier in buckets:
+		var teams: Array=buckets[tier]
+		teams.sort_custom(func(a,b):return str(a["key"])<str(b["key"]))
+		for team in teams:
+			var fixture:=bool(team["fixture"])
+			if fixture or weekday in [0,1,3,4] or bool(team["bootcamp"]):
+				var focus: String="OPPONENT" if fixture else ("BOOTCAMP" if bool(team["bootcamp"]) else ("DEMO" if weekday in [0,3] else "TACTICS"))
+				_book(p,"TRAIN",[team],720,60 if focus!="BOOTCAMP" else 90,focus)
+		# Midweek and weekend league matches take precedence. Pro teams have
+		# two practice maps on free Tuesday/Thursday/Friday, spaced 3.5h apart.
+		if not weekday in [1,3,4] and not teams.any(func(t):return bool(t["bootcamp"])): continue
+		var free: Array=teams.filter(func(t):return not bool(t["fixture"]) and (weekday in [1,3,4] or bool(t["bootcamp"])))
+		if free.size()<2: continue
+		for at in [870,1080]:
+			var rotated:=free.duplicate()
+			var offset:=posmod(day+(0 if at==870 else 1),rotated.size())
+			rotated=rotated.slice(offset)+rotated.slice(0,offset)
+			for i in range(0,rotated.size()-1,2):
+				_book(p,"SCRIM",rotated.slice(i,i+2),at,100,"BOOTCAMP" if bool(rotated[i]["bootcamp"]) and bool(rotated[i+1]["bootcamp"]) else "SCRIM")
+
+static func _book(p: Dictionary,kind: String,teams: Array,start: int,duration: int,focus: String) -> void:
+	for team in teams:
+		for id in team["ids"]:
+			if id=="you": continue
+			p["reserved"][id]=true
+			p["ends"][id]=maxi(int(p["ends"].get(id,0)),start+duration)
+	p["sessions"].append({"kind":kind,"teams":teams,"start":start,"duration":duration,"focus":focus})
+
+static func lineup(c: Dictionary,t: Dictionary,day: int,live: Array,minute: int=TIME) -> Array:
 	var world=load("res://scripts/faceit_world.gd")
 	var activity=load("res://scripts/npc_activity.gd")
 	var result: Array=[]
@@ -147,15 +223,15 @@ static func lineup(c: Dictionary,t: Dictionary,day: int,live: Array) -> Array:
 	for raw in t["ids"]:
 		var id:=str(raw)
 		var p: Dictionary=c if id=="you" else A.owner(c,id)
-		if p.is_empty() or Injuries.blocked(p,day) or p.has("retired_day") or (float(Form.ensure(p)["fatigue"]) if id=="you" else float(activity.available_fatigue(p,day,TIME)))>=60.0: return []
+		if p.is_empty() or Injuries.blocked(p,day) or p.has("retired_day") or (float(Form.ensure(p)["fatigue"]) if id=="you" else float(activity.available_fatigue(p,day,minute)))>=60.0: return []
 		if id=="you":
-			if own!=key: return []
+			if own!=key or not LifeTime.status(c,day,minute).is_empty(): return []
 			if t["tier"]!="AMATEUR" and int(c.get("pro_career",{}).get("bench_since",0))>0: return []
 			if t["tier"]=="AMATEUR" and not load("res://scripts/amateur_roster.gd").match_reason(c).is_empty(): return []
 			p=world.player_profile(c)
 		else:
-			if id in live or activity.dm_busy(c,id,day,TIME) or activity.aim_busy(p,day,TIME): return []
-			if not available(c,p,day): return []
+			if id in live or activity.dm_busy(c,id,day,minute) or activity.aim_busy(p,day,minute): return []
+			if not available(c,p,day,false,minute): return []
 			var life: Dictionary=p.get("career_life",{})
 			if t["tier"]=="AMATEUR":
 				if not str(life.get("club","")).is_empty(): return []
@@ -194,17 +270,18 @@ static func scrim_report(result: Dictionary,side: int,opponent: String) -> Dicti
 
 # Result settlement is separate from reserving the participants. Store only
 # actual match evidence required by training, chemistry and the scrim report.
-static func _settle_training(c: Dictionary,t: Dictionary,day: int) -> void:
+static func _settle_training(c: Dictionary,t: Dictionary,day: int,duration: int=90,focus: String="TRAIN") -> void:
 	for id in t["ids"]:
 		var person: Dictionary=c if id=="you" else A.owner(c,str(id))
 		if person.is_empty(): continue
 		var role:=str(t["roles"][id])
-		for n in range(3):
-			var credit:=Attr.train_npc(person,role,1.0,day)
+		for n in range(maxi(1,floori(float(duration)/30.0))):
+			var credit:=Attr.train_team_focus(person,role,focus,day)
 			if credit>0.0: Roles.train(Roles.player_data(c) if id=="you" else person,role,0.9*Attr.practice_quality(person)*credit/float(Attr.SOURCE_UNITS["ROLE"]))
-		Form.update(person,"TRAIN",day,1.0,false,24,id!="you",480,90)
-		Adaptive.practice(person,day,90)
-	remember(c,t,day,"TRAIN","90 min")
+		Form.update(person,"TRAIN",day,1.0,false,24,id!="you",480,duration)
+		Adaptive.practice(person,day,duration)
+	Chemistry.record_practice(c,t["ids"],day,duration)
+	remember(c,t,day,"TRAIN","%s · %d min"%[focus,duration])
 	AccountSuspicion.team_conversation(c,t["ids"],"practice:%s:%d"%[str(t["key"]),day],day)
 
 static func _settle_scrim(c: Dictionary,teams: Array,result: Dictionary,round_count: int,day: int) -> void:
@@ -250,21 +327,22 @@ static func finish_due(c: Dictionary,at: int) -> void:
 		var day:=int(job["day"])
 		var teams: Array=job["teams"]
 		if str(job["kind"])=="TRAIN":
-			for t in teams: _settle_training(c,t,day)
+			for t in teams: _settle_training(c,t,day,int(job.get("duration",90)),str(job.get("focus","TRAIN")))
 		elif str(job["kind"])=="SCRIM":
 			_settle_scrim(c,teams,job["result"],int(job["round_count"]),day)
 		pending.pop_front()
 
-static func advance(c: Dictionary,day: int,allow_human: bool,tree: SceneTree=null,defer_settlement: bool=false) -> Dictionary:
+static func advance(c: Dictionary,day: int,allow_human: bool,tree: SceneTree=null,defer_settlement: bool=false,minute: int=TIME) -> Dictionary:
 	var p: Dictionary=state(c)["plan"]
 	if int(p.get("day",0))!=day or bool(p.get("settled",false)): return {}
-	p["settled"]=true
 	var world=load("res://scripts/faceit_world.gd")
 	var activity=load("res://scripts/npc_activity.gd")
 	var live: Array=world.live_ids(c)
 	var human_result: Dictionary={}
 	var pending: Array=state(c)["pending_sessions"]
 	for session in p["sessions"]:
+		if bool(session.get("done",false)) or int(session.get("start",TIME))!=minute: continue
+		session["done"]=true
 		if tree!=null: await tree.process_frame
 		var teams: Array=session["teams"]
 		var lineups: Array=[]
@@ -273,7 +351,7 @@ static func advance(c: Dictionary,day: int,allow_human: bool,tree: SceneTree=nul
 		for t in teams:
 			var includes: bool="you" in t["ids"]
 			human=human or includes
-			var members:=lineup(c,t,day,live) if not includes or allow_human else []
+			var members:=lineup(c,t,day,live,minute) if not includes or allow_human else []
 			if members.size()!=5: blocked=true
 			lineups.append(members)
 		if blocked:
@@ -282,17 +360,19 @@ static func advance(c: Dictionary,day: int,allow_human: bool,tree: SceneTree=nul
 				for id in t["ids"]: p["reserved"].erase(id)
 			continue
 		if session["kind"]=="TRAIN":
+			var length:=int(session.get("duration",90))
+			var focus:=str(session.get("focus","TRAIN"))
 			for t in teams:
 				for id in t["ids"]:
 					var person: Dictionary=c if id=="you" else A.owner(c,str(id))
-					if id=="you": LifeTime.reserve(c,day,TIME,90,"TEAM PRACTICE")
-					else: activity.reserve_activity(person,day,TIME,90,"TEAM PRACTICE")
-					p["ends"][id]=TIME+90
+					if id=="you": LifeTime.reserve(c,day,minute,length,"TEAM PRACTICE")
+					else: activity.reserve_activity(person,day,minute,length,"TEAM PRACTICE")
+					p["ends"][id]=minute+length
 			if defer_settlement:
-				pending.append({"kind":"TRAIN","day":day,"end":LifeTime.stamp(day,TIME+90),"teams":teams.duplicate(true)})
+				pending.append({"kind":"TRAIN","day":day,"end":LifeTime.stamp(day,minute+length),"teams":teams.duplicate(true),"duration":length,"focus":focus})
 			else:
-				for t in teams: _settle_training(c,t,day)
-			if human: human_result={"kind":"TRAIN","minutes":90}
+				for t in teams: _settle_training(c,t,day,length,focus)
+			if human: human_result={"kind":"TRAIN","minutes":length}
 		else:
 			var ours: Array=lineups[0]
 			var theirs: Array=lineups[1]
@@ -300,7 +380,7 @@ static func advance(c: Dictionary,day: int,allow_human: bool,tree: SceneTree=nul
 			if "you" in teams[1]["ids"]:
 				var swap:=ours; ours=theirs; theirs=swap
 				teams=[teams[1],teams[0]]
-			var seed:=posmod((str(teams[0]["key"])+"/"+str(teams[1]["key"])+"/"+str(day)).hash(),2147483647)
+			var seed:=posmod((str(teams[0]["key"])+"/"+str(teams[1]["key"])+"/"+str(day)+"/"+str(minute)).hash(),2147483647)
 			var map_name: String=Attr.MAPS[posmod(seed,Attr.MAPS.size())]
 			var lobby: Dictionary={"ours":ours,"theirs":theirs,"our_avg":load("res://scripts/amateur_circuit.gd").average(ours),"enemy_avg":load("res://scripts/amateur_circuit.gd").average(theirs),"chemistry_official":true}
 			if teams[0]["tier"]!="AMATEUR": lobby["pro_tier"]=teams[0]["tier"]
@@ -308,12 +388,13 @@ static func advance(c: Dictionary,day: int,allow_human: bool,tree: SceneTree=nul
 			Chemistry.freeze(c,lobby,day)
 			var result: Dictionary=load("res://scripts/match_simulator.gd").new().simulate_match(c if human else {},map_name,seed,lobby)
 			var duration: int=activity.LifeTime.map_minutes(result["rounds"].size())
-			activity.reserve_roster(c,result["scoreboard"],day,TIME,duration,"TEAM PRACTICE")
+			activity.reserve_roster(c,result["scoreboard"],day,minute,duration,"TEAM PRACTICE")
 			for row in result["scoreboard"]:
-				p["ends"][str(row["id"])]=TIME+duration
+				p["ends"][str(row["id"])]=minute+duration
 			var round_count: int=result["rounds"].size()
 			if defer_settlement:
-				pending.append({"kind":"SCRIM","day":day,"end":LifeTime.stamp(day,TIME+duration),"teams":teams.duplicate(true),"round_count":round_count,"result":_compact_scrim(result)})
+				pending.append({"kind":"SCRIM","day":day,"end":LifeTime.stamp(day,minute+duration),"teams":teams.duplicate(true),"round_count":round_count,"result":_compact_scrim(result)})
 			else: _settle_scrim(c,teams,result,round_count,day)
 			if human: human_result={"kind":"SCRIM","minutes":duration,"map":map_name,"score":"%d:%d"%[result["our_score"],result["enemy_score"]]}
+	p["settled"]=p["sessions"].all(func(session):return bool(session.get("done",false)))
 	return human_result

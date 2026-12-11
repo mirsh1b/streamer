@@ -142,11 +142,13 @@ static func reason(c: Dictionary, kind: String, cup: bool = false) -> String:
 		return "Daily learning budget exhausted."
 	if minute < CUP_TIME and minute + duration >= CUP_TIME and Cups.player_reserve(c, int(c["day"])) + AmateurCircuit.player_reserve(c,int(c["day"])) > 0:
 		return "Amateur cup scheduled at 18:00. Leave time for it." if AmateurCircuit.player_reserve(c,int(c["day"]))>0 else "Club match scheduled at 18:00. Leave time for it."
-	var team_kind:=TeamLife.scheduled(c,int(c["day"])) if minute<CUP_TIME else ""
+	var team_slot:=TeamLife.next_session(c,int(c["day"]),minute)
+	var team_kind:=str(team_slot.get("kind",""))
+	var team_start:=int(team_slot.get("start",CUP_TIME))
 	if not team_kind.is_empty() and kind!="REST":
-		if minute+duration>=CUP_TIME: return "Team practice at 18:00. Leave time for it."
+		if minute+duration>=team_start: return "Team practice at %s. Leave time for it."%clock_text(team_start)
 		var reserve_energy:=TRAIN_ENERGY if team_kind=="TRAIN" else MATCH_ENERGY
-		if int(s["energy"])<cost+reserve_energy: return "Reserve energy for team practice at 18:00."
+		if int(s["energy"])<cost+reserve_energy: return "Reserve energy for the next team practice."
 		if team_kind=="TRAIN" and kind=="TRAINING" and maxi(int(s["training"]),recent_count(c,"TRAIN"))+1>=MAX_TRAINING: return "Reserve the last training slot for the team."
 	return ""
 
@@ -274,6 +276,8 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 		if forced: step=mini(step,forced_until-at)
 		var team_finish:=TeamLife.next_finish(c,at)
 		if team_finish>at: step=mini(step,team_finish-at)
+		for boundary in TeamLife.boundaries(c,int(c["day"])):
+			if minute<int(boundary): step=mini(step,int(boundary)-minute)
 		if minute < CUP_TIME:
 			step = mini(step, CUP_TIME - minute)
 		# A long skip must hit exact registration/open/close times rather than
@@ -344,13 +348,16 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 				record(c,"AMATEUR CUP" if amateur_played>0 else ("OFFICIAL" if regular else "CLUB TOURNAMENT"),start,"%d maps"%played,forced_until)
 			elif reserve > 0 and (not allowed or amateur_reserve>0):
 				record(c, "MISSED AMATEUR CUP" if amateur_reserve>0 else "MISSED CLUB MATCH", start, "Forfeit" if amateur_reserve>0 else "Substitute played")
-			var session_kind:=TeamLife.scheduled(c,int(c["day"]))
-			var session_allowed:=not npc_only and not occupied and forced_until<=LifeTime.stamp(int(c["day"]),CUP_TIME) and played==0 and not Injuries.blocked(c,int(c["day"])) and float(Form.ensure(c)["fatigue"])<FATIGUE_LIMIT
+		if int(s["minute"]) in TeamLife.boundaries(c,int(c["day"])):
+			var team_minute:=int(s["minute"])
+			var start:=stamp(c)
+			var session_kind:=str(TeamLife.next_session(c,int(c["day"]),team_minute).get("kind",""))
+			var session_allowed:=not npc_only and not occupied and forced_until<=LifeTime.stamp(int(c["day"]),team_minute) and not Injuries.blocked(c,int(c["day"])) and float(Form.ensure(c)["fatigue"])<FATIGUE_LIMIT
 			if session_kind=="TRAIN": session_allowed=session_allowed and int(s["energy"])>=TRAIN_ENERGY and maxi(int(s["training"]),recent_count(c,"TRAIN"))<MAX_TRAINING and Attributes.remaining_practice(c)>0.00001
 			elif session_kind=="SCRIM": session_allowed=session_allowed and int(s["energy"])>=MATCH_ENERGY
 			var team_result: Dictionary={}
-			if tree!=null: team_result=await TeamLife.advance(c,int(c["day"]),session_allowed,tree,clock_driven)
-			else: team_result=await TeamLife.advance(c,int(c["day"]),session_allowed,null,clock_driven)
+			if tree!=null: team_result=await TeamLife.advance(c,int(c["day"]),session_allowed,tree,clock_driven,team_minute)
+			else: team_result=await TeamLife.advance(c,int(c["day"]),session_allowed,null,clock_driven,team_minute)
 			if not team_result.is_empty():
 				var duration:=int(team_result["minutes"])
 				var training: bool=team_result["kind"]=="TRAIN"
@@ -408,7 +415,7 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			# World.advance_world already prepares the current day team plan.
 			# Keep the second call until its post-scheduling dependencies are audited.
 			if tree!=null: await tree.process_frame
-			if not npc_only: TeamLife.plan(c,int(c["day"]))
+			if not npc_only: TeamLife.plan(c,int(c["day"]),clock_driven)
 			PersonalNewsData.capture(c)
 			if profile.has("midnight_us"):
 				profile["midnight_us"] = int(profile["midnight_us"])+Time.get_ticks_usec()-midnight_started

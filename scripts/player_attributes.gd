@@ -827,6 +827,16 @@ static func train_role(profile: Dictionary, role: String, intensity: float = 1.0
 
 # Autonomous practice is a 30-minute role drill, not a second growth formula.
 # A 90-minute manual drill earns the same credit per minute.
+# Same growth source and same 30-minute unit as individual role practice.
+# Demo and opponent analysis focus on mental/tactical attributes instead of aim.
+static func train_team_focus(profile: Dictionary,role: String,focus: String,day: int) -> float:
+	if not focus in ["DEMO","OPPONENT","TACTICS"]: return train_npc(profile,role,1.0,day)
+	var data:=ensure(profile)
+	var credit:=_player_growth(profile,data,"ROLE",MENTAL,0.0,1.0,day,30.0/90.0)
+	if credit>0.0 and data.has("prospect_rust"): _recover_prospect_rust(profile,data,practice_quality(profile))
+	profile["skill"]=overall(data)
+	return credit
+
 static func train_npc(profile: Dictionary, role: String, intensity: float, activity_day: int = -2147483648) -> float:
 	var data := ensure(profile)
 	var credit := _player_growth(profile,data,"ROLE",ROLE_KEYS.get(role,MENTAL),0.0,intensity,activity_day,30.0/90.0)
