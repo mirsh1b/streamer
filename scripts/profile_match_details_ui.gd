@@ -243,10 +243,12 @@ static func _fill_table(ui,window: Window,grid: GridContainer,team: Array,id: St
 		var p: Dictionary=sorted[i]
 		var selected := str(p["id"])==id
 		var ink := ORANGE if selected else WHITE
+		var award := MVPBadge.kind(str(p["id"]),mvp if rounds>0 else "",team_best)
 		var fill := Color("#3d271b") if selected else Color("#152438") if i%2==0 else Color("#101c2c")
+		if not selected and not award.is_empty():
+			fill=fill.lerp(Color("#554020") if award=="MVP" else Color("#263b4e"),0.40)
 		_elo_cell(ui,window,grid,p,fill,ink)
 		var nick := _name_link(ui,window,grid,p,selected,ink,fill)
-		var award := MVPBadge.kind(str(p["id"]),mvp if rounds>0 else "",team_best)
 		MVPBadge.attach_to_button(nick,award,ui.ui_language=="ru")
 		var role := RoleDisplay.recorded(p)
 		var role_cell := _cell(ui,grid,role,72,RoleDisplay.ink(role),fill,true)
@@ -283,6 +285,8 @@ static func _fill_table(ui,window: Window,grid: GridContainer,team: Array,id: St
 		if _metric(p,"rating",2)!="—":
 			var value := float(p["rating"])
 			rating_tint=Editorial.WIN if value>=1.15 else Editorial.LOSS if value<0.85 else ink
+		if award=="MVP": rating_tint=MVPBadge.GOLD
+		elif award=="TEAM MVP": rating_tint=MVPBadge.SILVER
 		_cell(ui,grid,_metric(p,"rating",2),66,rating_tint,fill,true)
 
 static func _open_match_player(ui,window: Window,p: Dictionary) -> void:

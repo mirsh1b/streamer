@@ -334,9 +334,8 @@ static func _recorded_strip(ui,box: Control,p: Dictionary,side: int,award: Strin
 	var ink:=Design.MUTED if rtg=="—" else MVPBadge.GOLD if award=="MVP" else Color("#91e6ad") if float(rtg)>=1.15 else Color("#f39aa5") if float(rtg)<0.85 else Design.WHITE
 	_label(row,"RTG "+rtg,0,ink,12)
 	if not award.is_empty():
-		var marker:=_label(row,"★ MVP" if award=="MVP" else "✦ MVP",0,accent,10)
-		marker.tooltip_text=MVPBadge.description(award,ui.ui_language=="ru")
-		marker.mouse_filter=Control.MOUSE_FILTER_PASS
+		var marker:=MVPBadge.make(box,award,ui.ui_language=="ru")
+		marker.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
 	strip.tooltip_text=loc(ui,"Статистика именно этого матча","Statistics from this match")
 	strip.mouse_filter=Control.MOUSE_FILTER_PASS
 
