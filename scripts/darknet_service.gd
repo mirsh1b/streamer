@@ -711,7 +711,7 @@ static func record_match(c: Dictionary,result: Dictionary) -> void:
 	if active.is_empty() or not Policy.is_boost(active) or not Accounts.has_account(c): return
 	var slot:=Accounts.active_id(c)
 	if slot!=str(active.get("slot","")) or loan_account(c,active,"you").is_empty(): return
-	if not Ledger.unique_loan(state(c),active,"you"): return
+	if not Ledger.unique_loan(state(c),active,"you") or not Ledger.match_belongs_to_loan(result,active,"you"): return
 	if Moderation.banned(c,"you"): return
 	var helper:=str(active.get("helper_account",""))
 	if not helper.is_empty() and not Ledger.duo_match(result,helper): return
@@ -888,12 +888,15 @@ static func loan_account(c: Dictionary,contract: Dictionary,executor: String) ->
 	return a
 
 static func risk(c: Dictionary,contract: Dictionary,executor: String,day: int) -> bool:
-	if not Policy.is_boost(contract): return false
+	if not Policy.is_boost(contract) or not bool(contract.get("account_profile_v2",false)): return false
+	var s:=state(c)
+	if not Ledger.unique_loan(s,contract,executor) or Ledger.already_settled(s,contract,executor): return false
 	var a := loan_account(c,contract,executor)
 	if a.is_empty(): return false
 	var observed := maxi(0,int(a["data"].get("matches",0))-int(contract["start_matches"]))
 	var maps := mini(observed,int(contract.get("completed_maps",observed)))
 	var seen := int(contract.get("risk_seen",0))
+	if maps>seen and not Ledger.unique_live_uid(c,str(a["uid"]),executor,str(a["slot"])): return false
 	contract["risk_seen"]=maxi(seen,maps)
 	for n in range(seen+1,maps+1):
 		if posmod(hash(str(contract["id"])+"/moderation/"+str(n)),10000) >= 30: continue
@@ -1095,7 +1098,7 @@ static func record_npc_match(c: Dictionary,record: Dictionary,match_id: String,d
 	var executor := str(record.get("owner",""))
 	var active: Dictionary=state(c)["npc_active"].get(executor,{})
 	if active.is_empty() or not Policy.is_boost(active) or active["slot"]!=record["id"] or active["uid"]!=record.get("account_uid"): return
-	if not Ledger.unique_loan(state(c),active,executor): return
+	if not Ledger.unique_loan(state(c),active,executor) or not Ledger.match_belongs_to_loan(result,active,executor): return
 	if Moderation.banned(c,executor,day) or worker_tier(c,Trade.person(c,executor))=="T1": return
 	var helper:=str(active.get("helper",""))
 	if not helper.is_empty() and not Duo.played(result,str(record["id"]),str(active.get("helper_account",helper))): return
