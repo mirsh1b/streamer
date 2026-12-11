@@ -21,6 +21,10 @@ const GREEN := Color("#8bd59a")
 const RED := Color("#ec9a9a")
 const PAGE_SIZE := 8
 const HISTORY_SIZE := 20
+const BROADCAST_HOME := Color("#247aa5")
+const BROADCAST_AWAY := Color("#a18a47")
+const BROADCAST_INK := Color("#eef4fa")
+const BROADCAST_MUTED := Color("#a5b8ca")
 
 static func loc(_ui,_en: String,ru: String) -> String:
 	return ru
@@ -707,44 +711,202 @@ static func _player_view(ui,body: VBoxContainer,opts: Dictionary,maps: Array) ->
 	if filtered.is_empty(): history_box.add_child(ui._label("Нет матчей по выбранным фильтрам.",13,MUTED,false))
 	_pager(ui,body,opts,filtered.size(),HISTORY_SIZE)
 
+static func _broadcast_cell(ui,parent: Control,value: String,width: int,color: Color=WHITE,header: bool=false) -> void:
+	var cell: Label=ui._label(value,10 if header else 12,color,header)
+	cell.custom_minimum_size=Vector2(width,28 if header else 34)
+	cell.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	cell.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	cell.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	cell.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	cell.tooltip_text=value.replace("\n"," ")
+	cell.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	parent.add_child(cell)
+
+static func _broadcast_team(ui,body: Control,opts: Dictionary,m: Dictionary,side: int) -> void:
+	var tag := str(m["a"] if side==0 else m["b"])
+	var tint := BROADCAST_HOME if side==0 else BROADCAST_AWAY
+	var card := PanelContainer.new()
+	card.name="HLTVBroadcastTeamHome" if side==0 else "HLTVBroadcastTeamAway"
+	card.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	card.add_theme_stylebox_override("panel",ui._make_style(Color("#111b25"),tint,3))
+	body.add_child(card)
+	var margin := MarginContainer.new()
+	for edge in ["left","right","top","bottom"]:
+		margin.add_theme_constant_override("margin_"+edge,6)
+	card.add_child(margin)
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation",3)
+	margin.add_child(stack)
+	var team_header := HBoxContainer.new()
+	team_header.add_theme_constant_override("separation",7)
+	stack.add_child(team_header)
+	team_header.add_child(Art.view(Art.logo(tag),Vector2(27,27)))
+	var team_name: Label=ui._label(tag,15,BROADCAST_INK,true)
+	team_name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	team_name.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	team_header.add_child(team_name)
+	team_header.add_child(ui._label("TEAM A" if side==0 else "TEAM B",10,tint,true))
+	var header_panel := PanelContainer.new()
+	header_panel.add_theme_stylebox_override("panel",ui._make_style(Color("#22313d"),tint,1))
+	stack.add_child(header_panel)
+	var heading := HBoxContainer.new()
+	heading.add_theme_constant_override("separation",3)
+	header_panel.add_child(heading)
+	var player_heading: Label=ui._label("ИГРОК",10,tint,true)
+	player_heading.custom_minimum_size.x=150
+	player_heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	player_heading.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	heading.add_child(player_heading)
+	for spec in [["OP.\nDUELS",70],["2+\nKILLS",58],["KAST",56],["1vsX",50],["K (HS)",68],["A (F)",60],["D",38],["ADR",58]]:
+		_broadcast_cell(ui,heading,str(spec[0]),int(spec[1]),tint,true)
+	var team_rows: Array=[]
+	for raw in m.get("rows",[]):
+		if raw is Array and raw.size()>=11 and int(raw[Stats.SIDE])==side:
+			team_rows.append(raw)
+	team_rows.sort_custom(func(a: Array,b: Array) -> bool:
+		if int(a[Stats.K])!=int(b[Stats.K]): return int(a[Stats.K])>int(b[Stats.K])
+		return float(a[Stats.RATING])>float(b[Stats.RATING]))
+	for i in range(team_rows.size()):
+		var p: Array=team_rows[i]
+		var row_panel := PanelContainer.new()
+		row_panel.add_theme_stylebox_override("panel",ui._make_style(Color("#17232d") if i%2==0 else Color("#1c2934"),Color("#344653"),1))
+		stack.add_child(row_panel)
+		var row_margin := MarginContainer.new()
+		row_margin.add_theme_constant_override("margin_left",4)
+		row_margin.add_theme_constant_override("margin_right",4)
+		row_margin.add_theme_constant_override("margin_top",1)
+		row_margin.add_theme_constant_override("margin_bottom",1)
+		row_panel.add_child(row_margin)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation",3)
+		row_margin.add_child(row)
+		var player_button: Button=_action(ui,str(p[Stats.NAME]),_player.bind(ui,body,opts,str(p[Stats.ID])))
+		player_button.custom_minimum_size=Vector2(150,34)
+		player_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		player_button.alignment=HORIZONTAL_ALIGNMENT_LEFT
+		player_button.clip_text=true
+		player_button.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		player_button.add_theme_font_size_override("font_size",13)
+		player_button.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+		player_button.add_theme_color_override("font_color",BROADCAST_INK)
+		player_button.add_theme_color_override("font_hover_color",tint)
+		row.add_child(player_button)
+		var duels := "%d:%d" % [int(p[Stats.OPENING_WINS]),int(p[Stats.OPENING_LOSSES])] if p.size()>Stats.OPENING_LOSSES else "—"
+		var multi := str(int(p[Stats.MULTI])) if p.size()>Stats.MULTI else "—"
+		var kast := "%.0f%%" % (100.0*float(p[Stats.KAST])/maxf(1.0,float(m.get("rounds",0))))
+		var clutch := str(int(p[Stats.CLUTCH_WINS])) if p.size()>Stats.CLUTCH_WINS else "—"
+		var kills_hs := "%d (%d)" % [int(p[Stats.K]),int(p[Stats.HS])]
+		var assists_flash := "%d (%s)" % [int(p[Stats.A]),str(int(p[Stats.FLASH_ASSISTS])) if p.size()>Stats.FLASH_ASSISTS else "—"]
+		var adr := "%.1f" % (float(p[Stats.DMG])/maxf(1.0,float(m.get("rounds",0))))
+		_broadcast_cell(ui,row,duels,70)
+		_broadcast_cell(ui,row,multi,58)
+		_broadcast_cell(ui,row,kast,56,GREEN if float(kast.trim_suffix("%"))>=75.0 else BROADCAST_INK)
+		_broadcast_cell(ui,row,clutch,50)
+		_broadcast_cell(ui,row,kills_hs,68)
+		_broadcast_cell(ui,row,assists_flash,60)
+		_broadcast_cell(ui,row,str(int(p[Stats.D])),38)
+		_broadcast_cell(ui,row,adr,58)
+
+static func _broadcast_killfeed(ui,body: Control,m: Dictionary) -> void:
+	var feed_data: Variant=m.get("killfeed",{})
+	if not feed_data is Dictionary:
+		return
+	var events: Variant=feed_data.get("events",[])
+	if not events is Array:
+		return
+	var round_number := int(feed_data.get("round",m.get("rounds",0)))
+	var card := PanelContainer.new()
+	card.name="HLTVBroadcastKillfeed"
+	card.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	card.add_theme_stylebox_override("panel",ui._make_style(Color("#0c151e"),Color("#435465"),3))
+	body.add_child(card)
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left",7)
+	margin.add_theme_constant_override("margin_right",7)
+	margin.add_theme_constant_override("margin_top",4)
+	margin.add_theme_constant_override("margin_bottom",4)
+	card.add_child(margin)
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation",4)
+	margin.add_child(stack)
+	var heading := HBoxContainer.new()
+	stack.add_child(heading)
+	var caption: Label=ui._label("KILLFEED · R%d" % round_number,10,BROADCAST_MUTED,true)
+	caption.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	heading.add_child(caption)
+	heading.add_child(ui._label("%d событий" % events.size(),10,BROADCAST_MUTED,false))
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation",6)
+	flow.add_theme_constant_override("v_separation",3)
+	stack.add_child(flow)
+	var rows: Array=m.get("rows",[])
+	for raw in events:
+		if not raw is Array or raw.size()<5: continue
+		var kind := str(raw[0])
+		var actor := int(raw[1])
+		var target := int(raw[2])
+		var flags := int(raw[3])
+		if actor<0 or actor>=rows.size(): continue
+		var actor_row: Array=rows[actor]
+		var target_name := str(rows[target][Stats.NAME]) if target>=0 and target<rows.size() else "—"
+		var actor_name := str(actor_row[Stats.NAME])
+		var tint := BROADCAST_HOME if int(actor_row[Stats.SIDE])==0 else BROADCAST_AWAY
+		var glyph := "☠" if kind=="kill" else ("✹" if kind=="flash" else ("✦" if kind=="grenade" else "•"))
+		var chip := PanelContainer.new()
+		chip.custom_minimum_size=Vector2(29,29)
+		chip.add_theme_stylebox_override("panel",ui._make_style(Color("#202c37"),tint,3))
+		flow.add_child(chip)
+		var icon := ui._label(glyph,16,tint,true)
+		icon.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		icon.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		icon.tooltip_text=actor_name+" → "+target_name
+		var description := actor_name+" → "+target_name
+		if (flags & 1)!=0: description+=" · HS"
+		if (flags & 2)!=0: description+=" · TRADE"
+		if not str(raw[4]).is_empty(): description+=" · "+str(raw[4])
+		chip.tooltip_text=description
+		chip.add_child(icon)
+	if flow.get_child_count()==0:
+		stack.add_child(ui._label("Нет событий убийств в заключительном раунде.",11,BROADCAST_MUTED,false))
+
 static func _match_view(ui,body: VBoxContainer,opts: Dictionary,maps: Array) -> void:
 	_back_button(ui,body,opts)
 	for m in maps:
 		if int(m["id"]) != int(opts["match"]):
 			continue
-		var box := panel(ui,body,str(m["event"]))
-		var score := _line(ui,box,true)
-		team_cell(ui,score,str(m["a"]),true,int(m["score_a"])>int(m["score_b"]))
-		score_cell(ui,score,int(m["score_a"]),int(m["score_b"]),true)
-		team_cell(ui,score,str(m["b"]),false,int(m["score_b"])>int(m["score_a"]))
-		box.add_child(ui._label("%s · %s · %s" % [m["map"],m["tier"],Calendar.date_text(int(m["day"]))],13,MUTED,false))
-		for side in [0,1]:
-			var tag := str(m["a"] if side==0 else m["b"])
-			var team_brand := TeamBackdrops.banner(box,tag,5,false)
-			var team := _action(ui,tag,_group.bind(ui,body,opts,"team",tag))
-			TeamBackdrops.button(team,tag)
-			team.icon = Art.logo(tag)
-			team.expand_icon = true
-			team.add_theme_constant_override("icon_max_width",24)
-			team_brand.add_child(team)
-			var heading := _line(ui,box)
-			var n: Label = ui._label("ИГРОК",12,BLUE,true)
-			n.custom_minimum_size.x = 120
-			n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			heading.add_child(n)
-			for spec in [["РОЛЬ",72],["K",35],["D",35],["A",35],["ADR",56],["KAST",65],["RTG",58]]:
-				_cell(ui,heading,str(spec[0]),int(spec[1]),BLUE)
-			for p in m["rows"]:
-				if int(p[Stats.SIDE]) != side:
-					continue
-				var row := _line(ui,box)
-				_name(ui,row,str(p[Stats.ID]),str(p[Stats.NAME]),_player.bind(ui,body,opts,str(p[Stats.ID])))
-				var role := RoleDisplay.recorded({"role":p[Stats.ROLE]} if p.size()>Stats.ROLE else {})
-				_cell(ui,row,role,72,RoleDisplay.ink(role))
-				for k in [Stats.K,Stats.D,Stats.A]:
-					_cell(ui,row,str(p[k]),35)
-				_cell(ui,row,"%.0f" % (float(p[Stats.DMG])/maxf(1.0,float(m["rounds"]))),56)
-				_cell(ui,row,"%.1f%%" % (100.0*float(p[Stats.KAST])/maxf(1.0,float(m["rounds"]))),65)
-				_cell(ui,row,"%.2f" % float(p[Stats.RATING]),58,GREEN if float(p[Stats.RATING])>=1.15 else WHITE)
+		var box := panel(ui,body)
+		box.name="HLTVBroadcastMatch"
+		var top := PanelContainer.new()
+		top.add_theme_stylebox_override("panel",ui._make_style(Color("#0c151e"),LINE,3))
+		box.add_child(top)
+		var top_row := HBoxContainer.new()
+		top_row.add_theme_constant_override("separation",8)
+		top.add_child(top_row)
+		var feed_data: Variant=m.get("killfeed",{})
+		var round_number := int(feed_data.get("round",m.get("rounds",0))) if feed_data is Dictionary else int(m.get("rounds",0))
+		var map_name := str(m.get("map","")).to_lower()
+		var round_label: Label=ui._label("R: %d - %s" % [round_number,map_name],12,BROADCAST_MUTED,true)
+		round_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		round_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		top_row.add_child(round_label)
+		var score_group := HBoxContainer.new()
+		score_group.alignment=BoxContainer.ALIGNMENT_CENTER
+		score_group.add_theme_constant_override("separation",7)
+		top_row.add_child(score_group)
+		score_group.add_child(ui._label(str(m["score_a"]),28,BROADCAST_HOME,true))
+		score_group.add_child(ui._label(":",24,BROADCAST_MUTED,true))
+		score_group.add_child(ui._label(str(m["score_b"]),28,BROADCAST_AWAY,true))
+		var final_label: Label=ui._label("FINAL",11,GREEN,true)
+		final_label.custom_minimum_size.x=64
+		final_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+		final_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		top_row.add_child(final_label)
+		box.add_child(ui._label("%s · %s · %s" % [str(m.get("event","OFFICIAL")),str(m.get("tier","")),Calendar.date_text(int(m["day"]))],11,MUTED,false))
+		_broadcast_team(ui,box,opts,m,0)
+		_broadcast_killfeed(ui,box,m)
+		_broadcast_team(ui,box,opts,m,1)
+		var note := ui._label("K (HS) · убийства (хедшоты)     A (F) · ассисты (флеш-ассисты)     1vsX · выигранные клатчи",10,MUTED,false)
+		note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(note)
 		return
 	body.add_child(ui._label("Эта карта больше не хранится в архиве.",14,MUTED,false))
