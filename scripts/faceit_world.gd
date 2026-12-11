@@ -1054,12 +1054,15 @@ static func advance_world(career: Dictionary, excluded: Array = [], target_day: 
 			await Life.daily(career,day,reserved,tree)
 		else:
 			Life.daily(career,day,reserved)
+		if tree!=null: await tree.process_frame
 		Accounts.daily(career, day)
 		var trading = load("res://scripts/darknet_trade.gd")
 		trading.daily(career,day,reserved)
+		if tree!=null: await tree.process_frame
 		Moderation.review(career, day)
 		var services = load("res://scripts/darknet_service.gd")
 		services.daily(career,day,reserved)
+		if tree!=null: await tree.process_frame
 		AntiCheat.daily(career,day)
 		if day==int(career["day"]) and not bool(career.get("_world_generation_active",false)):
 			load("res://scripts/team_life.gd").plan(career,day)
@@ -1074,7 +1077,12 @@ static func advance_world(career: Dictionary, excluded: Array = [], target_day: 
 			totals["last_maps"] = 0
 			totals["last_rounds"] = 0
 			career["background_simulation"] = totals
-		for p in career["faceit_players"]: Chronicle.observe(p,day)
+		var chronicle_budget: int=Time.get_ticks_usec()
+		for p in career["faceit_players"]:
+			Chronicle.observe(p,day)
+			if tree!=null and Time.get_ticks_usec()-chronicle_budget>=8000:
+				await tree.process_frame
+				chronicle_budget=Time.get_ticks_usec()
 		Respect.refresh_ladder(career)
 
 static func _background_day(career: Dictionary, excluded: Array, day: int, tree: SceneTree = null) -> void:
