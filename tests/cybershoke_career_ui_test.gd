@@ -120,6 +120,9 @@ func _run() -> void:
 		assert(share.text=="%.1f%%"%expected)
 		share_sum+=expected
 	assert(is_equal_approx(share_sum,100.0))
+	assert(body.find_child("DMWeaponDistribution",true,false) is PanelContainer)
+	assert(body.find_child("DMFavoriteWeapon",true,false) is Label)
+	assert(DMUI.weapon_share_color("AWP")!=DMUI.weapon_share_color("Glock-18"))
 	await _snap("dm-career-profile")
 	var chart := body.find_child("DMProfileChart",true,false)
 	var period := body.find_child("DMProfilePeriod",true,false) as OptionButton

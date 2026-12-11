@@ -1583,6 +1583,99 @@ static func _summary_values(parent: Control,ui,a: Array) -> void:
 static func profile_weapon_share(minutes: int,total_minutes: int) -> float:
 	return clampf(100.0*float(minutes)/float(total_minutes),0.0,100.0) if total_minutes>0 else 0.0
 
+# Stable colors by weapon: distribution and row accents agree on every profile.
+static func weapon_share_color(weapon: String) -> Color:
+	match weapon:
+		"AWP": return Color("#8be9a6")
+		"AK-47": return Color("#ffc079")
+		"M4A1-S": return Color("#6fe1df")
+		"M4A4": return Color("#81afff")
+		"Desert Eagle": return Color("#f0d47a")
+		"USP-S": return Color("#ee9bbf")
+		"Glock-18": return Color("#bca4ff")
+		_: return Color("#9eb6d0")
+
+static func _weapon_distribution(ui,parent: Control,group: Dictionary,keys: Array,total: int) -> void:
+	if total<=0 or keys.is_empty(): return
+	var tracked := 0
+	for key in keys: tracked+=maxi(0,int(group[key][0]))
+	# Do not draw a misleading 100% stack if an inconsistent old ledger
+	# contains more weapon minutes than its recorded total.
+	if tracked<=0 or tracked>total: return
+	var top := row(parent,5)
+	var caption := label(localize(ui,"Время с оружием","Weapon usage"),12,STUDIO_MUTE)
+	caption.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	top.add_child(caption)
+	var duration := label(localize(ui,"%d мин.","%d min")%total,13,STUDIO_INK)
+	duration.custom_minimum_size.x=65
+	duration.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	top.add_child(duration)
+	var track := PanelContainer.new()
+	track.name="DMWeaponDistribution"
+	track.custom_minimum_size.y=12
+	track.clip_contents=true
+	var skin := style(Color("#101c2c"),Color("#34455e"),2)
+	skin.set_corner_radius_all(4)
+	track.add_theme_stylebox_override("panel",skin)
+	parent.add_child(track)
+	var segments := row(track,0)
+	for key in keys:
+		var minutes := maxi(0,int(group[key][0]))
+		if minutes==0: continue
+		var segment := ColorRect.new()
+		segment.color=weapon_share_color(str(key))
+		segment.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		segment.size_flags_stretch_ratio=float(minutes)
+		segment.mouse_filter=Control.MOUSE_FILTER_STOP
+		segment.tooltip_text="%s · %.1f%% · %d min"%[str(key),profile_weapon_share(minutes,total),minutes]
+		segments.add_child(segment)
+	if tracked<total:
+		var rest := ColorRect.new()
+		rest.color=Color("#40516c")
+		rest.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		rest.size_flags_stretch_ratio=float(total-tracked)
+		rest.tooltip_text=localize(ui,"Без разбивки: %d мин.","Unclassified: %d min")%(total-tracked)
+		segments.add_child(rest)
+
+static func _weapon_profile_row(ui,parent: Control,weapon: String,a: Array,total: int,leading: bool) -> void:
+	var tint := weapon_share_color(weapon)
+	var frame := PanelContainer.new()
+	var skin := style(Color("#111e2e").lerp(tint,0.07 if leading else 0.025),tint.darkened(0.52) if leading else Color("#30415a"),5)
+	skin.border_width_left=3 if leading else 1
+	frame.add_theme_stylebox_override("panel",skin)
+	parent.add_child(frame)
+	var body := stack(frame,3)
+	var line := row(body,4)
+	var art := LoadoutArt.scoreboard_icon(weapon)
+	if art!=null:
+		var icon := Art.view(art,Vector2(42,19))
+		line.add_child(icon)
+	var title := label(weapon,15,WHITE)
+	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	title.tooltip_text=weapon
+	line.add_child(title)
+	var percentage := profile_weapon_share(int(a[0]),total)
+	var share := label("%.1f%%"%percentage if total>0 else "—",17,tint)
+	share.name="DMProfileWeaponShare"
+	share.set_meta("weapon",weapon)
+	share.set_meta("percentage",percentage)
+	share.custom_minimum_size.x=64
+	share.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	share.tooltip_text=localize(ui,"Доля записанного времени DM","Share of recorded DM time")
+	line.add_child(share)
+	var details := row(body,4)
+	var performance := label("%.2f K/D · %.0f%% HS"%[float(a[1])/maxf(1.0,float(a[2])),100.0*float(a[3])/maxf(1.0,float(a[1]))],12,STUDIO_INK)
+	performance.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	performance.tooltip_text=performance.text
+	details.add_child(performance)
+	var duration := label(localize(ui,"%d мин.","%d min")%int(a[0]),12,STUDIO_MUTE)
+	duration.custom_minimum_size.x=65
+	duration.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	details.add_child(duration)
+	studio_bar(body,percentage/100.0,tint)
+	if leading:
+		frame.tooltip_text=localize(ui,"Самое используемое оружие по времени DM","Most-used weapon by DM time")
+
 static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
 	var c: Dictionary=ui.career
 	var directory := studio_panel(root,Color("#181e2a"),STUDIO_EDGE,7)
@@ -1671,38 +1764,38 @@ static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
 			studio_kicker(card,str(pair[1]).to_upper(),STUDIO_VIOLET)
 			var is_weapon: bool=pair[0]=="weapons"
 			var tracked_minutes := int(detailed[0])
-			if is_weapon and tracked_minutes>0:
-				var caption := label(localize(ui,"Доля записанного времени DM","Share of recorded DM time"),12,STUDIO_MUTE,true)
-				caption.tooltip_text=localize(ui,"Минуты с оружием / все минуты подробной истории DM. Старые тренировки без разбивки не учитываются.","Weapon minutes / all minutes in the detailed DM ledger. Older sessions without a breakdown are excluded.")
-				card.add_child(caption)
 			var group: Dictionary=ledger.get(pair[0],{})
 			var keys := group.keys()
 			keys.sort_custom(func(a,b):
 				var first_minutes := int(group[a][0])
 				var second_minutes := int(group[b][0])
 				return first_minutes>second_minutes if first_minutes!=second_minutes else str(a)<str(b))
-			for key in keys:
-				var a: Array=group[key]
-				var line := row(card,4)
-				var key_label := label(str(key),15,WHITE)
-				key_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-				line.add_child(key_label)
-				var amount := label("%d min"%int(a[0]),13,STUDIO_MUTE)
-				amount.custom_minimum_size.x=65
-				amount.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-				line.add_child(amount)
-				if is_weapon:
-					var percentage := profile_weapon_share(int(a[0]),tracked_minutes)
-					var share := label("%.1f%%"%percentage if tracked_minutes>0 else "—",15,STUDIO_VIOLET)
-					share.name="DMProfileWeaponShare"
-					share.set_meta("weapon",str(key))
-					share.set_meta("percentage",percentage)
-					share.custom_minimum_size.x=58
-					share.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-					share.tooltip_text=localize(ui,"Доля записанного времени DM","Share of recorded DM time")
-					line.add_child(share)
-				card.add_child(label("%.2f K/D   ·   %.0f%% HS"%[float(a[1])/maxf(1.0,float(a[2])),100.0*float(a[3])/maxf(1.0,float(a[1]))],13,STUDIO_INK))
-				studio_bar(card,profile_weapon_share(int(a[0]),tracked_minutes)/100.0,STUDIO_VIOLET)
+			if is_weapon:
+				_weapon_distribution(ui,card,group,keys,tracked_minutes)
+				if not keys.is_empty() and int(group[keys[0]][0])>0:
+					var favorite := label(localize(ui,"Основное: ","Most played: ")+str(keys[0]),13,weapon_share_color(str(keys[0])))
+					favorite.name="DMFavoriteWeapon"
+					favorite.tooltip_text=localize(ui,"По записанным минутам DM, не по выбранной роли.","Based on recorded DM minutes, not selected role.")
+					card.add_child(favorite)
+				for key in keys:
+					_weapon_profile_row(ui,card,str(key),group[key],tracked_minutes,key==keys[0] and int(group[key][0])>0)
+				if tracked_minutes>0:
+					var caption := label(localize(ui,"По записанному времени DM","Recorded DM time"),12,STUDIO_MUTE)
+					caption.tooltip_text=localize(ui,"Минуты с оружием / все минуты подробной истории DM. Старые тренировки без разбивки не учитываются.","Weapon minutes / all minutes in the detailed DM ledger. Older sessions without a breakdown are excluded.")
+					card.add_child(caption)
+			else:
+				for key in keys:
+					var a: Array=group[key]
+					var line := row(card,4)
+					var key_label := label(str(key),15,WHITE)
+					key_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+					line.add_child(key_label)
+					var amount := label("%d min"%int(a[0]),13,STUDIO_MUTE)
+					amount.custom_minimum_size.x=65
+					amount.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+					line.add_child(amount)
+					card.add_child(label("%.2f K/D   ·   %.0f%% HS"%[float(a[1])/maxf(1.0,float(a[2])),100.0*float(a[3])/maxf(1.0,float(a[1]))],13,STUDIO_INK))
+					studio_bar(card,profile_weapon_share(int(a[0]),tracked_minutes)/100.0,STUDIO_VIOLET)
 			if keys.is_empty(): card.add_child(label("—",14,MUTED))
 		studio_rule(hero)
 		var chart_card := stack(hero,4)
