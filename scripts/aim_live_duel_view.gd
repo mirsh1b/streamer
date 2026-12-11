@@ -153,7 +153,7 @@ func _draw() -> void:
     _draw_text("%s  [%s]  %s" % [killer, weapon, killed], Vector2(w * 0.5, h - 11.0), 10, WHITE, HORIZONTAL_ALIGNMENT_CENTER, feed_width - 12.0)
 
 func _draw_actor(base: Vector2, tint: Color, facing: float, fallen: bool, fall_amount: float) -> void:
-    var tilt := -facing * 0.92 * fall_amount if fallen else 0.0
+    var tilt := -facing * 1.25 * fall_amount if fallen else 0.0
     var axis := Vector2(sin(tilt), cos(tilt))
     var lateral := Vector2(axis.y, -axis.x)
     var head := base - axis * 23.0
