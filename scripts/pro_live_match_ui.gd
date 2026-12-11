@@ -128,12 +128,12 @@ static func _team(ui,parent: Control,result: Dictionary,side: int,totals: Dictio
 		var duels: String="%d:%d" % [int(p.get("opening_win",0)),int(p.get("opening_loss",0))]
 		var multi:=str(int(p.get("multi",0)))
 		var kast_value:=100.0*float(p.get("kas",0))/maxf(1.0,float(rounds_played))
-		var kast: String="%.0f%%" % kast_value if rounds_played>0 else "—"
+		var kast: String=("%.0f%%" % kast_value) if rounds_played>0 else "—"
 		var clutch:=str(int(totals["clutches"][i]))
 		var kills_hs: String="%d (%d)" % [int(p.get("kills",0)),int(p.get("headshots",0))]
 		var assists_flash: String="%d (%d)" % [int(p.get("assists",0)),int(totals["flashes"][i])]
 		var deaths:=str(int(p.get("deaths",0)))
-		var adr: String="%.1f" % (float(p.get("damage",0))/maxf(1.0,float(rounds_played))) if rounds_played>0 else "—"
+		var adr: String=("%.1f" % (float(p.get("damage",0))/maxf(1.0,float(rounds_played)))) if rounds_played>0 else "—"
 		_metric(ui,row,duels,70)
 		_metric(ui,row,multi,58)
 		_metric(ui,row,kast,56,GREEN if rounds_played>0 and kast_value>=75.0 else INK)
