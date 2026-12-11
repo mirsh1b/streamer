@@ -5,6 +5,8 @@ extends RefCounted
 const Identity = preload("res://scripts/identity_link.gd")
 const FIELD := "public_friendships_v1"
 const LIMIT := 12
+const ARCHIVE := "public_friendship_archive_v1"
+const ARCHIVE_LIMIT := 12
 
 static func _dict(raw: Variant) -> Dictionary:
 	return raw if raw is Dictionary else {}
@@ -49,11 +51,51 @@ static func consider(a: Dictionary,b: Dictionary,day: int) -> void:
 	ao[FIELD]=first
 	bo[FIELD]=second
 
-static func revoke(a: Dictionary,b: Dictionary) -> void:
+# Only an already mutually published connection can enter the public
+# archive. Never publish why a friendship ended or the private bond score.
+static func _remember_end(person: Dictionary,peer: Dictionary,start: int,day: int) -> void:
+	var owner := _dict(person.get(Identity.FIELD,{}))
+	if owner.is_empty() or owner.is_read_only(): return
+	var peer_id := str(peer.get("id",""))
+	var author := Identity.npc_identity(peer,peer_id)
+	if author.is_empty(): return
+	var rows: Variant=owner.get(ARCHIVE,[])
+	if not rows is Array or rows.is_read_only(): return
+	for row in rows:
+		if row is Dictionary and row.get("peer")==peer_id and row.get("published")==start: return
+	rows.push_front({"peer":peer_id,"peer_uid":author["link_uid"],"name":author["nickname"],"published":start,"ended":day})
+	if rows.size()>ARCHIVE_LIMIT: rows.resize(ARCHIVE_LIMIT)
+	owner[ARCHIVE]=rows
+
+static func revoke(a: Dictionary,b: Dictionary,day: int=0) -> void:
 	var first := _public(a)
 	var second := _public(b)
-	if not first.is_read_only(): first.erase(str(b.get("id","")))
-	if not second.is_read_only(): second.erase(str(a.get("id","")))
+	var aid := str(a.get("id",""))
+	var bid := str(b.get("id",""))
+	var x := _dict(first.get(bid,{}))
+	var y := _dict(second.get(aid,{}))
+	if x.get("version")==1 and y.get("version")==1 and x.get("peer_uid")==Identity.uid_for(bid) and y.get("peer_uid")==Identity.uid_for(aid) and _valid_day(x.get("day"),day) and x.get("day")==y.get("day"):
+		_remember_end(a,b,int(x["day"]),day)
+		_remember_end(b,a,int(x["day"]),day)
+	if not first.is_read_only(): first.erase(bid)
+	if not second.is_read_only(): second.erase(aid)
+
+static func history(person: Dictionary,id: String,today: int) -> Array:
+	var result: Array=[]
+	if Identity.npc_identity(person,id).is_empty(): return result
+	var raw: Variant=_dict(person.get(Identity.FIELD,{})).get(ARCHIVE,[])
+	if not raw is Array: return result
+	var seen := {}
+	for row in raw.slice(0,ARCHIVE_LIMIT):
+		if not row is Dictionary or not row.get("peer") is String: continue
+		var peer: String=row["peer"]
+		if peer==id or peer=="you" or Identity.uid_for(peer).is_empty() or row.get("peer_uid")!=Identity.uid_for(peer) or not Identity.valid_name(row.get("name")): continue
+		if not _valid_day(row.get("published"),today) or not _valid_day(row.get("ended"),today) or int(row["ended"])<int(row["published"]): continue
+		var key := peer+"/"+str(int(row["published"]))
+		if seen.has(key): continue
+		seen[key]=true
+		result.append(row)
+	return result
 
 # Public read model: exact reciprocal publication, not inferred friendship.
 # A stale one-sided link or ended underlying friendship fails closed.
