@@ -251,8 +251,21 @@ static func _newer_sample(rows: Variant,day: int) -> bool:
 	return false
 
 static func _memory_history(value: Variant) -> Dictionary:
-	if value is Dictionary and value.get("days") is Dictionary and value.get("events") is Dictionary:
-		return value
+	if value is Dictionary and value.get("days") is Dictionary:
+		var days: Dictionary=value["days"]
+		var events: Dictionary=value.get("events",{}) if value.get("events",{}) is Dictionary else {}
+		# Migrate the intermediate day-indexed format without losing retained rows.
+		if events.is_empty():
+			for raw_day in days.keys():
+				var row: Variant=days[raw_day]
+				if row is Dictionary:
+					var event_id:=str(row.get("event",""))
+					if event_id.is_empty(): event_id="legacy_"+str(raw_day)
+					events[event_id]=row.duplicate(true)
+		var newest:=int(value.get("last_day",0))
+		if newest<=0:
+			for raw_day in days.keys(): newest=maxi(newest,int(str(raw_day)))
+		return {"days":days,"events":events,"last_day":newest}
 	var days: Dictionary={}
 	var events: Dictionary={}
 	if value is Array:
