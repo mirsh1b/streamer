@@ -2212,7 +2212,7 @@ static func profile(ui) -> void:
 	if Accounts.suspected(p,recent):
 		ProfileLayout.label(ui,left,ProfileLayout.localized_text(ui,"Potential smurf · not proof.","Возможный смурф · не доказательство."),12,Color("#f4bd63"),true)
 	if Moderation.banned(ui.career,id):
-		var suspension := ui._t("FACEIT matchmaking suspended.")
+		var suspension: String=ui._t("FACEIT matchmaking suspended.")
 		if id=="you": suspension+=" · "+BanCalendar.date_text(Moderation.ban_until(ui.career,id))
 		ProfileLayout.label(ui,left,suspension,12,RED,true)
 	match str(ui.profile_tab):
