@@ -596,6 +596,7 @@ static func accept(c: Dictionary, token: String, agreed_price: int=-1, agreed_du
 	var a := Trade.find(c,client,str(offer["uid"]))
 	var debit := Wallet.wallet(c,client)
 	if a.is_empty() or debit.is_empty() or Wallet.wallet(c,"you").is_empty(): return false
+	if not Ledger.unique_live_uid(c,str(a["uid"]),client,str(a["slot"])): return false
 	var ceiling:=int(offer["price"])
 	if agreed_price!=-1 and (not bool(offer.get("reserved",false)) or agreed_price<=0 or agreed_price>ceiling): return false
 	var previous := Accounts.active_id(c)
@@ -709,6 +710,7 @@ static func record_match(c: Dictionary,result: Dictionary) -> void:
 	if active.is_empty() or not Policy.is_boost(active) or not Accounts.has_account(c): return
 	var slot:=Accounts.active_id(c)
 	if slot!=str(active.get("slot","")) or loan_account(c,active,"you").is_empty(): return
+	if not Ledger.unique_loan(state(c),active,"you"): return
 	if Moderation.banned(c,"you"): return
 	var helper:=str(active.get("helper_account",""))
 	if not helper.is_empty() and not Ledger.duo_match(result,helper): return
@@ -722,10 +724,24 @@ static func record_match(c: Dictionary,result: Dictionary) -> void:
 		var rounds: Array=result.get("rounds",[])
 		totals["work_rounds"]=int(totals["work_rounds"])+rounds.size()
 
+# Never transfer a disputed loan or distribute escrow before proving live
+# ownership. Historical evidence is not removed and no recovery is inferred.
+static func _return_safe(c: Dictionary,s: Dictionary,contract: Dictionary,executor: String) -> bool:
+	if not Ledger.unique_loan(s,contract,executor): return false
+	var a := loan_account(c,contract,executor)
+	if a.is_empty(): return false
+	if not Ledger.unique_live_uid(c,str(a["uid"]),executor,str(a["slot"])): return false
+	var client := str(contract.get("client",""))
+	if client!="you" and Trade.person(c,client).is_empty(): return false
+	# Existing original slots can be occupied by another legitimate UID.
+	# The normal return path allocates a different slot, never overwrites it.
+	return Trade.inventory(c,client).size()<Accounts.LIMIT
+
 static func close(c: Dictionary, claim: bool) -> bool:
 	var s := state(c)
 	var active: Dictionary = s["active"]
 	if active.is_empty() or Accounts.session_busy(c): return false
+	if not _return_safe(c,s,active,"you"): return false
 	var removed:=not Policy.is_boost(active)
 	if removed or risk(c,active,"you",int(c.get("day",1))) or Moderation.banned(c,"you") or Moderation.banned(c,str(active["client"])): claim=false
 	var p := progress(c)
@@ -1000,6 +1016,7 @@ static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int
 	var credit := Wallet.wallet(c,executor)
 	var cost := int(offer["price"])
 	if a.is_empty() or a["locked"] or Trade.state(c)["listings"].has(uid) or debit.is_empty() or credit.is_empty() or cost<=0 or (not bool(offer.get("reserved",false)) and int(Market.funds(c,client)["available"])<cost): return false
+	if not Ledger.unique_live_uid(c,uid,client,str(a["slot"])): return false
 	var base:=order_base(offer)
 	if int(a["data"]["elo"])!=int(offer["start"]) or base<=0 or cost!=Policy.quote(base,int(offer.get("budget_percent",100))): return false
 	var advertised:=public_worker(c,person,int(person.get("elo",650)))
@@ -1070,10 +1087,11 @@ static func npc_progress(c: Dictionary,active: Dictionary,day: int) -> String:
 
 # Called after actual match settlement for human lobbies, background and LIVE.
 static func record_npc_match(c: Dictionary,record: Dictionary,match_id: String,delta: int,day: int,result: Dictionary={}) -> void:
-	if not bool(record.get("darknet_contract",false)): return
+	if not bool(record.get("darknet_contract",false)) or not bool(record.get("locked",false)): return
 	var executor := str(record.get("owner",""))
 	var active: Dictionary=state(c)["npc_active"].get(executor,{})
 	if active.is_empty() or not Policy.is_boost(active) or active["slot"]!=record["id"] or active["uid"]!=record.get("account_uid"): return
+	if not Ledger.unique_loan(state(c),active,executor): return
 	if Moderation.banned(c,executor,day) or worker_tier(c,Trade.person(c,executor))=="T1": return
 	var helper:=str(active.get("helper",""))
 	if not helper.is_empty() and not Duo.played(result,str(record["id"]),str(active.get("helper_account",helper))): return
@@ -1084,6 +1102,7 @@ static func close_npc(c: Dictionary,executor: String,day: int,cancel: bool=false
 	var s := state(c)
 	var active: Dictionary=s["npc_active"].get(executor,{})
 	if active.is_empty(): return false
+	if not _return_safe(c,s,active,executor): return false
 	var client := str(active["client"])
 	var partner:=str(active.get("helper",""))
 	if actual_busy(c,executor) or actual_busy(c,client) or (not partner.is_empty() and actual_busy(c,partner)): return false
@@ -1168,7 +1187,7 @@ static func repair_legacy_loan_profiles(c: Dictionary) -> void:
 		var client:=str(human.get("client",""))
 		var original:=Trade.person(c,client)
 		var account: Dictionary=ac["own"].get(slot,{})
-		if not account.is_empty() and str(account.get("account_uid",""))==str(human.get("uid","")) and not original.is_empty() and bool(original.get("faceit_no_account",false)):
+		if Ledger.unique_loan(s,human,"you") and Ledger.unique_live_uid(c,str(human.get("uid","")),"you",slot) and bool(account.get("locked",false)) and not original.is_empty() and bool(original.get("faceit_no_account",false)):
 			followers.move_account(c,client,"you:"+slot)
 			if not account.has("avatar_seed"):
 				account["avatar_seed"]=str(original.get("faceit_avatar_seed",client))
@@ -1181,13 +1200,14 @@ static func repair_legacy_loan_profiles(c: Dictionary) -> void:
 					payload["data"]["faceit_social"]=original["faceit_social"].duplicate(true)
 				else: Trade._ensure_social(c,client,payload)
 				data["faceit_social"]=payload["data"]["faceit_social"]
-		human["account_profile_v2"]=true
-	for row in s["npc_active"].values():
+			human["account_profile_v2"]=true
+	for executor in s["npc_active"]:
+		var row: Dictionary=s["npc_active"][executor]
 		if bool(row.get("account_profile_v2",false)): continue
 		var slot:=str(row.get("slot",""))
 		var client:=str(row.get("client",""))
 		var account: Dictionary=ac["npc"].get(slot,{})
-		if not account.is_empty() and str(account.get("account_uid",""))==str(row.get("uid","")):
+		if Ledger.unique_loan(s,row,str(executor)) and Ledger.unique_live_uid(c,str(row.get("uid","")),str(executor),slot) and bool(account.get("locked",false)):
 			if client=="you":
 				var previous:=str(row.get("return_slot",""))
 				if not previous.is_empty() and not ac["own"].has(previous):
@@ -1198,6 +1218,7 @@ static func repair_legacy_loan_profiles(c: Dictionary) -> void:
 						account["avatar_choice"]=int(meta.get("avatar_choice",-1))
 						var portraits=load("res://scripts/player_portraits.gd")
 						account["avatar_portrait"]=int(meta.get("avatar_portrait",portraits.choice(c) if int(account["avatar_choice"])<0 else -1))
+					row["account_profile_v2"]=true
 			else:
 				var original:=Trade.person(c,client)
 				if not original.is_empty() and bool(original.get("faceit_no_account",false)):
@@ -1205,7 +1226,7 @@ static func repair_legacy_loan_profiles(c: Dictionary) -> void:
 					if not account.has("avatar_seed"):
 						account["avatar_seed"]=str(original.get("faceit_avatar_seed",client))
 						account["avatar_choice"]=int(original.get("faceit_avatar_choice",-1))
-		row["account_profile_v2"]=true
+					row["account_profile_v2"]=true
 
 static func has_removed_services(c: Dictionary) -> bool:
 	var s: Dictionary=c.get("darknet_service",{})
