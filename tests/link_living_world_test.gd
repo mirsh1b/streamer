@@ -87,7 +87,7 @@ func _run() -> void:
 	# Friend's sleeping inbox: one delayed ordinary reply, never a delayed join.
 	var id: String=ids[0]
 	# Start from a clean unread count; this generated NPC may have prior history.
-	D.mark_read(c,id)
+	D.mark_read(social,id)
 	var before := int(D.bond(social,id)["trust"])
 	# Isolate this question from any older world-generated deferred messages.
 	var old_pending: Dictionary = social.get("delayed_dm",{})
