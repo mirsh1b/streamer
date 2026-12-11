@@ -47,6 +47,7 @@ var manual_order := true
 var market_sort := 0
 var finance_year := ""
 var finance_month := 0
+var live_form_refresh := Callable()
 
 static func platform_theme() -> Theme:
 	var t := SharedUI.make_theme().duplicate(true) as Theme
@@ -218,10 +219,13 @@ func refresh_from_clock() -> void:
 	if is_instance_valid(available): available.text="$%d"%int(funds["available"])
 	if is_instance_valid(day): day.text=str(int(c.get("day",1)))
 	if section=="sell": return
-	if section=="boost" and boost_mode=="customer" and is_instance_valid(find_child("DarknetOrderTarget",true,false)): return
+	if section=="boost" and boost_mode=="customer" and is_instance_valid(find_child("DarknetOrderTarget",true,false)):
+		if live_form_refresh.is_valid(): live_form_refresh.call()
+		return
 	_render()
 
 func _render() -> void:
+	live_form_refresh=Callable()
 	_clear(self)
 	var header:=_box(self,BG)
 	var top:=_flow(header)
@@ -693,6 +697,7 @@ func _customer_order() -> void:
 		btn.disabled=left<0 or amount<=0 or bool(a.get("locked",false)) or Trade.state(c)["listings"].has(uid) or not Trade.eligible(c,"you",int(c.get("day",1))) or Trade.busy(c,"you")
 		btn.text=trn("Недостаточно средств","Insufficient funds") if left<0 else trn("Разместить заказ · $%d","Place order · $%d")%amount
 		period.text=trn("Поиск до %d дн. · работа %d дн. с назначения","Search up to %d days · work %d days from assignment")%[Service.Policy.search_days(gap),Service.Policy.standard_days(gap)]
+	live_form_refresh=refresh_price
 	refresh_price.call()
 	target.value_changed.connect(func(_v):refresh_price.call())
 	budget.item_selected.connect(func(_i):refresh_price.call())

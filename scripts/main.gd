@@ -4314,8 +4314,8 @@ func _process(delta: float) -> void:
 		return
 	# A pending refresh must also drain when time is paused immediately after
 	# a settlement, or after the player closes a filter/input popup.
-	_flush_live_page_refresh()
 	if not clock_running:
+		_flush_live_page_refresh()
 		return
 	# Night is a time of day, not a forced pause. The calendar owns midnight
 	# rollover and awake-time penalties; manual time runs around the clock.
@@ -4324,6 +4324,9 @@ func _process(delta: float) -> void:
 	var quantum := 3
 	var interval := float(quantum) / CLOCK_MINUTES_PER_SECOND
 	clock_accumulator = minf(clock_accumulator + delta * clock_speed, interval * 2.0)
+	# Do not combine a costly page rebuild and a simulation step in one frame.
+	# Keep accumulated time so the next frame can advance normally.
+	if _flush_live_page_refresh(): return
 	if clock_accumulator < interval:
 		return
 	clock_accumulator -= interval
@@ -4337,7 +4340,8 @@ func _live_page_interval() -> int:
 		"CYBERSHOKE": return 0 if dm_tab=="SERVERS" else 15
 		"FACEIT": return 0 if faceit_tab in ["ACCOUNTS","AVATARS"] or room_open else 15
 		"SOCIAL","INBOX","AIM","DARKNET": return 15
-		"LADDER","FACEIT_MONTHLY","FACEIT_SEASON","PROFILE","STATS","PRO_STATS": return 15
+		"PROFILE","PRO_STATS": return 15
+		"LADDER","FACEIT_MONTHLY","FACEIT_SEASON","STATS": return 60
 		"OVERVIEW","TRAINING","CALENDAR","CAREER","MARKET","SKIN_MARKET","CLUBS","SCENE","TOURNAMENTS","ROSTER","AWARDS","NEWS": return 30
 		_: return 0
 
@@ -4358,8 +4362,9 @@ func _mark_live_page_refresh() -> void:
 	var day := int(career.get("day",1))
 	var serial := int(career.get("profile_match_archive",{}).get("serial",0))
 	var match_sensitive := active_page in ["LADDER","FACEIT_MONTHLY","FACEIT_SEASON","PROFILE","STATS","FACEIT","PRO_STATS"]
-	var match_only := active_page in ["LADDER","FACEIT_MONTHLY","FACEIT_SEASON","STATS"]
-	if day==live_page_day and (match_only or bucket==live_page_bucket) and (not match_sensitive or serial==live_page_match_serial): return
+	# Rankings refresh after a settlement immediately, plus an hourly fallback
+	# for eligibility/moderation changes that do not append a match.
+	if day==live_page_day and bucket==live_page_bucket and (not match_sensitive or serial==live_page_match_serial): return
 	if not clock_refresh_due:
 		clock_refresh_due=true
 		clock_refresh_not_before=Time.get_ticks_msec()+20
