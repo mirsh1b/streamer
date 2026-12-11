@@ -502,6 +502,7 @@ static func _restore_customer(c: Dictionary,a: Dictionary,active: Dictionary,day
 	# A returned loan is not a fresh verification by the original holder.
 	meta.erase("link_private_uid")
 	meta.erase("link_public_uid")
+	meta.erase("link_disclosure")
 	meta["avatar_seed"]=str(a.get("avatar_seed",meta.get("avatar_seed",a["uid"])))
 	meta["avatar_choice"]=int(a.get("avatar_choice",meta.get("avatar_choice",-1)))
 	meta["avatar_portrait"]=int(a.get("avatar_portrait",meta.get("avatar_portrait",-1)))
@@ -1005,6 +1006,7 @@ static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int
 		return_meta.erase("data")
 		return_meta.erase("link_private_uid")
 		return_meta.erase("link_public_uid")
+		return_meta.erase("link_disclosure")
 	Trade._take(c,client,a,day)
 	Trade._give(c,executor,a)
 	var loan := Trade.find(c,executor,uid)

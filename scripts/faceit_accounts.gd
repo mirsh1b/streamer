@@ -9,6 +9,7 @@ const Registration = preload("res://scripts/faceit_registration.gd")
 const AccountMarket = preload("res://scripts/faceit_account_market.gd")
 const UIDMigration = preload("res://scripts/identity_uid_migration.gd")
 const AltPolicy = preload("res://scripts/npc_alt_policy.gd")
+const LinkConsent = preload("res://scripts/link_faceit_connections.gd")
 const REGISTRATION_FEE := Registration.FEE
 const LIMIT := 3
 const START_ELO := 650
@@ -647,6 +648,7 @@ static func daily_alt_intent(c: Dictionary,p: Dictionary,day: int,alternatives: 
 		if selected==str(p["id"]) and not bool(p.get("faceit_no_account",false)): return cached
 		if alternatives.any(func(row): return str(row.get("id",""))==selected and not bool(row.get("darknet_contract",false)) and not row.has("retired_day")): return cached
 	var intent := AltPolicy.choose(c,p,alternatives,day)
+	LinkConsent.consider_alt_disclosure(c,p,intent,day)
 	diary[key]=intent
 	for old in diary.keys():
 		if not str(old).is_valid_int() or int(old)<day-4: diary.erase(old)

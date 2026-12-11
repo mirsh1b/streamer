@@ -27,3 +27,11 @@ Godot 4.7.2 supplied Linux engine, isolated project using exact source files (gi
 - Actual DARKNET sale, loan, return, account retirement/deletion and migration with old saves; verify no stale grant resurrection.
 - Audit other public account surfaces and remaining hidden person attributes (including quick preview, talent/skill hints and investigation), then coordinate stage 6/7 observer evidence. No changes to existing investigation probability or game balance in 5A/5B.
 - Confirm stage 3/4 prerequisites and full project regression before marking stage 5 done.
+
+## 5C — second pass (source-only, runtime validation pending)
+
+- Alternate account consent lives on the exact NPC inventory row, bound to current owner, slot and UID; current ownership, lock/loan state, valid LINK identity and recipient remain mandatory. No automatic public adoption for alts.
+- LINK shows only permitted alternate accounts, and the explicit FACEIT ↔ LINK shortcuts recheck the account and consent at click time. An unlocked shortcut does not unlock unrelated person-only FACEIT attributes. No inference from alias text.
+- An existing new FRIENDS account intent may share that exact account privately with the selected established friend. No added random roll, matchmaking/skill/economy changes or broadcast. Persist one decision per recipient/UID to respect revocation. This is a narrow first autonomous policy; other motives and primary-account decisions remain open.
+- DARKNET loan metadata now strips recipient grants at checkout and return, including legacy return snapshots. Existing trade reconstruction creates fresh inventory rows without consent. No real transaction or disk save/load was executed.
+- Static source review only at user request. No tests, gameplay simulations, builds or runner dispatch. Full project compile, stable graphical capture, real sale/loan/return, SaveManager disk round trip, browser history and remaining surface audit are outstanding. Stage 5 remains IN PROGRESS.

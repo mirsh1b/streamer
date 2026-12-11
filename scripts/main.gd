@@ -2917,12 +2917,20 @@ func _save_link_private() -> void:
 		_show_page("SOCIAL")
 		if not saved: page_container.add_child(_label("SAVE FAILED — LINK changes are only in memory.",12,RED,true))
 
-func _open_link_identity(id: String) -> void:
-	if career.is_empty() or id.is_empty() or id.begins_with("npc_alt_"): return
+func _open_link_identity(id: String,expected_uid: String="") -> void:
+	if career.is_empty() or id.is_empty(): return
+	var from_alias := id.begins_with("npc_alt_")
+	if from_alias:
+		if not faceit_workspace or active_page!="PROFILE" or profile_id!=id or expected_uid.is_empty(): return
+		if match_busy or activity_busy or planner_running or dm_waiting or room_open or role_selecting: return
+		var alias := FaceitWorld.profile(career,id)
+		if str(alias.get("account_uid",id))!=expected_uid: return
+		id=load("res://scripts/link_faceit_connections.gd").linked_alias_person(career,alias)
+		if id.is_empty(): return
 	var person := FaceitWorld.profile(career,id)
 	if person.is_empty() or bool(person.get("is_alias",false)): return
 	# FACEIT-to-LINK navigation requires an authorized current connection.
-	if faceit_workspace and not load("res://scripts/link_sections.gd").faceit_connection(career,person): return
+	if faceit_workspace and not from_alias and not load("res://scripts/link_sections.gd").faceit_connection(career,person): return
 	if match_busy or activity_busy or planner_running or dm_waiting or room_open or role_selecting:
 		_preview_profile(id)
 		return
@@ -6025,10 +6033,15 @@ func _return_from_character_platform(site: String,id: String) -> bool:
 	if is_instance_valid(page_scroll): page_scroll.set_deferred("scroll_vertical",int(saved.get("scroll",0)))
 	return active_page=="PROFILE"
 
-func _faceit_open_platform_profile(id: String) -> void:
+func _faceit_open_platform_profile(id: String,expected_uid: String="") -> void:
 	if career.is_empty() or FaceitWorld.profile(career,id).is_empty(): return
 	if active_page=="SOCIAL" and social_tab=="LINK_PROFILE" and id!="you":
-		if str(get_meta("link_public_identity","you"))!=id or not load("res://scripts/link_sections.gd").faceit_connection(career,FaceitWorld.profile(career,id)): return
+		var source := str(get_meta("link_public_identity","you"))
+		if id.begins_with("npc_alt_"):
+			var alias := FaceitWorld.profile(career,id)
+			if expected_uid.is_empty() or str(alias.get("account_uid",id))!=expected_uid or source!=load("res://scripts/link_faceit_connections.gd").linked_alias_person(career,alias): return
+		elif source!=id or not load("res://scripts/link_sections.gd").faceit_connection(career,FaceitWorld.profile(career,id)): return
+	elif not expected_uid.is_empty(): return
 	if match_busy or activity_busy or planner_running or dm_waiting or room_open or role_selecting:
 		_preview_profile(id)
 		return

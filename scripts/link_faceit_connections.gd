@@ -57,7 +57,9 @@ static func eligible(c: Dictionary, person_id: String, slot: String, uid: String
 	if person_id=="you":
 		var account: Variant=inventory.get("own",{}).get(slot)
 		return account is Dictionary and account.get("account_uid")==uid and account.get("owner")=="you" and not bool(account.get("locked",false)) and not bool(account.get("darknet_contract",false))
-	if slot!=person_id: return false
+	if slot!=person_id:
+		var alias := _alias_row(c,person_id,slot,uid)
+		return not alias.is_empty() and not recipient_uid(c,person_id).is_empty() and not bool(alias.get("locked",false)) and not bool(alias.get("darknet_contract",false)) and not alias.has("retired_day") and not bool(alias.get("retired",false))
 	for raw in c.get("faceit_players",[]):
 		if not raw is Dictionary or raw.get("id")!=person_id: continue
 		return not raw.has("retired_day") and not bool(raw.get("retired",false)) and not bool(raw.get("locked",false)) and not bool(raw.get("darknet_contract",false)) and not bool(raw.get("faceit_no_account",false)) and primary_uid(raw)==uid and not Identity.npc_identity(raw).is_empty()
@@ -201,3 +203,113 @@ static func share_npc(c: Dictionary,id: String,uid: String,recipient: String,dis
 			raw["link_faceit_private_uid"]=uid
 		return _set_grant(raw,uid,target,disclose)
 	return false
+
+# Alternate accounts keep consent on the exact inventory row, never on a
+# physical person's primary account or a projected public alias profile.
+static func _alias_row(c: Dictionary,id: String,slot: String,uid: String) -> Dictionary:
+	if id=="you" or Identity.uid_for(id).is_empty() or not slot.begins_with("npc_alt_") or uid.is_empty(): return {}
+	var state: Variant=c.get("faceit_accounts",{})
+	if not state is Dictionary or not state.get("npc") is Dictionary: return {}
+	var row: Variant=state["npc"].get(slot)
+	if not row is Dictionary or row.get("owner")!=id or row.get("id")!=slot or row.get("account_uid",slot)!=uid: return {}
+	return row
+
+static func npc_alt_visible(c: Dictionary,id: String,slot: String,uid: String,viewer: String) -> bool:
+	var row := _alias_row(c,id,slot,uid)
+	if row.is_empty() or row.get("link_consent_owner")!=id or row.get("link_private_uid")!=uid: return false
+	if not eligible(c,id,slot,uid): return false
+	return viewer==id or row.get("link_public_uid")==uid or _shared_with(c,row,uid,viewer)
+
+static func change_npc_alt(c: Dictionary,id: String,slot: String,uid: String,action: String) -> bool:
+	var row := _alias_row(c,id,slot,uid)
+	if row.is_empty() or row.is_read_only(): return false
+	if action=="DISCONNECT":
+		row.erase("link_private_uid")
+		row.erase("link_public_uid")
+		row.erase("link_disclosure")
+		row.erase("link_consent_owner")
+		# Retain the autonomous-decision ledger so explicit revocation is respected.
+		return true
+	if action=="HIDE":
+		row.erase("link_public_uid")
+		return true
+	if action not in ["CONNECT","PUBLISH"] or not eligible(c,id,slot,uid): return false
+	if action=="CONNECT":
+		row["link_consent_owner"]=id
+		row["link_private_uid"]=uid
+		row.erase("link_public_uid")
+		row.erase("link_disclosure")
+		return true
+	if row.get("link_private_uid")!=uid or row.get("link_consent_owner")!=id: return false
+	row["link_public_uid"]=uid
+	return true
+
+static func share_npc_alt(c: Dictionary,id: String,slot: String,uid: String,recipient: String,disclose: bool) -> bool:
+	if id==recipient: return false
+	var row := _alias_row(c,id,slot,uid)
+	if row.is_empty() or row.is_read_only(): return false
+	var target := recipient_uid(c,recipient) if disclose else Identity.uid_for(recipient)
+	if target.is_empty(): return false
+	if disclose and (row.get("link_private_uid")!=uid or row.get("link_consent_owner")!=id or not eligible(c,id,slot,uid)): return false
+	if not _set_grant(row,uid,target,disclose): return false
+	# A later autonomous decision must not undo an explicit revocation.
+	var decisions: Variant=row.get("link_disclosure_decisions",{})
+	if not decisions is Dictionary: decisions={}
+	decisions[target]=uid
+	row["link_disclosure_decisions"]=decisions
+	return true
+
+# Only an actual friendship-motivated account choice can trigger selective
+# consent. No extra random draw, invented relationship or global publication.
+# One decision per recipient/UID; queue refreshes and save reload cannot reroll.
+static func consider_alt_disclosure(c: Dictionary,p: Dictionary,intent: Dictionary,day: int) -> void:
+	if intent.get("reason")!="FRIENDS" or int(intent.get("day",0))!=day: return
+	var id := str(p.get("id",""))
+	var slot := str(intent.get("account",""))
+	var friend := str(intent.get("friend",""))
+	if friend.is_empty() or friend==id: return
+	var bonds: Variant=p.get("career_life",{}).get("social_bonds",{})
+	if not bonds is Dictionary: return
+	var bond: Variant=bonds.get(friend,{})
+	if not bond is Dictionary or bond.get("status")!="FRIEND" or float(bond.get("trust",0))<55.0 or int(bond.get("tension",0))>=35 or int(bond.get("cooldown",0))>day or int(bond.get("last_day",0))<day-30 or int(bond.get("last_day",0))>day: return
+	var target := recipient_uid(c,friend)
+	if target.is_empty(): return
+	var raw: Variant=c.get("faceit_accounts",{}).get("npc",{}).get(slot)
+	if not raw is Dictionary: return
+	var uid := str(raw.get("account_uid",slot))
+	var row := _alias_row(c,id,slot,uid)
+	if row.is_empty() or row.is_read_only(): return
+	var decisions: Variant=row.get("link_disclosure_decisions",{})
+	if not decisions is Dictionary or decisions.has(target): return
+	if not eligible(c,id,slot,uid): return
+	# Respect a previous disconnect even for a different friend.
+	if not row.has("link_private_uid"):
+		if not decisions.is_empty() or not change_npc_alt(c,id,slot,uid,"CONNECT"): return
+	share_npc_alt(c,id,slot,uid,friend,true)
+
+# Only return a physical person after an exact current-account permission check.
+# Do not use the alias's textual owner prefix as identity evidence.
+static func linked_alias_person(c: Dictionary,profile: Dictionary,viewer: String="you") -> String:
+	var slot := str(profile.get("id",""))
+	if not bool(profile.get("is_alias",false)) or not slot.begins_with("npc_alt_"): return ""
+	var state: Variant=c.get("faceit_accounts",{})
+	if not state is Dictionary or not state.get("npc") is Dictionary: return ""
+	var row: Variant=state["npc"].get(slot)
+	if not row is Dictionary: return ""
+	var uid := str(profile.get("account_uid",slot))
+	var id := str(row.get("owner",""))
+	return id if npc_alt_visible(c,id,slot,uid,viewer) else ""
+
+# Detached presentation rows: no owner fields, grant maps or unlinked aliases.
+static func visible_npc_alts(c: Dictionary,id: String,viewer: String) -> Array:
+	var out: Array=[]
+	var state: Variant=c.get("faceit_accounts",{})
+	if not state is Dictionary or not state.get("npc") is Dictionary: return out
+	for key in state["npc"]:
+		var row: Variant=state["npc"][key]
+		if not row is Dictionary or row.get("owner")!=id: continue
+		var slot := str(key)
+		var uid := str(row.get("account_uid",slot))
+		if not npc_alt_visible(c,id,slot,uid,viewer): continue
+		out.append({"slot":slot,"uid":uid,"name":str(row.get("name","FACEIT")),"elo":int(row.get("elo",650)),"matches":int(row.get("matches",0))})
+	return out

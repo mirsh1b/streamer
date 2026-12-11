@@ -331,6 +331,9 @@ static func profile_banner(ui, profile: Dictionary, rank: int, club_tag: String 
 	var link_ui = load("res://scripts/link_sections.gd")
 	var linked: bool=link_ui.faceit_connection(ui.career,profile)
 	var person_visible: bool=str(profile["id"])=="you" or linked
+	var alias_owner: String=load("res://scripts/link_faceit_connections.gd").linked_alias_person(ui.career,profile)
+	# Only the explicit LINK shortcut is unlocked; the alias remains an account profile.
+	linked=linked or not alias_owner.is_empty()
 	if not person_visible:
 		club_tag=""
 		club_name=""
@@ -407,8 +410,9 @@ static func profile_banner(ui, profile: Dictionary, rank: int, club_tag: String 
 		buttons.add_child(team_link)
 	for control in buttons.get_children():
 		if control is Button: ProfileHUD.button(ui,control,control.name!="FaceitProfileTeamLink" and str(profile["id"])!="you")
-	# Resolve the current account at click time. No owner lookup for aliases.
+	# Resolve the exact current account again at click time.
 	var link_id := str(profile["id"])
+	var link_account_uid := str(profile.get("account_uid",link_id))
 	var link := Button.new()
 	link.name="FaceitProfileLink"
 	link.text=words(ui,"LINK profile ↗","Профиль LINK ↗") if linked else words(ui,"LINK not disclosed","Связь с LINK не раскрыта")
@@ -429,7 +433,9 @@ static func profile_banner(ui, profile: Dictionary, rank: int, club_tag: String 
 	link.pressed.connect(func():
 		if ui.active_page!="PROFILE" or ui.profile_id!=link_id or not ui.faceit_workspace: return
 		var current := World.profile(ui.career,link_id)
-		if link_ui.faceit_connection(ui.career,current): ui._open_link_identity(link_id))
+		if link_id.begins_with("npc_alt_"):
+			if str(current.get("account_uid",link_id))==link_account_uid and not load("res://scripts/link_faceit_connections.gd").linked_alias_person(ui.career,current).is_empty(): ui._open_link_identity(link_id,link_account_uid)
+		elif link_ui.faceit_connection(ui.career,current): ui._open_link_identity(link_id))
 	var elo_box := VBoxContainer.new()
 	elo_box.custom_minimum_size.x=124 if compact else 160
 	elo_box.size_flags_vertical=Control.SIZE_SHRINK_CENTER

@@ -929,7 +929,13 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 		var baseline := int(season.get("npc_start",{}).get(id,0)) if int(season.get("number",0))==Rules.season_number(ui.career) else 0
 		_faceit_microstats(ui,face,p,maxi(peak,int(p.get("elo",0))),baseline)
 		_platform_action(ui,face,loc(ui,"Открыть FACEIT ↗","Open FACEIT ↗"),Callable(ui,"_faceit_open_platform_profile").bind(id),Color("#ff864b"))
-	else:
+	var disclosed_alts := LinkConnections.visible_npc_alts(ui.career,id,"you")
+	if not disclosed_alts.is_empty():
+		label(face,loc(ui,"Раскрытые аккаунты","Disclosed accounts"),15,INK)
+		for alt in disclosed_alts:
+			label(face,str(alt["name"])+" · %d ELO · "%int(alt["elo"])+loc(ui,"%d матчей","%d matches")%int(alt["matches"]),13,INK)
+			_platform_action(ui,face,loc(ui,"Открыть аккаунт ↗","Open account ↗"),Callable(ui,"_faceit_open_platform_profile").bind(str(alt["slot"]),str(alt["uid"])),Color("#ff864b"))
+	elif not LinkConnections.npc_visible(ui.career,p,"you"):
 		label(face,loc(ui,"FACEIT не привязан","FACEIT not linked"),14,MUTED)
 	_mode_connections(ui,other_modes,id,p)
 	_achievement_showcase(ui,parent,id,p)
