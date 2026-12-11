@@ -1,0 +1,25 @@
+# FACEIT monthly ladders
+
+The FACEIT monthly page now has two separate calendar-month standings.
+
+| Rule | OPEN | GLOBAL |
+| --- | --- | --- |
+| Eligibility | Main accounts without a professional contract | Main accounts, including contracted professionals |
+| Qualification | 10 completed ranked games in the calendar month | Same |
+| Sorting | Current main-account Elo; stable participant ID breaks ties | Same |
+| Rewards | Existing $900 fund / top 10 | Prestige only; no cash or additional Elo |
+| Archive | Full recorded entries for newly closed months; existing top-ten archive retained | Full recorded entries, including players who did not qualify |
+
+Both use the same settled match hooks in `faceit_world.gd` and `career_progress.gd`. Main accounts only, no alternate/boosting account qualification. Generated world history is not counted in new qualification. Match serials prevent replay from adding points twice. OPEN preserves its previous eligibility checks at settlement and month close; GLOBAL ignores only professional-contract status. Signing a pro contract does not erase the GLOBAL counter. The same rules apply to the player and NPCs.
+
+The page includes mode tabs, live/archived month selection, paginated rankings, podium and personal qualification. Search by nickname or ID to see a recorded player, including players below ten matches, a current ban, no account, inactive status, or a professional contract blocking OPEN. Full frozen entries in the new archives retain original rank, Elo, wins, games, preferred role and eligibility status.
+
+## Save compatibility
+
+The existing `monthly_faceit_ladder` OPEN keys (`months`, `archive`, `income`, `closed_through`) remain unchanged; new `global_months`, `global_archive`, `global_partial` and `global_v1` fields are additive. On first access of a legacy save, the open calendar month(s) are recovered from retained real settled scoreboards, excluding generated-world cards. Explicit archived account/owner stamps are checked when present, and unstamped human games require a matching main-account history reference. Existing OPEN counters can supply a stronger lower bound when they cannot contain generated games. Overlapping sources are not added twice. Pruned or ambiguous historical results cannot be invented: the recovered GLOBAL month is marked partial. Old finalized months are not retrospectively reconstructed or paid. Existing OPEN records, history and rewards are not rewritten.
+
+At month rollover both snapshots close once, but only OPEN performs wallet credits with the original idempotency key and prize amounts. GLOBAL has zero payout; no economy or NPC activity-frequency changes.
+
+## Verification coverage (not executed automatically)
+
+The existing `tests/faceit_monthly_ladder_test.gd` includes the old OPEN regressions plus professional and human parity, nine/ten match threshold, replay/alias/generated history rejection, zero GLOBAL payout, archive rollover, save roundtrip and legacy migration. Run it only when requested. A real-game UI check and screenshots remain necessary before declaring the visuals verified.

@@ -15,109 +15,250 @@ static func month(day: int) -> int:
 static func month_text(key: int) -> String:
 	return "%04d-%02d"%[floori(float(key)/12.0),posmod(key,12)+1]
 
+# OPEN keeps the original economy. GLOBAL is a separate, prize-free ranking.
+# Both count the same completed main-account match at most once.
 static func state(c: Dictionary) -> Dictionary:
-	if not c.get("monthly_faceit_ladder") is Dictionary:
+	var legacy: bool=c.get("monthly_faceit_ladder") is Dictionary
+	if not legacy:
 		c["monthly_faceit_ladder"]={"months":{},"archive":{},"closed_through":-1,"income":0}
 	var s: Dictionary=c["monthly_faceit_ladder"]
-	for key in ["months","archive"]:
+	for key in ["months","archive","global_months","global_archive","global_partial"]:
 		if not s.get(key) is Dictionary: s[key]={}
 	if not s.has("closed_through"): s["closed_through"]=-1
 	if not s.has("income"): s["income"]=0
+	if not s.has("global_v1"):
+		s["global_v1"]=true
+		if legacy and not bool(c.get("_world_generation_active",false)): _recover_global(c,s)
 	return s
 
-static func npc_eligible(p: Dictionary) -> bool:
-	return not p.is_empty() and not p.has("retired_day") and not bool(p.get("retired",false)) and not bool(p.get("faceit_no_account",false)) and str(p.get("career_life",{}).get("club","")).is_empty()
+static func npc_main_eligible(p: Dictionary) -> bool:
+	return not p.is_empty() and not p.has("retired_day") and not bool(p.get("retired",false)) and not bool(p.get("faceit_no_account",false))
 
-static func human_eligible(c: Dictionary) -> bool:
-	return c.get("pro_career",{}).get("contract",{}).is_empty() and Accounts.state(c)["own"].has("main")
+static func npc_eligible(p: Dictionary,worldwide: bool=false) -> bool:
+	return npc_main_eligible(p) and (worldwide or str(p.get("career_life",{}).get("club","")).is_empty())
+
+static func human_eligible(c: Dictionary,worldwide: bool=false) -> bool:
+	return Accounts.state(c)["own"].has("main") and (worldwide or c.get("pro_career",{}).get("contract",{}).is_empty())
 
 static func points(row: Dictionary) -> int:
 	return int(row.get("played",0))+2*int(row.get("wins",0))
 
-# Serial comes only from the actual shared match archive. A repeated or older
-# settlement cannot add points; no history reconstruction or prehistory awards.
+static func _add(rows: Dictionary,id: String,player_name: String,elo: int,won: bool,serial: int,ordered: bool=true) -> bool:
+	var row: Dictionary=rows.get(id,{"id":id,"played":0,"wins":0,"serial":0})
+	if ordered and serial<=int(row["serial"]): return false
+	if serial>=int(row["serial"]):
+		row["name"]=player_name
+		row["elo"]=elo
+		row["serial"]=serial
+	row["played"]=int(row["played"])+1
+	row["wins"]=int(row["wins"])+int(won)
+	rows[id]=row
+	return true
+
+static func _month_rows(months: Dictionary,key: String) -> Dictionary:
+	if not months.has(key): months[key]={}
+	return months[key]
+
+# Migration is deliberately conservative. Retained real scoreboards can prove
+# old NPC results, but pruned games and historical account ownership cannot
+# always be reconstructed. Never create an old payout or invent a match.
+static func _recover_global(c: Dictionary,s: Dictionary) -> void:
+	var current:=month(int(c.get("day",1)))
+	var closed:=int(s["closed_through"])
+	var people: Dictionary={}
+	for p in c.get("faceit_players",[]):
+		if npc_main_eligible(p): people[str(p["id"])]=p
+	var own: Dictionary=c.get("faceit_accounts",{}).get("own",{})
+	var human_ids: Dictionary={}
+	if own.has("main"):
+		var history: Array=Accounts.value(c,"main","faceit_history",[])
+		for item in history:
+			if item is Dictionary and not bool(item.get("generated_history",false)):
+				var mid:=str(item.get("profile_match_id",""))
+				if str(item.get("id","you"))=="you" and mid.is_valid_int(): human_ids[mid]=true
+	var pre: Dictionary=c.get("world_prehistory",{})
+	var pre_count:=int(pre.get("match_count",0)) if int(pre.get("version",0))==2 else 0
+	var pre_start:=month(int(pre.get("start_day",1)))
+	var pre_end:=month(int(pre.get("end_day",1)))
+	var suffix: Dictionary={}
+	var match_archive: Dictionary=c.get("profile_match_archive",{})
+	var cards: Dictionary=match_archive.get("maps",{})
+	var stamps: Dictionary=match_archive.get("identity_by_match",{})
+	var main_uid:=str(own.get("main",{}).get("account_uid","faceit_you_main"))
+	for mid in cards:
+		var serial_text:=str(mid)
+		if not serial_text.is_valid_int(): continue
+		var serial:=int(serial_text)
+		if serial<=maxi(0,pre_count): continue
+		var card: Dictionary=cards[mid]
+		var day:=int(card.get("day",0))
+		if day<1: continue
+		var key:=month(day)
+		if key<=closed or key>current: continue
+		var k:=str(key)
+		var a:=int(card.get("our_score",-1))
+		var b:=int(card.get("enemy_score",-1))
+		if a<0 or b<0 or a==b or card.get("scoreboard",[]).size()!=10: continue
+		var seen: Dictionary={}
+		for entry in card["scoreboard"]:
+			if not entry is Dictionary or not entry.has("elo_after"): continue
+			var id:=str(entry.get("id",""))
+			if seen.has(id): continue
+			var stamp: Dictionary=stamps.get(serial_text,{}).get(id,{})
+			if id=="you":
+				if not own.has("main"): continue
+				if stamp.is_empty():
+					if not human_ids.has(serial_text): continue
+				elif stamp.get("operator_id")!="you" or stamp.get("owner_id")!="you" or stamp.get("slot")!="main" or stamp.get("account_uid")!=main_uid: continue
+			else:
+				if not people.has(id) or bool(people[id].get("darknet_contract",false)): continue
+				if not stamp.is_empty() and (stamp.get("operator_id")!=id or stamp.get("owner_id")!=id or stamp.get("slot")!=id or stamp.get("account_uid")!=str(people[id].get("faceit_account_uid","faceit_primary_"+id))): continue
+			var team:=int(entry.get("team",-1))
+			if team not in [0,1]: continue
+			seen[id]=true
+			var won: bool=(a>b)==(team==0)
+			var player_name:=str(entry.get("name",id))
+			var elo:=int(entry["elo_after"])
+			_add(_month_rows(s["global_months"],k),id,player_name,elo,won,serial,false)
+			var baseline: Dictionary=s["months"].get(k,{}).get(id,{})
+			# OPEN's durable counter is useful only when it cannot include
+			# generated-world games. For the hero generation never plays.
+			if not baseline.is_empty() and (id=="you" or pre_count==0 or key<pre_start or key>pre_end) and serial>int(baseline.get("serial",0)):
+				_add(_month_rows(suffix,k),id,player_name,elo,won,serial,false)
+	# Choose the more complete proven counter; never add two overlapping histories.
+	for k in s["months"]:
+		var key:=int(k)
+		if key<=closed or key>current: continue
+		var target:=_month_rows(s["global_months"],str(k))
+		for id in s["months"][k]:
+			if id!="you" and pre_count>0 and key>=pre_start and key<=pre_end: continue
+			var baseline: Dictionary=s["months"][k][id].duplicate(true)
+			var extra: Dictionary=suffix.get(k,{}).get(id,{})
+			if not extra.is_empty():
+				baseline["played"]=int(baseline.get("played",0))+int(extra["played"])
+				baseline["wins"]=int(baseline.get("wins",0))+int(extra["wins"])
+				for field in ["serial","name","elo"]: baseline[field]=extra[field]
+			if int(baseline.get("played",0))>int(target.get(id,{}).get("played",0)): target[id]=baseline
+	for k in s["global_months"]: s["global_partial"][k]=true
+	for k in s["months"]:
+		if int(k)>closed and int(k)<=current: s["global_partial"][k]=true
+	if not cards.is_empty() and current>closed: s["global_partial"][str(current)]=true
+
+# Serial comes from the actual shared match archive. Generated history is not
+# a live qualification match. Existing OPEN archives and payments stay intact.
 static func record(c: Dictionary,p: Dictionary,id: String,won: bool,day: int,match_id: String) -> bool:
-	if day<1 or not match_id.is_valid_int() or int(match_id)<=0: return false
-	var name: String
+	if day<1 or bool(c.get("_world_generation_active",false)) or not match_id.is_valid_int() or int(match_id)<=0: return false
+	var player_name: String
 	var elo: int
+	var open_ok: bool
 	if id=="you":
-		if not human_eligible(c) or Accounts.active_id(c)!="main" or not Accounts.signed_in(c): return false
-		name=Accounts.nickname(c)
+		if not human_eligible(c,true) or Accounts.active_id(c)!="main" or not Accounts.signed_in(c): return false
+		player_name=Accounts.nickname(c)
 		elo=int(c.get("elo",650))
+		open_ok=human_eligible(c)
 	else:
-		if id!=str(p.get("id","")) or not npc_eligible(p): return false
-		name=str(p.get("faceit_name",p.get("name",id)))
+		if id!=str(p.get("id","")) or not npc_eligible(p,true) or bool(p.get("darknet_contract",false)): return false
+		player_name=str(p.get("faceit_name",p.get("name",id)))
 		elo=int(p.get("elo",650))
+		open_ok=npc_eligible(p)
 	if Moderation.banned(c,id,day): return false
 	var s:=state(c)
 	var key:=month(day)
 	if key<=int(s["closed_through"]): return false
 	var k:=str(key)
-	if not s["months"].has(k): s["months"][k]={}
-	var rows: Dictionary=s["months"][k]
-	var row: Dictionary=rows.get(id,{"id":id,"played":0,"wins":0,"serial":0})
-	var serial:=int(match_id)
-	if serial<=int(row["serial"]): return false
-	row["name"]=name
-	row["elo"]=elo
-	row["played"]=int(row["played"])+1
-	row["wins"]=int(row["wins"])+int(won)
-	row["serial"]=serial
-	rows[id]=row
-	return true
+	var accepted:=_add(_month_rows(s["global_months"],k),id,player_name,elo,won,int(match_id))
+	if open_ok:
+		var open_accepted:=_add(_month_rows(s["months"],k),id,player_name,elo,won,int(match_id))
+		accepted=accepted or open_accepted
+	return accepted
 
-static func standings(c: Dictionary,key: int,day: int) -> Array:
-	var rows: Dictionary=state(c)["months"].get(str(key),{})
-	var result: Array=[]
-	var live_rating := key==month(day) and day>=int(c.get("day",day))-1
-	var active := {}
+static func _roster(c: Dictionary) -> Dictionary:
+	var active: Dictionary={}
 	for p in c.get("faceit_players",[]):
-		if npc_eligible(p): active[str(p["id"])]=p
+		active[str(p["id"])]=p
+	return active
+
+# Stable status codes are also used by the search UI and frozen in the archive.
+static func _status(c: Dictionary,id: String,p: Dictionary,played: int,day: int,worldwide: bool) -> String:
+	if id=="you":
+		if not human_eligible(c,true): return "NO_ACCOUNT"
+		if not worldwide and not human_eligible(c): return "PRO_CONTRACT"
+	else:
+		if p.is_empty() or p.has("retired_day") or bool(p.get("retired",false)): return "INACTIVE"
+		if bool(p.get("faceit_no_account",false)): return "NO_ACCOUNT"
+		if not worldwide and not npc_eligible(p): return "PRO_CONTRACT"
+	if Moderation.banned(c,id,day): return "BANNED"
+	if played<MIN_MATCHES: return "MATCHES"
+	return "QUALIFIED"
+
+static func _live_row(c: Dictionary,id: String,p: Dictionary,raw: Dictionary,key: int,day: int,worldwide: bool) -> Dictionary:
+	var row:=raw.duplicate()
+	row["id"]=id
+	row["played"]=int(row.get("played",0))
+	row["wins"]=int(row.get("wins",0))
+	row["status"]=_status(c,id,p,int(row["played"]),day,worldwide)
+	row["rank"]=0
+	row["prize"]=0
+	var live_rating:=key==month(day) and day>=int(c.get("day",day))-1
+	if id=="you":
+		var account: Dictionary=Accounts.state(c)["own"].get("main",{})
+		if live_rating or not row.has("name"): row["name"]=str(account.get("name",c.get("player_name","You")))
+		if (live_rating or not row.has("elo")) and not account.is_empty(): row["elo"]=int(Accounts.primary(c,"elo",650))
+		row["preferred_role"]=str(c.get("preferred_role",""))
+	elif not p.is_empty():
+		if live_rating or not row.has("name"): row["name"]=str(p.get("faceit_name",p.get("name",id)))
+		if live_rating or not row.has("elo"): row["elo"]=int(p.get("elo",650))
+		row["preferred_role"]=str(p.get("preferred_role",""))
+	if not row.has("name"): row["name"]=id
+	if not row.has("elo"): row["elo"]=0
+	return row
+
+static func standings(c: Dictionary,key: int,day: int,worldwide: bool=false) -> Array:
+	var s:=state(c)
+	var rows: Dictionary=s["global_months" if worldwide else "months"].get(str(key),{})
+	var result: Array=[]
+	var active:=_roster(c)
 	for id in rows:
-		if id=="you":
-			if not human_eligible(c): continue
-		elif not active.has(id): continue
-		if Moderation.banned(c,str(id),day): continue
-		var row: Dictionary=rows[id].duplicate()
-		if int(row["played"])<MIN_MATCHES: continue
-		if live_rating:
-			row["elo"]=int(Accounts.primary(c,"elo",row.get("elo",650))) if id=="you" else int(active[id].get("elo",row.get("elo",650)))
-		result.append(row)
+		var row:=_live_row(c,str(id),active.get(id,{}),rows[id],key,day,worldwide)
+		if row["status"]=="QUALIFIED": result.append(row)
 	result.sort_custom(func(a,b):
 		if int(a["elo"])!=int(b["elo"]): return int(a["elo"])>int(b["elo"])
 		return str(a["id"])<str(b["id"]))
 	for i in range(result.size()):
 		result[i]["rank"]=i+1
-		result[i]["prize"]=int(PRIZES[i]) if i<PRIZES.size() else 0
+		result[i]["prize"]=int(PRIZES[i]) if not worldwide and i<PRIZES.size() else 0
 	return result
 
-# Called before the next day's world simulation. NPC Chronicle income is paid
-# through the existing wallet delta ledger; never credit it twice.
-static func close_before(c: Dictionary,day: int) -> void:
+# Use the full current roster for live lookup, including zero-match players.
+# At month close keep only recorded entrants, plus the hero's own result.
+static func entries(c: Dictionary,key: int,day: int,worldwide: bool,ranked: Array,include_inactive: bool=false) -> Array:
 	var s:=state(c)
-	var current:=month(day)
-	var previous:=current-1
-	if day>1 and month(day-1)!=current and previous>int(s["closed_through"]) and not s["months"].has(str(previous)) and not s["archive"].has(str(previous)):
-		s["months"][str(previous)]={}
-	var keys: Array=s["months"].keys()
-	keys.sort_custom(func(a,b):return int(a)<int(b))
-	for k in keys:
-		var key:=int(k)
-		if key>=current: continue
-		if key<=int(s["closed_through"]) or s["archive"].has(k):
-			s["months"].erase(k)
-			continue
-		var ranked:=standings(c,key,day-1)
-		var top:=ranked.slice(0,PRIZES.size())
-		var personal: Dictionary=s["months"][k].get("you",{}).duplicate(true)
-		if not personal.is_empty():
-			personal["rank"]=0
-			personal["prize"]=0
-			if key==current-1 and day>=int(c.get("day",day)):
-				personal["elo"]=int(Accounts.primary(c,"elo",personal.get("elo",650)))
-		for row in ranked:
-			if row["id"]=="you": personal=row.duplicate(true); break
-		var paid:=0
+	var rows: Dictionary=s["global_months" if worldwide else "months"].get(str(key),{})
+	var active:=_roster(c)
+	var result: Array=ranked.duplicate(true)
+	var seen: Dictionary={}
+	for row in ranked: seen[str(row["id"])]=true
+	for id in rows:
+		if not seen.has(id):
+			result.append(_live_row(c,str(id),active.get(id,{}),rows[id],key,day,worldwide))
+			seen[id]=true
+	if include_inactive:
+		for id in active:
+			if seen.has(id): continue
+			result.append(_live_row(c,str(id),active[id],{},key,day,worldwide))
+		if not seen.has("you"): result.append(_live_row(c,"you",{}, {},key,day,worldwide))
+	return result
+
+static func _snapshot(c: Dictionary,s: Dictionary,key: int,day: int,worldwide: bool) -> Dictionary:
+	var k:=str(key)
+	var ranked:=standings(c,key,day-1,worldwide)
+	var top:=ranked.slice(0,PRIZES.size())
+	var all_entries:=entries(c,key,day-1,worldwide,ranked)
+	var personal: Dictionary={}
+	for row in all_entries:
+		if row["id"]=="you": personal=row.duplicate(true); break
+	var paid:=0
+	if not worldwide:
 		for row in top:
 			var id:=str(row["id"])
 			var prize:=int(row["prize"])
@@ -130,6 +271,26 @@ static func close_before(c: Dictionary,day: int) -> void:
 			else:
 				var p:=Accounts.owner(c,id)
 				if Chronicle.prize(p,day,"monthly-ladder/"+k,prize): paid+=prize
-		s["archive"][k]={"top":top,"own":personal,"eligible":ranked.size(),"paid":paid,"ranking":"elo"}
+	return {"top":top,"own":personal,"entries":all_entries,"eligible":ranked.size(),"paid":paid,"ranking":"elo","partial":worldwide and bool(s["global_partial"].get(k,false))}
+
+# Close each calendar month exactly once. Only OPEN can touch wallets.
+static func close_before(c: Dictionary,day: int) -> void:
+	var s:=state(c)
+	var current:=month(day)
+	var previous:=current-1
+	var keys: Dictionary={}
+	for field in ["months","global_months"]:
+		for k in s[field]: keys[str(k)]=true
+	if day>1 and month(day-1)!=current and previous>int(s["closed_through"]): keys[str(previous)]=true
+	var ordered: Array=keys.keys()
+	ordered.sort_custom(func(a,b):return int(a)<int(b))
+	for k in ordered:
+		var key:=int(k)
+		if key>=current: continue
+		if key>int(s["closed_through"]):
+			if not s["archive"].has(k): s["archive"][k]=_snapshot(c,s,key,day,false)
+			if not s["global_archive"].has(k): s["global_archive"][k]=_snapshot(c,s,key,day,true)
 		s["months"].erase(k)
+		s["global_months"].erase(k)
+		s["global_partial"].erase(k)
 	s["closed_through"]=maxi(int(s["closed_through"]),current-1)
