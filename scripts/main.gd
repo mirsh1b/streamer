@@ -1844,6 +1844,12 @@ func _run_match() -> void:
 		return
 	if not startup_complete or match_busy or room_open or activity_busy or planner_running or close_requested or closing_career or not Calendar.reason(career, "FACEIT").is_empty():
 		return
+	var queue_now := SharedQueue.stamp(int(career["day"]),int(Calendar.state(career)["minute"]))
+	var cooldown_left := SharedQueue.cooldown_remaining(career,"you",queue_now)
+	if cooldown_left>0:
+		match_status = "Поиск заблокирован ещё %d игровых минут после отклонения матча."%cooldown_left
+		_show_page("FACEIT")
+		return
 	for id in party_ids.duplicate():
 		if Generations.retired(career, str(id)):
 			party_ids.erase(id)
@@ -2163,10 +2169,11 @@ func _cancel_search(refresh: bool = true) -> void:
 
 
 func _decline_match(expired: bool = false) -> void:
+	var now := SharedQueue.stamp(int(career["day"]),int(Calendar.state(career)["minute"]))
+	SharedQueue.leave(career,"you",now,30)
 	_cancel_search()
-	if expired:
-		match_status = "Acceptance expired. Ready to search again."
-		_show_page(active_page)
+	match_status = "Поиск заблокирован на 30 игровых минут после отклонения матча." if not expired else "Поиск заблокирован на 30 игровых минут: время принятия истекло."
+	_show_page(active_page)
 
 
 func _accept_match() -> void:
@@ -2699,7 +2706,14 @@ func _match_panel(parent: Control, heading: String = "") -> VBoxContainer:
 func _match_team_name(side: int) -> String:
 	var lobby: Dictionary = room_result.get("lobby", {})
 	var team: Array = lobby.get("ours" if side == 0 else "theirs", [])
-	return "team_" + str(team[0].get("name", "player")) if not team.is_empty() else ("YOUR TEAM" if side == 0 else "OPPONENT")
+	if team.is_empty(): return "YOUR TEAM" if side == 0 else "OPPONENT"
+	var leader: Dictionary = team[0]
+	for member in team:
+		var rating := int(member.get("elo",member.get("elo_before",0)))
+		var leader_rating := int(leader.get("elo",leader.get("elo_before",0)))
+		if rating>leader_rating or (rating==leader_rating and str(member.get("name",""))<str(leader.get("name",""))):
+			leader=member
+	return "team_"+str(leader.get("name","player"))
 
 
 func _match_metric(value: String, width: float, color: Color, strong: bool = false) -> Label:
@@ -7035,8 +7049,8 @@ func _dm_enter(pro: bool = false) -> void:
 	var joined := not dm_stop and (not pro or (DM.tier(career)=="ELITE" and DM.has_pro(career,dm_server))) and DM.join(career,dm_server,dm_weapon,dm_style)
 	dm_waiting = false
 	if joined:
-		# Entering the server always requires an explicit resume, even after queueing.
-		dm_paused = true
+		# A successful server connection starts the live session immediately.
+		dm_paused = false
 		var active: Dictionary = DM.state(career)["session"]
 		var target := int(get_meta("dm_target_minutes",0))
 		active["target_minutes"] = target if target in DMProgress.DURATIONS else 0
