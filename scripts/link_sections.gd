@@ -37,12 +37,12 @@ static func style(bg: Color, edge: Color) -> StyleBoxFlat:
 	s.content_margin_bottom=9
 	return s
 
-static func label(parent: Control, value: String, size: int=14, color: Color=INK) -> Label:
+static func label(parent: Control, value: String, size: int=14, color: Color=INK, bold: bool=false) -> Label:
 	var l := Label.new()
 	l.text=value
 	l.add_theme_color_override("font_color",color)
 	l.add_theme_font_size_override("font_size",size)
-	if size>=16: l.add_theme_font_override("font",heading_font(parent.get_theme_default_font()))
+	if size>=16 or bold: l.add_theme_font_override("font",heading_font(parent.get_theme_default_font()))
 	l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	parent.add_child(l)
 	return l
