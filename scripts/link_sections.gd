@@ -350,22 +350,68 @@ static func message_body(ui, parent: Control, msg: Dictionary) -> void:
 	var entry := participant.duplicate()
 	entry.merge({"profile_match_id":key,"map":map_name,"score":"%d:%d"%[own,enemy],"day":card.get("day",0),"won":own>enemy},true)
 	var profile := {"id":id,"name":str(msg.get("name",id))}
-	var link := button(ui,parent,"FACEIT   ·   "+caption+"   ›",func():
+	var link := button(ui,parent,"",func():
 		load("res://scripts/profile_match_details_ui.gd").open(ui,profile,entry,card),tint)
 	link.name="LinkMatch_"+key
 	link.size_flags_horizontal=Control.SIZE_FILL
+	link.custom_minimum_size.y=58
 	link.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	link.tooltip_text=loc(ui,"Открыть реальный матч и статистику игроков","Open actual match and player statistics")
-	link.add_theme_stylebox_override("normal",style(Color("#161e2d"),tint.darkened(0.55)))
-	link.add_theme_stylebox_override("hover",style(Color("#232d40"),tint))
-	link.add_theme_stylebox_override("pressed",style(Color("#151b28"),tint))
-	link.add_theme_color_override("font_color",tint)
-	link.add_theme_color_override("font_hover_color",INK)
-	link.add_theme_stylebox_override("focus",style(Color.TRANSPARENT,tint))
+	for state_name in ["normal","hover","pressed","hover_pressed","focus"]:
+		var skin := style(Color("#131b2a") if state_name=="normal" else Color("#202b3d"),tint.darkened(0.55) if state_name=="normal" else tint)
+		skin.border_width_left=3
+		if state_name=="focus": skin.draw_center=false
+		link.add_theme_stylebox_override(state_name,skin)
+	var inset := MarginContainer.new()
+	link.add_child(inset)
+	inset.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for edge in ["left","right"]: inset.add_theme_constant_override("margin_"+edge,10)
+	for edge in ["top","bottom"]: inset.add_theme_constant_override("margin_"+edge,6)
+	var content := HBoxContainer.new()
+	content.add_theme_constant_override("separation",10)
+	inset.add_child(content)
+	var art := Art.view(Art.map_art(map_name),Vector2(70,42))
+	art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	content.add_child(art)
+	var info := VBoxContainer.new()
+	info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	info.alignment=BoxContainer.ALIGNMENT_CENTER
+	info.add_theme_constant_override("separation",2)
+	content.add_child(info)
+	var map_label := label(info,map_name.to_upper()+"  ·  FACEIT",12,MUTED)
+	map_label.autowrap_mode=TextServer.AUTOWRAP_OFF
+	map_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	var outcome := loc(ui,"ПОБЕДА","VICTORY") if own>enemy else loc(ui,"ПОРАЖЕНИЕ","DEFEAT") if own<enemy else loc(ui,"НИЧЬЯ","DRAW")
+	label(info,outcome,12,tint).autowrap_mode=TextServer.AUTOWRAP_OFF
+	var score := label(content,"%d : %d"%[own,enemy],22,INK)
+	score.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	score.autowrap_mode=TextServer.AUTOWRAP_OFF
+	var arrow := label(content,"›",24,tint)
+	arrow.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	_pass_match_content(inset)
 	link.mouse_entered.connect(func(): _animate_match_link(link,Color.WHITE))
-	link.mouse_exited.connect(func(): _animate_match_link(link,Color(0.88,0.90,0.96)))
-	link.modulate=Color(0.88,0.90,0.96)
+	link.mouse_exited.connect(func(): _animate_match_link(link,Color(0.90,0.92,0.96)))
+	link.button_down.connect(func(): _animate_match_link(link,Color(0.78,0.82,0.92)))
+	link.button_up.connect(func(): _animate_match_link(link,Color.WHITE))
+	link.modulate=Color(0.90,0.92,0.96)
 	label(parent,message.substr(split+3),15)
+
+static func _pass_match_content(node: Control) -> void:
+	node.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	for child in node.get_children():
+		if child is Control: _pass_match_content(child)
+
+# Save the viewport only while browsing away; new posts still follow the tail.
+static func remember_chat_scroll(ui, scroll: ScrollContainer, key: String) -> void:
+	var positions: Dictionary=ui.get_meta("LinkChatScrollPositions",{})
+	var bar := scroll.get_v_scroll_bar()
+	var target := int(positions.get(key,-1))
+	bar.changed.connect(func():
+		scroll.set_deferred("scroll_vertical",int(bar.max_value) if target<0 else target),CONNECT_ONE_SHOT)
+	bar.value_changed.connect(func(value):
+		var saved: Dictionary=ui.get_meta("LinkChatScrollPositions",{})
+		saved[key]=-1 if value>=bar.max_value-bar.page-8.0 else int(value)
+		ui.set_meta("LinkChatScrollPositions",saved))
 
 static func _animate_match_link(link: Button, target: Color) -> void:
 	if link.has_meta("LinkHoverTween"):
@@ -406,7 +452,7 @@ static func general(ui, body: Control, s: Dictionary, group: String, joined: boo
 	if shown==0:
 		label(history,loc(ui,"Начало истории канала","Start of channel history"),20,PURPLE)
 		label(history,loc(ui,"Здесь появляются сообщения участников после реально завершённых матчей. Вступи, чтобы написать первым.","Members post here after actual completed matches. Join to start the conversation."),14,MUTED)
-	scroll.get_v_scroll_bar().changed.connect(func(): scroll.set_deferred("scroll_vertical",int(scroll.get_v_scroll_bar().max_value)),CONNECT_ONE_SHOT)
+	remember_chat_scroll(ui,scroll,"public:"+group)
 	var composer := HBoxContainer.new()
 	body.add_child(composer)
 	var input := LineEdit.new()

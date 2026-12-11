@@ -609,4 +609,7 @@ static func open(ui,profile: Dictionary,entry: Dictionary,frozen: Dictionary={})
 	close.add_theme_color_override("font_hover_color",Color.WHITE)
 	navigation_row.add_child(close)
 	var viewport: Vector2=ui.get_viewport_rect().size
+	background.modulate.a=0.0
 	window.popup_centered(Vector2i(maxi(1,mini(1640,int(viewport.x)-32)),maxi(1,mini(1000,int(viewport.y)-54))))
+	var reveal := background.create_tween()
+	reveal.tween_property(background,"modulate:a",1.0,0.19).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
