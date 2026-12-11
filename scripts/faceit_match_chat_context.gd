@@ -39,12 +39,9 @@ const SUFFIX := {
 }
 
 static func _render_pair(pair: Array,name: String,facts: Dictionary) -> Dictionary:
-	var out: Dictionary={}
-	for i in range(2):
-		var value := str(pair[i]).replace("{score}",str(facts.get("score",""))).replace("{previous}",str(facts.get("previous",""))).replace("{kills}",str(facts.get("kills","")))
-		# Nicknames are literal, not a second template evaluation.
-		out["ru" if i==0 else "en"]=value.replace("{name}",name)
-	return out
+	var value := str(pair[0]).replace("{score}",str(facts.get("score",""))).replace("{previous}",str(facts.get("previous",""))).replace("{kills}",str(facts.get("kills","")))
+	value=value.replace("{name}",name)
+	return {"ru":value,"en":value}
 
 static func reply(topic: String,style: String,name: String,rng: RandomNumberGenerator,channel: String) -> Dictionary:
 	var bank: Array=REPLIES.get(topic,REPLIES["PRAISE"])
@@ -55,7 +52,7 @@ static func reply(topic: String,style: String,name: String,rng: RandomNumberGene
 		var options: Array=SUFFIX.get("WARM" if channel=="ALL" and style=="LOYAL" else style,SUFFIX["CALM"])
 		var tail: Array=options[rng.randi_range(0,options.size()-1)]
 		result["ru"]+=". "+str(tail[0])
-		result["en"]+=". "+str(tail[1])
+		result["en"]=result["ru"]
 	return result
 
 static func moment(topic: String,style: String,name: String,rng: RandomNumberGenerator,channel: String,facts: Dictionary={}) -> Dictionary:
@@ -67,5 +64,5 @@ static func moment(topic: String,style: String,name: String,rng: RandomNumberGen
 		var options: Array=SUFFIX.get("WARM" if channel=="ALL" and style=="LOYAL" else style,SUFFIX["CALM"])
 		var tail: Array=options[rng.randi_range(0,options.size()-1)]
 		result["ru"]+=". "+str(tail[0])
-		result["en"]+=". "+str(tail[1])
+		result["en"]=result["ru"]
 	return result
