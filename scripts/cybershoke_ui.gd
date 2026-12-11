@@ -1461,7 +1461,7 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 	sort_picker.add_item("Недавно встречались")
 	sort_picker.add_item("По нику")
 	sort_picker.select(0)
-	sort_picker.custom_minimum_size=Vector2(190,38) if width>=640 else Vector2(0,38)
+	sort_picker.custom_minimum_size=Vector2(190,40) if width>=640 else Vector2(0,40)
 	sort_picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	sort_picker.tooltip_text="Порядок списка соперников. По умолчанию — общее число дуэлей."
 	sort_line.add_child(sort_picker)
@@ -2450,8 +2450,10 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 	banner_copy.add_child(label("Ежемесячный Deathmatch-рейтинг: результаты, стабильность и призовые.",13,STUDIO_MUTE,true))
 	var banner_period := stack(banner_row,3)
 	banner_period.custom_minimum_size.x=190
-	studio_kicker(banner_period,"ТЕКУЩИЙ СЕЗОН",STUDIO_VIOLET)
-	banner_period.add_child(server_strong(Dates.month_title(day,ui.ui_language),19,STUDIO_MINT,true))
+	var banner_period_caption := label("ТЕКУЩИЙ СЕЗОН",11,STUDIO_VIOLET,true)
+	banner_period.add_child(banner_period_caption)
+	var banner_period_title := server_strong(Dates.month_title(day,ui.ui_language),19,STUDIO_MINT,true)
+	banner_period.add_child(banner_period_title)
 	banner_period.add_child(label("Результаты обновляются по мере игры.",11,STUDIO_MUTE,true))
 	var layout := studio_layout(ui,root)
 	var side := studio_side(layout,290)
@@ -2596,6 +2598,8 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 		ui.set_meta("dm_season_query",search.text)
 		var snapshot: Dictionary=CareerDM.legacy_snapshot(s,key) if legacy else archive.get(str(key),{})
 		var closed := not snapshot.is_empty()
+		banner_period_caption.text="АРХИВ СЕЗОНА" if closed or legacy else "ТЕКУЩИЙ СЕЗОН"
+		banner_period_title.text=Dates.month_title(key,ui.ui_language)
 		var version := int(snapshot.get("ranking_version",1)) if closed else CareerDM.RANK_VERSION
 		var ladder: Array
 		if closed:
