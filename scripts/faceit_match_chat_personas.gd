@@ -13,7 +13,7 @@ const INTERVIEWS := {
     "Team result and communication as learned skills",
     [
       "дожимаем, не отдаём просто так",
-      "close it out, don't give it away"
+      null
     ],
     "PRIOR_REFERENCE"
   ],
@@ -27,7 +27,7 @@ const INTERVIEWS := {
     "Mutual understanding, mid-round initiative and fundamentals",
     [
       "бро, давай вместе следующий",
-      "bro, let's play the next together"
+      null
     ],
     "PRIOR_REFERENCE"
   ],
@@ -40,7 +40,7 @@ const INTERVIEWS := {
     "Competitive motivation and focus on performance",
     [
       "погнали, ещё не всё",
-      "let's go, not done yet"
+      null
     ],
     "PRIOR_REFERENCE"
   ],
@@ -54,7 +54,7 @@ const INTERVIEWS := {
     "Focus on own game; enjoying play despite pressure",
     [
       "спокойно, играем дальше",
-      "stay calm, keep playing"
+      null
     ],
     "PRIOR_REFERENCE"
   ],
@@ -67,7 +67,7 @@ const INTERVIEWS := {
     "Shared initiative and communication",
     [
       "если есть идея, сразу говори",
-      "if you've got an idea, call it"
+      null
     ],
     "PRIOR_REFERENCE"
   ],
@@ -80,7 +80,7 @@ const INTERVIEWS := {
     "Calm communication",
     [
       "давайте без лишних слов, по делу",
-      "keep the comms clear and relevant"
+      null
     ],
     "PRIOR_REFERENCE"
   ],
@@ -93,7 +93,7 @@ const INTERVIEWS := {
     "Reading play and decisions across roles",
     [
       "по таймингам аккуратнее",
-      "watch the timings"
+      null
     ],
     "PRIOR_REFERENCE"
   ],
@@ -106,7 +106,7 @@ const INTERVIEWS := {
     "Learning from feedback and information",
     [
       "давайте конкретную инфу",
-      "give specific info"
+      null
     ],
     "PRIOR_REFERENCE"
   ],
@@ -120,7 +120,7 @@ const INTERVIEWS := {
     "Mistakes, decisions and communication",
     [
       "сначала по закупке решим",
-      "sort out the buy first"
+      null
     ],
     "PRIOR_REFERENCE"
   ],
@@ -133,7 +133,7 @@ const INTERVIEWS := {
     "Review of own calling and improvement",
     [
       "каждый отвечает за своё, собрались",
-      "everyone own their part, regroup"
+      null
     ],
     "PRIOR_REFERENCE"
   ],
@@ -146,7 +146,7 @@ const INTERVIEWS := {
     "Shared calling responsibility",
     [
       "поддержим друг друга, не по одному",
-      "back each other, not one by one"
+      null
     ],
     "PRIOR_REFERENCE"
   ],
@@ -159,7 +159,7 @@ const INTERVIEWS := {
     "Feedback and shared responsibility for comms",
     [
       "что можно поменять? говорите",
-      "what can we change? speak up"
+      null
     ],
     "PRIOR_REFERENCE"
   ],
@@ -172,7 +172,7 @@ const INTERVIEWS := {
     "Team quality and recovery in difficult matches",
     [
       "давай вместе сыграем некст",
-      "let's play the next together"
+      null
     ],
     "PRIOR_REFERENCE"
   ],
@@ -186,7 +186,7 @@ const INTERVIEWS := {
     "Role contribution and active communication",
     [
       "флешки и размены, парни",
-      "flashes and trades, guys"
+      null
     ],
     "PRIOR_REFERENCE"
   ],
@@ -200,7 +200,7 @@ const INTERVIEWS := {
     "Ambition and improvement in close games",
     [
       "не сбавляем, можем больше",
-      "keep it up, we can do more"
+      null
     ],
     "PRIOR_REFERENCE"
   ],
@@ -213,7 +213,7 @@ const INTERVIEWS := {
     "Improvement even after wins",
     [
       "стабильно дальше, раунд за раундом",
-      "stay consistent, round by round"
+      null
     ],
     "PRIOR_REFERENCE"
   ],
@@ -226,7 +226,7 @@ const INTERVIEWS := {
     "Review of own round impact",
     [
       "свои ошибки тоже учитываем",
-      "account for our own mistakes too"
+      null
     ],
     "PRIOR_REFERENCE"
   ],
@@ -239,7 +239,7 @@ const INTERVIEWS := {
     "Map-control ideas and contributing to calls",
     [
       "вижу вариант — скажу, не молчим",
-      "if I see an option I'll call it"
+      null
     ],
     "INTERVIEW_EXCERPT"
   ],
@@ -252,7 +252,7 @@ const INTERVIEWS := {
     "Raise baseline level by learning from mistakes",
     [
       "надо сделать такой уровень нашей нормой",
-      "need to make this level our baseline"
+      null
     ],
     "INTERVIEW_EXCERPT"
   ],
@@ -265,7 +265,7 @@ const INTERVIEWS := {
     "Leadership develops through collective work",
     [
       "давайте каждый даст свою инфу, соберём решение",
-      "everyone give their info, let's build a call"
+      null
     ],
     "INTERVIEW_EXCERPT"
   ],
@@ -278,7 +278,7 @@ const INTERVIEWS := {
     "Preparation and utility detail",
     [
       "не забываем про гранаты, спокойно играем",
-      "remember the utility, play calmly"
+      null
     ],
     "INTERVIEW_EXCERPT"
   ],
@@ -291,7 +291,7 @@ const INTERVIEWS := {
     "Taking opportunities to call and team potential",
     [
       "если есть идея на раунд, предлагайте",
-      "if you've got a round idea, call it"
+      null
     ],
     "INTERVIEW_EXCERPT"
   ],
@@ -304,7 +304,7 @@ const INTERVIEWS := {
     "Avoid overanalyzing mistakes mid-game",
     [
       "не зацикливаемся, следующий раунд",
-      "don't dwell on it, next round"
+      null
     ],
     "INTERVIEW_EXCERPT"
   ],
@@ -317,7 +317,7 @@ const INTERVIEWS := {
     "Self-sufficient play without demanding resources",
     [
       "играйте свою, я подстроюсь",
-      "play your game, I'll adapt"
+      null
     ],
     "INTERVIEW_EXCERPT"
   ],
@@ -330,7 +330,7 @@ const INTERVIEWS := {
     "Consistency and shared mid-round calling",
     [
       "давайте стабильнее, по коллам вместе",
-      "let's be more consistent, call together"
+      null
     ],
     "INTERVIEW_EXCERPT"
   ],
@@ -343,7 +343,7 @@ const INTERVIEWS := {
     "Build teammates' confidence",
     [
       "хорошо, поддерживаем друг друга",
-      "nice, keep backing each other"
+      null
     ],
     "INTERVIEW_EXCERPT"
   ],
@@ -356,7 +356,7 @@ const INTERVIEWS := {
     "Reset after difficult rounds",
     [
       "сбрасываем прошлый раунд",
-      "reset the last round"
+      null
     ],
     "INTERVIEW_EXCERPT"
   ],
@@ -369,7 +369,7 @@ const INTERVIEWS := {
     "Team coordination over messy play",
     [
       "попробуем синхроннее, без хаоса",
-      "let's sync up, less chaos"
+      null
     ],
     "INTERVIEW_EXCERPT"
   ],
@@ -382,7 +382,7 @@ const INTERVIEWS := {
     " purposeful opening fights and trades",
     [
       "важно, чтобы контакт дал что-то команде",
-      "make the opening count for the team"
+      null
     ],
     "INTERVIEW_EXCERPT"
   ],
@@ -395,7 +395,7 @@ const INTERVIEWS := {
     "Team needs before personal enjoyment",
     [
       "сначала раунд, не личные фраги",
-      "round first, not personal frags"
+      null
     ],
     "INTERVIEW_EXCERPT"
   ],
@@ -408,7 +408,7 @@ const INTERVIEWS := {
     "Adapt habits and improve communication",
     [
       "привычки можно менять, давайте согласуемся",
-      "we can change habits, let's coordinate"
+      null
     ],
     "INTERVIEW_EXCERPT"
   ],
@@ -421,7 +421,7 @@ const INTERVIEWS := {
     "Encourage teammates to offer mid-round ideas",
     [
       "не ждите одного колла, предлагайте",
-      "don't wait for one call, offer ideas"
+      null
     ],
     "INTERVIEW_EXCERPT"
   ],
@@ -434,7 +434,7 @@ const INTERVIEWS := {
     "Curiosity rather than judgment",
     [
       "лучше понять момент, чем спорить",
-      "better understand the play than argue"
+      null
     ],
     "INTERVIEW_EXCERPT"
   ],
@@ -447,7 +447,7 @@ const INTERVIEWS := {
     "How to communicate when things go wrong",
     [
       "давайте нормально говорить даже после ошибок",
-      "keep comms clear even after mistakes"
+      null
     ],
     "INTERVIEW_EXCERPT"
   ],
@@ -460,7 +460,7 @@ const INTERVIEWS := {
     "Behind-the-scenes teamwork and utility",
     [
       "за фрагами есть флешки и командная работа",
-      "frags come with utility and teamwork"
+      null
     ],
     "INTERVIEW_EXCERPT"
   ],
@@ -473,7 +473,7 @@ const INTERVIEWS := {
     "Adapting to leadership",
     [
       "соберём общий вариант на следующий",
-      "let's agree on an option for next"
+      null
     ],
     "INTERVIEW_EXCERPT"
   ],
@@ -486,7 +486,7 @@ const INTERVIEWS := {
     "Structure versus freedom in team calls",
     [
       "план нужен, но оставим место для инициативы",
-      "need a plan, leave room for initiative"
+      null
     ],
     "INTERVIEW_EXCERPT"
   ],
@@ -499,7 +499,7 @@ const INTERVIEWS := {
     "FACEIT stack and frank public opinions",
     [
       "обычный фейсит, играем дальше",
-      "just FACEIT, keep playing"
+      null
     ],
     "INTERVIEW_EXCERPT"
   ],
@@ -512,7 +512,7 @@ const INTERVIEWS := {
     "Importance of consistency and team cohesion",
     [
       "сыгранность решает, давайте вместе",
-      "cohesion matters, let's play together"
+      null
     ],
     "INTERVIEW_EXCERPT"
   ],
@@ -525,7 +525,7 @@ const INTERVIEWS := {
     "Public discussion of preferred team communication language",
     [
       "ладно, по инфе играем дальше",
-      "alright, play off the info"
+      null
     ],
     "INTERVIEW_EXCERPT"
   ],
@@ -538,7 +538,7 @@ const INTERVIEWS := {
     "Media competition and competitive goals",
     [
       "хорош, давайте ещё раунд",
-      "nice, let's get another"
+      null
     ],
     "INTERVIEW_EXCERPT"
   ],
@@ -551,7 +551,7 @@ const INTERVIEWS := {
     "Analysis of player development and individual skill",
     [
       "смотрим на решение, не только на фраги",
-      "look at the decision, not just frags"
+      null
     ],
     "INTERVIEW_EXCERPT"
   ],
@@ -564,7 +564,7 @@ const INTERVIEWS := {
     "Public discussion of FACEIT duels across Elo",
     [
       "эло раунд не выиграет, играем",
-      "elo won't win the round, play it"
+      null
     ],
     "INTERVIEW_EXCERPT"
   ],
@@ -577,7 +577,7 @@ const INTERVIEWS := {
     "AWP role fit and good reads despite mistakes",
     [
       "по инфе нормально, надо точнее закончить",
-      "reads are fine, need a cleaner finish"
+      null
     ],
     "INTERVIEW_EXCERPT"
   ],
@@ -590,7 +590,7 @@ const INTERVIEWS := {
     "Keeping communication and morale during deficits",
     [
       "даже если летим, инфу не выключаем",
-      "keep the comms going even when we're behind"
+      null
     ],
     "INTERVIEW_EXCERPT"
   ],
@@ -603,7 +603,7 @@ const INTERVIEWS := {
     "Communication gaps and inconsistency",
     [
       "давайте уберём путаницу в коллах",
-      "let's clear up the calls"
+      null
     ],
     "INTERVIEW_EXCERPT"
   ],
@@ -616,7 +616,7 @@ const INTERVIEWS := {
     "Communication and decisions on T side",
     [
       "по решениям давайте конкретнее",
-      "let's be more precise about our decisions"
+      null
     ],
     "INTERVIEW_EXCERPT"
   ],
@@ -629,7 +629,7 @@ const INTERVIEWS := {
     "Combining teammates' information and own reads",
     [
       "дайте инфу, соберём из неё решение",
-      "give me the info, we'll build a call"
+      null
     ],
     "INTERVIEW_EXCERPT"
   ],
@@ -642,7 +642,7 @@ const INTERVIEWS := {
     "Less discussion and more play",
     [
       "меньше разговоров, играем следующий",
-      "less talk, play the next"
+      null
     ],
     "INTERVIEW_EXCERPT"
   ],
@@ -655,7 +655,7 @@ const INTERVIEWS := {
     "Adapting to what the team needs",
     [
       "давайте сыграем так, как нужно команде",
-      "play what the team needs"
+      null
     ],
     "INTERVIEW_EXCERPT"
   ],
@@ -668,7 +668,7 @@ const INTERVIEWS := {
     "Self-described relaxed approach to leadership",
     [
       "норм, без суеты, играем",
-      "all good, no rush, keep playing"
+      null
     ],
     "INTERVIEW_EXCERPT"
   ],
@@ -681,7 +681,7 @@ const INTERVIEWS := {
     "Preparation and confidence",
     [
       "не теряем уверенность после ошибки",
-      "don't lose confidence after a mistake"
+      null
     ],
     "INTERVIEW_EXCERPT"
   ],
@@ -694,7 +694,7 @@ const INTERVIEWS := {
     "Preparation before important games",
     [
       "не забываем про то, что уже работает",
-      "remember what's been working"
+      null
     ],
     "INTERVIEW_EXCERPT"
   ],
@@ -707,7 +707,7 @@ const INTERVIEWS := {
     "Contribution through communication and support beyond fragging",
     [
       "не только фраги, помогаем инфой",
-      "not just frags, help with info"
+      null
     ],
     "INTERVIEW_EXCERPT"
   ],
@@ -720,7 +720,7 @@ const INTERVIEWS := {
     "Value of effort and improvement",
     [
       "работаем над моментами, не сдаёмся",
-      "work on the details, keep trying"
+      null
     ],
     "INTERVIEW_EXCERPT"
   ],
@@ -733,7 +733,7 @@ const INTERVIEWS := {
     "Discussion of communication and individual skill",
     [
       "связь и решения важнее спора",
-      "comms and decisions beat arguing"
+      null
     ],
     "INTERVIEW_EXCERPT"
   ],
@@ -746,7 +746,7 @@ const INTERVIEWS := {
     "Preparation and not getting ahead of the team",
     [
       "не забегаем вперёд, следующий раунд",
-      "don't get ahead of ourselves, next round"
+      null
     ],
     "INTERVIEW_EXCERPT"
   ],
@@ -759,7 +759,7 @@ const INTERVIEWS := {
     "Self-described level-headed approach with exceptional pressure",
     [
       "сбрасываем прошлый раунд, всё норм",
-      "reset the last round, we're good"
+      null
     ],
     "INTERVIEW_EXCERPT"
   ],
@@ -772,7 +772,7 @@ const INTERVIEWS := {
     "Public discussion of analysis and the competitive meta",
     [
       "надо смотреть, как они отвечают на наши действия",
-      "watch how they react to our plays"
+      null
     ],
     "INTERVIEW_EXCERPT"
   ]
@@ -780,9 +780,9 @@ const INTERVIEWS := {
 const ROLE_THEMES := {"AWP":"DISCIPLINE","IGL":"FEEDBACK","ENTRY":"ENTRY","SUPPORT":"SUPPORT","LURK":"READING","LURKER":"READING","RIFLER":"COORDINATION"}
 const STREAMER_PEERS := ["s1mple","deko","aunkere","stewie2k","pimp","n0thing","freakazoid","tarik","shroud","jerry","worldedit","fl0m","m0e"]
 const TEAM_TOPICS := ["LOSS","DRY","HALF","MATCH_POINT","COMEBACK","STREAK","ECO","PISTOL","FLASH","TRADE","SAVE"]
-const SHORT := [["некст","next"],["ок, дальше","ok, next"],["го дальше","keep going"],["собрались","regroup"]]
-const PRAISE := [["сильно, {name}","huge, {name}"],["хорош, {name}","nice, {name}"],["{name}, красава","well played, {name}"],["найс {name}","nice {name}"]]
-const GREET := [["gl hf, {name}","gl hf, {name}"],["ку, {name}","hey, {name}"],["{name}, удачи","good luck, {name}"],["привет, {name}","hi, {name}"]]
+const SHORT := [["некст",null],["ок, дальше",null],["го дальше",null],["собрались",null]]
+const PRAISE := [["сильно, {name}",null],["хорош, {name}",null],["{name}, красава",null],["найс {name}",null]]
+const GREET := [[null,"gl hf, {name}"],["ку, {name}",null],["{name}, удачи",null],["привет, {name}",null]]
 
 static func is_peer(handle: String) -> bool:
 	return handle in STREAMER_PEERS
@@ -857,26 +857,26 @@ static func render(words: Dictionary,voice: Dictionary,topic: String,channel: St
 # V5 delivery: use the frozen individual parameters, never current roster
 # data. These are fictional language preferences, not real-person diagnoses.
 const REPLY_FORMS := {
-	"HELLO":[["ку, {name}","hey, {name}"],["gl hf, {name}","gl hf, {name}"],["удачи, {name}","good luck, {name}"]],
-	"PRAISE":[["спс, {name}","ty, {name}"],["спасибо, {name}","thanks, {name}"],["ценю, {name}","appreciate it, {name}"]],
-	"THANKS":[["нз, {name}","np, {name}"],["без проблем, {name}","no problem, {name}"],["всё норм, {name}","all good, {name}"]],
-	"APOLOGY":[["бывает, {name}","happens, {name}"],["всё ок, {name}","all ok, {name}"],["принял, {name}","got it, {name}"]],
-	"ENCOURAGE":[["да, {name}, играем","yeah, {name}, keep playing"],["согласен, {name}","agreed, {name}"],["до конца, {name}","play it out, {name}"]],
-	"HELP":[["нз, {name}","np, {name}"],["норм, {name}","all good, {name}"],["вместе, {name}","together, {name}"]],
-	"FRIEND":[["после игры, {name}","after the game, {name}"],["гляну потом, {name}","I'll check later, {name}"],["пока играем, {name}","playing for now, {name}"]],
-	"FAN":[["спасибо, {name}","thanks, {name}"],["ценю, {name}","appreciate it, {name}"],["gl, {name}","gl, {name}"]]
+	"HELLO":[["ку, {name}",null],[null,"gl hf, {name}"],["удачи, {name}",null]],
+	"PRAISE":[["спс, {name}",null],["спасибо, {name}",null],["ценю, {name}",null]],
+	"THANKS":[["нз, {name}",null],["без проблем, {name}",null],["всё норм, {name}",null]],
+	"APOLOGY":[["бывает, {name}",null],["всё ок, {name}",null],["принял, {name}",null]],
+	"ENCOURAGE":[["да, {name}, играем",null],["согласен, {name}",null],["до конца, {name}",null]],
+	"HELP":[["нз, {name}",null],["норм, {name}",null],["вместе, {name}",null]],
+	"FRIEND":[["после игры, {name}",null],["гляну потом, {name}",null],["пока играем, {name}",null]],
+	"FAN":[["спасибо, {name}",null],["ценю, {name}",null],[null,"gl, {name}"]]
 }
 const TEAM_CLOSERS := {
-	"DISCIPLINE":[["без лишнего риска","avoid unnecessary risks"],["по закупке смотрим","check the buy"]],
-	"READING":[["учитываем их реакцию","watch their response"],["не спешим с решением","don't rush the decision"]],
-	"ACCOUNTABILITY":[["свои ошибки тоже учитываем","account for our own mistakes"],["по одному моменту исправим","fix one thing at a time"]],
-	"COORDINATION":[["давайте вместе","let's play together"],["инфу друг другу","share info with each other"]],
-	"COMPOSURE":[["спокойно дальше","stay calm"],["по раунду за раз","one round at a time"]],
-	"FEEDBACK":[["по делу, что меняем?","what do we change, specifically?"],["предлагайте варианты","offer options"]],
-	"INITIATIVE":[["видите вариант — говорите","call it if you see an option"],["не молчим","keep the comms going"]],
-	"MOMENTUM":[["погнали дальше","keep going"],["держим темп","keep the pace"]],
-	"SUPPORT":[["помогаем друг другу","help each other"],["держим размены","be ready to trade"]],
-	"ENTRY":[["вместе в контакт","take fights together"],["без одиночных пиков","no solo peeks"]]
+	"DISCIPLINE":[["без лишнего риска",null],["по закупке смотрим",null]],
+	"READING":[["учитываем их реакцию",null],["не спешим с решением",null]],
+	"ACCOUNTABILITY":[["свои ошибки тоже учитываем",null],["по одному моменту исправим",null]],
+	"COORDINATION":[["давайте вместе",null],["инфу друг другу",null]],
+	"COMPOSURE":[["спокойно дальше",null],["по раунду за раз",null]],
+	"FEEDBACK":[["по делу, что меняем?",null],["предлагайте варианты",null]],
+	"INITIATIVE":[["видите вариант — говорите",null],["не молчим",null]],
+	"MOMENTUM":[["погнали дальше",null],["держим темп",null]],
+	"SUPPORT":[["помогаем друг другу",null],["держим размены",null]],
+	"ENTRY":[["вместе в контакт",null],["без одиночных пиков",null]]
 }
 static func _cadence(words: Dictionary,voice: Dictionary,name: String,channel: String,topic: String,rng: RandomNumberGenerator,same_party: bool) -> Dictionary:
 	var p: Dictionary=voice.get("persona",{})
