@@ -700,6 +700,39 @@ static func _profile_available_width(ui) -> float:
 	var scroll := ui.page_scroll as ScrollContainer
 	return scroll.size.x-32.0 if is_instance_valid(scroll) and scroll.size.x>0.0 else ui.get_viewport_rect().size.x-32.0
 
+# Public competition results only; private decision traits stay hidden.
+static func _profile_cup_experience(ui,parent:Control,id:String,days:int) -> void:
+	if id=="you": return
+	var saved: Variant=ui.career.get("aim_hub",{}).get("npc_stats",{}).get(id,{}).get("recent_cups",[])
+	if not saved is Array: return
+	var today := int(ui.career.get("day",1))
+	var entries: Array=[]
+	for item in saved:
+		if not item is Dictionary: continue
+		var age := today-int(item.get("day",today))
+		if age<0 or (days>0 and age>=days): continue
+		entries.append(item)
+	if entries.is_empty(): return
+	var card := _profile_card(parent,GOLD)
+	card.name="AimProfileRecentCups"
+	_profile_caption(card,_localized(ui,"RECENT CUP RESULTS","ПОСЛЕДНИЕ КУБКИ"),GOLD)
+	card.add_child(label(_localized(ui,"Recorded settled events","Зафиксированные завершённые турниры"),11,MUTED,true))
+	for i in range(mini(4,entries.size())):
+		var item: Dictionary=entries[i]
+		var line_row := row(card,6)
+		var description := column(line_row,1)
+		description.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		description.add_child(strong_label(str(item.get("mode",""))+" · "+Calendar.date_text(int(item.get("day",today))),12,WHITE,true))
+		var champion := bool(item.get("champion",false))
+		var detail := _localized(ui,"CHAMPION","ЧЕМПИОН") if champion else _localized(ui,"Match wins: %d","Побед в парах: %d")%int(item.get("wins",0))
+		description.add_child(label(detail,11,GOLD if champion else MUTED,true))
+		var prize := int(item.get("prize",0))
+		var fee := int(item.get("fee",0))
+		var net := prize-fee
+		var amount := column(line_row,1)
+		amount.add_child(fixed_label(("+$%d"%net) if net>=0 else ("−$%d"%absi(net)),15,GREEN if net>0 else RED if net<0 else MUTED))
+		amount.add_child(fixed_label(_localized(ui,"Net","Чистыми"),10,MUTED))
+
 static func _platform_profile(ui, page: Control) -> void:
 	var id := str(ui.get_meta("aim_platform_profile","you"))
 	var person := World.profile(ui.career,id)
@@ -766,6 +799,7 @@ static func _platform_profile(ui, page: Control) -> void:
 		_profile_modes(ui,left,report)
 		var right := column(layout,6)
 		_profile_performance(ui,right,report,days)
+		_profile_cup_experience(ui,right,id,days)
 		_profile_history(ui,right,report)
 	period.item_selected.connect(render)
 	render.call(period.selected)
