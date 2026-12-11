@@ -50,7 +50,7 @@ static func schedule(s: Dictionary,key: String,entry: Dictionary) -> void:
 	if group.get("members",[]).is_empty(): return
 	var topic := str(entry.get("prompt_topic",""))
 	if topic.is_empty(): topic=Chat.topic(str(entry.get("text","")))
-	if topic not in TOPICS: return
+	if topic not in TOPICS or topic=="PLAN": return
 	var pending: Dictionary=s["pending_replies"]
 	# One unresolved prompt per room; flooding cannot create extra responses.
 	var stamp := int(entry["at"])
