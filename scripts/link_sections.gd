@@ -522,7 +522,13 @@ static func _identity_account(ui,parent: Control,slot: String,account: Dictionar
 static func public_identity(ui,parent: Control,id: String) -> void:
 	var p := World.profile(ui.career,id)
 	if p.is_empty() or bool(p.get("is_alias",false)) or id.begins_with("npc_alt_"): return
-	button(ui,parent,loc(ui,"← Мой LINK","← My LINK"),func(): ui.remove_meta("link_public_identity"); ui._set_social_tab("LINK_PROFILE"),PURPLE)
+	if str(ui.get_meta("news_link_return",""))==id:
+		button(ui,parent,loc(ui,"← К новостям","← Back to news"),func():
+			ui.remove_meta("news_link_return")
+			ui.remove_meta("link_public_identity")
+			ui._open_career_page("NEWS"),PURPLE)
+	else:
+		button(ui,parent,loc(ui,"← Мой LINK","← My LINK"),func(): ui.remove_meta("link_public_identity"); ui._set_social_tab("LINK_PROFILE"),PURPLE)
 	var hero := _identity_card(parent,PURPLE)
 	var banner := Art.view(_identity_banner(0),Vector2(0,100))
 	banner.size_flags_horizontal=Control.SIZE_EXPAND_FILL
