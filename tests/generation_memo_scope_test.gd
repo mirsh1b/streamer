@@ -9,7 +9,7 @@ func _sample() -> Array:
 		for i in range(32):
 			var p := {"id":"npc_%04d"%i,"skill":50.0+float(i),"development":{"age":17+i%18},"career_life":{"club":"","mix":""},"ranked_psychology":{"reaction":"CHASE" if i%2==0 else "","until":day}}
 			for minute in [120,480,810,1200,1439]:
-				result.append([Activity.day_type(p,day),Activity.schedule(p,day),Activity.daily_limit(p,day),Activity.personal_day_off(p,day),Activity.personal_busy(p,day,minute),Activity.daily_mode_interest(p,day,"DM"),Activity.wants_ranked(p,day,minute)])
+				result.append([Activity.day_type(p,day),Activity.schedule(p,day),Activity.forecast_ranked_minutes(p,day,minute),Activity.personal_day_off(p,day),Activity.personal_busy(p,day,minute),Activity.daily_mode_interest(p,day,"DM"),Activity.wants_ranked(p,day,minute)])
 			p["ranked_psychology"]={"reaction":"REST","until":day+1}
 			p["career_life"]["mix"]="mix_probe"
 			result.append([Activity.day_type(p,day),Activity.schedule(p,day),Activity.wants_ranked(p,day,1200)])
