@@ -60,17 +60,34 @@ static func _origin_key(row: Dictionary) -> String:
 	if not uid is String or uid.is_empty() or serial<1: return ""
 	return "%s:%d"%[uid,serial]
 
+# Compare immutable message identity, not mutable UI/read metadata. JSON
+# reload may detach the two indexes and represent integers as floats.
+static func _same_message(a: Dictionary,b: Dictionary) -> bool:
+	for field in ["serial","origin_serial","minute"]:
+		var value := _integer(a.get(field))
+		if value<0 or value!=_integer(b.get(field)): return false
+	for field in ["id","source","author_link_uid","recipient_link_uid","author_name","recipient_name","origin_uid","text","reply","topic"]:
+		if a.get(field)!=b.get(field): return false
+	return true
+
 # The inbox owner has opened this private thread. Resolve only exact mirrored
 # copies; validate the thread and its separate recent-feed index after JSON
 # reload. Conflicting copies cannot manufacture a receipt or a name fact.
 static func mark_receipts(c: Dictionary,reader: String,peer: String,incoming_rows: Array,outgoing_rows: Array,feed: Array,now: int) -> int:
 	var received: Dictionary={}
 	var conflicts: Dictionary={}
+	var serial_keys: Dictionary={}
 	for raw in incoming_rows:
 		if not raw is Dictionary or raw.get("id")!=peer or raw.get("source")!="DIRECT": continue
 		var key := _origin_key(raw)
 		if key.is_empty(): continue
-		if received.has(key) and received[key]!=raw: conflicts[key]=true
+		var serial := _integer(raw.get("serial"))
+		if serial<1: continue
+		if serial_keys.has(serial) and serial_keys[serial]!=key:
+			conflicts[key]=true
+			conflicts[serial_keys[serial]]=true
+		else: serial_keys[serial]=key
+		if received.has(key) and not _same_message(received[key],raw): conflicts[key]=true
 		else: received[key]=raw
 	var sent: Dictionary={}
 	for ledger in [outgoing_rows,feed]:
@@ -91,14 +108,41 @@ static func mark_receipts(c: Dictionary,reader: String,peer: String,incoming_row
 	for key in sent:
 		if conflicts.has(key): continue
 		var copies: Array=sent[key]
-		var was_unread := false
+		# Preserve an already established receipt timestamp across detached
+		# indexes. Legacy READ without a timestamp stays unknown rather
+		# than inventing the date of the original read on a later visit.
+		var first_read := -1
+		var previously_read := false
+		var invalid := false
+		var message_minute := _integer(copies[0].get("minute"))
+		for row in copies:
+			if row.is_read_only() or row.get("delivery") not in ["READ","UNREAD"]:
+				invalid=true
+				break
+			if row.get("delivery")!="READ": continue
+			previously_read=true
+			if not row.has("read_minute"): continue
+			var stamp := _integer(row.get("read_minute"))
+			if stamp<message_minute or stamp>now or (first_read>=0 and first_read!=stamp):
+				invalid=true
+				break
+			first_read=stamp
+		if invalid: continue
+		if not previously_read: first_read=now
+		var repaired := false
 		for row in copies:
 			if row.get("delivery")!="READ":
-				was_unread=true
-				row["read_minute"]=now
-			row["delivery"]="READ"
-		if was_unread: changed+=1
-		remember_read(c,reader,peer,received[key],copies[0],now)
+				row["delivery"]="READ"
+				repaired=true
+			if first_read>=0:
+				if _integer(row.get("read_minute"))!=first_read:
+					row["read_minute"]=first_read
+					repaired=true
+			elif row.has("read_minute"):
+				row.erase("read_minute")
+				repaired=true
+		if repaired: changed+=1
+		remember_read(c,reader,peer,received[key],copies[0],first_read if first_read>=0 else now)
 	return changed
 
 # Read-only contact history, derived from the two actual mirrored ledgers.
