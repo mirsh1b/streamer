@@ -518,16 +518,18 @@ static func _link_navigation(ui, nav: VBoxContainer, state: Dictionary, guest: b
 	var private_inbox=load("res://scripts/link_private_inbox.gd")
 	var private_count:=Dialogue.total_unread(private_inbox.existing_state(ui.career))
 	_link_nav_item(ui,nav,("▣  Личные сообщения" if ru else "▣  Private messages")+(" (%d)"%private_count if private_count>0 else ""),"LINK_DM","LinkPrivateNav",purple)
+	var group_count:=LinkGroupsUI.G.invite_count(ui.career)+LinkGroupsUI.G.total_unread(ui.career)
 	if guest:
 		_link_nav_item(ui,nav,"◈  Профиль LINK" if ru else "◈  LINK profile","LINK_PROFILE","LinkIdentityNav",purple)
 		_link_nav_item(ui,nav,"#  LINK Classic","COMMUNITY","LinkSection_CLASSIC",purple)
-		_link_nav_item(ui,nav,("Групповые чаты" if ru else "Group chats")+(" (%d)"%LinkGroupsUI.G.invite_count(ui.career) if LinkGroupsUI.G.invite_count(ui.career)>0 else ""),"GROUPS","LinkGroupsNav",purple)
+		_link_nav_item(ui,nav,("Групповые чаты" if ru else "Group chats")+(" (%d)"%group_count if group_count>0 else ""),"GROUPS","LinkGroupsNav",purple)
 		nav.add_child(_link_label("FACEIT нужен только для функций FACEIT." if ru else "FACEIT is only required for FACEIT features.",13,Color("#9fa9c2")))
 		var login := _link_button(ui,"FACEIT  ↗",Callable(ui.browser_shell,"open_site").bind("faceit"),false,Color("#ed985b"))
 		nav.add_child(login)
 		return
-	_link_nav_item(ui,nav,"FACEIT · Диалоги" if ru else "FACEIT · Messages","MESSAGES","LinkSection_SOCIAL",purple)
-	_link_nav_item(ui,nav,("Групповые чаты" if ru else "Group chats")+(" (%d)"%LinkGroupsUI.G.invite_count(ui.career) if LinkGroupsUI.G.invite_count(ui.career)>0 else ""),"GROUPS","LinkGroupsNav",purple)
+	var legacy_count:=Dialogue.total_unread(state)
+	_link_nav_item(ui,nav,("FACEIT · Диалоги" if ru else "FACEIT · Messages")+(" (%d)"%legacy_count if legacy_count>0 else ""),"MESSAGES","LinkSection_SOCIAL",purple)
+	_link_nav_item(ui,nav,("Групповые чаты" if ru else "Group chats")+(" (%d)"%group_count if group_count>0 else ""),"GROUPS","LinkGroupsNav",purple)
 	_link_nav_item(ui,nav,"FACEIT · Друзья" if ru else "FACEIT · Friends","FRIENDS","SocialTabFRIENDS",purple)
 	var pending := 0
 	for request in Rules.request_rows(state,"IN"):
@@ -1177,7 +1179,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		search.text_changed.connect(func(value):
 			var query := str(value).strip_edges().to_lower()
 			for child in link_log.get_children():
-				child.visible=query.is_empty() or str(child.get_meta("LinkSearchText","")).contains(query))
+				if child is Control: child.visible=query.is_empty() or str(child.get_meta("LinkSearchText","")).contains(query))
 		load("res://scripts/link_sections.gd").remember_chat_scroll(ui,scroll,"faceit-dm:"+str(Accounts.active_id(ui.career))+":"+id)
 	var compose := HBoxContainer.new()
 	chat.add_child(compose)
@@ -1291,12 +1293,24 @@ static func _social_messages(ui, parent: Control, s: Dictionary, id: String, lim
 		parent.add_child(ui._label("No messages yet.",12,MUTED,false))
 		return
 	messages.reverse()
-	var observer: Node=null
+	var observer=null
 	if not id.is_empty():
 		var account:=Accounts.active_id(ui.career)
 		observer=load("res://scripts/chat_read_visibility.gd").attach(ui,parent,func(serials: Array) -> bool:
 			if ui.social_contact_id!=id or Accounts.active_id(ui.career)!=account: return false
-			return Dialogue.mark_visible(s,id,serials,Dialogue.minute(ui.career),ui.career))
+			var changed:=Dialogue.mark_visible(s,id,serials,Dialogue.minute(ui.career),ui.career)
+			if changed:
+				var workspace=ui.page_container.find_child("SocialMessagesWorkspace",true,false)
+				if not is_instance_valid(workspace): workspace=ui.page_container.find_child("SocialWorkspace",true,false)
+				if is_instance_valid(workspace):
+					var list:=workspace.find_child("SocialContactList",true,false) as ItemList
+					var results:=workspace.find_child("SocialContactResults",true,false) as Label
+					var contacts: Array=workspace.get_meta("contacts",[])
+					if list!=null and results!=null: _fill_contacts(ui,list,results,contacts)
+				var nav:=ui.page_container.find_child("LinkSection_SOCIAL",true,false) as Button
+				var total:=Dialogue.total_unread(s)
+				if nav!=null: nav.text=("FACEIT · Диалоги" if ui.ui_language=="ru" else "FACEIT · Messages")+(" (%d)"%total if total>0 else "")
+			return changed)
 	var profiles := {}
 	for msg in messages:
 		var sender := str(msg["id"])

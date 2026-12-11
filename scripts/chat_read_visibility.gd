@@ -36,8 +36,9 @@ static func _visible(control: Control) -> bool:
 	var clipped:=rect.intersection(control.get_viewport_rect())
 	var parent:=control.get_parent()
 	while parent is Control:
-		if parent is ScrollContainer or parent.clip_contents:
-			clipped=clipped.intersection(parent.get_global_rect())
+		var box:=parent as Control
+		if box is ScrollContainer or box.clip_contents:
+			clipped=clipped.intersection(box.get_global_rect())
 		if not clipped.has_area(): return false
 		parent=parent.get_parent()
 	# Long bubbles can exceed a viewport: require at least 75% of their

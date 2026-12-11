@@ -173,6 +173,9 @@ static func build(ui, parent: Control, social: Dictionary) -> void:
 		new_count.text=S.loc(ui,"Новых: %d","Unread: %d")%remaining
 		var room:=nav.find_child("LinkRoom_"+selected.replace(":","_"),true,false) as Button
 		if room!=null: room.text=title(ui,selected)+("  (%d)"%remaining if remaining>0 else "")
+		var total:=G.total_unread(ui.career)+G.invite_count(ui.career)
+		var nav_button:=ui.page_container.find_child("LinkGroupsNav",true,false) as Button
+		if nav_button!=null: nav_button.text=S.loc(ui,"Групповые чаты","Group chats")+(" (%d)"%total if total>0 else "")
 		return changed)
 	for msg in G.messages(ui.career,selected):
 		var id := str(msg.get("id",""))

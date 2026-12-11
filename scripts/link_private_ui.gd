@@ -211,6 +211,11 @@ static func build(ui,parent: Control) -> void:
 	var update_count:=func():
 		var unread:=Inbox.Dialogue.unread(s,id)
 		read_summary.text=_loc(ui,"Новых: %d","Unread: %d")%unread
+		var total:=Inbox.Dialogue.total_unread(s)
+		var nav:=ui.page_container.find_child("LinkPrivateNav",true,false) as Button
+		if nav!=null: nav.text=_loc(ui,"▣  Личные сообщения","▣  Private messages")+(" (%d)"%total if total>0 else "")
+		var updated:=Inbox.contact_history(ui.career,"you",id)
+		counts.text=_loc(ui,"Прочитано: %d исход. / %d вход.","Read: %d sent / %d received")%[int(updated["sent_read"]),int(updated["received_read"])]
 		for index in range(list.item_count):
 			if str(list.get_item_metadata(index))!=id: continue
 			var marker:="⊘  " if id in s["blocked"] else ("◌  " if id in s["muted"] else "")
