@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Identity = preload("res://scripts/identity_link.gd")
+const SocialEvents = preload("res://scripts/identity_social_events.gd")
 const DISCLOSURE_PENDING := "link_disclosure_pending_v1"
 
 # A selective grant can enqueue a notice; the notice is not knowledge.
@@ -429,6 +430,37 @@ static func _trusted_friend(p: Dictionary,friend: String,day: int) -> bool:
 	if not (trust is int or trust is float) or not is_finite(float(trust)) or float(trust)<55.0: return false
 	return int(bond.get("tension",0))<35 and int(bond.get("cooldown",0))<=day and int(bond.get("last_day",0))>=maxi(1,day-30) and int(bond.get("last_day",0))<=day
 
+# A person-local LINK relationship is an independent route to trust for both
+# human and NPC contacts. Require the recipient's existing trust, real
+# reciprocal read exchanges and current restrictions, not the sender's trust
+# or an unverified FACEIT friend list. No new relationship scores are awarded.
+static func _trusted_link_peer(c: Dictionary,id: String,peer: String,day: int) -> bool:
+	var root: Variant=c.get("link_private_inbox")
+	if not root is Dictionary or root.get("version")!=1 or not root.get("people") is Dictionary: return false
+	var own: Variant=root["people"].get(Identity.uid_for(id))
+	var other: Variant=root["people"].get(Identity.uid_for(peer))
+	if not own is Dictionary or not other is Dictionary or own.get("owner_uid")!=Identity.uid_for(id) or other.get("owner_uid")!=Identity.uid_for(peer): return false
+	for pair in [[own,peer],[other,id]]:
+		for key in ["blocked","muted"]:
+			var restrictions: Variant=pair[0].get(key)
+			if not restrictions is Array or pair[1] in restrictions: return false
+	var bonds: Variant=own.get("bonds")
+	if not bonds is Dictionary: return false
+	var bond: Variant=bonds.get(peer)
+	if not bond is Dictionary: return false
+	var trust: Variant=bond.get("trust",0)
+	var tension: Variant=bond.get("tension",100)
+	if not (trust is int or trust is float) or not (tension is int or tension is float) or not is_finite(float(trust)) or not is_finite(float(tension)) or float(trust)<55.0 or float(tension)>=35.0: return false
+	var calendar: Variant=c.get("calendar")
+	if not calendar is Dictionary or int(c.get("day",0))!=day: return false
+	var minute: Variant=calendar.get("minute")
+	if not (minute is int or minute is float) or not is_finite(float(minute)) or float(minute)<0.0 or float(minute)>=1440.0: return false
+	var now: int=(day-1)*1440+int(minute)
+	if int(bond.get("silence_until",-1))>now: return false
+	var history := SocialEvents.exchange_summary(id,peer,own,other,now)
+	var last := int(history.get("last_message_minute",-1))
+	return bool(history.get("reciprocal",false)) and last>=maxi(0,now-30*1440) and last<=now
+
 # Explicit intent only: never infer a disclosure from a generic conversation.
 static func is_primary_request(raw: String) -> bool:
 	var request := raw.strip_edges().to_lower()
@@ -453,7 +485,7 @@ static func consider_primary_request(c: Dictionary,id: String,peer: String,raw: 
 	if recipient.is_empty(): return false
 	for p in c.get("faceit_players",[]):
 		if not p is Dictionary or p.get("id")!=id or p.is_read_only(): continue
-		if not _trusted_friend(p,peer,day): return false
+		if not _trusted_friend(p,peer,day) and not _trusted_link_peer(c,id,peer,day): return false
 		var uid := primary_uid(p)
 		if uid!=expected_uid or p.get("link_primary_auto_disabled_uid")==uid or not eligible(c,id,id,uid): return false
 		var decisions: Variant=p.get("link_primary_disclosure_decisions",{})
