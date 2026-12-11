@@ -33,7 +33,7 @@ jobs:
           path: cpu-reference
       - uses: chickensoft-games/setup-godot@v2
         with:
-          version: 4.7.2
+          version: 4.8.0
           use-dotnet: false
           include-templates: false
       - name: Exact current C++ V1-V4 trace and RNG comparison, auto and scalar
