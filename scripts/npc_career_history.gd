@@ -119,7 +119,10 @@ static func _rank(a: Dictionary,b: Dictionary) -> bool:
 static func _record(row: Dictionary, day: int, source: String) -> Dictionary:
 	if not (row.get("rating") is float or row.get("rating") is int) or not is_finite(float(row["rating"])) or float(row["rating"])<0.0:
 		return {}
-	return {"day":day,"source":source,"map":str(row.get("map","")),"score":str(row.get("score","")),"rating":float(row["rating"]),"kills":int(row.get("kills",0)),"deaths":int(row.get("deaths",0)),"assists":int(row.get("assists",0))}
+	var record: Dictionary={"day":day,"source":source,"map":str(row.get("map","")),"score":str(row.get("score","")),"rating":float(row["rating"]),"kills":int(row.get("kills",0)),"deaths":int(row.get("deaths",0)),"assists":int(row.get("assists",0))}
+	var started: Variant=row.get("started_at",-1)
+	if (started is int or started is float) and is_finite(float(started)) and floorf(float(started))==float(started) and float(started)>=0.0 and float(started)<1000000000.0: record["started_at"]=int(started)
+	return record
 
 static func _insert(rows: Array, entry: Dictionary) -> void:
 	if entry.is_empty(): return
