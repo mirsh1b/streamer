@@ -1,5 +1,5 @@
 name: Seven-day full-population world generation
-run-name: Seven-day world soak / latest FACEIT queue
+run-name: Seven-day world soak / full NPC life-history update
 on:
   push:
     branches: [main]
