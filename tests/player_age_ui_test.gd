@@ -4,6 +4,7 @@ const Data = preload("res://scripts/game_data.gd")
 const Choice = preload("res://scripts/role_choice.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
 const World = preload("res://scripts/faceit_world.gd")
+const Consent = preload("res://scripts/link_faceit_connections.gd")
 var game: Control
 
 func _initialize() -> void:
@@ -77,6 +78,17 @@ func _run() -> void:
 	if login!=null and not login.disabled: login.pressed.emit()
 	await settle()
 	assert(not game.get("faceit_login_required"))
+	# FACEIT is account-scoped: an undisclosed person must not have an age
+	# badge. Exercise the actual consent action before testing visible age.
+	var npc_id := str(npc["id"])
+	var uid := Consent.primary_uid(npc)
+	assert(Consent.change_npc(c,npc_id,uid,"DISCONNECT"))
+	game.call("_open_profile",npc_id,"FACEIT")
+	await settle()
+	var hidden_banner := game.find_child("FaceitProfileBanner",true,false) as Control
+	assert(is_instance_valid(hidden_banner) and hidden_banner.find_child("PlayerAgeChip",true,false)==null,"Undisclosed FACEIT account leaks age")
+	assert(Consent.change_npc(c,npc_id,uid,"CONNECT"))
+	assert(Consent.change_npc(c,npc_id,uid,"PUBLISH"))
 	for resolution in [Vector2i(1280,720),Vector2i(1600,900)]:
 		root.size=resolution
 		game.call("_open_profile",str(npc["id"]),"FACEIT")

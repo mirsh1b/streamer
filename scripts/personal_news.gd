@@ -1114,6 +1114,9 @@ static func build(ui,parent: Control) -> void:
 	header.add_child(heading)
 	heading.add_child(ui._label(_t(ui,"Новостная лента","Newsroom"),22,ui.TEXT,true))
 	header.add_child(ui._label(_t(ui,"День %d  ·  %d ELO","Day %d  ·  %d ELO")%[int(ui.career.get("day",1)),int(account.get("elo",650))],15,Design.MUTED,true))
+	# Persist the initial front-page selection as well as clicked filters.
+	# Re-selecting the active tab is a no-op, not an absent state value.
+	if not ui.has_meta("news_filter"): ui.set_meta("news_filter","FRONT")
 	var filter := str(ui.get_meta("news_filter","FRONT"))
 	if not filter in Data.TOPICS+["ALL","PERSONAL","CONTACTS","SCENE","UPDATES","SAVED","UNREAD","ARCHIVE"]: filter = "FRONT"
 	var navigation := PanelContainer.new()

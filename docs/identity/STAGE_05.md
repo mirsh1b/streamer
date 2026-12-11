@@ -74,3 +74,9 @@ Static 5F follow-up: private chat shows only currently granted accounts with nic
 - Removed automatic disclosure from daily alt intent selection. A recorded FRIENDS motive can now disclose only at real match settlement, with the selected friend on the same team, frozen subject slot/UID/operator/owner and friend operator/owner evidence. Ordinary, live NPC and daily batch settlement use their existing lobby snapshots. Generated history, unplayed plans, unknown/legacy stamps, loans and mismatched recipients cannot trigger new grants. Existing account selection and simulation balance unchanged.
 - Both primary requests and autonomous alt disclosure respect existing two-way LINK mute/block restrictions without creating an inbox. Previously learned evidence is retained. No new random draws or trust points.
 - No runtime tests, simulations, builds or graphical checks. In particular older source-only intent fixtures may need updates to use a settled stamped lobby; stage remains IN PROGRESS.
+
+## Release audit — receipt path and visible profile regression
+
+- Route explicit profile requests through the same authenticated receipt callback for visible reads, deferred first reads and delayed replies. Old or undated receipts cannot trigger new grants. Conflicting private request metadata in detached saved indexes fails closed. Existing grant/UID/restriction policy unchanged.
+- Initialize the news front-page selection explicitly instead of leaving absent metadata when the default tab is clicked. The age UI regression now checks both undisclosed and explicitly published accounts; it does not restore age leaks.
+- Source review against existing failed CI logs only. No new tests, builds or simulations executed; fresh Windows and focused identity checks remain required.

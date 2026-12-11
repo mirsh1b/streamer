@@ -73,7 +73,7 @@ static func _same_message(a: Dictionary,b: Dictionary) -> bool:
 # The inbox owner has opened this private thread. Resolve only exact mirrored
 # copies; validate the thread and its separate recent-feed index after JSON
 # reload. Conflicting copies cannot manufacture a receipt or a name fact.
-static func mark_receipts(c: Dictionary,reader: String,peer: String,incoming_rows: Array,outgoing_rows: Array,feed: Array,now: int) -> int:
+static func mark_receipts(c: Dictionary,reader: String,peer: String,incoming_rows: Array,outgoing_rows: Array,feed: Array,now: int,on_current_read: Callable=Callable()) -> int:
 	var received: Dictionary={}
 	var conflicts: Dictionary={}
 	var serial_keys: Dictionary={}
@@ -143,6 +143,10 @@ static func mark_receipts(c: Dictionary,reader: String,peer: String,incoming_row
 				repaired=true
 		if repaired: changed+=1
 		remember_read(c,reader,peer,received[key],copies[0],first_read if first_read>=0 else now)
+		# Side effects may only consume authenticated, current-day receipt events.
+		# Old or undated READ rows cannot become new profile grants on reload.
+		if first_read==now and on_current_read.is_valid():
+			on_current_read.call(received[key],copies[0])
 	return changed
 
 # Read-only contact history, derived from the two actual mirrored ledgers.

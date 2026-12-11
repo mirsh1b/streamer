@@ -156,7 +156,14 @@ static func _resolve_profile_request(c: Dictionary,recipient: String,sender: Str
 	var own := existing_state(c,recipient)
 	var peer := existing_state(c,sender)
 	if own.is_empty() or peer.is_empty(): return
-	var expected := str(incoming.get("link_request_uid",""))
+	var expected: Variant=incoming.get("link_request_uid")
+	if not expected is String: return
+	# Private delivery metadata also needs to agree across detached saved
+	# indexes. A conflicting or previously resolved copy fails closed.
+	for ledger in [own["dm_threads"].get(sender,[]),own["dialogue_feed"]]:
+		for row in ledger:
+			if not row is Dictionary or row.get("serial")!=incoming.get("serial") or row.get("origin_uid")!=incoming.get("origin_uid") or row.get("origin_serial")!=incoming.get("origin_serial"): continue
+			if row.is_read_only() or row.get("link_request_uid")!=expected or row.has("link_request_resolved") or not SocialEvents._same_message(row,incoming): return
 	var shared := can_message(c,sender,recipient) and LinkConsent.consider_primary_request(c,recipient,sender,outgoing["text"],int(c.get("day",1)),expected)
 	# Update the exact local serial in both indexes, also after JSON reload.
 	for ledger in [own["dm_threads"].get(sender,[]),own["dialogue_feed"]]:
@@ -208,15 +215,7 @@ static func _mirror(c: Dictionary,owner: String,peer_id: String,msg: Dictionary)
 		var own := state(c,owner)
 		if not own.is_empty():
 			var answered: Array=thread.filter(func(row): return row is Dictionary and row.get("serial")==entry["reply_to_serial"])
-			SocialEvents.mark_receipts(c,peer_id,owner,answered,own["dm_threads"].get(peer_id,[]),own["dialogue_feed"],Dialogue.minute(c))
-			# Deferred answers establish receipt only for their paired question.
-			if peer_id!="you":
-				for question in answered:
-					if not question.get("text") is String: continue
-					for sent in own["dm_threads"].get(peer_id,[]):
-						if sent is Dictionary and sent.get("delivery")=="READ" and not SocialEvents.paired(peer_id,owner,question,sent,Dialogue.minute(c)).is_empty():
-							_resolve_profile_request(c,peer_id,owner,question,sent)
-							break
+			SocialEvents.mark_receipts(c,peer_id,owner,answered,own["dm_threads"].get(peer_id,[]),own["dialogue_feed"],Dialogue.minute(c),func(incoming: Dictionary,outgoing: Dictionary): _resolve_profile_request(c,peer_id,owner,incoming,outgoing))
 
 static func _stamp_new(c: Dictionary,s: Dictionary,owner: String,before: int) -> void:
 	var own := author(c,owner)
@@ -273,7 +272,7 @@ static func mark_read(c: Dictionary,id: String,owner: String="you") -> void:
 	Dialogue.mark_read(s,id)
 	var other := existing_state(c,id)
 	if other.is_empty(): return
-	SocialEvents.mark_receipts(c,owner,id,s["dm_threads"].get(id,[]),other["dm_threads"].get(owner,[]),other["dialogue_feed"],Dialogue.minute(c))
+	SocialEvents.mark_receipts(c,owner,id,s["dm_threads"].get(id,[]),other["dm_threads"].get(owner,[]),other["dialogue_feed"],Dialogue.minute(c),func(incoming: Dictionary,outgoing: Dictionary): _resolve_profile_request(c,owner,id,incoming,outgoing))
 
 # Selective notices are private to the recipient. Reuse LINK presence and
 # two-way restrictions without allocating a new inbox just to read a notice.
@@ -437,7 +436,7 @@ static func mark_visible(c: Dictionary,id: String,serials: Array,owner: String="
 	var changed:=Dialogue.mark_visible(s,id,serials,now)
 	var other:=existing_state(c,id)
 	if not other.is_empty():
-		changed=SocialEvents.mark_receipts(c,owner,id,selected,other["dm_threads"].get(owner,[]),other["dialogue_feed"],now)>0 or changed
+		changed=SocialEvents.mark_receipts(c,owner,id,selected,other["dm_threads"].get(owner,[]),other["dialogue_feed"],now,func(incoming: Dictionary,outgoing: Dictionary): _resolve_profile_request(c,owner,id,incoming,outgoing))>0 or changed
 	return changed
 
 
