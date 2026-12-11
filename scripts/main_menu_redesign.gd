@@ -144,7 +144,7 @@ func _home_button(value: String, action: Callable, primary: bool, height: float 
 	item.pressed.connect(action)
 	return item
 
-func _home_surface(parent: Control, min_height: float, fill: Color, edge: Color, radius: int, padding: int) -> VBoxContainer:
+func _home_surface_custom(parent: Control, min_height: float, fill: Color, edge: Color, radius: int, padding: int) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(0, min_height)
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
