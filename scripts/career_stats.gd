@@ -12,6 +12,7 @@ const FaceitRules = preload("res://scripts/faceit_rules.gd")
 const MAPS = ["MIRAGE", "INFERNO", "ANCIENT", "NUKE", "ANUBIS"]
 const ROLES = ["ENTRY", "RIFLER", "SUPPORT", "AWP", "IGL"]
 const COUNTERS = ["matches", "wins", "rounds", "round_wins", "kills", "deaths", "assists", "damage", "headshots", "multi", "kas", "ct_rounds", "ct_wins", "t_rounds", "t_wins", "mvps", "overtimes"]
+const ROLE_KD_HISTORY_VERSION := 1
 
 static func empty_stats() -> Dictionary:
 	var data := {"rating_sum": 0.0, "best_kills": 0, "best_rating": 0.0}
@@ -35,6 +36,110 @@ static func ratio(n: float, d: float) -> String:
 
 static func percent(n: float, d: float) -> String:
 	return "%.1f%%" % (100.0 * n / d) if d > 0 else "—"
+
+
+static func _valid_role_counter(value: Variant) -> bool:
+	return (value is int or value is float) and is_finite(float(value)) and float(value)>=0.0 and floorf(float(value))==float(value)
+
+static func _add_role_kd_row(daily: Dictionary, raw: Variant) -> void:
+	if not raw is Dictionary: return
+	var entry: Dictionary=raw
+	if bool(entry.get("generated_history",false)) or entry.has("prehistory_id"): return
+	var role := str(entry.get("role","")).to_upper()
+	if not role in ROLES: return
+	var raw_day: Variant=entry.get("day")
+	var raw_kills: Variant=entry.get("kills")
+	var raw_deaths: Variant=entry.get("deaths")
+	if not _valid_role_counter(raw_day) or int(raw_day)<=0 or not _valid_role_counter(raw_kills) or not _valid_role_counter(raw_deaths): return
+	var day_key := str(int(raw_day))
+	var raw_day_data: Variant=daily.get(day_key,{})
+	var day_data: Dictionary=raw_day_data if raw_day_data is Dictionary else {}
+	var raw_role_data: Variant=day_data.get(role,{})
+	var role_data: Dictionary=raw_role_data if raw_role_data is Dictionary else {}
+	var previous_kills: Variant=role_data.get("kills",0)
+	var previous_deaths: Variant=role_data.get("deaths",0)
+	var previous_matches: Variant=role_data.get("matches",0)
+	role_data["kills"]=(int(previous_kills) if _valid_role_counter(previous_kills) else 0)+int(raw_kills)
+	role_data["deaths"]=(int(previous_deaths) if _valid_role_counter(previous_deaths) else 0)+int(raw_deaths)
+	role_data["matches"]=(int(previous_matches) if _valid_role_counter(previous_matches) else 0)+1
+	day_data[role]=role_data
+	daily[day_key]=day_data
+
+static func _prune_role_kd_daily(daily: Dictionary,current_day: int) -> void:
+	var oldest_day := maxi(1,current_day-364)
+	for raw_day in daily.keys():
+		var day_key := str(raw_day)
+		if not day_key.is_valid_int() or int(day_key)<oldest_day:
+			daily.erase(raw_day)
+
+# First upgraded match rebuilds the rolling ledger from the retained archive,
+# which already includes that just-settled map. Later matches append once.
+static func _record_role_kd_daily(career: Dictionary,latest_entry: Dictionary) -> void:
+	var raw_daily: Variant=career.get("role_kd_daily",{})
+	var daily: Dictionary=raw_daily if raw_daily is Dictionary else {}
+	if int(career.get("role_kd_daily_version",0))!=ROLE_KD_HISTORY_VERSION or not raw_daily is Dictionary:
+		daily={}
+		var source: Variant=career.get("match_archive",[])
+		if not source is Array or source.is_empty():
+			source=career.get("faceit_history",[])
+		if source is Array:
+			for row in source:
+				_add_role_kd_row(daily,row)
+		career["role_kd_daily_version"]=ROLE_KD_HISTORY_VERSION
+	else:
+		_add_role_kd_row(daily,latest_entry)
+	_prune_role_kd_daily(daily,int(career.get("day",1)))
+	career["role_kd_daily"]=daily
+
+# K/D is based on the role recorded for each completed map, not today's
+# preferred role. Windows are inclusive and measured in in-game calendar days.
+static func role_kd(career: Dictionary,role: String,window_days: int,current_day: int=-1) -> Dictionary:
+	var selected_role := role.to_upper()
+	var end_day := maxi(1,current_day if current_day>0 else int(career.get("day",1)))
+	var start_day := maxi(1,end_day-maxi(1,window_days)+1)
+	var kills := 0
+	var deaths := 0
+	var matches := 0
+	var raw_daily: Variant=career.get("role_kd_daily",{})
+	if int(career.get("role_kd_daily_version",0))==ROLE_KD_HISTORY_VERSION and raw_daily is Dictionary:
+		for raw_day in raw_daily.keys():
+			var day_key := str(raw_day)
+			if not day_key.is_valid_int(): continue
+			var day := int(day_key)
+			if day<start_day or day>end_day: continue
+			var day_data: Variant=raw_daily[raw_day]
+			if not day_data is Dictionary: continue
+			var role_data: Variant=day_data.get(selected_role,{})
+			if not role_data is Dictionary: continue
+			var raw_kills: Variant=role_data.get("kills")
+			var raw_deaths: Variant=role_data.get("deaths")
+			var raw_matches: Variant=role_data.get("matches")
+			if not _valid_role_counter(raw_kills) or not _valid_role_counter(raw_deaths) or not _valid_role_counter(raw_matches): continue
+			kills+=int(raw_kills)
+			deaths+=int(raw_deaths)
+			matches+=int(raw_matches)
+	else:
+		var raw_rows: Variant=career.get("match_archive",[])
+		var rows: Array=raw_rows if raw_rows is Array else []
+		if rows.is_empty():
+			raw_rows=career.get("faceit_history",[])
+			rows=raw_rows if raw_rows is Array else []
+		for raw_row in rows:
+			if not raw_row is Dictionary: continue
+			var entry: Dictionary=raw_row
+			if bool(entry.get("generated_history",false)) or entry.has("prehistory_id"): continue
+			if str(entry.get("role","")).to_upper()!=selected_role: continue
+			var raw_day: Variant=entry.get("day")
+			var raw_kills: Variant=entry.get("kills")
+			var raw_deaths: Variant=entry.get("deaths")
+			if not _valid_role_counter(raw_day) or int(raw_day)<start_day or int(raw_day)>end_day: continue
+			if not _valid_role_counter(raw_kills) or not _valid_role_counter(raw_deaths): continue
+			kills+=int(raw_kills)
+			deaths+=int(raw_deaths)
+			matches+=1
+	var available := matches>0 and deaths>0
+	return {"kills":kills,"deaths":deaths,"matches":matches,"kd":float(kills)/float(deaths) if deaths>0 else -1.0,"available":available,"start_day":start_day,"end_day":end_day}
+
 
 static func build_scoreboard(career: Dictionary, result: Dictionary, rng: RandomNumberGenerator) -> Array[Dictionary]:
 	var names: Array = [str(career.get("player_name", "ROOKIE")), "f0x", "mellow", "rune", "vex", "enemy-1", "enemy-2", "enemy-3", "enemy-4", "enemy-5"]
@@ -153,6 +258,7 @@ static func record(career: Dictionary, result: Dictionary) -> void:
 	while archive.size() > 200:
 		archive.pop_front()
 	career["match_archive"] = archive
+	_record_role_kd_daily(career,archive[-1])
 
 # Ranking metadata is sufficient for Elo, season and match-count ordering.
 # Retain the exact source profile only for the current synchronous UI build;

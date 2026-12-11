@@ -2,6 +2,7 @@ extends RefCounted
 const QualificationIdentity = preload("res://scripts/identity_qualification.gd")
 const ConnectionPalette = preload("res://scripts/ui_neutral_palette.gd")
 const RoleDisplay = preload("res://scripts/role_choice.gd")
+const CareerStats = preload("res://scripts/career_stats.gd")
 const Editorial = preload("res://scripts/profile_editorial.gd")
 const BanCalendar = preload("res://scripts/career_calendar.gd")
 const ScoutHUD = preload("res://scripts/profile_scout_hud.gd")
@@ -2853,17 +2854,50 @@ static func post_match(ui, parent: Control, result: Dictionary) -> void:
 		card.add_child(rematch)
 	card.add_child(ui._button("ДРУЗЬЯ И ПРИГЛАШЕНИЯ", Callable(ui, "_set_social_tab").bind("INVITES"), false))
 
+
+static func _role_kd_chip(ui,parent: Control,role: String,period: String,summary: Dictionary,tint: Color) -> void:
+	var chip := PanelContainer.new()
+	chip.name="RoleKD_%s_%s"%[role,period]
+	chip.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+	var skin := StyleBoxFlat.new()
+	skin.bg_color=Color(tint.r,tint.g,tint.b,0.07)
+	skin.border_color=Color(tint.r,tint.g,tint.b,0.24)
+	skin.set_border_width_all(1)
+	skin.set_corner_radius_all(5)
+	skin.content_margin_left=7
+	skin.content_margin_right=7
+	skin.content_margin_top=3
+	skin.content_margin_bottom=3
+	chip.add_theme_stylebox_override("panel",skin)
+	parent.add_child(chip)
+	var content := HBoxContainer.new()
+	content.add_theme_constant_override("separation",5)
+	chip.add_child(content)
+	content.add_child(ui._label(ui._t(period),9,MUTED,true))
+	content.add_child(ui._label("K/D",9,MUTED,true))
+	var available := bool(summary.get("available",false))
+	var kd := float(summary.get("kd",-1.0))
+	content.add_child(ui._label("%.2f"%kd if available else "—",11,tint if available else MUTED,true))
+	var maps := int(summary.get("matches",0))
+	content.add_child(ui._label(ui._t("%d maps")%maps,9,MUTED,false))
+	chip.tooltip_text=ui._t("%d maps · %d kills / %d deaths")%[maps,int(summary.get("kills",0)),int(summary.get("deaths",0))]
+
 static func role_card(ui, parent: Control, p: Dictionary, editable: bool, compact: bool = false) -> void:
 	Roles.init_profile(p)
 	var card: VBoxContainer = ui._card(parent,"ROLE MASTERY",ui._t("PREFERRED: %s · INDIVIDUAL PROFICIENCY") % p["preferred_role"],0)
 	var rows: VBoxContainer = RuntimeUI.bounded_list(card,300,"TrainingRoleList") if compact else card
+	var current_day := int(ui.career.get("day",1))
 	for role in Roles.ROLES:
 		var group: BoxContainer = HBoxContainer.new() if compact else VBoxContainer.new()
 		rows.add_child(group)
+		var content := VBoxContainer.new()
+		content.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		content.add_theme_constant_override("separation",4)
+		group.add_child(content)
 		var row := HBoxContainer.new()
 		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_theme_constant_override("separation",8)
-		group.add_child(row)
+		content.add_child(row)
 		var description: Label = ui._label("%s · %s" % [ui._t(role),ui._t(str(Roles.DESCRIPTIONS[role]))],12,WHITE,true)
 		description.custom_minimum_size.x = 140
 		description.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2873,6 +2907,13 @@ static func role_card(ui, parent: Control, p: Dictionary, editable: bool, compac
 		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(bar)
 		row.add_child(ui._label(ui._t("%.1f / 100  ·  %d games") % [Roles.skill(p,role),int(p["role_matches"].get(role,0))],12,MUTED,true))
+		var kd_row := HFlowContainer.new()
+		kd_row.name="RoleKDPeriods_"+role
+		kd_row.add_theme_constant_override("h_separation",6)
+		kd_row.add_theme_constant_override("v_separation",4)
+		content.add_child(kd_row)
+		_role_kd_chip(ui,kd_row,role,"30D",CareerStats.role_kd(ui.career,role,30,current_day),RoleDisplay.ink(role))
+		_role_kd_chip(ui,kd_row,role,"365D",CareerStats.role_kd(ui.career,role,365,current_day),RoleDisplay.ink(role))
 		if editable:
 			var actions: Container = HBoxContainer.new() if compact else HFlowContainer.new()
 			group.add_child(actions)
