@@ -121,3 +121,5 @@ Stage 8A increment: public LINK projections reject locked/contract accounts (82a
 
 - [x] 7B.2a: personal ranked encounter references, actual archive settlement/prune hook, shared NPC/human autonomous evidence baseline and duplicate-safe live/legacy suspicion report. Profile inquiry remains available across account switches without extending report/friendship permissions. Local Godot final 89/89 isolated checks; core blobs verified. See [STAGE_07.md](STAGE_07.md).
 - [ ] 7B.2b: stage-5 scoped disclosure, communication observations, legacy moderation evidence policy, real current-source graphical and disk-save integration and performance gates. Stage 7 remains IN PROGRESS; no previous stage marked complete.
+
+- [ ] 10B.2: authenticated read-based LINK reciprocity, NPC existing hourly thread reads and RU/EN private chat contact history; uses retained mirrored messages only, preserves trust/initiative constants and does not create friendship. Static review only; current-source runtime/save/UI and group eligibility regression open. See [STAGE_10.md](STAGE_10.md).

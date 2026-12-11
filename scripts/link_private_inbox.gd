@@ -278,7 +278,9 @@ static func tick(c: Dictionary) -> bool:
 			_stamp_new(c,s,owner,before)
 			changed=true
 		if s["delayed_dm"].is_empty(): pending.erase(raw)
-	return _initiative(c,root) or changed
+	var before_read := int(root.get("last_private_read",-1))
+	var initiated := _initiative(c,root)
+	return initiated or changed or int(root.get("last_private_read",-1))!=before_read
 
 static func known(c: Dictionary,s: Dictionary) -> Array:
 	var ids: Array=[]
@@ -301,20 +303,11 @@ static func search(c: Dictionary,query: String) -> Array:
 
 # A saved address alone is not a friendship. Both parties must have actually
 # exchanged messages; no competitive friend or account is imported.
+static func contact_history(c: Dictionary,owner: String,peer: String) -> Dictionary:
+	return SocialEvents.exchange_summary(owner,peer,existing_state(c,owner),existing_state(c,peer),Dialogue.minute(c))
+
 static func reciprocal(c: Dictionary,owner: String,peer: String) -> bool:
-	var s:=existing_state(c,owner)
-	if s.is_empty(): return false
-	var own:=Identity.uid_for(owner)
-	var other:=Identity.uid_for(peer)
-	if own.is_empty() or other.is_empty(): return false
-	var sent:=false
-	var received:=false
-	for row in s["dm_threads"].get(peer,[]):
-		if not row is Dictionary: continue
-		if row.get("author_link_uid")==own and row.get("recipient_link_uid")==other: sent=true
-		elif row.get("author_link_uid")==other and row.get("recipient_link_uid")==own: received=true
-		if sent and received: return true
-	return false
+	return bool(contact_history(c,owner,peer)["reciprocal"])
 
 static func group_contact(c: Dictionary,id: String,minimum_trust: int=35) -> bool:
 	var s:=existing_state(c)
@@ -340,11 +333,21 @@ static func _initiative(c: Dictionary,root: Dictionary) -> bool:
 		if not uid.begins_with("link:npc_"): continue
 		var owner:=uid.trim_prefix("link:")
 		var s:=existing_state(c,owner)
-		if s.is_empty() or author(c,owner).is_empty() or now-int(s.get("last_private_initiative",-10000))<10080: continue
+		if s.is_empty() or author(c,owner).is_empty(): continue
 		var peers: Array=s["dm_threads"].keys()
 		if peers.is_empty(): continue
 		var index:=posmod((uid+str(hour)).hash(),peers.size())
 		var peer:=str(peers[index])
+		# Read received messages during an existing online LINK visit, even
+		# when the seven-day initiative cooldown prevents a new check-in.
+		# This is not a synthetic answer and never reads for the human.
+		if presence(c,owner)=="ONLINE" and can_message(c,peer,owner):
+			var before_seen := int(s["link_seen"].get(peer,0))
+			var unread := Dialogue.unread(s,peer)
+			if unread>0:
+				mark_read(c,peer,owner)
+				if int(s["link_seen"].get(peer,0))>before_seen: root["last_private_read"]=now
+		if now-int(s.get("last_private_initiative",-10000))<10080: continue
 		if not reciprocal(c,owner,peer): continue
 		var history: Array=s["dm_threads"].get(peer,[])
 		if history.is_empty() or now-int(history[0].get("minute",now))<4320: continue

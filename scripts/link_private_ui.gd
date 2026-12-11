@@ -131,6 +131,24 @@ static func build(ui,parent: Control) -> void:
 	title.add_child(info)
 	Sections.label(info,str(peer["name"]),23,INK)
 	Sections.label(info,"●  "+_status(ui,id),13,CYAN)
+	var exchange := Inbox.contact_history(ui.career,"you",id)
+	var sent_read := int(exchange["sent_read"])
+	var received_read := int(exchange["received_read"])
+	var reciprocal: bool=exchange["reciprocal"]
+	var summary := HFlowContainer.new()
+	summary.name="LinkPrivateContactHistory"
+	summary.add_theme_constant_override("h_separation",8)
+	summary.add_theme_constant_override("v_separation",4)
+	chat.add_child(summary)
+	Sections.chip(summary,_loc(ui,"ВЗАИМНОЕ ЗНАКОМСТВО","MUTUAL CONTACT") if reciprocal else _loc(ui,"НЕТ ПОДТВЕРЖДЁННОГО ОБМЕНА","NO CONFIRMED EXCHANGE"),CYAN if reciprocal else MUTED)
+	var counts := Sections.label(summary,_loc(ui,"Прочитано: %d исход. / %d вход.","Read: %d sent / %d received")%[sent_read,received_read],12,MUTED)
+	counts.tooltip_text=_loc(ui,"Только подтверждённые сообщения в сохранённой истории, не статистика за всю карьеру.","Only verified messages in retained history, not lifetime statistics.")
+	var last_message := int(exchange["last_message_minute"])
+	if last_message>=0:
+		Sections.label(summary,_loc(ui,"Последнее из прочитанных: день %d","Latest read message: day %d")%(floori(float(last_message)/1440.0)+1),12,MUTED)
+	var remembered := Inbox.DisclosureMemory.history(ui.career,"you",id)
+	if not remembered.is_empty():
+		Sections.chip(summary,_loc(ui,"ЛИЧНЫЕ РАСКРЫТИЯ: %d","PRIVATE DISCLOSURES: %d")%remembered.size(),PURPLE)
 	var tools := HFlowContainer.new()
 	chat.add_child(tools)
 	var profile := _button(ui,tools,_loc(ui,"Профиль LINK","LINK profile"),Callable(ui,"_open_link_identity").bind(id))

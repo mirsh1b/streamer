@@ -98,3 +98,53 @@ static func mark_receipts(c: Dictionary,reader: String,peer: String,incoming_row
 		if was_unread: changed+=1
 		remember_read(c,reader,peer,received[key],copies[0],now)
 	return changed
+
+# Read-only contact history, derived from the two actual mirrored ledgers.
+# The same origin may appear in a thread and its recent feed after a save.
+# Normalize numeric IDs and ignore conflicting copies instead of choosing one.
+static func _indexed_messages(thread: Variant,feed: Variant,peer: String) -> Dictionary:
+	var out: Dictionary={}
+	var conflicts: Dictionary={}
+	if not thread is Array or not feed is Array: return out
+	for ledger in [thread,feed]:
+		for raw in ledger:
+			if not raw is Dictionary or raw.get("id")!=peer or raw.get("source") not in ["PLAYER","DIRECT"]: continue
+			var key := _origin_key(raw)
+			if key.is_empty() or conflicts.has(key): continue
+			if out.has(key):
+				var old: Dictionary=out[key]
+				var same := _integer(old.get("serial"))==_integer(raw.get("serial")) and _integer(old.get("minute"))==_integer(raw.get("minute"))
+				for field in ["source","author_link_uid","recipient_link_uid","author_name","recipient_name","text","reply","topic","delivery"]:
+					if old.get(field)!=raw.get(field): same=false
+				if not same:
+					out.erase(key)
+					conflicts[key]=true
+			else:
+				out[key]=raw
+	return out
+
+# A receipt is not a friendship, and no contact list or hidden owner data
+# is consulted. Counts cover retained, authenticated messages only.
+static func exchange_summary(owner: String,peer: String,own: Dictionary,other: Dictionary,now: int) -> Dictionary:
+	var result := {"sent_read":0,"received_read":0,"last_message_minute":-1,"reciprocal":false}
+	if owner==peer or own.get("owner_uid")!=Identity.uid_for(owner) or other.get("owner_uid")!=Identity.uid_for(peer): return result
+	if Identity.uid_for(owner).is_empty() or Identity.uid_for(peer).is_empty(): return result
+	var own_threads: Variant=own.get("dm_threads")
+	var other_threads: Variant=other.get("dm_threads")
+	if not own_threads is Dictionary or not other_threads is Dictionary: return result
+	var a := _indexed_messages(own_threads.get(peer,[]),own.get("dialogue_feed",[]),peer)
+	var b := _indexed_messages(other_threads.get(owner,[]),other.get("dialogue_feed",[]),owner)
+	for key in a:
+		if not b.has(key): continue
+		var row: Dictionary=a[key]
+		var mirror: Dictionary=b[key]
+		var outgoing := row.get("source")=="PLAYER"
+		var sent: Dictionary=row if outgoing else mirror
+		if sent.get("delivery")!="READ": continue
+		var fact := paired(peer,owner,mirror,row,now) if outgoing else paired(owner,peer,row,mirror,now)
+		if fact.is_empty(): continue
+		var field := "sent_read" if outgoing else "received_read"
+		result[field]=int(result[field])+1
+		result["last_message_minute"]=maxi(int(result["last_message_minute"]),int(fact["minute"]))
+	result["reciprocal"]=int(result["sent_read"])>0 and int(result["received_read"])>0
+	return result
