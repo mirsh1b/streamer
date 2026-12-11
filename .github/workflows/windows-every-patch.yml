@@ -207,14 +207,26 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Probe persistent local Windows toolchain
-        if: runner.environment == 'self-hosted'
+      - name: Restore installed hosted UCRT64 toolchain
+        if: runner.environment == 'github-hosted'
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ runner.temp }}/nr-cloud-ucrt64-v1/msys64/ucrt64
+          key: nr-installed-ucrt64-v1-${{ runner.os }}-${{ runner.arch }}
+      - name: Probe persistent or restored Windows toolchain
         id: local-tools
+        env:
+          NR_HOSTED: ${{ runner.environment == 'github-hosted' }}
         run: |
           $ErrorActionPreference = 'Stop'
-          # Outside the workspace and RUNNER_TEMP; each runner owns its own cache.
-          if (!$env:RUNNER_TOOL_CACHE) { throw 'RUNNER_TOOL_CACHE is not set' }
-          $parent = Join-Path $env:RUNNER_TOOL_CACHE 'next-round-ucrt64-v1'
+          # Local PCs keep their private persistent cache; hosted runners restore
+          # only the installed UCRT64 tree (compiler, Python, headers and DLLs).
+          if ($env:NR_HOSTED -eq 'true') {
+            $parent = Join-Path $env:RUNNER_TEMP 'nr-cloud-ucrt64-v1'
+          } else {
+            if (!$env:RUNNER_TOOL_CACHE) { throw 'RUNNER_TOOL_CACHE is not set' }
+            $parent = Join-Path $env:RUNNER_TOOL_CACHE 'next-round-ucrt64-v1'
+          }
           $root = Join-Path $parent 'msys64'
           $bin = Join-Path $root 'ucrt64/bin'
           New-Item -ItemType Directory -Force $parent | Out-Null
@@ -224,9 +236,34 @@ jobs:
               & (Join-Path $bin 'python.exe') -c "import hashlib, PIL; assert hasattr(hashlib, 'file_digest')"
               if ($LASTEXITCODE -eq 0) {
                 & (Join-Path $bin 'g++.exe') --version
-                $ready = ($LASTEXITCODE -eq 0)
+                if ($LASTEXITCODE -eq 0) {
+                  $target = (& (Join-Path $bin 'g++.exe') -dumpmachine | Out-String).Trim()
+                  $ready = ($LASTEXITCODE -eq 0 -and $target -eq 'x86_64-w64-mingw32')
+                }
+                # A partially restored tree can have the executable but not
+                # its standard headers or linker. Prove the whole path works.
+                if ($ready -and $env:NR_HOSTED -eq 'true') {
+                  $probe = Join-Path $env:RUNNER_TEMP "nr-cxx-probe-$($env:GITHUB_RUN_ID)"
+                  New-Item -ItemType Directory -Force $probe | Out-Null
+                  try {
+                    $src = Join-Path $probe 'probe.cpp'
+                    $out = Join-Path $probe 'probe.exe'
+                    @'
+          #include <iostream>
+          int main() { std::cout << "UCRT64 OK"; return 0; }
+          '@ | Set-Content -LiteralPath $src -Encoding ascii
+                    & (Join-Path $bin 'g++.exe') -std=c++17 -static $src -o $out
+                    $ready = ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $out -PathType Leaf))
+                    if ($ready) {
+                      & $out
+                      $ready = ($LASTEXITCODE -eq 0)
+                    }
+                  } finally {
+                    Remove-Item -LiteralPath $probe -Recurse -Force -ErrorAction SilentlyContinue
+                  }
+                }
               }
-            } catch { Write-Warning 'Cached MSYS2 probe failed; rebuilding private cache' }
+            } catch { $ready = $false; Write-Warning 'Cached MSYS2 probe failed; rebuilding private cache' }
           }
           if ($ready) {
             Write-Host 'PASS: reusing persistent MSYS2, GCC, Python and Pillow'
@@ -258,9 +295,10 @@ jobs:
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
-            ~/godot
-            ~/AppData/Roaming/Godot/export_templates/${{ env.GODOT_VERSION }}.stable
-          key: nr-godot-windows-full-v1-${{ runner.arch }}-${{ env.GODOT_VERSION }}
+            ~/godot/Godot_v${{ env.GODOT_VERSION }}-stable_win64_console.exe
+            ~/godot/Godot_v${{ env.GODOT_VERSION }}-stable_win64.exe
+            ~/AppData/Roaming/Godot/export_templates/${{ env.GODOT_VERSION }}.stable/windows_release_x86_64.exe
+          key: nr-godot-windows-release-only-v2-${{ runner.arch }}-${{ env.GODOT_VERSION }}
       - name: Verify restored cloud Godot files
         if: steps.godot-cache.outputs.cache-hit == 'true'
         id: verify-godot-cache
@@ -383,10 +421,13 @@ jobs:
           }
           $version = (& $godot --version | Out-String).Trim()
           if ($LASTEXITCODE -ne 0 -or !$version.StartsWith("$($env:GODOT_VERSION).stable")) { throw "Unexpected Godot console version: $version" }
+          $phase = [Diagnostics.Stopwatch]::StartNew()
           $bin = Join-Path $env:MINGW_ROOT 'ucrt64/bin'
           $env:PATH = "$bin;$env:PATH"
           python tools/build_native_payload.py --godot $godot --platform Windows --cxx (Join-Path $bin 'g++.exe')
           if ($LASTEXITCODE -ne 0) { throw 'Windows native payload build failed' }
+          "Native payload: $([Math]::Round($phase.Elapsed.TotalSeconds,2)) s" | Out-File $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+          $phase.Restart()
 
           @'
           from pathlib import Path
@@ -402,6 +443,8 @@ jobs:
           $ErrorActionPreference = 'Continue'
           & $godot --headless --path . --editor --import --quit 2>&1 | Tee-Object -FilePath "$logs/import.log"
           $importExit = $LASTEXITCODE
+          "Import and preset: $([Math]::Round($phase.Elapsed.TotalSeconds,2)) s" | Out-File $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+          $phase.Restart()
           $ErrorActionPreference = 'Stop'
           $importFailed = ($importExit -ne 0 -or (Select-String -Quiet -Path "$logs/import.log" -Pattern 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script'))
           # Editor import often reports only a derived script. Always collect the
@@ -411,6 +454,8 @@ jobs:
           $ErrorActionPreference = 'Continue'
           & $godot --headless --path . --script res://tests/compile_all.gd -- --include-tests 2>&1 | Tee-Object -FilePath "$logs/compile.log"
           $compileExit = $LASTEXITCODE
+          "All-script compile: $([Math]::Round($phase.Elapsed.TotalSeconds,2)) s" | Out-File $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+          $phase.Restart()
           $ErrorActionPreference = 'Stop'
           $compileFailed = ($compileExit -ne 0 -or !(Select-String -Quiet -Path "$logs/compile.log" -SimpleMatch 'PASS: all production scripts loaded') -or !(Select-String -Quiet -Path "$logs/compile.log" -Pattern 'TEST COMPILE REPORT: [0-9]+ scripts; 0 failed') -or (Select-String -Quiet -Path "$logs/compile.log" -Pattern 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Assertion failed'))
           if ($importFailed -or $compileFailed) { throw "Windows preflight failed (import=$importFailed, compile=$compileFailed). See import.log and compile.log." }
@@ -418,6 +463,7 @@ jobs:
           $ErrorActionPreference = 'Continue'
           & $godot --headless --path . --export-release 'Windows Desktop' "$dest/NextRound.exe" 2>&1 | Tee-Object -FilePath "$logs/export.log"
           $exportExit = $LASTEXITCODE
+          "EXE export: $([Math]::Round($phase.Elapsed.TotalSeconds,2)) s" | Out-File $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
           $ErrorActionPreference = 'Stop'
           if ($exportExit -ne 0 -or (Select-String -Quiet -Path "$logs/export.log" -Pattern 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Export failed')) { throw 'Windows export failed' }
           if (Test-Path "$dest/NextRound.pck") { throw 'Expected a standalone executable' }
