@@ -59,6 +59,39 @@ static func caption(value: String, tint: Color, size: int = 13) -> Label:
 	label.add_theme_font_size_override("font_size", size)
 	return label
 
+# Creation fills the actual available gallery width, not the monitor width.
+# Keep the dialog's existing scroll/jump layout and sizing independent.
+static func _fit_creation_grid(scroll: ScrollContainer, grid: GridContainer, selected: int) -> void:
+	if not is_instance_valid(scroll) or not is_instance_valid(grid) or scroll.size.x <= 0.0:
+		return
+	var gap := grid.get_theme_constant("h_separation")
+	var reserved := maxf(16.0, scroll.get_v_scroll_bar().get_combined_minimum_size().x)
+	var usable := maxi(1, floori(scroll.size.x - reserved))
+	const MIN_TILE := 76
+	var capacity := floori(float(usable + gap) / float(MIN_TILE + gap))
+	# Full rows whenever possible; ten columns expose all three collections.
+	var columns := 10 if capacity >= 10 else (6 if capacity >= 6 else (5 if capacity >= 5 else 3))
+	var changed := grid.columns != columns
+	grid.columns = columns
+	var cell_width := maxi(MIN_TILE, floori(float(usable - gap * (columns - 1)) / float(columns)))
+	var cell_height := clampi(cell_width + 20, 100, 154)
+	if columns == 10:
+		var row_gap := grid.get_theme_constant("v_separation")
+		cell_height = clampi(mini(cell_height, floori((scroll.size.y - 2.0 * row_gap - 2.0) / 3.0)), 96, 154)
+	for child in grid.get_children():
+		var card := child as Button
+		if card == null:
+			continue
+		var minimum := Vector2(MIN_TILE, cell_height)
+		if card.custom_minimum_size != minimum:
+			card.custom_minimum_size = minimum
+		var icon_width := maxi(1, mini(cell_width - 16, cell_height - 34))
+		if card.get_theme_constant("icon_max_width") != icon_width:
+			card.add_theme_constant_override("icon_max_width", icon_width)
+	scroll.scroll_horizontal = 0
+	if changed and selected >= 0 and selected < grid.get_child_count():
+		scroll.call_deferred("ensure_control_visible", grid.get_child(selected))
+
 static func picker(parent: Control, selected: int, ru: bool, on_change: Callable, tile: int = 106, accent: Color = Color("#55dce8"), dialog_mode: bool = false, viewport_size: Vector2 = Vector2.ZERO) -> GridContainer:
 	var initial := selected if valid(selected) else 0
 	var viewport := parent.get_viewport_rect().size if viewport_size == Vector2.ZERO else viewport_size
@@ -103,12 +136,20 @@ static func picker(parent: Control, selected: int, ru: bool, on_change: Callable
 	scroll.name = "PlayerPortraitScroll"
 	scroll.custom_minimum_size = Vector2((card_size + 7) * (4 if compact else 5) + 15, clampf(viewport.y * (0.50 if dialog_mode else 0.39), 220, 450 if dialog_mode else 350))
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	if not dialog_mode:
+		# A disabled horizontal axis propagates the grid minimum to the outer
+		# menu, preventing the columns from shrinking on window resize.
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+		scroll.custom_minimum_size.x = 3 * 76 + 2 * 7 + 18
 	scroll.follow_focus = true
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	library.add_child(scroll)
 	var grid := GridContainer.new()
 	grid.name = "PlayerPortraitGrid"
 	grid.columns = 4 if compact else 5
+	if not dialog_mode:
+		grid.columns = 3
+		grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.add_theme_constant_override("h_separation", 7)
 	grid.add_theme_constant_override("v_separation", 7)
 	scroll.add_child(grid)
@@ -130,6 +171,10 @@ static func picker(parent: Control, selected: int, ru: bool, on_change: Callable
 		button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		button.custom_minimum_size = Vector2(card_size, card_size + 20)
+		if not dialog_mode:
+			button.custom_minimum_size.x = 76
+			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		button.add_theme_constant_override("icon_max_width", card_size - 16)
 		style_button(button, accent)
 		button.toggle_mode = true
@@ -151,6 +196,13 @@ static func picker(parent: Control, selected: int, ru: bool, on_change: Callable
 		jump.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		jump.pressed.connect(func(): scroll.ensure_control_visible(grid.get_child(index)))
 		tabs.add_child(jump)
+	if not dialog_mode:
+		var reflow := func():
+			var current := group.get_pressed_button()
+			var active := current.get_index() if current != null else initial
+			_fit_creation_grid(scroll, grid, active)
+		scroll.resized.connect(reflow, CONNECT_DEFERRED)
+		reflow.call_deferred()
 	scroll.call_deferred("ensure_control_visible", grid.get_child(initial))
 	return grid
 

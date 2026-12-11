@@ -118,11 +118,20 @@ func _run() -> void:
 	_press(menu,"PlayerPortrait24")
 	await _frames()
 	assert(int(menu.get("creation_portrait"))==24)
+	var creation_grid := menu.find_child("PlayerPortraitGrid",true,false) as GridContainer
+	var creation_scroll := menu.find_child("PlayerPortraitScroll",true,false) as ScrollContainer
+	assert(creation_grid != null and creation_scroll != null)
+	assert(creation_grid.columns>=6,"Wide creation gallery must use more than five columns")
+	assert(creation_grid.size.x>=creation_scroll.size.x-40.0,"Gallery must fill its available width")
 	await _capture("portrait_new_career")
 	root.size=Vector2i(1280,720)
 	await _frames()
 	var shell := menu.get("menu_shell") as ScrollContainer
 	assert(not shell.get_h_scroll_bar().visible,"Portrait grid must fit at 720p")
+	assert(creation_grid.size.x>=creation_scroll.size.x-40.0)
+	assert(creation_grid.size.x<=creation_scroll.size.x+1.0,"Gallery must shrink with window width")
+	assert(creation_scroll.scroll_horizontal==0)
+	assert(int(menu.get("creation_portrait"))==24,"Resizing must preserve the selected portrait")
 	await _capture("portrait_new_career_720")
 	_press(menu,"MenuCreateConfirm")
 	deadline=Time.get_ticks_msec()+120000
