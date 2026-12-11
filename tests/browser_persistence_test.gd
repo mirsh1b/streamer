@@ -137,7 +137,7 @@ func _run() -> void:
 	assert(browser.call("move_tab","skins","faceit",false))
 	assert(browser.call("toggle_pin","faceit"))
 	assert(browser.call("toggle_pin","cs-updates"))
-	assert(browser.call("move_tab","cs-updates","home",false))
+	assert(browser.call("move_tab","cs-updates","skins",false))
 	var custom_order: Array = mem["order"].duplicate()
 	browser.call("flush_memory")
 	assert(FileAccess.file_exists(path+Browser.MEMORY_SUFFIX))

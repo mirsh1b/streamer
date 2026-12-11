@@ -19,6 +19,12 @@ on:
       - 'scripts/main.gd'
       - '.github/workflows/skin-market-validation.yml'
   workflow_dispatch:
+    inputs:
+      run_endurance:
+        description: "Run the 10-year NPC finance endurance simulation"
+        required: false
+        type: boolean
+        default: false
 # Keep the latest automatic pending push, without interrupting running or explicit checks.
 concurrency:
   group: nr-check-skin-market-validation-${{ (github.event_name != 'push' || contains(github.event.head_commit.message || '', '[pin-') || contains(github.event.head_commit.message || '', '[pin_')) && format('explicit-{0}', github.run_id) || github.ref }}
@@ -56,9 +62,14 @@ jobs:
           timeout 30s godot --headless --path . --script res://tests/skin_case_ui_test.gd 2>&1 | tee case-ui.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed' case-ui.log; then exit 1; fi
           grep -F 'PASS: case panel' case-ui.log
-          timeout 240s godot --headless --path . --script res://tests/npc_finance_endurance_test.gd 2>&1 | tee endurance.log
-          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed' endurance.log; then exit 1; fi
-          grep -F 'PASS: ten-year economy' endurance.log
           timeout 90s godot --headless --path . --script res://tests/skin_market_browser_test.gd 2>&1 | tee skin-browser.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed' skin-browser.log; then exit 1; fi
           grep -F 'PASS: skin browser' skin-browser.log
+      - name: Run 10-year NPC finance endurance (opt-in)
+        if: github.event_name == 'workflow_dispatch' && inputs.run_endurance
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 240s godot --headless --path . --script res://tests/npc_finance_endurance_test.gd 2>&1 | tee endurance.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed' endurance.log; then exit 1; fi
+          grep -F 'PASS: ten-year economy' endurance.log

@@ -103,7 +103,7 @@ static func make(parent: Control, award: String, ru: bool) -> PanelContainer:
 	var duration := 1.05 if prime else 1.65
 	var animate:=func():
 		if not badge.is_visible_in_tree(): return
-		var previous: Variant=badge.get_meta("award_tween",null)
+		var previous: Variant=badge.get_meta("award_tween") if badge.has_meta("award_tween") else null
 		if previous is Tween and previous.is_valid(): previous.kill()
 		foil.phase=-0.3
 		title.modulate=ink
@@ -117,7 +117,7 @@ static func make(parent: Control, award: String, ru: bool) -> PanelContainer:
 	badge.visibility_changed.connect(func():
 		if badge.is_visible_in_tree(): animate.call()
 		else:
-			var previous: Variant=badge.get_meta("award_tween",null)
+			var previous: Variant=badge.get_meta("award_tween") if badge.has_meta("award_tween") else null
 			if previous is Tween and previous.is_valid(): previous.kill()
 			foil.phase=-0.3
 			title.modulate=ink)

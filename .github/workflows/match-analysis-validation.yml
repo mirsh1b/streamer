@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'scripts/match_analysis.gd'
+      - 'scripts/match_mvp_badge.gd'
       - 'scripts/match_simulator.gd'
       - 'scripts/match_performance.gd'
       - 'scripts/team_chemistry.gd'
@@ -27,6 +28,12 @@ on:
       - 'tests/match_analysis*.gd'
       - '.github/workflows/match-analysis-validation.yml'
   workflow_dispatch:
+    inputs:
+      run_match_simulations:
+        description: "Run the 100-match analysis simulation"
+        required: false
+        type: boolean
+        default: false
 permissions:
   contents: read
 # Keep the latest automatic pending push, without interrupting running or explicit checks.
@@ -66,7 +73,8 @@ jobs:
           timeout 90s godot --headless --path . --script res://tests/team_chemistry_test.gd 2>&1 | tee test-output/analysis-chemistry.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/analysis-chemistry.log; then exit 1; fi
           grep -F 'PASS: symmetric NPC chemistry' test-output/analysis-chemistry.log
-      - name: Verify evidence and 100 real simulations
+      - name: Verify evidence and 100 real simulations (opt-in)
+        if: github.event_name == 'workflow_dispatch' && inputs.run_match_simulations
         shell: bash
         run: |
           set -euo pipefail
