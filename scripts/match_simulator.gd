@@ -1,4 +1,6 @@
 extends RefCounted
+const MatchChat = preload("res://scripts/faceit_match_chat.gd")
+var match_chat_state: Dictionary = {}
 const CSMeta = preload("res://scripts/cs_meta.gd")
 var meta_snapshot: Dictionary = {}
 const Chemistry = preload("res://scripts/team_chemistry.gd")
@@ -261,6 +263,7 @@ func start_match(career: Dictionary, map_name: String, seed: int = -1, lobby: Di
 	result["round_balance_model"] = round_balance_model
 	result["rating_model_version"] = rating_model_version
 	result["overtime_rules_version"] = overtime_rules_version
+	match_chat_state=MatchChat.begin(result,lobby,incident_seed)
 	_reset_match_constants()
 	if int(meta_snapshot["serial"])>0: result["cs_meta_version"]=int(meta_snapshot["serial"])
 	if lobby.has("role_plan_ours"):
@@ -566,6 +569,10 @@ func _event(events: Array, kind: String, actor: int, target: int, message: Strin
 	var e := {"type": kind, "actor": actor, "target": target, "text": message}
 	e.merge(extra)
 	events.append(e)
+
+func send_match_chat(text: String,channel: String) -> bool:
+	if finished or result.is_empty(): return false
+	return MatchChat.player_message(match_chat_state,result,text,channel)
 
 func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dictionary:
 	if finished or result.is_empty():
@@ -906,6 +913,7 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 	result["enemy_kills"] += round_kills[1]
 	result["player_rating"] = board[0]["rating"]
 	finished = ScoreRules.finished(score[0], score[1], overtime_rules_version)
+	MatchChat.advance(match_chat_state,result,entry,finished)
 	if finished:
 		_finish()
 	return entry

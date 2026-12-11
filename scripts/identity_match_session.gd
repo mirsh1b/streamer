@@ -54,8 +54,33 @@ static func capture(c: Dictionary, profile: Dictionary) -> Dictionary:
 
 # Capture at lobby creation on the main thread. A snapshot contains only
 # strings; no references to mutable account/person dictionaries survive.
+# Separate, match-time speaking eligibility from public recognizability.
+# An alias may be operated by a professional without publicly exposing that fact.
+static func _chat_profile(c: Dictionary,profile: Dictionary,row: Dictionary) -> Dictionary:
+	var operator := str(row.get("operator_id",""))
+	var category := str(profile.get("npc_category",""))
+	var club := str(_dict(profile.get("career_life")).get("club",profile.get("club","")))
+	# The roster's historical s1mple reference is categorized STREAMER.
+	# Treat this known professional veteran as a peer, not a fan.
+	var pro := category in ["PRO","VETERAN"] or not club.is_empty() or operator=="npc_0043"
+	var publicly_known := false
+	if operator=="you":
+		var deal := _dict(_dict(c.get("pro_career")).get("contract"))
+		var day := int(c.get("day",1))
+		pro=not str(deal.get("tag","")).is_empty() and int(deal.get("start",day+1))<=day and day<int(deal.get("end",day))
+		var account := _dict(_dict(_dict(c.get("faceit_accounts")).get("own")).get(str(row.get("slot",""))))
+		var uid := str(row.get("account_uid",""))
+		publicly_known=pro and row.get("owner_id")==operator and account.get("link_public_uid","")==uid and account.get("link_private_uid","")==uid and not bool(account.get("locked",false)) and not bool(account.get("darknet_contract",false))
+	elif operator==str(profile.get("id","")) and row.get("owner_id")==operator:
+		var handle := str(profile.get("public_handle",""))
+		var uid := str(row.get("account_uid",""))
+		var consent := not uid.is_empty() and profile.get("link_faceit_public_uid","")==uid
+		publicly_known=pro and ((not handle.is_empty() and handle.to_lower()==str(row.get("nick","")).to_lower()) or (consent and not club.is_empty()))
+	return {"pro":pro,"public_pro":publicly_known,"elo":int(profile.get("elo",0))}
+
 static func freeze(c: Dictionary, lobby: Dictionary, ours: Array, theirs: Array) -> void:
 	var records := {}
+	var chat_profiles := {}
 	var counts := {}
 	var controllers := {}
 	var ids := {}
@@ -70,10 +95,14 @@ static func freeze(c: Dictionary, lobby: Dictionary, ours: Array, theirs: Array)
 		counts[uid]=int(counts.get(uid,0))+1
 		controllers[operator]=int(controllers.get(operator,0))+1
 		records[id]=row
+		chat_profiles[id]=_chat_profile(c,raw,row)
 	for id in records.keys():
 		var row: Dictionary=records[id]
 		if ids[id]!=1 or counts[row["account_uid"]]!=1 or controllers[row["operator_id"]]!=1: records.erase(id)
 	lobby[KEY]=records
+	for id in chat_profiles.keys():
+		if not records.has(id): chat_profiles.erase(id)
+	lobby["_faceit_chat_v1"]=chat_profiles
 
 # Legacy lobbies have no stamp: preserve the old slot check in Accounts.
 # New stamped lobbies fail closed for the human if the account UID changed.

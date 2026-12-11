@@ -1,6 +1,7 @@
 extends RefCounted
 
 const ViewportFit = preload("res://scripts/ui_viewport_fit.gd")
+const MatchChatUI = preload("res://scripts/faceit_match_chat_ui.gd")
 const RoleDisplay = preload("res://scripts/role_choice.gd")
 const MatchFormat = preload("res://scripts/match_score_rules.gd")
 const RankedGrief=preload("res://scripts/ranked_grief.gd")
@@ -393,6 +394,7 @@ static func detail(ui,root: Control,g: Dictionary) -> void:
 	var side_panel := Portal.panel(ui,layout,loc(ui,"ХОД МАТЧА","MATCH ACTIVITY"))
 	if wide: (side_panel.get_parent().get_parent() as Control).size_flags_stretch_ratio=1.0
 	analytics(ui,side_panel,root,g,rounds,inspected)
+	MatchChatUI.build(ui,left,result,not final,true)
 	var round_layout := row(views[1],8,wide)
 	var round_panel := Portal.panel(ui,round_layout,loc(ui,"РАЗБОР РАУНДА","ROUND DETAILS"))
 	compact_panel(round_panel)

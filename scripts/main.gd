@@ -6,6 +6,7 @@ const ProfileLiveMatch = preload("res://scripts/profile_live_match.gd")
 const AgeUI = preload("res://scripts/player_age_ui.gd")
 const GameBrand = preload("res://scripts/game_brand.gd")
 const Matchroom = preload("res://scripts/matchroom_layout.gd")
+const MatchChatUI = preload("res://scripts/faceit_match_chat_ui.gd")
 const Broadcast = preload("res://scripts/matchroom_broadcast.gd")
 const LevelBadge = preload("res://scripts/faceit_level_badge.gd")
 const Chemistry = preload("res://scripts/team_chemistry.gd")
@@ -3293,7 +3294,7 @@ func _build_match_room() -> void:
 	var top := Matchroom.header(self,fixed_page_bar,[lobby.get("ours",[]),lobby.get("theirs",[])],0,0,"MATCH FOUND")
 	room_score_label=top["score"]
 	room_phase_label=top["phase"]
-	var options := [["OVERVIEW","Матч","Match room"],["BOARD","Счёт","Scoreboard"],["EVENTS","Раунды","Rounds"]]
+	var options := [["OVERVIEW","Матч","Match room"],["BOARD","Счёт","Scoreboard"],["EVENTS","Раунды","Rounds"],["CHAT","Чат","Chat"]]
 	if not match_busy:
 		options.append(["STATS","Статистика","Advanced stats"])
 		options.append(["ANALYSIS","Разбор матча","Match review"])
@@ -3321,6 +3322,9 @@ func _build_match_room() -> void:
 	room_note_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	board.add_child(room_note_label)
 	var overview := _section_content("OVERVIEW")
+	MatchChatUI.build(self,overview,room_result,match_busy,false,true)
+	var chat := _section_content("CHAT")
+	MatchChatUI.build(self,chat,room_result,match_busy)
 	if not match_busy: FaceitUI.duel_challenges(self,overview,room_result)
 	FaceitPortal.room_overview(self,lobby,match_busy,overview)
 	var chemistry_scores: Array=lobby.get("chemistry",{}).get("scores",[])
@@ -3413,6 +3417,12 @@ func _room_position_hint(round_side: String) -> String:
 			return "CT "+_t(pos)+" · "+ct_hint+" | T "+_t(role)+" · "+CTPositions.role_hint(role,ru)
 	return ""
 
+func _refresh_match_chat() -> void:
+	if not is_instance_valid(page_container): return
+	for key in ["FaceitChatPreview","FaceitMatchChat"]:
+		var view := page_container.find_child(key,true,false) as Control
+		if is_instance_valid(view): MatchChatUI.refresh(self,view,room_result,match_busy,false,key=="FaceitChatPreview")
+
 func _update_room_score() -> void:
 	if not is_instance_valid(room_score_label) or not is_instance_valid(room_phase_label):
 		return
@@ -3445,6 +3455,7 @@ func _update_room_score() -> void:
 	_refresh_live_details()
 	_refresh_round_timeline()
 	_refresh_economy_preview()
+	_refresh_match_chat()
 	if not match_busy:
 		room_phase_label.text = "%s  ·  %s ELO" % [_t("VICTORY" if bool(room_result["won"]) else "DEFEAT"), _signed(int(room_result["elo_delta"]))]
 		room_phase_label.add_theme_color_override("font_color", ACCENT if bool(room_result["won"]) else RED)
