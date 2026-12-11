@@ -304,6 +304,7 @@ static func history_rows(c: Dictionary,r: Dictionary) -> Array[Dictionary]:
 	var result: Array[Dictionary]=[]
 	var covered: Dictionary={}
 	var seen: Dictionary={}
+	var tokens: Dictionary={}
 	for source in ["npc_history","history"]:
 		for raw in state.get(source,[]):
 			if not raw is Dictionary: continue
@@ -312,7 +313,9 @@ static func history_rows(c: Dictionary,r: Dictionary) -> Array[Dictionary]:
 			if worker.is_empty() or (worker!=lead and worker!=helper): continue
 			var id:=str(raw.get("id",""))
 			if not id.is_empty() and seen.has(id): continue
-			if not id.is_empty(): seen[id]=true
+			if not id.is_empty():
+				seen[id]=true
+				tokens[id.sha256_text()]=true
 			var support:=worker==helper and worker!=lead
 			var payout:=int(raw.get("helper_paid",0)) if support else int(raw.get("executor_paid",raw.get("paid",0)))
 			var row:=_project(raw,payout,"DUO" if support else "LEAD")
@@ -323,12 +326,16 @@ static func history_rows(c: Dictionary,r: Dictionary) -> Array[Dictionary]:
 	for review in r.get("reviews",[]):
 		if not review is Dictionary: continue
 		var signature:=_review_key(review)
-		if int(covered.get(signature,0))>0:
-			covered[signature]=int(covered[signature])-1
+		var token:=str(review.get("order_token",""))
+		if (not token.is_empty() and tokens.has(token)) or (token.is_empty() and int(covered.get(signature,0))>0):
+			covered[signature]=maxi(0,int(covered.get(signature,0))-1)
 			continue
-		var row:=_project(review,int(review.get("paid",0)),"")
+		var detail: Dictionary=review.get("detail",{}) if review.get("detail",{}) is Dictionary else {}
+		var merged:=review.duplicate()
+		merged.merge(detail,true)
+		var row:=_project(merged,int(review.get("paid",0)),str(detail.get("role","")))
 		row["closed"]=int(review.get("day",0))
-		row["key"]="review:"+signature+":"+str(result.size())
+		row["key"]="review:"+signature+":"+str(result.size()) if token.is_empty() else "saved:"+token
 		result.append(row)
 	result.sort_custom(func(a,b):return int(a.get("closed",0))>int(b.get("closed",0)) if int(a.get("closed",0))!=int(b.get("closed",0)) else str(a["key"])<str(b["key"]))
 	return result
@@ -412,7 +419,7 @@ func _history(r: Dictionary,route: Dictionary) -> void:
 	for offset in [-1,1]:
 		var next_route:=route.duplicate()
 		next_route["page"]=current_page+offset
-		var button:=site._button(toolbar,"‹" if offset<0 else "›",_route.bind(next_route,false))
+		var button: Button=site._button(toolbar,"‹" if offset<0 else "›",_route.bind(next_route,false))
 		button.disabled=current_page+offset<0 or current_page+offset>=pages
 	if filtered.is_empty(): site._label(self,_t("Нет записей по выбранному фильтру.","No recorded orders match this filter."),14,DIM)
 	for row in filtered.slice(current_page*HISTORY_PAGE,(current_page+1)*HISTORY_PAGE):

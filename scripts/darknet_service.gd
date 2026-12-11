@@ -756,9 +756,9 @@ static func close(c: Dictionary, claim: bool) -> bool:
 	if s["history"].size()>100: s["history"].pop_back()
 	if not removed:
 		_reputation(s,"you",completed,earned,client)
-		Work.record(s,"you",client,helper,int(record["closed"]),completed,earned,int(record["maps"]),str(record["status"]))
+		Work.record(s,"you",client,helper,int(record["closed"]),completed,earned,int(record["maps"]),str(record["status"]),record,"LEAD")
 		Work.note_customer(s,client,"you",int(record["closed"]),str(record["status"]))
-		if not helper.is_empty(): Work.record(s,helper,client,"you",int(record["closed"]),completed,share,int(record["maps"]),str(record["status"]))
+		if not helper.is_empty(): Work.record(s,helper,client,"you",int(record["closed"]),completed,share,int(record["maps"]),str(record["status"]),record,"DUO")
 	s["active"]={}
 	return true
 
@@ -1100,9 +1100,9 @@ static func close_npc(c: Dictionary,executor: String,day: int,cancel: bool=false
 	if s["npc_history"].size()>200: s["npc_history"].pop_back()
 	if status!="SERVICE_REMOVED":
 		_reputation(s,executor,success,paid-share,client)
-		Work.record(s,executor,client,helper,day,success,paid-share,maps,str(row["status"]))
+		Work.record(s,executor,client,helper,day,success,paid-share,maps,str(row["status"]),row,"LEAD")
 		Work.note_customer(s,client,executor,day,str(row["status"]))
-		if not helper.is_empty(): Work.record(s,helper,client,executor,day,success,share,maps,str(row["status"]))
+		if not helper.is_empty(): Work.record(s,helper,client,executor,day,success,share,maps,str(row["status"]),row,"DUO")
 	s["npc_active"].erase(executor)
 	s["npc_clients"].erase(client)
 	return true

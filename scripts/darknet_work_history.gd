@@ -22,7 +22,7 @@ static func _link(rows: Dictionary,id: String,success: bool,day: int) -> void:
 			if oldest.is_empty() or int(rows[k]["last"])<int(rows[oldest]["last"]): oldest=str(k)
 		rows.erase(oldest)
 
-static func record(s: Dictionary,id: String,client: String,partner: String,day: int,success: bool,paid: int,maps: int,status: String) -> void:
+static func record(s: Dictionary,id: String,client: String,partner: String,day: int,success: bool,paid: int,maps: int,status: String,contract: Dictionary={},role: String="") -> void:
 	if id.is_empty(): return
 	if not s.get("work_profiles") is Dictionary: s["work_profiles"]={}
 	var row: Dictionary=s["work_profiles"].get(id,{"first":day,"last":day,"earned":0,"maps":0,"streak":0,"pause_until":0,"customers":{},"partners":{},"reviews":[]})
@@ -36,7 +36,25 @@ static func record(s: Dictionary,id: String,client: String,partner: String,day: 
 		row["pause_until"]=day+mini(56,7*(int(row["streak"])-2))
 	_link(row["customers"],client,success,day)
 	_link(row["partners"],partner,success,day)
-	row["reviews"].push_front({"day":day,"success":success,"status":status,"paid":paid,"maps":maps})
+	# Retain a small public summary after the global transaction archive rolls
+	# over. Never store account IDs, client identity or match identifiers here.
+	var review: Dictionary={"day":day,"success":success,"status":status,"paid":paid,"maps":maps}
+	if not contract.is_empty():
+		var detail: Dictionary={"role":role}
+		for key in ["accepted","deadline","ready_day","start","target","final_elo","escrow","fee","refund","net_match_delta"]:
+			var v: Variant=contract.get(key)
+			if v is int or v is float: detail[key]=int(v)
+		detail["failure_reason"]=str(contract.get("failure_reason",""))
+		var recent: Array=[]
+		for item in contract.get("recent_results",[]).slice(0,12):
+			if item is Dictionary and item.has("day") and item.has("delta") and item.has("elo"):
+				recent.append({"day":int(item["day"]),"delta":int(item["delta"]),"elo":int(item["elo"])})
+		detail["recent_results"]=recent
+		review["detail"]=detail
+		# Private deduplication token, not a display identifier.
+		var token:=str(contract.get("id",""))
+		if not token.is_empty(): review["order_token"]=token.sha256_text()
+	row["reviews"].push_front(review)
 	if row["reviews"].size()>REVIEW_LIMIT: row["reviews"].resize(REVIEW_LIMIT)
 	s["work_profiles"][id]=row
 
