@@ -1099,6 +1099,10 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	if show_person: AgeUI.chip(identity,p,int(ui.career.get("day",1)),ui.ui_language,Color("#ffb37b"))
 	var status := str(contact["status"])
 	var current_teammate := World.current_team_friend_ids(ui.career,"you").has(id)
+	var social_state: Dictionary = Rules.social(ui.career)
+	var is_faceit_friend := Rules.is_friend(ui.career,id)
+	var saved_team_ids: Variant = social_state.get("team_friends",[])
+	var former_teammate := not current_teammate and is_faceit_friend and saved_team_ids is Array and id in saved_team_ids
 	var subtitle:=HFlowContainer.new()
 	subtitle.name="SocialPresence"
 	subtitle.add_theme_constant_override("h_separation",5)
@@ -1132,12 +1136,14 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		var friend_caption := ""
 		if current_teammate:
 			friend_caption = "✓ ТОВАРИЩ ПО КОМАНДЕ · ДРУГ" if ui.ui_language=="ru" else "✓ TEAMMATE · FRIEND"
-		elif Rules.is_friend(ui.career,id):
+		elif former_teammate:
+			friend_caption = "✓ БЫВШИЙ ТОВАРИЩ ПО КОМАНДЕ · ДРУГ" if ui.ui_language=="ru" else "✓ FORMER TEAMMATE · FRIEND"
+		elif is_faceit_friend:
 			friend_caption = "✓ В друзьях" if ui.ui_language=="ru" else "✓ Friend"
 		else:
 			friend_caption = "Не в друзьях" if ui.ui_language=="ru" else "Not a friend"
 		account.add_child(_link_label(friend_caption,13,Color("#8ba4c3")))
-		if Rules.is_friend(ui.career,id):
+		if is_faceit_friend:
 			friendship_history_panel(ui,details,id,current_teammate)
 	if show_person and Accounts.owner_id(id)==id and status!="RETIRED":
 		var person := Accounts.owner(ui.career,id)
