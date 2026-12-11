@@ -5,6 +5,8 @@ extends RefCounted
 const KEY := "_identity_at_start"
 const ChatPersonality = preload("res://scripts/npc_chat_personality.gd")
 const ChatDelivery = preload("res://scripts/faceit_match_chat_delivery.gd")
+const ChatPersona = preload("res://scripts/faceit_match_chat_personas.gd")
+const StreamerCatalog = preload("res://scripts/russian_streamers.gd")
 const ReferenceNames = preload("res://scripts/npc_nicknames.gd")
 
 static func _dict(value: Variant) -> Dictionary:
@@ -62,7 +64,10 @@ static func capture(c: Dictionary, profile: Dictionary) -> Dictionary:
 static func _chat_profile(c: Dictionary,profile: Dictionary,row: Dictionary) -> Dictionary:
 	var operator := str(row.get("operator_id",""))
 	var reference: Dictionary=ReferenceNames.REAL_PROFILES.get(operator,{})
-	var category := str(profile.get("npc_category",reference.get("category","")))
+	var catalog := StreamerCatalog.lookup_profile(operator)
+	var catalog_category := str(catalog.get("category","STREAMER" if not catalog.is_empty() else ""))
+	var category := str(profile.get("npc_category",reference.get("category",catalog_category)))
+	var original := ChatPersonality.original_name(operator)
 	var club := str(_dict(profile.get("career_life")).get("club",profile.get("club","")))
 	var day := int(c.get("day",1))
 	var active_club := false
@@ -77,8 +82,9 @@ static func _chat_profile(c: Dictionary,profile: Dictionary,row: Dictionary) -> 
 				break
 	# The roster's historical s1mple reference is categorized STREAMER.
 	# Treat this known professional veteran as a peer, not a fan.
-	var pro := category in ["PRO","VETERAN"] or not club.is_empty() or operator=="npc_0043"
+	var pro := category in ["PRO","VETERAN"] or active_club or ChatPersona.is_peer(original)
 	var publicly_known := false
+	var named_public := false
 	if operator=="you":
 		var deal := _dict(_dict(c.get("pro_career")).get("contract"))
 		pro=not str(deal.get("tag","")).is_empty() and int(deal.get("start",day+1))<=day and day<int(deal.get("end",day))
@@ -89,17 +95,22 @@ static func _chat_profile(c: Dictionary,profile: Dictionary,row: Dictionary) -> 
 		var handle := str(profile.get("public_handle",""))
 		var uid := str(row.get("account_uid",""))
 		var consent: bool=not uid.is_empty() and profile.get("link_faceit_public_uid","")==uid
-		publicly_known=pro and ((not handle.is_empty() and handle.to_lower()==str(row.get("nick","")).to_lower()) or (consent and active_club))
+		named_public=category in ["PRO","VETERAN","STREAMER","COMPETITIVE"] and not original.is_empty() and handle.to_lower()==original and handle.to_lower()==str(row.get("nick","")).to_lower()
+		publicly_known=(pro or category=="STREAMER") and (named_public or (consent and active_club))
 	# Only the voice parameters cross into the chat engine; no owner ID or
 	# real-world handle is copied from a hidden alias. Internal only.
 	var voice := ChatPersonality.traits(operator)
 	# Curated public vocabulary is keyed by the original roster reference, not
 	# a user-entered nickname. Renamed or secret accounts never inherit it.
 	var handle := ""
-	if publicly_known and operator!="you" and str(profile.get("public_handle","")).to_lower()==ChatPersonality.original_name(operator):
-		handle=ChatPersonality.original_name(operator)
+	if named_public and operator!="you": handle=original
 	var delivery := ChatDelivery.freeze(voice,str(row.get("account_uid","")),handle)
-	return {"pro":pro,"public_pro":publicly_known,"elo":int(profile.get("elo",0)),"voice":{"style":delivery.get("style",voice["style"]),"sociability":voice["sociability"],"patience":voice["patience"],"ambition":voice["ambition"],"delivery":delivery}}
+	var persona := ChatPersona.freeze(str(row.get("account_uid","")),handle,category,str(profile.get("role",profile.get("preferred_role",""))),str(delivery.get("style",voice["style"])))
+	if not handle.is_empty():
+		delivery["theme"]=persona["theme"]
+		delivery["style"]=persona["style"]
+		delivery["researched"]=persona["kind"] in ["PRIOR_REFERENCE","INTERVIEW_EXCERPT"]
+	return {"pro":pro,"public_pro":publicly_known,"elo":int(profile.get("elo",0)),"voice":{"style":persona["style"],"sociability":voice["sociability"],"patience":voice["patience"],"ambition":voice["ambition"],"delivery":delivery,"persona":persona}}
 
 static func freeze(c: Dictionary, lobby: Dictionary, ours: Array, theirs: Array) -> void:
 	var records := {}
@@ -126,7 +137,7 @@ static func freeze(c: Dictionary, lobby: Dictionary, ours: Array, theirs: Array)
 	for id in chat_profiles.keys():
 		if not records.has(id): chat_profiles.erase(id)
 	lobby["_faceit_chat_v1"]=chat_profiles
-	lobby["_faceit_chat_revision"]=3
+	lobby["_faceit_chat_revision"]=4
 
 # Legacy lobbies have no stamp: preserve the old slot check in Accounts.
 # New stamped lobbies fail closed for the human if the account UID changed.

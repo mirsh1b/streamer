@@ -52,3 +52,11 @@ Public research basis (historical examples, not current roster claims):
 - device: https://www.hltv.org/news/42497
 
 Static integration only. No tests, game launch, simulations or CI workflows started. Coverage is 17 interview-informed profiles plus generic role/trait delivery for all others; it is not individual research of every roster member. Unique generated text count and Godot runtime remain unverified.
+
+## Revision 4 — persona catalog
+
+All 377 named PRO/VETERAN/STREAMER roster entries in the base catalog, legacy streamer pack and expansion were inventoried ({"PRO":240,"VETERAN":51,"STREAMER":86}). The game gives every participant a deterministic account-specific delivery vector: rhythm, brevity, initiative, response, expressiveness, familiarity, addressing and register. Only the implemented knobs influence delivery; rhythm/addressing/register are reserved for later phrasing. Public verified handles can select an original individual signature. Hidden identities and renamed accounts cannot. The professional-peer gate recognizes former professionals listed as streamers; a public streamer no longer needs a pro contract to use a named voice. The 8–10 limit and separate RNG stay unchanged. Revision 4 is used only for new lobbies.
+
+43 authored interview-reference entries (26 added from web-retrieved interview excerpts, 17 inherited references not re-verified in this pass). The remainder are marked ROSTER_ONLY; roster data does not establish a real person's behavior. No VOD playback, no comprehensive interview review, no real quotes. Every signature is fictional and context-gated. No tests, simulations or build verification.
+
+Full audit: `docs/faceit_chat_persona_catalog.md`.

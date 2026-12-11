@@ -5,6 +5,7 @@ extends RefCounted
 const Voice = preload("res://scripts/faceit_match_chat_voice.gd")
 const Context = preload("res://scripts/faceit_match_chat_context.gd")
 const Delivery = preload("res://scripts/faceit_match_chat_delivery.gd")
+const Persona = preload("res://scripts/faceit_match_chat_personas.gd")
 const Format = preload("res://scripts/match_score_rules.gd")
 const Personality = preload("res://scripts/npc_chat_personality.gd")
 const KEY := "_faceit_chat_v1"
@@ -34,7 +35,7 @@ static func begin(result: Dictionary,lobby: Dictionary,seed_value: int) -> Dicti
 	var roster: Array=[]
 	var seen := {}
 	var human := -1
-	var revision := clampi(int(lobby.get("_faceit_chat_revision",1)),1,3)
+	var revision := clampi(int(lobby.get("_faceit_chat_revision",1)),1,4)
 	for i in range(10):
 		var p: Dictionary=board[i]
 		var id := str(p.get("id",""))
@@ -111,6 +112,7 @@ static func _speaker(state: Dictionary,target: int,channel: String,topic: String
 			weight*=Delivery.weight(roster[i],traits,topic,channel,roster[i]["side"]==roster[target]["side"])
 			if topic in ["LOSS","DRY"]: weight*=lerpf(1.25,0.75,float(traits.get("patience",50))/100.0)
 			if _same_party(state,i,target) and topic!="FAN": weight*=1.35
+		if int(state.get("revision",1))>=4: weight*=Persona.weight(traits,topic,channel,_same_party(state,i,target))
 		candidates.append(i)
 		weights.append(weight)
 		total+=weight
@@ -141,6 +143,7 @@ static func _say(state: Dictionary,target: int,channel: String,topic: String,rou
 	if int(state.get("revision",1))>=3 and topic=="FAN": words=Delivery.fan(name,_traits(state,actor),rng)
 	if int(state.get("revision",1))>=3:
 		words=Delivery.decorate(words,state["roster"][actor],_traits(state,actor),topic,channel,rng)
+	if int(state.get("revision",1))>=4: words=Persona.render(words,_traits(state,actor),topic,channel,name,rng,_same_party(state,actor,target))
 	return _append(state,actor,target,channel,topic,round_no,words,reply_to)
 
 static func _warmup(state: Dictionary,rng: RandomNumberGenerator) -> void:
@@ -271,6 +274,7 @@ static func _reply_v2(state: Dictionary,number: int,rng: RandomNumberGenerator) 
 		var chance := 0.18+float(traits["sociability"])*0.004
 		if kind=="PLAYER": chance=0.56+float(traits["sociability"])*0.003
 		if str(traits["style"])=="RESERVED": chance*=0.65
+		if int(state.get("revision",1))>=4: chance*=Persona.response_factor(traits)
 		if rng.randf()>=chance: continue
 		var words := Context.reply(topic,str(traits["style"]),str(roster[target]["name"]),rng,channel)
 		if _append(state,actor,target,channel,"ACK",number,words,int(last["serial"])): return true
