@@ -141,3 +141,17 @@ static func inside(shift: Dictionary,day: int,minute: int) -> bool:
 			if minute>=int(window["start"]) and minute<int(window["end"]): return true
 		return false
 	return int(shift.get("start",-1))>=0 and minute>=int(shift["start"]) and minute<int(shift["end"])
+
+
+# For abstract daily batches without a match minute, require at least one
+# complete planned session. Never invent work on an explicitly empty shift.
+static func has_session(shift: Dictionary,day: int) -> bool:
+	if int(shift.get("day",0))!=day: return false
+	var windows: Variant=shift.get("windows",[{"start":shift.get("start",-1),"end":shift.get("end",-1)}])
+	if not windows is Array: return false
+	for window in windows:
+		if not window is Dictionary: continue
+		var start:=int(window.get("start",-1))
+		var end:=int(window.get("end",-1))
+		if start>=0 and end<=1440 and end-start>=MINUTES: return true
+	return false
