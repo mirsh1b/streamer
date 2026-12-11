@@ -30,9 +30,9 @@ func _run() -> void:
 	root.add_child(menu)
 	current_scene = menu
 	var deadline := Time.get_ticks_msec()+30000
-	while not menu.get("menu_boot_complete") == true and Time.get_ticks_msec()<deadline:
+	while menu.get("menu_boot_complete") != true and Time.get_ticks_msec()<deadline:
 		await process_frame
-	assert(bool(menu.get("menu_boot_complete")))
+	assert(menu.get("menu_boot_complete") == true)
 	menu.call("_open_slot",1)
 	deadline = Time.get_ticks_msec()+120000
 	while current_scene==menu and Time.get_ticks_msec()<deadline:
@@ -105,7 +105,7 @@ func _run() -> void:
 	assert(faceit_login!=null and not faceit_login.disabled,"FACEIT account gate must be actionable")
 	faceit_login.pressed.emit()
 	for i in range(4): await process_frame
-	assert(not game.get("faceit_login_required") == true,"FACEIT local session must be confirmed")
+	assert(game.get("faceit_login_required") != true,"FACEIT local session must be confirmed")
 	game.call("_open_profile","npc_0031","FACEIT")
 	await process_frame
 	await process_frame
