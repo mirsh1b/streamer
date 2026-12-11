@@ -23,20 +23,20 @@ static func surface(body: VBoxContainer,accent: bool=false) -> void:
 	if margin==null: return
 	var panel:=margin.get_parent() as PanelContainer
 	if panel==null: return
-	panel.add_theme_stylebox_override("panel",skin(Color("#1b222a") if accent else Color("#171e26"),Color("#80503a") if accent else Color("#34414e"),8,0,accent))
+	panel.add_theme_stylebox_override("panel",skin(Color("#201b2b") if accent else Color("#142337"),Color("#b06743") if accent else Color("#304c70"),8,0,accent))
 	for side in ["top","bottom","left","right"]: margin.add_theme_constant_override("margin_"+side,11)
 	body.add_theme_constant_override("separation",8)
 
 static func cta(button: Button,searching: bool) -> void:
-	var fill:=Color("#342a29") if searching else Color("#f15c20")
-	var edge:=Color("#b97750") if searching else Color("#ff9a66")
+	var fill:=Color("#402139") if searching else Color("#f15c20")
+	var edge:=Color("#ce6b85") if searching else Color("#ff9a66")
 	for state in ["normal","hover","pressed","disabled","focus"]:
 		var s:=skin(fill,edge,7,8)
 		if state=="hover": s.bg_color=fill.lightened(0.13)
 		elif state=="pressed": s.bg_color=fill.darkened(0.16)
 		elif state=="disabled":
-			s.bg_color=Color("#282c33")
-			s.border_color=Color("#424852")
+			s.bg_color=Color("#18243a")
+			s.border_color=Color("#354d69")
 		elif state=="focus":
 			s.draw_center=false
 			s.border_color=Color("#ffca9e")
@@ -45,14 +45,14 @@ static func cta(button: Button,searching: bool) -> void:
 	button.add_theme_color_override("font_color",INK)
 	button.add_theme_color_override("font_hover_color",Color.WHITE)
 	button.add_theme_color_override("font_pressed_color",Color.WHITE)
-	button.add_theme_color_override("font_disabled_color",MUTED)
+	button.add_theme_color_override("font_disabled_color",Color("#8094b4"))
 
 # Search telemetry is presentation only. Values are supplied by the
 # controller after each settled world step; no extra matchmaking pass.
 static func _search_metric(ui, grid: GridContainer, caption: String, tint: Color, node_name: String) -> Label:
 	var card := PanelContainer.new()
 	card.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	var surface_style:=skin(Color("#111820").lerp(tint,0.07),Color("#344450").lerp(tint,0.48),7,9)
+	var surface_style:=skin(Color("#101e32").lerp(tint,0.13),Color("#2a4668").lerp(tint,0.65),7,9)
 	surface_style.border_width_left=3
 	card.add_theme_stylebox_override("panel",surface_style)
 	grid.add_child(card)
@@ -93,7 +93,7 @@ static func search_console(ui, parent: Control) -> Dictionary:
 	var queued := _search_metric(ui,grid,"◉  NPC ИЩУТ" if ru else "◉  NPCS QUEUED",Color("#b9a2ff"),"FaceitSearchQueued")
 	var compatible := _search_metric(ui,grid,"✓  ПОДХОДЯТ ПО ELO" if ru else "✓  RATING COMPATIBLE",Color("#79e4b2"),"FaceitSearchCompatible")
 	var slots_panel:=PanelContainer.new()
-	slots_panel.add_theme_stylebox_override("panel",skin(Color("#121b23"),Color("#344450"),7,8))
+	slots_panel.add_theme_stylebox_override("panel",skin(Color("#10263a"),Color("#315e7a"),7,8))
 	root.add_child(slots_panel)
 	var slots_body:=VBoxContainer.new()
 	slots_body.add_theme_constant_override("separation",6)
@@ -116,10 +116,10 @@ static func search_console(ui, parent: Control) -> Dictionary:
 		slots_row.add_child(cell)
 		slots.append(cell)
 	var slot_styles: Array[StyleBoxFlat]=[
-		skin(Color("#24313e"),Color("#3a4855"),3,0),
+		skin(Color("#152e4b"),Color("#315b84"),3,0),
 		skin(Color("#206f55"),Color("#79e4b2"),3,0),
 		skin(Color("#694723"),Color("#ffb568"),3,0),
-		skin(Color("#333044"),Color("#665881"),3,0)]
+		skin(Color("#30234d"),Color("#8663c1"),3,0)]
 	var limit: Label=ui._label("ЛИМИТ ОЖИДАНИЯ" if ru else "SEARCH TIME LIMIT",10,MUTED,true)
 	root.add_child(limit)
 	var bar := ProgressBar.new()
@@ -129,7 +129,7 @@ static func search_console(ui, parent: Control) -> Dictionary:
 	bar.step=0.0
 	bar.show_percentage=false
 	bar.custom_minimum_size.y=7
-	bar.add_theme_stylebox_override("background",skin(Color("#111820"),Color("#33414d"),4,0))
+	bar.add_theme_stylebox_override("background",skin(Color("#101d32"),Color("#345277"),4,0))
 	bar.add_theme_stylebox_override("fill",skin(ORANGE,ORANGE,4,0))
 	root.add_child(bar)
 	var hint: Label=ui._label("",12,MUTED,false)

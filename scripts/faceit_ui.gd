@@ -110,7 +110,7 @@ static func _activity_icon(key: String,tint: Color) -> Texture2D:
 static func _activity_metric(ui,parent: Control,title: String,key: String,tint: Color) -> Label:
 	var cell := PanelContainer.new()
 	cell.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	var skin: StyleBoxFlat=ui._make_style(Color("#202731"),Color("#3a4350"),5)
+	var skin: StyleBoxFlat=ui._make_style(Color("#122238").lerp(tint,0.12),Color("#325477"),5)
 	skin.border_width_left=2
 	skin.border_color=tint.darkened(0.55)
 	skin.content_margin_left=6
@@ -146,7 +146,7 @@ static func _queue_activity(ui,card: Control) -> void:
 	var frame := PanelContainer.new()
 	frame.name="FaceitActivitySummary"
 	frame.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	var frame_skin: StyleBoxFlat=ui._make_style(Color("#151a21"),Color("#3b434e"),6)
+	var frame_skin: StyleBoxFlat=ui._make_style(Color("#102035"),Color("#345678"),6)
 	for side in [SIDE_LEFT,SIDE_TOP,SIDE_RIGHT,SIDE_BOTTOM]: frame_skin.set_content_margin(side,6.0)
 	frame.add_theme_stylebox_override("panel",frame_skin)
 	card.add_child(frame)
@@ -190,7 +190,8 @@ static func _queue_activity(ui,card: Control) -> void:
 		tile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		tile.custom_minimum_size.x=40
 		tile.mouse_filter=Control.MOUSE_FILTER_PASS
-		var tile_skin: StyleBoxFlat=ui._make_style(Color("#1b2028"),Color("#373d46"),4)
+		var level_tint:=Color("#ff6779") if i==9 else Color("#e8af65") if i>=3 else Color("#69d788")
+		var tile_skin: StyleBoxFlat=ui._make_style(Color("#112239").lerp(level_tint,0.09),Color("#345678").lerp(level_tint,0.35),4)
 		tile_skin.content_margin_left=2
 		tile_skin.content_margin_right=2
 		tile_skin.content_margin_top=3
@@ -223,7 +224,7 @@ static func _queue_activity(ui,card: Control) -> void:
 		share.step=0.0
 		share.custom_minimum_size.y=3
 		share.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		share.add_theme_stylebox_override("background",ui._make_style(Color("#303741"),Color("#303741"),0))
+		share.add_theme_stylebox_override("background",ui._make_style(Color("#1a3450"),Color("#1a3450"),0))
 		share.add_theme_stylebox_override("fill",ui._make_style(Color("#ff4655") if i==9 else Color("#f0ba52") if i>=3 else Color("#69d788"),Color.TRANSPARENT,0))
 		column.add_child(share)
 	update_online_label(ui,online)

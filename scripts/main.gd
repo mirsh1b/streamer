@@ -836,7 +836,7 @@ func _apply_page_theme(page_id: String) -> void:
 	if faceit_workspace:
 		page_container.theme = FaceitPortal.platform_theme()
 		page_scroll.theme = FaceitPortal.platform_theme()
-		page_scroll.add_theme_stylebox_override("panel",_make_style(Color("#151517"),Color("#151517"),0))
+		page_scroll.add_theme_stylebox_override("panel",_make_style(FaceitPortal.BG,FaceitPortal.BG,0))
 	elif CyberDesign.enabled(page_id):
 		page_container.theme = CyberDesign.page_theme()
 		page_scroll.theme = CyberDesign.page_theme()
@@ -862,7 +862,7 @@ func _sync_faceit_shell() -> void:
 	var time_panel := find_child("GlobalTimeControls",true,false) as PanelContainer
 	if is_instance_valid(time_panel):
 		time_panel.theme = FaceitPortal.platform_theme() if faceit_workspace else CyberDesign.page_theme()
-		time_panel.add_theme_stylebox_override("panel",_make_style(Color("#141416"),Color("#29292b"),0) if faceit_workspace else _make_style(Color("#101923"),Color("#303e4d"),0))
+		time_panel.add_theme_stylebox_override("panel",_make_style(Color("#111d30"),Color("#2b4566"),0) if faceit_workspace else _make_style(Color("#101923"),Color("#303e4d"),0))
 		for node in time_panel.find_children("*","Button",true,false):
 			var control := node as Button
 			if faceit_workspace:
@@ -870,9 +870,9 @@ func _sync_faceit_shell() -> void:
 			else:
 				CyberDesign.action(control,control.name=="GlobalTimeToggle")
 	shell_sidebar.custom_minimum_size.x = 166 if faceit_workspace else 184
-	shell_background.color = Color("#101012") if faceit_workspace else CyberDesign.BG
-	shell_sidebar.add_theme_stylebox_override("panel",_make_style(Color("#131315"),Color("#29292b"),0) if faceit_workspace else _make_style(Color("#151f2b"),Color("#303e4d"),0))
-	shell_topbar.add_theme_stylebox_override("panel",_make_style(Color("#141416"),Color("#29292b"),0) if faceit_workspace else _make_style(Color("#182431"),Color("#303e4d"),0))
+	shell_background.color = Color("#0b1422") if faceit_workspace else CyberDesign.BG
+	shell_sidebar.add_theme_stylebox_override("panel",_make_style(Color("#111e32"),Color("#2b4566"),0) if faceit_workspace else _make_style(Color("#151f2b"),Color("#303e4d"),0))
+	shell_topbar.add_theme_stylebox_override("panel",_make_style(Color("#111d30"),Color("#2b4566"),0) if faceit_workspace else _make_style(Color("#182431"),Color("#303e4d"),0))
 
 
 func _open_career_page(page_id: String) -> void:
