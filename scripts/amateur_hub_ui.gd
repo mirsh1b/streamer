@@ -15,6 +15,7 @@ const INK := Color("#dbe8f5")
 const LIME := Color("#b1e675")
 const AMBER := Color("#e9b86c")
 const SURFACE := Color("#152331")
+const TEAM_HISTORY_PAGE_SIZE := 20
 
 static func loc(_ui,_en: String,ru: String) -> String:
 	return ru
@@ -451,8 +452,6 @@ static func _history_button(ui,parent: Control,event: Dictionary,index: int,c: D
 	var desc:=label(ui,content,subtitle,12,INK)
 	desc.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	desc.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-
-const TEAM_HISTORY_PAGE_SIZE:=20
 
 static func _change_team_history_page(ui,parent: Control,key: String,own: bool,page: int) -> void:
 	var pages: Dictionary=ui.get_meta("TeamLifeHistoryPages",{})
