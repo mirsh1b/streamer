@@ -1139,7 +1139,7 @@ static func history_at(data: Dictionary, day: int) -> Dictionary:
 		return {}
 	# history_v1 is kept sorted; binary search remains fast as careers grow.
 	var low:=0
-	var high:=rows.size()-1
+	var high: int=rows.size()-1
 	while low<=high:
 		var middle: int=int((low+high)/2)
 		var entry: Variant=rows[middle]
