@@ -497,8 +497,9 @@ static func _deliver_delayed(c: Dictionary,s: Dictionary,status_for: Callable,no
 		var personality:=traits(str(id))
 		var scope:=str(context.get("sender_account","main"))
 		if outgoing.get("delivery")=="UNREAD":
-			if not attention.visit(str(id),scope,status,now,personality,relation): continue
-			if not attention.mature(str(id),scope,int(outgoing.get("minute",now)),now,int(entry["serial"]),status): continue
+			if not attention.visit(str(id),scope,status,now,personality,relation) or not attention.mature(str(id),scope,int(outgoing.get("minute",now)),now,int(entry["serial"]),status):
+				entry["due"]=now+30
+				continue
 			if not _mark_outgoing_read(s,str(id),int(entry["serial"]),now):
 				entry["due"]=now+60
 				continue
@@ -513,6 +514,20 @@ static func _deliver_delayed(c: Dictionary,s: Dictionary,status_for: Callable,no
 			if now<earliest:
 				entry["due"]=earliest
 				continue
+		# A later, explicit withdrawal can arrive while a response is queued.
+		# Consider it before generating a reply, but only on a real NPC visit.
+		var cancelled:=false
+		for row in history:
+			if row.get("source")!="PLAYER" or int(row.get("serial",0))<=int(entry["serial"]) or row.get("delivery")!="UNREAD": continue
+			if not attention.withdraw_previous(str(row.get("text",""))): continue
+			var withdrawal_serial:=int(row["serial"])
+			if not attention.visit(str(id),scope,status,now,personality,relation) or not attention.mature(str(id),scope,int(row.get("minute",now)),now,withdrawal_serial,status): continue
+			if not _mark_outgoing_read(s,str(id),withdrawal_serial,now): continue
+			_cancel_previous_if_withdrawn(s,str(id),withdrawal_serial,now)
+			if read_for.is_valid(): read_for.call(str(id),withdrawal_serial,now)
+			cancelled=true
+			break
+		if cancelled: return true
 		if not status in attention.FREE or not Policy.allow_deferred_reply(str(id),status,now,history,relation,context):
 			entry["due"]=now+30
 			continue
@@ -649,25 +664,54 @@ static func owner_read(s: Dictionary,id: String,msg: Dictionary) -> bool:
 	return msg.get("source","")=="PLAYER" or bool(msg.get("owner_seen",false)) or int(msg.get("serial",0))<=int(s.get("link_seen",{}).get(id,0))
 
 static func mark_visible(s: Dictionary,id: String,serials: Array,now: int,c: Dictionary={}) -> bool:
-	if id.is_empty() or serials.is_empty(): return false
+	if id.is_empty() or serials.is_empty() or now<0: return false
+	if id in s.get("blocked",[]) or id in s.get("muted",[]): return false
 	var changed:=false
+	var confirmed: Array=[]
+	var observed: Array=[]
 	for ledger in [s.get("dm_threads",{}).get(id,[]),s.get("dialogue_feed",[])]:
+		if not ledger is Array: return false
 		for row in ledger:
-			if not row is Dictionary or row.get("id")!=id or row.get("source")=="PLAYER" or not int(row.get("serial",-1)) in serials: continue
+			if row is Dictionary and row.get("id")==id: observed.append(row)
+	for raw_serial in serials:
+		var serial:=_receipt_int(raw_serial)
+		if serial<1 or serial in confirmed: continue
+		var copies: Array=[]
+		var original: Dictionary={}
+		var first_seen:=-1
+		var previously_seen:=false
+		var valid:=true
+		for row in observed:
+			if _receipt_int(row.get("serial"))!=serial: continue
+			var sent:=_receipt_int(row.get("minute"))
+			if row.is_read_only() or row.get("source")=="PLAYER" or sent<0 or sent>now:
+				valid=false
+				break
+			if original.is_empty(): original=row
+			else:
+				for field in ["source","text","reply","voice","topic","intent","variant","reply_to_serial","action","origin_uid","origin_serial","author_link_uid","recipient_link_uid","author_name","recipient_name"]:
+					if row.get(field)!=original.get(field): valid=false
+				if sent!=_receipt_int(original.get("minute")) or row.get(Communication.STAMP)!=original.get(Communication.STAMP): valid=false
+			if owner_read(s,id,row):
+				previously_seen=true
+				if row.has("owner_read_minute"):
+					var stamp:=_receipt_int(row["owner_read_minute"])
+					if stamp<sent or stamp>now or (first_seen>=0 and first_seen!=stamp): valid=false
+					else: first_seen=stamp
+			copies.append(row)
+		if not valid or copies.is_empty(): continue
+		if not previously_seen: first_seen=now
+		for row in copies:
 			if not owner_read(s,id,row):
 				row["owner_seen"]=true
-				row["owner_read_minute"]=now
 				changed=true
-	if changed and not c.is_empty():
-		# Preserve both mirrors until communication validates their content.
-		# The display helper deduplicates serials and would hide conflicts.
-		var observed: Array=[]
-		for ledger in [s.get("dm_threads",{}).get(id,[]),s.get("dialogue_feed",[])]:
-			if not ledger is Array: continue
-			for row in ledger:
-				if row is Dictionary and row.get("id")==id: observed.append(row)
-		Communication.read_thread(c,observed,serials,now)
+			if first_seen>=0 and _receipt_int(row.get("owner_read_minute"))!=first_seen:
+				row["owner_read_minute"]=first_seen
+				changed=true
+		confirmed.append(serial)
+	if changed and not c.is_empty() and not confirmed.is_empty(): Communication.read_thread(c,observed,confirmed,now)
 	return changed
+
 
 static func total_unread(s: Dictionary) -> int:
 	var ids: Dictionary={}

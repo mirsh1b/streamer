@@ -205,7 +205,12 @@ static func signature(c: Dictionary, key: String) -> String:
 	var visible := visible_keys(c)
 	var counts := {}
 	for room in visible+ROOMS: counts[room]=unread(c,str(room))
-	return str([registered(c),key,allowed(c,key),team_key(c),player_tier(c),int(Accounts.value(c,"main","elo",0)),history.size(),last.get("seq",0),last.get("at",0),visible,invite_count(c),counts,Living.plan_status(current,int(c.get("day",1)),int(c.get("calendar",{}).get("minute",0)))])
+	var receipts: Array=[]
+	for row in history:
+		if row is Dictionary and row.get("id")=="you":
+			var summary:=reader_summary(row)
+			receipts.append([row.get("seq",0),summary["count"],summary["last"]])
+	return str([registered(c),key,allowed(c,key),team_key(c),player_tier(c),int(Accounts.value(c,"main","elo",0)),history.size(),last.get("seq",0),last.get("at",0),visible,invite_count(c),counts,receipts,Living.plan_status(current,int(c.get("day",1)),int(c.get("calendar",{}).get("minute",0)))])
 
 static func messages(c: Dictionary, key: String) -> Array:
 	if not allowed(c,key): return []
@@ -398,6 +403,7 @@ static func mark_visible(c: Dictionary,key: String,serials: Array,now: int) -> b
 	for row in s["history"].get(key,[]):
 		if not row is Dictionary or not int(row.get("seq",-1)) in serials or player_read(c,key,row): continue
 		if row.get("id") in social.get("blocked",[]) or row.get("id") in social.get("muted",[]): continue
+		if int(row.get("at",now+1))>now or int(row.get("at",-1))<0: continue
 		row["player_seen"]=true
 		row["player_read_minute"]=now
 		changed=true

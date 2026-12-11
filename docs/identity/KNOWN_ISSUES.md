@@ -69,3 +69,6 @@
 
 
 - Receipt hardening: conflicting saved indexes are deliberately not repaired by guessing. Read marker confirmation is per rendered serial; stale contract records wait for normal page refresh. Existing retained history limits and hourly timing are unchanged. Godot compilation, actual interaction and save round-trip validation still required; no release readiness claim.
+
+
+- Incoming receipt consistency now rejects contradictory copies instead of guessing. Historical undated read markers remain undated. LINK only forwards current authenticated read events, not old legacy watermark reads. Group receipt refresh signature now includes silent NPC reads. No compilation or real save/load check performed; implementation is not certified release-ready.

@@ -134,6 +134,7 @@ static func mark_visible(c: Dictionary,group: String,serials: Array,now: int) ->
 	for row in posts(c,group):
 		if not row is Dictionary or not int(row.get("public_seq",0)) in serials or row.get("id")=="you" or bool(row.get("player_seen",false)): continue
 		if row.get("id") in social.get("blocked",[]) or row.get("id") in social.get("muted",[]): continue
+		if int(row.get("at",now+1))>now or int(row.get("at",-1))<0: continue
 		row["player_seen"]=true
 		row["player_read_minute"]=now
 		changed=true

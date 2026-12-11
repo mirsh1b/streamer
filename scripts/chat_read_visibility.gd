@@ -11,6 +11,7 @@ var career_ref: Dictionary
 var page_at_attach: String
 var workspace_at_attach: bool
 var born_ms:=0
+var last_sample_ms:=-1
 var jump_button: Button
 var latest_button: Button
 var navigation_scroll: ScrollContainer
@@ -79,13 +80,19 @@ func _process(delta: float) -> void:
 		set_process(false)
 		return
 	if not _can_observe():
+		last_sample_ms=-1
 		for item in rows: item["visible_since"]=-1
 		return
 	var ready: Array=[]
 	var now:=Time.get_ticks_msec()
+	# A suspended or stalled frame is not continuous visual exposure.
+	if last_sample_ms<0 or now-last_sample_ms>600:
+		for item in rows: item["visible_since"]=-1
+	last_sample_ms=now
 	for item in rows.duplicate():
 		var control=item["node"]
-		if not is_instance_valid(control):
+		if not is_instance_valid(control) or control.is_queued_for_deletion():
+			markers.erase(int(item["key"]))
 			rows.erase(item)
 			continue
 		if not _visible(control):
@@ -118,7 +125,7 @@ static func stamp(c: Dictionary) -> int:
 
 static func delivery(ru: bool,read: bool,at: Variant=null) -> String:
 	if not read: return "Отправлено" if ru else "Sent"
-	if not (at is int or at is float) or int(at)<0: return "Прочитано" if ru else "Read"
+	if not (at is int or at is float) or not is_finite(float(at)) or float(at)<0.0 or float(at)>9007199254740991.0 or floor(float(at))!=float(at): return "Прочитано" if ru else "Read"
 	var minute:=int(at)
 	return ("Прочитано · D%d %02d:%02d" if ru else "Read · D%d %02d:%02d")%[floori(float(minute)/1440.0)+1,floori(float(posmod(minute,1440))/60.0),posmod(minute,60)]
 

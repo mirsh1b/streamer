@@ -153,6 +153,10 @@ static func mark_read(row: Dictionary,executor: String,viewer: String,indices: A
 		if not entry is Dictionary: continue
 		var author:=str(entry.get("author",""))
 		if author==viewer or not participant(row,executor,author) or bool(entry.get("read",false)): continue
+		var day:=int(entry.get("day",0))
+		var minute:=int(entry.get("minute",-1))
+		if day<1 or minute<0 or minute>=1440: continue
+		if now>=0 and (day-1)*1440+minute>now: continue
 		entry["read"]=true
 		if now>=0: entry["read_minute"]=now
 		changed=true
