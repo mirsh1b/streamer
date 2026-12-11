@@ -244,7 +244,7 @@ static func buy(c: Dictionary, plan: String) -> bool:
 	return true
 
 static func weapon_mode(weapon: String) -> String:
-	return "AWP" if weapon=="AWP" else ("RIFLE" if weapon in WEAPONS.slice(0,3) else "PISTOL")
+	return "AWP" if weapon=="AWP" else ("RIFLE" if weapon in ["AK-47","M4A1-S","M4A4"] else "PISTOL")
 
 static func styles(weapon: String) -> Array:
 	return STYLES.duplicate() if weapon_mode(weapon)=="RIFLE" else ["BALANCED","TAP","FLICK","MOVEMENT"]
@@ -537,7 +537,9 @@ static func dm_available(c: Dictionary,p: Dictionary,day: int,minute: int,busy_i
 	if npc_minutes(p,day)>=NPC_DM_LIMIT or Injuries.blocked(p,day) or Activity.personal_busy(p,day,minute) or Activity.aim_busy(p,day,minute):
 		return false
 	if not Activity.commitment(c,p,day,minute).is_empty(): return false
-	var status := Activity.routine_status(c,p,day,minute,false,true)
+	# Reuse this exact negative reservation check. Retired/empty profiles
+	# and all subsequent availability checks still run in routine_status.
+	var status := Activity.routine_status(c,p,day,minute,false,true,false,true)
 	if minute>=19*60 and minute<21*60 and status not in ["ONLINE"] and camp_for(c,p,day):
 		return false
 	if Activity.category(p) not in Activity.PRO_KINDS:

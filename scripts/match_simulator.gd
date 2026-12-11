@@ -556,10 +556,16 @@ func _trade_factor(victim: int,mates: Array) -> float:
 	for mate in mates: sum+=_pair_factor(victim,int(mate))
 	return sum/float(mates.size())
 
-func _trade_pick(mates: Array,contacts: Array[float],victim: int) -> int:
+func _trade_pick(mates: Array,contacts: Array[float],victim: int,scratch: Array[float] = []) -> int:
 	if not chemistry_active: return _pick(mates,contacts)
-	var weights: Array[float]=contacts.duplicate()
-	for mate in mates: weights[int(mate)] *= _pair_factor(victim,int(mate))
+	# The combat loop owns this scratch buffer for the entire round. _pick
+	# reads only live teammate indices; all of those are overwritten here.
+	# Callers without a correctly sized buffer keep the original owned copy.
+	var weights: Array[float]=scratch if scratch.size()==contacts.size() and not is_same(scratch,contacts) else contacts.duplicate()
+	if not is_same(weights,scratch):
+		for mate in mates: weights[int(mate)] *= _pair_factor(victim,int(mate))
+	else:
+		for mate in mates: weights[int(mate)] = contacts[int(mate)]*_pair_factor(victim,int(mate))
 	return _pick(mates,weights)
 
 func _name(i: int) -> String:
@@ -567,7 +573,7 @@ func _name(i: int) -> String:
 
 func _event(events: Array, kind: String, actor: int, target: int, message: String, extra: Dictionary = {}) -> void:
 	var e := {"type": kind, "actor": actor, "target": target, "text": message}
-	e.merge(extra)
+	if not extra.is_empty(): e.merge(extra)
 	events.append(e)
 
 func send_match_chat(text: String,channel: String) -> bool:
@@ -669,6 +675,8 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 		var assist_candidates: Array = []
 		var assist_weights: Array[float] = []
 		assist_weights.resize(10)
+		var trade_weights: Array[float] = []
+		if chemistry_active: trade_weights.resize(10)
 		var site_terms := PackedFloat64Array()
 		while winner == -1:
 			if alive[0].is_empty() or alive[1].is_empty():
@@ -758,7 +766,7 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 			var victim := second if killer == first else first
 			var trade := false
 			if last_killer >= 0 and last_loser >= 0 and not alive[last_loser].is_empty() and alive[1 - last_loser].has(last_killer) and rng.randf() < MatchPerformanceModel.trade_chance(cohesion[last_loser],float(players[int(alive[last_loser][0])]["development"]["attributes"]["communication"]),alive[last_loser].size()) * _trade_factor(last_victim,alive[last_loser]):
-				var trader := _trade_pick(alive[last_loser], contacts,last_victim)
+				var trader := _trade_pick(alive[last_loser], contacts,last_victim,trade_weights)
 				var trade_numbers := float(alive[last_loser].size()-alive[1-last_loser].size())
 				var retaliation := _duel_chance(powers[trader],powers[last_killer],trade_numbers)
 				if rng.randf() < clampf(retaliation*MatchPerformanceModel.trade_exposure(str(players[last_killer]["playing_style"]))*(RoundV4.trade_exposure(players[last_killer]["development"]["attributes"],str(players[last_killer]["weapon"])) if round_balance_model>=RoundV4.VERSION else 1.0),0.03,0.97):

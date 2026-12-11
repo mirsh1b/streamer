@@ -841,14 +841,17 @@ static func _scheduled_at_windows(day: int, minute: int, window: Vector2i, previ
 
 # personal_checks_done is only for a synchronous caller that just checked
 # personal_busy() and aim_busy() at this exact day/minute. Never cache status.
-static func routine_status(c: Dictionary, p: Dictionary, day: int, minute: int, background: bool = false, personal_checks_done: bool = false, ignore_team_reservation: bool = false) -> String:
+# commitment_clear is restricted to a synchronous caller that just checked
+# commitment() with identical arguments, before any mutation or yield.
+static func routine_status(c: Dictionary, p: Dictionary, day: int, minute: int, background: bool = false, personal_checks_done: bool = false, ignore_team_reservation: bool = false, commitment_clear: bool = false) -> String:
 	if p.is_empty():
 		return "OFFLINE"
 	if p.has("retired_day") or bool(p.get("retired",false)) or c.get("npc_generations",{}).get("retired",{}).has(str(p.get("id",""))):
 		return "RETIRED"
-	var reserved := commitment(c,p,day,minute,background,ignore_team_reservation)
-	if not reserved.is_empty():
-		return reserved
+	if not commitment_clear:
+		var reserved := commitment(c,p,day,minute,background,ignore_team_reservation)
+		if not reserved.is_empty():
+			return reserved
 	var kind := category(p)
 	if rating_reaction(p,day)=="REST": return "RECOVERING"
 	if not personal_checks_done and not Athlete.is_athlete(p) and personal_day_off(p,day):

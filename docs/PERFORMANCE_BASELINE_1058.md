@@ -13,3 +13,9 @@ Validation: static source review only. No Godot compile, fixture execution, new 
 - Rating V2: accumulate the same seven float contributions in the same order without an intermediate typed Array on each scoreboard update. Public component breakdown remains unchanged.
 - CYBERSHOKE: allocate map, weapon and lifetime counter defaults only for first entries, preserving the existing values, totals and update order.
 - The experimental native DM implementation from the parallel native-core work remains opt-in. No default feature-flag changes, no model changes. No tests, builds or benchmarks executed for this follow-up. Pending exact seeded outcome and timing comparison against build 1058.
+
+## Third follow-up — availability and combat scratch storage
+
+- DM availability passes its immediately verified empty commitment into routine_status, retaining the early rejection, all personal and retirement checks, and the later professional recheck. No cross-tick availability cache or stale result can survive. The default routine_status API still performs the full check.
+- FACEIT fallback reuses a round-owned trade-weight array; it overwrites every living teammate weight before the same weighted RNG selection. Calls without scratch retain the original independent copy. Empty event metadata skips a no-op dictionary merge; defender kit presence exits on the first actual kit. All events, arithmetic and RNG draw order retained by design.
+- DM weapon classification avoids slicing the weapon array. Source inspection only; no simulation, tests, compilation or build dispatched. Native flags unchanged. Actual speed and exact seeded parity remain unverified.

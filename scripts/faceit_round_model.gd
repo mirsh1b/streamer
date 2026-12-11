@@ -94,7 +94,10 @@ static func defuser(defenders: Array, players: Array) -> int:
 
 static func save_chance(defenders: Array, attackers: int, players: Array, quality: float) -> float:
 	var kit:=false
-	for member in defenders: kit=kit or bool(players[int(member)]["kit"])
+	for member in defenders:
+		if bool(players[int(member)]["kit"]):
+			kit=true
+			break
 	return clampf(0.65+0.06*float(attackers-defenders.size()-2)-0.20*(quality-0.5)-(0.08 if kit else 0.0),0.35,0.85)
 
 static func warmup_record(previous: Dictionary, end: int, minutes: int, combat_minutes: int) -> Dictionary:
