@@ -572,6 +572,51 @@ static func _identity_card(parent: Control,accent: Color,ratio: float=1.0) -> VB
 	frame.add_theme_stylebox_override("panel",skin)
 	return body
 
+# Platform cards have their own surface, masthead and action treatment.
+static func _platform_card(parent: Control,site: String,title: String,subtitle: String,accent: Color,bg: Color) -> VBoxContainer:
+	var body := panel(parent,bg)
+	var frame := body.get_parent() as PanelContainer
+	var skin := style(bg,accent.darkened(0.65))
+	skin.border_width_top=3
+	skin.content_margin_left=15
+	skin.content_margin_right=15
+	skin.content_margin_top=12
+	skin.content_margin_bottom=12
+	frame.add_theme_stylebox_override("panel",skin)
+	body.add_theme_constant_override("separation",7)
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation",10)
+	body.add_child(header)
+	var mark := TextureRect.new()
+	mark.texture=preload("res://scripts/browser_site_art.gd").icon(site)
+	mark.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	mark.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	mark.custom_minimum_size=Vector2(36,36)
+	mark.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	header.add_child(mark)
+	var titles := VBoxContainer.new()
+	titles.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	titles.add_theme_constant_override("separation",1)
+	header.add_child(titles)
+	label(titles,title,19,accent)
+	label(titles,subtitle,11,MUTED)
+	var rule := ColorRect.new()
+	rule.color=accent.darkened(0.62)
+	rule.custom_minimum_size.y=1
+	rule.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	body.add_child(rule)
+	return body
+
+static func _platform_action(ui,body: Control,title: String,callback: Callable,accent: Color) -> void:
+	var space := Control.new()
+	space.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	space.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	body.add_child(space)
+	var action := button(ui,body,title,callback,accent,true)
+	action.custom_minimum_size.y=40
+	action.add_theme_stylebox_override("normal",style(accent.darkened(0.83),accent.darkened(0.42)))
+	action.add_theme_stylebox_override("hover",style(accent.darkened(0.69),accent))
+
 static func _identity_metric(parent: Control,caption: String,value: String,accent: Color) -> Label:
 	var tile:=_identity_card(parent,accent)
 	label(tile,caption,11,MUTED)
@@ -726,8 +771,7 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	var cards: BoxContainer=HBoxContainer.new() if ui.page_scroll.size.x>=1040 else VBoxContainer.new()
 	cards.add_theme_constant_override("separation",10)
 	parent.add_child(cards)
-	var face := _identity_card(cards,Color("#df9164"))
-	label(face,"FACEIT",18,Color("#df9164"))
+	var face := _platform_card(cards,"faceit","FACEIT","COMPETITIVE / 5V5",Color("#ff864b"),Color("#211916"))
 	if LinkConnections.npc_connected(p):
 		var face_rating: Variant=p.get("elo",null)
 		var rating_row := HBoxContainer.new()
@@ -736,7 +780,7 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 			rating_row.add_child(load("res://scripts/faceit_level_badge.gd").make(int(face_rating),ui.ui_language=="ru",32.0))
 		label(rating_row,"%s ELO"%str(face_rating) if face_rating!=null else "— ELO",26,INK)
 		label(face,loc(ui,"Соревновательный аккаунт · 5×5","Competitive account · 5v5"),13,MUTED)
-		button(ui,face,loc(ui,"Открыть FACEIT ↗","Open FACEIT ↗"),Callable(ui,"_faceit_open_platform_profile").bind(id),Color("#df9164"))
+		_platform_action(ui,face,loc(ui,"Открыть FACEIT ↗","Open FACEIT ↗"),Callable(ui,"_faceit_open_platform_profile").bind(id),Color("#ff864b"))
 	else:
 		label(face,loc(ui,"FACEIT не привязан","FACEIT not linked"),14,MUTED)
 	_mode_connections(ui,cards,id,p)
@@ -753,8 +797,7 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 
 
 static func _mode_connections(ui,parent: Control,id: String,p: Dictionary) -> void:
-	var dm := _identity_card(parent,CYAN)
-	label(dm,"CYBERSHOKE / DM",18,CYAN)
+	var dm := _platform_card(parent,"cybershoke","CYBERSHOKE","DEATHMATCH / TRAINING",CYAN,Color("#102326"))
 	var totals: Dictionary=ui.career.get("cybershoke",{}).get("npc_totals",{}).get(id,{})
 	if id=="you": totals=load("res://scripts/cybershoke.gd").personal(ui.career)
 	var deaths := int(totals.get("d",0))
@@ -763,9 +806,8 @@ static func _mode_connections(ui,parent: Control,id: String,p: Dictionary) -> vo
 	label(dm,"K/D  "+("%.2f"%(float(kills)/deaths) if deaths>0 else "—"),24,INK)
 	label(dm,loc(ui,"Убийства / смерти","Kills / deaths")+" · %d / %d"%[kills,deaths],13,MUTED)
 	label(dm,loc(ui,"Тренировки: %d мин.","Training: %d min.")%minutes,13,MUTED)
-	button(ui,dm,loc(ui,"Профиль DM ↗","DM profile ↗"),Callable(ui,"_dm_open_platform_profile").bind(id),CYAN)
-	var aim := _identity_card(parent,PURPLE)
-	label(aim,"AIM HUB / 1v1",18,PURPLE)
+	_platform_action(ui,dm,loc(ui,"Профиль DM ↗","DM profile ↗"),Callable(ui,"_dm_open_platform_profile").bind(id),CYAN)
+	var aim := _platform_card(parent,"aim","AIM HUB","DUELS / 1V1",PURPLE,Color("#20182d"))
 	var aim_state: Dictionary=ui.career.get("aim_hub",{})
 	var recorded: Dictionary=aim_state if id=="you" else aim_state.get("npc_stats",{}).get(id,{})
 	var rating := int(load("res://scripts/aim_hub.gd").rating(ui.career,p))
@@ -775,7 +817,7 @@ static func _mode_connections(ui,parent: Control,id: String,p: Dictionary) -> vo
 	var wins := int(recorded.get("wins",0))
 	label(aim,loc(ui,"Победы: %d","Wins: %d")%wins+(" · %.1f%% WR"%(100.0*wins/played) if played>0 else ""),13,MUTED)
 	label(aim,loc(ui,"Кубки: %d","Cups: %d")%int(recorded.get("titles" if id=="you" else "cup_titles",0)),13,MUTED)
-	button(ui,aim,loc(ui,"Профиль 1×1 ↗","1v1 profile ↗"),Callable(ui,"_aim_open_platform_profile").bind(id),PURPLE)
+	_platform_action(ui,aim,loc(ui,"Профиль 1×1 ↗","1v1 profile ↗"),Callable(ui,"_aim_open_platform_profile").bind(id),PURPLE)
 
 # Eight reusable thumbnail controls, loaded only when the gallery opens.
 static func _avatar_gallery(ui,parent: Control,choice: OptionButton,accent: Color) -> void:
