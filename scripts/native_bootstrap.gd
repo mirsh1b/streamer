@@ -32,7 +32,8 @@ func _init() -> void:
 		var training = load("res://scripts/npc_training_plan.gd")
 		training.native_motivation_enabled=true
 		var rounds = load("res://scripts/native_faceit_round.gd")
-		rounds.enabled=true
+		rounds.enabled=OS.get_environment("NR_ENABLE_NATIVE_ROUND")=="1" and rounds.available()
+		if rounds.enabled: print("NATIVE ROUND EXPERIMENT ENABLED")
 		# Experimental DM remains off in ordinary releases until parity and
 		# performance gates pass on both supported platforms.
 		if OS.get_environment("NR_ENABLE_NATIVE_DM")=="1":
