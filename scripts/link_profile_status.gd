@@ -11,8 +11,8 @@ const Connections = preload("res://scripts/link_faceit_connections.gd")
 const Contexts := {
 	"GENERAL": ["Работаю над собой|Собираю свою игру|Ищу стабильность|Двигаюсь своим темпом|Начинаю с основ|Строю карьеру|Слежу за прогрессом|Проверяю свой уровень","Working on myself|Building my game|Finding consistency|Moving at my pace|Starting with basics|Building a career|Tracking progress|Testing my level","Хочу играть увереннее|Цель — меньше ошибок|Хочу лучше читать игру|Буду учиться на матчах|Хочу прибавить в решениях|Цель — стабильная форма|Пора улучшать дисциплину|Хочу расти без скачков","Want more confidence|Goal: fewer mistakes|Want better reads|Learning from matches|Want better decisions|Goal: consistent form|Time for more discipline|Want steady growth"],
 	"PRO": ["Работа в составе|В фокусе командная игра|Готовлюсь к матчам|Цель — сильный сезон|Держу курс на сцену|Работаю над ролью|Командный CS в приоритете|Нужна стабильность на сцене","Working with the roster|Focused on team play|Preparing for matches|Goal: a strong season|Focused on the scene|Working on my role|Team CS comes first|Need consistency on stage","Хочу лучше играть в системе|Буду разбирать демки|Цель — сильные серии|Нужно больше сыгранности|Хочу приносить пользу составу|Пора подтянуть размены|Работаю над решениями|Хочу надёжнее играть под давлением","Want to fit the system|Reviewing demos|Goal: strong series|Need better cohesion|Want to help the roster|Time to improve trades|Working on decisions|Want reliable play under pressure"],
-	"FREE": ["Пока без клуба|Свободный агент|Новая глава без команды|В поиске следующего шага|Сейчас строю путь сам|Между составами|Открыт к следующей главе|Пока вне клубного состава","No club for now|Free agent|New chapter without a team|Looking for the next step|Building my own path|Between rosters|Open to the next chapter|Outside a club roster for now","Хочу найти свой состав|Нужна подходящая команда|Буду поддерживать форму|Цель — попасть в систему|Хочу заслужить шанс|Пока работаю над собой|Не хочу спешить с выбором|Буду готовиться к возможностям","Want to find my roster|Need the right team|Keeping in shape|Goal: earn a spot|Want to earn a chance|Working on myself|Not rushing the choice|Preparing for opportunities"],
-	"DM": ["На этой неделе был DM|Вернулся к тренировкам DM|Поработал над стрельбой в DM|Записал тренировку в DM|DM снова в расписании|Есть время в deathmatch|Неделя с тренировками DM|Отметился в deathmatch","Played DM this week|Back to DM practice|Worked on shooting in DM|Logged a DM session|DM back on the schedule|Some time in deathmatch|A week with DM practice|Got some deathmatch in","Хочу чище первый выстрел|Цель — контроль спрея|Работаю над точностью|Буду подтягивать реакцию|Хочу лучше держать прицел|Цель — меньше суеты|Нужно отработать позиционирование|Хочу стабильнее стрелять","Want cleaner first shots|Goal: spray control|Working on accuracy|Improving reactions|Want better crosshair placement|Goal: less panic|Need positioning practice|Want more consistent shooting"],
+	"FREE": ["Пока без клуба|Свободный агент|Новая глава без команды|В поиске следующего шага|Сейчас строю путь сам|Пока играю без клуба|Открыт к следующей главе|Пока вне клубного состава","No club for now|Free agent|New chapter without a team|Looking for the next step|Building my own path|Playing without a club|Open to the next chapter|Outside a club roster for now","Хочу найти свой состав|Нужна подходящая команда|Буду поддерживать форму|Цель — попасть в систему|Хочу заслужить шанс|Пока работаю над собой|Не хочу спешить с выбором|Буду готовиться к возможностям","Want to find my roster|Need the right team|Keeping in shape|Goal: earn a spot|Want to earn a chance|Working on myself|Not rushing the choice|Preparing for opportunities"],
+	"DM": ["На этой неделе был DM|Выделил время на DM|Поработал над стрельбой в DM|Записал тренировку в DM|DM в расписании|Есть время в deathmatch|Неделя с тренировками DM|Отметился в deathmatch","Played DM this week|Made time for DM|Worked on shooting in DM|Logged a DM session|DM on the schedule|Some time in deathmatch|A week with DM practice|Got some deathmatch in","Хочу чище первый выстрел|Цель — контроль спрея|Работаю над точностью|Буду подтягивать реакцию|Хочу лучше держать прицел|Цель — меньше суеты|Нужно отработать позиционирование|Хочу стабильнее стрелять","Want cleaner first shots|Goal: spray control|Working on accuracy|Improving reactions|Want better crosshair placement|Goal: less panic|Need positioning practice|Want more consistent shooting"],
 	"AIM": ["Были дуэли на AIM HUB|На неделе сыграл 1×1|Проверил себя в дуэлях|Поиграл AIM HUB|Есть новые дуэли в истории|Отметился в 1×1|Дуэльная неделя|Взялся за дуэли","Played AIM HUB duels|Played 1v1 this week|Tested myself in duels|Got some AIM HUB games in|New duels in the log|Played some 1v1|A duel week|Got into duels","Хочу увереннее играть контакты|Цель — точность в дуэлях|Буду работать над движением|Хочу быстрее адаптироваться|Надо улучшать тайминги|Хочу чище открываться|Цель — стабильность в 1×1|Буду искать свои ошибки","Want more confident fights|Goal: duel accuracy|Working on movement|Want to adapt faster|Need better timings|Want cleaner peeks|Goal: consistent 1v1|Looking for my mistakes"],
 	"WIN": ["Забрали турнир|Есть новый трофей|Турнир выигран|Кубок наш|Закрыли турнир победой|Новый титул в коллекции|Дошли до победы|Чемпионский результат","Won the tournament|A new trophy|Tournament won|The cup is ours|Finished with a win|New title in the collection|Made it to victory|A championship result","Теперь можно выдохнуть|Пора немного отдохнуть|Хочу запомнить этот момент|Дальше готовиться заново|Спасибо за поддержку|Нужно закрепить уровень|Следующая цель впереди|Хочу снова пережить такое","Time to breathe|Time for a little rest|Want to remember this|Back to preparation next|Thanks for the support|Need to maintain the level|Next goal ahead|Want to feel this again"],
 	"LOSS": ["Турнир без титула|Турнир не забрали|Не получилось выиграть турнир|Закончили без кубка|На турнире не дошли до победы|Не наш турнир|В этот раз без трофея|Турнир завершён, результата не хватило","No title this tournament|Didn't win the tournament|Couldn't win the event|Finished without the cup|Didn't reach victory|Not our tournament|No trophy this time|Event over, fell short","Хочу исправить ошибки|Пора разбирать игру|Буду возвращать форму|Извините, что не дожали|Нужно перезагрузиться|Вернусь к тренировкам|Следующий шанс надо использовать|Пора перестроить подготовку","Want to fix mistakes|Time to review games|Working to regain form|Sorry we fell short|Need a reset|Back to practice|Need to take the next chance|Time to rethink preparation"],
@@ -82,7 +82,7 @@ static func current(person: Dictionary,id: String,today: int) -> Dictionary:
 	if int(row.get("day",0))<1 or int(row.get("day",0))>today: return {}
 	return row
 
-static func _write(person: Dictionary,topic: String,day: int,detail: String="",source: String="weekly") -> void:
+static func _write(person: Dictionary,topic: String,day: int,detail: String="",source: String="weekly",recovery_faceit: bool=false) -> void:
 	if day<1 or person.is_read_only() or bool(person.get("retired",false)) or person.has("retired_day"): return
 	if not Identity.initialize_npc(person): return
 	var owner: Dictionary=person[Identity.FIELD]
@@ -91,7 +91,15 @@ static func _write(person: Dictionary,topic: String,day: int,detail: String="",s
 	if raw is Dictionary and int(raw.get("day",0))>day: return
 	var prior := current(person,str(person["id"]),day)
 	if not prior.is_empty() and int(prior["day"])==day and prior.get("source")==source: return
-	owner["profile_status"]=_build(person,topic,day,detail,source)
+	var status := _build(person,topic,day,detail,source)
+	if recovery_faceit:
+		var n := posmod((str(person["id"])+"/recover/"+str(day)).hash(),4)
+		var ru := ["После неудачного турнира снова играю FACEIT. Надо вернуть форму.","Турнир не забрали. Гринжу FACEIT, хочу исправить ошибки.","Без трофея, извините. Сейчас катки на FACEIT и работа над собой.","Турнир остался позади. Возвращаюсь к форме через FACEIT."]
+		var en := ["Playing FACEIT after a disappointing tournament. Need to regain form.","No tournament win. Grinding FACEIT and fixing mistakes.","No trophy, sorry. FACEIT games and working on myself now.","Tournament behind me. Rebuilding form through FACEIT."]
+		status["ru"]=ru[n]
+		status["en"]=en[n]
+		status["requires_public_faceit"]=true
+	owner["profile_status"]=status
 
 # Weekly call is staggered, cheap, and has no simulation RNG. No private
 # FACEIT aliases, fatigue, finances, relationships or private chat are read.
@@ -129,6 +137,7 @@ static func weekly(c: Dictionary,person: Dictionary,day: int,snapshot: Dictionar
 		if entry is Dictionary and int(entry.get("played",0))>0:
 			choices.append("AIM")
 			break
+	var recovery_faceit := false
 	if _public_faceit(person,snapshot):
 		var history: Variant=person.get("faceit_account_payload",{}).get("history",person.get("history",[]))
 		if history is Array:
@@ -136,10 +145,14 @@ static func weekly(c: Dictionary,person: Dictionary,day: int,snapshot: Dictionar
 				if not row is Dictionary or not row.get("won") is bool or row.has("prehistory_id") or bool(row.get("generated_history",false)): continue
 				var stamp := int(row.get("day",0))
 				if stamp>=maxi(1,day-6) and stamp<=day:
-					choices.append("FACEIT")
-					break
+					if not "FACEIT" in choices: choices.append("FACEIT")
+					if not old.is_empty() and old.get("topic")=="LOSS" and str(old.get("source","")).begins_with("tournament:") and stamp>int(old["day"]) and day-int(old["day"])<=14:
+						recovery_faceit=true
 	topic=str(choices[posmod((uid+"/weekly/"+str(day)).hash(),choices.size())])
-	_write(person,topic,day)
+	if recovery_faceit:
+		_write(person,"FACEIT",day,"","weekly",true)
+	else:
+		_write(person,topic,day)
 
 static func tournament(c: Dictionary,event: Dictionary,day: int,event_key: String,mvp_id: String) -> void:
 	if bool(c.get("_world_generation_active",false)): return
