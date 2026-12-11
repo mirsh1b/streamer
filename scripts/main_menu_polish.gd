@@ -107,7 +107,7 @@ func _option(parent: Control, title: String, choices: Array, selected: int) -> O
 
 func _build_settings() -> void:
 	_page_heading("03 / ПАРАМЕТРЫ","Настройки","Настрой игру под себя. Параметры общие для всех карьер.")
-	var columns := HBoxContainer.new()
+	var columns: BoxContainer = VBoxContainer.new() if get_viewport_rect().size.x < 1050.0 else HBoxContainer.new()
 	columns.add_theme_constant_override("separation",14)
 	content.add_child(columns)
 	var left := VBoxContainer.new()
@@ -186,12 +186,13 @@ func _build_slots() -> void:
 	var latest := SaveManager.latest_slot()
 	for slot in range(1,SaveManager.SLOT_COUNT+1):
 		var info := SaveManager.slot_info(slot)
+		var compact_slot := get_viewport_rect().size.x < 900.0
 		var card := _panel(content,126)
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation",20)
 		card.add_child(row)
 		var number := _brand_title("%02d" % slot,42,HOT)
-		number.custom_minimum_size.x = 68
+		number.custom_minimum_size.x = 54 if compact_slot else 68
 		row.add_child(number)
 		if bool(info.get("occupied", false)) and not bool(info.get("damaged", false)):
 			var portrait := _button("", _pick_slot_portrait.bind(slot, int(info.get("player_portrait", 0))))
@@ -199,8 +200,8 @@ func _build_slots() -> void:
 			portrait.icon = Portraits.texture(int(info.get("player_portrait", 0)))
 			portrait.expand_icon = true
 			portrait.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			portrait.custom_minimum_size = Vector2(76,76)
-			portrait.add_theme_constant_override("icon_max_width", 68)
+			portrait.custom_minimum_size = Vector2(62,62) if compact_slot else Vector2(76,76)
+			portrait.add_theme_constant_override("icon_max_width", 56 if compact_slot else 68)
 			portrait.tooltip_text = "Изменить портрет"
 			row.add_child(portrait)
 		var details := VBoxContainer.new()
@@ -222,7 +223,11 @@ func _build_slots() -> void:
 		var actions := HBoxContainer.new()
 		actions.alignment = BoxContainer.ALIGNMENT_END
 		actions.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(actions)
+		if compact_slot:
+			actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			details.add_child(actions)
+		else:
+			row.add_child(actions)
 		if occupied:
 			if not damaged:
 				var resume := _button("LOAD   →",_open_slot.bind(slot),true)
