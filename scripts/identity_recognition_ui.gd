@@ -49,8 +49,9 @@ static func build(ui,parent: Control,profile: Dictionary,id: String) -> void:
 	_account_changes(ui,card,target,day,ru,BoostEvidence.history(ui.career))
 	var known:=DisclosureHistory.comparison(ui.career,"you",target)
 	_show_disclosures(ui,card,known,ru)
-	var history:=Memory.history(ui.career,"you",raw_history if raw_history is Array else [],day)
-	var views:=Encounters.recent(ui.career,"you",history,day)
+	var views:=Memory.recent_views(ui.career,"you",raw_history if raw_history is Array else [],day)
+	var history: Array=[]
+	for view in views: history.append({"profile_match_id":view["event"]})
 	var candidates: Dictionary={}
 	var target_count:=0
 	var last_day:=0
