@@ -51,7 +51,13 @@ static func messages(row: Dictionary,executor: String,viewer: String,language: S
 		if int(day)<1 or int(minute)<0 or int(minute)>=1440: continue
 		var localized: Variant=raw.get("reply",{})
 		var content:=str(localized.get(language,body)) if localized is Dictionary else str(body)
-		result.append({"mine":author==viewer,"day":int(day),"minute":int(minute),"text":content.left(300),"read":bool(raw.get("read",false)),"read_minute":raw.get("read_minute"),"index":index})
+		var entry:={"mine":author==viewer,"day":int(day),"minute":int(minute),"text":content.left(300),"read":bool(raw.get("read",false)),"read_minute":raw.get("read_minute"),"index":index}
+		var reference: Variant=raw.get("reply_to_index",-1)
+		if (reference is int or reference is float) and is_finite(float(reference)) and floor(float(reference))==float(reference) and int(reference)>=0 and int(reference)<index:
+			var original: Variant=history[int(reference)]
+			if original is Dictionary and original.get("author")!=author and participant(row,executor,str(original.get("author",""))) and original.get("text") is String:
+				entry["quoted_text"]=str(original["text"]).left(120)
+		result.append(entry)
 	return result
 
 # Same API for either participant. A read receipt is written only on an
@@ -217,7 +223,7 @@ static func _tick_row(c: Dictionary,row: Dictionary,executor: String,available: 
 		if candidates.is_empty() and due_reply<0: continue
 		var raw_status: Variant=available.call(recipient)
 		# Keep the existing callable contract compatible with old callers.
-		var status:=("ONLINE" if raw_status else "OFFLINE") if raw_status is bool else str(raw_status)
+		var status:=("ONLINE" if raw_status else "UNAVAILABLE") if raw_status is bool else str(raw_status)
 		var traits: Dictionary=dialogue.traits(recipient)
 		if not attention.visit(recipient,token,status,now,traits,{},true): continue
 		var budget:=int(attention.budget(status,traits))

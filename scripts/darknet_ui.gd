@@ -1142,6 +1142,10 @@ func _contract_room(parent: Control,row: Dictionary,executor: String,writable: b
 		var bubble:=_box(panel,RAISED if bool(entry["mine"]) else PANEL)
 		var author:=trn("Ты","You") if bool(entry["mine"]) else Data.alias(peer)
 		_label(bubble,"%s  ·  %s %d  ·  %02d:%02d"%[author,trn("День","Day"),int(entry["day"]),floori(float(entry["minute"])/60.0),int(entry["minute"])%60],12,GREEN if bool(entry["mine"]) else AMBER)
+		if entry.has("quoted_text"):
+			var quote:=_box(bubble,BG)
+			_label(quote,trn("↳ Ответ на сообщение","↳ Reply to message"),11,AMBER)
+			_label(quote,str(entry["quoted_text"]),12,MUTED)
 		_label(bubble,str(entry["text"]),14,TEXT)
 		if bool(entry["mine"]): _label(bubble,str(load("res://scripts/chat_read_visibility.gd").delivery(host.ui_language=="ru",bool(entry["read"]),entry.get("read_minute"))),11,MUTED)
 		elif not bool(entry["read"]): observer.watch(bubble,int(entry["index"]),bubble)

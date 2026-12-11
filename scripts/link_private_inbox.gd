@@ -389,7 +389,7 @@ static func _initiative(c: Dictionary,root: Dictionary) -> bool:
 		var personality:=Dialogue.traits(owner)
 		var attention=load("res://scripts/npc_chat_attention.gd")
 		var relationship: Dictionary=s["bonds"].get(peer,{})
-		if can_message(c,peer,owner) and attention.visit(owner,"link:"+peer,status,now,personality,relationship):
+		if best_score>=0 and can_message(c,peer,owner) and attention.visit(owner,"link:"+peer,status,now,personality,relationship):
 			var visible: Array=[]
 			for msg in Dialogue.thread_messages(s,peer):
 				if Dialogue.owner_read(s,peer,msg): continue
