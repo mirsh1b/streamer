@@ -538,12 +538,12 @@ static func _link_navigation(ui, nav: VBoxContainer, state: Dictionary, guest: b
 	lfg.custom_minimum_size.y = 32
 	lfg.disabled = lfg.disabled or ui.room_open
 	nav.add_child(lfg)
+	# LINK is the public social network, not an entry point for illicit services.
 	if is_instance_valid(ui.browser_shell):
-		for entry in [["Команда" if ru else "Team","team",cyan],["DARKNET","darknet",Color("#ed748e")]]:
-			var button := _link_button(ui,str(entry[0]),Callable(ui.browser_shell,"open_site").bind(str(entry[1])),false,entry[2])
-			button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			LinkVisuals.decorate(button,str(entry[1]).to_upper(),entry[2])
-			nav.add_child(button)
+		var button := _link_button(ui,"Команда" if ru else "Team",Callable(ui.browser_shell,"open_site").bind("team"),false,cyan)
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		LinkVisuals.decorate(button,"TEAM",cyan)
+		nav.add_child(button)
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	nav.add_child(spacer)
