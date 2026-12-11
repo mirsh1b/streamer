@@ -104,6 +104,7 @@ func _new_career() -> Dictionary:
 
 func load_career() -> Dictionary:
 	_finish_autosave(true)
+	_migrate_all_combat_history_slots()
 	var selected := _recovery_source(save_path)
 	var parsed: Dictionary=selected.get("data",{})
 	var source: String=selected.get("path","")
@@ -204,6 +205,25 @@ func _migrate_combat_history_save(path: String, parsed: Dictionary, source: Stri
 	if int(report.get("matches", 0)) > 0:
 		print("Combat history recovery: %d broken matches rolled back, %d Elo reverted in %d records (%s)" % [int(report["matches"]), int(report["elo_reverted"]), int(report["records"]), path])
 	return parsed
+
+
+# Visit every persistent career slot on normal career load, not only the
+# currently selected one. This makes the one-time repair save-wide across all
+# three slots even if the player never opens the other slot cards individually.
+func _migrate_all_combat_history_slots() -> void:
+	for slot in range(1, SLOT_COUNT + 1):
+		var path := slot_path(slot)
+		if path.is_empty() or path == save_path:
+			continue
+		var selected := _recovery_source(path)
+		var parsed: Dictionary = selected.get("data", {})
+		var source := str(selected.get("path", ""))
+		selected.clear()
+		if parsed.is_empty() or int(parsed.get("combat_history_recovery_v1", 0)) >= int(CombatHistoryRecovery.VERSION):
+			continue
+		var migrated := _migrate_combat_history_save(path, parsed, source)
+		if migrated.is_empty():
+			push_warning("Combat history recovery deferred for save slot %d; original save and checkpoint were retained." % slot)
 
 
 func _protect_identity_before_normalization(parsed: Dictionary, source: String="", digest: String="") -> bool:
