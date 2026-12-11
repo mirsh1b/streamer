@@ -207,6 +207,41 @@ static func npc_status(c: Dictionary,p: Dictionary,at: int) -> String:
 	var f: Dictionary = c.get("skin_market",{}).get("npc",{}).get(str(p.get("id","")),{})
 	return Membership.paid(f,at)
 
+# Career standing and paid membership are independent CYBERSHOKE labels.
+static func career_status(c: Dictionary,p: Dictionary,at: int) -> String:
+	if p.is_empty() or p.has("retired_day") or bool(p.get("retired",false)):
+		return "FREE AGENT"
+	var id:=str(p.get("id",""))
+	if id=="you":
+		var pro: Dictionary=c.get("pro_career",{}) if c.get("pro_career",{}) is Dictionary else {}
+		var deal: Dictionary=pro.get("contract",{}) if pro.get("contract",{}) is Dictionary else {}
+		var day:=int(c.get("day",1))
+		if not deal.is_empty() and not str(deal.get("tag","")).is_empty() and day>=int(deal.get("start",1)) and day<int(deal.get("end",0)):
+			var tier_name:=str(deal.get("tier","")).to_upper()
+			if tier_name in ["T1","T2","T3"]:
+				return tier_name+" PRO"
+		var amateur: Dictionary=pro.get("amateur",{}) if pro.get("amateur",{}) is Dictionary else {}
+		if not amateur.is_empty() and not bool(amateur.get("archived",false)):
+			return "ACADEMY"
+		return "FREE AGENT"
+	var category:=Activity.category(p)
+	if category in Activity.PRO_KINDS:
+		return category+" PRO"
+	if category=="SEMI_PRO" or not str(p.get("career_life",{}).get("mix","")).is_empty():
+		return "ACADEMY"
+	return "FREE AGENT"
+
+static func subscription_status(c: Dictionary,p: Dictionary,at: int) -> String:
+	if str(p.get("id",""))=="you":
+		return tier(c)
+	var f: Dictionary=c.get("skin_market",{}).get("npc",{}).get(str(p.get("id","")),{})
+	return Membership.paid(f,at)
+
+static func display_status(c: Dictionary,p: Dictionary,at: int) -> String:
+	var career:=career_status(c,p,at)
+	var paid:=subscription_status(c,p,at)
+	return career+((" · "+paid) if paid!="FREE" else "")
+
 static func reserve_access(c: Dictionary) -> bool:
 	return player_pro(c) or tier(c)!="FREE"
 
