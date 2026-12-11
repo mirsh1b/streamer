@@ -108,11 +108,15 @@ func _initialize() -> void:
 		var has_exceptional := false
 		var is_special := Special.is_identity(str(p["id"]))
 		special_count += int(is_special)
+		# EvilArthas caps follow the authored career arc; they are not static
+		# Special.CAPS once the player has moved away from the starting phase.
+		var special_caps: Array = Special.arc_attributes(int(profile.get("arthas_arc_elapsed",0))) if is_special else []
 		for key in A.MECHANICS+A.MENTAL:
 			var value := float(profile["attributes"][key])
 			assert(value<=A.attribute_limit(profile,key))
 			if is_special:
-				assert(is_equal_approx(A.attribute_limit(profile,key),float(Special.CAPS[(A.MECHANICS+A.MENTAL).find(key)])))
+				var special_index: int=(A.MECHANICS+A.MENTAL).find(key)
+				assert(special_caps.size()==10 and is_equal_approx(A.attribute_limit(profile,key),float(special_caps[special_index])))
 			else:
 				perfect_slots += int(value>=99.5)
 			has_exceptional = has_exceptional or value>=95.0
