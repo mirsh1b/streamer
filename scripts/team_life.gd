@@ -356,10 +356,13 @@ static func remember(c: Dictionary,t: Dictionary,day: int,kind: String,detail: S
 	if snapshot.is_empty(): snapshot=team_snapshot(c,t)
 	var event: Dictionary={"day":day,"kind":kind,"detail":detail,"team":snapshot}
 	if not report.is_empty(): event["report"]=report
+	var previous_history_size:=int(log["history"].size())
 	log["history"].push_front(event)
 	# Keep the complete team chronicle. The UI paginates it instead of deleting
 	# older matches and practices after an arbitrary number of events.
-	if not log.has("history_full_since"): log["history_full_since"]=day
+	if not log.has("history_full_since"):
+		log["history_full_since"]=day
+		if previous_history_size>=20: log["history_may_be_truncated_before"]=day
 	teams[key]=log
 
 # Store a compact, side-correct report for both teams. Scrims remain separate
