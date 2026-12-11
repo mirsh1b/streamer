@@ -37,6 +37,8 @@ func _run() -> void:
 	if not failed.is_empty():
 		print("\n".join(failed))
 		quit(1)
+	elif not _check_mockup_gallery():
+		quit(1)
 	elif not _check_optional_art():
 		quit(1)
 	else:
@@ -64,6 +66,15 @@ func _check_tests() -> bool:
 			print("TEST COMPILE FAIL: ",path)
 	print("TEST COMPILE REPORT: ",checked," scripts; ",failed.size()," failed")
 	return failed.is_empty()
+
+func _check_mockup_gallery() -> bool:
+	const path := "res://mockups/player_development/mockup_gallery.gd"
+	var script := ResourceLoader.load(path, "Script") as Script
+	if script == null or not script.can_instantiate():
+		push_error("Mockup gallery script failed to load: " + path)
+		return false
+	print("PASS: mockup gallery script loaded")
+	return true
 
 # Run this on every startup/compile CI check, before long world simulation.
 # A user:// copy has no imported texture and exercises the raw WebP path.
