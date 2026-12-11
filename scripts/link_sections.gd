@@ -932,6 +932,7 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	else:
 		label(face,loc(ui,"FACEIT не привязан","FACEIT not linked"),14,MUTED)
 	_mode_connections(ui,other_modes,id,p)
+	_achievement_showcase(ui,parent,id,p)
 	_comparison_card(ui,parent,id,p)
 	_activity_feed(ui,parent,id,p)
 	if LinkConnections.npc_visible(ui.career,p,"you") and Accounts.signed_in(ui.career): _guide_personal(ui,parent,id)
@@ -952,6 +953,102 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 # Dates are real game days; events on the same day have no invented time.
 # Public comparison uses one explicit current account per side; independent
 # modes remain keyed by person ID. No combined score or hidden skill data.
+# Distinct vector emblems are cached by kind, never by player or account.
+static var _achievement_icons: Dictionary={}
+
+static func _achievement_icon(kind: String,tint: Color) -> Texture2D:
+	if _achievement_icons.has(kind): return _achievement_icons[kind]
+	var shape := ""
+	match kind:
+		"faceit": shape="<path d='M32 13L50 22V42L32 51L14 42V22Z'/><path d='M24 39L32 23L40 39M27 33H37'/>"
+		"dm": shape="<path d='M35 13L19 34H30L27 51L46 28H34Z' fill='currentColor' stroke='none'/>"
+		"aim_peak": shape="<circle cx='32' cy='32' r='14'/><path d='M32 12V24M32 40V52M12 32H24M40 32H52'/><circle cx='32' cy='32' r='3' fill='currentColor'/>"
+		"aim_cup": shape="<path d='M23 18H41V30Q41 40 32 40Q23 40 23 30ZM23 21H16V28Q16 35 25 35M41 21H48V28Q48 35 39 35M32 40V48M23 48H41'/>"
+		"pro_title": shape="<path d='M14 24L24 31L32 17L40 31L50 24L44 43H20Z'/><path d='M21 48H43'/>"
+		"mvp": shape="<path d='M32 15L37 26L49 28L40 37L42 49L32 43L22 49L24 37L15 28L27 26Z' fill='currentColor' fill-opacity='.25'/>"
+		"top20": shape="<path d='M18 45Q7 29 20 17M46 45Q57 29 44 17M15 25L22 28M49 25L42 28M14 36L24 39M50 36L40 39M25 48H39'/><path d='M27 23H32V41M25 41H38'/>"
+		"number_one": shape="<path d='M32 13L46 19V37L32 48L18 37V19Z'/><path d='M27 24L33 21V39M26 39H39'/><path d='M23 50L19 55M41 50L45 55'/>"
+	if shape.is_empty(): return null
+	var hex := "#"+tint.to_html(false)
+	var svg := "<svg xmlns='http://www.w3.org/2000/svg' width='128' height='128' viewBox='0 0 64 64'><path d='M32 2L58 17V47L32 62L6 47V17Z' fill='#141a24' stroke='"+hex+"' stroke-opacity='.65'/><path d='M32 6L54 19V45L32 58L10 45V19Z' fill='"+hex+"' fill-opacity='.10'/><g stroke='"+hex+"' stroke-width='2.4' stroke-linejoin='round' stroke-linecap='round' fill='none'>"+shape.replace("currentColor",hex)+"</g></svg>"
+	var image := Image.new()
+	if image.load_svg_from_string(svg)!=OK: return null
+	var texture := ImageTexture.create_from_image(image)
+	_achievement_icons[kind]=texture
+	return texture
+
+static func _achievement_add(rows: Array,kind: String,caption: String,value: int,detail: String,tint: Color) -> void:
+	if value>0: rows.append({"kind":kind,"caption":caption,"value":value,"detail":detail,"tint":tint})
+
+static func _achievement_showcase(ui,parent: Control,id: String,p: Dictionary) -> void:
+	if id.is_empty() or id.begins_with("npc_alt_") or bool(p.get("is_alias",false)): return
+	var c: Dictionary=ui.career
+	var rows: Array=[]
+	var orange := Color("#ff864b")
+	var gold := Color("#efc36c")
+	# An account peak is not a personal award. Never use a previous holder's
+	# person-wide peak or merge separate accounts; show the account nickname.
+	if id=="you":
+		for slot in c.get("faceit_accounts",{}).get("own",{}):
+			var account: Variant=c["faceit_accounts"]["own"][slot]
+			if not account is Dictionary or not LinkConnections.own_public(account) or not LinkConnections.own_connected(c,str(slot)): continue
+			var peak: Variant=Accounts.value(c,str(slot),"peak_elo",0)
+			var played: Variant=Accounts.value(c,str(slot),"matches",0)
+			if (peak is int or peak is float) and int(peak)>=100 and (played is int or played is float) and int(played)>0:
+				_achievement_add(rows,"faceit",loc(ui,"Пик FACEIT","FACEIT peak"),int(peak),str(account.get("name","FACEIT"))+" · ELO",orange)
+	elif LinkConnections.public_npc(c,p):
+		var peak: Variant=p.get("peak_elo",p.get("faceit_account_payload",{}).get("peak_elo",0))
+		if (peak is int or peak is float) and int(peak)>=100 and int(p.get("matches",0))>0:
+			_achievement_add(rows,"faceit",loc(ui,"Пик FACEIT","FACEIT peak"),int(peak),str(p.get("name","FACEIT"))+" · ELO",orange)
+	var dm: Dictionary=c.get("cybershoke",{}).get("records",{}).get(id,{})
+	if dm.get("id")==id and int(dm.get("combat_version",0))==2 and int(dm.get("day",0))>0 and int(dm.get("day",0))<=int(c.get("day",1)):
+		_achievement_add(rows,"dm",loc(ui,"Рекорд DM","DM record"),int(dm.get("k",0)),str(dm.get("map",""))+" · "+str(dm.get("weapon",""))+" · "+loc(ui,"убийств / 15 мин.","kills / 15 min"),CYAN)
+	var aim: Dictionary=c.get("aim_hub",{})
+	var duels: Dictionary=aim if id=="you" else aim.get("npc_stats",{}).get(id,{})
+	if int(duels.get("played",0))>0:
+		_achievement_add(rows,"aim_peak",loc(ui,"Пик AIM HUB","AIM HUB peak"),int(duels.get("peak",0)),"ELO · 1×1",PURPLE)
+	_achievement_add(rows,"aim_cup",loc(ui,"Кубки AIM HUB","AIM HUB cups"),int(duels.get("titles" if id=="you" else "cup_titles",0)),loc(ui,"Выигранные кубки","Cups won"),PURPLE)
+	# Public professional honors already use person IDs, not account slots.
+	var honors: Dictionary=c.get("annual_awards",{}).get("honors",{}).get(id,{})
+	_achievement_add(rows,"pro_title",loc(ui,"Титулы HLTV / PRO","HLTV / PRO titles"),int(honors.get("titles",0)),loc(ui,"Официальные турниры","Official tournaments"),gold)
+	_achievement_add(rows,"mvp","MVP",int(honors.get("mvps",0)),loc(ui,"Награды турниров","Tournament awards"),Color("#eaa1cb"))
+	_achievement_add(rows,"top20","HLTV TOP 20",int(honors.get("top20",0)),loc(ui,"Годовой рейтинг","Annual rankings"),Color("#79b5e8"))
+	_achievement_add(rows,"number_one","HLTV #1",int(honors.get("number_one",0)),loc(ui,"Лучший игрок года","Player of the year"),gold)
+	var card := _identity_card(parent,gold)
+	card.name="LinkAchievementShowcase"
+	label(card,loc(ui,"Витрина достижений","Achievement showcase"),22,INK)
+	label(card,loc(ui,"Только сохранённые публичные рекорды и награды. Пики ELO относятся к аккаунтам.","Recorded public records and honors only. ELO peaks belong to accounts."),13,MUTED)
+	if rows.is_empty():
+		label(card,loc(ui,"Пока нет доступных достижений.","No available achievements yet."),14,MUTED)
+		return
+	var grid := GridContainer.new()
+	grid.columns=2
+	grid.add_theme_constant_override("h_separation",8)
+	grid.add_theme_constant_override("v_separation",8)
+	card.add_child(grid)
+	for achievement in rows:
+		var tint: Color=achievement["tint"]
+		var bg := Color("#141a24").lerp(tint,0.07)
+		var tile := panel(grid,bg)
+		var skin := style(bg,tint.darkened(0.55))
+		skin.border_width_top=2
+		skin.set_corner_radius_all(8)
+		tile.get_parent().add_theme_stylebox_override("panel",skin)
+		var mark := TextureRect.new()
+		mark.texture=_achievement_icon(str(achievement["kind"]),tint)
+		mark.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		mark.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		mark.custom_minimum_size=Vector2(0,62)
+		mark.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		tile.add_child(mark)
+		var caption := label(tile,str(achievement["caption"]),14,tint)
+		caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		var number := label(tile,str(achievement["value"]),26,INK)
+		number.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		var detail := label(tile,str(achievement["detail"]),12,MUTED)
+		detail.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	_responsive_grid(card,grid,4,2,720.0)
+
 static func _comparison_ratio(n: int,d: int,scale: float=1.0) -> Variant:
 	return float(n)*scale/float(d) if d>0 else null
 
@@ -1625,6 +1722,7 @@ static func identity(ui, parent: Control) -> void:
 	modes.add_theme_constant_override("separation",8)
 	right.add_child(modes)
 	_mode_connections(ui,modes,"you",World.profile(ui.career,"you"))
+	_achievement_showcase(ui,right,"you",World.profile(ui.career,"you"))
 	_activity_feed(ui,right,"you",World.profile(ui.career,"you"))
 	var privacy:=_identity_card(right,PURPLE)
 	label(privacy,loc(ui,"Приватность и личность","Privacy & identity"),19)
