@@ -1477,9 +1477,13 @@ static func _background_day_impl(career: Dictionary, excluded: Array, day: int, 
 				var swap: Dictionary = group[i]
 				group[i] = group[j]
 				group[j] = swap
-		else:
-			var balanced := NPCParties.balance(group,NPCParties.ids(party))
+		# Balance ordinary background matches too. An empty pinned-member list
+		# allows either team to receive any player; social parties stay together.
+		var balanced := NPCParties.balance(group,NPCParties.ids(party))
+		if balanced.size()==2 and balanced[0].size()==5 and balanced[1].size()==5:
 			group = balanced[0]+balanced[1]
+		else:
+			push_error("Could not balance background FACEIT lobby; preserving original split.")
 		group_parties.append([] if party.is_empty() else [NPCParties.ids(party)])
 		var map_name: String = Attributes.MAPS[rng.randi_range(0, Attributes.MAPS.size() - 1)]
 		groups.append(group)

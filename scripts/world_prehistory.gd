@@ -9,10 +9,11 @@ const Form = preload("res://scripts/player_form.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Life = preload("res://scripts/living_world.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
+const NPCParties = preload("res://scripts/npc_parties.gd")
 const MAPS := ["MIRAGE", "INFERNO", "ANCIENT", "NUKE", "ANUBIS"]
 const MAIN_WAVES := 20
 const ALIAS_WAVES := 10
-const VERSION := 1
+const VERSION := 2
 
 static func _total(records: Dictionary) -> int:
 	var total := 0
@@ -54,11 +55,20 @@ static func nearest_nine(pool: Array, target: int) -> Array:
 
 static func _wave(groups: Array, records: Dictionary, people: Dictionary, archive: Dictionary, day: int, rng: RandomNumberGenerator) -> bool:
 	var jobs: Array = []
-	for group in groups:
+	for group_index in range(groups.size()):
+		var group: Array = groups[group_index]
 		if group.size()!=10:
 			push_error("Invalid prehistory group size.")
 			return false
 		_mix(group, rng)
+		# Randomly shuffling ten players is not team balancing. Keep the
+		# generated lobby competitive by minimizing the average Elo gap.
+		var balanced := NPCParties.balance(group, [])
+		if balanced.size()!=2 or balanced[0].size()!=5 or balanced[1].size()!=5:
+			push_error("Could not balance prehistory lobby.")
+			return false
+		group = balanced[0] + balanced[1]
+		groups[group_index] = group
 		var map_name: String = MAPS[rng.randi_range(0, MAPS.size() - 1)]
 		jobs.append(Batch.job(group.slice(0, 5), group.slice(5, 10), map_name, int(rng.randi())))
 	var results: Array = Batch.new().run(jobs)
