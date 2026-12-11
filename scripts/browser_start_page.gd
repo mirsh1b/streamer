@@ -193,7 +193,7 @@ static func _tile(ui, parent: Control, entry: Array, primary: bool, width: float
 	content.add_child(head)
 
 	var mark := TextureRect.new()
-	mark.name = "StartSiteIcon"
+	mark.name = "TextureRect"
 	mark.texture = Art.icon(site, 64 if primary else 48)
 	mark.custom_minimum_size = Vector2(60, 60) if primary else Vector2(46, 46)
 	mark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
