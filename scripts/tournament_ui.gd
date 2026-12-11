@@ -140,6 +140,7 @@ static func build(ui) -> void:
 					for side in pair:
 						var opponent_tag:=str(e["teams"][side])
 						var team_link: Button=ui._button(opponent_tag,Callable(ui,"_open_club_page").bind(opponent_tag),false)
+						team_link.disabled=ui.match_busy or ui.activity_busy or ui.planner_running or ui.role_selecting or ui.room_open or ui.dm_waiting
 						team_link.tooltip_text="Открыть страницу "+opponent_tag
 						TeamBackdrops.button(team_link,opponent_tag)
 						fixture_row.add_child(team_link)
