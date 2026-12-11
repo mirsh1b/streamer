@@ -32,3 +32,17 @@ static func finish_group(engines: Array,parallel: bool=true) -> void:
 	# restart or fabricate a finished match.
 	for sim in engines:
 		if not sim.finished: _finish(sim)
+
+# One dependent map cannot run in parallel with its successor. It can still
+# leave the render thread free while an already initialized engine computes.
+# Call only from an explicitly locked calendar activity, with no live engine
+# published to a page. An arbitrary pool worker always stays synchronous.
+static func finish_one_cooperative(sim,tree: SceneTree) -> void:
+	if tree==null or OS.get_thread_caller_id()!=OS.get_main_thread_id():
+		_finish(sim)
+		return
+	var task:=WorkerThreadPool.add_task(func(): _finish(sim),true,"Prepared official map")
+	while not WorkerThreadPool.is_task_completed(task):
+		await tree.process_frame
+	WorkerThreadPool.wait_for_task_completion(task)
+	if not sim.finished: _finish(sim)
