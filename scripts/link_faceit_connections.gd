@@ -365,21 +365,59 @@ static func share_npc_alt(c: Dictionary,id: String,slot: String,uid: String,reci
 	row["link_disclosure_decisions"]=decisions
 	return true
 
-# Only an actual friendship-motivated account choice can trigger selective
-# consent. No extra random draw, invented relationship or global publication.
-# One decision per recipient/UID; queue refreshes and save reload cannot reroll.
-static func consider_alt_disclosure(c: Dictionary,p: Dictionary,intent: Dictionary,day: int) -> void:
-	if intent.get("reason")!="FRIENDS" or int(intent.get("day",0))!=day: return
+# A settled friendship-motivated match is the trigger, not a queue preview.
+# The same chosen friend must actually have played on the same side, with
+# valid frozen identities. No new roll, contact or public announcement.
+static func _played_with_friend(lobby: Dictionary,id: String,slot: String,uid: String,friend: String) -> bool:
+	var stamps: Variant=lobby.get("_identity_at_start")
+	if not stamps is Dictionary: return false
+	var own: Variant=stamps.get(slot)
+	if not own is Dictionary or own.get("operator_id")!=id or own.get("owner_id")!=id or own.get("slot")!=slot or own.get("account_uid")!=uid: return false
+	for side in ["ours","theirs"]:
+		var team: Variant=lobby.get(side)
+		if not team is Array or team.size()!=5: continue
+		var self_present := false
+		var friend_present := false
+		for member in team:
+			if not member is Dictionary or not member.get("id") is String: continue
+			var member_id: String=member["id"]
+			if member_id==slot: self_present=true
+			var stamp: Variant=stamps.get(member_id)
+			if stamp is Dictionary and stamp.get("operator_id")==friend and stamp.get("owner_id")==friend and stamp.get("account_uid") is String and not str(stamp["account_uid"]).is_empty(): friend_present=true
+		if self_present and friend_present: return true
+	return false
+
+# Restriction checks read only existing person-owned inboxes. They must not
+# allocate contacts or bypass a mute/block because a FACEIT friendship exists.
+static func _link_restricted(c: Dictionary,id: String,peer: String) -> bool:
+	var root: Variant=c.get("link_private_inbox")
+	if root==null: return false
+	if not root is Dictionary or root.get("version")!=1 or not root.get("people") is Dictionary: return true
+	for pair in [[id,peer],[peer,id]]:
+		var owner_uid := Identity.uid_for(str(pair[0]))
+		if not root["people"].has(owner_uid): continue
+		var inbox: Variant=root["people"][owner_uid]
+		if not inbox is Dictionary or inbox.get("owner_uid")!=owner_uid: return true
+		for field in ["blocked","muted"]:
+			var values: Variant=inbox.get(field)
+			if not values is Array or pair[1] in values: return true
+	return false
+
+# One decision per recipient/UID. Unplayed, cancelled and generated matches
+# cannot grant access; callers invoke this only after real settlement.
+static func consider_alt_disclosure(c: Dictionary,p: Dictionary,intent: Dictionary,day: int,lobby: Dictionary={}) -> void:
+	if day<1 or bool(c.get("_world_generation_active",false)) or intent.get("reason")!="FRIENDS" or int(intent.get("day",0))!=day: return
 	var id := str(p.get("id",""))
 	var slot := str(intent.get("account",""))
 	var friend := str(intent.get("friend",""))
 	if friend.is_empty() or friend==id: return
-	if not _trusted_friend(p,friend,day): return
+	if not _trusted_friend(p,friend,day) or _link_restricted(c,id,friend): return
 	var target := recipient_uid(c,friend)
 	if target.is_empty(): return
 	var raw: Variant=c.get("faceit_accounts",{}).get("npc",{}).get(slot)
 	if not raw is Dictionary: return
 	var uid := str(raw.get("account_uid",slot))
+	if not _played_with_friend(lobby,id,slot,uid,friend): return
 	var row := _alias_row(c,id,slot,uid)
 	if row.is_empty() or row.is_read_only() or bool(row.get("link_auto_disclosure_disabled",false)): return
 	var decisions: Variant=row.get("link_disclosure_decisions",{})
@@ -480,7 +518,7 @@ static func primary_request_uid(c: Dictionary,id: String) -> String:
 # An actual addressed, read LINK request, not a random daily reveal. The inbox
 # validates paired message copies and the delivery-time account UID.
 static func consider_primary_request(c: Dictionary,id: String,peer: String,raw: String,day: int,expected_uid: String="") -> bool:
-	if id=="you" or id==peer or day<1 or expected_uid.is_empty() or not is_primary_request(raw): return false
+	if id=="you" or id==peer or day<1 or expected_uid.is_empty() or not is_primary_request(raw) or _link_restricted(c,id,peer): return false
 	var recipient := recipient_uid(c,peer)
 	if recipient.is_empty(): return false
 	for p in c.get("faceit_players",[]):

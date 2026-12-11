@@ -1041,7 +1041,7 @@ static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionar
 					continue
 				var before_elo:=int(record["elo"])
 				_append(record, details[id], int(deltas.get(id, delta if is_ours else -delta)))
-				Accounts.record_alt_usage(person,record,details[id],lobby)
+				Accounts.record_alt_usage(person,record,details[id],lobby,false,career)
 				MatchArchive.record_elo(career,match_id,details[id])
 				Moderation.record_npc_loss(career,record,details[id],result,int(career["day"]))
 				if bool(record.get("darknet_contract",false)):
@@ -1263,7 +1263,7 @@ static func _background_day_impl(career: Dictionary, excluded: Array, day: int, 
 			var record: Dictionary = Accounts.alias_record(career, id) if id != person["id"] else person
 			var before_elo:=int(record["elo"])
 			_append(record, entry, int(deltas[id]))
-			Accounts.record_alt_usage(person,record,entry,{},true)
+			Accounts.record_alt_usage(person,record,entry,jobs[n]["lobby"],true,career)
 			MatchArchive.record_elo(career,match_id,entry)
 			Moderation.record_npc_loss(career,record,entry,result,day)
 			if bool(record.get("darknet_contract",false)):
@@ -1467,7 +1467,7 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 		if int(entry.get("kills",0))>=35 and not news_card.is_empty(): entry["news_match"]=news_card
 		var before_elo:=int(record["elo"])
 		_append(record, entry, int(deltas.get(id, 0)))
-		Accounts.record_alt_usage(person,record,entry,lobby)
+		Accounts.record_alt_usage(person,record,entry,lobby,false,career)
 		MatchArchive.record_elo(career,match_id,entry)
 		Moderation.record_npc_loss(career,record,entry,result,day)
 		if bool(record.get("darknet_contract",false)):

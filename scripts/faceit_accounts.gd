@@ -670,7 +670,7 @@ static func daily_alt_intent(c: Dictionary,p: Dictionary,day: int,alternatives: 
 		if selected==str(p["id"]) and not bool(p.get("faceit_no_account",false)): return cached
 		if alternatives.any(func(row): return str(row.get("id",""))==selected and not bool(row.get("darknet_contract",false)) and not row.has("retired_day")): return cached
 	var intent := AltPolicy.choose(c,p,alternatives,day)
-	LinkConsent.consider_alt_disclosure(c,p,intent,day)
+	# A plan does not itself disclose anything; settlement checks real teammates.
 	diary[key]=intent
 	for old in diary.keys():
 		if not str(old).is_valid_int() or int(old)<day-4: diary.erase(old)
@@ -707,7 +707,7 @@ static func freeze_alt_motives(c: Dictionary,lobby: Dictionary,day: int,teams: A
 
 # Write only after real settlement. Old saves/rooms never acquire fabricated
 # motives; the account's match history and ELO remain the authoritative ledger.
-static func record_alt_usage(person: Dictionary,record: Dictionary,entry: Dictionary,lobby: Dictionary = {},background: bool = false) -> void:
+static func record_alt_usage(person: Dictionary,record: Dictionary,entry: Dictionary,lobby: Dictionary = {},background: bool = false,c: Dictionary={}) -> void:
 	var id := str(record.get("id",""))
 	if id==str(person.get("id","")) or not id.begins_with("npc_alt_"): return
 	var day := int(entry.get("day",1))
@@ -730,6 +730,8 @@ static func record_alt_usage(person: Dictionary,record: Dictionary,entry: Dictio
 	usage["events"]=events
 	usage["totals"]=totals
 	record["alt_usage"]=usage
+	if reason=="FRIENDS" and not c.is_empty() and not bool(record.get("darknet_contract",false)):
+		LinkConsent.consider_alt_disclosure(c,person,motive,day,lobby)
 
 # Only a successful private ASK discloses a past reason. Identity evidence by
 # itself does not reveal the NPC's private mood or the account's future intent.
