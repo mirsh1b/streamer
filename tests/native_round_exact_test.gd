@@ -55,10 +55,8 @@ func _initialize() -> void:
 			for i in range(10):
 				var row: Dictionary=x["player_rounds"][i]
 				var kd:=int(row["kills"])-int(row["deaths"])
-				var legacy_momentum:=a.round_balance_model==1
-				var momentum_per_kd:=EngineModel.ROUND_MOMENTUM_LEGACY_PER_KD if legacy_momentum else EngineModel.ROUND_MOMENTUM_PER_KD
-				var momentum_limit:=EngineModel.ROUND_MOMENTUM_LEGACY_LIMIT if legacy_momentum else EngineModel.ROUND_MOMENTUM_LIMIT
-				var expected_form:=clampf(form_before[i]*EngineModel.ROUND_MOMENTUM_DECAY+float(kd)*momentum_per_kd,-momentum_limit,momentum_limit)
+				var momentum_per_kd:=EngineModel.ROUND_MOMENTUM_LEGACY_PER_KD if a.round_balance_model==1 else EngineModel.ROUND_MOMENTUM_PER_KD
+				var expected_form:=clampf(form_before[i]*EngineModel.ROUND_MOMENTUM_DECAY+float(kd)*momentum_per_kd,-EngineModel.ROUND_MOMENTUM_LIMIT,EngineModel.ROUND_MOMENTUM_LIMIT)
 				assert(is_equal_approx(float(a.players[i]["form"]),expected_form),"K/D momentum formula drifted for player "+str(i))
 			for event in x["events"]:
 				var kind:=str(event.get("type",""))
@@ -69,6 +67,7 @@ func _initialize() -> void:
 			if str(x["reason"])=="TIME EXPIRED":
 				timer_expiries+=1
 				if int(x["our_kills"])+int(x["enemy_kills"])<6: timeouts_before_six_kills+=1
+			assert(x["events"]==y["events"],"Native/fallback combat event trace diverged")
 			if x!=y or a.rng.state!=b.rng.state or a.players!=b.players or a.result!=b.result:
 				printerr("MISMATCH trial ",trial," round ",count," native ",b.native_round_count," seed ",job["seed"]," format ",lobby["overtime_rules_version"]," model ",lobby["round_balance_model"])
 				printerr(JSON.stringify(x));printerr(JSON.stringify(y));printerr(a.rng.state," / ",b.rng.state)
