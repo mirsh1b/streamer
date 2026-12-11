@@ -517,6 +517,7 @@ const RU := {
 	"Negotiation: %s · commitment %+.2f · tension %.1f": "Переговоры: %s · настрой %+.2f · напряжение %.1f",
 	"PREFERRED: %s · INDIVIDUAL PROFICIENCY": "ОСНОВНАЯ: %s · МАСТЕРСТВО РОЛИ",
 	"%.1f / 100  ·  %d games": "%.1f / 100 · игр: %d",
+	"MAIN ROLE": "ОСНОВНАЯ РОЛЬ",
 	"30D": "30 ДН.",
 	"365D": "365 ДН.",
 	"%d maps": "%d карт",
