@@ -60,3 +60,6 @@
 
 
 - Reading realism: the shared policy estimates actual chat visits using the existing activity state and personality (mobile checks are rare, never during sleep/live match/team practice). Only retained recent messages are considered for passive reads; old legacy receipts have no invented dates. DARKNET freeform understanding is keyword-based and delayed response jobs remain inside active records; no promise of automatic response after contract closure. FACEIT passive reads do not create communication suspicion or relationship points. No full Godot or persistence execution in this pass.
+
+
+- Conversation pacing: short closings use a finite bilingual phrase set; not general natural language comprehension. Existing hourly social tick governs timing resolution; no synthetic typing or future receipt. Ordinary deferred replies require available time and may expire; legacy pending jobs remain compatible. Actual runtime, friendship pacing/balance regression and save/load checks remain open.

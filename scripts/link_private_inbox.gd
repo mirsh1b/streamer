@@ -303,7 +303,7 @@ static func tick(c: Dictionary) -> bool:
 			pending.erase(raw)
 			continue
 		var before := int(s["dialogue_serial"])
-		if Dialogue.tick(c,s,func(id: String) -> String: return presence(c,id),func(id: String) -> Dictionary: return _context(c,s,id,owner)):
+		if Dialogue.tick(c,s,func(id: String) -> String: return presence(c,id),func(id: String) -> Dictionary: return _context(c,s,id,owner),func(id: String,serial: int,at: int): _sync_deferred_read(c,owner,id,serial,at)):
 			_stamp_new(c,s,owner,before)
 			changed=true
 		if s["delayed_dm"].is_empty(): pending.erase(raw)
@@ -439,3 +439,22 @@ static func mark_visible(c: Dictionary,id: String,serials: Array,owner: String="
 	if not other.is_empty():
 		changed=SocialEvents.mark_receipts(c,owner,id,selected,other["dm_threads"].get(owner,[]),other["dialogue_feed"],now)>0 or changed
 	return changed
+
+
+# A deferred first visit changes the sender's delivery before a reply exists.
+# Mirror only the authenticated original receipt, not the whole conversation.
+static func _sync_deferred_read(c: Dictionary,owner: String,reader: String,serial: int,at: int) -> void:
+	if reader=="you" or not can_message(c,reader,owner): return
+	var own:=existing_state(c,owner)
+	var other:=existing_state(c,reader)
+	if own.is_empty() or other.is_empty(): return
+	var sent: Dictionary={}
+	for row in Dialogue.thread_messages(own,reader):
+		if row.get("source")=="PLAYER" and int(row.get("serial",-1))==serial and row.get("delivery")=="READ":
+			sent=row
+			break
+	if sent.is_empty(): return
+	for row in Dialogue.thread_messages(other,owner):
+		if SocialEvents.paired(reader,owner,row,sent,at).is_empty(): continue
+		mark_visible(c,owner,[int(row.get("serial",0))],reader)
+		break

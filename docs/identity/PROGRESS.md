@@ -167,3 +167,6 @@ Stage 8A increment: public LINK projections reject locked/contract accounts (82a
 
 - [x] 7B.2b increment: common historical LINK disclosure projection in FACEIT recognition, unified suspicion dossier/private contact action, exact-visible communication mirror validation, removal of legacy guessed verification metadata from new complaints. Local targeted checks 21/21 + 14/14; production hooks reviewed statically. See [STAGE_07.md](STAGE_07.md).
 - [ ] 7 final gate: current full project compile, real UI/save and account transfer/revocation/social lifecycle, legacy backend and performance audit. Stage 7 remains IN PROGRESS; no previous stages closed, no world simulation or CI dispatch.
+
+
+- [ ] Conversation pacing: exact short acknowledgment/closing detection; ordinary new conversation can wait for a first NPC visit, then separate response delay; active conversations can still answer promptly. Existing explicit competitive action paths and spam moderation remain separate. Deferred positive friendship credit retained only on actual eligible response; jobs check already-answered serials and expire through existing rules. LINK synchronizes first delayed read via authenticated mirrored message, not reply or whole-thread watermark. No tests/simulation/CI; static review only.

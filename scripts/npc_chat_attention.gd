@@ -48,3 +48,22 @@ static func asks(raw: String) -> bool:
 
 static func reply_delay(reader: String,scope: String,serial: int,traits: Dictionary) -> int:
 	return 15+floori(float(100-clampi(int(traits.get("sociability",40)),0,100))*0.6)+posmod((reader+scope+str(serial)+"/reply").hash(),46)
+
+
+# Exact short closings, not substring matches: "спасибо, а когда?" remains a
+# question. A closing is not a request for a further generic reply.
+static func closing(raw: String) -> bool:
+	var value:=raw.strip_edges().to_lower()
+	if value.contains("?"): return false
+	for mark in [".","!",",","…","👍","👌"]:
+		value=value.replace(mark," ").strip_edges()
+	value=" ".join(value.split(" ",false))
+	return value in ["","ок","окей","ок ок","понял","поняла","ясно","спасибо","спс","спасибо большое","хорошо","ладно","договорились","принято","удачи","до связи","до встречи","gg","гг","ok","okay","got it","understood","thanks","thank you","ty","alright","sure","see you","good luck","noted"]
+
+static func active_conversation(history: Array,now: int) -> bool:
+	for row in history:
+		if not row is Dictionary: continue
+		var age:=now-int(row.get("minute",now))
+		if age>20: break
+		if age>=0 and row.get("source")=="DIRECT" and (row.has("reply") or row.has("text")): return true
+	return false

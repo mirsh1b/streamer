@@ -218,6 +218,12 @@ static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status:
 	var answer := {}
 	var topic := Chat.topic(value)
 	var recall := action.is_empty() and LinkMemory.wants_recall(value)
+	var attention=load("res://scripts/npc_chat_attention.gd")
+	var closing: bool=action.is_empty() and not recall and attention.closing(value)
+	# Only ordinary conversation is paced. Immediate competitive action,
+	# spam moderation, apologies and praise keep their established rules.
+	var paced: bool=action.is_empty() and not closing and topic not in ["INSULT","APOLOGY","PRAISE","PLAY","FRIEND"] and _ordinary_message({"text":value,"topic":topic}) and not attention.active_conversation(history,now)
+	var deferred: bool=allowed and paced and not removed and count<3
 	var context_text := value
 	# Explicit follow-up questions inherit the last actual discussion topic,
 	# not an invented memory. Action requests are never inferred from context.
@@ -232,10 +238,10 @@ static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status:
 		answer = {"ru":"Хватит. Я удаляю тебя из друзей, не пиши пока.","en":"Enough. I'm removing you from my friends list. Give me some space."}
 		if style(id)=="IMPULSIVE":
 			answer = {"ru":"всё, заебал. удаляю, не пиши пока","en":"Enough spam. I'm removing you. Leave me alone for now."}
-	elif allowed and recall and count<3:
+	elif allowed and not deferred and not closing and recall and count<3:
 		var candidate := LinkMemory.recall(s,id,topic,history,now)
 		if not Policy.recently_replied(history,candidate): answer=candidate
-	elif allowed:
+	elif allowed and not deferred and not closing:
 		for attempt in range(16):
 			var candidate := Chat.reply(id,context_text,status,detail,relation,authority,friend,count,serial+attempt)
 			if not action.is_empty():
@@ -244,7 +250,7 @@ static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status:
 				answer = candidate
 				break
 	var feed: Array = s["dialogue_feed"]
-	var outgoing := {"id":id,"source":"PLAYER","text":value,"topic":topic,"minute":now,"serial":serial,"delivery":"READ" if allowed or removed else "UNREAD","deferred_considered":true}
+	var outgoing := {"id":id,"source":"PLAYER","text":value,"topic":topic,"minute":now,"serial":serial,"delivery":"READ" if (allowed and not deferred) or removed else "UNREAD","deferred_considered":true}
 	if outgoing["delivery"]=="READ": outgoing["read_minute"]=now
 	var communication_pair: Variant=context.get(Communication.STAMP)
 	if Communication.valid_pair(communication_pair): outgoing[Communication.STAMP]=communication_pair.duplicate()
@@ -272,8 +278,9 @@ static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status:
 	# Admission is decided once using the same public inbox attention model.
 	if removed:
 		if s.get("delayed_dm") is Dictionary: s["delayed_dm"].erase(id)
-	elif not allowed and count<3 and action.is_empty() and status not in ["ONLINE","PARTY","QUEUED FOR FACEIT","RETIRED","BANNED"]:
-		_queue_delayed(s,id,outgoing,relation,context,authority,now)
+	elif not closing and count<3 and action.is_empty() and (deferred or (not allowed and status not in ["ONLINE","PARTY","QUEUED FOR FACEIT","RETIRED","BANNED"])):
+		var positive:=deferred and friend and not recall and topic not in ["INSULT","APOLOGY","PLAY","OTHER","FRIEND"]
+		_queue_delayed(s,id,outgoing,relation,context,authority,now,deferred,positive)
 	relation["last_contact"] = now
 	relation["messages"] = int(relation["messages"])+1
 	# No trust farming from repeated messages, or while the NPC is ignoring chat.
@@ -360,8 +367,9 @@ static func _ordinary_message(msg: Dictionary) -> bool:
 	var raw := str(msg.get("text",""))
 	return not raw.is_empty() and not str(msg.get("topic",Chat.topic(raw))) in ["PLAY","FRIEND","INSULT"] and not Chat.Situations.party_intent(raw) and not Chat.Situations.friend_intent(raw)
 
-static func _queue_delayed(s: Dictionary,id: String,msg: Dictionary,relation: Dictionary,context: Dictionary,authority: float,now: int) -> void:
+static func _queue_delayed(s: Dictionary,id: String,msg: Dictionary,relation: Dictionary,context: Dictionary,authority: float,now: int,paced: bool=false,positive: bool=false) -> void:
 	if not can_write(s,id) or not _ordinary_message(msg) or now<int(relation.get("silence_until",-1)): return
+	if load("res://scripts/npc_chat_attention.gd").closing(str(msg.get("text",""))): return
 	if int(relation.get("tension",0))>=60 or int(relation.get("trust",40))<=20: return
 	var friend: bool=id in s["friends"]
 	if not friend and context.is_empty(): return
@@ -377,7 +385,9 @@ static func _queue_delayed(s: Dictionary,id: String,msg: Dictionary,relation: Di
 		if int(item.get("serial",-2))==serial: return
 	items=items.filter(func(item): return int(item.get("expires",0))>now)
 	if items.size()>=3: return
-	items.append({"serial":serial,"due":sent+30+posmod((id+str(serial)+"/delayed").hash(),91),"expires":sent+2880,"authority":authority,"context":context.duplicate(),"friend_at_send":friend})
+	var delay:=30+posmod((id+str(serial)+"/delayed").hash(),91)
+	if paced: delay=5+posmod((id+str(serial)+"/first-visit").hash(),26)
+	items.append({"serial":serial,"due":sent+delay,"expires":sent+2880,"authority":authority,"context":context.duplicate(),"friend_at_send":friend,"positive_at_send":positive})
 	items.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a["serial"])<int(b["serial"]))
 	pending[id]=items
 
@@ -412,7 +422,7 @@ static func _recover_delayed(c: Dictionary,s: Dictionary,context_for: Callable,n
 
 # Deliver at most one original message per existing social tick. The exact
 # serial is resolved in both ledgers; no match actions or trust farming.
-static func _deliver_delayed(c: Dictionary,s: Dictionary,status_for: Callable,now: int,context_for: Callable=Callable()) -> bool:
+static func _deliver_delayed(c: Dictionary,s: Dictionary,status_for: Callable,now: int,context_for: Callable=Callable(),read_for: Callable=Callable()) -> bool:
 	if not status_for.is_valid(): return false
 	var pending: Dictionary=s.get("delayed_dm",{})
 	for id in pending.keys():
@@ -441,7 +451,8 @@ static func _deliver_delayed(c: Dictionary,s: Dictionary,status_for: Callable,no
 			if msg.get("source","")=="PLAYER" and int(msg.get("serial",-1))==int(entry.get("serial",-2)) and msg.get("delivery","") in ["READ","UNREAD"]:
 				outgoing=msg
 				break
-		if outgoing.is_empty():
+		var already_answered:=history.any(func(msg): return msg.get("source")=="DIRECT" and int(msg.get("reply_to_serial",-1))==int(entry.get("serial",-2)))
+		if outgoing.is_empty() or already_answered or load("res://scripts/npc_chat_attention.gd").closing(str(outgoing.get("text",""))):
 			items.pop_front()
 			if items.is_empty(): pending.erase(id)
 			continue
@@ -452,7 +463,22 @@ static func _deliver_delayed(c: Dictionary,s: Dictionary,status_for: Callable,no
 				pending.erase(id)
 				continue
 			context=live_context
-		if not Policy.allow_deferred_reply(str(id),status,now,history,relation,context): continue
+		var attention=load("res://scripts/npc_chat_attention.gd")
+		var personality:=traits(str(id))
+		var scope:=str(context.get("sender_account","main"))
+		if outgoing.get("delivery")=="UNREAD":
+			if not attention.visit(str(id),scope,status,now,personality,relation): continue
+			if not attention.mature(str(id),scope,int(outgoing.get("minute",now)),now,int(entry["serial"]),status): continue
+			_mark_outgoing_read(s,str(id),int(entry["serial"]),now)
+			entry["due"]=now+int(attention.reply_delay(str(id),scope,int(entry["serial"]),personality))
+			if read_for.is_valid(): read_for.call(str(id),int(entry["serial"]),now)
+			return true
+		# An independently read message may already be awaiting a reply.
+		# Do not reply before its first read + personal response interval.
+		var read_at: Variant=outgoing.get("read_minute")
+		if (read_at is int or read_at is float) and int(read_at)>=int(outgoing.get("minute",0)):
+			if now<int(read_at)+int(attention.reply_delay(str(id),scope,int(entry["serial"]),personality)): continue
+		if not status in attention.FREE or not Policy.allow_deferred_reply(str(id),status,now,history,relation,context): continue
 		var serial := int(s["dialogue_serial"])+1
 		var answer := {}
 		if bool(outgoing.get("recall",false)):
@@ -470,11 +496,7 @@ static func _deliver_delayed(c: Dictionary,s: Dictionary,status_for: Callable,no
 			entry["due"]=now+60
 			continue
 		var thread: Array=s.get("dm_threads",{}).get(id,[])
-		for ledger in [thread,s["dialogue_feed"]]:
-			for msg in ledger:
-				if msg.get("source","")=="PLAYER" and msg.get("id","")==id and int(msg.get("serial",-1))==int(entry["serial"]):
-					msg["delivery"]="READ"
-					if not msg.has("read_minute"): msg["read_minute"]=now
+		_mark_outgoing_read(s,str(id),int(entry["serial"]),now)
 		items.pop_front()
 		if items.is_empty(): pending.erase(id)
 		var incoming := {"id":id,"source":"DIRECT","reply":answer,"topic":str(outgoing.get("topic","OTHER")),"minute":now,"serial":serial,"reply_to_serial":int(entry["serial"]),"discussion_answer":not bool(outgoing.get("recall",false))}
@@ -489,6 +511,13 @@ static func _deliver_delayed(c: Dictionary,s: Dictionary,status_for: Callable,no
 		s["dialogue_feed"]=s["dialogue_feed"].slice(0,160)
 		s["dialogue_serial"]=serial
 		relation["last_contact"]=now
+		# A previously eligible positive conversation earns the existing daily
+		# friendship credit only after a real reply, never for a silent read.
+		if bool(entry.get("positive_at_send",false)) and id in s["friends"]:
+			var link: Dictionary=s.get("friend_links",{}).get(id,{})
+			if int(c.get("day",1))>int(link.get("last_positive_day",-1)):
+				adjust(s,str(id),1,0,-1)
+				remember_friendship(c,s,str(id),true)
 		return true
 	return false
 
@@ -506,13 +535,13 @@ static func mark_read(s: Dictionary,id: String,_c: Dictionary={}) -> void:
 		s["link_seen"][id]=maxi(int(s["link_seen"].get(id,0)),int(history[0].get("serial",0)))
 		# Legacy watermark is not proof of actual message exposure.
 
-static func tick(c: Dictionary, s: Dictionary, status_for: Callable = Callable(), context_for: Callable = Callable()) -> bool:
+static func tick(c: Dictionary, s: Dictionary, status_for: Callable = Callable(), context_for: Callable = Callable(),read_for: Callable=Callable()) -> bool:
 	var now := minute(c)
 	if now - int(s["last_social_tick"]) < 60:
 		return false
 	s["last_social_tick"] = now
 	_recover_delayed(c,s,context_for,now)
-	if _deliver_delayed(c,s,status_for,now,context_for): return true
+	if _deliver_delayed(c,s,status_for,now,context_for,read_for): return true
 	# LINK has a real second inbox; its recipient-side visits are processed
 	# there. Account-local FACEIT uses this projection of the NPC inbox.
 	var read_changed:=false
@@ -647,6 +676,18 @@ static func _passive_account_read(s: Dictionary,status_for: Callable,context_for
 		for ledger in [threads.get(id,[]),s.get("dialogue_feed",[])]:
 			for row in ledger:
 				if not row is Dictionary or row.get("id")!=id or row.get("source")!="PLAYER" or not int(row.get("serial",-1)) in serials or row.get("delivery")!="UNREAD": continue
+				row["delivery"]="READ"
+				row["read_minute"]=now
+				changed=true
+	return changed
+
+
+static func _mark_outgoing_read(s: Dictionary,id: String,serial: int,now: int) -> bool:
+	var changed:=false
+	for ledger in [s.get("dm_threads",{}).get(id,[]),s.get("dialogue_feed",[])]:
+		for row in ledger:
+			if not row is Dictionary or row.get("id")!=id or row.get("source")!="PLAYER" or int(row.get("serial",-1))!=serial: continue
+			if row.get("delivery")!="READ":
 				row["delivery"]="READ"
 				row["read_minute"]=now
 				changed=true
