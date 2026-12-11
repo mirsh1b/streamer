@@ -1,6 +1,6 @@
 extends RefCounted
 const Encounters=preload("res://scripts/identity_encounters.gd")
-const AccountSuspicion=preload("res://scripts/identity_account_suspicion.gd")
+const BoostEvidence=preload("res://scripts/identity_boost_evidence.gd")
 const Memory=preload("res://scripts/identity_encounter_memory.gd")
 const INK:=Color("#ededed")
 const MUTED:=Color("#adadad")
@@ -45,7 +45,7 @@ static func build(ui,parent: Control,profile: Dictionary,id: String) -> void:
 	var target: String=raw_uid
 	var raw_history: Variant=ui.career.get("faceit_history",[])
 	var day: int=int(ui.career.get("day",1))
-	_account_changes(ui,card,target,day,ru)
+	_account_changes(ui,card,target,day,ru,BoostEvidence.history(ui.career))
 	var history:=Memory.history(ui.career,"you",raw_history if raw_history is Array else [],day)
 	var views:=Encounters.recent(ui.career,"you",history,day)
 	var candidates: Dictionary={}
@@ -106,8 +106,9 @@ static func build(ui,parent: Control,profile: Dictionary,id: String) -> void:
 	)
 
 
-static func _account_changes(ui,parent: Control,uid: String,day: int,ru: bool) -> void:
-	var report:=AccountSuspicion.summary(ui.career,"you",uid,day)
+static func _account_changes(ui,parent: Control,uid: String,day: int,ru: bool,history_rows: Array) -> void:
+	var dossier:=BoostEvidence.dossier(ui.career,"you",uid,history_rows,day)
+	var report: Dictionary=dossier["summary"]
 	if report["state"]=="UNKNOWN" and int(report["support"])+int(report["counter"])+int(report["rumors"])+int(report.get("ambiguous",0))==0: return
 	var pane:=VBoxContainer.new()
 	pane.name="AccountChangeEvidence"
@@ -128,7 +129,7 @@ static func _account_changes(ui,parent: Control,uid: String,day: int,ru: bool) -
 			"COMMUNICATION": labels.append("общение" if ru else "communication")
 	if not labels.is_empty(): _text(ui,pane,", ".join(labels),12,INK)
 	_text(ui,pane,"Это не доказательство буста или смены владельца. Форма, роль и случайность тоже меняются." if ru else "This is not proof of boosting or ownership change. Form, roles and chance also vary.",11,MUTED)
-	var timeline:=AccountSuspicion.timeline(ui.career,"you",uid,day)
+	var timeline: Array=dossier["timeline"]
 	if timeline.is_empty(): return
 	var toggle:=Button.new()
 	toggle.name="AccountEvidenceHistoryToggle"
