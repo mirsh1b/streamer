@@ -18,6 +18,7 @@ const FaceitRules = preload("res://scripts/faceit_rules.gd")
 const Roles = preload("res://scripts/role_system.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
 const RankedPsychology = preload("res://scripts/npc_parties.gd")
+const Special = preload("res://scripts/special_npc.gd")
 
 
 # Called only by the match room after claiming the completion.
@@ -53,6 +54,18 @@ static func apply_faceit_result(career: Dictionary, pending_lobby: Dictionary, r
 		career["streak"] = mini(0, int(career.get("streak", 0)) - 1)
 
 	FaceitWorld.apply_match(career, pending_lobby, result, false)
+	# Publish a Papich reaction from the actual settled NPC history before the
+	# news snapshot is captured. The daily feed still owns cooldown/queue rules.
+	var special_griefed := false
+	for row in board:
+		if row is Dictionary and str(row.get("id",""))==Special.ID and not str(row.get("griefed_by","")).is_empty():
+			special_griefed=true
+			break
+	if special_griefed:
+		for raw in career.get("faceit_players",[]):
+			if raw is Dictionary and Special.is_identity(str(raw.get("id",""))):
+				Special.daily_post(raw,int(career.get("day",1)))
+				break
 	var personal: Dictionary = result["scoreboard"][0]
 	var role_data := Roles.player_data(career)
 	Roles.experience(role_data, str(personal["role"]), 0.45 if bool(result["won"]) else 0.30)
