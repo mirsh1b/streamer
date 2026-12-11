@@ -105,59 +105,59 @@ Roster snapshot: 54b3bdcc07e3cd40aa6397923c8e0d2f2fe9074d. 1350 total seed entri
 | npc_0102 | Grim | PRO | DIRECT | https://www.hltv.org/news/44141 | V9 |
 | npc_0103 | hallzerk | PRO | DIRECT | https://www.hltv.org/news/35096 | V9 |
 | npc_0104 | JT | PRO | DIRECT_EXCERPT | https://www.hltv.org/news/45197 | V11 |
-| npc_0105 | Kvem | PRO | ROSTER_ONLY | — | Procedural |
-| npc_0106 | nicx | PRO | ROSTER_ONLY | — | Procedural |
+| npc_0105 | Kvem | PRO | THIRD_PARTY | https://www.hltv.org/news/43172 | V14 |
+| npc_0106 | nicx | PRO | ROSTER_ONLY | — | V14 (fiction) |
 | npc_0107 | Ag1l | PRO | ROSTER_ONLY | — | V12 (fiction) |
-| npc_0108 | aragornN | PRO | ROSTER_ONLY | — | Procedural |
-| npc_0109 | krazy | PRO | ROSTER_ONLY | — | Procedural |
+| npc_0108 | aragornN | PRO | ROSTER_ONLY | — | V14 (fiction) |
+| npc_0109 | krazy | PRO | ROSTER_ONLY | — | V14 (fiction) |
 | npc_0110 | MUTiRiS | PRO | DIRECT_EXCERPT | https://www.hltv.org/news/45256 | V11 |
 | npc_0111 | story | PRO | DIRECT_EXCERPT | https://www.hltv.org/news/41017 | V13 |
 | npc_0112 | br0 | PRO | DIRECT_EXCERPT | https://www.hltv.org/news/37148 | V13 |
-| npc_0113 | Jeorge | PRO | ROSTER_ONLY | — | Procedural |
+| npc_0113 | Jeorge | PRO | ROSTER_ONLY | — | V14 (fiction) |
 | npc_0114 | oSee | PRO | DIRECT_EXCERPT | https://www.hltv.org/news/43761 | V11 |
 | npc_0115 | Sonic | PRO | DIRECT_EXCERPT | https://www.hltv.org/news/38401 | V13 |
-| npc_0116 | hypex | PRO | ROSTER_ONLY | — | Procedural |
-| npc_0117 | Tauson | PRO | ROSTER_ONLY | — | Procedural |
+| npc_0116 | hypex | PRO | DIRECT_EXCERPT | https://www.hltv.org/news/44788 | V14 |
+| npc_0117 | Tauson | PRO | DIRECT_EXCERPT | https://www.hltv.org/news/43020 | V14 |
 | npc_0118 | ztr | PRO | DIRECT_EXCERPT | https://www.hltv.org/news/32790 | V11 |
 | npc_0119 | chelo | PRO | ROSTER_ONLY | — | V12 (fiction) |
-| npc_0120 | noway | PRO | ROSTER_ONLY | — | Procedural |
+| npc_0120 | noway | PRO | ROSTER_ONLY | — | V14 (fiction) |
 | npc_0121 | skullz | PRO | DIRECT_EXCERPT | https://www.hltv.org/news/39405 | V12 |
 | npc_0122 | try | PRO | DIRECT_EXCERPT | https://www.hltv.org/news/45955 | V11 |
 | npc_0123 | VINI | PRO | DIRECT | https://www.hltv.org/news/43253 | V9 |
 | npc_0124 | ArtFr0st | PRO | DIRECT_EXCERPT | https://www.hltv.org/news/43057 | V13 |
 | npc_0125 | Boombl4 | PRO | DIRECT | https://www.hltv.org/news/43935 | V9 |
-| npc_0126 | d1Ledez | PRO | ROSTER_ONLY | — | Procedural |
+| npc_0126 | d1Ledez | PRO | ROSTER_ONLY | — | V14 (fiction) |
 | npc_0127 | Magnojez | PRO | DIRECT | https://www.hltv.org/news/41719 | V8 |
-| npc_0128 | S1ren | PRO | ROSTER_ONLY | — | Procedural |
-| npc_0129 | dav1g | PRO | ROSTER_ONLY | — | Procedural |
-| npc_0130 | MartinezSa | PRO | ROSTER_ONLY | — | Procedural |
+| npc_0128 | S1ren | PRO | DIRECT_EXCERPT | https://www.hltv.org/news/45496 | V14 |
+| npc_0129 | dav1g | PRO | ROSTER_ONLY | — | V14 (fiction) |
+| npc_0130 | MartinezSa | PRO | ROSTER_ONLY | — | V14 (fiction) |
 | npc_0131 | mopoz | PRO | DIRECT_EXCERPT | https://www.hltv.org/news/42851 | V13 |
-| npc_0132 | sausol | PRO | ROSTER_ONLY | — | Procedural |
-| npc_0133 | dukefissura | PRO | ROSTER_ONLY | — | Procedural |
-| npc_0134 | frontales | PRO | ROSTER_ONLY | — | Procedural |
-| npc_0135 | kAlash | PRO | ROSTER_ONLY | — | Procedural |
-| npc_0136 | mizu | PRO | ROSTER_ONLY | — | Procedural |
+| npc_0132 | sausol | PRO | ROSTER_ONLY | — | V14 (fiction) |
+| npc_0133 | dukefissura | PRO | ROSTER_ONLY | — | V14 (fiction) |
+| npc_0134 | frontales | PRO | ROSTER_ONLY | — | V14 (fiction) |
+| npc_0135 | kAlash | PRO | ROSTER_ONLY | — | V14 (fiction) |
+| npc_0136 | mizu | PRO | ROSTER_ONLY | — | V14 (fiction) |
 | npc_0137 | JBa | PRO | THIRD_PARTY | https://www.hltv.org/news/38380 | V13 |
 | npc_0138 | s1n | PRO | DIRECT_EXCERPT | https://www.hltv.org/news/40283 | V13 |
 | npc_0139 | slaxz- | PRO | ROSTER_ONLY | — | V13 (fiction) |
 | npc_0140 | Swisher | PRO | DIRECT_EXCERPT | https://www.hltv.org/news/39093 | V13 |
 | npc_0141 | blameF | PRO | DIRECT | https://www.hltv.org/news/27143 | V9 |
 | npc_0142 | fEAR | PRO | DIRECT_EXCERPT | https://www.hltv.org/news/40343 | V11 |
-| npc_0143 | jackasmo | PRO | ROSTER_ONLY | — | Procedural |
+| npc_0143 | jackasmo | PRO | ROSTER_ONLY | — | V14 (fiction) |
 | npc_0144 | jambo | PRO | ROSTER_ONLY | — | V13 (fiction) |
-| npc_0145 | bobeksde | PRO | ROSTER_ONLY | — | Procedural |
-| npc_0146 | dex | PRO | ROSTER_ONLY | — | Procedural |
+| npc_0145 | bobeksde | PRO | ROSTER_ONLY | — | V14 (fiction) |
+| npc_0146 | dex | PRO | ROSTER_ONLY | — | V14 (fiction) |
 | npc_0147 | JW | PRO | DIRECT | https://www.hltv.org/news/44062 | V10 |
 | npc_0148 | nitr0 | PRO | DIRECT | https://www.hltv.org/news/45526 | V9 |
-| npc_0149 | maxster | PRO | ROSTER_ONLY | — | Procedural |
-| npc_0150 | Ro1f | PRO | ROSTER_ONLY | — | Procedural |
+| npc_0149 | maxster | PRO | ROSTER_ONLY | — | V14 (fiction) |
+| npc_0150 | Ro1f | PRO | ROSTER_ONLY | — | V14 (fiction) |
 | npc_0151 | INS | PRO | DIRECT_EXCERPT | https://www.hltv.org/news/44807 | V11 |
 | npc_0152 | jks | PRO | DIRECT | https://www.hltv.org/news/44739 | V9 |
-| npc_0153 | nettik | PRO | ROSTER_ONLY | — | Procedural |
+| npc_0153 | nettik | PRO | ROSTER_ONLY | — | V14 (fiction) |
 | npc_0154 | regali | PRO | ROSTER_ONLY | — | V12 (fiction) |
 | npc_0155 | Vexite | PRO | ROSTER_ONLY | — | V12 (fiction) |
-| npc_0156 | kashl1d | PRO | ROSTER_ONLY | — | Procedural |
-| npc_0157 | qw1nk1 | PRO | ROSTER_ONLY | — | Procedural |
+| npc_0156 | kashl1d | PRO | ROSTER_ONLY | — | V14 (fiction) |
+| npc_0157 | qw1nk1 | PRO | ROSTER_ONLY | — | V14 (fiction) |
 | npc_0158 | relaxxie | PRO | ROSTER_ONLY | — | Procedural |
 | npc_0159 | X5G7V | PRO | ROSTER_ONLY | — | Procedural |
 | npc_0160 | xeedo | PRO | ROSTER_ONLY | — | Procedural |
@@ -166,7 +166,7 @@ Roster snapshot: 54b3bdcc07e3cd40aa6397923c8e0d2f2fe9074d. 1350 total seed entri
 | npc_0163 | kraghen | PRO | ROSTER_ONLY | — | Procedural |
 | npc_0164 | raalz | PRO | ROSTER_ONLY | — | Procedural |
 | npc_0165 | shield | PRO | ROSTER_ONLY | — | Procedural |
-| npc_0166 | max | COMPETITIVE | ROSTER_ONLY | — | Procedural |
+| npc_0166 | max | COMPETITIVE | DIRECT_EXCERPT | https://www.hltv.org/news/45412 | V14 |
 | npc_0167 | FreeZe | PRO | ROSTER_ONLY | — | Procedural |
 | npc_0168 | gr1ks | PRO | ROSTER_ONLY | — | Procedural |
 | npc_0169 | JDC | PRO | DIRECT_EXCERPT | https://www.hltv.org/news/42196 | V11 |
@@ -177,14 +177,14 @@ Roster snapshot: 54b3bdcc07e3cd40aa6397923c8e0d2f2fe9074d. 1350 total seed entri
 | npc_0174 | TMB | PRO | ROSTER_ONLY | — | Procedural |
 | npc_0175 | afro | PRO | ROSTER_ONLY | — | Procedural |
 | npc_0176 | AZUWU | PRO | ROSTER_ONLY | — | Procedural |
-| npc_0177 | Bymas | PRO | ROSTER_ONLY | — | Procedural |
+| npc_0177 | Bymas | PRO | DIRECT_EXCERPT | https://www.hltv.org/news/44724 | V14 |
 | npc_0178 | Gizmy | PRO | ROSTER_ONLY | — | Procedural |
 | npc_0179 | ryu | PRO | THIRD_PARTY | https://www.hltv.org/news/43878 | V13 |
 | npc_0180 | arT | PRO | DIRECT | https://www.hltv.org/news/27315 | V10 |
 | npc_0181 | decenty | PRO | ROSTER_ONLY | — | Procedural |
 | npc_0182 | kye | PRO | ROSTER_ONLY | — | Procedural |
-| npc_0183 | Lake | PRO | ROSTER_ONLY | — | Procedural |
-| npc_0184 | Lucaozy | PRO | ROSTER_ONLY | — | Procedural |
+| npc_0183 | Lake | PRO | DIRECT_EXCERPT | https://www.hltv.org/news/46046 | V14 |
+| npc_0184 | Lucaozy | PRO | DIRECT_EXCERPT | https://www.hltv.org/news/41957 | V14 |
 | npc_0185 | zevy | PRO | ROSTER_ONLY | — | Procedural |
 | npc_0186 | myltsi | PRO | ROSTER_ONLY | — | Procedural |
 | npc_0187 | Neityu | PRO | DIRECT_EXCERPT | https://www.hltv.org/news/45315 | V13 |
@@ -237,7 +237,7 @@ Roster snapshot: 54b3bdcc07e3cd40aa6397923c8e0d2f2fe9074d. 1350 total seed entri
 | npc_0234 | rdnzao | PRO | ROSTER_ONLY | — | Procedural |
 | npc_0235 | adamb | COMPETITIVE | ROSTER_ONLY | — | Procedural |
 | npc_0236 | arrozdoce | COMPETITIVE | ROSTER_ONLY | — | V12 (fiction) |
-| npc_0237 | Chr1zN | COMPETITIVE | ROSTER_ONLY | — | Procedural |
+| npc_0237 | Chr1zN | COMPETITIVE | DIRECT_EXCERPT | https://www.hltv.org/news/43676 | V14 |
 | npc_0238 | nicoodoz | COMPETITIVE | DIRECT_EXCERPT | https://www.hltv.org/news/35966 | V11 |
 | npc_0239 | spooke | COMPETITIVE | ROSTER_ONLY | — | Procedural |
 | npc_0240 | ICY | COMPETITIVE | ROSTER_ONLY | — | Procedural |
@@ -264,7 +264,7 @@ Roster snapshot: 54b3bdcc07e3cd40aa6397923c8e0d2f2fe9074d. 1350 total seed entri
 | npc_0261 | Marek | COMPETITIVE | ROSTER_ONLY | — | Procedural |
 | npc_0262 | Summer | COMPETITIVE | ROSTER_ONLY | — | Procedural |
 | npc_0263 | Attacker | COMPETITIVE | ROSTER_ONLY | — | Procedural |
-| npc_0264 | JamYoung | COMPETITIVE | ROSTER_ONLY | — | Procedural |
+| npc_0264 | JamYoung | COMPETITIVE | DIRECT_EXCERPT | https://www.hltv.org/news/42246 | V14 |
 | npc_0265 | Jee | COMPETITIVE | ROSTER_ONLY | — | Procedural |
 | npc_0266 | Mercury | COMPETITIVE | ROSTER_ONLY | — | Procedural |
 | npc_0267 | Moseyuh | COMPETITIVE | ROSTER_ONLY | — | Procedural |
@@ -292,7 +292,7 @@ Roster snapshot: 54b3bdcc07e3cd40aa6397923c8e0d2f2fe9074d. 1350 total seed entri
 | npc_0289 | Re1GN | COMPETITIVE | ROSTER_ONLY | — | Procedural |
 | npc_0290 | senka | COMPETITIVE | ROSTER_ONLY | — | Procedural |
 | npc_0291 | z1k4 | COMPETITIVE | ROSTER_ONLY | — | Procedural |
-| npc_0292 | draken | COMPETITIVE | ROSTER_ONLY | — | Procedural |
+| npc_0292 | draken | COMPETITIVE | DIRECT_EXCERPT | https://www.hltv.org/news/24135 | V14 |
 | npc_0293 | HEAP | COMPETITIVE | ROSTER_ONLY | — | Procedural |
 | npc_0294 | jocab | COMPETITIVE | ROSTER_ONLY | — | Procedural |
 | npc_0295 | Lekr0 | COMPETITIVE | DIRECT_EXCERPT | https://www.hltv.org/news/28935 | V12 |
@@ -339,7 +339,7 @@ Roster snapshot: 54b3bdcc07e3cd40aa6397923c8e0d2f2fe9074d. 1350 total seed entri
 | npc_0346 | felps | COMPETITIVE | ROSTER_ONLY | — | V12 (fiction) |
 | npc_0385 | isak | COMPETITIVE | ROSTER_ONLY | — | Procedural |
 | npc_0409 | junior | COMPETITIVE | ROSTER_ONLY | — | Procedural |
-| npc_0443 | F1KU | COMPETITIVE | ROSTER_ONLY | — | Procedural |
+| npc_0443 | F1KU | COMPETITIVE | DIRECT_EXCERPT | https://www.hltv.org/news/34071 | V14 |
 | npc_0445 | phzy | COMPETITIVE | DIRECT_EXCERPT | https://www.hltv.org/news/43736 | V13 |
 | npc_0446 | stanislaw | COMPETITIVE | DIRECT_EXCERPT | https://www.hltv.org/news/24950 | V11 |
 | npc_0449 | electroNic | COMPETITIVE | THIRD_PARTY | https://www.hltv.org/news/42177 | V10 |
@@ -352,7 +352,7 @@ Roster snapshot: 54b3bdcc07e3cd40aa6397923c8e0d2f2fe9074d. 1350 total seed entri
 | npc_0579 | Brollan | PRO | DIRECT | https://www.hltv.org/news/42911 | V10 |
 | npc_0618 | aliStair | COMPETITIVE | DIRECT_EXCERPT | https://www.hltv.org/news/46051 | V11 |
 | npc_0620 | dexter | COMPETITIVE | DIRECT_EXCERPT | https://www.hltv.org/news/44745 | V12 |
-| npc_0621 | Liazz | COMPETITIVE | ROSTER_ONLY | — | Procedural |
+| npc_0621 | Liazz | COMPETITIVE | DIRECT_EXCERPT | https://www.hltv.org/news/23056 | V14 |
 | npc_0666 | tabseN | PRO | INHERITED_REFERENCE | https://www.hltv.org/news/30041 | Procedural |
 | npc_0673 | Ax1Le | COMPETITIVE | DIRECT | https://www.hltv.org/news/38602 | V10 |
 | npc_0705 | TeSeS | PRO | DIRECT | https://www.hltv.org/news/42654 | V10 |
@@ -428,8 +428,8 @@ Roster snapshot: 54b3bdcc07e3cd40aa6397923c8e0d2f2fe9074d. 1350 total seed entri
 | npc_900055 | dyrachyo | STREAMER | OTHER_GAME | https://legalbet.gg/news/dyrachyo-u-menya-est-odno-pravilo-esli-ya-ne-poluchayu-udovolstviya-ya-ne-igrayu/ | V10 |
 | npc_900056 | Stariy bog | STREAMER | ROSTER_ONLY | — | V13 (fiction) |
 | npc_900057 | kuertov | STREAMER | ROSTER_ONLY | — | V13 (fiction) |
-| npc_900058 | Jamside | STREAMER | ROSTER_ONLY | — | Procedural |
-| npc_900059 | rostikfacekid | STREAMER | ROSTER_ONLY | — | Procedural |
+| npc_900058 | Jamside | STREAMER | ROSTER_ONLY | — | V14 (fiction) |
+| npc_900059 | rostikfacekid | STREAMER | ROSTER_ONLY | — | V14 (fiction) |
 | npc_900060 | cArn | VETERAN | DIRECT_EXCERPT | https://www.hltv.org/news/5832 | V12 |
 | npc_900061 | dsn | VETERAN | ROSTER_ONLY | — | Procedural |
 | npc_900062 | RobbaN | VETERAN | DIRECT_EXCERPT | https://www.hltv.org/news/36376 | V12 |
@@ -444,24 +444,24 @@ Roster snapshot: 54b3bdcc07e3cd40aa6397923c8e0d2f2fe9074d. 1350 total seed entri
 | npc_900071 | Tixo | VETERAN | ROSTER_ONLY | — | Procedural |
 | npc_900072 | ave | VETERAN | ROSTER_ONLY | — | Procedural |
 | npc_900073 | zonic | VETERAN | DIRECT_EXCERPT | https://www.hltv.org/news/44113 | V11 |
-| npc_900074 | trace | VETERAN | ROSTER_ONLY | — | Procedural |
+| npc_900074 | trace | VETERAN | DIRECT_EXCERPT | https://www.hltv.org/news/38929 | V14 |
 | npc_900075 | Sunde | VETERAN | ROSTER_ONLY | — | Procedural |
 | npc_900076 | starix | VETERAN | ROSTER_ONLY | — | V13 (fiction) |
 | npc_900077 | B1ad3 | VETERAN | DIRECT | https://www.hltv.org/news/46131 | V10 |
 | npc_900078 | cogu | VETERAN | ROSTER_ONLY | — | Procedural |
-| npc_900079 | fnx | VETERAN | ROSTER_ONLY | — | Procedural |
+| npc_900079 | fnx | VETERAN | REPORTED | https://www.hltv.org/news/17422 | V14 |
 | npc_900130 | EvilArthas | STREAMER | ROSTER_ONLY | — | V6 |
 | npc_900131 | pronax | VETERAN | DIRECT_EXCERPT | https://www.hltv.org/news/28386 | V12 |
 | npc_900132 | friberg | VETERAN | DIRECT_EXCERPT | https://www.hltv.org/news/21937 | V13 |
 | npc_900133 | Xizt | VETERAN | DIRECT_EXCERPT | https://www.hltv.org/news/45749 | V11 |
 | npc_900134 | Happy | VETERAN | DIRECT_EXCERPT | https://www.hltv.org/news/23553 | V12 |
 | npc_900135 | NBK- | VETERAN | DIRECT_EXCERPT | https://www.hltv.org/news/41290 | V11 |
-| npc_900136 | RpK | VETERAN | ROSTER_ONLY | — | Procedural |
+| npc_900136 | RpK | VETERAN | DIRECT_EXCERPT | https://www.hltv.org/news/30035 | V14 |
 | npc_900137 | Skadoodle | VETERAN | ROSTER_ONLY | — | V13 (fiction) |
 | npc_900138 | autimatic | VETERAN | DIRECT_EXCERPT | https://www.hltv.org/news/34461 | V12 |
 | npc_900139 | shroud | STREAMER | OTHER_GAME | https://www.dexerto.com/entertainment/shroud-explains-why-he-struggles-to-stream-competitive-games-1369190/ | V6 + V10 |
 | npc_900140 | AdreN | VETERAN | DIRECT_EXCERPT | https://www.hltv.org/news/41634 | V11 |
-| npc_900141 | bratishkinoff | STREAMER | ROSTER_ONLY | — | Procedural |
+| npc_900141 | bratishkinoff | STREAMER | ROSTER_ONLY | — | V14 (fiction) |
 | npc_900142 | fANDER | STREAMER | ROSTER_ONLY | — | V11 (fiction) |
 | npc_900143 | Jerry | STREAMER | DIRECT | https://www.hltv.org/news/32331 | V8 |
 | npc_900144 | WorldEdit | STREAMER | DIRECT | https://www.hltv.org/news/15720 | V9 |
@@ -471,26 +471,26 @@ Roster snapshot: 54b3bdcc07e3cd40aa6397923c8e0d2f2fe9074d. 1350 total seed entri
 | npc_900148 | WarOwl | STREAMER | DIRECT | https://www.gameskinny.com/culture/youtuber-interview-counter-strike-content-creator-the-warowl/ | V8 |
 | npc_900149 | m0E | STREAMER | ROSTER_ONLY | — | V12 (fiction) |
 | npc_900150 | FURIOUSSS | STREAMER | ROSTER_ONLY | — | V11 (fiction) |
-| npc_900300 | VJLink | STREAMER | ROSTER_ONLY | — | Procedural |
+| npc_900300 | VJLink | STREAMER | ROSTER_ONLY | — | V14 (fiction) |
 | npc_900301 | Руки Базуки | STREAMER | ROSTER_ONLY | — | Procedural |
 | npc_900302 | Олег Монгол | STREAMER | ROSTER_ONLY | — | Procedural |
 | npc_900303 | Иришка Чики-Пики | STREAMER | ROSTER_ONLY | — | Procedural |
 | npc_900304 | Юрий Хованский | STREAMER | ROSTER_ONLY | — | Procedural |
-| npc_900305 | Maddyson | STREAMER | ROSTER_ONLY | — | Procedural |
+| npc_900305 | Maddyson | STREAMER | ROSTER_ONLY | — | V14 (fiction) |
 | npc_900306 | Дмитрий Ларин | STREAMER | ROSTER_ONLY | — | Procedural |
 | npc_900307 | Сергей Дружко | STREAMER | ROSTER_ONLY | — | Procedural |
 | npc_900308 | Александр Шпак | STREAMER | ROSTER_ONLY | — | Procedural |
 | npc_900309 | Стримерша Карина | STREAMER | ROSTER_ONLY | — | Procedural |
-| npc_900310 | Marmok | STREAMER | ROSTER_ONLY | — | Procedural |
-| npc_900311 | Kuplinov | STREAMER | ROSTER_ONLY | — | Procedural |
-| npc_900312 | Wylsacom | STREAMER | ROSTER_ONLY | — | Procedural |
+| npc_900310 | Marmok | STREAMER | ROSTER_ONLY | — | V14 (fiction) |
+| npc_900311 | Kuplinov | STREAMER | ROSTER_ONLY | — | V14 (fiction) |
+| npc_900312 | Wylsacom | STREAMER | ROSTER_ONLY | — | V14 (fiction) |
 | npc_900313 | Дима Масленников | STREAMER | ROSTER_ONLY | — | Procedural |
 | npc_900314 | Влад А4 | STREAMER | ROSTER_ONLY | — | Procedural |
 | npc_900315 | Литвин | STREAMER | ROSTER_ONLY | — | Procedural |
 | npc_900316 | Ивангай | STREAMER | ROSTER_ONLY | — | Procedural |
-| npc_900317 | TheBrianMaps | STREAMER | ROSTER_ONLY | — | Procedural |
+| npc_900317 | TheBrianMaps | STREAMER | ROSTER_ONLY | — | V14 (fiction) |
 | npc_900318 | Сыендук | STREAMER | ROSTER_ONLY | — | Procedural |
-| npc_900319 | Utopia Show | STREAMER | ROSTER_ONLY | — | Procedural |
+| npc_900319 | Utopia Show | STREAMER | ROSTER_ONLY | — | V14 (fiction) |
 | npc_900320 | Mellstroy | STREAMER | ROSTER_ONLY | — | Procedural |
 | npc_900321 | Некоглай | STREAMER | ROSTER_ONLY | — | Procedural |
 | npc_900322 | Эдвард Бил | STREAMER | ROSTER_ONLY | — | Procedural |
@@ -502,7 +502,7 @@ Roster snapshot: 54b3bdcc07e3cd40aa6397923c8e0d2f2fe9074d. 1350 total seed entri
 | npc_900328 | Данила Поперечный | STREAMER | ROSTER_ONLY | — | Procedural |
 | npc_900329 | Николай Соболев | STREAMER | ROSTER_ONLY | — | Procedural |
 | npc_900330 | MrBeast | STREAMER | ROSTER_ONLY | — | Procedural |
-| npc_900331 | PewDiePie | STREAMER | ROSTER_ONLY | — | Procedural |
+| npc_900331 | PewDiePie | STREAMER | OTHER_GAME | https://www.complex.com/pop-culture/a/hanuman-welch/best-pewdiepie-sweden-ikea | V14 |
 | npc_900332 | IShowSpeed | STREAMER | ROSTER_ONLY | — | Procedural |
 | npc_900333 | KSI | STREAMER | ROSTER_ONLY | — | Procedural |
 | npc_900334 | Logan Paul | STREAMER | ROSTER_ONLY | — | Procedural |
@@ -514,10 +514,10 @@ Roster snapshot: 54b3bdcc07e3cd40aa6397923c8e0d2f2fe9074d. 1350 total seed entri
 | npc_900340 | Kai Cenat | STREAMER | ROSTER_ONLY | — | Procedural |
 | npc_900341 | xQc | STREAMER | OTHER_GAME | https://www.invenglobal.com/articles/6194/xqc-i-might-tryout-for-some-overwatch-league-teams-for-fun | V12 |
 | npc_900342 | Ninja | STREAMER | OTHER_GAME | https://www.highsnobiety.com/p/ninja-dele-alli-interview/ | V11 |
-| npc_900343 | Jynxzi | STREAMER | ROSTER_ONLY | — | Procedural |
+| npc_900343 | Jynxzi | STREAMER | DIRECT_EXCERPT | https://www.dexerto.com/counter-strike-2/jynxzi-plans-to-grind-cs2-because-its-similar-to-rainbow-6-siege-but-very-simple-3330740/ | V14 |
 | npc_900344 | CaseOh | STREAMER | ROSTER_ONLY | — | Procedural |
 | npc_900345 | Dr Disrespect | STREAMER | ROSTER_ONLY | — | Procedural |
-| npc_900346 | Tyler1 | STREAMER | ROSTER_ONLY | — | Procedural |
+| npc_900346 | Tyler1 | STREAMER | OTHER_GAME | https://www.invenglobal.com/articles/9885/all-star-2019-tyler1-shares-which-games-he-played-growing-up-and-how-league-has-influenced-his-life | V14 |
 | npc_900347 | Asmongold | STREAMER | ROSTER_ONLY | — | Procedural |
 | npc_900348 | Ludwig | STREAMER | OTHER_GAME | https://www.gamingbible.com/features/ludwig-interview-season-4-state-farm-gamerhood-465575-20250718 | V11 |
 | npc_900349 | Valkyrae | STREAMER | OTHER_GAME | https://www.dexerto.com/youtube/valkyrae-explains-how-she-tuned-out-the-haters-and-built-her-own-multi-media-empire-3242707/ | V11 |
@@ -704,3 +704,60 @@ Roster snapshot: 54b3bdcc07e3cd40aa6397923c8e0d2f2fe9074d. 1350 total seed entri
 | relax | AUTHORED | Unhurried cadence | — |
 | stariy bog | AUTHORED | Dry humorous reset | — |
 | kuertov | AUTHORED | Direct useful calls | — |
+
+## V14 addendum
+
+50 new named fictional voice packs (150 original RU/EN phrase pairs): 19 with retrieved public source themes, 31 authored without behavioral evidence. 239/517 catalogue rows have public references, including inherited links not rechecked here. DIRECT_EXCERPT is a first-person published interview/comment or retrieved passage; THIRD_PARTY is a teammate's description; REPORTED is an editorial video interview headline/synopsis; OTHER_GAME is a fictional adaptation. Source themes do not establish actual private traits or chat words. No audiovisual playback. Fiction-only rows remain ROSTER_ONLY in the main inventory. 170 roster-only rows still have only procedural coverage in this inventory.
+
+| Handle | Evidence level | Editorial theme | Source |
+|---|---|---|---|
+| max | DIRECT_EXCERPT | Recognizing confidence and tactical adaptation problems | https://www.hltv.org/news/45412 |
+| lake | DIRECT_EXCERPT | Energy and consistency under pressure | https://www.hltv.org/news/46046 |
+| tauson | DIRECT_EXCERPT | Regaining confidence and respecting close opponents | https://www.hltv.org/news/43020 |
+| chr1zn | DIRECT_EXCERPT | Combining learned habits and teammates' own approaches | https://www.hltv.org/news/43676 |
+| bymas | DIRECT_EXCERPT | Long-term ambition and appreciation of inspiring younger players | https://www.hltv.org/news/44724 |
+| lucaozy | DIRECT_EXCERPT | Role fit and adapting to team systems | https://www.hltv.org/news/41957 |
+| jamyoung | DIRECT_EXCERPT | Team achievements above individual ranking | https://www.hltv.org/news/42246 |
+| f1ku | DIRECT_EXCERPT | Importance of positive team atmosphere | https://www.hltv.org/news/34071 |
+| draken | DIRECT_EXCERPT | Patience and repositioning when opportunities are scarce | https://www.hltv.org/news/24135 |
+| rpk | DIRECT_EXCERPT | Experience, balance and measured preparation | https://www.hltv.org/news/30035 |
+| trace | DIRECT_EXCERPT | Building sustainable structure, culture and fundamentals | https://www.hltv.org/news/38929 |
+| hypex | DIRECT_EXCERPT | Preparation, resilience and acknowledging pressure | https://www.hltv.org/news/44788 |
+| liazz | DIRECT_EXCERPT | Learning from strong opposition and converting practice into results | https://www.hltv.org/news/23056 |
+| s1ren | DIRECT_EXCERPT | Individual understanding of macro situations and accumulated experience | https://www.hltv.org/news/45496 |
+| kvem | THIRD_PARTY | Grim discusses role comfort and integration; fictional adaptation | https://www.hltv.org/news/43172 |
+| fnx | REPORTED | Video interview headline about correct adjustments; no transcript inspected | https://www.hltv.org/news/17422 |
+| jynxzi | DIRECT_EXCERPT | Reported direct stream comments on learning CS aiming and enthusiasm | https://www.dexerto.com/counter-strike-2/jynxzi-plans-to-grind-cs2-because-its-similar-to-rainbow-6-siege-but-very-simple-3330740/ |
+| tyler1 | OTHER_GAME | League interview transcript: theatrical competitive confidence; fictional CS adaptation | https://www.invenglobal.com/articles/9885/all-star-2019-tyler1-shares-which-games-he-played-growing-up-and-how-league-has-influenced-his-life |
+| pewdiepie | OTHER_GAME | Interview on fun and community in gaming; fictional CS adaptation | https://www.complex.com/pop-culture/a/hanuman-welch/best-pewdiepie-sweden-ikea |
+| nicx | AUTHORED | Calm concise feedback | — |
+| aragornn | AUTHORED | Organized team decisions | — |
+| krazy | AUTHORED | Energetic reset | — |
+| jeorge | AUTHORED | Patient spacing and timings | — |
+| noway | AUTHORED | Optimistic momentum | — |
+| d1ledez | AUTHORED | Practical positioning | — |
+| dav1g | AUTHORED | Collective resource planning | — |
+| martinezsa | AUTHORED | Understated sniper timing | — |
+| sausol | AUTHORED | Friendly cooperative phrasing | — |
+| dukefissura | AUTHORED | Dry self-review | — |
+| frontales | AUTHORED | Entry coordination | — |
+| kalash | AUTHORED | Short practical energy | — |
+| mizu | AUTHORED | Quiet composure | — |
+| jackasmo | AUTHORED | Adaptive communication | — |
+| bobeksde | AUTHORED | Reflective team support | — |
+| dex | AUTHORED | Concise stable reset | — |
+| maxster | AUTHORED | Measured encouragement | — |
+| ro1f | AUTHORED | Precision and spacing | — |
+| nettik | AUTHORED | Positive coordinated initiative | — |
+| kashl1d | AUTHORED | Sparse practical language | — |
+| qw1nk1 | AUTHORED | Fast upbeat recovery | — |
+| jamside | AUTHORED | Playful rhythm | — |
+| rostikfacekid | AUTHORED | Expressive brief reactions | — |
+| bratishkinoff | AUTHORED | Friendly dry humor | — |
+| vjlink | AUTHORED | Plain casual competitive register | — |
+| maddyson | AUTHORED | Dry understated humor | — |
+| marmok | AUTHORED | Lighthearted reset | — |
+| kuplinov | AUTHORED | Conversational measured reassurance | — |
+| wylsacom | AUTHORED | Technical metaphor without factual equipment claim | — |
+| thebrianmaps | AUTHORED | Playful positive surprise | — |
+| utopia show | AUTHORED | Curious analytical humor | — |
