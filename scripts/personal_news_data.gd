@@ -205,6 +205,33 @@ static func _pro_board(raw: Array) -> Array:
 		out.append([id.left(128),str(p[1]).left(100),side,int(p[3]),int(p[4]),int(p[5]),int(p[6]),int(p[7]),int(p[8]),float(p[9]),str(p[10]).left(40)])
 	return out if sides==[5,5] else []
 
+# A reaction must resolve the exact official map and player, never a similar
+# nickname or a random map. Old posts without a stable ID stay text-only.
+static func reaction_match(c: Dictionary,row: Dictionary) -> Dictionary:
+	if row.get("source","")!="STREAM_POST": return {}
+	var data := _dict(row.get("data"))
+	if data.get("kind","")!="PRO_REACTION": return {}
+	var serial := int(data.get("pro_map_id",-1))
+	var id := str(data.get("pro_player_id",""))
+	var day := int(data.get("pro_day",0))
+	if serial<0 or id.is_empty() or day<1 or day>=int(row.get("day",0)): return {}
+	var key := "pro-record:%d"%serial
+	var s := _state(c)
+	for bucket in ["record_archive","saved"]:
+		var stored := _dict(_dict(s.get(bucket)).get(key))
+		if stored.get("source","")=="PRO_RECORD" and int(stored.get("day",0))==day and str(stored.get("id",""))==id and not _pro_board(_array(_dict(stored.get("data")).get("pro_board"))).is_empty():
+			return stored.duplicate(true)
+	for raw in _array(_dict(c.get("pro_stats")).get("maps")):
+		var m := _dict(raw)
+		if int(m.get("id",-1))!=serial or int(m.get("day",0))!=day: continue
+		var board := _pro_board(_array(m.get("rows")))
+		if board.is_empty(): return {}
+		for p in board:
+			if str(p[0])!=id: continue
+			return {"key":key,"source":"PRO_RECORD","category":"PERSONAL" if id=="you" else "SCENE","day":day,"order":serial,"priority":3,"id":id,"person":str(p[1]),"profile":id!="you","data":{"kills":int(p[3]),"deaths":int(p[4]),"assists":int(p[5]),"rating":float(p[9]),"map":str(m.get("map","")),"score":"%d:%d"%[int(m.get("score_a",0)),int(m.get("score_b",0))],"name":str(m.get("event","")),"team_a":str(m.get("a","")),"team_b":str(m.get("b","")),"score_a":int(m.get("score_a",0)),"score_b":int(m.get("score_b",0)),"pro_board":board}}
+		return {}
+	return {}
+
 static func _topic_rows(c: Dictionary,people: Dictionary,rows: Array,seen: Dictionary,today: int,edition: String) -> void:
 	var all_topics := edition in ["UNREAD","RECORD_ARCHIVE"]
 	if edition=="PRO_RECORDS" or all_topics:
@@ -384,7 +411,7 @@ static func _snapshot(row: Dictionary) -> Dictionary:
 	if row["source"] in ["NPC_POST","STREAM_POST"]:
 		item["comments"]=_comment_snapshot(_array(row.get("comments")),int(row.get("day",0)))
 	var data := {}
-	for key in ["profile_match_id","prehistory_id","number","map","score","elo","delta","kills","deaths","assists","won","id","kind","subject","sender","detail","from","to","text","text_en","ovr","wins","losses","days","remark","known","name","champion","runner_up","mvp","rating","personal_win","tier","year","rank","status","expires","rounds","headshots","damage","adr","role","fee","edition","start","elo_delta","opponent","seed","engine_version","team","day","serial","changes_count","minutes","points","against","mode","played","team_a","team_b","score_a","score_b"]:
+	for key in ["pro_map_id","pro_player_id","pro_day","profile_match_id","prehistory_id","number","map","score","elo","delta","kills","deaths","assists","won","id","kind","subject","sender","detail","from","to","text","text_en","ovr","wins","losses","days","remark","known","name","champion","runner_up","mvp","rating","personal_win","tier","year","rank","status","expires","rounds","headshots","damage","adr","role","fee","edition","start","elo_delta","opponent","seed","engine_version","team","day","serial","changes_count","minutes","points","against","mode","played","team_a","team_b","score_a","score_b"]:
 		var value: Variant = row["data"].get(key)
 		if value is String: data[key] = value.left(1000)
 		elif value is int or value is float or value is bool: data[key] = value

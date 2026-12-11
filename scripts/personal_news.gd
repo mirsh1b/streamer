@@ -152,6 +152,15 @@ static func _category(ui, key: String) -> String:
 		"ARCHIVE": return _t(ui,"АРХИВ","ARCHIVE")
 	return _t(ui,"ВСЕ","ALL")
 
+static func _post_filter(row: Dictionary,ui,query: String,kind: String) -> bool:
+	var value := str(_dict(row.get("data")).get("kind",""))
+	if kind=="PERSONAL":
+		if row.get("source","")!="NPC_POST" or value=="MATCH_REACTION": return false
+	elif kind=="MATCH_RECAP":
+		if value not in ["MATCH_RECAP","MATCH_REACTION"]: return false
+	elif kind!="ALL" and value!=kind: return false
+	return query.is_empty() or _matches_query(row,ui,query)
+
 static func _matches_query(row: Dictionary,ui,query: String) -> bool:
 	var m := _dict(row.get("data"))
 	var parts := [_title(ui,row),_detail(ui,row),str(row.get("person","")),_category(ui,Data.topic(row)),_category(ui,str(row["category"]))]
@@ -172,6 +181,15 @@ static func _post_match(ui,row: Dictionary) -> Dictionary:
 	var entry: Dictionary={"profile_match_id":str(m.get("profile_match_id","")),"prehistory_id":str(m.get("prehistory_id",""))}
 	if entry["profile_match_id"].is_empty() and entry["prehistory_id"].is_empty(): return {}
 	return preload("res://scripts/profile_match_archive.gd").resolve(ui.career,str(row["id"]),entry)
+
+static func _open_pro_reaction(ui,row: Dictionary,dialog: Window=null) -> void:
+	if ui.match_busy or ui.activity_busy or ui.planner_running: return
+	var original := Data.reaction_match(ui.career,row)
+	if original.is_empty(): return
+	if is_instance_valid(dialog):
+		dialog.hide()
+		dialog.queue_free()
+	_read_story(ui,original)
 
 static func _open_post_match(ui,row: Dictionary) -> void:
 	if ui.match_busy or ui.activity_busy or ui.planner_running: return
@@ -268,6 +286,7 @@ static func _show_author(ui,id: String,dialog: Window=null) -> void:
 		dialog.queue_free()
 	ui.set_meta("news_filter","STREAMERS")
 	ui.set_meta("news_author",id)
+	ui.set_meta("news_post_kind","ALL")
 	ui.set_meta("news_query","")
 	ui.set_meta("news_period",0)
 	ui.set_meta("news_page",0)
@@ -419,6 +438,8 @@ static func _read_story(ui,row: Dictionary) -> void:
 		_event_line(ui,content,_t(ui,"Источник: сохранённое событие игрового мира.","Source: recorded simulation event."),12)
 	var actions := HFlowContainer.new()
 	content.add_child(actions)
+	if not Data.reaction_match(ui.career,row).is_empty():
+		actions.add_child(ui._button(_t(ui,"Открыть матч PRO →","Open PRO match →"),_open_pro_reaction.bind(ui,row,dialog),true))
 	if not _post_match(ui,row).is_empty():
 		actions.add_child(ui._button(_t(ui,"Смотреть матч →","View match →"),func(): dialog.hide(); dialog.queue_free(); _open_post_match(ui,row),true))
 	if Data.can_review_match(ui.career,row):
@@ -748,6 +769,10 @@ static func _preview(ui, parent: Control, row: Dictionary) -> void:
 	_compact_action(read_button,true)
 	read_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	actions.add_child(read_button)
+	if not Data.reaction_match(ui.career,row).is_empty():
+		var pro_button: Button=ui._button(_t(ui,"Открыть матч PRO →","Open PRO match →"),_open_pro_reaction.bind(ui,row),false)
+		_compact_action(pro_button)
+		actions.add_child(pro_button)
 	if not _post_match(ui,row).is_empty():
 		var match_button: Button=ui._button(_t(ui,"Смотреть матч →","View match →"),_open_post_match.bind(ui,row),false)
 		_compact_action(match_button)
@@ -1030,6 +1055,25 @@ static func build(ui,parent: Control) -> void:
 		ui._show_page("NEWS"))
 	var min_day := maxi(0,int(ui.career.get("day",1))-period+1) if period>0 else 0
 	var predicate := Callable() if query.is_empty() else _matches_query.bind(ui,query)
+	if filter=="STREAMERS":
+		var kinds := ["ALL","MATCH_RECAP","PRO_REACTION","MEME","OPINION","PLAN","PERSONAL"]
+		var kind := str(ui.get_meta("news_post_kind","ALL"))
+		if kind not in kinds: kind="ALL"
+		var post_menu := OptionButton.new()
+		post_menu.name="NewsPostKind"
+		post_menu.tooltip_text=_t(ui,"Тип публикации","Publication type")
+		for item in kinds:
+			var title := _t(ui,"Все записи","All posts") if item=="ALL" else (_t(ui,"Личные записи","Personal posts") if item=="PERSONAL" else _post_kind(ui,item))
+			post_menu.add_item(title)
+		post_menu.select(kinds.find(kind))
+		_compact_action(post_menu)
+		tools.add_child(post_menu)
+		post_menu.item_selected.connect(func(index: int):
+			ui.set_meta("news_post_kind",kinds[index])
+			ui.set_meta("news_page",0)
+			ui.set_meta("news_selected","")
+			ui._show_page("NEWS"))
+		if kind!="ALL": predicate=_post_filter.bind(ui,query,kind)
 	var author_id := str(ui.get_meta("news_author","")) if filter=="STREAMERS" else ""
 	var rows := Data.collect(ui.career,filter,predicate,min_day,author_id)
 	rows.sort_custom(Data._sort)

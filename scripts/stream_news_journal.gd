@@ -49,7 +49,7 @@ static func _scene_story(c: Dictionary,day: int) -> Dictionary:
 		for p in _array(m.get("rows")):
 			if not p is Array or p.size()<11 or float(p[9])<1.6: continue
 			if best.is_empty() or float(p[9])>float(best["rating"]):
-				best={"name":str(p[1]),"rating":float(p[9]),"map":str(m.get("map",""))}
+				best={"name":str(p[1]),"rating":float(p[9]),"map":str(m.get("map","")),"pro_map_id":int(m.get("id",-1)),"pro_player_id":str(p[0]),"pro_day":int(m["day"])}
 	return best
 
 static func _post(p: Dictionary,day: int,scene: Dictionary,last_kind: String) -> Dictionary:
@@ -73,6 +73,9 @@ static func _post(p: Dictionary,day: int,scene: Dictionary,last_kind: String) ->
 		data["text_en"]="Yesterday on %s — %d kills. %s"%[data["map"],data["kills"],english[index]]
 	elif choice==1 and not scene.is_empty() and last_kind!="PRO_REACTION":
 		data["kind"]="PRO_REACTION"
+		data["pro_map_id"]=int(scene.get("pro_map_id",-1))
+		data["pro_player_id"]=str(scene.get("pro_player_id",""))
+		data["pro_day"]=int(scene.get("pro_day",0))
 		data["text"]="%s: %.2f рейтинга на %s. %s"%[scene["name"],scene["rating"],scene["map"],VOICES[voice][0][index]]
 		data["text_en"]="%s: %.2f rating on %s. %s"%[scene["name"],scene["rating"],scene["map"],VOICES[voice][1][index]]
 	else:
