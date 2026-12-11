@@ -27,7 +27,7 @@ static func texture(kind: String, compact: bool = false) -> Texture2D:
 	# Unknown page/category names may grow over a long career. Cache by
 	# actual artwork identity, not the caller's arbitrary name.
 	var hex := tint(kind).to_html(false)
-	var key := hex+":"+motif(kind).sha256_text()+("/compact" if compact else "/wide")
+	var key := hex+":"+motif(kind)+("/compact" if compact else "/wide")
 	var cached:=_textures.lookup(key)
 	if cached!=null: return cached
 	var svg := EditorialArt.compact_svg(kind,hex) if compact else EditorialArt.svg(kind,hex)
