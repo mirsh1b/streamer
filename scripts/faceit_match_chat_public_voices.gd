@@ -434,7 +434,7 @@ const STREAMER_ENDINGS := [
 	["до следующей",null],["всем спасибо",null],["катка закончилась",null],["спасибо за игру",null],["всё по игре",null],["хороший матч вышел",null],["ну вот и доиграли",null],["есть что вспомнить",null]
 ]
 const STREAMER_GREET := [
-	["ку, {name}, погнали",null],["{name}, хорошей катки)",null],[null,"gl hf, {name}"],["здорово, {name}, удачи",null],["{name}, гл, играем",null],["привет, {name}, го",null],["удачи, {name}, хорошей игры",null],["{name}, ку всем)",null]
+	["ку, {name}, погнали",null],["{name}, хорошей катки)",null],["gl hf, {name}",null],["здорово, {name}, удачи",null],["{name}, гл, играем",null],["привет, {name}, го",null],["удачи, {name}, хорошей игры",null],["{name}, ку всем)",null]
 ]
 static func freeze(account_uid: String,handle: String,category: String) -> Dictionary:
 	# Use public handle only after the caller validates original account.
