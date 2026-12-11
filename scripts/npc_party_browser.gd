@@ -159,13 +159,20 @@ func reload() -> void:
 		if players.size()!=group.size():
 			continue
 		var average:=roundi(float(total)/players.size())
-		var reason:=Rules.join_party_reason(career,group)
-		entries.append({"ids":group,"players":players,"avg":average,"known":known,"reason":reason,"distance":absi(average-int(career.get("elo",650)))})
+		var preview: Dictionary=Rules.join_party_preview(career,group)
+		var reason:=str(preview.get("reason",""))
+		entries.append({"ids":group,"players":players,"avg":average,"known":known,"reason":reason,"preview":preview,"distance":absi(average-int(career.get("elo",650)))})
 	entries.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
 		var available_a:=str(a["reason"]).is_empty()
 		var available_b:=str(b["reason"]).is_empty()
 		if available_a!=available_b:
 			return available_a
+		var preview_a: Dictionary=a.get("preview",{})
+		var preview_b: Dictionary=b.get("preview",{})
+		var chance_a:=float(preview_a.get("chance",0.0))
+		var chance_b:=float(preview_b.get("chance",0.0))
+		if chance_a!=chance_b:
+			return chance_a>chance_b
 		return int(a["known"])>int(b["known"]) if a["known"]!=b["known"] else int(a["distance"])<int(b["distance"]))
 	render()
 
@@ -190,6 +197,26 @@ func render() -> void:
 		grid.add_child(text_label(tr2("No groups match your filters. Try later or reset filters.","Нет подходящих групп. Сбрось фильтр или попробуй позже."),14,MUTED))
 	elif visible_count>40:
 		count_label.text+=tr2("  ·  first 40 shown","  ·  показаны первые 40")
+
+func acceptance_tooltip(preview: Dictionary) -> String:
+	var lines: Array[String]=["Каждый участник принимает решение отдельно. Для вступления должны согласиться все."]
+	for member in preview.get("members",[]):
+		if not member is Dictionary: continue
+		var notes: Array[String]=["разница ELO %d" % int(member.get("elo_gap",0))]
+		if bool(member.get("friend",false)):
+			notes.append("твой друг")
+		elif float(member.get("vouch",0.0))>=0.005:
+			notes.append("знакомый друг может поручиться")
+		var memory := float(member.get("memory",0.0))
+		if int(member.get("encounters",0))>0:
+			if memory>=0.16: notes.append("помнит хорошую игру")
+			elif memory<=-0.16: notes.append("помнит неудачную игру")
+			else: notes.append("помнит прошлые матчи")
+		else:
+			notes.append("раньше не встречались")
+		lines.append("%s — %.1f%% (%s)" % [str(member.get("name","NPC")),float(member.get("chance",0.0))*100.0,", ".join(PackedStringArray(notes))])
+	lines.append("Репутация: %d/100. ELO и отношения учитываются отдельно. Память о матчах постепенно ослабевает." % int(preview.get("respect",0)))
+	return "\n".join(PackedStringArray(lines))
 
 func add_card(entry: Dictionary) -> void:
 	var panel:=PanelContainer.new()
@@ -233,6 +260,27 @@ func add_card(entry: Dictionary) -> void:
 		row.add_child(rating)
 	var row:=Parties.bond(players[0],players[1])
 	body.add_child(text_label(tr2("Team bond · trust %d/100 · %d shared games","Связь · доверие %d/100 · игр в пати: %d") % [int(row["trust"]),int(row["games"])],12,MUTED))
+	var preview: Dictionary=entry.get("preview",{})
+	if str(entry["reason"]).is_empty():
+		var chance := clampf(float(preview.get("chance",0.0)),0.0,1.0)
+		var odds_color := GREEN if chance>=0.45 else (ORANGE if chance>=0.20 else MUTED)
+		var odds := text_label("Общий шанс вступления: %.1f%%" % (chance*100.0),13,odds_color)
+		odds.tooltip_text=acceptance_tooltip(preview)
+		body.add_child(odds)
+		var member_odds: Array[String]=[]
+		for member in preview.get("members",[]):
+			if not member is Dictionary: continue
+			var member_label := "%s — %.0f%%" % [str(member.get("name","NPC")),float(member.get("chance",0.0))*100.0]
+			if bool(member.get("friend",false)):
+				member_label+=" · друг"
+			elif float(member.get("vouch",0.0))>=0.005:
+				member_label+=" · поручительство"
+			member_odds.append(member_label)
+		var breakdown := text_label("Отклик: "+" · ".join(PackedStringArray(member_odds)),11,MUTED)
+		breakdown.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		breakdown.custom_minimum_size.y=16
+		breakdown.tooltip_text=acceptance_tooltip(preview)
+		body.add_child(breakdown)
 	if players.size()==3:
 		body.add_child(text_label(tr2("Joining makes 4 · invite a fifth to queue","После вступления — 4. Для поиска нужен пятый."),11,Color("#f1bc72")))
 	var spacer:=Control.new()

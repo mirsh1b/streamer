@@ -20,6 +20,7 @@ const Dialogue = preload("res://scripts/social_dialogue.gd")
 const Communication = preload("res://scripts/identity_communication.gd")
 const Reciprocity = preload("res://scripts/party_reciprocity.gd")
 const OpponentReactions = preload("res://scripts/opponent_reactions.gd")
+const NPCParties = preload("res://scripts/npc_parties.gd")
 
 const LEVEL_MAX = [500, 750, 900, 1050, 1200, 1350, 1530, 1750, 2000]
 const ELITE_ELO := 3000
@@ -130,7 +131,15 @@ static func _memory(c: Dictionary, s: Dictionary, id: String) -> float:
 	var age := maxi(0,int(c.get("day",1))-int(m.get("day",1)))
 	return float(m.get("impact",0.0)) * pow(0.94,float(age))
 
-static func _interest(c: Dictionary,s: Dictionary,id: String) -> float:
+# Party decisions remember both teammates and opponents, including a weak
+# negative impression when an opponent previously had a rough match.
+static func _party_memory(c: Dictionary,s: Dictionary,id: String) -> float:
+	var m: Dictionary=s["impressions"].get(id,{})
+	var day := int(m.get("party_day",m.get("day",1)))
+	var age := maxi(0,int(c.get("day",1))-day)
+	return float(m.get("party_impact",m.get("impact",0.0)))*pow(0.94,float(age))
+
+static func _interest(c: Dictionary,s: Dictionary,id: String,encounter_weight: float = 0.42,quality_weight: float = 0.15,familiarity_weight: float = 1.0,party_memory: bool = false) -> float:
 	var p := contact_profile(c,id)
 	if p.is_empty():
 		return 0.0
@@ -146,21 +155,22 @@ static func _interest(c: Dictionary,s: Dictionary,id: String) -> float:
 	var personality_factor := 0.07 if personality(id) == "FRIENDLY" else (-0.08 if personality(id) == "TOXIC" else 0.0)
 	var sociability := (float(traits["sociability"])-50.0)*0.0025
 	var avg := float(record.get("our_rating_sum",0.0))/maxf(1.0,float(record.get("our_rated",0))) if int(record.get("our_rated",0)) > 0 else 1.0
-	var recent := _memory(c,s,id)
+	var recent := _party_memory(c,s,id) if party_memory else _memory(c,s,id)
 	var trust := (float(bond["trust"])-40.0)*0.004
 	var chemistry := float(bond["chemistry"])*0.002
 	var tension := float(bond["tension"])*0.007
 	var affinity := float(s["relationships"].get(id,0))*0.012
-	var familiarity := minf(0.20,log(1.0+float(played))*0.095 + minf(0.06,float(rivals)*0.02)+minf(0.06,float(dm_days)*0.012))
-	var quality := clampf((avg-1.0)*0.15,-0.12,0.12)
+	var familiarity := minf(0.20,log(1.0+float(played))*0.095 + minf(0.06,float(rivals)*0.02)+minf(0.06,float(dm_days)*0.012))*familiarity_weight
+	var quality := clampf((avg-1.0)*quality_weight,-0.12,0.12)
 	var authority := Respect.score(c,{},-1,true)
-	var chance := 0.11 + personality_factor + sociability + familiarity + trust + chemistry + affinity + quality + recent*0.42 - tension + Respect.party_bonus(authority)
+	var chance := 0.11 + personality_factor + sociability + familiarity + trust + chemistry + affinity + quality + recent*encounter_weight - tension + Respect.party_bonus(authority)
 	if Special.is_identity(Accounts.owner_id(id)): chance*=Special.party_factor(float(bond["trust"]),float(bond["tension"]))
 	# Cold requests are possible, but an elite stranger has no reason to add
 	# a rookie. A remarkable actual encounter can change that, even across ranks.
 	if not known:
 		return clampf((chance*0.42)*exp(-float(maxi(0,gap-100))/(420.0+authority*7.0)),0.0,0.12+authority*0.0015) if gap < 1200 or authority>=65.0 else 0.0
-	var distance := exp(-float(maxi(0,gap-180))/(750.0+maxf(0.0,recent)*850.0))
+	var memory_scale := clampf(encounter_weight/0.42,0.0,1.0)
+	var distance := exp(-float(maxi(0,gap-180))/(750.0+maxf(0.0,recent)*850.0*memory_scale))
 	var ambition := float(traits["ambition"])/100.0
 	var selectivity := 1.0-clampf(float(upward)/3500.0,0.0,0.8)*ambition*0.35
 	return clampf(chance*distance*selectivity,0.0,0.94)
@@ -265,15 +275,26 @@ static func _remember(c: Dictionary,s: Dictionary,id: String,impression: Diction
 	if conflict:
 		impact -= 0.50 + float(Dialogue.traits(id)["ambition"])*0.002
 		reason = "BAD MATCH IMPRESSION"
+	var previous_party := _party_memory(c,s,id)
 	if rival:
 		var duels := int(impression["duel_wins"].get(id,0))
 		if impact < 0.40 and duels < 3:
+			# Keep opponent disappointment for party decisions only. Friend
+			# requests and the wider social graph retain their old positive-only rule.
+			var rough := minf(0.0,impact)
+			var party_row: Dictionary=s["impressions"].get(id,{})
+			party_row["party_day"]=int(c.get("day",1))
+			party_row["party_impact"]=clampf(rough*0.35+previous_party*0.40,-0.25,0.25)
+			party_row["party_reason"]="BAD OPPONENT IMPRESSION" if rough<=-0.12 else "NEUTRAL OPPONENT IMPRESSION"
+			party_row["last_rating"]=impression["rating"]
+			s["impressions"][id]=party_row
 			return
 		impact = impact*0.72 + minf(0.22,float(duels)*0.045)
 		reason = "RESPECTS YOU AS AN OPPONENT"
 	var previous := _memory(c,s,id)
 	var combined := clampf(impact*0.75+previous*0.40,-0.8,1.25)
-	s["impressions"][id] = {"day":int(c.get("day",1)),"impact":combined,"reason":reason,"last_rating":impression["rating"]}
+	var combined_party := clampf(impact*0.75+previous_party*0.40,-0.8,1.25)
+	s["impressions"][id] = {"day":int(c.get("day",1)),"impact":combined,"reason":reason,"last_rating":impression["rating"],"party_day":int(c.get("day",1)),"party_impact":combined_party,"party_reason":reason}
 	if not rival and not conflict and impact >= 0.45:
 		Dialogue.adjust(s,id,roundi(minf(6.0,impact*5.0)),2,0)
 
@@ -645,15 +666,36 @@ static func party_invite_reason(c: Dictionary, id: String) -> String:
 		return "PARTY INVITE COOLDOWN"
 	return ""
 
-# NPC consent is independent of chat cooldown and cannot be rerolled by reopening the UI.
-static func request_party(c: Dictionary, id: String, online: bool, busy: bool, emit_message: bool = true, cold: bool = false, record_initiative: bool = true, public_lfg: bool = false) -> String:
-	var reason := party_invite_reason(c,id)
-	if not reason.is_empty():
-		return reason
-	var s := social(c)
-	var now := Dialogue.minute(c)
-	s["party_cooldown"][id] = now + PARTY_COOLDOWN_MINUTES
+static func _party_vouch_bonus(c: Dictionary,s: Dictionary,id: String,party_members: Array) -> float:
+	if party_members.is_empty(): return 0.0
+	var target := contact_profile(c,id)
+	if target.is_empty(): return 0.0
+	var seen := {}
+	var bonus := 0.0
+	for raw in party_members:
+		var friend_id := str(raw)
+		if friend_id==id or seen.has(friend_id): continue
+		seen[friend_id]=true
+		if not friend_id in s["friends"] or _blocked(s,friend_id) or friend_id in s["muted"]: continue
+		var link := Dialogue.friendship(c,s,friend_id)
+		if not bool(link.get("active",false)): continue
+		var friend_profile := contact_profile(c,friend_id)
+		if friend_profile.is_empty(): continue
+		var relation := NPCParties.bond(target,friend_profile)
+		if str(relation.get("status","CONTACT"))!="FRIEND" or int(relation.get("tension",0))>=55: continue
+		var player_bond := Dialogue.bond(s,friend_id)
+		var personal := clampf((float(player_bond.get("trust",40))-40.0)/60.0,0.0,1.0)
+		var shared := clampf((float(relation.get("trust",40))-45.0)/55.0,0.0,1.0)
+		var maturity := 0.55 + clampf((float(link.get("level",1))-1.0)/3.0,0.0,1.0)*0.45
+		bonus += 0.035*personal*shared*maturity
+	return minf(0.07,bonus)
+
+# One shared formula feeds both the preview and the actual, non-rerollable decision.
+static func _party_acceptance_chance(c: Dictionary,id: String,cold: bool,public_lfg: bool,party_members: Array = []) -> float:
 	var p := contact_profile(c,id)
+	if p.is_empty(): return 0.0
+	if id in STARTER_FRIENDS and Accounts.active_id(c)=="main" and not public_lfg: return 1.0
+	var s := social(c)
 	var bond := Dialogue.bond(s,id)
 	var fatigue := float(Accounts.owner(c,id).get("condition",{}).get("fatigue",0.0))
 	var chance := clampf(0.48 + float(bond["trust"])*0.004 + float(bond["chemistry"])*0.002 - float(bond["tension"])*0.005 - float(mini(_gap(c,p),party_gap(c)))*0.00045 - maxf(0.0,fatigue-45.0)*0.004 + Respect.party_bonus(Respect.score(c,{},-1,true)),0.08,0.96)
@@ -661,15 +703,27 @@ static func request_party(c: Dictionary, id: String, online: bool, busy: bool, e
 	if friendship["active"] and not cold:
 		chance = minf(0.96,chance+float([0.0,0.0,0.03,0.08,0.13][int(friendship["level"])]))
 	if Special.is_identity(Accounts.owner_id(id)): chance*=Special.party_factor(float(bond["trust"]),float(bond["tension"]))
+	var vouch := _party_vouch_bonus(c,s,id,party_members)
 	if cold:
-		var interest:=_interest(c,s,id)
-		# An actual open advert is an invitation to consider strangers, not
-		# automatic acceptance. Strict rating spread was checked beforehand.
+		# Previous performances matter, but never outweigh current Elo or reputation.
+		var interest := _interest(c,s,id,0.05,0.06,0.55,true)
 		if public_lfg: interest=maxf(interest,clampf(0.30-float(_gap(c,p))*0.0004,0.10,0.30))
-		chance = minf(chance,interest)
+		chance = minf(chance,clampf(interest+vouch,0.0,0.94))
+	else:
+		chance += clampf(_party_memory(c,s,id)*0.05,-0.05,0.06)+vouch
+	return clampf(chance,0.0,0.96)
+
+# NPC consent is independent of chat cooldown and cannot be rerolled by reopening the UI.
+static func request_party(c: Dictionary, id: String, online: bool, busy: bool, emit_message: bool = true, cold: bool = false, record_initiative: bool = true, public_lfg: bool = false, party_members: Array = []) -> String:
+	var reason := party_invite_reason(c,id)
+	if not reason.is_empty():
+		return reason
+	var s := social(c)
+	var now := Dialogue.minute(c)
+	s["party_cooldown"][id] = now + PARTY_COOLDOWN_MINUTES
+	var chance := _party_acceptance_chance(c,id,cold,public_lfg,party_members)
 	var roll := float(posmod(("%s/%s/%d/party" % [Accounts.active_id(c),id,now]).hash(),10000))/10000.0
-	var starter: bool = id in STARTER_FRIENDS and Accounts.active_id(c) == "main"
-	var accepted: bool = online and not busy and ((starter and not public_lfg) or roll < chance)
+	var accepted: bool = online and not busy and roll < chance
 	if emit_message:
 		Dialogue.emit(c,s,id,"ACCEPT" if accepted else "BUSY","PARTY")
 	if not accepted:
@@ -719,6 +773,26 @@ static func join_party_reason(c: Dictionary, members: Array,public_lfg: bool = f
 	s["requeue_until"]=original
 	return reason
 
+static func join_party_preview(c: Dictionary,members: Array,public_lfg: bool = false) -> Dictionary:
+	var reason := join_party_reason(c,members,public_lfg)
+	if not reason.is_empty(): return {"reason":reason,"chance":0.0,"members":[]}
+	var s := social(c)
+	var overall := 1.0
+	var rows: Array=[]
+	for raw in members:
+		var id := str(raw)
+		var p := contact_profile(c,id)
+		if p.is_empty(): return {"reason":"NO AVAILABLE NPC PARTY","chance":0.0,"members":[]}
+		var cold: bool = not (id in s["friends"])
+		var chance := _party_acceptance_chance(c,id,cold,public_lfg,members)
+		overall *= chance
+		var shared_record: Dictionary=s["shared_matches"].get(id,{})
+		var rival_record: Dictionary=s["rivals"].get(id,{})
+		var shared := int(shared_record.get("played",0))
+		var rivals := int(rival_record.get("played",0))
+		rows.append({"id":id,"name":str(p.get("name",id)),"chance":chance,"friend":not cold,"vouch":_party_vouch_bonus(c,s,id,members),"encounters":shared+rivals,"memory":_party_memory(c,s,id),"elo_gap":_gap(c,p)})
+	return {"reason":"","chance":clampf(overall,0.0,1.0),"members":rows,"respect":roundi(Respect.score(c,{},-1,true))}
+
 static func request_join_party(c: Dictionary, members: Array,public_lfg: bool = false) -> String:
 	var preview := join_party_reason(c,members,public_lfg)
 	if not preview.is_empty():
@@ -734,7 +808,7 @@ static func request_join_party(c: Dictionary, members: Array,public_lfg: bool = 
 	if reason.is_empty():
 		for raw in members:
 			var id := str(raw)
-			var accepted := request_party(c,id,available(c,id,int(c.get("day",1)),int(c.get("calendar",{}).get("minute",queue_hour(c)*60))),false,false,not id in s["friends"],false,public_lfg)
+			var accepted := request_party(c,id,available(c,id,int(c.get("day",1)),int(c.get("calendar",{}).get("minute",queue_hour(c)*60))),false,false,not id in s["friends"],false,public_lfg,members)
 			if accepted != "PARTY INVITATION ACCEPTED":
 				reason = accepted
 				break
