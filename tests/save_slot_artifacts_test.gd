@@ -16,20 +16,20 @@ func _run() -> void:
 	var path := folder.path_join("career_2.json")
 	var neighbor := folder.path_join("career_3.json")
 	var suffixes := [".pre_faceit_v5.bak",".pre_roles_v3.bak",".pre_age_v3.bak",".pre_identity_uid_v1.bak",".pre_loan_profile_v2.bak",".pre_boost_only.bak",".pre_compression.bak",".pre_roster_1300.bak",".pre_roster_1155.bak"]
-	var removed := [".browser.json.tmp",".browser.json",".bak.tmp",".bak",".tmp",""]
+	var removed := [".browser.json.tmp",".browser.json",".repair.tmp",".bak.tmp",".bak",".tmp",""]
 	for suffix in suffixes:
 		removed.append(suffix)
 		removed.append(suffix+".tmp")
 	for suffix in removed:
 		_write(path+suffix,"old occupant")
 		_write(neighbor+suffix,"untouched neighbor")
-	for suffix in [".corrupt.1",".recovered.2",".pre_roster_note.txt"]:
+	for suffix in [".corrupt.1",".recovered.2",".previous.3",".pre_roster_note.txt"]:
 		_write(path+suffix,"recovery evidence")
 	assert(Artifacts.remove(path))
 	for suffix in removed:
 		assert(not FileAccess.file_exists(path+suffix),"Deleted slot retained "+suffix)
 		assert(FileAccess.get_file_as_string(neighbor+suffix)=="untouched neighbor","Another career was changed")
-	for suffix in [".corrupt.1",".recovered.2",".pre_roster_note.txt"]:
+	for suffix in [".corrupt.1",".recovered.2",".previous.3",".pre_roster_note.txt"]:
 		assert(FileAccess.get_file_as_string(path+suffix)=="recovery evidence")
 	assert(Artifacts.remove(path),"Repeated deletion must be harmless")
 	_write(path,"new occupant")
