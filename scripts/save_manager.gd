@@ -238,6 +238,11 @@ func _write_disk(absolute: String, career: Dictionary) -> bool:
 	# Keep it as a fallback even if the next checkpoint fails before commit.
 	if (not primary_valid or _temp_is_newer(absolute)) and not _read(temp).is_empty():
 		if primary_valid:
+			# Preserve the original plain JSON before promoting a compressed
+			# interrupted checkpoint. After promotion the normal compatibility
+			# backup condition can no longer see that original format.
+			if Codec.compressed(temp) and not Codec.compressed(absolute):
+				if not _preserve_plain_checkpoint(absolute): return false
 			var pending_stage := backup+".tmp"
 			var pending_digest := FileAccess.get_sha256(temp)
 			if pending_digest.is_empty() or DirAccess.copy_absolute(temp,pending_stage)!=OK or FileAccess.get_sha256(pending_stage)!=pending_digest or DirAccess.rename_absolute(pending_stage,backup)!=OK:
@@ -266,14 +271,9 @@ func _write_disk(absolute: String, career: Dictionary) -> bool:
 	# Preserve the last uncompressed career once so an older build or recovery
 	# utility can still access it. Rotation only touches the normal .bak.
 	if primary_valid and Codec.compressed(temp) and not Codec.compressed(absolute):
-		var legacy := absolute + ".pre_compression.bak"
-		if not FileAccess.file_exists(legacy):
-			var copy := legacy + ".tmp"
-			if DirAccess.copy_absolute(absolute,copy)!=OK or FileAccess.get_sha256(absolute)!=FileAccess.get_sha256(copy) or DirAccess.rename_absolute(copy,legacy)!=OK:
-				DirAccess.remove_absolute(copy)
-				# The new checkpoint is verified. Leave it recoverable if the
-				# optional legacy backup cannot be created (e.g. disk full).
-				return false
+		if not _preserve_plain_checkpoint(absolute):
+			# The new checkpoint is verified. Leave it recoverable on failure.
+			return false
 	# Keep the last valid save even if the primary was corrupted.
 	if primary_exists:
 		if primary_valid:
@@ -531,10 +531,8 @@ func slot_info(slot: int) -> Dictionary:
 	var exists := FileAccess.file_exists(path) or FileAccess.file_exists(path + ".bak") or FileAccess.file_exists(path + ".tmp")
 	var info := {"slot":slot,"occupied":exists,"damaged":exists}
 	if not parsed.is_empty():
-		var modified := 0
-		for suffix in ["",".bak",".tmp"]:
-			if FileAccess.file_exists(path+suffix):
-				modified = maxi(modified,FileAccess.get_modified_time(path+suffix))
+		# A broken or unselected temporary file is not a newer playable save.
+		var modified := FileAccess.get_modified_time(source) if not source.is_empty() else 0
 		info = {"slot": slot, "occupied": true, "damaged": false, "name": str(parsed.get("player_name", "ROOKIE")), "elo": int(parsed.get("elo", 650)), "day": int(parsed.get("day",1)) if parsed.get("day") is int or parsed.get("day") is float else 1, "matches": int(parsed.get("matches",0)) if parsed.get("matches") is int or parsed.get("matches") is float else 0, "modified": modified}
 	if not parsed.is_empty():
 		info["player_portrait"] = Portraits.choice(parsed)
@@ -720,5 +718,18 @@ func _copy_verified(source: String, target: String, digest: String) -> bool:
 	if digest.is_empty(): return false
 	if DirAccess.copy_absolute(source,target)!=OK or FileAccess.get_sha256(target)!=digest:
 		DirAccess.remove_absolute(target)
+		return false
+	return true
+
+
+# Copy only verified bytes, never overwrite the existing one-time backup.
+func _preserve_plain_checkpoint(absolute: String) -> bool:
+	var legacy:=absolute+".pre_compression.bak"
+	if FileAccess.file_exists(legacy): return true
+	var copy:=legacy+".tmp"
+	var digest:=FileAccess.get_sha256(absolute)
+	if not _copy_verified(absolute,copy,digest): return false
+	if DirAccess.rename_absolute(copy,legacy)!=OK:
+		DirAccess.remove_absolute(copy)
 		return false
 	return true

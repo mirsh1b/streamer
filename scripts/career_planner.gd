@@ -94,7 +94,7 @@ static func _dm_session(c: Dictionary,p: Dictionary,advance: Callable,reserve: i
 		return "WAIT"
 	if not DM.join(c,server,str(p["dm_weapon"]),"BALANCED"): return ""
 	var played := 0
-	while played<minutes_left and DM.reason(c).is_empty():
+	while played+DM.STEP<=minutes_left and DM.reason(c).is_empty():
 		if _stopping(stop_requested): break
 		var at := int(Calendar.state(c)["minute"])
 		if at+DM.STEP>Calendar.NIGHT or (reserve>0 and at+DM.STEP>=Calendar.CUP_TIME): break
@@ -120,8 +120,10 @@ static func _aim_session(c: Dictionary,p: Dictionary,advance: Callable,reserve: 
 	var start := Calendar.stamp(c)
 	var result := Aim.ranked(c,str(ids[0]),str(p["aim_mode"]),seed_value)
 	if result.is_empty():
-		Calendar.add_energy(c,Calendar.AIM_ENERGY)
-		clock["aim"] = maxi(0,int(clock["aim"])-1)
+		# Undo the rolling activity record too; refunding only the visible
+		# counter leaves a phantom duel counted against the daily quota.
+		if not Calendar.cancel_aim_start(c):
+			push_warning("Planner AIM reservation could not be rolled back")
 		await advance.call(3,false,[])
 		return "WAIT"
 	var person := World.profile(c,str(result["b"]))
@@ -282,6 +284,10 @@ static func step(c: Dictionary, advance: Callable, stop_requested: Callable=Call
 				# Use the same registered search as manual play. A failed
 				# instant poll used to idle 30 minutes while LIVE took arrivals.
 				var ranges := Rules.search_ranges(c,party)
+				if ranges.is_empty():
+					_contract_observe(c,"NO_LOBBY")
+					await advance.call(mini(30,Calendar.NIGHT-minute),false,[])
+					return "WAIT"
 				var search_start := SharedQueue.stamp(day,minute)
 				var waited := 0
 				SharedQueue.begin_human(c,party,search_start)

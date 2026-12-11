@@ -548,6 +548,9 @@ func observe() -> void:
 	elif route["page"]=="AIM": same_profile=current["fields"].get("aim_tab","")!="PROFILES" and route["fields"].get("aim_tab","")!="PROFILES" or (current["fields"].get("aim_tab","")==route["fields"].get("aim_tab","") and current["fields"].get("aim_platform_profile","you")==route["fields"].get("aim_platform_profile","you"))
 	elif route["page"]=="CYBERSHOKE": same_profile=current["fields"].get("dm_tab","")!="PROFILES" and route["fields"].get("dm_tab","")!="PROFILES" or (current["fields"].get("dm_tab","")==route["fields"].get("dm_tab","") and current["fields"].get("dm_platform_profile","you")==route["fields"].get("dm_platform_profile","you"))
 	if current["page"]==route["page"] and current["workspace"]==route["workspace"] and same_profile:
+		# Native redraws must not erase a saved scroll position on the same
+		# route. A different filter/view still starts from its normal position.
+		if current.get("fields",{})==route["fields"] and current.has("scroll_y"): route["scroll_y"]=current["scroll_y"]
 		tab["history"][tab["index"]] = route
 	else:
 		_hint_error = false
@@ -792,7 +795,7 @@ static func sanitize_memory(raw: Variant) -> Dictionary:
 		var history: Array = []
 		var index := 0
 		var raw_index: Variant = saved.get("index",0)
-		var old_index := clampi(int(raw_index),0,1000000) if (raw_index is int or raw_index is float) and is_finite(float(raw_index)) else 0
+		var old_index := int(clampf(float(raw_index),0.0,1000000.0)) if (raw_index is int or raw_index is float) and is_finite(float(raw_index)) else 0
 		var routes: Array = saved["history"]
 		for n in range(maxi(0,routes.size()-40),routes.size()):
 			var route: Variant = routes[n]
@@ -834,6 +837,11 @@ static func sanitize_memory(raw: Variant) -> Dictionary:
 			result["order"].append(site)
 	if result["tabs"].is_empty():
 		return {}
+	# Home is a mandatory internal route even when an older/damaged browser
+	# sidecar has only non-home tabs. Do not start a session in a missing tab.
+	if not result["tabs"].has("home"):
+		result["tabs"]["home"]={"history":[{"page":"OVERVIEW","workspace":false,"fields":{}}],"index":0}
+		result["order"].push_front("home")
 	result["pinned"] = _clean_pins(raw.get("pinned",[]),result["tabs"])
 	var previous: Variant = raw.get("aim_return","home")
 	if previous is String and previous!="aim" and result["tabs"].has(previous):
@@ -857,14 +865,21 @@ func flush_memory() -> void:
 	var payload := state.duplicate(true)
 	payload["version"] = MEMORY_VERSION
 	var serialized := JSON.stringify(payload)
-	if serialized==_last_written or serialized.length()>262144:
-		return
+	if serialized==_last_written: return
+	# The reader limit is measured in bytes, not Unicode code points.
+	# Russian names/searches can occupy more than one UTF-8 byte per character.
+	if serialized.to_utf8_buffer().size()>262144: return
 	var temp := _memory_path+".tmp"
 	var file := FileAccess.open(temp,FileAccess.WRITE)
 	if file==null:
 		return
 	file.store_string(serialized)
+	file.flush()
+	var written:=file.get_error()==OK
 	file.close()
+	if not written:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(temp))
+		return
 	if DirAccess.rename_absolute(ProjectSettings.globalize_path(temp),ProjectSettings.globalize_path(_memory_path))==OK:
 		_last_written = serialized
 
