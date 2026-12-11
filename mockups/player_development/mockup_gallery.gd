@@ -213,9 +213,8 @@ func _variant_selector(parent: Control) -> void:
 func _on_variant_selected(index: int) -> void:
 	_variant = clampi(index, 0, 2)
 	for i in range(_variant_buttons.size()):
-		var active := i == _variant
-		_variant_buttons[i].add_theme_color_override("font_color", LIME if active else MUTED)
-		_variant_buttons[i].button_pressed = active
+		_variant_buttons[i].add_theme_color_override("font_color", LIME if int(i) == int(_variant) else MUTED)
+		_variant_buttons[i].button_pressed = int(i) == int(_variant)
 	_render_variant()
 
 
@@ -281,8 +280,7 @@ func _render_player_dossier(parent: Control) -> void:
 	page_tabs.add_theme_constant_override("separation", 5)
 	parent.add_child(page_tabs)
 	for item in ["ОБЗОР", "ХАРАКТЕРИСТИКИ", "ПРО-СЦЕНА", "РАЗВИТИЕ"]:
-		var active: bool = str(item) == "ХАРАКТЕРИСТИКИ"
-		var tab := _pill(item, LIME if active else MUTED, Color("#263b2b") if active else PANEL)
+		var tab := _pill(str(item), LIME if str(item) == "ХАРАКТЕРИСТИКИ" else MUTED, Color("#263b2b") if str(item) == "ХАРАКТЕРИСТИКИ" else PANEL)
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		page_tabs.add_child(tab)
 
@@ -511,8 +509,7 @@ func _trend_card(parent: Control) -> void:
 	controls.add_theme_constant_override("separation", 5)
 	box.add_child(controls)
 	for period in ["7 ДНЕЙ", "30 ДНЕЙ", "90 ДНЕЙ", "СЕЗОН"]:
-		var active: bool = str(period) == "30 ДНЕЙ"
-		controls.add_child(_pill(period, LIME if active else MUTED, Color("#293b24") if active else PANEL_ALT))
+		controls.add_child(_pill(str(period), LIME if str(period) == "30 ДНЕЙ" else MUTED, Color("#293b24") if str(period) == "30 ДНЕЙ" else PANEL_ALT))
 	var chart := TrendChart.new()
 	chart.custom_minimum_size = Vector2(0, 112)
 	chart.size_flags_horizontal = Control.SIZE_EXPAND_FILL
