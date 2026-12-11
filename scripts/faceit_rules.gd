@@ -1090,11 +1090,11 @@ static func validate_party(c: Dictionary, party: Array, incoming_id: String = ""
 		# A current professional teammate is a roster-approved exception;
 		# unrelated mixed-rank stacks still need earned friendship and consent.
 		var s := social(c)
-		var allowed := false
+		var allowed := true
 		for raw in party:
 			var member_id := str(raw)
-			if _current_team_mate(c,member_id) or mixed_friend_day(c,s,member_id):
-				allowed = true
+			if not _current_team_mate(c,member_id) and not mixed_friend_day(c,s,member_id):
+				allowed = false
 				break
 		if not allowed:
 			return "PARTY ELO GAP TOO LARGE"
