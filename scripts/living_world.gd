@@ -658,9 +658,10 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 		# condition before it is consumed below; avoid a redundant full history
 		# validation here. The final Form.ensure still reads the live condition.
 		if clocked:
+		var condition: Dictionary
 			var club:=str(p.get("career_life",{}).get("club",""))
 			var competitive: bool=bool(club_competition.get(club,false)) if not club.is_empty() else Activity.category(p) in ["TALENT","GRINDER","SEMI_PRO"]
-			Activity.LifePhase.update(p,day,club,not club.is_empty() and not starters.has(str(p["id"])),competitive)
+			condition=Activity.LifePhase.update(p,day,club,not club.is_empty() and not starters.has(str(p["id"])),competitive)
 		var medical := Injuries.daily(p,day,injury_seed)
 		if not medical.is_empty():
 			var e: Dictionary = medical["episode"]
@@ -669,6 +670,7 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 				"RETURNED": _note(s,p,day,"%s вернулся к игре после травмы, восстановление продолжается." % p["name"])
 				"RECOVERED": _note(s,p,day,"%s полностью восстановился после травмы." % p["name"])
 		if clocked:
+		var condition: Dictionary
 			var window:=Activity.sleep_window(p,day)
 			var ledger:=Activity.ledger(p)
 			ledger["sleep_plan_day"]=day
@@ -676,7 +678,7 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 			# Keep the wake boundary occupied until recovery has been credited.
 			ledger["sleep_plan_end"]=Activity.LifeTime.stamp(day,window.y)+1
 			_add_slot(s["sleep_slots"],window.y,str(p["id"]))
-		else: Form.npc_sleep(p,day)
+		else: condition=Form.npc_sleep(p,day)
 		AdaptiveTraining.daily(p,day)
 		var life: Dictionary = p["career_life"]
 		# Age synchronization already normalizes/migrates development and
@@ -684,11 +686,12 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 		# full pass for every NPC every day.
 		var development: Dictionary = Attributes.sync_age(p,day)
 		life["peak_elo"] = maxi(int(life["peak_elo"]), int(p["elo"]))
-		life["form"] = float(Form.ensure(p)["form"])-55.0
+		life["form"] = float(condition["form"])-55.0
 		life["talent"] = Attributes.talent_rate(development)
 		if not Attributes.prospect_kind(p).is_empty(): Chronicle.phase(p,day,Attributes.prospect_phase(p,day))
 		Attributes.prospect_daily_decay(p,day)
 		if clocked:
+		var condition: Dictionary
 			var minute:=Activity.training_plan_minute(p,day)
 			var ledger:=Activity.ledger(p)
 			ledger["training_retries"]=0
@@ -732,7 +735,7 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 		for p in by_id.values():
 			var club:=str(p.get("career_life",{}).get("club",""))
 			if club!=str(p.get("life_phase_v1",{}).get("club","")):
-				Activity.LifePhase.update(p,day,club,false,not Activity.pending_club_fixture(c,p,day).is_empty())
+				condition=Activity.LifePhase.update(p,day,club,false,not Activity.pending_club_fixture(c,p,day).is_empty())
 	if tree != null:
 		await SkinFinance.advance(c,day,tree)
 	else:
@@ -794,4 +797,4 @@ static func record_pro(c: Dictionary, tag: String, team: Array, won: bool, board
 		if recorded.has(id):
 			Chronicle.match_result(p,recorded[id],day,"PRO")
 			Form.update(p,"MATCH",day,rating,won,int(recorded[id].get("rounds",rounds)),true)
-		life["form"] = float(Form.ensure(p)["form"])-55.0
+		life["form"] = float(condition["form"])-55.0
