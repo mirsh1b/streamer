@@ -1044,6 +1044,7 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	_achievement_showcase(ui,parent,id,p)
 	_career_timeline(ui,parent,id,person)
 	_comparison_card(ui,parent,id,p)
+	_profile_wall(ui,parent,id,person)
 	_activity_feed(ui,parent,id,p)
 	_activity_calendar(ui,parent,id,p)
 	if LinkConnections.npc_visible(ui.career,p,"you") and Accounts.signed_in(ui.career): _guide_personal(ui,parent,id)
@@ -1617,6 +1618,123 @@ static func _activity_calendar(ui,parent: Control,id: String,p: Dictionary) -> v
 		legend.text=str(notes[mode])+" · "+loc(ui,"Серый: нет доступных записей, не обязательно отдых.","Gray: no available records, not necessarily rest.")
 	filter.item_selected.connect(refresh)
 	refresh.call(0)
+
+# Public wall posts are stored snapshots, not fabricated match histories.
+static func _wall_text(ui,post: Dictionary) -> String:
+	if post["kind"]=="TEXT": return str(post["text"])
+	var voice := clampi(int(post.get("style",0)),0,2)
+	if post["kind"]=="TEAM":
+		var team := str(post["team"])
+		var variants := [loc(ui,"Новая глава. Теперь в %s.","New chapter. Now with %s."),loc(ui,"Перехожу в %s. Время работать.","Joining %s. Time to work."),loc(ui,"Новый этап карьеры — %s.","Next career chapter — %s.")]
+		return str(variants[voice])%team
+	var parts := PackedStringArray()
+	for item in [["titles",loc(ui,"Титулы","Titles")],["mvps","MVP"],["top20","HLTV TOP 20"]]:
+		var count := int(post.get(item[0],0))
+		if count>0: parts.append(str(item[1])+" +"+str(count))
+	var intros := [loc(ui,"Новый результат в карьере.","A new career milestone."),loc(ui,"Работа продолжается.","The work continues."),loc(ui,"Ещё одна глава.","Another chapter.")]
+	return str(intros[voice])+(" · "+" / ".join(parts) if not parts.is_empty() else "")
+
+static func _profile_wall(ui,parent: Control,id: String,person: Dictionary) -> void:
+	var own := id=="you"
+	var owner: Dictionary
+	if own:
+		owner=Channels.state(ui.career)
+		if LinkIdentity.player_author(owner).is_empty(): return
+	else:
+		if LinkIdentity.npc_identity(person,id).is_empty(): return
+		owner=person.get("link_identity",{})
+	var today := int(ui.career.get("day",1))
+	var card := _identity_card(parent,PURPLE)
+	card.name="LinkProfileWall"
+	label(card,loc(ui,"Личная страница","Personal wall"),22,INK)
+	label(card,loc(ui,"Публичные публикации · отдельно от личной переписки","Public posts · separate from private messages"),13,MUTED)
+	var display_name := str(owner.get("nickname","")) if own else public_identity_name(person)
+	var page_size := 8
+	var rows := LinkIdentity.wall_rows(owner,today)
+	var pin := int(owner.get("wall_pinned",0)) if own else 0
+	if pin>0:
+		for i in range(rows.size()):
+			if int(rows[i]["serial"])==pin:
+				var pinned: Dictionary=rows.pop_at(i)
+				rows.push_front(pinned)
+				break
+	if own:
+		var input := LineEdit.new()
+		input.name="LinkWallComposer"
+		input.max_length=280
+		input.placeholder_text=loc(ui,"Поделиться новостью…","Share an update…")
+		input_style(input)
+		card.add_child(input)
+		var status := label(card,"",12,MUTED)
+		var publish := button(ui,card,loc(ui,"Опубликовать","Publish"),func():
+			if _link_busy(ui): return
+			if LinkIdentity.post_player(owner,input.text,int(ui.career.get("day",1))):
+				input.clear()
+				ui._save_faceit_social()
+			else: status.text=loc(ui,"Введите текст публикации (до 280 символов).","Enter a post (up to 280 characters)."),PURPLE,true)
+		publish.name="LinkWallPublish"
+	if rows.is_empty():
+		label(card,loc(ui,"Пока нет публикаций.","No posts yet."),14,MUTED)
+		return
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation",8)
+	card.add_child(list)
+	var footer := HBoxContainer.new()
+	card.add_child(footer)
+	var prev := button(ui,footer,"‹",func(): pass,PURPLE)
+	var count_label := label(footer,"",12,MUTED)
+	count_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	count_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	var next := button(ui,footer,"›",func(): pass,PURPLE)
+	var calendar = preload("res://scripts/career_calendar.gd")
+	var paint := func(page: int):
+		var pages := maxi(1,ceili(float(rows.size())/page_size))
+		page=clampi(page,0,pages-1)
+		list.set_meta("wall_page",page)
+		for child in list.get_children():
+			list.remove_child(child)
+			child.queue_free()
+		count_label.text="%d / %d"%[page+1,pages]
+		prev.disabled=page==0
+		next.disabled=page==pages-1
+		for post in rows.slice(page*page_size,mini(rows.size(),(page+1)*page_size)):
+			var serial := int(post["serial"])
+			var tint := Color("#efc36c") if post["kind"]=="AWARD" else CYAN if post["kind"]=="TEAM" else PURPLE
+			var tile := panel(list,Color("#151d2b"))
+			var skin := style(Color("#151d2b"),tint.darkened(0.65))
+			skin.border_width_left=3
+			tile.get_parent().add_theme_stylebox_override("panel",skin)
+			var head := HBoxContainer.new()
+			tile.add_child(head)
+			head.add_child(LinkVisuals.avatar(Art.avatar("link_player" if own else id),36))
+			var info := VBoxContainer.new()
+			info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			head.add_child(info)
+			label(info,display_name,14,INK)
+			label(info,calendar.date_text(int(post["day"])),12,MUTED)
+			if serial==pin: chip(tile,loc(ui,"ЗАКРЕПЛЕНО","PINNED"),Color("#efc36c"))
+			if post["kind"]=="AWARD": chip(tile,loc(ui,"КАРЬЕРНОЕ ДОСТИЖЕНИЕ","CAREER MILESTONE"),tint)
+			elif post["kind"]=="TEAM": chip(tile,loc(ui,"НОВАЯ КОМАНДА","NEW TEAM"),tint)
+			label(tile,_wall_text(ui,post),15,INK)
+			if bool(post.get("redesigned",false)):
+				label(tile,loc(ui,"Обновил оформление профиля","Updated profile appearance"),12,MUTED)
+			if own:
+				var actions := HFlowContainer.new()
+				tile.add_child(actions)
+				button(ui,actions,loc(ui,"Открепить","Unpin") if serial==pin else loc(ui,"Закрепить","Pin"),func():
+					if not _link_busy(ui) and LinkIdentity.pin_player(owner,serial,int(ui.career.get("day",1))): ui._save_faceit_social(),PURPLE)
+				var remove := button(ui,actions,loc(ui,"Удалить","Delete"),func(): pass,RED)
+				remove.pressed.connect(func():
+					if _link_busy(ui): return
+					if not bool(remove.get_meta("confirmed",false)):
+						remove.set_meta("confirmed",true)
+						remove.text=loc(ui,"Подтвердить удаление","Confirm deletion")
+						return
+					if LinkIdentity.delete_player_post(owner,serial): ui._save_faceit_social())
+	prev.pressed.connect(func(): paint.call(int(list.get_meta("wall_page",0))-1))
+	next.pressed.connect(func(): paint.call(int(list.get_meta("wall_page",0))+1))
+	footer.visible=rows.size()>page_size
+	paint.call(0)
 
 static func _activity_feed(ui,parent: Control,id: String,p: Dictionary) -> void:
 	var c: Dictionary=ui.career
@@ -2266,6 +2384,7 @@ static func identity(ui, parent: Control) -> void:
 	_mode_connections(ui,modes,"you",World.profile(ui.career,"you"))
 	_achievement_showcase(ui,right,"you",World.profile(ui.career,"you"))
 	_career_timeline(ui,right,"you",{})
+	_profile_wall(ui,right,"you",{})
 	_activity_feed(ui,right,"you",World.profile(ui.career,"you"))
 	_activity_calendar(ui,right,"you",World.profile(ui.career,"you"))
 	var privacy:=_identity_card(right,PURPLE)
