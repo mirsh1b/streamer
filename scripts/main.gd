@@ -4634,10 +4634,12 @@ func _live_page_safe() -> bool:
 	return true
 
 func _flush_live_page_refresh() -> bool:
-	if not clock_refresh_due or not _live_page_safe(): return false
+	if not clock_refresh_due: return false
 	var now := Time.get_ticks_msec()
 	var minimum := 250 if active_page=="LIVE" else LIVE_PAGE_MIN_MS
 	if now<clock_refresh_not_before or now-last_live_refresh<minimum: return false
+	# Only inspect focus and popup windows when a refresh can actually run.
+	if not _live_page_safe(): return false
 	last_live_refresh=now
 	var scroll_x := page_scroll.scroll_horizontal if is_instance_valid(page_scroll) else 0
 	var scroll_y := page_scroll.scroll_vertical if is_instance_valid(page_scroll) else 0
@@ -5984,7 +5986,7 @@ func _can_refresh_page() -> bool:
 		var editor:=page_container.find_child("LinkIdentityPanel",true,false)
 		if is_instance_valid(editor) and bool(editor.get_meta("link_edit_dirty",false)):
 			return false
-	var focus := get_viewport().gui_get_focus_owner()
+	var focus: Control = get_viewport().gui_get_focus_owner()
 	return not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not focus is LineEdit and not focus is TextEdit
 
 func _cyber_reflow() -> void:
