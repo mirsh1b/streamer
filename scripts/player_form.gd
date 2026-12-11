@@ -74,8 +74,19 @@ static func sleep_penalty(state: Dictionary) -> float:
 static func modifier(state: Dictionary) -> float:
 	return (float(state["form"])-55.0)*0.46 + (float(state["confidence"])-50.0)*0.15 - float(state["fatigue"])*0.24 - strain(state)*0.10 - Injuries.penalty(state) - sleep_penalty(state) - clampf(float(state.get("practice_rust",0.0)),0.0,4.0)
 
-static func effective_ovr(ovr: float, state: Dictionary) -> float:
-	return clampf(ovr+modifier(state),1.0,100.0)
+# Versioned combat condition: frozen V1-V6 matches retain their exact modifier.
+# V7 keeps form, confidence and fatigue meaningful without letting them dwarf skill.
+const COMBAT_BALANCE_VERSION := 7
+static func combat_modifier(state: Dictionary, model: int) -> float:
+	if model < COMBAT_BALANCE_VERSION:
+		return modifier(state)
+	var form_effect := clampf((float(state["form"])-55.0)*0.22,-12.0,10.0)
+	var confidence_effect := clampf((float(state["confidence"])-50.0)*0.08,-4.0,4.0)
+	var fatigue_effect := clampf(float(state["fatigue"])*0.12,0.0,12.0)
+	return form_effect+confidence_effect-fatigue_effect - strain(state)*0.10 - Injuries.penalty(state) - sleep_penalty(state) - clampf(float(state.get("practice_rust",0.0)),0.0,4.0)
+
+static func effective_ovr(ovr: float, state: Dictionary, model: int = 0) -> float:
+	return clampf(ovr+combat_modifier(state,model),1.0,100.0)
 
 static func update(p: Dictionary, action: String, day: int, rating: float = 1.0, won: bool = false, rounds: int = 24, npc: bool = false, sleep_minutes: int = 480, activity_minutes: int = -1) -> void:
 	var s := ensure(p)
