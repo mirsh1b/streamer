@@ -581,7 +581,7 @@ static func _build_records(ui,root: Control) -> void:
 	for col in range(1,tree.columns): tree.set_column_expand_ratio(col,1)
 	var summary := label("",14,PURPLE,true)
 	box.add_child(summary)
-	box.add_child(label(localize(ui,"Выберите ник в таблице для сравнения с вашим рекордом за 30 дней.","Select a nickname to compare with your 30-day personal best."),13,MUTED,true))
+	box.add_child(label(localize(ui,"Ник — профиль DM. Другие столбцы — сравнение с вашим рекордом за 30 дней.","Nickname opens DM profile. Other columns compare your 30-day personal best."),13,MUTED,true))
 	var comparison := label("",15,WHITE,true)
 	comparison.name = "DMComparison"
 	comparison.custom_minimum_size.y = 48
@@ -633,17 +633,17 @@ static func _render_records(ui,tree: Tree,summary: Label,indices: Array) -> void
 		tree.set_meta("dm_compare_connected",true)
 		# Keep comparison available on selection; clicking the name opens a
 		# read-only card with a full-profile action without losing the filters.
-		tree.item_mouse_selected.connect(func(_position: Vector2,mouse_button: int):
-			if mouse_button!=MOUSE_BUTTON_LEFT: return
+		tree.item_mouse_selected.connect(func(position: Vector2,mouse_button: int):
+			if mouse_button!=MOUSE_BUTTON_LEFT or tree.get_column_at_position(position)!=0: return
 			var selected := tree.get_selected()
 			if selected!=null:
 				var record: Dictionary = selected.get_metadata(0)
-				ui.call_deferred("_preview_profile",str(record.get("id",""))))
+				ui.call_deferred("_dm_open_platform_profile",str(record.get("id",""))))
 		tree.item_activated.connect(func():
 			var selected := tree.get_selected()
 			if selected!=null:
 				var record: Dictionary = selected.get_metadata(0)
-				ui.call_deferred("_preview_profile",str(record.get("id",""))))
+				ui.call_deferred("_dm_open_platform_profile",str(record.get("id",""))))
 		tree.item_selected.connect(func():
 			var selected := tree.get_selected()
 			if selected==null or not is_instance_valid(comparison): return
@@ -1292,7 +1292,7 @@ static func _build_personal(ui,root: Control,s: Dictionary) -> void:
 				if not str(profile.get("career_life",{}).get("club","")).is_empty():
 					person.tooltip_text = localize(ui,"Обычное окно DM: ","Usual DM window: ")+Calendar.clock_text(habit.x)+"–"+Calendar.clock_text(habit.y)
 			line.add_child(person)
-			action(line,localize(ui,"Профиль","Profile"),Callable(ui,"_open_profile").bind(id,"SOCIAL"),"DMContact%d"%i)
+			action(line,localize(ui,"Профиль","Profile"),Callable(ui,"_dm_open_platform_profile").bind(id),"DMContact%d"%i)
 
 static func _program_card(ui,root: Control,s: Dictionary) -> void:
 	var p: Dictionary = s.get("program",{})
@@ -1389,7 +1389,7 @@ static func _legends_card(ui,root: Control,s: Dictionary) -> void:
 		var line := row(box)
 		line.add_child(ui._nickname_button(id,"%s · %.2f K/D · %d×15 min"%[r["name"],float(r["k"])/maxf(1.0,float(r["d"])),int(r["windows"])],14,GREEN))
 		if not Rules.contact_profile(ui.career,id).is_empty():
-			action(line,localize(ui,"Профиль","Profile"),Callable(ui,"_open_profile").bind(id,"SOCIAL"),"DMLegend%d"%i)
+			action(line,localize(ui,"Профиль","Profile"),Callable(ui,"_dm_open_platform_profile").bind(id),"DMLegend%d"%i)
 
 # Platform profiles and seasonal rankings share exact recorded combat totals.
 # Career workspace: handcrafted, native Godot controls, not raster mockups.
@@ -1504,6 +1504,9 @@ static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
 	var c: Dictionary=ui.career
 	var directory := studio_panel(root,Color("#181e2a"),STUDIO_EDGE,7)
 	var controls := row(directory,12)
+	if ui.has_meta("dm_profile_return"):
+		var back := studio_button(controls,localize(ui,"‹ Назад","‹ Back"),Callable(ui,"_dm_back_from_platform_profile"),"DMProfileBack")
+		back.size_flags_horizontal=Control.SIZE_FILL
 	var directory_title := label(localize(ui,"БАЗА ИГРОКОВ","PLAYER DIRECTORY"),16,STUDIO_MINT)
 	directory_title.custom_minimum_size.x=158
 	controls.add_child(directory_title)
@@ -1769,14 +1772,19 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 	var earned := label("",13,STUDIO_MINT,true)
 	fund_card.add_child(earned)
 	var podium := row(card)
-	var leaders: Array[Label]=[]
+	var leaders: Array[Button]=[]
 	var leader_scores: Array[Label]=[]
 	var leader_prizes: Array[Label]=[]
 	for i in range(3):
 		var place := studio_panel(podium,Color("#30283a") if i==0 else Color("#202838"),Color("#aa8e58") if i==0 else STUDIO_EDGE,12)
 		place.add_child(label("#%02d  /  %s"%[i+1,"LEADER" if i==0 else "TOP 3"],14,Color("#ffcf83") if i==0 else STUDIO_MUTE))
-		var leader := label("—",21,WHITE)
-		place.add_child(leader)
+		var leader := studio_button(place,"—",func(): pass,"DMSeasonLeader%d"%i)
+		leader.add_theme_font_size_override("font_size",21)
+		leader.alignment=HORIZONTAL_ALIGNMENT_LEFT
+		leader.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+		leader.pressed.connect(func():
+			var id := str(leader.get_meta("profile_id",""))
+			if not id.is_empty(): ui.call_deferred("_dm_open_platform_profile",id))
 		leaders.append(leader)
 		var score := label("—",14,STUDIO_MINT)
 		place.add_child(score)
@@ -1818,10 +1826,12 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 		button.custom_minimum_size.x=42
 		button.size_flags_horizontal=Control.SIZE_FILL
 	var mine := studio_button(side,localize(ui,"Найти себя","Find me"),func(): pass,"DMSeasonMine")
-	var pager := {"page":0,"pages":1,"rank":0}
+	var pager := {"page":int(ui.get_meta("dm_season_page",0)),"pages":1,"rank":0}
 	var page_size := 30
 	var render := func():
 		var key := int(picker.get_item_metadata(picker.selected))
+		ui.set_meta("dm_season_month",key)
+		ui.set_meta("dm_season_query",search.text)
 		var ladder := CareerDM.ladder(s,key)
 		var snapshot: Dictionary=archive.get(str(key),{})
 		var closed := not snapshot.is_empty()
@@ -1841,6 +1851,9 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 		earned.text=localize(ui,"За карьеру получено: $%d","Career prizes received: $%d")%int(award_book["earned"].get("you",0))
 		for i in range(3):
 			leaders[i].text=str(ladder[i]["name"]) if i<ladder.size() else "—"
+			leaders[i].set_meta("profile_id",str(ladder[i]["id"]) if i<ladder.size() else "")
+			leaders[i].disabled=i>=ladder.size()
+			leaders[i].tooltip_text=localize(ui,"Открыть профиль DM","Open DM profile") if i<ladder.size() else ""
 			leader_scores[i].text=localize(ui,"%d очков","%d points")%int(ladder[i]["points"]) if i<ladder.size() else "—"
 			var amount := (int(amounts.get(str(ladder[i]["id"]),0)) if closed else (CareerDM.prize(i+1) if prize_season else 0)) if i<ladder.size() else 0
 			var paid_here := closed and i<ladder.size() and paid.has(str(ladder[i]["id"]))
@@ -1859,6 +1872,7 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 			matched.append(i)
 		pager["pages"]=maxi(1,ceili(float(matched.size())/page_size))
 		pager["page"]=clampi(int(pager["page"]),0,int(pager["pages"])-1)
+		ui.set_meta("dm_season_page",pager["page"])
 		var offset := int(pager["page"])*page_size
 		for i in matched.slice(offset,offset+page_size):
 			var r: Dictionary=ladder[i]
@@ -1872,6 +1886,7 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 			for j in range(values.size()): _cell(item,j,str(values[j]),membership_color(member) if j==2 else (PURPLE if id=="you" else WHITE))
 			item.set_metadata(0,id)
 			for col in range(tree.columns): item.set_selectable(col,true)
+			item.set_tooltip_text(1,localize(ui,"Открыть профиль DM","Open DM profile"))
 			item.set_text_alignment(1,HORIZONTAL_ALIGNMENT_LEFT)
 			item.set_icon(1,Art.account_avatar(ui.career,id))
 			item.set_icon_max_width(1,25)
@@ -1882,7 +1897,7 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 			if amount>0 or i<3 or id=="you":
 				for col in range(tree.columns): item.set_custom_bg_color(col,Color("#293047") if id=="you" else (Color("#30293a") if i==0 and amount>0 else Color("#202939")))
 				if amount>0: item.set_custom_color(0,Color("#ffcf83"))
-		page_info.text=localize(ui,"%d–%d из %d · двойной клик: профиль","%d–%d of %d · double-click: profile")%[offset+1 if not matched.is_empty() else 0,mini(offset+page_size,matched.size()),matched.size()]
+		page_info.text=localize(ui,"%d–%d из %d · клик: профиль DM","%d–%d of %d · click: DM profile")%[offset+1 if not matched.is_empty() else 0,mini(offset+page_size,matched.size()),matched.size()]
 		prev.disabled=int(pager["page"])==0
 		next.disabled=int(pager["page"])>=int(pager["pages"])-1
 		pager["rank"]=rank
@@ -1900,6 +1915,11 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 		month_bar.value=clampf(float(day-bounds.x+1)/float(bounds.y-bounds.x+1),0.0,1.0)
 		if ladder.is_empty(): note.text+=" · "+localize(ui,"Недостаточно новых данных","Not enough new data")
 	picker.select(0)
+	for i in range(picker.item_count):
+		if int(picker.get_item_metadata(i))==int(ui.get_meta("dm_season_month",first)):
+			picker.select(i)
+			break
+	search.text=str(ui.get_meta("dm_season_query",""))
 	picker.item_selected.connect(func(_i):
 		pager["page"]=0
 		render.call())
@@ -1923,9 +1943,13 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 				tree.scroll_to_item(item,true)
 				break
 			item=item.get_next())
-	tree.item_activated.connect(func():
+	var open_selected := func():
 		var item := tree.get_selected()
-		if item!=null: ui.call_deferred("_dm_open_platform_profile",str(item.get_metadata(0))))
+		if item!=null: ui.call_deferred("_dm_open_platform_profile",str(item.get_metadata(0)))
+	tree.item_mouse_selected.connect(func(_position: Vector2,mouse_button: int):
+		if mouse_button==MOUSE_BUTTON_LEFT: open_selected.call())
+	tree.item_activated.connect(open_selected)
+	tree.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	render.call()
 
 static func _build_coach(ui,root: Control,s: Dictionary) -> void:
