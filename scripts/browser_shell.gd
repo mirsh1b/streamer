@@ -30,9 +30,10 @@ const MEMORY_SUFFIX := ".browser.json"
 const MEMORY_VERSION := 1
 const MAX_VISIBLE_TABS := 10
 const MAX_PINNED_TABS := MAX_VISIBLE_TABS-1
-const TAB_WIDTH_MIN := 72
-const TAB_WIDTH_DEFAULT := 96
-const TAB_WIDTH_MAX := 240
+const TAB_CHROME_WIDTH := 32
+const TAB_WIDTH_MIN := 108
+const TAB_WIDTH_DEFAULT := 128
+const TAB_WIDTH_MAX := 272
 const MANAGE_TABS_ID := 1001
 const RESTORE_ALL_ID := 1000
 const CATALOG_VERSION := 3
@@ -452,7 +453,7 @@ func set_tab_width(site: String, requested_width: int, persist: bool = true) -> 
 	state["tab_widths"] = widths
 	var button := find_child("BrowserTab_"+site,true,false) as Button
 	if is_instance_valid(button):
-		button.custom_minimum_size.x = width
+		button.custom_minimum_size.x = width-TAB_CHROME_WIDTH
 	if is_instance_valid(tabs):
 		tabs.queue_sort()
 	if persist:
@@ -1055,7 +1056,7 @@ func _update(force: bool = false) -> void:
 				var retained_accent := SiteArt.accent(str(id))
 				if is_instance_valid(retained_button):
 					retained_button.text=("★ " if state["pinned"].has(id) else "")+_title(id)
-					retained_button.custom_minimum_size.x = tab_width(str(id))
+					retained_button.custom_minimum_size.x = tab_width(str(id))-TAB_CHROME_WIDTH
 					retained_button.add_theme_stylebox_override("normal",tab_skin(site==id,retained_accent))
 					retained_button.add_theme_stylebox_override("hover",tab_skin(site==id,retained_accent,true))
 					retained_button.add_theme_color_override("font_color",INK if site==id else MUTED)
@@ -1072,7 +1073,7 @@ func _update(force: bool = false) -> void:
 			draggable.browser = self
 			draggable.site_id = str(id)
 			var button := _button(("★ " if state["pinned"].has(id) else "")+_title(id),_title(id)+" — "+"перетащи; ПКМ — управление",open_site.bind(id),site==id,draggable)
-			button.custom_minimum_size = Vector2(tab_width(str(id)),38)
+			button.custom_minimum_size = Vector2(tab_width(str(id))-TAB_CHROME_WIDTH,38)
 			button.clip_text=true
 			button.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 			button.icon = GameBrand._texture(GameBrand.COMPACT_PATH) if id=="home" else SiteArt.icon(str(id))
