@@ -29,7 +29,6 @@ var preferences_path := InterfaceUI.PREFS_PATH
 var ui_language := "ru"
 var ui_scale := InterfaceUI.SCALE_DEFAULT
 var animate_pages := true
-var language_option: OptionButton
 var animation_toggle: CheckButton
 var view_tween: Tween
 var status := ""
@@ -126,7 +125,7 @@ func _finish_menu_boot() -> void:
 	_begin_startup_capture()
 	menu_boot_stage = "Loading interface preferences"
 	var prefs := InterfaceUI.load_preferences(preferences_path)
-	ui_language = str(prefs.get("language","ru"))
+	ui_language = "ru"
 	ui_scale = float(prefs.get("scale",InterfaceUI.SCALE_DEFAULT))
 	if not is_finite(ui_scale):
 		ui_scale = InterfaceUI.SCALE_DEFAULT
@@ -1141,8 +1140,7 @@ func _build_settings() -> void:
 	volume_slider.value_changed.connect(func(value: float) -> void: volume_label.text = _t("Master volume · %d%%") % roundi(value))
 	right.add_child(volume_slider)
 	panel.add_child(_label("Resolution applies in windowed mode. Fullscreen uses the desktop resolution. VSync may cap FPS to your display refresh rate.", 14, MUTED, true))
-	panel.add_child(_label("DISPLAY & LANGUAGE", 18, LIME))
-	language_option = _option(panel, "LANGUAGE", ["English", "Русский"], 1 if ui_language == "ru" else 0)
+	panel.add_child(_label("ИНТЕРФЕЙС", 18, LIME))
 	panel.add_child(_label(_t("UI SCALE")+" · 75%", 16, MUTED))
 	animation_toggle = CheckButton.new()
 	animation_toggle.text = _t("PAGE ANIMATIONS")
@@ -1168,7 +1166,7 @@ func _apply_settings() -> void:
 		return
 	settings_values = values
 	Settings.apply(settings_values)
-	var language := "ru" if language_option.selected == 1 else "en"
+	var language := "ru"
 	var scale := InterfaceUI.SCALE_DEFAULT
 	var animations := animation_toggle.button_pressed
 	if InterfaceUI.save_preferences(language, scale, animations, preferences_path) != OK:
@@ -1193,7 +1191,6 @@ func _restore_defaults() -> void:
 	settings_values = Settings.defaults()
 	status = "Defaults selected. Press Apply & Save."
 	_show_view("SETTINGS")
-	language_option.select(1)
 	animation_toggle.set_pressed_no_signal(true)
 
 
