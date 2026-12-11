@@ -1271,6 +1271,27 @@ static func _start_registered_cup(c: Dictionary, reg: Dictionary) -> void:
 		while s["npc_cups"].size()>24:
 			s["npc_cups"].pop_back()
 
+static func _migrate_rookie_registration(c: Dictionary,reg: Dictionary) -> void:
+	if not str(reg.get("id","")).ends_with("-evening-0"): return
+	if str(reg.get("eligibility_band",""))=="ROOKIE": return
+	reg["eligibility_band"]="ROOKIE"
+	# Do not rewrite an already-started bracket. Pending/open legacy cups are
+	# rebalanced in place so saved careers cannot keep pro entrants in cup 1.
+	if str(reg.get("status","")) not in ["PENDING","OPEN"]: return
+	var kept: Array=[]
+	for raw in reg.get("roster",[]):
+		var id:=str(raw)
+		if id=="you":
+			kept.append(id)
+			continue
+		var profile:=World.profile(c,id)
+		if not profile.is_empty() and novice_cup_eligible(c,profile): kept.append(id)
+	reg["roster"]=kept
+	reg["queue"]=[]
+	reg["slots"]=[]
+	reg["attempted"]={}
+	reg["queue_ready"]=false
+
 static func daily_events(c: Dictionary) -> Array:
 	expire(c)
 	var s := state(c)
@@ -1305,6 +1326,7 @@ static func daily_events(c: Dictionary) -> Array:
 		s["next_cup_day"] = day+1
 	for event in events:
 		if event is Dictionary and _valid_registration(event):
+			_migrate_rookie_registration(c,event)
 			_update_registration(c,event,now)
 			expire(c)
 	return events
