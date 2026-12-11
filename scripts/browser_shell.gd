@@ -563,8 +563,13 @@ func open_site(site: String) -> void:
 		if tab["history"][tab["index"]] == _snapshot():
 			return
 	if site=="faceit" and not bool(game.get("faceit_workspace")):
-		game.call("_faceit_enter_site")
-		return
+		if not bool(game.call("_faceit_can_resume")):
+			game.call("_faceit_enter_site")
+			return
+		# Restore the last FACEIT route without reauthenticating or resetting account data.
+		game.set("room_open",false)
+		game.set("clock_running",false)
+		game.set("clock_accumulator",0.0)
 	if site=="aim" and state["active"]!="aim":
 		state["aim_return"] = state["active"]
 	state["active"] = site
@@ -606,6 +611,8 @@ func _restore() -> void:
 	var route: Dictionary = tab["history"][tab["index"]]
 	_restoring = true
 	game.set("faceit_workspace",bool(route["workspace"]))
+	if bool(route["workspace"]):
+		game.set("faceit_login_required",not bool(game.call("_faceit_can_resume")))
 	for field in VIEW_FIELDS.get(route["page"],[]):
 		if field in ["aim_platform_profile","dm_platform_profile"]: game.set_meta(field,route["fields"].get(field,VIEW_DEFAULTS[field]))
 		else: game.set(field,route["fields"].get(field,VIEW_DEFAULTS[field]))
@@ -638,11 +645,18 @@ func _address_entered(raw: String) -> void:
 		return
 	_hint_error = false
 	address.release_focus()
-	# Every external entry into FACEIT, including a deep link, starts at login.
-	if site=="faceit" and (parts.size()==1 or not bool(game.get("faceit_workspace"))):
-		game.call("_faceit_enter_site")
-		_update()
-		return
+	# Explicit root navigation opens the FACEIT home. Only an unconfirmed
+	# session needs authentication; authorized deep links retain their route.
+	if site=="faceit":
+		if parts.size()==1 or not bool(game.call("_faceit_can_resume")):
+			game.call("_faceit_enter_site")
+			_update()
+			return
+		if not bool(game.get("faceit_workspace")):
+			game.set("room_open",false)
+			game.set("clock_running",false)
+			game.set("clock_accumulator",0.0)
+		game.set("faceit_login_required",false)
 	game.set("faceit_workspace",site=="faceit")
 	if page=="FACEIT":
 		game.set("room_open",false)

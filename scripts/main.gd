@@ -247,6 +247,8 @@ var profile_tab := "ATTRIBUTES"
 var faceit_tab := "PLAY"
 # Website entry requires confirmation without deleting the selected saved account.
 var faceit_login_required := false
+# A successful local login belongs to this career scene, not a browser tab.
+var faceit_session_confirmed := false
 # Session ownership is independent of the currently displayed FACEIT page.
 const FACEIT_PAGES := ["FACEIT","PROFILE","LADDER","STATS","SOCIAL","LIVE","FACEIT_SEASON","FACEIT_MONTHLY"]
 var faceit_workspace := false
@@ -904,13 +906,16 @@ func _open_career_page(page_id: String) -> void:
 	else:
 		_show_page(page_id)
 
+func _faceit_can_resume() -> bool:
+	return faceit_session_confirmed and FaceitAccounts.signed_in(career)
+
 func _faceit_enter_site() -> void:
 	if match_busy or activity_busy or planner_running or role_selecting:
 		return
 	room_open = false
 	faceit_workspace = true
-	faceit_login_required = true
-	faceit_tab = "ACCOUNTS"
+	faceit_login_required = not _faceit_can_resume()
+	faceit_tab = "ACCOUNTS" if faceit_login_required else "PLAY"
 	clock_running = false
 	clock_accumulator = 0.0
 	social_notice = ""
@@ -5460,7 +5465,8 @@ func _faceit_set_avatar(choice: int) -> void:
 
 
 func _reset_faceit_account_view(logged_out: bool = false) -> void:
-	faceit_login_required = logged_out
+	faceit_session_confirmed = not logged_out and FaceitAccounts.signed_in(career)
+	faceit_login_required = not faceit_session_confirmed
 	SharedQueue.release_human(career)
 	clock_running = false
 	clock_accumulator = 0.0
