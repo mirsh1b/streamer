@@ -319,6 +319,19 @@ static func _talent_schema(data: Dictionary, profile: Dictionary, identity: Stri
 			data["attribute_caps"]=balance_caps_v4
 			data["potential"]=Special.POTENTIAL
 			data["arthas_balance_v4"]=true
+		# Historical peak is a career maximum, so clamp it to the highest point
+		# the revised curve has reached so far (not to today's declining OVR).
+		var rebalance_v5 := not bool(data.get("arthas_balance_v5",false))
+		if rebalance_v5:
+			var balance_day_v5 := clampi(int(data.get("arthas_arc_elapsed",0)),0,Special.ARC_DAYS)
+			var peak_values_v5: Array=Special.arc_attributes(mini(balance_day_v5,Special.PEAK_DAY))
+			var arc_peak_v5 := 0.0
+			for value in peak_values_v5: arc_peak_v5+=float(value)
+			arc_peak_v5=snappedf(arc_peak_v5/float(peak_values_v5.size()),0.1)
+			var previous_peak: Variant=data.get("peak_ovr",arc_peak_v5)
+			var previous_peak_value := float(previous_peak) if _finite_number(previous_peak) else arc_peak_v5
+			data["peak_ovr"]=minf(previous_peak_value,arc_peak_v5)
+			data["arthas_balance_v5"]=true
 		for map_name in MAPS:
 			data["maps"][map_name]=minf(float(data["maps"][map_name]),map_limit(data))
 		return
