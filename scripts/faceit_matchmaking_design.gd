@@ -8,6 +8,7 @@ const INK:=Color("#f3f3f3")
 const MUTED:=Color("#b3b3b3")
 static var _shade: GradientTexture2D
 static var _invite: Texture2D
+static var _found_chime: AudioStreamWAV
 
 static func skin(fill: Color,edge: Color,radius: int=8,pad: int=8,accent: bool=false) -> StyleBoxFlat:
 	var s:=StyleBoxFlat.new()
@@ -90,6 +91,20 @@ static func search_console(ui, parent: Control, compact: bool=false) -> Dictiona
 	live.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	live.name="FaceitSearchLive"
 	header.add_child(live)
+	var activity:=HBoxContainer.new()
+	activity.alignment=BoxContainer.ALIGNMENT_CENTER
+	activity.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	activity.add_theme_constant_override("separation",4)
+	header.add_child(activity)
+	var dots: Array[ColorRect]=[]
+	for i in range(3):
+		var dot:=ColorRect.new()
+		dot.color=ORANGE
+		dot.custom_minimum_size=Vector2(7,7)
+		dot.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+		dot.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		activity.add_child(dot)
+		dots.append(dot)
 	var speed: Label=ui._label("×1",14,ORANGE,true)
 	speed.name="FaceitSearchSpeed"
 	header.add_child(speed)
@@ -147,7 +162,7 @@ static func search_console(ui, parent: Control, compact: bool=false) -> Dictiona
 	hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(hint)
 	root.hide()
-	return {"root":root,"live":live,"speed":speed,"elapsed":elapsed,"radius":radius,"queued":queued,"compatible":compatible,"bar":bar,"hint":hint,"slots":slots,"slots_value":slots_value,"slot_styles":slot_styles}
+	return {"root":root,"dots":dots,"animate":bool(ui.animate_pages),"live":live,"speed":speed,"elapsed":elapsed,"radius":radius,"queued":queued,"compatible":compatible,"bar":bar,"hint":hint,"slots":slots,"slots_value":slots_value,"slot_styles":slot_styles}
 
 static func _caption(label: Label, caption: String) -> void:
 	if label.text!=caption: label.text=caption
@@ -156,12 +171,46 @@ static func _tint(label: Label, tint: Color) -> void:
 	if label.get_theme_color("font_color")!=tint:
 		label.add_theme_color_override("font_color",tint)
 
+# Never read a missing metadata key with a null default: Godot logs an error.
+# Node-owned tweens also stop when the console is removed from the scene tree.
+static func _stop_motion(node: Node, key: StringName) -> void:
+	if not node.has_meta(key): return
+	var motion:=node.get_meta(key) as Tween
+	if motion!=null and motion.is_valid(): motion.kill()
+	node.remove_meta(key)
+
+static func _search_activity(root: Control, dots: Array, running: bool, cancelling: bool) -> void:
+	if running and root.has_meta("search_pulse"):
+		var existing:=root.get_meta("search_pulse") as Tween
+		if existing!=null and existing.is_valid(): return
+	_stop_motion(root,"search_pulse")
+	for dot in dots:
+		dot.color=Color("#ffb568") if cancelling else ORANGE
+		dot.modulate.a=0.25 if running else 0.8
+	if not running or dots.is_empty(): return
+	var pulse:=root.create_tween().set_loops()
+	pulse.set_parallel(true)
+	for i in range(dots.size()):
+		pulse.tween_property(dots[i],"modulate:a",1.0,0.22).set_delay(float(i)*0.12).set_trans(Tween.TRANS_SINE)
+	pulse.chain().tween_property(dots[0],"modulate:a",0.25,0.30).set_trans(Tween.TRANS_SINE)
+	for i in range(1,dots.size()):
+		pulse.parallel().tween_property(dots[i],"modulate:a",0.25,0.30).set_delay(float(i)*0.08).set_trans(Tween.TRANS_SINE)
+	root.set_meta("search_pulse",pulse)
+
 static func refresh_search_console(controls: Dictionary, data: Dictionary, ru: bool) -> void:
 	var root: Control=controls.get("root") as Control
 	if not is_instance_valid(root): return
+	var bar: ProgressBar=controls["bar"]
+	var animate:=bool(controls.get("animate",true))
 	root.visible=bool(data.get("active",false))
-	if not root.visible: return
+	if not root.visible:
+		_stop_motion(root,"search_pulse")
+		_stop_motion(bar,"motion")
+		if bar.has_meta("target"): bar.remove_meta("target")
+		bar.value=0.0
+		return
 	var cancelling:=bool(data.get("cancelling",false))
+	_search_activity(root,controls.get("dots",[]),animate and not cancelling,cancelling)
 	var waited:=int(data["waited"])
 	var limit:=int(data["limit"])
 	var radius:=int(data["radius"])
@@ -205,15 +254,131 @@ static func refresh_search_console(controls: Dictionary, data: Dictionary, ru: b
 		if int(cell.get_meta("pool_state",-1))!=state:
 			cell.add_theme_stylebox_override("panel",styles[state])
 			cell.set_meta("pool_state",state)
-	var bar: ProgressBar=controls["bar"]
-	bar.max_value=float(limit)
-	if int(bar.get_meta("target",-1))!=waited:
-		var old: Tween=bar.get_meta("motion",null) as Tween
-		if old!=null and old.is_valid(): old.kill()
-		bar.set_meta("target",waited)
-		var motion:=bar.create_tween()
-		motion.tween_property(bar,"value",float(waited),0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		bar.set_meta("motion",motion)
+	bar.max_value=float(maxi(1,limit))
+	var target:=clampi(waited,0,maxi(0,limit))
+	var first:=not bar.has_meta("target")
+	if first or int(bar.get_meta("target",-1))!=target or not animate or cancelling:
+		_stop_motion(bar,"motion")
+		bar.set_meta("target",target)
+		# Rebuilding the page must not restart or fake the settled wait.
+		if first or not animate or cancelling or target<float(bar.value):
+			bar.value=float(target)
+		else:
+			var motion:=bar.create_tween()
+			motion.tween_property(bar,"value",float(target),0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			bar.set_meta("motion",motion)
+
+# Original synthesized notification: three rising notes, a bass impact and
+# harmonic tail. Independent of music, assets and gameplay random numbers.
+static func _match_found_chime() -> AudioStreamWAV:
+	if _found_chime!=null: return _found_chime
+	const RATE:=24000
+	var samples:=PackedByteArray()
+	var count:=roundi(RATE*0.96)
+	samples.resize(count*2)
+	var starts: Array[float]=[0.0,0.14,0.30]
+	var lengths: Array[float]=[0.24,0.27,0.65]
+	var notes: Array[float]=[440.0,587.33,783.99]
+	for i in range(count):
+		var t:=float(i)/RATE
+		var signal_value:=0.0
+		for j in range(notes.size()):
+			var age:=t-starts[j]
+			if age<0.0 or age>=lengths[j]: continue
+			var envelope:=minf(age/0.012,1.0)*pow(1.0-age/lengths[j],1.7)
+			var phase:=TAU*notes[j]*age
+			signal_value+=envelope*(sin(phase)*0.24+sin(phase*2.0)*0.055+sin(phase*3.0)*0.025)
+		var impact:=minf(t/0.008,1.0)*exp(-t*16.0)
+		signal_value+=sin(TAU*(95.0*t-22.0*t*t))*impact*0.24
+		samples.encode_s16(i*2,roundi(clampf(signal_value,-0.9,0.9)*32767.0))
+	_found_chime=AudioStreamWAV.new()
+	_found_chime.format=AudioStreamWAV.FORMAT_16_BITS
+	_found_chime.mix_rate=RATE
+	_found_chime.data=samples
+	return _found_chime
+
+static func play_match_found(host: Node) -> void:
+	if DisplayServer.get_name()=="headless" or not host.is_inside_tree(): return
+	if AudioServer.is_bus_mute(0) or AudioServer.get_bus_volume_db(0)<=-79.0: return
+	var previous:=host.get_node_or_null("FaceitMatchFoundAudio") as AudioStreamPlayer
+	if previous!=null:
+		previous.stop()
+		host.remove_child(previous)
+		previous.queue_free()
+	var player:=AudioStreamPlayer.new()
+	player.name="FaceitMatchFoundAudio"
+	player.bus=&"Master"
+	player.stream=_match_found_chime()
+	player.volume_db=-5.0
+	host.add_child(player)
+	player.finished.connect(player.queue_free)
+	player.play()
+
+static func animate_match_offer(frame: PanelContainer) -> void:
+	var style:=frame.get_theme_stylebox("panel").duplicate() as StyleBoxFlat
+	if style==null: return
+	var resting:=style.border_color
+	style.border_color=ORANGE.lightened(0.35)
+	frame.add_theme_stylebox_override("panel",style)
+	frame.modulate.a=0.72
+	var motion:=frame.create_tween().set_parallel(true)
+	motion.tween_property(frame,"modulate:a",1.0,0.20).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	motion.tween_property(style,"border_color",resting,0.52).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+static func _transition_label(parent: Control, caption: String, font_size: int, tint: Color) -> Label:
+	var label:=Label.new()
+	label.text=caption
+	label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	label.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_size_override("font_size",font_size)
+	label.add_theme_color_override("font_color",tint)
+	parent.add_child(label)
+	return label
+
+# The real lobby already exists. This non-interactive transition never delays
+# the lobby controller, changes game time or intercepts clicks.
+static func animate_lobby_entry(host: Control, map_name: String, ru: bool) -> void:
+	var prior:=host.get_node_or_null("FaceitLobbyTransition")
+	if prior!=null:
+		host.remove_child(prior)
+		prior.queue_free()
+	var layer:=CanvasLayer.new()
+	layer.name="FaceitLobbyTransition"
+	layer.layer=90
+	host.add_child(layer)
+	var veil:=ColorRect.new()
+	veil.color=Color(0.045,0.045,0.045,0.92)
+	veil.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	layer.add_child(veil)
+	veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var center:=CenterContainer.new()
+	center.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	veil.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var panel:=PanelContainer.new()
+	panel.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	panel.add_theme_stylebox_override("panel",skin(Color("#202020"),ORANGE,8,22,true))
+	center.add_child(panel)
+	var content:=VBoxContainer.new()
+	content.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	content.add_theme_constant_override("separation",8)
+	panel.add_child(content)
+	_transition_label(content,"FACEIT  /  CS2  /  5V5",13,ORANGE)
+	_transition_label(content,"ЛОББИ ГОТОВО" if ru else "LOBBY READY",32,INK)
+	if not map_name.is_empty():
+		_transition_label(content,map_name.to_upper(),18,Color("#ffad77"))
+	_transition_label(content,"СОГЛАСУЙ ПОЗИЦИИ" if ru else "AGREE YOUR POSITIONS",12,MUTED)
+	var line:=ColorRect.new()
+	line.color=ORANGE
+	line.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	line.custom_minimum_size.y=3
+	content.add_child(line)
+	panel.modulate.a=0.25
+	var motion:=layer.create_tween()
+	motion.tween_property(panel,"modulate:a",1.0,0.14).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	motion.tween_interval(0.16)
+	motion.tween_property(veil,"modulate:a",0.0,0.34).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	motion.tween_callback(layer.queue_free)
 
 # Full-width portrait; art and border never intercept the profile click.
 static func portrait(parent: Control,texture: Texture2D,height: float,action: Callable,own: bool,caption: String) -> Button:
