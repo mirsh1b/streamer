@@ -1933,22 +1933,24 @@ func _refresh_queue_count(refresh_population: bool = true) -> void:
 	if is_instance_valid(queue_count_label):
 		var queued := SharedQueue.count(career)
 		var needed := maxi(0,9-party_ids.size())
-		queue_count_label.text = ("NPC в очереди: %d · нужно вне группы: %d") % [queued,needed]
+		var caption := ("NPC в очереди: %d · нужно вне группы: %d") % [queued,needed]
 		if match_busy and pending_lobby.is_empty() and queued<needed:
-			queue_count_label.text += (" · не хватает минимум %d") % (needed-queued)
+			caption += (" · не хватает минимум %d") % (needed-queued)
 		var stamp := SharedQueue.stamp(int(career["day"]),int(Calendar.state(career)["minute"]))
 		var radius := int(SharedQueue.state(career)["human"].get("radius",-1))
 		if match_busy and pending_lobby.is_empty() and not queue_cancel_pending:
 			var current := int(queue_search_info.get("stamp",-1))==stamp and int(queue_search_info.get("radius",-2))==radius and int(queue_search_info.get("queued",-1))==queued
 			var compatible := int(queue_search_info.get("compatible",-1)) if current else -1
 			if compatible>=0:
-				queue_count_label.text += ("\nПодходят по ELO: %d / %d") % [compatible,needed]
+				caption += ("\nПодходят по ELO: %d / %d") % [compatible,needed]
 			if queued<needed:
 				var arrival := SharedQueue.STEP-posmod(stamp,SharedQueue.STEP)
-				queue_count_label.text += ("\nСледующая проверка новых NPC: через %d мин") % arrival
-		queue_count_label.tooltip_text = "Общая очередь NPC. Подходящие — обычные кандидаты последней попытки с учётом ELO, занятости, блокировок и доступности. Матч требует принятия приглашения."
-		queue_count_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		queue_count_label.mouse_filter = Control.MOUSE_FILTER_PASS
+				caption += ("\nСледующая проверка новых NPC: через %d мин") % arrival
+		if queue_count_label.text!=caption: queue_count_label.text=caption
+		var hint := "Общая очередь NPC. Подходящие — обычные кандидаты последней попытки с учётом ELO, занятости, блокировок и доступности. Матч требует принятия приглашения."
+		if queue_count_label.tooltip_text!=hint: queue_count_label.tooltip_text=hint
+		if queue_count_label.autowrap_mode!=TextServer.AUTOWRAP_WORD_SMART: queue_count_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		if queue_count_label.mouse_filter!=Control.MOUSE_FILTER_PASS: queue_count_label.mouse_filter=Control.MOUSE_FILTER_PASS
 	_refresh_search_console()
 	if refresh_population and active_page=="FACEIT":
 		FaceitUI.refresh_online(self)
@@ -4331,26 +4333,34 @@ func _refresh_clock() -> void:
 	for node in nav_buttons.values():
 		var nav_button := node as Button
 		if is_instance_valid(nav_button):
-			nav_button.disabled = navigation_locked and not planner_running
+			var disabled := navigation_locked and not planner_running
+			if nav_button.disabled!=disabled: nav_button.disabled=disabled
 	if is_instance_valid(career_sidebar):
 		var main_menu := career_sidebar.find_child("CareerMainMenu",true,false) as Button
-		if is_instance_valid(main_menu):
+		if is_instance_valid(main_menu) and main_menu.disabled!=navigation_locked:
 			main_menu.disabled = navigation_locked
 	if is_instance_valid(calendar_status_label):
-		calendar_status_label.text = Calendar.display_stamp(career,ui_language) + "  ·  " + _t("ENERGY") + " %d / 100" % int(s["energy"])
+		var calendar_status_label_caption: String = Calendar.display_stamp(career,ui_language) + "  ·  " + _t("ENERGY") + " %d / 100" % int(s["energy"])
+		if calendar_status_label.text!=calendar_status_label_caption: calendar_status_label.text=calendar_status_label_caption
 	if is_instance_valid(calendar_progress_label):
-		calendar_progress_label.text = _t(activity_name) + "  ·  %d%%" % activity_progress if activity_busy else (_faceit_busy_status() if match_busy else (_t("TIME RUNNING") if clock_running else _t("TIME PAUSED")))
+		var calendar_progress_label_caption: String = _t(activity_name) + "  ·  %d%%" % activity_progress if activity_busy else (_faceit_busy_status() if match_busy else (_t("TIME RUNNING") if clock_running else _t("TIME PAUSED")))
+		if calendar_progress_label.text!=calendar_progress_label_caption: calendar_progress_label.text=calendar_progress_label_caption
 	if is_instance_valid(calendar_energy_bar):
-		calendar_energy_bar.value = float(s["energy"])
+		var calendar_energy_bar_value: float = float(s["energy"])
+		if calendar_energy_bar.value!=calendar_energy_bar_value: calendar_energy_bar.value=calendar_energy_bar_value
 	if is_instance_valid(calendar_condition_label):
 		var condition := Form.ensure(career)
-		calendar_condition_label.text = _t("FORM %.0f · FATIGUE %.0f · CONFIDENCE %.0f") % [condition["form"],condition["fatigue"],condition["confidence"]]
+		var calendar_condition_label_caption: String = _t("FORM %.0f · FATIGUE %.0f · CONFIDENCE %.0f") % [condition["form"],condition["fatigue"],condition["confidence"]]
+		if calendar_condition_label.text!=calendar_condition_label_caption: calendar_condition_label.text=calendar_condition_label_caption
 		if is_instance_valid(calendar_fatigue_bar):
-			calendar_fatigue_bar.value = float(condition["fatigue"])
+			var calendar_fatigue_bar_value: float = float(condition["fatigue"])
+			if calendar_fatigue_bar.value!=calendar_fatigue_bar_value: calendar_fatigue_bar.value=calendar_fatigue_bar_value
 	if is_instance_valid(calendar_recovery_label):
-		calendar_recovery_label.text = "%s · %s %d · %s %s" % [_t(Calendar.fatigue_label(career)),_t("MATCHES WITHOUT BREAK"),int(s["matches_since_break"]),_t("LAST SLEEP"),Calendar.clock_text(int(s["last_sleep_minutes"]))]
+		var calendar_recovery_label_caption: String = "%s · %s %d · %s %s" % [_t(Calendar.fatigue_label(career)),_t("MATCHES WITHOUT BREAK"),int(s["matches_since_break"]),_t("LAST SLEEP"),Calendar.clock_text(int(s["last_sleep_minutes"]))]
+		if calendar_recovery_label.text!=calendar_recovery_label_caption: calendar_recovery_label.text=calendar_recovery_label_caption
 	if is_instance_valid(calendar_counts_label):
-		calendar_counts_label.text = "%s %d / %d · %s %d" % [_t("TRAINING"),int(s["training"]),Calendar.MAX_TRAINING,_t("MATCHES"),int(s["matches"])]
+		var calendar_counts_label_caption: String = "%s %d / %d · %s %d" % [_t("TRAINING"),int(s["training"]),Calendar.MAX_TRAINING,_t("MATCHES"),int(s["matches"])]
+		if calendar_counts_label.text!=calendar_counts_label_caption: calendar_counts_label.text=calendar_counts_label_caption
 	if active_page=="CS_UPDATES" and int(get_meta("cs_updates_day",-1))!=int(career.get("day",1)):
 		set_meta("cs_updates_day",int(career.get("day",1)))
 		_refresh_cs_updates.call_deferred()
@@ -4373,10 +4383,12 @@ func _refresh_clock() -> void:
 	if active_page == "AIM" and is_instance_valid(page_container):
 		var aim_energy := page_container.find_child("AimEnergy",true,false) as Label
 		if is_instance_valid(aim_energy):
-			aim_energy.text = ("Энергия %d/100") % int(s["energy"])
+			var aim_energy_caption: String = ("Энергия %d/100") % int(s["energy"])
+			if aim_energy.text!=aim_energy_caption: aim_energy.text=aim_energy_caption
 		var aim_progress := page_container.find_child("AimLiveProgress",true,false) as ProgressBar
 		if is_instance_valid(aim_progress):
-			aim_progress.value = float(activity_progress)
+			var aim_progress_value: float = float(activity_progress)
+			if aim_progress.value!=aim_progress_value: aim_progress.value=aim_progress_value
 		AimUI.refresh_duel_queue(self)
 		AimUI.refresh_cups(self)
 
@@ -4395,18 +4407,24 @@ func _refresh_sleep_progress_ui() -> void:
 		var minute := int(s["minute"])
 		_refresh_global_time_status(minute,_playing_room(),minute>=Calendar.NIGHT or minute<Calendar.MORNING)
 	if is_instance_valid(calendar_progress_label):
-		calendar_progress_label.text = _t(activity_name) + "  ·  %d%%" % activity_progress if activity_busy else (_faceit_busy_status() if match_busy else (_t("TIME RUNNING") if clock_running else _t("TIME PAUSED")))
+		var calendar_progress_label_caption: String = _t(activity_name) + "  ·  %d%%" % activity_progress if activity_busy else (_faceit_busy_status() if match_busy else (_t("TIME RUNNING") if clock_running else _t("TIME PAUSED")))
+		if calendar_progress_label.text!=calendar_progress_label_caption: calendar_progress_label.text=calendar_progress_label_caption
 	if is_instance_valid(calendar_energy_bar):
-		calendar_energy_bar.value = float(s["energy"])
+		var calendar_energy_bar_value: float = float(s["energy"])
+		if calendar_energy_bar.value!=calendar_energy_bar_value: calendar_energy_bar.value=calendar_energy_bar_value
 	if is_instance_valid(calendar_condition_label):
 		var condition := Form.ensure(career)
-		calendar_condition_label.text = _t("FORM %.0f · FATIGUE %.0f · CONFIDENCE %.0f") % [condition["form"],condition["fatigue"],condition["confidence"]]
+		var calendar_condition_label_caption: String = _t("FORM %.0f · FATIGUE %.0f · CONFIDENCE %.0f") % [condition["form"],condition["fatigue"],condition["confidence"]]
+		if calendar_condition_label.text!=calendar_condition_label_caption: calendar_condition_label.text=calendar_condition_label_caption
 		if is_instance_valid(calendar_fatigue_bar):
-			calendar_fatigue_bar.value = float(condition["fatigue"])
+			var calendar_fatigue_bar_value: float = float(condition["fatigue"])
+			if calendar_fatigue_bar.value!=calendar_fatigue_bar_value: calendar_fatigue_bar.value=calendar_fatigue_bar_value
 	if is_instance_valid(calendar_recovery_label):
-		calendar_recovery_label.text = "%s · %s %d · %s %s" % [_t(Calendar.fatigue_label(career)),_t("MATCHES WITHOUT BREAK"),int(s["matches_since_break"]),_t("LAST SLEEP"),Calendar.clock_text(int(s["last_sleep_minutes"]))]
+		var calendar_recovery_label_caption: String = "%s · %s %d · %s %s" % [_t(Calendar.fatigue_label(career)),_t("MATCHES WITHOUT BREAK"),int(s["matches_since_break"]),_t("LAST SLEEP"),Calendar.clock_text(int(s["last_sleep_minutes"]))]
+		if calendar_recovery_label.text!=calendar_recovery_label_caption: calendar_recovery_label.text=calendar_recovery_label_caption
 	if is_instance_valid(calendar_counts_label):
-		calendar_counts_label.text = "%s %d / %d · %s %d" % [_t("TRAINING"),int(s["training"]),Calendar.MAX_TRAINING,_t("MATCHES"),int(s["matches"])]
+		var calendar_counts_label_caption: String = "%s %d / %d · %s %d" % [_t("TRAINING"),int(s["training"]),Calendar.MAX_TRAINING,_t("MATCHES"),int(s["matches"])]
+		if calendar_counts_label.text!=calendar_counts_label_caption: calendar_counts_label.text=calendar_counts_label_caption
 	if active_page=="CS_UPDATES" and int(get_meta("cs_updates_day",-1))!=int(career.get("day",1)):
 		set_meta("cs_updates_day",int(career.get("day",1)))
 		_refresh_cs_updates.call_deferred()
@@ -4415,10 +4433,12 @@ func _refresh_sleep_progress_ui() -> void:
 	if active_page=="AIM" and is_instance_valid(page_container):
 		var aim_energy := page_container.find_child("AimEnergy",true,false) as Label
 		if is_instance_valid(aim_energy):
-			aim_energy.text = ("Энергия %d/100") % int(s["energy"])
+			var aim_energy_caption: String = ("Энергия %d/100") % int(s["energy"])
+			if aim_energy.text!=aim_energy_caption: aim_energy.text=aim_energy_caption
 		var aim_progress := page_container.find_child("AimLiveProgress",true,false) as ProgressBar
 		if is_instance_valid(aim_progress):
-			aim_progress.value = float(activity_progress)
+			var aim_progress_value: float = float(activity_progress)
+			if aim_progress.value!=aim_progress_value: aim_progress.value=aim_progress_value
 		AimUI.refresh_duel_queue(self)
 		AimUI.refresh_cups(self)
 
@@ -4633,7 +4653,8 @@ func _refresh_global_time_status(minute: int, room_clock: bool, night: bool, dis
 		var status_color := Color("#ff646c") if failed else TEXT
 		if not global_clock_status.has_theme_color_override("font_color") or global_clock_status.get_theme_color("font_color")!=status_color:
 			global_clock_status.add_theme_color_override("font_color",status_color)
-		global_clock_status.tooltip_text = ("Не удалось сохранить карьеру. Игра повторит запись; не закрывай окно.") if failed else ""
+		var save_hint := ("Не удалось сохранить карьеру. Игра повторит запись; не закрывай окно.") if failed else ""
+		if global_clock_status.tooltip_text!=save_hint: global_clock_status.tooltip_text=save_hint
 		var day := int(career["day"]) if display_day<1 else display_day
 		var caption := "%s  %s  ·  %s" % [Calendar.display_date(day,ui_language), Calendar.clock_text(minute), status]
 		if global_clock_status.text!=caption: global_clock_status.text=caption

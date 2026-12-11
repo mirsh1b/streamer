@@ -49,14 +49,19 @@ static var _activity_icons: Dictionary = {}
 # The activity strip is built once. Clock ticks only update values and bars.
 static func update_online_label(ui, label: Label) -> void:
 	var population := Rules.online_snapshot(ui.career)
-	label.text = str(population["online"])
+	var online_caption := str(population["online"])
+	if label.text!=online_caption: label.text=online_caption
 	var frame: Node = label
 	while frame!=null and frame.name!="FaceitActivitySummary": frame=frame.get_parent()
 	if frame==null: return
 	var playing := frame.find_child("FaceitPlayingCount",true,false) as Label
 	var queue := frame.find_child("FaceitSearchingCount",true,false) as Label
-	if is_instance_valid(playing): playing.text=str(population["in_match"])
-	if is_instance_valid(queue): queue.text=str(population["searching"])
+	if is_instance_valid(playing):
+		var playing_caption := str(population["in_match"])
+		if playing.text!=playing_caption: playing.text=playing_caption
+	if is_instance_valid(queue):
+		var queue_caption := str(population["searching"])
+		if queue.text!=queue_caption: queue.text=queue_caption
 	var levels: Array=population["queue_levels"]
 	var total := maxi(1,int(population["searching"]))
 	var own_level := Rules.level(int(ui.career.get("elo",650)))
@@ -76,14 +81,16 @@ static func update_online_label(ui, label: Label) -> void:
 			if count.text!=next_text: count.text=next_text
 			var ink := Color("#ffc18c") if i+1==own_level and amount>0 else (WHITE if amount>0 else Color("#737d8b"))
 			if count.get_theme_color("font_color")!=ink: count.add_theme_color_override("font_color",ink)
-		if is_instance_valid(bar): bar.value=100.0*float(amount)/float(total)
-		if is_instance_valid(badge): badge.modulate=Color(1.25,1.25,1.25,1.0)
+		var share := 100.0*float(amount)/float(total)
+		if is_instance_valid(bar) and bar.value!=share: bar.value=share
+		if is_instance_valid(badge) and badge.modulate!=Color(1.25,1.25,1.25,1.0): badge.modulate=Color(1.25,1.25,1.25,1.0)
 		var lower := 0 if i==0 else int(Rules.LEVEL_MAX[i-1])+1
 		var elo_range := "%d–%d"%[lower,int(Rules.LEVEL_MAX[i])] if i<9 else "%d+"%lower
-		tile.tooltip_text=Portal.words(ui,"Level %d · %s ELO · %d searching","Уровень %d · %s ELO · ищут: %d")%[i+1,elo_range,amount]
-		tile.tooltip_text+="\n"+Portal.words(ui,"Share of queue: %.1f%%","Доля очереди: %.1f%%")%(100.0*float(amount)/float(total))
-		if i+1==own_level: tile.tooltip_text+="\n"+Portal.words(ui,"Your current level","Ваш текущий уровень")
-		if i==9: tile.tooltip_text+="\n"+Portal.words(ui,"Includes extended levels 11–20","Включая расширенные уровни 11–20")
+		var hint: String=Portal.words(ui,"Level %d · %s ELO · %d searching","Уровень %d · %s ELO · ищут: %d")%[i+1,elo_range,amount]
+		hint+="\n"+Portal.words(ui,"Share of queue: %.1f%%","Доля очереди: %.1f%%")%share
+		if i+1==own_level: hint+="\n"+Portal.words(ui,"Your current level","Ваш текущий уровень")
+		if i==9: hint+="\n"+Portal.words(ui,"Includes extended levels 11–20","Включая расширенные уровни 11–20")
+		if tile.tooltip_text!=hint: tile.tooltip_text=hint
 		var skin := tile.get_theme_stylebox("panel") as StyleBoxFlat
 		if skin!=null:
 			var own := i+1==own_level

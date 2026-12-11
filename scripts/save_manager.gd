@@ -59,12 +59,15 @@ func _temp_is_newer(path: String) -> bool:
 	return FileAccess.file_exists(path+".tmp") and (not FileAccess.file_exists(path) or FileAccess.get_modified_time(path+".tmp")>=FileAccess.get_modified_time(path))
 
 func _recovery_source(path: String) -> Dictionary:
-	if _temp_is_newer(path):
+	# The serialized writer is joined before recovery. Select the candidate
+	# order once; an invalid candidate is never decoded a second time.
+	var prefer_temp := _temp_is_newer(path)
+	if prefer_temp:
 		var pending := _read(path+".tmp")
 		if not pending.is_empty(): return {"path":path+".tmp","data":pending}
 	var primary := _read(path)
 	if not primary.is_empty(): return {"path":path,"data":primary}
-	if not _temp_is_newer(path):
+	if not prefer_temp:
 		var pending := _read(path+".tmp")
 		if not pending.is_empty(): return {"path":path+".tmp","data":pending}
 	var backup := _read(path+".bak")

@@ -10,6 +10,10 @@ const CHUNK_BYTES := 8 * 1024 * 1024
 # Format selection threshold, not a save limit. Avoid a giant monolithic
 # compression/decompression allocation long before the legacy size guard.
 const CHUNKED_FROM_BYTES := 64 * 1024 * 1024
+# A Godot String contains Unicode code points; UTF-8 can occupy four bytes
+# each. Switch to bounded encoding conservatively before allocating a
+# potentially 64 MiB contiguous byte buffer. NRZ2 is already readable.
+const CHUNKED_FROM_CHARS := CHUNKED_FROM_BYTES / 4
 const HEADER_BYTES := 76 # 4 magic, 8 uncompressed length, 64 ASCII SHA-256
 
 # Hash the UTF-8 bytes we already have, without another full String encoding.
@@ -80,9 +84,10 @@ static func write_text(path: String, serialized: String) -> bool:
 # the saved file independently, but no longer encodes a second huge string
 # merely to compute the expected checksum before calling this writer.
 static func write_text_digest(path: String, serialized: String) -> String:
-	# Character count is a conservative lower bound on UTF-8 byte count.
-	# Very large text can use NRZ2 without allocating a second full archive.
-	if serialized.length()>=CHUNKED_FROM_BYTES:
+	# Bound the worst-case UTF-8 buffer before encoding, including Cyrillic
+	# and supplementary Unicode. This selects an existing format earlier;
+	# it changes frame boundaries/compression ratio, not the JSON bytes.
+	if serialized.length()>=CHUNKED_FROM_CHARS:
 		return _write_chunked_text(path,serialized)
 	var raw := serialized.to_utf8_buffer()
 	var digest := _raw_digest(raw)
@@ -96,12 +101,19 @@ static func write_text_digest(path: String, serialized: String) -> String:
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	if file == null: return ""
 	if use_compression:
+		var raw_size := raw.size()
+		raw = PackedByteArray()
 		file.store_buffer(MAGIC.to_ascii_buffer())
-		file.store_64(raw.size())
+		file.store_64(raw_size)
 		file.store_buffer(digest.to_ascii_buffer())
 		file.store_buffer(packed)
 	else:
+		packed = PackedByteArray()
 		file.store_buffer(raw)
+	# FileAccess.store_buffer is synchronous; don't retain the buffers
+	# through the flush or the caller's independent verification.
+	raw = PackedByteArray()
+	packed = PackedByteArray()
 	file.flush()
 	var success := file.get_error() == OK
 	file.close()
