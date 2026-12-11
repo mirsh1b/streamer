@@ -166,6 +166,8 @@ static func cancel(c: Dictionary, owner: String, uid: String) -> bool:
 	return true
 
 static func _install_primary(p: Dictionary, a: Dictionary) -> void:
+	# Replacing a primary account must never carry an old public identity link.
+	p["link_faceit_public_uid"]=""
 	var data: Dictionary=a["data"]
 	p["faceit_account_uid"]=a["uid"]
 	p["faceit_name"]=a["name"]
@@ -235,6 +237,7 @@ static func _take(c: Dictionary, owner: String, a: Dictionary, day: int) -> void
 		s["npc"].erase(other["id"])
 	else:
 		p["faceit_no_account"]=true
+		p["link_faceit_public_uid"]=""
 		p.erase("faceit_account_uid")
 		p.erase("faceit_account_payload")
 		p.erase("faceit_result_totals")

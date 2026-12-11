@@ -18,7 +18,7 @@ static func initialize_npc(person: Dictionary) -> void:
 static func npc_connected(person: Dictionary) -> bool:
 	var id := str(person.get("id",""))
 	if id.is_empty() or id=="you" or id.begins_with("npc_alt_") or bool(person.get("is_alias",false)): return false
-	if bool(person.get("faceit_no_account",false)) or bool(person.get("account_buyer",false)): return false
+	if bool(person.get("faceit_no_account",false)) or bool(person.get("account_buyer",false)) or bool(person.get("locked",false)): return false
 	var uid := primary_uid(person)
 	return not uid.is_empty() and person.get("link_faceit_public_uid","")==uid
 

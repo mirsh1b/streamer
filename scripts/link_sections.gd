@@ -655,7 +655,7 @@ static func _identity_account(ui,parent: Control,slot: String,account: Dictionar
 # Read only the public primary account and the canonical person, never an alias.
 static func public_identity_name(person: Dictionary) -> String:
 	if bool(person.get("is_alias",false)) or str(person.get("id","")).begins_with("npc_alt_"): return ""
-	var fields: Array=["name","public_handle"] if bool(person.get("faceit_no_account",false)) else ["faceit_name","name","public_handle"]
+	var fields: Array=["faceit_name","name","public_handle"] if LinkConnections.npc_connected(person) else ["name","public_handle"]
 	for key in fields:
 		var value: Variant=person.get(key,"")
 		if value is String and not value.strip_edges().is_empty(): return value.strip_edges()
