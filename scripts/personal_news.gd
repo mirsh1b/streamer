@@ -302,12 +302,13 @@ static func _read_story(ui,row: Dictionary) -> void:
 	dialog.ok_button_text=_t(ui,"Назад к новостям","Back to news")
 	var match_event := str(row["source"]) in ["MATCH","NPC_MATCH","RIVAL"]
 	var cup_event := str(row["source"])=="CUP"
+	var pro_event := str(row["source"])=="PRO_RECORD"
 	if cup_event: dialog.title=_t(ui,"Результаты турнира","Tournament results")
 	var viewport: Vector2=ui.get_viewport_rect().size
-	var content_width := maxf(280.0,minf(1120.0 if match_event or cup_event else 680.0,viewport.x-96.0))
+	var content_width := maxf(280.0,minf(1120.0 if match_event or cup_event or pro_event else 680.0,viewport.x-96.0))
 	var scroll := ScrollContainer.new()
 	scroll.name="NewsEventScroll"
-	scroll.custom_minimum_size=Vector2(content_width,minf(410.0 if match_event and content_width>=800.0 else (560.0 if match_event else 490.0),maxf(220.0,viewport.y-120.0)))
+	scroll.custom_minimum_size=Vector2(content_width,minf(410.0 if match_event and content_width>=800.0 else (720.0 if pro_event else (560.0 if match_event else 490.0)),maxf(220.0,viewport.y-120.0)))
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	dialog.add_child(scroll)
 	var content := VBoxContainer.new()
@@ -344,19 +345,7 @@ static func _read_story(ui,row: Dictionary) -> void:
 		if board.is_empty():
 			_event_line(ui,content,_t(ui,"Полная таблица недоступна для этой записи.","Full scoreboard unavailable for this entry."),12)
 		else:
-			for side in [0,1]:
-				var team := str(m.get("team_a","") if side==0 else m.get("team_b",""))
-				var score := int(m.get("score_a",0) if side==0 else m.get("score_b",0))
-				_event_line(ui,content,"%s  ·  %d"%[_club_name(ui,team),score],18)
-				var team_rows: Array = []
-				for p in board:
-					if int(p[2])==side: team_rows.append(p)
-				team_rows.sort_custom(func(a,b): return float(a[9])>float(b[9]))
-				var table_rows: Array = []
-				for p in team_rows:
-					var nick := ("★ " if str(p[0])==str(row.get("id","")) else "")+str(p[1])
-					table_rows.append([nick,p[3],p[4],p[5],"%.2f"%float(p[9])])
-				_event_table(content,[_t(ui,"Игрок","Player"),"K","D","A","RTG"],table_rows,166)
+			_pro_scoreboard(ui,dialog,content,m,board,str(row.get("id","")),content_width)
 	elif source=="AIM_MONTH":
 		var podium: Array = []
 		for p in _array(m.get("podium")):
@@ -1071,3 +1060,65 @@ static func _feed_navigation(ui,feed: Control,page: int,pages: int,total: int) -
 		next.custom_minimum_size.x=28
 		next.disabled=page+1>=pages
 		nav.add_child(next)
+
+# Professional map scoreboard: all numbers and sides come from the frozen event.
+static func _pro_scoreboard(ui,dialog: Window,parent: Control,m: Dictionary,board: Array,focus: String,width: float) -> void:
+	var cyan := Color("#70cbdc")
+	var gold := Color("#edc47b")
+	var green := Color("#94d8a1")
+	var red := Color("#e18486")
+	var muted := Color("#a5b6c8")
+	var hero := CupBoard.surface(parent,cyan.darkened(0.35),Color("#142331"),12)
+	CupBoard.text(hero,"PRO SCENE  /  "+str(m.get("name","")),16,cyan,true)
+	var line := CupBoard.horizontal(hero,12)
+	var sa := int(m.get("score_a",0))
+	var sb := int(m.get("score_b",0))
+	CupBoard.team(line,str(m.get("team_a","")),green if sa>sb else muted,48)
+	var score := CupBoard.text(line,"%d : %d"%[sa,sb],36,gold)
+	score.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	CupBoard.team(line,str(m.get("team_b","")),green if sb>sa else muted,48)
+	CupBoard.text(hero,str(m.get("map","")).to_upper()+"  ·  "+_t(ui,"МАТЧ ЗАВЕРШЁН","MATCH FINISHED"),13,muted)
+	var best: Array=board[0]
+	for p in board:
+		if float(p[9])>float(best[9]): best=p
+	for side in [0,1]:
+		var tag := str(m.get("team_a","") if side==0 else m.get("team_b",""))
+		var won := sa>sb if side==0 else sb>sa
+		var tint := green if won else (muted if sa==sb else red)
+		var team := CupBoard.surface(parent,tint.darkened(0.55),Color("#14202d"),8)
+		var head := CupBoard.horizontal(team)
+		CupBoard.team(head,tag,tint,28)
+		CupBoard.text(head,_t(ui,"ПОБЕДА","WIN") if won else (_t(ui,"НИЧЬЯ","DRAW") if sa==sb else _t(ui,"ПОРАЖЕНИЕ","LOSS")),13,tint)
+		var rows: Array=board.filter(func(p): return int(p[2])==side)
+		rows.sort_custom(func(a,b): return float(a[9])>float(b[9]))
+		var grid := GridContainer.new()
+		grid.columns=5
+		grid.add_theme_constant_override("h_separation",4)
+		grid.add_theme_constant_override("v_separation",3)
+		team.add_child(grid)
+		for caption in [_t(ui,"ИГРОК","PLAYER"),"K","D","A","RATING"]:
+			var h := CupBoard.text(grid,caption,12,muted)
+			h.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT if grid.get_child_count()==1 else HORIZONTAL_ALIGNMENT_CENTER
+		for p in rows:
+			var id := str(p[0])
+			var award := "MVP" if id==str(best[0]) else ("TEAM MVP" if p==rows[0] else "")
+			var tile := CupBoard.surface(grid,gold.darkened(0.45) if award=="MVP" else Color("#34485b"),Color("#243344") if id==focus else Color("#192837"),5)
+			tile.get_parent().size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			var player := CupBoard.horizontal(tile,6)
+			if width>=600:
+				player.add_child(Art.view(Art.account_avatar(ui.career,id),Vector2(34,34)))
+			var nick := ui._button(str(p[1]),_open_news_profile.bind(ui,id,dialog),false)
+			nick.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			nick.clip_text=true
+			nick.disabled=not _has_public_profile(ui,id)
+			player.add_child(nick)
+			if not award.is_empty(): CupBoard.text(player,award,11,gold if award=="MVP" else cyan)
+			for index in [3,4,5,9]:
+				var value := float(p[index])
+				var ink := green if index==9 and value>=1.15 else (red if index==9 and value<0.85 else Color("#eef4fa"))
+				var cell := CupBoard.surface(grid,Color("#34485b"),Color("#192837"),5)
+				var number := CupBoard.text(cell,"%.2f"%value if index==9 else str(int(value)),17,ink)
+				number.custom_minimum_size.x=54 if index==9 else 30
+				number.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+				number.size_flags_vertical=Control.SIZE_EXPAND_FILL
+				number.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
