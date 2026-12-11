@@ -284,9 +284,8 @@ static func _remember(c: Dictionary,s: Dictionary,id: String,impression: Diction
 			var rough := minf(0.0,impact)
 			var party_row: Dictionary=s["impressions"].get(id,{})
 			party_row["party_day"]=int(c.get("day",1))
-			party_row["party_impact"]=clampf(rough*0.35+previous_party*0.40,-0.25,0.25)
+			party_row["party_impact"]=clampf(rough*0.55+previous_party*0.40,-0.45,0.45)
 			party_row["party_reason"]="BAD OPPONENT IMPRESSION" if rough<=-0.12 else "NEUTRAL OPPONENT IMPRESSION"
-			party_row["last_rating"]=impression["rating"]
 			s["impressions"][id]=party_row
 			return
 		impact = impact*0.72 + minf(0.22,float(duels)*0.045)
