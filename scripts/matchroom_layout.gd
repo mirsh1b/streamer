@@ -5,6 +5,7 @@ const Badge = preload("res://scripts/faceit_level_badge.gd")
 const UI = preload("res://scripts/interface_ui.gd")
 const SurfacePolish = preload("res://scripts/ui_surface_polish.gd")
 const Broadcast = preload("res://scripts/matchroom_broadcast.gd")
+const ResultBadge = preload("res://scripts/match_result_badge.gd")
 const Odds = preload("res://scripts/ui_match_odds.gd")
 const BG := Color("#171717")
 const EDGE := Color("#333333")
@@ -91,8 +92,13 @@ static func header(ui,parent: Control,teams: Array,a: int,b: int,status: String)
 	var row := horizontal(box,10)
 	var first: Dictionary=teams[0][0] if not teams[0].is_empty() else {}
 	var second: Dictionary=teams[1][0] if not teams[1].is_empty() else {}
-	var left := label(row,"team_"+str(first.get("name","A")),16)
+	var left_stack:=column(row)
+	left_stack.add_theme_constant_override("separation",3)
+	var left := label(left_stack,"team_"+str(first.get("name","A")),16)
 	left.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var left_outcome:=ResultBadge.make(left_stack,-1,-1,ui.ui_language=="ru")
+	left_outcome.name="MatchOutcomeHome"
+	left_outcome.size_flags_horizontal=Control.SIZE_SHRINK_END
 	left.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	left.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	left.add_theme_color_override("font_color",Broadcast.HOME)
@@ -112,8 +118,13 @@ static func header(ui,parent: Control,teams: Array,a: int,b: int,status: String)
 	sb.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	sb.add_theme_stylebox_override("normal",Broadcast.skin(Color("#223147"),Broadcast.AWAY,1,true))
 	row.add_child(avatar(ui,second,Vector2(42,42)))
-	var right := label(row,"team_"+str(second.get("name","B")),16)
+	var right_stack:=column(row)
+	right_stack.add_theme_constant_override("separation",3)
+	var right := label(right_stack,"team_"+str(second.get("name","B")),16)
 	right.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var right_outcome:=ResultBadge.make(right_stack,-1,-1,ui.ui_language=="ru")
+	right_outcome.name="MatchOutcomeAway"
+	right_outcome.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
 	right.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	right.add_theme_color_override("font_color",Broadcast.AWAY)
 	var phase := mid.get_child(1) as Label
@@ -130,6 +141,8 @@ static func header(ui,parent: Control,teams: Array,a: int,b: int,status: String)
 	combined.hide()
 	combined.set_meta("left",sa)
 	combined.set_meta("right",sb)
+	combined.set_meta("outcome_left",left_outcome)
+	combined.set_meta("outcome_right",right_outcome)
 	set_score(combined,a,b,false)
 	return {"score":combined,"phase":phase}
 
@@ -139,8 +152,11 @@ static func set_score(combined: Label,a: int,b: int,finished: bool) -> void:
 	var sb := combined.get_meta("right") as Label
 	sa.text=str(a)
 	sb.text=str(b)
-	sa.add_theme_color_override("font_color",Broadcast.WIN if finished and a>b else Broadcast.HOME if not finished or a==b else MUTED)
-	sb.add_theme_color_override("font_color",Broadcast.WIN if finished and b>a else Broadcast.AWAY if not finished or a==b else MUTED)
+	sa.add_theme_color_override("font_color",ResultBadge.tint(ResultBadge.outcome(a,b)) if finished else Broadcast.HOME)
+	sb.add_theme_color_override("font_color",ResultBadge.tint(ResultBadge.outcome(b,a)) if finished else Broadcast.AWAY)
+	if combined.has_meta("outcome_left"):
+		ResultBadge.update(combined.get_meta("outcome_left") as PanelContainer,a,b,finished)
+		ResultBadge.update(combined.get_meta("outcome_right") as PanelContainer,b,a,finished)
 
 static func stat(parent: Control,value: String,caption: String) -> void:
 	if parent.get_child_count()>0:

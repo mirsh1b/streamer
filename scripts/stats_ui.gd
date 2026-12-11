@@ -1,4 +1,5 @@
 extends RefCounted
+const ResultBadge=preload("res://scripts/match_result_badge.gd")
 const RankedGrief=preload("res://scripts/ranked_grief.gd")
 const Editorial = preload("res://scripts/profile_editorial.gd")
 const AgeUI = preload("res://scripts/player_age_ui.gd")
@@ -470,7 +471,12 @@ static func build_scoreboard(ui, parent: Control, result: Dictionary) -> void:
 	for team_id in range(2):
 		var score: int = int(result["our_score"] if team_id == 0 else result["enemy_score"])
 		var team_title := "YOUR TEAM" if team_id == 0 else str(result.get("opponent", "OPPONENT"))
-		card.add_child(ui._label(ui._t("%s  ·  %d ROUNDS WON") % [team_title, score], 14, GREEN if team_id == 0 else RED, true))
+		var opponent_score:=int(result["enemy_score"] if team_id==0 else result["our_score"])
+		var heading:=_row(card)
+		var heading_text: Label=ui._label(ui._t("%s  ·  %d ROUNDS WON")%[team_title,score],14,ResultBadge.tint(ResultBadge.outcome(score,opponent_score)),true)
+		heading_text.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		heading.add_child(heading_text)
+		ResultBadge.make(heading,score,opponent_score,ui.ui_language=="ru")
 		var table := _grid(card, 11)
 		table.add_theme_constant_override("h_separation", 8)
 		_cells(ui, table, ["PLAYER", "ROLE", "K", "D", "A", "K/D", "ADR", "HS %", "KAS %", "2K+", "RATING"], MUTED, true)

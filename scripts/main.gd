@@ -2385,6 +2385,10 @@ func _build_live_board(parent: Control) -> void:
 		name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		heading.add_child(name)
 		heading.add_child(_label("YOUR TEAM" if side == 0 else "OPPONENT", 10, Broadcast.team_tint(side), true))
+		if not match_busy:
+			var own_score:=int(room_result.get("our_score",-1))
+			var enemy_score:=int(room_result.get("enemy_score",-1))
+			Matchroom.ResultBadge.make(heading,own_score if side==0 else enemy_score,enemy_score if side==0 else own_score,ui_language=="ru")
 		var columns := HBoxContainer.new()
 		columns.add_theme_constant_override("separation", 5)
 		box.add_child(columns)

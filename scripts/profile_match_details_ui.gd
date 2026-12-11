@@ -13,6 +13,7 @@ const Analysis = preload("res://scripts/profile_match_analysis_ui.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Archive = preload("res://scripts/profile_match_archive.gd")
 const RankedGrief=preload("res://scripts/ranked_grief.gd")
+const ResultBadge=preload("res://scripts/match_result_badge.gd")
 const WHITE := Color("#e8e8eb")
 const MUTED := Color("#a1a1a8")
 const ORANGE := Color("#ff793c")
@@ -188,14 +189,15 @@ static func _elo_cell(ui,window: Window,grid: GridContainer,p: Dictionary,fill: 
 	cell.tooltip_text+="\n"+loc(ui,"Открыть профиль","Open profile")
 	_pass(row)
 
-static func _table(ui,window: Window,parent: Control,board: Array,side: int,id: String,rounds: int,caption: String,score: int,tint: Color,mvp: String="") -> void:
+static func _table(ui,window: Window,parent: Control,board: Array,side: int,id: String,rounds: int,caption: String,score: int,tint: Color,mvp: String="",other: int=-1) -> void:
 	var team := board.filter(func(p): return int(p.get("team",-1))==side)
 	var box := _panel(parent,Color("#15171a"),Color("#35383d"))
 	var head := HBoxContainer.new()
 	box.add_child(head)
 	var title := _hero_label(ui,head,caption,17,tint)
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	_hero_label(ui,head,str(score),20,tint)
+	ResultBadge.make(head,score,other,ui.ui_language=="ru")
+	_hero_label(ui,head,str(score),20,ResultBadge.tint(ResultBadge.outcome(score,other)) if other>=0 else tint)
 	var grid := GridContainer.new()
 	grid.name="ProfileMatchTeam%d"%side
 	grid.columns=9
@@ -390,8 +392,8 @@ static func open(ui,profile: Dictionary,entry: Dictionary,frozen: Dictionary={})
 			Analysis.clear(view)
 			match key:
 				"TABLE":
-					_table(ui,window,view,card["scoreboard"],side,id,rounds,loc(ui,"КОМАНДА ИГРОКА","PLAYER TEAM"),own,ORANGE,str(best.get("id","")))
-					_table(ui,window,view,card["scoreboard"],1-side,id,rounds,loc(ui,"СОПЕРНИКИ","OPPONENTS"),opponent,GREEN if opponent>own else MUTED,str(best.get("id","")))
+					_table(ui,window,view,card["scoreboard"],side,id,rounds,loc(ui,"КОМАНДА ИГРОКА","PLAYER TEAM"),own,ORANGE,str(best.get("id","")),opponent)
+					_table(ui,window,view,card["scoreboard"],1-side,id,rounds,loc(ui,"СОПЕРНИКИ","OPPONENTS"),opponent,GREEN if opponent>own else MUTED,str(best.get("id","")),own)
 				"COMPARE": Analysis.comparison(ui,view,card["scoreboard"],id,rounds)
 				"ROUNDS": Analysis.rounds_view(ui,view,card,side)
 				"ELO": Analysis.elo_history(ui,view,card["scoreboard"],id)

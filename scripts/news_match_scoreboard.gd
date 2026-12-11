@@ -103,9 +103,9 @@ static func _team(ui,dialog: Window,parent: Control,board: Array,side: int,focus
 	heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
 	heading.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-	var outcome := loc(ui,"Победа","Win") if score>other else (loc(ui,"Поражение","Loss") if score<other else loc(ui,"Ничья","Draw"))
-	var ink := Design.GREEN if score>other else (Design.RED if score<other else Design.MUTED)
-	_label(title,outcome+"  "+str(score),0,ink,14)
+	Matchroom.ResultBadge.make(title,score,other,ui.ui_language=="ru")
+	var ink:=Matchroom.ResultBadge.tint(Matchroom.ResultBadge.outcome(score,other))
+	_label(title,str(score),0,ink,16)
 	var headers := _row(column)
 	var player := _label(headers,loc(ui,"Игрок","Player"),129,Design.MUTED,11)
 	player.size_flags_horizontal=Control.SIZE_EXPAND_FILL

@@ -357,6 +357,13 @@ static func room_overview(ui, lobby: Dictionary, live: bool, parent: Control = n
 	cols[0].name="FaceitTeam0"
 	cols[2].name="FaceitTeam1"
 	for side in range(2):
+		if not live:
+			var a:=int(ui.room_result.get("our_score",-1))
+			var b:=int(ui.room_result.get("enemy_score",-1))
+			var result_row:=Matchroom.horizontal(cols[side*2],6)
+			var team_label:=Matchroom.label(result_row,words(ui,"YOUR TEAM","ВАША КОМАНДА") if side==0 else words(ui,"OPPONENTS","СОПЕРНИКИ"),12,Matchroom.MUTED)
+			team_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			Matchroom.ResultBadge.make(result_row,a if side==0 else b,b if side==0 else a,ui.ui_language=="ru")
 		var roster: Array=lobby.get("ours" if side==0 else "theirs",[])
 		for p in roster:
 			if not p is Dictionary: continue
