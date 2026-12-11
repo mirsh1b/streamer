@@ -108,7 +108,7 @@ static func build(ui,parent: Control,profile: Dictionary,id: String) -> void:
 
 static func _account_changes(ui,parent: Control,uid: String,day: int,ru: bool) -> void:
 	var report:=AccountSuspicion.summary(ui.career,"you",uid,day)
-	if report["state"]=="UNKNOWN" and int(report["support"])+int(report["counter"])+int(report["rumors"])==0: return
+	if report["state"]=="UNKNOWN" and int(report["support"])+int(report["counter"])+int(report["rumors"])+int(report.get("ambiguous",0))==0: return
 	var pane:=VBoxContainer.new()
 	pane.name="AccountChangeEvidence"
 	pane.add_theme_constant_override("separation",5)
@@ -118,6 +118,8 @@ static func _account_changes(ui,parent: Control,uid: String,day: int,ru: bool) -
 	_text(ui,pane,"ПОВЕДЕНИЕ АККАУНТА" if ru else "ACCOUNT BEHAVIOR",11,MUTED,true)
 	_text(ui,pane,str(status[0 if ru else 1]),16,ACCENT if report["state"] in ["POSSIBLE","SUSPICIOUS","HEARSAY"] else COUNTER,true)
 	_text(ui,pane,("Личных признаков: %d · Против: %d · Слухов: %d" if ru else "Personal clues: %d · Counter: %d · Hearsay: %d")%[int(report["support"]),int(report["counter"]),int(report["rumors"])],12,MUTED)
+	if int(report.get("ambiguous",0))>0:
+		_text(ui,pane,("Спорные записи: %d · не учитываются в выводе" if ru else "Disputed entries: %d · excluded from assessment")%int(report["ambiguous"]),12,MUTED)
 	var labels: Array[String]=[]
 	for channel in report["channels"]:
 		match str(channel):
@@ -158,7 +160,7 @@ static func _account_changes(ui,parent: Control,uid: String,day: int,ru: bool) -
 			var kind:=str(row["kind"])
 			var channel: Array=channel_names.get(row["channel"],["Наблюдение","Observation"])
 			var label: Array=kind_names.get(kind,["Неизвестно","Unknown"])
-			var tint:=ACCENT if kind=="SUPPORT" or kind=="HEARSAY" else COUNTER
+			var tint:=MUTED if kind=="DISPUTED" else (ACCENT if kind=="SUPPORT" or kind=="HEARSAY" else COUNTER)
 			_text(ui,rows,"%s %d · %s — %s"%["День" if ru else "Day",int(row["day"]),str(channel[0 if ru else 1]),str(label[0 if ru else 1])],12,tint)
 		_text(ui,rows,"История охватывает последние 90 игровых дней. Слухи не учитываются как доказательства." if ru else "History covers the last 90 in-game days. Hearsay never counts as direct evidence.",11,MUTED)
 	)
