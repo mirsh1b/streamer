@@ -5,12 +5,12 @@ const L = preload("res://scripts/faceit_monthly_ladder.gd")
 const Editorial = preload("res://scripts/profile_editorial.gd")
 const Dates = preload("res://scripts/career_dates.gd")
 const LevelBadge = preload("res://scripts/faceit_level_badge.gd")
-const ORANGE := Color("#ff9251")
+const ORANGE := Color("#ff5500")
 const GOLD := Color("#f5ce83")
-const TEXT := Color("#edf1f7")
-const MUTED := Color("#99a5b5")
+const TEXT := Color("#f1f1f1")
+const MUTED := Color("#a4a4a4")
 const BLUE := Color("#8bc9ec")
-const MEDALS := [Color("#f5ce83"),Color("#c7d7e8"),Color("#e9a47e")]
+const MEDALS := [Color("#f5ce83"),Color("#d5d5d5"),Color("#e9a47e")]
 static var banner_texture: Texture2D
 
 # Original scalable artwork; all text and controls remain native Godot nodes.
@@ -37,7 +37,7 @@ static func month_name(ui,key: int) -> String:
 static func rank_chip(ui,p: Control,index: int,tint: Color) -> void:
 	var box:=PanelContainer.new()
 	box.custom_minimum_size=Vector2(36,26)
-	box.add_theme_stylebox_override("panel",style(Color("#171f29").lerp(tint,0.20 if index<3 else 0.04),tint.darkened(0.35) if index<3 else Color("#35404e"),5))
+	box.add_theme_stylebox_override("panel",style(Color("#1f1f1f").lerp(tint,0.20 if index<3 else 0.04),tint.darkened(0.35) if index<3 else Color("#3d3d3d"),5))
 	p.add_child(box)
 	var number:=label(ui,box,"%02d"%(index+1),15,tint,true)
 	number.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -61,7 +61,7 @@ static func label(ui,p: Control,t: String,n: int=13,c: Color=TEXT,strong: bool=f
 	p.add_child(l)
 	return l
 
-static func panel(p: Control,bg: Color=Color("#141b25"),edge: Color=Color("#303c4b"),pad: int=12) -> VBoxContainer:
+static func panel(p: Control,bg: Color=Color("#1c1c1c"),edge: Color=Color("#393939"),pad: int=12) -> VBoxContainer:
 	var frame:=PanelContainer.new()
 	frame.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	frame.add_theme_stylebox_override("panel",style(bg,edge))
@@ -81,7 +81,7 @@ static func row(p: Control,gap: int=8) -> HBoxContainer:
 	return h
 
 static func metric(ui,p: Control,head: String,value: String,tint: Color=TEXT) -> void:
-	var v:=panel(p,Color("#19232f"),Color("#344354"),8)
+	var v:=panel(p,Color("#232323"),Color("#3f3f3f"),8)
 	v.add_theme_constant_override("separation",3)
 	var edge:=ColorRect.new()
 	edge.color=tint.darkened(0.20)
@@ -92,7 +92,7 @@ static func metric(ui,p: Control,head: String,value: String,tint: Color=TEXT) ->
 	label(ui,v,value,26,tint,true)
 
 static func podium(ui,p: Control,rows: Array,legacy: bool,live: bool) -> void:
-	var v:=panel(p,Color("#171f2a"),Color("#4d4840"),6)
+	var v:=panel(p,Color("#1f1f1f"),Color("#4d4840"),6)
 	v.name="MonthlyLadderPodium"
 	label(ui,v,w(ui,"PODIUM  /  THE FRONT RUNNERS","ПЬЕДЕСТАЛ  /  ЛИДЕРЫ ГОНКИ"),15,GOLD,true)
 	var h:=row(v,6)
@@ -101,7 +101,7 @@ static func podium(ui,p: Control,rows: Array,legacy: bool,live: bool) -> void:
 	for i in [1,0,2]:
 		var tint: Color=MEDALS[i]
 		var entry: Dictionary=rows[i] if i<rows.size() else {}
-		var slot:=panel(h,Color("#161e28").lerp(tint,0.16 if i==0 else 0.08),tint.darkened(0.28 if i==0 else 0.45),5)
+		var slot:=panel(h,Color("#1e1e1e").lerp(tint,0.16 if i==0 else 0.08),tint.darkened(0.28 if i==0 else 0.45),5)
 		slot.add_theme_constant_override("separation",3)
 		slot.name="MonthlyPodium%d"%(i+1)
 		var podium_frame := slot.get_parent().get_parent() as PanelContainer
@@ -119,7 +119,7 @@ static func podium(ui,p: Control,rows: Array,legacy: bool,live: bool) -> void:
 			b.name="MonthlyPodiumProfile%d"%(i+1)
 			b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			b.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
-			b.add_theme_stylebox_override("hover",style(Color("#394654"),tint))
+			b.add_theme_stylebox_override("hover",style(Color("#424242"),tint))
 			slot.add_child(b)
 		if not entry.is_empty():
 			var preferred := _shown_role(ui,entry,live)
@@ -192,9 +192,9 @@ static func board(ui,p: Control,rows: Array,eligible: int,picker: OptionButton,l
 		var entry: Dictionary=rows[i] if i<rows.size() else {}
 		var tint: Color=MEDALS[i] if i<3 else MUTED
 		var own: bool=entry.get("id","")=="you"
-		var bg:=Color("#222b36") if i%2==0 else Color("#19222e")
-		if i<3: bg=Color("#20252e").lerp(tint,0.12)
-		var card:=panel(v,bg,ORANGE if own else tint.darkened(0.55) if i<3 else Color("#303945"),3)
+		var bg:=Color("#2a2a2a") if i%2==0 else Color("#222222")
+		if i<3: bg=Color("#252525").lerp(tint,0.12)
+		var card:=panel(v,bg,ORANGE if own else tint.darkened(0.55) if i<3 else Color("#373737"),3)
 		card.name="MonthlyRank%d"%(i+1)
 		var card_frame := card.get_parent().get_parent() as PanelContainer
 		var row_style := card_frame.get_theme_stylebox("panel").duplicate() as StyleBoxFlat
@@ -209,7 +209,7 @@ static func board(ui,p: Control,rows: Array,eligible: int,picker: OptionButton,l
 		else:
 			var b: Button=ui._profile_button(str(entry["id"]),str(entry["name"])+(w(ui," · YOU"," · ТЫ") if own else ""),28,100)
 			b.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
-			b.add_theme_stylebox_override("hover",style(Color("#394654"),tint))
+			b.add_theme_stylebox_override("hover",style(Color("#424242"),tint))
 			b.name="MonthlyProfile"+str(i+1)
 			if own: b.add_theme_color_override("font_color",ORANGE)
 			b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
