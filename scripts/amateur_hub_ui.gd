@@ -277,6 +277,7 @@ static func _team_detail_title(ui,parent: Control,c: Dictionary,key: String,titl
 		var link: Button=ui._button(title+"  ↗",Callable(ui,"_open_club_page").bind(key),false)
 		link.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		link.alignment=HORIZONTAL_ALIGNMENT_LEFT
+		link.disabled=ui.match_busy or ui.activity_busy or ui.planner_running or ui.role_selecting or ui.room_open or ui.dm_waiting
 		link.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		link.tooltip_text=title+" · Открыть страницу команды"
 		link.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
