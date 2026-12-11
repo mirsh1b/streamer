@@ -39,6 +39,11 @@ func _initialize() -> void:
 	assert(saved_rookie_event["eligibility_band"]=="ROOKIE")
 	assert(saved_rookie_event["roster"]==["you"] and saved_rookie_event["queue"].is_empty())
 	assert(not saved_rookie_event["queue_ready"] and saved_rookie_event["attempted"].is_empty())
+	var pro_career := probe.duplicate(true)
+	pro_career["career_life"]={"club":"TEST"}
+	var pro_player_event := {"id":"4-evening-0","status":"OPEN","roster":["you"],"queue":[],"slots":[],"queue_ready":true}
+	Aim._migrate_rookie_registration(pro_career,pro_player_event)
+	assert(pro_player_event["roster"].is_empty(),"A professional player must not enter the $10 newcomer cup.")
 	grinder["career_life"]["club"] = "TEST"
 	assert(Aim.activity_group(probe,grinder)=="T1")
 	assert(Aim.activity_weight(probe,grinder)>free_ranked*0.025 and Aim.activity_weight(probe,grinder)<free_ranked*0.08)
