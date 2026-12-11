@@ -135,7 +135,7 @@ static func _directory(ui,parent: Control,tags: Array,clubs: Dictionary,tag: Str
 	box.add_child(picker)
 	var list:=ItemList.new()
 	list.name="MarketClubDirectoryList"
-	list.custom_minimum_size.y=272
+	list.custom_minimum_size.y=clampf(ui.get_viewport_rect().size.y*0.52,360.0,520.0)
 	list.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	list.fixed_icon_size=Vector2i(23,23)
 	list.add_theme_constant_override("v_separation",7)
@@ -310,6 +310,10 @@ static func _roster(ui,parent: Control,b: Dictionary,tag: String) -> void:
 		deals.append(player_deal)
 	deals.sort_custom(func(a: Dictionary,b: Dictionary): return int(starters.has(a["id"]))>int(starters.has(b["id"])))
 	var rows:=Layout.bounded_list(card,300,"MarketRosterList")
+	# Let the roster use the real remaining viewport height instead of a fixed 300 px pane.
+	# This keeps all signed players visible on common desktop resolutions and only paginates when needed.
+	if is_instance_valid(ui.page_scroll):
+		(rows.get_parent() as Control).fit_to_viewport(ui.page_scroll,18.0)
 	for deal in deals:
 		var id:=str(deal["id"])
 		var person:=World.profile(c,id)
@@ -317,20 +321,22 @@ static func _roster(ui,parent: Control,b: Dictionary,tag: String) -> void:
 		var role:=str(deal.get("role",""))
 		var starting:=starters.has(id)
 		var tile:=TeamBackdrops.surface(rows,tag,7)
-		var line:=Design.row(tile,Design.width(ui)>=1200.0,8)
-		var player:=Design.row(line,true,6)
+		var line:=Design.row(tile,Design.width(ui)>=900.0,8)
+		var player:=Design.row(line,true,8)
+		player.custom_minimum_size.x=clampf(Design.width(ui)*0.27,250.0,390.0)
 		player.size_flags_stretch_ratio=1.2
-		player.add_child(Art.view(Art.account_avatar(c,id),Vector2(42,42)))
+		player.add_child(Art.view(Art.account_avatar(c,id),Vector2(52,52)))
 		var info:=Design.column(player)
 		info.add_theme_constant_override("separation",2)
-		var nick: Button=ui._nickname_button(id,str(person.get("name",c.get("player_name",""))),16,INK)
+		var nick: Button=ui._nickname_button(id,str(person.get("name",c.get("player_name",""))),18,INK)
 		info.add_child(nick)
 		_text(info,Roles.title(role,ui.ui_language=="ru")+"  ·  "+"ОСНОВА" if starting else Roles.title(role,ui.ui_language=="ru")+"  ·  "+"ЗАПАС",12,Roles.ink(role),true)
 		AgeUI.chip(info,person,int(c.get("day",1)),ui.ui_language,BLUE,11)
-		var stats:=Design.row(line,true,5)
-		_metric(stats,"В НЕДЕЛЮ",_money(int(deal.get("daily",0))*7),GOLD,16)
-		_metric(stats,"ФОРМА","%.2f"%float(deal["form"]) if deal.has("form") else "—",BLUE,16)
-		_metric(stats,"КОНТРАКТ","День %d"%int(deal["end"]) if deal.has("end") else "—",INK,16)
+		var stats:=Design.row(line,Design.width(ui)>=620.0,6)
+		stats.size_flags_stretch_ratio=1.7
+		_metric(stats,"В НЕДЕЛЮ",_money(int(deal.get("daily",0))*7),GOLD,18)
+		_metric(stats,"ФОРМА","%.2f"%float(deal["form"]) if deal.has("form") else "—",BLUE,18)
+		_metric(stats,"КОНТРАКТ","День %d"%int(deal["end"]) if deal.has("end") else "—",INK,18)
 
 static func _news(ui,parent: Control,events: Array) -> void:
 	var card:=_surface(parent,BLUE,10)
@@ -470,7 +476,7 @@ static func build(ui) -> void:
 	var tag:=str(ui.get_meta("market_selected_club",str(tags[0])))
 	if not tag in tags: tag=str(tags[0])
 	var b: Dictionary=s["clubs"][tag]
-	var wide:=Design.width(ui)>=1200.0
+	var wide:=Design.width(ui)>=1050.0
 	for section in [finances,squad]:
 		var split:=Design.row(section,wide,8)
 		_directory(ui,split,tags,s["clubs"],tag,wide)
