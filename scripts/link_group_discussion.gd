@@ -85,6 +85,8 @@ static func choose(c: Dictionary,key: String,group: Dictionary,job: Dictionary,s
 	for raw in group.get("members",[]):
 		var id := str(raw)
 		if id in job.get("authors",[]) or id in social.get("blocked",[]) or id in social.get("muted",[]): continue
+		var peer_social: Dictionary=inbox.existing_state(c,id)
+		if "you" in peer_social.get("blocked",[]) or "you" in peer_social.get("muted",[]): continue
 		if int(job.get("turn",0))==0 and not target.is_empty() and id!=target: continue
 		var p := Accounts.owner(c,id)
 		if not Living.eligible(p,false) or not Pacing.allowed(c,key,id,stamp): continue
