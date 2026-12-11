@@ -898,6 +898,7 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	else:
 		label(face,loc(ui,"FACEIT не привязан","FACEIT not linked"),14,MUTED)
 	_mode_connections(ui,other_modes,id,p)
+	_activity_feed(ui,parent,id,p)
 	if LinkConnections.public_npc(ui.career,p) and Accounts.signed_in(ui.career): _guide_personal(ui,parent,id)
 	var bio_data: Dictionary=load("res://scripts/player_bio.gd").describe(p,str(ui.ui_language))
 	var bio_text := str(bio_data.get("text","")).strip_edges()
@@ -912,6 +913,96 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 
 
 # All summaries are read-only views of already recorded mode-specific data.
+# Public activity is a bounded projection, not a second persistent event log.
+# Dates are real game days; events on the same day have no invented time.
+static func _activity_feed(ui,parent: Control,id: String,p: Dictionary) -> void:
+	var c: Dictionary=ui.career
+	var today := int(c.get("day",1))
+	var events: Array=[]
+	var daily = preload("res://scripts/mode_daily_stats.gd")
+	var dm: Dictionary=daily.report(c.get("cybershoke",{}),id,today,30)["days"]
+	for key in dm:
+		var entry: Dictionary=dm[key]
+		var minutes := 0
+		var kills := 0
+		for row in entry.get("weapons",{}).values():
+			if row is Array and row.size()>=4:
+				minutes+=int(row[0])
+				kills+=int(row[1])
+		if minutes>0:
+			events.append({"day":int(key),"site":"cybershoke","title":loc(ui,"Тренировка DM","DM training"),"detail":loc(ui,"%d мин. · %d убийств","%d min · %d kills")%[minutes,kills]})
+	var aim: Dictionary=daily.report(c.get("aim_hub",{}),id,today,30)["days"]
+	for key in aim:
+		var entry: Dictionary=aim[key]
+		var played := int(entry.get("played",0))
+		var wins := int(entry.get("wins",0))
+		if played>0:
+			events.append({"day":int(key),"site":"aim","title":loc(ui,"Дуэли 1×1","1v1 duels"),"detail":loc(ui,"%d дуэлей · %d побед","%d duels · %d wins")%[played,wins]})
+		var titles := int(entry.get("titles",0))
+		if titles>0:
+			events.append({"day":int(key),"site":"aim","title":loc(ui,"Победа в кубке","Cup victory"),"detail":loc(ui,"Кубки: %d","Cups: %d")%titles})
+	var histories: Array=[]
+	if id=="you":
+		var inventory: Dictionary=c.get("faceit_accounts",{}).get("own",{})
+		for slot in inventory:
+			var account: Variant=inventory[slot]
+			if account is Dictionary and LinkConnections.own_public(account) and LinkConnections.own_connected(c,str(slot)):
+				histories.append({"name":str(account.get("name","FACEIT")),"rows":Accounts.value(c,str(slot),"history",[])})
+	elif LinkConnections.public_npc(c,p):
+		histories.append({"name":str(p.get("name","FACEIT")),"rows":p.get("history",[])})
+	for account in histories:
+		if not account["rows"] is Array: continue
+		var by_day := {}
+		for raw in account["rows"]:
+			if not raw is Dictionary or not raw.get("won") is bool or bool(raw.get("generated_history",false)) or raw.has("prehistory_id"): continue
+			var day := int(raw.get("day",0))
+			if day<maxi(1,today-29) or day>today: continue
+			var item: Array=by_day.get(day,[0,0])
+			item[0]+=1
+			item[1]+=int(raw["won"])
+			by_day[day]=item
+		for day in by_day:
+			var item: Array=by_day[day]
+			events.append({"day":day,"site":"faceit","title":loc(ui,"Матчи FACEIT","FACEIT matches"),"detail":str(account["name"])+" · "+loc(ui,"%d матч. · %d побед","%d matches · %d wins")%[item[0],item[1]]})
+	events.sort_custom(func(a: Dictionary,b: Dictionary): return int(a["day"])>int(b["day"]) if a["day"]!=b["day"] else str(a["site"])+str(a["title"])<str(b["site"])+str(b["title"]))
+	var card := _identity_card(parent,PURPLE)
+	label(card,loc(ui,"Лента активности","Activity feed"),22,INK)
+	label(card,loc(ui,"Последние 30 игровых дней · публичные записи","Last 30 game days · public records"),13,MUTED)
+	if events.is_empty():
+		label(card,loc(ui,"Пока нет доступных событий.","No available activity yet."),14,MUTED)
+		return
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation",6)
+	card.add_child(list)
+	var art = preload("res://scripts/browser_site_art.gd")
+	var calendar = preload("res://scripts/career_calendar.gd")
+	var shown := mini(12,events.size())
+	for i in range(shown):
+		var event: Dictionary=events[i]
+		var site := str(event["site"])
+		var tint := Color("#ff864b") if site=="faceit" else CYAN if site=="cybershoke" else PURPLE
+		var tile := panel(list,Color("#151b29"))
+		var skin := style(Color("#151b29"),tint.darkened(0.65))
+		skin.border_width_left=3
+		tile.get_parent().add_theme_stylebox_override("panel",skin)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation",9)
+		tile.add_child(row)
+		var mark := TextureRect.new()
+		mark.texture=art.icon(site)
+		mark.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		mark.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		mark.custom_minimum_size=Vector2(32,32)
+		row.add_child(mark)
+		var info := VBoxContainer.new()
+		info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		row.add_child(info)
+		label(info,str(event["title"]),15,tint)
+		label(info,str(event["detail"]),13,INK)
+		label(info,calendar.date_text(int(event["day"])),12,MUTED)
+	if events.size()>shown:
+		label(card,loc(ui,"Показано %d из %d записей","Showing %d of %d entries")%[shown,events.size()],12,MUTED)
+
 static func _mode_metric_grid(body: Control,values: Array,bg: Color,accent: Color) -> void:
 	var grid := GridContainer.new()
 	grid.columns=2
@@ -1383,6 +1474,7 @@ static func identity(ui, parent: Control) -> void:
 	modes.add_theme_constant_override("separation",8)
 	right.add_child(modes)
 	_mode_connections(ui,modes,"you",World.profile(ui.career,"you"))
+	_activity_feed(ui,right,"you",World.profile(ui.career,"you"))
 	var privacy:=_identity_card(right,PURPLE)
 	label(privacy,loc(ui,"Приватность и личность","Privacy & identity"),19)
 	chip(privacy,loc(ui,"ТОЛЬКО ТЕБЕ","ONLY YOU"),PURPLE)
