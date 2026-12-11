@@ -6,6 +6,8 @@ extends RefCounted
 const Identity = preload("res://scripts/identity_link.gd")
 const Personality = preload("res://scripts/npc_chat_personality.gd")
 const Daily = preload("res://scripts/mode_daily_stats.gd")
+const Foundation = preload("res://scripts/identity_foundation.gd")
+const Connections = preload("res://scripts/link_faceit_connections.gd")
 const Contexts := {
 	"GENERAL": ["Работаю над собой|Собираю свою игру|Ищу стабильность|Двигаюсь своим темпом|Начинаю с основ|Строю карьеру|Слежу за прогрессом|Проверяю свой уровень","Working on myself|Building my game|Finding consistency|Moving at my pace|Starting with basics|Building a career|Tracking progress|Testing my level","Хочу играть увереннее|Цель — меньше ошибок|Хочу лучше читать игру|Буду учиться на матчах|Хочу прибавить в решениях|Цель — стабильная форма|Пора улучшать дисциплину|Хочу расти без скачков","Want more confidence|Goal: fewer mistakes|Want better reads|Learning from matches|Want better decisions|Goal: consistent form|Time for more discipline|Want steady growth"],
 	"PRO": ["Работа в составе|В фокусе командная игра|Готовлюсь к матчам|Цель — сильный сезон|Держу курс на сцену|Работаю над ролью|Командный CS в приоритете|Нужна стабильность на сцене","Working with the roster|Focused on team play|Preparing for matches|Goal: a strong season|Focused on the scene|Working on my role|Team CS comes first|Need consistency on stage","Хочу лучше играть в системе|Буду разбирать демки|Цель — сильные серии|Нужно больше сыгранности|Хочу приносить пользу составу|Пора подтянуть размены|Работаю над решениями|Хочу надёжнее играть под давлением","Want to fit the system|Reviewing demos|Goal: strong series|Need better cohesion|Want to help the roster|Time to improve trades|Working on decisions|Want reliable play under pressure"],
@@ -85,13 +87,29 @@ static func _write(person: Dictionary,topic: String,day: int,detail: String="",s
 	if not Identity.initialize_npc(person): return
 	var owner: Dictionary=person[Identity.FIELD]
 	if owner.is_read_only(): return
+	var raw: Variant=owner.get("profile_status",{})
+	if raw is Dictionary and int(raw.get("day",0))>day: return
 	var prior := current(person,str(person["id"]),day)
 	if not prior.is_empty() and int(prior["day"])==day and prior.get("source")==source: return
 	owner["profile_status"]=_build(person,topic,day,detail,source)
 
 # Weekly call is staggered, cheap, and has no simulation RNG. No private
 # FACEIT aliases, fatigue, finances, relationships or private chat are read.
-static func weekly(c: Dictionary,person: Dictionary,day: int) -> void:
+static func faceit_snapshot(c: Dictionary) -> Dictionary:
+	var service: Variant=c.get("darknet_service",{})
+	if not service is Dictionary or not service.get("active",{}) is Dictionary or not service.get("npc_active",{}) is Dictionary: return {}
+	for worker in service.get("npc_active",{}).values():
+		if not worker is Dictionary: return {}
+	return Foundation.snapshot(c)
+
+static func _public_faceit(person: Dictionary,snapshot: Dictionary) -> bool:
+	if snapshot.is_empty() or not snapshot.get("issues",[]).is_empty() or not Connections.npc_connected(person): return false
+	var id := str(person.get("id",""))
+	var uid := Connections.primary_uid(person)
+	var entry: Dictionary=snapshot.get("accounts",{}).get(uid,{})
+	return not snapshot.get("conflicts",{}).has(uid) and entry.get("owner_id")==id and entry.get("holder_id")==id and entry.get("slot")==id and not bool(entry.get("loan",false))
+
+static func weekly(c: Dictionary,person: Dictionary,day: int,snapshot: Dictionary) -> void:
 	var id := str(person.get("id",""))
 	var uid := Identity.uid_for(id)
 	if uid.is_empty() or id=="you" or posmod(day,7)!=posmod(uid.hash(),7): return
@@ -111,10 +129,16 @@ static func weekly(c: Dictionary,person: Dictionary,day: int) -> void:
 		if entry is Dictionary and int(entry.get("played",0))>0:
 			choices.append("AIM")
 			break
+	if _public_faceit(person,snapshot):
+		var history: Variant=person.get("faceit_account_payload",{}).get("history",person.get("history",[]))
+		if history is Array:
+			for row in history:
+				if not row is Dictionary or not row.get("won") is bool or row.has("prehistory_id") or bool(row.get("generated_history",false)): continue
+				var stamp := int(row.get("day",0))
+				if stamp>=maxi(1,day-6) and stamp<=day:
+					choices.append("FACEIT")
+					break
 	topic=str(choices[posmod((uid+"/weekly/"+str(day)).hash(),choices.size())])
-	# A publicly linked FACEIT identity is checked only on profile render;
-	# avoid world-wide account scans for every NPC each week. No FACEIT
-	# status is generated from an unverified account history.
 	_write(person,topic,day)
 
 static func tournament(c: Dictionary,event: Dictionary,day: int,event_key: String,mvp_id: String) -> void:
@@ -132,7 +156,9 @@ static func tournament(c: Dictionary,event: Dictionary,day: int,event_key: Strin
 		_write(person,topic,day,str(event.get("name","")),"tournament:"+event_key)
 
 static func team(person: Dictionary,day: int,tag: String) -> void:
-	if tag.is_empty(): return
+	if tag.is_empty():
+		_write(person,"FREE",day,"","team:FREE")
+		return
 	_write(person,"TEAM",day,tag,"team:"+tag)
 
 static func top20(c: Dictionary,day: int,year: int,top: Array) -> void:
