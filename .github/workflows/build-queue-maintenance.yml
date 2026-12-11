@@ -84,5 +84,5 @@ jobs:
           echo "Newest ordinary queued run per workflow, explicit validation pins, manual runs and reruns retained. This validation-only pass does not touch Windows export, Stable or launcher jobs." >> "$GITHUB_STEP_SUMMARY"
       - name: Test Windows queue policy without API mutations
         run: python3 -m unittest discover -s tools -p test_coalesce_windows_queue.py -v
-      - name: Coalesce obsolete automatic Windows requests
-        run: python3 tools/coalesce_windows_queue.py --apply
+      - name: Report obsolete automatic Windows requests without cancelling builds
+        run: python3 tools/coalesce_windows_queue.py
