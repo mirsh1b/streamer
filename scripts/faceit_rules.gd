@@ -1034,6 +1034,8 @@ static func set_friend(career: Dictionary, id: String, enabled: bool) -> void:
 		request_friend(career,id)
 		return
 	var s := social(career)
+	if id in s["team_friends"]:
+		s["team_friends"].erase(id)
 	if id in s["friends"]:
 		s["friends"].erase(id)
 		s["friend_links"].erase(id)
