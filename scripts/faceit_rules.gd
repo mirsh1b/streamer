@@ -157,9 +157,13 @@ static func current_team_friend_ids(c: Dictionary, id: String) -> Array:
 			if not candidate is Dictionary:
 				continue
 			var member_id := str(candidate.get("id",""))
-			if member_id == id or member_id.is_empty():
+			if member_id.is_empty():
 				continue
-			if str(candidate.get("career_life",{}).get("club","")) == tag and not roster_ids.has(member_id):
+			if str(candidate.get("career_life",{}).get("club","")) != tag:
+				continue
+			if member_id == id:
+				self_in_roster = true
+			elif not roster_ids.has(member_id):
 				roster_ids.append(member_id)
 	if id != "you" and not self_in_roster:
 		return []
