@@ -138,12 +138,13 @@ func run() -> void:
 	await click("ServicesCheck")
 	await idle()
 	assert(app.selected_tab==0 and app.online and app.remote["commit"]=="a".repeat(40))
-	assert(app.available_label.text=="Версия №520\n10.12.2026 08:20:02 UTC+3")
+	assert(app.available_label.text=="Stable №520\n10.12.2026 08:20:02 UTC+3")
 	assert(app.available_label.tooltip_text.contains("Техническая сборка EXE: №259"))
+	assert(app.available_exe_label.text=="EXE №259" and app.installed_exe_label.text=="EXE —")
 	assert(app.news_title.text=="Версия №520")
 	assert(app.find_child("Play",true,false).disabled)
 	assert(app.self_version.text=="Лаунчер · v3" and app._self_number()==1)
-	assert(app.find_child("LauncherFooterVersion",true,false).text=="Лаунчер v3")
+	assert(app.find_child("LauncherFooterVersion",true,false).text=="Лаунчер v3 · сборка №1")
 	assert(app.find_child("LauncherFooterVersion",true,false).tooltip_text=="Техническая сборка лаунчера №1")
 	assert(SelfUpdater.product_label({"product_major":2})=="v2")
 	assert(SelfUpdater.product_label({"product_major":3})=="v3")
@@ -232,7 +233,7 @@ func run() -> void:
 		assert(not app.play.disabled and app.status.text.contains("Запуск отменён"))
 		assert(U.verify(app.local),"Cancelling must not touch the installed files")
 		print("PASS: stalled launch explicit cancellation, retry and direct folder recovery")
-	assert(app.installed_label.text=="Версия №520\n10.12.2026 08:20:02 UTC+3" and app.available_label.text==app.installed_label.text)
+	assert(app.installed_label.text=="Stable №520\n10.12.2026 08:20:02 UTC+3" and app.available_label.text==app.installed_label.text)
 	var full_local: Dictionary=app.local
 	app.local=full_local.duplicate(true)
 	app.local.erase("stable_number")
@@ -316,8 +317,9 @@ func run() -> void:
 	await click("CheckUpdates")
 	await idle()
 	assert(app.update_available())
-	assert(app.installed_label.text=="Версия №520\n10.12.2026 08:20:02 UTC+3" and app.available_label.text=="Версия №521\n10.12.2026 08:20:02 UTC+3")
+	assert(app.installed_label.text=="Stable №520\n10.12.2026 08:20:02 UTC+3" and app.available_label.text=="Stable №521\n10.12.2026 08:20:02 UTC+3")
 	assert(app.available_label.tooltip_text.contains("Коммит: "+"b".repeat(40)))
+	assert(app.installed_exe_label.text=="EXE №259" and app.available_exe_label.text=="EXE №260")
 	assert(app.available_label.get_theme_color("font_color")==Color("ff5700"))
 	# Both version captions contain two lines. Keep their full rendered
 	# bounds separate from each other and the update controls.
@@ -329,6 +331,10 @@ func run() -> void:
 		assert(app.installed_label.size.y>=app.installed_label.get_minimum_size().y)
 		assert(app.available_label.size.y>=app.available_label.get_minimum_size().y)
 		assert(available_rect.position.y-installed_rect.end.y>=6.0,"Build captions overlap")
+		for pair in [[app.installed_exe_label,app.installed_label],[app.available_exe_label,app.available_label]]:
+			assert(pair[0].size.y>=pair[0].get_minimum_size().y)
+			assert(pair[0].get_global_rect().end.x<=pair[1].get_global_rect().position.x,"EXE overlaps Stable caption")
+		assert(app.available_exe_label.get_global_rect().end.y<app.check_button.get_global_rect().position.y)
 		assert(app.check_button.get_global_rect().position.y-available_rect.end.y>=6.0,"Update button overlaps build caption")
 		if DisplayServer.get_name()!="headless":
 			await RenderingServer.frame_post_draw
@@ -358,7 +364,8 @@ func run() -> void:
 	assert(automatic["reason"]=="update" and automatic["name"]!=backup["name"])
 	assert(FileAccess.get_file_as_string(app.backup_path().path_join(automatic["name"]).path_join("careers/career_1.json"))=="QA career before update")
 	assert(FileAccess.get_file_as_string(save_file)=="QA career before update")
-	assert(app.installed_label.text=="Версия №521\n10.12.2026 08:20:02 UTC+3")
+	assert(app.installed_label.text=="Stable №521\n10.12.2026 08:20:02 UTC+3")
+	assert(app.installed_exe_label.text=="EXE №260")
 	assert(app.download_total==int(app.local["files"]["NextRound.pck"]["size"]),"Identical EXE was downloaded again")
 	if OS.has_environment("NR_TEST_RANGES"):
 		assert(app.range_successes==1,"Parallel range transfer was not used")
