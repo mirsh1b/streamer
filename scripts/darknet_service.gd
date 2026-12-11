@@ -129,11 +129,13 @@ static func post(c: Dictionary,offer: Dictionary,day: int) -> bool:
 	var search_until:=day+Policy.search_days(target-start)
 	row.merge({"price":cost,"base_price":base,"tariff_version":Terms.TARIFF_VERSION,"budget_percent":percent,"escrow":cost,"reserved":true,"created":day,"term":Policy.work_term(offer),"search_deadline":search_until,"deadline":search_until},true)
 	row.erase("preferred_until")
+	row.erase("circle_workers")
 	var memory:=Work.customer(s,client)
 	var preferred:=str(memory.get("preferred",""))
 	if str(row.get("reason",""))=="REPEAT" and Business.repeat_priority(memory,day)>0 and not preferred.is_empty() and preferred!=client:
 		row["preferred_worker"]=preferred
 		row["preferred_until"]=day+1
+		row["circle_workers"]=Work.customer_network(s,client)["circle"]
 	if not Ledger.reserve(s,wallet,row): return false
 	s["posted_initialized"]=true
 	return true
@@ -368,8 +370,11 @@ static func _market_pool(c: Dictionary,day: int,occupied: Dictionary) -> Diction
 	var helpers: Array=[]
 	var referrals: Dictionary={}
 	for job in s["posted"].values():
-		var preferred:=Business.reserved_for(job,day)
-		if not preferred.is_empty() and preferred!="you": referrals[preferred]=str(job["id"])
+		for preferred in Business.priority_workers(job,day):
+			if preferred=="you": continue
+			var tokens: Array=referrals.get(preferred,[])
+			tokens.append(str(job["id"]))
+			referrals[preferred]=tokens
 	for p in c.get("faceit_players",[]):
 		var id := str(p.get("id",""))
 		if occupied.has(id) or s["npc_active"].has(id) or s["npc_clients"].has(id) or s["npc_helpers"].has(id) or s["posted_clients"].has(id): continue
@@ -382,25 +387,29 @@ static func _market_pool(c: Dictionary,day: int,occupied: Dictionary) -> Diction
 		if (not willing and not referral_only) or Trade.busy(c,id) or Accounts.aliases_for(c,id).size()+1>=Accounts.LIMIT: continue
 		var profile := public_worker(c,p,int(p.get("elo",650)))
 		var verified: Dictionary=s["reputation"].get(id,{})
-		workers.append({"id":id,"referral_only":str(referrals.get(id,"")) if referral_only else "","claimed":profile["claimed"],"tariff":profile["tariff"],"rating":rating(s,id),"verified_done":int(verified.get("done",0)),"verified_failed":int(verified.get("failed",0)),"tier":worker_tier(c,p),"fatigue":float(p.get("condition",{}).get("fatigue",0.0)),"available":int(Market.funds(c,id)["available"]),"customers":Work.profile(s,id).get("customers",{}),"capacity_by_budget":npc_capacity_curves(c,p,day),"evidence":Business.evidence(s,id)})
+		workers.append({"id":id,"referral_only":referrals.get(id,[]) if referral_only else [],"claimed":profile["claimed"],"tariff":profile["tariff"],"rating":rating(s,id),"verified_done":int(verified.get("done",0)),"verified_failed":int(verified.get("failed",0)),"tier":worker_tier(c,p),"fatigue":float(p.get("condition",{}).get("fatigue",0.0)),"available":int(Market.funds(c,id)["available"]),"customers":Work.profile(s,id).get("customers",{}),"capacity_by_budget":npc_capacity_curves(c,p,day),"evidence":Business.evidence(s,id)})
 	return {"workers":workers,"helpers":helpers}
 
-static func ranked_bids(workers: Array,job: Dictionary,day: int=-1) -> Array:
+static func ranked_bids(workers: Array,job: Dictionary,day: int=-1,market: Dictionary={}) -> Array:
 	var result: Array=[]
 	if not Policy.is_boost(job): return result
 	var today:=int(job.get("created",1)) if day<0 else day
 	var base:=order_base(job)
-	var reserved_for:=Business.reserved_for(job,today)
+	var network:=Work.customer_network(market,str(job["client"])) if not market.is_empty() else {}
 	for worker in workers:
-		if str(worker["id"])==str(job["client"]) or (not reserved_for.is_empty() and str(worker["id"])!=reserved_for): continue
-		if not str(worker.get("referral_only","")).is_empty() and str(worker["referral_only"])!=str(job["id"]): continue
+		var id:=str(worker["id"])
+		if id==str(job["client"]) or not Business.priority_allows(job,id,today): continue
+		var referral: Variant=worker.get("referral_only",[])
+		if referral is Array and not referral.is_empty() and not str(job["id"]) in referral: continue
+		if referral is String and not referral.is_empty() and referral!=str(job["id"]): continue
+		var personal:=Work.network_signal(network,id)
 		var modes: Array=[bool(worker["chosen_mode"])] if worker.has("chosen_mode") else [false,true]
 		for flexible in modes:
 			var terms:=Policy.contract_terms(base,int(worker["tariff"]),job,today,bool(flexible))
 			if terms.is_empty(): continue
 			var row: Dictionary=worker.duplicate()
 			row.merge(terms,true)
-			var score:=_bid(row,job)
+			var score:=_bid(row,job,personal)
 			if score<0: continue
 			var needed:=Policy.estimated_maps(job,int(worker.get("claimed",650)))
 			var curve: Array=worker.get("capacity_by_budget",{}).get(Policy.daily_work_minutes(Terms.distance(job)),worker.get("capacity_curve",[]))
@@ -412,8 +421,11 @@ static func ranked_bids(workers: Array,job: Dictionary,day: int=-1) -> Array:
 			row["scheduled_maps"]=capacity
 			row["score"]=score-0.8*float(row["extra_days"])-Policy.schedule_penalty(ceili(float(needed)*1.25),capacity)+float(maxi(0,int(estimate["percent"])))*1.2
 			var link: Dictionary=worker.get("customers",{}).get(str(job["client"]),{})
-			row["previous_successes"]=int(link.get("done",0))
-			row["previous_failures"]=int(link.get("failed",0))
+			row["previous_successes"]=int(personal.get("done",link.get("done",0)))
+			row["previous_failures"]=int(personal.get("failed",link.get("failed",0)))
+			row["relationship"]=str(personal.get("kind","UNKNOWN"))
+			# Source identity stays internal; the customer UI shows only the
+			# existence of a recommendation, not another worker's private links.
 			result.append(row)
 	result.sort_custom(func(a,b):
 		if a["score"]!=b["score"]: return float(a["score"])>float(b["score"])
@@ -428,7 +440,7 @@ static func customer_bids(c: Dictionary,pool: Dictionary={}) -> Array:
 	var available:=_market_pool(c,day,{}) if pool.is_empty() else pool
 	# Limit distinct executors, not quote variants. Show both terms for each
 	# selected candidate instead of filling the shortlist with duplicate names.
-	var ordered:=ranked_bids(available["workers"],job,day)
+	var ordered:=ranked_bids(available["workers"],job,day,state(c))
 	var selected: Dictionary={}
 	for bid in ordered:
 		var id:=str(bid["id"])
@@ -579,8 +591,7 @@ static func accept(c: Dictionary, token: String, agreed_price: int=-1, agreed_du
 	for row in offers(c):
 		if row["id"]==token: offer=row; break
 	if offer.is_empty() or not Policy.is_boost(offer): return false
-	var reserved_for:=Business.reserved_for(offer,int(c.get("day",1)))
-	if not reserved_for.is_empty() and reserved_for!="you": return false
+	if not Business.priority_allows(offer,"you",int(c.get("day",1))): return false
 	var client := str(offer["client"])
 	var a := Trade.find(c,client,str(offer["uid"]))
 	var debit := Wallet.wallet(c,client)
@@ -651,7 +662,7 @@ static func compete(c: Dictionary,token: String,flexible: bool=false) -> bool:
 		if me["tier"]=="T1" or float(me["fatigue"])>=55.0: return false
 		var workers: Array=_market_pool(c,day,{})["workers"]
 		workers.append(me)
-		var bids:=ranked_bids(workers,job,day)
+		var bids:=ranked_bids(workers,job,day,s)
 		if bids.is_empty() or str(bids[0]["id"])!="you": return false
 		return accept(c,token,int(bids[0]["quote"]),int(bids[0]["due"]),flexible)
 	return false
@@ -969,8 +980,8 @@ static func choose_helper(c: Dictionary,offer: Dictionary,executor: String,day: 
 
 static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int,helper: String="",flexible: bool=false) -> bool:
 	if not Policy.is_boost(offer): return false
-	var reserved_for:=Business.reserved_for(offer,day)
-	if not reserved_for.is_empty() and reserved_for!=executor: return false
+	var priority:=Business.priority_workers(offer,day)
+	if not Business.priority_allows(offer,executor,day): return false
 	var s := state(c)
 	var client := str(offer["client"])
 	var person := Trade.person(c,executor)
@@ -980,7 +991,7 @@ static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int
 	if executor==str(s["active"].get("helper","")) or s["posted_clients"].has(executor) or s["npc_helpers"].has(executor): return false
 	if not helper.is_empty() and (worker_tier(c,person)!="" or not helper_allowed(c,offer,executor,helper,day)): return false
 	if float(person.get("condition",{}).get("fatigue",0.0))>=55.0: return false
-	if executor==client or s["npc_active"].size()>=NPC_CAP or s["npc_active"].has(executor) or s["npc_clients"].has(executor) or not worker_allowed(c,person,day,reserved_for==executor): return false
+	if executor==client or s["npc_active"].size()>=NPC_CAP or s["npc_active"].has(executor) or s["npc_clients"].has(executor) or not worker_allowed(c,person,day,priority.has(executor)): return false
 	if s["npc_clients"].has(client) or s["npc_active"].has(client) or not Trade.eligible(c,client,day) or Trade.busy(c,client) or Trade.busy(c,executor): return false
 	if Trade.inventory(c,executor).size()>=Accounts.LIMIT or (client!="you" and not Accounts.aliases_for(c,client).is_empty()): return false
 	var uid := str(offer["uid"])
@@ -1278,7 +1289,7 @@ static func daily(c: Dictionary,day: int,excluded: Array=[]) -> void:
 	for job in jobs:
 		if assigned>=2 or workers.is_empty(): break
 		if occupied.has(job["client"]) or (job["client"]=="you" and bool(job.get("manual_choice",false))): continue
-		for worker in ranked_bids(workers,job,day):
+		for worker in ranked_bids(workers,job,day,s):
 			var person:=Trade.person(c,str(worker["id"]))
 			var client:=str(job["client"])
 			if client!="you":
@@ -1294,7 +1305,10 @@ static func daily(c: Dictionary,day: int,excluded: Array=[]) -> void:
 				assigned+=1
 				break
 
-static func _bid(worker: Dictionary,job: Dictionary) -> float:
+static func _bid(worker: Dictionary,job: Dictionary,personal: Dictionary={}) -> float:
 	var score:=Policy.bid(int(worker.get("claimed",0)),int(worker["rating"]),int(worker.get("tariff",100)),str(worker["tier"]),float(worker.get("fatigue",0)),int(job["price"]),order_base(job),int(job["target"]),str(job["kind"]),str(job["id"]),str(worker["id"]))
 	var loyal:=55.0 if str(job.get("preferred_worker",""))==str(worker.get("id","")) and not str(worker.get("id","")).is_empty() else 0.0
-	return maxf(0.0,score+loyal+Work.affinity(worker.get("customers",{}),str(job.get("client","")))) if score>=0 else score
+	var kind:=str(personal.get("kind","UNKNOWN"))
+	var affinity:=Work.affinity(worker.get("customers",{}),str(job.get("client",""))) if kind=="UNKNOWN" else float(personal.get("score",0))
+	if kind=="DISTRUST": loyal=0.0
+	return maxf(0.0,score+loyal+affinity) if score>=0 else score
