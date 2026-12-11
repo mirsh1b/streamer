@@ -110,7 +110,7 @@ static func panel(parent: Control, bg: Color=Color("#121722"), ratio: float=1.0)
 	var p := PanelContainer.new()
 	p.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	p.size_flags_stretch_ratio=ratio
-	if parent is HBoxContainer: p.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	if parent is BoxContainer and not parent.vertical: p.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	p.add_theme_stylebox_override("panel",style(bg,Color("#2b3345")))
 	parent.add_child(p)
 	var v := VBoxContainer.new()
@@ -160,11 +160,17 @@ static func _responsive_columns(ui,parent: Control,breakpoint: float,gap: int) -
 	return box
 
 static func columns(ui, parent: Control) -> BoxContainer:
-	var row: BoxContainer=HBoxContainer.new() if ui.page_scroll.size.x>=1180 else VBoxContainer.new()
-	row.add_theme_constant_override("separation",10)
-	row.size_flags_vertical=Control.SIZE_EXPAND_FILL if row is HBoxContainer else Control.SIZE_SHRINK_BEGIN
-	parent.add_child(row)
-	return row
+	return _responsive_columns(ui,parent,1180.0,10)
+
+# Width is measured against the containing card, not the grid itself.
+static func _responsive_grid(parent: Control,grid: GridContainer,wide: int,narrow: int,threshold: float) -> void:
+	var update := func():
+		if not is_instance_valid(grid) or grid.is_queued_for_deletion(): return
+		var desired := wide if parent.size.x>=threshold else narrow
+		if grid.columns!=desired: grid.columns=desired
+	parent.resized.connect(update)
+	update.call_deferred()
+
 
 static func profile(ui, parent: Control, p: Dictionary, detail: String) -> void:
 	var id := str(p.get("id",""))
@@ -908,7 +914,7 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 # All summaries are read-only views of already recorded mode-specific data.
 static func _mode_metric_grid(body: Control,values: Array,bg: Color,accent: Color) -> void:
 	var grid := GridContainer.new()
-	grid.columns=3
+	grid.columns=2
 	grid.add_theme_constant_override("h_separation",5)
 	grid.add_theme_constant_override("v_separation",5)
 	body.add_child(grid)
@@ -926,7 +932,12 @@ static func _mode_metric_grid(body: Control,values: Array,bg: Color,accent: Colo
 		var tint := accent if value!="—" else MUTED
 		if str(entry[0])=="Δ ELO" and value!="—":
 			tint=Color("#83d5a5") if value.begins_with("+") and value!="+0" else RED if value.begins_with("-") else INK
-		label(tile,value,20,tint)
+		var value_label := label(tile,value,20,tint)
+		value_label.autowrap_mode=TextServer.AUTOWRAP_OFF
+		value_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		value_label.tooltip_text=value
+		value_label.mouse_filter=Control.MOUSE_FILTER_PASS
+	_responsive_grid(body,grid,3,2,340.0)
 
 static func _dm_recent_metrics(ui,body: Control,id: String) -> void:
 	var state: Dictionary=ui.career.get("cybershoke",{})
