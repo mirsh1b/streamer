@@ -79,6 +79,7 @@ static func change_own(c: Dictionary, slot: String, uid: String, action: String)
 	if action=="DISCONNECT":
 		account.erase("link_private_uid")
 		account.erase("link_public_uid")
+		account.erase("link_disclosure")
 		return true
 	if action=="HIDE":
 		account.erase("link_public_uid")
@@ -88,6 +89,7 @@ static func change_own(c: Dictionary, slot: String, uid: String, action: String)
 		account["link_private_uid"]=uid
 		# Connecting never implicitly publishes an old or malformed marker.
 		account.erase("link_public_uid")
+		account.erase("link_disclosure")
 		return true
 	if account.get("link_private_uid")!=uid: return false
 	account["link_public_uid"]=uid
@@ -102,5 +104,87 @@ static func visible(c: Dictionary, profile: Dictionary, viewer: String="you") ->
 		var slot := str(state.get("active",""))
 		var account: Variant=state.get("own",{}).get(slot)
 		if not account is Dictionary or not own_connected(c,slot): return false
-		return viewer=="you" or own_public(account)
-	return public_npc(c,profile)
+		return viewer=="you" or own_public(account) or _shared_with(c,account,str(account["account_uid"]),viewer)
+	return npc_visible(c,profile,viewer)
+
+
+# Grants are consent for one stable FACEIT UID and one registered LINK UID.
+# They are not friendship, proof of acquaintance, or persistent knowledge.
+static func recipient_uid(c: Dictionary, person_id: String) -> String:
+	if person_id=="you": return str(Identity.player_author(c.get("link_channels",{})).get("link_uid",""))
+	for raw in c.get("faceit_players",[]):
+		if raw is Dictionary and raw.get("id")==person_id:
+			return str(Identity.npc_author(person_id,raw).get("link_uid",""))
+	return ""
+
+static func _shared_with(c: Dictionary, row: Dictionary, uid: String, viewer: String) -> bool:
+	var recipient := recipient_uid(c,viewer)
+	var grants: Variant=row.get("link_disclosure",{})
+	return not recipient.is_empty() and grants is Dictionary and grants.get(recipient)==uid
+
+static func _set_grant(row: Dictionary, uid: String, recipient: String, disclose: bool) -> bool:
+	if recipient.is_empty(): return false
+	var grants: Variant=row.get("link_disclosure",{})
+	if not grants is Dictionary:
+		if not disclose: return false
+		grants={}
+	if disclose: grants[recipient]=uid
+	else: grants.erase(recipient)
+	row["link_disclosure"]=grants
+	return true
+
+static func own_shared(c: Dictionary, slot: String, recipient: String) -> bool:
+	if not own_connected(c,slot): return false
+	var row: Dictionary=c["faceit_accounts"]["own"][slot]
+	return _shared_with(c,row,str(row["account_uid"]),recipient)
+
+static func share_own(c: Dictionary, slot: String, uid: String, recipient: String, disclose: bool) -> bool:
+	if recipient=="you": return false
+	var state: Dictionary=c.get("faceit_accounts",{})
+	var row: Variant=state.get("own",{}).get(slot)
+	if not row is Dictionary or row.get("owner")!="you" or row.get("account_uid")!=uid: return false
+	if disclose and (state.get("active")!=slot or not bool(state.get("signed_in",false)) or not own_connected(c,slot)): return false
+	return _set_grant(row,uid,recipient_uid(c,recipient) if disclose else Identity.uid_for(recipient),disclose)
+
+# NPC primary accounts use the same current-owner and recipient checks.
+# Legacy public adoption is preserved; explicit NPC consent is a separate
+# action for future social decisions, not a new random disclosure roll.
+static func npc_visible(c: Dictionary, person: Dictionary, viewer: String) -> bool:
+	var id := str(person.get("id",""))
+	var uid := primary_uid(person)
+	if not eligible(c,id,id,uid): return false
+	if npc_connected(person): return true
+	return person.get("link_faceit_private_uid")==uid and (viewer==id or _shared_with(c,person,uid,viewer))
+
+static func change_npc(c: Dictionary, id: String, uid: String, action: String) -> bool:
+	for raw in c.get("faceit_players",[]):
+		if not raw is Dictionary or raw.get("id")!=id or primary_uid(raw)!=uid: continue
+		if action=="DISCONNECT":
+			raw["link_faceit_public_uid"]=""
+			raw.erase("link_faceit_private_uid")
+			raw.erase("link_disclosure")
+			return true
+		if action=="HIDE":
+			if npc_connected(raw): raw["link_faceit_private_uid"]=uid
+			raw["link_faceit_public_uid"]=""
+			return true
+		if action not in ["CONNECT","PUBLISH"] or not eligible(c,id,id,uid) or bool(raw.get("account_buyer",false)): return false
+		if action=="CONNECT":
+			raw["link_faceit_private_uid"]=uid
+			raw["link_faceit_public_uid"]=""
+			raw.erase("link_disclosure")
+			return true
+		if raw.get("link_faceit_private_uid")!=uid: return false
+		raw["link_faceit_public_uid"]=uid
+		return true
+	return false
+
+static func share_npc(c: Dictionary,id: String,uid: String,recipient: String,disclose: bool) -> bool:
+	if id==recipient: return false
+	for raw in c.get("faceit_players",[]):
+		if not raw is Dictionary or raw.get("id")!=id or primary_uid(raw)!=uid: continue
+		if disclose:
+			if not eligible(c,id,id,uid) or (raw.get("link_faceit_private_uid")!=uid and not npc_connected(raw)): return false
+			raw["link_faceit_private_uid"]=uid
+		return _set_grant(raw,uid,recipient_uid(c,recipient) if disclose else Identity.uid_for(recipient),disclose)
+	return false
