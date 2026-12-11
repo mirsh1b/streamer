@@ -57,3 +57,65 @@ static func duo_match(result: Dictionary,helper: String) -> bool:
 
 static func share(net: int,duo: bool) -> int:
 	return floori(float(maxi(0,net))/2.0) if duo else 0
+
+# Live ownership only: historical match cards, retired accounts and receipts
+# intentionally retain the UID and are not another current owner.
+# Missing explicit UIDs use the same legacy fallbacks as Trade.inventory.
+static func unique_live_uid(c: Dictionary,uid: String,holder: String,slot: String) -> bool:
+	if uid.is_empty() or holder.is_empty() or slot.is_empty(): return false
+	var ac: Variant=c.get("faceit_accounts",{})
+	if not ac is Dictionary: return false
+	var own: Variant=ac.get("own",{})
+	var aliases: Variant=ac.get("npc",{})
+	var players: Variant=c.get("faceit_players",[])
+	if not own is Dictionary or not aliases is Dictionary or not players is Array: return false
+	var matches:=0
+	var expected:=false
+	for key in own:
+		var row: Variant=own[key]
+		if not row is Dictionary: continue
+		if str(row.get("account_uid","faceit_you_"+str(key)))!=uid: continue
+		matches+=1
+		expected=expected or (holder=="you" and str(key)==slot)
+	for key in aliases:
+		var row: Variant=aliases[key]
+		if not row is Dictionary: continue
+		if str(row.get("account_uid",str(key)))!=uid: continue
+		matches+=1
+		expected=expected or (str(row.get("owner",""))==holder and str(key)==slot and str(row.get("id",""))==slot)
+	for row in players:
+		if not row is Dictionary or bool(row.get("faceit_no_account",false)) or row.has("retired_day"): continue
+		var id:=str(row.get("id",""))
+		if id.is_empty() or str(row.get("faceit_account_uid","faceit_primary_"+id))!=uid: continue
+		matches+=1
+		expected=expected or (id==holder and id==slot)
+	return matches==1 and expected
+
+# Conflicting active contracts must not compete for the same borrowed UID.
+# Missing legacy reverse indexes are tolerated; a conflicting index is not.
+static func unique_loan(s: Dictionary,contract: Dictionary,executor: String) -> bool:
+	var uid:=str(contract.get("uid",""))
+	var client:=str(contract.get("client",""))
+	var helper:=str(contract.get("helper",""))
+	if uid.is_empty() or client.is_empty() or executor.is_empty() or client==executor: return false
+	if not helper.is_empty() and helper in [client,executor]: return false
+	var count:=0
+	var active: Variant=s.get("active",{})
+	if active is Dictionary and not active.is_empty() and str(active.get("uid",""))==uid:
+		if executor!="you" or active!=contract: return false
+		count+=1
+	var rows: Variant=s.get("npc_active",{})
+	if not rows is Dictionary: return false
+	for key in rows:
+		var row: Variant=rows[key]
+		if not row is Dictionary or str(row.get("uid",""))!=uid: continue
+		if str(key)!=executor or row!=contract: return false
+		count+=1
+	if count!=1: return false
+	if executor!="you":
+		var clients: Variant=s.get("npc_clients",{})
+		if not clients is Dictionary or (clients.has(client) and str(clients[client])!=executor): return false
+	var helpers: Variant=s.get("npc_helpers",{})
+	if not helpers is Dictionary: return false
+	if not helper.is_empty() and helpers.has(helper) and str(helpers[helper])!=executor: return false
+	return true
