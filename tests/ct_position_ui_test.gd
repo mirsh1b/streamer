@@ -41,6 +41,16 @@ func _run() -> void:
 		await process_frame
 	assert(game.get("startup_complete"))
 	game.call("_set_ui_preferences","ru",1.0,false,false)
+	# FACEIT is an authenticated local workspace; exercise its real account
+	# gate before asserting the in-match role selector.
+	var browser: Control=game.get("browser_shell")
+	browser.call("open_site","faceit")
+	await frames()
+	var login := game.find_child("FaceitLogin_main",true,false) as Button
+	assert(login!=null and not login.disabled,"FACEIT login control missing")
+	login.pressed.emit()
+	await frames()
+	assert(not bool(game.get("faceit_login_required")))
 	var c: Dictionary=game.get("career")
 	var lobby: Dictionary=World.make_lobby(c,[],"MIRAGE",4242)
 	assert(not lobby.is_empty())
