@@ -431,19 +431,25 @@ static func chrome(ui, sidebar: ScrollContainer, top: HBoxContainer) -> void:
 	# Preserve existing controls, focus and search input when a data refresh
 	# leaves the surrounding FACEIT navigation unchanged.
 	var signature: Array = [ui.active_page,ui.faceit_tab,ui.ui_language,busy,logged_in,ui.room_open,ui.ladder_search if ui.active_page=="LADDER" else "",account_text,account_icon,int(c.get("elo",650)) if logged_in else 0,sidebar.get_instance_id()]
-	if top.get_meta("nr_chrome_signature",[])==signature and sidebar.get_child_count()==(1 if logged_in else 0) and top.get_child_count()==3:
+	if top.get_meta("nr_chrome_signature",[])==signature and sidebar.get_child_count()==(1 if logged_in else 0) and top.get_child_count()==(3 if logged_in else 2):
 		return
 	_clear(sidebar)
 	_clear(top)
 	top.set_meta("nr_chrome_signature",signature)
 	if not logged_in:
-		line(ui,top,"FACEIT  /  CS2",19,ORANGE,true).size_flags_vertical=Control.SIZE_SHRINK_CENTER
-		var gap:=Control.new()
-		gap.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		top.add_child(gap)
+		# These controls live outside stabilize_layout(page_container).
+		# Explicit widths prevent zero-width buttons and one-letter wrapping.
+		var brand:=line(ui,top,"FACEIT  /  CS2",19,ORANGE,true)
+		brand.autowrap_mode=TextServer.AUTOWRAP_OFF
+		brand.custom_minimum_size.x=135
+		brand.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		brand.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 		var back:=orange_button(ui,words(ui,"← BACK TO CAREER","← В КАРЬЕРУ"),Callable(ui,"_exit_faceit_workspace"),false)
 		back.name="ExitFaceit"
 		back.disabled=busy
+		back.custom_minimum_size.x=155
+		back.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
+		back.clip_text=false
 		top.add_child(back)
 		return
 	var margin := MarginContainer.new()
@@ -478,7 +484,7 @@ static func chrome(ui, sidebar: ScrollContainer, top: HBoxContainer) -> void:
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.custom_minimum_size.y = 40
 		button.clip_text = true
-		button.icon = Art.nav_icon("FACEIT" if key in ["HOME","PLAY"] else ("PROFILE" if key in ["ACCOUNTS","AVATARS"] else ("SOCIAL" if key=="REPORTS" else key)),false)
+		button.icon = Art.nav_icon("FACEIT" if key in ["HOME","PLAY"] else ("PROFILE" if key in ["ACCOUNTS","AVATARS"] else ("SOCIAL" if key=="REPORTS" else "CALENDAR" if key=="MATCHES" else key)),false)
 		button.add_theme_color_override("icon_normal_color",ORANGE if selected else WHITE)
 		button.add_theme_constant_override("icon_max_width",17)
 		var nav_style: StyleBoxFlat=ui._make_style(Color("#28232a") if selected else Color("#171717"),Color("#70452e") if selected else Color("#171717"),5)
@@ -772,6 +778,10 @@ static func dashboard(ui) -> void:
 	var title:=line(ui,intro,words(ui,"COMPETITIVE MATCHMAKING","СОРЕВНОВАТЕЛЬНЫЙ МАТЧМЕЙКИНГ"),25,WHITE,true)
 	title.name="FaceitPlayTitle"
 	line(ui,intro,"5V5   ·   "+words(ui,"RANKED  •  SOLO / PARTY","РЕЙТИНГОВЫЙ РЕЖИМ  •  СОЛО / ГРУППА"),12,MUTED)
+	if ui.get_viewport_rect().size.x>=1150:
+		var arena:=Art.view(Art.faceit_banner(),Vector2(128,58))
+		arena.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+		header_row.add_child(arena)
 	var rating_row:=HBoxContainer.new()
 	rating_row.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	header_row.add_child(rating_row)

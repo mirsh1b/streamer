@@ -245,9 +245,14 @@ static func party(ui, card: Control) -> void:
 	var amount: int=ui.party_ids.size()+1
 	var mode: String=Portal.words(ui,"SOLO","СОЛО") if amount==1 else Portal.words(ui,"FULL STACK","ПОЛНЫЙ СОСТАВ") if amount==5 else Portal.words(ui,"PARTY","ГРУППА")
 	intro.add_child(ui._label("%s  ·  %d / 5"%[mode,amount],12,Portal.ORANGE,true))
-	var browse: Button=ui._button("NPC PARTIES",Callable(ui,"_open_npc_parties"),false)
+	var browse: Button=ui._button(Portal.words(ui,"FIND A PARTY","НАЙТИ ГРУППУ"),Callable(ui,"_open_npc_parties"),false)
+	browse.name="FaceitBrowseParties"
 	browse.disabled=ui.match_busy or ui.activity_busy or not ui.party_ids.is_empty()
-	browse.custom_minimum_size.y=36
+	browse.custom_minimum_size=Vector2(145,36)
+	browse.clip_text=false
+	browse.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
+	browse.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	browse.tooltip_text=Portal.words(ui,"Browse available NPC parties","Посмотреть доступные группы NPC")
 	header.add_child(browse)
 	var roster:=HFlowContainer.new()
 	roster.name="FaceitPartySlots"
@@ -315,10 +320,17 @@ static func party(ui, card: Control) -> void:
 				own_status.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 				content.add_child(own_status)
 		else:
-			var invite:=Portal.orange_button(ui,"+",Callable(ui,"_set_social_tab").bind("FRIENDS"),false)
+			var invite:=Portal.orange_button(ui,"",Callable(ui,"_set_social_tab").bind("FRIENDS"),false)
 			invite.name="FaceitEmptySlot"+str(i)
 			invite.custom_minimum_size=Vector2(0,portrait_size)
-			invite.add_theme_font_size_override("font_size",40)
+			invite.icon=MatchmakingDesign.invite_icon()
+			invite.expand_icon=true
+			invite.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
+			invite.vertical_icon_alignment=VERTICAL_ALIGNMENT_CENTER
+			invite.add_theme_constant_override("icon_max_width",64)
+			invite.add_theme_color_override("icon_normal_color",Color("#899dae"))
+			invite.add_theme_color_override("icon_hover_color",Color("#ffac80"))
+			invite.add_theme_color_override("icon_disabled_color",Color("#596673"))
 			invite.add_theme_stylebox_override("normal",MatchmakingDesign.skin(Color("#1b242e"),Color("#394857"),7,4))
 			invite.add_theme_stylebox_override("hover",MatchmakingDesign.skin(Color("#283442"),Portal.ORANGE,7,4,true))
 			invite.disabled=ui.match_busy or ui.activity_busy

@@ -6,6 +6,7 @@ const ORANGE:=Color("#ff692c")
 const INK:=Color("#f0f3f8")
 const MUTED:=Color("#a8b4c3")
 static var _shade: GradientTexture2D
+static var _invite: Texture2D
 
 static func skin(fill: Color,edge: Color,radius: int=8,pad: int=8,accent: bool=false) -> StyleBoxFlat:
 	var s:=StyleBoxFlat.new()
@@ -45,6 +46,13 @@ static func cta(button: Button,searching: bool) -> void:
 	button.add_theme_color_override("font_hover_color",Color.WHITE)
 	button.add_theme_color_override("font_pressed_color",Color.WHITE)
 	button.add_theme_color_override("font_disabled_color",MUTED)
+
+static func invite_icon() -> Texture2D:
+	if _invite!=null: return _invite
+	var svg: String='<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 64 64"><g fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="32" r="29" stroke-width="1" opacity=".22" stroke-dasharray="3 4"/><circle cx="27" cy="22" r="8" stroke-width="2.2" opacity=".86"/><path d="M12 47v-4c0-7 6-12 15-12 4 0 7 1 10 3" stroke-width="2.2" opacity=".86"/><circle cx="45" cy="42" r="10" stroke-width="1.5" opacity=".6"/><path d="M45 37v10m-5-5h10" stroke-width="2.4"/></g></svg>'
+	var image:=Image.new()
+	if image.load_svg_from_string(svg)==OK: _invite=ImageTexture.create_from_image(image)
+	return _invite
 
 static func _gradient() -> GradientTexture2D:
 	if _shade!=null: return _shade
@@ -136,5 +144,5 @@ static func paint_map(button: Button,selected: bool,allow_hover: bool=true) -> v
 	picture.modulate=Color(1.0,1.0,1.0,0.55) if button.disabled else Color.WHITE
 	var tag:=button.get_meta("tag") as Label
 	var ru:=bool(button.get_meta("ru",true))
-	tag.text=("✓ ВЫБРАНА" if ru else "✓ SELECTED") if selected else ("ГОЛОС" if ru else "PREFERENCE")
+	tag.text=("✓ ВЫБРАНА" if ru else "✓ SELECTED") if selected else ("ВЫБРАТЬ" if ru else "SELECT")
 	tag.add_theme_color_override("font_color",Color("#ffb187") if selected else MUTED)
