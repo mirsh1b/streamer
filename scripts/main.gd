@@ -399,7 +399,7 @@ func _initialize_startup() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var prefs := InterfaceUI.load_preferences(preferences_path)
-	ui_language = str(prefs["language"])
+	ui_language = "ru"
 	set_meta("nr_ui_language",ui_language)
 	ui_scale = float(prefs["scale"])
 	animate_pages = bool(prefs["animations"])
@@ -4210,20 +4210,13 @@ func _build_inbox() -> void:
 
 
 func _build_menu() -> void:
-	_add_page_header("BROWSER / SETTINGS", "Настройки" if ui_language=="ru" else "Settings", "Display and language preferences are stored separately from your career.")
+	_add_page_header("БРАУЗЕР / НАСТРОЙКИ","Настройки","Настройки интерфейса хранятся отдельно от карьеры.")
 	var menu := HFlowContainer.new()
 	page_container.add_child(menu)
-	menu.add_child(_button("Новая вкладка" if ui_language=="ru" else "New tab", Callable(self, "_show_page").bind("OVERVIEW"), true))
-	var views := InterfaceUI.workspace_tabs(self,page_container,"CareerSettings",["Экран и язык","Музыка"] if ui_language=="ru" else ["Display & language","Music"])
-	var settings := _card(views[0], "DISPLAY & LANGUAGE", "", 0)
-	settings.add_child(_label("LANGUAGE", 14, TEXT, true))
-	var language_picker := OptionButton.new()
-	language_picker.add_item("English")
-	language_picker.add_item("Русский")
-	language_picker.select(1 if ui_language == "ru" else 0)
-	language_picker.item_selected.connect(func(index: int): _set_ui_preferences("ru" if index == 1 else "en", ui_scale, animate_pages))
-	settings.add_child(language_picker)
-	settings.add_child(_label("UI SCALE · 75%", 16, TEXT, true))
+	menu.add_child(_button("Новая вкладка",Callable(self,"_show_page").bind("OVERVIEW"),true))
+	var views := InterfaceUI.workspace_tabs(self,page_container,"CareerSettings",["Интерфейс","Музыка"])
+	var settings := _card(views[0],"ИНТЕРФЕЙС","",0)
+	settings.add_child(_label("Масштаб интерфейса · %d%%"%roundi(InterfaceUI.SCALE_DEFAULT*100.0),16,TEXT,true))
 	var animations := CheckButton.new()
 	animations.text = _t("PAGE ANIMATIONS")
 	animations.button_pressed = animate_pages
@@ -4238,16 +4231,16 @@ func _build_menu() -> void:
 	menu.add_child(return_button)
 
 
-func _set_ui_preferences(language: String, _scale: float, animations: bool, persist: bool = true) -> void:
+func _set_ui_preferences(_language: String, _scale: float, animations: bool, persist: bool = true) -> void:
 	# Loading can yield for world generation. Never rebuild a career shell
 	# against partially restored data, or compete with startup's own shell.
 	if not startup_complete:
-		if persist and InterfaceUI.save_preferences(language if language in ["ru","en"] else "ru",InterfaceUI.SCALE_DEFAULT,animations,preferences_path)!=OK:
+		if persist and InterfaceUI.save_preferences("ru",InterfaceUI.SCALE_DEFAULT,animations,preferences_path)!=OK:
 			push_warning("Interface preferences could not be saved.")
 		return
 	var old_page := active_page
 	var old_workspace := faceit_workspace
-	ui_language = language if language in ["en", "ru"] else "ru"
+	ui_language = "ru"
 	ui_scale = InterfaceUI.SCALE_DEFAULT
 	animate_pages = animations
 	if persist and InterfaceUI.save_preferences(ui_language, ui_scale, animate_pages, preferences_path) != OK:
