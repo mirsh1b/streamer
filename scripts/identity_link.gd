@@ -131,6 +131,7 @@ static func review_appearance(person: Dictionary,honors: Dictionary,day: int) ->
 			look["updated"]=day
 			look["reason"]="AWARD" if award else "TEAM"
 			changed=true
+			_record_appearance(identity,look)
 	if previous is Dictionary and previous!=next and int(state.get("reviewed",0))<day:
 		_review_wall(identity,uid,previous,next,day,changed)
 	if previous is Dictionary and previous==next and not changed: return
@@ -224,3 +225,29 @@ static func delete_player_post(s: Dictionary,serial: int) -> bool:
 			if int(s.get("wall_pinned",0))==serial: s.erase("wall_pinned")
 			return true
 	return false
+
+
+# Keep only actual new edits, not guessed versions from before the feature.
+static func _record_appearance(identity: Dictionary,look: Dictionary) -> void:
+	var rows: Variant=identity.get("appearance_history",[])
+	if not rows is Array: return
+	if not rows.is_empty() and rows[0] is Dictionary and rows[0].get("updated")==look["updated"]: return
+	rows.push_front({"updated":look["updated"],"accent":look["accent"],"banner":look["banner"],"motif":look["motif"],"showcase":look["showcase"],"reason":look["reason"]})
+	if rows.size()>12: rows.resize(12)
+	identity["appearance_history"]=rows
+
+static func appearance_history(person: Dictionary,id: String,today: int) -> Array:
+	var result: Array=[]
+	if npc_identity(person,id).is_empty(): return result
+	var raw: Variant=person.get(FIELD,{}).get("appearance_history",[])
+	if not raw is Array: return result
+	var seen := {}
+	for row in raw:
+		if not row is Dictionary or not row.get("reason") in ["AWARD","TEAM"]: continue
+		var day: Variant=row.get("updated")
+		if not (day is int or day is float) or not is_finite(float(day)) or int(day)<1 or int(day)>today or seen.has(int(day)): continue
+		if _look_index(row.get("accent"),LOOK_PALETTES,-1)<0 or _look_index(row.get("banner"),LOOK_COVERS,-1)<0 or _look_index(row.get("motif"),LOOK_MOTIFS,-1)<0: continue
+		seen[int(day)]=true
+		result.append(row)
+	result.sort_custom(func(a: Dictionary,b: Dictionary): return int(a["updated"])>int(b["updated"]))
+	return result
