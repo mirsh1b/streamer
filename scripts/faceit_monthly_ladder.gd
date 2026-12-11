@@ -5,6 +5,7 @@ const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
 const Chronicle = preload("res://scripts/npc_career_history.gd")
 const Contract = preload("res://scripts/career_contract_data.gd")
+const Memories = preload("res://scripts/career_memories.gd")
 const PRIZES := [250,180,120,90,75,60,45,35,25,20]
 const GLOBAL_PRIZES := [2500,1800,1200,900,750,600,450,350,250,200]
 
@@ -348,10 +349,12 @@ static func _snapshot(c: Dictionary,s: Dictionary,key: int,day: int,worldwide: b
 		var prize:=int(row["prize"])
 		if prize<=0: continue
 		if id=="you":
+			var before_income := Memories.income(c)
 			var wallet:=Contract.state(c)
 			wallet["balance"]=int(wallet["balance"])+prize
 			var income_key: String="global_income" if worldwide else "income"
 			s[income_key]=int(s[income_key])+prize
+			Memories.income_changed(c,before_income)
 			load("res://scripts/player_mail.gd").send(c,event_id,"INFO","FACEIT",title,"%s · #%d · $%d"%[month_text(key),int(row["rank"]),prize])
 			paid+=prize
 		else:

@@ -10,6 +10,7 @@ const Rules = preload("res://scripts/faceit_rules.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
 const Pro = preload("res://scripts/career_contract_data.gd")
+const Memories = preload("res://scripts/career_memories.gd")
 const Schema = preload("res://scripts/save_schema.gd")
 const MODES = ["RIFLE", "PISTOL", "AWP"]
 const WEIGHTS = {
@@ -1663,6 +1664,7 @@ static func _finish_cup(c: Dictionary, status: String, prize: int) -> void:
 	var cup: Dictionary = s["cup"]
 	# A repeated completion callback must not credit the human twice.
 	if bool(cup.get("human_settled",false)): return
+	var before_income := Memories.income(c)
 	cup["status"] = status
 	if int(cup.get("format_version",0))==EVENING_VERSION:
 		_release_participants(c,cup,[],_stamp(c)+15)
@@ -1672,6 +1674,7 @@ static func _finish_cup(c: Dictionary, status: String, prize: int) -> void:
 	if prize > 0:
 		var pro := Pro.state(c)
 		pro["balance"] = int(pro["balance"]) + prize
+	Memories.income_changed(c,before_income)
 	if status == "CHAMPION":
 		s["titles"] = int(s["titles"]) + 1
 	DailyProfile.cup(s,"you",int(c.get("day",1)),status=="CHAMPION",prize)

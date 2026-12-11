@@ -2,6 +2,7 @@ extends RefCounted
 # Compact live aggregates. No replay, simulated bonus points, or fabricated
 # historical records. The same slice feeds both the human and NPC ladders.
 const Dates = preload("res://scripts/career_dates.gd")
+const Memories = preload("res://scripts/career_memories.gd")
 const PRICE := 50
 const PLAN_PRICES := [0,50,500,1000]
 const PLAN_NAMES := ["FREE","COACH BASIC","COACH PRO","COACH ELITE"]
@@ -261,9 +262,11 @@ static func sync_awards(c: Dictionary,s: Dictionary,day: int) -> void:
 		if snapshot["paid_days"].has(id):
 			pending.erase(token)
 			continue
+		var before_income := Memories.income(c) if id=="you" else -1
 		if not _credit_award(c,id,amount,day): continue
 		snapshot["paid_days"][id]=day
 		awards["earned"][id]=int(awards["earned"].get(id,0))+amount
+		if id=="you": Memories.income_changed(c,before_income)
 		pending.erase(token)
 	# Mail only after the actual wallet credit (or for a ranked non-winner).
 	for key in archive:

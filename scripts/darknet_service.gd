@@ -17,6 +17,7 @@ const Moderation = preload("res://scripts/faceit_moderation.gd")
 const Anti = preload("res://scripts/faceit_anticheat.gd")
 const Balance = preload("res://scripts/elo_balance.gd")
 const Activity = preload("res://scripts/npc_activity.gd")
+const Memories = preload("res://scripts/career_memories.gd")
 const TERM := 21
 const NPC_CAP := 12
 const MIN_MAPS := 3
@@ -771,6 +772,7 @@ static func close(c: Dictionary, claim: bool) -> bool:
 		Accounts._activate(c,str(active["previous"]))
 		Accounts.state(c)["signed_in"]=bool(active["previous_signed"])
 	var completed: bool=p["status"]=="READY"
+	var before_income := Memories.income(c)
 	var settlement:=Terms.settlement(active,int(p.get("achieved",0)),completed,p["status"] in ["BANNED","SERVICE_REMOVED"])
 	var fee:=int(settlement["fee"])
 	var earned:=int(settlement["paid"])
@@ -786,6 +788,7 @@ static func close(c: Dictionary, claim: bool) -> bool:
 	refund["balance"]=int(refund["balance"])+returned
 	refund["darknet_service_spent"]=int(refund.get("darknet_service_spent",0))-returned
 	s["earned"]=int(s["earned"])+earned
+	Memories.income_changed(c,before_income)
 	s["fees"]=int(s["fees"])+fee
 	var counter:="completed" if completed else "cancelled"
 	s[counter]=int(s[counter])+1

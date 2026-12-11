@@ -249,6 +249,15 @@ static func _match(c: Dictionary,e: Dictionary,ia: int,ib: int,allow_player: boo
 
 static func finish(c: Dictionary,e: Dictionary,champion: int) -> void:
 	var s:=state(c)
+	if e.is_empty() or bool(e.get("payout_settled",false)): return
+	var start_day := int(e.get("start",0))
+	if start_day>0:
+		for archived in s["archive"]:
+			if archived is Dictionary and int(archived.get("start",-1))==start_day:
+				e["payout_settled"]=true
+				return
+	e["payout_settled"]=true
+	var player_prize := 0
 	e["champion"]=champion
 	e["reserved"]={}
 	var participants := {}
@@ -264,6 +273,7 @@ static func finish(c: Dictionary,e: Dictionary,champion: int) -> void:
 				var before:=Memories.income(c)
 				pro["amateur"]["titles"]=int(pro["amateur"]["titles"])+1
 				pro["balance"]=int(pro["balance"])+PRIZE
+				player_prize=PRIZE
 				var museum:=Memories.museum(c)
 				museum["amateur_income"]=int(museum.get("amateur_income",0))+PRIZE
 				Memories.unlock(c,"FIRST_TROPHY",int(c["day"]),str(team["name"])+" · Open Circuit Cup")
@@ -274,6 +284,7 @@ static func finish(c: Dictionary,e: Dictionary,champion: int) -> void:
 		if team["key"]!="player" and not participants.is_empty() and c.get("living_world",{}).get("mixes",{}).has(team["key"]):
 			var mix: Dictionary=c["living_world"]["mixes"][team["key"]]
 			mix["titles"]=int(mix.get("titles",0))+1
+	e["player_prize"]=player_prize
 	s["archive"].push_front(e.duplicate(true))
 	if s["archive"].size()>20: s["archive"].pop_back()
 	s["event"]={}

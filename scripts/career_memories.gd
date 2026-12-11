@@ -132,7 +132,12 @@ static func match_result(c: Dictionary, result: Dictionary, source: String) -> v
 
 static func income(c: Dictionary) -> int:
 	var p := dictionary(c.get("pro_career"))
-	return int(p.get("earned",0))+int(p.get("win_bonuses",0))+int(dictionary(c.get("tournaments")).get("player_prize",0))+int(dictionary(c.get("career_museum")).get("amateur_income",0))+int(dictionary(c.get("monthly_faceit_ladder")).get("income",0))
+	var aim := dictionary(c.get("aim_hub"))
+	var monthly_faceit := dictionary(c.get("monthly_faceit_ladder"))
+	var cybershoke := dictionary(c.get("cybershoke"))
+	var dm_awards := dictionary(cybershoke.get("season_awards"))
+	var dm_earned := int(dictionary(dm_awards.get("earned")).get("you",0))
+	return int(p.get("earned",0))+int(p.get("win_bonuses",0))+int(p.get("darknet_service_earned",0))+int(dictionary(c.get("tournaments")).get("player_prize",0))+int(dictionary(c.get("career_museum")).get("amateur_income",0))+int(aim.get("prize",0))+int(monthly_faceit.get("income",0))+int(monthly_faceit.get("global_income",0))+dm_earned
 
 static func income_changed(c: Dictionary, before: int) -> void:
 	if before < 1000000 and income(c) >= 1000000: unlock(c,"MILLION",int(c.get("day",1)),"$1,000,000")
