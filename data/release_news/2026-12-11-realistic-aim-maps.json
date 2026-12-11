@@ -1,5 +1,5 @@
 {
   "category": "Игра",
-  "title": "Реалистичные карты в AIM HUB",
-  "body": "В дуэлях вместо условных арен теперь отображаются реальные карты Counter-Strike: Mirage, Inferno, Ancient, Nuke, Anubis и Dust II. Карта выбирается по режиму и номеру матча."
+  "title": "Карты AIM HUB из Steam Workshop",
+  "body": "Для дуэлей AIM HUB добавлена отдельная ротация карт Counter-Strike 2 из Steam Workshop: Rifle — aim_redline и 1v1 aim map; Pistol — 1v1 Pistol Aim Pro и aim_pistol_cs2; AWP — AWP LEGO 2 (official) и awp_india. Карта выбирается детерминированно по seed матча."
 }
