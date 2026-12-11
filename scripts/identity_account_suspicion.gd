@@ -191,18 +191,37 @@ static func team_conversation(c: Dictionary,ids: Array,event: String,day: int) -
 static func timeline(c: Dictionary,observer: String,uid: String,day: int) -> Array:
 	var unique: Dictionary={}
 	var conflicts: Dictionary={}
+	var rumors: Dictionary={}
 	for raw in _rows(c,observer,uid):
 		var row:=_canonical(raw)
 		if row.is_empty() or int(row["day"])>day or int(row["day"])<day-WINDOW: continue
-		if row["rumor"] and row["origin"]==observer: continue
-		if not row["rumor"] and row["origin"]!=observer: continue
-		var key:=JSON.stringify([row["event"],row["channel"],row["origin"]])
+		if row["rumor"]:
+			if row["origin"]==observer: continue
+			var old: Dictionary=rumors.get(row["origin"],{})
+			if old.is_empty() or int(row["day"])>int(old["day"]): rumors[row["origin"]]=row
+			continue
+		if row["origin"]!=observer: continue
+		row["event"]=event_key(row["event"])
+		var key:=JSON.stringify([row["event"],row["channel"]])
 		if unique.has(key) and unique[key]!=row: conflicts[key]=true
 		else: unique[key]=row
+	var daily: Dictionary={}
+	var mixed: Dictionary={}
 	var result: Array=[]
 	for key in unique:
 		var row: Dictionary=unique[key]
-		result.append({"day":row["day"],"channel":row["channel"],"kind":"DISPUTED" if conflicts.has(key) else ("HEARSAY" if row["rumor"] else ("SUPPORT" if row["changed"] else "COUNTER"))})
+		if conflicts.has(key):
+			result.append({"day":row["day"],"channel":row["channel"],"kind":"DISPUTED"})
+			continue
+		var bucket:=JSON.stringify([row["day"],row["channel"]])
+		if daily.has(bucket):
+			if daily[bucket]["changed"]!=row["changed"]: mixed[bucket]=true
+		else: daily[bucket]=row
+	for bucket in daily:
+		var row: Dictionary=daily[bucket]
+		result.append({"day":row["day"],"channel":row["channel"],"kind":"DISPUTED" if mixed.has(bucket) else ("SUPPORT" if row["changed"] else "COUNTER")})
+	for row in rumors.values():
+		result.append({"day":row["day"],"channel":"RUMOR","kind":"HEARSAY"})
 	result.sort_custom(func(a,b):
 		if a["day"]!=b["day"]: return int(a["day"])>int(b["day"])
 		if a["channel"]!=b["channel"]: return str(a["channel"])<str(b["channel"])
