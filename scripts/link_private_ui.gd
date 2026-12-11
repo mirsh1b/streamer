@@ -11,6 +11,8 @@ const CYAN := Color("#56dce2")
 const MUTED := Color("#a3aec5")
 const INK := Color("#e9edf7")
 const GREEN := Color("#7ed9a2")
+const GOLD := Color("#e8bf79")
+const RED := Color("#ee718b")
 
 static func _loc(_ui,ru: String,_en: String) -> String:
 	return ru
@@ -142,8 +144,9 @@ static func build(ui,parent: Control) -> void:
 		if a.is_empty(): continue
 		var unread := Inbox.Dialogue.unread(s,id)
 		var status := _status(ui,id)
-		var tint := CYAN if unread>0 else (GREEN if status in ["ONLINE","IN MATCH"] else MUTED)
-		var detail := ("Новых сообщений · %d" % unread) if unread>0 else status
+		var restriction := "ЗАБЛОКИРОВАН" if id in s["blocked"] else ("БЕЗ ЗВУКА" if id in s["muted"] else "")
+		var tint := RED if id in s["blocked"] else (GOLD if id in s["muted"] else (CYAN if unread>0 else (GREEN if status in ["ONLINE","IN MATCH"] else MUTED)))
+		var detail := (restriction+"  ·  " if not restriction.is_empty() else "")+(("Новых сообщений · %d" % unread) if unread>0 else status)
 		var contact := Visuals.contact_card(contact_stack,Art.avatar(id),str(a["name"]),"ЛИЧНЫЕ СООБЩЕНИЯ",detail,tint,id==ui.link_dm_peer)
 		contact.name="LinkPrivateContact_"+id
 		contact.tooltip_text=str(a["name"])+" · "+status
@@ -243,11 +246,14 @@ static func build(ui,parent: Control) -> void:
 		var updated:=Inbox.contact_history(ui.career,"you",id)
 		counts.text="Прочитано: %d исход. / %d вход."%[int(updated["sent_read"]),int(updated["received_read"])]
 		for contact_id in contact_details.keys():
+			var contact_id_text := str(contact_id)
 			var contact_label: Label=contact_details[contact_id]
-			var contact_unread := Inbox.Dialogue.unread(s,str(contact_id))
-			var contact_status := _status(ui,str(contact_id))
-			contact_label.text=("Новых сообщений · %d" % contact_unread) if contact_unread>0 else contact_status
-			contact_label.add_theme_color_override("font_color",CYAN if contact_unread>0 else (GREEN if contact_status in ["ONLINE","IN MATCH"] else MUTED))
+			var contact_unread := Inbox.Dialogue.unread(s,contact_id_text)
+			var contact_status := _status(ui,contact_id_text)
+			var restriction := "ЗАБЛОКИРОВАН" if contact_id_text in s["blocked"] else ("БЕЗ ЗВУКА" if contact_id_text in s["muted"] else "")
+			contact_label.text=(restriction+"  ·  " if not restriction.is_empty() else "")+(("Новых сообщений · %d" % contact_unread) if contact_unread>0 else contact_status)
+			var contact_tint := RED if contact_id_text in s["blocked"] else (GOLD if contact_id_text in s["muted"] else (CYAN if contact_unread>0 else (GREEN if contact_status in ["ONLINE","IN MATCH"] else MUTED)))
+			contact_label.add_theme_color_override("font_color",contact_tint)
 	update_count.call()
 	var observer=load("res://scripts/chat_read_visibility.gd").attach(ui,messages,func(serials: Array) -> Dictionary:
 		if ui.link_dm_peer!=id or ui.social_tab!="LINK_DM" or ui.faceit_workspace or not is_same(s,Inbox.existing_state(ui.career)): return {}
