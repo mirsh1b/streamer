@@ -1099,12 +1099,21 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	if show_person: AgeUI.chip(identity,p,int(ui.career.get("day",1)),ui.ui_language,Color("#ffb37b"))
 	var status := str(contact["status"])
 	var current_teammate := World.current_team_friend_ids(ui.career,"you").has(id)
-	var subtitle: Label = ui._label("%s · %d ELO · %s" % [Rules.player_status_label(ui.career,id,int(p["elo"])),int(p["elo"]),presence_text(ui,id,status)],12,presence_color(status),true)
-	subtitle.name = "SocialPresence"
-	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var subtitle:=HFlowContainer.new()
+	subtitle.name="SocialPresence"
+	subtitle.add_theme_constant_override("h_separation",5)
+	subtitle.add_theme_constant_override("v_separation",4)
 	if link:
-		subtitle.text="●  "+presence_text(ui,id,status)
-		if status in ["ONLINE","PARTY","QUEUED FOR FACEIT"]: subtitle.add_theme_color_override("font_color",Color("#51dc93"))
+		var presence_label:=ui._label("●  "+presence_text(ui,id,status),12,Color("#51dc93") if status in ["ONLINE","PARTY","QUEUED FOR FACEIT"] else presence_color(status),true)
+		presence_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		subtitle.add_child(presence_label)
+	else:
+		var career_status:=Rules.professional_label(ui.career,id)
+		var career_ink:=Color("#e8b968") if career_status=="T1 PRO" else Color("#8bc8e8") if career_status=="T2 PRO" else Color("#b6a2e8") if career_status=="T3 PRO" else Color("#86cba4") if career_status=="ACADEMY" else Color("#9aaabd")
+		LinkSections.chip(subtitle,career_status,career_ink)
+		LinkSections.chip(subtitle,"%s · %d ELO"%[Rules.label(int(p["elo"])),int(p["elo"])],Color("#ff985d"))
+		var presence_ink:=Color("#51dc93") if status in ["ONLINE","PARTY","QUEUED FOR FACEIT"] else presence_color(status)
+		LinkSections.chip(subtitle,"●  "+presence_text(ui,id,status),presence_ink)
 	identity.add_child(subtitle)
 	if link:
 		var account := _link_panel(details,Color("#101520"))
