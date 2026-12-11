@@ -298,7 +298,7 @@ static func build(ui, parent: Control, result: Dictionary) -> void:
 	var openings: int = m["opening_win"] + m["opening_loss"]
 	var contested_clutches: int = m["clutch_size"]-m["clutch_save"]
 	var overview := GridContainer.new()
-	overview.columns = 2
+	overview.columns = 4 if ui.page_scroll.size.x>=1040.0 else 2
 	overview.add_theme_constant_override("h_separation",7)
 	overview.add_theme_constant_override("v_separation",7)
 	overview.size_flags_horizontal = Control.SIZE_EXPAND_FILL
