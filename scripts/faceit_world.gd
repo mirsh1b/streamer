@@ -1188,9 +1188,7 @@ static func public_npc_friends(c: Dictionary,id: String) -> Array:
 		var friend_id := str(raw)
 		if friend_id.is_empty() or friend_id == id or friend_id in blocked or Accounts.owner_id(friend_id) in blocked:
 			continue
-		if friend_id == "you" and not Rules.is_blocked(c,id):
-			pass
-		elif friend_id == "you":
+		if friend_id == "you" and Rules.is_blocked(c,id):
 			continue
 		unique[friend_id] = true
 	var result: Array = unique.keys()
