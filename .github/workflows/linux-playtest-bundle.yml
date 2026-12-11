@@ -18,6 +18,7 @@ on:
       - 'tests/daily_test_report.gd'
       - 'tests/link_activity_calendar_test.gd'
       - 'tests/npc_performance_census.gd'
+      - 'tests/roster_expansion_load_test.gd'
   workflow_dispatch:
 
 # Finish running playtests; replace only stale automatic pending requests.
@@ -36,10 +37,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
-      - name: Install official Godot 4.8.0 stable
+      - name: Install official Godot 4.7.2 stable
         uses: chickensoft-games/setup-godot@v2
         with:
-          version: 4.8.0
+          version: 4.7.2
           use-dotnet: false
           include-templates: false
       - name: Confirm and package official Linux engine
@@ -48,10 +49,10 @@ jobs:
           set -euxo pipefail
           dest="$RUNNER_TEMP/linux-playtest"
           mkdir -p "$dest"
-          engine="$dest/Godot_v4.8-stable_linux.x86_64"
+          engine="$dest/Godot_v4.7.2-stable_linux.x86_64"
           install -m 755 "$(realpath "$(command -v godot)")" "$engine"
           "$engine" --version | tee "$dest/engine-version.txt"
-          grep -F "4.8.stable" "$dest/engine-version.txt"
+          grep -F "4.7.2.stable" "$dest/engine-version.txt"
       - name: Restore athlete portrait cache
         uses: actions/cache@v4
         with:
@@ -75,7 +76,7 @@ jobs:
         run: |
           set -euo pipefail
           dest="$RUNNER_TEMP/linux-playtest"
-          engine="$dest/Godot_v4.8-stable_linux.x86_64"
+          engine="$dest/Godot_v4.7.2-stable_linux.x86_64"
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           "$engine" --headless --path . --editor --import --quit 2>&1 | tee "$RUNNER_TEMP/import.log"
           "$engine" --headless --path . --script res://tests/athlete_portrait_test.gd 2>&1 | tee "$RUNNER_TEMP/athlete-portraits.log"
@@ -89,7 +90,7 @@ jobs:
           grep -F 'NEXT ROUND BUILD' "$dest/startup.log"
           printf '%s\n' "$GITHUB_SHA" > "$dest/commit.txt"
           git archive --format=zip --output="$dest/source.zip" "$GITHUB_SHA"
-          (cd "$dest" && sha256sum Godot_v4.8-stable_linux.x86_64 NextRound.pck source.zip > SHA256SUMS)
+          (cd "$dest" && sha256sum Godot_v4.7.2-stable_linux.x86_64 NextRound.pck source.zip > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
           name: NextRound-Linux-playtest-${{ github.sha }}
