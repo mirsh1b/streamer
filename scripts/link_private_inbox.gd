@@ -5,6 +5,7 @@ extends RefCounted
 const Identity = preload("res://scripts/identity_link.gd")
 const Channels = preload("res://scripts/link_channel_store.gd")
 const Dialogue = preload("res://scripts/social_dialogue.gd")
+const SocialEvents = preload("res://scripts/identity_social_events.gd")
 const Activity = preload("res://scripts/npc_activity.gd")
 const Lookup = preload("res://scripts/roster_lookup.gd")
 const Respect = preload("res://scripts/player_respect.gd")
@@ -151,8 +152,15 @@ static func _mirror(c: Dictionary,owner: String,peer_id: String,msg: Dictionary)
 	_append(other,owner,entry)
 	if msg.get("source","")=="PLAYER" and msg.get("delivery","")=="READ":
 		other["link_seen"][owner]=entry["serial"]
+		SocialEvents.remember_read(c,peer_id,owner,entry,msg,Dialogue.minute(c))
 	elif entry["source"]=="PLAYER" and entry.has("reply_to_serial"):
 		other["link_seen"][owner]=maxi(int(other["link_seen"].get(owner,0)),int(entry["reply_to_serial"]))
+		# A delivered delayed reply proves only its original question was read.
+		# Do not mark unrelated earlier messages or learn their authors by proxy.
+		var own := state(c,owner)
+		if not own.is_empty():
+			var answered: Array=thread.filter(func(row): return row is Dictionary and row.get("serial")==entry["reply_to_serial"])
+			SocialEvents.mark_receipts(c,peer_id,owner,answered,own["dm_threads"].get(peer_id,[]),own["dialogue_feed"],Dialogue.minute(c))
 
 static func _stamp_new(c: Dictionary,s: Dictionary,owner: String,before: int) -> void:
 	var own := author(c,owner)
@@ -208,13 +216,7 @@ static func mark_read(c: Dictionary,id: String,owner: String="you") -> void:
 	Dialogue.mark_read(s,id)
 	var other := state(c,id)
 	if other.is_empty(): return
-	var received := {}
-	for row in s["dm_threads"].get(id,[]):
-		if row.get("source","")=="DIRECT" and row.has("origin_uid") and row.has("origin_serial"):
-			received[str(row["origin_uid"])+":"+str(int(row["origin_serial"]))]=true
-	for ledger in [other["dm_threads"].get(owner,[]),other["dialogue_feed"]]:
-		for row in ledger:
-			if row.get("id","")==owner and row.get("source","")=="PLAYER" and received.has(str(row.get("origin_uid",""))+":"+str(int(row.get("origin_serial",-1)))): row["delivery"]="READ"
+	SocialEvents.mark_receipts(c,owner,id,s["dm_threads"].get(id,[]),other["dm_threads"].get(owner,[]),other["dialogue_feed"],Dialogue.minute(c))
 
 static func tick(c: Dictionary) -> bool:
 	var root: Variant=c.get(KEY)
