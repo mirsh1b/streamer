@@ -38,12 +38,24 @@ static func build(ui) -> void:
 	for offset in range(15):
 		var fixture := Cups.Activity.regular_fixture(c,day+offset)
 		if not fixture.is_empty() and day+offset>int(s["last_day"]):
-			var next_match: Button=ui._button("Ближайший матч · день %d  ·  %s — %s  ↗"%[day+offset,fixture["tag"],fixture["opponent"]],Callable(ui,"_open_club_page").bind(str(fixture["opponent"])),false)
-			next_match.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-			next_match.alignment=HORIZONTAL_ALIGNMENT_LEFT
-			next_match.tooltip_text="Открыть страницу соперника"
-			TeamBackdrops.button(next_match,str(fixture["opponent"]))
+			var next_match:=HFlowContainer.new()
+			next_match.add_theme_constant_override("h_separation",7)
+			next_match.add_theme_constant_override("v_separation",4)
 			overview.add_child(next_match)
+			next_match.add_child(ui._label("Ближайший матч · день %d ·"%[day+offset],12,Design.MUTED,true))
+			var home_tag:=str(fixture["tag"])
+			var home_link: Button=ui._button(home_tag+"  ↗",Callable(ui,"_open_club_page").bind(home_tag),false)
+			home_link.disabled=ui.match_busy or ui.activity_busy or ui.planner_running or ui.role_selecting or ui.room_open or ui.dm_waiting
+			home_link.tooltip_text="Открыть страницу "+home_tag
+			TeamBackdrops.button(home_link,home_tag)
+			next_match.add_child(home_link)
+			next_match.add_child(ui._label("VS",11,Design.MUTED,true))
+			var opponent_tag:=str(fixture["opponent"])
+			var opponent_link: Button=ui._button(opponent_tag+"  ↗",Callable(ui,"_open_club_page").bind(opponent_tag),false)
+			opponent_link.disabled=home_link.disabled
+			opponent_link.tooltip_text="Открыть страницу "+opponent_tag
+			TeamBackdrops.button(opponent_link,opponent_tag)
+			next_match.add_child(opponent_link)
 			break
 	_line(ui, overview, "Signed starters play their club's scheduled maps. Free agents and benched players can follow the results.", ui.MUTED)
 	var advance: Button = ui._button("END DAY / SLEEP", Callable(ui, "_tournament_day"), true)
@@ -170,7 +182,14 @@ static func legacy_rankings(ui) -> void:
 		var column := VBoxContainer.new()
 		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(column)
-		column.add_child(ui._label("#%d  %s  /  %s" % [team["rank"], team["name"], team["tier"]], 17, ui.TEXT, true))
+		var team_link: Button=ui._button("#%d  %s  /  %s  ↗"%[team["rank"],team["name"],team["tier"]],Callable(ui,"_open_club_page").bind(str(team["tag"])),false)
+		team_link.name="LegacyClubRank_"+str(team["tag"])
+		team_link.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		team_link.alignment=HORIZONTAL_ALIGNMENT_LEFT
+		team_link.tooltip_text=str(team["name"])+" · Открыть страницу команды"
+		team_link.add_theme_font_size_override("font_size",17)
+		TeamBackdrops.button(team_link,str(team["tag"]))
+		column.add_child(team_link)
 		column.add_child(ui._label(ui._t("%d POINTS  ·  %d TITLES  ·  %d/%d SERIES WON  ·  $%d PRIZE") % [team["points"], team["titles"], team["wins"], team["series"], team["prize"]], 12, ui.MUTED, false))
 		var roster := HFlowContainer.new()
 		card.add_child(roster)
