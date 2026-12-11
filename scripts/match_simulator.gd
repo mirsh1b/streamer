@@ -1036,7 +1036,7 @@ func _apply_native_trace(trace:PackedFloat64Array,site:String,events:Array,delta
 				if k==8:
 					deltas[a]["damage"]+=damage
 					if bool(flags&16):
-						_event(events,"hit",a,victim,"%s returned fire on %s for %d damage · both disengaged"%[_name(a),_name(victim),damage],{"damage":damage,"return_fire":true})
+						_event(events,"hit",a,victim,"%s returned fire on %s for %d damage · both disengaged"%[_name(a),_name(victim),damage],{"damage":damage,"return_fire":true,"weapon":players[a]["weapon"]})
 					else:
 						_event(events,"hit",a,victim,"%s hit %s for %d damage · target fell back"%[_name(a),_name(victim),damage],{"damage":damage,"headshot":bool(flags&4),"weapon":players[a]["weapon"],"helper":helper,"flash":flash})
 				else:
