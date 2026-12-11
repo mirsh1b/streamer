@@ -424,7 +424,7 @@ static func _streamer(c: Dictionary, slot: int) -> Dictionary:
 	if source.has("occupation_label_ru"): p["npc_occupation_label_ru"]=str(source["occupation_label_ru"])
 	if source.has("occupation_label_en"): p["npc_occupation_label_en"]=str(source["occupation_label_en"])
 	if source.has("schedule_profile"): p["performer_schedule_profile"]=str(source["schedule_profile"])
-	if source.get("life_preferences",{}) is Dictionary: p["life_preferences"]=source["life_preferences"].duplicate(true)
+	if source.has("life_preferences") and source["life_preferences"] is Dictionary: p["life_preferences"]=source["life_preferences"].duplicate(true)
 	if category!="FACEIT":
 		p["public_handle"]=candidate
 		var reference := source.duplicate(true)
