@@ -6,6 +6,9 @@ const Encounters=preload("res://scripts/identity_encounters.gd")
 const Suspicion=preload("res://scripts/identity_account_suspicion.gd")
 const FIELD:="identity_knowledge_v1"
 const BRANCH:="_ranked_encounters"
+const REPLY_BRANCH:="_ranked_reply_baseline"
+const REPLY_DAYS:=12
+const REPLY_SUBJECTS:=32
 const WINDOW:=20 # existing recent-match window, now per physical observer
 
 static func _dict(value: Variant) -> Dictionary:
@@ -78,6 +81,8 @@ static func remember_settled(c: Dictionary,event: String) -> bool:
 		var prior_refs:=_refs(old)
 		if not event in old and event in next and (prior_refs.is_empty() or int(event)>int(prior_refs[-1])):
 			_compare_encounters(c,str(observer),event,prior_refs,int(day),archive)
+			if _dict(archive.get("dialogue_by_match")).has(event):
+				_remember_replies(c,local,str(observer),event,int(day))
 		local[BRANCH]=next
 		root[observer]=local
 		changed=true
@@ -149,6 +154,64 @@ static func _compare_encounters(c: Dictionary,observer: String,event: String,old
 			var difference:=absf(float(now["headshots"])/float(now["kills"])-middle)
 			if role_changed or difference>=0.30 or (difference<=0.10 and now.get("role","")==known_role and not known_role.is_empty()):
 				Suspicion.observe(c,observer,str(uid),"ranked:"+event,day,"STYLE",role_changed or difference>=0.30)
+
+# A rare actual reply may be remembered much longer than the ordinary
+# twenty recent maps. Store one compact classified response per day/account,
+# never full texts, never hidden communication skill, never enemy dialogue.
+static func _reply_kind(responses: Variant) -> String:
+	if not responses is Array or responses.is_empty(): return ""
+	var kind: String=""
+	for action in responses:
+		var next: String="COOPERATIVE" if action in ["FOCUS","CALM"] else ("HOSTILE" if action in ["RUDE","GRIEF"] else "")
+		# A challenge or mixed responses are ambiguous, not evidence.
+		if next.is_empty() or (not kind.is_empty() and next!=kind): return ""
+		kind=next
+	return kind
+
+static func _remember_replies(c: Dictionary,local: Dictionary,observer: String,event: String,day: int) -> void:
+	var view:=Encounters.read_match(c,observer,event,day)
+	if view.is_empty(): return
+	var old: Variant=local.get(REPLY_BRANCH,{})
+	if not old is Dictionary or old.is_read_only(): return
+	var ledger: Dictionary=old
+	for uid in view["accounts"]:
+		var account: Dictionary=view["accounts"][uid]
+		var kind:=_reply_kind(account.get("responses",[]))
+		if kind.is_empty(): continue
+		var history: Variant=ledger.get(uid,[])
+		if not history is Array: continue
+		var by_day: Dictionary={}
+		for raw in history:
+			if not raw is Dictionary or not _integer(raw.get("day")) or not _event(raw.get("event")) or not raw.get("kind") in ["COOPERATIVE","HOSTILE"]: continue
+			var date:=int(raw["day"])
+			if date>=maxi(1,day-Suspicion.WINDOW) and date<=day: by_day[date]=raw
+		# A second incident on the same day cannot manufacture another clue.
+		if by_day.has(day): continue
+		var counts: Dictionary={"COOPERATIVE":0,"HOSTILE":0}
+		for previous in by_day.values(): counts[previous["kind"]]+=1
+		var dominant: String="COOPERATIVE" if int(counts["COOPERATIVE"])>=int(counts["HOSTILE"]) else "HOSTILE"
+		var total:=by_day.size()
+		if int(counts[dominant])>=3 and int(counts[dominant])*4>=total*3:
+			Suspicion.observe(c,observer,str(uid),"ranked:"+event,day,"COMMUNICATION",kind!=dominant)
+		by_day[day]={"day":day,"event":event,"kind":kind}
+		var days:=by_day.keys()
+		days.sort()
+		var rows: Array=[]
+		for date in days.slice(-REPLY_DAYS): rows.append(by_day[date])
+		ledger[uid]=rows
+	# Evict stale baselines first, then least recently heard accounts.
+	var ages: Dictionary={}
+	for uid in ledger.keys():
+		var newest:=0
+		if ledger[uid] is Array:
+			for raw in ledger[uid]:
+				if raw is Dictionary and _integer(raw.get("day")) and int(raw["day"])<=day: newest=maxi(newest,int(raw["day"]))
+		if newest<maxi(1,day-Suspicion.WINDOW): ledger.erase(uid)
+		else: ages[uid]=newest
+	var subjects:=ages.keys()
+	subjects.sort_custom(func(a,b):return int(ages[a])<int(ages[b]) if ages[a]!=ages[b] else str(a)<str(b))
+	while subjects.size()>REPLY_SUBJECTS: ledger.erase(subjects.pop_front())
+	if not ledger.is_empty(): local[REPLY_BRANCH]=ledger
 
 static func _comparable_rating(sample: Dictionary,now: Dictionary) -> bool:
 	return sample.has("rating") and now.has("rating") and float(sample["rating"])<=5.0 and float(now["rating"])<=5.0 and int(now.get("rating_model_version",0))>0 and sample.get("rating_model_version")==now.get("rating_model_version")
