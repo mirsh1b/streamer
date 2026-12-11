@@ -4,6 +4,7 @@
 
 - Main game and launcher projects declare Godot 4.8.
 - Production native bootstrap, payload builder and both C++ modules are pinned to official `4.8.stable.official.6b1d9928d`; Godot 4.7.2 native payloads are no longer accepted by the shipping runtime.
+- Native FACEIT combat is disabled by default: the automatically triggered exact regression exposed a native/GDScript event and RNG mismatch (trial 6, round 15). `NR_ENABLE_NATIVE_ROUND=1` is now an explicit diagnostic opt-in only; do not enable it for ordinary careers or releases until exact parity is restored. The separately validated native core paths remain independently enabled.
 - Full validation, 720p UI smoke and Windows export workflows use Godot 4.8. Windows archive/template paths use `4.8`, while setup-godot receives `4.8.0`.
 - Root and launcher setup documentation now names Godot 4.8. The isolated V3 combat prototype remains explicitly historical and pinned to its separately tested 4.7.2 API fixture; it is not included in shipping builds.
 - Native module rebuild, project import, export, startup and save-compatibility verification remain pending an approved test pass. No tests or simulations were manually dispatched. Pushes to `main` automatically triggered the repository's configured GitHub Actions workflows.
