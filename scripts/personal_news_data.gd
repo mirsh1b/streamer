@@ -62,6 +62,12 @@ static func _front(row: Dictionary) -> bool:
 	match str(row.get("source","")):
 		"NPC_MATCH","PRO_RECORD","DM_RECORD","AIM_RECORD","STREAM_POST","WORLD","DM": return false
 		"MATCH": return int(row.get("priority",0))>=3
+		"TRANSFER":
+			# Routine renewals remain in Transfers, All and the archive, but
+			# should not displace major stories unless they concern the player.
+			if str(row.get("data",{}).get("kind",""))=="RENEW":
+				return str(row.get("category","")) in ["PERSONAL","CONTACTS"]
+			return int(row.get("priority",0))>=2
 		_: return int(row.get("priority",0))>=2
 
 static func live_rows(c: Dictionary,include_updates: bool = true,edition: String = "") -> Array:
