@@ -669,9 +669,14 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	emphasize(skill_label)
 	if not bool(p.get("is_alias",false)):
 		var pro_level := Attributes.ProGame.level(development)
-		var pro_label := label(ui,details,"%s %.1f / 99"%[localized_text(ui,"PRO PLAY","ПРО-ИГРА"),pro_level],13,color(pro_level),true)
+		var pro_status:=Attributes.ProGame.label(pro_level,ui.ui_language=="ru")
+		var pro_tint:=MUTED if pro_level<=0.05 else color(pro_level)
+		var pro_text:="%s %.1f / 99"%[localized_text(ui,"PRO PLAY","ПРО-ИГРА"),pro_level]
+		if pro_level<=0.05:
+			pro_text+="  ·  "+pro_status
+		var pro_label := label(ui,details,pro_text,13,pro_tint,true)
 		pro_label.name="ProfileProGameLevel"
-		pro_label.tooltip_text=Attributes.ProGame.label(pro_level,ui.ui_language=="ru")
+		pro_label.tooltip_text=pro_status
 	var birth := AgeUI.birth_text(p,int(ui.career.get("day",1)))
 	if not birth.is_empty():
 		label(ui,details,localized_text(ui,"Born: ","Дата рождения: ")+birth,11,MUTED)
