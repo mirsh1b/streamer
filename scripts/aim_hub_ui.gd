@@ -1867,9 +1867,9 @@ static func _cup_view_data(ui) -> Dictionary:
 static func _cup_view_revision(data: Dictionary) -> Array:
 	var revision: Array=[]
 	for event in data["events"]:
-		revision.append([str(event["id"]),str(event["status"]),event["roster"].duplicate(),event.get("queue",[]).duplicate()])
+		revision.append([str(event["id"]),str(event["status"]),event["roster"].duplicate()])
 	var bracket: Dictionary=data["bracket"]
-	var stages := cup_pairs(bracket)
+	var stages := [] if bool(data["preview"]) else cup_pairs(bracket)
 	var visible: Array=[]
 	for stage in stages:
 		for pair in stage: visible.append(_pair_signature(pair,bracket))
@@ -2047,20 +2047,47 @@ static func _draw_cups(ui,page:Control,data:Dictionary,old_frame:Control=null) -
 			leave.disabled = ui.match_busy or ui.activity_busy
 	var rules := panel(roster_view,_localized(ui,"RULES","ПРАВИЛА"),LINE,PANEL,6)
 	var modern := int(reg.get("format_version",0))==Aim.EVENING_VERSION
-	rules.add_child(label(_localized(ui,"First come, first served. At least two entrants: empty slots become BYEs. No Elo or match statistics for a free advance.","Места занимают по очереди. При двух участниках и более кубок стартует с BYE для пустых слотов. Проход без игры не начисляет Elo и статистику.") if modern else _localized(ui,"Legacy cup: full roster required. Cup duels do not change AIM Elo.","Старый кубок: требуется полный состав. Кубковые дуэли не меняют AIM Elo."),13,MUTED,true))
+	rules.add_child(label(_localized(ui,"Registration closes before the draw. At least two entrants are required; the bracket size follows the confirmed roster. BYEs do not count as played maps.","Жеребьёвка после закрытия регистрации. Нужно минимум два участника; размер сетки зависит от фактического состава. BYE не считается сыгранной картой.") if modern else _localized(ui,"Legacy cup: full roster required. Cup duels do not change AIM Elo.","Старый кубок: требуется полный состав. Кубковые дуэли не меняют AIM Elo."),13,MUTED,true))
 	line(rules,_localized(ui,"Format","Формат"),"BO1 → BO3")
 	line(rules,_localized(ui,"Finalist prize","Приз финалиста"),"$%d" % Aim.prize_for(reg,false))
 	var bracket: Dictionary=data["bracket"]
 	var preview: bool=data["preview"]
-	if is_instance_valid(old_frame):
-		bracket_view.add_child(old_frame)
-		var old := old_frame.get_node("AimCupBracket") as Control
-		_sync_bracket(ui,old,bracket,cup_pairs(bracket))
-	else:
-		_bracket(ui,bracket_view,bracket)
 	if preview:
-		bracket_view.add_child(label(_localized(ui,"* Expected player, not yet registered.","* Ожидаемый игрок, ещё не зарегистрирован."),12,MUTED,true))
-	elif bracket.has("champion"):
+		if is_instance_valid(old_frame): old_frame.queue_free()
+		var lobby := panel(bracket_view,_localized(ui,"REGISTRATION LOBBY","ЗАЛ РЕГИСТРАЦИИ"),ink,Color("#151e2c"),10)
+		var cancelled: bool=reg["status"]=="CANCELLED"
+		lobby.add_child(strong_label(_localized(ui,"Cup cancelled","Кубок отменён") if cancelled else _localized(ui,"Draw after registration closes","Жеребьёвка после регистрации"),21,ink,true))
+		lobby.add_child(label(_localized(ui,"Not enough eligible participants at closing time.","На момент закрытия не хватило допущенных участников.") if cancelled else _localized(ui,"Only confirmed entrants appear here. Opponents are assigned when registration closes.","Здесь только записавшиеся участники. Пары определятся после закрытия регистрации."),13,MUTED,true))
+		var numbers := row(lobby,8)
+		metric(numbers,_localized(ui,"CONFIRMED","ПОДТВЕРЖДЕНО"),str(roster.size()),ink)
+		metric(numbers,_localized(ui,"FREE PLACES","СВОБОДНЫЕ МЕСТА"),str(maxi(0,capacity-roster.size())),WHITE)
+		var roster_meter := meter(lobby,float(roster.size()),float(capacity),8)
+		roster_meter.add_theme_stylebox_override("fill",surface(ink,ink,3))
+		if not cancelled:
+			line(lobby,_localized(ui,"Draw time","Время жеребьёвки"),_cup_stamp(int(reg["close"])),ink)
+		var people := GridContainer.new()
+		people.columns=3 if wide else 1
+		people.add_theme_constant_override("h_separation",6)
+		people.add_theme_constant_override("v_separation",5)
+		lobby.add_child(people)
+		for index in range(mini(12,roster.size())):
+			var id := str(roster[index])
+			var entry := panel(people,"",LINE,ALT,6)
+			var r := row(entry,5)
+			avatar(r,ui,id,30)
+			profile_link(ui,r,id,name_for(ui,id),13,ORANGE if id=="you" else WHITE)
+		if roster.is_empty():
+			lobby.add_child(label(_localized(ui,"No confirmed participants yet.","Пока никто не записался."),13,MUTED))
+		elif roster.size()>12:
+			lobby.add_child(label(_localized(ui,"Full list in Entrants & rules.","Полный список во вкладке «Участники и правила»."),12,MUTED))
+	else:
+		if is_instance_valid(old_frame):
+			bracket_view.add_child(old_frame)
+			var old := old_frame.get_node("AimCupBracket") as Control
+			_sync_bracket(ui,old,bracket,cup_pairs(bracket))
+		else:
+			_bracket(ui,bracket_view,bracket)
+	if not preview and bracket.has("champion"):
 		var champion := panel(bracket_view,_localized(ui,"CHAMPION","ЧЕМПИОН"),GOLD,Color("#29251c"),8)
 		var champion_row := row(champion,10)
 		var champion_id := str(bracket["champion"])
@@ -2083,7 +2110,7 @@ static func _draw_cups(ui,page:Control,data:Dictionary,old_frame:Control=null) -
 	roster_grid.columns = 2 if wide else 1
 	roster_grid.add_theme_constant_override("h_separation",8)
 	roster_grid.add_theme_constant_override("v_separation",5)
-	var roster_pages := maxi(1,ceili(float(capacity)/16.0))
+	var roster_pages := maxi(1,ceili(float(roster.size())/16.0))
 	var roster_event := str(reg["id"])
 	var roster_page := clampi(int(ui.get_meta("AimCupRosterPage",0)),0,roster_pages-1) if str(ui.get_meta("AimCupRosterEvent",""))==roster_event else 0
 	var pagination := row(entrants,6)
@@ -2093,6 +2120,7 @@ static func _draw_cups(ui,page:Control,data:Dictionary,old_frame:Control=null) -
 		page.remove_meta("cup_revision")
 		refresh_cups(ui),false,false,28)
 	prev.disabled=roster_page==0 or ui.match_busy or ui.activity_busy
+	prev.visible=roster_pages>1
 	pagination.add_child(fixed_label("%d / %d"%[roster_page+1,roster_pages],12,MUTED,66))
 	var next_page := action(pagination,"›",func():
 		ui.set_meta("AimCupRosterEvent",roster_event)
@@ -2100,8 +2128,11 @@ static func _draw_cups(ui,page:Control,data:Dictionary,old_frame:Control=null) -
 		page.remove_meta("cup_revision")
 		refresh_cups(ui),false,false,28)
 	next_page.disabled=roster_page+1>=roster_pages or ui.match_busy or ui.activity_busy
+	next_page.visible=roster_pages>1
+	pagination.visible=roster_pages>1
 	entrants.add_child(roster_grid)
-	for i in range(roster_page*16,mini(capacity,(roster_page+1)*16)):
+	if roster.is_empty(): entrants.add_child(label(_localized(ui,"No confirmed entrants.","Нет зарегистрированных участников."),13,MUTED))
+	for i in range(roster_page*16,mini(roster.size(),(roster_page+1)*16)):
 		var slot := panel(roster_grid,"",LINE,ALT,5)
 		var r := row(slot,5)
 		var id := str(roster[i]) if i<roster.size() else ""
