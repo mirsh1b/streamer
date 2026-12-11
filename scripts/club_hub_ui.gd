@@ -375,6 +375,7 @@ static func _open_cup_result(ui,event: Dictionary) -> void:
 
 static func _cup_link(ui,parent: Control,event: Dictionary,title: String,tint: Color) -> void:
 	var link: Button=ui._button(title,_open_cup_result.bind(ui,event.duplicate(true)),false)
+	link.disabled=ui.match_busy or ui.activity_busy or ui.planner_running
 	link.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	link.alignment=HORIZONTAL_ALIGNMENT_LEFT
 	link.custom_minimum_size.y=34
