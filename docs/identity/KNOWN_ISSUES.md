@@ -57,3 +57,6 @@
 
 
 - Reading UX follow-up: first unread navigation operates on currently rendered rows; DARKNET can explicitly load older unread retained messages. New/read row markers update in place; live refresh is briefly deferred only while a new visible observer is eligible. No claim of full scene verification; archived history limits remain unchanged.
+
+
+- Reading realism: the shared policy estimates actual chat visits using the existing activity state and personality (mobile checks are rare, never during sleep/live match/team practice). Only retained recent messages are considered for passive reads; old legacy receipts have no invented dates. DARKNET freeform understanding is keyword-based and delayed response jobs remain inside active records; no promise of automatic response after contract closure. FACEIT passive reads do not create communication suspicion or relationship points. No full Godot or persistence execution in this pass.

@@ -188,33 +188,63 @@ static func _answer(row: Dictionary,executor: String,recipient: String,text: Str
 # on behalf of the human. One response per channel per game hour.
 static func _tick_row(c: Dictionary,row: Dictionary,executor: String,available: Callable) -> bool:
 	var history: Variant=row.get(CHAT,[])
-	if not history is Array or history.is_empty() or key(row,executor).is_empty(): return false
+	var token:=key(row,executor)
+	if not history is Array or history.is_empty() or token.is_empty(): return false
 	var now:=_stamp(c)
-	if now-int(row.get("private_chat_last_reply",-10000))<60: return false
+	# At most one visit evaluation per contract per half hour, even on a
+	# high-frequency planner tick. No backlog replay on load.
+	var bucket:=floori(float(now)/30.0)
+	if bucket<=int(row.get("private_chat_visit_bucket",-1)): return false
+	row["private_chat_visit_bucket"]=bucket
+	var attention=load("res://scripts/npc_chat_attention.gd")
+	var dialogue=load("res://scripts/social_dialogue.gd")
+	var changed:=false
+	var last: Dictionary=row.get("private_chat_recipient_reply",{})
 	for recipient in [str(row.get("client","")),executor]:
 		if recipient=="you" or not participant(row,executor,recipient): continue
-		var pending: Dictionary={}
-		var due_indices: Array=[]
-		for index in range(history.size()):
+		var candidates: Array=[]
+		var due_reply:=-1
+		for index in range(history.size()-1,-1,-1):
 			var raw: Variant=history[index]
 			if not raw is Dictionary: continue
 			var sender:=str(raw.get("author",""))
-			if sender==recipient or not participant(row,executor,sender) or bool(raw.get("read",false)): continue
+			if sender==recipient or not participant(row,executor,sender): continue
 			var sent:=(int(raw.get("day",1))-1)*1440+int(raw.get("minute",0))
-			var delay:=30+posmod((key(row,executor)+str(sent)+recipient).hash(),91)
-			if now>=sent+delay:
-				due_indices.append(index)
-				if not bool(raw.get("automatic",false)): pending=raw
-		if due_indices.is_empty() or not available.call(recipient): continue
-		var answer:=_answer(row,executor,recipient,str(pending.get("text",""))) if not pending.is_empty() else {}
-		# Only read when the NPC is actually available; at capacity the NPC
-		# can still read, but cannot append more messages.
-		mark_read(row,executor,recipient,due_indices,now)
-		if not answer.is_empty() and history.size()<LIMIT:
-			history.append({"author":recipient,"text":answer["ru"],"reply":answer,"day":int(c.get("day",1)),"minute":posmod(now,1440),"automatic":true})
-		row["private_chat_last_reply"]=now
-		return true
-	return false
+			if sent>now or now-sent>4320: continue
+			if not bool(raw.get("read",false)): candidates.append(index)
+			elif not bool(raw.get("automatic",false)) and raw.has("npc_reply_due") and not bool(raw.get("npc_replied",false)) and now>=int(raw["npc_reply_due"]) and due_reply<0:
+				due_reply=index
+		if candidates.is_empty() and due_reply<0: continue
+		var raw_status: Variant=available.call(recipient)
+		# Keep the existing callable contract compatible with old callers.
+		var status:=("ONLINE" if raw_status else "OFFLINE") if raw_status is bool else str(raw_status)
+		var traits: Dictionary=dialogue.traits(recipient)
+		if not attention.visit(recipient,token,status,now,traits,{},true): continue
+		var budget:=int(attention.budget(status,traits))
+		var read_indices: Array=[]
+		for index in candidates:
+			var raw: Dictionary=history[index]
+			var sent:=(int(raw.get("day",1))-1)*1440+int(raw.get("minute",0))
+			if not attention.mature(recipient,token,sent,now,index,status): continue
+			read_indices.append(index)
+			if not bool(raw.get("automatic",false)) and attention.asks(str(raw.get("text",""))):
+				raw["npc_reply_due"]=now+int(attention.reply_delay(recipient,token,index,traits))
+			if read_indices.size()>=budget: break
+		if not read_indices.is_empty():
+			changed=mark_read(row,executor,recipient,read_indices,now) or changed
+		# A reply is a separate later action, never an immediate read receipt.
+		# A brief mobile check does not write a contract response.
+		if due_reply<0 or not status in attention.FREE or now-int(last.get(recipient,row.get("private_chat_last_reply",-10000)))<60: continue
+		if history.size()>=LIMIT: continue
+		var question: Dictionary=history[due_reply]
+		var answer:=_answer(row,executor,recipient,str(question.get("text","")))
+		if answer.is_empty(): continue
+		history.append({"author":recipient,"text":answer["ru"],"reply":answer,"day":int(c.get("day",1)),"minute":posmod(now,1440),"automatic":true,"reply_to_index":due_reply})
+		question["npc_replied"]=true
+		last[recipient]=now
+		row["private_chat_recipient_reply"]=last
+		changed=true
+	return changed
 
 static func tick(c: Dictionary,available: Callable) -> bool:
 	if not available.is_valid(): return false

@@ -513,8 +513,12 @@ static func tick(c: Dictionary, s: Dictionary, status_for: Callable = Callable()
 	s["last_social_tick"] = now
 	_recover_delayed(c,s,context_for,now)
 	if _deliver_delayed(c,s,status_for,now,context_for): return true
+	# LINK has a real second inbox; its recipient-side visits are processed
+	# there. Account-local FACEIT uses this projection of the NPC inbox.
+	var read_changed:=false
+	if not s.has("owner_uid"): read_changed=_passive_account_read(s,status_for,context_for,now)
 	if now - int(s["last_unsolicited"]) < 1440:
-		return false
+		return read_changed
 	# At most one spontaneous check-in per game day, only from an existing friend.
 	for id in s["friends"]:
 		if id in s["blocked"] or id in s["muted"]:
@@ -527,7 +531,7 @@ static func tick(c: Dictionary, s: Dictionary, status_for: Callable = Callable()
 		s["last_unsolicited"] = now
 		emit(c, s, str(id), "CHECKIN", "FRIEND")
 		return true
-	return false
+	return read_changed
 
 static func party_reply(c: Dictionary, s: Dictionary, id: String, online: bool, busy: bool) -> bool:
 	var value := bond(s, id)
@@ -601,3 +605,43 @@ static func total_unread(s: Dictionary) -> int:
 		if id.is_empty() or id in s.get("blocked",[]) or id in s.get("muted",[]): continue
 		count+=unread(s,id)
 	return count
+
+
+# Silent account-local NPC visits. Only retained outgoing messages, and no
+# new competitive actions, replies, name evidence or changes in relationship.
+static func _passive_account_read(s: Dictionary,status_for: Callable,context_for: Callable,now: int) -> bool:
+	if not status_for.is_valid() or not context_for.is_valid(): return false
+	var threads: Dictionary=s.get("dm_threads",{})
+	var ids:=threads.keys()
+	if ids.is_empty(): return false
+	var cursor:=posmod(int(s.get("read_visit_cursor",0)),ids.size())
+	var attention=load("res://scripts/npc_chat_attention.gd")
+	var changed:=false
+	for offset in range(mini(3,ids.size())):
+		var id:=str(ids[(cursor+offset)%ids.size()])
+		s["read_visit_cursor"]=(cursor+offset+1)%ids.size()
+		if not can_write(s,id): continue
+		var history:=thread_messages(s,id)
+		if not history.any(func(row): return row.get("source")=="PLAYER" and row.get("delivery")=="UNREAD" and _ordinary_message(row) and now-int(row.get("minute",now))<=4320): continue
+		var context: Dictionary=context_for.call(id)
+		if context.is_empty(): continue
+		var relation: Dictionary=s.get("bonds",{}).get(id,{})
+		var status:=str(status_for.call(id))
+		var personality:=traits(id)
+		if not attention.visit(id,str(context.get("sender_account","main")),status,now,personality,relation): continue
+		var serials: Array=[]
+		for row in history:
+			if row.get("source")!="PLAYER" or row.get("delivery")!="UNREAD" or not _ordinary_message(row): continue
+			var sent:=int(row.get("minute",now))
+			var serial:=int(row.get("serial",-1))
+			if serial<1 or not Policy.has_attention(id,sent,relation,context) or not attention.mature(id,"faceit",sent,now,serial,status): continue
+			serials.append(serial)
+			if serials.size()>=int(attention.budget(status,personality)): break
+		if serials.is_empty(): continue
+		for ledger in [threads.get(id,[]),s.get("dialogue_feed",[])]:
+			for row in ledger:
+				if not row is Dictionary or row.get("id")!=id or row.get("source")!="PLAYER" or not int(row.get("serial",-1)) in serials or row.get("delivery")!="UNREAD": continue
+				row["delivery"]="READ"
+				row["read_minute"]=now
+				changed=true
+	return changed

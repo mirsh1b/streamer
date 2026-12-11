@@ -161,3 +161,6 @@ Stage 8A increment: public LINK projections reject locked/contract accounts (82a
   - Aleksib: https://www.hltv.org/news/43446 — deliberate team decisions.
   - Twistzz: https://www.hltv.org/news/45196 — leadership and responsibility.
   - frozen: https://www.hltv.org/news/45213 — continued improvement even after wins.
+
+
+- [ ] Reading realism pass: shared deterministic person attention policy (availability, sociability, trust/tension, maturity and per-visit reading capacity); short rare mobile checks distinct from actual response time; silent FACEIT reads use existing account attention and never mutate bonds or actions; LINK prioritizes recent unread retained contacts in bounded rotation; group visits use the same policy. DARKNET reads and replies are separate: actual questions queue a later factual response, acknowledgments and automatic replies do not cause ping-pong, reply cooldown per participant. Existing economy/match rules unchanged. No world RNG, no tests/CI/simulation. Static review only, real runtime and save checks remain open.

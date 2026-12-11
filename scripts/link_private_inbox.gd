@@ -365,20 +365,39 @@ static func _initiative(c: Dictionary,root: Dictionary) -> bool:
 		if s.is_empty() or author(c,owner).is_empty(): continue
 		var peers: Array=s["dm_threads"].keys()
 		if peers.is_empty(): continue
-		var index:=posmod((uid+str(hour)).hash(),peers.size())
+		var index:=posmod(int(s.get("read_peer_cursor",0)),peers.size())
+		s["read_peer_cursor"]=(index+1)%peers.size()
 		var peer:=str(peers[index])
+		# Prefer a recent unread thread over an arbitrary old contact; inspect
+		# a bounded window, not the entire address book.
+		var best_score:=-1
+		for offset in range(mini(6,peers.size())):
+			var candidate:=str(peers[(index+offset)%peers.size()])
+			if not can_message(c,candidate,owner): continue
+			var count:=Dialogue.unread(s,candidate)
+			if count<=0: continue
+			var relation: Dictionary=s["bonds"].get(candidate,{})
+			var score:=mini(count,6)*4+int(relation.get("trust",40))-int(relation.get("tension",0))
+			if candidate in s.get("contacts",[]): score+=8
+			if score>best_score:
+				peer=candidate
+				best_score=score
 		# Read received messages during an existing online LINK visit, even
 		# when the seven-day initiative cooldown prevents a new check-in.
 		# This is not a synthetic answer and never reads for the human.
-		if presence(c,owner)=="ONLINE" and can_message(c,peer,owner):
-			var unread := Dialogue.unread(s,peer)
-			if unread>0:
-				var visible: Array=[]
-				for msg in Dialogue.thread_messages(s,peer):
-					if not Dialogue.owner_read(s,peer,msg) and now-int(msg.get("minute",now))>=15:
-						visible.append(int(msg.get("serial",0)))
-						if visible.size()>=6: break
-				if not visible.is_empty() and mark_visible(c,peer,visible,owner): root["last_private_read"]=now
+		var status:=presence(c,owner)
+		var personality:=Dialogue.traits(owner)
+		var attention=load("res://scripts/npc_chat_attention.gd")
+		var relationship: Dictionary=s["bonds"].get(peer,{})
+		if can_message(c,peer,owner) and attention.visit(owner,"link:"+peer,status,now,personality,relationship):
+			var visible: Array=[]
+			for msg in Dialogue.thread_messages(s,peer):
+				if Dialogue.owner_read(s,peer,msg): continue
+				var serial:=int(msg.get("serial",0))
+				if serial>0 and attention.mature(owner,"link:"+peer,int(msg.get("minute",now)),now,serial,status):
+					visible.append(serial)
+					if visible.size()>=int(attention.budget(status,personality)): break
+			if not visible.is_empty() and mark_visible(c,peer,visible,owner): root["last_private_read"]=now
 		if now-int(s.get("last_private_initiative",-10000))<10080: continue
 		if not reciprocal(c,owner,peer): continue
 		var history: Array=s["dm_threads"].get(peer,[])

@@ -468,21 +468,21 @@ static func _read_visits(c: Dictionary,s: Dictionary,stamp: int,status_for: Call
 		if p.is_empty() or inbox.author(c,reader).is_empty(): continue
 		var dialogue=load("res://scripts/social_dialogue.gd")
 		var traits: Dictionary=dialogue.traits(reader)
-		var chance:=clampi(20+floori(float(traits.get("sociability",40))*0.6),20,80)
-		if posmod((key+reader+str(hour)+"/read").hash(),100)>=chance: continue
-		if str(status_for.call(reader))!="ONLINE": continue
+		var attention=load("res://scripts/npc_chat_attention.gd")
+		var status:=str(status_for.call(reader))
+		if not attention.visit(reader,key,status,stamp,traits): continue
+		var budget:=int(attention.budget(status,traits))
 		var joined: Dictionary=group.get("member_join_seq",{})
 		var count:=0
 		for i in range(rows.size()-1,-1,-1):
 			var row: Variant=rows[i]
 			if not row is Dictionary: continue
 			var seq:=int(row.get("seq",0))
-			var age:=stamp-int(row.get("at",stamp+1))
-			if seq<=int(joined.get(reader,0)) or age<15 or age>4320: continue
+			if seq<=int(joined.get(reader,0)) or not attention.mature(reader,key,int(row.get("at",stamp+1)),stamp,seq,status): continue
 			if _record_reader(c,s,key,reader,seq,stamp,"VISIT"):
 				count+=1
 				changed=true
-			if count>=6: break
+			if count>=budget: break
 		visits[reader]=stamp
 		# Membership removals must not leave a growing per-room visit map.
 		for id in visits.keys():
