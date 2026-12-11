@@ -13,6 +13,9 @@ var _peak_workers := 0
 var _thread_ids := {}
 var _jobs: Array = []
 var _results: Array = []
+var _retry_indices: Array[int] = []
+var _job_count := 0
+var _worker_count := 0
 var _engine: Script
 var _detailed := false
 var _lock := Mutex.new()
@@ -93,6 +96,9 @@ func _prepare(jobs: Array, detailed: bool) -> bool:
 		return false
 	Roles.warm_cache()
 	_jobs = jobs
+	_job_count = jobs.size()
+	_worker_count = worker_budget(OS.get_processor_count(),_job_count,int(ProjectSettings.get_setting("threading/worker_pool/max_threads",-1)),worker_limit)
+	_retry_indices = []
 	_detailed = detailed
 	_results = []
 	_results.resize(jobs.size())
@@ -114,11 +120,11 @@ static func worker_budget(logical_cpus: int, jobs: int, pool_limit: int = -1, re
 	return mini(budget,jobs)
 
 func _workers() -> int:
-	return worker_budget(OS.get_processor_count(),_jobs.size(),int(ProjectSettings.get_setting("threading/worker_pool/max_threads",-1)),worker_limit)
+	return _worker_count
 
 # Read after run()/run_cooperative() has joined all tasks.
 func worker_metrics() -> Dictionary:
-	return {"logical_cpus":OS.get_processor_count(),"budget":_workers(),"peak":_peak_workers,"threads":_thread_ids.size(),"jobs":_jobs.size()}
+	return {"logical_cpus":OS.get_processor_count(),"budget":_workers(),"peak":_peak_workers,"threads":_thread_ids.size(),"jobs":_job_count}
 
 func _launch() -> int:
 	# This is required work for a locked career activity, not optional background
@@ -127,8 +133,14 @@ func _launch() -> int:
 	return WorkerThreadPool.add_group_task(Callable(self,"_execute"),_jobs.size(),_workers(),true,"Full NPC match simulation")
 
 func _retry_missing(index: int) -> void:
-	if not _results[index] is Dictionary:
-		_execute(index)
+	_execute(_retry_indices[index])
+
+# Drop only this runner's references; the caller owns the returned results
+# and original jobs. Keep scalar diagnostics available after joining.
+func _release_batch() -> void:
+	_jobs = []
+	_results = []
+	_retry_indices = []
 
 func _collect(retry: bool = true) -> Array:
 	# Same full engine and seed for a missing worker result.
@@ -138,8 +150,11 @@ func _collect(retry: bool = true) -> Array:
 	for i in range(_results.size()):
 		if not _results[i] is Dictionary:
 			push_error("NPC match failed after deterministic retry; batch aborted at job %d." % i)
+			_release_batch()
 			return []
-	return _results
+	var completed := _results
+	_release_batch()
+	return completed
 
 func run(jobs: Array, parallel: bool = true, detailed: bool = false) -> Array:
 	if jobs.is_empty() or not _prepare(jobs,detailed):
@@ -163,8 +178,12 @@ func run_cooperative(jobs: Array, tree: SceneTree, detailed: bool = false) -> Ar
 	while not WorkerThreadPool.is_group_task_completed(task):
 		await tree.process_frame
 	WorkerThreadPool.wait_for_group_task_completion(task)
-	if _results.any(func(row): return not row is Dictionary):
-		var retry_task := WorkerThreadPool.add_group_task(Callable(self,"_retry_missing"),_jobs.size(),_workers(),true,"Retry NPC matches")
+	# All initial tasks have joined. Dispatch only missing jobs, with the
+	# same original index/seed and the existing per-batch worker budget.
+	for i in range(_results.size()):
+		if not _results[i] is Dictionary: _retry_indices.append(i)
+	if not _retry_indices.is_empty():
+		var retry_task := WorkerThreadPool.add_group_task(Callable(self,"_retry_missing"),_retry_indices.size(),mini(_workers(),_retry_indices.size()),true,"Retry NPC matches")
 		while not WorkerThreadPool.is_group_task_completed(retry_task):
 			await tree.process_frame
 		WorkerThreadPool.wait_for_group_task_completion(retry_task)
