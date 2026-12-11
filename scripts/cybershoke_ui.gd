@@ -735,7 +735,7 @@ static func _build_subscriptions(ui,root: Control) -> void:
 	var coach_row := row(coach,10)
 	var coach_copy := stack(coach_row,2)
 	studio_kicker(coach_copy,"CYBERSHOKE COACH")
-	coach_copy.add_child(label(localize(ui,"Отдельная лицензия · $50 / 30 дней","Standalone license · $50 / 30 days"),14,WHITE))
+	coach_copy.add_child(label(localize(ui,"Три тарифа · от $50 / 30 дней","Three plans · from $50 / 30 days"),14,WHITE))
 	var link := studio_button(coach_row,localize(ui,"Открыть COACH  ›","Open COACH  ›"),Callable(ui,"_dm_tab").bind("COACH"),"DMCoachLink")
 	link.size_flags_horizontal=Control.SIZE_FILL
 	root.add_child(label(localize(ui,"При 20/20 никто не выкидывается. Подарки ELITE не гарантированы.","Nobody is kicked at 20/20. ELITE gifts are not guaranteed."),12,MUTED,true))
@@ -1958,6 +1958,7 @@ static func _build_coach(ui,root: Control,s: Dictionary) -> void:
 	var now := DM.stamp(c)
 	var enabled := CareerDM.active(wallet,now)
 	root.set_meta("dm_coach_rendered",enabled)
+	var plan := CareerDM.tier(wallet,now)
 	var layout := studio_layout(ui,root)
 	var lab := studio_panel(layout,Color("#172333"),Color("#39516a"),16)
 	var side := studio_side(layout,330)
@@ -1978,23 +1979,18 @@ static func _build_coach(ui,root: Control,s: Dictionary) -> void:
 			var desc := label(str(feature[1]),15,STUDIO_INK,true)
 			desc.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			entry.add_child(desc)
-		studio_kicker(side,localize(ui,"ЛИЦЕНЗИЯ / 30 ДНЕЙ","LICENSE / 30 DAYS"))
-		side.add_child(label("$%d"%CareerDM.PRICE,44,WHITE))
-		side.add_child(label(localize(ui,"на 30 игровых дней","for 30 career days"),17,STUDIO_MUTE))
+		studio_kicker(side,localize(ui,"ВАШ БАЛАНС","YOUR BALANCE"))
+		side.add_child(label("$%d"%int(wallet["balance"]),40,STUDIO_MINT))
 		studio_rule(side)
-		side.add_child(label(localize(ui,"Ваш баланс","Your balance"),14,STUDIO_MUTE))
-		side.add_child(label("$%d"%int(wallet["balance"]),25,STUDIO_MINT))
-		if int(wallet["balance"])>=CareerDM.PRICE: side.add_child(label(localize(ui,"После покупки: $%d","After purchase: $%d")%(int(wallet["balance"])-CareerDM.PRICE),13,STUDIO_MUTE))
-		var buy := studio_button(side,localize(ui,"Активировать COACH  ›","Activate COACH  ›"),Callable(ui,"_dm_coach_buy"),"DMCoachBuy",true)
-		buy.disabled=int(wallet["balance"])<CareerDM.PRICE or ui.activity_busy or ui.match_busy
-		if int(wallet["balance"])<CareerDM.PRICE: side.add_child(label(localize(ui,"Недостаточно средств","Insufficient funds"),14,Color("#f4af9a"),true))
-		side.add_child(label(localize(ui,"Отдельная подписка. Не включена даже в PRO. Без автопродления и бонусов к навыкам.","Standalone subscription. Not included even in PRO. No automatic renewal or skill bonuses."),14,STUDIO_MUTE,true))
+		side.add_child(label(localize(ui,"Выберите уровень анализа ниже. Лицензия на 30 игровых дней, без автопродления.","Choose your analysis level below. 30 career days, no auto-renewal."),16,STUDIO_INK,true))
+		side.add_child(label(localize(ui,"Не даёт скрытых бонусов к навыкам и не гарантирует победы.","No hidden skill boosts or guaranteed wins."),13,STUDIO_MUTE,true))
 		if not str(ui.dm_notice).is_empty(): side.add_child(label(str(ui.dm_notice),14,STUDIO_MUTE,true))
+		_coach_plans(ui,root,wallet,now)
 		return
 	studio_kicker(lab,"COACH  /  PERFORMANCE LAB")
 	var title := row(lab,10)
 	var heading := stack(title,3)
-	heading.add_child(label(localize(ui,"Диагностика формы","Performance diagnostics"),28,WHITE,true))
+	heading.add_child(label(str(CareerDM.PLAN_NAMES[plan])+" / "+localize(ui,"Диагностика формы","Performance diagnostics"),28,WHITE,true))
 	heading.add_child(label(localize(ui,"Данные за последние 30 дней","Evidence from the last 30 days"),14,STUDIO_MUTE))
 	var days := ceili(float(int(wallet["dm_coach_until"])-now)/1440.0)
 	var license := label(localize(ui,"АКТИВЕН · %d ДН.","ACTIVE · %d DAYS")%days,14,STUDIO_MINT)
@@ -2003,7 +1999,7 @@ static func _build_coach(ui,root: Control,s: Dictionary) -> void:
 	license.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	license.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	title.add_child(license)
-	var r := CareerDM.report(c,s,"you",int(c.get("day",1)))
+	var r := CareerDM.report(c,s,"you",int(c.get("day",1)),plan)
 	var a: Array=r["dm"]
 	var reason := str(r["reason"])
 	studio_rule(lab)
@@ -2034,8 +2030,112 @@ static func _build_coach(ui,root: Control,s: Dictionary) -> void:
 	else:
 		studio_rule(side)
 		side.add_child(label(str(r["weapon"]),31,STUDIO_VIOLET))
-		side.add_child(label(style_name(ui,str(r["style"]))+"  /  30 min",17,STUDIO_INK,true))
+		side.add_child(label(style_name(ui,str(r["style"]))+"  /  %d min"%int(r["duration"]),17,STUDIO_INK,true))
 		var prepare := studio_button(side,localize(ui,"Подготовить тренировку  ›","Prepare drill  ›"),Callable(ui,"_dm_coach_prepare"),"DMCoachPrepare",true)
-		prepare.disabled=ui.activity_busy or ui.match_busy
+		prepare.disabled=ui.activity_busy or ui.match_busy or ui.planner_running
 		side.add_child(label(localize(ui,"План основан на записанных результатах, без гарантии улучшения.","Plan based on recorded results, with no guaranteed improvement."),14,STUDIO_MUTE,true))
 	if not str(ui.dm_notice).is_empty(): side.add_child(label(str(ui.dm_notice),13,STUDIO_MUTE,true))
+	if plan>=2: _coach_diagnostics(ui,root,r)
+	if plan>=3: _coach_programme(ui,root,r)
+	if plan<3: _coach_plans(ui,root,wallet,now)
+
+
+
+# Shared storefront for new licences and pro-rated upgrades.
+static func _coach_plans(ui,root: Control,wallet: Dictionary,now: int) -> void:
+	var current := CareerDM.tier(wallet,now)
+	var panel := studio_panel(root)
+	studio_kicker(panel,localize(ui,"ТАРИФЫ / 30 ИГРОВЫХ ДНЕЙ","PLANS / 30 CAREER DAYS"),STUDIO_MINT)
+	var cards := studio_layout(ui,panel)
+	var descriptions := [
+		[localize(ui,"Диагностика и следующий шаг","Diagnostics & next step"),localize(ui,"До 20 последних матчей FACEIT","Up to 20 recent FACEIT matches"),localize(ui,"Первые дуэли и общая статистика DM","Opening duels and DM totals"),localize(ui,"Оружие, стиль и план тренировки","Weapon, style and drill")],
+		[localize(ui,"Разбор слабых сторон","Identify weak points"),localize(ui,"Всё из BASIC","Everything in BASIC"),localize(ui,"Таблица эффективности каждого оружия","Performance by weapon"),localize(ui,"Последние 7 дней против предыдущих 7","Last 7 days vs previous 7"),localize(ui,"Выбор слабой пушки по свежей выборке","Recent evidence-based weapon focus")],
+		[localize(ui,"Персональная программа","Personal programme"),localize(ui,"Всё из PRO","Everything in PRO"),localize(ui,"План на 7 дней с восстановлением","7-day plan with recovery"),localize(ui,"Длительность с учётом нагрузки","Duration based on recent workload"),localize(ui,"FACEIT с разминкой и без неё","FACEIT warm-up comparison")]
+	]
+	for level in range(1,4):
+		var accent: Color=[STUDIO_MINT,STUDIO_VIOLET,Color("#efc27d")][level-1]
+		var card := studio_panel(cards,Color("#172333") if level==2 else STUDIO_SURFACE,accent,12)
+		studio_kicker(card,"0%d / "%level+str(CareerDM.PLAN_NAMES[level]),accent)
+		card.add_child(label("$%d"%CareerDM.price(level),36,WHITE))
+		card.add_child(label(localize(ui,"за 30 дней","per 30 days"),13,STUDIO_MUTE))
+		studio_rule(card)
+		card.add_child(label(str(descriptions[level-1][0]),19,accent,true))
+		for feature in descriptions[level-1].slice(1):
+			card.add_child(label("• "+str(feature),14,STUDIO_INK,true))
+		var gap := Control.new()
+		gap.size_flags_vertical=Control.SIZE_EXPAND_FILL
+		card.add_child(gap)
+		var cost := CareerDM.quote(wallet,now,level)
+		if current==level:
+			card.add_child(label(localize(ui,"ТЕКУЩИЙ ТАРИФ","CURRENT PLAN"),15,accent,true))
+		elif cost>=0:
+			var key := "DMCoachBuy" if level==1 else "DMCoachBuy%d"%level
+			var action := localize(ui,"Активировать · $%d","Activate · $%d")%cost if current==0 else localize(ui,"Повысить · $%d","Upgrade · $%d")%cost
+			var button := studio_button(card,action,Callable(ui,"_dm_coach_buy").bind(level),key,true)
+			button.disabled=int(wallet.get("balance",0))<cost or ui.activity_busy or ui.match_busy or ui.planner_running
+			card.add_child(label(localize(ui,"После покупки: $%d","After purchase: $%d")%(int(wallet["balance"])-cost) if int(wallet["balance"])>=cost else localize(ui,"Недостаточно средств","Insufficient funds"),13,STUDIO_MUTE,true))
+		else:
+			card.add_child(label(localize(ui,"Доступен после окончания лицензии","Available when licence expires"),13,STUDIO_MUTE,true))
+	if current>0: panel.add_child(label(localize(ui,"Доплата за повышение рассчитывается по оставшимся дням. Дата окончания не меняется.","Upgrade cost is proportional to remaining time. Expiry is unchanged."),13,STUDIO_MUTE,true))
+
+static func _coach_diagnostics(ui,root: Control,r: Dictionary) -> void:
+	var section := studio_panel(root)
+	studio_kicker(section,"PRO / "+localize(ui,"ДИНАМИКА И ОРУЖИЕ","TREND & WEAPONS"),STUDIO_VIOLET)
+	var comparison := studio_layout(ui,section)
+	for key in ["recent","previous"]:
+		var window: Dictionary=r[key]
+		var a: Array=window["total"]
+		var box := studio_panel(comparison,Color("#121823"))
+		studio_kicker(box,localize(ui,"ПОСЛЕДНИЕ 7 ДНЕЙ","LAST 7 DAYS") if key=="recent" else localize(ui,"ПРЕДЫДУЩИЕ 7 ДНЕЙ","PREVIOUS 7 DAYS"))
+		_summary_values(box,ui,a)
+		box.add_child(label(localize(ui,"%d активных дней · %d мин. записано","%d active days · %d min recorded")%[window["active_days"],a[0]],13,STUDIO_MUTE,true))
+		if int(a[0])<30: box.add_child(label(localize(ui,"Малая выборка — сравнение ненадёжно","Small sample — comparison is uncertain"),13,Color("#efc27d"),true))
+	var table := _table(section,[localize(ui,"Оружие","Weapon"),"min","K/D","K/min","HS%",localize(ui,"Выборка","Sample")],"DMCoachWeapons",194)
+	studio_tree(table)
+	table.set_column_expand_ratio(0,2)
+	table.set_column_expand_ratio(5,2)
+	var head := table.create_item()
+	var weapons: Dictionary=r["weapons"]
+	var keys := weapons.keys()
+	keys.sort_custom(func(a,b): return int(weapons[a][0])>int(weapons[b][0]) if int(weapons[a][0])!=int(weapons[b][0]) else str(a)<str(b))
+	for w in keys:
+		var a: Array=weapons[w]
+		if int(a[0])<=0: continue
+		var sufficient := int(a[0])>=30 and int(a[1])+int(a[2])>=50
+		var focus := str(r["weapon"])==str(w) and r["reason"]=="WEAPON"
+		var item := table.create_item(head)
+		var values := [str(w),a[0],"%.2f"%(float(a[1])/maxf(1.0,float(a[2]))),"%.2f"%(float(a[1])/float(a[0])),_live_hs({"k":a[1],"hs":a[3]}),localize(ui,"Мало данных","Low sample") if not sufficient else (localize(ui,"Приоритет","Focus") if focus else localize(ui,"Достаточно","Sufficient"))]
+		for j in range(values.size()): _cell(item,j,str(values[j]),STUDIO_VIOLET if focus else WHITE)
+	section.add_child(label(localize(ui,"Оружие: последние 30 дней. Минимум для оценки — 30 минут и 50 убийств/смертей. Сравнение не учитывает все различия между серверами.","Weapons: last 30 days. Minimum evidence: 30 minutes and 50 kills/deaths. Server conditions can affect comparisons."),13,STUDIO_MUTE,true))
+
+static func _coach_programme(ui,root: Control,r: Dictionary) -> void:
+	var panel := studio_panel(root,Color("#1c2230"),Color("#806848"),12)
+	studio_kicker(panel,"ELITE / "+localize(ui,"ПЛАН И ВОССТАНОВЛЕНИЕ","PROGRAMME & RECOVERY"),Color("#efc27d"))
+	if r["reason"]=="INSUFFICIENT":
+		panel.add_child(label(localize(ui,"Сначала соберите данные для персонального плана.","Collect evidence before starting a personalised programme."),15,STUDIO_MUTE,true))
+	else:
+		var week := _table(panel,[localize(ui,"День","Day"),localize(ui,"Задача","Task"),localize(ui,"Оружие","Weapon"),"min"],"DMCoachWeek",225)
+		studio_tree(week)
+		week.set_column_expand_ratio(1,3)
+		var head := week.create_item()
+		var programme: Array=r["programme"]
+		for i in range(programme.size()):
+			var duration := int(programme[i])
+			var item := week.create_item(head)
+			var values := [localize(ui,"Сегодня","Today") if i==0 else "+%d"%i,localize(ui,"Восстановление","Recovery") if duration==0 else style_name(ui,str(r["style"])),str(r["weapon"]) if duration>0 else "—",str(duration) if duration>0 else "—"]
+			for j in range(values.size()): _cell(item,j,str(values[j]),STUDIO_MINT if duration>0 and i==0 else WHITE)
+		panel.add_child(label(localize(ui,"План пересчитывается по последним данным. Нагрузку можно уменьшить; отдых и тренировки не запускаются автоматически.","Rolling plan adapts to recorded data. Reduce load if needed; drills and recovery never run automatically."),13,STUDIO_MUTE,true))
+	var warmup: Dictionary=r.get("warmup",{})
+	studio_rule(panel)
+	studio_kicker(panel,localize(ui,"FACEIT / ВЛИЯНИЕ РАЗМИНКИ","FACEIT / WARM-UP COMPARISON"),Color("#efc27d"))
+	var cards := studio_layout(ui,panel)
+	for key in ["warm","none"]:
+		var data: Dictionary=warmup.get(key,{})
+		var n := int(data.get("matches",0))
+		var card := studio_panel(cards,Color("#121823"))
+		studio_kicker(card,localize(ui,"С РАЗМИНКОЙ","WITH WARM-UP") if key=="warm" else localize(ui,"БЕЗ РАЗМИНКИ","WITHOUT WARM-UP"))
+		card.add_child(label("%.2f"%(float(data.get("rating",0.0))/float(n)) if n>0 else "—",32,WHITE))
+		card.add_child(label(localize(ui,"Средний рейтинг · %d матчей","Average rating · %d matches")%n,13,STUDIO_MUTE,true))
+		card.add_child(label(localize(ui,"Победы: %.0f%%","Win rate: %.0f%%")%(100.0*float(data.get("wins",0))/float(n)) if n>0 else "—",16,STUDIO_INK,true))
+		if n<5: card.add_child(label(localize(ui,"Недостаточно матчей для вывода","Not enough matches for a conclusion"),13,Color("#efc27d"),true))
+	panel.add_child(label(localize(ui,"Последние 30 дней, только записанные матчи. Разница рейтинга не доказывает причинный эффект разминки.","Last 30 days, recorded matches only. Rating differences do not prove a causal warm-up effect."),13,STUDIO_MUTE,true))

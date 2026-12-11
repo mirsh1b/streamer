@@ -5583,26 +5583,26 @@ func _dm_refresh_coach() -> void:
 	if bool(page_container.get_meta("dm_coach_rendered",false))!=coach.active(ContractData.state(career),DM.stamp(career)):
 		_show_page("CYBERSHOKE")
 
-func _dm_coach_buy() -> void:
+func _dm_coach_buy(plan: int = 1) -> void:
 	if activity_busy or match_busy or planner_running: return
 	var coach := preload("res://scripts/dm_career.gd")
-	if coach.buy(ContractData.state(career),DM.stamp(career)):
-		dm_notice = "COACH активирован" if ui_language=="ru" else "COACH activated"
+	if coach.buy(ContractData.state(career),DM.stamp(career),0,plan):
+		dm_notice = str(coach.PLAN_NAMES[plan])+(" · активирован" if ui_language=="ru" else " · activated")
 		if not SaveManager.stage_career(career): dm_notice = "Ошибка сохранения" if ui_language=="ru" else "Save failed"
 	else:
-		dm_notice = "Недостаточно средств или COACH уже активен" if ui_language=="ru" else "Insufficient funds or COACH already active"
+		dm_notice = "Недостаточно средств или тариф недоступен" if ui_language=="ru" else "Insufficient funds or plan unavailable"
 	_show_page("CYBERSHOKE")
 
 func _dm_coach_prepare() -> void:
 	if activity_busy or match_busy or planner_running: return
 	var coach := preload("res://scripts/dm_career.gd")
 	if not coach.active(ContractData.state(career),DM.stamp(career)): return
-	var drill := coach.report(career,DM.state(career),"you",int(career.get("day",1)))
+	var drill := coach.report(career,DM.state(career),"you",int(career.get("day",1)),coach.tier(ContractData.state(career),DM.stamp(career)))
 	if drill["reason"]=="INSUFFICIENT": return
 	dm_weapon = str(drill["weapon"])
 	dm_style = str(drill["style"])
 	if not dm_style in DM.styles(dm_weapon): dm_style="BALANCED"
-	set_meta("dm_target_minutes",30)
+	set_meta("dm_target_minutes",int(drill.get("duration",30)))
 	_dm_tab("SERVERS")
 
 func _dm_select(index: int) -> void:

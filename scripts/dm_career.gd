@@ -3,6 +3,9 @@ extends RefCounted
 # historical records. The same slice feeds both the human and NPC ladders.
 const Dates = preload("res://scripts/career_dates.gd")
 const PRICE := 50
+const PLAN_PRICES := [0,50,500,1000]
+const PLAN_NAMES := ["FREE","COACH BASIC","COACH PRO","COACH ELITE"]
+const Progress = preload("res://scripts/dm_progress.gd")
 const TERM := 30*1440
 const MIN_RANK_MINUTES := 120
 const MIN_RANK_ENCOUNTERS := 100
@@ -201,11 +204,29 @@ static func sync_awards(c: Dictionary,s: Dictionary,day: int) -> void:
 static func active(f: Dictionary,at: int) -> bool:
 	return int(f.get("dm_coach_until",0))>at
 
-static func buy(f: Dictionary,at: int,reserve: int = 0) -> bool:
-	if f.is_empty() or active(f,at) or int(f.get("balance",0))-maxi(0,reserve)<PRICE: return false
-	f["balance"]=int(f["balance"])-PRICE
-	f["dm_coach_until"]=at+TERM
-	f["dm_coach_spent"]=int(f.get("dm_coach_spent",0))+PRICE
+# Old paid licences retain BASIC access until their original expiry.
+static func tier(f: Dictionary,at: int) -> int:
+	return clampi(int(f.get("dm_coach_tier",1)),1,3) if active(f,at) else 0
+
+static func price(plan: int) -> int:
+	return int(PLAN_PRICES[plan]) if plan>=1 and plan<=3 else -1
+
+static func quote(f: Dictionary,at: int,plan: int) -> int:
+	var current := tier(f,at)
+	if plan<1 or plan>3 or plan<=current: return -1
+	if current==0: return price(plan)
+	# Upgrade only for the remaining term. No reset of the paid calendar.
+	var remaining := clampi(int(f.get("dm_coach_until",0))-at,1,TERM)
+	return maxi(1,ceili(float(price(plan)-price(current))*float(remaining)/float(TERM)))
+
+static func buy(f: Dictionary,at: int,reserve: int = 0,plan: int = 1) -> bool:
+	var cost := quote(f,at,plan)
+	if f.is_empty() or cost<0 or int(f.get("balance",0))-maxi(0,reserve)<cost: return false
+	var current := tier(f,at)
+	f["balance"]=int(f["balance"])-cost
+	if current==0: f["dm_coach_until"]=at+TERM
+	f["dm_coach_tier"]=plan
+	f["dm_coach_spent"]=int(f.get("dm_coach_spent",0))+cost
 	return true
 
 static func observe(p: Dictionary,entry: Dictionary,day: int) -> void:
@@ -217,7 +238,7 @@ static func observe(p: Dictionary,entry: Dictionary,day: int) -> void:
 	while diary.size()>20: diary.pop_front()
 	p["dm_coach_matches"]=diary
 
-static func report(p: Dictionary,s: Dictionary,id: String,day: int) -> Dictionary:
+static func report(p: Dictionary,s: Dictionary,id: String,day: int,plan: int = 1) -> Dictionary:
 	var rows: Array=p.get("dm_coach_matches",p.get("adaptive_training",{}).get("matches",[]) if id!="you" else [])
 	var n := 0
 	var rating := 0.0
@@ -260,7 +281,54 @@ static func report(p: Dictionary,s: Dictionary,id: String,day: int) -> Dictionar
 			out["reason"]="MAINTAIN"
 	elif n>=5:
 		out["reason"]="MAINTAIN"
+	if plan>=2:
+		var recent := dm_window(s,id,day,7)
+		var previous := dm_window(s,id,day-7,7)
+		out["weapons"]=weapons
+		out["recent"]=recent
+		out["previous"]=previous
+		# Recent weakness is actionable only with an adequate measured sample.
+		if out["reason"]=="MAINTAIN":
+			var weakest := 0.47
+			for w in recent["weapons"]:
+				var a: Array=recent["weapons"][w]
+				if int(a[0])<30 or int(a[1])+int(a[2])<50: continue
+				var rate := float(int(a[1])+20)/float(int(a[1])+int(a[2])+40)
+				if rate<weakest:
+					weakest=rate
+					out["weapon"]=w
+					out["style"]="SPRAY" if w in ["AK-47","M4A1-S","M4A4"] else ("FLICK" if w=="AWP" else "TAP")
+					out["reason"]="WEAPON"
+	if plan>=3:
+		# A rolling, optional programme. The player still pays time and energy.
+		var recent_total: Array=out["recent"]["total"]
+		var busy := int(recent_total[0])>=300
+		var focused := out["reason"] in ["OPENING","WEAPON"]
+		out["duration"]=15 if busy else (45 if focused else 30)
+		out["programme"]=[int(out["duration"]),0,30,0,30,0,15]
+		if id=="you": out["warmup"]=Progress.faceit_period(s,day,30)
 	return out
+
+# Read-only aggregation. Missing days are not fabricated as zero-performance days.
+static func dm_window(s: Dictionary,id: String,day: int,length: int) -> Dictionary:
+	var total := blank()
+	var weapons := {}
+	var active_days := 0
+	var book: Dictionary=s.get("profile_days",{}).get(id,{}).get("days",{})
+	for key in book:
+		if int(key)<maxi(1,day-length+1) or int(key)>day: continue
+		var entries: Dictionary=book[key].get("weapons",{})
+		var minutes := 0
+		for w in entries:
+			var a: Array=entries[w]
+			if int(a[0])<=0: continue
+			minutes+=int(a[0])
+			add(total,[a[1],a[2],a[3]],int(a[0]))
+			var v: Array=weapons.get(w,blank())
+			add(v,[a[1],a[2],a[3]],int(a[0]))
+			weapons[w]=v
+		if minutes>0: active_days+=1
+	return {"total":total,"weapons":weapons,"active_days":active_days}
 
 static func consider(c: Dictionary,p: Dictionary,f: Dictionary,day: int,reserve: int) -> void:
 	var at := (day-1)*1440
@@ -275,7 +343,14 @@ static func consider(c: Dictionary,p: Dictionary,f: Dictionary,day: int,reserve:
 	if posmod((id+"/coach-interest").hash(),100)>=18: return
 	var evidence := report(p,c.get("cybershoke",{}),id,day)
 	if evidence["reason"] not in ["OPENING","WEAPON"]: return
-	if posmod((id+"/coach-buy/"+str(day)).hash(),100)<65: buy(f,at,reserve)
+	if posmod((id+"/coach-buy/"+str(day)).hash(),100)<65:
+		var available := int(f.get("balance",0))-maxi(0,reserve)
+		var preference := posmod((id+"/coach-plan").hash(),100)
+		# Expensive analysis is a discretionary purchase, not a mandatory NPC tax.
+		var plan := 1
+		if available>=price(3)*5 and int(p.get("elo",0))>=2400 and preference<8: plan=3
+		elif available>=price(2)*5 and int(p.get("elo",0))>=1800 and preference<30: plan=2
+		buy(f,at,reserve,plan)
 
 static func npc_drill(c: Dictionary,p: Dictionary,at: int) -> Dictionary:
 	var f: Dictionary=c.get("skin_market",{}).get("npc",{}).get(str(p.get("id","")),{})
@@ -284,5 +359,5 @@ static func npc_drill(c: Dictionary,p: Dictionary,at: int) -> Dictionary:
 	var id := str(p["id"])
 	# Paid advice is optional. No extra hours or skill multipliers.
 	if posmod((id+"/coach-follow/"+str(day)).hash(),100)>=65: return {}
-	var r := report(p,c.get("cybershoke",{}),id,day)
+	var r := report(p,c.get("cybershoke",{}),id,day,tier(f,at))
 	return r if r["reason"] in ["OPENING","WEAPON","MAINTAIN"] else {}
