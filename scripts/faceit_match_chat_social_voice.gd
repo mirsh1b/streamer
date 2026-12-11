@@ -261,10 +261,7 @@ const PACKS := {
       "спасибо, {name}, полезно сыграли",
       null
     ],
-    [
-      null,
-      "{name}, nice play"
-    ]
+    ["{name}, nice play",null]
   ],
   "jks": [
     "https://www.hltv.org/news/44739",
@@ -281,10 +278,7 @@ const PACKS := {
       "ty, {name}, хорошо",
       null
     ],
-    [
-      null,
-      "{name}, wp"
-    ]
+    ["{name}, wp",null]
   ]
 }
 const PARTY_APOLOGY := [["всё норм, {name}, некст",null],["не парься, {name}, играем дальше",null],["бывает, {name}, вместе исправим",null],["окей, {name}, без суеты",null],["да ладно, {name}, не страшно",null],["{name}, приняли, следующий",null],["{name}, не зацикливайся",null],["всё ок, {name})",null]]
