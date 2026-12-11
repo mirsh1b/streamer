@@ -25,6 +25,25 @@ def main():
         raise SystemExit(f"Unsupported Godot ABI: {version}")
     sources = args.source.resolve(strict=True)
     output = args.output.resolve()
+    # Exact cache identity includes compiler, target, flags, builder and all native inputs.
+    fingerprint = hashlib.sha256()
+    for value in (ENGINE, args.platform, str(args.lto), subprocess.check_output([args.cxx, "--version"], text=True), subprocess.check_output([args.cxx, "-dumpmachine"], text=True)):
+        fingerprint.update(value.encode() + b"\0")
+    fingerprint.update(Path(__file__).read_bytes())
+    for source in sorted(sources.rglob("*")):
+        if source.is_file():
+            fingerprint.update(source.relative_to(sources).as_posix().encode() + b"\0")
+            fingerprint.update(hashlib.sha256(source.read_bytes()).digest())
+    cache_key = fingerprint.hexdigest()
+    try:
+        cached = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
+        if cached.get("cache_key") == cache_key and cached.get("engine") == ENGINE and cached.get("platform") == args.platform:
+            magic = b"MZ" if args.platform == "Windows" else b"\x7fELF"
+            if all((data := (output / (name + ".bin")).read_bytes()).startswith(magic) and hashlib.sha256(data).hexdigest() == cached.get(name) for name in ("core", "round")):
+                print("PASS verified cached native payload", args.platform, cache_key)
+                return
+    except (OSError, ValueError, TypeError, AttributeError):
+        pass
     with tempfile.TemporaryDirectory(prefix="nr-native-build-") as temporary:
         temp = Path(temporary)
         subprocess.run([godot, "--headless", "--dump-gdextension-interface"], cwd=temp, check=True, timeout=30)
@@ -34,7 +53,7 @@ def main():
         flags = ["-O3", "-std=c++17", "-march=x86-64", "-mtune=generic", "-shared", "-fno-fast-math", "-ffp-contract=off", "-Wall", "-Wextra", "-Werror", "-I", str(temp)]
         flags += ["-static", "-static-libgcc", "-static-libstdc++"] if args.platform == "Windows" else ["-fPIC"]
         if args.lto: flags.append("-flto")
-        manifest = {"engine": ENGINE, "platform": args.platform}
+        manifest = {"engine": ENGINE, "platform": args.platform, "cache_key": cache_key}
         payloads = {}
         for name in ("core", "round"):
             binary = temp / (name + (".dll" if args.platform == "Windows" else ".so"))
