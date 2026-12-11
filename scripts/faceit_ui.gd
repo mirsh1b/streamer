@@ -1120,7 +1120,13 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		account.add_child(rank)
 		LinkSections.chip(rank,"LVL %d"%Rules.level(int(p["elo"])),Color("#ff985d"))
 		rank.add_child(_link_label("%d Elo"%int(p["elo"]),18,Color("#e2e5f0")))
-		var friend_caption := "✓ ТОВАРИЩ ПО КОМАНДЕ · ДРУГ" if current_teammate and ui.ui_language=="ru" else ("✓ TEAMMATE · FRIEND" if current_teammate else (("✓ В друзьях" if ui.ui_language=="ru" else "✓ Friend") if Rules.is_friend(ui.career,id) else ("Не в друзьях" if ui.ui_language=="ru" else "Not a friend")))
+		var friend_caption := ""
+		if current_teammate:
+			friend_caption = "✓ ТОВАРИЩ ПО КОМАНДЕ · ДРУГ" if ui.ui_language=="ru" else "✓ TEAMMATE · FRIEND"
+		elif Rules.is_friend(ui.career,id):
+			friend_caption = "✓ В друзьях" if ui.ui_language=="ru" else "✓ Friend"
+		else:
+			friend_caption = "Не в друзьях" if ui.ui_language=="ru" else "Not a friend"
 		account.add_child(_link_label(friend_caption,13,Color("#8ba4c3")))
 	if show_person and Accounts.owner_id(id)==id and status!="RETIRED":
 		var person := Accounts.owner(ui.career,id)
