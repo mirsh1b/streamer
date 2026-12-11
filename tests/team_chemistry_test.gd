@@ -130,5 +130,5 @@ func _initialize() -> void:
 		for other in graph[id]: assert(graph[id][other]==graph[other][id])
 	Chemistry.prune(c,1000)
 	assert(graph.size()==90 and graph["ours_0"].size()==84,"Valid old chemistry evidence must remain stored after a year.")
-	print("PASS: symmetric NPC chemistry; exact event evidence; 30 maps; save round trip; worker parity; decay; bounded graph; %d/20 changed match ledgers"%changed)
+	print("PASS: symmetric NPC chemistry; exact event evidence; 30 maps; save round trip; worker parity; decay; unbounded lifetime graph; %d/20 changed match ledgers"%changed)
 	quit()
