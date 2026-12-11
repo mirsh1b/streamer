@@ -254,7 +254,7 @@ func _build_settings() -> void:
 			var column := child as VBoxContainer
 			if column != null:
 				column.add_theme_constant_override("separation", 14)
-	for option in [display_options, resolution_options, fps_options, language_option]:
+	for option in [display_options, resolution_options, fps_options]:
 		option.add_theme_stylebox_override("normal", _editorial_box(MENU_BG, MENU_EDGE, 8))
 		option.add_theme_stylebox_override("hover", _editorial_box(MENU_CARD, MENU_ACCENT, 8))
 		option.add_theme_stylebox_override("focus", _editorial_box(Color.TRANSPARENT, MENU_ACCENT, 0))
