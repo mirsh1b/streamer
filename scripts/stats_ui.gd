@@ -319,12 +319,15 @@ static func build_stats(ui) -> void:
 	var played := int(career["matches"])
 	var wins := int(career["wins"])
 	ui._add_page_header("FACEIT / STATISTICS" if ui.faceit_workspace else "CAREER / PERFORMANCE LAB", "STATISTICS" if ui.faceit_workspace else "Know your game.", ui._t("Personal performance comes from simulated round events. Detailed data covers %d of %d career matches; legacy results are not invented.") % [n, played])
-	ui._section_bar("PERSONAL_STATS",[["SUMMARY","Обзор","Overview"],["ELO_TREND","Динамика ELO","ELO trend"],["DETAILS","Показатели","Performance"],["RECORDS","Рекорды","Records"],["MAPS","Карты","Maps"],["ARCHIVE","Матчи","Matches"],["LAST","Последний матч","Last match"]],"SUMMARY")
+	var tabs: Array=[["SUMMARY","Обзор","Overview"],["ELO_TREND","Динамика ELO","ELO trend"],["DETAILS","Показатели","Performance"],["RECORDS","Рекорды","Records"],["MAPS","Карты","Maps"]]
+	if not ui.faceit_workspace: tabs.append(["ARCHIVE","Матчи","Matches"])
+	tabs.append(["LAST","Последний матч","Last match"])
+	ui._section_bar("PERSONAL_STATS",tabs,"SUMMARY")
 	var summary: VBoxContainer=ui._section_content("SUMMARY")
 	var detail: VBoxContainer=ui._section_content("DETAILS")
 	var records: VBoxContainer=ui._section_content("RECORDS")
 	var map_page: VBoxContainer=ui._section_content("MAPS")
-	var archive_page: VBoxContainer=ui._section_content("ARCHIVE")
+	var archive_page: VBoxContainer=ui._section_content("ARCHIVE") if not ui.faceit_workspace else null
 	var last_page: VBoxContainer=ui._section_content("LAST")
 	var trend: VBoxContainer = ui._card(ui._section_content("ELO_TREND"), "ELO HISTORY", "LAST 50 TRACKED MATCHES", 0)
 	var graph := EloGraph.new()
@@ -382,8 +385,15 @@ static func build_stats(ui) -> void:
 	for map_name in Stats.MAPS:
 		var d := Stats.safe_stats(maps.get(map_name, {}))
 		_cells(ui, map_table, [map_name, str(int(d["matches"])), str(int(d["wins"])), Stats.percent(d["wins"], d["matches"]), Stats.ratio(d["kills"], d["deaths"]), Stats.ratio(d["damage"], d["rounds"]), Stats.ratio(d["rating_sum"], d["matches"]), Stats.percent(d["ct_wins"], d["ct_rounds"]), Stats.percent(d["t_wins"], d["t_rounds"])])
-	var archive := Schema.detailed_archive(career.get("match_archive", []))
-	var history_card: VBoxContainer = ui._card(archive_page, "MATCH ARCHIVE", "LAST 200 DETAILED MATCHES / NEWEST FIRST", 0)
+	if archive_page!=null: build_match_archive(ui,archive_page)
+	build_scoreboard(ui, last_page, career.get("last_match", {}))
+	ui._finish_sections("SUMMARY")
+
+# Single archived-match renderer. FACEIT history has its own route and
+# the career statistics page retains the legacy embedded route.
+static func build_match_archive(ui,parent: Control,return_page: String="STATS") -> int:
+	var archive := Schema.detailed_archive(ui.career.get("match_archive", []))
+	var history_card: VBoxContainer = ui._card(parent, "MATCH ARCHIVE", "LAST 200 DETAILED MATCHES / NEWEST FIRST", 0)
 	var history_table := _grid(history_card, 10)
 	_cells(ui, history_table, ["MATCH", "MAP", "OPPONENT", "RESULT", "SCORE", "K / D / A", "ADR", "RATING", "ELO", "CHANGE"], MUTED, true)
 	var page_size := 7 if ui.get_viewport_rect().size.y<820.0 else (10 if ui.get_viewport_rect().size.y<1000.0 else 12)
@@ -398,17 +408,16 @@ static func build_stats(ui) -> void:
 	var nav := _row(history_card)
 	var prev: Button = ui._button("PREVIOUS", func():
 		ui.stats_page -= 1
-		ui._show_page("STATS"), false)
+		ui._show_page(return_page), false)
 	prev.disabled = int(ui.stats_page) == 0
 	nav.add_child(prev)
 	nav.add_child(ui._label(ui._t("PAGE %d / %d") % [int(ui.stats_page)+1, pages], 12, MUTED, true))
 	var next: Button = ui._button("NEXT", func():
 		ui.stats_page += 1
-		ui._show_page("STATS"), false)
+		ui._show_page(return_page), false)
 	next.disabled = int(ui.stats_page) >= pages-1
 	nav.add_child(next)
-	build_scoreboard(ui, last_page, career.get("last_match", {}))
-	ui._finish_sections("SUMMARY")
+	return archive.size()
 
 static func scoreboard_value(p: Dictionary, key: String, rounds: int) -> float:
 	match key:

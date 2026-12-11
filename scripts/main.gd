@@ -1164,10 +1164,40 @@ func _build_faceit_queue(parent: Control) -> void:
 	InterfaceUI.set_button_hint(find_match_button,queue_reason)
 	var condition := Form.ensure(career)
 	var day_state := Calendar.state(career)
-	var fatigue_line := _label("%s %.0f/100 · %s · %s %d/%d" % [_t("FATIGUE"), condition["fatigue"], _t(Calendar.fatigue_label(career)), _t("MATCHES WITHOUT BREAK"), int(day_state["matches_since_break"]), Calendar.MAX_STRAIGHT_MATCHES], 12, RED if float(condition["fatigue"]) >= 40.0 else MUTED, true)
-	fatigue_line.name = "FaceitFatigue"
-	fatigue_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	parent.add_child(fatigue_line)
+	var readiness:=PanelContainer.new()
+	readiness.name="FaceitReadiness"
+	readiness.add_theme_stylebox_override("panel",MatchmakingDesign.skin(Color("#18202a"),Color("#374553"),6,7))
+	parent.add_child(readiness)
+	var gauges:=HBoxContainer.new()
+	gauges.add_theme_constant_override("separation",10)
+	readiness.add_child(gauges)
+	var fatigue: float=clampf(float(condition["fatigue"]),0.0,100.0)
+	var fatigue_tint:=RED if fatigue>=40.0 else Color("#91e6ad")
+	var energy:=VBoxContainer.new()
+	energy.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	energy.add_theme_constant_override("separation",3)
+	gauges.add_child(energy)
+	var fatigue_line:=_label("%s %.0f/100"%[_t("FATIGUE"),fatigue],12,fatigue_tint,true)
+	fatigue_line.name="FaceitFatigue"
+	fatigue_line.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	energy.add_child(fatigue_line)
+	var meter:=_progress(fatigue,fatigue_tint)
+	meter.custom_minimum_size.y=5
+	energy.add_child(meter)
+	energy.add_child(_label(_t(Calendar.fatigue_label(career)),11,MUTED,false))
+	var streak:=VBoxContainer.new()
+	streak.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	streak.add_theme_constant_override("separation",3)
+	gauges.add_child(streak)
+	var used:=int(day_state["matches_since_break"])
+	var limit:=int(Calendar.MAX_STRAIGHT_MATCHES)
+	var games_label:=_label(FaceitPortal.words(self,"MATCHES WITHOUT BREAK","МАТЧИ БЕЗ ПЕРЕРЫВА"),10,MUTED,true)
+	games_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	streak.add_child(games_label)
+	streak.add_child(_label("%d / %d"%[used,limit],15,RED if used>=limit else TEXT,true))
+	var match_meter:=_progress(clampf(100.0*float(used)/maxf(1.0,float(limit)),0.0,100.0),RED if used>=limit else FACEIT_ORANGE)
+	match_meter.custom_minimum_size.y=5
+	streak.add_child(match_meter)
 	if not reason.is_empty() and not match_busy:
 		var warning := _label(reason,12,RED,false)
 		warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

@@ -739,8 +739,9 @@ static func _history_list(ui, parent: Control, profile: Dictionary, hud: bool=fa
 					hit.add_theme_stylebox_override("normal",selected_style if index==chart_index else match_style)
 				trend_chart.match_highlighted.connect(select_row)
 				select_row.call(trend_chart.highlighted_index())
-	if str(profile["id"])=="you":
-		var more := orange_button(ui,words(ui,"ALL MATCHES","ВСЕ МАТЧИ"),Callable(ui,"_show_page").bind("STATS"),false)
+	if str(profile["id"])=="you" and (not ui.faceit_workspace or ui.faceit_tab!="MATCHES"):
+		var route:=Callable(ui,"_set_faceit_tab").bind("MATCHES") if ui.faceit_workspace else Callable(ui,"_show_page").bind("STATS")
+		var more := orange_button(ui,words(ui,"ALL MATCHES","ВСЕ МАТЧИ"),route,false)
 		more.disabled = ui.match_busy or ui.activity_busy
 		card.add_child(more)
 
@@ -836,7 +837,12 @@ static func match_history(ui) -> void:
 	MatchmakingDesign.surface(root,true)
 	line(ui,root,"FACEIT  /  CS2",11,ORANGE,true)
 	line(ui,root,words(ui,"MATCH HISTORY","ИСТОРИЯ МАТЧЕЙ"),26,WHITE,true)
-	_history_list(ui,ui.page_container,World.player_profile(ui.career),true)
+	line(ui,root,words(ui,"Recorded matches · newest first. Click a match number to open its scoreboard.","Сохранённые матчи · сначала новые. Нажми на номер, чтобы открыть табло."),12,MUTED)
+	var archive_ui=load("res://scripts/stats_ui.gd")
+	if archive_ui.build_match_archive(ui,ui.page_container,"FACEIT")==0:
+		# Older saves can have recent personal records without a detailed archive.
+		var profile:=World.player_profile(ui.career)
+		if not profile.get("history",[]).is_empty(): _history_list(ui,ui.page_container,profile,true)
 
 static func profile_metrics(ui, parent: Control, profile: Dictionary, stats: Dictionary, rank: int) -> void:
 	var card := panel(ui,parent,words(ui,"CURRENT GAME","СЕЙЧАС ИГРАЕТ В"))
