@@ -24,6 +24,7 @@ static func round_metrics(round_data: Dictionary, player: int) -> Dictionary:
 	var last_killer := -1
 	var last_victim := -1
 	var ended := false
+	var opening_resolved := false
 	var saved := false
 	var pending_helper := -1
 	var pending_target := -1
@@ -34,12 +35,24 @@ static func round_metrics(round_data: Dictionary, player: int) -> Dictionary:
 		var kind := str(event.get("type", ""))
 		if kind == "round_end":
 			ended = true
+			pending_helper = -1
+			pending_target = -1
+			pending_kind = ""
 			continue
 		if kind == "save":
 			var saver := _integer(event.get("actor"),0,9)
 			if saver < 0 or not saver in alive[floori(float(saver)/5.0)]:
 				return {}
 			saved = saved or saver == player
+		if kind in ["hit", "miss"]:
+			# A nonlethal contact breaks the previous trade chain. Utility on
+			# that contact is pressure, not a completed kill assist.
+			last_killer = -1
+			last_victim = -1
+			pending_helper = -1
+			pending_target = -1
+			pending_kind = ""
+			continue
 		if kind in ["flash", "grenade", "assist"]:
 			if pending_helper >= 0:
 				return {}
@@ -62,14 +75,17 @@ static func round_metrics(round_data: Dictionary, player: int) -> Dictionary:
 				m["utility_assists"] += 1
 				m["flash_assists"] += int(pending_kind == "flash")
 			pending_helper = -1
+			pending_target = -1
+			pending_kind = ""
 		if not event.get("trade",false) is bool:
 			return {}
 		var trade := bool(event.get("trade", false))
 		if trade and (v != last_killer or last_victim < 0 or floori(float(a) / 5.0) != floori(float(last_victim) / 5.0)):
 			return {}
-		if last_killer == -1:
+		if not opening_resolved:
 			m["opening_win"] = int(a == player)
 			m["opening_loss"] = int(v == player)
+			opening_resolved = true
 		if a == player:
 			m["kills"] += 1
 			m["trade_kills"] += int(trade)
@@ -85,7 +101,7 @@ static func round_metrics(round_data: Dictionary, player: int) -> Dictionary:
 			m["clutch_size"] = alive[1-side].size()
 		last_killer = a
 		last_victim = v
-	if not ended or pending_helper >= 0:
+	if not ended:
 		return {}
 	# Check the independently recorded round counters when available.
 	var deltas: Variant = round_data.get("player_rounds", [])
