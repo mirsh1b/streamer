@@ -20,3 +20,14 @@ The LIVE room limit remains a presentation/concurrency limit, not a population c
 
 ## Visual implementation
 faceit_matchmaking_design.gd provides reusable map cards with full-bleed existing art, cached gradient and vector invitation art, and native Godot button/hover/focus states. The dashboard renders only the active page, and the queue activity summary retains its existing refresh cadence. The final team badges are handled by match_result_badge.gd.
+
+## Autonomous CS modes (independent of player participation)
+
+The mode engines are advanced by game time, not by opening their UI pages or joining a server:
+
+- **CYBERSHOKE / Deathmatch:** the main calendar's cooperative live-segment callback calls `DM.advance` on every time segment. `DM.sync` independently fills all three servers with eligible NPCs when the player has no active session; `_simulate_slice` resolves NPC-vs-NPC combat and persists kills, deaths, headshots, weapon totals, daily stats, DM career records, training load, form and progression. The player's connected session only adds the player's own row and personal-session accounting. A reload ends the human connection once but preserves valid NPC roster state; it does not invent wall-clock offline time.
+- **AIM duels:** `Aim.advance_npc_duels` is called at each persisted daily NPC duel window. It selects NPCs from their own availability, interest, fatigue, injury, moderation, FACEIT and DM commitments, then settles both competitors' rating, statistics, monthly records, practice and form without requiring a human opponent.
+- **AIM cups:** registration arrivals and close times are now synchronized at their actual calendar boundaries. NPC-only brackets expose their persisted `next_round_at` to the calendar, so each unattended round advances at its scheduled time, including rounds that continue past midnight. NPC entrants receive match records, practice, form, rewards and cup history. If the human entered a cup but does not play, the existing deadline/forfeit rule removes the human while the NPC bracket continues.
+- **Club tournaments and the Amateur Circuit:** the 18:00 calendar event runs regardless of whether the human is eligible or present. The human eligibility flag controls only the human lineup; NPC-vs-NPC matches, substitutions/forfeits, map settlement, team records, player development and prizes continue independently.
+
+These systems advance with the in-game calendar. Closing the application does not advance game time in real time; no wall-clock offline simulation is implied.
