@@ -29,7 +29,11 @@ static func roll(rows: Array, fluctuating: Dictionary, prefix: Array[float], wei
 		ids.append(id)
 		humans.append(id=="you")
 		powers.append(float(fluctuating[id]))
-		headshots.append(clampf(float(row["hs_rate"])+float(row.get("rhythm",{}).get("modifier",0.0))*0.002,0.03,0.90))
+		# AWP kills remain predominantly body shots even during a hot streak.
+		var sniper := str(row.get("weapon",""))=="AWP"
+		var rhythm_scale := 0.0005 if sniper else 0.002
+		var hs_max := 0.25 if sniper else 0.90
+		headshots.append(clampf(float(row["hs_rate"])+float(row.get("rhythm",{}).get("modifier",0.0))*rhythm_scale,0.03,hs_max))
 		counters.append(counts[id])
 		tilts.append(row.get("habit","")=="TILT")
 	# Lazy directed-pair cache: short slices need not calculate unused pairs.

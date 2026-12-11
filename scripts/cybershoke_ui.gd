@@ -310,7 +310,7 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	sorting.item_selected.connect(func(index: int):
 		ui.set_meta("dm_roster_sort",index)
 		refresh(ui))
-	var tree := _table(roster,[localize(ui,"Никнейм","Nickname"),"ELO",localize(ui,"Ур.","Lvl")]+(["K","D","K/D","HS%"] if connected else [])+[localize(ui,"Статус","Status")],"DMScoreboard",0)
+	var tree := _table(roster,[localize(ui,"Никнейм","Nickname"),"ELO",localize(ui,"Ур.","Lvl")]+(["K","D","K/D","HS%"] if connected else [])+[localize(ui,"Оружие","Weapon"),localize(ui,"Статус","Status")],"DMScoreboard",0)
 	tree.add_theme_font_size_override("font_size",12)
 	tree.add_theme_font_size_override("title_button_font_size",12)
 	tree.add_theme_constant_override("v_separation",0)
@@ -356,7 +356,7 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 			refresh(ui))
 	for i in range(1,tree.columns):
 		tree.set_column_expand(i,false)
-		tree.set_column_custom_minimum_width(i,78 if i==tree.columns-1 else (55 if i==1 else (35 if i==2 else 43)))
+		tree.set_column_custom_minimum_width(i,78 if i==tree.columns-1 else (96 if i==tree.columns-2 else (55 if i==1 else (35 if i==2 else 43))))
 	var info := label("",12,MUTED,true)
 	info.name = "DMRosterInfo"
 	roster.add_child(info)
@@ -524,6 +524,12 @@ static func _table(parent: Control,headers: Array,key: String,height: int) -> Tr
 		tree.set_column_title_alignment(i,HORIZONTAL_ALIGNMENT_LEFT if i==0 else HORIZONTAL_ALIGNMENT_CENTER)
 	parent.add_child(tree)
 	return tree
+
+# No kills means no observed headshot percentage; do not imply zero accuracy.
+static func _live_hs(stat: Dictionary) -> String:
+	var kills := maxi(0,int(stat.get("k",0)))
+	if kills==0: return "—"
+	return "%d%%"%roundi(100.0*float(clampi(int(stat.get("hs",0)),0,kills))/float(kills))
 
 static func _cell(item: TreeItem,col: int,value: String,tint: Color = WHITE) -> void:
 	item.set_text(col,value)
@@ -832,13 +838,23 @@ static func refresh(ui) -> void:
 		var nickname := str(p["name"])+(localize(ui," (вы)"," (you)") if own else tag)
 		var data := [AgeUI.append_caption(nickname,person,int(c.get("day",1)),ui.ui_language),str(int(p["elo"])),str(LevelBadge.level(int(p["elo"])))]
 		if connected:
-			data.append_array([str(int(p["k"])),str(int(p["d"])),"%.2f"%(float(p["k"])/maxf(1.0,float(p["d"]))),"%d%%"%roundi(100.0*float(p["hs"])/maxf(1.0,float(p["k"])))])
+			data.append_array([str(int(p["k"])),str(int(p["d"])),"%.2f"%(float(p["k"])/maxf(1.0,float(p["d"]))),_live_hs(p)])
+		var weapon := str(p.get("weapon","—"))
+		data.append(weapon)
 		var member := DM.status(c) if own else DM.npc_status(c,person,DM.stamp(c))
 		data.append(member)
 		for j in range(data.size()):
 			_cell(item,j,str(data[j]),membership_color(member) if j==data.size()-1 else tint)
 		item.set_custom_bg_color(data.size()-1,membership_fill(member))
 		item.set_tooltip_text(data.size()-1,"CYBERSHOKE "+member)
+		item.set_tooltip_text(data.size()-2,weapon+" · "+localize(ui,"Текущее оружие","Current weapon"))
+		if connected:
+			var hs_hint := localize(ui,"HS за всё пребывание: ","HS for entire visit: ")+_live_hs(p)
+			if own:
+				var selected_stat: Dictionary = active.get("weapon_stats",{}).get(weapon,{})
+				hs_hint += "\n"+weapon+" · HS "+_live_hs(selected_stat)+" · K "+str(int(selected_stat.get("k",0)))
+				item.set_tooltip_text(data.size()-2,hs_hint)
+			item.set_tooltip_text(6,hs_hint)
 		item.set_icon(0,LevelBadge.texture(int(p["elo"])))
 		item.set_icon_max_width(0,LevelBadge.DM_SIZE)
 		item.set_metadata(0,str(p["id"]))
@@ -885,6 +901,11 @@ static func refresh(ui) -> void:
 		var kind := LoadoutArt.category(ui.dm_weapon)
 		category.add_theme_color_override("font_color",LoadoutArt.tint(ui.dm_weapon))
 		category.text=localize(ui,"ВИНТОВКА","RIFLE") if kind=="RIFLE" else (localize(ui,"СНАЙПЕР","SNIPER") if kind=="SNIPER" else localize(ui,"ПИСТОЛЕТ","PISTOL"))
+		category.tooltip_text=""
+		if connected:
+			var selected_stat: Dictionary = active.get("weapon_stats",{}).get(ui.dm_weapon,{})
+			category.text += " · HS "+_live_hs(selected_stat)
+			category.tooltip_text=localize(ui,"HS только с этим оружием за текущую сессию","HS only with this weapon in the current session")
 	var energy := root.find_child("DMEnergy",true,false) as Label
 	energy.text = localize(ui,"Энергия %d/100","Energy %d/100")%int(Calendar.state(c)["energy"])
 	var fatigue_label := root.find_child("DMFatigue",true,false) as Label
@@ -898,10 +919,12 @@ static func refresh(ui) -> void:
 	var stat := root.find_child("DMSessionStats",true,false) as Label
 	var summary: Dictionary = active if connected else s["last_session"]
 	stat.text = localize(ui,"Новая сессия","New session") if summary.is_empty() else (localize(ui,"LIVE · Текущая сессия","LIVE · Current session") if connected else localize(ui,"Последняя сессия","Last session"))+"  ·  %d min"%int(summary["minutes"])
-	var session_values := [str(int(summary.get("k",0))),str(int(summary.get("d",0))),"%.2f"%(float(summary.get("k",0))/maxf(1.0,float(summary.get("d",0)))),"%.0f%%"%(100.0*float(summary.get("hs",0))/maxf(1.0,float(summary.get("k",0))))]
+	var session_values := [str(int(summary.get("k",0))),str(int(summary.get("d",0))),"%.2f"%(float(summary.get("k",0))/maxf(1.0,float(summary.get("d",0)))),_live_hs(summary)]
 	for i in range(4):
 		var value := root.find_child("DMLiveValue"+["K","D","KD","HS"][i],true,false) as Label
-		if is_instance_valid(value): value.text="—" if summary.is_empty() else session_values[i]
+		if is_instance_valid(value):
+			value.text="—" if summary.is_empty() else session_values[i]
+			if i==3: value.tooltip_text=localize(ui,"HS за всю сессию, включая смену оружия","HS for the whole session, including weapon changes")
 	if connected and int(active.get("target_minutes",0))>0:
 		stat.text += "\n"+localize(ui,"Осталось %d мин","%d min remaining")%maxi(0,int(active["target_minutes"])-int(active["minutes"]))
 	var rhythm_label := root.find_child("DMRhythm",true,false) as Label

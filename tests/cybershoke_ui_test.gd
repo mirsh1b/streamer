@@ -105,6 +105,7 @@ func _run() -> void:
 	assert(last.get_icon(0).get_size()==Vector2(144,144))
 	assert(last.get_icon_max_width(0)==24)
 	assert(last.get_text(board.columns-1) in ["FREE","PREMIUM","ELITE","PRO"])
+	assert(last.get_text(board.columns-2)=="AK-47")
 	board.scroll_to_item(last,true)
 	await process_frame
 	await process_frame
@@ -186,7 +187,8 @@ func _run() -> void:
 	game.call("_refresh_time_controls")
 	var elapsed := int(DM.state(c)["session"]["minutes"])
 	assert(time_status.text.contains("%d мин"%elapsed) and not time_status.text.contains("%"))
-	assert((body.find_child("DMScoreboard",true,false) as Tree).columns==8)
+	var live_board := body.find_child("DMScoreboard",true,false) as Tree
+	assert(live_board.columns==9 and live_board.get_column_title(7)=="Оружие")
 	var rhythm := body.find_child("DMRhythm",true,false) as Label
 	assert(rhythm!=null and rhythm.text.contains("Фокус"))
 	assert((body.find_child("DMDuration",true,false) as OptionButton).disabled)

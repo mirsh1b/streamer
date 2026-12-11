@@ -289,18 +289,33 @@ static func specialist_bonus(p: Dictionary) -> float:
 		return 0.0
 	return 10.0+float(_personal_choice(p,"dm-familiarity",6))
 
+# Conditional chance that a kill is a headshot, not the chance to win a duel.
+# Each profile: base, precision slope, fatigue penalty, TAP, SPRAY, FLICK,
+# MOVEMENT, lower/upper probability bounds. Keep K/D and progression separate.
+const HS_PROFILES := {
+	"AK-47":[0.16,0.0050,0.0010,0.10,-0.05,0.00,-0.025,0.08,0.88],
+	"M4A1-S":[0.14,0.0048,0.0009,0.075,-0.025,0.00,-0.020,0.08,0.85],
+	"M4A4":[0.12,0.0048,0.0010,0.075,-0.035,0.00,-0.025,0.08,0.85],
+	"AWP":[0.055,0.0012,0.00035,0.012,0.0,0.005,-0.012,0.035,0.23],
+	"Desert Eagle":[0.25,0.0055,0.0011,0.10,0.0,0.015,-0.055,0.10,0.90],
+	"USP-S":[0.28,0.0052,0.0010,0.09,0.0,0.005,-0.035,0.10,0.90],
+	"Glock-18":[0.19,0.0048,0.0009,0.065,0.0,0.00,-0.010,0.08,0.85]
+}
+
 static func headshot_rate(p: Dictionary,weapon: String,style: String) -> float:
 	var a: Dictionary = Attributes.ensure(p)["attributes"]
-	return _headshot_from_attributes(a,weapon,style,0.0 if weapon=="AWP" else float(Form.ensure(p)["fatigue"]))
+	return _headshot_from_attributes(a,weapon,style,float(Form.ensure(p)["fatigue"]))
 
 static func _headshot_from_attributes(a: Dictionary,weapon: String,style: String,fatigue: float) -> float:
-	var precision := float(a["aim"])*0.45+float(a["crosshair"])*0.35+float(a["reaction"])*0.20
-	if weapon=="AWP":
-		return clampf(0.06+precision*0.0012,0.05,0.22)
-	var base := 0.16+precision*0.005
-	var weapon_bonus := 0.10 if weapon_mode(weapon)=="PISTOL" else 0.0
-	var style_bonus := 0.10 if style=="TAP" else (-0.04 if style=="SPRAY" else 0.0)
-	return clampf(base+weapon_bonus+style_bonus-fatigue*0.001,0.12,0.85)
+	var precision := clampf(float(a["aim"])*0.45+float(a["crosshair"])*0.35+float(a["reaction"])*0.20,0.0,100.0)
+	var profile: Array = HS_PROFILES.get(weapon,HS_PROFILES["AK-47"])
+	var style_bonus := 0.0
+	match style:
+		"TAP": style_bonus = float(profile[3])
+		"SPRAY": style_bonus = float(profile[4])
+		"FLICK": style_bonus = float(profile[5])
+		"MOVEMENT": style_bonus = float(profile[6])
+	return clampf(float(profile[0])+precision*float(profile[1])+style_bonus-clampf(fatigue,0.0,100.0)*float(profile[2]),float(profile[7]),float(profile[8]))
 
 static func consistency(p: Dictionary) -> float:
 	return clampf(float(Attributes.ensure(p).get("consistency",60.0)),0.0,100.0)
