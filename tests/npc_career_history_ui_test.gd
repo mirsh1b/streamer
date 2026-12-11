@@ -164,7 +164,9 @@ func _run() -> void:
 			(detail.find_child("EloHistoryNext",true,false) as Button).pressed.emit()
 			for frame in range(2): await process_frame
 	assert(seen_elo_rows.size()==20)
-	assert(preload("res://scripts/profile_match_analysis_ui.gd")._history_date({"day":0})=="04.01.2026")
+	var previous_day := Time.get_datetime_dict_from_unix_time(preload("res://scripts/career_calendar.gd").EPOCH-86400)
+	var expected_previous_day := "%02d.%02d.%04d"%[previous_day["day"],previous_day["month"],previous_day["year"]]
+	assert(preload("res://scripts/profile_match_analysis_ui.gd")._history_date({"day":0})==expected_previous_day)
 	(detail.find_child("ProfileMatchView_ROUNDS",true,false) as Button).pressed.emit()
 	for frame in range(4): await process_frame
 	(detail.find_child("ProfileMatchView_TABLE",true,false) as Button).pressed.emit()

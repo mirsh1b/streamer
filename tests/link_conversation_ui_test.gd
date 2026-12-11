@@ -148,11 +148,15 @@ func _run() -> void:
 		c["day"]=floori(float(stamp)/1440.0)+1
 		c["calendar"]["minute"]=posmod(stamp,1440)
 		print("PRESENCE ",stamp," ",Rules.presence(c,ids[0])," / ",Rules.presence(c,ids[1]))
-		if G.tick(c,func(id): return Rules.presence(c,id)):
-			delivered=true
-			break
-	assert(delivered,"At least one member should be available within the reply window")
-	assert(G.messages(c,key).back()["event"]=="DISCUSSION")
+		G.tick(c,func(id): return Rules.presence(c,id))
+		# tick() can also report read-receipt or visit changes. Wait for the
+		# actual NPC discussion event instead of treating any mutation as delivery.
+		for message in G.messages(c,key):
+			if message.get("event","")=="DISCUSSION":
+				delivered=true
+				break
+		if delivered: break
+	assert(delivered,"An NPC discussion reply should arrive within the reply window")
 	game.call("_set_social_tab","GROUPS")
 	await _shot("link_quality_discussion.png")
 	var search := game.find_child("LinkGroupHistorySearch",true,false) as LineEdit
