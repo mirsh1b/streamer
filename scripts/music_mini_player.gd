@@ -269,15 +269,22 @@ static func dock_fraction(area: Vector2,extent: Vector2,origin: Vector2) -> Vect
 	return Vector2(clampf(offset.x/travel.x,0.0,1.0) if travel.x>0.0 else 0.0,clampf(offset.y/travel.y,0.0,1.0) if travel.y>0.0 else 0.0)
 
 func _grip(parent: Control,node_name: String,height: float) -> void:
-	var grip:=Button.new()
+	# A drag handle is not a toggle button: consuming the release outside the
+	# original rectangle must not leave BaseButton in its pressed state.
+	var grip:=PanelContainer.new()
 	grip.name=node_name
-	grip.icon=_icon("grip")
-	grip.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	grip.custom_minimum_size=Vector2(26,height)
 	grip.mouse_default_cursor_shape=Control.CURSOR_MOVE
-	grip.focus_mode=Control.FOCUS_NONE
+	grip.mouse_filter=Control.MOUSE_FILTER_STOP
 	grip.tooltip_text="Перетащить радио / Drag radio"
+	grip.add_theme_stylebox_override("panel",_style(Color("#1a2b41"),BORDER,6,2))
 	parent.add_child(grip)
+	var glyph:=TextureRect.new()
+	glyph.texture=_icon("grip")
+	glyph.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	glyph.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	glyph.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	grip.add_child(glyph)
 	grip.gui_input.connect(func(event: InputEvent):
 		if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
 			drag_offset=overlay.get_local_mouse_position()-dock.position
