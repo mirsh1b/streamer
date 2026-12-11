@@ -9,10 +9,6 @@ const FIELD:="identity_knowledge_v1"
 const BRANCH:="_ranked_encounters"
 const REPLY_BRANCH:="_ranked_reply_baseline"
 const FAMILIAR_BRANCH:="_ranked_familiar_baseline"
-const FAMILIAR_DAYS:=12
-const FAMILIAR_SUBJECTS:=16
-const REPLY_DAYS:=12
-const REPLY_SUBJECTS:=32
 const WINDOW:=Refs.WINDOW # existing recent-match window, now per physical observer
 
 static func _dict(value: Variant) -> Dictionary:
@@ -112,14 +108,13 @@ static func _compare_encounters(c: Dictionary,observer: String,event: String,old
 	if not raw_ledger is Dictionary or raw_ledger.is_read_only(): return
 	var ledger: Dictionary=raw_ledger
 	for uid in targets:
-		var retained: Variant=ledger.get(uid,[])
-		if not retained is Array: continue
-		# A late settlement must not erase a newer day's established memory.
+		var retained: Dictionary=_memory_history(ledger.get(uid,[]))
 		if _newer_sample(retained,day): continue
-		for row in retained:
-			if not row is Dictionary or not _integer(row.get("day")): continue
-			var date:=int(row["day"])
-			if date>=maxi(1,day-Suspicion.WINDOW) and date<day:
+		var retained_days: Dictionary=retained["days"]
+		# Only the live suspicion window is read for inference; older evidence stays stored.
+		for date in range(maxi(1,day-Suspicion.WINDOW),day):
+			var row: Variant=retained_days.get(str(date))
+			if row is Dictionary:
 				var clean:=_compact_sample(row,date)
 				if not clean.is_empty(): targets[uid][date]=clean
 	for prior in old:
@@ -154,17 +149,13 @@ static func _compare_encounters(c: Dictionary,observer: String,event: String,old
 			var compact:=_compact_sample(now,day)
 			if compact.is_empty(): continue
 			compact["map"]=current["map"]
-			var remembered: Dictionary={}
 			for date in targets[uid]:
 				var sample: Dictionary=targets[uid][date]
 				var clean:=_compact_sample(sample,int(date))
-				if not clean.is_empty(): remembered[int(date)]=clean
-			remembered[day]=compact
-			var dates:=remembered.keys()
-			dates.sort()
-			var rows: Array=[]
-			for date in dates.slice(-FAMILIAR_DAYS): rows.append(remembered[date])
-			ledger[uid]=rows
+				if not clean.is_empty(): retained_days[str(int(date))]=clean
+			retained_days[str(day)]=compact
+			retained["last_day"]=maxi(int(retained.get("last_day",0)),day)
+			ledger[uid]=retained
 		if samples.size()<3: continue
 		var ratings: Array=[]
 		var hs_rates: Array=[]
@@ -195,18 +186,7 @@ static func _compare_encounters(c: Dictionary,observer: String,event: String,old
 			if role_changed or difference>=0.30 or (difference<=0.10 and now.get("role","")==known_role and not known_role.is_empty()):
 				Suspicion.observe(c,observer,str(uid),"ranked:"+event,day,"STYLE",role_changed or difference>=0.30)
 
-	# Keep a bounded, observer-local memory; do not retain extra full cards.
-	var ages: Dictionary={}
-	for uid in ledger.keys():
-		var newest:=0
-		if ledger[uid] is Array:
-			for row in ledger[uid]:
-				if row is Dictionary and _integer(row.get("day")) and int(row["day"])>0: newest=maxi(newest,int(row["day"]))
-		if newest<maxi(1,day-Suspicion.WINDOW): ledger.erase(uid)
-		else: ages[uid]=newest
-	var subjects:=ages.keys()
-	subjects.sort_custom(func(a,b):return int(ages[a])<int(ages[b]) if ages[a]!=ages[b] else str(a)<str(b))
-	while subjects.size()>FAMILIAR_SUBJECTS: ledger.erase(subjects.pop_front())
+	# Compact observer-local memories are lifetime records; no age or subject eviction.
 	if not ledger.is_empty(): local[FAMILIAR_BRANCH]=ledger
 	elif local.has(FAMILIAR_BRANCH): local.erase(FAMILIAR_BRANCH)
 
@@ -232,13 +212,14 @@ static func _remember_replies(c: Dictionary,local: Dictionary,observer: String,e
 		var account: Dictionary=view["accounts"][uid]
 		var kind:=_reply_kind(account.get("responses",[]))
 		if kind.is_empty(): continue
-		var history: Variant=ledger.get(uid,[])
-		if not history is Array or _newer_sample(history,day): continue
+		var history: Dictionary=_memory_history(ledger.get(uid,[]))
+		if _newer_sample(history,day): continue
+		var history_days: Dictionary=history["days"]
 		var by_day: Dictionary={}
-		for raw in history:
-			if not raw is Dictionary or not _integer(raw.get("day")) or not _event(raw.get("event")) or not raw.get("kind") in ["COOPERATIVE","HOSTILE"]: continue
-			var date:=int(raw["day"])
-			if date>=maxi(1,day-Suspicion.WINDOW) and date<=day: by_day[date]=raw
+		for date in range(maxi(1,day-Suspicion.WINDOW),day+1):
+			var raw: Variant=history_days.get(str(date))
+			if raw is Dictionary and _event(raw.get("event")) and raw.get("kind") in ["COOPERATIVE","HOSTILE"]:
+				by_day[date]=raw
 		# A second incident on the same day cannot manufacture another clue.
 		if by_day.has(day): continue
 		var counts: Dictionary={"COOPERATIVE":0,"HOSTILE":0}
@@ -248,30 +229,32 @@ static func _remember_replies(c: Dictionary,local: Dictionary,observer: String,e
 		if int(counts[dominant])>=3 and int(counts[dominant])*4>=total*3:
 			Suspicion.observe(c,observer,str(uid),"ranked:"+event,day,"COMMUNICATION",kind!=dominant)
 		by_day[day]={"day":day,"event":event,"kind":kind}
-		var days:=by_day.keys()
-		days.sort()
-		var rows: Array=[]
-		for date in days.slice(-REPLY_DAYS): rows.append(by_day[date])
-		ledger[uid]=rows
-	# Evict stale baselines first, then least recently heard accounts.
-	var ages: Dictionary={}
-	for uid in ledger.keys():
-		var newest:=0
-		if ledger[uid] is Array:
-			for raw in ledger[uid]:
-				if raw is Dictionary and _integer(raw.get("day")) and int(raw["day"])>0: newest=maxi(newest,int(raw["day"]))
-		if newest<maxi(1,day-Suspicion.WINDOW): ledger.erase(uid)
-		else: ages[uid]=newest
-	var subjects:=ages.keys()
-	subjects.sort_custom(func(a,b):return int(ages[a])<int(ages[b]) if ages[a]!=ages[b] else str(a)<str(b))
-	while subjects.size()>REPLY_SUBJECTS: ledger.erase(subjects.pop_front())
+		for date in by_day:
+			history_days[str(int(date))]=by_day[date]
+		history["last_day"]=maxi(int(history.get("last_day",0)),day)
+		ledger[uid]=history
+	# Compact response memories remain attached to every observer/account for life.
 	if not ledger.is_empty(): local[REPLY_BRANCH]=ledger
 
 static func _newer_sample(rows: Variant,day: int) -> bool:
-	if not rows is Array: return false
-	for row in rows:
-		if row is Dictionary and _integer(row.get("day")) and int(row["day"])>day: return true
+	if rows is Dictionary and rows.get("days") is Dictionary:
+		return int(rows.get("last_day",0))>day
+	if rows is Array:
+		for row in rows:
+			if row is Dictionary and _integer(row.get("day")) and int(row["day"])>day: return true
 	return false
+
+static func _memory_history(value: Variant) -> Dictionary:
+	if value is Dictionary and value.get("days") is Dictionary:
+		return value
+	var days: Dictionary={}
+	if value is Array:
+		for row in value:
+			if row is Dictionary and _integer(row.get("day")) and int(row["day"])>0:
+				days[str(int(row["day"]))]=row.duplicate(true)
+	var newest:=0
+	for raw_day in days.keys(): newest=maxi(newest,int(str(raw_day)))
+	return {"days":days,"last_day":newest}
 
 static func _rating_value(value: Variant) -> bool:
 	return (value is int or value is float) and is_finite(float(value)) and float(value)>=0.0 and float(value)<=5.0

@@ -1,6 +1,7 @@
 extends SceneTree
 const E=preload("res://scripts/identity_social_events.gd")
 const K=preload("res://scripts/identity_knowledge.gd")
+const Memory=preload("res://scripts/identity_encounter_memory.gd")
 var checks:=0
 var failures:=0
 func ck(label: String,ok: bool) -> void:
@@ -79,5 +80,27 @@ func _initialize() -> void:
 	ck("conflicting incoming rows rejected",E.mark_receipts(actual,"you","npc_6",[blocked[0],fake_incoming],[blocked[1]],[],1440)==0 and blocked[1]["delivery"]=="UNREAD")
 	ck("missing mirror does not invent evidence",E.mark_receipts(actual,"you","npc_6",[blocked[0]],[],[],1440)==0 and K.evidence(actual,"you","npc_6","link_name").is_empty())
 	ck("retained feed mirror sufficient",E.mark_receipts(actual,"you","npc_6",[blocked[0]],[],[blocked[1]],1440)==1 and K.evidence(actual,"you","npc_6","link_name").size()==1)
+	var familiar_local: Dictionary={}
+	var familiar_ledger: Dictionary={}
+	var familiar_accounts: Dictionary={}
+	for i in range(20):
+		var uid: String="familiar_%d"%i
+		familiar_ledger[uid]=[{"day":1,"map":"MIRAGE","role":"AWP","rating":1.1,"rating_model_version":1,"kills":20,"headshots":10}]
+		familiar_accounts[uid]={"team":0,"rating":1.2,"rating_model_version":1,"kills":20,"headshots":10,"role":"AWP"}
+	familiar_local[Memory.FAMILIAR_BRANCH]=familiar_ledger
+	Memory._compare_encounters({}, "observer", "event_1000", [], 1000, {}, familiar_local, {"accounts":familiar_accounts,"own_team":0,"map":"MIRAGE"}, {})
+	var familiar_saved: Dictionary=familiar_local[Memory.FAMILIAR_BRANCH]
+	ck("lifetime familiarity retains old days and more than 16 peers",familiar_saved.size()==20 and familiar_saved["familiar_0"]["days"].has("1") and familiar_saved["familiar_0"]["days"].has("1000"))
+	var reply_local: Dictionary={}
+	var reply_ledger: Dictionary={}
+	var reply_accounts: Dictionary={}
+	for i in range(40):
+		var uid: String="reply_%d"%i
+		reply_ledger[uid]=[{"day":1,"event":"event_old","kind":"COOPERATIVE"}]
+		reply_accounts[uid]={"responses":["FOCUS"]}
+	reply_local[Memory.REPLY_BRANCH]=reply_ledger
+	Memory._remember_replies({},reply_local,"observer","event_1000",1000,{"accounts":reply_accounts})
+	var replies_saved: Dictionary=reply_local[Memory.REPLY_BRANCH]
+	ck("lifetime reply memory retains old days and more than 32 peers",replies_saved.size()==40 and replies_saved["reply_0"]["days"].has("1") and replies_saved["reply_0"]["days"].has("1000"))
 	print("RESULT ",checks-failures,"/",checks)
 	quit(1 if failures else 0)
