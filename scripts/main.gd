@@ -6593,7 +6593,7 @@ func _aim_find() -> void:
 			aim_opponent = str(ids[0])
 			break
 		if waited==30: break
-		_advance_clock(3,true)
+		await _advance_clock(3,true)
 		waited += 3
 	activity_busy = false
 	aim_notice = ("Соперники сейчас недоступны.") if aim_opponent.is_empty() else ""
