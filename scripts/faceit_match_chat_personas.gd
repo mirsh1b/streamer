@@ -809,6 +809,7 @@ static func freeze(account_uid: String,handle: String,category: String,role: Str
 		out["signature"]=row[4].duplicate()
 		out["kind"]=row[5]
 	# No source URL, real handle or identity key is carried into a match.
+	if out.has("ru"): out["en"]=out["ru"]
 	return out
 
 static func weight(voice: Dictionary,topic: String,channel: String,same_party: bool) -> float:
@@ -824,7 +825,8 @@ static func response_factor(voice: Dictionary) -> float:
 
 static func _pair(bank: Array,name: String,rng: RandomNumberGenerator) -> Dictionary:
 	var row: Array=bank[rng.randi_range(0,bank.size()-1)]
-	return {"ru":str(row[0]).replace("{name}",name),"en":str(row[1]).replace("{name}",name)}
+	var text := str(row[0]).replace("{name}",name)
+	return {"ru":text,"en":text}
 
 static func render(words: Dictionary,voice: Dictionary,topic: String,channel: String,name: String,rng: RandomNumberGenerator,same_party: bool=false) -> Dictionary:
 	var p: Dictionary=voice.get("persona",{})
@@ -840,7 +842,7 @@ static func render(words: Dictionary,voice: Dictionary,topic: String,channel: St
 	if sig is Array and sig.size()==2 and rng.randf()<lerpf(0.19,0.42,float(p.get("initiative",50))/100.0):
 		# The personal line is a non-specific suggestion, not a quotation.
 		# Do not append it to existing long multi-part messages.
-		for i in range(2):
+		for i in range(1):
 			var lang := "ru" if i==0 else "en"
 			var current := str(out.get(lang,""))
 			if current.length()>70: continue
@@ -849,6 +851,7 @@ static func render(words: Dictionary,voice: Dictionary,topic: String,channel: St
 			out[lang]=current+(" " if current.ends_with(".") or current.ends_with("!") or current.ends_with("?") else ". ")+suffix
 	elif topic in ["LOSS","DRY"] and rng.randf()<brevity*0.003:
 		return _pair(SHORT,name,rng)
+	if out.has("ru"): out["en"]=out["ru"]
 	return out
 
 # V5 delivery: use the frozen individual parameters, never current roster
@@ -884,7 +887,7 @@ static func _cadence(words: Dictionary,voice: Dictionary,name: String,channel: S
 	var register := int(p.get("register",0))
 	var rhythm := int(p.get("rhythm",0))
 	var emphasis := float(p.get("expressiveness",50))
-	for lang in ["ru","en"]:
+	for lang in ["ru"]:
 		var line := str(out.get(lang,"")).strip_edges()
 		if line.is_empty(): continue
 		if register==0 and line.ends_with("."): line=line.left(line.length()-1)
@@ -894,6 +897,7 @@ static func _cadence(words: Dictionary,voice: Dictionary,name: String,channel: S
 			line=line.trim_suffix(".").trim_suffix("!")+"!"
 		if channel=="TEAM" and same_party and topic=="HELLO" and float(p.get("familiarity",50))>65.0 and line.length()<65 and not line.ends_with(")") and not line.ends_with("!"): line+=" :)"
 		out[lang]=line
+	if out.has("ru"): out["en"]=out["ru"]
 	return out
 
 static func render_v5(words: Dictionary,voice: Dictionary,topic: String,channel: String,name: String,rng: RandomNumberGenerator,same_party: bool) -> Dictionary:
@@ -914,7 +918,7 @@ static func render_v5(words: Dictionary,voice: Dictionary,topic: String,channel:
 				var bank: Array=TEAM_CLOSERS.get(str(p.get("theme","COMPOSURE")),TEAM_CLOSERS["COMPOSURE"])
 				suffix=bank[rng.randi_range(0,bank.size()-1)]
 		if suffix.size()==2:
-			for i in range(2):
+			for i in range(1):
 				var lang := "ru" if i==0 else "en"
 				var line := str(out.get(lang,""))
 				var extra := str(suffix[i])
@@ -933,7 +937,7 @@ static func reply_v5(words: Dictionary,voice: Dictionary,topic: String,channel: 
 	# Exact recipient still resides in message metadata. Some ordinary
 	# acquaintances omit a redundant name in very short acknowledgements.
 	if same_party and topic in ["THANKS","PRAISE","APOLOGY","HELP"] and float(p.get("addressing",50))<30.0 and rng.randf()<0.5:
-		for lang in ["ru","en"]:
+		for lang in ["ru"]:
 			var line := str(out.get(lang,""))
 			var suffix := ", "+name
 			if line.ends_with(suffix): out[lang]=line.trim_suffix(suffix)
