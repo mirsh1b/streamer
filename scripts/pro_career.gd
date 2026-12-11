@@ -527,7 +527,8 @@ static func tick(c: Dictionary, recovery: int = 0) -> void:
 					Mail.send(c,"salary:%s:%d"%[employer,day],"INFO",str(employer),"SALARY",str(pending[employer]))
 				pending.clear()
 			mail_state["salary_by_club"]=pending
-		if day >= int(contract["end"]):
+		var official_pending: bool=c.get("tournaments",{}).get("pending_people",{}).has("you")
+		if day >= int(contract["end"]) and not official_pending:
 			if not s["loan"].is_empty():
 				var parent: Dictionary = s["loan"]["parent"]
 				if contract.has("agent_fee_remainder"): parent["agent_fee_remainder"] = contract["agent_fee_remainder"]
@@ -542,7 +543,7 @@ static func tick(c: Dictionary, recovery: int = 0) -> void:
 					release(c,"Parent contract expired")
 			else:
 				release(c, "Contract expired")
-		elif int(s["bench_since"]) > 0 and not Injuries.blocked(c,day):
+		elif int(s["bench_since"]) > 0 and not official_pending and not Injuries.blocked(c,day):
 			s["confidence"] = mini(100, int(s["confidence"]) + recovery)
 			var contest: Dictionary = _market_script().competition(c,str(contract["tag"]))
 			if int(s["confidence"]) >= 55 and float(contest["score"]) >= float(contest["best"])-4.0:

@@ -26,7 +26,7 @@ const PAIRS := [[0, 1], [1, 2], [0, 2]]
 static func state(c: Dictionary) -> Dictionary:
 	var s: Dictionary = c.get("tournaments", {}) if c.get("tournaments", {}) is Dictionary else {}
 	var today := int(c.get("day", 1))
-	var defaults := {"next_start": Activity.cup_start_on_or_after(today+2), "last_day": today, "edition": 0, "events": [], "archive": [], "clubs": {}, "player_prize": 0, "player_titles": 0}
+	var defaults := {"next_start": Activity.cup_start_on_or_after(today+2), "last_day": today, "edition": 0, "events": [], "archive": [], "clubs": {}, "player_prize": 0, "player_titles": 0, "pending_series":[], "pending_people":{}}
 	for key in defaults:
 		var old = s.get(key)
 		var fallback = defaults[key]
@@ -142,45 +142,196 @@ static func _series(c: Dictionary, event: Dictionary, a: String, b: String, day:
 		CSMeta.freeze(lobby,day)
 		# BO3 maps remain sequential: condition and lineups can change after a map.
 		var result := Sim.new().simulate_match(c if not player_tag.is_empty() else {}, map_name, int(rng.randi()), lobby)
-		if not result.get("anticheat_evidence",{}).is_empty():
-			var moderation: Script=load("res://scripts/faceit_moderation.gd")
-			moderation.observe_anticheat(c,result,day,"pro:%d:%s:%s:%s:%s" % [day,a,b,map_name,str(result.get("our_score",0))+":"+str(result.get("enemy_score",0))])
-		Chemistry.record(c,result,day)
-		var a_score := int(result["our_score"])
-		var b_score := int(result["enemy_score"])
-		var board: Array = result["scoreboard"]
 		var duration:=Activity.LifeTime.map_minutes(result["rounds"].size())
 		var kind: String="TEAM MATCH DAY" if bool(event.get("regular",false)) else "IN TOURNAMENT"
-		Activity.reserve_roster(c,board,day,Activity.LifeTime.FIXTURE_TIME+elapsed,duration,kind)
+		Activity.reserve_roster(c,result["scoreboard"],day,Activity.LifeTime.FIXTURE_TIME+elapsed,duration,kind)
 		elapsed+=duration
-		ProStats.record(c,result,day,a,b,str(event["tier"]),str(event["name"]),ours,theirs)
-		var regular := bool(event.get("regular",false))
-		if not player_tag.is_empty():
-			result["opponent"] = second["name"]
-			result["official_cup"] = not regular
-			Pro.record(c, false, result)
-			if not regular and (bool(event.get("major",false)) or "major" in str(event.get("name","")).to_lower().split(" ")):
-				Memories.unlock(c,"MAJOR",day,str(event["name"]))
-			var career_state := ContractData.state(c)
-			if not regular: career_state["tournament_maps"] = int(career_state["tournament_maps"])+1
-			if not career_state["history"].is_empty():
-				career_state["history"][0]["tournament"] = event["name"]
-		if not regular: Awards.track_map(event, board, ours, theirs, a, b, a_score > b_score, is_final)
-		for row in board:
-			row["map"] = map_name
-			row["score"] = "%d:%d" % [a_score,b_score] if int(row["team"])==0 else "%d:%d" % [b_score,a_score]
-		var form_board: Array = board
-		Market.record_map(c,a,form_board,a_score>b_score,int(rng.randi()))
-		Market.record_map(c,b,form_board,b_score>a_score,int(rng.randi()))
-		var source := "TEAM" if regular else "TOURNAMENT"
-		Life.record_pro(c, a, ours, a_score > b_score, board,map_name,source,day,result["rounds"].size())
-		Life.record_pro(c, b, theirs, b_score > a_score, board,map_name,source,day,result["rounds"].size())
+		_settle_map(c,event,a,b,day,is_final,player_tag,str(second["name"]),ours,theirs,result,rng)
+		var a_score:=int(result["our_score"])
+		var b_score:=int(result["enemy_score"])
 		wins_a += int(a_score > b_score)
 		wins_b += int(b_score > a_score)
 		round_diff += a_score - b_score
 		maps.append({"map": map_name, "a": a_score, "b": b_score, "engine_version": result["engine_version"], "round_count": result["rounds"].size(), "duration_minutes":duration, "overtime_rules_version":int(result.get("overtime_rules_version",2)), "rating_model_version":int(result.get("rating_model_version",1))})
 	var winner := forfeit_winner if forfeit else (a if wins_a > wins_b else b)
 	return {"forfeit":forfeit,"day": day, "a": a, "b": b, "a_maps": wins_a, "b_maps": wins_b, "maps": maps, "winner": winner, "round_diff": round_diff, "final": is_final, "player_tag": player_tag if not maps.is_empty() else "", "duration_minutes":elapsed}
+
+# Both clocked and legacy series use exactly the same settlement path.
+static func _settle_map(c: Dictionary,event: Dictionary,a: String,b: String,day: int,is_final: bool,player_tag: String,opponent_name: String,ours: Array,theirs: Array,result: Dictionary,rng: RandomNumberGenerator) -> void:
+	var map_name:=str(result["map"])
+	if not result.get("anticheat_evidence",{}).is_empty():
+		var moderation: Script=load("res://scripts/faceit_moderation.gd")
+		moderation.observe_anticheat(c,result,day,"pro:%d:%s:%s:%s:%s" % [day,a,b,map_name,str(result.get("our_score",0))+":"+str(result.get("enemy_score",0))])
+	Chemistry.record(c,result,day)
+	var a_score := int(result["our_score"])
+	var b_score := int(result["enemy_score"])
+	var board: Array = result["scoreboard"]
+	ProStats.record(c,result,day,a,b,str(event["tier"]),str(event["name"]),ours,theirs)
+	var regular := bool(event.get("regular",false))
+	if not player_tag.is_empty():
+		result["opponent"] = opponent_name
+		result["official_cup"] = not regular
+		Pro.record(c, false, result)
+		if not regular and (bool(event.get("major",false)) or "major" in str(event.get("name","")).to_lower().split(" ")):
+			Memories.unlock(c,"MAJOR",day,str(event["name"]))
+		var career_state := ContractData.state(c)
+		if not regular: career_state["tournament_maps"] = int(career_state["tournament_maps"])+1
+		if not career_state["history"].is_empty():
+			career_state["history"][0]["tournament"] = event["name"]
+	if not regular: Awards.track_map(event, board, ours, theirs, a, b, a_score > b_score, is_final)
+	for row in board:
+		row["map"] = map_name
+		row["score"] = "%d:%d" % [a_score,b_score] if int(row["team"])==0 else "%d:%d" % [b_score,a_score]
+	var form_board: Array = board
+	Market.record_map(c,a,form_board,a_score>b_score,int(rng.randi()))
+	Market.record_map(c,b,form_board,b_score>a_score,int(rng.randi()))
+	var source := "TEAM" if regular else "TOURNAMENT"
+	Life.record_pro(c, a, ours, a_score > b_score, board,map_name,source,day,result["rounds"].size())
+	Life.record_pro(c, b, theirs, b_score > a_score, board,map_name,source,day,result["rounds"].size())
+
+# Persist the real engine result for one map at a time. Never precompute
+# the next BO3 map before the previous map's condition/chemistry is applied.
+static func _clock_event(s: Dictionary,job: Dictionary) -> Dictionary:
+	if bool(job["regular"]): return {"name":"Regular club fixture","tier":job["tier"],"regular":true}
+	for event in s.get("events",[]):
+		if int(event.get("edition",-1))==int(job["edition"]) and str(event.get("tier",""))==str(job["tier"]): return event
+	return {}
+
+static func _compact_lineup(lineup: Array) -> Array:
+	var result: Array=[]
+	for p in lineup:
+		result.append({"id":str(p["id"]),"name":str(p.get("name",p["id"])),"development":{"age":int(p.get("development",{}).get("age",0))}})
+	return result
+
+static func _compact_result(result: Dictionary) -> Dictionary:
+	# Preserve actual round evidence and every field used by official settlement.
+	# Drop bulky duplicated player profiles from the lobby snapshot.
+	var out: Dictionary={}
+	for key in ["map","rounds","scoreboard","won","our_score","enemy_score","player_rating","engine_version","overtime_rules_version","rating_model_version","round_balance_model","chemistry_evidence","chemistry_recorded","incidents","anticheat_evidence"]:
+		if result.has(key): out[key]=result[key]
+	out["lobby"]={"chemistry":result.get("lobby",{}).get("chemistry",{})}
+	return out
+
+static func next_finish(c: Dictionary,at: int) -> int:
+	var next:=Activity.LifeTime.NONE
+	for job in c.get("tournaments",{}).get("pending_series",[]):
+		var end:=int(job.get("end",Activity.LifeTime.NONE))
+		if end>at and (next==Activity.LifeTime.NONE or end<next): next=end
+	return next
+
+static func _clock_complete(c: Dictionary,s: Dictionary,job: Dictionary,event: Dictionary,forfeit: bool=false,winner_override: String="") -> void:
+	if bool(job["regular"]): return
+	var a:=str(job["a"])
+	var b:=str(job["b"])
+	var winner:=winner_override if forfeit else (a if int(job["wins_a"])>int(job["wins_b"]) else b)
+	var match_data: Dictionary={"forfeit":forfeit,"day":int(job["day"]),"a":a,"b":b,"a_maps":int(job["wins_a"]),"b_maps":int(job["wins_b"]),"maps":job["maps"],"winner":winner,"round_diff":int(job["round_diff"]),"final":bool(job["final"]),"player_tag":str(job["player_tag"]) if bool(job["human_played"]) else "","duration_minutes":int(job.get("elapsed",0))}
+	_record(s,event,match_data)
+	if bool(job["final"]): _finish(c,s,event,match_data)
+
+static func _clock_map_start(c: Dictionary,s: Dictionary,job: Dictionary,event: Dictionary,at: int) -> bool:
+	var a:=str(job["a"])
+	var b:=str(job["b"])
+	var day:=floori(float(at)/1440.0)+1
+	var minute:=posmod(at,1440)
+	var live:=World.live_ids(c)
+	var calendar=load("res://scripts/career_calendar.gd")
+	var human: bool=not str(job["player_tag"]).is_empty() and str(c.get("pro_career",{}).get("contract",{}).get("tag",""))==a and not Injuries.blocked(c,day) and int(calendar.state(c)["energy"])>=calendar.MATCH_ENERGY and float(Activity.Form.ensure(c)["fatigue"])<calendar.FATIGUE_LIMIT
+	var unavailable:=func(p: Dictionary)->bool: return Activity.fixture_unavailable(c,p,day,minute,live)
+	var ours:=Market.lineup(c,a,human,unavailable)
+	var theirs:=Market.lineup(c,b,false,unavailable)
+	if ours.size()!=5 or theirs.size()!=5:
+		_clock_complete(c,s,job,event,true,a if ours.size()==5 else (b if theirs.size()==5 else ""))
+		return false
+	for member in ours+theirs:
+		var id:=str(member["id"])
+		if id=="you": continue
+		var person:=Activity.Accounts.owner(c,id)
+		Activity.recover_break(person,day,minute)
+		member["condition"]=Activity.Form.ensure(person).duplicate(true)
+	var rng:=RandomNumberGenerator.new()
+	rng.state=int(str(job["rng"]))
+	var map_name: String=MAPS[(int(job["day"])+job["maps"].size())%MAPS.size()]
+	var lobby: Dictionary={"ours":ours,"theirs":theirs,"our_avg":Pro.average(ours),"enemy_avg":Pro.average(theirs),"pro_tier":str(event["tier"])}
+	Market.prepare_lobby(lobby,map_name)
+	Chemistry.freeze(c,lobby,day)
+	CSMeta.freeze(lobby,day)
+	var result:=Sim.new().simulate_match(c if human else {},map_name,int(rng.randi()),lobby)
+	var duration:=Activity.LifeTime.map_minutes(result["rounds"].size())
+	var kind: String="TEAM MATCH DAY" if bool(job["regular"]) else "IN TOURNAMENT"
+	Activity.reserve_roster(c,result["scoreboard"],day,minute,duration,kind)
+	job["start"]=at
+	job["end"]=at+duration
+	job["duration"]=duration
+	job["elapsed"]=int(job.get("elapsed",0))+duration
+	job["rng"]=str(rng.state)
+	job["ours"]=_compact_lineup(ours)
+	job["theirs"]=_compact_lineup(theirs)
+	job["result"]=_compact_result(result)
+	job["human_map"]=human
+	if human:
+		job["human_played"]=true
+		calendar.charge_clocked_official(c)
+	# At the exact end timestamp the result is still pending until the
+	# calendar settles it. Do not let the live queue grab that participant.
+	for row in result["scoreboard"]:
+		s["pending_people"][str(row["id"])]={"end":at+duration,"kind":kind}
+	return true
+
+static func _clock_series(c: Dictionary,s: Dictionary,event: Dictionary,a: String,b: String,day: int,is_final: bool,allow_player: bool) -> void:
+	var player_tag:=_starter(c,a,b,day) if allow_player else ""
+	if player_tag==b:
+		var swap:=a
+		a=b
+		b=swap
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=("%d/%s/%s/%s"%[day,event["tier"],a,b]).hash()
+	var job: Dictionary={"a":a,"b":b,"day":day,"edition":int(event.get("edition",0)),"tier":str(event["tier"]),"regular":bool(event.get("regular",false)),"final":is_final,"target":2 if is_final else 1,"player_tag":player_tag,"human_played":false,"wins_a":0,"wins_b":0,"round_diff":0,"maps":[],"elapsed":0,"rng":str(rng.state)}
+	if _clock_map_start(c,s,job,event,Activity.LifeTime.stamp(day,Activity.LifeTime.FIXTURE_TIME)):
+		s["pending_series"].append(job)
+
+static func finish_due(c: Dictionary,at: int,tree: SceneTree=null) -> void:
+	var s: Dictionary=c.get("tournaments",{})
+	var jobs: Array=s.get("pending_series",[])
+	if jobs.is_empty(): return
+	jobs.sort_custom(func(a,b):return int(a["end"])<int(b["end"]))
+	var slice_started:=Time.get_ticks_usec()
+	while not jobs.is_empty() and int(jobs[0]["end"])<=at:
+		var job: Dictionary=jobs[0]
+		var event:=_clock_event(s,job)
+		if event.is_empty():
+			# Preserve unresolved evidence rather than award a fabricated event.
+			push_error("Pending official map has no matching event")
+			break
+		jobs.pop_front()
+		var result: Dictionary=job["result"]
+		for row in result["scoreboard"]:
+			s["pending_people"].erase(str(row["id"]))
+		var day:=floori(float(int(job["start"]))/1440.0)+1
+		var rng:=RandomNumberGenerator.new()
+		rng.state=int(str(job["rng"]))
+		var a:=str(job["a"])
+		var b:=str(job["b"])
+		var human: bool=bool(job["human_map"])
+		_settle_map(c,event,a,b,day,bool(job["final"]),a if human else "",str(Pro.team(b,c)["name"]),job["ours"],job["theirs"],result,rng)
+		job["rng"]=str(rng.state)
+		var a_score:=int(result["our_score"])
+		var b_score:=int(result["enemy_score"])
+		job["wins_a"]=int(job["wins_a"])+int(a_score>b_score)
+		job["wins_b"]=int(job["wins_b"])+int(b_score>a_score)
+		job["round_diff"]=int(job["round_diff"])+a_score-b_score
+		job["maps"].append({"map":str(result["map"]),"a":a_score,"b":b_score,"engine_version":result["engine_version"],"round_count":result["rounds"].size(),"duration_minutes":int(job["duration"]),"overtime_rules_version":int(result.get("overtime_rules_version",2)),"rating_model_version":int(result.get("rating_model_version",1))})
+		if human:
+			var calendar=load("res://scripts/career_calendar.gd")
+			var start: String="%s  %s"%[calendar.date_text(day),calendar.clock_text(posmod(int(job["start"]),1440))]
+			calendar.record(c,"OFFICIAL" if bool(job["regular"]) else "CLUB TOURNAMENT",start,"%s · %d:%d"%[str(result["map"]),a_score,b_score],int(job["end"]))
+		if maxi(int(job["wins_a"]),int(job["wins_b"]))>=int(job["target"]):
+			_clock_complete(c,s,job,event)
+		elif _clock_map_start(c,s,job,event,maxi(at,int(job["end"]))):
+			jobs.append(job)
+			jobs.sort_custom(func(x,y):return int(x["end"])<int(y["end"]))
+		if tree!=null and Time.get_ticks_usec()-slice_started>=8000:
+			await tree.process_frame
+			slice_started=Time.get_ticks_usec()
 
 static func _record(s: Dictionary, event: Dictionary, match_data: Dictionary) -> void:
 	event["matches"].append(match_data)
@@ -263,7 +414,7 @@ static func _pay_npc_prizes(c: Dictionary,e: Dictionary,tag: String,amount: int)
 		if Chronicle.prize(p,int(e["start"])+3,event_id,share): paid += share
 	if paid>0: Market.post(c,tag,"bonuses",-paid,int(e["start"])+3)
 
-static func advance(c: Dictionary, allow_player: bool = true, tree: SceneTree = null) -> void:
+static func advance(c: Dictionary, allow_player: bool = true, tree: SceneTree = null, clocked: bool=false) -> void:
 	var s := state(c)
 	var today := int(c["day"])
 	for day in range(int(s["last_day"]) + 1, today + 1):
@@ -275,13 +426,16 @@ static func advance(c: Dictionary, allow_player: bool = true, tree: SceneTree = 
 			var stage: int = int(day) - int(event["start"])
 			if stage >= 0 and stage < PAIRS.size():
 				var pair: Array = PAIRS[stage]
-				_record(s, event, _series(c, event, event["teams"][pair[0]], event["teams"][pair[1]], day, false, allow_player))
+				if clocked and day==today: _clock_series(c,s,event,event["teams"][pair[0]],event["teams"][pair[1]],day,false,allow_player)
+				else: _record(s,event,_series(c,event,event["teams"][pair[0]],event["teams"][pair[1]],day,false,allow_player))
 			elif stage == 3:
 				var ordered := standings(event)
 				event["finalists"] = ordered.slice(0, 2)
-				var result := _series(c, event, ordered[0], ordered[1], day, true, allow_player)
-				_record(s, event, result)
-				_finish(c, s, event, result)
+				if clocked and day==today: _clock_series(c,s,event,ordered[0],ordered[1],day,true,allow_player)
+				else:
+					var result := _series(c,event,ordered[0],ordered[1],day,true,allow_player)
+					_record(s,event,result)
+					_finish(c,s,event,result)
 		var slice_started := Time.get_ticks_usec()
 		var human_fixture := Activity.regular_fixture(c,day)
 		for fixture in Activity.regular_fixtures(c,day):
@@ -291,7 +445,8 @@ static func advance(c: Dictionary, allow_player: bool = true, tree: SceneTree = 
 				await tree.process_frame
 				slice_started=Time.get_ticks_usec()
 			var regular := {"name":"Regular club fixture","tier":fixture["tier"],"regular":true}
-			_series(c,regular,str(fixture["tag"]),str(fixture["opponent"]),day,false,allow_player)
+			if clocked and day==today: _clock_series(c,s,regular,str(fixture["tag"]),str(fixture["opponent"]),day,false,allow_player)
+			else: _series(c,regular,str(fixture["tag"]),str(fixture["opponent"]),day,false,allow_player)
 		s["last_day"] = day
 		# Direct catch-up simulations also close old award years, in calendar order.
 		Awards.close_before(c, day)

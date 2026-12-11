@@ -439,6 +439,7 @@ static func _market_day(c: Dictionary, day: int, index: Dictionary, tree: SceneT
 			if day < int(d["end"]):
 				continue
 			var p: Dictionary = index.get(str(d["id"]),{})
+			if c.get("tournaments",{}).get("pending_people",{}).has(str(d["id"])): continue
 			var role_count := 0
 			for member in roster:
 				if member["role"] == d["role"]:
@@ -511,7 +512,7 @@ static func _market_day(c: Dictionary, day: int, index: Dictionary, tree: SceneT
 				if same_role < 2:
 					continue
 				var p: Dictionary = index.get(str(d["id"]),{})
-				if p.is_empty() or moved_today.has(str(d["id"])) or not transfer_eligible(p,d,day,int(seller["tier"])):
+				if p.is_empty() or c.get("tournaments",{}).get("pending_people",{}).has(str(d["id"])) or moved_today.has(str(d["id"])) or not transfer_eligible(p,d,day,int(seller["tier"])):
 					continue
 				var value := _npc_score(p,d,c)
 				var local_best := 0.0

@@ -96,6 +96,13 @@ static func recent_count(c: Dictionary, kind: String) -> int:
 	s["activity_starts"]=kept
 	return count
 
+static func charge_clocked_official(c: Dictionary) -> void:
+	var s:=state(c)
+	add_energy(c,-MATCH_ENERGY)
+	s["matches"]=int(s["matches"])+1
+	s["matches_since_break"]=int(s["matches_since_break"])+1
+	mark_activity(c,"MATCH")
+
 static func mark_activity(c: Dictionary, kind: String, count: int = 1) -> void:
 	recent_count(c,kind)
 	var s := state(c)
@@ -268,7 +275,11 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 	var aim_window_day := -1
 	var aim_windows: Array = []
 	var forced_until:=LifeTime.latest_end(c)
-	TeamLife.finish_due(c,LifeTime.stamp(int(c["day"]),int(s["minute"])))
+	var initial_at:=LifeTime.stamp(int(c["day"]),int(s["minute"]))
+	if tree!=null: await Cups.finish_due(c,initial_at,tree)
+	else: Cups.finish_due(c,initial_at)
+	forced_until=maxi(forced_until,LifeTime.latest_end(c))
+	TeamLife.finish_due(c,initial_at)
 	while remaining>0 or forced_until>LifeTime.stamp(int(c["day"]),int(s["minute"])):
 		var minute := int(s["minute"])
 		var at:=LifeTime.stamp(int(c["day"]),minute)
@@ -277,6 +288,8 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 		if not forced and stop_requested.is_valid() and bool(stop_requested.call()): break
 		var step := mini(maxi(remaining,forced_until-at),1440-minute)
 		if forced: step=mini(step,forced_until-at)
+		var club_finish:=Cups.next_finish(c,at)
+		if club_finish>at: step=mini(step,club_finish-at)
 		var team_finish:=TeamLife.next_finish(c,at)
 		if team_finish>at: step=mini(step,team_finish-at)
 		for boundary in TeamLife.boundaries(c,int(c["day"])):
@@ -312,6 +325,10 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			sync_sleep_debt(c)
 		remaining = maxi(0,remaining-step)
 		TeamLife.finish_due(c,at+step)
+		if next_minute<1440:
+			if tree!=null: await Cups.finish_due(c,at+step,tree)
+			else: Cups.finish_due(c,at+step)
+			forced_until=maxi(forced_until,LifeTime.latest_end(c))
 		if clock_driven:
 			if tree!=null: await World.Life.advance_personal(c,int(c["day"]),int(s["minute"]),excluded if occupied else [],tree)
 			else: World.Life.advance_personal(c,int(c["day"]),int(s["minute"]),excluded if occupied else [])
@@ -324,16 +341,17 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			var regular := not Cups.Activity.regular_fixture(c,int(c["day"])).is_empty()
 			var allowed := not npc_only and not occupied and forced_until<=LifeTime.stamp(int(c["day"]),CUP_TIME) and not Injuries.blocked(c,int(c["day"])) and reserve > 0 and int(s["energy"]) >= MATCH_ENERGY * reserve and float(Form.ensure(c)["fatigue"]) + 12.0 * float(maxi(0, reserve - 1)) < FATIGUE_LIMIT
 			if tree!=null:
-				await Cups.advance(c,allowed,tree)
+				await Cups.advance(c,allowed,tree,clock_driven)
 			else:
-				Cups.advance(c, allowed)
+				Cups.advance(c,allowed,null,clock_driven)
+			forced_until=maxi(forced_until,LifeTime.latest_end(c))
 			var club_us := Time.get_ticks_usec()-evening_started
 			var amateur_started := Time.get_ticks_usec()
 			# Resolve ordinary paired mixes before the cup changes its reserved roster.
 			if clock_driven:
 				if tree!=null: await World.Life.advance_mix_fixtures(c,int(c["day"]),excluded if occupied else [],tree)
 				else: World.Life.advance_mix_fixtures(c,int(c["day"]),excluded if occupied else [])
-			var amateur_played := AmateurCircuit.advance(c,allowed)
+			var amateur_played := AmateurCircuit.advance(c,allowed and forced_until<=LifeTime.stamp(int(c["day"]),CUP_TIME))
 			var amateur_us := Time.get_ticks_usec()-amateur_started
 			if not profile.is_empty():
 				profile["club_evening_us"]=int(profile.get("club_evening_us",0))+club_us
@@ -391,6 +409,13 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			var previous_age := int(Attributes.ensure(c)["age"])
 			var previous_season := int(Rules.sync_season(c)["number"])
 			c["day"] = int(c.get("day", 1)) + 1
+			# Midnight counters reset before starting a possible next official map.
+			s["training"]=0
+			s["matches"]=0
+			s["aim"]=0
+			if tree!=null: await Cups.finish_due(c,at+step,tree)
+			else: Cups.finish_due(c,at+step)
+			forced_until=maxi(forced_until,LifeTime.latest_end(c))
 			Aim.Monthly.sync(c)
 			World.MonthlyLadder.close_before(c,int(c["day"]))
 			if not npc_only: Pro.injury_day(c)
@@ -402,9 +427,6 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			if not npc_only and age > previous_age:
 				record(c, "BIRTHDAY", stamp(c), "%d" % age)
 				Mail.send(c,"birthday:%d"%age,"INFO","NEXT ROUND","BIRTHDAY",str(age))
-			s["training"] = 0
-			s["matches"] = 0
-			s["aim"] = 0
 			# Archive the old season before any NPC plays on the new day.
 			var season := Rules.sync_season(c)
 			if int(season["number"]) != previous_season:

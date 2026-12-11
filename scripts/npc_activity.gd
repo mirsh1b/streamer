@@ -599,6 +599,8 @@ static func fixture_unavailable(c: Dictionary,p: Dictionary,day: int,minute: int
 		var personal: Dictionary=owner.get("npc_activity",{})
 		var at:=LifeTime.stamp(day,minute)
 		if int(personal.get("sleep_plan_day",LifeTime.NONE))==day and at>=int(personal.get("sleep_plan_start",at+1)) and at<int(personal.get("sleep_plan_end",at)): return true
+	var pending: Dictionary=c.get("tournaments",{}).get("pending_people",{}).get(id,{})
+	if not pending.is_empty() and LifeTime.stamp(day,minute)<=int(pending.get("end",LifeTime.NONE)): return true
 	if not LifeTime.status(owner,day,minute).is_empty() or dm_busy(c,id,day,minute) or aim_busy(owner,day,minute): return true
 	if include_pending and not commitment(c,owner,day,minute).is_empty(): return true
 	return false
@@ -618,6 +620,8 @@ static func commitment(c: Dictionary, p: Dictionary, day: int, minute: int = 0, 
 	if Injuries.blocked(p,day): return "INJURED"
 	var actual:=LifeTime.status(p,day,minute)
 	if not actual.is_empty(): return actual
+	var pending: Dictionary=c.get("tournaments",{}).get("pending_people",{}).get(str(p.get("id","")),{})
+	if not pending.is_empty() and LifeTime.stamp(day,minute)==int(pending.get("end",LifeTime.NONE)): return str(pending.get("kind","IN TOURNAMENT"))
 	if Athlete.is_athlete(p):
 		var duty:=Athlete.duty(p,day,minute)
 		if not duty.is_empty(): return duty
