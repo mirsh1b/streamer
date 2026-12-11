@@ -52,7 +52,7 @@ constexpr auto OBJ=GDEXTENSION_VARIANT_TYPE_OBJECT;
 // plus three phases of 19 exact power terms and one contact weight.
 constexpr int HEADER=114, STRIDE=82;
 constexpr int ROUND_TIMER_TICKS=12;
-constexpr int ROUND_TRACE_MAX_VALUES=320;
+constexpr int ROUND_TRACE_MAX_VALUES=384;
 struct Side {
     int a[5],n=5;
     bool has(int v) const {for(int i=0;i<n;++i)if(a[i]==v)return true;return false;}
