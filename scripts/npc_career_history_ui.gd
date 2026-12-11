@@ -7,6 +7,9 @@ const Finish = preload("res://scripts/faceit_profile_finish.gd")
 const Art = preload("res://scripts/visual_assets.gd")
 const Chronicle = preload("res://scripts/npc_career_history.gd")
 const Graph = preload("res://scripts/npc_career_history_chart.gd")
+const MatchDetails = preload("res://scripts/profile_match_details_ui.gd")
+const Accounts = preload("res://scripts/faceit_accounts.gd")
+const Pro = preload("res://scripts/pro_career.gd")
 const AwardsUI = preload("res://scripts/awards_ui.gd")
 const SeasonUI = preload("res://scripts/faceit_season_ui.gd")
 const INK := Color("#dbe6f2")
@@ -64,6 +67,7 @@ static func build(ui,parent: Control,p: Dictionary) -> Dictionary:
 	root.add_child(body)
 	var options := {"OVERVIEW":"Динамика","TEAMS":"Команды","MATCHES":"Лучшие матчи","PHASES":"Подъёмы и спады","SEASONS":"Сезоны","HONORS":"Награды"}
 	var id := str(p["id"])
+	report["profile_id"]=id
 	report["seasons"] = archived_seasons(ui.career,id)
 	for key in options:
 		var section := str(key)
@@ -75,6 +79,17 @@ static func build(ui,parent: Control,p: Dictionary) -> Dictionary:
 		tabs.add_child(button)
 	_render(ui,body,report,id,"OVERVIEW",0)
 	return report
+
+static func _open_match_record(ui,id: String,entry: Dictionary) -> void:
+	var profile: Dictionary=ui.career if id=="you" else Accounts.owner(ui.career,Accounts.owner_id(id))
+	if profile.is_empty(): profile={"id":id,"name":id}
+	if not profile.has("id"): profile["id"]=Accounts.owner_id(id)
+	if not profile.has("name"): profile["name"]=str(profile["id"])
+	MatchDetails.open(ui,profile,entry.duplicate(true))
+
+static func _open_team_record(ui,tag: String) -> void:
+	var club: Dictionary=Pro.team(tag,ui.career)
+	if not club.is_empty(): ui._open_club_page(tag)
 
 static func highlights(ui,parent: Control,report: Dictionary) -> void:
 	var card:=HUD.panel(ui,parent,"АРХИВ / ЛУЧШИЙ МАТЧ",Color("#465c65"))
@@ -100,6 +115,13 @@ static func highlights(ui,parent: Control,report: Dictionary) -> void:
 	_metric(ui,metrics,"K/D/A","%d/%d/%d"%[int(entry["kills"]),int(entry["deaths"]),int(entry["assists"])])
 	if int(entry.get("day",-999999))!=-999999:
 		line(ui,card,"Дата: "+archive_date(int(entry["day"])),MUTED,11)
+	var profile_id:=str(report.get("profile_id",""))
+	if not profile_id.is_empty():
+		var open_match: Button=ui._button("ОТКРЫТЬ ПРОТОКОЛ МАТЧА  ↗",_open_match_record.bind(ui,profile_id,entry.duplicate(true)),false)
+		open_match.tooltip_text="Открыть сохранённый протокол; недостающие данные не подменяются"
+		open_match.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		HUD.button(ui,open_match)
+		card.add_child(open_match)
 
 static func _render(ui,body: VBoxContainer,report: Dictionary,id: String,section: String,page: int) -> void:
 	var tabs: Node=body.get_parent().get_child(body.get_index()-1)
@@ -216,6 +238,12 @@ static func _list(ui,body: VBoxContainer,report: Dictionary,id: String,section: 
 			else:
 				date_caption=archive_date(int(row["day"]))+"  ·  "+match_date if not match_date.is_empty() else archive_date(int(row["day"]))+"  ·  Время начала не сохранено"
 			line(ui,info,str(row["source"])+"  ·  "+date_caption,MUTED,11)
+			var open_match: Button=ui._button("ОТКРЫТЬ МАТЧ  ↗",_open_match_record.bind(ui,id,row.duplicate(true)),false)
+			open_match.name="ChronicleMatchDetails_"+str(i)
+			open_match.custom_minimum_size.y=30
+			open_match.tooltip_text="Открыть подробный протокол матча"
+			HUD.button(ui,open_match)
+			info.add_child(open_match)
 			var kda:=VBoxContainer.new()
 			kda.custom_minimum_size.x=92
 			head.add_child(kda)
@@ -246,7 +274,15 @@ static func _list(ui,body: VBoxContainer,report: Dictionary,id: String,section: 
 			var content:=VBoxContainer.new()
 			content.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			timeline.add_child(content)
-			item=line(ui,content,title,color,15,true)
+			if section=="TEAMS" and not value.is_empty() and not value.begins_with("MIX:") and not Pro.team(value,ui.career).is_empty():
+				var team_link: Button=ui._button(title+"  ↗",_open_team_record.bind(ui,value),false)
+				team_link.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+				team_link.alignment=HORIZONTAL_ALIGNMENT_LEFT
+				team_link.tooltip_text=title+" · Открыть страницу команды"
+				HUD.button(ui,team_link)
+				content.add_child(team_link)
+			else:
+				item=line(ui,content,title,color,15,true)
 			var start_day:=int(row[0])
 			# Transitions mark the first day of the next stage; duration is exclusive of that boundary.
 			var span:=maxi(0,until-start_day+(1 if i==0 else 0))
