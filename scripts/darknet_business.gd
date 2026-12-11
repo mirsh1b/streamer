@@ -218,9 +218,12 @@ static func reserved_for(job: Dictionary,day: int) -> String:
 static func priority_workers(job: Dictionary,day: int) -> Array[String]:
 	var result: Array[String]=[]
 	var preferred:=reserved_for(job,day)
-	if preferred.is_empty(): return result
+	if preferred.is_empty() or preferred==str(job.get("client","")): return result
 	result.append(preferred)
-	for id in job.get("circle_workers",[]):
+	var circle: Variant=job.get("circle_workers",[])
+	if not circle is Array: return result
+	for id in circle:
+		if not id is String: continue
 		var worker:=str(id)
 		if not worker.is_empty() and worker!=str(job.get("client","")) and not result.has(worker):
 			result.append(worker)
