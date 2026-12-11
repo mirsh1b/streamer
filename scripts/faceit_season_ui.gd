@@ -1,4 +1,6 @@
 extends RefCounted
+const RoleDisplay = preload("res://scripts/role_choice.gd")
+const RoleWorld = preload("res://scripts/faceit_world.gd")
 
 const Awards = preload("res://scripts/faceit_season_awards.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
@@ -106,6 +108,7 @@ static func build(ui) -> void:
 		var player_title: Label=ui._label(loc(ui,"PLAYER","ИГРОК"),11,ui.MUTED,true)
 		player_title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		columns.add_child(player_title)
+		value(ui,columns,loc(ui,"ROLE","РОЛЬ"),70,ui.MUTED,11)
 		value(ui,columns,loc(ui,"LEVEL / ELO","УРОВЕНЬ / ELO"),128,ui.MUTED,11)
 		value(ui,columns,loc(ui,"GAIN","ПРИРОСТ"),60,ui.MUTED,11)
 		value(ui,columns,loc(ui,"GAMES","ИГРЫ"),44,ui.MUTED,11)
@@ -137,6 +140,10 @@ static func build(ui) -> void:
 			button.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
 			button.add_theme_stylebox_override("hover",ui._make_style(Color("#394654"),medal,4))
 			line.add_child(button)
+		var preferred := RoleDisplay.preferred(p)
+		if number==current:
+			preferred=RoleDisplay.preferred(c if bool(p["own"]) else RoleWorld.profile(c,id))
+		value(ui,line,preferred,70,RoleDisplay.ink(preferred),11)
 		line.add_child(Badge.make(int(p["elo"]),ui.ui_language=="ru",32,int(p["rank"])))
 		value(ui,line,"%d ELO"%int(p["elo"]),88,ui.ACCENT,15)
 		value(ui,line,"%+d"%int(p["gain"]),60,Color("#79cf98") if int(p["gain"])>=0 else Color("#eb7878"))

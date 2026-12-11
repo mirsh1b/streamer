@@ -1,4 +1,5 @@
 extends RefCounted
+const RoleDisplay = preload("res://scripts/role_choice.gd")
 
 const AgeUI = preload("res://scripts/player_age_ui.gd")
 const UISizes = preload("res://scripts/interface_ui.gd")
@@ -2204,7 +2205,14 @@ static func _ladder_row(ui, board: Control, p: Dictionary, rank: int, s: Diction
 	person.custom_minimum_size.x = 100
 	avatar(person,ui,str(p["id"]),24)
 	var profile: Dictionary = ui.career if own else World.profile(ui.career,str(p["id"]))
-	var nick := profile_link(ui,person,str(p["id"]),AgeUI.append_caption(str(p["name"]),profile,int(ui.career.get("day",1)),ui.ui_language),14,ORANGE if own else WHITE)
+	var identity := VBoxContainer.new()
+	identity.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	identity.add_theme_constant_override("separation",1)
+	person.add_child(identity)
+	var nick := profile_link(ui,identity,str(p["id"]),AgeUI.append_caption(str(p["name"]),profile,int(ui.career.get("day",1)),ui.ui_language),14,ORANGE if own else WHITE)
+	var preferred := RoleDisplay.preferred(profile)
+	var role_label := label(identity,preferred,11,RoleDisplay.ink(preferred))
+	role_label.tooltip_text=RoleDisplay.hint(preferred,ui.ui_language=="ru",false)
 	var age_hint := AgeUI.hint(profile,int(ui.career.get("day",1)),ui.ui_language)
 	if not age_hint.is_empty(): nick.tooltip_text += "\n"+age_hint
 	var npc_stat: Dictionary = s["npc_stats"].get(p["id"],{})

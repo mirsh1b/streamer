@@ -1,4 +1,6 @@
 extends RefCounted
+const RoleDisplay = preload("res://scripts/role_choice.gd")
+const RoleWorld = preload("res://scripts/faceit_world.gd")
 const L = preload("res://scripts/faceit_monthly_ladder.gd")
 const Editorial = preload("res://scripts/profile_editorial.gd")
 const Dates = preload("res://scripts/career_dates.gd")
@@ -119,6 +121,11 @@ static func podium(ui,p: Control,rows: Array,legacy: bool,live: bool) -> void:
 			b.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
 			b.add_theme_stylebox_override("hover",style(Color("#394654"),tint))
 			slot.add_child(b)
+		if not entry.is_empty():
+			var preferred := _shown_role(ui,entry,live)
+			var role_label := label(ui,slot,preferred,11,RoleDisplay.ink(preferred),true)
+			role_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+			role_label.tooltip_text=RoleDisplay.hint(preferred,ui.ui_language=="ru",false)
 		var rating:=row(slot,3)
 		rating.alignment=BoxContainer.ALIGNMENT_CENTER
 		if not entry.is_empty(): rating.add_child(LevelBadge.make(int(entry.get("elo",650)),ui.ui_language=="ru",32))
@@ -176,6 +183,7 @@ static func board(ui,p: Control,rows: Array,eligible: int,picker: OptionButton,l
 	cell(ui,h,"#",36,11,MUTED)
 	var title:=label(ui,h,w(ui,"PLAYER","ИГРОК"),11,MUTED,true)
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	cell(ui,h,w(ui,"ROLE","РОЛЬ"),68,11,MUTED)
 	cell(ui,h,"ELO",96,11,ORANGE)
 	if wide and not legacy: cell(ui,h,w(ui,"GAP","ДО ЛИДЕРА"),80,11,MUTED)
 	cell(ui,h,w(ui,"WINS","ПОБЕДЫ"),82,11,MUTED)
@@ -206,6 +214,8 @@ static func board(ui,p: Control,rows: Array,eligible: int,picker: OptionButton,l
 			if own: b.add_theme_color_override("font_color",ORANGE)
 			b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			h.add_child(b)
+		var preferred := _shown_role(ui,entry,live)
+		cell(ui,h,preferred,68,11,RoleDisplay.ink(preferred))
 		var rating:=row(h,4)
 		rating.custom_minimum_size.x=96
 		rating.alignment=BoxContainer.ALIGNMENT_CENTER
@@ -371,3 +381,9 @@ static func build(ui) -> void:
 			ui.set_meta("monthly_ladder_month",current)
 			ui._show_page("FACEIT_MONTHLY"),true)
 		history.add_child(back)
+
+# Historical standings do not contain a role snapshot in older saves.
+static func _shown_role(ui,entry: Dictionary,live: bool) -> String:
+	if entry.is_empty(): return "—"
+	if not live: return RoleDisplay.preferred(entry)
+	return RoleDisplay.preferred(ui.career if str(entry.get("id",""))=="you" else RoleWorld.profile(ui.career,str(entry.get("id",""))))

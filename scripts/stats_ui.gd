@@ -1,4 +1,5 @@
 extends RefCounted
+const RoleDisplay = preload("res://scripts/role_choice.gd")
 const ResultBadge=preload("res://scripts/match_result_badge.gd")
 const RankedGrief=preload("res://scripts/ranked_grief.gd")
 const Editorial = preload("res://scripts/profile_editorial.gd")
@@ -264,7 +265,8 @@ static func build_ladder(ui) -> void:
 		player_button.tooltip_text = AgeUI.append_caption(str(entry["name"]),person,int(career.get("day",1)),ui.ui_language)
 		_player_cell(ui, table, player_button, bool(entry.get("potential_account_buyer", false)), 120.0, bool(entry.get("potential_smurf", false)), "", int(entry["elo"]), int(entry["rank"]))
 		# Age is a visible metadata line inside the existing player cell, not a new column.
-		if not age.is_empty():
+		var preferred := RoleDisplay.preferred(career if entry["id"]=="you" else person)
+		if not age.is_empty() or preferred!="—":
 			var cell := table.get_child(table.get_child_count()-1) as Control
 			var wrapper := VBoxContainer.new()
 			wrapper.name="LadderPlayerIdentity"
@@ -277,7 +279,12 @@ static func build_ladder(ui) -> void:
 			age_label.name="LadderPlayerAge"
 			age_label.tooltip_text=AgeUI.hint(person,int(career.get("day",1)),ui.ui_language)
 			age_label.mouse_filter=Control.MOUSE_FILTER_PASS
-			wrapper.add_child(age_label)
+			if not age.is_empty(): wrapper.add_child(age_label)
+			else: age_label.free()
+			var role_label: Label=ui._label(preferred,11,RoleDisplay.ink(preferred),true)
+			role_label.name="LadderPlayerRole"
+			role_label.tooltip_text=RoleDisplay.hint(preferred,ui.ui_language=="ru",false)
+			wrapper.add_child(role_label)
 		_cells(ui, table, [str(LevelBadge.level(int(entry["elo"]))), str(int(entry["elo"])), "%+d" % int(entry["season_gain"]), str(played), "%.0f%%" % float(entry["winrate"]) if has_stats else "—", ("%.2f" % float(entry["kd"])) if bool(entry.get("kd_available",false)) else "—", "%.0f%%" % float(entry["hs"]) if has_stats else "—", "%.1f" % float(entry["adr"]) if float(entry["adr"]) >= 0.0 else "—", "%.2f" % float(entry["rating"]) if float(entry["rating"]) >= 0.0 else "—"], color)
 		var kd_cell := table.get_child(table.get_child_count()-4) as Label
 		if kd_cell!=null:

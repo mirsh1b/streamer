@@ -1,4 +1,5 @@
 extends RefCounted
+const RoleDisplay = preload("res://scripts/role_choice.gd")
 const Editorial = preload("res://scripts/profile_editorial.gd")
 const BanCalendar = preload("res://scripts/career_calendar.gd")
 const ScoutHUD = preload("res://scripts/profile_scout_hud.gd")
@@ -290,6 +291,12 @@ static func party(ui, card: Control) -> void:
 			name_link.alignment=HORIZONTAL_ALIGNMENT_CENTER
 			name_link.custom_minimum_size.y=28
 			content.add_child(name_link)
+			var preferred := RoleDisplay.preferred(ui.career if id=="you" else profile)
+			var role_label: Label=ui._label(preferred,12,RoleDisplay.ink(preferred),true)
+			role_label.name="FaceitPartyRole"
+			role_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+			role_label.tooltip_text=RoleDisplay.hint(preferred,ui.ui_language=="ru",false)
+			content.add_child(role_label)
 			var rating:=int(ui.career["elo"]) if id=="you" else int(profile.get("elo",0))
 			var level_row:=HBoxContainer.new()
 			level_row.alignment=BoxContainer.ALIGNMENT_CENTER
