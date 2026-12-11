@@ -150,7 +150,9 @@ static func _metric(ui, parent: Control, name: String, value: String, note: Stri
 
 static func build_ladder(ui) -> void:
 	var career: Dictionary = ui.career
-	var rankings: Array = Stats.rankings(career)
+	# Only statistic-based ordering needs the entire population’s recent history.
+	var detailed := str(ui.ladder_sort) not in ["ELO","SEASON ELO","MATCHES"]
+	var rankings: Array = Stats.rankings(career,detailed)
 	var own_rank := 0
 	for entry in rankings:
 		if entry["id"] == "you":
@@ -245,6 +247,7 @@ static func build_ladder(ui) -> void:
 	var offset := int(ui.ladder_page) * page_size
 	for i in range(offset, mini(offset + page_size, filtered.size())):
 		var entry: Dictionary = filtered[i]
+		Stats.complete_ranking_row(entry)
 		var played := int(entry["matches"])
 		var has_stats := int(entry["count"]) > 0
 		var color := GREEN if entry["id"] == "you" else WHITE

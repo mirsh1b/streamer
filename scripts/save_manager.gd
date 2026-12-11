@@ -549,7 +549,7 @@ func create_slot(slot: int, nickname: String, role: String = "ENTRY") -> bool:
 	var generated: Variant=task_script.call("generate_new",world_script,fresh)
 	return generated is Dictionary and not generated.is_empty() and commit_new_slot(slot,generated)
 
-func commit_new_slot(slot: int, fresh: Dictionary) -> bool:
+func _prepare_slot_commit(slot: int, fresh: Dictionary) -> bool:
 	var path := slot_path(slot)
 	if path.is_empty() or fresh.is_empty() or not valid_name(str(fresh.get("player_name", ""))) or bool(slot_info(slot).get("occupied", false)):
 		return false
@@ -560,9 +560,31 @@ func commit_new_slot(slot: int, fresh: Dictionary) -> bool:
 		var stale := ProjectSettings.globalize_path(path + suffix)
 		if FileAccess.file_exists(stale) and DirAccess.remove_absolute(stale) != OK:
 			return false
-	if not _write(path, fresh):
-		return false
+	return true
+
+func commit_new_slot(slot: int, fresh: Dictionary) -> bool:
+	if not _prepare_slot_commit(slot,fresh): return false
+	if not _write(slot_path(slot),fresh): return false
 	return open_slot(slot)
+
+# The generation task has joined, and this dictionary is privately owned by
+# the loading screen. The normal verified disk writer is safe to use without
+# copying the entire history. Keep the menu locked until the write completes.
+func commit_new_slot_cooperative(slot: int, fresh: Dictionary) -> bool:
+	if not _prepare_slot_commit(slot,fresh): return false
+	var path := slot_path(slot)
+	_finish_autosave(true)
+	if not _start_autosave(path,fresh): return false
+	while _autosave_thread.is_started():
+		await get_tree().process_frame
+		_finish_autosave(false)
+	if _failed_saves.has(path): return false
+	# _write_disk already verified the full serialized save before its atomic
+	# replacement. No need to parse the same large archive twice on the UI.
+	_frozen_prehistory = {}
+	active_slot = slot
+	save_path = path
+	return true
 
 
 func delete_slot(slot: int) -> bool:

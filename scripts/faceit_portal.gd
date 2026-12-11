@@ -709,12 +709,7 @@ static func dashboard(ui) -> void:
 	var c: Dictionary = ui.career
 	var profile := World.player_profile(c)
 	var stats := World.stats(profile)
-	var rank := 0
-	var ladder := World.account_ladder(c)
-	for i in range(ladder.size()):
-		if str(ladder[i]["id"])=="you":
-			rank = i+1
-			break
+	var rank := World.account_rank(c,"you")
 	var main := VBoxContainer.new()
 	main.name = "FaceitPortalBanner"
 	main.size_flags_horizontal = Control.SIZE_EXPAND_FILL

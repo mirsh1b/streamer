@@ -837,7 +837,7 @@ func _create_from_input() -> void:
 	_update_loading({"stage": "save", "done": int(generated["world_prehistory"]["match_count"]), "total": int(generated["world_prehistory"]["match_count"]), "rounds": int(generated["world_prehistory"]["rounds"])})
 	await get_tree().process_frame
 	await get_tree().process_frame
-	var created := SaveManager.commit_new_slot(slot, generated)
+	var created := await SaveManager.commit_new_slot_cooperative(slot, generated)
 	var creation_error := _stop_startup_capture()
 	transitioning = false
 	if not created:

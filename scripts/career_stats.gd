@@ -154,13 +154,30 @@ static func record(career: Dictionary, result: Dictionary) -> void:
 		archive.pop_front()
 	career["match_archive"] = archive
 
-static func rankings(career: Dictionary) -> Array:
+# Ranking metadata is sufficient for Elo, season and match-count ordering.
+# Retain the exact source profile only for the current synchronous UI build;
+# never store this reference in a career or across simulation ticks.
+static func rankings(career: Dictionary, include_recent: bool = true) -> Array:
 	FaceitWorld.ensure_world(career)
 	var rows: Array = []
 	var table: Array = FaceitWorld.account_ladder(career)
 	for i in range(table.size()):
 		var p: Dictionary = table[i]
-		var recent: Dictionary = FaceitWorld.stats(p,"all",true)
-		var count := int(recent["count"])
-		rows.append({"age": int(p.get("development", {}).get("age", 0)), "id": p["id"], "name": p["name"], "country": p["country"], "elo": int(p["elo"]), "matches": int(p["matches"]), "count": count, "sample_size":int(recent["sample_size"]), "kills":int(recent["kills"]), "deaths":int(recent["deaths"]), "kd_available":bool(recent["kd_available"]), "live_kd":float(recent["live_kd"]), "live_count":int(recent["live_count"]), "live_kd_available":bool(recent["live_kd_available"]), "pre_kd":float(recent["pre_kd"]), "pre_count":int(recent["pre_count"]), "pre_kd_available":bool(recent["pre_kd_available"]), "winrate": float(recent["winrate"]), "kd": float(recent["kd"]), "hs": float(recent["hs"]), "avg_kills": float(recent["avg_kills"]), "adr": float(recent["adr"]), "rating": float(recent["rating"]), "rank": i+1, "tier": GameData.tier_for_elo(int(p["elo"])), "level": FaceitRules.label(int(p["elo"])), "season_gain": FaceitRules.season_gain(career, p), "potential_smurf": Accounts.suspected(p, recent), "potential_account_buyer": FaceitWorld.potential_account_buyer(p, recent)})
+		var entry := {"age": int(p.get("development", {}).get("age", 0)), "id": p["id"], "name": p["name"], "country": p["country"], "elo": int(p["elo"]), "matches": int(p["matches"]), "rank": i+1, "tier": GameData.tier_for_elo(int(p["elo"])), "level": FaceitRules.label(int(p["elo"])), "season_gain": FaceitRules.season_gain(career, p)}
+		if include_recent:
+			_fill_ranking_recent(entry,p)
+		else:
+			entry["_ranking_source"] = p
+		rows.append(entry)
 	return rows
+
+static func complete_ranking_row(entry: Dictionary) -> void:
+	if not entry.has("_ranking_source"): return
+	var p: Dictionary = entry["_ranking_source"]
+	entry.erase("_ranking_source")
+	_fill_ranking_recent(entry,p)
+
+static func _fill_ranking_recent(entry: Dictionary,p: Dictionary) -> void:
+	var recent: Dictionary = FaceitWorld.stats(p,"all",true)
+	var count := int(recent["count"])
+	entry.merge({"count": count, "sample_size":int(recent["sample_size"]), "kills":int(recent["kills"]), "deaths":int(recent["deaths"]), "kd_available":bool(recent["kd_available"]), "live_kd":float(recent["live_kd"]), "live_count":int(recent["live_count"]), "live_kd_available":bool(recent["live_kd_available"]), "pre_kd":float(recent["pre_kd"]), "pre_count":int(recent["pre_count"]), "pre_kd_available":bool(recent["pre_kd_available"]), "winrate": float(recent["winrate"]), "kd": float(recent["kd"]), "hs": float(recent["hs"]), "avg_kills": float(recent["avg_kills"]), "adr": float(recent["adr"]), "rating": float(recent["rating"]), "potential_smurf": Accounts.suspected(p, recent), "potential_account_buyer": FaceitWorld.potential_account_buyer(p, recent)},true)
