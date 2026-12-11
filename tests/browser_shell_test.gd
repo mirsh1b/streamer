@@ -200,6 +200,27 @@ func _run() -> void:
 		browser.call("open_site","faceit")
 		assert(game.get("active_page")=="LADDER" and not game.get("faceit_login_required"))
 		assert(accounts.signed_in(game.get("career")) and accounts.active_id(game.get("career"))==active_account)
+	# Return to the exact internal FACEIT tab via both the browser and career link.
+	game.call("_set_faceit_tab","MATCHES")
+	browser.call("open_site","scene")
+	browser.call("open_site","faceit")
+	assert(game.get("active_page")=="FACEIT" and game.get("faceit_tab")=="MATCHES")
+	game.call("_exit_faceit_workspace")
+	game.call("_open_career_page","FACEIT")
+	assert(game.get("active_page")=="FACEIT" and game.get("faceit_tab")=="MATCHES")
+	game.call("_show_page","FACEIT_SEASON")
+	game.call("_select_page_section","MINE")
+	browser.call("open_site","skins")
+	browser.call("open_site","faceit")
+	assert(game.get("active_page")=="FACEIT_SEASON" and game.get("section_preferences")["FACEIT_SEASON_VIEW"]=="MINE")
+	game.call("_open_profile","you","FACEIT")
+	var profile_tabs := game.find_child("ProfileFACEITViewTabs",true,false) as TabContainer
+	if profile_tabs!=null and profile_tabs.get_tab_count()>1:
+		profile_tabs.current_tab=1
+		browser.call("open_site","scene")
+		browser.call("open_site","faceit")
+		assert(game.get("active_page")=="PROFILE" and game.get("profile_id")=="you")
+		assert((game.find_child("ProfileFACEITViewTabs",true,false) as TabContainer).current_tab==1)
 	browser.call("close_site","faceit")
 	browser.call("open_site","faceit")
 	assert(game.get("active_page")=="FACEIT" and not game.get("faceit_login_required"))

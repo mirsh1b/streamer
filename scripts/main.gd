@@ -897,6 +897,7 @@ func _open_career_page(page_id: String) -> void:
 	if faceit_workspace and page_id!="FACEIT":
 		if match_busy or activity_busy:
 			return
+		if is_instance_valid(browser_shell): browser_shell.remember_faceit_view()
 		faceit_workspace = false
 		room_open = false
 	if page_id=="FACEIT" and not faceit_workspace:
@@ -909,8 +910,11 @@ func _open_career_page(page_id: String) -> void:
 func _faceit_can_resume() -> bool:
 	return faceit_session_confirmed and FaceitAccounts.signed_in(career)
 
-func _faceit_enter_site() -> void:
+func _faceit_enter_site(resume_route: bool = true) -> void:
 	if match_busy or activity_busy or planner_running or role_selecting:
+		return
+	if resume_route and not faceit_workspace and _faceit_can_resume() and is_instance_valid(browser_shell):
+		browser_shell.open_site("faceit")
 		return
 	room_open = false
 	faceit_workspace = true
@@ -924,6 +928,7 @@ func _faceit_enter_site() -> void:
 func _exit_faceit_workspace() -> void:
 	if match_busy or activity_busy:
 		return
+	if is_instance_valid(browser_shell): browser_shell.remember_faceit_view()
 	room_open = false
 	faceit_workspace = false
 	faceit_login_required = false
