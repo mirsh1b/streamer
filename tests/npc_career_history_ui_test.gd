@@ -33,6 +33,15 @@ func _run() -> void:
 	var game := (load("res://scenes/main.tscn") as PackedScene).instantiate() as Control
 	game.set("preferences_path",path+".cfg")
 	root.add_child(game)
+	# Career startup yields across frames. Wait for the real completion flag,
+	# not an arbitrary frame count, and fail explicitly if startup fails.
+	var deadline := Time.get_ticks_msec()+120000
+	while not bool(game.get("startup_complete")):
+		if bool(game.get("startup_finished")) or Time.get_ticks_msec()>=deadline:
+			push_error("Career startup failed: "+str(game.get("startup_stage")))
+			quit(1)
+			return
+		await process_frame
 	assert(game.get("startup_complete"))
 	game.call("_set_ui_preferences","ru",1.0,false,false)
 	var career: Dictionary = game.get("career")
