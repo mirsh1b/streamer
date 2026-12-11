@@ -270,13 +270,17 @@ static func send(c: Dictionary,id: String,raw: String,owner: String="you") -> bo
 		if not owner in root["pending_owners"]: root["pending_owners"].append(owner)
 	return true
 
+# Explicit whole-thread acknowledgement uses the same validation as the
+# visible-message path. A legacy watermark must not bypass read validation.
 static func mark_read(c: Dictionary,id: String,owner: String="you") -> void:
 	var s := existing_state(c,owner)
 	if s.is_empty() or not s["dm_threads"].has(id): return
-	Dialogue.mark_read(s,id)
-	var other := existing_state(c,id)
-	if other.is_empty(): return
-	SocialEvents.mark_receipts(c,owner,id,s["dm_threads"].get(id,[]),other["dm_threads"].get(owner,[]),other["dialogue_feed"],Dialogue.minute(c),func(incoming: Dictionary,outgoing: Dictionary): _resolve_profile_request(c,owner,id,incoming,outgoing))
+	var serials: Array=[]
+	for row in Dialogue.thread_messages(s,id):
+		if row.get("source")!="DIRECT": continue
+		var serial:=SocialEvents._integer(row.get("serial"))
+		if serial>0 and not serial in serials: serials.append(serial)
+	mark_visible(c,id,serials,owner)
 
 # Selective notices are private to the recipient. Reuse LINK presence and
 # two-way restrictions without allocating a new inbox just to read a notice.
@@ -437,10 +441,11 @@ static func mark_visible(c: Dictionary,id: String,serials: Array,owner: String="
 			var serial := SocialEvents._integer(row.get("serial"))
 			if serial>0 and serial in serials: selected.append(row)
 	if selected.is_empty(): return false
-	var changed:=Dialogue.mark_visible(s,id,serials,now)
-	# Do not propagate a local read that failed validation (future date,
-	# conflicting saved copies, or a newly blocked contact).
-	selected=selected.filter(func(row): return Dialogue.owner_read(s,id,row) and int(row.get("owner_read_minute",-1))==now)
+	var confirmed: Array=[]
+	var changed:=Dialogue.mark_visible(s,id,serials,now,{},confirmed)
+	# A saved owner-read flag is not proof this invocation validated the
+	# message. Only propagate serials explicitly accepted by the validator.
+	selected=selected.filter(func(row): return SocialEvents._integer(row.get("serial")) in confirmed and Dialogue.owner_read(s,id,row) and SocialEvents._integer(row.get("owner_read_minute"))==now)
 	var other:=existing_state(c,id)
 	if not other.is_empty() and not selected.is_empty():
 		changed=SocialEvents.mark_receipts(c,owner,id,selected,other["dm_threads"].get(owner,[]),other["dialogue_feed"],now,func(incoming: Dictionary,outgoing: Dictionary):
