@@ -1548,9 +1548,16 @@ static func _calendar_faceit_matches(c: Dictionary,id: String,p: Dictionary,firs
 		if profile_history is Array: histories.append(profile_history)
 		var active_slot:=Accounts.active_id(c)
 		if not active_slot.is_empty():
+			var own_accounts: Variant=c.get("faceit_accounts",{}).get("own",{})
+			var account: Variant=own_accounts.get(active_slot,{}) if own_accounts is Dictionary else {}
+			var legacy_data: Variant=account.get("data",{}) if account is Dictionary else {}
 			for key in ["faceit_history","history","match_archive"]:
 				var rows: Variant=Accounts.value(c,active_slot,key,[])
-				if rows is Array: histories.append(rows)
+				if rows is Array and not rows.is_empty():
+					histories.append(rows)
+				elif legacy_data is Dictionary:
+					var old_rows: Variant=legacy_data.get(key,[])
+					if old_rows is Array: histories.append(old_rows)
 	elif LinkConnections.public_npc(c,p):
 		for key in ["history","faceit_history","match_archive"]:
 			var rows: Variant=p.get(key,[])
