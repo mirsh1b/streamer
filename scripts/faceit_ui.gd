@@ -1805,7 +1805,7 @@ static func profile(ui) -> void:
 		"FACEIT":
 			if not ui.faceit_workspace:
 				ProfileLayout.CharacterLinks.pro_card(ui,right,p,ProfileLayout.club_tag(ui.career,p))
-				ProfileLayout.match_desk(ui,analysis,p,ProfileLayout.official_maps(ui,p))
+				ProfileLayout.match_desk(ui,analysis,p,ProfileLayout.official_maps(ui,p),true)
 				return
 			if not hud_overview:
 				var cards := GridContainer.new()
@@ -1858,7 +1858,7 @@ static func profile(ui) -> void:
 				ProfileLayout.history(ui,analysis,p)
 				ProfileLayout.compare(ui,analysis,p,World.account_ladder(ui.career),rank)
 			else:
-				ProfileLayout.match_desk(ui,analysis,p,ProfileLayout.official_maps(ui,p))
+				ProfileLayout.match_desk(ui,analysis,p,ProfileLayout.official_maps(ui,p),true)
 			if ui.faceit_workspace and id=="you" and Accounts.signed_in(ui.career):
 				var profile_side := VBoxContainer.new()
 				profile_side.custom_minimum_size.x = 225
