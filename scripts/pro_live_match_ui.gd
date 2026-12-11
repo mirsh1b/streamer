@@ -207,7 +207,10 @@ static func _hero(ui,parent: Control,session: Dictionary,result: Dictionary,stag
 	var tier:=_label(null,masthead,str(session.get("tier","PRO"))+"  ·  "+("TRIAL" if bool(session.get("trial_match",false)) else "OFFICIAL"),10,Color("#c1d0df"),true)
 	tier.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	masthead.add_child(tier)
-	_pill(masthead,"● LIVE" if stage!="FINAL" else "● FINAL",LIVE_RED if stage!="FINAL" else GREEN,Color("#271a21") if stage!="FINAL" else Color("#17271f"),10)
+	var live_now:=stage!="FINAL" and stage!="PRE-MATCH"
+	var status_text:="● LIVE" if live_now else ("● UPCOMING" if stage=="PRE-MATCH" else "● FINAL")
+	var status_tint: Color=LIVE_RED if live_now else (HOME if stage=="PRE-MATCH" else GREEN)
+	_pill(masthead,status_text,status_tint,Color("#271a21") if live_now else Color("#20252a") if stage=="PRE-MATCH" else Color("#17271f"),10)
 	_line(frame,Color("#2b4053"))
 	var body:=_h(frame,12)
 	body.alignment=BoxContainer.ALIGNMENT_CENTER
@@ -253,7 +256,7 @@ static func _hero(ui,parent: Control,session: Dictionary,result: Dictionary,stag
 	progress.custom_minimum_size=Vector2(0,4)
 	progress.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	progress.show_percentage=false
-	progress.max_value=float(maxi(Format.regulation(Format.version_of(result)),rounds.size(),1))
+	progress.max_value=float(maxi(Format.regulation(Format.version_of(result)),maxi(rounds.size(),1)))
 	progress.value=float(rounds.size())
 	progress.add_theme_stylebox_override("background",_skin(Color("#1a2938"),LINE,3,false))
 	progress.add_theme_stylebox_override("fill",_skin(Color("#79b9ef"),Color("#79b9ef"),3,false))
@@ -327,7 +330,7 @@ static func _team_card(ui,parent: Control,result: Dictionary,session: Dictionary
 		var rating:=float(player.get("rating",0.0))
 		var adr: String=("%.0f" % (float(player.get("damage",0))/float(count))) if count>0 else "—"
 		var kast_value:=100.0*float(player.get("kas",0))/maxf(1.0,float(count))
-			var kast: String=("%.0f%%" % kast_value) if count>0 else "—"
+		var kast: String=("%.0f%%" % kast_value) if count>0 else "—"
 		var hs_value:=100.0*float(player.get("headshots",0))/maxf(1.0,float(kills))
 		var hs: String=("%.0f%%" % hs_value) if kills>0 else "—"
 		var op: String="%d:%d" % [int(player.get("opening_win",0)),int(player.get("opening_loss",0))] if count>0 else "—"
