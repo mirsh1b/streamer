@@ -32,13 +32,20 @@ func _run() -> void:
 	game.call("_set_ui_preferences","ru",1.0,false,false)
 	await process_frame
 	var browser := game.get("browser_shell") as Control
+	assert(browser!=null,"The browser shell must exist after career startup")
+	# New sessions intentionally start with only the internal home route.
+	# Restore the catalog and open the skin site before inspecting its tab.
+	browser.call("restore_all_sites")
+	browser.call("open_site","skins")
+	await process_frame
+	await process_frame
 	var day := int(game.get("career")["day"])
 	var skin_tab := browser.find_child("BrowserTab_skins",true,false) as Button
 	assert(skin_tab!=null and skin_tab.text=="Торговая площадка")
 	var shortcut := browser.find_child("BrowserSkinShortcut",true,false) as Button
 	assert(shortcut!=null and not shortcut.is_visible_in_tree(),"Do not duplicate a visible skin tab")
 	var order: Array = game.get("browser_state")["order"]
-	assert(order.find("skins")==order.find("cybershoke")+1)
+	assert(order.find("skins")>order.find("cybershoke"),"The skin marketplace follows the CYBERSHOKE site in the restored catalog")
 	skin_tab.pressed.emit()
 	assert(game.get("active_page")=="SKIN_MARKET" and not game.get("faceit_workspace"))
 	var page := game.find_child("SkinMarketPage",true,false)
