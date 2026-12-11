@@ -14,6 +14,8 @@ const MUTED := Color("#91a4b8")
 const FAINT := Color("#6f8398")
 const HOME := Color("#ff9a62")
 const AWAY := Color("#83b7f2")
+const CT_SIDE := Color("#69c8e8")
+const T_SIDE := Color("#ff8b45")
 const LIVE_RED := Color("#f06464")
 const GREEN := Color("#8bd6a7")
 
@@ -149,8 +151,29 @@ static func _score_value(parent: Control,value: String,tint: Color,size: int=48)
 	label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	parent.add_child(label)
 
-static func _team_identity(parent: Control,team: Dictionary,side: int,large: bool=true,ru: bool=false) -> void:
-	var tint: Color=HOME if side==0 else AWAY
+static func _team_zero_is_ct(result: Dictionary,session: Dictionary,stage: String) -> bool:
+	var rounds: Array=result.get("rounds",[])
+	var simulator: Variant=session.get("simulator",null)
+	var starts_ct:=bool(simulator.starts_ct) if simulator!=null else false
+	if stage=="FINAL" and not rounds.is_empty():
+		var last_round: Dictionary=rounds.back()
+		var recorded_side:=str(last_round.get("side",""))
+		if recorded_side=="CT": return true
+		if recorded_side=="T": return false
+		return Format.ct_side(starts_ct,maxi(0,rounds.size()-1),Format.version_of(result))
+	# For live/halftime/overtime views, show the side of the next round.
+	return Format.ct_side(starts_ct,rounds.size(),Format.version_of(result))
+
+static func _side_tint(team_zero_ct: bool,side: int) -> Color:
+	var team_is_ct:=team_zero_ct if side==0 else not team_zero_ct
+	return CT_SIDE if team_is_ct else T_SIDE
+
+static func _side_caption(team_zero_ct: bool,side: int) -> String:
+	var team_is_ct:=team_zero_ct if side==0 else not team_zero_ct
+	return "CT · ЗАЩИТА" if team_is_ct else "T · АТАКА"
+
+static func _team_identity(parent: Control,team: Dictionary,side: int,team_zero_ct: bool,large: bool=true) -> void:
+	var tint: Color=_side_tint(team_zero_ct,side)
 	var row:=_h(parent,9)
 	var logo_size:=58 if large else 40
 	var logo:=Art.view(Art.logo(str(team.get("tag","TEAM"))),Vector2(logo_size,logo_size))
@@ -160,9 +183,8 @@ static func _team_identity(parent: Control,team: Dictionary,side: int,large: boo
 	var name:=_label(null,stack,str(team.get("name",team.get("tag","TEAM"))),18 if large else 15,INK,true)
 	name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-	var subtitle_text:="ДОМАШНЯЯ КОМАНДА" if side==0 else "ГОСТЕВАЯ КОМАНДА"
-	if not ru: subtitle_text="HOME SIDE" if side==0 else "AWAY SIDE"
-	var subtitle:=_label(null,stack,subtitle_text,9,tint,true)
+	var team_label:="КОМАНДА A" if side==0 else "КОМАНДА B"
+	var subtitle:=_label(null,stack,team_label+" · "+_side_caption(team_zero_ct,side),9,tint,true)
 	if side==0:
 		row.add_child(logo)
 		row.add_child(stack)
@@ -212,7 +234,7 @@ static func _map_tile(parent: Control,map_name: String,rounds_played: int,format
 	var progress:=_label(null,content,"%s %02d  /  %s" % [round_prefix,rounds_played,format_label],9,Color("#c1d0df"),true)
 	content.add_child(progress)
 
-static func _hero(ui,parent: Control,session: Dictionary,result: Dictionary,stage: String) -> void:
+static func _hero(ui,parent: Control,session: Dictionary,result: Dictionary,stage: String,team_zero_ct: bool) -> void:
 	var frame:=_card(parent,Color("#0c1520"),Color("#3b5269"),true,11)
 	frame.name="ProBroadcastHero"
 	var masthead:=_h(frame,8)
@@ -236,7 +258,7 @@ static func _hero(ui,parent: Control,session: Dictionary,result: Dictionary,stag
 	var left:=_v(body,3)
 	left.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var home:=_team_data(result,session,0)
-	_team_identity(left,home,0,true,ui.ui_language=="ru")
+	_team_identity(left,home,0,team_zero_ct,true)
 	var center:=_v(body,3)
 	center.custom_minimum_size.x=205
 	center.alignment=BoxContainer.ALIGNMENT_CENTER
@@ -245,10 +267,10 @@ static func _hero(ui,parent: Control,session: Dictionary,result: Dictionary,stag
 	center.add_child(score_caption)
 	var score:=_h(center,3)
 	score.alignment=BoxContainer.ALIGNMENT_CENTER
-	_score_value(score,str(result.get("our_score",0)),HOME,48)
+	_score_value(score,str(result.get("our_score",0)),_side_tint(team_zero_ct,0),48)
 	var colon:=_label(null,score,":",32,MUTED,true)
 	score.add_child(colon)
-	_score_value(score,str(result.get("enemy_score",0)),AWAY,48)
+	_score_value(score,str(result.get("enemy_score",0)),_side_tint(team_zero_ct,1),48)
 	var map_name:=str(session.get("map",result.get("map","MIRAGE"))).to_upper()
 	var rounds: Array=result.get("rounds",[])
 	var format_caption:=Format.label(Format.version_of(result))+"  ·  BO1"
@@ -263,12 +285,13 @@ static func _hero(ui,parent: Control,session: Dictionary,result: Dictionary,stag
 		elif stage.begins_with("HALFTIME"): stage_text="СМЕНА СТОРОН"
 		elif stage.begins_with("OVERTIME"): stage_text="ОВЕРТАЙМ · СМЕНА СТОРОН"
 		elif stage.begins_with("LIVE"): stage_text=stage.replace("LIVE · ROUND ","МАТЧ ИДЁТ · РАУНД ")
-	var phase:=_label(null,center,stage_text,10,GREEN if stage=="FINAL" else HOME,true)
+	var phase_tint: Color=GREEN if stage=="FINAL" else Color("#d7b6ff") if stage.begins_with("HALFTIME") or stage.begins_with("OVERTIME") else HOME
+	var phase:=_label(null,center,stage_text,10,phase_tint,true)
 	phase.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	center.add_child(phase)
 	var right:=_v(body,3)
 	right.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	_team_identity(right,_team_data(result,session,1),1,true,ui.ui_language=="ru")
+	_team_identity(right,_team_data(result,session,1),1,team_zero_ct,true)
 	_map_tile(body,map_name,rounds.size(),Format.label(Format.version_of(result)),ui.ui_language=="ru")
 	var meta:=_h(frame,8)
 	var opponent:=_label(null,meta,str(session.get("opponent","OPPONENT")),10,MUTED,false)
@@ -298,8 +321,9 @@ static func _value(parent: Control,value: String,width: int,color: Color=INK,str
 	label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	parent.add_child(label)
 
-static func _team_card(ui,parent: Control,result: Dictionary,session: Dictionary,side: int,stage: String,totals: Dictionary) -> void:
-	var tint: Color=HOME if side==0 else AWAY
+static func _team_card(ui,parent: Control,result: Dictionary,session: Dictionary,side: int,stage: String,totals: Dictionary,team_zero_ct: bool) -> void:
+	# Team A/B identity stays fixed; its visual accent follows the active CT/T side.
+	var tint: Color=_side_tint(team_zero_ct,side)
 	var gold:=Color("#e7c56e")
 	var team:=_team_data(result,session,side)
 	var roster: Array=result.get("lobby",{}).get("ours" if side==0 else "theirs",[])
@@ -316,6 +340,7 @@ static func _team_card(ui,parent: Control,result: Dictionary,session: Dictionary
 	var team_label:="TEAM A" if side==0 else "TEAM B"
 	if ui.ui_language=="ru": team_label="КОМАНДА A" if side==0 else "КОМАНДА B"
 	_pill(top,team_label,tint,Color("#1b2937"),9)
+	_pill(top,_side_caption(team_zero_ct,side),tint,Color("#1b2937"),8)
 	_line(box,Color(tint.r,tint.g,tint.b,0.35))
 	var heading:=_h(box,2)
 	var identity:=_label(null,heading,"ИГРОК" if ui.ui_language=="ru" else "PLAYER",9,MUTED,true)
@@ -533,7 +558,7 @@ static func _timeline(ui,parent: Control,result: Dictionary) -> void:
 	var regulation:=Format.regulation(version)
 	for i in range(rounds.size()):
 		if i==half_length:
-			_pill(flow,"СМЕНА СТОРОН" if ru else "SIDE SWITCH",HOME,Color("#2b241f"),8)
+			_pill(flow,"СМЕНА СТОРОН" if ru else "SIDE SWITCH",Color("#d7b6ff"),Color("#292337"),8)
 		elif i==regulation:
 			_pill(flow,"ОВЕРТАЙМ" if ru else "OVERTIME",Color("#d7b6ff"),Color("#292337"),8)
 		elif i>regulation and (i-regulation)%3==0:
@@ -605,6 +630,7 @@ static func _render(ui,parent: Control,session: Dictionary,stage: String) -> voi
 	var result: Dictionary=simulator.result
 	var board: Array=result.get("scoreboard",[])
 	var totals:=_event_totals(result)
+	var team_zero_ct:=_team_zero_is_ct(result,session,stage)
 	var viewport_width:=float(ui.get_viewport_rect().size.x)
 	var compact:=viewport_width<1450.0
 	var stacked_details:=viewport_width<1220.0
@@ -612,7 +638,7 @@ static func _render(ui,parent: Control,session: Dictionary,stage: String) -> voi
 	root.add_theme_constant_override("separation",9)
 	root.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	parent.add_child(root)
-	_hero(ui,root,session,result,stage)
+	_hero(ui,root,session,result,stage,team_zero_ct)
 	var teams: BoxContainer
 	if compact:
 		teams=VBoxContainer.new()
@@ -621,8 +647,8 @@ static func _render(ui,parent: Control,session: Dictionary,stage: String) -> voi
 	teams.add_theme_constant_override("separation",9)
 	teams.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	root.add_child(teams)
-	_team_card(ui,teams,result,session,0,stage,totals)
-	_team_card(ui,teams,result,session,1,stage,totals)
+	_team_card(ui,teams,result,session,0,stage,totals,team_zero_ct)
+	_team_card(ui,teams,result,session,1,stage,totals,team_zero_ct)
 	var lower: BoxContainer
 	if stacked_details:
 		lower=VBoxContainer.new()
