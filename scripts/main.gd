@@ -2742,7 +2742,9 @@ func _build_live_board(parent: Control) -> void:
 			var snapshot: Dictionary = team[i%5] if team.size() == 5 else {}
 			var identity := str(p["id"])
 			var player := _profile_button(identity, str(p["name"]), 24, 140)
-			player.custom_minimum_size.y = 25 if compact else 28
+			# Ten compact roster rows must fit above the fold at 1280x720.
+			# Two pixels per row recover 20px without hiding player statistics.
+			player.custom_minimum_size.y = 23 if compact else 28
 			player.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			player.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
 			player.add_theme_stylebox_override("disabled", StyleBoxEmpty.new())
