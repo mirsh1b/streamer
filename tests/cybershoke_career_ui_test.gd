@@ -1,5 +1,6 @@
 extends SceneTree
 const DM = preload("res://scripts/cybershoke.gd")
+const DMUI = preload("res://scripts/cybershoke_ui.gd")
 const Calendar = preload("res://scripts/career_calendar.gd")
 const Form = preload("res://scripts/player_form.gd")
 const CareerDM = preload("res://scripts/dm_career.gd")
@@ -17,6 +18,9 @@ func _snap(name: String) -> void:
 	assert(image.save_png(ProjectSettings.globalize_path("res://test-output/"+name+".png"))==OK)
 
 func _run() -> void:
+	assert(is_equal_approx(DMUI.profile_weapon_share(585,675),86.6666666667))
+	assert(is_equal_approx(DMUI.profile_weapon_share(90,675),13.3333333333))
+	assert(DMUI.profile_weapon_share(0,0)==0.0)
 	var saves := root.get_node("SaveManager")
 	var path := "user://dm_career_probe_%d.json"%Time.get_ticks_usec()
 	saves.set("save_path",path)
@@ -104,6 +108,18 @@ func _run() -> void:
 	assert(initial_results!=null and not initial_results.visible and initial_results.item_count==0)
 	assert(body.find_child("DMProfileHistory",true,false) is Tree)
 	assert(body.find_child("DMProfileChart",true,false)!=null)
+	var shares := body.find_children("DMProfileWeaponShare","Label",true,false)
+	var ledger: Dictionary=s["career_profiles"][who]
+	assert(shares.size()==ledger["weapons"].size())
+	var share_sum := 0.0
+	for node in shares:
+		var share := node as Label
+		var weapon := str(share.get_meta("weapon"))
+		var expected := 100.0*float(ledger["weapons"][weapon][0])/float(ledger["total"][0])
+		assert(is_equal_approx(float(share.get_meta("percentage")),expected))
+		assert(share.text=="%.1f%%"%expected)
+		share_sum+=expected
+	assert(is_equal_approx(share_sum,100.0))
 	await _snap("dm-career-profile")
 	var chart := body.find_child("DMProfileChart",true,false)
 	var period := body.find_child("DMProfilePeriod",true,false) as OptionButton
@@ -116,6 +132,8 @@ func _run() -> void:
 	(body.find_child("DMProfileMine",true,false) as Button).pressed.emit()
 	await process_frame
 	assert(str(game.get_meta("dm_platform_profile"))=="you")
+	var own_share := body.find_child("DMProfileWeaponShare",true,false) as Label
+	assert(own_share!=null and own_share.text=="100.0%")
 	game.call("_dm_open_platform_profile",who)
 	await process_frame
 	var profile_search := body.find_child("DMProfileSearch",true,false) as LineEdit
