@@ -313,6 +313,9 @@ static func build_room(ui,dialog: Window,parent: Control,card: Dictionary,focus:
 		teams[int(p["team"])].append(historical)
 	var header := Matchroom.header(ui,parent,teams,int(card["our_score"]),int(card["enemy_score"]),loc(ui,"Завершён","Finished"))
 	Matchroom.set_score(header["score"],int(card["our_score"]),int(card["enemy_score"]),true)
+	var start_caption:=MatchDate.label(card.get("started_at",-1),ui.ui_language=="ru")
+	var date_label:=Matchroom.label(parent,start_caption if not start_caption.is_empty() else loc(ui,"Время начала матча не сохранено","Match start time not saved"),11,Design.MUTED)
+	date_label.name="NewsMatchRoomStartTime"
 	var tabs := Matchroom.horizontal(parent)
 	var room := Matchroom.column(parent)
 	var scoreboard := Matchroom.column(parent)
