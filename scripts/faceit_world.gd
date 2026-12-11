@@ -407,7 +407,8 @@ static func _repair_initial_roles(c: Dictionary) -> void:
 		c["reference_roles_v3_checked"]=checked
 		c["reference_roles_v3_repaired"]=corrected
 		c["reference_roles_repaired"]=int(c.get("reference_roles_repaired",0))+corrected
-	if bool(c.get("reference_roles_v4",false)):
+	if bool(c.get("reference_roles_v5",false)):
+		_migrate_reference_elo(c)
 		return
 	var candidates: Array = []
 	var active: Array = c.get("faceit_players",[]) if c.get("faceit_players",[]) is Array else []
@@ -439,6 +440,57 @@ static func _repair_initial_roles(c: Dictionary) -> void:
 	c["reference_roles_v4_corrected"] = corrected_v4
 	c["reference_profiles_v1_upgraded"] = upgraded_v4
 	c["reference_roles_repaired"] = int(c.get("reference_roles_repaired",0))+corrected_v4
+	# V5 replays the versioned profile upgrade for saves that already completed V4.
+	# This keeps canonical real-player roles/stats in sync without resetting earned history.
+	c["reference_roles_v5"] = true
+	_migrate_reference_elo(c)
+
+static func _migrate_reference_elo(c: Dictionary) -> void:
+	if bool(c.get("reference_elo_v1",false)):
+		return
+	var candidates: Array = []
+	var active: Array = c.get("faceit_players",[]) if c.get("faceit_players",[]) is Array else []
+	candidates.append_array(active)
+	var generations: Dictionary = c.get("npc_generations",{}) if c.get("npc_generations",{}) is Dictionary else {}
+	for archive_name in ["retired","retired_aliases"]:
+		var archived: Dictionary = generations.get(archive_name,{}) if generations.get(archive_name,{}) is Dictionary else {}
+		for archived_profile in archived.values():
+			candidates.append(archived_profile)
+	var seen := {}
+	var checked := 0
+	var updated := 0
+	for p in candidates:
+		if not p is Dictionary: continue
+		var id := str(p.get("id",""))
+		if id.is_empty() or seen.has(id) or id.begins_with("npc_alt_"): continue
+		seen[id] = true
+		var reference: Dictionary = Nicknames.REAL_PROFILES.get(id,{})
+		var target_elo := int(reference.get("seed_elo",0))
+		if target_elo<=0: continue
+		checked += 1
+		var old_elo := int(p.get("elo",target_elo))
+		var life: Variant = p.get("career_life",{})
+		if life is Dictionary and not life.is_empty():
+			life["peak_elo"] = maxi(int(life.get("peak_elo",old_elo)),target_elo)
+			p["career_life"] = life
+		if old_elo!=target_elo:
+			var delta := target_elo-old_elo
+			p["elo"] = target_elo
+			updated += 1
+			# Preserve the NPC's earned current-season Elo change after calibration.
+			var season: Variant = c.get("faceit_season",{})
+			if season is Dictionary:
+				var npc_start: Variant = season.get("npc_start",{})
+				if npc_start is Dictionary and npc_start.has(id):
+					var start_value: Variant = npc_start[id]
+					if start_value is int or start_value is float:
+						npc_start[id] = int(start_value)+delta
+						season["npc_start"] = npc_start
+						c["faceit_season"] = season
+		p["elo_calibrated_v2"] = true
+	c["reference_elo_v1"] = true
+	c["reference_elo_v1_checked"] = checked
+	c["reference_elo_v1_updated"] = updated
 
 # One-time eager migration also covers NPCs who never open a profile or
 # participate in a match. Only scene XP fields are changed.
