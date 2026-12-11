@@ -2,7 +2,11 @@ extends RefCounted
 # Versioned lossless JSON container. Small and legacy saves remain plain JSON.
 const MAGIC := "NRZ1"
 const MIN_COMPRESS_BYTES := 1024 * 1024
-const MAX_RAW_BYTES := 512 * 1024 * 1024
+# NRZ1 is a single allocation. Keep its historical corruption guard.
+# NRZ2 has no total size policy limit: each frame is independently bounded.
+const LEGACY_MAX_RAW_BYTES := 512 * 1024 * 1024
+const CHUNK_MAGIC := "NRZ2"
+const CHUNK_BYTES := 8 * 1024 * 1024
 const HEADER_BYTES := 76 # 4 magic, 8 uncompressed length, 64 ASCII SHA-256
 
 # Hash the UTF-8 bytes we already have, without another full String encoding.
@@ -16,7 +20,7 @@ static func _raw_digest(raw: PackedByteArray) -> String:
 static func compressed(path: String) -> bool:
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null: return false
-	var result := file.get_buffer(4).get_string_from_ascii() == MAGIC
+	var result := file.get_buffer(4).get_string_from_ascii() in [MAGIC,CHUNK_MAGIC]
 	file.close()
 	return result
 
@@ -27,12 +31,26 @@ static func read_text(path: String) -> String:
 # a second career dictionary. Plain JSON and NRZ1 use identical UTF-8 digests.
 static func verify_digest(path: String, expected: String) -> bool:
 	if expected.length()!=64: return false
+	var file := FileAccess.open(path,FileAccess.READ)
+	if file==null: return false
+	var magic := file.get_buffer(4).get_string_from_ascii()
+	if magic==CHUNK_MAGIC:
+		var result := _read_chunked(file,expected,false)
+		file.close()
+		return not result.is_empty()
+	file.close()
+	if magic!=MAGIC: return FileAccess.get_sha256(path)==expected
 	return not _read_bytes(path,expected).is_empty()
 
 static func _read_bytes(path: String, expected: String = "") -> PackedByteArray:
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null: return PackedByteArray()
-	if file.get_buffer(4).get_string_from_ascii() != MAGIC:
+	var magic := file.get_buffer(4).get_string_from_ascii()
+	if magic==CHUNK_MAGIC:
+		var result := _read_chunked(file,expected,true)
+		file.close()
+		return result.get("bytes",PackedByteArray())
+	if magic != MAGIC:
 		file.seek(0)
 		var plain := file.get_buffer(file.get_length())
 		file.close()
@@ -43,7 +61,7 @@ static func _read_bytes(path: String, expected: String = "") -> PackedByteArray:
 		return PackedByteArray()
 	var expected_size := file.get_64()
 	var digest := file.get_buffer(64).get_string_from_ascii()
-	if digest.length() != 64 or (not expected.is_empty() and digest!=expected) or expected_size <= 0 or expected_size > MAX_RAW_BYTES or file.get_length() - HEADER_BYTES > MAX_RAW_BYTES:
+	if digest.length() != 64 or (not expected.is_empty() and digest!=expected) or expected_size <= 0 or expected_size > LEGACY_MAX_RAW_BYTES or file.get_length() - HEADER_BYTES > LEGACY_MAX_RAW_BYTES:
 		file.close()
 		return PackedByteArray()
 	var packed := file.get_buffer(file.get_length() - HEADER_BYTES)
@@ -54,8 +72,9 @@ static func _read_bytes(path: String, expected: String = "") -> PackedByteArray:
 
 static func write_text(path: String, serialized: String) -> bool:
 	var raw := serialized.to_utf8_buffer()
+	if raw.size()>LEGACY_MAX_RAW_BYTES: return _write_chunked(path,raw)
 	var packed := PackedByteArray()
-	if raw.size() >= MIN_COMPRESS_BYTES and raw.size() <= MAX_RAW_BYTES:
+	if raw.size() >= MIN_COMPRESS_BYTES and raw.size() <= LEGACY_MAX_RAW_BYTES:
 		packed = raw.compress(FileAccess.COMPRESSION_ZSTD)
 	var use_compression := not packed.is_empty() and packed.size() + HEADER_BYTES < raw.size()
 	var digest := _raw_digest(raw) if use_compression else ""
@@ -73,3 +92,61 @@ static func write_text(path: String, serialized: String) -> bool:
 	var success := file.get_error() == OK
 	file.close()
 	return success
+
+
+# NRZ2 header: magic, total UTF-8 bytes (u64), SHA-256 (64 ASCII).
+# Each following frame: raw bytes (u32), stored bytes (u32; zero = plain),
+# then payload. Never trust a declared total as an allocation size.
+static func _write_chunked(path: String, raw: PackedByteArray, chunk_bytes: int = CHUNK_BYTES) -> bool:
+	if raw.is_empty() or chunk_bytes<=0 or chunk_bytes>CHUNK_BYTES: return false
+	var digest := _raw_digest(raw)
+	if digest.length()!=64: return false
+	var file := FileAccess.open(path,FileAccess.WRITE)
+	if file==null: return false
+	file.store_buffer(CHUNK_MAGIC.to_ascii_buffer())
+	file.store_64(raw.size())
+	file.store_buffer(digest.to_ascii_buffer())
+	var cursor := 0
+	while cursor<raw.size():
+		var count := mini(chunk_bytes,raw.size()-cursor)
+		var block := raw.slice(cursor,cursor+count)
+		var packed := block.compress(FileAccess.COMPRESSION_ZSTD)
+		var compress_block := not packed.is_empty() and packed.size()<count
+		file.store_32(count)
+		file.store_32(packed.size() if compress_block else 0)
+		file.store_buffer(packed if compress_block else block)
+		if file.get_error()!=OK:
+			file.close()
+			return false
+		cursor+=count
+	file.flush()
+	var ok := file.get_error()==OK
+	file.close()
+	return ok
+
+# Caller owns the file and has consumed the four-byte magic.
+# Verification hashes one frame at a time without allocating another world.
+static func _read_chunked(file: FileAccess, expected: String, collect: bool) -> Dictionary:
+	if file.get_length()<=HEADER_BYTES: return {}
+	var total := file.get_64()
+	var digest := file.get_buffer(64).get_string_from_ascii()
+	if total<=0 or digest.length()!=64 or (not expected.is_empty() and digest!=expected): return {}
+	var ctx := HashingContext.new()
+	if ctx.start(HashingContext.HASH_SHA256)!=OK: return {}
+	var raw := PackedByteArray()
+	var remaining := total
+	while remaining>0:
+		if file.get_length()-file.get_position()<8: return {}
+		var count := file.get_32()
+		var stored := file.get_32()
+		if count<=0 or count>CHUNK_BYTES or count>remaining or stored<0 or stored>=count: return {}
+		var payload_size := count if stored==0 else stored
+		if file.get_length()-file.get_position()<payload_size: return {}
+		var block := file.get_buffer(payload_size)
+		if block.size()!=payload_size: return {}
+		if stored>0: block=block.decompress(count,FileAccess.COMPRESSION_ZSTD)
+		if block.size()!=count or ctx.update(block)!=OK: return {}
+		if collect: raw.append_array(block)
+		remaining-=count
+	if file.get_position()!=file.get_length() or ctx.finish().hex_encode()!=digest: return {}
+	return {"bytes":raw}

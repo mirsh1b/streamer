@@ -248,7 +248,8 @@ func _write_disk(absolute: String, career: Dictionary) -> bool:
 			var copy := legacy + ".tmp"
 			if DirAccess.copy_absolute(absolute,copy)!=OK or FileAccess.get_sha256(absolute)!=FileAccess.get_sha256(copy) or DirAccess.rename_absolute(copy,legacy)!=OK:
 				DirAccess.remove_absolute(copy)
-				DirAccess.remove_absolute(temp)
+				# The new checkpoint is verified. Leave it recoverable if the
+				# optional legacy backup cannot be created (e.g. disk full).
 				return false
 	# Keep the last valid save even if the primary was corrupted.
 	if primary_exists:
@@ -259,7 +260,7 @@ func _write_disk(absolute: String, career: Dictionary) -> bool:
 			var primary_digest := FileAccess.get_sha256(absolute)
 			if primary_digest.is_empty() or DirAccess.copy_absolute(absolute,backup_stage)!=OK or FileAccess.get_sha256(backup_stage)!=primary_digest or DirAccess.rename_absolute(backup_stage,backup)!=OK:
 				DirAccess.remove_absolute(backup_stage)
-				DirAccess.remove_absolute(temp)
+				# A failed backup rotation must never discard the new checkpoint.
 				return false
 		if not primary_valid:
 			var quarantine: String = absolute + ".corrupt." + str(Time.get_ticks_usec())
