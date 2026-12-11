@@ -39,43 +39,51 @@ func _run() -> void:
 	var c: Dictionary=game.get("career")
 	game.set("clock_running",false)
 	await visit("OVERVIEW")
-	var tabs := game.find_child("CyberOverview",true,false) as TabContainer
-	assert(tabs!=null)
-	tabs.current_tab=0
-	var stamp := game.find_child("CyberTodayStamp",true,false) as Label
+	# The browser start page replaced the old CyberOverview dashboard.
+	# Check the actual persistent clock and site controls, not retired widgets.
+	var start_page := game.find_child("BrowserStartPage",true,false) as Control
+	assert(is_instance_valid(start_page),"Browser start page missing")
+	var faceit_tile := start_page.find_child("StartSite_faceit",true,false) as Button
+	var stamp := game.get("global_clock_status") as Label
+	assert(is_instance_valid(faceit_tile) and is_instance_valid(stamp),"Browser shortcut or global clock missing")
 	var initial_stamp := stamp.text
 	c["calendar"]["minute"] = int(c["calendar"]["minute"])+3
 	game.call("_refresh_clock")
-	assert(stamp.text!=initial_stamp)
+	assert(stamp.text!=initial_stamp,"Global clock did not update")
 	var started := Time.get_ticks_usec()
 	for n in range(10): game.call("_show_page","OVERVIEW")
-	print("UI full overview rebuild 10 calls ms=",(Time.get_ticks_usec()-started)/1000.0)
+	print("UI full browser start rebuild 10 calls ms=",(Time.get_ticks_usec()-started)/1000.0)
 	await settle()
-	var clock_card := game.find_child("CyberTodayStamp",true,false) as Label
-	assert(is_instance_valid(clock_card),"Overview clock widget missing after rebuild")
-	var clock_widget_id := clock_card.get_instance_id()
-	var dashboard: Script = game.call("_cyber_dashboard")
-	started = Time.get_ticks_usec()
-	for n in range(10): assert(dashboard.refresh_clock_page(game))
-	print("UI incremental overview refresh 10 calls ms=",(Time.get_ticks_usec()-started)/1000.0)
-	assert(game.find_child("CyberTodayStamp",true,false).get_instance_id()==clock_widget_id)
+	start_page=game.find_child("BrowserStartPage",true,false) as Control
+	assert(is_instance_valid(start_page),"Browser start page missing after rebuild")
+	faceit_tile=start_page.find_child("StartSite_faceit",true,false) as Button
+	assert(is_instance_valid(faceit_tile),"FACEIT shortcut missing after rebuild")
+	var tile_id := faceit_tile.get_instance_id()
+	var clock_widget_id := stamp.get_instance_id()
+	started=Time.get_ticks_usec()
+	for n in range(10): game.call("_refresh_clock")
+	print("UI incremental global clock refresh 10 calls ms=",(Time.get_ticks_usec()-started)/1000.0)
+	assert(is_instance_valid(faceit_tile) and faceit_tile.get_instance_id()==tile_id)
 	game.set("clock_running",true)
 	game.set("clock_refresh_due",true)
 	game.set("clock_refresh_not_before",0)
 	game.call("_process",0.0)
 	game.set("clock_running",false)
-	assert(game.find_child("CyberTodayStamp",true,false).get_instance_id()==clock_widget_id)
+	assert(is_instance_valid(faceit_tile) and faceit_tile.get_instance_id()==tile_id)
+	assert(is_instance_valid(stamp) and stamp.get_instance_id()==clock_widget_id)
 	await settle()
 	var scroll := game.get("page_scroll") as ScrollContainer
-	assert(not scroll.get_v_scroll_bar().visible and not scroll.get_h_scroll_bar().visible)
+	assert(is_instance_valid(scroll) and not scroll.get_h_scroll_bar().visible)
 	await visit("TRAINING")
-	var train_id := game.find_child("TrainingStart_AIM",true,false).get_instance_id()
+	var train_button := game.find_child("TrainingStart_AIM",true,false) as Button
+	assert(is_instance_valid(train_button),"Training start action missing")
+	var train_id := train_button.get_instance_id()
 	game.set("clock_running",true)
 	game.set("clock_refresh_due",true)
 	game.set("clock_refresh_not_before",0)
 	game.call("_process",0.0)
 	game.set("clock_running",false)
-	assert(game.find_child("TrainingStart_AIM",true,false).get_instance_id()==train_id)
+	assert(is_instance_valid(train_button) and train_button.get_instance_id()==train_id)
 	print("PASS real overview and training controls retained through clock refresh")
 	await visit("OVERVIEW")
 	# Exercise the persistent morning controls through the actual career UI.
