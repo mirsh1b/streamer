@@ -274,7 +274,7 @@ static func _archive_form(ui,parent: Control,p: Dictionary,stats: Dictionary) ->
 	var cells: Array=[]
 	var matches: Variant=p.get("matches")
 	if matches is int or matches is float:
-		cells.append([loc(ui,"Матчи","Matches"),str(int(matches))])
+		cells.append([loc(ui,"Матч.","M"),str(int(matches))])
 	for spec in [["winrate","WR","%.0f%%"],["avg_kills","K","%.1f"],["hs","HS","%.0f%%"],["kd","K/D","%.2f"],["kr","K/R","%.2f"],["adr","ADR","%.0f"],["rating","RTG","%.2f"]]:
 		var key := str(spec[0])
 		if key=="kd" and not bool(stats.get("kd_available",false)): continue
@@ -291,10 +291,11 @@ static func _archive_form(ui,parent: Control,p: Dictionary,stats: Dictionary) ->
 		var cell := horizontal(grid,3)
 		cell.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		var heading := label(cell,str(item[0]),10,Color("#91acc9"))
-		heading.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		# Short metric captions retain their natural width.
 		var amount := label(cell,str(item[1]),11,WHITE)
 		amount.add_theme_font_override("font",bold())
 		amount.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		amount.custom_minimum_size.x=23
 		amount.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 		amount.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		cell.tooltip_text=str(item[0])+" "+str(item[1])
