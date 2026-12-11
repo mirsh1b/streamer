@@ -159,7 +159,9 @@ func _run() -> void:
 	assert(not (detail.find_child("ProfileMatchView_TABLE",true,false) as Button).button_pressed)
 	assert(detail.find_child("MatchEloGraph",true,false)!=null)
 	var form := detail.find_child("EloRecentForm",true,false) as HBoxContainer
-	assert(is_instance_valid(form) and form.get_child_count()==20)
+	var current_profile: Dictionary=World.profile(game.get("career"),str(p["id"]))
+	var expected_recent := mini(20,(current_profile.get("history",[]) as Array).size())
+	assert(is_instance_valid(form) and expected_recent>0 and form.get_child_count()==expected_recent,"Recent form must show every available match, capped at the latest 20")
 	for marker in form.get_children():
 		assert(marker is ColorRect and not marker.tooltip_text.is_empty())
 	var seen_elo_rows: Dictionary={}
