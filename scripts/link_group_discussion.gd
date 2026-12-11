@@ -8,7 +8,9 @@ const Policy = preload("res://scripts/social_message_policy.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Living = preload("res://scripts/link_living_groups.gd")
 const Pacing = preload("res://scripts/link_chat_pacing.gd")
-const TOPICS := ["HELLO","TRAIN","GOALS","ROLE","AWP","AIM","UTILITY","MOVEMENT","MAP","DEMO","IGL","ECONOMY","CLUTCH","TILT","REST","TEAM","COMMUNICATION","ENTRY","SUPPORT","LURK","EQUIPMENT"]
+const Activity = preload("res://scripts/npc_activity.gd")
+const Calendar = preload("res://scripts/career_calendar.gd")
+const TOPICS := ["AVAILABILITY","BUSY","QUEUE","PLAN","HELLO","TRAIN","GOALS","ROLE","AWP","AIM","UTILITY","MOVEMENT","MAP","DEMO","IGL","ECONOMY","CLUTCH","TILT","REST","TEAM","COMMUNICATION","ENTRY","SUPPORT","LURK","EQUIPMENT"]
 const DISCUSSION_TOPICS := ["TRAIN","ROLE","AWP","AIM","UTILITY","MOVEMENT","MAP","DEMO","IGL","ECONOMY","CLUTCH","TILT","REST","TEAM","COMMUNICATION","ENTRY","SUPPORT","LURK","EQUIPMENT"]
 const MAX_PENDING := 24
 const TTL := 720
@@ -46,7 +48,8 @@ static func migrate(s: Dictionary) -> void:
 static func schedule(s: Dictionary,key: String,entry: Dictionary) -> void:
 	var group: Dictionary=s["groups"].get(key,{})
 	if group.get("members",[]).is_empty(): return
-	var topic := Chat.topic(str(entry.get("text","")))
+	var topic := str(entry.get("prompt_topic",""))
+	if topic.is_empty(): topic=Chat.topic(str(entry.get("text","")))
 	if topic not in TOPICS: return
 	var pending: Dictionary=s["pending_replies"]
 	# One unresolved prompt per room; flooding cannot create extra responses.
@@ -89,6 +92,8 @@ static func choose(c: Dictionary,key: String,group: Dictionary,job: Dictionary,s
 		var status := str(status_for.call(id))
 		if status not in ["ONLINE","PARTY","QUEUED FOR FACEIT"]: continue
 		var traits := Chat.traits(id)
+		var willingness := clampf(0.12+float(traits["sociability"])*0.004+float(bond.get("trust",40))*0.004-float(bond.get("tension",0))*0.005,0.12,0.83)
+		if float(posmod((key+id+str(source["seq"])+"/willing").hash(),1000))/1000.0>=willingness: continue
 		var score := float(traits["sociability"])+float(bond.get("trust",40))*0.5+float(posmod((key+id+str(source["seq"])).hash(),25))
 		candidates.append({"id":id,"name":str(p.get("name",id)),"traits":traits,"status":status,"score":score,"bond":bond})
 	candidates.sort_custom(func(a,b): return float(a["score"])>float(b["score"]) if a["score"]!=b["score"] else str(a["id"])<str(b["id"]))
@@ -98,7 +103,8 @@ static func choose(c: Dictionary,key: String,group: Dictionary,job: Dictionary,s
 		var topic := str(job["topic"])
 		for attempt in range(16):
 			var seed := (key+id+str(source["seq"])+str(attempt)).hash()
-			var answer := Situations.compose(topic,str(candidate["status"]),"",str(traits["style"]),seed,float(candidate["bond"].get("trust",40)),id in social.get("friends",[]))
+			var answer := practical(c,id,topic,str(candidate["status"]),stamp,seed) if topic in ["AVAILABILITY","BUSY","QUEUE"] else Situations.compose(topic,str(candidate["status"]),"",str(traits["style"]),seed,float(candidate["bond"].get("trust",40)),id in social.get("friends",[]))
+			if answer.is_empty(): continue
 			if not _unique(answer,history): continue
 			var quoted := source
 			if int(job.get("turn",0))>0:
@@ -119,3 +125,35 @@ static func continue_thread(job: Dictionary,reply: Dictionary,stamp: int) -> boo
 	job["last_reply"]=int(reply["seq"])
 	job["due"]=stamp+Pacing.ROOM_GAP
 	return int(job["due"])<int(job["expires"])
+
+# Forecasts use the same activity rules as actual FACEIT participation.
+static func practical(c: Dictionary,id: String,topic: String,status: String,stamp: int,seed: int) -> Dictionary:
+	var p := Accounts.owner(c,id)
+	var slot := -1
+	for at in range((floori(float(stamp)/30.0)+1)*30,stamp+1440*2,30):
+		var minute := posmod(at,1440)
+		if minute<Calendar.MORNING or minute>=Calendar.NIGHT-45: continue
+		if Activity.can_play(c,p,floori(float(at)/1440.0)+1,minute):
+			slot=at
+			break
+	var ru := ""
+	var en := ""
+	var variant := posmod(seed,3)
+	if topic=="BUSY":
+		if status=="PARTY":
+			ru=["Я сейчас в пати.","С ребятами пока.","Уже собрался с другими."][variant]
+			en=["In a party right now.","With the guys for now.","Already grouped up."][variant]
+		elif status=="QUEUED FOR FACEIT":
+			ru=["Уже ищу катку.","Стою в очереди.","Матч ищется, позже отпишу."][variant]
+			en=["Already queuing.","In queue.","Looking for a match, will check later."][variant]
+		else:
+			ru=["Пока онлайн.","Сейчас на связи.","Пока без матча."][variant]
+			en=["Online for now.","Around right now.","No match at the moment."][variant]
+	elif slot>=0:
+		var time := "D%d %02d:%02d"%[floori(float(slot)/1440.0)+1,floori(float(posmod(slot,1440))/60.0),posmod(slot,60)]
+		ru=["Возможно освобожусь к %s.","Попробуем ближе к %s?","По планам могу в %s, но не обещаю."][variant]%time
+		en=["Might be free around %s.","Maybe around %s?","Could be free at %s, no promises."][variant]%time
+	else:
+		ru=["Пока не знаю когда смогу.","Не обещаю сегодня.","С расписанием пока сложно."][variant]
+		en=["Not sure when I can play.","Can't promise today.","Schedule is difficult right now."][variant]
+	return {"ru":ru,"en":en}

@@ -9,6 +9,7 @@ const V = preload("res://scripts/link_visuals.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const World = preload("res://scripts/faceit_world.gd")
+const Sessions = preload("res://scripts/party_sessions.gd")
 const TINT := Color("#a890ff")
 const GOLD := Color("#e8bf79")
 const TEAL := Color("#56dce2")
@@ -254,7 +255,8 @@ static func build(ui, parent: Control, social: Dictionary) -> void:
 	input.text_changed.connect(func(value): drafts[selected]=value; ui.set_meta("LinkGroupDrafts",drafts); send.disabled=busy(ui) or str(value).strip_edges().is_empty())
 	input.text_submitted.connect(func(_value): submit.call())
 	if selected.begins_with("group:"):
-		S.label(body,S.loc(ui,"Участники отвечают, когда свободны.","Members reply when they are available."),11,MUTED)
+		quick_actions(ui,body,selected,input)
+		S.label(body,S.loc(ui,"Ответы не гарантированы: у каждого свои дела и планы.","Replies are optional: everyone has their own schedule."),11,MUTED)
 	members(ui,side,selected,social)
 
 static func create_dialog(ui, parent: Control) -> void:
@@ -385,3 +387,90 @@ static func members(ui, side: Control, key: String, social: Dictionary) -> void:
 	scroll.add_child(list)
 	for p in people.slice(0,24): S.profile(ui,list,Accounts.primary_profile(p),"%d Elo"%int(p.get("elo",0)))
 	if people.size()>24: S.label(side,S.loc(ui,"Показаны первые 24","First 24 shown"),12,MUTED)
+
+# Preset messages are explicit player actions; nothing is sent on selection.
+static func quick_actions(ui,parent: Control,key: String,input: LineEdit) -> void:
+	var row := HBoxContainer.new()
+	parent.add_child(row)
+	var presets := OptionButton.new()
+	presets.name="LinkGroupQuickPrompts"
+	presets.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var choices := [
+		["Кто когда свободен?","When is everyone free?","AVAILABILITY"],
+		["Кто чем занят?","What is everyone doing?","BUSY"],
+		["Кто сегодня в FACEIT?","Anyone on FACEIT today?","QUEUE"],
+		["Есть время на пару каток?","Time for a couple games?","QUEUE"],
+		["Кто будет вечером?","Anyone around tonight?","AVAILABILITY"],
+		["Как тренировки?","How is training going?","TRAIN"],
+		["Какую карту лучше потренить?","Which map should we practice?","MAP"],
+		["Кто хочет разобрать демку?","Anyone want to review a demo?","DEMO"],
+		["Как настроение после игр?","How are you feeling after the games?","TILT"],
+		["Какие планы на завтра?","Any plans tomorrow?","AVAILABILITY"]]
+	for choice in choices: presets.add_item(S.loc(ui,choice[0],choice[1]))
+	row.add_child(presets)
+	var send := S.button(ui,row,S.loc(ui,"Спросить","Ask"),func():
+		if busy(ui) or presets.selected<0: return
+		var choice: Array=choices[presets.selected]
+		if G.send(ui.career,key,S.loc(ui,choice[0],choice[1]),0,choice[2]): ui._save_faceit_social(),TINT)
+	send.name="LinkGroupAskPreset"
+	send.disabled=busy(ui)
+	var plan := S.button(ui,row,S.loc(ui,"Назначить игру","Schedule game"),func(): appointment_dialog(ui,parent,key),TEAL)
+	plan.name="LinkGroupSchedule"
+	plan.disabled=busy(ui)
+
+static func appointment_dialog(ui,parent: Control,key: String) -> void:
+	if busy(ui) or not G.allowed(ui.career,key): return
+	var group: Dictionary=G.state(ui.career)["groups"].get(key,{})
+	var dialog := ConfirmationDialog.new()
+	dialog.title=S.loc(ui,"Договориться о катке","Arrange a match")
+	dialog.ok_button_text=S.loc(ui,"Предложить","Propose")
+	parent.add_child(dialog)
+	var box := VBoxContainer.new()
+	box.custom_minimum_size.x=420
+	dialog.add_child(box)
+	S.label(box,S.loc(ui,"Выбери участника и игровое время. NPC вправе отказаться.","Choose a member and game time. NPCs may decline."),14,MUTED)
+	var people := OptionButton.new()
+	var ids: Array[String]=[]
+	for raw in group.get("members",[]):
+		var id := str(raw)
+		if not Sessions.eligible(ui.career,id): continue
+		ids.append(id)
+		people.add_item(str(World.profile(ui.career,id).get("name",id)))
+	box.add_child(people)
+	var day := OptionButton.new()
+	day.add_item(S.loc(ui,"Сегодня","Today"))
+	day.add_item(S.loc(ui,"Завтра","Tomorrow"))
+	day.add_item(S.loc(ui,"Послезавтра","In two days"))
+	box.add_child(day)
+	var time := OptionButton.new()
+	for hour in range(8,24):
+		for minute in [0,30]: time.add_item("%02d:%02d"%[hour,minute])
+	time.select(20)
+	box.add_child(time)
+	dialog.get_ok_button().disabled=ids.is_empty()
+	if ids.is_empty(): S.label(box,S.loc(ui,"Нет друзей, доступных для договорённости.","No eligible friends to arrange a game with."),13,GOLD)
+	dialog.confirmed.connect(func():
+		if busy(ui) or not G.allowed(ui.career,key) or people.selected<0 or people.selected>=ids.size():
+			dialog.queue_free()
+			return
+		var id := ids[people.selected]
+		if not id in G.state(ui.career)["groups"].get(key,{}).get("members",[]):
+			dialog.queue_free()
+			return
+		var at := (int(ui.career.get("day",1))-1+day.selected)*1440+480+time.selected*30
+		var now := (int(ui.career.get("day",1))-1)*1440+int(ui.career.get("calendar",{}).get("minute",0))
+		if at<=now:
+			ui.social_notice=S.loc(ui,"Выбранное время уже прошло.","That time has already passed.")
+			dialog.queue_free()
+			ui._set_social_tab("GROUPS")
+			return
+		var name := str(World.profile(ui.career,id).get("name",id))
+		var caption := Sessions.time_text(at)
+		if G.send(ui.career,key,S.loc(ui,"%s, сыграем в %s?","%s, play at %s?")%[name,caption],0,"PLAN"):
+			var accepted := Sessions.schedule(ui.career,id,0,0,at)
+			ui.social_notice=S.loc(ui,"Встреча согласована: ","Appointment agreed: ")+caption if accepted else S.loc(ui,"Договориться не удалось: время, доступность или желание NPC.","No agreement: time, availability or willingness.")
+			dialog.queue_free()
+			ui._save_faceit_social()
+		else: dialog.queue_free())
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.popup_centered()

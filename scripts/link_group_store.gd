@@ -231,7 +231,7 @@ static func toggle_reaction(c: Dictionary,key: String,seq: int,reaction: String)
 		return true
 	return false
 
-static func send(c: Dictionary, key: String, raw: String, quote_seq: int=0) -> bool:
+static func send(c: Dictionary, key: String, raw: String, quote_seq: int=0,prompt_topic: String="") -> bool:
 	var value := raw.strip_edges()
 	if not allowed(c,key) or value.is_empty() or value.length()>300: return false
 	var stamp := (int(c.get("day",1))-1)*1440+int(c.get("calendar",{}).get("minute",0))
@@ -242,8 +242,9 @@ static func send(c: Dictionary, key: String, raw: String, quote_seq: int=0) -> b
 		var quote := message_by_seq(c,key,quote_seq)
 		if quote.is_empty(): return false
 		entry["reply_to"]={"seq":quote_seq,"name":str(quote.get("name","")),"ru":str(quote.get("text",quote.get("ru",""))).left(160),"en":str(quote.get("text",quote.get("en",""))).left(160)}
+	if prompt_topic in Discussion.TOPICS: entry["prompt_topic"]=prompt_topic
 	append(c,key,entry)
-	if key.begins_with("group:"):
+	if key.begins_with("group:") and prompt_topic!="PLAN":
 		Discussion.schedule(state(c),key,entry)
 	return true
 

@@ -40,14 +40,19 @@ static func next_slot(c: Dictionary,id: String,window: int = 0) -> int:
 		if Activity.can_play(c,p,day,minute): return at
 	return -1
 
-static func schedule(c: Dictionary,id: String,window: int = 0,requested: int = 0) -> bool:
+static func schedule(c: Dictionary,id: String,window: int = 0,requested: int = 0, exact_at: int = -1) -> bool:
 	if not Accounts.signed_in(c) or not eligible(c,id): return false
 	var session := state(c)
 	var plans: Dictionary = session["plans"]
 	if int(session["requests"].get(id,-1))==int(c["day"]): return false
 	if plans.has(id) or plans.size()>=4: return false
-	var at := next_slot(c,id,window)
+	var at := next_slot(c,id,window) if exact_at<0 else exact_at
 	if at<0: return false
+	if exact_at>=0:
+		var now := Dialogue.minute(c)
+		var minute := posmod(at,1440)
+		if at<=now or at>now+1440*3 or minute<Calendar.MORNING or minute>=Calendar.NIGHT-45: return false
+		if not Activity.can_play(c,Accounts.owner(c,id),floori(float(at)/1440.0)+1,minute): return false
 	var target := Series.capacity(c,id,at,requested) if requested>0 else 0
 	if requested>0 and target<=0: return false
 	var s := Rules.social(c)
