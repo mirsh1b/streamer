@@ -16,6 +16,8 @@ const PerformanceModel = preload("res://scripts/match_performance.gd")
 const Form = preload("res://scripts/player_form.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
 const Roles = preload("res://scripts/role_system.gd")
+const RoleChoice = preload("res://scripts/role_choice.gd")
+const TeamBackdrops = preload("res://scripts/team_backdrops.gd")
 const Data = preload("res://scripts/game_data.gd")
 const Portraits = preload("res://scripts/player_portraits.gd")
 const Art = preload("res://scripts/visual_assets.gd")
@@ -54,6 +56,113 @@ static func club_name(tag: String) -> String:
 
 static func color(value: float) -> Color:
 	return GREEN if value >= 75.0 else (CYAN if value >= 55.0 else (GOLD if value >= 35.0 else RED))
+
+
+static func _profile_meta_card(ui,parent: Control,heading: String,tint: Color) -> VBoxContainer:
+	var frame:=PanelContainer.new()
+	frame.custom_minimum_size=Vector2(170,76)
+	frame.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var skin:=Layout.surface(Color("#141e2d"),Color(tint.r,tint.g,tint.b,0.42),8)
+	skin.set_border_width_all(1)
+	skin.border_width_left=3
+	for edge in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]: skin.set_content_margin(edge,9)
+	frame.add_theme_stylebox_override("panel",skin)
+	parent.add_child(frame)
+	var body:=VBoxContainer.new()
+	body.add_theme_constant_override("separation",5)
+	frame.add_child(body)
+	var caption:=label(ui,body,heading.to_upper(),10,MUTED,true)
+	caption.name="ProfileMetaCaption"
+	return body
+
+static func _profile_role_glyph(role: String) -> String:
+	match role:
+		"ENTRY": return "↗"
+		"AWP": return "◎"
+		"SUPPORT": return "✚"
+		"RIFLER": return "◆"
+		"IGL": return "♜"
+		_: return "◇"
+
+static func _profile_role_focus(role: String,ru: bool) -> Array:
+	match role:
+		"ENTRY":
+			return ["Первый контакт" if ru else "Opening fights","Реакция" if ru else "Reaction","Передвижение" if ru else "Movement"]
+		"AWP":
+			return ["Точность" if ru else "Precision","Позиционирование" if ru else "Positioning","Терпение" if ru else "Composure"]
+		"SUPPORT":
+			return ["Гранаты" if ru else "Utility","Коммуникация" if ru else "Communication","Размены" if ru else "Trading"]
+		"RIFLER":
+			return ["Аим" if ru else "Aim","Контроль спрея" if ru else "Spray control","Размены" if ru else "Trading"]
+		"IGL":
+			return ["Чувство игры" if ru else "Game sense","Коммуникация" if ru else "Communication","Тактика" if ru else "Tactics"]
+	return []
+
+static func _profile_role_details(ui,p: Dictionary,role: String) -> PanelContainer:
+	var ru: bool=str(ui.ui_language)=="ru"
+	var tint: Color=RoleChoice.ink(role)
+	var frame:=PanelContainer.new()
+	frame.name="ProfileRoleDetails"
+	frame.visible=false
+	frame.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var skin:=Layout.surface(Color("#111b28"),Color(tint.r,tint.g,tint.b,0.48),8)
+	skin.set_border_width_all(1)
+	skin.border_width_left=3
+	for edge in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]: skin.set_content_margin(edge,12)
+	frame.add_theme_stylebox_override("panel",skin)
+	var body:=VBoxContainer.new()
+	body.add_theme_constant_override("separation",8)
+	frame.add_child(body)
+	var heading_row:=HBoxContainer.new()
+	body.add_child(heading_row)
+	var heading:=label(ui,heading_row,_profile_role_glyph(role)+"  "+RoleChoice.title(role,ru),18,tint,true)
+	heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	label(ui,heading_row,localized_text(ui,"ROLE PROFILE","ПРОФИЛЬ РОЛИ"),10,MUTED,true)
+	var description:=label(ui,body,RoleChoice.description(role,ru),14,WHITE,false)
+	description.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	var raw_skills: Variant=p.get("role_skills",{})
+	var raw_mastery: Variant=p.get("skill",34.0)
+	if raw_skills is Dictionary:
+		raw_mastery=raw_skills.get(role,raw_mastery)
+	var mastery: float=clampf(float(raw_mastery),0.0,100.0)
+	var mastery_row:=HBoxContainer.new()
+	body.add_child(mastery_row)
+	var mastery_caption:=label(ui,mastery_row,localized_text(ui,"ROLE MASTERY","ВЛАДЕНИЕ РОЛЬЮ"),11,MUTED,true)
+	mastery_caption.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	label(ui,mastery_row,"%.0f / 100"%mastery,13,tint,true)
+	var progress:=ProgressBar.new()
+	progress.name="ProfileRoleMastery"
+	progress.max_value=100.0
+	progress.value=mastery
+	progress.show_percentage=false
+	progress.custom_minimum_size.y=8
+	var progress_bg:=StyleBoxFlat.new()
+	progress_bg.bg_color=Color("#283443")
+	progress_bg.set_corner_radius_all(4)
+	var progress_fill:=StyleBoxFlat.new()
+	progress_fill.bg_color=tint
+	progress_fill.set_corner_radius_all(4)
+	progress.add_theme_stylebox_override("background",progress_bg)
+	progress.add_theme_stylebox_override("fill",progress_fill)
+	body.add_child(progress)
+	label(ui,body,localized_text(ui,"RECOMMENDED FOCUS","ПОЛЕЗНО РАЗВИВАТЬ"),10,MUTED,true)
+	var focus_row:=HFlowContainer.new()
+	focus_row.add_theme_constant_override("h_separation",6)
+	focus_row.add_theme_constant_override("v_separation",5)
+	body.add_child(focus_row)
+	for item in _profile_role_focus(role,ru):
+		var chip:=PanelContainer.new()
+		chip.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+		var chip_skin:=Layout.surface(Color(tint.r,tint.g,tint.b,0.09),Color(tint.r,tint.g,tint.b,0.32),5)
+		chip_skin.set_border_width_all(1)
+		chip_skin.content_margin_left=8
+		chip_skin.content_margin_right=8
+		chip_skin.content_margin_top=3
+		chip_skin.content_margin_bottom=3
+		chip.add_theme_stylebox_override("panel",chip_skin)
+		focus_row.add_child(chip)
+		label(ui,chip,str(item),11,tint,true)
+	return frame
 
 static func label(ui, parent: Control, value: String, size: int = UISizes.FONT_BODY, tint: Color = WHITE, strong: bool = false) -> Label:
 	var item: Label = ui._label(value,size,tint,strong)
@@ -629,14 +738,12 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	identity_meta.add_theme_constant_override("h_separation",7)
 	identity_meta.add_theme_constant_override("v_separation",3)
 	details.add_child(identity_meta)
-	AgeUI.chip(identity_meta,p,int(ui.career.get("day",1)),ui.ui_language,CYAN,13)
 	if Special.is_identity(id):
 		var signature := label(ui,identity_meta,"♛ "+Special.profile_status(p,int(ui.career.get("day",1)),ui.ui_language),12,GOLD,true)
 		signature.name="EvilArthasStatus"
 	if Athlete.is_athlete(p):
 		var athlete_badge := label(ui,identity_meta,localized_text(ui,"ATHLETE","СПОРТСМЕН"),13,GOLD,true)
 		athlete_badge.name = "AthleteStatus"
-	label(ui,identity_meta,ui._t(str(p["preferred_role"])),13,MUTED,true)
 	if p.has("debut_day") and not bool(p.get("is_alias",false)):
 		var debut := Attributes.Dates.date(int(p["debut_day"]))
 		label(ui,details,"%s %02d.%02d.%04d"%[localized_text(ui,"DEBUT","ДЕБЮТ"),int(debut["day"]),int(debut["month"]),int(debut["year"])],12,MUTED)
@@ -648,22 +755,96 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	var style_text := label(ui,details,PerformanceModel.style_label(style,ui.ui_language=="ru"),13,MUTED,true)
 	style_text.name = "ProfilePlayingStyle"
 	style_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	if not tag.is_empty():
-		var affiliation := HBoxContainer.new()
-		details.add_child(affiliation)
-		affiliation.add_child(Art.view(Art.logo(tag),Vector2(25,25)))
-		var team_link: Button = ui._button(club_name(tag)+"  ↗",Callable(ui,"_open_club_page").bind(tag),false)
-		team_link.name = "ProfileTeamLink"
-		team_link.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		team_link.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		team_link.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		team_link.disabled = ui.match_busy or ui.activity_busy or ui.planner_running or ui.room_open or ui.role_selecting or ui.dm_waiting
-		team_link.tooltip_text = localized_text(ui,"Open club profile","Открыть страницу команды")
-		affiliation.add_child(team_link)
-	elif Athlete.is_athlete(p):
+	if Athlete.is_athlete(p):
 		label(ui,details,ui._t(str(Athlete.config(p)["sport"]))+" · "+localized_text(ui,"CS AS A HOBBY","CS — ХОББИ"),12,MUTED,true)
+
+	# One responsive metadata strip keeps club, age and role together.
+	var meta:=GridContainer.new()
+	meta.name="ProfileMetaStrip"
+	var meta_width: float=ui.page_scroll.size.x
+	meta.columns=3 if meta_width>=1050.0 else (2 if meta_width>=620.0 else 1)
+	meta.add_theme_constant_override("h_separation",8)
+	meta.add_theme_constant_override("v_separation",8)
+	panel.add_child(meta)
+
+	var ru: bool=str(ui.ui_language)=="ru"
+	var team_box:=_profile_meta_card(ui,meta,localized_text(ui,"TEAM","КОМАНДА"),Color("#b69aff"))
+	(team_box.get_parent() as PanelContainer).name="ProfileTeamMeta"
+	var team_row:=HBoxContainer.new()
+	team_row.add_theme_constant_override("separation",8)
+	team_row.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	team_box.add_child(team_row)
+	if not tag.is_empty():
+		var team_tint: Color=TeamBackdrops.accent(tag)
+		var crest:=PanelContainer.new()
+		crest.name="ProfileTeamEmblem"
+		var crest_skin:=Layout.surface(Color("#101a28"),Color(team_tint.r,team_tint.g,team_tint.b,0.68),7)
+		crest_skin.set_border_width_all(1)
+		crest_skin.content_margin_left=3
+		crest_skin.content_margin_right=3
+		crest_skin.content_margin_top=3
+		crest_skin.content_margin_bottom=3
+		crest.add_theme_stylebox_override("panel",crest_skin)
+		crest.add_child(Art.view(Art.logo(tag),Vector2(34,34)))
+		team_row.add_child(crest)
+		var team_link: Button=ui._button(club_name(tag)+"  ↗",Callable(ui,"_open_club_page").bind(tag),false)
+		team_link.name="ProfileTeamLink"
+		team_link.alignment=HORIZONTAL_ALIGNMENT_LEFT
+		team_link.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		team_link.custom_minimum_size.y=38
+		team_link.add_theme_font_size_override("font_size",15)
+		team_link.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+		team_link.disabled=ui.match_busy or ui.activity_busy or ui.planner_running or ui.room_open or ui.role_selecting or ui.dm_waiting
+		team_link.tooltip_text=localized_text(ui,"Open club profile","Открыть страницу команды")
+		team_row.add_child(team_link)
 	else:
-		label(ui,details,localized_text(ui,"FREE AGENT","СВОБОДНЫЙ АГЕНТ") if not bool(p.get("is_alias",false)) else localized_text(ui,"FACEIT ACCOUNT","АККАУНТ FACEIT"),12,MUTED)
+		var fallback:=localized_text(ui,"FACEIT ACCOUNT","АККАУНТ FACEIT") if bool(p.get("is_alias",false)) else localized_text(ui,"FREE AGENT","СВОБОДНЫЙ АГЕНТ")
+		if Athlete.is_athlete(p): fallback=localized_text(ui,"NO CLUB","БЕЗ КОМАНДЫ")
+		label(ui,team_row,fallback,16,MUTED,true)
+
+	var age_box:=_profile_meta_card(ui,meta,localized_text(ui,"AGE","ВОЗРАСТ"),CYAN)
+	(age_box.get_parent() as PanelContainer).name="ProfileAgeMeta"
+	var age_years:=AgeUI.years(p,int(ui.career.get("day",1)))
+	var current_age: String=""
+	if age_years>=0:
+		current_age=AgeUI.caption(p,int(ui.career.get("day",1)),ui.ui_language) if ru else (("≈" if AgeUI.approximate(p) else "")+str(age_years)+" years")
+	var age_value:=label(ui,age_box,current_age if not current_age.is_empty() else "—",23,CYAN,true)
+	age_value.name="ProfileAgeValue"
+	if not current_age.is_empty(): age_value.tooltip_text=localized_text(ui,"Age on the current in-game date: "+current_age,"Возраст на текущую игровую дату: "+current_age)
+	label(ui,age_box,localized_text(ui,"CURRENT IN-GAME AGE","ТЕКУЩИЙ ИГРОВОЙ ВОЗРАСТ"),10,MUTED)
+
+	var role_key:=str(p.get("preferred_role","")).to_upper()
+	if not RoleChoice.ROLES.has(role_key): role_key="RIFLER"
+	var role_tint: Color=RoleChoice.ink(role_key)
+	var role_box:=_profile_meta_card(ui,meta,localized_text(ui,"ROLE","РОЛЬ"),role_tint)
+	(role_box.get_parent() as PanelContainer).name="ProfileRoleMeta"
+	var role_button:=Button.new()
+	role_button.name="ProfileRoleButton"
+	role_button.text=_profile_role_glyph(role_key)+"  "+RoleChoice.title(role_key,ru)+"   ▾"
+	role_button.alignment=HORIZONTAL_ALIGNMENT_LEFT
+	role_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	role_button.custom_minimum_size.y=38
+	role_button.toggle_mode=true
+	role_button.focus_mode=Control.FOCUS_ALL
+	role_button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	role_button.tooltip_text=RoleChoice.description(role_key,ru)
+	role_button.add_theme_font_size_override("font_size",15)
+	role_button.add_theme_color_override("font_color",WHITE)
+	role_button.add_theme_color_override("font_hover_color",WHITE)
+	role_button.add_theme_color_override("font_pressed_color",WHITE)
+	var role_skin:=Layout.surface(Color("#172431"),Color(role_tint.r,role_tint.g,role_tint.b,0.58),7)
+	role_skin.set_border_width_all(1)
+	role_skin.border_width_left=3
+	role_button.add_theme_stylebox_override("normal",role_skin)
+	role_button.add_theme_stylebox_override("hover",Layout.surface(Color("#203343"),role_tint,7))
+	role_button.add_theme_stylebox_override("pressed",Layout.surface(Color(role_tint.r,role_tint.g,role_tint.b,0.16),role_tint,7))
+	role_box.add_child(role_button)
+	var role_detail:=_profile_role_details(ui,p,role_key)
+	panel.add_child(role_detail)
+	role_button.pressed.connect(func() -> void:
+		role_detail.visible=role_button.button_pressed
+		role_button.text=_profile_role_glyph(role_key)+"  "+RoleChoice.title(role_key,ru)+("   ▴" if role_detail.visible else "   ▾")
+	)
 	var ovr := Attributes.overall(development)
 	var skill_label := label(ui,details,"%.1f OVR" % ovr,27,color(ovr),true)
 	emphasize(skill_label)
