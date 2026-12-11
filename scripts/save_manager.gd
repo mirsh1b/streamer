@@ -666,9 +666,11 @@ func delete_slot(slot: int) -> bool:
 	_failed_saves.erase(path)
 	_slot_summary_cache.erase(path)
 	# Mark migration before deleting slot 1 so the untouched legacy file cannot resurrect it.
-	if slot == 1 and not _read_recoverable(legacy_path).is_empty():
+	if slot == 1:
 		var marker := slot_directory.path_join(".legacy_imported")
-		if not FileAccess.file_exists(marker):
+		# An existing marker already prevents resurrection. Do not parse a
+		# potentially large obsolete career solely to discover that fact.
+		if not FileAccess.file_exists(marker) and not _read_recoverable(legacy_path).is_empty():
 			var file := FileAccess.open(marker, FileAccess.WRITE)
 			if file == null:
 				return false
