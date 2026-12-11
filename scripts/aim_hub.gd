@@ -343,8 +343,8 @@ static func eligible_players(c: Dictionary) -> Array:
 	return pool
 
 # Independent arrival windows: clicking search never changes NPC intent.
-static func queue_pool(c: Dictionary,mode: String = "RIFLE") -> Array:
-	var pool: Array = []
+static func queue_snapshot(c: Dictionary) -> Dictionary:
+	var pools := {"RIFLE":[],"PISTOL":[],"AWP":[]}
 	var day := int(c.get("day",1))
 	var minute := int(c.get("calendar",{}).get("minute",Rules.queue_hour(c)*60))
 	var hour := floori(float(minute)/60.0)
@@ -352,12 +352,15 @@ static func queue_pool(c: Dictionary,mode: String = "RIFLE") -> Array:
 		var interest := float(Activity.life_roll(p,day,"aim-arrival/%d"%hour,10000))/10000.0
 		if interest>=activity_weight(c,p): continue
 		var preferred: String = MODES[Activity.life_roll(p,day,"aim-mode/%d"%hour,MODES.size())]
-		if preferred!=mode: continue
 		var arrival := Activity.life_roll(p,day,"aim-minute/%d"%hour,48)
 		var patience := 5+Activity.life_roll(p,day,"aim-patience/%d"%hour,8)
 		if minute%60>=arrival and minute%60<arrival+patience:
-			pool.append(p)
-	return pool
+			pools[preferred].append(p)
+	return pools
+
+static func queue_pool(c: Dictionary,mode: String = "RIFLE") -> Array:
+	if not mode in MODES: return []
+	return queue_snapshot(c)[mode]
 
 static func opponents(c: Dictionary, count: int, seed_value: int, mode: String = "RIFLE") -> Array:
 	if count<=0 or not mode in MODES: return []
@@ -600,8 +603,7 @@ static func _remember(c: Dictionary, result: Dictionary, ranked: bool) -> void:
 		s["peak"] = maxi(int(s["peak"]), int(s["elo"]))
 	DailyProfile.duel(s,"you",int(result["day"]),mode,won,maxi(int(s["elo"]),int(s["elo"])-int(result["elo_delta"])))
 	s["history"].push_front(result.duplicate(true))
-	while s["history"].size() > 40:
-		s["history"].pop_back()
+	# Keep every recorded personal duel. The separate community feed stays bounded.
 	Attributes.practice_aim(c,mode,int(c["day"]))
 	Form.update(c, "AIM_DUEL", int(c["day"]), 1.0 + float(int(result["our_score"]) - int(result["enemy_score"])) / 26.0, won, result["rounds"].size())
 

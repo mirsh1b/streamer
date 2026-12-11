@@ -4020,6 +4020,7 @@ func _refresh_clock() -> void:
 		var aim_progress := page_container.find_child("AimLiveProgress",true,false) as ProgressBar
 		if is_instance_valid(aim_progress):
 			aim_progress.value = float(activity_progress)
+		AimUI.refresh_duel_queue(self)
 		AimUI.refresh_cups(self)
 
 
@@ -4059,6 +4060,7 @@ func _refresh_sleep_progress_ui() -> void:
 		var aim_progress := page_container.find_child("AimLiveProgress",true,false) as ProgressBar
 		if is_instance_valid(aim_progress):
 			aim_progress.value = float(activity_progress)
+		AimUI.refresh_duel_queue(self)
 		AimUI.refresh_cups(self)
 
 

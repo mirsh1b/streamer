@@ -407,6 +407,51 @@ static func build(ui) -> void:
 		"MONTHLY": MonthlyUI.build(ui,page)
 		_: _duels(ui, page, s, cal)
 
+# Read-only projection of the same eligibility/arrival windows used by search.
+static func _queue_stamp(c: Dictionary) -> int:
+	return (int(c.get("day",1))-1)*1440+int(c.get("calendar",{}).get("minute",0))
+
+static func _update_duel_queue(ui,host: Control) -> void:
+	var stamp := _queue_stamp(ui.career)
+	var bucket := floori(float(stamp)/3.0)
+	if int(host.get_meta("queue_bucket",-1))==bucket: return
+	var pools := Aim.queue_snapshot(ui.career)
+	var total := 0
+	for mode in Aim.MODES:
+		var count: int = pools[mode].size()
+		total += count
+		var value := host.find_child("AimQueue"+mode,true,false) as Label
+		if is_instance_valid(value):
+			value.text = "%s  %d"%[mode,count]
+			value.add_theme_color_override("font_color",ORANGE if mode==ui.aim_mode else WHITE)
+	var status := host.find_child("AimQueueStatus",true,false) as Label
+	if is_instance_valid(status):
+		var minute := posmod(stamp,1440)
+		status.text = _localized(ui,"● LIVE · %d searching · %02d:%02d","● LIVE · ищут %d · %02d:%02d")%[total,minute/60,minute%60]
+	host.set_meta("queue_bucket",bucket)
+
+static func refresh_duel_queue(ui) -> void:
+	if ui.active_page!="AIM" or ui.aim_tab!="DUELS" or not is_instance_valid(ui.page_container): return
+	var host := ui.page_container.find_child("AimQueueLive",true,false) as Control
+	if is_instance_valid(host) and host.is_visible_in_tree(): _update_duel_queue(ui,host)
+
+static func _queue_widget(ui,parent: Control) -> void:
+	var host := panel(parent,"",LINE,Color("#151e28"),5)
+	host.name = "AimQueueLive"
+	host.add_theme_constant_override("separation",3)
+	var status := label("",12,GREEN)
+	status.name = "AimQueueStatus"
+	status.tooltip_text = _localized(ui,"Eligible NPCs currently searching, across all ranked disciplines. Refreshes every 3 game minutes.","Доступные NPC, которые сейчас ищут рейтинговую дуэль. Обновление каждые 3 игровые минуты.")
+	host.add_child(status)
+	var modes := row(host,4)
+	for mode in Aim.MODES:
+		var tile := panel(modes,"",ORANGE.darkened(0.35) if mode==ui.aim_mode else LINE,ALT,3)
+		var value := strong_label("",13,WHITE)
+		value.name = "AimQueue"+mode
+		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tile.add_child(value)
+	_update_duel_queue(ui,host)
+
 static func _duels(ui, page: Control, s: Dictionary, cal: Dictionary) -> void:
 	var offer := Aim.money_offer(ui.career)
 	var stats := row(page,7)
@@ -441,7 +486,7 @@ static func _duels(ui, page: Control, s: Dictionary, cal: Dictionary) -> void:
 		var code := strong_label("0%d / %s"%[i+1,mode],18,mode_ink)
 		code.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		badge_row.add_child(code)
-		var picture := Assets.view(Assets.aim_arena_art(mode),Vector2(0,80 if ui.get_viewport_rect().size.y<820.0 else 136))
+		var picture := Assets.view(Assets.aim_arena_art(mode),Vector2(0,72 if ui.get_viewport_rect().size.y<820.0 else (106 if ui.get_viewport_rect().size.y<1000.0 else 136)))
 		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		card.add_child(picture)
 		var choose := action(card, _localized(ui,"SELECTED","ВЫБРАНО") if selected else _localized(ui,"SELECT","ВЫБРАТЬ"), Callable(ui, "_aim_select_mode").bind(i), false, selected, 37)
@@ -479,7 +524,8 @@ static func _duels(ui, page: Control, s: Dictionary, cal: Dictionary) -> void:
 		r.add_child(value)
 	var right := column(content)
 	var today := panel(right, _localized(ui, "TODAY", "ДУЭЛИ СЕГОДНЯ"))
-	today.add_child(label("%d / %d" % [int(cal["aim"]), Calendar.MAX_AIM_CUP if int(cal["aim"])>Calendar.MAX_AIM else Calendar.MAX_AIM], 26, ORANGE))
+	var today_limit := Calendar.MAX_AIM_CUP if int(cal["aim"])>Calendar.MAX_AIM else Calendar.MAX_AIM
+	line(today,_localized(ui,"Duels / energy","Дуэли / энергия"),"%d / %d   ·   %d / 100"%[int(cal["aim"]),today_limit,int(cal["energy"])],ORANGE)
 	var slots := row(today, 4)
 	for i in range(Calendar.MAX_AIM_CUP if int(cal["aim"])>Calendar.MAX_AIM else Calendar.MAX_AIM):
 		var c := ColorRect.new()
@@ -488,7 +534,6 @@ static func _duels(ui, page: Control, s: Dictionary, cal: Dictionary) -> void:
 		c.custom_minimum_size.y = 7
 		slots.add_child(c)
 	line(today,_localized(ui,"Cup map allowance","Лимит с кубками"),str(Calendar.MAX_AIM_CUP))
-	line(today, _localized(ui, "Energy", "Энергия"), "%d / 100" % int(cal["energy"]))
 	meter(today, float(cal["energy"]))
 	var rules := panel(info_right, _localized(ui, "MATCH RULES", "ПРАВИЛА ДУЭЛИ"))
 	line(rules, _localized(ui, "Format", "Формат"), "1v1")
@@ -498,31 +543,46 @@ static func _duels(ui, page: Control, s: Dictionary, cal: Dictionary) -> void:
 	var d: Dictionary = s["mode_stats"].get(ui.aim_mode,{})
 	line(rules, _localized(ui, "Discipline W / games", "Победы / дуэли"), "%d / %d" % [int(d.get("wins",0)),int(d.get("played",0))])
 	var reason := Calendar.reason(ui.career, "AIM_DUEL")
-	var controls := panel(right,_localized(ui,"RANKED MATCHMAKING","РЕЙТИНГОВЫЙ ПОДБОР"),ORANGE,Color("#231e1d"),12)
-	controls.add_child(label("%s  /  %s" % [ui.aim_mode,str(Aim.MAPS[ui.aim_mode])],17,ORANGE,true))
-	controls.add_child(label(_localized(ui,"1v1 · %d min · %d energy","1v1 · %d мин · %d энергии")%[Calendar.AIM_MINUTES,Calendar.AIM_ENERGY],13,MUTED,true))
+	var controls := panel(right,_localized(ui,"RANKED MATCHMAKING","РЕЙТИНГОВЫЙ ПОДБОР"),ORANGE,Color("#231e1d"),7)
+	controls.name = "AimRankedControls"
+	controls.add_theme_constant_override("separation",4)
+	controls.add_child(label("%s  /  %s  ·  1v1" % [ui.aim_mode,str(Aim.MAPS[ui.aim_mode])],14,ORANGE,true))
 	right.move_child(controls.get_parent(),0)
-	if not ui.aim_opponent.is_empty():
-		var p := World.profile(ui.career, ui.aim_opponent)
-		if not p.is_empty():
-			controls.add_child(label(_localized(ui, "OPPONENT FOUND", "СОПЕРНИК НАЙДЕН"), 13, GREEN))
-			var r := row(controls)
-			avatar(r, ui, str(p["id"]), 42)
-			var info := column(r, 2)
-			profile_link(ui,info,str(p["id"]),str(p["name"]),19)
-			info.add_child(label("%d AIM Elo" % Aim.rating(ui.career,p), 14, ORANGE))
-			var play := action(controls,_localized(ui,"▶ PLAY DUEL","▶ ИГРАТЬ ДУЭЛЬ"),Callable(ui,"_aim_play").bind(false),true,false,43)
-			play.name = "AimPlay"
-			play.disabled = ui.match_busy or ui.activity_busy or not reason.is_empty()
-			SharedSkin.set_button_hint(play,ui._t("Finish the current activity first.") if ui.match_busy or ui.activity_busy else ui._t(reason))
-	var search := action(controls,_localized(ui,"▶ FIND DUEL","▶ НАЙТИ ДУЭЛЬ") if ui.aim_opponent.is_empty() else _localized(ui,"Find another opponent","Найти другого соперника"),Callable(ui,"_aim_find"),ui.aim_opponent.is_empty(),false,52)
+	_queue_widget(ui,controls)
+	duel_tabs.tab_changed.connect(func(index: int):
+		if index==0: refresh_duel_queue(ui))
+	var p: Dictionary = World.profile(ui.career,ui.aim_opponent) if not ui.aim_opponent.is_empty() else {}
+	var found := not p.is_empty()
+	var slot := panel(controls,"",GREEN.darkened(0.5) if found else LINE,Color("#1b2b26") if found else ALT,5)
+	slot.name = "AimOpponentSlot"
+	var slot_row := row(slot,6)
+	slot_row.custom_minimum_size.y = 44
+	if found: avatar(slot_row,ui,str(p["id"]),36)
+	else: mark(slot_row,Vector2(36,36),MUTED)
+	var info := column(slot_row,1)
+	info.add_child(label(_localized(ui,"OPPONENT FOUND","СОПЕРНИК НАЙДЕН") if found else _localized(ui,"MATCHMAKING","ПОДБОР СОПЕРНИКА"),11,GREEN if found else MUTED))
+	if found:
+		var details := row(info,5)
+		profile_link(ui,details,str(p["id"]),str(p["name"]),15)
+		details.add_child(fixed_label("%d Elo"%Aim.rating(ui.career,p),12,ORANGE,65))
+	else:
+		var waiting := label(_localized(ui,"Ready to search","Готов к поиску"),15,WHITE)
+		waiting.custom_minimum_size.y = 19
+		info.add_child(waiting)
+	var actions := row(controls,5)
+	var search := action(actions,_localized(ui,"FIND DUEL","НАЙТИ ДУЭЛЬ") if not found else _localized(ui,"Search again","Другой соперник"),Callable(ui,"_aim_find"),not found,false,38)
 	search.name = "AimFind"
-	search.disabled = ui.match_busy or ui.activity_busy or not reason.is_empty()
-	SharedSkin.set_button_hint(search,ui._t("Finish the current activity first.") if ui.match_busy or ui.activity_busy else ui._t(reason))
-	if not reason.is_empty():
-		controls.add_child(label(ui._t(reason), 13, RED, true))
-	elif not ui.aim_notice.is_empty():
-		controls.add_child(label(ui.aim_notice, 13, MUTED, true))
+	var play := action(actions,_localized(ui,"PLAY DUEL","ИГРАТЬ"),Callable(ui,"_aim_play").bind(false),found,false,38)
+	play.name = "AimPlay"
+	var blocked: bool = ui.match_busy or ui.activity_busy or not reason.is_empty()
+	search.disabled = blocked
+	play.disabled = blocked or not found
+	var hint: String = ui._t("Finish the current activity first.") if ui.match_busy or ui.activity_busy else ui._t(reason)
+	SharedSkin.set_button_hint(search,hint)
+	SharedSkin.set_button_hint(play,hint if found else _localized(ui,"Find an opponent first","Сначала найди соперника"))
+	var notice := label(ui._t(reason) if not reason.is_empty() else (ui.aim_notice if not ui.aim_notice.is_empty() else _localized(ui,"%d min · %d energy","%d мин · %d энергии")%[Calendar.AIM_MINUTES,Calendar.AIM_ENERGY]),12,RED if not reason.is_empty() else MUTED)
+	notice.custom_minimum_size.y = 17
+	controls.add_child(notice)
 	_recent_panels(ui,views[0],s,horizontal)
 	var feed := panel(info_right,_localized(ui,"RECENT COMMUNITY DUELS","ПОСЛЕДНИЕ ДУЭЛИ ИГРОКОВ"))
 	feed.name = "AimNpcDuels"
@@ -1677,17 +1737,19 @@ static func cell(parent: Control, value: String, width: float, tint: Color = WHI
 	return l
 
 static func _history(ui, page: Control, s: Dictionary) -> void:
-	heading(page,_localized(ui,"Duel history","История дуэлей"),_localized(ui,"Last 40 duels · Ranked, cups, friendly and cash","Последние 40 дуэлей · рейтинг, кубки, товарищеские и денежные"))
+	heading(page,_localized(ui,"Duel history","История дуэлей"),_localized(ui,"Career archive · ranked, cups, friendly and cash","Архив карьеры · рейтинг, кубки, товарищеские и денежные"))
 	var source: Array = s["history"]
 	var recent_wins := 0
 	for match_row in source:
 		if match_row is Dictionary:
 			recent_wins += int(bool(match_row.get("won",false)))
 	var summary := row(panel(page))
-	metric(summary,_localized(ui,"Recent duels","Последние дуэли"),str(source.size()))
+	metric(summary,_localized(ui,"Saved duels","Сохранено дуэлей"),str(source.size()))
 	metric(summary,_localized(ui,"Wins","Победы"),str(recent_wins),GREEN)
 	metric(summary,_localized(ui,"Losses","Поражения"),str(source.size()-recent_wins),RED)
 	metric(summary,_localized(ui,"Win rate","Процент побед"),winrate(recent_wins,source.size()))
+	if int(s.get("played",0))>source.size():
+		page.add_child(label(_localized(ui,"%d earlier duels were not retained by older versions.","%d ранних дуэлей не сохранились в прежних версиях игры.")%(int(s["played"])-source.size()),12,MUTED,true))
 	var indices: Array = []
 	for i in range(source.size()):
 		if not source[i] is Dictionary:
@@ -1736,13 +1798,19 @@ static func _history(ui, page: Control, s: Dictionary) -> void:
 	if visible.is_empty():
 		history.add_child(label(_localized(ui,"No duels yet.","Дуэлей пока нет."),16,MUTED,true))
 	var pager := row(history)
-	var prev := action(pager,"‹",Callable(ui,"_aim_history_turn").bind(-1))
+	var first := action(pager,"«",Callable(ui,"_aim_history_turn").bind(-int(ui.aim_history_page)),false,false,30)
+	first.tooltip_text = _localized(ui,"Newest duels","Самые новые дуэли")
+	first.disabled = ui.aim_history_page==0
+	var prev := action(pager,"‹",Callable(ui,"_aim_history_turn").bind(-1),false,false,30)
 	prev.disabled = ui.aim_history_page==0
 	var counter := label("%d / %d" % [ui.aim_history_page+1,pages],14,MUTED)
 	counter.custom_minimum_size.x = 52
 	pager.add_child(counter)
-	var next := action(pager,"›",Callable(ui,"_aim_history_turn").bind(1))
+	var next := action(pager,"›",Callable(ui,"_aim_history_turn").bind(1),false,false,30)
 	next.disabled = ui.aim_history_page+1>=pages
+	var oldest := action(pager,"»",Callable(ui,"_aim_history_turn").bind(pages-1-int(ui.aim_history_page)),false,false,30)
+	oldest.tooltip_text = _localized(ui,"Oldest duels","Самые ранние дуэли")
+	oldest.disabled = next.disabled
 	var detail := panel(content,_localized(ui,"DUEL REPORT","РАЗБОР ДУЭЛИ"))
 	detail.name = "AimHistoryDetail"
 	if ui.aim_history_index < 0:
@@ -1750,22 +1818,22 @@ static func _history(ui, page: Control, s: Dictionary) -> void:
 		return
 	var last: Dictionary = source[ui.aim_history_index]
 	var tint := GREEN if bool(last.get("won",false)) else RED
-	detail.add_child(label("%s · %s" % [str(last.get("mode","")),str(last.get("map",""))],13,MUTED))
-	var result_frame := panel(detail,"",tint.darkened(0.55),PANEL.lerp(tint,0.06),10)
+	detail.add_child(label("%s · %s · %s" % [str(last.get("mode","")),str(last.get("map","")),_localized(ui,"Day %d","День %d")%int(last.get("day",1))],13,MUTED))
+	var result_frame := panel(detail,"",tint.darkened(0.55),PANEL.lerp(tint,0.06),7)
 	var duel := row(result_frame)
 	var a := column(duel,4)
-	avatar(a,ui,"you",52)
+	avatar(a,ui,"you",46)
 	var own_link := profile_link(ui,a,"you",name_for(ui,"you"),16)
 	own_link.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var center := column(duel,4)
-	var score := strong_label("%d : %d" % [int(last.get("our_score",0)),int(last.get("enemy_score",0))],36,tint)
+	var score := strong_label("%d : %d" % [int(last.get("our_score",0)),int(last.get("enemy_score",0))],32,tint)
 	score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	center.add_child(score)
 	var outcome := strong_label(_localized(ui,"VICTORY","ПОБЕДА") if bool(last.get("won",false)) else _localized(ui,"DEFEAT","ПОРАЖЕНИЕ"),15,tint)
 	outcome.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	center.add_child(outcome)
 	var b := column(duel,4)
-	avatar(b,ui,str(last.get("b","")),52)
+	avatar(b,ui,str(last.get("b","")),46)
 	var enemy_link := profile_link(ui,b,str(last.get("b","")),str(last.get("name","—")),16)
 	enemy_link.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if int(last.get("best_of",1))==3:
@@ -1779,25 +1847,117 @@ static func _history(ui, page: Control, s: Dictionary) -> void:
 		line(detail,_localized(ui,"Entry","Взнос"),"$%d"%int(last.get("money_stake",0)))
 		var profit := int(last.get("money_profit",0))
 		line(detail,_localized(ui,"Net result","Чистый результат"),("+$%d"%profit) if profit>=0 else ("-$%d"%absi(profit)),GREEN if profit>=0 else RED)
-	line(detail,_localized(ui,"Round wins / losses","Раунды: победы / поражения"),"%d / %d" % [int(last.get("our_score",0)),int(last.get("enemy_score",0))])
-	line(detail,_localized(ui,"Day","День"),str(int(last.get("day",1))))
-	detail.add_child(label(_localized(ui,"ROUND TIMELINE","ХРОНОЛОГИЯ РАУНДОВ"),13,MUTED))
+	_round_breakdown(ui,detail,last)
+
+# Derive every insight from the recorded round sequence; old incomplete records
+# retain the final score but never get invented momentum or streak statistics.
+static func round_report(result: Dictionary) -> Dictionary:
+	var rounds: Variant = result.get("rounds",[])
+	if not rounds is Array or rounds.is_empty(): return {}
+	var scores := [0,0]
+	var points: Array = []
+	var streaks := [0,0]
+	var run := 0
+	var previous := -1
+	var lead := 0
+	var deficit := 0
+	for raw in rounds:
+		if not (raw is int or raw is float) or (raw!=0 and raw!=1): return {}
+		var side := int(raw)
+		scores[side] += 1
+		run = run+1 if previous==side else 1
+		previous = side
+		streaks[side] = maxi(int(streaks[side]),run)
+		var difference: int = scores[0]-scores[1]
+		lead = maxi(lead,difference)
+		deficit = maxi(deficit,-difference)
+		points.append({"a":scores[0],"b":scores[1],"side":side,"diff":difference})
+	if scores[0]!=int(result.get("our_score",-1)) or scores[1]!=int(result.get("enemy_score",-1)): return {}
+	return {"points":points,"lead":lead,"deficit":deficit,"streaks":streaks}
+
+class DuelMomentum extends Control:
+	var points: Array = []
+	var ru := false
+	func _ready() -> void:
+		custom_minimum_size = Vector2(0,94)
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		resized.connect(queue_redraw)
+	func _draw() -> void:
+		if points.is_empty(): return
+		var font := ThemeDB.fallback_font
+		var area := Rect2(31,12,maxf(1.0,size.x-46),maxf(1.0,size.y-32))
+		var bound := 1
+		for p in points: bound = maxi(bound,absi(int(p["diff"])))
+		var zero := area.get_center().y
+		for tick in [-bound,0,bound]:
+			var y := zero-float(tick)/bound*area.size.y*0.5
+			draw_line(Vector2(area.position.x,y),Vector2(area.end.x,y),LINE if tick!=0 else MUTED.darkened(0.25),1.0,true)
+			draw_string(font,Vector2(2,y+4),"%+d"%tick if tick!=0 else "0",HORIZONTAL_ALIGNMENT_LEFT,-1,11,MUTED)
+		var last := Vector2(area.position.x,zero)
+		for i in range(points.size()):
+			var p: Dictionary = points[i]
+			var point := Vector2(area.position.x+area.size.x*float(i+1)/points.size(),zero-float(p["diff"])/bound*area.size.y*0.5)
+			var ink := GREEN if int(p["diff"])>=0 else RED
+			draw_line(last,point,Color(ink,0.2),5.0,true)
+			draw_line(last,point,ink,2.0,true)
+			draw_circle(point,2.8,ink)
+			last = point
+		draw_string(font,Vector2(area.position.x,size.y-3),"0",HORIZONTAL_ALIGNMENT_LEFT,-1,10,MUTED)
+		draw_string(font,Vector2(area.end.x-15,size.y-3),str(points.size()),HORIZONTAL_ALIGNMENT_LEFT,-1,10,MUTED)
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMouseMotion and not points.is_empty():
+			var index := clampi(roundi((event.position.x-31)/maxf(1.0,size.x-46)*points.size())-1,0,points.size()-1)
+			var p: Dictionary = points[index]
+			tooltip_text = ("Раунд %d · %d:%d" if ru else "Round %d · %d:%d")%[index+1,int(p["a"]),int(p["b"])]
+
+static func _round_breakdown(ui,detail: Control,last: Dictionary) -> void:
+	var data := round_report(last)
+	if data.is_empty():
+		detail.add_child(label(_localized(ui,"Detailed round sequence is unavailable for this match.","Подробная последовательность раундов этой дуэли недоступна."),12,MUTED,true))
+		return
+	var summary := row(detail,5)
+	for spec in [[_localized(ui,"Best lead","Макс. отрыв"),"+%d"%int(data["lead"]),GREEN],[_localized(ui,"Max deficit","Макс. отставание"),"-%d"%int(data["deficit"]),RED],[_localized(ui,"Best streaks · W/L","Серии · В/П"),"%d / %d"%data["streaks"],WHITE]]:
+		var tile := panel(summary,"",LINE,ALT,4)
+		tile.add_theme_constant_override("separation",1)
+		var caption := label(str(spec[0]),11,MUTED,true)
+		caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		tile.add_child(caption)
+		var value := strong_label(str(spec[1]),18,spec[2])
+		value.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		tile.add_child(value)
+	var plot := panel(detail,"",LINE,Color("#111722"),5)
+	plot.add_child(label(_localized(ui,"ROUND ADVANTAGE · your score minus opponent","ДИНАМИКА ДУЭЛИ · разница раундов"),12,MUTED,true))
+	var chart := DuelMomentum.new()
+	chart.name = "AimMomentumChart"
+	chart.points = data["points"]
+	chart.ru = ui.ui_language=="ru"
+	plot.add_child(chart)
+	var caption := label(_localized(ui,"ROUND HISTORY · green: win / red: loss","ХРОНОЛОГИЯ · зелёный: победа / красный: поражение"),12,MUTED,true)
+	detail.add_child(caption)
 	var flow := HFlowContainer.new()
-	flow.add_theme_constant_override("h_separation",4)
+	flow.name = "AimRoundTimeline"
+	flow.add_theme_constant_override("h_separation",3)
+	flow.add_theme_constant_override("v_separation",3)
 	detail.add_child(flow)
-	var number := 0
-	for winner in last.get("rounds",[]):
-		number += 1
-		var won := int(winner)==0
+	for i in range(data["points"].size()):
+		var p: Dictionary = data["points"][i]
+		var won := int(p["side"])==0
+		var ink := GREEN if won else RED
 		var block := PanelContainer.new()
-		block.add_theme_stylebox_override("panel",surface(Color("#21412b") if won else Color("#492429"),GREEN if won else RED,4))
-		block.custom_minimum_size = Vector2(24,25)
-		block.tooltip_text = "%d: %s" % [number,"W" if won else "L"]
+		block.add_theme_stylebox_override("panel",surface(Color("#21412b") if won else Color("#492429"),ink,3))
+		block.custom_minimum_size = Vector2(28,30)
+		block.tooltip_text = _localized(ui,"Round %d · %s · score %d:%d","Раунд %d · %s · счёт %d:%d")%[i+1,_localized(ui,"WIN","ПОБЕДА") if won else _localized(ui,"LOSS","ПОРАЖЕНИЕ"),int(p["a"]),int(p["b"])]
+		block.mouse_filter = Control.MOUSE_FILTER_STOP
 		flow.add_child(block)
-		var l := label(str(number),12,GREEN if won else RED)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		block.add_child(l)
-	detail.add_child(label(_localized(ui,"Only recorded match data is shown.","Показаны только сохранённые данные дуэли."),12,MUTED,true))
+		var stack := VBoxContainer.new()
+		stack.add_theme_constant_override("separation",0)
+		block.add_child(stack)
+		stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		for text_value in [str(i+1),"%d:%d"%[int(p["a"]),int(p["b"])]]:
+			var l := label(text_value,11,ink)
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			stack.add_child(l)
 
 static func _ladder_width(ui, index: int) -> float:
 	var base := [42.0,92.0,76.0,76.0,90.0,90.0,76.0]

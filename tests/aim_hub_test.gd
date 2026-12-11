@@ -10,8 +10,10 @@ const Pro = preload("res://scripts/career_contract_data.gd")
 const Parity = preload("res://tests/aim_duel_parity_test.gd")
 const Interest = preload("res://tests/aim_interest_test.gd")
 const MonthlyTest = preload("res://tests/aim_monthly_test.gd")
+const Review = preload("res://tests/aim_duel_review_test.gd")
 
 func _initialize() -> void:
+	Review.verify()
 	MonthlyTest.verify()
 	Interest.verify()
 	assert(AimSkin._localized({"ui_language":"ru"}, "Duels", "Дуэли") == "Дуэли")
@@ -58,6 +60,7 @@ func _initialize() -> void:
 	for minute in range(960,1380,5):
 		Calendar.state(c)["minute"]=minute
 		var pool := Aim.queue_pool(c,"RIFLE")
+		assert(pool==Review.old_pool(c,"RIFLE"))
 		var found := Aim.opponents(c,7,42)
 		assert(found.size()==mini(7,pool.size()))
 		var seen := {}
