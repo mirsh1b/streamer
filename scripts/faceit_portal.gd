@@ -786,50 +786,57 @@ static func dashboard(ui) -> void:
 	rating_row.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	header_row.add_child(rating_row)
 	var elo:=int(c["elo"])
-	rating_row.add_child(LevelBadge.make(elo,ui.ui_language=="ru",54.0,rank))
+	var hero_badge:=LevelBadge.make(elo,ui.ui_language=="ru",60.0,rank)
+	hero_badge.modulate=Color(1.25,1.25,1.25,1.0)
+	rating_row.add_child(hero_badge)
 	var rank_info:=VBoxContainer.new()
 	rank_info.add_theme_constant_override("separation",0)
 	rating_row.add_child(rank_info)
 	line(ui,rank_info,"%d ELO"%elo,26,WHITE,true)
 	line(ui,rank_info,"LVL %d  ·  EU %s"%[LevelBadge.level(elo),"#%d"%rank if rank>0 else "—"],12,ORANGE,true)
-	# Keep the only queue action above the fold at laptop resolutions.
-	# On larger displays it stays beside the live queue metrics.
-	var compact_action: HBoxContainer=null
-	if ui.get_viewport_rect().size.y<900.0 or ui.get_viewport_rect().size.x<1150.0:
-		var action_card:=panel(ui,main)
+	# One preparation workspace and one search button. On wide screens
+	# the queue console stays next to the roster, not below the fold.
+	var wide: bool=ui.get_viewport_rect().size.x>=1370.0
+	var action_card: VBoxContainer=null
+	if not wide:
+		action_card=panel(ui,main)
 		action_card.name="FaceitCompactQueueAction"
 		MatchmakingDesign.surface(action_card,true)
-		compact_action=HBoxContainer.new()
-		compact_action.add_theme_constant_override("separation",10)
-		action_card.add_child(compact_action)
-	var party:=panel(ui,main)
+	var setup: BoxContainer=HBoxContainer.new() if wide else VBoxContainer.new()
+	setup.name="FaceitMatchSetup"
+	setup.add_theme_constant_override("separation",10)
+	main.add_child(setup)
+	var maps_col:=_column(setup,620.0 if wide else 0.0,1.8)
+	var queue_col:=_column(setup,370.0 if wide else 0.0,1.0)
+	var party:=panel(ui,maps_col)
 	party.name="FaceitPartyCard"
 	MatchmakingDesign.surface(party)
 	ui._build_faceit_party(party)
-	var setup:=HFlowContainer.new()
-	setup.name="FaceitMatchSetup"
-	setup.add_theme_constant_override("h_separation",10)
-	setup.add_theme_constant_override("v_separation",10)
-	main.add_child(setup)
-	var maps_col:=_column(setup,480.0,1.8)
 	ui._build_map_cards(maps_col)
-	var queue:=panel(ui,setup,words(ui,"MATCH SEARCH","ПОИСК МАТЧА"),350)
+	if wide:
+		action_card=panel(ui,queue_col)
+		action_card.name="FaceitQueueAction"
+		MatchmakingDesign.surface(action_card,true)
+	line(ui,action_card,words(ui,"MATCH SEARCH","ПОИСК МАТЧА"),12,ORANGE,true)
+	var queue:=panel(ui,queue_col,words(ui,"MATCH READINESS","ГОТОВНОСТЬ К МАТЧУ"))
 	queue.name="FaceitMatchSettings"
-	var queue_frame:=queue.get_parent().get_parent() as Control
-	queue_frame.size_flags_vertical=Control.SIZE_SHRINK_BEGIN
-	MatchmakingDesign.surface(queue,true)
-	ui._build_faceit_activity(queue)
+	MatchmakingDesign.surface(queue)
 	ui._build_faceit_queue(queue)
-	if compact_action!=null:
-		var status: Label=ui.match_status_label
-		var search_button: Button=ui.find_match_button
-		status.reparent(compact_action,false)
-		status.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		status.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-		search_button.reparent(compact_action,false)
-		search_button.custom_minimum_size=Vector2(220,46)
-		search_button.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-	var recap:=panel(ui,maps_col)
+	var status: Label=ui.match_status_label
+	var search_button: Button=ui.find_match_button
+	status.reparent(action_card,false)
+	status.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	status.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	search_button.reparent(action_card,false)
+	search_button.custom_minimum_size=Vector2(0,58 if wide else 48)
+	search_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var market:=panel(ui,queue_col,words(ui,"LIVE QUEUE","ОЧЕРЕДЬ LIVE"))
+	market.name="FaceitQueueMarket"
+	MatchmakingDesign.surface(market)
+	ui._build_faceit_activity(market)
+	var count: Label=ui.queue_count_label
+	count.reparent(market,false)
+	var recap:=panel(ui,queue_col)
 	recap.name="FaceitSkillStrip"
 	MatchmakingDesign.surface(recap)
 	var recap_row:=HFlowContainer.new()
@@ -859,7 +866,7 @@ static func dashboard(ui) -> void:
 		recent_match.disabled=ui.match_busy or ui.activity_busy
 		recent_match.custom_minimum_size.y=42
 		recent_match.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-		recap_row.add_child(recent_match)
+		recap.add_child(recent_match)
 
 static func match_history(ui) -> void:
 	var root:=panel(ui,ui.page_container)
