@@ -611,10 +611,41 @@ const DATA = [
 					"Сейчас немного расстроилась, но это пройдёт. В следующий раз попробуем иначе и не будем повторять те же ошибки."],
 				"en":["That stings. I need a moment to breathe, then we can calmly look at where we lost our rhythm.",
 					"Not our best match, but I do not want to turn it into a tragedy. Let us just review a couple of moments.",
-					"I am a little upset right now, but it will pass. Next time we can try differently and avoid repeating the same mistakes."]}}}
+					"I am a little upset right now, but it will pass. Next time we can try differently and avoid repeating the same mistakes."]}}},
+	{"name":"Егор Крид",
+		"role":"SUPPORT",
+		"base":47,
+		"seed_elo":3000,
+		"age":32,
+		"category":"STREAMER",
+		"talent":"ORDINARY",
+		"rank":0,
+		"role_known":false,
+		"source":"https://egorkreed.com",
+		"source_elo":0,
+		"reference_status":"FICTION",
+		"media_pack_v1":true,
+		"account_buyer":true,
+		"occupation":"PERFORMER",
+		"occupation_label_ru":"Исполнитель",
+		"schedule_profile":"MUSIC",
+		"life_preferences":{"FACEIT":0.055,
+			"TRAIN":0.28,
+			"TEAM":0.3,
+			"AIM":0.22,
+			"DM":0.12,
+			"REST":1.8,
+			"OTHER":2.35},
+		"legend_stats":{"start":[46,42,44,49,48,47,51,49,47,47],
+			"caps":[56,54,55,58,57,56,59,57,56,56],
+			"maps":[39,35,38,34,37],
+			"consistency":41,
+			"potential":55,
+			"style":"Медийная поддержка с завышенным рейтингом"},
+		"ru":"Егор Крид — вымышленная игровая интерпретация публичного артиста. В NEXT ROUND у него 3000 ELO при стартовом OVR 47: рейтинг аккаунта намеренно не соответствует базовым игровым характеристикам. Профиль моделирует подозрительно завышенный аккаунт; это не утверждение о реальных игровых навыках или действиях артиста. Музыка, студия и выступления занимают большую часть его расписания."}
 ]
 # Append new profiles at the end: existing numeric IDs are permanent save keys.
-const COUNT: int = 322
+const COUNT: int = 323
 
 static func lookup(id: String) -> Dictionary:
 	if not id.begins_with("npc_") or not id.trim_prefix("npc_").is_valid_int():

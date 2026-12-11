@@ -498,6 +498,7 @@ static func _streamer(c: Dictionary, slot: int) -> Dictionary:
 	var day := int(c.get("day",1))
 	var category := str(source.get("category","STREAMER"))
 	var p := {"id":id,"population_slot":slot,"name":display,"npc_category":category,"streamer_pack":category=="STREAMER","country":"EU","elo":int(source["seed_elo"]),"skill":float(source["base"]),"matches":0,"history":[],"day":day,"preferred_role":source["role"]}
+	if bool(source.get("account_buyer",false)): p["account_buyer"]=true
 	if source.has("occupation"): p["npc_occupation"]=str(source["occupation"])
 	if source.has("occupation_label_ru"): p["npc_occupation_label_ru"]=str(source["occupation_label_ru"])
 	if source.has("occupation_label_en"): p["npc_occupation_label_en"]=str(source["occupation_label_en"])
@@ -533,8 +534,13 @@ static func _streamer(c: Dictionary, slot: int) -> Dictionary:
 		p["career_life"]["peak_elo"]=Special.START_ELO
 	else:
 		Balance.seed_profile(p)
+		if bool(p.get("account_buyer",false)):
+			# This catalogued media NPC intentionally starts with a purchased-account rating gap.
+			# Preserve the configured seed rating; match results still move it normally.
+			p["elo"]=int(source.get("seed_elo",p["elo"]))
+			p["career_life"]["peak_elo"]=p["elo"]
 	if slot>=PRE_EXPANSION_POPULATION: p["elo_calibrated_v2"]=true
-	if Rules.season_period(day)>1 and not Special.is_identity(id):
+	if Rules.season_period(day)>1 and not Special.is_identity(id) and not bool(p.get("account_buyer",false)):
 		p["elo"] = Rules.reset_elo(int(p["elo"]))
 		p["career_life"]["peak_elo"] = p["elo"]
 	p.erase("day")
