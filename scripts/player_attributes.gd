@@ -768,7 +768,7 @@ static func _refresh_age(data: Dictionary, day: int, decay: bool = true, force: 
 	if decay: AgeModel.decay(data,previous_exact,exact,MECHANICS,MENTAL)
 	_record_peak(data)
 
-static func sync_age(profile: Dictionary, day: int, decay: bool = true) -> void:
+static func sync_age(profile: Dictionary, day: int, decay: bool = true) -> Dictionary:
 	# Explicit synchronization owns the elapsed interval; ensure must not
 	# advance a profile with a day field before the requested decay flag.
 	var data := ensure(profile,"",false)
@@ -792,6 +792,9 @@ static func sync_age(profile: Dictionary, day: int, decay: bool = true) -> void:
 				data["peak_reached_age"]=int(data["age"])
 				data["peak_age"]=int(data["age"])
 	profile["skill"] = overall(data)
+	# Return the exact normalized object so daily callers do not immediately
+	# run the full schema/migration pass a second time for the same player.
+	return data
 
 static func training_pace(data: Dictionary) -> float:
 	var days := maxi(90, int(data["age_day"]) - int(data["training_start_day"]) + 1)
