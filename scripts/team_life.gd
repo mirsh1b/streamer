@@ -248,7 +248,7 @@ static func _plan_pro_day(c: Dictionary,p: Dictionary,day: int,weekday: int) -> 
 			for i in range(0,rotated.size()-1,2):
 				var pair:=rotated.slice(i,i+2)
 				var pair_id:=str(pair[0]["key"])+"/"+str(pair[1]["key"])
-				var jitter:=15*(activity.LifePhase.roll({"id":pair_id},"scrim-time/%d/%d"%[day,at],3)-1)
+				var jitter: int=15*(int(activity.LifePhase.roll({"id":pair_id},"scrim-time/%d/%d"%[day,at],3))-1)
 				_book(p,"SCRIM",pair,at+jitter,100,"BOOTCAMP" if bool(pair[0]["bootcamp"]) and bool(pair[1]["bootcamp"]) else "SCRIM")
 
 static func _book(p: Dictionary,kind: String,teams: Array,start: int,duration: int,focus: String) -> void:
