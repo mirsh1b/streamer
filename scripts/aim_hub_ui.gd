@@ -1133,6 +1133,15 @@ class CupEmblem extends Control:
 static func _cup_ink(fund: int) -> Color:
 	return GOLD if fund>=200 else (ORANGE if fund>=50 else VIOLET)
 
+# Branding follows the event class rather than the changing cash pool.
+static func _cup_class_fund(cup: Dictionary) -> int:
+	if int(cup.get("format_version",0))==Aim.EVENING_VERSION:
+		match int(cup.get("entry_fee",0)):
+			0: return 10
+			2: return 50
+			5: return 200
+	return Aim.prize_pool(cup)
+
 static func _cup_title(ui, fund: int) -> String:
 	if fund==10: return _localized(ui,"ROOKIE CUP","КУБОК НОВИЧКОВ")
 	if fund==50: return _localized(ui,"CHALLENGER CUP","КУБОК ПРЕТЕНДЕНТОВ")
@@ -1169,7 +1178,8 @@ static func _cup_countdown(ui,reg: Dictionary,now: int) -> String:
 static func _cup_card(ui,parent:Control,event:Dictionary,selected:bool,now:int) -> void:
 	var id := str(event["id"])
 	var fund := Aim.prize_pool(event)
-	var ink := _cup_ink(fund)
+	var class_fund := _cup_class_fund(event)
+	var ink := _cup_ink(class_fund)
 	var status := str(event["status"])
 	var cap := int(event["capacity"])
 	var enrolled: Array=event["roster"]
@@ -1192,11 +1202,13 @@ static func _cup_card(ui,parent:Control,event:Dictionary,selected:bool,now:int) 
 	top.add_child(fixed_label(Calendar.clock_text(int(event["close"])%1440),16,WHITE))
 	var hero := row(card,6)
 	var copy := column(hero,2)
-	copy.add_child(strong_label(_cup_title(ui,fund),12,ink,true))
+	copy.add_child(strong_label(_cup_title(ui,class_fund),12,ink,true))
 	copy.add_child(strong_label("$%d"%fund,27,WHITE))
+	if Aim.pooled_prizes(event):
+		copy.add_child(label(_localized(ui,"Collected pool","Собранный фонд"),10,MUTED))
 	var art := CupEmblem.new()
 	art.ink=ink
-	art.tier=2 if fund>=200 else (1 if fund>=50 else 0)
+	art.tier=2 if class_fund>=200 else (1 if class_fund>=50 else 0)
 	art.custom_minimum_size=Vector2(48,48)
 	art.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	hero.add_child(art)
@@ -1570,7 +1582,7 @@ static func _sync_bracket(ui,bracket:Control,cup:Dictionary,stages:Array,selecti
 		if selection==0:
 			var canvas := CupTreeCanvas.new()
 			canvas.stages=stages
-			canvas.ink=_cup_ink(Aim.prize_pool(cup))
+			canvas.ink=_cup_ink(_cup_class_fund(cup))
 			canvas.custom_minimum_size=Vector2(stages.size()*(CupTreeCanvas.CARD_W+CupTreeCanvas.GAP)-CupTreeCanvas.GAP,CupTreeCanvas.HEAD+maxi(1,stages[0].size())*CupTreeCanvas.PITCH)
 			scroll.add_child(canvas)
 			layout=canvas
@@ -1787,7 +1799,7 @@ static func _refresh_match_inspector(ui,bracket:Control,cup:Dictionary,stages:Ar
 	for child in inspector.get_children():
 		inspector.remove_child(child)
 		child.queue_free()
-	var details := panel(inspector,"",_cup_ink(Aim.prize_pool(cup)),Color("#111824"),8)
+	var details := panel(inspector,"",_cup_ink(_cup_class_fund(cup)),Color("#111824"),8)
 	var top := row(details,6)
 	var captions := _round_captions(ui,int(cup.get("capacity",8)))
 	var title := strong_label("%s  /  M%02d"%[str(captions[int(match_row["stage"])]),int(match_row["match_index"])+1],15,WHITE)
@@ -1915,7 +1927,7 @@ static func _cup_view_data(ui) -> Dictionary:
 static func _cup_view_revision(data: Dictionary) -> Array:
 	var revision: Array=[]
 	for event in data["events"]:
-		revision.append([str(event["id"]),str(event["status"]),event["roster"].duplicate()])
+		revision.append([str(event["id"]),str(event["status"]),event["roster"].duplicate(),Aim.prize_pool(event)])
 	var bracket: Dictionary=data["bracket"]
 	var stages := [] if bool(data["preview"]) else cup_pairs(bracket)
 	var visible: Array=[]
@@ -2023,9 +2035,9 @@ static func _draw_cups(ui,page:Control,data:Dictionary,old_frame:Control=null) -
 	else:
 		side=views[2]
 	ViewportFit.attach(ui,content)
-	var ink := _cup_ink(Aim.prize_pool(reg))
+	var ink := _cup_ink(_cup_class_fund(reg))
 	var conditions := panel(side,"",ink,PANEL,10)
-	conditions.add_child(strong_label(_cup_title(ui,Aim.prize_pool(reg)),18,ink,true))
+	conditions.add_child(strong_label(_cup_title(ui,_cup_class_fund(reg)),18,ink,true))
 	_cup_chip(conditions,_cup_status(ui,str(reg["status"])),_cup_status_color(str(reg["status"])))
 	var purse := row(conditions,6)
 	var purse_art := CupEmblem.new()
@@ -2047,8 +2059,14 @@ static func _draw_cups(ui,page:Control,data:Dictionary,old_frame:Control=null) -
 	var awards := row(conditions,6)
 	metric(awards,_localized(ui,"1st place","1-е место"),"$%d"%Aim.prize_for(reg,true),GOLD)
 	metric(awards,_localized(ui,"2nd place","2-е место"),"$%d"%Aim.prize_for(reg,false),WHITE)
+	if Aim.pooled_prizes(reg):
+		line(conditions,_localized(ui,"Collected fees","Собрано взносов"),"$%d"%Aim.collected_fees(reg),GREEN)
+		line(conditions,_localized(ui,"Maximum pool","Максимальный фонд"),"$%d"%(capacity*Aim.entry_fee(reg)))
+		line(conditions,_localized(ui,"Distribution","Распределение"),"80% / 20%")
+		conditions.add_child(label(_localized(ui,"All fees go to prizes. Final pool locks at registration close.","Все взносы идут в призовые. Фонд фиксируется при закрытии регистрации."),12,MUTED,true))
+	if Aim.semifinal_prize(reg)>0:
+		line(conditions,_localized(ui,"Semifinalists","3–4-е места"),"$%d"%Aim.semifinal_prize(reg))
 	if Aim.entry_fee(reg)>0:
-		line(conditions,_localized(ui,"Semifinalists","3–4-е места"),"$100")
 		line(conditions,_localized(ui,"Entry fee","Вступительный взнос"),"$%d"%Aim.entry_fee(reg),ORANGE)
 	else:
 		line(conditions,_localized(ui,"Entry fee","Вступительный взнос"),_localized(ui,"FREE","БЕСПЛАТНО"),GREEN)
