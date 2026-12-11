@@ -5,6 +5,7 @@ extends RefCounted
 const Identity = preload("res://scripts/identity_link.gd")
 const Dossier = preload("res://scripts/identity_pro_dossier.gd")
 const Personality = preload("res://scripts/npc_chat_personality.gd")
+const Personas = preload("res://scripts/link_profile_personas.gd")
 const Inbox = preload("res://scripts/link_private_inbox.gd")
 const REACTION_FIELD := "profile_congratulations"
 const REACTION_LIMIT := 16
@@ -36,7 +37,7 @@ static func _people(c: Dictionary) -> Dictionary:
 static func _row(rows: Dictionary,people: Dictionary,id: String) -> Dictionary:
 	if not rows.has(id):
 		var person: Dictionary=people[id]
-		rows[id]={"id":id,"name":person["name"],"active":bool(person.get("active",true)),"together":0,"wins":0,"against":0,"last":0,"last_together":0,"last_against":0,"current":false}
+		rows[id]={"id":id,"name":person["name"],"active":bool(person.get("active",true)),"together":0,"wins":0,"against":0,"last":0,"last_together":0,"last_against":0,"against_wins":0,"last_team":"","last_opponent_team":"","current":false}
 	return rows[id]
 
 # Lazy UI projection. Count each verified retained official map once; an
@@ -53,7 +54,9 @@ static func public_network(c: Dictionary,id: String) -> Dictionary:
 			if other==id or not people.has(other): continue
 			var membership: Dictionary=memberships[other]
 			if membership.get("status")=="ACTIVE" and membership.get("team")==own.get("team"):
-				_row(rows,people,other)["current"]=true
+				var teammate := _row(rows,people,other)
+				teammate["current"]=true
+				teammate["current_team"]=str(own["team"])
 	for game in Dossier.valid_maps(c):
 		if _integer(game.get("person_evidence_version"))!=1: continue
 		var side := -1
@@ -73,10 +76,15 @@ static func public_network(c: Dictionary,id: String) -> Dictionary:
 			if int(player[2])==side:
 				row["together"]+=1
 				row["wins"]+=int(won)
-				row["last_together"]=maxi(int(row["last_together"]),day)
+				if day>=int(row["last_together"]):
+					row["last_together"]=day
+					row["last_team"]=str(game["a"] if side==0 else game["b"])
 			else:
 				row["against"]+=1
-				row["last_against"]=maxi(int(row["last_against"]),day)
+				row["against_wins"]+=int(won)
+				if day>=int(row["last_against"]):
+					row["last_against"]=day
+					row["last_opponent_team"]=str(game["b"] if side==0 else game["a"])
 	for row in rows.values():
 		if row["current"]: result["teammates"].append(row)
 		elif int(row["together"])>0: result["former"].append(row)
@@ -103,6 +111,23 @@ static func personal_contact(c: Dictionary,id: String) -> Dictionary:
 	var muted: Variant=own.get("muted",[])
 	var summary := Inbox.contact_history(c,"you",id)
 	return {"saved":contacts is Array and id in contacts,"blocked":blocked is Array and id in blocked,"muted":muted is Array and id in muted,"sent_read":int(summary["sent_read"]),"received_read":int(summary["received_read"]),"last_message_minute":int(summary["last_message_minute"]),"reciprocal":bool(summary["reciprocal"])}
+
+# Private address book: human's explicitly saved contacts only. A contact
+# remains distinct from a friendship or an inferred public social link.
+static func saved_contacts(c: Dictionary) -> Array:
+	var result: Array=[]
+	var own := Inbox.existing_state(c,"you")
+	var raw: Variant=own.get("contacts",[])
+	if not raw is Array: return result
+	var people := _people(c)
+	var seen := {}
+	for peer in raw:
+		if not peer is String or peer=="you" or not people.has(peer) or seen.has(peer): continue
+		seen[peer]=true
+		var person: Dictionary=people[peer]
+		result.append({"id":peer,"name":person["name"],"active":person.get("active",true)})
+	result.sort_custom(func(a: Dictionary,b: Dictionary): return str(a["name"]).to_lower()<str(b["name"]).to_lower() if a["name"]!=b["name"] else str(a["id"])<str(b["id"]))
+	return result
 
 static func _store(owner: Dictionary,entry: Dictionary) -> void:
 	if owner.is_read_only(): return
@@ -153,7 +178,7 @@ static func celebrate(c: Dictionary,event: Dictionary,day: int,event_key: String
 			var peer: String=eligible[(offset+i)%eligible.size()]
 			var author := Identity.npc_author(peer,participants[peer])
 			if author.is_empty(): continue
-			var voice := str(Personality.traits(peer).get("style","CALM"))
+			var voice := Personas.style(participants[peer],str(Personality.traits(peer).get("style","CALM")))
 			var medal := id==mvp_id
 			_store(owner,{"event":event_key,"name":str(event.get("name","")),"day":day,"author":peer,"author_name":author["name"],"author_uid":author["link_uid"],"voice":voice,"variant":posmod((peer+"/"+str(id)+"/"+event_key).hash(),3),"mvp":medal})
 
