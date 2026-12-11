@@ -7,6 +7,7 @@ const RETRY_DELAY_MS := 3000
 const Codec = preload("res://scripts/career_save_codec.gd")
 # Pure runtime guard; no gameplay dependency or disk schema migration.
 const IdentityCheckpoint = preload("res://scripts/identity_checkpoint.gd")
+const CombatHistoryRecovery = preload("res://scripts/combat_history_recovery.gd")
 const SlotArtifacts = preload("res://scripts/save_slot_artifacts.gd")
 var _failed_saves: Dictionary = {}
 
@@ -148,6 +149,8 @@ func load_career() -> Dictionary:
 	# fields or drops damaged records. No UID migration is performed here.
 	if not parsed.is_empty() and migrated and not _protect_identity_before_normalization(parsed,backup_source,source_digest):
 		return {}
+	parsed = _migrate_combat_history_save(save_path, parsed, backup_source, source_digest)
+	if parsed.is_empty(): return {}
 	var restored := _with_defaults(parsed)
 	if restored.is_empty(): return {}
 	# Restore only missing, independently proven DARKNET indexes. Keep the
@@ -173,6 +176,34 @@ func load_career() -> Dictionary:
 		services.retire_removed_services(restored,int(restored.get("day",1)))
 	_prepare_prehistory(restored)
 	return restored
+
+
+# Roll back only matches carrying the known broken combat signatures. Keep an
+# exact, durable pre-migration checkpoint before touching any career slot.
+func _migrate_combat_history_save(path: String, parsed: Dictionary, source: String="", digest: String="") -> Dictionary:
+	if parsed.is_empty() or int(parsed.get("combat_history_recovery_v1", 0)) >= int(CombatHistoryRecovery.VERSION):
+		return parsed
+	if source.is_empty():
+		var selected := _recovery_source(path)
+		source = str(selected.get("path", ""))
+		selected.clear()
+	if source.is_empty():
+		return {}
+	var absolute_source := ProjectSettings.globalize_path(source)
+	if digest.is_empty():
+		digest = FileAccess.get_sha256(absolute_source)
+	if not _backup_before_migration(path, ".pre_combat_history_v1.bak", absolute_source, digest):
+		push_error("Cannot protect original career before combat history recovery: " + path)
+		return {}
+	var report: Dictionary = CombatHistoryRecovery.migrate(parsed)
+	if not bool(report.get("changed", false)):
+		return parsed
+	if not _write(path, parsed):
+		push_error("Combat history recovery could not be saved; original checkpoint retained: " + path)
+		return {}
+	if int(report.get("matches", 0)) > 0:
+		print("Combat history recovery: %d broken matches rolled back, %d Elo reverted in %d records (%s)" % [int(report["matches"]), int(report["elo_reverted"]), int(report["records"]), path])
+	return parsed
 
 
 func _protect_identity_before_normalization(parsed: Dictionary, source: String="", digest: String="") -> bool:
@@ -562,6 +593,12 @@ func slot_info(slot: int) -> Dictionary:
 	var parsed: Dictionary=selected.get("data",{})
 	var source: String=selected.get("path","")
 	selected.clear()
+	if not parsed.is_empty() and int(parsed.get("combat_history_recovery_v1", 0)) < int(CombatHistoryRecovery.VERSION):
+		parsed = _migrate_combat_history_save(path, parsed, source)
+		if parsed.is_empty():
+			return {"slot":slot,"occupied":true,"damaged":true}
+		source = path
+		signature = _slot_signature(path)
 	var exists := FileAccess.file_exists(path) or FileAccess.file_exists(path + ".bak") or FileAccess.file_exists(path + ".tmp")
 	var info := {"slot":slot,"occupied":exists,"damaged":exists}
 	if not parsed.is_empty():
