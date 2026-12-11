@@ -138,6 +138,7 @@ func _run() -> void:
 	assert(browser.call("toggle_pin","faceit"))
 	assert(browser.call("toggle_pin","cs-updates"))
 	assert(browser.call("move_tab","cs-updates","skins",false))
+	assert(browser.call("set_tab_width","faceit",164))
 	var custom_order: Array = mem["order"].duplicate()
 	browser.call("flush_memory")
 	assert(FileAccess.file_exists(path+Browser.MEMORY_SUFFIX))
@@ -146,11 +147,14 @@ func _run() -> void:
 	assert(not loaded["tabs"].has("market"))
 	assert(loaded["order"]==custom_order)
 	assert(loaded["pinned"]==["faceit","cs-updates"])
-	var corrupted := {"version":1,"order":["aim","faceit","faceit","unknown"],"tabs":{"aim":{"history":[{"page":"AIM","workspace":false,"fields":{"aim_mode":"BOGUS","match_busy":true,"aim_history_page":-10}}],"index":9999},"faceit":{"history":[{"page":"TRAINING","workspace":true,"fields":{}}],"index":0}}}
+	assert(loaded["tab_widths"]["faceit"]==164)
+	var corrupted := {"version":1,"order":["aim","faceit","faceit","unknown"],"tabs":{"aim":{"history":[{"page":"AIM","workspace":false,"fields":{"aim_mode":"BOGUS","match_busy":true,"aim_history_page":-10}}],"index":9999},"faceit":{"history":[{"page":"TRAINING","workspace":true,"fields":{}}],"index":0}},"tab_widths":{"aim":999,"faceit":164,"unknown":180}}
 	var repaired := Browser.sanitize_memory(corrupted)
 	assert(repaired["order"]==["home","aim"] and repaired["tabs"].has("home"))
 	var fields: Dictionary = repaired["tabs"]["aim"]["history"][0]["fields"]
 	assert(not fields.has("aim_mode") and not fields.has("match_busy") and int(fields["aim_history_page"])==0)
+	assert(repaired["tab_widths"]["aim"]==Browser.TAB_WIDTH_MAX)
+	assert(not repaired["tab_widths"].has("faceit") and not repaired["tab_widths"].has("unknown"))
 	assert(Browser.sanitize_memory({"version":1,"tabs":null,"order":[]}).is_empty())
 	var bad_path := folder.path_join("corrupt.browser.json")
 	var bad_file := FileAccess.open(bad_path,FileAccess.WRITE)

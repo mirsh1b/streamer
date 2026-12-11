@@ -39,15 +39,19 @@ func _run() -> void:
 	assert(browser.call("visible_sites").is_empty(),"Home is an internal anchor, not an opened site tab")
 	assert(browser.find_children("BrowserBookmark_*","Button",true,false).is_empty())
 	_assert_single_header(game)
-	# A new session starts clean; populate tabs only for the reordering/overflow scenario.
+	# A new session starts clean; populate tabs for reordering and per-tab width controls.
 	for site in ["faceit","skins","aim","cybershoke","cs-updates","messages","mail","darknet","scene","settings"]:
 		browser.call("_ensure",site)
 	browser.call("_update")
 	assert(mem["tabs"].has("skins"))
 	assert(is_instance_valid(browser.find_child("BrowserTab_skins",true,false)))
-	assert(browser.call("visible_sites").size()==5)
+	assert(browser.call("visible_sites").size()==10)
 	var overflow := browser.find_child("BrowserOverflow",true,false) as MenuButton
-	assert(overflow.visible and overflow.get_popup().item_count==mem["order"].size()-5+1)
+	assert(overflow.visible and overflow.get_popup().item_count==1,"Tab settings stay available when all ten sites are visible")
+	var resize_handle := browser.find_child("BrowserTabResize_faceit",true,false) as Control
+	assert(resize_handle!=null,"Every visible tab must have a resize handle")
+	assert(browser.call("set_tab_width","faceit",156))
+	assert(browser.call("tab_width","faceit")==156)
 	# Switching sites must not shift the global browser or its home shortcut.
 	var initial_slots: Array = browser.visible_sites().duplicate()
 	var origin := browser.get_global_rect().position
@@ -84,7 +88,7 @@ func _run() -> void:
 	assert(browser.call("toggle_pin","aim"))
 	assert(browser.call("toggle_pin","skins"))
 	assert(not browser.call("toggle_pin","home"))
-	assert(browser.call("visible_sites").size()==5 and "scene" in browser.call("visible_sites"))
+	assert(browser.call("visible_sites").size()==10 and "scene" in browser.call("visible_sites"))
 	var scene_index: int = mem["order"].find("scene")
 	assert(browser.call("move_tab_step","scene",-1))
 	assert(mem["order"].find("scene")==scene_index-1)

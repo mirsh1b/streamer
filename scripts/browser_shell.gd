@@ -28,8 +28,11 @@ const VIEW_ENUMS := {"faceit_season_section":["TOP","MINE","ARCHIVE"],"live_filt
 const FACEIT_ROUTES := ["FACEIT","PROFILE","LADDER","STATS","SOCIAL","LIVE","FACEIT_SEASON","FACEIT_MONTHLY"]
 const MEMORY_SUFFIX := ".browser.json"
 const MEMORY_VERSION := 1
-const MAX_VISIBLE_TABS := 5
+const MAX_VISIBLE_TABS := 10
 const MAX_PINNED_TABS := MAX_VISIBLE_TABS-1
+const TAB_WIDTH_MIN := 72
+const TAB_WIDTH_DEFAULT := 96
+const TAB_WIDTH_MAX := 240
 const MANAGE_TABS_ID := 1001
 const RESTORE_ALL_ID := 1000
 const CATALOG_VERSION := 3
@@ -110,6 +113,69 @@ class TabButton extends Button:
 		if _can_drop_data(position,data):
 			browser.call_deferred("move_tab",str(data["site"]),site_id,position.x>=size.x*0.5)
 
+class TabResizeHandle extends Control:
+	var browser: Control
+	var site_id: String
+	var _dragging := false
+	var _hovered := false
+	var _start_x := 0.0
+	var _start_width := 0.0
+
+	func _ready() -> void:
+		custom_minimum_size = Vector2(8,38)
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		mouse_default_cursor_shape = Control.CURSOR_HSIZE
+		focus_mode = Control.FOCUS_NONE
+		tooltip_text = "Потяни край, чтобы изменить ширину вкладки"
+		set_process(false)
+		mouse_entered.connect(func():
+			_hovered = true
+			queue_redraw()
+		)
+		mouse_exited.connect(func():
+			_hovered = false
+			queue_redraw()
+		)
+
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+			if event.pressed:
+				if is_instance_valid(browser) and not bool(browser.call("_busy")):
+					_dragging = true
+					_start_x = get_global_mouse_position().x
+					_start_width = float(browser.call("tab_width",site_id))
+					set_process(true)
+					accept_event()
+			elif _dragging:
+				_finish_drag()
+				accept_event()
+		elif event is InputEventMouseMotion and _dragging:
+			accept_event()
+
+	func _process(_delta: float) -> void:
+		if not _dragging:
+			return
+		if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+			_finish_drag()
+			return
+		if is_instance_valid(browser):
+			var requested := roundi(_start_width+get_global_mouse_position().x-_start_x)
+			browser.call("set_tab_width",site_id,requested,false)
+
+	func _finish_drag() -> void:
+		if not _dragging:
+			return
+		_dragging = false
+		set_process(false)
+		if is_instance_valid(browser):
+			browser.call("flush_memory")
+		queue_redraw()
+
+	func _draw() -> void:
+		var color := Color("#65d9e3") if _dragging else (Color("#91a9bd") if _hovered else Color("#52677b"))
+		draw_line(Vector2(size.x*0.5,8),Vector2(size.x*0.5,size.y-8),color,2.0,true)
+
+
 func tr_ui(ru: String, _en: String) -> String:
 	return ru
 
@@ -122,10 +188,11 @@ func setup(ui: Control, memory: Dictionary) -> void:
 	if state.is_empty():
 		# Start each career session with a clean tab strip. Home remains an
 		# internal navigation anchor, never an automatically visible tab.
-		state.merge({"tabs":{},"order":[],"active":"home","aim_return":"home","catalog_version":CATALOG_VERSION})
+		state.merge({"tabs":{},"order":[],"active":"home","aim_return":"home","tab_widths":{},"catalog_version":CATALOG_VERSION})
 		_ensure("home")
 
 	state["pinned"] = _clean_pins(state.get("pinned",[]),state["tabs"])
+	state["tab_widths"] = _clean_tab_widths(state.get("tab_widths",{}),state["tabs"])
 	name = "BrowserShell"
 	theme = SharedUI.make_theme()
 	add_theme_constant_override("separation",0)
@@ -154,7 +221,8 @@ func setup(ui: Control, memory: Dictionary) -> void:
 	overflow.custom_minimum_size = Vector2(70,30)
 	overflow.add_theme_stylebox_override("normal",chrome(PANEL,BORDER))
 	overflow.add_theme_stylebox_override("hover",chrome(Color("#2a3c50"),BORDER))
-	overflow.tooltip_text = "Остальные открытые вкладки"
+	overflow.tooltip_text = "Управление вкладками и их размерами"
+	overflow.add_theme_font_size_override("font_size",15)
 	top.add_child(overflow)
 	overflow.get_popup().id_pressed.connect(func(i: int):
 		if i==MANAGE_TABS_ID:
@@ -335,7 +403,7 @@ func _ensure(site: String) -> void:
 		state["tabs"][site] = {"history":[_default(site)],"index":0}
 		state["order"].append(site)
 
-# Four stable slots plus a fifth slot for an active overflow site.
+# Keep up to ten site tabs in the strip; pinned tabs stay visible and the active tab is promoted when needed.
 func visible_sites() -> Array:
 	var order: Array = state["order"].filter(func(id): return id!="home")
 	var selected: Array = state.get("pinned", []).filter(func(id): return id!="home")
@@ -356,6 +424,46 @@ static func _clean_pins(raw: Variant, opened: Dictionary) -> Array:
 			if id is String and id!="home" and opened.has(id) and not pins.has(id) and pins.size()<MAX_PINNED_TABS:
 				pins.append(id)
 	return pins
+
+static func _clean_tab_widths(raw: Variant, opened: Dictionary) -> Dictionary:
+	var widths := {}
+	if raw is Dictionary:
+		for site in raw:
+			if not site is String or site=="home" or not opened.has(site):
+				continue
+			var raw_width: Variant = raw[site]
+			if (raw_width is int or raw_width is float) and is_finite(float(raw_width)):
+				widths[site] = clampi(roundi(float(raw_width)),TAB_WIDTH_MIN,TAB_WIDTH_MAX)
+	return widths
+
+func tab_width(site: String) -> int:
+	var widths: Dictionary = state.get("tab_widths",{})
+	return clampi(int(widths.get(site,TAB_WIDTH_DEFAULT)),TAB_WIDTH_MIN,TAB_WIDTH_MAX)
+
+func set_tab_width(site: String, requested_width: int, persist: bool = true) -> bool:
+	var opened: Dictionary = state.get("tabs",{})
+	if _busy() or site=="home" or not opened.has(site):
+		return false
+	var width := clampi(requested_width,TAB_WIDTH_MIN,TAB_WIDTH_MAX)
+	var widths: Dictionary = state.get("tab_widths",{})
+	if int(widths.get(site,TAB_WIDTH_DEFAULT))==width:
+		return false
+	widths[site] = width
+	state["tab_widths"] = widths
+	var button := find_child("BrowserTab_"+site,true,false) as Button
+	if is_instance_valid(button):
+		button.custom_minimum_size.x = width
+	if is_instance_valid(tabs):
+		tabs.queue_sort()
+	if persist:
+		flush_memory()
+	return true
+
+func reset_tab_width(site: String) -> bool:
+	return set_tab_width(site,TAB_WIDTH_DEFAULT)
+
+func _manager_width_changed(value: float, site: String) -> void:
+	set_tab_width(site,roundi(value))
 
 func toggle_pin(site: String) -> bool:
 	if _busy() or site=="home" or not state["tabs"].has(site): return false
@@ -419,14 +527,14 @@ func _show_tab_manager() -> void:
 		_manager.theme = dialog_theme
 		add_child(_manager)
 		var scroll := ScrollContainer.new()
-		scroll.custom_minimum_size = Vector2(490,320)
+		scroll.custom_minimum_size = Vector2(700,360)
 		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		_manager.add_child(scroll)
 		_manager_rows = VBoxContainer.new()
 		_manager_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		scroll.add_child(_manager_rows)
 	_refresh_manager()
-	_manager.popup_centered(Vector2i(540,480))
+	_manager.popup_centered(Vector2i(760,560))
 
 func _refresh_manager() -> void:
 	if not is_instance_valid(_manager_rows): return
@@ -434,7 +542,7 @@ func _refresh_manager() -> void:
 		_manager_rows.remove_child(child)
 		child.queue_free()
 	var help := Label.new()
-	help.text = "Закреплено %d/%d · ↑ ↓ меняют общий порядок" % [state["pinned"].size(),MAX_PINNED_TABS]
+	help.text = "Закреплено %d/%d · ↑ ↓ — порядок · ширину меняй счётчиком или перетаскиванием края вкладки" % [state["pinned"].size(),MAX_PINNED_TABS]
 	_manager_rows.add_child(help)
 	var order: Array = state["order"].filter(func(id): return id!="home")
 	var visible := visible_sites()
@@ -455,6 +563,20 @@ func _refresh_manager() -> void:
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		label.add_theme_color_override("font_color",MUTED if not visible.has(id) else INK)
 		row.add_child(label)
+		var width_control := SpinBox.new()
+		width_control.name = "BrowserManagerWidth_"+id
+		width_control.min_value = TAB_WIDTH_MIN
+		width_control.max_value = TAB_WIDTH_MAX
+		width_control.step = 4
+		width_control.value = tab_width(id)
+		width_control.suffix = " px"
+		width_control.custom_minimum_size = Vector2(92,34)
+		width_control.tooltip_text = "Ширина вкладки в пикселях"
+		width_control.value_changed.connect(_manager_width_changed.bind(id))
+		row.add_child(width_control)
+		var reset_width := _button("↺","Вернуть стандартную ширину",reset_tab_width.bind(id))
+		reset_width.name = "BrowserManagerResetWidth_"+id
+		row.add_child(reset_width)
 		var pin := _button("★" if pinned else "☆","Открепить" if pinned else "Закрепить",_tab_action.bind(0,id))
 		pin.name = "BrowserManagerPin_"+id
 		if pinned: pin.add_theme_color_override("font_color",Color("#f5c66a"))
@@ -616,6 +738,7 @@ func close_site(site: String) -> void:
 	state["tabs"].erase(site)
 	state["order"].erase(site)
 	state["pinned"].erase(site)
+	state["tab_widths"].erase(site)
 	if state["active"]==site:
 		var remaining: Array=state["order"].filter(func(id): return id!="home")
 		state["active"] = str(remaining.back()) if not remaining.is_empty() else "home"
@@ -792,7 +915,7 @@ func refresh_status(known_unread: int = -1) -> void:
 static func sanitize_memory(raw: Variant) -> Dictionary:
 	if not raw is Dictionary or raw.get("version")!=MEMORY_VERSION or not raw.get("tabs") is Dictionary or not raw.get("order") is Array:
 		return {}
-	var result := {"tabs":{},"order":[],"active":"home","aim_return":"home","catalog_version":clampi(int(raw.get("catalog_version",0)),0,CATALOG_VERSION) if raw.get("catalog_version",0) is int or raw.get("catalog_version",0) is float else 0}
+	var result := {"tabs":{},"order":[],"active":"home","aim_return":"home","tab_widths":{},"catalog_version":clampi(int(raw.get("catalog_version",0)),0,CATALOG_VERSION) if raw.get("catalog_version",0) is int or raw.get("catalog_version",0) is float else 0}
 	for site in raw["order"]:
 		if not site is String or not SITES.has(site) or result["tabs"].has(site):
 			continue
@@ -850,6 +973,7 @@ static func sanitize_memory(raw: Variant) -> Dictionary:
 		result["tabs"]["home"]={"history":[{"page":"OVERVIEW","workspace":false,"fields":{}}],"index":0}
 		result["order"].push_front("home")
 	result["pinned"] = _clean_pins(raw.get("pinned",[]),result["tabs"])
+	result["tab_widths"] = _clean_tab_widths(raw.get("tab_widths",{}),result["tabs"])
 	var previous: Variant = raw.get("aim_return","home")
 	if previous is String and previous!="aim" and result["tabs"].has(previous):
 		result["aim_return"] = previous
@@ -917,9 +1041,10 @@ func _update(force: bool = false) -> void:
 				_overflow_sites.append(id)
 		if not _overflow_sites.is_empty():
 			hidden_menu.add_separator()
-			hidden_menu.add_item("Управление вкладками…",MANAGE_TABS_ID)
-		overflow.visible = not _overflow_sites.is_empty()
-		overflow.text = "Ещё"+" "+str(_overflow_sites.size())
+		hidden_menu.add_item("Управление вкладками и размером…",MANAGE_TABS_ID)
+		overflow.visible = true
+		overflow.text = "Ещё "+str(_overflow_sites.size()) if not _overflow_sites.is_empty() else "⚙"
+		overflow.tooltip_text = "Скрытые вкладки и управление размерами" if not _overflow_sites.is_empty() else "Управление вкладками и их размерами"
 		skin_shortcut.hide()
 		for id in visible_order:
 			if existing.has(id):
@@ -930,6 +1055,7 @@ func _update(force: bool = false) -> void:
 				var retained_accent := SiteArt.accent(str(id))
 				if is_instance_valid(retained_button):
 					retained_button.text=("★ " if state["pinned"].has(id) else "")+_title(id)
+					retained_button.custom_minimum_size.x = tab_width(str(id))
 					retained_button.add_theme_stylebox_override("normal",tab_skin(site==id,retained_accent))
 					retained_button.add_theme_stylebox_override("hover",tab_skin(site==id,retained_accent,true))
 					retained_button.add_theme_color_override("font_color",INK if site==id else MUTED)
@@ -937,6 +1063,7 @@ func _update(force: bool = false) -> void:
 					retained_close.add_theme_stylebox_override("normal",tab_skin(site==id,retained_accent))
 				continue
 			var tab_row := HBoxContainer.new()
+			tab_row.name = "BrowserTabRow_"+str(id)
 			tab_row.set_meta("browser_site",str(id))
 			tab_row.add_theme_constant_override("separation",0)
 			tabs.add_child(tab_row)
@@ -945,9 +1072,9 @@ func _update(force: bool = false) -> void:
 			draggable.browser = self
 			draggable.site_id = str(id)
 			var button := _button(("★ " if state["pinned"].has(id) else "")+_title(id),_title(id)+" — "+"перетащи; ПКМ — управление",open_site.bind(id),site==id,draggable)
-			button.custom_minimum_size = Vector2(100,38)
-			button.clip_text=false
-			button.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
+			button.custom_minimum_size = Vector2(tab_width(str(id)),38)
+			button.clip_text=true
+			button.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 			button.icon = GameBrand._texture(GameBrand.COMPACT_PATH) if id=="home" else SiteArt.icon(str(id))
 			button.add_theme_constant_override("icon_max_width",26 if id=="home" else 18)
 			button.add_theme_constant_override("h_separation",6)
@@ -961,11 +1088,16 @@ func _update(force: bool = false) -> void:
 			tab_row.add_child(button)
 			if id!="home":
 				var close := _button("×","Закрыть вкладку",close_site.bind(id))
-				close.custom_minimum_size = Vector2(28,38)
+				close.custom_minimum_size = Vector2(24,38)
 				close.add_theme_stylebox_override("normal",tab_skin(site==id,accent))
 				close.add_theme_stylebox_override("hover",chrome(Color("#44303a"),Color("#8b5660")))
 				close.name = "BrowserClose_"+str(id)
 				tab_row.add_child(close)
+			var resize_handle := TabResizeHandle.new()
+			resize_handle.name = "BrowserTabResize_"+str(id)
+			resize_handle.browser = self
+			resize_handle.site_id = str(id)
+			tab_row.add_child(resize_handle)
 		_reveal_active_tab.call_deferred()
 	if not address.has_focus() and not _hint_error:
 		address.text = "next-round.local/"+("link" if site=="messages" else "hltv" if site=="scene" else site)
