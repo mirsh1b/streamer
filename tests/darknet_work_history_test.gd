@@ -40,5 +40,22 @@ func _initialize()->void:
 	assert(observed["queue_samples"]=={"AT WORK":1,"RECOVERING":1,"QUEUE_WAIT":1})
 	W.observe(observed,"you",50,"NO_LOBBY","planner")
 	assert(observed["planner_samples"]=={"NO_LOBBY":1})
+	# Independent private links; no inference from the public review list.
+	var market: Dictionary={}
+	for day in [1,30]:
+		W.record(market,"npc_1","you","npc_2",day,true,1,3,"COMPLETED")
+		W.record(market,"npc_2","you","npc_1",day,true,1,3,"COMPLETED")
+		W.note_customer(market,"you","npc_1",day,"COMPLETED")
+	var network:=W.customer_network(market,"you")
+	assert(W.network_signal(network,"npc_1")["kind"]=="CIRCLE")
+	assert(W.network_signal(network,"npc_2")["kind"]=="REFERRED")
+	assert(W.network_signal(W.customer_network(market,"npc_3"),"npc_1")["kind"]=="UNKNOWN")
+	assert(W.relationship_summary(market,"npc_1")["circle"]==1)
+	market=JSON.parse_string(JSON.stringify(market))
+	W.note_customer(market,"you","npc_1",60,"EXPIRED")
+	network=W.customer_network(market,"you")
+	assert(W.network_signal(network,"npc_1")["kind"]=="DISTRUST")
+	assert(W.network_signal(network,"npc_2")["kind"]=="UNKNOWN")
+	assert(W.relationship_summary(market,"npc_1")["distrust"]==1)
 	print("PASS: work intent, persistent reviews and referrals, customer memory, hiatus, seasonality, bounded memory and save roundtrip")
 	quit()
