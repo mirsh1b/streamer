@@ -91,12 +91,12 @@ func _build_boot_notice() -> void:
 	boot_brand.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(boot_brand)
 	menu_boot_label = Label.new()
-	menu_boot_label.text = "Загрузка главного меню… / Starting menu…"
+	menu_boot_label.text = "Загрузка главного меню…"
 	menu_boot_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	menu_boot_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(menu_boot_label)
 	var quit_button := Button.new()
-	quit_button.text = "ВЫХОД / EXIT"
+	quit_button.text = "ВЫХОД"
 	quit_button.pressed.connect(_quit_safely)
 	box.add_child(quit_button)
 
@@ -116,7 +116,7 @@ func _menu_boot_error(reason: String) -> void:
 	if is_instance_valid(menu_boot_notice):
 		menu_boot_notice.show()
 		move_child(menu_boot_notice,get_child_count()-1)
-		menu_boot_label.text = "Ошибка запуска меню / Menu startup failed\n" + reason + ("\n"+detail.left(900) if not detail.is_empty() else "") + "\nСохранения не удалены. / Saves retained."
+		menu_boot_label.text = "Ошибка запуска меню\n" + reason + ("\n"+detail.left(900) if not detail.is_empty() else "") + "\nСохранения не удалены."
 	push_error("MENU STARTUP: "+reason)
 
 func _finish_menu_boot() -> void:
@@ -374,7 +374,7 @@ func _header(kicker: String, heading: String, description: String) -> void:
 
 
 func _build_home() -> void:
-	_header("01 / SEASON ZERO", "YOUR ROAD TO LEGEND.", "From anonymous rookie to the professional stage. Build a name that means something.")
+	_header("01 / НУЛЕВОЙ СЕЗОН", "ТВОЙ ПУТЬ К ЛЕГЕНДЕ", "От неизвестного новичка до профессиональной сцены. Заработай себе имя.")
 	var hero := _panel(content, 330)
 	var split := HBoxContainer.new()
 	split.add_theme_constant_override("separation", 24)
@@ -386,7 +386,7 @@ func _build_home() -> void:
 	split.add_child(copy)
 	copy.add_child(_label("THE CAREER  /  5V5", 14, LIME))
 	copy.add_child(_label("MAKE IT TO THE TOP.", 39, TEXT, true))
-	copy.add_child(_label("Train. Queue FACEIT. Earn contracts. Compete against a living ladder of 1,000 players.", 17, MUTED, true))
+	copy.add_child(_label("Тренируйся, играй на FACEIT, получай контракты и соревнуйся с живым игровым миром.", 17, MUTED, true))
 	var latest := 0
 	var vacant := 0
 	if not menu_boot_pending:
@@ -444,7 +444,7 @@ func _build_home() -> void:
 		stages.add_child(chip)
 
 func _build_slots() -> void:
-	_header("02 / SAVE GAMES", "Choose your career.", "Three independent careers. Each slot contains its own progress, statistics and FACEIT world.")
+	_header("02 / СОХРАНЕНИЯ", "Выбери карьеру.", "Три независимые карьеры. У каждого слота свой прогресс, статистика и мир FACEIT.")
 	for slot in range(1, SaveManager.SLOT_COUNT + 1):
 		var info := SaveManager.slot_info(slot)
 		var card := _panel(content, 110)
@@ -523,7 +523,7 @@ func _start_create(slot: int) -> void:
 
 
 func _build_create() -> void:
-	_header("02 / SLOT %02d" % selected_slot, "Create your player.", "This nickname will appear in the ladder, match rooms and your career profile.")
+	_header("02 / СЛОТ %02d" % selected_slot, "Создай игрока.", "Этот никнейм будет отображаться в рейтинге, комнатах матчей и профиле карьеры.")
 	var form := _panel(content, 230)
 	form.add_child(_label("PLAYER NICKNAME", 15, LIME))
 	name_input = LineEdit.new()
@@ -571,7 +571,7 @@ func _build_create() -> void:
 func _build_world_history_picker(parent: Control, ru: bool) -> void:
 	var panel := _panel(parent)
 	panel.add_theme_constant_override("separation", 10)
-	panel.add_child(_label("NEXT ROUND    /    WORLD ENGINE    /    03", 12, LIME))
+	panel.add_child(_label("NEXT ROUND    /    СИМУЛЯЦИЯ МИРА    /    03", 12, LIME))
 	panel.add_child(_label("Сколько дней симулировать?" if ru else "How many days to simulate?", 26, TEXT, true))
 	panel.add_child(_label("1 день — быстрый старт. Выбери больше дней для глубокой истории мира." if ru else "1 day is the quick start. Choose more days for deeper world history.", 14, MUTED, true))
 	var group := ButtonGroup.new()
@@ -581,7 +581,7 @@ func _build_world_history_picker(parent: Control, ru: bool) -> void:
 	options.add_theme_constant_override("v_separation", 8)
 	panel.add_child(options)
 	var preview := _panel(panel)
-	preview.add_child(_label("CAREER ENTRY    /    " + ("ТОЧКА СТАРТА" if ru else "STARTING POINT"), 12, LIME))
+	preview.add_child(_label("КАРЬЕРА    /    ТОЧКА СТАРТА", 12, LIME))
 	var day_label := _label("", 24, TEXT, true)
 	day_label.name = "MenuWorldStartDay"
 	preview.add_child(day_label)
@@ -685,7 +685,7 @@ func _show_loading(nickname: String, new_world: bool) -> void:
 	var loading_brand := GameBrand.view(Vector2(0,104),false,"LoadingBrand")
 	loading_brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_child(loading_brand)
-	column.add_child(_label("WORLD ENGINE", 16, LIME))
+	column.add_child(_label("СИМУЛЯЦИЯ МИРА", 16, LIME))
 	column.add_child(_label("СОЗДАНИЕ МИРА" if new_world else "ЗАГРУЗКА КАРЬЕРЫ", 36, TEXT, true))
 	if not nickname.is_empty():
 		column.add_child(_label("Карьера" + " / " + nickname, 17, MUTED, true))
@@ -885,7 +885,7 @@ func _open_slot(slot: int) -> void:
 	if transitioning or not menu_boot_complete:
 		return
 	if not SaveManager.open_slot(slot):
-		status = "Unable to load this slot."
+		status = "Не удалось загрузить этот слот."
 		_show_view("SLOTS")
 		return
 	status = ""
@@ -1044,7 +1044,7 @@ func _load_failed(reason: String) -> void:
 	transitioning = false
 	_hide_loading()
 	SaveManager.leave_slot()
-	status = "LOAD FAILED / ОШИБКА ЗАГРУЗКИ: " + reason + "\nCareer files retained.\n" + BuildInfo.diagnostic()
+	status = "ОШИБКА ЗАГРУЗКИ: " + reason + "\nФайлы карьеры сохранены.\n" + BuildInfo.diagnostic()
 	push_error(status)
 	_show_view("SLOTS")
 
@@ -1066,11 +1066,11 @@ func _confirm(title: String, message: String, action: Callable) -> void:
 func _delete_prompt(slot: int) -> void:
 	if transitioning:
 		return
-	_confirm("DELETE CAREER?", "Permanently delete slot %02d and its backup? This cannot be undone." % slot, _delete_slot.bind(slot))
+	_confirm("DELETE CAREER?", "Удалить слот %02d и его резервную копию? Это действие нельзя отменить." % slot, _delete_slot.bind(slot))
 
 
 func _delete_slot(slot: int) -> void:
-	status = "Career deleted." if SaveManager.delete_slot(slot) else "Could not delete the slot."
+	status = "Карьера удалена." if SaveManager.delete_slot(slot) else "Не удалось удалить слот."
 	_show_view("SLOTS")
 
 
@@ -1084,7 +1084,7 @@ func _quit_safely() -> void:
 func _quit_prompt() -> void:
 	if transitioning:
 		return
-	_confirm("EXIT From faceit to legend?", "Quit the game? Career progress is saved locally.", _quit_safely)
+	_confirm("ВЫЙТИ ИЗ ИГРЫ?", "Выйти из игры? Прогресс карьеры хранится на этом компьютере.", _quit_safely)
 
 
 func _option(parent: Control, title: String, choices: Array, selected: int) -> OptionButton:
@@ -1100,7 +1100,7 @@ func _option(parent: Control, title: String, choices: Array, selected: int) -> O
 
 
 func _build_settings() -> void:
-	_header("03 / PREFERENCES", "Your setup.", "Display, frame rate and master volume. Settings are shared by all three careers.")
+	_header("03 / НАСТРОЙКИ", "Настройки игры", "Экран, частота кадров и громкость. Настройки общие для всех трёх карьер.")
 	var panel := _panel(content)
 	var columns := HFlowContainer.new()
 	columns.add_theme_constant_override("h_separation",16)
@@ -1161,7 +1161,7 @@ func _build_settings() -> void:
 func _apply_settings() -> void:
 	var values := {"mode": display_options.selected, "resolution": resolution_options.selected, "fps": fps_options.selected, "vsync": vsync_toggle.button_pressed, "volume": roundi(volume_slider.value)}
 	if not Settings.save_settings(values, settings_path):
-		status = "Settings could not be saved."
+		status = "Не удалось сохранить настройки."
 		_show_view("SETTINGS")
 		return
 	settings_values = values
@@ -1170,14 +1170,14 @@ func _apply_settings() -> void:
 	var scale := InterfaceUI.SCALE_DEFAULT
 	var animations := animation_toggle.button_pressed
 	if InterfaceUI.save_preferences(language, scale, animations, preferences_path) != OK:
-		status = "Settings could not be saved."
+		status = "Не удалось сохранить настройки."
 		_show_view("SETTINGS")
 		return
 	ui_language = language
 	ui_scale = scale
 	animate_pages = animations
 	get_window().content_scale_factor = ui_scale
-	status = "Settings saved."
+	status = "Настройки сохранены."
 	for child in get_children():
 		if child is ScrollContainer:
 			remove_child(child)
@@ -1189,13 +1189,13 @@ func _apply_settings() -> void:
 
 func _restore_defaults() -> void:
 	settings_values = Settings.defaults()
-	status = "Defaults selected. Press Apply & Save."
+	status = "Выбраны настройки по умолчанию. Нажми «Применить и сохранить»."
 	_show_view("SETTINGS")
 	animation_toggle.set_pressed_no_signal(true)
 
 
 func _build_about() -> void:
-	_header("04 / From faceit to legend", "The road to pro.", "A single-player esports career-management simulator.")
+	_header("04 / ОБ ИГРЕ", "Путь в профессиональный киберспорт", "Одиночный симулятор карьеры киберспортсмена.")
 	var panel := _panel(content)
 	panel.add_child(_label("CAREER LOOP", 18, LIME))
 	panel.add_child(_label("Develop your skills, climb the simulated FACEIT leaderboard, earn trials and join professional teams.", 19, TEXT, true))
@@ -1233,6 +1233,6 @@ class HeroArt extends Control:
 		var shape := PackedVector2Array([center + Vector2(-0.49, 0.53) * r, center + Vector2(-0.49, -0.53) * r, center + Vector2(-0.18, -0.53) * r, center + Vector2(0.28, 0.09) * r, center + Vector2(0.28, -0.53) * r, center + Vector2(0.53, -0.53) * r, center + Vector2(0.53, 0.53) * r, center + Vector2(0.23, 0.53) * r, center + Vector2(-0.22, -0.09) * r, center + Vector2(-0.22, 0.53) * r])
 		draw_colored_polygon(shape, accent)
 		var font := ThemeDB.fallback_font
-		draw_string(font, Vector2(16, 27), "FL / COMPETITIVE", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#a5b5c5"))
+		draw_string(font, Vector2(16, 27), "FL / СОРЕВНОВАНИЯ", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#a5b5c5"))
 		draw_string(font, Vector2(16, h - 17), "MR12   //   5V5   //   EU", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, accent)
 		draw_line(Vector2(12, h - 42), Vector2(w - 12, h - 42), Color("#304154"), 1.0)
