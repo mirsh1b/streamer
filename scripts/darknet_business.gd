@@ -213,6 +213,24 @@ static func extension_days(row: Dictionary) -> int:
 static func reserved_for(job: Dictionary,day: int) -> String:
 	return str(job.get("preferred_worker","")) if day<int(job.get("preferred_until",0)) else ""
 
+# Existing one-day private window, now accessible to a small earned circle.
+# Old posted orders keep their original single-worker reservation.
+static func priority_workers(job: Dictionary,day: int) -> Array[String]:
+	var result: Array[String]=[]
+	var preferred:=reserved_for(job,day)
+	if preferred.is_empty(): return result
+	result.append(preferred)
+	for id in job.get("circle_workers",[]):
+		var worker:=str(id)
+		if not worker.is_empty() and worker!=str(job.get("client","")) and not result.has(worker):
+			result.append(worker)
+	return result
+
+static func priority_allows(job: Dictionary,worker: String,day: int) -> bool:
+	var allowed:=priority_workers(job,day)
+	return allowed.is_empty() or allowed.has(worker)
+
+
 static func repeat_size(memory: Dictionary,gap: int) -> int:
 	# A satisfied customer may return for another modest step, not an
 	# unlimited automatic purchase. Existing price and wallet gates remain.
