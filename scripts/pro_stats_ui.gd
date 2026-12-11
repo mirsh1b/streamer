@@ -808,6 +808,9 @@ static func _broadcast_team(ui,body: Control,opts: Dictionary,m: Dictionary,side
 		_broadcast_cell(ui,row,adr,58)
 
 static func _broadcast_killfeed(ui,body: Control,m: Dictionary) -> void:
+	# Legacy archived maps predate the compact feed; do not imply that they had no kills.
+	if not m.has("killfeed"):
+		return
 	var feed_data: Variant=m.get("killfeed",{})
 	if not feed_data is Dictionary:
 		return
