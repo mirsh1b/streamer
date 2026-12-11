@@ -223,6 +223,16 @@ def stable():
             publications = [r for r in runs(STABLE) if trusted(r)]
             if active(publications):
                 note("Game: existing stable publication retained.")
+            elif (
+                os.environ.get("RECOVERY_EVENT_NAME") == "workflow_run"
+                and os.environ.get("RECOVERY_TRIGGER_WORKFLOW") == "Windows EXE - every patch"
+                and os.environ.get("RECOVERY_TRIGGER_CONCLUSION") == "success"
+            ):
+                # A successful Windows EXE completion already starts the
+                # Stable workflow via workflow_run. Do not race it with a
+                # second workflow_dispatch; scheduled recovery remains the
+                # fallback if that publication event is ever missed.
+                note("Game: successful Windows build already triggers Stable publication; duplicate dispatch suppressed.")
             else:
                 # The candidate's finish time may be later than an older
                 # publisher's start. Only reuse attempts for this candidate.
