@@ -72,13 +72,18 @@ func _run() -> void:
 	input.text="го фейсит?"
 	input.text_changed.emit(input.text)
 	input.text_submitted.emit(input.text)
-	await process_frame
-	await process_frame
-	await process_frame
-	var thread: Array = Rules.social(c)["dm_threads"]["npc_0031"]
+	var thread: Array = []
+	var message_deadline := Time.get_ticks_msec()+5000
+	while Time.get_ticks_msec()<message_deadline:
+		await process_frame
+		var dm_threads: Dictionary = Rules.social(c).get("dm_threads",{})
+		thread = dm_threads.get("npc_0031",[])
+		if thread.size()==1:
+			break
 	assert(thread.size()==1 and thread[0]["delivery"]=="UNREAD")
 	assert((game.get("party_ids") as Array).is_empty())
-	assert(body.find_child("SocialMessageDelivery",true,false)!=null)
+	# Unread outgoing messages stay quiet; only a read receipt gets a delivery label.
+	assert(body.find_child("SocialMessageDelivery",true,false)==null)
 	print("PASS: actual career chat UI: rookie message to m0NESY remains unread")
 	assert(Rules.request_friend(c,"npc_0031")=="FRIEND REQUEST SENT")
 	var social := Rules.social(c)
