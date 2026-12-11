@@ -765,8 +765,36 @@ static func _advance_unattended(c: Dictionary,reg: Dictionary,now: int) -> void:
 		if remaining.size()<2: return
 		var stage:=int(cup["stage"])
 		var winners: Array=[]
-		for i in range(0,remaining.size(),2):
-			winners.append(_npc_cup_pair(c,cup,str(remaining[i]),str(remaining[i+1]),stage,i))
+		if is_final(cup) and not str(remaining[0]).is_empty() and not str(remaining[1]).is_empty():
+			var a_id:=str(remaining[0])
+			var b_id:=str(remaining[1])
+			var a:=World.profile(c,a_id)
+			var b:=World.profile(c,b_id)
+			if not a.is_empty() and not b.is_empty():
+				var series:=final_series(cup)
+				var maps: Array=series["maps"]
+				var wins: Array=series["wins"]
+				if maxi(wins[0],wins[1])<2:
+					var played:=_series_map(a,b,cup,stage,0,maps.size())
+					played["a_name"]=str(a.get("name",a_id))
+					played["ranked"]=false
+					maps.append(played)
+					wins[0 if played["won"] else 1]+=1
+					_record_cup_map(c,a,played,true)
+					_record_cup_map(c,b,played,false)
+					cup["final_series"]=series
+				if maxi(wins[0],wins[1])<2:
+					cup["next_round_at"]=at+15
+					continue
+				var winner:=a_id if int(wins[0])==2 else b_id
+				cup["results"].append({"stage":stage,"a":a_id,"b":b_id,"score":"%d:%d"%wins,"winner":winner,"best_of":3,"maps":maps.duplicate(true)})
+				cup.erase("final_series")
+				winners.append(winner)
+			else:
+				winners.append(_npc_cup_pair(c,cup,a_id,b_id,stage,0))
+		else:
+			for i in range(0,remaining.size(),2):
+				winners.append(_npc_cup_pair(c,cup,str(remaining[i]),str(remaining[i+1]),stage,i))
 		cup["remaining"]=winners
 		cup["stage"]=stage+1
 		_release_participants(c,cup,winners,at)
@@ -780,7 +808,7 @@ static func _advance_unattended(c: Dictionary,reg: Dictionary,now: int) -> void:
 			s["npc_cups"].push_front(cup.duplicate(true))
 			while s["npc_cups"].size()>24: s["npc_cups"].pop_back()
 		else:
-			cup["next_round_at"]=at+(45 if is_final(cup) else 15)
+			cup["next_round_at"]=at+15
 
 static func _start_registered_cup(c: Dictionary, reg: Dictionary) -> void:
 	var s := state(c)
@@ -803,7 +831,7 @@ static func _start_registered_cup(c: Dictionary, reg: Dictionary) -> void:
 		_advance_human_byes(c,bracket)
 	elif modern:
 		reg["bracket"]=bracket
-		bracket["next_round_at"]=int(reg["close"])+(45 if is_final(bracket) else 15)
+		bracket["next_round_at"]=int(reg["close"])+15
 		_hold_participants(c,bracket,draw,deadline_stamp(bracket))
 		_advance_unattended(c,reg,_stamp(c))
 	else:
@@ -1009,13 +1037,29 @@ static func _update_registration(c: Dictionary, reg: Dictionary, now: int) -> vo
 	reg["status"] = "OPEN"
 	var roster: Array = reg["roster"]
 	var capacity := int(reg.get("capacity",8))
+	var modern_registration := int(reg.get("format_version",0))==EVENING_VERSION
+	var attempted: Dictionary=reg.get("attempted",{}) if reg.get("attempted",{}) is Dictionary else {}
+	var registration_busy: Dictionary={}
+	var registration_busy_ready:=false
+	var day_at:=int(c.get("day",1))
+	var minute_at:=int(c.get("calendar",{}).get("minute",480))
 	for i in range(reg["queue"].size()):
 		var id: String = reg["queue"][i]
-		if int(reg["slots"][i])<=now and roster.size()<capacity and not roster.has(id):
-			var p := World.profile(c,id)
-			if not p.is_empty() and not p.has("retired_day") and not Moderation.banned(c,id) and _charge_entry(c,reg,id):
-				roster.append(id)
-				if int(reg.get("format_version",0))!=EVENING_VERSION: draw_slots(reg)
+		if int(reg["slots"][i])>now or roster.has(id) or (modern_registration and attempted.has(id)): continue
+		# Each NPC has one registration attempt, not a fresh roll on every UI tick.
+		if modern_registration: attempted[id]=true
+		if roster.size()>=capacity: continue
+		var p := World.profile(c,id)
+		if p.is_empty() or p.has("retired_day") or Moderation.banned(c,id): continue
+		if modern_registration:
+			if not registration_busy_ready:
+				registration_busy=Activity.faceit_busy_index(c)
+				registration_busy_ready=true
+			if Injuries.blocked(p,day_at) or Activity.faceit_busy(c,id,registration_busy) or Activity.dm_busy(c,id,day_at,minute_at) or Activity.aim_busy(p,day_at,minute_at) or activity_weight(c,p,true,day_at,prize_for(reg,true))<=0.0: continue
+		if _charge_entry(c,reg,id):
+			roster.append(id)
+			if not modern_registration: draw_slots(reg)
+	if modern_registration: reg["attempted"]=attempted
 	if now>=int(reg["close"]):
 		# New cups retain real vacancies. Legacy paid/old brackets keep their
 		# original refund and replacement rules.
