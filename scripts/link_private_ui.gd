@@ -222,11 +222,11 @@ static func build(ui,parent: Control) -> void:
 			list.set_item_text(index,marker+str(peer["name"])+("  ·  %d"%unread if unread>0 else ""))
 			list.set_item_custom_fg_color(index,CYAN if unread>0 else INK)
 	update_count.call()
-	var observer=load("res://scripts/chat_read_visibility.gd").attach(ui,messages,func(serials: Array) -> bool:
-		if ui.link_dm_peer!=id or ui.social_tab!="LINK_DM" or ui.faceit_workspace: return false
+	var observer=load("res://scripts/chat_read_visibility.gd").attach(ui,messages,func(serials: Array) -> Dictionary:
+		if ui.link_dm_peer!=id or ui.social_tab!="LINK_DM" or ui.faceit_workspace or not is_same(s,Inbox.existing_state(ui.career)): return {}
 		var changed:=Inbox.mark_visible(ui.career,id,serials)
 		update_count.call()
-		return changed)
+		return {"changed":changed,"confirmed":load("res://scripts/chat_read_visibility.gd").confirmed(Inbox.Dialogue.thread_messages(s,id),serials,"serial",func(row): return Inbox.Dialogue.owner_read(s,id,row))})
 	if history.is_empty(): Sections.label(messages,_loc(ui,"Это начало личной переписки.","This is the start of your private conversation."),14,MUTED)
 	for row in history:
 		var mine: bool=row.get("source","")=="PLAYER"

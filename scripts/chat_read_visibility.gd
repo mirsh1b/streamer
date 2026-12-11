@@ -94,11 +94,13 @@ func _process(delta: float) -> void:
 		if int(item["visible_since"])<0: item["visible_since"]=now
 		if now-int(item["visible_since"])>=750:
 			ready.append(int(item["key"]))
-			rows.erase(item)
-	_update_navigation()
-	if ready.is_empty(): return
-	if on_read.is_valid() and on_read.call(ready):
-		for key in ready:
+	if not ready.is_empty() and on_read.is_valid():
+		var result: Variant=on_read.call(ready)
+		var confirmed: Array=result.get("confirmed",[]) if result is Dictionary else (ready if result==true else [])
+		for item in rows.duplicate():
+			if int(item["key"]) in confirmed: rows.erase(item)
+			elif int(item["key"]) in ready: item["visible_since"]=now
+		for key in confirmed:
 			var marker=markers.get(key)
 			if is_instance_valid(marker):
 				marker.text="✓  ПРОЧИТАНО" if host.ui_language=="ru" else "✓  READ"
@@ -106,7 +108,9 @@ func _process(delta: float) -> void:
 			markers.erase(key)
 		# Stage is validation only in the current SaveManager. Request one
 		# near-term checkpoint on the owning career, not a save per bubble.
-		if host.has_method("_request_chat_read_save"): host.call("_request_chat_read_save")
+		var changed: bool=bool(result.get("changed",false)) if result is Dictionary else result==true
+		if changed and host.has_method("_request_chat_read_save"): host.call("_request_chat_read_save")
+	_update_navigation()
 	if rows.is_empty(): set_process(false)
 
 static func stamp(c: Dictionary) -> int:
@@ -178,3 +182,17 @@ func protects_refresh(ui: Control) -> bool:
 	for item in rows:
 		if _jumpable(item) and _visible(item["node"]): return true
 	return false
+
+
+# A batch can contain stale or rejected rows. Only the exact persisted
+# receipt may turn a NEW marker into READ; a bool for the whole batch
+# cannot prove that every requested row was accepted.
+static func confirmed(entries: Array,keys: Array,field: String,predicate: Callable) -> Array:
+	var result: Array=[]
+	for entry in entries:
+		if not entry is Dictionary: continue
+		var key: Variant=entry.get(field,-1)
+		if not (key is int or key is float) or not is_finite(float(key)) or floor(float(key))!=float(key): continue
+		var serial:=int(key)
+		if serial in keys and serial not in result and predicate.call(entry): result.append(serial)
+	return result

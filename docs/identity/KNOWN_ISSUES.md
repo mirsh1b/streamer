@@ -66,3 +66,6 @@
 
 
 - Conversation continuity: exact bilingual closing/withdrawal phrases are deliberately narrow, not general intent inference. Withdrawal applies only to a currently outstanding ordinary dialogue job, never retroactive replies or competitive actions. Queue retention/cooldowns and existing hourly tick remain unchanged. Runtime, detached-save and pacing regression checks remain unexecuted.
+
+
+- Receipt hardening: conflicting saved indexes are deliberately not repaired by guessing. Read marker confirmation is per rendered serial; stale contract records wait for normal page refresh. Existing retained history limits and hourly timing are unchanged. Godot compilation, actual interaction and save round-trip validation still required; no release readiness claim.

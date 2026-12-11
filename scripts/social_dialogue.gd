@@ -222,7 +222,7 @@ static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status:
 	var closing: bool=action.is_empty() and not recall and (attention.closing(value) or attention.withdraw_previous(value))
 	# Only ordinary conversation is paced. Immediate competitive action,
 	# spam moderation, apologies and praise keep their established rules.
-	var paced: bool=action.is_empty() and not closing and topic not in ["INSULT","APOLOGY","PRAISE","PLAY","FRIEND"] and _ordinary_message({"text":value,"topic":topic}) and not attention.active_conversation(history,now)
+	var paced: bool=action.is_empty() and not closing and topic not in ["INSULT","APOLOGY","PRAISE","PLAY","FRIEND"] and _ordinary_message({"text":value,"topic":topic}) and not attention.active_conversation(history.filter(func(row): return owner_read(s,id,row)),now)
 	var deferred: bool=allowed and paced and not removed and count<3
 	var context_text := value
 	# Explicit follow-up questions inherit the last actual discussion topic,
@@ -499,7 +499,9 @@ static func _deliver_delayed(c: Dictionary,s: Dictionary,status_for: Callable,no
 		if outgoing.get("delivery")=="UNREAD":
 			if not attention.visit(str(id),scope,status,now,personality,relation): continue
 			if not attention.mature(str(id),scope,int(outgoing.get("minute",now)),now,int(entry["serial"]),status): continue
-			_mark_outgoing_read(s,str(id),int(entry["serial"]),now)
+			if not _mark_outgoing_read(s,str(id),int(entry["serial"]),now):
+				entry["due"]=now+60
+				continue
 			entry["due"]=now+int(attention.reply_delay(str(id),scope,int(entry["serial"]),personality))
 			if read_for.is_valid(): read_for.call(str(id),int(entry["serial"]),now)
 			return true
@@ -531,7 +533,9 @@ static func _deliver_delayed(c: Dictionary,s: Dictionary,status_for: Callable,no
 			entry["due"]=now+60
 			continue
 		var thread: Array=s.get("dm_threads",{}).get(id,[])
-		_mark_outgoing_read(s,str(id),int(entry["serial"]),now)
+		if not _mark_outgoing_read(s,str(id),int(entry["serial"]),now):
+			entry["due"]=now+60
+			continue
 		items.erase(entry)
 		if items.is_empty(): pending.erase(id)
 		var incoming := {"id":id,"source":"DIRECT","reply":answer,"topic":str(outgoing.get("topic","OTHER")),"minute":now,"serial":serial,"reply_to_serial":int(entry["serial"]),"discussion_answer":not bool(outgoing.get("recall",false))}
@@ -708,26 +712,53 @@ static func _passive_account_read(s: Dictionary,status_for: Callable,context_for
 			serials.append(serial)
 			if serials.size()>=int(attention.budget(status,personality)): break
 		if serials.is_empty(): continue
-		for ledger in [threads.get(id,[]),s.get("dialogue_feed",[])]:
-			for row in ledger:
-				if not row is Dictionary or row.get("id")!=id or row.get("source")!="PLAYER" or not int(row.get("serial",-1)) in serials or row.get("delivery")!="UNREAD": continue
-				row["delivery"]="READ"
-				row["read_minute"]=now
-				changed=true
-		for serial in serials: _cancel_previous_if_withdrawn(s,id,int(serial),now)
+		serials.sort()
+		for serial in serials:
+			if not _mark_outgoing_read(s,id,int(serial),now): continue
+			changed=true
+			_cancel_previous_if_withdrawn(s,id,int(serial),now)
 	return changed
 
 
+# Accept only integral, finite timestamps/serials from a JSON save.
+static func _receipt_int(value: Variant) -> int:
+	if not (value is int or value is float) or not is_finite(float(value)) or float(value)<0.0 or float(value)>9007199254740991.0 or floor(float(value))!=float(value): return -1
+	return int(value)
+
+# Return validity (including an already read message), not just a mutation.
+# Detached thread/feed copies must agree before a receipt or response is made.
 static func _mark_outgoing_read(s: Dictionary,id: String,serial: int,now: int) -> bool:
-	var changed:=false
+	if serial<1 or now<0: return false
+	var copies: Array=[]
+	var first: Dictionary={}
+	var first_read:=-1
+	var previously_read:=false
 	for ledger in [s.get("dm_threads",{}).get(id,[]),s.get("dialogue_feed",[])]:
+		if not ledger is Array: return false
 		for row in ledger:
-			if not row is Dictionary or row.get("id")!=id or row.get("source")!="PLAYER" or int(row.get("serial",-1))!=serial: continue
-			if row.get("delivery")!="READ":
-				row["delivery"]="READ"
-				row["read_minute"]=now
-				changed=true
-	return changed
+			if not row is Dictionary or row.get("id")!=id or _receipt_int(row.get("serial"))!=serial: continue
+			if row.get("source")!="PLAYER" or row.is_read_only() or row.get("delivery") not in ["READ","UNREAD"]: return false
+			var sent:=_receipt_int(row.get("minute"))
+			if sent<0 or sent>now: return false
+			if first.is_empty(): first=row
+			else:
+				for field in ["text","topic","reply","context_text","recall","origin_uid","origin_serial","author_link_uid","recipient_link_uid","author_name","recipient_name"]:
+					if row.get(field)!=first.get(field): return false
+				if sent!=_receipt_int(first.get("minute")) or row.get(Communication.STAMP)!=first.get(Communication.STAMP): return false
+			if row.get("delivery")=="READ":
+				previously_read=true
+				if row.has("read_minute"):
+					var stamp:=_receipt_int(row["read_minute"])
+					if stamp<sent or stamp>now or (first_read>=0 and first_read!=stamp): return false
+					first_read=stamp
+			copies.append(row)
+	if copies.is_empty(): return false
+	if not previously_read: first_read=now
+	for row in copies:
+		row["delivery"]="READ"
+		if first_read>=0: row["read_minute"]=first_read
+		else: row.erase("read_minute")
+	return true
 
 
 # Cancellation is effective only when the recipient has actually read the
@@ -750,12 +781,23 @@ static func _cancel_previous_question(s: Dictionary,id: String,serial: int,now: 
 				row["withdrawal_processed"]=true
 	var pending: Dictionary=s.get("delayed_dm",{})
 	var items:=_pending_items(pending.get(id,[]))
+	var attention=load("res://scripts/npc_chat_attention.gd")
+	var previous_serial:=-1
+	# "Previous question" refers to the actual latest question, even if it
+	# has already been answered. Never fall back to an older pending topic.
+	for row in thread_messages(s,id):
+		var candidate:=int(row.get("serial",-1))
+		if candidate<1 or candidate>=serial or row.get("source")!="PLAYER": continue
+		if not _ordinary_message(row) or not attention.asks(str(row.get("text",""))): continue
+		previous_serial=candidate
+		break
+	if previous_serial<1: return
 	var target: Dictionary={}
 	for item in items:
 		if not item is Dictionary or now>=int(item.get("expires",0)): continue
-		var candidate:=int(item.get("serial",-1))
-		if candidate<1 or candidate>=serial: continue
-		if target.is_empty() or candidate>int(target.get("serial",-1)): target=item
+		if int(item.get("serial",-1))==previous_serial:
+			target=item
+			break
 	if target.is_empty(): return
 	items.erase(target)
 	if items.is_empty(): pending.erase(id)

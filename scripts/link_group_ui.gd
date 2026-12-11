@@ -166,8 +166,8 @@ static func build(ui, parent: Control, social: Dictionary) -> void:
 	history.add_theme_constant_override("separation",8)
 	scroll.add_child(history)
 	var new_count:=S.label(body,S.loc(ui,"Новых: %d","Unread: %d")%G.unread(ui.career,selected),12,TEAL)
-	var observer=load("res://scripts/chat_read_visibility.gd").attach(ui,history,func(serials: Array) -> bool:
-		if str(ui.get_meta("LinkGroupRoom",""))!=selected or ui.social_tab!="GROUPS": return false
+	var observer=load("res://scripts/chat_read_visibility.gd").attach(ui,history,func(serials: Array) -> Dictionary:
+		if str(ui.get_meta("LinkGroupRoom",""))!=selected or ui.social_tab!="GROUPS": return {}
 		var changed:=G.mark_visible(ui.career,selected,serials,int(load("res://scripts/chat_read_visibility.gd").stamp(ui.career)))
 		var remaining:=G.unread(ui.career,selected)
 		new_count.text=S.loc(ui,"Новых: %d","Unread: %d")%remaining
@@ -176,7 +176,7 @@ static func build(ui, parent: Control, social: Dictionary) -> void:
 		var total:=G.total_unread(ui.career)+G.invite_count(ui.career)
 		var nav_button:=ui.page_container.find_child("LinkGroupsNav",true,false) as Button
 		if nav_button!=null: nav_button.text=S.loc(ui,"Групповые чаты","Group chats")+(" (%d)"%total if total>0 else "")
-		return changed)
+		return {"changed":changed,"confirmed":load("res://scripts/chat_read_visibility.gd").confirmed(G.messages(ui.career,selected),serials,"seq",func(row): return G.player_read(ui.career,selected,row))})
 	for msg in G.messages(ui.career,selected):
 		var id := str(msg.get("id",""))
 		if id in social.get("blocked",[]) or id in social.get("muted",[]): continue

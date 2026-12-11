@@ -265,3 +265,16 @@ static func tick(c: Dictionary,available: Callable) -> bool:
 			var row: Variant=npc[id]
 			if row is Dictionary and row.get("executor")==id: changed=_tick_row(c,row,str(id),available) or changed
 	return changed
+
+
+# The active row can be copied into an archive while the old UI is still
+# visible. Never write a receipt to an orphaned dictionary.
+static func current_record(c: Dictionary,row: Dictionary,executor: String,viewer: String) -> bool:
+	if not participant(row,executor,viewer): return false
+	var token:=key(row,executor)
+	if not token.is_empty():
+		var live:=active(c,token,viewer)
+		if not live.is_empty() and is_same(live.get("row"),row): return true
+	for item in history(c,viewer):
+		if item.get("executor")==executor and is_same(item.get("row"),row): return true
+	return false

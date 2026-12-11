@@ -1311,8 +1311,8 @@ static func _social_messages(ui, parent: Control, s: Dictionary, id: String, lim
 	var observer=null
 	if not id.is_empty():
 		var account:=Accounts.active_id(ui.career)
-		observer=load("res://scripts/chat_read_visibility.gd").attach(ui,parent,func(serials: Array) -> bool:
-			if ui.social_contact_id!=id or Accounts.active_id(ui.career)!=account: return false
+		observer=load("res://scripts/chat_read_visibility.gd").attach(ui,parent,func(serials: Array) -> Dictionary:
+			if ui.social_contact_id!=id or Accounts.active_id(ui.career)!=account or not is_same(s,Rules.social(ui.career)): return {}
 			var changed:=Dialogue.mark_visible(s,id,serials,Dialogue.minute(ui.career),ui.career)
 			if changed:
 				var workspace=ui.page_container.find_child("SocialMessagesWorkspace",true,false)
@@ -1325,7 +1325,7 @@ static func _social_messages(ui, parent: Control, s: Dictionary, id: String, lim
 				var nav:=ui.page_container.find_child("LinkSection_SOCIAL",true,false) as Button
 				var total:=Dialogue.total_unread(s)
 				if nav!=null: nav.text=("FACEIT · Диалоги" if ui.ui_language=="ru" else "FACEIT · Messages")+(" (%d)"%total if total>0 else "")
-			return changed)
+			return {"changed":changed,"confirmed":load("res://scripts/chat_read_visibility.gd").confirmed(Dialogue.thread_messages(s,id),serials,"serial",func(row): return Dialogue.owner_read(s,id,row))})
 	var profiles := {}
 	for msg in messages:
 		var sender := str(msg["id"])

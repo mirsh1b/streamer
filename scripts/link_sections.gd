@@ -464,10 +464,10 @@ static func general(ui, body: Control, s: Dictionary, group: String, joined: boo
 	var shown := 0
 	var private_social: Dictionary=load("res://scripts/link_private_inbox.gd").existing_state(ui.career)
 	var new_count:=label(body,loc(ui,"Новых: %d","Unread: %d")%Channels.unread(ui.career,group),12,CYAN)
-	var observer=load("res://scripts/chat_read_visibility.gd").attach(ui,history,func(serials: Array) -> bool:
+	var observer=load("res://scripts/chat_read_visibility.gd").attach(ui,history,func(serials: Array) -> Dictionary:
 		var changed:=Channels.mark_visible(ui.career,group,serials,int(load("res://scripts/chat_read_visibility.gd").stamp(ui.career)))
 		new_count.text=loc(ui,"Новых: %d","Unread: %d")%Channels.unread(ui.career,group)
-		return changed)
+		return {"changed":changed,"confirmed":load("res://scripts/chat_read_visibility.gd").confirmed(Channels.posts(ui.career,group),serials,"public_seq",func(row): return bool(row.get("player_seen",false)))})
 	for msg in Channels.identify_posts(ui.career,group):
 		if not msg is Dictionary: continue
 		var id := str(msg.get("id",""))

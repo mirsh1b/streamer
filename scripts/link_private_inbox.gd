@@ -195,6 +195,7 @@ static func _mirror(c: Dictionary,owner: String,peer_id: String,msg: Dictionary)
 	entry.erase("owner_seen")
 	entry.erase("owner_read_minute")
 	entry.erase("read_minute")
+	entry.erase("withdrawal_processed")
 	if entry["source"]=="PLAYER": entry["delivery"]="UNREAD"
 	else: entry.erase("delivery")
 	entry["deferred_considered"]=true
@@ -212,9 +213,12 @@ static func _mirror(c: Dictionary,owner: String,peer_id: String,msg: Dictionary)
 		Dialogue.mark_visible(other,owner,[int(entry["reply_to_serial"])],Dialogue.minute(c))
 		# A delivered delayed reply proves only its original question was read.
 		# Do not mark unrelated earlier messages or learn their authors by proxy.
-		var own := state(c,owner)
+		var own := existing_state(c,owner)
 		if not own.is_empty():
-			var answered: Array=thread.filter(func(row): return row is Dictionary and row.get("serial")==entry["reply_to_serial"])
+			var answered: Array=[]
+			for ledger in [thread,other["dialogue_feed"]]:
+				for row in ledger:
+					if row is Dictionary and row.get("id")==owner and int(row.get("serial",-1))==int(entry["reply_to_serial"]): answered.append(row)
 			SocialEvents.mark_receipts(c,peer_id,owner,answered,own["dm_threads"].get(peer_id,[]),own["dialogue_feed"],Dialogue.minute(c),func(incoming: Dictionary,outgoing: Dictionary): _resolve_profile_request(c,peer_id,owner,incoming,outgoing))
 
 static func _stamp_new(c: Dictionary,s: Dictionary,owner: String,before: int) -> void:
@@ -297,7 +301,7 @@ static func tick(c: Dictionary) -> bool:
 	# Process only inboxes with actual outstanding messages, not the roster.
 	for raw in pending.duplicate():
 		var owner := str(raw)
-		var s := state(c,owner)
+		var s := existing_state(c,owner)
 		if s.is_empty() or s["delayed_dm"].is_empty():
 			pending.erase(raw)
 			continue

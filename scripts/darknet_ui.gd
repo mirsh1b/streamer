@@ -1110,7 +1110,8 @@ func _contract_room(parent: Control,row: Dictionary,executor: String,writable: b
 		host.set_meta("darknet_room_open",opened)
 		_render.call_deferred(),expanded)
 	if not expanded: return
-	var observer=load("res://scripts/chat_read_visibility.gd").attach(host,panel,func(indices: Array) -> bool:
+	var observer=load("res://scripts/chat_read_visibility.gd").attach(host,panel,func(indices: Array) -> Dictionary:
+		if not Room.current_record(c,row,executor,"you"): return {}
 		var changed:=Room.mark_read(row,executor,"you",indices,int(load("res://scripts/chat_read_visibility.gd").stamp(c)))
 		var remaining:=Room.unread(row,executor,"you")
 		channel_button.text=trn("Свернуть","Collapse")+"  ·  "+str(entries.size())+(trn(" · новых %d"," · %d new")%remaining if remaining>0 else "")
@@ -1118,7 +1119,7 @@ func _contract_room(parent: Control,row: Dictionary,executor: String,writable: b
 		if nav!=null:
 			var attention:=_business_attention()
 			nav.text=trn("Сообщения","Messages")+("  ·  "+str(attention) if attention>0 else "")
-		return changed)
+		return {"changed":changed,"confirmed":load("res://scripts/chat_read_visibility.gd").confirmed(Room.messages(row,executor,"you",host.ui_language),indices,"index",func(entry): return bool(entry["read"]))})
 	var timeline:=ContractView.new()
 	timeline.ru=host.ui_language=="ru"
 	panel.add_child(timeline)
