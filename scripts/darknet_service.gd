@@ -129,6 +129,8 @@ static func post(c: Dictionary,offer: Dictionary,day: int) -> bool:
 	var row:=offer.duplicate(true)
 	var search_until:=day+Policy.search_days(target-start)
 	row.merge({"price":cost,"base_price":base,"tariff_version":Terms.TARIFF_VERSION,"budget_percent":percent,"escrow":cost,"reserved":true,"created":day,"term":Policy.work_term(offer),"search_deadline":search_until,"deadline":search_until},true)
+	# Derive priority only from current private customer memory.
+	row.erase("preferred_worker")
 	row.erase("preferred_until")
 	row.erase("circle_workers")
 	var memory:=Work.customer(s,client)
