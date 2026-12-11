@@ -1694,6 +1694,29 @@ func _build_training() -> void:
 	set_meta("training_clock_revision",_training_clock_revision())
 
 
+func _toggle_training_history(bar: Control,current_roots: Array,historical_roots: Array,historical_day: int) -> void:
+	if not is_instance_valid(bar) or historical_roots.is_empty():
+		return
+	var showing_history := not bool(bar.get_meta("showing_history",false))
+	bar.set_meta("showing_history",showing_history)
+	for root in current_roots:
+		if is_instance_valid(root):
+			root.visible=not showing_history
+	for root in historical_roots:
+		if is_instance_valid(root):
+			root.visible=showing_history
+	var button := bar.get_node_or_null("TrainingHistoryToggle") as Button
+	var hint := bar.get_node_or_null("TrainingHistoryHint") as Label
+	if is_instance_valid(button):
+		button.text=("ПОКАЗАТЬ СЕЙЧАС" if ui_language=="ru" else "SHOW CURRENT") if showing_history else ("30 ДНЕЙ НАЗАД" if ui_language=="ru" else "30 DAYS AGO")
+		button.tooltip_text=("Вернуться к текущим характеристикам." if ui_language=="ru" else "Return to current player attributes.") if showing_history else ("Показать точные характеристики на 30 игровых дней раньше." if ui_language=="ru" else "Show the exact player attributes from 30 in-game days earlier.")
+	if is_instance_valid(hint):
+		if showing_history:
+			hint.text=("Исторический срез · игровой день %d · 30 дней назад" if ui_language=="ru" else "Historical snapshot · game day %d · 30 days ago")%historical_day
+		else:
+			hint.text=("Текущие значения · игровой день %d" if ui_language=="ru" else "Current values · game day %d")%int(career.get("day",1))
+
+
 func _add_training_card(parent: Control, title: String, category: String, description: String, factor: float, reason: String) -> void:
 	var drill_tint := VisualKit.tint(category)
 	var card := CyberDesign.accent_card(self,parent,"","",drill_tint)
