@@ -48,11 +48,11 @@ static func add(ui,parent: Control,profile: Dictionary,nickname: String,size: in
 	var status_row:=HBoxContainer.new()
 	status_row.add_theme_constant_override("separation",5)
 	status_shell.add_child(status_row)
-	var status_mark:=ui._label("◆" if career_status.ends_with("PRO") else "✦" if career_status=="ACADEMY" else "○",8,status_ink,true)
+	var status_mark: Label=ui._label("◆" if career_status.ends_with("PRO") else "✦" if career_status=="ACADEMY" else "○",8,status_ink,true)
 	status_mark.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	status_mark.mouse_filter=Control.MOUSE_FILTER_PASS
 	status_row.add_child(status_mark)
-	var status_badge:=ui._label(career_status,10,status_ink,true)
+	var status_badge: Label=ui._label(career_status,10,status_ink,true)
 	status_badge.autowrap_mode=TextServer.AUTOWRAP_OFF
 	status_badge.mouse_filter=Control.MOUSE_FILTER_PASS
 	status_row.add_child(status_badge)

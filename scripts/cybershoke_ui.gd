@@ -1294,7 +1294,7 @@ static func _analysis_period_picker(ui,parent: Control,selected: String,months: 
 	return picker
 
 static func _build_duel_analytics(ui,root: Control) -> void:
-	var width := ui.get_viewport_rect().size.x
+	var width: float = ui.get_viewport_rect().size.x
 	var months: Array = DM.opponent_analysis_months(ui.career)
 	var period_key := str(ui.get_meta("dm_matchup_period","ALL"))
 	if period_key!="ALL" and not months.has(period_key):
@@ -1469,7 +1469,7 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 	studio_kicker(duel_card,"ТЕКУЩЕЕ ПРОТИВОСТОЯНИЕ",STUDIO_VIOLET)
 	var matchup := row(duel_card,10)
 	matchup.alignment=BoxContainer.ALIGNMENT_CENTER
-	var compact_matchup := width<520
+	var compact_matchup: bool = width<520
 	var avatar_dimension := 50 if compact_matchup else 68
 	var own_profile: Dictionary=World.player_profile(ui.career)
 	var own_elo := int(own_profile.get("elo",0))
@@ -2152,7 +2152,7 @@ static func _weapon_profile_row(ui,parent: Control,weapon: String,a: Array,total
 static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
 	var c: Dictionary=ui.career
 	var directory := studio_panel(root,Color("#181e2a"),STUDIO_EDGE,7)
-	var compact_toolbar := ui.get_viewport_rect().size.x < 760.0
+	var compact_toolbar: bool = ui.get_viewport_rect().size.x < 760.0
 	var search := studio_field(LineEdit.new())
 	search.name="DMProfileSearch"
 	search.placeholder_text="Поиск по никнейму"
@@ -2343,7 +2343,7 @@ static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
 		chart_card.add_child(label("Дни без данных — пропуски на графике.",12,MUTED,true))
 		var recent := studio_panel(lower)
 		studio_kicker(recent,"ИСТОРИЯ / ПОСЛЕДНИЕ 7 АКТИВНЫХ ДНЕЙ")
-		var compact_history := ui.get_viewport_rect().size.x<760.0
+		var compact_history: bool = ui.get_viewport_rect().size.x<760.0
 		var history_headers := ["Дата","Оружие","min","K/D"] if compact_history else ["Дата","Оружие","min","K","D","K/D","HS%"]
 		var tree := _table(recent,history_headers,"DMProfileHistory",193)
 		studio_tree(tree)
@@ -2438,7 +2438,7 @@ static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
 static func _build_season(ui,root: Control,s: Dictionary) -> void:
 	var day := int(ui.career.get("day",1))
 	var first := Dates.month_bounds(day).x
-	var width := ui.get_viewport_rect().size.x
+	var width: float = ui.get_viewport_rect().size.x
 	var banner := studio_panel(root,Color("#121f30"),Color("#3c5a70"),15)
 	var banner_row: BoxContainer = HBoxContainer.new() if width>=680.0 else VBoxContainer.new()
 	banner_row.add_theme_constant_override("separation",12)
@@ -2551,7 +2551,7 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 	var season_dates := label("",15,STUDIO_MUTE,true)
 	side.add_child(season_dates)
 	var month_bar := studio_bar(side,0.0,STUDIO_VIOLET)
-	var compact_board := width<820.0
+	var compact_board: bool = width<820.0
 	var board_headers := ["#","Игрок","Очки","Приз"] if compact_board else ["#","Игрок","Статус","min","K/D","HS%","Очки","Призовые"]
 	var tree := _table(card,board_headers,"DMSeasonBoard",360)
 	studio_tree(tree)

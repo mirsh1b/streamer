@@ -1102,13 +1102,13 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	var social_state: Dictionary = Rules.social(ui.career)
 	var is_faceit_friend := Rules.is_friend(ui.career,id)
 	var saved_team_ids: Variant = social_state.get("team_friends",[])
-	var former_teammate := not current_teammate and is_faceit_friend and saved_team_ids is Array and id in saved_team_ids
+	var former_teammate: bool = not current_teammate and is_faceit_friend and saved_team_ids is Array and id in saved_team_ids
 	var subtitle:=HFlowContainer.new()
 	subtitle.name="SocialPresence"
 	subtitle.add_theme_constant_override("h_separation",5)
 	subtitle.add_theme_constant_override("v_separation",4)
 	if link:
-		var presence_label:=ui._label("●  "+presence_text(ui,id,status),12,Color("#51dc93") if status in ["ONLINE","PARTY","QUEUED FOR FACEIT"] else presence_color(status),true)
+		var presence_label: Label=ui._label("●  "+presence_text(ui,id,status),12,Color("#51dc93") if status in ["ONLINE","PARTY","QUEUED FOR FACEIT"] else presence_color(status),true)
 		presence_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		subtitle.add_child(presence_label)
 	else:
@@ -3052,11 +3052,11 @@ static func friendship_history_panel(ui,parent: Control,id: String,current_teamm
 		return
 	var history := Dialogue.friendship(ui.career,state,id)
 	var bond := Dialogue.bond(state,id)
-	var ru := ui.ui_language=="ru"
+	var ru: bool = ui.ui_language=="ru"
 	var names := ["","Друг","Приятель","Близкий друг","Давний друг"] if ru else ["","Friend","Established friend","Close friend","Longtime friend"]
 	var level := clampi(int(history.get("level",1)),1,4)
 	var saved_team_friends: Variant = state.get("team_friends",[])
-	var former_teammate := not current_teammate and saved_team_friends is Array and id in saved_team_friends
+	var former_teammate: bool = not current_teammate and saved_team_friends is Array and id in saved_team_friends
 	var title := ""
 	if current_teammate:
 		title = "ИСТОРИЯ КОМАНДНОЙ ДРУЖБЫ" if ru else "TEAMMATE HISTORY"
@@ -3104,7 +3104,7 @@ static func friendship_history_panel(ui,parent: Control,id: String,current_teamm
 		var experience_progress := maxf(match_progress,contact_progress)
 		var trust_progress := clampf(float(trust)/requirements[3],0.0,1.0)
 		var progress := minf(age_progress,minf(experience_progress,trust_progress))
-		var next_level_name := names[level+1]
+		var next_level_name: String = names[level+1]
 		var progress_header := HBoxContainer.new()
 		var progress_title: Label=ui._label(("ДО СЛЕДУЮЩЕГО УРОВНЯ · %s" if ru else "NEXT LEVEL · %s") % next_level_name.to_upper(),11,WHITE,true)
 		progress_title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
