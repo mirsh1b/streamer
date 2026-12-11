@@ -1,6 +1,32 @@
 extends RefCounted
 
 const Identity = preload("res://scripts/identity_link.gd")
+const DISCLOSURE_PENDING := "link_disclosure_pending_v1"
+
+# A selective grant can enqueue a notice; the notice is not knowledge.
+# Human recipients retain the explicit profile acknowledgement.
+static func _notice(c: Dictionary,subject: String,slot: String,uid: String,recipient: String,disclose: bool,already_granted: bool) -> void:
+	if recipient=="you" or recipient==subject or Identity.uid_for(recipient).is_empty() or c.is_read_only(): return
+	var key := JSON.stringify([subject,slot,uid,recipient]).sha256_text()
+	var raw: Variant=c.get(DISCLOSURE_PENDING,{})
+	if not raw is Dictionary or raw.is_read_only(): return
+	if not disclose:
+		raw.erase(key)
+		if raw.is_empty(): c.erase(DISCLOSURE_PENDING)
+		return
+	if already_granted: return
+	var calendar: Variant=c.get("calendar",{})
+	if not calendar is Dictionary: return
+	var day: Variant=c.get("day")
+	var minute: Variant=calendar.get("minute",480)
+	if not (day is int or day is float) or not (minute is int or minute is float): return
+	if not is_finite(float(day)) or not is_finite(float(minute)) or float(day)!=floor(float(day)) or float(minute)!=floor(float(minute)) or float(day)<1.0 or float(day)>2147483647.0 or float(minute)<0.0 or float(minute)>=1440.0: return
+	raw[key]={"subject":subject,"slot":slot,"uid":uid,"recipient":recipient,"at":(int(day)-1)*1440+int(minute)}
+	c[DISCLOSURE_PENDING]=raw
+
+static func _has_grant(row: Dictionary,uid: String,recipient: String) -> bool:
+	var grants: Variant=row.get("link_disclosure",{})
+	return grants is Dictionary and grants.get(recipient)==uid
 
 # A public connection belongs to a specific FACEIT account, not its holder.
 static func primary_uid(person: Dictionary) -> String:
@@ -157,7 +183,11 @@ static func share_own(c: Dictionary, slot: String, uid: String, recipient: Strin
 	var row: Variant=state.get("own",{}).get(slot)
 	if not row is Dictionary or row.get("owner")!="you" or row.get("account_uid")!=uid: return false
 	if disclose and (state.get("active")!=slot or not bool(state.get("signed_in",false)) or not own_connected(c,slot)): return false
-	return _set_grant(row,uid,recipient_uid(c,recipient) if disclose else Identity.uid_for(recipient),disclose)
+	var target := recipient_uid(c,recipient) if disclose else Identity.uid_for(recipient)
+	var already := _has_grant(row,uid,target)
+	if not _set_grant(row,uid,target,disclose): return false
+	_notice(c,"you",slot,uid,recipient,disclose,already)
+	return true
 
 # NPC primary accounts use the same current-owner and recipient checks.
 # Legacy public adoption is preserved; explicit NPC consent is a separate
@@ -204,8 +234,10 @@ static func share_npc(c: Dictionary,id: String,uid: String,recipient: String,dis
 		var target := recipient_uid(c,recipient) if disclose else Identity.uid_for(recipient)
 		if target.is_empty(): return false
 		if disclose and (not eligible(c,id,id,uid) or (raw.get("link_faceit_private_uid")!=uid and not npc_connected(raw))): return false
+		var already := _has_grant(raw,uid,target)
 		if not _set_grant(raw,uid,target,disclose): return false
 		if disclose: raw["link_faceit_private_uid"]=uid
+		_notice(c,id,id,uid,recipient,disclose,already)
 		var decisions: Variant=raw.get("link_primary_disclosure_decisions",{})
 		decisions=decisions.duplicate() if decisions is Dictionary else {}
 		decisions[target]=uid
@@ -274,7 +306,9 @@ static func share_npc_alt(c: Dictionary,id: String,slot: String,uid: String,reci
 	var target := recipient_uid(c,recipient) if disclose else Identity.uid_for(recipient)
 	if target.is_empty(): return false
 	if disclose and (row.get("link_private_uid")!=uid or row.get("link_consent_owner")!=id or not eligible(c,id,slot,uid)): return false
+	var already := _has_grant(row,uid,target)
 	if not _set_grant(row,uid,target,disclose): return false
+	_notice(c,id,slot,uid,recipient,disclose,already)
 	# A later autonomous decision must not undo an explicit revocation.
 	var decisions: Variant=row.get("link_disclosure_decisions",{})
 	decisions=decisions.duplicate() if decisions is Dictionary else {}

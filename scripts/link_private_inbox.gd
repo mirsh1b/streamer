@@ -6,6 +6,7 @@ const Identity = preload("res://scripts/identity_link.gd")
 const Channels = preload("res://scripts/link_channel_store.gd")
 const Dialogue = preload("res://scripts/social_dialogue.gd")
 const SocialEvents = preload("res://scripts/identity_social_events.gd")
+const DisclosureMemory = preload("res://scripts/identity_disclosure_memory.gd")
 const LinkConsent = preload("res://scripts/link_faceit_connections.gd")
 const Activity = preload("res://scripts/npc_activity.gd")
 const Lookup = preload("res://scripts/roster_lookup.gd")
@@ -245,12 +246,26 @@ static func mark_read(c: Dictionary,id: String,owner: String="you") -> void:
 	if other.is_empty(): return
 	SocialEvents.mark_receipts(c,owner,id,s["dm_threads"].get(id,[]),other["dm_threads"].get(owner,[]),other["dialogue_feed"],Dialogue.minute(c))
 
+# Selective notices are private to the recipient. Reuse LINK presence and
+# two-way restrictions without allocating a new inbox just to read a notice.
+static func _disclosure_read_status(c: Dictionary,recipient: String,subject: String) -> String:
+	if recipient=="you" or recipient==subject or author(c,recipient).is_empty() or author(c,subject).is_empty(): return "CANCEL"
+	for pair in [[recipient,subject],[subject,recipient]]:
+		var s := existing_state(c,str(pair[0]))
+		if s.is_empty(): continue
+		var peer: String=pair[1]
+		for field in ["blocked","muted"]:
+			var restrictions: Variant=s.get(field)
+			if not restrictions is Array or peer in restrictions: return "CANCEL"
+	var status := presence(c,recipient)
+	return "READ" if status in ["ONLINE","PARTY","QUEUED FOR FACEIT"] else "WAIT"
+
 static func tick(c: Dictionary) -> bool:
+	var changed := DisclosureMemory.process_pending(c,Dialogue.minute(c),func(recipient: String,subject: String) -> String: return _disclosure_read_status(c,recipient,subject))
 	var root: Variant=c.get(KEY)
-	if not root is Dictionary or root.get("version")!=VERSION or not root.get("people") is Dictionary: return false
+	if not root is Dictionary or root.get("version")!=VERSION or not root.get("people") is Dictionary: return changed
 	if not root.get("pending_owners") is Array: root["pending_owners"]=[]
 	var pending: Array=root["pending_owners"]
-	var changed := false
 	# Process only inboxes with actual outstanding messages, not the roster.
 	for raw in pending.duplicate():
 		var owner := str(raw)

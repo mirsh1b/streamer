@@ -74,3 +74,44 @@ static func acknowledge(c: Dictionary,viewer: String,subject: String,slot: Strin
 		var old_day := _day(old.get("day"))
 		return old.get("value")==uid and old.get("source")=="disclosure" and old_day>0 and old_day<=day
 	return Knowledge.observe(c,viewer,subject,"account_link",uid,"disclosure",event,day)
+
+# Only actual pending selective notices, never a scan of all characters.
+# The existing LINK tick supplies availability and restrictions. Rotation
+# avoids starving offline recipients, with bounded work per tick.
+const NOTICE_BUDGET := 8
+
+static func process_pending(c: Dictionary,now: int,read_status: Callable) -> bool:
+	var raw: Variant=c.get(Connections.DISCLOSURE_PENDING)
+	if c.is_read_only() or not raw is Dictionary or raw.is_read_only() or not read_status.is_valid() or now<0: return false
+	var keys: Array=[]
+	for key in raw:
+		keys.append(key)
+		if keys.size()>=NOTICE_BUDGET: break
+	var changed := false
+	for key in keys:
+		var row := _dict(raw.get(key))
+		var subject: Variant=row.get("subject")
+		var slot: Variant=row.get("slot")
+		var uid: Variant=row.get("uid")
+		var recipient: Variant=row.get("recipient")
+		var at: Variant=row.get("at")
+		if not subject is String or not slot is String or not uid is String or not recipient is String or recipient=="you" or recipient==subject or Identity.uid_for(recipient).is_empty() or Identity.uid_for(subject).is_empty() or not Knowledge.valid_text(slot) or not Knowledge.valid_text(uid) or key!=JSON.stringify([subject,slot,uid,recipient]).sha256_text():
+			raw.erase(key)
+			changed=true
+			continue
+		if not (at is int or at is float) or not is_finite(float(at)) or float(at)<0.0 or float(at)>9007199254740991.0 or floor(float(at))!=float(at) or int(at)>now:
+			raw.erase(key)
+			changed=true
+			continue
+		var status := "WAIT" if int(at)==now else str(read_status.call(recipient,subject))
+		if status=="WAIT":
+			raw.erase(key)
+			raw[key]=row
+			continue
+		# Invalid current permission or a malformed memory must never
+		# manufacture knowledge. No retry on revoked access.
+		if status=="READ": acknowledge(c,recipient,subject,slot,uid)
+		raw.erase(key)
+		changed=true
+	if raw.is_empty(): c.erase(Connections.DISCLOSURE_PENDING)
+	return changed
