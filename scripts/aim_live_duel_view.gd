@@ -15,20 +15,20 @@ const FALL_DURATION := 0.34
 const WEAPON_CLASSES := ["RIFLE","PISTOL","AWP"]
 
 static func effective_damage(target_hp: int, damage_per_shot: int, landed_shots: int) -> int:
-	return mini(maxi(0,target_hp),maxi(0,damage_per_shot)*maxi(0,landed_shots))
+    return mini(maxi(0,target_hp),maxi(0,damage_per_shot)*maxi(0,landed_shots))
 
 static func effective_hit_damage(target_hp: int, damage_per_shot: int, landed_shots: int) -> int:
-	if landed_shots <= 0:
-		return 0
-	var damage_before_last := maxi(0,landed_shots-1)*maxi(0,damage_per_shot)
-	return mini(maxi(0,damage_per_shot),maxi(0,target_hp-damage_before_last))
+    if landed_shots <= 0:
+        return 0
+    var damage_before_last := maxi(0,landed_shots-1)*maxi(0,damage_per_shot)
+    return mini(maxi(0,damage_per_shot),maxi(0,target_hp-damage_before_last))
 
 static func weapon_class_label(event_data: Dictionary) -> String:
-	var weapon := str(event_data.get("weapon","")).strip_edges().to_upper()
-	if weapon in WEAPON_CLASSES:
-		return weapon
-	var mode := str(event_data.get("mode","RIFLE")).strip_edges().to_upper()
-	return mode if mode in WEAPON_CLASSES else "RIFLE"
+    var weapon := str(event_data.get("weapon","")).strip_edges().to_upper()
+    if weapon in WEAPON_CLASSES:
+        return weapon
+    var mode := str(event_data.get("mode","RIFLE")).strip_edges().to_upper()
+    return mode if mode in WEAPON_CLASSES else "RIFLE"
 
 var arena_texture: Texture2D
 var player_name := "ИГРОК"
