@@ -12,19 +12,19 @@ const PACKS := {
     "Own task and reset after mistakes",
     [
       "{name}, этот раунд уже ушёл, занимаемся своей игрой",
-      "{name}, that round is gone, focus on our own play"
+      null
     ],
     [
       "{name}, флешка в тему, спасибо",
-      "{name}, good flash, thanks"
+      null
     ],
     [
       "{name}, плотный счёт, надо свою работу делать",
-      "{name}, close score, focus on our job"
+      null
     ],
     [
       "ничего, {name}, просто следующий",
-      "no worries {name}, just next"
+      null
     ]
   ],
   "kelien": [
@@ -33,19 +33,19 @@ const PACKS := {
     "Persistence and composure",
     [
       "{name}, спокойно, ещё есть возможность исправить",
-      "{name}, stay calm, still a chance to fix it"
+      null
     ],
     [
       "{name}, по флешке отлично, держим связь",
-      "{name}, great flash, keep comms up"
+      null
     ],
     [
       "{name}, при таком счёте рано делать выводы",
-      "{name}, too early to draw conclusions at this score"
+      null
     ],
     [
       "не переживай, {name}, дальше работаем",
-      "don't worry {name}, keep working"
+      null
     ]
   ],
   "tried": [
@@ -54,19 +54,19 @@ const PACKS := {
     "Stack coordination and avoiding tilt",
     [
       "{name}, без тильта, попробуем сыграть вместе",
-      "{name}, no tilt, let's play together"
+      null
     ],
     [
       "{name}, хорошая флеш, вот так в пачке проще",
-      "{name}, nice flash, easier playing together"
+      null
     ],
     [
       "{name}, жёсткая катка получается",
-      "{name}, this is a tough game"
+      null
     ],
     [
       "забей, {name}, не горим друг на друга",
-      "forget it {name}, no need to tilt at each other"
+      null
     ]
   ],
   "baz": [
@@ -75,19 +75,19 @@ const PACKS := {
     "Quick sound decisions and adapting to teammates",
     [
       "{name}, лучше решать момент быстрее, но не наугад",
-      "{name}, decide faster but not blindly"
+      null
     ],
     [
       "{name}, хорошо с гранатой, вот это полезная инфа",
-      "{name}, good utility, that's useful info"
+      null
     ],
     [
       "{name}, тут решения будут важнее красивых цифр",
-      "{name}, decisions matter more than flashy stats here"
+      null
     ],
     [
       "понял, {name}, подстроимся дальше",
-      "got it {name}, we'll adapt"
+      null
     ]
   ],
   "shoke": [
@@ -96,19 +96,19 @@ const PACKS := {
     "Team effort and confidence in collective calls",
     [
       "{name}, обидно за раунд, но давайте не бросать друг друга",
-      "{name}, rough round, but don't leave each other hanging"
+      null
     ],
     [
       "{name}, спасибо за флеш, командная работа",
-      "{name}, thanks for the flash, teamwork"
+      null
     ],
     [
       "{name}, вот это борьба, ещё не конец",
-      "{name}, what a battle, not over yet"
+      null
     ],
     [
       "всё хорошо, {name}, никто один не отвечает за весь счёт",
-      "all good {name}, nobody owns the whole score alone"
+      null
     ]
   ],
   "strogo": [
@@ -117,19 +117,19 @@ const PACKS := {
     "KENSI describes atmosphere and utility knowledge; stream transcript is multi-speaker",
     [
       "{name}, пацаны, не киснем, ещё игра идёт",
-      "{name}, guys, don't get down, game is still on"
+      null
     ],
     [
       "{name}, ооо, вот это флешка, хорош)",
-      "{name}, ohh, great flash :)"
+      null
     ],
     [
       "{name}, вот это заруба, ахах",
-      "{name}, what a battle, haha"
+      null
     ],
     [
       "да всё норм, {name}, давай дальше)",
-      "all good {name}, keep going :)"
+      null
     ]
   ],
   "ct0m": [
@@ -138,19 +138,19 @@ const PACKS := {
     "Video interview excerpt discusses distinct roles in a lineup",
     [
       "{name}, давайте по ролям нормально сыграем некст",
-      "{name}, let's play our roles properly next"
+      null
     ],
     [
       "{name}, флеш хорошая, вот такой саппорт нужен",
-      "{name}, nice flash, useful support"
+      null
     ],
     [
       "{name}, плотная игра, всё решат моменты",
-      "{name}, close game, small moments will decide it"
+      null
     ],
     [
       "норм, {name}, давай по делу дальше",
-      "all good {name}, keep it practical"
+      null
     ]
   ],
   "buster": [
@@ -159,19 +159,19 @@ const PACKS := {
     "Public discussion of team roles, positive relationships and supporting a roster",
     [
       "{name}, давайте каждый свою роль отыграет, без ругани",
-      "{name}, let's each play our role, no arguing"
+      null
     ],
     [
       "{name}, за саппорт отдельный респект)",
-      "{name}, extra respect for the support :)"
+      null
     ],
     [
       "{name}, вот за такие катки и люблю CS",
-      "{name}, games like this are why I love CS"
+      null
     ],
     [
       "да забей, {name}, нормально же общаемся",
-      "forget it {name}, we're communicating fine"
+      null
     ]
   ],
   "recrent": [
@@ -180,19 +180,19 @@ const PACKS := {
     "Team chemistry and ranked competition",
     [
       "{name}, попробуем сыграть чуть синхроннее в следующем",
-      "{name}, let's try to sync up a bit more next"
+      null
     ],
     [
       "{name}, хорошая поддержка, спасибо",
-      "{name}, nice support, thanks"
+      null
     ],
     [
       "{name}, ровная катка, интересно получается",
-      "{name}, even game, getting interesting"
+      null
     ],
     [
       "без проблем, {name}, держим концентрацию",
-      "no problem {name}, stay focused"
+      null
     ]
   ],
   "shadowkek": [
@@ -201,19 +201,19 @@ const PACKS := {
     "Collaboration in public discussion of CS community projects; game application is fictional",
     [
       "{name}, одним тут не решить, надо вместе",
-      "{name}, can't fix this alone, need to work together"
+      null
     ],
     [
       "{name}, полезная флеш, хорошая связка",
-      "{name}, useful flash, good coordination"
+      null
     ],
     [
       "{name}, ещё всё открыто, норм катка",
-      "{name}, still wide open, good game"
+      null
     ],
     [
       "окей, {name}, вместе поправим",
-      "okay {name}, we'll fix it together"
+      null
     ]
   ],
   "launders": [
@@ -222,19 +222,19 @@ const PACKS := {
     "Fundamentals, roster roles and game structure in caster interview",
     [
       "{name}, лучше вернуться к основам, чем усложнять",
-      "{name}, better return to fundamentals than overcomplicate"
+      null
     ],
     [
       "{name}, флешка дала хороший шанс, полезная работа",
-      "{name}, useful flash, created an opening"
+      null
     ],
     [
       "{name}, интересная карта, такой счёт проверяет решения",
-      "{name}, interesting map, this score tests decisions"
+      null
     ],
     [
       "принял, {name}, разберёмся без лишних выводов",
-      "got it {name}, no need to jump to conclusions"
+      null
     ]
   ],
   "summit1g": [
@@ -243,19 +243,19 @@ const PACKS := {
     "12:44:10–12:44:36 discussion of competitive games and matched opponents; auto transcript",
     [
       "{name}, блин, ну ладно, ещё играем",
-      "{name}, damn, alright, still playing"
+      null
     ],
     [
       "{name}, хорошая флеш, вот это помогает",
-      "{name}, nice flash, that helps"
+      null
     ],
     [
       "{name}, вот это нормальная конкурентная игра",
-      "{name}, now that's a proper competitive game"
+      null
     ],
     [
       "всё ок, {name}, просто играем дальше",
-      "all good {name}, just keep playing"
+      null
     ]
   ],
   "sdy": [
@@ -264,19 +264,19 @@ const PACKS := {
     "Structure and adapting to individual strengths",
     [
       "{name}, не надо ломать структуру из-за одного раунда",
-      "{name}, don't break our structure over one round"
+      null
     ],
     [
       "{name}, хорошая флеш, так можно строить взаимодействие",
-      "{name}, good flash, something to build coordination on"
+      null
     ],
     [
       "{name}, близкий счёт, любая мелочь влияет",
-      "{name}, close score, every detail matters"
+      null
     ],
     [
       "принял, {name}, будем учитывать",
-      "got it {name}, we'll account for it"
+      null
     ]
   ],
   "fame": [
@@ -285,19 +285,19 @@ const PACKS := {
     "Discuss mistakes and maintain focus",
     [
       "{name}, давайте без простых ошибок дальше, соберёмся",
-      "{name}, avoid simple mistakes next, regroup"
+      null
     ],
     [
       "{name}, хорошая флеш, полезно для команды",
-      "{name}, nice flash, useful for the team"
+      null
     ],
     [
       "{name}, всё ещё близко, напряжённая игра",
-      "{name}, still close, tense game"
+      null
     ],
     [
       "норм, {name}, разберём и дальше играем",
-      "all good {name}, review it and play on"
+      null
     ]
   ],
   "fl1t": [
@@ -306,19 +306,19 @@ const PACKS := {
     "Help teammates with mid and late-round decisions",
     [
       "{name}, давайте подсказывать друг другу по ходу раунда",
-      "{name}, help each other with calls during the round"
+      null
     ],
     [
       "{name}, спасибо за помощь флешкой",
-      "{name}, thanks for helping with the flash"
+      null
     ],
     [
       "{name}, близко, интересная концовка может быть",
-      "{name}, close, could be an interesting finish"
+      null
     ],
     [
       "бывает, {name}, говори если нужна помощь",
-      "happens {name}, say if you need help"
+      null
     ]
   ],
   "krimbo": [
@@ -327,19 +327,19 @@ const PACKS := {
     "Xizt describes frank feedback and leadership",
     [
       "{name}, давайте прямо скажем, что надо изменить",
-      "{name}, let's be clear about what needs changing"
+      null
     ],
     [
       "{name}, полезная флешка, держим такую связь",
-      "{name}, useful flash, keep comms like that"
+      null
     ],
     [
       "{name}, ещё ни одна сторона не закрыла игру",
-      "{name}, neither side has closed it yet"
+      null
     ],
     [
       "принял, {name}, главное конкретно дальше",
-      "got it {name}, keep it specific"
+      null
     ]
   ],
   "xyp9x": [
@@ -348,19 +348,19 @@ const PACKS := {
     "Avoid overwhelming teammates; recognize pressure",
     [
       "{name}, не наваливаем всё сразу, один раунд за раз",
-      "{name}, don't pile everything on, one round at a time"
+      null
     ],
     [
       "{name}, спасибо, полезная помощь",
-      "{name}, thanks, useful support"
+      null
     ],
     [
       "{name}, плотный матч, не нужно лишнего давления",
-      "{name}, close game, no need for extra pressure"
+      null
     ],
     [
       "ничего страшного, {name}, спокойно дальше",
-      "no big deal {name}, stay calm"
+      null
     ]
   ],
   "techno": [
@@ -369,19 +369,19 @@ const PACKS := {
     "Value of additional team voices",
     [
       "{name}, давайте уточним друг другу инфу на следующий",
-      "{name}, clarify the info for each other next"
+      null
     ],
     [
       "{name}, хорошая флеш, полезная подсказка",
-      "{name}, nice flash, useful help"
+      null
     ],
     [
       "{name}, счёт близкий, игра ещё открыта",
-      "{name}, close score, still open"
+      null
     ],
     [
       "всё норм, {name}, продолжаем давать инфу",
-      "all good {name}, keep sharing info"
+      null
     ]
   ],
   "f0rest": [
@@ -390,19 +390,19 @@ const PACKS := {
     "Practice, consistency and valuing teammates' input",
     [
       "{name}, не теряем стабильность, поправим детали",
-      "{name}, stay consistent, fix the details"
+      null
     ],
     [
       "{name}, хорошая помощь, ценю",
-      "{name}, nice help, appreciate it"
+      null
     ],
     [
       "{name}, хороший матч, много чему можно научиться",
-      "{name}, good match, lots to learn"
+      null
     ],
     [
       "бывает, {name}, дальше спокойно",
-      "happens {name}, steady next"
+      null
     ]
   ],
   "neo": [
@@ -411,19 +411,19 @@ const PACKS := {
     "YNk describes multiple voices and concise information",
     [
       "{name}, давайте быстро и ясно по инфе",
-      "{name}, quick and clear info please"
+      null
     ],
     [
       "{name}, хорошая флеш, держим связь",
-      "{name}, good flash, keep comms up"
+      null
     ],
     [
       "{name}, обе стороны ещё в игре",
-      "{name}, both sides still in this"
+      null
     ],
     [
       "понял, {name}, говори если видишь вариант",
-      "got it {name}, call if you see an option"
+      null
     ]
   ]
 }
@@ -431,10 +431,10 @@ const CONTEXT_INDEX := {"LOSS":3,"FLASH":4,"CLOSE":5,"APOLOGY":6}
 const MOMENT_KEYS := ["HELLO","FAN","ACE","CLUTCH","MULTI","EXACT_MULTI","FLASH","TRADE","DEFUSE","AWP_MULTI","HS_MULTI","PLANT","ECO","PISTOL","STREAK","COMEBACK","LOSS","DRY","HALF","MATCH_POINT","CLOSE","OVERTIME","SAVE","FINISH_WIN","FINISH_LOSS","GG"]
 const REPLY_KEYS := ["HELLO","PRAISE","THANKS","APOLOGY","ENCOURAGE","HELP","FRIEND","FAN"]
 const STREAMER_ENDINGS := [
-	["до следующей","until next time"],["всем спасибо","thanks everyone"],["катка закончилась","game is over"],["спасибо за игру","thanks for the game"],["всё по игре","all in the game"],["хороший матч вышел","good match"],["ну вот и доиграли","played it out"],["есть что вспомнить","one to remember"]
+	["до следующей",null],["всем спасибо",null],["катка закончилась",null],["спасибо за игру",null],["всё по игре",null],["хороший матч вышел",null],["ну вот и доиграли",null],["есть что вспомнить",null]
 ]
 const STREAMER_GREET := [
-	["ку, {name}, погнали","hey {name}, let's go"],["{name}, хорошей катки)","{name}, have a good one :)"],["gl hf, {name}","gl hf, {name}"],["здорово, {name}, удачи","hey {name}, good luck"],["{name}, гл, играем","{name}, gl, let's play"],["привет, {name}, го","hi {name}, let's go"],["удачи, {name}, хорошей игры","good luck {name}, have a good game"],["{name}, ку всем)","{name}, hey all :)"]
+	["ку, {name}, погнали",null],["{name}, хорошей катки)",null],[null,"gl hf, {name}"],["здорово, {name}, удачи",null],["{name}, гл, играем",null],["привет, {name}, го",null],["удачи, {name}, хорошей игры",null],["{name}, ку всем)",null]
 ]
 static func freeze(account_uid: String,handle: String,category: String) -> Dictionary:
 	# Use public handle only after the caller validates original account.
