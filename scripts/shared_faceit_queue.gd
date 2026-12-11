@@ -98,12 +98,20 @@ static func refresh(c: Dictionary, day: int, minute: int, busy_ids: Array = [], 
 	# changes. Only stage a snapshot when the population scan can yield.
 	var staged := tree != null and int(published["tick"])!=tick
 	var original := published.duplicate(true) if staged else {}
-	var s := published.duplicate(true) if staged else published
+	# Keep one fully detached comparison snapshot. Refresh only replaces
+	# entry rows, erases keys and writes scalar counters/cooldowns; it never
+	# edits existing entry payloads or the human reservation dictionary.
+	# Copy the two writable dictionaries, sharing only untouched values with
+	# the private baseline (not with the published queue).
+	var s := original.duplicate() if staged else published
+	if staged:
+		s["entries"]=original["entries"].duplicate()
+		s["cooldown"]=original["cooldown"].duplicate()
 	var entries: Dictionary = s["entries"]
 	var cooldown: Dictionary = s["cooldown"]
 	var profile_enabled := not profile.is_empty()
 	if profile_enabled:
-		profile["queue_snapshot_copies"] = int(profile.get("queue_snapshot_copies",0))+(2 if staged else 0)
+		profile["queue_snapshot_copies"] = int(profile.get("queue_snapshot_copies",0))+(1 if staged else 0)
 	var reservations := reserved(c)
 	var busy := {}
 	for group in [busy_ids,excluded,reservations]:
