@@ -127,8 +127,32 @@ static func evening_boundaries() -> Array:
 	for minute in range(1020,1381,15): points.append(minute)
 	return points
 
+# Paid evening cups distribute retained fees; existing started cups keep their awards.
+static func pooled_prizes(cup: Dictionary) -> bool:
+	return bool(cup.get("pooled_prizes",false)) or (int(cup.get("format_version",0))==EVENING_VERSION and int(cup.get("entry_fee",0))>0 and cup.get("status","") in ["PENDING","OPEN"])
+
+static func collected_fees(cup: Dictionary) -> int:
+	if cup.has("locked_pool"): return maxi(0,int(cup["locked_pool"]))
+	var paid: Dictionary=cup.get("entry_paid",{})
+	var seen := {}
+	var total := 0
+	for raw in cup.get("roster",[]):
+		var id := str(raw)
+		if id.is_empty() or seen.has(id): continue
+		seen[id]=true
+		total+=maxi(0,int(paid.get(id,0)))
+	return total
+
 static func prize_pool(cup: Dictionary) -> int:
-	return prize_for(cup,true)+prize_for(cup,false)+(200 if prize_for(cup,true)>=500 else 0)
+	if pooled_prizes(cup): return collected_fees(cup)
+	return prize_for(cup,true)+prize_for(cup,false)+2*semifinal_prize(cup)
+
+static func semifinal_prize(cup: Dictionary) -> int:
+	return 100 if not pooled_prizes(cup) and int(cup.get("first_prize",200))>=500 else 0
+
+# Candidate interest retains the existing event-class baseline.
+static func recruitment_prize(cup: Dictionary) -> int:
+	return int(cup.get("first_prize",200))
 
 # Bit-reversed slot order spreads early entrants across both halves, then
 # quarters. Confirmed slots are stable; an incomplete draw needs no fake NPCs.
@@ -144,6 +168,10 @@ static func draw_order(capacity: int) -> Array:
 	return order
 
 static func prize_for(cup: Dictionary, champion: bool) -> int:
+	if pooled_prizes(cup):
+		var total := collected_fees(cup)
+		var runner := floori(float(total)*0.20)
+		return total-runner if champion else runner
 	return int(cup.get("first_prize",200)) if champion else int(cup.get("second_prize",50))
 
 static func deadline_stamp(cup: Dictionary) -> int:
@@ -694,7 +722,7 @@ static func _recruit_evening(c: Dictionary,reg: Dictionary) -> void:
 	var capacity := int(reg["capacity"])
 	# No artificial refill at closing time. The initially interested, eligible
 	# candidates can register; withdrawals leave actual vacant slots.
-	var queue := _cup_candidates(c,rng,capacity,[],prize_for(reg,true),0,capacity==64)
+	var queue := _cup_candidates(c,rng,capacity,[],recruitment_prize(reg),0,capacity==64)
 	var slots: Array=[]
 	var span := rng.randi_range(90,119)
 	for i in range(queue.size()):
@@ -815,15 +843,21 @@ static func _start_registered_cup(c: Dictionary, reg: Dictionary) -> void:
 	var roster: Array = reg["roster"]
 	var capacity := int(reg.get("capacity",8))
 	var modern := int(reg.get("format_version",0))==EVENING_VERSION
+	if pooled_prizes(reg): reg["pooled_prizes"]=true
 	if (modern and roster.size()<2) or (not modern and roster.size()!=capacity):
 		for id in roster: _refund_entry(c,reg,str(id))
+		if pooled_prizes(reg): reg["locked_pool"]=0
 		reg["status"] = "CANCELLED"
 		return
+	if pooled_prizes(reg): reg["locked_pool"]=collected_fees(reg)
 	var human := roster.has("you")
 	var draw := _confirmed_draw(reg)
 	capacity=draw.size()
 	var start_day := floori(float(reg["close"])/1440.0)+1
 	var bracket := {"format_version":int(reg.get("format_version",0)),"entrant_count":roster.size(),"entry_fee":entry_fee(reg),"id":str(reg.get("id","legacy")),"status":"ACTIVE","mode":reg["mode"],"capacity":capacity,"first_prize":prize_for(reg,true),"second_prize":prize_for(reg,false),"roster":draw.duplicate(),"remaining":draw.duplicate(),"stage":0,"results":[],"start":start_day,"deadline":start_day+4,"deadline_stamp":int(reg.get("deadline_stamp",(start_day+4)*1440)),"seed":reg["seed"]}
+	if pooled_prizes(reg):
+		bracket["pooled_prizes"]=true
+		bracket["locked_pool"]=int(reg["locked_pool"])
 	reg["status"] = "STARTED"
 	if human:
 		s["cup"] = bracket
@@ -1057,7 +1091,7 @@ static func _update_registration(c: Dictionary, reg: Dictionary, now: int) -> vo
 			if not registration_busy_ready:
 				registration_busy=Activity.faceit_busy_index(c)
 				registration_busy_ready=true
-			if Injuries.blocked(p,day_at) or Activity.faceit_busy(c,id,registration_busy) or Activity.dm_busy(c,id,day_at,minute_at) or Activity.aim_busy(p,day_at,minute_at) or activity_weight(c,p,true,day_at,prize_for(reg,true))<=0.0: continue
+			if Injuries.blocked(p,day_at) or Activity.faceit_busy(c,id,registration_busy) or Activity.dm_busy(c,id,day_at,minute_at) or Activity.aim_busy(p,day_at,minute_at) or activity_weight(c,p,true,day_at,recruitment_prize(reg))<=0.0: continue
 		if _charge_entry(c,reg,id):
 			roster.append(id)
 			if not modern_registration: draw_slots(reg)
@@ -1079,7 +1113,7 @@ static func _update_registration(c: Dictionary, reg: Dictionary, now: int) -> vo
 				var minute := int(c.get("calendar",{}).get("minute",480))
 				special_busy = str(id) in World.live_ids(c) or Activity.dm_busy(c,str(id),day,minute)
 			var occupied := modern and not entrant.is_empty() and (Activity.faceit_busy(c,str(id),busy_index) or Activity.dm_busy(c,str(id),day_now,minute_now) or Activity.aim_busy(entrant,day_now,minute_now))
-			if entrant.is_empty() or Moderation.banned(c,str(id)) or Injuries.blocked(entrant,day_now) or activity_weight(c,entrant,true,-1,prize_for(reg,true))<=0.0 or special_busy or occupied:
+			if entrant.is_empty() or Moderation.banned(c,str(id)) or Injuries.blocked(entrant,day_now) or activity_weight(c,entrant,true,-1,recruitment_prize(reg))<=0.0 or special_busy or occupied:
 				_refund_entry(c,reg,str(id))
 				roster.erase(id)
 		if not modern and roster.size()<capacity:
@@ -1155,11 +1189,11 @@ static func _award_npc_cup(c: Dictionary, cup: Dictionary) -> void:
 	var s := state(c)
 	var awards := {champion:prize_for(cup,true)}
 	if not runner.is_empty(): awards[runner] = prize_for(cup,false)
-	if prize_for(cup,true)>=500:
+	if semifinal_prize(cup)>0:
 		for result in cup.get("results",[]):
 			if result is Dictionary and int(result.get("stage",-1))==rounds_for(int(cup.get("capacity",8)))-2:
 				var loser := str(result["b"] if result["winner"]==result["a"] else result["a"])
-				awards[loser] = 100
+				awards[loser] = semifinal_prize(cup)
 	for id in awards:
 		if id.is_empty() or id=="you":
 			continue
@@ -1249,7 +1283,7 @@ static func cup_match(c: Dictionary) -> Dictionary:
 		# A resolving NPC-only bracket is no longer an active human cup.
 		cup["status"] = "ELIMINATED"
 		_finish_npc_bracket(c, cup, winners)
-		_finish_cup(c,"ELIMINATED",100 if prize_for(cup,true)>=500 and remaining.size()==4 else 0)
+		_finish_cup(c,"ELIMINATED",semifinal_prize(cup) if remaining.size()==4 else 0)
 		if int(cup.get("format_version",0))==EVENING_VERSION:
 			_reserve_completed_rounds(c,cup,stage+1,_stamp(c)+15)
 	else:
