@@ -911,6 +911,8 @@ static func _party_acceptance_factors(c: Dictionary,id: String,cold: bool,public
 		"elo":int(p.get("elo",650)),
 		"elo_gap":_gap(c,p),
 		"friendship_bonus":0.0,
+		"current_teammate":_current_team_mate(c,id),
+		"team_bonus":0.0,
 		"history_bonus":0.0,
 		"personality_bonus":0.0,
 		"sociability_bonus":0.0,
@@ -922,6 +924,9 @@ static func _party_acceptance_factors(c: Dictionary,id: String,cold: bool,public
 		return context
 	var fatigue := float(Accounts.owner(c,id).get("condition",{}).get("fatigue",0.0))
 	var chance := clampf(0.48 + float(bond["trust"])*0.004 + float(bond["chemistry"])*0.002 - float(bond["tension"])*0.005 - float(mini(_gap(c,p),party_gap(c)))*0.00045 - maxf(0.0,fatigue-45.0)*0.004 + Respect.party_bonus(authority),0.08,0.96)
+	if bool(context["current_teammate"]) and not cold:
+		context["team_bonus"] = 0.04
+		chance = minf(0.96,chance+0.04)
 	if friendship["active"] and not cold:
 		var friendship_bonus := float([0.0,0.0,0.03,0.08,0.13][clampi(int(friendship["level"]),0,4)])
 		context["friendship_bonus"] = friendship_bonus
