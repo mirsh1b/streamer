@@ -140,6 +140,24 @@ static func button(ui, parent: Control, value: String, action: Callable, accent:
 	parent.add_child(b)
 	return b
 
+# BoxContainer supports changing orientation without recreating its children.
+# React to the actual scroll viewport, not a stale construction-time width.
+static func _responsive_columns(ui,parent: Control,breakpoint: float,gap: int) -> BoxContainer:
+	var box := BoxContainer.new()
+	box.vertical=ui.page_scroll.size.x<breakpoint
+	box.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	box.add_theme_constant_override("separation",gap)
+	parent.add_child(box)
+	var viewport := ui.page_scroll as ScrollContainer
+	var update := func():
+		if not is_instance_valid(box) or box.is_queued_for_deletion() or not is_instance_valid(viewport): return
+		var vertical := viewport.size.x<breakpoint
+		if box.vertical!=vertical: box.vertical=vertical
+	viewport.resized.connect(update)
+	box.tree_exiting.connect(func():
+		if is_instance_valid(viewport) and viewport.resized.is_connected(update): viewport.resized.disconnect(update),CONNECT_ONE_SHOT)
+	return box
+
 static func columns(ui, parent: Control) -> BoxContainer:
 	var row: BoxContainer=HBoxContainer.new() if ui.page_scroll.size.x>=1180 else VBoxContainer.new()
 	row.add_theme_constant_override("separation",10)
@@ -864,9 +882,7 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	if id=="you": club=str(ui.career.get("pro_career",{}).get("contract",{}).get("tag",""))
 	var club_record: Dictionary=Pro.team(club,ui.career) if not club.is_empty() else {}
 	var club_display:=str(club_record.get("name",loc(ui,"Неизвестная команда","Unknown team")))
-	var facts: BoxContainer=HBoxContainer.new() if ui.page_scroll.size.x>=780 else VBoxContainer.new()
-	facts.add_theme_constant_override("separation",8)
-	hero.add_child(facts)
+	var facts := _responsive_columns(ui,hero,780.0,8)
 	_identity_metric(facts,loc(ui,"КОМАНДА","TEAM"),club_display if not club.is_empty() else loc(ui,"Нет команды","No team"),PURPLE)
 	var day:=int(ui.career.get("day",1))
 	var language:=str(ui.ui_language)
@@ -881,9 +897,7 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	role_value.name="LinkPublicRole"
 	label(parent,loc(ui,"Игровые площадки","Gaming platforms"),22,INK)
 	label(parent,loc(ui,"Рейтинги и история каждой площадки учитываются отдельно.","Ratings and history are tracked separately on each platform."),13,MUTED)
-	var cards: BoxContainer=HBoxContainer.new() if ui.page_scroll.size.x>=1040 else VBoxContainer.new()
-	cards.add_theme_constant_override("separation",10)
-	parent.add_child(cards)
+	var cards := _responsive_columns(ui,parent,1140.0,10)
 	var face := _platform_card(cards,"faceit","FACEIT","COMPETITIVE / 5V5",Color("#ff864b"),Color("#181818"))
 	face.get_parent().size_flags_stretch_ratio=1.5
 	var other_modes := VBoxContainer.new()
@@ -1197,9 +1211,7 @@ static func identity(ui, parent: Control) -> void:
 	_identity_metric(overview,loc(ui,"СООБЩЕСТВА","COMMUNITIES"),"%d / %d"%[s["memberships"].size(),Rules.COMMUNITIES.size()],CYAN)
 	if ui.page_scroll.size.x>=780:
 		_identity_metric(overview,loc(ui,"ВИДИМОСТЬ СВЯЗЕЙ","CONNECTION VISIBILITY"),loc(ui,"Личная","Private"),PURPLE)
-	var workspace: BoxContainer=HBoxContainer.new() if ui.page_scroll.size.x>=1040 else VBoxContainer.new()
-	workspace.add_theme_constant_override("separation",12)
-	root.add_child(workspace)
+	var workspace := _responsive_columns(ui,root,1040.0,12)
 	var left:=VBoxContainer.new()
 	left.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	left.size_flags_stretch_ratio=1.0
