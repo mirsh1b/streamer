@@ -7,7 +7,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-SUPPORTED_ENGINE_PREFIXES = ("4.7.2.stable.official.ed1daf0bf", "4.8.stable.official.")
+SUPPORTED_ENGINE_PREFIXES = ("4.7.2.stable.official.ed1daf0bf", "4.8.stable.official.6b1d9928d")
 
 
 def main():
