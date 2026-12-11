@@ -2008,7 +2008,7 @@ static func profile(ui) -> void:
 		ui.profile_tab="FACEIT"
 		ui.set_meta("ProfileFACEITView",0)
 	# Old history and legacy callers can still carry retired universal tabs.
-	if str(ui.profile_tab) not in ["FACEIT","SOCIAL","CAREER","CHEMISTRY"]:
+	if str(ui.profile_tab) not in ["FACEIT","SOCIAL","MODES","CAREER","CHEMISTRY"]:
 		ui.profile_tab="FACEIT"
 		ui.set_meta("ProfileFACEITView",0)
 	# Normalize old persisted/caller-selected social routes before drawing any tabs.
