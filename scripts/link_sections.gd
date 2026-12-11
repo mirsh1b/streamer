@@ -1692,8 +1692,12 @@ static func _relationship_peer(ui,parent: Control,row: Dictionary,kind: String,a
 	var day := int(row["last_against"] if kind=="opponents" else row["last_together"])
 	if kind=="opponents":
 		label(info,loc(ui,"Карт друг против друга","Maps against each other")+" · "+str(against),13,accent)
+		label(info,loc(ui,"Победы против него","Wins against peer")+" · "+str(row["against_wins"])+" / "+str(against),12,MUTED)
+		if not str(row.get("last_opponent_team","")).is_empty(): label(info,loc(ui,"Последняя команда соперника","Last opposing team")+" · "+str(row["last_opponent_team"]),12,MUTED)
 	else:
 		label(info,loc(ui,"Совместных карт","Maps together")+" · "+str(together),13,accent)
+		var team := str(row.get("current_team",row.get("last_team","")))
+		if not team.is_empty(): label(info,team,12,MUTED)
 		if together>0:
 			label(info,loc(ui,"Победы вместе","Wins together")+" · "+str(row["wins"])+" / "+str(together),12,MUTED)
 	if day>0:
@@ -1763,6 +1767,65 @@ static func _relationship_card(ui,parent: Control,id: String,accent: Color) -> v
 		button(ui,personal,loc(ui,"Убрать из контактов","Remove contact") if saved else loc(ui,"Сохранить контакт","Save contact"),func():
 			if not _link_busy(ui) and inbox.set_contact(ui.career,id,not saved): ui._save_faceit_social(),accent)
 		label(personal,loc(ui,"Контакт не означает дружбу или приглашение в команду.","A saved contact does not imply friendship or a team invitation."),12,MUTED)
+
+static func _saved_contacts_card(ui,parent: Control,accent: Color) -> void:
+	var api = preload("res://scripts/link_profile_relationships.gd")
+	if LinkIdentity.player_author(ui.career.get("link_channels",{})).is_empty(): return
+	var card := _identity_card(parent,accent)
+	card.name="LinkSavedContacts"
+	label(card,loc(ui,"Мои контакты","My contacts"),20,INK)
+	label(card,loc(ui,"Личная адресная книга LINK, не список друзей FACEIT.","Private LINK address book, not a FACEIT friends list."),12,MUTED)
+	var rows := api.saved_contacts(ui.career)
+	if rows.is_empty():
+		label(card,loc(ui,"Сохраняй контакты через карточки знакомых.","Save contacts from other profiles."),14,MUTED)
+		return
+	var toggle := button(ui,card,loc(ui,"Показать контакты","Show contacts")+" · "+str(rows.size()),func(): pass,accent)
+	var body := VBoxContainer.new()
+	card.add_child(body)
+	body.hide()
+	var list := VBoxContainer.new()
+	body.add_child(list)
+	var controls := HBoxContainer.new()
+	body.add_child(controls)
+	var prev := button(ui,controls,"‹",func(): pass,accent)
+	var page_label := label(controls,"",12,MUTED)
+	page_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	page_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	var next := button(ui,controls,"›",func(): pass,accent)
+	var render_page := func(index: int):
+		var pages := maxi(1,ceili(float(rows.size())/8.0))
+		var page := clampi(index,0,pages-1)
+		body.set_meta("page",page)
+		for child in list.get_children():
+			list.remove_child(child)
+			child.queue_free()
+		page_label.text="%d / %d"%[page+1,pages]
+		prev.disabled=page==0
+		next.disabled=page==pages-1
+		for row in rows.slice(page*8,(page+1)*8):
+			var peer := str(row["id"])
+			var tile := panel(list,Color("#151d2b"))
+			var line := HBoxContainer.new()
+			tile.add_child(line)
+			line.add_child(LinkVisuals.avatar(Art.avatar(peer),36))
+			var info := VBoxContainer.new()
+			info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			line.add_child(info)
+			label(info,str(row["name"]),15,INK)
+			if bool(row["active"]):
+				button(ui,tile,loc(ui,"Профиль LINK","LINK profile"),Callable(ui,"_open_link_identity").bind(peer),accent)
+			else:
+				chip(info,loc(ui,"Завершил карьеру","Retired"),MUTED)
+	prev.pressed.connect(func(): render_page.call(int(body.get_meta("page",0))-1))
+	next.pressed.connect(func(): render_page.call(int(body.get_meta("page",0))+1))
+	toggle.pressed.connect(func():
+		if body.visible:
+			body.hide()
+			toggle.text=loc(ui,"Показать контакты","Show contacts")+" · "+str(rows.size())
+			return
+		render_page.call(int(body.get_meta("page",0)))
+		body.show()
+		toggle.text=loc(ui,"Свернуть контакты","Collapse contacts"))
 
 static func _congratulations_card(ui,parent: Control,id: String,person: Dictionary,accent: Color) -> void:
 	var api = preload("res://scripts/link_profile_relationships.gd")
@@ -2821,6 +2884,7 @@ static func identity(ui, parent: Control) -> void:
 	_activity_calendar(ui,right,"you",World.profile(ui.career,"you"))
 	_ambition_card(ui,right,"you",{},accent)
 	_relationship_card(ui,right,"you",accent)
+	_saved_contacts_card(ui,right,accent)
 	_congratulations_card(ui,right,"you",{},accent)
 	var privacy:=_identity_card(right,PURPLE)
 	label(privacy,loc(ui,"Приватность и личность","Privacy & identity"),19)
