@@ -57,5 +57,19 @@ func _initialize()->void:
 	assert(W.network_signal(network,"npc_1")["kind"]=="DISTRUST")
 	assert(W.network_signal(network,"npc_2")["kind"]=="UNKNOWN")
 	assert(W.relationship_summary(market,"npc_1")["distrust"]==1)
+	# Recent failures cannot turn into a positive trust bonus after a long
+	# successful history, and a failed partnership cannot introduce a worker.
+	var veteran: Dictionary={}
+	for day in range(1,11):
+		W.record(veteran,"npc_1","you","npc_2",day,true,1,1,"COMPLETED")
+		W.record(veteran,"npc_2","you","npc_1",day,true,1,1,"COMPLETED")
+		W.note_customer(veteran,"you","npc_1",day,"COMPLETED")
+	assert(W.network_signal(W.customer_network(veteran,"you"),"npc_2")["kind"]=="REFERRED")
+	W.record(veteran,"npc_1","npc_3","npc_2",12,false,0,1,"EXPIRED")
+	W.record(veteran,"npc_2","npc_3","npc_1",12,false,0,1,"EXPIRED")
+	assert(W.network_signal(W.customer_network(veteran,"you"),"npc_2")["kind"]=="UNKNOWN")
+	W.note_customer(veteran,"you","npc_1",13,"EXPIRED")
+	var negative:=W.network_signal(W.customer_network(veteran,"you"),"npc_1")
+	assert(negative["kind"]=="DISTRUST" and float(negative["score"])<0.0)
 	print("PASS: work intent, persistent reviews and referrals, customer memory, hiatus, seasonality, bounded memory and save roundtrip")
 	quit()
