@@ -8,6 +8,7 @@ const Badge = preload("res://scripts/faceit_level_badge.gd")
 const Design = preload("res://scripts/cyber_design.gd")
 const MVPBadge = preload("res://scripts/match_mvp_badge.gd")
 const RatingPanel = preload("res://scripts/rating_performance_ui.gd")
+const MatchDate = preload("res://scripts/match_datetime.gd")
 const WIDTHS := [52,30,30,30,43]
 const ROW_HEIGHT := 42
 
@@ -285,6 +286,10 @@ static func build(ui,dialog: Window,parent: Control,card: Dictionary,focus: Stri
 	summary.add_theme_font_override("font",Matchroom.bold())
 	summary.name="NewsMatchScore"
 	summary.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
+	var start_caption:=MatchDate.label(card.get("started_at",-1),ui.ui_language=="ru")
+	var date_label:=_label(parent,start_caption if not start_caption.is_empty() else loc(ui,"Время начала матча не сохранено","Match start time not saved"),0,Design.MUTED,11)
+	date_label.name="NewsMatchStartTime"
+	date_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
 	var teams: BoxContainer=HBoxContainer.new() if available_width>=900.0 else VBoxContainer.new()
 	teams.name="NewsMatchTeams"
 	teams.add_theme_constant_override("separation",8)
@@ -421,6 +426,9 @@ static func _archive_summary(ui,dialog: Window,parent: Control,card: Dictionary,
 	Matchroom.label(score,str(b),27,Matchroom.ResultBadge.tint(Matchroom.ResultBadge.outcome(b,a)))
 	var caption:=Matchroom.label(hero,loc(ui,"ИТОГ МАТЧА · %d РАУНДОВ","FINAL RESULT · %d ROUNDS")%(a+b),11,Design.MUTED)
 	caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	var start_caption:=MatchDate.label(card.get("started_at",-1),ui.ui_language=="ru")
+	var date_label:=Matchroom.label(hero,start_caption if not start_caption.is_empty() else loc(ui,"Время начала матча не сохранено","Match start time not saved"),10,Design.MUTED)
+	date_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	if not best.is_empty():
 		var spotlight:=Matchroom.panel(parent,Color("#30271c"))
 		var frame:=spotlight.get_parent() as PanelContainer
