@@ -207,6 +207,20 @@ func _view(key: String) -> void:
 	_remember()
 	_render()
 
+func refresh_from_clock() -> void:
+	# Keep unfinished prices/orders intact. Their actions already revalidate
+	# against the authoritative current balance and account state.
+	var funds: Dictionary=Market.funds(c,"you")
+	var balance := find_child("DarknetLiveBalance",true,false) as Label
+	var available := find_child("DarknetLiveAvailable",true,false) as Label
+	var day := find_child("DarknetLiveDay",true,false) as Label
+	if is_instance_valid(balance): balance.text="$%d"%int(funds["balance"])
+	if is_instance_valid(available): available.text="$%d"%int(funds["available"])
+	if is_instance_valid(day): day.text=str(int(c.get("day",1)))
+	if section=="sell": return
+	if section=="boost" and boost_mode=="customer" and is_instance_valid(find_child("DarknetOrderTarget",true,false)): return
+	_render()
+
 func _render() -> void:
 	_clear(self)
 	var header:=_box(self,BG)
@@ -219,9 +233,9 @@ func _render() -> void:
 	_label(brand,"DARKNET /",29,RED)
 	_label(brand,trn("РЫНОК КИБЕРСПОРТА  ·  АНОНИМНАЯ ЗОНА","ESPORTS MARKET  ·  ANONYMOUS ZONE"),11,MUTED)
 	var funds: Dictionary=Market.funds(c,"you")
-	_stat(top,trn("Баланс","Balance"),"$%d"%int(funds["balance"]),GREEN)
-	_stat(top,trn("Доступно","Available"),"$%d"%int(funds["available"]))
-	_stat(top,trn("Игровой день","Career day"),str(int(c.get("day",1))))
+	_stat(top,trn("Баланс","Balance"),"$%d"%int(funds["balance"]),GREEN).name="DarknetLiveBalance"
+	_stat(top,trn("Доступно","Available"),"$%d"%int(funds["available"])).name="DarknetLiveAvailable"
+	_stat(top,trn("Игровой день","Career day"),str(int(c.get("day",1)))).name="DarknetLiveDay"
 	_nav(_flow(header))
 	root_body=VBoxContainer.new()
 	root_body.size_flags_horizontal=Control.SIZE_EXPAND_FILL

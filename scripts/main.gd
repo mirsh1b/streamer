@@ -185,6 +185,11 @@ var closing_career := false
 var clock_refresh_due := false
 var clock_refresh_not_before := 0
 var last_live_refresh := 0
+var live_page_bucket := -1
+var live_page_day := -1
+var live_page_match_serial := -1
+var live_page_refreshing := false
+const LIVE_PAGE_MIN_MS := 750
 var cyber_layout_band := -1
 var cyber_resize_queued := false
 var calendar_status_label: Label
@@ -601,7 +606,6 @@ func _style_nav(button: Button, page_id: String, selected: bool) -> void:
 func _show_page(page_id: String) -> void:
 	set_meta("nr_ui_language",ui_language)
 	if page_id!="PROFILE" and has_meta("profile_match_return"): remove_meta("profile_match_return")
-	clock_refresh_due = false
 	if activity_busy and activity_name=="DEATHMATCH" and page_id!="CYBERSHOKE":
 		return
 	if planner_running and page_id!="CALENDAR":
@@ -712,7 +716,7 @@ func _show_page(page_id: String) -> void:
 			load("res://scripts/cs_updates_ui.gd").build(self)
 		"CYBERSHOKE":
 			top_title.text = "CYBERSHOKE"
-			DMUI.build(self)
+			DMUI.build(self,not live_page_refreshing)
 		"AIM":
 			top_title.text = "AIM HUB"
 			AimUI.build(self)
@@ -754,11 +758,9 @@ func _show_page(page_id: String) -> void:
 			FaceitSeasonUI.build(self)
 		"DARKNET":
 			top_title.text = "ДАРКНЕТ" if ui_language=="ru" else "DARKNET"
-			if changed_page and not match_busy and not activity_busy: _pause_clock(false)
 			load("res://scripts/darknet_ui.gd").open_site(self)
 		"SKIN_MARKET":
 			top_title.text = "ТОРГОВАЯ ПЛОЩАДКА" if ui_language=="ru" else "SKIN MARKET"
-			if changed_page and not match_busy and not activity_busy: _pause_clock(false)
 			load("res://scripts/skin_market_ui.gd").open_site(self)
 		"MARKET":
 			top_title.text = "CLUB MARKET"
@@ -811,6 +813,7 @@ func _show_page(page_id: String) -> void:
 		social_presence_signature = FaceitUI.presence_signature(self)
 	else:
 		social_presence_signature = ""
+	_live_page_rendered()
 	if is_instance_valid(browser_shell):
 		browser_shell.observe()
 	if changed_page and animate_pages:
@@ -3998,24 +4001,9 @@ func _advance_clock(minutes: int, occupied: bool = false, extra_excluded: Array 
 		_refresh_clock()
 	if active_page=="CYBERSHOKE" and activity_name!="END DAY / SLEEP":
 		DMUI.refresh(self)
-	if not activity_busy and not match_busy and active_page in ["FACEIT","SOCIAL","PROFILE","INBOX"] and FaceitAccounts.signed_in(career):
-		var signature := FaceitUI.presence_signature(self)
-		if signature!=social_presence_signature:
-			social_presence_signature = signature
-			var focus := get_viewport().gui_get_focus_owner()
-			if active_page=="SOCIAL" and social_tab in ["FRIENDS","MESSAGES"] and focus is LineEdit and focus.name=="SocialSearch":
-				FaceitUI.refresh_contacts(self)
-			elif clock_running:
-				clock_refresh_due = true
-				clock_refresh_not_before = Time.get_ticks_msec()+20
-			elif _can_refresh_page():
-				_show_page(active_page)
-	if active_page=="LIVE" and not activity_busy:
-		if clock_running:
-			clock_refresh_due = true
-			clock_refresh_not_before = maxi(clock_refresh_not_before,last_live_refresh+250)
-		elif _can_refresh_page():
-			LiveCenter.refresh(self)
+	# Schedule only after the actual calendar/queue/match state has settled.
+	_mark_live_page_refresh()
+
 
 
 # Cooperative planner-only advancement. Do not yield halfway through the
@@ -4323,9 +4311,11 @@ func _process(delta: float) -> void:
 	# Freeze the game clock while selecting rest; cancel leaves its prior running state intact.
 	if is_instance_valid(get_node_or_null("RestOptions")):
 		return
+	# A pending refresh must also drain when time is paused immediately after
+	# a settlement, or after the player closes a filter/input popup.
+	_flush_live_page_refresh()
 	if not clock_running:
 		return
-	var minute := int(Calendar.state(career)["minute"])
 	# Night is a time of day, not a forced pause. The calendar owns midnight
 	# rollover and awake-time penalties; manual time runs around the clock.
 	# All screens advance one full round-sized step. Same game-time rate,
@@ -4334,31 +4324,92 @@ func _process(delta: float) -> void:
 	var interval := float(quantum) / CLOCK_MINUTES_PER_SECOND
 	clock_accumulator = minf(clock_accumulator + delta * clock_speed, interval * 2.0)
 	if clock_accumulator < interval:
-		if clock_refresh_due and Time.get_ticks_msec()>=clock_refresh_not_before and _can_refresh_page():
-			clock_refresh_due = false
-			last_live_refresh = Time.get_ticks_msec()
-			if active_page=="LIVE" and LiveCenter.refresh(self):
-				return
-			var dashboard = _cyber_dashboard() if active_page=="OVERVIEW" else null
-			if dashboard!=null and dashboard.refresh_clock_page(self):
-				return
-			if active_page=="TRAINING" and int(get_meta("training_clock_revision",-1))==_training_clock_revision():
-				return
-			if active_page=="CALENDAR" and int(get_meta("calendar_clock_revision",-1))==_calendar_clock_revision():
-				return
-			_show_page(active_page)
 		return
 	clock_accumulator -= interval
-	var before := (int(career["day"]) - 1) * 1440 + minute
 	_advance_clock(quantum)
-	var now := int(Calendar.state(career)["minute"])
-	var after := (int(career["day"]) - 1) * 1440 + now
-	if floori(float(after) / 60.0) != floori(float(before) / 60.0):
-		if active_page in ["CALENDAR", "FACEIT", "TRAINING", "CAREER", "TOURNAMENTS", "OVERVIEW", "SOCIAL", "INBOX", "AIM", "NEWS"]:
-			# Do not rebuild controls in the simulation/save frame. Deferred
-			# refresh also waits until editable input loses focus.
-			clock_refresh_due = true
-			clock_refresh_not_before = Time.get_ticks_msec()+20
+
+# Expensive ranking and history views update at real simulation boundaries,
+# not each rendered frame. Small live controls use their existing fast paths.
+func _live_page_interval() -> int:
+	match active_page:
+		"LIVE": return 3
+		"CYBERSHOKE": return 0 if dm_tab=="SERVERS" else 15
+		"FACEIT": return 0 if faceit_tab in ["ACCOUNTS","AVATARS"] or room_open else 15
+		"SOCIAL","INBOX","AIM","DARKNET": return 15
+		"LADDER","FACEIT_MONTHLY","FACEIT_SEASON","PROFILE","STATS","PRO_STATS": return 15
+		"OVERVIEW","TRAINING","CALENDAR","CAREER","MARKET","SKIN_MARKET","CLUBS","SCENE","TOURNAMENTS","ROSTER","AWARDS","NEWS": return 30
+		_: return 0
+
+func _live_page_stamp() -> int:
+	return (int(career.get("day",1))-1)*1440+int(career.get("calendar",{}).get("minute",0))
+
+func _live_page_rendered() -> void:
+	var interval := _live_page_interval()
+	live_page_bucket = floori(float(_live_page_stamp())/float(maxi(1,interval)))
+	live_page_day = int(career.get("day",1))
+	live_page_match_serial = int(career.get("profile_match_archive",{}).get("serial",0))
+	clock_refresh_due = false
+
+func _mark_live_page_refresh() -> void:
+	var interval := _live_page_interval()
+	if interval<=0: return
+	var bucket := floori(float(_live_page_stamp())/float(interval))
+	var day := int(career.get("day",1))
+	var serial := int(career.get("profile_match_archive",{}).get("serial",0))
+	var match_sensitive := active_page in ["LADDER","FACEIT_MONTHLY","FACEIT_SEASON","PROFILE","STATS","FACEIT","PRO_STATS"]
+	var match_only := active_page in ["LADDER","FACEIT_MONTHLY","FACEIT_SEASON","STATS"]
+	if day==live_page_day and (match_only or bucket==live_page_bucket) and (not match_sensitive or serial==live_page_match_serial): return
+	if not clock_refresh_due:
+		clock_refresh_due=true
+		clock_refresh_not_before=Time.get_ticks_msec()+20
+
+func _live_page_safe() -> bool:
+	if not _can_refresh_page() or not is_instance_valid(page_container): return false
+	# OptionButton popups, confirmation windows and profile dialogs must not
+	# disappear when a new round or a new day is published.
+	for child in find_children("*","Window",true,false):
+		if child is Window and child.visible: return false
+	return true
+
+func _flush_live_page_refresh() -> bool:
+	if not clock_refresh_due or not _live_page_safe(): return false
+	var now := Time.get_ticks_msec()
+	var minimum := 250 if active_page=="LIVE" else LIVE_PAGE_MIN_MS
+	if now<clock_refresh_not_before or now-last_live_refresh<minimum: return false
+	last_live_refresh=now
+	var scroll_x := page_scroll.scroll_horizontal if is_instance_valid(page_scroll) else 0
+	var scroll_y := page_scroll.scroll_vertical if is_instance_valid(page_scroll) else 0
+	var handled := false
+	match active_page:
+		"LIVE": handled=LiveCenter.refresh(self)
+		"OVERVIEW":
+			var dashboard = _cyber_dashboard()
+			handled=dashboard!=null and dashboard.refresh_clock_page(self)
+		"TRAINING": handled=int(get_meta("training_clock_revision",-1))==_training_clock_revision()
+		"CALENDAR": handled=int(get_meta("calendar_clock_revision",-1))==_calendar_clock_revision()
+		"CYBERSHOKE":
+			if dm_tab=="RECORDS": handled=DMUI.refresh_records(self)
+		"SKIN_MARKET":
+			var site := page_container.find_child("SkinMarketPage",true,false)
+			if is_instance_valid(site):
+				site.call("refresh_from_clock")
+				handled=true
+		"DARKNET":
+			var site := page_container.find_child("DarknetPage",true,false)
+			if is_instance_valid(site):
+				site.call("refresh_from_clock")
+				handled=true
+		"SOCIAL":
+			if social_tab in ["FRIENDS","MESSAGES"] and FaceitAccounts.signed_in(career): handled=FaceitUI.refresh_contacts(self)
+	if not handled:
+		live_page_refreshing=true
+		_show_page(active_page)
+		live_page_refreshing=false
+	_live_page_rendered()
+	if is_instance_valid(page_scroll):
+		page_scroll.set_deferred("scroll_horizontal",scroll_x)
+		page_scroll.set_deferred("scroll_vertical",scroll_y)
+	return true
 
 
 func _toggle_clock() -> void:

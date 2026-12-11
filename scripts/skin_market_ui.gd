@@ -41,6 +41,7 @@ var category_picker: OptionButton
 var affordable_picker: CheckButton
 var view_buttons: Dictionary = {}
 var last_day := -1
+var last_clock_refresh_stamp := -1
 var page_grid: GridContainer
 var catalogue_scroll: ScrollContainer
 var toolbar: HFlowContainer
@@ -445,8 +446,14 @@ func setup(host: Control,p: Dictionary,in_browser: bool = false) -> void:
 
 func _process(_delta: float) -> void:
 	if not embedded or not is_instance_valid(ui) or not is_instance_valid(confirm): return
-	if int(ui.career.get("day",1))!=last_day and not confirm.visible and not listing_dialog.visible and not ui.match_busy and not ui.activity_busy and not ui.planner_running:
-		refresh()
+	if int(ui.career.get("day",1))!=last_day and ui._live_page_safe():
+		refresh_from_clock()
+
+func refresh_from_clock() -> void:
+	if not embedded or not is_instance_valid(confirm) or not is_instance_valid(listing_dialog): return
+	if confirm.visible or listing_dialog.visible or ui.match_busy or ui.activity_busy or ui.planner_running: return
+	if last_clock_refresh_stamp==ui._live_page_stamp(): return
+	refresh()
 
 func _view(next: String) -> void:
 	market_view=next
@@ -461,6 +468,7 @@ static func filter_items(ids: Array, needle: String) -> Array:
 
 func refresh() -> void:
 	last_day=int(ui.career.get("day",1))
+	if embedded: last_clock_refresh_stamp=ui._live_page_stamp()
 	for mode in view_buttons:
 		var button: Button = view_buttons[mode]
 		button.custom_minimum_size.y=33

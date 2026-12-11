@@ -168,10 +168,10 @@ static func membership_badge(parent: Control,plan: String) -> Label:
 	parent.add_child(badge)
 	return badge
 
-static func build(ui) -> void:
+static func build(ui,sync_roster: bool = true) -> void:
 	var c: Dictionary = ui.career
 	var s := DM.state(c)
-	DM.sync(c,DM.stamp(c),ui.party_ids)
+	if sync_roster: DM.sync(c,DM.stamp(c),ui.party_ids)
 	var root: VBoxContainer = ui.page_container
 	root.theme = platform_theme()
 	var top := row(root,8)
@@ -583,6 +583,7 @@ static func _build_records(ui,root: Control) -> void:
 	tree.set_column_expand_ratio(0,3)
 	for col in range(1,tree.columns): tree.set_column_expand_ratio(col,1)
 	var summary := label("",14,PURPLE,true)
+	summary.name="DMRecordsSummary"
 	box.add_child(summary)
 	box.add_child(label(localize(ui,"Ник — профиль DM. Другие столбцы — сравнение с вашим рекордом за 30 дней.","Nickname opens DM profile. Other columns compare your 30-day personal best."),13,MUTED,true))
 	var comparison := label("",15,WHITE,true)
@@ -597,16 +598,34 @@ static func _build_records(ui,root: Control) -> void:
 		picker.item_selected.connect(update)
 	_render_records(ui,tree,summary,[map_picker.selected,weapon_picker.selected,period_picker.selected,level_picker.selected])
 
+static func refresh_records(ui) -> bool:
+	var tree := ui.page_container.find_child("DMRecords",true,false) as Tree
+	var summary := ui.page_container.find_child("DMRecordsSummary",true,false) as Label
+	if not is_instance_valid(tree) or not is_instance_valid(summary): return false
+	var indices: Array=ui.get_meta("dm_record_filters",[0,0,0,0])
+	_render_records(ui,tree,summary,indices)
+	return true
+
 static func _render_records(ui,tree: Tree,summary: Label,indices: Array) -> void:
-	var comparison := summary.get_parent().get_node_or_null("DMComparison") as Label
-	if is_instance_valid(comparison):
-		comparison.text = ""
-	tree.clear()
-	var head := tree.create_item()
 	var map_filter := str(DM.MAPS[int(indices[0])-1]) if int(indices[0])>0 else ""
 	var weapon_filter := str(DM.WEAPONS[int(indices[1])-1]) if int(indices[1])>0 else ""
 	var days := int([0,1,7,30,-1][clampi(int(indices[2]),0,4)])
 	var best := DM.records(ui.career,map_filter,weapon_filter,days,int(indices[3]))
+	var revision := hash([indices,best])
+	if tree.has_meta("dm_records_revision") and int(tree.get_meta("dm_records_revision"))==revision: return
+	tree.set_meta("dm_records_revision",revision)
+	var selected_id := ""
+	var selected := tree.get_selected()
+	if selected!=null and selected.get_metadata(0) is Dictionary:
+		selected_id=str(selected.get_metadata(0).get("id",""))
+	var comparison := summary.get_parent().get_node_or_null("DMComparison") as Label
+	if is_instance_valid(comparison): comparison.text=""
+	var scroll: VScrollBar
+	for child in tree.get_children(true):
+		if child is VScrollBar: scroll=child; break
+	var old_scroll := scroll.value if is_instance_valid(scroll) else 0.0
+	tree.clear()
+	var head := tree.create_item()
 	var rank := 0
 	for i in range(best.size()):
 		if str(best[i].get("id",""))=="you":
@@ -634,6 +653,9 @@ static func _render_records(ui,tree: Tree,summary: Label,indices: Array) -> void
 			for col in range(tree.columns): item.set_custom_bg_color(col,Color("#283649"))
 		item.set_metadata(0,record)
 		item.set_tooltip_text(0,localize(ui,"Нажми: профиль и сравнение рекордов","Click: player card and record comparison"))
+		if not selected_id.is_empty() and str(record.get("id",""))==selected_id and str(record.get("id",""))!="you":
+			item.select(0)
+	if is_instance_valid(scroll): scroll.set_deferred("value",old_scroll)
 	if not tree.has_meta("dm_compare_connected"):
 		tree.set_meta("dm_compare_connected",true)
 		# Keep comparison available on selection; clicking the name opens a
