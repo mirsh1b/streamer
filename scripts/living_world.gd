@@ -304,7 +304,7 @@ static func social_day(c: Dictionary, day: int, known_players: Dictionary = {}, 
 					records.erase(id)
 					if by_id.has(id):
 						by_id[id]["career_life"].get("social_bonds",{}).erase(a["id"])
-						PublicFriends.revoke(a,by_id[id])
+						PublicFriends.revoke(a,by_id[id],day)
 					else:
 						var public_links: Variant=a.get("link_identity",{}).get(PublicFriends.FIELD,{})
 						if public_links is Dictionary and not public_links.is_read_only(): public_links.erase(id)
