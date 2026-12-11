@@ -7,6 +7,8 @@ const LIMIT := 60
 const ARCHIVE_LIMIT := 180
 const SAVED_LIMIT := 50
 const READ_LIMIT := 400
+const RECORD_LIMIT := 90
+const RECORD_TOPICS := ["FACEIT_RECORDS","PRO_RECORDS","DM_RECORDS","AIM_NEWS"]
 const SOURCE_FIELDS := {"MATCH":["number","kills","elo","delta"],"MAIL":["id","subject"],"NPC_MATCH":["kills"],"NPC_POST":["serial","text","text_en","kind"],"STREAM_POST":["text","text_en","kind"],"PRO_RECORD":["kills","rating","map"],"DM_RECORD":["kills","deaths","minutes"],"AIM_RECORD":["score","against","mode","opponent"],"AIM_MONTH":["elo","played","wins","losses","start"],"DM":["wins","losses"],"TRANSFER":["kind"],"WORLD":["text"],"MUSEUM":["kind"],"RIVAL":["remark"],"CUP":["name","champion"],"YEAR":["year","rank","name"],"CS_UPDATE":["serial","kind","changes_count"]}
 
 static func _dict(value: Variant) -> Dictionary:
@@ -61,7 +63,10 @@ static func topic(row: Dictionary) -> String:
 
 static func _front(row: Dictionary) -> bool:
 	match str(row.get("source","")):
-		"NPC_MATCH","PRO_RECORD","DM_RECORD","AIM_RECORD","STREAM_POST","WORLD","DM": return false
+		"NPC_MATCH": return int(row.get("data",{}).get("kills",0))>=45
+		"PRO_RECORD": return float(row.get("data",{}).get("rating",0))>=2.0
+		"DM_RECORD": return row.get("data",{}).get("kind","")=="SEASON"
+		"AIM_RECORD","STREAM_POST","WORLD","DM": return false
 		"MATCH": return int(row.get("priority",0))>=3
 		"TRANSFER":
 			# Routine renewals remain in Transfers, All and the archive, but
@@ -201,7 +206,7 @@ static func _pro_board(raw: Array) -> Array:
 	return out if sides==[5,5] else []
 
 static func _topic_rows(c: Dictionary,people: Dictionary,rows: Array,seen: Dictionary,today: int,edition: String) -> void:
-	var all_topics := edition=="UNREAD"
+	var all_topics := edition in ["UNREAD","RECORD_ARCHIVE"]
 	if edition=="PRO_RECORDS" or all_topics:
 		var maps := _array(_dict(c.get("pro_stats")).get("maps"))
 		for i in range(maps.size()-1,-1,-1):
@@ -228,8 +233,8 @@ static func _topic_rows(c: Dictionary,people: Dictionary,rows: Array,seen: Dicti
 			var id := str(p.get("id",""))
 			if totals.size()<4 or id.is_empty() or day<1 or day>today: continue
 			_add(rows,seen,{"key":"dm-season:%s"%str(month),"source":"DM_RECORD","category":"PERSONAL" if id=="you" else "SCENE","day":day,"order":int(month),"priority":4,"id":id,"person":str(p.get("name",id)),"profile":id!="you" and people.has(id),"data":{"kind":"SEASON","kills":int(totals[1]),"deaths":int(totals[2]),"minutes":int(totals[0]),"points":int(p.get("points",0))}})
-		# Current career leaders are cumulative totals, never claimed as a single-session record.
-		var profiles := _dict(dm.get("career_profiles"))
+		# Cumulative leaders are live standings, not historical news articles.
+		var profiles := {} if edition=="RECORD_ARCHIVE" else _dict(dm.get("career_profiles"))
 		var leaders: Array = []
 		for id in profiles:
 			var p := _dict(profiles[id])
@@ -406,6 +411,52 @@ static func _snapshot(row: Dictionary) -> Dictionary:
 	item["data"] = data
 	return item
 
+# A separate bounded record archive prevents ordinary transfers and social
+# stories from evicting exceptional results. No generated matches or RNG.
+static func _capture_records(c: Dictionary,s: Dictionary,today: int,live: Array) -> void:
+	if int(s.get("records_day",0))>=today: return
+	var people := {"you":str(c.get("player_name","ROOKIE"))}
+	for raw in _array(c.get("faceit_players")):
+		var p := _dict(raw)
+		var id := str(p.get("id",""))
+		if not id.is_empty(): people[id]=str(p.get("name",id))
+	var records := _dict(s.get("record_archive"))
+	var rows: Array=[]
+	var seen := {}
+	_topic_rows(c,people,rows,seen,today,"RECORD_ARCHIVE")
+	for row in live:
+		if row.get("source","") in ["NPC_MATCH","MATCH"] and int(_dict(row.get("data")).get("kills",0))>=35:
+			_add(rows,seen,row)
+	for row in rows:
+		if not _valid(row,today): continue
+		var section := topic(row)
+		if section not in RECORD_TOPICS: continue
+		if row["source"]=="DM_RECORD" and row["data"].get("kind","")!="SEASON": continue
+		var key := str(row["key"])
+		if not records.has(key):
+			records[key]=_snapshot(row)
+	# Keep bounded, independent sections; newer high-quality stories do not
+	# crowd out an entire other game mode. Existing bookmarks remain separate.
+	var groups := {}
+	for section in RECORD_TOPICS: groups[section]=[]
+	for key in records.keys():
+		var row := _dict(records[key])
+		if not _valid(row,today) or topic(row) not in RECORD_TOPICS:
+			records.erase(key)
+			continue
+		groups[topic(row)].append(row)
+	for section in RECORD_TOPICS:
+		var entries: Array=groups[section]
+		if section in ["FACEIT_RECORDS","PRO_RECORDS","AIM_NEWS"]:
+			entries=_editorial_records(entries,section)
+		entries.sort_custom(_sort)
+		var retained := {}
+		for row in entries.slice(0,RECORD_LIMIT): retained[row["key"]]=true
+		for row in groups[section]:
+			if not retained.has(row["key"]): records.erase(row["key"])
+	s["record_archive"]=records
+	s["records_day"]=today
+
 static func capture(c: Dictionary) -> void:
 	# Invoked at day boundaries and settled matches, not every rendered frame.
 	var s := _ensure(c)
@@ -414,7 +465,9 @@ static func capture(c: Dictionary) -> void:
 	StreamJournal.capture(c,s,today)
 	# Discard the obsolete optional audience ledger from older saves.
 	s.erase("audience_progress")
-	for row in live_rows(c,false):
+	var live := live_rows(c,false)
+	_capture_records(c,s,today,live)
+	for row in live:
 		if not _valid(row,today): continue
 		var source := str(row["source"])
 		# Never freeze live offers or recurring routine results into permanent news.
@@ -465,12 +518,16 @@ static func mark_read(c: Dictionary,rows: Array) -> void:
 		keys.sort_custom(func(a,b): return int(entries[a])<int(entries[b]) if int(entries[a])!=int(entries[b]) else str(a)<str(b))
 		for key in keys.slice(0,entries.size()-READ_LIMIT): entries.erase(key)
 
-static func collect(c: Dictionary,category: String = "ALL",predicate: Callable = Callable()) -> Array:
+static func collect(c: Dictionary,category: String = "ALL",predicate: Callable = Callable(),min_day: int = 0) -> Array:
 	var today := int(c.get("day",1))
 	var merged := {}
 	var s := _state(c)
 	var bookmarks := _dict(s.get("saved"))
 	var stream_archive := {}
+	var record_archive := _dict(s.get("record_archive"))
+	for value in record_archive.values():
+		var row := _dict(value)
+		if _valid(row,today): merged[row["key"]]=row
 	for value in StreamJournal.rows(s):
 		var row := _dict(value)
 		if _valid(row,today):
@@ -499,13 +556,14 @@ static func collect(c: Dictionary,category: String = "ALL",predicate: Callable =
 		if row["source"] in ["RIVAL","NPC_POST","STREAM_POST"] and (row.get("id","") in _array(social.get("blocked")) or row.get("id","") in _array(social.get("muted"))): continue
 		if row["source"]=="MAIL" and not live_mail.has(row["key"]) and category!="SAVED": continue
 		if category=="SAVED" and not bookmarks.has(row["key"]): continue
-		if category=="ARCHIVE" and not _dict(s.get("archive")).has(row["key"]) and not stream_archive.has(row["key"]): continue
+		if category=="ARCHIVE" and not _dict(s.get("archive")).has(row["key"]) and not stream_archive.has(row["key"]) and not record_archive.has(row["key"]): continue
+		if int(row["day"])<min_day: continue
 		if category=="UNREAD" and read(c,str(row["key"])): continue
 		if category=="ALL" and row["source"]=="STREAM_POST": continue
 		row = row.duplicate(false)
 		row["category"] = _current_category(row,social)
 		if category in buckets and row["category"]!=category: continue
-		if category=="FRONT" and not _front(row): continue
+		if category=="FRONT" and (not _front(row) or (row["source"] in ["NPC_MATCH","PRO_RECORD","DM_RECORD"] and int(row["day"])<today-7)): continue
 		if category in TOPICS and category!="FRONT" and topic(row)!=category: continue
 		if category=="FACEIT_RECORDS" and int(row["data"].get("kills",0))<35: continue
 		if bool(row.get("profile",false)) and not profiles.has(str(row.get("id",""))): row["profile"] = false
@@ -530,7 +588,7 @@ static func collect(c: Dictionary,category: String = "ALL",predicate: Callable =
 	if category not in ["ALL","UNREAD"]:
 		if category in ["FACEIT_RECORDS","PRO_RECORDS","AIM_NEWS"]: selected=_editorial_records(selected,category)
 		selected.sort_custom(_sort)
-		return selected.slice(0,24 if category=="FRONT" else (ARCHIVE_LIMIT if category=="ARCHIVE" else LIMIT))
+		return selected.slice(0,24 if category=="FRONT" else (ARCHIVE_LIMIT+RECORD_LIMIT*4 if category=="ARCHIVE" else (RECORD_LIMIT+LIMIT if category in RECORD_TOPICS else LIMIT)))
 	for group in buckets.values(): group.sort_custom(_sort)
 	var out: Array = []
 	while out.size()<LIMIT:

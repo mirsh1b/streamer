@@ -153,7 +153,15 @@ static func _category(ui, key: String) -> String:
 	return _t(ui,"ВСЕ","ALL")
 
 static func _matches_query(row: Dictionary,ui,query: String) -> bool:
-	var haystack := (_title(ui,row)+" "+_detail(ui,row)+" "+str(row.get("person",""))+" "+_category(ui,Data.topic(row))+" "+_category(ui,str(row["category"]))).to_lower()
+	var m := _dict(row.get("data"))
+	var parts := [_title(ui,row),_detail(ui,row),str(row.get("person","")),_category(ui,Data.topic(row)),_category(ui,str(row["category"]))]
+	for key in ["team","team_a","team_b","map","opponent","name","champion","runner_up","mvp","text","text_en"]:
+		if m.has(key): parts.append(str(m[key]))
+	for p in _array(m.get("pro_board")):
+		if p is Array and p.size()>1: parts.append(str(p[1]))
+	for p in _array(m.get("podium")):
+		if p is Dictionary: parts.append(str(p.get("name","")))
+	var haystack := " ".join(PackedStringArray(parts)).to_lower()
 	for term in query.to_lower().split(" ",false):
 		if not haystack.contains(term): return false
 	return true
@@ -975,7 +983,25 @@ static func build(ui,parent: Control) -> void:
 		clear.custom_minimum_size.x = 28
 		_compact_action(clear)
 		tools.add_child(clear)
-	var rows := collect(ui.career,filter) if query.is_empty() else Data.collect(ui.career,filter,_matches_query.bind(ui,query))
+	var periods := [0,1,7,30,90]
+	var period := int(ui.get_meta("news_period",0))
+	if period not in periods: period=0
+	var range_menu := OptionButton.new()
+	range_menu.name="NewsPeriod"
+	range_menu.tooltip_text=_t(ui,"Период публикации","Publication period")
+	for days in periods:
+		range_menu.add_item(_t(ui,"За всё время","All time") if days==0 else (_t(ui,"Сегодня","Today") if days==1 else _t(ui,"За %d дней","Last %d days")%days))
+	range_menu.select(periods.find(period))
+	_compact_action(range_menu)
+	tools.add_child(range_menu)
+	range_menu.item_selected.connect(func(index: int):
+		ui.set_meta("news_period",periods[index])
+		ui.set_meta("news_page",0)
+		ui.set_meta("news_selected","")
+		ui._show_page("NEWS"))
+	var min_day := maxi(0,int(ui.career.get("day",1))-period+1) if period>0 else 0
+	var predicate := Callable() if query.is_empty() else _matches_query.bind(ui,query)
+	var rows := Data.collect(ui.career,filter,predicate,min_day)
 	rows.sort_custom(Data._sort)
 	var pages := maxi(1,ceili(float(rows.size())/PAGE_SIZE))
 	var page := clampi(int(ui.get_meta("news_page",0)),0,pages-1)
@@ -1012,10 +1038,11 @@ static func build(ui,parent: Control) -> void:
 	summary.add_child(read_all)
 	if visible.is_empty():
 		ui.set_meta("news_selected","")
-		var title := _t(ui,"Ничего не найдено","No results") if not query.is_empty() else _t(ui,"Пока нет событий","No events yet")
+		var title := _t(ui,"Ничего не найдено","No results") if not query.is_empty() or period>0 else _t(ui,"Пока нет событий","No events yet")
 		var empty: VBoxContainer = ui._card(root,title,"",0)
 		var hint := _t(ui,"Новости появятся после реальных событий. Попробуй другой фильтр.","News appears after real events. Try another filter.")
-		if filter=="SAVED": hint = _t(ui,"Сохраняй новости кнопкой «Сохранить» в карточке.","Save stories using the Save button in the preview.")
+		if period>0: hint = _t(ui,"В выбранном периоде ничего нет. Выбери «За всё время».","No stories in this period. Select All time.")
+		elif filter=="SAVED": hint = _t(ui,"Сохраняй новости кнопкой «Сохранить» в карточке.","Save stories using the Save button in the preview.")
 		elif filter=="UNREAD": hint = _t(ui,"Все новости прочитаны.","You're caught up.")
 		empty.add_child(ui._label(hint,14,ui.MUTED,false))
 		return
