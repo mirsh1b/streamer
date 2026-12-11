@@ -32,7 +32,12 @@ static func queued(c: Dictionary, id: String) -> bool:
 	return entries_of(c).has(Accounts.owner_id(id))
 
 static func waiting(c: Dictionary, id: String, now: int) -> int:
-	var row: Variant = entries_of(c).get(Accounts.owner_id(id),{})
+	return waiting_in(entries_of(c),id,now)
+
+# Synchronous callers can reuse the current registry reference. No snapshot
+# of queue timestamps survives an invitation, refresh or simulation yield.
+static func waiting_in(entries: Dictionary,id: String,now: int) -> int:
+	var row: Variant = entries.get(Accounts.owner_id(id),{})
 	return maxi(0,now-int(row.get("since",now))) if row is Dictionary else 0
 
 # Only the manual session has a pending human offer. It is not restored as
