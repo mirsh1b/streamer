@@ -21,6 +21,7 @@ static func loc(_ui,_en: String,ru: String) -> String:
 static func label(ui,parent: Control,value: String,size: int=13,tint: Color=INK,strong: bool=false) -> Label:
 	var l: Label = ui._label(value,size,tint,strong)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	parent.add_child(l)
 	return l
 
@@ -247,21 +248,210 @@ static func build_circuit(ui,parent: Control,busy: bool) -> void:
 	var finalists: Array=e.get("finalists",[])
 	fixture(ui,bracket,e,1,int(finalists[0]) if finalists.size()==2 else -1,int(finalists[1]) if finalists.size()==2 else -1)
 
+static func _clear_detail(parent: Control) -> void:
+	for child in parent.get_children():
+		parent.remove_child(child)
+		child.queue_free()
+
+static func _team_title(c: Dictionary,key: String,snapshot: Dictionary={}) -> String:
+	var saved_name:=str(snapshot.get("name","")).strip_edges()
+	if not saved_name.is_empty(): return saved_name
+	var mixes: Dictionary=c.get("living_world",{}).get("mixes",{})
+	var mix: Dictionary=mixes.get(key,{})
+	if not str(mix.get("name","")).is_empty(): return str(mix["name"])
+	var amateur: Dictionary=c.get("pro_career",{}).get("amateur",{})
+	if key==TeamLife.own_key(c) and not amateur.is_empty():
+		return str(amateur.get("name","Твоя команда"))
+	var club: Dictionary=P.team(key,c)
+	return str(club.get("name",key))
+
+static func _team_detail(ui,parent: Control,c: Dictionary,title: String,key: String,tier: String,entries: Array,planned: Array,accent: Color) -> void:
+	var box:=surface(ui,parent,true)
+	var header:=D.row(box,true,6)
+	var name:=label(ui,header,title,16,accent,true)
+	name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	if not tier.is_empty(): label(ui,header,tier,11,D.MUTED,true)
+	var rows: Array=entries if not entries.is_empty() else planned
+	if rows.is_empty():
+		label(ui,box,"Исторический состав в этой записи не сохранён.",12,D.MUTED)
+		return
+	for raw in rows:
+		if not raw is Dictionary: continue
+		var id:=str(raw.get("id",""))
+		var player_name:=str(raw.get("name",id))
+		var row:=D.row(box,true,5)
+		var profile: Button=ui._profile_button(id,player_name,29,116)
+		profile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		row.add_child(profile)
+		var role:=str(raw.get("role",""))
+		if not role.is_empty(): label(ui,row,ui._t(role),11,D.MUTED)
+		if raw.has("rating"):
+			var kills:=int(raw.get("kills",0))
+			var deaths:=int(raw.get("deaths",0))
+			var assists:=int(raw.get("assists",0))
+			var kda:=label(ui,row,"%d / %d / %d"%[kills,deaths,assists],12,INK,true)
+			kda.custom_minimum_size.x=72
+			kda.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+			var rating:=float(raw.get("rating",0.0))
+			var rtg:=label(ui,row,"%.2f"%rating,13,LIME if rating>=1.15 else (AMBER if rating>=0.95 else Color("#ed8585")),true)
+			rtg.custom_minimum_size.x=48
+			rtg.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+			if raw.has("damage"):
+				var damage:=label(ui,row,"%d DMG"%int(raw["damage"]),11,D.MUTED)
+				damage.custom_minimum_size.x=65
+				damage.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+
+static func _show_history_detail(ui,detail: VBoxContainer,c: Dictionary,key: String,event: Dictionary) -> void:
+	_clear_detail(detail)
+	detail.visible=true
+	var kind:=str(event.get("kind",""))
+	var report: Dictionary=event.get("report",{})
+	var day:=int(event.get("day",0))
+	var header:=D.row(detail,true,8)
+	var tint:=D.CYAN if kind=="SCRIM" else (AMBER if kind=="MISSED" else LIME)
+	var title: String="ПРАК · ПРОТОКОЛ" if kind=="SCRIM" else ("ТРЕНИРОВКА · ОТЧЁТ" if kind=="TRAIN" else "ОТМЕНА · ОТЧЁТ")
+	var title_label:=label(ui,header,title,16,tint,true)
+	title_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	label(ui,header,Calendar.date_text(day),12,D.MUTED)
+	if not report.is_empty():
+		var own_team: Dictionary=report.get("own_team",event.get("team",{}))
+		var rival_team: Dictionary=report.get("opponent_team",{})
+		var own_key:=str(own_team.get("key",key))
+		var rival_key:=str(report.get("opponent_key",report.get("opponent","")))
+		var own_name:=_team_title(c,own_key,own_team)
+		var rival_name:=_team_title(c,rival_key,rival_team)
+		var own_score:=int(report.get("own",0))
+		var enemy_score:=int(report.get("enemy",0))
+		var won:=bool(report.get("won",false))
+		var hero:=surface(ui,detail,true)
+		var score_row:=D.row(hero,D.width(ui)>=620.0,8)
+		var left:=D.column(score_row)
+		label(ui,left,own_name,17,INK,true)
+		label(ui,left,"ВАША КОМАНДА",10,D.MUTED,true)
+		var score:=label(ui,score_row,"%d  :  %d"%[own_score,enemy_score],30,LIME if won else Color("#ed8585"),true)
+		score.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		score.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		var right:=D.column(score_row)
+		right.alignment=BoxContainer.ALIGNMENT_END
+		label(ui,right,rival_name,17,INK,true)
+		label(ui,right,"СОПЕРНИК",10,D.MUTED,true)
+		var meta:=str(report.get("map","")).to_upper()
+		if int(report.get("rounds",0))>0: meta+="  ·  %d РАУНДОВ"%int(report["rounds"])
+		label(ui,hero,meta,12,D.MUTED)
+		label(ui,hero,"ПОБЕДА" if won else "ПОРАЖЕНИЕ",12,LIME if won else Color("#ed8585"),true)
+		var teams:=D.row(detail,D.width(ui)>=920.0,8)
+		var own_board: Array=report.get("board",[])
+		var rival_board: Array=report.get("opponent_board",[])
+		_team_detail(ui,teams,c,own_name,own_key,str(own_team.get("tier","")),own_board,own_team.get("members",[]),LIME)
+		_team_detail(ui,teams,c,rival_name,rival_key,str(rival_team.get("tier","")),rival_board,rival_team.get("members",[]),D.CYAN)
+		if rival_board.is_empty() and rival_team.is_empty():
+			label(ui,detail,"Для этой старой записи сохранены соперник и счёт, но не его индивидуальная таблица.",11,D.MUTED)
+	else:
+		var team: Dictionary=event.get("team",{})
+		var team_key:=str(team.get("key",key))
+		var team_name:=_team_title(c,team_key,team)
+		label(ui,detail,str(event.get("detail","")),14,INK,true)
+		if kind=="MISSED":
+			label(ui,detail,"Команду не удалось собрать к началу занятия. Матч или тренировка не запускались.",12,AMBER)
+		else:
+			label(ui,detail,"Сохранённое занятие команды. Результаты не создавались.",12,D.MUTED)
+		_team_detail(ui,detail,c,team_name,team_key,str(team.get("tier","")),[],team.get("members",[]),LIME)
+
+static func _show_session_detail(ui,detail: VBoxContainer,c: Dictionary,session: Dictionary,key: String) -> void:
+	_clear_detail(detail)
+	detail.visible=true
+	var kind:=str(session.get("kind","TRAIN"))
+	var header:=D.row(detail,true,8)
+	var title:=label(ui,header,"ЗАПЛАНИРОВАННЫЙ ПРАК" if kind=="SCRIM" else "ЗАПЛАНИРОВАННОЕ ЗАНЯТИЕ",16,D.CYAN if kind=="SCRIM" else LIME,true)
+	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var at:=int(session.get("start",TeamLife.TIME))
+	var duration:=int(session.get("duration",100 if kind=="SCRIM" else 90))
+	label(ui,header,Calendar.clock_text(at)+" · %d мин"%duration,12,D.MUTED)
+	label(ui,detail,TeamLife.focus_label(session,ui.ui_language=="ru"),13,INK,true)
+	var teams:=D.row(detail,D.width(ui)>=920.0,8)
+	for team in session.get("teams",[]):
+		var snapshot:=TeamLife.team_snapshot(c,team)
+		var name:=_team_title(c,str(snapshot.get("key","")),snapshot)
+		_team_detail(ui,teams,c,name,str(snapshot.get("key","")),str(snapshot.get("tier","")),[],snapshot.get("members",[]),D.CYAN if str(team.get("key",""))!=key else LIME)
+
+static func _history_button(ui,parent: Control,event: Dictionary,index: int,c: Dictionary,key: String,detail: VBoxContainer) -> void:
+	var kind:=str(event.get("kind",""))
+	var report: Dictionary=event.get("report",{})
+	var tint:=D.CYAN if kind=="SCRIM" else (AMBER if kind=="MISSED" else LIME)
+	var title: String="Прак" if kind=="SCRIM" else ("Отмена" if kind=="MISSED" else "Тренировка")
+	var subtitle:=str(event.get("detail",""))
+	if not report.is_empty():
+		var opponent:=_team_title(c,str(report.get("opponent_key",report.get("opponent",""))),report.get("opponent_team",{}))
+		subtitle+="  ·  "+opponent+"  ·  "+str(report.get("own",0))+":"+str(report.get("enemy",0))
+	var b:=Button.new()
+	b.name="TeamLifeHistoryEvent_%d_%d"%[int(event.get("day",0)),index]
+	b.text=""
+	b.custom_minimum_size=Vector2(0,62)
+	b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	b.focus_mode=Control.FOCUS_ALL
+	b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	b.tooltip_text="Открыть подробности события"
+	b.add_theme_stylebox_override("normal",ui._make_style(Color("#172737"),Color("#34495a"),6))
+	b.add_theme_stylebox_override("hover",ui._make_style(Color("#22394b"),tint,6))
+	b.add_theme_stylebox_override("pressed",ui._make_style(Color("#1b3040"),tint,6))
+	b.pressed.connect(_show_history_detail.bind(ui,detail,c,key,event.duplicate(true)))
+	parent.add_child(b)
+	var margin:=MarginContainer.new()
+	margin.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	for edge in ["left","right","top","bottom"]: margin.add_theme_constant_override("margin_"+edge,7)
+	b.add_child(margin)
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var content:=VBoxContainer.new()
+	content.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	content.add_theme_constant_override("separation",2)
+	margin.add_child(content)
+	var heading:=D.row(content,true,6)
+	var caption:=label(ui,heading,title,13,tint,true)
+	caption.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	label(ui,heading,Calendar.date_text(int(event.get("day",0))),11,D.MUTED)
+	var desc:=label(ui,content,subtitle,12,INK)
+	desc.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	desc.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+
 static func build_team_life(ui,parent: Control,key: String,own: bool) -> void:
 	var c: Dictionary=ui.career
 	var panel:=surface(ui,parent,true)
 	panel.name="TeamLifePanel"
 	label(ui,panel,"ЖИЗНЬ КОМАНДЫ  /  РАСПИСАНИЕ",19,INK,true)
+	var detail:=surface(ui,parent,true)
+	detail.name="TeamLifeEventDetail"
+	detail.visible=false
 	var week:=D.row(panel,false,6)
 	var appointments:=TeamLife.day_sessions(c,key,int(c["day"]))
 	if appointments.is_empty(): label(ui,week,"Сегодня нет командных занятий",12,D.MUTED)
 	for slot in appointments:
-		var tile:=surface(ui,week)
-		label(ui,tile,TeamLife.focus_label(slot,ui.ui_language=="ru"),12,LIME,true)
+		var kind:=str(slot.get("kind","TRAIN"))
 		var at:=int(slot.get("start",TeamLife.TIME))
-		var timing:=Calendar.clock_text(at)+" — "+Calendar.clock_text(at+int(slot.get("duration",90)))
-		if slot["kind"]=="SCRIM": timing+=" "+"(план)"
-		label(ui,tile,timing,15,INK,true)
+		var duration:=int(slot.get("duration",100 if kind=="SCRIM" else 90))
+		var heading:=TeamLife.focus_label(slot,ui.ui_language=="ru")
+		var timing:=Calendar.clock_text(at)+" — "+Calendar.clock_text(at+duration)
+		var tile:=Button.new()
+		tile.name="TeamLifeSession_%d"%at
+		tile.text=""
+		tile.custom_minimum_size=Vector2(0,54)
+		tile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		tile.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+		tile.tooltip_text="Открыть составы и детали занятия"
+		tile.add_theme_stylebox_override("normal",ui._make_style(Color("#142635"),Color("#3a6573"),6))
+		tile.add_theme_stylebox_override("hover",ui._make_style(Color("#203b4a"),D.CYAN,6))
+		tile.pressed.connect(_show_session_detail.bind(ui,detail,c,slot.duplicate(true),key))
+		week.add_child(tile)
+		var inset:=MarginContainer.new()
+		inset.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		for edge in ["left","right","top","bottom"]: inset.add_theme_constant_override("margin_"+edge,6)
+		tile.add_child(inset)
+		inset.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var tile_body:=VBoxContainer.new()
+		tile_body.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		tile_body.add_theme_constant_override("separation",2)
+		inset.add_child(tile_body)
+		label(ui,tile_body,heading,12,D.CYAN if kind=="SCRIM" else LIME,true)
+		label(ui,tile_body,timing+"  ·  ПОДРОБНОСТИ ↗",11,INK)
 	label(ui,panel,"Нужна свободная пятёрка; официальные матчи важнее.",12,D.MUTED)
 	var stats:=TeamLife.summary(c,key)
 	var tiles:=GridContainer.new()
@@ -281,31 +471,14 @@ static func build_team_life(ui,parent: Control,key: String,own: bool) -> void:
 			if t["key"]==key: continue
 			var rival: Dictionary=c.get("living_world",{}).get("mixes",{}).get(str(t["key"]),{})
 			label(ui,appointment,"Соперник: "+str(rival.get("name",t["key"])),13,D.CYAN,true)
-	elif own and not bool(TeamLife.state(c)["plan"].get("settled",false)) and Calendar.Dates.weekday(int(c["day"])) in [1,2,3,4]:
-		label(ui,panel,"На сегодня нет подтверждённого занятия",12,AMBER,true)
-	for event in stats.get("history",[]).slice(0,4):
-		var kind:=str(event["kind"])
-		var name:="Тренировка" if kind=="TRAIN" else "Пракк" if kind=="SCRIM" else "Отмена"
-		var history_row:=surface(ui,panel)
-		var h:=D.row(history_row,true,8)
-		var title:=label(ui,h,name,12,AMBER if kind=="MISSED" else LIME,true)
-		title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		label(ui,h,Calendar.date_text(int(event["day"])),11,D.MUTED)
-		label(ui,history_row,"Состав недоступен" if kind=="MISSED" else str(event["detail"]),14,INK,true)
-		var report: Dictionary=event.get("report",{})
-		if not report.is_empty():
-			var outcome:="ПОБЕДА" if bool(report["won"]) else "ПОРАЖЕНИЕ"
-			label(ui,history_row,outcome,12,LIME if bool(report["won"]) else Color("#ed8585"),true)
-			var board: Array=report.get("board",[])
-			if not board.is_empty():
-				var best: Dictionary=board[0]
-				label(ui,history_row,"Лучший в команде",11,D.MUTED)
-				var player_line:=D.row(history_row,true,5)
-				var link: Button=ui._profile_button(str(best["id"]),str(best["name"]),26,74)
-				link.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-				player_line.add_child(link)
-				label(ui,player_line,"%.2f  ·  %d–%d"%[float(best["rating"]),int(best["kills"]),int(best["deaths"])],12,D.CYAN,true)
-
+	var history: Array=stats.get("history",[])
+	label(ui,panel,"ИСТОРИЯ КОМАНДЫ · %d"%history.size(),14,INK,true)
+	if history.is_empty():
+		label(ui,panel,"Пока нет завершённых занятий и матчей.",12,D.MUTED)
+	else:
+		for i in range(history.size()):
+			var event: Dictionary=history[i]
+			_history_button(ui,panel,event,i,c,key,detail)
 static func build_promotion(ui,parent: Control,busy: bool) -> void:
 	var c: Dictionary=ui.career
 	var panel:=surface(ui,parent,true)
