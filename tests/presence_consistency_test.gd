@@ -4,6 +4,7 @@ const Data = preload("res://scripts/game_data.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
 const Activity = preload("res://scripts/npc_activity.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
+const FaceitUI = preload("res://scripts/faceit_ui.gd")
 
 func _initialize() -> void:
 	var c := Data.fresh_career()
@@ -50,6 +51,18 @@ func _initialize() -> void:
 	p["elo"]=700
 	assert(Rules.queue_elo_band(999)==0 and Rules.queue_elo_band(1000)==1)
 	assert(Rules.queue_elo_band(2000)==2 and Rules.queue_elo_band(3000)==3)
+	# AIM DUEL is a busy presence, not offline. Its UI tint and lifetime must
+	# agree with the exact reservation and stop when the real duel ends.
+	c["shared_faceit_queue"]["entries"].erase(str(p["id"]))
+	Activity.reserve_aim(p,day_found,minute_found,15)
+	assert(Rules.presence(c,str(p["id"]))=="AIM DUEL")
+	assert(FaceitUI.is_busy_presence("AIM DUEL"))
+	assert(FaceitUI.presence_color("AIM DUEL")==Color("#ffb35a"))
+	Activity.finish_aim(p,day_found,minute_found,15,7)
+	var duel_end: int=(day_found-1)*1440+minute_found+7
+	c["day"]=floori(float(duel_end)/1440.0)+1
+	c["calendar"]={"minute":posmod(duel_end,1440)}
+	assert(Rules.presence(c,str(p["id"]))=="ON BREAK","AIM DUEL must end at the settled match duration")
 	Activity.ledger(p)["until"] = (day_found-1)*1440+minute_found+30
 	assert(Rules.presence(c,str(p["id"]))=="ON BREAK")
 	assert(Rules.online_count(c)==0)
