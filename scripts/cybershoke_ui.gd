@@ -1,6 +1,7 @@
 extends RefCounted
 const Identity = preload("res://scripts/dm_visual_identity.gd")
 const LoadoutArt = preload("res://scripts/dm_loadout_art.gd")
+const ProfileHover = preload("res://scripts/profile_hover.gd")
 
 const AgeUI = preload("res://scripts/player_age_ui.gd")
 const World = preload("res://scripts/faceit_world.gd")
@@ -336,6 +337,7 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	tree.set_column_title_alignment(1,HORIZONTAL_ALIGNMENT_LEFT)
 	tree.set_column_title_alignment(2,HORIZONTAL_ALIGNMENT_LEFT)
 	tree.select_mode=Tree.SELECT_ROW
+	ProfileHover.attach_tree(tree,1,GREEN,true)
 	tree.item_mouse_selected.connect(func(_position: Vector2, mouse_button: int):
 		if mouse_button!=MOUSE_BUTTON_LEFT: return
 		var selected := tree.get_selected()
@@ -577,6 +579,7 @@ static func _build_records(ui,root: Control) -> void:
 	var tree := _table(box,[localize(ui,"Игрок","Player"),"ELO",localize(ui,"Карта","Map"),localize(ui,"Оружие","Weapon"),"K","D","K/D","HS%",localize(ui,"День","Day")],"DMRecords",330)
 	studio_tree(tree)
 	tree.select_mode=Tree.SELECT_ROW
+	ProfileHover.attach_tree(tree,0,GREEN,false)
 	tree.set_column_expand_ratio(0,3)
 	for col in range(1,tree.columns): tree.set_column_expand_ratio(col,1)
 	var summary := label("",14,PURPLE,true)
@@ -1781,7 +1784,7 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 		var leader := studio_button(place,"—",func(): pass,"DMSeasonLeader%d"%i)
 		leader.add_theme_font_size_override("font_size",21)
 		leader.alignment=HORIZONTAL_ALIGNMENT_LEFT
-		leader.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+		ProfileHover.button(leader,STUDIO_MINT)
 		leader.pressed.connect(func():
 			var id := str(leader.get_meta("profile_id",""))
 			if not id.is_empty(): ui.call_deferred("_dm_open_platform_profile",id))
@@ -1807,6 +1810,7 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 	var tree := _table(card,["#",localize(ui,"Игрок","Player"),localize(ui,"Статус","Status"),"min","K/D","HS%",localize(ui,"Очки","Points"),localize(ui,"Призовые","Prize")],"DMSeasonBoard",360)
 	studio_tree(tree)
 	tree.select_mode=Tree.SELECT_ROW
+	ProfileHover.attach_tree(tree,1,STUDIO_MINT,true)
 	tree.set_column_expand(0,false)
 	tree.set_column_custom_minimum_width(0,44)
 	for col in [2,3,4,5,6,7]:
@@ -1949,7 +1953,6 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 	tree.item_mouse_selected.connect(func(_position: Vector2,mouse_button: int):
 		if mouse_button==MOUSE_BUTTON_LEFT: open_selected.call())
 	tree.item_activated.connect(open_selected)
-	tree.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	render.call()
 
 static func _build_coach(ui,root: Control,s: Dictionary) -> void:

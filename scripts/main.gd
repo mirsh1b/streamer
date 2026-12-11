@@ -79,6 +79,7 @@ const Aim = preload("res://scripts/aim_hub.gd")
 const AimUI = preload("res://scripts/aim_hub_ui.gd")
 const DM = preload("res://scripts/cybershoke.gd")
 const DMUI = preload("res://scripts/cybershoke_ui.gd")
+const ProfileHover = preload("res://scripts/profile_hover.gd")
 var dm_tab := "SERVERS"
 var dm_server := 0
 var dm_weapon := "AK-47"
@@ -2630,6 +2631,13 @@ func _open_club_page(tag: String) -> void:
 	if is_instance_valid(page_scroll):
 		page_scroll.set_deferred("scroll_vertical",0)
 
+# Keep links recognisable without breaking each platform’s visual identity.
+func _profile_hover_color() -> Color:
+	if active_page=="CYBERSHOKE": return Color("#74e3cf")
+	if active_page=="AIM": return Color("#b39aff")
+	if faceit_workspace: return FaceitPortal.ORANGE
+	return ACCENT
+
 # Compact, keyboard-accessible link for tables which already have an avatar.
 # Empty slots remain plain non-interactive text.
 func _nickname_button(id: String, caption: String, font_size: int = 13, tint: Color = TEXT) -> Button:
@@ -2645,8 +2653,6 @@ func _nickname_button(id: String, caption: String, font_size: int = 13, tint: Co
 	button.custom_minimum_size = Vector2(0,font_size+4)
 	button.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
 	button.add_theme_stylebox_override("disabled",StyleBoxEmpty.new())
-	button.add_theme_stylebox_override("hover",_make_style(PANEL_ALT,ACCENT,0))
-	button.add_theme_stylebox_override("pressed",_make_style(PANEL_ALT,ACCENT,0))
 	button.add_theme_color_override("font_color",tint)
 	button.add_theme_color_override("font_disabled_color",tint)
 	button.add_theme_color_override("font_hover_color",ACCENT)
@@ -2655,6 +2661,7 @@ func _nickname_button(id: String, caption: String, font_size: int = 13, tint: Co
 	button.focus_mode = Control.FOCUS_NONE if button.disabled else Control.FOCUS_ALL
 	button.mouse_default_cursor_shape = Control.CURSOR_ARROW if button.disabled else Control.CURSOR_POINTING_HAND
 	button.tooltip_text = caption if button.disabled else caption+" · "+("Открыть профиль" if ui_language=="ru" else "Open profile")
+	ProfileHover.button(button,_profile_hover_color())
 	button.pressed.connect(Callable(self,"_open_context_profile").bind(id))
 	return button
 
@@ -3141,6 +3148,7 @@ func _profile_button(id: String, title: String, icon_size: int = 32, min_width: 
 	button.disabled = person.is_empty()
 	var age_hint := AgeUI.hint(person,int(career.get("day",1)),ui_language)
 	if not age_hint.is_empty(): button.tooltip_text += "\n"+age_hint
+	ProfileHover.button(button,_profile_hover_color())
 	return button
 
 
@@ -3240,6 +3248,8 @@ func _button(text_value: String, callback: Callable, accent: bool) -> Button:
 		CyberDesign.action(button, accent)
 	else:
 		InterfaceUI.SurfaceDetails.action(button,ACCENT)
+	if callback.get_method() in [&"_open_profile",&"_open_context_profile",&"_preview_profile"]:
+		ProfileHover.button(button,_profile_hover_color())
 	button.pressed.connect(callback)
 	return button
 
