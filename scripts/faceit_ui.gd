@@ -2953,6 +2953,10 @@ static func friendship_controls(ui, parent: Control, id: String) -> void:
 		var teammate_row := HFlowContainer.new()
 		parent.add_child(teammate_row)
 		teammate_row.add_child(ui._label("ТОВАРИЩ ПО КОМАНДЕ · ДРУГ FACEIT" if ui.ui_language=="ru" else "TEAMMATE · FACEIT FRIEND",12,GREEN,true))
+		var muted := Rules.is_muted(ui.career,id)
+		var mute_button: Button = ui._button("РАЗМЬЮТИТЬ" if muted else "ЗАГЛУШИТЬ",Callable(ui,"_set_npc_restriction").bind(id,"muted",not muted),false)
+		mute_button.disabled = ui.match_busy or ui.activity_busy
+		teammate_row.add_child(mute_button)
 		return
 	var status := Rules.friend_status(ui.career,id)
 	var reason := Rules.friend_request_reason(ui.career,id)
