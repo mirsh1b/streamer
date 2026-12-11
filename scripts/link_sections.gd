@@ -942,6 +942,7 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	_career_timeline(ui,parent,id,person)
 	_comparison_card(ui,parent,id,p)
 	_activity_feed(ui,parent,id,p)
+	_activity_calendar(ui,parent,id,p)
 	if LinkConnections.npc_visible(ui.career,p,"you") and Accounts.signed_in(ui.career): _guide_personal(ui,parent,id)
 	var bio_data: Dictionary=load("res://scripts/player_bio.gd").describe(p,str(ui.ui_language))
 	var bio_text := str(bio_data.get("text","")).strip_edges()
@@ -1318,6 +1319,185 @@ static func _comparison_card(ui,parent: Control,id: String,p: Dictionary) -> voi
 		label(detail,loc(ui,"— означает отсутствие доступных данных. Цвет выделяет большее значение, а не общего победителя.","— means unavailable data. Color highlights a larger value, not an overall winner."),12,MUTED)
 		detail.show()
 		toggle.text=loc(ui,"Свернуть сравнение","Collapse comparison"))
+
+# A calendar cell summarizes retained public evidence, never offline status.
+# Different units stay separate; the combined view counts active platforms.
+static func _calendar_credit(days: Dictionary,day: Variant,key: String,amount: int,first: int,today: int) -> void:
+	if not (day is int or day is float) or not is_finite(float(day)) or float(day)!=floorf(float(day)) or int(day)<first or int(day)>today or amount<=0: return
+	var d := int(day)
+	var entry: Dictionary=days.get(d,{})
+	entry[key]=int(entry.get(key,0))+amount
+	days[d]=entry
+
+static func _calendar_data(c: Dictionary,id: String,p: Dictionary,first: int,today: int) -> Dictionary:
+	var days := {}
+	var daily = preload("res://scripts/mode_daily_stats.gd")
+	for key in ["cybershoke","aim_hub"]:
+		var report: Dictionary=daily.report(c.get(key,{}),id,today,90)["days"]
+		for stamp in report:
+			var entry: Variant=report[stamp]
+			if not entry is Dictionary: continue
+			if key=="cybershoke":
+				var minutes := 0
+				for row in entry.get("weapons",{}).values():
+					if row is Array and row.size()>=4: minutes+=maxi(0,int(row[0]))
+				_calendar_credit(days,int(stamp),"dm",minutes,first,today)
+			else:
+				_calendar_credit(days,int(stamp),"aim",int(entry.get("played",0)),first,today)
+				_calendar_credit(days,int(stamp),"cups",int(entry.get("titles",0)),first,today)
+	var histories: Array=[]
+	if id=="you":
+		for slot in c.get("faceit_accounts",{}).get("own",{}):
+			var account: Variant=c["faceit_accounts"]["own"][slot]
+			if account is Dictionary and LinkConnections.own_public(account) and LinkConnections.own_connected(c,str(slot)):
+				histories.append(Accounts.value(c,str(slot),"history",[]))
+	elif LinkConnections.public_npc(c,p):
+		histories.append(p.get("history",[]))
+	for history in histories:
+		if not history is Array: continue
+		for row in history:
+			if not row is Dictionary or not row.get("won") is bool or bool(row.get("generated_history",false)) or row.has("prehistory_id"): continue
+			_calendar_credit(days,row.get("day"),"faceit",1,first,today)
+	var serials := {}
+	var maps: Array=c.get("pro_stats",{}).get("maps",[])
+	for raw in maps:
+		if raw is Dictionary and (raw.get("id") is int or raw.get("id") is float):
+			var serial := int(raw["id"])
+			serials[serial]=int(serials.get(serial,0))+1
+	var evidence = preload("res://scripts/identity_pro_evidence.gd")
+	for raw in maps:
+		if not raw is Dictionary or not raw.get("rows") is Array or int(raw.get("id",0))<=0 or int(serials.get(int(raw.get("id",0)),0))!=1: continue
+		var day: Variant=raw.get("day")
+		if not (day is int or day is float) or int(day)<first or int(day)>today: continue
+		var board: Array=[]
+		var played := false
+		for row in raw["rows"]:
+			if not row is Array or row.size()<11: break
+			board.append({"id":row[0],"team":row[2],"rating":row[9]})
+			if row[0]==id: played=true
+		if played and evidence.board_valid(board): _calendar_credit(days,day,"pro",1,first,today)
+	return days
+
+static func _calendar_level(entry: Dictionary,mode: int) -> int:
+	match mode:
+		1: return mini(4,int(entry.get("faceit",0)))
+		2:
+			var minutes := int(entry.get("dm",0))
+			return mini(4,ceili(float(minutes)/30.0))
+		3: return mini(4,maxi(int(entry.get("aim",0)),int(entry.get("cups",0))))
+		4: return mini(4,int(entry.get("pro",0)))
+	var total := 0
+	for key in ["faceit","dm","pro"]:
+		total+=int(int(entry.get(key,0))>0)
+	total+=int(int(entry.get("aim",0))>0 or int(entry.get("cups",0))>0)
+	return total
+
+static func _calendar_detail(ui,day: int,entry: Dictionary) -> String:
+	var calendar = preload("res://scripts/career_calendar.gd")
+	var date: String=calendar.display_date(day,str(ui.ui_language))
+	if entry.is_empty(): return date+" · "+loc(ui,"Нет доступных записей","No available records")
+	var parts := PackedStringArray()
+	if entry.has("faceit"): parts.append("FACEIT: "+loc(ui,"%d матч.","%d matches")%int(entry["faceit"]))
+	if entry.has("dm"): parts.append("DM: "+loc(ui,"%d мин.","%d min")%int(entry["dm"]))
+	if entry.has("aim"): parts.append("AIM: "+loc(ui,"%d дуэлей","%d duels")%int(entry["aim"]))
+	if entry.has("cups"): parts.append("AIM: "+loc(ui,"%d кубков","%d cups")%int(entry["cups"]))
+	if entry.has("pro"): parts.append("HLTV: "+loc(ui,"%d карт","%d maps")%int(entry["pro"]))
+	return date+" · "+" / ".join(parts)
+
+static func _calendar_skin(tint: Color,level: int,focused: bool=false) -> StyleBoxFlat:
+	var fill := Color("#202735") if level==0 else Color("#161e29").lerp(tint,0.22+0.19*level)
+	var skin := style(fill,tint if focused else fill.lightened(0.10))
+	skin.set_corner_radius_all(3)
+	skin.set_content_margin_all(0)
+	if focused:
+		skin.draw_center=false
+		skin.set_border_width_all(2)
+	return skin
+
+static func _activity_calendar(ui,parent: Control,id: String,p: Dictionary) -> void:
+	if id.is_empty() or id.begins_with("npc_alt_") or bool(p.get("is_alias",false)): return
+	var c: Dictionary=ui.career
+	var today := int(c.get("day",1))
+	var first := maxi(1,today-89)
+	var data := _calendar_data(c,id,p,first,today)
+	var card := _identity_card(parent,CYAN)
+	card.name="LinkActivityCalendar"
+	label(card,loc(ui,"Календарь активности","Activity calendar"),22,INK)
+	var calendar = preload("res://scripts/career_calendar.gd")
+	var dates = preload("res://scripts/career_dates.gd")
+	label(card,calendar.date_text(first)+" — "+calendar.date_text(today)+" · "+loc(ui,"до 90 игровых дней","up to 90 game days"),13,MUTED)
+	var filter := OptionButton.new()
+	filter.name="LinkActivityCalendarFilter"
+	for name in [loc(ui,"Все площадки","All platforms"),"FACEIT","CYBERSHOKE","AIM HUB","HLTV / PRO"]: filter.add_item(name)
+	card.add_child(filter)
+	var summary := label(card,"",15,INK)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_AUTO
+	scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	card.add_child(scroll)
+	var graph := HBoxContainer.new()
+	graph.add_theme_constant_override("separation",3)
+	scroll.add_child(graph)
+	var weekday_labels := VBoxContainer.new()
+	weekday_labels.add_theme_constant_override("separation",3)
+	graph.add_child(weekday_labels)
+	var header := label(weekday_labels,"",12,MUTED)
+	header.custom_minimum_size.y=22
+	for name in (["Пн","Вт","Ср","Чт","Пт","Сб","Вс"] if ui.ui_language=="ru" else ["M","T","W","T","F","S","S"]):
+		var day_label := label(weekday_labels,name,12,MUTED)
+		day_label.custom_minimum_size.y=19
+		day_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	var detail := Label.new()
+	detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	detail.add_theme_color_override("font_color",INK)
+	detail.add_theme_font_size_override("font_size",13)
+	var cells := {}
+	var start := first-int(dates.weekday(first))
+	for week_start in range(start,today+1,7):
+		var column := VBoxContainer.new()
+		column.add_theme_constant_override("separation",3)
+		graph.add_child(column)
+		var d: Dictionary=dates.date(maxi(first,week_start))
+		var month := str(d["month"]) if week_start==start or int(d["day"])<=7 else ""
+		var month_label := label(column,month,12,MUTED)
+		month_label.custom_minimum_size=Vector2(19,22)
+		month_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		for offset in range(7):
+			var day := week_start+offset
+			if day<first or day>today:
+				var blank := Control.new()
+				blank.custom_minimum_size=Vector2(19,19)
+				column.add_child(blank)
+				continue
+			var cell := Button.new()
+			cell.custom_minimum_size=Vector2(19,19)
+			cell.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+			var entry: Dictionary=data.get(day,{})
+			var tip := _calendar_detail(ui,day,entry)
+			cell.tooltip_text=tip
+			cell.pressed.connect(func(): detail.text=tip)
+			column.add_child(cell)
+			cells[day]=cell
+	card.add_child(detail)
+	detail.text=_calendar_detail(ui,today,data.get(today,{}))
+	var legend := label(card,"",12,MUTED)
+	var refresh := func(mode: int):
+		var tint: Color=[Color("#69d6a5"),Color("#ff864b"),CYAN,PURPLE,Color("#79b5e8")][mode]
+		var active := 0
+		for day in cells:
+			var cell: Button=cells[day]
+			var level := _calendar_level(data.get(day,{}),mode)
+			active+=int(level>0)
+			cell.add_theme_stylebox_override("normal",_calendar_skin(tint,level))
+			cell.add_theme_stylebox_override("hover",_calendar_skin(tint,level))
+			cell.add_theme_stylebox_override("pressed",_calendar_skin(tint,level))
+			cell.add_theme_stylebox_override("focus",_calendar_skin(tint,level,true))
+		summary.text=loc(ui,"Дней с записями: %d / %d","Days with records: %d / %d")%[active,today-first+1]
+		var notes := [loc(ui,"Яркость: число площадок (1–4)","Intensity: active platforms (1–4)"),loc(ui,"Яркость: 1–4+ матчей","Intensity: 1–4+ matches"),loc(ui,"Яркость: интервалы по 30 мин., максимум 4","Intensity: 30-min bands, capped at 4"),loc(ui,"Яркость: дуэли или кубки (1–4+)","Intensity: duels or cups (1–4+)"),loc(ui,"Яркость: 1–4+ официальных карт","Intensity: 1–4+ official maps")]
+		legend.text=str(notes[mode])+" · "+loc(ui,"Серый: нет доступных записей, не обязательно отдых.","Gray: no available records, not necessarily rest.")
+	filter.item_selected.connect(refresh)
+	refresh.call(0)
 
 static func _activity_feed(ui,parent: Control,id: String,p: Dictionary) -> void:
 	var c: Dictionary=ui.career
@@ -1881,6 +2061,7 @@ static func identity(ui, parent: Control) -> void:
 	_achievement_showcase(ui,right,"you",World.profile(ui.career,"you"))
 	_career_timeline(ui,right,"you",{})
 	_activity_feed(ui,right,"you",World.profile(ui.career,"you"))
+	_activity_calendar(ui,right,"you",World.profile(ui.career,"you"))
 	var privacy:=_identity_card(right,PURPLE)
 	label(privacy,loc(ui,"Приватность и личность","Privacy & identity"),19)
 	chip(privacy,loc(ui,"ТОЛЬКО ТЕБЕ","ONLY YOU"),PURPLE)
