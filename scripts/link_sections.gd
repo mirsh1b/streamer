@@ -1845,6 +1845,61 @@ static func _mode_connections(ui,parent: Control,id: String,p: Dictionary) -> vo
 	_platform_action(ui,aim,loc(ui,"Профиль 1×1 ↗","1v1 profile ↗"),Callable(ui,"_aim_open_platform_profile").bind(id),PURPLE)
 
 # Eight reusable thumbnail controls, loaded only when the gallery opens.
+# Lazy cover thumbnails use exactly the same artwork as the profile hero.
+static func _cover_gallery(ui,parent: Control,palette: OptionButton,cover: OptionButton,motif: OptionButton) -> void:
+	var toggle := button(ui,parent,loc(ui,"Галерея обложек","Cover gallery"),func(): pass,PURPLE)
+	toggle.name="LinkCoverGalleryToggle"
+	toggle.toggle_mode=true
+	var gallery := GridContainer.new()
+	gallery.name="LinkCoverGallery"
+	gallery.columns=2
+	gallery.add_theme_constant_override("h_separation",6)
+	gallery.add_theme_constant_override("v_separation",6)
+	parent.add_child(gallery)
+	gallery.hide()
+	var tiles: Array[Button]=[]
+	var previews: Array[TextureRect]=[]
+	for i in range(LINK_COVER_COUNT):
+		var tile := Button.new()
+		tile.custom_minimum_size=Vector2(90,60)
+		tile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		tile.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+		tile.tooltip_text=cover.get_item_text(i)
+		gallery.add_child(tile)
+		var art := TextureRect.new()
+		art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		art.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		tile.add_child(art)
+		art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		art.offset_left=4
+		art.offset_top=4
+		art.offset_right=-4
+		art.offset_bottom=-4
+		tile.pressed.connect(func():
+			cover.select(i)
+			cover.item_selected.emit(i))
+		tiles.append(tile)
+		previews.append(art)
+	var repaint := func():
+		if not gallery.visible: return
+		var tint: Color=LINK_ACCENTS[clampi(palette.selected,0,LINK_ACCENTS.size()-1)]
+		for i in range(tiles.size()):
+			previews[i].texture=_identity_banner(palette.selected,i,motif.selected)
+			for state in ["normal","hover","pressed","focus"]:
+				var skin := style(Color("#151b28"),tint if i==cover.selected or state!="normal" else Color("#39465b"))
+				skin.set_content_margin_all(0)
+				skin.set_corner_radius_all(5)
+				skin.set_border_width_all(3 if i==cover.selected or state=="focus" else 1)
+				if state=="focus": skin.draw_center=false
+				tiles[i].add_theme_stylebox_override(state,skin)
+	toggle.toggled.connect(func(open: bool):
+		gallery.visible=open
+		if open: repaint.call())
+	palette.item_selected.connect(func(_index: int): repaint.call())
+	cover.item_selected.connect(func(_index: int): repaint.call())
+	motif.item_selected.connect(func(_index: int): repaint.call())
+
 static func _avatar_gallery(ui,parent: Control,choice: OptionButton,accent: Color) -> void:
 	var toggle:=button(ui,parent,loc(ui,"Галерея аватаров","Avatar gallery"),func(): pass,accent)
 	toggle.name="LinkAvatarGalleryToggle"
@@ -1945,8 +2000,12 @@ static func identity(ui, parent: Control) -> void:
 	var top:=HBoxContainer.new()
 	top.add_theme_constant_override("separation",14)
 	hero.add_child(top)
-	var portrait:=LinkVisuals.avatar(Art.avatar("link_player",avatar_index),94,accent if registered else Color.TRANSPARENT)
-	top.add_child(portrait)
+	var portrait_frame := PanelContainer.new()
+	portrait_frame.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+	portrait_frame.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	top.add_child(portrait_frame)
+	var portrait:=LinkVisuals.avatar(Art.avatar("link_player",avatar_index),94)
+	portrait_frame.add_child(portrait)
 	var hero_photo:=portrait.get_child(0) as TextureRect
 	var info:=VBoxContainer.new()
 	info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -2044,6 +2103,7 @@ static func identity(ui, parent: Control) -> void:
 	motif.select(motif_index)
 	input_style(motif)
 	editor.add_child(motif)
+	_cover_gallery(ui,editor,palette,cover,motif)
 	label(editor,loc(ui,"Главная витрина","Featured showcase"),12,MUTED)
 	var showcase:=OptionButton.new()
 	showcase.name="LinkIdentityShowcasePreference"
@@ -2100,6 +2160,8 @@ static func identity(ui, parent: Control) -> void:
 		showcase.select(showcase_index)
 		choice.select(avatar_index+1)
 		palette.item_selected.emit(accent_index)
+		cover.item_selected.emit(banner_index)
+		motif.item_selected.emit(motif_index)
 		choice.item_selected.emit(avatar_index+1)
 		notice.hide(),MUTED)
 	reset.name="LinkIdentityReset"
@@ -2117,6 +2179,10 @@ static func identity(ui, parent: Control) -> void:
 			root.set_meta("link_visual_key",visual_key)
 			banner.texture=_identity_banner(selected,cover.selected,motif.selected)
 			identity_tag.add_theme_color_override("font_color",tint)
+			var portrait_skin := style(Color("#151b28"),tint)
+			portrait_skin.set_content_margin_all(3)
+			portrait_skin.set_corner_radius_all(13)
+			portrait_frame.add_theme_stylebox_override("panel",portrait_skin)
 			var frame:=hero.get_parent() as PanelContainer
 			var skin:=style(Color("#141d31"),tint.darkened(0.55))
 			skin.border_width_top=2
