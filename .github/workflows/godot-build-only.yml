@@ -1,4 +1,5 @@
 name: Godot build only
+# Asset-only and visual-content patches can use this export path without gameplay simulations or test suites.
 run-name: Godot 4.8 build-only / ${{ github.sha }}
 
 on:
