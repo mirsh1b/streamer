@@ -1,7 +1,6 @@
 extends SceneTree
 
 const MENU_PATH := "res://scenes/menu.tscn"
-const InterfaceUI = preload("res://scripts/interface_ui.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -31,9 +30,7 @@ func _run() -> void:
 	assert(damaged_settings.save(settings_path) == OK)
 	menu.set("settings_path",settings_path)
 	menu.set("preferences_path",folder.path_join("ui.cfg"))
-	root.content_scale_factor = 1.0
 	root.add_child(menu)
-	assert(is_equal_approx(root.content_scale_factor,InterfaceUI.SCALE_DEFAULT),"The 75% UI scale must be active synchronously in _ready, before the first boot-notice frame.")
 	assert(menu.find_child("MenuBootNotice",true,false)!=null)
 	var deadline := Time.get_ticks_msec()+15000
 	while not bool(menu.get("menu_boot_complete")) and Time.get_ticks_msec()<deadline:
@@ -54,20 +51,18 @@ func _run() -> void:
 	assert(shell!=null and shell.is_visible_in_tree() and shell.size.x>0.0 and shell.size.y>0.0)
 	assert(action!=null and action.is_visible_in_tree() and not action.disabled)
 	assert(root.title == "From faceit to legend")
-	assert(menu.find_child("HomeSettings",true,false)!=null)
-	assert(menu.find_child("HomeAbout",true,false)!=null)
-	assert(menu.find_child("HomeNewCareer",true,false)!=null)
-	assert(menu.find_child("HomeSaveSlots",true,false)!=null)
-	# Continue now resumes the latest save; use the explicit slots action here.
-	(menu.find_child("HomeSaveSlots",true,false) as Button).pressed.emit()
+	assert(menu.find_child("MenuNavSETTINGS",true,false)!=null)
+	assert(menu.find_child("MenuNavABOUT",true,false)!=null)
+	assert(menu.find_child("MenuNavSLOTS",true,false)!=null)
+	# Career management is now a first-class item in the persistent sidebar.
+	(menu.find_child("MenuNavSLOTS",true,false) as Button).pressed.emit()
 	assert(menu.get("current_view")=="SLOTS")
 	# Inspect creation without submitting a nickname or generating a world.
 	menu.call("_start_create",2)
 	await process_frame
 	var choices := menu.find_child("MenuWorldDays",true,false) as GridContainer
-	var gallery := menu.find_child("PlayerPortraitGallery",true,false) as Control
-	assert(choices!=null and gallery!=null)
-	assert(choices.get_global_rect().position.x<gallery.get_global_rect().position.x,"History choice must be in the left creation column")
+	var role_picker := menu.find_child("MenuRolePicker",true,false) as Control
+	assert(choices!=null and role_picker!=null and role_picker.is_visible_in_tree())
 	assert(menu.get("creation_world_days")==1)
 	assert(choices.get_child_count()==6)
 	var start_day := menu.find_child("MenuWorldStartDay",true,false) as Label

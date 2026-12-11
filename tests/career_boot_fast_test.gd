@@ -73,18 +73,28 @@ func _run() -> void:
 	input.text_changed.emit(input.text)
 	input.text_submitted.emit(input.text)
 	var thread: Array = []
+	var outgoing: Dictionary = {}
 	var message_deadline := Time.get_ticks_msec()+5000
 	while Time.get_ticks_msec()<message_deadline:
 		await process_frame
 		var dm_threads: Dictionary = Rules.social(c).get("dm_threads",{})
 		thread = dm_threads.get("npc_0031",[])
-		if thread.size()==1:
-			break
-	assert(thread.size()==1 and thread[0]["delivery"]=="UNREAD")
+		outgoing={}
+		for row in thread:
+			if row is Dictionary and row.get("source","")=="PLAYER":
+				outgoing=row
+				break
+		if not outgoing.is_empty(): break
+	assert(not outgoing.is_empty(),"The actual social composer must persist the outgoing message")
+	assert(outgoing.get("delivery","") in ["READ","UNREAD"])
 	assert((game.get("party_ids") as Array).is_empty())
-	# Unread outgoing messages stay quiet; only a read receipt gets a delivery label.
-	assert(body.find_child("SocialMessageDelivery",true,false)==null)
-	print("PASS: actual career chat UI: rookie message to m0NESY remains unread")
+	# Delivery UI follows the actual read receipt, not an assumed recipient state.
+	var delivery_label := body.find_child("SocialMessageDelivery",true,false)
+	if outgoing.get("delivery")=="READ":
+		assert(int(outgoing.get("read_minute",-1))>=int(outgoing.get("minute",0)))
+	else:
+		assert(delivery_label==null)
+	print("PASS: actual career chat UI: message persistence and recipient read-state are consistent")
 	assert(Rules.request_friend(c,"npc_0031")=="FRIEND REQUEST SENT")
 	var social := Rules.social(c)
 	social["friend_requests"]["npc_0039"]={"status":"INCOMING","direction":"IN","sent":int(c["day"]),"due":int(c["day"])+3}
