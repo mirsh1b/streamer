@@ -47,7 +47,18 @@ func _run() -> void:
 	game=(load("res://scenes/main.tscn") as PackedScene).instantiate()
 	game.set("preferences_path",path+".cfg")
 	root.add_child(game)
-	assert(bool(game.get("startup_complete")))
+	# Career boot now yields between restoration stages. Wait for the
+	# actual terminal startup state, not just scene insertion.
+	var boot_deadline := Time.get_ticks_msec()+90000
+	while not bool(game.get("startup_finished")) and Time.get_ticks_msec()<boot_deadline:
+		await process_frame
+	if not bool(game.get("startup_complete")):
+		push_error("Career startup failed: "+str(game.get("startup_stage")))
+		game.queue_free()
+		await process_frame
+		quit(1)
+		return
+	await process_frame
 	game.set("clock_running",false)
 	game.call("_set_ui_preferences","ru",1.0,false,false)
 	var career: Dictionary=game.get("career")
