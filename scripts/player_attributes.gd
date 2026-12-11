@@ -21,6 +21,7 @@ const MATCH_OVERFLOW_RATES := [0.30,0.18,0.10,0.07,0.04,0.03,0.02]
 const MATCH_SOURCES := ["FACEIT","TEAM","TRIAL","TOURNAMENT","AMATEUR"]
 const SOURCE_UNITS := {"FOCUS":1.0,"ROLE":0.9,"FACEIT":0.8,"TEAM":0.95,"TRIAL":0.85,"TOURNAMENT":1.0,"AMATEUR":0.85,"AIM_DUEL":0.18,"DEATHMATCH":0.045}
 const TALENT_VERSION := 4
+const HISTORY_LIMIT := 36
 const Nicknames = preload("res://scripts/npc_nicknames.gd")
 const Birthdays = preload("res://scripts/real_player_birthdays.gd")
 const Streamers = preload("res://scripts/russian_streamers.gd")
@@ -507,6 +508,7 @@ static func ensure(profile: Dictionary, identity: String = "", refresh_age: bool
 		_migrate_signature_progress(profile,existing,identity)
 		ProGame.ensure(profile,existing,identity)
 		profile["skill"] = overall(existing)
+		record_history(profile,int(profile.get("day",existing.get("age_day",1))))
 		return existing
 	var base := clampf(float(profile.get("skill", 34.0)), 0.0, 100.0)
 	var id := identity if not identity.is_empty() else str(profile.get("id", "you"))
@@ -534,6 +536,7 @@ static func ensure(profile: Dictionary, identity: String = "", refresh_age: bool
 	_migrate_signature_progress(profile,data,identity)
 	ProGame.ensure(profile,data,identity)
 	profile["skill"] = overall(data)
+	record_history(profile,int(profile.get("day",data.get("age_day",1))))
 	return data
 
 # Apply an explicitly versioned real-player calibration to legacy saves without resetting earned progress.
@@ -755,6 +758,7 @@ static func _player_growth(profile: Dictionary, data: Dictionary, source: String
 	ledger["last"] = {"source":source,"units":credit,"gain":total / 10.0,"quality":quality,"attributes":gains}
 	_record_peak(data)
 	profile["skill"] = overall(data)
+	record_history(profile)
 	return credit
 
 static func train(profile: Dictionary, focus: String, intensity: float = 1.0) -> bool:
@@ -786,6 +790,7 @@ static func practice(profile: Dictionary, map_name: String, role: String, rating
 		var growth := gain * 0.65 * credit * clampf((cap-old_map)/40.0,0.0,1.0)
 		data["maps"][map_name] = snappedf(minf(maxf(old_map,cap),old_map+growth),0.001)
 	profile["skill"] = overall(data)
+	record_history(profile)
 
 
 # The calendar is authoritative. Migrate the former static age without resetting skills.
@@ -910,6 +915,7 @@ static func sync_age(profile: Dictionary, day: int, decay: bool = true) -> Dicti
 				data["peak_reached_age"]=int(data["age"])
 				data["peak_age"]=int(data["age"])
 	profile["skill"] = overall(data)
+	record_history(profile,day)
 	# Return the exact normalized object so daily callers do not immediately
 	# run the full schema/migration pass a second time for the same player.
 	return data
@@ -917,6 +923,173 @@ static func sync_age(profile: Dictionary, day: int, decay: bool = true) -> Dicti
 static func training_pace(data: Dictionary) -> float:
 	var days := maxi(90, int(data["age_day"]) - int(data["training_start_day"]) + 1)
 	return float(data["training_units"]) / float(days)
+
+static func history_snapshot(data: Dictionary, day: int) -> Dictionary:
+	var attributes: Dictionary = data.get("attributes",{}) if data.get("attributes",{}) is Dictionary else {}
+	var maps: Dictionary = data.get("maps",{}) if data.get("maps",{}) is Dictionary else {}
+	var attribute_values: Dictionary = {}
+	var map_values: Dictionary = {}
+	for key in MECHANICS+MENTAL:
+		var value: Variant = attributes.get(key)
+		if not _finite_number(value):
+			return {}
+		attribute_values[key] = clampf(float(value),0.0,100.0)
+	for key in MAPS:
+		var value: Variant = maps.get(key)
+		if not _finite_number(value):
+			return {}
+		map_values[key] = clampf(float(value),0.0,100.0)
+	var current_ovr := snappedf(average(attribute_values,MECHANICS+MENTAL),0.1)
+	return {
+		"day":maxi(1,day),
+		"ovr":current_ovr,
+		"age":maxi(0,int(data.get("age",0))),
+		"potential":peak_capacity(data),
+		"consistency":clampf(float(data.get("consistency",60.0)),0.0,100.0),
+		"age_ceiling":age_ceiling(data),
+		"peak_age":maxi(0,int(data.get("peak_age",0))),
+		"peak_ovr":clampf(float(data.get("peak_ovr",current_ovr)),0.0,99.0),
+		"training_sessions":maxi(0,int(data.get("training_sessions",0))),
+		"training_pace":training_pace(data),
+		"pro_game_xp":maxf(0.0,float(data.get("pro_game_xp",0.0))),
+		"attributes":attribute_values,
+		"maps":map_values
+	}
+
+
+static func _normalize_history(data: Dictionary) -> Array:
+	var raw: Variant = data.get("history_v1",[])
+	var rows: Array = []
+	if raw is Array:
+		for candidate in raw:
+			if not candidate is Dictionary:
+				continue
+			var attributes: Variant = candidate.get("attributes",{})
+			var maps: Variant = candidate.get("maps",{})
+			if not attributes is Dictionary or not maps is Dictionary:
+				continue
+			var valid := true
+			for key in ["day","ovr","age","potential","consistency","age_ceiling","peak_age","peak_ovr","training_sessions","training_pace","pro_game_xp"]:
+				if not _finite_number(candidate.get(key)):
+					valid = false
+					break
+			if not valid or int(candidate["day"])<1:
+				continue
+			for key in MECHANICS+MENTAL:
+				if not _finite_number(attributes.get(key)):
+					valid = false
+					break
+			if not valid:
+				continue
+			for key in MAPS:
+				if not _finite_number(maps.get(key)):
+					valid = false
+					break
+			if not valid:
+				continue
+			var row := {
+				"day":int(candidate["day"]),
+				"ovr":clampf(float(candidate["ovr"]),0.0,99.0),
+				"age":maxi(0,int(candidate["age"])),
+				"potential":clampf(float(candidate["potential"]),0.0,99.0),
+				"consistency":clampf(float(candidate["consistency"]),0.0,100.0),
+				"age_ceiling":clampf(float(candidate["age_ceiling"]),0.0,99.0),
+				"peak_age":maxi(0,int(candidate["peak_age"])),
+				"peak_ovr":clampf(float(candidate["peak_ovr"]),0.0,99.0),
+				"training_sessions":maxi(0,int(candidate["training_sessions"])),
+				"training_pace":maxf(0.0,float(candidate["training_pace"])),
+				"pro_game_xp":maxf(0.0,float(candidate["pro_game_xp"])),
+				"attributes":{},
+				"maps":{}
+			}
+			for key in MECHANICS+MENTAL:
+				row["attributes"][key]=clampf(float(attributes[key]),0.0,100.0)
+			for key in MAPS:
+				row["maps"][key]=clampf(float(maps[key]),0.0,100.0)
+			var inserted := false
+			for index in range(rows.size()):
+				if int(rows[index]["day"])==int(row["day"]):
+					rows[index]=row
+					inserted=true
+					break
+				if int(rows[index]["day"])>int(row["day"]):
+					rows.insert(index,row)
+					inserted=true
+					break
+			if not inserted:
+				rows.append(row)
+	while rows.size()>HISTORY_LIMIT:
+		rows.pop_front()
+	data["history_v1"]=rows
+	data["history_version"]=1
+	return rows
+
+
+# Stores only the controlled player's compact daily development record.
+# Existing saves start with an honest baseline; no unrecorded past is fabricated.
+static func record_history(profile: Dictionary, day: int = -1) -> void:
+	if str(profile.get("id","you"))!="you":
+		return
+	var value: Variant = profile.get("development",{})
+	if not value is Dictionary or value.is_empty():
+		return
+	var data: Dictionary = value
+	var target_day := maxi(1,day if day>0 else int(profile.get("day",data.get("age_day",1))))
+	var snapshot := history_snapshot(data,target_day)
+	if snapshot.is_empty():
+		return
+	var history: Array = data["history_v1"] if int(data.get("history_version",0))==1 and data.get("history_v1") is Array else _normalize_history(data)
+	var inserted := false
+	for index in range(history.size()):
+		var entry: Variant = history[index]
+		if not entry is Dictionary:
+			continue
+		var existing_day := int(entry.get("day",-1))
+		if existing_day==target_day:
+			if entry==snapshot:
+				return
+			history[index]=snapshot
+			inserted=true
+			break
+		if existing_day>target_day:
+			history.insert(index,snapshot)
+			inserted=true
+			break
+	if not inserted:
+		history.append(snapshot)
+	while history.size()>HISTORY_LIMIT:
+		history.pop_front()
+	data["history_v1"]=history
+	data["history_version"]=1
+
+
+static func history_at(data: Dictionary, day: int) -> Dictionary:
+	var rows: Variant = data.get("history_v1",[])
+	if not rows is Array:
+		return {}
+	for entry in rows:
+		if entry is Dictionary and int(entry.get("day",-1))==day:
+			var snapshot := history_snapshot_from_entry(entry)
+			return snapshot
+	return {}
+
+
+static func history_snapshot_from_entry(entry: Dictionary) -> Dictionary:
+	var attributes: Variant = entry.get("attributes",{})
+	var maps: Variant = entry.get("maps",{})
+	if not attributes is Dictionary or not maps is Dictionary:
+		return {}
+	for key in MECHANICS+MENTAL:
+		if not _finite_number(attributes.get(key)):
+			return {}
+	for key in MAPS:
+		if not _finite_number(maps.get(key)):
+			return {}
+	for key in ["day","ovr","age","potential","consistency","age_ceiling","peak_age","peak_ovr","training_sessions","training_pace","pro_game_xp"]:
+		if not _finite_number(entry.get(key)):
+			return {}
+	return entry.duplicate(true)
+
 
 static func _note_training(data: Dictionary, units: float) -> void:
 	data["training_sessions"] = int(data["training_sessions"]) + 1
