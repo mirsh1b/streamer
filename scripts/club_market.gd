@@ -847,9 +847,12 @@ static func _sync_team_friend_links(c: Dictionary, s: Dictionary, index: Diction
 
 static func _sync_life(c: Dictionary, s: Dictionary, day: int, known_players: Dictionary = {}) -> void:
 	var life: Dictionary = c.get("living_world",{})
+	var index := _profile_index(c) if known_players.is_empty() else known_players
+	# FACEIT roster friendships must still sync in old saves that predate the
+	# Living World club ledger.
+	_sync_team_friend_links(c,s,index)
 	if life.is_empty() or not life.get("clubs", {}) is Dictionary:
 		return
-	var index := _profile_index(c) if known_players.is_empty() else known_players
 	var assigned := {}
 	var moved := {}
 	for tag in s["clubs"]:
@@ -861,7 +864,6 @@ static func _sync_life(c: Dictionary, s: Dictionary, day: int, known_players: Di
 		if life["clubs"].has(tag):
 			life["clubs"][tag]["roster"] = ids
 			life["clubs"][tag]["offer"] = {}
-	_sync_team_friend_links(c,s,index)
 	for p in index.values():
 		var id := str(p["id"])
 		var data: Dictionary = p.get("career_life",{})
