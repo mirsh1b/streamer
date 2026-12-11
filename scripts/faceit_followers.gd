@@ -66,13 +66,16 @@ static func ranks(c: Dictionary) -> Dictionary:
 # Exactly the same post-settlement ladder positions as ranks(), but only
 # for players whose performance can earn followers. Do not retain a cache
 # between matches: ELO and account ownership may change at every settlement.
-static func match_ranks(c: Dictionary,result: Dictionary) -> Dictionary:
+# Public callers retain the original broad rank lookup. Settlement may ask
+# only for ranks that could actually generate a follower under the rating model.
+static func match_ranks(c: Dictionary,result: Dictionary,reward_only: bool = false) -> Dictionary:
 	var board: Array = result.get("scoreboard",[])
 	if board.size()!=10 or int(result.get("round_count",result.get("rounds",[]).size()))<12:
 		return {}
 	var wanted := {}
 	for row in board:
-		if not float(row.get("rating",0.0))<1.30:
+		var minimum := minimum_rating(RatingV2.version_of(row)) if reward_only else 1.30
+		if not float(row.get("rating",0.0))<minimum:
 			wanted[str(row.get("id",""))]=true
 	if wanted.is_empty(): return {}
 	var entries := _rank_entries(c)
@@ -121,9 +124,12 @@ static func match_ranks(c: Dictionary,result: Dictionary) -> Dictionary:
 		if rank<=TOP_LIMIT: out[id]=rank
 	return out
 
+static func minimum_rating(version: int) -> float:
+	return 1.42 if version==RatingV2.CURRENT else 1.30
+
 static func chance(rank: int,rating: float,won: bool,is_mvp: bool,rounds: int,version: int=RatingV2.LEGACY) -> float:
 	# Fixed threshold shift from held-out V4 data, not a change to the earned rating.
-	var minimum := 1.42 if version==RatingV2.CURRENT else 1.30
+	var minimum := minimum_rating(version)
 	if rank<1 or rank>TOP_LIMIT or rounds<12 or rating<minimum:
 		return 0.0
 	var visibility := 1.0+0.9*float(TOP_LIMIT-rank)/float(TOP_LIMIT-1)
