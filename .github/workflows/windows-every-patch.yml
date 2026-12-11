@@ -11,6 +11,7 @@ on:
       # A repair to the compile gate's regression suite must also validate the release build.
       - 'tests/darknet_customer_test.gd'
       - 'tests/reliability_patch_test.gd'
+      - 'tools/build_native_payload.py'
   workflow_dispatch:
     inputs:
       full_validation:
@@ -42,7 +43,7 @@ env:
 # Local runner outages must never block the independent hosted schedule.
 concurrency:
   # One active and one pending per lane. The optional local lane never holds the cloud lane.
-  group: next-round-game-build-${{ github.event_name == 'schedule' && (github.event.schedule == '17 3 * * *' && 'daily-audit' || github.event.schedule == '8,38 * * * *' && 'scheduled-local' || 'scheduled-cloud') || format('pinned-{0}', github.run_id) }}
+  group: next-round-game-build-${{ github.event_name == 'schedule' && (github.event.schedule == '17 3 * * *' && 'daily-audit' || github.event.schedule == '8,38 * * * *' && 'scheduled-local' || 'scheduled-cloud') || format('snapshot-{0}-{1}-{2}', github.sha, github.event_name == 'push' && 'local' || inputs.export_runner || 'both', inputs.full_validation && 'full' || 'fast') }}
   cancel-in-progress: false
 
 jobs:
@@ -288,6 +289,18 @@ jobs:
           $ErrorActionPreference = 'Stop'
           python tools/fetch_skin_art.py
           if ($LASTEXITCODE -ne 0) { throw 'Skin artwork preparation failed' }
+      - name: Restore native payload cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: generated/native_runtime
+          key: nr-native-v2-${{ runner.os }}-${{ runner.arch }}-${{ env.GODOT_VERSION }}-${{ hashFiles('experiments/native_core/**', 'tools/build_native_payload.py') }}
+      - name: Restore Godot imported resources
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: .godot/imported
+          key: nr-import-v1-${{ runner.os }}-${{ env.GODOT_VERSION }}-${{ hashFiles('assets/**', '**/*.import', 'project.godot', 'addons/**') }}
+          restore-keys: |
+            nr-import-v1-${{ runner.os }}-${{ env.GODOT_VERSION }}-
       - name: Import and export Windows x64 EXE
         env:
           MINGW_ROOT: ${{ steps.local-tools.outputs.msys_root || steps.mingw.outputs.msys2-location }}
