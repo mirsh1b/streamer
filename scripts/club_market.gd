@@ -456,6 +456,8 @@ static func free_agents(c: Dictionary) -> Array:
 			used[d["id"]] = true
 	var pool: Array = []
 	for p in c.get("faceit_players",[]):
+		if Special.is_identity(str(p.get("id",""))):
+			continue
 		if str(p.get("npc_category",""))!="ATHLETE" and LinkConnections.npc_pro_linkable(p) and not used.has(p["id"]) and not _ac_excluded(p) and (int(p["elo"]) >= 1400 or int(p.get("career_life",{}).get("released_day",0)) > 0):
 			pool.append(p)
 	pool.sort_custom(func(a: Dictionary,b: Dictionary): return float(a["skill"]) > float(b["skill"]))
