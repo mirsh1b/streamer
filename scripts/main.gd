@@ -88,6 +88,8 @@ var dm_style := "BALANCED"
 var dm_notice := ""
 var dm_waiting := false
 var dm_stop := false
+var dm_paused := true
+var dm_speed := 1.0
 
 var aim_mode := "RIFLE"
 var aim_tab := "DUELS"
@@ -4347,6 +4349,12 @@ func _faceit_busy_status() -> String:
 		return "ОТМЕНА ПОИСКА" if ui_language=="ru" else "CANCELLING SEARCH"
 	return "ПОИСК МАТЧА · ВРЕМЯ ИДЁТ" if ui_language=="ru" else "MATCH SEARCH · TIME RUNNING"
 
+func _dm_clock_active() -> bool:
+	return activity_busy and activity_name=="DEATHMATCH"
+
+func _dm_clock_available() -> bool:
+	return startup_complete and _dm_clock_active() and not dm_stop and not close_requested and not closing_career and not planner_running
+
 func _refresh_global_time_status(minute: int, room_clock: bool, night: bool, display_day: int = -1) -> void:
 	# A speed change or save notification must not jump the visual clock ahead.
 	if display_day<1 and activity_busy and activity_name=="END DAY / SLEEP" and morning_start_stamp>=0:
@@ -4362,10 +4370,11 @@ func _refresh_global_time_status(minute: int, room_clock: bool, night: bool, dis
 			status += " · " + _t("TIME PAUSED" if room_paused else "TIME RUNNING")
 		if activity_busy and activity_name=="DEATHMATCH":
 			if dm_waiting:
-				status += " · " + ("В очереди" if ui_language=="ru" else "Queued")
+				status += " · " + ("В очереди" if ui_language=="ru" else "Queued") + " · " + (_t("TIME PAUSED") if dm_paused else "%dx"%int(dm_speed))
 			else:
 				var dm_minutes := int(DM.state(career)["session"].get("minutes",0))
 				status += (" · %d мин" if ui_language=="ru" else " · %d min") % dm_minutes
+			status += " · " + (_t("TIME PAUSED") if dm_paused else "%dx"%int(dm_speed))
 		elif activity_busy:
 			status += " · %d%%" % activity_progress
 			if activity_name == "END DAY / SLEEP":
@@ -4389,8 +4398,10 @@ func _refresh_time_controls() -> void:
 	var room_clock := _playing_room()
 	var searching := match_busy and pending_lobby.is_empty() and not room_open and not queue_cancel_pending
 	var busy := not startup_complete or activity_busy or planner_running or (match_busy and not room_clock) or (room_clock and room_quick_sim)
-	var running := not room_paused if room_clock else clock_running
-	var shown_speed := room_speed if room_clock else clock_speed
+	var dm_clock := _dm_clock_active()
+	var dm_control := _dm_clock_available()
+	var running := not dm_paused if dm_clock else (not room_paused if room_clock else clock_running)
+	var shown_speed := dm_speed if dm_clock else (room_speed if room_clock else clock_speed)
 	var night := minute >= Calendar.NIGHT or minute < Calendar.MORNING
 	_refresh_global_time_status(minute,room_clock,night)
 	for index in range(clock_toggle_buttons.size()-1,-1,-1):
@@ -4406,13 +4417,13 @@ func _refresh_time_controls() -> void:
 			var search_clock := match_busy and pending_lobby.is_empty() and not room_open
 			button.text = ("ВРЕМЯ ИДЁТ" if ui_language=="ru" else "TIME RUNNING") if search_clock else _t("PAUSE TIME" if running else "CONTINUE TIME")
 			button.tooltip_text = ("Во время поиска мир продолжает жить. Отменить поиск можно в FACEIT." if ui_language=="ru" else "The world advances during search. Cancel the search in FACEIT.") if search_clock else button.text
-			button.disabled = busy
+			button.disabled = not dm_control if dm_clock else busy
 	for index in range(clock_speed_buttons.size()-1,-1,-1):
 		var button := clock_speed_buttons[index]
 		if not is_instance_valid(button) or button.is_queued_for_deletion():
 			clock_speed_buttons.remove_at(index)
 			continue
-		button.disabled = busy and not (searching and startup_complete and not activity_busy and not planner_running and not close_requested)
+		button.disabled = not dm_control if dm_clock else (busy and not (searching and startup_complete and not activity_busy and not planner_running and not close_requested))
 		button.set_pressed_no_signal(is_equal_approx(float(button.get_meta("clock_speed")), shown_speed))
 	for index in range(clock_sleep_buttons.size()-1,-1,-1):
 		var button := clock_sleep_buttons[index]
@@ -4443,6 +4454,11 @@ func _set_morning_speed(speed: float) -> void:
 
 
 func _set_clock_speed(speed: float) -> void:
+	if _dm_clock_active():
+		if _dm_clock_available() and speed in CLOCK_SPEEDS:
+			dm_speed = speed
+			_refresh_time_controls()
+		return
 	if not startup_complete or activity_busy or planner_running or not speed in CLOCK_SPEEDS:
 		return
 	if _playing_room():
@@ -4660,6 +4676,11 @@ func _flush_live_page_refresh() -> bool:
 
 
 func _toggle_clock() -> void:
+	if _dm_clock_active():
+		if _dm_clock_available():
+			dm_paused = not dm_paused
+			_refresh_time_controls()
+		return
 	if planner_running:
 		_cancel_calendar_simulation()
 		return
@@ -6111,6 +6132,19 @@ func _dm_alerts(enabled: bool) -> void:
 
 func _dm_leave() -> void:
 	dm_stop = true
+	_refresh_time_controls()
+
+# Pacing follows frame time, not an uninterruptible timer. Paused frames
+# never advance the calendar or accumulate training time.
+func _dm_wait_step() -> bool:
+	var remaining := 1.2*maxf(0.05,match_pacing_scale)
+	while remaining>0.0 or dm_paused:
+		await get_tree().process_frame
+		if dm_stop or close_requested or closing_career or not _dm_clock_active():
+			return false
+		if not dm_paused:
+			remaining -= get_process_delta_time()*dm_speed
+	return not dm_stop and not close_requested
 
 func _dm_enter(pro: bool = false) -> void:
 	if not startup_complete or match_busy or activity_busy or planner_running or not DM.reason(career).is_empty():
@@ -6136,6 +6170,8 @@ func _dm_enter(pro: bool = false) -> void:
 	activity_name = "DEATHMATCH"
 	activity_progress = 0
 	dm_stop = false
+	dm_paused = true
+	dm_speed = 1.0
 	dm_notice = ""
 	dm_waiting = not DM.can_join(career,dm_server)
 	if dm_waiting:
@@ -6147,8 +6183,7 @@ func _dm_enter(pro: bool = false) -> void:
 	while dm_waiting and not dm_stop:
 		if (pro and not DM.has_pro(career,dm_server)) or not DM.reason(career).is_empty() or wait_minutes>=60:
 			break
-		await get_tree().create_timer(1.2*maxf(0.05,match_pacing_scale)).timeout
-		if dm_stop:
+		if not await _dm_wait_step():
 			break
 		await _advance_clock(DM.STEP,false,[],true)
 		wait_minutes += DM.STEP
@@ -6161,14 +6196,17 @@ func _dm_enter(pro: bool = false) -> void:
 	var joined := not dm_stop and (not pro or (DM.tier(career)=="ELITE" and DM.has_pro(career,dm_server))) and DM.join(career,dm_server,dm_weapon,dm_style)
 	dm_waiting = false
 	if joined:
+		# Entering the server always requires an explicit resume, even after queueing.
+		dm_paused = true
 		var active: Dictionary = DM.state(career)["session"]
 		var target := int(get_meta("dm_target_minutes",0))
 		active["target_minutes"] = target if target in DMProgress.DURATIONS else 0
 		dm_notice = ""
 		_show_page("CYBERSHOKE")
 		while not dm_stop and DM.reason(career).is_empty() and not DMProgress.target_reached(active):
-			await get_tree().create_timer(1.2*maxf(0.05,match_pacing_scale)).timeout
-			if dm_stop or not DM.train_step(career):
+			if not await _dm_wait_step():
+				break
+			if not DM.train_step(career):
 				break
 			await _advance_clock(DM.STEP,true,[],true)
 			# DM.recover can restore completed training steps, never partial steps.
@@ -6181,6 +6219,8 @@ func _dm_enter(pro: bool = false) -> void:
 	else:
 		dm_notice = "Подключение отменено или нет места" if ui_language=="ru" else "Connection cancelled or no available slot"
 	dm_stop = false
+	dm_paused = true
+	dm_speed = 1.0
 	activity_busy = false
 	activity_name = ""
 	activity_progress = 0
