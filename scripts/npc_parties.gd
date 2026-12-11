@@ -126,7 +126,7 @@ static func interact(a: Dictionary,b: Dictionary,day: int,delta: int,played: boo
 	_store(b,a,row)
 	if remember and (before!=str(row["status"]) or before_tension<55 and int(row["tension"])>=55 or before_tension>25 and int(row["tension"])<=25):
 		BondMemory.observe(a,b,day,{"status":before,"tension":before_tension},row,"CONTACT")
-	if before=="FRIEND" and row["status"]=="FORMER": PublicFriends.revoke(a,b)
+	if before=="FRIEND" and row["status"]=="FORMER": PublicFriends.revoke(a,b,day)
 	return str(row["status"]) if before!=str(row["status"]) else ""
 
 static func friction(a: Dictionary,b: Dictionary) -> float:
@@ -158,7 +158,7 @@ static func review(a: Dictionary,b: Dictionary,day: int,remember: bool=true) -> 
 	_store(b,a,row)
 	if remember and (event=="FORMER" or before_tension>25 and int(row["tension"])<=25):
 		BondMemory.observe(a,b,day,{"status":"FRIEND","tension":before_tension},row,"REVIEW")
-	if event=="FORMER": PublicFriends.revoke(a,b)
+	if event=="FORMER": PublicFriends.revoke(a,b,day)
 	return event
 
 static func can_group(a: Dictionary,b: Dictionary,day: int,known_bond: Dictionary = {}) -> bool:
