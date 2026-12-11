@@ -143,3 +143,24 @@ Follow-up audit: compare otherwise identical decisions before and after a
 friend, former rival or tense contact joins; inspect empty roster neutrality,
 multiplier limits, identity privacy, save reloads and settled opponent
 history. No tests or simulations executed.
+
+## Persistent cup career and month archive
+
+The existing recent experience window remains limited to 12 settled cups;
+career statistics are stored separately under aim_hub.cup_career. Each
+recorded identity has lifetime totals, calendar-month totals, all-time mode
+totals and the first recorded day. Each aggregate tracks entries, titles,
+final appearances, competitive pairing wins, real entry fees, credited
+prizes, largest individual prize and largest winning field. Champions
+are included in finals. BYEs and forfeits do not count as played wins.
+The archive includes the human and NPCs under the same accounting rules.
+Only settled brackets with the retained fee snapshot and a confirmed
+champion contribute; the existing payout guard and per-event recent-record
+deduplication prevent duplicate accounting. No additional money is credited.
+Monthly buckets remain when the recent history rolls over. The career
+profile exposes the tracking start date, lifetime or selected calendar
+month, net earnings and personal records. All-time mode totals are shown
+in the lifetime view. The career selector is independent of the existing
+rolling duel-statistics period. No incomplete legacy history is invented or
+mixed into the tracked totals. The human also receives the same recent-cup
+result list. No tests or simulations were executed in this patch.
