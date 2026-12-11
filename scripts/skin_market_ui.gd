@@ -453,6 +453,9 @@ func refresh_from_clock() -> void:
 	if not embedded or not is_instance_valid(confirm) or not is_instance_valid(listing_dialog): return
 	if confirm.visible or listing_dialog.visible or ui.match_busy or ui.activity_busy or ui.planner_running: return
 	if last_clock_refresh_stamp==ui._live_page_stamp(): return
+	if market_view=="cases":
+		var cases := list.get_node_or_null("SkinCasesPanel")
+		if is_instance_valid(cases) and (bool(cases.get("busy")) or (is_instance_valid(cases.get("confirmation")) and cases.get("confirmation").visible)): return
 	refresh()
 
 func _view(next: String) -> void:
@@ -505,6 +508,7 @@ func refresh() -> void:
 		child.queue_free()
 	if is_instance_valid(inbox_button): inbox_button.text=loc("Предложения (%d)","Offers (%d)") % (0 if Peer.friend_offer(ui.career).is_empty() else 1)
 	if view_buttons.has("my_listings"): view_buttons["my_listings"].text=loc("Мои лоты (%d)","My listings (%d)")%Peer.player_listings(ui.career).size()
+	catalogue_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_SHOW_NEVER if market_view=="cases" else ScrollContainer.SCROLL_MODE_DISABLED
 	var catalogue_view := market_view in ["inventory","market"]
 	inspection_panel.visible=catalogue_view
 	facet_panel.visible=catalogue_view

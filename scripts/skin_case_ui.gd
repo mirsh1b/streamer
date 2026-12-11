@@ -144,6 +144,16 @@ func setup(ui: Control,page: Control) -> void:
 	skip_button.pressed.connect(_finish)
 	actions.add_child(skip_button)
 	_build_catalog()
+	var memory: Dictionary=page_ui.get_meta("skin_case_catalog_state",{})
+	choice=clampi(int(memory.get("choice",0)),0,2)
+	picker.select(choice)
+	catalog_page=maxi(0,int(memory.get("page",0)))
+	catalog_search.set_block_signals(true)
+	catalog_search.text=str(memory.get("query",""))
+	catalog_search.set_block_signals(false)
+	catalog_scope.select(clampi(int(memory.get("scope",0)),0,1))
+	catalog_rarity.select(clampi(int(memory.get("rarity",0)),0,catalog_rarity.item_count-1))
+	catalog_sort.select(clampi(int(memory.get("sort",0)),0,2))
 	confirmation=ConfirmationDialog.new()
 	confirmation.title=loc("Подтверждение открытия","Confirm opening")
 	confirmation.ok_button_text=loc("Открыть","Open")
@@ -237,6 +247,8 @@ func _card(id: String,wide: bool = false,catalogue: bool = false) -> PanelContai
 		image.free()
 		var fallback := _label(str(row.get("weapon","—")),15,tint)
 		fallback.custom_minimum_size.y=60 if catalogue else (58 if wide else 42)
+		fallback.autowrap_mode=TextServer.AUTOWRAP_OFF
+		fallback.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		fallback.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		fallback.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		col.add_child(fallback)
@@ -347,6 +359,8 @@ func _build_catalog() -> void:
 	for option in [catalog_scope,catalog_rarity,catalog_sort]:
 		option.item_selected.connect(func(_index: int): _catalog_filter_changed())
 	resized.connect(_fit_catalog,CONNECT_DEFERRED)
+	if is_instance_valid(page_ui.catalogue_scroll):
+		page_ui.catalogue_scroll.resized.connect(_fit_catalog,CONNECT_DEFERRED)
 
 func _catalog_filter_changed() -> void:
 	catalog_page=0
@@ -381,6 +395,8 @@ func _refresh_catalog() -> void:
 func _fit_catalog() -> void:
 	if not is_instance_valid(catalog_grid): return
 	var available := size.x-24.0
+	if is_instance_valid(page_ui.catalogue_scroll):
+		available=minf(available,page_ui.catalogue_scroll.size.x-40.0)
 	if available<=0: return
 	catalog_grid.columns=clampi(floori((available+7.0)/float(CATALOG_MIN_WIDTH+7)),1,8)
 
@@ -403,6 +419,7 @@ func _render_catalog() -> void:
 	catalog_page_label.text=loc("Страница %d / %d · %d–%d из %d","Page %d / %d · %d–%d of %d")%[catalog_page+1,pages,first+1 if end>0 else 0,end,catalog_ids.size()]
 	catalog_previous.disabled=catalog_page==0
 	catalog_next.disabled=catalog_page>=pages-1
+	page_ui.set_meta("skin_case_catalog_state",{"choice":choice,"page":catalog_page,"query":catalog_search.text,"scope":catalog_scope.selected,"rarity":catalog_rarity.selected,"sort":catalog_sort.selected})
 	_fit_catalog()
 	_fit_catalog.call_deferred()
 

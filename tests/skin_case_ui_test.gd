@@ -2,6 +2,7 @@ extends SceneTree
 const CasePanel = preload("res://scripts/skin_case_ui.gd")
 const Market = preload("res://scripts/skin_market.gd")
 const Cases = preload("res://scripts/skin_cases.gd")
+const Catalog = preload("res://scripts/skin_catalog.gd")
 const MarketPage = preload("res://scripts/skin_market_ui.gd")
 class MockHost extends Control:
 	var career := {"day":1,"player_name":"QA","elo":650,"pro_career":{"balance":100000},"faceit_players":[]}
@@ -32,6 +33,29 @@ func _run():
 	panel.setup(host,page)
 	await process_frame
 	assert(panel.case_cards.size()==3 and panel.triple_button!=null)
+	assert(panel.catalog_ids.size()==Catalog.ITEMS.size())
+	assert(panel.catalog_grid.get_child_count()==24)
+	assert(panel.strip.get_child_count()>0 and not panel.reel_marker.visible)
+	var seen := {}
+	while true:
+		for card in panel.catalog_grid.get_children():
+			assert(not seen.has(card.name))
+			seen[card.name]=true
+		if panel.catalog_next.disabled: break
+		panel.catalog_next.pressed.emit()
+	assert(seen.size()==Catalog.ITEMS.size(),"Every catalog item must be reachable")
+	panel.catalog_scope.select(1)
+	panel._catalog_filter_changed()
+	var expected_items := 0
+	for tier in range(5): expected_items+=Cases.pool(panel.choice,tier).size()
+	assert(panel.catalog_ids.size()==expected_items)
+	panel.catalog_scope.select(0)
+	panel.catalog_search.text="__not_a_skin__"
+	panel._catalog_filter_changed()
+	assert(panel.catalog_ids.is_empty() and panel.catalog_next.disabled)
+	panel.catalog_search.text=""
+	panel._catalog_filter_changed()
+	assert(panel.catalog_ids.size()==Catalog.ITEMS.size())
 	assert(ResourceLoader.exists("res://assets/cases/case_art.webp"))
 	# Exercise real page permission logic, not an always-true mock.
 	var initial_cash := Market.wallet(host.career)
