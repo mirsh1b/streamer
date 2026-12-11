@@ -6,7 +6,12 @@ const RED := Color("#ff7383")
 const WHITE := Color("#edf3fb")
 const MUTED := Color("#a5b1c5")
 const IMPACT := Color("#ffd17a")
-const ANIMATION_LENGTH := 0.82
+const ANIMATION_LENGTH := 1.20
+const TARGET_HP := 100
+const SHOT_START := 0.12
+const SHOT_INTERVAL := 0.12
+const SHOT_TRAVEL := 0.075
+const FALL_DURATION := 0.34
 
 var arena_texture: Texture2D
 var player_name := "ИГРОК"
@@ -85,7 +90,19 @@ func _draw() -> void:
     var has_event := not event_data.is_empty()
     var winner := int(event_data.get("winner", -1)) if has_event else -1
     var loser := int(event_data.get("loser", 1 - winner)) if has_event else -1
-    var fall := clampf((animation_elapsed - 0.34) / 0.43, 0.0, 1.0) if has_event else 0.0
+    var shots := maxi(1, int(event_data.get("shots", 1))) if has_event else 1
+    var damage_per_shot := maxi(1, int(event_data.get("damage_per_shot", ceili(float(TARGET_HP) / float(shots))))) if has_event else 1
+    var landed_shots := 0
+    var last_impact_time := SHOT_START
+    for shot_index in range(shots):
+        var impact_time := SHOT_START + float(shot_index) * SHOT_INTERVAL + SHOT_TRAVEL
+        if has_event and animation_elapsed >= impact_time:
+            landed_shots += 1
+            last_impact_time = impact_time
+    var applied_damage := mini(TARGET_HP, landed_shots * damage_per_shot)
+    var victim_health := clampf(1.0 - float(applied_damage) / float(TARGET_HP), 0.0, 1.0)
+    var fall_start := maxf(0.34, last_impact_time + 0.06) if has_event else ANIMATION_LENGTH
+    var fall := clampf((animation_elapsed - fall_start) / FALL_DURATION, 0.0, 1.0) if has_event and landed_shots >= shots else 0.0
     _draw_actor(left_base, BLUE, 1.0, has_event and loser == 0, fall)
     _draw_actor(right_base, RED, -1.0, has_event and loser == 1, fall)
 
@@ -93,9 +110,9 @@ func _draw() -> void:
     var right_health := 1.0
     if has_event:
         if loser == 0:
-            left_health = 1.0 - fall
+            left_health = victim_health
         elif loser == 1:
-            right_health = 1.0 - fall
+            right_health = victim_health
     _draw_health_bar(left_base.x, 34.0, left_health, BLUE)
     _draw_health_bar(right_base.x, 34.0, right_health, RED)
 
@@ -110,24 +127,26 @@ func _draw() -> void:
     var hit_offset := Vector2(0, -23) if zone == "HEAD" else (Vector2(0, 1) if zone == "BODY" else Vector2(0, 27))
     var hit_point := victim + hit_offset
     var muzzle := shooter + Vector2(direction * 23.0, -10.0)
-    if animation_elapsed < 0.30:
-        var shot_progress := clampf((animation_elapsed - 0.04) / 0.24, 0.0, 1.0)
-        var bullet_tip := muzzle.lerp(hit_point, shot_progress)
-        draw_line(muzzle, bullet_tip, Color(1.0, 0.82, 0.48, 0.94), 2.2, true)
-        draw_circle(bullet_tip, 2.4, Color(1.0, 0.94, 0.72, 0.96))
-    if animation_elapsed < 0.20:
-        var flash := 1.0 - animation_elapsed / 0.20
-        draw_circle(muzzle, 4.0 + flash * 5.0, Color(1.0, 0.68, 0.30, flash * 0.68))
-        draw_circle(muzzle, 2.0 + flash * 2.0, Color(1.0, 0.93, 0.72, flash))
+    for shot_index in range(shots):
+        var shot_time := SHOT_START + float(shot_index) * SHOT_INTERVAL
+        if animation_elapsed >= shot_time and animation_elapsed < shot_time + SHOT_TRAVEL:
+            var shot_progress := clampf((animation_elapsed - shot_time) / SHOT_TRAVEL, 0.0, 1.0)
+            var bullet_tip := muzzle.lerp(hit_point, shot_progress)
+            draw_line(muzzle, bullet_tip, Color(1.0, 0.82, 0.48, 0.94), 2.2, true)
+            draw_circle(bullet_tip, 2.4, Color(1.0, 0.94, 0.72, 0.96))
+            var flash := 1.0 - shot_progress
+            draw_circle(muzzle, 3.0 + flash * 4.0, Color(1.0, 0.68, 0.30, flash * 0.62))
 
-    if animation_elapsed >= 0.27:
-        var impact_fade := clampf(1.0 - (animation_elapsed - 0.27) / 0.48, 0.0, 1.0)
-        var ring_radius := 4.0 + (animation_elapsed - 0.27) * 34.0
+    if landed_shots > 0:
+        var impact_fade := clampf(1.0 - (animation_elapsed - last_impact_time) / 0.24, 0.0, 1.0)
+        var ring_radius := 4.0 + (animation_elapsed - last_impact_time) * 34.0
         draw_arc(hit_point, ring_radius, 0.0, TAU, 32, Color(1.0, 0.72, 0.34, impact_fade * 0.62), 1.4, true)
         for ray_index in range(8):
             var ray := Vector2.RIGHT.rotated(TAU * float(ray_index) / 8.0)
             draw_line(hit_point + ray * 3.0, hit_point + ray * (8.0 + 5.0 * impact_fade), Color(1.0, 0.70, 0.31, impact_fade), 1.8, true)
         draw_circle(hit_point, 3.0 + 3.0 * impact_fade, Color(1.0, 0.91, 0.66, impact_fade))
+        if animation_elapsed - last_impact_time < 0.24:
+            _draw_text("-%d HP" % damage_per_shot, hit_point + Vector2(0, -12.0 - float(landed_shots - 1) * 5.0), 10, IMPACT, HORIZONTAL_ALIGNMENT_CENTER, 72)
 
     var zone_label := "В ГОЛОВУ" if zone == "HEAD" else ("В КОРПУС" if zone == "BODY" else "ПО НОГАМ")
     var kill_label := "ХЕДШОТ" if zone == "HEAD" else ("ПОПАДАНИЕ В КОРПУС" if zone == "BODY" else "ПОПАДАНИЕ ПО НОГАМ")
@@ -141,10 +160,10 @@ func _draw() -> void:
     var killer := str(event_data.get("killer", player_name if winner == 0 else opponent_name))
     var killed := str(event_data.get("victim", opponent_name if winner == 0 else player_name))
     var weapon := str(event_data.get("weapon", "AK-47"))
-    var shots := maxi(1, int(event_data.get("shots", 1)))
+    var total_damage := maxi(0, int(event_data.get("total_damage", damage_per_shot * shots)))
     var bullet_caption := "ПУЛЯ" if shots == 1 else ("ПУЛИ" if shots in [2, 3, 4] else "ПУЛЬ")
     var reaction := int(event_data.get("reaction_ms", 0))
-    var detail := "%s  ·  %d %s  ·  %d МС" % [zone_label, shots, bullet_caption, reaction]
+    var detail := "%s  ·  %d × %d = %d УРОН  ·  %d МС" % [zone_label, damage_per_shot, shots, total_damage, reaction]
     _draw_text(detail, Vector2(w * 0.5, h - 30), 9, IMPACT, HORIZONTAL_ALIGNMENT_CENTER, w * 0.52)
     var feed_width := minf(w * 0.70, 620.0)
     var feed_rect := Rect2(Vector2((w - feed_width) * 0.5, h - 25.0), Vector2(feed_width, 20.0))

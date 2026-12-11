@@ -14,6 +14,20 @@ const ProCareer = preload("res://scripts/pro_career.gd")
 const Memories = preload("res://scripts/career_memories.gd")
 const Schema = preload("res://scripts/save_schema.gd")
 const MODES = ["RIFLE", "PISTOL", "AWP"]
+# Armor-adjusted reference damage for the cosmetic 1v1 kill-cam. These values
+# drive only the hit display/HP animation; they never alter round winners.
+const DUEL_TARGET_HP := 100
+const DUEL_DAMAGE_PER_SHOT := {
+	"AK-47":{"HEAD":111,"BODY":27,"LEGS":21},
+	"M4A1-S":{"HEAD":92,"BODY":26,"LEGS":20},
+	"M4A4":{"HEAD":92,"BODY":26,"LEGS":20},
+	"Galil AR":{"HEAD":92,"BODY":25,"LEGS":19},
+	"AWP":{"HEAD":459,"BODY":115,"LEGS":85},
+	"USP-S":{"HEAD":70,"BODY":35,"LEGS":26},
+	"Glock-18":{"HEAD":60,"BODY":30,"LEGS":22},
+	"Desert Eagle":{"HEAD":220,"BODY":53,"LEGS":40},
+	"P250":{"HEAD":96,"BODY":38,"LEGS":28}
+}
 const WEIGHTS = {
 	"RIFLE": {"aim": 0.30, "reaction": 0.16, "spray": 0.25, "movement": 0.12, "crosshair": 0.12, "clutch": 0.05},
 	"PISTOL": {"aim": 0.30, "reaction": 0.22, "movement": 0.20, "crosshair": 0.18, "clutch": 0.10},
@@ -875,15 +889,11 @@ static func _duel_round_visual_event(session: Dictionary, winner: int) -> Dictio
 		zone = "HEAD" if zone_roll < 0.28 else ("BODY" if zone_roll < 0.93 else "LEGS")
 	else:
 		zone = "HEAD" if zone_roll < 0.31 else ("BODY" if zone_roll < 0.93 else "LEGS")
-	var shots := 1
-	if mode != "AWP":
-		if zone == "HEAD":
-			shots = event_rng.randi_range(1, 2)
-		elif zone == "BODY":
-			shots = event_rng.randi_range(2, 5) if mode == "RIFLE" else event_rng.randi_range(2, 4)
-		else:
-			shots = event_rng.randi_range(3, 7)
-	return {"round":round_number,"winner":winner,"loser":1-winner,"weapon":weapon,"zone":zone,"shots":shots,"reaction_ms":event_rng.randi_range(145,285)}
+	var weapon_damage: Dictionary = DUEL_DAMAGE_PER_SHOT.get(weapon,DUEL_DAMAGE_PER_SHOT["AK-47"])
+	var damage_per_shot := maxi(1,int(weapon_damage.get(zone,weapon_damage.get("BODY",27))))
+	var shots := maxi(1,ceili(float(DUEL_TARGET_HP)/float(damage_per_shot)))
+	var total_damage := damage_per_shot*shots
+	return {"round":round_number,"winner":winner,"loser":1-winner,"weapon":weapon,"zone":zone,"shots":shots,"damage_per_shot":damage_per_shot,"total_damage":total_damage,"target_hp":DUEL_TARGET_HP,"reaction_ms":event_rng.randi_range(145,285)}
 
 # A single shared round engine keeps live duels and background NPC matches deterministic.
 static func play_duel_round(session: Dictionary) -> int:
