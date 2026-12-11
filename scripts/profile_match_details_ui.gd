@@ -103,8 +103,28 @@ static func _panel(parent: Control,fill: Color,edge: Color) -> VBoxContainer:
 	panel.add_child(body)
 	return body
 
+# Keep award animations, but reserve horizontal space instead of adding
+# a second line to a single player and stretching the entire scoreboard.
+static func _inline_award(button: Button,award: String,ru: bool) -> void:
+	if award.is_empty(): return
+	var badge:=MVPBadge.make(button,award,ru)
+	var width:=badge.get_combined_minimum_size().x
+	var height:=badge.get_combined_minimum_size().y
+	for state in ["normal","hover","pressed","hover_pressed","focus","disabled"]:
+		var original:=button.get_theme_stylebox(state)
+		var skin:=original.duplicate() as StyleBox
+		skin.content_margin_right=maxf(skin.get_content_margin(SIDE_RIGHT),width+10.0)
+		button.add_theme_stylebox_override(state,skin)
+	badge.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+	badge.offset_left=-width-5.0
+	badge.offset_right=-5.0
+	badge.offset_top=-height*0.5
+	badge.offset_bottom=height*0.5
+	button.tooltip_text+=" · "+MVPBadge.description(award,ru)
+	button.set_meta("match_award",award)
+
 static func _cell(ui,grid: GridContainer,message: String,width: int,tint: Color,fill: Color,strong: bool=false) -> Label:
-	var l := _label(ui,grid,message,15,tint,strong)
+	var l := _label(ui,grid,message,14,tint,strong)
 	l.add_theme_font_size_override("font_size",14)
 	l.autowrap_mode=TextServer.AUTOWRAP_OFF
 	l.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -142,7 +162,7 @@ static func _name_link(ui,window: Window,grid: GridContainer,p: Dictionary,selec
 		b.set_meta("grief_target",str(p["grief_target"]))
 	b.set_meta("profile_id",str(p["id"]))
 	b.set_meta("selected",selected)
-	b.custom_minimum_size=Vector2(160,27)
+	b.custom_minimum_size=Vector2(220,28)
 	b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	b.alignment=HORIZONTAL_ALIGNMENT_LEFT
 	b.clip_text=true
@@ -195,10 +215,16 @@ static func _elo_cell(ui,window: Window,grid: GridContainer,p: Dictionary,fill: 
 
 static func _table(ui,window: Window,parent: Control,board: Array,side: int,id: String,rounds: int,caption: String,score: int,tint: Color,mvp: String="",other: int=-1) -> void:
 	var team := board.filter(func(p): return int(p.get("team",-1))==side)
-	var box := _panel(parent,Color("#101c2c"),Color("#2e4965"))
+	var team_ink:=ResultBadge.tint(ResultBadge.outcome(score,other)) if other>=0 else tint
+	var box := _panel(parent,Color("#101c2c"),team_ink.darkened(0.60))
+	box.add_theme_constant_override("separation",2)
+	var skin: StyleBoxFlat=box.get_parent().get_theme_stylebox("panel").duplicate()
+	skin.border_width_left=3
+	skin.border_color=team_ink.darkened(0.35)
+	box.get_parent().add_theme_stylebox_override("panel",skin)
 	var head := HBoxContainer.new()
 	box.add_child(head)
-	var title := _hero_label(ui,head,caption,17,tint)
+	var title := _hero_label(ui,head,caption,15,team_ink)
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	ResultBadge.make(head,score,other,ui.ui_language=="ru")
 	_hero_label(ui,head,str(score),20,ResultBadge.tint(ResultBadge.outcome(score,other)) if other>=0 else tint)
@@ -222,7 +248,7 @@ static func _fill_table(ui,window: Window,grid: GridContainer,team: Array,id: St
 		var button := Button.new()
 		button.name="ProfileMatchSort_"+key
 		button.text=headings[i]+(" ↓" if state["descending"] else " ↑") if state["key"]==key else headings[i]
-		button.custom_minimum_size=Vector2(160 if widths[i]==0 else widths[i],25)
+		button.custom_minimum_size=Vector2(220 if widths[i]==0 else widths[i],24)
 		button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		button.clip_text=true
 		button.add_theme_font_size_override("font_size",12)
@@ -249,7 +275,7 @@ static func _fill_table(ui,window: Window,grid: GridContainer,team: Array,id: St
 			fill=fill.lerp(Color("#554020") if award=="MVP" else Color("#263b4e"),0.40)
 		_elo_cell(ui,window,grid,p,fill,ink)
 		var nick := _name_link(ui,window,grid,p,selected,ink,fill)
-		MVPBadge.attach_to_button(nick,award,ui.ui_language=="ru")
+		_inline_award(nick,award,ui.ui_language=="ru")
 		var role := RoleDisplay.recorded(p)
 		var role_cell := _cell(ui,grid,role,72,RoleDisplay.ink(role),fill,true)
 		role_cell.name="ProfileMatchRole_%d"%i
@@ -259,9 +285,12 @@ static func _fill_table(ui,window: Window,grid: GridContainer,team: Array,id: St
 		var after: Variant=p.get("elo_after")
 		var transition := "%s → %s"%[str(int(before)) if Analysis.number(before) else "—",str(int(after)) if Analysis.number(after) else "—"]
 		var tile := PanelContainer.new()
-		tile.custom_minimum_size=Vector2(150,30)
+		tile.custom_minimum_size=Vector2(150,28)
 		tile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		tile.add_theme_stylebox_override("panel",UI.surface(fill,fill,3))
+		var tile_skin:=UI.surface(fill,fill,3)
+		tile_skin.content_margin_top=0
+		tile_skin.content_margin_bottom=0
+		tile.add_theme_stylebox_override("panel",tile_skin)
 		grid.add_child(tile)
 		var movement := HBoxContainer.new()
 		movement.alignment=BoxContainer.ALIGNMENT_CENTER
@@ -273,7 +302,12 @@ static func _fill_table(ui,window: Window,grid: GridContainer,team: Array,id: St
 		var delta_ink := Analysis.delta_color(d)
 		var chip := PanelContainer.new()
 		chip.custom_minimum_size.x=38
-		chip.add_theme_stylebox_override("panel",UI.surface(Color("#172333").lerp(delta_ink,0.15),delta_ink.darkened(0.55),4))
+		var chip_skin:=UI.surface(Color("#172333").lerp(delta_ink,0.15),delta_ink.darkened(0.55),4)
+		chip_skin.content_margin_top=1
+		chip_skin.content_margin_bottom=1
+		chip_skin.content_margin_left=3
+		chip_skin.content_margin_right=3
+		chip.add_theme_stylebox_override("panel",chip_skin)
 		movement.add_child(chip)
 		var change := _label(ui,chip,Analysis.signed(d),12,delta_ink,true)
 		change.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -287,7 +321,8 @@ static func _fill_table(ui,window: Window,grid: GridContainer,team: Array,id: St
 			rating_tint=Editorial.WIN if value>=1.15 else Editorial.LOSS if value<0.85 else ink
 		if award=="MVP": rating_tint=MVPBadge.GOLD
 		elif award=="TEAM MVP": rating_tint=MVPBadge.SILVER
-		_cell(ui,grid,_metric(p,"rating",2),66,rating_tint,fill,true)
+		var rating_fill:=fill.lerp(rating_tint,0.12) if rating_tint!=ink else fill
+		_cell(ui,grid,_metric(p,"rating",2),66,rating_tint,rating_fill,true)
 
 static func _open_match_player(ui,window: Window,p: Dictionary) -> void:
 	if not is_instance_valid(window) or not window.visible: return
@@ -310,8 +345,13 @@ static func return_to_match(ui) -> bool:
 	return true
 
 static func _summary_metric(ui,parent: Control,title: String,value: String,tint: Color=WHITE) -> void:
-	var box:=_panel(parent,Color("#172538"),Color("#30465e"))
+	var box:=_panel(parent,Color("#172538").lerp(tint,0.05),Color("#30465e").lerp(tint,0.25))
 	box.add_theme_constant_override("separation",1)
+	var skin: StyleBoxFlat=box.get_parent().get_theme_stylebox("panel").duplicate()
+	skin.border_width_top=2
+	skin.border_color=tint.darkened(0.42)
+	box.get_parent().add_theme_stylebox_override("panel",skin)
+	box.get_parent().size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	var caption:=_label(ui,box,title,11,MUTED,true)
 	caption.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	var amount:=_hero_label(ui,box,value,22,tint)
@@ -366,11 +406,15 @@ static func open(ui,profile: Dictionary,entry: Dictionary,frozen: Dictionary={})
 	header.name="ProfileMatchPinnedHeader"
 	header.add_theme_constant_override("separation",4)
 	outer.add_child(header)
+	var navigation_row:=HBoxContainer.new()
+	navigation_row.add_theme_constant_override("separation",6)
+	outer.add_child(navigation_row)
 	var nav:=HFlowContainer.new()
+	nav.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	nav.name="ProfileMatchNavigation"
 	nav.add_theme_constant_override("h_separation",4)
 	nav.add_theme_constant_override("v_separation",3)
-	outer.add_child(nav)
+	navigation_row.add_child(nav)
 	var scroll := ScrollContainer.new()
 	scroll.name="ProfileMatchScroll"
 	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
@@ -501,12 +545,13 @@ static func open(ui,profile: Dictionary,entry: Dictionary,frozen: Dictionary={})
 	show_view.call("TABLE")
 	var close: Button=ui._button(loc(ui,"Закрыть","Close"),close_window,true)
 	close.name="ProfileMatchClose"
-	close.custom_minimum_size=Vector2(220,30)
-	close.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+	close.custom_minimum_size=Vector2(106,30)
+	close.size_flags_horizontal=Control.SIZE_SHRINK_END
+	close.size_flags_vertical=Control.SIZE_SHRINK_BEGIN
 	close.add_theme_stylebox_override("normal",UI.surface(Color("#e84e00"),ORANGE,5))
 	close.add_theme_stylebox_override("hover",UI.surface(ORANGE,Color("#ffac72"),5))
 	close.add_theme_color_override("font_color",Color.WHITE)
 	close.add_theme_color_override("font_hover_color",Color.WHITE)
-	outer.add_child(close)
+	navigation_row.add_child(close)
 	var viewport: Vector2=ui.get_viewport_rect().size
 	window.popup_centered(Vector2i(maxi(1,mini(1360,int(viewport.x)-32)),maxi(1,mini(900,int(viewport.y)-54))))
