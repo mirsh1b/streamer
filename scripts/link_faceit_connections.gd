@@ -331,7 +331,7 @@ static func visible_npc_alts(c: Dictionary,id: String,viewer: String) -> Array:
 		var slot := str(key)
 		var uid := str(row.get("account_uid",slot))
 		if not npc_alt_visible(c,id,slot,uid,viewer): continue
-		out.append({"slot":slot,"uid":uid,"name":str(row.get("name","FACEIT")),"elo":int(row.get("elo",650)),"matches":int(row.get("matches",0))})
+		out.append({"slot":slot,"uid":uid,"name":str(row.get("name","FACEIT")),"elo":int(row.get("elo",650)),"matches":int(row.get("matches",0)),"public":row.get("link_public_uid")==uid})
 	return out
 
 # Shared relationship gate for voluntary consent. A friendship is never

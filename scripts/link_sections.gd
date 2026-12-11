@@ -1004,6 +1004,8 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	other_modes.add_theme_constant_override("separation",10)
 	cards.add_child(other_modes)
 	if LinkConnections.npc_visible(ui.career,p,"you"):
+		var published := LinkConnections.public_npc(ui.career,p)
+		chip(face,loc(ui,"Публичная привязка","Public connection") if published else loc(ui,"Раскрыт вам лично","Shared privately with you"),CYAN if published else PURPLE)
 		var face_rating: Variant=p.get("elo",null)
 		var rating_row := HBoxContainer.new()
 		face.add_child(rating_row)
@@ -1023,8 +1025,15 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	if not disclosed_alts.is_empty():
 		label(face,loc(ui,"Раскрытые аккаунты","Disclosed accounts"),15,INK)
 		for alt in disclosed_alts:
-			label(face,str(alt["name"])+" · %d ELO · "%int(alt["elo"])+loc(ui,"%d матчей","%d matches")%int(alt["matches"]),13,INK)
-			_platform_action(ui,face,loc(ui,"Открыть аккаунт ↗","Open account ↗"),Callable(ui,"_faceit_open_platform_profile").bind(str(alt["slot"]),str(alt["uid"])),Color("#ff864b"))
+			var account_card := _identity_card(face,Color("#ff864b"))
+			var is_public := bool(alt.get("public",false))
+			chip(account_card,loc(ui,"Публичный аккаунт","Public account") if is_public else loc(ui,"Раскрыт вам лично","Shared privately with you"),CYAN if is_public else PURPLE)
+			label(account_card,str(alt["name"]),19,INK)
+			var account_stats := HBoxContainer.new()
+			account_card.add_child(account_stats)
+			account_stats.add_child(load("res://scripts/faceit_level_badge.gd").make(int(alt["elo"]),ui.ui_language=="ru",28.0))
+			label(account_stats,"%d ELO · "%int(alt["elo"])+loc(ui,"%d матчей","%d matches")%int(alt["matches"]),14,INK)
+			_platform_action(ui,account_card,loc(ui,"Открыть аккаунт ↗","Open account ↗"),Callable(ui,"_faceit_open_platform_profile").bind(str(alt["slot"]),str(alt["uid"])),Color("#ff864b"))
 			_disclosure_memory_action(ui,face,id,str(alt["slot"]),str(alt["uid"]),remembered_disclosures)
 	elif not LinkConnections.npc_visible(ui.career,p,"you"):
 		label(face,loc(ui,"FACEIT не привязан","FACEIT not linked"),14,MUTED)
