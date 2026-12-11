@@ -437,6 +437,41 @@ static func score_cell(ui,parent: Control,a: int,b: int,large: bool=false) -> vo
 		number.custom_minimum_size.x=24 if index!=1 else 8
 		scores.add_child(number)
 
+static func _pass_mouse_events(node: Node) -> void:
+	if node is Control:
+		(node as Control).mouse_filter=Control.MOUSE_FILTER_PASS
+	for child in node.get_children():
+		_pass_mouse_events(child)
+
+static func _interactive_match_result(ui,row: HBoxContainer,body: VBoxContainer,opts: Dictionary,match_id: int,alternate: bool) -> void:
+	var surface := row.get_parent() as PanelContainer
+	if surface==null:
+		return
+	_pass_mouse_events(row)
+	surface.name="HLTVMatch_"+str(match_id)
+	surface.mouse_filter=Control.MOUSE_FILTER_STOP
+	surface.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	surface.focus_mode=Control.FOCUS_ALL
+	surface.tooltip_text="Открыть подробный протокол матча"
+	var normal_style := ui._make_style(BG if alternate else Color("#323d49"),LINE,0)
+	var hover_style := ui._make_style(Color("#3a5064"),BLUE,1)
+	surface.add_theme_stylebox_override("panel",normal_style)
+	var set_hover := func(active: bool) -> void:
+		if is_instance_valid(surface):
+			surface.add_theme_stylebox_override("panel",hover_style if active else normal_style)
+	surface.mouse_entered.connect(func(): set_hover.call(true))
+	surface.mouse_exited.connect(func(): set_hover.call(false))
+	surface.focus_entered.connect(func(): set_hover.call(true))
+	surface.focus_exited.connect(func(): set_hover.call(false))
+	surface.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
+			surface.accept_event()
+			_match(ui,body,opts,match_id)
+		elif event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE]:
+			surface.accept_event()
+			_match(ui,body,opts,match_id)
+	)
+
 static func _results(ui,body: VBoxContainer,opts: Dictionary,maps: Array) -> void:
 	var reversed := maps.duplicate()
 	reversed.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a["day"]) > int(b["day"]) if int(a["day"]) != int(b["day"]) else int(a["id"]) > int(b["id"]))
@@ -457,9 +492,11 @@ static func _results(ui,body: VBoxContainer,opts: Dictionary,maps: Array) -> voi
 		event_label.custom_minimum_size.x = 100
 		event_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		row.add_child(event_label)
-		var match_button := _action(ui,"МАТЧ",_match.bind(ui,body,opts,int(m["id"])))
-		match_button.name = "HLTVMatch_"+str(m["id"])
-		row.add_child(match_button)
+		var open_hint: Label=ui._label("↗",17,BLUE,true)
+		open_hint.custom_minimum_size.x=24
+		open_hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		row.add_child(open_hint)
+		_interactive_match_result(ui,row,body,opts,int(m["id"]),i%2==0)
 	_pager(ui,body,opts,reversed.size())
 
 static func _roster_view(ui,body: VBoxContainer,opts: Dictionary) -> void:
@@ -747,9 +784,11 @@ static func _player_view(ui,body: VBoxContainer,opts: Dictionary,maps: Array) ->
 		_cell(ui,row,"В" if won else "П",25,GREEN if won else RED)
 		_cell(ui,row,"%d/%d/%d" % [row_data[Stats.K],row_data[Stats.D],row_data[Stats.A]],76)
 		_cell(ui,row,"%.2f" % float(row_data[Stats.RATING]),56,GREEN if float(row_data[Stats.RATING])>=1.15 else (RED if float(row_data[Stats.RATING])<0.90 else WHITE))
-		var match_button := _action(ui,"МАТЧ",_match.bind(ui,body,opts,int(m["id"])))
-		match_button.name = "HLTVMatch_"+str(m["id"])
-		row.add_child(match_button)
+		var open_hint: Label=ui._label("↗",17,BLUE,true)
+		open_hint.custom_minimum_size.x=24
+		open_hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		row.add_child(open_hint)
+		_interactive_match_result(ui,row,body,opts,int(m["id"]),i%2==0)
 	if filtered.is_empty(): history_box.add_child(ui._label("Нет матчей по выбранным фильтрам.",13,MUTED,false))
 	_pager(ui,body,opts,filtered.size(),HISTORY_SIZE)
 
