@@ -78,7 +78,7 @@ static func observe(p: Dictionary,entry: Dictionary,day: int) -> void:
 	if ow+ol>=8 and float(ow)/float(ow+ol)<=0.40 and ol>=5:
 		focus = "OPENING"
 		reason = "OPENING_LOSSES"
-	elif rating/recent.size()<0.90 and (streak>=5 or losses*5>=recent.size()*3):
+	elif rating/recent_window.size()<0.90 and (streak>=5 or losses*5>=recent_window.size()*3):
 		focus = "MECHANICS"
 		reason = "LOW_RATING"
 	s["next_review"] = day+7
