@@ -722,7 +722,7 @@ static func _social_status(ui, id: String, live: Variant) -> String:
 static func presence_color(status: String) -> Color:
 	if status in ["ONLINE","PARTY","QUEUED FOR FACEIT"]:
 		return GREEN
-	if status in ["IN TOURNAMENT","PREPARING FOR TOURNAMENT","TEAM MATCH DAY","IN MATCH","TEAM PRACTICE","TRAINING","STREAMING"]:
+	if status in ["IN TOURNAMENT","PREPARING FOR TOURNAMENT","TEAM MATCH DAY","IN MATCH","AIM DUEL","DEATHMATCH","TEAM PRACTICE","TRAINING","STREAMING"]:
 		return Color("#ffb35a")
 	return RED if status in ["BANNED","INJURED"] else MUTED
 
@@ -808,7 +808,7 @@ static func _contacts(ui, s: Dictionary, live: Variant) -> Array:
 			continue
 		var bond := Dialogue.bond(s, id)
 		var status := _social_status(ui, id, live)
-		var priority := 0 if status == "PARTY" else (1 if status in ["ONLINE","QUEUED FOR FACEIT"] else (2 if status in ["IN MATCH","IN TOURNAMENT","PREPARING FOR TOURNAMENT","TEAM MATCH DAY"] else 3))
+		var priority := 0 if status == "PARTY" else (1 if status in ["ONLINE","QUEUED FOR FACEIT"] else (2 if status in ["IN MATCH","AIM DUEL","DEATHMATCH","IN TOURNAMENT","PREPARING FOR TOURNAMENT","TEAM MATCH DAY","TEAM PRACTICE","TRAINING","STREAMING"] else 3))
 		var latest: Array=Dialogue.thread_messages(s,id) if ui.social_tab=="MESSAGES" else []
 		contacts.append({"id":id,"name":str(p["name"]),"elo":int(p["elo"]),"status":status,"priority":priority,"favorite":bool(bond["favorite"]),"trust":int(bond["trust"]),"unread":Dialogue.unread(s,id) if ui.social_tab=="MESSAGES" else 0,"last_serial":int(latest[0].get("serial",0)) if not latest.is_empty() else 0})
 	contacts.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
