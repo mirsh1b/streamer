@@ -84,9 +84,9 @@ static func sync_team_status(c: Dictionary,s: Dictionary,id: String,is_current: 
 	var raw_link: Variant = links.get(id,{})
 	var link: Dictionary = raw_link if raw_link is Dictionary else {}
 	var raw_team_friends: Variant = s.get("team_friends",[])
-	var existing_team_snapshot := raw_team_friends is Array and id in raw_team_friends
+	var existing_team_snapshot: bool = raw_team_friends is Array and id in raw_team_friends
 	var raw_friends: Variant = s.get("friends",[])
-	var existing_friend_snapshot := raw_friends is Array and id in raw_friends
+	var existing_friend_snapshot: bool = raw_friends is Array and id in raw_friends
 	var created_link := link.is_empty()
 	if created_link:
 		var source := "LEGACY_TEAMMATE" if existing_team_snapshot else ("LEGACY_FRIEND" if existing_friend_snapshot else "TEAMMATE")
