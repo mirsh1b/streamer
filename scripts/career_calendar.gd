@@ -309,8 +309,7 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			if minute<int(aim_minute):
 				step = mini(step,int(aim_minute)-minute)
 		if clock_driven:
-			for boundary in World.Life.personal_boundaries(c,int(c["day"])):
-				if minute<int(boundary): step=mini(step,int(boundary)-minute)
+			step=World.Life.next_personal_boundary(c,int(c["day"]),minute,minute+step)-minute
 		if live_progress.is_valid():
 			step = mini(step,15)
 			if tree != null:
