@@ -231,7 +231,7 @@ static func _take(c: Dictionary, owner: String, a: Dictionary, day: int) -> void
 	a["avatar_seed"]=str(p.get("faceit_avatar_seed",owner))
 	a["avatar_choice"]=int(p.get("faceit_avatar_choice",-1))
 	a["avatar_portrait"]=int(p.get("faceit_avatar_portrait",-1))
-	var others:=Accounts.aliases_for(c,owner)
+	var others:=Accounts.aliases_for(c,owner).filter(func(row): return not bool(row.get("locked",false)) and not bool(row.get("darknet_contract",false)))
 	if not others.is_empty():
 		var other: Dictionary=others[0]
 		var promoted:=find(c,owner,str(other.get("account_uid",other["id"])))
