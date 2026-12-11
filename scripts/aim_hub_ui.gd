@@ -503,7 +503,7 @@ static func _platform_profile(ui, page: Control) -> void:
 	rank.size_flags_horizontal=Control.SIZE_SHRINK_END
 	rank.add_child(label("AIM ELO",12,VIOLET))
 	rank.add_child(strong_label(str(Aim.rating(ui.career,person)),32,ORANGE))
-	var link := action(frame,_localized(ui,"General player profile  ↗","Общий профиль игрока  ↗"),Callable(ui,"_open_profile").bind(id),false,false,34)
+	var link := action(frame,_localized(ui,"LINK identity  ↗","Профиль LINK  ↗"),Callable(ui,"_open_link_identity").bind(id),false,false,34)
 	link.name="AimGeneralProfile"
 	stats_ui.build_aim_platform(ui,page,person)
 
