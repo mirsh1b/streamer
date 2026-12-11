@@ -897,17 +897,21 @@ static func _build_subscriptions(ui,root: Control) -> void:
 	verified.add_child(label(localize(ui,"ПОДТВЕРЖДЁН" if DM.player_pro(c) else "Требуется контракт Tier 1","VERIFIED" if DM.player_pro(c) else "Tier 1 contract required"),13,GREEN if DM.player_pro(c) else MUTED))
 	var community := studio_panel(lower,PANEL,EDGE,12)
 	studio_kicker(community,"СООБЩЕСТВО / ЖИВОЙ МИР")
-	var counts := {"FREE":0,"PREMIUM":0,"ELITE":0,"PRO":0}
+	var counts := {"FREE":0,"PREMIUM":0,"ELITE":0}
+	var career_counts := {"T1 PRO":0,"T2 PRO":0,"T3 PRO":0,"ACADEMY":0}
 	var now := DM.stamp(c)
 	for npc in c.get("faceit_players",[]):
 		if not npc is Dictionary or npc.has("retired_day"): continue
-		var member := DM.npc_status(c,npc,now)
-		counts[member]=int(counts[member])+1
+		var subscription:=DM.subscription_status(c,npc,now)
+		counts[subscription]=int(counts.get(subscription,0))+1
+		var career_label:=DM.career_status(c,npc,now)
+		if career_counts.has(career_label):
+			career_counts[career_label]=int(career_counts[career_label])+1
 	var total := 0
 	for value in counts.values(): total+=int(value)
 	var segments := row(community,2)
 	var distribution := row(community,6)
-	for kind in ["FREE","PREMIUM","ELITE","PRO"]:
+	for kind in ["FREE","PREMIUM","ELITE"]:
 		var cell := stack(distribution,2)
 		cell.add_child(label(kind,12,membership_color(kind)))
 		cell.add_child(label(str(counts[kind]),23,WHITE))
@@ -918,7 +922,16 @@ static func _build_subscriptions(ui,root: Control) -> void:
 			block.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			block.size_flags_stretch_ratio=float(counts[kind])/maxf(1.0,float(total))
 			segments.add_child(block)
-	community.add_child(label("%d NPC · покупки из собственных кошельков"%total,12,MUTED,true))
+	community.add_child(label("%d NPC · подписки за собственные деньги"%total,12,MUTED,true))
+	var pro_total:=0
+	for value in career_counts.values(): pro_total+=int(value)
+	var pro_summary:=row(community,7)
+	pro_summary.add_child(label("ПРОФЕССИОНАЛЬНЫЕ СТАТУСЫ",11,STUDIO_MUTE))
+	for kind in ["T1 PRO","T2 PRO","T3 PRO","ACADEMY"]:
+		var count_label:=label("%s  %d"%[kind,int(career_counts[kind])],12,career_status_color(kind))
+		count_label.tooltip_text=kind
+		pro_summary.add_child(count_label)
+	community.add_child(label("%d NPC с карьерным статусом"%pro_total,11,STUDIO_MUTE,true))
 	if current=="ELITE":
 		var alerts := CheckButton.new()
 		alerts.name="DMProAlerts"
