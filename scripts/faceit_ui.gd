@@ -1504,6 +1504,241 @@ static func _life_profile(ui, parent: Control, p: Dictionary) -> void:
 	for event in life["events"].slice(0, 5):
 		card.add_child(ui._label(ui._t("DAY %d  ·  %s") % [int(event["day"]), RuntimeUI.event_text(str(event["text"]),ui.ui_language)], 12, MUTED, false))
 
+# Public, account-scoped connection directory. Never resolve a hidden account
+# into its owner identity, or turn pending invitations into friendships.
+static func _profile_friend_ids(ui,id: String) -> Array:
+	var raw: Array=Rules.social(ui.career)["friends"].duplicate() if id=="you" else World.npc_friends(ui.career,id)
+	var unique := {}
+	for member in raw:
+		var key := str(member)
+		if key.is_empty() or key==id: continue
+		if id=="you" and not Rules.is_friend(ui.career,key): continue
+		if key=="you" and not Rules.is_friend(ui.career,id): continue
+		unique[key]=true
+	if id!="you" and Rules.is_friend(ui.career,id): unique["you"]=true
+	return unique.keys()
+
+static func _connection_loc(ui,ru: String,en: String) -> String:
+	return ru if ui.ui_language=="ru" else en
+
+static func _connection_style(bg: Color,edge: Color,radius: int=8,pad: int=8) -> StyleBoxFlat:
+	var skin := StyleBoxFlat.new()
+	skin.bg_color=bg
+	skin.border_color=edge
+	skin.set_border_width_all(1)
+	skin.set_corner_radius_all(radius)
+	skin.set_content_margin_all(pad)
+	return skin
+
+static func _connection_button(ui,b: Button,tint: Color,active: bool=false) -> void:
+	b.add_theme_stylebox_override("normal",_connection_style(Color("#233448").lerp(tint,0.12) if active else Color("#162331"),tint if active else Color("#304252"),7,7))
+	b.add_theme_stylebox_override("hover",_connection_style(Color("#263747"),tint,7,7))
+	b.add_theme_stylebox_override("pressed",_connection_style(Color("#29414d"),tint,7,7))
+	b.add_theme_color_override("font_color",WHITE)
+	b.add_theme_color_override("font_hover_color",WHITE)
+	b.add_theme_color_override("font_pressed_color",WHITE)
+	b.custom_minimum_size.y=34
+	b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+
+static func _connection_snapshot(ui,id: String,kind: String) -> Dictionary:
+	var edges: Dictionary=Rules.Followers.graph(ui.career).get(Rules.Followers.key(ui.career,id),{}) if kind=="FOLLOWERS" else {}
+	var ids: Array=edges.keys() if kind=="FOLLOWERS" else _profile_friend_ids(ui,id)
+	var visible: Array=[]
+	var hidden:=0
+	var seen: Dictionary={}
+	for raw in ids:
+		var account := str(raw)
+		var target := account
+		if account.begins_with("you:"):
+			if account!=Rules.Followers.key(ui.career,"you") or not Accounts.signed_in(ui.career):
+				hidden+=1
+				continue
+			target="you"
+		elif account=="you" and not Accounts.signed_in(ui.career):
+			hidden+=1
+			continue
+		if seen.has(target): continue
+		var p := World.profile(ui.career,target)
+		if p.is_empty():
+			hidden+=1
+			continue
+		seen[target]=true
+		visible.append({"id":target,"name":str(p.get("name","—")),"elo":int(p.get("elo",0)),"since":int(edges.get(raw,0)),"role":str(p.get("preferred_role",""))})
+	visible.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+		if kind=="FOLLOWERS" and int(a["since"])!=int(b["since"]): return int(a["since"])>int(b["since"])
+		return str(a["name"]).nocasecmp_to(str(b["name"]))<0 if str(a["name"]).nocasecmp_to(str(b["name"]))!=0 else str(a["id"])<str(b["id"]))
+	return {"rows":visible,"hidden":hidden,"total":ids.size()}
+
+static func _connection_row(ui,parent: Control,entry: Dictionary,kind: String,close: Callable,tint: Color) -> void:
+	var id := str(entry["id"])
+	var panel := PanelContainer.new()
+	var skin := _connection_style(Color("#152331"),Color("#293d4d"),8,8)
+	skin.border_width_left=3
+	var status := Rules.presence(ui.career,id,ui.party_ids) if id!="you" else ""
+	skin.border_color=presence_color(status).darkened(0.35) if not status.is_empty() else Color("#344b5a")
+	panel.add_theme_stylebox_override("panel",skin)
+	parent.add_child(panel)
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation",10)
+	panel.add_child(line)
+	line.add_child(Art.view(Art.account_avatar(ui.career,id),Vector2(42,42)))
+	var info := VBoxContainer.new()
+	info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	info.add_theme_constant_override("separation",2)
+	line.add_child(info)
+	var name_label: Label=ui._label("",17,WHITE,true)
+	name_label.text=str(entry["name"])
+	name_label.tooltip_text=name_label.text
+	name_label.autowrap_mode=TextServer.AUTOWRAP_OFF
+	name_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	info.add_child(name_label)
+	var sub := _connection_loc(ui,"Твой аккаунт","Your account") if id=="you" else presence_text(ui,id,status)
+	var state_label: Label=ui._label(sub,12,presence_color(status) if not status.is_empty() else MUTED,false)
+	state_label.autowrap_mode=TextServer.AUTOWRAP_OFF
+	state_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	info.add_child(state_label)
+	if kind=="FOLLOWERS" and int(entry["since"])>0:
+		info.add_child(ui._label(_connection_loc(ui,"Подписка с ","Following since ")+BanCalendar.date_text(int(entry["since"])),11,MUTED,false))
+	var score := VBoxContainer.new()
+	score.add_theme_constant_override("separation",1)
+	score.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	line.add_child(score)
+	var elo_label: Label=ui._label(str(entry["elo"]) if int(entry["elo"])>0 else "—",17,tint,true)
+	elo_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	score.add_child(elo_label)
+	var level: Label=ui._label("ELO · "+Rules.label(int(entry["elo"])) if int(entry["elo"])>0 else "ELO",11,MUTED,false)
+	level.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	score.add_child(level)
+	var open: Button=ui._button(_connection_loc(ui,"Профиль ›","Profile ›"),func():
+		if ui.match_busy or ui.activity_busy or ui.planner_running or ui.dm_waiting or ui.room_open or ui.role_selecting: return
+		if World.profile(ui.career,id).is_empty(): return
+		close.call()
+		ui.set_meta("ProfileATTRIBUTESView",0)
+		ui._open_profile(id),false)
+	_connection_button(ui,open,tint)
+	open.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	line.add_child(open)
+
+static func _connection_render(ui,body: VBoxContainer,scroll: ScrollContainer,entries: Array,query: String,page: int,count: Label,previous: Button,next: Button,kind: String,close: Callable,tint: Color) -> void:
+	for child in body.get_children():
+		body.remove_child(child)
+		child.queue_free()
+	var matches: Array=[]
+	var needle := query.strip_edges().to_lower()
+	for entry in entries:
+		if needle.is_empty() or str(entry["name"]).to_lower().contains(needle): matches.append(entry)
+	var pages := maxi(1,ceili(float(matches.size())/12.0))
+	var current := clampi(page,0,pages-1)
+	body.set_meta("connection_page",current)
+	previous.disabled=current==0
+	next.disabled=current>=pages-1
+	count.text=_connection_loc(ui,"%d–%d из %d","%d–%d of %d")%[current*12+1,mini(matches.size(),(current+1)*12),matches.size()] if not matches.is_empty() else "0 / 0"
+	scroll.scroll_vertical=0
+	if matches.is_empty():
+		var empty := PanelContainer.new()
+		empty.add_theme_stylebox_override("panel",_connection_style(Color("#142330"),Color("#2b3c4b"),9,18))
+		body.add_child(empty)
+		var msg: Label=ui._label(_connection_loc(ui,"Никого не найдено","No matches") if not needle.is_empty() else (_connection_loc(ui,"Пока нет доступных подписчиков","No visible followers yet") if kind=="FOLLOWERS" else _connection_loc(ui,"Пока нет доступных друзей","No visible friends yet")),15,MUTED,true)
+		msg.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		empty.add_child(msg)
+		return
+	for entry in matches.slice(current*12,(current+1)*12):
+		_connection_row(ui,body,entry,kind,close,tint)
+
+static func _open_connections(ui,id: String,kind: String) -> void:
+	if is_instance_valid(ui.get_node_or_null("ProfileConnections")): return
+	var owner := World.profile(ui.career,id)
+	if owner.is_empty(): return
+	var snapshot := _connection_snapshot(ui,id,kind)
+	var entries: Array=snapshot["rows"]
+	var tint := Color("#d6a178") if ui.faceit_workspace else Color("#78c9c4")
+	var title := _connection_loc(ui,"Подписчики","Followers") if kind=="FOLLOWERS" else _connection_loc(ui,"Друзья","Friends")
+	var window := Window.new()
+	window.name="ProfileConnections"
+	window.title=title
+	window.transient=true
+	window.exclusive=true
+	window.visible=false
+	ui.add_child(window)
+	var close := func():
+		window.hide()
+		window.queue_free()
+	window.close_requested.connect(close)
+	window.window_input.connect(func(event: InputEvent):
+		if event.is_action_pressed("ui_cancel"): close.call())
+	var surface := PanelContainer.new()
+	surface.add_theme_stylebox_override("panel",_connection_style(Color("#0c1722"),Color("#355064"),10,16))
+	window.add_child(surface)
+	surface.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var outer := VBoxContainer.new()
+	outer.add_theme_constant_override("separation",10)
+	surface.add_child(outer)
+	var header := PanelContainer.new()
+	var header_skin := _connection_style(Color("#182b3b"),tint.darkened(0.45),9,12)
+	header_skin.border_width_left=3
+	header.add_theme_stylebox_override("panel",header_skin)
+	outer.add_child(header)
+	var hero := HBoxContainer.new()
+	hero.add_theme_constant_override("separation",12)
+	header.add_child(hero)
+	hero.add_child(Art.view(Art.account_avatar(ui.career,id),Vector2(58,58)))
+	var heading := VBoxContainer.new()
+	heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	hero.add_child(heading)
+	heading.add_child(ui._label(title.to_upper()+"  ·  FACEIT",12,tint,true))
+	var owner_label: Label=ui._label("",21,WHITE,true)
+	owner_label.text=str(owner.get("name","—"))
+	owner_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	heading.add_child(owner_label)
+	var total: Label=ui._label(str(snapshot["total"]),29,tint,true)
+	hero.add_child(total)
+	var search := LineEdit.new()
+	search.name="ConnectionSearch"
+	search.placeholder_text=_connection_loc(ui,"Поиск по никнейму…","Search nickname…")
+	search.clear_button_enabled=true
+	search.custom_minimum_size.y=38
+	search.add_theme_stylebox_override("normal",_connection_style(Color("#142432"),Color("#365061"),7,9))
+	search.add_theme_stylebox_override("focus",_connection_style(Color("#182c3b"),tint,7,9))
+	outer.add_child(search)
+	if int(snapshot["hidden"])>0:
+		var note: Label=ui._label(_connection_loc(ui,"%d аккаунтов недоступны для просмотра.","%d accounts are unavailable to view.")%int(snapshot["hidden"]),12,MUTED,false)
+		note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		outer.add_child(note)
+	var scroll := ScrollContainer.new()
+	scroll.name="ConnectionListScroll"
+	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	outer.add_child(scroll)
+	var body := VBoxContainer.new()
+	body.name="ConnectionRows"
+	body.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation",5)
+	scroll.add_child(body)
+	var footer := HBoxContainer.new()
+	footer.add_theme_constant_override("separation",6)
+	outer.add_child(footer)
+	var count: Label=ui._label("",12,MUTED,true)
+	count.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	footer.add_child(count)
+	var previous := Button.new()
+	previous.text="‹"
+	_connection_button(ui,previous,tint)
+	footer.add_child(previous)
+	var next := Button.new()
+	next.text="›"
+	_connection_button(ui,next,tint)
+	footer.add_child(next)
+	var done: Button=ui._button(_connection_loc(ui,"Закрыть","Close"),close,false)
+	_connection_button(ui,done,tint)
+	footer.add_child(done)
+	var render := func(page: int): _connection_render(ui,body,scroll,entries,search.text,page,count,previous,next,kind,close,tint)
+	search.text_changed.connect(func(_value: String): render.call(0))
+	previous.pressed.connect(func(): render.call(int(body.get_meta("connection_page",0))-1))
+	next.pressed.connect(func(): render.call(int(body.get_meta("connection_page",0))+1))
+	render.call(0)
+	var viewport: Vector2=ui.get_viewport_rect().size
+	window.popup_centered(Vector2i(mini(710,int(viewport.x*0.94)),mini(720,int(viewport.y*0.91))))
+
 static func profile(ui) -> void:
 	var id: String = ui.profile_id
 	var p := World.profile(ui.career, id)
@@ -1576,9 +1811,12 @@ static func profile(ui) -> void:
 			social_header.add_child(message_button)
 	var follower_id := Rules.Followers.key(ui.career,id)
 	var follower_row: Control = social_header
-	var follower_label: Label = ui._label(("%d подписчиков" if ui.ui_language=="ru" else "%d followers") % Rules.Followers.count(ui.career,follower_id),16,WHITE,true)
+	var follower_label: Button = ui._button(_connection_loc(ui,"Подписчики · %d ›","Followers · %d ›")%Rules.Followers.count(ui.career,follower_id),_open_connections.bind(ui,id,"FOLLOWERS"),false)
 	follower_label.name = "ProfileFollowers"
 	follower_row.add_child(follower_label)
+	var friend_list: Button=ui._button(_connection_loc(ui,"Друзья · %d ›","Friends · %d ›")%_profile_friend_ids(ui,id).size(),_open_connections.bind(ui,id,"FRIENDS"),false)
+	friend_list.name="ProfileFriends"
+	follower_row.add_child(friend_list)
 	if id!="you" and Accounts.signed_in(ui.career):
 		var following := Rules.Followers.follows(ui.career,follower_id,Rules.Followers.key(ui.career,"you"))
 		var follow: Button = ui._button("UNFOLLOW" if following else "FOLLOW",Callable(ui,"_set_follow").bind(id,not following),not following)
