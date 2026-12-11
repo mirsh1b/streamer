@@ -86,7 +86,7 @@ static func candidates(c: Dictionary) -> Array:
 	var own: Array=lineup(c,{"key":"player","roster":["you"]+a["roster"]},int(c["day"]),false)
 	if own.size()!=5: return []
 	var elo:=average(own)
-	var rookie_only := state(c)["archive"].is_empty()
+	var rookie_only: bool = state(c)["archive"].is_empty()
 	var matches: Array=[]
 	for key in c.get("living_world",{}).get("mixes",{}):
 		var mix: Dictionary=c["living_world"]["mixes"][key]
@@ -122,7 +122,7 @@ static func auto_schedule(c: Dictionary) -> bool:
 	var s:=state(c)
 	if not s["event"].is_empty() or day<int(s["next_registration"]): return false
 	var mixes: Dictionary=c.get("living_world",{}).get("mixes",{})
-	var rookie_only := s["archive"].is_empty()
+	var rookie_only: bool = s["archive"].is_empty()
 	var keys: Array=mixes.keys()
 	keys.sort_custom(func(a,b):
 		var ha:=posmod((str(a)+"/cup/"+str(day)).hash(),2147483647)
