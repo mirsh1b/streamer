@@ -358,6 +358,10 @@ static func _round_timeline(ui,parent: Control,report: Dictionary) -> void:
 		var site:=str(raw.get("site",""))
 		if not site.is_empty(): detail_text+=" / "+site
 		label(ui,card,detail_text,10,D.MUTED)
+		var note:=str(raw.get("note",""))
+		var reason:=str(raw.get("reason",""))
+		if not note.is_empty(): label(ui,card,note,10,INK)
+		if not reason.is_empty(): label(ui,card,"Завершение: "+reason,10,D.MUTED)
 
 static func _show_history_detail(ui,detail: VBoxContainer,c: Dictionary,key: String,event: Dictionary) -> void:
 	_clear_detail(detail)
