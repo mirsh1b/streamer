@@ -352,7 +352,9 @@ static func remember(c: Dictionary,t: Dictionary,day: int,kind: String,detail: S
 	var log: Dictionary=teams.get(key,{"training":0,"scrims":0,"missed":0,"history":[]})
 	var counter: String="training" if kind=="TRAIN" else "scrims" if kind=="SCRIM" else "missed"
 	log[counter]=int(log[counter])+1
-	var event: Dictionary={"day":day,"kind":kind,"detail":detail,"team":team_snapshot(c,t)}
+	var snapshot: Dictionary=report.get("own_team",{})
+	if snapshot.is_empty(): snapshot=team_snapshot(c,t)
+	var event: Dictionary={"day":day,"kind":kind,"detail":detail,"team":snapshot}
 	if not report.is_empty(): event["report"]=report
 	log["history"].push_front(event)
 	if log["history"].size()>20: log["history"].pop_back()
