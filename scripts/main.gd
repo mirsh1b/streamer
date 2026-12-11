@@ -4769,11 +4769,29 @@ func _calendar_rest() -> void:
 	for edge in ["left","right","top","bottom"]:
 		margin.add_theme_constant_override("margin_"+edge,22 if edge in ["left","right"] else 16)
 	surface.add_child(margin)
+	var outer := VBoxContainer.new()
+	outer.add_theme_constant_override("separation",10)
+	margin.add_child(outer)
+	var scroll := ScrollContainer.new()
+	scroll.name="RestOptionsScroll"
+	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	outer.add_child(scroll)
 	var layout := VBoxContainer.new()
-	layout.add_theme_constant_override("separation",12)
-	margin.add_child(layout)
+	layout.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	layout.add_theme_constant_override("separation",10)
+	scroll.add_child(layout)
 	var accent := Color("#6ed5cc")
-	layout.add_child(_label("ВОССТАНОВЛЕНИЕ" if ui_language=="ru" else "RECOVERY",12,accent,true))
+	var header := HBoxContainer.new()
+	layout.add_child(header)
+	var heading := _label("ВОССТАНОВЛЕНИЕ" if ui_language=="ru" else "RECOVERY",16,accent,true)
+	heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	header.add_child(heading)
+	var clock := _label(Calendar.clock_text(int(Calendar.state(career)["minute"])),16,TEXT,true)
+	header.add_child(clock)
+	var caption := _label("Настрой продолжительность перерыва" if ui_language=="ru" else "Choose your break duration",13,MUTED,false)
+	caption.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	layout.add_child(caption)
 	var tile := PanelContainer.new()
 	var tile_skin := _make_style(Color("#132639"),Color("#31566a"),8)
 	tile_skin.set_content_margin_all(12)
@@ -4784,7 +4802,8 @@ func _calendar_rest() -> void:
 	tile.add_child(controls)
 	var duration_row := HBoxContainer.new()
 	controls.add_child(duration_row)
-	var duration := _label("",30,accent,true)
+	var duration := _label("",34,accent,true)
+	duration.name="RestDurationLabel"
 	duration.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	duration_row.add_child(duration)
 	var exact := SpinBox.new()
@@ -4793,7 +4812,8 @@ func _calendar_rest() -> void:
 	exact.max_value=240
 	exact.step=1
 	exact.value=60
-	exact.custom_minimum_size=Vector2(106,34)
+	exact.custom_minimum_size=Vector2(116,38)
+	exact.tooltip_text="Введи точное количество минут (15–240)" if ui_language=="ru" else "Enter exact minutes (15–240)"
 	exact.suffix="мин" if ui_language=="ru" else "min"
 	exact.get_line_edit().add_theme_stylebox_override("normal",_make_style(Color("#0e1c2a"),Color("#3a6074"),5))
 	duration_row.add_child(exact)
@@ -4803,13 +4823,14 @@ func _calendar_rest() -> void:
 	slider.max_value=240
 	slider.step=1
 	slider.value=60
-	slider.custom_minimum_size=Vector2(0,34)
+	slider.custom_minimum_size=Vector2(0,38)
+	slider.tooltip_text="Стрелки клавиатуры — шаг 1 минута" if ui_language=="ru" else "Arrow keys — one-minute steps"
 	var track := _make_style(Color("#0b1725"),Color("#325268"),5)
-	track.content_margin_top=5
-	track.content_margin_bottom=5
+	track.content_margin_top=6
+	track.content_margin_bottom=6
 	var fill := _make_style(Color("#429c9d"),accent,5)
-	fill.content_margin_top=5
-	fill.content_margin_bottom=5
+	fill.content_margin_top=6
+	fill.content_margin_bottom=6
 	slider.add_theme_stylebox_override("slider",track)
 	slider.add_theme_stylebox_override("grabber_area",fill)
 	slider.add_theme_stylebox_override("grabber_area_highlight",fill)
@@ -4823,33 +4844,79 @@ func _calendar_rest() -> void:
 	var presets := HBoxContainer.new()
 	presets.add_theme_constant_override("separation",5)
 	controls.add_child(presets)
+	var preset_buttons: Dictionary={}
 	for amount in [15,30,60,120,240]:
-		var preset := _button(str(amount)+("м" if ui_language=="ru" else "m"),func(): slider.value=amount,false)
+		var title := str(amount)+("м" if ui_language=="ru" else "m")
+		if amount>=60: title=str(int(amount/60.0))+("ч" if ui_language=="ru" else "h")
+		var preset := _button(title,func(): slider.value=amount,false)
+		preset.toggle_mode=true
 		preset.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		preset.custom_minimum_size.y=30
+		preset.custom_minimum_size.y=34
+		preset.add_theme_stylebox_override("normal",_make_style(Color("#102030"),Color("#315568"),6))
+		preset.add_theme_stylebox_override("hover",_make_style(Color("#193848"),accent,6))
+		preset.add_theme_stylebox_override("pressed",_make_style(Color("#23575c"),accent,6))
+		preset.add_theme_stylebox_override("hover_pressed",_make_style(Color("#23575c"),accent,6))
+		for state in ["font_color","font_hover_color","font_pressed_color","font_hover_pressed_color"]: preset.add_theme_color_override(state,Color("#edfafa"))
+		preset_buttons[amount]=preset
 		presets.add_child(preset)
+		preset.pressed.connect(func(): preset.set_pressed_no_signal(int(slider.value)==amount))
 	var finish := _label("",13,TEXT,true)
+	finish.name="RestEndTime"
+	finish.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	controls.add_child(finish)
-	var recovery := _label("",12,accent,false)
-	controls.add_child(recovery)
+	var recovery_tile := PanelContainer.new()
+	var recovery_skin := _make_style(Color("#102332"),Color("#294b5a"),8)
+	recovery_skin.set_content_margin_all(10)
+	recovery_tile.add_theme_stylebox_override("panel",recovery_skin)
+	layout.add_child(recovery_tile)
+	var recovery_layout := VBoxContainer.new()
+	recovery_layout.add_theme_constant_override("separation",5)
+	recovery_tile.add_child(recovery_layout)
+	recovery_layout.add_child(_label("ПРОГНОЗ ВОССТАНОВЛЕНИЯ" if ui_language=="ru" else "ESTIMATED RECOVERY",12,accent,true))
+	var recovery := _label("",14,accent,true)
+	recovery.name="RestEnergyForecast"
+	recovery_layout.add_child(recovery)
+	var energy_bar := ProgressBar.new()
+	energy_bar.name="RestEnergyPreview"
+	energy_bar.max_value=100
+	energy_bar.show_percentage=false
+	energy_bar.custom_minimum_size.y=9
+	energy_bar.add_theme_stylebox_override("background",_make_style(Color("#0b1725"),Color("#294b5a"),4))
+	energy_bar.add_theme_stylebox_override("fill",_make_style(Color("#4baa91"),Color("#64c8ad"),4))
+	recovery_layout.add_child(energy_bar)
+	var freshness := _label("",13,TEXT,false)
+	freshness.name="RestFreshnessForecast"
+	recovery_layout.add_child(freshness)
+	var break_note := _label("",12,MUTED,false)
+	break_note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	recovery_layout.add_child(break_note)
 	var update_duration := func(value: float):
 		var minutes := int(value)
 		duration.text=("%d мин" if ui_language=="ru" else "%d min")%minutes
-		exact.set_value_no_signal(value)
-		slider.set_value_no_signal(value)
+		# Use the ordinary setters so the SpinBox text stays synchronized.
+		if exact.value!=value: exact.value=value
+		if slider.value!=value: slider.value=value
+		for amount in preset_buttons: preset_buttons[amount].set_pressed_no_signal(int(amount)==minutes)
 		var target := int(Calendar.state(career)["minute"])+minutes
-		finish.text=("До %s" if ui_language=="ru" else "Until %s")%Calendar.clock_text(posmod(target,1440))
-		if target>=1440: finish.text+=(" · следующий день" if ui_language=="ru" else " · next day")
+		var finish_day := int(career.get("day",1))+floori(float(target)/1440.0)
+		finish.text=("Окончание: %s · %s" if ui_language=="ru" else "Ends: %s · %s")%[Calendar.clock_text(posmod(target,1440)),Calendar.display_date(finish_day,ui_language)]
 		var energy := floori(float(Calendar.REST_ENERGY)*minutes/60.0)
 		var current := int(Calendar.state(career)["energy"])
-		recovery.text=("Энергия: %d → %d / 100" if ui_language=="ru" else "Energy: %d → %d / 100")%[current,mini(100,current+energy)]
+		var projected := mini(100,current+energy)
+		recovery.text=("Энергия: %d → %d  (+%d)" if ui_language=="ru" else "Energy: %d → %d  (+%d)")%[current,projected,projected-current]
+		energy_bar.value=projected
+		var condition := Form.ensure(career)
+		var now_fatigue := float(condition["fatigue"])
+		var after_fatigue := maxf(Form.strain(condition)*0.4,now_fatigue-8.0*minutes/60.0)
+		freshness.text=("Свежесть: %.0f%% → ≈%.0f%%" if ui_language=="ru" else "Freshness: %.0f%% → ≈%.0f%%")%[Form.freshness(condition),100.0-clampf(after_fatigue,0.0,100.0)]
+		break_note.text=("Перерыв сбросит серию матчей." if ui_language=="ru" else "Break resets consecutive matches.") if minutes>=Calendar.REST_MINUTES else ("Короткая пауза не сбрасывает серию матчей." if ui_language=="ru" else "Short breaks do not reset consecutive matches.")
 	slider.value_changed.connect(update_duration)
 	exact.value_changed.connect(update_duration)
 	update_duration.call(60.0)
 	layout.add_child(_label("Скорость пропуска времени" if ui_language=="ru" else "Time skip speed", 14, TEXT, true))
 	var speed_choice := OptionButton.new()
 	speed_choice.name = "RestSpeed"
-	speed_choice.custom_minimum_size = Vector2(300,36)
+	speed_choice.custom_minimum_size = Vector2(0,38)
 	for speed in REST_SPEEDS:
 		speed_choice.add_item(("Максимум" if ui_language=="ru" else "Maximum") if speed==0 else "×%d" % speed, speed)
 	speed_choice.select(maxi(0,speed_choice.get_item_index(rest_speed)))
@@ -4859,17 +4926,15 @@ func _calendar_rest() -> void:
 	var info := _label("Мир продолжает жить во время отдыха. Короткий отдых не заменяет сон." if ui_language=="ru" else "The world keeps running while you rest. A short break does not replace sleep.",12,MUTED,false)
 	info.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	layout.add_child(info)
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	layout.add_child(spacer)
 	var actions := HBoxContainer.new()
 	actions.add_theme_constant_override("separation",8)
-	layout.add_child(actions)
+	outer.add_child(actions)
 	var cancel := func():
 		dialog.hide()
 		dialog.queue_free()
 	var confirm := _button("Отдохнуть" if ui_language=="ru" else "Rest",func():
 		if dialog.is_queued_for_deletion(): return
+		exact.apply()
 		var minutes := int(slider.value)
 		var speed := speed_choice.get_selected_id()
 		dialog.hide()
@@ -4883,6 +4948,11 @@ func _calendar_rest() -> void:
 	confirm.add_theme_stylebox_override("pressed",_make_style(Color("#1c555a"),accent,7))
 	for state in ["font_color","font_hover_color","font_pressed_color"]: confirm.add_theme_color_override(state,Color("#edfafa"))
 	actions.add_child(confirm)
+	var refresh_confirm := func(value: float):
+		confirm.text=("Отдохнуть · %d мин" if ui_language=="ru" else "Rest · %d min")%int(value)
+	slider.value_changed.connect(refresh_confirm)
+	exact.value_changed.connect(refresh_confirm)
+	refresh_confirm.call(slider.value)
 	var cancel_button := _button("Отмена" if ui_language=="ru" else "Cancel",cancel,false)
 	cancel_button.name = "RestCancel"
 	cancel_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -4891,7 +4961,8 @@ func _calendar_rest() -> void:
 	dialog.close_requested.connect(cancel)
 	dialog.window_input.connect(func(event: InputEvent):
 		if event.is_action_pressed("ui_cancel"): cancel.call())
-	dialog.popup_centered(Vector2i(480,430))
+	var viewport_size: Vector2=get_viewport_rect().size
+	dialog.popup_centered(Vector2i(mini(520, int(viewport_size.x*0.92)),mini(550,int(viewport_size.y*0.90))))
 
 
 func _calendar_rest_for(minutes: int, speed: int = 0) -> void:
