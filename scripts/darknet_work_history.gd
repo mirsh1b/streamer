@@ -107,6 +107,7 @@ static func observe(row: Dictionary,worker: String,tick: int,reason: String,chan
 static func wants_work(c: Dictionary,id: String,day: int,minute: int) -> bool:
 	var s: Dictionary=c.get("darknet_service",{})
 	var jobs: Dictionary=s.get("npc_active",{})
+	if id.is_empty() or day<1 or minute>=1440: return false
 	var lead:=str(s.get("npc_helpers",{}).get(id,id))
 	var a: Dictionary=jobs.get(lead,{})
 	if a.is_empty():
@@ -114,9 +115,21 @@ static func wants_work(c: Dictionary,id: String,day: int,minute: int) -> bool:
 		if str(human.get("helper",""))!=id: return false
 		a=human
 		lead="you"
-	if (a.has("kind") and not Policy.is_boost(a)) or int(a.get("ready_day",0))>0 or day>int(a.get("deadline",0)): return false
-	var shift: Dictionary=a.get("work_shift",{})
-	if int(shift.get("day",0))==day: return Shift.inside(shift,day,minute)
+	# Legacy records may lack the helper field, but an explicit mismatch
+	# means the cached helper index is stale.
+	if id!=lead and a.has("helper") and str(a["helper"])!=id: return false
+	if (a.has("kind") and not Policy.is_boost(a)) or int(a.get("ready_day",0))>0 or day>int(a.get("deadline",0)) or day<int(a.get("accepted",1)): return false
+	var raw: Variant=a.get("work_shift",{})
+	if not raw is Dictionary: return false
+	var shift: Dictionary=raw
+	var date: Variant=shift.get("day",0)
+	if not (date is int or date is float) or not is_finite(float(date)) or floor(float(date))!=float(date): return false
+	if int(date)==day:
+		return Shift.has_session(shift,day) if minute<0 else Shift.inside(shift,day,minute)
+	if int(date)>day: return false
+	# The daily fallback has no exact start time; keep the old unplanned
+	# contract behavior, but never override an explicitly empty plan.
+	if minute<0: return true
 	# Legacy contracts and manual human invitations use their old intent until planned.
 	# Same deterministic intent for a pair. Availability, sleep, work shifts,
 	# club events, fatigue and all daily/weekly limits remain normal queue gates.
@@ -301,7 +314,8 @@ static func work_budget(contract: Dictionary,day: int) -> int:
 	return mini(540,base+(120 if behind or urgent else 0))
 
 static func plan(contract: Dictionary,day: int,lead: Dictionary,partner: Dictionary={},not_before: int=0,c: Dictionary={}) -> void:
-	if int(contract.get("work_shift",{}).get("day",0))==day: return
+	var existing: Variant=contract.get("work_shift",{})
+	if existing is Dictionary and existing.get("day")==day: return
 	if int(contract.get("ready_day",0))>0 or day>int(contract.get("deadline",0)): return
 	var paired:=not str(contract.get("helper","")).is_empty()
 	contract["work_shift"]=Shift.intensive(str(contract.get("id","")),day,_slots(lead,day,c,not_before),_slots(partner,day,c,not_before) if paired else [],paired,not_before,work_budget(contract,day))
