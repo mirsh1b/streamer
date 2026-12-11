@@ -52,18 +52,42 @@ static func reply_delay(reader: String,scope: String,serial: int,traits: Diction
 
 # Exact short closings, not substring matches: "спасибо, а когда?" remains a
 # question. A closing is not a request for a further generic reply.
+const CLOSINGS := ["спасибо большое","до связи","до встречи","до завтра","got it","thank you","see you","good luck","talk later","ок","окей","понял","поняла","ясно","спасибо","спс","хорошо","ладно","договорились","принято","удачи","gg","гг","ok","okay","understood","thanks","ty","alright","sure","noted"]
+
+static func normalized(raw: String) -> String:
+	var value:=raw.strip_edges().to_lower().replace("ё","е")
+	for mark in [".","!",",","…","👍","👌","\n","\t"]:
+		value=value.replace(mark," ")
+	return " ".join(value.split(" ",false))
+
 static func closing(raw: String) -> bool:
-	var value:=raw.strip_edges().to_lower()
-	if value.contains("?"): return false
-	for mark in [".","!",",","…","👍","👌"]:
-		value=value.replace(mark," ").strip_edges()
-	value=" ".join(value.split(" ",false))
-	return value in ["","ок","окей","ок ок","понял","поняла","ясно","спасибо","спс","спасибо большое","хорошо","ладно","договорились","принято","удачи","до связи","до встречи","gg","гг","ok","okay","got it","understood","thanks","thank you","ty","alright","sure","see you","good luck","noted"]
+	if raw.contains("?"): return false
+	var value:=normalized(raw)
+	if value.is_empty(): return not raw.strip_edges().is_empty()
+	# Accept up to four exact acknowledgment phrases in combination.
+	# Never swallow a substantive clause or a new question.
+	for i in range(4):
+		var matched:=false
+		for phrase in CLOSINGS:
+			if value==phrase: return true
+			if value.begins_with(phrase+" "):
+				value=value.substr(phrase.length()+1)
+				matched=true
+				break
+		if not matched: return false
+	return false
+
+# Only an unambiguous withdrawal of the preceding question. Generic thanks,
+# "never mind" and changed topics alone are not authorization to discard it.
+static func withdraw_previous(raw: String) -> bool:
+	return normalized(raw) in ["не отвечай на предыдущий вопрос","на предыдущий вопрос отвечать не нужно","отменяю предыдущий вопрос","предыдущий вопрос уже не актуален","предыдущий вопрос неактуален","ignore my previous question","no need to answer my previous question","withdraw my previous question"] and not raw.contains("?")
 
 static func active_conversation(history: Array,now: int) -> bool:
 	for row in history:
 		if not row is Dictionary: continue
 		var age:=now-int(row.get("minute",now))
 		if age>20: break
-		if age>=0 and row.get("source")=="DIRECT" and (row.has("reply") or row.has("text")): return true
+		if age<0: continue
+		if row.get("source")=="PLAYER" and (closing(str(row.get("text",""))) or withdraw_previous(str(row.get("text","")))): return false
+		if row.get("source")=="DIRECT" and (row.has("reply") or row.has("text")): return true
 	return false

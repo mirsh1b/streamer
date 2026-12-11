@@ -436,7 +436,9 @@ static func mark_visible(c: Dictionary,id: String,serials: Array,owner: String="
 	var changed:=Dialogue.mark_visible(s,id,serials,now)
 	var other:=existing_state(c,id)
 	if not other.is_empty():
-		changed=SocialEvents.mark_receipts(c,owner,id,selected,other["dm_threads"].get(owner,[]),other["dialogue_feed"],now,func(incoming: Dictionary,outgoing: Dictionary): _resolve_profile_request(c,owner,id,incoming,outgoing))>0 or changed
+		changed=SocialEvents.mark_receipts(c,owner,id,selected,other["dm_threads"].get(owner,[]),other["dialogue_feed"],now,func(incoming: Dictionary,outgoing: Dictionary):
+			_resolve_profile_request(c,owner,id,incoming,outgoing)
+			if owner!="you": Dialogue._cancel_previous_if_withdrawn(other,owner,int(outgoing.get("serial",-1)),now))>0 or changed
 	return changed
 
 

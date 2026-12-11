@@ -233,7 +233,7 @@ static func _tick_row(c: Dictionary,row: Dictionary,executor: String,available: 
 			var sent:=(int(raw.get("day",1))-1)*1440+int(raw.get("minute",0))
 			if not attention.mature(recipient,token,sent,now,index,status): continue
 			read_indices.append(index)
-			if not bool(raw.get("automatic",false)) and attention.asks(str(raw.get("text",""))):
+			if not bool(raw.get("automatic",false)) and not attention.closing(str(raw.get("text",""))) and attention.asks(str(raw.get("text",""))):
 				raw["npc_reply_due"]=now+int(attention.reply_delay(recipient,token,index,traits))
 			if read_indices.size()>=budget: break
 		if not read_indices.is_empty():

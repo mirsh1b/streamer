@@ -187,3 +187,6 @@ Stage 8A increment: public LINK projections reject locked/contract accounts (82a
   - https://kwtd.gg/games/cs2?section=youtube — WarOwl, educational fundamentals.
   - https://t.me/s/wTeamCs?before=3150 — StRoGo, deko, ct0m, documented team/duo tournament participation.
   - https://taverna.gg/cs2/news/buster-i-evelone-sygrayut-na-rofl-streamers-battle-po-cs2-ot-shadowkek/ — buster, Evelone, Shadowkek, skywhywalker, documented media tournament participation. This supports content themes only, not inferred real personality.
+
+
+- [ ] Conversation continuity: compound short acknowledgments and greetings are not conflated with substantive questions; explicit withdrawal cancels only the nearest prior outstanding dialogue job after the NPC reads it (no competitive action cancellation). Duplicate questions within 15 game minutes retain messages but share one pending response; bounded queue rotates contacts and selects the earliest due job, prunes answered/expired entries. Follow-up context uses already exposed replies, not unread text. DARKNET uses the same closing filter. Static review only; no tests, simulations or CI.

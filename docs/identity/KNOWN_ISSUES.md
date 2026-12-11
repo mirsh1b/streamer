@@ -63,3 +63,6 @@
 
 
 - Conversation pacing: short closings use a finite bilingual phrase set; not general natural language comprehension. Existing hourly social tick governs timing resolution; no synthetic typing or future receipt. Ordinary deferred replies require available time and may expire; legacy pending jobs remain compatible. Actual runtime, friendship pacing/balance regression and save/load checks remain open.
+
+
+- Conversation continuity: exact bilingual closing/withdrawal phrases are deliberately narrow, not general intent inference. Withdrawal applies only to a currently outstanding ordinary dialogue job, never retroactive replies or competitive actions. Queue retention/cooldowns and existing hourly tick remain unchanged. Runtime, detached-save and pacing regression checks remain unexecuted.
