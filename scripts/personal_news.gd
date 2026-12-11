@@ -67,6 +67,7 @@ static func _title(ui, row: Dictionary) -> String:
 		"STREAM_POST": return "%s · %s"%[row["person"],_post_kind(ui,str(m.get("kind","")))]
 		"PRO_RECORD": return _t(ui,"%s · %.2f рейтинга","%s · %.2f rating")%[row["person"],float(m["rating"])]
 		"DM_RECORD": return _t(ui,"%s · победитель сезона DM","%s · DM season winner")%str(row["person"]) if m.get("kind")=="SEASON" else _t(ui,"%s · лидер по фрагам DM","%s · DM career kills leader")%str(row["person"])
+		"AIM_MONTH": return _t(ui,"%s выиграл месячный ладдер AIM","%s won the monthly AIM ladder")%str(row["person"])
 		"AIM_RECORD": return "%s  %d:%d  %s"%[row["person"],int(m["score"]),int(m["against"]),m["opponent"]]
 		"NPC_MATCH": return _t(ui,"%s набил %d убийств на FACEIT","%s dropped %d kills on FACEIT")%[row["person"],int(m["kills"])]
 		"CS_UPDATE": return "CS2 · "+CSUpdates.version(int(m["serial"]))+" — "+CSUpdates.title(ui,str(m["kind"]))
@@ -99,6 +100,7 @@ static func _detail(ui, row: Dictionary) -> String:
 		"NPC_POST","STREAM_POST": return str(m.get("text","")) if ui.ui_language=="ru" else str(m.get("text_en",m.get("text","")))
 		"PRO_RECORD": return "%s · %s · %s · %d/%d/%d"%[m.get("name",""),m.get("map",""),m.get("score",""),int(m["kills"]),int(m.get("deaths",0)),int(m.get("assists",0))]
 		"DM_RECORD": return _t(ui,"%d фрагов · %d смертей · %d мин","%d kills · %d deaths · %d min")%[int(m["kills"]),int(m["deaths"]),int(m["minutes"])]
+		"AIM_MONTH": return _t(ui,"%d ELO · %d побед / %d поражений","%d ELO · %d wins / %d losses")%[int(m["elo"]),int(m["wins"]),int(m["losses"])]
 		"AIM_RECORD": return "%s · %s · %s"%[m.get("mode",""),m.get("map",""),m.get("kind","")]
 		"NPC_MATCH": return "%s · %s  |  %d/%d/%d"%[m.get("map",""),m.get("score",""),int(m.get("kills",0)),int(m.get("deaths",0)),int(m.get("assists",0))]
 		"CS_UPDATE":
@@ -173,6 +175,8 @@ static func _event_action(ui,row: Dictionary) -> String:
 	match str(row["source"]):
 		"MATCH","NPC_MATCH","RIVAL": return _t(ui,"Смотреть матч →","View match →")
 		"CS_UPDATE": return _t(ui,"Патчноуты →","Patch notes →")
+		"PRO_RECORD": return _t(ui,"Таблица матча →","Match scoreboard →")
+		"AIM_MONTH": return _t(ui,"Итоги месяца →","Monthly results →")
 		"CUP": return _t(ui,"Смотреть турнир →","View tournament →")
 		"YEAR": return _t(ui,"Итоги года →","Year results →")
 		"MUSEUM": return _t(ui,"Достижение →","Achievement →")
@@ -278,6 +282,30 @@ static func _read_story(ui,row: Dictionary) -> void:
 				if m.has(key): stats.append([names[key],m[key]])
 			if not stats.is_empty(): _event_table(content,[_t(ui,"Показатель","Stat"),_t(ui,"Значение","Value")],stats,mini(220,35+stats.size()*24))
 			_event_line(ui,content,_t(ui,"Старое событие: сохранён только индивидуальный результат. Полная таблица недоступна.","Legacy event: only the individual result was retained. Full scoreboard unavailable."),12)
+	elif source=="PRO_RECORD":
+		var board := Data._pro_board(_array(m.get("pro_board")))
+		if board.is_empty():
+			_event_line(ui,content,_t(ui,"Полная таблица недоступна для этой записи.","Full scoreboard unavailable for this entry."),12)
+		else:
+			for side in [0,1]:
+				var team := str(m.get("team_a","") if side==0 else m.get("team_b",""))
+				var score := int(m.get("score_a",0) if side==0 else m.get("score_b",0))
+				_event_line(ui,content,"%s  ·  %d"%[_club_name(ui,team),score],18)
+				var team_rows: Array = []
+				for p in board:
+					if int(p[2])==side: team_rows.append(p)
+				team_rows.sort_custom(func(a,b): return float(a[9])>float(b[9]))
+				var table_rows: Array = []
+				for p in team_rows:
+					var nick := ("★ " if str(p[0])==str(row.get("id","")) else "")+str(p[1])
+					table_rows.append([nick,p[3],p[4],p[5],"%.2f"%float(p[9])])
+				_event_table(content,[_t(ui,"Игрок","Player"),"K","D","A","RTG"],table_rows,166)
+	elif source=="AIM_MONTH":
+		var podium: Array = []
+		for p in _array(m.get("podium")):
+			if p is Dictionary:
+				podium.append(["#%d  %s"%[podium.size()+1,p.get("name","")],p.get("elo",0),p.get("played",0),p.get("wins",0),"$%d"%int(p.get("prize",0))])
+		if not podium.is_empty(): _event_table(content,[_t(ui,"Игрок","Player"),"ELO",_t(ui,"Матчи","Maps"),"W",_t(ui,"Приз","Prize")],podium,166)
 	elif source=="CUP":
 		var series := Event.cup_card({"matches":m.get("series",[])})
 		if series.is_empty():
@@ -399,6 +427,10 @@ static func _preview_metrics(ui,parent: Control,row: Dictionary) -> void:
 		"DM_RECORD":
 			for pair in [["kills","K"],["deaths","D"],["minutes",_t(ui,"Мин","Min")],["points",_t(ui,"Очки","Points")]]:
 				if data.has(pair[0]): entries.append([pair[1],str(int(data[pair[0]]))])
+		"AIM_MONTH":
+			entries.append(["ELO",str(int(data["elo"]))])
+			entries.append([_t(ui,"Матчи","Matches"),str(int(data["played"]))])
+			entries.append([_t(ui,"Победы","Wins"),str(int(data["wins"]))])
 		"AIM_RECORD":
 			entries.append([_t(ui,"Счёт","Score"),"%d:%d"%[int(data["score"]),int(data["against"])]])
 			entries.append([_t(ui,"Режим","Mode"),str(data["mode"])])
@@ -700,7 +732,7 @@ static func build(ui,parent: Control) -> void:
 			_compact_action(topic_button,filter==key)
 			topic_button.tooltip_text=_category(ui,key)
 			tabs.add_child(topic_button)
-	var subtitles := {"FRONT":_t(ui,"Главные события карьеры и мира CS2. Без потока рядовых результатов.","Important career and CS2 stories without routine results."),"STREAMERS":_t(ui,"Личные записи, мнения, мемы и реакции стримеров игрового мира.","Posts, opinions, memes and reactions from simulated streamers."),"FACEIT_RECORDS":_t(ui,"Выдающиеся результаты завершённых матчей · от 35 фрагов.","Standout completed matches · 35+ kills."),"PRO_RECORDS":_t(ui,"Официальные карты, чемпионаты и рейтинги.","Official maps, championships and rankings."),"DM_RECORDS":_t(ui,"Итоги сезонов и лидеры накопленной статистики.","Season results and cumulative career leaders."),"AIM_NEWS":_t(ui,"Завершённые дуэли с крупной победой · 13:0–13:4.","Completed dominant duels · 13:0–13:4.")}
+	var subtitles := {"FRONT":_t(ui,"Главные события карьеры и мира CS2. Без потока рядовых результатов.","Important career and CS2 stories without routine results."),"STREAMERS":_t(ui,"Личные записи, мнения, мемы и реакции стримеров игрового мира.","Posts, opinions, memes and reactions from simulated streamers."),"FACEIT_RECORDS":_t(ui,"Выдающиеся результаты завершённых матчей · от 35 фрагов.","Standout completed matches · 35+ kills."),"PRO_RECORDS":_t(ui,"Официальные карты, чемпионаты и рейтинги.","Official maps, championships and rankings."),"DM_RECORDS":_t(ui,"Итоги сезонов и лидеры накопленной статистики.","Season results and cumulative career leaders."),"AIM_NEWS":_t(ui,"Крупные победы в дуэлях и итоги месячного ладдера.","Dominant duels and monthly ladder results.")}
 	var query := str(ui.get_meta("news_query",""))
 	var search := LineEdit.new()
 	search.name = "NewsSearch"
@@ -794,7 +826,7 @@ static func build(ui,parent: Control) -> void:
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation",FEED_GAP)
 	scroll.add_child(body)
-	var selected: Dictionary = visible[0]
+	var selected: Dictionary = visible[Data.featured(ui.career,visible)] if filter=="FRONT" and page==0 and query.is_empty() else visible[0]
 	var remembered := str(ui.get_meta("news_selected",""))
 	for row in visible:
 		if str(row["key"])==remembered: selected=row; break
