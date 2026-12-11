@@ -9,548 +9,548 @@ const AUTHORED := {
   "s1mple": [
     [
       "gl hf, {name}, играем до конца",
-      "gl hf {name}, play it out"
+      null
     ],
     [
       "не отдаём такие раунды бесплатно, {name}",
-      "don't give rounds like that away, {name}"
+      null
     ],
     [
       "спс, {name}, главное раунд",
-      "ty {name}, the round is what matters"
+      null
     ],
     [
       "бывает, {name}, дальше внимательнее",
-      "happens {name}, stay sharp next"
+      null
     ]
   ],
   "m0nesy": [
     [
       "ку бро, удачи, {name})",
-      "hey bro, gl {name} :)"
+      null
     ],
     [
       "{name}, давай вместе следующий",
-      "{name}, let's play next together"
+      null
     ],
     [
       "спасибо, бро, {name})",
-      "thanks bro, {name} :)"
+      null
     ],
     [
       "всё норм, {name}, погнали дальше",
-      "all good {name}, keep going"
+      null
     ]
   ],
   "donk": [
     [
       "ку, {name}, погнали",
-      "hey {name}, let's go"
+      null
     ],
     [
       "некст забираем постараемся, {name}",
-      "let's try to take next, {name}"
+      null
     ],
     [
       "спс, {name}, ещё работаем",
-      "ty {name}, keep working"
+      null
     ],
     [
       "забей, {name}, следующий",
-      "forget it, {name}, next"
+      null
     ]
   ],
   "zywoo": [
     [
       "приятной игры, {name}",
-      "have a good game, {name}"
+      null
     ],
     [
       "ничего, {name}, играем спокойно",
-      "it's fine {name}, keep calm"
+      null
     ],
     [
       "спасибо, {name}, приятно",
-      "thank you {name}, appreciate it"
+      null
     ],
     [
       "без проблем, {name}, бывает",
-      "no problem {name}, happens"
+      null
     ]
   ],
   "jame": [
     [
       "gl, {name}, хорошей игры",
-      "gl {name}, have a good one"
+      null
     ],
     [
       "{name}, сперва решим закупку на следующий",
-      "{name}, sort out next buy first"
+      null
     ],
     [
       "спасибо, {name}",
-      "thanks, {name}"
+      null
     ],
     [
       "принял, {name}, подстроимся",
-      "got it {name}, we'll adapt"
+      null
     ]
   ],
   "ropz": [
     [
-      "gl hf, {name}",
+      null,
       "gl hf, {name}"
     ],
     [
       "{name}, по таймингам надо аккуратнее",
-      "{name}, watch the timings"
+      null
     ],
     [
-      "ty, {name}",
+      null,
       "ty, {name}"
     ],
     [
-      "ok, {name}, next",
+      null,
       "ok, {name}, next"
     ]
   ],
   "niko": [
     [
       "gl, {name}",
-      "gl {name}"
+      null
     ],
     [
       "{name}, предлагай если видишь вариант",
-      "{name}, call it if you see an option"
+      null
     ],
     [
       "спс, {name}, продолжаем",
-      "ty {name}, keep going"
+      null
     ],
     [
       "ничего, {name}, говори что видел",
-      "it's fine {name}, call what you saw"
+      null
     ]
   ],
   "karrigan": [
     [
       "gl hf, {name}",
-      "gl hf {name}"
+      null
     ],
     [
       "{name}, какие варианты на следующий?",
-      "{name}, any ideas for the next round?"
+      null
     ],
     [
       "thanks, {name}",
-      "thanks {name}"
+      null
     ],
     [
       "всё хорошо, {name}, скажи если надо помочь",
-      "all good {name}, say if you need help"
+      null
     ]
   ],
   "aleksib": [
     [
       "gl hf, {name}, без суеты",
-      "gl hf {name}, no rush"
+      null
     ],
     [
       "{name}, спокойно, уточним план",
-      "{name}, stay calm, clarify the plan"
+      null
     ],
     [
       "спс, {name}, по делу",
-      "thanks {name}, good stuff"
+      null
     ],
     [
       "принял, {name}, дальше по плану",
-      "got it {name}, back to the plan"
+      null
     ]
   ],
   "sh1ro": [
     [
       "привет, {name}, гл",
-      "hey {name}, gl"
+      null
     ],
     [
       "{name}, давай точнее по инфе",
-      "{name}, more precise info please"
+      null
     ],
     [
       "спасибо, {name}, ценю",
-      "thanks {name}, appreciate it"
+      null
     ],
     [
       "норм, {name}, разберёмся",
-      "all good {name}, we'll figure it out"
+      null
     ]
   ],
   "deko": [
     [
       "ку, {name}, го",
-      "hey {name}, go"
+      null
     ],
     [
       "блин, {name}, ладно, некст",
-      "damn {name}, alright, next"
+      null
     ],
     [
       "спс, {name}",
-      "ty {name}"
+      null
     ],
     [
       "да норм, {name}, играем",
-      "all good {name}, keep playing"
+      null
     ]
   ],
   "strogo": [
     [
       "здорово, {name}, хорошей катки)",
-      "hey {name}, have a good one :)"
+      null
     ],
     [
       "{name}, не унываем, ещё катка идёт",
-      "{name}, don't get down, still playing"
+      null
     ],
     [
       "спасиб, {name}, хорош)",
-      "thanks {name}, nice :)"
+      null
     ],
     [
       "да всё норм, {name}, некст",
-      "all good {name}, next"
+      null
     ]
   ],
   "buster": [
     [
       "ку, {name}, погнали)",
-      "hey {name}, let's go :)"
+      null
     ],
     [
       "ладно, {name}, без негатива, играем",
-      "alright {name}, no negativity, play on"
+      null
     ],
     [
       "ахах, спс, {name}",
-      "haha thanks {name}"
+      null
     ],
     [
       "да забей, {name}, бывает)",
-      "don't worry {name}, happens :)"
+      null
     ]
   ],
   "evelone": [
     [
       "здорово, {name}, гл всем",
-      "hey {name}, gl everyone"
+      null
     ],
     [
       "{name}, давай спокойно ещё раунд",
-      "{name}, let's stay calm for another round"
+      null
     ],
     [
       "спасибо, {name})",
-      "thank you {name} :)"
+      null
     ],
     [
       "всё ок, {name}, поехали",
-      "all good {name}, let's go"
+      null
     ]
   ],
   "shadowkek": [
     [
       "ку, {name}, хорошей",
-      "hey {name}, gl"
+      null
     ],
     [
       "{name}, нужно понять, где просели",
-      "{name}, need to work out where we slipped"
+      null
     ],
     [
       "спс, {name}, неплохо вышло",
-      "thanks {name}, worked out well"
+      null
     ],
     [
       "ок, {name}, дальше исправим",
-      "ok {name}, fix it next"
+      null
     ]
   ],
   "skywhywalker": [
     [
       "ку, {name}, гл",
-      "hey {name}, gl"
+      null
     ],
     [
       "{name}, жесть, ладно, играем",
-      "{name}, wild, alright, play on"
+      null
     ],
     [
       "спс, {name}, ахах",
-      "ty {name}, haha"
+      null
     ],
     [
       "да бывает, {name}, некст",
-      "happens {name}, next"
+      null
     ]
   ],
   "aunkere": [
     [
       "ку, {name}, удачной",
-      "hey {name}, good luck"
+      null
     ],
     [
       "{name}, не сбавляем, отыграем постараемся",
-      "{name}, keep it up, let's try to get it back"
+      null
     ],
     [
       "спс, {name}, дальше больше",
-      "ty {name}, more to come"
+      null
     ],
     [
       "норм, {name}, следующий постараемся взять",
-      "all good {name}, let's try to take next"
+      null
     ]
   ],
   "overdrive": [
     [
       "гл, {name}",
-      "gl {name}"
+      null
     ],
     [
       "{name}, не только стрельба, по решениям смотри",
-      "{name}, look at the decisions, not just aim"
+      null
     ],
     [
       "спс, {name}, момент хороший",
-      "thanks {name}, good play"
+      null
     ],
     [
       "понял, {name}, надо учесть",
-      "got it {name}, something to account for"
+      null
     ]
   ],
   "recrent": [
     [
       "привет, {name}, удачи",
-      "hey {name}, gl"
+      null
     ],
     [
       "{name}, спокойно, не форсируем лишнее",
-      "{name}, stay calm, don't force it"
+      null
     ],
     [
       "спасибо, {name}, ценю",
-      "thanks {name}, appreciate it"
+      null
     ],
     [
       "всё в порядке, {name}, дальше",
-      "all good {name}, next"
+      null
     ]
   ],
   "evilarthas": [
     [
       "гл, {name}",
-      "gl {name}"
+      null
     ],
     [
       "{name}, ладно, следующий",
-      "{name}, alright, next"
+      null
     ],
     [
       "спс, {name}",
-      "ty {name}"
+      null
     ],
     [
       "ок, {name}",
-      "ok {name}"
+      null
     ]
   ],
   "pimp": [
     [
       "gl hf, {name}",
-      "gl hf {name}"
+      null
     ],
     [
       "{name}, лучше понять ошибку, чем ругаться",
-      "{name}, understand the mistake rather than argue"
+      null
     ],
     [
       "спасибо, {name}",
-      "thanks {name}"
+      null
     ],
     [
       "бывает, {name}, давай полезную инфу дальше",
-      "happens {name}, keep sharing useful info"
+      null
     ]
   ],
   "fl0m": [
     [
       "gl hf, {name}, хорошей игры",
-      "gl hf {name}, have a good one"
+      null
     ],
     [
       "{name}, давай вместе следующий, без одиночек",
-      "{name}, play next together, no solos"
+      null
     ],
     [
       "спасибо, {name}, норм связка",
-      "thanks {name}, good teamwork"
+      null
     ],
     [
       "всё норм, {name}, играем вместе",
-      "all good {name}, play together"
+      null
     ]
   ],
   "ohnepixel": [
     [
       "gl hf, {name})",
-      "gl hf {name} :)"
+      null
     ],
     [
       "{name}, ну бывает, ещё играем",
-      "{name}, happens, still playing"
+      null
     ],
     [
       "ооо, спасибо, {name}",
-      "ohh, thanks {name}"
+      null
     ],
     [
       "да всё хорошо, {name}",
-      "all good {name}"
+      null
     ]
   ],
   "anomaly": [
     [
       "привет, {name}, гл всем)",
-      "hey {name}, gl all :)"
+      null
     ],
     [
       "{name}, ну ладно, ещё есть раунды",
-      "{name}, oh well, still got rounds"
+      null
     ],
     [
       "ахах, спасибо, {name}",
-      "haha thanks {name}"
+      null
     ],
     [
       "не парься, {name}",
-      "don't worry {name}"
+      null
     ]
   ],
   "shroud": [
     [
       "gl, {name}",
-      "gl {name}"
+      null
     ],
     [
       "{name}, не спешим, играем",
-      "{name}, no rush, play on"
+      null
     ],
     [
       "ty, {name}",
-      "ty {name}"
+      null
     ],
     [
       "all good, {name}",
-      "all good {name}"
+      null
     ]
   ],
   "tarik": [
     [
       "gl hf, {name}, погнали",
-      "gl hf {name}, let's go"
+      null
     ],
     [
       "{name}, сбросили прошлый, следующий",
-      "{name}, reset, next round"
+      null
     ],
     [
       "thanks, {name})",
-      "thanks {name} :)"
+      null
     ],
     [
       "всё норм, {name}, играем дальше",
-      "all good {name}, keep playing"
+      null
     ]
   ],
   "n0thing": [
     [
       "gl hf, {name}",
-      "gl hf {name}"
+      null
     ],
     [
       "{name}, сначала разберёмся с инфой на следующий",
-      "{name}, sort the info for next round"
+      null
     ],
     [
       "спасибо, {name}",
-      "thanks {name}"
+      null
     ],
     [
       "норм, {name}, скажи что видел",
-      "all good {name}, call what you saw"
+      null
     ]
   ],
   "lobanjica": [
     [
       "gl, {name}, обычный фейсит)",
-      "gl {name}, just FACEIT :)"
+      null
     ],
     [
       "{name}, ну что за раунд, некст",
-      "{name}, what a round, next"
+      null
     ],
     [
       "ахах, спс, {name}",
-      "haha ty {name}"
+      null
     ],
     [
       "ладно, {name}, играем",
-      "alright {name}, play on"
+      null
     ]
   ],
   "fallen": [
     [
       "gl hf, {name}",
-      "gl hf {name}"
+      null
     ],
     [
       "{name}, давайте по одной идее от каждого",
-      "{name}, let's get an idea from everyone"
+      null
     ],
     [
       "спасибо, {name}",
-      "thanks {name}"
+      null
     ],
     [
       "не проблема, {name}, вместе исправим",
-      "no problem {name}, fix it together"
+      null
     ]
   ],
   "apex": [
     [
       "gl, {name}",
-      "gl {name}"
+      null
     ],
     [
       "{name}, давайте отвечать за свои решения",
-      "{name}, let's own our decisions"
+      null
     ],
     [
       "спасибо, {name}",
-      "thanks {name}"
+      null
     ],
     [
       "бывает, {name}, внимание на следующий",
-      "happens {name}, focus on next"
+      null
     ]
   ]
 }
-const GREET := [["ку, {name}","hey, {name}"],["gl hf, {name}","gl hf, {name}"],["{name}, удачной катки","good luck, {name}"],["привет, {name})","hi, {name} :)"],["го, {name}, удачи","let's go, {name}, gl"],["салют, {name}","hey there, {name}"],["gl, {name}","gl, {name}"],["хорошей игры, {name}","have a good game, {name}"]]
-const RESET := [["{name}, этот раунд отдали","{name}, lost that round"],["{name}, не пошло, некст","{name}, didn't work, next"],["{name}, надо собраться","{name}, regroup"],["обидный раунд, {name}","rough round, {name}"],["{name}, ладно, играем дальше","{name}, alright, keep going"],["{name}, неприятно, но ещё играем","{name}, rough, still playing"],["не наш раунд, {name}","not our round, {name}"],["{name}, этот не получился","{name}, that one didn't work"]]
-const PRAISE_REPLY := [["спс, {name}","ty, {name}"],["спасибо, {name}","thanks, {name}"],["ценю, {name}","appreciate it, {name}"],["спасибо, {name})","thanks, {name} :)"],["респект, {name}","respect, {name}"],["спасиб, {name}","cheers, {name}"],["приятно, {name}, спасибо","nice to hear, {name}, thanks"],["ty, {name}","ty, {name}"]]
-const APOLOGY := [["бывает, {name}","happens, {name}"],["норм, {name}, некст","all good, {name}, next"],["не парься, {name}","no worries, {name}"],["принял, {name}","got it, {name}"],["всё ок, {name}","all ok, {name}"],["да ладно, {name}, играем","it's fine, {name}, keep playing"],["окей, {name}, дальше","okay, {name}, next"],["без обид, {name}","no hard feelings, {name}"]]
+const GREET := [["ку, {name}",null],[null,"gl hf, {name}"],["{name}, удачной катки",null],["привет, {name})",null],["го, {name}, удачи",null],["салют, {name}",null],[null,"gl, {name}"],["хорошей игры, {name}",null]]
+const RESET := [["{name}, этот раунд отдали",null],["{name}, не пошло, некст",null],["{name}, надо собраться",null],["обидный раунд, {name}",null],["{name}, ладно, играем дальше",null],["{name}, неприятно, но ещё играем",null],["не наш раунд, {name}",null],["{name}, этот не получился",null]]
+const PRAISE_REPLY := [["спс, {name}",null],["спасибо, {name}",null],["ценю, {name}",null],["спасибо, {name})",null],["респект, {name}",null],["спасиб, {name}",null],["приятно, {name}, спасибо",null],[null,"ty, {name}"]]
+const APOLOGY := [["бывает, {name}",null],["норм, {name}, некст",null],["не парься, {name}",null],["принял, {name}",null],["всё ок, {name}",null],["да ладно, {name}, играем",null],["окей, {name}, дальше",null],["без обид, {name}",null]]
 const POSITIVE := ["ACE","CLUTCH","MULTI","EXACT_MULTI","FLASH","TRADE","DEFUSE","AWP_MULTI","HS_MULTI","PLANT","ECO","PISTOL","STREAK","COMEBACK"]
 const PRESSURE := ["LOSS","DRY","HALF","MATCH_POINT","CLOSE","OVERTIME","SAVE"]
 const TEAM_PROGRESS := ["LOSS","DRY","HALF","MATCH_POINT","COMEBACK","STREAK","ECO","PISTOL","FLASH","TRADE","SAVE"]
