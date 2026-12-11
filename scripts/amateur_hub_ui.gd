@@ -222,6 +222,10 @@ static func build_circuit(ui,parent: Control,busy: bool) -> void:
 	if e.is_empty():
 		var opponents:=Circuit.candidates(c)
 		label(ui,panel,"Регистрация до пятницы. Если не вступишь, кубок разыграют другие команды.",12,D.MUTED)
+		if s["archive"].is_empty():
+			label(ui,panel,"ПЕРВЫЙ КУБОК: только ROOKIE · каждый игрок ниже 1000 ELO. Полупрофессиональный уровень и выше допускается со второго выпуска.",12,AMBER,true)
+		else:
+			label(ui,panel,"Со второго выпуска снимается ограничение ROOKIE по ELO. Действующие клубные контракты по-прежнему исключают игрока из любительской сетки.",12,D.MUTED)
 		label(ui,panel,"Подходящие соперники: %d / 3"%opponents.size(),13,LIME,true)
 		label(ui,panel,"Матчи проходят в 18:00 по расписанию. Оставь время и энергию на игру.",12,D.MUTED)
 		var b:=button(ui,panel,"ЗАРЕГИСТРИРОВАТЬСЯ",func(): refresh(ui,"Регистрация подтверждена" if Circuit.register(c) else "Регистрация недоступна"),busy or opponents.size()!=3 or int(c["day"])<int(s["next_registration"]),true)
