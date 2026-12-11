@@ -9,6 +9,7 @@ const Persona = preload("res://scripts/faceit_match_chat_personas.gd")
 const Speech = preload("res://scripts/faceit_match_chat_speech.gd")
 const AdvancedVoice = preload("res://scripts/faceit_match_chat_public_voices.gd")
 const PressureVoice = preload("res://scripts/faceit_match_chat_pressure_voice.gd")
+const SocialVoice = preload("res://scripts/faceit_match_chat_social_voice.gd")
 const Format = preload("res://scripts/match_score_rules.gd")
 const Personality = preload("res://scripts/npc_chat_personality.gd")
 const KEY := "_faceit_chat_v1"
@@ -38,7 +39,7 @@ static func begin(result: Dictionary,lobby: Dictionary,seed_value: int) -> Dicti
 	var roster: Array=[]
 	var seen := {}
 	var human := -1
-	var revision := clampi(int(lobby.get("_faceit_chat_revision",1)),1,8)
+	var revision := clampi(int(lobby.get("_faceit_chat_revision",1)),1,9)
 	for i in range(10):
 		var p: Dictionary=board[i]
 		var id := str(p.get("id",""))
@@ -116,6 +117,7 @@ static func _speaker(state: Dictionary,target: int,channel: String,topic: String
 			if topic in ["LOSS","DRY"]: weight*=lerpf(1.25,0.75,float(traits.get("patience",50))/100.0)
 			if _same_party(state,i,target) and topic!="FAN": weight*=1.35
 		if int(state.get("revision",1))>=4: weight*=Persona.weight(traits,topic,channel,_same_party(state,i,target))
+		if int(state.get("revision",1))>=9: weight*=SocialVoice.weight(traits,topic,roster[i]["side"]==roster[target]["side"],_same_party(state,i,target))
 		candidates.append(i)
 		weights.append(weight)
 		total+=weight
@@ -144,6 +146,10 @@ static func _say(state: Dictionary,target: int,channel: String,topic: String,rou
 	var name: String=state["roster"][target]["name"]
 	# V6 chooses the actual core sentence from the frozen individual lexicon.
 	# Older replays retain the old RNG and composition paths.
+	if int(state.get("revision",1))>=9:
+		var same_side: bool=state["roster"][actor]["side"]==state["roster"][target]["side"]
+		var social_words := SocialVoice.moment(_traits(state,actor),topic,channel,name,rng,facts,_same_party(state,actor,target),same_side,int(state["roster"][actor]["side"]),state.get("voice_context",{}))
+		return _append(state,actor,target,channel,topic,round_no,social_words,reply_to)
 	if int(state.get("revision",1))>=8:
 		var pressure_words := PressureVoice.moment(_traits(state,actor),topic,channel,name,rng,facts,_same_party(state,actor,target),int(state["roster"][actor]["side"]),state.get("voice_context",{}))
 		return _append(state,actor,target,channel,topic,round_no,pressure_words,reply_to)
@@ -293,7 +299,9 @@ static func _reply_v2(state: Dictionary,number: int,rng: RandomNumberGenerator) 
 		if int(state.get("revision",1))>=4: chance*=Persona.response_factor(traits)
 		if rng.randf()>=chance: continue
 		var words: Dictionary
-		if int(state.get("revision",1))>=8:
+		if int(state.get("revision",1))>=9:
+			words=SocialVoice.reply(traits,topic,channel,str(roster[target]["name"]),rng,_same_party(state,actor,target),roster[actor]["side"]==roster[target]["side"])
+		elif int(state.get("revision",1))>=8:
 			words=PressureVoice.reply(traits,topic,channel,str(roster[target]["name"]),rng,_same_party(state,actor,target))
 		elif int(state.get("revision",1))>=7:
 			words=AdvancedVoice.reply(traits,topic,channel,str(roster[target]["name"]),rng,_same_party(state,actor,target))
