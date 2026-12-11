@@ -38,6 +38,15 @@ const Foundation = preload("res://scripts/identity_foundation.gd")
 
 static func eligible(c: Dictionary, person_id: String, slot: String, uid: String) -> bool:
 	if uid.is_empty() or uid!=uid.strip_edges() or person_id.is_empty() or slot.is_empty(): return false
+	# The foundation snapshot tolerates malformed containers for diagnostics.
+	# Verification must instead fail closed on uncertain loan evidence.
+	var service: Variant=c.get("darknet_service",{})
+	if not service is Dictionary: return false
+	var active: Variant=service.get("active",{})
+	var workers: Variant=service.get("npc_active",{})
+	if not active is Dictionary or not workers is Dictionary: return false
+	for contract in workers.values():
+		if not contract is Dictionary: return false
 	var snapshot := Foundation.snapshot(c)
 	if not snapshot["issues"].is_empty() or snapshot["conflicts"].has(uid): return false
 	var entry: Dictionary=snapshot["accounts"].get(uid,{})
