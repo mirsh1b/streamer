@@ -126,9 +126,25 @@ static func customer(s: Dictionary,id: String) -> Dictionary:
 	return s.get("customer_memory",{}).get(id,{})
 
 static func note_customer(s: Dictionary,id: String,executor: String,day: int,status: String) -> void:
-	if id.is_empty(): return
+	if id.is_empty() or status=="SERVICE_REMOVED": return
 	if not s.get("customer_memory") is Dictionary: s["customer_memory"]={}
 	var row: Dictionary=s["customer_memory"].get(id,{"done":0,"failed":0,"unassigned":0,"preferred":"","repeated":0,"repeat_worker":0})
+	# Long-lived private customer -> lead links, independent of the public
+	# review limit. One row per actual business relationship, not per match.
+	if not executor.is_empty() and executor!=id and status!="UNASSIGNED":
+		var links: Dictionary=row.get("worker_links",{}) if row.get("worker_links",{}) is Dictionary else {}
+		var link: Dictionary=links.get(executor,{})
+		# Legacy direct evidence is the completed customer link of this worker.
+		# Work.record has already counted the current outcome in production.
+		if link.is_empty() and str(row.get("preferred",""))==executor:
+			var old: Dictionary=profile(s,executor).get("customers",{}).get(id,{})
+			link={"done":maxi(1,int(old.get("done",0))-int(status=="COMPLETED")),"failed":maxi(0,int(old.get("failed",0))-int(status!="COMPLETED"))}
+		var key:="done" if status=="COMPLETED" else "failed"
+		link[key]=int(link.get(key,0))+1
+		link["last"]=day
+		link["last_status"]=status
+		links[executor]=link
+		row["worker_links"]=links
 	if status=="COMPLETED":
 		if int(row["done"])>0: row["repeated"]=int(row["repeated"])+1
 		if not executor.is_empty() and executor==str(row["preferred"]): row["repeat_worker"]=int(row["repeat_worker"])+1
@@ -140,11 +156,86 @@ static func note_customer(s: Dictionary,id: String,executor: String,day: int,sta
 		row["next_day"]=day+28
 	else:
 		row["failed"]=int(row["failed"])+1
-		if executor==str(row["preferred"]): row["preferred"]=""
+		if executor==str(row["preferred"]):
+			row["preferred"]=""
+			# A failed order revokes the preferred worker; another proven lead
+			# may remain trusted. The existing retry cooldown still applies.
+			var links: Dictionary=row.get("worker_links",{})
+			var best:=-1
+			for other in links:
+				if str(other)==executor or not trusted_link(links[other]): continue
+				var score:=int(links[other].get("done",0))-int(links[other].get("failed",0))
+				if score>best or (score==best and str(other)<str(row["preferred"])):
+					best=score
+					row["preferred"]=str(other)
 		row["next_day"]=day+(84 if status=="BANNED" else 56)
 	row["last_day"]=day
 	row["last_status"]=status
 	s["customer_memory"][id]=row
+
+# Private projections, never exposed by the global executor directory.
+static func trusted_link(link: Dictionary) -> bool:
+	return int(link.get("done",0))>=2 and int(link.get("done",0))>int(link.get("failed",0)) and str(link.get("last_status",""))=="COMPLETED"
+
+static func customer_network(s: Dictionary,client: String) -> Dictionary:
+	var memory:=customer(s,client)
+	var direct: Dictionary={}
+	for id in memory.get("worker_links",{}):
+		var raw: Variant=memory["worker_links"][id]
+		if raw is Dictionary and not str(id).is_empty() and str(id)!=client:
+			direct[str(id)]=raw
+	# The old preferred field is evidence of a past successful order, not
+	# evidence of every past contract. Never reconstruct unknown clients.
+	var previous:=str(memory.get("preferred",""))
+	if not previous.is_empty() and previous!=client and not direct.has(previous) and int(memory.get("done",0))>0:
+		var old: Dictionary=profile(s,previous).get("customers",{}).get(client,{})
+		direct[previous]={"done":maxi(1,int(old.get("done",0))),"failed":int(old.get("failed",0)),"last":int(memory.get("last_day",0)),"last_status":"COMPLETED"}
+	var recommended: Dictionary={}
+	var circle: Array[String]=[]
+	var sources: Array=direct.keys()
+	sources.sort()
+	for source in sources:
+		var link: Dictionary=direct[source]
+		if str(link.get("last_status",""))!="COMPLETED" or int(link.get("done",0))<=int(link.get("failed",0)): continue
+		if trusted_link(link): circle.append(str(source))
+		# One hop only: a known successful worker can introduce an actual
+		# proven coworker. No roster scan, no public skill or ownership lookup.
+		var partners: Dictionary=profile(s,str(source)).get("partners",{})
+		for id in partners:
+			var partner: Dictionary=partners[id]
+			if str(id).is_empty() or str(id)==client or str(id)==str(source) or direct.has(str(id)): continue
+			if int(partner.get("done",0))<2 or int(partner.get("done",0))<=int(partner.get("failed",0)): continue
+			var reverse: Dictionary=profile(s,str(id)).get("partners",{}).get(str(source),{})
+			if int(reverse.get("done",0))<2 or int(reverse.get("done",0))<=int(reverse.get("failed",0)): continue
+			if not recommended.has(str(id)):
+				recommended[str(id)]=str(source)
+	return {"direct":direct,"recommended":recommended,"circle":circle}
+
+static func network_signal(network: Dictionary,worker: String) -> Dictionary:
+	var direct: Dictionary=network.get("direct",{}).get(worker,{})
+	if not direct.is_empty():
+		var done:=int(direct.get("done",0))
+		var failed:=int(direct.get("failed",0))
+		var last_failed:=str(direct.get("last_status","")) not in ["","COMPLETED"]
+		return {"kind":"DISTRUST" if last_failed or failed>=done else ("CIRCLE" if trusted_link(direct) else "KNOWN"),"score":clampf(done*18.0-failed*26.0-(25.0 if last_failed else 0.0),-125.0,65.0),"done":done,"failed":failed}
+	var source:=str(network.get("recommended",{}).get(worker,""))
+	if not source.is_empty(): return {"kind":"REFERRED","score":25.0,"source":source}
+	return {"kind":"UNKNOWN","score":0.0}
+
+# Only return the worker's own aggregate business relationships to their UI.
+static func relationship_summary(s: Dictionary,worker: String) -> Dictionary:
+	var result: Dictionary={"known":0,"circle":0,"distrust":0}
+	for client in s.get("customer_memory",{}):
+		var row:=customer(s,str(client))
+		var link: Dictionary=row.get("worker_links",{}).get(worker,{})
+		if link.is_empty() and str(row.get("preferred",""))==worker and int(row.get("done",0))>0:
+			var old: Dictionary=profile(s,worker).get("customers",{}).get(str(client),{})
+			link={"done":maxi(1,int(old.get("done",0))),"failed":int(old.get("failed",0)),"last_status":"COMPLETED"}
+		if link.is_empty(): continue
+		result["known"]+=1
+		if trusted_link(link): result["circle"]+=1
+		elif str(link.get("last_status",""))!="COMPLETED" or int(link.get("failed",0))>=int(link.get("done",0)): result["distrust"]+=1
+	return result
 
 static func repeat_interest(row: Dictionary) -> int:
 	return 60 if int(row.get("done",0))>0 and not str(row.get("preferred","")).is_empty() and str(row.get("last_status","")) in ["COMPLETED","UNASSIGNED"] else 0
