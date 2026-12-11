@@ -789,8 +789,21 @@ static func encountered(c: Dictionary, id: String) -> bool:
 
 static func can_investigate(c: Dictionary, id: String, method: String) -> bool:
 	var social: Dictionary = c.get("faceit_social", {})
-	if id == "you" or not encountered(c, id) or id in social.get("blocked", []) or not method in INVESTIGATION_METHODS:
+	var player_blocked: Variant = social.get("blocked",[])
+	if id == "you" or not encountered(c, id) or not method in INVESTIGATION_METHODS:
 		return false
+	if player_blocked is Array and (id in player_blocked or owner_id(id) in player_blocked):
+		return false
+	var target: Dictionary = alias_record(c,id) if id.begins_with("npc_alt_") else owner(c,id)
+	var target_payload: Variant = target.get("faceit_account_payload",{})
+	var target_social: Variant = target_payload.get("faceit_social",target.get("faceit_social",{})) if target_payload is Dictionary else target.get("faceit_social",{})
+	if target_social is Dictionary:
+		var target_blocked: Variant = target_social.get("blocked",[])
+		var target_muted: Variant = target_social.get("muted",[])
+		if target_blocked is Array and ("you" in target_blocked or owner_id("you") in target_blocked):
+			return false
+		if target_muted is Array and ("you" in target_muted or owner_id("you") in target_muted):
+			return false
 	var known_friends: Array = social.get("friends",[]).duplicate() if social.get("friends",[]) is Array else []
 	var team_friends: Variant = social.get("team_friends",[])
 	if team_friends is Array:
