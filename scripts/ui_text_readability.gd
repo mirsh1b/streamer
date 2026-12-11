@@ -20,16 +20,24 @@ static func _floor(control: Control,key: String,minimum: int) -> void:
 # Native controls in a flow need a useful minimum width even if ellipsis
 # removes their natural text minimum. Never force dense HBox/table columns.
 static func fit_flow_button(button: Button) -> void:
-	if not button.get_parent() is FlowContainer or button.text.is_empty() or button.icon!=null: return
+	if not button.get_parent() is FlowContainer or button.text.is_empty(): return
 	if button is CheckBox or button is CheckButton: return
 	var font: Font=button.get_theme_font("font")
 	var font_size := button.get_theme_font_size("font_size")
 	var width := font.get_string_size(button.text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x
 	var padding := button.get_theme_stylebox("normal").get_minimum_size().x
 	var extra := 24.0 if button is OptionButton else 8.0
+	# Branded text+icon actions need room for both, not just the caption.
+	if button.icon!=null:
+		var icon_width := float(button.icon.get_width())
+		var icon_limit := button.get_theme_constant("icon_max_width")
+		if icon_limit>0: icon_width=minf(icon_width,float(icon_limit))
+		if button.expand_icon: icon_width=minf(icon_width,float(font_size)*1.5)
+		extra+=icon_width+float(button.get_theme_constant("h_separation"))
 	button.custom_minimum_size.x=maxf(button.custom_minimum_size.x,ceilf(minf(260.0,width+padding+extra)))
 	if width+padding+extra>260.0:
 		button.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		if button.tooltip_text.is_empty(): button.tooltip_text=button.text
 
 # Controls reused by paginated lists may be created after the initial layout.
 # Give ordinary wrapped prose a readable column without expanding tiny cells.
