@@ -152,7 +152,6 @@ static func _killfeed(ui,parent: Control,result: Dictionary) -> void:
 	var caption: Label=_label(ui,heading,"KILLFEED  ·  R%d" % round_no,11,MUTED,true)
 	heading.add_child(caption)
 	caption.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	heading.add_child(caption)
 	var events: Array=[]
 	if round_no>0 and rounds.back() is Dictionary:
 		events=rounds.back().get("events",[])
@@ -198,7 +197,6 @@ static func _timeline(ui,parent: Control,result: Dictionary) -> void:
 	var title_label: Label=_label(ui,title,"ХОД МАТЧА",11,MUTED,true)
 	title.add_child(title_label)
 	title_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	title.add_child(title_label)
 	title.add_child(_label(ui,title,"%d РАУНДОВ" % rounds.size(),10,MUTED,false))
 	var flow:=HFlowContainer.new()
 	flow.add_theme_constant_override("h_separation",4)
@@ -236,7 +234,6 @@ static func _render(ui,parent: Control,session: Dictionary,stage: String) -> voi
 	var map_label: Label=_label(ui,brand,"R: %d - %s" % [rounds.size(),str(result.get("map","")).to_lower()],13,MUTED,true)
 	brand.add_child(map_label)
 	map_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	brand.add_child(map_label)
 	brand.add_child(_label(ui,brand,event_name,10,HOME,true))
 	var score:=HBoxContainer.new()
 	score.alignment=BoxContainer.ALIGNMENT_CENTER
