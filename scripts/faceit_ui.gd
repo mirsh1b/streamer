@@ -37,25 +37,129 @@ const WHITE := Color(0.91, 0.94, 0.97)
 const MUTED := Color(0.60, 0.65, 0.71)
 const RED := Color(0.96, 0.31, 0.34)
 
-# Refresh this small label at committed clock changes, not by rebuilding the page.
+# The activity strip is built once. Clock ticks only update values and bars.
 static func update_online_label(ui, label: Label) -> void:
 	var population := Rules.online_snapshot(ui.career)
-	label.text = Portal.words(ui,"● Online %d","● В сети %d")%int(population["online"])
-	var group := label.get_parent()
-	var playing := group.find_child("FaceitPlayingCount",true,false) as Label
-	var queue := group.find_child("FaceitSearchingCount",true,false) as Label
-	var distribution := group.get_parent().find_child("FaceitQueueElo",true,false) as Label
-	if is_instance_valid(playing):
-		playing.text=Portal.words(ui,"In match %d","В матчах %d")%int(population["in_match"])
-	if is_instance_valid(queue):
-		queue.text=Portal.words(ui,"Searching %d","Ищут %d")%int(population["searching"])
-	var bands: Array=population["queue_elo_bands"]
-	if is_instance_valid(distribution):
-		distribution.text=Portal.words(ui,"ELO  <1k: %d  ·  1–2k: %d  ·  2–3k: %d  ·  3k+: %d","ELO  до 1к: %d  ·  1–2к: %d  ·  2–3к: %d  ·  3к+: %d")%bands
-		distribution.tooltip_text=Portal.words(ui,"Queue distribution by main-account NPC ELO (your active ELO). Not a guarantee of matching.","Распределение ищущих по ELO основных аккаунтов NPC (у вас — активный ELO). Не гарантирует подбор.")
-		distribution.mouse_filter=Control.MOUSE_FILTER_PASS
-	label.tooltip_text = Portal.words(ui,"Available NPCs: %d · Confirming: %d","Доступны для FACEIT: %d · Подтверждают матч: %d") % [population["available"],population["accepting"]]
-	label.mouse_filter = Control.MOUSE_FILTER_PASS
+	label.text = str(population["online"])
+	var frame: Node = label
+	while frame!=null and frame.name!="FaceitActivitySummary": frame=frame.get_parent()
+	if frame==null: return
+	var playing := frame.find_child("FaceitPlayingCount",true,false) as Label
+	var queue := frame.find_child("FaceitSearchingCount",true,false) as Label
+	if is_instance_valid(playing): playing.text=str(population["in_match"])
+	if is_instance_valid(queue): queue.text=str(population["searching"])
+	var levels: Array=population["queue_levels"]
+	var total := maxi(1,int(population["searching"]))
+	var own_level := Rules.level(int(ui.career.get("elo",650)))
+	for i in range(10):
+		var tile := frame.find_child("FaceitQueueLevel%d"%(i+1),true,false) as PanelContainer
+		if not is_instance_valid(tile): continue
+		var amount := int(levels[i])
+		var count := tile.find_child("Count",true,false) as Label
+		var bar := tile.find_child("Share",true,false) as ProgressBar
+		var badge := tile.find_child("Badge",true,false) as TextureRect
+		if is_instance_valid(count):
+			count.text=str(amount)
+			count.add_theme_color_override("font_color",WHITE if amount>0 else MUTED)
+		if is_instance_valid(bar): bar.value=100.0*float(amount)/float(total)
+		if is_instance_valid(badge): badge.modulate=Color.WHITE if amount>0 else Color(1.0,1.0,1.0,0.42)
+		var lower := 0 if i==0 else int(Rules.LEVEL_MAX[i-1])+1
+		var elo_range := "%d–%d"%[lower,int(Rules.LEVEL_MAX[i])] if i<9 else "%d+"%lower
+		tile.tooltip_text=Portal.words(ui,"Level %d · %s ELO · %d searching","Уровень %d · %s ELO · ищут: %d")%[i+1,elo_range,amount]
+		if i+1==own_level: tile.tooltip_text+="\n"+Portal.words(ui,"Your current level","Ваш текущий уровень")
+		if i==9: tile.tooltip_text+="\n"+Portal.words(ui,"Includes extended levels 11–20","Включая расширенные уровни 11–20")
+		var skin := tile.get_theme_stylebox("panel") as StyleBoxFlat
+		if skin!=null:
+			skin.border_color=Portal.ORANGE if i+1==own_level else Color("#373d46")
+			skin.bg_color=Color("#31271f") if i+1==own_level else Color("#1b2028")
+	label.tooltip_text=Portal.words(ui,"Available NPCs: %d · Confirming: %d","Доступны для FACEIT: %d · Подтверждают матч: %d")%[population["available"],population["accepting"]]
+	label.mouse_filter=Control.MOUSE_FILTER_PASS
+
+static func _activity_metric(ui,parent: Control,title: String,key: String,tint: Color) -> Label:
+	var cell := PanelContainer.new()
+	cell.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var skin: StyleBoxFlat=ui._make_style(Color("#202731"),Color("#3a4350"),4)
+	skin.content_margin_left=6
+	skin.content_margin_right=6
+	skin.content_margin_top=3
+	skin.content_margin_bottom=3
+	cell.add_theme_stylebox_override("panel",skin)
+	parent.add_child(cell)
+	var values := HBoxContainer.new()
+	values.add_theme_constant_override("separation",5)
+	cell.add_child(values)
+	var caption: Label=ui._label(title,11,MUTED,false)
+	caption.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	caption.clip_text=true
+	values.add_child(caption)
+	var number: Label=ui._label("0",15,tint,false)
+	number.name=key
+	values.add_child(number)
+	return number
+
+static func _queue_activity(ui,card: Control) -> void:
+	var frame := PanelContainer.new()
+	frame.name="FaceitActivitySummary"
+	frame.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var frame_skin: StyleBoxFlat=ui._make_style(Color("#151a21"),Color("#3b434e"),6)
+	for side in [SIDE_LEFT,SIDE_TOP,SIDE_RIGHT,SIDE_BOTTOM]: frame_skin.set_content_margin(side,6.0)
+	frame.add_theme_stylebox_override("panel",frame_skin)
+	card.add_child(frame)
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation",4)
+	frame.add_child(body)
+	var metrics := HBoxContainer.new()
+	metrics.add_theme_constant_override("separation",4)
+	body.add_child(metrics)
+	var online := _activity_metric(ui,metrics,Portal.words(ui,"● Online","● В сети"),"FaceitOnlineCount",GREEN)
+	_activity_metric(ui,metrics,Portal.words(ui,"In match","В матчах"),"FaceitPlayingCount",Color("#8ac5ed"))
+	_activity_metric(ui,metrics,Portal.words(ui,"Searching","Ищут"),"FaceitSearchingCount",Portal.ORANGE)
+	var title: Label=ui._label(Portal.words(ui,"QUEUE BY LEVEL · MAIN ELO","ПОИСК ПО УРОВНЯМ · ELO"),10,MUTED,false)
+	title.tooltip_text=Portal.words(ui,"NPC main-account ELO; your active ELO. Extended levels are grouped under 10.","ELO основных аккаунтов NPC, ваш активный ELO. Расширенные уровни объединены с 10-м.")
+	title.mouse_filter=Control.MOUSE_FILTER_PASS
+	body.add_child(title)
+	var levels := HBoxContainer.new()
+	levels.name="FaceitQueueElo"
+	levels.add_theme_constant_override("separation",3)
+	body.add_child(levels)
+	for i in range(10):
+		var tile := PanelContainer.new()
+		tile.name="FaceitQueueLevel%d"%(i+1)
+		tile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		tile.custom_minimum_size.x=29
+		tile.mouse_filter=Control.MOUSE_FILTER_PASS
+		tile.add_theme_stylebox_override("panel",ui._make_style(Color("#1b2028"),Color("#373d46"),2))
+		levels.add_child(tile)
+		var column := VBoxContainer.new()
+		column.add_theme_constant_override("separation",0)
+		column.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		tile.add_child(column)
+		var representative := 500 if i==0 else int(Rules.LEVEL_MAX[i-1])+1
+		var badge := TextureRect.new()
+		badge.name="Badge"
+		badge.texture=Portal.LevelBadge.texture(representative)
+		badge.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		badge.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		badge.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		badge.custom_minimum_size=Vector2(23,23)
+		badge.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		column.add_child(badge)
+		var count: Label=ui._label("0",12,WHITE,false)
+		count.name="Count"
+		count.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		count.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		column.add_child(count)
+		var share := ProgressBar.new()
+		share.name="Share"
+		share.show_percentage=false
+		share.max_value=100
+		share.step=0.0
+		share.custom_minimum_size.y=3
+		share.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		share.add_theme_stylebox_override("background",ui._make_style(Color("#303741"),Color("#303741"),0))
+		share.add_theme_stylebox_override("fill",ui._make_style(Color("#ff4655") if i==9 else Color("#f0ba52") if i>=3 else Color("#69d788"),Color.TRANSPARENT,0))
+		column.add_child(share)
+	update_online_label(ui,online)
 
 static func refresh_online(ui) -> void:
 	if not is_instance_valid(ui.page_container): return
@@ -70,33 +174,10 @@ static func party(ui, card: Control) -> void:
 	var online: Label = ui._label(Portal.words(ui,"EU 5v5 Queue","EU 5v5 · Поиск матча"),15,WHITE,true)
 	online.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(online)
-	var activity_frame := PanelContainer.new()
-	activity_frame.name="FaceitActivitySummary"
-	var activity_skin: StyleBoxFlat=ui._make_style(Color("#20242b"),Color("#3a404b"),5)
-	activity_frame.add_theme_stylebox_override("panel",activity_skin)
-	header.add_child(activity_frame)
-	var activity_stack := VBoxContainer.new()
-	activity_stack.add_theme_constant_override("separation",2)
-	activity_frame.add_child(activity_stack)
-	var activity_row := HBoxContainer.new()
-	activity_row.add_theme_constant_override("separation",10)
-	activity_stack.add_child(activity_row)
-	var population: Label = ui._label("",12,GREEN,false)
-	population.name = "FaceitOnlineCount"
-	activity_row.add_child(population)
-	var playing: Label=ui._label("",12,Color("#8ac5ed"),false)
-	playing.name="FaceitPlayingCount"
-	activity_row.add_child(playing)
-	var searching: Label=ui._label("",12,Portal.ORANGE,false)
-	searching.name="FaceitSearchingCount"
-	activity_row.add_child(searching)
-	var elo_line: Label=ui._label("",11,MUTED,false)
-	elo_line.name="FaceitQueueElo"
-	activity_stack.add_child(elo_line)
-	update_online_label(ui,population)
 	var browse: Button = ui._button("NPC PARTIES",Callable(ui,"_open_npc_parties"),false)
 	browse.disabled = ui.match_busy or ui.activity_busy or not ui.party_ids.is_empty()
 	header.add_child(browse)
+	_queue_activity(ui,card)
 	card.add_child(ui._label(ui._t("PARTY  ·  %d / 5 PLAYERS") % (ui.party_ids.size()+1),13,Portal.ORANGE,true))
 	var roster := HBoxContainer.new()
 	roster.name = "FaceitPartySlots"

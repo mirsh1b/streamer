@@ -1199,6 +1199,7 @@ static func online_snapshot(career: Dictionary) -> Dictionary:
 	var accepting := 0
 	var searching := 0
 	var elo_bands := [0,0,0,0]
+	var queue_levels := [0,0,0,0,0,0,0,0,0,0]
 	var day := int(career.get("day",1))
 	var minute := int(career.get("calendar",{}).get("minute",queue_hour(career)*60))
 	var live := live_owners(career)
@@ -1227,13 +1228,16 @@ static func online_snapshot(career: Dictionary) -> Dictionary:
 				searching+=1
 				var elo := int(p.get("elo",650))
 				elo_bands[queue_elo_band(elo)]+=1
+				queue_levels[level(elo)-1]+=1
 	var self_online := int(Accounts.signed_in(career))
 	var self_match := int(self_online>0 and phase=="PLAYING")
 	var self_offer := int(self_online>0 and phase=="OFFER")
 	if self_online>0 and phase=="SEARCHING":
 		searching+=1
-		elo_bands[queue_elo_band(int(career.get("elo",650)))]+=1
-	return {"online":available+in_match+accepting+self_online,"available":available,"in_session":in_match+accepting,"self":self_online,"in_match":in_match+self_match,"accepting":accepting+self_offer,"searching":searching,"queue_elo_bands":elo_bands}
+		var own_elo := int(career.get("elo",650))
+		elo_bands[queue_elo_band(own_elo)]+=1
+		queue_levels[level(own_elo)-1]+=1
+	return {"online":available+in_match+accepting+self_online,"available":available,"in_session":in_match+accepting,"self":self_online,"in_match":in_match+self_match,"accepting":accepting+self_offer,"searching":searching,"queue_elo_bands":elo_bands,"queue_levels":queue_levels}
 
 # Main-account rating for the owner-level queue, not a promise of lobby compatibility.
 static func queue_elo_band(elo: int) -> int:

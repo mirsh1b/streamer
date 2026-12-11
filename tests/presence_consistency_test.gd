@@ -38,6 +38,11 @@ func _initialize() -> void:
 	var snapshot := Rules.online_snapshot(c)
 	assert(snapshot["searching"]==1 and snapshot["in_match"]==0)
 	assert(snapshot["queue_elo_bands"]==[1,0,0,0])
+	assert(snapshot["queue_levels"]==[0,1,0,0,0,0,0,0,0,0])
+	p["elo"]=4200
+	var elite_snapshot := Rules.online_snapshot(c)
+	assert(elite_snapshot["queue_levels"][9]==1 and elite_snapshot["searching"]==1)
+	p["elo"]=700
 	assert(Rules.queue_elo_band(999)==0 and Rules.queue_elo_band(1000)==1)
 	assert(Rules.queue_elo_band(2000)==2 and Rules.queue_elo_band(3000)==3)
 	Activity.ledger(p)["until"] = (day_found-1)*1440+minute_found+30
