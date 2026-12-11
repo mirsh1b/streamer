@@ -1,4 +1,4 @@
-# NATIVE CORE UPDATE
+## Godot 4.8 migration (2026-12-11)\n\n- The game and launcher projects now declare Godot 4.8.\n- Native runtime loading and payload generation are pinned to the official 4.8 ABI (`4.8.stable.official.6b1d9928d`); Godot 4.7.2 payloads are intentionally rejected.\n- Windows and the primary validation workflow use Godot 4.8.0, matching the existing Linux playtest, launcher and native-core workflows.\n- No GDExtension method/property shadowing was intentionally introduced by the engine bump. Rebuild both native modules from the 4.8-generated ABI header before distribution.\n- Runtime parity, import/export, save compatibility and Windows startup still require an approved verification pass; no such checks were run as part of this source-only migration.\n\n# NATIVE CORE UPDATE
 
 Начало: 2026-12-11, исходная ревизия 301fda5b5872b534ec803e872b75e12715fdb73a.
 
