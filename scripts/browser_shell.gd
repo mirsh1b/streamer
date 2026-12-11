@@ -808,10 +808,15 @@ func _update(force: bool = false) -> void:
 	var signature := str(state["order"])+str(state["pinned"])+site
 	if force or signature!=_signature:
 		_signature = signature
-		for child in tabs.get_children():
-			tabs.remove_child(child)
-			child.queue_free()
 		var visible_order := visible_sites()
+		var existing := {}
+		for child in tabs.get_children():
+			var key := str(child.get_meta("browser_site",""))
+			if key.is_empty() or not visible_order.has(key):
+				tabs.remove_child(child)
+				child.queue_free()
+			else:
+				existing[key]=child
 		_overflow_sites.clear()
 		var hidden_menu := overflow.get_popup()
 		hidden_menu.clear()
@@ -826,9 +831,25 @@ func _update(force: bool = false) -> void:
 		overflow.text = tr_ui("Ещё","More")+" "+str(_overflow_sites.size())
 		skin_shortcut.visible = not state["tabs"].has("skins")
 		for id in visible_order:
+			if existing.has(id):
+				var retained: HBoxContainer=existing[id]
+				tabs.move_child(retained,visible_order.find(id))
+				var retained_button := retained.get_node_or_null("BrowserTab_"+str(id)) as Button
+				var retained_close := retained.get_node_or_null("BrowserClose_"+str(id)) as Button
+				var retained_accent := SiteArt.accent(str(id))
+				if is_instance_valid(retained_button):
+					retained_button.text=("★ " if state["pinned"].has(id) else "")+_title(id)
+					retained_button.add_theme_stylebox_override("normal",tab_skin(site==id,retained_accent))
+					retained_button.add_theme_stylebox_override("hover",tab_skin(site==id,retained_accent,true))
+					retained_button.add_theme_color_override("font_color",INK if site==id else MUTED)
+				if is_instance_valid(retained_close):
+					retained_close.add_theme_stylebox_override("normal",tab_skin(site==id,retained_accent))
+				continue
 			var tab_row := HBoxContainer.new()
+			tab_row.set_meta("browser_site",str(id))
 			tab_row.add_theme_constant_override("separation",0)
 			tabs.add_child(tab_row)
+			tabs.move_child(tab_row,visible_order.find(id))
 			var draggable := TabButton.new()
 			draggable.browser = self
 			draggable.site_id = str(id)
@@ -847,7 +868,6 @@ func _update(force: bool = false) -> void:
 			button.add_theme_color_override("font_color",INK if site==id else MUTED)
 			button.name = "BrowserTab_"+str(id)
 			tab_row.add_child(button)
-			if site==id: _reveal_active_tab.call_deferred()
 			if id!="home":
 				var close := _button("×",tr_ui("Закрыть вкладку","Close tab"),close_site.bind(id))
 				close.custom_minimum_size = Vector2(24,30)
@@ -855,6 +875,7 @@ func _update(force: bool = false) -> void:
 				close.add_theme_stylebox_override("hover",chrome(Color("#44303a"),Color("#8b5660")))
 				close.name = "BrowserClose_"+str(id)
 				tab_row.add_child(close)
+		_reveal_active_tab.call_deferred()
 	if not address.has_focus() and not _hint_error:
 		address.text = "next-round.local/"+("link" if site=="messages" else site)
 		if route["page"]!=SITES[site][0]:
