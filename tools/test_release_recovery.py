@@ -72,12 +72,35 @@ class Recovery(unittest.TestCase):
         release = {"body":"Build: "+SHA, "assets":[
             {"name":"NextRoundLauncher.exe","state":"uploaded","size":100,"digest":"sha256:"+"b"*64},
             {"name":"launcher-manifest.json","state":"uploaded","size":330}]}
-        manifest = {"commit":SHA,"size":100,"sha256":"b"*64}
+        manifest = {"commit":SHA,"size":100,"sha256":"b"*64,
+                    "number":3,"attempt":1,"tag":"nr-launcher-build-3-1"}
+        immutable = {"assets":[dict(release["assets"][0])]}
         import json
-        with patch.object(r,"release",return_value=release), patch.object(r,"local_commit",return_value=True), patch.object(r,"gh",return_value=json.dumps(manifest)):
+        with patch.object(r,"release",side_effect=lambda path: immutable if path.endswith(manifest["tag"]) else release), patch.object(r,"local_commit",return_value=True), patch.object(r,"gh",return_value=json.dumps(manifest)):
             self.assertEqual(r.published_launcher(),SHA)
             release["assets"][0]["size"]=101
             self.assertEqual(r.published_launcher(),"")
+            release["assets"][0]["size"]=100
+            immutable["assets"][0]["digest"]="sha256:"+"c"*64
+            self.assertEqual(r.published_launcher(),"")
+            immutable["assets"][0]["digest"]="sha256:"+"b"*64
+            immutable["assets"][0]["state"]="new"
+            self.assertEqual(r.published_launcher(),"")
+            immutable["assets"][0]["state"]="uploaded"
+            self.assertEqual(r.published_launcher(),SHA)
+
+    def test_compressed_payload_metadata(self):
+        self.assertTrue(r.asset_matches({"state":"uploaded","size":50,"digest":"sha256:"+"b"*64},50,"b"*64))
+        self.assertFalse(r.asset_matches({"state":"uploaded","size":50},50,"z"*64))
+        self.assertFalse(r.asset_matches({"state":"uploaded","size":0},0,"b"*64))
+
+    def test_failed_duplicate_does_not_repeat_successful_build(self):
+        good = run(conclusion="success")
+        failed = run(number=2)
+        with patch.object(r,"runs",side_effect=[[failed,good],[good]]), patch.object(r,"release",return_value=game_release()), patch.object(r,"ancestor",return_value=True), patch.object(r,"same_game",return_value=True), patch.object(r.subprocess,"check_output",return_value=SHA+"\n"), patch.object(r,"dispatch") as dispatch, patch.object(r,"retry") as retry:
+            r.stable()
+            dispatch.assert_not_called()
+            retry.assert_not_called()
 
     def test_missing_launcher_dispatch(self):
         with patch.object(r,"published_launcher",return_value=""), patch.object(r,"same_launcher",return_value=False), patch.object(r,"runs",return_value=[]), patch.object(r,"dispatch") as dispatch:
