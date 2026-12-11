@@ -69,11 +69,6 @@ bool approx_one(double x){return x==1.0||std::abs(x-1.0)<std::max(0.00001,0.0000
 int pick(const Side &s,const double *w,const RoundRng&r){double total=0;for(int j=0;j<s.n;++j)total+=w[s.a[j]];double roll=r.f()*total;for(int j=0;j<s.n;++j){roll-=w[s.a[j]];if(roll<=0.0)return s.a[j];}return s.a[s.n-1];}
 double duel(double a,double b,int numbers,int model){
     double x=model==1?(a-b)/30.0+double(numbers)*0.10:(a-b)/39.0+double(numbers)*0.065;
-    if(model>=7){
-        const double imbalance=std::max(0.0,std::abs(double(numbers))-1.0);
-        const double direction=numbers>0?1.0:(numbers<0?-1.0:0.0);
-        x+=direction*imbalance*0.14;
-    }
     return std::clamp(1.0/(1.0+std::exp(-std::clamp(x,-8.0,8.0))),0.04,0.96);
 }
 double power(const double *p,const double *t,int util,int phase,bool ct,int tactic,double morale,double cohesion,bool meta,int model){
