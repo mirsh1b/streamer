@@ -14,7 +14,7 @@ constexpr auto F64=GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT64_ARRAY;
 constexpr auto INT=GDEXTENSION_VARIANT_TYPE_INT;
 constexpr auto SN=GDEXTENSION_VARIANT_TYPE_STRING_NAME;
 constexpr auto STR=GDEXTENSION_VARIANT_TYPE_STRING;
-// Godot 4.7.2, 64-bit standard-precision ABI. No persistent mutable game data.
+// Godot 4.8, 64-bit standard-precision ABI. No persistent mutable game data.
 struct alignas(16) Storage { unsigned char bytes[64]{}; void *ptr(){return bytes;} };
 GDExtensionInterfaceGetProcAddress api;
 GDExtensionClassLibraryPtr library;
