@@ -10,6 +10,7 @@ const TeamBackdrops = preload("res://scripts/team_backdrops.gd")
 const Design = preload("res://scripts/cyber_design.gd")
 const Layout = preload("res://scripts/interface_ui.gd")
 const Roles = preload("res://scripts/role_choice.gd")
+const Attributes = preload("res://scripts/player_attributes.gd")
 const INK := Color("#edf4fb")
 const MUTED := Color("#a5b6c8")
 const GOLD := Color("#efbd72")
@@ -300,7 +301,7 @@ static func _roster(ui,parent: Control,b: Dictionary,tag: String) -> void:
 	var starters: Dictionary={}
 	for person in Market.lineup(c,tag,signed and int(contract_state["bench_since"])==0): starters[person["id"]]=true
 	var card:=_surface(parent,BLUE)
-	_text(card,"СОСТАВ И КОНТРАКТЫ",16,INK,true)
+	var roster_heading:=_text(card,"СОСТАВ И КОНТРАКТЫ",16,INK,true)
 	_text(card,"Общая зарплата в день: %s"%_money(Market.wage_bill(c,tag)),13,GOLD,true)
 	var deals: Array=b["roster"].duplicate()
 	if signed:
@@ -309,6 +310,7 @@ static func _roster(ui,parent: Control,b: Dictionary,tag: String) -> void:
 		player_deal["role"]=str(c.get("preferred_role","ENTRY"))
 		deals.append(player_deal)
 	deals.sort_custom(func(a: Dictionary,b: Dictionary): return int(starters.has(a["id"]))>int(starters.has(b["id"])))
+	roster_heading.text="СОСТАВ И КОНТРАКТЫ · %d ИГРОКОВ"%deals.size()
 	var rows:=Layout.bounded_list(card,300,"MarketRosterList")
 	# Let the roster use the real remaining viewport height instead of a fixed 300 px pane.
 	# This keeps all signed players visible on common desktop resolutions and only paginates when needed.
@@ -334,6 +336,8 @@ static func _roster(ui,parent: Control,b: Dictionary,tag: String) -> void:
 		AgeUI.chip(info,person,int(c.get("day",1)),ui.ui_language,BLUE,11)
 		var stats:=Design.row(line,Design.width(ui)>=620.0,6)
 		stats.size_flags_stretch_ratio=1.7
+		var overall:=Attributes.overall(Attributes.ensure(person.duplicate(true)))
+		_metric(stats,"ОВЕРАЛЛ","%.0f"%overall,GREEN if overall>=75.0 else GOLD if overall>=55.0 else RED,18)
 		_metric(stats,"В НЕДЕЛЮ",_money(int(deal.get("daily",0))*7),GOLD,18)
 		_metric(stats,"ФОРМА","%.2f"%float(deal["form"]) if deal.has("form") else "—",BLUE,18)
 		_metric(stats,"КОНТРАКТ","День %d"%int(deal["end"]) if deal.has("end") else "—",INK,18)
