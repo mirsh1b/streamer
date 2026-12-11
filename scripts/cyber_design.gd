@@ -15,7 +15,7 @@ const GOLD := Color("#d7b87a")
 const WHITE := Color("#f0f4f9")
 const MUTED := Color("#afbecd")
 const LINE := Color("#3b4858")
-const NAV := ["OVERVIEW","NEWS","PROFILE","TRAINING","CALENDAR","FACEIT","AIM","SOCIAL","LIVE","LADDER","STATS","FACEIT_SEASON","SCENE","PRO_STATS","TOURNAMENTS","CAREER","ROSTER","MARKET","AWARDS","INBOX","MENU"]
+const NAV := ["OVERVIEW","NEWS","PROFILE","TRAINING","CALENDAR","FACEIT","AIM","SOCIAL","LIVE","LADDER","STATS","FACEIT_SEASON","SCENE","CLUBS","PRO_STATS","TOURNAMENTS","CAREER","ROSTER","MARKET","AWARDS","INBOX","MENU"]
 const EXTERNAL_PAGES := ["FACEIT","AIM"]
 
 static func enabled(page: String) -> bool:
@@ -60,8 +60,8 @@ static func panel(color: Color = CYAN, strong: bool = false) -> StyleBoxFlat:
 	style.content_margin_bottom = 0
 	return SurfacePolish.card(style,color,strong)
 
-static func navigation(selected: bool, hover: bool) -> StyleBoxFlat:
-	var style := BaseUI.surface(Color("#263a4d") if selected else (Color("#202e3c") if hover else Color.TRANSPARENT), Color("#8cb3d7") if selected else Color.TRANSPARENT, 4)
+static func navigation(selected: bool, hover: bool, accent: Color=CYAN) -> StyleBoxFlat:
+	var style := BaseUI.surface(Color("#182532").lerp(accent,0.12) if selected else (Color("#202e3c") if hover else Color.TRANSPARENT), accent if selected else Color.TRANSPARENT, 5)
 	style.set_border_width_all(0)
 	style.border_width_left = 3 if selected else 0
 	style.content_margin_left = 10

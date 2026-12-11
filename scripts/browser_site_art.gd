@@ -3,7 +3,7 @@ extends RefCounted
 # Compact, original site marks for the 18 px tab and 24 px menu slots.
 # Retain the public accent palette and one cached texture per known site.
 static var _cache: Dictionary = {}
-const COLORS := {"home":"#64d9e3","faceit":"#ff782f","aim":"#ffab69","cybershoke":"#b69aff","cs-updates":"#ffb16d","messages":"#a994f5","mail":"#64d9e3","team":"#ffd073","market":"#51d9a5","skins":"#b9f447","darknet":"#f08db6","scene":"#ffd073","settings":"#a5b8ce"}
+const COLORS := {"home":"#64d9e3","faceit":"#ff782f","aim":"#ac97ff","cybershoke":"#52cdb0","cs-updates":"#ffb16d","messages":"#a994f5","mail":"#64d9e3","team":"#ffd073","market":"#51d9a5","skins":"#b9f447","darknet":"#f08db6","scene":"#91bfff","settings":"#a5b8ce"}
 const SHAPES := {
 	"home":"<path d='M4.6 11.2 12 4.8l7.4 6.4v7.5h-5V13h-4.8v5.7h-5z' fill='currentColor' stroke='none'/><path d='M3.3 12.3 12 4.5l8.7 7.8' stroke-width='1.5'/>",
 	"faceit":"<path d='M5 5.2 19.8 12 5 18.8l4.8-6.8z' fill='currentColor' stroke='none'/><path d='M4.6 20h8.2' stroke-width='1.3' opacity='.55'/>",
@@ -29,12 +29,15 @@ static func badge_svg(site: String) -> String:
 	# Render at 2x then downsample: the texture still occupies exactly 24 px.
 	return "<svg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 24 24'><rect x='.5' y='.5' width='23' height='23' rx='5.2' fill='#172330' stroke='#%s' stroke-opacity='.38'/><rect x='1.1' y='1.1' width='21.8' height='21.8' rx='4.6' fill='#%s' fill-opacity='.10'/><path d='M5 2.2h14' stroke='#%s' stroke-opacity='.31' stroke-width='.7' stroke-linecap='round'/><g stroke='#%s' stroke-width='1.75' fill='none' stroke-linejoin='round' stroke-linecap='round'>%s</g></svg>" % [hex,hex,hex,hex,shape]
 
-static func icon(site: String) -> Texture2D:
+static func icon(site: String, extent: int=24) -> Texture2D:
 	if not SHAPES.has(site): site="home"
-	if _cache.has(site): return _cache[site]
+	extent=clampi(extent,24,64)
+	var key := site+":"+str(extent)
+	if _cache.has(key): return _cache[key]
 	var image := Image.new()
-	if image.load_svg_from_string(badge_svg(site))!=OK: return null
-	image.resize(24,24,Image.INTERPOLATE_LANCZOS)
+	# Rasterize at the requested density; larger launcher icons stay sharp.
+	if image.load_svg_from_string(badge_svg(site),maxf(1.0,float(extent)/24.0))!=OK: return null
+	image.resize(extent,extent,Image.INTERPOLATE_LANCZOS)
 	var texture := ImageTexture.create_from_image(image)
-	_cache[site]=texture
+	_cache[key]=texture
 	return texture

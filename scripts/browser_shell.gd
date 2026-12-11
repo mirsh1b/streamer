@@ -165,6 +165,10 @@ func setup(ui: Control, memory: Dictionary) -> void:
 	_tab_context.name = "BrowserTabContext"
 	add_child(_tab_context)
 	_tab_context.id_pressed.connect(func(i: int): _tab_action(i,_context_site))
+	var home_button := _button("⌂",tr_ui("Стартовая страница","Start page"),func(): game.call("_open_career_page","OVERVIEW"))
+	home_button.name="BrowserHome"
+	top.add_child(home_button)
+	top.move_child(home_button,0)
 	add = MenuButton.new()
 	add.name = "BrowserNewTab"
 	add.text = tr_ui("+ Сайты","+ Sites")
@@ -176,7 +180,7 @@ func setup(ui: Control, memory: Dictionary) -> void:
 	add.add_theme_stylebox_override("hover",chrome(Color("#324b61"),Color("#6489ad")))
 	top.add_child(add)
 	# Outside the scroll container, always first even when every tab is closed.
-	top.move_child(add,0)
+	top.move_child(add,1)
 	# Visible even when the scrollable browser tabs overflow at narrow widths.
 	skin_shortcut = _button(tr_ui("СКИНЫ","SKIN MARKET"),tr_ui("Открыть торговую площадку скинов","Open skin market"),open_site.bind("skins"))
 	skin_shortcut.name = "BrowserSkinShortcut"
@@ -210,7 +214,7 @@ func setup(ui: Control, memory: Dictionary) -> void:
 	tools_row.add_theme_constant_override("v_separation",3)
 	stack.add_child(tools_row)
 	var row := HBoxContainer.new()
-	row.custom_minimum_size.x=420
+	row.custom_minimum_size.x=460
 	row.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	row.size_flags_stretch_ratio=1.15
 	row.add_theme_constant_override("separation",3)
@@ -228,7 +232,7 @@ func setup(ui: Control, memory: Dictionary) -> void:
 	address_focus.set_border_width_all(2)
 	address.add_theme_stylebox_override("focus",address_focus)
 	address.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	address.placeholder_text = "next-round.local/faceit"
+	address.placeholder_text = tr_ui("Введите адрес площадки","Enter a site address")
 	address.text_submitted.connect(_address_entered)
 	row.add_child(address)
 	go_button = _button("↗",tr_ui("Перейти","Go"),func(): _address_entered(address.text))
@@ -315,7 +319,7 @@ static func local_pages(page: String) -> Array:
 	if page=="SOCIAL" or page=="AIM": return []
 	match str(ROUTES.get(page,"home")):
 		"messages": return ["PROFILE","NEWS","AWARDS"]
-		"scene": return ["SCENE","PRO_STATS","TOURNAMENTS","CAREER","ROSTER","MARKET"]
+		"scene": return ["SCENE","CLUBS","PRO_STATS","TOURNAMENTS","CAREER","ROSTER","MARKET"]
 		"faceit": return ["LADDER","STATS","LIVE","FACEIT_SEASON","FACEIT_MONTHLY"]
 		_: return []
 
@@ -919,7 +923,7 @@ func _update(force: bool = false) -> void:
 			draggable.browser = self
 			draggable.site_id = str(id)
 			var button := _button(("★ " if state["pinned"].has(id) else "")+_title(id),_title(id)+" — "+tr_ui("перетащи; ПКМ — управление","drag; right click to manage"),open_site.bind(id),site==id,draggable)
-			button.custom_minimum_size = Vector2(86,34)
+			button.custom_minimum_size = Vector2(100,38)
 			button.clip_text=false
 			button.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
 			button.icon = GameBrand._texture(GameBrand.COMPACT_PATH) if id=="home" else SiteArt.icon(str(id))
@@ -935,7 +939,7 @@ func _update(force: bool = false) -> void:
 			tab_row.add_child(button)
 			if id!="home":
 				var close := _button("×",tr_ui("Закрыть вкладку","Close tab"),close_site.bind(id))
-				close.custom_minimum_size = Vector2(28,34)
+				close.custom_minimum_size = Vector2(28,38)
 				close.add_theme_stylebox_override("normal",tab_skin(site==id,accent))
 				close.add_theme_stylebox_override("hover",chrome(Color("#44303a"),Color("#8b5660")))
 				close.name = "BrowserClose_"+str(id)

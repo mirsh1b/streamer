@@ -521,7 +521,11 @@ func _build_shell() -> void:
 		elif page_id == "CAREER":
 			caption = "КОНТРАКТЫ" if ui_language=="ru" else "CONTRACTS"
 		elif page_id == "SCENE":
-			caption = "HLTV · ОБЗОР" if ui_language=="ru" else "HLTV · OVERVIEW"
+			caption = "ПРО-СЦЕНА" if ui_language=="ru" else "PRO SCENE"
+		elif page_id == "CLUBS":
+			caption = "РЕЙТИНГ КОМАНД" if ui_language=="ru" else "TEAM RANKING"
+		elif page_id == "PRO_STATS":
+			caption = "СТАТИСТИКА" if ui_language=="ru" else "STATISTICS"
 		elif page_id == "LIVE":
 			caption = "LIVE"
 		elif page_id == "MENU":
@@ -662,17 +666,18 @@ func _build_shell() -> void:
 
 func _style_nav(button: Button, page_id: String, selected: bool) -> void:
 	# Each button owns its overrides; unchanged selection does not need new StyleBoxes.
-	var signature := "%s:%s" % [page_id,str(selected)]
+	var accent := Color("#bba0ff") if page_id in ["PROFILE","NEWS","AWARDS"] else Color("#91bfff") if page_id in ["SCENE","CLUBS","PRO_STATS","TOURNAMENTS","CAREER","ROSTER","MARKET"] else CyberDesign.CYAN
+	var signature := "%s:%s:%s" % [page_id,str(selected),accent.to_html()]
 	if str(button.get_meta("career_nav_style",""))==signature: return
 	button.set_meta("career_nav_style",signature)
 	button.icon = CyberDesign.profile_icon() if page_id=="PROFILE" else VisualAssets.nav_icon("STATS" if page_id=="PRO_STATS" else page_id, false)
-	button.add_theme_stylebox_override("normal", CyberDesign.navigation(selected, false))
-	button.add_theme_stylebox_override("hover", CyberDesign.navigation(selected, true))
-	button.add_theme_stylebox_override("pressed", CyberDesign.navigation(true, true))
-	button.add_theme_color_override("font_color", CyberDesign.CYAN if selected else TEXT)
-	button.add_theme_color_override("font_hover_color", CyberDesign.CYAN if selected else TEXT)
-	button.add_theme_color_override("font_pressed_color", CyberDesign.CYAN)
-	button.add_theme_color_override("icon_normal_color", CyberDesign.CYAN if selected else Color.WHITE)
+	button.add_theme_stylebox_override("normal", CyberDesign.navigation(selected, false,accent))
+	button.add_theme_stylebox_override("hover", CyberDesign.navigation(selected, true,accent))
+	button.add_theme_stylebox_override("pressed", CyberDesign.navigation(true, true,accent))
+	button.add_theme_color_override("font_color", accent if selected else TEXT)
+	button.add_theme_color_override("font_hover_color", accent)
+	button.add_theme_color_override("font_pressed_color", accent)
+	button.add_theme_color_override("icon_normal_color", accent if selected else Color.WHITE)
 	button.add_theme_color_override("icon_hover_color", Color.WHITE)
 	button.add_theme_color_override("icon_pressed_color", Color.WHITE)
 
@@ -774,7 +779,10 @@ func _show_page(page_id: String) -> void:
 		site_brand.visible=not faceit_workspace and not local_pages.is_empty()
 	if is_instance_valid(old_brand): old_brand.hide()
 	shell_sidebar.visible = (FaceitAccounts.signed_in(career) and not faceit_login_required) if faceit_workspace else not local_pages.is_empty()
-	shell_topbar.visible = page_id not in ["AIM","CYBERSHOKE","CS_UPDATES","DARKNET"]
+	shell_topbar.visible = page_id not in ["OVERVIEW","AIM","CYBERSHOKE","CS_UPDATES","DARKNET"]
+	if page_id=="OVERVIEW":
+		shell_background.color=Color("#101722")
+		page_scroll.add_theme_stylebox_override("panel",_make_style(Color("#101722"),Color("#101722"),0))
 	if page_id == "AIM":
 		shell_background.color = AimUI.BG
 		page_container.theme = AimUI.platform_theme()
@@ -801,8 +809,6 @@ func _show_page(page_id: String) -> void:
 	var nav_page := page_id
 	if page_id == "PROFILE" and profile_id != "you":
 		nav_page = profile_return
-	if nav_page == "CLUBS":
-		nav_page = "SCENE"
 	if not nav_page in local_pages and page_id in local_pages:
 		nav_page = page_id
 	for key in nav_buttons.keys():
@@ -1195,59 +1201,9 @@ func _cyber_dashboard():
 	return cyber_dashboard_script
 
 func _build_overview() -> void:
-	# Neutral start page; no duplicated simulation or player statistics.
 	overview_complete=false
-	var ru := ui_language=="ru"
-	var root := VBoxContainer.new()
-	root.name="BrowserStartPage"
-	root.add_theme_constant_override("separation",18)
-	page_container.add_child(root)
-	var title := _label("Новая вкладка" if ru else "New tab",34,TEXT,true)
-	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	root.add_child(title)
-	var hint := _label("Выбери площадку. Время и календарь доступны сверху." if ru else "Choose a site. Time and calendar are available above.",18,MUTED,false)
-	hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	root.add_child(hint)
-	var sites := HFlowContainer.new()
-	sites.alignment=FlowContainer.ALIGNMENT_CENTER
-	sites.add_theme_constant_override("h_separation",12)
-	sites.add_theme_constant_override("v_separation",12)
-	root.add_child(sites)
-	var entries := [
-		["messages","LINK","Личность, общение, события","Identity, social life, events"],
-		["faceit","FACEIT","Матчи, рейтинг, LIVE","Matches, ranking, live"],
-		["scene","HLTV","Команды, турниры, контракты","Teams, events, contracts"],
-		["aim","AIM HUB","Дуэли, навыки, тренировки","Duels, skills, training"],
-		["cybershoke","CYBERSHOKE","DM, серверы, тренировки","DM, servers, practice"],
-		["mail","MAIL","Письма и уведомления","Mail and notifications"],
-		["cs-updates","CS 2","Обновления игры","Game updates"],
-		["skins","MARKET","Скины и инвентарь","Skins and inventory"],
-		["darknet","DARKNET","Закрытая площадка","Private marketplace"]
-	]
-	var art = preload("res://scripts/browser_site_art.gd")
-	for entry in entries:
-		var site := str(entry[0])
-		var accent: Color=art.accent(site)
-		var tile := _button("",Callable(browser_shell,"open_site").bind(site),false)
-		tile.name="StartSite_"+site
-		tile.custom_minimum_size=Vector2(300,100)
-		tile.text=str(entry[1])+"\n"+str(entry[2] if ru else entry[3])
-		tile.icon=art.icon(site)
-		tile.add_theme_constant_override("icon_max_width",38)
-		tile.add_theme_constant_override("h_separation",12)
-		tile.add_theme_font_size_override("font_size",18)
-		tile.clip_text=false
-		tile.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
-		tile.add_theme_stylebox_override("normal",_make_style(Color("#172333"),accent.darkened(0.55),10))
-		tile.add_theme_stylebox_override("hover",_make_style(Color("#223449"),accent,10))
-		tile.add_theme_color_override("font_color",TEXT)
-		sites.add_child(tile)
-	var tools := HFlowContainer.new()
-	tools.alignment=FlowContainer.ALIGNMENT_CENTER
-	root.add_child(tools)
-	for item in [["CALENDAR","Календарь","Calendar"],["MENU","Настройки","Settings"]]:
-		tools.add_child(_button(str(item[1] if ru else item[2]),Callable(self,"_open_career_page").bind(str(item[0])),false))
-	overview_complete=true
+	preload("res://scripts/browser_start_page.gd").build(self,page_container)
+	overview_complete=page_container.get_child_count()>0
 
 
 func _build_faceit() -> void:
@@ -1452,15 +1408,8 @@ func _open_retired_archive(archive: ItemList) -> void:
 
 func _build_pro_scene() -> void:
 	_add_page_header("HLTV / PROFESSIONAL SCENE", "Профессиональная сцена" if ui_language=="ru" else "Professional scene", "Команды, матчи, турниры и карьера" if ui_language=="ru" else "Teams, matches, tournaments and careers")
-	var links := HFlowContainer.new()
-	page_container.add_child(links)
-
-	for item in [["PRO_STATS","PRO STATS / HLTV"],["CLUBS","CLUB RANKINGS"],["MARKET","CLUB MARKET & FINANCES"]]:
-		var link := _button(str(item[1]),Callable(self,"_open_career_page").bind(str(item[0])),item[0]!="MARKET")
-		link.name = "SceneOpen" + str(item[0])
-		link.disabled = match_busy or activity_busy
-		links.add_child(link)
-	links.add_child(_button("TOURNAMENT CALENDAR",Callable(self,"_show_page").bind("TOURNAMENTS"),false))
+	# Ranking, statistics, market and calendar have permanent HLTV sidebar links.
+	# Avoid repeating the same navigation above every tier.
 	_section_bar("PRO_SCENE",[["T3","Тир-3","Tier 3"],["T2","Тир-2","Tier 2"],["T1","Тир-1","Tier 1"],["MIXES","Миксы","Mixes"],["NEWS","Новости","News"],["GENERATIONS","Поколения","Generations"]],"T3")
 	var tier_pages := {"T3":_section_content("T3"),"T2":_section_content("T2"),"T1":_section_content("T1")}
 	var mix_page := _section_content("MIXES")
