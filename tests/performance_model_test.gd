@@ -5,9 +5,9 @@ const S = preload("res://scripts/match_simulator.gd")
 const D = preload("res://scripts/game_data.gd")
 
 func _initialize() -> void:
-	# v6 changes only the independent map shock, not the actual readiness
-	# inputs or the random draw order. Older frozen lobbies retain exact v5.
-	assert(S.ROUND_BALANCE_VERSION==P.LOW_VARIANCE_VERSION)
+	# V6 introduced low-variance map shock; V7 adds condition tuning on top.
+	# The two version counters are related but intentionally not identical.
+	assert(S.ROUND_BALANCE_VERSION>=P.LOW_VARIANCE_VERSION)
 	for consistency in [0.0,50.0,100.0]:
 		for style in P.STYLES:
 			var legacy := RandomNumberGenerator.new()
