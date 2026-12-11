@@ -1653,6 +1653,7 @@ static func _calendar_data(c: Dictionary,id: String,p: Dictionary,first: int,tod
 				var minutes:=maxi(0,int(session.get("minutes",0)))
 				if minutes>0:
 					legacy_dm_minutes[int(session_day)]=int(legacy_dm_minutes.get(int(session_day),0))+minutes
+	var sample_dm_minutes: Dictionary={}
 	var samples_root: Variant=dm_state.get("comparison_samples",{})
 	var samples: Variant=samples_root.get(id,[]) if samples_root is Dictionary else []
 	if samples is Array:
@@ -1666,10 +1667,12 @@ static func _calendar_data(c: Dictionary,id: String,p: Dictionary,first: int,tod
 			if not (map_index is int or map_index is float) or not is_finite(float(map_index)) or float(map_index)!=floorf(float(map_index)) or int(map_index)<0 or int(map_index)>=3: continue
 			if not str(sample[2]) in weapons: continue
 			var day_key:=int(sample_day)
-			legacy_dm_minutes[day_key]=maxi(int(legacy_dm_minutes.get(day_key,0)),int(legacy_dm_minutes.get(day_key,0))) 
-			legacy_dm_minutes[day_key]=maxi(int(legacy_dm_minutes.get(day_key,0)),15)
-	for legacy_day in legacy_dm_minutes:
-		_calendar_credit(days,int(legacy_day),"dm",int(legacy_dm_minutes[legacy_day]),first,today)
+			sample_dm_minutes[day_key]=int(sample_dm_minutes.get(day_key,0))+15
+	var legacy_dm_days: Dictionary=legacy_dm_minutes.duplicate()
+	for sample_day in sample_dm_minutes:
+		legacy_dm_days[int(sample_day)]=maxi(int(legacy_dm_days.get(int(sample_day),0)),int(sample_dm_minutes[sample_day]))
+	for legacy_day in legacy_dm_days:
+		_calendar_credit(days,int(legacy_day),"dm",int(legacy_dm_days[legacy_day]),first,today)
 
 	# Older AIM saves recorded every completed duel in the result history. New
 	# daily buckets supersede those rows from their own start day onward.
