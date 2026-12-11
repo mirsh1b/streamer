@@ -115,7 +115,12 @@ func _initialize() -> void:
 	assert(D.send_text(c,s,deko,"привет","ONLINE","",0.0))
 	assert(not D.send_text(c,s,id,"привет","ONLINE","",0.0))
 	var chat_save: Dictionary = JSON.parse_string(JSON.stringify(c))
-	assert(D.message_text(chat_save["faceit_social"]["dialogue_feed"][1],"ru")=="привет")
+	var persisted_message := false
+	for row in chat_save["faceit_social"]["dialogue_feed"]:
+		if row is Dictionary and row.get("source")=="PLAYER" and row.get("text")=="привет":
+			persisted_message = D.message_text(row,"ru")=="привет"
+			break
+	assert(persisted_message,"Direct player text must survive JSON save regardless of interleaved NPC replies")
 	assert(Chat.topic("го фейсит?")=="PLAY")
 	assert(Chat.topic("сорян")=="APOLOGY")
 	for i in range(200):
