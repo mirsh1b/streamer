@@ -630,7 +630,6 @@ static func social(ui) -> void:
 		tab.name = "SocialTab" + key
 		tabs.add_child(tab)
 	if ui.social_tab=="PARTNERS":
-		Sessions.button(ui,ui.page_container,"Назад в FACEIT",ui._faceit_open_play)
 		Sessions.build(ui,ui.page_container)
 		return
 	# Rivals need neither a friend-presence scan nor the party toolbar.
@@ -726,6 +725,8 @@ static func presence_signature(ui) -> String:
 	signature.append(str(s["invites"]))
 	if ui.social_tab=="PARTNERS" and ui.active_page=="SOCIAL":
 		signature.append(str(s.get("party_sessions",{}).get("plans",{})))
+		signature.append(str(s.get("party_sessions",{}).get("series",{})))
+		signature.append(str(s.get("party_sessions",{}).get("stacks",{})))
 	signature.append(str(s["duel_offers"]))
 	for id in s["friend_requests"]:
 		signature.append(str(id)+":"+str(s["friend_requests"][id].get("status","")))
