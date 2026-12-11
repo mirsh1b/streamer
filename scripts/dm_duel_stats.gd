@@ -1,4 +1,5 @@
 extends RefCounted
+const Dates = preload("res://scripts/career_dates.gd")
 const GROUPS := ["AGGRESSIVE","SNIPER","PASSIVE","PRO","PEER"]
 const RIVAL_LIMIT := 512
 const MIN_DUELS := 8
@@ -20,6 +21,41 @@ static func add_pair(target: Dictionary,key: String,k: int,d: int) -> void:
 	target[key]=entry
 
 # Only this slice's real encounters are passed in. Categories overlap.
+static func empty_analysis() -> Dictionary:
+	var result: Dictionary = {"ALL":[0,0]}
+	for group in GROUPS:
+		result[group] = [0,0]
+	return result
+
+static func month_key(day: int) -> String:
+	var date := Dates.date(maxi(1,day))
+	return "%04d-%02d" % [int(date["year"]),int(date["month"])]
+
+static func month_keys(s: Dictionary) -> Array:
+	var value: Variant = s.get("opponent_analysis_months",{})
+	if not value is Dictionary:
+		return []
+	var result: Array = []
+	for key in value:
+		if str(key).length()==7 and value[key] is Dictionary:
+			result.append(str(key))
+	result.sort()
+	result.reverse()
+	return result
+
+static func period(s: Dictionary,period_key: String = "ALL") -> Dictionary:
+	if period_key=="ALL":
+		var lifetime: Variant = s.get("opponent_analysis",{})
+		return lifetime if lifetime is Dictionary else empty_analysis()
+	var monthly_value: Variant = s.get("opponent_analysis_months",{})
+	if monthly_value is Dictionary:
+		var selected: Variant = monthly_value.get(period_key,{})
+		if selected is Dictionary:
+			return selected
+	return empty_analysis()
+
+# Only this slice's real encounters are passed in. Categories overlap.
+# The same measured pairs feed both lifetime and calendar-month ledgers.
 static func observe_slice(active: Dictionary,rows: Array,pairs: Dictionary,day: int) -> void:
 	if pairs.is_empty(): return
 	var own_elo := 0
@@ -29,6 +65,11 @@ static func observe_slice(active: Dictionary,rows: Array,pairs: Dictionary,day: 
 	var names: Dictionary = active.get("rival_names",{})
 	var rivals: Dictionary = active.get("rival_pairs",{})
 	var total: Array = active.get("classified_duels",[0,0])
+	var monthly_value: Variant = active.get("opponent_analysis_months",{})
+	var monthly: Dictionary = monthly_value if monthly_value is Dictionary else {}
+	var key := month_key(day)
+	var month_value: Variant = monthly.get(key,{})
+	var month: Dictionary = month_value if month_value is Dictionary else empty_analysis()
 	for row in rows:
 		var id := str(row["id"])
 		if not pairs.has(id): continue
@@ -37,12 +78,19 @@ static func observe_slice(active: Dictionary,rows: Array,pairs: Dictionary,day: 
 		var d := int(pair[1])
 		total[0]=int(total[0])+k
 		total[1]=int(total[1])+d
-		for group in groups(row,own_elo): add_pair(breakdown,group,k,d)
+		add_pair(month,"ALL",k,d)
+		for group in groups(row,own_elo):
+			add_pair(breakdown,group,k,d)
+			add_pair(month,str(group),k,d)
 		names[id]=str(row.get("name",id))
 		var rival: Dictionary = rivals.get(id,{"wins":0,"losses":0})
 		rival["wins"]=int(rival["wins"])+k
 		rival["losses"]=int(rival["losses"])+d
 		rivals[id]=rival
+	monthly[key]=month
+	active["opponent_analysis_months"]=monthly
+	var monthly_since := int(active.get("analytics_monthly_since",day))
+	active["analytics_monthly_since"] = mini(monthly_since,day)
 	active["rival_pairs"]=rivals
 	active["opponent_types"]=breakdown
 	active["rival_names"]=names
@@ -59,6 +107,31 @@ static func finish(s: Dictionary,active: Dictionary) -> void:
 		var pair: Array = active["opponent_types"][key]
 		add_pair(totals,str(key),int(pair[0]),int(pair[1]))
 	s["opponent_analysis"]=totals
+
+	# Merge this session's exact month slices once, when the session is closed.
+	var stored_value: Variant = s.get("opponent_analysis_months",{})
+	var stored_months: Dictionary = stored_value if stored_value is Dictionary else {}
+	var session_value: Variant = active.get("opponent_analysis_months",{})
+	var session_months: Dictionary = session_value if session_value is Dictionary else {}
+	var stat_keys: Array = ["ALL"]
+	stat_keys.append_array(GROUPS)
+	for month_key_value in session_months:
+		var month_key_text := str(month_key_value)
+		var source_value: Variant = session_months[month_key_value]
+		if not source_value is Dictionary: continue
+		var stored_bucket_value: Variant = stored_months.get(month_key_text,{})
+		var stored_bucket: Dictionary = stored_bucket_value if stored_bucket_value is Dictionary else empty_analysis()
+		for stat_key in stat_keys:
+			var source_pair: Variant = source_value.get(str(stat_key),[0,0])
+			if source_pair is Array and source_pair.size()>=2:
+				add_pair(stored_bucket,str(stat_key),int(source_pair[0]),int(source_pair[1]))
+		stored_months[month_key_text]=stored_bucket
+	s["opponent_analysis_months"]=stored_months
+	if not session_months.is_empty():
+		var first_day := int(active.get("analytics_monthly_since",active.get("analytics_since",active.get("day",1))))
+		var previous_day := int(s.get("opponent_analysis_monthly_since",0))
+		s["opponent_analysis_monthly_since"] = first_day if previous_day<=0 else mini(previous_day,first_day)
+
 	var rivals: Dictionary = s.get("rivalries",{})
 	# Only new measured encounters; legacy active sessions can have a partial
 	# pre-patch encounter ledger, so exclude unmeasured old duels.
@@ -100,6 +173,9 @@ static func sample_sum(rows: Array) -> Array:
 		pair[0]+=int(row[0])
 		pair[1]+=int(row[1])
 	return pair
+
+static func format_count(value: int) -> String:
+	return String.num_int64(maxi(0,value)).reverse().insert(",",3).reverse()
 
 static func kd(pair: Array) -> String:
 	var k := int(pair[0])

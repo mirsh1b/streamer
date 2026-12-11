@@ -70,15 +70,16 @@ static func empty_server() -> Dictionary:
 
 static func state(c: Dictionary) -> Dictionary:
 	var s: Dictionary = c.get("cybershoke",{}) if c.get("cybershoke",{}) is Dictionary else {}
-	Schema.fill(s,{"servers": [], "bucket": -1, "roster_until": -1, "queue_server": -1, "ids": {}, "subscription": "FREE", "expires": 0, "session": {}, "last_session": {}, "records": {}, "history": []})
+	Schema.fill(s,{"servers": [], "bucket": -1, "roster_until": -1, "queue_server": -1, "ids": {}, "subscription": "FREE", "expires": 0, "session": {}, "last_session": {}, "records": {}, "history": [], "opponent_analysis": {}, "opponent_analysis_months": {}, "opponent_analysis_monthly_since": 0})
 	if not s["servers"] is Array or s["servers"].size()!=MAPS.size():
 		s["servers"] = [empty_server(),empty_server(),empty_server()]
 		s["bucket"] = -1
 		s["ids"] = {}
 	# Guard legacy and partially written saves before any state is consumed.
-	for key in ["ids","session","last_session","records"]:
+	for key in ["ids","session","last_session","records","opponent_analysis","opponent_analysis_months"]:
 		if not s[key] is Dictionary:
 			s[key] = {}
+	s["opponent_analysis_monthly_since"] = maxi(0,int(s.get("opponent_analysis_monthly_since",0)))
 	if not s["history"] is Array:
 		s["history"] = []
 	# Old PREMIUM already included PRO access; retain that entitlement.
@@ -1440,7 +1441,7 @@ static func finish(c: Dictionary) -> Dictionary:
 		_update_personal(s,active)
 		DuelStats.finish(s,active)
 		# Aggregate analytics are persisted once, not copied into every history row.
-		for key in ["rival_pairs","rival_names","opponent_types","classified_duels","analytics_since"]: active.erase(key)
+		for key in ["rival_pairs","rival_names","opponent_types","classified_duels","analytics_since","opponent_analysis_months","analytics_monthly_since"]: active.erase(key)
 		Form.record_dm_warmup(c,int(active.get("minutes",0)),int(active.get("combat_minutes",0)))
 		_credit_program(c,active)
 		if int(active.get("minutes",0))>=15:
@@ -1456,8 +1457,11 @@ static func finish(c: Dictionary) -> Dictionary:
 
 # Lifetime totals are exact for new sessions. Older saves can recover only
 # the most recent sessions they actually retained, never invent missing history.
-static func opponent_analysis(c: Dictionary) -> Dictionary:
-	return state(c).get("opponent_analysis",{})
+static func opponent_analysis(c: Dictionary,period_key: String = "ALL") -> Dictionary:
+	return DuelStats.period(state(c),period_key)
+
+static func opponent_analysis_months(c: Dictionary) -> Array:
+	return DuelStats.month_keys(state(c))
 
 static func rivalries(c: Dictionary) -> Dictionary:
 	return state(c).get("rivalries",{})
