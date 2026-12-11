@@ -38,12 +38,20 @@ static func _append(c: Dictionary, observer: String, uid: String, candidate: Dic
 	if not raw_rows is Array or raw_rows.is_read_only(): return false
 	var row:=_canonical(candidate)
 	if row.is_empty(): return false
+	if not row["rumor"]: row["event"]=event_key(row["event"])
 	var rows: Array=[]
+	var seen: Dictionary={}
 	for raw in raw_rows:
 		var old:=_canonical(raw)
 		if old.is_empty(): continue
+		if not old["rumor"]: old["event"]=event_key(old["event"])
 		if old==row: return false
 		if row["rumor"] and old["rumor"] and old["origin"]==row["origin"] and absi(int(old["day"])-int(row["day"]))<=WINDOW: return false
+		# Duplicate namespaces and repeated serialized rows must not consume
+		# the finite history budget. Preserve genuinely conflicting evidence.
+		var key:=JSON.stringify(old)
+		if seen.has(key): continue
+		seen[key]=true
 		rows.append(old)
 	rows.append(row)
 	rows.sort_custom(func(a,b): return int(a["day"])<int(b["day"]) if a["day"]!=b["day"] else str(a["event"])<str(b["event"]))
