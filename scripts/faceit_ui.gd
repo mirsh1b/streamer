@@ -70,7 +70,7 @@ static func update_online_label(ui, label: Label) -> void:
 			var ink := Color("#ffc18c") if i+1==own_level and amount>0 else (WHITE if amount>0 else Color("#737d8b"))
 			if count.get_theme_color("font_color")!=ink: count.add_theme_color_override("font_color",ink)
 		if is_instance_valid(bar): bar.value=100.0*float(amount)/float(total)
-		if is_instance_valid(badge): badge.modulate=Color(1.15,1.15,1.15,1.0)
+		if is_instance_valid(badge): badge.modulate=Color(1.25,1.25,1.25,1.0)
 		var lower := 0 if i==0 else int(Rules.LEVEL_MAX[i-1])+1
 		var elo_range := "%d–%d"%[lower,int(Rules.LEVEL_MAX[i])] if i<9 else "%d+"%lower
 		tile.tooltip_text=Portal.words(ui,"Level %d · %s ELO · %d searching","Уровень %d · %s ELO · ищут: %d")%[i+1,elo_range,amount]
@@ -178,15 +178,17 @@ static func _queue_activity(ui,card: Control) -> void:
 	own_count.name="FaceitOwnQueueLevel"
 	own_count.mouse_filter=Control.MOUSE_FILTER_PASS
 	own_chip.add_child(own_count)
-	var levels := HBoxContainer.new()
+	var levels := GridContainer.new()
 	levels.name="FaceitQueueElo"
-	levels.add_theme_constant_override("separation",3)
+	levels.columns=5
+	levels.add_theme_constant_override("h_separation",4)
+	levels.add_theme_constant_override("v_separation",4)
 	body.add_child(levels)
 	for i in range(10):
 		var tile := PanelContainer.new()
 		tile.name="FaceitQueueLevel%d"%(i+1)
 		tile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		tile.custom_minimum_size.x=33
+		tile.custom_minimum_size.x=40
 		tile.mouse_filter=Control.MOUSE_FILTER_PASS
 		var tile_skin: StyleBoxFlat=ui._make_style(Color("#1b2028"),Color("#373d46"),4)
 		tile_skin.content_margin_left=2
@@ -206,7 +208,7 @@ static func _queue_activity(ui,card: Control) -> void:
 		badge.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		badge.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 		badge.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		badge.custom_minimum_size=Vector2(30,30)
+		badge.custom_minimum_size=Vector2(34,34)
 		badge.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		column.add_child(badge)
 		var count: Label=ui._label("0",14,WHITE,true)
@@ -259,7 +261,7 @@ static func party(ui, card: Control) -> void:
 	roster.add_theme_constant_override("h_separation",8)
 	roster.add_theme_constant_override("v_separation",8)
 	card.add_child(roster)
-	var portrait_size:=96.0 if ui.get_viewport_rect().size.y<820.0 else 116.0
+	var portrait_size:=106.0 if ui.get_viewport_rect().size.y<820.0 else 134.0
 	var ids: Array=["","","you","",""]
 	var positions: Array=[1,3,0,4]
 	for i in range(mini(4,ui.party_ids.size())): ids[positions[i]]=str(ui.party_ids[i])
@@ -270,7 +272,7 @@ static func party(ui, card: Control) -> void:
 		var tile:=PanelContainer.new()
 		tile.name="FaceitPartySlot%d"%i
 		tile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		tile.custom_minimum_size=Vector2(112,portrait_size+100)
+		tile.custom_minimum_size=Vector2(110,portrait_size+99)
 		tile.add_theme_stylebox_override("panel",MatchmakingDesign.skin(Color("#252520") if id=="you" else Color("#1b232d") if occupied else Color("#171d25"),Portal.ORANGE if id=="you" else Color("#3d5365") if occupied else Color("#333b47"),8,7,id=="you"))
 		roster.add_child(tile)
 		var content:=VBoxContainer.new()
@@ -280,11 +282,9 @@ static func party(ui, card: Control) -> void:
 		tag.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		content.add_child(tag)
 		if occupied:
-			var picture:=Art.view(Art.account_avatar(ui.career,id),Vector2(portrait_size,portrait_size))
-			picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			picture.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
-			content.add_child(picture)
 			var nick:=Accounts.nickname(ui.career) if id=="you" else str(profile.get("name",id))
+			var picture:=MatchmakingDesign.portrait(content,Art.account_avatar(ui.career,id),portrait_size,Callable(ui,"_open_context_profile").bind(id),id=="you",nick+" · "+Portal.words(ui,"Open profile","Открыть профиль"))
+			picture.set_meta("profile_id",id)
 			var name_link: Button=ui._nickname_button(id,nick,15,WHITE)
 			name_link.alignment=HORIZONTAL_ALIGNMENT_CENTER
 			name_link.custom_minimum_size.y=28
@@ -295,7 +295,9 @@ static func party(ui, card: Control) -> void:
 			level_row.add_theme_constant_override("separation",5)
 			content.add_child(level_row)
 			if rating>=100:
-				level_row.add_child(Portal.LevelBadge.make(rating,ui.ui_language=="ru",38.0))
+				var badge:=Portal.LevelBadge.make(rating,ui.ui_language=="ru",40.0)
+				badge.modulate=Color(1.25,1.25,1.25,1.0)
+				level_row.add_child(badge)
 			var elo: Label=ui._label("%d ELO"%rating if rating>=100 else "—",17,WHITE,true)
 			elo.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 			level_row.add_child(elo)
@@ -336,11 +338,11 @@ static func party(ui, card: Control) -> void:
 			invite.disabled=ui.match_busy or ui.activity_busy
 			invite.tooltip_text=Portal.words(ui,"Invite a friend","Пригласить друга")
 			content.add_child(invite)
-			var free: Label=ui._label(Portal.words(ui,"EMPTY SLOT","СВОБОДНОЕ МЕСТО"),12,MUTED,true)
+			var free: Label=ui._label(Portal.words(ui,"+ INVITE","＋ ПРИГЛАСИТЬ"),12,MUTED,true)
 			free.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 			free.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 			content.add_child(free)
-			var hint: Label=ui._label(Portal.words(ui,"Invite a player","Пригласить игрока"),11,MUTED,false)
+			var hint: Label=ui._label(Portal.words(ui,"Empty slot","Свободное место"),11,MUTED,false)
 			hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 			hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 			content.add_child(hint)

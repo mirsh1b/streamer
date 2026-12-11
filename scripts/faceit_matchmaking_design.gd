@@ -47,6 +47,38 @@ static func cta(button: Button,searching: bool) -> void:
 	button.add_theme_color_override("font_pressed_color",Color.WHITE)
 	button.add_theme_color_override("font_disabled_color",MUTED)
 
+# Full-width portrait; art and border never intercept the profile click.
+static func portrait(parent: Control,texture: Texture2D,height: float,action: Callable,own: bool,caption: String) -> Button:
+	var button:=Button.new()
+	button.name="FaceitPartyPortrait"
+	button.custom_minimum_size=Vector2(0,height)
+	button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	button.clip_contents=true
+	button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	button.tooltip_text=caption
+	button.pressed.connect(action)
+	for state in ["normal","hover","pressed","disabled","focus"]:
+		button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
+	parent.add_child(button)
+	_image(button,texture)
+	var shade:=_image(button,_gradient())
+	shade.stretch_mode=TextureRect.STRETCH_SCALE
+	var frame:=Panel.new()
+	frame.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	button.add_child(frame)
+	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var paint:=func(active: bool):
+		var outline:=skin(Color.TRANSPARENT,ORANGE if active or own else Color("#4b6071"),5,0)
+		outline.draw_center=false
+		outline.set_border_width_all(2 if active or own else 1)
+		frame.add_theme_stylebox_override("panel",outline)
+	button.mouse_entered.connect(func(): paint.call(true))
+	button.mouse_exited.connect(func(): paint.call(button.has_focus()))
+	button.focus_entered.connect(func(): paint.call(true))
+	button.focus_exited.connect(func(): paint.call(button.is_hovered()))
+	paint.call(false)
+	return button
+
 static func invite_icon() -> Texture2D:
 	if _invite!=null: return _invite
 	var svg: String='<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 64 64"><g fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="32" r="29" stroke-width="1" opacity=".22" stroke-dasharray="3 4"/><circle cx="27" cy="22" r="8" stroke-width="2.2" opacity=".86"/><path d="M12 47v-4c0-7 6-12 15-12 4 0 7 1 10 3" stroke-width="2.2" opacity=".86"/><circle cx="45" cy="42" r="10" stroke-width="1.5" opacity=".6"/><path d="M45 37v10m-5-5h10" stroke-width="2.4"/></g></svg>'
@@ -81,7 +113,7 @@ static func map_card(parent: Control,map_name: String,texture: Texture2D,action:
 	var button:=Button.new()
 	button.name="FaceitMap_"+map_name
 	button.set_meta("map_name",map_name)
-	button.custom_minimum_size=Vector2(105,138)
+	button.custom_minimum_size=Vector2(105,152)
 	button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	button.toggle_mode=true
 	button.clip_contents=true
@@ -141,7 +173,7 @@ static func paint_map(button: Button,selected: bool,allow_hover: bool=true) -> v
 	var frame:=button.get_meta("frame") as Panel
 	frame.add_theme_stylebox_override("panel",outline)
 	var picture:=button.get_meta("picture") as TextureRect
-	picture.modulate=Color(1.0,1.0,1.0,0.55) if button.disabled else Color.WHITE
+	picture.modulate=Color(1.0,1.0,1.0,0.72) if button.disabled else Color(1.16,1.16,1.16,1.0) if hover or selected else Color(0.94,0.94,0.94,1.0)
 	var tag:=button.get_meta("tag") as Label
 	var ru:=bool(button.get_meta("ru",true))
 	tag.text=("✓ ВЫБРАНА" if ru else "✓ SELECTED") if selected else ("ВЫБРАТЬ" if ru else "SELECT")
