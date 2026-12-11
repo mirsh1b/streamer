@@ -1,4 +1,6 @@
-# Native round combat V3 (opt-in experiment)
+# Native round combat V3 (historical opt-in experiment)
+
+**Legacy ABI note:** this isolated prototype intentionally remains pinned to the historical Godot 4.7.2 single-precision API fixture. It is excluded from the shipping project and is not part of the Godot 4.8 production migration. Do not use its runner or binaries to build the released game. The production simulator uses the current V4/Godot 4.8 path.
 
 Linux x86_64 Godot 4.7.2, C++17 GDExtension. This directory is ignored by the normal Godot project. The shipping simulator remains untouched. `run.py` creates a disposable checkout, builds against the exact engine ABI, generates a reference-matched bridge and runs the tests with isolated user data. No compiled extension ships by default.
 
