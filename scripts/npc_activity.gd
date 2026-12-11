@@ -768,7 +768,7 @@ static func faceit_busy_index(c: Dictionary,live_owners: Variant = null) -> Dict
 	var queue: Dictionary = c.get("shared_faceit_queue",{})
 	var human: Dictionary = queue.get("human",{})
 	for id in human.get("ids",[])+human.get("party",[]):
-		ids[id]=true
+		ids[Accounts.owner_id(str(id))]=true
 	for id in queue.get("entries",{}):
 		ids[id]=true
 	return ids
@@ -778,7 +778,8 @@ static func faceit_busy(c: Dictionary,id: String,busy_index: Variant = null) -> 
 	if busy_index is Dictionary: return busy_index.has(owner)
 	var queue: Dictionary = c.get("shared_faceit_queue",{})
 	var human: Dictionary = queue.get("human",{})
-	if owner in human.get("ids",[]) or owner in human.get("party",[]): return true
+	for member in human.get("ids",[])+human.get("party",[]):
+		if Accounts.owner_id(str(member))==owner: return true
 	if queue.get("entries",{}).has(owner): return true
 	var live: Dictionary = c.get("live_faceit",{})
 	for game in live.get("active",[]):

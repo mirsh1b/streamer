@@ -1,6 +1,7 @@
 extends RefCounted
 const MatchIdentity = preload("res://scripts/identity_match_session.gd")
 const RankedPolicy = preload("res://scripts/ranked_search_policy.gd")
+const WaitTurn = preload("res://scripts/ranked_wait_turn.gd")
 const RankedGrief = preload("res://scripts/ranked_grief.gd")
 const Special = preload("res://scripts/special_npc.gd")
 const CSMeta = preload("res://scripts/cs_meta.gd")
@@ -756,6 +757,41 @@ static func open_npc_parties(career: Dictionary) -> Array:
 		if not live.has(member) and not blocked.has(member) and not blocked.has(Accounts.owner_id(member)) and not Moderation.banned(career,member,day) and not potential_account_buyer(p) and Activity.can_play(career,p,day,minute):
 			candidates.append(p)
 	return NPCParties.form(candidates,day,minute,career).map(func(group: Array) -> Array: return NPCParties.ids(group))
+
+# A registered search participates in the same queue before a LIVE spawn
+# consumes its next group of entrants. Only the oldest viable waiter gets
+# this opportunity; existing availability/party/account restrictions apply.
+# The returned owners remain in the real queue, not in a separate reservation.
+static func waiting_search_owners(career: Dictionary, candidates: Array, by_id: Dictionary, day: int, minute: int) -> Dictionary:
+	var human: Dictionary = Queue.state(career)["human"]
+	var radius := int(human.get("radius",-1))
+	var now := Queue.stamp(day,minute)
+	var since := int(human.get("since",now))
+	if human.get("phase","")!="SEARCHING" or radius<0 or since>=now: return {}
+	if not Accounts.signed_in(career) or Moderation.banned(career,"you",day) or Injuries.blocked(career,day): return {}
+	var party: Array = human.get("party",[])
+	if party.size()>PARTY_LIMIT or not Rules.queue_party_reason(career,party).is_empty(): return {}
+	var total := float(career.get("elo",650))
+	var party_owners := {}
+	for raw in party:
+		var id := str(raw)
+		var owner := Accounts.owner_id(id)
+		var person: Dictionary = by_id.get(owner,{})
+		if party_owners.has(owner) or person.is_empty() or Moderation.banned(career,id,day) or not Activity.can_play(career,person,day,minute): return {}
+		var profile := Rules.contact_profile(career,id)
+		if profile.is_empty() or DarknetDuo.loan(profile): return {}
+		total+=float(profile.get("elo",650))
+		party_owners[owner]=true
+	var center := total/float(party.size()+1)
+	var blocked: Array = Rules.social(career)["blocked"]
+	var primary: Array = []
+	for row in candidates:
+		var owner := Accounts.owner_id(str(row["id"]))
+		if party_owners.has(owner) or owner in blocked: continue
+		var person: Dictionary = by_id.get(owner,{})
+		if person.is_empty() or potential_account_buyer(person) or DarknetDuo.loan(person) or Moderation.banned(career,owner,day): continue
+		primary.append(Accounts.primary_profile(person))
+	return WaitTurn.hold(primary,Queue.entries_of(career),since,now,center,radius,9-party.size())
 
 # Production ranked search uses the same queue for manual and planner play.
 # A rejected invitation leaves everyone except the decliner in the queue.

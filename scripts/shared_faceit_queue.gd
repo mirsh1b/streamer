@@ -40,6 +40,11 @@ static func waiting(c: Dictionary, id: String, now: int) -> int:
 static func begin_human(c: Dictionary, party: Array, now: int) -> void:
 	state(c)["human"] = {"phase":"SEARCHING","since":now,"party":party.duplicate(),"ids":[]}
 
+static func set_human_radius(c: Dictionary, radius: int) -> void:
+	var human: Dictionary = state(c)["human"]
+	if human.get("phase","")=="SEARCHING":
+		human["radius"]=radius
+
 static func reserve_human(c: Dictionary, lobby: Dictionary, playing: bool) -> void:
 	var human: Dictionary = state(c)["human"]
 	var ids: Array = []
@@ -109,6 +114,14 @@ static func refresh(c: Dictionary, day: int, minute: int, busy_ids: Array = [], 
 		if not row is Dictionary or now<int(row.get("since",now+1)) or now>=int(row.get("until",0)):
 			_leave_owner(s,str(id),now,STEP)
 	if int(s["tick"])==tick:
+		# Work, school, practice and restrictions can change between arrival
+		# ticks. Do not retain an unavailable player just because arrivals
+		# are intentionally evaluated only once per fifteen minutes.
+		for id in entries.keys():
+			if id in pending: continue
+			var person := Accounts.owner(c,str(id))
+			if Moderation.banned(c,str(id),day) or not Activity.can_play(c,person,day,minute):
+				_leave_owner(s,str(id),now)
 		return
 	if int(s["tick"])>tick:
 		entries.clear()

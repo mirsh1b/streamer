@@ -1665,61 +1665,57 @@ func _run_match() -> void:
 	var token := queue_generation
 	var queued_map := selected_map
 	var queued_party := party_ids.duplicate()
-	SharedQueue.begin_human(career,queued_party,SharedQueue.stamp(int(career["day"]),int(Calendar.state(career)["minute"])))
+	pending_lobby = {}
+	var started_at := SharedQueue.stamp(int(career["day"]),int(Calendar.state(career)["minute"]))
+	SharedQueue.begin_human(career,queued_party,started_at)
 	SharedQueue.refresh(career,int(career["day"]),int(Calendar.state(career)["minute"]),FaceitWorld.live_ids(career),queued_party+aim_busy_ids)
 	var ranges := FaceitRules.search_ranges(career,queued_party)
-	var elapsed := 0
-	_update_queue_status(int(ranges[0]), elapsed)
-	_show_page("FACEIT")
-	for stage in range(ranges.size()):
-		var radius := int(ranges[stage])
-		if token != queue_generation or not match_busy:
-			return
-		_update_queue_status(radius, elapsed)
-		var wait_seconds := SEARCH_MIN_SECONDS if stage == 0 else SEARCH_STEP_SECONDS
-		for tick in range(wait_seconds):
-			await get_tree().create_timer(1.0 * match_pacing_scale).timeout
-			if token != queue_generation or not match_busy:
-				return
-			elapsed += 1
-			_update_queue_status(radius, elapsed)
-		pending_lobby = FaceitWorld.search_shared(career,queued_party,queued_map,-1,int(radius),aim_busy_ids)
-		if pending_lobby.get("ours", []).size() == 5 and pending_lobby.get("theirs", []).size() == 5:
-			if active_page == "FACEIT":
-				_show_page("FACEIT")
-			_offer_match(token)
-			return
-		_show_queue_rejection()
-		# The simulated queue also moves while the player waits.
-		if stage>0 and Calendar.reason(career,"FACEIT").is_empty():
-			_advance_clock(3,true,queued_party)
-	# Keep searching against the actual simulated population. Advance in small
-	# occupied intervals so live matches finish and daily schedules progress.
-	pending_lobby = {}
+	var stage := 0
 	var waited_minutes := 0
-	while waited_minutes<60:
-		await get_tree().create_timer(2.0 * match_pacing_scale).timeout
-		if token!=queue_generation or not match_busy:
-			return
-		if not Calendar.reason(career,"FACEIT").is_empty():
-			break
-		_advance_clock(3,true,queued_party)
-		waited_minutes += 3
-		if token!=queue_generation or not match_busy:
-			return
-		match_status = ("Поиск · ожидание игроков · %d игровых мин" if ui_language=="ru" else "Searching · waiting for players · %d career min")%waited_minutes
-		if is_instance_valid(match_status_label):
-			match_status_label.text = match_status
-		pending_lobby = FaceitWorld.search_shared(career,queued_party,queued_map,-1,int(ranges[-1]),aim_busy_ids)
+	var failure_reason := ""
+	SharedQueue.set_human_radius(career,int(ranges[0]))
+	_update_queue_status(int(ranges[0]),waited_minutes)
+	_show_page("FACEIT")
+	while true:
+		if token!=queue_generation or not match_busy: return
+		var radius := int(ranges[mini(stage,ranges.size()-1)])
+		SharedQueue.set_human_radius(career,radius)
+		_update_queue_status(radius,waited_minutes)
+		var wait_seconds := SEARCH_MIN_SECONDS if stage==0 else SEARCH_STEP_SECONDS
+		await get_tree().create_timer(float(wait_seconds)*match_pacing_scale).timeout
+		if token!=queue_generation or not match_busy: return
+		failure_reason=Calendar.reason(career,"FACEIT")
+		if not failure_reason.is_empty(): break
+		# Friends cannot be silently retained past the start of work, practice,
+		# an injury or another real commitment.
+		for id in queued_party:
+			if not FaceitRules.available(career,str(id),int(career["day"]),int(Calendar.state(career)["minute"])) or Moderation.banned(career,str(id)):
+				failure_reason="%s · %s" % [str(FaceitWorld.profile(career,str(id)).get("name",id)),_t(FaceitRules.presence(career,str(id)))]
+				break
+		if not failure_reason.is_empty(): break
+		pending_lobby=FaceitWorld.search_shared(career,queued_party,queued_map,-1,radius,aim_busy_ids)
 		if pending_lobby.get("ours",[]).size()==5 and pending_lobby.get("theirs",[]).size()==5:
-			if active_page=="FACEIT":
-				_show_page("FACEIT")
+			if active_page=="FACEIT": _show_page("FACEIT")
 			_offer_match(token)
 			return
-		pending_lobby = {}
+		pending_lobby={}
 		_show_queue_rejection()
-	_cancel_search()
-	match_status = "Поиск завершён: нет подходящего матча." if ui_language=="ru" else "Search ended: no suitable match."
+		_refresh_queue_count()
+		if waited_minutes>=60: break
+		# The range for the next poll is visible to the shared scheduler
+		# before it allocates new background matches at an arrival tick.
+		stage+=1
+		SharedQueue.set_human_radius(career,int(ranges[mini(stage,ranges.size()-1)]))
+		var before := SharedQueue.stamp(int(career["day"]),int(Calendar.state(career)["minute"]))
+		_advance_clock(mini(3,60-waited_minutes),true,queued_party)
+		var after := SharedQueue.stamp(int(career["day"]),int(Calendar.state(career)["minute"]))
+		if after<=before: break
+		waited_minutes=after-started_at
+	_cancel_search(false)
+	if failure_reason.is_empty():
+		match_status = ("Поиск завершён: нет подходящего матча за %d мин." if ui_language=="ru" else "Search ended: no suitable match after %d min.") % waited_minutes
+	else:
+		match_status = _t(failure_reason)
 	_show_page(active_page)
 
 
@@ -1743,9 +1739,10 @@ func _refresh_queue_count() -> void:
 
 func _update_queue_status(radius: int, elapsed: int) -> void:
 	_refresh_queue_count()
-	match_status = "Searching · ELO ±%d · %ds" % [radius,elapsed] if radius < 999999 else "Searching · open range · %ds" % elapsed
+	var range_text := ("ELO ±%d" % radius) if radius<999999 else ("любой ELO" if ui_language=="ru" else "open range")
+	match_status = ("Поиск · %s · %d игровых мин" if ui_language=="ru" else "Searching · %s · %d career min") % [range_text,elapsed]
 	if is_instance_valid(match_status_label):
-		match_status_label.text = InterfaceUI.event_text(match_status,ui_language)
+		match_status_label.text = match_status
 
 
 func _offer_match(token: int) -> void:

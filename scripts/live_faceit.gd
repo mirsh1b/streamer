@@ -173,6 +173,14 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 			rare.append(profile)
 		else:
 			candidates.append(profile)
+	# Do not let background rooms repeatedly take all the compatible arrivals
+	# before an older registered search can poll them. Other candidates may
+	# still play; nothing is added to the queue and no NPC is taken offline.
+	var held := World.waiting_search_owners(career,candidates,by_id,day,at)
+	if not held.is_empty():
+		candidates = candidates.filter(func(p: Dictionary) -> bool: return not held.has(Accounts.owner_id(str(p["id"]))))
+		rare = rare.filter(func(p: Dictionary) -> bool: return not held.has(Accounts.owner_id(str(p["id"]))))
+		duo_loans = duo_loans.filter(func(p: Dictionary) -> bool: return not held.has(Accounts.owner_id(str(p["id"]))))
 	target = mini(room_limit,active.size()+floori(float(candidates.size()+DarknetDuo.ready_loan_count(duo_loans,candidates))/10.0))
 	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["elo"]) > int(b["elo"]))
 	# The daily urgency classification is deterministic within this spawn batch.
