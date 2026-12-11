@@ -54,3 +54,6 @@
 
 
 - Reading follow-up: the previous group-only-replies limitation is superseded for private groups; bounded actual NPC visit events now record silent reads. Legacy member join dates are unknown; only newly added/re-added members get an explicit join serial. No arbitrary public audience counts. Receipt save scheduling uses existing safe checkpoint/retry path, not synchronous disk confirmation. Actual Godot runtime, legacy save migration, modal/focus and scroll validation remain unexecuted.
+
+
+- Reading UX follow-up: first unread navigation operates on currently rendered rows; DARKNET can explicitly load older unread retained messages. New/read row markers update in place; live refresh is briefly deferred only while a new visible observer is eligible. No claim of full scene verification; archived history limits remain unchanged.

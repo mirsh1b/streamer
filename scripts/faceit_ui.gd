@@ -1359,7 +1359,7 @@ static func _social_messages(ui, parent: Control, s: Dictionary, id: String, lim
 		body.text = Dialogue.message_text(msg,ui.ui_language)
 		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		row.add_child(body)
-		if observer!=null and not Dialogue.owner_read(s,id,msg): observer.watch(body,int(msg.get("serial",0)))
+		if observer!=null and not Dialogue.owner_read(s,id,msg): observer.watch(body,int(msg.get("serial",0)),row)
 		if msg.get("source","")=="PLAYER":
 			body.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if not ui.faceit_workspace else HORIZONTAL_ALIGNMENT_RIGHT
 			body.add_theme_color_override("font_color",Color("#d8fbf8") if not ui.faceit_workspace else GREEN)
@@ -1369,6 +1369,12 @@ static func _social_messages(ui, parent: Control, s: Dictionary, id: String, lim
 				delivery.name = "SocialMessageDelivery"
 				delivery.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 				row.add_child(delivery)
+
+	if observer!=null:
+		var scroller: Node=parent.get_parent()
+		while scroller!=null and not scroller is ScrollContainer: scroller=scroller.get_parent()
+		if scroller is ScrollContainer and scroller.get_parent() is Control:
+			observer.navigation(scroller.get_parent(),scroller)
 
 static func _open_request_count(state: Dictionary) -> int:
 	var total := 0

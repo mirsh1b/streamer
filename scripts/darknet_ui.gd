@@ -1100,7 +1100,7 @@ func _contract_room(parent: Control,row: Dictionary,executor: String,writable: b
 	var entries:=Room.messages(row,executor,"you",host.ui_language)
 	var panel:=_box(parent,BG)
 	_label(panel,"// "+trn("ЗАКРЫТЫЙ КАНАЛ","PRIVATE CHANNEL")+"  ·  "+Data.alias(peer),12,AMBER)
-	var route_key:=token if not token.is_empty() else "legacy:"+str(row.get("closed",0))
+	var route_key:=token if not token.is_empty() else "legacy:"+JSON.stringify([row.get("id",""),row.get("client",""),executor,row.get("closed",0)]).sha256_text()
 	var opened: Dictionary=host.get_meta("darknet_room_open",{})
 	var expanded:=bool(opened.get(route_key,false))
 	var unread:=Room.unread(row,executor,"you")
@@ -1125,6 +1125,14 @@ func _contract_room(parent: Control,row: Dictionary,executor: String,writable: b
 	timeline.render_timeline(timeline,row)
 	var shown: Dictionary=host.get_meta("darknet_room_history",{})
 	var count:=mini(entries.size(),maxi(20,int(shown.get(route_key,20))))
+	var hidden_unread:=0
+	for old in entries.slice(0,entries.size()-count):
+		if not bool(old["mine"]) and not bool(old["read"]): hidden_unread+=1
+	if hidden_unread>0:
+		_button(panel,trn("Загрузить непрочитанные из архива · %d","Load older unread messages · %d")%hidden_unread,func():
+			shown[route_key]=entries.size()
+			host.set_meta("darknet_room_history",shown)
+			_render.call_deferred(),true)
 	if count<entries.size():
 		_button(panel,trn("Показать ещё сообщения","Show older messages"),func():
 			shown[route_key]=count+20
@@ -1136,7 +1144,16 @@ func _contract_room(parent: Control,row: Dictionary,executor: String,writable: b
 		_label(bubble,"%s  ·  %s %d  ·  %02d:%02d"%[author,trn("День","Day"),int(entry["day"]),floori(float(entry["minute"])/60.0),int(entry["minute"])%60],12,GREEN if bool(entry["mine"]) else AMBER)
 		_label(bubble,str(entry["text"]),14,TEXT)
 		if bool(entry["mine"]): _label(bubble,str(load("res://scripts/chat_read_visibility.gd").delivery(host.ui_language=="ru",bool(entry["read"]),entry.get("read_minute"))),11,MUTED)
-		elif not bool(entry["read"]): observer.watch(bubble,int(entry["index"]))
+		elif not bool(entry["read"]): observer.watch(bubble,int(entry["index"]),bubble)
+	if not entries.is_empty():
+		var jump:=_button(panel,trn("К первому непрочитанному","Jump to first unread"),func():
+			var ancestor: Node=panel.get_parent()
+			while ancestor!=null and not ancestor is ScrollContainer: ancestor=ancestor.get_parent()
+			if ancestor is ScrollContainer:
+				observer.navigation_scroll=ancestor
+				observer.jump_unread())
+		panel.move_child(jump,timeline.get_index()+1)
+		jump.disabled=unread==0
 	if entries.is_empty(): _label(panel,trn("Переписка пока пуста.","No private messages yet."),13,MUTED)
 	if not writable or token.is_empty():
 		_label(panel,trn("Архив: отправка недоступна.","Archive: sending unavailable."),12,MUTED)

@@ -4788,6 +4788,9 @@ func _flush_live_page_refresh() -> bool:
 	if now<clock_refresh_not_before or now-last_live_refresh<minimum: return false
 	# Only inspect focus and popup windows when a refresh can actually run.
 	if not _live_page_safe(): return false
+	if active_page in ["SOCIAL","DARKNET"]:
+		for observer in get_tree().get_nodes_in_group("chat_read_observers"):
+			if is_instance_valid(observer) and observer.protects_refresh(self): return false
 	last_live_refresh=now
 	var scroll_x := page_scroll.scroll_horizontal if is_instance_valid(page_scroll) else 0
 	var scroll_y := page_scroll.scroll_vertical if is_instance_valid(page_scroll) else 0

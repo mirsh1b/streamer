@@ -10,6 +10,11 @@ var elapsed:=0.0
 var career_ref: Dictionary
 var page_at_attach: String
 var workspace_at_attach: bool
+var born_ms:=0
+var jump_button: Button
+var latest_button: Button
+var navigation_scroll: ScrollContainer
+var markers: Dictionary={}
 
 static func attach(ui: Control,parent: Control,callback: Callable) -> Node:
 	var observer=load("res://scripts/chat_read_visibility.gd").new()
@@ -21,12 +26,24 @@ static func attach(ui: Control,parent: Control,callback: Callable) -> Node:
 	parent.add_child(observer)
 	return observer
 
-func watch(control: Control,key: int) -> void:
+func watch(control: Control,key: int,marker_parent: Control=null) -> void:
 	if key<0: return
 	rows.append({"node":control,"key":key,"visible_since":-1})
+	if marker_parent!=null:
+		var marker:=Label.new()
+		marker.text="●  НОВОЕ" if host.ui_language=="ru" else "●  NEW"
+		marker.add_theme_color_override("font_color",Color("#60cce0"))
+		marker.add_theme_font_size_override("font_size",11)
+		marker.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		marker_parent.add_child(marker)
+		markers[key]=marker
+	_update_navigation()
 	set_process(true)
 
 func _ready() -> void:
+	name="ChatReadObserver"
+	born_ms=Time.get_ticks_msec()
+	add_to_group("chat_read_observers")
 	set_process(not rows.is_empty())
 
 func _can_observe() -> bool:
@@ -78,8 +95,15 @@ func _process(delta: float) -> void:
 		if now-int(item["visible_since"])>=750:
 			ready.append(int(item["key"]))
 			rows.erase(item)
+	_update_navigation()
 	if ready.is_empty(): return
 	if on_read.is_valid() and on_read.call(ready):
+		for key in ready:
+			var marker=markers.get(key)
+			if is_instance_valid(marker):
+				marker.text="✓  ПРОЧИТАНО" if host.ui_language=="ru" else "✓  READ"
+				marker.add_theme_color_override("font_color",Color("#a3aec5"))
+			markers.erase(key)
 		# Stage is validation only in the current SaveManager. Request one
 		# near-term checkpoint on the owning career, not a save per bubble.
 		if host.has_method("_request_chat_read_save"): host.call("_request_chat_read_save")
@@ -99,3 +123,58 @@ static func delivery(ru: bool,read: bool,at: Variant=null) -> String:
 func _notification(what: int) -> void:
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT or what==NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		for item in rows: item["visible_since"]=-1
+
+
+# Navigation is only a scroll action. It never advances a read watermark.
+# Search-hidden rows remain unread and are not jump targets.
+func navigation(parent: Control,scroll: ScrollContainer) -> void:
+	if not is_instance_valid(scroll): return
+	navigation_scroll=scroll
+	var bar:=HBoxContainer.new()
+	bar.name="ChatUnreadNavigation"
+	bar.add_theme_constant_override("separation",8)
+	parent.add_child(bar)
+	if scroll.get_parent()==parent: parent.move_child(bar,scroll.get_index())
+	jump_button=Button.new()
+	jump_button.name="ChatJumpUnread"
+	jump_button.text="↓ К непрочитанным" if host.ui_language=="ru" else "↓ Jump to unread"
+	jump_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	jump_button.pressed.connect(jump_unread)
+	bar.add_child(jump_button)
+	latest_button=Button.new()
+	latest_button.name="ChatJumpLatest"
+	latest_button.text="↓ Последние" if host.ui_language=="ru" else "↓ Latest"
+	latest_button.pressed.connect(func():
+		if is_instance_valid(navigation_scroll):
+			navigation_scroll.set_deferred("scroll_vertical",int(navigation_scroll.get_v_scroll_bar().max_value)))
+	bar.add_child(latest_button)
+	_update_navigation()
+
+func _jumpable(item: Dictionary) -> bool:
+	var control=item.get("node")
+	return is_instance_valid(control) and control.is_visible_in_tree() and not control.is_queued_for_deletion()
+
+func _update_navigation() -> void:
+	if not is_instance_valid(jump_button): return
+	var count:=0
+	for item in rows:
+		if _jumpable(item): count+=1
+	jump_button.disabled=count==0
+	jump_button.text=("↓ К непрочитанным · %d" if host.ui_language=="ru" else "↓ Jump to unread · %d")%count
+	jump_button.tooltip_text=("Только непрочитанные сообщения в открытой истории" if host.ui_language=="ru" else "Unread messages in the currently loaded history")
+
+func jump_unread() -> void:
+	if not is_instance_valid(navigation_scroll): return
+	for item in rows:
+		if not _jumpable(item): continue
+		var control: Control=item["node"]
+		navigation_scroll.ensure_control_visible(control)
+		return
+
+# Fast career clocks must not rebuild a visible chat every 750 ms before
+# its continuous read timer can finish. Bound grace to 1.3 s per observer.
+func protects_refresh(ui: Control) -> bool:
+	if host!=ui or rows.is_empty() or Time.get_ticks_msec()-born_ms>=1300 or not _can_observe(): return false
+	for item in rows:
+		if _jumpable(item) and _visible(item["node"]): return true
+	return false

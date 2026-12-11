@@ -482,11 +482,12 @@ static func general(ui, body: Control, s: Dictionary, group: String, joined: boo
 		heading.add_child(ui._nickname_button(id,str(msg.get("name","")),14,CYAN if id=="you" else PURPLE))
 		label(heading,"D%d %02d:%02d"%[floori(float(at)/1440.0)+1,floori(float(posmod(at,1440))/60.0),posmod(at,60)],12,MUTED)
 		message_body(ui,bubble,msg)
-		if id!="you" and not bool(msg.get("player_seen",false)): observer.watch(bubble,int(msg.get("public_seq",0)))
+		if id!="you" and not bool(msg.get("player_seen",false)): observer.watch(bubble,int(msg.get("public_seq",0)),bubble)
 		shown+=1
 	if shown==0:
 		label(history,loc(ui,"Начало истории канала","Start of channel history"),20,PURPLE)
 		label(history,loc(ui,"Здесь появляются сообщения участников после реально завершённых матчей. Вступи, чтобы написать первым.","Members post here after actual completed matches. Join to start the conversation."),14,MUTED)
+	observer.navigation(body,scroll)
 	remember_chat_scroll(ui,scroll,"public:"+group)
 	var composer := HBoxContainer.new()
 	body.add_child(composer)

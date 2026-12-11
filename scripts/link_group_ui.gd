@@ -215,7 +215,7 @@ static func build(ui, parent: Control, social: Dictionary) -> void:
 			S.label(cited,"↳ "+str(quote.get("name","")),12,TINT)
 			S.label(cited,C.message(quote,ui.ui_language).left(160),12,MUTED)
 		S.message_body(ui,bubble,msg)
-		if not G.player_read(ui.career,selected,msg): observer.watch(bubble,seq)
+		if not G.player_read(ui.career,selected,msg): observer.watch(bubble,seq,bubble)
 		if id=="you" and selected.begins_with("group:"):
 			var receipt:=G.reader_summary(msg)
 			var total:=int(receipt["count"])
@@ -233,9 +233,10 @@ static func build(ui, parent: Control, social: Dictionary) -> void:
 		for item in rows_for_search: item["node"].visible=query.is_empty() or str(item["text"]).contains(query)
 	search.text_changed.connect(apply_search)
 	apply_search.call(search.text)
-	if history.get_child_count()==0:
+	if rows_for_search.is_empty():
 		S.label(history,S.loc(ui,"Начало переписки","Start of the conversation"),21,TINT)
 		S.label(history,S.loc(ui,"Напиши сообщение. NPC могут поделиться результатом реально сыгранного матча.","Send a message. NPCs may share results of actual matches."),14,MUTED)
+	observer.navigation(body,scroll)
 	S.remember_chat_scroll(ui,scroll,"group:"+selected)
 	body.add_child(reply_preview)
 	preview.size_flags_horizontal=Control.SIZE_EXPAND_FILL
