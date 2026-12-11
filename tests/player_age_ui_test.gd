@@ -71,7 +71,10 @@ func _run() -> void:
 	check_chip(game.find_child("CyberIdentity",true,false),c,1,"ru")
 	game.call("_open_profile",str(npc["id"]))
 	await settle()
-	check_chip(game.find_child("ProfileIdentity",true,false),person,1,"ru")
+	var link_age := game.find_child("LinkPublicAge",true,false) as Label
+	assert(link_age!=null and link_age.is_visible_in_tree())
+	assert(link_age.text==Age.caption(person,1,"ru") and link_age.tooltip_text==Age.hint(person,1,"ru"))
+	assert((link_age.get_parent() as Control).get_global_rect().encloses(link_age.get_global_rect()))
 	var browser: Control=game.get("browser_shell")
 	browser.call("open_site","faceit")
 	await settle()

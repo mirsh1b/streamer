@@ -29,31 +29,35 @@ func _run() -> void:
 	await process_frame
 	var browser := game.get("browser_shell") as Control
 	assert(browser!=null)
-	var brand := game.find_child("CareerBrand",true,false) as TextureRect
-	assert(brand!=null and brand.is_visible_in_tree() and brand.texture!=null)
-	assert(brand.expand_mode==TextureRect.EXPAND_IGNORE_SIZE and brand.stretch_mode==TextureRect.STRETCH_KEEP_ASPECT_CENTERED and brand.mouse_filter==Control.MOUSE_FILTER_IGNORE)
-	var home_tab := browser.find_child("BrowserTab_home",true,false) as Button
-	assert(home_tab!=null and home_tab.icon==brand.texture)
 	var mem: Dictionary = game.get("browser_state")
-	assert(mem["active"]=="home")
-	_assert_local_nav(game,["OVERVIEW","NEWS","PROFILE","TRAINING","CALENDAR","AWARDS"])
+	assert(mem["active"]=="home" and mem["order"]==["home"])
+	var catalog := browser.find_child("BrowserNewTab",true,false) as MenuButton
+	var home_button := browser.find_child("BrowserHome",true,false) as Button
+	assert(catalog!=null and catalog.get_index()==0 and catalog.text=="+ Сайты")
+	assert(home_button!=null and home_button.get_index()==1)
+	assert(catalog.get_global_rect().position.x<browser.tab_scroll.get_global_rect().position.x)
+	assert(browser.call("visible_sites").is_empty(),"Home is an internal anchor, not an opened site tab")
 	assert(browser.find_children("BrowserBookmark_*","Button",true,false).is_empty())
 	_assert_single_header(game)
+	# A new session starts clean; populate tabs only for the reordering/overflow scenario.
+	for site in ["faceit","aim","cybershoke","cs-updates","messages","mail","darknet","scene","settings","skins"]:
+		browser.call("_ensure",site)
+	browser.call("_update")
 	assert(mem["tabs"].has("skins"))
 	assert(is_instance_valid(browser.find_child("BrowserTab_skins",true,false)))
 	assert(browser.call("visible_sites").size()==5)
 	var overflow := browser.find_child("BrowserOverflow",true,false) as MenuButton
 	assert(overflow.visible and overflow.get_popup().item_count==mem["order"].size()-5+2)
-	# Switching to a site without a sidebar must not shift the global browser.
+	# Switching sites must not shift the global browser or its home shortcut.
 	var initial_slots: Array = browser.visible_sites().duplicate()
 	var origin := browser.get_global_rect().position
-	var home_x := home_tab.get_global_rect().position.x
+	var home_x := home_button.get_global_rect().position.x
 	browser.open_site("aim")
 	await process_frame
 	await process_frame
 	assert(browser.visible_sites()==initial_slots)
 	assert(browser.get_global_rect().position.is_equal_approx(origin))
-	assert(is_equal_approx((browser.find_child("BrowserTab_home",true,false) as Button).get_global_rect().position.x,home_x))
+	assert(is_equal_approx((browser.find_child("BrowserHome",true,false) as Button).get_global_rect().position.x,home_x))
 	browser.open_site("home")
 	await process_frame
 	await process_frame
@@ -78,14 +82,14 @@ func _run() -> void:
 	assert(not browser.call("move_tab","skins","faceit",false))
 	assert(not browser.call("move_tab","missing","faceit",false))
 	assert(browser.call("toggle_pin","faceit"))
-	assert(browser.call("toggle_pin","market"))
+	assert(browser.call("toggle_pin","scene"))
 	assert(browser.call("toggle_pin","aim"))
 	assert(browser.call("toggle_pin","skins"))
 	assert(not browser.call("toggle_pin","home"))
-	assert(browser.call("visible_sites").size()==5 and "market" in browser.call("visible_sites"))
-	var market_index: int = mem["order"].find("market")
-	assert(browser.call("move_tab_step","market",-1))
-	assert(mem["order"].find("market")==market_index-1)
+	assert(browser.call("visible_sites").size()==5 and "scene" in browser.call("visible_sites"))
+	var scene_index: int = mem["order"].find("scene")
+	assert(browser.call("move_tab_step","scene",-1))
+	assert(mem["order"].find("scene")==scene_index-1)
 	browser.call("open_site","messages")
 	assert("faceit" in browser.call("visible_sites") and "messages" in browser.call("visible_sites"))
 	var accounts := preload("res://scripts/faceit_accounts.gd")
@@ -100,17 +104,16 @@ func _run() -> void:
 	assert(preload("res://scripts/link_channel_store.gd").state(game.get("career"))["nickname"]=="IndependentLink")
 	for pinned in mem["pinned"].duplicate():
 		assert(browser.call("toggle_pin",pinned))
-	for site in ["team","scene","messages","market","skins","settings"]:
+	for site in ["scene","messages","mail","darknet","skins","settings"]:
 		browser.call("open_site",site)
 		_assert_single_header(game)
 		match site:
-			"team": _assert_local_nav(game,["CAREER","ROSTER"])
-			"scene": _assert_local_nav(game,["SCENE","TOURNAMENTS","PRO_STATS"])
+			"scene": _assert_local_nav(game,["SCENE","CLUBS","PRO_STATS","TOURNAMENTS","CAREER","ROSTER","MARKET"])
 			_: _assert_local_nav(game,[])
-		if site in ["messages","market","skins","settings"]:
+		if site in ["messages","mail","darknet","skins","settings"]:
 			assert(not game.get("shell_sidebar").visible)
 	browser.call("open_site","home")
-	_assert_local_nav(game,["OVERVIEW","NEWS","PROFILE","TRAINING","CALENDAR","AWARDS"])
+	_assert_local_nav(game,[])
 	var day := int(game.get("career")["day"])
 	browser.call("open_site","skins")
 	assert(game.get("active_page")=="SKIN_MARKET" and not game.get("faceit_workspace"))

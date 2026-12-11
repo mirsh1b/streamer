@@ -88,7 +88,7 @@ func _run() -> void:
 	s["cup"]={}
 	Aim.sync_cups(c)
 	var events := Aim.daily_events(c)
-	assert(events.size()==2)
+	assert(events.size()==3)
 	var event_id := str(events[1]["id"])
 	for size in [Vector2i(1280,720),Vector2i(1600,900)]:
 		root.size=size
