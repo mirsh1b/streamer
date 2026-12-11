@@ -14,8 +14,8 @@ const SELECT := Color("#a9d8f6")
 # Explicit content margins keep the hit area and anchored content unchanged.
 static func skin(past: bool, weekend: bool, current: bool, selected: bool, hover: bool = false, disabled: bool = false) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
-	var bg := Color("#121923") if past else (Color("#142a29") if weekend else Color("#14212e"))
-	if current: bg=Color("#19323c")
+	var bg := Color("#111924") if past else (Color("#182a2c") if weekend else Color("#192432"))
+	if current: bg=Color("#21424b")
 	if selected and not past: bg=bg.lerp(SELECT,0.12)
 	if hover and not disabled: bg=bg.lerp(SELECT,0.09)
 	s.bg_color=bg
@@ -62,7 +62,7 @@ static func build(grid: GridContainer, row: Dictionary, today: int, selected: in
 	var button := Button.new()
 	button.name="CalendarMonthDay%d"%day
 	button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	button.custom_minimum_size=Vector2(0,73 if compact else 88)
+	button.custom_minimum_size=Vector2(0,78 if compact else 94)
 	button.clip_contents=true
 	button.toggle_mode=true
 	button.button_group=group
@@ -98,7 +98,7 @@ static func build(grid: GridContainer, row: Dictionary, today: int, selected: in
 	top.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	top.add_theme_constant_override("separation",4)
 	body.add_child(top)
-	var number := label(str(row["number"]),22 if compact else 26,MUTED.darkened(0.18) if past else (CYAN if current else (GREEN if weekend else INK)))
+	var number := label(str(row["number"]),23 if compact else 28,MUTED.darkened(0.18) if past else (CYAN if current else (GREEN if weekend else INK)))
 	number.add_theme_font_override("font",SharedUI.strong_font(number.get_theme_font("font")))
 	number.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	top.add_child(number)

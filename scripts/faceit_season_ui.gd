@@ -18,7 +18,9 @@ static func tint(rank: int) -> Color:
 
 static func skin(ui,content: Control,accent: Color) -> void:
 	var frame := content.get_parent().get_parent() as PanelContainer
-	frame.add_theme_stylebox_override("panel",ui._make_style(Color("#212121"),accent.darkened(0.55),7))
+	var style: StyleBoxFlat=ui._make_style(Color("#1b1e25"),accent.darkened(0.55),8)
+	style.border_width_top=2
+	frame.add_theme_stylebox_override("panel",style)
 
 static func value(ui,parent: Control,message: String,width: float,color: Color,px: int=13) -> Label:
 	var l: Label=ui._label(message,px,color,true)
@@ -96,7 +98,16 @@ static func build(ui) -> void:
 	var top_page: VBoxContainer=ui._section_content("TOP")
 	var own_page: VBoxContainer=ui._section_content("MINE")
 	var archive_page: VBoxContainer=ui._section_content("ARCHIVE")
-	var overview: VBoxContainer = ui._card(top_page, "FACEIT SEASON", "", 0)
+	var split: BoxContainer=HBoxContainer.new() if ui.page_scroll.size.x>=1080.0 else VBoxContainer.new()
+	split.add_theme_constant_override("separation",12)
+	top_page.add_child(split)
+	var overview: VBoxContainer = ui._card(split, "FACEIT SEASON", "", 0)
+	var overview_frame:=overview.get_parent().get_parent() as PanelContainer
+	if not split.vertical:
+		overview_frame.custom_minimum_size.x=240
+		overview_frame.size_flags_horizontal=Control.SIZE_FILL
+	var season_title: Label=ui._label(loc(ui,"Season %d","Сезон %d")%number,32,ui.TEXT,true)
+	overview.add_child(season_title)
 	var picker := OptionButton.new()
 	picker.name = "FaceitSeasonPicker"
 	for option in choices:
@@ -118,7 +129,19 @@ static func build(ui) -> void:
 			if p["id"] == active_key:
 				personal = p
 				break
-		_line(ui, overview, loc(ui,"ACTIVE SEASON  ·  %d days left","ТЕКУЩИЙ СЕЗОН  ·  Осталось дней: %d")%Rules.season_days_left(c), ui.ACCENT)
+		_line(ui,overview,loc(ui,"ACTIVE SEASON","ТЕКУЩИЙ СЕЗОН"),ui.ACCENT)
+		var remaining: int=Rules.season_days_left(c)
+		var days: Label=ui._label(str(remaining),42,ui.ACCENT,true)
+		overview.add_child(days)
+		_line(ui,overview,loc(ui,"Days remaining","Дней осталось"),ui.MUTED)
+		var progress:=ProgressBar.new()
+		progress.max_value=Rules.SEASON_DAYS
+		progress.value=clampi(Rules.SEASON_DAYS-remaining,0,Rules.SEASON_DAYS)
+		progress.show_percentage=false
+		progress.custom_minimum_size.y=8
+		progress.add_theme_stylebox_override("background",ui._make_style(Color("#242932"),Color("#383d45"),4))
+		progress.add_theme_stylebox_override("fill",ui._make_style(Color("#f28a45"),Color("#f28a45"),4))
+		overview.add_child(progress)
 		if int(s["tracked_from"]) > (Rules.season_period(int(c["day"])) - 1) * Rules.SEASON_DAYS + 1:
 			_line(ui, overview, ui._t("Partial season: NPC activity tracked from this update; no historic medals."), ui.MUTED)
 	else:
@@ -127,10 +150,25 @@ static func build(ui) -> void:
 		_line(ui, overview, "%s · %s %d" % [ui._t("FINAL RESULTS"), ui._t("DAY"), int(archive.get("end_day", 0))], ui.ACCENT)
 		if bool(archive.get("partial", false)):
 			_line(ui, overview, ui._t("Partial season: NPC activity tracked from this update; no historic medals."), ui.MUTED)
-	var top: VBoxContainer = ui._card(top_page, "FACEIT SEASON TOP 20", "", 0)
+	var top: VBoxContainer = ui._card(split, "FACEIT SEASON TOP 20", "", 0)
+	(top.get_parent().get_parent() as PanelContainer).size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	skin(ui,top,Color("#848484"))
 	if rows.is_empty():
-		_line(ui, top, ui._t("No eligible accounts yet."), ui.MUTED)
+		var empty:=VBoxContainer.new()
+		empty.custom_minimum_size.y=160
+		empty.alignment=BoxContainer.ALIGNMENT_CENTER
+		top.add_child(empty)
+		var mark: Label=ui._label("◇",38,GOLD,true)
+		mark.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		empty.add_child(mark)
+		var title: Label=ui._label(loc(ui,"No eligible accounts yet","Пока нет участников"),21,ui.TEXT,true)
+		title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		empty.add_child(title)
+		var caption: Label=ui._label(loc(ui,"At least 10 season matches are required.","Требуется не менее 10 матчей сезона."),13,ui.MUTED,false)
+		caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		caption.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		empty.add_child(caption)
 	else:
 		var leader: Dictionary = rows[0]
 		var caption := "%s · %s · %d ELO" % [ui._t("CURRENT LEADER" if number == current else "FACEIT SEASON WINNER"), leader["name"], leader["elo"]]
@@ -191,6 +229,7 @@ static func build(ui) -> void:
 		value(ui,line,str(p["played"]),44,ui.MUTED)
 	if pages>1: _top_pager(ui,top,page,pages,limit,page_size,false)
 	var mine: VBoxContainer = ui._card(own_page, "YOUR SEASON RESULT", Accounts.nickname(c), 0)
+	skin(ui,mine,Color("#f28a45"))
 	if personal.is_empty():
 		_line(ui, mine, ui._t("Not eligible or not tracked in this season."), ui.MUTED)
 	else:

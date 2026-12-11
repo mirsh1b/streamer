@@ -72,7 +72,7 @@ static func build(ui) -> void:
 		ui.awards_year = current
 	var year: int = ui.awards_year
 	var key := str(year)
-	ui._add_page_header("PRO SCENE / AWARDS", "Awards & Hall of Fame", "Annual rankings are earned in completed official tournaments. T1 results matter most.")
+	ui._add_page_header("PRO SCENE / AWARDS", _loc(ui,"Your history of achievements","Твоя история достижений"), _loc(ui,"Annual rankings are earned in completed official tournaments. T1 results matter most.","Годовой рейтинг формируется по завершённым официальным турнирам. Результаты T1 наиболее значимы."))
 	var selector := Design.accent_card(ui,ui.page_container,"","",Design.CYAN)
 	selector.name = "CyberAwardYear"
 	var choices: Array = [current]
@@ -87,7 +87,7 @@ static func build(ui) -> void:
 		key = str(year)
 	var selector_row := HBoxContainer.new()
 	selector.add_child(selector_row)
-	selector_row.add_child(ui._label("AWARD YEAR",13,Design.WHITE,true))
+	selector_row.add_child(ui._label(_loc(ui,"AWARD YEAR","ГОД НАГРАД"),15,Design.WHITE,true))
 	var picker := OptionButton.new()
 	picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for option in choices:
@@ -102,11 +102,23 @@ static func build(ui) -> void:
 	var pages := Layout.workspace_tabs(ui,ui.page_container,"AnnualAwards",["Рейтинг","Награды","Зал славы","Моя карьера"] if ui.ui_language=="ru" else ["Rankings","Honors","Hall of fame","My career"])
 	var leaderboard := pages[0]
 	var rail := pages[1]
+	# Show real archive coverage, without promoting players before eligibility.
+	var highlights:=Design.row(leaderboard,Design.width(ui)>=760.0,10)
+	var race_summary:=Design.accent_card(ui,highlights,_loc(ui,"ANNUAL RACE","ГОНКА ГОДА"),"",Design.GOLD)
+	var race_name: Label=ui._label(str(rows[0]["name"]) if not rows.is_empty() else _loc(ui,"No eligible players yet","Пока нет участников"),27,Design.GOLD,true)
+	race_name.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	race_summary.add_child(race_name)
+	_line(ui,race_summary,_loc(ui,"Current standings","Текущий рейтинг") if year==current else _loc(ui,"Final results","Итоги года"),Design.MUTED)
+	var hall_summary:=Design.accent_card(ui,highlights,_loc(ui,"HALL OF FAME","ЗАЛ СЛАВЫ"),"",Design.VIOLET)
+	var count: Label=ui._label(str(s["hall"].size()),30,Design.VIOLET,true)
+	hall_summary.add_child(count)
+	_line(ui,hall_summary,_loc(ui,"Inducted legends","Игроков в зале славы"),Design.MUTED)
 	var top := Design.accent_card(ui,leaderboard,"TOP 20 PLAYERS OF THE YEAR","%d · %s" % [year,ui._t("12 MAPS / 3 CUPS REQUIRED")],Design.GOLD)
 	top.name = "CyberAnnualTop"
 	if rows.is_empty():
 		Studio.feature(ui,top,"CUP",_loc(ui,"PLAYER OF THE YEAR RACE","ГОНКА ЗА ЗВАНИЕ ИГРОКА ГОДА"),_loc(ui,"Official tournament performance","Результаты официальных турниров"),true)
 		_line(ui, top, ui._t("Not enough completed tournament maps yet."), ui.MUTED)
+		_line(ui,top,_loc(ui,"The leaderboard will populate when the qualification requirements are met.","Рейтинг появится, когда игроки выполнят условия отбора."),Design.MUTED)
 	else:
 		var leader: Dictionary = rows[0]
 		Studio.feature(ui,top,"CUP","#1  "+str(leader["name"]),ui._t("PLAYER OF THE YEAR") if year!=current else ui._t("CURRENT LEADER"),ui.get_viewport_rect().size.y<820.0)

@@ -635,6 +635,8 @@ static func social(ui) -> void:
 		return
 	var tabs := HFlowContainer.new()
 	tabs.name = "SocialTabs"
+	tabs.add_theme_constant_override("h_separation",5)
+	tabs.add_theme_constant_override("v_separation",4)
 	ui.fixed_page_bar.add_child(tabs)
 	for item in [["FRIENDS","FRIENDS"],["INCOMING","INCOMING REQUESTS"],["OUTGOING","OUTGOING REQUESTS"],["INVITES","PARTY INVITES"],["MESSAGES","MESSAGES"],["COMMUNITY","COMMUNITIES"],["FILTERS","FILTERS"],["RIVALS","RIVALS"],["PARTNERS","Напарники"]]:
 		var key := str(item[0])
@@ -652,6 +654,14 @@ static func social(ui) -> void:
 				title += " (%d)" % open
 		var tab: Button = ui._button(title, Callable(ui, "_set_social_tab").bind(key), ui.social_tab == key) if ui.faceit_workspace else _link_button(ui,title,Callable(ui,"_set_social_tab").bind(key),ui.social_tab==key,Color("#a890ff"))
 		tab.name = "SocialTab" + key
+		if ui.faceit_workspace:
+			var active: bool=ui.social_tab==key
+			var skin: StyleBoxFlat=ui._make_style(Color("#26262b") if active else Color.TRANSPARENT,Color("#ff9251") if active else Color("#383b44"),3)
+			skin.set_border_width_all(0)
+			skin.border_width_bottom=3 if active else 1
+			tab.add_theme_stylebox_override("normal",skin)
+			tab.add_theme_color_override("font_color",Color("#ff9251") if active else MUTED)
+			tab.custom_minimum_size.y=36
 		tabs.add_child(tab)
 	# Rivals need neither a friend-presence scan nor the party toolbar.
 	if ui.social_tab=="RIVALS":
@@ -661,6 +671,11 @@ static func social(ui) -> void:
 	var contacts := _contacts(ui,state,live)
 	var toolbar := HFlowContainer.new()
 	ui.page_container.add_child(toolbar)
+	toolbar.add_theme_constant_override("h_separation",10)
+	var title: Label=ui._label("Друзья и сообщество" if ui.ui_language=="ru" else "Friends & community",31,WHITE,true)
+	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	ui.page_container.add_child(title)
+	ui.page_container.move_child(title,toolbar.get_index())
 	var online := 0
 	for contact in contacts:
 		online += int(contact["status"] in ["ONLINE","PARTY","QUEUED FOR FACEIT"])
@@ -823,6 +838,11 @@ static func _social_workspace(ui, s: Dictionary, contacts: Array, parent: Contro
 		left.get_child(0).add_theme_font_size_override("font_size",19)
 		left.get_child(0).add_theme_font_override("font",LinkSections.heading_font())
 		(left.get_child(0) as Label).text = "Диалоги" if ui.ui_language=="ru" and ui.social_tab=="MESSAGES" else "Messages" if ui.social_tab=="MESSAGES" else ui._t("FRIENDS")
+	else:
+		for column in [left,right]:
+			var frame: PanelContainer=column.get_parent().get_parent() as PanelContainer
+			frame.add_theme_stylebox_override("panel",ui._make_style(Color("#1b1e25"),Color("#383c46"),8))
+		left.add_theme_constant_override("separation",8)
 	var search := LineEdit.new()
 	search.name = "SocialSearch"
 	search.placeholder_text = ("Поиск собеседников" if ui.ui_language=="ru" else "Search conversations") if ui.social_tab=="MESSAGES" else ui._t("SEARCH FRIENDS")
@@ -832,6 +852,7 @@ static func _social_workspace(ui, s: Dictionary, contacts: Array, parent: Contro
 		search.custom_minimum_size.y=39
 		search.add_theme_font_size_override("font_size",15)
 		search.add_theme_stylebox_override("normal",_link_style(Color("#1b2130"),Color("#343b50")))
+	if not link: search.custom_minimum_size.y=38
 	left.add_child(search)
 	var filter := OptionButton.new()
 	filter.name = "SocialStatusFilter"
@@ -847,12 +868,16 @@ static func _social_workspace(ui, s: Dictionary, contacts: Array, parent: Contro
 	list.name = "SocialContactList"
 	list.custom_minimum_size = Vector2(0, clampf(ui.page_scroll.size.y*0.42,160.0,380.0) if link else clampf(ui.page_scroll.size.y*0.34,140.0,300.0))
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list.fixed_icon_size = Vector2i(42,42) if link else Vector2i(26,26)
+	list.fixed_icon_size = Vector2i(42,42) if link else Vector2i(36,36)
 	list.max_columns = 1
 	list.allow_reselect = true
 	list.auto_height = false
 	list.add_theme_constant_override("v_separation", 6)
-	list.add_theme_font_size_override("font_size", 15 if link else 13)
+	list.add_theme_font_size_override("font_size", 15)
+	if not link:
+		list.add_theme_stylebox_override("panel",ui._make_style(Color("#151820"),Color("#343944"),6))
+		list.add_theme_stylebox_override("selected",ui._make_style(Color("#372a23"),Color("#ff9251"),5))
+		list.add_theme_stylebox_override("selected_focus",ui._make_style(Color("#372a23"),Color("#ff9251"),5))
 	if link:
 		list.size_flags_vertical=Control.SIZE_EXPAND_FILL
 		list.add_theme_constant_override("v_separation",12)

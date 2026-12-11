@@ -104,6 +104,27 @@ func _gap(parent: Control, height: float = 8) -> void:
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(gap)
 
+func _build_about() -> void:
+	_page_heading("04 / FROM FACEIT TO LEGEND",_local("От новичка до легенды","From rookie to legend"),_local("Одиночный симулятор карьеры киберспортсмена.","A single-player esports career simulator."))
+	var path := _panel(content)
+	path.add_child(_label(_local("КАРЬЕРНЫЙ ПУТЬ","CAREER PATH"),14,MENU_ACCENT))
+	var stages := _flow(path)
+	for stage in ["FACEIT","T3","T2","T1"]:
+		var tile := _panel(stages)
+		(tile.get_parent().get_parent() as PanelContainer).custom_minimum_size.x=125
+		var stage_title := _label(stage,34,MENU_INK)
+		stage_title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		tile.add_child(stage_title)
+	path.add_child(_label(_local("Развивай навыки, поднимай рейтинг и находи команду.","Build skills, climb the ladder and find a team."),18,MENU_MUTED,true))
+	var sections := _flow(content)
+	var offline := _column(sections,310)
+	var privacy := _panel(offline)
+	_section(privacy,_local("Локальная игра","Offline game"),_local("Все соперники симулируются. Реальный аккаунт FACEIT и интернет не нужны.","Opponents are simulated. No live FACEIT account or internet required."))
+	privacy.add_child(_label(_local("Сохранения остаются на твоём ПК.","Saves stay on your PC."),17,MENU_INK,true))
+	var build_column := _column(sections,310)
+	var version := _panel(build_column)
+	_section(version,_local("Версия игры","Game version"),BuildInfo.diagnostic())
+
 func _build_home() -> void:
 	_gap(content, 48)
 	var split := _flow(content)

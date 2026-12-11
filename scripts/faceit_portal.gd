@@ -122,15 +122,17 @@ static func header(ui) -> void:
 static func accounts(ui) -> void:
 	var c: Dictionary = ui.career
 	var state := Accounts.state(c)
-	var card := panel(ui,ui.page_container,words(ui,"CHOOSE ACCOUNT","ВЫБЕРИ АККАУНТ"))
+	var card := panel(ui,ui.page_container)
 	MatchmakingDesign.surface(card)
 	card.name = "FaceitAccountPicker"
+	line(ui,card,"FACEIT / CS2",12,ORANGE,true)
+	line(ui,card,words(ui,"Choose your account","Выбери аккаунт"),36,WHITE,true)
 	line(ui,card,words(ui,"Local simulation only. Do not enter real FACEIT credentials.","Это внутриигровая авторизация. Не вводи реальные пароли FACEIT."),12,MUTED)
 	var busy: bool = ui._faceit_account_busy()
 	var confirmed: bool = Accounts.signed_in(c) and not ui.faceit_login_required
-	var slots := HBoxContainer.new()
-	slots.add_theme_constant_override("separation",12)
-	card.add_child(slots)
+	var slots := _flow(card)
+	slots.add_theme_constant_override("h_separation",12)
+	slots.add_theme_constant_override("v_separation",12)
 	var ranked: Array = state["own"].keys()
 	ranked.sort_custom(func(a, b):
 		var ea := int(Accounts.value(c,str(a),"elo",650))
@@ -138,8 +140,8 @@ static func accounts(ui) -> void:
 		return ea>eb if ea!=eb else str(a)<str(b))
 	var positions: Array = []
 	if not ranked.is_empty():
-		positions.append(ranked[1] if ranked.size()>1 else "")
 		positions.append(ranked[0])
+		positions.append(ranked[1] if ranked.size()>1 else "")
 		positions.append(ranked[2] if ranked.size()>2 else "")
 	else:
 		positions=["","",""]
@@ -161,11 +163,11 @@ static func accounts(ui) -> void:
 			empty.add_child(bottom_space)
 			continue
 		var account: Dictionary = state["own"][key]
-		var entry := panel(ui,slots,"",220)
+		var featured := slot==0
+		var entry := panel(ui,slots,"",320 if featured else 240)
 		var elo := int(Accounts.value(c,key,"elo",650))
-		var featured := slot==1
 		var level := LevelBadge.level(elo)
-		var accent := Color("#c77a83") if featured else Color("#98717a")
+		var accent := ORANGE if featured else MUTED
 		var frame := entry.get_parent().get_parent() as PanelContainer
 		var skin: StyleBoxFlat = ui._make_style(Color("#1b191d").lerp(accent,0.07 if featured else 0.025),accent if featured else accent.darkened(0.55),9)
 		skin.border_width_top=2 if featured else 1
@@ -217,9 +219,8 @@ static func accounts(ui) -> void:
 		login.custom_minimum_size.y=46
 		login.add_theme_font_size_override("font_size",18)
 		MatchmakingDesign.cta(login,false)
-		login.add_theme_stylebox_override("normal",ui._make_style(Color("#843e4b"),Color("#a65a66"),7))
-		login.add_theme_stylebox_override("hover",ui._make_style(Color("#9b4b59"),Color("#bd727d"),7))
-		login.add_theme_stylebox_override("pressed",ui._make_style(Color("#68313c"),Color("#92505c"),7))
+		decorate_button(ui,login,not active)
+		login.custom_minimum_size.y=46
 		login.disabled = active or busy
 		SharedSkin.set_button_hint(login,ui._t("Already signed in.") if active else ui._t("Finish the current activity first."))
 		actions.add_child(login)
@@ -254,9 +255,8 @@ static func accounts(ui) -> void:
 	var nick := LineEdit.new()
 	nick.placeholder_text = words(ui,"New FACEIT nickname","Новый ник FACEIT")
 	nick.max_length = 20
-	var registration_row := HBoxContainer.new()
-	registration_row.add_theme_constant_override("separation",10)
-	create_card.add_child(registration_row)
+	var registration_row := _flow(create_card)
+	registration_row.add_theme_constant_override("h_separation",10)
 	nick.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	nick.custom_minimum_size.y=42
 	registration_row.add_child(nick)
@@ -984,8 +984,8 @@ static func match_history(ui) -> void:
 	var root:=panel(ui,ui.page_container)
 	MatchmakingDesign.surface(root,true)
 	line(ui,root,"FACEIT  /  CS2",11,ORANGE,true)
-	line(ui,root,words(ui,"MATCH HISTORY","ИСТОРИЯ МАТЧЕЙ"),26,WHITE,true)
-	line(ui,root,words(ui,"Recorded matches · newest first. Click a match number to open its scoreboard.","Сохранённые матчи · сначала новые. Нажми на номер, чтобы открыть табло."),12,MUTED)
+	line(ui,root,words(ui,"Match history","История матчей"),36,WHITE,true)
+	line(ui,root,words(ui,"Recorded matches · newest first. Click a match number to open its scoreboard.","Сохранённые матчи · сначала новые. Нажми на номер, чтобы открыть табло."),16,MUTED)
 	var archive_ui=load("res://scripts/stats_ui.gd")
 	if archive_ui.build_match_archive(ui,ui.page_container,"FACEIT")==0:
 		# Older saves can have recent personal records without a detailed archive.

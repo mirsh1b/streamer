@@ -1580,17 +1580,19 @@ func _build_training() -> void:
 	recovery.add_child(sleep)
 
 	# Keep cost, daily load and the real calendar restriction on the session tab.
-	var status := _card(sessions,"","",0)
+	var status := CyberDesign.accent_card(self,sessions,"","",CyberDesign.CYAN)
 	status.name = "TrainingAvailability"
-	status.add_theme_constant_override("separation",3)
+	status.add_theme_constant_override("separation",7)
 	var margin := status.get_parent() as MarginContainer
 	margin.add_theme_constant_override("margin_top",5)
 	margin.add_theme_constant_override("margin_bottom",5)
 	var strip := HFlowContainer.new()
 	strip.add_theme_constant_override("h_separation",12)
 	status.add_child(strip)
-	strip.add_child(_label(("%d мин · %d энергии" if ui_language=="ru" else "%d min · %d energy") % [Calendar.TRAIN_MINUTES,Calendar.TRAIN_ENERGY],12,MUTED,true))
-	strip.add_child(_label(_t("DAILY PRACTICE LOAD")+" %.2f / %.1f" % [float(ledger["used"]),Attributes.DAILY_PRACTICE_LIMIT],12,ACCENT,true))
+	VisualKit.metric(self,strip,"НАГРУЗКА" if ui_language=="ru" else "PRACTICE LOAD","%.2f / %.1f"%[float(ledger["used"]),Attributes.DAILY_PRACTICE_LIMIT],CyberDesign.CYAN)
+	VisualKit.metric(self,strip,"ЭФФЕКТИВНОСТЬ" if ui_language=="ru" else "EFFICIENCY","%.0f%%"%(Attributes.practice_quality(career)*100.0),CyberDesign.GREEN)
+	VisualKit.metric(self,strip,"ДЛИТЕЛЬНОСТЬ" if ui_language=="ru" else "DURATION",("%d мин" if ui_language=="ru" else "%d min")%Calendar.TRAIN_MINUTES,CyberDesign.WHITE)
+	VisualKit.metric(self,strip,"РАСХОД ЭНЕРГИИ" if ui_language=="ru" else "ENERGY COST",str(Calendar.TRAIN_ENERGY),CyberDesign.GOLD)
 	var status_text := training_reason
 	if status_text.is_empty() and (match_busy or activity_busy):
 		status_text = "Текущая активность ещё не завершена." if ui_language=="ru" else "Current activity is not complete."
@@ -1617,9 +1619,11 @@ func _build_training() -> void:
 		session_pages.append(sessions)
 	for index in range(session_pages.size()):
 		var training_row := GridContainer.new()
-		training_row.columns = 1
+		training_row.name="TrainingDrillGrid%d"%index
+		training_row.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		training_row.columns = 1 if compact else (3 if CyberDesign.width(self)>=1350.0 else 2)
 		training_row.add_theme_constant_override("h_separation", 10)
-		training_row.add_theme_constant_override("v_separation", 4)
+		training_row.add_theme_constant_override("v_separation", 10)
 		session_pages[index].add_child(training_row)
 		for drill in (drills.slice(index*3,index*3+3) if compact else drills):
 			_add_training_card(training_row,str(drill[0]),str(drill[1]),str(drill[2]),training_factor,training_reason)
@@ -1635,10 +1639,11 @@ func _add_training_card(parent: Control, title: String, category: String, descri
 	var card := CyberDesign.accent_card(self,parent,"","",drill_tint)
 	card.name = "TrainingCard_"+category.replace(" ","_")
 	var margin := card.get_parent() as MarginContainer
-	margin.add_theme_constant_override("margin_top",4)
-	margin.add_theme_constant_override("margin_bottom",4)
-	card.add_theme_constant_override("separation",3)
-	var wide := CyberDesign.width(self)>=850.0
+	var tiled: bool=parent is GridContainer and (parent as GridContainer).columns>1
+	margin.add_theme_constant_override("margin_top",10 if tiled else 4)
+	margin.add_theme_constant_override("margin_bottom",10 if tiled else 4)
+	card.add_theme_constant_override("separation",8 if tiled else 3)
+	var wide := CyberDesign.width(self)>=850.0 and not tiled
 	var line := CyberDesign.row(card,wide,10)
 	var details := CyberDesign.column(line,3.0)
 	details.add_theme_constant_override("separation",2)
@@ -1650,7 +1655,7 @@ func _add_training_card(parent: Control, title: String, category: String, descri
 	art.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	art.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	var title_label := _label(title,16,CyberDesign.WHITE,true)
+	var title_label := _label(title,20 if tiled else 16,CyberDesign.WHITE,true)
 	title_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	title_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	title_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -1661,7 +1666,10 @@ func _add_training_card(parent: Control, title: String, category: String, descri
 	var target := _label(", ".join(keys),12,CyberDesign.MUTED,false)
 	target.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	details.add_child(target)
-	var description_label := _label(description,12,MUTED,false)
+	if tiled:
+		var artwork:=VisualKit.banner(details,category,64)
+		artwork.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	var description_label := _label(description,13 if tiled else 12,MUTED,false)
 	description_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	details.add_child(description_label)
 	var button := _button("START SESSION",Callable(self,"_train").bind(category),false)
@@ -1671,11 +1679,12 @@ func _add_training_card(parent: Control, title: String, category: String, descri
 	button.disabled = match_busy or activity_busy or not reason.is_empty() or float(forecast.get("units",0.0))<=0.00001
 	var blocked_reason := _t("Finish the current activity first.") if match_busy or activity_busy else (_t(reason) if not reason.is_empty() else _t("Daily learning budget exhausted."))
 	InterfaceUI.set_button_hint(button,blocked_reason,button.text+"\n"+_t(description))
-	button.custom_minimum_size = Vector2(102 if wide else 0,32)
+	button.custom_minimum_size = Vector2(102 if wide else 0,42 if tiled else 32)
 	button.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	if tiled: button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	CyberDesign.action(button,true,drill_tint)
 	var estimates := HBoxContainer.new()
-	estimates.add_theme_constant_override("separation",5)
+	estimates.add_theme_constant_override("separation",7)
 	estimates.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	estimates.size_flags_stretch_ratio=1.0
 	estimates.size_flags_vertical=Control.SIZE_SHRINK_CENTER

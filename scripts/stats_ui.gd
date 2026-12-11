@@ -92,7 +92,7 @@ static func _cells(ui, table: GridContainer, values: Array, color: Color = WHITE
 	for i in range(values.size()):
 		if i==0 and not match_entry.is_empty():
 			var b: Button = ui._button(str(values[i])+" ›",Callable(MatchDetails.open).bind(ui,{"id":"you","name":ui.career.get("player_name","You")},match_entry),false)
-			b.custom_minimum_size.y = 23
+			b.custom_minimum_size.y = 36 if table.has_meta("faceit_archive") else 23
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			table.add_child(b)
 			continue
@@ -141,6 +141,25 @@ static func _cells(ui, table: GridContainer, values: Array, color: Color = WHITE
 			line.set_content_margin_all(4)
 			label.add_theme_stylebox_override("normal",line)
 			label.add_theme_color_override("font_color",tint if not heading else Color("#b5b8c2"))
+		if table.has_meta("faceit_archive"):
+			var col:=table.get_child_count()%table.columns
+			var row_index:=floori(float(table.get_child_count())/float(table.columns))
+			var skin:=Layout.surface(Color("#252a33") if heading else (Color("#181e27") if row_index%2==0 else Color("#202630")),Color("#353e49"),0)
+			skin.set_border_width_all(0)
+			skin.border_width_bottom=1
+			skin.set_content_margin_all(4)
+			label.add_theme_stylebox_override("normal",skin)
+			label.custom_minimum_size.y=32 if heading else 36
+			label.add_theme_font_size_override("font_size",13 if heading else 14)
+			label.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT if col in [1,2] else HORIZONTAL_ALIGNMENT_CENTER
+			label.tooltip_text=str(values[i])
+			label.mouse_filter=Control.MOUSE_FILTER_PASS
+			var ink:=MUTED if heading else WHITE
+			if not heading and col in [3,4]: ink=Color("#83d8a2") if color==GREEN else Color("#ff8c90")
+			if not heading and col==9:
+				var delta:=str(values[i]).to_int()
+				ink=Color("#83d8a2") if delta>0 else Color("#ff8c90") if delta<0 else MUTED
+			label.add_theme_color_override("font_color",ink)
 		table.add_child(label)
 
 static func _metric(ui, parent: Control, name: String, value: String, note: String) -> void:
@@ -428,7 +447,15 @@ static func build_stats(ui) -> void:
 static func build_match_archive(ui,parent: Control,return_page: String="STATS") -> int:
 	var archive := Schema.detailed_archive(ui.career.get("match_archive", []))
 	var history_card: VBoxContainer = ui._card(parent, "MATCH ARCHIVE", "LAST 200 DETAILED MATCHES / NEWEST FIRST", 0)
+	if return_page=="FACEIT":
+		var summary:=_row(history_card,10)
+		var wins:=0
+		for entry in archive: wins+=int(bool(entry.get("won",false)))
+		_metric(ui,summary,"MATCHES",str(archive.size()),"Сохранённые матчи" if ui.ui_language=="ru" else "Recorded matches")
+		_metric(ui,summary,"WIN RATE","%.0f%%"%(100.0*float(wins)/float(archive.size())) if not archive.is_empty() else "—","По архиву" if ui.ui_language=="ru" else "Archive only")
+		_metric(ui,summary,"ELO",str(int(ui.career.get("elo",650))),"Текущий рейтинг" if ui.ui_language=="ru" else "Current rating")
 	var history_table := _grid(history_card, 10)
+	if return_page=="FACEIT": history_table.set_meta("faceit_archive",true)
 	_cells(ui, history_table, ["MATCH", "MAP", "OPPONENT", "RESULT", "SCORE", "K / D / A", "ADR", "RATING", "ELO", "CHANGE"], MUTED, true)
 	var page_size := 7 if ui.get_viewport_rect().size.y<820.0 else (10 if ui.get_viewport_rect().size.y<1000.0 else 12)
 	var pages := maxi(1, ceili(float(archive.size()) / float(page_size)))
@@ -438,7 +465,24 @@ static func build_match_archive(ui,parent: Control,return_page: String="STATS") 
 		var item: Dictionary = archive[i]
 		_cells(ui, history_table, ["#%d" % int(item["number"]), item["map"], item["opponent"], "WIN" if item["won"] else "LOSS", item["score"], "%d / %d / %d" % [int(item["kills"]), int(item["deaths"]), int(item["assists"])], "%.1f" % float(item["adr"]), "%.2f" % float(item["rating"]), str(int(item["elo"])), "%+d" % int(item["delta"])], GREEN if item["won"] else RED,false,"",false,false,"",-1,0,item)
 	if archive.is_empty():
-		history_card.add_child(ui._label("Play a match to unlock detailed statistics.", 14, MUTED, false))
+		if return_page=="FACEIT":
+			var empty:=VBoxContainer.new()
+			empty.custom_minimum_size.y=150
+			empty.alignment=BoxContainer.ALIGNMENT_CENTER
+			history_card.add_child(empty)
+			var heading: Label=ui._label("Сыграй первый матч" if ui.ui_language=="ru" else "Play your first match",22,WHITE,true)
+			heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+			empty.add_child(heading)
+			var note: Label=ui._label("Play a match to unlock detailed statistics.",14,MUTED,false)
+			note.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+			note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+			empty.add_child(note)
+			var play: Button=ui._button("К матчмейкингу" if ui.ui_language=="ru" else "Go to matchmaking",Callable(ui,"_faceit_open_play"),true)
+			play.disabled=ui.match_busy or ui.activity_busy or ui.room_open or ui.planner_running
+			play.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+			empty.add_child(play)
+		else:
+			history_card.add_child(ui._label("Play a match to unlock detailed statistics.", 14, MUTED, false))
 	var nav := _row(history_card)
 	var prev: Button = ui._button("PREVIOUS", func():
 		ui.stats_page -= 1

@@ -71,7 +71,7 @@ static func _metric(parent: Control, caption: String, value: String, tint: Color
 	var name_label := _label(caption,11,MUTED)
 	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(name_label)
-	var number := _label(value,25,tint)
+	var number := _label(value,28,tint)
 	number.add_theme_font_override("font",SharedUI.strong_font(number.get_theme_font("font")))
 	if not value_name.is_empty(): number.name = value_name
 	col.add_child(number)
@@ -107,7 +107,8 @@ static func _preview(parent: VBoxContainer, row: Dictionary, ru: bool, busy: boo
 	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_box.add_theme_constant_override("separation",0)
 	top.add_child(title_box)
-	var title := _label(str(row["date"]),19,INK)
+	title_box.add_child(_label("ВЫБРАННЫЙ ДЕНЬ" if ru else "SELECTED DAY",12,CYAN))
+	var title := _label(str(row["date"]),24,INK)
 	title.name = "CalendarPreviewDate"
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title_box.add_child(title)
@@ -118,7 +119,7 @@ static func _preview(parent: VBoxContainer, row: Dictionary, ru: bool, busy: boo
 	edit.text = "Изменить план  ›" if ru else "Edit plan  ›"
 	edit.disabled = busy
 	SharedUI.set_button_hint(edit,"Сначала заверши текущую активность." if ru else "Finish the current activity first.")
-	edit.custom_minimum_size.y = 34
+	edit.custom_minimum_size.y = 40
 	_action(edit)
 	edit.pressed.connect(callback.bind(int(row["day"])))
 	top.add_child(edit)
@@ -137,7 +138,12 @@ static func _preview(parent: VBoxContainer, row: Dictionary, ru: bool, busy: boo
 		parent.add_child(estimate)
 	if bool(row.get("draft",false)):
 		parent.add_child(_label("Несохранённый план" if ru else "Unsaved draft",12,GOLD))
-	parent.add_child(_label("ПЛАН И СОБЫТИЯ" if ru else "PLAN & EVENTS",11,MUTED))
+	parent.add_child(HSeparator.new())
+	parent.add_child(_label("План и события" if ru else "Plan & events",19,INK))
+	if row.get("details",row["events"]).is_empty():
+		var empty:=_label("На этот день ничего не запланировано." if ru else "Nothing planned for this day.",13,MUTED)
+		empty.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		parent.add_child(empty)
 	for event in row.get("details",row["events"]):
 		var entry := HBoxContainer.new()
 		entry.add_theme_constant_override("separation",6)
@@ -162,7 +168,9 @@ static func _agenda(parent: Control, rows: Array, today: int, ru: bool, busy: bo
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation",5)
 	m.add_child(col)
-	col.add_child(_label("БЛИЖАЙШИЕ МАТЧИ И КУБКИ" if ru else "UPCOMING MATCHES & CUPS",11,GOLD))
+	var agenda_title:=_label("Ближайшие матчи и кубки" if ru else "Upcoming matches & cups",17,GOLD)
+	agenda_title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(agenda_title)
 	var shown := 0
 	for row in rows:
 		var day := int(row["day"])
@@ -217,13 +225,13 @@ static func build(parent: Control, title: String, ru: bool, today: int, selected
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	heading.add_child(col)
 	col.add_child(_label("КАРЬЕРА / РАСПИСАНИЕ" if ru else "CAREER / SCHEDULE",11,CYAN))
-	var month_title := _label(title,30,INK)
+	var month_title := _label(title,36,INK)
 	month_title.add_theme_font_override("font",SharedUI.strong_font(month_title.get_theme_font("font")))
 	col.add_child(month_title)
 	var jump := Button.new()
 	jump.name = "CalendarMonthToday"
 	jump.text = "Сегодня" if ru else "Today"
-	jump.custom_minimum_size = Vector2(80,34)
+	jump.custom_minimum_size = Vector2(96,40)
 	jump.disabled = busy
 	SharedUI.set_button_hint(jump,"Сначала заверши текущую активность." if ru else "Finish the current activity first.")
 	_action(jump)
@@ -245,8 +253,8 @@ static func build(parent: Control, title: String, ru: bool, today: int, selected
 	_metric(metrics,"FACEIT · ПЛАН" if ru else "FACEIT · PLAN",str(matches),INK)
 	_metric(metrics,"ТРЕНИРОВКИ · ПЛАН" if ru else "TRAINING · PLAN",str(training),INK)
 	_month_progress(body,rows.size()-remaining,rows.size(),ru)
-	var compact := width<1150.0
-	var split := width>=1000.0
+	var compact := width<1250.0
+	var split := width>=1120.0
 	var content: BoxContainer = HBoxContainer.new() if split else VBoxContainer.new()
 	content.add_theme_constant_override("separation",10)
 	body.add_child(content)
@@ -272,6 +280,10 @@ static func build(parent: Control, title: String, ru: bool, today: int, selected
 				selected=today
 				break
 	if not chosen_row.is_empty() and int(chosen_row["day"])>=today: _preview(detail,chosen_row,ru,busy,callback)
+	else:
+		var unavailable:=_label("Выбери доступный день месяца." if ru else "Select an available day of the month.",14,MUTED)
+		unavailable.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		detail.add_child(unavailable)
 	var group := ButtonGroup.new()
 	var select_day := func(day: int):
 		if busy or day<today: return
@@ -289,7 +301,7 @@ static func build(parent: Control, title: String, ru: bool, today: int, selected
 	grid.add_theme_constant_override("h_separation",6)
 	grid.add_theme_constant_override("v_separation",6)
 	if not split: content.add_child(detail_frame)
-	grid.size_flags_stretch_ratio = 2.8
+	grid.size_flags_stretch_ratio = 2.5
 	content.add_child(grid)
 	if split: content.add_child(detail_frame)
 	if columns==7:
