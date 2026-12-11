@@ -1,5 +1,5 @@
 name: Seven-day full-population world generation
-run-name: Seven-day world soak / role cache + current team-life
+run-name: Seven-day world soak / latest FACEIT queue
 on:
   push:
     branches: [main]
@@ -8,6 +8,7 @@ on:
       - 'scripts/role_allocation.gd'
       - 'scripts/role_system.gd'
       - 'scripts/team_life.gd'
+      - 'scripts/faceit_world.gd'
       - 'tests/role_cache_parity_test.gd'
   workflow_dispatch:
 
