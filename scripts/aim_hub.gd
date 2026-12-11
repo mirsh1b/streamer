@@ -353,7 +353,15 @@ static func cup_interest_pool(reg: Dictionary,at: int,ceiling: bool=false) -> in
 	var collected := collected_fees(reg)
 	var span := maxi(1,int(reg.get("close",at))-int(reg.get("open",at)))
 	var remaining := clampf(float(int(reg.get("close",at))-at)/float(span),0.0,1.0)
-	return maxi(collected,mini(maximum,collected+roundi(float(maximum)*0.68*remaining)))
+	if int(reg.get("interest_version",0))<2:
+		return maxi(collected,mini(maximum,collected+roundi(float(maximum)*0.68*remaining)))
+	# Blend an early conservative prior with the observed paid signup pace.
+	# Count the potential entrant's own fee, without actually charging it.
+	var elapsed := 1.0-remaining
+	var observed := float(collected)/maxf(0.10,elapsed)
+	var pace := lerpf(float(maximum)*0.68,observed,clampf(elapsed,0.0,1.0))
+	var forecast := collected+roundi(pace*remaining)+entry_fee(reg)
+	return maxi(collected,mini(maximum,forecast))
 
 # Willingness is not a lottery weight that must eventually fill all slots.
 # High-income players value their time; enthusiasts retain non-cash motives.
@@ -367,7 +375,7 @@ static func _cup_public_strength(c: Dictionary,p: Dictionary) -> float:
 	var played := int(s.get("played",0)) if id=="you" else int(s.get("npc_stats",{}).get(id,{}).get("played",0))
 	var aim_elo := float(s.get("elo",0)) if id=="you" else float(s.get("npc_delta",{}).get(id,0))
 	# Earned AIM ratings starting at zero are not calibrated for new accounts.
-	var evidence := clampf(float(played)/40.0,0.0,0.45) if aim_elo>=500.0 else 0.0
+	var evidence := clampf(float(played)/40.0,0.0,0.45) if int(s.get("rating_version",0))>=RATING_VERSION and aim_elo>=500.0 else 0.0
 	return lerpf(faceit,clampf(aim_elo,100.0,4000.0),evidence)
 
 static func _cup_public_field(c: Dictionary,reg: Dictionary) -> float:
@@ -411,7 +419,7 @@ static func cup_willingness(c: Dictionary,p: Dictionary,reg: Dictionary,day: int
 	# Estimate the chance of reaching the money over the projected draw.
 	# This is subjective confidence, not an actual change to match odds.
 	var capacity := maxi(2,int(reg.get("capacity",16)))
-	var projected_count := capacity if ceiling else clampi(roundi(float(cup_interest_pool(reg,at))/float(maxi(1,fee))),2,capacity) if fee>0 else capacity
+	var projected_count := capacity if ceiling else clampi(roundi(prize/float(maxi(1,fee))),2,capacity) if fee>0 else capacity
 	var stages := maxi(1,ceili(log(float(projected_count))/log(2.0)))
 	var opponent := field if field>=0.0 else _cup_public_field(c,reg)
 	var confidence := lerpf(-160.0,160.0,_cup_trait(p,"confidence"))
@@ -419,7 +427,7 @@ static func cup_willingness(c: Dictionary,p: Dictionary,reg: Dictionary,day: int
 	var final_chance := pow(single,maxi(0,stages-1))
 	var winner_chance := final_chance*single
 	var runner_chance := final_chance*(1.0-single)
-	var expected := winner_chance*float(cup_interest_pool(reg,at,ceiling)-floori(prize*0.20))+runner_chance*float(floori(prize*0.20))-float(fee)
+	var expected := winner_chance*(prize-float(floori(prize*0.20)))+runner_chance*float(floori(prize*0.20))-float(fee)
 	var odds_factor := clampf(0.55+final_chance*float(projected_count)*0.20,0.55,1.35)
 	var value_factor := clampf(1.0+expected/maxf(12.0,minimum)*0.50,0.55,1.30)
 	attraction*=odds_factor*value_factor
