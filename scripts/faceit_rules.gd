@@ -1191,17 +1191,30 @@ static func queue_hour(career: Dictionary) -> int:
 static func available(career: Dictionary, id: String, day: int, minute: int) -> bool:
 	return Activity.can_account(career,id,day,minute)
 
-static func online_count(career: Dictionary) -> int:
-	var count := 0
-	var hour := queue_hour(career)
-	var day := int(career.get("day", 1))
-	var minute := int(career.get("calendar",{}).get("minute",hour*60))
+# Count actual people, never account aliases or a generated display number.
+# Ready-to-play and in-session are separate, non-overlapping populations.
+static func online_snapshot(career: Dictionary) -> Dictionary:
+	var available := 0
+	var in_session := 0
+	var day := int(career.get("day",1))
+	var minute := int(career.get("calendar",{}).get("minute",queue_hour(career)*60))
 	var live := live_owners(career)
-	for p in career.get("faceit_players", []):
-		var id := str(p["id"])
-		if not live.has(id) and not Moderation.banned(career,id,day) and Activity.can_play(career,p,day,minute):
-			count += 1
-	return count
+	for raw in SharedQueue.reserved(career):
+		live[Accounts.owner_id(str(raw))]=true
+	var seen := {}
+	for p in career.get("faceit_players",[]):
+		var id := Accounts.owner_id(str(p.get("id","")))
+		if id.is_empty() or id=="you" or seen.has(id) or bool(p.get("faceit_no_account",false)) or p.has("retired_day") or bool(p.get("retired",false)) or career.get("npc_generations",{}).get("retired",{}).has(id): continue
+		seen[id]=true
+		if live.has(id):
+			in_session+=1
+		elif not Moderation.banned(career,id,day) and Activity.can_play(career,p,day,minute):
+			available+=1
+	var self_online := int(Accounts.signed_in(career))
+	return {"online":available+in_session+self_online,"available":available,"in_session":in_session,"self":self_online}
+
+static func online_count(career: Dictionary) -> int:
+	return int(online_snapshot(career)["online"])
 
 static func role_coverage(team: Array) -> int:
 	var seen := {}

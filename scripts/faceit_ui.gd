@@ -37,6 +37,19 @@ const WHITE := Color(0.91, 0.94, 0.97)
 const MUTED := Color(0.60, 0.65, 0.71)
 const RED := Color(0.96, 0.31, 0.34)
 
+# Refresh this small label at committed clock changes, not by rebuilding the page.
+static func update_online_label(ui, label: Label) -> void:
+	var population := Rules.online_snapshot(ui.career)
+	label.text = Portal.words(ui,"Online: ","В сети: ")+str(population["online"])
+	label.tooltip_text = Portal.words(ui,"Available NPCs: %d · In match or accepting: %d · You: %d","Доступны для FACEIT: %d · В матче или подтверждают: %d · Ты: %d") % [population["available"],population["in_session"],population["self"]]
+	label.mouse_filter = Control.MOUSE_FILTER_PASS
+
+static func refresh_online(ui) -> void:
+	if not is_instance_valid(ui.page_container): return
+	var label := ui.page_container.find_child("FaceitOnlineCount",true,false) as Label
+	if is_instance_valid(label) and not label.is_queued_for_deletion():
+		update_online_label(ui,label)
+
 static func party(ui, card: Control) -> void:
 	var state := Rules.social(ui.career)
 	var header := HBoxContainer.new()
@@ -44,7 +57,10 @@ static func party(ui, card: Control) -> void:
 	var online: Label = ui._label(Portal.words(ui,"EU 5v5 Queue","EU 5v5 · Поиск матча"),15,WHITE,true)
 	online.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(online)
-	header.add_child(ui._label(Portal.words(ui,"Online: ","В сети: ")+str(Rules.online_count(ui.career)),12,GREEN,true))
+	var population: Label = ui._label("",12,GREEN,true)
+	population.name = "FaceitOnlineCount"
+	update_online_label(ui,population)
+	header.add_child(population)
 	var browse: Button = ui._button("NPC PARTIES",Callable(ui,"_open_npc_parties"),false)
 	browse.disabled = ui.match_busy or ui.activity_busy or not ui.party_ids.is_empty()
 	header.add_child(browse)

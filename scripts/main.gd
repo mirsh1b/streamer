@@ -1732,7 +1732,14 @@ func _show_queue_rejection() -> void:
 
 func _refresh_queue_count() -> void:
 	if is_instance_valid(queue_count_label):
-		queue_count_label.text = ("NPC в очереди: %d" if ui_language=="ru" else "NPCs in queue: %d") % SharedQueue.count(career)
+		var queued := SharedQueue.count(career)
+		var needed := maxi(0,9-party_ids.size())
+		queue_count_label.text = ("NPC в очереди: %d · нужно вне группы: %d" if ui_language=="ru" else "NPCs queued: %d · needed outside party: %d") % [queued,needed]
+		if match_busy and pending_lobby.is_empty() and queued<needed:
+			queue_count_label.text += (" · не хватает минимум %d" if ui_language=="ru" else " · at least %d missing") % (needed-queued)
+		queue_count_label.tooltip_text = "Общая очередь NPC, а не число подходящих по ELO. Сон, занятость, блокировки и лимиты учитываются." if ui_language=="ru" else "Shared NPC queue, not the rating-compatible pool. Schedule, blocks and activity limits still apply."
+		queue_count_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		queue_count_label.mouse_filter = Control.MOUSE_FILTER_PASS
 
 func _update_queue_status(radius: int, elapsed: int) -> void:
 	_refresh_queue_count()
@@ -3825,7 +3832,7 @@ func _refresh_clock() -> void:
 	if is_instance_valid(calendar_status_label):
 		calendar_status_label.text = Calendar.display_stamp(career,ui_language) + "  ·  " + _t("ENERGY") + " %d / 100" % int(s["energy"])
 	if is_instance_valid(calendar_progress_label):
-		calendar_progress_label.text = _t(activity_name) + "  ·  %d%%" % activity_progress if activity_busy else (_t("MATCH IN PROGRESS") if match_busy else (_t("TIME RUNNING") if clock_running else _t("TIME PAUSED")))
+		calendar_progress_label.text = _t(activity_name) + "  ·  %d%%" % activity_progress if activity_busy else (_faceit_busy_status() if match_busy else (_t("TIME RUNNING") if clock_running else _t("TIME PAUSED")))
 	if is_instance_valid(calendar_energy_bar):
 		calendar_energy_bar.value = float(s["energy"])
 	if is_instance_valid(calendar_condition_label):
@@ -3846,6 +3853,8 @@ func _refresh_clock() -> void:
 	_refresh_time_controls()
 	_refresh_planner_controls()
 	_refresh_match_friend_buttons()
+	if active_page=="FACEIT":
+		FaceitUI.refresh_online(self)
 	if active_page in ["FACEIT","SOCIAL","AIM"]:
 		FaceitUI.refresh_duel_challenges(self)
 	if is_instance_valid(browser_shell):
@@ -3870,7 +3879,7 @@ func _refresh_sleep_progress_ui() -> void:
 	if is_instance_valid(calendar_status_label):
 		calendar_status_label.text = Calendar.display_stamp(career,ui_language) + "  ·  " + _t("ENERGY") + " %d / 100" % int(s["energy"])
 	if is_instance_valid(calendar_progress_label):
-		calendar_progress_label.text = _t(activity_name) + "  ·  %d%%" % activity_progress if activity_busy else (_t("MATCH IN PROGRESS") if match_busy else (_t("TIME RUNNING") if clock_running else _t("TIME PAUSED")))
+		calendar_progress_label.text = _t(activity_name) + "  ·  %d%%" % activity_progress if activity_busy else (_faceit_busy_status() if match_busy else (_t("TIME RUNNING") if clock_running else _t("TIME PAUSED")))
 	if is_instance_valid(calendar_energy_bar):
 		calendar_energy_bar.value = float(s["energy"])
 	if is_instance_valid(calendar_condition_label):
@@ -4060,9 +4069,16 @@ func _set_room_speed(speed: float) -> void:
 		option.select(ROOM_CLOCK_SPEEDS.find(speed))
 	_refresh_time_controls()
 
+func _faceit_busy_status() -> String:
+	if room_open:
+		return _t("MATCH IN PROGRESS")
+	if not pending_lobby.is_empty():
+		return "ПОДТВЕРЖДЕНИЕ МАТЧА" if ui_language=="ru" else "MATCH ACCEPTANCE"
+	return "ПОИСК МАТЧА" if ui_language=="ru" else "MATCH SEARCH"
+
 func _refresh_global_time_status(minute: int, room_clock: bool, night: bool) -> void:
 	if is_instance_valid(global_clock_status):
-		var status := _t("MATCH IN PROGRESS") if match_busy else (_t(activity_name) if activity_busy else (_t("NIGHT / NEXT MORNING") if night else (_t("TIME RUNNING") if clock_running else _t("TIME PAUSED"))))
+		var status := _faceit_busy_status() if match_busy else (_t(activity_name) if activity_busy else (_t("NIGHT / NEXT MORNING") if night else (_t("TIME RUNNING") if clock_running else _t("TIME PAUSED"))))
 		if room_clock:
 			status += " · " + _t("TIME PAUSED" if room_paused else "TIME RUNNING")
 		if activity_busy and activity_name=="DEATHMATCH":
