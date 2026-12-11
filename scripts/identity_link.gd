@@ -94,6 +94,7 @@ static func appearance(person: Dictionary,id: String) -> Dictionary:
 		base[key]=_look_index(stored.get(key),int(entry[1]),int(base[key]))
 	var updated: Variant=stored.get("updated",0)
 	if (updated is int or updated is float) and is_finite(float(updated)) and float(updated)==floorf(float(updated)) and float(updated)>0: base["updated"]=int(updated)
+	if int(base["updated"])>0 and stored.get("reason") in ["AWARD","TEAM"]: base["reason"]=stored["reason"]
 	return base
 
 # Called by world settlement, never by profile rendering. Weekly staggered
@@ -128,6 +129,7 @@ static func review_appearance(person: Dictionary,honors: Dictionary,day: int) ->
 			look["motif"]=posmod(int(look["motif"])+1+posmod((uid+"/motif/"+str(day)).hash(),LOOK_MOTIFS-1),LOOK_MOTIFS)
 			if award: look["showcase"]=4
 			look["updated"]=day
+			look["reason"]="AWARD" if award else "TEAM"
 			changed=true
 	if previous is Dictionary and previous==next and not changed: return
 	look["version"]=1
