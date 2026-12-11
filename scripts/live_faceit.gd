@@ -208,10 +208,11 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 		# Prefer long-waiting players from the same rating neighbourhood.
 		var anchor_elo := int(chosen["elo"])
 		var anchor_radius := Rules.base_search_radius(float(anchor_elo))
-		var chosen_wait := Queue.waiting(career,str(chosen["id"]),absolute)
+		var waiting_entries := Queue.entries_of(career)
+		var chosen_wait := Queue.waiting_in(waiting_entries,str(chosen["id"]),absolute)
 		for person in candidates:
 			if absi(int(person["elo"])-anchor_elo)>anchor_radius: continue
-			var wait := Queue.waiting(career,str(person["id"]),absolute)
+			var wait := Queue.waiting_in(waiting_entries,str(person["id"]),absolute)
 			if wait>chosen_wait:
 				chosen = person
 				chosen_wait = wait
