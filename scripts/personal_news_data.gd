@@ -629,7 +629,10 @@ static func collect(c: Dictionary,category: String = "ALL",predicate: Callable =
 	if category not in ["ALL","UNREAD"]:
 		if category in ["FACEIT_RECORDS","PRO_RECORDS","AIM_NEWS"]: selected=_editorial_records(selected,category)
 		selected.sort_custom(_sort)
-		return selected.slice(0,24 if category=="FRONT" else (ARCHIVE_LIMIT+RECORD_LIMIT*4 if category=="ARCHIVE" else (RECORD_LIMIT+LIMIT if category in RECORD_TOPICS else (StreamJournal.LIMIT+40 if category=="STREAMERS" else LIMIT))))
+		# The archive merges three independently bounded ledgers. The UI already
+		# paginates this union; do not hide retained articles behind the feed cap.
+		if category=="ARCHIVE": return selected
+		return selected.slice(0,24 if category=="FRONT" else (RECORD_LIMIT+LIMIT if category in RECORD_TOPICS else (StreamJournal.LIMIT+40 if category=="STREAMERS" else LIMIT)))
 	for group in buckets.values(): group.sort_custom(_sort)
 	var out: Array = []
 	while out.size()<LIMIT:

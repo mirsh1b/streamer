@@ -83,7 +83,36 @@ func _assert_cs_updates() -> void:
 	assert(News.collect(copy,"UNREAD").size()==stories.size()-1)
 	print("PASS real CS2 timeline: ",stories.size()," releases, saved/read round trip and isolated filters")
 
+# Fill the three retained ledgers to their respective capacities without
+# simulating any careers. The oldest stories must be reachable by pagination.
+func _assert_full_archive_union() -> void:
+	var c := {"day":600,"personal_news":{"archive":{},"record_archive":{},"stream_journal":{"posts":[]}}}
+	var state: Dictionary=c["personal_news"]
+	for i in range(News.ARCHIVE_LIMIT):
+		var key := "transfer:qa:%d"%i
+		state["archive"][key]={"key":key,"source":"TRANSFER","category":"SCENE","day":1+i,"order":i,"priority":2,"id":"qa","person":"QA","data":{"kind":"SIGN"}}
+	var sources := ["NPC_MATCH","PRO_RECORD","DM_RECORD","AIM_RECORD"]
+	var evidence := [{"kills":40},{"kills":25,"rating":2.0,"map":"NUKE"},{"kills":100,"deaths":30,"minutes":20,"kind":"SEASON"},{"score":16,"against":7,"mode":"DUEL","opponent":"Other"}]
+	for section in range(sources.size()):
+		for i in range(News.RECORD_LIMIT):
+			var key := "record:qa:%d:%d"%[section,i]
+			state["record_archive"][key]={"key":key,"source":sources[section],"category":"SCENE","day":201+i,"order":i,"priority":3,"id":"qa","person":"QA","data":evidence[section].duplicate()}
+	for i in range(News.StreamJournal.LIMIT):
+		state["stream_journal"]["posts"].append({"key":"stream:qa:%d"%i,"source":"STREAM_POST","category":"SCENE","day":401+i,"order":i,"priority":2,"id":"qa","person":"QA","data":{"kind":"OPINION","text":"Тест","text_en":"Test"}})
+	# One exact overlap between the ordinary archive and record archive.
+	var repeated: Dictionary=state["record_archive"]["record:qa:0:0"]
+	state["archive"][repeated["key"]]=repeated.duplicate(true)
+	var before := c.duplicate(true)
+	var rows := News.collect(c,"ARCHIVE")
+	assert(rows.size()==News.ARCHIVE_LIMIT+News.RECORD_LIMIT*4+News.StreamJournal.LIMIT,"All retained unique stories must be visible")
+	assert(not _find(rows,"transfer:qa:0").is_empty(),"Oldest retained article must remain reachable")
+	assert(rows.front()["day"]>=rows.back()["day"])
+	assert(c==before,"Archive browsing must be read-only")
+	assert(News.collect(c).size()<=News.LIMIT,"Main feed remains compact")
+	print("PASS: complete deduplicated retained archive, chronological order and unchanged feed limit")
+
 func _run() -> void:
+	_assert_full_archive_union()
 	_assert_cs_updates()
 	_assert_contact_categories()
 	var c := {"day":12,"player_name":"NewsJournalQA","elo":1010,"matches":1,"faceit_players":[{"id":"friend","name":"Friend","matches":20,"history":[{"day":11,"kills":41,"map":"NUKE"},{"day":12,"kills":39,"map":"MIRAGE"}]}],"faceit_social":{"friends":["friend"],"rivals":{"friend":{"played":3,"name":"Friend","recent":[{"day":12,"remark":"REVENGE","known":true,"kills":5,"deaths":2,"map":"MIRAGE","score":"13:7"}]}}},"match_archive":[_match(1,12,1010,25)],"career_museum":{"unlocked":{"FIRST_CONTRACT":{"day":9,"detail":"Club"}}},"tournaments":{"archive":[{"finished":true,"start":8,"edition":2,"tier":"T3","name":"Challenger Cup","champion":"Club","matches":[{"player_tag":"Club"}],"mvp":{"id":"friend","name":"Friend","rating":1.32}},{"finished":false,"start":9,"edition":3,"champion":"Never"}]},"annual_awards":{"years":{"2026":{"year":2026,"top":[{"id":"you","name":"NewsJournalQA","rank":5,"rating":1.15}]}}}}
@@ -131,7 +160,15 @@ func _run() -> void:
 		assert(c["personal_news"]["archive"].size()<=News.ARCHIVE_LIMIT)
 		assert(News.collect(c).size()<=News.LIMIT)
 	assert(News.saved(c,"npc-match:friend:11:19"))
-	assert(News.collect(c,"ARCHIVE").size()==c["personal_news"]["archive"].size())
+	# The public archive includes records and streamer posts as well as ordinary news.
+	var archived := {}
+	for row in News.collect(c,"ARCHIVE"):
+		assert(not archived.has(row["key"]),"Archive must deduplicate identical stories")
+		archived[row["key"]]=true
+	for key in c["personal_news"]["archive"]:
+		assert(archived.has(key),"Retained ordinary story missing: "+str(key))
+	for key in c["personal_news"].get("record_archive",{}):
+		assert(archived.has(key),"Retained record missing: "+str(key))
 	assert(News.collect(c,"ARCHIVE").size()>News.LIMIT)
 	assert(c["personal_news"]["elo_crossings"]["1000"]==1)
 	print("PASS: 500 daily journal cycles, capped archive, stable milestones and bookmarked articles; %d ms"%((Time.get_ticks_usec()-started)/1000))
