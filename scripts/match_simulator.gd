@@ -886,9 +886,9 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 			var damage := _contact_damage(killer,victim,hs,utility,flash)
 			var actual_damage := mini(health[victim],damage)
 			health[victim]-=actual_damage
-			if helper >= 0 and utility:
-				_event(events,"flash" if flash else "grenade",helper,victim,"%s · %s on %s"%[_name(helper),"flash support" if flash else "utility pressure",_name(victim)],{"damage":0})
 			if health[victim] > 0:
+				if helper >= 0 and utility:
+					_event(events,"flash" if flash else "grenade",helper,victim,"%s · %s on %s"%[_name(helper),"flash support" if flash else "utility pressure",_name(victim)],{"damage":0})
 				deltas[killer]["damage"]+=actual_damage
 				_event(events,"hit",killer,victim,"%s hit %s for %d damage · target fell back"%[_name(killer),_name(victim),actual_damage],{"damage":actual_damage,"headshot":hs,"weapon":weapon,"helper":helper,"flash":flash})
 				# The tagged player can return fire, but a disengagement cannot kill either side.
