@@ -871,6 +871,11 @@ func _sync_faceit_shell() -> void:
 	if faceit_workspace:
 		faceit_sidebar.theme = FaceitPortal.platform_theme()
 		faceit_top.theme = FaceitPortal.platform_theme()
+	var shell_skin_key := "faceit" if faceit_workspace else "career"
+	if str(get_meta("applied_shell_skin",""))==shell_skin_key:
+		shell_background.color = Color("#0b1422") if faceit_workspace else CyberDesign.BG
+		return
+	set_meta("applied_shell_skin",shell_skin_key)
 	var time_panel := find_child("GlobalTimeControls",true,false) as PanelContainer
 	if is_instance_valid(time_panel):
 		time_panel.theme = FaceitPortal.platform_theme() if faceit_workspace else CyberDesign.page_theme()
