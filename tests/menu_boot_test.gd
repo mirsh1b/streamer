@@ -58,6 +58,30 @@ func _run() -> void:
 	assert(art.expand_mode==TextureRect.EXPAND_IGNORE_SIZE and art.stretch_mode==TextureRect.STRETCH_KEEP_ASPECT_CENTERED and art.mouse_filter==Control.MOUSE_FILTER_IGNORE)
 	action.pressed.emit()
 	assert(menu.get("current_view")=="SLOTS")
+	# Inspect creation without submitting a nickname or generating a world.
+	menu.call("_start_create",2)
+	await process_frame
+	var choices := menu.find_child("MenuWorldDays",true,false) as HFlowContainer
+	var gallery := menu.find_child("PlayerPortraitGallery",true,false) as Control
+	assert(choices!=null and gallery!=null)
+	assert(choices.get_global_rect().position.y<gallery.get_global_rect().position.y,"History choice must precede portraits")
+	assert(menu.get("creation_world_days")==1)
+	assert(choices.get_child_count()==6)
+	var start_day := menu.find_child("MenuWorldStartDay",true,false) as Label
+	assert(start_day!=null)
+	for days in [7,14,30,90,360,1]:
+		var option := choices.find_child("WorldDays%d"%days,true,false) as Button
+		assert(option!=null and not option.disabled)
+		option.set_pressed_no_signal(true)
+		option.pressed.emit()
+		assert(menu.get("creation_world_days")==days)
+		assert(start_day.text.ends_with(str(days+1)))
+		assert(option.button_pressed)
+		var selected := 0
+		for item in choices.get_children(): selected+=int(item.button_pressed)
+		assert(selected==1)
+	assert(not menu.get("transitioning") and menu.get("generation_task")==null)
+	print("PASS: six world lengths, one-day default, preview and visible order without simulation")
 	menu.call("_show_view","HOME")
 	var nav: Dictionary = menu.get("nav")
 	assert(nav.size()==4)

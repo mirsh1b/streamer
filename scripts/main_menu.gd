@@ -38,7 +38,7 @@ var name_input: LineEdit
 var creation_role := "ENTRY"
 var creation_portrait := 0
 var creation_role_picker: OptionButton
-var creation_world_days: int = WorldTask.DAYS
+var creation_world_days: int = WorldTask.DAY_OPTIONS[0]
 var selected_slot := 0
 var transitioning := false
 var generation_task: WorldTask
@@ -513,7 +513,8 @@ func _start_create(slot: int) -> void:
 		return
 	selected_slot = slot
 	creation_role = "ENTRY"
-	creation_world_days = WorldTask.TEST_DAYS if OS.has_feature("headless") or DisplayServer.get_name() == "headless" else WorldTask.DAYS
+	# The shortest real history is the default in both desktop and headless menus.
+	creation_world_days = WorldTask.DAY_OPTIONS[0]
 	creation_portrait = 0
 	status = ""
 	_show_view("CREATE")
@@ -534,6 +535,8 @@ func _build_create() -> void:
 	var error_label := _label("2–20 characters. Your career starts at 650 Elo.", 15, MUTED, true)
 	form.add_child(error_label)
 	var ru := ui_language=="ru"
+	# History length is a primary creation choice, not hidden below portraits.
+	_build_world_history_picker(form, ru)
 	form.add_child(_label("ИГРОВАЯ РОЛЬ" if ru else "PLAYING ROLE",15,LIME))
 	creation_role_picker = RoleChoice.picker(creation_role,ru)
 	creation_role_picker.name = "MenuRolePicker"
@@ -547,7 +550,6 @@ func _build_create() -> void:
 		role_description.text = RoleChoice.description(creation_role,ru))
 	form.add_child(_label("ПОРТРЕТ ПЕРСОНАЖА" if ru else "CHARACTER PORTRAIT",15,LIME))
 	Portraits.picker(form, creation_portrait, ru, func(index: int): creation_portrait = index, 100, Color("#ff605c"))
-	_build_world_history_picker(form, ru)
 	var start := _button("START CAREER   →", _create_from_input, true)
 	start.name = "MenuCreateConfirm"
 	start.disabled = true
@@ -568,8 +570,8 @@ func _build_world_history_picker(parent: Control, ru: bool) -> void:
 	var panel := _panel(parent)
 	panel.add_theme_constant_override("separation", 10)
 	panel.add_child(_label("NEXT ROUND    /    WORLD ENGINE    /    03", 12, LIME))
-	panel.add_child(_label("Мир до тебя" if ru else "The world before you", 28, TEXT, true))
-	panel.add_child(_label("Выбери глубину живой истории. Каждый день, каждый матч — настоящая симуляция." if ru else "Choose the depth of living history. Every day and every match is simulated.", 15, MUTED, true))
+	panel.add_child(_label("Сколько дней симулировать?" if ru else "How many days to simulate?", 26, TEXT, true))
+	panel.add_child(_label("1 день — быстрый старт. Выбери больше дней для глубокой истории мира." if ru else "1 day is the quick start. Choose more days for deeper world history.", 14, MUTED, true))
 	var group := ButtonGroup.new()
 	var options := HFlowContainer.new()
 	options.name = "MenuWorldDays"
@@ -578,7 +580,8 @@ func _build_world_history_picker(parent: Control, ru: bool) -> void:
 	panel.add_child(options)
 	var preview := _panel(panel)
 	preview.add_child(_label("CAREER ENTRY    /    " + ("ТОЧКА СТАРТА" if ru else "STARTING POINT"), 12, LIME))
-	var day_label := _label("", 28, TEXT, true)
+	var day_label := _label("", 24, TEXT, true)
+	day_label.name = "MenuWorldStartDay"
 	preview.add_child(day_label)
 	var detail := _label("", 15, MUTED, true)
 	preview.add_child(detail)
@@ -592,7 +595,7 @@ func _build_world_history_picker(parent: Control, ru: bool) -> void:
 	var names_ru := ["Минимальная история", "Быстрый старт", "Стандарт", "Месяц", "Сезон", "Полный год"]
 	var names_en := ["Minimal history", "Quick start", "Standard", "Month", "Season", "Full year"]
 	var refresh := func():
-		day_label.text = ("Начало: день %d" if ru else "Start: day %d") % (creation_world_days + 1)
+		day_label.text = ("Начало карьеры: день %d" if ru else "Career begins: day %d") % (creation_world_days + 1)
 		timeline.value = creation_world_days
 		var duration := ("1 день" if ru else "1 day") if creation_world_days == 1 else (("%d дней" if ru else "%d days") % creation_world_days)
 		detail.text = ("До твоего появления NPC проживут %s. Твой стартовый рейтинг — 650 ELO." if ru else "NPCs will live through %s before you enter. Your starting rating is 650 ELO.") % duration
@@ -600,7 +603,8 @@ func _build_world_history_picker(parent: Control, ru: bool) -> void:
 		var days: int = WorldTask.DAY_OPTIONS[i]
 		var button := Button.new()
 		button.name = "WorldDays%d" % days
-		button.custom_minimum_size = Vector2(148, 112)
+		button.custom_minimum_size = Vector2(120, 84)
+		button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.toggle_mode = true
 		button.button_group = group
@@ -613,6 +617,7 @@ func _build_world_history_picker(parent: Control, ru: bool) -> void:
 		button.add_theme_stylebox_override("hover_pressed", selected_style)
 		options.add_child(button)
 		var stack := VBoxContainer.new()
+		button.add_child(stack)
 		stack.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		stack.offset_left = 10
 		stack.offset_right = -10
@@ -621,10 +626,7 @@ func _build_world_history_picker(parent: Control, ru: bool) -> void:
 		stack.alignment = BoxContainer.ALIGNMENT_CENTER
 		stack.add_theme_constant_override("separation", 3)
 		stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		button.add_child(stack)
-		var index_label := _label("ИСТОРИЯ МИРА" if ru else "WORLD HISTORY", 11, MUTED)
-		index_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		stack.add_child(index_label)
+		# Keep the entire tile clickable; the labels are decorative.
 		var number := _label(("1 день" if ru else "1 day") if days == 1 else (("%d дней" if ru else "%d days") % days), 24, TEXT)
 		number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		stack.add_child(number)
