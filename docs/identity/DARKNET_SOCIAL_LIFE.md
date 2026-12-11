@@ -64,3 +64,23 @@ Check identity encounter memory and UI, customer history, paid shift plan, team 
   real sale/loan/return with match archive and cross-stage IDENTITY regression
   remain open. No Actions dispatch or career simulation; no user save modified.
   Technical stability and IDENTITY stage 8 remain in progress.
+
+## Conservative legacy index repair
+
+The new darknet_index_repair helper derives absent posted client/UID and NPC
+client/helper indexes from existing funded orders and unique active loans.
+Active NPC loans require a matching executor, a valid unsettled contract key,
+a unique live UID at the locked alias and nonconflicting participants. Posted
+orders require an unambiguous positive escrow and reserved marker. A conflicting
+index, duplicate ownership or overlapping posted/active claim is not repaired.
+No account, match history, contract, wallet or existing index value is modified.
+SaveManager checks the plan after normalization, protects the exact original
+checkpoint as .pre_darknet_indexes_v1.bak before applying it, and refuses the
+migration if backup fails. No automatic replay of settlement.
+
+Isolated Godot 4.7.2 test darknet_index_repair_test.gd passed 13/13 checks in
+0.44 seconds, including JSON reload, idempotence, conflicts and preservation of
+cash and match history. Full current-project SaveManager integration and actual
+historical saves remain unverified; GitHub DNS prevented a complete checkout.
+No user save modification, career simulation or runner dispatch. Stage remains
+in progress.
