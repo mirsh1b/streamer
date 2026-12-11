@@ -57,6 +57,11 @@ func _run() -> void:
 	var menu := (load("res://scenes/menu.tscn") as PackedScene).instantiate() as Control
 	menu.set("settings_path", settings_file)
 	var ui_prefs_file := folder.path_join("ui.cfg")
+	var legacy_prefs := ConfigFile.new()
+	legacy_prefs.set_value("interface","language","en")
+	legacy_prefs.set_value("interface","animations",true)
+	assert(legacy_prefs.save(ui_prefs_file)==OK)
+	assert(UI.load_preferences(ui_prefs_file)["language"]=="ru","Old English preference must load Russian")
 	menu.set("preferences_path", ui_prefs_file)
 	root.add_child(menu)
 	var menu_deadline := Time.get_ticks_msec()+30000
@@ -159,13 +164,18 @@ func _run() -> void:
 	volume.value = 42
 	_press_named(menu,"MenuNavSETTINGS")
 	assert(is_instance_valid(volume) and volume.value==42,"Reopening active settings lost draft")
-	(menu.get("language_option") as OptionButton).select(1)
+	for choice in menu.find_children("*","OptionButton",true,false):
+		for i in range(choice.item_count):
+			assert(choice.get_item_text(i)!="English","English selector still available")
 	(menu.get("animation_toggle") as CheckButton).set_pressed_no_signal(false)
 	_press_named(menu,"MenuApplySettings")
 	await process_frame
 	assert(int(Settings.load_settings(settings_file)["volume"])==42)
 	assert(menu.get("ui_language") == "ru" and is_equal_approx(float(menu.get("ui_scale")), float(load("res://scripts/interface_ui.gd").SCALE_DEFAULT)))
 	assert(menu.call("_t", "MAIN MENU") == "ГЛАВНОЕ МЕНЮ")
+	assert(UI.save_preferences("en",UI.SCALE_DEFAULT,false,ui_prefs_file)==OK)
+	var saved_prefs := ConfigFile.new()
+	assert(saved_prefs.load(ui_prefs_file)==OK and saved_prefs.get_value("interface","language")=="ru","English cannot be persisted")
 	menu.call("_show_view", "HOME")
 	await process_frame
 	var home := menu.get("content") as Control
@@ -213,7 +223,7 @@ func _test_button_hints() -> void:
 	option.free()
 	for key in ["TRAIN ROLE","WINS","OFFICIAL MAPS","Finish the current activity first.","No free account slots."]:
 		assert(UI.translate(key,"ru")!=key,"Missing Russian translation: "+key)
-		assert(UI.translate(key,"en")==key,"English translation changed: "+key)
+		assert(UI.translate(key,"en")==UI.translate(key,"ru"),"Legacy language argument bypassed Russian release: "+key)
 
 func _test_native_control_finish() -> void:
 	var source := ThemeDB.get_default_theme()
