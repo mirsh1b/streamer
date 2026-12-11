@@ -417,9 +417,9 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	var line_height := maxi(29,ceili(tree.get_theme_font("font").get_height(16)))
 	# Reserve a stable 16-row viewport; remaining seats are accessible by scrolling.
 	# This avoids pushing training controls below the fold on small screens.
-	var visible_rows := mini(DM.CAPACITY,16 if ui.get_viewport_rect().size.y>=850 else 12)
+	var visible_rows := mini(DM.CAPACITY,clampi(floori((ui.page_scroll.size.y*0.58-32.0)/float(line_height+4)),6,16))
 	tree.custom_minimum_size.y = visible_rows*(line_height+4)+32
-	tree.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	tree.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	tree.set_column_title_alignment(1,HORIZONTAL_ALIGNMENT_LEFT)
 	tree.set_column_title_alignment(2,HORIZONTAL_ALIGNMENT_LEFT)
 	# Keep room for the larger artwork and full weapon name at 720p too.
