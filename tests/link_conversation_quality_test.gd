@@ -88,6 +88,10 @@ func _run() -> void:
 	# recall repeats the true answer, not invented history or relationship XP.
 	var id: String=b["id"]
 	assert(D.send_text(saved,ss,id,"Как тренируешься?","ONLINE","",0.0))
+	# Keep this as an active exchange so the test exercises the immediate-reply path.
+	# Ordinary messages from friends are intentionally paced and otherwise enter delayed_dm.
+	ss["dialogue_serial"]=1
+	ss["dm_threads"]={id:[{"id":id,"source":"DIRECT","reply":{"ru":"Раньше мы обсуждали тренировки."},"topic":"TRAIN","minute":D.minute(saved)-5,"serial":1,"owner_seen":true}]}
 	var answer: Dictionary=D.thread_messages(ss,id)[0]["reply"]
 	assert(ss["link_topic_memory"][id]["topics"]["TRAIN"]["ru"]==answer["ru"])
 	var old_trust := int(D.bond(ss,id)["trust"])
