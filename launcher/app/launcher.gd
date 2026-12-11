@@ -955,11 +955,12 @@ func refresh() -> void:
 	var installed_ok := U.valid(local)
 	var remote_ok := online and U.valid(remote)
 	var same_build: bool = installed_ok and remote_ok and local["commit"] == remote["commit"]
-	installed_label.text = BuildInfo.caption(local) if installed_ok else "Не установлена"
+	var installed_display := BuildInfo.installed_display(local,remote) if same_build else local
+	installed_label.text = BuildInfo.caption(installed_display) if installed_ok else "Не установлена"
 	available_label.text = BuildInfo.caption(remote) if remote_ok else "—"
 	installed_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	available_label.mouse_filter = Control.MOUSE_FILTER_PASS
-	installed_label.tooltip_text = BuildInfo.tooltip(local) if installed_ok else ""
+	installed_label.tooltip_text = BuildInfo.tooltip(installed_display) if installed_ok else ""
 	available_label.tooltip_text = BuildInfo.tooltip(remote) if remote_ok else "Проверка релиза недоступна"
 	available_label.add_theme_color_override("font_color",GREEN if same_build else (ORANGE if update_available() else MUTED))
 	refresh_hero_state(installed_ok,remote_ok,same_build)

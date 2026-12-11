@@ -81,6 +81,19 @@ func run() -> void:
 	second["build_number"]=434
 	second["stable_number"]=520
 	second["built_at"]="2026-12-10T05:20:02Z"
+	var legacy := second.duplicate(true)
+	legacy.erase("stable_number")
+	var before := legacy.duplicate(true)
+	assert(BuildInfo.title(BuildInfo.installed_display(legacy,second))=="Версия №520")
+	assert(legacy==before,"Display lookup must not rewrite installed metadata")
+	assert(BuildInfo.installed_display(legacy,{})==legacy)
+	assert(BuildInfo.installed_display(first,second)==first)
+	var other_payload := second.duplicate(true)
+	other_payload["files"]["NextRound.pck"]["sha256"]="f".repeat(64)
+	assert(BuildInfo.installed_display(legacy,other_payload)==legacy)
+	other_payload=second.duplicate(true)
+	other_payload["files"]["NextRound.exe"]["size"]+=1
+	assert(BuildInfo.installed_display(legacy,other_payload)==legacy)
 	assert(U.valid(first) and U.verify(first))
 	assert(not U.valid({"commit":"../bad","files":{}}))
 	assert(U.activate(first) and U.installed()["commit"]==first["commit"])

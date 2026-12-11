@@ -1,4 +1,5 @@
 extends RefCounted
+const U = preload("res://updater.gd")
 # Build identity is display-only. Downloads and activation still use full SHA-256
 # and commit identity; older manifests remain supported.
 # Verified historical export-step completion timestamps for the two published
@@ -49,6 +50,21 @@ static func title(m: Dictionary) -> String:
 	if commit.length()==40 and commit.is_valid_hex_number(false):
 		return "Архивная версия · "+commit.left(7)
 	return "Версия неизвестна"
+
+# A legacy local manifest may lack Stable metadata even for the current
+# release. Borrow display metadata only for identical source AND payload.
+# Never alter activation state, hashes or the installed manifest.
+static func installed_display(local: Dictionary, published: Dictionary) -> Dictionary:
+	if not U.valid(local) or not U.valid(published) or number(published.get("stable_number",0))==0:
+		return local
+	if local["commit"]!=published["commit"]:
+		return local
+	for name in U.FILES:
+		var old: Dictionary=local["files"][name]
+		var current: Dictionary=published["files"][name]
+		if int(old["size"])!=int(current["size"]) or old["sha256"]!=current["sha256"]:
+			return local
+	return published
 
 static func caption(m: Dictionary) -> String:
 	return title(m)+"\n"+date_text(str(metadata(m)["built_at"]))

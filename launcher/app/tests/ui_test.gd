@@ -233,6 +233,14 @@ func run() -> void:
 		assert(U.verify(app.local),"Cancelling must not touch the installed files")
 		print("PASS: stalled launch explicit cancellation, retry and direct folder recovery")
 	assert(app.installed_label.text=="Версия №520\n10.12.2026 08:20:02 UTC+3" and app.available_label.text==app.installed_label.text)
+	var full_local: Dictionary=app.local
+	app.local=full_local.duplicate(true)
+	app.local.erase("stable_number")
+	app.refresh()
+	assert(app.installed_label.text==app.available_label.text)
+	assert(not app.local.has("stable_number"),"Display-only metadata recovery mutated install")
+	app.local=full_local
+	app.refresh()
 	assert(app.installed_label.tooltip_text.contains("Коммит: "+"a".repeat(40)) and app.installed_label.tooltip_text.begins_with(app.installed_label.text))
 	assert(app.available_label.get_theme_color("font_color")==Color("55d578"))
 	assert(not app.update_available())
