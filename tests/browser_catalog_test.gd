@@ -67,7 +67,7 @@ func _run() -> void:
 	for item in range(overflow_menu.item_count):
 		if not overflow_menu.is_item_separator(item) and overflow_menu.get_item_id(item)!=Browser.MANAGE_TABS_ID:
 			hidden_count += 1
-	assert(hidden_count==Browser.SITES.size()-Browser.MAX_VISIBLE_TABS)
+	assert(hidden_count==Browser.SITES.size()-1-Browser.MAX_VISIBLE_TABS, "Overflow contains only openable sites; home is an internal anchor")
 	assert(overflow_menu.get_item_index(Browser.MANAGE_TABS_ID)>=0)
 	var last_site := str(memory["order"].back())
 	assert(browser.toggle_pin(last_site))
