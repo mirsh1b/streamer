@@ -21,14 +21,14 @@ const Calendar = preload("res://scripts/career_calendar.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Form = preload("res://scripts/player_form.gd")
 const Contracts = preload("res://scripts/career_contract_data.gd")
-const BG := Color("#111722")
-const PANEL := Color("#171c27")
-const ALT := Color("#222b3b")
-const EDGE := Color("#30384a")
-const PURPLE := Color("#b39aff")
-const WHITE := Color("#f1f3fa")
-const MUTED := Color("#a0abc1")
-const GREEN := Color("#74e3cf")
+const BG := Color("#090e1b")
+const PANEL := Color("#0e1728")
+const ALT := Color("#1b263b")
+const EDGE := Color("#34445f")
+const PURPLE := Color("#c59bff")
+const WHITE := Color("#f3f6ff")
+const MUTED := Color("#b5c2d5")
+const GREEN := Color("#25efcf")
 static var cached_theme: Theme
 
 static func localize(ui, ru: String, en: String) -> String:
@@ -51,6 +51,7 @@ static func platform_theme() -> Theme:
 		return cached_theme
 	var t := Theme.new()
 	t.default_font_size = UISizes.FONT_BODY
+	t.default_font = UISizes.make_theme().default_font
 	SharedSkin.apply_control_skin(t,BG,ALT,EDGE,PURPLE,WHITE,MUTED)
 	for kind in ["Button","OptionButton"]:
 		t.set_stylebox("normal",kind,style(ALT))
@@ -79,6 +80,51 @@ static func label(value: String, size: int = 14, color: Color = WHITE, wrap: boo
 		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		l.clip_text = true
 	return l
+
+static func server_strong(value: String, size: int, tint: Color=WHITE, wrap: bool=false) -> Label:
+	var l := label(value,size,tint,wrap)
+	l.add_theme_font_override("font",UISizes.strong_font(UISizes.make_theme().default_font))
+	return l
+
+# Cached existing vector icons, no per-frame drawing or extra asset loads.
+static func server_icon(parent: Control,key: String,tint: Color,dimension: int=20) -> TextureRect:
+	var icon := TextureRect.new()
+	icon.texture=Art.nav_icon(key)
+	icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.custom_minimum_size=Vector2(dimension,dimension)
+	icon.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	icon.modulate=tint
+	icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	parent.add_child(icon)
+	return icon
+
+static func server_button_skin(b: Button,primary: bool) -> void:
+	var fill := Color("#13dfc1") if primary else Color("#1a2639")
+	var edge := Color("#39ffe2") if primary else Color("#394b65")
+	var normal := style(fill,edge,7)
+	normal.set_corner_radius_all(9)
+	normal.shadow_color=Color(0.06,0.93,0.79,0.24) if primary else Color.TRANSPARENT
+	normal.shadow_size=5 if primary else 0
+	var hover := style(Color("#60ffe7") if primary else Color("#2a3a50"),edge.lightened(0.12),7)
+	hover.set_corner_radius_all(9)
+	var pressed := style(Color("#0ab89e") if primary else Color("#25354c"),edge,7)
+	pressed.set_corner_radius_all(9)
+	b.add_theme_stylebox_override("normal",normal)
+	b.add_theme_stylebox_override("hover",hover)
+	b.add_theme_stylebox_override("pressed",pressed)
+	b.add_theme_stylebox_override("hover_pressed",pressed)
+	b.add_theme_stylebox_override("disabled",style(Color("#141d2b"),Color("#2b384d"),7))
+	for state in ["font_color","font_hover_color","font_pressed_color","font_hover_pressed_color","font_focus_color"]:
+		b.add_theme_color_override(state,Color("#06211f") if primary else WHITE)
+	b.add_theme_color_override("font_disabled_color",Color("#9aacc3"))
+	b.add_theme_font_override("font",UISizes.strong_font(UISizes.make_theme().default_font))
+	b.add_theme_font_size_override("font_size",19 if primary else 15)
+	b.custom_minimum_size.y=44 if primary else 38
+	b.icon=Art.nav_icon("AIM" if primary else "ROSTER")
+	b.add_theme_constant_override("icon_max_width",20)
+	for state in ["icon_normal_color","icon_hover_color","icon_pressed_color","icon_focus_color"]:
+		b.add_theme_color_override(state,Color("#06211f") if primary else Color("#c4d2e7"))
 
 static func stack(parent: Control, gap: int = 6) -> VBoxContainer:
 	var v := VBoxContainer.new()
@@ -175,26 +221,31 @@ static func build(ui,sync_roster: bool = true) -> void:
 	if sync_roster: DM.sync(c,DM.stamp(c),ui.party_ids)
 	var root: VBoxContainer = ui.page_container
 	root.theme = platform_theme()
-	var top := row(root,8)
-	Identity.mark(top)
-	var title := stack(top,1)
-	title.add_child(label("CYBERSHOKE",24,WHITE))
-	title.add_child(label("DEATHMATCH  /  "+localize(ui,"ТРЕНИРОВОЧНАЯ ПЛАТФОРМА","TRAINING PLATFORM"),11,MUTED))
-	var plan := label("",15,membership_color(DM.status(c)))
+	# One wrapping platform header, like the reference. All existing routes remain.
+	var top := HFlowContainer.new()
+	top.name="DMPlatformHeader"
+	top.add_theme_constant_override("h_separation",10)
+	top.add_theme_constant_override("v_separation",5)
+	root.add_child(top)
+	var brand := row(top,7)
+	brand.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	Identity.mark(brand)
+	var title := server_strong("CYBERSHOKE",22,WHITE)
+	title.clip_text=false
+	title.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
+	brand.add_child(title)
+	var items := [["SERVERS",localize(ui,"Серверы","Servers")],["RECORDS",localize(ui,"Рекорды","Records")],["PERSONAL",localize(ui,"Моя статистика","My stats")],["ANALYTICS",localize(ui,"Аналитика","Analytics")],["PROFILES",localize(ui,"Профили DM","DM profiles")],["SEASON",localize(ui,"Рейтинг","Ranking")],["COACH","COACH"],["SUBSCRIPTIONS",localize(ui,"Подписки","Subscriptions")]]
+	for info in items:
+		var b := _nav_button(ui,top,info)
+		b.disabled=ui.activity_busy
+	var plan := server_strong("",14,membership_color(DM.status(c)))
 	plan.name = "DMPlan"
 	plan.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	plan.custom_minimum_size.x = 220
+	plan.custom_minimum_size.x = 195
 	plan.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	plan.add_theme_stylebox_override("normal",style(membership_fill(DM.status(c)),membership_color(DM.status(c)),5))
 	top.add_child(plan)
-	var tabs := row(root,4)
-	for info in [["SERVERS",localize(ui,"Серверы","Servers")],["RECORDS",localize(ui,"Рекорды","Records")],["PERSONAL",localize(ui,"Моя статистика","My stats")],["ANALYTICS",localize(ui,"Аналитика","Analytics")],["SUBSCRIPTIONS",localize(ui,"Подписки","Subscriptions")]]:
-		var b := _nav_button(ui,tabs,info)
-		b.disabled = ui.activity_busy
-	var career_tabs := tabs if ui.get_viewport_rect().size.x>=1150 else row(root,4)
-	for info in [["PROFILES",localize(ui,"Профили DM","DM profiles")],["SEASON",localize(ui,"Рейтинг","Ranking")],["COACH","COACH"]]:
-		var b := _nav_button(ui,career_tabs,info)
-		b.disabled=ui.activity_busy
+	root.add_child(HSeparator.new())
 	if ui.dm_tab=="PROFILES":
 		_build_platform_profile(ui,root,s)
 	elif ui.dm_tab=="SEASON":
@@ -216,26 +267,39 @@ static func build(ui,sync_roster: bool = true) -> void:
 static func _nav_button(ui,parent: Control,info: Array) -> Button:
 	var selected: bool=ui.dm_tab==info[0]
 	var b := action(parent,str(info[1]),Callable(ui,"_dm_tab").bind(str(info[0])),"DMTab_"+str(info[0]))
-	b.custom_minimum_size.y=34
-	b.add_theme_font_size_override("font_size",13)
-	var skin := style(Color("#122b38") if selected else Color("#101a2b"),Color("#37bdb9") if selected else Color("#354665"),5)
-	skin.border_width_bottom=2 if selected else 1
-	skin.set_corner_radius_all(6)
+	b.size_flags_horizontal=Control.SIZE_FILL
+	b.custom_minimum_size.y=36
+	b.add_theme_font_size_override("font_size",15)
+	b.add_theme_font_override("font",UISizes.strong_font(UISizes.make_theme().default_font))
+	var key: String={"SERVERS":"AIM","RECORDS":"LADDER","PERSONAL":"STATS","ANALYTICS":"STATS","PROFILES":"ROSTER","SEASON":"LADDER","COACH":"TRAINING","SUBSCRIPTIONS":"CAREER"}.get(str(info[0]),"AIM")
+	b.icon=Art.nav_icon(key,selected)
+	b.add_theme_constant_override("icon_max_width",18)
+	b.add_theme_constant_override("h_separation",5)
+	var font := b.get_theme_font("font")
+	b.custom_minimum_size.x=ceili(font.get_string_size(b.text,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+42)
+	var skin := style(Color("#30234f") if selected else Color("#090e1b"),Color("#7952c0") if selected else Color("#090e1b"),5)
+	skin.border_width_bottom=2 if selected else 0
+	skin.set_corner_radius_all(8)
+	if selected:
+		skin.shadow_color=Color(0.49,0.26,0.95,0.28)
+		skin.shadow_size=3
 	b.add_theme_stylebox_override("normal",skin)
-	b.add_theme_stylebox_override("hover",style(Color("#303b4e"),PURPLE,5))
-	b.add_theme_color_override("font_color",GREEN if selected else MUTED)
+	b.add_theme_stylebox_override("hover",style(Color("#25243d"),PURPLE,5))
+	b.add_theme_color_override("font_color",WHITE if selected else MUTED)
+	b.add_theme_color_override("icon_normal_color",PURPLE if selected else MUTED)
 	return b
 
 static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	var active: Dictionary = s["session"]
 	var connected := not active.is_empty()
-	var server_row := row(root)
+	var server_row := row(root,8)
 	for i in range(DM.MAPS.size()):
 		var selected: bool = ui.dm_server==i
 		var card := studio_panel(server_row,Color("#233041") if selected else PANEL,GREEN if selected else EDGE,6)
 		card.add_theme_constant_override("separation",3)
 		var frame := card.get_parent() as PanelContainer
-		var tile_skin := style(Color("#102437") if selected else Color("#10192a"),Color("#36c8bd") if selected else Color("#273a54"),6)
+		var tile_skin := style(Color("#0c2731") if selected else Color("#10192b"),Color("#21e6d3") if selected else Color("#364761"),7)
+		tile_skin.set_corner_radius_all(9)
 		tile_skin.border_width_left=2 if selected else 1
 		frame.add_theme_stylebox_override("panel",tile_skin)
 		var tile := row(card,8)
@@ -245,15 +309,15 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 			if map_texture!=null:
 				thumbnail.texture=map_texture
 				thumbnail.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
-			thumbnail.custom_minimum_size=Vector2(95,66)
+			thumbnail.custom_minimum_size=Vector2(100,65)
 		var body := stack(tile,3)
 		var headline := row(body,4)
-		var map_title := label(str(DM.MAPS[i]).to_upper(),18,WHITE)
+		var map_title := server_strong(str(DM.MAPS[i]).capitalize(),20,WHITE)
 		map_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		headline.add_child(map_title)
 		var count := label("",15,GREEN)
 		count.name = "DMCount%d"%i
-		count.custom_minimum_size.x = 104
+		count.custom_minimum_size.x = 114
 		count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		headline.add_child(count)
 		var seats := row(body,2)
@@ -261,7 +325,7 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 		seats.tooltip_text = localize(ui,"18 обычных + 2 резервных места","18 public + 2 reserve seats")
 		for slot in range(DM.CAPACITY):
 			var cell := ColorRect.new()
-			cell.custom_minimum_size = Vector2(0,6)
+			cell.custom_minimum_size = Vector2(0,3)
 			cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			seats.add_child(cell)
@@ -275,29 +339,37 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 		var footer := row(body,4)
 		access.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		footer.add_child(access)
-		var b := action(footer,localize(ui,"Выбран","Selected") if selected else localize(ui,"Открыть ›","Open ›"),Callable(ui,"_dm_select").bind(i),"DMServer%d"%i,selected)
+		var b := action(footer,localize(ui,"✓ Выбран","✓ Selected") if selected else localize(ui,"Открыть ›","Open ›"),Callable(ui,"_dm_select").bind(i),"DMServer%d"%i,selected)
 		b.size_flags_horizontal=Control.SIZE_FILL
-		b.custom_minimum_size.x=76
+		b.custom_minimum_size.x=100
 		b.custom_minimum_size.y = 30
 		b.add_theme_font_size_override("font_size",14)
-		b.add_theme_stylebox_override("normal",style(Color("#24453e") if selected else ALT,GREEN if selected else EDGE,3))
-		b.add_theme_stylebox_override("disabled",style(Color("#20332f") if selected else PANEL,GREEN if selected else EDGE,3))
+		var tile_button := style(Color("#12372d") if selected else ALT,Color("#21f47b") if selected else EDGE,3)
+		tile_button.set_corner_radius_all(14)
+		b.add_theme_stylebox_override("normal",tile_button)
+		b.add_theme_stylebox_override("disabled",tile_button)
+		b.add_theme_color_override("font_disabled_color",Color("#b2ffd0") if selected else MUTED)
 		b.disabled = ui.activity_busy or selected
-	var columns := row(root,8)
+	var columns: BoxContainer = HBoxContainer.new() if ui.get_viewport_rect().size.x>=1150 else VBoxContainer.new()
+	columns.add_theme_constant_override("separation",10)
 	columns.name = "DMMainColumns"
+	root.add_child(columns)
 	var roster := panel(columns)
-	(roster.get_parent() as Control).size_flags_stretch_ratio = 1.8
-	(roster.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#0c1423"),Color("#344765"),5))
+	(roster.get_parent() as Control).size_flags_stretch_ratio = 1.73
+	var roster_skin := style(Color("#0b1220"),Color("#354661"),8)
+	roster_skin.set_corner_radius_all(12)
+	(roster.get_parent() as PanelContainer).add_theme_stylebox_override("panel",roster_skin)
 	roster.add_theme_constant_override("separation",3)
 	var roster_header := row(roster,6)
-	var roster_title := label(str(DM.MAPS[ui.dm_server]).to_upper()+"  /  "+("LIVE" if connected else localize(ui,"СОСТАВ","ROSTER")),18,WHITE)
+	var roster_title := server_strong(str(DM.MAPS[ui.dm_server]).to_upper()+"  /  "+("LIVE" if connected else localize(ui,"СОСТАВ","ROSTER")),17,WHITE)
+	roster_title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	roster_header.add_child(roster_title)
 	if connected:
 		var live_chip := label(localize(ui,"● В ИГРЕ","● LIVE"),11,Color("#4deba6"))
 		live_chip.add_theme_stylebox_override("normal",style(Color("#102f2d"),Color("#1c6b59"),3))
 		roster_header.add_child(live_chip)
 	var roster_spacer := Control.new()
-	roster_spacer.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	roster_spacer.custom_minimum_size.x=4
 	roster_header.add_child(roster_spacer)
 	var sorting := OptionButton.new()
 	sorting.name = "DMRosterSort"
@@ -319,14 +391,15 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	# Stable column IDs: rank, player, weapon, ELO, level, live metrics, membership.
 	var tree := _table(roster,["#",localize(ui,"Игрок","Player"),localize(ui,"Оружие","Weapon"),"ELO",localize(ui,"Ур.","Lvl")]+(["K","D","K/D","HS%"] if connected else [])+[localize(ui,"Статус","Status")],"DMScoreboard",0)
 	tree.add_theme_font_size_override("font_size",16)
-	tree.add_theme_font_size_override("title_button_font_size",14)
-	tree.add_theme_constant_override("v_separation",5)
+	tree.add_theme_font_size_override("title_button_font_size",15)
+	tree.add_theme_font_override("title_button_font",UISizes.strong_font(UISizes.make_theme().default_font))
+	tree.add_theme_constant_override("v_separation",4)
 	tree.add_theme_constant_override("h_separation",5)
 	tree.add_theme_color_override("title_button_color",Color("#cfdef0"))
 	var table_skin := style(Color("#0b1220"),EDGE,2)
 	table_skin.set_border_width_all(0)
 	tree.add_theme_stylebox_override("panel",table_skin)
-	var header_skin := style(Color("#1b2b42"),Color("#314564"),2)
+	var header_skin := style(Color("#1c293f"),Color("#314564"),5)
 	header_skin.set_border_width_all(0)
 	header_skin.set_corner_radius_all(2)
 	for kind in ["title_button_normal","title_button_hover","title_button_pressed"]:
@@ -383,18 +456,28 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	var info := label("",14,Color("#bfcee0"),true)
 	info.name = "DMRosterInfo"
 	roster.add_child(info)
-	var control := panel(columns,localize(ui,"ТРЕНИРОВКА / СНАРЯЖЕНИЕ","TRAINING / LOADOUT"),EDGE)
+	var control := panel(columns)
 	(control.get_parent() as Control).size_flags_stretch_ratio = 1.0
-	(control.get_parent() as PanelContainer).add_theme_stylebox_override("panel",style(Color("#0e1929"),Color("#344765"),8))
-	control.add_theme_constant_override("separation",4)
-	var status := label("",16,GREEN,true)
+	var training_skin := style(Color("#0c1525"),Color("#5c568e"),10)
+	training_skin.set_corner_radius_all(12)
+	training_skin.shadow_size=4
+	training_skin.shadow_color=Color(0.46,0.3,0.93,0.16)
+	(control.get_parent() as PanelContainer).add_theme_stylebox_override("panel",training_skin)
+	control.add_theme_constant_override("separation",6)
+	var training_header := row(control,8)
+	server_icon(training_header,"AIM",PURPLE,25)
+	var heading := server_strong(localize(ui,"ТРЕНИРОВКА / СНАРЯЖЕНИЕ","TRAINING / LOADOUT"),20,WHITE,true)
+	heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	training_header.add_child(heading)
+	control.add_child(HSeparator.new())
+	var status := server_strong("",17,GREEN,true)
 	status.name = "DMStatus"
 	control.add_child(status)
 	var loadout := stack(control,4)
 	var showcase := PanelContainer.new()
 	showcase.name="DMWeaponShowcase"
 	showcase.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	var showcase_skin := style(Color("#0c2230"),Color("#24716e"),6)
+	var showcase_skin := style(Color("#0a2530"),Color("#1cb7a9"),8)
 	showcase_skin.set_corner_radius_all(8)
 	showcase.add_theme_stylebox_override("panel",showcase_skin)
 	loadout.add_child(showcase)
@@ -415,7 +498,7 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	var category := label("",14,GREEN)
 	category.name="DMWeaponCategory"
 	identity.add_child(category)
-	var display_name := label(ui.dm_weapon,25,WHITE,true)
+	var display_name := server_strong(ui.dm_weapon,27,WHITE,true)
 	display_name.name="DMWeaponName"
 	identity.add_child(display_name)
 	var preview := TextureRect.new()
@@ -459,11 +542,11 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	var condition_row := row(control,10)
 	var energy_column := stack(condition_row,3)
 	var fatigue_column := stack(condition_row,3)
-	var energy := label("",15,WHITE)
+	var energy := server_strong("",15,GREEN)
 	energy.name = "DMEnergy"
 	energy.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	energy_column.add_child(energy)
-	var fatigue := label("",15,Color("#bfcee0"))
+	var fatigue := server_strong("",15,Color("#ffb06c"))
 	fatigue.name="DMFatigue"
 	fatigue_column.add_child(fatigue)
 	var bar := ProgressBar.new()
@@ -481,7 +564,9 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	fatigue_bar.custom_minimum_size.y=8
 	fatigue_bar.add_theme_stylebox_override("fill",style(Color("#e9ad83"),Color("#e9ad83"),0))
 	fatigue_column.add_child(fatigue_bar)
-	var session_box := studio_panel(control,Color("#0a1322"),Color("#344765"),7)
+	var session_box := studio_panel(control,Color("#101a2d"),Color("#40516c"),9)
+	var session_skin := (session_box.get_parent() as PanelContainer).get_theme_stylebox("panel") as StyleBoxFlat
+	if session_skin!=null: session_skin.set_corner_radius_all(10)
 	var stats := label("",15,Color("#c5d5e8"),true)
 	stats.name = "DMSessionStats"
 	session_box.add_child(stats)
@@ -489,13 +574,13 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	for key in ["K","D","K/D","HS%"]:
 		var cell := stack(numbers,1)
 		cell.add_child(label(key,14,Color("#bfcee0")))
-		var value := label("—",25,GREEN if key=="K/D" else WHITE)
+		var value := server_strong("—",28,GREEN if key=="K/D" else WHITE)
 		value.name="DMLiveValue"+key.replace("/","").replace("%","")
 		cell.add_child(value)
-	var rhythm := label("",14,Color("#d0baff"),true)
+	var rhythm := server_strong("",14,Color("#d0baff"),true)
 	rhythm.name = "DMRhythm"
 	control.add_child(rhythm)
-	var readiness := label("",14,GREEN,true)
+	var readiness := server_strong("",14,GREEN,true)
 	readiness.name = "DMWarmup"
 	control.add_child(readiness)
 	var skill_row := row(control,5)
@@ -503,14 +588,17 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 		var cell := PanelContainer.new()
 		cell.name="DMSkillCell%d"%i
 		cell.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		var skin := style(Color("#0b1c2a"),Color("#21575d"),5)
+		var skin := style(Color("#0b252a"),Color("#206e68"),7)
+		skin.set_corner_radius_all(9)
 		cell.add_theme_stylebox_override("panel",skin)
 		skill_row.add_child(cell)
-		var inner := stack(cell,1)
+		var skill_line := row(cell,6)
+		server_icon(skill_line,["AIM","STATS","FACEIT"][i],GREEN,20)
+		var inner := stack(skill_line,1)
 		var skill := label("",14,Color("#bfcee0"))
 		skill.name="DMSkillTitle%d"%i
 		inner.add_child(skill)
-		var value := label("",20,GREEN)
+		var value := server_strong("",21,GREEN)
 		value.name="DMSkillValue%d"%i
 		inner.add_child(value)
 	var gains := label("",14,Color("#bfcee0"),true)
@@ -520,13 +608,15 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	notice.name = "DMNotice"
 	control.add_child(notice)
 	if connected or ui.dm_waiting:
-		studio_button(control,localize(ui,"Покинуть сервер","Leave server") if connected else localize(ui,"Отменить очередь","Cancel queue"),Callable(ui,"_dm_leave"),"DMLeave",true)
+		var leave := studio_button(control,localize(ui,"Покинуть сервер","Leave server") if connected else localize(ui,"Отменить очередь","Cancel queue"),Callable(ui,"_dm_leave"),"DMLeave",true)
+		server_button_skin(leave,true)
 	else:
 		var play := studio_button(control,localize(ui,"Подключиться","Connect"),Callable(ui,"_dm_enter").bind(false),"DMJoin",true)
-		play.add_theme_font_size_override("font_size",17)
+		server_button_skin(play,true)
 		play.disabled = not DM.reason(ui.career).is_empty() or ui.match_busy
 		SharedSkin.set_button_hint(play,ui._t("Finish the current activity first.") if ui.match_busy else _why(ui,DM.reason(ui.career)))
 		var pro := action(control,localize(ui,"К про-игроку · ELITE","Join a pro · ELITE"),Callable(ui,"_dm_enter").bind(true),"DMJoinPro")
+		server_button_skin(pro,false)
 		pro.disabled = DM.tier(ui.career)!="ELITE" or not DM.reason(ui.career).is_empty() or ui.match_busy
 		SharedSkin.set_button_hint(pro,ui._t("Finish the current activity first.") if ui.match_busy else localize(ui,"Требуется тариф ELITE.","ELITE membership required.") if DM.tier(ui.career)!="ELITE" else _why(ui,DM.reason(ui.career)))
 	# Optional drill details belong below the full roster, never above it.
@@ -906,10 +996,11 @@ static func refresh(ui) -> void:
 		head=tree.create_item()
 		tree.set_meta("dm_rendered_columns",tree.columns)
 	var stripe := 0
+	var strong := UISizes.strong_font(tree.get_theme_font("font"))
 	for p in rows:
 		var item: TreeItem = existing[stripe] if reuse else tree.create_item(head)
 		for col in range(tree.columns-1):
-			item.set_custom_bg_color(col,Color("#192b43") if stripe%2==1 else Color("#101d2e"))
+			item.set_custom_bg_color(col,Color("#152137") if stripe%2==1 else Color("#0b1220"))
 		stripe+=1
 		var own: bool = p["id"]=="you"
 		var tint := PURPLE if own else (GREEN if bool(p.get("pro",false)) or s["legends"].has(str(p["id"])) else WHITE)
@@ -932,6 +1023,8 @@ static func refresh(ui) -> void:
 				# Reset base colors: weapon and HS exceptions are applied below.
 				item.set_custom_color(j,ink)
 		item.set_custom_bg_color(data.size()-1,membership_fill(member))
+		if not reuse:
+			for col in [1,3,data.size()-1]: item.set_custom_font(col,strong)
 		item.set_tooltip_text(data.size()-1,"CYBERSHOKE "+member)
 		var weapon_col := 2
 		if weapon in DM.WEAPONS:
@@ -1009,14 +1102,14 @@ static func refresh(ui) -> void:
 			category.text += " · HS "+_live_hs(selected_stat)
 			category.tooltip_text=localize(ui,"HS только с этим оружием за текущую сессию","HS only with this weapon in the current session")
 	var energy := root.find_child("DMEnergy",true,false) as Label
-	energy.text = localize(ui,"Энергия %d/100","Energy %d/100")%int(Calendar.state(c)["energy"])
+	energy.text = localize(ui,"Энергия %d / 100","Energy %d / 100")%int(Calendar.state(c)["energy"])
 	var fatigue_label := root.find_child("DMFatigue",true,false) as Label
 	if is_instance_valid(fatigue_label):
 		var fatigue_value := float(Form.ensure(c)["fatigue"])
 		fatigue_label.text=localize(ui,"Усталость %.0f/100","Fatigue %.0f/100")%fatigue_value
 		var fatigue_bar := root.find_child("DMFatigueBar",true,false) as ProgressBar
 		if is_instance_valid(fatigue_bar): fatigue_bar.value=fatigue_value
-		fatigue_label.add_theme_color_override("font_color",Color("#f0ad87") if fatigue_value>=35.0 else MUTED)
+		fatigue_label.add_theme_color_override("font_color",Color("#ffad6e") if fatigue_value>=35.0 else Color("#e6bc92"))
 	(root.find_child("DMEnergyBar",true,false) as ProgressBar).value = float(Calendar.state(c)["energy"])
 	var stat := root.find_child("DMSessionStats",true,false) as Label
 	var summary: Dictionary = active if connected else s["last_session"]
@@ -1026,6 +1119,8 @@ static func refresh(ui) -> void:
 		var value := root.find_child("DMLiveValue"+["K","D","KD","HS"][i],true,false) as Label
 		if is_instance_valid(value):
 			value.text="—" if summary.is_empty() else session_values[i]
+			if i==2:
+				value.add_theme_color_override("font_color",MUTED if summary.is_empty() else (GREEN if float(summary.get("k",0))>=maxf(1.0,float(summary.get("d",0))) else Color("#ff8b9b")))
 			if i==3: value.tooltip_text=localize(ui,"HS за всю сессию, включая смену оружия","HS for the whole session, including weapon changes")
 	if connected and int(active.get("target_minutes",0))>0:
 		stat.text += "\n"+localize(ui,"Осталось %d мин","%d min remaining")%maxi(0,int(active["target_minutes"])-int(active["minutes"]))
@@ -1035,7 +1130,8 @@ static func refresh(ui) -> void:
 		rhythm_label.visible = connected or not rhythm.is_empty()
 		rhythm_label.text = localize(ui,"Форма: ожидание первой перестрелки","Rhythm: waiting for first encounter") if rhythm.is_empty() else _rhythm_text(ui,rhythm)
 		if not rhythm.is_empty():
-			rhythm_label.modulate = Color(1.0,0.78,0.50) if rhythm.get("phase")=="FADING" else Color.WHITE
+			rhythm_label.modulate=Color.WHITE
+		rhythm_label.add_theme_color_override("font_color",Color("#ff8b9b") if rhythm.get("phase")=="FADING" else Color("#c59bff"))
 	var warmup := root.find_child("DMWarmup",true,false) as Label
 	if is_instance_valid(warmup):
 		var bonus := Form.dm_warmup_bonus(c)
