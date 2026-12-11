@@ -24,10 +24,35 @@ static func _notice(c: Dictionary,subject: String,slot: String,uid: String,recip
 	raw[key]={"subject":subject,"slot":slot,"uid":uid,"recipient":recipient,"at":(int(day)-1)*1440+int(minute)}
 	c[DISCLOSURE_PENDING]=raw
 
+# Invalidate outstanding primary requests when the ownership/consent boundary
+# changes, even if the same UID eventually returns from a loan. Only the
+# already materialized NPC inbox is touched; no new contacts or world scan.
+static func _invalidate_profile_requests(c: Dictionary,subject: String,slot: String,uid: String) -> void:
+	if subject=="you" or (not slot.is_empty() and slot!=subject): return
+	var root: Variant=c.get("link_private_inbox")
+	if not root is Dictionary or root.get("version")!=1 or not root.get("people") is Dictionary: return
+	var inbox: Variant=root["people"].get(Identity.uid_for(subject))
+	if not inbox is Dictionary or inbox.get("owner_uid")!=Identity.uid_for(subject): return
+	var threads: Variant=inbox.get("dm_threads")
+	var feed: Variant=inbox.get("dialogue_feed")
+	if not threads is Dictionary or not feed is Array: return
+	# Feed and thread rows may be separate after JSON reload.
+	var ledgers: Array=[feed]
+	for rows in threads.values():
+		if rows is Array: ledgers.append(rows)
+	for ledger in ledgers:
+		for row in ledger:
+			if not row is Dictionary or row.is_read_only() or row.get("source")!="DIRECT" or not row.has("link_request_uid"): continue
+			if not uid.is_empty() and row.get("link_request_uid")!=uid: continue
+			# An empty captured UID fails closed when the delayed read arrives.
+			row["link_request_uid"]=""
+
 # Copy-on-write: account deletion can operate on a shallow staged career.
 # Do not mutate the live queue before its SaveManager transaction commits.
+# NPC transfer transactions already deep-copy their career.
 static func cancel_pending(c: Dictionary,subject: String,slot: String="",uid: String="") -> void:
 	if c.is_read_only() or Identity.uid_for(subject).is_empty(): return
+	_invalidate_profile_requests(c,subject,slot,uid)
 	var raw: Variant=c.get(DISCLOSURE_PENDING)
 	if not raw is Dictionary: return
 	var remaining: Dictionary=raw.duplicate()
