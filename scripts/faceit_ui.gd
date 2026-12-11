@@ -3078,6 +3078,7 @@ static func friendship_history_panel(ui,parent: Control,id: String,current_teamm
 	_connection_chip(ui,bond_row,("ДОВЕРИЕ %d" if ru else "TRUST %d") % trust,Color("#83d5b5") if trust>=50 else Color("#aeb8c6"))
 	_connection_chip(ui,bond_row,("ХИМИЯ %d" if ru else "CHEMISTRY %d") % chemistry,Color("#8fc9ed"))
 	_connection_chip(ui,bond_row,("НАПРЯЖЕНИЕ %d" if ru else "TENSION %d") % tension,Color("#e6a16c") if tension>=35 else Color("#aeb8c6"))
+	_connection_chip(ui,bond_row,"СВЯЗЬ СТАБИЛЬНА" if ru and bool(history.get("active",false)) else ("ЕСТЬ НАПРЯЖЕНИЕ" if ru else ("RELATIONSHIP STABLE" if bool(history.get("active",false)) else "RELATIONSHIP STRAINED")),Color("#83d5b5") if bool(history.get("active",false)) else Color("#e6a16c"))
 	panel.add_child(bond_row)
 
 	var stats := GridContainer.new()
@@ -3085,7 +3086,7 @@ static func friendship_history_panel(ui,parent: Control,id: String,current_teamm
 	stats.add_theme_constant_override("h_separation",6)
 	stats.add_theme_constant_override("v_separation",6)
 	stats.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	_friendship_stat(ui,stats,"ДРУЖБА · ДНЕЙ" if ru else "FRIENDSHIP · DAYS",str(int(history.get("days",0))),Color("#e9c27b"))
+	_friendship_stat(ui,stats,"ДНЕЙ ДРУЖБЫ" if ru else "FRIENDSHIP AGE",str(int(history.get("days",0))),Color("#e9c27b"))
 	_friendship_stat(ui,stats,"СОВМЕСТНЫЕ МАТЧИ" if ru else "MATCHES TOGETHER",str(int(history.get("matches",0))),Color("#8fc9ed"))
 	_friendship_stat(ui,stats,"ДНИ ОБЩЕНИЯ" if ru else "DAYS IN CONTACT",str(int(history.get("contact_days",0))),Color("#83d5b5"))
 	_friendship_stat(ui,stats,"УРОВЕНЬ СВЯЗИ" if ru else "FRIENDSHIP LEVEL",str(level)+"/4",Color("#c1a8f3"))
@@ -3168,7 +3169,7 @@ static func friendship_history_panel(ui,parent: Control,id: String,current_teamm
 	var event_heading: Label=ui._label("ХРОНИКА ОТНОШЕНИЙ" if ru else "RELATIONSHIP TIMELINE",11,WHITE,true)
 	event_heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	event_header.add_child(event_heading)
-	event_header.add_child(ui._label("%d %s" % [events.size(),"СОБЫТИЙ" if ru else "EVENTS"],10,MUTED,true))
+	event_header.add_child(ui._label(("СОБЫТИЯ · %d" if ru else "EVENTS · %d") % events.size(),10,MUTED,true))
 	event_section.add_child(event_header)
 	var shown := 0
 	for event in events:
@@ -3338,7 +3339,14 @@ static func friendship_controls(ui,parent: Control,id: String) -> void:
 	var trust := int(Dialogue.bond(state,id).get("trust",40))
 	parent.add_child(ui._label(("%s: %d · %s: %d/100" if ru else "%s: %d · %s: %d/100") % [("ИГРАЛИ ВМЕСТЕ" if ru else "GAMES TOGETHER"),played,("ДОВЕРИЕ" if ru else "TRUST"),trust],11,MUTED,false))
 	if status in ["DECLINED","EXPIRED","CANCELLED","FRIENDSHIP ENDED"]:
-		parent.add_child(ui._label(("ПОСЛЕДНИЙ ЗАПРОС: " if ru else "LAST REQUEST: ")+status,10,MUTED,false))
+		var status_text := status
+		if ru:
+			match status:
+				"DECLINED": status_text="ОТКЛОНЁН"
+				"EXPIRED": status_text="ИСТЁК"
+				"CANCELLED": status_text="ОТМЕНЁН"
+				"FRIENDSHIP ENDED": status_text="ДРУЖБА ПРЕКРАЩЕНА"
+		parent.add_child(ui._label(("ПОСЛЕДНИЙ ЗАПРОС: " if ru else "LAST REQUEST: ")+status_text,10,MUTED,false))
 
 
 static func sorted_friends(s: Dictionary) -> Array:
