@@ -42,13 +42,29 @@ static func level(elo: int) -> int:
 static func label(elo: int) -> String:
 	return "ELITE" if elo >= ELITE_ELO else "LVL %d" % level(elo)
 
-# Professional contract status is a career identity, not a FACEIT product
-# or Elo rank. Prefer the authoritative club-market roster over stale life tags.
+# A single career identity label is shared by social cards and profile headers.
+# FACEIT level remains a separate competitive rating and never replaces a pro contract.
 static func professional_label(c: Dictionary,id: String) -> String:
 	if id.is_empty():
-		return ""
+		return "FREE AGENT"
+	if id=="you":
+		var pro: Dictionary=c.get("pro_career",{}) if c.get("pro_career",{}) is Dictionary else {}
+		var contract: Dictionary=pro.get("contract",{}) if pro.get("contract",{}) is Dictionary else {}
+		if not contract.is_empty():
+			var tier:=str(contract.get("tier","T3")).to_upper()
+			if tier in ["T1","T2","T3"]:
+				return tier+" PRO"
+		var amateur: Dictionary=pro.get("amateur",{}) if pro.get("amateur",{}) is Dictionary else {}
+		if not amateur.is_empty() and not bool(amateur.get("archived",false)):
+			return "ACADEMY"
+		return "FREE AGENT"
+
+	var person:=Accounts.owner(c,id)
+	if person.is_empty():
+		return "FREE AGENT"
 	var market: Dictionary=c.get("club_market",{}) if c.get("club_market",{}) is Dictionary else {}
 	var clubs: Dictionary=market.get("clubs",{}) if market.get("clubs",{}) is Dictionary else {}
+	# The actual market roster wins over career_life tags, which may lag a transfer.
 	for tag in clubs:
 		var club: Dictionary=clubs[tag] if clubs[tag] is Dictionary else {}
 		var roster: Variant=club.get("roster",[])
@@ -58,17 +74,23 @@ static func professional_label(c: Dictionary,id: String) -> String:
 			if entry is Dictionary and str(entry.get("id",""))==id:
 				var tier:=clampi(int(club.get("tier",0)),0,2)
 				return ["T3 PRO","T2 PRO","T1 PRO"][tier]
-	if id=="you":
-		var contract: Dictionary=c.get("pro_career",{}).get("contract",{}) if c.get("pro_career",{}) is Dictionary else {}
-		var tag:=str(contract.get("tag",""))
-		if not tag.is_empty() and clubs.has(tag):
-			var tier:=clampi(int(clubs[tag].get("tier",0)),0,2)
-			return ["T3 PRO","T2 PRO","T1 PRO"][tier]
-	return ""
+	var life: Dictionary=person.get("career_life",{}) if person.get("career_life",{}) is Dictionary else {}
+	var tag:=str(life.get("club",""))
+	if not tag.is_empty():
+		var club: Dictionary=clubs.get(tag,{}) if clubs.get(tag,{}) is Dictionary else {}
+		if not club.is_empty():
+			return ["T3 PRO","T2 PRO","T1 PRO"][clampi(int(club.get("tier",0)),0,2)]
+		# Older saves can have the career-life tag before market migration.
+		for division in load("res://scripts/game_data.gd").scene_rosters():
+			for candidate in division.get("teams",[]):
+				if str(candidate.get("tag",""))==tag:
+					return str(division.get("tier_name","T3")).to_upper()+" PRO"
+	if not str(life.get("mix","")).is_empty():
+		return "ACADEMY"
+	return "FREE AGENT"
 
 static func player_status_label(c: Dictionary,id: String,elo: int) -> String:
-	var pro_status:=professional_label(c,id)
-	return pro_status if not pro_status.is_empty() else label(elo)
+	return professional_label(c,id)
 
 static func next_elo(elo: int) -> int:
 	var current := level(elo)
