@@ -429,19 +429,30 @@ func feed(career: Dictionary, filter: String) -> Array:
 	if filter=="ALL":
 		return games.slice(0,LIMIT)
 	var rows: Array = []
+	var followed: Array = state(career)["following"] if filter=="FOLLOWING" else []
+	# Preserve the order produced by all_games(). For read-only filters,
+	# nothing past the last visible match can affect the feed.
 	for game in games:
 		var lobby: Dictionary = game["lobby"]
-		var include := filter=="TOP ELO" and (float(lobby["our_avg"])+float(lobby["enemy_avg"]))/2.0>=2500.0
-		for p in lobby["ours"]+lobby["theirs"]:
-			if filter=="FRIENDS" and Rules.is_friend(career,str(p["id"])):
-				include = true
-			if filter=="PROFESSIONALS" and not str(p.get("career_life",{}).get("club","")).is_empty():
-				include = true
-			if filter=="FOLLOWING" and is_following(career,str(p["id"])):
-				include = true
-		if include:
-			rows.append(game)
-	return rows.slice(0,LIMIT)
+		var include := false
+		match filter:
+			"TOP ELO":
+				include = (float(lobby["our_avg"])+float(lobby["enemy_avg"]))/2.0>=2500.0
+			"PROFESSIONALS","FOLLOWING":
+				for side in ["ours","theirs"]:
+					for p in lobby[side]:
+						if (not str(p.get("career_life",{}).get("club","")).is_empty() if filter=="PROFESSIONALS" else Accounts.owner_id(str(p["id"])) in followed):
+							include=true
+							break
+					if include: break
+			"FRIENDS":
+				# is_friend resolves due social requests as well as reading them.
+				# Retain its complete original traversal and side effects.
+				for p in lobby["ours"]+lobby["theirs"]:
+					if Rules.is_friend(career,str(p["id"])): include=true
+		if include and rows.size()<LIMIT: rows.append(game)
+		if filter!="FRIENDS" and rows.size()>=LIMIT: break
+	return rows
 
 
 func find_game(career: Dictionary, id: String) -> Dictionary:
