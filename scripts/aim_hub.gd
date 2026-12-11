@@ -177,13 +177,17 @@ static func evening_boundaries() -> Array:
 	for minute in range(1020,1381,15): points.append(minute)
 	return points
 
-# Return the next persisted round boundary for an unattended NPC-only cup.
-# Human brackets remain interactive and are deliberately not auto-advanced.
-# The calendar uses this absolute timestamp to keep large skips from delaying
-# a round until the next evening or midnight refresh.
-static func next_unattended_boundary(c: Dictionary,after: int) -> int:
+# Return the next persisted AIM event boundary: NPC-only bracket rounds or
+# the deadline at which an unattended human cup must forfeit and release its
+# NPC opponent. The calendar uses absolute timestamps across midnight.
+static func next_event_boundary(c: Dictionary,after: int) -> int:
 	var next := -1
-	var events: Variant=state(c).get("daily_cups",[])
+	var s:=state(c)
+	var human_cup: Dictionary=s.get("cup",{}) if s.get("cup",{}) is Dictionary else {}
+	if human_cup.get("status","")=="ACTIVE" and not _cup_match_in_progress:
+		var deadline:=deadline_stamp(human_cup)
+		if deadline>after: next=deadline
+	var events: Variant=s.get("daily_cups",[])
 	if not events is Array: return next
 	for reg in events:
 		if not reg is Dictionary or str(reg.get("status",""))!="STARTED": continue
