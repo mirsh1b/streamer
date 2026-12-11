@@ -548,6 +548,9 @@ static func npc_profile(c: Dictionary, id: String) -> Dictionary:
 		return {}
 	var view := p.duplicate()
 	view.erase("_npc_account_intents")
+	view.erase("link_faceit_public_uid")
+	view.erase("link_private_uid")
+	view.erase("link_public_uid")
 	# The physical owner supplies ability and condition; the selected account
 	# supplies all public FACEIT counters and social data, including aliases.
 	for key in ACCOUNT_KEYS:

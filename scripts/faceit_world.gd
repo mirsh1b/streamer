@@ -1,4 +1,5 @@
 extends RefCounted
+const LinkConnections = preload("res://scripts/link_faceit_connections.gd")
 const MatchIdentity = preload("res://scripts/identity_match_session.gd")
 const BackgroundIdentity = preload("res://scripts/identity_background_settlement.gd")
 const BackgroundReceipt = preload("res://scripts/identity_background_receipt.gd")
@@ -148,6 +149,7 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable(), ge
 			career["faceit_players"] = players
 			for slot in range(old_size,POPULATION):
 				var added := Generations.newcomer(career,slot,int(career.get("day",1))) if Generations.retired(career,Streamers.identity(slot)) else _streamer(career,slot)
+				LinkConnections.initialize_npc(added)
 				players.append(added)
 				if Special.is_identity(str(added["id"])) or Streamers.roster_profile(str(added["id"])).has("legend_stats") or (slot>=PRE_EXPANSION_POPULATION and str(added["id"])==Streamers.seed_identity(slot)):
 					var account_state := Accounts.state(career)
@@ -225,6 +227,9 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable(), ge
 		_rebalance_existing(career)
 		_seed_account_buyers(career, false)
 		Accounts.ensure_npcs(career)
+		if not bool(career.get("link_npc_connections_v1",false)):
+			for person in players: LinkConnections.initialize_npc(person)
+			career["link_npc_connections_v1"]=true
 		AntiCheat.initialize(career)
 		_migrate_npc_sleep(career)
 		if not bool(career.get("chronicle_v1",false)):
@@ -279,6 +284,8 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable(), ge
 			Balance.seed_profile(player)
 		generated.append(player)
 	# Publish the base first so nickname collision checks see every existing player.
+	for person in generated: LinkConnections.initialize_npc(person)
+	career["link_npc_connections_v1"]=true
 	career["faceit_players"] = generated
 	for slot in range(BASE_POPULATION,POPULATION):
 		var old: Dictionary = previous.get(slot,{})

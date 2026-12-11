@@ -1,4 +1,5 @@
 extends RefCounted
+const LinkConnections = preload("res://scripts/link_faceit_connections.gd")
 const Injuries = preload("res://scripts/player_injuries.gd")
 const Chronicle = preload("res://scripts/npc_career_history.gd")
 const Special = preload("res://scripts/special_npc.gd")
@@ -154,6 +155,7 @@ static func newcomer(c: Dictionary, slot: int, day: int) -> Dictionary:
 	Roles.init_profile(p)
 	Form.ensure(p)
 	p.erase("day")
+	LinkConnections.initialize_npc(p)
 	p["career_life"]={"birth_day":int(development["birth_day"]),"talent":Attributes.talent_rate(development),"form":0.0,"club":"","mix":"","relations":{},"training":0,"pro_maps":0,"pro_wins":0,"pro_rating_sum":0.0,"peak_elo":elo,"events":[],"joined":day,"offer":{},"released_day":0}
 	return p
 

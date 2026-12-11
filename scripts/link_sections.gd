@@ -1,4 +1,5 @@
 extends RefCounted
+const LinkConnections = preload("res://scripts/link_faceit_connections.gd")
 
 const Rules = preload("res://scripts/faceit_rules.gd")
 const World = preload("res://scripts/faceit_world.gd")
@@ -478,7 +479,7 @@ static func general(ui, body: Control, s: Dictionary, group: String, joined: boo
 	input.text_changed.connect(func(value): send.disabled=not input.editable or str(value).strip_edges().is_empty())
 	input.text_submitted.connect(func(_value): submit.call())
 
-# LINK account connections are private owner settings, not observer knowledge.
+# LINK connections stay private until the owner explicitly publishes them.
 # Store the UID marker on the existing owned inventory row. Sale/deletion
 # removes that row; Trade._put creates a new row without this marker.
 const LINK_ACCENTS := [Color("#ac92ff"),Color("#55e0da"),Color("#f5a46f"),Color("#ed8ebf")]
@@ -525,7 +526,26 @@ static func _link_change(ui,slot: String,expected_uid: String,connect: bool) -> 
 		account["link_private_uid"]=expected_uid
 	else:
 		account.erase("link_private_uid")
+		account.erase("link_public_uid")
 	ui._save_faceit_social()
+
+static func _link_publish(ui,slot: String,expected_uid: String,publish: bool) -> void:
+	if _link_busy(ui): return
+	var c: Dictionary=ui.career
+	var account: Variant=Accounts.state(c)["own"].get(slot)
+	if not account is Dictionary or account.get("account_uid","")!=expected_uid: return
+	if publish:
+		if not Channels.state(c)["registered"] or not _link_connected(c,slot) or not ui._faceit_can_resume() or Accounts.active_id(c)!=slot: return
+		account["link_public_uid"]=expected_uid
+	else:
+		account.erase("link_public_uid")
+	ui._save_faceit_social()
+
+static func faceit_connection(c: Dictionary,profile: Dictionary) -> bool:
+	var id := str(profile.get("id",""))
+	if id=="you":
+		return bool(Channels.state(c)["registered"]) and Accounts.signed_in(c) and _link_connected(c,Accounts.active_id(c))
+	return LinkConnections.npc_connected(profile)
 
 static func _identity_banner(index: int,design: int=0) -> Texture2D:
 	index=clampi(index,0,LINK_ACCENTS.size()-1)
@@ -590,7 +610,8 @@ static func _identity_account(ui,parent: Control,slot: String,account: Dictionar
 	card.add_child(status)
 	chip(status,loc(ui,"ПРИВЯЗАН","CONNECTED") if connected else loc(ui,"НЕ ПРИВЯЗАН","NOT CONNECTED"),CYAN if connected else MUTED)
 	if active: chip(status,loc(ui,"ВХОД ВЫПОЛНЕН","SIGNED IN"),Color("#8cdfaf"))
-	if connected: chip(status,loc(ui,"ПРИВАТНО","PRIVATE"),PURPLE)
+	var published := connected and LinkConnections.own_public(account)
+	if connected: chip(status,loc(ui,"ПУБЛИЧНО","PUBLIC") if published else loc(ui,"ПРИВАТНО","PRIVATE"),CYAN if published else PURPLE)
 	var wins: Variant=Accounts.value(c,slot,"wins",null)
 	var losses: Variant=Accounts.value(c,slot,"losses",null)
 	if (wins is int or wins is float) and (losses is int or losses is float) and float(wins)>=0.0 and float(losses)>=0.0 and float(wins)+float(losses)>0.0:
@@ -622,6 +643,11 @@ static func _identity_account(ui,parent: Control,slot: String,account: Dictionar
 	action.disabled=action.disabled or _link_busy(ui) or (not connected and (not eligible or not registered or not active))
 	action.tooltip_text=loc(ui,"Личная привязка. Не публикует связь между аккаунтами.","Private connection. Does not publish account relationships.") if not action.disabled else loc(ui,"Для привязки войди в этот аккаунт FACEIT и создай профиль LINK.","Sign into this FACEIT account and register LINK before connecting.")
 	LinkVisuals.decorate(action,"LINK",CYAN if connected else PURPLE,18)
+	if connected:
+		var visibility := button(ui,card,loc(ui,"Скрыть связь с LINK","Hide LINK connection") if published else loc(ui,"Показывать LINK в FACEIT","Show LINK on FACEIT"),_link_publish.bind(ui,slot,uid,not published),PURPLE)
+		visibility.name="LinkAccountVisibility_"+slot
+		visibility.disabled=visibility.disabled or _link_busy(ui) or (not published and (not active or not registered or not eligible))
+		visibility.tooltip_text=loc(ui,"Публичная связь раскрывает только этот аккаунт. Остальные связи остаются приватными.","A public connection reveals only this account. Other connections remain private.")
 	if active and eligible:
 		var open_profile:=button(ui,card,loc(ui,"Открыть профиль FACEIT ↗","Open FACEIT profile ↗"),Callable(ui,"_open_profile").bind("you","FACEIT"),accent)
 		open_profile.disabled=open_profile.disabled or _link_busy(ui)
@@ -699,7 +725,7 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	parent.add_child(cards)
 	var face := _identity_card(cards,Color("#df9164"))
 	label(face,"FACEIT",18,Color("#df9164"))
-	if not bool(p.get("faceit_no_account",false)):
+	if LinkConnections.npc_connected(p):
 		var face_rating: Variant=p.get("elo",null)
 		var rating_row := HBoxContainer.new()
 		face.add_child(rating_row)
@@ -709,7 +735,7 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 		label(face,loc(ui,"Соревновательный аккаунт · 5×5","Competitive account · 5v5"),13,MUTED)
 		button(ui,face,loc(ui,"Открыть FACEIT ↗","Open FACEIT ↗"),Callable(ui,"_open_profile").bind(id,"FACEIT"),Color("#df9164"))
 	else:
-		label(face,loc(ui,"Нет аккаунта","No account"),14,MUTED)
+		label(face,loc(ui,"FACEIT не привязан","FACEIT not linked"),14,MUTED)
 	_mode_connections(ui,cards,id,p)
 	var bio_data: Dictionary=load("res://scripts/player_bio.gd").describe(p,str(ui.ui_language))
 	var bio_text := str(bio_data.get("text","")).strip_edges()
@@ -1067,7 +1093,7 @@ static func identity(ui, parent: Control) -> void:
 	var privacy:=_identity_card(right,PURPLE)
 	label(privacy,loc(ui,"Приватность и личность","Privacy & identity"),19)
 	chip(privacy,loc(ui,"ТОЛЬКО ТЕБЕ","ONLY YOU"),PURPLE)
-	label(privacy,loc(ui,"Привязки сохраняются в карьере и не публикуются другим игрокам. Они не объединяют ELO, друзей или историю матчей. Личные диалоги и приглашения пока работают через текущий FACEIT-профиль.","Connections are saved in the career and are not published to other players. Elo, friends and match history remain separate. Private messages and invites still use the current FACEIT profile."),13,MUTED)
+	label(privacy,loc(ui,"Привязки приватны по умолчанию. Ты можешь отдельно опубликовать связь конкретного аккаунта. ELO, друзья и история матчей не объединяются. Диалоги и приглашения работают через текущий FACEIT-профиль.","Connections are private by default. You can publish a specific account connection separately. Elo, friends and match history remain separate. Messages and invites use the current FACEIT profile."),13,MUTED)
 
 static func hq(ui, parent: Control) -> void:
 	var tabs := HBoxContainer.new()

@@ -400,6 +400,31 @@ static func profile_banner(ui, profile: Dictionary, rank: int, club_tag: String 
 		buttons.add_child(team_link)
 	for control in buttons.get_children():
 		if control is Button: ProfileHUD.button(ui,control,control.name!="FaceitProfileTeamLink" and str(profile["id"])!="you")
+	# Resolve the current account at click time. No owner lookup for aliases.
+	var link_ui = load("res://scripts/link_sections.gd")
+	var linked: bool=link_ui.faceit_connection(ui.career,profile)
+	var link_id := str(profile["id"])
+	var link := Button.new()
+	link.name="FaceitProfileLink"
+	link.text=words(ui,"LINK profile ↗","Профиль LINK ↗") if linked else words(ui,"LINK not linked","LINK не привязан")
+	link.icon=Art.nav_icon("LINK",false)
+	link.add_theme_constant_override("icon_max_width",17)
+	link.expand_icon=true
+	link.custom_minimum_size=Vector2(145,30)
+	link.disabled=not linked or ui.match_busy or ui.activity_busy or ui.planner_running or ui.room_open or ui.role_selecting or ui.dm_waiting
+	link.tooltip_text=words(ui,"Open linked identity","Открыть привязанный профиль личности") if linked else words(ui,"No public connection for this account","У этого аккаунта нет доступной привязки LINK")
+	buttons.add_child(link)
+	ProfileHUD.button(ui,link,false)
+	var accent := Color("#b39aff") if linked else Color("#91a6be")
+	for state in ["normal","hover","pressed","disabled"]:
+		var ink := accent if state=="hover" and linked else accent.darkened(0.55)
+		link.add_theme_stylebox_override(state,ui._make_style(Color("#20283c") if linked else Color("#142131"),ink,6))
+	link.add_theme_color_override("font_color",accent)
+	link.add_theme_color_override("font_disabled_color",Color("#91a6be"))
+	link.pressed.connect(func():
+		if ui.active_page!="PROFILE" or ui.profile_id!=link_id or not ui.faceit_workspace: return
+		var current := World.profile(ui.career,link_id)
+		if link_ui.faceit_connection(ui.career,current): ui._open_link_identity(link_id))
 	var elo_box := VBoxContainer.new()
 	elo_box.custom_minimum_size.x=124 if compact else 160
 	elo_box.size_flags_vertical=Control.SIZE_SHRINK_CENTER
