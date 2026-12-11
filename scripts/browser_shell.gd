@@ -1075,6 +1075,7 @@ func _update(force: bool = false) -> void:
 					retained_button.custom_minimum_size.x = tab_width(str(id))-TAB_CHROME_WIDTH
 					retained_button.add_theme_stylebox_override("normal",tab_skin(site==id,retained_accent))
 					retained_button.add_theme_stylebox_override("hover",tab_skin(site==id,retained_accent,true))
+					retained_button.add_theme_stylebox_override("pressed",tab_skin(true,retained_accent))
 					retained_button.add_theme_color_override("font_color",tab_text_color(site==id,retained_accent))
 					retained_button.add_theme_color_override("font_hover_color",tab_text_color(site==id,retained_accent).lightened(0.10))
 				if is_instance_valid(retained_close):
