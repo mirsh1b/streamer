@@ -782,7 +782,7 @@ const STREAMER_PEERS := ["s1mple","deko","aunkere","stewie2k","pimp","n0thing","
 const TEAM_TOPICS := ["LOSS","DRY","HALF","MATCH_POINT","COMEBACK","STREAK","ECO","PISTOL","FLASH","TRADE","SAVE"]
 const SHORT := [["некст",null],["ок, дальше",null],["го дальше",null],["собрались",null]]
 const PRAISE := [["сильно, {name}",null],["хорош, {name}",null],["{name}, красава",null],["найс {name}",null]]
-const GREET := [[null,"gl hf, {name}"],["ку, {name}",null],["{name}, удачи",null],["привет, {name}",null]]
+const GREET := [["gl hf, {name}",null],["ку, {name}",null],["{name}, удачи",null],["привет, {name}",null]]
 
 static func is_peer(handle: String) -> bool:
 	return handle in STREAMER_PEERS
@@ -857,14 +857,14 @@ static func render(words: Dictionary,voice: Dictionary,topic: String,channel: St
 # V5 delivery: use the frozen individual parameters, never current roster
 # data. These are fictional language preferences, not real-person diagnoses.
 const REPLY_FORMS := {
-	"HELLO":[["ку, {name}",null],[null,"gl hf, {name}"],["удачи, {name}",null]],
+	"HELLO":[["ку, {name}",null],["gl hf, {name}",null],["удачи, {name}",null]],
 	"PRAISE":[["спс, {name}",null],["спасибо, {name}",null],["ценю, {name}",null]],
 	"THANKS":[["нз, {name}",null],["без проблем, {name}",null],["всё норм, {name}",null]],
 	"APOLOGY":[["бывает, {name}",null],["всё ок, {name}",null],["принял, {name}",null]],
 	"ENCOURAGE":[["да, {name}, играем",null],["согласен, {name}",null],["до конца, {name}",null]],
 	"HELP":[["нз, {name}",null],["норм, {name}",null],["вместе, {name}",null]],
 	"FRIEND":[["после игры, {name}",null],["гляну потом, {name}",null],["пока играем, {name}",null]],
-	"FAN":[["спасибо, {name}",null],["ценю, {name}",null],[null,"gl, {name}"]]
+	"FAN":[["спасибо, {name}",null],["ценю, {name}",null],["gl, {name}",null]]
 }
 const TEAM_CLOSERS := {
 	"DISCIPLINE":[["без лишнего риска",null],["по закупке смотрим",null]],
