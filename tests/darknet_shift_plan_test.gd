@@ -73,6 +73,10 @@ func _initialize()->void:
 	assert(not S.has_session({"day":2,"windows":[{"start":1260,"end":1350}]},3))
 	assert(not S.has_session({"day":2,"start":1400,"end":1500},2))
 	assert(S.has_session({"day":2,"start":1200,"end":1290},2))
+	var invalid: Dictionary={"day":2,"windows":[null,"bad",{"start":1200},{"start":1200.5,"end":1320},{"start":1300,"end":1500},{"start":1200,"end":1260}]}
+	assert(not S.has_session(invalid,2) and not S.inside(invalid,2,1220))
+	var valid: Dictionary=JSON.parse_string(JSON.stringify({"day":2,"windows":[null,{"start":1200,"end":1290}]}))
+	assert(S.has_session(valid,2) and S.inside(valid,2,1200) and not S.inside(valid,2,1290))
 	print("PASS contiguous capacity: ",capacity_cases)
 	print("PASS intensive shift combinations: ",intensive_checked)
 	print("PASS shift planning across 1825 days: ",checked," pair-days; planned=",planned," no_overlap=",no_overlap)
