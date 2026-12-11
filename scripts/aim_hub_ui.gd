@@ -702,9 +702,59 @@ static func _profile_available_width(ui) -> float:
 	return scroll.size.x-32.0 if is_instance_valid(scroll) and scroll.size.x>0.0 else ui.get_viewport_rect().size.x-32.0
 
 # Public competition results only; private decision traits stay hidden.
+static func _profile_cup_career(ui,parent:Control,id:String) -> void:
+	var book := Aim.cup_career_report(ui.career,id)
+	if book.is_empty(): return
+	var card := _profile_card(parent,GOLD)
+	card.name="AimProfileCupCareer"
+	_profile_caption(card,_localized(ui,"CUP CAREER","ТУРНИРНАЯ КАРЬЕРА"),GOLD)
+	card.add_child(label(_localized(ui,"Recorded since ","Учёт с ")+Calendar.date_text(int(book.get("since",1))),11,MUTED,true))
+	var picker := OptionButton.new()
+	picker.name="AimCupCareerPeriod"
+	picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	card.add_child(picker)
+	picker.add_item(_localized(ui,"All recorded results","Все зафиксированные результаты"))
+	var months: Dictionary=book.get("months",{})
+	var keys: Array=months.keys()
+	keys.sort_custom(func(x,y): return int(x)>int(y))
+	for key in keys: picker.add_item(ProfileDates.month_title(int(key),ui.ui_language))
+	var content := column(card,4)
+	var render := func(index:int):
+		for child in content.get_children():
+			content.remove_child(child)
+			child.queue_free()
+		var totals: Dictionary=book.get("total",{}) if index==0 else months.get(keys[index-1],{})
+		var titles := int(totals.get("titles",0))
+		var entries := int(totals.get("entered",0))
+		var grid := GridContainer.new()
+		grid.columns=2
+		grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		grid.add_theme_constant_override("h_separation",5)
+		grid.add_theme_constant_override("v_separation",5)
+		content.add_child(grid)
+		_profile_metric(grid,_localized(ui,"Titles","Титулы"),str(titles),GOLD)
+		_profile_metric(grid,_localized(ui,"Finals","Финалы"),str(int(totals.get("finals",0))),WHITE)
+		_profile_metric(grid,_localized(ui,"Cups","Участий"),str(entries),VIOLET)
+		_profile_metric(grid,_localized(ui,"Match wins","Победы"),str(int(totals.get("wins",0))),GREEN)
+		line(content,_localized(ui,"Title rate","Доля титулов"),"%.1f%%"%(100.0*float(titles)/maxi(1,entries)),GOLD)
+		line(content,_localized(ui,"Prizes","Призовые"),"$%d"%int(totals.get("prizes",0)),GREEN)
+		line(content,_localized(ui,"Entry fees","Взносы"),"$%d"%int(totals.get("fees",0)),MUTED)
+		var net := int(totals.get("prizes",0))-int(totals.get("fees",0))
+		line(content,_localized(ui,"Net earnings","Чистый доход"),("+$%d"%net) if net>=0 else ("−$%d"%absi(net)),GREEN if net>0 else RED if net<0 else MUTED)
+		line(content,_localized(ui,"Best prize","Лучший выигрыш"),"$%d"%int(totals.get("best_prize",0)),GOLD)
+		var largest := int(totals.get("largest_title",0))
+		if largest>0: line(content,_localized(ui,"Largest title field","Крупнейший выигранный кубок"),str(largest),GOLD)
+		if index==0:
+			for mode in Aim.MODES:
+				var record: Dictionary=book.get("modes",{}).get(mode,{})
+				if not record.is_empty():
+					line(content,mode,_localized(ui,"%d titles / %d cups","%d титулов / %d кубков")%[int(record.get("titles",0)),int(record.get("entered",0))],_profile_mode_ink(mode))
+	picker.item_selected.connect(render)
+	render.call(0)
+
 static func _profile_cup_experience(ui,parent:Control,id:String,days:int) -> void:
-	if id=="you": return
-	var saved: Variant=ui.career.get("aim_hub",{}).get("npc_stats",{}).get(id,{}).get("recent_cups",[])
+	var aim: Dictionary=ui.career.get("aim_hub",{})
+	var saved: Variant=aim.get("recent_cups",[]) if id=="you" else aim.get("npc_stats",{}).get(id,{}).get("recent_cups",[])
 	if not saved is Array: return
 	var today := int(ui.career.get("day",1))
 	var entries: Array=[]
@@ -811,6 +861,7 @@ static func _platform_profile(ui, page: Control) -> void:
 		_profile_modes(ui,left,report)
 		var right := column(layout,6)
 		_profile_performance(ui,right,report,days)
+		_profile_cup_career(ui,right,id)
 		_profile_cup_experience(ui,right,id,days)
 		_profile_history(ui,right,report)
 	period.item_selected.connect(render)
