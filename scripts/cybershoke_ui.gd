@@ -1203,6 +1203,12 @@ static func _group_name(ui,key: String) -> String:
 	var en: String = {"AGGRESSIVE":"Aggressive","SNIPER":"Snipers (AWP)","PASSIVE":"Positional / passive","PRO":"Professionals","PEER":"Similar Elo (±200)"}.get(key,key)
 	return localize(ui,ru,en)
 
+static func _profile_card_ignore_mouse(node: Node) -> void:
+	if node is Control:
+		(node as Control).mouse_filter=Control.MOUSE_FILTER_IGNORE
+	for child in node.get_children():
+		_profile_card_ignore_mouse(child)
+
 static func _build_duel_analytics(ui,root: Control) -> void:
 	var totals := DM.opponent_analysis(ui.career)
 	var layout := studio_layout(ui,root)
@@ -1272,7 +1278,20 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 	picker.clip_text=true
 	picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	filters.add_child(picker)
-	var duel_card := studio_panel(rival_box,Color("#121823"),EDGE,10)
+	# The matchup itself is a single, clear profile link: the whole card
+	# opens the selected opponent's CYBERSHOKE profile, not a generic profile.
+	var duel_action := Button.new()
+	duel_action.name="DMRivalMatchupProfile"
+	duel_action.focus_mode=Control.FOCUS_NONE
+	duel_action.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	duel_action.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	duel_action.tooltip_text="Открыть профиль игрока в CYBERSHOKE"
+	duel_action.add_theme_stylebox_override("normal",style(Color("#121823"),EDGE,10))
+	duel_action.add_theme_stylebox_override("hover",style(Color("#18283a"),STUDIO_MINT,10))
+	duel_action.add_theme_stylebox_override("pressed",style(Color("#1b3544"),STUDIO_MINT,10))
+	duel_action.add_theme_stylebox_override("disabled",style(Color("#121823"),EDGE,10))
+	rival_box.add_child(duel_action)
+	var duel_card := studio_panel(duel_action,Color("#121823"),EDGE,10)
 	var matchup := row(duel_card,16)
 	matchup.alignment=BoxContainer.ALIGNMENT_CENTER
 	var own_avatar := studio_portrait(matchup,ui.career,"you",68)
@@ -1288,6 +1307,9 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 	var kd_label := label("",15,GREEN)
 	kd_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	center.add_child(kd_label)
+	var profile_hint := label("ОТКРЫТЬ ПРОФИЛЬ  ↗",10,STUDIO_MINT,true)
+	profile_hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	center.add_child(profile_hint)
 	var enemy := TextureRect.new()
 	enemy.name="DMRivalAvatar"
 	enemy.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
@@ -1308,6 +1330,12 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 	share.custom_minimum_size.y=8
 	share.add_theme_stylebox_override("fill",style(GREEN,GREEN,0))
 	duel_card.add_child(share)
+	# Children are visual-only so mouse input reaches the outer profile button.
+	_profile_card_ignore_mouse(duel_action.get_child(0))
+	duel_action.pressed.connect(func():
+		if picker.selected>=0:
+			ui.call_deferred("_dm_open_platform_profile",str(picker.get_item_metadata(picker.selected)))
+	)
 	studio_kicker(rival_box,"ПОСЛЕДНИЕ ВСТРЕЧИ",PURPLE)
 	var recent_table := _table(rival_box,["Дата","K","D","K/D"],"DMRivalRecent",164)
 	studio_tree(recent_table)
@@ -1328,7 +1356,11 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 		var encounters := int(r["k"])+int(r["d"])
 		share.value=100.0*float(r["k"])/maxi(1,encounters)
 		trend.text="Встреч: %d · Дуэлей: %d · Победы: %.1f%% · Последняя: %s"%[int(r["meetings"]),encounters,share.value,Calendar.date_text(int(r.get("last_day",1)))]
-		profile_button.disabled=Rules.contact_profile(ui.career,id).is_empty()
+		var profile_available := not Rules.contact_profile(ui.career,id).is_empty()
+		profile_button.disabled=not profile_available
+		duel_action.disabled=not profile_available
+		profile_hint.text="ОТКРЫТЬ ПРОФИЛЬ  ↗" if profile_available else "ПУБЛИЧНЫЙ ПРОФИЛЬ НЕДОСТУПЕН"
+		profile_hint.add_theme_color_override("font_color",STUDIO_MINT if profile_available else STUDIO_MUTE)
 		recent_table.clear()
 		var recent_root := recent_table.create_item()
 		var recent_rows: Array=r.get("recent",[])
@@ -1373,6 +1405,9 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 			share.value=0
 			recent_table.clear()
 			profile_button.disabled=true
+			duel_action.disabled=true
+			profile_hint.text="ВЫБЕРИТЕ СОПЕРНИКА"
+			profile_hint.add_theme_color_override("font_color",STUDIO_MUTE)
 	search.text_changed.connect(fill)
 	picker.item_selected.connect(render)
 	fill.call("")
