@@ -256,6 +256,17 @@ func run() -> void:
 	assert(app.opened.back().ends_with("a".repeat(40)))
 	await click("OpenSaves")
 	assert(app.opened.back()==app.game_data_path().path_join("careers"))
+	assert(app.find_child("SaveFolderPath",true,false).text==app.opened.back())
+	if DisplayServer.get_name()!="headless":
+		await click("CopySavePath")
+		assert(DisplayServer.clipboard_get()==app.opened.back())
+	var backup_button := app.find_child("BackupCareer",true,false) as Button
+	app.busy=true
+	app.refresh()
+	assert(backup_button.disabled)
+	app.busy=false
+	app.refresh()
+	assert(not backup_button.disabled)
 	assert(DirAccess.make_dir_recursive_absolute(app.game_data_path().path_join("careers"))==OK)
 	var save_file: String = app.game_data_path().path_join("careers/career_1.json")
 	var save := FileAccess.open(save_file,FileAccess.WRITE)

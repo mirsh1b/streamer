@@ -350,6 +350,42 @@ func save_shortcut(r: Rect2, node_name: String, parent: Node = self) -> Button:
 	b.tooltip_text = game_data_path().path_join("careers")
 	return b
 
+func save_secondary(text: String, r: Rect2, node_name: String, glyph: Texture2D, action: Callable, parent: Node) -> Button:
+	var b := button(text,r,action,false,parent)
+	b.name=node_name
+	b.icon=glyph
+	b.icon_alignment=HORIZONTAL_ALIGNMENT_LEFT
+	b.alignment=HORIZONTAL_ALIGNMENT_LEFT
+	b.add_theme_constant_override("icon_max_width",20)
+	b.add_theme_constant_override("h_separation",10)
+	b.add_theme_font_size_override("font_size",16)
+	for state in ["normal","hover","pressed","disabled"]:
+		var bg := Color("242220") if state=="normal" else (Color("33291f") if state=="hover" else (Color("3d2c20") if state=="pressed" else Color("222226")))
+		var edge := Color("4a4037") if state=="normal" else (Color("cc8752") if state!="disabled" else Color("333338"))
+		var skin := style(bg,edge,7)
+		skin.content_margin_left=12
+		skin.content_margin_right=12
+		skin.content_margin_top=4
+		skin.content_margin_bottom=4
+		b.add_theme_stylebox_override(state,skin)
+	var focus := style(Color.TRANSPARENT,Color("ffd0a5"),7)
+	focus.set_border_width_all(2)
+	b.add_theme_stylebox_override("focus",focus)
+	return b
+
+func copy_save_path() -> void:
+	var path := game_data_path().path_join("careers")
+	DisplayServer.clipboard_set(path)
+	if is_instance_valid(tab_status):
+		tab_status.text="Путь к сохранениям скопирован" if DisplayServer.clipboard_get()==path else "Не удалось скопировать путь"
+
+func refresh_save_controls() -> void:
+	if selected_tab!=4 or not is_instance_valid(overlay): return
+	var backup := overlay.find_child("BackupCareer",true,false) as Button
+	if not is_instance_valid(backup): return
+	backup.disabled=busy or _game_running()
+	backup.tooltip_text="Закрой игру и дождись завершения обновления" if backup.disabled else "Создать проверенную копию всех локальных карьер"
+
 func animate_button(b: Button, tint: Color) -> void:
 	if b.has_meta("hover_tween"):
 		var old: Tween=b.get_meta("hover_tween")
@@ -525,23 +561,31 @@ func show_tab(tab: int) -> void:
 			button("Открыть папку игры",Rect2(35,190,300,52),func(): open_folder(U.directory(local) if U.valid(local) else U.root()),false,overlay).name = "OpenGameFolder"
 			button("Вернуть предыдущую версию",Rect2(35,260,360,52),func(): show_tab(0); rollback(),false,overlay).name = "Rollback"
 			button("Снять фиксацию версии",Rect2(420,260,300,52),func(): show_tab(0); resume_updates(),false,overlay).name = "ResumeUpdates"
-			var save_card := panel(Rect2(35,330,1498,148),"181615","513829",overlay)
+			var save_card := panel(Rect2(35,330,1498,196),"181615","513829",overlay)
 			save_card.name = "SaveManagementCard"
-			label("СОХРАНЕНИЯ И РЕЗЕРВНЫЕ КОПИИ",Rect2(18,9,800,29),20,WHITE,true,save_card)
-			label("●  Локальные данные",Rect2(1230,10,250,27),15,GREEN,true,save_card)
-			label("Карьеры хранятся отдельно от установки игры.",Rect2(18,39,1440,25),16,MUTED,false,save_card)
-			save_shortcut(Rect2(18,73,365,45),"OpenSaves",save_card)
-			button("Создать резервную копию",Rect2(397,73,350,45),manual_backup,false,save_card).name = "BackupCareer"
-			button("Резервные копии",Rect2(761,73,270,45),func(): open_folder(backup_path()),false,save_card).name = "OpenBackups"
-			var save_path_label := label(game_data_path().path_join("careers"),Rect2(18,120,1460,22),13,MUTED,false,save_card)
+			label("СОХРАНЕНИЯ И РЕЗЕРВНЫЕ КОПИИ",Rect2(18,10,800,29),20,WHITE,true,save_card)
+			var local_badge := panel(Rect2(1230,12,250,26),"15271e","2e593b",save_card)
+			label("●  ДАННЫЕ НА ЭТОМ ПК",Rect2(12,1,226,24),13,GREEN,true,local_badge)
+			label("Карьеры хранятся отдельно от установки игры.",Rect2(18,42,1440,25),16,MUTED,false,save_card)
+			save_shortcut(Rect2(18,76,365,48),"OpenSaves",save_card)
+			save_secondary("Создать резервную копию",Rect2(397,76,350,48),"BackupCareer",preload("res://save_backup.svg"),manual_backup,save_card)
+			save_secondary("Резервные копии",Rect2(761,76,300,48),"OpenBackups",preload("res://save_archive.svg"),func(): open_folder(backup_path()),save_card)
+			label("Копии проверяются по SHA-256",Rect2(1080,76,395,48),15,MUTED,false,save_card)
+			var path_panel := panel(Rect2(18,139,1462,40),"101012","39332f",save_card)
+			label("ПУТЬ",Rect2(12,5,55,30),12,ORANGE,true,path_panel)
+			var save_path_label := label(game_data_path().path_join("careers"),Rect2(78,5,1130,30),15,WHITE,false,path_panel)
+			save_path_label.name="SaveFolderPath"
 			save_path_label.mouse_filter=Control.MOUSE_FILTER_PASS
 			save_path_label.tooltip_text=save_path_label.text
-			label("Игра: "+ProjectSettings.globalize_path(U.root()),Rect2(35,486,1400,35),18,WHITE,false,overlay).tooltip_text=ProjectSettings.globalize_path(U.root())
-			label("Фиксация: " + (pinned_commit.left(12) if not pinned_commit.is_empty() else "отключена"),Rect2(35,524,1400,35),20,ORANGE,false,overlay)
-			var storage_label := label("Проверка диска…",Rect2(35,565,1400,35),19,WHITE,false,overlay)
+			var copy := save_secondary("Копировать путь",Rect2(1220,4,236,32),"CopySavePath",preload("res://save_copy.svg"),copy_save_path,path_panel)
+			copy.tooltip_text="Скопировать полный путь к папке сохранений"
+			refresh_save_controls()
+			label("Игра: "+ProjectSettings.globalize_path(U.root()),Rect2(35,534,1400,35),18,WHITE,false,overlay).tooltip_text=ProjectSettings.globalize_path(U.root())
+			label("Фиксация: " + (pinned_commit.left(12) if not pinned_commit.is_empty() else "отключена"),Rect2(35,572,1400,35),20,ORANGE,false,overlay)
+			var storage_label := label("Проверка диска…",Rect2(35,610,1400,35),19,WHITE,false,overlay)
 			storage_label.name="StorageInfo"
 			show_storage.call_deferred(storage_label)
-			label("Копии создаются перед сменой версии; оригиналы не изменяются.",Rect2(35,610,1400,35),16,MUTED,false,overlay)
+			label("Копии создаются перед сменой версии; оригиналы не изменяются.",Rect2(35,650,1400,35),16,MUTED,false,overlay)
 
 func news_source() -> Dictionary:
 	if U.valid(remote): return News.snapshot(remote)
@@ -709,6 +753,7 @@ func refresh() -> void:
 	news_title.text=BuildInfo.title(feed) if not feed.is_empty() else "Последняя сборка"
 	news_body.text=str(items[0]["title"]) if not items.is_empty() else "Важные изменения появятся в новостях."
 	if selected_tab==1: render_news()
+	refresh_save_controls()
 
 func self_available() -> bool:
 	return SelfUpdate.valid(self_remote) and int(self_remote["number"])>_self_number()
