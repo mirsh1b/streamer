@@ -514,10 +514,15 @@ static func _results(ui,body: VBoxContainer,opts: Dictionary,maps: Array) -> voi
 		score_cell(ui,row,int(m["score_a"]),int(m["score_b"]))
 		team_cell(ui,row,body,opts,str(m["b"]),false,int(m["score_b"])>int(m["score_a"]))
 		_cell(ui,row,str(m["map"]).capitalize(),78,MUTED)
-		var event_label: Label = ui._label("%s · %s" % [m["tier"],m["event"]],11,MUTED,false)
-		event_label.custom_minimum_size.x = 100
-		event_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		row.add_child(event_label)
+		var event_name:=str(m["event"])
+		var event_link:=_action(ui,"%s · %s"%[m["tier"],event_name],_group.bind(ui,body,opts,"event",event_name))
+		event_link.name="HLTVMatchEvent_"+str(m["id"])
+		event_link.custom_minimum_size.x=100
+		event_link.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		event_link.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+		event_link.add_theme_color_override("font_color",MUTED)
+		event_link.tooltip_text=event_name+" · Открыть историю турнира"
+		row.add_child(event_link)
 		var open_hint: Label=ui._label("↗",17,BLUE,true)
 		open_hint.custom_minimum_size.x=24
 		open_hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -568,7 +573,14 @@ static func _club_overview(ui,body: VBoxContainer,opts: Dictionary,box: VBoxCont
 	var identity := VBoxContainer.new()
 	identity.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	banner.add_child(identity)
-	Visuals.label(identity,tag,25,WHITE)
+	var team_link:=_action(ui,tag+"  ↗",_group.bind(ui,body,opts,"team",tag))
+	team_link.name="HLTVClubOverviewTeamLink"
+	team_link.add_theme_font_size_override("font_size",25)
+	team_link.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+	team_link.add_theme_color_override("font_color",WHITE)
+	team_link.tooltip_text=tag+" · Открыть историю команды"
+	TeamBackdrops.button(team_link,tag)
+	identity.add_child(team_link)
 	Visuals.label(identity,"ПРОФЕССИОНАЛЬНАЯ ИСТОРИЯ КЛУБА",13,TeamBackdrops.accent(tag))
 	Visuals.label(identity,"Сохранённые официальные карты · Действующий состав отдельно",12,MUTED)
 	var metrics := Visuals.flow(box)
