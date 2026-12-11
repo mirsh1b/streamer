@@ -17,6 +17,9 @@ static func _day(raw: Variant,today: int) -> bool:
 static func _published_pair(a: Dictionary,b: Dictionary,day: int) -> bool:
 	var aid := str(a.get("id",""))
 	var bid := str(b.get("id",""))
+	# A retained publication alone is not proof of a current friendship.
+	# Match the public friendship reader's reciprocal live-bond guard.
+	if not Friends._mutual(a,b): return false
 	var x := _dict(_dict(_dict(a.get(Identity.FIELD,{})).get(Friends.FIELD,{})).get(bid,{}))
 	var y := _dict(_dict(_dict(b.get(Identity.FIELD,{})).get(Friends.FIELD,{})).get(aid,{}))
 	return x.get("version")==1 and y.get("version")==1 and x.get("peer_uid")==Identity.uid_for(bid) and y.get("peer_uid")==Identity.uid_for(aid) and _day(x.get("day"),day) and x.get("day")==y.get("day")

@@ -2143,7 +2143,7 @@ static func _appearance_history_card(ui,parent: Control,id: String,person: Dicti
 static func _feed_follow_button(ui,parent: Control,id: String,accent: Color) -> void:
 	var api = preload("res://scripts/link_personal_feed.gd")
 	if LinkIdentity.player_author(ui.career.get("link_channels",{})).is_empty(): return
-	var followed := api.is_following(ui.career,id)
+	var followed: bool = api.is_following(ui.career,id)
 	var action := button(ui,parent,"✓ В подписках" if followed else "+ Подписаться на обновления",func():
 		if not _link_busy(ui) and api.toggle_follow(ui.career,id): ui._save_faceit_social(),accent,followed)
 	action.name="LinkFollowProfile"
@@ -2153,7 +2153,7 @@ static func _feed_follow_button(ui,parent: Control,id: String,accent: Color) -> 
 
 static func _wall_support_line(ui,parent: Control,post: Dictionary,id: String,tint: Color) -> void:
 	var api = preload("res://scripts/link_wall_reactions.gd")
-	var rows := api.rows(post,id,int(ui.career.get("day",1)))
+	var rows: Array = api.rows(post,id,int(ui.career.get("day",1)))
 	if rows.is_empty(): return
 	var line := HFlowContainer.new()
 	line.add_theme_constant_override("h_separation",5)
@@ -2174,7 +2174,8 @@ static func _feed_event_tile(ui,parent: Control,row: Dictionary,accent: Color) -
 	var tile := panel(parent,Color("#151d2b"))
 	var skin := style(Color("#151d2b"),tint.darkened(0.65))
 	skin.border_width_left=3
-	tile.get_parent().add_theme_stylebox_override("panel",skin)
+	var frame := tile.get_parent() as PanelContainer
+	if is_instance_valid(frame): frame.add_theme_stylebox_override("panel",skin)
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation",8)
 	tile.add_child(head)
@@ -2207,7 +2208,7 @@ static func _feed_event_tile(ui,parent: Control,row: Dictionary,accent: Color) -
 	button(ui,actions,"Открыть профиль",Callable(ui,"_open_link_identity").bind(peer),tint)
 	if kind=="POST":
 		var serial := int(data["serial"])
-		var liked := api.liked(ui.career,peer,serial)
+		var liked: bool = api.liked(ui.career,peer,serial)
 		var reaction := button(ui,actions,"♥ В избранном" if liked else "♡ В избранное",func(): pass,tint,liked)
 		reaction.pressed.connect(func():
 			if _link_busy(ui): return
@@ -2274,7 +2275,7 @@ static func _personal_feed_card(ui,parent: Control,accent: Color) -> void:
 		for child in subscriptions.get_children():
 			subscriptions.remove_child(child)
 			child.queue_free()
-		var rows := api.subscriptions(ui.career)
+		var rows: Array = api.subscriptions(ui.career)
 		if rows.is_empty(): label(subscriptions,"Пока нет подписок. Открой профиль интересующего игрока.",14,MUTED)
 		for row in rows:
 			var peer := str(row["id"])
