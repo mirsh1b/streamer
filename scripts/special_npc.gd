@@ -8,23 +8,23 @@ const AGE := 30
 const POTENTIAL := 99.0
 const START := [76.0,79.0,73.0,78.0,88.0,99.0,98.0,76.0,48.0,96.0]
 const CAPS := [100.0,100.0,100.0,100.0,100.0,100.0,100.0,100.0,90.0,100.0]
-const ARC_DAYS := 1095
-const PEAK_DAY := 540
-const FALL_DAY := 720
-const CRASH_DAY := 810
-const CRASH := [73.0,70.0,72.0,73.0,76.0,87.0,85.0,81.0,61.0,82.0]
-const END_SKILLS := [65.0,62.0,64.0,65.0,68.0,82.0,80.0,74.0,52.0,68.0]
+const ARC_DAYS := 365
+const PEAK_DAY := 200
+const FALL_DAY := 230
+const CRASH_DAY := 365
+const CRASH := [60.0,59.0,58.0,62.0,72.0,94.0,90.0,70.0,45.0,90.0]
+const END_SKILLS := CRASH
 const POST_LIMIT := 48
 # Authored fictional in-game posts, not authentic quotes or factual accusations.
 const ARC_POSTS = [
-	[0,"DEBUT","Ну что, 650 эло. Калибровка величайшего началась.","650 Elo. The great calibration begins."],
-	[180,"RISE","Чета эти катки слишком быстро заканчиваются. Когда нормальные соперники?","These games end too quickly. Where are the real opponents?"],
-	[360,"ASCENT","Уже получше. Только бы без советчиков на каждом раунде.","Getting better. Just spare me the backseat calls every round."],
-	[540,"PEAK","99 OVR. Величайший на месте. Чета изи.","99 OVR. The greatest is here. Kinda easy."],
-	[720,"PRESSURE","Заебали стримснайперы, коллеры с дивана и прочий мусор в катках. Хочется просто нормально поиграть.","I'm sick of stream snipers, backseat callers and the rest of the nonsense. I just want a normal game."],
-	[780,"BURNOUT","Каждая катка как цирк. Прицел уже не тот, а советы всё те же. Что за бред?","Every game is a circus. My aim isn't what it was, but the advice never changes."],
-	[900,"SLUMP","Раньше такие раунды закрывал с закрытыми глазами. Теперь даже мышку хочется выключить.","I used to close these rounds with my eyes shut. Now I want to turn the mouse off."],
-	[1095,"AFTERMATH","Трон потрепало. Всё, хватит гоняться за цифрами. Если играю — то в своё удовольствие.","The throne took a beating. Enough chasing numbers. If I play, it's for fun."]
+	[0,"DEBUT","650 эло. Стрелять ещё надо учиться, зато игру понимаю.","650 Elo. My aim needs work, but I understand the game."],
+	[60,"RISE","Начинаю чувствовать тайминги. Руки тоже постепенно догоняют.","Starting to feel the timings. My mechanics are catching up."],
+	[140,"ASCENT","Уже интересно играть. Ошибок меньше, решений больше.","Games are getting interesting. Fewer mistakes, better decisions."],
+	[200,"PEAK","Вот теперь форма что надо. Величайший на месте.","Now that's form. The greatest is here."],
+	[230,"PRESSURE","Стримить и спокойно играть становится всё сложнее. Хочется нормальных каток.","Streaming and playing in peace is getting harder. I just want normal games."],
+	[270,"BURNOUT","Понимаю, что надо делать, а руки уже не успевают. Надо отдохнуть.","I know what to do, but my hands aren't keeping up. Need a break."],
+	[320,"SLUMP","Раньше такие моменты закрывал. Сейчас даже хорошая позиция не всегда спасает.","I used to close these situations. Now even good positioning isn't always enough."],
+	[365,"AFTERMATH","Хватит гоняться за рейтингом. Буду играть для себя.","Enough chasing rating. I'll play for myself."]
 ]
 const LOSS_POSTS = [
 	["Чета на сервере опять цирк. Стрим включишь — уже кто-то ждёт за углом. Может, просто совпадение, но достало.","Another circus on the server. Turn on the stream and someone is waiting around the corner. Maybe coincidence, but I'm tired of it."],
@@ -117,9 +117,7 @@ static func arc_attributes(elapsed: int) -> Array:
 		to=CRASH
 		fraction=clampf(float(elapsed-FALL_DAY)/(CRASH_DAY-FALL_DAY),0.0,1.0)
 	if elapsed>=CRASH_DAY:
-		from=CRASH
-		to=END_SKILLS
-		fraction=clampf(float(elapsed-CRASH_DAY)/(ARC_DAYS-CRASH_DAY),0.0,1.0)
+		return END_SKILLS.duplicate()
 	var result: Array=[]
 	for i in range(START.size()): result.append(snappedf(lerpf(float(from[i]),float(to[i]),fraction),0.001))
 	return result
