@@ -2497,16 +2497,13 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 	var fund_note := label("",12,STUDIO_MUTE,true)
 	fund_card.add_child(fund_note)
 	var prize_strip: Control
-	if width>=760.0:
-		prize_strip=row(fund_card,4)
-	else:
-		var prize_grid := GridContainer.new()
-		prize_grid.columns=2
-		prize_grid.add_theme_constant_override("h_separation",5)
-		prize_grid.add_theme_constant_override("v_separation",5)
-		prize_grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		fund_card.add_child(prize_grid)
-		prize_strip=prize_grid
+	var prize_grid := GridContainer.new()
+	prize_grid.columns=2
+	prize_grid.add_theme_constant_override("h_separation",5)
+	prize_grid.add_theme_constant_override("v_separation",5)
+	prize_grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	fund_card.add_child(prize_grid)
+	prize_strip=prize_grid
 	var pool_labels: Array[Label]=[]
 	for i in range(CareerDM.PRIZES.size()):
 		var slot := studio_panel(prize_strip,Color("#191f2a"),Color("#594d3b") if i==0 else STUDIO_EDGE,4)
@@ -2574,6 +2571,8 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 			tree.set_column_expand_ratio(col,1)
 		tree.set_column_expand_ratio(1,3)
 	tree.set_column_title_alignment(1,HORIZONTAL_ALIGNMENT_LEFT)
+	if compact_board:
+		card.add_child(label("На компактном экране показаны место, игрок, очки и призовые. Остальные показатели доступны в профиле игрока.",11,STUDIO_MUTE,true))
 	var footer := row(card,7)
 	var page_info := label("",13,STUDIO_MUTE)
 	page_info.name="DMSeasonPage"
