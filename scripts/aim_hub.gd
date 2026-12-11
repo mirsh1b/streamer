@@ -18,22 +18,9 @@ const MODES = ["RIFLE", "PISTOL", "AWP"]
 # drive only the hit display/HP animation; they never alter round winners.
 const DUEL_TARGET_HP := 100
 const DUEL_DAMAGE_PER_SHOT := {
-	"AK-47":{"HEAD":111,"BODY":27,"LEGS":21},
-	"M4A1-S":{"HEAD":92,"BODY":26,"LEGS":20},
-	"M4A4":{"HEAD":92,"BODY":26,"LEGS":20},
-	"Galil AR":{"HEAD":92,"BODY":25,"LEGS":19},
-	"FAMAS":{"HEAD":84,"BODY":25,"LEGS":19},
-	"AUG":{"HEAD":100,"BODY":28,"LEGS":21},
-	"SG 553":{"HEAD":100,"BODY":30,"LEGS":22},
-	"AWP":{"HEAD":459,"BODY":85,"LEGS":65},
-	"USP-S":{"HEAD":70,"BODY":35,"LEGS":26},
-	"Glock-18":{"HEAD":60,"BODY":30,"LEGS":22},
-	"Desert Eagle":{"HEAD":220,"BODY":53,"LEGS":40},
-	"P250":{"HEAD":96,"BODY":38,"LEGS":28},
-	"Five-SeveN":{"HEAD":80,"BODY":32,"LEGS":24},
-	"Tec-9":{"HEAD":90,"BODY":33,"LEGS":25},
-	"CZ75-Auto":{"HEAD":63,"BODY":31,"LEGS":23},
-	"Dual Berettas":{"HEAD":53,"BODY":27,"LEGS":20}
+	"RIFLE":{"HEAD":111,"BODY":27,"LEGS":21},
+	"PISTOL":{"HEAD":70,"BODY":35,"LEGS":26},
+	"AWP":{"HEAD":459,"BODY":85,"LEGS":65}
 }
 const WEIGHTS = {
 	"RIFLE": {"aim": 0.30, "reaction": 0.16, "spray": 0.25, "movement": 0.12, "crosshair": 0.12, "clutch": 0.05},
@@ -876,7 +863,7 @@ static func create_duel_session(a: Dictionary,b: Dictionary,mode: String,seed_va
 # Cosmetic kill-cam details use an independent seed. They never consume the
 # match RNG, so scores, Elo and every existing duel outcome remain unchanged.
 static func _duel_visual_damage(weapon: String, zone: String) -> int:
-	var weapon_damage: Dictionary = DUEL_DAMAGE_PER_SHOT.get(weapon,DUEL_DAMAGE_PER_SHOT["AK-47"])
+	var weapon_damage: Dictionary = DUEL_DAMAGE_PER_SHOT.get(weapon,DUEL_DAMAGE_PER_SHOT["RIFLE"])
 	var damage := maxi(1,int(weapon_damage.get(zone,weapon_damage.get("BODY",27))))
 	# A leg hit is never lethal in one bullet. AWP body hits also need a follow-up.
 	if zone == "LEGS" or (weapon == "AWP" and zone == "BODY"):
@@ -890,20 +877,8 @@ static func _duel_round_visual_event(session: Dictionary, winner: int) -> Dictio
 	var event_rng := RandomNumberGenerator.new()
 	var event_seed := posmod(int(session.get("seed", 1)) * 104729 + round_number * 13007 + 7919, 2147483647) + 1
 	event_rng.seed = event_seed
-	var weapon_pool := ["AK-47", "M4A1-S", "M4A4", "Galil AR", "FAMAS", "AUG", "SG 553"]
-	if mode == "AWP":
-		weapon_pool = ["AWP"]
-	elif mode == "PISTOL":
-		weapon_pool = ["USP-S", "Glock-18", "Desert Eagle", "P250", "Five-SeveN", "Tec-9", "CZ75-Auto", "Dual Berettas"]
-	# Rotate through a mode-specific weapon deck: no consecutive repeats and
-	# every available gun appears before the deck starts over. Match seeds vary
-	# the starting gun and rotation direction between independently generated duels.
-	var session_seed := int(session.get("seed",1))
-	var round_index := maxi(0,round_number-1)
-	var start_index := posmod(session_seed,weapon_pool.size())
-	var direction := 1 if posmod(session_seed,2)==0 else -1
-	var weapon_index := posmod(start_index+round_index*direction,weapon_pool.size())
-	var weapon := str(weapon_pool[weapon_index])
+	# The lobby has exactly three duel classes; never invent individual gun models.
+	var weapon := mode if mode in MODES else "RIFLE"
 	var zone_roll := event_rng.randf()
 	var zone := "BODY"
 	if mode == "AWP":
