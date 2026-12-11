@@ -28,11 +28,19 @@ jobs:
     timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: chickensoft-games/setup-godot@v2
         with:
           version: 4.8.0
           use-dotnet: false
           include-templates: false
+      - name: Record exact tested main revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p test-output
+          git rev-parse HEAD | tee test-output/tested-commit.txt
       - name: Confirm Godot 4.8.0 stable
         shell: bash
         run: |
