@@ -3199,7 +3199,7 @@ static func friendship_history_panel(ui,parent: Control,id: String,current_teamm
 				event_tint=Color("#83d5b5")
 			"CONTACTS_5","CONTACTS_10","CONTACTS_20","CONTACTS_40":
 				event_title="Дней общения: %d" % int(event.get("count",0)) if ru else "%d days in contact" % int(event.get("count",0))
-			" MATCHES_5","MATCHES_10","MATCHES_25","MATCHES_50","MATCHES_100":
+			"MATCHES_5","MATCHES_10","MATCHES_25","MATCHES_50","MATCHES_100":
 				event_title="Совместных матчей: %d" % int(event.get("count",0)) if ru else "%d matches together" % int(event.get("count",0))
 			"FRIENDSHIP_LEVEL_2","FRIENDSHIP_LEVEL_3","FRIENDSHIP_LEVEL_4":
 				var milestone_level := int(event.get("level",int(key.get_slice("_",2))))
@@ -3239,80 +3239,102 @@ static func friendship_history_panel(ui,parent: Control,id: String,current_teamm
 	panel.add_child(_link_divider())
 	panel.add_child(event_section)
 
-static func friendship_controls(ui, parent: Control, id: String) -> void:
+static func friendship_controls(ui,parent: Control,id: String) -> void:
+	var ru := ui.ui_language=="ru"
 	if Rules.is_blocked(ui.career,id):
 		var blocked_row := HFlowContainer.new()
+		blocked_row.add_theme_constant_override("h_separation",7)
 		parent.add_child(blocked_row)
-		blocked_row.add_child(ui._label("ИГРОК ЗАБЛОКИРОВАН" if ui.ui_language=="ru" else "PLAYER BLOCKED",12,RED,true))
-		var unblock: Button = ui._button("РАЗБЛОКИРОВАТЬ" if ui.ui_language=="ru" else "UNBLOCK",Callable(ui,"_set_npc_restriction").bind(id,"blocked",false),false)
-		unblock.disabled = ui.match_busy or ui.activity_busy
+		_connection_chip(ui,blocked_row,"ИГРОК ЗАБЛОКИРОВАН" if ru else "PLAYER BLOCKED",RED)
+		var unblock: Button=ui._button("РАЗБЛОКИРОВАТЬ" if ru else "UNBLOCK",Callable(ui,"_set_npc_restriction").bind(id,"blocked",false),false)
+		unblock.disabled=ui.match_busy or ui.activity_busy
+		_connection_button(ui,unblock,Color("#83d5b5"),true)
 		blocked_row.add_child(unblock)
 		return
+
 	if World.current_team_friend_ids(ui.career,"you").has(id):
 		var teammate_row := HFlowContainer.new()
+		teammate_row.add_theme_constant_override("h_separation",7)
 		parent.add_child(teammate_row)
-		teammate_row.add_child(ui._label("ТОВАРИЩ ПО КОМАНДЕ · ДРУГ FACEIT" if ui.ui_language=="ru" else "TEAMMATE · FACEIT FRIEND",12,GREEN,true))
+		_connection_chip(ui,teammate_row,"ТОВАРИЩ ПО КОМАНДЕ · ДРУГ FACEIT" if ru else "TEAMMATE · FACEIT FRIEND",GREEN)
 		var muted := Rules.is_muted(ui.career,id)
-		var mute_button: Button = ui._button("РАЗМЬЮТИТЬ" if muted else "ЗАГЛУШИТЬ",Callable(ui,"_set_npc_restriction").bind(id,"muted",not muted),false)
-		mute_button.disabled = ui.match_busy or ui.activity_busy
+		var mute_button: Button=ui._button(("РАЗМЬЮТИТЬ" if muted else "ЗАГЛУШИТЬ") if ru else ("UNMUTE" if muted else "MUTE"),Callable(ui,"_set_npc_restriction").bind(id,"muted",not muted),false)
+		mute_button.disabled=ui.match_busy or ui.activity_busy
+		_connection_button(ui,mute_button,Color("#83d5b5") if muted else Color("#8fc9ed"),muted)
 		teammate_row.add_child(mute_button)
-		var block_button: Button = ui._button("ЗАБЛОКИРОВАТЬ" if ui.ui_language=="ru" else "BLOCK",Callable(ui,"_set_npc_restriction").bind(id,"blocked",true),false)
-		block_button.disabled = ui.match_busy or ui.activity_busy
+		var block_button: Button=ui._button("ЗАБЛОКИРОВАТЬ" if ru else "BLOCK",Callable(ui,"_set_npc_restriction").bind(id,"blocked",true),false)
+		block_button.disabled=ui.match_busy or ui.activity_busy
+		_connection_button(ui,block_button,RED)
 		teammate_row.add_child(block_button)
 		return
+
 	var status := Rules.friend_status(ui.career,id)
 	var reason := Rules.friend_request_reason(ui.career,id)
 	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation",7)
+	row.add_theme_constant_override("v_separation",5)
 	parent.add_child(row)
-	if status == "FRIEND":
-		var remove: Button = ui._button("УДАЛИТЬ ИЗ ДРУЗЕЙ", Callable(ui,"_set_friend").bind(id,false),false)
-		remove.disabled = ui.match_busy or ui.activity_busy
+	if status=="FRIEND":
+		var remove: Button=ui._button("УДАЛИТЬ ИЗ ДРУЗЕЙ" if ru else "REMOVE FRIEND",Callable(ui,"_set_friend").bind(id,false),false)
+		remove.disabled=ui.match_busy or ui.activity_busy
+		_connection_button(ui,remove,RED)
 		row.add_child(remove)
-		var block_button: Button = ui._button("ЗАБЛОКИРОВАТЬ" if ui.ui_language=="ru" else "BLOCK",Callable(ui,"_set_npc_restriction").bind(id,"blocked",true),false)
-		block_button.disabled = ui.match_busy or ui.activity_busy
+		var block_button: Button=ui._button("ЗАБЛОКИРОВАТЬ" if ru else "BLOCK",Callable(ui,"_set_npc_restriction").bind(id,"blocked",true),false)
+		block_button.disabled=ui.match_busy or ui.activity_busy
+		_connection_button(ui,block_button,RED)
 		row.add_child(block_button)
 		var state := Rules.social(ui.career)
 		var history := Dialogue.friendship(ui.career,state,id)
-		var level := int(history["level"])
-		var names := ["","Друг","Приятель","Близкий друг","Давний друг"] if ui.ui_language=="ru" else ["","Friend","Established friend","Close friend","Longtime friend"]
-		var caption: Label = ui._label("%s · %d %s · %d %s" % [names[level],int(history["days"]),"дн." if ui.ui_language=="ru" else "days",int(history["matches"]),"совместных матчей" if ui.ui_language=="ru" else "matches together"],12,GREEN if level>=3 and history["active"] else MUTED,true)
-		caption.name = "FriendshipLevel"
-		caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		parent.add_child(caption)
-		parent.add_child(ui._label(("Доверие: %d/100 · Дней общения: %d" if ui.ui_language=="ru" else "Trust: %d/100 · Days in touch: %d") % [int(Dialogue.bond(state,id)["trust"]),int(history["contact_days"])],11,MUTED,false))
+		var bond := Dialogue.bond(state,id)
+		var level := clampi(int(history.get("level",1)),1,4)
+		var names := ["","Друг","Приятель","Близкий друг","Давний друг"] if ru else ["","Friend","Established friend","Close friend","Longtime friend"]
+		var status_row := HFlowContainer.new()
+		status_row.add_theme_constant_override("h_separation",6)
+		parent.add_child(status_row)
+		_connection_chip(ui,status_row,names[level].to_upper(),GREEN if level>=3 and bool(history.get("active",false)) else Color("#aeb8c6"))
+		_connection_chip(ui,status_row,("ДОВЕРИЕ %d/100" if ru else "TRUST %d/100") % int(bond.get("trust",40)),Color("#83d5b5"))
+		_connection_chip(ui,status_row,("%d МАТЧЕЙ" if ru else "%d MATCHES") % int(history.get("matches",0)),Color("#8fc9ed"))
 		return
-	if status == "PENDING":
-		row.add_child(ui._label("ОЖИДАЕМ ОТВЕТА",12,MUTED,true))
-		var cancel: Button = ui._button("ОТМЕНИТЬ ЗАПРОС",Callable(ui,"_cancel_friend_request").bind(id),false)
-		cancel.disabled = ui.match_busy or ui.activity_busy
+
+	if status=="PENDING":
+		_connection_chip(ui,row,"ОЖИДАЕМ ОТВЕТА" if ru else "AWAITING RESPONSE",Color("#d6b27b"))
+		var cancel: Button=ui._button("ОТМЕНИТЬ ЗАПРОС" if ru else "CANCEL REQUEST",Callable(ui,"_cancel_friend_request").bind(id),false)
+		cancel.disabled=ui.match_busy or ui.activity_busy
+		_connection_button(ui,cancel,Color("#d6b27b"))
 		row.add_child(cancel)
 		return
-	if status == "INCOMING":
-		var accept: Button = ui._button("ПРИНЯТЬ ЗАПРОС В ДРУЗЬЯ",Callable(ui,"_respond_friend_request").bind(id,true),true)
+
+	if status=="INCOMING":
+		var accept: Button=ui._button("ПРИНЯТЬ ЗАПРОС В ДРУЗЬЯ" if ru else "ACCEPT FRIEND REQUEST",Callable(ui,"_respond_friend_request").bind(id,true),true)
 		var eligibility := Rules.friend_accept_reason(ui.career,id)
-		accept.disabled = ui.match_busy or ui.activity_busy or not eligibility.is_empty()
-		accept.tooltip_text = ui._t(eligibility) if not eligibility.is_empty() else accept.text
+		accept.disabled=ui.match_busy or ui.activity_busy or not eligibility.is_empty()
+		accept.tooltip_text=ui._t(eligibility) if not eligibility.is_empty() else accept.text
+		_connection_button(ui,accept,Color("#83d5b5"),true)
 		row.add_child(accept)
-		var decline: Button = ui._button("ОТКЛОНИТЬ",Callable(ui,"_respond_friend_request").bind(id,false),false)
-		decline.disabled = ui.match_busy or ui.activity_busy
+		var decline: Button=ui._button("ОТКЛОНИТЬ" if ru else "DECLINE",Callable(ui,"_respond_friend_request").bind(id,false),false)
+		decline.disabled=ui.match_busy or ui.activity_busy
+		_connection_button(ui,decline,RED)
 		row.add_child(decline)
 		return
-	var request: Button = ui._button("ОТПРАВИТЬ ЗАПРОС В ДРУЗЬЯ",Callable(ui,"_set_friend").bind(id,true),true)
-	request.disabled = ui.match_busy or ui.activity_busy or not reason.is_empty()
+
+	var request: Button=ui._button("ОТПРАВИТЬ ЗАПРОС В ДРУЗЬЯ" if ru else "SEND FRIEND REQUEST",Callable(ui,"_set_friend").bind(id,true),true)
+	request.disabled=ui.match_busy or ui.activity_busy or not reason.is_empty()
+	_connection_button(ui,request,Color("#83d5b5"),true)
 	row.add_child(request)
 	if not reason.is_empty():
-		var explanation: Label = ui._label(reason,11,MUTED,false)
-		explanation.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var explanation: Label=ui._label(ui._t(reason),11,MUTED,false)
+		explanation.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		parent.add_child(explanation)
 	var state := Rules.social(ui.career)
-	var impression: Label = ui._label(Rules.impression_label(ui.career,id),12,GREEN if Rules.friend_interest(ui.career,id) >= 0.35 else MUTED,false)
-	impression.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var impression: Label=ui._label(Rules.impression_label(ui.career,id),12,GREEN if Rules.friend_interest(ui.career,id)>=0.35 else MUTED,false)
+	impression.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	parent.add_child(impression)
-	var played := int(state["shared_matches"].get(id,{}).get("played",0))
-	var trust := int(Dialogue.bond(state,id)["trust"])
-	parent.add_child(ui._label("%s: %d · %s: %d/100" % [ui._t("ИГРАЛИ ВМЕСТЕ"),played,ui._t("TRUST"),trust],11,MUTED,false))
+	var shared_record: Variant=state.get("shared_matches",{}).get(id,{})
+	var played := int(shared_record.get("played",0)) if shared_record is Dictionary else 0
+	var trust := int(Dialogue.bond(state,id).get("trust",40))
+	parent.add_child(ui._label(("%s: %d · %s: %d/100" if ru else "%s: %d · %s: %d/100") % [("ИГРАЛИ ВМЕСТЕ" if ru else "GAMES TOGETHER"),played,("ДОВЕРИЕ" if ru else "TRUST"),trust],11,MUTED,false))
 	if status in ["DECLINED","EXPIRED","CANCELLED","FRIENDSHIP ENDED"]:
-		parent.add_child(ui._label("ПОСЛЕДНИЙ ЗАПРОС: " + status,11,MUTED,false))
+		parent.add_child(ui._label(("ПОСЛЕДНИЙ ЗАПРОС: " if ru else "LAST REQUEST: ")+status,10,MUTED,false))
 
 
 static func sorted_friends(s: Dictionary) -> Array:
