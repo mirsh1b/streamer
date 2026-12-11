@@ -2031,6 +2031,7 @@ static func profile(ui) -> void:
 	var metrics: Control=profile_content
 	var maps: Control=profile_content
 	var relations: Control=null
+	var training_index := -1
 	if compact_history:
 		if str(ui.profile_tab)=="CAREER":
 			var career_columns:=HFlowContainer.new()
@@ -2097,7 +2098,6 @@ static func profile(ui) -> void:
 			captions.append("Отношения" if ui.ui_language=="ru" else "Relationships")
 		# Keep quick player development and recovery controls inside the active
 		# FACEIT profile. The old ATTRIBUTES route is no longer a top-level profile.
-		var training_index := -1
 		if unified_faceit and id=="you":
 			training_index=captions.size()
 			captions.append("Тренировки" if ui.ui_language=="ru" else "Training")
