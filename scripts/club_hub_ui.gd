@@ -13,6 +13,8 @@ const UI = preload("res://scripts/interface_ui.gd")
 const Studio = preload("res://scripts/studio_art.gd")
 const Life = preload("res://scripts/team_life.gd")
 const Calendar = preload("res://scripts/career_calendar.gd")
+const TournamentResult = preload("res://scripts/tournament_result_ui.gd")
+const EventSnapshot = preload("res://scripts/news_event_snapshot.gd")
 const Roles = preload("res://scripts/role_choice.gd")
 const AMBER := Color("#ffc36b")
 const ICE := Color("#9ad5ee")
@@ -365,6 +367,22 @@ static func member(ui,parent: Control,p: Dictionary,deal: Dictionary,starter: bo
 	line(ui,details,"%s · %s"%["Основа" if starter else "Резерв",ui._t(str(deal.get("role",p.get("preferred_role",""))))],D.CYAN if starter else D.VIOLET)
 	line(ui,details,"%d ELO · %.1f OVR · $%d / %s · %s %d"%[int(p.get("elo",0)),Attributes.overall(Attributes.ensure(p.duplicate(true))),int(deal.get("daily",0))*7,"нед.","до дня",int(deal.get("end",0))],D.WHITE)
 
+static func _open_cup_result(ui,event: Dictionary) -> void:
+	var mvp: Dictionary=event.get("mvp",{})
+	var summary: Dictionary={"name":event.get("name",""),"tier":event.get("tier",""),"edition":event.get("edition",0),"champion":event.get("champion",""),"runner_up":event.get("runner_up",""),"mvp":mvp.get("name","")}
+	if mvp.has("rating"): summary["rating"]=mvp["rating"]
+	TournamentResult.open_event(ui,summary,EventSnapshot.cup_card(event),int(event.get("start",0))+3)
+
+static func _cup_link(ui,parent: Control,event: Dictionary,title: String,tint: Color) -> void:
+	var link: Button=ui._button(title,_open_cup_result.bind(ui,event.duplicate(true)),false)
+	link.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	link.alignment=HORIZONTAL_ALIGNMENT_LEFT
+	link.custom_minimum_size.y=34
+	link.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	link.tooltip_text="Открыть сетку и результаты турнира"
+	D.action(link,false,tint)
+	parent.add_child(link)
+
 static func events(ui,parent: Control,tag: String,archive: bool,preview: bool=false) -> void:
 	var state := Cups.state(ui.career)
 	var count := 0
@@ -375,21 +393,28 @@ static func events(ui,parent: Control,tag: String,archive: bool,preview: bool=fa
 		var fixture := Cups.Activity.regular_fixture(ui.career,day,tag)
 		if fixture.is_empty(): continue
 		var weekdays := ["Пн","Вт","Ср","Чт","Пт","Сб","Вс"] if ui.ui_language=="ru" else ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]
-		line(ui,parent,"Ближайший тур: %s · день %d · 18:00 · %s"%[weekdays[Cups.Activity.weekday(day)],day,str(fixture["opponent"])],D.CYAN)
+		var upcoming:=ui._button("Ближайший тур: %s · день %d · 18:00 · %s  ↗"%[weekdays[Cups.Activity.weekday(day)],day,str(fixture["opponent"])],Callable(ui,"_show_page").bind("TOURNAMENTS"),false)
+		upcoming.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		upcoming.alignment=HORIZONTAL_ALIGNMENT_LEFT
+		upcoming.add_theme_color_override("font_color",D.CYAN)
+		D.action(upcoming,false,D.CYAN)
+		parent.add_child(upcoming)
 		count+=1
 		if preview: return
 		break
 	for e in state["events"]:
 		if tag not in e.get("teams",[]): continue
 		count+=1
-		line(ui,parent,"%s #%d · %s %d"%[e["name"],e["edition"],"День",e["start"]],D.WHITE)
+		_cup_link(ui,parent,e,"%s #%d · день %d  ↗"%[e["name"],e["edition"],e["start"]],D.WHITE)
 		if preview: return
 		for m in e.get("matches",[]):
-			if tag in [str(m.get("a","")),str(m.get("b",""))]:
-				line(ui,parent,"%s %d:%d %s"%[m["a"],m["a_maps"],m["b_maps"],m["b"]],D.GREEN if (str(m["a"])==tag and int(m["a_maps"])>int(m["b_maps"])) or (str(m["b"])==tag and int(m["b_maps"])>int(m["a_maps"])) else D.RED)
+			if tag not in [str(m.get("a","")),str(m.get("b",""))]: continue
+			var won: bool=(str(m.get("a",""))==tag and int(m.get("a_maps",0))>int(m.get("b_maps",0))) or (str(m.get("b",""))==tag and int(m.get("b_maps",0))>int(m.get("a_maps",0)))
+			var text_value: String="%s  %d:%d  %s  ·  %s  ↗"%[str(m.get("a","")),int(m.get("a_maps",0)),int(m.get("b_maps",0)),str(m.get("b","")), "ПОБЕДА" if won else "РЕЗУЛЬТАТ"]
+			_cup_link(ui,parent,e,text_value,D.GREEN if won else D.RED)
 	if archive:
 		for e in state["archive"]:
 			if str(e.get("champion",""))!=tag: continue
 			count+=1
-			line(ui,parent,"Чемпион · %s #%d"%[e["name"],e["edition"]],D.GOLD)
+			_cup_link(ui,parent,e,"Чемпион · %s #%d  ↗"%[e["name"],e["edition"]],D.GOLD)
 	if count==0: line(ui,parent,"Пока нет турнирных записей")
