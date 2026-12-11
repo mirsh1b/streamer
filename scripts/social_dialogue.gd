@@ -47,11 +47,17 @@ static func bond(s: Dictionary, id: String) -> Dictionary:
 # New links start with a baseline so re-adding a removed contact cannot farm age.
 static func new_friend_link(c: Dictionary,s: Dictionary,id: String,source: String) -> Dictionary:
 	var day := int(c.get("day",1))
-	return {"day":day,"source":source,"matches_at_start":int(s.get("shared_matches",{}).get(id,{}).get("played",0)),"contact_days":0,"last_positive_day":-1,"earned_level":1,"team_spells":[],"milestones":[{"key":"FRIEND_ADDED","day":day,"source":source}]}
+	var raw_shared: Variant = s.get("shared_matches",{})
+	var shared: Dictionary = raw_shared if raw_shared is Dictionary else {}
+	var record: Variant = shared.get(id,{})
+	var matches := int(record.get("played",0)) if record is Dictionary else 0
+	return {"day":day,"source":source,"matches_at_start":matches,"contact_days":0,"last_positive_day":-1,"earned_level":1,"team_spells":[],"milestones":[{"key":"FRIEND_ADDED","day":day,"source":source}]}
 
 static func record_friendship_event(s: Dictionary,id: String,key: String,day: int,details: Dictionary = {}) -> void:
-	var links: Dictionary = s.get("friend_links",{})
-	var link: Dictionary = links.get(id,{})
+	var raw_links: Variant = s.get("friend_links",{})
+	var links: Dictionary = raw_links if raw_links is Dictionary else {}
+	var raw_link: Variant = links.get(id,{})
+	var link: Dictionary = raw_link if raw_link is Dictionary else {}
 	if link.is_empty():
 		return
 	var raw_events: Variant = link.get("milestones",[])
@@ -72,8 +78,10 @@ static func record_friendship_event(s: Dictionary,id: String,key: String,day: in
 	s["friend_links"] = links
 
 static func sync_team_status(c: Dictionary,s: Dictionary,id: String,is_current: bool,club: String = "") -> void:
-	var links: Dictionary = s.get("friend_links",{})
-	var link: Dictionary = links.get(id,{})
+	var raw_links: Variant = s.get("friend_links",{})
+	var links: Dictionary = raw_links if raw_links is Dictionary else {}
+	var raw_link: Variant = links.get(id,{})
+	var link: Dictionary = raw_link if raw_link is Dictionary else {}
 	if link.is_empty():
 		link = new_friend_link(c,s,id,"TEAMMATE")
 	var raw_spells: Variant = link.get("team_spells",[])
@@ -110,7 +118,10 @@ static func sync_team_status(c: Dictionary,s: Dictionary,id: String,is_current: 
 				record_friendship_event(s,id,"TEAM_LEFT",day,{"club":str(active_spell.get("club",""))})
 
 static func friendship_timeline(s: Dictionary,id: String) -> Array:
-	var link: Dictionary = s.get("friend_links",{}).get(id,{})
+	var raw_links: Variant = s.get("friend_links",{})
+	var links: Dictionary = raw_links if raw_links is Dictionary else {}
+	var raw_link: Variant = links.get(id,{})
+	var link: Dictionary = raw_link if raw_link is Dictionary else {}
 	var raw: Variant = link.get("milestones",[])
 	return raw.duplicate(true) if raw is Array else []
 
@@ -118,7 +129,10 @@ static func friendship(c: Dictionary,s: Dictionary,id: String) -> Dictionary:
 	if not id in s.get("friends",[]) or id in s.get("blocked",[]):
 		return {"level":0,"days":0,"matches":0,"contact_days":0,"active":false}
 	var day := int(c.get("day",1))
-	var link: Dictionary = s.get("friend_links",{}).get(id,{})
+	var raw_links: Variant = s.get("friend_links",{})
+	var links: Dictionary = raw_links if raw_links is Dictionary else {}
+	var raw_link: Variant = links.get(id,{})
+	var link: Dictionary = raw_link if raw_link is Dictionary else {}
 	var age := maxi(0,day-int(link.get("day",day)))
 	var shared := maxi(0,int(s.get("shared_matches",{}).get(id,{}).get("played",0))-int(link.get("matches_at_start",0)))
 	var contacts := maxi(0,int(link.get("contact_days",0)))
@@ -145,8 +159,10 @@ static func friendship(c: Dictionary,s: Dictionary,id: String) -> Dictionary:
 static func remember_friendship(c: Dictionary,s: Dictionary,id: String,positive: bool = false) -> void:
 	if not id in s.get("friends",[]) or id in s.get("blocked",[]):
 		return
-	var links: Dictionary = s.get("friend_links",{})
-	var link: Dictionary = links.get(id,{})
+	var raw_links: Variant = s.get("friend_links",{})
+	var links: Dictionary = raw_links if raw_links is Dictionary else {}
+	var raw_link: Variant = links.get(id,{})
+	var link: Dictionary = raw_link if raw_link is Dictionary else {}
 	if link.is_empty():
 		link = new_friend_link(c,s,id,"ESTABLISHED")
 	var day := int(c.get("day",1))
