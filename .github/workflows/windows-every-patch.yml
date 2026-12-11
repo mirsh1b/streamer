@@ -730,11 +730,11 @@ jobs:
           retention-days: 7
 
   request-stable:
-    # Dispatches made with GITHUB_TOKEN have not consistently delivered the
-    # workflow_run success event. Request publication explicitly after all
-    # required jobs finish; the publisher still waits for parent success.
+    # GITHUB_TOKEN-triggered pushes may not emit workflow_run. Keep an
+    # explicit fallback for manual runs and bot pushes; ordinary user pushes
+    # rely on the normal workflow_run publisher to avoid duplicate dispatches.
     needs: [dispatch-cloud, export, linux-validation, windows-native-validation, windows-smoke]
-    if: always() && !cancelled() && (github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event_name == 'schedule') && needs.export.result == 'success' && (needs.windows-smoke.result == 'success' || (!inputs.full_validation && needs.windows-smoke.result == 'skipped')) && (needs.linux-validation.result == 'success' || (!inputs.full_validation && needs.linux-validation.result == 'skipped')) && (needs.windows-native-validation.result == 'success' || (!inputs.full_validation && needs.windows-native-validation.result == 'skipped'))
+    if: always() && !cancelled() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.actor == 'github-actions[bot]')) && needs.export.result == 'success' && (needs.windows-smoke.result == 'success' || (!inputs.full_validation && needs.windows-smoke.result == 'skipped')) && (needs.linux-validation.result == 'success' || (!inputs.full_validation && needs.linux-validation.result == 'skipped')) && (needs.windows-native-validation.result == 'success' || (!inputs.full_validation && needs.windows-native-validation.result == 'skipped'))
     runs-on: ubuntu-latest
     timeout-minutes: 3
     continue-on-error: true
