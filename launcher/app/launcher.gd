@@ -993,7 +993,7 @@ func refresh() -> void:
 	_refresh_launch_recovery()
 	var pending_number := int(BuildInfo.metadata(pending_patch).get("stable_number",0)) if not pending_patch.is_empty() else 0
 	var remote_number := int(BuildInfo.metadata(remote).get("stable_number",0)) if remote_ok else 0
-	var newer_patch_available := not pending_patch.is_empty() and remote_ok and remote.get("commit")!=pending_patch.get("commit") and remote.get("commit")!=local.get("commit") and pinned_commit.is_empty()
+	var newer_patch_available: bool = not pending_patch.is_empty() and remote_ok and remote.get("commit")!=pending_patch.get("commit") and remote.get("commit")!=local.get("commit") and pinned_commit.is_empty()
 	update_button.text = ("ПРОДОЛЖИТЬ №%d"%pending_number if pending_number>0 else "ПРОДОЛЖИТЬ") if not pending_patch.is_empty() else ("↓  УСТАНОВИТЬ" if not installed_ok else "↻  ОБНОВИТЬ")
 	update_button.disabled = locked or (installed_ok and (not pinned_commit.is_empty() or (pending_patch.is_empty() and remote_ok and same_build)))
 	discard_patch.visible = selected_tab==0 and not pending_patch.is_empty()
@@ -1530,7 +1530,7 @@ func check_remote() -> bool:
 		details.text = "Проверка релиза выполнена"
 		details.tooltip_text = ""
 	online = ok
-	var pending_patch_superseded := pending_patch.size()>0 and remote.get("commit","") != pending_patch.get("commit","") and remote.get("commit","") != local.get("commit","")
+	var pending_patch_superseded: bool = pending_patch.size()>0 and remote.get("commit","") != pending_patch.get("commit","") and remote.get("commit","") != local.get("commit","")
 	if ok and pending_patch_superseded:
 		var pending_number := int(BuildInfo.metadata(pending_patch).get("stable_number",0))
 		var remote_number := int(BuildInfo.metadata(remote).get("stable_number",0))
