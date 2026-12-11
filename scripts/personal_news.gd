@@ -1107,11 +1107,11 @@ static func _pro_scoreboard(ui,dialog: Window,parent: Control,m: Dictionary,boar
 		var rows: Array=board.filter(func(p): return int(p[2])==side)
 		rows.sort_custom(func(a,b): return float(a[9])>float(b[9]))
 		var grid := GridContainer.new()
-		grid.columns=5
+		grid.columns=6
 		grid.add_theme_constant_override("h_separation",4)
 		grid.add_theme_constant_override("v_separation",3)
 		team.add_child(grid)
-		for caption in [_t(ui,"ИГРОК","PLAYER"),"K","D","A","RATING"]:
+		for caption in [_t(ui,"ИГРОК","PLAYER"),"K","D","A","RATING","★"]:
 			var h := CupBoard.text(grid,caption,12,muted)
 			h.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT if grid.get_child_count()==1 else HORIZONTAL_ALIGNMENT_CENTER
 		for p in rows:
@@ -1131,9 +1131,6 @@ static func _pro_scoreboard(ui,dialog: Window,parent: Control,m: Dictionary,boar
 			nick.clip_text=true
 			nick.disabled=not _has_public_profile(ui,id)
 			player.add_child(nick)
-			if not award.is_empty():
-				if width>=760: load("res://scripts/match_mvp_badge.gd").make(player,award,ui.ui_language=="ru")
-				else: CupBoard.text(player,award,11,gold if award=="MVP" else cyan)
 			for index in [3,4,5,9]:
 				var value := float(p[index])
 				var ink := green if index==9 and value>=1.15 else (red if index==9 and value<0.85 else Color("#eef4fa"))
@@ -1145,3 +1142,13 @@ static func _pro_scoreboard(ui,dialog: Window,parent: Control,m: Dictionary,boar
 				number.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 				number.size_flags_vertical=Control.SIZE_EXPAND_FILL
 				number.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+			var award_slot := CenterContainer.new()
+			award_slot.custom_minimum_size.x=104 if width>=760 else 48
+			grid.add_child(award_slot)
+			if not award.is_empty():
+				if width>=760:
+					load("res://scripts/match_mvp_badge.gd").make(award_slot,award,ui.ui_language=="ru")
+				else:
+					var mark := CupBoard.text(award_slot,"★" if award=="MVP" else "✦",18,gold if award=="MVP" else cyan)
+					mark.tooltip_text=award
+					mark.mouse_filter=Control.MOUSE_FILTER_PASS
