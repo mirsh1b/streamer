@@ -56,11 +56,18 @@ static func render(event: String, tone: String, variant: int, language: String, 
 	var b := part(topic,lang,(n>>3)%4)
 	var c := part(topic,lang+2,(n>>5)%4)
 	var d := part(voice,lang+2,(n>>7)%8)
-	var first := a+", "+b+("?" if event=="CHECKIN" else ".")
-	if length==1: return b+("?" if event=="CHECKIN" else ".") if tone=="RESERVED" else first
-	if length==2: return b+("? " if event=="CHECKIN" else ". ")+(c if tone=="ANALYTICAL" else d)+"."
-	if length==3: return b+("? " if event=="CHECKIN" else ". ")+c+". "+d+"."
-	return first+" "+c+". "+d+"."
+	var punctuation := "?" if event=="CHECKIN" else "."
+	# Private questions should invite an answer, not sound like public posts.
+	if event=="CHECKIN":
+		if length<=2: return b+punctuation
+		return b+punctuation+" "+c+"."
+	if length==1: return b+punctuation
+	if length==2: return b+punctuation+" "+c+"."
+	if length==3: return b+punctuation+" "+c+". "+d+"."
+	# Only expressive personalities occasionally use a conversational opener.
+	if tone in ["WARM","IMPULSIVE"] and n%4==0:
+		return a+", "+b+punctuation+" "+c+"."
+	return b+punctuation+" "+c+". "+d+"."
 
 static func compose(id: String,event: String,seed_key: String,trust: int=40,tension: int=0) -> Dictionary:
 	var traits := Personality.traits(id)
