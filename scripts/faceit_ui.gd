@@ -1534,6 +1534,10 @@ static func _connection_button(ui,b: Button,tint: Color,active: bool=false) -> v
 	b.add_theme_stylebox_override("normal",_connection_style(Color("#233448").lerp(tint,0.12) if active else Color("#162331"),tint if active else Color("#304252"),7,7))
 	b.add_theme_stylebox_override("hover",_connection_style(Color("#263747"),tint,7,7))
 	b.add_theme_stylebox_override("pressed",_connection_style(Color("#29414d"),tint,7,7))
+	b.add_theme_stylebox_override("hover_pressed",_connection_style(Color("#29414d"),tint,7,7))
+	var focus := _connection_style(Color.TRANSPARENT,tint,7,0)
+	focus.draw_center=false
+	b.add_theme_stylebox_override("focus",focus)
 	b.add_theme_color_override("font_color",WHITE)
 	b.add_theme_color_override("font_hover_color",WHITE)
 	b.add_theme_color_override("font_pressed_color",WHITE)
@@ -1546,6 +1550,10 @@ static func _connection_snapshot(ui,id: String,kind: String) -> Dictionary:
 	var visible: Array=[]
 	var hidden:=0
 	var seen: Dictionary={}
+	var my_friends: Dictionary={}
+	if Accounts.signed_in(ui.career):
+		for friend in Rules.social(ui.career)["friends"]:
+			if not Rules.is_blocked(ui.career,str(friend)): my_friends[str(friend)]=true
 	for raw in ids:
 		var account := str(raw)
 		var target := account
@@ -1563,7 +1571,7 @@ static func _connection_snapshot(ui,id: String,kind: String) -> Dictionary:
 			hidden+=1
 			continue
 		seen[target]=true
-		visible.append({"id":target,"name":str(p.get("name","—")),"elo":int(p.get("elo",0)),"since":int(edges.get(raw,0)),"role":str(p.get("preferred_role",""))})
+		visible.append({"id":target,"name":str(p.get("name","—")),"elo":int(p.get("elo",0)),"since":int(edges.get(raw,0)),"role":str(p.get("preferred_role","")),"known":my_friends.has(target),"following":Accounts.signed_in(ui.career) and Rules.Followers.follows(ui.career,Rules.Followers.key(ui.career,target),Rules.Followers.key(ui.career,"you"))})
 	visible.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
 		if kind=="FOLLOWERS" and int(a["since"])!=int(b["since"]): return int(a["since"])>int(b["since"])
 		return str(a["name"]).nocasecmp_to(str(b["name"]))<0 if str(a["name"]).nocasecmp_to(str(b["name"]))!=0 else str(a["id"])<str(b["id"]))
@@ -1581,24 +1589,41 @@ static func _connection_row(ui,parent: Control,entry: Dictionary,kind: String,cl
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation",10)
 	panel.add_child(line)
-	line.add_child(Art.view(Art.account_avatar(ui.career,id),Vector2(42,42)))
+	line.add_child(Art.view(Art.account_avatar(ui.career,id),Vector2(48,48)))
 	var info := VBoxContainer.new()
 	info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	info.add_theme_constant_override("separation",2)
 	line.add_child(info)
+	var name_line := HBoxContainer.new()
+	name_line.add_theme_constant_override("separation",6)
+	info.add_child(name_line)
 	var name_label: Label=ui._label("",17,WHITE,true)
+	name_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	name_label.text=str(entry["name"])
 	name_label.tooltip_text=name_label.text
 	name_label.autowrap_mode=TextServer.AUTOWRAP_OFF
 	name_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-	info.add_child(name_label)
+	name_line.add_child(name_label)
+	if bool(entry.get("known",false)):
+		var friend_mark: Label=ui._label(_connection_loc(ui,"Друг","Friend"),11,Color("#83d5b5"),true)
+		friend_mark.tooltip_text=_connection_loc(ui,"Уже в твоём списке друзей","Already in your friends list")
+		name_line.add_child(friend_mark)
+	elif bool(entry.get("following",false)):
+		name_line.add_child(ui._label(_connection_loc(ui,"Подписка","Following"),11,tint,false))
 	var sub := _connection_loc(ui,"Твой аккаунт","Your account") if id=="you" else presence_text(ui,id,status)
-	var state_label: Label=ui._label(sub,12,presence_color(status) if not status.is_empty() else MUTED,false)
+	var state_label: Label=ui._label(("●  " if not status.is_empty() else "")+sub,12,presence_color(status) if not status.is_empty() else MUTED,false)
 	state_label.autowrap_mode=TextServer.AUTOWRAP_OFF
 	state_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	info.add_child(state_label)
+	var details := PackedStringArray()
+	var role := str(entry.get("role",""))
+	if not role.is_empty(): details.append(ui._t(role))
 	if kind=="FOLLOWERS" and int(entry["since"])>0:
-		info.add_child(ui._label(_connection_loc(ui,"Подписка с ","Following since ")+BanCalendar.date_text(int(entry["since"])),11,MUTED,false))
+		details.append(_connection_loc(ui,"С ","Since ")+BanCalendar.date_text(int(entry["since"])))
+	if not details.is_empty():
+		var detail: Label=ui._label(" · ".join(details),11,MUTED,false)
+		detail.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		info.add_child(detail)
 	var score := VBoxContainer.new()
 	score.add_theme_constant_override("separation",1)
 	score.size_flags_vertical=Control.SIZE_SHRINK_CENTER
@@ -1614,24 +1639,36 @@ static func _connection_row(ui,parent: Control,entry: Dictionary,kind: String,cl
 		if World.profile(ui.career,id).is_empty(): return
 		close.call()
 		ui.set_meta("ProfileATTRIBUTESView",0)
+		ui.set_meta("ProfileFACEITView",0)
 		ui._open_profile(id),false)
 	_connection_button(ui,open,tint)
 	open.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	line.add_child(open)
 
-static func _connection_render(ui,body: VBoxContainer,scroll: ScrollContainer,entries: Array,query: String,page: int,count: Label,previous: Button,next: Button,kind: String,close: Callable,tint: Color) -> void:
+static func _connection_render(ui,body: VBoxContainer,scroll: ScrollContainer,entries: Array,query: String,page: int,count: Label,previous: Button,next: Button,kind: String,close: Callable,tint: Color,sort_mode: int=0,known_only: bool=false) -> void:
 	for child in body.get_children():
 		body.remove_child(child)
 		child.queue_free()
 	var matches: Array=[]
 	var needle := query.strip_edges().to_lower()
 	for entry in entries:
+		if known_only and not bool(entry.get("known",false)): continue
 		if needle.is_empty() or str(entry["name"]).to_lower().contains(needle): matches.append(entry)
+	if sort_mode==1:
+		matches.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+			if int(a["elo"])!=int(b["elo"]): return int(a["elo"])>int(b["elo"])
+			return str(a["id"])<str(b["id"]))
+	elif sort_mode==2:
+		matches.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+			var order := str(a["name"]).nocasecmp_to(str(b["name"]))
+			return order<0 if order!=0 else str(a["id"])<str(b["id"]))
 	var pages := maxi(1,ceili(float(matches.size())/12.0))
 	var current := clampi(page,0,pages-1)
 	body.set_meta("connection_page",current)
 	previous.disabled=current==0
 	next.disabled=current>=pages-1
+	previous.visible=pages>1
+	next.visible=pages>1
 	count.text=_connection_loc(ui,"%d–%d из %d","%d–%d of %d")%[current*12+1,mini(matches.size(),(current+1)*12),matches.size()] if not matches.is_empty() else "0 / 0"
 	scroll.scroll_vertical=0
 	if matches.is_empty():
@@ -1649,13 +1686,12 @@ static func _open_connections(ui,id: String,kind: String) -> void:
 	if is_instance_valid(ui.get_node_or_null("ProfileConnections")): return
 	var owner := World.profile(ui.career,id)
 	if owner.is_empty(): return
-	var snapshot := _connection_snapshot(ui,id,kind)
-	var entries: Array=snapshot["rows"]
+	var snapshots := {"FOLLOWERS":_connection_snapshot(ui,id,"FOLLOWERS"),"FRIENDS":_connection_snapshot(ui,id,"FRIENDS")}
+	var state := {"kind":kind}
 	var tint := Color("#d6a178") if ui.faceit_workspace else Color("#78c9c4")
-	var title := _connection_loc(ui,"Подписчики","Followers") if kind=="FOLLOWERS" else _connection_loc(ui,"Друзья","Friends")
 	var window := Window.new()
 	window.name="ProfileConnections"
-	window.title=title
+	window.title=_connection_loc(ui,"Социальные связи","Connections")
 	window.transient=true
 	window.exclusive=true
 	window.visible=false
@@ -1685,13 +1721,29 @@ static func _open_connections(ui,id: String,kind: String) -> void:
 	var heading := VBoxContainer.new()
 	heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	hero.add_child(heading)
-	heading.add_child(ui._label(title.to_upper()+"  ·  FACEIT",12,tint,true))
+	heading.add_child(ui._label(_connection_loc(ui,"СОЦИАЛЬНЫЕ СВЯЗИ","CONNECTIONS")+"  ·  FACEIT",12,tint,true))
 	var owner_label: Label=ui._label("",21,WHITE,true)
 	owner_label.text=str(owner.get("name","—"))
 	owner_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	heading.add_child(owner_label)
-	var total: Label=ui._label(str(snapshot["total"]),29,tint,true)
+	var total: Label=ui._label("",29,tint,true)
 	hero.add_child(total)
+	var switch_row := HBoxContainer.new()
+	switch_row.add_theme_constant_override("separation",6)
+	outer.add_child(switch_row)
+	var tabs: Dictionary={}
+	for tab in ["FOLLOWERS","FRIENDS"]:
+		var tab_title := _connection_loc(ui,"Подписчики","Followers") if tab=="FOLLOWERS" else _connection_loc(ui,"Друзья","Friends")
+		var tab_button := Button.new()
+		tab_button.name="ConnectionsTab_"+tab
+		tab_button.text="%s  ·  %d"%[tab_title,int(snapshots[tab]["total"])]
+		tab_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		tab_button.custom_minimum_size.y=38
+		tabs[tab]=tab_button
+		switch_row.add_child(tab_button)
+	var filters := HFlowContainer.new()
+	filters.add_theme_constant_override("h_separation",6)
+	outer.add_child(filters)
 	var search := LineEdit.new()
 	search.name="ConnectionSearch"
 	search.placeholder_text=_connection_loc(ui,"Поиск по никнейму…","Search nickname…")
@@ -1699,11 +1751,25 @@ static func _open_connections(ui,id: String,kind: String) -> void:
 	search.custom_minimum_size.y=38
 	search.add_theme_stylebox_override("normal",_connection_style(Color("#142432"),Color("#365061"),7,9))
 	search.add_theme_stylebox_override("focus",_connection_style(Color("#182c3b"),tint,7,9))
-	outer.add_child(search)
-	if int(snapshot["hidden"])>0:
-		var note: Label=ui._label(_connection_loc(ui,"%d аккаунтов недоступны для просмотра.","%d accounts are unavailable to view.")%int(snapshot["hidden"]),12,MUTED,false)
-		note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-		outer.add_child(note)
+	search.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	search.custom_minimum_size.x=150
+	filters.add_child(search)
+	var sorting := OptionButton.new()
+	sorting.name="ConnectionSort"
+	sorting.add_item(_connection_loc(ui,"По умолчанию","Default"),0)
+	sorting.add_item(_connection_loc(ui,"По ELO","By ELO"),1)
+	sorting.add_item(_connection_loc(ui,"По имени","By name"),2)
+	sorting.custom_minimum_size=Vector2(130,38)
+	sorting.add_theme_stylebox_override("normal",_connection_style(Color("#142432"),Color("#365061"),7,8))
+	filters.add_child(sorting)
+	var known := CheckButton.new()
+	known.name="ConnectionKnownOnly"
+	known.text=_connection_loc(ui,"Мои друзья","My friends")
+	known.visible=Accounts.signed_in(ui.career) and id!="you"
+	filters.add_child(known)
+	var note: Label=ui._label("",12,MUTED,false)
+	note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	outer.add_child(note)
 	var scroll := ScrollContainer.new()
 	scroll.name="ConnectionListScroll"
 	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
@@ -1731,8 +1797,21 @@ static func _open_connections(ui,id: String,kind: String) -> void:
 	var done: Button=ui._button(_connection_loc(ui,"Закрыть","Close"),close,false)
 	_connection_button(ui,done,tint)
 	footer.add_child(done)
-	var render := func(page: int): _connection_render(ui,body,scroll,entries,search.text,page,count,previous,next,kind,close,tint)
+	var render := func(page: int):
+		var current_kind := str(state["kind"])
+		var snapshot: Dictionary=snapshots[current_kind]
+		total.text=str(snapshot["total"])
+		note.visible=int(snapshot["hidden"])>0
+		note.text=_connection_loc(ui,"%d аккаунтов недоступны для просмотра.","%d accounts are unavailable to view.")%int(snapshot["hidden"])
+		for tab in tabs: _connection_button(ui,tabs[tab],tint,tab==current_kind)
+		_connection_render(ui,body,scroll,snapshot["rows"],search.text,page,count,previous,next,current_kind,close,tint,sorting.get_selected_id(),known.button_pressed)
+	for tab in tabs:
+		tabs[tab].pressed.connect(func():
+			state["kind"]=tab
+			render.call(0))
 	search.text_changed.connect(func(_value: String): render.call(0))
+	sorting.item_selected.connect(func(_index: int): render.call(0))
+	known.toggled.connect(func(_pressed: bool): render.call(0))
 	previous.pressed.connect(func(): render.call(int(body.get_meta("connection_page",0))-1))
 	next.pressed.connect(func(): render.call(int(body.get_meta("connection_page",0))+1))
 	render.call(0)
