@@ -7,8 +7,10 @@ const Attributes = preload("res://scripts/player_attributes.gd")
 const Names = preload("res://scripts/npc_nicknames.gd")
 const Personality = preload("res://scripts/npc_chat_personality.gd")
 const Personas = preload("res://scripts/link_profile_personas.gd")
+const Expansion = preload("res://scripts/roster_expansion.gd")
 
 func _initialize() -> void:
+	assert(Expansion.DATA.size()==Expansion.COUNT,"Expansion COUNT must match append-only DATA entries")
 	_nickname_regression()
 	var c := Data.fresh_career()
 	World.ensure_world(c)
