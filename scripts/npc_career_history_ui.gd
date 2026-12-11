@@ -81,7 +81,9 @@ static func build(ui,parent: Control,p: Dictionary) -> Dictionary:
 	return report
 
 static func _open_match_record(ui,id: String,entry: Dictionary) -> void:
-	var profile: Dictionary=ui.career.duplicate(false) if id=="you" else Accounts.owner(ui.career,Accounts.owner_id(id)).duplicate(false)
+	var profile: Dictionary={}
+	if id=="you": profile=ui.career.duplicate(false)
+	else: profile=Accounts.owner(ui.career,Accounts.owner_id(id)).duplicate(false)
 	if profile.is_empty(): profile={"id":id,"name":id}
 	if not profile.has("id"): profile["id"]=Accounts.owner_id(id)
 	if not profile.has("name"): profile["name"]=str(profile.get("player_name",profile["id"]))
@@ -217,7 +219,7 @@ static func _list(ui,body: VBoxContainer,report: Dictionary,id: String,section: 
 	for i in range(start,finish):
 		var row = rows[i]
 		var entry := HUD.panel(ui,body)
-		var item: Label
+		var item: Control
 		if section=="MATCHES":
 			if not row is Dictionary: continue
 			var head:=HBoxContainer.new()
@@ -278,9 +280,11 @@ static func _list(ui,body: VBoxContainer,report: Dictionary,id: String,section: 
 				var team_link: Button=ui._button(title+"  ↗",_open_team_record.bind(ui,value),false)
 				team_link.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 				team_link.alignment=HORIZONTAL_ALIGNMENT_LEFT
+				team_link.disabled=ui.match_busy or ui.activity_busy or ui.planner_running or ui.role_selecting or ui.room_open or ui.dm_waiting
 				team_link.tooltip_text=title+" · Открыть страницу команды"
 				HUD.button(ui,team_link)
 				content.add_child(team_link)
+				item=team_link
 			else:
 				item=line(ui,content,title,color,15,true)
 			var start_day:=int(row[0])
