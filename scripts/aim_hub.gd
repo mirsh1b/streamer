@@ -1663,15 +1663,13 @@ static func _award_npc_cup(c: Dictionary, cup: Dictionary) -> void:
 static func _finish_cup(c: Dictionary, status: String, prize: int) -> void:
 	var s: Dictionary = c["aim_hub"]
 	var cup: Dictionary = s["cup"]
+	# A repeated completion callback must not credit the human twice.
+	if bool(cup.get("human_settled",false)): return
 	cup["status"] = status
 	if int(cup.get("format_version",0))==EVENING_VERSION:
 		_release_participants(c,cup,[],_stamp(c)+15)
 	cup["prize"] = prize
 	_award_npc_cup(c,cup)
-	for reg in s.get("daily_cups",[])+[s.get("registration",{})]:
-		if reg.get("status","")=="STARTED" and reg.get("roster",[]).has("you") and int(cup.get("seed",-1))==int(reg.get("seed",-2)):
-			reg["status"] = "FINISHED"
-			reg["bracket"] = cup.duplicate(true)
 	s["prize"] = int(s["prize"]) + prize
 	if prize > 0:
 		var pro := Pro.state(c)
@@ -1679,6 +1677,11 @@ static func _finish_cup(c: Dictionary, status: String, prize: int) -> void:
 	if status == "CHAMPION":
 		s["titles"] = int(s["titles"]) + 1
 	DailyProfile.cup(s,"you",int(c.get("day",1)),status=="CHAMPION",prize)
+	cup["human_settled"]=true
+	for reg in s.get("daily_cups",[])+[s.get("registration",{})]:
+		if reg.get("status","")=="STARTED" and reg.get("roster",[]).has("you") and int(cup.get("seed",-1))==int(reg.get("seed",-2)):
+			reg["status"] = "FINISHED"
+			reg["bracket"] = cup.duplicate(true)
 	s["cups"].push_front(cup.duplicate(true))
 	while s["cups"].size() > 12:
 		s["cups"].pop_back()
