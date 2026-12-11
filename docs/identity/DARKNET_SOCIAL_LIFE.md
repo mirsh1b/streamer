@@ -44,6 +44,12 @@ The requested marketplace, behavioral suspicion and double-life features are imp
 - Evidence storage canonicalizes equivalent ranked match identifiers and removes duplicate records before applying the existing bounded memory budget. Contradictions remain distinct and disputed.
 - Regression assertions were added to the existing shift and encounter tests; no tests, builds or simulations were executed.
 
+## Additional account-selection and queue bug fixes
+- Timed and abstract background work selection now use the same contract intent reader. Expired, ready, not-yet-accepted, invalid and future-shift records cannot initiate paid matchmaking. Explicitly empty plans stay empty. Correct unplanned legacy contracts keep their previous fallback.
+- A stale helper index cannot authorize an explicitly different helper. Work-account selection validates loan UID, executor and alias ownership; a helper slot cannot select another person's account or a locked/retired alias. Personal account selection excludes private loan rows even if a stale contract index is missing.
+- Malformed duo-shift records and negative queue waits cannot authorize partner waiting. Invalid private priority lists fall back to the valid original reservation (or ordinary public access if the preferred worker is the customer).
+- Added unexecuted regression assertions for timed/daily consistency, malformed and empty work plans, future shifts and stale helper indices. No tests, builds or simulations were launched.
+
 ## Verification to perform when authorized
 Check identity encounter memory and UI, customer history, paid shift plan, team practice attendance, human/LIVE selection and old saves. Compare career-level outcomes with matched seeds and audit no unauthorized identity exposure. New trust/referral, resolved communication/privacy, JSON round-trip, evidence expiry and empty/fragmented work-plan regression assertions were added but not executed.
 
