@@ -970,9 +970,12 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	public_name.tooltip_text=nickname
 	public_name.mouse_filter=Control.MOUSE_FILTER_PASS
 	label(info,loc(ui,"Единый профиль личности","Unified player identity"),14,MUTED)
-	var live_bio := preload("res://scripts/link_profile_status.gd").current(person,id,int(ui.career.get("day",1)))
-	# A formerly public FACEIT status is hidden after its connection is revoked.
-	if not live_bio.is_empty() and (live_bio.get("topic")!="FACEIT" or LinkConnections.public_npc(ui.career,p)):
+	var status_api = preload("res://scripts/link_profile_status.gd")
+	var live_bio := status_api.current(person,id,int(ui.career.get("day",1)))
+	# Share the public-ownership check across the current card and history.
+	var public_uid := ""
+	if LinkConnections.public_npc(ui.career,p): public_uid=LinkConnections.primary_uid(p)
+	if not live_bio.is_empty() and status_api.visible_status(live_bio,public_uid):
 		var quote := panel(hero,Color("#151d2b"))
 		var quote_skin := style(Color("#151d2b"),accent.darkened(0.55))
 		quote_skin.border_width_left=3
@@ -983,6 +986,7 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 		var bio_calendar = preload("res://scripts/career_calendar.gd")
 		var bio_detail := str(live_bio.get("detail",""))
 		label(quote,loc(ui,"Обновлено","Updated")+" · "+bio_calendar.date_text(int(live_bio["day"]))+(" · "+bio_detail if not bio_detail.is_empty() else ""),12,MUTED)
+		chip(quote,_bio_topic_label(ui,str(live_bio["topic"])),accent)
 	else:
 		label(hero,loc(ui,"Описание пока не добавлено.","No profile description yet."),12,MUTED)
 	var updated := int(appearance.get("updated",0))
@@ -1079,6 +1083,7 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	_comparison_card(ui,parent,id,p)
 	_profile_wall(ui,parent,id,person)
 	_appearance_history_card(ui,parent,id,person)
+	_bio_history_card(ui,parent,id,person,public_uid,accent)
 	_activity_feed(ui,parent,id,p)
 	_activity_calendar(ui,parent,id,p)
 	if LinkConnections.npc_visible(ui.career,p,"you") and Accounts.signed_in(ui.career): _guide_personal(ui,parent,id)
@@ -1667,6 +1672,58 @@ static func _wall_text(ui,post: Dictionary) -> String:
 		if count>0: parts.append(str(item[1])+" +"+str(count))
 	var intros := [loc(ui,"Новый результат в карьере.","A new career milestone."),loc(ui,"Работа продолжается.","The work continues."),loc(ui,"Ещё одна глава.","Another chapter.")]
 	return str(intros[voice])+(" · "+" / ".join(parts) if not parts.is_empty() else "")
+
+static func _bio_topic_label(ui,topic: String) -> String:
+	match topic:
+		"WIN_MVP": return loc(ui,"Титул + MVP","Title + MVP")
+		"WIN": return loc(ui,"Победа в турнире","Tournament victory")
+		"LOSS": return loc(ui,"После турнира","After tournament")
+		"MVP": return "MVP"
+		"TOP1": return "HLTV #1"
+		"TOP": return "HLTV TOP 20"
+		"TEAM": return loc(ui,"Новая команда","New team")
+		"FREE": return loc(ui,"Без клуба","Free agent")
+		"FACEIT_UP","FACEIT_DOWN","FACEIT": return "FACEIT"
+		"AIM_CUP": return loc(ui,"Кубок AIM HUB","AIM HUB cup")
+		"AIM": return "AIM HUB"
+		"DM": return "CYBERSHOKE"
+		"PRO": return loc(ui,"Командная игра","Team play")
+	return loc(ui,"Карьерные цели","Career goals")
+
+static func _bio_history_card(ui,parent: Control,id: String,person: Dictionary,public_uid: String,accent: Color) -> void:
+	var status_api = preload("res://scripts/link_profile_status.gd")
+	var rows := status_api.history(person,id,int(ui.career.get("day",1)),public_uid)
+	if rows.is_empty(): return
+	var card := _identity_card(parent,accent)
+	card.name="LinkBioHistory"
+	label(card,loc(ui,"История описаний","Description history"),19,INK)
+	label(card,loc(ui,"Предыдущие сохранённые статусы игрока","Previous saved player statuses"),12,MUTED)
+	var toggle := button(ui,card,loc(ui,"Показать архив","Show archive")+" · "+str(rows.size()),func(): pass,accent)
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation",7)
+	card.add_child(list)
+	list.hide()
+	toggle.pressed.connect(func():
+		if list.visible:
+			list.hide()
+			toggle.text=loc(ui,"Показать архив","Show archive")+" · "+str(rows.size())
+			return
+		if list.get_child_count()==0:
+			var calendar = preload("res://scripts/career_calendar.gd")
+			for revision in rows:
+				var topic := str(revision["topic"])
+				var tint := Color("#efc36c") if topic in ["WIN","WIN_MVP","TOP1","TOP","MVP","AIM_CUP"] else Color("#ff864b") if topic.begins_with("FACEIT") else CYAN if topic=="DM" else accent
+				var tile := panel(list,Color("#151d2b"))
+				var skin := style(Color("#151d2b"),tint.darkened(0.65))
+				skin.border_width_left=3
+				tile.get_parent().add_theme_stylebox_override("panel",skin)
+				label(tile,calendar.date_text(int(revision["day"])),12,MUTED)
+				chip(tile,_bio_topic_label(ui,topic),tint)
+				label(tile,str(revision["ru" if ui.ui_language=="ru" else "en"]),15,INK)
+				var detail := str(revision.get("detail",""))
+				if not detail.is_empty(): label(tile,detail,12,MUTED)
+		list.show()
+		toggle.text=loc(ui,"Свернуть архив","Collapse archive"))
 
 static func _appearance_history_card(ui,parent: Control,id: String,person: Dictionary) -> void:
 	var rows := LinkIdentity.appearance_history(person,id,int(ui.career.get("day",1)))
