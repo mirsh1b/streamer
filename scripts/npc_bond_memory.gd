@@ -27,7 +27,6 @@ static func _append(person: Dictionary,peer: Dictionary,day: int,kind: String) -
 	life[HISTORY]=rows
 
 static func observe(a: Dictionary,b: Dictionary,day: int,before: Dictionary,after: Dictionary,reason: String) -> void:
-	if not _eligible(a,b,day): return
 	var from := str(before.get("status",""))
 	var to := str(after.get("status",""))
 	var kind := ""
@@ -37,9 +36,9 @@ static func observe(a: Dictionary,b: Dictionary,day: int,before: Dictionary,afte
 		kind="DRIFTED" if reason=="REVIEW" else "SEPARATED"
 	elif int(before.get("tension",0))<55 and int(after.get("tension",0))>=55:
 		kind="STRAINED"
-	elif int(before.get("tension",0))>=55 and int(after.get("tension",0))<=25:
+	elif int(before.get("tension",0))>25 and int(after.get("tension",0))<=25:
 		kind="COOLED"
-	if kind.is_empty(): return
+	if kind.is_empty() or not _eligible(a,b,day): return
 	_append(a,b,day,kind)
 	_append(b,a,day,kind)
 
