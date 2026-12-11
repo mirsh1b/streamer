@@ -686,7 +686,7 @@ static func _cash_duels(ui, page: Control, offer: Dictionary) -> void:
 		pick.disabled = busy
 	var stakes := row(cash_search,6)
 	for stake in [5,25,50,100,250]:
-		var available := balance>=stake and not busy and not grouped and reason.is_empty() and offer.is_empty()
+		var available: bool = balance>=int(stake) and not busy and not grouped and reason.is_empty() and offer.is_empty()
 		var stake_card := panel(stakes,"",GOLD.darkened(0.5) if available else LINE,ALT.lerp(GOLD,0.06) if available else PANEL,3)
 		stake_card.add_theme_constant_override("separation",2)
 		var search := action(stake_card,"$%d"%stake,Callable(ui,"_aim_find_money").bind(stake),false,false,36)
