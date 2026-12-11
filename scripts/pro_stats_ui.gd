@@ -461,6 +461,9 @@ static func score_cell(ui,parent: Control,a: int,b: int,large: bool=false) -> vo
 		scores.add_child(number)
 
 static func _pass_mouse_events(node: Node) -> void:
+	# Nested buttons (team links) own their clicks; only decorative content
+	# should bubble to the enclosing match surface.
+	if node is BaseButton: return
 	if node is Control:
 		(node as Control).mouse_filter=Control.MOUSE_FILTER_PASS
 	for child in node.get_children():
