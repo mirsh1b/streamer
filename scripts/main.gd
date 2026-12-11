@@ -3036,7 +3036,9 @@ func _open_profile(id: String, requested_tab: String = "") -> void:
 	if target.is_empty(): return
 	# Explicit FACEIT chemistry is account-scoped, not a LINK profile.
 	# Keep the default LINK route for generic person navigation.
-	if not faceit_workspace and requested_tab not in ["FACEIT","CHEMISTRY"] and _link_contact_has_identity(id):
+	# Explicit FACEIT sub-tabs (SOCIAL, CAREER, RIVAL, CHEMISTRY, etc.) must
+	# remain on FACEIT. Only an unqualified profile click defaults to LINK.
+	if not faceit_workspace and requested_tab.is_empty() and _link_contact_has_identity(id):
 		_open_link_identity(id)
 		return
 	if not faceit_workspace:

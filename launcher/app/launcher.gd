@@ -1530,7 +1530,8 @@ func check_remote() -> bool:
 		details.text = "Проверка релиза выполнена"
 		details.tooltip_text = ""
 	online = ok
-	if ok and not pending_patch.is_empty() and remote.get("commit")!=pending_patch.get("commit") and remote.get("commit")!=local.get("commit"):
+	var pending_patch_superseded := pending_patch.size()>0 and remote.get("commit","") != pending_patch.get("commit","") and remote.get("commit","") != local.get("commit","")
+	if ok and pending_patch_superseded:
 		var pending_number := int(BuildInfo.metadata(pending_patch).get("stable_number",0))
 		var remote_number := int(BuildInfo.metadata(remote).get("stable_number",0))
 		if pending_number>0 and remote_number>0:
