@@ -1,4 +1,5 @@
 extends SceneTree
+const Report = preload("res://tests/daily_test_report.gd")
 
 const Data = preload("res://scripts/game_data.gd")
 const World = preload("res://scripts/faceit_world.gd")
@@ -74,6 +75,7 @@ func _initialize() -> void:
 			var total := _total(c)
 			World.advance_world(c)
 			assert(_total(c) == total)
+		Report.day(day-1,days,{"calendar_day":day,"population":c["faceit_players"].size(),"elapsed_ms":Time.get_ticks_msec()-started})
 	var restored: Dictionary = JSON.parse_string(JSON.stringify(c))
 	World.ensure_world(restored)
 	assert(Balance.snapshot(restored["faceit_players"]) == Balance.snapshot(c["faceit_players"]))

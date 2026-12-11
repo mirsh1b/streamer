@@ -1,4 +1,5 @@
 extends SceneTree
+const Report = preload("res://tests/daily_test_report.gd")
 # Real calendar, LIVE ranked matches, CYBERSHOKE, tournaments and daily NPC life.
 # User args: optional binary career fixture, number of days (default 365),
 # optional wall-time limit in seconds (0 = unlimited). Never skip a game day.
@@ -54,6 +55,7 @@ func _run() -> void:
 		samples.append(elapsed)
 		var maps := int(live.state(c)["completed_maps"])
 		print("DAY %d elapsed_us=%d dm_us=%d live_us=%d midnight_us=%d population=%d completed_live_maps=%d completed_live_rounds=%d memory_bytes=%d" % [i+1,elapsed,int(profile["dm_us"])-int(before["dm_us"]),int(profile["live_us"])-int(before["live_us"]),int(profile["midnight_us"])-int(before["midnight_us"]),c["faceit_players"].size(),maps,int(live.state(c)["completed_rounds"]),OS.get_static_memory_usage()])
+		Report.day(i+1,days,{"elapsed_us":elapsed,"total_us":Time.get_ticks_usec()-started,"population":c["faceit_players"].size(),"maps":maps,"rounds":live.state(c)["completed_rounds"],"dm_us":int(profile["dm_us"])-int(before["dm_us"]),"live_us":int(profile["live_us"])-int(before["live_us"]),"midnight_us":int(profile["midnight_us"])-int(before["midnight_us"]),"memory_bytes":OS.get_static_memory_usage()})
 		var budget_reached := budget>0 and Time.get_ticks_usec()-started>=budget*1000000
 		if (i+1)%7==0 or i+1==days or budget_reached:
 			var saved := Time.get_ticks_usec()

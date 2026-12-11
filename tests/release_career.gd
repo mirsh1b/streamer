@@ -1,4 +1,5 @@
 extends SceneTree
+const Report = preload("res://tests/daily_test_report.gd")
 const Data = preload("res://scripts/game_data.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Life = preload("res://scripts/living_world.gd")
@@ -78,6 +79,7 @@ func _initialize() -> void:
 				return
 			c = loaded
 			print("SOAK day %d; static memory %d bytes; elapsed %d ms" % [int(c["day"]), OS.get_static_memory_usage(), Time.get_ticks_msec()-start])
+		Report.day(day,3653,{"calendar_day":c["day"],"population":c["faceit_players"].size(),"elapsed_ms":Time.get_ticks_msec()-start,"memory_bytes":OS.get_static_memory_usage()})
 	if not _require(int(c["day"]) >= 3654 and int(Cups.state(c)["edition"]) >= 250, "Ten-year progression incomplete"):
 		save.free()
 		return

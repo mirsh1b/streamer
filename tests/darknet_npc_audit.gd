@@ -1,4 +1,5 @@
 extends SceneTree
+const Report = preload("res://tests/daily_test_report.gd")
 # Focused career economy audit: real wallet income and production contracts,
 # match engine and settlement. Not a complete LIVE minute-by-minute playthrough.
 const Data=preload("res://scripts/game_data.gd")
@@ -184,6 +185,7 @@ func _run()->void:
 			assert(a["tier"]!="T1")
 			assert(Trade.find(c,str(executor),str(a["uid"]))["locked"])
 			assert(Trade.find(c,str(a["client"]),str(a["uid"])).is_empty())
+		Report.day(day,days,{"maps":maps,"contract_maps":contract_maps,"duo_maps":duo_maps,"accepted":state["npc_accepted"],"completed":state["npc_completed"],"failed":state["npc_failed"],"active":state["npc_active"].size(),"paid":state["npc_paid"]})
 		if day%30==0 or day==days:
 			var tiers: Dictionary={}
 			for row in state["npc_history"]+state["npc_active"].values():

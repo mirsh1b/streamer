@@ -1,4 +1,5 @@
 extends SceneTree
+const Report = preload("res://tests/daily_test_report.gd")
 # Focused six-month economy audit: real matches, actual NPC wallets, daily
 # account market. Does not advance the full LIVE/social/club world minute by minute.
 const Data=preload("res://scripts/game_data.gd")
@@ -132,6 +133,7 @@ func _run()->void:
 				if p["status"]=="READY":
 					assert(Service.close(c,true))
 					print("PAID day=",day," ",Service.state(c)["history"][0]["kind"]," $",Service.state(c)["history"][0]["paid"]," maps=",Service.state(c)["history"][0]["maps"])
+		Report.day(day,days,{"maps":played,"wins":won,"accepted":accepted,"customer_orders":purchased,"balance":c["pro_career"]["balance"]})
 		if day%30==0 or day==days:
 			var s:=Service.state(c)
 			var before: Dictionary=JSON.parse_string(JSON.stringify(s))

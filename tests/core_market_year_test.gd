@@ -1,4 +1,5 @@
 extends SceneTree
+const Report = preload("res://tests/daily_test_report.gd")
 const Data = preload("res://scripts/game_data.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Market = preload("res://scripts/club_market.gd")
@@ -31,6 +32,7 @@ func _run() -> void:
 				used[d["id"]] = true
 		assert(int(state["last_day"])==day)
 		if (day-start)%30==0: print("MARKET_DAY ",day-start," clubs=",state["clubs"].size()," occupied=",used.size())
+		Report.day(day-start,365,{"clubs":state["clubs"].size(),"occupied":used.size(),"elapsed_us":samples[-1]})
 	samples.sort()
 	print("MARKET_YEAR days=365 total_us=%d p95_us=%d max_us=%d" % [Time.get_ticks_usec()-total,samples[floori(float(samples.size()-1)*0.95)],samples[-1]])
 	print("PASS isolated 365-day market and payroll profile (no LIVE matches)")

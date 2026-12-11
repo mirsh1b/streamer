@@ -1,4 +1,5 @@
 extends SceneTree
+const Report = preload("res://tests/daily_test_report.gd")
 # End-to-end career using the shipping calendar, planner, match settlement,
 # club and save APIs. No synthetic results, injected offers or attribute boosts.
 const Data = preload("res://scripts/game_data.gd")
@@ -204,6 +205,7 @@ func _run() -> void:
 			last=int(c["day"])
 			var elapsed := last-first_day
 			max_drift=maxi(max_drift,absi(ledger()-initial_ledger))
+			Report.day(elapsed,days,{"elo":c["elo"],"matches":c["matches"],"rated_maps":rated,"population":c["faceit_players"].size(),"elapsed_ms":Time.get_ticks_msec()-started,"max_ledger_drift":max_drift})
 			if elapsed%7==0 or elapsed==days:
 				checkpoint(elapsed)
 				var error := check_world()

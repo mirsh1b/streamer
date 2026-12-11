@@ -1,4 +1,5 @@
 extends SceneTree
+const Report = preload("res://tests/daily_test_report.gd")
 # Real calendar, player planner, DM and shared LIVE queue; no test-only lobbies.
 const Data=preload("res://scripts/game_data.gd")
 const World=preload("res://scripts/faceit_world.gd")
@@ -118,6 +119,9 @@ func _run()->void:
 		steps+=1
 		assert(steps<=days*120)
 		var elapsed:=int(c["day"])-first
+		if int(c["day"])!=day:
+			var daily: Dictionary=Service.state(c)
+			Report.day(elapsed,days,{"player_accepted":accepted,"player_purchased":purchased,"player_completed":daily["completed"],"npc_accepted":daily["npc_accepted"],"npc_completed":daily["npc_completed"],"npc_failed":daily["npc_failed"],"npc_active":daily["npc_active"].size()})
 		if int(c["day"])!=day and (elapsed%30==0 or elapsed==days):
 			checkpoint(elapsed)
 			var state_before:=JSON.stringify(Service.state(c))
