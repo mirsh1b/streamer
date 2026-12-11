@@ -40,7 +40,7 @@ static func begin(result: Dictionary,lobby: Dictionary,seed_value: int) -> Dicti
 	var roster: Array=[]
 	var seen := {}
 	var human := -1
-	var revision := clampi(int(lobby.get("_faceit_chat_revision",1)),1,15)
+	var revision := clampi(int(lobby.get("_faceit_chat_revision",1)),1,16)
 	for i in range(10):
 		var p: Dictionary=board[i]
 		var id := str(p.get("id",""))

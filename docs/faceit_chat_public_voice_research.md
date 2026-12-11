@@ -222,86 +222,86 @@ Roster snapshot: 54b3bdcc07e3cd40aa6397923c8e0d2f2fe9074d. 1350 total seed entri
 | npc_0219 | z4kr | PRO | ROSTER_ONLY | — | V15 (fiction) |
 | npc_0220 | AntyVirus | PRO | ROSTER_ONLY | — | V15 (fiction) |
 | npc_0221 | fanatyk | PRO | ROSTER_ONLY | — | V15 (fiction) |
-| npc_0222 | Frontsiderr | PRO | ROSTER_ONLY | — | Procedural |
-| npc_0223 | SpavaQu | PRO | ROSTER_ONLY | — | Procedural |
-| npc_0224 | suonko | PRO | ROSTER_ONLY | — | Procedural |
-| npc_0225 | cairne | PRO | ROSTER_ONLY | — | Procedural |
-| npc_0226 | Dawy | PRO | ROSTER_ONLY | — | Procedural |
-| npc_0227 | Flierax | PRO | ROSTER_ONLY | — | Procedural |
-| npc_0228 | onic | PRO | ROSTER_ONLY | — | Procedural |
-| npc_0229 | zeRRoFIX | PRO | ROSTER_ONLY | — | Procedural |
-| npc_0230 | doc | PRO | ROSTER_ONLY | — | Procedural |
-| npc_0231 | gafolo | PRO | ROSTER_ONLY | — | Procedural |
-| npc_0232 | koala | PRO | ROSTER_ONLY | — | Procedural |
-| npc_0233 | maxxkor | PRO | ROSTER_ONLY | — | Procedural |
-| npc_0234 | rdnzao | PRO | ROSTER_ONLY | — | Procedural |
+| npc_0222 | Frontsiderr | PRO | ROSTER_ONLY | — | V16 (fiction) |
+| npc_0223 | SpavaQu | PRO | ROSTER_ONLY | — | V16 (fiction) |
+| npc_0224 | suonko | PRO | ROSTER_ONLY | — | V16 (fiction) |
+| npc_0225 | cairne | PRO | ROSTER_ONLY | — | V16 (fiction) |
+| npc_0226 | Dawy | PRO | ROSTER_ONLY | — | V16 (fiction) |
+| npc_0227 | Flierax | PRO | ROSTER_ONLY | — | V16 (fiction) |
+| npc_0228 | onic | PRO | ROSTER_ONLY | — | V16 (fiction) |
+| npc_0229 | zeRRoFIX | PRO | ROSTER_ONLY | — | V16 (fiction) |
+| npc_0230 | doc | PRO | ROSTER_ONLY | — | V16 (fiction) |
+| npc_0231 | gafolo | PRO | ROSTER_ONLY | — | V16 (fiction) |
+| npc_0232 | koala | PRO | ROSTER_ONLY | — | V16 (fiction) |
+| npc_0233 | maxxkor | PRO | ROSTER_ONLY | — | V16 (fiction) |
+| npc_0234 | rdnzao | PRO | ROSTER_ONLY | — | V16 (fiction) |
 | npc_0235 | adamb | COMPETITIVE | DIRECT_EXCERPT | https://www.hltv.org/news/45592 | V15 |
 | npc_0236 | arrozdoce | COMPETITIVE | ROSTER_ONLY | — | V12 (fiction) |
 | npc_0237 | Chr1zN | COMPETITIVE | DIRECT_EXCERPT | https://www.hltv.org/news/43676 | V14 |
 | npc_0238 | nicoodoz | COMPETITIVE | DIRECT_EXCERPT | https://www.hltv.org/news/35966 | V11 |
-| npc_0239 | spooke | COMPETITIVE | ROSTER_ONLY | — | Procedural |
-| npc_0240 | ICY | COMPETITIVE | ROSTER_ONLY | — | Procedural |
+| npc_0239 | spooke | COMPETITIVE | THIRD_PARTY | https://www.hltv.org/news/42774/lambert-spooke-can-be-a-really-insane-star-player | V16 |
+| npc_0240 | ICY | COMPETITIVE | ROSTER_ONLY | — | V16 (fiction) |
 | npc_0241 | Perfecto | COMPETITIVE | DIRECT | https://www.hltv.org/news/42177 | V10 |
-| npc_0242 | tO0RO | COMPETITIVE | ROSTER_ONLY | — | Procedural |
+| npc_0242 | tO0RO | COMPETITIVE | ROSTER_ONLY | — | V16 (fiction) |
 | npc_0243 | brnz4n | COMPETITIVE | REPORTED | https://www.hltv.org/news/45715 | V15 |
 | npc_0244 | exit | COMPETITIVE | DIRECT_EXCERPT | https://www.hltv.org/news/35491 | V13 |
 | npc_0245 | insani | COMPETITIVE | DIRECT | https://www.hltv.org/news/44661 | V10 |
-| npc_0246 | kl1m | COMPETITIVE | ROSTER_ONLY | — | Procedural |
+| npc_0246 | kl1m | COMPETITIVE | ROSTER_ONLY | — | V16 (fiction) |
 | npc_0247 | Qikert | COMPETITIVE | DIRECT_EXCERPT | https://www.hltv.org/news/43537 | V12 |
 | npc_0248 | nawwk | COMPETITIVE | DIRECT_EXCERPT | https://www.hltv.org/news/28889 | V12 |
-| npc_0249 | h1te | COMPETITIVE | ROSTER_ONLY | — | Procedural |
-| npc_0250 | MaSvAl | COMPETITIVE | ROSTER_ONLY | — | Procedural |
-| npc_0251 | sFade8 | COMPETITIVE | ROSTER_ONLY | — | Procedural |
-| npc_0252 | sstiNiX | COMPETITIVE | ROSTER_ONLY | — | Procedural |
-| npc_0253 | tENZY | COMPETITIVE | ROSTER_ONLY | — | Procedural |
-| npc_0254 | mag1k3Y | COMPETITIVE | ROSTER_ONLY | — | Procedural |
-| npc_0255 | Sdaim | COMPETITIVE | ROSTER_ONLY | — | Procedural |
-| npc_0256 | SELLTER | COMPETITIVE | ROSTER_ONLY | — | Procedural |
-| npc_0257 | tex1y | COMPETITIVE | ROSTER_ONLY | — | Procedural |
-| npc_0258 | yiksrezo | COMPETITIVE | ROSTER_ONLY | — | Procedural |
-| npc_0259 | ChildKing | COMPETITIVE | ROSTER_ONLY | — | Procedural |
-| npc_0260 | L1haNg | COMPETITIVE | ROSTER_ONLY | — | Procedural |
-| npc_0261 | Marek | COMPETITIVE | ROSTER_ONLY | — | Procedural |
-| npc_0262 | Summer | COMPETITIVE | ROSTER_ONLY | — | Procedural |
-| npc_0263 | Attacker | COMPETITIVE | ROSTER_ONLY | — | Procedural |
+| npc_0249 | h1te | COMPETITIVE | ROSTER_ONLY | — | V16 (fiction) |
+| npc_0250 | MaSvAl | COMPETITIVE | ROSTER_ONLY | — | V16 (fiction) |
+| npc_0251 | sFade8 | COMPETITIVE | ROSTER_ONLY | — | V16 (fiction) |
+| npc_0252 | sstiNiX | COMPETITIVE | ROSTER_ONLY | — | V16 (fiction) |
+| npc_0253 | tENZY | COMPETITIVE | ROSTER_ONLY | — | V16 (fiction) |
+| npc_0254 | mag1k3Y | COMPETITIVE | ROSTER_ONLY | — | V16 (fiction) |
+| npc_0255 | Sdaim | COMPETITIVE | ROSTER_ONLY | — | V16 (fiction) |
+| npc_0256 | SELLTER | COMPETITIVE | ROSTER_ONLY | — | V16 (fiction) |
+| npc_0257 | tex1y | COMPETITIVE | ROSTER_ONLY | — | V16 (fiction) |
+| npc_0258 | yiksrezo | COMPETITIVE | ROSTER_ONLY | — | V16 (fiction) |
+| npc_0259 | ChildKing | COMPETITIVE | ROSTER_ONLY | — | V16 (fiction) |
+| npc_0260 | L1haNg | COMPETITIVE | ROSTER_ONLY | — | V16 (fiction) |
+| npc_0261 | Marek | COMPETITIVE | ROSTER_ONLY | — | V16 (fiction) |
+| npc_0262 | Summer | COMPETITIVE | DIRECT_EXCERPT | https://www.hltv.org/news/17312/tyloo-sign-attacker | V16 |
+| npc_0263 | Attacker | COMPETITIVE | THIRD_PARTY | https://www.hltv.org/news/45504/zhoking-in-china-the-player-pool-is-indeed-too-small-this-might-make-the-players-in-our-team-have-a-sense-of-security | V16 |
 | npc_0264 | JamYoung | COMPETITIVE | DIRECT_EXCERPT | https://www.hltv.org/news/42246 | V14 |
-| npc_0265 | Jee | COMPETITIVE | ROSTER_ONLY | — | Procedural |
+| npc_0265 | Jee | COMPETITIVE | DIRECT_EXCERPT | https://www.hltv.org/news/42479/jee-well-be-confident-no-matter-who-we-face | V16 |
 | npc_0266 | Mercury | COMPETITIVE | DIRECT_EXCERPT | https://www.hltv.org/news/45609 | V15 |
-| npc_0267 | Moseyuh | COMPETITIVE | ROSTER_ONLY | — | Procedural |
-| npc_0268 | Beccie | COMPETITIVE | ROSTER_ONLY | — | Procedural |
-| npc_0269 | Cabbi | COMPETITIVE | ROSTER_ONLY | — | Procedural |
-| npc_0270 | MistR | COMPETITIVE | ROSTER_ONLY | — | Procedural |
+| npc_0267 | Moseyuh | COMPETITIVE | ROSTER_ONLY | — | V16 (fiction) |
+| npc_0268 | Beccie | COMPETITIVE | ROSTER_ONLY | — | V16 (fiction) |
+| npc_0269 | Cabbi | COMPETITIVE | ROSTER_ONLY | — | V16 (fiction) |
+| npc_0270 | MistR | COMPETITIVE | ROSTER_ONLY | — | V16 (fiction) |
 | npc_0271 | smooya | COMPETITIVE | DIRECT | https://www.hltv.org/news/25505 | V10 |
 | npc_0272 | Zyphon | COMPETITIVE | DIRECT_EXCERPT | https://www.hltv.org/news/34720 | V15 |
-| npc_0273 | HUASOPEEK | COMPETITIVE | ROSTER_ONLY | — | Procedural |
-| npc_0274 | levi | COMPETITIVE | ROSTER_ONLY | — | Procedural |
+| npc_0273 | HUASOPEEK | COMPETITIVE | ROSTER_ONLY | — | V16 (fiction) |
+| npc_0274 | levi | COMPETITIVE | ROSTER_ONLY | — | V16 (fiction) |
 | npc_0275 | Luken | COMPETITIVE | DIRECT_EXCERPT | https://www.hltv.org/news/26270 | V15 |
-| npc_0276 | urban0 | COMPETITIVE | ROSTER_ONLY | — | Procedural |
+| npc_0276 | urban0 | COMPETITIVE | ROSTER_ONLY | — | V16 (fiction) |
 | npc_0277 | dycha | COMPETITIVE | DIRECT_EXCERPT | https://www.hltv.org/news/38874 | V12 |
-| npc_0278 | flayy | COMPETITIVE | ROSTER_ONLY | — | Procedural |
+| npc_0278 | flayy | COMPETITIVE | ROSTER_ONLY | — | V16 (fiction) |
 | npc_0279 | innocent | COMPETITIVE | DIRECT_EXCERPT | https://www.hltv.org/news/40084 | V15 |
-| npc_0280 | Qlocuu | COMPETITIVE | ROSTER_ONLY | — | Procedural |
-| npc_0281 | Sobol | COMPETITIVE | ROSTER_ONLY | — | Procedural |
-| npc_0282 | clax | COMPETITIVE | ROSTER_ONLY | — | Procedural |
-| npc_0283 | danistzz | COMPETITIVE | ROSTER_ONLY | — | Procedural |
-| npc_0284 | Norwi | COMPETITIVE | ROSTER_ONLY | — | Procedural |
+| npc_0280 | Qlocuu | COMPETITIVE | ROSTER_ONLY | — | V16 (fiction) |
+| npc_0281 | Sobol | COMPETITIVE | ROSTER_ONLY | — | V16 (fiction) |
+| npc_0282 | clax | COMPETITIVE | ROSTER_ONLY | — | V16 (fiction) |
+| npc_0283 | danistzz | COMPETITIVE | ROSTER_ONLY | — | V16 (fiction) |
+| npc_0284 | Norwi | COMPETITIVE | ROSTER_ONLY | — | V16 (fiction) |
 | npc_0285 | Patsi | COMPETITIVE | DIRECT_EXCERPT | https://www.hltv.org/news/36939 | V12 |
-| npc_0286 | r3salt | COMPETITIVE | ROSTER_ONLY | — | Procedural |
-| npc_0287 | flouzer | COMPETITIVE | ROSTER_ONLY | — | Procedural |
-| npc_0288 | m1QUSE | COMPETITIVE | ROSTER_ONLY | — | Procedural |
-| npc_0289 | Re1GN | COMPETITIVE | ROSTER_ONLY | — | Procedural |
-| npc_0290 | senka | COMPETITIVE | ROSTER_ONLY | — | Procedural |
-| npc_0291 | z1k4 | COMPETITIVE | ROSTER_ONLY | — | Procedural |
+| npc_0286 | r3salt | COMPETITIVE | DIRECT_EXCERPT | https://www.hltv.org/news/45101/r3salt-on-not-earning-enough-vrs-points-at-xpl-well-keep-slogging-through-the-shit | V16 |
+| npc_0287 | flouzer | COMPETITIVE | ROSTER_ONLY | — | V16 (fiction) |
+| npc_0288 | m1QUSE | COMPETITIVE | ROSTER_ONLY | — | V16 (fiction) |
+| npc_0289 | Re1GN | COMPETITIVE | ROSTER_ONLY | — | V16 (fiction) |
+| npc_0290 | senka | COMPETITIVE | ROSTER_ONLY | — | V16 (fiction) |
+| npc_0291 | z1k4 | COMPETITIVE | ROSTER_ONLY | — | V16 (fiction) |
 | npc_0292 | draken | COMPETITIVE | DIRECT_EXCERPT | https://www.hltv.org/news/24135 | V14 |
-| npc_0293 | HEAP | COMPETITIVE | ROSTER_ONLY | — | Procedural |
-| npc_0294 | jocab | COMPETITIVE | ROSTER_ONLY | — | Procedural |
+| npc_0293 | HEAP | COMPETITIVE | ROSTER_ONLY | — | V16 (fiction) |
+| npc_0294 | jocab | COMPETITIVE | ROSTER_ONLY | — | V16 (fiction) |
 | npc_0295 | Lekr0 | COMPETITIVE | DIRECT_EXCERPT | https://www.hltv.org/news/28935 | V12 |
-| npc_0296 | Sapec | COMPETITIVE | ROSTER_ONLY | — | Procedural |
+| npc_0296 | Sapec | COMPETITIVE | ROSTER_ONLY | — | V16 (fiction) |
 | npc_0297 | Senzu | COMPETITIVE | DIRECT | https://www.hltv.org/news/43528 | V10 |
-| npc_0298 | Wolffe | COMPETITIVE | ROSTER_ONLY | — | Procedural |
-| npc_0299 | mason | COMPETITIVE | ROSTER_ONLY | — | Procedural |
-| npc_0300 | brett | COMPETITIVE | ROSTER_ONLY | — | Procedural |
-| npc_0301 | Andrew | COMPETITIVE | ROSTER_ONLY | — | Procedural |
+| npc_0298 | Wolffe | COMPETITIVE | ROSTER_ONLY | — | V16 (fiction) |
+| npc_0299 | mason | COMPETITIVE | ROSTER_ONLY | — | V16 (fiction) |
+| npc_0300 | brett | COMPETITIVE | ROSTER_ONLY | — | V16 (fiction) |
+| npc_0301 | Andrew | COMPETITIVE | ROSTER_ONLY | — | V16 (fiction) |
 | npc_0302 | f0rest | VETERAN | DIRECT | https://www.hltv.org/news/31544/f0rest-i-think-weve-only-scratched-the-surface-of-what-we-can-do-as-a-team | V7 |
 | npc_0303 | GeT_RiGhT | VETERAN | INHERITED_REFERENCE | https://www.hltv.org/news/25805 | Procedural |
 | npc_0304 | HeatoN | VETERAN | DIRECT_EXCERPT | https://www.hltv.org/news/9133 | V12 |
@@ -337,7 +337,7 @@ Roster snapshot: 54b3bdcc07e3cd40aa6397923c8e0d2f2fe9074d. 1350 total seed entri
 | npc_0335 | HObbit | COMPETITIVE | DIRECT | https://www.hltv.org/news/40978 | V10 |
 | npc_0342 | rain | COMPETITIVE | INHERITED_REFERENCE | https://www.hltv.org/news/45268 | Procedural |
 | npc_0346 | felps | COMPETITIVE | ROSTER_ONLY | — | V12 (fiction) |
-| npc_0385 | isak | COMPETITIVE | ROSTER_ONLY | — | Procedural |
+| npc_0385 | isak | COMPETITIVE | DIRECT_EXCERPT | https://www.hltv.org/news/38038/isak-were-looking-for-a-fresh-start | V16 |
 | npc_0409 | junior | COMPETITIVE | REPORTED | https://www.hltv.org/news/31218 | V15 |
 | npc_0443 | F1KU | COMPETITIVE | DIRECT_EXCERPT | https://www.hltv.org/news/34071 | V14 |
 | npc_0445 | phzy | COMPETITIVE | DIRECT_EXCERPT | https://www.hltv.org/news/43736 | V13 |
@@ -345,7 +345,7 @@ Roster snapshot: 54b3bdcc07e3cd40aa6397923c8e0d2f2fe9074d. 1350 total seed entri
 | npc_0449 | electroNic | COMPETITIVE | THIRD_PARTY | https://www.hltv.org/news/42177 | V10 |
 | npc_0450 | nexa | COMPETITIVE | DIRECT_EXCERPT | https://www.hltv.org/news/38016 | V12 |
 | npc_0466 | BOROS | COMPETITIVE | DIRECT_EXCERPT | https://www.hltv.org/news/38033 | V12 |
-| npc_0520 | szejn | COMPETITIVE | ROSTER_ONLY | — | Procedural |
+| npc_0520 | szejn | COMPETITIVE | ROSTER_ONLY | — | V16 (fiction) |
 | npc_0534 | REZ | PRO | DIRECT | https://www.hltv.org/news/22074 | V10 |
 | npc_0540 | alex | PRO | DIRECT_EXCERPT | https://www.hltv.org/news/35649 | V15 |
 | npc_0554 | snow | PRO | DIRECT_EXCERPT | https://www.hltv.org/news/43192 | V12 |
@@ -431,21 +431,21 @@ Roster snapshot: 54b3bdcc07e3cd40aa6397923c8e0d2f2fe9074d. 1350 total seed entri
 | npc_900058 | Jamside | STREAMER | ROSTER_ONLY | — | V14 (fiction) |
 | npc_900059 | rostikfacekid | STREAMER | ROSTER_ONLY | — | V14 (fiction) |
 | npc_900060 | cArn | VETERAN | DIRECT_EXCERPT | https://www.hltv.org/news/5832 | V12 |
-| npc_900061 | dsn | VETERAN | ROSTER_ONLY | — | Procedural |
+| npc_900061 | dsn | VETERAN | DIRECT_EXCERPT | https://www.hltv.org/news/19617/dsn-in-my-heart-i-envy-these-players | V16 |
 | npc_900062 | RobbaN | VETERAN | DIRECT_EXCERPT | https://www.hltv.org/news/36376 | V12 |
-| npc_900063 | walle | VETERAN | ROSTER_ONLY | — | Procedural |
-| npc_900064 | allen | VETERAN | ROSTER_ONLY | — | Procedural |
-| npc_900065 | Tentpole | VETERAN | ROSTER_ONLY | — | Procedural |
-| npc_900066 | fisker | VETERAN | ROSTER_ONLY | — | Procedural |
-| npc_900067 | vilden | VETERAN | ROSTER_ONLY | — | Procedural |
-| npc_900068 | zet | VETERAN | ROSTER_ONLY | — | Procedural |
+| npc_900063 | walle | VETERAN | ROSTER_ONLY | — | V16 (fiction) |
+| npc_900064 | allen | VETERAN | ROSTER_ONLY | — | V16 (fiction) |
+| npc_900065 | Tentpole | VETERAN | ROSTER_ONLY | — | V16 (fiction) |
+| npc_900066 | fisker | VETERAN | ROSTER_ONLY | — | V16 (fiction) |
+| npc_900067 | vilden | VETERAN | ROSTER_ONLY | — | V16 (fiction) |
+| npc_900068 | zet | VETERAN | ROSTER_ONLY | — | V16 (fiction) |
 | npc_900069 | gob b | VETERAN | DIRECT_EXCERPT | https://www.hltv.org/news/16321 | V11 |
-| npc_900070 | Kapio | VETERAN | ROSTER_ONLY | — | Procedural |
-| npc_900071 | Tixo | VETERAN | ROSTER_ONLY | — | Procedural |
+| npc_900070 | Kapio | VETERAN | REPORTED | https://www.hltv.org/news/17435/kapio-tried-too-many-anti-strats | V16 |
+| npc_900071 | Tixo | VETERAN | ROSTER_ONLY | — | V16 (fiction) |
 | npc_900072 | ave | VETERAN | DIRECT_EXCERPT | https://www.hltv.org/news/1174 | V15 |
 | npc_900073 | zonic | VETERAN | DIRECT_EXCERPT | https://www.hltv.org/news/44113 | V11 |
 | npc_900074 | trace | VETERAN | DIRECT_EXCERPT | https://www.hltv.org/news/38929 | V14 |
-| npc_900075 | Sunde | VETERAN | ROSTER_ONLY | — | Procedural |
+| npc_900075 | Sunde | VETERAN | ROSTER_ONLY | — | V16 (fiction) |
 | npc_900076 | starix | VETERAN | ROSTER_ONLY | — | V13 (fiction) |
 | npc_900077 | B1ad3 | VETERAN | DIRECT | https://www.hltv.org/news/46131 | V10 |
 | npc_900078 | cogu | VETERAN | THIRD_PARTY | https://www.hltv.org/news/549 | V15 |
@@ -472,53 +472,53 @@ Roster snapshot: 54b3bdcc07e3cd40aa6397923c8e0d2f2fe9074d. 1350 total seed entri
 | npc_900149 | m0E | STREAMER | ROSTER_ONLY | — | V12 (fiction) |
 | npc_900150 | FURIOUSSS | STREAMER | ROSTER_ONLY | — | V11 (fiction) |
 | npc_900300 | VJLink | STREAMER | ROSTER_ONLY | — | V14 (fiction) |
-| npc_900301 | Руки Базуки | STREAMER | ROSTER_ONLY | — | Procedural |
-| npc_900302 | Олег Монгол | STREAMER | ROSTER_ONLY | — | Procedural |
-| npc_900303 | Иришка Чики-Пики | STREAMER | ROSTER_ONLY | — | Procedural |
-| npc_900304 | Юрий Хованский | STREAMER | ROSTER_ONLY | — | Procedural |
+| npc_900301 | Руки Базуки | STREAMER | ROSTER_ONLY | — | V16 (fiction) |
+| npc_900302 | Олег Монгол | STREAMER | ROSTER_ONLY | — | V16 (fiction) |
+| npc_900303 | Иришка Чики-Пики | STREAMER | ROSTER_ONLY | — | V16 (fiction) |
+| npc_900304 | Юрий Хованский | STREAMER | ROSTER_ONLY | — | V16 (fiction) |
 | npc_900305 | Maddyson | STREAMER | ROSTER_ONLY | — | V14 (fiction) |
-| npc_900306 | Дмитрий Ларин | STREAMER | ROSTER_ONLY | — | Procedural |
-| npc_900307 | Сергей Дружко | STREAMER | ROSTER_ONLY | — | Procedural |
-| npc_900308 | Александр Шпак | STREAMER | ROSTER_ONLY | — | Procedural |
-| npc_900309 | Стримерша Карина | STREAMER | ROSTER_ONLY | — | Procedural |
+| npc_900306 | Дмитрий Ларин | STREAMER | ROSTER_ONLY | — | V16 (fiction) |
+| npc_900307 | Сергей Дружко | STREAMER | ROSTER_ONLY | — | V16 (fiction) |
+| npc_900308 | Александр Шпак | STREAMER | ROSTER_ONLY | — | V16 (fiction) |
+| npc_900309 | Стримерша Карина | STREAMER | ROSTER_ONLY | — | V16 (fiction) |
 | npc_900310 | Marmok | STREAMER | ROSTER_ONLY | — | V14 (fiction) |
 | npc_900311 | Kuplinov | STREAMER | ROSTER_ONLY | — | V14 (fiction) |
 | npc_900312 | Wylsacom | STREAMER | ROSTER_ONLY | — | V14 (fiction) |
-| npc_900313 | Дима Масленников | STREAMER | ROSTER_ONLY | — | Procedural |
-| npc_900314 | Влад А4 | STREAMER | ROSTER_ONLY | — | Procedural |
-| npc_900315 | Литвин | STREAMER | ROSTER_ONLY | — | Procedural |
-| npc_900316 | Ивангай | STREAMER | ROSTER_ONLY | — | Procedural |
+| npc_900313 | Дима Масленников | STREAMER | ROSTER_ONLY | — | V16 (fiction) |
+| npc_900314 | Влад А4 | STREAMER | ROSTER_ONLY | — | V16 (fiction) |
+| npc_900315 | Литвин | STREAMER | ROSTER_ONLY | — | V16 (fiction) |
+| npc_900316 | Ивангай | STREAMER | ROSTER_ONLY | — | V16 (fiction) |
 | npc_900317 | TheBrianMaps | STREAMER | ROSTER_ONLY | — | V14 (fiction) |
-| npc_900318 | Сыендук | STREAMER | ROSTER_ONLY | — | Procedural |
+| npc_900318 | Сыендук | STREAMER | ROSTER_ONLY | — | V16 (fiction) |
 | npc_900319 | Utopia Show | STREAMER | ROSTER_ONLY | — | V14 (fiction) |
-| npc_900320 | Mellstroy | STREAMER | ROSTER_ONLY | — | Procedural |
-| npc_900321 | Некоглай | STREAMER | ROSTER_ONLY | — | Procedural |
-| npc_900322 | Эдвард Бил | STREAMER | ROSTER_ONLY | — | Procedural |
-| npc_900323 | Амиран Сардаров | STREAMER | ROSTER_ONLY | — | Procedural |
-| npc_900324 | Даня Милохин | STREAMER | ROSTER_ONLY | — | Procedural |
-| npc_900325 | Сатир | STREAMER | ROSTER_ONLY | — | Procedural |
-| npc_900326 | Джарахов | STREAMER | ROSTER_ONLY | — | Procedural |
-| npc_900327 | Big Russian Boss | STREAMER | ROSTER_ONLY | — | Procedural |
-| npc_900328 | Данила Поперечный | STREAMER | ROSTER_ONLY | — | Procedural |
-| npc_900329 | Николай Соболев | STREAMER | ROSTER_ONLY | — | Procedural |
+| npc_900320 | Mellstroy | STREAMER | ROSTER_ONLY | — | V16 (fiction) |
+| npc_900321 | Некоглай | STREAMER | ROSTER_ONLY | — | V16 (fiction) |
+| npc_900322 | Эдвард Бил | STREAMER | ROSTER_ONLY | — | V16 (fiction) |
+| npc_900323 | Амиран Сардаров | STREAMER | ROSTER_ONLY | — | V16 (fiction) |
+| npc_900324 | Даня Милохин | STREAMER | ROSTER_ONLY | — | V16 (fiction) |
+| npc_900325 | Сатир | STREAMER | ROSTER_ONLY | — | V16 (fiction) |
+| npc_900326 | Джарахов | STREAMER | ROSTER_ONLY | — | V16 (fiction) |
+| npc_900327 | Big Russian Boss | STREAMER | ROSTER_ONLY | — | V16 (fiction) |
+| npc_900328 | Данила Поперечный | STREAMER | ROSTER_ONLY | — | V16 (fiction) |
+| npc_900329 | Николай Соболев | STREAMER | ROSTER_ONLY | — | V16 (fiction) |
 | npc_900330 | MrBeast | STREAMER | ROSTER_ONLY | — | V15 (fiction) |
 | npc_900331 | PewDiePie | STREAMER | OTHER_GAME | https://www.complex.com/pop-culture/a/hanuman-welch/best-pewdiepie-sweden-ikea | V14 |
 | npc_900332 | IShowSpeed | STREAMER | ROSTER_ONLY | — | V15 (fiction) |
 | npc_900333 | KSI | STREAMER | ROSTER_ONLY | — | V15 (fiction) |
-| npc_900334 | Logan Paul | STREAMER | ROSTER_ONLY | — | Procedural |
+| npc_900334 | Logan Paul | STREAMER | ROSTER_ONLY | — | V16 (fiction) |
 | npc_900335 | Markiplier | STREAMER | ROSTER_ONLY | — | V15 (fiction) |
 | npc_900336 | Jacksepticeye | STREAMER | ROSTER_ONLY | — | V15 (fiction) |
-| npc_900337 | Mark Rober | STREAMER | ROSTER_ONLY | — | Procedural |
-| npc_900338 | Airrack | STREAMER | ROSTER_ONLY | — | Procedural |
+| npc_900337 | Mark Rober | STREAMER | OTHER_GAME | https://singjupost.com/youtube-superstar-mark-rober-on-the-mel-robbins-podcast-transcript/ | V16 |
+| npc_900338 | Airrack | STREAMER | ROSTER_ONLY | — | V16 (fiction) |
 | npc_900339 | MoistCr1TiKaL | STREAMER | ROSTER_ONLY | — | V15 (fiction) |
-| npc_900340 | Kai Cenat | STREAMER | ROSTER_ONLY | — | Procedural |
+| npc_900340 | Kai Cenat | STREAMER | ROSTER_ONLY | — | V16 (fiction) |
 | npc_900341 | xQc | STREAMER | OTHER_GAME | https://www.invenglobal.com/articles/6194/xqc-i-might-tryout-for-some-overwatch-league-teams-for-fun | V12 |
 | npc_900342 | Ninja | STREAMER | OTHER_GAME | https://www.highsnobiety.com/p/ninja-dele-alli-interview/ | V11 |
 | npc_900343 | Jynxzi | STREAMER | DIRECT_EXCERPT | https://www.dexerto.com/counter-strike-2/jynxzi-plans-to-grind-cs2-because-its-similar-to-rainbow-6-siege-but-very-simple-3330740/ | V14 |
 | npc_900344 | CaseOh | STREAMER | ROSTER_ONLY | — | V15 (fiction) |
-| npc_900345 | Dr Disrespect | STREAMER | ROSTER_ONLY | — | Procedural |
+| npc_900345 | Dr Disrespect | STREAMER | ROSTER_ONLY | — | V16 (fiction) |
 | npc_900346 | Tyler1 | STREAMER | OTHER_GAME | https://www.invenglobal.com/articles/9885/all-star-2019-tyler1-shares-which-games-he-played-growing-up-and-how-league-has-influenced-his-life | V14 |
-| npc_900347 | Asmongold | STREAMER | ROSTER_ONLY | — | Procedural |
+| npc_900347 | Asmongold | STREAMER | ROSTER_ONLY | — | V16 (fiction) |
 | npc_900348 | Ludwig | STREAMER | OTHER_GAME | https://www.gamingbible.com/features/ludwig-interview-season-4-state-farm-gamerhood-465575-20250718 | V11 |
 | npc_900349 | Valkyrae | STREAMER | OTHER_GAME | https://www.dexerto.com/youtube/valkyrae-explains-how-she-tuned-out-the-haters-and-built-her-own-multi-media-empire-3242707/ | V11 |
 
@@ -838,3 +838,110 @@ Roster snapshot: 54b3bdcc07e3cd40aa6397923c8e0d2f2fe9074d. 1350 total seed entri
 | jacksepticeye | AUTHORED | Fictional upbeat encouragement | — |
 | moistcr1tikal | AUTHORED | Fictional deadpan register | — |
 | caseoh | AUTHORED | Fictional humorous reset | — |
+
+## V16 addendum
+
+100 previously procedural named entries now have individual fictional voice packs (300 original RU/EN phrase pairs): 9 with retrieved public source themes, 91 without behavioral evidence. 264/517 catalogue rows have public references, including inherited links not rechecked here. DIRECT_EXCERPT is a first-person published interview or retrieved excerpt; THIRD_PARTY is another person's description; REPORTED is a video headline and synopsis; OTHER_GAME is a fictional non-CS adaptation. These sources do not establish actual chat behavior, private traits or quotations. No audiovisual playback or full VOD review. Fiction-only rows remain ROSTER_ONLY in the main inventory. No ROSTER_ONLY row remains purely procedural in this inventory. Source coverage and individual fictional coverage are distinct metrics.
+
+| Handle | Evidence level | Editorial theme | Source |
+|---|---|---|---|
+| frontsiderr | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| spavaqu | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| suonko | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| cairne | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| dawy | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| flierax | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| onic | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| zerrofix | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| doc | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| gafolo | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| koala | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| maxxkor | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| rdnzao | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| spooke | THIRD_PARTY | Lambert describes taking responsibility for calls and site entries | https://www.hltv.org/news/42774/lambert-spooke-can-be-a-really-insane-star-player |
+| icy | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| to0ro | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| kl1m | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| h1te | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| masval | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| sfade8 | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| sstinix | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| tenzy | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| mag1k3y | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| sdaim | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| sellter | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| tex1y | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| yiksrezo | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| childking | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| l1hang | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| marek | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| summer | DIRECT_EXCERPT | Interview: defeats motivate identifying problems and improving | https://www.hltv.org/news/17312/tyloo-sign-attacker |
+| attacker | THIRD_PARTY | zhokiNg describes disciplinary focus in coaching | https://www.hltv.org/news/45504/zhoking-in-china-the-player-pool-is-indeed-too-small-this-might-make-the-players-in-our-team-have-a-sense-of-security |
+| jee | DIRECT_EXCERPT | Interview: confidence, enjoyment and taking responsibility for mistakes | https://www.hltv.org/news/42479/jee-well-be-confident-no-matter-who-we-face |
+| moseyuh | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| beccie | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| cabbi | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| mistr | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| huasopeek | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| levi | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| urban0 | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| flayy | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| qlocuu | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| sobol | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| clax | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| danistzz | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| norwi | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| r3salt | DIRECT_EXCERPT | Interview: persistence and focus on winning despite difficult online grind | https://www.hltv.org/news/45101/r3salt-on-not-earning-enough-vrs-points-at-xpl-well-keep-slogging-through-the-shit |
+| flouzer | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| m1quse | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| re1gn | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| senka | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| z1k4 | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| heap | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| jocab | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| sapec | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| wolffe | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| mason | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| brett | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| andrew | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| isak | DIRECT_EXCERPT | Interview: space for individual players balanced with coherent calling | https://www.hltv.org/news/38038/isak-were-looking-for-a-fresh-start |
+| szejn | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| dsn | DIRECT_EXCERPT | Interview: openness to unfamiliar opportunities; fictional transfer to match speech | https://www.hltv.org/news/19617/dsn-in-my-heart-i-envy-these-players |
+| walle | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| allen | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| tentpole | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| fisker | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| vilden | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| zet | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| kapio | REPORTED | Video interview headline and synopsis: excessive anti-strats, composure; no playback | https://www.hltv.org/news/17435/kapio-tried-too-many-anti-strats |
+| tixo | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| sunde | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| руки базуки | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| олег монгол | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| иришка чики-пики | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| юрий хованский | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| дмитрий ларин | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| сергей дружко | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| александр шпак | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| стримерша карина | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| дима масленников | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| влад а4 | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| литвин | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| ивангай | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| сыендук | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| mellstroy | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| некоглай | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| эдвард бил | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| амиран сардаров | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| даня милохин | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| сатир | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| джарахов | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| big russian boss | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| данила поперечный | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| николай соболев | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| logan paul | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| mark rober | OTHER_GAME | Podcast transcript excerpt: experimentation, learning from failure and gaming; fictional non-CS adaptation | https://singjupost.com/youtube-superstar-mark-rober-on-the-mel-robbins-podcast-transcript/ |
+| airrack | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| kai cenat | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| dr disrespect | AUTHORED | Original fictional game register; no behavioral evidence | — |
+| asmongold | AUTHORED | Original fictional game register; no behavioral evidence | — |

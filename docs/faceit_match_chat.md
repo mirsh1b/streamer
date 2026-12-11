@@ -110,3 +110,7 @@ Added 50 previously unprofiled named roster entries: 19 with public material ref
 ## Revision 15 — seventy further individual voices
 
 Added 70 previously procedural named roster entries: 16 with public material references (12 direct text, 1 third-party, 3 editorial account), 54 original fictional models without behavioral evidence. Three bilingual contexts each (team setback, actual trade acknowledgement, apology). Reuses V10 renderer and frozen account-specific packs; no new runtime layer. V1–V14 replays keep stored voice packs. Evidence inventory: `docs/faceit_chat_public_voice_research.md`. No tests, builds, engine launch, simulations or CI. No gameplay or message-cap change.
+
+## Revision 16 — final 100 previously procedural named voices
+
+Added 100 previously procedural named roster entries: 9 with public material references (5 direct text, 2 third-party, 1 video synopsis, 1 non-CS adaptation), 91 original fictional models without behavioral evidence. Three bilingual contexts each (team setback, actual trade acknowledgement, apology). Reuses V10 renderer and frozen account-specific packs; no new runtime layer. V1–V15 replays keep stored voice packs. Evidence inventory: `docs/faceit_chat_public_voice_research.md`. No tests, builds, engine launch, simulations or CI. No gameplay or message-cap change.
