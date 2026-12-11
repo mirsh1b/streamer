@@ -1259,6 +1259,7 @@ static func _append(profile: Dictionary, entry: Dictionary, delta: int) -> void:
 const NewsSnapshot = preload("res://scripts/news_event_snapshot.gd")
 const MonthlyLadder = preload("res://scripts/faceit_monthly_ladder.gd")
 const MatchArchive = preload("res://scripts/profile_match_archive.gd")
+const MatchDate = preload("res://scripts/match_datetime.gd")
 const LinkChannels = preload("res://scripts/link_channel_store.gd")
 const TrainingPlan = preload("res://scripts/npc_training_plan.gd")
 const DarknetDuo = preload("res://scripts/darknet_duo.gd")
@@ -1280,6 +1281,8 @@ static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionar
 	rng.randomize()
 	var details := {}
 	var board: Array = result.get("scoreboard", [])
+	if lobby.has("match_start") and result.get("lobby") is Dictionary and not result["lobby"].has("match_start"): result["lobby"]["match_start"]=lobby["match_start"]
+	var started_at: Variant=lobby.get("match_start",-1)
 	var match_id := MatchArchive.record(career,result,int(career.get("day",1)),int(career.get("calendar",{}).get("minute",-1)))
 	result["profile_match_id"] = match_id
 	var news_card := NewsSnapshot.match_card(result) if board.any(func(p): return int(p.get("kills",0))>=35) else {}
@@ -1290,6 +1293,7 @@ static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionar
 			entry["rounds"] = result["rounds"].size()
 			entry["overtime_rules_version"] = int(result.get("overtime_rules_version",2))
 			entry["day"] = int(career.get("day",1))
+			if MatchDate.valid_stamp(started_at): entry["started_at"]=int(started_at)
 			entry["map"] = str(result.get("map",""))
 			entry["profile_match_id"] = match_id
 			entry["score"] = "%d:%d" % [result["our_score"],result["enemy_score"]] if int(p["team"])==0 else "%d:%d" % [result["enemy_score"],result["our_score"]]
@@ -1539,6 +1543,9 @@ static func _background_day_impl(career: Dictionary, excluded: Array, day: int, 
 			Life.party_match(career,{"ours":a,"theirs":b,"party_groups":group_parties[n]},won,rng,persons,day)
 		var report_rows := {}
 		var rounds := int(result["round_count"])
+		var job_lobby: Dictionary=jobs[n].get("lobby",{})
+		if job_lobby.has("match_start") and result.get("lobby") is Dictionary and not result["lobby"].has("match_start"): result["lobby"]["match_start"]=job_lobby["match_start"]
+		var started_at: Variant=job_lobby.get("match_start",result.get("lobby",{}).get("match_start",-1))
 		var match_id := MatchArchive.record(career,result,day)
 		var news_card := NewsSnapshot.match_card(result) if day>0 and result["scoreboard"].any(func(p): return int(p.get("kills",0))>=35) else {}
 		for row in result["scoreboard"]:
@@ -1554,6 +1561,7 @@ static func _background_day_impl(career: Dictionary, excluded: Array, day: int, 
 			entry["engine_version"] = result["engine_version"]
 			entry["cs_meta_version"] = int(result.get("cs_meta_version",0))
 			entry["day"] = day
+			if MatchDate.valid_stamp(started_at): entry["started_at"]=int(started_at)
 			entry["seed"] = result["seed"]
 			entry["elo_delta"] = int(deltas[id])
 			if int(entry.get("kills",0))>=35 and not news_card.is_empty(): entry["news_match"]=news_card
@@ -1745,6 +1753,7 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 	if teams[0].size()!=5 or teams[1].size()!=5: return false
 	var deltas := Balance.npc_deltas(teams[0], teams[1], delta)
 	Generations.recycle_win(career,deltas,teams[0] if delta>0 else teams[1])
+	if started_at>=0 and result.get("lobby") is Dictionary and not result["lobby"].has("match_start"): result["lobby"]["match_start"]=started_at
 	var match_id := MatchArchive.record(career,result,day,end_minute if end_minute>=0 else int(career.get("calendar",{}).get("minute",-1)))
 	var news_card := NewsSnapshot.match_card(result) if result["scoreboard"].any(func(p): return int(p.get("kills",0))>=35) else {}
 	for row in result["scoreboard"]:
@@ -1757,6 +1766,7 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 		entry["won"] = bool(result["won"]) == side_a
 		entry["map"] = result["map"]
 		entry["day"] = day
+		if started_at>=0 and MatchDate.valid_stamp(started_at): entry["started_at"]=started_at
 		entry["rounds"] = result["rounds"].size()
 		entry["overtime_rules_version"] = int(result.get("overtime_rules_version",2))
 		entry["score"] = "%d:%d" % [result["our_score"],result["enemy_score"]] if side_a else "%d:%d" % [result["enemy_score"],result["our_score"]]
