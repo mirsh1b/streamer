@@ -4,6 +4,8 @@ const Inbox = preload("res://scripts/link_private_inbox.gd")
 const Sections = preload("res://scripts/link_sections.gd")
 const Art = preload("res://scripts/visual_assets.gd")
 const Visuals = preload("res://scripts/link_visuals.gd")
+const Connections = preload("res://scripts/link_faceit_connections.gd")
+const Disclosure = preload("res://scripts/identity_disclosure_memory.gd")
 const PURPLE := Color("#a890ff")
 const CYAN := Color("#56dce2")
 const MUTED := Color("#a3aec5")
@@ -42,6 +44,34 @@ static func _send(ui,id: String,input: LineEdit) -> void:
 		drafts.erase(id)
 		ui.set_meta("link_dm_drafts",drafts)
 		_save.call_deferred(ui)
+
+# Present only explicit current recipient grants, never private inventory
+# counts or past evidence as an active connection. The profile rechecks access.
+static func _shared_accounts(ui,parent: Control,id: String) -> void:
+	var person := Inbox.person(ui.career,id)
+	if person.is_empty(): return
+	var rows: Array=[]
+	var uid := Connections.primary_uid(person)
+	if Disclosure.current_grant(ui.career,"you",id,id,uid):
+		rows.append({"name":str(person.get("faceit_name",person.get("name","FACEIT"))),"elo":int(person.get("elo",650))})
+	for alt in Connections.visible_npc_alts(ui.career,id,"you"):
+		if Disclosure.current_grant(ui.career,"you",id,str(alt["slot"]),str(alt["uid"])):
+			rows.append(alt)
+	if rows.is_empty(): return
+	var card := Sections.panel(parent,Color("#211d32"))
+	card.name="LinkPrivateAccountAccess"
+	Sections.chip(card,_loc(ui,"ЛИЧНОЕ РАСКРЫТИЕ","SHARED WITH YOU"),PURPLE)
+	for row in rows:
+		var details := HBoxContainer.new()
+		card.add_child(details)
+		details.add_child(load("res://scripts/faceit_level_badge.gd").make(int(row["elo"]),ui.ui_language=="ru",24.0))
+		var title := Sections.label(details,str(row["name"])+"  ·  %d ELO"%int(row["elo"]),14,INK)
+		title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	Sections.label(card,_loc(ui,"Доступ может быть отозван. Другие аккаунты не раскрываются автоматически.","Access may be revoked. Other accounts are not automatically disclosed."),12,MUTED)
+	var open := _button(ui,card,_loc(ui,"Посмотреть в профиле LINK","View in LINK profile"),func():
+		if _busy(ui) or ui.link_dm_peer!=id: return
+		ui._open_link_identity(id))
+	open.disabled=open.disabled or _busy(ui)
 
 static func build(ui,parent: Control) -> void:
 	var s := Inbox.state(ui.career)
@@ -164,6 +194,7 @@ static func build(ui,parent: Control) -> void:
 		var restriction := _button(ui,tools,caption,func():
 			if not _busy(ui) and Inbox.restrict(ui.career,id,key,not enabled): _save.call_deferred(ui),false,MUTED)
 		restriction.disabled=restriction.disabled or _busy(ui)
+	_shared_accounts(ui,chat,id)
 	Sections.divider(chat)
 	var scroll := ScrollContainer.new()
 	scroll.name="LinkPrivateHistory"
@@ -210,10 +241,20 @@ static func build(ui,parent: Control) -> void:
 	var send := _button(ui,compose,_loc(ui,"Отправить","Send"),func(): _send(ui,id,input),true)
 	send.size_flags_horizontal=Control.SIZE_SHRINK_END
 	send.disabled=not input.editable or input.text.strip_edges().is_empty()
+	# Draft-only shortcut: no request is sent or relationship modified until
+	# the player actually presses Send.
+	var request := _button(ui,chat,_loc(ui,"Попросить профиль FACEIT","Ask for FACEIT profile"),func():
+		if not is_instance_valid(input) or not input.editable or _busy(ui) or ui.link_dm_peer!=id or not input.text.strip_edges().is_empty(): return
+		input.text=_loc(ui,"Скинь свой фейсит","Send your FACEIT profile")
+		input.text_changed.emit(input.text)
+		input.grab_focus()
+		input.caret_column=input.text.length(),false,MUTED)
+	request.disabled=not input.editable or not input.text.strip_edges().is_empty()
 	input.text_changed.connect(func(value: String):
 		drafts[id]=value
 		ui.set_meta("link_dm_drafts",drafts)
-		send.disabled=not input.editable or value.strip_edges().is_empty())
+		send.disabled=not input.editable or value.strip_edges().is_empty()
+		request.disabled=not input.editable or not value.strip_edges().is_empty())
 	input.text_submitted.connect(func(_value: String): _send(ui,id,input))
 	if not input.editable: Sections.label(chat,_loc(ui,"Сообщения недоступны: проверь блокировку, состояние собеседника или текущую активность.","Messaging is unavailable: check restrictions, the recipient or current activity."),12,MUTED)
 	Sections.label(chat,_loc(ui,"Контакт LINK не создаёт дружбу или приглашение в FACEIT.","A LINK contact does not create a FACEIT friendship or invitation."),12,MUTED)

@@ -75,6 +75,27 @@ static func acknowledge(c: Dictionary,viewer: String,subject: String,slot: Strin
 		return old.get("value")==uid and old.get("source")=="disclosure" and old_day>0 and old_day<=day
 	return Knowledge.observe(c,viewer,subject,"account_link",uid,"disclosure",event,day)
 
+# Cheap check for obsolete queued rows while recipients are offline. This is
+# not an authorization decision: actual reading still calls current_grant.
+static func _notice_still_exists(c: Dictionary,subject: String,slot: String,uid: String,recipient: String) -> bool:
+	var inventory := _dict(c.get("faceit_accounts"))
+	var row: Dictionary={}
+	if subject=="you":
+		row=_dict(_dict(inventory.get("own")).get(slot))
+		if row.get("owner")!="you" or row.get("account_uid")!=uid or row.get("link_private_uid")!=uid: return false
+	elif slot==subject:
+		var people: Variant=c.get("faceit_players",[])
+		if not people is Array: return false
+		for raw in people:
+			if raw is Dictionary and raw.get("id")==subject:
+				row=raw
+				break
+		if row.is_empty() or row.has("retired_day") or bool(row.get("faceit_no_account",false)) or Connections.primary_uid(row)!=uid or row.get("link_faceit_private_uid")!=uid: return false
+	else:
+		row=_dict(_dict(inventory.get("npc")).get(slot))
+		if row.get("id")!=slot or row.get("owner")!=subject or row.get("account_uid",slot)!=uid or row.get("link_consent_owner")!=subject or row.get("link_private_uid")!=uid: return false
+	return not bool(row.get("locked",false)) and not bool(row.get("darknet_contract",false)) and _dict(row.get("link_disclosure")).get(Identity.uid_for(recipient))==uid
+
 # Only actual pending selective notices, never a scan of all characters.
 # The existing LINK tick supplies availability and restrictions. Rotation
 # avoids starving offline recipients, with bounded work per tick.
@@ -100,6 +121,10 @@ static func process_pending(c: Dictionary,now: int,read_status: Callable) -> boo
 			changed=true
 			continue
 		if not (at is int or at is float) or not is_finite(float(at)) or float(at)<0.0 or float(at)>9007199254740991.0 or floor(float(at))!=float(at) or int(at)>now:
+			raw.erase(key)
+			changed=true
+			continue
+		if not _notice_still_exists(c,subject,slot,uid,recipient):
 			raw.erase(key)
 			changed=true
 			continue
