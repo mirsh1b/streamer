@@ -33,6 +33,11 @@ static func match_card(result: Dictionary) -> Dictionary:
 	var a := int(result["our_score"])
 	var b := int(result["enemy_score"])
 	var card := {"map":str(result.get("map","")).left(40),"our_score":a,"enemy_score":b,"scoreboard":rows}
+	var lobby: Variant=result.get("lobby",{})
+	if lobby is Dictionary:
+		var started: Variant=lobby.get("match_start",-1)
+		if (started is int or started is float) and is_finite(float(started)) and floorf(float(started))==float(started) and float(started)>=0.0 and float(started)<1000000000.0:
+			card["started_at"]=int(started)
 	if RatingV2.valid_count(result.get("overtime_rules_version"),3.0) and int(result["overtime_rules_version"])>=1: card["overtime_rules_version"] = int(result["overtime_rules_version"])
 	if result.has("rating_model_version"): card["rating_model_version"] = RatingV2.recorded_version(result)
 	var mvp: Variant=result.get("mvp_index",-1)
