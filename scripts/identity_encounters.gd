@@ -32,6 +32,7 @@ static func read_match(c: Dictionary, observer: String, event: String, as_of_day
 	var sides: Array[int]=[0,0]
 	var own_uid: String=""
 	var own_team: int=-1
+	var board_uids: Array[String]=[]
 	for raw in board:
 		if not raw is Dictionary: return {}
 		var id: Variant=raw.get("id")
@@ -59,10 +60,29 @@ static func read_match(c: Dictionary, observer: String, event: String, as_of_day
 		if visible.has("rating") and version>0: visible["rating_model_version"]=version
 		else: visible.erase("rating")
 		accounts[uid]=visible
+		board_uids.append(uid)
 	if sides!=[5,5] or own_uid.is_empty(): return {}
+	# Only teammates heard a team incident. No silence-based inference,
+	# no enemy replies, hidden effects, or private operator information.
+	var replies: Variant=_dict(archive.get("dialogue_by_match")).get(event,[])
+	if replies is Array:
+		for reply in replies:
+			if not reply is Array or reply.size()!=4: continue
+			if not _index(reply[0]) or not _index(reply[1]) or reply[0]==reply[1] or not _day(reply[2]): continue
+			var speaker: String=board_uids[int(reply[0])]
+			var target: String=board_uids[int(reply[1])]
+			if int(accounts[speaker]["team"])!=own_team or int(accounts[target]["team"])!=own_team or target==own_uid: continue
+			var action: Variant=reply[3]
+			if not action is String or not action in ["FOCUS","CALM","RUDE","GRIEF","DUEL"]: continue
+			var observed: Array=accounts[target].get("responses",[])
+			if not observed.has(action): observed.append(action)
+			accounts[target]["responses"]=observed
 	accounts.erase(own_uid)
 	var map_name: Variant=card.get("map","")
 	return {"event":event,"day":int(day),"map":map_name if _key(map_name) else "","accounts":accounts,"own_team":own_team}
+
+static func _index(value: Variant) -> bool:
+	return (value is int or value is float) and is_finite(float(value)) and float(value)>=0.0 and float(value)<=9.0 and floor(float(value))==float(value)
 
 # Callers supply their own recent history (human/NPC). Even a foreign history
 # entry cannot grant access: read_match rechecks the frozen observer operator.
