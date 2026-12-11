@@ -8,8 +8,8 @@ const INK := Color("#f1f0ee")
 const MUTED := Color("#9b9ba2")
 const ORANGE := Color("#ff651e")
 const GREEN := Color("#73d6a0")
-const PANEL := Color("#1b1b1f")
-const LINE := Color("#35353b")
+const PANEL := Color("#15243a")
+const LINE := Color("#304d6c")
 var game: Control
 var entries: Array = []
 var grid: GridContainer
@@ -50,10 +50,10 @@ func button(value: String,action: Callable,primary: bool=false) -> Button:
 	b.add_theme_font_size_override("font_size",13)
 	b.add_theme_color_override("font_color",Color("#151515") if primary else INK)
 	b.add_theme_color_override("font_hover_color",Color("#151515") if primary else INK)
-	b.add_theme_stylebox_override("normal",style(ORANGE if primary else Color("#28282d"),ORANGE if primary else LINE,6,9))
-	b.add_theme_stylebox_override("hover",style(Color("#ff8b51") if primary else Color("#36363d"),ORANGE,6,9))
+	b.add_theme_stylebox_override("normal",style(ORANGE if primary else Color("#1d3048"),ORANGE if primary else LINE,6,9))
+	b.add_theme_stylebox_override("hover",style(Color("#ff8b51") if primary else Color("#294461"),ORANGE,6,9))
 	b.add_theme_stylebox_override("pressed",style(Color("#d24a14") if primary else Color("#303038"),ORANGE,6,9))
-	b.add_theme_stylebox_override("disabled",style(Color("#242429"),LINE,6,9))
+	b.add_theme_stylebox_override("disabled",style(Color("#14243a"),LINE,6,9))
 	b.pressed.connect(action)
 	return b
 
@@ -69,7 +69,7 @@ func build(ui: Control) -> void:
 	overlay.add_child(dim)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	frame=PanelContainer.new()
-	frame.add_theme_stylebox_override("panel",style(Color("#121216"),LINE,12,20))
+	frame.add_theme_stylebox_override("panel",style(Color("#0d192a"),LINE,12,20))
 	overlay.add_child(frame)
 	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	resize_panel()
@@ -96,7 +96,7 @@ func build(ui: Control) -> void:
 	search.placeholder_text=tr2("Search nickname...","Поиск по нику...")
 	search.custom_minimum_size.y=36
 	search.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	search.add_theme_stylebox_override("normal",style(Color("#202025"),LINE,6,10))
+	search.add_theme_stylebox_override("normal",style(Color("#17283e"),LINE,6,10))
 	search.text_changed.connect(func(_value: String): render())
 	tools.add_child(search)
 	filters=OptionButton.new()

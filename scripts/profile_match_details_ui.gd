@@ -15,7 +15,7 @@ const Archive = preload("res://scripts/profile_match_archive.gd")
 const RankedGrief=preload("res://scripts/ranked_grief.gd")
 const ResultBadge=preload("res://scripts/match_result_badge.gd")
 const WHITE := Color("#e8e8eb")
-const MUTED := Color("#a1a1a8")
+const MUTED := Color("#9eb2c9")
 const ORANGE := Color("#ff793c")
 const GREEN := Color("#61d66c")
 const RED := Color("#f27479")
@@ -191,7 +191,7 @@ static func _elo_cell(ui,window: Window,grid: GridContainer,p: Dictionary,fill: 
 
 static func _table(ui,window: Window,parent: Control,board: Array,side: int,id: String,rounds: int,caption: String,score: int,tint: Color,mvp: String="",other: int=-1) -> void:
 	var team := board.filter(func(p): return int(p.get("team",-1))==side)
-	var box := _panel(parent,Color("#15171a"),Color("#35383d"))
+	var box := _panel(parent,Color("#101c2c"),Color("#2e4965"))
 	var head := HBoxContainer.new()
 	box.add_child(head)
 	var title := _hero_label(ui,head,caption,17,tint)
@@ -238,7 +238,7 @@ static func _fill_table(ui,window: Window,grid: GridContainer,team: Array,id: St
 		var p: Dictionary=sorted[i]
 		var selected := str(p["id"])==id
 		var ink := ORANGE if selected else WHITE
-		var fill := Color("#3d271b") if selected else Color("#1c1e22") if i%2==0 else Color("#15171a")
+		var fill := Color("#3d271b") if selected else Color("#152438") if i%2==0 else Color("#101c2c")
 		_elo_cell(ui,window,grid,p,fill,ink)
 		var nick := _name_link(ui,window,grid,p,selected,ink,fill)
 		if str(p["id"])==mvp: nick.text+=" ★"; nick.tooltip_text+=" · MVP (Rating)"
@@ -301,14 +301,14 @@ static func open(ui,profile: Dictionary,entry: Dictionary,frozen: Dictionary={})
 		var original := ThemeDB.get_default_theme().get_stylebox(key,"Window") as StyleBoxFlat
 		if original!=null:
 			var frame := original.duplicate() as StyleBoxFlat
-			frame.bg_color=Color("#202226")
-			frame.border_color=Color("#404247")
+			frame.bg_color=Color("#1b2d43")
+			frame.border_color=Color("#385978")
 			theme.set_stylebox(key,"Window",frame)
 	theme.set_color("title_color","Window",WHITE)
 	window.theme=theme
 	ui.add_child(window)
 	var background := PanelContainer.new()
-	background.add_theme_stylebox_override("panel",UI.surface(Color("#0f1114"),Color("#35383d"),5))
+	background.add_theme_stylebox_override("panel",UI.surface(Color("#0c1726"),Color("#2e4965"),5))
 	window.add_child(background)
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var outer := VBoxContainer.new()
@@ -369,7 +369,7 @@ static func open(ui,profile: Dictionary,entry: Dictionary,frozen: Dictionary={})
 	var best_player:=RatingPanel.best_recorded(card)
 	RatingPanel.build(body,rating_row,parts,count,ui.ui_language=="ru",str(best_player.get("id",""))==id,Art.view(Art.account_avatar(ui.career,id),Vector2(40,40)))
 	if card.is_empty():
-		var legacy := _panel(body,Color("#15171a"),Color("#35383d"))
+		var legacy := _panel(body,Color("#101c2c"),Color("#2e4965"))
 		var note := _label(ui,legacy,loc(ui,"В старом сохранении есть только личная статистика. Полное табло недоступно.","Only individual statistics were retained in this older save. Full scoreboard unavailable."),13,MUTED)
 		note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		var details := GridContainer.new()
@@ -404,7 +404,7 @@ static func open(ui,profile: Dictionary,entry: Dictionary,frozen: Dictionary={})
 			button.text=tab[1]
 			button.custom_minimum_size=Vector2(170 if key=="ELO" else 120,34)
 			button.add_theme_font_size_override("font_size",14)
-			button.add_theme_stylebox_override("normal",UI.surface(Color("#24272b"),Color("#35383d"),4))
+			button.add_theme_stylebox_override("normal",UI.surface(Color("#20354b"),Color("#2e4965"),4))
 			button.add_theme_stylebox_override("hover",UI.surface(Color("#38271e"),ORANGE,4))
 			button.add_theme_stylebox_override("pressed",UI.surface(Color("#422818"),ORANGE,4))
 			button.add_theme_stylebox_override("hover_pressed",UI.surface(Color("#422818"),ORANGE,4))

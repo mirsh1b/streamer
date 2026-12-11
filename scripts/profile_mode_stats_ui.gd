@@ -26,7 +26,7 @@ static func note(ui,parent: Control,message: String,tint: Color = MUTED) -> Labe
 static func card(ui,parent: Control,title: String,tint: Color) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.add_theme_stylebox_override("panel",ui._make_style(Color("#202126"),Color("#35363c"),8))
+	panel.add_theme_stylebox_override("panel",ui._make_style(Color("#18293e"),Color("#304c67"),8))
 	parent.add_child(panel)
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation",4)

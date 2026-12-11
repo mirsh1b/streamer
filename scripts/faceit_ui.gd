@@ -274,7 +274,7 @@ static func party(ui, card: Control) -> void:
 		tile.name="FaceitPartySlot%d"%i
 		tile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		tile.custom_minimum_size=Vector2(110,portrait_size+99)
-		tile.add_theme_stylebox_override("panel",MatchmakingDesign.skin(Color("#252520") if id=="you" else Color("#1b232d") if occupied else Color("#171d25"),Portal.ORANGE if id=="you" else Color("#3d5365") if occupied else Color("#333b47"),8,7,id=="you"))
+		tile.add_theme_stylebox_override("panel",MatchmakingDesign.skin(Color("#26354a") if id=="you" else Color("#1b232d") if occupied else Color("#171d25"),Portal.ORANGE if id=="you" else Color("#3d5365") if occupied else Color("#333b47"),8,7,id=="you"))
 		roster.add_child(tile)
 		var content:=VBoxContainer.new()
 		content.add_theme_constant_override("separation",4)
@@ -2764,7 +2764,7 @@ static func _rival_card(ui, parent: Control, s: Dictionary, id: String, r: Dicti
 static func _rival_metric(ui,parent: Control,title: String,value: String,tint: Color) -> void:
 	var tile := PanelContainer.new()
 	tile.custom_minimum_size.x = 94
-	tile.add_theme_stylebox_override("panel",RuntimeUI.surface(Color("#252528") if ui.faceit_workspace else Color("#1b2836"),Color("#3a3a3d") if ui.faceit_workspace else Color("#2b3c4d"),5))
+	tile.add_theme_stylebox_override("panel",RuntimeUI.surface(Color("#1c2d42") if ui.faceit_workspace else Color("#1b2836"),Color("#35516e") if ui.faceit_workspace else Color("#2b3c4d"),5))
 	parent.add_child(tile)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation",0)
@@ -2861,7 +2861,7 @@ static func _rival_row(ui,parent: Control,s: Dictionary,entry: Dictionary) -> vo
 	var p := World.profile(ui.career,id)
 	var nickname := str(p.get("name",r.get("name",id)))
 	var surface := PanelContainer.new()
-	surface.add_theme_stylebox_override("panel",RuntimeUI.surface(Color("#232326"),Color("#303034"),5))
+	surface.add_theme_stylebox_override("panel",RuntimeUI.surface(Color("#17273a"),Color("#2d4661"),5))
 	parent.add_child(surface)
 	var row: BoxContainer = HBoxContainer.new() if ui.page_scroll.size.x>=650.0 else VBoxContainer.new()
 	row.add_theme_constant_override("separation",8)

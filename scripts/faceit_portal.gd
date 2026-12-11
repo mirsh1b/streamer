@@ -83,7 +83,7 @@ static func header(ui) -> void:
 	banner.name = "FaceitPortalBanner"
 	var logged_in: bool=Accounts.signed_in(c) and not ui.faceit_login_required
 	var frame := banner.get_parent().get_parent() as PanelContainer
-	frame.add_theme_stylebox_override("panel",SurfacePolish.card(ui._make_style(Color("#232027"),Color("#46362e"),6),ORANGE,true))
+	frame.add_theme_stylebox_override("panel",SurfacePolish.card(ui._make_style(Color("#192a40"),Color("#46362e"),6),ORANGE,true))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation",12)
 	banner.add_child(row)
@@ -175,7 +175,7 @@ static func accounts(ui) -> void:
 		actions.add_child(login)
 		var remove := orange_button(ui,words(ui,"DELETE","УДАЛИТЬ"),Callable(ui,"_faceit_delete_input").bind(key),false)
 		remove.name = "FaceitDelete_" + key
-		remove.add_theme_stylebox_override("normal",ui._make_style(Color("#252029"),Color("#50333a"),4))
+		remove.add_theme_stylebox_override("normal",ui._make_style(Color("#1a2639"),Color("#50333a"),4))
 		remove.add_theme_stylebox_override("hover",ui._make_style(Color("#cf4049"),Color("#ef646c"),4))
 		remove.add_theme_stylebox_override("pressed",ui._make_style(Color("#822029"),Color("#a92d35"),4))
 		remove.disabled = busy or bool(account.get("locked", false))
@@ -561,7 +561,7 @@ static func _metric_row(ui, parent: Control, profile: Dictionary, stats: Diction
 		var frame := PanelContainer.new()
 		frame.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		frame.custom_minimum_size.x=54
-		var skin: StyleBoxFlat=ui._make_style(Color("#202024"),Color("#3d3936"),7)
+		var skin: StyleBoxFlat=ui._make_style(Color("#16273b"),Color("#34506d"),7)
 		skin.border_width_top=2
 		frame.add_theme_stylebox_override("panel",skin)
 		row.add_child(frame)

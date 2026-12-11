@@ -108,7 +108,7 @@ static func comparison(ui,parent: Control,board: Array,id: String,rounds: int) -
 		for p in chosen_rows:
 			var panel := PanelContainer.new()
 			panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-			panel.add_theme_stylebox_override("panel",UI.surface(Color("#202226"),Color("#414247"),5))
+			panel.add_theme_stylebox_override("panel",UI.surface(Color("#192b40"),Color("#395976"),5))
 			headers.add_child(panel)
 			var body := HBoxContainer.new()
 			body.alignment=BoxContainer.ALIGNMENT_CENTER
@@ -123,7 +123,7 @@ static func comparison(ui,parent: Control,board: Array,id: String,rounds: int) -
 			label(text,(str(elo)+("*" if rating["current"] else "")+" ELO") if elo>0 else "ELO —",16)
 		for pair in [["Δ ELO","delta"],["K","kills"],["D","deaths"],["A","assists"],["ADR","adr"],["HS%","hs"],["Rating","rating"]]:
 			var line := PanelContainer.new()
-			line.add_theme_stylebox_override("panel",UI.surface(Color("#202226"),Color("#303238"),3))
+			line.add_theme_stylebox_override("panel",UI.surface(Color("#192b40"),Color("#2b425b"),3))
 			grid.add_child(line)
 			var row := HBoxContainer.new()
 			line.add_child(row)
@@ -232,7 +232,7 @@ class EloGraph extends Control:
 		for i in range(3):
 			var value:=lerpf(high,low,float(i)/2.0)
 			var y:=_point(0,value).y
-			draw_dashed_line(Vector2(48,y),Vector2(size.x-18,y),Color("#38383d"),1.0,4.0)
+			draw_dashed_line(Vector2(48,y),Vector2(size.x-18,y),Color("#2e4862"),1.0,4.0)
 			draw_string(font,Vector2(4,y+4),str(roundi(value)),HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("#9da5b0"))
 		for i in range(samples.size()):
 			var v: Variant=samples[i]
@@ -276,7 +276,7 @@ static func _elo_panel(parent: Control,fill: Color=Color("#191c21"),edge: Color=
 	return box
 
 static func _elo_tile(parent: Control,caption: String,value: String,tint: Color=WHITE,elo: int=0,ru: bool=true) -> void:
-	var box:=_elo_panel(parent,Color("#1e2024"),Color("#414047"))
+	var box:=_elo_panel(parent,Color("#17283d"),Color("#365473"))
 	var accent:=Color("#ff793c") if elo>0 else tint if tint!=WHITE else Color("#69717e")
 	var edge:=ColorRect.new()
 	edge.color=accent
@@ -410,7 +410,7 @@ static func elo_history(ui,parent: Control,board: Array,id: String) -> void:
 		_elo_tile(tiles,loc(ui,"ИЗМЕНЕНИЕ · %d/%d","CHANGE · %d/%d")%[known,recent.size()],signed(total) if known>0 else "—",delta_color(total) if known>0 else MUTED)
 		_elo_tile(tiles,loc(ui,"МАКС. ПОСЛЕ МАТЧА","POST-MATCH PEAK"),str(after_values.max()) if not after_values.is_empty() else "—")
 		_elo_tile(tiles,loc(ui,"ПОБЕДЫ / ПОРАЖЕНИЯ","WINS / LOSSES"),"%d / %d"%[wins,losses] if wins+losses>0 else "—",GREEN if wins>losses else RED if losses>wins else WHITE)
-		var graph_box:=_elo_panel(entries,Color("#15181d"),Color("#414047"))
+		var graph_box:=_elo_panel(entries,Color("#111e30"),Color("#365473"))
 		var graph_head:=HBoxContainer.new()
 		graph_box.add_child(graph_head)
 		var graph_title:=label(graph_head,loc(ui,"ДИНАМИКА ELO  ·  %d МАТЧЕЙ","ELO TREND  ·  %d MATCHES")%recent.size(),13,WHITE)
