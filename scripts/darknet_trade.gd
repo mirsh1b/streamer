@@ -125,11 +125,16 @@ static func resolve_lot(c: Dictionary, lot: String) -> String:
 static func fee(price: int) -> int:
 	return floori(float(maxi(0,price))*FEE_PERCENT/100.0)
 
-# Linked FACEIT identity is a career prerequisite, not a transferable asset.
-# A borrowed/locked service account is exempt so its contract can be returned.
+# A linked FACEIT identity is part of a professional roster, not a transferable asset.
+# Locked service loans are exempt so an already-running contract can be returned.
+# NPC pros may sell aliases, but not the primary account that identifies their roster slot.
 static func can_transfer(c: Dictionary,owner: String,a: Dictionary) -> bool:
-	if owner!="you" or bool(a.get("locked",false)) or bool(a.get("darknet_contract",false)): return true
-	return LinkConsent.can_transfer_own_account(c,str(a.get("slot","")))
+	if bool(a.get("locked",false)) or bool(a.get("darknet_contract",false)): return true
+	if owner=="you":
+		return LinkConsent.can_transfer_own_account(c,str(a.get("slot","")))
+	if LinkConsent.pro_member(c,owner) and str(a.get("slot",""))==owner:
+		return false
+	return true
 
 static func publish(c: Dictionary, owner: String, uid: String, price: int, day: int, confirmed: bool=false) -> bool:
 	if c.get("darknet_service",{}).get("posted_uids",{}).has(uid): return false
