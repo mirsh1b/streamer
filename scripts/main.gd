@@ -319,7 +319,15 @@ const FACEIT_ORANGE := Color(1.0, 0.43, 0.14)
 
 
 
+var startup_finished := false
+var startup_progress := 0
+
 func _ready() -> void:
+	await _initialize_startup()
+	startup_finished = true
+
+func _initialize_startup() -> void:
+	await get_tree().process_frame
 	print("Career startup: ", BuildInfo.diagnostic())
 	career = SaveManager.load_career()
 	if career.is_empty():
@@ -327,17 +335,29 @@ func _ready() -> void:
 		return
 	Calendar.state(career)
 	startup_stage = "Restoring role data"
+	startup_progress = 1
+	await get_tree().process_frame
+	await get_tree().process_frame
 	Roles.player_data(career)
 	startup_stage = "Loading FACEIT world"
+	startup_progress = 2
+	await get_tree().process_frame
+	await get_tree().process_frame
 	FaceitWorld.ensure_world(career)
 	if not career.get("faceit_players",[]) is Array or career["faceit_players"].size() != FaceitWorld.POPULATION:
 		startup_stage = "World population incomplete; original save retained"
 		return
 	startup_stage = "Restoring live rooms"
+	startup_progress = 3
+	await get_tree().process_frame
+	await get_tree().process_frame
 	live_world.reconcile_restored_rooms(career)
 	SharedQueue.release_human(career)
 	DM.recover(career)
 	startup_stage = "Restoring social and season data"
+	startup_progress = 4
+	await get_tree().process_frame
+	await get_tree().process_frame
 	var social_state: Dictionary = FaceitRules.social(career)
 	if social_state.is_empty():
 		startup_stage = "Social state initialization failed; original save retained"
@@ -345,21 +365,36 @@ func _ready() -> void:
 	Moderation.state(career)
 	SharedQueue.refresh(career,int(career["day"]),int(Calendar.state(career)["minute"]),FaceitWorld.live_ids(career))
 	startup_stage = "Restoring FACEIT season"
+	startup_progress = 5
+	await get_tree().process_frame
+	await get_tree().process_frame
 	var season_state: Dictionary = FaceitRules.sync_season(career)
 	if season_state.is_empty():
 		startup_stage = "Season initialization failed; original save retained"
 		return
 	startup_stage = "Restoring professional contract data"
+	startup_progress = 6
+	await get_tree().process_frame
+	await get_tree().process_frame
 	ContractData.state(career)
 	startup_stage = "Restoring NPC finances"
+	startup_progress = 7
+	await get_tree().process_frame
+	await get_tree().process_frame
 	load("res://scripts/skin_market.gd").bootstrap(career)
 	PlayerMail.sync(career)
 	startup_stage = "Restoring tournament calendar"
+	startup_progress = 8
+	await get_tree().process_frame
+	await get_tree().process_frame
 	Tournaments.state(career)
 	Memories.legacy(career,{"match_archive":FaceitAccounts.primary(career,"match_archive",[]),"stats_totals":FaceitAccounts.primary(career,"stats_totals",{})})
 	Awards.close_before(career, int(career["day"]))
 	career["peak_elo"] = maxi(int(career.get("peak_elo", 650)), int(career.get("elo", 650)))
 	startup_stage = "Preparing interface"
+	startup_progress = 9
+	await get_tree().process_frame
+	await get_tree().process_frame
 	var prefs := InterfaceUI.load_preferences(preferences_path)
 	ui_language = str(prefs["language"])
 	set_meta("nr_ui_language",ui_language)
@@ -374,6 +409,9 @@ func _ready() -> void:
 	if not is_instance_valid(page_container) or not is_instance_valid(page_scroll):
 		return
 	startup_stage = "Building career overview"
+	startup_progress = 10
+	await get_tree().process_frame
+	await get_tree().process_frame
 	_show_page("OVERVIEW")
 	if not overview_complete or page_container.get_child_count() == 0:
 		return
