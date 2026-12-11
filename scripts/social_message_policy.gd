@@ -43,8 +43,8 @@ static func has_attention(id: String, now: int, relation: Dictionary, context: D
 	rng.seed = ("%s/%s/%d/inbox-v2" % [str(context.get("sender_account","main")),id,floori(float(now)/1440.0)]).hash()
 	return rng.randf()<chance
 
-static func allow_reply(id: String, status: String, now: int, history: Array, relation: Dictionary, context: Dictionary = {}) -> bool:
-	if now<int(relation.get("silence_until",-1)) or recent_count(history,now)>=4 or not has_attention(id,now,relation,context):
+static func allow_reply(id: String, status: String, now: int, history: Array, relation: Dictionary, context: Dictionary = {}, attention_granted: bool = false) -> bool:
+	if now<int(relation.get("silence_until",-1)) or recent_count(history,now)>=4 or (not attention_granted and not has_attention(id,now,relation,context)):
 		return false
 	if status in ["ONLINE","PARTY","QUEUED FOR FACEIT"]:
 		return true
@@ -64,6 +64,14 @@ static func allow_reply(id: String, status: String, now: int, history: Array, re
 		# Still rare during work or a professional event; never during matches/sleep.
 		chance *= float([1.0,1.0,1.3,1.8,2.4][level])
 	return rng.randf()<chance
+
+# Inbox attention was decided when the message was sent; waiting cannot
+# reroll popularity. Breaks and recovery are genuine opportunities to read.
+static func allow_deferred_reply(id: String,status: String,now: int,history: Array,relation: Dictionary,context: Dictionary) -> bool:
+	if now<int(relation.get("silence_until",-1)) or recent_count(history,now)>=4: return false
+	if status in ["SLEEPING","IN MATCH","IN TOURNAMENT","TEAM MATCH DAY","RETIRED","BANNED"]: return false
+	if status in ["ON BREAK","RECOVERING","FACEIT LIMIT REACHED","WEEKLY FACEIT LIMIT"]: return true
+	return allow_reply(id,status,now,history,relation,context,true)
 
 static func _normalize(value: String) -> String:
 	var text := value.to_lower().strip_edges()
