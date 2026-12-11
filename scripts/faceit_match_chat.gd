@@ -7,6 +7,7 @@ const Context = preload("res://scripts/faceit_match_chat_context.gd")
 const Delivery = preload("res://scripts/faceit_match_chat_delivery.gd")
 const Persona = preload("res://scripts/faceit_match_chat_personas.gd")
 const Speech = preload("res://scripts/faceit_match_chat_speech.gd")
+const AdvancedVoice = preload("res://scripts/faceit_match_chat_public_voices.gd")
 const Format = preload("res://scripts/match_score_rules.gd")
 const Personality = preload("res://scripts/npc_chat_personality.gd")
 const KEY := "_faceit_chat_v1"
@@ -36,7 +37,7 @@ static func begin(result: Dictionary,lobby: Dictionary,seed_value: int) -> Dicti
 	var roster: Array=[]
 	var seen := {}
 	var human := -1
-	var revision := clampi(int(lobby.get("_faceit_chat_revision",1)),1,6)
+	var revision := clampi(int(lobby.get("_faceit_chat_revision",1)),1,7)
 	for i in range(10):
 		var p: Dictionary=board[i]
 		var id := str(p.get("id",""))
@@ -142,6 +143,9 @@ static func _say(state: Dictionary,target: int,channel: String,topic: String,rou
 	var name: String=state["roster"][target]["name"]
 	# V6 chooses the actual core sentence from the frozen individual lexicon.
 	# Older replays retain the old RNG and composition paths.
+	if int(state.get("revision",1))>=7:
+		var advanced_words := AdvancedVoice.moment(_traits(state,actor),topic,channel,name,rng,facts,_same_party(state,actor,target))
+		return _append(state,actor,target,channel,topic,round_no,advanced_words,reply_to)
 	if int(state.get("revision",1))>=6:
 		var spoken := Speech.moment(_traits(state,actor),topic,channel,name,rng,facts,_same_party(state,actor,target))
 		return _append(state,actor,target,channel,topic,round_no,spoken,reply_to)
@@ -285,7 +289,9 @@ static func _reply_v2(state: Dictionary,number: int,rng: RandomNumberGenerator) 
 		if int(state.get("revision",1))>=4: chance*=Persona.response_factor(traits)
 		if rng.randf()>=chance: continue
 		var words: Dictionary
-		if int(state.get("revision",1))>=6:
+		if int(state.get("revision",1))>=7:
+			words=AdvancedVoice.reply(traits,topic,channel,str(roster[target]["name"]),rng,_same_party(state,actor,target))
+		elif int(state.get("revision",1))>=6:
 			words=Speech.reply(traits,topic,channel,str(roster[target]["name"]),rng,_same_party(state,actor,target))
 		else:
 			words=Context.reply(topic,str(traits["style"]),str(roster[target]["name"]),rng,channel)
