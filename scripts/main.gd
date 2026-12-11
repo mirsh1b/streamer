@@ -63,6 +63,7 @@ const RoleChoice = preload("res://scripts/role_choice.gd")
 var role_choice_window: Window
 const CareerStats = preload("res://scripts/career_stats.gd")
 const StatsUI = preload("res://scripts/stats_ui.gd")
+const MatchmakingDesign = preload("res://scripts/faceit_matchmaking_design.gd")
 const ProCareer = preload("res://scripts/pro_career.gd")
 const ClubMarket = preload("res://scripts/club_market.gd")
 const ClubMarketUI = preload("res://scripts/club_market_ui.gd")
@@ -618,7 +619,7 @@ func _show_page(page_id: String) -> void:
 			return
 		faceit_workspace = true
 	# Account chooser is an entry gate, not a way to advance the game clock.
-	if faceit_workspace and (faceit_login_required or (page_id=="LIVE" and not FaceitAccounts.signed_in(career))) and page_id in FACEIT_PAGES:
+	if faceit_workspace and (faceit_login_required or not FaceitAccounts.signed_in(career)) and page_id in FACEIT_PAGES:
 		page_id = "FACEIT"
 		faceit_tab = "ACCOUNTS"
 	# Career routes cannot silently dismiss the site; only the exit action does.
@@ -669,7 +670,7 @@ func _show_page(page_id: String) -> void:
 	_apply_page_theme(page_id)
 	# Standalone sites do not need an empty or unrelated career sidebar.
 	var local_pages: Array = BrowserShell.local_pages(page_id)
-	shell_sidebar.visible = faceit_workspace or not local_pages.is_empty()
+	shell_sidebar.visible = (FaceitAccounts.signed_in(career) and not faceit_login_required) if faceit_workspace else not local_pages.is_empty()
 	shell_topbar.visible = page_id not in ["AIM","CYBERSHOKE","CS_UPDATES","DARKNET"]
 	if page_id == "AIM":
 		shell_background.color = AimUI.BG
@@ -847,7 +848,7 @@ func _sync_faceit_shell() -> void:
 	career_top.theme = CyberDesign.page_theme()
 	career_sidebar.visible = not faceit_workspace
 	career_top.visible = not faceit_workspace
-	faceit_sidebar.visible = faceit_workspace
+	faceit_sidebar.visible = faceit_workspace and not faceit_login_required and FaceitAccounts.signed_in(career)
 	faceit_top.visible = faceit_workspace
 	if faceit_workspace:
 		faceit_sidebar.theme = FaceitPortal.platform_theme()
@@ -913,7 +914,7 @@ func _exit_faceit_workspace() -> void:
 
 
 func _faceit_search_player(entry: LineEdit) -> void:
-	if not is_instance_valid(entry) or match_busy or activity_busy or not FaceitAccounts.signed_in(career):
+	if not is_instance_valid(entry) or match_busy or activity_busy or faceit_login_required or not FaceitAccounts.signed_in(career):
 		return
 	ladder_search = entry.text.strip_edges()
 	# Platform-wide search must not inherit a narrow ranking filter.
@@ -1102,13 +1103,16 @@ func _build_faceit() -> void:
 	if room_open:
 		_build_match_room()
 		return
-	if not FaceitAccounts.signed_in(career) or faceit_tab=="ACCOUNTS":
+	if faceit_login_required or not FaceitAccounts.signed_in(career) or faceit_tab=="ACCOUNTS":
 		FaceitPortal.header(self)
 		FaceitPortal.accounts(self)
 		return
 	if faceit_tab=="AVATARS":
 		FaceitPortal.header(self)
 		FaceitPortal.avatars(self)
+		return
+	if faceit_tab=="MATCHES":
+		FaceitPortal.match_history(self)
 		return
 	if faceit_tab=="REPORTS":
 		FaceitPortal.header(self)
@@ -1120,40 +1124,44 @@ func _build_faceit() -> void:
 func _build_faceit_party(parent: Control) -> void:
 	FaceitUI.party(self,parent)
 
+func _build_faceit_activity(parent: Control) -> void:
+	FaceitUI._queue_activity(self,parent)
+
 
 func _build_faceit_queue(parent: Control) -> void:
-	var map_row := HFlowContainer.new()
-	map_row.add_theme_constant_override("h_separation",8)
+	var map_row:=HBoxContainer.new()
 	parent.add_child(map_row)
-	var map_picker := OptionButton.new()
-	map_picker_ref = map_picker
-	map_picker.custom_minimum_size = Vector2(130,32)
-	map_picker.disabled = match_busy or activity_busy
-	InterfaceUI.set_button_hint(map_picker,_t("Finish the current activity first."),_t("MAP"))
-	for map_name in VisualAssets.MAPS:
-		map_picker.add_item(map_name)
-	map_picker.select(maxi(0,VisualAssets.MAPS.find(selected_map)))
-	map_picker.item_selected.connect(_on_map_selected)
-	map_row.add_child(map_picker)
-	map_row.add_child(_label("EU CENTRAL · "+MatchFormat.label()+" · 5V5",12,MUTED,true))
+	var mode:=_label("EU CENTRAL  ·  "+MatchFormat.label()+"  ·  5V5",12,MUTED,true)
+	mode.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	map_row.add_child(mode)
+	var preferred:=_label(selected_map,13,FACEIT_ORANGE,true)
+	preferred.name="FaceitPreferredMap"
+	preferred.tooltip_text=FaceitPortal.words(self,"Preferred map; final vote is after match acceptance.","Предпочтительная карта; окончательное голосование после поиска.")
+	preferred.mouse_filter=Control.MOUSE_FILTER_PASS
+	map_row.add_child(preferred)
 	var searching := match_busy and pending_lobby.is_empty()
 	find_match_button = FaceitPortal.orange_button(self,"CANCEL SEARCH" if searching else ("AWAITING ACCEPTANCE" if match_busy else "FIND MATCH   →"),Callable(self,"_cancel_search") if searching else Callable(self,"_run_match"),not searching)
 	find_match_button.name = "FindMatch"
-	find_match_button.custom_minimum_size.y = 46
+	find_match_button.custom_minimum_size.y = 58
+	find_match_button.add_theme_font_size_override("font_size",19)
+	MatchmakingDesign.cta(find_match_button,searching)
 	var reason := Calendar.reason(career,"FACEIT")
 	var queue_reason := _t("Finish the current activity first.") if activity_busy else (_t("Awaiting match acceptance.") if match_busy and not searching else (_t(reason) if not match_busy else ""))
 	find_match_button.disabled = activity_busy or (match_busy and not searching) or (not match_busy and not reason.is_empty())
 	if not match_busy and PartySessions.break_wait_possible(career,party_ids):
 		find_match_button.disabled = true
 		if queue_reason.is_empty(): queue_reason = _t("Your party members are on a break.")
-	if not match_busy and party_ids.size()==3:
-		find_match_button.disabled = true
-		if queue_reason.is_empty(): queue_reason = _t("FOUR STACK NOT ALLOWED")
-		var warning_four := _label("FOUR STACK NOT ALLOWED",12,RED,true)
-		warning_four.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		parent.add_child(warning_four)
+	if not match_busy and not activity_busy and queue_reason.is_empty():
+		var party_reason:=FaceitRules.queue_party_reason(career,party_ids)
+		if not party_reason.is_empty(): queue_reason=_t(party_reason)
+		if queue_reason.is_empty() and not party_ids.is_empty():
+			var live_ids:=FaceitWorld.live_ids(career)
+			for id in party_ids:
+				if Moderation.banned(career,str(id)) or live_ids.has(FaceitAccounts.owner_id(str(id))) or not FaceitRules.available(career,str(id),int(career["day"]),int(Calendar.state(career)["minute"])):
+					queue_reason="%s · %s"%[str(FaceitWorld.profile(career,str(id)).get("name",id)),_t(FaceitRules.presence(career,str(id)))]
+					break
+		if not queue_reason.is_empty(): find_match_button.disabled=true
 	InterfaceUI.set_button_hint(find_match_button,queue_reason)
-	parent.add_child(find_match_button)
 	var condition := Form.ensure(career)
 	var day_state := Calendar.state(career)
 	var fatigue_line := _label("%s %.0f/100 · %s · %s %d/%d" % [_t("FATIGUE"), condition["fatigue"], _t(Calendar.fatigue_label(career)), _t("MATCHES WITHOUT BREAK"), int(day_state["matches_since_break"]), Calendar.MAX_STRAIGHT_MATCHES], 12, RED if float(condition["fatigue"]) >= 40.0 else MUTED, true)
@@ -1183,6 +1191,7 @@ func _build_faceit_queue(parent: Control) -> void:
 	queue_count_label = _label("",12,FACEIT_ORANGE,true)
 	queue_count_label.name = "FaceitSharedQueueCount"
 	parent.add_child(queue_count_label)
+	parent.add_child(find_match_button)
 	_refresh_queue_count()
 
 
@@ -3110,44 +3119,34 @@ func _on_map_selected(index: int) -> void:
 	selected_map = VisualAssets.MAPS[index]
 	if is_instance_valid(map_picker_ref):
 		map_picker_ref.select(index)
+	var preferred:=page_container.find_child("FaceitPreferredMap",true,false) as Label
+	if is_instance_valid(preferred): preferred.text=selected_map
 	_refresh_map_cards()
 
 
 func _refresh_map_cards() -> void:
 	for i in range(map_cards.size()):
-		var button := map_cards[i]
-		var chosen: bool = VisualAssets.MAPS[i] == selected_map
+		var button:=map_cards[i]
+		var chosen: bool=VisualAssets.MAPS[i]==selected_map
 		button.set_pressed_no_signal(chosen)
-		var tile := _make_style(Color("#30221d") if chosen else Color("#202022"), FACEIT_ORANGE if chosen else Color("#414143"), 7)
-		tile.border_width_bottom = 3 if chosen else 1
-		tile.content_margin_bottom = 4
-		tile.content_margin_top = 4
-		button.add_theme_stylebox_override("normal",tile)
-		button.add_theme_stylebox_override("pressed",tile)
-		button.add_theme_stylebox_override("hover",_make_style(Color("#39251c"),FACEIT_ORANGE,7))
-		button.add_theme_color_override("font_pressed_color", FACEIT_ORANGE)
-		button.disabled = match_busy or activity_busy
-
+		button.disabled=match_busy or activity_busy
+		MatchmakingDesign.paint_map(button,chosen)
 
 func _build_map_cards(parent: Control = null) -> void:
-	var card := FaceitPortal.panel(self,page_container if parent==null else parent,FaceitPortal.words(self,"MAP POOL · VOTE BEFORE MATCH","ПУЛ КАРТ · ГОЛОСОВАНИЕ ПЕРЕД МАТЧЕМ"))
-	var row := HFlowContainer.new()
-	row.add_theme_constant_override("h_separation",6)
-	row.add_theme_constant_override("v_separation",6)
+	var target: Control=page_container if parent==null else parent
+	var card:=FaceitPortal.panel(self,target,FaceitPortal.words(self,"MAP PREFERENCE","ПРЕДПОЧТИТЕЛЬНАЯ КАРТА"),0)
+	card.name="FaceitMapPool"
+	MatchmakingDesign.surface(card)
+	var note:=_label(FaceitPortal.words(self,"Choose your preference. The final map is decided by the match vote.","Выбери предпочтение. Итоговая карта определяется голосованием участников."),12,MUTED,false)
+	note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	card.add_child(note)
+	var row:=HFlowContainer.new()
+	row.add_theme_constant_override("h_separation",7)
+	row.add_theme_constant_override("v_separation",7)
 	card.add_child(row)
 	for i in range(VisualAssets.MAPS.size()):
-		var map_name: String = VisualAssets.MAPS[i]
-		var button := _button(map_name, Callable(self, "_on_map_selected").bind(i), false)
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var compact := get_viewport_rect().size.y<820.0
-		button.custom_minimum_size = Vector2(84,72 if compact else 108)
-		button.icon = VisualAssets.map_art(map_name)
-		button.expand_icon = true
-		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-		button.add_theme_constant_override("icon_max_width", 96 if compact else 148)
-		button.toggle_mode = true
-		row.add_child(button)
+		var map_name: String=VisualAssets.MAPS[i]
+		var button:=MatchmakingDesign.map_card(row,map_name,VisualAssets.map_art(map_name),Callable(self,"_on_map_selected").bind(i),ui_language=="ru")
 		map_cards.append(button)
 	_refresh_map_cards()
 
@@ -5142,9 +5141,9 @@ func _rate_teammate(id: String, positive: bool) -> void:
 
 
 func _set_faceit_tab(tab: String) -> void:
-	if match_busy or activity_busy or room_open or not tab in ["PLAY","ACCOUNTS","AVATARS","REPORTS"]:
+	if match_busy or activity_busy or room_open or not tab in ["PLAY","MATCHES","ACCOUNTS","AVATARS","REPORTS"]:
 		return
-	if faceit_login_required and tab!="ACCOUNTS":
+	if (faceit_login_required or not FaceitAccounts.signed_in(career)) and tab!="ACCOUNTS":
 		return
 	faceit_tab = tab
 	_show_page("FACEIT")

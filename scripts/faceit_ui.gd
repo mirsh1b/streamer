@@ -22,6 +22,7 @@ const ProfileLayout = preload("res://scripts/profile_layout.gd")
 const ModeStatsUI = preload("res://scripts/profile_mode_stats_ui.gd")
 const ChronicleUI = preload("res://scripts/npc_career_history_ui.gd")
 const Portal = preload("res://scripts/faceit_portal.gd")
+const MatchmakingDesign = preload("res://scripts/faceit_matchmaking_design.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Form = preload("res://scripts/player_form.gd")
 
@@ -69,7 +70,7 @@ static func update_online_label(ui, label: Label) -> void:
 			var ink := Color("#ffc18c") if i+1==own_level and amount>0 else (WHITE if amount>0 else Color("#737d8b"))
 			if count.get_theme_color("font_color")!=ink: count.add_theme_color_override("font_color",ink)
 		if is_instance_valid(bar): bar.value=100.0*float(amount)/float(total)
-		if is_instance_valid(badge): badge.modulate=Color.WHITE if amount>0 or i+1==own_level else Color(1.0,1.0,1.0,0.48)
+		if is_instance_valid(badge): badge.modulate=Color.WHITE
 		var lower := 0 if i==0 else int(Rules.LEVEL_MAX[i-1])+1
 		var elo_range := "%d–%d"%[lower,int(Rules.LEVEL_MAX[i])] if i<9 else "%d+"%lower
 		tile.tooltip_text=Portal.words(ui,"Level %d · %s ELO · %d searching","Уровень %d · %s ELO · ищут: %d")%[i+1,elo_range,amount]
@@ -205,7 +206,7 @@ static func _queue_activity(ui,card: Control) -> void:
 		badge.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		badge.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 		badge.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		badge.custom_minimum_size=Vector2(26,26)
+		badge.custom_minimum_size=Vector2(30,30)
 		badge.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		column.add_child(badge)
 		var count: Label=ui._label("0",14,WHITE,true)
@@ -232,73 +233,105 @@ static func refresh_online(ui) -> void:
 		update_online_label(ui,label)
 
 static func party(ui, card: Control) -> void:
-	var state := Rules.social(ui.career)
-	var header := HBoxContainer.new()
+	var state:=Rules.social(ui.career)
+	var header:=HBoxContainer.new()
 	card.add_child(header)
-	var online: Label = ui._label(Portal.words(ui,"EU 5v5 Queue","EU 5v5 · Поиск матча"),15,WHITE,true)
-	online.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header.add_child(online)
-	var browse: Button = ui._button("NPC PARTIES",Callable(ui,"_open_npc_parties"),false)
-	browse.disabled = ui.match_busy or ui.activity_busy or not ui.party_ids.is_empty()
+	var intro:=VBoxContainer.new()
+	intro.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	intro.add_theme_constant_override("separation",1)
+	header.add_child(intro)
+	var title: Label=ui._label(Portal.words(ui,"YOUR PARTY","ТВОЯ ГРУППА"),19,WHITE,true)
+	intro.add_child(title)
+	var amount:=ui.party_ids.size()+1
+	var mode: String=Portal.words(ui,"SOLO","СОЛО") if amount==1 else Portal.words(ui,"FULL STACK","ПОЛНЫЙ СОСТАВ") if amount==5 else Portal.words(ui,"PARTY","ГРУППА")
+	intro.add_child(ui._label("%s  ·  %d / 5"%[mode,amount],12,Portal.ORANGE,true))
+	var browse: Button=ui._button("NPC PARTIES",Callable(ui,"_open_npc_parties"),false)
+	browse.disabled=ui.match_busy or ui.activity_busy or not ui.party_ids.is_empty()
+	browse.custom_minimum_size.y=36
 	header.add_child(browse)
-	_queue_activity(ui,card)
-	card.add_child(ui._label(ui._t("PARTY  ·  %d / 5 PLAYERS") % (ui.party_ids.size()+1),13,Portal.ORANGE,true))
-	var roster := HBoxContainer.new()
-	roster.name = "FaceitPartySlots"
-	roster.add_theme_constant_override("separation",6)
+	var roster:=HFlowContainer.new()
+	roster.name="FaceitPartySlots"
+	roster.add_theme_constant_override("h_separation",8)
+	roster.add_theme_constant_override("v_separation",8)
 	card.add_child(roster)
-	var portrait_size := 44.0 if ui.get_viewport_rect().size.y<820.0 else 56.0
-	var ids: Array = ["","","you","",""]
-	var positions := [1,3,0,4]
-	for i in range(mini(4,ui.party_ids.size())):
-		ids[positions[i]] = str(ui.party_ids[i])
+	var portrait_size:=96.0 if ui.get_viewport_rect().size.y<820.0 else 116.0
+	var ids: Array=["","","you","",""]
+	var positions: Array=[1,3,0,4]
+	for i in range(mini(4,ui.party_ids.size())): ids[positions[i]]=str(ui.party_ids[i])
 	for i in range(5):
-		var id := str(ids[i]) if i<ids.size() else ""
-		var profile := World.profile(ui.career,id) if not id.is_empty() and id!="you" else {}
-		var occupied := id=="you" or not profile.is_empty()
-		var tile := PanelContainer.new()
-		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tile.custom_minimum_size = Vector2(68,portrait_size+58)
-		var skin: StyleBoxFlat = ui._make_style(Color("#29221e") if occupied else Color("#1c1c20"),Portal.ORANGE if id=="you" else Color("#72523d") if occupied else Color("#343439"),9)
-		skin.border_width_top=3 if id=="you" else 1
-		tile.add_theme_stylebox_override("panel",skin)
+		var id:=str(ids[i])
+		var profile:=World.profile(ui.career,id) if not id.is_empty() and id!="you" else {}
+		var occupied:=id=="you" or not profile.is_empty()
+		var tile:=PanelContainer.new()
+		tile.name="FaceitPartySlot%d"%i
+		tile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		tile.custom_minimum_size=Vector2(112,portrait_size+100)
+		tile.add_theme_stylebox_override("panel",MatchmakingDesign.skin(Color("#252520") if id=="you" else Color("#1b232d") if occupied else Color("#171d25"),Portal.ORANGE if id=="you" else Color("#3d5365") if occupied else Color("#333b47"),8,7,id=="you"))
 		roster.add_child(tile)
-		var content := VBoxContainer.new()
+		var content:=VBoxContainer.new()
 		content.add_theme_constant_override("separation",4)
-		content.alignment = BoxContainer.ALIGNMENT_CENTER
 		tile.add_child(content)
-		var picture := Art.view(Art.account_avatar(ui.career,id),Vector2(portrait_size,portrait_size)) if occupied else null
+		var tag: Label=ui._label(Portal.words(ui,"YOU","ТЫ") if id=="you" else Portal.words(ui,"PARTY MEMBER","НАПАРНИК") if occupied else "%02d / 05"%(i+1),10,Portal.ORANGE if id=="you" else MUTED,true)
+		tag.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		content.add_child(tag)
 		if occupied:
-			picture.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			var picture:=Art.view(Art.account_avatar(ui.career,id),Vector2(portrait_size,portrait_size))
+			picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			picture.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			content.add_child(picture)
+			var nick:=Accounts.nickname(ui.career) if id=="you" else str(profile.get("name",id))
+			var name_link: Button=ui._nickname_button(id,nick,15,WHITE)
+			name_link.alignment=HORIZONTAL_ALIGNMENT_CENTER
+			name_link.custom_minimum_size.y=28
+			content.add_child(name_link)
+			var rating:=int(ui.career["elo"]) if id=="you" else int(profile.get("elo",0))
+			var level_row:=HBoxContainer.new()
+			level_row.alignment=BoxContainer.ALIGNMENT_CENTER
+			level_row.add_theme_constant_override("separation",5)
+			content.add_child(level_row)
+			if rating>=100:
+				level_row.add_child(Portal.LevelBadge.make(rating,ui.ui_language=="ru",38.0))
+			var elo: Label=ui._label("%d ELO"%rating if rating>=100 else "—",17,WHITE,true)
+			elo.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+			level_row.add_child(elo)
+			if id!="you":
+				var status:=Rules.presence(ui.career,id,ui.party_ids)
+				var status_label: Label=ui._label(presence_text(ui,id,status),11,presence_color(status),false)
+				status_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+				status_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+				content.add_child(status_label)
+				var series_text:=Sessions.Series.summary(state.get("party_sessions",{}),id,ui.ui_language)
+				if not series_text.is_empty():
+					var series_label: Label=ui._label(series_text,10,Portal.ORANGE,true)
+					series_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+					series_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+					content.add_child(series_label)
+				var remove: Button=Portal.orange_button(ui,Portal.words(ui,"REMOVE","УБРАТЬ"),Callable(ui,"_toggle_party").bind(false,id),false)
+				remove.disabled=ui.match_busy or ui.activity_busy
+				remove.custom_minimum_size.y=25
+				content.add_child(remove)
+			else:
+				var own_status: Label=ui._label(Portal.words(ui,"PARTY LEADER","ЛИДЕР ГРУППЫ"),11,Portal.ORANGE,true)
+				own_status.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+				content.add_child(own_status)
 		else:
-			var invite := Portal.orange_button(ui,"+",Callable(ui,"_set_social_tab").bind("FRIENDS"),false)
-			invite.name = "FaceitEmptySlot"+str(i)
-			invite.custom_minimum_size = Vector2(0,portrait_size)
-			invite.add_theme_font_size_override("font_size",28)
-			invite.add_theme_stylebox_override("normal",ui._make_style(Color("#232328"),Color("#424248"),8))
-			invite.disabled = ui.match_busy or ui.activity_busy
-			invite.tooltip_text = Portal.words(ui,"Invite a friend","Пригласить друга")
+			var invite:=Portal.orange_button(ui,"+",Callable(ui,"_set_social_tab").bind("FRIENDS"),false)
+			invite.name="FaceitEmptySlot"+str(i)
+			invite.custom_minimum_size=Vector2(0,portrait_size)
+			invite.add_theme_font_size_override("font_size",40)
+			invite.add_theme_stylebox_override("normal",MatchmakingDesign.skin(Color("#1b242e"),Color("#394857"),7,4))
+			invite.add_theme_stylebox_override("hover",MatchmakingDesign.skin(Color("#283442"),Portal.ORANGE,7,4,true))
+			invite.disabled=ui.match_busy or ui.activity_busy
+			invite.tooltip_text=Portal.words(ui,"Invite a friend","Пригласить друга")
 			content.add_child(invite)
-		var nick := Accounts.nickname(ui.career) if id=="you" else str(profile.get("name","")) if occupied else Portal.words(ui,"Open","Место")
-		var title: Button = ui._nickname_button(id if occupied else "",nick,14,WHITE if occupied else MUTED)
-		title.alignment = HORIZONTAL_ALIGNMENT_CENTER
-		content.add_child(title)
-		var rating := int(ui.career["elo"]) if id=="you" else int(profile.get("elo",0))
-		var elo: Label = ui._label("LVL %d · %d"%( [Rules.level(rating),rating]) if occupied else "—",12,Portal.ORANGE if occupied else MUTED,true)
-		elo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		content.add_child(elo)
-		if occupied and id!="you":
-			var status := Rules.presence(ui.career,id,ui.party_ids)
-			var line: Label = ui._label(presence_text(ui,id,status),11,presence_color(status),false)
-			line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			content.add_child(line)
-			var series_text := Sessions.Series.summary(state.get("party_sessions",{}),id,ui.ui_language)
-			if not series_text.is_empty():
-				var series_label: Label = ui._label(series_text,11,Portal.ORANGE,true)
-				series_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-				content.add_child(series_label)
+			var free: Label=ui._label(Portal.words(ui,"EMPTY SLOT","СВОБОДНОЕ МЕСТО"),12,MUTED,true)
+			free.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+			free.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+			content.add_child(free)
+			var hint: Label=ui._label(Portal.words(ui,"Invite a player","Пригласить игрока"),11,MUTED,false)
+			hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+			hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+			content.add_child(hint)
 	if Sessions.break_wait_possible(ui.career,ui.party_ids):
 		Sessions.button(ui,card,"Дождаться напарников",Sessions.wait_for_break.bind(ui),ui.match_busy or ui.activity_busy or ui.room_open or ui.planner_running or ui.clock_running)
 	card.add_child(ui._label(Portal.words(ui,"INVITE FRIENDS","ПРИГЛАСИТЬ ДРУЗЕЙ"),11,MUTED,true))

@@ -1,0 +1,137 @@
+extends RefCounted
+
+# FACEIT matchmaking visual components. All actions and validation stay in
+# their existing gameplay controllers; no timers or simulation work here.
+const ORANGE:=Color("#ff692c")
+const INK:=Color("#f0f3f8")
+const MUTED:=Color("#a8b4c3")
+static var _shade: GradientTexture2D
+
+static func skin(fill: Color,edge: Color,radius: int=8,pad: int=8,accent: bool=false) -> StyleBoxFlat:
+	var s:=StyleBoxFlat.new()
+	s.bg_color=fill
+	s.border_color=edge
+	s.set_border_width_all(1)
+	if accent: s.border_width_top=3
+	s.set_corner_radius_all(radius)
+	s.set_content_margin_all(pad)
+	return s
+
+static func surface(body: VBoxContainer,accent: bool=false) -> void:
+	var margin:=body.get_parent() as MarginContainer
+	if margin==null: return
+	var panel:=margin.get_parent() as PanelContainer
+	if panel==null: return
+	panel.add_theme_stylebox_override("panel",skin(Color("#1b222a") if accent else Color("#171e26"),Color("#80503a") if accent else Color("#34414e"),8,0,accent))
+	for side in ["top","bottom","left","right"]: margin.add_theme_constant_override("margin_"+side,11)
+	body.add_theme_constant_override("separation",8)
+
+static func cta(button: Button,searching: bool) -> void:
+	var fill:=Color("#263440") if searching else Color("#f15c20")
+	var edge:=Color("#6a8195") if searching else Color("#ff9a66")
+	for state in ["normal","hover","pressed","disabled","focus"]:
+		var s:=skin(fill,edge,7,8)
+		if state=="hover": s.bg_color=fill.lightened(0.13)
+		elif state=="pressed": s.bg_color=fill.darkened(0.16)
+		elif state=="disabled":
+			s.bg_color=Color("#282c33")
+			s.border_color=Color("#424852")
+		elif state=="focus":
+			s.draw_center=false
+			s.border_color=Color("#ffca9e")
+			s.set_border_width_all(2)
+		button.add_theme_stylebox_override(state,s)
+	button.add_theme_color_override("font_color",INK)
+	button.add_theme_color_override("font_hover_color",Color.WHITE)
+	button.add_theme_color_override("font_pressed_color",Color.WHITE)
+	button.add_theme_color_override("font_disabled_color",MUTED)
+
+static func _gradient() -> GradientTexture2D:
+	if _shade!=null: return _shade
+	var gradient:=Gradient.new()
+	gradient.offsets=PackedFloat32Array([0.0,0.38,0.75,1.0])
+	gradient.colors=PackedColorArray([Color(0.04,0.06,0.09,0.04),Color(0.04,0.06,0.09,0.08),Color(0.04,0.06,0.09,0.65),Color(0.04,0.06,0.09,0.98)])
+	_shade=GradientTexture2D.new()
+	_shade.gradient=gradient
+	_shade.width=8
+	_shade.height=128
+	_shade.fill_from=Vector2(0.5,0.0)
+	_shade.fill_to=Vector2(0.5,1.0)
+	return _shade
+
+static func _image(parent: Control,texture: Texture2D) -> TextureRect:
+	var rect:=TextureRect.new()
+	rect.texture=texture
+	rect.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	rect.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	rect.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	parent.add_child(rect)
+	rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	return rect
+
+static func map_card(parent: Control,map_name: String,texture: Texture2D,action: Callable,ru: bool) -> Button:
+	var button:=Button.new()
+	button.name="FaceitMap_"+map_name
+	button.custom_minimum_size=Vector2(105,138)
+	button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	button.toggle_mode=true
+	button.clip_contents=true
+	button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	button.tooltip_text=("Предпочесть карту " if ru else "Prefer map ")+map_name
+	button.pressed.connect(action)
+	for state in ["normal","hover","pressed","disabled","hover_pressed","focus"]:
+		button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
+	parent.add_child(button)
+	var picture:=_image(button,texture)
+	button.set_meta("picture",picture)
+	var shade:=_image(button,_gradient())
+	shade.stretch_mode=TextureRect.STRETCH_SCALE
+	var frame:=Panel.new()
+	frame.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	button.add_child(frame)
+	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	button.set_meta("frame",frame)
+	var name_label:=Label.new()
+	name_label.text=map_name
+	name_label.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	name_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	name_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	name_label.add_theme_font_size_override("font_size",15)
+	name_label.add_theme_color_override("font_color",INK)
+	button.add_child(name_label)
+	name_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	name_label.offset_top=-42
+	name_label.offset_bottom=-19
+	var tag:=Label.new()
+	tag.name="MapPreference"
+	tag.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	tag.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	tag.add_theme_font_size_override("font_size",10)
+	button.add_child(tag)
+	tag.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	tag.offset_top=-20
+	tag.offset_bottom=-3
+	button.set_meta("tag",tag)
+	button.set_meta("ru",ru)
+	button.mouse_entered.connect(func(): paint_map(button,button.button_pressed))
+	button.mouse_exited.connect(func(): paint_map(button,button.button_pressed,false))
+	button.focus_entered.connect(func(): paint_map(button,button.button_pressed))
+	button.focus_exited.connect(func(): paint_map(button,button.button_pressed))
+	paint_map(button,false)
+	return button
+
+static func paint_map(button: Button,selected: bool,allow_hover: bool=true) -> void:
+	var hover:=allow_hover and button.is_hovered() and not button.disabled
+	var emphasis:=selected or hover or button.has_focus()
+	var outline:=skin(Color.TRANSPARENT,ORANGE if emphasis else Color("#4b5762"),4,0)
+	outline.draw_center=false
+	outline.set_border_width_all(2 if emphasis else 1)
+	if selected: outline.border_width_bottom=4
+	var frame:=button.get_meta("frame") as Panel
+	frame.add_theme_stylebox_override("panel",outline)
+	var picture:=button.get_meta("picture") as TextureRect
+	picture.modulate=Color(1.0,1.0,1.0,0.55) if button.disabled else Color.WHITE
+	var tag:=button.get_meta("tag") as Label
+	var ru:=bool(button.get_meta("ru",true))
+	tag.text=("✓ ВЫБРАНА" if ru else "✓ SELECTED") if selected else ("ГОЛОС" if ru else "PREFERENCE")
+	tag.add_theme_color_override("font_color",Color("#ffb187") if selected else MUTED)
