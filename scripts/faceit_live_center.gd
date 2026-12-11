@@ -1,4 +1,6 @@
 extends RefCounted
+
+const ViewportFit = preload("res://scripts/ui_viewport_fit.gd")
 const RoleDisplay = preload("res://scripts/role_choice.gd")
 const MatchFormat = preload("res://scripts/match_score_rules.gd")
 const RankedGrief=preload("res://scripts/ranked_grief.gd")
@@ -123,6 +125,7 @@ static func inspected_round(ui,game: Dictionary,rounds: Array) -> Dictionary:
 static func inspect_round(ui,details: Control,game: Dictionary,number: int) -> void:
 	ui.set_meta("live_inspected_match",str(game["id"]))
 	ui.set_meta("live_inspected_round",number)
+	if number>0: ui.set_meta("LiveDetailView",1)
 	redraw_details(ui,details,game)
 
 
@@ -380,8 +383,9 @@ static func detail(ui,root: Control,g: Dictionary) -> void:
 		tile.pressed.connect(inspect_round.bind(ui,root,g,int(r["number"])))
 		timeline.add_child(tile)
 	if rounds.is_empty(): text(ui,timeline,loc(ui,"Первый раунд ещё не сыгран","First round has not finished"),12,MUTED).autowrap_mode=TextServer.AUTOWRAP_OFF
-	var wide: bool=ui.get_viewport_rect().size.x>=1480.0
-	var layout := row(root,8,wide)
+	var wide: bool=ui.page_scroll.size.x>=1180.0
+	var views := ViewportFit.tabs(ui,root,"LiveDetailView",[loc(ui,"Составы и график","Teams & chart"),loc(ui,"Разбор раунда","Round details"),loc(ui,"Игроки","Players")])
+	var layout := row(views[0],8,wide)
 	var left := row(layout,8,false)
 	left.size_flags_stretch_ratio=2.8
 	var teams := row(left,8,ui.get_viewport_rect().size.x>=1050.0)
@@ -389,37 +393,39 @@ static func detail(ui,root: Control,g: Dictionary) -> void:
 	var side_panel := Portal.panel(ui,layout,loc(ui,"ХОД МАТЧА","MATCH ACTIVITY"))
 	if wide: (side_panel.get_parent().get_parent() as Control).size_flags_stretch_ratio=1.0
 	analytics(ui,side_panel,root,g,rounds,inspected)
-
+	var round_layout := row(views[1],8,wide)
+	var round_panel := Portal.panel(ui,round_layout,loc(ui,"РАЗБОР РАУНДА","ROUND DETAILS"))
+	compact_panel(round_panel)
 	if not inspected.is_empty():
 		var last := inspected
-		var round_title := text(ui,side_panel,loc(ui,"Раунд %d · %s","Round %d · %s")%[int(last["number"]),UI.event_text(str(last.get("note","")),ui.ui_language)],15,WHITE,true)
+		var round_title := text(ui,round_panel,loc(ui,"Раунд %d · %s","Round %d · %s")%[int(last["number"]),UI.event_text(str(last.get("note","")),ui.ui_language)],15,WHITE,true)
 		round_title.name="LiveInspectedRoundTitle"
-		text(ui,side_panel,loc(ui,"Счёт после раунда: %d : %d","Score after round: %d : %d")%[int(last["our_score"]),int(last["enemy_score"])],13,WHITE,true)
+		text(ui,round_panel,loc(ui,"Счёт после раунда: %d : %d","Score after round: %d : %d")%[int(last["our_score"]),int(last["enemy_score"])],13,WHITE,true)
 		var side := str(last.get("side",""))
 		var site := str(last.get("site",""))
 		if side in ["CT","T"]:
-			text(ui,side_panel,loc(ui,"Стороны: %s / %s","Sides: %s / %s")%[side,"T" if side=="CT" else "CT"],12,MUTED)
+			text(ui,round_panel,loc(ui,"Стороны: %s / %s","Sides: %s / %s")%[side,"T" if side=="CT" else "CT"],12,MUTED)
 		if site in ["A","B"]:
-			text(ui,side_panel,loc(ui,"Цель атаки: %s","Attack target: %s")%site,12,MUTED)
+			text(ui,round_panel,loc(ui,"Цель атаки: %s","Attack target: %s")%site,12,MUTED)
 		var alive: Array=last.get("alive_counts",[])
 		if alive.size()==2:
-			text(ui,side_panel,loc(ui,"Выжили: %d / %d","Survivors: %d / %d")%[int(alive[0]),int(alive[1])],12,MUTED)
+			text(ui,round_panel,loc(ui,"Выжили: %d / %d","Survivors: %d / %d")%[int(alive[0]),int(alive[1])],12,MUTED)
 		var budgets: Array=last.get("team_budgets",[])
 		if budgets.size()==2:
-			text(ui,side_panel,loc(ui,"Деньги до закупки: $%d / $%d","Cash before buy: $%d / $%d")%[int(budgets[0].get("cash",0)),int(budgets[1].get("cash",0))],12,MUTED)
+			text(ui,round_panel,loc(ui,"Деньги до закупки: $%d / $%d","Cash before buy: $%d / $%d")%[int(budgets[0].get("cash",0)),int(budgets[1].get("cash",0))],12,MUTED)
 		for i in range(rounds.size()-1,maxi(-1,rounds.size()-5),-1):
 			var r: Dictionary=rounds[i]
-			text(ui,side_panel,"R%02d   %d:%d   %s"%[int(r["number"]),int(r["our_score"]),int(r["enemy_score"]),UI.event_text(str(r.get("note","")),ui.ui_language)],12,ORANGE if r["winner"]=="YOU" else BLUE)
-	else: text(ui,side_panel,loc(ui,"События появятся после первого раунда.","Events appear after the first round."),12,MUTED)
+			text(ui,round_panel,"R%02d   %d:%d   %s"%[int(r["number"]),int(r["our_score"]),int(r["enemy_score"]),UI.event_text(str(r.get("note","")),ui.ui_language)],12,ORANGE if r["winner"]=="YOU" else BLUE)
+	else: text(ui,round_panel,loc(ui,"События появятся после первого раунда.","Events appear after the first round."),12,MUTED)
 	var image := TextureRect.new()
 	image.texture=Art.map_art(str(lobby["map"]))
 	image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	image.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	image.custom_minimum_size.y=104
 	image.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	side_panel.add_child(image)
-	text(ui,side_panel,loc(ui,"Иллюстрация карты · %s","Map illustration · %s")%str(lobby["map"]),11,MUTED)
-	var events_parent: Control=left if wide else root
+	round_panel.add_child(image)
+	text(ui,round_panel,loc(ui,"Иллюстрация карты · %s","Map illustration · %s")%str(lobby["map"]),11,MUTED)
+	var events_parent: Control=round_layout
 	var events := Portal.panel(ui,events_parent,loc(ui,"СОБЫТИЯ РАУНДА %d","ROUND %d EVENTS")%int(inspected.get("number",0)) if not inspected.is_empty() else loc(ui,"СОБЫТИЯ РАУНДА","ROUND EVENTS"))
 	if not inspected.is_empty():
 		var log: Array=inspected.get("events",[])
@@ -427,7 +433,7 @@ static func detail(ui,root: Control,g: Dictionary) -> void:
 			text(ui,events,UI.event_text(str(e.get("text","")),ui.ui_language),12,MUTED)
 	else: text(ui,events,loc(ui,"Ожидание первого раунда","Waiting for first round"),12,MUTED)
 
-	var contacts := Portal.panel(ui,events_parent)
+	var contacts := Portal.panel(ui,views[2])
 	var contact_list := flow(contacts)
 	contact_list.name="LiveContactActions"
 	contact_list.visible=bool(ui.get_meta("live_contacts_open",false))

@@ -1,4 +1,6 @@
 extends RefCounted
+
+const ViewportFit = preload("res://scripts/ui_viewport_fit.gd")
 const RoleDisplay = preload("res://scripts/role_choice.gd")
 
 const AgeUI = preload("res://scripts/player_age_ui.gd")
@@ -914,13 +916,13 @@ static func _cup_card(ui,parent:Control,event:Dictionary,selected:bool,now:int) 
 	frame.name="AimCupCard_"+id
 	frame.custom_minimum_size.x=212
 	frame.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	var skin := surface(Color("#181d29").lerp(ink,0.10 if selected else 0.035),ink if selected else ink.darkened(0.70),10)
+	var skin := surface(Color("#181d29").lerp(ink,0.10 if selected else 0.035),ink if selected else ink.darkened(0.70),6)
 	skin.border_width_top=3
 	skin.shadow_color=Color(ink,0.12 if selected else 0.025)
 	skin.shadow_size=4
 	frame.add_theme_stylebox_override("panel",skin)
 	parent.add_child(frame)
-	var card := column(frame,6)
+	var card := column(frame,3)
 	var top := row(card,6)
 	_cup_chip(top,_cup_status(ui,status),_cup_status_color(status))
 	var spacer := Control.new()
@@ -930,12 +932,11 @@ static func _cup_card(ui,parent:Control,event:Dictionary,selected:bool,now:int) 
 	var hero := row(card,6)
 	var copy := column(hero,2)
 	copy.add_child(strong_label(_cup_title(ui,fund),12,ink,true))
-	copy.add_child(strong_label("$%d"%fund,36,WHITE))
-	copy.add_child(label(_localized(ui,"PRIZE POOL","ПРИЗОВОЙ ФОНД"),10,MUTED))
+	copy.add_child(strong_label("$%d"%fund,27,WHITE))
 	var art := CupEmblem.new()
 	art.ink=ink
 	art.tier=2 if fund>=200 else (1 if fund>=50 else 0)
-	art.custom_minimum_size=Vector2(86,86)
+	art.custom_minimum_size=Vector2(48,48)
 	art.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	hero.add_child(art)
 	var details := row(card,4)
@@ -953,7 +954,7 @@ static func _cup_card(ui,parent:Control,event:Dictionary,selected:bool,now:int) 
 	var countdown := label(_cup_countdown(ui,event,now),12,MUTED,true)
 	countdown.name="AimCupCountdown"
 	card.add_child(countdown)
-	var pick := action(card,_localized(ui,"SELECTED CUP","ВЫБРАННЫЙ КУБОК") if selected else _localized(ui,"VIEW CUP  ›","ОТКРЫТЬ КУБОК  ›"),Callable(ui,"_aim_pick_cup").bind(id),false,selected,36)
+	var pick := action(card,_localized(ui,"SELECTED CUP","ВЫБРАННЫЙ КУБОК") if selected else _localized(ui,"VIEW CUP  ›","ОТКРЫТЬ КУБОК  ›"),Callable(ui,"_aim_pick_cup").bind(id),false,selected,30)
 	pick.name="AimCupSelect_"+id
 	pick.disabled=ui.match_busy or ui.activity_busy
 	if selected:
@@ -1692,7 +1693,7 @@ static func _draw_cups(ui,page:Control,data:Dictionary,old_frame:Control=null) -
 	var roster: Array=reg["roster"]
 	var capacity := int(reg.get("capacity",8))
 	heading(page,_localized(ui,"Evening circuit","Вечерняя серия кубков"),_localized(ui,"Three daily tournaments · real opponents · single elimination","Три турнира каждый день · реальные соперники · на выбывание"),"CUP")
-	var listing := panel(page,"",LINE,PANEL,8)
+	var listing := panel(page,"",LINE,PANEL,4)
 	var cards := HFlowContainer.new()
 	cards.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	cards.add_theme_constant_override("h_separation",10)
@@ -1701,16 +1702,25 @@ static func _draw_cups(ui,page:Control,data:Dictionary,old_frame:Control=null) -
 	var now := (int(ui.career.get("day",1))-1)*1440+int(Calendar.state(ui.career)["minute"])
 	for event in events:
 		_cup_card(ui,cards,event,str(event["id"])==str(reg["id"]),now)
-	var wide: bool = ui.get_viewport_rect().size.x>=1060.0
-	var content: Control = row(page,8) if wide else column(page)
-	var body := column(content,8)
+	var wide: bool = ui.page_scroll.size.x>=1050.0
+	var content: Control = row(page,6) if wide else column(page)
+	var body := column(content,4)
 	body.size_flags_stretch_ratio = 3.2
-	var views := subviews(ui,body,"AimCupView",[_localized(ui,"Bracket","Сетка"),_localized(ui,"Entrants & rules","Участники и правила")])
+	body.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	var titles := [_localized(ui,"Bracket","Сетка"),_localized(ui,"Entrants & rules","Участники и правила")]
+	if not wide: titles.append(_localized(ui,"Registration","Регистрация"))
+	var views := ViewportFit.tabs(ui,body,"AimCupView",titles,false)
 	var bracket_view: Control = views[0]
 	var roster_view: Control = views[1]
-	var side := column(content,6)
+	var side: Control
 	if wide:
-		side.custom_minimum_size.x = 245
+		side=ViewportFit.scroller(content)
+		var side_scroll := side.get_parent() as ScrollContainer
+		side_scroll.custom_minimum_size.x=260
+		side_scroll.size_flags_stretch_ratio=1.0
+	else:
+		side=views[2]
+	ViewportFit.attach(ui,content)
 	var ink := _cup_ink(Aim.prize_pool(reg))
 	var conditions := panel(side,"",ink,PANEL,10)
 	conditions.add_child(strong_label(_cup_title(ui,Aim.prize_pool(reg)),18,ink,true))
@@ -1766,6 +1776,7 @@ static func _draw_cups(ui,page:Control,data:Dictionary,old_frame:Control=null) -
 		var next := action(conditions,_localized(ui,"PLAY NEXT MAP","ИГРАТЬ СЛЕДУЮЩУЮ КАРТУ") if final else _localized(ui,"PLAY CUP ROUND","ИГРАТЬ ЭТАП КУБКА"),Callable(ui,"_aim_play").bind(true),true,false,42)
 		next.name = "AimCupPlay"
 		next.disabled=bool(data["blocked"])
+		conditions.move_child(next,1)
 		if bool(data["bracket"].get("display_live",false)):
 			conditions.add_child(strong_label(_localized(ui,"● MAP IN PROGRESS","● КАРТА ИДЁТ"),13,ORANGE))
 			var progress := meter(conditions,float(ui.activity_progress),100.0,8)
@@ -1775,6 +1786,7 @@ static func _draw_cups(ui,page:Control,data:Dictionary,old_frame:Control=null) -
 		var enter := action(conditions,_localized(ui,"REGISTER","ЗАПИСАТЬСЯ"),Callable(ui,"_aim_enter_cup"),true,false,42)
 		enter.name = "AimCupEnter"
 		enter.disabled = ui.match_busy or ui.activity_busy or not reason.is_empty()
+		conditions.move_child(enter,1)
 		if reg["status"]=="OPEN" and roster.has("you"):
 			var leave := action(conditions,_localized(ui,"WITHDRAW","ОТМЕНИТЬ ЗАЯВКУ"),Callable(ui,"_aim_leave_cup"))
 			leave.name = "AimCupWithdraw"
@@ -2155,7 +2167,7 @@ static func _ladder(ui, page: Control, s: Dictionary) -> void:
 	cell(r,_localized(ui,"Power","Сила"),_ladder_width(ui,6),MUTED)
 	var limit := active_count
 	# Reserve space for the personal row and pager at all standard resolutions.
-	var page_size := clampi(floori((ui.get_viewport_rect().size.y-600.0)/38.0),4,15)
+	var page_size := clampi(floori((ui.page_scroll.size.y-420.0)/66.0),3,12)
 	var pages := maxi(1,ceili(float(limit)/float(page_size)))
 	var current := clampi(int(ui.get_meta("aim_ladder_page",0)),0,pages-1)
 	ui.set_meta("aim_ladder_page",current)

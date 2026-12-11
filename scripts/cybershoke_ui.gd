@@ -1,4 +1,6 @@
 extends RefCounted
+
+const ViewportFit = preload("res://scripts/ui_viewport_fit.gd")
 const Identity = preload("res://scripts/dm_visual_identity.gd")
 const LoadoutArt = preload("res://scripts/dm_loadout_art.gd")
 const ProfileHover = preload("res://scripts/profile_hover.gd")
@@ -415,7 +417,7 @@ static func _build_servers(ui,root: Control,s: Dictionary) -> void:
 	# Reserve a stable 16-row viewport; remaining seats are accessible by scrolling.
 	# This avoids pushing training controls below the fold on small screens.
 	var visible_rows := mini(DM.CAPACITY,16 if ui.get_viewport_rect().size.y>=850 else 12)
-	tree.custom_minimum_size.y = visible_rows*(line_height+5)+38
+	tree.custom_minimum_size.y = visible_rows*(line_height+4)+32
 	tree.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	tree.set_column_title_alignment(1,HORIZONTAL_ALIGNMENT_LEFT)
 	tree.set_column_title_alignment(2,HORIZONTAL_ALIGNMENT_LEFT)
@@ -1422,8 +1424,14 @@ static func _session_rhythm(ui,root: Control,s: Dictionary) -> void:
 	box.add_child(label(localize(ui,"Убийств в минуту · последние 12 отрезков","Kills/min · last 12 intervals"),11,MUTED,true))
 
 static func _build_personal(ui,root: Control,s: Dictionary) -> void:
-	ProgressUI.build(ui,root,s)
-	var box := studio_panel(root)
+	# The personal page was more than two screens tall. Keep every statistic
+	# but place it in an explicit viewport-sized section with local scrolling.
+	var views := ViewportFit.tabs(ui,root,"DMPersonalView",[
+		localize(ui,"Динамика","Progress"),localize(ui,"История","History"),
+		localize(ui,"Подготовка","Preparation"),localize(ui,"Сравнение","Compare"),
+		localize(ui,"Игроки DM","DM players")])
+	ProgressUI.build(ui,views[0],s)
+	var box := studio_panel(views[1])
 	var header := row(box,8)
 	var heading := label(localize(ui,"ВСЯ КАРЬЕРА / DEATHMATCH","LIFETIME / DEATHMATCH"),15,PURPLE)
 	heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -1456,18 +1464,18 @@ static func _build_personal(ui,root: Control,s: Dictionary) -> void:
 			_cell(item,j,str(data[j]),GREEN if j==6 and int(session.get("k",0))>int(session.get("d",0)) else WHITE)
 	if s["history"].is_empty():
 		box.add_child(label(localize(ui,"Проведите первую тренировку.","Complete your first session."),14,MUTED,true))
-	_session_rhythm(ui,root,s)
+	_session_rhythm(ui,views[2],s)
 	if DM.tier(ui.career)!="FREE":
-		var breakdown := panel(root,localize(ui,"Оружие · последние 20 сессий","Weapons · last 20 sessions"))
+		var breakdown := panel(views[1],localize(ui,"Оружие · последние 20 сессий","Weapons · last 20 sessions"))
 		var totals := DM.weapon_history(ui.career)
 		for w in totals:
 			var stat: Dictionary = totals[w]
 			breakdown.add_child(label("%s · %d min · %d/%d · %.2f K/D · %.1f K/min · %d%% HS"%[w,int(stat["minutes"]),int(stat["k"]),int(stat["d"]),float(stat["k"])/maxf(1.0,float(stat["d"])),float(stat["k"])/maxf(1.0,float(stat["minutes"])),roundi(100.0*float(stat["hs"])/maxf(1.0,float(stat["k"])))],13,WHITE,true))
 		if totals.is_empty():
 			breakdown.add_child(label(localize(ui,"Разбивка появится после новых тренировок.","Weapon breakdown appears after new sessions."),13,MUTED))
-	_program_card(ui,root,s)
-	_comparison_card(ui,root,s)
-	_legends_card(ui,root,s)
+	_program_card(ui,views[2],s)
+	_comparison_card(ui,views[3],s)
+	_legends_card(ui,views[4],s)
 	var contacts: Dictionary = Rules.social(ui.career).get("dm_encounters",{})
 	var known := []
 	for id in contacts:
@@ -1475,7 +1483,7 @@ static func _build_personal(ui,root: Control,s: Dictionary) -> void:
 			known.append(str(id))
 	known.sort_custom(func(a,b): return int(contacts[a]["last_day"])>int(contacts[b]["last_day"]))
 	if not known.is_empty():
-		var people := panel(root,localize(ui,"Знакомые по DM","Familiar faces from DM"))
+		var people := panel(views[4],localize(ui,"Знакомые по DM","Familiar faces from DM"))
 		for i in range(mini(6,known.size())):
 			var id: String = known[i]
 			var contact: Dictionary = contacts[id]
@@ -1490,6 +1498,8 @@ static func _build_personal(ui,root: Control,s: Dictionary) -> void:
 					person.tooltip_text = localize(ui,"Обычное окно DM: ","Usual DM window: ")+Calendar.clock_text(habit.x)+"–"+Calendar.clock_text(habit.y)
 			line.add_child(person)
 			action(line,localize(ui,"Профиль","Profile"),Callable(ui,"_dm_open_platform_profile").bind(id),"DMContact%d"%i)
+	if views[4].get_child_count()==0:
+		views[4].add_child(label(localize(ui,"Знакомые игроки и легенды появятся после тренировок.","Familiar players and legends will appear after sessions."),14,MUTED,true))
 
 static func _program_card(ui,root: Control,s: Dictionary) -> void:
 	var p: Dictionary = s.get("program",{})
