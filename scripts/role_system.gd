@@ -233,6 +233,7 @@ static func _temperament(id: String) -> float:
 	return 1.0 if bucket < 14 else (0.25 if bucket < 48 else 0.5)
 
 static func warm_cache() -> void:
+	Allocation.warm_cache()
 	if _cached_permutations.is_empty():
 		_permutations(ROLES, [], _cached_permutations)
 

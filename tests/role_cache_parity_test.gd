@@ -1,8 +1,10 @@
 extends SceneTree
 const Allocation = preload("res://scripts/role_allocation.gd")
 const Negotiation = preload("res://scripts/role_negotiation.gd")
+const Roles = preload("res://scripts/role_system.gd")
 
 func _initialize() -> void:
+	_verify_concurrent_club_tier_cache()
 	var options: Array = []
 	_permute([],Allocation.ROLES,options)
 	assert(options.size()==120)
@@ -78,3 +80,29 @@ func _reference_assign(team: Array, wanted: Dictionary, permutations: Array, see
 	for i in range(5): out[str(team[i]["id"])]=selected[i]
 	return out
 
+
+
+func _verify_concurrent_club_tier_cache() -> void:
+	var failures: Array[String] = []
+	var failures_mutex := Mutex.new()
+	var threads: Array[Thread] = []
+	for worker_index in range(8):
+		var worker_id := worker_index
+		var thread := Thread.new()
+		var start_error := thread.start(func() -> void:
+			for _iteration in range(128):
+				var profile: Dictionary = {"id":"role_cache_%d" % worker_id,"career_life":{"club":"POL"}}
+				var tier := Allocation._contract_tier(profile)
+				if tier != "T3":
+					failures_mutex.lock()
+					failures.append("worker %d returned %s" % [worker_id,tier])
+					failures_mutex.unlock()
+		)
+		assert(start_error == OK)
+		threads.append(thread)
+	for thread in threads:
+		thread.wait_to_finish()
+	assert(failures.is_empty(),"Concurrent club-tier cache initialization failed: "+str(failures))
+	Roles.warm_cache()
+	assert(Allocation._contract_tier({"id":"role_cache_main","career_life":{"club":"POL"}}) == "T3")
+	print("PASS: concurrent club-tier cache initialization and role warm-up")

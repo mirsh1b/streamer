@@ -4,6 +4,9 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/world-seven-day-generation.yml'
+      - 'scripts/role_allocation.gd'
+      - 'scripts/role_system.gd'
+      - 'tests/role_cache_parity_test.gd'
   workflow_dispatch:
 
 permissions:
@@ -40,6 +43,16 @@ jobs:
           set -euo pipefail
           timeout 180s godot --headless --path . --import 2>&1 | tee test-output/import.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' test-output/import.log; then
+            exit 1
+          fi
+      - name: Verify thread-safe role cache initialization
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 90s godot --headless --path . --script res://tests/role_cache_parity_test.gd 2>&1 | tee test-output/role-cache-parity.log
+          grep -F 'PASS: concurrent club-tier cache initialization and role warm-up' test-output/role-cache-parity.log
+          grep -F 'PASS: 96 exact role allocations' test-output/role-cache-parity.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/role-cache-parity.log; then
             exit 1
           fi
       - name: Generate the full 1155-NPC world for seven natural days

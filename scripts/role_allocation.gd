@@ -9,6 +9,28 @@ const Nicknames = preload("res://scripts/npc_nicknames.gd")
 const Respect = preload("res://scripts/player_respect.gd")
 const GameData = preload("res://scripts/game_data.gd")
 static var _club_tier_cache: Dictionary = {}
+static var _club_tier_cache_ready := false
+static var _club_tier_cache_mutex := Mutex.new()
+
+# Build the immutable roster-tier lookup once. LIVE can restore several matches
+# concurrently, so never let worker threads initialize this shared Dictionary.
+static func warm_cache() -> void:
+	if _club_tier_cache_ready:
+		return
+	_club_tier_cache_mutex.lock()
+	if not _club_tier_cache_ready:
+		var tiers: Dictionary = {}
+		for division in GameData.scene_rosters():
+			var division_tier := str(division.get("tier", "")).to_upper()
+			for club in division.get("teams", []):
+				if not club is Dictionary:
+					continue
+				var tag := str(club.get("tag", ""))
+				if not tag.is_empty():
+					tiers[tag] = division_tier
+		_club_tier_cache = tiers
+		_club_tier_cache_ready = true
+	_club_tier_cache_mutex.unlock()
 
 static func _reference_id(p: Dictionary) -> String:
 	var id := str(p.get("id", ""))
@@ -55,15 +77,7 @@ static func _contract_tier(p: Dictionary) -> String:
 	var club_tag := str(life.get("club", ""))
 	if club_tag.is_empty():
 		return ""
-	if _club_tier_cache.is_empty():
-		for division in GameData.scene_rosters():
-			var division_tier := str(division.get("tier", "")).to_upper()
-			for club in division.get("teams", []):
-				if not club is Dictionary:
-					continue
-				var tag := str(club.get("tag", ""))
-				if not tag.is_empty():
-					_club_tier_cache[tag] = division_tier
+	warm_cache()
 	return str(_club_tier_cache.get(club_tag, ""))
 
 static func _is_amateur(p: Dictionary) -> bool:
