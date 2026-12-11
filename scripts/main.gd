@@ -1169,6 +1169,7 @@ func _return_to_menu() -> void:
 		return
 	if match_busy:
 		var notice := AcceptDialog.new()
+		notice.ok_button_text = "Закрыть"
 		notice.title = _t("MATCH IN PROGRESS")
 		notice.dialog_text = _t("Finish or decline the match before returning to the main menu.")
 		notice.confirmed.connect(notice.queue_free)
@@ -1178,6 +1179,7 @@ func _return_to_menu() -> void:
 		return
 	if not SaveManager.save_career(career):
 		var notice := AcceptDialog.new()
+		notice.ok_button_text = "Закрыть"
 		notice.title = _t("SAVE FAILED")
 		notice.dialog_text = _t("Career could not be saved. Stay here and retry.")
 		notice.confirmed.connect(notice.queue_free)
@@ -3880,6 +3882,7 @@ func _career_action(action: String, tag: String = "") -> void:
 		"amateur_create":
 			if not ProCareer.create_amateur(career,tag):
 				var notice := AcceptDialog.new()
+				notice.ok_button_text = "Закрыть"
 				notice.dialog_text = "Не удалось создать команду: нужно от 10 матчей на основном аккаунте, название из 2–24 символов и четыре доступных друга."
 				notice.confirmed.connect(notice.queue_free)
 				notice.canceled.connect(notice.queue_free)
@@ -4799,6 +4802,7 @@ func prepare_close() -> bool:
 			room_paused = false
 		if find_child("CareerCloseNotice",false,false) == null:
 			var pending := AcceptDialog.new()
+			pending.ok_button_text = "Закрыть"
 			pending.name = "CareerCloseNotice"
 			pending.title = "Выход из игры"
 			pending.dialog_text = "Игра сохранится и закроется после завершения текущей активности. Если требуется выбор, сделай его."
@@ -4816,6 +4820,7 @@ func prepare_close() -> bool:
 	closing_career = false
 	if find_child("CareerCloseNotice",false,false) == null:
 		var notice := AcceptDialog.new()
+		notice.ok_button_text = "Закрыть"
 		notice.name = "CareerCloseNotice"
 		notice.title = _t("SAVE FAILED")
 		notice.dialog_text = _t("Career could not be saved. Stay here and retry.")
@@ -5596,6 +5601,7 @@ func _simulate_calendar_days() -> void:
 			planner_drafts.erase(key)
 	if not planner_drafts.is_empty():
 		var notice := AcceptDialog.new()
+		notice.ok_button_text = "Закрыть"
 		notice.dialog_text = "Сначала сохрани или сбрось изменения расписания."
 		add_child(notice)
 		notice.confirmed.connect(notice.queue_free)
@@ -6640,7 +6646,7 @@ func _preview_dm_profile(id: String) -> void:
 	var dialog := AcceptDialog.new()
 	dialog.name = "QuickPlayerProfile"
 	dialog.title = str(person.get("name",id))+" · CYBERSHOKE"
-	dialog.dialog_text = ("Профиль DM")+"\n"+("%d min · K/D %s · HS %s"%[int(totals.get("minutes",0)),"%.2f"%(float(k)/maxf(1.0,float(d))) if k+d>0 else "—","%.0f%%"%(100.0*float(hs)/float(k)) if k>0 else "—"])
+	dialog.dialog_text = ("Профиль DM")+"\n"+("%d мин · K/D %s · HS %s"%[int(totals.get("minutes",0)),"%.2f"%(float(k)/maxf(1.0,float(d))) if k+d>0 else "—","%.0f%%"%(100.0*float(hs)/float(k)) if k>0 else "—"])
 	dialog.ok_button_text = "Закрыть"
 	dialog.confirmed.connect(dialog.queue_free)
 	dialog.canceled.connect(dialog.queue_free)
