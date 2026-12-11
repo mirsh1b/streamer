@@ -374,6 +374,7 @@ static func _queue_delayed(s: Dictionary,id: String,msg: Dictionary,relation: Di
 	items=items.filter(func(item): return int(item.get("expires",0))>now)
 	if items.size()>=3: return
 	items.append({"serial":serial,"due":sent+30+posmod((id+str(serial)+"/delayed").hash(),91),"expires":sent+2880,"authority":authority,"context":context.duplicate(),"friend_at_send":friend})
+	items.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a["serial"])<int(b["serial"]))
 	pending[id]=items
 
 # One-time migration of recent unanswered legacy messages. Never retry
@@ -455,7 +456,7 @@ static func _deliver_delayed(c: Dictionary,s: Dictionary,status_for: Callable,no
 			if not Policy.recently_replied(history,candidate): answer=candidate
 		else:
 			for attempt in range(16):
-				var candidate := Chat.reply(str(id),str(outgoing.get("context_text",outgoing["text"])),status,"",relation,float(context.get("authority",entry.get("authority",0.0))),id in s["friends"],0,serial+attempt)
+				var candidate := Chat.reply(str(id),str(outgoing.get("context_text",outgoing["text"])),status,"",relation,float(context.get("authority",entry.get("authority",0.0))),id in s["friends"],0,serial+attempt+floori(float(now)/60.0)*17)
 				if not Policy.recently_replied(history,candidate):
 					answer=candidate
 					break
