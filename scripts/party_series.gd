@@ -15,14 +15,12 @@ static func capacity(c: Dictionary,id: String,at: int,requested: int) -> int:
 	if p.is_empty(): return 0
 	var day := floori(float(at)/1440.0)+1
 	var minute := posmod(at,1440)
-	var daily := Activity.daily_limit(p,day)-Activity.count(p,day)
-	var weekly := int(Activity.CAPS[Activity.category(p)][1])-Activity.week_count(p,day)
 	# Conservative forecast: leave time for a match and an ordinary break.
 	var available_minutes := 0
 	for offset in range(0,240,15):
 		if minute+offset>=1440 or not Activity.scheduled_at(p,day,minute+offset) or not Activity.commitment(c,p,day,minute+offset).is_empty(): break
 		available_minutes += 15
-	return maxi(0,mini(clampi(requested,1,4),mini(mini(daily,weekly),floori(float(available_minutes)/45.0))))
+	return maxi(0,mini(clampi(requested,1,4),floori(float(available_minutes)/45.0)))
 
 static func say(c: Dictionary,id: String,ru: String,en: String,intent: String = "ACCEPT") -> void:
 	var msg := Dialogue.emit(c,Rules.social(c),id,intent,"PARTY")
