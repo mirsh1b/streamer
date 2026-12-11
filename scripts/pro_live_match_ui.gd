@@ -226,7 +226,10 @@ static func _hero(ui,parent: Control,session: Dictionary,result: Dictionary,stag
 	var live_now:=stage!="FINAL" and stage!="PRE-MATCH"
 	var status_text:="● LIVE" if live_now else ("● UPCOMING" if stage=="PRE-MATCH" else "● FINAL")
 	var status_tint: Color=LIVE_RED if live_now else (HOME if stage=="PRE-MATCH" else GREEN)
-	_pill(masthead,status_text,status_tint,Color("#271a21") if live_now else Color("#20252a") if stage=="PRE-MATCH" else Color("#17271f"),10)
+	var status_fill:=Color("#271a21")
+	if stage=="PRE-MATCH": status_fill=Color("#20252a")
+	elif stage=="FINAL": status_fill=Color("#17271f")
+	_pill(masthead,status_text,status_tint,status_fill,10)
 	_line(frame,Color("#2b4053"))
 	var body:=_h(frame,12)
 	body.alignment=BoxContainer.ALIGNMENT_CENTER
@@ -267,7 +270,9 @@ static func _hero(ui,parent: Control,session: Dictionary,result: Dictionary,stag
 	opponent.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	meta.add_child(opponent)
 	var fmt:=Format.label(Format.version_of(result))
-	meta.add_child(_label(null,meta,fmt+"  ·  5v5  ·  "+str(rounds.size())+" ROUNDS",9,FAINT,true))
+	var meta_text:=fmt+"  ·  5v5  ·  "+str(rounds.size())+" ROUNDS"
+	if ui.ui_language=="ru": meta_text=fmt+"  ·  5 НА 5  ·  "+str(rounds.size())+" РАУНДОВ"
+	meta.add_child(_label(null,meta,meta_text,9,FAINT,true))
 	var progress:=ProgressBar.new()
 	progress.custom_minimum_size=Vector2(0,4)
 	progress.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -281,18 +286,6 @@ static func _hero(ui,parent: Control,session: Dictionary,result: Dictionary,stag
 	progress.add_theme_stylebox_override("background",progress_background)
 	progress.add_theme_stylebox_override("fill",progress_fill)
 	frame.add_child(progress)
-
-static func _stat_header(ui,parent: Control) -> void:
-	var row:=_h(parent,2)
-	var identity:=_label(null,row,"PLAYER",9,MUTED,true)
-	identity.custom_minimum_size.x=176
-	identity.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	row.add_child(identity)
-	for spec in [["K/D/A",68],["RTG",46],["ADR",43],["KAST",44],["HS",39],["OP",34],["CL",30]]:
-		var label:=_label(null,row,str(spec[0]),8,FAINT,true)
-		label.custom_minimum_size.x=int(spec[1])
-		label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		row.add_child(label)
 
 static func _value(parent: Control,value: String,width: int,color: Color=INK,strong: bool=false) -> void:
 	var label:=_label(null,parent,value,11 if not strong else 12,color,strong)
@@ -353,9 +346,13 @@ static func _team_card(ui,parent: Control,result: Dictionary,session: Dictionary
 		var kast: String=("%.0f%%" % kast_value) if count>0 else "—"
 		var hs_value:=100.0*float(player.get("headshots",0))/maxf(1.0,float(kills))
 		var hs: String=("%.0f%%" % hs_value) if kills>0 else "—"
-		var op: String="%d:%d" % [int(player.get("opening_win",0)),int(player.get("opening_loss",0))] if count>0 else "—"
-		var clutch:=str(int(totals["clutches"][i])) if count>0 else "—"
-		_value(row,"%d/%d/%d" % [kills,deaths,assists] if count>0 else "—",68,INK,true)
+		var op: String="—"
+		if count>0: op="%d:%d" % [int(player.get("opening_win",0)),int(player.get("opening_loss",0))]
+		var clutch: String="—"
+		if count>0: clutch=str(int(totals["clutches"][i]))
+		var kda: String="—"
+		if count>0: kda="%d/%d/%d" % [kills,deaths,assists]
+		_value(row,kda,68,INK,true)
 		_value(row,("%.2f" % rating) if count>0 else "—",46,GREEN if count>0 and rating>=1.15 else INK,true)
 		_value(row,adr,43,INK)
 		_value(row,kast,44,GREEN if count>0 and kast_value>=75.0 else INK)
@@ -488,7 +485,6 @@ static func _render(ui,parent: Control,session: Dictionary,stage: String) -> voi
 		return
 	var result: Dictionary=simulator.result
 	var board: Array=result.get("scoreboard",[])
-	var rounds: Array=result.get("rounds",[])
 	var totals:=_event_totals(result)
 	var root:=VBoxContainer.new()
 	root.add_theme_constant_override("separation",8)
