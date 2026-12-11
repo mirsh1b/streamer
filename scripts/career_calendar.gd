@@ -449,8 +449,8 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 				World.advance_world(c,excluded,-1,null,clock_driven)
 			if not npc_only: Pro.tick(c)
 			AmateurCircuit.auto_schedule(c)
-			# World.advance_world already prepares the current day team plan.
-			# Keep the second call until its post-scheduling dependencies are audited.
+			# Refresh after contract expiry/bench settlement and amateur cup
+			# registration. The earlier plan was needed by paid-shift allocation.
 			if tree!=null: await tree.process_frame
 			if not npc_only: TeamLife.plan(c,int(c["day"]),clock_driven,true)
 			PersonalNewsData.capture(c)
