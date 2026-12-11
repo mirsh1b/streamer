@@ -65,15 +65,26 @@ static func career_hero(ui, root: Control) -> void:
 	var frame := PanelContainer.new()
 	frame.name = "CareerHero"
 	frame.clip_contents = true
+	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	frame.add_theme_stylebox_override("panel", Design.panel(Design.CYAN,true))
 	root.add_child(frame)
+	# PanelContainer owns one layer; the artwork, shade and content are anchored
+	# to the same full-rect surface instead of competing as sibling children.
+	var layer := Control.new()
+	layer.name = "CareerHeroLayer"
+	layer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	layer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	frame.add_child(layer)
 	var art := TextureRect.new()
 	art.name = "CareerHeroArtwork"
 	art.texture = Art.optional_webp("res://assets/career_room.webp", "MIRAGE")
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	frame.add_child(art)
+	art.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	art.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(art)
 	var gradient := Gradient.new()
 	gradient.colors = PackedColorArray([Color(0.055,0.085,0.13,0.98), Color(0.075,0.12,0.18,0.92), Color(0.075,0.12,0.18,0.84)])
 	gradient.offsets = PackedFloat32Array([0.0,0.58,1.0])
@@ -87,15 +98,20 @@ static func career_hero(ui, root: Control) -> void:
 	overlay.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	overlay.stretch_mode = TextureRect.STRETCH_SCALE
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	frame.add_child(overlay)
+	overlay.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	overlay.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(overlay)
 	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for edge in ["left","right","top","bottom"]: margin.add_theme_constant_override("margin_" + edge, 9)
-	frame.add_child(margin)
-	var strip := Design.row(margin, Design.width(ui) >= 900.0, 10)
+	layer.add_child(margin)
+	var wide_hero := Design.width(ui) >= 1300.0
+	var strip := Design.row(margin, wide_hero, 10)
 	var identity_box := Design.column(strip, 1.65)
 	identity_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	identity_box.name = "CyberIdentity"
-	var compact_identity := Design.width(ui)<900.0
+	var compact_identity := not wide_hero
 	var line := Design.row(identity_box,true,8)
 	var avatar: Control = Portraits.avatar_button(ui,Vector2(66,66),Art.account_avatar(c,"you"))
 	line.add_child(avatar)
@@ -152,6 +168,7 @@ static func career_hero(ui, root: Control) -> void:
 	sleep.disabled = ui.match_busy or ui.activity_busy
 	sleep.custom_minimum_size.y = 25
 	buttons.add_child(sleep)
+	layer.custom_minimum_size.y = margin.get_combined_minimum_size().y
 
 static func hub_metric(ui, parent: Control, heading: String, value: String, tint: Color) -> void:
 	var frame := PanelContainer.new()
