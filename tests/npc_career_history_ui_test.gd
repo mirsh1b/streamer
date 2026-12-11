@@ -45,7 +45,12 @@ func _run() -> void:
 	assert(game.get("startup_complete"))
 	game.call("_set_ui_preferences","ru",1.0,false,false)
 	var career: Dictionary = game.get("career")
-	var p: Dictionary = career["faceit_players"][0]
+	var p: Dictionary={}
+	for candidate in career["faceit_players"]:
+		if candidate is Dictionary and not bool(candidate.get("is_alias",false)) and not str(candidate.get("id","")).begins_with("npc_alt_"):
+			p=candidate
+			break
+	assert(not p.is_empty(),"Career chronicle fixture requires a real, non-alias NPC identity")
 	# Controlled QA record, not production history or fabricated save migration.
 	p["career_chronicle"]={"version":1,"since":1,"samples":[[1,850,390],[8,960,402],[15,900,409],[22,1040,427],[29,1120,451]],"teams":[[1,""],[15,"QA CLUB"]],"best":[],"phases":[],"wages":1200,"prizes":200,"paid_day":29,"prize_events":{}}
 	career["day"]=30
