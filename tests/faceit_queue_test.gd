@@ -138,5 +138,10 @@ func _initialize() -> void:
 	Queue.state(c)["entries"][expired]["until"] = 1081
 	Queue.refresh(c,1,1082,[],[])
 	assert(not Queue.queued(c,expired))
-	print("PASS: shared queue arrivals, save/reload, waiting status, exclusions, refusal, claim, and cancellation")
+	var penalty_start := Queue.stamp(1,1080)
+	Queue.leave(c,"you",penalty_start,30)
+	assert(Queue.cooldown_remaining(c,"you",penalty_start)==30)
+	assert(Queue.cooldown_remaining(c,"you",penalty_start+29)==1)
+	assert(Queue.cooldown_remaining(c,"you",penalty_start+30)==0)
+	print("PASS: shared queue arrivals, save/reload, waiting status, exclusions, refusal, claim, cancellation and 30-minute player cooldown")
 	quit()
