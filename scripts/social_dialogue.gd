@@ -4,6 +4,7 @@ const Policy = preload("res://scripts/social_message_policy.gd")
 const LinkVoice = preload("res://scripts/link_chat_voice.gd")
 const LinkMemory = preload("res://scripts/link_dm_memory.gd")
 const DialogueContext = preload("res://scripts/identity_dialogue_context.gd")
+const Communication = preload("res://scripts/identity_communication.gd")
 
 # Every intent has eight distinct bodies and eight openings/closings per language.
 # 12 × 8 × 8 × 8 = 6144 distinct messages per language before NPC names.
@@ -244,6 +245,8 @@ static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status:
 				break
 	var feed: Array = s["dialogue_feed"]
 	var outgoing := {"id":id,"source":"PLAYER","text":value,"topic":topic,"minute":now,"serial":serial,"delivery":"READ" if allowed or removed else "UNREAD","deferred_considered":true}
+	var communication_pair: Variant=context.get(Communication.STAMP)
+	if Communication.valid_pair(communication_pair): outgoing[Communication.STAMP]=communication_pair.duplicate()
 	if context_text!=value: outgoing["context_text"]=context_text
 	if recall: outgoing["recall"]=true
 	var threads: Dictionary = s.get("dm_threads",{})
@@ -256,6 +259,9 @@ static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status:
 		if not action.is_empty() and not removed:
 			incoming["action"] = action.duplicate(true)
 		elif not removed and not recall and count<3: LinkMemory.remember(s,id,topic,answer,now)
+		if Communication.valid_pair(communication_pair):
+			incoming[Communication.STAMP]=communication_pair.duplicate()
+			Communication.exchange(c,outgoing,incoming,communication_pair,true)
 		thread.push_front(incoming)
 		feed.push_front(incoming)
 		s["dialogue_serial"] = serial+1
@@ -470,6 +476,10 @@ static func _deliver_delayed(c: Dictionary,s: Dictionary,status_for: Callable,no
 		if items.is_empty(): pending.erase(id)
 		var incoming := {"id":id,"source":"DIRECT","reply":answer,"topic":str(outgoing.get("topic","OTHER")),"minute":now,"serial":serial,"reply_to_serial":int(entry["serial"]),"discussion_answer":not bool(outgoing.get("recall",false))}
 		if not bool(outgoing.get("recall",false)): LinkMemory.remember(s,str(id),str(outgoing.get("topic","OTHER")),answer,now)
+		var communication_pair: Variant=context.get(Communication.STAMP)
+		if Communication.valid_pair(communication_pair) and Communication.valid_pair(outgoing.get(Communication.STAMP)) and outgoing[Communication.STAMP]==communication_pair:
+			incoming[Communication.STAMP]=communication_pair.duplicate()
+			Communication.exchange(c,outgoing,incoming,communication_pair,false)
 		thread.push_front(incoming)
 		s["dm_threads"][id]=thread.slice(0,60)
 		s["dialogue_feed"].push_front(incoming)
@@ -486,11 +496,13 @@ static func unread(s: Dictionary,id: String) -> int:
 		if msg.get("source","")!="PLAYER" and int(msg.get("serial",0))>seen: count+=1
 	return count
 
-static func mark_read(s: Dictionary,id: String) -> void:
+static func mark_read(s: Dictionary,id: String,c: Dictionary={}) -> void:
 	if id.is_empty(): return
 	if not s.get("link_seen") is Dictionary: s["link_seen"]={}
 	var history := thread_messages(s,id)
-	if not history.is_empty(): s["link_seen"][id]=int(history[0].get("serial",0))
+	if not history.is_empty():
+		s["link_seen"][id]=int(history[0].get("serial",0))
+		if not c.is_empty(): Communication.read_thread(c,history)
 
 static func tick(c: Dictionary, s: Dictionary, status_for: Callable = Callable(), context_for: Callable = Callable()) -> bool:
 	var now := minute(c)

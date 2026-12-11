@@ -1148,7 +1148,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		detail.tooltip_text = ("Дни с принятыми твоими приглашениями: %d\nДни, когда играли в пати: %d\nДни с встречными приглашениями: %d" if ui.ui_language=="ru" else "Days with accepted outgoing invites: %d\nDays played in a party: %d\nDays with reciprocal invites: %d") % [initiative["outgoing"],initiative["played"],initiative["incoming"]]
 		relation.add_child(detail)
 	details.add_child(_link_divider() if link else HSeparator.new())
-	if link: Dialogue.mark_read(s,id)
+	Dialogue.mark_read(s,id,ui.career)
 	var chat_heading: Label=ui._label(ui._t("RECENT MESSAGES") if link else ui._t("RECENT MESSAGES")+" · "+ui._t(Dialogue.style(id)),12,WHITE,true)
 	chat_heading.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	chat.add_child(chat_heading)

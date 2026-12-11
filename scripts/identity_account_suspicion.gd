@@ -74,6 +74,14 @@ static func observe(c: Dictionary, observer: String, uid: String, event: String,
 	if not channel in CHANNELS: return false
 	return _append(c,observer,uid,{"event":event,"day":day,"channel":channel,"changed":changed,"origin":observer,"rumor":false})
 
+# Historical producers used different prefixes for the same archive serial.
+static func event_key(event: String) -> String:
+	for prefix in ["ranked:","match:","faceit-match:"]:
+		if event.begins_with(prefix):
+			var id:=event.trim_prefix(prefix)
+			if id.is_valid_int() and int(id)>0 and str(int(id))==id: return "ranked:"+id
+	return event
+
 static func summary(c: Dictionary, observer: String, uid: String, day: int) -> Dictionary:
 	var support:=0
 	var counter:=0
@@ -92,12 +100,25 @@ static func summary(c: Dictionary, observer: String, uid: String, day: int) -> D
 			if row["origin"]!=observer: rumors[row["origin"]]=true
 			continue
 		if row["origin"]!=observer: continue
+		row["event"]=event_key(row["event"])
 		var key:=JSON.stringify([row["event"],row["channel"]])
 		if unique.has(key) and unique[key]!=row: conflicts[key]=true
 		else: unique[key]=row
+	# A long play/chat session is not many independent observations. A
+	# contradictory day/channel is inconclusive, not extra evidence.
+	var daily: Dictionary={}
+	var mixed: Dictionary={}
 	for key in unique:
 		if conflicts.has(key): continue
 		var row: Dictionary=unique[key]
+		var bucket:=JSON.stringify([row["day"],row["channel"]])
+		if daily.has(bucket):
+			if daily[bucket]["changed"]!=row["changed"]: mixed[bucket]=true
+			elif str(row["event"])<str(daily[bucket]["event"]): daily[bucket]=row
+		else: daily[bucket]=row
+	for bucket in daily:
+		if mixed.has(bucket): continue
+		var row: Dictionary=daily[bucket]
 		if row["changed"]:
 			support+=1
 			channels[row["channel"]]=true
@@ -111,7 +132,7 @@ static func summary(c: Dictionary, observer: String, uid: String, day: int) -> D
 	if state=="UNKNOWN" and not rumors.is_empty(): state="HEARSAY"
 	var kinds:=channels.keys()
 	kinds.sort()
-	return {"state":state,"support":support,"counter":counter,"channels":kinds,"rumors":rumors.size(),"ambiguous":conflicts.size(),"confirmed":false}
+	return {"state":state,"support":support,"counter":counter,"channels":kinds,"rumors":rumors.size(),"ambiguous":conflicts.size()+mixed.size(),"confirmed":false}
 
 # Internal writer, after a caller has authenticated a private conversation and
 # independently verified the sender's direct evidence. Never a broadcast.

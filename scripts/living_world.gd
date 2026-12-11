@@ -4,6 +4,7 @@ const Chemistry = preload("res://scripts/team_chemistry.gd")
 const Injuries = preload("res://scripts/player_injuries.gd")
 const Chronicle = preload("res://scripts/npc_career_history.gd")
 const NPCParties = preload("res://scripts/npc_parties.gd")
+const Suspicion = preload("res://scripts/identity_account_suspicion.gd")
 const Respect = preload("res://scripts/player_respect.gd")
 const Activity = preload("res://scripts/npc_activity.gd")
 
@@ -325,6 +326,11 @@ static func social_day(c: Dictionary, day: int, known_players: Dictionary = {}, 
 				continue
 			var chance := 0.09+NPCParties.friction(a,b)*0.13+float(row["tension"])*0.003
 			var conflict := NPCParties.friends(a,b) and rng.randf()<chance
+			# Only the already selected real social visit may carry a private rumor.
+			# No extra interaction, random draw, relationship change or global fan-out.
+			var trusted:=not conflict and int(row["trust"])>=55 and int(row["tension"])<=25 and NPCParties.friends(a,b,row) and NPCParties.friends(b,a)
+			if trusted and day>0 and not bool(c.get("_world_generation_active",false)):
+				Suspicion.conversation(c,str(a["id"]),str(b["id"]),"visit:%s:%s:%d"%[a["id"],b["id"],day],day,true)
 			_social_link(c,a,b,-2 if conflict else 2,day)
 		else:
 			var b: Dictionary = ordered[rng.randi_range(maxi(0,i-35),mini(ordered.size()-1,i+35))]

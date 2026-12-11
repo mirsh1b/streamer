@@ -17,6 +17,7 @@ const SeasonAwards = preload("res://scripts/faceit_season_awards.gd")
 const Schema = preload("res://scripts/save_schema.gd")
 
 const Dialogue = preload("res://scripts/social_dialogue.gd")
+const Communication = preload("res://scripts/identity_communication.gd")
 const Reciprocity = preload("res://scripts/party_reciprocity.gd")
 const OpponentReactions = preload("res://scripts/opponent_reactions.gd")
 
@@ -571,7 +572,10 @@ static func inbox_context(c: Dictionary,s: Dictionary,id: String) -> Dictionary:
 	var public_alias := Accounts.owner_id(id)!=id
 	var kind := Activity.category(target) if not public_alias else ""
 	var friendship := Dialogue.friendship(c,s,id)
-	return {"friend":id in s["friends"],"friend_level":int(friendship["level"]),"friend_active":bool(friendship["active"]),"target_respect":Respect.score(c,target,-1,true),"authority":Respect.score(c,{},-1,true),"sender_elo":int(c.get("elo",650)),"target_elo":int(target.get("elo",650)),"encounters":encounters,"professional":kind in ["T1","T2","T3"],"patience":traits["patience"],"sociability":traits["sociability"],"sender_account":Accounts.active_id(c)}
+	var context: Dictionary={"friend":id in s["friends"],"friend_level":int(friendship["level"]),"friend_active":bool(friendship["active"]),"target_respect":Respect.score(c,target,-1,true),"authority":Respect.score(c,{},-1,true),"sender_elo":int(c.get("elo",650)),"target_elo":int(target.get("elo",650)),"encounters":encounters,"professional":kind in ["T1","T2","T3"],"patience":traits["patience"],"sociability":traits["sociability"],"sender_account":Accounts.active_id(c)}
+	var pair:=Communication.pair(c,{"id":"you","name":Accounts.nickname(c),"account_id":Accounts.active_id(c)},target)
+	if not pair.is_empty(): context[Communication.STAMP]=pair
+	return context
 
 # The inbox uses the active account's real relationship and current presence.
 static func tick_dialogue(c: Dictionary,party: Array = []) -> bool:
