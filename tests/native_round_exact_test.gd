@@ -3,6 +3,8 @@ const EngineModel = preload("res://scripts/match_simulator.gd")
 const Batch = preload("res://scripts/npc_match_batch.gd")
 func _initialize() -> void:
 	assert(ClassDB.class_exists(&"NRNativeRoundV1"))
+	assert(is_equal_approx(EngineModel.ROUND_MOMENTUM_PER_KD,0.48),"Current round momentum must remain 0.48")
+	assert(is_equal_approx(EngineModel.ROUND_MOMENTUM_LIMIT,8.0),"Current round momentum cap must remain +/-8")
 	var old_us := 0
 	var new_us := 0
 	var rounds := 0
@@ -29,6 +31,9 @@ func _initialize() -> void:
 		b.native_round_enabled=true
 		a.start_match({},job["map"],job["seed"],lobby)
 		b.start_match({},job["map"],job["seed"],lobby)
+		# Incidents are outside this combat/form regression; suppress them deterministically.
+		a.incident_pending={"test_suppressed":true}
+		b.incident_pending={"test_suppressed":true}
 		# Directly exercise chemistry, including near-neutral legacy weights.
 		if trial%2==0:
 			for i in range(100):

@@ -32,13 +32,13 @@ const BUY_MODES = ["AUTO", "FORCE", "SAVE"]
 const FULL_BUY_CASH := 3700
 const MAX_REGULAR_OVERTIME_INDEX := 204
 const ROUND_TIMER_TICKS := 12
-# Match-local K/D momentum is separate from the V7 condition-power modifier.
+# Match-local K/D momentum is independent of the V7 condition-power modifier.
 const ROUND_MOMENTUM_DECAY := 0.86
-# Preserve the old replay curve, but keep modern match form from snowballing.
+# Preserve v1 replay behavior; current models use the requested .48 / +/-8 curve.
 const ROUND_MOMENTUM_LEGACY_PER_KD := 0.7
 const ROUND_MOMENTUM_LEGACY_LIMIT := 8.0
-const ROUND_MOMENTUM_PER_KD := 0.18
-const ROUND_MOMENTUM_LIMIT := 3.0
+const ROUND_MOMENTUM_PER_KD := 0.48
+const ROUND_MOMENTUM_LIMIT := 8.0
 const COUNTERS = ["kills", "deaths", "assists", "damage", "headshots", "multi", "kas"]
 var rng := RandomNumberGenerator.new()
 var result: Dictionary = {}
