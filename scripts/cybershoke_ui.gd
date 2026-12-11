@@ -1641,7 +1641,7 @@ static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
 		rank_line.add_child(rank_label)
 		var season_link := studio_button(rank_line,Dates.month_title(int(c.get("day",1)),ui.ui_language)+" ›",Callable(ui,"_dm_tab").bind("SEASON"),"DMProfileSeason")
 		season_link.tooltip_text=localize(ui,"Открыть сезонный рейтинг","Open season ranking")
-		var global := studio_button(identity,localize(ui,"Общий профиль  ›","General profile  ›"),Callable(ui,"_open_profile").bind(id),"DMGlobalProfile")
+		var global := studio_button(identity,localize(ui,"Профиль LINK  ›","LINK profile  ›"),Callable(ui,"_open_link_identity").bind(id),"DMGlobalProfile")
 		global.disabled=ui.activity_busy
 		var lower := studio_layout(ui,content)
 		var detail := studio_side(lower,302)
