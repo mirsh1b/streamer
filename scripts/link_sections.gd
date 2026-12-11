@@ -1,5 +1,6 @@
 extends RefCounted
 const LinkConnections = preload("res://scripts/link_faceit_connections.gd")
+const DisclosureMemory = preload("res://scripts/identity_disclosure_memory.gd")
 const LinkIdentity = preload("res://scripts/identity_link.gd")
 
 const Rules = preload("res://scripts/faceit_rules.gd")
@@ -850,6 +851,24 @@ static func _disclosure_card(ui,parent: Control,recipient: String,nickname: Stri
 		action.name="LinkDisclosure_"+str(slot)
 		action.disabled=action.disabled or _link_busy(ui) or (not shared and not can_share)
 
+# A private acknowledgement is a social event, not an access toggle.
+static func _acknowledge_disclosure(ui,subject: String,slot: String,uid: String) -> void:
+	if _link_busy(ui) or ui.active_page!="SOCIAL" or ui.faceit_workspace or ui.social_tab!="LINK_PROFILE" or str(ui.get_meta("link_public_identity","you"))!=subject: return
+	if DisclosureMemory.acknowledge(ui.career,"you",subject,slot,uid):
+		ui._save_faceit_social()
+	else:
+		ui._show_page("SOCIAL")
+
+static func _disclosure_memory_action(ui,parent: Control,subject: String,slot: String,uid: String,history: Dictionary) -> void:
+	if not DisclosureMemory.current_grant(ui.career,"you",subject,slot,uid): return
+	if history.has(uid):
+		chip(parent,loc(ui,"ЛИЧНОЕ РАСКРЫТИЕ · ДЕНЬ %d","PRIVATE DISCLOSURE · DAY %d")%int(history[uid]),CYAN)
+		return
+	var action := button(ui,parent,loc(ui,"Запомнить личное раскрытие","Remember private disclosure"),_acknowledge_disclosure.bind(ui,subject,slot,uid),PURPLE)
+	action.name="LinkRememberDisclosure_"+slot
+	action.disabled=action.disabled or _link_busy(ui)
+	action.tooltip_text=loc(ui,"Сохранить факт, что ты узнал об этой связи. Это не публикует аккаунт и не создаёт дружбу.","Remember that you learned this connection. This does not publish the account or create a friendship.")
+
 static func public_identity_name(person: Dictionary) -> String:
 	return LinkIdentity.npc_name(person)
 
@@ -953,6 +972,13 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	role_value.name="LinkPublicRole"
 	_identity_highlights(ui,hero,id)
 	_disclosure_card(ui,parent,id,nickname)
+	var remembered_disclosures := DisclosureMemory.history(ui.career,"you",id)
+	if not remembered_disclosures.is_empty():
+		var memory := _identity_card(parent,PURPLE)
+		memory.name="LinkDisclosureMemory"
+		label(memory,loc(ui,"Личная память","Private memory"),18,INK)
+		label(memory,loc(ui,"Ранее узнанных связей с FACEIT: %d","Previously learned FACEIT connections: %d")%remembered_disclosures.size(),14,INK)
+		label(memory,loc(ui,"Прошлое знание не даёт доступ к скрытым, проданным или отозванным аккаунтам.","Historical knowledge does not grant access to hidden, sold or revoked accounts."),12,MUTED)
 	label(parent,loc(ui,"Игровые площадки","Gaming platforms"),22,INK)
 	label(parent,loc(ui,"Рейтинги и история каждой площадки учитываются отдельно.","Ratings and history are tracked separately on each platform."),13,MUTED)
 	var cards := _responsive_columns(ui,parent,1140.0,10)
@@ -977,12 +1003,14 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 		var baseline := int(season.get("npc_start",{}).get(id,0)) if int(season.get("number",0))==Rules.season_number(ui.career) else 0
 		_faceit_microstats(ui,face,p,maxi(peak,int(p.get("elo",0))),baseline)
 		_platform_action(ui,face,loc(ui,"Открыть FACEIT ↗","Open FACEIT ↗"),Callable(ui,"_faceit_open_platform_profile").bind(id),Color("#ff864b"))
+		_disclosure_memory_action(ui,face,id,id,LinkConnections.primary_uid(p),remembered_disclosures)
 	var disclosed_alts := LinkConnections.visible_npc_alts(ui.career,id,"you")
 	if not disclosed_alts.is_empty():
 		label(face,loc(ui,"Раскрытые аккаунты","Disclosed accounts"),15,INK)
 		for alt in disclosed_alts:
 			label(face,str(alt["name"])+" · %d ELO · "%int(alt["elo"])+loc(ui,"%d матчей","%d matches")%int(alt["matches"]),13,INK)
 			_platform_action(ui,face,loc(ui,"Открыть аккаунт ↗","Open account ↗"),Callable(ui,"_faceit_open_platform_profile").bind(str(alt["slot"]),str(alt["uid"])),Color("#ff864b"))
+			_disclosure_memory_action(ui,face,id,str(alt["slot"]),str(alt["uid"]),remembered_disclosures)
 	elif not LinkConnections.npc_visible(ui.career,p,"you"):
 		label(face,loc(ui,"FACEIT не привязан","FACEIT not linked"),14,MUTED)
 	_mode_connections(ui,other_modes,id,p)
