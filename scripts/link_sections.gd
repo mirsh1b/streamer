@@ -523,14 +523,20 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	var p := World.profile(ui.career,id)
 	if p.is_empty() or bool(p.get("is_alias",false)) or id.begins_with("npc_alt_"): return
 	var hero := _identity_card(parent,PURPLE)
+	var banner := Art.view(_identity_banner(0),Vector2(0,100))
+	banner.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	banner.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	hero.add_child(banner)
 	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation",14)
 	hero.add_child(top)
 	top.add_child(LinkVisuals.avatar(Art.account_avatar(ui.career,id),84,PURPLE))
 	var info := VBoxContainer.new()
 	info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	top.add_child(info)
 	label(info,"LINK / PLAYER IDENTITY",12,PURPLE)
-	label(info,str(p.get("name",id)),30,INK)
+	var public_name := label(info,str(p.get("name",id)),30,INK)
+	public_name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	label(info,loc(ui,"Единый профиль личности","Unified player identity"),14,MUTED)
 	var life: Dictionary=p.get("career_life",{})
 	var club := str(life.get("club",""))
@@ -548,7 +554,12 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	var face := _identity_card(cards,Color("#df9164"))
 	label(face,"FACEIT",18,Color("#df9164"))
 	if not bool(p.get("faceit_no_account",false)):
-		label(face,"%s ELO"%str(p.get("elo","—")),26,INK)
+		var face_rating: Variant=p.get("elo",null)
+		var rating_row := HBoxContainer.new()
+		face.add_child(rating_row)
+		if (face_rating is int or face_rating is float) and int(face_rating)>=100:
+			rating_row.add_child(load("res://scripts/faceit_level_badge.gd").make(int(face_rating),ui.ui_language=="ru",32.0))
+		label(rating_row,"%s ELO"%str(face_rating) if face_rating!=null else "— ELO",26,INK)
 		label(face,loc(ui,"Соревновательный аккаунт · 5×5","Competitive account · 5v5"),13,MUTED)
 		button(ui,face,loc(ui,"Открыть FACEIT ↗","Open FACEIT ↗"),Callable(ui,"_open_profile").bind(id,"FACEIT"),Color("#df9164"))
 	else:
