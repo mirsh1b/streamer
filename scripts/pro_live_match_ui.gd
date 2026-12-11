@@ -52,7 +52,7 @@ static func _skin(fill: Color,tint: Color=LINE,radius: int=8,accented: bool=fals
 	style.border_color=Color(tint.r,tint.g,tint.b,0.62 if accented else 0.34)
 	style.set_border_width_all(1)
 	style.set_corner_radius_all(radius)
-	style.set_content_margin_all(8)
+	style.set_content_margin_all(0)
 	if accented:
 		style.border_width_left=3
 		style.shadow_color=Color(tint.r,tint.g,tint.b,0.10)
@@ -96,7 +96,9 @@ static func _line(parent: Control,color: Color=LINE) -> void:
 
 static func _pill(parent: Control,text: String,tint: Color,fill: Color=Color("#1c2a38"),size: int=10) -> PanelContainer:
 	var panel:=PanelContainer.new()
-	panel.add_theme_stylebox_override("panel",_skin(fill,tint,5,false))
+	var pill_style:=_skin(fill,tint,5,false)
+	pill_style.set_content_margin_all(4)
+	panel.add_theme_stylebox_override("panel",pill_style)
 	parent.add_child(panel)
 	var label:=_label(null,panel,text,size,tint,true)
 	label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -151,16 +153,24 @@ static func _team_identity(parent: Control,team: Dictionary,side: int,large: boo
 	var tint: Color=HOME if side==0 else AWAY
 	var row:=_h(parent,9)
 	var logo_size:=58 if large else 40
-	row.add_child(Art.view(Art.logo(str(team.get("tag","TEAM"))),Vector2(logo_size,logo_size)))
+	var logo:=Art.view(Art.logo(str(team.get("tag","TEAM"))),Vector2(logo_size,logo_size))
 	var stack:=_v(row,2)
 	stack.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var name:=_label(null,stack,str(team.get("name",team.get("tag","TEAM"))),18 if large else 15,INK,true)
 	name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-	stack.add_child(name)
 	var subtitle_text:="ДОМАШНЯЯ КОМАНДА" if side==0 else "ГОСТЕВАЯ КОМАНДА"
 	if not ru: subtitle_text="HOME SIDE" if side==0 else "AWAY SIDE"
 	var subtitle:=_label(null,stack,subtitle_text,9,tint,true)
+	if side==0:
+		row.add_child(logo)
+		row.add_child(stack)
+	else:
+		name.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+		subtitle.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+		row.add_child(stack)
+		row.add_child(logo)
+	stack.add_child(name)
 	stack.add_child(subtitle)
 
 static func _map_tile(parent: Control,map_name: String,rounds_played: int,format_label: String,ru: bool=false) -> void:
@@ -409,7 +419,9 @@ static func _killfeed(ui,parent: Control,result: Dictionary) -> void:
 		var names:=_label(null,body,actor_name+"  →  "+target_name,10,INK,true)
 		body.add_child(names)
 		var weapon:=str(raw.get("weapon",""))
-		if not weapon.is_empty(): tile.tooltip_text=weapon+" · "+actor_name+" → "+target_name
+		if not weapon.is_empty():
+			body.add_child(_label(null,body,weapon,8,FAINT,false))
+			tile.tooltip_text=weapon+" · "+actor_name+" → "+target_name
 	if count==0:
 		var empty:=_label(null,box,"Первые события появятся после завершения раунда." if ru else "Round events will appear here after the first round.",10,MUTED,false)
 		box.add_child(empty)
