@@ -4,7 +4,7 @@ var points: Array=[]
 var metric := 0
 var unit := ""
 var studio_mode := false
-const INK := Color("#a0abc1")
+const INK := Color("#bcc9df")
 const ACCENT := Color("#b39aff")
 var hover_index := -1
 var empty_message := ""
@@ -27,7 +27,7 @@ func configure(data: Array,kind: int,suffix: String) -> void:
 	hover_index=-1
 	metric=kind
 	unit=suffix
-	custom_minimum_size.y=148
+	custom_minimum_size.y=158
 	mouse_filter=Control.MOUSE_FILTER_PASS
 	queue_redraw()
 
@@ -49,13 +49,13 @@ func _format(v: float) -> String:
 	return ("%.0f" if metric in [0,2] else ("%.3f" if metric==3 else "%.2f"))%v+unit
 
 func _plot() -> Rect2:
-	return Rect2(48,9,maxf(1.0,size.x-59),maxf(1.0,size.y-32))
+	return Rect2(62,13,maxf(1.0,size.x-73),maxf(1.0,size.y-39))
 
 func _draw() -> void:
 	var area := _plot()
 	var font := get_theme_default_font()
 	var accent := Color("#b39aff") if studio_mode else ACCENT
-	var axis_size := 12 if studio_mode else 10
+	var axis_size := 13
 	var peak := 100.0 if metric==2 else (0.01 if metric==3 else 1.0)
 	var has_data := false
 	for p in points:
@@ -65,7 +65,7 @@ func _draw() -> void:
 	for i in range(3):
 		var y := area.end.y-area.size.y*float(i)/2.0
 		draw_line(Vector2(area.position.x,y),Vector2(area.end.x,y),Color("#30384a"))
-		draw_string(font,Vector2(0,y+4),_format(peak*float(i)/2.0),HORIZONTAL_ALIGNMENT_LEFT,46,axis_size,INK)
+		draw_string(font,Vector2(0,y+4),_format(peak*float(i)/2.0),HORIZONTAL_ALIGNMENT_LEFT,60,axis_size,INK)
 	if points.is_empty(): return
 	if not has_data and not empty_message.is_empty():
 		draw_string(font,Vector2(area.position.x,area.get_center().y+4),empty_message,HORIZONTAL_ALIGNMENT_CENTER,area.size.x,14,INK)
@@ -95,11 +95,11 @@ func _draw() -> void:
 		has_prev=true
 	var first := str(points.front().get("label",points.front()["day"]))
 	var last := str(points.back().get("label",points.back()["day"]))
-	draw_string(font,Vector2(area.position.x,size.y-4),first,HORIZONTAL_ALIGNMENT_LEFT,-1,11,INK)
-	draw_string(font,Vector2(area.end.x-40,size.y-4),last,HORIZONTAL_ALIGNMENT_RIGHT,40,11,INK)
-	if studio_mode and points.size()>=7 and area.size.x>=240:
+	draw_string(font,Vector2(area.position.x,size.y-4),first,HORIZONTAL_ALIGNMENT_LEFT,-1,13,INK)
+	draw_string(font,Vector2(area.end.x-64,size.y-4),last,HORIZONTAL_ALIGNMENT_RIGHT,64,13,INK)
+	if studio_mode and points.size()>=7 and area.size.x>=280:
 		var middle: Dictionary=points[floori(float(points.size())/2.0)]
-		draw_string(font,Vector2(area.get_center().x-25,size.y-4),str(middle.get("label",middle["day"])),HORIZONTAL_ALIGNMENT_CENTER,50,11,INK)
+		draw_string(font,Vector2(area.get_center().x-35,size.y-4),str(middle.get("label",middle["day"])),HORIZONTAL_ALIGNMENT_CENTER,70,13,INK)
 
 func _get_tooltip(at_position: Vector2) -> String:
 	if points.is_empty(): return ""

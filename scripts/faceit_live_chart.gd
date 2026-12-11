@@ -3,7 +3,7 @@ extends Control
 signal round_selected(number: int)
 const ORANGE := Color("#ff8b45")
 const BLUE := Color("#69c8e8")
-const MUTED := Color("#a3abb6")
+const MUTED := Color("#bac9da")
 const GRID := Color("#393c42")
 var samples: Array = []
 var mode := "SCORE"
@@ -38,7 +38,7 @@ func configure(rounds: Array, metric: String, chosen: int, russian: bool) -> voi
 		for value in point["values"]:
 			if value!=null: upper=maxf(upper,float(value))
 	upper=maxf(10000.0,ceilf(upper/10000.0)*10000.0) if mode=="CASH" else maxf(4.0,ceilf(upper/4.0)*4.0)
-	custom_minimum_size=Vector2(0,122)
+	custom_minimum_size=Vector2(0,134)
 	size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	mouse_filter=Control.MOUSE_FILTER_STOP
 	mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
@@ -46,7 +46,7 @@ func configure(rounds: Array, metric: String, chosen: int, russian: bool) -> voi
 	queue_redraw()
 
 func plot_rect() -> Rect2:
-	return Rect2(36,9,maxf(1.0,size.x-46),maxf(1.0,size.y-29))
+	return Rect2(47,13,maxf(1.0,size.x-57),maxf(1.0,size.y-37))
 
 func point_position(index: int, value: float) -> Vector2:
 	var area:=plot_rect()
@@ -66,9 +66,9 @@ func _draw() -> void:
 		var value:=upper*float(tick)/2.0
 		draw_line(Vector2(area.position.x,y),Vector2(area.end.x,y),GRID,1.0)
 		var tick_label: String = "%dk"%roundi(value/1000.0) if mode=="CASH" else str(roundi(value))
-		draw_string(font,Vector2(1,y+4),tick_label,HORIZONTAL_ALIGNMENT_LEFT,-1,10,MUTED)
+		draw_string(font,Vector2(1,y+4),tick_label,HORIZONTAL_ALIGNMENT_LEFT,-1,13,MUTED)
 	if samples.is_empty():
-		draw_string(font,Vector2(area.position.x+8,area.get_center().y),"Нет раундов" if ru else "No rounds",HORIZONTAL_ALIGNMENT_LEFT,-1,12,MUTED)
+		draw_string(font,Vector2(area.position.x+8,area.get_center().y),"Нет раундов" if ru else "No rounds",HORIZONTAL_ALIGNMENT_LEFT,-1,14,MUTED)
 		return
 	for i in range(samples.size()):
 		if int(samples[i]["number"])==selected:
@@ -92,12 +92,12 @@ func _draw() -> void:
 			prev=pos
 			connected=true
 	if not has_data:
-		draw_string(font,Vector2(area.position.x+8,area.get_center().y),"Нет данных экономики" if ru else "No economy data",HORIZONTAL_ALIGNMENT_LEFT,-1,12,MUTED)
+		draw_string(font,Vector2(area.position.x+8,area.get_center().y),"Нет данных экономики" if ru else "No economy data",HORIZONTAL_ALIGNMENT_LEFT,-1,14,MUTED)
 	var first: String="R%d"%int(samples.front()["number"])
 	var last: String="R%d"%int(samples.back()["number"])
-	draw_string(font,Vector2(area.position.x,area.end.y+15),first,HORIZONTAL_ALIGNMENT_LEFT,-1,10,MUTED)
+	draw_string(font,Vector2(area.position.x,area.end.y+19),first,HORIZONTAL_ALIGNMENT_LEFT,-1,13,MUTED)
 	if samples.size()>1:
-		draw_string(font,Vector2(area.end.x-font.get_string_size(last,HORIZONTAL_ALIGNMENT_LEFT,-1,10).x,area.end.y+15),last,HORIZONTAL_ALIGNMENT_LEFT,-1,10,MUTED)
+		draw_string(font,Vector2(area.end.x-font.get_string_size(last,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x,area.end.y+19),last,HORIZONTAL_ALIGNMENT_LEFT,-1,13,MUTED)
 
 func _get_tooltip(at_position: Vector2) -> String:
 	var i:=index_at(at_position.x)
