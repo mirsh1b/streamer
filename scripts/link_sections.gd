@@ -1684,6 +1684,10 @@ static func _ambition_label(ui,kind: String) -> String:
 		"AIM_CUPS": return loc(ui,"Кубки AIM HUB","AIM HUB cups")
 		"AIM_WINS": return loc(ui,"Победы в дуэлях","Duel wins")
 		"DM_MINUTES": return loc(ui,"Минуты DM","DM minutes")
+		"DM_KILLS": return loc(ui,"Убийства в DM","DM kills")
+		"AIM_DUELS": return loc(ui,"Сыгранные дуэли AIM HUB","AIM HUB duels played")
+		"TOP5": return "HLTV TOP 5"
+		"FACEIT_WINS": return loc(ui,"Победы FACEIT","FACEIT wins")
 	return kind
 
 static func _ambition_outcome(ui,row: Dictionary) -> String:
@@ -1704,8 +1708,11 @@ static func _ambition_card(ui,parent: Control,id: String,person: Dictionary,acce
 		if LinkIdentity.npc_identity(person,id).is_empty(): return
 		owner=person.get(LinkIdentity.FIELD,{})
 	var today := int(ui.career.get("day",1))
-	var current := api.view(ui.career,owner,id,today)
-	var rows := api.history(owner,today)
+	var status_api = preload("res://scripts/link_profile_status.gd")
+	var goal_evidence := api.faceit_evidence(ui.career,person,id,status_api.faceit_snapshot(ui.career))
+	var current := api.view(ui.career,owner,id,today,goal_evidence)
+	if not own and current.get("kind")=="FACEIT_WINS" and current.get("account_uid")!=goal_evidence.get("uid"): current={}
+	var rows := api.history(owner,today,str(goal_evidence.get("uid","")))
 	var card := _identity_card(parent,accent)
 	card.name="LinkAmbitionCard"
 	label(card,loc(ui,"Карьерная цель","Career ambition"),22,INK)
@@ -1722,6 +1729,7 @@ static func _ambition_card(ui,parent: Control,id: String,person: Dictionary,acce
 		var tint := Color("#69d6a5") if achieved else accent
 		label(tile,_ambition_label(ui,str(current["kind"])),19,tint)
 		label(tile,loc(ui,"Цель поставлена","Goal set")+" · "+calendar.date_text(int(current["started"])),12,MUTED)
+		if current["kind"]=="FACEIT_WINS": label(tile,loc(ui,"Привязано к публичному аккаунту","Bound to public account"),12,Color("#ff864b"))
 		if progress>=0:
 			label(tile,"%d / %d"%[progress,target],28,tint)
 			var bar := ProgressBar.new()
@@ -1738,6 +1746,8 @@ static func _ambition_card(ui,parent: Control,id: String,person: Dictionary,acce
 			tile.add_child(bar)
 			chip(tile,loc(ui,"ЦЕЛЬ ДОСТИГНУТА","GOAL ACHIEVED") if achieved else loc(ui,"В ПРОЦЕССЕ","IN PROGRESS"),tint)
 			label(tile,loc(ui,"Учитываются результаты после постановки цели.","Only results after the goal was set count."),12,MUTED)
+			if not achieved and progress>0 and int(current.get("progress_day",0))>=int(current["started"]) and int(current["progress_day"])<=today and not own:
+				label(tile,loc(ui,"Последний отмеченный прогресс","Last observed progress")+" · "+calendar.date_text(int(current["progress_day"])),12,MUTED)
 		else:
 			label(tile,loc(ui,"Прогресс недоступен: исходный счётчик изменился.","Progress unavailable: the source counter changed."),13,MUTED)
 	else:
@@ -1746,6 +1756,7 @@ static func _ambition_card(ui,parent: Control,id: String,person: Dictionary,acce
 		var kind := OptionButton.new()
 		kind.name="LinkAmbitionKind"
 		var kinds: Array=api.TARGETS.keys()
+		if goal_evidence.is_empty(): kinds.erase("FACEIT_WINS")
 		for value in kinds: kind.add_item(_ambition_label(ui,str(value)))
 		input_style(kind)
 		card.add_child(kind)
@@ -1766,6 +1777,7 @@ static func _ambition_card(ui,parent: Control,id: String,person: Dictionary,acce
 			for i in range(target_choice.item_count):
 				if int(target_choice.get_item_metadata(i))==int(current["target"]): target_choice.select(i)
 		var note := label(card,loc(ui,"Новая цель считает только будущие результаты.","New goals count future results only."),12,MUTED)
+		if goal_evidence.is_empty(): label(card,loc(ui,"Для цели FACEIT нужен активный публично подключённый аккаунт.","FACEIT goals require an active publicly connected account."),12,MUTED)
 		var apply := button(ui,card,loc(ui,"Поставить цель","Set goal"),func(): pass,accent)
 		apply.name="LinkAmbitionApply"
 		kind.item_selected.connect(func(_index: int):
@@ -1780,7 +1792,8 @@ static func _ambition_card(ui,parent: Control,id: String,person: Dictionary,acce
 				apply.set_meta("confirm",true)
 				apply.text=loc(ui,"Подтвердить новую цель","Confirm new goal")
 				return
-			if api.set_player(ui.career,owner,str(kinds[kind.selected]),int(target_choice.get_item_metadata(target_choice.selected)),int(ui.career.get("day",1))):
+			var latest_evidence := api.faceit_evidence(ui.career,person,id,status_api.faceit_snapshot(ui.career))
+			if api.set_player(ui.career,owner,str(kinds[kind.selected]),int(target_choice.get_item_metadata(target_choice.selected)),int(ui.career.get("day",1)),latest_evidence):
 				ui._save_faceit_social()
 			else:
 				note.text=loc(ui,"Не удалось изменить цель. Проверь выбранные параметры.","Could not change the goal. Check the selection.")
