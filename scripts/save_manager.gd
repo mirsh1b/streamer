@@ -100,7 +100,14 @@ func _new_career() -> Dictionary:
 
 func load_career() -> Dictionary:
 	_finish_autosave(true)
-	var parsed := _read_recoverable(save_path)
+	var selected := _recovery_source(save_path)
+	var parsed: Dictionary=selected.get("data",{})
+	var source: String=selected.get("path","")
+	selected.clear()
+	# All migration backups below must preserve the same validated checkpoint,
+	# even after normalization mutates the owned dictionary.
+	var backup_source:=ProjectSettings.globalize_path(source) if not source.is_empty() else ""
+	var source_digest:=FileAccess.get_sha256(backup_source) if not backup_source.is_empty() else ""
 	if parsed.is_empty() and (active_slot > 0 or FileAccess.file_exists(save_path) or FileAccess.file_exists(save_path + ".bak") or FileAccess.file_exists(save_path + ".tmp")):
 		push_warning("Selected career is unreadable: " + save_path)
 		return {}
@@ -109,18 +116,18 @@ func load_career() -> Dictionary:
 	var account_state: Variant = parsed.get("faceit_accounts", {})
 	var migrated := account_state is Dictionary and bool(account_state.get("account_schema_v5", false))
 	if not parsed.is_empty() and not migrated:
-		if not _backup_before_faceit_v5(save_path):
+		if not _backup_before_faceit_v5(save_path,backup_source,source_digest):
 			push_error("Cannot protect original career before FACEIT account migration: " + save_path)
 			return {}
 	# Role audit also needs a durable snapshot for careers already on account v5.
 	if not parsed.is_empty() and not bool(parsed.get("reference_roles_v3",false)):
-		if not _backup_before_migration(save_path,".pre_roles_v3.bak"):
+		if not _backup_before_migration(save_path,".pre_roles_v3.bak",backup_source,source_digest):
 			push_error("Cannot protect original career before NPC role migration: " + save_path)
 			return {}
 	# Preserve the original career before the controller-neutral age migration.
 	var development: Variant=parsed.get("development",{})
 	if not parsed.is_empty() and (not development is Dictionary or int(development.get("age_model_version",0))<3):
-		if not _backup_before_migration(save_path,".pre_age_v3.bak"):
+		if not _backup_before_migration(save_path,".pre_age_v3.bak",backup_source,source_digest):
 			push_error("Cannot protect original career before age model migration: "+save_path)
 			return {}
 	# Keep exact pre-expansion bytes for each catalog size, including future
@@ -131,23 +138,23 @@ func load_career() -> Dictionary:
 		var total := int(roster.get_script_constant_map().get("TOTAL",0))
 		var players: Variant=parsed.get("faceit_players",[])
 		if total>0 and (not players is Array or players.size()!=total or not bool(parsed.get("population_schema_v4",false))):
-			if not _backup_before_migration(save_path,".pre_roster_%d.bak"%total):
+			if not _backup_before_migration(save_path,".pre_roster_%d.bak"%total,backup_source,source_digest):
 				push_error("Cannot protect original career before NPC catalog migration: "+save_path)
 				return {}
 	# Preserve raw v5 identity evidence before normalization overwrites invalid
 	# fields or drops damaged records. No UID migration is performed here.
-	if not parsed.is_empty() and migrated and not _protect_identity_before_normalization(parsed):
+	if not parsed.is_empty() and migrated and not _protect_identity_before_normalization(parsed,backup_source,source_digest):
 		return {}
 	var restored := _with_defaults(parsed)
 	if restored.is_empty(): return {}
 	var services=load("res://scripts/darknet_service.gd")
 	if services!=null and services.has_legacy_loan_profiles(restored):
-		if not _backup_before_migration(save_path,".pre_loan_profile_v2.bak"):
+		if not _backup_before_migration(save_path,".pre_loan_profile_v2.bak",backup_source,source_digest):
 			push_error("Cannot protect original career before loan profile migration: "+save_path)
 			return {}
 		services.repair_legacy_loan_profiles(restored)
 	if services!=null and services.has_removed_services(restored):
-		if not _backup_before_migration(save_path,".pre_boost_only.bak"):
+		if not _backup_before_migration(save_path,".pre_boost_only.bak",backup_source,source_digest):
 			push_error("Cannot protect original career before DARKNET migration: "+save_path)
 			return {}
 		services.retire_removed_services(restored,int(restored.get("day",1)))
@@ -155,33 +162,37 @@ func load_career() -> Dictionary:
 	return restored
 
 
-func _protect_identity_before_normalization(parsed: Dictionary) -> bool:
+func _protect_identity_before_normalization(parsed: Dictionary, source: String="", digest: String="") -> bool:
 	var identity_guard := _dependency("res://scripts/identity_save_guard.gd")
 	if identity_guard==null: return false
 	var suffix := str(identity_guard.get_script_constant_map()["BACKUP_SUFFIX"])
-	if not bool(identity_guard.call("protect",parsed,Callable(self,"_backup_before_migration").bind(save_path,suffix))):
+	if not bool(identity_guard.call("protect",parsed,Callable(self,"_backup_before_migration").bind(save_path,suffix,source,digest))):
 		push_error("Cannot protect original career before identity normalization: "+save_path)
 		return false
 	return true
 
 
-func _backup_before_faceit_v5(path: String) -> bool:
-	return _backup_before_migration(path,".pre_faceit_v5.bak")
+func _backup_before_faceit_v5(path: String, source: String="", digest: String="") -> bool:
+	return _backup_before_migration(path,".pre_faceit_v5.bak",source,digest)
 
 
-func _backup_before_migration(path: String, backup_suffix: String) -> bool:
+func _backup_before_migration(path: String, backup_suffix: String, source: String="", digest: String="") -> bool:
 	var absolute := ProjectSettings.globalize_path(path)
 	var backup := absolute + backup_suffix
 	if FileAccess.file_exists(backup):
 		return not _read(backup).is_empty()
-	var selected := _recovery_source(absolute)
-	if selected.is_empty(): return false
-	var source: String = selected["path"]
-	selected.clear()
+	# Normal loading already parsed the exact source. Standalone callers still
+	# resolve and validate it here. Do not parse the full world for every backup.
+	if source.is_empty():
+		var selected := _recovery_source(absolute)
+		if selected.is_empty(): return false
+		source=selected["path"]
+		selected.clear()
+		digest=FileAccess.get_sha256(source)
+	if digest.is_empty(): return false
 	var temp := backup+".tmp"
 	if DirAccess.copy_absolute(source,temp)!=OK: return false
-	var digest := FileAccess.get_sha256(source)
-	if digest.is_empty() or digest!=FileAccess.get_sha256(temp):
+	if digest!=FileAccess.get_sha256(temp):
 		DirAccess.remove_absolute(temp)
 		return false
 	return DirAccess.rename_absolute(temp,backup)==OK
@@ -499,7 +510,10 @@ func slot_info(slot: int) -> Dictionary:
 	if cached.get("signature","") == signature and cached.get("info") is Dictionary:
 		var cached_info: Dictionary = cached["info"]
 		return cached_info.duplicate()
-	var parsed := _read_recoverable(path)
+	var selected := _recovery_source(path)
+	var parsed: Dictionary=selected.get("data",{})
+	var source: String=selected.get("path","")
+	selected.clear()
 	var exists := FileAccess.file_exists(path) or FileAccess.file_exists(path + ".bak") or FileAccess.file_exists(path + ".tmp")
 	var info := {"slot":slot,"occupied":exists,"damaged":exists}
 	if not parsed.is_empty():
@@ -507,10 +521,10 @@ func slot_info(slot: int) -> Dictionary:
 		for suffix in ["",".bak",".tmp"]:
 			if FileAccess.file_exists(path+suffix):
 				modified = maxi(modified,FileAccess.get_modified_time(path+suffix))
-		info = {"slot": slot, "occupied": true, "damaged": false, "name": str(parsed.get("player_name", "ROOKIE")), "elo": int(parsed.get("elo", 650)), "day": int(parsed["day"]) if parsed.get("day") is int or parsed.get("day") is float else 1, "matches": int(parsed["matches"]) if parsed.get("matches") is int or parsed.get("matches") is float else 0, "modified": modified}
+		info = {"slot": slot, "occupied": true, "damaged": false, "name": str(parsed.get("player_name", "ROOKIE")), "elo": int(parsed.get("elo", 650)), "day": int(parsed.get("day",1)) if parsed.get("day") is int or parsed.get("day") is float else 1, "matches": int(parsed.get("matches",0)) if parsed.get("matches") is int or parsed.get("matches") is float else 0, "modified": modified}
 	if not parsed.is_empty():
 		info["player_portrait"] = Portraits.choice(parsed)
-	_slot_summary_cache[path] = {"signature":signature,"info":info.duplicate()}
+	_slot_summary_cache[path] = {"signature":signature,"info":info.duplicate(),"source":source}
 	return info
 
 
@@ -541,7 +555,10 @@ func open_slot(slot: int) -> bool:
 	if not bool(info.get("occupied", false)) or bool(info.get("damaged", false)):
 		return false
 	var path := slot_path(slot)
-	if (_temp_is_newer(path) or _read(path).is_empty()) and not repair_slot(slot):
+	# slot_info already validated the selected file. load_career will validate
+	# it again when it actually needs the world, not just to open the slot.
+	var selected: Dictionary=_slot_summary_cache.get(path,{})
+	if (_temp_is_newer(path) or str(selected.get("source",""))!=path) and not repair_slot(slot):
 		push_warning("Save recovery could not write primary; using recovery source.")
 	_frozen_prehistory = {}
 	active_slot = slot
@@ -658,12 +675,35 @@ func repair_slot(slot: int) -> bool:
 	if selected.is_empty(): return false
 	var source: String = selected["path"]
 	if source==original: return true
-	var recovered: Dictionary = selected["data"]
+	# The source has already passed JSON/schema and container validation.
+	# Restore its exact bytes, without serializing an entire parsed world again.
+	selected.clear()
 	var recovery: String = original+".recovered."+str(Time.get_ticks_usec())
 	var digest := FileAccess.get_sha256(source)
-	if digest.is_empty() or DirAccess.copy_absolute(source,recovery)!=OK or FileAccess.get_sha256(recovery)!=digest:
-		return false
-	if not _write(path,recovered):
-		return false
+	if digest.is_empty() or not _copy_verified(source,recovery,digest): return false
+	if FileAccess.file_exists(original):
+		var previous := original+".corrupt."+str(Time.get_ticks_usec())
+		# This is unselected evidence, not another candidate for recovery.
+		if source==original+".tmp": previous=original+".previous."+str(Time.get_ticks_usec())
+		if not _copy_verified(original,previous,FileAccess.get_sha256(original)): return false
+	# A second crash must recover this same newest checkpoint, not an older one.
+	if source==original+".tmp":
+		var backup_stage := original+".bak.tmp"
+		if not _copy_verified(recovery,backup_stage,digest): return false
+		if DirAccess.rename_absolute(backup_stage,original+".bak")!=OK: return false
+	var stage := original+".repair.tmp"
+	if not _copy_verified(recovery,stage,digest): return false
+	if DirAccess.rename_absolute(stage,original)!=OK: return false
+	if source==original+".tmp": DirAccess.remove_absolute(source)
+	_verified_primary_digests[original]=digest
+	_slot_summary_cache.erase(path)
+	_record_save_result(path,true)
 	print("SAVE RECOVERY: slot ",slot," restored; source retained at ",recovery)
+	return true
+
+func _copy_verified(source: String, target: String, digest: String) -> bool:
+	if digest.is_empty(): return false
+	if DirAccess.copy_absolute(source,target)!=OK or FileAccess.get_sha256(target)!=digest:
+		DirAccess.remove_absolute(target)
+		return false
 	return true
