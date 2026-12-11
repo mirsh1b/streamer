@@ -915,7 +915,7 @@ static func refresh(ui) -> void:
 	var plan := root.find_child("DMPlan",true,false) as Label
 	if is_instance_valid(plan):
 		var member := DM.status(c)
-		plan.text = "CYBERSHOKE  "+member+(" · %dd"%ceili(float(int(s["expires"])-DM.stamp(c))/1440.0) if member in ["PREMIUM","ELITE"] else "")
+		plan.text = "CYBERSHOKE  "+member+(" · %d дн."%ceili(float(int(s["expires"])-DM.stamp(c))/1440.0) if member in ["PREMIUM","ELITE"] else "")
 		# The badge's appearance depends only on membership, not on the clock.
 		if str(plan.get_meta("dm_rendered_membership",""))!=member:
 			plan.add_theme_color_override("font_color",membership_color(member))
@@ -1139,7 +1139,7 @@ static func refresh(ui) -> void:
 	(root.find_child("DMEnergyBar",true,false) as ProgressBar).value = float(Calendar.state(c)["energy"])
 	var stat := root.find_child("DMSessionStats",true,false) as Label
 	var summary: Dictionary = active if connected else s["last_session"]
-	stat.text = "Новая сессия" if summary.is_empty() else ("LIVE · Текущая сессия" if connected else "Последняя сессия")+"  ·  %d min"%int(summary["minutes"])
+	stat.text = "Новая сессия" if summary.is_empty() else ("LIVE · Текущая сессия" if connected else "Последняя сессия")+"  ·  %d мин"%int(summary["minutes"])
 	var session_values := [str(int(summary.get("k",0))),str(int(summary.get("d",0))),"%.2f"%(float(summary.get("k",0))/maxf(1.0,float(summary.get("d",0)))),_live_hs(summary)]
 	for i in range(4):
 		var value := root.find_child("DMLiveValue"+["K","D","KD","HS"][i],true,false) as Label
@@ -1555,7 +1555,7 @@ static func _comparison_card(ui,root: Control,s: Dictionary) -> void:
 		var e: Dictionary = r["early"]
 		var l: Dictionary = r["late"]
 		var density := str(["6–9","10–14","15–20"][int(r["density"])])
-		output.text = "%s · %s · %s players · %d–%d strength\n"%[r["map"],r["weapon"],density,int(r["opposition"])*15,mini(100,int(r["opposition"])*15+14)]
+		output.text = "%s · %s · %s игроков · сила %d–%d\n"%[r["map"],r["weapon"],density,int(r["opposition"])*15,mini(100,int(r["opposition"])*15+14)]
 		output.text += "Вы / NPC · %d / %d отрезков"%[a["windows"],b["windows"]]+"\n"
 		output.text += "K/D %.2f / %.2f · HS %.1f%% / %.1f%% · K/min %.2f / %.2f\n"%[a["kd"],b["kd"],a["hs_pct"],b["hs_pct"],a["kpm"],b["kpm"]]
 		output.text += "Ваша динамика (раньше → позже): "+"K/D %.2f → %.2f · HS %.1f%% → %.1f%% · K/min %.2f → %.2f"%[e["kd"],l["kd"],e["hs_pct"],l["hs_pct"],e["kpm"],l["kpm"]]
@@ -1759,7 +1759,7 @@ static func _weapon_distribution(ui,parent: Control,group: Dictionary,keys: Arra
 		segment.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		segment.size_flags_stretch_ratio=float(minutes)
 		segment.mouse_filter=Control.MOUSE_FILTER_STOP
-		segment.tooltip_text="%s · %.1f%% · %d min"%[str(key),profile_weapon_share(minutes,total),minutes]
+		segment.tooltip_text="%s · %.1f%% · %d мин"%[str(key),profile_weapon_share(minutes,total),minutes]
 		segments.add_child(segment)
 	if tracked<total:
 		var rest := ColorRect.new()
