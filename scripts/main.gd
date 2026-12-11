@@ -323,6 +323,10 @@ const ACCEPT_SECONDS := 15
 const WARMUP_SECONDS := 4.0
 const ROUND_SECONDS := 1.0
 const BREAK_SECONDS := 3.0
+const AIM_WARMUP_SECONDS := 3.2
+const AIM_ROUND_SECONDS := 0.86
+const AIM_BREAK_SECONDS := 2.4
+const AIM_RESULT_SECONDS := 0.75
 const FACEIT_ORANGE := Color(1.0, 0.43, 0.14)
 
 
@@ -6642,6 +6646,7 @@ func _aim_play(cup: bool = false,challenge_id: String = "",money: bool = false) 
 		_show_page("AIM")
 		return
 	var session_kind := str(session.get("session_kind",""))
+	session["visual_events_enabled"] = true
 	var reserve_duration := Calendar.AIM_MAX_MINUTES
 	var start_day := int(career.get("day",1))
 	var start_minute := int(Calendar.state(career)["minute"])
@@ -6688,9 +6693,10 @@ func _aim_play(cup: bool = false,challenge_id: String = "",money: bool = false) 
 	activity_busy = true
 	activity_name = "AIM_DUEL"
 	activity_progress = 0
-	aim_live_session = {"type":session_kind,"mode":str(session.get("mode","RIFLE")),"map":str(session.get("map","AIM ARENA")),"opponent_name":opponent_name,"score":[0,0],"rounds":[],"current_round":0,"elapsed_minutes":0,"duration_minutes":reserve_duration,"phase":"WARMUP"}
+	var player_name := str(career.get("player_name","Игрок"))
+	aim_live_session = {"type":session_kind,"mode":str(session.get("mode","RIFLE")),"map":str(session.get("map","AIM ARENA")),"player_name":player_name,"opponent_name":opponent_name,"score":[0,0],"rounds":[],"current_round":0,"elapsed_minutes":0,"duration_minutes":reserve_duration,"phase":"WARMUP"}
 	_show_page("AIM")
-	await _wait_aim_live(WARMUP_SECONDS)
+	await _wait_aim_live(AIM_WARMUP_SECONDS)
 	await _advance_clock(Calendar.AIM_WARMUP_MINUTES,true,[],true)
 	var elapsed_minutes := Calendar.AIM_WARMUP_MINUTES
 	aim_live_session["elapsed_minutes"] = elapsed_minutes
@@ -6702,11 +6708,10 @@ func _aim_play(cup: bool = false,challenge_id: String = "",money: bool = false) 
 		if round_index==12:
 			aim_live_session["phase"] = "HALFTIME"
 			AimUI.refresh_live_duel(self)
-			await _wait_aim_live(BREAK_SECONDS)
+			await _wait_aim_live(AIM_BREAK_SECONDS)
 			aim_live_session["phase"] = "LIVE"
 		aim_live_session["current_round"] = round_index+1
 		AimUI.refresh_live_duel(self)
-		await _wait_aim_live(ROUND_SECONDS)
 		var winner := Aim.play_duel_round(session)
 		if winner<0: break
 		var player_winner := winner if raw_a=="you" else 1-winner
@@ -6716,6 +6721,15 @@ func _aim_play(cup: bool = false,challenge_id: String = "",money: bool = false) 
 		score[player_winner] = int(score[player_winner])+1
 		aim_live_session["rounds"] = rounds
 		aim_live_session["score"] = score
+		var visual_event: Dictionary = session.get("last_event",{}).duplicate(true)
+		if not visual_event.is_empty():
+			visual_event["winner"] = player_winner
+			visual_event["loser"] = 1-player_winner
+			visual_event["killer"] = player_name if player_winner==0 else opponent_name
+			visual_event["victim"] = opponent_name if player_winner==0 else player_name
+			aim_live_session["last_event"] = visual_event
+		AimUI.refresh_live_duel(self)
+		await _wait_aim_live(AIM_ROUND_SECONDS)
 		await _advance_clock(Calendar.AIM_ROUND_MINUTES,true,[],true)
 		elapsed_minutes = Calendar.aim_duration(rounds.size())
 		aim_live_session["elapsed_minutes"] = elapsed_minutes
@@ -6735,7 +6749,7 @@ func _aim_play(cup: bool = false,challenge_id: String = "",money: bool = false) 
 		aim_live_session["duration_minutes"] = actual_duration
 		activity_progress = 100
 		AimUI.refresh_live_duel(self)
-		await _wait_aim_live(1.0)
+		await _wait_aim_live(AIM_RESULT_SECONDS)
 	var result: Dictionary = {}
 	if not raw_result.is_empty():
 		match session_kind:
