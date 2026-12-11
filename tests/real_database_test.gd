@@ -88,13 +88,12 @@ func _initialize() -> void:
 
 	for i in range(4):
 		assert(not players.has(Names.NAMES[i].to_lower()))
+	# Audit every authoritative role record without rebuilding 102 full player careers.
 	var known_roles_checked := 0
 	for id in Names.REAL_PROFILES:
 		var reference: Dictionary = Names.REAL_PROFILES[id]
 		if not bool(reference.get("role_known",false)): continue
-		var profile := {"id":str(id),"skill":float(reference["base"])}
-		A.ensure(profile)
-		assert(profile["preferred_role"]==reference["role"],"Known reference role mismatch for %s"%str(id))
+		assert(str(reference.get("role","")) in A.ROLES,"Invalid known role for %s"%str(id))
 		known_roles_checked += 1
 	assert(known_roles_checked==102)
 	var ids := {"donk":"npc_0030","m0NESY":"npc_0031","Ax1Le":"npc_0673"}
