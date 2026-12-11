@@ -67,6 +67,12 @@ func _initialize()->void:
 	var whole:=0
 	for window in planned_split["windows"]: whole+=floori(float(int(window["end"])-int(window["start"]))/90.0)
 	assert(whole==5)
+	assert(not S.has_session({"day":2,"windows":[]},2))
+	assert(not S.has_session({"day":2,"windows":[{"start":1200,"end":1260},{"start":1300,"end":1360}]},2))
+	assert(S.has_session({"day":2,"windows":[{"start":1260,"end":1350}]},2))
+	assert(not S.has_session({"day":2,"windows":[{"start":1260,"end":1350}]},3))
+	assert(not S.has_session({"day":2,"start":1400,"end":1500},2))
+	assert(S.has_session({"day":2,"start":1200,"end":1290},2))
 	print("PASS contiguous capacity: ",capacity_cases)
 	print("PASS intensive shift combinations: ",intensive_checked)
 	print("PASS shift planning across 1825 days: ",checked," pair-days; planned=",planned," no_overlap=",no_overlap)
