@@ -1433,7 +1433,7 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 	rival_heading.add_child(rival_heading_title)
 	rival_heading.add_child(label("%d соперников"%ids.size(),11,STUDIO_MUTE))
 	rival_box.add_child(label("Повторные встречи с одними и теми же игроками. Здесь сохраняется вся история независимо от фильтра слева.",12,STUDIO_MUTE,true))
-	var search := LineEdit.new()
+	var search := studio_field(LineEdit.new())
 	search.name="DMRivalSearch"
 	search.placeholder_text="Найти соперника по нику"
 	search.clear_button_enabled=true
@@ -1444,7 +1444,7 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 	filters.add_theme_constant_override("separation",7)
 	rival_box.add_child(filters)
 	filters.add_child(search)
-	var picker := OptionButton.new()
+	var picker := studio_picker(OptionButton.new())
 	picker.name="DMRivalPicker"
 	picker.clip_text=true
 	picker.custom_minimum_size.y=40
@@ -1454,7 +1454,7 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 	filters.add_child(picker)
 	var sort_line := row(rival_box,8)
 	sort_line.add_child(label("СОРТИРОВАТЬ",11,STUDIO_MUTE,true))
-	var sort_picker := OptionButton.new()
+	var sort_picker := studio_picker(OptionButton.new(),190)
 	sort_picker.name="DMRivalSort"
 	sort_picker.add_item("Больше дуэлей")
 	sort_picker.add_item("Больше встреч")
@@ -1817,12 +1817,12 @@ static func _comparison_card(ui,root: Control,s: Dictionary) -> void:
 	box.name = "DMCompare"
 	box.add_child(label("Реальные 15-минутные отрезки: та же карта, оружие, плотность и близкая сила соперников. Минимум 2 отрезка у каждого.",12,MUTED,true))
 	var controls := row(box,5)
-	var search := LineEdit.new()
+	var search := studio_field(LineEdit.new())
 	search.name = "DMCompareSearch"
 	search.placeholder_text = "Никнейм NPC"
 	search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	controls.add_child(search)
-	var picker := OptionButton.new()
+	var picker := studio_picker(OptionButton.new())
 	picker.name = "DMComparePlayer"
 	picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	picker.clip_text = true
@@ -1903,9 +1903,12 @@ static func studio_panel(parent: Control, fill: Color = STUDIO_SURFACE, accent: 
 	frame.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var skin := style(fill,accent,pad)
 	skin.set_corner_radius_all(10)
+	skin.shadow_color=Color("#080d16")
+	skin.shadow_size=6
+	skin.shadow_offset=Vector2(0,2)
 	frame.add_theme_stylebox_override("panel",skin)
 	parent.add_child(frame)
-	return stack(frame,6)
+	return stack(frame,7)
 
 static func studio_side(parent: Control, width: int = 335) -> VBoxContainer:
 	var body := studio_panel(parent,Color("#1b2130"))
@@ -1921,7 +1924,30 @@ static func studio_layout(ui,parent: Control) -> BoxContainer:
 	return layout
 
 static func studio_kicker(parent: Control, value: String, tint: Color = STUDIO_MINT) -> void:
-	parent.add_child(label(value,13,tint))
+	var heading := label(value,11,tint,true)
+	heading.add_theme_color_override("font_color",tint)
+	parent.add_child(heading)
+
+static func studio_field(field: LineEdit) -> LineEdit:
+	field.custom_minimum_size.y=maxf(field.custom_minimum_size.y,40.0)
+	field.add_theme_stylebox_override("normal",style(Color("#101a29"),Color("#34455d"),8))
+	field.add_theme_stylebox_override("focus",style(Color("#14263a"),STUDIO_MINT,8))
+	field.add_theme_stylebox_override("read_only",style(Color("#111722"),STUDIO_EDGE,8))
+	field.add_theme_color_override("font_color",STUDIO_INK)
+	field.add_theme_color_override("font_placeholder_color",STUDIO_MUTE)
+	return field
+
+static func studio_picker(picker: OptionButton, min_width: int = 0) -> OptionButton:
+	picker.custom_minimum_size.y=maxf(picker.custom_minimum_size.y,40.0)
+	if min_width>0: picker.custom_minimum_size.x=min_width
+	picker.clip_text=true
+	picker.add_theme_font_size_override("font_size",14)
+	picker.add_theme_stylebox_override("normal",style(Color("#101a29"),Color("#34455d"),8))
+	picker.add_theme_stylebox_override("hover",style(Color("#1b2b40"),STUDIO_VIOLET,8))
+	picker.add_theme_stylebox_override("pressed",style(Color("#20394a"),STUDIO_MINT,8))
+	picker.add_theme_color_override("font_color",STUDIO_INK)
+	picker.add_theme_color_override("font_hover_color",WHITE)
+	return picker
 
 static func studio_rule(parent: Control) -> void:
 	var line := ColorRect.new()
@@ -1932,8 +1958,16 @@ static func studio_rule(parent: Control) -> void:
 
 static func studio_button(parent: Control, value: String, cb: Callable, key: String, primary: bool = false) -> Button:
 	var button := action(parent,value,cb,key)
-	button.custom_minimum_size.y=39
-	button.add_theme_font_size_override("font_size",15)
+	button.custom_minimum_size.y=40
+	button.add_theme_font_size_override("font_size",14)
+	button.add_theme_stylebox_override("normal",style(Color("#202b3d"),Color("#40536c"),9))
+	button.add_theme_stylebox_override("hover",style(Color("#2a3950"),STUDIO_VIOLET,9))
+	button.add_theme_stylebox_override("pressed",style(Color("#17283a"),STUDIO_MINT,9))
+	button.add_theme_stylebox_override("disabled",style(Color("#171f2d"),Color("#2b3546"),9))
+	button.add_theme_color_override("font_color",STUDIO_INK)
+	button.add_theme_color_override("font_hover_color",WHITE)
+	button.add_theme_color_override("font_pressed_color",WHITE)
+	button.add_theme_color_override("font_disabled_color",STUDIO_MUTE)
 	if primary:
 		button.add_theme_stylebox_override("normal",style(STUDIO_MINT,STUDIO_MINT,9))
 		button.add_theme_stylebox_override("hover",style(Color("#a0f4e3"),STUDIO_MINT,9))
@@ -1984,19 +2018,38 @@ static func studio_illustration(parent: Control) -> void:
 	parent.add_child(visual)
 
 static func studio_tree(tree: Tree) -> void:
-	tree.add_theme_font_size_override("font_size",15)
-	tree.add_theme_font_size_override("title_button_font_size",13)
-	tree.add_theme_constant_override("v_separation",3)
-	tree.add_theme_stylebox_override("panel",style(Color("#111722"),STUDIO_EDGE,4))
+	tree.add_theme_font_size_override("font_size",14)
+	tree.add_theme_font_size_override("title_button_font_size",12)
+	tree.add_theme_constant_override("v_separation",4)
+	tree.add_theme_constant_override("h_separation",8)
+	tree.add_theme_stylebox_override("panel",style(Color("#101a29"),Color("#34465e"),6))
+	tree.add_theme_stylebox_override("selected",style(Color("#26364b"),STUDIO_MINT,4))
+	tree.add_theme_stylebox_override("selected_focus",style(Color("#26364b"),STUDIO_MINT,4))
+	tree.add_theme_stylebox_override("cursor",style(Color("#1c2b40"),STUDIO_VIOLET,4))
+	tree.add_theme_stylebox_override("cursor_unfocused",style(Color("#1b2637"),STUDIO_EDGE,4))
+	tree.add_theme_color_override("font_color",STUDIO_INK)
+	tree.add_theme_color_override("font_selected_color",WHITE)
+	tree.add_theme_color_override("title_button_color",STUDIO_MUTE)
+	tree.add_theme_color_override("title_button_pressed_color",STUDIO_MINT)
 	for key in ["title_button_normal","title_button_hover","title_button_pressed"]:
-		tree.add_theme_stylebox_override(key,style(Color("#222b3b"),STUDIO_EDGE,6))
+		tree.add_theme_stylebox_override(key,style(Color("#202c3e"),Color("#40536c"),7))
 
 static func _summary_values(parent: Control,ui,a: Array) -> void:
-	var metrics := row(parent,6)
+	var metrics: Control
+	if ui.get_viewport_rect().size.x<680.0:
+		var grid := GridContainer.new()
+		grid.columns=2
+		grid.add_theme_constant_override("h_separation",6)
+		grid.add_theme_constant_override("v_separation",6)
+		parent.add_child(grid)
+		metrics=grid
+	else:
+		metrics=row(parent,6)
 	for entry in [["K/D","%.2f"%(float(a[1])/maxf(1.0,float(a[2])))],["HS%","%.1f%%"%(100.0*float(a[3])/maxf(1.0,float(a[1])))],["K/min","%.2f"%(float(a[1])/maxf(1.0,float(a[0])))],["Часы","%.1f"%(float(a[0])/60.0)]]:
 		var cell := studio_panel(metrics,Color("#121823"),STUDIO_EDGE,8)
-		cell.add_child(label(str(entry[0]),13,STUDIO_MUTE))
-		cell.add_child(label(str(entry[1]) if int(a[0])>0 else "—",29,STUDIO_VIOLET))
+		cell.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		cell.add_child(label(str(entry[0]),11,STUDIO_MUTE))
+		cell.add_child(label(str(entry[1]) if int(a[0])>0 else "—",25,STUDIO_VIOLET))
 
 # Use the same recorded career ledger as the profile's weapon bars, not
 # session counts or the bounded recent history. No estimated legacy minutes.
@@ -2100,7 +2153,7 @@ static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
 	var c: Dictionary=ui.career
 	var directory := studio_panel(root,Color("#181e2a"),STUDIO_EDGE,7)
 	var compact_toolbar := ui.get_viewport_rect().size.x < 760.0
-	var search := LineEdit.new()
+	var search := studio_field(LineEdit.new())
 	search.name="DMProfileSearch"
 	search.placeholder_text="Поиск по никнейму"
 	search.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -2256,12 +2309,12 @@ static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
 		var chart_title := label("ДИНАМИКА",13,STUDIO_MINT)
 		chart_title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		chart_header.add_child(chart_title)
-		var metric := OptionButton.new()
+		var metric := studio_picker(OptionButton.new(),105)
 		metric.name="DMProfileMetric"
 		for value in ["K/min","HS%","Минуты"]: metric.add_item(value)
 		metric.custom_minimum_size.x=105
 		chart_header.add_child(metric)
-		var period := OptionButton.new()
+		var period := studio_picker(OptionButton.new(),105)
 		period.name="DMProfilePeriod"
 		for value in [7,30,90]: period.add_item("%d дн."%value)
 		period.custom_minimum_size.x=105
@@ -2290,12 +2343,17 @@ static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
 		chart_card.add_child(label("Дни без данных — пропуски на графике.",12,MUTED,true))
 		var recent := studio_panel(lower)
 		studio_kicker(recent,"ИСТОРИЯ / ПОСЛЕДНИЕ 7 АКТИВНЫХ ДНЕЙ")
-		var tree := _table(recent,["Дата","Оружие","min","K","D","K/D","HS%"],"DMProfileHistory",193)
+		var compact_history := ui.get_viewport_rect().size.x<760.0
+		var history_headers := ["Дата","Оружие","min","K/D"] if compact_history else ["Дата","Оружие","min","K","D","K/D","HS%"]
+		var tree := _table(recent,history_headers,"DMProfileHistory",193)
 		studio_tree(tree)
 		tree.set_column_expand_ratio(0,2)
 		tree.set_column_expand_ratio(1,2)
-		tree.set_column_custom_minimum_width(0,94)
-		tree.set_column_custom_minimum_width(1,88)
+		tree.set_column_custom_minimum_width(0,88 if compact_history else 94)
+		tree.set_column_custom_minimum_width(1,90 if compact_history else 88)
+		if compact_history:
+			tree.set_column_custom_minimum_width(2,52)
+			tree.set_column_custom_minimum_width(3,62)
 		var head := tree.create_item()
 		var days: Dictionary=s.get("profile_days",{}).get(id,{}).get("days",{})
 		var keys := days.keys()
@@ -2316,7 +2374,11 @@ static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
 				has_activity=true
 				var item := tree.create_item(head)
 				var weapon_name := str(weapon).strip_edges()
-				var values := [Calendar.date_text(int(key)),weapon_name if not weapon_name.is_empty() else "—",a[0],a[1],a[2],"%.2f"%(float(a[1])/maxf(1.0,float(a[2]))),_live_hs({"k":a[1],"hs":a[3]})]
+				var values: Array
+				if compact_history:
+					values=[Calendar.date_text(int(key)),weapon_name if not weapon_name.is_empty() else "—",a[0],"%.2f"%(float(a[1])/maxf(1.0,float(a[2])))]
+				else:
+					values=[Calendar.date_text(int(key)),weapon_name if not weapon_name.is_empty() else "—",a[0],a[1],a[2],"%.2f"%(float(a[1])/maxf(1.0,float(a[2]))),_live_hs({"k":a[1],"hs":a[3]})]
 				for j in range(values.size()): _cell(item,j,str(values[j]),STUDIO_VIOLET if j==1 else WHITE)
 			if has_activity: active_days+=1
 			if active_days>=7: break
@@ -2376,14 +2438,29 @@ static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
 static func _build_season(ui,root: Control,s: Dictionary) -> void:
 	var day := int(ui.career.get("day",1))
 	var first := Dates.month_bounds(day).x
+	var width := ui.get_viewport_rect().size.x
+	var banner := studio_panel(root,Color("#121f30"),Color("#3c5a70"),15)
+	var banner_row: BoxContainer = HBoxContainer.new() if width>=680.0 else VBoxContainer.new()
+	banner_row.add_theme_constant_override("separation",12)
+	banner.add_child(banner_row)
+	var banner_copy := stack(banner_row,4)
+	banner_copy.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	studio_kicker(banner_copy,"CYBERSHOKE  /  COMPETITION")
+	banner_copy.add_child(server_strong("Сезонная лига",26,WHITE,true))
+	banner_copy.add_child(label("Ежемесячный Deathmatch-рейтинг: результаты, стабильность и призовые.",13,STUDIO_MUTE,true))
+	var banner_period := stack(banner_row,3)
+	banner_period.custom_minimum_size.x=190
+	studio_kicker(banner_period,"ТЕКУЩИЙ СЕЗОН",STUDIO_VIOLET)
+	banner_period.add_child(server_strong(Dates.month_title(day,ui.ui_language),19,STUDIO_MINT,true))
+	banner_period.add_child(label("Результаты обновляются по мере игры.",11,STUDIO_MUTE,true))
 	var layout := studio_layout(ui,root)
 	var side := studio_side(layout,290)
-	studio_kicker(side,"CYBERSHOKE / COMPETITION")
-	side.add_child(label("Сезон DM",29,WHITE))
+	studio_kicker(side,"МОЯ ЛИГА")
+	side.add_child(label("Мой сезон",24,WHITE))
 	var filters := stack(side,8)
 	var card := studio_panel(layout)
 	studio_kicker(card,"ТОП ИГРОКОВ / DEATHMATCH",STUDIO_VIOLET)
-	var picker := OptionButton.new()
+	var picker := studio_picker(OptionButton.new())
 	picker.name="DMSeasonPicker"
 	picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	filters.add_child(picker)
@@ -2402,7 +2479,7 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 	for key in legacy_months:
 		picker.add_item(Dates.month_title(int(key),ui.ui_language)+" · "+"старые правила")
 		picker.set_item_metadata(picker.item_count-1,-int(key))
-	var search := LineEdit.new()
+	var search := studio_field(LineEdit.new())
 	search.name="DMSeasonSearch"
 	search.placeholder_text="Найти игрока"
 	search.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -2417,7 +2494,17 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 	fund_card.add_child(fund_value)
 	var fund_note := label("",12,STUDIO_MUTE,true)
 	fund_card.add_child(fund_note)
-	var prize_strip := row(fund_card,3)
+	var prize_strip: Control
+	if width>=760.0:
+		prize_strip=row(fund_card,4)
+	else:
+		var prize_grid := GridContainer.new()
+		prize_grid.columns=2
+		prize_grid.add_theme_constant_override("h_separation",5)
+		prize_grid.add_theme_constant_override("v_separation",5)
+		prize_grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		fund_card.add_child(prize_grid)
+		prize_strip=prize_grid
 	var pool_labels: Array[Label]=[]
 	for i in range(CareerDM.PRIZES.size()):
 		var slot := studio_panel(prize_strip,Color("#191f2a"),Color("#594d3b") if i==0 else STUDIO_EDGE,4)
@@ -2427,15 +2514,20 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 		pool_labels.append(prize_label)
 	var earned := label("",13,STUDIO_MINT,true)
 	fund_card.add_child(earned)
-	var podium := row(card)
+	var podium: Control
+	if width>=680.0:
+		podium=row(card,8)
+	else:
+		podium=stack(card,7)
 	var leaders: Array[Button]=[]
 	var leader_scores: Array[Label]=[]
 	var leader_prizes: Array[Label]=[]
 	for i in range(3):
 		var place := studio_panel(podium,Color("#30283a") if i==0 else Color("#202838"),Color("#aa8e58") if i==0 else STUDIO_EDGE,12)
-		place.add_child(label("#%02d  /  %s"%[i+1,"LEADER" if i==0 else "TOP 3"],14,Color("#ffcf83") if i==0 else STUDIO_MUTE))
+		place.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		place.add_child(label("#%02d  /  %s"%[i+1,"LEADER" if i==0 else "TOP 3"],12,Color("#ffcf83") if i==0 else STUDIO_MUTE))
 		var leader := studio_button(place,"—",func(): pass,"DMSeasonLeader%d"%i)
-		leader.add_theme_font_size_override("font_size",21)
+		leader.add_theme_font_size_override("font_size",18 if width<680.0 else 21)
 		leader.alignment=HORIZONTAL_ALIGNMENT_LEFT
 		ProfileHover.button(leader,STUDIO_MINT)
 		leader.pressed.connect(func():
@@ -2460,17 +2552,25 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 	var season_dates := label("",15,STUDIO_MUTE,true)
 	side.add_child(season_dates)
 	var month_bar := studio_bar(side,0.0,STUDIO_VIOLET)
-	var tree := _table(card,["#","Игрок","Статус","min","K/D","HS%","Очки","Призовые"],"DMSeasonBoard",360)
+	var compact_board := width<820.0
+	var board_headers := ["#","Игрок","Очки","Приз"] if compact_board else ["#","Игрок","Статус","min","K/D","HS%","Очки","Призовые"]
+	var tree := _table(card,board_headers,"DMSeasonBoard",360)
 	studio_tree(tree)
 	tree.select_mode=Tree.SELECT_ROW
 	ProfileHover.attach_tree(tree,1,STUDIO_MINT,true)
 	tree.set_column_expand(0,false)
-	tree.set_column_custom_minimum_width(0,44)
-	for col in [2,3,4,5,6,7]:
-		tree.set_column_expand(col,true)
-		tree.set_column_custom_minimum_width(col,86 if col==2 else 62)
-		tree.set_column_expand_ratio(col,1)
-	tree.set_column_expand_ratio(1,3)
+	tree.set_column_custom_minimum_width(0,34 if compact_board else 44)
+	if compact_board:
+		tree.set_column_custom_minimum_width(1,116)
+		tree.set_column_custom_minimum_width(2,64)
+		tree.set_column_custom_minimum_width(3,76)
+		tree.set_column_expand_ratio(1,3)
+	else:
+		for col in [2,3,4,5,6,7]:
+			tree.set_column_expand(col,true)
+			tree.set_column_custom_minimum_width(col,86 if col==2 else 62)
+			tree.set_column_expand_ratio(col,1)
+		tree.set_column_expand_ratio(1,3)
 	tree.set_column_title_alignment(1,HORIZONTAL_ALIGNMENT_LEFT)
 	var footer := row(card,7)
 	var page_info := label("",13,STUDIO_MUTE)
@@ -2560,18 +2660,26 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 			var item := tree.create_item(head)
 			var amount := int(amounts.get(id,0)) if closed else (CareerDM.prize(i+1) if prize_season else 0)
 			var reward_text := ("$%d"%amount+(" ✓" if paid.has(id) else " …" if closed else "")) if amount>0 else "—"
-			var values := [i+1,r["name"],member,int(a[0]),"%.2f"%(float(a[1])/maxf(1.0,float(a[2]))),"%.0f%%"%(100.0*float(a[3])/maxf(1.0,float(a[1]))),r["points"],reward_text]
-			for j in range(values.size()): _cell(item,j,str(values[j]),membership_color(member) if j==2 else (PURPLE if id=="you" else WHITE))
+			var values: Array
+			if compact_board:
+				values=[i+1,r["name"],r["points"],reward_text]
+			else:
+				values=[i+1,r["name"],member,int(a[0]),"%.2f"%(float(a[1])/maxf(1.0,float(a[2]))),"%.0f%%"%(100.0*float(a[3])/maxf(1.0,float(a[1]))),r["points"],reward_text]
+			for j in range(values.size()):
+				var tint := membership_color(member) if not compact_board and j==2 else (PURPLE if id=="you" else WHITE)
+				_cell(item,j,str(values[j]),tint)
 			item.set_metadata(0,id)
 			for col in range(tree.columns): item.set_selectable(col,true)
 			item.set_tooltip_text(1,"Открыть профиль DM")
 			item.set_text_alignment(1,HORIZONTAL_ALIGNMENT_LEFT)
 			item.set_icon(1,Art.account_avatar(ui.career,id))
 			item.set_icon_max_width(1,25)
-			item.set_custom_color(6,STUDIO_MINT)
-			item.set_custom_color(7,STUDIO_MINT if amount>0 and closed and paid.has(id) else (Color("#ffcf83") if amount>0 else STUDIO_MUTE))
+			var points_column := 2 if compact_board else 6
+			var prize_column := 3 if compact_board else 7
+			item.set_custom_color(points_column,STUDIO_MINT)
+			item.set_custom_color(prize_column,STUDIO_MINT if amount>0 and closed and paid.has(id) else (Color("#ffcf83") if amount>0 else STUDIO_MUTE))
 			if amount>0:
-				item.set_tooltip_text(7,"Начислено" if closed and paid.has(id) else ("Ожидает выплаты" if closed else "Прогноз, выплата в конце месяца"))
+				item.set_tooltip_text(prize_column,"Начислено" if closed and paid.has(id) else ("Ожидает выплаты" if closed else "Прогноз, выплата в конце месяца"))
 			if amount>0 or i<3 or id=="you":
 				for col in range(tree.columns): item.set_custom_bg_color(col,Color("#293047") if id=="you" else (Color("#30293a") if i==0 and amount>0 else Color("#202939")))
 				if amount>0: item.set_custom_color(0,Color("#ffcf83"))
