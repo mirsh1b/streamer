@@ -147,6 +147,16 @@ func load_career() -> Dictionary:
 		return {}
 	var restored := _with_defaults(parsed)
 	if restored.is_empty(): return {}
+	# Restore only missing, independently proven DARKNET indexes. Keep the
+	# exact original checkpoint before modifying the normalized career.
+	var index_repair := _dependency("res://scripts/darknet_index_repair.gd")
+	if index_repair==null: return {}
+	var missing: Dictionary=index_repair.call("plan",restored)
+	if not missing.is_empty():
+		if not _backup_before_migration(save_path,".pre_darknet_indexes_v1.bak",backup_source,source_digest):
+			push_error("Cannot protect original career before DARKNET index repair: "+save_path)
+			return {}
+		index_repair.call("apply",restored)
 	var services=load("res://scripts/darknet_service.gd")
 	if services!=null and services.has_legacy_loan_profiles(restored):
 		if not _backup_before_migration(save_path,".pre_loan_profile_v2.bak",backup_source,source_digest):
