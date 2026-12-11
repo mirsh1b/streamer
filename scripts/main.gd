@@ -169,7 +169,8 @@ var activity_return_page := ""
 var pro_live_session: Dictionary = {}
 var pro_live_stage := ""
 var pro_live_skip_requested := false
-const CLOCK_SPEEDS := [1.0, 2.0, 4.0, 8.0]
+const CLOCK_SPEEDS := [1.0, 2.0, 4.0, 8.0, 16.0, 32.0]
+const CLOCK_MAX_SPEED := 0.0 # No artificial delay; one exact 3-minute simulation step per rendered frame.
 const MORNING_SPEEDS := MorningSkipSpeed.SPEEDS
 const MORNING_STEP_INTERVAL := MorningSkipSpeed.STEP_INTERVAL
 var morning_speed := 1.0
@@ -184,6 +185,7 @@ const ROOM_CLOCK_SPEEDS := [0.5, 1.0, 2.0, 4.0, 8.0]
 const CLOCK_MINUTES_PER_SECOND := 5.0
 var clock_running := false
 var clock_speed := 1.0
+var clock_step_active := false
 var global_clock_status: Label
 var global_calendar_button: Button
 var clock_toggle_buttons: Array[Button] = []
@@ -4669,11 +4671,10 @@ func _advance_clock(minutes: int, occupied: bool = false, extra_excluded: Array 
 			for player in pending_lobby.get(side, []):
 				excluded.append(str(player["id"]))
 	excluded.append_array(party_ids)
-	var live_progress := Callable(self,"_advance_live_segment").bind(get_tree() if smooth else null)
-	if smooth:
-		await Calendar.advance(career,minutes,occupied,excluded,get_tree(),live_progress,{},settled_progress)
-	else:
-		Calendar.advance(career,minutes,occupied,excluded,null,live_progress,{},settled_progress)
+	# Always use the cooperative calendar path. Its 8 ms world slices keep the
+	# UI responsive while preserving every 3-minute boundary and event order.
+	var live_progress := Callable(self,"_advance_live_segment").bind(get_tree())
+	await Calendar.advance(career,minutes,occupied,excluded,get_tree(),live_progress,{},settled_progress)
 	Aim.expire(career)
 	# _refresh_clock below already refreshes the population snapshot.
 	_refresh_queue_count(not refresh_clock)
@@ -4748,15 +4749,16 @@ func _build_clock_controls(parent: Control, global: bool = false) -> void:
 	toggle.clip_text = false
 	clock_toggle_buttons.append(toggle)
 	parent.add_child(toggle)
-	for speed in CLOCK_SPEEDS:
-		var button := _button("%dx" % int(speed), Callable(self, "_set_clock_speed").bind(float(speed)), false)
-		button.name = ("GlobalTimeSpeed" if global else "LocalTimeSpeed") + str(int(speed))
+	for speed in CLOCK_SPEEDS + [CLOCK_MAX_SPEED]:
+		var caption := "MAX" if is_equal_approx(float(speed),CLOCK_MAX_SPEED) else "%dx" % int(speed)
+		var button := _button(caption, Callable(self, "_set_clock_speed").bind(float(speed)), false)
+		button.name = ("GlobalTimeSpeed" if global else "LocalTimeSpeed") + ("Max" if is_equal_approx(float(speed),CLOCK_MAX_SPEED) else str(int(speed)))
 		button.toggle_mode = true
 		button.custom_minimum_size = Vector2(42, 36)
 		if global:
 			CyberDesign.action(button,false,Color("#8cb3d7"))
 			button.add_theme_font_size_override("font_size",16)
-		button.tooltip_text = _t("TIME SPEED") + " %dx" % int(speed)
+		button.tooltip_text = _t("TIME SPEED") + " " + ("MAX · no artificial delay" if is_equal_approx(float(speed),CLOCK_MAX_SPEED) else "%dx" % int(speed))
 		button.set_meta("clock_speed", speed)
 		clock_speed_buttons.append(button)
 		parent.add_child(button)
@@ -4931,11 +4933,11 @@ func _set_morning_speed(speed: float) -> void:
 
 func _set_clock_speed(speed: float) -> void:
 	if _dm_clock_active():
-		if _dm_clock_available() and speed in CLOCK_SPEEDS:
+		if _dm_clock_available() and speed > 0.0 and speed in CLOCK_SPEEDS:
 			dm_speed = speed
 			_refresh_time_controls()
 		return
-	if not startup_complete or activity_busy or planner_running or not speed in CLOCK_SPEEDS:
+	if not startup_complete or activity_busy or planner_running or (speed != CLOCK_MAX_SPEED and not speed in CLOCK_SPEEDS):
 		return
 	if _playing_room():
 		_set_room_speed(speed)
@@ -5046,7 +5048,7 @@ func _process(delta: float) -> void:
 			get_node("/root/Soundtrack").call("request_quit")
 			return
 		_periodic_checkpoint()
-	if match_busy or activity_busy or planner_running or is_instance_valid(role_choice_window):
+	if match_busy or activity_busy or planner_running or clock_step_active or is_instance_valid(role_choice_window):
 		return
 	# Freeze the game clock while selecting rest; cancel leaves its prior running state intact.
 	if is_instance_valid(get_node_or_null("RestOptions")):
@@ -5061,15 +5063,24 @@ func _process(delta: float) -> void:
 	# All screens advance one full round-sized step. Same game-time rate,
 	# no five-round bursts on ordinary career pages.
 	var quantum := 3
-	var interval := float(quantum) / CLOCK_MINUTES_PER_SECOND
-	clock_accumulator = minf(clock_accumulator + delta * clock_speed, interval * 2.0)
-	# Do not combine a costly page rebuild and a simulation step in one frame.
-	# Keep accumulated time so the next frame can advance normally.
+	# MAX removes the real-time wait, not simulation boundaries: it advances
+	# one exact 3-minute step per frame and never runs overlapping mutations.
 	if _flush_live_page_refresh(): return
+	if is_equal_approx(clock_speed,CLOCK_MAX_SPEED):
+		_run_clock_step(quantum,true)
+		return
+	var interval := float(quantum) / CLOCK_MINUTES_PER_SECOND / maxf(0.01,clock_speed)
+	clock_accumulator = minf(clock_accumulator + delta, interval * 2.0)
 	if clock_accumulator < interval:
 		return
 	clock_accumulator -= interval
-	_advance_clock(quantum)
+	_run_clock_step(quantum,true)
+
+func _run_clock_step(minutes: int,smooth: bool=false) -> void:
+	if clock_step_active or closing_career or career.is_empty(): return
+	clock_step_active=true
+	await _advance_clock(minutes,false,[],smooth)
+	clock_step_active=false
 
 # Expensive ranking and history views update at real simulation boundaries,
 # not each rendered frame. Small live controls use their existing fast paths.
