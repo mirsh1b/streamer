@@ -1,7 +1,7 @@
 config_version=5
 [application]
 config/name="From faceit to legend Launcher"
-config/version="2.0"
+config/version="3.0"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="godot/app_userdata/NEXT ROUND Launcher"
 config/custom_user_dir_name.windows="Godot/app_userdata/NEXT ROUND Launcher"

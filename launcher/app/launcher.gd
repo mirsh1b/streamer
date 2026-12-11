@@ -191,7 +191,7 @@ func _self_number() -> int:
 
 func _self_product_version() -> String:
 	# Product identity is independent of CI's monotonic build sequence.
-	var version := str(ProjectSettings.get_setting("application/config/version","2.0"))
+	var version := str(ProjectSettings.get_setting("application/config/version","3.0"))
 	return "v"+version.get_slice(".",0)
 
 func _self_target() -> String:
