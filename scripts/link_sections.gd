@@ -1700,33 +1700,64 @@ static func communication_guide(ui, parent: Control) -> void:
 	if selected==5 or selected==4: _guide_mechanics(ui,body,selected==5,accent)
 	if selected==4: label(body,loc(ui,"Примеры сообщений","Message examples"),20,accent)
 	var bank = preload("res://scripts/npc_dialogue_situations.gd")
+	var search := LineEdit.new()
+	input_style(search)
+	search.placeholder_text=loc(ui,"Поиск по всем 35 темам…","Search all 35 topics…")
+	search.clear_button_enabled=true
+	body.add_child(search)
+	var results := label(body,"",13,MUTED)
 	var grid := GridContainer.new()
 	grid.columns=2 if ui.page_scroll.size.x>=1100 else 1
 	grid.add_theme_constant_override("h_separation",10)
 	grid.add_theme_constant_override("v_separation",10)
 	body.add_child(grid)
-	var number := 0
-	for item in group[3]:
-		number+=1
-		var topic: Dictionary=bank.TOPICS[item[0]]
-		var phrases: Array=topic["ru" if ui.ui_language=="ru" else "en"]
-		var phrase := str(phrases[0])
-		var tile := panel(grid,Color("#191f2d"))
-		var skin := style(Color("#191f2d"),accent.darkened(0.65))
-		skin.border_width_left=3
-		tile.get_parent().add_theme_stylebox_override("panel",skin)
-		tile.add_theme_constant_override("separation",7)
-		var heading := HBoxContainer.new()
-		tile.add_child(heading)
-		chip(heading,"%02d"%number,accent)
-		label(heading,loc(ui,"ПРИМЕР СООБЩЕНИЯ","MESSAGE EXAMPLE"),11,MUTED)
-		label(tile,phrase,18)
-		label(tile,loc(ui,"ЗАЧЕМ ПИСАТЬ","WHY ASK"),11,accent)
-		label(tile,loc(ui,item[1],item[2]),14,INK)
-		var copy := button(ui,tile,loc(ui,"Копировать вопрос  ›","Copy prompt  ›"),func(): DisplayServer.clipboard_set(phrase),accent)
-		copy.custom_minimum_size.y=38
-		copy.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-		copy.pressed.connect(func(): copy.text=loc(ui,"Скопировано ✓","Copied ✓"))
+	var render := func(value: String):
+		for child in grid.get_children():
+			grid.remove_child(child)
+			child.queue_free()
+		var query := value.strip_edges().to_lower()
+		var entries: Array=[]
+		for category in groups:
+			if query.is_empty() and category!=group: continue
+			for item in category[3]:
+				var topic: Dictionary=bank.TOPICS[item[0]]
+				var haystack := (str(item)+" "+str(topic["ru"])+" "+str(topic["en"])+" "+str(category[0])+" "+str(category[1])).to_lower()
+				if query.is_empty() or haystack.contains(query): entries.append([item,Color(category[2])])
+		results.text=loc(ui,"Найдено тем: %d","Topics found: %d")%entries.size() if not query.is_empty() else ""
+		results.visible=not query.is_empty()
+		var number := 0
+		for entry in entries:
+			var item: Array=entry[0]
+			var accent: Color=entry[1]
+			number+=1
+			var topic: Dictionary=bank.TOPICS[item[0]]
+			var phrases: Array=topic["ru" if ui.ui_language=="ru" else "en"]
+			var phrase := str(phrases[0])
+			var tile := panel(grid,Color("#191f2d"))
+			var skin := style(Color("#191f2d"),accent.darkened(0.65))
+			skin.border_width_left=3
+			tile.get_parent().add_theme_stylebox_override("panel",skin)
+			tile.add_theme_constant_override("separation",7)
+			var heading := HBoxContainer.new()
+			tile.add_child(heading)
+			chip(heading,"%02d"%number,accent)
+			label(heading,loc(ui,"ПРИМЕР СООБЩЕНИЯ","MESSAGE EXAMPLE"),11,MUTED)
+			label(tile,phrase,18)
+			label(tile,loc(ui,"ЗАЧЕМ ПИСАТЬ","WHY ASK"),11,accent)
+			label(tile,loc(ui,item[1],item[2]),14,INK)
+			var copy := button(ui,tile,loc(ui,"Копировать вопрос  ›","Copy prompt  ›"),func(): DisplayServer.clipboard_set(phrase),accent)
+			copy.custom_minimum_size.y=38
+			copy.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+			copy.pressed.connect(func(): copy.text=loc(ui,"Скопировано ✓","Copied ✓"))
+			if phrases.size()>1:
+				var alternate := str(phrases[1])
+				label(tile,loc(ui,"Другой вариант","Alternative wording"),12,MUTED)
+				var alt := button(ui,tile,alternate,func(): DisplayServer.clipboard_set(alternate),accent)
+				alt.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+				alt.tooltip_text=alternate
+				alt.pressed.connect(func(): alt.text=loc(ui,"Скопировано ✓","Copied ✓"))
+	search.text_changed.connect(render)
+	render.call("")
 	var note := panel(body,Color("#171c29"))
 	label(note,loc(ui,"Важно: общение не гарантирует ответ, приглашение в пати или прирост навыков. Не спамь одинаковыми вопросами.","Note: messaging does not guarantee a reply, party invitation or skill gain. Avoid repeating the same questions."),13,MUTED)
 
