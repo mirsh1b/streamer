@@ -191,6 +191,16 @@ void simulate(const double*p,const RoundRng&r,RoundTrace&out){
         const int flags=int(utility)|int(flash)*2|int(hs)*4;
         if(health[victim]>0){
             event(HIT,killer,victim,helper,flags,applied,-1);
+            // Return fire can chip the initiator, but never turns a disengagement into a kill.
+            if(health[killer]>1){
+                const double return_chance=std::clamp(0.22+rows[victim][17]*0.20,0.22,0.38);
+                if(r.f()<return_chance){
+                    int return_damage=r.range(12,24);
+                    if(rows[killer][2]!=0.0)return_damage=int(std::round(double(return_damage)*0.82));
+                    const int return_applied=std::min(health[killer]-1,return_damage);
+                    if(return_applied>0){health[killer]-=return_applied;event(HIT,victim,killer,-1,0,return_applied,-1);}
+                }
+            }
             retreat[killer]=0.35;retreat[victim]=1.0;
             last_killer=last_loser=last_victim=-1;
             ++step;decay_retreat();continue;

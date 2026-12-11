@@ -890,6 +890,18 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 			if health[victim] > 0:
 				deltas[killer]["damage"]+=actual_damage
 				_event(events,"hit",killer,victim,"%s hit %s for %d damage · target fell back"%[_name(killer),_name(victim),actual_damage],{"damage":actual_damage,"headshot":hs,"weapon":weapon,"helper":helper,"flash":flash})
+				# The tagged player can return fire, but a disengagement cannot kill either side.
+				if health[killer] > 1:
+					var return_headshot := _cheat_headshot(victim,str(players[victim]["weapon"]),float(players[victim]["condition_power"]))
+					var return_chance := clampf(0.22 + return_headshot*0.20,0.22,0.38)
+					if rng.randf() < return_chance:
+						var return_damage := rng.randi_range(12,24)
+						if bool(players[killer]["armor"]): return_damage=roundi(float(return_damage)*0.82)
+						var return_applied := mini(health[killer]-1,return_damage)
+						if return_applied>0:
+							health[killer]-=return_applied
+							deltas[victim]["damage"]+=return_applied
+							_event(events,"hit",victim,killer,"%s returned fire on %s for %d damage · both disengaged"%[_name(victim),_name(killer),return_applied],{"damage":return_applied,"weapon":players[victim]["weapon"],"return_fire":true})
 				retreat[killer]=0.35
 				retreat[victim]=1.0
 				last_killer=-1
