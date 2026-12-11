@@ -139,7 +139,7 @@ static func tab_bar(ui) -> void:
 		if not ui.faceit_workspace and key=="FACEIT":
 			continue
 		# Relationships are a subtab of FACEIT, not a second profile page.
-		if ui.faceit_workspace and key not in ["FACEIT","MODES","CHEMISTRY"] and not (key=="CAREER" and ui.profile_id!="you" and not str(ui.profile_id).begins_with("npc_alt_")):
+		if ui.faceit_workspace and key not in ["FACEIT","CHEMISTRY"] and not (key=="CAREER" and ui.profile_id!="you" and not str(ui.profile_id).begins_with("npc_alt_")):
 			continue
 		var caption := localized_text(ui,"PROFILE","ПРОФИЛЬ") if ui.faceit_workspace and key=="FACEIT" else str(tabs[key])
 		var button: Button = ui._button(caption,Callable(ui,"_set_profile_tab").bind(key),ui.profile_tab==key)

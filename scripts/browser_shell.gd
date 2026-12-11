@@ -658,6 +658,11 @@ func _address_entered(raw: String) -> void:
 		value = value.split("://",false,1)[1]
 	if value.begins_with("next-round.local/"):
 		value = value.trim_prefix("next-round.local/")
+	# Legacy career/profile bookmarks now open the LINK identity.
+	if value=="home/profile":
+		open_site("messages")
+		game.call("_open_link_identity","you")
+		return
 	# Keep the persisted site key for old saves and bookmarks.
 	if value=="link" or value.begins_with("link/"):
 		value="messages"+value.substr(4)

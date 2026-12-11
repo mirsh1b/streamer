@@ -928,7 +928,9 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 			ui.remove_meta("link_public_identity")
 			ui._open_career_page("NEWS"),PURPLE)
 	elif str(ui.get_meta("character_platform_return_LINK",{}).get("id",""))==id:
-		button(ui,parent,loc(ui,"← К профилю игрока","← Back to player profile"),func(): ui._return_from_character_platform("LINK",id),PURPLE)
+		button(ui,parent,loc(ui,"← Назад","← Back"),func(): ui._return_from_character_platform("LINK",id),PURPLE)
+	elif str(ui.get_meta("link_identity_origin",{}).get("id",""))==id:
+		button(ui,parent,loc(ui,"← К переписке","← Back to conversation"),func(): ui._back_from_link_identity(id),PURPLE)
 	else:
 		button(ui,parent,loc(ui,"← Мой LINK","← My LINK"),func(): ui._set_social_tab("LINK_PROFILE"),PURPLE)
 	var look := _npc_profile_look(person,id)
@@ -2199,7 +2201,7 @@ static func identity(ui, parent: Control) -> void:
 		public_identity(ui,parent,target)
 		return
 	if str(ui.get_meta("character_platform_return_LINK",{}).get("id",""))=="you":
-		button(ui,parent,loc(ui,"← К профилю игрока","← Back to player profile"),func(): ui._return_from_character_platform("LINK","you"),PURPLE)
+		button(ui,parent,loc(ui,"← Назад","← Back"),func(): ui._return_from_character_platform("LINK","you"),PURPLE)
 	var s:=Channels.state(ui.career)
 	var registered: bool=s["registered"]
 	var config: Variant=s.get("profile_style",{})

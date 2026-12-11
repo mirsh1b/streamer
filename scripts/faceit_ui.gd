@@ -1049,6 +1049,8 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	identity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(identity)
 	var nick: Button = ui._nickname_button(id,str(p["name"]),23 if link else 22,WHITE)
+	if link:
+		nick.tooltip_text=("Профиль LINK" if ui.ui_language=="ru" else "LINK profile") if ui._link_contact_has_identity(id) else "FACEIT"
 	nick.clip_text = true
 	nick.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	identity.add_child(nick)
@@ -1094,7 +1096,15 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	actions.add_child(invite)
 	if not joined and not reason.is_empty():
 		details.add_child(ui._label(ui._t(reason),11,MUTED,false))
-	actions.add_child(_link_button(ui,ui._t("OPEN PROFILE"),Callable(ui,"_open_profile").bind(id),false,Color("#a890ff")) if link else ui._button("OPEN PROFILE",Callable(ui,"_open_profile").bind(id),false))
+	var identity_available: bool=link and ui._link_contact_has_identity(id)
+	var profile_action: Button
+	if identity_available:
+		profile_action=_link_button(ui,"ПРОФИЛЬ LINK" if ui.ui_language=="ru" else "LINK PROFILE",Callable(ui,"_open_link_contact_profile").bind(id),false,Color("#a890ff"))
+	else:
+		profile_action=ui._button("Профиль FACEIT" if ui.ui_language=="ru" else "FACEIT PROFILE",Callable(ui,"_open_profile").bind(id,"FACEIT"),false)
+	profile_action.name="SocialOpenNativeProfile"
+	profile_action.disabled=busy
+	actions.add_child(profile_action)
 	var join_party: Button = _link_button(ui,ui._t("ASK TO JOIN PARTY"),Callable(ui,"_request_join_npc_party").bind(id),false,Color("#56dce2")) if link else ui._button("ASK TO JOIN PARTY",Callable(ui,"_request_join_npc_party").bind(id),false)
 	join_party.name = "AskJoinNpcParty"
 	join_party.disabled = busy or not ui.party_ids.is_empty() or status not in ["ONLINE","QUEUED FOR FACEIT"]
@@ -1859,6 +1869,10 @@ static func _open_connections(ui,id: String,kind: String) -> void:
 	window.popup_centered(Vector2i(mini(710,int(viewport.x*0.94)),mini(720,int(viewport.y*0.91))))
 
 static func profile(ui) -> void:
+	# The old career-person dossier is no longer a navigable screen.
+	if not ui.faceit_workspace:
+		ui._open_profile(ui.profile_id)
+		return
 	var id: String = ui.profile_id
 	var p := World.profile(ui.career, id)
 	if p.is_empty():

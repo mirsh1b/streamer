@@ -676,6 +676,11 @@ func _show_page(page_id: String) -> void:
 		return
 	if career.is_empty() or not is_instance_valid(page_container):
 		return
+	# Retire the generic profile route even for old direct links/history.
+	# FACEIT is the only workspace that renders PROFILE.
+	if page_id=="PROFILE" and not faceit_workspace:
+		_open_profile(profile_id)
+		return
 	# LIVE is an internal FACEIT route even when restored from a legacy career link.
 	if page_id == "LIVE":
 		if match_busy or activity_busy or role_selecting:
@@ -982,7 +987,7 @@ func _open_career_page(page_id: String) -> void:
 	if page_id=="FACEIT" and not faceit_workspace:
 		_faceit_enter_site()
 	elif page_id=="PROFILE":
-		_open_profile("you")
+		_open_link_identity("you")
 	else:
 		_show_page(page_id)
 
@@ -2861,6 +2866,12 @@ func _set_profile_tab(tab: String) -> void:
 		return
 	if faceit_workspace and tab not in ["FACEIT","SOCIAL","MODES","CHEMISTRY"] and not (tab=="CAREER" and profile_id!="you" and not profile_id.begins_with("npc_alt_")):
 		return
+	if not faceit_workspace:
+		_open_link_identity(profile_id)
+		return
+	if tab=="MODES":
+		_open_link_identity(profile_id)
+		return
 	# Keep old explicit social actions compatible with the unified FACEIT profile.
 	if faceit_workspace and tab=="SOCIAL":
 		profile_tab="FACEIT"
@@ -2872,25 +2883,36 @@ func _set_profile_tab(tab: String) -> void:
 	_show_page("PROFILE")
 
 
-# Shared nickname links select the profile belonging to the current workspace.
-# Explicit full-profile actions keep calling _open_profile directly.
+# Every nickname opens the native profile of its platform.
+# Explicit FACEIT account links stay separate from LINK identity links.
 func _open_context_profile(id: String, requested_tab: String = "") -> void:
-	if requested_tab.is_empty():
-		match active_page:
-			"CYBERSHOKE":
-				_dm_open_platform_profile(id)
-				return
-			"AIM":
-				_aim_open_platform_profile(id)
-				return
-			"SOCIAL":
-				# A nickname on the FACEIT friends page opens the same overview
-				# as one in the ladder. LINK retains its own social profile.
-				requested_tab = "FACEIT" if faceit_workspace else "SOCIAL"
-			"PRO_STATS":
-				set_meta("ProfileModes",0)
-				requested_tab = "MODES"
-	_open_profile(id,requested_tab)
+	if requested_tab=="FACEIT":
+		_open_profile(id,"FACEIT")
+		return
+	if faceit_workspace:
+		_open_profile(id,requested_tab)
+		return
+	match active_page:
+		"CYBERSHOKE":
+			_dm_open_platform_profile(id)
+			return
+		"AIM":
+			_aim_open_platform_profile(id)
+			return
+	_open_profile(id)
+
+# A FACEIT chat can contain an undisclosed alias or purchased account.
+# Do not route these to their physical owner's LINK profile.
+func _link_contact_has_identity(id: String) -> bool:
+	if id.is_empty() or id.begins_with("npc_alt_"): return false
+	var p := FaceitWorld.profile(career,id)
+	return not p.is_empty() and not bool(p.get("is_alias",false)) and (not bool(p.get("account_buyer",false)) or load("res://scripts/link_sections.gd").faceit_connection(career,p))
+
+func _open_link_contact_profile(id: String) -> void:
+	if _link_contact_has_identity(id):
+		_open_link_identity(id)
+	else:
+		_open_profile(id,"FACEIT")
 
 func _open_link_dm(id: String) -> void:
 	if career.is_empty() or id=="you" or match_busy or activity_busy or planner_running or dm_waiting or room_open or role_selecting: return
@@ -2928,8 +2950,11 @@ func _open_link_identity(id: String,expected_uid: String="") -> void:
 	# FACEIT-to-LINK navigation requires an authorized current connection.
 	if faceit_workspace and not from_alias and not load("res://scripts/link_sections.gd").faceit_connection(career,person): return
 	if match_busy or activity_busy or planner_running or dm_waiting or room_open or role_selecting:
-		_preview_profile(id)
 		return
+	if not faceit_workspace and active_page=="SOCIAL" and social_tab!="LINK_PROFILE":
+		set_meta("link_identity_origin",{"id":id,"tab":social_tab,"peer":link_dm_peer,"contact":social_contact_id,"scroll":page_scroll.scroll_vertical if is_instance_valid(page_scroll) else 0})
+	elif active_page!="SOCIAL":
+		if has_meta("link_identity_origin"): remove_meta("link_identity_origin")
 	if from_alias:
 		_remember_character_platform("LINK",source_slot)
 		var back: Dictionary=get_meta("character_platform_return_LINK",{})
@@ -2948,7 +2973,35 @@ func _open_link_identity(id: String,expected_uid: String="") -> void:
 	_show_page("SOCIAL")
 	if is_instance_valid(page_scroll): page_scroll.set_deferred("scroll_vertical",0)
 
+func _back_from_link_identity(id: String) -> void:
+	if match_busy or activity_busy or planner_running: return
+	var origin: Dictionary=get_meta("link_identity_origin",{})
+	if origin.get("id","")!=id: return
+	remove_meta("link_identity_origin")
+	if has_meta("link_public_identity"): remove_meta("link_public_identity")
+	social_tab=str(origin.get("tab","LINK_DM"))
+	link_dm_peer=str(origin.get("peer",""))
+	social_contact_id=str(origin.get("contact",""))
+	_show_page("SOCIAL")
+	if is_instance_valid(page_scroll): page_scroll.set_deferred("scroll_vertical",int(origin.get("scroll",0)))
+
 func _open_profile(id: String, requested_tab: String = "") -> void:
+	# Legacy callers default to LINK outside FACEIT; explicit account
+	# requests and anonymous accounts must stay on the FACEIT platform.
+	if career.is_empty() or id.is_empty(): return
+	var target := FaceitWorld.profile(career,id)
+	if target.is_empty(): return
+	if not faceit_workspace and requested_tab!="FACEIT" and _link_contact_has_identity(id):
+		_open_link_identity(id)
+		return
+	if not faceit_workspace:
+		if match_busy or activity_busy or planner_running or dm_waiting or room_open or role_selecting: return
+		if not FaceitAccounts.signed_in(career):
+			_faceit_enter_site()
+			return
+		set_meta("faceit_profile_origin",{"page":active_page,"social_tab":social_tab,"peer":link_dm_peer,"contact":social_contact_id,"identity":str(get_meta("link_public_identity","you")),"scroll":page_scroll.scroll_vertical if is_instance_valid(page_scroll) else 0})
+		faceit_workspace=true
+		faceit_login_required=false
 	if has_meta("profile_match_return") and get_meta("profile_match_return").get("target","")!=id: remove_meta("profile_match_return")
 	if career.is_empty() or id.is_empty() or FaceitWorld.profile(career,id).is_empty():
 		return
@@ -2958,8 +3011,8 @@ func _open_profile(id: String, requested_tab: String = "") -> void:
 		return
 	if active_page!="PROFILE":
 		profile_return_scroll = page_scroll.scroll_vertical if is_instance_valid(page_scroll) else 0
-	profile_tab = "FACEIT" if faceit_workspace else "ATTRIBUTES"
-	if requested_tab in ["FACEIT","SOCIAL","CAREER","MODES","CHEMISTRY"]:
+	profile_tab = "FACEIT"
+	if requested_tab in ["FACEIT","SOCIAL","CAREER","CHEMISTRY"]:
 		profile_tab = requested_tab
 	if requested_tab == "RIVAL":
 		profile_tab = "SOCIAL"
@@ -2976,8 +3029,22 @@ func _open_profile(id: String, requested_tab: String = "") -> void:
 func _back_from_profile() -> void:
 	if match_busy or activity_busy or planner_running or active_page!="PROFILE":
 		return
-	if faceit_workspace and _return_from_character_platform("FACEIT",profile_id): return
+	if faceit_workspace and _return_from_character_platform("FACEIT",profile_id):
+		if has_meta("faceit_profile_origin"): remove_meta("faceit_profile_origin")
+		return
 	if has_meta("profile_match_return") and load("res://scripts/profile_match_details_ui.gd").return_to_match(self): return
+	if has_meta("faceit_profile_origin"):
+		var origin: Dictionary=get_meta("faceit_profile_origin")
+		remove_meta("faceit_profile_origin")
+		faceit_workspace=false
+		faceit_login_required=false
+		social_tab=str(origin.get("social_tab","LINK_DM"))
+		link_dm_peer=str(origin.get("peer",""))
+		social_contact_id=str(origin.get("contact",""))
+		set_meta("link_public_identity",str(origin.get("identity","you")))
+		_show_page(str(origin.get("page","OVERVIEW")))
+		if is_instance_valid(page_scroll): page_scroll.set_deferred("scroll_vertical",int(origin.get("scroll",0)))
+		return
 	var destination := profile_return
 	var scroll := profile_return_scroll
 	_show_page(destination)
@@ -3047,7 +3114,7 @@ func _preview_profile(id: String) -> void:
 	var stats := FaceitWorld.stats(person)
 	var dialog := AcceptDialog.new()
 	dialog.name = "QuickPlayerProfile"
-	dialog.title = str(person.get("name",id))
+	dialog.title = "FACEIT · "+str(person.get("name",id))
 	# A quick account preview cannot expose the hidden operator's age, role,
 	# or internal skill. Only the controlled player sees their exact OVR.
 	var identity_visible: bool=id=="you" or (not id.begins_with("npc_alt_") and not bool(person.get("is_alias",false)) and ((not faceit_workspace and not match_busy and not room_open) or load("res://scripts/link_sections.gd").faceit_connection(career,person)))
@@ -3064,11 +3131,11 @@ func _preview_profile(id: String) -> void:
 	dialog.canceled.connect(dialog.queue_free)
 	dialog.close_requested.connect(dialog.queue_free)
 	if not match_busy and not activity_busy and not planner_running and not dm_waiting:
-		dialog.add_button("Полный профиль" if ui_language=="ru" else "Full profile",true,"profile")
+		dialog.add_button("Профиль FACEIT" if ui_language=="ru" else "FACEIT profile",true,"profile")
 		dialog.custom_action.connect(func(action: String):
 			if action=="profile":
 				dialog.queue_free()
-				_open_profile(id))
+				_open_profile(id,"FACEIT"))
 	add_child(dialog)
 	dialog.popup_centered(Vector2i(420,230))
 
