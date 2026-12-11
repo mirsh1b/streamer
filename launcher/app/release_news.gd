@@ -49,8 +49,10 @@ static func render(ui, parent: Control, manifest: Dictionary, page: int, offline
 	var items := entries(manifest.get("news",[]))
 	var count := page_count(items)
 	page=clampi(page,0,count-1)
-	var header: Label=ui.label(("Последняя известная сборка · " if offline else "Актуальная сборка · ")+(BuildInfo.title(manifest) if not manifest.is_empty() else "нет данных"),Rect2(35,82,1450,35),20,ui.ORANGE,true,parent)
+	var header: Label=ui.label(("Последняя известная · " if offline else "Новости игры · ")+(BuildInfo.title(manifest) if not manifest.is_empty() else "нет данных"),Rect2(35,82,1450,35),20,ui.ORANGE,true,parent)
 	header.name="NewsBuild"
+	header.mouse_filter=Control.MOUSE_FILTER_PASS
+	header.tooltip_text=BuildInfo.tooltip(manifest) if not manifest.is_empty() else ""
 	ui.label("Важные изменения для игроков  ·  "+("Сохранённая лента" if offline else "История обновлений"),Rect2(35,120,1450,30),16,ui.MUTED,false,parent)
 	var scroll := ScrollContainer.new()
 	scroll.name="NewsScroll"

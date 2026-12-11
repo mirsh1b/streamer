@@ -40,16 +40,21 @@ static func date_text(value: String) -> String:
 	var display := Time.get_datetime_dict_from_unix_time(utc+10800)
 	return "%02d.%02d.%04d %02d:%02d:%02d UTC+3"%[display["day"],display["month"],display["year"],display["hour"],display["minute"],display["second"]]
 
+# The stable publisher number is the sole public game version. EXE numbers
+# belong to a different CI sequence and must never be substituted for it.
 static func title(m: Dictionary) -> String:
-	var info:=metadata(m)
-	var n:=int(info["build_number"])
-	var stable:=int(info["stable_number"])
-	var result:="EXE №%d"%n if n>0 else "EXE: номер неизвестен"
-	if stable>0: result+=" · Stable №%d"%stable
-	return result
+	var stable := int(metadata(m)["stable_number"])
+	if stable>0: return "Версия №%d"%stable
+	var commit := str(m.get("commit",""))
+	if commit.length()==40 and commit.is_valid_hex_number(false):
+		return "Архивная версия · "+commit.left(7)
+	return "Версия неизвестна"
 
 static func caption(m: Dictionary) -> String:
 	return title(m)+"\n"+date_text(str(metadata(m)["built_at"]))
 
 static func tooltip(m: Dictionary) -> String:
-	return caption(m)+"\nКоммит: "+str(m.get("commit",""))+"\nВремя завершения экспорта (UTC+3). Stable — номер публикации, EXE — номер сборки игры."
+	var info := metadata(m)
+	var n := int(info["build_number"])
+	var technical := "№%d"%n if n>0 else "неизвестен"
+	return caption(m)+"\nКоммит: "+str(m.get("commit",""))+"\nТехническая сборка EXE: "+technical+"\nВремя завершения экспорта (UTC+3). Номер версии игры присваивается при публикации Stable."

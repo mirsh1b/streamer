@@ -470,7 +470,8 @@ func build() -> void:
 		nav.append(item)
 	self_version = label("Лаунчер · "+_self_product_version(),Rect2(1240,28,270,25),16,WHITE,true)
 	self_version.name="LauncherProductVersion"
-	self_version.tooltip_text="Версия продукта: "+_self_product_version()+" · Внутренняя сборка №%d"%_self_number()
+	self_version.mouse_filter=Control.MOUSE_FILTER_PASS
+	self_version.tooltip_text="Версия лаунчера: "+_self_product_version()+" · Техническая сборка №%d"%_self_number()
 	var edition := panel(Rect2(1518,27,87,27),"332219","8e502c")
 	var edition_label := label(_self_product_version().to_upper(),Rect2(4,1,79,25),15,Color("ffb783"),true,edition)
 	edition_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -600,7 +601,7 @@ func build() -> void:
 	featured.name="LauncherFeaturedNews"
 	news_meta=label("01 / ПОСЛЕДНЕЕ ОБНОВЛЕНИЕ",Rect2(16,8,435,28),13,Color("ffad79"),true,featured)
 	news_meta.name="LauncherNewsMeta"
-	news_title = label("Последняя сборка",Rect2(16,40,435,45),23,WHITE,true,featured)
+	news_title = label("Последняя версия игры",Rect2(16,40,435,45),23,WHITE,true,featured)
 	news_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	news_body = label("Проверка релизов покажет доступную версию игры.",Rect2(16,87,435,45),17,Color("f4e3d6"),true,featured)
 	news_body.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -649,8 +650,10 @@ func build() -> void:
 		if node!=null: home_controls.append(node)
 	var footer := panel(Rect2(40,878,1584,22),"0d1014","252933")
 	label("NEXT ROUND  /  ЛОКАЛЬНАЯ КАРЬЕРА",Rect2(12,1,640,20),12,MUTED,true,footer)
-	var footer_build := label("%s  ·  Сборка №%d"%[_self_product_version(),_self_number()],Rect2(650,1,420,20),12,MUTED,false,footer)
+	var footer_build := label("Лаунчер "+_self_product_version(),Rect2(650,1,420,20),12,MUTED,false,footer)
 	footer_build.name="LauncherFooterVersion"
+	footer_build.mouse_filter=Control.MOUSE_FILTER_PASS
+	footer_build.tooltip_text="Техническая сборка лаунчера №%d"%_self_number()
 	footer_build.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	var footer_help := label("Tab — навигация   ·   Esc — главная",Rect2(1072,1,500,20),12,MUTED,false,footer)
 	footer_help.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
@@ -986,7 +989,7 @@ func refresh() -> void:
 	connection.add_theme_color_override("font_color",GREEN if online else MUTED)
 	var feed := news_source()
 	var items: Array=feed.get("news",[])
-	news_title.text=BuildInfo.title(feed) if not feed.is_empty() else "Последняя сборка"
+	news_title.text=BuildInfo.title(feed) if not feed.is_empty() else "Последняя версия игры"
 	news_body.text=str(items[0]["title"]) if not items.is_empty() else "Важные изменения появятся в новостях."
 	news_meta.text="01 / ПОСЛЕДНЕЕ ОБНОВЛЕНИЕ" if items.is_empty() else str(items[0]["category"]).to_upper()+"  /  "+News.date_caption(str(items[0]["date"]))
 	news_body.tooltip_text=str(items[0]["title"]) if not items.is_empty() else ""

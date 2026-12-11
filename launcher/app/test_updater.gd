@@ -63,9 +63,13 @@ func _initialize() -> void:
 	call_deferred("run")
 func run() -> void:
 	assert(OS.has_environment("NR_LAUNCHER_TEST"),"Use an isolated user data directory")
-	assert(BuildInfo.caption({"build_number":463,"stable_number":520,"built_at":"2026-12-10T05:20:02Z"})=="EXE №463 · Stable №520\n10.12.2026 08:20:02 UTC+3")
-	assert(BuildInfo.caption({"commit":"f1065afa00d45fb6c677eecfdefa6715b4fd5278"})=="EXE №259\n09.12.2026 19:12:48 UTC+3")
-	assert(BuildInfo.caption({"commit":"unknown"})=="EXE: номер неизвестен\nВремя сборки неизвестно")
+	assert(BuildInfo.caption({"build_number":463,"stable_number":520,"built_at":"2026-12-10T05:20:02Z"})=="Версия №520\n10.12.2026 08:20:02 UTC+3")
+	assert(BuildInfo.caption({"commit":"f1065afa00d45fb6c677eecfdefa6715b4fd5278"})=="Архивная версия · f1065af\n09.12.2026 19:12:48 UTC+3")
+	assert(BuildInfo.caption({"commit":"unknown"})=="Версия неизвестна\nВремя сборки неизвестно")
+	assert(BuildInfo.title({"build_number":1015,"stable_number":1063})=="Версия №1063")
+	assert(BuildInfo.title({"build_number":1016,"stable_number":1063})=="Версия №1063")
+	assert(BuildInfo.title({"commit":"a".repeat(40),"build_number":1015,"stable_number":"1063"})=="Архивная версия · aaaaaaa")
+	assert(BuildInfo.tooltip({"build_number":1015,"stable_number":1063}).contains("Техническая сборка EXE: №1015"))
 	assert(BuildInfo.number(-1)==0 and BuildInfo.number(1.5)==0 and BuildInfo.number("520")==0)
 	assert(BuildInfo.date_text("2026-12-10T25:20:02Z")=="Время сборки неизвестно")
 	assert(BuildInfo.date_text("2026-12-31T23:59:59Z")=="01.01.2027 02:59:59 UTC+3")
@@ -75,14 +79,15 @@ func run() -> void:
 	first["build_number"]=259
 	first["built_at"]="2026-12-09T16:12:48Z"
 	second["build_number"]=434
+	second["stable_number"]=520
 	second["built_at"]="2026-12-10T05:20:02Z"
 	assert(U.valid(first) and U.verify(first))
 	assert(not U.valid({"commit":"../bad","files":{}}))
 	assert(U.activate(first) and U.installed()["commit"]==first["commit"])
 	assert(U.activate(second) and U.installed()["commit"]==second["commit"])
 	assert(U.read("user://current.bak")["commit"]==first["commit"])
-	assert(BuildInfo.caption(U.installed())=="EXE №434\n10.12.2026 08:20:02 UTC+3")
-	assert(BuildInfo.caption(U.read("user://current.bak"))=="EXE №259\n09.12.2026 19:12:48 UTC+3")
+	assert(BuildInfo.caption(U.installed())=="Версия №520\n10.12.2026 08:20:02 UTC+3")
+	assert(BuildInfo.caption(U.read("user://current.bak"))=="Архивная версия · aaaaaaa\n09.12.2026 19:12:48 UTC+3")
 	var f := FileAccess.open(U.directory(second).path_join("NextRound.exe"),FileAccess.WRITE)
 	f.store_string("BAD")
 	f.close()

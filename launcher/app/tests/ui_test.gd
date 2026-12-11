@@ -137,10 +137,13 @@ func run() -> void:
 	await click("ServicesCheck")
 	await idle()
 	assert(app.selected_tab==0 and app.online and app.remote["commit"]=="a".repeat(40))
-	assert(app.available_label.text=="EXE №259 · Stable №520\n10.12.2026 08:20:02 UTC+3")
+	assert(app.available_label.text=="Версия №520\n10.12.2026 08:20:02 UTC+3")
+	assert(app.available_label.tooltip_text.contains("Техническая сборка EXE: №259"))
+	assert(app.news_title.text=="Версия №520")
 	assert(app.find_child("Play",true,false).disabled)
 	assert(app.self_version.text=="Лаунчер · v2" and app._self_number()==1)
-	assert(app.find_child("LauncherFooterVersion",true,false).text=="v2  ·  Сборка №1")
+	assert(app.find_child("LauncherFooterVersion",true,false).text=="Лаунчер v2")
+	assert(app.find_child("LauncherFooterVersion",true,false).tooltip_text=="Техническая сборка лаунчера №1")
 	assert(SelfUpdater.product_label({"product_major":2})=="v2")
 	assert(SelfUpdater.product_label({})=="")
 	assert(SelfUpdater.product_label({"product_major":"2"})=="")
@@ -177,6 +180,7 @@ func run() -> void:
 	app.online=false
 	app.refresh()
 	assert(app.find_child("NewsBuild",true,false).text.begins_with("Последняя известная"))
+	assert(app.find_child("NewsBuild",true,false).text.contains("Версия №520"))
 	assert(app.find_child("NewsPageCounter",true,false).text=="1 / 2")
 	app.remote=saved_remote
 	app.online=true
@@ -226,7 +230,7 @@ func run() -> void:
 		assert(not app.play.disabled and app.status.text.contains("Запуск отменён"))
 		assert(U.verify(app.local),"Cancelling must not touch the installed files")
 		print("PASS: stalled launch explicit cancellation, retry and direct folder recovery")
-	assert(app.installed_label.text=="EXE №259 · Stable №520\n10.12.2026 08:20:02 UTC+3" and app.available_label.text==app.installed_label.text)
+	assert(app.installed_label.text=="Версия №520\n10.12.2026 08:20:02 UTC+3" and app.available_label.text==app.installed_label.text)
 	assert(app.installed_label.tooltip_text.contains("Коммит: "+"a".repeat(40)) and app.installed_label.tooltip_text.begins_with(app.installed_label.text))
 	assert(app.available_label.get_theme_color("font_color")==Color("55d578"))
 	assert(not app.update_available())
@@ -302,7 +306,7 @@ func run() -> void:
 	await click("CheckUpdates")
 	await idle()
 	assert(app.update_available())
-	assert(app.installed_label.text=="EXE №259 · Stable №520\n10.12.2026 08:20:02 UTC+3" and app.available_label.text=="EXE №260 · Stable №521\n10.12.2026 08:20:02 UTC+3")
+	assert(app.installed_label.text=="Версия №520\n10.12.2026 08:20:02 UTC+3" and app.available_label.text=="Версия №521\n10.12.2026 08:20:02 UTC+3")
 	assert(app.available_label.tooltip_text.contains("Коммит: "+"b".repeat(40)))
 	assert(app.available_label.get_theme_color("font_color")==Color("ff5700"))
 	# Both version captions contain two lines. Keep their full rendered
@@ -344,7 +348,7 @@ func run() -> void:
 	assert(automatic["reason"]=="update" and automatic["name"]!=backup["name"])
 	assert(FileAccess.get_file_as_string(app.backup_path().path_join(automatic["name"]).path_join("careers/career_1.json"))=="QA career before update")
 	assert(FileAccess.get_file_as_string(save_file)=="QA career before update")
-	assert(app.installed_label.text=="EXE №260 · Stable №521\n10.12.2026 08:20:02 UTC+3")
+	assert(app.installed_label.text=="Версия №521\n10.12.2026 08:20:02 UTC+3")
 	assert(app.download_total==int(app.local["files"]["NextRound.pck"]["size"]),"Identical EXE was downloaded again")
 	if OS.has_environment("NR_TEST_RANGES"):
 		assert(app.range_successes==1,"Parallel range transfer was not used")
