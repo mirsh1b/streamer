@@ -222,6 +222,14 @@ static func _team(entry: Dictionary) -> String:
 	var m: Dictionary = entry["match"]
 	return str(m["a"] if int(entry["row"][Stats.SIDE]) == 0 else m["b"])
 
+# Semantic colors are presentation only; never alter recorded statistics.
+static func _stat_ink(value: float, thresholds: Array) -> Color:
+	var colors := [Color("#ef7885"),Color("#e9ad72"),Color("#aabed1"),Color("#62d5a5"),Color("#91f5bd")]
+	var band := 0
+	for boundary in thresholds:
+		if value>=float(boundary): band+=1
+	return colors[band]
+
 static func _render(ui, parent: Control, played: Array, tag: String) -> void:
 	for child in parent.get_children():
 		parent.remove_child(child)
@@ -243,11 +251,14 @@ static func _render(ui, parent: Control, played: Array, tag: String) -> void:
 	grid.add_theme_constant_override("v_separation",8)
 	parent.add_child(grid)
 	var wr := 100.0 * float(s["wins"]) / float(s["maps"])
-	for spec in [[loc(ui,"MAPS","КАРТЫ"),str(s["maps"])],["RATING","%.2f"%float(s["rating"])],["K/D","%.2f"%float(s["kd"])],["ADR","%.1f"%float(s["adr"])],["KAST","%.1f%%"%float(s["kast"])],["WR","%.1f%%"%wr]]:
+	for spec in [[loc(ui,"MAPS","КАРТЫ"),str(s["maps"]),CYAN],["RATING","%.2f"%float(s["rating"]),_stat_ink(float(s["rating"]),[0.85,1.0,1.15,1.35])],["K/D","%.2f"%float(s["kd"]),_stat_ink(float(s["kd"]),[0.75,0.95,1.15,1.5])],["ADR","%.1f"%float(s["adr"]),_stat_ink(float(s["adr"]),[55.0,70.0,85.0,105.0])],["KAST","%.1f%%"%float(s["kast"]),_stat_ink(float(s["kast"]),[55.0,65.0,75.0,85.0])],["WR","%.1f%%"%wr,_stat_ink(wr,[35.0,45.0,55.0,65.0])]]:
 		var tile := PanelContainer.new()
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tile.custom_minimum_size.x = 104
-		tile.add_theme_stylebox_override("panel",ui._make_style(Color("#192733"),Color("#304553"),6))
+		var ink: Color=spec[2]
+		var skin: StyleBoxFlat=ui._make_style(Color("#102131").lerp(ink,0.07),Color("#274154").lerp(ink,0.35),7)
+		skin.border_width_left=3
+		tile.add_theme_stylebox_override("panel",skin)
 		grid.add_child(tile)
 		var inset := MarginContainer.new()
 		for side in ["top","bottom","left","right"]:
@@ -257,5 +268,5 @@ static func _render(ui, parent: Control, played: Array, tag: String) -> void:
 		cell.add_theme_constant_override("separation",3)
 		inset.add_child(cell)
 		cell.add_child(ui._label(str(spec[0]),13,MUTED,true))
-		cell.add_child(ui._label(str(spec[1]),23,CYAN if spec[0] == "RATING" else WHITE,true))
+		cell.add_child(ui._label(str(spec[1]),25,ink,true))
 	parent.add_child(ui._label(("K / D / A: %d / %d / %d") % [s["kills"],s["deaths"],s["assists"]],12,MUTED,false))
