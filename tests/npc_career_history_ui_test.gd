@@ -65,8 +65,11 @@ func _run() -> void:
 	p["elo"]=1150
 	p["skill"]=46.0
 	for key in p["development"]["attributes"]: p["development"]["attributes"][key]=46.0
+	# Replace only this isolated QA NPC's generated match list so the 20-row
+	# pagination assertion is independent of prehistory overlap/deduplication.
+	p["history"]=[]
 	H.match_result(p,{"rating":2.1,"map":"MIRAGE","score":"13:9","kills":32,"deaths":12,"assists":7},29,"FACEIT")
-	for i in range(10): H.match_result(p,{"rating":1.0+i*0.05,"map":"NUKE","score":"13:8","kills":20+i,"deaths":12,"assists":4},20+i,"FACEIT")
+	for i in range(19): H.match_result(p,{"rating":1.0+i*0.05,"map":"NUKE","score":"13:8","kills":20+i,"deaths":12,"assists":4},10+i,"FACEIT")
 	p["career_chronicle"]["phases"]=[[1,"FOCUSED"],[15,"SETBACK"],[24,"NORMAL"]]
 	game.call("_open_career_page","FACEIT")
 	var login := game.find_child("FaceitLogin_main",true,false) as Button
