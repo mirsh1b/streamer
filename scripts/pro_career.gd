@@ -725,29 +725,27 @@ static func average(players: Array) -> float:
 
 const ProGame = preload("res://scripts/pro_game_skill.gd")
 
-static func play(c: Dictionary, trial_match: bool, seed_value: int = -1, advance_day: bool = true, clocked: bool=false) -> bool:
-	if Injuries.blocked(c,int(c.get("day",1))): return false
+static func prepare_live(c: Dictionary,trial_match: bool,seed_value: int=-1,clocked: bool=false) -> Dictionary:
+	if Injuries.blocked(c,int(c.get("day",1))): return {}
 	var s := state(c)
 	var deal: Dictionary = s["trial"] if trial_match else s["contract"]
-	if deal.is_empty():
-		return false
+	if deal.is_empty(): return {}
 	if trial_match:
-		if bool(deal.get("offer", false)) or int(c["day"]) >= int(deal["expires"]):
-			return false
-	elif int(s["bench_since"]) > 0 or int(c["day"]) >= int(deal["end"]):
-		return false
+		if bool(deal.get("offer",false)) or int(c["day"])>=int(deal["expires"]): return {}
+	elif int(s["bench_since"])>0 or int(c["day"])>=int(deal["end"]):
+		return {}
 	var ours := team(str(deal["tag"]),c)
-	if ours.is_empty():
-		return false
+	if ours.is_empty(): return {}
 	var tier := TIERS.find(ours["tier"])
 	var rivals: Array = GameData.scene_rosters()[tier]["teams"]
 	var rival_tag := ""
 	for offset in range(rivals.size()):
-		var candidate: String = rivals[(int(c["day"]) + offset) % rivals.size()]["tag"]
-		if candidate != ours["tag"]:
-			rival_tag = candidate
+		var candidate: String = rivals[(int(c["day"])+offset)%rivals.size()]["tag"]
+		if candidate!=ours["tag"]:
+			rival_tag=candidate
 			break
 	var theirs := team(rival_tag,c)
+	if theirs.is_empty(): return {}
 	var activity=load("res://scripts/npc_activity.gd")
 	var minute:=int(c.get("calendar",{}).get("minute",720))
 	var live: Array=_world_script().live_ids(c) if clocked else []
@@ -756,40 +754,83 @@ static func play(c: Dictionary, trial_match: bool, seed_value: int = -1, advance
 	var selected: Array=own_players.map(func(person): return str(person.get("id","")))
 	var enemy_unavailable:=func(person: Dictionary)->bool: return str(person.get("id","")) in selected or unavailable.call(person)
 	var enemy_players: Array=_market_script().lineup(c,str(theirs["tag"]),false,enemy_unavailable) if clocked else lineup(c,theirs,false)
-	if own_players.size() != 5 or enemy_players.size() != 5:
-		return false
+	if own_players.size()!=5 or enemy_players.size()!=5: return {}
 	var participants: Dictionary={}
+	var participant_ids: Array=[]
 	for member in own_players+enemy_players:
 		var identity:=str(member.get("id",""))
-		if identity.is_empty() or participants.has(identity): return false
+		if identity.is_empty() or participants.has(identity): return {}
 		participants[identity]=true
-	var lobby := {"ours": own_players, "theirs": enemy_players, "our_avg": average(own_players), "enemy_avg": average(enemy_players),"pro_tier":str(ours["tier"]),"pro_trial":trial_match}
-	var maps := ["MIRAGE", "INFERNO", "ANCIENT", "NUKE", "ANUBIS"]
-	var map_name: String = maps[int(c["day"]) % maps.size()]
+		participant_ids.append(identity)
+	var lobby := {"ours":own_players,"theirs":enemy_players,"our_avg":average(own_players),"enemy_avg":average(enemy_players),"pro_tier":str(ours["tier"]),"pro_trial":trial_match}
+	var maps := ["MIRAGE","INFERNO","ANCIENT","NUKE","ANUBIS"]
+	var map_name: String=maps[int(c["day"])%maps.size()]
 	_market_script().prepare_lobby(lobby,map_name)
-	var result: Dictionary = _simulator_script().new().simulate_match(c,map_name,seed_value,lobby)
+	var simulator=_simulator_script().new()
+	simulator.start_match(c,map_name,seed_value,lobby)
+	return {
+		"simulator":simulator,
+		"trial_match":trial_match,
+		"tag":str(ours["tag"]),
+		"opponent":str(theirs["name"]),
+		"tier":str(ours["tier"]),
+		"map":map_name,
+		"day":int(c["day"]),
+		"minute":minute,
+		"clocked":clocked,
+		"seed":seed_value,
+		"ours":ours,
+		"theirs":theirs,
+		"own_players":own_players,
+		"enemy_players":enemy_players,
+		"participant_ids":participant_ids
+	}
+
+static func finish_live(c: Dictionary,session: Dictionary,advance_day: bool=true) -> bool:
+	var simulator: Variant=session.get("simulator",null)
+	if simulator==null or not bool(simulator.finished): return false
+	if int(session.get("day",-1))!=int(c.get("day",0)): return false
+	var trial_match:=bool(session.get("trial_match",false))
+	var s := state(c)
+	var deal: Dictionary=s["trial"] if trial_match else s["contract"]
+	if deal.is_empty() or str(deal.get("tag",""))!=str(session.get("tag","")): return false
+	var result: Dictionary=simulator.result
+	if result.is_empty() or not result.get("scoreboard",[]) is Array or result["scoreboard"].size()!=10: return false
+	result["opponent"]=str(session.get("opponent","OPPONENT"))
 	if not result.get("anticheat_evidence",{}).is_empty():
 		var moderation: Script=load("res://scripts/faceit_moderation.gd")
-		moderation.observe_anticheat(c,result,int(c.get("day",1)),"official:%d:%s" % [int(c.get("day",1)),str(seed_value)])
-	if clocked:
+		moderation.observe_anticheat(c,result,int(c.get("day",1)),"official:%d:%s" % [int(c.get("day",1)),str(session.get("seed",-1))])
+	if bool(session.get("clocked",false)):
+		var activity=load("res://scripts/npc_activity.gd")
 		var duration: int=activity.LifeTime.map_minutes(result["rounds"].size())
-		activity.reserve_roster(c,result["scoreboard"],int(c["day"]),minute,duration,"TEAM MATCH DAY",false)
+		activity.reserve_roster(c,result["scoreboard"],int(session["day"]),int(session["minute"]),duration,"TEAM MATCH DAY",false)
 		s["last_manual_duration"]=duration
+		session["duration"]=duration
 	Chemistry.record(c,result)
-	result["opponent"] = theirs["name"]
+	var ours: Dictionary=session["ours"]
+	var theirs: Dictionary=session["theirs"]
+	var own_players: Array=session["own_players"]
+	var enemy_players: Array=session["enemy_players"]
 	if not trial_match:
-		ProStats.record(c,result,int(c["day"]),str(ours["tag"]),str(theirs["tag"]),str(ours["tier"]),"OFFICIAL",own_players,enemy_players)
-		_market_script().record_map(c,str(ours["tag"]),result["scoreboard"],bool(result["won"]),int(c["day"]))
-		_market_script().record_map(c,str(theirs["tag"]),result["scoreboard"],not bool(result["won"]),int(c["day"])+1)
-		_life_script().record_pro(c,str(ours["tag"]),own_players,bool(result["won"]),result["scoreboard"],map_name,"TEAM",int(c["day"]),result["rounds"].size())
-		_life_script().record_pro(c,str(theirs["tag"]),enemy_players,not bool(result["won"]),result["scoreboard"],map_name,"TEAM",int(c["day"]),result["rounds"].size())
-	# Credit the actual played day before optional legacy day advancement.
-	record(c, trial_match, result)
+		ProStats.record(c,result,int(session["day"]),str(ours["tag"]),str(theirs["tag"]),str(ours["tier"]),"OFFICIAL",own_players,enemy_players)
+		_market_script().record_map(c,str(ours["tag"]),result["scoreboard"],bool(result["won"]),int(session["day"]))
+		_market_script().record_map(c,str(theirs["tag"]),result["scoreboard"],not bool(result["won"]),int(session["day"])+1)
+		_life_script().record_pro(c,str(ours["tag"]),own_players,bool(result["won"]),result["scoreboard"],str(session["map"]),"TEAM",int(session["day"]),result["rounds"].size())
+		_life_script().record_pro(c,str(theirs["tag"]),enemy_players,not bool(result["won"]),result["scoreboard"],str(session["map"]),"TEAM",int(session["day"]),result["rounds"].size())
+	record(c,trial_match,result)
 	if advance_day:
-		c["day"] = int(c["day"]) + 1
+		c["day"]=int(c["day"])+1
 		injury_day(c)
 	tick(c)
 	return true
+
+static func play(c: Dictionary,trial_match: bool,seed_value: int=-1,advance_day: bool=true,clocked: bool=false) -> bool:
+	var session := prepare_live(c,trial_match,seed_value,clocked)
+	if session.is_empty(): return false
+	var simulator: Variant=session["simulator"]
+	while not bool(simulator.finished):
+		simulator.play_round()
+	return finish_live(c,session,advance_day)
 
 # Trial and player amateur games do not pass through the official club settlement.
 static func _credit_npc_participants(c: Dictionary,result: Dictionary,source: String) -> void:
