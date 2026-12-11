@@ -609,6 +609,10 @@ static func social(ui) -> void:
 	if not ui.faceit_workspace:
 		_link_social(ui,state)
 		return
+	# Party Hub has its own compact navigation and explicit back links.
+	if ui.social_tab=="PARTNERS":
+		Sessions.build(ui,ui.page_container)
+		return
 	var tabs := HFlowContainer.new()
 	tabs.name = "SocialTabs"
 	ui.fixed_page_bar.add_child(tabs)
@@ -629,9 +633,6 @@ static func social(ui) -> void:
 		var tab: Button = ui._button(title, Callable(ui, "_set_social_tab").bind(key), ui.social_tab == key) if ui.faceit_workspace else _link_button(ui,title,Callable(ui,"_set_social_tab").bind(key),ui.social_tab==key,Color("#a890ff"))
 		tab.name = "SocialTab" + key
 		tabs.add_child(tab)
-	if ui.social_tab=="PARTNERS":
-		Sessions.build(ui,ui.page_container)
-		return
 	# Rivals need neither a friend-presence scan nor the party toolbar.
 	if ui.social_tab=="RIVALS":
 		_rival_list(ui,state)

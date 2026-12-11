@@ -318,16 +318,18 @@ const HUB_GOLD := Color("#ffb76e")
 const HUB_BLUE := Color("#81b8fb")
 const HUB_RED := Color("#f18b91")
 const HUB_MUTED := Color("#9aafc7")
+const HUB_PAGE_SIZE := 6
 
 static func _hub_box(ui,parent: Control,tint: Color = HUB_EDGE) -> VBoxContainer:
 	var body := Portal.panel(ui,parent)
 	var frame := body.get_parent().get_parent() as PanelContainer
-	var skin: StyleBoxFlat=ui._make_style(HUB_SURFACE,tint,7)
+	var skin: StyleBoxFlat=ui._make_style(HUB_SURFACE.lerp(tint,0.045),tint,7)
 	skin.border_width_left=2
+	skin.shadow_size=0
 	frame.add_theme_stylebox_override("panel",skin)
 	body.add_theme_constant_override("separation",5)
 	var margin := body.get_parent() as MarginContainer
-	for edge in ["left","right","top","bottom"]: margin.add_theme_constant_override("margin_"+edge,8)
+	for edge in ["left","right","top","bottom"]: margin.add_theme_constant_override("margin_"+edge,9 if edge in ["left","right"] else 5)
 	return body
 
 static func _hub_skin(tint: Color, strength: float, border: float) -> StyleBoxFlat:
@@ -336,7 +338,7 @@ static func _hub_skin(tint: Color, strength: float, border: float) -> StyleBoxFl
 	skin.border_color=tint.darkened(border)
 	skin.set_border_width_all(1)
 	skin.set_corner_radius_all(7)
-	for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]: skin.set_content_margin(side,8)
+	for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]: skin.set_content_margin(side,10 if side in [SIDE_LEFT,SIDE_RIGHT] else 5)
 	return skin
 
 static func _hub_action(ui,parent: Control,title: String,callback: Callable,tint: Color=HUB_BLUE,disabled: bool=false,selected: bool=false) -> Button:
@@ -378,7 +380,7 @@ static func _hub_action(ui,parent: Control,title: String,callback: Callable,tint
 		b.set_meta("hub_tween",t)
 	b.mouse_entered.connect(func(): fade.call(true))
 	b.mouse_exited.connect(func(): fade.call(false))
-	b.pressed.connect(callback)
+	if callback.is_valid(): b.pressed.connect(callback)
 	return b
 
 static func _hub_flow(parent: Control) -> HFlowContainer:
@@ -414,15 +416,24 @@ static func _hub_identity(ui,parent: Control,id: String,p: Dictionary,status: St
 	row.add_child(identity)
 	var nick: Button=ui._profile_button(id,str(p.get("faceit_name",p.get("name",id))),38,0)
 	nick.name="PartyHubProfileLink"
-	nick.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
-	nick.custom_minimum_size.y=40
+	nick.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	nick.custom_minimum_size=Vector2(105,34)
 	nick.add_theme_font_size_override("font_size",15)
-	nick.add_theme_stylebox_override("normal",_hub_skin(HUB_BLUE,0.0,0.9))
+	var clean := StyleBoxEmpty.new()
+	clean.content_margin_left=0
+	clean.content_margin_right=4
+	nick.add_theme_stylebox_override("normal",clean)
+	nick.add_theme_stylebox_override("hover",_hub_skin(HUB_BLUE,0.12,0.58))
 	identity.add_child(nick)
 	var detail := Rules.presence_detail(ui.career,id,status)
 	var tint := HUB_MINT if status in ["ONLINE","PARTY",Queue.STATUS] else HUB_GOLD if status in ["ON BREAK","IN MATCH"] else HUB_MUTED
-	Portal.line(ui,identity,"● "+ui._t(status)+(" · "+detail if not detail.is_empty() else ""),12,tint,true)
+	var presence := Portal.line(ui,identity,"● "+ui._t(status)+(" · "+detail if not detail.is_empty() else ""),12,tint,true)
+	presence.tooltip_text=presence.text
+	presence.autowrap_mode=TextServer.AUTOWRAP_OFF
+	presence.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	presence.clip_text=true
 	var rating := HBoxContainer.new()
+	rating.custom_minimum_size.x=96
 	rating.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	rating.add_theme_constant_override("separation",6)
 	row.add_child(rating)
@@ -452,15 +463,60 @@ static func _hub_friends(ui,parent: Control,s: Dictionary,social: Dictionary,bus
 		var left := 4*int(ui.party_ids.has(a))+2*int(s["plans"].has(a))+int(active.has(a))
 		var right_score := 4*int(ui.party_ids.has(b))+2*int(s["plans"].has(b))+int(active.has(b))
 		return left>right_score if left!=right_score else str(a)<str(b))
-	var visible_count := 0
+	# Only the visible page instantiates profile widgets.
 	var live := Rules.live_owners(ui.career)
-	var list := VBoxContainer.new()
-	list.add_theme_constant_override("separation",6)
-	parent.add_child(list)
+	var rows: Array[Dictionary]=[]
+	var ready := 0
 	for raw in friends:
 		var id := str(raw)
 		var has_plan: bool=s["plans"].has(id) or active.has(id)
 		if has_plan!=planned or (not planned and not eligible(ui.career,id)): continue
+		var status := Rules.presence(ui.career,id,ui.party_ids,live)
+		var available: bool=status in ["ONLINE","PARTY",Queue.STATUS,"ON BREAK"]
+		ready+=int(available)
+		rows.append({"id":id,"status":status,"ready":available,"party":id in ui.party_ids,"at":int(s["plans"].get(id,{}).get("at",2147483647)),"series":active.has(id)})
+	rows.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+		if planned:
+			if a["series"]!=b["series"]: return bool(a["series"])
+			if a["at"]!=b["at"]: return int(a["at"])<int(b["at"])
+		if a["party"]!=b["party"]: return bool(a["party"])
+		if a["ready"]!=b["ready"]: return bool(a["ready"])
+		return str(a["id"])<str(b["id"]))
+	Portal.line(ui,parent,Portal.words(ui,"%d online / on break · %d contacts","В сети / на перерыве: %d из %d")%[ready,rows.size()] if not planned else Portal.words(ui,"%d arrangements","Договорённостей: %d")%rows.size(),13,HUB_MUTED,true)
+	var page_key := "PartyHubSessionPage" if planned else "PartyHubFriendPage"
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation",5)
+	parent.add_child(list)
+	var pager := _hub_flow(parent)
+	var draw := func(requested_page: int):
+		for child in list.get_children():
+			list.remove_child(child)
+			child.queue_free()
+		var page := clampi(requested_page,0,maxi(0,ceili(float(rows.size())/HUB_PAGE_SIZE)-1))
+		ui.set_meta(page_key,page)
+		_hub_draw_friend_page(ui,list,rows.slice(page*HUB_PAGE_SIZE,(page+1)*HUB_PAGE_SIZE),s,social,busy,planned,window,amount)
+	var pages := maxi(1,ceili(float(rows.size())/HUB_PAGE_SIZE))
+	var page := clampi(int(ui.get_meta(page_key,0)),0,pages-1)
+	draw.call(page)
+	if pages>1:
+		var counter := Portal.line(ui,pager,"%d / %d"%[page+1,pages],13,HUB_MUTED,true)
+		var previous := _hub_action(ui,pager,"‹",Callable(),HUB_BLUE,page==0)
+		var next := _hub_action(ui,pager,"›",Callable(),HUB_BLUE,page==pages-1)
+		var change := func(delta: int):
+			var target := clampi(int(ui.get_meta(page_key,0))+delta,0,pages-1)
+			draw.call(target)
+			counter.text="%d / %d"%[target+1,pages]
+			previous.disabled=target==0
+			next.disabled=target==pages-1
+		previous.pressed.connect(change.bind(-1))
+		next.pressed.connect(change.bind(1))
+	Portal.line(ui,parent,Portal.words(ui,"Times are forecasts; NPCs keep their own commitments.","Время встречи — прогноз: NPC сохраняют свои дела и отдых."),11,HUB_MUTED)
+
+static func _hub_draw_friend_page(ui,list: Control,rows: Array,s: Dictionary,social: Dictionary,busy: bool,planned: bool,window: OptionButton,amount: OptionButton) -> void:
+	var visible_count := 0
+	for row in rows:
+		var id := str(row["id"])
+		var has_plan: bool=s["plans"].has(id) or Series.active(s).has(id)
 		var p := World.profile(ui.career,id)
 		if p.is_empty():
 			if planned and s["plans"].has(id):
@@ -470,7 +526,7 @@ static func _hub_friends(ui,parent: Control,s: Dictionary,social: Dictionary,bus
 				visible_count+=1
 			continue
 		visible_count+=1
-		var status := Rules.presence(ui.career,id,ui.party_ids,live)
+		var status := str(row["status"])
 		var entry := _hub_box(ui,list,HUB_MINT.darkened(0.48) if id in ui.party_ids else (HUB_GOLD.darkened(0.45) if has_plan else HUB_EDGE))
 		var line: BoxContainer = HBoxContainer.new() if ui.page_scroll.size.x>=650 else VBoxContainer.new()
 		line.add_theme_constant_override("separation",12)
@@ -484,12 +540,22 @@ static func _hub_friends(ui,parent: Control,s: Dictionary,social: Dictionary,bus
 		var played := int(history.get("played",0))
 		var wins := int(history.get("wins",0))
 		var bond := Dialogue.friendship(ui.career,social,id)
-		var record := _hub_flow(person)
-		Portal.line(ui,record,Portal.words(ui,"%d games","%d игр")%played,12,HUB_BLUE)
-		Portal.line(ui,record,Portal.words(ui,"%d%% wins","%d%% побед")%roundi(100.0*wins/maxi(1,played)) if played>0 else Portal.words(ui,"— wins","— побед"),12,HUB_MINT if played>0 and wins*2>=played else HUB_MUTED)
-		Portal.line(ui,record,Portal.words(ui,"Friendship %d/4","Дружба %d/4")%int(bond["level"]),12,HUB_GOLD)
+		var record := VBoxContainer.new()
+		record.add_theme_constant_override("separation",2)
+		if ui.page_scroll.size.x>=1020:
+			line.add_child(record)
+			record.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+			record.custom_minimum_size.x=164
+		else:
+			person.add_child(record)
+		var caption := Portal.words(ui,"%d games · %d%% wins","%d игр · %d%% побед")%[played,roundi(100.0*wins/maxi(1,played))] if played>0 else Portal.words(ui,"No games together yet","Пока не играли вместе")
+		Portal.line(ui,record,caption,12,HUB_MINT if played>0 and wins*2>=played else HUB_MUTED)
+		var trust := clampi(int(bond["level"]),0,4)
+		var bond_label := Portal.line(ui,record,Portal.words(ui,"Bond ","Дружба ")+"●".repeat(trust)+"○".repeat(4-trust),11,HUB_GOLD,true)
+		bond_label.tooltip_text=Portal.words(ui,"Friendship %d/4","Дружба %d/4")%trust
 		var actions := VBoxContainer.new()
 		actions.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+		if line is HBoxContainer: actions.custom_minimum_size.x=154
 		line.add_child(actions)
 		var series_text := Series.summary(s,id,ui.ui_language)
 		if not series_text.is_empty():
@@ -511,7 +577,6 @@ static func _hub_friends(ui,parent: Control,s: Dictionary,social: Dictionary,bus
 			if requested_today: action.tooltip_text=Portal.words(ui,"Already asked today","Сегодня уже предложили игру")
 	if visible_count==0:
 		_hub_empty(ui,list,Portal.words(ui,"No active arrangements","Нет договорённостей") if planned else Portal.words(ui,"No available friends","Нет подходящих друзей"),Portal.words(ui,"Arrangements will appear here after a friend accepts.","Договорённость появится здесь после согласия друга.") if planned else Portal.words(ui,"Use the search tab to meet players.","Новых игроков можно найти во вкладке поиска."))
-	Portal.line(ui,parent,Portal.words(ui,"Times are forecasts; NPCs keep their own commitments.","Время встречи — прогноз: NPC сохраняют свои дела и отдых."),11,HUB_MUTED)
 
 static func _hub_stacks(ui,parent: Control,s: Dictionary,busy: bool) -> void:
 	var form := _hub_box(ui,parent)
@@ -594,12 +659,13 @@ static func build(ui,parent: Control) -> void:
 	var s := state(ui.career)
 	var busy: bool=ui.match_busy or ui.activity_busy or ui.room_open or ui.planner_running or ui.clock_running
 	var social := Rules.social(ui.career)
-	var hero := _hub_box(ui,parent,Portal.ORANGE.darkened(0.28))
-	var header := _hub_flow(hero)
+	var header := _hub_flow(parent)
 	var back := _hub_action(ui,header,Portal.words(ui,"‹ FACEIT","‹ FACEIT"),ui._faceit_open_play,HUB_BLUE,ui.match_busy or ui.activity_busy or ui.planner_running)
 	back.name="PartyHubBack"
+	_hub_action(ui,header,Portal.words(ui,"‹ Social","‹ Общение"),Callable(ui,"_set_social_tab").bind("FRIENDS"),HUB_BLUE,ui.match_busy or ui.activity_busy or ui.planner_running)
 	Portal.line(ui,header,Portal.words(ui,"Party Hub","Напарники"),24,Portal.WHITE,true)
-	Portal.line(ui,header,Portal.words(ui,"Group %d/5","Группа %d/5")%(ui.party_ids.size()+1),13,HUB_MINT,true)
+	var seats := "●".repeat(clampi(ui.party_ids.size()+1,1,5))+"○".repeat(clampi(4-ui.party_ids.size(),0,4))
+	Portal.line(ui,header,seats+"  "+Portal.words(ui,"Group %d/5","Группа %d/5")%(ui.party_ids.size()+1),13,HUB_MINT,true)
 	if not ui.social_notice.is_empty():
 		var notice := _hub_box(ui,parent,HUB_GOLD.darkened(0.35))
 		Portal.line(ui,notice,ui.social_notice,13,HUB_GOLD,true)
@@ -618,6 +684,12 @@ static func build(ui,parent: Control) -> void:
 			if child is Button:
 				var active_tab: bool=int(child.get_meta("hub_index",-1))==index
 				child.set_pressed_no_signal(active_tab)
+				var tint: Color=child.get_meta("hub_tint",HUB_BLUE)
+				var hover_tween: Variant=child.get_meta("hub_tween",null)
+				if hover_tween is Tween and hover_tween.is_valid(): hover_tween.kill()
+				var skin := child.get_theme_stylebox("normal") as StyleBoxFlat
+				skin.bg_color=HUB_INK.lerp(tint,0.22 if active_tab else 0.075)
+				skin.border_color=tint if active_tab else tint.darkened(0.52)
 		match index:
 			0: _hub_friends(ui,content,s,social,busy,false)
 			1: _hub_friends(ui,content,s,social,busy,true)
@@ -640,4 +712,6 @@ static func build(ui,parent: Control) -> void:
 		tab.toggle_mode=true
 		tab.button_group=group
 		tab.set_meta("hub_index",i)
+		tab.set_meta("hub_tint",colors[i])
+		tab.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	render.call(clampi(int(ui.get_meta("PartyHubView",0)),0,3))
