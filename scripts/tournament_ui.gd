@@ -99,7 +99,7 @@ static func build(ui) -> void:
 			var match_link: Button=ui._button(match_text,_results.bind(ui,e.duplicate(true)),false)
 			match_link.name="TournamentMatch_%d_%d"%[int(e.get("edition",0)),match_index]
 			match_link.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-			match_link.disabled=ui.match_busy or ui.activity_busy or ui.planner_running
+			match_link.disabled=ui.match_busy or ui.activity_busy or ui.planner_running or ui.role_selecting or ui.room_open or ui.dm_waiting
 			match_link.custom_minimum_size.y=46
 			match_link.alignment=HORIZONTAL_ALIGNMENT_LEFT
 			match_link.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
