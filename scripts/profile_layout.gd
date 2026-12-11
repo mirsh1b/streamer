@@ -125,7 +125,7 @@ static func tab_bar(ui) -> void:
 	Layout.set_button_hint(back,ui._t("Finish the current activity first."))
 	if not ui.faceit_workspace: style_profile_nav(back,false)
 	row.add_child(back)
-	var tabs := {"ATTRIBUTES":localized_text(ui,"OVERVIEW","ОБЗОР") if ui.faceit_workspace else localized_text(ui,"ATTRIBUTES","ХАРАКТЕРИСТИКИ"),"FACEIT":localized_text(ui,"STATISTICS","СТАТИСТИКА"),"MODES":localized_text(ui,"OTHER MODES","ДРУГИЕ РЕЖИМЫ"),"CAREER":localized_text(ui,"CAREER / CONTRACT","КАРЬЕРА / КОНТРАКТ"),"SOCIAL":localized_text(ui,"SOCIAL","ОБЩЕНИЕ"),"CHEMISTRY":localized_text(ui,"CHEMISTRY","СЫГРАННОСТЬ")}
+	var tabs := {"ATTRIBUTES":localized_text(ui,"OVERVIEW","ОБЗОР") if ui.faceit_workspace else localized_text(ui,"ATTRIBUTES","ХАРАКТЕРИСТИКИ"),"FACEIT":localized_text(ui,"STATISTICS","СТАТИСТИКА") if ui.faceit_workspace else localized_text(ui,"PRO STATS","ПРО-СТАТИСТИКА"),"MODES":localized_text(ui,"OTHER MODES","ДРУГИЕ РЕЖИМЫ"),"CAREER":localized_text(ui,"CAREER / CONTRACT","КАРЬЕРА / КОНТРАКТ"),"SOCIAL":localized_text(ui,"SOCIAL","ОБЩЕНИЕ"),"CHEMISTRY":localized_text(ui,"CHEMISTRY","СЫГРАННОСТЬ")}
 	for key in tabs:
 		# Relationships are a subtab of FACEIT, not a second profile page.
 		if ui.faceit_workspace and key not in ["FACEIT","MODES","CHEMISTRY"] and not (key=="CAREER" and ui.profile_id!="you" and not str(ui.profile_id).begins_with("npc_alt_")):
@@ -218,9 +218,12 @@ static func _open_official_map(ui,m: Dictionary) -> void:
 	window.exclusive=true
 	window.visible=false
 	ui.add_child(window)
-	window.close_requested.connect(func(): window.hide(); window.queue_free())
+	var close_window := func():
+		window.hide()
+		window.queue_free()
+	window.close_requested.connect(close_window)
 	window.window_input.connect(func(event: InputEvent):
-		if event.is_action_pressed("ui_cancel"): window.hide(); window.queue_free())
+		if event.is_action_pressed("ui_cancel"): close_window.call())
 	var scroll := ScrollContainer.new()
 	window.add_child(scroll)
 	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -283,7 +286,7 @@ static func overview_panel(ui, parent: Control, title: String, subtitle: String)
 	label(ui,panel,subtitle,12,MUTED)
 	return panel
 
-static func match_desk(ui, parent: Control, p: Dictionary, played: Array=[]) -> void:
+static func match_desk(ui, parent: Control, p: Dictionary, played: Array=[], full_history: bool=false) -> void:
 	var pro: bool=not ui.faceit_workspace
 	var history: Array=official_history(played) if pro else (p.get("history",[]) if p.get("history",[]) is Array else [])
 	var wide: bool=ui.page_scroll.size.x>=920.0
@@ -314,7 +317,7 @@ static func match_desk(ui, parent: Control, p: Dictionary, played: Array=[]) -> 
 	overview_cell(ui,headers,"RTG",46,MUTED)
 	overview_cell(ui,headers,"",12,MUTED)
 	var shown:=0
-	var row_limit:=4 if roomy else 2
+	var row_limit:=20 if full_history else (4 if roomy else 2)
 	for i in range(history.size()-1,maxi(-1,history.size()-20-1),-1):
 		if shown>=row_limit: break
 		if not history[i] is Dictionary: continue
@@ -331,7 +334,11 @@ static func match_desk(ui, parent: Control, p: Dictionary, played: Array=[]) -> 
 		thumb.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		thumb.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		row.add_child(thumb)
-		var name_label := label(ui,row,map_name.capitalize(),13,WHITE,true)
+		var map_caption := map_name.capitalize()
+		if pro:
+			var official: Dictionary=entry["official_map"]
+			map_caption+=" · "+club_name(str(official["a"]))+" / "+club_name(str(official["b"]))
+		var name_label := label(ui,row,map_caption,13,WHITE,true)
 		name_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		name_label.autowrap_mode=TextServer.AUTOWRAP_OFF
 		name_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
