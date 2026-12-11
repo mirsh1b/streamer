@@ -1679,7 +1679,8 @@ static func communication_guide(ui, parent: Control) -> void:
 	var groups: Array = [["Тренировки","Practice","#56dce2",[["TRAIN","Подход к тренировкам","Practice approach"],["AIM","Советы по точности","Accuracy advice"],["AWP","Игра со снайперской винтовкой","Sniper advice"],["UTILITY","Гранаты и тайминги","Utility and timing"],["MOVEMENT","Остановки и пики","Movement and peeks"],["MAP","Изучение карт","Map knowledge"],["DEMO","Разбор ошибок","Review mistakes"],["EQUIPMENT","Настройки и оборудование","Settings and gear"]]],["Тактика и роли","Tactics & roles","#a890ff",[["ROLE","Выбор позиции","Choose a role"],["IGL","Капитанские решения","Calling decisions"],["ECONOMY","Закупки и экономика раунда","Round economy"],["CLUTCH","Решения в меньшинстве","Clutch decisions"],["COMMUNICATION","Обмен информацией","Team information"],["ENTRY","Первый контакт","Opening duels"],["SUPPORT","Помощь тиммейтам","Supporting teammates"],["LURK","Игра на отрезании","Lurking"]]],["Карьера и результаты","Career & results","#efad89",[["TEAM","Выбор состава","Roster choices"],["EVENT","Подготовка к турнирам","Tournament preparation"],["ELO","Подход к рейтингу","Rating advice"],["RANK","Прогресс по рангу","Rank progression"],["GOALS","Личные цели","Personal goals"],["FEEDBACK","Общие советы по игре","General feedback"],["CELEBRATE","Обсудить успех","Discuss success"],["LOSS","Обсудить поражение","Discuss a loss"]]],["Жизнь и расписание","Life & schedule","#9dcc9a",[["SCHEDULE","Когда удобно общаться или играть","Availability discussion"],["REST","Восстановление","Recovery"],["STREAM","Обсудить стримы","Discuss streaming"],["WORK","Обсудить работу","Discuss work"],["STUDY","Обсудить учёбу","Discuss studies"],["TILT","Справляться с эмоциями","Manage tilt"],["PLAY","Обсудить совместную игру; не автоматический инвайт","Discuss playing; not an automatic invite"]]],["Отношения","Relationships","#ee718b",[["HELLO","Начать разговор","Start a conversation"],["FRIEND","Обсудить знакомство","Discuss friendship"],["PRAISE","Выразить уважение","Show appreciation"],["APOLOGY","Попытаться сгладить конфликт","Try to ease conflict"]]]]
 	groups.append(["Совместная игра","Party guide","#ed985b",[]])
 	var selected := clampi(int(ui.get_meta("LinkGuideCategory",0)),0,groups.size()-1)
-	var tabs := HFlowContainer.new()
+	var tabs := GridContainer.new()
+	tabs.columns=3 if ui.page_scroll.size.x>=1180 else 2
 	tabs.add_theme_constant_override("h_separation",8)
 	tabs.add_theme_constant_override("v_separation",8)
 	body.add_child(tabs)
@@ -1687,7 +1688,8 @@ static func communication_guide(ui, parent: Control) -> void:
 	for i in range(groups.size()):
 		var category: Array=groups[i]
 		var nav := button(ui,tabs,marks[i]+"  "+loc(ui,category[0],category[1])+("  ·  GUIDE" if i==5 else "  ·  "+str(category[3].size())),func(): ui.set_meta("LinkGuideCategory",i); ui._set_social_tab("LINK_GUIDE"),Color(category[2]),i==selected)
-		nav.custom_minimum_size.y=44
+		nav.custom_minimum_size.y=48
+		nav.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		nav.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	var group: Array=groups[selected]
 	var accent := Color(group[2])
@@ -1696,6 +1698,7 @@ static func communication_guide(ui, parent: Control) -> void:
 	label(section,loc(ui,group[0],group[1]),22,accent).size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	chip(section,loc(ui,"МЕХАНИКА","MECHANICS") if selected==5 else loc(ui,"%d вопросов","%d prompts")%group[3].size(),accent)
 	if selected==5 or selected==4: _guide_mechanics(ui,body,selected==5,accent)
+	if selected==4: label(body,loc(ui,"Примеры сообщений","Message examples"),20,accent)
 	var bank = preload("res://scripts/npc_dialogue_situations.gd")
 	var grid := GridContainer.new()
 	grid.columns=2 if ui.page_scroll.size.x>=1100 else 1
@@ -1716,7 +1719,7 @@ static func communication_guide(ui, parent: Control) -> void:
 		var heading := HBoxContainer.new()
 		tile.add_child(heading)
 		chip(heading,"%02d"%number,accent)
-		label(heading,str(item[0]),11,MUTED)
+		label(heading,loc(ui,"ПРИМЕР СООБЩЕНИЯ","MESSAGE EXAMPLE"),11,MUTED)
 		label(tile,phrase,18)
 		label(tile,loc(ui,"ЗАЧЕМ ПИСАТЬ","WHY ASK"),11,accent)
 		label(tile,loc(ui,item[1],item[2]),14,INK)
@@ -1744,18 +1747,62 @@ static func _guide_mechanics(ui, parent: Control, party: bool, accent: Color) ->
 			["03","Восстановление отношений","Repair relationships","Извинение как социальное действие снижает напряжение, если оно есть. Не спамь сообщениями и не требуй ответа от занятого игрока.","The apology social action reduces existing tension. Avoid message spam and demanding replies from busy players."],
 			["04","Долгая дружба","Long-term friendship","Уровни дружбы зависят от времени, доверия, совместных матчей или отдельных дней позитивного общения. Одних сообщений недостаточно; конфликт может временно отключить преимущества дружбы.","Friendship levels depend on time, trust, shared matches or distinct days of positive contact. Message volume alone is insufficient; conflict can suspend friendship benefits."]
 		]
+	var layout := GridContainer.new()
+	layout.columns=2 if ui.page_scroll.size.x>=1180 else 1
+	layout.add_theme_constant_override("h_separation",10)
+	layout.add_theme_constant_override("v_separation",10)
+	parent.add_child(layout)
 	for item in rows:
-		var tile := panel(parent,Color("#191f2d"))
+		var tile := panel(layout,Color("#191f2d"))
+		var skin := style(Color("#191f2d"),accent.darkened(0.55))
+		skin.border_width_top=3
+		tile.get_parent().add_theme_stylebox_override("panel",skin)
 		var head := HBoxContainer.new()
 		tile.add_child(head)
-		chip(head,item[0],accent)
+		emblem(head,item[0],accent,38)
 		label(head,loc(ui,item[1],item[2]),18,accent)
 		label(tile,loc(ui,item[3],item[4]),15)
 	if party:
+		var status := panel(parent,Color("#252019"))
+		label(status,loc(ui,"ТВОЁ ЛОББИ","YOUR LOBBY"),12,accent)
+		var occupancy := clampi(ui.party_ids.size()+1,1,5)
+		label(status,loc(ui,"%d из 5 игроков","%d of 5 players")%occupancy,24,INK)
+		slots(status,occupancy,accent)
+		label(status,loc(ui,"Свободных мест: %d","Open slots: %d")%(5-occupancy),14,MUTED)
 		button(ui,parent,loc(ui,"Открыть поиск пати  ›","Open party finder  ›"),Callable(ui,"_set_social_tab").bind("LFG"),accent,true).disabled=not Accounts.signed_in(ui.career) or ui.match_busy or ui.activity_busy or ui.planner_running
 	else:
+		_guide_action_cards(ui,parent)
 		var progress := panel(parent,Color("#201b35"))
 		label(progress,loc(ui,"Уровни дружбы · обычный путь","Friendship levels · standard path"),19,PURPLE)
 		for step in [["2","7","50","5","3"],["3","30","65","12","8"],["4","90","75","25","15"]]:
-			label(progress,loc(ui,"Ур. %s  ·  %s дней  ·  доверие %s  ·  %s матчей ИЛИ %s дней общения","Lv. %s  ·  %s days  ·  trust %s  ·  %s matches OR %s contact days")%step,14)
+			var stage := panel(progress,Color("#191b2b"))
+			var line := HBoxContainer.new()
+			stage.add_child(line)
+			emblem(line,step[0],PURPLE,44)
+			var detail := VBoxContainer.new()
+			detail.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			line.add_child(detail)
+			label(detail,loc(ui,"Уровень %s · от %s дней","Level %s · from %s days")%[step[0],step[1]],17)
+			label(detail,loc(ui,"Доверие от %s · %s матчей ИЛИ %s дней общения","Trust %s+ · %s matches OR %s contact days")%[step[2],step[3],step[4]],14,MUTED)
 		label(progress,loc(ui,"Для активности преимуществ нужно доверие от 45 и напряжение ниже 40. У друзей детства есть отдельные условия.","Active benefits require trust of at least 45 and tension below 40. Childhood friends have separate conditions."),13,MUTED)
+
+
+static func _guide_action_cards(ui, parent: Control) -> void:
+	label(parent,loc(ui,"Что улучшает отношения","What improves relationships"),20,RED)
+	label(parent,loc(ui,"Специальные действия с друзьями · не обычные текстовые сообщения","Friend-only social actions · not ordinary text messages"),13,MUTED)
+	var grid := GridContainer.new()
+	grid.columns=2 if ui.page_scroll.size.x>=1180 else 1
+	grid.add_theme_constant_override("h_separation",10)
+	grid.add_theme_constant_override("v_separation",10)
+	parent.add_child(grid)
+	for item in [["Похвала","Praise","+2","0","−1"],["Тактика","Tactics","+1","+2","−2"],["Обычный контакт","Check-in","+1","0","0"],["Извинение при конфликте","Apology during conflict","+4","0","−12"]]:
+		var tile := panel(grid,Color("#191f2d"))
+		label(tile,loc(ui,item[0],item[1]),17)
+		var values := HBoxContainer.new()
+		tile.add_child(values)
+		for j in range(3):
+			var cell := VBoxContainer.new()
+			cell.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			values.add_child(cell)
+			label(cell,item[j+2],23,Color("#9dcc9a") if item[j+2]!="0" else MUTED)
+			label(cell,[loc(ui,"Доверие","Trust"),loc(ui,"Сыгранность","Chemistry"),loc(ui,"Напряжение","Tension")][j],12,MUTED)
