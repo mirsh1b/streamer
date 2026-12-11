@@ -97,6 +97,7 @@ static func build(ui) -> void:
 	overview.add_theme_constant_override("h_separation",10)
 	overview.add_theme_constant_override("v_separation",10)
 	root.add_child(overview)
+	root.move_child(overview,3)
 	var player_total := Stats.rankings(archive,1,"","rating","").size()
 	_metric_tile(ui,overview,"ИГРОКОВ В БАЗЕ",str(player_total),"с официальной статистикой")
 	_metric_tile(ui,overview,"КОМАНД",str(Stats.groups(archive,"team").size()),"в архиве матчей")
