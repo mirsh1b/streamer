@@ -10,7 +10,7 @@ const World = preload("res://scripts/faceit_world.gd")
 func _initialize() -> void:
 	assert(Streamers.lookup_profile("you").is_empty())
 	assert(Streamers.lookup_profile("npc_899999").is_empty())
-	assert(Streamers.lookup_profile("npc_900130").is_empty())
+	assert(Streamers.lookup_profile("npc_900999").is_empty())
 	for slot in range(Streamers.BASE_POPULATION, Streamers.LEGACY_TOTAL):
 		var id := Streamers.identity(slot)
 		var creator := Streamers.lookup_profile(id)

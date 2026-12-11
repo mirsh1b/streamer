@@ -13,7 +13,7 @@ func _initialize() -> void:
 	World.ensure_world(c)
 	Cups.state(c)
 	var s := Clock.state(c)
-	assert(Clock.stamp(c) == "05.01.2026  08:00")
+	assert(Clock.stamp(c) == "01.12.2026  08:00")
 	assert(Clock.begin(c, "TRAINING"))
 	Clock.advance(c, 90, true)
 	assert(c["day"] == 1 and s["minute"] == 570 and s["energy"] == 72)

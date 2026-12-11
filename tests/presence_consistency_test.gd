@@ -3,15 +3,20 @@ extends SceneTree
 const Data = preload("res://scripts/game_data.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
 const Activity = preload("res://scripts/npc_activity.gd")
+const Accounts = preload("res://scripts/faceit_accounts.gd")
 
 func _initialize() -> void:
 	var c := Data.fresh_career()
 	var p := {"id":"npc_0000","name":"Presence probe","elo":700,"skill":40.0,"development":{"age":25},"career_life":{}}
 	c["faceit_players"] = [p]
+	# The online count includes the signed-in human account; this fixture measures NPC presence only.
+	Accounts.sign_out(c)
 	var day_found := -1
 	var minute_found := -1
 	for day in range(2, 60):
+		c["day"] = day
 		for hour in range(24):
+			c["calendar"] = {"minute":hour*60}
 			if Activity.can_play(c,p,day,hour*60) and not Rules.online_at(str(p["id"]),day,hour):
 				day_found = day
 				minute_found = hour*60

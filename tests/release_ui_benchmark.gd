@@ -55,9 +55,19 @@ func _run() -> void:
 		for page in pages:
 			if game.get("faceit_workspace") and page not in ["FACEIT","PROFILE","LADDER","STATS","SOCIAL","LIVE","FACEIT_SEASON"]:
 				game.call("_exit_faceit_workspace")
+			var navigation_deadline := Time.get_ticks_msec()+120000
+			while bool(game.get("planner_running")):
+				if Time.get_ticks_msec()>=navigation_deadline:
+					push_error("UI benchmark navigation remained locked before "+page)
+					quit(1)
+					return
+				await process_frame
 			var page_start := Time.get_ticks_usec()
 			game.call("_show_page", page)
-			assert(game.get("active_page")==page)
+			if game.get("active_page")!=page:
+				push_error("UI benchmark navigation failed for "+page)
+				quit(1)
+				return
 			if not page_samples.has(page):
 				page_samples[page]=[]
 				page_frame_samples[page]=[]

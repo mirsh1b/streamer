@@ -25,17 +25,17 @@ func _initialize() -> void:
 		assert(rounds.size() == our_score + enemy_score, "Every scored round must have a log entry.")
 		assert(rounds.size() <= 220, "Overtime must always terminate.")
 		assert(result["won"] == (our_score > enemy_score), "Winner flag must match the final score.")
-		assert(rounds[0]["side"] != rounds[12]["side"], "Teams must switch sides after 12 regulation rounds.")
+		assert(rounds[0]["side"] != rounds[15]["side"], "Teams must switch sides after 15 regulation rounds.")
 
-		if rounds.size() > 24:
+		if rounds.size() > 30:
 			overtime_count += 1
-			assert(rounds[23]["our_score"] == 12 and rounds[23]["enemy_score"] == 12, "Overtime must start only after 12:12.")
-			var overtime_our := our_score - 12
-			var overtime_enemy := enemy_score - 12
+			assert(rounds[29]["our_score"] == 15 and rounds[29]["enemy_score"] == 15, "Overtime must start only after 15:15.")
+			var overtime_our := our_score - 15
+			var overtime_enemy := enemy_score - 15
 			assert(maxi(overtime_our, overtime_enemy) >= 4, "Overtime winner must reach at least four rounds.")
 			assert(absi(overtime_our - overtime_enemy) >= 2, "Overtime must be won by two rounds.")
 		else:
-			assert(maxi(our_score, enemy_score) == 13, "Regulation must finish at exactly 13 rounds.")
+			assert(maxi(our_score, enemy_score) == 16, "MR15 regulation must finish at exactly 16 rounds.")
 		checked_rounds += rounds.size()
 
 	assert(GameData.tier_for_elo(1399) == "SEMI-PRO")

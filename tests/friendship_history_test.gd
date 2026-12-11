@@ -4,6 +4,17 @@ const Rules = preload("res://scripts/faceit_rules.gd")
 const D = preload("res://scripts/social_dialogue.gd")
 const P = preload("res://scripts/social_message_policy.gd")
 
+func drain_friend_queue(c: Dictionary, s: Dictionary, id: String) -> void:
+	var status_for := func(_contact: String) -> String: return "ON BREAK"
+	var context_for := func(contact: String) -> Dictionary:
+		return Rules.inbox_context(c,s,contact)
+	for hour in range(15,22):
+		c["calendar"]["minute"] = hour*60
+		D.tick(c,s,status_for,context_for)
+		var pending: Dictionary = s.get("delayed_dm",{})
+		if not pending.has(id): return
+	assert(not s.get("delayed_dm",{}).has(id),"Friend inbox must resolve today's queued messages")
+
 func _initialize() -> void:
 	var c := Data.fresh_career()
 	c["elo"]=600
@@ -27,7 +38,8 @@ func _initialize() -> void:
 		assert(D.friendship(c,s,id)["contact_days"]==day-1,"Only a reciprocal day counts")
 		c["calendar"]["minute"]=840
 		assert(D.send_text(c,s,id,"Привет","SLEEPING","",0.0,{},Rules.inbox_context(c,s,id)))
-		assert(D.friendship(c,s,id)["contact_days"]==day-1,"Ignored messages do not count")
+		drain_friend_queue(c,s,id)
+		assert(D.friendship(c,s,id)["contact_days"]==day-1,"Only a reciprocal day counts; ignored messages do not count")
 	assert(D.friendship(c,s,id)["contact_days"]==15)
 	c["day"]=100
 	D.remember_friendship(c,s,id)
