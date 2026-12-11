@@ -204,6 +204,11 @@ func acceptance_tooltip(preview: Dictionary) -> String:
 		if not member is Dictionary: continue
 		var notes: Array[String]=[]
 		notes.append(tr2("ELO %d · gap %d","ELO %d · разница %d") % [int(member.get("elo",0)),int(member.get("elo_gap",0))])
+		if bool(member.get("current_teammate",false)):
+			notes.append(tr2("current professional teammate","текущий товарищ по команде"))
+			var team_bonus := float(member.get("team_bonus",0.0))
+			if team_bonus>=0.001:
+				notes.append(tr2("team chemistry +%.1f pp","командная связь +%.1f п.п.") % (team_bonus*100.0))
 		if bool(member.get("friend",false)):
 			notes.append(tr2("friendship L%d · %d days","дружба ур. %d · %d дн.") % [int(member.get("friendship_level",1)),int(member.get("friendship_days",0))])
 			var friendship_bonus := float(member.get("friendship_bonus",0.0))
