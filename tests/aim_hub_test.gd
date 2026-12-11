@@ -33,6 +33,12 @@ func _initialize() -> void:
 	assert(Aim.novice_cup_eligible(probe,rookie_candidate))
 	assert(not Aim.novice_cup_eligible(probe,semi_pro_candidate))
 	assert(not Aim.novice_cup_eligible(probe,contracted_candidate))
+	probe["faceit_players"]=[semi_pro_candidate,contracted_candidate]
+	var saved_rookie_event := {"id":"3-evening-0","status":"OPEN","roster":["semi_pro_candidate","contracted_candidate","you"],"queue":["semi_pro_candidate","contracted_candidate"],"slots":[10,20],"queue_ready":true,"attempted":{"semi_pro_candidate":true}}
+	Aim._migrate_rookie_registration(probe,saved_rookie_event)
+	assert(saved_rookie_event["eligibility_band"]=="ROOKIE")
+	assert(saved_rookie_event["roster"]==["you"] and saved_rookie_event["queue"].is_empty())
+	assert(not saved_rookie_event["queue_ready"] and saved_rookie_event["attempted"].is_empty())
 	grinder["career_life"]["club"] = "TEST"
 	assert(Aim.activity_group(probe,grinder)=="T1")
 	assert(Aim.activity_weight(probe,grinder)>free_ranked*0.025 and Aim.activity_weight(probe,grinder)<free_ranked*0.08)
