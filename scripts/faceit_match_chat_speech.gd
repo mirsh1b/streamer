@@ -583,22 +583,20 @@ static func _choose(bank: Array,index: int,rng: RandomNumberGenerator) -> Array:
 	return bank[posmod(index+offset,bank.size())]
 
 static func _format(pair: Array,name: String,facts: Dictionary) -> Dictionary:
-	var result := {}
-	for i in range(2):
-		var line := str(pair[i])
-		for key in ["score","previous","kills"]:
-			line=line.replace("{"+key+"}",str(facts.get(key,"")))
-		result["ru" if i==0 else "en"]=line.replace("{name}",name)
-	return result
+	var line := str(pair[0])
+	for key in ["score","previous","kills"]:
+		line=line.replace("{"+key+"}",str(facts.get(key,"")))
+	line=line.replace("{name}",name)
+	return {"ru":line,"en":line}
 
 static func _add(out: Dictionary,pair: Array) -> Dictionary:
+	var body := str(out.get("ru",""))
+	var extra := str(pair[0])
+	if body.length()+extra.length()>118 or body.to_lower().contains(extra.to_lower()): return out
 	var result := out.duplicate()
-	for i in range(2):
-		var lang := "ru" if i==0 else "en"
-		var body := str(result.get(lang,""))
-		var extra := str(pair[i])
-		if body.length()+extra.length()>118 or body.to_lower().contains(extra.to_lower()): return out
-		result[lang]=body+(" " if body.ends_with(".") or body.ends_with("!") or body.ends_with("?") else ". ")+extra
+	var line := body+(" " if body.ends_with(".") or body.ends_with("!") or body.ends_with("?") else ". ")+extra
+	result["ru"]=line
+	result["en"]=line
 	return result
 
 static func moment(voice: Dictionary,topic: String,channel: String,name: String,rng: RandomNumberGenerator,facts: Dictionary,same_party: bool) -> Dictionary:
@@ -629,6 +627,7 @@ static func moment(voice: Dictionary,topic: String,channel: String,name: String,
 		else:
 			var bank: Array=Persona.TEAM_CLOSERS.get(str(speech.get("theme","COMPOSURE")),Persona.TEAM_CLOSERS["COMPOSURE"])
 			out=_add(out,_choose(bank,index,rng))
+	out["en"]=out["ru"]
 	return Persona._cadence(out,voice,name,channel,topic,rng,same_party)
 
 static func reply(voice: Dictionary,topic: String,channel: String,name: String,rng: RandomNumberGenerator,same_party: bool) -> Dictionary:
@@ -648,7 +647,7 @@ static func reply(voice: Dictionary,topic: String,channel: String,name: String,r
 	else: return Context.reply(topic,str(voice.get("style","CALM")),name,rng,channel)
 	var out := _format(pair,name,{})
 	if same_party and topic in ["THANKS","PRAISE","APOLOGY","HELP"] and float(persona.get("addressing",50))<30.0 and rng.randf()<0.5:
-		for lang in ["ru","en"]:
+		for lang in ["ru"]:
 			var line := str(out[lang])
 			var ending := ", "+name
 			if line.ends_with(ending): out[lang]=line.trim_suffix(ending)
