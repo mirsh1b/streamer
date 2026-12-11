@@ -50,32 +50,14 @@ static func busy(c: Dictionary, owner: String) -> bool:
 			if Accounts.owner_id(str(p.get("id","")))==owner: return true
 	return false
 
-# Legacy NPC profiles stored their established friendship graph on the
-# person. Import only existing bonds/relations once, not imaginary contacts.
+# Legacy person bonds are not proof of account-level friendship.
+# Preserve explicit account graphs, but never export private person trust.
 static func _ensure_social(c: Dictionary,owner: String,a: Dictionary) -> void:
 	if owner=="you" or str(a["slot"])!=owner: return
 	var p:=person(c,owner)
 	var stored: Dictionary=p.get("faceit_account_payload",{})
 	if stored.has("faceit_social") or p.has("faceit_social"): return
-	var life: Dictionary=p.get("career_life",{})
-	var bonds: Dictionary=life.get("social_bonds",{})
-	var relations: Dictionary=life.get("relations",{})
-	var ids: Array=bonds.keys()
-	for id in relations:
-		if not id in ids: ids.append(id)
-	var parties=load("res://scripts/npc_parties.gd")
-	var social: Dictionary={"friends":[],"friend_links":{},"bonds":{},"shared_matches":{},"friendship_v2":true}
-	for raw in ids:
-		var id:=str(raw)
-		var other:=person(c,id)
-		if other.is_empty() or not parties.friends(p,other): continue
-		var bond: Dictionary=parties.bond(p,other)
-		var since:=maxi(1,int(bond.get("since",1)))
-		social["friends"].append(id)
-		social["friend_links"][id]={"day":since,"source":"ESTABLISHED","matches_at_start":0,"contact_days":0,"last_positive_day":int(bond.get("last_day",-1))}
-		social["bonds"][id]={"trust":int(bond["trust"]),"tension":int(bond["tension"]),"last_contact":int(bond["last_day"])}
-		social["shared_matches"][id]={"played":int(bond["games"]),"wins":int(bond["wins"])}
-	a["data"]["faceit_social"]=social
+	a["data"]["faceit_social"]={"friends":[],"friend_links":{},"bonds":{},"shared_matches":{},"friendship_v2":true}
 
 static func _graph_key(owner: String,slot: String) -> String:
 	return "you:"+slot if owner=="you" else slot
