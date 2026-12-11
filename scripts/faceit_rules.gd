@@ -137,7 +137,8 @@ static func _party_memory(c: Dictionary,s: Dictionary,id: String) -> float:
 	var m: Dictionary=s["impressions"].get(id,{})
 	var day := int(m.get("party_day",m.get("day",1)))
 	var age := maxi(0,int(c.get("day",1))-day)
-	return float(m.get("party_impact",m.get("impact",0.0)))*pow(0.94,float(age))
+		# Keep a match impression recognizable for several weeks without letting it dominate.
+	return float(m.get("party_impact",m.get("impact",0.0)))*pow(0.975,float(age))
 
 static func _interest(c: Dictionary,s: Dictionary,id: String,encounter_weight: float = 0.42,quality_weight: float = 0.15,familiarity_weight: float = 1.0,party_memory: bool = false) -> float:
 	var p := contact_profile(c,id)
@@ -689,28 +690,92 @@ static func _party_vouch_bonus(c: Dictionary,s: Dictionary,id: String,party_memb
 		bonus += 0.035*personal*shared*maturity
 	return minf(0.07,bonus)
 
-# One shared formula feeds both the preview and the actual, non-rerollable decision.
-static func _party_acceptance_chance(c: Dictionary,id: String,cold: bool,public_lfg: bool,party_members: Array = []) -> float:
+# One shared calculation feeds both the preview and the actual, non-rerollable decision.
+# The returned context is also used by the UI so the player can see why each NPC
+# is likely (or unlikely) to accept the request.
+static func _party_acceptance_factors(c: Dictionary,id: String,cold: bool,public_lfg: bool,party_members: Array = []) -> Dictionary:
 	var p := contact_profile(c,id)
-	if p.is_empty(): return 0.0
-	if id in STARTER_FRIENDS and Accounts.active_id(c)=="main" and not public_lfg: return 1.0
+	if p.is_empty(): return {"chance":0.0,"vouch":0.0}
 	var s := social(c)
 	var bond := Dialogue.bond(s,id)
-	var fatigue := float(Accounts.owner(c,id).get("condition",{}).get("fatigue",0.0))
-	var chance := clampf(0.48 + float(bond["trust"])*0.004 + float(bond["chemistry"])*0.002 - float(bond["tension"])*0.005 - float(mini(_gap(c,p),party_gap(c)))*0.00045 - maxf(0.0,fatigue-45.0)*0.004 + Respect.party_bonus(Respect.score(c,{},-1,true)),0.08,0.96)
 	var friendship := Dialogue.friendship(c,s,id)
+	var traits := Dialogue.traits(id)
+	var shared_record: Dictionary = s["shared_matches"].get(id,{})
+	var rival_record: Dictionary = s["rivals"].get(id,{})
+	var dm_all: Variant = s.get("dm_encounters",{})
+	var dm_record: Dictionary = dm_all.get(id,{}) if dm_all is Dictionary and dm_all.get(id,{}) is Dictionary else {}
+	var shared_games := maxi(0,int(shared_record.get("played",0)))
+	var rival_games := maxi(0,int(rival_record.get("played",0)))
+	var contact_days := maxi(maxi(0,int(dm_record.get("days",0))),maxi(0,int(friendship.get("contact_days",0))))
+	var impression: Dictionary = s["impressions"].get(id,{})
+	var memory := _party_memory(c,s,id)
+	var memory_day := int(impression.get("party_day",impression.get("day",-1))) if not impression.is_empty() else -1
+	var memory_age := maxi(0,int(c.get("day",1))-memory_day) if memory_day>=1 else -1
+	var authority := Respect.score(c,{},-1,true)
+	var context := {
+		"trust":int(bond.get("trust",40)),
+		"chemistry":int(bond.get("chemistry",0)),
+		"tension":int(bond.get("tension",0)),
+		"friendship_level":int(friendship.get("level",0)),
+		"friendship_active":bool(friendship.get("active",false)),
+		"friendship_days":int(friendship.get("days",0)),
+		"friendship_matches":int(friendship.get("matches",0)),
+		"friendship_contact_days":int(friendship.get("contact_days",0)),
+		"shared_games":shared_games,
+		"rival_games":rival_games,
+		"contact_days":contact_days,
+		"memory":memory,
+		"memory_age":memory_age,
+		"memory_reason":str(impression.get("party_reason",impression.get("reason",""))),
+		"personality":personality(id),
+		"sociability":int(traits.get("sociability",50)),
+		"ambition":int(traits.get("ambition",50)),
+		"respect":roundi(authority),
+		"elo":int(p.get("elo",650)),
+		"elo_gap":_gap(c,p),
+		"friendship_bonus":0.0,
+		"history_bonus":0.0,
+		"personality_bonus":0.0,
+		"sociability_bonus":0.0,
+		"memory_bonus":0.0,
+		"vouch":0.0
+	}
+	if id in STARTER_FRIENDS and Accounts.active_id(c)=="main" and not public_lfg:
+		context["chance"] = 1.0
+		return context
+	var fatigue := float(Accounts.owner(c,id).get("condition",{}).get("fatigue",0.0))
+	var chance := clampf(0.48 + float(bond["trust"])*0.004 + float(bond["chemistry"])*0.002 - float(bond["tension"])*0.005 - float(mini(_gap(c,p),party_gap(c)))*0.00045 - maxf(0.0,fatigue-45.0)*0.004 + Respect.party_bonus(authority),0.08,0.96)
 	if friendship["active"] and not cold:
-		chance = minf(0.96,chance+float([0.0,0.0,0.03,0.08,0.13][int(friendship["level"])]))
-	if Special.is_identity(Accounts.owner_id(id)): chance*=Special.party_factor(float(bond["trust"]),float(bond["tension"]))
+		var friendship_bonus := float([0.0,0.0,0.03,0.08,0.13][clampi(int(friendship["level"]),0,4)])
+		context["friendship_bonus"] = friendship_bonus
+		chance = minf(0.96,chance+friendship_bonus)
+	if Special.is_identity(Accounts.owner_id(id)):
+		chance *= Special.party_factor(float(bond["trust"]),float(bond["tension"]))
 	var vouch := _party_vouch_bonus(c,s,id,party_members)
+	context["vouch"] = vouch
 	if cold:
-		# Previous performances matter, but never outweigh current Elo or reputation.
+		# A stranger's history matters, but it never outweighs current Elo or reputation.
 		var interest := _interest(c,s,id,0.05,0.06,0.55,true)
 		if public_lfg: interest=maxf(interest,clampf(0.30-float(_gap(c,p))*0.0004,0.10,0.30))
 		chance = minf(chance,clampf(interest+vouch,0.0,0.94))
 	else:
-		chance += clampf(_party_memory(c,s,id)*0.05,-0.05,0.06)+vouch
-	return clampf(chance,0.0,0.96)
+		# Long-term teammates gradually become more willing to queue together.
+		# These bonuses are deliberately small and capped; friendship is not a guarantee.
+		var history_bonus := minf(0.025,log(1.0+float(shared_games))*0.008)
+		history_bonus += minf(0.015,log(1.0+float(contact_days))*0.005)
+		var personality_bonus := 0.025 if str(context["personality"])=="FRIENDLY" else (-0.025 if str(context["personality"])=="TOXIC" else 0.0)
+		var sociability_bonus := clampf((float(context["sociability"])-50.0)*0.00035,-0.0175,0.0175)
+		var memory_bonus := clampf(memory*0.05,-0.05,0.06)
+		context["history_bonus"] = history_bonus
+		context["personality_bonus"] = personality_bonus
+		context["sociability_bonus"] = sociability_bonus
+		context["memory_bonus"] = memory_bonus
+		chance += history_bonus+personality_bonus+sociability_bonus+memory_bonus+vouch
+	context["chance"] = clampf(chance,0.0,0.96)
+	return context
+
+static func _party_acceptance_chance(c: Dictionary,id: String,cold: bool,public_lfg: bool,party_members: Array = []) -> float:
+	return float(_party_acceptance_factors(c,id,cold,public_lfg,party_members).get("chance",0.0))
 
 # NPC consent is independent of chat cooldown and cannot be rerolled by reopening the UI.
 static func request_party(c: Dictionary, id: String, online: bool, busy: bool, emit_message: bool = true, cold: bool = false, record_initiative: bool = true, public_lfg: bool = false, party_members: Array = []) -> String:
@@ -783,13 +848,14 @@ static func join_party_preview(c: Dictionary,members: Array,public_lfg: bool = f
 		var p := contact_profile(c,id)
 		if p.is_empty(): return {"reason":"NO AVAILABLE NPC PARTY","chance":0.0,"members":[]}
 		var cold: bool = not (id in s["friends"])
-		var chance := _party_acceptance_chance(c,id,cold,public_lfg,members)
+		var factors := _party_acceptance_factors(c,id,cold,public_lfg,members)
+		var chance := float(factors.get("chance",0.0))
 		overall *= chance
-		var shared_record: Dictionary=s["shared_matches"].get(id,{})
-		var rival_record: Dictionary=s["rivals"].get(id,{})
-		var shared := int(shared_record.get("played",0))
-		var rivals := int(rival_record.get("played",0))
-		rows.append({"id":id,"name":str(p.get("name",id)),"chance":chance,"friend":not cold,"vouch":_party_vouch_bonus(c,s,id,members),"encounters":shared+rivals,"memory":_party_memory(c,s,id),"elo_gap":_gap(c,p)})
+		factors["id"] = id
+		factors["name"] = str(p.get("name",id))
+		factors["friend"] = not cold
+		factors["encounters"] = int(factors.get("shared_games",0))+int(factors.get("rival_games",0))
+		rows.append(factors)
 	return {"reason":"","chance":clampf(overall,0.0,1.0),"members":rows,"respect":roundi(Respect.score(c,{},-1,true))}
 
 static func request_join_party(c: Dictionary, members: Array,public_lfg: bool = false) -> String:
