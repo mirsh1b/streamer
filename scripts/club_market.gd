@@ -646,6 +646,8 @@ static func _sync_life(c: Dictionary, s: Dictionary, day: int, known_players: Di
 		data["club"] = next
 		Chronicle.team(p,day,next)
 		data["joined"] = day
+		if not known_players.is_empty() and not bool(c.get("_world_generation_active",false)):
+			load("res://scripts/link_profile_status.gd").team(p,day,next)
 		if next.is_empty():
 			data["released_day"] = day
 		else:
