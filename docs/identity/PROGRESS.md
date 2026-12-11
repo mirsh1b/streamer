@@ -23,3 +23,5 @@ Current: stage 2 — IN PROGRESS (user-approved deferral of outstanding stage 1 
 - [ ] Stages 3–12 (see MASTER_PLAN.md).
 
 Next session: verify new dedicated CI and continue 2B.2b transaction chronology and safe persistence; never replay unproven history. Stage 1 historical user saves/final regression and long-run overhead remain open.
+
+2B.2b checkpoint increment (3452dd9): move aggregate map/round credit into the synchronous per-match settlement slice before yielding; preserve same-day counters on receipt skips. Static source review only; current-source regression, interrupted-day scheduling/rest effects and disk recovery remain open. Stage remains IN PROGRESS.
