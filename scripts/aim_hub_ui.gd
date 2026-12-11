@@ -25,6 +25,8 @@ const RED := Color("#ff6576")
 const VIOLET := Color("#b39aff")
 const GOLD := Color("#ffd27a")
 const MonthlyUI = preload("res://scripts/aim_monthly_ui.gd")
+const ProfileDates = preload("res://scripts/career_dates.gd")
+const ProfileGraph = preload("res://scripts/profile_charts.gd")
 const TABS := ["DUELS", "CUPS", "HISTORY", "LADDER", "MONTHLY", "PROFILES"]
 const FILTERS := ["ALL", "RIFLE", "PISTOL", "AWP"]
 static var _theme: Theme
@@ -475,39 +477,291 @@ static func build(ui) -> void:
 
 # The platform profile uses the same recorded duel ledger as the general profile.
 # Never resolve a FACEIT alias to its hidden owner.
+static func _profile_card(parent: Control, tint: Color = VIOLET, fill: Color = Color("#152033")) -> VBoxContainer:
+	var shell := PanelContainer.new()
+	shell.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var skin := surface(fill,tint.darkened(0.65),9)
+	skin.border_width_top=2
+	shell.add_theme_stylebox_override("panel",skin)
+	parent.add_child(shell)
+	return column(shell,5)
+
+static func _profile_caption(parent: Control, text: String, tint: Color = VIOLET) -> void:
+	parent.add_child(strong_label(text,13,tint,true))
+
+static func _profile_metric(parent: Control, title: String, text: String, tint: Color) -> void:
+	var box := _profile_card(parent,tint,Color("#101b2c"))
+	box.add_child(label(title,13,MUTED,true))
+	var value := strong_label(text,26,tint)
+	value.custom_minimum_size.y=30
+	box.add_child(value)
+
+static func _profile_mode_ink(mode: String) -> Color:
+	match mode:
+		"RIFLE": return Color("#ffb25f")
+		"PISTOL": return Color("#7fcfdc")
+		"AWP": return VIOLET
+		_: return MUTED
+
+static func _profile_mode_name(ui,mode: String) -> String:
+	match mode:
+		"RIFLE": return _localized(ui,"Rifles","Винтовки")
+		"PISTOL": return _localized(ui,"Pistols","Пистолеты")
+		"AWP": return _localized(ui,"Sniper","Снайпер")
+		_: return mode
+
+# Read-only projection of actual saved results, not a reconstructed Elo curve.
+static func profile_round_share(entry: Dictionary) -> Variant:
+	var scored := int(entry.get("score",0))
+	var conceded := int(entry.get("against",0))
+	if scored<0 or conceded<0 or scored+conceded<=0: return null
+	return 100.0*float(scored)/float(scored+conceded)
+
+static func _profile_modes(ui,parent: Control,report: Dictionary) -> void:
+	var modes := _profile_card(parent,VIOLET)
+	modes.name="AimProfileDisciplines"
+	_profile_caption(modes,_localized(ui,"DISCIPLINES / RANKED","ДИСЦИПЛИНЫ / РЕЙТИНГ"))
+	var total := 0
+	for mode in Aim.MODES:
+		var record: Dictionary=report["modes"].get(mode,{})
+		total+=maxi(0,int(record.get("played",0)))
+	var track := row(modes,2)
+	for mode in Aim.MODES:
+		var record: Dictionary=report["modes"].get(mode,{})
+		var played := maxi(0,int(record.get("played",0)))
+		if played==0: continue
+		var segment := ColorRect.new()
+		segment.color=_profile_mode_ink(mode)
+		segment.custom_minimum_size.y=7
+		segment.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		segment.size_flags_stretch_ratio=float(played)
+		segment.tooltip_text="%s · %.1f%%"%[_profile_mode_name(ui,mode),100.0*float(played)/float(maxi(1,total))]
+		track.add_child(segment)
+	if total==0:
+		var empty := ColorRect.new()
+		empty.color=Color("#30425b")
+		empty.custom_minimum_size.y=7
+		empty.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		track.add_child(empty)
+	for mode in Aim.MODES:
+		var record: Dictionary=report["modes"].get(mode,{})
+		var played := maxi(0,int(record.get("played",0)))
+		var wins := clampi(int(record.get("wins",0)),0,played)
+		var tint := _profile_mode_ink(mode)
+		var card := _profile_card(modes,tint,Color("#101b2c").lerp(tint,0.045))
+		var headline := row(card,5)
+		var title := strong_label(_profile_mode_name(ui,mode),15,tint)
+		title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		headline.add_child(title)
+		headline.add_child(fixed_label(winrate(wins,played),16,tint,62))
+		var sub := row(card,4)
+		var games := label(_localized(ui,"%d duels","%d дуэлей")%played,13,MUTED)
+		games.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		sub.add_child(games)
+		sub.add_child(fixed_label("%.1f%%"%(100.0*float(played)/float(total)) if total>0 else "—",13,WHITE,58))
+		var bar := meter(card,float(wins),float(maxi(1,played)),5)
+		bar.add_theme_stylebox_override("background",surface(Color("#26364c"),Color("#26364c"),0))
+		bar.add_theme_stylebox_override("fill",surface(tint,tint,0))
+		bar.tooltip_text=_localized(ui,"Win rate in this discipline","Процент побед в этой дисциплине")
+	modes.add_child(label(_localized(ui,"Share of recorded ranked duels · win rate","Доля записанных дуэлей · процент побед"),12,MUTED,true))
+
+static func _profile_history(ui,parent: Control,report: Dictionary) -> void:
+	var card := _profile_card(parent,Color("#7598c3"))
+	card.name="AimProfileHistory"
+	var header := row(card,6)
+	var title := strong_label(_localized(ui,"DUEL HISTORY","ИСТОРИЯ ДУЭЛЕЙ"),15,WHITE)
+	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	header.add_child(title)
+	var filter := OptionButton.new()
+	filter.name="AimProfileHistoryFilter"
+	filter.custom_minimum_size.x=125
+	for caption in [_localized(ui,"All duels","Все дуэли"),_localized(ui,"Ranked","Рейтинговые"),_localized(ui,"Other","Остальные")]: filter.add_item(caption)
+	header.add_child(filter)
+	var previous := action(header,"‹",func(): pass,false,false,30)
+	previous.name="AimProfileHistoryPrevious"
+	previous.custom_minimum_size.x=34
+	previous.size_flags_horizontal=Control.SIZE_SHRINK_END
+	var count := fixed_label("",13,MUTED,62)
+	header.add_child(count)
+	var next := action(header,"›",func(): pass,false,false,30)
+	next.name="AimProfileHistoryNext"
+	next.custom_minimum_size.x=34
+	next.size_flags_horizontal=Control.SIZE_SHRINK_END
+	var body := column(card,3)
+	body.name="AimProfileHistoryRows"
+	var navigation := {"page":0}
+	var recent: Array=report["recent"]
+	var page_size := 4 if ui.get_viewport_rect().size.y<900.0 else 6
+	var render := func():
+		for child in body.get_children():
+			body.remove_child(child)
+			child.queue_free()
+		var rows: Array=recent.filter(func(entry: Dictionary):
+			return filter.selected==0 or bool(entry.get("ranked",true))==(filter.selected==1))
+		var pages := maxi(1,ceili(float(rows.size())/float(page_size)))
+		navigation["page"]=clampi(int(navigation["page"]),0,pages-1)
+		var page := int(navigation["page"])
+		count.text="%d / %d"%[page+1,pages]
+		count.tooltip_text=_localized(ui,"%d retained duels","%d сохранённых дуэлей")%rows.size()
+		previous.disabled=page==0
+		next.disabled=page>=pages-1
+		if rows.is_empty():
+			body.add_child(label(_localized(ui,"No recorded duels for this filter.","Нет сохранённых дуэлей для этого фильтра."),14,MUTED,true))
+			return
+		var headings := row(body,6)
+		var opponent := label(_localized(ui,"OPPONENT","СОПЕРНИК"),12,MUTED)
+		opponent.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		headings.add_child(opponent)
+		headings.add_child(fixed_label(_localized(ui,"MODE","РЕЖИМ"),12,MUTED,92))
+		headings.add_child(fixed_label(_localized(ui,"SCORE","СЧЁТ"),12,MUTED,64))
+		headings.add_child(fixed_label("Δ ELO",12,MUTED,62))
+		headings.add_child(fixed_label(_localized(ui,"DATE","ДАТА"),12,MUTED,92))
+		for i in range(page*page_size,mini(rows.size(),(page+1)*page_size)):
+			var entry: Dictionary=rows[i]
+			var won := bool(entry.get("won",false))
+			var tint := GREEN if won else RED
+			var shell := PanelContainer.new()
+			shell.name="AimProfileDuelRow"
+			var skin := surface(Color("#111d2e").lerp(tint,0.04),Color("#30435a"),4)
+			skin.border_width_left=3
+			skin.border_color=tint.darkened(0.5)
+			shell.add_theme_stylebox_override("panel",skin)
+			body.add_child(shell)
+			var line := row(shell,6)
+			var identity := row(line,5)
+			identity.add_child(fixed_label("W" if won else "L",14,tint,20))
+			var id := str(entry.get("opponent",""))
+			var opponent_name := str(entry.get("name",id))
+			if id=="you": opponent_name=str(ui.career.get("player_name","You"))
+			var person := World.profile(ui.career,id) if not id.is_empty() and not id.begins_with("npc_alt_") else {}
+			if not person.is_empty() and not bool(person.get("is_alias",false)):
+				avatar(identity,ui,id,23)
+				var link := action(identity,opponent_name,Callable(ui,"_aim_open_platform_profile").bind(id),false,false,25)
+				link.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+				link.alignment=HORIZONTAL_ALIGNMENT_LEFT
+			else:
+				var name_label := label(opponent_name,14,WHITE)
+				name_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+				name_label.tooltip_text=opponent_name
+				identity.add_child(name_label)
+			var mode := str(entry.get("mode",""))
+			line.add_child(fixed_label(_profile_mode_name(ui,mode),12,_profile_mode_ink(mode),92))
+			line.add_child(fixed_label("%d:%d"%[entry["score"],entry["against"]],15,tint,64))
+			var delta: Variant=entry.get("delta")
+			var ink := MUTED if delta==null or int(delta)==0 else (GREEN if int(delta)>0 else RED)
+			line.add_child(fixed_label("%+d"%int(delta) if delta!=null else "—",14,ink,62))
+			var date := ProfileDates.date(int(entry["day"]))
+			line.add_child(fixed_label("%02d.%02d.%04d"%[date["day"],date["month"],date["year"]],12,MUTED,92))
+	previous.pressed.connect(func():
+		navigation["page"]=int(navigation["page"])-1
+		render.call())
+	next.pressed.connect(func():
+		navigation["page"]=int(navigation["page"])+1
+		render.call())
+	filter.item_selected.connect(func(_index: int):
+		navigation["page"]=0
+		render.call())
+	render.call()
+
+static func _profile_performance(ui,parent: Control,report: Dictionary,days: int) -> void:
+	var card := _profile_card(parent,VIOLET)
+	card.name="AimProfilePerformance"
+	_profile_caption(card,_localized(ui,"PERFORMANCE / RECORDED RESULTS","ПРОИЗВОДИТЕЛЬНОСТЬ / РЕАЛЬНЫЕ РЕЗУЛЬТАТЫ"))
+	var played := int(report["played"])
+	var wins := int(report["wins"])
+	var losses := int(report["losses"])
+	var metrics := row(card,5)
+	_profile_metric(metrics,"AIM ELO",str(report["rating"]),ORANGE)
+	_profile_metric(metrics,_localized(ui,"Peak Elo","Пик ELO"),str(report["peak"]) if report["peak"]!=null else "—",VIOLET)
+	_profile_metric(metrics,_localized(ui,"Win rate","Победы"),winrate(wins,played),GREEN)
+	var summary := row(card,5)
+	_profile_metric(summary,_localized(ui,"Duels","Дуэли"),str(played),WHITE)
+	_profile_metric(summary,_localized(ui,"Wins / losses","Победы / поражения"),"%d / %d"%[wins,losses],WHITE)
+	_profile_metric(summary,_localized(ui,"Cup titles","Кубки"),str(report["titles"]) if report["titles"]!=null else "—",GOLD)
+	result_ribbon(card,wins,losses,5)
+	card.add_child(label(_localized(ui,"Current Elo is live · other totals follow the period · cups counted separately","ELO текущий · остальные итоги за период · кубки отдельно"),12,MUTED,true))
+	if days>0 and (int(report["since"])==0 or int(report["since"])>int(ui.career.get("day",1))-days+1):
+		card.add_child(label(_localized(ui,"Partial archive: older data may be incomplete.","Неполный архив: старые результаты могут отсутствовать."),12,GOLD,true))
+	if played==0: card.add_child(label(_localized(ui,"No recorded ranked duels in this period.","Нет записанных рейтинговых дуэлей за период."),13,MUTED,true))
+	var trend := _profile_card(parent,Color("#7598c3"))
+	_profile_caption(trend,_localized(ui,"ROUND SHARE / LAST 20 RECORDED DUELS","ДОЛЯ ВЫИГРАННЫХ РАУНДОВ / ПОСЛЕДНИЕ 20 ДУЭЛЕЙ"),Color("#7fcfdc"))
+	var points: Array=[]
+	for entry in report["recent"].slice(0,20): points.push_front(profile_round_share(entry))
+	var graph := ProfileGraph.new()
+	graph.name="AimProfileTrend"
+	graph.configure("TREND",points,PackedStringArray([_localized(ui,"Earlier","Раньше"),_localized(ui,"Recent","Недавно")]),Color("#7fcfdc"))
+	graph.custom_minimum_size.y=95
+	trend.add_child(graph)
+
 static func _platform_profile(ui, page: Control) -> void:
 	var id := str(ui.get_meta("aim_platform_profile","you"))
 	var person := World.profile(ui.career,id)
-	var stats_ui = load("res://scripts/profile_mode_stats_ui.gd")
-	var bar := row(page,8)
-	var back := action(bar,_localized(ui,"‹ Back","‹ Назад"),Callable(ui,"_aim_back_from_platform_profile"),false,false,36)
+	# Load lazily: the shared stats service imports AIM, not its platform UI.
+	var stats = load("res://scripts/profile_mode_stats.gd")
+	var bar := row(page,6)
+	var back := action(bar,_localized(ui,"‹ Back","‹ Назад"),Callable(ui,"_aim_back_from_platform_profile"),false,false,32)
 	back.name="AimProfileBack"
 	back.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
-	var mine := action(bar,_localized(ui,"My profile","Мой профиль"),Callable(ui,"_aim_open_platform_profile").bind("you"),false,id=="you",36)
+	back.custom_minimum_size.x=92
+	var title := strong_label(_localized(ui,"PLAYER PROFILE / AIM HUB","ПРОФИЛЬ ИГРОКА / AIM HUB"),16,VIOLET)
+	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	bar.add_child(title)
+	var mine := action(bar,_localized(ui,"My profile","Мой профиль"),Callable(ui,"_aim_open_platform_profile").bind("you"),false,id=="you",32)
 	mine.name="AimProfileMine"
 	mine.size_flags_horizontal=Control.SIZE_SHRINK_END
-	back.custom_minimum_size.x=100
-	mine.custom_minimum_size.x=134
+	mine.custom_minimum_size.x=126
 	if person.is_empty() or id.begins_with("npc_alt_") or bool(person.get("is_alias",false)):
 		page.add_child(label(_localized(ui,"This profile is unavailable.","Этот профиль недоступен."),14,MUTED,true))
 		return
-	var frame := panel(page,"",VIOLET.darkened(0.32),Color("#201d32"),12)
-	frame.name="AimPlatformProfile"
-	frame.set_meta("profile_id",id)
-	var hero := row(frame,12)
-	avatar(hero,ui,id,72)
-	var copy := column(hero,4)
-	copy.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	copy.add_child(label(_localized(ui,"AIM HUB / PLAYER PROFILE","AIM HUB / ПРОФИЛЬ ИГРОКА"),12,VIOLET))
-	copy.add_child(strong_label(str(person.get("name",id)),29,WHITE,true))
-	copy.add_child(label(_localized(ui,"Independent duel rating · recorded results","Отдельный рейтинг дуэлей · реальные результаты"),13,MUTED,true))
-	var rank := column(hero,2)
-	rank.size_flags_horizontal=Control.SIZE_SHRINK_END
-	rank.add_child(label("AIM ELO",12,VIOLET))
-	rank.add_child(strong_label(str(Aim.rating(ui.career,person)),32,ORANGE))
-	var link := action(frame,_localized(ui,"LINK identity  ↗","Профиль LINK  ↗"),Callable(ui,"_open_link_identity").bind(id),false,false,34)
-	link.name="AimGeneralProfile"
-	stats_ui.build_aim_platform(ui,page,person)
+	var root := column(page,6)
+	root.name="AimPlatformProfile"
+	root.set_meta("profile_id",id)
+	var controls := row(root,6)
+	var hint := label(_localized(ui,"Independent 1v1 rating · saved results","Отдельный рейтинг 1 на 1 · сохранённые результаты"),13,MUTED,true)
+	hint.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	controls.add_child(hint)
+	var period := OptionButton.new()
+	period.name="ProfileAimPeriod"
+	period.custom_minimum_size=Vector2(170,32)
+	for caption in [_localized(ui,"All time","За всё время"),_localized(ui,"Last 30 days","За 30 дней"),_localized(ui,"Last 365 days","За 365 дней")]: period.add_item(caption)
+	period.select(clampi(int(ui.get_meta("profile_aim_period",0)),0,2))
+	controls.add_child(period)
+	var content := column(root,6)
+	content.name="AimProfileRecordedStats"
+	var render := func(index: int):
+		ui.set_meta("profile_aim_period",index)
+		for child in content.get_children():
+			content.remove_child(child)
+			child.queue_free()
+		var days: int=[0,30,365][index]
+		var report: Dictionary=stats.duels(ui.career,person,days)
+		var layout: BoxContainer=row(content,8) if ui.get_viewport_rect().size.x>=1050.0 else column(content,6)
+		var left := column(layout,6)
+		if layout is HBoxContainer:
+			left.custom_minimum_size.x=274
+			left.size_flags_horizontal=Control.SIZE_FILL
+		var dossier := _profile_card(left,ORANGE)
+		dossier.name="AimProfileDossier"
+		_profile_caption(dossier,"PLAYER DOSSIER / AIM",ORANGE)
+		var hero := row(dossier,8)
+		avatar(hero,ui,id,66)
+		var copy := column(hero,2)
+		copy.add_child(strong_label(str(person.get("name",id)),24,WHITE,true))
+		var role := RoleDisplay.preferred(ui.career if id=="you" else person)
+		copy.add_child(label(role,13,RoleDisplay.ink(role)))
+		var score := row(dossier,6)
+		var rating := strong_label(str(report["rating"]),34,ORANGE)
+		rating.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		score.add_child(rating)
+		score.add_child(fixed_label("AIM ELO",13,MUTED,70))
+		var link := action(dossier,_localized(ui,"LINK identity  ↗","Профиль LINK  ↗"),Callable(ui,"_open_link_identity").bind(id),false,false,32)
+		link.name="AimGeneralProfile"
+		_profile_modes(ui,left,report)
+		var right := column(layout,6)
+		_profile_performance(ui,right,report,days)
+		_profile_history(ui,right,report)
+	period.item_selected.connect(render)
+	render.call(period.selected)
 
 # Read-only projection of the same eligibility/arrival windows used by search.
 static func _queue_stamp(c: Dictionary) -> int:
