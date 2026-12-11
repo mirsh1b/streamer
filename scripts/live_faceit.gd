@@ -24,6 +24,9 @@ const RoundBatch = preload("res://scripts/npc_match_batch.gd")
 const ROUND_GROUP_SIZE := 12
 const MIN_PARALLEL_ROOMS := 8
 var parallel_rounds := true
+# The new-world Thread owns its career and can join independent pool tasks.
+# Never enable this for an arbitrary pool worker (nested waits may deadlock).
+var dedicated_coordinator := false
 var round_worker_limit := 0
 var simulators: Dictionary = {}
 
@@ -323,7 +326,7 @@ func advance(career: Dictionary, start: int, minutes: int, excluded: Array = [],
 		var active: Array = s["active"]
 		var recent: Array = s["recent"]
 		var round_games := active.duplicate()
-		var workers := RoundBatch.worker_budget(OS.get_processor_count(),round_games.size(),int(ProjectSettings.get_setting("threading/worker_pool/max_threads",-1)),round_worker_limit) if parallel_rounds and OS.get_thread_caller_id()==OS.get_main_thread_id() else 1
+		var workers := RoundBatch.worker_budget(OS.get_processor_count(),round_games.size(),int(ProjectSettings.get_setting("threading/worker_pool/max_threads",-1)),round_worker_limit) if parallel_rounds and (dedicated_coordinator or OS.get_thread_caller_id()==OS.get_main_thread_id()) else 1
 		var group_size := _round_group_size(round_games,workers)
 		for offset in range(0,round_games.size(),group_size):
 			if tree != null and Time.get_ticks_usec()-slice_started >= 8000:

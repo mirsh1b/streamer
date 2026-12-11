@@ -11,8 +11,9 @@ const Attributes = preload("res://scripts/player_attributes.gd")
 const CAPS := {"T1": [2, 8], "T2": [3, 12], "T3": [4, 17], "STREAMER": [5, 25], "GRINDER": [6, 32], "TALENT": [5, 23], "CASUAL": [3, 12], "VETERAN": [2, 5], "SEMI_PRO": [4, 18], "STUDENT": [3, 12]}
 static var tiers: Dictionary = {}
 static var division_tags: Dictionary = {}
-# Pure schedule/day-type memoization. Main thread only: fresh-world and
-# match workers never share the mutable memo. Day buckets are bounded.
+# Pure schedule/day-type memoization. The main thread owns its usual cache.
+# A dedicated world-generation coordinator owns a separate bounded cache;
+# pool workers never access either mutable cache. No career state is stored.
 static var _day_type_days: Dictionary = {}
 static var _schedule_days: Dictionary = {}
 const MEMO_DAYS := 4
@@ -26,8 +27,42 @@ static func _memo_day(cache: Dictionary,day: int) -> Dictionary:
 	if bucket.size()>=MEMO_PLAYERS: bucket.clear()
 	return bucket
 
+static var _generation_memo_lock := Mutex.new()
+static var _generation_memos: Dictionary = {}
+
+# Only the dedicated Thread that owns an entire newly generated career opts in.
+# The lock protects registration/lookup; each returned dictionary has exactly
+# one writer. Pool tasks and unrelated threads retain the uncached path.
+static func begin_generation_memo() -> void:
+	var thread_id := OS.get_thread_caller_id()
+	if thread_id==OS.get_main_thread_id(): return
+	_generation_memo_lock.lock()
+	_generation_memos[thread_id] = {"day_type":{},"schedule":{},"native":{}}
+	_generation_memo_lock.unlock()
+
+static func end_generation_memo() -> void:
+	var thread_id := OS.get_thread_caller_id()
+	if thread_id==OS.get_main_thread_id(): return
+	_generation_memo_lock.lock()
+	_generation_memos.erase(thread_id)
+	_generation_memo_lock.unlock()
+
+static func _memo_cache(kind: String) -> Variant:
+	var thread_id := OS.get_thread_caller_id()
+	if thread_id==OS.get_main_thread_id():
+		match kind:
+			"day_type": return _day_type_days
+			"schedule": return _schedule_days
+			"native": return _native_days
+		return null
+	_generation_memo_lock.lock()
+	var scope: Dictionary = _generation_memos.get(thread_id,{})
+	var cache: Variant = scope.get(kind,null)
+	_generation_memo_lock.unlock()
+	return cache
+
 static func _memo_allowed() -> bool:
-	return OS.get_thread_caller_id()==OS.get_main_thread_id()
+	return _memo_cache("native") is Dictionary
 
 const CUP_NAMES := {"T3":"Challenger Cup","T2":"Masters Cup","T1":"Premier Cup"}
 const CUP_DAYS := 4
@@ -49,11 +84,13 @@ static func _native_daily_supported() -> bool:
 	return probe is PackedFloat64Array and probe.size()==10
 
 static func _native_day(p:Dictionary,day:int,kind:String="") -> PackedFloat64Array:
-	if day<1 or day>10000000 or not _memo_allowed() or Athlete.is_athlete(p): return PackedFloat64Array()
+	if day<1 or day>10000000 or Athlete.is_athlete(p): return PackedFloat64Array()
+	var cache: Variant = _memo_cache("native")
+	if not cache is Dictionary: return PackedFloat64Array()
 	var id := str(p.get("id",""))
 	if kind.is_empty(): kind=category(p)
 	var reaction := rating_reaction(p,day)
-	var bucket := _memo_day(_native_days,day)
+	var bucket := _memo_day(cache,day)
 	var cached: Array = bucket.get(id,[])
 	if cached.size()==3 and cached[0]==kind and cached[1]==reaction: return cached[2]
 	var code := NATIVE_RANK_KINDS.find(kind)
@@ -187,8 +224,9 @@ static func day_type(p: Dictionary, day: int) -> String:
 		if not native.is_empty(): return NATIVE_DAY_TYPES[int(native[0])]
 	var id := str(p.get("id",""))
 	var reaction := rating_reaction(p,day)
-	if not _memo_allowed(): return _day_type_uncached(p,day,kind,reaction)
-	var bucket := _memo_day(_day_type_days,day)
+	var cache: Variant = _memo_cache("day_type")
+	if not cache is Dictionary: return _day_type_uncached(p,day,kind,reaction)
+	var bucket := _memo_day(cache,day)
 	var cached: Array = bucket.get(id,[])
 	if cached.size()==3 and cached[0]==kind and cached[1]==reaction:
 		return str(cached[2])
@@ -494,8 +532,9 @@ static func schedule(p: Dictionary, day: int) -> Vector2i:
 		if not native.is_empty(): return Vector2i(int(native[1]),int(native[2]))
 	var id := str(p.get("id",""))
 	var reaction := rating_reaction(p,day)
-	if not _memo_allowed(): return _schedule_uncached(p,day,kind)
-	var bucket := _memo_day(_schedule_days,day)
+	var cache: Variant = _memo_cache("schedule")
+	if not cache is Dictionary: return _schedule_uncached(p,day,kind)
+	var bucket := _memo_day(cache,day)
 	var cached: Array = bucket.get(id,[])
 	# Category and reaction may change even during the same game day.
 	# Everything else in the schedule formula is a pure identity/date roll.

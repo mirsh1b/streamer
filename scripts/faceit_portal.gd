@@ -400,11 +400,19 @@ static func _clear(parent: Control) -> void:
 		child.queue_free()
 
 static func chrome(ui, sidebar: ScrollContainer, top: HBoxContainer) -> void:
-	_clear(sidebar)
-	_clear(top)
 	var c: Dictionary = ui.career
 	var busy: bool = ui.match_busy or ui.activity_busy
 	var logged_in: bool = Accounts.signed_in(c) and not ui.faceit_login_required
+	var account_text := Accounts.nickname(c) if logged_in else words(ui,"SIGN IN","ВОЙТИ")
+	var account_icon := Art.account_avatar(c,"you")
+	# Preserve existing controls, focus and search input when a data refresh
+	# leaves the surrounding FACEIT navigation unchanged.
+	var signature: Array = [ui.active_page,ui.faceit_tab,ui.ui_language,busy,logged_in,ui.room_open,ui.ladder_search if ui.active_page=="LADDER" else "",account_text,account_icon,int(c.get("elo",650)) if logged_in else 0,sidebar.get_instance_id()]
+	if top.get_meta("nr_chrome_signature",[])==signature and sidebar.get_child_count()==1 and top.get_child_count()==(5 if logged_in else 4):
+		return
+	_clear(sidebar)
+	_clear(top)
+	top.set_meta("nr_chrome_signature",signature)
 	var margin := MarginContainer.new()
 	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	margin.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -486,9 +494,9 @@ static func chrome(ui, sidebar: ScrollContainer, top: HBoxContainer) -> void:
 	search.editable = not busy and logged_in
 	search.text_submitted.connect(_submit_search.bind(ui,search))
 	top.add_child(search)
-	var account := orange_button(ui,Accounts.nickname(c) if logged_in else words(ui,"SIGN IN","ВОЙТИ"),Callable(ui,"_set_faceit_tab").bind("ACCOUNTS"),false)
+	var account := orange_button(ui,account_text,Callable(ui,"_set_faceit_tab").bind("ACCOUNTS"),false)
 	account.name = "FaceitTopAccount"
-	account.icon = Art.account_avatar(c,"you")
+	account.icon = account_icon
 	account.add_theme_constant_override("icon_max_width",26)
 	account.custom_minimum_size.x = 100
 	account.size_flags_vertical = Control.SIZE_SHRINK_CENTER

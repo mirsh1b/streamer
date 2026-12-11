@@ -1233,6 +1233,7 @@ static func live_snapshot(p: Dictionary) -> Dictionary:
 
 static func live_ids(career: Dictionary) -> Array:
 	var ids: Array = []
+	var seen := {}
 	var live: Dictionary = career.get("live_faceit", {}) if career.get("live_faceit", {}) is Dictionary else {}
 	for game in Schema.dictionary_rows(live.get("active", [])):
 		var lobby: Dictionary = game.get("lobby", {}) if game.get("lobby", {}) is Dictionary else {}
@@ -1243,9 +1244,11 @@ static func live_ids(career: Dictionary) -> Array:
 				continue
 			var id := str(p["id"])
 			ids.append(id)
+			seen[id]=true
 			var owner := Accounts.owner_id(id)
-			if owner != id and not ids.has(owner):
+			if owner != id and not seen.has(owner):
 				ids.append(owner)
+				seen[owner]=true
 	return ids
 
 

@@ -181,6 +181,13 @@ jobs:
           timeout 45s godot --headless --path . --script res://tests/soundtrack_test.gd 2>&1 | tee test-output/soundtrack.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/soundtrack.log; then exit 1; fi
           grep -F 'PASS: soundtrack assets, playlist and persistent settings' test-output/soundtrack.log
+      - name: Verify isolated generation memo (no simulation)
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 30s godot --headless --path . --script res://tests/generation_memo_scope_test.gd 2>&1 | tee test-output/generation-memo.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Assertion failed' test-output/generation-memo.log; then exit 1; fi
+          grep -F 'PASS: isolated generation memo' test-output/generation-memo.log
       - name: Verify visible main menu before simulation
         shell: bash
         run: |

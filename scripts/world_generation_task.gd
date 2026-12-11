@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Activity = preload("res://scripts/npc_activity.gd")
 const DAYS := 14
 const DAY_OPTIONS := [1, 7, 14, 30, 90, 360]
 const TEST_DAYS := 1
@@ -20,7 +21,7 @@ func progress() -> Dictionary:
 
 # The normal calendar drives both NPC-only modes and ranked rooms. Keep the
 # clock moving forwards: absolute days are shared by contracts and seasons.
-static func generate_new(world: Script, fresh: Dictionary, report: Callable=Callable(), days: int=DAYS) -> Dictionary:
+static func generate_new(world: Script, fresh: Dictionary, report: Callable=Callable(), days: int=DAYS, dedicated_coordinator: bool=false) -> Dictionary:
 	if not DAY_OPTIONS.has(days): return {}
 	if bool(fresh.get("_world_generation_active",false)) or int(fresh.get("day",1))!=1 or not fresh.get("faceit_players",[]).is_empty() or not fresh.get("world_prehistory",{}).is_empty(): return {}
 	var clock: Script=load("res://scripts/career_calendar.gd")
@@ -38,6 +39,8 @@ static func generate_new(world: Script, fresh: Dictionary, report: Callable=Call
 	var seed_ratings: Dictionary={}
 	for p in fresh["faceit_players"]+accounts.state(fresh)["npc"].values(): seed_ratings[str(p["id"])]=int(p["elo"])
 	var live=live_script.new()
+	# Only our dedicated Thread (not a pool job) may coordinate pool work.
+	live.dedicated_coordinator=dedicated_coordinator
 	var calendar: Dictionary=clock.state(fresh)
 	var hero_calendar:=calendar.duplicate(true)
 	var hero_condition: Dictionary=fresh.get("condition",{}).duplicate(true)
@@ -83,7 +86,9 @@ static func generate_new(world: Script, fresh: Dictionary, report: Callable=Call
 	return fresh
 
 func _generate(world: Script, fresh: Dictionary, days: int) -> Dictionary:
-	var generated:=generate_new(world,fresh,Callable(self,"_report"),days)
+	Activity.begin_generation_memo()
+	var generated:=generate_new(world,fresh,Callable(self,"_report"),days,true)
+	Activity.end_generation_memo()
 	if generated.is_empty(): _report("failed")
 	return generated
 

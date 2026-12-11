@@ -237,12 +237,18 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 	Aim.sync_cups(c)
 	# Accumulate work across small steps; resetting on every step can starve rendering.
 	var frame_started := Time.get_ticks_usec()
+	var aim_window_day := -1
+	var aim_windows: Array = []
 	while remaining > 0:
 		var minute := int(s["minute"])
 		var step := mini(remaining, 1440 - minute)
 		if minute < CUP_TIME:
 			step = mini(step, CUP_TIME - minute)
-		var aim_windows := Aim.npc_duel_windows(int(c["day"]))
+		# Windows are deterministic functions of the date alone. Recompute at
+		# midnight, not at every three/fifteen-minute segment.
+		if aim_window_day!=int(c["day"]):
+			aim_window_day=int(c["day"])
+			aim_windows=Aim.npc_duel_windows(aim_window_day)
 		for aim_minute in aim_windows:
 			if minute<int(aim_minute):
 				step = mini(step,int(aim_minute)-minute)
