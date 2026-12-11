@@ -410,7 +410,10 @@ func build() -> void:
 	label("▣  Сервис обновлений",Rect2(64,709,310,30),20,WHITE,true)
 	connection = label("● Не проверен",Rect2(117,739,280,26),17,MUTED,true)
 	label("Локальные сохранения",Rect2(420,712,290,27),17,MUTED)
-	label("● Отдельно от установки",Rect2(420,740,300,25),17,GREEN)
+	var saves_button := button("Переход к папке с сейвами",Rect2(420,740,360,32),open_save_folder)
+	saves_button.name = "OpenSavesHome"
+	saves_button.add_theme_font_size_override("font_size",15)
+	saves_button.tooltip_text = game_data_path().path_join("careers")
 	label("Канал обновлений",Rect2(815,712,245,27),17,MUTED)
 	label("● Stable",Rect2(815,740,200,25),17,GREEN)
 	panel(Rect2(40,786,1065,83),"181416","42251b")
@@ -494,7 +497,9 @@ func show_tab(tab: int) -> void:
 			button("Открыть папку игры",Rect2(35,190,300,52),func(): open_folder(U.directory(local) if U.valid(local) else U.root()),false,overlay).name = "OpenGameFolder"
 			button("Вернуть предыдущую версию",Rect2(35,260,360,52),func(): show_tab(0); rollback(),false,overlay).name = "Rollback"
 			button("Снять фиксацию версии",Rect2(420,260,300,52),func(): show_tab(0); resume_updates(),false,overlay).name = "ResumeUpdates"
-			button("Открыть сохранения",Rect2(35,330,300,52),func(): open_folder(game_data_path()),false,overlay).name = "OpenSaves"
+			var saves_button := button("Переход к папке с сейвами",Rect2(35,330,300,52),open_save_folder,false,overlay)
+			saves_button.name = "OpenSaves"
+			saves_button.tooltip_text = game_data_path().path_join("careers")
 			button("Создать резервную копию",Rect2(350,330,350,52),manual_backup,false,overlay).name = "BackupCareer"
 			button("Резервные копии",Rect2(715,330,270,52),func(): open_folder(backup_path()),false,overlay).name = "OpenBackups"
 			label("Игра: "+ProjectSettings.globalize_path(U.root()),Rect2(35,400,1400,40),18,WHITE,false,overlay).tooltip_text=ProjectSettings.globalize_path(U.root())
@@ -611,6 +616,10 @@ func open_folder(path: String) -> void:
 		else: status.text = "Не удалось создать папку"
 		return
 	open_link(ProjectSettings.globalize_path(path))
+
+func open_save_folder() -> void:
+	# Career slots live in the game data directory, not the launcher or install folder.
+	open_folder(game_data_path().path_join("careers"))
 
 func open_screenshots() -> void:
 	open_folder(game_data_path().path_join("screenshots"))

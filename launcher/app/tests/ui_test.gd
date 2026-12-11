@@ -239,6 +239,9 @@ func run() -> void:
 		await process_frame
 		assert(app.status.text.contains("сохранён"))
 	assert(app.selected_tab==0)
+	await click("OpenSavesHome")
+	assert(app.opened.back()==app.game_data_path().path_join("careers"))
+	assert(DirAccess.dir_exists_absolute(app.opened.back()))
 	await click("Settings")
 	assert(app.selected_tab==4)
 	await click("AutoCheck")
@@ -252,7 +255,7 @@ func run() -> void:
 	await click("OpenGameFolder")
 	assert(app.opened.back().ends_with("a".repeat(40)))
 	await click("OpenSaves")
-	assert(app.opened.back().ends_with("NEXT ROUND"))
+	assert(app.opened.back()==app.game_data_path().path_join("careers"))
 	assert(DirAccess.make_dir_recursive_absolute(app.game_data_path().path_join("careers"))==OK)
 	var save_file: String = app.game_data_path().path_join("careers/career_1.json")
 	var save := FileAccess.open(save_file,FileAccess.WRITE)
