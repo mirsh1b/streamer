@@ -1,6 +1,7 @@
 extends SceneTree
 
 const MENU_PATH := "res://scenes/menu.tscn"
+const InterfaceUI = preload("res://scripts/interface_ui.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -30,7 +31,9 @@ func _run() -> void:
 	assert(damaged_settings.save(settings_path) == OK)
 	menu.set("settings_path",settings_path)
 	menu.set("preferences_path",folder.path_join("ui.cfg"))
+	root.content_scale_factor = 1.0
 	root.add_child(menu)
+	assert(is_equal_approx(root.content_scale_factor,InterfaceUI.SCALE_DEFAULT),"The 75% UI scale must be active synchronously in _ready, before the first boot-notice frame.")
 	assert(menu.find_child("MenuBootNotice",true,false)!=null)
 	var deadline := Time.get_ticks_msec()+15000
 	while not bool(menu.get("menu_boot_complete")) and Time.get_ticks_msec()<deadline:

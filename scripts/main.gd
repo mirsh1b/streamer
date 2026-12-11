@@ -331,6 +331,8 @@ var startup_finished := false
 var startup_progress := 0
 
 func _ready() -> void:
+	# Set the shared interface density before startup yields or creates the career HUD.
+	get_window().content_scale_factor = ui_scale
 	await _initialize_startup()
 	startup_finished = true
 
@@ -408,7 +410,6 @@ func _initialize_startup() -> void:
 	set_meta("nr_ui_language",ui_language)
 	ui_scale = float(prefs["scale"])
 	animate_pages = bool(prefs["animations"])
-	get_window().content_scale_factor = ui_scale
 	theme = InterfaceUI.make_theme()
 	var text_pass := InterfaceUI.TextReadability.new()
 	text_pass.name="CareerTextReadability"

@@ -67,6 +67,10 @@ var volume_slider: HSlider
 
 
 func _ready() -> void:
+	# Apply the fixed 75% interface density before attaching any visible controls.
+	# This keeps the boot notice and the finished menu on the same first-frame scale.
+	ui_scale = InterfaceUI.SCALE_DEFAULT
+	get_window().content_scale_factor = ui_scale
 	# The very first visible frame uses native controls only. Never let a
 	# save migration, theme resource or display setting leave a blank window.
 	var text_pass := InterfaceUI.TextReadability.new()
@@ -180,7 +184,7 @@ func _menu_boot_watchdog() -> void:
 func _apply_boot_display() -> void:
 	if transitioning or not menu_boot_complete:
 		return
-	get_window().content_scale_factor = ui_scale
+	# UI scale is already active from _ready; only display settings remain here.
 	Settings.apply(settings_values)
 	# Window mode/resolution changes can trigger a later layout pass after the
 	# home view was built. Re-anchor the fresh menu after the viewport settles.
