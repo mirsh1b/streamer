@@ -6,10 +6,10 @@ const TextReadability = preload("res://scripts/ui_text_readability.gd")
 
 # Shared presentation tokens, original identity marks and interface preferences.
 const PREFS_PATH := "user://next_round_ui.cfg"
-const SCALE_MIN := 0.7
-const SCALE_MAX := 1.2
-const SCALE_DEFAULT := 0.9
-const SCALE_LABELS := ["70%", "80%", "90%", "100%", "110%", "120%"]
+const SCALE_MIN := 0.75
+const SCALE_MAX := 0.75
+const SCALE_DEFAULT := 0.75
+const SCALE_LABELS := ["75%"]
 const DENSITY_VERSION := 2
 const FONT_BODY := 15
 const FONT_SECONDARY := 13
@@ -1307,19 +1307,13 @@ static func load_preferences(path: String = PREFS_PATH) -> Dictionary:
 	var config := ConfigFile.new()
 	config.load(path)
 	var language := str(config.get_value("interface", "language", "ru"))
-	var scale := SCALE_DEFAULT
-	if config.has_section_key("interface", "scale"):
-		scale = float(config.get_value("interface", "scale", 1.0))
-		# Older installs had an oversized layout and only three scale choices.
-		if int(config.get_value("interface", "density_version", 1)) < DENSITY_VERSION:
-			scale -= 0.1
-	return {"language": language if language in ["en", "ru"] else "ru", "scale": clampf(scale, SCALE_MIN, SCALE_MAX), "animations": bool(config.get_value("interface", "animations", true))}
+	return {"language": language if language in ["en", "ru"] else "ru", "scale": SCALE_DEFAULT, "animations": bool(config.get_value("interface", "animations", true))}
 
-static func scale_index(scale: float) -> int:
-	return clampi(roundi((scale - SCALE_MIN) * 10.0), 0, SCALE_LABELS.size() - 1)
+static func scale_index(_scale: float) -> int:
+	return 0
 
-static func scale_at(index: int) -> float:
-	return clampf(SCALE_MIN + float(index) * 0.1, SCALE_MIN, SCALE_MAX)
+static func scale_at(_index: int) -> float:
+	return SCALE_DEFAULT
 
 static func compact_font(requested: int) -> int:
 	# Typography is independent of panel density and the saved interface scale.
@@ -1328,10 +1322,10 @@ static func compact_font(requested: int) -> int:
 static func compact_card_height(requested: float) -> float:
 	return roundf(requested * 0.72)
 
-static func save_preferences(language: String, scale: float, animations: bool, path: String = PREFS_PATH) -> Error:
+static func save_preferences(language: String, _scale: float, animations: bool, path: String = PREFS_PATH) -> Error:
 	var config := ConfigFile.new()
 	config.set_value("interface", "language", language)
-	config.set_value("interface", "scale", clampf(scale, SCALE_MIN, SCALE_MAX))
+	config.set_value("interface", "scale", SCALE_DEFAULT)
 	config.set_value("interface", "density_version", DENSITY_VERSION)
 	config.set_value("interface", "animations", animations)
 	return config.save(path)

@@ -16,8 +16,8 @@ const World = preload("res://scripts/faceit_world.gd")
 const ProfileLiveMatch = preload("res://scripts/profile_live_match.gd")
 const UI = preload("res://scripts/interface_ui.gd")
 const Studio = preload("res://scripts/studio_art.gd")
-const ORANGE := Color("#ff8b45")
-const BLUE := Color("#69c8e8")
+const ORANGE := Color("#ff9a59")
+const BLUE := Color("#85b9f1")
 const WHITE := Color("#eef1f5")
 const MUTED := Color("#a3abb6")
 const GREEN := Color("#79d99b")
@@ -458,14 +458,14 @@ static func roster(ui,parent: Control,lobby: Dictionary,result: Dictionary,side:
 	var card := Portal.panel(ui,parent)
 	card.name="LiveRoster%d"%side
 	var tint := ORANGE if side==0 else BLUE
-	text(ui,card,"team_"+str(lobby["ours" if side==0 else "theirs"][0]["name"]),15,tint,true)
+	text(ui,card,"team_"+str(lobby["ours" if side==0 else "theirs"][0]["name"]),20,tint,true)
 	var headings := row(card,4)
 	var player_heading := text(ui,headings,loc(ui,"ИГРОК / ELO","PLAYER / ELO"),11,MUTED)
 	player_heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	player_heading.autowrap_mode=TextServer.AUTOWRAP_OFF
-	fixed(ui,headings,"K/D/A",56,10,MUTED)
-	fixed(ui,headings,"ADR",36,10,MUTED)
-	fixed(ui,headings,"RTG",37,10,MUTED)
+	fixed(ui,headings,"K/D/A",78,15,MUTED)
+	fixed(ui,headings,"ADR",54,15,MUTED)
+	fixed(ui,headings,"RTG",60,15,MUTED)
 	fixed(ui,headings,"★",26,11,MUTED)
 	var players: Array=[]
 	for p in result["scoreboard"]:
@@ -475,7 +475,8 @@ static func roster(ui,parent: Control,lobby: Dictionary,result: Dictionary,side:
 		var id := str(p["id"])
 		var snap := Badge.snapshot(lobby,id)
 		var elo := int(p.get("elo_before",snap.get("elo",0)))
-		var entry := row(card,4)
+		var entry := row(card,8)
+		entry.custom_minimum_size.y=54
 		if elo>0: entry.add_child(Badge.make(elo,ui.ui_language=="ru",22))
 		var identity := row(entry,1,false)
 		var mark:=RankedGrief.label(p,ui.ui_language=="ru")
@@ -483,15 +484,17 @@ static func roster(ui,parent: Control,lobby: Dictionary,result: Dictionary,side:
 		if not mark.is_empty():
 			nick.add_theme_color_override("font_color",RED)
 			nick.tooltip_text=RankedGrief.tooltip(p,ui.ui_language=="ru")
-		nick.custom_minimum_size.y=30
+		nick.custom_minimum_size.y=28
+		nick.add_theme_font_size_override("font_size",18)
+		nick.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
 		nick.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		identity.add_child(nick)
 		var person := World.profile(ui.career,id)
 		var meta := Age.append_caption(("%d ELO"%elo) if elo>0 else "—",person,int(ui.career.get("day",1)),ui.ui_language)
 		var role := RoleDisplay.recorded(p)
-		var role_label := text(ui,identity,role,11,RoleDisplay.ink(role),true)
+		var role_label := text(ui,identity,role,15,RoleDisplay.ink(role),true)
 		role_label.tooltip_text=RoleDisplay.hint(role,ui.ui_language=="ru")
-		var sub := text(ui,identity,meta,11,MUTED)
+		var sub := text(ui,identity,meta,15,MUTED)
 		sub.autowrap_mode=TextServer.AUTOWRAP_OFF
 		sub.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		if not mark.is_empty():
@@ -500,10 +503,10 @@ static func roster(ui,parent: Control,lobby: Dictionary,result: Dictionary,side:
 			warning.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 			warning.tooltip_text=RankedGrief.tooltip(p,ui.ui_language=="ru")
 			warning.mouse_filter=Control.MOUSE_FILTER_PASS
-		fixed(ui,entry,"%d/%d/%d"%[int(p["kills"]),int(p["deaths"]),int(p["assists"])],56,12)
-		fixed(ui,entry,"%.0f"%(float(p.get("damage",0))/float(p["rounds"])) if int(p.get("rounds",0))>0 else "—",36,12)
+		fixed(ui,entry,"%d/%d/%d"%[int(p["kills"]),int(p["deaths"]),int(p["assists"])],78,17)
+		fixed(ui,entry,"%.0f"%(float(p.get("damage",0))/float(p["rounds"])) if int(p.get("rounds",0))>0 else "—",54,17)
 		var rating := float(p["rating"])
-		fixed(ui,entry,"%.2f"%rating if int(p.get("rounds",0))>0 else "—",37,12,GREEN if rating>=1.0 else RED)
+		fixed(ui,entry,"%.2f"%rating if int(p.get("rounds",0))>0 else "—",60,17,GREEN if rating>=1.0 else RED)
 		var followed: bool=ui.live_world.is_following(ui.career,id)
 		var follow := action(ui,entry,"★" if followed else "☆",Callable(ui,"_toggle_live_follow").bind(id),false)
 		follow.name="LiveFollow_"+id

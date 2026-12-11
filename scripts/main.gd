@@ -1327,30 +1327,21 @@ func _build_roster() -> void:
 	if not ContractData.state(career)["contract"].is_empty():
 		_build_career()
 		return
-	_add_page_header("TEAM / TEMPORARY STACK", "Five players. One shared goal.", "Your first lineup is a pickup squad. Develop your own level, then earn the attention of established teams.")
-
+	_add_page_header("TEAM / ROSTER", ("Свободный агент" if ui_language=="ru" else "Free agent"), ("Состав появляется только после реального вступления в команду." if ui_language=="ru" else "Your roster appears only after you actually join a team."))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 15)
 	page_container.add_child(row)
-
-	var squad := _card(row, "ROOKIE MIX", "CURRENT 5-PLAYER LINEUP", 0)
-	squad.add_child(VisualAssets.view(VisualAssets.logo("MIX"), Vector2(30, 30)))
-	squad.add_theme_constant_override("separation",4)
-	var players: Array = [{"id": "you", "name": "YOU / " + str(career["player_name"]), "role": career["preferred_role"], "rating": roundi(Roles.skill(Roles.player_data(career),career["preferred_role"])), "you": true}]
-	var squadmates: Array = FaceitWorld.squad(career)
-	for i in range(squadmates.size()):
-		var p: Dictionary = squadmates[i]
-		players.append({"id": p["id"], "name": p["name"], "role": "%s · %d ELO" % [p["preferred_role"], int(p["elo"])], "rating": roundi(Roles.skill(p,p["preferred_role"])), "you": false})
-	for player in players:
-		var player_row := HBoxContainer.new()
-		player_row.add_theme_constant_override("separation", 12)
-		var name_column := VBoxContainer.new()
-		name_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		name_column.add_child(_profile_button(str(player["id"]), str(player["name"]), 26))
-		name_column.add_child(_label(AgeUI.append_caption(str(player["role"]),FaceitWorld.profile(career,str(player["id"])),int(career.get("day",1)),ui_language), 11, MUTED, true))
-		player_row.add_child(name_column)
-		player_row.add_child(_badge("%d SKILL" % int(player["rating"]), ACCENT_DARK if bool(player["you"]) else PANEL_ALT, ACCENT if bool(player["you"]) else MUTED))
-		squad.add_child(player_row)
+	var squad := _card(row, ("СОСТАВ" if ui_language=="ru" else "ROSTER"), "", 0)
+	var members: Array=ProCareer.AmateurRoster.members(career)
+	if members.is_empty():
+		squad.add_child(_label("0 / 5", 32, ACCENT, true))
+		squad.add_child(_label("Нет команды" if ui_language=="ru" else "No team", 18, TEXT, true))
+	else:
+		for id in members:
+			var person: Dictionary=FaceitWorld.profile(career,str(id))
+			if not person.is_empty():
+				squad.add_child(_profile_button(str(id),str(person.get("name",id)),32))
+	squad.add_child(_button("AMATEUR CIRCUIT", Callable(self,"_show_page").bind("CAREER"), true))
 
 	var goals := _card(row, "SCOUTING REPORT", "WHAT GETS YOU NOTICED", 0)
 	goals.add_child(_label("01  CONSISTENCY", 13, TEXT, true))
@@ -4125,13 +4116,7 @@ func _build_menu() -> void:
 	language_picker.select(1 if ui_language == "ru" else 0)
 	language_picker.item_selected.connect(func(index: int): _set_ui_preferences("ru" if index == 1 else "en", ui_scale, animate_pages))
 	settings.add_child(language_picker)
-	settings.add_child(_label("UI SCALE", 14, TEXT, true))
-	var scale_picker := OptionButton.new()
-	for value in InterfaceUI.SCALE_LABELS:
-		scale_picker.add_item(value)
-	scale_picker.select(InterfaceUI.scale_index(ui_scale))
-	scale_picker.item_selected.connect(func(index: int): _set_ui_preferences(ui_language, InterfaceUI.scale_at(index), animate_pages))
-	settings.add_child(scale_picker)
+	settings.add_child(_label("UI SCALE · 75%", 16, TEXT, true))
 	var animations := CheckButton.new()
 	animations.text = _t("PAGE ANIMATIONS")
 	animations.button_pressed = animate_pages
@@ -4146,11 +4131,11 @@ func _build_menu() -> void:
 	menu.add_child(return_button)
 
 
-func _set_ui_preferences(language: String, scale: float, animations: bool, persist: bool = true) -> void:
+func _set_ui_preferences(language: String, _scale: float, animations: bool, persist: bool = true) -> void:
 	var old_page := active_page
 	var old_workspace := faceit_workspace
 	ui_language = language if language in ["en", "ru"] else "ru"
-	ui_scale = clampf(scale, InterfaceUI.SCALE_MIN, InterfaceUI.SCALE_MAX)
+	ui_scale = InterfaceUI.SCALE_DEFAULT
 	animate_pages = animations
 	if persist and InterfaceUI.save_preferences(ui_language, ui_scale, animate_pages, preferences_path) != OK:
 		push_warning("Interface preferences could not be saved.")

@@ -234,6 +234,9 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable(), ge
 		if not bool(career.get("link_npc_connections_v1",false)):
 			for person in players: LinkConnections.initialize_npc(person)
 			career["link_npc_connections_v1"]=true
+		if not bool(career.get("link_public_roles_v2",false)):
+			for person in players: LinkConnections.initialize_npc(person)
+			career["link_public_roles_v2"]=true
 		if not bool(career.get("link_npc_identity_v1",false)):
 			for person in players: LinkIdentity.initialize_npc(person)
 			career["link_npc_identity_v1"]=true

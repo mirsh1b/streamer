@@ -123,22 +123,11 @@ func setup(ui: Control, memory: Dictionary) -> void:
 	if saves!=null:
 		_memory_path = str(saves.get("save_path"))+MEMORY_SUFFIX
 	if state.is_empty():
-		var loaded := read_memory(_memory_path)
-		state.merge(loaded if not loaded.is_empty() else {"tabs":{},"order":[],"active":"home","aim_return":"home"})
-		# Always enter a loaded career on its overview, but keep the other sites.
-		state["active"] = "home"
-		if loaded.is_empty():
-			for site in ["home","faceit","aim","cybershoke","skins","darknet","cs-updates","team","messages","market"]:
-				_ensure(site)
+		# Start each career session with a clean tab strip. Home remains an
+		# internal navigation anchor, never an automatically visible tab.
+		state.merge({"tabs":{},"order":[],"active":"home","aim_return":"home","catalog_version":CATALOG_VERSION})
 		_ensure("home")
-	# One-time migration for old browser memories. Closing a site is respected
-	# on later reloads; reopening is always available in the pinned catalog.
-	if int(state.get("catalog_version",0))<1:
-		for site in ["cybershoke","skins","cs-updates"]:
-			_ensure(site)
-	if int(state.get("catalog_version",0))<CATALOG_VERSION:
-		_ensure("darknet")
-		state["catalog_version"]=CATALOG_VERSION
+
 	state["pinned"] = _clean_pins(state.get("pinned",[]),state["tabs"])
 	name = "BrowserShell"
 	theme = SharedUI.make_theme()
@@ -224,9 +213,9 @@ func setup(ui: Control, memory: Dictionary) -> void:
 	tools_row.add_theme_constant_override("v_separation",3)
 	stack.add_child(tools_row)
 	var row := HBoxContainer.new()
-	row.custom_minimum_size.x=350
+	row.custom_minimum_size.x=420
 	row.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	row.size_flags_stretch_ratio=0.85
+	row.size_flags_stretch_ratio=1.15
 	row.add_theme_constant_override("separation",3)
 	tools_row.add_child(row)
 	back = _button("←",tr_ui("Назад","Back"),go.bind(-1)); back.name = "BrowserBack"; row.add_child(back)
@@ -234,8 +223,8 @@ func setup(ui: Control, memory: Dictionary) -> void:
 	reload = _button("↻",tr_ui("Обновить страницу","Reload page"),refresh); reload.name = "BrowserReload"; row.add_child(reload)
 	address = LineEdit.new()
 	address.name = "BrowserAddress"
-	address.custom_minimum_size.y = 29
-	address.add_theme_font_size_override("font_size",13)
+	address.custom_minimum_size.y = 34
+	address.add_theme_font_size_override("font_size",17)
 	address.add_theme_stylebox_override("normal",chrome(Color("#0d151e"),BORDER))
 	var address_focus := chrome(Color.TRANSPARENT,Color("#8fb9db"),6)
 	address_focus.draw_center=false
@@ -258,7 +247,7 @@ func setup(ui: Control, memory: Dictionary) -> void:
 	tools_row.add_child(status_row)
 	career_status = Label.new()
 	career_status.name = "BrowserCareerStatus"
-	career_status.add_theme_font_size_override("font_size",13)
+	career_status.add_theme_font_size_override("font_size",16)
 	career_status.add_theme_color_override("font_color",Color("#d4e0ea"))
 	career_status.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	career_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -305,9 +294,9 @@ func _button(value: String, tip: String, action: Callable, selected: bool = fals
 		button = Button.new()
 	button.text = value
 	button.tooltip_text = tip
-	button.custom_minimum_size = Vector2(30,29)
+	button.custom_minimum_size = Vector2(34,34)
 	button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-	button.add_theme_font_size_override("font_size",14)
+	button.add_theme_font_size_override("font_size",16)
 	button.add_theme_stylebox_override("normal",chrome(PANEL if selected else Color("#17222e"),BORDER))
 	button.add_theme_stylebox_override("hover",chrome(Color("#304357"),Color("#7693ad"),6))
 	var pressed := chrome(Color("#2d4359"),Color("#92b0cd"),6)
@@ -327,7 +316,7 @@ func _button(value: String, tip: String, action: Callable, selected: bool = fals
 # Site tabs own global navigation; the sidebar contains only local pages.
 static func local_pages(page: String) -> Array:
 	match str(ROUTES.get(page,"home")):
-		"home": return ["OVERVIEW","NEWS","PROFILE","TRAINING","CALENDAR","AWARDS"]
+		"home": return ["OVERVIEW","NEWS","TRAINING","CALENDAR","AWARDS"]
 		"team": return ["CAREER","ROSTER"]
 		"scene": return ["SCENE","TOURNAMENTS","PRO_STATS"]
 		"faceit": return ["LADDER","STATS","LIVE","FACEIT_SEASON","FACEIT_MONTHLY"]
@@ -347,13 +336,13 @@ func _ensure(site: String) -> void:
 
 # Four stable slots plus a fifth slot for an active overflow site.
 func visible_sites() -> Array:
-	var order: Array = state["order"]
-	var selected: Array = state.get("pinned", []).duplicate()
+	var order: Array = state["order"].filter(func(id): return id!="home")
+	var selected: Array = state.get("pinned", []).filter(func(id): return id!="home")
 	for id in order:
 		if selected.size() >= MAX_VISIBLE_TABS - 1: break
 		if not selected.has(id): selected.append(id)
 	selected = order.filter(func(id): return selected.has(id))
-	if not selected.has(state["active"]): selected.append(state["active"])
+	if state["active"]!="home" and not selected.has(state["active"]): selected.append(state["active"])
 	for id in order:
 		if selected.size() >= MAX_VISIBLE_TABS: break
 		if not selected.has(id): selected.append(id)
@@ -884,7 +873,7 @@ func _update(force: bool = false) -> void:
 		var hidden_menu := overflow.get_popup()
 		hidden_menu.clear()
 		for id in state["order"]:
-			if not visible_order.has(id):
+			if id!="home" and not visible_order.has(id):
 				hidden_menu.add_icon_item(SiteArt.icon(str(id)),_title(id),_overflow_sites.size())
 				_overflow_sites.append(id)
 		if not _overflow_sites.is_empty():
@@ -892,7 +881,7 @@ func _update(force: bool = false) -> void:
 			hidden_menu.add_item(tr_ui("Управление вкладками…","Manage tabs…"),MANAGE_TABS_ID)
 		overflow.visible = not _overflow_sites.is_empty()
 		overflow.text = tr_ui("Ещё","More")+" "+str(_overflow_sites.size())
-		skin_shortcut.visible = not state["tabs"].has("skins")
+		skin_shortcut.hide()
 		for id in visible_order:
 			if existing.has(id):
 				var retained: HBoxContainer=existing[id]
@@ -917,7 +906,7 @@ func _update(force: bool = false) -> void:
 			draggable.browser = self
 			draggable.site_id = str(id)
 			var button := _button(("★ " if state["pinned"].has(id) else "")+_title(id),_title(id)+" — "+tr_ui("перетащи; ПКМ — управление","drag; right click to manage"),open_site.bind(id),site==id,draggable)
-			button.custom_minimum_size = Vector2(74,30)
+			button.custom_minimum_size = Vector2(86,34)
 			button.clip_text=false
 			button.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
 			button.icon = GameBrand._texture(GameBrand.COMPACT_PATH) if id=="home" else SiteArt.icon(str(id))
@@ -933,7 +922,7 @@ func _update(force: bool = false) -> void:
 			tab_row.add_child(button)
 			if id!="home":
 				var close := _button("×",tr_ui("Закрыть вкладку","Close tab"),close_site.bind(id))
-				close.custom_minimum_size = Vector2(24,30)
+				close.custom_minimum_size = Vector2(28,34)
 				close.add_theme_stylebox_override("normal",tab_skin(site==id,accent))
 				close.add_theme_stylebox_override("hover",chrome(Color("#44303a"),Color("#8b5660")))
 				close.name = "BrowserClose_"+str(id)

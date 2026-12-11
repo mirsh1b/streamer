@@ -2668,7 +2668,7 @@ static func _ladder(ui, page: Control, s: Dictionary) -> void:
 	cell(r,_localized(ui,"Power","Сила"),_ladder_width(ui,6),MUTED)
 	var limit := active_count
 	# Reserve space for the personal row and pager at all standard resolutions.
-	var page_size := clampi(floori((ui.page_scroll.size.y-420.0)/66.0),3,12)
+	var page_size := clampi(floori((ui.page_scroll.size.y-420.0)/70.0),3,12)
 	var pages := maxi(1,ceili(float(limit)/float(page_size)))
 	var current := clampi(int(ui.get_meta("aim_ladder_page",0)),0,pages-1)
 	ui.set_meta("aim_ladder_page",current)
@@ -2716,15 +2716,15 @@ static func _ladder_row(ui, board: Control, p: Dictionary, rank: int, s: Diction
 	rank_style(rank_label,rank,ORANGE if own else rank_ink,own)
 	var person := row(r,4)
 	person.custom_minimum_size.x = 100
-	avatar(person,ui,str(p["id"]),24)
+	avatar(person,ui,str(p["id"]),34)
 	var profile: Dictionary = ui.career if own else World.profile(ui.career,str(p["id"]))
 	var identity := VBoxContainer.new()
 	identity.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	identity.add_theme_constant_override("separation",1)
 	person.add_child(identity)
-	var nick := profile_link(ui,identity,str(p["id"]),AgeUI.append_caption(str(p["name"]),profile,int(ui.career.get("day",1)),ui.ui_language),14,ORANGE if own else WHITE)
+	var nick := profile_link(ui,identity,str(p["id"]),AgeUI.append_caption(str(p["name"]),profile,int(ui.career.get("day",1)),ui.ui_language),18,ORANGE if own else WHITE)
 	var preferred := RoleDisplay.preferred(profile)
-	var role_label := label(preferred,11,RoleDisplay.ink(preferred))
+	var role_label := label(preferred,16,RoleDisplay.ink(preferred))
 	identity.add_child(role_label)
 	role_label.tooltip_text=RoleDisplay.hint(preferred,ui.ui_language=="ru",false)
 	var age_hint := AgeUI.hint(profile,int(ui.career.get("day",1)),ui.ui_language)
@@ -2733,7 +2733,7 @@ static func _ladder_row(ui, board: Control, p: Dictionary, rank: int, s: Diction
 	if not own:
 		nick.tooltip_text += " · "+_localized(ui,"AIM cup titles / prize earnings","Титулы AIM / призовые")+": %d / $%d" % [int(npc_stat.get("cup_titles",0)),int(npc_stat.get("cup_prize",0))]
 	var elo_cell := cell(r,str(int(p["elo"])),_ladder_width(ui,1),ORANGE if own else (rank_ink if rank in [1,2,3] else WHITE))
-	elo_cell.add_theme_font_size_override("font_size",15)
+	elo_cell.add_theme_font_size_override("font_size",19)
 	var stats: Dictionary = s if own else s["npc_stats"].get(p["id"],{})
 	cell(r,str(int(stats.get("peak",0))) if not stats.is_empty() else "—",_ladder_width(ui,2))
 	cell(r,str(int(stats.get("played",0))) if not stats.is_empty() else "—",_ladder_width(ui,3))

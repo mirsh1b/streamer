@@ -105,7 +105,7 @@ static func _cells(ui, table: GridContainer, values: Array, color: Color = WHITE
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		label.custom_minimum_size.y = 21
 		if table.columns == 11:
-			var widths: Array = [52, 204, 48, 72, 72, 66, 60, 60, 60, 68, 76] if table.has_meta("ladder") else [151, 82, 38, 38, 38, 48, 58, 55, 60, 48, 65]
+			var widths: Array = [64, 280, 64, 100, 96, 90, 84, 84, 84, 90, 100] if table.has_meta("ladder") else [151, 82, 38, 38, 38, 48, 58, 55, 60, 48, 65]
 			var column := table.get_child_count() % table.columns
 			label.custom_minimum_size.x = float(widths[column])
 			label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -121,11 +121,11 @@ static func _cells(ui, table: GridContainer, values: Array, color: Color = WHITE
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		if table.has_meta("ladder"):
 			var col := table.get_child_count()%table.columns
-			# Only the identity column absorbs extra horizontal space.
-			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL if col==1 else Control.SIZE_FILL
+			# Distribute remaining space across metrics rather than the nickname.
+			label.size_flags_horizontal = Control.SIZE_FILL if col==1 else Control.SIZE_EXPAND_FILL
 			label.size_flags_vertical = Control.SIZE_FILL
-			label.custom_minimum_size.y = 28 if heading else 44
-			label.add_theme_font_size_override("font_size",12 if heading else 14)
+			label.custom_minimum_size.y = 34 if heading else 52
+			label.add_theme_font_size_override("font_size",15 if heading else 17)
 			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if col in [0,2] else HORIZONTAL_ALIGNMENT_LEFT if col==1 else HORIZONTAL_ALIGNMENT_RIGHT
 			var row_index := floori(float(table.get_child_count())/float(table.columns))
 			var tint := color
@@ -134,7 +134,13 @@ static func _cells(ui, table: GridContainer, values: Array, color: Color = WHITE
 				elif col==3: tint=Editorial.ORANGE
 				elif col==4: tint=Editorial.numeric_tint(str(values[i]),MUTED)
 				elif col==10 and str(values[i]).is_valid_float(): tint=Editorial.WIN if float(values[i])>=1.15 else Editorial.LOSS if float(values[i])<0.85 else color
-			Editorial.cell(label,tint,row_index,heading,not heading and col in [0,3,4,10])
+			var line := StyleBoxFlat.new()
+			line.bg_color=Color("#26282c") if heading else Color("#1a1b1f") if row_index%2==0 else Color("#202126")
+			line.border_color=Color("#36383e")
+			line.border_width_bottom=1
+			line.set_content_margin_all(4)
+			label.add_theme_stylebox_override("normal",line)
+			label.add_theme_color_override("font_color",tint if not heading else Color("#b5b8c2"))
 		table.add_child(label)
 
 static func _metric(ui, parent: Control, name: String, value: String, note: String) -> void:
@@ -250,7 +256,8 @@ static func build_ladder(ui) -> void:
 	ui.ladder_page = clampi(int(ui.ladder_page), 0, pages - 1)
 	var table := _grid(card, 11)
 	table.set_meta("ladder", true)
-	table.add_theme_constant_override("h_separation", 7)
+	table.add_theme_constant_override("h_separation", 2)
+	table.add_theme_constant_override("v_separation", 2)
 	_cells(ui, table, ["RANK", "PLAYER", "LEVEL", "ELO", "SEASON", "PLAYED", "WR %", "K/D", "HS %", "ADR", "RATING"], MUTED, true)
 	var offset := int(ui.ladder_page) * page_size
 	for i in range(offset, mini(offset + page_size, filtered.size())):
@@ -261,22 +268,24 @@ static func build_ladder(ui) -> void:
 		var color := GREEN if entry["id"] == "you" else WHITE
 		_cells(ui, table, ["#%d" % int(season_ranks[entry["id"]] if ui.ladder_sort == "SEASON ELO" else entry["rank"])], color)
 		var player_button: Button = ui._profile_button(str(entry["id"]), str(entry["name"]) + (ui._t(" (YOU)") if entry["id"] == "you" else ""), 24)
-		player_button.custom_minimum_size = Vector2(180, 28)
+		player_button.custom_minimum_size = Vector2(220, 32)
+		player_button.add_theme_font_size_override("font_size",18)
 		player_button.clip_text = true
 		var row_tint := Editorial.SELF if entry["id"]=="you" else Editorial.rank_tint(int(entry["rank"]))
-		player_button.add_theme_stylebox_override("normal",Editorial.row_skin(row_tint,i,false,entry["id"]=="you"))
+		player_button.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+		player_button.add_theme_color_override("font_color",row_tint if entry["id"]=="you" else WHITE)
 		player_button.add_theme_stylebox_override("hover",Editorial.row_skin(row_tint,i,true))
 		var person := World.profile(career,str(entry["id"]))
 		var age := AgeUI.caption(person,int(career.get("day",1)),ui.ui_language)
 		player_button.tooltip_text = AgeUI.append_caption(str(entry["name"]),person,int(career.get("day",1)),ui.ui_language)
-		_player_cell(ui, table, player_button, bool(entry.get("potential_account_buyer", false)), 204.0, bool(entry.get("potential_smurf", false)), "", int(entry["elo"]), int(entry["rank"]))
+		_player_cell(ui, table, player_button, bool(entry.get("potential_account_buyer", false)), 280.0, bool(entry.get("potential_smurf", false)), "", int(entry["elo"]), int(entry["rank"]))
 		# Keep age and role on one baseline under the clickable nickname.
 		var preferred := RoleDisplay.preferred(career if entry["id"]=="you" else person)
 		var cell := table.get_child(table.get_child_count()-1) as Control
 		var wrapper := VBoxContainer.new()
 		wrapper.name="LadderPlayerIdentity"
-		wrapper.custom_minimum_size.x=204
-		wrapper.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		wrapper.custom_minimum_size.x=280
+		wrapper.size_flags_horizontal=Control.SIZE_FILL
 		wrapper.add_theme_constant_override("separation",1)
 		table.remove_child(cell)
 		table.add_child(wrapper)
@@ -285,13 +294,13 @@ static func build_ladder(ui) -> void:
 		meta.add_theme_constant_override("separation",8)
 		wrapper.add_child(meta)
 		if not age.is_empty():
-			var age_label: Label=ui._label(age,11,MUTED,false)
+			var age_label: Label=ui._label(age,15,MUTED,false)
 			age_label.name="LadderPlayerAge"
 			age_label.autowrap_mode=TextServer.AUTOWRAP_OFF
 			age_label.tooltip_text=AgeUI.hint(person,int(career.get("day",1)),ui.ui_language)
 			meta.add_child(age_label)
 		if preferred!="—":
-			var role_label: Label=ui._label(preferred,11,RoleDisplay.ink(preferred),true)
+			var role_label: Label=ui._label(preferred,15,RoleDisplay.ink(preferred),true)
 			role_label.name="LadderPlayerRole"
 			role_label.autowrap_mode=TextServer.AUTOWRAP_OFF
 			role_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS

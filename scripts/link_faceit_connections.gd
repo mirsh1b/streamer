@@ -80,13 +80,18 @@ static func initialize_npc(person: Dictionary) -> void:
 	Identity.initialize_npc(person)
 	var id := str(person.get("id",""))
 	if id.is_empty() or id=="you" or id.begins_with("npc_alt_") or bool(person.get("is_alias",false)): return
-	if person.has("link_faceit_public_uid"): return
 	if bool(person.get("locked",false)) or bool(person.get("darknet_contract",false)): return
 	if bool(person.get("faceit_no_account",false)) or bool(person.get("account_buyer",false)): return
 	var uid := primary_uid(person)
 	if uid.is_empty(): return
-	var chance := 85 if int(person.get("elo",0))>=2000 else 65
-	person["link_faceit_public_uid"]=uid if posmod((id+"/link-public-v1").hash(),100)<chance else ""
+	if person.get("link_primary_auto_disabled_uid")==uid: return
+	if not str(person.get("link_faceit_public_uid","")).is_empty(): return
+	var life: Dictionary=person.get("career_life",{})
+	var public_role: bool=str(person.get("npc_category","")) in ["PRO","STREAMER"] or bool(person.get("streamer_pack",false)) or not str(life.get("club","")).is_empty() or not str(life.get("mix","")).is_empty()
+	if public_role:
+		person["link_faceit_public_uid"]=uid
+	elif not person.has("link_faceit_public_uid"):
+		person["link_faceit_public_uid"]=""
 
 static func npc_connected(person: Dictionary) -> bool:
 	var id := str(person.get("id",""))

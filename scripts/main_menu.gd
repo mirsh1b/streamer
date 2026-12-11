@@ -30,7 +30,6 @@ var ui_language := "ru"
 var ui_scale := InterfaceUI.SCALE_DEFAULT
 var animate_pages := true
 var language_option: OptionButton
-var scale_option: OptionButton
 var animation_toggle: CheckButton
 var view_tween: Tween
 var status := ""
@@ -1144,7 +1143,7 @@ func _build_settings() -> void:
 	panel.add_child(_label("Resolution applies in windowed mode. Fullscreen uses the desktop resolution. VSync may cap FPS to your display refresh rate.", 14, MUTED, true))
 	panel.add_child(_label("DISPLAY & LANGUAGE", 18, LIME))
 	language_option = _option(panel, "LANGUAGE", ["English", "Русский"], 1 if ui_language == "ru" else 0)
-	scale_option = _option(panel, "UI SCALE", InterfaceUI.SCALE_LABELS, InterfaceUI.scale_index(ui_scale))
+	panel.add_child(_label(_t("UI SCALE")+" · 75%", 16, MUTED))
 	animation_toggle = CheckButton.new()
 	animation_toggle.text = _t("PAGE ANIMATIONS")
 	animation_toggle.button_pressed = animate_pages
@@ -1170,7 +1169,7 @@ func _apply_settings() -> void:
 	settings_values = values
 	Settings.apply(settings_values)
 	var language := "ru" if language_option.selected == 1 else "en"
-	var scale := InterfaceUI.scale_at(scale_option.selected)
+	var scale := InterfaceUI.SCALE_DEFAULT
 	var animations := animation_toggle.button_pressed
 	if InterfaceUI.save_preferences(language, scale, animations, preferences_path) != OK:
 		status = "Settings could not be saved."
@@ -1195,7 +1194,6 @@ func _restore_defaults() -> void:
 	status = "Defaults selected. Press Apply & Save."
 	_show_view("SETTINGS")
 	language_option.select(1)
-	scale_option.select(InterfaceUI.scale_index(InterfaceUI.SCALE_DEFAULT))
 	animation_toggle.set_pressed_no_signal(true)
 
 
