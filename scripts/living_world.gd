@@ -627,7 +627,6 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 	Market.state(c)
 	if day <= int(s["last_day"]):
 		return
-		var condition: Dictionary
 	if clocked:
 		s["personal_clock_day"]=day
 		s["sleep_slots"]={}
@@ -659,6 +658,7 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 		# condition before it is consumed below; avoid a redundant full history
 		# validation here; reuse the condition dictionary returned by the
 		# clocked life-phase or background sleep transition below.
+		var condition: Dictionary
 		if clocked:
 			var club:=str(p.get("career_life",{}).get("club",""))
 			var competitive: bool=bool(club_competition.get(club,false)) if not club.is_empty() else Activity.category(p) in ["TALENT","GRINDER","SEMI_PRO"]
@@ -734,7 +734,7 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 		for p in by_id.values():
 			var club:=str(p.get("career_life",{}).get("club",""))
 			if club!=str(p.get("life_phase_v1",{}).get("club","")):
-				condition=Activity.LifePhase.update(p,day,club,false,not Activity.pending_club_fixture(c,p,day).is_empty())
+				Activity.LifePhase.update(p,day,club,false,not Activity.pending_club_fixture(c,p,day).is_empty())
 	if tree != null:
 		await SkinFinance.advance(c,day,tree)
 	else:
