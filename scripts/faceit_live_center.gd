@@ -369,8 +369,8 @@ static func detail(ui,root: Control,g: Dictionary) -> void:
 		var tile := Button.new()
 		tile.name="LiveInspectRound_%d"%int(r["number"])
 		tile.text=str(r["number"])
-		tile.custom_minimum_size=Vector2(24,24)
-		tile.add_theme_font_size_override("font_size",11)
+		tile.custom_minimum_size=Vector2(32,32)
+		tile.add_theme_font_size_override("font_size",16)
 		tile.add_theme_color_override("font_color",WHITE)
 		var chosen := int(r["number"])==int(inspected.get("number",0))
 		var border := WHITE if chosen else (ORANGE if a_won else BLUE)
@@ -389,7 +389,9 @@ static func detail(ui,root: Control,g: Dictionary) -> void:
 	var layout := row(views[0],8,wide)
 	var left := row(layout,8,false)
 	left.size_flags_stretch_ratio=2.8
-	var teams := row(left,8,ui.get_viewport_rect().size.x>=1050.0)
+	# Base the roster split on the allocated area, not the whole window.
+	var available := ui.page_scroll.size.x
+	var teams := row(left,8,available>=1500.0 if wide else available>=900.0)
 	for side in range(2): roster(ui,teams,lobby,result,side)
 	var side_panel := Portal.panel(ui,layout,loc(ui,"ХОД МАТЧА","MATCH ACTIVITY"))
 	if wide: (side_panel.get_parent().get_parent() as Control).size_flags_stretch_ratio=1.0

@@ -507,7 +507,9 @@ func _build_shell() -> void:
 			if item[0] == page_id:
 				caption = str(item[2] if ui_language == "ru" else item[1])
 				break
-		if page_id == "NEWS":
+		if page_id == "PROFILE":
+			caption = "LINK"
+		elif page_id == "NEWS":
 			caption = "НОВОСТИ" if ui_language=="ru" else "NEWS"
 		elif page_id == "CAREER":
 			caption = "КОНТРАКТЫ" if ui_language=="ru" else "CONTRACTS"
@@ -517,7 +519,7 @@ func _build_shell() -> void:
 			caption = "LIVE"
 		elif page_id == "MENU":
 			caption = _t("SETTINGS")
-		var callback := Callable(self,"_open_career_page").bind(page_id)
+		var callback := Callable(self,"_open_link_identity").bind("you") if page_id=="PROFILE" else Callable(self,"_open_career_page").bind(page_id)
 		var nav_button := _button("", callback, false)
 		nav_button.name = "CareerNav" + page_id
 		nav_button.text = caption
@@ -1327,7 +1329,8 @@ func _build_roster() -> void:
 	if not ContractData.state(career)["contract"].is_empty():
 		_build_career()
 		return
-	_add_page_header("TEAM / ROSTER", ("Свободный агент" if ui_language=="ru" else "Free agent"), ("Состав появляется только после реального вступления в команду." if ui_language=="ru" else "Your roster appears only after you actually join a team."))
+	var roster_title := str(ContractData.state(career)["amateur"].get("name","")) if ProCareer.AmateurRoster.active(career) else ("Свободный агент" if ui_language=="ru" else "Free agent")
+	_add_page_header("TEAM / ROSTER", roster_title, ("Состав появляется только после реального вступления в команду." if ui_language=="ru" else "Your roster appears only after you actually join a team."))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 15)
 	page_container.add_child(row)
@@ -1339,10 +1342,8 @@ func _build_roster() -> void:
 		squad.add_child(_label("Нет команды" if ui_language=="ru" else "No team", 18, TEXT, true))
 		if not members.is_empty():
 			squad.add_child(_label(("Согласились на приглашение: %d" if ui_language=="ru" else "Accepted invitations: %d")%members.size(), 16, MUTED, false))
-	elif members.is_empty():
-		squad.add_child(_label("0 / 5", 32, ACCENT, true))
-		squad.add_child(_label("Нет команды" if ui_language=="ru" else "No team", 18, TEXT, true))
 	else:
+		squad.add_child(_label("%d / 5"%(members.size()+1), 24, ACCENT, true))
 		squad.add_child(_profile_button("you",str(career.get("player_name","YOU")),32))
 		for id in members:
 			var person: Dictionary=FaceitWorld.profile(career,str(id))

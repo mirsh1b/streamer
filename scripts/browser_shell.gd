@@ -316,7 +316,7 @@ func _button(value: String, tip: String, action: Callable, selected: bool = fals
 # Site tabs own global navigation; the sidebar contains only local pages.
 static func local_pages(page: String) -> Array:
 	match str(ROUTES.get(page,"home")):
-		"home": return ["OVERVIEW","NEWS","TRAINING","CALENDAR","AWARDS"]
+		"home": return ["OVERVIEW","NEWS","PROFILE","TRAINING","CALENDAR","AWARDS"]
 		"team": return ["CAREER","ROSTER"]
 		"scene": return ["SCENE","TOURNAMENTS","PRO_STATS"]
 		"faceit": return ["LADDER","STATS","LIVE","FACEIT_SEASON","FACEIT_MONTHLY"]

@@ -2632,7 +2632,7 @@ static func _round_breakdown(ui,detail: Control,last: Dictionary) -> void:
 			stack.add_child(l)
 
 static func _ladder_width(ui, index: int) -> float:
-	var base := [42.0,92.0,76.0,76.0,90.0,90.0,76.0]
+	var base := [52.0,98.0,82.0,82.0,94.0,94.0,82.0]
 	var factor := clampf(ui.get_viewport_rect().size.x/1100.0,0.8,1.55)
 	return base[index]*factor
 
@@ -2666,6 +2666,8 @@ static func _ladder(ui, page: Control, s: Dictionary) -> void:
 	cell(r,_localized(ui,"W / L","В / П"),_ladder_width(ui,4),MUTED)
 	cell(r,"Winrate",_ladder_width(ui,5),MUTED)
 	cell(r,_localized(ui,"Power","Сила"),_ladder_width(ui,6),MUTED)
+	for child in r.get_children():
+		if child is Label: child.add_theme_font_size_override("font_size",15)
 	var limit := active_count
 	# Reserve space for the personal row and pager at all standard resolutions.
 	var page_size := clampi(floori((ui.page_scroll.size.y-420.0)/70.0),3,12)
@@ -2715,8 +2717,8 @@ static func _ladder_row(ui, board: Control, p: Dictionary, rank: int, s: Diction
 	r.custom_minimum_size.y=50
 	var rank_label := cell(r,str(rank) if rank>0 else "—",_ladder_width(ui,0),ORANGE if own else rank_ink)
 	rank_style(rank_label,rank,ORANGE if own else rank_ink,own)
-	var person := row(r,4)
-	person.custom_minimum_size.x = 100
+	var person := row(r,7)
+	person.custom_minimum_size.x = 190
 	avatar(person,ui,str(p["id"]),34)
 	var profile: Dictionary = ui.career if own else World.profile(ui.career,str(p["id"]))
 	person.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -2742,3 +2744,6 @@ static func _ladder_row(ui, board: Control, p: Dictionary, rank: int, s: Diction
 	cell(r,"%d / %d" % [int(stats.get("wins",0)),int(stats.get("losses",0))] if not stats.is_empty() else "—",_ladder_width(ui,4))
 	cell(r,winrate(int(stats.get("wins",0)),int(stats.get("played",0))) if not stats.is_empty() else "—",_ladder_width(ui,5))
 	cell(r,"%.1f" % Aim.power(profile,ui.aim_mode) if not profile.is_empty() else "—",_ladder_width(ui,6))
+	for child in r.get_children():
+		if child is Label:
+			child.add_theme_font_size_override("font_size",19 if child==elo_cell else 16)

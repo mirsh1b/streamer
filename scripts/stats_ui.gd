@@ -267,8 +267,8 @@ static func build_ladder(ui) -> void:
 		var has_stats := int(entry["count"]) > 0
 		var color := GREEN if entry["id"] == "you" else WHITE
 		_cells(ui, table, ["#%d" % int(season_ranks[entry["id"]] if ui.ladder_sort == "SEASON ELO" else entry["rank"])], color)
-		var player_button: Button = ui._profile_button(str(entry["id"]), str(entry["name"]) + (ui._t(" (YOU)") if entry["id"] == "you" else ""), 24)
-		player_button.custom_minimum_size = Vector2(220, 32)
+		var player_button: Button = ui._profile_button(str(entry["id"]), str(entry["name"]) + (ui._t(" (YOU)") if entry["id"] == "you" else ""), 36)
+		player_button.custom_minimum_size = Vector2(220, 38)
 		player_button.add_theme_font_size_override("font_size",18)
 		player_button.clip_text = true
 		var row_tint := Editorial.SELF if entry["id"]=="you" else Editorial.rank_tint(int(entry["rank"]))
@@ -286,7 +286,7 @@ static func build_ladder(ui) -> void:
 		wrapper.name="LadderPlayerIdentity"
 		wrapper.custom_minimum_size.x=280
 		wrapper.size_flags_horizontal=Control.SIZE_FILL
-		wrapper.add_theme_constant_override("separation",1)
+		wrapper.add_theme_constant_override("separation",2)
 		table.remove_child(cell)
 		table.add_child(wrapper)
 		wrapper.add_child(cell)
