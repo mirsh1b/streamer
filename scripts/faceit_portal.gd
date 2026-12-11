@@ -431,7 +431,7 @@ static func chrome(ui, sidebar: ScrollContainer, top: HBoxContainer) -> void:
 	# Preserve existing controls, focus and search input when a data refresh
 	# leaves the surrounding FACEIT navigation unchanged.
 	var signature: Array = [ui.active_page,ui.faceit_tab,ui.ui_language,busy,logged_in,ui.room_open,ui.ladder_search if ui.active_page=="LADDER" else "",account_text,account_icon,int(c.get("elo",650)) if logged_in else 0,sidebar.get_instance_id()]
-	if top.get_meta("nr_chrome_signature",[])==signature and sidebar.get_child_count()==(1 if logged_in else 0) and top.get_child_count()==(3 if logged_in else 3):
+	if top.get_meta("nr_chrome_signature",[])==signature and sidebar.get_child_count()==(1 if logged_in else 0) and top.get_child_count()==3:
 		return
 	_clear(sidebar)
 	_clear(top)
@@ -799,7 +799,7 @@ static func dashboard(ui) -> void:
 	MatchmakingDesign.surface(queue,true)
 	ui._build_faceit_activity(queue)
 	ui._build_faceit_queue(queue)
-	var recap:=panel(ui,main)
+	var recap:=panel(ui,maps_col)
 	recap.name="FaceitSkillStrip"
 	MatchmakingDesign.surface(recap)
 	var recap_row:=HFlowContainer.new()

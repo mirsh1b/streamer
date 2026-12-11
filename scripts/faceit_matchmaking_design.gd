@@ -72,6 +72,7 @@ static func _image(parent: Control,texture: Texture2D) -> TextureRect:
 static func map_card(parent: Control,map_name: String,texture: Texture2D,action: Callable,ru: bool) -> Button:
 	var button:=Button.new()
 	button.name="FaceitMap_"+map_name
+	button.set_meta("map_name",map_name)
 	button.custom_minimum_size=Vector2(105,138)
 	button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	button.toggle_mode=true
@@ -95,6 +96,7 @@ static func map_card(parent: Control,map_name: String,texture: Texture2D,action:
 	name_label.text=map_name
 	name_label.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	name_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	name_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	name_label.add_theme_font_size_override("font_size",15)
 	name_label.add_theme_color_override("font_color",INK)
@@ -105,6 +107,7 @@ static func map_card(parent: Control,map_name: String,texture: Texture2D,action:
 	var tag:=Label.new()
 	tag.name="MapPreference"
 	tag.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	tag.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	tag.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	tag.add_theme_font_size_override("font_size",10)
 	button.add_child(tag)

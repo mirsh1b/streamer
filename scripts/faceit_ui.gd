@@ -70,7 +70,7 @@ static func update_online_label(ui, label: Label) -> void:
 			var ink := Color("#ffc18c") if i+1==own_level and amount>0 else (WHITE if amount>0 else Color("#737d8b"))
 			if count.get_theme_color("font_color")!=ink: count.add_theme_color_override("font_color",ink)
 		if is_instance_valid(bar): bar.value=100.0*float(amount)/float(total)
-		if is_instance_valid(badge): badge.modulate=Color.WHITE
+		if is_instance_valid(badge): badge.modulate=Color(1.15,1.15,1.15,1.0)
 		var lower := 0 if i==0 else int(Rules.LEVEL_MAX[i-1])+1
 		var elo_range := "%d–%d"%[lower,int(Rules.LEVEL_MAX[i])] if i<9 else "%d+"%lower
 		tile.tooltip_text=Portal.words(ui,"Level %d · %s ELO · %d searching","Уровень %d · %s ELO · ищут: %d")%[i+1,elo_range,amount]
@@ -186,7 +186,7 @@ static func _queue_activity(ui,card: Control) -> void:
 		var tile := PanelContainer.new()
 		tile.name="FaceitQueueLevel%d"%(i+1)
 		tile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		tile.custom_minimum_size.x=29
+		tile.custom_minimum_size.x=33
 		tile.mouse_filter=Control.MOUSE_FILTER_PASS
 		var tile_skin: StyleBoxFlat=ui._make_style(Color("#1b2028"),Color("#373d46"),4)
 		tile_skin.content_margin_left=2
@@ -242,7 +242,7 @@ static func party(ui, card: Control) -> void:
 	header.add_child(intro)
 	var title: Label=ui._label(Portal.words(ui,"YOUR PARTY","ТВОЯ ГРУППА"),19,WHITE,true)
 	intro.add_child(title)
-	var amount:=ui.party_ids.size()+1
+	var amount: int=ui.party_ids.size()+1
 	var mode: String=Portal.words(ui,"SOLO","СОЛО") if amount==1 else Portal.words(ui,"FULL STACK","ПОЛНЫЙ СОСТАВ") if amount==5 else Portal.words(ui,"PARTY","ГРУППА")
 	intro.add_child(ui._label("%s  ·  %d / 5"%[mode,amount],12,Portal.ORANGE,true))
 	var browse: Button=ui._button("NPC PARTIES",Callable(ui,"_open_npc_parties"),false)
@@ -276,8 +276,8 @@ static func party(ui, card: Control) -> void:
 		content.add_child(tag)
 		if occupied:
 			var picture:=Art.view(Art.account_avatar(ui.career,id),Vector2(portrait_size,portrait_size))
-			picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
-			picture.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			picture.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
 			content.add_child(picture)
 			var nick:=Accounts.nickname(ui.career) if id=="you" else str(profile.get("name",id))
 			var name_link: Button=ui._nickname_button(id,nick,15,WHITE)
@@ -311,7 +311,7 @@ static func party(ui, card: Control) -> void:
 				remove.custom_minimum_size.y=25
 				content.add_child(remove)
 			else:
-				var own_status: Label=ui._label(Portal.words(ui,"PARTY LEADER","ЛИДЕР ГРУППЫ"),11,Portal.ORANGE,true)
+				var own_status: Label=ui._label(Portal.words(ui,"YOUR ACCOUNT","ТВОЙ АККАУНТ"),11,Portal.ORANGE,true)
 				own_status.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 				content.add_child(own_status)
 		else:
@@ -332,6 +332,10 @@ static func party(ui, card: Control) -> void:
 			hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 			hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 			content.add_child(hint)
+			if not id.is_empty():
+				var remove: Button=Portal.orange_button(ui,Portal.words(ui,"REMOVE UNAVAILABLE SLOT","ОСВОБОДИТЬ СЛОТ"),Callable(ui,"_toggle_party").bind(false,id),false)
+				remove.disabled=ui.match_busy or ui.activity_busy
+				content.add_child(remove)
 	if Sessions.break_wait_possible(ui.career,ui.party_ids):
 		Sessions.button(ui,card,"Дождаться напарников",Sessions.wait_for_break.bind(ui),ui.match_busy or ui.activity_busy or ui.room_open or ui.planner_running or ui.clock_running)
 	card.add_child(ui._label(Portal.words(ui,"INVITE FRIENDS","ПРИГЛАСИТЬ ДРУЗЕЙ"),11,MUTED,true))
@@ -340,27 +344,21 @@ static func party(ui, card: Control) -> void:
 	var paid_partner:=str(contract.get("helper_account",""))
 	if not paid_partner.is_empty() and Accounts.active_id(ui.career)==str(contract.get("slot","")) and not paid_partner in friends:
 		friends.push_front(paid_partner)
-	for id in ui.party_ids:
-		if id in friends:
-			friends.erase(id)
-			friends.push_front(id)
-	var row := HFlowContainer.new()
+	# Occupied cards already own the remove action. Avoid duplicate controls.
+	for id in ui.party_ids: friends.erase(id)
+	var row:=HFlowContainer.new()
+	row.add_theme_constant_override("h_separation",6)
+	row.add_theme_constant_override("v_separation",4)
 	card.add_child(row)
-	for id in ui.party_ids:
-		if not Rules.is_friend(ui.career,str(id)):
-			var guest := World.profile(ui.career,str(id))
-			if not guest.is_empty():
-				var leave: Button = ui._button(str(guest["name"])+" ×",Callable(ui,"_toggle_party").bind(false,str(id)),false)
-				leave.disabled = ui.match_busy or ui.activity_busy
-				row.add_child(leave)
-	for i in range(mini(4, friends.size())):
+	var live_ids:=World.live_ids(ui.career)
+	for i in range(mini(4,friends.size())):
 		var id: String = friends[i]
 		var p := World.profile(ui.career, id)
 		if p.is_empty():
 			continue
 		var toggle := CheckButton.new()
 		toggle.name = "FaceitPartyInvite_"+id
-		toggle.text = str(p["name"]) + " · " + presence_text(ui,id,_social_status(ui,id,World.live_ids(ui.career)))
+		toggle.text = str(p["name"]) + " · " + presence_text(ui,id,_social_status(ui,id,live_ids))
 		toggle.button_pressed = ui.party_ids.has(id)
 		var reason := Rules.party_invite_reason(ui.career,id)
 		toggle.disabled = ui.match_busy or ui.activity_busy or p.has("retired_day") or (not toggle.button_pressed and (ui.party_ids.size() >= World.PARTY_LIMIT or not reason.is_empty()))

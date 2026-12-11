@@ -1192,7 +1192,8 @@ func _build_faceit_queue(parent: Control) -> void:
 	queue_count_label.name = "FaceitSharedQueueCount"
 	parent.add_child(queue_count_label)
 	parent.add_child(find_match_button)
-	_refresh_queue_count()
+	# Activity summary has already been initialized in the new lobby layout.
+	_refresh_queue_count(false)
 
 
 func _build_roster() -> void:
@@ -1773,32 +1774,100 @@ func _offer_match(token: int) -> void:
 	match_status = "Match found · choose map, then accept."
 	if is_instance_valid(match_status_label):
 		match_status_label.text = InterfaceUI.event_text(match_status,ui_language)
-	accept_dialog = ConfirmationDialog.new()
-	accept_dialog.title = _t("FACEIT · MATCH FOUND")
-	accept_dialog.ok_button_text = _t("VOTE & ACCEPT")
-	accept_dialog.cancel_button_text = _t("DECLINE")
-	var layout := VBoxContainer.new()
-	var countdown := _label("ACCEPT WITHIN 15 SECONDS", 16, TEXT, true)
-	layout.add_child(countdown)
+	accept_dialog=ConfirmationDialog.new()
+	accept_dialog.title=_t("FACEIT · MATCH FOUND")
+	accept_dialog.theme=FaceitPortal.platform_theme()
+	accept_dialog.ok_button_text=FaceitPortal.words(self,"VOTE & ACCEPT","ГОЛОСОВАТЬ И ПРИНЯТЬ")
+	accept_dialog.cancel_button_text=FaceitPortal.words(self,"DECLINE","ОТКЛОНИТЬ")
+	var frame:=PanelContainer.new()
+	frame.add_theme_stylebox_override("panel",MatchmakingDesign.skin(Color("#18212a"),Color("#80503a"),8,12,true))
+	var layout:=VBoxContainer.new()
+	layout.add_theme_constant_override("separation",9)
+	frame.add_child(layout)
+	var heading:=HBoxContainer.new()
+	layout.add_child(heading)
+	var text:=VBoxContainer.new()
+	text.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	text.add_theme_constant_override("separation",2)
+	heading.add_child(text)
+	text.add_child(_label("FACEIT  /  CS2  /  EU CENTRAL",11,FACEIT_ORANGE,true))
+	text.add_child(_label(FaceitPortal.words(self,"MATCH FOUND","МАТЧ НАЙДЕН"),28,TEXT,true))
+	text.add_child(_label("5V5  ·  "+MatchFormat.label(),12,MUTED,true))
+	var countdown:=_label("%02d"%ACCEPT_SECONDS,34,FACEIT_ORANGE,true)
+	countdown.name="FaceitAcceptCountdown"
+	countdown.custom_minimum_size.x=54
+	countdown.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	countdown.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	heading.add_child(countdown)
+	var timer_bar:=ProgressBar.new()
+	timer_bar.name="FaceitAcceptProgress"
+	timer_bar.max_value=ACCEPT_SECONDS
+	timer_bar.value=ACCEPT_SECONDS
+	timer_bar.show_percentage=false
+	timer_bar.custom_minimum_size.y=8
+	timer_bar.add_theme_stylebox_override("background",MatchmakingDesign.skin(Color("#29333d"),Color("#29333d"),4,0))
+	timer_bar.add_theme_stylebox_override("fill",MatchmakingDesign.skin(Color("#ff692c"),Color("#ff692c"),4,0))
+	layout.add_child(timer_bar)
+	layout.add_child(_label(FaceitPortal.words(self,"Accept before the timer expires.","Прими матч до окончания таймера."),12,MUTED,false))
 	if pending_lobby.has("queue_accepted"):
-		layout.add_child(_label(("Подтвердили: %d/10 · ожидают тебя" if ui_language=="ru" else "Accepted: %d/10 · waiting for you") % int(pending_lobby["queue_accepted"]),13,FACEIT_ORANGE,true))
-	layout.add_child(_label("MAP VOTE", 12, MUTED, true))
-	vote_map = OptionButton.new()
-	for option in FaceitRules.MAPS:
-		vote_map.add_item(option)
-	vote_map.select(maxi(0, FaceitRules.MAPS.find(selected_map)))
+		var accepted:=clampi(int(pending_lobby["queue_accepted"]),0,10)
+		var confirmation:=HBoxContainer.new()
+		confirmation.add_theme_constant_override("separation",5)
+		layout.add_child(confirmation)
+		for index in range(10):
+			var cell:=PanelContainer.new()
+			cell.custom_minimum_size=Vector2(22,22)
+			cell.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			var ready:=index<accepted
+			cell.add_theme_stylebox_override("panel",MatchmakingDesign.skin(Color("#1f3a30") if ready else Color("#382a22"),Color("#549474") if ready else Color("#8f5c3c"),4,2))
+			confirmation.add_child(cell)
+			var mark:=_label("✓" if ready else "…",13,Color("#91e6ad") if ready else FACEIT_ORANGE,true)
+			mark.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+			cell.add_child(mark)
+		layout.add_child(_label(FaceitPortal.words(self,"Accepted: %d / 10","Подтвердили: %d / 10")%accepted,13,TEXT,true))
+	layout.add_child(_label(FaceitPortal.words(self,"VOTE FOR A MAP","ГОЛОСОВАНИЕ ЗА КАРТУ"),13,MUTED,true))
+	# Keep the original vote value and acceptance handler, but expose a single
+	# photo-based selector rather than a second visible dropdown.
+	vote_map=OptionButton.new()
+	for option in FaceitRules.MAPS: vote_map.add_item(option)
+	vote_map.select(maxi(0,FaceitRules.MAPS.find(selected_map)))
 	layout.add_child(vote_map)
-	layout.add_child(_label("SERVER  ·  EU CENTRAL", 12, MUTED, true))
-	accept_dialog.add_child(layout)
+	vote_map.hide()
+	var voting:=HFlowContainer.new()
+	voting.add_theme_constant_override("h_separation",6)
+	voting.add_theme_constant_override("v_separation",6)
+	layout.add_child(voting)
+	var vote_cards: Array[Button]=[]
+	var choose:=func(index: int):
+		if not is_instance_valid(vote_map): return
+		vote_map.select(index)
+		for k in range(vote_cards.size()):
+			vote_cards[k].set_pressed_no_signal(k==index)
+			MatchmakingDesign.paint_map(vote_cards[k],k==index)
+	for index in range(FaceitRules.MAPS.size()):
+		var map_name: String=FaceitRules.MAPS[index]
+		var vote_card:=MatchmakingDesign.map_card(voting,map_name,VisualAssets.map_art(map_name),choose.bind(index),ui_language=="ru")
+		vote_card.custom_minimum_size=Vector2(101,114)
+		vote_cards.append(vote_card)
+	choose.call(vote_map.selected)
+	accept_dialog.add_child(frame)
 	accept_dialog.confirmed.connect(_accept_match)
 	accept_dialog.canceled.connect(_decline_match)
 	add_child(accept_dialog)
-	accept_dialog.popup_centered(Vector2i(430, 280))
+	var yes:=accept_dialog.get_ok_button()
+	var no:=accept_dialog.get_cancel_button()
+	MatchmakingDesign.cta(yes,false)
+	MatchmakingDesign.cta(no,true)
+	yes.custom_minimum_size.y=42
+	no.custom_minimum_size.y=42
+	accept_dialog.popup_centered(Vector2i(mini(760,int(get_viewport_rect().size.x)-32),420))
 	for remaining in range(ACCEPT_SECONDS, 0, -1):
 		if token != queue_generation or not match_busy or room_open:
 			return
 		if is_instance_valid(countdown):
-			countdown.text = _t("ACCEPT WITHIN %02d SECONDS") % remaining
+			countdown.text="%02d"%remaining
+			if remaining<=5: countdown.add_theme_color_override("font_color",RED)
+		if is_instance_valid(timer_bar): timer_bar.value=remaining
 		await get_tree().create_timer(1.0 * match_pacing_scale).timeout
 	if token == queue_generation and not room_open:
 		_decline_match(true)
@@ -5141,10 +5210,12 @@ func _rate_teammate(id: String, positive: bool) -> void:
 
 
 func _set_faceit_tab(tab: String) -> void:
-	if match_busy or activity_busy or room_open or not tab in ["PLAY","MATCHES","ACCOUNTS","AVATARS","REPORTS"]:
+	if match_busy or activity_busy or role_selecting or planner_running or not tab in ["PLAY","MATCHES","ACCOUNTS","AVATARS","REPORTS"]:
 		return
 	if (faceit_login_required or not FaceitAccounts.signed_in(career)) and tab!="ACCOUNTS":
 		return
+	# A completed match is not a navigation lock. Live rooms are still guarded.
+	room_open=false
 	faceit_tab = tab
 	_show_page("FACEIT")
 	page_scroll.set_deferred("scroll_vertical",0)
