@@ -518,14 +518,15 @@ func _set_view_field(field: String,value: Variant) -> void:
 # Nested tabs can change without rebuilding the page. Capture them at departure,
 # together with the actual scroll offset, before the next site resets controls.
 func remember_faceit_view() -> void:
-	if _restoring or state.get("active","")!="faceit" or not bool(game.get("faceit_workspace")):
-		return
-	if not bool(game.call("_faceit_can_resume")) or not state["tabs"].has("faceit"):
-		return
-	var tab: Dictionary=state["tabs"]["faceit"]
+	if _restoring: return
+	var site := str(state.get("active",""))
+	if not state["tabs"].has(site): return
 	var route := _snapshot()
+	if _route_site(route)!=site: return
+	if bool(route["workspace"]) and not bool(game.call("_faceit_can_resume")): return
+	var tab: Dictionary=state["tabs"][site]
 	var previous: Dictionary=tab["history"][tab["index"]]
-	if previous["page"]!=route["page"] or not bool(previous["workspace"]): return
+	if previous["page"]!=route["page"] or previous["workspace"]!=route["workspace"]: return
 	var scroll := game.get("page_scroll") as ScrollContainer
 	route["scroll_y"]=scroll.scroll_vertical if is_instance_valid(scroll) else 0
 	tab["history"][tab["index"]]=route
@@ -648,7 +649,7 @@ func _restore() -> void:
 	game.call("_show_page",str(route["page"]))
 	_restoring = false
 	var restored := _snapshot()
-	if bool(restored["workspace"]) and restored["page"]==route["page"] and not bool(game.get("faceit_login_required")):
+	if restored["workspace"]==route["workspace"] and restored["page"]==route["page"] and (not bool(restored["workspace"]) or not bool(game.get("faceit_login_required"))):
 		var scroll := game.get("page_scroll") as ScrollContainer
 		var offset := maxi(0,int(route.get("scroll_y",0)))
 		if is_instance_valid(scroll): scroll.set_deferred("scroll_vertical",offset)
@@ -810,7 +811,7 @@ static func sanitize_memory(raw: Variant) -> Dictionary:
 						fields[field] = value.left(200)
 			var clean := {"page":page,"workspace":workspace,"fields":fields}
 			var offset: Variant=route.get("scroll_y",0)
-			if workspace and (offset is int or offset is float) and is_finite(float(offset)):
+			if (offset is int or offset is float) and is_finite(float(offset)):
 				clean["scroll_y"]=int(clampf(float(offset),0.0,1000000.0))
 			history.append(clean)
 			if n<=old_index:
