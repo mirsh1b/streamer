@@ -400,6 +400,119 @@ class HeroPattern extends Control:
 			draw_line(center+d*rad*0.45,center+d*rad*1.35,Color(1.0,0.56,0.2,0.3),2.0,true)
 		draw_line(Vector2(0,h-1),Vector2(w*0.34,h-1),Color(1.0,0.57,0.18,0.55),2.0,true)
 
+static func _live_duel(ui,parent: Control) -> void:
+	var session: Dictionary = ui.aim_live_session
+	var mode := str(session.get("mode","RIFLE"))
+	var live: Control = panel(parent,"ДУЭЛЬ В ЭФИРЕ",ORANGE,Color("#172131"),12)
+	live.name = "AimLive"
+	var hero: Control = row(live,12)
+	var picture: TextureRect = Assets.view(Assets.aim_arena_art(mode),Vector2(220,108)) as TextureRect
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	hero.add_child(picture)
+	var identity: Control = column(hero,4)
+	identity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	identity.add_child(strong_label("LIVE MATCH  /  1V1",20,ORANGE))
+	identity.add_child(label("%s  ·  %s"%[mode,str(session.get("map","AIM ARENA"))],13,MUTED,true))
+	var opponent: Label = label("Соперник  ·  "+str(session.get("opponent_name","OPPONENT")),16,WHITE,true)
+	opponent.name = "AimLiveOpponent"
+	identity.add_child(opponent)
+	var score_row: Control = row(live,12)
+	var you_column: Control = column(score_row,2)
+	you_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	you_column.add_child(label("ТЫ",12,GREEN))
+	you_column.add_child(label("ИГРОК",12,MUTED))
+	var score_label: Label = strong_label("0 : 0",36,WHITE)
+	score_label.name = "AimLiveScore"
+	score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	score_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	score_row.add_child(score_label)
+	var opponent_column: Control = column(score_row,2)
+	opponent_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	opponent_column.add_child(label(str(session.get("opponent_name","СОПЕРНИК")).to_upper(),12,RED))
+	opponent_column.add_child(label("СОПЕРНИК",12,MUTED))
+	var status: Label = label("РАЗМИНКА  ·  10 МИН",14,ORANGE,true)
+	status.name = "AimLiveStatus"
+	live.add_child(status)
+	var round_label: Label = label("РАЗМИНКА",12,MUTED)
+	round_label.name = "AimLiveRound"
+	live.add_child(round_label)
+	var time_label: Label = label("Игровое время  ·  0 / %d мин"%Calendar.AIM_MAX_MINUTES,12,MUTED)
+	time_label.name = "AimLiveTime"
+	live.add_child(time_label)
+	var progress: ProgressBar = meter(live,0.0,100.0,8)
+	progress.name = "AimLiveProgress"
+	var timeline: HFlowContainer = HFlowContainer.new()
+	timeline.name = "AimLiveTimeline"
+	timeline.add_theme_constant_override("h_separation",5)
+	timeline.add_theme_constant_override("v_separation",5)
+	for i in range(25):
+		var tile: PanelContainer = PanelContainer.new()
+		tile.name = "AimLiveRound%d"%i
+		tile.custom_minimum_size = Vector2(36,30)
+		tile.add_theme_stylebox_override("panel",surface(Color("#202a39"),LINE,3))
+		var mark: Label = label("%02d"%(i+1),11,MUTED)
+		mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		tile.add_child(mark)
+		timeline.add_child(tile)
+	live.add_child(timeline)
+	live.add_child(label("10 мин разминка  ·  3 игровых минуты на раунд  ·  перерыв после 12-го раунда",12,MUTED,true))
+	refresh_live_duel(ui)
+
+static func refresh_live_duel(ui) -> void:
+	if not is_instance_valid(ui.page_container): return
+	var live: Control = ui.page_container.find_child("AimLive",true,false) as Control
+	if not is_instance_valid(live): return
+	var session: Dictionary = ui.aim_live_session
+	if session.is_empty(): return
+	var score: Array = session.get("score",[0,0])
+	var rounds: Array = session.get("rounds",[])
+	var phase := str(session.get("phase","WARMUP"))
+	var current := int(session.get("current_round",0))
+	var elapsed := int(session.get("elapsed_minutes",0))
+	var total := int(session.get("duration_minutes",Calendar.AIM_MAX_MINUTES))
+	var score_label: Label = live.find_child("AimLiveScore",true,false) as Label
+	if is_instance_valid(score_label): score_label.text = "%d : %d"%[int(score[0]),int(score[1])]
+	var status: Label = live.find_child("AimLiveStatus",true,false) as Label
+	if is_instance_valid(status):
+		match phase:
+			"WARMUP": status.text = "РАЗМИНКА  ·  10 МИН"
+			"HALFTIME": status.text = "ПЕРЕРЫВ  ·  ПОСЛЕ 12 РАУНДОВ"
+			"FINISHED": status.text = "МАТЧ ЗАВЕРШЁН"
+			_: status.text = "LIVE MATCH  ·  %d : %d"%[int(score[0]),int(score[1])]
+	var round_label: Label = live.find_child("AimLiveRound",true,false) as Label
+	if is_instance_valid(round_label):
+		if phase=="FINISHED":
+			round_label.text = "ИТОГ  ·  %d РАУНДОВ"%rounds.size()
+		elif current>0:
+			round_label.text = "РАУНД %d  ·  ДО 13 ПОБЕД"%current
+		else:
+			round_label.text = "РАЗМИНКА"
+	var time_label: Label = live.find_child("AimLiveTime",true,false) as Label
+	if is_instance_valid(time_label):
+		if phase=="FINISHED":
+			time_label.text = "Матч занял %d игровых минут"%elapsed
+		else:
+			time_label.text = "Игровое время  ·  %d / %d мин"%[elapsed,total]
+	var progress: ProgressBar = live.find_child("AimLiveProgress",true,false) as ProgressBar
+	if is_instance_valid(progress): progress.value = float(ui.activity_progress)
+	var timeline: HFlowContainer = live.find_child("AimLiveTimeline",true,false) as HFlowContainer
+	if is_instance_valid(timeline):
+		for i in range(timeline.get_child_count()):
+			var tile: PanelContainer = timeline.get_child(i) as PanelContainer
+			var mark: Label = tile.get_child(0) as Label
+			if i<rounds.size():
+				var won := int(rounds[i])==0
+				var tint: Color = GREEN if won else RED
+				mark.text = "W" if won else "L"
+				mark.add_theme_color_override("font_color",tint)
+				tile.add_theme_stylebox_override("panel",surface(Color("#20372d") if won else Color("#39242a"),tint,3))
+			else:
+				mark.text = "%02d"%(i+1)
+				mark.add_theme_color_override("font_color",MUTED)
+				tile.add_theme_stylebox_override("panel",surface(Color("#202a39"),LINE,3))
+			tile.visible = phase!="FINISHED" or i<rounds.size()
+
 static func build(ui) -> void:
 	Aim.sync_cups(ui.career)
 	var s := Aim.state(ui.career)
@@ -466,12 +579,10 @@ static func build(ui) -> void:
 	development.name="AimDevelopment"
 	development.disabled=busy
 	development.custom_minimum_size.x=210
-	if ui.activity_busy and ui.activity_name == "AIM_DUEL" and ui.aim_tab!="CUPS":
-		var live := panel(page, "ДУЭЛЬ ИДЁТ", ORANGE)
-		live.name = "AimLive"
-		live.add_child(label("Матч идёт. Результат появится здесь после завершения.", 16, MUTED, true))
-		var progress := meter(live, float(ui.activity_progress), 100.0, 10)
-		progress.name = "AimLiveProgress"
+	if ui.activity_busy and ui.activity_name=="AIM_DUEL":
+		_live_duel(ui,page)
+		if ui.aim_tab=="CUPS":
+			_cups(ui,page,s)
 		return
 	if ui.aim_tab=="PROFILES":
 		_platform_profile(ui,page)
@@ -991,7 +1102,7 @@ static func _duels(ui, page: Control, s: Dictionary, cal: Dictionary) -> void:
 	var left := column(content)
 	left.size_flags_stretch_ratio = 1.65
 	var selection := panel(left, "ВЫБЕРИ ДИСЦИПЛИНУ",LINE,PANEL,12)
-	selection.add_child(label("1v1 · до 13 победных раундов · %d мин · %d энергии" % [Calendar.AIM_MINUTES,Calendar.AIM_ENERGY],13,MUTED,true))
+	selection.add_child(label("1v1 · до 13 победных раундов · %d–%d мин · %d энергии" % [Calendar.AIM_MINUTES,Calendar.AIM_MAX_MINUTES,Calendar.AIM_ENERGY],13,MUTED,true))
 	var modes := HFlowContainer.new()
 	modes.add_theme_constant_override("h_separation",8)
 	modes.add_theme_constant_override("v_separation",8)
@@ -1064,7 +1175,8 @@ static func _duels(ui, page: Control, s: Dictionary, cal: Dictionary) -> void:
 	var rules := panel(info_right, "ПРАВИЛА ДУЭЛИ")
 	line(rules, "Формат", "1v1")
 	line(rules, "До", "13 раундов")
-	line(rules, "Длительность", "%d мин" % Calendar.AIM_MINUTES)
+	line(rules, "Длительность", "%d–%d мин" % [Calendar.AIM_MINUTES,Calendar.AIM_MAX_MINUTES])
+	line(rules, "Темп", "10 мин разминка · 3 мин/раунд")
 	line(rules, "Стоимость", str(Calendar.AIM_ENERGY))
 	var d: Dictionary = s["mode_stats"].get(ui.aim_mode,{})
 	line(rules, "Победы / дуэли", "%d / %d" % [int(d.get("wins",0)),int(d.get("played",0))])
