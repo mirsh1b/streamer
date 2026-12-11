@@ -23,10 +23,7 @@ static func eligible(p: Dictionary,requires_faceit: bool=true) -> bool:
 	return id.begins_with("npc_") and not id.begins_with("npc_alt_") and not Special.is_identity(id) and not p.has("public_handle") and not p.has("reference_stats") and not bool(p.get("streamer_pack",false)) and not p.has("retired_day") and not bool(p.get("retired",false)) and (not requires_faceit or not bool(p.get("faceit_no_account",false)))
 
 static func valid_inviter(c: Dictionary,id: String) -> bool:
-	var s: Dictionary=Accounts.value(c,"main","faceit_social",{})
-	if not id in s.get("friends",[]) or id in s.get("blocked",[]) or id in s.get("muted",[]): return false
-	var b: Dictionary=s.get("bonds",{}).get(id,{})
-	return int(b.get("trust",40))>=55 and int(b.get("tension",0))<35 and not c.get("npc_generations",{}).get("retired",{}).has(id)
+	return bool(load("res://scripts/link_private_inbox.gd").group_contact(c,id,55))
 
 static func pending(c: Dictionary,row: Dictionary) -> bool:
 	return npc_group(row) and not bool(row.get("player_member",false)) and int(c.get("day",1))<int(row.get("invite_until",0)) and valid_inviter(c,str(row.get("inviter","")))
@@ -57,7 +54,7 @@ static func _can_found(ids: Array,people: Dictionary,groups: Dictionary,day: int
 	return true
 
 static func _invite(c: Dictionary,s: Dictionary,row: Dictionary,ids: Array,day: int) -> void:
-	if not bool(c.get("link_channels",{}).get("registered",false)) or Accounts.active_id(c)!="main" or bool(row.get("player_member",false)) or day<int(row.get("invite_again",0)) or day<int(s.get("next_group_invite",0)): return
+	if not bool(c.get("link_channels",{}).get("registered",false)) or bool(row.get("player_member",false)) or day<int(row.get("invite_again",0)) or day<int(s.get("next_group_invite",0)): return
 	var count := 0
 	for group in s["groups"].values():
 		if pending(c,group): count+=1

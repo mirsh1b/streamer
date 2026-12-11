@@ -357,23 +357,24 @@ static func members(ui, side: Control, key: String, social: Dictionary) -> void:
 			S.button(ui,side,S.loc(ui,"Покинуть группу","Leave group"),func():
 				if not busy(ui) and G.leave(ui.career,key): ui.set_meta("LinkGroupRoom","elo:2000"); ui._save_faceit_social(),Color("#ee718b")).name="LinkGroupLeave"
 			return
-		S.label(side,S.loc(ui,"Пригласить друга","Invite a friend"),15)
+		S.label(side,S.loc(ui,"Пригласить собеседника LINK","Invite a LINK contact"),15)
 		var picker := OptionButton.new()
 		picker.name="LinkGroupInvitePicker"
 		var options: Array[String]=[]
-		for id in social.get("friends",[]):
-			if id in ids or not G.invite_reason(ui.career,str(id)).is_empty(): continue
-			var p := World.profile(ui.career,str(id))
-			if p.is_empty(): continue
+		var inbox=load("res://scripts/link_private_inbox.gd")
+		for id in G.invite_candidates(ui.career):
+			if id in ids: continue
+			var identity: Dictionary=inbox.author(ui.career,str(id))
+			if identity.is_empty(): continue
 			options.append(str(id))
-			picker.add_item(str(p["name"]))
+			picker.add_item(str(identity["name"]))
 		picker.disabled=options.is_empty() or ids.size()>=G.MAX_MEMBERS-1 or busy(ui)
 		side.add_child(picker)
 		var invite := S.button(ui,side,S.loc(ui,"Пригласить","Invite"),func():
 			if not busy(ui) and picker.selected>=0 and picker.selected<options.size() and G.invite(ui.career,key,options[picker.selected]): ui._save_faceit_social(),TEAL,true)
 		invite.name="LinkGroupInvite"
 		invite.disabled=invite.disabled or picker.disabled
-		S.label(side,S.loc(ui,"Друзья могут отказаться при низком доверии. Альт-аккаунты не связываются с владельцами.","Friends may decline when trust is low. Alternate accounts are not linked to owners."),12,MUTED)
+		S.label(side,S.loc(ui,"Нужна взаимная переписка LINK и нормальные отношения. FACEIT не требуется.","Requires reciprocal LINK messages and acceptable relations. FACEIT is not required."),12,MUTED)
 		S.button(ui,side,S.loc(ui,"Удалить группу","Delete group"),func():
 			var dialog := ConfirmationDialog.new()
 			dialog.title=S.loc(ui,"Удалить групповой чат?","Delete group chat?")

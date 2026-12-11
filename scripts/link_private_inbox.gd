@@ -236,7 +236,8 @@ static func mark_read(c: Dictionary,id: String,owner: String="you") -> void:
 
 static func tick(c: Dictionary) -> bool:
 	var root: Variant=c.get(KEY)
-	if not root is Dictionary or not root.get("pending_owners") is Array: return false
+	if not root is Dictionary or root.get("version")!=VERSION or not root.get("people") is Dictionary: return false
+	if not root.get("pending_owners") is Array: root["pending_owners"]=[]
 	var pending: Array=root["pending_owners"]
 	var changed := false
 	# Process only inboxes with actual outstanding messages, not the roster.
@@ -251,7 +252,7 @@ static func tick(c: Dictionary) -> bool:
 			_stamp_new(c,s,owner,before)
 			changed=true
 		if s["delayed_dm"].is_empty(): pending.erase(raw)
-	return changed
+	return _initiative(c,root) or changed
 
 static func known(c: Dictionary,s: Dictionary) -> Array:
 	var ids: Array=[]
@@ -270,3 +271,69 @@ static func search(c: Dictionary,query: String) -> Array:
 		if not a.is_empty() and str(a["name"]).to_lower().contains(needle): results.append(a)
 	results.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return str(a["name"]).naturalnocasecmp_to(str(b["name"]))<0 if a["name"]!=b["name"] else str(a["id"])<str(b["id"]))
 	return results.slice(0,40)
+
+
+# A saved address alone is not a friendship. Both parties must have actually
+# exchanged messages; no competitive friend or account is imported.
+static func reciprocal(c: Dictionary,owner: String,peer: String) -> bool:
+	var s:=existing_state(c,owner)
+	if s.is_empty(): return false
+	var own:=Identity.uid_for(owner)
+	var other:=Identity.uid_for(peer)
+	if own.is_empty() or other.is_empty(): return false
+	var sent:=false
+	var received:=false
+	for row in s["dm_threads"].get(peer,[]):
+		if not row is Dictionary: continue
+		if row.get("author_link_uid")==own and row.get("recipient_link_uid")==other: sent=true
+		elif row.get("author_link_uid")==other and row.get("recipient_link_uid")==own: received=true
+		if sent and received: return true
+	return false
+
+static func group_contact(c: Dictionary,id: String,minimum_trust: int=35) -> bool:
+	var s:=existing_state(c)
+	if s.is_empty() or not reciprocal(c,"you",id) or not can_message(c,id): return false
+	var bond: Dictionary=s["bonds"].get(id,{})
+	return int(bond.get("trust",40))>=minimum_trust and int(bond.get("tension",0))<35
+
+# Sparse rotation over materialized LINK inboxes only, once per game hour.
+# A quiet existing relationship can trigger a real NPC-authored check-in;
+# no new contacts or automatic messages from the human are created.
+static func _initiative(c: Dictionary,root: Dictionary) -> bool:
+	var now:=Dialogue.minute(c)
+	var hour:=floori(float(now)/60.0)
+	if hour<=int(root.get("initiative_hour",-1)): return false
+	root["initiative_hour"]=hour
+	var people: Dictionary=root["people"]
+	var owners:=people.keys()
+	if owners.is_empty(): return false
+	var cursor:=posmod(int(root.get("initiative_cursor",0)),owners.size())
+	for i in range(mini(4,owners.size())):
+		var uid:=str(owners[(cursor+i)%owners.size()])
+		root["initiative_cursor"]=(cursor+i+1)%owners.size()
+		if not uid.begins_with("link:npc_"): continue
+		var owner:=uid.trim_prefix("link:")
+		var s:=existing_state(c,owner)
+		if s.is_empty() or author(c,owner).is_empty() or now-int(s.get("last_private_initiative",-10000))<10080: continue
+		var peers: Array=s["dm_threads"].keys()
+		if peers.is_empty(): continue
+		var index:=posmod((uid+str(hour)).hash(),peers.size())
+		var peer:=str(peers[index])
+		if not reciprocal(c,owner,peer): continue
+		var history: Array=s["dm_threads"].get(peer,[])
+		if history.is_empty() or now-int(history[0].get("minute",now))<4320: continue
+		var rel: Dictionary=s["bonds"].get(peer,{})
+		if int(rel.get("trust",40))<35 or int(rel.get("tension",0))>=35 or now<int(rel.get("silence_until",-1)): continue
+		if peer=="you" and now-int(root.get("last_player_initiative",-10000))<4320: continue
+		var traits:=Dialogue.traits(owner)
+		if posmod((uid+peer+str(hour)+"/checkin").hash(),100)>=1+floori(float(traits["sociability"])/25.0): continue
+		if not can_message(c,peer,owner) or presence(c,owner)!="ONLINE": continue
+		# For NPC-NPC conversations leave the existing reply policy in charge;
+		# no auto-answer on behalf of the player.
+		if peer!="you" and presence(c,peer)!="ONLINE": continue
+		var text: String=["Привет, как дела?","Как у тебя дела? Давно не общались.","Привет. Как карьера?"][posmod((uid+str(hour)).hash(),3)]
+		if send(c,peer,text,owner):
+			s["last_private_initiative"]=now
+			if peer=="you": root["last_player_initiative"]=now
+			return true
+	return false

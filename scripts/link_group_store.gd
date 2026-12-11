@@ -138,11 +138,16 @@ static func mark_read(c: Dictionary,key: String) -> void:
 
 
 static func invite_reason(c: Dictionary, id: String) -> String:
-	if not registered(c) or id=="you" or id.begins_with("npc_alt_") or not Rules.is_friend(c,id): return "NOT FRIEND"
-	var p := Rules.contact_profile(c,id)
-	if p.is_empty() or p.has("retired_day") or Rules.is_blocked(c,id) or Rules.is_muted(c,id) or not Rules.can_message(c,id): return "UNAVAILABLE"
-	var bond: Dictionary=Rules.social(c).get("bonds",{}).get(id,{})
-	return "DECLINED" if int(bond.get("trust",40))<35 or int(bond.get("tension",0))>=60 else ""
+	var inbox=load("res://scripts/link_private_inbox.gd")
+	if not registered(c) or id=="you" or inbox.author(c,id).is_empty(): return "UNAVAILABLE"
+	if not inbox.reciprocal(c,"you",id): return "NOT FRIEND"
+	return "" if inbox.group_contact(c,id) else "DECLINED"
+
+static func invite_candidates(c: Dictionary) -> Array:
+	var inbox=load("res://scripts/link_private_inbox.gd")
+	var s: Dictionary=inbox.existing_state(c)
+	if s.is_empty(): return []
+	return inbox.known(c,s).filter(func(id): return invite_reason(c,str(id)).is_empty())
 
 static func create(c: Dictionary, raw: String) -> String:
 	var name := raw.strip_edges()

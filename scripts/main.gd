@@ -4335,7 +4335,9 @@ func _advance_clock(minutes: int, occupied: bool = false, extra_excluded: Array 
 	if not occupied and not match_busy and not activity_busy and not planner_running and not room_open:
 		FaceitRules.process_reciprocal_invite(career,party_ids)
 	FaceitRules.tick_dialogue(career,party_ids)
-	load("res://scripts/link_private_inbox.gd").tick(career)
+	var private_link=load("res://scripts/link_private_inbox.gd")
+	private_link.tick(career)
+	load("res://scripts/darknet_contract_room.gd").tick(career,func(id: String) -> bool: return private_link.presence(career,id)=="ONLINE")
 	LinkGroups.tick(career,func(id: String) -> String: return str(load("res://scripts/link_private_inbox.gd").presence(career,id)))
 	if not match_busy:
 		_prune_guest_party()
@@ -4365,7 +4367,9 @@ func _advance_planner_clock(minutes: int, occupied: bool = false, extra_excluded
 	Aim.expire(career)
 	FaceitRules.process_dm_offer(career)
 	FaceitRules.tick_dialogue(career,party_ids)
-	load("res://scripts/link_private_inbox.gd").tick(career)
+	var private_link=load("res://scripts/link_private_inbox.gd")
+	private_link.tick(career)
+	load("res://scripts/darknet_contract_room.gd").tick(career,func(id: String) -> bool: return private_link.presence(career,id)=="ONLINE")
 	LinkGroups.tick(career,func(id: String) -> String: return str(load("res://scripts/link_private_inbox.gd").presence(career,id)))
 	_prune_guest_party()
 	planner_profile["social_us"] = int(planner_profile.get("social_us",0))+Time.get_ticks_usec()-started

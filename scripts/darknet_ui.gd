@@ -1015,7 +1015,12 @@ func _business_attention() -> int:
 	var order:=Service.customer_order(c)
 	count+=int(order.get("extension_request",{}).get("status","")=="PENDING")
 	var active: Dictionary=s["active"]
-	if not active.is_empty(): count+=int(Service.progress(c).get("status","")=="READY")
+	if not active.is_empty():
+		count+=int(Service.progress(c).get("status","")=="READY")
+		count+=Room.unread(active,"you","you")
+	if not str(order.get("executor","")).is_empty(): count+=Room.unread(order,str(order["executor"]),"you")
+	for item in Room.history(c,"you"):
+		count+=Room.unread(item["row"],str(item["executor"]),"you")
 	return count
 
 func _messages() -> void:
@@ -1052,7 +1057,14 @@ func _messages() -> void:
 	for row in s["npc_history"]:
 		if str(row.get("client",""))=="you": closed.append(row)
 	closed.sort_custom(func(a,b):return int(a.get("closed",0))>int(b.get("closed",0)))
-	for row in closed.slice(0,15):
+	var pages:=maxi(1,ceili(float(closed.size())/12.0))
+	var archive_page:=clampi(int(host.get_meta("darknet_archive_page",0)),0,pages-1)
+	var archive_nav:=_flow(root_body)
+	_label(archive_nav,trn("Архив каналов · %d / %d","Channel archive · %d / %d")%[archive_page+1,pages],15,MUTED)
+	for offset in [-1,1]:
+		var button:=_button(archive_nav,"‹" if offset<0 else "›",_archive_page.bind(archive_page+offset))
+		button.disabled=archive_page+offset<0 or archive_page+offset>=pages
+	for row in closed.slice(archive_page*12,(archive_page+1)*12):
 		var box:=_box(root_body)
 		var status:=str(row.get("status",""))
 		var statuses: Dictionary={"COMPLETED":trn("Выполнен","Completed"),"EXPIRED":trn("Срок истёк","Expired"),"BANNED":trn("Блокировка","Suspended"),"CANCELLED":trn("Отменён","Cancelled"),"UNASSIGNED":trn("Не принят","Unassigned"),"INELIGIBLE":trn("Недоступен","Ineligible"),"SERVICE_REMOVED":trn("Услуга отключена","Service removed")}
@@ -1085,17 +1097,24 @@ func _contract_room(parent: Control,row: Dictionary,executor: String,writable: b
 	if not Room.participant(row,executor,"you"): return
 	var token:=Room.key(row,executor)
 	var peer:=executor if row.get("client")=="you" else str(row.get("client",""))
-	var entries:=Room.messages(row,executor,"you")
+	var entries:=Room.messages(row,executor,"you",host.ui_language)
 	var panel:=_box(parent,BG)
 	_label(panel,"// "+trn("ЗАКРЫТЫЙ КАНАЛ","PRIVATE CHANNEL")+"  ·  "+Data.alias(peer),12,AMBER)
 	var route_key:=token if not token.is_empty() else "legacy:"+str(row.get("closed",0))
 	var opened: Dictionary=host.get_meta("darknet_room_open",{})
 	var expanded:=bool(opened.get(route_key,false))
-	_button(panel,(trn("Свернуть","Collapse") if expanded else trn("Открыть переписку","Open conversation"))+"  ·  "+str(entries.size()),func():
+	var unread:=Room.unread(row,executor,"you")
+	var count_label:=str(entries.size())+(trn(" · новых %d"," · %d new")%unread if unread>0 else "")
+	_button(panel,(trn("Свернуть","Collapse") if expanded else trn("Открыть переписку","Open conversation"))+"  ·  "+count_label,func():
 		opened[route_key]=not expanded
 		host.set_meta("darknet_room_open",opened)
 		_render.call_deferred(),expanded)
 	if not expanded: return
+	if unread>0 and not host.match_busy and not host.activity_busy and not host.planner_running and not host.room_open:
+		var saver:=host.get_node_or_null("/root/SaveManager")
+		if saver!=null:
+			var before: Array=row.get(Room.CHAT,[]).duplicate(true)
+			if Room.mark_read(row,executor,"you") and not saver.stage_career(c): row[Room.CHAT]=before
 	var timeline:=ContractView.new()
 	timeline.ru=host.ui_language=="ru"
 	panel.add_child(timeline)
@@ -1112,6 +1131,7 @@ func _contract_room(parent: Control,row: Dictionary,executor: String,writable: b
 		var author:=trn("Ты","You") if bool(entry["mine"]) else Data.alias(peer)
 		_label(bubble,"%s  ·  %s %d  ·  %02d:%02d"%[author,trn("День","Day"),int(entry["day"]),floori(float(entry["minute"])/60.0),int(entry["minute"])%60],12,GREEN if bool(entry["mine"]) else AMBER)
 		_label(bubble,str(entry["text"]),14,TEXT)
+		if bool(entry["mine"]): _label(bubble,trn("Прочитано","Read") if bool(entry["read"]) else trn("Отправлено","Sent"),11,MUTED)
 	if entries.is_empty(): _label(panel,trn("Переписка пока пуста.","No private messages yet."),13,MUTED)
 	if not writable or token.is_empty():
 		_label(panel,trn("Архив: отправка недоступна.","Archive: sending unavailable."),12,MUTED)
@@ -1132,7 +1152,7 @@ func _contract_room(parent: Control,row: Dictionary,executor: String,writable: b
 		host.set_meta("darknet_room_drafts",drafts))
 	_button(panel,trn("Отправить","Send"),_send_contract_message.bind(token,input),true)
 	input.text_submitted.connect(func(_value: String): _send_contract_message(token,input))
-	_label(panel,trn("Только участники договора. Отметки прочтения и ответы NPC пока не моделируются; события выше — фактические записи.","Contract participants only. Read receipts and NPC replies are not yet modeled; events above are actual records."),11,MUTED)
+	_label(panel,trn("Только участники договора. Ответ зависит от игрового времени и занятости. Переписка не изменяет условия заказа.","Contract participants only. Replies depend on game time and availability. Chat does not change order terms."),11,MUTED)
 
 func _send_contract_message(token: String,input: LineEdit) -> void:
 	if not is_instance_valid(input) or not input.editable or host.match_busy or host.activity_busy or host.planner_running or host.room_open: return
@@ -1144,7 +1164,9 @@ func _send_contract_message(token: String,input: LineEdit) -> void:
 	var existed:=row.has(Room.CHAT)
 	var old: Variant=row.get(Room.CHAT,[])
 	if old is Array: old=old.duplicate(true)
-	if not Room.send(c,token,"you",input.text): return
+	if not Room.send(c,token,"you",input.text):
+		input.tooltip_text=trn("Сообщение не отправлено: пустой текст, повтор или лимит канала.","Not sent: empty text, duplicate or channel limit.")
+		return
 	if not saver.stage_career(c):
 		if existed: row[Room.CHAT]=old
 		else: row.erase(Room.CHAT)
@@ -1155,4 +1177,9 @@ func _send_contract_message(token: String,input: LineEdit) -> void:
 		host.set_meta("darknet_room_drafts",drafts)
 		input.editable=false
 		notice=trn("Сообщение записано в канал договора.","Message recorded in the contract channel.")
+	_render.call_deferred()
+
+
+func _archive_page(index: int) -> void:
+	host.set_meta("darknet_archive_page",maxi(0,index))
 	_render.call_deferred()

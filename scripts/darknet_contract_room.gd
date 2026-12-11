@@ -34,7 +34,7 @@ static func active(c: Dictionary,token: String,viewer: String) -> Dictionary:
 			found={"row":row,"executor":str(id)}
 	return found
 
-static func messages(row: Dictionary,executor: String,viewer: String) -> Array:
+static func messages(row: Dictionary,executor: String,viewer: String,language: String="ru") -> Array:
 	if not participant(row,executor,viewer): return []
 	var history: Variant=row.get(CHAT,[])
 	if not history is Array: return []
@@ -48,11 +48,13 @@ static func messages(row: Dictionary,executor: String,viewer: String) -> Array:
 		var minute: Variant=raw.get("minute")
 		if not (day is int or day is float) or not (minute is int or minute is float): continue
 		if int(day)<1 or int(minute)<0 or int(minute)>=1440: continue
-		result.append({"mine":author==viewer,"day":int(day),"minute":int(minute),"text":str(body).left(300)})
+		var localized: Variant=raw.get("reply",{})
+		var content:=str(localized.get(language,body)) if localized is Dictionary else str(body)
+		result.append({"mine":author==viewer,"day":int(day),"minute":int(minute),"text":content.left(300),"read":bool(raw.get("read",false))})
 	return result
 
-# Same API for either participant. Never infer that a message was read or
-# fabricate a reply. Active record is copied into the existing close archive.
+# Same API for either participant. A read receipt is written only on an
+# actual viewer action or a scheduled NPC processing event.
 static func send(c: Dictionary,token: String,viewer: String,raw: String) -> bool:
 	var body := raw.strip_edges()
 	if body.is_empty() or body.length()>300: return false
@@ -125,3 +127,97 @@ static func history(c: Dictionary,viewer: String,peer: String="") -> Array:
 			result.append({"row":row,"executor":executor,"peer":other})
 	result.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a["row"].get("closed",0))>int(b["row"].get("closed",0)))
 	return result
+
+
+static func unread(row: Dictionary,executor: String,viewer: String) -> int:
+	var count:=0
+	for entry in messages(row,executor,viewer):
+		if not entry["mine"] and not entry["read"]: count+=1
+	return count
+
+static func mark_read(row: Dictionary,executor: String,viewer: String) -> bool:
+	if not participant(row,executor,viewer): return false
+	var history: Variant=row.get(CHAT,[])
+	if not history is Array: return false
+	var changed:=false
+	for entry in history:
+		if not entry is Dictionary: continue
+		var author:=str(entry.get("author",""))
+		if author==viewer or not participant(row,executor,author) or bool(entry.get("read",false)): continue
+		entry["read"]=true
+		changed=true
+	return changed
+
+static func _stamp(c: Dictionary) -> int:
+	return (int(c.get("day",1))-1)*1440+clampi(int(c.get("calendar",{}).get("minute",0)),0,1439)
+
+static func _contains(value: String,words: Array) -> bool:
+	for word in words:
+		if value.contains(str(word)): return true
+	return false
+
+# Localized replies describe the actual contract, never grant new terms or
+# disclose an account, identity or unrecorded result.
+static func _answer(row: Dictionary,executor: String,recipient: String,text: String) -> Dictionary:
+	var question:=text.to_lower()
+	var maps:=int(row.get("completed_maps",0))
+	var due:=int(row.get("deadline",0))
+	var request: Dictionary=row.get("extension_request",{})
+	if _contains(question,["продлен","продлён","extension","extend","отсроч"]):
+		if request.get("status")=="PENDING":
+			return {"ru":"Запрос на продление уже ожидает решения в договоре.","en":"An extension request is already awaiting a decision in the contract."}
+		return {"ru":"Новый срок нужно согласовать через карточку договора. Переписка условия не меняет.","en":"A new deadline must be agreed through the contract card. Chat does not change the terms."}
+	if _contains(question,["срок","когда","deadline","when","дедлайн"]):
+		return {"ru":"Действующий срок — день %d. Других сроков не обещаю."%due,"en":"The current deadline is day %d. I cannot promise another date."%due}
+	if _contains(question,["оплат","деньг","цен","refund","payment","price","возврат"]):
+		var escrow:=int(row.get("escrow",0))
+		return {"ru":"В договоре зарезервировано $%d. Итоговый расчёт по правилам площадки."%escrow,"en":"The contract holds $%d in escrow. Final settlement follows the marketplace rules."%escrow}
+	if _contains(question,["прогресс","матч","elo","эло","progress","maps","status","статус","как ид"]):
+		var delta:=int(row.get("net_match_delta",0))
+		return {"ru":"В журнале %d матчей, изменение ELO %+d. Цель %d."%[maps,delta,int(row.get("target",0))],"en":"The log has %d maps, Elo change %+d. Target %d."%[maps,delta,int(row.get("target",0))]}
+	if recipient==executor:
+		return {"ru":"Сообщение получил. По заказу ориентируюсь на условия договора.","en":"Message received. I am following the contract terms."}
+	return {"ru":"Сообщение получил. Буду смотреть за ходом заказа.","en":"Message received. I will follow the order progress."}
+
+# Only active contracts with actual unread participant messages are processed.
+# Do not replay old messages on a new contract, consume global RNG or answer
+# on behalf of the human. One response per channel per game hour.
+static func _tick_row(c: Dictionary,row: Dictionary,executor: String,available: Callable) -> bool:
+	var history: Variant=row.get(CHAT,[])
+	if not history is Array or history.is_empty() or key(row,executor).is_empty(): return false
+	var now:=_stamp(c)
+	if now-int(row.get("private_chat_last_reply",-10000))<60: return false
+	for recipient in [str(row.get("client","")),executor]:
+		if recipient=="you" or not participant(row,executor,recipient): continue
+		var pending: Dictionary={}
+		for raw in history:
+			if not raw is Dictionary: continue
+			var sender:=str(raw.get("author",""))
+			if sender==recipient or not participant(row,executor,sender) or bool(raw.get("read",false)) or bool(raw.get("automatic",false)): continue
+			var sent:=(int(raw.get("day",1))-1)*1440+int(raw.get("minute",0))
+			var delay:=30+posmod((key(row,executor)+str(sent)+recipient).hash(),91)
+			if now>=sent+delay: pending=raw
+		if pending.is_empty() or not available.call(recipient): continue
+		var answer:=_answer(row,executor,recipient,str(pending.get("text","")))
+		# Only read when the NPC is actually available; at capacity the NPC
+		# can still read, but cannot append more messages.
+		mark_read(row,executor,recipient)
+		if history.size()<LIMIT:
+			history.append({"author":recipient,"text":answer["ru"],"reply":answer,"day":int(c.get("day",1)),"minute":posmod(now,1440),"automatic":true})
+		row["private_chat_last_reply"]=now
+		return true
+	return false
+
+static func tick(c: Dictionary,available: Callable) -> bool:
+	if not available.is_valid(): return false
+	var s: Variant=c.get("darknet_service",{})
+	if not s is Dictionary: return false
+	var changed:=false
+	var own: Variant=s.get("active",{})
+	if own is Dictionary and not own.is_empty(): changed=_tick_row(c,own,"you",available) or changed
+	var npc: Variant=s.get("npc_active",{})
+	if npc is Dictionary:
+		for id in npc:
+			var row: Variant=npc[id]
+			if row is Dictionary and row.get("executor")==id: changed=_tick_row(c,row,str(id),available) or changed
+	return changed
