@@ -518,7 +518,7 @@ static func _link_navigation(ui, nav: VBoxContainer, state: Dictionary, guest: b
 	wordmark.add_theme_constant_override("separation",0)
 	brand.add_child(wordmark)
 	wordmark.add_child(_link_label("LINK",26,Color("#eeeaff")))
-	wordmark.add_child(_link_label("SOCIAL NETWORK",10,Color("#9aa4ba")))
+	wordmark.add_child(_link_label("СОЦИАЛЬНАЯ СЕТЬ",10,Color("#9aa4ba")))
 	nav.add_child(_link_divider())
 	var purple := Color("#a890ff")
 	var cyan := Color("#56dce2")
