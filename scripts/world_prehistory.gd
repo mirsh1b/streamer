@@ -108,21 +108,25 @@ static func _wave(groups: Array, records: Dictionary, people: Dictionary, archiv
 	return true
 
 static func expected_match_count(players: Array, aliases: Dictionary) -> int:
-	var eligible := players.filter(func(p): return not p is Dictionary or not Special.is_identity(str(p.get("id",""))))
-	return MAIN_WAVES*floori(float(eligible.size())/10.0)+ALIAS_WAVES*aliases.size()
+	var eligible := 0
+	for p in players:
+		if not p is Dictionary or not Special.is_identity(str(p.get("id",""))): eligible+=1
+	return MAIN_WAVES*floori(float(eligible)/10.0)+ALIAS_WAVES*aliases.size()
 
 # Rotate bye slots across the stable catalog order, then sort by Elo.
 static func _main_groups(players: Array,wave: int) -> Array:
-	var remaining: Array = players.duplicate()
-	var remainder := remaining.size()%10
+	var remainder := players.size()%10
+	var remaining: Array = []
 	if remainder>0:
+		# Build the eligible array directly rather than copying all players
+		# before throwing that copy away. Keep the original bye rotation.
 		var omitted := {}
 		for i in range(remainder):
-			omitted[posmod(wave*remainder+i,remaining.size())]=true
-		var eligible: Array=[]
-		for i in range(remaining.size()):
-			if not omitted.has(i): eligible.append(remaining[i])
-		remaining=eligible
+			omitted[posmod(wave*remainder+i,players.size())]=true
+		for i in range(players.size()):
+			if not omitted.has(i): remaining.append(players[i])
+	else:
+		remaining=players.duplicate()
 	remaining.sort_custom(_sort_rating)
 	var groups: Array=[]
 	for i in range(0,remaining.size(),10):
@@ -136,7 +140,7 @@ static func complete(archive: Dictionary, players: Array, aliases: Dictionary) -
 	var initial: Variant = archive.get("initial_total_elo")
 	var final: Variant = archive.get("final_total_elo")
 	var eligible := players.filter(func(p): return not p is Dictionary or not Special.is_identity(str(p.get("id",""))))
-	var expected := expected_match_count(players,aliases)
+	var expected := MAIN_WAVES*floori(float(eligible.size())/10.0)+ALIAS_WAVES*aliases.size()
 	if eligible.size()<10: return false
 	var minimum_matches := MAIN_WAVES-ceili(float(MAIN_WAVES*(eligible.size()%10))/float(eligible.size()))
 	if not (count is int or count is float) or count != expected:
@@ -171,7 +175,8 @@ static func generate(c: Dictionary, progress: Callable = Callable()) -> void:
 	var players: Array=c["faceit_players"].filter(func(p: Dictionary)->bool: return not Special.is_identity(str(p["id"])))
 	var state := Accounts.state(c)
 	var aliases: Dictionary = state["npc"]
-	var total := expected_match_count(players,aliases)
+	# players is already filtered to the exact eligible population.
+	var total := MAIN_WAVES*floori(float(players.size())/10.0)+ALIAS_WAVES*aliases.size()
 	var started := Time.get_ticks_msec()
 	var people := {}
 	var records := {}
