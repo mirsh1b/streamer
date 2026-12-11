@@ -1,10 +1,10 @@
 extends Control
 
 # Paint the profile identity once per resize. No shader, timer or game-state writes.
-const WHITE := Color("#eef2f6")
-const MUTED := Color("#a8b4c3")
-const ORANGE := Color("#ff8b45")
-const CYAN := Color("#55d8e8")
+const WHITE := Color("#f1f1f1")
+const MUTED := Color("#b3b3b3")
+const ORANGE := Color("#ff5500")
+const CYAN := Color("#ff7b32")
 const GREEN := Color("#78dc9c")
 const RED := Color("#f18b91")
 const Finish = preload("res://scripts/faceit_profile_finish.gd")
@@ -58,7 +58,7 @@ static func label(ui,parent: Control,value: String,px: int=13,color: Color=WHITE
 	parent.add_child(l)
 	return l
 
-static func shell(ui,body: VBoxContainer,accent: Color=Color("#343b45"),fill: Color=Color("#15191f"),padding: int=10) -> void:
+static func shell(ui,body: VBoxContainer,accent: Color=Color("#393939"),fill: Color=Color("#1a1a1a"),padding: int=10) -> void:
 	var margin:=body.get_parent() as MarginContainer
 	var box:=margin.get_parent() as PanelContainer
 	var surface: StyleBoxFlat=ui._make_style(fill,accent,9)
@@ -67,9 +67,9 @@ static func shell(ui,body: VBoxContainer,accent: Color=Color("#343b45"),fill: Co
 	body.add_theme_constant_override("separation",6)
 
 static func button(ui,b: Button,primary: bool=false) -> void:
-	var ink:=Color("#ff711f") if primary else Color("#39434e")
-	b.add_theme_stylebox_override("normal",ui._make_style(Color("#b83e0b") if primary else Color("#202731"),ink,6))
-	b.add_theme_stylebox_override("hover",ui._make_style(Color("#de5417") if primary else Color("#303944"),ORANGE,6))
+	var ink:=Color("#ff711f") if primary else Color("#404040")
+	b.add_theme_stylebox_override("normal",ui._make_style(Color("#b83e0b") if primary else Color("#272727"),ink,6))
+	b.add_theme_stylebox_override("hover",ui._make_style(Color("#de5417") if primary else Color("#373737"),ORANGE,6))
 	b.add_theme_stylebox_override("pressed",ui._make_style(Color("#8b320c"),ORANGE,6))
 	var focus:=Finish.style(Color.TRANSPARENT,Color("#ffb27b"),6)
 	focus.set_border_width_all(2)
@@ -82,7 +82,7 @@ static func button(ui,b: Button,primary: bool=false) -> void:
 	b.custom_minimum_size.y=maxf(30.0,b.custom_minimum_size.y)
 	Layout.fit_flow_button(b)
 
-static func panel(ui,parent: Control,title: String="",accent: Color=Color("#343b45")) -> VBoxContainer:
+static func panel(ui,parent: Control,title: String="",accent: Color=Color("#393939")) -> VBoxContainer:
 	var box:=PanelContainer.new()
 	box.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	parent.add_child(box)
@@ -95,15 +95,15 @@ static func panel(ui,parent: Control,title: String="",accent: Color=Color("#343b
 	return body
 
 static func metric(ui,parent: Control,title: String,value: String,tint: Color=WHITE,percentage: float=-1.0) -> void:
-	var tile:=panel(ui,parent,"",Color("#3c4a55") if tint==CYAN else Color("#303842"))
-	shell(ui,tile,Color("#3c4a55") if tint==CYAN else Color("#303842"),Color("#15191f"),8)
+	var tile:=panel(ui,parent,"",Color("#464646") if tint==CYAN else Color("#363636"))
+	shell(ui,tile,Color("#464646") if tint==CYAN else Color("#363636"),Color("#1a1a1a"),8)
 	tile.add_theme_constant_override("separation",4)
 	var surface := tile.get_parent().get_parent() as PanelContainer
 	surface.custom_minimum_size=Vector2(125,70)
 	var style := surface.get_theme_stylebox("panel").duplicate() as StyleBoxFlat
 	style.border_width_left=3
-	style.border_color=Color("#39434e").lerp(tint,0.38)
-	style.bg_color=Color("#1b222a").lerp(tint,0.055)
+	style.border_color=Color("#404040").lerp(tint,0.38)
+	style.bg_color=Color("#222222").lerp(tint,0.055)
 	surface.add_theme_stylebox_override("panel",SurfacePolish.metric(style,tint if tint!=WHITE else CYAN))
 	label(ui,tile,title,11,MUTED,true)
 	var number:=label(ui,tile,value,28,tint,true)
@@ -186,7 +186,7 @@ static func performance(ui,parent: Control,p: Dictionary) -> Control:
 		tile.custom_minimum_size=Vector2(24,22)
 		tile.add_theme_font_size_override("font_size",11)
 		for state in ["normal","hover","pressed","focus"]:
-			var skin:=Finish.style(Color("#20312b") if known and won else Color("#35232a") if known else Color("#242b34"),tint if state!="normal" else Color("#38434b"),4)
+			var skin:=Finish.style(Color("#20312b") if known and won else Color("#35232a") if known else Color("#2a2a2a"),tint if state!="normal" else Color("#404040"),4)
 			skin.set_content_margin_all(2)
 			if state=="focus": skin.draw_center=false
 			tile.add_theme_stylebox_override(state,skin)
@@ -216,7 +216,7 @@ static func performance(ui,parent: Control,p: Dictionary) -> Control:
 static func _trend_preview(ui,parent: Control,chart,entries: Array,open_entry: Callable) -> void:
 	var preview:=panel(ui,parent)
 	preview.name="ProfileHudTrendPreview"
-	shell(ui,preview,Color("#354b58"),Color("#18212a"),8)
+	shell(ui,preview,Color("#454545"),Color("#212121"),8)
 	var row:=HBoxContainer.new()
 	row.add_theme_constant_override("separation",7)
 	preview.add_child(row)
@@ -277,7 +277,7 @@ static func account_status(ui,parent: Control,p: Dictionary) -> void:
 	var active := not sanction.is_empty()
 	var account := panel(ui,parent)
 	account.name="ProfileHudAccountStatus"
-	shell(ui,account,Color("#63323e") if active else Color("#29463d"),Color("#21191f") if active else Color("#14221f"),14)
+	shell(ui,account,Color("#63323e") if active else Color("#29463d"),Color("#21191f") if active else Color("#202020"),14)
 	account.add_theme_constant_override("separation",10)
 	var surface := account.get_parent().get_parent() as PanelContainer
 	var skin := surface.get_theme_stylebox("panel").duplicate() as StyleBoxFlat
@@ -355,7 +355,7 @@ static func account_status(ui,parent: Control,p: Dictionary) -> void:
 	foot.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 
 static func tabs(ui,t: TabContainer) -> void:
-	for spec in [["tab_selected",Color("#30231d"),ORANGE],["tab_hovered",Color("#252c35"),Color("#685443")],["tab_unselected",Color("#1b2027"),Color("#343b45")]]:
+	for spec in [["tab_selected",Color("#30231d"),ORANGE],["tab_hovered",Color("#2b2b2b"),Color("#685443")],["tab_unselected",Color("#202020"),Color("#393939")]]:
 		var style: StyleBoxFlat=ui._make_style(spec[1],spec[2],5)
 		style.content_margin_left=12
 		style.content_margin_right=12
