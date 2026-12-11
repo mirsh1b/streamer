@@ -552,10 +552,11 @@ static func _killfeed(ui,parent: Control,result: Dictionary) -> void:
 		if is_trade:
 			_pill(top,"TRADE",GREEN,Color("#1c3028"),7)
 		var names:=_h(body,2)
+		var event_token:=str(flow.get_child_count())
 		var actor_id:=str(board[actor].get("id",""))
 		if not actor_id.is_empty():
 			var actor_link: Button=ui._profile_button(actor_id,actor_name,18,64)
-			actor_link.name="ProLiveKillActor_"+actor_id
+			actor_link.name="ProLiveKillActor_"+event_token+"_"+actor_id
 			actor_link.custom_minimum_size.y=24
 			actor_link.add_theme_font_size_override("font_size",9)
 			names.add_child(actor_link)
@@ -565,7 +566,7 @@ static func _killfeed(ui,parent: Control,result: Dictionary) -> void:
 		var target_id:=str(board[target].get("id","")) if target>=0 and target<board.size() else ""
 		if not target_id.is_empty():
 			var target_link: Button=ui._profile_button(target_id,target_name,18,64)
-			target_link.name="ProLiveKillTarget_"+target_id
+			target_link.name="ProLiveKillTarget_"+event_token+"_"+target_id
 			target_link.custom_minimum_size.y=24
 			target_link.add_theme_font_size_override("font_size",9)
 			names.add_child(target_link)
