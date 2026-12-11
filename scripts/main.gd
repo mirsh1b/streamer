@@ -1727,7 +1727,7 @@ func _show_queue_rejection() -> void:
 	if is_instance_valid(match_status_label): match_status_label.text = match_status
 	_refresh_queue_count()
 
-func _refresh_queue_count() -> void:
+func _refresh_queue_count(refresh_population: bool = true) -> void:
 	if is_instance_valid(queue_count_label):
 		var queued := SharedQueue.count(career)
 		var needed := maxi(0,9-party_ids.size())
@@ -1737,7 +1737,7 @@ func _refresh_queue_count() -> void:
 		queue_count_label.tooltip_text = "Общая очередь NPC, а не число подходящих по ELO. Сон, занятость, блокировки и лимиты учитываются." if ui_language=="ru" else "Shared NPC queue, not the rating-compatible pool. Schedule, blocks and activity limits still apply."
 		queue_count_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		queue_count_label.mouse_filter = Control.MOUSE_FILTER_PASS
-	if active_page=="FACEIT":
+	if refresh_population and active_page=="FACEIT":
 		FaceitUI.refresh_online(self)
 
 func _update_queue_status(radius: int, elapsed: int) -> void:
@@ -1750,6 +1750,7 @@ func _update_queue_status(radius: int, elapsed: int) -> void:
 
 func _offer_match(token: int) -> void:
 	SharedQueue.reserve_human(career,pending_lobby,false)
+	_refresh_queue_count()
 	match_status = "Match found · choose map, then accept."
 	if is_instance_valid(match_status_label):
 		match_status_label.text = InterfaceUI.event_text(match_status,ui_language)
@@ -3967,7 +3968,8 @@ func _advance_clock(minutes: int, occupied: bool = false, extra_excluded: Array 
 	else:
 		Calendar.advance(career,minutes,occupied,excluded,null,live_progress)
 	Aim.expire(career)
-	_refresh_queue_count()
+	# _refresh_clock below already refreshes the population snapshot.
+	_refresh_queue_count(not refresh_clock)
 	FaceitRules.process_dm_offer(career)
 	if not occupied and not match_busy and not activity_busy and not planner_running and not room_open:
 		FaceitRules.process_reciprocal_invite(career,party_ids)
