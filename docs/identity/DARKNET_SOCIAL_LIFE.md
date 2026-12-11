@@ -1,6 +1,6 @@
 # DARKNET — private reputation, account behavior and double life
 
-Status: implementation increment in main; runtime validation pending. Do not mark IDENTITY stage 7 complete.
+Status: DARKNET social-life implementation pass closed in main; runtime validation pending. This does not mark the wider IDENTITY stage 7 complete.
 
 ## Private marketplace relationships
 - Completed lead contracts update customer-owned direct links in the existing customer memory. Failed orders decrease confidence; an unsuccessful latest order revokes trusted-circle status. Unassigned and removed services do not create worker evidence.
@@ -28,6 +28,15 @@ Status: implementation increment in main; runtime validation pending. Do not mar
 - The dated UI history now normalizes aliases of the same match ID and groups consistent observations by day/channel, like the summary. Conflicting same-day observations are displayed as disputed, including profiles with only disputed evidence. Hearsay remains distinct from direct evidence.
 - Daily background account selection excludes missing, ready, expired and non-boost orders, for both leads and helpers. This is a contract lifecycle correction, not a change to the work quota, prices or eligibility.
 - Regression fixtures cover a reunion after unrelated matches and save reload, opposing-team isolation and conflicting same-day observations. Fixtures were added, not run.
+
+## Final consistency pass
+- The profile uses the same detached evidence projection as the conversation report, including authorized legacy observations. Historical reconstruction excludes opposing-team observations, canonicalizes match ID aliases and cannot override recorded live evidence. The dated history and summary consume the same merged data without persisting reconstructed evidence when the profile is opened.
+- A failed latest order cannot yield a positive personal trust bonus, even after a long successful relationship. A recorded latest coworker failure blocks that pair's recommendation until successful cooperation resumes. Legacy partner records without a latest-outcome flag retain their existing interpretation. No price, work quota, payment or eligibility adjustment.
+- New posted orders discard incoming stale priority fields before deriving the current customer circle. Existing escrow and contract lifecycle rules are unchanged.
+- Added unexecuted regression assertions for legacy opposing-team isolation, consistent dossier/timeline, negative trust after a veteran's failed order and withdrawal of a failed coworker recommendation.
+
+## Completion boundary
+The requested marketplace, behavioral suspicion and double-life features are implemented in code. The current communication evidence measures resolved match criticism responses, not unrestricted chat authorship or voice recognition. Private rumors use actual team sessions; they are not public accusations or sanctions. Abstract background days retain their existing conservative calendar granularity. Runtime compilation, visual review, save/load and long-career behavior remain verification gates; no new tests, simulations or builds were launched for this pass.
 
 ## Verification to perform when authorized
 Check identity encounter memory and UI, customer history, paid shift plan, team practice attendance, human/LIVE selection and old saves. Compare career-level outcomes with matched seeds and audit no unauthorized identity exposure. New trust/referral, resolved communication/privacy, JSON round-trip, evidence expiry and empty/fragmented work-plan regression assertions were added but not executed.
