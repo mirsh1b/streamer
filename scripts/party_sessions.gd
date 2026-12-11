@@ -459,10 +459,6 @@ static func _hub_friends(ui,parent: Control,s: Dictionary,social: Dictionary,bus
 	if planned:
 		for id in s["plans"].keys()+active.keys():
 			if not id in friends: friends.append(id)
-	friends.sort_custom(func(a,b):
-		var left := 4*int(ui.party_ids.has(a))+2*int(s["plans"].has(a))+int(active.has(a))
-		var right_score := 4*int(ui.party_ids.has(b))+2*int(s["plans"].has(b))+int(active.has(b))
-		return left>right_score if left!=right_score else str(a)<str(b))
 	# Only the visible page instantiates profile widgets.
 	var live := Rules.live_owners(ui.career)
 	var rows: Array[Dictionary]=[]
@@ -508,6 +504,8 @@ static func _hub_friends(ui,parent: Control,s: Dictionary,social: Dictionary,bus
 			counter.text="%d / %d"%[target+1,pages]
 			previous.disabled=target==0
 			next.disabled=target==pages-1
+			previous.mouse_default_cursor_shape=Control.CURSOR_ARROW if previous.disabled else Control.CURSOR_POINTING_HAND
+			next.mouse_default_cursor_shape=Control.CURSOR_ARROW if next.disabled else Control.CURSOR_POINTING_HAND
 		previous.pressed.connect(change.bind(-1))
 		next.pressed.connect(change.bind(1))
 	Portal.line(ui,parent,Portal.words(ui,"Times are forecasts; NPCs keep their own commitments.","Время встречи — прогноз: NPC сохраняют свои дела и отдых."),11,HUB_MUTED)
@@ -641,14 +639,38 @@ static func _hub_discovery(ui,parent: Control,busy: bool) -> void:
 		if found.is_empty():
 			_hub_empty(ui,results,Portal.words(ui,"No matches","Никого не найдено"),Portal.words(ui,"Try different filters.","Попробуйте другие фильтры."))
 			return
-		Portal.line(ui,results,Portal.words(ui,"%d matching players","Подходящих игроков: %d")%found.size(),13,HUB_MINT,true)
-		var live := Rules.live_owners(ui.career)
-		for row in found:
-			var id := str(row["id"])
-			var p := World.profile(ui.career,id)
-			if p.is_empty(): continue
-			var result := _hub_box(ui,results)
-			_hub_identity(ui,result,id,p,Rules.presence(ui.career,id,[],live))
+		Portal.line(ui,results,Portal.words(ui,"Results: %d (up to 20)","Найдено: %d (до 20)")%found.size(),13,HUB_MINT,true)
+		var list := VBoxContainer.new()
+		list.add_theme_constant_override("separation",5)
+		results.add_child(list)
+		var pages := maxi(1,ceili(float(found.size())/HUB_PAGE_SIZE))
+		var pager := _hub_flow(results)
+		pager.set_meta("page",0)
+		var counter := Portal.line(ui,pager,"1 / %d"%pages,13,HUB_MUTED,true)
+		var prev := _hub_action(ui,pager,"‹",Callable(),HUB_BLUE,true)
+		var next := _hub_action(ui,pager,"›",Callable(),HUB_BLUE,pages==1)
+		pager.visible=pages>1
+		var draw := func(delta: int):
+			var page := clampi(int(pager.get_meta("page",0))+delta,0,pages-1)
+			pager.set_meta("page",page)
+			for child in list.get_children():
+				list.remove_child(child)
+				child.queue_free()
+			var live := Rules.live_owners(ui.career)
+			for row in found.slice(page*HUB_PAGE_SIZE,(page+1)*HUB_PAGE_SIZE):
+				var id := str(row["id"])
+				var p := World.profile(ui.career,id)
+				if p.is_empty(): continue
+				var result := _hub_box(ui,list)
+				_hub_identity(ui,result,id,p,Rules.presence(ui.career,id,[],live))
+			counter.text="%d / %d"%[page+1,pages]
+			prev.disabled=page==0
+			next.disabled=page==pages-1
+			prev.mouse_default_cursor_shape=Control.CURSOR_ARROW if prev.disabled else Control.CURSOR_POINTING_HAND
+			next.mouse_default_cursor_shape=Control.CURSOR_ARROW if next.disabled else Control.CURSOR_POINTING_HAND
+		prev.pressed.connect(draw.bind(-1))
+		next.pressed.connect(draw.bind(1))
+		draw.call(0)
 	_hub_action(ui,filters,Portal.words(ui,"Find players  ›","Найти игроков  ›"),run,HUB_MINT,busy)
 	search.text_submitted.connect(func(_value: String): 
 		if not busy: run.call())
