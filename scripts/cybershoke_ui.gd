@@ -218,6 +218,37 @@ static func membership_badge(parent: Control,plan: String) -> Label:
 	parent.add_child(badge)
 	return badge
 
+static func career_status_color(value: String) -> Color:
+	if value=="T1 PRO": return Color("#e8b968")
+	if value=="T2 PRO": return Color("#8bc8e8")
+	if value=="T3 PRO": return Color("#b6a2e8")
+	if value=="ACADEMY": return Color("#86cba4")
+	return Color("#9aaabd")
+
+static func career_status_fill(value: String) -> Color:
+	var ink:=career_status_color(value)
+	return Color(ink.r*0.19,ink.g*0.19,ink.b*0.19,1.0)
+
+static func career_status_badge(parent: Control,value: String) -> Label:
+	var ink:=career_status_color(value)
+	var mark:="◆  " if value.ends_with("PRO") else ("✦  " if value=="ACADEMY" else "○  ")
+	var badge:=label(mark+value,16,ink)
+	badge.name="DMCareerStatus_"+value.replace(" ","_")
+	badge.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	var skin:=style(career_status_fill(value),ink,6)
+	skin.border_width_bottom=2
+	badge.add_theme_stylebox_override("normal",skin)
+	parent.add_child(badge)
+	return badge
+
+static func display_status_color(value: String) -> Color:
+	var career:=value.split(" · ")[0]
+	return career_status_color(career) if career in ["T1 PRO","T2 PRO","T3 PRO","ACADEMY","FREE AGENT"] else membership_color(career)
+
+static func display_status_fill(value: String) -> Color:
+	var career:=value.split(" · ")[0]
+	return career_status_fill(career) if career in ["T1 PRO","T2 PRO","T3 PRO","ACADEMY","FREE AGENT"] else membership_fill(career)
+
 static func build(ui,sync_roster: bool = true) -> void:
 	var c: Dictionary = ui.career
 	var s := DM.state(c)
@@ -243,12 +274,13 @@ static func build(ui,sync_roster: bool = true) -> void:
 		b.disabled=ui.activity_busy
 	var development := action(top,"Навыки и форма ↗",Callable(ui,"_open_career_page").bind("TRAINING"),"DMDevelopment")
 	development.disabled=ui.activity_busy or ui.match_busy
-	var plan := server_strong("",14,membership_color(DM.status(c)))
+	var current_plan:=DM.tier(c)
+	var plan := server_strong("",14,membership_color(current_plan))
 	plan.name = "DMPlan"
 	plan.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	plan.custom_minimum_size.x = 195
 	plan.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-	plan.add_theme_stylebox_override("normal",style(membership_fill(DM.status(c)),membership_color(DM.status(c)),5))
+	plan.add_theme_stylebox_override("normal",style(membership_fill(current_plan),membership_color(current_plan),5))
 	top.add_child(plan)
 	root.add_child(HSeparator.new())
 	if ui.dm_tab=="PROFILES":
@@ -914,9 +946,9 @@ static func refresh(ui) -> void:
 	var root: Control = ui.page_container
 	var plan := root.find_child("DMPlan",true,false) as Label
 	if is_instance_valid(plan):
-		var member := DM.status(c)
+		var member := DM.tier(c)
 		plan.text = "CYBERSHOKE  "+member+(" · %d дн."%ceili(float(int(s["expires"])-DM.stamp(c))/1440.0) if member in ["PREMIUM","ELITE"] else "")
-		# The badge's appearance depends only on membership, not on the clock.
+		# Subscription badge is independent from professional career standing.
 		if str(plan.get_meta("dm_rendered_membership",""))!=member:
 			plan.add_theme_color_override("font_color",membership_color(member))
 			plan.add_theme_stylebox_override("normal",style(membership_fill(member),membership_color(member),5))
@@ -1037,18 +1069,18 @@ static func refresh(ui) -> void:
 		var data := [str(stripe),AgeUI.append_caption(nickname,person,int(c.get("day",1)),ui.ui_language),"Deagle" if weapon=="Desert Eagle" else weapon,str(int(p["elo"])),str(LevelBadge.level(int(p["elo"])))]
 		if connected:
 			data.append_array([str(int(p["k"])),str(int(p["d"])),"%.2f"%(float(p["k"])/maxf(1.0,float(p["d"]))),_live_hs(p)])
-		var member := DM.status(c) if own else DM.npc_status(c,person,DM.stamp(c))
+		var member := DM.display_status(c,person,DM.stamp(c))
 		data.append(member)
 		for j in range(data.size()):
 			var value := str(data[j])
-			var ink := membership_color(member) if j==data.size()-1 else tint
+			var ink := display_status_color(member) if j==data.size()-1 else tint
 			if not reuse:
 				_cell(item,j,value,ink)
 			else:
 				if item.get_text(j)!=value: item.set_text(j,value)
 				# Reset base colors: weapon and HS exceptions are applied below.
 				item.set_custom_color(j,ink)
-		item.set_custom_bg_color(data.size()-1,membership_fill(member))
+		item.set_custom_bg_color(data.size()-1,display_status_fill(member))
 		if not reuse:
 			for col in [1,3,data.size()-1]: item.set_custom_font(col,strong)
 		item.set_tooltip_text(data.size()-1,"CYBERSHOKE "+member)
@@ -2166,9 +2198,14 @@ static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
 		name_block.add_child(label(name,26,WHITE))
 		var club := str(c.get("pro_career",{}).get("contract",{}).get("tag","")) if id=="you" else str(person.get("career_life",{}).get("club",""))
 		name_block.add_child(label("Игрок Deathmatch" if club.is_empty() else club,14,STUDIO_MUTE,true))
-		var member := DM.status(c) if id=="you" else DM.npc_status(c,person,DM.stamp(c))
-		var badge := membership_badge(identity,member)
+		var at:=DM.stamp(c)
+		var status_name:=DM.career_status(c,person,at)
+		var badge:=career_status_badge(identity,status_name)
 		badge.add_theme_font_size_override("font_size",16)
+		var subscription:=DM.subscription_status(c,person,at)
+		if subscription!="FREE":
+			var subscription_badge:=membership_badge(identity,subscription)
+			subscription_badge.add_theme_font_size_override("font_size",14)
 		studio_rule(identity)
 		var hero := studio_panel(layout)
 		studio_kicker(hero,"ПРОИЗВОДИТЕЛЬНОСТЬ / ВСЯ КАРЬЕРА",STUDIO_VIOLET)
@@ -2538,7 +2575,8 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 			var r: Dictionary=ladder[i]
 			var id := str(r["id"])
 			var a: Array=r["total"]
-			var member := DM.status(ui.career) if id=="you" else DM.npc_status(ui.career,World.profile(ui.career,id),DM.stamp(ui.career))
+			var season_person: Dictionary=ui.career if id=="you" else World.profile(ui.career,id)
+			var member := DM.display_status(ui.career,season_person,DM.stamp(ui.career))
 			var item := tree.create_item(head)
 			var amount := int(amounts.get(id,0)) if closed else (CareerDM.prize(i+1) if prize_season else 0)
 			var reward_text := ("$%d"%amount+(" ✓" if paid.has(id) else " …" if closed else "")) if amount>0 else "—"
