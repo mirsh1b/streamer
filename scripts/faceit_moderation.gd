@@ -38,20 +38,45 @@ static func ban_until(c: Dictionary, id: String, day: int = -1) -> int:
 static func banned(c: Dictionary, id: String, day: int = -1) -> bool:
 	return ban_until(c, id, day) > 0
 
+# Recover only the public category from the exact convicted account and episode.
+# Never infer a historic verdict from a currently active cheat mode or an alias.
+static func _verdict_cheat_type(c: Dictionary, item: Dictionary) -> String:
+	if item.get("status","")!="BANNED" or item.get("reason","")!="CHEATING": return ""
+	var saved := str(item.get("cheat_type",""))
+	if saved in AntiCheat.MODES: return saved
+	var closed := int(item.get("closed",0))
+	if closed<=0: return ""
+	var episode: Dictionary = c.get("anticheat_evidence",{}).get(str(item.get("target","")),{})
+	if not bool(episode.get("processed",false)) or int(episode.get("processed_day",0))!=closed: return ""
+	var kind := str(episode.get("mode",""))
+	return kind if kind in AntiCheat.MODES else ""
+
 # Public sanction metadata, never expose hidden cheat evidence or alias links.
 static func ban_details(c: Dictionary, id: String) -> Dictionary:
 	var expiry := ban_until(c,id)
 	if expiry<=0: return {}
 	var s: Dictionary = c.get("faceit_moderation",{})
 	var key := identity(id)
-	var details: Dictionary = s.get("ban_details",{}).get(key,{})
-	if int(details.get("until",0))==expiry: return details.duplicate()
+	var stored: Dictionary = s.get("ban_details",{}).get(key,{})
+	var details: Dictionary = stored.duplicate() if int(stored.get("until",0))==expiry else {}
+	if not details.is_empty():
+		if details.get("reason","")!="CHEATING" or str(details.get("cheat_type","")) in AntiCheat.MODES: return details
 	# Recover older saves from the bounded case history when available.
 	var items: Array = s.get("log",[]) + s.get("personal_log",[]) + s.get("cases",{}).values()
 	for item in items:
-		if item.get("status","")=="BANNED" and identity(str(item.get("target","")))==key and int(item.get("closed",0))+int(item.get("ban_days",0))==expiry:
-			return {"until":expiry,"reason":str(item.get("reason","")),"started":int(item.get("closed",0))}
-	return {"until":expiry,"reason":"","started":0}
+		if item.get("status","")!="BANNED" or identity(str(item.get("target","")))!=key or int(item.get("closed",0))+int(item.get("ban_days",0))!=expiry: continue
+		var started := int(item.get("closed",0))
+		var reason := str(item.get("reason",""))
+		if details.is_empty():
+			details={"until":expiry,"reason":reason,"started":started}
+		elif str(details.get("reason",""))!=reason or int(details.get("started",0))!=started:
+			continue
+		var kind := _verdict_cheat_type(c,item)
+		if not kind.is_empty():
+			details["cheat_type"]=kind
+			return details
+		if reason!="CHEATING": return details
+	return details if not details.is_empty() else {"until":expiry,"reason":"","started":0}
 
 static func _case_key(target: String, reason: String) -> String:
 	return target + "|" + reason
@@ -421,13 +446,18 @@ static func review(c: Dictionary, day: int) -> void:
 			var duration := rng.randi_range(3,7)
 			if cheating:
 				var person := Accounts.owner(c,target)
+				var kind := str(c.get("anticheat_evidence",{}).get(target,{}).get("mode",""))
 				duration=AntiCheat.convict(c,person,target,day)
+				if duration>0 and kind in AntiCheat.MODES:
+					item["cheat_type"]=kind
 				if duration<=0: duration=45
 				if duration==365 and not person.is_empty():
 					var market: Script=load("res://scripts/club_market.gd")
 					market.replace_retiree(c,str(person["id"]),day,"ANTICHEAT BAN")
 			s["bans"][identity(target)] = day + duration
 			s["ban_details"][identity(target)] = {"until":day+duration,"reason":reason,"started":day}
+			if cheating and str(item.get("cheat_type","")) in AntiCheat.MODES:
+				s["ban_details"][identity(target)]["cheat_type"]=str(item["cheat_type"])
 			item["ban_days"]=duration
 			s["total_bans"] = int(s["total_bans"]) + 1
 		var involved: bool = not item.get("refunds",{}).is_empty() or str(item["target"]).begins_with("you:") or item["reports"].any(func(report): return str(report.get("reporter","")).begins_with("you:"))
