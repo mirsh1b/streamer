@@ -767,7 +767,11 @@ static func prepare_live(c: Dictionary,trial_match: bool,seed_value: int=-1,cloc
 	var map_name: String=maps[int(c["day"])%maps.size()]
 	_market_script().prepare_lobby(lobby,map_name)
 	var simulator=_simulator_script().new()
-	simulator.start_match(c,map_name,seed_value,lobby)
+	var started_result: Dictionary=simulator.start_match(c,map_name,seed_value,lobby)
+	started_result["team_meta"]={
+		"0":{"tag":str(ours["tag"]),"name":str(ours["name"])},
+		"1":{"tag":str(theirs["tag"]),"name":str(theirs["name"])}
+	}
 	return {
 		"simulator":simulator,
 		"trial_match":trial_match,
