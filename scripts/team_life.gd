@@ -314,26 +314,56 @@ static func lineup(c: Dictionary,t: Dictionary,day: int,live: Array,minute: int=
 		result.append(snapshot)
 	return result
 
+# A small identity snapshot keeps old match history readable after a roster changes.
+# It is historical evidence only; it never feeds the match engine or career ratings.
+static func team_snapshot(c: Dictionary,t: Dictionary) -> Dictionary:
+	var members: Array=[]
+	for raw_id in t.get("ids",[]):
+		var id:=str(raw_id)
+		var person: Dictionary=c if id=="you" else A.owner(c,id)
+		if person.is_empty(): continue
+		members.append({"id":id,"name":str(person.get("player_name",person.get("name",id))),"role":str(t.get("roles",{}).get(id,person.get("preferred_role","")))})
+	return {"key":str(t.get("key","")),"tier":str(t.get("tier","")),"members":members}
+
+static func _scrim_board(result: Dictionary,side: int) -> Array:
+	var board: Array=[]
+	for raw in result.get("scoreboard",[]):
+		if not raw is Dictionary or int(raw.get("team",-1))!=side: continue
+		var row: Dictionary={}
+		for field in ["id","name","role","rating","kills","deaths","assists","damage","headshots","rounds"]:
+			if raw.has(field): row[field]=raw[field]
+		board.append(row)
+	board.sort_custom(func(a,b):return float(a.get("rating",0.0))>float(b.get("rating",0.0)))
+	return board
+
 static func remember(c: Dictionary,t: Dictionary,day: int,kind: String,detail: String,report: Dictionary={}) -> void:
 	var teams: Dictionary=state(c)["teams"]
 	var key:=str(t["key"])
 	var log: Dictionary=teams.get(key,{"training":0,"scrims":0,"missed":0,"history":[]})
 	var counter: String="training" if kind=="TRAIN" else "scrims" if kind=="SCRIM" else "missed"
 	log[counter]=int(log[counter])+1
-	var event: Dictionary={"day":day,"kind":kind,"detail":detail}
+	var event: Dictionary={"day":day,"kind":kind,"detail":detail,"team":team_snapshot(c,t)}
 	if not report.is_empty(): event["report"]=report
 	log["history"].push_front(event)
 	if log["history"].size()>20: log["history"].pop_back()
 	teams[key]=log
 
-# Store one compact, side-correct result; no ranked or official statistics.
-static func scrim_report(result: Dictionary,side: int,opponent: String) -> Dictionary:
-	var board: Array=[]
-	for r in result.get("scoreboard",[]):
-		if int(r.get("team",-1))!=side: continue
-		board.append({"id":str(r["id"]),"name":str(r["name"]),"rating":float(r["rating"]),"kills":int(r["kills"]),"deaths":int(r["deaths"])})
-	board.sort_custom(func(a,b):return float(a["rating"])>float(b["rating"]))
-	return {"map":str(result["map"]),"opponent":opponent,"won":bool(result["won"])==(side==0),"own":int(result["our_score"] if side==0 else result["enemy_score"]),"enemy":int(result["enemy_score"] if side==0 else result["our_score"]),"board":board}
+# Store a compact, side-correct report for both teams. Scrims remain separate
+# from ranked Elo and official HLTV statistics.
+static func scrim_report(result: Dictionary,side: int,opponent: String,own_team: Dictionary={},opponent_team: Dictionary={},round_count: int=0) -> Dictionary:
+	return {
+		"map":str(result.get("map","")),
+		"opponent":opponent,
+		"opponent_key":opponent,
+		"won":bool(result.get("won",false))==(side==0),
+		"own":int(result.get("our_score",0) if side==0 else result.get("enemy_score",0)),
+		"enemy":int(result.get("enemy_score",0) if side==0 else result.get("our_score",0)),
+		"rounds":round_count,
+		"board":_scrim_board(result,side),
+		"opponent_board":_scrim_board(result,1-side),
+		"own_team":own_team.duplicate(true),
+		"opponent_team":opponent_team.duplicate(true)
+	}
 
 # Result settlement is separate from reserving the participants. Store only
 # actual match evidence required by training, chemistry and the scrim report.
@@ -381,8 +411,10 @@ static func _settle_scrim(c: Dictionary,teams: Array,result: Dictionary,round_co
 		Form.update(person,"MATCH",day,float(row["rating"]),won,round_count,id!="you")
 		if professional: activity.record_calendar(person,day,"pro_scrims")
 	Chemistry.record(c,result,day)
-	remember(c,teams[0],day,"SCRIM","%s · %d:%d"%[map_name,result["our_score"],result["enemy_score"]],scrim_report(result,0,str(teams[1]["key"])))
-	remember(c,teams[1],day,"SCRIM","%s · %d:%d"%[map_name,result["enemy_score"],result["our_score"]],scrim_report(result,1,str(teams[0]["key"])))
+	var first_snapshot:=team_snapshot(c,teams[0])
+	var second_snapshot:=team_snapshot(c,teams[1])
+	remember(c,teams[0],day,"SCRIM","%s · %d:%d"%[map_name,result["our_score"],result["enemy_score"]],scrim_report(result,0,str(teams[1]["key"]),first_snapshot,second_snapshot,round_count))
+	remember(c,teams[1],day,"SCRIM","%s · %d:%d"%[map_name,result["enemy_score"],result["our_score"]],scrim_report(result,1,str(teams[0]["key"]),second_snapshot,first_snapshot,round_count))
 	for t in teams:
 		AccountSuspicion.team_conversation(c,t["ids"],"scrim:%s:%d"%[str(t["key"]),day],day)
 
