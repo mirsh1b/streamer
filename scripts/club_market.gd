@@ -111,8 +111,9 @@ static func state(c: Dictionary) -> Dictionary:
 				_rebalance_all_club_payroll(c,current)
 				current["salary_distribution_v1"]=true
 			if not bool(current.get("team_friend_links_v1",false)):
-				_sync_team_friend_links(c,current,_profile_index(c))
-				current["team_friend_links_v1"]=true
+				var migration_complete := _sync_team_friend_links(c,current,_profile_index(c))
+				if migration_complete:
+					current["team_friend_links_v1"]=true
 				c["club_market"]=current
 			return current
 	var index := _profile_index(c)
@@ -205,8 +206,9 @@ static func state(c: Dictionary) -> Dictionary:
 		_rebalance_all_club_payroll(c,s)
 		s["salary_distribution_v1"]=true
 	c["club_market"] = s
-	_sync_life(c, s, int(c["day"]))
-	s["team_friend_links_v1"] = true
+	var team_links_complete := _sync_team_friend_links(c,s,index)
+	_sync_life(c, s, int(c["day"]),index)
+	s["team_friend_links_v1"] = team_links_complete
 	s["startup_schema_v2"] = true
 	return s
 
@@ -712,13 +714,20 @@ static func _remember_human_team_friends(c: Dictionary, team_ids: Array) -> void
 
 # Record each roster as a reciprocal FACEIT friend group. Team links are
 # account-scoped snapshots and remain after transfers.
-static func _sync_team_friend_links(c: Dictionary, s: Dictionary, index: Dictionary) -> void:
+static func _sync_team_friend_links(c: Dictionary, s: Dictionary, index: Dictionary) -> bool:
+	var complete := true
 	var human_tag := str(c.get("pro_career",{}).get("contract",{}).get("tag",""))
 	for tag in s.get("clubs",{}):
 		var team_ids: Array = []
 		for d in s["clubs"][tag].get("roster",[]):
 			var member_id := str(d.get("id",""))
+			if member_id.is_empty():
+				continue
+			if member_id == "you":
+				team_ids.append("you")
+				continue
 			if not index.has(member_id):
+				complete = false
 				continue
 			var member: Dictionary = index[member_id]
 			if member.has("retired_day") or bool(member.get("faceit_no_account",false)):
@@ -732,6 +741,7 @@ static func _sync_team_friend_links(c: Dictionary, s: Dictionary, index: Diction
 				_remember_human_team_friends(c,npc_ids)
 			elif index.has(member_id):
 				_remember_person_team_friends(index[member_id],team_ids)
+	return complete
 
 static func _sync_life(c: Dictionary, s: Dictionary, day: int, known_players: Dictionary = {}) -> void:
 	var life: Dictionary = c.get("living_world",{})
