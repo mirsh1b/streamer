@@ -2987,7 +2987,8 @@ static func friendship_history_panel(ui,parent: Control,id: String,current_teamm
 	panel.name = "FriendshipChronicle_"+id
 	panel.add_child(ui._label(("Доверие %d/100 · Химия %d/100 · Напряжение %d/100" if ui.ui_language=="ru" else "Trust %d/100 · Chemistry %d/100 · Tension %d/100") % [int(bond.get("trust",40)),int(bond.get("chemistry",0)),int(bond.get("tension",0))],12,GREEN if bool(history.get("active",false)) else MUTED,true))
 	if level < 4:
-		var requirements := [[7.0,5.0,3.0,50.0],[30.0,12.0,8.0,65.0],[90.0,25.0,15.0,75.0]][level-1]
+		var requirements_by_level: Array = [[7.0,5.0,3.0,50.0],[30.0,12.0,8.0,65.0],[90.0,25.0,15.0,75.0]]
+		var requirements: Array = requirements_by_level[level-1]
 		var age_progress := clampf(float(history.get("days",0))/requirements[0],0.0,1.0)
 		var match_progress := clampf(float(history.get("matches",0))/requirements[1],0.0,1.0)
 		var contact_progress := clampf(float(history.get("contact_days",0))/requirements[2],0.0,1.0)
