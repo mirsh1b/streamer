@@ -515,13 +515,18 @@ static func _link_navigation(ui, nav: VBoxContainer, state: Dictionary, guest: b
 	nav.add_child(_link_divider())
 	var purple := Color("#a890ff")
 	var cyan := Color("#56dce2")
+	_link_nav_item(ui,nav,"◈  Мой LINK" if ru else "◈  My LINK","LINK_PROFILE","LinkIdentityNav",purple)
+	for item in [["NEWS","Личные события","Personal events"],["AWARDS","Награды","Awards"]]:
+		var shortcut := _link_button(ui,str(item[1] if ru else item[2]),Callable(ui,"_open_career_page").bind(str(item[0])),false,purple)
+		shortcut.alignment=HORIZONTAL_ALIGNMENT_LEFT
+		shortcut.name="LinkOpen"+str(item[0])
+		nav.add_child(shortcut)
 	_link_nav_item(ui,nav,"?  Справочник общения" if ru else "?  Communication guide","LINK_GUIDE","LinkGuideNav",cyan)
 	var private_inbox=load("res://scripts/link_private_inbox.gd")
 	var private_count:=Dialogue.total_unread(private_inbox.existing_state(ui.career))
 	_link_nav_item(ui,nav,("▣  Личные сообщения" if ru else "▣  Private messages")+(" (%d)"%private_count if private_count>0 else ""),"LINK_DM","LinkPrivateNav",purple)
 	var group_count:=LinkGroupsUI.G.invite_count(ui.career)+LinkGroupsUI.G.total_unread(ui.career)
 	if guest:
-		_link_nav_item(ui,nav,"◈  Профиль LINK" if ru else "◈  LINK profile","LINK_PROFILE","LinkIdentityNav",purple)
 		_link_nav_item(ui,nav,"#  LINK Classic","COMMUNITY","LinkSection_CLASSIC",purple)
 		_link_nav_item(ui,nav,("Групповые чаты" if ru else "Group chats")+(" (%d)"%group_count if group_count>0 else ""),"GROUPS","LinkGroupsNav",purple)
 		nav.add_child(_link_label("FACEIT нужен только для функций FACEIT." if ru else "FACEIT is only required for FACEIT features.",13,Color("#9fa9c2")))
@@ -554,7 +559,7 @@ static func _link_navigation(ui, nav: VBoxContainer, state: Dictionary, guest: b
 	nav.add_child(lfg)
 	# LINK is the public social network, not an entry point for illicit services.
 	if is_instance_valid(ui.browser_shell):
-		var button := _link_button(ui,"Команда" if ru else "Team",Callable(ui.browser_shell,"open_site").bind("team"),false,cyan)
+		var button := _link_button(ui,"HLTV · Команда" if ru else "HLTV · Team",Callable(ui,"_open_career_page").bind("CAREER"),false,cyan)
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		LinkVisuals.decorate(button,"TEAM",cyan)
 		nav.add_child(button)
@@ -565,7 +570,6 @@ static func _link_navigation(ui, nav: VBoxContainer, state: Dictionary, guest: b
 	LinkVisuals.decorate(find,"PLUS",cyan)
 	find.custom_minimum_size.y = 36
 	nav.add_child(find)
-	_link_nav_item(ui,nav,"◈  Профиль LINK" if ru else "◈  LINK profile","LINK_PROFILE","LinkIdentityNav",purple)
 	var back := _link_button(ui,"FACEIT  ↗",Callable(ui,"_faceit_open_play"),false,Color("#ed985b"))
 	back.name = "FaceitSocialBack"
 	nav.add_child(back)

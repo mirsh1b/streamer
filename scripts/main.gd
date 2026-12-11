@@ -509,12 +509,14 @@ func _build_shell() -> void:
 				break
 		if page_id == "PROFILE":
 			caption = "LINK"
+		elif page_id == "MARKET":
+			caption = "РЫНОК КЛУБОВ" if ui_language=="ru" else "CLUB MARKET"
 		elif page_id == "NEWS":
 			caption = "НОВОСТИ" if ui_language=="ru" else "NEWS"
 		elif page_id == "CAREER":
 			caption = "КОНТРАКТЫ" if ui_language=="ru" else "CONTRACTS"
 		elif page_id == "SCENE":
-			caption = "ОБЗОР ПРО-СЦЕНЫ" if ui_language=="ru" else "SCENE OVERVIEW"
+			caption = "HLTV · ОБЗОР" if ui_language=="ru" else "HLTV · OVERVIEW"
 		elif page_id == "LIVE":
 			caption = "LIVE"
 		elif page_id == "MENU":
@@ -835,7 +837,7 @@ func _show_page(page_id: String) -> void:
 			top_title.text = "TOURNAMENT CENTRE"
 			TournamentUI.build(self)
 		"AWARDS":
-			top_title.text = "AWARDS"
+			top_title.text = "LINK · НАГРАДЫ" if ui_language=="ru" else "LINK · AWARDS"
 			AwardsUI.build(self)
 		"FACEIT_MONTHLY":
 			top_title.text = "FACEIT MONTHLY LADDER"
@@ -856,13 +858,13 @@ func _show_page(page_id: String) -> void:
 			top_title.text = "CLUB RANKINGS"
 			TournamentUI.clubs(self)
 		"CAREER":
-			top_title.text = "CAREER & TRANSFERS"
+			top_title.text = "HLTV · CONTRACTS"
 			_build_career()
 		"CALENDAR":
 			top_title.text = "CALENDAR"
 			_build_calendar()
 		"NEWS":
-			top_title.text = "НОВОСТИ" if ui_language=="ru" else "NEWS"
+			top_title.text = "LINK · ЛИЧНЫЕ СОБЫТИЯ" if ui_language=="ru" else "LINK · PERSONAL EVENTS"
 			PersonalNews.build(self,page_container)
 		"INBOX":
 			top_title.text = "ПОЧТА" if ui_language=="ru" else "MAIL"
@@ -877,15 +879,15 @@ func _show_page(page_id: String) -> void:
 			top_title.text = "PRO STATS"
 			ProStatsUI.build(self)
 		"SCENE":
-			top_title.text = "THE PROFESSIONAL SCENE"
+			top_title.text = "HLTV · PRO SCENE"
 			_build_pro_scene()
 		"TRAINING":
-			top_title.text = "PLAYER DEVELOPMENT"
+			top_title.text = "AIM HUB · DEVELOPMENT"
 			_build_training()
 		_:
 			active_page = "OVERVIEW"
 			_apply_page_theme(active_page)
-			top_title.text = "CAREER HUB"
+			top_title.text = "НОВАЯ ВКЛАДКА" if ui_language=="ru" else "NEW TAB"
 			_build_overview()
 
 	top_title.text = _t(top_title.text)
@@ -1178,27 +1180,59 @@ func _cyber_dashboard():
 	return cyber_dashboard_script
 
 func _build_overview() -> void:
-	overview_complete = false
-	var dashboard = _cyber_dashboard()
-	if dashboard != null:
-		dashboard.overview(self)
-	var complete := true
-	for panel_name in ["CyberIdentity","CyberPhase","CyberToday","CyberRecentResults","CyberStats","CyberFriends"]:
-		if page_container.find_child(panel_name,true,false) == null:
-			complete = false
-			break
-	if not complete:
-		push_warning("NEON overview incomplete; using recovery navigation without changing career data.")
-		for child in page_container.get_children():
-			page_container.remove_child(child)
-			child.queue_free()
-		_add_page_header("From faceit to legend","OVERVIEW","Dashboard recovery mode. Career data is retained.")
-		var summary := _card(page_container,"PLAYER STATUS",ContractData.status(career),0)
-		summary.add_child(_label(str(career.get("player_name","ROOKIE")),24,TEXT,true))
-		summary.add_child(_label("%d ELO · %s %d" % [int(career.get("elo",650)),_t("DAY"),int(career.get("day",1))],16,ACCENT,true))
-		for target in ["FACEIT","CAREER","CALENDAR","TRAINING","SOCIAL"]:
-			summary.add_child(_button(target,Callable(self,"_show_page").bind(target),false))
-	overview_complete = page_container.get_child_count()>0
+	# Neutral start page; no duplicated simulation or player statistics.
+	overview_complete=false
+	var ru := ui_language=="ru"
+	var root := VBoxContainer.new()
+	root.name="BrowserStartPage"
+	root.add_theme_constant_override("separation",18)
+	page_container.add_child(root)
+	var title := _label("Новая вкладка" if ru else "New tab",34,TEXT,true)
+	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	root.add_child(title)
+	var hint := _label("Выбери площадку. Время и календарь доступны сверху." if ru else "Choose a site. Time and calendar are available above.",18,MUTED,false)
+	hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	root.add_child(hint)
+	var sites := HFlowContainer.new()
+	sites.alignment=FlowContainer.ALIGNMENT_CENTER
+	sites.add_theme_constant_override("h_separation",12)
+	sites.add_theme_constant_override("v_separation",12)
+	root.add_child(sites)
+	var entries := [
+		["messages","LINK","Личность, общение, события","Identity, social life, events"],
+		["faceit","FACEIT","Матчи, рейтинг, LIVE","Matches, ranking, live"],
+		["scene","HLTV","Команды, турниры, контракты","Teams, events, contracts"],
+		["aim","AIM HUB","Дуэли, навыки, тренировки","Duels, skills, training"],
+		["cybershoke","CYBERSHOKE","DM, серверы, тренировки","DM, servers, practice"],
+		["mail","MAIL","Письма и уведомления","Mail and notifications"],
+		["cs-updates","CS 2","Обновления игры","Game updates"],
+		["skins","MARKET","Скины и инвентарь","Skins and inventory"],
+		["darknet","DARKNET","Закрытая площадка","Private marketplace"]
+	]
+	var art = preload("res://scripts/browser_site_art.gd")
+	for entry in entries:
+		var site := str(entry[0])
+		var accent: Color=art.accent(site)
+		var tile := _button("",Callable(browser_shell,"open_site").bind(site),false)
+		tile.name="StartSite_"+site
+		tile.custom_minimum_size=Vector2(300,100)
+		tile.text=str(entry[1])+"\n"+str(entry[2] if ru else entry[3])
+		tile.icon=art.icon(site)
+		tile.add_theme_constant_override("icon_max_width",38)
+		tile.add_theme_constant_override("h_separation",12)
+		tile.add_theme_font_size_override("font_size",18)
+		tile.clip_text=false
+		tile.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
+		tile.add_theme_stylebox_override("normal",_make_style(Color("#172333"),accent.darkened(0.55),10))
+		tile.add_theme_stylebox_override("hover",_make_style(Color("#223449"),accent,10))
+		tile.add_theme_color_override("font_color",TEXT)
+		sites.add_child(tile)
+	var tools := HFlowContainer.new()
+	tools.alignment=FlowContainer.ALIGNMENT_CENTER
+	root.add_child(tools)
+	for item in [["CALENDAR","Календарь","Calendar"],["MENU","Настройки","Settings"]]:
+		tools.add_child(_button(str(item[1] if ru else item[2]),Callable(self,"_open_career_page").bind(str(item[0])),false))
+	overview_complete=true
 
 
 func _build_faceit() -> void:
@@ -1402,7 +1436,7 @@ func _open_retired_archive(archive: ItemList) -> void:
 
 
 func _build_pro_scene() -> void:
-	_add_page_header("THE ECOSYSTEM / TIER 01—03", "The stage is waiting.", "")
+	_add_page_header("HLTV / PROFESSIONAL SCENE", "Профессиональная сцена" if ui_language=="ru" else "Professional scene", "Команды, матчи, турниры и карьера" if ui_language=="ru" else "Teams, matches, tournaments and careers")
 	var links := HFlowContainer.new()
 	page_container.add_child(links)
 
@@ -1530,7 +1564,12 @@ func _training_clock_revision() -> int:
 	return hash([career.get("day"),Attributes.ensure(career),Form.ensure(career),Roles.player_data(career),DynamicCareer.training_factor(career),Calendar.reason(career,"TRAINING"),Calendar.reason(career,"REST")])
 
 func _build_training() -> void:
-	_add_page_header("PLAYER DEVELOPMENT / OFF-SERVER", "Training & development", "Every completed match teaches you. Focus sessions develop specific skills; recovery keeps learning efficient.")
+	_add_page_header("AIM HUB / OFF-SERVER", "Training & development", "Every completed match teaches you. Focus sessions develop specific skills; recovery keeps learning efficient.")
+	var platform_nav := HFlowContainer.new()
+	page_container.add_child(platform_nav)
+	platform_nav.add_child(_button("← AIM HUB",Callable(self,"_open_career_page").bind("AIM"),false))
+	platform_nav.add_child(_button("CYBERSHOKE ↗",Callable(self,"_open_career_page").bind("CYBERSHOKE"),false))
+	platform_nav.add_child(_button("CALENDAR",Callable(self,"_open_career_page").bind("CALENDAR"),false))
 
 	_section_bar("TRAINING",[["SESSIONS","Тренировки","Sessions"],["CONDITION","Состояние","Condition"],["SKILLS","Навыки","Skills"],["ROLES","Роли","Roles"]],"SESSIONS")
 	var sessions := _section_content("SESSIONS")
@@ -4324,9 +4363,6 @@ func _refresh_clock() -> void:
 	if active_page=="CS_UPDATES" and int(get_meta("cs_updates_day",-1))!=int(career.get("day",1)):
 		set_meta("cs_updates_day",int(career.get("day",1)))
 		_refresh_cs_updates.call_deferred()
-	if active_page=="OVERVIEW" and is_instance_valid(page_container):
-		var dashboard = _cyber_dashboard()
-		if dashboard!=null: dashboard.refresh_clock(self)
 	_refresh_time_controls()
 	_refresh_planner_controls()
 	_refresh_match_friend_buttons()
@@ -4382,10 +4418,6 @@ func _refresh_sleep_progress_ui() -> void:
 	if active_page=="CS_UPDATES" and int(get_meta("cs_updates_day",-1))!=int(career.get("day",1)):
 		set_meta("cs_updates_day",int(career.get("day",1)))
 		_refresh_cs_updates.call_deferred()
-	if active_page=="OVERVIEW" and is_instance_valid(page_container):
-		var dashboard = _cyber_dashboard()
-		if dashboard!=null:
-			dashboard.refresh_clock(self)
 	if is_instance_valid(browser_shell):
 		browser_shell.refresh_status()
 	if active_page=="AIM" and is_instance_valid(page_container):
@@ -4881,9 +4913,7 @@ func _flush_live_page_refresh() -> bool:
 	match active_page:
 		"LIVE": handled=LiveCenter.refresh(self)
 		"AIM": handled=AimUI.refresh_cups(self)
-		"OVERVIEW":
-			var dashboard = _cyber_dashboard()
-			handled=dashboard!=null and dashboard.refresh_clock_page(self)
+		"OVERVIEW": handled=true
 		"TRAINING": handled=int(get_meta("training_clock_revision",-1))==_training_clock_revision()
 		"CALENDAR": handled=int(get_meta("calendar_clock_revision",-1))==_calendar_clock_revision()
 		"CYBERSHOKE":

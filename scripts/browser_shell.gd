@@ -8,21 +8,19 @@ const Art = preload("res://scripts/visual_assets.gd")
 const SiteArt = preload("res://scripts/browser_site_art.gd")
 const LinkVisuals = preload("res://scripts/link_visuals.gd")
 const SITES := {
-	"home": ["OVERVIEW", "Карьера", "Career"],
+	"home": ["OVERVIEW", "Новая вкладка", "New tab"],
 	"faceit": ["FACEIT", "FACEIT", "FACEIT"],
 	"aim": ["AIM", "AIM Hub", "AIM Hub"],
 	"cybershoke": ["CYBERSHOKE", "CYBERSHOKE", "CYBERSHOKE"],
 	"cs-updates": ["CS_UPDATES", "CS 2 Updates", "CS 2 Updates"],
 	"messages": ["SOCIAL", "LINK", "LINK"],
 	"mail": ["INBOX", "Почта", "Mail"],
-	"team": ["CAREER", "Команды", "Teams"],
-	"market": ["MARKET", "Трансферы", "Transfers"],
 	"skins": ["SKIN_MARKET", "Торговая площадка", "Skin Market"],
 	"darknet": ["DARKNET", "Даркнет", "Darknet"],
-	"scene": ["SCENE", "Про-сцена", "Pro scene"],
+	"scene": ["SCENE", "HLTV", "HLTV"],
 	"settings": ["MENU", "Настройки", "Settings"]
 }
-const ROUTES := {"OVERVIEW":"home","NEWS":"home","TRAINING":"home","CALENDAR":"home","AWARDS":"home","INBOX":"mail","FACEIT":"faceit","LADDER":"faceit","STATS":"faceit","FACEIT_SEASON":"faceit","FACEIT_MONTHLY":"faceit","LIVE":"faceit","AIM":"aim","CYBERSHOKE":"cybershoke","CS_UPDATES":"cs-updates","SOCIAL":"messages","CAREER":"team","ROSTER":"team","MARKET":"market","SKIN_MARKET":"skins","DARKNET":"darknet","SCENE":"scene","CLUBS":"scene","PRO_STATS":"scene","TOURNAMENTS":"scene","MENU":"settings","PROFILE":"home"}
+const ROUTES := {"OVERVIEW":"home","NEWS":"messages","TRAINING":"aim","CALENDAR":"home","AWARDS":"messages","INBOX":"mail","FACEIT":"faceit","LADDER":"faceit","STATS":"faceit","FACEIT_SEASON":"faceit","FACEIT_MONTHLY":"faceit","LIVE":"faceit","AIM":"aim","CYBERSHOKE":"cybershoke","CS_UPDATES":"cs-updates","SOCIAL":"messages","CAREER":"scene","ROSTER":"scene","MARKET":"scene","SKIN_MARKET":"skins","DARKNET":"darknet","SCENE":"scene","CLUBS":"scene","PRO_STATS":"scene","TOURNAMENTS":"scene","MENU":"settings","PROFILE":"faceit"}
 const VIEW_DEFAULTS := {"monthly_ladder_global":false,"monthly_ladder_month":0,"monthly_ladder_page":0,"monthly_ladder_search":"","ProfileFACEITView":0,"ProfileCAREERView":0,"ProfileSOCIALView":0,"ProfileModes":0,"ProfileMODESView":0,"ProfileCHEMISTRYView":0,"profile_return_scroll":0,"faceit_award_season":0,"season_top_page":0,"faceit_season_section":"TOP","faceit_tab":"PLAY","aim_tab":"DUELS","aim_platform_profile":"you","aim_cup_id":"","aim_opponent":"","aim_mode":"RIFLE","dm_tab":"SERVERS","dm_platform_profile":"you","dm_server":0,"aim_history_filter":"ALL","aim_history_index":-1,"aim_history_page":0,"social_tab":"FRIENDS","link_dm_peer":"","link_public_identity":"you","social_contact_id":"","social_filter":"","social_status_filter":0,"profile_id":"you","profile_tab":"FACEIT","profile_return":"LADDER","ladder_filter":"ALL","ladder_sort":"ELO","ladder_search":"","ladder_page":0,"stats_page":0,"cs_update_tab":"NOTES","cs_update_serial":-1,"live_filter":"ALL","live_watch":""}
 const VIEW_FIELDS := {"FACEIT_MONTHLY":["monthly_ladder_global","monthly_ladder_month","monthly_ladder_page","monthly_ladder_search"],"FACEIT":["faceit_tab","stats_page"],"AIM":["aim_tab","aim_platform_profile","aim_cup_id","aim_opponent","aim_mode","aim_history_filter","aim_history_index","aim_history_page"],"CYBERSHOKE":["dm_tab","dm_platform_profile","dm_server"],"SOCIAL":["social_tab","link_dm_peer","link_public_identity","social_contact_id","social_filter","social_status_filter"],"PROFILE":["profile_id","profile_tab","profile_return","profile_return_scroll","ProfileFACEITView","ProfileCAREERView","ProfileSOCIALView","ProfileModes","ProfileMODESView","ProfileCHEMISTRYView"],"LADDER":["ladder_filter","ladder_sort","ladder_search","ladder_page"],"STATS":["stats_page"],"CS_UPDATES":["cs_update_tab","cs_update_serial"],"LIVE":["live_filter","live_watch"],"FACEIT_SEASON":["faceit_award_season","season_top_page","faceit_season_section"]}
 const META_FIELDS := ["monthly_ladder_global","monthly_ladder_month","monthly_ladder_page","monthly_ladder_search","link_public_identity","aim_platform_profile","dm_platform_profile","ProfileFACEITView","ProfileCAREERView","ProfileSOCIALView","ProfileModes","ProfileMODESView","ProfileCHEMISTRYView","season_top_page"]
@@ -34,13 +32,12 @@ const MAX_VISIBLE_TABS := 5
 const MAX_PINNED_TABS := MAX_VISIBLE_TABS-1
 const MANAGE_TABS_ID := 1001
 const RESTORE_ALL_ID := 1000
-const CATALOG_VERSION := 2
+const CATALOG_VERSION := 3
 const SITE_GROUPS := [
-	["Карьера","Career",["home","team","scene"]],
-	["Соревнования","Competition",["faceit"]],
+	["Соревнования","Competition",["faceit","scene"]],
 	["Тренировки","Training",["aim","cybershoke"]],
 	["Общение","Social",["messages","mail"]],
-	["Торговля","Trading",["market","skins","darknet"]],
+	["Торговля","Trading",["skins","darknet"]],
 	["Обновления","Updates",["cs-updates"]],
 	["Система","System",["settings"]]
 ]
@@ -198,7 +195,7 @@ func setup(ui: Control, memory: Dictionary) -> void:
 				keys.append(id)
 	# Future sites remain reachable even if uncategorized.
 	for id in SITES:
-		if not keys.has(id):
+		if id!="home" and not keys.has(id):
 			popup.add_icon_item(SiteArt.icon(str(id)),_title(id),keys.size())
 			keys.append(id)
 	popup.id_pressed.connect(func(i: int):
@@ -315,10 +312,10 @@ func _button(value: String, tip: String, action: Callable, selected: bool = fals
 
 # Site tabs own global navigation; the sidebar contains only local pages.
 static func local_pages(page: String) -> Array:
+	if page=="SOCIAL" or page=="AIM": return []
 	match str(ROUTES.get(page,"home")):
-		"home": return ["OVERVIEW","NEWS","PROFILE","TRAINING","CALENDAR","AWARDS"]
-		"team": return ["CAREER","ROSTER"]
-		"scene": return ["SCENE","TOURNAMENTS","PRO_STATS"]
+		"messages": return ["PROFILE","NEWS","AWARDS"]
+		"scene": return ["SCENE","PRO_STATS","TOURNAMENTS","CAREER","ROSTER","MARKET"]
 		"faceit": return ["LADDER","STATS","LIVE","FACEIT_SEASON","FACEIT_MONTHLY"]
 		_: return []
 
@@ -327,7 +324,7 @@ func _title(site: String) -> String:
 
 func _default(site: String) -> Dictionary:
 	var page := str(SITES[site][0])
-	return {"page":page,"workspace":site=="faceit","fields":{"social_tab":"LINK_DM"} if site=="messages" else {}}
+	return {"page":page,"workspace":site=="faceit","fields":{"social_tab":"LINK_PROFILE","link_public_identity":"you"} if site=="messages" else {}}
 
 func _ensure(site: String) -> void:
 	if not state["tabs"].has(site):
@@ -568,6 +565,10 @@ func restore_all_sites() -> bool:
 	return true
 
 func open_site(site: String) -> void:
+	var legacy_page := "CAREER" if site=="team" else "MARKET" if site=="market" else ""
+	if not legacy_page.is_empty():
+		game.call("_open_career_page",legacy_page)
+		return
 	if bool(game.get("planner_running")) and SITES.has(site):
 		game.call("_request_planner_site",site)
 		return
@@ -609,7 +610,10 @@ func close_site(site: String) -> void:
 	state["order"].erase(site)
 	state["pinned"].erase(site)
 	if state["active"]==site:
-		state["active"] = "home"
+		var remaining: Array=state["order"].filter(func(id): return id!="home")
+		state["active"] = str(remaining.back()) if not remaining.is_empty() else "home"
+		if remaining.is_empty():
+			state["tabs"]["home"]={"history":[_default("home")],"index":0}
 		_restore()
 	else:
 		_update()
@@ -658,11 +662,14 @@ func _address_entered(raw: String) -> void:
 		value = value.split("://",false,1)[1]
 	if value.begins_with("next-round.local/"):
 		value = value.trim_prefix("next-round.local/")
-	# Legacy career/profile bookmarks now open the LINK identity.
+	# Resolve old addresses without opening duplicate site tabs.
 	if value=="home/profile":
-		open_site("messages")
-		game.call("_open_link_identity","you")
+		game.call("_open_career_page","PROFILE")
 		return
+	if value in ["home/news","home/awards","home/training","team","market","hltv"]:
+		value={"home/news":"messages/news","home/awards":"messages/awards","home/training":"aim/training","team":"scene/career","market":"scene/market","hltv":"scene"}[value]
+	elif value.begins_with("team/") or value.begins_with("market/") or value.begins_with("hltv/"):
+		value="scene/"+value.get_slice("/",1)
 	# Keep the persisted site key for old saves and bookmarks.
 	if value=="link" or value.begins_with("link/"):
 		value="messages"+value.substr(4)
@@ -934,8 +941,11 @@ func _update(force: bool = false) -> void:
 				tab_row.add_child(close)
 		_reveal_active_tab.call_deferred()
 	if not address.has_focus() and not _hint_error:
-		address.text = "next-round.local/"+("link" if site=="messages" else site)
-		if route["page"]!=SITES[site][0]:
+		address.text = "next-round.local/"+("link" if site=="messages" else "hltv" if site=="scene" else site)
+		if site=="home" and route["page"]=="OVERVIEW":
+			address.text=""
+			address.placeholder_text=tr_ui("Выберите сайт","Choose a site")
+		elif route["page"]!=SITES[site][0]:
 			address.text += "/"+str(route["page"]).to_lower()
 	if not _hint_error:
 		hint.hide()

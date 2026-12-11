@@ -437,7 +437,7 @@ static func build(ui) -> void:
 	energy.custom_minimum_size.x = 110
 	energy.name = "AimEnergy"
 	player.add_child(energy)
-	var close := action(browser,_localized(ui,"← Career","← В карьеру"),Callable(ui,"_aim_close"),false,false,34)
+	var close := action(browser,_localized(ui,"← Back","← Назад"),Callable(ui,"_aim_close"),false,false,34)
 	close.name = "AimBrowserClose"
 	close.size_flags_horizontal = Control.SIZE_SHRINK_END
 	close.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -461,6 +461,10 @@ static func build(ui) -> void:
 		b.add_theme_color_override("icon_hover_color",ORANGE)
 		b.add_theme_color_override("icon_pressed_color",ORANGE)
 		b.disabled = busy
+	var development := action(tabs,_localized(ui,"07  /  Training & skills","07  /  Тренировки и навыки"),Callable(ui,"_open_career_page").bind("TRAINING"),false,false,42)
+	development.name="AimDevelopment"
+	development.disabled=busy
+	development.custom_minimum_size.x=210
 	if ui.activity_busy and ui.activity_name == "AIM_DUEL" and ui.aim_tab!="CUPS":
 		var live := panel(page, _localized(ui, "DUEL IN PROGRESS", "ДУЭЛЬ ИДЁТ"), ORANGE)
 		live.name = "AimLive"
