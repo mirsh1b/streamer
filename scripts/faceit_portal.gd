@@ -131,11 +131,40 @@ static func accounts(ui) -> void:
 	slots.add_theme_constant_override("h_separation",10)
 	slots.add_theme_constant_override("v_separation",10)
 	card.add_child(slots)
-	for id in state["own"]:
-		var key := str(id)
+	var ranked: Array = state["own"].keys()
+	ranked.sort_custom(func(a, b):
+		var ea := int(Accounts.value(c,str(a),"elo",650))
+		var eb := int(Accounts.value(c,str(b),"elo",650))
+		return ea>eb if ea!=eb else str(a)<str(b))
+	var positions: Array = []
+	if not ranked.is_empty():
+		positions.append(ranked[1] if ranked.size()>1 else "")
+		positions.append(ranked[0])
+		positions.append(ranked[2] if ranked.size()>2 else "")
+	else:
+		positions=["","",""]
+	for slot in range(positions.size()):
+		var key := str(positions[slot])
+		if key.is_empty():
+			var empty := panel(ui,slots,words(ui,"FREE SLOT","СВОБОДНЫЙ СЛОТ"),260)
+			var empty_frame := empty.get_parent().get_parent() as PanelContainer
+			empty_frame.add_theme_stylebox_override("panel",ui._make_style(Color("#141d2a"),Color("#34455c"),9))
+			var placeholder := line(ui,empty,"＋",42,Color("#657f9d"),true)
+			placeholder.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+			line(ui,empty,words(ui,"New account","Новый аккаунт"),18,MUTED,true).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+			line(ui,empty,words(ui,"Registration · $100","Регистрация · $100"),12,ORANGE).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+			continue
 		var account: Dictionary = state["own"][key]
 		var entry := panel(ui,slots,"",260)
-		MatchmakingDesign.surface(entry, key==str(state["active"]))
+		var elo := int(Accounts.value(c,key,"elo",650))
+		var featured := slot==1
+		var level := LevelBadge.level(elo)
+		var accent := Color("#ff6978") if level>=10 else Color("#f5c46b") if level>=4 else Color("#65d6a0")
+		var frame := entry.get_parent().get_parent() as PanelContainer
+		var skin: StyleBoxFlat = ui._make_style(Color("#18283b").lerp(accent,0.12 if featured else 0.05),accent if featured else accent.darkened(0.55),9)
+		skin.border_width_top=3 if featured else 1
+		frame.add_theme_stylebox_override("panel",skin)
+		line(ui,entry,words(ui,"HIGHEST ELO","МАКСИМАЛЬНЫЙ ELO") if featured else words(ui,"ACCOUNT","АККАУНТ"),12,accent,true)
 		var row := HBoxContainer.new()
 		entry.add_child(row)
 		row.add_child(Art.view(Art.account_avatar(c,"you",key),Vector2(86,86)))
@@ -144,14 +173,14 @@ static func accounts(ui) -> void:
 		row.add_child(info)
 		line(ui,info,str(account["name"]),19,WHITE,true)
 		line(ui,info,"%s · %d ELO · %d %s" % [words(ui,"MAIN","ОСНОВНОЙ") if key=="main" else words(ui,"ALT","ДОПОЛНИТЕЛЬНЫЙ"),int(Accounts.value(c,key,"elo",650)),int(Accounts.value(c,key,"matches",0)),words(ui,"MATCHES","МАТЧЕЙ")],12,MUTED)
-		var elo := int(Accounts.value(c,key,"elo",650))
 		var totals: Dictionary = Accounts.value(c,key,"stats_totals",{})
 		var deaths := int(totals.get("deaths",0))
 		var kd := "%.2f" % (float(totals.get("kills",0))/deaths) if deaths>0 else "—"
 		var account_rating:=HBoxContainer.new()
 		entry.add_child(account_rating)
 		account_rating.add_child(LevelBadge.make(elo,ui.ui_language=="ru",42.0))
-		line(ui,account_rating,"%d ELO  ·  K/D %s"%[elo,kd],16,WHITE,true).size_flags_vertical=Control.SIZE_SHRINK_CENTER
+		line(ui,account_rating,"%d ELO"%elo,26 if featured else 22,accent,true).size_flags_vertical=Control.SIZE_SHRINK_CENTER
+		line(ui,entry,"K/D  "+kd,14,WHITE,true)
 		var active: bool = key==state["active"] and confirmed
 		if key==state["active"] and not confirmed:
 			line(ui,entry,words(ui,"LAST USED","ПОСЛЕДНИЙ ВХОД"),11,ORANGE,true)
@@ -183,13 +212,6 @@ static func accounts(ui) -> void:
 		actions.add_child(remove)
 		if active:
 			line(ui,entry,words(ui,"PIN enabled","PIN включён") if has_pin else words(ui,"No local PIN","Без локального PIN"),11,MUTED)
-	for slot in range(state["own"].size(),Accounts.LIMIT):
-		var empty := panel(ui,slots,words(ui,"EMPTY SLOT","СВОБОДНЫЙ СЛОТ")+" %d" % (slot+1),260)
-		MatchmakingDesign.surface(empty)
-		var placeholder:=line(ui,empty,"+",42,MUTED,true)
-		placeholder.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		line(ui,empty,words(ui,"No account","Нет аккаунта"),19,MUTED,true)
-		line(ui,empty,words(ui,"Registration · $100","Регистрация · $100"),12,ORANGE)
 	var create_card := panel(ui,card,words(ui,"NEW ACCOUNT","НОВЫЙ АККАУНТ"))
 	MatchmakingDesign.surface(create_card)
 	line(ui,create_card,words(ui,"Balance: $%d","Баланс: $%d") % int(c.get("pro_career",{}).get("balance",0)),13,WHITE,true)
