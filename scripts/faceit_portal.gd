@@ -118,6 +118,11 @@ static func header(ui) -> void:
 			tab.name = "FaceitAccountTab" + str(item[0])
 			tab.disabled = ui.match_busy or ui.activity_busy or ui.room_open
 			nav.add_child(tab)
+	var exit_button: Button=orange_button(ui,"← ВЫХОД",Callable(ui,"_exit_faceit_workspace"),false)
+	exit_button.name="FaceitExitWorkspace"
+	exit_button.disabled=ui.match_busy or ui.activity_busy
+	exit_button.tooltip_text="Вернуться в главное меню карьеры"
+	nav.add_child(exit_button)
 
 static func accounts(ui) -> void:
 	var c: Dictionary = ui.career
