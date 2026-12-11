@@ -107,7 +107,7 @@ func _option(parent: Control, title: String, choices: Array, selected: int) -> O
 
 func _build_settings() -> void:
 	_page_heading("03 / ПАРАМЕТРЫ","Настройки","Настрой игру под себя. Параметры общие для всех карьер.")
-	var columns := HBoxContainer.new()
+	var columns: BoxContainer = VBoxContainer.new() if get_viewport_rect().size.x < 1050.0 else HBoxContainer.new()
 	columns.add_theme_constant_override("separation",14)
 	content.add_child(columns)
 	var left := VBoxContainer.new()
