@@ -93,13 +93,15 @@ static func _compare_encounters(c: Dictionary,observer: String,event: String,old
 	if current.is_empty(): return
 	var targets: Dictionary={}
 	for uid in current["accounts"]:
-		if current["accounts"][uid]["team"]==current["own_team"]: targets[uid]=[]
+		if current["accounts"][uid]["team"]==current["own_team"]: targets[uid]={}
 	if targets.is_empty(): return
 	for prior in old:
 		if int(prior)>=int(event): continue
 		var card:=_dict(_dict(archive.get("maps")).get(prior))
-		var earlier:=int(card.get("day",0))
-		if earlier<day-Suspicion.WINDOW or earlier>day: continue
+		var raw_day: Variant=card.get("day")
+		if not _integer(raw_day): continue
+		var earlier:=int(raw_day)
+		if earlier<maxi(1,day-Suspicion.WINDOW) or earlier>=day: continue
 		# Cheap intersection before authenticating the whole previous card.
 		var overlap:=false
 		for stamp in _dict(_dict(archive.get("identity_by_match")).get(prior)).values():
@@ -111,22 +113,27 @@ static func _compare_encounters(c: Dictionary,observer: String,event: String,old
 		if view.is_empty(): continue
 		for uid in targets:
 			var sample:=_dict(view["accounts"].get(uid))
-			if not sample.is_empty() and sample["team"]==view["own_team"]: targets[uid].append(sample)
+			if not sample.is_empty() and sample["team"]==view["own_team"]:
+				# One sample per distinct earlier day; stable last encounter wins.
+				sample["map"]=view["map"]
+				targets[uid][earlier]=sample
 	for uid in targets:
-		var samples: Array=targets[uid]
+		var samples: Array=targets[uid].values()
 		if samples.size()<3: continue
 		var now: Dictionary=current["accounts"][uid]
 		var ratings: Array=[]
 		var hs_rates: Array=[]
 		var roles: Dictionary={}
+		var role_count:=0
 		for sample in samples:
-			# Ratings from different formula generations are not comparable.
-			if sample.has("rating") and int(sample.get("rating_model_version",0))>0 and sample.get("rating_model_version")==now.get("rating_model_version"): ratings.append(float(sample["rating"]))
-			if float(sample.get("kills",0))>=8 and sample.has("headshots"):
-				hs_rates.append(float(sample["headshots"])/float(sample["kills"]))
+			if _comparable_rating(sample,now): ratings.append(float(sample["rating"]))
+			if str(current["map"]).is_empty() or sample.get("map")!=current["map"]: continue
+			if _valid_headshots(sample): hs_rates.append(float(sample["headshots"])/float(sample["kills"]))
 			var role:=str(sample.get("role",""))
-			if not role.is_empty(): roles[role]=int(roles.get(role,0))+1
-		if ratings.size()>=3 and now.has("rating"):
+			if not role.is_empty():
+				roles[role]=int(roles.get(role,0))+1
+				role_count+=1
+		if ratings.size()>=3:
 			ratings.sort()
 			var middle:=float(ratings[floori(ratings.size()/2.0)])
 			var difference:=absf(float(now["rating"])-middle)
@@ -134,14 +141,26 @@ static func _compare_encounters(c: Dictionary,observer: String,event: String,old
 				Suspicion.observe(c,observer,str(uid),"ranked:"+event,day,"PERFORMANCE",difference>=0.65)
 		var known_role: String=""
 		for role in roles:
-			if int(roles[role])>=3 and int(roles[role])*4>=samples.size()*3: known_role=str(role)
-		var role_changed:=not known_role.is_empty() and not str(now.get("role","")).is_empty() and now["role"]!=known_role
-		if hs_rates.size()>=3 and float(now.get("kills",0))>=8 and now.has("headshots"):
+			if int(roles[role])>=3 and int(roles[role])*4>=role_count*3: known_role=str(role)
+		var role_changed: bool=not known_role.is_empty() and not str(now.get("role","")).is_empty() and now["role"]!=known_role
+		if hs_rates.size()>=3 and _valid_headshots(now):
 			hs_rates.sort()
 			var middle:=float(hs_rates[floori(hs_rates.size()/2.0)])
 			var difference:=absf(float(now["headshots"])/float(now["kills"])-middle)
 			if role_changed or difference>=0.30 or (difference<=0.10 and now.get("role","")==known_role and not known_role.is_empty()):
 				Suspicion.observe(c,observer,str(uid),"ranked:"+event,day,"STYLE",role_changed or difference>=0.30)
+
+static func _comparable_rating(sample: Dictionary,now: Dictionary) -> bool:
+	return sample.has("rating") and now.has("rating") and float(sample["rating"])<=5.0 and float(now["rating"])<=5.0 and int(now.get("rating_model_version",0))>0 and sample.get("rating_model_version")==now.get("rating_model_version")
+
+static func _valid_headshots(row: Dictionary) -> bool:
+	return _integer(row.get("kills")) and _integer(row.get("headshots")) and int(row["kills"])>=8 and int(row["headshots"])>=0 and int(row["headshots"])<=int(row["kills"])
+
+# Detached references for other private observer-local projections. They do
+# not authorize access; consumers must still validate the recorded operator.
+static func references(c: Dictionary,observer: String) -> Array:
+	if not _person(observer): return []
+	return _refs(_dict(_dict(c.get(FIELD)).get(observer)).get(BRANCH,[]))
 
 # Merge the old account-local recent history only as a read fallback. The
 # original operator is rechecked before a reference can enter the view, so a
@@ -158,6 +177,12 @@ static func history(c: Dictionary,observer: String,legacy: Array,day: int) -> Ar
 	var out: Array=[]
 	for id in _refs(ids): out.append({"profile_match_id":id})
 	return out
+
+static func has_encounter(c: Dictionary,observer: String,uid: String,legacy: Array,day: int) -> bool:
+	if uid.is_empty(): return false
+	for view in Encounters.recent(c,observer,history(c,observer,legacy,day),day):
+		if view["accounts"].has(uid): return true
+	return false
 
 # Archive pruning already walks retained references. Keep only the existing
 # personal recent window; these refs do not authorize any public view.
