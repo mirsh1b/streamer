@@ -248,7 +248,10 @@ func _write_disk(absolute: String, career: Dictionary) -> bool:
 			_verified_primary_digests[absolute]=pending_digest
 		elif DirAccess.rename_absolute(temp,backup)!=OK:
 			return false
-	var serialized := JSON.stringify(career)
+	# Preserve floating-point match inputs exactly for seeded LIVE replay.
+	# The compressed container, JSON schema and atomic backup protocol stay
+	# unchanged; older saves remain readable at their stored precision.
+	var serialized := JSON.stringify(career,"",true,true)
 	var expected_digest := Codec.write_text_digest(temp,serialized)
 	serialized = ""
 	if expected_digest.is_empty():
