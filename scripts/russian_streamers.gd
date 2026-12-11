@@ -39,8 +39,8 @@ const DATA = [
 const Expansion = preload("res://scripts/roster_expansion.gd")
 # Legacy IDs 900000..900029 are permanently reserved. Extend Expansion.DATA,
 # never insert/reorder existing entries or shift this boundary.
-const LEGACY_TOTAL := BASE_POPULATION+(Expansion.FIRST_ID-FIRST_ID)
-const TOTAL := LEGACY_TOTAL+Expansion.COUNT
+const LEGACY_TOTAL: int = BASE_POPULATION+(Expansion.FIRST_ID-FIRST_ID)
+const TOTAL: int = LEGACY_TOTAL+Expansion.COUNT
 
 static func identity(slot: int) -> String:
 	return "npc_%04d" % (FIRST_ID+slot-BASE_POPULATION)
@@ -64,9 +64,9 @@ static func lookup_profile(id: String) -> Dictionary:
 	var n := int(id.trim_prefix("npc_"))-FIRST_ID
 	if n>=0 and n<DATA.size():
 		return DATA[n]
-	var extra := Expansion.lookup(id)
+	var extra: Dictionary = Expansion.lookup(id)
 	return extra if extra.get("category","FACEIT")!="FACEIT" else {}
 
 static func roster_profile(id: String) -> Dictionary:
-	var extra := Expansion.lookup(id)
+	var extra: Dictionary = Expansion.lookup(id)
 	return lookup_profile(id) if extra.is_empty() else extra
