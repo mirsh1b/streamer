@@ -162,7 +162,35 @@ static func thread_messages(s: Dictionary,id: String) -> Array:
 	return entries.slice(0,60)
 
 static func suggestions(c: Dictionary,s: Dictionary,id: String,status: String,authority: float,language: String) -> Array:
-	return Chat.Situations.suggestions(id,status,bond(s,id),id in s["friends"],authority,thread_messages(s,id),int(c.get("day",1)),language)
+	var history := thread_messages(s,id)
+	var result := Chat.Situations.suggestions(id,status,bond(s,id),id in s["friends"],authority,history,int(c.get("day",1)),language)
+	if history.is_empty() or history[0].get("source","")=="PLAYER":
+		return result
+	var latest: Dictionary=history[0]
+	var intent := str(latest.get("intent",""))
+	var ru := language=="ru"
+	var options: Array=[]
+	match intent:
+		"CHECKIN":
+			options=["Потихоньку, работаю над стабильностью.","Пока тяжело, но не сдаюсь.","А у тебя как дела с карьерой?"] if ru else ["Getting there, working on consistency.","It's tough lately, but I'm not giving up.","How is your career going?"]
+		"WIN","CARRY":
+			options=["Спасибо, приятно слышать!","Да, хорошая получилась игра.","Что думаешь о нашей командной игре?"] if ru else ["Thanks, appreciate it!","Yeah, that was a good game.","What did you think of our teamwork?"]
+		"LOSS","STRUGGLE":
+			options=["Надо разобрать ошибки.","Согласен, есть над чем работать.","Что бы ты изменил в моей игре?"] if ru else ["Need to review the mistakes.","Agreed, there's work to do.","What would you change about my play?"]
+		"CONFLICT":
+			options=["Давай обсудим позиции без споров.","Извини, если не услышал тебя.","Как лучше распределить роли?"] if ru else ["Let's discuss positions without arguing.","Sorry if I didn't listen.","How should we divide the roles?"]
+		"PRAISE","ADD","APOLOGY":
+			options=["Спасибо, ценю это.","Давай оставаться на связи.","Как у тебя дела?"] if ru else ["Thanks, I appreciate it.","Let's stay in touch.","How are you doing?"]
+		"TACTICS":
+			options=["Согласен, надо лучше размениваться.","Давай обсудим гранаты и тайминги.","Какой план ты предлагаешь?"] if ru else ["Agreed, we need better trades.","Let's discuss utility and timings.","What plan do you suggest?"]
+		"BUSY":
+			options=["Без проблем, удачи.","Хорошо, спишемся позже.","Отдыхай, не торопись."] if ru else ["No problem, good luck.","Okay, talk later.","Take your time."]
+	if options.is_empty():
+		return result
+	var contextual: Array=[]
+	for phrase in options:
+		contextual.append({"topic":Chat.topic(str(phrase)),"text":phrase})
+	return contextual
 
 # Chat actions must not execute while the NPC is unable to respond, or
 # when the player is flooding the conversation.
