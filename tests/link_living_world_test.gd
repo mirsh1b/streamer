@@ -6,7 +6,6 @@ const Plans=preload("res://scripts/link_group_plans.gd")
 const C=preload("res://scripts/link_channel_store.gd")
 const P=preload("res://scripts/npc_parties.gd")
 const D=preload("res://scripts/social_dialogue.gd")
-const Rules=preload("res://scripts/faceit_rules.gd")
 const A=preload("res://scripts/faceit_accounts.gd")
 const Inbox=preload("res://scripts/link_private_inbox.gd")
 
@@ -42,7 +41,7 @@ func _run() -> void:
 	assert(L.plan_status(G.state(c)["groups"][key],11,1320)=="MISSED")
 	assert(C.register(c,"LinkProbe"))
 	assert(G.visible_keys(c).is_empty(),"Registration alone cannot reveal NPC chats")
-	var social := Rules.social(c)
+	var social := Inbox.state(c)
 	for id in ids:
 		assert(Inbox.send(c,"you","Привет из LINK",id))
 		Inbox.mark_read(c,id)
@@ -107,7 +106,7 @@ func _run() -> void:
 	assert(not scheduled.is_empty() and scheduled.has("due"),"The new question must own its deferred reply timer")
 	var due := int(scheduled["due"])
 	var later: Dictionary=JSON.parse_string(JSON.stringify(c))
-	var saved := Rules.social(later)
+	var saved := Inbox.state(later)
 	later["day"]=floori(float(due)/1440.0)+1
 	later["calendar"]["minute"]=posmod(due,1440)
 	D.tick(later,saved,func(_id): return "IN MATCH")
