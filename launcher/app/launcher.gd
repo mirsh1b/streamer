@@ -1535,7 +1535,7 @@ func check_remote() -> bool:
 		var pending_number := int(BuildInfo.metadata(pending_patch).get("stable_number",0))
 		var remote_number := int(BuildInfo.metadata(remote).get("stable_number",0))
 		if pending_number>0 and remote_number>0:
-			details.text = "Незавершён патч №%d · доступна новая версия №%d"%(pending_number,remote_number)
+			details.text = "Незавершён патч №%d · доступна новая версия №%d" % [pending_number,remote_number]
 		else:
 			details.text = "Есть незавершённый патч · доступна более новая версия"
 		details.tooltip_text = "Нажми нижнюю кнопку, чтобы заменить старый патч и сразу начать загрузку новой версии."
