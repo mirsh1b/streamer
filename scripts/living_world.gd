@@ -500,10 +500,26 @@ static func personal_boundaries(c: Dictionary,day: int) -> Array:
 	var s: Dictionary=c.get("living_world",{})
 	if int(s.get("personal_clock_day",Activity.LifeTime.NONE))!=day: return []
 	var result: Array=[]
+	var seen: Dictionary={}
 	for key in ["sleep_slots","training_slots","training_finish_slots"]:
 		for minute in s.get(key,{}):
-			if not int(minute) in result: result.append(int(minute))
+			var value:=int(minute)
+			if not seen.has(value):
+				seen[value]=true
+				result.append(value)
 	return result
+
+# Calendar only needs the nearest strictly future boundary. Read live slots
+# on every step because a completed activity can schedule a retry or finish.
+static func next_personal_boundary(c: Dictionary,day: int,minute: int,limit: int) -> int:
+	var s: Dictionary=c.get("living_world",{})
+	if int(s.get("personal_clock_day",Activity.LifeTime.NONE))!=day: return limit
+	var next:=limit
+	for key in ["sleep_slots","training_slots","training_finish_slots"]:
+		for raw in s.get(key,{}):
+			var boundary:=int(raw)
+			if boundary>minute and boundary<next: next=boundary
+	return next
 
 static func advance_personal(c: Dictionary,day: int,minute: int,excluded: Array=[],tree: SceneTree=null) -> void:
 	var s: Dictionary=c.get("living_world",{})
