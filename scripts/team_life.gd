@@ -50,20 +50,17 @@ static func reserved(c: Dictionary,id: String,day: int,minute: int,background: b
 # An agreed team appointment is not a request to enter the ranked queue.
 # Real obligations and recovery still win; queue preference/limits do not
 # turn an otherwise free evening into an automatic cancellation.
-static func available(c: Dictionary,p: Dictionary,day: int) -> bool:
+static func available(c: Dictionary,p: Dictionary,day: int,planning: bool=false) -> bool:
 	var activity=load("res://scripts/npc_activity.gd")
-	if p.is_empty() or activity.personal_busy(p,day,TIME) or activity.dm_busy(c,str(p.get("id","")),day,TIME): return false
-	var status: String=activity.routine_status(c,p,day,TIME,false,false,true)
-	if not status in ["ONLINE","OFFLINE"]: return false
-	var life: Dictionary=p.get("career_life",{})
-	if str(life.get("club","" )).is_empty() and not str(life.get("mix","" )).is_empty():
-		# Membership alone must not erase a person's school or work schedule.
-		var personal:=p.duplicate()
-		personal["career_life"]=life.duplicate()
-		personal["career_life"]["mix"]=""
-		var personal_status: String=activity.routine_status(c,personal,day,TIME,false,false,true)
-		if personal_status in ["AT WORK","AT SCHOOL","SLEEPING","STREAMING"]: return false
-	return true
+	if p.is_empty() or p.has("retired_day") or Injuries.blocked(p,day): return false
+	if not activity.work_status(p,day,TIME).is_empty(): return false
+	if not activity.pending_club_fixture(c,p,day).is_empty() or activity.pending_amateur_maps(c,p,day)>0 or activity.pending_mix_fixture(c,p,day): return false
+	# Midnight fatigue/queue occupancy cannot decide the evening lineup.
+	if planning: return true
+	if activity.personal_day_off(p,day) and activity.category(p) not in activity.PRO_KINDS: return false
+	if activity.fixture_unavailable(c,p,day,TIME,[]): return false
+	var status: String=activity.routine_status(c,p,day,TIME,false,true,true)
+	return status in ["ONLINE","OFFLINE","ON BREAK"] and activity.available_fatigue(p,day,TIME)<60.0
 
 static func entry(c: Dictionary,key: String,tier: String,lineup: Array,day: int) -> Dictionary:
 	if lineup.size()!=5: return {}
@@ -78,7 +75,7 @@ static func entry(c: Dictionary,key: String,tier: String,lineup: Array,day: int)
 			if Injuries.blocked(c,day): return {}
 			continue
 		var p:=A.owner(c,id)
-		if not available(c,p,day): return {}
+		if not available(c,p,day,true): return {}
 	return {"key":key,"tier":tier,"ids":ids,"roles":roles}
 
 # Tuesday/Thursday are preferred; Wednesday/Friday retry a missed session.
@@ -148,7 +145,7 @@ static func lineup(c: Dictionary,t: Dictionary,day: int,live: Array) -> Array:
 	for raw in t["ids"]:
 		var id:=str(raw)
 		var p: Dictionary=c if id=="you" else A.owner(c,id)
-		if p.is_empty() or Injuries.blocked(p,day) or p.has("retired_day") or float(Form.ensure(p)["fatigue"])>=60.0: return []
+		if p.is_empty() or Injuries.blocked(p,day) or p.has("retired_day") or (float(Form.ensure(p)["fatigue"]) if id=="you" else float(activity.available_fatigue(p,day,TIME)))>=60.0: return []
 		if id=="you":
 			if own!=key: return []
 			if t["tier"]!="AMATEUR" and int(c.get("pro_career",{}).get("bench_since",0))>0: return []

@@ -1808,7 +1808,11 @@ static func _release_participants(c: Dictionary,cup: Dictionary,keep: Array,unti
 		if p.is_empty(): continue
 		var ledger := Activity.ledger(p)
 		if str(ledger.get("aim_cup_id",""))==str(cup.get("id","")):
-			ledger["aim_cup_until"]=mini(int(ledger.get("aim_cup_until",until)),until)
+			var old_end:=int(ledger.get("aim_cup_until",until))
+			var end:=mini(old_end,until)
+			ledger["aim_cup_until"]=end
+			# Do not create a new recovery window each time an eliminated player is visited.
+			if old_end>_stamp(c) and end>=_stamp(c): Activity.mark_activity_end(p,end)
 
 # The unattended bracket uses the existing real duel engine. Reserve the
 # time represented by completed maps, without inventing matches for BYEs.

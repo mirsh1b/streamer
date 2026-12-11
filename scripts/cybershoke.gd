@@ -679,6 +679,7 @@ static func _rest_after_dm(p: Dictionary,bucket: int) -> void:
 	# Stable individual breaks of 30–60 game minutes (from bucket start).
 	p["dm_rest_until"]=maxi(int(p.get("dm_rest_until",-1)),bucket+2+_personal_choice(p,"dm-rest-v4/%d"%bucket,3))
 	p["dm_last_end"]=bucket*WINDOW
+	Activity.mark_activity_end(p,bucket*WINDOW)
 
 static func sync(c: Dictionary, at: int, excluded: Array = [],use_busy_index: bool = true) -> void:
 	var s := state(c)

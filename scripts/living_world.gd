@@ -442,7 +442,7 @@ static func _mix_fixtures(s: Dictionary, by_id: Dictionary, day: int, rng: Rando
 		# An amateur mix without a healthy five skips this fixture.
 		if (aa+bb).any(func(p: Dictionary) -> bool: return Injuries.blocked(p,day)):
 			continue
-		if clocked and (aa+bb).any(func(p: Dictionary)->bool: return busy.has(str(p["id"])) or Activity.dm_busy(c,str(p["id"]),day,1080) or Activity.aim_busy(p,day,1080) or not Activity.LifeTime.status(p,day,1080).is_empty() or Activity.personal_busy(p,day,1080) or Activity.available_fatigue(p,day,1080)>=60.0): continue
+		if clocked and (aa+bb).any(func(p: Dictionary)->bool: return busy.has(str(p["id"])) or not Activity.work_status(p,day,1080).is_empty() or Activity.dm_busy(c,str(p["id"]),day,1080) or Activity.aim_busy(p,day,1080) or not Activity.LifeTime.status(p,day,1080).is_empty() or Activity.personal_day_off(p,day) or Activity.available_fatigue(p,day,1080)>=60.0): continue
 		var map_name: String = Attributes.MAPS[rng.randi_range(0, Attributes.MAPS.size() - 1)]
 		var job := Batch.job(aa, bb, map_name, int(rng.randi()))
 		Chemistry.freeze(c,job["lobby"],day)
@@ -500,7 +500,7 @@ static func personal_boundaries(c: Dictionary,day: int) -> Array:
 	var s: Dictionary=c.get("living_world",{})
 	if int(s.get("personal_clock_day",Activity.LifeTime.NONE))!=day: return []
 	var result: Array=[]
-	for key in ["sleep_slots","training_slots"]:
+	for key in ["sleep_slots","training_slots","training_finish_slots"]:
 		for minute in s.get(key,{}):
 			if not int(minute) in result: result.append(int(minute))
 	return result
@@ -511,7 +511,8 @@ static func advance_personal(c: Dictionary,day: int,minute: int,excluded: Array=
 	var key:=str(minute)
 	var sleeping: Dictionary=s.get("sleep_slots",{})
 	var training: Dictionary=s.get("training_slots",{})
-	if not sleeping.has(key) and not training.has(key): return
+	var finishing: Dictionary=s.get("training_finish_slots",{})
+	if not sleeping.has(key) and not training.has(key) and not finishing.has(key): return
 	var by_id:=index(c)
 	var busy:=Activity.faceit_busy_index(c)
 	for id in excluded: busy[str(id)]=true
@@ -537,6 +538,23 @@ static func advance_personal(c: Dictionary,day: int,minute: int,excluded: Array=
 			await tree.process_frame
 			started=Time.get_ticks_usec()
 	sleeping.erase(key)
+	# Progress is credited only when the reserved 30 minutes have elapsed.
+	var finished: Array=finishing.get(key,[])
+	while not finished.is_empty():
+		var id:=str(finished.pop_back())
+		var p: Dictionary=by_id.get(id,{})
+		if p.is_empty(): continue
+		var ledger:=Activity.ledger(p)
+		if int(ledger.get("training_started_day",Activity.LifeTime.NONE))!=day or int(ledger.get("training_completed_day",Activity.LifeTime.NONE))==day: continue
+		if Activity.LifeTime.status(p,day,minute-1)!="TRAINING": continue
+		_train_person(p,day,_rng("individual-practice/%d/%s"%[day,id]))
+		ledger["training_completed_day"]=day
+		ledger.erase("training_started_day")
+		p["skill"]=Attributes.overall(Attributes.ensure(p))
+		if tree!=null and Time.get_ticks_usec()-started>=8000:
+			await tree.process_frame
+			started=Time.get_ticks_usec()
+	finishing.erase(key)
 	var trainees: Array=training.get(key,[])
 	while not trainees.is_empty():
 		var id:=str(trainees.pop_back())
@@ -545,13 +563,25 @@ static func advance_personal(c: Dictionary,day: int,minute: int,excluded: Array=
 		var ledger:=Activity.ledger(p)
 		ledger.erase("training_plan_day")
 		ledger.erase("training_plan_minute")
-		if busy.has(id) or Activity.dm_busy(c,id,day,minute) or Activity.aim_busy(p,day,minute) or Activity.personal_busy(p,day,minute): continue
+		if int(ledger.get("training_started_day",Activity.LifeTime.NONE))==day or int(ledger.get("training_completed_day",Activity.LifeTime.NONE))==day: continue
 		var status:=Activity.routine_status(c,p,day,minute)
-		if not status in ["ONLINE","OFFLINE","TRAINING"] or not Activity.commitment(c,p,day,minute+29).is_empty(): continue
+		var unavailable:=busy.has(id) or Activity.dm_busy(c,id,day,minute) or Activity.aim_busy(p,day,minute) or Activity.personal_busy(p,day,minute) or not status in ["ONLINE","OFFLINE","TRAINING"]
+		for probe in [minute+15,minute+29]:
+			if not Activity.commitment(c,p,day,probe).is_empty() or Activity.personal_busy(p,day,probe): unavailable=true
+		if unavailable:
+			var retry:=minute+60
+			var attempts:=int(ledger.get("training_retries",0))
+			if attempts<2 and retry<=1230 and not Injuries.blocked(p,day) and not Activity.personal_day_off(p,day):
+				ledger["training_retries"]=attempts+1
+				ledger["training_plan_day"]=day
+				ledger["training_plan_minute"]=retry
+				_add_slot(training,retry,id)
+			continue
 		Activity.recover_break(p,day,minute)
-		_train_person(p,day,_rng("individual-practice/%d/%s"%[day,id]))
 		Activity.reserve_activity(p,day,minute,Activity.LifeTime.TRAIN_MINUTES,"TRAINING")
-		p["skill"]=Attributes.overall(Attributes.ensure(p))
+		ledger["training_started_day"]=day
+		_add_slot(finishing,minute+Activity.LifeTime.TRAIN_MINUTES,id)
+		s["training_finish_slots"]=finishing
 		if tree!=null and Time.get_ticks_usec()-started>=8000:
 			await tree.process_frame
 			started=Time.get_ticks_usec()
@@ -575,6 +605,7 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 		s["personal_clock_day"]=day
 		s["sleep_slots"]={}
 		s["training_slots"]={}
+		s["training_finish_slots"]={}
 		if Activity.weekend(day): s["mix_fixture_pending_day"]=day
 		else: s.erase("mix_fixture_pending_day")
 	var rng := _rng("career-day-%d" % day)
@@ -617,8 +648,9 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 		Attributes.prospect_daily_decay(p,day)
 		if clocked:
 			var minute:=Activity.training_plan_minute(p,day)
+			var ledger:=Activity.ledger(p)
+			ledger["training_retries"]=0
 			if minute>=0:
-				var ledger:=Activity.ledger(p)
 				ledger["training_plan_day"]=day
 				ledger["training_plan_minute"]=minute
 				_add_slot(s["training_slots"],minute,str(p["id"]))

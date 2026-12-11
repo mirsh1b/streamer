@@ -148,28 +148,75 @@ static func personal_day_off(p: Dictionary,day: int) -> bool:
 	var chance := int({"T1":3,"T2":3,"T3":4,"GRINDER":4,"TALENT":4,"SEMI_PRO":5,"STREAMER":5,"STUDENT":8,"CASUAL":12,"VETERAN":14}.get(kind,8))
 	return life_roll(p,day,"real-life-day-off")<chance
 
-# An errand, social visit or meal can interrupt the person's usual session.
-# Absolute game-clock queries are deterministic and never mutate a save.
+# Work and school are obligations, unlike a voluntary queue preference.
+# Commuting is included in the appointment, not treated as an all-day lock.
+static func work_window(p: Dictionary,day: int) -> Vector2i:
+	if Athlete.is_athlete(p) or weekend(day): return Vector2i.ZERO
+	var kind:=category(p,true)
+	if day==1 and str(p.get("id","")) in STARTER_IDS: return Vector2i.ZERO
+	var travel:=15+15*personal_roll(p,"commute-minutes",2)
+	if kind=="STUDENT": return Vector2i(480-travel,900+travel)
+	if kind=="CASUAL" and day_type(p,day)!="DAY LEAVE":
+		var start:=((12 if chronotype(p)=="MORNING" else 8)+personal_roll(p,"work-shift",3))*60
+		return Vector2i(start-travel,mini(1440,start+480+travel))
+	return Vector2i.ZERO
+
+static func work_status(p: Dictionary,day: int,minute: int) -> String:
+	var span:=work_window(p,day)
+	if minute<span.x or minute>=span.y: return ""
+	return "AT SCHOOL" if category(p,true)=="STUDENT" else "AT WORK"
+
+# Pure identity/date choices. An errand that crosses midnight is not
+# recreated as a second errand in the morning of its starting day.
+static func errand_window(p: Dictionary,day: int) -> Vector2i:
+	if native_daily_enabled:
+		var native:=_native_day(p,day)
+		if not native.is_empty():
+			return Vector2i(int(native[5]),int(native[5]+native[6])) if native[5]>=0.0 else Vector2i.ZERO
+	if day==1 or day_type(p,day)!="NORMAL" or life_roll(p,day,"real-life-errand")>=38: return Vector2i.ZERO
+	var window:=schedule(p,day)
+	var span:=posmod(window.y-window.x,1440)
+	if span<240: return Vector2i.ZERO
+	var start:=posmod(window.x+60+life_roll(p,day,"errand-start",maxi(1,span-180)),1440)
+	return Vector2i(start,start+30+15*life_roll(p,day,"errand-length",7))
+
+static func _personal_errand(p: Dictionary,day: int,minute: int) -> bool:
+	var today:=errand_window(p,day)
+	if minute>=today.x and minute<today.y: return true
+	var previous:=errand_window(p,day-1)
+	return previous.y>1440 and minute<previous.y-1440
+
+# Meals are flexible: a real ongoing activity takes priority. If a scheduled
+# meal overlaps a recorded competitive/practice interval, move it after it.
+# No fabricated recovery or skill is credited for meals.
+static func meal_window(p: Dictionary,day: int,evening: bool) -> Vector2i:
+	if day==1 or Athlete.is_athlete(p): return Vector2i.ZERO
+	var start:=(1080 if evening else 720)+15*life_roll(p,day,"meal-evening" if evening else "meal-midday",5)
+	if not evening and chronotype(p)=="NIGHT": start+=120
+	var duration:=15+15*personal_roll(p,"meal-length",2)
+	var origin:=LifeTime.stamp(day,0)
+	# At most a few recent intervals; walk until the meal no longer overlaps.
+	for pass_index in range(LifeTime.entries(p).size()+1):
+		var shifted:=start
+		for row in LifeTime.entries(p):
+			if not row is Dictionary or str(row.get("kind",""))=="SLEEPING": continue
+			var left:=int(row.get("start",LifeTime.NONE))-origin
+			var right:=int(row.get("end",LifeTime.NONE))-origin
+			if start<right and left<start+duration: shifted=maxi(shifted,right)
+		if shifted==start: break
+		start=shifted
+	return Vector2i(start,mini(1440,start+duration)) if start<1440 else Vector2i.ZERO
+
+static func flexible_busy(p: Dictionary,day: int,minute: int) -> bool:
+	if _personal_errand(p,day,minute): return true
+	for evening in [false,true]:
+		var meal:=meal_window(p,day,evening)
+		if minute>=meal.x and minute<meal.y: return true
+	return false
+
 static func personal_busy(p: Dictionary,day: int,minute: int) -> bool:
 	if Athlete.is_athlete(p): return not Athlete.duty(p,day,minute).is_empty()
-	if personal_day_off(p,day):
-		return true
-	return _personal_errand(p,day,minute)
-
-# routine_status already checked the day off; avoid a second identical roll.
-static func _personal_errand(p: Dictionary,day: int,minute: int) -> bool:
-	if native_daily_enabled:
-		var native := _native_day(p,day)
-		if not native.is_empty(): return native[5]>=0.0 and posmod(minute-int(native[5]),1440)<int(native[6])
-	if day==1 or day_type(p,day)!="NORMAL" or life_roll(p,day,"real-life-errand")>=38:
-		return false
-	var window := schedule(p,day)
-	var span := posmod(window.y-window.x,1440)
-	if span<240:
-		return false
-	var start := posmod(window.x+60+life_roll(p,day,"errand-start",maxi(1,span-180)),1440)
-	var length := 30+15*life_roll(p,day,"errand-length",7)
-	return posmod(minute-start,1440)<length
+	return personal_day_off(p,day) or not work_status(p,day,minute).is_empty() or flexible_busy(p,day,minute)
 
 # Individual preferences move day to day. A ranked enthusiast might choose
 # mechanical practice today and return to FACEIT tomorrow.
@@ -530,7 +577,8 @@ static func fixture_unavailable(c: Dictionary,p: Dictionary,day: int,minute: int
 	var id:=Accounts.owner_id(str(p.get("id","")))
 	var owner:=Accounts.owner(c,id)
 	if owner.is_empty(): return true
-	if id in live or Injuries.blocked(owner,day) or owner.has("retired_day") or bool(owner.get("retired",false)): return true
+	if id in live or id in c.get("shared_faceit_queue",{}).get("human",{}).get("ids",[]) or Injuries.blocked(owner,day) or owner.has("retired_day") or bool(owner.get("retired",false)): return true
+	if bool(c.get("clock_faceit_v2",false)) and day==int(c.get("day",day)) and not work_status(owner,day,minute).is_empty(): return true
 	if not LifeTime.status(owner,day,minute).is_empty() or dm_busy(c,id,day,minute) or aim_busy(owner,day,minute): return true
 	if include_pending and not commitment(c,owner,day,minute).is_empty(): return true
 	return false
@@ -597,10 +645,13 @@ static func sleep_window(p: Dictionary,day: int) -> Vector2i:
 	var previous:=schedule(p,day-1)
 	var today:=schedule(p,day)
 	var duration:=Form.npc_sleep_target(p,day)
-	var start:=previous.y+30 if previous.x>previous.y else maxi(-180,previous.y-1440+30)
+	var start:=previous.y+30 if previous.x>previous.y else clampi(previous.y-1440+30,-360,0)
 	if previous.x<=previous.y and chronotype(p)=="MORNING":
 		start=mini(start,today.x-duration)
 	var end:=clampi(ceili(float(start+duration)/15.0)*15,15,1440-15)
+	var work:=work_window(p,day)
+	if work!=Vector2i.ZERO: end=mini(end,work.x)
+	if Athlete.is_athlete(p): end=420
 	return Vector2i(start,end)
 
 static func training_today(c: Dictionary, p: Dictionary, day: int) -> bool:
@@ -690,19 +741,31 @@ static func forecast_ranked_windows(p: Dictionary,day: int,from_minute: int=0,c:
 	var window:=schedule(p,day)
 	var previous:=schedule(p,maxi(1,day-1))
 	var kind:=category(p)
-	var personal_kind:=category(p,true)
 	var blocks: Array=LifeTime.blocks(p,day)
 	if not c.is_empty():
 		for block in _pending_blocks(c,p,day): blocks.append(block["span"])
-	var starter:=day==1 and str(p.get("id","")) in STARTER_IDS and kind not in PRO_KINDS
-	if not starter and not weekend(day) and not Athlete.is_athlete(p):
-		if personal_kind=="STUDENT":
-			blocks.append(Vector2i(8*60,15*60))
-		elif personal_kind=="CASUAL" and day_type(p,day)!="DAY LEAVE":
-			var start:=((12 if chronotype(p)=="MORNING" else 8)+personal_roll(p,"work-shift",3))*60
-			blocks.append(Vector2i(start,start+8*60))
-	if day>1 and weekend(day) and previous.x>previous.y:
-		blocks.append(Vector2i(previous.y,mini(1440,previous.y+7*60)))
+	var work:=work_window(p,day)
+	if work!=Vector2i.ZERO: blocks.append(work)
+	if not Athlete.is_athlete(p):
+		var errand:=errand_window(p,day)
+		if errand!=Vector2i.ZERO: blocks.append(errand)
+		var carry:=errand_window(p,day-1)
+		if carry.y>1440: blocks.append(Vector2i(0,carry.y-1440))
+		for evening in [false,true]:
+			var meal:=meal_window(p,day,evening)
+			if meal!=Vector2i.ZERO: blocks.append(meal)
+		var personal: Dictionary=p.get("npc_activity",{})
+		if int(personal.get("sleep_plan_day",LifeTime.NONE))!=day:
+			var sleep:=sleep_window(p,day)
+			if sleep.y>maxi(0,sleep.x): blocks.append(Vector2i(maxi(0,sleep.x),sleep.y))
+		if int(personal.get("training_plan_day",LifeTime.NONE))!=day and day>int(c.get("day",day)):
+			var practice:=training_plan_minute(p,day)
+			if practice>=0: blocks.append(Vector2i(practice,practice+LifeTime.TRAIN_MINUTES))
+	var origin:=LifeTime.stamp(day,0)
+	var ledger_data: Dictionary=p.get("npc_activity",{})
+	var rest_end:=int(ledger_data.get("until",LifeTime.NONE))-origin
+	var last_end:=int(ledger_data.get("last_end",LifeTime.NONE))-origin
+	if rest_end>maxi(0,last_end): blocks.append(Vector2i(maxi(0,last_end),mini(1440,rest_end)))
 	var shift=load("res://scripts/darknet_shift_plan.gd")
 	return shift.windows(window,previous,day,from_minute,blocks)
 
@@ -745,7 +808,7 @@ static func routine_status(c: Dictionary, p: Dictionary, day: int, minute: int, 
 	if rating_reaction(p,day)=="REST": return "RECOVERING"
 	if not personal_checks_done and not Athlete.is_athlete(p) and personal_day_off(p,day):
 		return "OFFLINE"
-	if not personal_checks_done and not Athlete.is_athlete(p) and not background and _personal_errand(p,day,minute):
+	if not personal_checks_done and not Athlete.is_athlete(p) and not background and flexible_busy(p,day,minute):
 		return "OFFLINE"
 	if not personal_checks_done and aim_busy(p,day,minute):
 		return "AIM DUEL"
@@ -758,19 +821,13 @@ static func routine_status(c: Dictionary, p: Dictionary, day: int, minute: int, 
 		var window := schedule(p,day)
 		var previous_window := schedule(p,day-1) if day!=1 else window
 		var scheduled := _scheduled_at_windows(day,minute,window,previous_window)
-		var exceptional := day_type(p,day)
-		var personal_kind:=category(p,true)
 		var activity: Dictionary=p.get("npc_activity",{})
 		var clocked_day:=int(c.get("living_world",{}).get("personal_clock_day",LifeTime.NONE))==day
 		# Morning players have a later work shift; night players can queue
 		# across midnight. Do not overwrite the stable personal chronotype.
 		if not starter:
-			if personal_kind=="STUDENT" and not weekend(day) and hour>=8 and hour<15:
-				return "AT SCHOOL"
-			if personal_kind=="CASUAL" and not weekend(day) and exceptional!="DAY LEAVE":
-				var work_start := (12 if mode=="MORNING" else 8)+personal_roll(p,"work-shift",3)
-				if hour>=work_start and hour<work_start+8:
-					return "AT WORK"
+			var work:=work_status(p,day,minute)
+			if not work.is_empty(): return work
 			var late_finish := previous_window.x>previous_window.y and minute>=previous_window.y and minute<mini(1440,previous_window.y+7*60)
 			if int(activity.get("sleep_plan_day",LifeTime.NONE))!=day and not clocked_day and ((weekend(day) and late_finish) or (not scheduled and (late_finish or (mode=="NIGHT" and hour>=7 and hour<14) or (mode!="NIGHT" and hour<8)))):
 				return "SLEEPING"
@@ -800,6 +857,7 @@ static func reserve_aim(p: Dictionary,day: int,minute: int,duration: int) -> voi
 		s["aim_day"] = day
 	s["aim_start"] = at
 	s["aim_until"] = at+duration
+	mark_activity_end(p,at+duration)
 	s["until"] = at+duration+15 if day<1 and int(s["until"])==0 else maxi(int(s["until"]),at+duration+15)
 
 static func can_train_aim(c: Dictionary,p: Dictionary,day: int,minute: int,busy_index: Variant = null) -> bool:
@@ -822,6 +880,10 @@ static func public_status(c: Dictionary, id: String, day: int, minute: int) -> S
 
 # Short breaks restore some fatigue once, based on actual elapsed clock time.
 # Read-only presence queries never repeatedly grant recovery.
+static func mark_activity_end(p: Dictionary,at: int) -> void:
+	var s:=ledger(p)
+	s["last_end"]=maxi(int(s.get("last_end",LifeTime.NONE)),at)
+
 static func break_recovery(p: Dictionary, day: int, minute: int) -> float:
 	var s := ledger(p)
 	var raw_end = s.get("last_end",-1)
