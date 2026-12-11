@@ -125,8 +125,11 @@ static func tab_bar(ui) -> void:
 	Layout.set_button_hint(back,ui._t("Finish the current activity first."))
 	if not ui.faceit_workspace: style_profile_nav(back,false)
 	row.add_child(back)
-	var tabs := {"ATTRIBUTES":localized_text(ui,"OVERVIEW","ОБЗОР") if ui.faceit_workspace else localized_text(ui,"ATTRIBUTES","ХАРАКТЕРИСТИКИ"),"FACEIT":localized_text(ui,"STATISTICS","СТАТИСТИКА") if ui.faceit_workspace else localized_text(ui,"PRO STATS","ПРО-СТАТИСТИКА"),"MODES":localized_text(ui,"OTHER MODES","ДРУГИЕ РЕЖИМЫ"),"CAREER":localized_text(ui,"CAREER / CONTRACT","КАРЬЕРА / КОНТРАКТ"),"SOCIAL":localized_text(ui,"SOCIAL","ОБЩЕНИЕ"),"CHEMISTRY":localized_text(ui,"CHEMISTRY","СЫГРАННОСТЬ")}
+	var tabs := {"ATTRIBUTES":localized_text(ui,"PROFILE","ПРОФИЛЬ"),"FACEIT":localized_text(ui,"STATISTICS","СТАТИСТИКА") if ui.faceit_workspace else localized_text(ui,"PRO STATS","ПРО-СТАТИСТИКА"),"MODES":localized_text(ui,"OTHER MODES","ДРУГИЕ РЕЖИМЫ"),"CAREER":localized_text(ui,"CAREER / CONTRACT","КАРЬЕРА / КОНТРАКТ"),"SOCIAL":localized_text(ui,"SOCIAL","ОБЩЕНИЕ"),"CHEMISTRY":localized_text(ui,"CHEMISTRY","СЫГРАННОСТЬ")}
 	for key in tabs:
+		# Official statistics are part of the general profile, not a duplicate page.
+		if not ui.faceit_workspace and key=="FACEIT":
+			continue
 		# Relationships are a subtab of FACEIT, not a second profile page.
 		if ui.faceit_workspace and key not in ["FACEIT","MODES","CHEMISTRY"] and not (key=="CAREER" and ui.profile_id!="you" and not str(ui.profile_id).begins_with("npc_alt_")):
 			continue
