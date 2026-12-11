@@ -18,13 +18,11 @@ static func approximate(profile: Dictionary) -> bool:
 	var data: Variant = profile.get("development",{})
 	return data is Dictionary and str(data.get("birth_reference_quality","")) in ["ESTIMATED AGE","UNVERIFIED AGE"]
 
-static func caption(profile: Dictionary, day: int, language: String) -> String:
+static func caption(profile: Dictionary, day: int, _language: String) -> String:
 	var age := years(profile,day)
 	if age<0:
 		return ""
 	var prefix := "≈" if approximate(profile) else ""
-	if language!="ru":
-		return "%s%d yr%s" % [prefix,age,"" if age==1 else "s"]
 	var ending := "лет"
 	if age%100<11 or age%100>14:
 		if age%10==1: ending="год"
@@ -40,10 +38,10 @@ static func birth_text(profile: Dictionary, day: int) -> String:
 static func hint(profile: Dictionary, day: int, language: String) -> String:
 	var value := caption(profile,day,language)
 	if value.is_empty(): return ""
-	var detail := ("Возраст на текущую игровую дату: " if language=="ru" else "Age on the current in-game date: ")+value
+	var detail := "Возраст на текущую игровую дату: "+value
 	if approximate(profile):
-		return detail+"\n"+("Приблизительный игровой возраст; дата рождения не подтверждена." if language=="ru" else "Estimated in-game age; birth date is not verified.")
-	return detail+"\n"+("Дата рождения: " if language=="ru" else "Birth date: ")+birth_text(profile,day)
+		return detail+"\n"+"Приблизительный игровой возраст; дата рождения не подтверждена."
+	return detail+"\n"+"Дата рождения: "+birth_text(profile,day)
 
 static func append_caption(base: String, profile: Dictionary, day: int, language: String) -> String:
 	var value := caption(profile,day,language)
