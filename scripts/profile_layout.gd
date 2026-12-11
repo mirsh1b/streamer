@@ -20,6 +20,7 @@ const Portraits = preload("res://scripts/player_portraits.gd")
 const Art = preload("res://scripts/visual_assets.gd")
 const Bio = preload("res://scripts/player_bio.gd")
 const Graph = preload("res://scripts/profile_charts.gd")
+const ProStats = preload("res://scripts/pro_stats.gd")
 const MatchDetails = preload("res://scripts/profile_match_details_ui.gd")
 const Layout = preload("res://scripts/interface_ui.gd")
 const VisualKit = preload("res://scripts/ui_visuals.gd")
@@ -183,8 +184,84 @@ static func profile_rule(parent: Control, vertical: bool=false) -> void:
 	rule.add_theme_stylebox_override("separator",line)
 	parent.add_child(rule)
 
-# Compact match desk built only from the public profile's recorded FACEIT history.
-# The same match-detail component is used in the full statistics view.
+# Character statistics use official maps; FACEIT history is platform-local.
+static func official_maps(ui,p: Dictionary) -> Array:
+	if bool(p.get("is_alias",false)) or str(p.get("id","")).begins_with("npc_alt_"): return []
+	return ProStats.player_maps(ProStats.filtered(ui.career),str(p.get("id","")))
+
+static func official_history(played: Array) -> Array:
+	var result: Array=[]
+	# The official database returns newest first. The chart expects oldest first.
+	for i in range(mini(20,played.size())-1,-1,-1):
+		var item: Dictionary=played[i]
+		var m: Dictionary=item["match"]
+		var row: Array=item["row"]
+		var side := int(row[ProStats.SIDE])
+		var own := int(m["score_a"] if side==0 else m["score_b"])
+		var other := int(m["score_b"] if side==0 else m["score_a"])
+		result.append({"map":str(m["map"]),"score":"%d:%d"%[own,other],"won":own>other,"kills":int(row[ProStats.K]),"deaths":int(row[ProStats.D]),"rating":float(row[ProStats.RATING]),"official_map":m})
+	return result
+
+static func official_recent(played: Array) -> Dictionary:
+	var summary := ProStats.player_summary(played.slice(0,20))
+	if summary.is_empty(): return {"count":0,"rating":-1.0,"kd":0.0,"adr":-1.0,"winrate":0.0}
+	return {"count":int(summary["maps"]),"rating":float(summary["rating"]),"kd":float(summary["kd"]),"adr":float(summary["adr"]),"winrate":100.0*float(summary["wins"])/float(summary["maps"])}
+
+# Display the actual official map, not a FACEIT archive lookup.
+static func _open_official_map(ui,m: Dictionary) -> void:
+	var old := ui.get_node_or_null("ProfileOfficialMap") as Window
+	if is_instance_valid(old): return
+	var window := Window.new()
+	window.name="ProfileOfficialMap"
+	window.title=localized_text(ui,"PRO · Official match","ПРО · Официальный матч")
+	window.transient=true
+	window.exclusive=true
+	window.visible=false
+	ui.add_child(window)
+	window.close_requested.connect(func(): window.hide(); window.queue_free())
+	window.window_input.connect(func(event: InputEvent):
+		if event.is_action_pressed("ui_cancel"): window.hide(); window.queue_free())
+	var scroll := ScrollContainer.new()
+	window.add_child(scroll)
+	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var body := VBoxContainer.new()
+	body.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation",8)
+	scroll.add_child(body)
+	var panel := overview_panel(ui,body,"%s · %s"%[str(m["event"]),str(m["map"])],str(m["tier"]))
+	label(ui,panel,"%s  %d : %d  %s"%[club_name(str(m["a"])),int(m["score_a"]),int(m["score_b"]),club_name(str(m["b"]))],24,WHITE,true)
+	for side in [0,1]:
+		var tag := str(m["a"] if side==0 else m["b"])
+		var team := overview_panel(ui,body,club_name(tag),localized_text(ui,"Official scoreboard","Официальная статистика"))
+		var headings := HBoxContainer.new()
+		team.add_child(headings)
+		var heading := label(ui,headings,localized_text(ui,"PLAYER","ИГРОК"),12,MUTED,true)
+		heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		for title in ["K","D","A","ADR","RTG"]: overview_cell(ui,headings,title,54,MUTED)
+		for raw in m["rows"]:
+			if not raw is Array or raw.size()<11 or int(raw[ProStats.SIDE])!=side: continue
+			var row := HBoxContainer.new()
+			team.add_child(row)
+			var nickname: Label=label(ui,row,str(raw[ProStats.NAME]),14,WHITE,true)
+			nickname.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			for key in [ProStats.K,ProStats.D,ProStats.A]: overview_cell(ui,row,str(int(raw[key])),54,WHITE)
+			overview_cell(ui,row,"%.1f"%(float(raw[ProStats.DMG])/maxf(1.0,float(m["rounds"]))),54,WHITE)
+			overview_cell(ui,row,"%.2f"%float(raw[ProStats.RATING]),54,GREEN if float(raw[ProStats.RATING])>=1.0 else RED,true)
+	window.popup_centered(Vector2i(mini(850,int(ui.get_viewport_rect().size.x*0.9)),mini(650,int(ui.get_viewport_rect().size.y*0.9))))
+
+static func _wrap_official(ui,parent: Control,row: HBoxContainer,entry: Dictionary,index: int) -> void:
+	var b: Button=ui._button("",_open_official_map.bind(ui,entry["official_map"]),false)
+	b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	b.custom_minimum_size.y=32
+	b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	var margin := MarginContainer.new()
+	b.add_child(margin)
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for edge in ["left","right"]: margin.add_theme_constant_override("margin_"+edge,6)
+	margin.add_child(row)
+	label(ui,row,"›",14,CYAN,true)
+	MatchDetails._pass(margin)
+	parent.add_child(b)
 static func overview_cell(ui, parent: Control, value: String, extent: float, tint: Color, strong: bool=false) -> Label:
 	var item := label(ui,parent,value,12,tint,strong)
 	item.custom_minimum_size.x=extent
@@ -206,17 +283,18 @@ static func overview_panel(ui, parent: Control, title: String, subtitle: String)
 	label(ui,panel,subtitle,12,MUTED)
 	return panel
 
-static func match_desk(ui, parent: Control, p: Dictionary) -> void:
-	var history: Array=p.get("history",[]) if p.get("history",[]) is Array else []
+static func match_desk(ui, parent: Control, p: Dictionary, played: Array=[]) -> void:
+	var pro: bool=not ui.faceit_workspace
+	var history: Array=official_history(played) if pro else (p.get("history",[]) if p.get("history",[]) is Array else [])
 	var wide: bool=ui.page_scroll.size.x>=920.0
 	var roomy: bool=ui.get_viewport_rect().size.y>=820.0
 	var desk: BoxContainer=HBoxContainer.new() if wide else VBoxContainer.new()
 	desk.name="ProfileMatchDesk"
 	desk.add_theme_constant_override("separation",10)
 	parent.add_child(desk)
-	var table := overview_panel(ui,desk,localized_text(ui,"Recent results","Последние матчи"),localized_text(ui,"FACEIT · recorded results","FACEIT · история результатов"))
+	var table := overview_panel(ui,desk,localized_text(ui,"Recent results","Последние матчи"),localized_text(ui,"PRO · official maps","ПРО · официальные карты") if pro else localized_text(ui,"FACEIT · recorded results","FACEIT · история результатов"))
 	table.get_parent().get_parent().size_flags_stretch_ratio=1.35
-	var timeline := overview_panel(ui,desk,localized_text(ui,"Rating history","Динамика рейтинга"),localized_text(ui,"Last 20 matches · recorded rating","Последние 20 матчей · записанный рейтинг"))
+	var timeline := overview_panel(ui,desk,localized_text(ui,"Rating history","Динамика рейтинга"),localized_text(ui,"Last 20 official maps","Последние 20 официальных карт") if pro else localized_text(ui,"Last 20 matches · recorded rating","Последние 20 матчей · записанный рейтинг"))
 	var trend: Array=[]
 	for raw in history.slice(maxi(0,history.size()-20)):
 		if raw is Dictionary and (raw.get("rating") is int or raw.get("rating") is float) and is_finite(float(raw["rating"])) and float(raw["rating"])>=0.0:
@@ -266,7 +344,8 @@ static func match_desk(ui, parent: Control, p: Dictionary) -> void:
 		var rating: Variant=entry.get("rating")
 		var valid_rating: bool=(rating is int or rating is float) and is_finite(float(rating)) and float(rating)>=0.0
 		overview_cell(ui,row,"%.2f"%float(rating) if valid_rating else "—",46,GREEN if valid_rating and float(rating)>=1.0 else WHITE,true)
-		MatchDetails.wrap(ui,table,row,p,entry,i)
+		if pro: _wrap_official(ui,table,row,entry,i)
+		else: MatchDetails.wrap(ui,table,row,p,entry,i)
 		var button:=table.get_child(-1) as Button
 		button.name="ProfileOverviewMatch%d"%i
 		button.custom_minimum_size.y=32
@@ -275,10 +354,10 @@ static func match_desk(ui, parent: Control, p: Dictionary) -> void:
 		shown+=1
 	if shown==0:
 		headers.free()
-		var empty := label(ui,table,localized_text(ui,"No matches recorded yet.","В истории пока нет матчей."),14,WHITE,true)
+		var empty := label(ui,table,localized_text(ui,"No official maps recorded yet.","Официальных карт пока нет.") if pro else localized_text(ui,"No matches recorded yet.","В истории пока нет матчей."),14,WHITE,true)
 		empty.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-		label(ui,table,localized_text(ui,"Results will appear after the first recorded game.","Результаты появятся после первой записанной игры."),12,MUTED)
-	if str(ui.profile_tab)!="FACEIT":
+		label(ui,table,localized_text(ui,"Results appear after an official match.","Результаты появятся после официального матча.") if pro else localized_text(ui,"Results will appear after the first recorded game.","Результаты появятся после первой записанной игры."),12,MUTED)
+	if not pro and str(ui.profile_tab)!="FACEIT":
 		var all_matches: Button=ui._button(localized_text(ui,"Open statistics  ›","Открыть статистику  ›"),Callable(ui,"_set_profile_tab").bind("FACEIT"),false)
 		all_matches.name="ProfileOverviewStatistics"
 		all_matches.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
@@ -290,6 +369,9 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	var id := str(p["id"])
 	var tag := club_tag(ui.career,p)
 	var condition := Form.ensure(p)
+	var pro: bool=not ui.faceit_workspace
+	var played: Array=official_maps(ui,p) if pro else []
+	if pro: recent=official_recent(played)
 	var panel: VBoxContainer = ui._card(parent,"","",0)
 	panel.name = "ProfileIdentity"
 	var identity_frame := panel.get_parent().get_parent() as PanelContainer
@@ -334,7 +416,7 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	performance.size_flags_stretch_ratio=1.0 if three else 1.15
 	performance.add_theme_constant_override("separation",6 if ui.get_viewport_rect().size.y>=820.0 else 3)
 	summary.add_child(performance)
-	section_heading(ui,performance,"FACEIT")
+	section_heading(ui,performance,localized_text(ui,"PRO SCENE","ПРО-СЦЕНА") if pro else "FACEIT")
 	var identity := HBoxContainer.new()
 	var portrait_size := 144.0 if three and ui.get_viewport_rect().size.y>=820.0 else (112.0 if wide else 96.0)
 	identity.add_theme_constant_override("separation",14)
@@ -402,16 +484,18 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	var rating_row := HBoxContainer.new()
 	rating_row.add_theme_constant_override("separation",8)
 	performance.add_child(rating_row)
-	var elo_label := label(ui,rating_row,"%d ELO" % int(p["elo"]),34 if ui.get_viewport_rect().size.y>=820.0 else 28,Color("#edb17b"),true)
+	var headline := ("%.2f RTG"%float(recent["rating"]) if int(recent["count"])>0 else "— RTG") if pro else "%d ELO"%int(p["elo"])
+	var elo_label := label(ui,rating_row,headline,34 if ui.get_viewport_rect().size.y>=820.0 else 28,CYAN if pro else Color("#edb17b"),true)
 	emphasize(elo_label)
 	elo_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var right := VBoxContainer.new()
 	right.custom_minimum_size.x = 112
 	rating_row.add_child(right)
-	var rank_label := label(ui,right,"%s · EU %s" % [Rules.label(int(p["elo"])),"#%d" % rank if rank>0 else "—"],14,WHITE,true)
+	var rank_text := localized_text(ui,"OFFICIAL MAPS","ОФИЦИАЛЬНЫЕ КАРТЫ") if pro else "%s · EU %s"%[Rules.label(int(p["elo"])),"#%d"%rank if rank>0 else "—"]
+	var rank_label := label(ui,right,rank_text,12 if pro else 14,WHITE,true)
 	rank_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	rank_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	label(ui,right,"%s %d" % [localized_text(ui,"MATCHES","МАТЧИ"),int(p["matches"])],11,MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	label(ui,right,"%s %d" % [localized_text(ui,"MAPS","КАРТЫ") if pro else localized_text(ui,"MATCHES","МАТЧИ"),played.size() if pro else int(p["matches"])],11,MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	profile_rule(performance)
 	section_heading(ui,performance,localized_text(ui,"LAST MATCHES","ПОСЛЕДНИЕ МАТЧИ")+" · "+str(int(recent["count"])))
 	var stats := GridContainer.new()
@@ -451,7 +535,7 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	CharacterLinks.faceit_button(ui,panel,p)
 
 	if str(ui.profile_tab) in ["ATTRIBUTES","FACEIT"] and not p.has("retired_day"):
-		match_desk(ui,parent,p)
+		match_desk(ui,parent,p,played)
 
 # The biography is a separate, compact, responsive card. Keep live stats and
 # the lifetime chronicle independent of this static background information.
@@ -563,7 +647,7 @@ static func role_radar(ui, parent: Control, p: Dictionary) -> void:
 static func history(ui, parent: Control, p: Dictionary) -> void:
 	var panel: VBoxContainer = ui._card(parent,localized_text(ui,"MATCH RATING TREND","ДИНАМИКА РЕЙТИНГА"),localized_text(ui,"LAST 20 MATCHES WITH RATING","ПОСЛЕДНИЕ 20 МАТЧЕЙ С РЕЙТИНГОМ"),0)
 	panel.name = "ProfileHistory"
-	var history_rows: Array = p.get("history",[])
+	var history_rows: Array = p.get("history",[]) if ui.faceit_workspace else official_history(official_maps(ui,p))
 	var values: Array = []
 	for entry in history_rows.slice(maxi(0,history_rows.size()-20)):
 		if entry is Dictionary and (entry.get("rating") is float or entry.get("rating") is int) and float(entry["rating"])>=0:
