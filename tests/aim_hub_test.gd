@@ -28,18 +28,41 @@ func _initialize() -> void:
 	var free_cup := Aim.activity_weight(probe,grinder,true)
 	assert(Aim.activity_group(probe,grinder)=="GRINDER")
 	var rookie_candidate := {"id":"rookie_candidate","elo":700,"matches":35,"career_life":{"club":""}}
-	var semi_pro_candidate := {"id":"semi_pro_candidate","elo":2100,"matches":800,"career_life":{"club":""}}
+	var semi_pro_candidate := {"id":"semi_pro_candidate","elo":2100,"matches":800,"career_life":{"club":"","mix":"TEST_MIX"}}
 	var contracted_candidate := {"id":"contracted_candidate","elo":1200,"matches":100,"career_life":{"club":"TEST"}}
+	var pro_free_candidate := {"id":"pro_free_candidate","elo":3000,"matches":37,"npc_category":"PRO","career_life":{"club":"","mix":""}}
 	assert(Aim.novice_cup_eligible(probe,rookie_candidate))
 	assert(not Aim.novice_cup_eligible(probe,semi_pro_candidate))
 	assert(not Aim.novice_cup_eligible(probe,contracted_candidate))
+	assert(Aim.rookie_cup_special_chance(probe,semi_pro_candidate)==Aim.ROOKIE_PRO_CHANCE)
+	assert(Aim.rookie_cup_special_chance(probe,contracted_candidate)==Aim.ROOKIE_PRO_CHANCE)
+	assert(Aim.rookie_cup_special_chance(probe,pro_free_candidate)==Aim.ROOKIE_PRO_CHANCE)
+	var streamer_candidate := {"id":"streamer_candidate","npc_category":"STREAMER","streamer_pack":true}
+	var artist_candidate := {"id":"artist_candidate","npc_category":"FACEIT","npc_occupation":"PERFORMER"}
+	assert(Aim.rookie_cup_special_chance(probe,streamer_candidate)==Aim.ROOKIE_MEDIA_CHANCE)
+	assert(Aim.rookie_cup_special_chance(probe,artist_candidate)==Aim.ROOKIE_MEDIA_CHANCE)
+	assert(Aim.rookie_cup_special_chance(probe,grinder)==0.0)
+	var poor_worker := {"id":"poor_worker","elo":650,"matches":20,"npc_category":"FACEIT","development":{"age":25},"generation_v2":{"version":2,"kind":"ORDINARY","seed":"worker-seed","direction":"CASUAL"},"career_life":{"club":"","mix":""}}
+	var poor_wallet := {"balance":0,"recent_salary":0}
+	assert(Aim.activity_group(probe,poor_worker)=="FREE")
+	assert(Aim.rookie_cup_worker_multiplier(probe,poor_worker,poor_wallet)==Aim.ROOKIE_WORKER_MULTIPLIER)
+	poor_wallet["balance"]=Aim.ROOKIE_WORKER_CASH_LIMIT+1
+	assert(Aim.rookie_cup_worker_multiplier(probe,poor_worker,poor_wallet)==1.0)
 	var contracted_player := {"player_name":"ROOKIE","elo":700,"matches":10,"pro_career":{"contract":{"tag":"TEAM","status":"ACTIVE"}}}
 	assert(not Aim.novice_cup_eligible(probe,contracted_player))
-	probe["faceit_players"]=[semi_pro_candidate,contracted_candidate]
-	var saved_rookie_event := {"id":"3-evening-0","status":"OPEN","roster":["semi_pro_candidate","contracted_candidate","you"],"queue":["semi_pro_candidate","contracted_candidate"],"slots":[10,20],"queue_ready":true,"attempted":{"semi_pro_candidate":true}}
+	probe["faceit_players"]=[semi_pro_candidate,contracted_candidate,pro_free_candidate]
+	var saved_rookie_event := {"id":"3-evening-0","day":1,"status":"OPEN","roster":["semi_pro_candidate","contracted_candidate","pro_free_candidate","you"],"queue":["semi_pro_candidate","contracted_candidate","pro_free_candidate"],"slots":[10,20,30],"queue_ready":true,"attempted":{"semi_pro_candidate":true}}
+	var expected_rookie_roster: Array=[]
+	for id in saved_rookie_event["roster"]:
+		if id=="you":
+			if Aim.novice_cup_eligible(probe,probe): expected_rookie_roster.append(id)
+		else:
+			var profile := World.profile(probe,str(id))
+			if not profile.is_empty() and Aim._rookie_cup_npc_allowed(probe,profile,saved_rookie_event): expected_rookie_roster.append(id)
 	Aim._migrate_rookie_registration(probe,saved_rookie_event)
 	assert(saved_rookie_event["eligibility_band"]=="ROOKIE")
-	assert(saved_rookie_event["roster"]==["you"] and saved_rookie_event["queue"].is_empty())
+	assert(saved_rookie_event["rookie_filter_version"]==Aim.ROOKIE_FILTER_VERSION)
+	assert(saved_rookie_event["roster"]==expected_rookie_roster and saved_rookie_event["queue"].is_empty())
 	assert(not saved_rookie_event["queue_ready"] and saved_rookie_event["attempted"].is_empty())
 	var pro_career := probe.duplicate(true)
 	pro_career["career_life"]={"club":"TEST"}

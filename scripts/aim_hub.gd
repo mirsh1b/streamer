@@ -57,7 +57,12 @@ const EVENING_CAPACITIES := [16,32,64]
 const EVENING_FUNDS := [10,50,200]
 const EVENING_STARTS := [1020,1140,1260]
 const EVENING_VERSION := 2
-const ROOKIE_FILTER_VERSION := 2
+const ROOKIE_FILTER_VERSION := 3
+const ROOKIE_PRO_CHANCE := 0.002
+const ROOKIE_MEDIA_CHANCE := 0.0005
+const ROOKIE_WORKER_MULTIPLIER := 1.5
+const ROOKIE_WORKER_CASH_LIMIT := 1500
+const ROOKIE_WORKER_DAILY_INCOME_LIMIT := 80.0
 const CUP_OPEN_MINUTE := 480
 const CUP_CLOSE_OFFSET := 2 * 1440 + 1080
 const NPC_DUEL_HOUR := 19 # legacy fixture; daily activity now chooses its own hour
@@ -334,10 +339,47 @@ static func activity_group(c: Dictionary, p: Dictionary) -> String:
 		return "GRINDER"
 	return "FREE"
 
-# The first evening cup has a $10 prize pool and is reserved for beginners.
-# Semi-pro mixes, contracted pros and established grinders enter from cup 2.
+# The first evening cup is a rookie event. Human eligibility stays strict;
+# the NPC exceptions below are deliberately tiny and deterministic.
 static func novice_cup_eligible(c: Dictionary,p: Dictionary) -> bool:
 	return activity_group(c,p)=="FREE"
+
+static func rookie_cup_special_chance(c: Dictionary,p: Dictionary) -> float:
+	var npc_category := str(p.get("npc_category","")).to_upper()
+	var occupation := str(p.get("npc_occupation","")).to_upper()
+	var performer_schedule := str(p.get("performer_schedule_profile","")).to_upper()
+	if npc_category=="STREAMER" or bool(p.get("streamer_pack",false)) or occupation=="PERFORMER" or performer_schedule in ["SCREEN","MUSIC"]:
+		return ROOKIE_MEDIA_CHANCE
+	if npc_category in ["PRO","SEMI_PRO"]:
+		return ROOKIE_PRO_CHANCE
+	var group := activity_group(c,p)
+	return ROOKIE_PRO_CHANCE if group in ["SEMI_PRO","T1","T2","T3"] else 0.0
+
+static func rookie_cup_worker_multiplier(c: Dictionary,p: Dictionary,wallet: Dictionary) -> float:
+	if activity_group(c,p)!="FREE":
+		return 1.0
+	var npc_category := str(p.get("npc_category","")).to_upper()
+	var occupation := str(p.get("npc_occupation","")).to_upper()
+	if npc_category in ["PRO","STREAMER"] or bool(p.get("streamer_pack",false)) or occupation=="PERFORMER":
+		return 1.0
+	if Activity.category(p) not in ["CASUAL","STUDENT","VETERAN"]:
+		return 1.0
+	if int(wallet.get("balance",0))>ROOKIE_WORKER_CASH_LIMIT:
+		return 1.0
+	if _cup_daily_income(c,p,wallet)>ROOKIE_WORKER_DAILY_INCOME_LIMIT:
+		return 1.0
+	return ROOKIE_WORKER_MULTIPLIER
+
+static func _rookie_cup_npc_allowed(c: Dictionary,p: Dictionary,reg: Dictionary) -> bool:
+	var id := str(p.get("id",""))
+	if id.is_empty() or id=="you":
+		return novice_cup_eligible(c,p)
+	var chance := rookie_cup_special_chance(c,p)
+	if chance<=0.0:
+		return novice_cup_eligible(c,p)
+	var day := int(reg.get("day",c.get("day",1)))
+	var roll := float(Activity.life_roll(p,day,"cup-choice/"+str(reg.get("id","")),10000))/10000.0
+	return roll<chance
 
 static func _club_played_today(c: Dictionary, p: Dictionary, day: int) -> bool:
 	var tag := str(p.get("career_life",{}).get("club",""))
@@ -557,12 +599,17 @@ static func _cup_social_factor(c: Dictionary,p: Dictionary,reg: Dictionary,day: 
 static func cup_willingness(c: Dictionary,p: Dictionary,reg: Dictionary,day: int,at: int,ceiling: bool=false,field: float=-1.0) -> float:
 	var id := str(p.get("id",""))
 	if id.is_empty() or id=="you" or id.begins_with("npc_alt_") or p.has("retired_day") or bool(p.get("retired",false)): return 0.0
-	if str(reg.get("eligibility_band",""))=="ROOKIE" and not novice_cup_eligible(c,p): return 0.0
+	var rookie := str(reg.get("eligibility_band",""))=="ROOKIE"
+	var special_chance := rookie_cup_special_chance(c,p) if rookie else 0.0
+	if rookie and special_chance<=0.0 and not novice_cup_eligible(c,p): return 0.0
 	var group := activity_group(c,p)
 	var wallet: Dictionary=c.get("skin_market",{}).get("npc",{}).get(id,{})
 	var fee := entry_fee(reg)
 	var cash := maxi(0,int(wallet.get("balance",0)))
 	if fee>cash: return 0.0
+	# Pro/semi-pro and media identities have a fixed, extremely rare chance.
+	# Their normal salary, fame and social factors must not inflate it.
+	if special_chance>0.0: return special_chance
 	var affinity := _cup_trait(p,"competitive")
 	var money_drive := _cup_trait(p,"money")
 	var risk := _cup_trait(p,"risk")
@@ -634,6 +681,8 @@ static func cup_willingness(c: Dictionary,p: Dictionary,reg: Dictionary,day: int
 		# who signs up later may give a previously undecided NPC a reason.
 		# Actual signup always uses the observed field and relationships.
 		willingness*=1.32 if ceiling else _cup_social_factor(c,p,reg,day,opponent)
+	if rookie:
+		willingness*=rookie_cup_worker_multiplier(c,p,wallet)
 	return clampf(willingness,0.0,0.92)
 
 # A confirmed entry reserves the advertised competition window only for
@@ -706,7 +755,8 @@ static func _cup_candidates(c: Dictionary, rng: RandomNumberGenerator, count: in
 		var id := str(p["id"])
 		if id in excluded or Moderation.banned(c,id) or Injuries.blocked(p,day):
 			continue
-		if str(evening.get("eligibility_band",""))=="ROOKIE" and not novice_cup_eligible(c,p): continue
+		# Rookie eligibility and rare pro/media exceptions are resolved by
+		# cup_willingness; do not duplicate a hard filter in candidate selection.
 		# Opening is only the moment the tournament becomes known. A player
 		# currently in a match may still register later in the two-hour window.
 		if evening.is_empty() or int(evening.get("interest_version",0))<3:
@@ -1368,7 +1418,7 @@ static func _migrate_rookie_registration(c: Dictionary,reg: Dictionary) -> void:
 	if int(reg.get("rookie_filter_version",0))>=ROOKIE_FILTER_VERSION: return
 	reg["rookie_filter_version"]=ROOKIE_FILTER_VERSION
 	# Never rewrite a started or finished bracket. Recheck pending/open cups
-	# once so older saves cannot retain semi-pro or professional entrants.
+	# once with the versioned rare-exception policy, preserving legitimate signups.
 	if str(reg.get("status","")) not in ["PENDING","OPEN"]: return
 	var kept: Array=[]
 	for raw in reg.get("roster",[]):
@@ -1377,7 +1427,7 @@ static func _migrate_rookie_registration(c: Dictionary,reg: Dictionary) -> void:
 			if novice_cup_eligible(c,c): kept.append(id)
 			continue
 		var profile:=World.profile(c,id)
-		if not profile.is_empty() and novice_cup_eligible(c,profile): kept.append(id)
+		if not profile.is_empty() and _rookie_cup_npc_allowed(c,profile,reg): kept.append(id)
 	reg["roster"]=kept
 	reg["queue"]=[]
 	reg["slots"]=[]
@@ -1613,7 +1663,6 @@ static func _update_registration(c: Dictionary, reg: Dictionary, now: int) -> vo
 		var p := World.profile(c,id)
 		if p.is_empty() or p.has("retired_day") or Moderation.banned(c,id): continue
 		if modern_registration:
-			if str(reg.get("eligibility_band",""))=="ROOKIE" and not novice_cup_eligible(c,p): continue
 			if not registration_busy_ready:
 				registration_busy=Activity.faceit_busy_index(c)
 				registration_busy_ready=true
@@ -1626,7 +1675,8 @@ static func _update_registration(c: Dictionary, reg: Dictionary, now: int) -> vo
 			var willingness := cup_willingness(c,p,reg,decision_day,arrival)
 			var roll := float(Activity.life_roll(p,decision_day,"cup-choice/"+str(reg.get("id","")),10000))/10000.0
 			if roll>=willingness: continue
-			if _prefers_later_cup(c,p,reg,decision_day,arrival,willingness): continue
+			var special_rookie := str(reg.get("eligibility_band",""))=="ROOKIE" and rookie_cup_special_chance(c,p)>0.0
+			if not special_rookie and _prefers_later_cup(c,p,reg,decision_day,arrival,willingness): continue
 		elif modern_registration and int(reg.get("interest_version",0))>=1:
 			# Preserve the previous rules for already-created registration queues.
 			if not _wants_evening_cup(c,p,reg,floori(float(arrival)/1440.0)+1,arrival): continue

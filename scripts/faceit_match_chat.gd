@@ -165,7 +165,7 @@ static func _append_grief_line(state: Dictionary,actor: int,target: int,kind: St
 	var start := rng.randi_range(0,lines.size()-1)
 	for offset in range(lines.size()):
 		var line := str(lines[(start+offset)%lines.size()]).replace("{name}",recipient)
-		var serial := state["rows"].size()+1
+		var serial: int = state["rows"].size()+1
 		if _append(state,actor,target,"ALL",kind,round_no,{"ru":line,"en":line},reply_to):
 			return serial
 	return -1
