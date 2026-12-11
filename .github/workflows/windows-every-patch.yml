@@ -437,7 +437,6 @@ jobs:
           path: ${{ runner.temp }}/nr-patch/
           if-no-files-found: error
           retention-days: 7
-          compression-level: 0
       - name: Upload export logs
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
