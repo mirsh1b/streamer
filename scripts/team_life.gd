@@ -458,11 +458,19 @@ static func advance(c: Dictionary,day: int,allow_human: bool,tree: SceneTree=nul
 	for session in p["sessions"]:
 		if bool(session.get("done",false)) or int(session.get("start",TIME))!=minute: continue
 		var candidate:=_parallel_scrim_ids(session) if parallel else []
+		# Never batch malformed owner references or repeated team identities.
+		for id in candidate:
+			if A.owner(c,id).get("id")!=id:
+				candidate=[]
+				break
 		var overlap:=false
 		for id in candidate:
 			if reserved_ids.has(id):
 				overlap=true
 				break
+		if not candidate.is_empty():
+			for t in session["teams"]:
+				if reserved_ids.has("team:"+str(t["key"])): overlap=true
 		# Flush before anything that might depend on previous occupancy.
 		if candidate.is_empty() or overlap or queued.size()>=12:
 			_flush_scrims(c,p,pending,queued,day,minute)
@@ -525,13 +533,14 @@ static func advance(c: Dictionary,day: int,allow_human: bool,tree: SceneTree=nul
 			load("res://scripts/club_market.gd").prepare_lobby(lobby,map_name)
 			Chemistry.freeze(c,lobby,day)
 			var simulator=load("res://scripts/match_simulator.gd").new()
-			var actual_ids: Array=(ours+theirs).map(func(member): return str(member.get("id","")))
+			var actual_ids: Array=(ours+theirs).map(func(member): return str(member.get("id",""))) if not candidate.is_empty() else []
 			if not candidate.is_empty() and not human and actual_ids==candidate:
 				# Initialization (including any lazy role caches) remains serial.
 				# Each initialized engine owns its detached match inputs and RNG.
 				simulator.start_match({},map_name,seed,lobby)
 				queued.append({"engine":simulator,"teams":teams})
 				for id in candidate: reserved_ids[id]=true
+				for t in teams: reserved_ids["team:"+str(t["key"])]=true
 			else:
 				_flush_scrims(c,p,pending,queued,day,minute)
 				reserved_ids.clear()
