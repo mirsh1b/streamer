@@ -1,4 +1,5 @@
 extends RefCounted
+const AccountSuspicion=preload("res://scripts/identity_account_suspicion.gd")
 # Sessions use the common calendar and real match engine, never ranked Elo or official results.
 const A = preload("res://scripts/faceit_accounts.gd")
 const Attr = preload("res://scripts/player_attributes.gd")
@@ -227,6 +228,7 @@ static func advance(c: Dictionary,day: int,allow_human: bool,tree: SceneTree=nul
 					Form.update(person,"TRAIN",day,1.0,false,24,id!="you",480,90)
 					Adaptive.practice(person,day,90)
 				remember(c,t,day,"TRAIN","90 min")
+				AccountSuspicion.team_conversation(c,t["ids"],"practice:%s:%d"%[str(t["key"]),day],day)
 			if human: human_result={"kind":"TRAIN","minutes":90}
 		else:
 			var ours: Array=lineups[0]
@@ -252,5 +254,7 @@ static func advance(c: Dictionary,day: int,allow_human: bool,tree: SceneTree=nul
 			Chemistry.record(c,result,day)
 			remember(c,teams[0],day,"SCRIM","%s · %d:%d"%[map_name,result["our_score"],result["enemy_score"]],scrim_report(result,0,str(teams[1]["key"])))
 			remember(c,teams[1],day,"SCRIM","%s · %d:%d"%[map_name,result["enemy_score"],result["our_score"]],scrim_report(result,1,str(teams[0]["key"])))
+			for t in teams:
+				AccountSuspicion.team_conversation(c,t["ids"],"scrim:%s:%d"%[str(t["key"]),day],day)
 			if human: human_result={"kind":"SCRIM","minutes":60,"map":map_name,"score":"%d:%d"%[result["our_score"],result["enemy_score"]]}
 	return human_result
