@@ -9,7 +9,7 @@ const Design = preload("res://scripts/cyber_design.gd")
 const MVPBadge = preload("res://scripts/match_mvp_badge.gd")
 const RatingPanel = preload("res://scripts/rating_performance_ui.gd")
 const WIDTHS := [52,30,30,30,43]
-const ROW_HEIGHT := 44
+const ROW_HEIGHT := 42
 
 static func loc(ui,ru: String,en: String) -> String:
 	return ru if ui.ui_language=="ru" else en
@@ -101,7 +101,7 @@ static func _team(ui,dialog: Window,parent: Control,board: Array,side: int,focus
 	panel.add_theme_stylebox_override("panel",skin)
 	parent.add_child(panel)
 	var margin := MarginContainer.new()
-	for edge in ["left","right","top","bottom"]: margin.add_theme_constant_override("margin_"+edge,7)
+	for edge in ["left","right","top","bottom"]: margin.add_theme_constant_override("margin_"+edge,6)
 	panel.add_child(margin)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation",3)
@@ -203,7 +203,7 @@ static func _team(ui,dialog: Window,parent: Control,board: Array,side: int,focus
 		name.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
 		name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		var role := RoleDisplay.recorded(p)
-		var role_label := _label(identity,role,86,RoleDisplay.ink(role),11)
+		var role_label := _label(identity,role,86,RoleDisplay.ink(role),10)
 		role_label.name="NewsMatchRole"
 		role_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
 		b.tooltip_text+="\n"+RoleDisplay.hint(role,ui.ui_language=="ru")
@@ -231,7 +231,11 @@ static func _team(ui,dialog: Window,parent: Control,board: Array,side: int,focus
 				metric_ink=team_tint
 			elif key=="deaths":
 				metric_ink=Design.MUTED
-			var metric := _label(row,value,WIDTHS[i+1],metric_ink,14 if key=="rating" else 13)
+			var metric: Label
+			if key=="rating":
+				metric=_rating_cell(row,value,metric_ink)
+			else:
+				metric=_label(row,value,WIDTHS[i+1],metric_ink,13)
 			if key=="rating" or key=="kills": metric.add_theme_font_override("font",Matchroom.bold())
 			metric.name="NewsMatch"+key.capitalize()
 		_label(row,"›",12,Design.CYAN,15)
@@ -308,9 +312,18 @@ static func build_room(ui,dialog: Window,parent: Control,card: Dictionary,focus:
 			if profile.has("matches"): player["matches"]=profile["matches"]
 			var award:=MVPBadge.kind(str(p["id"]),mvp,team_best)
 			var recorded:=func(box,payload): _recorded_strip(ui,box,payload,side,award,str(payload.get("id",""))==focus)
-			Matchroom.player(ui,cols[side*2],player,World.stats(profile) if not profile.is_empty() else {},true,_open_player.bind(ui,dialog,p),recorded,side)
+			Matchroom.player(ui,cols[side*2],player,World.stats(profile) if not profile.is_empty() else {},true,_open_player.bind(ui,dialog,p),recorded,side,true)
 	var middle: VBoxContainer=cols[1]
-	_archive_summary(ui,middle,card,best,focus)
+	_archive_summary(ui,dialog,middle,card,best,focus)
+	_team_comparison(ui,middle,teams)
+	var form_toggle:=Matchroom.action(middle,loc(ui,"ТЕКУЩАЯ ФОРМА ИГРОКОВ","CURRENT PLAYER FORM"),func(): pass)
+	form_toggle.name="NewsMatchCurrentForm"
+	form_toggle.toggle_mode=true
+	form_toggle.tooltip_text=loc(ui,"Показать текущую статистику последних 20 матчей. Она не относится к архивному результату.","Show current last-20 statistics. These are not part of the archived result.")
+	form_toggle.toggled.connect(func(visible: bool):
+		for form in room.find_children("MatchroomCurrentForm","VBoxContainer",true,false):
+			form.visible=visible
+		form_toggle.text=loc(ui,"СКРЫТЬ ТЕКУЩУЮ ФОРМУ","HIDE CURRENT FORM") if visible else loc(ui,"ТЕКУЩАЯ ФОРМА ИГРОКОВ","CURRENT PLAYER FORM"))
 	if review.is_valid(): Matchroom.action(middle,loc(ui,"СМОТРЕТЬ РАУНДЫ","WATCH DEMO"),review)
 	else:
 		var notice := Matchroom.panel(middle,Color("#132237"))
@@ -327,6 +340,7 @@ static func _recorded_strip(ui,box: Control,p: Dictionary,side: int,award: Strin
 	box.add_child(strip)
 	var row:=_row(strip)
 	var score:=_label(row,"K/D/A "+_metric(p,"kills")+"/"+_metric(p,"deaths")+"/"+_metric(p,"assists"),0,Design.WHITE,12)
+	score.add_theme_font_override("font",Matchroom.bold())
 	score.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	score.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
 	score.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -339,7 +353,7 @@ static func _recorded_strip(ui,box: Control,p: Dictionary,side: int,award: Strin
 	strip.tooltip_text=loc(ui,"Статистика именно этого матча","Statistics from this match")
 	strip.mouse_filter=Control.MOUSE_FILTER_PASS
 
-static func _archive_summary(ui,parent: Control,card: Dictionary,best: Dictionary,focus: String) -> void:
+static func _archive_summary(ui,dialog: Window,parent: Control,card: Dictionary,best: Dictionary,focus: String) -> void:
 	var map_name:=str(card.get("map",""))
 	var hero:=Matchroom.panel(parent,Color("#14202c"))
 	var image:=Matchroom.Art.view(Matchroom.Art.map_art(map_name),Vector2(0,118))
@@ -365,9 +379,77 @@ static func _archive_summary(ui,parent: Control,card: Dictionary,best: Dictionar
 		var row:=Matchroom.horizontal(spotlight,7)
 		row.add_child(Matchroom.avatar(ui,best,Vector2(46,46)))
 		var info:=Matchroom.column(row)
-		var nick:=Matchroom.label(info,str(best.get("name",best.get("id",""))),17,Design.WHITE)
+		var nick:=Matchroom.action(info,str(best.get("name",best.get("id",""))),_open_player.bind(ui,dialog,best))
+		nick.name="NewsMatchMVPProfile"
+		nick.alignment=HORIZONTAL_ALIGNMENT_LEFT
+		nick.custom_minimum_size.y=24
+		nick.add_theme_font_size_override("font_size",16)
+		nick.add_theme_color_override("font_color",MVPBadge.GOLD)
+		nick.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
 		nick.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		nick.tooltip_text=loc(ui,"Открыть профиль MVP","Open MVP profile")
 		Matchroom.label(info,"RTG "+_metric(best,"rating")+"  ·  "+_metric(best,"kills")+"/"+_metric(best,"deaths")+"/"+_metric(best,"assists"),12,MVPBadge.GOLD)
 		if str(best.get("id",""))==focus:
 			Matchroom.label(spotlight,loc(ui,"Герой новости","Featured player"),11,Design.MUTED)
 	Matchroom.label(parent,loc(ui,"Архив матча · данные сохранены","Match archive · recorded data"),11,Design.MUTED)
+
+# Small indicator on a fixed 0–2 rating scale, never a new rating calculation.
+static func _rating_cell(parent: Control,value: String,ink: Color) -> Label:
+	var cell:=VBoxContainer.new()
+	cell.custom_minimum_size.x=WIDTHS[4]
+	cell.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	cell.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	cell.add_theme_constant_override("separation",1)
+	parent.add_child(cell)
+	var metric:=_label(cell,value,WIDTHS[4],ink,14)
+	if value=="—": return metric
+	var meter:=ProgressBar.new()
+	meter.max_value=2.0
+	meter.step=0.0
+	meter.value=clampf(float(value),0.0,2.0)
+	meter.show_percentage=false
+	meter.custom_minimum_size.y=3
+	meter.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	meter.add_theme_stylebox_override("background",_style(Color("#293847"),Color("#293847")))
+	meter.add_theme_stylebox_override("fill",_style(ink,ink))
+	cell.add_child(meter)
+	return metric
+
+# Compare recorded team totals only when every player has that metric.
+static func _team_value(team: Array,key: String,average: bool=false) -> float:
+	if team.size()!=5: return -1.0
+	var total:=0.0
+	for player in team:
+		var v: Variant=player.get(key)
+		if not (v is int or v is float) or not is_finite(float(v)) or float(v)<0.0: return -1.0
+		total+=float(v)
+	return total/float(team.size()) if average else total
+
+static func _team_comparison(ui,parent: Control,teams: Array) -> void:
+	var box:=Matchroom.panel(parent,Color("#142334"))
+	Matchroom.label(box,loc(ui,"СРАВНЕНИЕ КОМАНД","TEAM COMPARISON"),12,Design.WHITE)
+	for key in ["kills","assists","rating"]:
+		var average:=key=="rating"
+		var a:=_team_value(teams[0],key,average)
+		var b:=_team_value(teams[1],key,average)
+		if a<0.0 or b<0.0: continue
+		var row:=_row(box)
+		var left:=_label(row,"%.2f"%a if average else str(int(a)),42,Matchroom.Broadcast.HOME,14)
+		left.add_theme_font_override("font",Matchroom.bold())
+		var name:=_label(row,loc(ui,"УБИЙСТВА","KILLS") if key=="kills" else loc(ui,"АССИСТЫ","ASSISTS") if key=="assists" else loc(ui,"СР. RTG","AVG RTG"),0,Design.MUTED,10)
+		name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		var right:=_label(row,"%.2f"%b if average else str(int(b)),42,Matchroom.Broadcast.AWAY,14)
+		right.add_theme_font_override("font",Matchroom.bold())
+		var track:=HBoxContainer.new()
+		track.add_theme_constant_override("separation",2)
+		box.add_child(track)
+		for side in range(2):
+			var segment:=ColorRect.new()
+			segment.color=Matchroom.Broadcast.team_tint(side)
+			segment.custom_minimum_size.y=4
+			segment.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			segment.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			segment.size_flags_stretch_ratio=maxf(0.01,a if side==0 else b)
+			segment.visible=(a if side==0 else b)>0.0
+			track.add_child(segment)
+		track.visible=a+b>0.0
