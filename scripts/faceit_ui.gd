@@ -1604,15 +1604,18 @@ static func _life_profile(ui, parent: Control, p: Dictionary) -> void:
 # Public, account-scoped connection directory. Never resolve a hidden account
 # into its owner identity, or turn pending invitations into friendships.
 static func _profile_friend_ids(ui,id: String) -> Array:
+	var team_ids: Array=World.team_friend_ids(ui.career,id)
 	var raw: Array=Rules.social(ui.career)["friends"].duplicate() if id=="you" else World.public_npc_friends(ui.career,id)
+	for member in team_ids:
+		if not raw.has(member): raw.append(member)
 	var unique := {}
 	for member in raw:
 		var key := str(member)
 		if key.is_empty() or key==id: continue
-		if id=="you" and not Rules.is_friend(ui.career,key): continue
-		if key=="you" and not Rules.is_friend(ui.career,id): continue
+		if id=="you" and not Rules.is_friend(ui.career,key) and not team_ids.has(key): continue
+		if key=="you" and not Rules.is_friend(ui.career,id) and not team_ids.has("you"): continue
 		unique[key]=true
-	if id!="you" and Rules.is_friend(ui.career,id): unique["you"]=true
+	if id!="you" and (Rules.is_friend(ui.career,id) or team_ids.has("you")): unique["you"]=true
 	return unique.keys()
 
 static func _connection_loc(_ui,ru: String,_en: String) -> String:
@@ -1650,6 +1653,8 @@ static func _connection_snapshot(ui,id: String,kind: String) -> Dictionary:
 	var my_friends: Dictionary={}
 	if Accounts.signed_in(ui.career):
 		for friend in Rules.social(ui.career)["friends"]:
+			if not Rules.is_blocked(ui.career,str(friend)): my_friends[str(friend)]=true
+		for friend in World.team_friend_ids(ui.career,"you"):
 			if not Rules.is_blocked(ui.career,str(friend)): my_friends[str(friend)]=true
 	for raw in ids:
 		var account := str(raw)
@@ -2938,6 +2943,11 @@ static func attribute_panel(ui, parent: Control, development: Dictionary) -> voi
 
 
 static func friendship_controls(ui, parent: Control, id: String) -> void:
+	if World.current_team_friend_ids(ui.career,"you").has(id):
+		var teammate_row := HFlowContainer.new()
+		parent.add_child(teammate_row)
+		teammate_row.add_child(ui._label("ТОВАРИЩ ПО КОМАНДЕ · ДРУГ FACEIT" if ui.ui_language=="ru" else "TEAMMATE · FACEIT FRIEND",12,GREEN,true))
+		return
 	var status := Rules.friend_status(ui.career,id)
 	var reason := Rules.friend_request_reason(ui.career,id)
 	var row := HFlowContainer.new()
