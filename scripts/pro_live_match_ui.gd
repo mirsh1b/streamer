@@ -2,7 +2,7 @@ extends RefCounted
 
 const Art = preload("res://scripts/visual_assets.gd")
 const Broadcast = preload("res://scripts/matchroom_broadcast.gd")
-const Format = preload("res://scripts/match_format.gd")
+const Format = preload("res://scripts/match_score_rules.gd")
 
 const BG := Color("#0c151e")
 const PANEL := Color("#111c27")
@@ -77,19 +77,17 @@ static func _event_totals(result: Dictionary) -> Dictionary:
 static func _team(ui,parent: Control,result: Dictionary,side: int,totals: Dictionary) -> void:
 	var lobby: Dictionary=result.get("lobby",{})
 	var roster: Array=lobby.get("ours" if side==0 else "theirs",[])
-	var tag:=str(roster[0].get("team_tag",roster[0].get("club",roster[0].get("name","TEAM"))) if not roster.is_empty() else ("TEAM A" if side==0 else "TEAM B"))
-	if not roster.is_empty():
-		tag=str(roster[0].get("team",roster[0].get("club_tag",roster[0].get("club",tag))))
-	# Pro roster entries do not all carry a display tag; the frozen lobby names are canonical.
+	var fallback_tag:=str(roster[0].get("team_tag",roster[0].get("club_tag",roster[0].get("name","TEAM"))) if not roster.is_empty() else ("TEAM A" if side==0 else "TEAM B")
 	var team_data: Dictionary=result.get("team_meta",{}).get(str(side),{})
-	if not team_data.is_empty(): tag=str(team_data.get("name",tag))
+	var tag:=str(team_data.get("tag",fallback_tag))
+	var display_name:=str(team_data.get("name",tag))
 	var tint:=HOME if side==0 else AWAY
 	var box:=_panel(ui,parent,Color("#101b25"),tint)
 	var top:=HBoxContainer.new()
 	top.add_theme_constant_override("separation",7)
 	box.add_child(top)
 	top.add_child(Art.view(Art.logo(tag),Vector2(29,29)))
-	var team_name: Label=_label(ui,top,tag,15,INK,true)
+	var team_name: Label=_label(ui,top,display_name,15,INK,true)
 	team_name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	team_name.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	top.add_child(_label(ui,top,"TEAM A" if side==0 else "TEAM B",10,tint,true))
@@ -105,7 +103,7 @@ static func _team(ui,parent: Control,result: Dictionary,side: int,totals: Dictio
 	for spec in [["OP.\nDUELS",70],["2+\nKILLS",58],["KAST",56],["1vsX",50],["K (HS)",68],["A (F)",60],["D",38],["ADR",58]]:
 		_metric(ui,heading,str(spec[0]),int(spec[1]),tint,true)
 	var board: Array=result.get("scoreboard",[])
-	var rounds_played: int=(result.get("rounds",[]) as Array).size()
+	var rounds_played: int=rounds.size()
 	for i in range(side*5,mini(side*5+5,board.size())):
 		var p: Dictionary=board[i]
 		var row_frame:=PanelContainer.new()
@@ -115,17 +113,13 @@ static func _team(ui,parent: Control,result: Dictionary,side: int,totals: Dictio
 		var row:=HBoxContainer.new()
 		row.add_theme_constant_override("separation",3)
 		row_frame.add_child(row)
-		var player_button: Button=ui._profile_button(str(p.get("id","")),str(p.get("name","UNKNOWN")),24,150)
-		player_button.custom_minimum_size=Vector2(150,31)
-		player_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		player_button.alignment=HORIZONTAL_ALIGNMENT_LEFT
-		player_button.clip_text=true
-		player_button.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-		player_button.add_theme_font_size_override("font_size",13)
-		player_button.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
-		player_button.add_theme_color_override("font_color",INK)
-		player_button.add_theme_color_override("font_hover_color",tint)
-		row.add_child(player_button)
+		var player_name: Label=_label(ui,row,str(p.get("name","UNKNOWN")),13,INK,true)
+		player_name.custom_minimum_size.x=150
+		player_name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		player_name.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		player_name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		player_name.tooltip_text=str(p.get("name","UNKNOWN"))+" · "+str(p.get("role",""))
+
 		var duels: String="%d:%d" % [int(p.get("opening_win",0)),int(p.get("opening_loss",0))]
 		var multi:=str(int(p.get("multi",0)))
 		var kast: String="%.0f%%" % (100.0*float(p.get("kas",0))/maxf(1.0,float(rounds_played)))
