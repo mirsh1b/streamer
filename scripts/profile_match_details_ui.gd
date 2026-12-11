@@ -174,11 +174,13 @@ static func _date_line(ui,card: Dictionary,entry: Dictionary) -> String:
 	var started: Variant=card.get("started_at",entry.get("started_at"))
 	var finished: Variant=card.get("finished_at",entry.get("finished_at"))
 	var parts: Array[String]=[]
-	var start_text:=MatchDate.format(started)
+	# Keep date and clock visually separated in the match header. The
+	# shared formatter returns a plain space; the detail panel uses a middle dot.
+	var start_text:=MatchDate.format(started).replace(" "," · ")
 	if not start_text.is_empty():
 		parts.append("Начало: "+start_text)
 	if MatchDate.valid_stamp(finished):
-		parts.append("Завершён: "+MatchDate.format(finished))
+		parts.append("Завершён: "+MatchDate.format(finished).replace(" "," · "))
 	if parts.is_empty():
 		parts.append("Время матча не сохранено")
 	return parts[0] if parts.size()==1 else parts[0]+"  ·  "+parts[1]
