@@ -5,7 +5,7 @@
     256,
     256
   ],
-  "count": 1345,
+  "count": 1357,
   "notes": "AI-generated portraits. Public-figure images are artistic interpretations, not verified photographic likenesses. Fictional NPCs are invented characters. The final 36 FACEIT NPC portraits use a photorealistic human style; previous artwork is preserved in the repository archive.",
   "portraits": [
     {
@@ -10479,6 +10479,126 @@
         160
       ],
       "source_commit": "f625350c3a94ad4ac7f903d11893123f2ffa3854"
+    },
+    {
+      "id": "npc_900350",
+      "name": "Брайс Даллас Ховард",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "2d0957596c93b1868a0163faf1b533da9384a6ac",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900351",
+      "name": "Дора",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "da81418f406880330c17d279e0fdbbdc6eb7a059",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900355",
+      "name": "Хесус",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "bb3ab1fd086afb8d680bcbba0a1caad39ac05840",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900356",
+      "name": "Даня Кашин",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "dfb7b9a6aff70c274ae69564d88a094d52cc7bc6",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900357",
+      "name": "Моргенштерн",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "6623132a1b8533b3b14a7df4d8136351e4748505",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900358",
+      "name": "Игорь Синяк",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "41fc636afab20f3e6fcdbc272551f0f54c1a6eb2",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900359",
+      "name": "Геннадий Горин",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "fcabc0fbc63cc74000a4061fb76afe7ad988b3a2",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900360",
+      "name": "Рома Жёлудь",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "2a9005173a05bc3fd3421b2fae66a8cc08c37c1b",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900361",
+      "name": "Гуф",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "6dbe7a0edcaf8ee52f78d81b49fc9484cb0bfa47",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900362",
+      "name": "Макс +100500",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "a1e2dd7957ccd750b668ba0f1563e98882d4de4e",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900363",
+      "name": "Катя Клэп",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "3c9abb54649c2567f6da4c4ab14da3bc6479d6a2",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900364",
+      "name": "Слава Марлоу",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "361cb033a47a3429e384017553b0766651b62afa",
+      "size": [
+        160,
+        160
+      ]
     }
   ],
   "special_portraits": [
@@ -10524,5 +10644,5 @@
     }
   ],
   "special_portraits_count": 5,
-  "total_unique_portraits": 1350
+  "total_unique_portraits": 1362
 }
