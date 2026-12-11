@@ -1431,7 +1431,10 @@ static func _background_day_impl(career: Dictionary, excluded: Array, day: int, 
 	var busy := live_ids(career)
 	# The offline daily resolver joins the same persisted owner-level queue used
 	# by player search and LIVE. It does not create a parallel NPC-only pool.
-	Queue.refresh(career,day,1080,busy,excluded)
+	if tree!=null:
+		await Queue.refresh(career,day,1080,busy,excluded,tree)
+	else:
+		Queue.refresh(career,day,1080,busy,excluded)
 	var excluded_owners := {}
 	for id in excluded + busy + Queue.reserved(career):
 		excluded_owners[Accounts.owner_id(str(id))] = true
