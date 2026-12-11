@@ -109,16 +109,90 @@ static func mixed_party(c: Dictionary, party: Array) -> bool:
 static func _blocked(s: Dictionary, id: String) -> bool:
 	return id in s["blocked"] or Accounts.owner_id(id) in s["blocked"]
 
-static func _current_team_mate(c: Dictionary, id: String) -> bool:
-	if id == "you" or id.begins_with("npc_alt_"):
-		return false
-	var tag := str(c.get("pro_career",{}).get("contract",{}).get("tag",""))
+# Resolve the actual professional roster first. The contract/market roster is
+# authoritative when present; career-life club tags are a migration fallback.
+# This function never calls social(), so it is safe inside social-state repair.
+static func current_team_friend_ids(c: Dictionary, id: String) -> Array:
+	if id.is_empty() or id.begins_with("npc_alt_"):
+		return []
+	var tag := ""
+	var own_blocked: Array = []
+	if id == "you":
+		tag = str(c.get("pro_career",{}).get("contract",{}).get("tag",""))
+		var player_social: Variant = c.get("faceit_social",{})
+		if player_social is Dictionary and player_social.get("blocked",[]) is Array:
+			own_blocked = player_social.get("blocked",[])
+	else:
+		var own_person := Accounts.owner(c,id)
+		if own_person.is_empty() or own_person.has("retired_day") or bool(own_person.get("faceit_no_account",false)):
+			return []
+		tag = str(own_person.get("career_life",{}).get("club",""))
+		var own_payload: Variant = own_person.get("faceit_account_payload",{})
+		var own_social: Variant = own_payload.get("faceit_social",own_person.get("faceit_social",{})) if own_payload is Dictionary else own_person.get("faceit_social",{})
+		if own_social is Dictionary and own_social.get("blocked",[]) is Array:
+			own_blocked = own_social.get("blocked",[])
 	if tag.is_empty():
-		return false
-	var person := Accounts.owner(c,id)
-	if person.is_empty() or person.has("retired_day") or bool(person.get("faceit_no_account",false)):
-		return false
-	return str(person.get("career_life",{}).get("club","")) == tag
+		return []
+	var roster_ids: Array = []
+	var roster_authoritative := false
+	var self_in_roster := id == "you"
+	var market: Variant = c.get("club_market",{})
+	var clubs: Variant = market.get("clubs",{}) if market is Dictionary else {}
+	var club: Variant = clubs.get(tag,{}) if clubs is Dictionary else {}
+	var roster: Variant = club.get("roster",[]) if club is Dictionary else []
+	if club is Dictionary and club.has("roster") and roster is Array:
+		roster_authoritative = true
+		for row in roster:
+			if not row is Dictionary:
+				continue
+			var member_id := str(row.get("id",""))
+			if member_id.is_empty():
+				continue
+			if member_id == id:
+				self_in_roster = true
+			elif not roster_ids.has(member_id):
+				roster_ids.append(member_id)
+	if not roster_authoritative:
+		for candidate in c.get("faceit_players",[]):
+			if not candidate is Dictionary:
+				continue
+			var member_id := str(candidate.get("id",""))
+			if member_id == id or member_id.is_empty():
+				continue
+			if str(candidate.get("career_life",{}).get("club","")) == tag and not roster_ids.has(member_id):
+				roster_ids.append(member_id)
+	if id != "you" and not self_in_roster:
+		return []
+	var human_tag := str(c.get("pro_career",{}).get("contract",{}).get("tag",""))
+	if id != "you" and human_tag == tag and not roster_ids.has("you"):
+		roster_ids.append("you")
+	var player_social: Variant = c.get("faceit_social",{})
+	var player_blocked: Array = player_social.get("blocked",[]) if player_social is Dictionary and player_social.get("blocked",[]) is Array else []
+	var out: Array = []
+	for member_id in roster_ids:
+		if member_id == id or member_id.is_empty():
+			continue
+		if member_id in own_blocked or Accounts.owner_id(member_id) in own_blocked:
+			continue
+		if member_id == "you":
+			if id in player_blocked or Accounts.owner_id(id) in player_blocked:
+				continue
+			out.append("you")
+			continue
+		var member := Accounts.owner(c,member_id)
+		if member.is_empty() or member.has("retired_day") or bool(member.get("faceit_no_account",false)):
+			continue
+		var member_payload: Variant = member.get("faceit_account_payload",{})
+		var member_social: Variant = member_payload.get("faceit_social",member.get("faceit_social",{})) if member_payload is Dictionary else member.get("faceit_social",{})
+		var member_blocked: Array = member_social.get("blocked",[]) if member_social is Dictionary and member_social.get("blocked",[]) is Array else []
+		if id in member_blocked or Accounts.owner_id(id) in member_blocked:
+			continue
+		out.append(member_id)
+	out.sort()
+	return out
+
+static func _current_team_mate(c: Dictionary, id: String) -> bool:
+	return id != "you" and current_team_friend_ids(c,id).has("you")
 
 static func _friend_reason(c: Dictionary, s: Dictionary, id: String) -> String:
 	if c.get("npc_generations", {}).get("retired", {}).has(Accounts.owner_id(id)):
@@ -939,8 +1013,11 @@ static func _review_friendships(c: Dictionary,s: Dictionary,day: int) -> void:
 	s["friend_review_day"] = day
 	for raw in s["friends"].duplicate():
 		var id := str(raw)
-		# Save newly earned friendship milestones even on a quiet day.
+		# Current professional teammates remain FACEIT friends while the
+		# roster contract is active; a bad social roll cannot silently remove them.
 		Dialogue.remember_friendship(c,s,id)
+		if _current_team_mate(c,id):
+			continue
 		var bond := Dialogue.bond(s,id)
 		if int(bond["trust"]) > 10 or int(bond["tension"]) < 80:
 			continue
@@ -1006,8 +1083,19 @@ static func social(career: Dictionary) -> Dictionary:
 			s["requeue_until"].erase(id)
 	career["faceit_social"] = s
 	_migrate_friends(career,s)
-	# Professional teammates are account friends from the moment the roster link
-	# is recorded. Keep the team snapshot after transfers and deduplicate it.
+	# Promote current roster members into the real account friend list so every
+	# FACEIT system (party, messages, requeue, matchmaking and profile UI) sees
+	# the same relationship. The snapshot remains after later transfers.
+	for id in current_team_friend_ids(career,"you"):
+		if _blocked(s,id):
+			continue
+		if not s["team_friends"].has(id):
+			s["team_friends"].append(id)
+		if not s["friends"].has(id):
+			s["friends"].append(id)
+		if not s["friend_links"].get(id,{}) is Dictionary or s["friend_links"].get(id,{}).is_empty():
+			s["friend_links"][id] = Dialogue.new_friend_link(career,s,id,"TEAMMATE")
+	# Older saved snapshots are also restored after transfer.
 	for raw in s["team_friends"].duplicate():
 		var id := str(raw)
 		if id.is_empty() or id == "you" or _blocked(s,id):
