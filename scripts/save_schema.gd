@@ -42,7 +42,10 @@ static func normalize(data: Dictionary, take_ownership: bool = false) -> Diction
 	# Keep valid NPC records, even when a previous population migration was interrupted.
 	var players: Array = []
 	var seen := {}
-	for p in dictionary_rows(c["faceit_players"]):
+	# Filter malformed rows and duplicate IDs in one pass. The intermediate
+	# array of every valid NPC is unnecessary while building the final roster.
+	for p in c["faceit_players"]:
+		if not p is Dictionary: continue
 		var id := str(p.get("id", ""))
 		if id.is_empty() or id == "you" or seen.has(id):
 			continue
@@ -71,7 +74,11 @@ static func normalize(data: Dictionary, take_ownership: bool = false) -> Diction
 	var calendar: Dictionary = c.get("calendar", {})
 	if calendar.has("history"):
 		var history: Array = []
-		for entry in dictionary_rows(calendar["history"]):
+		# Only the first 100 valid entries are retained by the existing schema.
+		# Do not scan/allocate an intermediate array for the rest of the history.
+		var raw_history: Variant=calendar["history"]
+		for entry in (raw_history if raw_history is Array else []):
+			if not entry is Dictionary: continue
 			if compatible(entry.get("day"),0) and entry.get("activity") is String:
 				fill(entry,{"start":"","end":"","detail":""})
 				history.append(entry)
