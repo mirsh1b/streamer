@@ -158,6 +158,20 @@ static func _matches_query(row: Dictionary,ui,query: String) -> bool:
 		if not haystack.contains(term): return false
 	return true
 
+static func _post_match(ui,row: Dictionary) -> Dictionary:
+	if row["source"] not in ["NPC_POST","STREAM_POST"]: return {}
+	var m: Dictionary=row["data"]
+	var entry: Dictionary={"profile_match_id":str(m.get("profile_match_id","")),"prehistory_id":str(m.get("prehistory_id",""))}
+	if entry["profile_match_id"].is_empty() and entry["prehistory_id"].is_empty(): return {}
+	return preload("res://scripts/profile_match_archive.gd").resolve(ui.career,str(row["id"]),entry)
+
+static func _open_post_match(ui,row: Dictionary) -> void:
+	if ui.match_busy or ui.activity_busy or ui.planner_running: return
+	if _post_match(ui,row).is_empty(): return
+	var m: Dictionary=row["data"]
+	var entry: Dictionary={"profile_match_id":str(m.get("profile_match_id","")),"prehistory_id":str(m.get("prehistory_id",""))}
+	preload("res://scripts/profile_match_details_ui.gd").open(ui,{"id":str(row["id"]),"name":str(row["person"])},entry)
+
 static func _open_match_review(ui,row: Dictionary) -> void:
 	if ui.match_busy or ui.activity_busy or ui.planner_running or not Data.can_review_match(ui.career,row): return
 	ui._open_previous_room()
@@ -378,6 +392,8 @@ static func _read_story(ui,row: Dictionary) -> void:
 		_event_line(ui,content,_t(ui,"Источник: сохранённое событие игрового мира.","Source: recorded simulation event."),12)
 	var actions := HFlowContainer.new()
 	content.add_child(actions)
+	if not _post_match(ui,row).is_empty():
+		actions.add_child(ui._button(_t(ui,"Смотреть матч →","View match →"),func(): dialog.hide(); dialog.queue_free(); _open_post_match(ui,row),true))
 	if Data.can_review_match(ui.career,row):
 		actions.add_child(ui._button(_t(ui,"Разбор раундов →","Round review →"),func(): dialog.hide(); dialog.queue_free(); _open_match_review(ui,row),true))
 	if source=="MAIL" and not bool(row.get("mail_missing",false)):
@@ -700,6 +716,10 @@ static func _preview(ui, parent: Control, row: Dictionary) -> void:
 	_compact_action(read_button,true)
 	read_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	actions.add_child(read_button)
+	if not _post_match(ui,row).is_empty():
+		var match_button: Button=ui._button(_t(ui,"Смотреть матч →","View match →"),_open_post_match.bind(ui,row),false)
+		_compact_action(match_button)
+		actions.add_child(match_button)
 	var saved := Data.saved(ui.career,str(row["key"]))
 	var bookmark: Button = ui._button(_t(ui,"Сохранено","Saved") if saved else _t(ui,"Сохранить","Save"),_save_story.bind(ui,row),false)
 	bookmark.name = "NewsBookmark"
