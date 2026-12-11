@@ -304,6 +304,11 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 		var team_finish:=TeamLife.next_finish(c,at)
 		if team_finish>at: step=mini(step,team_finish-at)
 		step=TeamLife.next_boundary(c,int(c["day"]),minute,minute+step)-minute
+		# An unattended AIM cup can span midnight. Its persisted next-round
+		# timestamp is a first-class calendar boundary, not a UI refresh.
+		var unattended_cup_boundary:=Aim.next_unattended_boundary(c,at)
+		if unattended_cup_boundary>at:
+			step=mini(step,unattended_cup_boundary-at)
 		if minute < CUP_TIME:
 			step = mini(step, CUP_TIME - minute)
 		# A long skip must hit exact registration/open/close times rather than
@@ -340,6 +345,10 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			if tree!=null: await Cups.finish_due(c,at+step,tree)
 			else: Cups.finish_due(c,at+step)
 			forced_until=maxi(forced_until,LifeTime.latest_end(c))
+			# Registration arrivals, closing times and unattended bracket rounds
+			# are processed exactly when the calendar reaches their saved boundary.
+			if next_minute in cup_boundaries or unattended_cup_boundary==at+step:
+				Aim.sync_cups(c)
 		if clock_driven:
 			if tree!=null: await World.Life.advance_personal(c,int(c["day"]),int(s["minute"]),excluded if occupied else [],tree)
 			else: World.Life.advance_personal(c,int(c["day"]),int(s["minute"]),excluded if occupied else [])
