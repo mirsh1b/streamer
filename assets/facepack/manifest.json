@@ -5,7 +5,7 @@
     256,
     256
   ],
-  "count": 1009,
+  "count": 1059,
   "notes": "Generated illustrations. Public-figure images are approximate artistic interpretations, not verified photographic likenesses or transformations of source photographs. Fictional NPCs are invented character art.",
   "portraits": [
     {
@@ -5725,6 +5725,19 @@
       "source_tile": 28
     },
     {
+      "id": "npc_900156",
+      "name": "FernPace",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "1b04a22df7e8a4046932d2867c31e4b08626891f",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 1,
+      "design_age": 23
+    },
+    {
       "id": "npc_900157",
       "name": "LynxWick",
       "kind": "AI_FICTIONAL_CHARACTER",
@@ -5761,6 +5774,32 @@
       "source_tile": 25
     },
     {
+      "id": "npc_900160",
+      "name": "BorealFrame",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "1c09d092330455bfeec174da4464df9f69005b53",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 2,
+      "design_age": 33
+    },
+    {
+      "id": "npc_900161",
+      "name": "CinderRift",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "cea17969219c3db6796464d169151a190e7df8da",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 3,
+      "design_age": 27
+    },
+    {
       "id": "npc_900162",
       "name": "RavenStep",
       "kind": "AI_FICTIONAL_CHARACTER",
@@ -5783,6 +5822,19 @@
       ],
       "source_sheet": "fictional_roster_50_01",
       "source_tile": 32
+    },
+    {
+      "id": "npc_900164",
+      "name": "SeaglassFlick",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "7875d5200e2c04f716e3ca9b669852e49d8f1d9d",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 4,
+      "design_age": 27
     },
     {
       "id": "npc_900165",
@@ -5809,6 +5861,58 @@
       "source_tile": 42
     },
     {
+      "id": "npc_900167",
+      "name": "MartenRelay",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "d4ed008d07a51638a08324f3dda910b999f2826e",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 5,
+      "design_age": 37
+    },
+    {
+      "id": "npc_900168",
+      "name": "VioletArc",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "d9b2a2188688f78e05a5a5b487e05b5014444156",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 6,
+      "design_age": 37
+    },
+    {
+      "id": "npc_900169",
+      "name": "ReedGauge",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "f4472025b46587d9910b5da82632341335344158",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 7,
+      "design_age": 25
+    },
+    {
+      "id": "npc_900170",
+      "name": "HeronGlide",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "2307a66786b2724e7cbaa33adf172ba6e00d2b2a",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 8,
+      "design_age": 28
+    },
+    {
       "id": "npc_900171",
       "name": "AlderTempo",
       "kind": "AI_FICTIONAL_CHARACTER",
@@ -5821,6 +5925,32 @@
       "source_tile": 44
     },
     {
+      "id": "npc_900172",
+      "name": "MicaTakt",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "471dcc00394b95a1ce9522bf131f821cb32c85f5",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 9,
+      "design_age": 31
+    },
+    {
+      "id": "npc_900173",
+      "name": "KiteVane",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "f7640d082fd390af1009209327e2b95a7ff5494c",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 10,
+      "design_age": 25
+    },
+    {
       "id": "npc_900174",
       "name": "CrescentKnot",
       "kind": "AI_FICTIONAL_CHARACTER",
@@ -5831,6 +5961,32 @@
       ],
       "source_sheet": "fictional_roster_50_01",
       "source_tile": 50
+    },
+    {
+      "id": "npc_900175",
+      "name": "IrisChalk",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "429cc237629425927811d3735b364eb1d9e525c0",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 11,
+      "design_age": 25
+    },
+    {
+      "id": "npc_900176",
+      "name": "MapleScope",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "116c3b37551cbc558821a68a6d8f1310891500a6",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 12,
+      "design_age": 19
     },
     {
       "id": "npc_900177",
@@ -5893,6 +6049,19 @@
       "source_tile": 4
     },
     {
+      "id": "npc_900182",
+      "name": "AshenHold",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "4386e3564d44764f3ca273b42c65411f89a8ed3a",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 13,
+      "design_age": 28
+    },
+    {
       "id": "npc_900183",
       "name": "PloverShift",
       "kind": "AI_FICTIONAL_CHARACTER",
@@ -5903,6 +6072,19 @@
       ],
       "source_sheet": "fictional_roster_50_01",
       "source_tile": 37
+    },
+    {
+      "id": "npc_900184",
+      "name": "BirchLoop",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "1167ca722f7ec15ac2b1fcff707b2f8dcb61c369",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 14,
+      "design_age": 25
     },
     {
       "id": "npc_900185",
@@ -5929,6 +6111,19 @@
       "source_tile": 9
     },
     {
+      "id": "npc_900187",
+      "name": "WillowTide",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "de3f6fcf044064c26b11a9b39b962d0af519f82f",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 15,
+      "design_age": 25
+    },
+    {
       "id": "npc_900188",
       "name": "HollowCrate",
       "kind": "AI_FICTIONAL_CHARACTER",
@@ -5939,6 +6134,45 @@
       ],
       "source_sheet": "fictional_roster_50_01",
       "source_tile": 38
+    },
+    {
+      "id": "npc_900189",
+      "name": "LarchRim",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "f897aee4458c77493b4f37c0c682bb235a6f1ac1",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 16,
+      "design_age": 27
+    },
+    {
+      "id": "npc_900190",
+      "name": "OspreyMote",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "a0bb8848e284c219739f09fbbd00a2b22e39ebaf",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 17,
+      "design_age": 18
+    },
+    {
+      "id": "npc_900191",
+      "name": "CedarGrit",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "3475b1f0f7c7d928f12dc1d56a4d3c3c8e3828b1",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 18,
+      "design_age": 31
     },
     {
       "id": "npc_900192",
@@ -5953,6 +6187,32 @@
       "source_tile": 47
     },
     {
+      "id": "npc_900193",
+      "name": "AspenMark",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "24768c93488f6847d5d60c07084b67c9640c5f89",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 19,
+      "design_age": 24
+    },
+    {
+      "id": "npc_900194",
+      "name": "QuartzSwivel",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "1759a75f105aecdcff0e28e115d729c8aa363029",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 20,
+      "design_age": 26
+    },
+    {
       "id": "npc_900195",
       "name": "DuskTap",
       "kind": "AI_FICTIONAL_CHARACTER",
@@ -5963,6 +6223,32 @@
       ],
       "source_sheet": "fictional_roster_50_01",
       "source_tile": 16
+    },
+    {
+      "id": "npc_900196",
+      "name": "CairnDash",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "d8eb0dbdeac7b98effea0fd633ac17dd8d148c75",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 21,
+      "design_age": 32
+    },
+    {
+      "id": "npc_900197",
+      "name": "CopperPace",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "f66e656adabb311956cd1e44c70a7aa4a264ce3c",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 22,
+      "design_age": 19
     },
     {
       "id": "npc_900198",
@@ -6001,6 +6287,19 @@
       "source_tile": 33
     },
     {
+      "id": "npc_900201",
+      "name": "WheatFrame",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "5ffbe0f06926dc80d3c192cbe2f819f16575e649",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 23,
+      "design_age": 37
+    },
+    {
       "id": "npc_900202",
       "name": "ThistleRift",
       "kind": "AI_FICTIONAL_CHARACTER",
@@ -6011,6 +6310,19 @@
       ],
       "source_sheet": "fictional_roster_50_01",
       "source_tile": 11
+    },
+    {
+      "id": "npc_900203",
+      "name": "SableStep",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "745314053cc6f198a1564de584f38229682effe5",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 24,
+      "design_age": 25
     },
     {
       "id": "npc_900204",
@@ -6061,6 +6373,19 @@
       "source_tile": 39
     },
     {
+      "id": "npc_900208",
+      "name": "FjordRelay",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "cc0968ea31bd3ed639ede99388b049795eb6d305",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 25,
+      "design_age": 28
+    },
+    {
       "id": "npc_900209",
       "name": "WrenArc",
       "kind": "AI_FICTIONAL_CHARACTER",
@@ -6097,6 +6422,19 @@
       "source_tile": 43
     },
     {
+      "id": "npc_900212",
+      "name": "LynxRelay",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "a75a550016dd8c48308c54bbbda323b961cf913e",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 26,
+      "design_age": 34
+    },
+    {
       "id": "npc_900213",
       "name": "HazeArc",
       "kind": "AI_FICTIONAL_CHARACTER",
@@ -6107,6 +6445,32 @@
       ],
       "source_sheet": "fictional_roster_50_01",
       "source_tile": 40
+    },
+    {
+      "id": "npc_900214",
+      "name": "DuneGauge",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "2fcb55aafdbfb92df9a5af48c6da632db97c6c0e",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 27,
+      "design_age": 37
+    },
+    {
+      "id": "npc_900215",
+      "name": "BorealGlide",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "db3f6a8476e8037fb74f47d374d13378fc01c52c",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 28,
+      "design_age": 28
     },
     {
       "id": "npc_900216",
@@ -6131,6 +6495,32 @@
       ],
       "source_sheet": "fictional_roster_50_01",
       "source_tile": 30
+    },
+    {
+      "id": "npc_900218",
+      "name": "SaffronVane",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "38942ffe7abb073472e510a60a4baee6242c71c3",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 29,
+      "design_age": 35
+    },
+    {
+      "id": "npc_900219",
+      "name": "SeaglassKnot",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "2764d7d9c7eba344705be34aa13e9d878bb42226",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 30,
+      "design_age": 37
     },
     {
       "id": "npc_900220",
@@ -6169,6 +6559,45 @@
       "source_tile": 48
     },
     {
+      "id": "npc_900223",
+      "name": "VioletDrift",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "7076c589e5b13160299c16d62e1b37a8de9e9c85",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 31,
+      "design_age": 32
+    },
+    {
+      "id": "npc_900224",
+      "name": "ReedPulse",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "0faa6dc7a08179cc87dd77bd01553b6068011615",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 32,
+      "design_age": 26
+    },
+    {
+      "id": "npc_900225",
+      "name": "HeronSkein",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "5ac4f37562a27826f4c06afa06e71cd079410d7f",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 33,
+      "design_age": 28
+    },
+    {
       "id": "npc_900226",
       "name": "AlderRidge",
       "kind": "AI_FICTIONAL_CHARACTER",
@@ -6193,6 +6622,19 @@
       "source_tile": 24
     },
     {
+      "id": "npc_900228",
+      "name": "KiteShift",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "cc195a267dc8db4122acbb3a5c0f1dc8f61d4f97",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 34,
+      "design_age": 29
+    },
+    {
       "id": "npc_900229",
       "name": "CrescentLoop",
       "kind": "AI_FICTIONAL_CHARACTER",
@@ -6205,6 +6647,19 @@
       "source_tile": 20
     },
     {
+      "id": "npc_900230",
+      "name": "IrisTrace",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "3bf88db6dd55568430023fe2ae1c43c9ac4df1a8",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 35,
+      "design_age": 37
+    },
+    {
       "id": "npc_900231",
       "name": "MapleHush",
       "kind": "AI_FICTIONAL_CHARACTER",
@@ -6215,6 +6670,71 @@
       ],
       "source_sheet": "fictional_roster_50_01",
       "source_tile": 1
+    },
+    {
+      "id": "npc_900232",
+      "name": "FallowTide",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "d3bb77d233ea0931995c234b3e553e4121f51626",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 36,
+      "design_age": 21
+    },
+    {
+      "id": "npc_900233",
+      "name": "FlintCrate",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "2a6c362421e38cdbe838c8334285f06e7611ebbf",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 37,
+      "design_age": 33
+    },
+    {
+      "id": "npc_900234",
+      "name": "MarbleRim",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "2539746cb4071c96aa0b8dc8cd9cddfdf4da94ed",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 38,
+      "design_age": 34
+    },
+    {
+      "id": "npc_900235",
+      "name": "RookMote",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "62486e5adbe576a58489fac02937124592f83e67",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 39,
+      "design_age": 32
+    },
+    {
+      "id": "npc_900236",
+      "name": "EmberGrit",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "ce438e965c5252a8c254f44437c27ecc08e3118c",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 40,
+      "design_age": 31
     },
     {
       "id": "npc_900237",
@@ -6239,6 +6759,45 @@
       ],
       "source_sheet": "fictional_roster_50_01",
       "source_tile": 13
+    },
+    {
+      "id": "npc_900239",
+      "name": "BirchSwivel",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "f8f74dd064823b24eed18d953dc1ce6852ff2fe8",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 41,
+      "design_age": 36
+    },
+    {
+      "id": "npc_900240",
+      "name": "PineTap",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "a802d510dfb7f9e6ef5c2361aad0a85ea3ad83fd",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 42,
+      "design_age": 25
+    },
+    {
+      "id": "npc_900241",
+      "name": "SparrowDash",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "70d7d1c65ff91cc244404ad1a9798abdf2b5b7bd",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 43,
+      "design_age": 18
     },
     {
       "id": "npc_900242",
@@ -6277,6 +6836,32 @@
       "source_tile": 2
     },
     {
+      "id": "npc_900245",
+      "name": "OspreyThread",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "34b98d6b6ed78a6bc746b4c3ca4275773920048d",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 44,
+      "design_age": 19
+    },
+    {
+      "id": "npc_900246",
+      "name": "CedarFrame",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "c8d4d9427f8cbb6673248d05d49dfda9215f0994",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 45,
+      "design_age": 26
+    },
+    {
       "id": "npc_900247",
       "name": "SlateRift",
       "kind": "AI_FICTIONAL_CHARACTER",
@@ -6289,6 +6874,32 @@
       "source_tile": 21
     },
     {
+      "id": "npc_900248",
+      "name": "AspenStep",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "5e3a6a1faf9539cc310663d8fa4559c28bfe30e2",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 46,
+      "design_age": 39
+    },
+    {
+      "id": "npc_900249",
+      "name": "QuartzBeam",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "2beef3b27eaee70eb72c99fce16e525257207d5f",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 47,
+      "design_age": 27
+    },
+    {
       "id": "npc_900250",
       "name": "DuskFlick",
       "kind": "AI_FICTIONAL_CHARACTER",
@@ -6299,6 +6910,45 @@
       ],
       "source_sheet": "fictional_roster_50_01",
       "source_tile": 45
+    },
+    {
+      "id": "npc_900251",
+      "name": "CairnPry",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "7c4e647ed56e62ea9f5be820200099c9fe4c47f8",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 48,
+      "design_age": 25
+    },
+    {
+      "id": "npc_900252",
+      "name": "CopperWire",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "24e6a20ec7df0581aff42d79f36e2046d660ed39",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 49,
+      "design_age": 20
+    },
+    {
+      "id": "npc_900253",
+      "name": "SiltRelay",
+      "kind": "AI_FICTIONAL_CHARACTER",
+      "git_blob": "44f022aac03593a54730d88906e9bbb1bbf09412",
+      "size": [
+        176,
+        176
+      ],
+      "source_sheet": "fictional_roster_50_02",
+      "source_tile": 50,
+      "design_age": 24
     },
     {
       "id": "npc_900254",
