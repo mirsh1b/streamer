@@ -2211,7 +2211,8 @@ static func _ladder_row(ui, board: Control, p: Dictionary, rank: int, s: Diction
 	person.add_child(identity)
 	var nick := profile_link(ui,identity,str(p["id"]),AgeUI.append_caption(str(p["name"]),profile,int(ui.career.get("day",1)),ui.ui_language),14,ORANGE if own else WHITE)
 	var preferred := RoleDisplay.preferred(profile)
-	var role_label := label(identity,preferred,11,RoleDisplay.ink(preferred))
+	var role_label := label(preferred,11,RoleDisplay.ink(preferred))
+	identity.add_child(role_label)
 	role_label.tooltip_text=RoleDisplay.hint(preferred,ui.ui_language=="ru",false)
 	var age_hint := AgeUI.hint(profile,int(ui.career.get("day",1)),ui.ui_language)
 	if not age_hint.is_empty(): nick.tooltip_text += "\n"+age_hint
