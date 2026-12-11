@@ -1045,6 +1045,7 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	_career_timeline(ui,parent,id,person)
 	_comparison_card(ui,parent,id,p)
 	_profile_wall(ui,parent,id,person)
+	_appearance_history_card(ui,parent,id,person)
 	_activity_feed(ui,parent,id,p)
 	_activity_calendar(ui,parent,id,p)
 	if LinkConnections.npc_visible(ui.career,p,"you") and Accounts.signed_in(ui.career): _guide_personal(ui,parent,id)
@@ -1633,6 +1634,35 @@ static func _wall_text(ui,post: Dictionary) -> String:
 		if count>0: parts.append(str(item[1])+" +"+str(count))
 	var intros := [loc(ui,"Новый результат в карьере.","A new career milestone."),loc(ui,"Работа продолжается.","The work continues."),loc(ui,"Ещё одна глава.","Another chapter.")]
 	return str(intros[voice])+(" · "+" / ".join(parts) if not parts.is_empty() else "")
+
+static func _appearance_history_card(ui,parent: Control,id: String,person: Dictionary) -> void:
+	var rows := LinkIdentity.appearance_history(person,id,int(ui.career.get("day",1)))
+	if rows.is_empty(): return
+	var card := _identity_card(parent,PURPLE)
+	label(card,loc(ui,"История оформления","Appearance history"),19,INK)
+	var toggle := button(ui,card,loc(ui,"Посмотреть прошлые обложки","View previous covers"),func(): pass,PURPLE)
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation",7)
+	card.add_child(list)
+	list.hide()
+	toggle.pressed.connect(func():
+		if list.visible:
+			list.hide()
+			toggle.text=loc(ui,"Посмотреть прошлые обложки","View previous covers")
+			return
+		if list.get_child_count()==0:
+			var calendar = preload("res://scripts/career_calendar.gd")
+			for revision in rows:
+				var tint: Color=LINK_ACCENTS[int(revision["accent"])]
+				var tile := panel(list,Color("#151d2b"))
+				var art := Art.view(_identity_banner(int(revision["accent"]),int(revision["banner"]),int(revision["motif"])),Vector2(0,82))
+				art.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+				art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+				tile.add_child(art)
+				label(tile,calendar.date_text(int(revision["updated"])),13,tint)
+				label(tile,loc(ui,"После карьерного достижения","After a career milestone") if revision["reason"]=="AWARD" else loc(ui,"После перехода в команду","After joining a team"),12,MUTED)
+		list.show()
+		toggle.text=loc(ui,"Свернуть историю","Collapse history"))
 
 static func _profile_wall(ui,parent: Control,id: String,person: Dictionary) -> void:
 	var own := id=="you"
