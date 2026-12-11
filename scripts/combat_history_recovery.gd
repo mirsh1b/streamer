@@ -25,18 +25,21 @@ static func migrate(career: Dictionary) -> Dictionary:
 			cards = raw_maps
 
 	var bad_ids: Dictionary = {}
+	# Account payloads can point back to their owning profile. Traverse each
+	# Dictionary identity once so recovery remains cycle-safe on real saves.
+	var scanned_records: Array = []
 	for raw_id in cards.keys():
 		var match_id := str(raw_id)
 		if _bad_card(cards[raw_id]):
 			bad_ids[match_id] = true
 
-	_collect_bad_from_record(career, bad_ids, cards)
+	_collect_bad_from_record(career, bad_ids, cards, scanned_records)
 
 	var raw_players: Variant = career.get("faceit_players", [])
 	if raw_players is Array:
 		for player in raw_players:
 			if player is Dictionary:
-				_collect_bad_from_record(player, bad_ids, cards)
+				_collect_bad_from_record(player, bad_ids, cards, scanned_records)
 
 	var accounts: Dictionary = career.get("faceit_accounts", {}) if career.get("faceit_accounts", {}) is Dictionary else {}
 	var own: Dictionary = accounts.get("own", {}) if accounts.get("own", {}) is Dictionary else {}
@@ -50,13 +53,13 @@ static func migrate(career: Dictionary) -> Dictionary:
 		if account is Dictionary:
 			var data: Variant = account.get("data", {})
 			if data is Dictionary:
-				_collect_bad_from_record(data, bad_ids, cards)
+				_collect_bad_from_record(data, bad_ids, cards, scanned_records)
 
 	var npc_accounts: Variant = accounts.get("npc", {})
 	if npc_accounts is Dictionary:
 		for profile in npc_accounts.values():
 			if profile is Dictionary:
-				_collect_bad_from_record(profile, bad_ids, cards)
+				_collect_bad_from_record(profile, bad_ids, cards, scanned_records)
 
 	var generations: Dictionary = career.get("npc_generations", {}) if career.get("npc_generations", {}) is Dictionary else {}
 	for bucket_name in ["retired", "retired_aliases"]:
@@ -64,7 +67,7 @@ static func migrate(career: Dictionary) -> Dictionary:
 		if bucket is Dictionary:
 			for profile in bucket.values():
 				if profile is Dictionary:
-					_collect_bad_from_record(profile, bad_ids, cards)
+					_collect_bad_from_record(profile, bad_ids, cards, scanned_records)
 
 	var report := {"matches": 0, "elo_reverted": 0, "records": 0}
 	if not bad_ids.is_empty():
@@ -206,7 +209,11 @@ static func _bad_result(value: Variant) -> bool:
 	return false
 
 
-static func _collect_bad_from_record(record: Dictionary, bad_ids: Dictionary, cards: Dictionary) -> void:
+static func _collect_bad_from_record(record: Dictionary, bad_ids: Dictionary, cards: Dictionary, visited: Array = []) -> void:
+	for seen in visited:
+		if is_same(record, seen):
+			return
+	visited.append(record)
 	for key in HISTORY_KEYS:
 		var rows: Variant = record.get(key, [])
 		if not rows is Array:
@@ -227,7 +234,7 @@ static func _collect_bad_from_record(record: Dictionary, bad_ids: Dictionary, ca
 
 	var payload: Variant = record.get("faceit_account_payload", {})
 	if payload is Dictionary:
-		_collect_bad_from_record(payload, bad_ids, cards)
+		_collect_bad_from_record(payload, bad_ids, cards, visited)
 
 	var last: Variant = record.get("last_match", {})
 	if _bad_result(last):
