@@ -310,6 +310,13 @@ static func account_status(ui,parent: Control,p: Dictionary) -> void:
 	label(ui,reason_box,words(ui,"REASON FOR RESTRICTION","ПРИЧИНА БЛОКИРОВКИ"),10,MUTED,true)
 	var reason_label := label(ui,reason_box,str(reasons.get(reason,words(ui,"Unavailable in history","Нет данных в истории"))),16,WHITE,true)
 	reason_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	if reason=="CHEATING":
+		var kind := str(sanction.get("cheat_type",""))
+		var kinds := {"LEGIT":words(ui,"Legit Hack · subtle assistance","Legit Hack · скрытая помощь"),"WH":words(ui,"Wallhack · visibility through walls","Wallhack · видимость через стены"),"AIM":words(ui,"Aimbot · automated aiming","Aimbot · автоматическое наведение"),"RAGE":words(ui,"Rage Hack · aggressive cheating","Rage Hack · агрессивное использование читов")}
+		label(ui,reason_box,words(ui,"DETECTED CHEAT TYPE","ОБНАРУЖЕННЫЙ ТИП ЧИТОВ"),10,MUTED,true)
+		var cheat_label := label(ui,reason_box,str(kinds.get(kind,words(ui,"Type unavailable in sanction history","Тип не сохранился в истории блокировки"))),14,RED if kinds.has(kind) else MUTED,true)
+		cheat_label.name="ProfileBanCheatType"
+		cheat_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	var grid := HFlowContainer.new()
 	grid.add_theme_constant_override("h_separation",8)
 	grid.add_theme_constant_override("v_separation",8)
