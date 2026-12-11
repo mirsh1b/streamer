@@ -178,9 +178,10 @@ static func scouting(ui,parent: Control,tier: String,report: Dictionary) -> void
 	if report.has("hard_gates"):
 		Visuals.label(card,loc(ui,"ENTRY REQUIREMENTS","УСЛОВИЯ ДОПУСКА"),13,Design.MUTED)
 		var gates := Visuals.flow(card)
-		_gate(ui,gates,"ELO",float(report["actual_elo"]),float(report["required_elo"]))
+		_gate(ui,gates,loc(ui,"Primary account Elo","ELO основного аккаунта"),float(report["actual_elo"]),float(report["required_elo"]))
 		_gate(ui,gates,"OVR",float(report["actual_skill"]),float(report["required_skill"]),"%.1f")
-		_gate(ui,gates,loc(ui,"Experience","Опыт"),float(report["actual_maps"]),float(report["required_maps"]))
+		_gate(ui,gates,loc(ui,"Primary account maps","Карты основного аккаунта") if tier=="T3" else loc(ui,"Previous tier maps","Карты предыдущего тира"),float(report["actual_maps"]),float(report["required_maps"]))
+		if tier=="T3": Visuals.label(card,loc(ui,"Current eligibility still uses primary account records; personal evidence is shown separately below.","Действующий допуск использует историю основного аккаунта; личный опыт показан отдельно ниже."),12,Design.MUTED)
 		if tier!="T3":
 			_gate(ui,gates,loc(ui,"Recent rating","Недавний рейтинг"),float(report["recent_rating"]),1.0,"%.2f")
 			_gate(ui,gates,loc(ui,"Recent maps","Недавние карты"),float(report["samples"]),8.0)

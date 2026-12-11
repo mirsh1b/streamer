@@ -140,3 +140,5 @@ Stage 8A increment: public LINK projections reject locked/contract accounts (82a
 
 
 - [ ] Reading UX pass: per-row new/read markers, jump to first currently loaded unread and latest, search-aware group navigation, explicit load of older unread DARKNET history, distinct legacy contract channel keys, bounded 1.3 s refresh grace to allow actual exposure at fast game clocks. Navigation does not mark a message read. Static source changes only; full Godot runtime, UI and save checks remain open, no tests/CI/simulation.
+
+- [ ] 9B.6: club overview, current/historical roster distinction and source-labeled scouting gates; 28/28 isolated club report checks, full-game UI and recruitment parity still open.

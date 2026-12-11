@@ -4,6 +4,7 @@ const ProfileName = preload("res://scripts/profile_name_badge.gd")
 
 const Stats = preload("res://scripts/pro_stats.gd")
 const PersonDossier = preload("res://scripts/identity_pro_dossier.gd")
+const ClubReport = preload("res://scripts/identity_club_report.gd")
 const Visuals = preload("res://scripts/identity_career_visuals.gd")
 const ProfileLayout = preload("res://scripts/profile_layout.gd")
 const World = preload("res://scripts/faceit_world.gd")
@@ -434,17 +435,89 @@ static func _roster_view(ui,body: VBoxContainer,opts: Dictionary) -> void:
 		var row := _line(ui,box,i%2==0)
 		row.add_child(Art.view(Art.logo(str(p["team"])),Vector2(24,24)))
 		_name(ui,row,str(p["id"]),str(p["name"]),_player.bind(ui,body,opts,str(p["id"]),str(p["name"])))
-		_cell(ui,row,str(p["team"]),80,BLUE)
+		var club := str(p["team"])
+		var link := _action(ui,club+" ↗",_group.bind(ui,body,opts,"team",club))
+		link.custom_minimum_size.x=80
+		row.add_child(link)
 		_cell(ui,row,str(p["role"]),100)
 	if visible_rows.is_empty(): box.add_child(ui._label(loc(ui,"No registered players found.","Нет игроков по запросу."),13,MUTED,false))
 	_pager(ui,body,opts,visible_rows.size())
+
+static func _club_overview(ui,body: VBoxContainer,opts: Dictionary,box: VBoxContainer,tag: String,maps: Array) -> void:
+	var report := ClubReport.build(maps,Stats.roster(ui.career),tag)
+	var count := int(report["maps"])
+	var wins := int(report["wins"])
+	var gold := Color("#d7b87a")
+	var violet := Color("#a69ac5")
+	var banner := Visuals.flow(box)
+	banner.add_child(Art.view(Art.logo(tag),Vector2(76,76)))
+	var identity := VBoxContainer.new()
+	identity.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	banner.add_child(identity)
+	Visuals.label(identity,tag,25,WHITE)
+	Visuals.label(identity,loc(ui,"OFFICIAL CLUB RECORD","ПРОФЕССИОНАЛЬНАЯ ИСТОРИЯ КЛУБА"),13,BLUE)
+	Visuals.label(identity,loc(ui,"Retained official maps · Current roster separately","Сохранённые официальные карты · Действующий состав отдельно"),12,MUTED)
+	var metrics := Visuals.flow(box)
+	Visuals.tile(metrics,loc(ui,"Maps","Карты"),str(count),WHITE)
+	Visuals.tile(metrics,loc(ui,"Win rate","Процент побед"),"%.1f%%"%(100.0*float(wins)/count) if count>0 else "—",GREEN)
+	Visuals.tile(metrics,loc(ui,"Rounds W / L","Раунды В / П"),"%d / %d"%[report["rounds_for"],report["rounds_against"]] if count>0 else "—",BLUE)
+	Visuals.segments(box,[[wins,GREEN],[report["losses"],RED]])
+	Visuals.label(box,loc(ui,"%d wins · %d losses","%d побед · %d поражений")%[wins,report["losses"]],13,MUTED)
+	var tiers: Dictionary=report["tiers"]
+	var tier_flow := Visuals.flow(box)
+	for spec in [["TIER 1",tiers["T1"],gold],["TIER 2",tiers["T2"],BLUE],["TIER 3",tiers["T3"],violet]]:
+		Visuals.tile(tier_flow,str(spec[0]),str(spec[1]),spec[2],100)
+	var other := maxi(0,count-int(tiers["T1"])-int(tiers["T2"])-int(tiers["T3"]))
+	Visuals.segments(box,[[tiers["T1"],gold],[tiers["T2"],BLUE],[tiers["T3"],violet],[other,MUTED]])
+	if other>0: Visuals.label(box,loc(ui,"Other maps: %d","Другие карты: %d")%other,12,MUTED)
+	Visuals.label(box,loc(ui,"CURRENT ROSTER · %d","ДЕЙСТВУЮЩИЙ СОСТАВ · %d")%report["roster"].size(),14,BLUE)
+	if report["roster"].is_empty():
+		Visuals.label(box,loc(ui,"No confirmed active roster.","Нет подтверждённого действующего состава."),13,MUTED)
+	else:
+		var roster := Visuals.flow(box)
+		for member in report["roster"]:
+			var id := str(member["id"])
+			var card := panel(ui,roster)
+			var frame := card.get_parent().get_parent() as Control
+			frame.custom_minimum_size.x=142
+			var portrait := Art.view(Art.avatar(id),Vector2(58,58))
+			portrait.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+			card.add_child(portrait)
+			var link := _action(ui,str(member["name"])+" ↗",_player.bind(ui,body,opts,id,str(member["name"])))
+			link.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+			link.tooltip_text=str(member["name"])
+			card.add_child(link)
+			Visuals.label(card,str(member["role"]),13,BLUE)
+			Visuals.label(card,"%.2f RTG"%float(member["rating"]) if member.has("rating") else "— RTG",20,GREEN if float(member.get("rating",0))>=1.15 else WHITE)
+			Visuals.label(card,loc(ui,"%d club maps","%d карт за клуб")%member["maps"],12,MUTED)
+	Visuals.label(box,loc(ui,"RECENT RESULTS · LAST 5","ПОСЛЕДНИЕ РЕЗУЛЬТАТЫ · 5 КАРТ"),14,BLUE)
+	if report["recent"].is_empty():
+		Visuals.label(box,loc(ui,"No official results retained yet.","Сохранённых официальных результатов пока нет."),13,MUTED)
+	else:
+		var recent := Visuals.flow(box)
+		for entry in report["recent"]:
+			var opponent := str(entry["opponent"])
+			var won := bool(entry["won"])
+			var link := _action(ui,"%s %d:%d\n%s · %s"%[opponent,entry["score_for"],entry["score_against"],str(entry["map"]).capitalize(),loc(ui,"WIN","ПОБЕДА") if won else loc(ui,"LOSS","ПОРАЖЕНИЕ")],_match.bind(ui,body,opts,int(entry["id"])))
+			link.icon=Art.logo(opponent)
+			link.expand_icon=true
+			link.add_theme_constant_override("icon_max_width",28)
+			link.custom_minimum_size=Vector2(152,58)
+			link.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			link.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+			link.add_theme_color_override("font_color",GREEN if won else RED)
+			link.tooltip_text=Calendar.date_text(int(entry["day"]))+" · "+str(entry["event"])+" · "+opponent
+			recent.add_child(link)
 
 static func _group_view(ui,body: VBoxContainer,opts: Dictionary,_maps: Array) -> void:
 	_back_button(ui,body,opts)
 	var key := str(opts["group_key"])
 	var name := str(opts["group"])
 	var group_maps := Stats.filtered(ui.career,0,"","",name if key=="event" else "",name if key=="team" else "")
-	var box := panel(ui,body,name)
+	var box := panel(ui,body,name if key!="team" else loc(ui,"CLUB OVERVIEW","ОБЗОР КЛУБА"))
+	if key=="team":
+		_club_overview(ui,body,opts,box,name,group_maps)
+		box=panel(ui,body,loc(ui,"HISTORICAL PLAYER STATISTICS","ИСТОРИЧЕСКАЯ СТАТИСТИКА ИГРОКОВ"))
 	var ranking := Stats.rankings(group_maps,1,"","rating",name if key=="team" else "")
 	box.add_child(ui._label(loc(ui,"%d maps · %d players","%d карт · %d игроков") % [group_maps.size(),ranking.size()],14,MUTED,false))
 	for i in range(mini(12,ranking.size())):

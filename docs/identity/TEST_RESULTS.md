@@ -115,3 +115,7 @@ Local supplied Godot 4.7.2, exact helper 939b308e2c6f3d40c5625cdaf91b764caf6360d
 ## Stage 9B.5 UI components — 2026-12-11
 
 Local Godot 4.7.2 headless isolated layout fixture, 28 checks twice, no failures. Widths 320/720/1180 px; tile bounds, meter clamp, segment ratios and empty state. Helper 12839d6e3200c11f29e03c75e5721d7aeed59b6f, fixture 1cf4fe8e2d2d104ca04197c428584f92e345a60b. The actual game screens were not rendered or compiled in this fixture. No simulation or CI.
+
+## Stage 9B.6 club report — 2026-12-11
+
+Local Godot 4.7.2 exact report 1e81eed1009eee49cdf3605f64f5531247d30dc7 and fixture a1bb409f7cd4db08ea9bbe9467502bd63d5eedf3. Initial 13/14 (JSON ID/day types), corrected; two final 14/14 passes. No actual career simulation, full UI render or runner dispatch. See STAGE_09.md.
