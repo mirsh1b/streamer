@@ -47,6 +47,14 @@ static func _club_name(ui, tag: String) -> String:
 				_club_names[str(club["tag"])]=str(club["name"])
 	return str(_club_names.get(tag,tag))
 
+static func _post_kind(ui,kind: String) -> String:
+	match kind:
+		"MATCH_RECAP": return _t(ui,"После матча","Match recap")
+		"PRO_REACTION": return _t(ui,"Реакция на про-сцену","Pro scene reaction")
+		"MEME": return _t(ui,"Мем","Meme")
+		"PLAN": return _t(ui,"Планы","Plans")
+		_: return _t(ui,"Мнение","Opinion")
+
 static func _title(ui, row: Dictionary) -> String:
 	var m: Dictionary = row["data"]
 	match row["source"]:
@@ -55,7 +63,8 @@ static func _title(ui, row: Dictionary) -> String:
 			if int(m["kills"]) >= 30: return _t(ui,"%d убийств в матче FACEIT","%d kills in a FACEIT match")%int(m["kills"])
 			if int(m["number"]) == 1: return _t(ui,"Первый матч FACEIT","First FACEIT match")
 			return _t(ui,"Победа на FACEIT","FACEIT victory") if bool(m.get("won",false)) else _t(ui,"Матч FACEIT завершён","FACEIT match completed")
-		"NPC_POST","STREAM_POST": return _t(ui,"%s · Личная запись","%s · Personal post")%str(row["person"])
+		"NPC_POST": return _t(ui,"%s · Личная запись","%s · Personal post")%str(row["person"])
+		"STREAM_POST": return "%s · %s"%[row["person"],_post_kind(ui,str(m.get("kind","")))]
 		"PRO_RECORD": return _t(ui,"%s · %.2f рейтинга","%s · %.2f rating")%[row["person"],float(m["rating"])]
 		"DM_RECORD": return _t(ui,"%s · победитель сезона DM","%s · DM season winner")%str(row["person"]) if m.get("kind")=="SEASON" else _t(ui,"%s · лидер по фрагам DM","%s · DM career kills leader")%str(row["person"])
 		"AIM_RECORD": return "%s  %d:%d  %s"%[row["person"],int(m["score"]),int(m["against"]),m["opponent"]]
@@ -289,7 +298,7 @@ static func _read_story(ui,row: Dictionary) -> void:
 	elif source=="TRANSFER" and str(m.get("kind",""))=="TRANSFER" and int(m.get("fee",0))>0:
 		_event_line(ui,content,_t(ui,"Сумма трансфера: $%d","Transfer fee: $%d")%int(m["fee"]))
 	if source=="STREAM_POST":
-		_event_line(ui,content,_t(ui,"Игровой текст по результату NPC, не реальная цитата.","Simulated text based on the NPC result, not a real-world quote."),12)
+		_event_line(ui,content,_t(ui,"Вымышленная публикация NPC, не реальная цитата.","Fictional NPC publication, not a real-world quote."),12)
 	else:
 		_event_line(ui,content,_t(ui,"Источник: сохранённое событие игрового мира.","Source: recorded simulation event."),12)
 	var actions := HFlowContainer.new()
@@ -497,13 +506,16 @@ static func _preview(ui, parent: Control, row: Dictionary) -> void:
 	if row["category"]=="PERSONAL": why = _t(ui,"Событие связано с твоей карьерой.","This event concerns your career.")
 	elif row["category"]=="CONTACTS": why = _t(ui,"Есть история знакомства: дружба, матч или повторные встречи.","There is a recorded connection: friendship, a match or repeated encounters.")
 	elif row["category"]=="UPDATES": why = _t(ui,"Обновление баланса в симуляции, не реальный патч Valve.","A balance update in the simulation, not a real Valve patch.")
-	if row["source"]=="STREAM_POST": why = _t(ui,"Игровой дневник: текст создан по реальному результату NPC внутри симуляции, не цитата человека.","Simulated diary based on the NPC match result, not a real-world quote.")
+	if row["source"]=="STREAM_POST": why = _t(ui,"Вымышленная публикация NPC в игровом мире, не реальная цитата человека.","Fictional NPC publication in the simulated world, not a real-world quote.")
 	var why_label: Label = ui._label("ⓘ  "+why,11,Design.MUTED,false)
 	why_label.name="NewsProvenance"
 	why_label.tooltip_text=why
 	why_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(why_label)
 	UI.stabilize_layout(box)
+
+static func _row_height(row: Dictionary) -> int:
+	return 82 if row["source"] in ["NPC_POST","STREAM_POST"] else FEED_ROW_HEIGHT
 
 static func _feed_row(ui,parent: Control,preview: Control,row: Dictionary,group: ButtonGroup,selected: bool) -> void:
 	var index := parent.get_child_count()
@@ -516,7 +528,7 @@ static func _feed_row(ui,parent: Control,preview: Control,row: Dictionary,group:
 	button.toggle_mode = true
 	button.button_group = group
 	button.set_pressed_no_signal(selected)
-	button.custom_minimum_size.y = FEED_ROW_HEIGHT
+	button.custom_minimum_size.y = _row_height(row)
 	button.clip_contents=true
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -564,6 +576,9 @@ static func _feed_row(ui,parent: Control,preview: Control,row: Dictionary,group:
 		label.autowrap_mode = TextServer.AUTOWRAP_OFF
 		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		copy.add_child(label)
+	if row["source"] in ["NPC_POST","STREAM_POST"]:
+		summary.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		summary.max_lines_visible=2
 	button.pressed.connect(func():
 		for other in group.get_buttons(): other.set_pressed_no_signal(other==button)
 		_preview(ui,preview,row))
@@ -670,10 +685,22 @@ static func build(ui,parent: Control) -> void:
 	front.name="NewsFilter_FRONT"
 	_compact_action(front,filter=="FRONT")
 	tools.add_child(front)
-	_filter_menu(ui,tools,"TOPIC",_t(ui,"Темы","Topics"),TOPIC_FILTERS,filter)
+	if Design.width(ui)<1000.0: _filter_menu(ui,tools,"TOPIC",_t(ui,"Темы","Topics"),TOPIC_FILTERS,filter)
 	_filter_menu(ui,tools,"SCOPE",_t(ui,"Лента","Feed"),SCOPE_FILTERS,filter)
 	_filter_menu(ui,tools,"JOURNAL",_t(ui,"Закладки","Library"),JOURNAL_FILTERS,filter)
-	var subtitles := {"FRONT":_t(ui,"Главные события карьеры и мира CS2. Без потока рядовых результатов.","Important career and CS2 stories without routine results."),"STREAMERS":_t(ui,"Личные записи EvilArthas и игровые дневники стримеров.","EvilArthas posts and simulated streamer match diaries."),"FACEIT_RECORDS":_t(ui,"Выдающиеся результаты завершённых матчей · от 35 фрагов.","Standout completed matches · 35+ kills."),"PRO_RECORDS":_t(ui,"Официальные карты, чемпионаты и рейтинги.","Official maps, championships and rankings."),"DM_RECORDS":_t(ui,"Итоги сезонов и лидеры накопленной статистики.","Season results and cumulative career leaders."),"AIM_NEWS":_t(ui,"Завершённые дуэли с крупной победой · 13:0–13:4.","Completed dominant duels · 13:0–13:4.")}
+	if Design.width(ui)>=1000.0:
+		var tabs := HFlowContainer.new()
+		tabs.name="NewsTopicTabs"
+		tabs.add_theme_constant_override("h_separation",5)
+		tabs.add_theme_constant_override("v_separation",4)
+		root.add_child(tabs)
+		for key in TOPIC_FILTERS:
+			var topic_button: Button=ui._button(_short_filter(ui,key),_choose_filter.bind(ui,key),filter==key)
+			topic_button.name="NewsFilter_"+key
+			_compact_action(topic_button,filter==key)
+			topic_button.tooltip_text=_category(ui,key)
+			tabs.add_child(topic_button)
+	var subtitles := {"FRONT":_t(ui,"Главные события карьеры и мира CS2. Без потока рядовых результатов.","Important career and CS2 stories without routine results."),"STREAMERS":_t(ui,"Личные записи, мнения, мемы и реакции стримеров игрового мира.","Posts, opinions, memes and reactions from simulated streamers."),"FACEIT_RECORDS":_t(ui,"Выдающиеся результаты завершённых матчей · от 35 фрагов.","Standout completed matches · 35+ kills."),"PRO_RECORDS":_t(ui,"Официальные карты, чемпионаты и рейтинги.","Official maps, championships and rankings."),"DM_RECORDS":_t(ui,"Итоги сезонов и лидеры накопленной статистики.","Season results and cumulative career leaders."),"AIM_NEWS":_t(ui,"Завершённые дуэли с крупной победой · 13:0–13:4.","Completed dominant duels · 13:0–13:4.")}
 	var query := str(ui.get_meta("news_query",""))
 	var search := LineEdit.new()
 	search.name = "NewsSearch"
@@ -758,7 +785,8 @@ static func build(ui,parent: Control) -> void:
 	var scroll := ScrollContainer.new()
 	scroll.name = "PersonalNewsList"
 	var available_height := clampf(ui.get_viewport_rect().size.y-270.0,240.0,720.0)
-	var natural_height := float(visible.size()*(FEED_ROW_HEIGHT+FEED_GAP)-FEED_GAP)
+	var natural_height := float(maxi(0,visible.size()-1)*FEED_GAP)
+	for row in visible: natural_height+=float(_row_height(row))
 	scroll.custom_minimum_size.y = minf(available_height if wide else 360.0,natural_height)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	feed.add_child(scroll)

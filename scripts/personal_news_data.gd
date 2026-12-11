@@ -2,6 +2,7 @@ extends RefCounted
 const Event = preload("res://scripts/news_event_snapshot.gd")
 const CSMeta = preload("res://scripts/cs_meta.gd")
 const Special = preload("res://scripts/special_npc.gd")
+const StreamJournal = preload("res://scripts/stream_news_journal.gd")
 const LIMIT := 60
 const ARCHIVE_LIMIT := 180
 const SAVED_LIMIT := 50
@@ -184,30 +185,6 @@ static func live_rows(c: Dictionary,include_updates: bool = true,edition: String
 # Read existing settled records only. No RNG, ledger writes or simulated matches.
 static func _topic_rows(c: Dictionary,people: Dictionary,rows: Array,seen: Dictionary,today: int,edition: String) -> void:
 	var all_topics := edition=="UNREAD"
-	if edition=="STREAMERS" or all_topics:
-		for raw in _array(c.get("faceit_players")):
-			var p := _dict(raw)
-			var id := str(p.get("id",""))
-			if id.is_empty() or id==Special.ID or not (bool(p.get("streamer_pack",false)) or p.get("npc_category","")=="STREAMER"): continue
-			var history := _array(p.get("history"))
-			var posted := {}
-			for i in range(history.size()-1,maxi(-1,history.size()-15),-1):
-				var m := _dict(history[i])
-				var day := int(m.get("day",0))
-				if day<maxi(1,today-6) or day>today or posted.has(day) or not m.has("kills"): continue
-				# One simulated match recap per author per three-day cadence, stable on refresh.
-				if posmod(day+int(id.hash()),3)!=0: continue
-				posted[day]=true
-				var k := int(m.get("kills",0))
-				var map_name := str(m.get("map","CS2"))
-				var score := str(m.get("score",""))
-				var variant := posmod(day+id.hash(),5)
-				var good := k>=25
-				var ru_lines := ["Неплохой заход.","Сегодня руки слушаются.","Есть что пересмотреть в записи.","Наконец-то нашёл свой темп.","Надо держать такую форму."] if good else ["Есть над чем работать.","Следующую надо сыграть собраннее.","Не мой лучший день.","Пора разобрать ошибки.","Стабильности пока не хватает."]
-				var en_lines := ["Not a bad run.","Shots are landing today.","Worth watching the demo.","Finally found my rhythm.","Need to keep this form."] if good else ["Still work to do.","Need more focus next time.","Not my best day.","Time to review mistakes.","Consistency is still missing."]
-				var ru := "%s · %d фрагов. %s"%[map_name,k,ru_lines[variant]]
-				var en := "%s · %d kills. %s"%[map_name,k,en_lines[variant]]
-				_add(rows,seen,{"key":"stream:%s:%d"%[id,day],"source":"STREAM_POST","category":"SCENE","day":day,"order":0,"priority":2,"id":id,"person":people.get(id,id),"profile":true,"data":{"kind":"MATCH_RECAP","text":ru,"text_en":en,"map":map_name,"score":score,"kills":k}})
 	if edition=="PRO_RECORDS" or all_topics:
 		var maps := _array(_dict(c.get("pro_stats")).get("maps"))
 		for i in range(maps.size()-1,-1,-1):
@@ -381,6 +358,7 @@ static func capture(c: Dictionary) -> void:
 	var s := _ensure(c)
 	var archive: Dictionary = s["archive"]
 	var today := int(c.get("day",1))
+	StreamJournal.capture(c,s,today)
 	for row in live_rows(c,false):
 		if not _valid(row,today): continue
 		var source := str(row["source"])
@@ -437,6 +415,12 @@ static func collect(c: Dictionary,category: String = "ALL",predicate: Callable =
 	var merged := {}
 	var s := _state(c)
 	var bookmarks := _dict(s.get("saved"))
+	var stream_archive := {}
+	for value in StreamJournal.rows(s):
+		var row := _dict(value)
+		if _valid(row,today):
+			stream_archive[row["key"]]=true
+			merged[row["key"]]=row
 	for value in _dict(s.get("archive")).values():
 		var row := _dict(value)
 		if _valid(row,today): merged[row["key"]] = row
@@ -460,8 +444,9 @@ static func collect(c: Dictionary,category: String = "ALL",predicate: Callable =
 		if row["source"] in ["RIVAL","NPC_POST","STREAM_POST"] and (row.get("id","") in _array(social.get("blocked")) or row.get("id","") in _array(social.get("muted"))): continue
 		if row["source"]=="MAIL" and not live_mail.has(row["key"]) and category!="SAVED": continue
 		if category=="SAVED" and not bookmarks.has(row["key"]): continue
-		if category=="ARCHIVE" and not _dict(s.get("archive")).has(row["key"]): continue
+		if category=="ARCHIVE" and not _dict(s.get("archive")).has(row["key"]) and not stream_archive.has(row["key"]): continue
 		if category=="UNREAD" and read(c,str(row["key"])): continue
+		if category=="ALL" and row["source"]=="STREAM_POST": continue
 		row = row.duplicate(false)
 		row["category"] = _current_category(row,social)
 		if category in buckets and row["category"]!=category: continue
@@ -479,6 +464,7 @@ static func collect(c: Dictionary,category: String = "ALL",predicate: Callable =
 		selected.sort_custom(_sort)
 		return selected
 	if category not in ["ALL","UNREAD"]:
+		if category in ["FACEIT_RECORDS","PRO_RECORDS","AIM_NEWS"]: selected=_editorial_records(selected,category)
 		selected.sort_custom(_sort)
 		return selected.slice(0,24 if category=="FRONT" else (ARCHIVE_LIMIT if category=="ARCHIVE" else LIMIT))
 	for group in buckets.values(): group.sort_custom(_sort)
@@ -488,6 +474,35 @@ static func collect(c: Dictionary,category: String = "ALL",predicate: Callable =
 		for key in ["PERSONAL","CONTACTS","SCENE","UPDATES","PERSONAL"]:
 			if not buckets[key].is_empty() and out.size()<LIMIT: out.append(buckets[key].pop_front())
 		if before==out.size(): break
+	return out
+
+# Daily editorial shortlist, applied only to browsing; search still exposes
+# every retained matching result. Personal results and tournament news survive.
+static func _editorial_records(rows: Array,category: String) -> Array:
+	var candidates: Array = []
+	var out: Array = []
+	var source := {"FACEIT_RECORDS":"NPC_MATCH","PRO_RECORDS":"PRO_RECORD","AIM_NEWS":"AIM_RECORD"}
+	for row in rows:
+		if row["source"]!=source[category] or row["category"]=="PERSONAL": out.append(row)
+		else: candidates.append(row)
+	candidates.sort_custom(func(a,b):
+		if int(a["day"])!=int(b["day"]): return int(a["day"])>int(b["day"])
+		var ad: Dictionary=a["data"]
+		var bd: Dictionary=b["data"]
+		var av := float(ad.get("kills",0)) if category=="FACEIT_RECORDS" else (float(ad.get("rating",0)) if category=="PRO_RECORDS" else -float(ad.get("against",13)))
+		var bv := float(bd.get("kills",0)) if category=="FACEIT_RECORDS" else (float(bd.get("rating",0)) if category=="PRO_RECORDS" else -float(bd.get("against",13)))
+		if not is_equal_approx(av,bv): return av>bv
+		return str(a["key"])<str(b["key"]))
+	var day_counts := {}
+	var authors := {}
+	var cap := 5 if category=="FACEIT_RECORDS" else 4
+	for row in candidates:
+		var day := int(row["day"])
+		var key := "%d:%s"%[day,str(row.get("id",""))]
+		if authors.has(key) or int(day_counts.get(day,0))>=cap: continue
+		authors[key]=true
+		day_counts[day]=int(day_counts.get(day,0))+1
+		out.append(row)
 	return out
 
 # A historical match summary is not a full replay. Only link the actual last
