@@ -90,8 +90,10 @@ static func _reserved(c: Dictionary, external: Array) -> Dictionary:
 	for id in human.get("ids",[])+human.get("party",[]):
 		result[Accounts.owner_id(str(id))] = true
 	var now := (int(c.get("day",1))-1)*1440+int(c.get("calendar",{}).get("minute",0))
+	var life_time=preload("res://scripts/life_activity_time.gd")
 	for person in c.get("faceit_players",[]):
-		if int(person.get("npc_activity",{}).get("aim_until",-1))>now:
+		var activity: Dictionary=person.get("npc_activity",{})
+		if int(activity.get("aim_until",-1))>now or int(activity.get("aim_cup_until",-1))>now or life_time.latest_end(person)>now:
 			result[str(person["id"])] = true
 	var cup: Dictionary = c.get("aim_hub", {}).get("cup", {})
 	if cup.get("status", "") == "ACTIVE":

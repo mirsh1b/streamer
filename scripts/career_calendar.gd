@@ -263,6 +263,7 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 	var aim_window_day := -1
 	var aim_windows: Array = []
 	var forced_until:=LifeTime.latest_end(c)
+	TeamLife.finish_due(c,LifeTime.stamp(int(c["day"]),int(s["minute"])))
 	while remaining>0 or forced_until>LifeTime.stamp(int(c["day"]),int(s["minute"])):
 		var minute := int(s["minute"])
 		var at:=LifeTime.stamp(int(c["day"]),minute)
@@ -271,6 +272,8 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 		if not forced and stop_requested.is_valid() and bool(stop_requested.call()): break
 		var step := mini(maxi(remaining,forced_until-at),1440-minute)
 		if forced: step=mini(step,forced_until-at)
+		var team_finish:=TeamLife.next_finish(c,at)
+		if team_finish>at: step=mini(step,team_finish-at)
 		if minute < CUP_TIME:
 			step = mini(step, CUP_TIME - minute)
 		# A long skip must hit exact registration/open/close times rather than
@@ -301,6 +304,7 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			s["awake_minutes"] = mini(4320,int(s["awake_minutes"])+step)
 			sync_sleep_debt(c)
 		remaining = maxi(0,remaining-step)
+		TeamLife.finish_due(c,at+step)
 		if clock_driven:
 			if tree!=null: await World.Life.advance_personal(c,int(c["day"]),int(s["minute"]),excluded if occupied else [],tree)
 			else: World.Life.advance_personal(c,int(c["day"]),int(s["minute"]),excluded if occupied else [])
@@ -345,8 +349,8 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			if session_kind=="TRAIN": session_allowed=session_allowed and int(s["energy"])>=TRAIN_ENERGY and maxi(int(s["training"]),recent_count(c,"TRAIN"))<MAX_TRAINING and Attributes.remaining_practice(c)>0.00001
 			elif session_kind=="SCRIM": session_allowed=session_allowed and int(s["energy"])>=MATCH_ENERGY
 			var team_result: Dictionary={}
-			if tree!=null: team_result=await TeamLife.advance(c,int(c["day"]),session_allowed,tree)
-			else: team_result=await TeamLife.advance(c,int(c["day"]),session_allowed)
+			if tree!=null: team_result=await TeamLife.advance(c,int(c["day"]),session_allowed,tree,clock_driven)
+			else: team_result=await TeamLife.advance(c,int(c["day"]),session_allowed,null,clock_driven)
 			if not team_result.is_empty():
 				var duration:=int(team_result["minutes"])
 				var training: bool=team_result["kind"]=="TRAIN"

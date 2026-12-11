@@ -9,6 +9,7 @@ const Chemistry = preload("res://scripts/team_chemistry.gd")
 const Injuries = preload("res://scripts/player_injuries.gd")
 const Adaptive = preload("res://scripts/npc_training_plan.gd")
 const Dates = preload("res://scripts/career_dates.gd")
+const LifeTime = preload("res://scripts/life_activity_time.gd")
 const TIME := 1080
 
 static func state(c: Dictionary) -> Dictionary:
@@ -16,6 +17,7 @@ static func state(c: Dictionary) -> Dictionary:
 	var s: Dictionary=c["team_life"]
 	if not s.get("plan") is Dictionary: s["plan"]={}
 	if not s.get("teams") is Dictionary: s["teams"]={}
+	if not s.get("pending_sessions") is Array: s["pending_sessions"]=[]
 	return s
 
 static func own_key(c: Dictionary) -> String:
@@ -190,7 +192,70 @@ static func scrim_report(result: Dictionary,side: int,opponent: String) -> Dicti
 	board.sort_custom(func(a,b):return float(a["rating"])>float(b["rating"]))
 	return {"map":str(result["map"]),"opponent":opponent,"won":bool(result["won"])==(side==0),"own":int(result["our_score"] if side==0 else result["enemy_score"]),"enemy":int(result["enemy_score"] if side==0 else result["our_score"]),"board":board}
 
-static func advance(c: Dictionary,day: int,allow_human: bool,tree: SceneTree=null) -> Dictionary:
+# Result settlement is separate from reserving the participants. Store only
+# actual match evidence required by training, chemistry and the scrim report.
+static func _settle_training(c: Dictionary,t: Dictionary,day: int) -> void:
+	for id in t["ids"]:
+		var person: Dictionary=c if id=="you" else A.owner(c,str(id))
+		if person.is_empty(): continue
+		var role:=str(t["roles"][id])
+		for n in range(3):
+			var credit:=Attr.train_npc(person,role,1.0,day)
+			if credit>0.0: Roles.train(Roles.player_data(c) if id=="you" else person,role,0.9*Attr.practice_quality(person)*credit/float(Attr.SOURCE_UNITS["ROLE"]))
+		Form.update(person,"TRAIN",day,1.0,false,24,id!="you",480,90)
+		Adaptive.practice(person,day,90)
+	remember(c,t,day,"TRAIN","90 min")
+	AccountSuspicion.team_conversation(c,t["ids"],"practice:%s:%d"%[str(t["key"]),day],day)
+
+static func _settle_scrim(c: Dictionary,teams: Array,result: Dictionary,round_count: int,day: int) -> void:
+	var map_name:=str(result["map"])
+	for row in result["scoreboard"]:
+		var id:=str(row["id"])
+		var person: Dictionary=c if id=="you" else A.owner(c,id)
+		if person.is_empty(): continue
+		var won: bool=bool(result["won"])==(int(row["team"])==0)
+		Attr.practice(person,map_name,str(row["role"]),float(row["rating"]),id!="you","TEAM",round_count,day)
+		Roles.experience(Roles.player_data(c) if id=="you" else person,str(row["role"]),0.35)
+		Form.update(person,"MATCH",day,float(row["rating"]),won,round_count,id!="you")
+	Chemistry.record(c,result,day)
+	remember(c,teams[0],day,"SCRIM","%s · %d:%d"%[map_name,result["our_score"],result["enemy_score"]],scrim_report(result,0,str(teams[1]["key"])))
+	remember(c,teams[1],day,"SCRIM","%s · %d:%d"%[map_name,result["enemy_score"],result["our_score"]],scrim_report(result,1,str(teams[0]["key"])))
+	for t in teams:
+		AccountSuspicion.team_conversation(c,t["ids"],"scrim:%s:%d"%[str(t["key"]),day],day)
+
+static func _compact_scrim(result: Dictionary) -> Dictionary:
+	var compact: Dictionary={}
+	for key in ["map","scoreboard","won","our_score","enemy_score","chemistry_evidence","incidents","round_balance_model","chemistry_recorded"]:
+		if result.has(key): compact[key]=result[key]
+	compact["lobby"]={"chemistry":result.get("lobby",{}).get("chemistry",{})}
+	return compact.duplicate(true)
+
+static func next_finish(c: Dictionary,at: int) -> int:
+	var next:=LifeTime.NONE
+	for job in c.get("team_life",{}).get("pending_sessions",[]):
+		if not job is Dictionary: continue
+		var end:=int(job.get("end",LifeTime.NONE))
+		if end>at and (next==LifeTime.NONE or end<next): next=end
+	return next
+
+static func finish_due(c: Dictionary,at: int) -> void:
+	var pending: Array=c.get("team_life",{}).get("pending_sessions",[])
+	if pending.is_empty(): return
+	# All job completion is synchronous. Keep unfinished jobs across save/load
+	# and midnight; an already completed job is removed exactly once.
+	pending.sort_custom(func(a,b):return int(a.get("end",LifeTime.NONE))<int(b.get("end",LifeTime.NONE)))
+	while not pending.is_empty():
+		var job: Dictionary=pending[0]
+		if int(job.get("end",LifeTime.NONE))>at: break
+		var day:=int(job["day"])
+		var teams: Array=job["teams"]
+		if str(job["kind"])=="TRAIN":
+			for t in teams: _settle_training(c,t,day)
+		elif str(job["kind"])=="SCRIM":
+			_settle_scrim(c,teams,job["result"],int(job["round_count"]),day)
+		pending.pop_front()
+
+static func advance(c: Dictionary,day: int,allow_human: bool,tree: SceneTree=null,defer_settlement: bool=false) -> Dictionary:
 	var p: Dictionary=state(c)["plan"]
 	if int(p.get("day",0))!=day or bool(p.get("settled",false)): return {}
 	p["settled"]=true
@@ -198,6 +263,7 @@ static func advance(c: Dictionary,day: int,allow_human: bool,tree: SceneTree=nul
 	var activity=load("res://scripts/npc_activity.gd")
 	var live: Array=world.live_ids(c)
 	var human_result: Dictionary={}
+	var pending: Array=state(c)["pending_sessions"]
 	for session in p["sessions"]:
 		if tree!=null: await tree.process_frame
 		var teams: Array=session["teams"]
@@ -219,17 +285,13 @@ static func advance(c: Dictionary,day: int,allow_human: bool,tree: SceneTree=nul
 			for t in teams:
 				for id in t["ids"]:
 					var person: Dictionary=c if id=="you" else A.owner(c,str(id))
-					var role:=str(t["roles"][id])
-					for n in range(3):
-						var credit:=Attr.train_npc(person,role,1.0,day)
-						if credit>0.0: Roles.train(Roles.player_data(c) if id=="you" else person,role,0.9*Attr.practice_quality(person)*credit/float(Attr.SOURCE_UNITS["ROLE"]))
-					Form.update(person,"TRAIN",day,1.0,false,24,id!="you",480,90)
-					Adaptive.practice(person,day,90)
-					if id=="you": activity.LifeTime.reserve(c,day,TIME,90,"TEAM PRACTICE")
+					if id=="you": LifeTime.reserve(c,day,TIME,90,"TEAM PRACTICE")
 					else: activity.reserve_activity(person,day,TIME,90,"TEAM PRACTICE")
 					p["ends"][id]=TIME+90
-				remember(c,t,day,"TRAIN","90 min")
-				AccountSuspicion.team_conversation(c,t["ids"],"practice:%s:%d"%[str(t["key"]),day],day)
+			if defer_settlement:
+				pending.append({"kind":"TRAIN","day":day,"end":LifeTime.stamp(day,TIME+90),"teams":teams.duplicate(true)})
+			else:
+				for t in teams: _settle_training(c,t,day)
 			if human: human_result={"kind":"TRAIN","minutes":90}
 		else:
 			var ours: Array=lineups[0]
@@ -249,16 +311,9 @@ static func advance(c: Dictionary,day: int,allow_human: bool,tree: SceneTree=nul
 			activity.reserve_roster(c,result["scoreboard"],day,TIME,duration,"TEAM PRACTICE")
 			for row in result["scoreboard"]:
 				p["ends"][str(row["id"])]=TIME+duration
-				var id:=str(row["id"])
-				var person: Dictionary=c if id=="you" else A.owner(c,id)
-				var won: bool=bool(result["won"])==(int(row["team"])==0)
-				Attr.practice(person,map_name,str(row["role"]),float(row["rating"]),id!="you","TEAM",result["rounds"].size(),day)
-				Roles.experience(Roles.player_data(c) if id=="you" else person,str(row["role"]),0.35)
-				Form.update(person,"MATCH",day,float(row["rating"]),won,result["rounds"].size(),id!="you")
-			Chemistry.record(c,result,day)
-			remember(c,teams[0],day,"SCRIM","%s · %d:%d"%[map_name,result["our_score"],result["enemy_score"]],scrim_report(result,0,str(teams[1]["key"])))
-			remember(c,teams[1],day,"SCRIM","%s · %d:%d"%[map_name,result["enemy_score"],result["our_score"]],scrim_report(result,1,str(teams[0]["key"])))
-			for t in teams:
-				AccountSuspicion.team_conversation(c,t["ids"],"scrim:%s:%d"%[str(t["key"]),day],day)
+			var round_count: int=result["rounds"].size()
+			if defer_settlement:
+				pending.append({"kind":"SCRIM","day":day,"end":LifeTime.stamp(day,TIME+duration),"teams":teams.duplicate(true),"round_count":round_count,"result":_compact_scrim(result)})
+			else: _settle_scrim(c,teams,result,round_count,day)
 			if human: human_result={"kind":"SCRIM","minutes":duration,"map":map_name,"score":"%d:%d"%[result["our_score"],result["enemy_score"]]}
 	return human_result
