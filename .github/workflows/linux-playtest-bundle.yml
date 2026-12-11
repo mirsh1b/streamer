@@ -21,6 +21,7 @@ on:
       - 'scripts/npc_activity.gd'
       - 'scripts/npc_training_plan.gd'
       - 'scripts/team_life.gd'
+      - 'scripts/real_player_birthdays.gd'
       - 'mockups/**'
       - 'tests/compile_all.gd'
       - 'tests/active_career_audit.gd'
