@@ -1,4 +1,6 @@
-# From faceit to legend Launcher
+# NEXT ROUND Launcher v2
+
+Версия продукта — v2 (config/version в project.godot); номер сборки остаётся монотонным и задаётся CI. Манифест содержит необязательное поле product_major только для отображения. Технический указатель релиза nr-launcher-v1 сохраняется для совместимости: установленный v1 получает v2 по существующему адресу, без переустановки игры и переноса сохранений. Папки данных, имя EXE, формат манифеста и проверка SHA-256 не меняются.
 
 Windows x64, отдельный Godot 4.7.2 проект в launcher/app. Игровые сохранения остаются в стандартном user:// NEXT ROUND, не в каталоге лаунчера.
 - Сборка лаунчера: workflow Windows launcher, артефакт NextRoundLauncher.exe и prerelease.

@@ -112,6 +112,7 @@ func _ready() -> void:
 		return
 	if OS.has_environment("NR_LAUNCHER_TEST"): print("LAUNCHER DIAGNOSTICS data=",OS.get_user_data_dir()," root=",U.root()," args=",args)
 	get_window().min_size = Vector2i(960,540)
+	get_window().title="NEXT ROUND Launcher "+_self_product_version()
 	local = U.installed()
 	news_cache = News.snapshot(U.read("user://release-news.json"))
 	var saved_patch := U.read(U.state_path("pending-update.json"))
@@ -187,6 +188,11 @@ func _self_supported() -> bool:
 
 func _self_number() -> int:
 	return Build.NUMBER
+
+func _self_product_version() -> String:
+	# Product identity is independent of CI's monotonic build sequence.
+	var version := str(ProjectSettings.get_setting("application/config/version","2.0"))
+	return "v"+version.get_slice(".",0)
 
 func _self_target() -> String:
 	return OS.get_executable_path()
@@ -462,8 +468,12 @@ func build() -> void:
 		set_button_icon(item,nav_icons[i],18)
 		nav_skin(item,i==0)
 		nav.append(item)
-	self_version = label("Лаунчер · v1",Rect2(1240,28,360,25),16,MUTED,true)
-	self_version.tooltip_text="Внутренняя сборка №%d"%_self_number()
+	self_version = label("Лаунчер · "+_self_product_version(),Rect2(1240,28,270,25),16,WHITE,true)
+	self_version.name="LauncherProductVersion"
+	self_version.tooltip_text="Версия продукта: "+_self_product_version()+" · Внутренняя сборка №%d"%_self_number()
+	var edition := panel(Rect2(1518,27,87,27),"332219","8e502c")
+	var edition_label := label(_self_product_version().to_upper(),Rect2(4,1,79,25),15,Color("ffb783"),true,edition)
+	edition_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	self_button = button("↻  Обновить лаунчер",Rect2(1240,56,365,40),self_action)
 	self_button.name = "UpdateLauncher"
 	var home_first := get_child_count()
@@ -639,7 +649,8 @@ func build() -> void:
 		if node!=null: home_controls.append(node)
 	var footer := panel(Rect2(40,878,1584,22),"0d1014","252933")
 	label("NEXT ROUND  /  ЛОКАЛЬНАЯ КАРЬЕРА",Rect2(12,1,640,20),12,MUTED,true,footer)
-	var footer_build := label("v1  ·  Сборка №%d"%_self_number(),Rect2(650,1,420,20),12,MUTED,false,footer)
+	var footer_build := label("%s  ·  Сборка №%d"%[_self_product_version(),_self_number()],Rect2(650,1,420,20),12,MUTED,false,footer)
+	footer_build.name="LauncherFooterVersion"
 	footer_build.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	var footer_help := label("Tab — навигация   ·   Esc — главная",Rect2(1072,1,500,20),12,MUTED,false,footer)
 	footer_help.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
@@ -951,7 +962,8 @@ func refresh() -> void:
 	refresh_hero_state(installed_ok,remote_ok,same_build)
 	var locked := busy or _game_running()
 	self_button.disabled = locked or not _self_supported()
-	self_button.text = "↻  Обновить лаунчер v1" if self_available() else "↻  Обновить лаунчер"
+	var target_version := SelfUpdate.product_label(self_remote)
+	self_button.text = ("↻  Обновить до "+target_version if not target_version.is_empty() and target_version!=_self_product_version() else "↻  Обновить лаунчер") if self_available() else "↻  Проверить лаунчер"
 	self_button.tooltip_text = self_status if not self_status.is_empty() else "Проверить обновление самого лаунчера"
 	self_button.add_theme_stylebox_override("normal",style(ORANGE if self_available() else Color("191b20"),Color("ff863e") if self_available() else Color("343740")))
 	# A missing/corrupt install has an actionable Play response, never a silent button.
@@ -1002,7 +1014,8 @@ func check_self(manual: bool = false) -> bool:
 		var parsed = JSON.parse_string(response[3].get_string_from_utf8())
 		if SelfUpdate.valid(parsed): self_remote = parsed
 		else: log_download("Проверка лаунчера: некорректный манифест")
-	self_status = "Доступно обновление лаунчера" if self_available() else ("Лаунчер актуален" if not self_remote.is_empty() else "Не удалось проверить версию лаунчера")
+	var target_version := SelfUpdate.product_label(self_remote)
+	self_status = ("Доступно обновление лаунчера"+(" · "+target_version if not target_version.is_empty() else "")) if self_available() else ("Лаунчер актуален" if not self_remote.is_empty() else "Не удалось проверить версию лаунчера")
 	if self_available() and int(self_remote["number"])==int(settings.get("self_failed_number",0)):
 		self_status = "Предыдущая попытка не удалась · можно повторить вручную"
 	if manual and before_launch==launch_serial and not _game_running(): status.text = self_status

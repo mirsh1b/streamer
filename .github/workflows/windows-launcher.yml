@@ -224,9 +224,14 @@ jobs:
           set -euo pipefail
           # Each downloaded binary has its own immutable tag; update pointer last.
           immutable=$(python -c 'import json; print(json.load(open("dist/launcher-manifest.json"))["tag"])')
+          major=$(python -c 'import json; print(int(json.load(open("dist/launcher-manifest.json"))["product_major"]))')
+          [[ "$major" =~ ^[1-9][0-9]{0,2}$ ]]
+          title="NEXT ROUND Launcher v$major"
+          notes="Windows x64 launcher v$major. Build: $GITHUB_SHA. Unsigned executable; game updates come from tested Stable releases."
           if ! gh release view "$immutable" >/dev/null 2>&1; then
-            gh release create "$immutable" dist/NextRoundLauncher.exe dist/NextRoundLauncher.exe.gz --target main --prerelease --latest=false --title "NEXT ROUND Launcher build $GITHUB_RUN_NUMBER"
+            gh release create "$immutable" dist/NextRoundLauncher.exe dist/NextRoundLauncher.exe.gz --target main --prerelease --latest=false --title "$title · build $GITHUB_RUN_NUMBER"
           fi
+          # Preserve the endpoint already embedded in every v1 installation.
           tag=nr-launcher-v1
           mkdir -p "$RUNNER_TEMP/previous-launcher"
           if gh release download "$tag" --pattern launcher-manifest.json --dir "$RUNNER_TEMP/previous-launcher" >/dev/null 2>&1; then
@@ -235,9 +240,9 @@ jobs:
           fi
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" dist/NextRoundLauncher.exe dist/launcher-preview.png --clobber
-            gh release edit "$tag" --notes "Windows x64 launcher. Build: $GITHUB_SHA. Unsigned executable; game updates come from tested Stable releases."
+            gh release edit "$tag" --title "$title" --notes "$notes"
           else
-            gh release create "$tag" dist/NextRoundLauncher.exe dist/launcher-preview.png --target main --prerelease --latest=false --title "NEXT ROUND Launcher" --notes "Windows x64 launcher. Build: $GITHUB_SHA. Unsigned executable; game updates come from tested Stable releases."
+            gh release create "$tag" dist/NextRoundLauncher.exe dist/launcher-preview.png --target main --prerelease --latest=false --title "$title" --notes "$notes"
           fi
           gh release upload "$tag" dist/launcher-manifest.json --clobber
           # Verify the actual published pointer, not just a successful upload.
@@ -247,7 +252,7 @@ jobs:
           gh release view "$tag" --json assets --jq '.assets[].name' | grep -Fx NextRoundLauncher.exe
           gh release view "$immutable" --json assets --jq '.assets[].name' | grep -Fx NextRoundLauncher.exe.gz
           {
-            echo "## Verified launcher publication"
+            echo "## Verified launcher v$major publication"
             echo "Build: $GITHUB_RUN_NUMBER ($GITHUB_SHA)"
             echo "Download: https://github.com/$GH_REPO/releases/download/$tag/NextRoundLauncher.exe"
           } >> "$GITHUB_STEP_SUMMARY"

@@ -3,7 +3,14 @@ const U = preload("res://updater.gd")
 const BUILD = preload("res://build_version.gd")
 const Cleanup = preload("res://self_update_cleanup.gd")
 const JOBS := "user://launcher_updates"
+# Stable compatibility URL: released v1 clients already request this path.
+# The displayed product version may change; do not rename this pointer.
 const POINTER := "download/nr-launcher-v1/launcher-manifest.json"
+
+static func product_label(m: Dictionary) -> String:
+	# Optional display metadata only: old manifests still validate and update.
+	var major: Variant=m.get("product_major")
+	return "v%d"%int(major) if positive_int(major,999) else ""
 
 static func valid(m: Variant) -> bool:
 	if not m is Dictionary: return false
