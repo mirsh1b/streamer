@@ -229,10 +229,13 @@ func _write_disk(absolute: String, career: Dictionary) -> bool:
 	# Promote it even when an older backup exists before reusing the temp path.
 	var primary_exists := FileAccess.file_exists(absolute)
 	var primary_valid := false
+	var verified_primary_digest := ""
 	if primary_exists:
 		var known := str(_verified_primary_digests.get(absolute,""))
 		primary_valid = not known.is_empty() and FileAccess.get_sha256(absolute)==known
-		if not primary_valid:
+		if primary_valid:
+			verified_primary_digest=known
+		else:
 			primary_valid = not _read(absolute).is_empty()
 	# Do not overwrite a newer verified interrupted write with a fresh temp.
 	# Keep it as a fallback even if the next checkpoint fails before commit.
@@ -251,6 +254,7 @@ func _write_disk(absolute: String, career: Dictionary) -> bool:
 			# Atomic replacement: if the OS refuses, leave both originals intact.
 			if DirAccess.rename_absolute(temp,absolute)!=OK: return false
 			_verified_primary_digests[absolute]=pending_digest
+			verified_primary_digest=pending_digest
 		elif DirAccess.rename_absolute(temp,backup)!=OK:
 			return false
 	# Preserve floating-point match inputs exactly for seeded LIVE replay.
@@ -280,7 +284,11 @@ func _write_disk(absolute: String, career: Dictionary) -> bool:
 			# Copy into a separate file first. A full disk/interrupted copy
 			# must never truncate the last valid backup in place.
 			var backup_stage := backup+".tmp"
-			var primary_digest := FileAccess.get_sha256(absolute)
+			# Reuse this write's freshly verified digest, never just size/mtime.
+			# The independent hash of the staged copy remains mandatory.
+			# If the original changed during serialization, fail safely and
+			# leave the new verified temporary checkpoint recoverable.
+			var primary_digest := verified_primary_digest if not verified_primary_digest.is_empty() else FileAccess.get_sha256(absolute)
 			if primary_digest.is_empty() or DirAccess.copy_absolute(absolute,backup_stage)!=OK or FileAccess.get_sha256(backup_stage)!=primary_digest or DirAccess.rename_absolute(backup_stage,backup)!=OK:
 				DirAccess.remove_absolute(backup_stage)
 				# A failed backup rotation must never discard the new checkpoint.
