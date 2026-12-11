@@ -64,14 +64,14 @@ static func date_text(day: int) -> String:
 
 # A display-only weekday: raw timestamps remain compatible with old saves,
 # history and any code that parses the existing date/time format.
-static func weekday_text(day: int, language: String = "en") -> String:
-	var names := ["Пн","Вт","Ср","Чт","Пт","Сб","Вс"] if language=="ru" else ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]
+static func weekday_text(day: int, _language: String = "ru") -> String:
+	var names := ["Пн","Вт","Ср","Чт","Пт","Сб","Вс"]
 	return names[Dates.weekday(maxi(1,day))]
 
-static func display_date(day: int, language: String = "en") -> String:
+static func display_date(day: int, language: String = "ru") -> String:
 	return weekday_text(day,language)+" · "+date_text(day)
 
-static func display_stamp(c: Dictionary, language: String = "en") -> String:
+static func display_stamp(c: Dictionary, language: String = "ru") -> String:
 	return display_date(int(c.get("day",1)),language)+"  "+clock_text(int(state(c)["minute"]))
 
 static func stamp(c: Dictionary) -> String:
