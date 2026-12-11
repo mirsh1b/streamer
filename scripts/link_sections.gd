@@ -508,63 +508,32 @@ static func _link_busy(ui) -> bool:
 	return ui._faceit_account_busy()
 
 static func _link_eligible(c: Dictionary,slot: String) -> bool:
-	var owned: Dictionary=Accounts.state(c)["own"]
-	var raw: Variant=owned.get(slot)
-	if not raw is Dictionary: return false
-	var uid: Variant=raw.get("account_uid")
-	if not uid is String or str(uid).strip_edges().is_empty() or raw.get("owner","")!="you" or bool(raw.get("locked",false)): return false
-	# A borrowed account can appear in the local inventory. It is not ours.
-	var service: Variant=c.get("darknet_service",{})
-	if not service is Dictionary: return false
-	var active: Variant=service.get("active",{})
-	if not active is Dictionary: return false
-	if not active.is_empty() and (str(active.get("uid",""))==uid or str(active.get("slot",""))==slot): return false
-	var workers: Variant=service.get("npc_active",{})
-	if not workers is Dictionary: return false
-	for contract in workers.values():
-		if not contract is Dictionary: return false
-		if str(contract.get("uid",""))==uid: return false
-	var seen:=0
-	for other in owned.values():
-		if other is Dictionary and other.get("account_uid")==uid: seen+=1
-	return seen==1
+	var account: Variant=Accounts.state(c)["own"].get(slot)
+	return account is Dictionary and account.get("account_uid") is String and LinkConnections.eligible(c,"you",slot,account["account_uid"])
 
 static func _link_connected(c: Dictionary,slot: String) -> bool:
-	if not _link_eligible(c,slot): return false
-	var account: Dictionary=Accounts.state(c)["own"][slot]
-	return account.get("link_private_uid","")==account["account_uid"]
+	Accounts.state(c)
+	return LinkConnections.own_connected(c,slot)
 
 static func _link_change(ui,slot: String,expected_uid: String,connect: bool) -> void:
 	if _link_busy(ui): return
 	var c: Dictionary=ui.career
-	var inventory: Dictionary=Accounts.state(c)["own"]
-	var account: Variant=inventory.get(slot)
-	if not account is Dictionary or account.get("account_uid","")!=expected_uid: return
-	if connect:
-		if not Channels.state(c)["registered"] or not _link_eligible(c,slot) or not ui._faceit_can_resume() or Accounts.active_id(c)!=slot: return
-		account["link_private_uid"]=expected_uid
-	else:
-		account.erase("link_private_uid")
-		account.erase("link_public_uid")
-	ui._save_faceit_social()
+	Accounts.state(c)
+	if connect and not ui._faceit_can_resume(): return
+	if LinkConnections.change_own(c,slot,expected_uid,"CONNECT" if connect else "DISCONNECT"):
+		ui._save_faceit_social()
 
 static func _link_publish(ui,slot: String,expected_uid: String,publish: bool) -> void:
 	if _link_busy(ui): return
 	var c: Dictionary=ui.career
-	var account: Variant=Accounts.state(c)["own"].get(slot)
-	if not account is Dictionary or account.get("account_uid","")!=expected_uid: return
-	if publish:
-		if not Channels.state(c)["registered"] or not _link_connected(c,slot) or not ui._faceit_can_resume() or Accounts.active_id(c)!=slot: return
-		account["link_public_uid"]=expected_uid
-	else:
-		account.erase("link_public_uid")
-	ui._save_faceit_social()
+	Accounts.state(c)
+	if publish and not ui._faceit_can_resume(): return
+	if LinkConnections.change_own(c,slot,expected_uid,"PUBLISH" if publish else "HIDE"):
+		ui._save_faceit_social()
 
 static func faceit_connection(c: Dictionary,profile: Dictionary) -> bool:
-	var id := str(profile.get("id",""))
-	if id=="you":
-		return bool(Channels.state(c)["registered"]) and Accounts.signed_in(c) and _link_connected(c,Accounts.active_id(c))
-	return LinkConnections.npc_connected(profile)
+	Accounts.state(c)
+	return LinkConnections.visible(c,profile)
 
 static func _identity_banner(index: int,design: int=0) -> Texture2D:
 	index=clampi(index,0,LINK_ACCENTS.size()-1)
@@ -904,7 +873,7 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	other_modes.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	other_modes.add_theme_constant_override("separation",10)
 	cards.add_child(other_modes)
-	if LinkConnections.npc_connected(p):
+	if LinkConnections.public_npc(ui.career,p):
 		var face_rating: Variant=p.get("elo",null)
 		var rating_row := HBoxContainer.new()
 		face.add_child(rating_row)
@@ -922,7 +891,7 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	else:
 		label(face,loc(ui,"FACEIT не привязан","FACEIT not linked"),14,MUTED)
 	_mode_connections(ui,other_modes,id,p)
-	if LinkConnections.npc_connected(p) and Accounts.signed_in(ui.career): _guide_personal(ui,parent,id)
+	if LinkConnections.public_npc(ui.career,p) and Accounts.signed_in(ui.career): _guide_personal(ui,parent,id)
 	var bio_data: Dictionary=load("res://scripts/player_bio.gd").describe(p,str(ui.ui_language))
 	var bio_text := str(bio_data.get("text","")).strip_edges()
 	if not bio_text.is_empty() and str(bio_data.get("kind",""))!="PRIVATE":
