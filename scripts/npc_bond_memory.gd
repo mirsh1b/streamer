@@ -27,12 +27,12 @@ static func _append(person: Dictionary,peer: Dictionary,day: int,kind: String) -
 	life[HISTORY]=rows
 
 static func observe(a: Dictionary,b: Dictionary,day: int,before: Dictionary,after: Dictionary,reason: String) -> void:
-	var from := str(before.get("status",""))
-	var to := str(after.get("status",""))
+	var old_status := str(before.get("status",""))
+	var new_status := str(after.get("status",""))
 	var kind := ""
-	if from!=to and to=="FRIEND":
-		kind="RECONCILED" if from=="FORMER" else "FRIENDSHIP"
-	elif from=="FRIEND" and to=="FORMER":
+	if old_status!=new_status and new_status=="FRIEND":
+		kind="RECONCILED" if old_status=="FORMER" else "FRIENDSHIP"
+	elif old_status=="FRIEND" and new_status=="FORMER":
 		kind="DRIFTED" if reason=="REVIEW" else "SEPARATED"
 	elif int(before.get("tension",0))<55 and int(after.get("tension",0))>=55:
 		kind="STRAINED"
