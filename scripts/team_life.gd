@@ -160,9 +160,9 @@ static func completed_this_week(c: Dictionary,key: String,day: int,kind: String)
 		if event.get("kind","")==kind: return true
 	return false
 
-static func plan(c: Dictionary,day: int,clocked: bool=false) -> void:
+static func plan(c: Dictionary,day: int,clocked: bool=false,rebuild: bool=false) -> void:
 	var s:=state(c)
-	if int(s["plan"].get("day",0))==day: return
+	if int(s["plan"].get("day",0))==day and not rebuild: return
 	var p: Dictionary={"day":day,"sessions":[],"by_person":{},"reserved":{},"ends":{},"settled":false}
 	s["plan"]=p
 	var activity=load("res://scripts/npc_activity.gd")
