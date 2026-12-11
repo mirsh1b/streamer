@@ -265,18 +265,34 @@ static func build(parent: Control,data: Dictionary,series: Array,day: int,ru: bo
 		var emblem := Art.view(Art.logo(champion),Vector2(86,86))
 		emblem.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
 		winner.add_child(emblem)
-	var champion_title := text(winner,champion if not champion.is_empty() else "—",32,GOLD,true)
-	champion_title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	if ui!=null and not champion.is_empty():
+		var champion_link: Button=ui._button(champion,Callable(ui,"_open_club_page").bind(champion),false)
+		champion_link.name="CupChampionTeamLink"
+		champion_link.custom_minimum_size.y=44
+		champion_link.add_theme_font_size_override("font_size",26)
+		champion_link.add_theme_color_override("font_color",GOLD)
+		champion_link.tooltip_text="Открыть страницу чемпиона"
+		TeamBackdrops.button(champion_link,champion)
+		winner.add_child(champion_link)
+	else:
+		var champion_title:=text(winner,champion if not champion.is_empty() else "—",32,GOLD,true)
+		champion_title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	var runner := str(data.get("runner_up",""))
 	if not runner.is_empty():
 		Design.separator(winner)
 		text(winner,words(ru,"2 МЕСТО","RUNNER-UP"),12,MUTED)
-		team(winner,runner,INK,30)
+		team(winner,runner,INK,30,ui)
 	var mvp := str(data.get("mvp",""))
 	if not mvp.is_empty():
 		var award := surface(final_col,LINE,Color("#1e2935"),10)
 		text(award,"MVP",12,GOLD)
-		text(award,mvp,21,INK,true)
+		var mvp_id:=str(data.get("mvp_id",""))
+		if ui!=null and not mvp_id.is_empty():
+			var mvp_link: Button=ui._profile_button(mvp_id,mvp,30,0)
+			mvp_link.name="CupMVPProfileLink"
+			award.add_child(mvp_link)
+		else:
+			text(award,mvp,21,INK,true)
 		if data.has("rating"): text(award,"%.2f RTG"%float(data["rating"]),17,GOLD)
 
 static func open_event(ui, data: Dictionary, series: Array, day: int) -> void:
