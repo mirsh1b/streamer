@@ -573,7 +573,7 @@ static func _link_social(ui, state: Dictionary, guest: bool = false) -> void:
 	var root := HBoxContainer.new()
 	root.name = "LinkWorkspace"
 	root.add_theme_constant_override("separation",10)
-	root.custom_minimum_size.y = maxf(500.0,ui.get_viewport_rect().size.y-170.0)
+	root.custom_minimum_size.y = maxf(320.0,ui.page_scroll.size.y-16.0)
 	ui.page_container.add_child(root)
 	var nav_scroll := ScrollContainer.new()
 	nav_scroll.custom_minimum_size.x = 218
@@ -829,7 +829,7 @@ static func _social_workspace(ui, s: Dictionary, contacts: Array, parent: Contro
 	left.add_child(results)
 	var list := ItemList.new()
 	list.name = "SocialContactList"
-	list.custom_minimum_size = Vector2(0, 300 if link else 210)
+	list.custom_minimum_size = Vector2(0, clampf(ui.page_scroll.size.y*0.42,160.0,380.0) if link else clampf(ui.page_scroll.size.y*0.34,140.0,300.0))
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list.fixed_icon_size = Vector2i(42,42) if link else Vector2i(26,26)
 	list.max_columns = 1
@@ -850,7 +850,7 @@ static func _social_workspace(ui, s: Dictionary, contacts: Array, parent: Contro
 		list.hide()
 		var cards_scroll := ScrollContainer.new()
 		cards_scroll.name="LinkContactScroll"
-		cards_scroll.custom_minimum_size.y=300
+		cards_scroll.custom_minimum_size.y=clampf(ui.page_scroll.size.y*0.42,160.0,380.0)
 		cards_scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
 		cards_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 		left.add_child(cards_scroll)
@@ -1150,7 +1150,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		var scroll := ScrollContainer.new()
 		scroll.name="SocialChatHistory"
 		scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
-		scroll.custom_minimum_size.y=255
+		scroll.custom_minimum_size.y=clampf(ui.page_scroll.size.y*0.42,160.0,420.0)
 		scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 		chat.add_child(scroll)
 		var link_log := VBoxContainer.new()
