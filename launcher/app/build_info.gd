@@ -64,7 +64,28 @@ static func installed_display(local: Dictionary, published: Dictionary) -> Dicti
 		var current: Dictionary=published["files"][name]
 		if int(old["size"])!=int(current["size"]) or old["sha256"]!=current["sha256"]:
 			return local
-	return published
+	# Preserve known installed export provenance when identical bytes were
+	# published from a different run. Only fill missing display metadata.
+	var display := published.duplicate(true)
+	var installed_info := metadata(local)
+	if int(installed_info["build_number"])>0:
+		display["build_number"]=installed_info["build_number"]
+		var installed_time := str(installed_info["built_at"])
+		if date_text(installed_time)!="Время сборки неизвестно":
+			display["built_at"]=installed_time
+		elif int(installed_info["build_number"])!=int(metadata(published)["build_number"]):
+			display["built_at"]=""
+	return display
+
+# Public release and Windows export have independent numbering sequences.
+static func exe_caption(m: Dictionary) -> String:
+	var n := int(metadata(m)["build_number"])
+	return "EXE №%d"%n if n>0 else "EXE: неизвестен"
+
+static func stable_caption(m: Dictionary) -> String:
+	var stable := int(metadata(m)["stable_number"])
+	var headline := "Stable №%d"%stable if stable>0 else title(m)
+	return headline+"\n"+date_text(str(metadata(m)["built_at"]))
 
 static func caption(m: Dictionary) -> String:
 	return title(m)+"\n"+date_text(str(metadata(m)["built_at"]))
@@ -73,4 +94,4 @@ static func tooltip(m: Dictionary) -> String:
 	var info := metadata(m)
 	var n := int(info["build_number"])
 	var technical := "№%d"%n if n>0 else "неизвестен"
-	return caption(m)+"\nКоммит: "+str(m.get("commit",""))+"\nТехническая сборка EXE: "+technical+"\nВремя завершения экспорта (UTC+3). Номер версии игры присваивается при публикации Stable."
+	return stable_caption(m)+"\nКоммит: "+str(m.get("commit",""))+"\nТехническая сборка EXE: "+technical+"\nВремя завершения экспорта (UTC+3). Номер версии игры присваивается при публикации Stable."
