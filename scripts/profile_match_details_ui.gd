@@ -11,6 +11,7 @@ const UI = preload("res://scripts/interface_ui.gd")
 const Badge = preload("res://scripts/faceit_level_badge.gd")
 const NewsBoard = preload("res://scripts/news_match_scoreboard.gd")
 const Calendar = preload("res://scripts/career_calendar.gd")
+const MatchDate = preload("res://scripts/match_datetime.gd")
 const Analysis = preload("res://scripts/profile_match_analysis_ui.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Archive = preload("res://scripts/profile_match_archive.gd")
@@ -170,13 +171,17 @@ static func _cell(ui,grid: GridContainer,message: String,width: int,tint: Color,
 	return l
 
 static func _date_line(ui,card: Dictionary,entry: Dictionary) -> String:
-	var stamp: Variant=card.get("finished_at",entry.get("finished_at"))
-	if (stamp is int or stamp is float) and is_finite(float(stamp)) and float(stamp)>=0.0 and float(stamp)<1000000000.0:
-		var day := floori(float(stamp)/1440.0)+1
-		return "Завершён: %s · %s"%[Calendar.date_text(day),Calendar.clock_text(int(stamp)%1440)]
-	var day: Variant=entry.get("day",card.get("day"))
-	var caption := Analysis._history_date({"day":day}) if Analysis.number(day) else "Дата не сохранена"
-	return caption+" · "+"Время не сохранено"
+	var started: Variant=card.get("started_at",entry.get("started_at"))
+	var finished: Variant=card.get("finished_at",entry.get("finished_at"))
+	var parts: Array[String]=[]
+	var start_text:=MatchDate.format(started)
+	if not start_text.is_empty():
+		parts.append("Начало: "+start_text)
+	else:
+		parts.append("Время начала не сохранено")
+	if MatchDate.valid_stamp(finished):
+		parts.append("Завершён: "+MatchDate.format(finished))
+	return "  ·  ".join(parts)
 
 static func _name_link(ui,window: Node,grid: GridContainer,p: Dictionary,selected: bool,ink: Color,fill: Color) -> Button:
 	var b := Button.new()
