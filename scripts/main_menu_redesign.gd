@@ -64,6 +64,129 @@ func _show_view(view: String) -> void:
 		menu_shell.scroll_horizontal = 0
 	queue_redraw()
 
+func _home_box(fill: Color, edge: Color, radius: int = 12, padding: int = 12, border_width: int = 1) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = fill
+	box.border_color = edge
+	box.set_border_width_all(border_width)
+	box.set_corner_radius_all(radius)
+	box.content_margin_left = padding
+	box.content_margin_right = padding
+	box.content_margin_top = padding
+	box.content_margin_bottom = padding
+	return box
+
+func _home_label(value: String, pixels: int, tint: Color, bold: bool = false, wrap: bool = false, alignment: int = HORIZONTAL_ALIGNMENT_LEFT) -> Label:
+	var item := Label.new()
+	item.text = value
+	item.add_theme_font_size_override("font_size", InterfaceUI.compact_font(pixels))
+	item.add_theme_color_override("font_color", tint)
+	if bold:
+		var face := FontVariation.new()
+		face.base_font = ThemeDB.fallback_font
+		face.variation_embolden = 0.8
+		item.add_theme_font_override("font", face)
+	if wrap:
+		item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	item.horizontal_alignment = alignment
+	item.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return item
+
+func _home_gap(parent: Control, height: float) -> void:
+	var gap := Control.new()
+	gap.custom_minimum_size.y = height
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(gap)
+
+func _home_spacer(parent: Control, stretch_ratio: float = 1.0) -> void:
+	var gap := Control.new()
+	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	gap.size_flags_stretch_ratio = stretch_ratio
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(gap)
+
+func _home_badge(parent: Control) -> void:
+	var badge := PanelContainer.new()
+	badge.custom_minimum_size = Vector2(160, 50)
+	badge.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	badge.add_theme_stylebox_override("panel", _home_box(HOME_ACCENT, HOME_ACCENT, 10, 0, 0))
+	var caption := _home_label("NEXT ROUND", 22, HOME_BG, true, false, HORIZONTAL_ALIGNMENT_CENTER)
+	caption.custom_minimum_size.y = 50
+	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	badge.add_child(caption)
+	parent.add_child(badge)
+
+func _home_button(value: String, action: Callable, primary: bool, height: float = 54.0, width: float = 370.0) -> Button:
+	var item := Button.new()
+	item.text = value
+	item.tooltip_text = value
+	item.custom_minimum_size = Vector2(width, height)
+	item.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	item.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	item.clip_text = true
+	item.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	item.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	item.add_theme_font_size_override("font_size", InterfaceUI.compact_font(16))
+	var normal_fill := HOME_ACCENT if primary else Color("#1b2b3b")
+	var normal_edge := HOME_ACCENT if primary else HOME_LINE
+	item.add_theme_stylebox_override("normal", _home_box(normal_fill, normal_edge, 10, 12))
+	item.add_theme_stylebox_override("hover", _home_box(Color("#ff9a6d") if primary else Color("#26394a"), HOME_ACCENT, 10, 12))
+	item.add_theme_stylebox_override("pressed", _home_box(Color("#e36f3e") if primary else Color("#203143"), HOME_ACCENT, 10, 12))
+	item.add_theme_stylebox_override("disabled", _home_box(Color("#26313d"), Color("#354556"), 10, 12))
+	item.add_theme_stylebox_override("focus", _home_box(Color.TRANSPARENT, HOME_ACCENT, 10, 12, 2))
+	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		item.add_theme_color_override(state, HOME_BG if primary else HOME_TEXT)
+	item.add_theme_color_override("font_disabled_color", Color("#7d8b99"))
+	var face := FontVariation.new()
+	face.base_font = ThemeDB.fallback_font
+	face.variation_embolden = 0.55
+	item.add_theme_font_override("font", face)
+	item.pressed.connect(action)
+	return item
+
+func _home_surface(parent: Control, min_height: float, fill: Color, edge: Color, radius: int, padding: int) -> VBoxContainer:
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(0, min_height)
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	panel.add_theme_stylebox_override("panel", _home_box(fill, edge, radius, padding))
+	parent.add_child(panel)
+	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_theme_constant_override("separation", 0)
+	panel.add_child(column)
+	return column
+
+func _home_progress_track(parent: Control) -> void:
+	var track := Control.new()
+	track.custom_minimum_size = Vector2(0, 42)
+	track.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(track)
+	var line := ColorRect.new()
+	line.color = Color("#40576b")
+	line.anchor_left = 0.03
+	line.anchor_right = 0.97
+	line.anchor_top = 0.5
+	line.anchor_bottom = 0.5
+	line.offset_top = -1.0
+	line.offset_bottom = 1.0
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	track.add_child(line)
+	var nodes := HBoxContainer.new()
+	nodes.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	nodes.add_theme_constant_override("separation", 0)
+	track.add_child(nodes)
+	for index in range(5):
+		var holder := CenterContainer.new()
+		holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		nodes.add_child(holder)
+		var node := PanelContainer.new()
+		node.custom_minimum_size = Vector2(18, 18)
+		var fill := HOME_ACCENT if index == 0 else HOME_PANEL
+		node.add_theme_stylebox_override("panel", _home_box(fill, HOME_ACCENT, 9, 0, 2))
+		holder.add_child(node)
+
 func _button(value: String, action: Callable, primary: bool = false) -> Button:
 	var item := super._button(value, action, primary)
 	item.custom_minimum_size.y = 44
@@ -172,7 +295,7 @@ func _build_home() -> void:
 	left.custom_minimum_size.x = 480
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	left.size_flags_stretch_ratio = 0.94
+	left.size_flags_stretch_ratio = 1.0
 	left.add_theme_constant_override("separation", 0)
 	split.add_child(left)
 
@@ -180,7 +303,7 @@ func _build_home() -> void:
 	right.custom_minimum_size.x = 500
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	right.size_flags_stretch_ratio = 1.06
+	right.size_flags_stretch_ratio = 1.0
 	right.add_theme_constant_override("separation", 0)
 	split.add_child(right)
 
@@ -248,7 +371,7 @@ func _build_home() -> void:
 	footer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	root.add_child(footer)
 
-	_home_spacer(right)
+	_home_spacer(right, 0.85)
 	var hero := _home_surface(right, 560, HOME_PANEL, HOME_LINE, 18, 38)
 	var hero_panel := hero.get_parent() as PanelContainer
 	hero_panel.custom_minimum_size.x = 500
@@ -285,7 +408,7 @@ func _build_home() -> void:
 	offline_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	offline.add_child(offline_label)
 	hero.add_child(offline)
-	_home_spacer(right)
+	_home_spacer(right, 1.15)
 
 func _build_slots() -> void:
 	_page_heading(_local("02 / СОХРАНЕНИЯ", "02 / SAVES"), _local("Выбери свою карьеру", "Choose your career"), _local("Каждый слот — отдельный игрок, свой рейтинг и история матчей.", "Each slot has its own player, rating and match history."))
