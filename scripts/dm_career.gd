@@ -14,7 +14,6 @@ const MIN_RANK_ENCOUNTERS := 500
 const MIN_RANK_DAYS := 7
 const MIN_DAY_MINUTES := 15
 const MIN_DAY_ENCOUNTERS := 20
-const MAX_SEASONS := 12
 const PRIZES := [200,120,80,60,40]
 const PRIZE_FUND := 500
 
@@ -85,9 +84,6 @@ static func record(s: Dictionary,p: Dictionary,map_name: String,day: int,minutes
 	var seasons: Dictionary=s["career_seasons"]
 	if not seasons.has(key):
 		seasons[key]={}
-		var keys := seasons.keys()
-		keys.sort_custom(func(a,b): return int(a)<int(b))
-		while keys.size()>MAX_SEASONS: seasons.erase(keys.pop_front())
 	var season: Dictionary=seasons[key]
 	var r: Dictionary=season.get(id,{})
 	if r.is_empty():
@@ -314,15 +310,43 @@ static func buy(f: Dictionary,at: int,reserve: int = 0,plan: int = 1) -> bool:
 
 static func observe(p: Dictionary,entry: Dictionary,day: int) -> void:
 	if not entry.has("rating") or not entry.has("won"): return
-	var diary: Array=p.get("dm_coach_matches",[])
+	var raw_diary: Variant=p.get("dm_coach_matches",[])
+	var diary: Array=raw_diary if raw_diary is Array else []
 	var match_id := str(entry.get("profile_match_id",""))
-	if not match_id.is_empty() and match_id!="0" and diary.any(func(r): return str(r.get("id",""))==match_id): return
-	diary.append({"id":match_id,"day":day,"rating":float(entry["rating"]),"ow":int(entry.get("opening_win",0)),"ol":int(entry.get("opening_loss",0)),"opening_known":entry.has("opening_win") and entry.has("opening_loss")})
-	while diary.size()>20: diary.pop_front()
+	var raw_seen: Variant=p.get("dm_coach_match_ids",null)
+	var seen: Dictionary
+	if raw_seen is Dictionary:
+		seen=raw_seen
+	else:
+		seen={}
+		for previous in diary:
+			if previous is Dictionary and not str(previous.get("id","")).is_empty() and str(previous.get("id",""))!="0":
+				seen[str(previous["id"])]=true
+		p["dm_coach_match_ids"]=seen
+	if not match_id.is_empty() and match_id!="0" and seen.has(match_id): return
+	var row := {"id":match_id,"day":day,"rating":float(entry["rating"]),"ow":int(entry.get("opening_win",0)),"ol":int(entry.get("opening_loss",0)),"opening_known":entry.has("opening_win") and entry.has("opening_loss")}
+	var raw_recent: Variant=p.get("dm_coach_recent_matches",null)
+	var recent: Array=[]
+	if raw_recent is Array:
+		recent=raw_recent
+	else:
+		for previous in diary:
+			if previous is Dictionary and int(previous.get("day",0))>=day-29 and int(previous.get("day",0))<=day:
+				recent.append(previous.duplicate(true))
+	diary.append(row)
+	if not match_id.is_empty() and match_id!="0": seen[match_id]=true
+	recent.append(row.duplicate(true))
+	for i in range(recent.size()-1,-1,-1):
+		if int(recent[i].get("day",0))<day-29 or int(recent[i].get("day",0))>day:
+			recent.remove_at(i)
 	p["dm_coach_matches"]=diary
+	p["dm_coach_recent_matches"]=recent
 
 static func report(p: Dictionary,s: Dictionary,id: String,day: int,plan: int = 1) -> Dictionary:
-	var rows: Array=p.get("dm_coach_matches",p.get("adaptive_training",{}).get("matches",[]) if id!="you" else [])
+	var raw_rows: Variant=p.get("dm_coach_recent_matches",null)
+	if not raw_rows is Array:
+		raw_rows=p.get("dm_coach_matches",p.get("adaptive_training",{}).get("matches",[]) if id!="you" else [])
+	var rows: Array=raw_rows if raw_rows is Array else []
 	var n := 0
 	var rating := 0.0
 	var ow := 0

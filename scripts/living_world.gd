@@ -219,8 +219,6 @@ static func _link(a: Dictionary, b: Dictionary, delta: int) -> void:
 		return
 	var ar: Dictionary = a["career_life"]["relations"]
 	var br: Dictionary = b["career_life"]["relations"]
-	if (not ar.has(bid) and ar.size() >= 12) or (not br.has(aid) and br.size() >= 12):
-		return
 	var score := clampi(int(ar.get(bid, 0)) + delta, -10, 10)
 	if score == 0:
 		ar.erase(bid)
@@ -296,17 +294,8 @@ static func social_day(c: Dictionary, day: int, known_players: Dictionary = {}, 
 		var a: Dictionary = ordered[i]
 		var life: Dictionary = a["career_life"]
 		var records: Dictionary = life.get("social_bonds",{})
-		if day%7==0:
-			for id in records.keys():
-				var row: Dictionary = records[id]
-				if not by_id.has(id) or (row.get("status","")=="CONTACT" and day-int(row.get("last_day",day))>90):
-					records.erase(id)
-					if by_id.has(id):
-						by_id[id]["career_life"].get("social_bonds",{}).erase(a["id"])
-						PublicFriends.revoke(a,by_id[id],day)
-					else:
-						var public_links: Variant=a.get("link_identity",{}).get(PublicFriends.FIELD,{})
-						if public_links is Dictionary and not public_links.is_read_only(): public_links.erase(id)
+		# Inactivity and retirement never erase a social bond. Relationship state
+		# remains in the person's lifetime graph; active peers can still reconcile.
 		if day%28==0:
 			for id in records.keys():
 				if str(a["id"])>=str(id) or not by_id.has(id): continue

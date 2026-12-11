@@ -3,6 +3,7 @@ const A = preload("res://scripts/player_attributes.gd")
 const Data = preload("res://scripts/game_data.gd")
 const Form = preload("res://scripts/player_form.gd")
 const DM = preload("res://scripts/cybershoke.gd")
+const Coach = preload("res://scripts/dm_career.gd")
 
 func _initialize() -> void:
 	var c := Data.fresh_career()
@@ -61,8 +62,22 @@ func _initialize() -> void:
 	_match_parity()
 	_condition_parity()
 	_fractional_growth()
-	print("PASS: preview, targeted drills, loss learning, official/team credits, fatigue, daily budget, rollover, persistence.")
+	_coach_history()
+	print("PASS: preview, targeted drills, loss learning, official/team credits, fatigue, daily budget, rollover, persistence, full DM coach history.")
 	quit()
+
+func _coach_history() -> void:
+	var p: Dictionary={"id":"coach_history_npc"}
+	for day in range(1,31):
+		Coach.observe(p,{"rating":1.0,"won":true,"profile_match_id":"coach_%d"%day},day)
+	assert(p["dm_coach_matches"].size()==30,"DM coach must retain more than the former 20-match cap.")
+	assert(p["dm_coach_recent_matches"].size()==30 and p["dm_coach_match_ids"].size()==30)
+	Coach.observe(p,{"rating":1.0,"won":true,"profile_match_id":"coach_30"},30)
+	assert(p["dm_coach_matches"].size()==30,"Repeated settlement must not duplicate a DM coach match.")
+	Coach.observe(p,{"rating":1.0,"won":true,"profile_match_id":"coach_31"},31)
+	assert(p["dm_coach_matches"].size()==31 and p["dm_coach_recent_matches"].size()==30)
+	assert(int(p["dm_coach_recent_matches"][0]["day"])==2)
+	assert(int(Coach.report(p,{},"coach_history_npc",31)["matches"])==30)
 
 # Matched initial skills and neutral talent, away from either age ceiling.
 func _match_parity() -> void:

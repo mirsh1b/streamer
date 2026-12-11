@@ -1,6 +1,7 @@
 extends SceneTree
 const Parties = preload("res://scripts/npc_parties.gd")
 const Schema = preload("res://scripts/save_schema.gd")
+const World = preload("res://scripts/living_world.gd")
 
 func person(id: String,elo: int,club: String="") -> Dictionary:
 	return {"id":id,"elo":elo,"career_life":{"relations":{},"club":club}}
@@ -66,5 +67,11 @@ func _initialize() -> void:
 	Parties.record_ranked(a,1,32)
 	Parties.sanction({},a,33,true)
 	assert(a["community_reputation_history"].size()==2 and a["community_reputation_history"][-1]["reason"]=="CHEATING","Reputation changes must retain their full event history.")
-	print("PASS: trust, conflicts, unlimited bonds, retired contacts and full reputation history.")
+	for i in range(20):
+		var relation_peer:=person("relation_peer_%d"%i,2500+i)
+		World._link(a,relation_peer,1)
+	assert(a["career_life"]["relations"].size()>=20,"Legacy relation-score map must not stop accepting contacts at 12.")
+	World.social_day({"living_world":{"events":[]}},700,{"a":a})
+	assert(a["career_life"]["social_bonds"].has("retired_peer"),"A weekly social pass must not erase a retired person's historical bond.")
+	print("PASS: trust, conflicts, unlimited bonds, retired contacts, unbounded relation scores and reputation history.")
 	quit()
