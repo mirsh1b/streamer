@@ -1080,7 +1080,7 @@ static func current_team_friend_ids(c: Dictionary, id: String) -> Array:
 		if other_id in blocked or Accounts.owner_id(other_id) in blocked:
 			continue
 		out.append(other_id)
-	if id != "you" and str(c.get("pro_career",{}).get("contract",{}).get("tag","")) == tag and not Rules.is_blocked(c,id):
+	if id != "you" and str(c.get("pro_career",{}).get("contract",{}).get("tag","")) == tag and not ("you" in blocked) and not Rules.is_blocked(c,id):
 		out.append("you")
 	out.sort()
 	return out
@@ -1131,18 +1131,18 @@ static func npc_friends(career: Dictionary, id: String) -> Array:
 	if id.begins_with("npc_alt_"):
 		var account:=Accounts.alias_record(career,id)
 		var payload: Variant=account.get("faceit_account_payload",{})
-		var social: Variant=payload.get("faceit_social",{}) if payload is Dictionary else {}
-		var alias_friends: Array=social.get("friends",[]).duplicate() if social is Dictionary and social.get("friends",[]) is Array else []
+		var alias_social: Variant=payload.get("faceit_social",{}) if payload is Dictionary else {}
+		var alias_friends: Array=alias_social.get("friends",[]).duplicate() if alias_social is Dictionary and alias_social.get("friends",[]) is Array else []
 		alias_friends.append_array(team_friend_ids(career,id))
 		return alias_friends
 	if not by_id.has(id):
 		return []
 	var p: Dictionary = by_id[id]
 	if bool(p.get("faceit_no_account",false)): return []
-	var social: Dictionary=p.get("faceit_account_payload",{}).get("faceit_social",p.get("faceit_social",{}))
+	var primary_social: Dictionary=p.get("faceit_account_payload",{}).get("faceit_social",p.get("faceit_social",{}))
 	var out: Array = []
-	if bool(social.get("friendship_v2",false)) and social.get("friends",[]) is Array:
-		out.append_array(social.get("friends",[]))
+	if bool(primary_social.get("friendship_v2",false)) and primary_social.get("friends",[]) is Array:
+		out.append_array(primary_social.get("friends",[]))
 	else:
 		for other in by_id.values():
 			if NPCParties.friends(p,other):
@@ -1187,6 +1187,10 @@ static func public_npc_friends(c: Dictionary,id: String) -> Array:
 	for raw in out:
 		var friend_id := str(raw)
 		if friend_id.is_empty() or friend_id == id or friend_id in blocked or Accounts.owner_id(friend_id) in blocked:
+			continue
+		if friend_id == "you" and not Rules.is_blocked(c,id):
+			pass
+		elif friend_id == "you":
 			continue
 		unique[friend_id] = true
 	var result: Array = unique.keys()
