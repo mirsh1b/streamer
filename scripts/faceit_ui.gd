@@ -1846,6 +1846,9 @@ static func profile(ui) -> void:
 		return
 	var recent := World.stats(p)
 	var rank := World.account_rank(ui.career,id)
+	# One official archive selection per profile build. All overview and
+	# history panels read the same snapshot, including an empty selection.
+	var recorded_maps: Array=[] if ui.faceit_workspace else ProfileLayout.official_maps(ui,p)
 	var development := Attributes.ensure(p)
 	var unified_faceit: bool = ui.faceit_workspace and str(ui.profile_tab)=="FACEIT"
 	var compact_history: bool = id!="you" and not bool(p.get("is_alias",false)) and (ui.profile_tab=="CAREER" or (p.has("retired_day") and ui.profile_tab!="SOCIAL" and not unified_faceit))
@@ -2007,7 +2010,7 @@ static func profile(ui) -> void:
 		about.name="ProfileAboutList"
 		# The dedicated FACEIT match tab has its own responsive pager. Do not
 		# constrain that pager inside a second 280px list.
-		var no_pro_maps: bool=not ui.faceit_workspace and str(ui.profile_tab)=="ATTRIBUTES" and ProfileLayout.official_maps(ui,p).is_empty()
+		var no_pro_maps: bool=not ui.faceit_workspace and str(ui.profile_tab)=="ATTRIBUTES" and recorded_maps.is_empty()
 		analysis=views[2] if unified_faceit or no_pro_maps else RuntimeUI.bounded_list(views[2],280,"ProfileAnalysisList")
 		extra=RuntimeUI.bounded_list(views[3],280,"ProfileDetailList")
 		training=RuntimeUI.bounded_list(views[4],280,"ProfileTrainingList") if str(ui.profile_tab)=="ATTRIBUTES" and id=="you" else extra
@@ -2044,7 +2047,7 @@ static func profile(ui) -> void:
 	elif ui.faceit_workspace:
 		Portal.profile_metrics(ui,left,p,recent,rank)
 	else:
-		ProfileLayout.hero(ui,left,p,recent,development,rank)
+		ProfileLayout.hero(ui,left,p,recent,development,rank,recorded_maps)
 	if id=="you":
 		var role_panel: VBoxContainer = ui._card(left,"ИГРОВАЯ РОЛЬ" if ui.ui_language=="ru" else "PLAYING ROLE","",0)
 		var role_row := HBoxContainer.new()
@@ -2060,7 +2063,7 @@ static func profile(ui) -> void:
 		role_change.custom_minimum_size.y=30
 		role_row.add_child(role_change)
 	if not ui.faceit_workspace and str(ui.profile_tab)=="CAREER":
-		ProfileLayout.CharacterLinks.pro_card(ui,left,p,ProfileLayout.club_tag(ui.career,p))
+		ProfileLayout.CharacterLinks.pro_card(ui,left,p,ProfileLayout.club_tag(ui.career,p),recorded_maps)
 	# Above secondary reputation and activity panels; in FACEIT this is the
 	# first card of the right column, so the existing match list stays intact.
 	ProfileLayout.biography(ui,(right if ui.faceit_workspace else left) if compact_history else about,p)
@@ -2097,7 +2100,7 @@ static func profile(ui) -> void:
 		retirement.add_child(ui._label("%s · %d ELO · %d %s" % [str(p.get("last_club","")),int(p["elo"]),int(p["matches"]),ui._t("MATCHES")],13,MUTED,false))
 		var life: Dictionary = p.get("career_life", {})
 		retirement.add_child(ui._label("%s: %d ELO · %s: %d" % [ui._t("PEAK ELO"),int(p.get("peak_elo",life.get("peak_elo",p["elo"]))),ui._t("OFFICIAL MAPS"),int(life.get("pro_maps",0))],13,WHITE,false))
-		ProfileLayout.history(ui,retirement_parent,p)
+		ProfileLayout.history(ui,retirement_parent,p,recorded_maps)
 		# Retired players can still review authentic stored FACEIT scoreboards.
 		if str(ui.profile_tab)=="FACEIT":
 			_profile_matches(ui,retirement_parent,p)
@@ -2195,8 +2198,8 @@ static func profile(ui) -> void:
 				ProfileLayout.history(ui,analysis,p)
 				ProfileLayout.compare(ui,analysis,p,World.account_ladder(ui.career),rank)
 			else:
-				ProfileLayout.CharacterLinks.pro_card(ui,analysis,p,ProfileLayout.club_tag(ui.career,p))
-				ProfileLayout.match_desk(ui,analysis,p,ProfileLayout.official_maps(ui,p),true)
+				ProfileLayout.CharacterLinks.pro_card(ui,analysis,p,ProfileLayout.club_tag(ui.career,p),recorded_maps)
+				ProfileLayout.match_desk(ui,analysis,p,recorded_maps,true)
 			if ui.faceit_workspace and id=="you" and Accounts.signed_in(ui.career):
 				var profile_side := VBoxContainer.new()
 				profile_side.custom_minimum_size.x = 225
