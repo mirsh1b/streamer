@@ -684,7 +684,7 @@ static func _new_registration(_c: Dictionary, day: int, index: int) -> Dictionar
 	rng.seed = day*7919+3659+index*1723
 	var first: int = [8,40,160][index]
 	var at := (day-1)*1440+int(EVENING_STARTS[index])
-	return {"id":"%d-evening-%d"%[day,index],"format_version":EVENING_VERSION,"day":day,"week":floori(float(day-1)/7.0),"capacity":int(EVENING_CAPACITIES[index]),"max_elo":0,"first_prize":int(first),"second_prize":int(EVENING_FUNDS[index])-int(first),"open":at-120,"close":at,"deadline_stamp":at+120,"seed":rng.randi(),"mode":MODES[(day+index-1)%MODES.size()],"status":"PENDING","roster":[],"queue":[],"slots":[],"queue_ready":false,"bracket":{}}
+	return {"id":"%d-evening-%d"%[day,index],"format_version":EVENING_VERSION,"day":day,"week":floori(float(day-1)/7.0),"capacity":int(EVENING_CAPACITIES[index]),"entry_fee":[0,2,5][index],"max_elo":0,"first_prize":int(first),"second_prize":int(EVENING_FUNDS[index])-int(first),"open":at-120,"close":at,"deadline_stamp":at+120,"seed":rng.randi(),"mode":MODES[(day+index-1)%MODES.size()],"status":"PENDING","roster":[],"queue":[],"slots":[],"queue_ready":false,"bracket":{}}
 
 static func _recruit_evening(c: Dictionary,reg: Dictionary) -> void:
 	if int(reg.get("format_version",0))!=EVENING_VERSION or bool(reg.get("queue_ready",false)): return
@@ -795,7 +795,7 @@ static func _start_registered_cup(c: Dictionary, reg: Dictionary) -> void:
 	var draw := _confirmed_draw(reg)
 	capacity=draw.size()
 	var start_day := floori(float(reg["close"])/1440.0)+1
-	var bracket := {"format_version":int(reg.get("format_version",0)),"entrant_count":roster.size(),"id":str(reg.get("id","legacy")),"status":"ACTIVE","mode":reg["mode"],"capacity":capacity,"first_prize":prize_for(reg,true),"second_prize":prize_for(reg,false),"roster":draw.duplicate(),"remaining":draw.duplicate(),"stage":0,"results":[],"start":start_day,"deadline":start_day+4,"deadline_stamp":int(reg.get("deadline_stamp",(start_day+4)*1440)),"seed":reg["seed"]}
+	var bracket := {"format_version":int(reg.get("format_version",0)),"entrant_count":roster.size(),"entry_fee":entry_fee(reg),"id":str(reg.get("id","legacy")),"status":"ACTIVE","mode":reg["mode"],"capacity":capacity,"first_prize":prize_for(reg,true),"second_prize":prize_for(reg,false),"roster":draw.duplicate(),"remaining":draw.duplicate(),"stage":0,"results":[],"start":start_day,"deadline":start_day+4,"deadline_stamp":int(reg.get("deadline_stamp",(start_day+4)*1440)),"seed":reg["seed"]}
 	reg["status"] = "STARTED"
 	if human:
 		s["cup"] = bracket
@@ -878,6 +878,8 @@ static func sync_cups(c: Dictionary, event_id: String = "") -> Dictionary:
 	return selected
 
 static func entry_fee(reg: Dictionary) -> int:
+	# Lock the fee when an event is created; existing registrations retain their terms.
+	if reg.has("entry_fee"): return maxi(0,int(reg["entry_fee"]))
 	return 100 if prize_for(reg,true)>=500 else 0
 
 static func _cup_wallet(c: Dictionary,id: String) -> Dictionary:
