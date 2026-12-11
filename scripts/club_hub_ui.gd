@@ -7,6 +7,7 @@ const Contract = preload("res://scripts/career_contract_data.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Art = preload("res://scripts/visual_assets.gd")
+const TeamBackdrops = preload("res://scripts/team_backdrops.gd")
 const D = preload("res://scripts/cyber_design.gd")
 const UI = preload("res://scripts/interface_ui.gd")
 const Studio = preload("res://scripts/studio_art.gd")
@@ -211,7 +212,8 @@ static func build(ui) -> void:
 	var active := clampi(int(ui.get_meta("ClubHubView",0)),0,5)
 	var starters: Array = Pro.lineup(c,team,signed and int(contract["bench_since"])==0) if active in [0,1] and not team.is_empty() else []
 	var accent := D.GOLD if selected["tier"]=="T1" else (D.VIOLET if selected["tier"]=="T2" else D.CYAN)
-	var hero:=card(ui.page_container,accent,Color("#142331"),8 if compact else 12)
+	var brand_accent := TeamBackdrops.accent(tag)
+	var hero:=TeamBackdrops.banner(ui.page_container,tag,8 if compact else 12)
 	hero.name="ClubHubHero"
 	var wide:=D.width(ui)>=900.0
 	var banner:=D.row(hero,wide,12)
@@ -221,8 +223,8 @@ static func build(ui) -> void:
 	identity.add_child(Art.view(Art.logo(tag),Vector2(logo_size,logo_size)))
 	var title:=D.column(identity)
 	title.add_theme_constant_override("separation",2)
-	caption(title,"%s  /  %s"%[tag,selected["tier"]],12,accent,true)
-	caption(title,str(selected["name"]),25 if compact else 33,INK,true)
+	caption(title,"%s  /  %s"%[tag,selected["tier"]],12,brand_accent,true)
+	caption(title,str(selected["name"]),25 if compact else 33,INK,true,true)
 	caption(title,loc(ui,"Рейтинг команды %d","Team rating %d")%selected["rating"],13,D.MUTED)
 	if signed: caption(title,loc(ui,"ВАШ КЛУБ","YOUR CLUB"),11,D.GREEN,true)
 	var numbers:=D.column(banner,1.8)
@@ -263,7 +265,7 @@ static func build(ui) -> void:
 		button.expand_icon=true
 		button.add_theme_constant_override("icon_max_width",17)
 		button.add_theme_font_size_override("font_size",12 if compact else 14)
-		D.action(button,active==n,AMBER)
+		D.action(button,active==n,brand_accent)
 		tab_nav.add_child(button)
 	match active:
 		0:

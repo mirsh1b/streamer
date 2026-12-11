@@ -6,6 +6,7 @@ const Market = preload("res://scripts/club_market.gd")
 const Pro = preload("res://scripts/pro_career.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Art = preload("res://scripts/visual_assets.gd")
+const TeamBackdrops = preload("res://scripts/team_backdrops.gd")
 const Design = preload("res://scripts/cyber_design.gd")
 const Layout = preload("res://scripts/interface_ui.gd")
 const Roles = preload("res://scripts/role_choice.gd")
@@ -177,14 +178,15 @@ static func _directory(ui,parent: Control,tags: Array,clubs: Dictionary,tag: Str
 	if wide: picker.hide()
 
 static func _club_header(ui,parent: Control,tag: String,b: Dictionary) -> void:
-	var hero:=_surface(parent,GOLD,11)
+	var tint := TeamBackdrops.accent(tag)
+	var hero:=TeamBackdrops.banner(parent,tag,11)
 	hero.name="MarketClubHero"
-	var line:=Design.row(hero,true,10)
+	var line:=Design.row(hero,Design.width(ui)>=650.0,10)
 	line.add_child(Art.view(Art.logo(tag),Vector2(62,62)))
 	var identity:=Design.column(line)
 	identity.add_theme_constant_override("separation",2)
-	_text(identity,Pro.TIERS[int(b["tier"])]+"  /  "+tag,12,GOLD,true)
-	_text(identity,_club_name(ui,tag),28,INK,true)
+	_text(identity,Pro.TIERS[int(b["tier"])]+"  /  "+tag,12,tint,true)
+	_text(identity,_club_name(ui,tag),28,INK,true,true)
 	var human: Dictionary=ContractData.state(ui.career)["contract"]
 	var count: int=b.get("roster",[]).size()+int(str(human.get("tag",""))==tag)
 	_text(identity,_loc(ui,"%d players under contract","Игроков на контракте: %d")%count,12,MUTED)
