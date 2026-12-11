@@ -10,6 +10,8 @@ const Channels = preload("res://scripts/link_channel_store.gd")
 const LinkVisuals = preload("res://scripts/link_visuals.gd")
 const Studio = preload("res://scripts/studio_art.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
+const AgeUI = preload("res://scripts/player_age_ui.gd")
+const RoleUI = preload("res://scripts/role_choice.gd")
 const CareerMail = preload("res://scripts/player_mail.gd")
 const PURPLE := Color("#a890ff")
 const CYAN := Color("#56dce2")
@@ -444,10 +446,10 @@ static func _identity_card(parent: Control,accent: Color,ratio: float=1.0) -> VB
 	frame.add_theme_stylebox_override("panel",skin)
 	return body
 
-static func _identity_metric(parent: Control,caption: String,value: String,accent: Color) -> void:
+static func _identity_metric(parent: Control,caption: String,value: String,accent: Color) -> Label:
 	var tile:=_identity_card(parent,accent)
 	label(tile,caption,11,MUTED)
-	label(tile,value,24,accent)
+	return label(tile,value,24,accent)
 
 static func _identity_account(ui,parent: Control,slot: String,account: Dictionary,registered: bool) -> void:
 	var c: Dictionary=ui.career
@@ -518,10 +520,23 @@ static func _identity_account(ui,parent: Control,slot: String,account: Dictionar
 		var open_profile:=button(ui,card,loc(ui,"Открыть профиль FACEIT ↗","Open FACEIT profile ↗"),Callable(ui,"_open_profile").bind("you","FACEIT"),accent)
 		open_profile.disabled=open_profile.disabled or _link_busy(ui)
 
+# Read only the public primary account and the canonical person, never an alias.
+static func public_identity_name(person: Dictionary) -> String:
+	if bool(person.get("is_alias",false)) or str(person.get("id","")).begins_with("npc_alt_"): return ""
+	var fields: Array=["name","public_handle"] if bool(person.get("faceit_no_account",false)) else ["faceit_name","name","public_handle"]
+	for key in fields:
+		var value: Variant=person.get(key,"")
+		if value is String and not value.strip_edges().is_empty(): return value.strip_edges()
+	return ""
+
 # Public identity hub: never disclose hidden FACEIT aliases or private connections.
 static func public_identity(ui,parent: Control,id: String) -> void:
+	if id.begins_with("npc_alt_"): return
 	var p := World.profile(ui.career,id)
-	if p.is_empty() or bool(p.get("is_alias",false)) or id.begins_with("npc_alt_"): return
+	if p.is_empty() or bool(p.get("is_alias",false)): return
+	var person := Accounts.owner(ui.career,id)
+	if person.is_empty(): person=p
+	if bool(person.get("is_alias",false)): return
 	if str(ui.get_meta("news_link_return",""))==id:
 		button(ui,parent,loc(ui,"← К новостям","← Back to news"),func():
 			ui.remove_meta("news_link_return")
@@ -542,17 +557,35 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	top.add_child(info)
 	label(info,"LINK / PLAYER IDENTITY",12,PURPLE)
-	var public_name := label(info,str(p.get("name",id)),30,INK)
+	var nickname := public_identity_name(person)
+	if nickname.is_empty(): nickname=loc(ui,"Неизвестный игрок","Unknown player")
+	var public_name := label(info,nickname,30,INK)
+	public_name.name="LinkPublicNickname"
+	public_name.autowrap_mode=TextServer.AUTOWRAP_OFF
+	public_name.clip_text=true
+	public_name.custom_minimum_size.y=38
+	public_name.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	public_name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	public_name.tooltip_text=nickname
+	public_name.mouse_filter=Control.MOUSE_FILTER_PASS
 	label(info,loc(ui,"Единый профиль личности","Unified player identity"),14,MUTED)
-	var life: Dictionary=p.get("career_life",{})
+	var life: Dictionary=person.get("career_life",{})
 	var club := str(life.get("club",""))
 	var facts: BoxContainer=HBoxContainer.new() if ui.page_scroll.size.x>=780 else VBoxContainer.new()
 	facts.add_theme_constant_override("separation",8)
 	hero.add_child(facts)
 	_identity_metric(facts,loc(ui,"КОМАНДА","TEAM"),club if not club.is_empty() else loc(ui,"Нет команды","No team"),PURPLE)
-	_identity_metric(facts,loc(ui,"ВОЗРАСТ","AGE"),str(p["age"]) if p.has("age") else "—",CYAN)
-	_identity_metric(facts,loc(ui,"РОЛЬ","ROLE"),str(p.get("role","—")),Color("#df9164"))
+	var day:=int(ui.career.get("day",1))
+	var language:=str(ui.ui_language)
+	var age:=AgeUI.caption(person,day,language)
+	var age_value:=_identity_metric(facts,loc(ui,"ВОЗРАСТ","AGE"),age if not age.is_empty() else "—",CYAN)
+	age_value.name="LinkPublicAge"
+	age_value.tooltip_text=AgeUI.hint(person,day,language)
+	age_value.mouse_filter=Control.MOUSE_FILTER_PASS
+	var role:=str(person.get("role",""))
+	if not role in RoleUI.ROLES: role=str(person.get("preferred_role",""))
+	var role_value:=_identity_metric(facts,loc(ui,"РОЛЬ","ROLE"),RoleUI.title(role,language=="ru") if role in RoleUI.ROLES else "—",RoleUI.ink(role))
+	role_value.name="LinkPublicRole"
 	label(parent,loc(ui,"Игровые площадки","Gaming platforms"),22,INK)
 	label(parent,loc(ui,"Рейтинги и история каждой площадки учитываются отдельно.","Ratings and history are tracked separately on each platform."),13,MUTED)
 	var cards: BoxContainer=HBoxContainer.new() if ui.page_scroll.size.x>=1040 else VBoxContainer.new()
