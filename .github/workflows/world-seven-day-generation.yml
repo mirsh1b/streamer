@@ -1,0 +1,59 @@
+name: Seven-day full-population world generation
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/world-seven-day-generation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Share the NPC-world validation lane so this full-population soak waits for
+# the already-running NPC/LIVE regression instead of competing with it.
+concurrency:
+  group: npc-live-validation-push-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  seven-day-world:
+    runs-on: ubuntu-latest
+    # 50 minutes for the actual simulation, plus setup/import and artifact upload.
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.8.0
+          use-dotnet: false
+          include-templates: false
+      - name: Confirm Godot 4.8.0 stable
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p test-output
+          godot --version | tee test-output/engine-version.log
+          grep -F '4.8.stable' test-output/engine-version.log
+      - name: Import and parse project
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 180s godot --headless --path . --import 2>&1 | tee test-output/import.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' test-output/import.log; then
+            exit 1
+          fi
+      - name: Generate the full 1155-NPC world for seven natural days
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout --signal=TERM --kill-after=30s 3000s godot --headless --path . --script res://tests/world_generation_14_test.gd -- 7 2>&1 | tee test-output/world-seven-day.log
+          grep -F 'WORLD HISTORY DAY 7/7' test-output/world-seven-day.log
+          grep -F 'PASS: 7 live days' test-output/world-seven-day.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/world-seven-day.log; then
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: world-seven-day-generation
+          path: test-output/
