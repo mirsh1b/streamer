@@ -129,7 +129,10 @@ static func fee(price: int) -> int:
 # Locked service loans are exempt so an already-running contract can be returned.
 # NPC pros may sell aliases, but not the primary account that identifies their roster slot.
 static func can_transfer(c: Dictionary,owner: String,a: Dictionary) -> bool:
-	if bool(a.get("locked",false)) or bool(a.get("darknet_contract",false)): return true
+	# A locked loan may be returned by its settlement path, but an unlocked
+	# record still marked as a contract must never enter a new trade.
+	if bool(a.get("locked",false)): return true
+	if bool(a.get("darknet_contract",false)): return false
 	if owner=="you":
 		return LinkConsent.can_transfer_own_account(c,str(a.get("slot","")))
 	if LinkConsent.pro_member(c,owner) and str(a.get("slot",""))==owner:

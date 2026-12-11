@@ -530,9 +530,11 @@ func _sell() -> void:
 	box.add_child(check)
 	var btn := _button(box,"Выставить на продажу" if existing.is_empty() else "Изменить цену",func():_trade("publish",uid,int(price.value),check.button_pressed),true)
 	btn.name="DarknetSaveSale"
-	btn.disabled=int(a["quote"])<=0 or not transfer_allowed or not Service.state(c)["active"].is_empty() or (owned.size()==1 and not check.button_pressed)
-	check.toggled.connect(func(v):btn.disabled=int(a["quote"])<=0 or not transfer_allowed or not Service.state(c)["active"].is_empty() or not v)
-	if not transfer_allowed:
+	btn.disabled=int(a["quote"])<=0 or bool(a.get("locked",false)) or not transfer_allowed or not Service.state(c)["active"].is_empty() or (owned.size()==1 and not check.button_pressed)
+	check.toggled.connect(func(v):btn.disabled=int(a["quote"])<=0 or bool(a.get("locked",false)) or not transfer_allowed or not Service.state(c)["active"].is_empty() or not v)
+	if bool(a.get("locked",false)):
+		_label(box,"Аккаунт временно занят действующим договором и недоступен для продажи.",12,AMBER)
+	elif not transfer_allowed:
 		_label(box,"Профессиональная карьера требует сохранить хотя бы одну привязку FACEIT ↔ LINK. Этот аккаунт сейчас нельзя передать.",12,AMBER)
 	if not existing.is_empty():
 		_button(box,"Снять объявление",_trade.bind("cancel",uid,0))
