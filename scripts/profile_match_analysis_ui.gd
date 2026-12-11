@@ -14,8 +14,8 @@ const ORANGE := Color("#ff793c")
 const GREEN := Color("#61d66c")
 const RED := Color("#f27479")
 
-static func loc(ui,ru: String,en: String) -> String:
-	return ru if ui.ui_language=="ru" else en
+static func loc(_ui,ru: String,_en: String) -> String:
+	return ru
 
 static func number(v: Variant) -> bool:
 	return (v is int or v is float) and is_finite(float(v))
@@ -89,7 +89,7 @@ static func selector(ui,parent: Control,board: Array,selected: String,callback: 
 
 static func comparison(ui,parent: Control,board: Array,id: String,rounds: int) -> void:
 	if board.size()<2:
-		label(parent,loc(ui,"Полный состав недоступен.","Full roster unavailable."),14,MUTED)
+		label(parent,"Полный состав недоступен.",14,MUTED)
 		return
 	var picks := HBoxContainer.new()
 	parent.add_child(picks)
@@ -162,7 +162,7 @@ static func comparison(ui,parent: Control,board: Array,id: String,rounds: int) -
 static func rounds_view(ui,parent: Control,card: Dictionary,side: int) -> void:
 	var order := str(card.get("round_order",""))
 	if order.is_empty():
-		var note := label(parent,loc(ui,"Последовательность раундов не сохранена. Известен только итоговый счёт.","Round sequence was not retained. Only the final score is known."),14,MUTED)
+		var note := label(parent,"Последовательность раундов не сохранена. Известен только итоговый счёт.",14,MUTED)
 		note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		return
 	var flow := HFlowContainer.new()
@@ -177,7 +177,7 @@ static func rounds_view(ui,parent: Control,card: Dictionary,side: int) -> void:
 		if order[i]==("A" if side==0 else "B"): a+=1
 		else: b+=1
 		var own := order[i]==("A" if side==0 else "B")
-		var caption := loc(ui,"Раунд %d · %d:%d · %s","Round %d · %d:%d · %s")%[i+1,a,b,loc(ui,"Победа","Win") if own else loc(ui,"Поражение","Loss")]
+		var caption := "Раунд %d · %d:%d · %s"%[i+1,a,b,"Победа" if own else "Поражение"]
 		var btn := Button.new()
 		btn.name="MatchRound_%d"%(i+1)
 		btn.text=str(i+1)
@@ -312,7 +312,7 @@ static func _history_list(ui,parent: Control,recent: Array) -> void:
 	var box:=_elo_panel(parent)
 	var bar:=HBoxContainer.new()
 	box.add_child(bar)
-	var title:=label(bar,loc(ui,"ИСТОРИЯ МАТЧЕЙ","MATCH HISTORY"),13,WHITE)
+	var title:=label(bar,"ИСТОРИЯ МАТЧЕЙ",13,WHITE)
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var previous:=Button.new()
 	previous.text="‹"
@@ -342,8 +342,8 @@ static func _history_list(ui,parent: Control,recent: Array) -> void:
 		var spacer:=Control.new()
 		spacer.custom_minimum_size.x=58
 		head.add_child(spacer)
-		_history_cell(head,loc(ui,"ДАТА · КАРТА","DATE · MAP"),0,MUTED)
-		for pair in [[loc(ui,"СЧЁТ","SCORE"),82],[loc(ui,"ДО","BEFORE"),72],[loc(ui,"ПОСЛЕ","AFTER"),72],["Δ ELO",72]]: _history_cell(head,pair[0],pair[1],MUTED)
+		_history_cell(head,"ДАТА · КАРТА",0,MUTED)
+		for pair in [["СЧЁТ",82],["ДО",72],["ПОСЛЕ",72],["Δ ELO",72]]: _history_cell(head,pair[0],pair[1],MUTED)
 		for i in range(recent.size()-1-int(state["page"])*5,maxi(-1,recent.size()-6-int(state["page"])*5),-1):
 			var e: Dictionary=recent[i]
 			var d: Variant=delta(e)
@@ -386,7 +386,7 @@ static func elo_history(ui,parent: Control,board: Array,id: String) -> void:
 	entries.add_theme_constant_override("separation",6)
 	var top:=HBoxContainer.new()
 	parent.add_child(top)
-	var title:=label(top,loc(ui,"ДИНАМИКА ELO · ИСТОРИЯ АККАУНТА","RATING HISTORY · CURRENT ACCOUNT HISTORY"),15,ORANGE)
+	var title:=label(top,"ДИНАМИКА ELO · ИСТОРИЯ АККАУНТА",15,ORANGE)
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var update:=func(who: String):
 		clear(entries)
@@ -394,7 +394,7 @@ static func elo_history(ui,parent: Control,board: Array,id: String) -> void:
 		var h: Array=profile.get("history",[])
 		var recent:=h.slice(maxi(0,h.size()-20))
 		if recent.is_empty():
-			label(entries,loc(ui,"История недоступна.","History unavailable."),14,MUTED)
+			label(entries,"История недоступна.",14,MUTED)
 			return
 		var known:=0
 		var total:=0
@@ -409,14 +409,14 @@ static func elo_history(ui,parent: Control,board: Array,id: String) -> void:
 			if number(e.get("elo_after")): after_values.append(int(e["elo_after"]))
 		var tiles:=HBoxContainer.new()
 		entries.add_child(tiles)
-		_elo_tile(tiles,loc(ui,"ELO ПОСЛЕ МАТЧА","LAST ELO"),str(int(recent[-1]["elo_after"])) if number(recent[-1].get("elo_after")) else "—",ORANGE,int(recent[-1]["elo_after"]) if number(recent[-1].get("elo_after")) else 0,ui.ui_language=="ru")
-		_elo_tile(tiles,loc(ui,"ИЗМЕНЕНИЕ · %d/%d","CHANGE · %d/%d")%[known,recent.size()],signed(total) if known>0 else "—",delta_color(total) if known>0 else MUTED)
-		_elo_tile(tiles,loc(ui,"МАКС. ПОСЛЕ МАТЧА","POST-MATCH PEAK"),str(after_values.max()) if not after_values.is_empty() else "—")
-		_elo_tile(tiles,loc(ui,"ПОБЕДЫ / ПОРАЖЕНИЯ","WINS / LOSSES"),"%d / %d"%[wins,losses] if wins+losses>0 else "—",GREEN if wins>losses else RED if losses>wins else WHITE)
+		_elo_tile(tiles,"ELO ПОСЛЕ МАТЧА",str(int(recent[-1]["elo_after"])) if number(recent[-1].get("elo_after")) else "—",ORANGE,int(recent[-1]["elo_after"]) if number(recent[-1].get("elo_after")) else 0,ui.ui_language=="ru")
+		_elo_tile(tiles,"ИЗМЕНЕНИЕ · %d/%d"%[known,recent.size()],signed(total) if known>0 else "—",delta_color(total) if known>0 else MUTED)
+		_elo_tile(tiles,"МАКС. ПОСЛЕ МАТЧА",str(after_values.max()) if not after_values.is_empty() else "—")
+		_elo_tile(tiles,"ПОБЕДЫ / ПОРАЖЕНИЯ","%d / %d"%[wins,losses] if wins+losses>0 else "—",GREEN if wins>losses else RED if losses>wins else WHITE)
 		var graph_box:=_elo_panel(entries,Color("#111e30"),Color("#365473"))
 		var graph_head:=HBoxContainer.new()
 		graph_box.add_child(graph_head)
-		var graph_title:=label(graph_head,loc(ui,"ДИНАМИКА ELO  ·  %d МАТЧЕЙ","ELO TREND  ·  %d MATCHES")%recent.size(),13,WHITE)
+		var graph_title:=label(graph_head,"ДИНАМИКА ELO  ·  %d МАТЧЕЙ"%recent.size(),13,WHITE)
 		graph_title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		var form:=HBoxContainer.new()
 		form.name="EloRecentForm"
@@ -432,7 +432,7 @@ static func elo_history(ui,parent: Control,board: Array,id: String) -> void:
 			mark.mouse_filter=Control.MOUSE_FILTER_STOP
 			mark.tooltip_text="%s · %s · %s"%[_history_date(e),str(e.get("map","—")),str(e.get("score","—"))]
 			form.add_child(mark)
-		if after_values.is_empty(): label(graph_box,loc(ui,"Нет сохранённых значений ELO.","No recorded Elo values."),13,MUTED)
+		if after_values.is_empty(): label(graph_box,"Нет сохранённых значений ELO.",13,MUTED)
 		else:
 			var graph:=EloGraph.new()
 			graph.name="MatchEloGraph"

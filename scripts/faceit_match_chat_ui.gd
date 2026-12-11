@@ -7,8 +7,8 @@ const INK := Color("#edf3fc")
 const MUTED := Color("#a6b1c1")
 const ORANGE := Color("#ff9a59")
 
-static func _loc(ui,ru: String,en: String) -> String:
-	return ru if ui.ui_language=="ru" else en
+static func _loc(_ui,ru: String,_en: String) -> String:
+	return ru
 
 static func _label(parent: Control,caption: String,px: int,tint: Color,strong: bool=false) -> Label:
 	var label := Label.new()
@@ -33,25 +33,25 @@ static func build(ui,parent: Control,result: Dictionary,live: bool,spectator: bo
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation",8)
 	root.add_child(header)
-	_label(header,_loc(ui,"ЧАТ МАТЧА","MATCH CHAT"),13,ORANGE,true)
+	_label(header,"ЧАТ МАТЧА",13,ORANGE,true)
 	var count := _label(header,"",11,MUTED)
 	count.name="ChatCount"
 	count.size_flags_horizontal=Control.SIZE_SHRINK_END
 	count.autowrap_mode=TextServer.AUTOWRAP_OFF
 	if compact:
 		var button := Button.new()
-		button.text=_loc(ui,"Открыть чат","Open chat")
+		button.text="Открыть чат"
 		button.custom_minimum_size.y=30
 		button.pressed.connect(Callable(ui,"_select_page_section").bind("CHAT"))
 		header.add_child(button)
-	var hint := _label(root,_loc(ui,"Публичные сообщения игроков • только зритель","Public player messages • spectator only") if spectator else _loc(ui,"Общий чат и сообщения своей команды • локальная симуляция","All chat and your team messages • local simulation"),11,MUTED)
+	var hint := _label(root,"Публичные сообщения игроков • только зритель" if spectator else "Общий чат и сообщения своей команды • локальная симуляция",11,MUTED)
 	hint.name="ChatHint"
 	if not spectator and not compact:
 		var filters := OptionButton.new()
 		filters.name="ChatFilter"
-		filters.add_item(_loc(ui,"Все доступные","All visible"),0)
-		filters.add_item(_loc(ui,"Только общий","All chat"),1)
-		filters.add_item(_loc(ui,"Только команда","Team only"),2)
+		filters.add_item("Все доступные",0)
+		filters.add_item("Только общий",1)
+		filters.add_item("Только команда",2)
 		filters.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
 		root.add_child(filters)
 		filters.item_selected.connect(func(_index: int):
@@ -66,34 +66,34 @@ static func build(ui,parent: Control,result: Dictionary,live: bool,spectator: bo
 		root.add_child(composer)
 		var channels := OptionButton.new()
 		channels.name="ChatChannel"
-		channels.add_item(_loc(ui,"Команда","Team"),0)
-		channels.add_item(_loc(ui,"Все","All"),1)
+		channels.add_item("Команда",0)
+		channels.add_item("Все",1)
 		composer.add_child(channels)
 		var input := LineEdit.new()
 		input.name="ChatInput"
 		input.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		input.custom_minimum_size.y=36
 		input.max_length=120
-		input.placeholder_text=_loc(ui,"Написать сообщение…","Type a message…")
+		input.placeholder_text="Написать сообщение…"
 		composer.add_child(input)
 		var send := Button.new()
 		send.name="ChatSend"
-		send.text=_loc(ui,"Отправить","Send")
+		send.text="Отправить"
 		send.custom_minimum_size.y=36
 		composer.add_child(send)
 		var pacing := _label(root,"",11,MUTED)
 		pacing.name="ChatPacing"
-		var notice := _label(root,_loc(ui,"Упоминание: @ник. Enter — отправить.","Mention: @nickname. Enter to send."),11,MUTED)
+		var notice := _label(root,"Упоминание: @ник. Enter — отправить.",11,MUTED)
 		notice.name="ChatNotice"
 		var submit := func():
 			if not ui.match_busy or ui.room_simulator==null: return
 			var channel := "TEAM" if channels.get_selected_id()==0 else "ALL"
 			if ui.room_simulator.send_match_chat(input.text,channel):
 				input.clear()
-				notice.text=_loc(ui,"Сообщение отправлено.","Message sent.")
+				notice.text="Сообщение отправлено."
 				ui._refresh_match_chat()
 			else:
-				notice.text=_loc(ui,"Лимит, повтор или пустое сообщение. Попробуй в следующем раунде.","Limit, duplicate or empty message. Try next round.")
+				notice.text="Лимит, повтор или пустое сообщение. Попробуй в следующем раунде."
 		send.pressed.connect(submit)
 		input.text_submitted.connect(func(_value: String): submit.call())
 	refresh(ui,root,result,live,spectator,compact)
@@ -111,9 +111,9 @@ static func refresh(ui,root: Control,result: Dictionary,live: bool,spectator: bo
 	if send!=null: send.disabled=not can_send
 	if input!=null: input.editable=live and not exhausted
 	if pacing!=null:
-		if exhausted: pacing.text=_loc(ui,"Лимит матча исчерпан.","Match chat limit reached.")
-		elif not can_send: pacing.text=_loc(ui,"Сообщение уже отправлено в этом раунде. Можно набрать следующее.","Already sent this round. You can draft the next message.")
-		else: pacing.text=_loc(ui,"Можно отправить одно сообщение в этом раунде.","You can send one message this round.")
+		if exhausted: pacing.text="Лимит матча исчерпан."
+		elif not can_send: pacing.text="Сообщение уже отправлено в этом раунде. Можно набрать следующее."
+		else: pacing.text="Можно отправить одно сообщение в этом раунде."
 	var available := Chat.visible(result,spectator)
 	var visible: Array=[]
 	for message in available:
@@ -132,15 +132,15 @@ static func refresh(ui,root: Control,result: Dictionary,live: bool,spectator: bo
 	root.set_meta("chat_revision",revision)
 	var count := root.find_child("ChatCount",true,false) as Label
 	if count!=null:
-		count.text=("%d/%d"%[visible.size(),full_count] if filter_id!=0 else _loc(ui,"%d сообщ.","%d messages")%full_count)
+		count.text=("%d/%d"%[visible.size(),full_count] if filter_id!=0 else "%d сообщ."%full_count)
 		if not spectator and int(result.get("match_chat_version",0))==Chat.VERSION:
-			count.tooltip_text=_loc(ui,"Лимит всей игры: %d сообщений, включая скрытый командный чат.","Whole-match limit: %d messages, including hidden team chat.")%int(result.get("match_chat_limit",10))
+			count.tooltip_text="Лимит всей игры: %d сообщений, включая скрытый командный чат."%int(result.get("match_chat_limit",10))
 	if compact: visible=visible.slice(maxi(0,visible.size()-3))
 	for node in messages.get_children():
 		messages.remove_child(node)
 		node.queue_free()
 	if visible.is_empty():
-		var empty := _loc(ui,"Пока тихо. Игроки сосредоточены на матче.","Quiet for now. Players are focused on the match.") if live and int(result.get("match_chat_version",0))==Chat.VERSION else _loc(ui,"Записанных сообщений нет.","No recorded messages.")
+		var empty := "Пока тихо. Игроки сосредоточены на матче." if live and int(result.get("match_chat_version",0))==Chat.VERSION else "Записанных сообщений нет."
 		_label(messages,empty,12,MUTED)
 	for message in visible:
 		var tint := Broadcast.team_tint(int(message.get("side",0)))
@@ -154,16 +154,16 @@ static func refresh(ui,root: Control,result: Dictionary,live: bool,spectator: bo
 		meta.add_theme_constant_override("separation",8)
 		body.add_child(meta)
 		var r := int(message.get("round",0))
-		var time := _loc(ui,"РАЗМИНКА","WARMUP") if r==0 else "R%02d"%r
-		var scope := _loc(ui,"КОМАНДА","TEAM") if message.get("channel")=="TEAM" else _loc(ui,"ВСЕ","ALL")
-		if int(message.get("reply_to",0))>0: scope+=" · "+_loc(ui,"ОТВЕТ","REPLY")
+		var time := "РАЗМИНКА" if r==0 else "R%02d"%r
+		var scope := "КОМАНДА" if message.get("channel")=="TEAM" else "ВСЕ"
+		if int(message.get("reply_to",0))>0: scope+=" · "+"ОТВЕТ"
 		var tag := _label(meta,time+" · "+scope,10,MUTED)
 		tag.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
 		tag.autowrap_mode=TextServer.AUTOWRAP_OFF
 		var name := _label(meta,str(message.get("name","")),12,tint,true)
 		name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		name.autowrap_mode=TextServer.AUTOWRAP_OFF
-		if message.get("speaker_id")=="you": name.text+=" · "+_loc(ui,"ВЫ","YOU")
+		if message.get("speaker_id")=="you": name.text+=" · "+"ВЫ"
 		var lang := "ru" if ui.ui_language=="ru" else "en"
 		var prior: Dictionary=by_serial.get(int(message.get("reply_to",0)),{})
 		if not compact and not prior.is_empty():
@@ -172,7 +172,7 @@ static func refresh(ui,root: Control,result: Dictionary,live: bool,spectator: bo
 		_label(body,str(message.get(lang,"")),13,INK)
 		if not compact and not spectator and input!=null and message.get("speaker_id")!="you":
 			var reply := Button.new()
-			reply.text=_loc(ui,"Ответить","Reply")
+			reply.text="Ответить"
 			reply.size_flags_horizontal=Control.SIZE_SHRINK_END
 			reply.add_theme_font_size_override("font_size",11)
 			reply.pressed.connect(_prepare_reply.bind(root,str(message.get("name","")),str(message.get("channel","ALL"))))

@@ -10,8 +10,8 @@ const GOLD := Color("#f5ce83")
 const SILVER := Color("#d5d5d5")
 const BRONZE := Color("#e9a47e")
 
-static func loc(ui,en: String,ru: String) -> String:
-	return ru if ui.ui_language=="ru" else en
+static func loc(_ui,_en: String,ru: String) -> String:
+	return ru
 
 static func tint(rank: int) -> Color:
 	return GOLD if rank==1 else SILVER if rank==2 else BRONZE if rank==3 else Color("#a4a4a4")
@@ -52,15 +52,15 @@ static func _top_pager(ui,parent: Control,page: int,pages: int,limit: int,page_s
 	nav.name="SeasonTopPagerHeader" if header else "SeasonTopPagerFooter"
 	nav.add_theme_constant_override("separation",6)
 	parent.add_child(nav)
-	var count: Label=ui._label(loc(ui,"Ranks %d–%d / %d","Места %d–%d из %d")%[page*page_size+1,mini(limit,(page+1)*page_size),limit],12,ui.MUTED,true)
+	var count: Label=ui._label("Места %d–%d из %d"%[page*page_size+1,mini(limit,(page+1)*page_size),limit],12,ui.MUTED,true)
 	count.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	count.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	nav.add_child(count)
 	if pages<=1: return
-	var previous: Button=ui._button(loc(ui,"‹ Back","‹ Назад"),func(): _change_top_page(ui,page-1),false)
+	var previous: Button=ui._button("‹ Назад",func(): _change_top_page(ui,page-1),false)
 	previous.name="SeasonTopPrevious" if header else "SeasonTopPreviousFooter"
 	previous.custom_minimum_size=Vector2(96,32)
-	previous.text=loc(ui,"‹ Back","‹ Назад")
+	previous.text="‹ Назад"
 	previous.disabled=page==0
 	nav.add_child(previous)
 	var current: Label=ui._label("%d / %d"%[page+1,pages],13,ui.TEXT,true)
@@ -68,10 +68,10 @@ static func _top_pager(ui,parent: Control,page: int,pages: int,limit: int,page_s
 	current.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	current.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	nav.add_child(current)
-	var next: Button=ui._button(loc(ui,"Next ›","Далее ›"),func(): _change_top_page(ui,page+1),true)
+	var next: Button=ui._button("Далее ›",func(): _change_top_page(ui,page+1),true)
 	next.name="SeasonTopNext" if header else "SeasonTopNextFooter"
 	next.custom_minimum_size=Vector2(104,32)
-	next.text=loc(ui,"Next ›","Далее ›")
+	next.text="Далее ›"
 	next.disabled=page>=pages-1
 	nav.add_child(next)
 
@@ -106,7 +106,7 @@ static func build(ui) -> void:
 	if not split.vertical:
 		overview_frame.custom_minimum_size.x=240
 		overview_frame.size_flags_horizontal=Control.SIZE_FILL
-	var season_title: Label=ui._label(loc(ui,"Season %d","Сезон %d")%number,32,ui.TEXT,true)
+	var season_title: Label=ui._label("Сезон %d"%number,32,ui.TEXT,true)
 	overview.add_child(season_title)
 	var picker := OptionButton.new()
 	picker.name = "FaceitSeasonPicker"
@@ -129,11 +129,11 @@ static func build(ui) -> void:
 			if p["id"] == active_key:
 				personal = p
 				break
-		_line(ui,overview,loc(ui,"ACTIVE SEASON","ТЕКУЩИЙ СЕЗОН"),ui.ACCENT)
+		_line(ui,overview,"ТЕКУЩИЙ СЕЗОН",ui.ACCENT)
 		var remaining: int=Rules.season_days_left(c)
 		var days: Label=ui._label(str(remaining),42,ui.ACCENT,true)
 		overview.add_child(days)
-		_line(ui,overview,loc(ui,"Days remaining","Дней осталось"),ui.MUTED)
+		_line(ui,overview,"Дней осталось",ui.MUTED)
 		var progress:=ProgressBar.new()
 		progress.max_value=Rules.SEASON_DAYS
 		progress.value=clampi(Rules.SEASON_DAYS-remaining,0,Rules.SEASON_DAYS)
@@ -161,11 +161,11 @@ static func build(ui) -> void:
 		var mark: Label=ui._label("◇",38,GOLD,true)
 		mark.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		empty.add_child(mark)
-		var title: Label=ui._label(loc(ui,"No eligible accounts yet","Пока нет участников"),21,ui.TEXT,true)
+		var title: Label=ui._label("Пока нет участников",21,ui.TEXT,true)
 		title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		empty.add_child(title)
-		var caption: Label=ui._label(loc(ui,"At least 10 season matches are required.","Требуется не менее 10 матчей сезона."),13,ui.MUTED,false)
+		var caption: Label=ui._label("Требуется не менее 10 матчей сезона.",13,ui.MUTED,false)
 		caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		caption.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		empty.add_child(caption)
@@ -188,13 +188,13 @@ static func build(ui) -> void:
 		columns.add_theme_constant_override("separation",8)
 		top.add_child(columns)
 		value(ui,columns,"#",45,ui.MUTED,11)
-		var player_title: Label=ui._label(loc(ui,"PLAYER","ИГРОК"),11,ui.MUTED,true)
+		var player_title: Label=ui._label("ИГРОК",11,ui.MUTED,true)
 		player_title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		columns.add_child(player_title)
-		value(ui,columns,loc(ui,"ROLE","РОЛЬ"),70,ui.MUTED,11)
-		value(ui,columns,loc(ui,"LEVEL / ELO","УРОВЕНЬ / ELO"),128,ui.MUTED,11)
-		value(ui,columns,loc(ui,"GAIN","ПРИРОСТ"),60,ui.MUTED,11)
-		value(ui,columns,loc(ui,"GAMES","ИГРЫ"),44,ui.MUTED,11)
+		value(ui,columns,"РОЛЬ",70,ui.MUTED,11)
+		value(ui,columns,"УРОВЕНЬ / ELO",128,ui.MUTED,11)
+		value(ui,columns,"ПРИРОСТ",60,ui.MUTED,11)
+		value(ui,columns,"ИГРЫ",44,ui.MUTED,11)
 	for index in range(page*page_size,mini(limit,(page+1)*page_size)):
 		var p: Dictionary = rows[index]
 		var frame:=PanelContainer.new()
@@ -237,7 +237,7 @@ static func build(ui) -> void:
 		mine.add_child(identity)
 		identity.add_child(Badge.make(int(personal["elo"]),ui.ui_language=="ru",48,int(personal["rank"])))
 		_line(ui,identity,"#%d   ·   %d ELO"%[int(personal["rank"]),int(personal["elo"])],ui.ACCENT)
-		_line(ui,mine,loc(ui,"Season gain: %+d ELO  ·  %d games","За сезон: %+d ELO  ·  %d матчей")%[int(personal["gain"]),int(personal["played"])],ui.TEXT)
+		_line(ui,mine,"За сезон: %+d ELO  ·  %d матчей"%[int(personal["gain"]),int(personal["played"])],ui.TEXT)
 	profile(ui, mine, "you")
 	var personal_archive: VBoxContainer = ui._card(archive_page, "PERSONAL SEASON ARCHIVE", "", 0)
 	var history: Array = Rules.sync_season(c)["archive"]

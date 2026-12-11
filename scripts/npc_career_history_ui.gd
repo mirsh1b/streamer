@@ -14,8 +14,8 @@ const GREEN := Color("#bcf06a")
 const RED := Color("#f27479")
 const PAGE_SIZE := 6
 
-static func words(ui,en: String,ru: String) -> String:
-	return ru if ui.ui_language=="ru" else en
+static func words(_ui,_en: String,ru: String) -> String:
+	return ru
 
 static func line(ui,parent: Control,text: String,tint: Color=INK, font_size: int=13, strong: bool=false) -> Label:
 	var label: Label = ui._label(text,font_size,tint,strong)
@@ -36,7 +36,7 @@ static func _metric(ui, parent: Control, heading: String, value: String, hint: S
 
 static func build(ui,parent: Control,p: Dictionary) -> Dictionary:
 	var report := Chronicle.report(ui.career,p)
-	var root := HUD.panel(ui,parent,words(ui,"CAREER CHRONICLE / PLAYER DOSSIER","ХРОНИКА КАРЬЕРЫ / ДОСЬЕ ИГРОКА"),Color("#a34c25"))
+	var root := HUD.panel(ui,parent,"ХРОНИКА КАРЬЕРЫ / ДОСЬЕ ИГРОКА",Color("#a34c25"))
 	root.name = "NPCCareerChronicle"
 	root.add_theme_constant_override("separation",6)
 	var summary := HFlowContainer.new()
@@ -45,12 +45,12 @@ static func build(ui,parent: Control,p: Dictionary) -> Dictionary:
 	root.add_child(summary)
 	var peak:=int(p.get("elo",0))
 	for sample in report["samples"]: peak=maxi(peak,int(sample[1]))
-	HUD.metric(ui,summary,words(ui,"RECORDED PEAK ELO","ПИК ELO В АРХИВЕ"),str(peak),HUD.ORANGE)
-	HUD.metric(ui,summary,words(ui,"CAREER MATCHES","МАТЧИ ЗА КАРЬЕРУ"),str(int(p.get("matches",0))))
-	HUD.metric(ui,summary,words(ui,"RECORDED WAGES","УЧТЁННАЯ ЗАРПЛАТА"),"$%d"%int(report["wages"]),HUD.GREEN)
-	HUD.metric(ui,summary,words(ui,"RECORDED PRIZES","УЧТЁННЫЕ ПРИЗОВЫЕ"),"$%d"%int(report["prizes"]),HUD.CYAN)
-	var note := line(ui,root,words(ui,"Tracking since day %d · earlier unknown values omitted","Данные с игрового дня %d · более ранние сведения могут отсутствовать") % int(report["since"]),MUTED,11)
-	note.tooltip_text=words(ui,"Earlier missing OVR, wages and teams are not estimated.","Если в старом сохранении нет сведений об OVR, зарплатах или командах, они не отображаются.")
+	HUD.metric(ui,summary,"ПИК ELO В АРХИВЕ",str(peak),HUD.ORANGE)
+	HUD.metric(ui,summary,"МАТЧИ ЗА КАРЬЕРУ",str(int(p.get("matches",0))))
+	HUD.metric(ui,summary,"УЧТЁННАЯ ЗАРПЛАТА","$%d"%int(report["wages"]),HUD.GREEN)
+	HUD.metric(ui,summary,"УЧТЁННЫЕ ПРИЗОВЫЕ","$%d"%int(report["prizes"]),HUD.CYAN)
+	var note := line(ui,root,"Данные с игрового дня %d · более ранние сведения могут отсутствовать" % int(report["since"]),MUTED,11)
+	note.tooltip_text="Если в старом сохранении нет сведений об OVR, зарплатах или командах, они не отображаются."
 	note.mouse_filter=Control.MOUSE_FILTER_PASS
 	root.add_child(HSeparator.new())
 	var tabs := HFlowContainer.new()
@@ -61,7 +61,7 @@ static func build(ui,parent: Control,p: Dictionary) -> Dictionary:
 	body.name="ChronicleBody"
 	body.add_theme_constant_override("separation",5)
 	root.add_child(body)
-	var options := {"OVERVIEW":words(ui,"Progress","Динамика"),"TEAMS":words(ui,"Teams","Команды"),"MATCHES":words(ui,"Best matches","Лучшие матчи"),"PHASES":words(ui,"Form cycles","Подъёмы и спады"),"SEASONS":words(ui,"Seasons","Сезоны"),"HONORS":words(ui,"Honors","Награды")}
+	var options := {"OVERVIEW":"Динамика","TEAMS":"Команды","MATCHES":"Лучшие матчи","PHASES":"Подъёмы и спады","SEASONS":"Сезоны","HONORS":"Награды"}
 	var id := str(p["id"])
 	report["seasons"] = archived_seasons(ui.career,id)
 	for key in options:
@@ -76,11 +76,11 @@ static func build(ui,parent: Control,p: Dictionary) -> Dictionary:
 	return report
 
 static func highlights(ui,parent: Control,report: Dictionary) -> void:
-	var card:=HUD.panel(ui,parent,words(ui,"ARCHIVE / BEST MATCH","АРХИВ / ЛУЧШИЙ МАТЧ"),Color("#465c65"))
+	var card:=HUD.panel(ui,parent,"АРХИВ / ЛУЧШИЙ МАТЧ",Color("#465c65"))
 	card.name="CareerBestMatchHud"
 	var best: Array=report.get("best",[])
 	if best.is_empty():
-		line(ui,card,words(ui,"No rated match recorded yet.","Пока нет записанных матчей с рейтингом."),MUTED,12)
+		line(ui,card,"Пока нет записанных матчей с рейтингом.",MUTED,12)
 		return
 	var entry: Dictionary=best[0]
 	var identity:=HBoxContainer.new()
@@ -90,7 +90,7 @@ static func highlights(ui,parent: Control,report: Dictionary) -> void:
 	var title:=VBoxContainer.new()
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	identity.add_child(title)
-	line(ui,title,map_name if not map_name.is_empty() else words(ui,"Match","Матч"),INK,16,true)
+	line(ui,title,map_name if not map_name.is_empty() else "Матч",INK,16,true)
 	line(ui,title,str(entry.get("source",""))+" · "+str(entry.get("score","")),MUTED,12)
 	var metrics:=HFlowContainer.new()
 	metrics.add_theme_constant_override("h_separation",10)
@@ -98,7 +98,7 @@ static func highlights(ui,parent: Control,report: Dictionary) -> void:
 	_metric(ui,metrics,"RATING","%.2f"%float(entry["rating"]))
 	_metric(ui,metrics,"K/D/A","%d/%d/%d"%[int(entry["kills"]),int(entry["deaths"]),int(entry["assists"])])
 	if int(entry.get("day",-999999))!=-999999:
-		line(ui,card,words(ui,"Recorded: ","Дата: ")+archive_date(int(entry["day"])),MUTED,11)
+		line(ui,card,"Дата: "+archive_date(int(entry["day"])),MUTED,11)
 
 static func _render(ui,body: VBoxContainer,report: Dictionary,id: String,section: String,page: int) -> void:
 	var tabs: Node=body.get_parent().get_child(body.get_index()-1)
@@ -119,12 +119,12 @@ static func _render(ui,body: VBoxContainer,report: Dictionary,id: String,section
 		"PHASES": _list(ui,body,report,id,section,page,report["phases"].duplicate())
 		"SEASONS": _seasons(ui,body,report,id,page)
 		"HONORS":
-			var awards:=HUD.panel(ui,body,words(ui,"TOURNAMENT HONORS","ТУРНИРНЫЕ НАГРАДЫ"),Color("#645333"))
+			var awards:=HUD.panel(ui,body,"ТУРНИРНЫЕ НАГРАДЫ",Color("#645333"))
 			AwardsUI.profile(ui,awards,id)
-			var seasonal:=HUD.panel(ui,body,words(ui,"FACEIT HONORS","НАГРАДЫ FACEIT"),Color("#465c65"))
+			var seasonal:=HUD.panel(ui,body,"НАГРАДЫ FACEIT",Color("#465c65"))
 			SeasonUI.profile(ui,seasonal,id)
 			if seasonal.get_child_count()==1:
-				line(ui,seasonal,words(ui,"No recorded season honors yet.","Пока нет зафиксированных наград сезона."),MUTED,12)
+				line(ui,seasonal,"Пока нет зафиксированных наград сезона.",MUTED,12)
 
 static func _overview(ui,body: Control,report: Dictionary) -> void:
 	var points: Array = report["samples"]
@@ -142,7 +142,7 @@ static func _overview(ui,body: Control,report: Dictionary) -> void:
 		chart_box.add_child(graph)
 		var known: Array=points.filter(func(row): return float(row[column])>=0.0)
 		if known.size()<2:
-			line(ui,chart_box,words(ui,"Not enough recorded days","Недостаточно данных"),MUTED,11)
+			line(ui,chart_box,"Недостаточно данных",MUTED,11)
 		else:
 			var divisor := 1.0 if column==1 else 10.0
 			var best := -INF
@@ -151,7 +151,7 @@ static func _overview(ui,body: Control,report: Dictionary) -> void:
 				best=maxf(best,float(row[column])/divisor)
 				worst=minf(worst,float(row[column])/divisor)
 			var delta := (float(known[-1][column])-float(known[0][column]))/divisor
-			line(ui,chart_box,words(ui,"Peak %.1f · low %.1f · %+.1f","Пик %.1f · мин. %.1f · %+.1f") % [best,worst,delta],GREEN if delta>=0 else RED,11)
+			line(ui,chart_box,"Пик %.1f · мин. %.1f · %+.1f" % [best,worst,delta],GREEN if delta>=0 else RED,11)
 	var current: Array=points[-1]
 	var previous: Array=[]
 	for sample in points:
@@ -161,13 +161,13 @@ static func _overview(ui,body: Control,report: Dictionary) -> void:
 	if not previous.is_empty() and int(previous[0])<int(current[0]):
 		var ovr_delta := (float(current[2])-float(previous[2]))/10.0
 		var elo_delta := int(current[1])-int(previous[1])
-		line(ui,body,words(ui,"Change over %d days: OVR %+.1f · ELO %+d","Изменение за %d дн.: OVR %+.1f · ELO %+d") % [int(current[0])-int(previous[0]),ovr_delta,elo_delta],GREEN if ovr_delta>=0 else RED,12)
+		line(ui,body,"Изменение за %d дн.: OVR %+.1f · ELO %+d" % [int(current[0])-int(previous[0]),ovr_delta,elo_delta],GREEN if ovr_delta>=0 else RED,12)
 	else:
-		line(ui,body,words(ui,"Recent trend: not enough recorded days.","Динамика за 28 дней: пока мало данных."),MUTED,12)
+		line(ui,body,"Динамика за 28 дней: пока мало данных.",MUTED,12)
 
 static func _list(ui,body: VBoxContainer,report: Dictionary,id: String,section: String,page: int,rows: Array) -> void:
 	if rows.is_empty():
-		line(ui,body,words(ui,"No recorded entries yet.","Пока нет записей."),MUTED)
+		line(ui,body,"Пока нет записей.",MUTED)
 		return
 	if section!="MATCHES": rows.reverse()
 	var pages := maxi(1,ceili(float(rows.size())/PAGE_SIZE))
@@ -183,7 +183,7 @@ static func _list(ui,body: VBoxContainer,report: Dictionary,id: String,section: 
 		HUD.button(ui,prev)
 		prev.custom_minimum_size.x=38
 		pager.add_child(prev)
-		HUD.label(ui,pager,"%d / %d · %d %s" % [page+1,pages,rows.size(),words(ui,"entries","записей")],12,MUTED).vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		HUD.label(ui,pager,"%d / %d · %d %s" % [page+1,pages,rows.size(),"записей"],12,MUTED).vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		var next: Button=ui._button("→",_render.bind(ui,body,report,id,section,page+1),false)
 		next.name="ChronicleNext"
 		next.disabled=page>=pages-1
@@ -208,7 +208,7 @@ static func _list(ui,body: VBoxContainer,report: Dictionary,id: String,section: 
 			info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			head.add_child(info)
 			item=line(ui,info,map_name+"  ·  "+str(row["score"]),INK,16,true)
-			line(ui,info,str(row["source"])+"  ·  "+(words(ui,"Unknown date","Дата неизвестна") if int(row["day"])==-999999 else archive_date(int(row["day"]))),MUTED,11)
+			line(ui,info,str(row["source"])+"  ·  "+("Дата неизвестна" if int(row["day"])==-999999 else archive_date(int(row["day"]))),MUTED,11)
 			var kda:=VBoxContainer.new()
 			kda.custom_minimum_size.x=92
 			head.add_child(kda)
@@ -226,11 +226,11 @@ static func _list(ui,body: VBoxContainer,report: Dictionary,id: String,section: 
 			var title := value
 			var color := INK
 			if section=="TEAMS":
-				if value.is_empty(): title=words(ui,"Free agent","Свободный агент")
-				elif value.begins_with("MIX:"): title=words(ui,"Mix · ","Микс · ")+value.substr(4)
+				if value.is_empty(): title="Свободный агент"
+				elif value.begins_with("MIX:"): title="Микс · "+value.substr(4)
 				else: title=club_name(value)
 			else:
-				title=words(ui,"Slump","Кризис мотивации") if value=="SETBACK" else (words(ui,"Focused","Подъём") if value=="FOCUSED" else words(ui,"Stable","Стабильный период"))
+				title="Кризис мотивации" if value=="SETBACK" else ("Подъём" if value=="FOCUSED" else "Стабильный период")
 				color=RED if value=="SETBACK" else (GREEN if value=="FOCUSED" else MUTED)
 			var timeline:=HBoxContainer.new()
 			entry.add_child(timeline)
@@ -244,9 +244,9 @@ static func _list(ui,body: VBoxContainer,report: Dictionary,id: String,section: 
 			# Transitions mark the first day of the next stage; duration is exclusive of that boundary.
 			var span:=maxi(0,until-start_day+(1 if i==0 else 0))
 			var dates:=archive_date(start_day)+" — "+archive_date(maxi(start_day,until-(0 if i==0 else 1)))
-			line(ui,content,dates+"  ·  "+words(ui,"%d days","%d дн.")%span,MUTED,11)
+			line(ui,content,dates+"  ·  "+"%d дн."%span,MUTED,11)
 			if i==0:
-				var latest:=HUD.label(ui,timeline,words(ui,"LATEST RECORD","ПОСЛЕДНЯЯ ЗАПИСЬ"),10,HUD.CYAN,true)
+				var latest:=HUD.label(ui,timeline,"ПОСЛЕДНЯЯ ЗАПИСЬ",10,HUD.CYAN,true)
 				latest.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		item.name="ChronicleRecord"+str(i)
 		item.custom_minimum_size.y=22
@@ -296,10 +296,10 @@ static func archived_seasons(c: Dictionary,id: String) -> Array:
 
 static func _seasons(ui,body: VBoxContainer,report: Dictionary,id: String,page: int) -> void:
 	var rows: Array=report.get("seasons",[])
-	var note:=line(ui,body,words(ui,"Recorded final standings · complete seasons first. Archive includes the top 20 and your own accounts.","Итоговые позиции в архиве · сначала полные сезоны. Хранятся топ-20 и собственные аккаунты."),MUTED,11)
+	var note:=line(ui,body,"Итоговые позиции в архиве · сначала полные сезоны. Хранятся топ-20 и собственные аккаунты.",MUTED,11)
 	note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	if rows.is_empty():
-		line(ui,body,words(ui,"No archived standings for this account yet.","Для этого аккаунта пока нет итоговых позиций в архиве."),MUTED,13)
+		line(ui,body,"Для этого аккаунта пока нет итоговых позиций в архиве.",MUTED,13)
 		return
 	var pages:=maxi(1,ceili(float(rows.size())/PAGE_SIZE))
 	page=clampi(page,0,pages-1)
@@ -333,23 +333,23 @@ static func _seasons(ui,body: VBoxContainer,report: Dictionary,id: String,page: 
 		(card.get_parent().get_parent() as Control).custom_minimum_size.x=220
 		var header:=HBoxContainer.new()
 		card.add_child(header)
-		HUD.label(ui,header,words(ui,"SEASON %d","СЕЗОН %d")%int(r["number"]),13,INK,true).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		HUD.label(ui,header,"СЕЗОН %d"%int(r["number"]),13,INK,true).size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		HUD.label(ui,header,"#%d"%int(r["rank"]),25,tint,true)
-		line(ui,card,words(ui,"PARTIAL RECORD","НЕПОЛНЫЙ УЧЁТ") if partial else words(ui,"CHAMPION","ЧЕМПИОН") if int(r["rank"])==1 else words(ui,"FINAL POSITION","ИТОГОВАЯ ПОЗИЦИЯ"),tint,11,true)
+		line(ui,card,"НЕПОЛНЫЙ УЧЁТ" if partial else "ЧЕМПИОН" if int(r["rank"])==1 else "ИТОГОВАЯ ПОЗИЦИЯ",tint,11,true)
 		HUD.label(ui,card,"%d ELO"%int(r["elo"]),23,INK,true)
-		line(ui,card,"%+d ELO  ·  "%int(r["gain"])+words(ui,"%d matches","%d матчей")%int(r["played"]),HUD.GREEN if int(r["gain"])>0 else RED if int(r["gain"])<0 else MUTED,12)
+		line(ui,card,"%+d ELO  ·  "%int(r["gain"])+"%d матчей"%int(r["played"]),HUD.GREEN if int(r["gain"])>0 else RED if int(r["gain"])<0 else MUTED,12)
 		line(ui,card,archive_date(int(r["start_day"]))+" — "+archive_date(int(r["end_day"])),MUTED,11)
 
 static func details(ui,parent: Control) -> VBoxContainer:
 	var content:=VBoxContainer.new()
 	content.name="ChronicleProfileDetails"
 	content.add_theme_constant_override("separation",6)
-	var toggle: Button=ui._button(words(ui,"Show profile details","Подробности профиля")+"  ▾",func(): pass,false)
+	var toggle: Button=ui._button("Подробности профиля"+"  ▾",func(): pass,false)
 	toggle.name="ChronicleDetailsToggle"
 	toggle.toggle_mode=true
 	toggle.toggled.connect(func(open: bool):
 		content.visible=open
-		toggle.text=words(ui,"Hide profile details","Скрыть подробности профиля")+"  ▴" if open else words(ui,"Show profile details","Подробности профиля")+"  ▾"
+		toggle.text="Скрыть подробности профиля"+"  ▴" if open else "Подробности профиля"+"  ▾"
 	)
 	parent.add_child(toggle)
 	parent.add_child(content)

@@ -13,21 +13,21 @@ var toggle: Button
 var mode: OptionButton
 var music_switch: CheckButton
 
-func _word(en: String, ru: String) -> String:
-	return ru if language=="ru" else en
+func _word(_en: String, ru: String) -> String:
+	return ru
 
 func _ready() -> void:
 	name = "MusicSettings"
 	add_theme_constant_override("separation",8)
 	music = get_node_or_null("/root/Soundtrack")
 	var title := Label.new()
-	title.text = _word("SOUNDTRACK","САУНДТРЕК")
+	title.text = "САУНДТРЕК"
 	title.add_theme_font_size_override("font_size",19)
 	title.add_theme_color_override("font_color",Color("#ff792d"))
 	add_child(title)
 	if not is_instance_valid(music):
 		var unavailable := Label.new()
-		unavailable.text = _word("Music service unavailable","Музыкальный плеер недоступен")
+		unavailable.text = "Музыкальный плеер недоступен"
 		add_child(unavailable)
 		return
 	now_playing = Label.new()
@@ -47,17 +47,17 @@ func _ready() -> void:
 	var row := HFlowContainer.new()
 	row.add_theme_constant_override("h_separation",6)
 	add_child(row)
-	_button(row,_word("‹ PREV","‹ ПРЕД."),_previous)
+	_button(row,"‹ ПРЕД.",_previous)
 	toggle = _button(row,"",_toggle)
-	_button(row,_word("NEXT ›","СЛЕД. ›"),_next)
+	_button(row,"СЛЕД. ›",_next)
 	mode = OptionButton.new()
-	mode.add_item(_word("In order","По порядку"))
-	mode.add_item(_word("Shuffle","Случайно"))
-	mode.add_item(_word("Repeat track","Повтор трека"))
+	mode.add_item("По порядку")
+	mode.add_item("Случайно")
+	mode.add_item("Повтор трека")
 	mode.item_selected.connect(_mode_changed)
 	row.add_child(mode)
 	music_switch = CheckButton.new()
-	music_switch.text = _word("Background music","Фоновая музыка")
+	music_switch.text = "Фоновая музыка"
 	music_switch.toggled.connect(_enabled_changed)
 	add_child(music_switch)
 	volume_label = Label.new()
@@ -71,7 +71,7 @@ func _ready() -> void:
 	volume.value_changed.connect(_volume_changed)
 	add_child(volume)
 	var note := Label.new()
-	note.text = _word("%d original instrumental tracks · F8 opens the mini player during the game.","%d оригинальных инструментальных треков · F8 открывает мини-плеер прямо в игре.") % MusicCatalog.TRACKS.size()
+	note.text = "%d оригинальных инструментальных треков · F8 открывает мини-плеер прямо в игре." % MusicCatalog.TRACKS.size()
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.add_theme_color_override("font_color",Color("#a3a8b1"))
 	add_child(note)
@@ -93,16 +93,16 @@ func _refresh() -> void:
 	var playing := bool(music.get("enabled"))
 	if index>=0 and index<picker.item_count:
 		picker.select(index)
-		now_playing.text = _word("NOW PLAYING · ","СЕЙЧАС ИГРАЕТ · ") + picker.get_item_text(index) if playing else _word("PAUSED · ","ПАУЗА · ")+picker.get_item_text(index)
+		now_playing.text = "СЕЙЧАС ИГРАЕТ · " + picker.get_item_text(index) if playing else "ПАУЗА · "+picker.get_item_text(index)
 	if music.get("render_thread")!=null and int(music.get("render_index"))==index and playing:
-		now_playing.text += _word(" · Preparing audio…"," · Подготовка…")
+		now_playing.text += " · Подготовка…"
 	if not bool(music.get("audio_available")):
-		now_playing.text = _word("Track unavailable. Select another.","Трек недоступен. Выбери другой.")
-	toggle.text = _word("PAUSE","ПАУЗА") if playing else _word("PLAY","ВОСПРОИЗВЕСТИ")
+		now_playing.text = "Трек недоступен. Выбери другой."
+	toggle.text = "ПАУЗА" if playing else "ВОСПРОИЗВЕСТИ"
 	music_switch.set_pressed_no_signal(playing)
 	mode.select(int(music.get("play_mode")))
 	volume.set_value_no_signal(float(music.get("music_volume")))
-	volume_label.text = _word("Music volume · %d%%","Громкость музыки · %d%%") % int(music.get("music_volume"))
+	volume_label.text = "Громкость музыки · %d%%" % int(music.get("music_volume"))
 
 func _select(index: int) -> void:
 	music.call("select_track",index)
