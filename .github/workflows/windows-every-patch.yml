@@ -290,7 +290,11 @@ jobs:
           $logs = Join-Path $env:RUNNER_TEMP 'nr-logs'
           New-Item -ItemType Directory -Force $dest, $logs | Out-Null
           $godot = Join-Path $env:USERPROFILE "godot/Godot_v$($env:GODOT_VERSION)-stable_win64_console.exe"
-          if (!(Test-Path -LiteralPath $godot -PathType Leaf)) { throw "Godot console executable was not installed at $godot" }
+          if (!(Test-Path -LiteralPath $godot -PathType Leaf)) {
+            # setup-godot may install only the editor executable on hosted Windows.
+            $godot = Join-Path $env:USERPROFILE "godot/Godot_v$($env:GODOT_VERSION)-stable_win64.exe"
+          }
+          if (!(Test-Path -LiteralPath $godot -PathType Leaf)) { throw "Godot executable was not installed at $godot" }
           $bin = Join-Path $env:MINGW_ROOT 'ucrt64/bin'
           $env:PATH = "$bin;$env:PATH"
           python tools/build_native_payload.py --godot $godot --platform Windows --cxx (Join-Path $bin 'g++.exe')
@@ -461,7 +465,11 @@ jobs:
       - name: Validate exact Windows native gameplay before publishing
         run: |
           $godot = Join-Path $env:USERPROFILE "godot/Godot_v$($env:GODOT_VERSION)-stable_win64_console.exe"
-          if (!(Test-Path -LiteralPath $godot -PathType Leaf)) { throw "Godot console executable was not installed at $godot" }
+          if (!(Test-Path -LiteralPath $godot -PathType Leaf)) {
+            # setup-godot may install only the editor executable on hosted Windows.
+            $godot = Join-Path $env:USERPROFILE "godot/Godot_v$($env:GODOT_VERSION)-stable_win64.exe"
+          }
+          if (!(Test-Path -LiteralPath $godot -PathType Leaf)) { throw "Godot executable was not installed at $godot" }
           New-Item -ItemType Directory -Force test-output/native-windows | Out-Null
           & $godot --headless --path . --editor --import --quit 2>&1 | Tee-Object -FilePath test-output/native-windows/import.log
           if ($LASTEXITCODE -ne 0) { throw "Windows project import failed" }
