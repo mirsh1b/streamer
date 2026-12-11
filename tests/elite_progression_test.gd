@@ -1,4 +1,5 @@
 extends SceneTree
+const Report = preload("res://tests/daily_test_report.gd")
 # Identical focused progression workload on pre-patch and patched versions.
 # Full world is initialized normally; each star follows the production daily
 # training decision, age, growth and form routines. Not a full calendar soak.
@@ -49,6 +50,7 @@ func _run() -> void:
 		if day%90==0:
 			for i in range(stars.size()):
 				stars[i]=JSON.parse_string(JSON.stringify(stars[i]))
+		Report.day(day,730,{"profiles":stars.size(),"first_profile_ovr":stars[0]["skill"]})
 		if day%30==0: await process_frame
 	if not baseline:
 		var count := 0

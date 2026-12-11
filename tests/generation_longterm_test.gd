@@ -1,4 +1,5 @@
 extends SceneTree
+const Report = preload("res://tests/daily_test_report.gd")
 # Controlled activity workload, not a calendar/world/match-outcome simulation.
 const Gen=preload("res://scripts/npc_generations.gd")
 const A=preload("res://scripts/player_attributes.gd")
@@ -41,6 +42,7 @@ func _initialize() -> void:
 			if day in [365,1095,1825,3650]:
 				print("CHECK ",JSON.stringify({"id":p["id"],"name":p["name"],"kind":d["talent_class"],"target":p["generation_v2"]["target"],"start":p["qa_start"],"day":day,"age":d["age"],"ovr":p["skill"],"peak":d["peak_ovr"],"maps":p["matches"]}))
 			for k in A.MECHANICS+A.MENTAL: assert(float(d["attributes"][k])<=float(d["attribute_caps"][k])+0.001)
+		Report.day(day,3650,{"profiles":sample.size(),"first_profile_ovr":sample[0]["skill"],"first_profile_maps":sample[0]["matches"]})
 	var top:=0
 	var elite:=0
 	var max_peak:=0.0

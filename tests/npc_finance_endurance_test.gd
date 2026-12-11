@@ -1,4 +1,5 @@
 extends SceneTree
+const Report = preload("res://tests/daily_test_report.gd")
 const Market = preload("res://scripts/skin_market.gd")
 const Peer = preload("res://scripts/skin_peer_market.gd")
 const Catalog = preload("res://scripts/skin_catalog.gd")
@@ -84,6 +85,7 @@ func _initialize() -> void:
 			c=restored
 			players=c["faceit_players"]
 			s=Market.state(c)
+		Report.day(day-1,3649,{"calendar_day":day,"population":players.size(),"transactions":s["transactions"],"peer_trades":s["direct_count"],"market_day_ms":samples[-1]})
 	samples.sort()
 	var elapsed := float(Time.get_ticks_usec()-start)/1000.0
 	var sum := 0.0

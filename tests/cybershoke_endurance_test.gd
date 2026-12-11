@@ -1,4 +1,5 @@
 extends SceneTree
+const Report = preload("res://tests/daily_test_report.gd")
 const DM = preload("res://scripts/cybershoke.gd")
 const Data = preload("res://scripts/game_data.gd")
 const Attr = preload("res://scripts/player_attributes.gd")
@@ -60,6 +61,7 @@ func _run() -> void:
 			assert(dm_state["record_days"].size()<=30 and dm_state["history"].size()<=20)
 			assert(dm_state["record_scopes"].size()<=8000 and dm_state["comparison_samples"].size()<=1700)
 			print("DM_CHECKPOINT ",JSON.stringify({"day":day,"aim":Attr.ensure(c)["attributes"]["aim"],"spray":Attr.ensure(c)["attributes"]["spray"],"dm_bytes":JSON.stringify(dm_state).to_utf8_buffer().size(),"records":dm_state["record_scopes"].size(),"ms":Time.get_ticks_msec()-run_start}))
+		Report.day(day,365,{"aim_gain":daily_gains[-1],"max_fatigue":max_fatigue,"session_minutes":r["minutes"],"elapsed_ms":Time.get_ticks_msec()-run_start})
 	var final: Dictionary = Attr.ensure(c)["attributes"]
 	assert(int(DM.personal(c)["sessions"])==365 and int(DM.personal(c)["minutes"])==21900)
 	assert(s["history"].size()==20)

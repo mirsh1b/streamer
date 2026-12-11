@@ -1,4 +1,5 @@
 extends SceneTree
+const Report = preload("res://tests/daily_test_report.gd")
 # Isolated year of actual AIM competition: fixed population, daily rest, no
 # unrelated FACEIT ladder simulation or transfers. Run with --headless --script.
 const Data = preload("res://scripts/game_data.gd")
@@ -92,6 +93,7 @@ func _initialize() -> void:
 			totals["prize"] += Aim.prize_for(cup,true)+Aim.prize_for(cup,false)
 		if day%60==0:
 			print("PROGRESS ",day," days; ",Time.get_ticks_msec()-start," ms")
+		Report.day(day,365,{"maps":totals["maps"],"prize":totals["prize"],"invalid":totals["invalid"],"elapsed_ms":Time.get_ticks_msec()-start})
 	var paid := 0
 	for id in Aim.state(c)["npc_stats"]:
 		var p := World.profile(c,str(id))

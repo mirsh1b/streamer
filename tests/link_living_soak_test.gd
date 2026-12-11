@@ -1,4 +1,5 @@
 extends SceneTree
+const Report = preload("res://tests/daily_test_report.gd")
 
 const Data=preload("res://scripts/game_data.gd")
 const World=preload("res://scripts/faceit_world.gd")
@@ -53,6 +54,7 @@ func _run() -> void:
 		assert(int(c["matches"])==initial_matches and int(c["elo"])==initial_elo)
 		max_groups=maxi(max_groups,groups)
 		print("DAY ",day-day_start," | matches ",int(c.get("background_simulation",{}).get("maps",0))-initial_maps," | groups ",groups," | plans ",plans," | fulfilled ",sessions," | private posts ",posts," | elapsed ms ",Time.get_ticks_msec()-start)
+		Report.day(day-day_start,30,{"matches":int(c.get("background_simulation",{}).get("maps",0))-initial_maps,"groups":groups,"plans":plans,"fulfilled":sessions,"private_posts":posts,"elapsed_ms":Time.get_ticks_msec()-start})
 	assert(max_groups>0,"Expected NPC-only groups to arise from real long-term matches")
 	print("PASS LINK 30-day soak: ",max_groups," groups, max history ",max_history," and unchanged human Elo/matches")
 	quit()

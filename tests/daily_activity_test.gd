@@ -1,4 +1,5 @@
 extends SceneTree
+const Report = preload("res://tests/daily_test_report.gd")
 const Data = preload("res://scripts/game_data.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Activity = preload("res://scripts/npc_activity.gd")
@@ -70,6 +71,7 @@ func _run() -> void:
 		totals.append({"day":day,"ranked_ready":ready.size(),"dm":real_dm.size(),"live_rooms":live.top_games(c).size(),"aim_ready":aim_counts,"aim_hour":Aim.npc_duel_hour(day)})
 		c.erase("live_faceit")
 		assert(Aim.npc_duel_windows(day).size()==3)
+		Report.day(day-1,30,totals[-1])
 	assert(daily_sets.size()>=8 and aim_hours.size()>=5 and off_days>0 and different>0)
 	print("DAILY_ACTIVITY ",JSON.stringify(totals))
 	print("PASS: thirty-day cross-mode daily life, unique physical players and deterministic plans")

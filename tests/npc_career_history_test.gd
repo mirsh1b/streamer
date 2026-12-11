@@ -1,4 +1,5 @@
 extends SceneTree
+const Report = preload("res://tests/daily_test_report.gd")
 const H = preload("res://scripts/npc_career_history.gd")
 const Market = preload("res://scripts/club_market.gd")
 const W = preload("res://scripts/faceit_world.gd")
@@ -21,6 +22,7 @@ func _run() -> void:
 		if day==100: H.team(p,day,"B"); p["career_life"]["club"]="B"
 		if day==200: H.phase(p,day,"SETBACK")
 		if day==300: H.phase(p,day,"FOCUSED")
+		Report.day(day-1,729,{"phase":"career_events","elo":p["elo"],"ovr":p["skill"]})
 	assert(H.prize(p,730,"cup",400))
 	assert(not H.prize(p,730,"cup",400))
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(p))
@@ -72,6 +74,7 @@ func _test_long_history() -> void:
 			H.observe(p,day)
 			if expected[-3]==day: expected[-2]=int(p["elo"])
 		assert(H.state(p,day)["samples"]==expected,"Long history cadence or values changed")
+		Report.day(day,3650,{"phase":"long_history","elo":p["elo"],"samples":floori(float(expected.size())/3.0)})
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(p))
 	assert(H.state(saved,3650)["samples"]==expected,"Long JSON history lost earlier points")
 	assert(expected[0]==1 and expected.size()>1500)

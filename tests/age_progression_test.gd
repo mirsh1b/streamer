@@ -1,4 +1,5 @@
 extends SceneTree
+const Report = preload("res://tests/daily_test_report.gd")
 
 const Data = preload("res://scripts/game_data.gd")
 const A = preload("res://scripts/player_attributes.gd")
@@ -80,6 +81,7 @@ func _career_pair() -> void:
 			var role_before: Dictionary=saved["role_skills"].duplicate(true)
 			Roles.age_roles(saved,day)
 			assert(saved["role_skills"]==role_before)
+		Report.day(day,20*366,{"human_aim":data["attributes"]["aim"],"npc_aim":nd["attributes"]["aim"],"human_age":data["age_exact"]})
 	assert(not prime_attributes.is_empty())
 	var aim_loss := float(prime_attributes["aim"])-float(data["attributes"]["aim"])
 	var utility_loss := float(prime_attributes["utility"])-float(data["attributes"]["utility"])
