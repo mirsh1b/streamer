@@ -31,7 +31,7 @@ static func language_for(node: Node) -> String:
 	return "en"
 
 static func decorate_arrow(button: Button) -> void:
-	button.custom_minimum_size = Vector2(30,26)
+	button.custom_minimum_size = Vector2(38,32)
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	button.add_theme_font_size_override("font_size",16)
 
@@ -104,7 +104,7 @@ func _available_budget() -> float:
 	var top := get_global_rect().position.y-_fit_scroll.get_global_rect().position.y+float(_fit_scroll.scroll_vertical)
 	var scrollbar := _fit_scroll.get_h_scroll_bar()
 	var scrollbar_height := scrollbar.size.y if scrollbar.visible else 0.0
-	var nav_height := maxf(34.0,nav.get_combined_minimum_size().y+float(get_theme_constant("separation")))
+	var nav_height := maxf(36.0,nav.get_combined_minimum_size().y+float(get_theme_constant("separation")))
 	return maxf(64.0,floorf(_fit_scroll.size.y-maxf(0.0,top)-scrollbar_height-_fit_bottom-nav_height))
 
 func _watch_row(node: Node) -> void:
@@ -133,6 +133,13 @@ func _rebuild() -> void:
 	var heights: Array[float] = []
 	for row in rows: heights.append(_row_height(row,width))
 	var budget := _available_budget()
+	# A single page needs no navigation reserve. Avoid an unnecessary second page.
+	if is_instance_valid(_fit_scroll):
+		var total_height := 0.0
+		for height in heights: total_height+=height
+		total_height+=maxi(0,rows.size()-1)*float(body.get_theme_constant("separation"))
+		var reserve := maxf(36.0,nav.get_combined_minimum_size().y+float(get_theme_constant("separation")))
+		if total_height<=budget+reserve: budget+=reserve
 	if width == _layout_width and budget == _layout_budget and rows == _rows and heights == _heights:
 		return
 	var anchor: Variant = null
