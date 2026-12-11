@@ -419,14 +419,21 @@ static func _link_change(ui,slot: String,expected_uid: String,connect: bool) -> 
 		account.erase("link_private_uid")
 	ui._save_faceit_social()
 
-static func _identity_banner(index: int) -> Texture2D:
-	if _identity_banners.has(index): return _identity_banners[index]
+static func _identity_banner(index: int,design: int=0) -> Texture2D:
+	index=clampi(index,0,LINK_ACCENTS.size()-1)
+	design=clampi(design,0,2)
+	var key:=index*3+design
+	if _identity_banners.has(key): return _identity_banners[key]
 	var hex: String=Color(LINK_ACCENTS[index]).to_html(false)
 	var svg: String='<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="180" viewBox="0 0 1000 180"><defs><linearGradient id="g"><stop stop-color="#131a31"/><stop offset="1" stop-color="#'+hex+'" stop-opacity=".48"/></linearGradient><pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M36 0H0V36" fill="none" stroke="#'+hex+'" stroke-opacity=".12"/></pattern></defs><rect width="1000" height="180" fill="#121726"/><rect width="1000" height="180" fill="url(#g)"/><rect width="1000" height="180" fill="url(#grid)"/><g fill="none" stroke="#'+hex+'" opacity=".65" stroke-width="2"><path d="M610 180L790 0M650 180L830 0M845 180L1000 25"/><circle cx="850" cy="90" r="63"/><circle cx="850" cy="90" r="49" stroke-dasharray="4 7"/><path d="M825 106l-8 8a18 18 0 0 1-25-25l27-27a18 18 0 0 1 25 0m31 12 8-8a18 18 0 0 1 25 25l-27 27a18 18 0 0 1-25 0m-26-12 40-40" stroke-width="8" stroke-linecap="round"/></g></svg>'
+	if design==1:
+		svg=svg.replace("</svg>",'<g fill="none" stroke="#'+hex+'" opacity=".65" stroke-width="2"><path d="M0 150L120 30H220L300 110H460L570 0M0 172L135 42H209L289 122H480L602 0M30 180L160 65H199L280 145H500L645 0"/><circle cx="120" cy="30" r="6"/><circle cx="460" cy="110" r="5"/></g></svg>')
+	elif design==2:
+		svg=svg.replace("</svg>",'<g fill="none" stroke="#'+hex+'" opacity=".55" stroke-width="2"><path d="M0 140Q90 20 180 140T360 140T540 140T720 140M0 120Q90 0 180 120T360 120T540 120T720 120M0 160Q90 40 180 160T360 160T540 160T720 160"/><circle cx="220" cy="90" r="72" stroke-dasharray="2 8"/></g></svg>')
 	var image:=Image.new()
 	if image.load_svg_from_string(svg)!=OK: return null
 	var texture:=ImageTexture.create_from_image(image)
-	_identity_banners[index]=texture
+	_identity_banners[key]=texture
 	return texture
 
 static func _identity_card(parent: Control,accent: Color,ratio: float=1.0) -> VBoxContainer:
@@ -571,6 +578,77 @@ static func _mode_connections(ui,parent: Control,id: String,p: Dictionary) -> vo
 	label(aim,loc(ui,"Кубки: %d","Cups: %d")%int(recorded.get("titles" if id=="you" else "cup_titles",0)),13,MUTED)
 	button(ui,aim,loc(ui,"Профиль 1×1 ↗","1v1 profile ↗"),Callable(ui,"_aim_open_platform_profile").bind(id),PURPLE)
 
+# Eight reusable thumbnail controls, loaded only when the gallery opens.
+static func _avatar_gallery(ui,parent: Control,choice: OptionButton,accent: Color) -> void:
+	var toggle:=button(ui,parent,loc(ui,"Галерея аватаров","Avatar gallery"),func(): pass,accent)
+	toggle.name="LinkAvatarGalleryToggle"
+	toggle.toggle_mode=true
+	LinkVisuals.decorate(toggle,"LINK_PROFILE",accent,18)
+	var gallery:=VBoxContainer.new()
+	gallery.name="LinkAvatarGallery"
+	gallery.hide()
+	parent.add_child(gallery)
+	var grid:=GridContainer.new()
+	grid.columns=4
+	grid.add_theme_constant_override("h_separation",5)
+	grid.add_theme_constant_override("v_separation",5)
+	gallery.add_child(grid)
+	var tiles: Array[Button]=[]
+	for i in range(8):
+		var tile:=Button.new()
+		tile.name="LinkAvatarTile%d"%i
+		tile.custom_minimum_size=Vector2(42,58)
+		tile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		tile.expand_icon=true
+		tile.add_theme_constant_override("icon_max_width",48)
+		tile.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+		tile.pressed.connect(func():
+			var index:=int(tile.get_meta("avatar_index",-1))
+			if index<0 or index>=choice.item_count: return
+			choice.select(index)
+			choice.item_selected.emit(index))
+		grid.add_child(tile)
+		tiles.append(tile)
+	var footer:=HBoxContainer.new()
+	gallery.add_child(footer)
+	var prev:=button(ui,footer,"‹",func(): pass,accent)
+	var counter:=label(footer,"",12,MUTED)
+	counter.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	counter.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	counter.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	var next:=button(ui,footer,"›",func(): pass,accent)
+	for control in [prev,next]:
+		control.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+		control.custom_minimum_size.x=38
+	var repaint:=func(page: int):
+		var pages:=ceili(float(choice.item_count)/8.0)
+		page=clampi(page,0,pages-1)
+		gallery.set_meta("avatar_page",page)
+		counter.text="%d / %d"%[page+1,pages]
+		prev.disabled=page==0
+		next.disabled=page==pages-1
+		for i in range(tiles.size()):
+			var index:=page*8+i
+			var tile:=tiles[i]
+			tile.visible=index<choice.item_count
+			if not tile.visible: continue
+			tile.set_meta("avatar_index",index)
+			tile.tooltip_text=choice.get_item_text(index)
+			tile.icon=Art.avatar("link_player",index-1)
+			for state in ["normal","hover","pressed","focus"]:
+				var skin:=style(Color("#25314b") if index==choice.selected else Color("#172033"),accent if index==choice.selected or state!="normal" else Color("#37445a"))
+				skin.set_content_margin_all(4)
+				skin.set_border_width_all(2 if index==choice.selected or state=="focus" else 1)
+				if state=="focus": skin.draw_center=false
+				tile.add_theme_stylebox_override(state,skin)
+	toggle.toggled.connect(func(open: bool):
+		gallery.visible=open
+		if open: repaint.call(floori(float(choice.selected)/8.0)))
+	prev.pressed.connect(func(): repaint.call(int(gallery.get_meta("avatar_page",0))-1))
+	next.pressed.connect(func(): repaint.call(int(gallery.get_meta("avatar_page",0))+1))
+	choice.item_selected.connect(func(index: int):
+		if gallery.visible: repaint.call(floori(float(index)/8.0)))
+
 static func identity(ui, parent: Control) -> void:
 	var target := str(ui.get_meta("link_public_identity","you"))
 	if target!="you":
@@ -582,6 +660,7 @@ static func identity(ui, parent: Control) -> void:
 	if not config is Dictionary: config={}
 	var accent_index:=clampi(int(config.get("accent",0)),0,LINK_ACCENTS.size()-1)
 	var avatar_index:=clampi(int(config.get("avatar",-1)),-1,29)
+	var banner_index:=clampi(int(config.get("banner",0)),0,2)
 	var accent: Color=LINK_ACCENTS[accent_index]
 	var root:=VBoxContainer.new()
 	root.name="LinkIdentityPanel"
@@ -589,7 +668,7 @@ static func identity(ui, parent: Control) -> void:
 	root.add_theme_constant_override("separation",12)
 	parent.add_child(root)
 	var hero:=_identity_card(root,accent)
-	var banner:=Art.view(_identity_banner(accent_index),Vector2(0,125))
+	var banner:=Art.view(_identity_banner(accent_index,banner_index),Vector2(0,125))
 	banner.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	banner.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	hero.add_child(banner)
@@ -682,6 +761,14 @@ static func identity(ui, parent: Control) -> void:
 		swatch.pressed.connect(func(): palette.select(i); palette.item_selected.emit(i))
 		swatches.add_child(swatch)
 		color_buttons.append(swatch)
+	label(editor,loc(ui,"Стиль обложки","Cover style"),12,MUTED)
+	var cover:=OptionButton.new()
+	cover.name="LinkIdentityCover"
+	for caption in [loc(ui,"Орбита","Orbit"),loc(ui,"Схема","Circuit"),loc(ui,"Волна","Wave")]:
+		cover.add_item(caption)
+	cover.select(banner_index)
+	input_style(cover)
+	editor.add_child(cover)
 	label(editor,loc(ui,"Аватар LINK","LINK avatar"),12,MUTED)
 	var avatars:=HBoxContainer.new()
 	editor.add_child(avatars)
@@ -707,6 +794,7 @@ static func identity(ui, parent: Control) -> void:
 		choice.item_selected.emit(index),accent)
 	prev.alignment=HORIZONTAL_ALIGNMENT_CENTER
 	next.alignment=HORIZONTAL_ALIGNMENT_CENTER
+	_avatar_gallery(ui,editor,choice,accent)
 	var notice:=label(editor,"",12,RED)
 	notice.hide()
 	var save_profile:=func():
@@ -715,7 +803,7 @@ static func identity(ui, parent: Control) -> void:
 			notice.text=loc(ui,"Имя: от 2 до 32 символов.","Name: 2 to 32 characters.")
 			notice.show()
 			return
-		Channels.state(ui.career)["profile_style"]={"accent":palette.selected,"avatar":choice.selected-1,"bio":about.text.strip_edges().left(120)}
+		Channels.state(ui.career)["profile_style"]={"accent":palette.selected,"avatar":choice.selected-1,"banner":cover.selected,"bio":about.text.strip_edges().left(120)}
 		root.set_meta("link_edit_dirty",false)
 		ui._save_faceit_social()
 	var save:=button(ui,editor,loc(ui,"Сохранить профиль","Save profile") if registered else loc(ui,"Создать профиль","Create profile"),save_profile,accent,true)
@@ -724,28 +812,36 @@ static func identity(ui, parent: Control) -> void:
 		edit.text=str(s["nickname"])
 		about.text=bio.left(120)
 		palette.select(accent_index)
+		cover.select(banner_index)
 		choice.select(avatar_index+1)
 		palette.item_selected.emit(accent_index)
+		choice.item_selected.emit(avatar_index+1)
 		notice.hide(),MUTED)
 	reset.name="LinkIdentityReset"
 	var refresh_preview:=func():
 		var selected:=clampi(palette.selected,0,LINK_ACCENTS.size()-1)
 		var tint: Color=LINK_ACCENTS[selected]
-		var dirty:=edit.text!=str(s["nickname"]) or about.text!=bio.left(120) or selected!=accent_index or choice.selected-1!=avatar_index
+		var dirty:=edit.text!=str(s["nickname"]) or about.text!=bio.left(120) or selected!=accent_index or choice.selected-1!=avatar_index or cover.selected!=banner_index
 		root.set_meta("link_edit_dirty",dirty)
 		name.text=edit.text.strip_edges() if not edit.text.strip_edges().is_empty() else "—"
 		bio_label.text=about.text
 		bio_label.visible=not about.text.strip_edges().is_empty()
-		banner.texture=_identity_banner(selected)
-		var photo:=Art.avatar("link_player",choice.selected-1)
-		preview.texture=photo
-		hero_photo.texture=photo
-		identity_tag.add_theme_color_override("font_color",tint)
-		var frame:=hero.get_parent() as PanelContainer
-		var skin:=style(Color("#141d31"),tint.darkened(0.55))
-		skin.border_width_top=2
-		frame.add_theme_stylebox_override("panel",skin)
-		for i in range(color_buttons.size()): color_buttons[i].text="✓" if selected==i else ""
+		# Do not recreate styleboxes or fetch art on every text keystroke.
+		var visual_key: String="%d:%d"%[selected,cover.selected]
+		if str(root.get_meta("link_visual_key",""))!=visual_key:
+			root.set_meta("link_visual_key",visual_key)
+			banner.texture=_identity_banner(selected,cover.selected)
+			identity_tag.add_theme_color_override("font_color",tint)
+			var frame:=hero.get_parent() as PanelContainer
+			var skin:=style(Color("#141d31"),tint.darkened(0.55))
+			skin.border_width_top=2
+			frame.add_theme_stylebox_override("panel",skin)
+			for i in range(color_buttons.size()): color_buttons[i].text="✓" if selected==i else ""
+		if int(root.get_meta("link_avatar_preview",-99))!=choice.selected:
+			root.set_meta("link_avatar_preview",choice.selected)
+			var photo:=Art.avatar("link_player",choice.selected-1)
+			preview.texture=photo
+			hero_photo.texture=photo
 		preview_status.text=loc(ui,"ПРЕДПРОСМОТР · НЕ СОХРАНЕНО","PREVIEW · UNSAVED")
 		preview_status.visible=dirty
 		preview_status.add_theme_color_override("font_color",tint)
@@ -754,6 +850,7 @@ static func identity(ui, parent: Control) -> void:
 	edit.text_changed.connect(func(_value: String): refresh_preview.call())
 	about.text_changed.connect(func(_value: String): refresh_preview.call())
 	palette.item_selected.connect(func(_index: int): refresh_preview.call())
+	cover.item_selected.connect(func(_index: int): refresh_preview.call())
 	choice.item_selected.connect(func(_index: int): refresh_preview.call())
 	refresh_preview.call()
 	edit.text_submitted.connect(func(_value: String): 
