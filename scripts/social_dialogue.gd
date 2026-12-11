@@ -15,14 +15,14 @@ const INTENTS = ["WIN", "LOSS", "CARRY", "STRUGGLE", "CONFLICT", "ADD", "PRAISE"
 const STYLES = ["CALM", "COMPETITIVE", "WARM", "RESERVED", "ANALYTICAL", "IMPULSIVE", "LOYAL", "AMBITIOUS"]
 const ACTIONS = ["CHECKIN", "PRAISE", "TACTICS", "APOLOGY"]
 
-static func render(intent: String, variant: int, language: String = "en") -> String:
-	var lang := 1 if language == "ru" else 0
+# The English bank is read only by localize_legacy for old saved log entries.
+static func render(intent: String, variant: int, _language: String = "ru") -> String:
 	var key := intent if LINES.has(intent) else "CHECKIN"
 	var n: int = posmod(variant, 512)
 	var a := n % 8
 	var mid := floori(float(n) / 8.0) % 8
 	var z := floori(float(n) / 64.0) % 8
-	return "%s %s %s" % [OPEN[lang][a], LINES[key][lang][mid], CLOSE[lang][z]]
+	return "%s %s %s" % [OPEN[1][a], LINES[key][1][mid], CLOSE[1][z]]
 
 static func style(id: String) -> String:
 	return str(Chat.traits(id)["style"])
@@ -140,15 +140,15 @@ static func emit(c: Dictionary, s: Dictionary, id: String, intent: String, sourc
 static func can_write(s: Dictionary,id: String) -> bool:
 	return not id.is_empty() and id!="you" and not id in s["blocked"] and not id in s["muted"]
 
-static func message_text(msg: Dictionary, language: String) -> String:
+static func message_text(msg: Dictionary, _language: String="ru") -> String:
 	if msg.has("text"):
 		return str(msg["text"])
 	# Authored action/opponent replies must override any generic voice.
 	if msg.has("reply"):
-		return str(msg["reply"].get(language,msg["reply"].get("en","")))
+		return str(msg["reply"].get("ru",msg["reply"].get("en","")))
 	if msg.has("voice"):
-		return str(msg["voice"].get(language,msg["voice"].get("en","")))
-	return render(str(msg.get("intent","CHECKIN")),int(msg.get("variant",0)),language)
+		return str(msg["voice"].get("ru",msg["voice"].get("en","")))
+	return render(str(msg.get("intent","CHECKIN")),int(msg.get("variant",0)),"ru")
 
 # Direct conversations retain their own last 60 messages. The global
 # 160-entry feed remains a lightweight recent-activity index.
@@ -163,7 +163,8 @@ static func thread_messages(s: Dictionary,id: String) -> Array:
 	entries.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a.get("serial",0))>int(b.get("serial",0)))
 	return entries.slice(0,60)
 
-static func suggestions(c: Dictionary,s: Dictionary,id: String,status: String,authority: float,language: String) -> Array:
+static func suggestions(c: Dictionary,s: Dictionary,id: String,status: String,authority: float,_language: String="ru") -> Array:
+	var language := "ru"
 	var history := thread_messages(s,id)
 	var result := Chat.Situations.suggestions(id,status,bond(s,id),id in s["friends"],authority,history,int(c.get("day",1)),language)
 	if history.is_empty() or history[0].get("source","")=="PLAYER":
@@ -236,9 +237,9 @@ static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status:
 			context_text=str(previous["context_text"])
 	if removed:
 		Policy.end_friendship(s,id,now,relation)
-		answer = {"ru":"Хватит. Я удаляю тебя из друзей, не пиши пока.","en":"Enough. I'm removing you from my friends list. Give me some space."}
+		answer = {"ru":"Хватит. Я удаляю тебя из друзей, не пиши пока."}
 		if style(id)=="IMPULSIVE":
-			answer = {"ru":"всё, заебал. удаляю, не пиши пока","en":"Enough spam. I'm removing you. Leave me alone for now."}
+			answer = {"ru":"всё, заебал. удаляю, не пиши пока"}
 	elif allowed and not deferred and not closing and recall and count<3:
 		var candidate := LinkMemory.recall(s,id,topic,history,now)
 		if not Policy.recently_replied(history,candidate): answer=candidate
@@ -635,9 +636,8 @@ static func cohesion(s: Dictionary, ids: Array) -> float:
 
 # Old saves contain the rendered English text, not its variant id. Recover
 # the exact variant when possible rather than replacing a player's nickname.
-static func localize_legacy(value: String, language: String) -> String:
-	if language != "ru":
-		return value
+static func localize_legacy(value: String, _language: String="ru") -> String:
+	var language := "ru"
 	var separator := value.find(": ")
 	if separator < 0:
 		return value
