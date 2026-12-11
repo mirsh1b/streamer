@@ -437,7 +437,7 @@ static func customer_bids(c: Dictionary,pool: Dictionary={}) -> Array:
 
 static func extension_available(c: Dictionary,contract: Dictionary,executor: String,day: int) -> bool:
 	if contract.is_empty(): return false
-	var a:=Trade.find(c,executor,str(contract.get("uid","")))
+	var a:=loan_account(c,contract,executor)
 	if a.is_empty(): return false
 	var status:=str(progress(c).get("status","")) if executor=="you" else npc_progress(c,contract,day)
 	return status=="ACTIVE" and Terms.can_extend(contract,int(a["data"]["elo"]),day)
@@ -459,7 +459,8 @@ static func extend_order(c: Dictionary,contract: Dictionary,executor: String,day
 		request["status"]="DECLINED"
 		request["resolved"]=day
 		return true
-	var a:=Trade.find(c,executor,str(contract["uid"]))
+	var a:=loan_account(c,contract,executor)
+	if a.is_empty(): return false
 	if not Terms.extend(contract,int(a["data"]["elo"]),day): return false
 	contract["deadline"]=int(request["old_due"])+int(request["days"])
 	request["status"]="ACCEPTED"
@@ -467,7 +468,7 @@ static func extend_order(c: Dictionary,contract: Dictionary,executor: String,day
 	return true
 
 static func npc_extension_decision(c: Dictionary,contract: Dictionary,executor: String,day: int) -> bool:
-	var a:=Trade.find(c,executor,str(contract.get("uid","")))
+	var a:=loan_account(c,contract,executor)
 	if a.is_empty(): return false
 	var maps:=int(contract.get("completed_maps",0))
 	var progress:=Terms.achieved(contract,int(a["data"]["elo"]),maps)
@@ -658,7 +659,7 @@ static func compete(c: Dictionary,token: String,flexible: bool=false) -> bool:
 static func customer_progress(c: Dictionary,row: Dictionary) -> Dictionary:
 	var executor:=str(row.get("executor",""))
 	if executor.is_empty(): return {"status":"MISSING"}
-	var a:=Trade.find(c,executor,str(row.get("uid","")))
+	var a:=loan_account(c,row,executor)
 	if a.is_empty(): return {"status":"MISSING"}
 	var elo:=int(a["data"].get("elo",row["start"]))
 	var maps:=mini(maxi(0,int(a["data"].get("matches",0))-int(row.get("start_matches",0))),int(row.get("completed_maps",0)))
@@ -695,7 +696,7 @@ static func record_match(c: Dictionary,result: Dictionary) -> void:
 	var active: Dictionary=state(c)["active"]
 	if active.is_empty() or not Policy.is_boost(active) or not Accounts.has_account(c): return
 	var slot:=Accounts.active_id(c)
-	if slot!=str(active.get("slot","")) or str(Accounts.state(c)["own"][slot].get("account_uid",""))!=str(active.get("uid","")): return
+	if slot!=str(active.get("slot","")) or loan_account(c,active,"you").is_empty(): return
 	if Moderation.banned(c,"you"): return
 	var helper:=str(active.get("helper_account",""))
 	if not helper.is_empty() and not Ledger.duo_match(result,helper): return
