@@ -3,6 +3,7 @@ const Position = preload("res://scripts/ct_positions.gd")
 const Roles = preload("res://scripts/role_system.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Sim = preload("res://scripts/match_simulator.gd")
+const MatchFormat = preload("res://scripts/match_score_rules.gd")
 var game: Control
 
 func _initialize() -> void:
@@ -97,6 +98,7 @@ func _run() -> void:
 	Roles.prepare(lobby,"AWP",true,"WINDOW","MIRAGE",game.get("negotiation_context"))
 	var sim := Sim.new()
 	var result: Dictionary=sim.start_match(c,"MIRAGE",4242,lobby)
+	var half_rounds := MatchFormat.half(MatchFormat.version_of(result))
 	game.set("role_selecting",false)
 	game.set("room_simulator",sim)
 	game.set("room_result",result)
@@ -128,7 +130,7 @@ func _run() -> void:
 		if not seen.has(side):
 			seen[side]=true
 			await shot("live-"+side+"-720")
-		if n==12 and not sim.finished:
+		if n==half_rounds and not sim.finished:
 			game.set("room_stage","HALFTIME · SIDE SWITCH")
 			game.call("_update_room_score")
 			await frames()
@@ -137,7 +139,7 @@ func _run() -> void:
 			await shot("halftime-720")
 			game.set("room_stage","LIVE")
 			game.call("_update_room_score")
-		if n==13 and not resized:
+		if n==half_rounds+1 and not resized:
 			root.size=Vector2i(1920,1080)
 			await frames()
 			game.call("_show_page","FACEIT")

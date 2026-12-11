@@ -85,7 +85,7 @@ jobs:
         run: |
           set -euo pipefail
           timeout 90s xvfb-run -a -s "-screen 0 1920x1080x24" godot --audio-driver Dummy --path . --script res://tests/ct_position_ui_test.gd 2>&1 | tee test-output/analysis-position-ui.log
-          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/analysis-position-ui.log; then exit 1; fi
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script|ERROR: The object does not have any.*meta.*values with the key' test-output/analysis-position-ui.log; then exit 1; fi
           grep -F 'PASS: position UI' test-output/analysis-position-ui.log
       - name: Verify Rating archive integrity
         shell: bash

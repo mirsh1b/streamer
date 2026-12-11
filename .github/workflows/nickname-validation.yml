@@ -39,7 +39,7 @@ jobs:
           set -euo pipefail
           mkdir -p test-output
           timeout 150s xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-method gl_compatibility --path . --script res://tests/nickname_navigation_test.gd 2>&1 | tee test-output/nickname.log
-          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/nickname.log; then exit 1; fi
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script|ERROR: The object does not have any.*meta.*values with the key' test-output/nickname.log; then exit 1; fi
           grep -F 'PASS: AIM bracket profile' test-output/nickname.log
       - uses: actions/upload-artifact@v4
         if: always()

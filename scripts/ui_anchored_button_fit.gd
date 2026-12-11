@@ -80,8 +80,13 @@ func _on_button_exiting() -> void:
 	var content := _get_content()
 	if is_instance_valid(content):
 		_disconnect_content(content)
-	if is_instance_valid(button) and button.has_meta(META_KEY) and button.get_meta(META_KEY)==self:
-		button.remove_meta(META_KEY)
+	if is_instance_valid(button):
+		if button.tree_entered.is_connected(_schedule):
+			button.tree_entered.disconnect(_schedule)
+		if button.tree_exiting.is_connected(_on_button_exiting):
+			button.tree_exiting.disconnect(_on_button_exiting)
+		if button.has_meta(META_KEY) and button.get_meta(META_KEY)==self:
+			button.remove_meta(META_KEY)
 	_button_ref = null
 	_content_ref = null
 	_pending = false

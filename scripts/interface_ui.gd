@@ -1630,7 +1630,9 @@ static func fit_flow_button(button: Button) -> void:
 # no stack-local lambdas survive the call that creates a composite tile.
 static func fit_anchored_button(button: Button,content: Control,padding: Vector2=Vector2.ZERO,fit_width: bool=false) -> void:
 	if not is_instance_valid(button) or not is_instance_valid(content): return
-	var driver: Variant = button.get_meta(ANCHORED_FIT_META,null)
+	var driver: Variant = null
+	if button.has_meta(ANCHORED_FIT_META):
+		driver = button.get_meta(ANCHORED_FIT_META)
 	if not driver is AnchoredButtonFit:
 		driver = AnchoredButtonFit.new()
 		button.set_meta(ANCHORED_FIT_META,driver)
