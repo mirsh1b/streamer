@@ -1064,6 +1064,7 @@ static func _review_friendships(c: Dictionary,s: Dictionary,day: int) -> void:
 		if day-since < 7:
 			continue
 		s["friends"].erase(id)
+		s["team_friends"].erase(id)
 		s["friend_links"].erase(id)
 		s["party_reciprocity"].erase(id)
 		s["reciprocal_offers"].erase(id)
@@ -1518,6 +1519,7 @@ static func set_restriction(career: Dictionary, id: String, kind: String, enable
 				affected.append(candidate)
 		for target in affected:
 			s["friends"].erase(target)
+			s["team_friends"].erase(target)
 			s["friend_links"].erase(target)
 			s["party_reciprocity"].erase(target)
 			s["reciprocal_offers"].erase(target)
