@@ -173,18 +173,25 @@ static func valid_name(c: Dictionary, raw: String, exclude: String = "") -> bool
 			return false
 	var s := state(c)
 	for id in s["own"]:
-		if id != exclude and str(s["own"][id]["name"]).nocasecmp_to(name) == 0:
+		if id == exclude:
+			continue
+		var account: Variant = s["own"].get(id, {})
+		if account is Dictionary and str(account.get("name", "")).nocasecmp_to(name) == 0:
 			return false
 	for p in c.get("faceit_players", []):
-		if str(p["name"]).nocasecmp_to(name) == 0 or str(p.get("faceit_name","")).nocasecmp_to(name)==0:
+		if not p is Dictionary:
+			continue
+		var player_name := str(p.get("name", ""))
+		var faceit_name := str(p.get("faceit_name", ""))
+		if player_name.nocasecmp_to(name) == 0 or faceit_name.nocasecmp_to(name) == 0:
 			return false
 	for p in s["npc"].values():
-		if str(p["name"]).nocasecmp_to(name) == 0:
+		if p is Dictionary and str(p.get("name", "")).nocasecmp_to(name) == 0:
 			return false
 	var generations: Dictionary = c.get("npc_generations", {})
 	for key in ["retired", "retired_aliases"]:
 		for p in generations.get(key, {}).values():
-			if str(p.get("name", "")).nocasecmp_to(name) == 0:
+			if p is Dictionary and str(p.get("name", "")).nocasecmp_to(name) == 0:
 				return false
 	return true
 

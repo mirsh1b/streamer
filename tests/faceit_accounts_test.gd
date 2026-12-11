@@ -155,6 +155,13 @@ func _initialize() -> void:
 	assert(Accounts.active_id(roundtrip) == "alt_9" and roundtrip["elo"] == Accounts.START_ELO)
 	assert(roundtrip["pro_career"]["balance"] == 0)
 	assert(Accounts.state(roundtrip)["own"]["alt_9"]["account_uid"] == "faceit_you_alt_9")
+	# Legacy FACEIT profile rows can be partial; name validation must not index missing keys.
+	var partial_profile := Data.fresh_career()
+	partial_profile["faceit_players"] = [{"id": "legacy_no_name", "faceit_name": "LegacyHandle"}]
+	var partial_state: Dictionary = Accounts.state(partial_profile)
+	partial_state["npc"]["npc_no_name"] = {"id": "npc_no_name"}
+	assert(not Accounts.valid_name(partial_profile, "LegacyHandle"))
+	assert(Accounts.valid_name(partial_profile, "FreshAlias"))
 	# NPC registration uses the same $100 fee and real NPC finance ledger.
 	var npc_fixture := Data.fresh_career()
 	var npc := {"id": "npc_9999", "name": "Fixture_NPC", "elo": 2000, "skill": 65.0}
