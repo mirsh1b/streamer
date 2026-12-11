@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$Launcher)
+﻿param([Parameter(Mandatory=$true)][string]$Launcher)
 $ErrorActionPreference = 'Stop'
 $env:NR_LAUNCHER_TEST = '1'
 $source = (Resolve-Path $Launcher).Path
@@ -48,7 +48,7 @@ try {
         if ($p.HasExited) { throw "Launcher exited unexpectedly: $($p.ExitCode)" }
         # Require the launcher to recognize readiness, backed by an independent
         # game-originated record (engine log OR its explicit startup-health report).
-        $tracked = (Test-Path $diagnostic) -and (Select-String -Path $diagnostic -Pattern 'Запуск: MENU READY' -Quiet)
+        $tracked = (Test-Path $diagnostic) -and (Select-String -Encoding UTF8 -Path $diagnostic -Pattern 'Запуск: MENU READY' -Quiet)
         $engineReady = (Test-Path $log) -and (Select-String -Path $log -Pattern 'MENU READY:' -Quiet)
         $healthReady = (Test-Path $health) -and ((Get-Item $health).LastWriteTimeUtc -ge $launchTime) -and (Select-String -Path $health -Pattern '^Stage: Menu ready$' -Quiet)
         if ($tracked -and ($engineReady -or $healthReady)) { $ready=$true; break }
@@ -58,7 +58,7 @@ try {
     if (Test-Path $health) { Get-Content $health | Tee-Object -FilePath launcher-game-health.log }
     if (!$ready) {
         if (Test-Path $launcherLog) { Get-Content $launcherLog }
-        if (Test-Path (Join-Path $data 'downloads.log')) { Get-Content (Join-Path $data 'downloads.log') -Tail 30 }
+        if (Test-Path (Join-Path $data 'downloads.log')) { Get-Content -Encoding UTF8 (Join-Path $data 'downloads.log') -Tail 30 }
         Write-Host "Expected portable game: $installedExe; exists: $(Test-Path $installedExe)"
         Get-CimInstance Win32_Process -Filter "Name='NextRound.exe'" | Select-Object ProcessId,ExecutablePath,CommandLine | Format-List
         $defaultLog = Join-Path $env:APPDATA "Godot/app_userdata/NEXT ROUND/logs/godot.log"
@@ -78,11 +78,11 @@ try {
     $diagnostic = Join-Path $data 'downloads.log'
     $tracked = $false
     for ($i=0; $i -lt 40; $i++) {
-        if ((Test-Path $diagnostic) -and (Select-String -Path $diagnostic -Pattern 'Запуск: MENU READY' -Quiet)) { $tracked=$true; break }
+        if ((Test-Path $diagnostic) -and (Select-String -Encoding UTF8 -Path $diagnostic -Pattern 'Запуск: MENU READY' -Quiet)) { $tracked=$true; break }
         Start-Sleep -Milliseconds 500
     }
     if (!$tracked) { throw 'Launcher did not recognize MENU READY; process tracking is broken' }
-    if (!(Select-String -Path $diagnostic -Pattern 'Windows создала игру PID' -Quiet)) { throw 'No native game PID acknowledgement' }
+    if (!(Select-String -Encoding UTF8 -Path $diagnostic -Pattern 'Windows создала игру PID' -Quiet)) { throw 'No native game PID acknowledgement' }
     if (!(Test-Path (Join-Path $portableRoot 'current.json'))) { throw 'Portable manifest absent' }
     if (!(Test-Path (Join-Path $version 'NextRound.exe'))) { throw 'Legacy install unexpectedly deleted' }
     if ((Get-FileHash $installedExe -Algorithm SHA256).Hash.ToLowerInvariant() -ne $m.files.'NextRound.exe'.sha256) { throw 'Portable EXE hash mismatch' }
@@ -90,10 +90,10 @@ try {
     $child | Stop-Process -Force
     $ended = $false
     for ($i=0; $i -lt 40; $i++) {
-        if (Select-String -Path $diagnostic -Pattern 'Windows завершила игру' -Quiet) { $ended=$true; break }
+        if (Select-String -Encoding UTF8 -Path $diagnostic -Pattern 'Windows завершила игру' -Quiet) { $ended=$true; break }
         Start-Sleep -Milliseconds 500
     }
-    Get-Content $diagnostic -Tail 30
+    Get-Content -Encoding UTF8 $diagnostic -Tail 30
     if (!$ended) { throw 'Launcher failed to observe actual game exit' }
     Write-Host "PASS: real exported launcher started installed Windows game to MENU READY without external PCK or game download"
     Write-Host "PASS: registered native supervisor tracked startup and actual game exit"
