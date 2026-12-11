@@ -11,6 +11,7 @@ const Chemistry = preload("res://scripts/team_chemistry.gd")
 const Injuries = preload("res://scripts/player_injuries.gd")
 const Chronicle = preload("res://scripts/npc_career_history.gd")
 const NPCParties = preload("res://scripts/npc_parties.gd")
+const LFG = preload("res://scripts/underground_lfg.gd")
 const RatingModel = preload("res://scripts/match_rating.gd")
 const RatingV2 = preload("res://scripts/match_rating_v2.gd")
 const RecentStats = preload("res://scripts/faceit_recent_stats.gd")
@@ -606,13 +607,21 @@ static func reward(ours: float, theirs: float, won: bool, mixed: bool = false) -
 # party is simply an accepted party; no special selection weight for "you".
 static func assemble_ranked(career: Dictionary, fixed: Array, pool: Array, picked: Array, candidates: Array, day: int, minute: int, rng: RandomNumberGenerator, wide: bool, queued_only: bool) -> Dictionary:
 	if fixed.is_empty() or fixed.size()>5 or pool.size()+picked.size()<10-fixed.size(): return {}
-	var groups := NPCParties.form(candidates,day,minute,career)
+	# Registered LFG duos are indivisible. Other NPC friend groups retain
+	# their existing selection logic. Never silently fill with half a duo.
+	var locked:=LFG.locked(career) if queued_only else {}
+	var registered:=LFG.ready_groups(career,pool) if queued_only else []
+	var groups := NPCParties.form(candidates.filter(func(p): return not locked.has(Accounts.owner_id(str(p["id"])))),day,minute,career)
 	var enemy_group: Array = []
 	var ally_group: Array = []
 	if rng.randf() < 0.75:
-		enemy_group = NPCParties.take(groups,pool,mini(5,10-fixed.size()-picked.size()),rng)
+		enemy_group = NPCParties.take(registered,pool,mini(5,10-fixed.size()-picked.size()),rng)
+		if enemy_group.is_empty(): enemy_group=NPCParties.take(groups,pool,mini(5,10-fixed.size()-picked.size()),rng)
 	if rng.randf() < 0.65:
-		ally_group = NPCParties.take(groups,pool,mini(5-fixed.size(),10-fixed.size()-picked.size()-enemy_group.size()),rng)
+		ally_group = NPCParties.take(registered,pool,mini(5-fixed.size(),10-fixed.size()-picked.size()-enemy_group.size()),rng)
+		if ally_group.is_empty(): ally_group=NPCParties.take(groups,pool,mini(5-fixed.size(),10-fixed.size()-picked.size()-enemy_group.size()),rng)
+	pool=pool.filter(func(p): return not locked.has(Accounts.owner_id(str(p["id"]))))
+	if pool.size()+picked.size()+ally_group.size()+enemy_group.size()<10-fixed.size(): return {}
 	var party_groups: Array = []
 	if fixed.size()>1:
 		party_groups.append(NPCParties.ids(fixed))
@@ -1350,6 +1359,7 @@ static func _record_party_social(career: Dictionary, lobby: Dictionary, won: boo
 	if not teams[0].is_empty() and not teams[1].is_empty():
 		Life.social_match(teams[0],teams[1],won,rng,career)
 	Life.party_match(career,lobby,won,rng,by_id)
+	LFG.finish(career,lobby,won,by_id)
 
 static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -1, end_minute: int = -1, roster_index: Dictionary = {}) -> bool:
 	var day := int(career["day"]) if end_day < 0 else end_day

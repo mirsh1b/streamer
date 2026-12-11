@@ -4,6 +4,7 @@ const RankedPolicy = preload("res://scripts/ranked_search_policy.gd")
 const CSMeta = preload("res://scripts/cs_meta.gd")
 const Chemistry = preload("res://scripts/team_chemistry.gd")
 const NPCParties = preload("res://scripts/npc_parties.gd")
+const LFG = preload("res://scripts/underground_lfg.gd")
 const DarknetDuo = preload("res://scripts/darknet_duo.gd")
 const DarknetWork = preload("res://scripts/darknet_work_history.gd")
 const Schema = preload("res://scripts/save_schema.gd")
@@ -178,6 +179,10 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 	# still play; nothing is added to the queue and no NPC is taken offline.
 	var held := World.waiting_search_owners(career,candidates,by_id,day,at)
 	if not held.is_empty():
+		# Protect the entire registered duo if an older human search holds one.
+		for row in LFG.locked(career).values():
+			if row["members"].any(func(id): return held.has(id)):
+				for id in row["members"]: held[id]=true
 		candidates = candidates.filter(func(p: Dictionary) -> bool: return not held.has(Accounts.owner_id(str(p["id"]))))
 		rare = rare.filter(func(p: Dictionary) -> bool: return not held.has(Accounts.owner_id(str(p["id"]))))
 		duo_loans = duo_loans.filter(func(p: Dictionary) -> bool: return not held.has(Accounts.owner_id(str(p["id"]))))
@@ -200,17 +205,23 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 		var rng := RandomNumberGenerator.new()
 		rng.seed = ("%d/%d/%d" % [day, hour, int(s["serial"])]).hash()
 		# Rotate across the rating ladder; every fourth lobby highlights elite Elo.
-		var anchor := rng.randi_range(0,candidates.size()-1)
+		var locked:=LFG.locked(career)
+		var ready: Dictionary={}
+		for group in LFG.ready_groups(career,candidates):
+			for p in group: ready[str(p["id"])]=group
+		var anchors:=candidates.filter(func(p): return not locked.has(Accounts.owner_id(str(p["id"]))) or ready.has(str(p["id"])))
+		if anchors.is_empty(): break
+		var anchor := rng.randi_range(0,anchors.size()-1)
 		if int(s["serial"]) % 4 == 0:
-			anchor = rng.randi_range(0,mini(60,candidates.size()-1))
-		var urgent: Array = candidates.filter(func(p: Dictionary) -> bool: return eager_ids.has(str(p["id"])))
-		var chosen: Dictionary = candidates[anchor]
+			anchor = rng.randi_range(0,mini(60,anchors.size()-1))
+		var urgent: Array = anchors.filter(func(p: Dictionary) -> bool: return eager_ids.has(str(p["id"])))
+		var chosen: Dictionary = anchors[anchor]
 		# Prefer long-waiting players from the same rating neighbourhood.
 		var anchor_elo := int(chosen["elo"])
 		var anchor_radius := Rules.base_search_radius(float(anchor_elo))
 		var waiting_entries := Queue.entries_of(career)
 		var chosen_wait := Queue.waiting_in(waiting_entries,str(chosen["id"]),absolute)
-		for person in candidates:
+		for person in anchors:
 			if absi(int(person["elo"])-anchor_elo)>anchor_radius: continue
 			var wait := Queue.waiting_in(waiting_entries,str(person["id"]),absolute)
 			if wait>chosen_wait:
@@ -220,7 +231,7 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 			chosen = urgent[rng.randi_range(0,urgent.size()-1)]
 		var paid_pair:=DarknetDuo.pair(duo_loans+candidates) if not duo_loans.is_empty() else []
 		if not paid_pair.is_empty(): chosen=paid_pair[0]
-		var fixed: Array = [chosen] if paid_pair.is_empty() else paid_pair.duplicate()
+		var fixed: Array = ready.get(str(chosen["id"]),[chosen]).duplicate() if paid_pair.is_empty() else paid_pair.duplicate()
 		var center := World.average(fixed)
 		var candidates_without_party: Array = candidates.filter(func(p: Dictionary) -> bool: return not p in fixed)
 		var stage := RankedPolicy.first_viable(candidates_without_party,center,hour,10-fixed.size())
@@ -245,7 +256,7 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 			var p := World.live_snapshot(selected)
 			p["potential_account_buyer"] = World.potential_account_buyer(selected)
 			theirs.append(p)
-		var invitation := {"ours":ours,"theirs":theirs}
+		var invitation := {"ours":ours,"theirs":theirs,"party_groups":assembled["party_groups"]}
 		var rejected := Queue.invite(career,invitation,day,at)
 		if not rejected.is_empty():
 			candidates = candidates.filter(func(person: Dictionary) -> bool: return Queue.queued(career,str(person["id"])))

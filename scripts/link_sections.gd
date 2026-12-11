@@ -1054,7 +1054,7 @@ static func lfg(ui, parent: Control) -> void:
 	var title := label(top,"UNDERGROUND",25)
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	chip(top,"LFG / FACEIT",RED)
-	label(body,loc(ui,"Реальные доступные группы · запрос вступления требует согласия","Real available groups · joining requires consent"),13,MUTED)
+	label(body,loc(ui,"Живые объявления · единая очередь FACEIT · вступление по согласию","Live adverts · shared FACEIT queue · consent required"),13,MUTED)
 	var tools := VBoxContainer.new()
 	side.add_child(tools)
 	var search := LineEdit.new()
@@ -1066,6 +1066,8 @@ static func lfg(ui, parent: Control) -> void:
 	label(tools,loc(ui,"Средний Elo группы","Average party Elo"),12,MUTED)
 	var elo := OptionButton.new()
 	for value in [0,1000,1500,2000,2500,3000]: elo.add_item(loc(ui,"Любой Elo","Any Elo") if value==0 else "%d+ Elo"%value,value)
+	elo.add_item(loc(ui,"До 1000 Elo","Under 1000 Elo"),-1)
+	elo.add_item(loc(ui,"Мой диапазон","My range"),-2)
 	elo.select(clampi(int(ui.get_meta("LinkLFGElo",0)),0,elo.item_count-1))
 	input_style(elo)
 	tools.add_child(elo)
@@ -1082,7 +1084,9 @@ static func lfg(ui, parent: Control) -> void:
 	for id in ["you"]+ui.party_ids:
 		var p := World.profile(ui.career,str(id))
 		if not p.is_empty(): profile(ui,side,p,"%d Elo"%int(p.get("elo",0)))
-	label(side,loc(ui,"Группы обновляются по текущему игровому времени. Состав и согласие повторно проверяются при запросе.","Groups reflect current game time. Lineup and consent are rechecked on request."),13,MUTED)
+	label(side,loc(ui,"Объявления живут в общей очереди. Состав и согласие проверяются при отклике. Большая разница ELO запрещена.","Adverts use the shared queue. Lineup and consent are checked on request. Large Elo gaps are blocked."),13,MUTED)
+	if not ui.party_ids.is_empty() and is_instance_valid(ui.browser_shell):
+		button(ui,side,loc(ui,"Перейти в FACEIT","Open FACEIT"),Callable(ui,"_faceit_open_play"),CYAN,true)
 	var status := label(body,"",13,MUTED)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size.y=320
@@ -1094,19 +1098,25 @@ static func lfg(ui, parent: Control) -> void:
 	rows.add_theme_constant_override("separation",8)
 	scroll.add_child(rows)
 	var groups := []
-	for ids in World.open_npc_parties(ui.career):
+	var registry=load("res://scripts/underground_lfg.gd")
+	for advert in registry.public_rows(ui.career):
+		var ids: Array=advert["members"]
 		var players: Array=[]
 		for id in ids:
 			var p := World.profile(ui.career,str(id))
 			if not p.is_empty(): players.append(p)
-		if players.size()==ids.size(): groups.append({"ids":ids,"players":players,"avg":roundi(Pro.average(players)),"reason":Rules.join_party_reason(ui.career,ids)})
+		if players.size()==ids.size():
+			groups.append({"ids":ids,"players":players,"avg":roundi(Pro.average(players)),"reason":Rules.join_party_reason(ui.career,ids,true),"phase":advert["phase"],"role":advert["role"],"matches":int(advert.get("matches",0))})
 	groups.sort_custom(func(a,b): return (str(a["reason"]).is_empty() and not str(b["reason"]).is_empty()) if str(a["reason"]).is_empty()!=str(b["reason"]).is_empty() else absi(int(a["avg"])-int(ui.career["elo"]))<absi(int(b["avg"])-int(ui.career["elo"])))
 	var render := func():
 		for child in rows.get_children(): rows.remove_child(child); child.queue_free()
 		var count := 0
 		var query := search.text.strip_edges().to_lower()
 		for g in groups:
-			if int(g["avg"])<elo.get_selected_id(): continue
+			var band:=elo.get_selected_id()
+			if band==-1 and int(g["avg"])>=1000: continue
+			if band==-2 and not registry.compatible_elo(int(g["avg"]),int(ui.career["elo"])): continue
+			if band>=0 and int(g["avg"])<band: continue
 			if not query.is_empty() and not g["players"].any(func(p): return str(p["name"]).to_lower().contains(query)): continue
 			if role.selected>0 and not g["players"].any(func(p): return str(p.get("preferred_role",""))==role.get_item_text(role.selected)): continue
 			count+=1
@@ -1125,10 +1135,13 @@ static func lfg(ui, parent: Control) -> void:
 			info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			info.size_flags_stretch_ratio=1.1
 			line.add_child(info)
-			label(info,loc(ui,"Открытая группа","Open party"),16,INK)
+			var queued: bool=g["phase"]=="QUEUED"
+			label(info,loc(ui,"Дуэт · в поиске","Duo · searching") if queued else loc(ui,"Ищет напарника","Looking for teammate"),16,CYAN if queued else INK)
 			var tags := HBoxContainer.new()
 			info.add_child(tags)
 			chip(tags,str(first.get("preferred_role","—")),role_color(str(first.get("preferred_role",""))))
+			if not queued: chip(tags,loc(ui,"Ищет ","Needs ")+str(g["role"]),role_color(str(g["role"])))
+			if int(g["matches"])>0: chip(tags,loc(ui,"Сыграно: %d","Played: %d")%int(g["matches"]),CYAN)
 			chip(tags,"%d Elo"%g["avg"],MUTED)
 			var lineup := HBoxContainer.new()
 			lineup.add_theme_constant_override("separation",5)
@@ -1149,10 +1162,10 @@ static func lfg(ui, parent: Control) -> void:
 			var reason := str(g["reason"])
 			var ids: Array=g["ids"]
 			var join := button(ui,line,loc(ui,"Откликнуться","Request to join"),func():
-				if World.npc_party(ui.career,str(ids[0]))!=ids:
+				if registry.members(ui.career,str(ids[0]))!=ids:
 					ui.social_notice=loc(ui,"Состав изменился. Обнови поиск.","Party changed. Refresh search.")
 					ui._set_social_tab("LFG")
-				else: ui._request_join_npc_party(str(ids[0])),RED,true)
+				else: ui._request_join_npc_party(str(ids[0]),true),RED,true)
 			join.name="LinkLFGJoin"
 			join.size_flags_horizontal=Control.SIZE_SHRINK_END
 			join.size_flags_vertical=Control.SIZE_SHRINK_CENTER

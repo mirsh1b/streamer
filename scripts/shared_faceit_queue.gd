@@ -7,6 +7,7 @@ const Activity = preload("res://scripts/npc_activity.gd")
 const DarknetWork = preload("res://scripts/darknet_work_history.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
 const Schema = preload("res://scripts/save_schema.gd")
+const LFG = preload("res://scripts/underground_lfg.gd")
 const STEP := 15
 const STATUS := "QUEUED FOR FACEIT"
 const DECLINE_COOLDOWN := 20
@@ -128,6 +129,7 @@ static func refresh(c: Dictionary, day: int, minute: int, busy_ids: Array = [], 
 			var person := Accounts.owner(c,str(id))
 			if Moderation.banned(c,str(id),day) or not Activity.can_play(c,person,day,minute):
 				_leave_owner(s,str(id),now)
+		LFG.prune(c,entries,now)
 		return
 	if int(s["tick"])>tick:
 		entries.clear()
@@ -203,6 +205,7 @@ static func refresh(c: Dictionary, day: int, minute: int, busy_ids: Array = [], 
 			return
 		else:
 			latest.assign(s)
+	LFG.refresh(c,entries_of(c),day,minute,tick)
 	# Only publish observations for the queue refresh that actually committed.
 	for id in observations:
 		DarknetWork.observe(contracts[id],str(id),tick,str(observations[id]))
@@ -237,6 +240,7 @@ static func invite(c: Dictionary, lobby: Dictionary, day: int, minute: int, requ
 	return rejected
 
 static func consume(c: Dictionary, lobby: Dictionary) -> void:
+	LFG.claim(c,lobby)
 	var s := state(c)
 	for person in lobby.get("ours",[])+lobby.get("theirs",[]):
 		var id := Accounts.owner_id(str(person.get("id","")))

@@ -1703,15 +1703,16 @@ func _open_npc_parties() -> void:
 	browser.build(self)
 
 
-func _request_join_npc_party(id: String) -> void:
+func _request_join_npc_party(id: String,public_lfg: bool = false) -> void:
 	if match_busy or room_open or activity_busy or not FaceitAccounts.signed_in(career):
 		return
 	if not party_ids.is_empty():
 		social_notice = "LEAVE YOUR PARTY FIRST"
 	else:
-		var members := FaceitWorld.npc_party(career,id)
-		social_notice = FaceitRules.request_join_party(career,members)
+		var members := SharedQueue.LFG.members(career,id) if public_lfg else FaceitWorld.npc_party(career,id)
+		social_notice = FaceitRules.request_join_party(career,members,public_lfg)
 		if social_notice == "JOINED NPC PARTY":
+			if public_lfg: SharedQueue.LFG.transfer(career,id,SharedQueue.stamp(int(career["day"]),int(Calendar.state(career)["minute"])))
 			party_ids = members.duplicate()
 			for member in party_ids:
 				SharedQueue.leave(career,str(member),SharedQueue.stamp(int(career["day"]),int(Calendar.state(career)["minute"])))

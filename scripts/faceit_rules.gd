@@ -614,7 +614,7 @@ static func party_invite_reason(c: Dictionary, id: String) -> String:
 	return ""
 
 # NPC consent is independent of chat cooldown and cannot be rerolled by reopening the UI.
-static func request_party(c: Dictionary, id: String, online: bool, busy: bool, emit_message: bool = true, cold: bool = false, record_initiative: bool = true) -> String:
+static func request_party(c: Dictionary, id: String, online: bool, busy: bool, emit_message: bool = true, cold: bool = false, record_initiative: bool = true, public_lfg: bool = false) -> String:
 	var reason := party_invite_reason(c,id)
 	if not reason.is_empty():
 		return reason
@@ -630,7 +630,11 @@ static func request_party(c: Dictionary, id: String, online: bool, busy: bool, e
 		chance = minf(0.96,chance+float([0.0,0.0,0.03,0.08,0.13][int(friendship["level"])]))
 	if Special.is_identity(Accounts.owner_id(id)): chance*=Special.party_factor(float(bond["trust"]),float(bond["tension"]))
 	if cold:
-		chance = minf(chance,_interest(c,s,id))
+		var interest:=_interest(c,s,id)
+		# An actual open advert is an invitation to consider strangers, not
+		# automatic acceptance. Strict rating spread was checked beforehand.
+		if public_lfg: interest=maxf(interest,clampf(0.30-float(_gap(c,p))*0.0004,0.10,0.30))
+		chance = minf(chance,interest)
 	var roll := float(posmod(("%s/%s/%d/party" % [Accounts.active_id(c),id,now]).hash(),10000))/10000.0
 	var starter: bool = id in STARTER_FRIENDS and Accounts.active_id(c) == "main"
 	var accepted: bool = online and not busy and (starter or roll < chance)
@@ -651,8 +655,19 @@ static func request_party(c: Dictionary, id: String, online: bool, busy: bool, e
 	return "PARTY INVITATION ACCEPTED"
 
 # Preview exact admission constraints without granting a temporary guest pass.
-static func join_party_reason(c: Dictionary, members: Array) -> String:
-	if members.size() not in [2,3]:
+static func join_party_reason(c: Dictionary, members: Array,public_lfg: bool = false) -> String:
+	if public_lfg:
+		if members.size() not in [1,2]: return "NO AVAILABLE NPC PARTY"
+		var low:=int(c.get("elo",650))
+		var high:=low
+		for raw in members:
+			var p:=contact_profile(c,str(raw))
+			if p.is_empty(): return "NO AVAILABLE NPC PARTY"
+			low=mini(low,int(p["elo"]))
+			high=maxi(high,int(p["elo"]))
+		# Public LFG never grants the rare mixed-rank old-friend exception.
+		if not SharedQueue.LFG.compatible_elo(low,high): return "PARTY ELO GAP TOO LARGE"
+	elif members.size() not in [2,3]:
 		return "NO AVAILABLE NPC PARTY"
 	var s := social(c)
 	var original: Dictionary = s["requeue_until"]
@@ -672,8 +687,8 @@ static func join_party_reason(c: Dictionary, members: Array) -> String:
 	s["requeue_until"]=original
 	return reason
 
-static func request_join_party(c: Dictionary, members: Array) -> String:
-	var preview := join_party_reason(c,members)
+static func request_join_party(c: Dictionary, members: Array,public_lfg: bool = false) -> String:
+	var preview := join_party_reason(c,members,public_lfg)
 	if not preview.is_empty():
 		return preview
 	var s := social(c)
@@ -687,7 +702,7 @@ static func request_join_party(c: Dictionary, members: Array) -> String:
 	if reason.is_empty():
 		for raw in members:
 			var id := str(raw)
-			var accepted := request_party(c,id,available(c,id,int(c.get("day",1)),int(c.get("calendar",{}).get("minute",queue_hour(c)*60))),false,false,not id in s["friends"],false)
+			var accepted := request_party(c,id,available(c,id,int(c.get("day",1)),int(c.get("calendar",{}).get("minute",queue_hour(c)*60))),false,false,not id in s["friends"],false,public_lfg)
 			if accepted != "PARTY INVITATION ACCEPTED":
 				reason = accepted
 				break
