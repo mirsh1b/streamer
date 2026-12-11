@@ -323,15 +323,17 @@ static func npc_capacity_curves(c: Dictionary,person: Dictionary,day: int,days: 
 		if p.get(key) is Dictionary: p[key]=p[key].duplicate(true)
 	var budgets: Array=[240,360,450,540]
 	var result: Dictionary={}
+	var budget_caps: Dictionary={}
 	for budget in budgets:
 		result[budget]=[0]
+		budget_caps[budget]=Policy.planned_map_capacity(budget,budget)
 	for offset in range(days+1):
 		var at:=day+offset
 		var minute:=int(c.get("calendar",{}).get("minute",0)) if offset==0 and at==int(c.get("day",0)) else 0
 		var slots:=Work._slots(p,at,c,minute)
 		var possible:=Shift.map_capacity(slots,[],false,540)
 		for budget in budgets:
-			var count:=mini(possible,Policy.planned_map_capacity(budget,budget))
+			var count:=mini(possible,int(budget_caps[budget]))
 			result[budget].append(int(result[budget][-1])+count)
 	return result
 
@@ -389,6 +391,8 @@ static func ranked_bids(workers: Array,job: Dictionary,day: int=-1,market: Dicti
 	var today:=int(job.get("created",1)) if day<0 else day
 	var base:=order_base(job)
 	var network:=Work.customer_network(market,str(job["client"])) if not market.is_empty() else {}
+	var distance:=Terms.distance(job)
+	var daily_budget:=Policy.daily_work_minutes(distance)
 	for worker in workers:
 		var id:=str(worker["id"])
 		if id==str(job["client"]) or not Business.priority_allows(job,id,today): continue
@@ -396,6 +400,8 @@ static func ranked_bids(workers: Array,job: Dictionary,day: int=-1,market: Dicti
 		if referral is Array and not referral.is_empty() and not str(job["id"]) in referral: continue
 		if referral is String and not referral.is_empty() and referral!=str(job["id"]): continue
 		var personal:=Work.network_signal(network,id)
+		var needed:=Policy.estimated_maps(job,int(worker.get("claimed",650)))
+		var curve: Array=worker.get("capacity_by_budget",{}).get(daily_budget,worker.get("capacity_curve",[]))
 		var modes: Array=[bool(worker["chosen_mode"])] if worker.has("chosen_mode") else [false,true]
 		for flexible in modes:
 			var terms:=Policy.contract_terms(base,int(worker["tariff"]),job,today,bool(flexible))
@@ -404,9 +410,7 @@ static func ranked_bids(workers: Array,job: Dictionary,day: int=-1,market: Dicti
 			row.merge(terms,true)
 			var score:=_bid(row,job,personal)
 			if score<0: continue
-			var needed:=Policy.estimated_maps(job,int(worker.get("claimed",650)))
-			var curve: Array=worker.get("capacity_by_budget",{}).get(Policy.daily_work_minutes(Terms.distance(job)),worker.get("capacity_curve",[]))
-			var capacity:=bid_capacity(curve,today,int(row["due"]),Terms.distance(job),str(worker["id"])!="you")
+			var capacity:=bid_capacity(curve,today,int(row["due"]),distance,id!="you")
 			if str(worker["id"])!="you" and capacity>=0 and capacity<maxi(MIN_MAPS,ceili(float(needed)*0.65)): continue
 			var estimate:=Business.forecast(job,int(worker.get("claimed",650)),capacity,int(row["due"])-today+1,worker.get("evidence",{}))
 			row["completion_forecast"]=estimate
