@@ -150,6 +150,8 @@ static func refresh(c: Dictionary, day: int, minute: int, busy_ids: Array = [], 
 	var observations: Dictionary={}
 	for worker in contracts:
 		if busy.has(worker): observations[worker]="RESERVED_OR_PLAYING"
+	# Minute is fixed throughout this arrival tick; NPC state is still live.
+	var time_factor:=Activity.ranked_time_factor(minute)
 	var slice_started := Time.get_ticks_usec()
 	for person in c.get("faceit_players",[]):
 		if tree != null and Time.get_ticks_usec()-slice_started >= 8000:
@@ -186,7 +188,7 @@ static func refresh(c: Dictionary, day: int, minute: int, busy_ids: Array = [], 
 			continue
 		if profile_enabled:
 			profile["intent_checks"] = int(profile.get("intent_checks",0))+1
-		if not Activity.wants_ranked(person,day,minute) and not DarknetWork.wants_work(c,id,day,minute):
+		if not Activity._wants_ranked(person,day,minute,time_factor) and not DarknetWork.wants_work(c,id,day,minute):
 			if tracked: observations[id]="NO_INTENT"
 			continue
 		if profile_enabled:
