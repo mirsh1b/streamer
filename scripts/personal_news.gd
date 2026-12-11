@@ -6,6 +6,7 @@ const Event = preload("res://scripts/news_event_snapshot.gd")
 const CSUpdates = preload("res://scripts/cs_updates_ui.gd")
 const FaceitTheme = preload("res://scripts/faceit_portal.gd")
 const MatchBoard = preload("res://scripts/news_match_scoreboard.gd")
+const CupBoard = preload("res://scripts/tournament_result_ui.gd")
 const LIMIT := 60
 const ORANGE := Color("#ff954c")
 const GREEN := Color("#98dd91")
@@ -210,8 +211,10 @@ static func _read_story(ui,row: Dictionary) -> void:
 	dialog.theme=Design.page_theme()
 	dialog.ok_button_text=_t(ui,"Назад к новостям","Back to news")
 	var match_event := str(row["source"]) in ["MATCH","NPC_MATCH","RIVAL"]
+	var cup_event := str(row["source"])=="CUP"
+	if cup_event: dialog.title=_t(ui,"Результаты турнира","Tournament results")
 	var viewport: Vector2=ui.get_viewport_rect().size
-	var content_width := maxf(280.0,minf(1120.0 if match_event else 680.0,viewport.x-96.0))
+	var content_width := maxf(280.0,minf(1120.0 if match_event or cup_event else 680.0,viewport.x-96.0))
 	var scroll := ScrollContainer.new()
 	scroll.name="NewsEventScroll"
 	scroll.custom_minimum_size=Vector2(content_width,minf(410.0 if match_event and content_width>=800.0 else (560.0 if match_event else 490.0),maxf(220.0,viewport.y-120.0)))
@@ -221,9 +224,10 @@ static func _read_story(ui,row: Dictionary) -> void:
 	content.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	content.add_theme_constant_override("separation",7)
 	scroll.add_child(content)
-	_event_line(ui,content,_title(ui,row),22)
-	if int(row.get("day",0))>0: _event_line(ui,content,_t(ui,"День %d","Day %d")%int(row["day"]),12)
-	_event_line(ui,content,_detail(ui,row),15)
+	if not cup_event:
+		_event_line(ui,content,_title(ui,row),22)
+		if int(row.get("day",0))>0: _event_line(ui,content,_t(ui,"День %d","Day %d")%int(row["day"]),12)
+		_event_line(ui,content,_detail(ui,row),15)
 	var m: Dictionary=row["data"]
 	var source := str(row["source"])
 	if source in ["MATCH","NPC_MATCH","RIVAL"]:
@@ -245,16 +249,13 @@ static func _read_story(ui,row: Dictionary) -> void:
 			if not stats.is_empty(): _event_table(content,[_t(ui,"Показатель","Stat"),_t(ui,"Значение","Value")],stats,mini(220,35+stats.size()*24))
 			_event_line(ui,content,_t(ui,"Старое событие: сохранён только индивидуальный результат. Полная таблица недоступна.","Legacy event: only the individual result was retained. Full scoreboard unavailable."),12)
 	elif source=="CUP":
-		_event_line(ui,content,_t(ui,"Чемпион: %s · Финалист: %s","Champion: %s · Runner-up: %s")%[m.get("champion","—"),m.get("runner_up","—")])
 		var series := Event.cup_card({"matches":m.get("series",[])})
 		if series.is_empty():
 			for raw in _array(_dict(ui.career.get("tournaments")).get("archive")):
 				if not raw is Dictionary: continue
 				var key := "cup:%s:%d:%d"%[raw.get("tier",""),int(raw.get("edition",-1)),int(raw.get("start",-1))]
 				if key==row["key"]: series=Event.cup_card(raw); break
-		for e in series:
-			_event_line(ui,content,("%s  ·  "%(_t(ui,"Финал","Final") if e["final"] else _t(ui,"Группа","Group")))+"%s %d:%d %s"%[e["a"],e["a_maps"],e["b_maps"],e["b"]],16)
-			for map in e["maps"]: _event_line(ui,content,"    %s  %d:%d"%[map["map"],map["a"],map["b"]])
+		CupBoard.build(content,m,series,int(row.get("day",0)),ui.ui_language=="ru",content_width)
 	elif source=="YEAR":
 		var top := Event.year_card(m.get("top",[]))
 		if top.is_empty():
@@ -288,7 +289,7 @@ static func _read_story(ui,row: Dictionary) -> void:
 	dialog.close_requested.connect(close)
 	ui.add_child(dialog)
 	dialog.popup_centered()
-	if match_event:
+	if match_event or cup_event:
 		_fit_match_dialog(dialog,scroll,content,maxf(200.0,viewport.y-120.0))
 	ui._show_page("NEWS")
 
