@@ -67,6 +67,7 @@ func _run() -> void:
 	await shot("res://test-output/aim-clickable-bracket.png")
 	link.pressed.emit()
 	assert(game.get("active_page")=="PROFILE" and game.get("profile_id")==id)
+	assert(game.get("profile_tab")=="MODES" and int(game.get_meta("ProfileModes"))==2)
 	await process_frame
 	await shot("res://test-output/aim-clicked-player.png")
 	var back:=game.find_child("ProfileBack",true,false) as Button
@@ -111,9 +112,35 @@ func _run() -> void:
 	game.call("_back_from_profile")
 	assert(game.get("active_page")=="CYBERSHOKE" and game.get("dm_tab")=="PROFILES")
 	assert(str(game.get_meta("dm_platform_profile",""))==id)
-	game.call("_dm_tab","SERVERS")
-	assert(int(game.get("dm_server"))==server_index)
+	var dm_back := body.find_child("DMProfileBack",true,false) as Button
+	assert(is_instance_valid(dm_back))
+	dm_back.pressed.emit()
+	assert(game.get("dm_tab")=="SERVERS" and int(game.get("dm_server"))==server_index)
 	assert(int(c["day"])==original_day and int(c["calendar"]["energy"])==before_energy)
+	# Isolated UI fixture: no played matches, no world generation.
+	var month := int(preload("res://scripts/career_dates.gd").month_bounds(int(c["day"])).x)
+	var season: Dictionary = {}
+	season[id] = {"name":str(World.profile(c,id)["name"]),"total":[120,100,50,45],"weighted_k":100.0,"weighted_d":50.0}
+	s["career_seasons"] = {str(month):season}
+	game.call("_dm_tab","SEASON")
+	var ranking := body.find_child("DMSeasonBoard",true,false) as Tree
+	assert(is_instance_valid(ranking))
+	var ranked := ranking.get_root().get_first_child()
+	assert(ranked!=null and str(ranked.get_metadata(0))==id)
+	ranked.select(0)
+	ranking.item_mouse_selected.emit(Vector2.ZERO,MOUSE_BUTTON_LEFT)
+	await process_frame
+	await process_frame
+	assert(game.get("dm_tab")=="PROFILES" and str(game.get_meta("dm_platform_profile"))==id)
+	(body.find_child("DMProfileBack",true,false) as Button).pressed.emit()
+	assert(game.get("dm_tab")=="SEASON" and int(game.get_meta("dm_season_month"))==month)
+	var leader := body.find_child("DMSeasonLeader0",true,false) as Button
+	assert(is_instance_valid(leader) and not leader.disabled)
+	leader.pressed.emit()
+	await process_frame
+	await process_frame
+	assert(game.get("dm_tab")=="PROFILES" and str(game.get_meta("dm_platform_profile"))==id)
+	game.call("_dm_tab","SERVERS")
 	# Exercise the read-only route with a real DM session object. It must not
 	# navigate away, alter the session, or consume energy.
 	s["servers"][server_index]["rows"]=[DM.row(World.profile(c,id),"AK-47")]
@@ -121,8 +148,9 @@ func _run() -> void:
 	game.set("activity_busy",true)
 	game.set("activity_name","DEATHMATCH")
 	var session_before:=JSON.stringify(s["session"])
-	game.call("_open_profile",id)
-	assert(is_instance_valid(game.get_node_or_null("QuickPlayerProfile")))
+	game.call("_dm_open_platform_profile",id)
+	var dm_quick := game.get_node_or_null("QuickPlayerProfile") as AcceptDialog
+	assert(is_instance_valid(dm_quick) and dm_quick.title.ends_with("CYBERSHOKE"))
 	assert(game.get("active_page")=="CYBERSHOKE" and JSON.stringify(s["session"])==session_before)
 	assert(int(c["calendar"]["energy"])==before_energy)
 	game.get_node("QuickPlayerProfile").queue_free()
