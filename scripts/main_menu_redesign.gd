@@ -238,6 +238,86 @@ func _gap(parent: Control, height: float = 8) -> void:
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(gap)
 
+func _home_box(fill: Color, edge: Color, radius: int = 12, padding: int = 12, border_width: int = 1) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = fill
+	box.border_color = edge
+	box.set_border_width_all(border_width)
+	box.set_corner_radius_all(radius)
+	for side in [SIDE_LEFT, SIDE_RIGHT, SIDE_TOP, SIDE_BOTTOM]:
+		box.set_content_margin(side, padding)
+	return box
+
+func _home_label(value: String, pixels: int, tint: Color, bold: bool = false, wrap: bool = false, alignment: int = HORIZONTAL_ALIGNMENT_LEFT) -> Label:
+	var label: Label = _brand_title(value, pixels, tint) if bold else _label(value, pixels, tint, wrap)
+	label.horizontal_alignment = alignment
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if wrap else TextServer.AUTOWRAP_OFF
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.clip_text = false
+	return label
+
+func _home_gap(parent: Control, height: float) -> void:
+	var gap := Control.new()
+	gap.custom_minimum_size.y = height
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(gap)
+
+func _home_spacer(parent: Control, stretch_ratio: float = 1.0) -> void:
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	spacer.size_flags_stretch_ratio = stretch_ratio
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(spacer)
+
+func _home_badge(parent: Control) -> void:
+	var badge := PanelContainer.new()
+	badge.custom_minimum_size = Vector2(226, 36)
+	badge.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	badge.add_theme_stylebox_override("panel", _home_box(Color("#203b47"), HOME_LINE, 18, 8, 1))
+	var label := _home_label("СИМУЛЯЦИЯ ЖИВОГО МИРА", 12, Color("#85c9a7"), true, false, HORIZONTAL_ALIGNMENT_CENTER)
+	label.custom_minimum_size.y = 34
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	badge.add_child(label)
+	parent.add_child(badge)
+
+func _home_button(value: String, action: Callable, primary: bool, height: float = 54.0, width: float = 370.0) -> Button:
+	var button := _button(value, action, primary)
+	button.custom_minimum_size = Vector2(width, height)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	button.add_theme_stylebox_override("normal", _home_box(HOME_ACCENT if primary else Color("#1c2b38"), HOME_ACCENT if primary else HOME_LINE, 10, 14, 1))
+	button.add_theme_stylebox_override("hover", _home_box(Color("#ff9a68") if primary else Color("#26394a"), HOME_ACCENT, 10, 14, 1))
+	button.add_theme_stylebox_override("pressed", _home_box(Color("#d86c43") if primary else Color("#14212e"), HOME_ACCENT, 10, 14, 1))
+	button.add_theme_color_override("font_color", Color("#10151f") if primary else HOME_TEXT)
+	button.add_theme_color_override("font_hover_color", Color("#10151f") if primary else HOME_TEXT)
+	button.add_theme_color_override("font_pressed_color", Color("#10151f") if primary else HOME_TEXT)
+	return button
+
+func _home_card_surface(parent: Control, min_height: float, fill: Color, edge: Color, radius: int, padding: int) -> VBoxContainer:
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size.y = min_height
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	panel.add_theme_stylebox_override("panel", _home_box(fill, edge, radius, padding, 1))
+	parent.add_child(panel)
+	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_theme_constant_override("separation", 10)
+	panel.add_child(column)
+	return column
+
+func _home_progress_track(parent: Control) -> void:
+	var track := ProgressBar.new()
+	track.custom_minimum_size = Vector2(0, 8)
+	track.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	track.max_value = 100
+	track.value = 0
+	track.show_percentage = false
+	track.add_theme_stylebox_override("background", _home_box(HOME_LINE, HOME_LINE, 4, 0, 0))
+	track.add_theme_stylebox_override("fill", _home_box(HOME_ACCENT, HOME_ACCENT, 4, 0, 0))
+	parent.add_child(track)
+
 func _build_about() -> void:
 	_page_heading("04 / FROM FACEIT TO LEGEND",_local("От новичка до легенды","From rookie to legend"),_local("Одиночный симулятор карьеры киберспортсмена.","A single-player esports career simulator."))
 	var path := _panel(content)
@@ -369,7 +449,7 @@ func _build_home() -> void:
 	root.add_child(footer)
 
 	_home_spacer(right, 0.85)
-	var hero := _home_surface(right, 560, HOME_PANEL, HOME_LINE, 18, 38)
+	var hero := _home_card_surface(right, 560, HOME_PANEL, HOME_LINE, 18, 38)
 	var hero_panel := hero.get_parent() as PanelContainer
 	hero_panel.custom_minimum_size.x = 500
 	hero.add_child(_home_label("ТВОЯ КАРЬЕРА", 13, HOME_ACCENT, true))
