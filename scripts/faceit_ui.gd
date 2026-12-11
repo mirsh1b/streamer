@@ -44,6 +44,7 @@ const GREEN := Color(0.76, 0.96, 0.28)
 const WHITE := Color(0.91, 0.94, 0.97)
 const MUTED := Color(0.60, 0.65, 0.71)
 const RED := Color(0.96, 0.31, 0.34)
+const BUSY_PRESENCE := ["IN TOURNAMENT","PREPARING FOR TOURNAMENT","TEAM MATCH DAY","IN MATCH","AIM DUEL","DEATHMATCH","TEAM PRACTICE","TRAINING","STREAMING"]
 static var _activity_icons: Dictionary = {}
 
 # The activity strip is built once. Clock ticks only update values and bars.
@@ -719,10 +720,13 @@ static func social(ui) -> void:
 static func _social_status(ui, id: String, live: Variant) -> String:
 	return Rules.public_presence(ui.career,id,Rules.presence(ui.career,id,ui.party_ids,live))
 
+static func is_busy_presence(status: String) -> bool:
+	return status in BUSY_PRESENCE
+
 static func presence_color(status: String) -> Color:
 	if status in ["ONLINE","PARTY","QUEUED FOR FACEIT"]:
 		return GREEN
-	if status in ["IN TOURNAMENT","PREPARING FOR TOURNAMENT","TEAM MATCH DAY","IN MATCH","AIM DUEL","DEATHMATCH","TEAM PRACTICE","TRAINING","STREAMING"]:
+	if is_busy_presence(status):
 		return Color("#ffb35a")
 	return RED if status in ["BANNED","INJURED"] else MUTED
 
@@ -808,7 +812,7 @@ static func _contacts(ui, s: Dictionary, live: Variant) -> Array:
 			continue
 		var bond := Dialogue.bond(s, id)
 		var status := _social_status(ui, id, live)
-		var priority := 0 if status == "PARTY" else (1 if status in ["ONLINE","QUEUED FOR FACEIT"] else (2 if status in ["IN MATCH","AIM DUEL","DEATHMATCH","IN TOURNAMENT","PREPARING FOR TOURNAMENT","TEAM MATCH DAY","TEAM PRACTICE","TRAINING","STREAMING"] else 3))
+		var priority := 0 if status == "PARTY" else (1 if status in ["ONLINE","QUEUED FOR FACEIT"] else (2 if is_busy_presence(status) else 3))
 		var latest: Array=Dialogue.thread_messages(s,id) if ui.social_tab=="MESSAGES" else []
 		contacts.append({"id":id,"name":str(p["name"]),"elo":int(p["elo"]),"status":status,"priority":priority,"favorite":bool(bond["favorite"]),"trust":int(bond["trust"]),"unread":Dialogue.unread(s,id) if ui.social_tab=="MESSAGES" else 0,"last_serial":int(latest[0].get("serial",0)) if not latest.is_empty() else 0})
 	contacts.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
