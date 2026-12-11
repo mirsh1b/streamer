@@ -25,6 +25,13 @@ class GameRecoveryPolicy(unittest.TestCase):
             self.assertTrue(active_game_build([dict(self.old, created_at=value)], lambda sha: False, self.now))
         self.assertTrue(active_game_build([dict(self.old, head_sha=None)], lambda sha: False, self.now))
 
+    def test_parked_scheduled_request_does_not_block_hosted_recovery(self):
+        parked = dict(self.old, event="schedule")
+        self.assertFalse(active_game_build([parked], lambda sha: True, self.now))
+        self.assertTrue(active_game_build([dict(parked, status="in_progress")], lambda sha: True, self.now))
+        self.assertTrue(active_game_build([dict(self.recent, event="schedule")], lambda sha: True, self.now))
+        self.assertTrue(active_game_build([parked, dict(self.recent, event="workflow_dispatch")], lambda sha: True, self.now))
+
     def test_completed_runs_do_not_block(self):
         self.assertFalse(active_game_build([dict(self.recent, status="completed")], lambda sha: True, self.now))
 
