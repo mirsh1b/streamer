@@ -97,9 +97,15 @@ static func header(ui,parent: Control,teams: Array,a: int,b: int,status: String)
 	var row := horizontal(box,10)
 	var first: Dictionary=teams[0][0] if not teams[0].is_empty() else {}
 	var second: Dictionary=teams[1][0] if not teams[1].is_empty() else {}
+	var first_leader: Dictionary=first
+	var second_leader: Dictionary=second
+	for member in teams[0]:
+		if int(member.get("elo",member.get("elo_before",0)))>int(first_leader.get("elo",first_leader.get("elo_before",0))): first_leader=member
+	for member in teams[1]:
+		if int(member.get("elo",member.get("elo_before",0)))>int(second_leader.get("elo",second_leader.get("elo_before",0))): second_leader=member
 	var left_stack:=column(row)
 	left_stack.add_theme_constant_override("separation",3)
-	var left := label(left_stack,"team_"+str(first.get("name","A")),16)
+	var left := label(left_stack,"team_"+str(first_leader.get("name","A")),16)
 	left.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var left_outcome:=ResultBadge.make(left_stack,-1,-1,ui.ui_language=="ru")
 	left_outcome.name="MatchOutcomeHome"
@@ -125,7 +131,7 @@ static func header(ui,parent: Control,teams: Array,a: int,b: int,status: String)
 	row.add_child(avatar(ui,second,Vector2(42,42)))
 	var right_stack:=column(row)
 	right_stack.add_theme_constant_override("separation",3)
-	var right := label(right_stack,"team_"+str(second.get("name","B")),16)
+	var right := label(right_stack,"team_"+str(second_leader.get("name","B")),16)
 	right.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var right_outcome:=ResultBadge.make(right_stack,-1,-1,ui.ui_language=="ru")
 	right_outcome.name="MatchOutcomeAway"
