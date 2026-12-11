@@ -110,7 +110,7 @@ positive signal, and frequent recent participation increases desire for
 variety. The factor is clamped to 0.65–1.12. This never changes skill, ELO,
 prizes, or wallet balances and never encourages chasing a loss. Previous
 registration queue versions keep their decision rules. Public AIM profiles
-show up to four recorded NPC cup results and net credited prizes minus fees,
+show four recorded NPC cup results initially, expandable to the retained history and net credited prizes minus fees,
 respecting the selected time filter. Private preferences remain private.
 
 Follow-up verification: settle a paid loss, a paid win, a free cup, a
@@ -164,3 +164,14 @@ in the lifetime view. The career selector is independent of the existing
 rolling duel-statistics period. No incomplete legacy history is invented or
 mixed into the tracked totals. The human also receives the same recent-cup
 result list. No tests or simulations were executed in this patch.
+
+## Compact profile polish
+
+The tournament section is collapsed by default and absent for profiles without
+recorded results. The expanded view uses a single outer panel, compact rows,
+a month selector and an optional expansion from four to all retained recent
+results. The human settlement path now saves a completion guard before
+copying the final bracket into the registration archive, preventing repeated
+new completion callbacks from crediting the player's prize twice. No balance
+coefficients or existing historical data were changed. Runtime verification
+has not been performed.
