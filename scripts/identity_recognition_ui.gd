@@ -1,0 +1,98 @@
+extends RefCounted
+const Encounters=preload("res://scripts/identity_encounters.gd")
+const INK:=Color("#ededed")
+const MUTED:=Color("#adadad")
+const ACCENT:=Color("#ff8c56")
+const COUNTER:=Color("#9cb9d3")
+
+static func _text(ui, parent: Control, message: String, size: int, tint: Color, strong: bool=false) -> Label:
+	var label: Label=ui._label(message,size,tint,strong)
+	label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	parent.add_child(label)
+	return label
+
+static func _metric(ui,parent: Control,title: String,value: String,tint: Color) -> void:
+	var tile:=PanelContainer.new()
+	tile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var skin:=StyleBoxFlat.new()
+	skin.bg_color=Color("#242424")
+	skin.border_color=tint.darkened(0.35)
+	skin.set_border_width_all(1)
+	skin.border_width_left=3
+	skin.set_corner_radius_all(6)
+	skin.set_content_margin_all(9)
+	tile.add_theme_stylebox_override("panel",skin)
+	parent.add_child(tile)
+	var body:=VBoxContainer.new()
+	body.add_theme_constant_override("separation",3)
+	tile.add_child(body)
+	_text(ui,body,title,11,MUTED,true)
+	_text(ui,body,value,24,tint,true)
+
+# A historical encounter is not a verified ownership link. Only account
+# nicknames recorded in the observer's own matches are shown in the selector.
+static func build(ui,parent: Control,profile: Dictionary,id: String) -> void:
+	var ru: bool=ui.ui_language=="ru"
+	var card: VBoxContainer=ui._card(parent,"УЗНАВАНИЕ ИГРОКОВ" if ru else "PLAYER RECOGNITION","ЛИЧНЫЕ НАБЛЮДЕНИЯ" if ru else "PERSONAL OBSERVATIONS",0)
+	card.name="FaceitRecognitionPanel"
+	_text(ui,card,"Сравнение аккаунтов по твоим последним матчам. Совпадения не доказывают общую личность." if ru else "Compare accounts from your recent matches. Similarities do not establish a shared identity.",12,MUTED)
+	if profile.is_empty() or id.is_empty() or id=="you": return
+	var raw_uid: Variant=profile.get("account_uid",id) if id.begins_with("npc_alt_") else profile.get("faceit_account_uid","faceit_primary_"+id)
+	if not raw_uid is String or raw_uid.is_empty(): return
+	var target: String=raw_uid
+	var raw_history: Variant=ui.career.get("faceit_history",[])
+	var history: Array=raw_history.slice(-20) if raw_history is Array else []
+	var day: int=int(ui.career.get("day",1))
+	var views:=Encounters.recent(ui.career,"you",history,day)
+	var candidates: Dictionary={}
+	var target_seen:=false
+	for view in views:
+		var accounts: Dictionary=view["accounts"]
+		if accounts.has(target): target_seen=true
+		for uid in accounts:
+			if uid==target: continue
+			var old: Dictionary=candidates.get(uid,{})
+			if old.is_empty() or int(view["day"])>int(old["day"]) or (int(view["day"])==int(old["day"]) and int(view["event"])>int(old["event"])):
+				candidates[uid]={"uid":uid,"name":accounts[uid]["name"],"day":view["day"],"event":view["event"]}
+	_text(ui,card,("Проверенных матчей: %d / %d" if ru else "Verified matches: %d / %d")%[views.size(),history.size()],11,MUTED)
+	if not target_seen or candidates.is_empty():
+		_text(ui,card,"Недостаточно сохранённых личных встреч для сравнения." if ru else "Not enough recorded personal encounters to compare.",14,ACCENT,true)
+		return
+	var options: Array=candidates.values()
+	options.sort_custom(func(a,b): return str(a["name"]).naturalnocasecmp_to(str(b["name"]))<0 if a["name"]!=b["name"] else str(a["uid"])<str(b["uid"]))
+	var picker:=OptionButton.new()
+	picker.name="FaceitRecognitionCandidate"
+	picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	picker.clip_text=true
+	picker.custom_minimum_size.y=34
+	picker.add_item("Выбрать знакомый аккаунт" if ru else "Choose an encountered account")
+	for row in options:
+		picker.add_item("%s · %s %d · #%s"%[row["name"],"день" if ru else "day",int(row["day"]),row["event"]])
+	picker.select(0)
+	card.add_child(picker)
+	var result:=VBoxContainer.new()
+	result.name="FaceitRecognitionEvidence"
+	result.add_theme_constant_override("separation",7)
+	card.add_child(result)
+	picker.item_selected.connect(func(index: int):
+		for child in result.get_children():
+			result.remove_child(child)
+			child.queue_free()
+		if index<1 or index>options.size(): return
+		var candidate: Dictionary=options[index-1]
+		var evidence:=Encounters.compare(ui.career,"you",history,target,str(candidate["uid"]),day)
+		var states: Dictionary={"UNKNOWN":["Недостаточно сведений","Not enough evidence"],"POSSIBLE":["Слабое совпадение","Weak similarity"],"MIXED":["Противоречивые сведения","Mixed evidence"],"COUNTER_EVIDENCE":["Одновременная игра","Simultaneous play"]}
+		var state: Array=states.get(evidence["state"],states["UNKNOWN"])
+		_text(ui,result,str(state[0 if ru else 1]),17,INK,true)
+		var metrics:=HFlowContainer.new()
+		metrics.add_theme_constant_override("h_separation",6)
+		metrics.add_theme_constant_override("v_separation",6)
+		result.add_child(metrics)
+		_metric(ui,metrics,"КАРТА + РОЛЬ" if ru else "MAP + ROLE",str(evidence["support"]),ACCENT)
+		_metric(ui,metrics,"В ОДНОМ МАТЧЕ" if ru else "SAME MATCH",str(evidence["counter"]),COUNTER)
+		for row in evidence["events"]:
+			var label: String=("Совпадение карты и роли" if ru else "Matching map and role") if row["direction"]=="SUPPORT" else ("Оба аккаунта были в одном матче" if ru else "Both accounts played in the same match")
+			_text(ui,result,"%s %d · %s"%["День" if ru else "Day",int(row["day"]),label],12,MUTED)
+		_text(ui,result,"Одновременная игра относится к операторам в том матче, а не к владельцам аккаунтов." if ru else "Simultaneous play concerns operators in that match, not account ownership.",11,MUTED)
+	)
