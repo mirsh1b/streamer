@@ -132,6 +132,10 @@ func _run() -> void:
 		await shot("museum")
 		game.call("_open_career_page","FACEIT")
 		await settle()
+		if bool(game.get("faceit_login_required")):
+			await press("FaceitLogin_main")
+			await settle()
+			assert(not bool(game.get("faceit_login_required")),"FACEIT login required before account-scoped rival list")
 		game.call("_set_social_tab","FRIENDS")
 		await settle()
 		await press("SocialTabRIVALS")
