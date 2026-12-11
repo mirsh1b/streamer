@@ -306,7 +306,6 @@ static func _restore_scream_prime(c: Dictionary,day: int,s: Dictionary) -> void:
 	p["career_life"]=life
 	Attributes.ensure(p,SCREAM_ID,false)
 	Attributes.sync_age(p,day,false)
-	p["skill"]=float(p.get("development",{}).get("attributes",{}).values().reduce(func(total,value): return total+float(value),0.0))/10.0
 	players.append(p)
 	c["faceit_players"]=players
 	retired.erase(SCREAM_ID)
