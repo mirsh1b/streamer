@@ -134,24 +134,30 @@ static func map_capacity(lead: Array,partner: Array=[],paired: bool=false,budget
 		else: run=0
 	return mini(maps,floori(float(maxi(0,budget))/MINUTES))
 
-static func inside(shift: Dictionary,day: int,minute: int) -> bool:
-	if int(shift.get("day",0))!=day: return false
-	if shift.has("windows"):
-		for window in shift["windows"]:
-			if minute>=int(window["start"]) and minute<int(window["end"]): return true
-		return false
-	return int(shift.get("start",-1))>=0 and minute>=int(shift["start"]) and minute<int(shift["end"])
+# JSON restores numbers as floats. Accept integral clock values only; an
+# invalid saved window must never crash the queue or authorize paid work.
+static func _clock(value: Variant) -> bool:
+	return (value is int or value is float) and is_finite(float(value)) and floor(float(value))==float(value) and float(value)>=0.0 and float(value)<=1440.0
 
-
-# For abstract daily batches without a match minute, require at least one
-# complete planned session. Never invent work on an explicitly empty shift.
-static func has_session(shift: Dictionary,day: int) -> bool:
-	if int(shift.get("day",0))!=day: return false
-	var windows: Variant=shift.get("windows",[{"start":shift.get("start",-1),"end":shift.get("end",-1)}])
-	if not windows is Array: return false
+static func _valid_windows(shift: Dictionary,day: int) -> Array:
+	var date: Variant=shift.get("day")
+	if not (date is int or date is float) or not is_finite(float(date)) or float(date)!=float(day) or day<1: return []
+	var windows: Variant=shift.get("windows",[{"start":shift.get("start"),"end":shift.get("end")}])
+	if not windows is Array: return []
+	var result: Array=[]
 	for window in windows:
-		if not window is Dictionary: continue
-		var start:=int(window.get("start",-1))
-		var end:=int(window.get("end",-1))
-		if start>=0 and end<=1440 and end-start>=MINUTES: return true
+		if not window is Dictionary or not _clock(window.get("start")) or not _clock(window.get("end")): continue
+		var start:=int(window["start"])
+		var end:=int(window["end"])
+		if end-start>=MINUTES: result.append(Vector2i(start,end))
+	return result
+
+static func inside(shift: Dictionary,day: int,minute: int) -> bool:
+	if minute<0 or minute>=1440: return false
+	for span in _valid_windows(shift,day):
+		if minute>=span.x and minute<span.y: return true
 	return false
+
+# Identical validity rules in the timed queue and daily background batches.
+static func has_session(shift: Dictionary,day: int) -> bool:
+	return not _valid_windows(shift,day).is_empty()
