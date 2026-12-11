@@ -520,16 +520,13 @@ static func dm_available(c: Dictionary,p: Dictionary,day: int,minute: int,busy_i
 	if npc_minutes(p,day)>=NPC_DM_LIMIT or Injuries.blocked(p,day) or Activity.personal_busy(p,day,minute) or Activity.aim_busy(p,day,minute):
 		return false
 	var status := Activity.routine_status(c,p,day,minute,false,true)
-	if minute>=19*60 and minute<21*60 and status not in ["ONLINE","FACEIT LIMIT REACHED","WEEKLY FACEIT LIMIT"] and camp_for(c,p,day):
+	if minute>=19*60 and minute<21*60 and status not in ["ONLINE"] and camp_for(c,p,day):
 		return false
 	if Activity.category(p) not in Activity.PRO_KINDS:
-		if status in ["ONLINE","FACEIT LIMIT REACHED","WEEKLY FACEIT LIMIT","TRAINING"]:
+		if status in ["ONLINE","TRAINING"]:
 			# DM is one kind of individual mechanical practice, not a second
 			# simultaneous FACEIT match. Team practice and real duties still win.
 			return true
-		if status=="DAY OFF":
-			# A day off ranked matches is not necessarily a day off all practice.
-			return Activity.category(p) in ["GRINDER","TALENT","SEMI_PRO","STREAMER"] and _personal_choice(p,"dm-light-day/%d"%day,100)<45
 		if status=="OFFLINE":
 			# Some warm up before their usual queue, or play a little DM after
 			# ranked hours. Routine_status already excluded work/school/sleep.
@@ -542,7 +539,7 @@ static func dm_available(c: Dictionary,p: Dictionary,day: int,minute: int,busy_i
 		return false
 	if not Activity.commitment(c,p,day,minute).is_empty() or Activity.available_fatigue(p,day,minute)>=60.0:
 		return false
-	if status in ["TEAM PRACTICE","TRAINING","ON BREAK","RETIRED","INJURED","DAY OFF"]:
+	if status in ["TEAM PRACTICE","TRAINING","ON BREAK","RETIRED","INJURED"]:
 		return false
 	return in_window(minute,pro_window(c,p,day))
 
@@ -597,7 +594,7 @@ static func wants(c: Dictionary, p: Dictionary, day: int, minute: int, bucket: i
 		profile["availability_checks"] = int(profile.get("availability_checks",0))+1
 	if not dm_available(c,p,day,minute,busy_index):
 		return false
-	if camp and Activity.routine_status(c,p,day,minute) in ["ONLINE","FACEIT LIMIT REACHED","WEEKLY FACEIT LIMIT"]:
+	if camp and Activity.routine_status(c,p,day,minute) in ["ONLINE"]:
 		return true
 	if camp:
 		if profile_enabled:
@@ -628,7 +625,7 @@ static func wants(c: Dictionary, p: Dictionary, day: int, minute: int, bucket: i
 	# to begin a second one. The daily 90-minute safety limit is unchanged.
 	chance *= lerpf(1.0,0.43,float(npc_minutes(p,day))/NPC_DM_LIMIT)
 	chance *= Activity.daily_mode_interest(p,day,"DM")*TrainingPlan.motivation(p,day)*Habits.interest(npc_habit(p,day))*Activity.weekend_interest(p,day)
-	if Activity.count(p,day)>0 and Activity.count(p,day)<Activity.daily_limit(p,day):
+	if Activity.count(p,day)>0:
 		chance *= 1.12
 	return _personal_choice(p,"dm-arrival/%d"%bucket,100)<clampi(roundi(chance),2,90)
 

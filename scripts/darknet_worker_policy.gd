@@ -60,8 +60,8 @@ static func daily_work_minutes(distance: int) -> int:
 	var gap:=absi(distance)
 	return 240 if gap<=75 else (360 if gap<=200 else (450 if gap<=500 else 540))
 
-static func planned_map_capacity(minutes: int,quota: int,weekly_remaining: int,budget: int=540) -> int:
-	return maxi(0,mini(mini(quota,weekly_remaining),floori(float(mini(minutes,budget))/90.0)))
+static func planned_map_capacity(minutes: int,budget: int=540) -> int:
+	return maxi(0,floori(float(mini(minutes,budget))/90.0))
 
 # Keep the exact near-term calendar and estimate the distant weeks from the
 # last three complete forecast weeks. No hundreds of per-worker day scans.

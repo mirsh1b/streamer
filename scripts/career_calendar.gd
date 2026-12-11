@@ -33,8 +33,6 @@ const MATCH_ENERGY := 20
 const REST_MINUTES := 60
 const REST_ENERGY := 18
 const MAX_TRAINING := 3
-const MAX_MATCHES := 5
-const MAX_STRAIGHT_MATCHES := 3
 const FATIGUE_LIMIT := 60.0
 const MIN_SLEEP_MINUTES := 360
 const Dates = preload("res://scripts/career_dates.gd")
@@ -136,14 +134,10 @@ static func reason(c: Dictionary, kind: String, cup: bool = false) -> String:
 		return "Not enough energy. Take a break or sleep."
 	if kind != "REST" and float(Form.ensure(c)["fatigue"]) >= FATIGUE_LIMIT:
 		return "Too tired to play or train. Rest or sleep."
-	if kind in ["FACEIT", "OFFICIAL", "TRIAL"] and int(s["matches_since_break"]) >= MAX_STRAIGHT_MATCHES:
-		return "Three matches without a break. Rest for 60 minutes."
 	if kind == "TRAINING" and maxi(int(s["training"]),recent_count(c,"TRAIN")) >= MAX_TRAINING:
 		return "Daily training limit reached."
 	if kind == "TRAINING" and Attributes.remaining_practice(c) <= 0.00001:
 		return "Daily learning budget exhausted."
-	if kind in ["FACEIT", "OFFICIAL", "TRIAL"] and maxi(int(s["matches"]),recent_count(c,"MATCH")) >= MAX_MATCHES:
-		return "Daily match limit reached."
 	if minute < CUP_TIME and minute + duration >= CUP_TIME and Cups.player_reserve(c, int(c["day"])) + AmateurCircuit.player_reserve(c,int(c["day"])) > 0:
 		return "Amateur cup scheduled at 18:00. Leave time for it." if AmateurCircuit.player_reserve(c,int(c["day"]))>0 else "Club match scheduled at 18:00. Leave time for it."
 	var team_kind:=TeamLife.scheduled(c,int(c["day"])) if minute<CUP_TIME else ""
@@ -152,7 +146,6 @@ static func reason(c: Dictionary, kind: String, cup: bool = false) -> String:
 		var reserve_energy:=TRAIN_ENERGY if team_kind=="TRAIN" else MATCH_ENERGY
 		if int(s["energy"])<cost+reserve_energy: return "Reserve energy for team practice at 18:00."
 		if team_kind=="TRAIN" and kind=="TRAINING" and maxi(int(s["training"]),recent_count(c,"TRAIN"))+1>=MAX_TRAINING: return "Reserve the last training slot for the team."
-		if team_kind=="SCRIM" and kind in ["FACEIT","OFFICIAL","TRIAL"] and maxi(int(s["matches"]),recent_count(c,"MATCH"))+1>=MAX_MATCHES: return "Reserve the last match slot for the team."
 	return ""
 
 static func begin(c: Dictionary, kind: String, cup: bool = false) -> bool:
@@ -291,7 +284,7 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			var amateur_reserve := AmateurCircuit.player_reserve(c,int(c["day"]))
 			var reserve := Cups.player_reserve(c, int(c["day"])) + amateur_reserve
 			var regular := not Cups.Activity.regular_fixture(c,int(c["day"])).is_empty()
-			var allowed := not npc_only and not occupied and not Injuries.blocked(c,int(c["day"])) and reserve > 0 and int(s["energy"]) >= MATCH_ENERGY * reserve and maxi(int(s["matches"]),recent_count(c,"MATCH")) + reserve <= MAX_MATCHES and int(s["matches_since_break"]) + reserve <= MAX_STRAIGHT_MATCHES and float(Form.ensure(c)["fatigue"]) + 12.0 * float(maxi(0, reserve - 1)) < FATIGUE_LIMIT
+			var allowed := not npc_only and not occupied and not Injuries.blocked(c,int(c["day"])) and reserve > 0 and int(s["energy"]) >= MATCH_ENERGY * reserve and float(Form.ensure(c)["fatigue"]) + 12.0 * float(maxi(0, reserve - 1)) < FATIGUE_LIMIT
 			if tree!=null:
 				await Cups.advance(c,allowed,tree)
 			else:
@@ -330,7 +323,7 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			var session_kind:=TeamLife.scheduled(c,int(c["day"]))
 			var session_allowed:=not npc_only and not occupied and played==0 and not Injuries.blocked(c,int(c["day"])) and float(Form.ensure(c)["fatigue"])<FATIGUE_LIMIT
 			if session_kind=="TRAIN": session_allowed=session_allowed and int(s["energy"])>=TRAIN_ENERGY and maxi(int(s["training"]),recent_count(c,"TRAIN"))<MAX_TRAINING and Attributes.remaining_practice(c)>0.00001
-			elif session_kind=="SCRIM": session_allowed=session_allowed and int(s["energy"])>=MATCH_ENERGY and maxi(int(s["matches"]),recent_count(c,"MATCH"))<MAX_MATCHES and int(s["matches_since_break"])<MAX_STRAIGHT_MATCHES
+			elif session_kind=="SCRIM": session_allowed=session_allowed and int(s["energy"])>=MATCH_ENERGY
 			var team_result: Dictionary={}
 			if tree!=null: team_result=await TeamLife.advance(c,int(c["day"]),session_allowed,tree)
 			else: team_result=await TeamLife.advance(c,int(c["day"]),session_allowed)

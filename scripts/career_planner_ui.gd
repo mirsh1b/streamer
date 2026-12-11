@@ -122,7 +122,7 @@ static func build(ui, parent: Control) -> void:
 	var count := SpinBox.new()
 	count.name = "PlannerMatchCount"
 	count.min_value=0
-	count.max_value=Calendar.MAX_MATCHES
+	count.max_value=Planner.MAX_PLANNED_MATCHES
 	count.step=1
 	count.value=int(p["matches"])
 	count.editable=not busy

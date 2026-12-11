@@ -2,7 +2,7 @@ extends SceneTree
 const Activity=preload("res://scripts/npc_activity.gd")
 
 func snapshot(p:Dictionary,day:int,minute:int) -> Array:
-	return [Activity.day_type(p,day),Activity.schedule(p,day),Activity.daily_limit(p,day),Activity.personal_day_off(p,day),Activity._personal_errand(p,day,minute),Activity.daily_mode_interest(p,day,"FACEIT"),Activity.daily_mode_interest(p,day,"DM"),Activity.weekend_interest(p,day),Activity.scheduled_at(p,day,minute)]
+	return [Activity.day_type(p,day),Activity.schedule(p,day),Activity.personal_day_off(p,day),Activity._personal_errand(p,day,minute),Activity.daily_mode_interest(p,day,"FACEIT"),Activity.daily_mode_interest(p,day,"DM"),Activity.weekend_interest(p,day),Activity.scheduled_at(p,day,minute)]
 
 func _initialize() -> void:
 	assert(Activity.native_daily_enabled,"Native daily unavailable")

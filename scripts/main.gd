@@ -1294,15 +1294,10 @@ func _build_faceit_queue(parent: Control) -> void:
 	streak.add_theme_constant_override("separation",3)
 	gauges.add_child(streak)
 	var used:=int(day_state["matches_since_break"])
-	var limit:=int(Calendar.MAX_STRAIGHT_MATCHES)
 	var games_label:=_label(FaceitPortal.words(self,"MATCHES WITHOUT BREAK","МАТЧИ БЕЗ ПЕРЕРЫВА"),10,MUTED,true)
 	games_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	games_label.text += "  %d/%d"%[used,limit]
-	games_label.add_theme_color_override("font_color",RED if used>=limit else TEXT)
+	games_label.text += "  %d"%used
 	streak.add_child(games_label)
-	var match_meter:=_progress(clampf(100.0*float(used)/maxf(1.0,float(limit)),0.0,100.0),RED if used>=limit else FACEIT_ORANGE)
-	match_meter.custom_minimum_size.y=5
-	streak.add_child(match_meter)
 	if not reason.is_empty() and not match_busy:
 		var recovery := HFlowContainer.new()
 		parent.add_child(recovery)
@@ -4245,9 +4240,9 @@ func _refresh_clock() -> void:
 		if is_instance_valid(calendar_fatigue_bar):
 			calendar_fatigue_bar.value = float(condition["fatigue"])
 	if is_instance_valid(calendar_recovery_label):
-		calendar_recovery_label.text = "%s · %s %d/%d · %s %s" % [_t(Calendar.fatigue_label(career)),_t("MATCHES WITHOUT BREAK"),int(s["matches_since_break"]),Calendar.MAX_STRAIGHT_MATCHES,_t("LAST SLEEP"),Calendar.clock_text(int(s["last_sleep_minutes"]))]
+		calendar_recovery_label.text = "%s · %s %d · %s %s" % [_t(Calendar.fatigue_label(career)),_t("MATCHES WITHOUT BREAK"),int(s["matches_since_break"]),_t("LAST SLEEP"),Calendar.clock_text(int(s["last_sleep_minutes"]))]
 	if is_instance_valid(calendar_counts_label):
-		calendar_counts_label.text = "%s %d / %d · %s %d / %d" % [_t("TRAINING"),int(s["training"]),Calendar.MAX_TRAINING,_t("MATCHES"),int(s["matches"]),Calendar.MAX_MATCHES]
+		calendar_counts_label.text = "%s %d / %d · %s %d" % [_t("TRAINING"),int(s["training"]),Calendar.MAX_TRAINING,_t("MATCHES"),int(s["matches"])]
 	if active_page=="CS_UPDATES" and int(get_meta("cs_updates_day",-1))!=int(career.get("day",1)):
 		set_meta("cs_updates_day",int(career.get("day",1)))
 		_refresh_cs_updates.call_deferred()
@@ -4303,9 +4298,9 @@ func _refresh_sleep_progress_ui() -> void:
 		if is_instance_valid(calendar_fatigue_bar):
 			calendar_fatigue_bar.value = float(condition["fatigue"])
 	if is_instance_valid(calendar_recovery_label):
-		calendar_recovery_label.text = "%s · %s %d/%d · %s %s" % [_t(Calendar.fatigue_label(career)),_t("MATCHES WITHOUT BREAK"),int(s["matches_since_break"]),Calendar.MAX_STRAIGHT_MATCHES,_t("LAST SLEEP"),Calendar.clock_text(int(s["last_sleep_minutes"]))]
+		calendar_recovery_label.text = "%s · %s %d · %s %s" % [_t(Calendar.fatigue_label(career)),_t("MATCHES WITHOUT BREAK"),int(s["matches_since_break"]),_t("LAST SLEEP"),Calendar.clock_text(int(s["last_sleep_minutes"]))]
 	if is_instance_valid(calendar_counts_label):
-		calendar_counts_label.text = "%s %d / %d · %s %d / %d" % [_t("TRAINING"),int(s["training"]),Calendar.MAX_TRAINING,_t("MATCHES"),int(s["matches"]),Calendar.MAX_MATCHES]
+		calendar_counts_label.text = "%s %d / %d · %s %d" % [_t("TRAINING"),int(s["training"]),Calendar.MAX_TRAINING,_t("MATCHES"),int(s["matches"])]
 	if active_page=="CS_UPDATES" and int(get_meta("cs_updates_day",-1))!=int(career.get("day",1)):
 		set_meta("cs_updates_day",int(career.get("day",1)))
 		_refresh_cs_updates.call_deferred()
@@ -4332,7 +4327,7 @@ func _prune_guest_party() -> void:
 		var id := str(member)
 		var reservation := NPCActivity.commitment_for(career,id,int(career["day"]),int(Calendar.state(career)["minute"]))
 		var status := FaceitRules.presence(career,id)
-		if not reservation.is_empty() or status in ["RETIRED","BANNED","SLEEPING","AT SCHOOL","AT WORK","TEAM PRACTICE","TRAINING","STREAMING","DAY OFF","FACEIT LIMIT REACHED","WEEKLY FACEIT LIMIT","RECOVERING","OFFLINE","DEATHMATCH","AIM DUEL"]:
+		if not reservation.is_empty() or status in ["RETIRED","BANNED","SLEEPING","AT SCHOOL","AT WORK","TEAM PRACTICE","TRAINING","STREAMING","RECOVERING","OFFLINE","DEATHMATCH","AIM DUEL"]:
 			party_ids.erase(id)
 			FaceitRules.social(career)["requeue_until"].erase(id)
 			var person := FaceitWorld.profile(career,id)

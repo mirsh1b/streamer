@@ -254,50 +254,34 @@ static func _slots(person: Dictionary,day: int,c: Dictionary={},from_minute: int
 	var reserved:=int(team.get("day",0))==day and team.get("reserved",{}).has(id)
 	var end:=clampi(int(team.get("ends",{}).get(id,1170)),990,1440)
 	# Keep the entire match-sized session outside known club practice and
-	# the evening preparation gate. No new availability or extra quota.
+	# the evening preparation gate. Never create extra availability.
 	var preparation: bool=not str(activity.commitment(c,person,day,1260,false,true)).is_empty()
 	return slots.filter(func(minute):
 		var at:=int(minute)
 		return (not reserved or at+Shift.STEP<=990 or at>=end) and (not preparation or at+Shift.STEP<=1260))
 
 # A pair needs sustainable common hours, not merely one overlapping session.
-# Use the same calendar windows and normal daily/weekly quotas as solo play.
+# Use the same calendar windows and sustainable work time as solo play.
 static func duo_schedule(lead: Dictionary,partner: Dictionary,day: int,c: Dictionary={},distance: int=200) -> bool:
 	if lead.is_empty() or partner.is_empty(): return false
-	var activity=load("res://scripts/npc_activity.gd")
 	var a:=lead.duplicate()
 	var b:=partner.duplicate()
 	for p in [a,b]:
 		for key in ["npc_activity","condition"]:
 			if p.get(key) is Dictionary: p[key]=p[key].duplicate(true)
-	var a_used: Dictionary={}
-	var b_used: Dictionary={}
-	var paired_a_used: Dictionary={}
-	a_used[activity.week(day)]=activity.week_count(a,day)
-	paired_a_used[activity.week(day)]=activity.week_count(a,day)
-	b_used[activity.week(day)]=activity.week_count(b,day)
 	var solo:=0
 	var together:=0
 	var budget:=Policy.daily_work_minutes(distance)
 	var common_days:=0
 	for at in range(day,day+7):
-		var wk: int=activity.week(at)
 		var minute:=int(c.get("calendar",{}).get("minute",0)) if at==int(c.get("day",0)) else 0
 		var sa:=_slots(a,at,c,minute)
 		var sb:=_slots(b,at,c,minute)
-		var qa: int=activity.daily_limit(a,at)-int(activity.count(a,at) if at==day else 0)
-		var qb: int=activity.daily_limit(b,at)-int(activity.count(b,at) if at==day else 0)
-		var a_left:=maxi(0,int(activity.weekly_limit(a))-int(a_used.get(wk,0)))
-		var b_left:=maxi(0,int(activity.weekly_limit(b))-int(b_used.get(wk,0)))
-		var paired_a_left:=maxi(0,int(activity.weekly_limit(a))-int(paired_a_used.get(wk,0)))
-		var a_maps:=maxi(0,mini(mini(qa,a_left),Shift.map_capacity(sa,[],false,budget)))
-		var shared:=maxi(0,mini(mini(mini(qa,qb),mini(paired_a_left,b_left)),Shift.map_capacity(sa,sb,true,budget)))
+		var a_maps:=Shift.map_capacity(sa,[],false,budget)
+		var shared:=Shift.map_capacity(sa,sb,true,budget)
 		solo+=a_maps
 		together+=shared
 		common_days+=int(shared>0)
-		a_used[wk]=int(a_used.get(wk,0))+a_maps
-		b_used[wk]=int(b_used.get(wk,0))+shared
-		paired_a_used[wk]=int(paired_a_used.get(wk,0))+shared
 	return common_days>=2 and together>=3 and together*5>=solo*3
 
 static func overlap(lead: Dictionary,partner: Dictionary,day: int,c: Dictionary={}) -> bool:
@@ -308,7 +292,7 @@ static func overlap(lead: Dictionary,partner: Dictionary,day: int,c: Dictionary=
 	return false
 
 # Compare real earned rating with elapsed contract time. Behind schedule?
-# Prioritize additional free slots, without overriding sleep or match limits.
+# Prioritize additional free slots, without overriding sleep or obligations.
 static func work_budget(contract: Dictionary,day: int) -> int:
 	var gap:=absi(int(contract.get("target",0))-int(contract.get("start",0)))
 	var base:=Policy.daily_work_minutes(gap)

@@ -46,6 +46,10 @@ static func automatic_focus(c: Dictionary) -> String:
 static func default_plan(weekday: int) -> Dictionary:
 	return {"training": [FOCUSES[weekday % 4]] if weekday < 5 else [], "matches": 1 if weekday < 5 else 0, "map": "AUTO","dm_minutes":0,"dm_weapon":"AK-47","aim_duels":0,"aim_mode":"RIFLE"}
 
+# Serialization/UI guard only: at most one requested activity per minute in a day.
+# Actual play is governed by elapsed time, energy, fatigue and commitments.
+const MAX_PLANNED_MATCHES := 1440
+
 static func clean_plan(value: Variant) -> Dictionary:
 	var p: Dictionary = value if value is Dictionary else {}
 	var training: Array = []
@@ -57,7 +61,7 @@ static func clean_plan(value: Variant) -> Dictionary:
 	var map_name := str(p.get("map","AUTO"))
 	var weapon := str(p.get("dm_weapon","AK-47"))
 	var mode := str(p.get("aim_mode","RIFLE"))
-	return {"training":training,"matches":bounded_count(count,Calendar.MAX_MATCHES),"map":map_name if map_name in Attributes.MAPS or map_name=="AUTO" else "AUTO","dm_minutes":bounded_count(p.get("dm_minutes",0),MAX_DM_MINUTES)/DM.STEP*DM.STEP,"dm_weapon":weapon if weapon in DM.WEAPONS else "AK-47","aim_duels":bounded_count(p.get("aim_duels",0),Calendar.MAX_AIM),"aim_mode":mode if mode in Aim.MODES else "RIFLE"}
+	return {"training":training,"matches":bounded_count(count,MAX_PLANNED_MATCHES),"map":map_name if map_name in Attributes.MAPS or map_name=="AUTO" else "AUTO","dm_minutes":bounded_count(p.get("dm_minutes",0),MAX_DM_MINUTES)/DM.STEP*DM.STEP,"dm_weapon":weapon if weapon in DM.WEAPONS else "AK-47","aim_duels":bounded_count(p.get("aim_duels",0),Calendar.MAX_AIM),"aim_mode":mode if mode in Aim.MODES else "RIFLE"}
 
 static func bounded_count(value: Variant,maximum: int) -> int:
 	return int(clampf(float(value),0.0,float(maximum))) if (value is int or value is float) and is_finite(float(value)) else 0
@@ -218,7 +222,7 @@ static func step(c: Dictionary, advance: Callable, stop_requested: Callable=Call
 	var kind := ""
 	if training_index < p["training"].size() and Attributes.remaining_practice(c) > 0.00001:
 		kind = "TRAINING"
-	elif faceit_count < int(p["matches"]) and int(s["matches"]) < Calendar.MAX_MATCHES and Accounts.signed_in(c):
+	elif faceit_count < int(p["matches"]) and Accounts.signed_in(c):
 		kind = "FACEIT"
 	var reserve := (Cups.player_reserve(c,day)+AmateurCircuit.player_reserve(c,day)) if minute < Calendar.CUP_TIME else 0
 	if kind!="TRAINING":
@@ -235,7 +239,7 @@ static func step(c: Dictionary, advance: Callable, stop_requested: Callable=Call
 		if (dm_pending or aim_pending) and Calendar.reason(c,"REST").is_empty() and (int(s["energy"])<=Calendar.AIM_ENERGY+reserve*Calendar.MATCH_ENERGY or float(Form.ensure(c)["fatigue"])>=Calendar.FATIGUE_LIMIT):
 			await _rest(c,advance)
 			return "REST"
-	if reserve>0 and kind.is_empty() and (int(s["energy"])<reserve*Calendar.MATCH_ENERGY or int(s["matches_since_break"])+reserve>Calendar.MAX_STRAIGHT_MATCHES or float(Form.ensure(c)["fatigue"])+12.0*float(maxi(0,reserve-1))>=Calendar.FATIGUE_LIMIT) and minute+Calendar.REST_MINUTES<Calendar.CUP_TIME:
+	if reserve>0 and kind.is_empty() and (int(s["energy"])<reserve*Calendar.MATCH_ENERGY or float(Form.ensure(c)["fatigue"])+12.0*float(maxi(0,reserve-1))>=Calendar.FATIGUE_LIMIT) and minute+Calendar.REST_MINUTES<Calendar.CUP_TIME:
 		await _rest(c,advance)
 		return "REST"
 	if not kind.is_empty():
@@ -247,7 +251,7 @@ static func step(c: Dictionary, advance: Callable, stop_requested: Callable=Call
 		var is_match := kind=="FACEIT"
 		var fatigue := float(Form.ensure(c)["fatigue"])
 		var fatigue_after := fatigue + (15.0 if is_match else 12.0)
-		var protects_fixture := reserve==0 or (int(s["matches"])+int(is_match)+reserve<=Calendar.MAX_MATCHES and int(s["matches_since_break"])+int(is_match)+reserve<=Calendar.MAX_STRAIGHT_MATCHES and fatigue_after+12.0*float(maxi(0,reserve-1))<Calendar.FATIGUE_LIMIT)
+		var protects_fixture := reserve==0 or (fatigue_after+12.0*float(maxi(0,reserve-1))<Calendar.FATIGUE_LIMIT)
 		if reason.is_empty() and enough and protects_fixture:
 			var start := Calendar.stamp(c)
 			if kind=="TRAINING" and Calendar.begin(c,kind):
@@ -324,7 +328,7 @@ static func step(c: Dictionary, advance: Callable, stop_requested: Callable=Call
 				var remaining_wait := mini(30-waited,Calendar.NIGHT-int(Calendar.state(c)["minute"]))
 				if remaining_wait>0: await advance.call(remaining_wait,false,[])
 				return "WAIT"
-		elif Calendar.reason(c,"REST").is_empty() and (not enough or fatigue>=Calendar.FATIGUE_LIMIT or (is_match and int(s["matches_since_break"])>=Calendar.MAX_STRAIGHT_MATCHES) or (reserve>0 and not protects_fixture and (fatigue>0.0 or int(s["matches_since_break"])>0) and int(s["matches"])+int(is_match)+reserve<=Calendar.MAX_MATCHES)):
+		elif Calendar.reason(c,"REST").is_empty() and (not enough or fatigue>=Calendar.FATIGUE_LIMIT or (reserve>0 and not protects_fixture and fatigue>0.0)):
 			await _rest(c,advance)
 			return "REST"
 		# A scheduled club fixture wins over an optional activity.

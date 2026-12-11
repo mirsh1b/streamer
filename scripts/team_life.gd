@@ -54,7 +54,7 @@ static func available(c: Dictionary,p: Dictionary,day: int) -> bool:
 	var activity=load("res://scripts/npc_activity.gd")
 	if p.is_empty() or activity.personal_busy(p,day,TIME) or activity.dm_busy(c,str(p.get("id","")),day,TIME): return false
 	var status: String=activity.routine_status(c,p,day,TIME,false,false,true)
-	if not status in ["ONLINE","OFFLINE","FACEIT LIMIT REACHED","WEEKLY FACEIT LIMIT"]: return false
+	if not status in ["ONLINE","OFFLINE"]: return false
 	var life: Dictionary=p.get("career_life",{})
 	if str(life.get("club","" )).is_empty() and not str(life.get("mix","" )).is_empty():
 		# Membership alone must not erase a person's school or work schedule.

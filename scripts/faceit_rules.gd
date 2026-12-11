@@ -1505,7 +1505,7 @@ static func duel_offer_reason(c: Dictionary,id: String) -> String:
 	var p := contact_profile(c,id)
 	var day := int(c.get("day",1))
 	if p.is_empty() or p.has("retired_day") or _blocked(s,id) or id in s["muted"] or Moderation.banned(c,id,day): return "PLAYER UNAVAILABLE"
-	if presence(c,id) not in ["ONLINE","TRAINING","FACEIT LIMIT REACHED","WEEKLY FACEIT LIMIT"]: return "PLAYER UNAVAILABLE"
+	if presence(c,id) not in ["ONLINE","TRAINING"]: return "PLAYER UNAVAILABLE"
 	if not Activity.can_train_aim(c,p,day,int(c.get("calendar",{}).get("minute",queue_hour(c)*60))): return "PLAYER UNAVAILABLE"
 	return ""
 

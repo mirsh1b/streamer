@@ -12,7 +12,7 @@ func _initialize() -> void:
 		assert(Clock.begin(c, "FACEIT"))
 		Form.update(c, "MATCH", 1, 1.0, true, 24)
 	assert(s["matches_since_break"] == 3)
-	assert(not Clock.begin(c, "FACEIT"))
+	assert(Clock.reason(c, "FACEIT").is_empty(), "Three matches alone must not force a break")
 	assert(Clock.begin(c, "REST"))
 	Clock.complete_rest(c)
 	assert(s["matches_since_break"] == 0 and int(s["energy"]) == 58)
@@ -36,8 +36,9 @@ func _initialize() -> void:
 	assert(int(s["energy"]) == 100 and float(condition["fatigue"]) == 8.0)
 	assert(int(s["matches_since_break"]) == 0 and int(s["last_sleep_minutes"]) == 480)
 	assert(Form.modifier(condition) > tired_power)
-	s["matches"] = Clock.MAX_MATCHES
-	assert(not Clock.begin(c, "FACEIT"))
+	s["matches"] = 20
+	s["matches_since_break"] = 12
+	assert(Clock.reason(c, "FACEIT").is_empty(), "Match counts alone must not block a rested player")
 	var restored: Dictionary = JSON.parse_string(JSON.stringify(c))
 	assert(Clock.state(restored)["last_sleep_minutes"] == 480)
 	assert(float(Form.ensure(restored)["fatigue"]) == 8.0)
@@ -48,5 +49,5 @@ func _initialize() -> void:
 	Form.update(long, "MATCH", 1, 1.0, true, 45)
 	assert(float(Form.ensure(long)["fatigue"]) > float(Form.ensure(short)["fatigue"]))
 	assert(Clock.state({"day":1})["matches_since_break"] == 0)
-	print("PASS: mandatory breaks, exhaustion across activities, duration-based sleep, daily cap, save persistence and overtime fatigue.")
+	print("PASS: uncapped match counts, exhaustion across activities, duration-based sleep, save persistence and overtime fatigue.")
 	quit()

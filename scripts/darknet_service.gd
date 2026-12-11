@@ -308,37 +308,24 @@ static func customer_action(c: Dictionary,kind: String,uid: String,target: int,p
 	c.merge(staged)
 	return true
 
-# Forecast the existing physical-person calendar, not a separate worker quota.
-# This is an upper bound: future fatigue, fixtures, queue delays and opponents
-# can reduce it. Current day is included only through its remaining allowance.
-# Compute every contract-sized forecast in a single calendar pass. Keep
-# weekly quota ledgers separate for each shift budget.
+# Forecast actual free work windows; not a match entitlement or a quota.
+# Future fatigue, fixture changes, queue delays and opponents can reduce it.
+# The current day uses only the remaining clock time.
 static func npc_capacity_curves(c: Dictionary,person: Dictionary,day: int,days: int=28) -> Dictionary:
 	var p:=person.duplicate()
 	for key in ["npc_activity","condition"]:
 		if p.get(key) is Dictionary: p[key]=p[key].duplicate(true)
 	var budgets: Array=[240,360,450,540]
 	var result: Dictionary={}
-	var used: Dictionary={}
-	var weekly:=Activity.weekly_limit(p)
 	for budget in budgets:
 		result[budget]=[0]
-		used[budget]={Activity.week(day):Activity.week_count(p,day)}
 	for offset in range(days+1):
 		var at:=day+offset
-		var wk:=Activity.week(at)
-		var slots: Array=[]
-		var quota:=0
 		var minute:=int(c.get("calendar",{}).get("minute",0)) if offset==0 and at==int(c.get("day",0)) else 0
-		slots=Work._slots(p,at,c,minute)
-		if not slots.is_empty():
-			quota=Activity.daily_limit(p,at)
-			if offset==0: quota=maxi(0,quota-Activity.count(p,at))
+		var slots:=Work._slots(p,at,c,minute)
 		var possible:=Shift.map_capacity(slots,[],false,540)
 		for budget in budgets:
-			var taken:=int(used[budget].get(wk,0))
-			var count:=mini(mini(quota,mini(possible,floori(float(budget)/90.0))),maxi(0,weekly-taken))
-			used[budget][wk]=taken+count
+			var count:=mini(possible,Policy.planned_map_capacity(budget,budget))
 			result[budget].append(int(result[budget][-1])+count)
 	return result
 
@@ -359,7 +346,7 @@ static func bid_capacity(curve: Array,day: int,due: int,distance: int=1000,npc: 
 	var days:=maxi(0,due-day+1)
 	var capacity:=Policy.projected_capacity(curve,days)
 	if npc and capacity>=0:
-		return mini(capacity,days*Policy.planned_map_capacity(1440,99,99,Policy.daily_work_minutes(distance)))
+		return mini(capacity,days*Policy.planned_map_capacity(1440,Policy.daily_work_minutes(distance)))
 	return capacity
 
 # The NPC market and the player use exactly the same available worker pool.

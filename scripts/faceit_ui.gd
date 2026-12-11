@@ -1080,7 +1080,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		var day := int(ui.career["day"])
 		var category := Activity.display_category(person)
 		var activity_parent: Control = details if link else identity
-		activity_parent.add_child(ui._label("%s · FACEIT %d/%d · %s %d/%d" % [ui._t(category),Activity.count(person,day),Activity.daily_limit(person,day),ui._t("THIS WEEK"),Activity.week_count(person,day),Activity.weekly_limit(person)],11,MUTED,false))
+		activity_parent.add_child(ui._label("%s · FACEIT %d · %s %d" % [ui._t(category),Activity.count(person,day),ui._t("THIS WEEK"),Activity.week_count(person,day)],11,MUTED,false))
 	var actions: Container = VBoxContainer.new() if link else HFlowContainer.new()
 	details.add_child(actions)
 	var joined: bool = ui.party_ids.has(id)
@@ -2159,8 +2159,8 @@ static func profile(ui) -> void:
 			var day := int(ui.career["day"])
 			var activity_card: VBoxContainer = ui._card(left if compact_history else about,"FACEIT ACTIVITY","",0)
 			var group := Activity.display_category(person)
-			activity_card.add_child(ui._label("%s · %s %d/%d" % [ui._t(group),ui._t("TODAY"),Activity.count(person,day),Activity.daily_limit(person,day)],13,WHITE,true))
-			activity_card.add_child(ui._label("%s %d/%d" % [ui._t("THIS WEEK"),Activity.week_count(person,day),Activity.weekly_limit(person)],12,MUTED,false))
+			activity_card.add_child(ui._label("%s · %s %d" % [ui._t(group),ui._t("TODAY"),Activity.count(person,day)],13,WHITE,true))
+			activity_card.add_child(ui._label("%s %d" % [ui._t("THIS WEEK"),Activity.week_count(person,day)],12,MUTED,false))
 			if Accounts.owner_id(id)==id:
 				var today := Activity.day_type(person,day)
 				if today!="NORMAL":
@@ -2420,7 +2420,7 @@ static func duel_block_reason(ui,id: String) -> String:
 	var reason := Rules.duel_offer_reason(ui.career,id)
 	if reason=="PLAYER UNAVAILABLE":
 		var status := Rules.presence(ui.career,id)
-		if status in ["ONLINE","TRAINING","FACEIT LIMIT REACHED","WEEKLY FACEIT LIMIT"]:
+		if status in ["ONLINE","TRAINING"]:
 			return "Соперник занят или исчерпал лимит дуэлей. Попробуй позже." if ru else "Opponent is busy or has reached the duel limit. Try later."
 		return ("Соперник сейчас: " if ru else "Opponent is currently: ")+str(ui._t(status))
 	if not reason.is_empty(): return ui._t(reason)

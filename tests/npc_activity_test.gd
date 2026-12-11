@@ -9,15 +9,17 @@ func _initialize() -> void:
 	var p := {"id":"npc_probe","skill":90.0,"career_life":{"club":"unknown"},"development":{"age":22}}
 	assert(A.category(p)=="T3")
 	var day := 1
-	while A.daily_limit(p,day)==0 or A.day_type(p,day)!="NORMAL" or not A.scheduled_at(p,day,19*60):
+	while A.day_type(p,day)!="NORMAL" or not A.can_play(c,p,day,19*60):
 		day+=1
 	assert(not A.can_play(c,p,day,8*60))
 	assert(A.can_play(c,p,day,19*60))
+	var counted:=p.duplicate(true)
+	for i in range(64):
+		A.record(counted,day,0,true)
+	assert(A.count(counted,day)==64 and A.week_count(counted,day)==64)
+	assert(A.can_play(c,counted,day,19*60),"Counts alone must not block a rested NPC")
 	A.record(p,day,19*60)
 	assert(not A.can_play(c,p,day,19*60+1))
-	while A.count(p,day)<A.daily_limit(p,day):
-		A.record(p,day,0,true)
-	assert(not A.can_play(c,p,day,22*60,true))
 	var division: Dictionary = Data.scene_rosters()[0]
 	var teams: Array = division["teams"]
 	var entrants := A.entrants(teams,1)
@@ -110,7 +112,7 @@ func _initialize() -> void:
 		schedules[str(window)] = true
 		if A.day_type(pro,d)=="LATE NIGHT" and night_day<0:
 			night_day=d
-		if A.day_type(worker,d)=="DAY LEAVE" and A.daily_limit(worker,d)==10 and leave_day<0:
+		if A.day_type(worker,d)=="DAY LEAVE" and leave_day<0:
 			leave_day=d
 	assert(schedules.size()>20 and night_day>0 and leave_day>0)
 	var empty := Data.fresh_career()
@@ -123,21 +125,23 @@ func _initialize() -> void:
 	assert(not A.scheduled_at(pro,night_day+1,night_window.y) or A.schedule(pro,night_day+1).x<=night_window.y)
 	Form.ensure(worker)["fatigue"]=0.0
 	var at := A.schedule(worker,leave_day).x
-	for i in range(10):
-		assert(A.can_play(empty,worker,leave_day,at))
-		A.recover_break(worker,leave_day,at)
-		at += 39
-		A.record(worker,leave_day,at)
-		Form.update(worker,"MATCH",leave_day,1.0,true,13,true)
-		at = int(A.ledger(worker)["until"])-(leave_day-1)*1440
+	assert(A.can_play(empty,worker,leave_day,at))
+	for i in range(9):
+		A.record(worker,leave_day,0,true)
+	assert(A.can_play(empty,worker,leave_day,at))
+	A.record(worker,leave_day,at)
+	assert(not A.can_play(empty,worker,leave_day,at+1))
+	at = int(A.ledger(worker)["until"])-(leave_day-1)*1440
 	assert(A.count(worker,leave_day)==10)
-	assert(not A.can_play(empty,worker,leave_day,at))
+	assert(A.can_play(empty,worker,leave_day,at),"No cap after ten maps, with recovery and time available")
 	var copy: Dictionary = JSON.parse_string(JSON.stringify(worker))
 	assert(A.day_type(copy,leave_day)==A.day_type(worker,leave_day))
 	assert(A.schedule(copy,leave_day)==A.schedule(worker,leave_day))
 	assert(A.count(copy,leave_day)==10)
 	assert(A.week_count(copy,leave_day)==10)
-	assert(not A.can_play(empty,copy,leave_day,at,true))
+	assert(A.can_play(empty,copy,leave_day,at,true))
+	Form.ensure(copy)["fatigue"]=80.0
+	assert(not A.can_play(empty,copy,leave_day,at),"Fatigue still blocks matches")
 	var before_recovery := float(Form.ensure(copy)["fatigue"])
 	A.recover_break(copy,leave_day,at)
 	var recovered := float(Form.ensure(copy)["fatigue"])
@@ -168,24 +172,24 @@ func _initialize() -> void:
 	for d in range(3,7): assert(A.regular_fixtures(schedule_c,d).is_empty())
 	var weekday_intents := 0
 	var weekend_intents := 0
-	var weekday_quota := 0
-	var weekend_quota := 0
+	var weekday_minutes := 0
+	var weekend_minutes := 0
 	for i in range(500):
 		var candidate := {"id":"weekend_probe_%04d"%i,"skill":45.0,"development":{"age":24}}
 		for d in range(1,15):
-			var quota := A.daily_limit(candidate,d)
-			if A.weekend(d): weekend_quota+=quota
-			else: weekday_quota+=quota
+			var minutes := A.forecast_ranked_minutes(candidate,d)
+			if A.weekend(d): weekend_minutes+=minutes
+			else: weekday_minutes+=minutes
 			for hour in [10,14,18,22]:
 				if A.wants_ranked(candidate,d,hour*60):
 					if A.weekend(d): weekend_intents+=1
 					else: weekday_intents+=1
-	assert(weekend_quota*10>weekday_quota*4)
+	assert(weekend_minutes*10>weekday_minutes*4)
 	assert(weekend_intents*10>weekday_intents*4)
-	print("WEEKLY: weekday intents=",weekday_intents," weekend intents=",weekend_intents," weekday quota=",weekday_quota," weekend quota=",weekend_quota," club rounds=",weekday_pairs,"/",weekend_pairs)
+	print("WEEKLY: weekday intents=",weekday_intents," weekend intents=",weekend_intents," weekday available minutes=",weekday_minutes," weekend available minutes=",weekend_minutes," club rounds=",weekday_pairs,"/",weekend_pairs)
 	_test_schedule_memo()
 	_test_prechecked_routine_and_training()
-	print("PASS: shared daily limits, cooldown, professional schedule, cup reserve, persistence.")
+	print("PASS: uncapped match counts, cooldown, professional schedule, cup reserve, persistence.")
 	quit()
 
 # The memo is derived runtime data, not a save field or a daily frozen

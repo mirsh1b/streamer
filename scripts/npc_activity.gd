@@ -8,7 +8,6 @@ const Data = preload("res://scripts/game_data.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Form = preload("res://scripts/player_form.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
-const CAPS := {"T1": [2, 8], "T2": [3, 12], "T3": [4, 17], "STREAMER": [5, 25], "GRINDER": [6, 32], "TALENT": [5, 23], "CASUAL": [3, 12], "VETERAN": [2, 5], "SEMI_PRO": [4, 18], "STUDENT": [3, 12]}
 static var tiers: Dictionary = {}
 static var division_tags: Dictionary = {}
 # Pure schedule/day-type memoization. The main thread owns its usual cache.
@@ -136,7 +135,7 @@ static func life_roll(p: Dictionary,day: int,salt: String,modulo: int = 100) -> 
 	x = x ^ (x >> 16)
 	return posmod(x,maxi(1,modulo))
 
-# These are personal days away from the game, distinct from ranked quota=0.
+# Personal days away from the game are distinct from a preference not to queue.
 # Keep the introductory friends and exceptional marathon/leave days intact.
 static func personal_day_off(p: Dictionary,day: int) -> bool:
 	if native_daily_enabled:
@@ -200,7 +199,7 @@ static func wants_ranked(p: Dictionary,day: int,minute: int) -> bool:
 	if monthly_ladder_interest(p,kind,day,minute): return true
 	# Read all mutable inputs at the exact decision point, never before a yield.
 	# Only the pure intent formula is native; all actual availability stays here.
-	if native_ranked_enabled and _memo_allowed():
+	if native_ranked_enabled and _memo_allowed() and not Athlete.is_athlete(p):
 		var code := NATIVE_RANK_KINDS.find(kind)
 		if code>=0:
 			var input := PackedFloat64Array([day,minute,str(p.get("id","")).hash(),code,int(marathon(p,day)),int(rating_reaction(p,day)=="CHASE")])
@@ -211,6 +210,8 @@ static func wants_ranked(p: Dictionary,day: int,minute: int) -> bool:
 	var hour := float(minute)/60.0
 	var peak := exp(-pow((hour-19.5)/5.5,2.0))
 	var chance := base*(0.50+0.65*peak)*daily_mode_interest(p,day,"FACEIT")*weekend_interest(p,day)
+	if Athlete.is_athlete(p):
+		chance *= float(Athlete.config(p).get("chance",38))/100.0
 	if marathon(p,day):
 		chance *= 1.6
 	if rating_reaction(p,day)=="CHASE": chance *= 1.35
@@ -332,37 +333,11 @@ static func ledger(p: Dictionary) -> Dictionary:
 static func week(day: int) -> int:
 	return Dates.week(day)
 
-static func daily_limit(p: Dictionary, day: int) -> int:
-	if Athlete.is_athlete(p): return Athlete.daily_limit(p,day)
-	var kind := category(p)
-	if native_daily_enabled:
-		var native := _native_day(p,day,kind)
-		if not native.is_empty(): return int(native[3])
-	var cap: int = CAPS[kind][0]
-	if weekend(day): cap = mini(10,cap*2)
-	var special := day_type(p,day)
-	if special in ["DAY LEAVE","MARATHON"]:
-		return 8+_roll(p,day,"marathon-quota")%3
-	if special=="LATE NIGHT":
-		return 1+_roll(p,day,"night-quota")%2
-	var roll := _roll(p,day,"quota")
-	var off := 35 if kind in ["T1","VETERAN"] else (20 if kind in ["T2","CASUAL"] else 10)
-	if weekend(day): off = maxi(4,floori(float(off)/2.0))
-	if roll < off:
-		return 1 if day == 1 and str(p.get("id","")) in ["npc_0000","npc_0001","npc_0002","npc_0003"] else 0
-	return 1 + floori(float((roll-off)*cap)/float(100-off))
-
 static func display_category(p: Dictionary) -> String:
 	return "ATHLETE" if Athlete.is_athlete(p) else category(p)
 
 static func count(p: Dictionary, day: int) -> int:
 	return int(ledger(p)["days"].get(str(day),0))
-
-static func weekly_limit(p: Dictionary) -> int:
-	if Athlete.is_athlete(p): return Athlete.weekly_limit(p)
-	var caps: Array = CAPS[category(p)]
-	# Extra weekend availability must not be blocked by Friday's old cap.
-	return int(caps[1])+int(caps[0])*2
 
 static func week_count(p: Dictionary, day: int) -> int:
 	return int(ledger(p)["weeks"].get(str(week(day)),0))
@@ -666,13 +641,7 @@ static func routine_status(c: Dictionary, p: Dictionary, day: int, minute: int, 
 	var until := int(ledger(p)["until"])
 	if (not background or Athlete.is_athlete(p)) and (day>=1 or until!=0) and (day-1)*1440+minute<until:
 		return "ON BREAK"
-	var limit := daily_limit(p,day)
-	if limit==0:
-		return "DAY OFF"
-	if week_count(p,day)>=weekly_limit(p):
-		return "WEEKLY FACEIT LIMIT"
-	if count(p,day)>=limit:
-		return "FACEIT LIMIT REACHED"
+	# Match counts are statistics, never eligibility gates.
 	return "ONLINE"
 
 static func can_play(c: Dictionary, p: Dictionary, day: int, minute: int, background: bool = false) -> bool:
@@ -700,7 +669,7 @@ static func can_train_aim(c: Dictionary,p: Dictionary,day: int,minute: int,busy_
 	var s := ledger(p)
 	if int(s.get("aim_day",0))==day and int(s.get("aim_count",0))>=6: return false
 	var status := routine_status(c,p,day,minute)
-	return status in ["ONLINE","FACEIT LIMIT REACHED","WEEKLY FACEIT LIMIT","TRAINING"]
+	return status in ["ONLINE","TRAINING"]
 
 static func can_account(c: Dictionary, id: String, day: int, minute: int) -> bool:
 	return can_play(c,Accounts.owner(c,id),day,minute)
