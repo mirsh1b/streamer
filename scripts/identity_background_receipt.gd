@@ -105,8 +105,8 @@ static func inspect(c: Dictionary, entry: Dictionary) -> String:
 	var result := entry.duplicate()
 	for field in ["recovery_job","recovery_day","recovery_reason","recovery_id"]: result.erase(field)
 	var receipt := prepare(entry["recovery_job"],result,int(entry["recovery_day"]))
+	if entry.has("recovery_id") and entry["recovery_id"]!=Guard._recovery_key(entry["recovery_job"],result,int(entry["recovery_day"])): return "INVALID_RECOVERY"
 	if receipt.is_empty(): return "UNPROVEN"
-	if entry.has("recovery_id") and entry["recovery_id"]!=receipt["result_id"]: return "INVALID_RECOVERY"
 	var reason := conflict(c,receipt)
 	return "UNPROVEN" if reason.is_empty() else reason
 
