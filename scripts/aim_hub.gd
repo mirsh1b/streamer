@@ -441,6 +441,7 @@ static func _cup_social_factor(c: Dictionary,p: Dictionary,reg: Dictionary,day: 
 		var other := str(raw)
 		if other.is_empty() or other==id or other.begins_with("npc_alt_"): continue
 		known[other]=true
+	if known.is_empty(): return 1.0
 	var friend_pull := 0.0
 	var friction := 0.0
 	var sociability := _cup_trait(p,"social-cup")
@@ -483,7 +484,7 @@ static func _cup_social_factor(c: Dictionary,p: Dictionary,reg: Dictionary,day: 
 	for other in encounters: rematch+=float(encounters[other])
 	var own := _cup_public_strength(c,p)
 	var strength_gap := clampf((field-own)/1400.0,-0.5,0.75)
-	var prestige := strength_gap*lerpf(0.03,0.24,competitive)
+	var prestige := strength_gap*lerpf(0.03,0.24,competitive)*minf(1.0,float(known.size())/6.0)
 	# Weak fields can still appeal financially. Prestige is a small
 	# independent sporting motive, not an actual change in match odds.
 	var social := minf(0.16,friend_pull*lerpf(0.025,0.085,sociability))
@@ -566,7 +567,10 @@ static func cup_willingness(c: Dictionary,p: Dictionary,reg: Dictionary,day: int
 	if int(reg.get("interest_version",0))>=4:
 		willingness*=_cup_experience_factor(c,p,reg,day)
 	if int(reg.get("interest_version",0))>=5:
-		willingness*=_cup_social_factor(c,p,reg,day,opponent)
+		# The opening shortlist is an upper bound: a friend or opponent
+		# who signs up later may give a previously undecided NPC a reason.
+		# Actual signup always uses the observed field and relationships.
+		willingness*=1.32 if ceiling else _cup_social_factor(c,p,reg,day,opponent)
 	return clampf(willingness,0.0,0.92)
 
 # A confirmed entry reserves the advertised competition window only for
