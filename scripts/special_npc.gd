@@ -5,12 +5,12 @@ const ID := "npc_900130"
 const NAME := "EvilArthas"
 const START_ELO := 650
 const AGE := 30
-const POTENTIAL := 99.0
+const POTENTIAL := 97.0
 const START := [38.0,42.0,34.0,40.0,52.0,72.0,68.0,48.0,42.0,64.0]
 const ROLE_START := {"RIFLER":60.0,"ENTRY":56.0,"SUPPORT":50.0,"AWP":52.0,"IGL":46.0}
 const MAP_START := {"MIRAGE":58.0,"INFERNO":56.0,"ANCIENT":54.0,"NUKE":55.0,"ANUBIS":52.0}
 const CONSISTENCY_START := 65.0
-const CAPS := [100.0,100.0,100.0,100.0,100.0,100.0,100.0,100.0,90.0,100.0]
+const CAPS := [98.0,97.0,96.0,97.0,98.0,100.0,100.0,96.0,90.0,98.0]
 const ARC_DAYS := 365
 const PEAK_DAY := 200
 const FALL_DAY := 230
@@ -191,8 +191,8 @@ static func arc_elapsed(p: Dictionary,day: int) -> int:
 	var origin := maxi(1,int(p.get("special_npc_joined_day",life.get("joined",p.get("day",1)))))
 	return maxi(0,day-origin)
 
-# Three-year authored progression changes real attributes, not displayed OVR.
-# Peak average is exactly 99; the decline disproportionately affects mechanics.
+# One-year authored progression changes real attributes, not displayed OVR.
+# Peak average is exactly 97; the decline disproportionately affects mechanics.
 static func arc_attributes(elapsed: int) -> Array:
 	var from: Array=START
 	var to: Array=CAPS
