@@ -360,7 +360,7 @@ static func freeze(account_uid: String,handle: String) -> Dictionary:
 static func context(rounds: Array,entry: Dictionary) -> Dictionary:
 	var last := str(entry.get("winner",""))
 	var streak := 0
-	if last in ["YOU","ENEMY"]:
+	if last in ["YOU","OPPONENT"]:
 		for j in range(rounds.size()-1,maxi(-1,rounds.size()-5),-1):
 			var round_row: Dictionary=rounds[j]
 			if str(round_row.get("winner",""))!=last: break
@@ -384,10 +384,18 @@ static func _personal(voice: Dictionary,topic: String,channel: String,name: Stri
 	return Persona._cadence(Speech._format(pack[index],name,{}),voice,name,channel,topic,rng,false)
 
 static func moment(voice: Dictionary,topic: String,channel: String,name: String,rng: RandomNumberGenerator,facts: Dictionary,same_party: bool,side: int,match_context: Dictionary) -> Dictionary:
-	var words := _personal(voice,topic,channel,name,rng,false)
-	# DRY authored lines need not restate a streak, but must never override
-	# a score/kill-count placeholder. Keep the actual count in base moments.
-	if words.is_empty() or topic=="DRY": words=Advanced.moment(voice,topic,channel,name,rng,facts,same_party)
+	var words: Dictionary
+	if topic=="DRY":
+		# Preserve the actual three-round fact, then optionally append the
+		# individual reaction as a complete paired clause.
+		words=Advanced.moment(voice,topic,channel,name,rng,facts,same_party)
+		var personal := _personal(voice,topic,channel,name,rng,false)
+		if not personal.is_empty():
+			var pair: Array=[str(personal["ru"]),str(personal["en"])]
+			words=Speech._add(words,pair)
+	else:
+		words=_personal(voice,topic,channel,name,rng,false)
+		if words.is_empty(): words=Advanced.moment(voice,topic,channel,name,rng,facts,same_party)
 	var p: Dictionary=voice.get("pressure_voice",{})
 	var personality: Dictionary=voice.get("persona",{})
 	if p.is_empty() or channel!="TEAM" or match_context.is_empty(): return words
@@ -401,7 +409,7 @@ static func moment(voice: Dictionary,topic: String,channel: String,name: String,
 	var own := int(match_context.get("a",0)) if side==0 else int(match_context.get("b",0))
 	var other := int(match_context.get("b",0)) if side==0 else int(match_context.get("a",0))
 	var streak := int(match_context.get("streak",0))
-	var own_win := str(match_context.get("last",""))==("YOU" if side==0 else "ENEMY")
+	var own_win := str(match_context.get("last",""))==("YOU" if side==0 else "OPPONENT")
 	var bank: Array=[]
 	var index := 0
 	if topic in ["LOSS","DRY"] and not own_win and (streak>=3 or other-own>=4):
