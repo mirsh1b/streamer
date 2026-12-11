@@ -71,17 +71,28 @@ func _run() -> void:
 	assert(c==initial,"Invalid duration changed career")
 	await game.call("_calendar_rest_for",60,99)
 	assert(c==initial,"Invalid speed changed career")
-	Clock.state(c)["minute"]=Clock.NIGHT-30
-	game.call("_calendar_rest")
-	assert(game.get_node_or_null("RestOptions")==null)
-	Clock.state(c)["minute"]=Clock.NIGHT-60
+	# Manual clock and ordinary rest are available even after 23:00.
+	Clock.state(c)["minute"]=Clock.NIGHT
+	game.call("_toggle_clock")
+	assert(bool(game.get("clock_running")),"Night must not disable manual time")
+	game.call("_toggle_clock")
+	assert(not bool(game.get("clock_running")))
 	game.call("_calendar_rest")
 	dialog=game.get_node_or_null("RestOptions") as Window
-	assert(dialog!=null and (dialog.find_child("RestDuration",true,false) as HSlider).max_value==60)
+	assert(dialog!=null and (dialog.find_child("RestDuration",true,false) as HSlider).max_value==240)
 	(dialog.find_child("RestCancel",true,false) as Button).pressed.emit()
 	await process_frame
+	# Crossing midnight through rest must not grant sleep or reset awake time.
+	var night_day := int(c["day"])
+	var awake_before := int(Clock.state(c)["awake_minutes"])
+	var slept_before := int(Clock.state(c)["last_sleep_minutes"])
 	await game.call("_calendar_rest_for",120,0)
-	assert(int(Clock.state(c)["minute"])==Clock.NIGHT-60)
+	assert(int(c["day"])==night_day+1 and int(Clock.state(c)["minute"])==60)
+	assert(int(Clock.state(c)["last_sleep_minutes"])==slept_before)
+	assert(int(Clock.state(c)["awake_minutes"])>=awake_before)
+	game.call("_toggle_clock")
+	assert(bool(game.get("clock_running")),"Time must be resumable after midnight")
+	game.call("_toggle_clock")
 	var results: Array=[]
 	for speed in [1,2,4,0]:
 		game.set("career",initial.duplicate(true))

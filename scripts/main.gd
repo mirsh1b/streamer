@@ -4103,7 +4103,9 @@ func _faceit_busy_status() -> String:
 
 func _refresh_global_time_status(minute: int, room_clock: bool, night: bool) -> void:
 	if is_instance_valid(global_clock_status):
-		var status := _faceit_busy_status() if match_busy else (_t(activity_name) if activity_busy else (_t("NIGHT / NEXT MORNING") if night else (_t("TIME RUNNING") if clock_running else _t("TIME PAUSED"))))
+		var status := _faceit_busy_status() if match_busy else (_t(activity_name) if activity_busy else _t("TIME RUNNING" if clock_running else "TIME PAUSED"))
+		if night and not match_busy and not activity_busy:
+			status = ("НОЧЬ" if ui_language=="ru" else "NIGHT")+" · "+status
 		if room_clock:
 			status += " · " + _t("TIME PAUSED" if room_paused else "TIME RUNNING")
 		if activity_busy and activity_name=="DEATHMATCH":
@@ -4148,7 +4150,7 @@ func _refresh_time_controls() -> void:
 		else:
 			button.text = _t("PAUSE TIME" if running else "CONTINUE TIME")
 			button.tooltip_text = button.text
-			button.disabled = busy or (not room_clock and night and not running)
+			button.disabled = busy
 	for index in range(clock_speed_buttons.size()-1,-1,-1):
 		var button := clock_speed_buttons[index]
 		if not is_instance_valid(button) or button.is_queued_for_deletion():
@@ -4291,9 +4293,8 @@ func _process(delta: float) -> void:
 	if not clock_running:
 		return
 	var minute := int(Calendar.state(career)["minute"])
-	if minute >= Calendar.NIGHT or minute < Calendar.MORNING:
-		_pause_clock()
-		return
+	# Night is a time of day, not a forced pause. The calendar owns midnight
+	# rollover and awake-time penalties; manual time runs around the clock.
 	# All screens advance one full round-sized step. Same game-time rate,
 	# no five-round bursts on ordinary career pages.
 	var quantum := 3
@@ -4315,13 +4316,10 @@ func _process(delta: float) -> void:
 			_show_page(active_page)
 		return
 	clock_accumulator -= interval
-	var step := mini(quantum, Calendar.NIGHT - minute)
 	var before := (int(career["day"]) - 1) * 1440 + minute
-	_advance_clock(step)
+	_advance_clock(quantum)
 	var now := int(Calendar.state(career)["minute"])
 	var after := (int(career["day"]) - 1) * 1440 + now
-	if now >= Calendar.NIGHT or now < Calendar.MORNING:
-		_pause_clock()
 	if floori(float(after) / 60.0) != floori(float(before) / 60.0):
 		if active_page in ["CALENDAR", "FACEIT", "TRAINING", "CAREER", "TOURNAMENTS", "OVERVIEW", "SOCIAL", "INBOX", "AIM", "NEWS"]:
 			# Do not rebuild controls in the simulation/save frame. Deferred
@@ -4344,10 +4342,6 @@ func _toggle_clock() -> void:
 		return
 	if clock_running:
 		_pause_clock()
-		return
-	var minute := int(Calendar.state(career)["minute"])
-	if minute >= Calendar.NIGHT or minute < Calendar.MORNING:
-		_refresh_time_controls()
 		return
 	clock_running = true
 	clock_accumulator = 0.0
@@ -4394,9 +4388,8 @@ func _can_start_rest() -> bool:
 func _calendar_rest() -> void:
 	if not _can_start_rest() or is_instance_valid(get_node_or_null("RestOptions")) or not Calendar.reason(career,"REST").is_empty():
 		return
-	var maximum := mini(4,floori(float(Calendar.NIGHT-int(Calendar.state(career)["minute"]))/60.0))
-	if maximum<1:
-		return
+	# Rest is available at night and may cross midnight, without sleep credit.
+	var maximum := 4
 	var dialog := Window.new()
 	dialog.name = "RestOptions"
 	dialog.title = "Отдых" if ui_language=="ru" else "Rest"
@@ -4464,7 +4457,7 @@ func _calendar_rest() -> void:
 
 
 func _calendar_rest_for(minutes: int, speed: int = 0) -> void:
-	if not _can_start_rest() or not speed in REST_SPEEDS or minutes<60 or minutes>240 or minutes%60!=0 or int(Calendar.state(career)["minute"])+minutes>Calendar.NIGHT or not Calendar.begin(career, "REST"):
+	if not _can_start_rest() or not speed in REST_SPEEDS or minutes<60 or minutes>240 or minutes%60!=0 or not Calendar.begin(career, "REST"):
 		return
 	var start := Calendar.stamp(career)
 	rest_speed = speed
