@@ -3,6 +3,7 @@ extends SceneTree
 const G=preload("res://scripts/link_group_store.gd")
 const L=preload("res://scripts/link_living_groups.gd")
 const C=preload("res://scripts/link_channel_store.gd")
+const Inbox=preload("res://scripts/link_private_inbox.gd")
 const P=preload("res://scripts/npc_parties.gd")
 const D=preload("res://scripts/social_dialogue.gd")
 const Rules=preload("res://scripts/faceit_rules.gd")
@@ -63,11 +64,36 @@ func _run() -> void:
 	ids.sort()
 	# Fixture establishes a prior friendship; the next result uses the actual
 	# round simulator, not a prewritten fake scoreboard.
-	for n in range(6): P.interact(a,b,11,1,true,true)
+	# Seed one deterministic mutual FACEIT bond without relying on spare capacity in the generated world's bond ledger.
+	var life_a: Dictionary = a.get("career_life",{})
+	var life_b: Dictionary = b.get("career_life",{})
+	var bonds_a: Dictionary = life_a.get("social_bonds",{})
+	var bonds_b: Dictionary = life_b.get("social_bonds",{})
+	var seed_bond := {"trust":40,"tension":0,"games":0,"wins":0,"conflicts":0,"last_day":0,"cooldown":0,"since":0,"status":"CONTACT"}
+	bonds_a[str(b["id"])] = seed_bond.duplicate(true)
+	bonds_b[str(a["id"])] = seed_bond.duplicate(true)
+	life_a["social_bonds"] = bonds_a
+	life_b["social_bonds"] = bonds_b
+	a["career_life"] = life_a
+	b["career_life"] = life_b
+	for n in range(6): P.interact(a,b,11,1,true,true,false)
+	assert(P.can_group(a,b,11) and int(P.bond(a,b)["games"])>=3, "Fixture must establish an eligible NPC friendship")
 	var social := Rules.social(c)
 	for id in ids:
 		if not id in social["friends"]: social["friends"].append(id)
 		D.bond(social,id)["trust"]=75
+		# NPC group invitations intentionally require reciprocal LINK DMs,
+		# not merely a FACEIT friendship or a LINK address-book entry.
+		assert(Inbox.send(c,id,"Хорошая катка, давай держать связь."), "Player LINK message must be recorded")
+		assert(Inbox.send(c,"you","Да, я на связи.",id), "NPC LINK reply must be recorded")
+		var inbox_state: Dictionary = Inbox.state(c)
+		var inbox_bonds: Dictionary = inbox_state.get("bonds",{})
+		var inbox_bond: Dictionary = inbox_bonds.get(id,{})
+		inbox_bond["trust"]=75
+		inbox_bond["tension"]=0
+		inbox_bonds[id]=inbox_bond
+		inbox_state["bonds"]=inbox_bonds
+		assert(Inbox.group_contact(c,id,55), "Group invitation requires a reciprocal LINK conversation")
 	var by_id := {}
 	for p in people: by_id[p["id"]]=p
 	var job := Batch.job([World.player_profile(c)]+people.slice(0,4),people.slice(4,9),"MIRAGE",142)
