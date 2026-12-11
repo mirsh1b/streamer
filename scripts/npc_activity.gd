@@ -69,6 +69,8 @@ const CUP_NAMES := {"T3":"Challenger Cup","T2":"Masters Cup","T1":"Premier Cup"}
 const CUP_DAYS := 4
 const CUP_INTERVAL := 14
 const PRO_KINDS := ["T1","T2","T3"]
+const CALENDAR_RETENTION_DAYS := 90
+const CALENDAR_KEYS := ["pro_individual_sessions","pro_individual_minutes","pro_team_sessions","pro_team_minutes","pro_demo","pro_tactics","pro_opponent","pro_bootcamp","pro_scrims"]
 const STARTER_IDS := ["npc_0000","npc_0001","npc_0002","npc_0003"]
 # The native module is opt-in and not shipped with stable builds.
 const NATIVE_RANK_KINDS := ["T1","T2","T3","GRINDER","TALENT","SEMI_PRO","STREAMER","STUDENT","CASUAL","VETERAN"]
@@ -395,6 +397,31 @@ static func ledger(p: Dictionary) -> Dictionary:
 		s["until"] = 0
 	p["npc_activity"] = s
 	return s
+
+# Record only completed professional work. Scheduled or cancelled activities
+# never create calendar entries; queue counters keep their separate two-week retention.
+static func record_calendar(p: Dictionary,day: int,key: String,amount: int=1) -> void:
+	if p.is_empty() or day<1 or amount<=0 or not (key in CALENDAR_KEYS): return
+	var s:=ledger(p)
+	var raw_calendar: Variant=s.get("calendar",{})
+	var calendar: Dictionary={}
+	if raw_calendar is Dictionary: calendar=raw_calendar
+	var stamp:=str(day)
+	var raw_entry: Variant=calendar.get(stamp,{})
+	var entry: Dictionary={}
+	if raw_entry is Dictionary: entry=raw_entry
+	var raw_value: Variant=entry.get(key,0)
+	var previous:=0
+	if raw_value is int or raw_value is float:
+		if is_finite(float(raw_value)): previous=maxi(0,int(raw_value))
+	entry[key]=previous+amount
+	calendar[stamp]=entry
+	var earliest:=day-CALENDAR_RETENTION_DAYS+1
+	for raw_day in calendar.keys():
+		var day_text:=str(raw_day)
+		if not day_text.is_valid_int() or int(day_text)<earliest:
+			calendar.erase(raw_day)
+	s["calendar"]=calendar
 
 static func week(day: int) -> int:
 	return Dates.week(day)

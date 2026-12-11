@@ -338,6 +338,14 @@ static func scrim_report(result: Dictionary,side: int,opponent: String) -> Dicti
 # Result settlement is separate from reserving the participants. Store only
 # actual match evidence required by training, chemistry and the scrim report.
 static func _settle_training(c: Dictionary,t: Dictionary,day: int,duration: int=90,focus: String="TRAIN") -> void:
+	var activity=load("res://scripts/npc_activity.gd")
+	var professional:=str(t.get("tier","")) in activity.PRO_KINDS
+	var focus_key: String=""
+	match focus:
+		"DEMO": focus_key="pro_demo"
+		"TACTICS": focus_key="pro_tactics"
+		"OPPONENT": focus_key="pro_opponent"
+		"BOOTCAMP": focus_key="pro_bootcamp"
 	for id in t["ids"]:
 		var person: Dictionary=c if id=="you" else A.owner(c,str(id))
 		if person.is_empty(): continue
@@ -347,11 +355,21 @@ static func _settle_training(c: Dictionary,t: Dictionary,day: int,duration: int=
 			if credit>0.0: Roles.train(Roles.player_data(c) if id=="you" else person,role,0.9*Attr.practice_quality(person)*credit/float(Attr.SOURCE_UNITS["ROLE"]))
 		Form.update(person,"TRAIN",day,1.0,false,24,id!="you",480,duration)
 		Adaptive.practice(person,day,duration)
+		if professional:
+			activity.record_calendar(person,day,"pro_team_sessions")
+			activity.record_calendar(person,day,"pro_team_minutes",duration)
+			if not focus_key.is_empty(): activity.record_calendar(person,day,focus_key)
 	Chemistry.record_practice(c,t["ids"],day,duration)
 	remember(c,t,day,"TRAIN","%s · %d min"%[focus,duration])
 	AccountSuspicion.team_conversation(c,t["ids"],"practice:%s:%d"%[str(t["key"]),day],day)
 
 static func _settle_scrim(c: Dictionary,teams: Array,result: Dictionary,round_count: int,day: int) -> void:
+	var activity=load("res://scripts/npc_activity.gd")
+	var professional:=teams.size()==2
+	for team in teams:
+		if not team is Dictionary or not (str(team.get("tier","")) in activity.PRO_KINDS):
+			professional=false
+			break
 	var map_name:=str(result["map"])
 	for row in result["scoreboard"]:
 		var id:=str(row["id"])
@@ -361,6 +379,7 @@ static func _settle_scrim(c: Dictionary,teams: Array,result: Dictionary,round_co
 		Attr.practice(person,map_name,str(row["role"]),float(row["rating"]),id!="you","TEAM",round_count,day)
 		Roles.experience(Roles.player_data(c) if id=="you" else person,str(row["role"]),0.35)
 		Form.update(person,"MATCH",day,float(row["rating"]),won,round_count,id!="you")
+		if professional: activity.record_calendar(person,day,"pro_scrims")
 	Chemistry.record(c,result,day)
 	remember(c,teams[0],day,"SCRIM","%s · %d:%d"%[map_name,result["our_score"],result["enemy_score"]],scrim_report(result,0,str(teams[1]["key"])))
 	remember(c,teams[1],day,"SCRIM","%s · %d:%d"%[map_name,result["enemy_score"],result["our_score"]],scrim_report(result,1,str(teams[0]["key"])))

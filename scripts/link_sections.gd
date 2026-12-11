@@ -1542,6 +1542,60 @@ static func _calendar_data(c: Dictionary,id: String,p: Dictionary,first: int,tod
 			board.append({"id":row[0],"team":row[2],"rating":row[9]})
 			if row[0]==id: played=true
 		if played and evidence.board_valid(board): _calendar_credit(days,day,"pro",1,first,today)
+
+	# Current saves persist completed professional sessions per participant.
+	# The human profile is a view, so its ledger lives on the career dictionary.
+	var activity_owner: Dictionary=c if id=="you" else Accounts.owner(c,id)
+	if activity_owner.is_empty(): activity_owner=p
+	var activity_state: Variant=activity_owner.get("npc_activity",{})
+	var calendar_history: Variant=activity_state.get("calendar",{}) if activity_state is Dictionary else {}
+	if calendar_history is Dictionary:
+		for stamp in calendar_history:
+			var day_text:=str(stamp)
+			if not day_text.is_valid_int(): continue
+			var activity_day:=int(day_text)
+			var record: Variant=calendar_history[stamp]
+			if not record is Dictionary: continue
+			for key in ["pro_individual_sessions","pro_individual_minutes","pro_team_sessions","pro_team_minutes","pro_demo","pro_tactics","pro_opponent","pro_bootcamp","pro_scrims"]:
+				var amount: Variant=record.get(key,0)
+				if amount is int or amount is float:
+					if is_finite(float(amount)): _calendar_credit(days,activity_day,key,maxi(0,int(amount)),first,today)
+
+	# Older saves kept exact participants for scrim reports, but not for team
+	# practice. Backfill only scoreboards that prove this player took part.
+	var club_state: Variant=c.get("club_market",{})
+	var clubs: Variant=club_state.get("clubs",{}) if club_state is Dictionary else {}
+	var team_state: Variant=c.get("team_life",{})
+	var team_logs: Variant=team_state.get("teams",{}) if team_state is Dictionary else {}
+	var legacy_scrims: Dictionary={}
+	if clubs is Dictionary and team_logs is Dictionary:
+		for team_key in team_logs:
+			if not clubs.has(team_key): continue
+			var log: Variant=team_logs[team_key]
+			if not log is Dictionary: continue
+			var history: Variant=log.get("history",[])
+			if not history is Array: continue
+			for event in history:
+				if not event is Dictionary or str(event.get("kind",""))!="SCRIM": continue
+				var event_day: Variant=event.get("day",0)
+				if not (event_day is int or event_day is float) or not is_finite(float(event_day)) or float(event_day)!=floorf(float(event_day)): continue
+				var scrim_day:=int(event_day)
+				if scrim_day<first or scrim_day>today: continue
+				var report: Variant=event.get("report",{})
+				if not report is Dictionary: continue
+				var board: Variant=report.get("board",[])
+				if not board is Array: continue
+				var played_scrim:=false
+				for row in board:
+					if row is Dictionary and str(row.get("id",""))==id:
+						played_scrim=true
+						break
+				if played_scrim: legacy_scrims[scrim_day]=int(legacy_scrims.get(scrim_day,0))+1
+	for raw_day in legacy_scrims:
+		var scrim_day:=int(raw_day)
+		var current: Variant=days.get(scrim_day,{})
+		var recorded:=int(current.get("pro_scrims",0)) if current is Dictionary else 0
+		_calendar_credit(days,scrim_day,"pro_scrims",maxi(0,int(legacy_scrims[raw_day])-recorded),first,today)
 	return days
 
 static func _calendar_level(entry: Dictionary,mode: int) -> int:
@@ -1551,12 +1605,24 @@ static func _calendar_level(entry: Dictionary,mode: int) -> int:
 			var minutes := int(entry.get("dm",0))
 			return mini(4,ceili(float(minutes)/30.0))
 		3: return mini(4,maxi(int(entry.get("aim",0)),int(entry.get("cups",0))))
-		4: return mini(4,int(entry.get("pro",0)))
+		4:
+			var pro_level := int(entry.get("pro",0))+int(entry.get("pro_individual_sessions",0))+int(entry.get("pro_team_sessions",0))+int(entry.get("pro_scrims",0))
+			return mini(4,pro_level)
 	var total := 0
-	for key in ["faceit","dm","pro"]:
+	for key in ["faceit","dm"]:
 		total+=int(int(entry.get(key,0))>0)
+	var has_pro_activity := int(entry.get("pro",0))+int(entry.get("pro_individual_sessions",0))+int(entry.get("pro_team_sessions",0))+int(entry.get("pro_scrims",0))
+	total+=int(has_pro_activity>0)
 	total+=int(int(entry.get("aim",0))>0 or int(entry.get("cups",0))>0)
 	return total
+
+static func _calendar_map_word(count: int) -> String:
+	var last_two:=posmod(count,100)
+	if last_two>=11 and last_two<=14: return "карт"
+	var last:=posmod(count,10)
+	if last==1: return "карта"
+	if last>=2 and last<=4: return "карты"
+	return "карт"
 
 static func _calendar_detail(ui,day: int,entry: Dictionary) -> String:
 	var calendar = preload("res://scripts/career_calendar.gd")
@@ -1567,7 +1633,18 @@ static func _calendar_detail(ui,day: int,entry: Dictionary) -> String:
 	if entry.has("dm"): parts.append("DM: "+"%d мин."%int(entry["dm"]))
 	if entry.has("aim"): parts.append("AIM: "+"%d дуэлей"%int(entry["aim"]))
 	if entry.has("cups"): parts.append("AIM: "+"%d кубков"%int(entry["cups"]))
-	if entry.has("pro"): parts.append("HLTV: "+"%d карт"%int(entry["pro"]))
+	if entry.has("pro"):
+		var official_maps:=int(entry["pro"])
+		parts.append("HLTV: %d %s"%[official_maps,_calendar_map_word(official_maps)])
+	if entry.has("pro_individual_minutes"): parts.append("Инд. тренировка: %d мин."%int(entry["pro_individual_minutes"]))
+	if entry.has("pro_team_minutes"): parts.append("Команда: %d мин."%int(entry["pro_team_minutes"]))
+	if entry.has("pro_demo"): parts.append("Разбор демо: %d"%int(entry["pro_demo"]))
+	if entry.has("pro_tactics"): parts.append("Тактика: %d"%int(entry["pro_tactics"]))
+	if entry.has("pro_opponent"): parts.append("Подготовка соперника: %d"%int(entry["pro_opponent"]))
+	if entry.has("pro_bootcamp"): parts.append("Буткемп: %d"%int(entry["pro_bootcamp"]))
+	if entry.has("pro_scrims"):
+		var scrim_maps:=int(entry["pro_scrims"])
+		parts.append("Прак: %d %s"%[scrim_maps,_calendar_map_word(scrim_maps)])
 	return date+" · "+" / ".join(parts)
 
 static func _calendar_skin(tint: Color,level: int,focused: bool=false) -> StyleBoxFlat:
@@ -1660,7 +1737,7 @@ static func _activity_calendar(ui,parent: Control,id: String,p: Dictionary) -> v
 			cell.add_theme_stylebox_override("pressed",_calendar_skin(tint,level))
 			cell.add_theme_stylebox_override("focus",_calendar_skin(tint,level,true))
 		summary.text="Дней с записями: %d / %d"%[active,today-first+1]
-		var notes := ["Яркость: число площадок (1–4)","Яркость: 1–4+ матчей","Яркость: интервалы по 30 мин., максимум 4","Яркость: дуэли или кубки (1–4+)","Яркость: 1–4+ официальных карт"]
+		var notes := ["Яркость: число площадок (1–4)","Яркость: 1–4+ матчей","Яркость: интервалы по 30 мин., максимум 4","Яркость: дуэли или кубки (1–4+)","Яркость: карты, тренировки и праки (1–4+)"]
 		legend.text=str(notes[mode])+" · "+"Серый: нет доступных записей, не обязательно отдых."
 	filter.item_selected.connect(refresh)
 	refresh.call(0)

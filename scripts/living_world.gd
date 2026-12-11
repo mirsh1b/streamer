@@ -500,6 +500,9 @@ static func _train_person(p: Dictionary,day: int,rng: RandomNumberGenerator) -> 
 	if credit>0.0: Roles.train(p,role,0.9*Attributes.practice_quality(p)*intensity*credit/float(Attributes.SOURCE_UNITS["ROLE"]))
 	Form.npc_training_load(p,day)
 	AdaptiveTraining.practice(p,day,30)
+	if Activity.category(p) in Activity.PRO_KINDS:
+		Activity.record_calendar(p,day,"pro_individual_sessions")
+		Activity.record_calendar(p,day,"pro_individual_minutes",30)
 
 static func _add_slot(slots: Dictionary,minute: int,id: String) -> void:
 	var key:=str(minute)
