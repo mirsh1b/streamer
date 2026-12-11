@@ -1612,3 +1612,36 @@ static func lfg(ui, parent: Control) -> void:
 	elo.item_selected.connect(func(index): ui.set_meta("LinkLFGElo",index); render.call())
 	role.item_selected.connect(func(index): ui.set_meta("LinkLFGRole",index); render.call())
 	render.call()
+
+
+static func communication_guide(ui, parent: Control) -> void:
+	var body := panel(parent,Color("#151a26"))
+	body.name="LinkCommunicationGuide"
+	chip(body,"LINK  /  HELP",CYAN)
+	label(body,loc(ui,"Справочник общения","Communication guide"),28)
+	label(body,loc(ui,"Выбери тему, скопируй пример и отправь его в личном диалоге. Ответ зависит от характера, отношений и доступности собеседника. Советы не дают автоматической прибавки навыков.","Choose a topic, copy a prompt and send it in a direct message. Replies depend on personality, relationships and availability. Advice does not automatically increase skills."),15,MUTED)
+	var groups: Array = [["Тренировки","Practice","#56dce2",[["TRAIN","Подход к тренировкам","Practice approach"],["AIM","Советы по точности","Accuracy advice"],["AWP","Игра со снайперской винтовкой","Sniper advice"],["UTILITY","Гранаты и тайминги","Utility and timing"],["MOVEMENT","Остановки и пики","Movement and peeks"],["MAP","Изучение карт","Map knowledge"],["DEMO","Разбор ошибок","Review mistakes"],["EQUIPMENT","Настройки и оборудование","Settings and gear"]]],["Тактика и роли","Tactics & roles","#a890ff",[["ROLE","Выбор позиции","Choose a role"],["IGL","Капитанские решения","Calling decisions"],["ECONOMY","Закупки и экономика раунда","Round economy"],["CLUTCH","Решения в меньшинстве","Clutch decisions"],["COMMUNICATION","Обмен информацией","Team information"],["ENTRY","Первый контакт","Opening duels"],["SUPPORT","Помощь тиммейтам","Supporting teammates"],["LURK","Игра на отрезании","Lurking"]]],["Карьера и результаты","Career & results","#efad89",[["TEAM","Выбор состава","Roster choices"],["EVENT","Подготовка к турнирам","Tournament preparation"],["ELO","Подход к рейтингу","Rating advice"],["RANK","Прогресс по рангу","Rank progression"],["GOALS","Личные цели","Personal goals"],["FEEDBACK","Общие советы по игре","General feedback"],["CELEBRATE","Обсудить успех","Discuss success"],["LOSS","Обсудить поражение","Discuss a loss"]]],["Жизнь и расписание","Life & schedule","#9dcc9a",[["SCHEDULE","Когда удобно общаться или играть","Availability discussion"],["REST","Восстановление","Recovery"],["STREAM","Обсудить стримы","Discuss streaming"],["WORK","Обсудить работу","Discuss work"],["STUDY","Обсудить учёбу","Discuss studies"],["TILT","Справляться с эмоциями","Manage tilt"],["PLAY","Обсудить совместную игру; не автоматический инвайт","Discuss playing; not an automatic invite"]]],["Отношения","Relationships","#ee718b",[["HELLO","Начать разговор","Start a conversation"],["FRIEND","Обсудить знакомство","Discuss friendship"],["PRAISE","Выразить уважение","Show appreciation"],["APOLOGY","Попытаться сгладить конфликт","Try to ease conflict"]]]]
+	var tabs := HFlowContainer.new()
+	body.add_child(tabs)
+	var selected := clampi(int(ui.get_meta("LinkGuideCategory",0)),0,groups.size()-1)
+	for i in range(groups.size()):
+		var group: Array=groups[i]
+		button(ui,tabs,loc(ui,group[0],group[1]),func(): ui.set_meta("LinkGuideCategory",i); ui._set_social_tab("LINK_GUIDE"),Color(group[2]),i==selected)
+	divider(body)
+	var group: Array=groups[selected]
+	var accent := Color(group[2])
+	label(body,loc(ui,group[0],group[1]),20,accent)
+	var bank = preload("res://scripts/npc_dialogue_situations.gd")
+	var grid := GridContainer.new()
+	grid.columns=2 if ui.page_scroll.size.x>=1100 else 1
+	grid.add_theme_constant_override("h_separation",10)
+	grid.add_theme_constant_override("v_separation",10)
+	body.add_child(grid)
+	for item in group[3]:
+		var topic: Dictionary=bank.TOPICS[item[0]]
+		var phrase := str(topic["ru" if ui.ui_language=="ru" else "en"][0])
+		var tile := panel(grid,Color("#191f2d"))
+		label(tile,phrase,17)
+		label(tile,loc(ui,"Зачем: ","Why: ")+loc(ui,item[1],item[2]),14,MUTED)
+		var copy := button(ui,tile,loc(ui,"Копировать вопрос","Copy prompt"),func(): DisplayServer.clipboard_set(phrase),accent)
+		copy.pressed.connect(func(): copy.text=loc(ui,"Скопировано ✓","Copied ✓"))
