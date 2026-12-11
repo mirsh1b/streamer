@@ -5943,6 +5943,11 @@ func _cyber_resize() -> void:
 		_cyber_reflow.call_deferred()
 
 func _can_refresh_page() -> bool:
+	# A live presence/layout refresh must not replace an unsaved LINK editor.
+	if active_page=="SOCIAL" and social_tab=="LINK_PROFILE" and is_instance_valid(page_container):
+		var editor:=page_container.find_child("LinkIdentityPanel",true,false)
+		if is_instance_valid(editor) and bool(editor.get_meta("link_edit_dirty",false)):
+			return false
 	var focus := get_viewport().gui_get_focus_owner()
 	return not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not focus is LineEdit and not focus is TextEdit
 
