@@ -80,3 +80,45 @@ static func stats(profile: Dictionary,period: String = "all",include_split: bool
 		result["pre_kd"]=float(pre_kills)/maxf(1.0,pre_deaths)
 		result["pre_kd_available"]=pre_count>0 and pre_deaths>0
 	return result
+
+
+# Account-local observed maximum, not the person's lifetime career record.
+# The historical archive is bounded, so old saves may only supply a lower bound.
+static func season_peak(profile: Dictionary,period: int,start_day: int,end_day: int,baseline: int=0) -> int:
+	var peak := maxi(baseline,int(profile.get("elo",0)))
+	var payload: Dictionary=profile.get("faceit_account_payload",{})
+	var recorded: Dictionary=payload.get("link_season_peak",{}) if not payload.is_empty() else profile.get("link_season_peak",{})
+	if int(recorded.get("period",0))==period:
+		peak=maxi(peak,int(recorded.get("elo",0)))
+	var histories: Array=[profile.get("history",[]),profile.get("match_archive",[]),payload.get("match_archive",[])]
+	for history in histories:
+		if not history is Array: continue
+		for row in history:
+			if not row is Dictionary or bool(row.get("generated_history",false)) or row.has("prehistory_id"): continue
+			var day := int(row.get("day",0))
+			if day<start_day or day>end_day: continue
+			for key in ["elo_before","elo_after","elo"]:
+				var value: Variant=row.get(key)
+				if _valid_counter(value): peak=maxi(peak,int(value))
+	return peak
+
+# Called before the settled match enters the bounded history.
+# Scan prior rows only once per season for existing accounts.
+static func record_season_peak(record: Dictionary,entry: Dictionary,period: int,start_day: int) -> void:
+	var day := int(entry.get("day",0))
+	if day<start_day or bool(entry.get("generated_history",false)) or entry.has("prehistory_id"): return
+	var target: Dictionary=record.get("faceit_account_payload",record)
+	var previous: Dictionary=target.get("link_season_peak",{})
+	var peak := maxi(int(entry.get("elo_before",0)),int(entry.get("elo_after",record.get("elo",0))))
+	if int(previous.get("period",0))==period:
+		peak=maxi(peak,int(previous.get("elo",0)))
+	else:
+		peak=maxi(peak,season_peak(record,period,start_day,day))
+	target["link_season_peak"]={"period":period,"elo":peak}
+
+static func last_match_delta(entry: Dictionary) -> Variant:
+	var actual: Variant=entry.get("elo_delta_actual")
+	if (actual is int or actual is float) and is_finite(float(actual)) and floorf(float(actual))==float(actual): return int(actual)
+	if _valid_counter(entry.get("elo_before")) and _valid_counter(entry.get("elo_after")):
+		return int(entry["elo_after"])-int(entry["elo_before"])
+	return null
