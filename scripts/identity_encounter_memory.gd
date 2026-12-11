@@ -139,9 +139,12 @@ static func _compare_encounters(c: Dictionary,observer: String,event: String,old
 				sample["map"]=view["map"]
 				targets[uid][earlier]=sample
 	for uid in targets:
+		var retained: Dictionary=_memory_history(ledger.get(uid,[]))
+		if _newer_sample(retained,day): continue
+		var retained_days: Dictionary=retained["days"]
+		var retained_events: Dictionary=retained["events"]
 		var samples: Array=targets[uid].values()
 		var now: Dictionary=current["accounts"][uid]
-		if _newer_sample(ledger.get(uid,[]),day): continue
 		var compact:=_compact_sample(now,day)
 		if compact.is_empty(): continue
 		compact["map"]=current["map"]
