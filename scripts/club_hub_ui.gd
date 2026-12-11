@@ -142,15 +142,20 @@ static func overview_life(ui,parent: Control,tag: String,signed: bool,compact: b
 	if appointments.is_empty(): caption(week,"Сегодня нет командных занятий",12,D.MUTED,false,true)
 	for slot in appointments:
 		var tint:=ICE if slot["kind"]=="SCRIM" else D.GREEN
-		var entry:=card(week,tint,Color("#101e2b"),5)
 		var heading_text:=Life.focus_label(slot,ui.ui_language=="ru")
 		var at:=int(slot.get("start",Life.TIME))
 		var duration:=int(slot.get("duration",90))
-		caption(entry,heading_text,12,tint,true,true)
 		var timing:=Calendar.clock_text(at)+" — "+Calendar.clock_text(at+duration)
-		if slot["kind"]=="SCRIM": timing+=" "+"(план)"
-		if bool(slot.get("done",false)): timing+=" · "+"старт обработан"
-		caption(entry,timing,13,INK,true,true)
+		if slot["kind"]=="SCRIM": timing+=" · план"
+		if bool(slot.get("done",false)): timing+=" · старт обработан"
+		var entry: Button=ui._button(heading_text+"\n"+timing,set_tab.bind(ui,5),false)
+		entry.name="ClubScheduleSession_"+str(at)
+		entry.custom_minimum_size=Vector2(145,52)
+		entry.alignment=HORIZONTAL_ALIGNMENT_LEFT
+		entry.add_theme_font_size_override("font_size",12)
+		entry.tooltip_text="Открыть подробное расписание и протоколы команды"
+		TeamBackdrops.button(entry,tag)
+		week.add_child(entry)
 	var stats:=Life.summary(ui.career,tag)
 	var counters:=D.row(schedule,true,5)
 	stat(counters,"Тренировки",str(stats.get("training",0)),D.GREEN,true)
