@@ -732,6 +732,7 @@ func _show_page(page_id: String) -> void:
 	if page_fade != null and page_fade.is_valid():
 		page_fade.kill()
 	page_container.modulate = Color.WHITE
+	_clear_orphan_chat_navigation()
 	_clear_fixed_page_bar()
 	map_cards.clear()
 	map_picker_ref = null
@@ -1083,6 +1084,20 @@ func _clear_fixed_page_bar() -> void:
 		fixed_page_bar.remove_child(child)
 		child.queue_free()
 	fixed_page_bar.hide()
+
+
+func _clear_orphan_chat_navigation() -> void:
+	# Older FACEIT compact-chat builds accidentally attached unread/latest
+	# controls beside the outer page ScrollContainer. Those controls survive
+	# page rebuilds, so remove only that known orphan location. Real chat
+	# navigation lives inside its own conversation panel and is untouched.
+	if not is_instance_valid(page_scroll): return
+	var chrome_parent := page_scroll.get_parent()
+	if not chrome_parent is Control: return
+	for child in chrome_parent.get_children():
+		if child.name!="ChatUnreadNavigation": continue
+		chrome_parent.remove_child(child)
+		child.queue_free()
 
 func _section_bar(key: String, options: Array, default_section: String) -> HFlowContainer:
 	section_key = key
