@@ -114,10 +114,25 @@ static func _profile_role_details(ui,p: Dictionary,role: String) -> PanelContain
 	body.add_theme_constant_override("separation",8)
 	frame.add_child(body)
 	var heading_row:=HBoxContainer.new()
+	heading_row.add_theme_constant_override("separation",9)
 	body.add_child(heading_row)
-	var heading:=label(ui,heading_row,_profile_role_glyph(role)+"  "+RoleChoice.title(role,ru),18,tint,true)
-	heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	label(ui,heading_row,localized_text(ui,"ROLE PROFILE","ПРОФИЛЬ РОЛИ"),10,MUTED,true)
+	var emblem:=PanelContainer.new()
+	emblem.custom_minimum_size=Vector2(38,38)
+	var emblem_skin:=Layout.surface(Color(tint.r,tint.g,tint.b,0.12),Color(tint.r,tint.g,tint.b,0.48),7)
+	emblem_skin.set_border_width_all(1)
+	emblem_skin.border_width_bottom=3
+	emblem.add_theme_stylebox_override("panel",emblem_skin)
+	heading_row.add_child(emblem)
+	var emblem_center:=CenterContainer.new()
+	emblem.add_child(emblem_center)
+	var glyph:=label(ui,emblem_center,_profile_role_glyph(role),22,tint,true)
+	glyph.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	var heading_copy:=VBoxContainer.new()
+	heading_copy.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	heading_copy.add_theme_constant_override("separation",1)
+	heading_row.add_child(heading_copy)
+	label(ui,heading_copy,RoleChoice.title(role,ru),17,tint,true)
+	label(ui,heading_copy,localized_text(ui,"ROLE SPECIALTY","СПЕЦИАЛИЗАЦИЯ"),10,MUTED,true)
 	var description:=label(ui,body,RoleChoice.description(role,ru),14,WHITE,false)
 	description.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	var raw_skills: Variant=p.get("role_skills",{})
@@ -135,16 +150,26 @@ static func _profile_role_details(ui,p: Dictionary,role: String) -> PanelContain
 	progress.max_value=100.0
 	progress.value=mastery
 	progress.show_percentage=false
-	progress.custom_minimum_size.y=8
+	progress.custom_minimum_size.y=9
 	var progress_bg:=StyleBoxFlat.new()
 	progress_bg.bg_color=Color("#283443")
-	progress_bg.set_corner_radius_all(4)
+	progress_bg.set_corner_radius_all(5)
 	var progress_fill:=StyleBoxFlat.new()
 	progress_fill.bg_color=tint
-	progress_fill.set_corner_radius_all(4)
+	progress_fill.set_corner_radius_all(5)
 	progress.add_theme_stylebox_override("background",progress_bg)
 	progress.add_theme_stylebox_override("fill",progress_fill)
 	body.add_child(progress)
+	var role_matches: Variant=p.get("role_matches",{})
+	var matches: int=int(role_matches.get(role,0)) if role_matches is Dictionary else 0
+	var match_row:=HBoxContainer.new()
+	match_row.add_theme_constant_override("separation",7)
+	body.add_child(match_row)
+	var match_label:=label(ui,match_row,localized_text(ui,"MATCHES PLAYED AS THIS ROLE","МАТЧЕЙ НА ЭТОЙ РОЛИ"),10,MUTED,true)
+	match_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	label(ui,match_row,str(matches),12,tint,true)
+	var separator:=HSeparator.new()
+	body.add_child(separator)
 	label(ui,body,localized_text(ui,"RECOMMENDED FOCUS","ПОЛЕЗНО РАЗВИВАТЬ"),10,MUTED,true)
 	var focus_row:=HFlowContainer.new()
 	focus_row.add_theme_constant_override("h_separation",6)
@@ -778,15 +803,26 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 		var team_tint: Color=TeamBackdrops.accent(tag)
 		var crest:=PanelContainer.new()
 		crest.name="ProfileTeamEmblem"
-		var crest_skin:=Layout.surface(Color("#101a28"),Color(team_tint.r,team_tint.g,team_tint.b,0.68),7)
+		crest.custom_minimum_size=Vector2(54,54)
+		crest.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+		var crest_skin:=Layout.surface(Color("#101a28").lerp(team_tint,0.10),Color(team_tint.r,team_tint.g,team_tint.b,0.78),9)
 		crest_skin.set_border_width_all(1)
-		crest_skin.content_margin_left=3
-		crest_skin.content_margin_right=3
-		crest_skin.content_margin_top=3
-		crest_skin.content_margin_bottom=3
+		crest_skin.border_width_top=2
+		crest_skin.border_width_bottom=3
+		crest_skin.content_margin_left=4
+		crest_skin.content_margin_right=4
+		crest_skin.content_margin_top=4
+		crest_skin.content_margin_bottom=4
 		crest.add_theme_stylebox_override("panel",crest_skin)
-		crest.add_child(Art.view(Art.logo(tag),Vector2(34,34)))
+		var crest_center:=CenterContainer.new()
+		crest.add_child(crest_center)
+		crest_center.add_child(Art.view(Art.logo(tag),Vector2(42,42)))
+		crest.tooltip_text=club_name(tag)+" · "+tag
 		team_row.add_child(crest)
+		var team_identity:=VBoxContainer.new()
+		team_identity.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		team_identity.add_theme_constant_override("separation",2)
+		team_row.add_child(team_identity)
 		var team_link: Button=ui._button(club_name(tag)+"  ↗",Callable(ui,"_open_club_page").bind(tag),false)
 		team_link.name="ProfileTeamLink"
 		team_link.alignment=HORIZONTAL_ALIGNMENT_LEFT
@@ -795,8 +831,13 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 		team_link.add_theme_font_size_override("font_size",15)
 		team_link.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 		team_link.disabled=ui.match_busy or ui.activity_busy or ui.planner_running or ui.room_open or ui.role_selecting or ui.dm_waiting
-		team_link.tooltip_text=localized_text(ui,"Open club profile","Открыть страницу команды")
-		team_row.add_child(team_link)
+		team_link.tooltip_text=localized_text(ui,"Open club profile","Открыть страницу команды")+" · "+tag
+		TeamBackdrops.button(team_link,tag)
+		team_link.add_theme_color_override("font_hover_color",team_tint)
+		team_identity.add_child(team_link)
+		var club_tag_label:=label(ui,team_identity,localized_text(ui,"OFFICIAL CLUB  /  ","ОФИЦИАЛЬНАЯ КОМАНДА  /  ")+tag,10,team_tint,true)
+		club_tag_label.name="ProfileTeamTag"
+		club_tag_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	else:
 		var fallback:=localized_text(ui,"FACEIT ACCOUNT","АККАУНТ FACEIT") if bool(p.get("is_alias",false)) else localized_text(ui,"FREE AGENT","СВОБОДНЫЙ АГЕНТ")
 		if Athlete.is_athlete(p): fallback=localized_text(ui,"NO CLUB","БЕЗ КОМАНДЫ")
@@ -823,27 +864,33 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	role_button.text=_profile_role_glyph(role_key)+"  "+RoleChoice.title(role_key,ru)+"   ▾"
 	role_button.alignment=HORIZONTAL_ALIGNMENT_LEFT
 	role_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	role_button.custom_minimum_size.y=38
+	role_button.custom_minimum_size.y=42
 	role_button.toggle_mode=true
 	role_button.focus_mode=Control.FOCUS_ALL
 	role_button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	role_button.tooltip_text=RoleChoice.description(role_key,ru)
 	role_button.add_theme_font_size_override("font_size",15)
 	role_button.add_theme_color_override("font_color",WHITE)
-	role_button.add_theme_color_override("font_hover_color",WHITE)
-	role_button.add_theme_color_override("font_pressed_color",WHITE)
-	var role_skin:=Layout.surface(Color("#172431"),Color(role_tint.r,role_tint.g,role_tint.b,0.58),7)
+	role_button.add_theme_color_override("font_hover_color",role_tint)
+	role_button.add_theme_color_override("font_pressed_color",role_tint)
+	var role_skin:=Layout.surface(Color("#172431"),Color(role_tint.r,role_tint.g,role_tint.b,0.58),8)
 	role_skin.set_border_width_all(1)
 	role_skin.border_width_left=3
+	role_skin.content_margin_left=12
+	role_skin.content_margin_right=12
+	role_skin.content_margin_top=7
+	role_skin.content_margin_bottom=7
 	role_button.add_theme_stylebox_override("normal",role_skin)
-	role_button.add_theme_stylebox_override("hover",Layout.surface(Color("#203343"),role_tint,7))
-	role_button.add_theme_stylebox_override("pressed",Layout.surface(Color(role_tint.r,role_tint.g,role_tint.b,0.16),role_tint,7))
+	role_button.add_theme_stylebox_override("hover",Layout.surface(Color("#203343"),role_tint,8))
+	role_button.add_theme_stylebox_override("pressed",Layout.surface(Color(role_tint.r,role_tint.g,role_tint.b,0.16),role_tint,8))
+	role_button.add_theme_stylebox_override("focus",Layout.surface(Color("#203343"),role_tint,8))
 	role_box.add_child(role_button)
 	var role_detail:=_profile_role_details(ui,p,role_key)
-	panel.add_child(role_detail)
+	role_box.add_child(role_detail)
 	role_button.pressed.connect(func() -> void:
 		role_detail.visible=role_button.button_pressed
 		role_button.text=_profile_role_glyph(role_key)+"  "+RoleChoice.title(role_key,ru)+("   ▴" if role_detail.visible else "   ▾")
+		role_button.tooltip_text=localized_text(ui,"Hide role profile","Скрыть профиль роли") if role_detail.visible else RoleChoice.description(role_key,ru)
 	)
 	var ovr := Attributes.overall(development)
 	var skill_label := label(ui,details,"%.1f OVR" % ovr,27,color(ovr),true)
