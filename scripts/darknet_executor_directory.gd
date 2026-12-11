@@ -11,7 +11,8 @@ const DIM := Color("#a6adbb")
 const GREEN := Color("#83d3a3")
 const AMBER := Color("#eab875")
 const RED := Color("#f35c66")
-const CARD := Color("#171d2b")
+const CARD := Color("#161c26")
+const Room = preload("res://scripts/darknet_contract_room.gd")
 const CYAN := Color("#83c9e8")
 const HISTORY_PAGE := 8
 var site: Control
@@ -227,10 +228,7 @@ func _card(r: Dictionary) -> void:
 	head.add_theme_constant_override("separation",10)
 	body.add_child(head)
 	var elo:=int(r["elo"])
-	if elo>=0:
-		var badge:=Badge.make(elo,site.host.ui_language=="ru",56.0)
-		badge.modulate=Color(1.16,1.16,1.16,1.0)
-		head.add_child(badge)
+	_alias_mark(head,str(r["alias"]))
 	var identity:=VBoxContainer.new()
 	identity.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	head.add_child(identity)
@@ -243,6 +241,7 @@ func _card(r: Dictionary) -> void:
 	site._label(rep_line,_t("Репутация","Reputation"),13,DIM).size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	site._label(rep_line,"%d / 100"%rating,18,tint)
 	_bar(body,float(rating),tint)
+	site._label(body,_t("Репутация — не гарантия результата.","Reputation is not a guarantee of success."),11,DIM)
 	var metrics:=site._flow(body) as HFlowContainer
 	var total:=int(r["done"])+int(r["failed"])
 	_metric(metrics,_t("Выполнено","Completed"),str(r["done"]),GREEN)
@@ -366,7 +365,7 @@ func _history(r: Dictionary,route: Dictionary) -> void:
 	_skin(hero,CYAN)
 	var head:=HBoxContainer.new()
 	hero.add_child(head)
-	if int(r["elo"])>=0: head.add_child(Badge.make(int(r["elo"]),site.host.ui_language=="ru",68.0))
+	_alias_mark(head,str(r["alias"]))
 	var title:=VBoxContainer.new()
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	head.add_child(title)
@@ -384,6 +383,21 @@ func _history(r: Dictionary,route: Dictionary) -> void:
 	_metric(finance,_t("За месяц","This month"),"$%d"%int(r.get("month_finance",{}).get("earned",0)),GREEN)
 	_metric(finance,_t("За год","This year"),"$%d"%int(r.get("year_finance",{}).get("earned",0)),GREEN)
 	_metric(finance,_t("Тариф","Rate"),"%d%%"%int(r["tariff"]),CYAN)
+	var collaboration:=Room.history(site.c,"you",str(r["worker_id"]))
+	var personal:=site._box(self,Color("#101820")) as VBoxContainer
+	site._label(personal,_t("Наше сотрудничество","Our cooperation"),20,CYAN)
+	site._label(personal,_t("Личные записи · не видны в публичном профиле","Personal records · not shown in public profile"),12,DIM)
+	var completed_count:=0
+	for item in collaboration:
+		if item["row"].get("status")=="COMPLETED": completed_count+=1
+	var summary:=site._flow(personal) as HFlowContainer
+	_metric(summary,_t("Сохранено договоров","Recorded contracts"),str(collaboration.size()))
+	_metric(summary,_t("Выполнено","Completed"),str(completed_count),GREEN)
+	if collaboration.is_empty(): site._label(personal,_t("Нет сохранённых совместных договоров.","No retained shared contracts."),13,DIM)
+	for item in collaboration.slice(0,8):
+		var contract: Dictionary=item["row"]
+		site._label(personal,_t("День %d · %s · %d → %d ELO","Day %d · %s · %d → %d Elo")%[int(contract.get("closed",0)),_result(str(contract.get("status",""))),int(contract.get("start",0)),int(contract.get("target",0))],13,INK)
+	if collaboration.size()>8: site._label(personal,_t("Последние 8 записей. Остальные — в разделе сделок.","Latest 8 records. Other records are in My deals."),12,DIM)
 	var active: Dictionary=r["order"]
 	if not active.is_empty():
 		var job:=site._box(self,Color("#152333")) as VBoxContainer
@@ -395,7 +409,7 @@ func _history(r: Dictionary,route: Dictionary) -> void:
 		_metric(progress,_t("До срока","Due in"),str(r["days_left"])+_t(" дн."," days"),AMBER)
 		_metric(progress,_t("Принят в день","Accepted day"),_number(active,"accepted"))
 		var shift: Dictionary=active.get("work_shift",{})
-		if int(shift.get("start",-1))>=0:
+		if Room.participant(active,str(r["worker_id"]),"you") and int(shift.get("start",-1))>=0:
 			var a:=int(shift["start"])
 			var b:=int(shift.get("end",a))
 			site._label(job,_t("План смены: %02d:%02d–%02d:%02d","Planned shift: %02d:%02d–%02d:%02d")%[floori(a/60.0),a%60,floori(b/60.0),b%60],12,DIM)
@@ -484,3 +498,19 @@ func _order_detail(r: Dictionary,row: Dictionary) -> void:
 			site._label(line,"%+d ELO"%int(item["delta"]),16,GREEN if int(item["delta"])>0 else RED if int(item["delta"])<0 else DIM)
 			site._label(line,_t("После матча: ","After match: ")+str(item["elo"]),14,INK)
 	site._label(self,_t("— означает, что показатель не был записан. Имена клиентов и данные аккаунтов скрыты.","— indicates unavailable historical data. Customer identities and account details are hidden."),12,DIM)
+
+
+# Deterministic abstract badge derived only from the public alias.
+func _alias_mark(parent: Control,alias: String) -> void:
+	var frame:=PanelContainer.new()
+	frame.custom_minimum_size=Vector2(54,54)
+	var skin:=StyleBoxFlat.new()
+	skin.bg_color=Color("#101722")
+	skin.border_color=CYAN.darkened(0.35)
+	skin.set_border_width_all(1)
+	skin.set_corner_radius_all(7)
+	frame.add_theme_stylebox_override("panel",skin)
+	parent.add_child(frame)
+	var letters:=site._label(frame,alias.right(4).to_upper(),15,CYAN) as Label
+	letters.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	letters.vertical_alignment=VERTICAL_ALIGNMENT_CENTER

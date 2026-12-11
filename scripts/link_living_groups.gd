@@ -18,9 +18,9 @@ const PLAN_END := 22*60
 static func npc_group(row: Dictionary) -> bool:
 	return str(row.get("owner","you"))!="you"
 
-static func eligible(p: Dictionary) -> bool:
+static func eligible(p: Dictionary,requires_faceit: bool=true) -> bool:
 	var id := str(p.get("id",""))
-	return id.begins_with("npc_") and not id.begins_with("npc_alt_") and not Special.is_identity(id) and not p.has("public_handle") and not p.has("reference_stats") and not bool(p.get("streamer_pack",false)) and not p.has("retired_day") and not bool(p.get("retired",false)) and not bool(p.get("faceit_no_account",false))
+	return id.begins_with("npc_") and not id.begins_with("npc_alt_") and not Special.is_identity(id) and not p.has("public_handle") and not p.has("reference_stats") and not bool(p.get("streamer_pack",false)) and not p.has("retired_day") and not bool(p.get("retired",false)) and (not requires_faceit or not bool(p.get("faceit_no_account",false)))
 
 static func valid_inviter(c: Dictionary,id: String) -> bool:
 	var s: Dictionary=Accounts.value(c,"main","faceit_social",{})

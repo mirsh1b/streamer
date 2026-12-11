@@ -1,6 +1,7 @@
 extends VBoxContainer
 # Shared read-only contract view. It never simulates matches or changes money.
 const EloChart = preload("res://scripts/darknet_contract_chart.gd")
+const Room = preload("res://scripts/darknet_contract_room.gd")
 const BG := Color("#12141b")
 const EDGE := Color("#343a48")
 const TEXT := Color("#eef1f7")
@@ -97,11 +98,10 @@ func setup(row: Dictionary,progress: Dictionary,day: int,customer: bool,language
 	var pace:=str(m["pace"])
 	var labels: Dictionary={"WAITING":_tr("НАЧАЛО РАБОТЫ","GETTING STARTED"),"BEHIND":_tr("ОТСТАВАНИЕ ОТ ГРАФИКА","BEHIND SCHEDULE"),"ON_TRACK":_tr("ПО ГРАФИКУ","ON TRACK"),"MIN_MAPS":_tr("НУЖНЫ ЕЩЁ МАТЧИ","MORE MAPS REQUIRED"),"READY":_tr("ЦЕЛЬ ВЫПОЛНЕНА","TARGET REACHED"),"EXPIRED":_tr("СРОК ИСТЁК","DEADLINE EXPIRED"),"BANNED":_tr("БЛОКИРОВКА","SUSPENDED"),"INELIGIBLE":_tr("НЕДОСТУПЕН","INELIGIBLE"),"SERVICE_REMOVED":_tr("УСЛУГА ОТКЛЮЧЕНА","SERVICE REMOVED"),"MISSING":_tr("АККАУНТ НЕДОСТУПЕН","ACCOUNT UNAVAILABLE")}
 	var ink:=GREEN if pace in ["ON_TRACK","READY"] else (AMBER if pace in ["WAITING","BEHIND","MIN_MAPS"] else RED)
-	var header:=HBoxContainer.new()
-	add_child(header)
+	var header:=_flow(self)
 	_label(header,_tr("КОНТРОЛЬ ДОГОВОРА","CONTRACT CONTROL"),12,MUTED).size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var state_label:=_label(header,str(labels.get(pace,pace)),12,ink)
-	state_label.autowrap_mode=TextServer.AUTOWRAP_OFF
+	state_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	state_label.name="DarknetPace"
 	if str(progress.get("status",""))=="MISSING":
 		_label(self,_tr("Данные временного аккаунта недоступны. Прогресс и выплаты не рассчитаны.","Loan account data is unavailable. Progress and payout cannot be calculated."),13,RED)
@@ -124,6 +124,14 @@ func setup(row: Dictionary,progress: Dictionary,day: int,customer: bool,language
 		_cell(finance,_tr("ВОЗВРАТ ПРИ ЗАКРЫТИИ","REFUND IF CLOSED"),"$%d"%int(progress.get("refund",0)),GREEN)
 	else:
 		_cell(finance,_tr("ВЫПЛАТА ПРИ ЗАКРЫТИИ","PAYOUT IF CLOSED"),"$%d"%int(progress.get("payable",0)),GREEN)
+	_label(self,_tr("Риски по договору","Contract risks"),15,TEXT)
+	var risk_tint:=RED if pace in ["BANNED","EXPIRED","MISSING","INELIGIBLE","SERVICE_REMOVED"] else AMBER
+	if pace=="BEHIND":
+		_label(self,_tr("Отставание: +%d ELO не хватает до ориентира на сегодня.","Behind pace: %d Elo below today's reference.")%maxi(0,int(m["expected"])-int(m["earned"])),13,risk_tint)
+	if int(m["remaining"])<=3 and pace!="READY":
+		_label(self,_tr("До дедлайна осталось не более трёх дней.","Three days or less until the deadline."),13,risk_tint)
+	_label(self,_tr("Оценка темпа не является вероятностью блокировки. Санкции и закрытие определяются действующими правилами игры.","Pace is not a suspension probability. Sanctions and settlement follow the existing game rules."),12,MUTED)
+	render_timeline(self,row)
 	_label(self,_tr("Последние засчитанные матчи","Latest credited maps"),14,TEXT)
 	var recent: Array=row.get("recent_results",[])
 	if recent.is_empty():
@@ -138,3 +146,27 @@ func setup(row: Dictionary,progress: Dictionary,day: int,customer: bool,language
 		for entry in recent.slice(0,6):
 			var delta:=int(entry.get("delta",0))
 			_cell(chips,_tr("ДЕНЬ %d","DAY %d")%int(entry.get("day",0)),("+%d"%delta) if delta>0 else str(delta),GREEN if delta>0 else (RED if delta<0 else MUTED))
+
+
+func render_timeline(parent: Control,row: Dictionary) -> void:
+	var events := Room.timeline(row)
+	_label(parent,_tr("ЖУРНАЛ ДОГОВОРА","CONTRACT LOG"),15,TEXT)
+	if events.is_empty():
+		_label(parent,_tr("Нет сохранённых событий.","No recorded events."),12,MUTED)
+		return
+	var labels := {"POSTED":_tr("Заявка размещена","Order posted"),"ACCEPTED":_tr("Договор принят","Contract accepted"),"EXTENSION_REQUEST":_tr("Запрошено продление","Extension requested"),"EXTENSION_ACCEPTED":_tr("Продление согласовано","Extension approved"),"EXTENSION_DECLINED":_tr("Продление отклонено","Extension declined"),"READY":_tr("Цель достигнута","Target reached"),"CLOSED":_tr("Договор закрыт","Contract closed")}
+	for event in events:
+		var code := str(event["code"])
+		var tint := GREEN if code in ["ACCEPTED","READY","EXTENSION_ACCEPTED"] else AMBER if code in ["EXTENSION_REQUEST","EXTENSION_DECLINED"] else MUTED
+		var caption := str(labels.get(code,code))
+		if code=="MAP":
+			var detail: Dictionary=event["detail"]
+			var delta := int(detail["delta"])
+			caption=_tr("Матч · %+d ELO · итог %d","Map · %+d Elo · now %d")%[delta,int(detail["elo"])]
+			tint=GREEN if delta>0 else RED if delta<0 else MUTED
+		var line := HBoxContainer.new()
+		parent.add_child(line)
+		_label(line,"●",14,tint)
+		_label(line,_tr("День %d","Day %d")%int(event["day"]),12,MUTED)
+		_label(line,caption,13,TEXT).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	_label(parent,_tr("Только сохранённые события. Дедлайн — план, а не событие.","Recorded events only. The deadline is a plan, not an event."),11,MUTED)

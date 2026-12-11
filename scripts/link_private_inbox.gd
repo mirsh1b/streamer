@@ -49,6 +49,19 @@ static func state(c: Dictionary,owner: String="you") -> Dictionary:
 		elif typeof(value[key])!=typeof(defaults[key]): return {}
 	return value
 
+# Non-creating access for read receipts and existing group relationships.
+static func existing_state(c: Dictionary,owner: String="you") -> Dictionary:
+	var identity := author(c,owner,true)
+	if identity.is_empty(): return {}
+	var root: Variant=c.get(KEY,{})
+	if not root is Dictionary or root.get("version")!=VERSION or not root.get("people") is Dictionary: return {}
+	var s: Variant=root["people"].get(identity["link_uid"],{})
+	if not s is Dictionary or s.get("owner_uid")!=identity["link_uid"]: return {}
+	for field in ["dm_threads","link_seen","delayed_dm","bonds"]:
+		if not s.get(field) is Dictionary: return {}
+	if not s.get("dialogue_feed") is Array: return {}
+	return s
+
 static func can_message(c: Dictionary,id: String,owner: String="you") -> bool:
 	if owner==id or author(c,id).is_empty(): return false
 	var s := state(c,owner)
@@ -56,8 +69,8 @@ static func can_message(c: Dictionary,id: String,owner: String="you") -> bool:
 	# Recipient restrictions are person-local too. Avoid materializing an
 	# inbox merely by opening another person's profile.
 	if not c[KEY]["people"].has(Identity.uid_for(id)): return true
-	var other := state(c,id)
-	return not other.is_empty() and not owner in other["blocked"] and not owner in other["muted"]
+	var other := existing_state(c,id)
+	return not other.is_empty() and other.get("blocked") is Array and other.get("muted") is Array and not owner in other["blocked"] and not owner in other["muted"]
 
 static func set_contact(c: Dictionary,id: String,enabled: bool,owner: String="you") -> bool:
 	if owner==id or Identity.uid_for(id).is_empty(): return false
@@ -80,6 +93,8 @@ static func restrict(c: Dictionary,id: String,key: String,enabled: bool,owner: S
 	if enabled:
 		list.append(id)
 		s["delayed_dm"].erase(id)
+		var other := existing_state(c,id)
+		if not other.is_empty(): other["delayed_dm"].erase(owner)
 	else: list.erase(id)
 	return true
 
@@ -136,14 +151,14 @@ static func _mirror(c: Dictionary,owner: String,peer_id: String,msg: Dictionary)
 	var entry := msg.duplicate(true)
 	var thread: Array=other["dm_threads"].get(owner,[])
 	for row in thread:
-		if row.get("origin_uid")==msg["origin_uid"] and row.get("origin_serial")==msg["origin_serial"]: return
+		if row.get("origin_uid")==msg["origin_uid"] and int(row.get("origin_serial",-1))==int(msg["origin_serial"]): return
 	entry["id"]=owner
 	entry["serial"]=int(other["dialogue_serial"])+1
 	entry["source"]="DIRECT" if msg.get("source","")=="PLAYER" else "PLAYER"
 	entry.erase("reply_to_serial")
 	if msg.has("reply_to_serial"):
 		for row in thread:
-			if row.get("origin_uid")==msg["origin_uid"] and row.get("origin_serial")==msg["reply_to_serial"]:
+			if row.get("origin_uid")==msg["origin_uid"] and int(row.get("origin_serial",-1))==int(msg["reply_to_serial"]):
 				entry["reply_to_serial"]=row["serial"]
 				break
 	if entry["source"]=="PLAYER": entry["delivery"]="UNREAD"
@@ -151,7 +166,7 @@ static func _mirror(c: Dictionary,owner: String,peer_id: String,msg: Dictionary)
 	entry["deferred_considered"]=true
 	_append(other,owner,entry)
 	if msg.get("source","")=="PLAYER" and msg.get("delivery","")=="READ":
-		other["link_seen"][owner]=entry["serial"]
+		other["link_seen"][owner]=maxi(int(other["link_seen"].get(owner,0)),int(entry["serial"]))
 		SocialEvents.remember_read(c,peer_id,owner,entry,msg,Dialogue.minute(c))
 	elif entry["source"]=="PLAYER" and entry.has("reply_to_serial"):
 		other["link_seen"][owner]=maxi(int(other["link_seen"].get(owner,0)),int(entry["reply_to_serial"]))
@@ -180,7 +195,7 @@ static func _stamp_new(c: Dictionary,s: Dictionary,owner: String,before: int) ->
 		for key in fields: msg[key]=fields[key]
 		# JSON round trips may detach the feed index from the thread entries.
 		for row in s["dm_threads"].get(id,[]):
-			if row.get("serial")!=msg.get("serial"): continue
+			if int(row.get("serial",-1))!=int(msg.get("serial",-2)): continue
 			for key in fields: row[key]=fields[key]
 			break
 		_mirror(c,owner,id,msg)
@@ -189,6 +204,7 @@ static func send(c: Dictionary,id: String,raw: String,owner: String="you") -> bo
 	var value := raw.strip_edges().left(300)
 	if value.is_empty() or not can_message(c,id,owner): return false
 	var s := state(c,owner)
+	if state(c,id).is_empty(): return false
 	var before := int(s["dialogue_serial"])
 	if id=="you":
 		# NPCs use the same address rules. A real human must answer their
@@ -211,10 +227,10 @@ static func send(c: Dictionary,id: String,raw: String,owner: String="you") -> bo
 	return true
 
 static func mark_read(c: Dictionary,id: String,owner: String="you") -> void:
-	var s := state(c,owner)
-	if s.is_empty(): return
+	var s := existing_state(c,owner)
+	if s.is_empty() or not s["dm_threads"].has(id): return
 	Dialogue.mark_read(s,id)
-	var other := state(c,id)
+	var other := existing_state(c,id)
 	if other.is_empty(): return
 	SocialEvents.mark_receipts(c,owner,id,s["dm_threads"].get(id,[]),other["dm_threads"].get(owner,[]),other["dialogue_feed"],Dialogue.minute(c))
 

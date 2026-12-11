@@ -35,7 +35,9 @@ static func _save(ui) -> void:
 
 static func _send(ui,id: String,input: LineEdit) -> void:
 	if not is_instance_valid(input) or _busy(ui) or ui.link_dm_peer!=id: return
+	if not input.editable: return
 	if Inbox.send(ui.career,id,input.text):
+		input.editable=false
 		var drafts: Dictionary=ui.get_meta("link_dm_drafts",{})
 		drafts.erase(id)
 		ui.set_meta("link_dm_drafts",drafts)
@@ -100,7 +102,7 @@ static func build(ui,parent: Control) -> void:
 	list.add_theme_constant_override("v_separation",10)
 	list.add_theme_stylebox_override("panel",Sections.style(Color("#11141d"),Color("#282d3c")))
 	sidebar.add_child(list)
-	for raw in ids.slice(0,100):
+	for raw in ids:
 		var id := str(raw)
 		var a := Inbox.author(ui.career,id,true)
 		if a.is_empty(): continue

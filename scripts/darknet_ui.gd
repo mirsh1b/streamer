@@ -11,13 +11,14 @@ const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Market = preload("res://scripts/faceit_account_market.gd")
 const Badge = preload("res://scripts/faceit_level_badge.gd")
 const ContractView = preload("res://scripts/darknet_contract_panel.gd")
+const Room = preload("res://scripts/darknet_contract_room.gd")
 const FinanceChart = preload("res://scripts/darknet_finance_chart.gd")
 const MarketStatus = preload("res://scripts/darknet_market_status.gd")
 const Dates = preload("res://scripts/career_dates.gd")
-const BG := Color("#0d1728")
-const PANEL := Color("#142237")
-const RAISED := Color("#1c2d43")
-const EDGE := Color("#344f69")
+const BG := Color("#0c1018")
+const PANEL := Color("#151b26")
+const RAISED := Color("#202735")
+const EDGE := Color("#394352")
 const RED := Color("#f35c66")
 const TEXT := Color("#eef0f5")
 const MUTED := Color("#a6adbb")
@@ -234,7 +235,8 @@ func _render() -> void:
 	brand.add_theme_constant_override("separation",2)
 	if host.get_viewport_rect().size.x>=1200.0: Studio.art(top,"DARK",Vector2(74,40))
 	top.add_child(brand)
-	_label(brand,"DARKNET /",23,RED)
+	_label(brand,"DARKNET //",25,RED)
+	_label(brand,"PRIVATE MARKET  /  FICTIONAL NETWORK",10,AMBER)
 	_label(brand,trn("РЫНОК КИБЕРСПОРТА  ·  АНОНИМНАЯ ЗОНА","ESPORTS MARKET  ·  ANONYMOUS ZONE"),11,MUTED)
 	var funds: Dictionary=Market.funds(c,"you")
 	_stat(top,trn("Баланс","Balance"),"$%d"%int(funds["balance"]),GREEN).name="DarknetLiveBalance"
@@ -564,6 +566,7 @@ func _contract_dashboard(parent: Control,row: Dictionary,p: Dictionary,customer:
 	view.setup(row,p,int(c.get("day",1)),customer,host.ui_language)
 	var date:=Dates.date(int(row.get("deadline",c.get("day",1))))
 	_label(parent,trn("Дедлайн: %02d.%02d.%04d","Deadline: %02d.%02d.%04d")%[int(date["day"]),int(date["month"]),int(date["year"])],12,MUTED)
+	_button(parent,trn("Открыть закрытый канал договора  ›","Open private contract channel  ›"),_view.bind("messages"))
 
 func _customer_order() -> void:
 	var box:=_box(root_body)
@@ -938,7 +941,16 @@ func _deals() -> void:
 		if row["client"]!="you": continue
 		found_order=true
 		var status: String=str({"COMPLETED":"Выполнен","UNASSIGNED":"Не принят","CANCELLED":"Отменён","EXPIRED":"Срок истёк","BANNED":"Блокировка","INELIGIBLE":"Исполнитель недоступен"}.get(row["status"],row["status"]))
-		_label(customer,"%d → %d ELO · %s · %s $%d"%[int(row["start"]),int(row.get("final_elo",row["start"])),status if host.ui_language=="ru" else str(row["status"]),trn("Возврат","Refund"),int(row.get("refund",0))],13)
+		var card:=_box(customer,BG)
+		var executor:=str(row.get("executor",""))
+		_label(card,Data.alias(executor) if not executor.is_empty() else trn("Без исполнителя","Unassigned"),16,TEXT)
+		_label(card,"%d → %d ELO · %s"%[int(row["start"]),int(row.get("final_elo",row["start"])),status if host.ui_language=="ru" else str(row["status"])],16,GREEN if row["status"]=="COMPLETED" else AMBER)
+		var stats:=_flow(card)
+		_stat(stats,trn("Матчей","Maps"),str(int(row.get("maps",0))))
+		_stat(stats,trn("Списано за работу","Paid for work"),"$%d"%int(row.get("paid",0)))
+		_stat(stats,trn("Возврат","Refund"),"$%d"%int(row.get("refund",0)),GREEN)
+		_label(card,trn("Закрыт: день %d","Closed: day %d")%int(row.get("closed",0)),12,MUTED)
+		if Room.participant(row,executor,"you"): _contract_room(card,row,executor,false)
 	if not found_order: _label(customer,trn("Нет закрытых заказов","No closed orders"),12,MUTED)
 	var market:=Trade.state(c)
 	var active:=_box(root_body)
@@ -997,7 +1009,7 @@ func _business_attention() -> int:
 	return count
 
 func _messages() -> void:
-	_section(root_body,trn("Уведомления","Notifications"),trn("Статусы настоящих договоров и расчётов.","Actual contract and payment events."))
+	_section(root_body,trn("Закрытые каналы","Private channels"),trn("Личные сообщения участников, журнал договоров и расчёты. Не связаны с LINK или FACEIT.","Participant messages, contract logs and settlements. Separate from LINK and FACEIT."))
 	var s:=Service.state(c)
 	var current:=Service.customer_order(c)
 	var own: Dictionary=s["active"]
@@ -1025,6 +1037,7 @@ func _messages() -> void:
 		elif request.get("status","")=="DECLINED": _label(box,trn("Продление отклонено","Extension declined"),13,AMBER)
 		elif bool(row.get("extended",false)): _label(box,trn("Продление согласовано в день %d","Extension agreed on day %d")%int(row.get("extension_day",0)),13,GREEN)
 		_button(box,trn("Открыть заказ","Open order"),_open_boost_mode.bind("work" if row==own else "customer"),true)
+		if not other.is_empty(): _contract_room(box,row,"you" if row==own else other,true)
 	var closed: Array=s["history"].duplicate()
 	for row in s["npc_history"]:
 		if str(row.get("client",""))=="you": closed.append(row)
@@ -1037,6 +1050,8 @@ func _messages() -> void:
 		_label(box,trn("Матчей: %d · выплата $%d · возврат $%d","Maps: %d · payment $%d · refund $%d")%[int(row.get("maps",0)),int(row.get("paid",0)),int(row.get("refund",0))],13,MUTED)
 		var why:=_failure_text(row)
 		if not why.is_empty(): _label(box,why,12,RED)
+		var executor:=str(row.get("executor","you" if row.get("client")!="you" else ""))
+		if Room.participant(row,executor,"you"): _contract_room(box,row,executor,false)
 	if priority_offers==0 and current.is_empty() and own.is_empty() and closed.is_empty(): _empty(trn("Пока тихо","All quiet"),trn("Здесь появятся реальные события твоих заказов.","Actual order events will appear here."))
 
 func _risks() -> void:
@@ -1054,3 +1069,80 @@ func _empty(title: String, body: String) -> void:
 	var box := _box(root_body)
 	_label(box,title,20)
 	_label(box,body,14,MUTED)
+
+
+func _contract_room(parent: Control,row: Dictionary,executor: String,writable: bool) -> void:
+	if not Room.participant(row,executor,"you"): return
+	var token:=Room.key(row,executor)
+	var peer:=executor if row.get("client")=="you" else str(row.get("client",""))
+	var entries:=Room.messages(row,executor,"you")
+	var panel:=_box(parent,BG)
+	_label(panel,"// "+trn("ЗАКРЫТЫЙ КАНАЛ","PRIVATE CHANNEL")+"  ·  "+Data.alias(peer),12,AMBER)
+	var route_key:=token if not token.is_empty() else "legacy:"+str(row.get("closed",0))
+	var opened: Dictionary=host.get_meta("darknet_room_open",{})
+	var expanded:=bool(opened.get(route_key,false))
+	_button(panel,(trn("Свернуть","Collapse") if expanded else trn("Открыть переписку","Open conversation"))+"  ·  "+str(entries.size()),func():
+		opened[route_key]=not expanded
+		host.set_meta("darknet_room_open",opened)
+		_render.call_deferred(),expanded)
+	if not expanded: return
+	var timeline:=ContractView.new()
+	timeline.ru=host.ui_language=="ru"
+	panel.add_child(timeline)
+	timeline.render_timeline(timeline,row)
+	var shown: Dictionary=host.get_meta("darknet_room_history",{})
+	var count:=mini(entries.size(),maxi(20,int(shown.get(route_key,20))))
+	if count<entries.size():
+		_button(panel,trn("Показать ещё сообщения","Show older messages"),func():
+			shown[route_key]=count+20
+			host.set_meta("darknet_room_history",shown)
+			_render.call_deferred())
+	for entry in entries.slice(entries.size()-count):
+		var bubble:=_box(panel,RAISED if bool(entry["mine"]) else PANEL)
+		var author:=trn("Ты","You") if bool(entry["mine"]) else Data.alias(peer)
+		_label(bubble,"%s  ·  %s %d  ·  %02d:%02d"%[author,trn("День","Day"),int(entry["day"]),floori(float(entry["minute"])/60.0),int(entry["minute"])%60],12,GREEN if bool(entry["mine"]) else AMBER)
+		_label(bubble,str(entry["text"]),14,TEXT)
+	if entries.is_empty(): _label(panel,trn("Переписка пока пуста.","No private messages yet."),13,MUTED)
+	if not writable or token.is_empty():
+		_label(panel,trn("Архив: отправка недоступна.","Archive: sending unavailable."),12,MUTED)
+		return
+	if entries.size()>=Room.LIMIT:
+		_label(panel,trn("Лимит канала достигнут. Старые сообщения сохранены.","Channel limit reached. Older messages are retained."),12,AMBER)
+		return
+	var drafts: Dictionary=host.get_meta("darknet_room_drafts",{})
+	var input:=LineEdit.new()
+	input.name="DarknetPrivateMessage"
+	input.placeholder_text=trn("Сообщение участнику договора…","Message the other participant…")
+	input.max_length=300
+	input.text=str(drafts.get(token,""))
+	input.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	panel.add_child(input)
+	input.text_changed.connect(func(value: String):
+		drafts[token]=value
+		host.set_meta("darknet_room_drafts",drafts))
+	_button(panel,trn("Отправить","Send"),_send_contract_message.bind(token,input),true)
+	input.text_submitted.connect(func(_value: String): _send_contract_message(token,input))
+	_label(panel,trn("Только участники договора. Отметки прочтения и ответы NPC пока не моделируются; события выше — фактические записи.","Contract participants only. Read receipts and NPC replies are not yet modeled; events above are actual records."),11,MUTED)
+
+func _send_contract_message(token: String,input: LineEdit) -> void:
+	if not is_instance_valid(input) or not input.editable or host.match_busy or host.activity_busy or host.planner_running or host.room_open: return
+	var saver:=host.get_node_or_null("/root/SaveManager")
+	if saver==null: return
+	var entry:=Room.active(c,token,"you")
+	if entry.is_empty(): return
+	var row: Dictionary=entry["row"]
+	var existed:=row.has(Room.CHAT)
+	var old: Variant=row.get(Room.CHAT,[])
+	if old is Array: old=old.duplicate(true)
+	if not Room.send(c,token,"you",input.text): return
+	if not saver.stage_career(c):
+		if existed: row[Room.CHAT]=old
+		else: row.erase(Room.CHAT)
+		notice=trn("Не удалось сохранить сообщение.","Message could not be saved.")
+	else:
+		var drafts: Dictionary=host.get_meta("darknet_room_drafts",{})
+		drafts.erase(token)
+		host.set_meta("darknet_room_drafts",drafts)
+		input.editable=false
+		notice=trn("Сообщение записано в канал договора.","Message recorded in the contract channel.")
+	_render.call_deferred()

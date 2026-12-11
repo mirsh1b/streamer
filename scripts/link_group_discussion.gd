@@ -78,7 +78,8 @@ static func _unique(answer: Dictionary, history: Array) -> bool:
 
 static func choose(c: Dictionary,key: String,group: Dictionary,job: Dictionary,source: Dictionary,history: Array,stamp: int,status_for: Callable) -> Dictionary:
 	if not status_for.is_valid(): return {}
-	var social: Dictionary=Accounts.value(c,"main","faceit_social",{})
+	var inbox=load("res://scripts/link_private_inbox.gd")
+	var social: Dictionary=inbox.existing_state(c)
 	var candidates: Array=[]
 	var target := str(job.get("target",""))
 	for raw in group.get("members",[]):
@@ -86,7 +87,7 @@ static func choose(c: Dictionary,key: String,group: Dictionary,job: Dictionary,s
 		if id in job.get("authors",[]) or id in social.get("blocked",[]) or id in social.get("muted",[]): continue
 		if int(job.get("turn",0))==0 and not target.is_empty() and id!=target: continue
 		var p := Accounts.owner(c,id)
-		if not Living.eligible(p) or not Pacing.allowed(c,key,id,stamp): continue
+		if not Living.eligible(p,false) or not Pacing.allowed(c,key,id,stamp): continue
 		var bond: Dictionary=social.get("bonds",{}).get(id,{})
 		if int(bond.get("tension",0))>=55 or int(bond.get("trust",40))<25: continue
 		var status := str(status_for.call(id))
