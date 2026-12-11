@@ -1151,6 +1151,12 @@ static func social(career: Dictionary) -> Dictionary:
 		# The roster link is immediate; it does not wait for an NPC request roll.
 		if not s["friend_links"].get(id,{}) is Dictionary or s["friend_links"].get(id,{}).is_empty():
 			s["friend_links"][id] = Dialogue.new_friend_link(career,s,id,"TEAMMATE")
+		var saved_request: Variant = s["friend_requests"].get(id,{})
+		if saved_request is Dictionary and str(saved_request.get("status","")) in ["PENDING","INCOMING"]:
+			saved_request["status"] = "ACCEPTED"
+			saved_request["resolved"] = day
+			saved_request["reason"] = "TEAMMATE"
+			s["friend_requests"][id] = saved_request
 	# Repair missing legacy links once, without restarting existing friendship dates.
 	for raw in s["friends"]:
 		var id := str(raw)
@@ -1168,6 +1174,28 @@ static func social(career: Dictionary) -> Dictionary:
 		s["social_offer_day"] = day
 		s["social_offer_count"] = 0
 	_resolve_requests(career,s,day)
+	# Old saves can contain duplicate friend IDs from overlapping requests and
+	# roster migration. Normalize once here so every UI/count uses one entry.
+	var unique_friends: Dictionary = {}
+	var clean_friends: Array = []
+	for raw_friend in s["friends"]:
+		var friend_id := str(raw_friend)
+		if friend_id.is_empty() or friend_id == "you" or unique_friends.has(friend_id):
+			continue
+		unique_friends[friend_id] = true
+		clean_friends.append(friend_id)
+	clean_friends.sort()
+	s["friends"] = clean_friends
+	var unique_team: Dictionary = {}
+	var clean_team: Array = []
+	for raw_team in s["team_friends"]:
+		var team_id := str(raw_team)
+		if team_id.is_empty() or team_id == "you" or unique_team.has(team_id):
+			continue
+		unique_team[team_id] = true
+		clean_team.append(team_id)
+	clean_team.sort()
+	s["team_friends"] = clean_team
 	_review_friendships(career,s,day)
 	return s
 
