@@ -2,6 +2,8 @@ extends RefCounted
 const ControllerRules = preload("res://scripts/match_controller_rules.gd")
 const Chemistry = preload("res://scripts/team_chemistry.gd")
 const LinkPlans = preload("res://scripts/link_group_plans.gd")
+const BondMemory = preload("res://scripts/npc_bond_memory.gd")
+const PublicFriends = preload("res://scripts/link_public_friendships.gd")
 
 # Long-lived, symmetric relationship records. Legacy relations remain readable.
 const BOND_LIMIT := 32
@@ -24,7 +26,7 @@ static func sanction(c: Dictionary,p: Dictionary,day: int,cheating: bool) -> voi
 	for other in c.get("faceit_players",[]):
 		if other["id"]==p["id"] or not friends(p,other): continue
 		var severity := 3+posmod((str(other["id"])+"/integrity").hash(),10)
-		interact(p,other,day,-severity)
+		interact(p,other,day,-severity,false,false,not bool(c.get("_world_generation_active",false)))
 
 static func reputation_willing(a: Dictionary,b: Dictionary,day: int,session: int) -> bool:
 	if reputation(b)>=30.0: return true
@@ -96,11 +98,12 @@ static func _store(a: Dictionary,b: Dictionary,row: Dictionary) -> void:
 
 # Explicit events: party matches count once, other contacts do not inflate stats.
 # A bad match can cause tension, but old friends need repeated friction to split.
-static func interact(a: Dictionary,b: Dictionary,day: int,delta: int,played: bool=false,won: bool=false) -> String:
+static func interact(a: Dictionary,b: Dictionary,day: int,delta: int,played: bool=false,won: bool=false,remember: bool=true) -> String:
 	if a["id"]==b["id"] or not _can_store(a,b) or not _can_store(b,a):
 		return ""
 	var row := bond(a,b)
 	var before := str(row["status"])
+	var before_tension := int(row["tension"])
 	row["last_day"] = day
 	if played:
 		row["games"] = int(row["games"])+1
@@ -121,6 +124,9 @@ static func interact(a: Dictionary,b: Dictionary,day: int,delta: int,played: boo
 		row["cooldown"] = 0
 	_store(a,b,row)
 	_store(b,a,row)
+	if remember and (before!=str(row["status"]) or before_tension<55 and int(row["tension"])>=55 or before_tension>25 and int(row["tension"])<=25):
+		BondMemory.observe(a,b,day,{"status":before,"tension":before_tension},row,"CONTACT")
+	if before=="FRIEND" and row["status"]=="FORMER": PublicFriends.revoke(a,b)
 	return str(row["status"]) if before!=str(row["status"]) else ""
 
 static func friction(a: Dictionary,b: Dictionary) -> float:
@@ -130,7 +136,7 @@ static func friction(a: Dictionary,b: Dictionary) -> float:
 
 # Only a neglected friendship can fade; review one edge, once per month.
 # Strong friendships and current clubmates have substantially more patience.
-static func review(a: Dictionary,b: Dictionary,day: int) -> String:
+static func review(a: Dictionary,b: Dictionary,day: int,remember: bool=true) -> String:
 	var row := bond(a,b)
 	if row["status"]!="FRIEND" or day-int(row["last_day"])<60: return ""
 	var club := str(a.get("career_life",{}).get("club",""))
@@ -138,6 +144,7 @@ static func review(a: Dictionary,b: Dictionary,day: int) -> String:
 	var gap := absi(int(a.get("elo",0))-int(b.get("elo",0)))
 	var patience := 120 if int(row["games"])>=10 or int(row["trust"])>=85 else 75
 	if day-int(row["last_day"])<patience: return ""
+	var before_tension := int(row["tension"])
 	var loss := 3+int(gap>1000)*2+int(friction(a,b)>0.75)*2
 	row["trust"]=maxi(0,int(row["trust"])-loss)
 	# Drifting apart is not a feud: tension cools, and reconciliation is possible.
@@ -149,6 +156,9 @@ static func review(a: Dictionary,b: Dictionary,day: int) -> String:
 		event="FORMER"
 	_store(a,b,row)
 	_store(b,a,row)
+	if remember and (event=="FORMER" or before_tension>25 and int(row["tension"])<=25):
+		BondMemory.observe(a,b,day,{"status":"FRIEND","tension":before_tension},row,"REVIEW")
+	if event=="FORMER": PublicFriends.revoke(a,b)
 	return event
 
 static func can_group(a: Dictionary,b: Dictionary,day: int,known_bond: Dictionary = {}) -> bool:
