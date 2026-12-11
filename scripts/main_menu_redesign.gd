@@ -260,15 +260,19 @@ func _build_about() -> void:
 	_section(version,_local("Версия игры","Game version"),BuildInfo.diagnostic())
 
 func _build_home() -> void:
-	# Full-screen launch page matching the approved 1600x900 concept.
+	var viewport := get_viewport_rect().size
+	var compact_layout := viewport.x < 1120.0
+	var horizontal_inset := int(clampf(viewport.x * 0.028, 16.0, 45.0))
+	var vertical_inset := int(clampf(viewport.y * 0.035, 14.0, 28.0))
+	# Full-screen launch page matching the approved desktop concept.
 	# All buttons reuse the existing save, settings and navigation handlers.
 	var page_margin := MarginContainer.new()
 	page_margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	page_margin.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	for side in ["left", "right"]:
-		page_margin.add_theme_constant_override("margin_" + side, 45)
-	page_margin.add_theme_constant_override("margin_top", 28)
-	page_margin.add_theme_constant_override("margin_bottom", 20)
+		page_margin.add_theme_constant_override("margin_" + side, horizontal_inset)
+	page_margin.add_theme_constant_override("margin_top", vertical_inset)
+	page_margin.add_theme_constant_override("margin_bottom", maxi(12, vertical_inset - 8))
 	content.add_child(page_margin)
 
 	var root := VBoxContainer.new()
@@ -279,9 +283,9 @@ func _build_home() -> void:
 
 	var viewport_width := get_viewport_rect().size.x
 	var split: BoxContainer
-	if viewport_width < 1120.0:
+	if compact_layout:
 		var vertical := VBoxContainer.new()
-		vertical.add_theme_constant_override("separation", 28)
+		vertical.add_theme_constant_override("separation", 18)
 		split = vertical
 	else:
 		var horizontal := HBoxContainer.new()
@@ -292,7 +296,7 @@ func _build_home() -> void:
 	root.add_child(split)
 
 	var left := VBoxContainer.new()
-	left.custom_minimum_size.x = 480
+	left.custom_minimum_size.x = 360.0 if compact_layout else 420.0
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	left.size_flags_stretch_ratio = 1.0
@@ -300,7 +304,7 @@ func _build_home() -> void:
 	split.add_child(left)
 
 	var right := VBoxContainer.new()
-	right.custom_minimum_size.x = 500
+	right.custom_minimum_size.x = 360.0 if compact_layout else 420.0
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	right.size_flags_stretch_ratio = 1.0
@@ -310,10 +314,10 @@ func _build_home() -> void:
 	_home_badge(left)
 	_home_gap(left, 55)
 	left.add_child(_home_label("FROM FACEIT", 20, HOME_MUTED, true))
-	left.add_child(_home_label("TO LEGEND", 62, HOME_TEXT, true))
+	left.add_child(_home_label("TO LEGEND", 54 if viewport_width < 1450.0 else 62, HOME_TEXT, true))
 	_home_gap(left, 12)
 	var intro := _home_label("Начни с нуля. Построй карьеру. Пройди путь от неизвестного игрока до профессиональной сцены.", 20, HOME_MUTED, false, true)
-	intro.custom_minimum_size.x = 420
+	intro.custom_minimum_size.x = minf(420.0, maxf(280.0, viewport_width - horizontal_inset * 2.0))
 	left.add_child(intro)
 	_home_gap(left, 48)
 
@@ -364,14 +368,16 @@ func _build_home() -> void:
 	about_button.disabled = menu_boot_pending
 	left.add_child(about_button)
 
-	var footer := _home_label("NEXT ROUND  ·  ЛОКАЛЬНАЯ КАРЬЕРА  ·  GODOT 4.7.2", 12, Color("#71869a"), true)
+	var engine_version := str(Engine.get_version_info().get("string", "Godot"))
+	var footer := _home_label("NEXT ROUND  ·  ЛОКАЛЬНАЯ КАРЬЕРА  ·  GODOT " + engine_version, 12, Color("#71869a"), true)
 	footer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	root.add_child(footer)
 
 	_home_spacer(right, 0.85)
-	var hero := _home_surface_custom(right, 560, HOME_PANEL, HOME_LINE, 18, 38)
+	var hero_height := clampf(viewport.y - vertical_inset * 2.0 - 150.0, 390.0, 560.0)
+	var hero := _home_surface_custom(right, hero_height, HOME_PANEL, HOME_LINE, 18, 30 if compact_layout else 38)
 	var hero_panel := hero.get_parent() as PanelContainer
-	hero_panel.custom_minimum_size.x = 500
+	hero_panel.custom_minimum_size.x = 0
 	hero.add_child(_home_label("ТВОЯ КАРЬЕРА", 13, HOME_ACCENT, true))
 	_home_gap(hero, 18)
 	hero.add_child(_home_label("ОТ 650 ELO", 40, HOME_TEXT, true))
