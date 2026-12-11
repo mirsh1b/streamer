@@ -322,9 +322,9 @@ func _run() -> void:
 	for site in mem["order"].duplicate():
 		if site!="home": browser.call("close_site",site)
 	assert(mem["order"]==["home"])
-	var catalog := browser.find_child("BrowserNewTab",true,false) as MenuButton
-	assert(catalog.is_visible_in_tree() and catalog.get_index()==0 and catalog.text=="+ Сайты")
-	var popup := catalog.get_popup()
+	var restored_catalog := browser.find_child("BrowserNewTab",true,false) as MenuButton
+	assert(restored_catalog.is_visible_in_tree() and restored_catalog.get_index()==0 and restored_catalog.text=="+ Сайты")
+	var popup := restored_catalog.get_popup()
 	var restore_id: int=preload("res://scripts/browser_shell.gd").RESTORE_ALL_ID
 	game.set("activity_busy",true)
 	popup.id_pressed.emit(restore_id)
