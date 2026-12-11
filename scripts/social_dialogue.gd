@@ -126,6 +126,13 @@ static func sync_team_status(c: Dictionary,s: Dictionary,id: String,is_current: 
 				links[id] = link
 				s["friend_links"] = links
 				record_friendship_event(s,id,"TEAM_LEFT",day,{"club":str(active_spell.get("club",""))})
+		elif existing_team_snapshot and not bool(link.get("team_history_imported",false)):
+			# Older saves kept only a team-friend snapshot, not roster dates.
+			# Preserve that fact without inventing a join/leave date.
+			link["team_history_imported"] = true
+			links[id] = link
+			s["friend_links"] = links
+			record_friendship_event(s,id,"TEAM_HISTORY_IMPORTED",day)
 
 static func friendship_timeline(s: Dictionary,id: String) -> Array:
 	var raw_links: Variant = s.get("friend_links",{})
