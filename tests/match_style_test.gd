@@ -81,6 +81,7 @@ func _initialize() -> void:
 	assert(entry["kpr"]>awp["kpr"] and awp["dpr"]<entry["dpr"])
 	assert(awp["kd"]>entry["kd"] and awp["kpr_sd"]<entry["kpr_sd"])
 	assert(entry["kd"]>elite["kd"] and elite["kd"]<2.0)
-	assert(entry["low10"]>0 and entry["high40"]>0)
+	# Low-kill outliers belong in the evenly matched sample, not the 32-OVR mismatch.
+	assert(equal["low10"]>0 and equal["high40"]>0)
 	print("PASS: skill advantage, entry volume, AWP survival, elite competition and variance")
 	quit()
