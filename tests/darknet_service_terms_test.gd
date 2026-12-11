@@ -1,9 +1,13 @@
 extends SceneTree
 const Terms=preload("res://scripts/darknet_service_terms.gd")
 func _initialize()->void:
-	for row in [[650,750,3],[1000,1100,4],[1500,1600,7],[2000,2100,10],[2500,2600,16],[3000,3100,27],[3500,3600,45],[950,1050,4]]:
-		assert(Terms.quote(row[0],row[1])==row[2])
-		assert(Terms.quote(row[1],row[0])==row[2])
+	for row in [[650,750,3,4],[1000,1100,4,5],[1500,1600,7,9],[2000,2100,10,12],[2500,2600,16,19],[3000,3100,27,32],[3500,3600,45,52],[950,1050,4,5]]:
+		assert(Terms.quote(row[0],row[1],Terms.LEGACY_TARIFF_VERSION)==row[2])
+		assert(Terms.quote(row[1],row[0],Terms.LEGACY_TARIFF_VERSION)==row[2])
+		assert(Terms.quote(row[0],row[1])==row[3])
+		assert(Terms.quote(row[1],row[0])==row[3])
+	assert(Terms.quote(650,1650)==48)
+	assert(Terms.quote(650,1650,Terms.LEGACY_TARIFF_VERSION)==41)
 	assert(Terms.quote(650,650)==0 and Terms.quote(399,650)==0)
 	var a:={"start":2000,"target":2100,"escrow":10,"deadline":21,"net_match_delta":0,"completed_maps":0}
 	assert(Terms.achieved(a,2100,3)==0)

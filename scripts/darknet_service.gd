@@ -39,6 +39,13 @@ static func state(c: Dictionary) -> Dictionary:
 static func price(start: int, target: int) -> int:
 	return Terms.quote(start,target)
 
+static func order_tariff_version(job: Dictionary) -> int:
+	# A funded pre-update posting has no version field and must keep v1.
+	return int(job.get("tariff_version",Terms.LEGACY_TARIFF_VERSION)) if bool(job.get("reserved",false)) else Terms.TARIFF_VERSION
+
+static func order_base(job: Dictionary) -> int:
+	return Terms.quote(int(job["start"]),int(job["target"]),order_tariff_version(job))
+
 static func proposals(c: Dictionary, limit: int = MAX_OFFERS, at_day: int = -1) -> Array:
 	var result: Array = []
 	var day := int(c.get("day", 1)) if at_day<0 else at_day
@@ -120,7 +127,7 @@ static func post(c: Dictionary,offer: Dictionary,day: int) -> bool:
 	if kind!="BOOST" or target<=start or target-start>1000: return false
 	var row:=offer.duplicate(true)
 	var search_until:=day+Policy.search_days(target-start)
-	row.merge({"price":cost,"base_price":base,"budget_percent":percent,"escrow":cost,"reserved":true,"created":day,"term":Policy.work_term(offer),"search_deadline":search_until,"deadline":search_until},true)
+	row.merge({"price":cost,"base_price":base,"tariff_version":Terms.TARIFF_VERSION,"budget_percent":percent,"escrow":cost,"reserved":true,"created":day,"term":Policy.work_term(offer),"search_deadline":search_until,"deadline":search_until},true)
 	row.erase("preferred_until")
 	var memory:=Work.customer(s,client)
 	var preferred:=str(memory.get("preferred",""))
@@ -156,7 +163,7 @@ static func reprice_post(c: Dictionary,id: String,day: int) -> bool:
 	var start:=int(a["data"]["elo"])
 	var target:=int(row["target"])
 	if not Policy.is_boost(row) or start>=target or target-start>1000: return false
-	var base:=price(start,target)
+	var base:=Terms.quote(start,target,order_tariff_version(row))
 	var cost:=Policy.quote(base,int(row.get("budget_percent",100)))
 	if client=="you" and cost>int(row["escrow"]): return false
 	if not Ledger.resize(s,Wallet.wallet(c,client),id,start,base,cost,int(Market.funds(c,client)["available"])): return false
@@ -382,7 +389,7 @@ static func ranked_bids(workers: Array,job: Dictionary,day: int=-1) -> Array:
 	var result: Array=[]
 	if not Policy.is_boost(job): return result
 	var today:=int(job.get("created",1)) if day<0 else day
-	var base:=price(int(job["start"]),int(job["target"]))
+	var base:=order_base(job)
 	var reserved_for:=Business.reserved_for(job,today)
 	for worker in workers:
 		if str(worker["id"])==str(job["client"]) or (not reserved_for.is_empty() and str(worker["id"])!=reserved_for): continue
@@ -621,7 +628,7 @@ static func player_tariff(c: Dictionary) -> int:
 
 static func player_offer(c: Dictionary,job: Dictionary,flexible: bool=false,curve: Array=[]) -> Dictionary:
 	var day:=int(c.get("day",1))
-	var result:=Policy.contract_terms(price(int(job["start"]),int(job["target"])),player_tariff(c),job,day,flexible)
+	var result:=Policy.contract_terms(order_base(job),player_tariff(c),job,day,flexible)
 	if result.is_empty(): return result
 	result["estimated_maps"]=Policy.estimated_maps(job,int(Accounts.primary(c,"elo",650)))
 	result["scheduled_maps"]=bid_capacity(player_capacity(c,day) if curve.is_empty() else curve,day,int(result["due"]))
@@ -964,7 +971,7 @@ static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int
 	var credit := Wallet.wallet(c,executor)
 	var cost := int(offer["price"])
 	if a.is_empty() or a["locked"] or Trade.state(c)["listings"].has(uid) or debit.is_empty() or credit.is_empty() or cost<=0 or (not bool(offer.get("reserved",false)) and int(Market.funds(c,client)["available"])<cost): return false
-	var base:=price(int(offer["start"]),int(offer["target"]))
+	var base:=order_base(offer)
 	if int(a["data"]["elo"])!=int(offer["start"]) or base<=0 or cost!=Policy.quote(base,int(offer.get("budget_percent",100))): return false
 	var advertised:=public_worker(c,person,int(person.get("elo",650)))
 	var terms:=Policy.contract_terms(base,int(advertised["tariff"]),offer,day,flexible)
@@ -1267,6 +1274,6 @@ static func daily(c: Dictionary,day: int,excluded: Array=[]) -> void:
 				break
 
 static func _bid(worker: Dictionary,job: Dictionary) -> float:
-	var score:=Policy.bid(int(worker.get("claimed",0)),int(worker["rating"]),int(worker.get("tariff",100)),str(worker["tier"]),float(worker.get("fatigue",0)),int(job["price"]),price(int(job["start"]),int(job["target"])),int(job["target"]),str(job["kind"]),str(job["id"]),str(worker["id"]))
+	var score:=Policy.bid(int(worker.get("claimed",0)),int(worker["rating"]),int(worker.get("tariff",100)),str(worker["tier"]),float(worker.get("fatigue",0)),int(job["price"]),order_base(job),int(job["target"]),str(job["kind"]),str(job["id"]),str(worker["id"]))
 	var loyal:=55.0 if str(job.get("preferred_worker",""))==str(worker.get("id","")) and not str(worker.get("id","")).is_empty() else 0.0
 	return maxf(0.0,score+loyal+Work.affinity(worker.get("customers",{}),str(job.get("client","")))) if score>=0 else score

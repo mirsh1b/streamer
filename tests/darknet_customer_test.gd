@@ -16,6 +16,16 @@ func fixture()->Dictionary:
 	Trade.state(c)
 	return c
 func _initialize()->void:
+	# Pending orders from old saves keep the legacy tariff for all bidders.
+	var previous_order := {"start":650,"target":750,"reserved":true,"price":3,"escrow":3,"base_price":3}
+	assert(Service.order_base(previous_order)==3)
+	var new_order := previous_order.duplicate(true)
+	new_order["tariff_version"]=2
+	new_order["price"]=4
+	new_order["escrow"]=4
+	new_order["base_price"]=4
+	assert(Service.order_base(new_order)==4)
+	assert(Service.order_base({"start":650,"target":750})==4)
 	var c:=fixture()
 	var uid:=Trade.slot_uid(c,"you","main")
 	c["faceit_social"]={"friends":["npc_1300"],"friendship_v2":true,"blocked":["npc_1399"]}
@@ -25,7 +35,7 @@ func _initialize()->void:
 	assert(not Service.customer_action(c,"post",uid,750,_reject))
 	assert(JSON.stringify(c)==initial)
 	assert(Service.customer_action(c,"post",uid,750,_persist))
-	assert(c["pro_career"]["balance"]==197)
+	assert(c["pro_career"]["balance"]==196)
 	assert(not Service.customer_action(c,"post",uid,750,_persist))
 	assert(not Trade.publish(c,"you",uid,500,1,true))
 	var offer:=Service.customer_order(c)
@@ -37,7 +47,7 @@ func _initialize()->void:
 			break
 	assert(not executor.is_empty())
 	assert(not Service.accept_npc(c,offer,executor,1,"missing_partner"))
-	assert(c["pro_career"]["balance"]==197)
+	assert(c["pro_career"]["balance"]==196)
 	assert(Service.assign_npc(c,offer,executor,1,"missing_partner"))
 	assert(Service.customer_order(c).get("helper","").is_empty())
 	assert(not Accounts.has_account(c))
@@ -129,11 +139,11 @@ func _initialize()->void:
 	c=fixture()
 	var client:="npc_1300"
 	var npc_uid:=Trade.slot_uid(c,client,client)
-	assert(Service.post(c,{"id":"npc_test","client":client,"uid":npc_uid,"start":700,"target":800,"price":3,"term":21,"kind":"BOOST"},1))
-	assert(c["skin_market"]["npc"][client]["balance"]==97)
+	assert(Service.post(c,{"id":"npc_test","client":client,"uid":npc_uid,"start":700,"target":800,"price":4,"term":21,"kind":"BOOST"},1))
+	assert(c["skin_market"]["npc"][client]["balance"]==96)
 	assert(Service.offers(c).size()==1)
 	assert(Service.action(c,"accept","npc_test",_persist))
-	assert(c["skin_market"]["npc"][client]["balance"]==97)
+	assert(c["skin_market"]["npc"][client]["balance"]==96)
 	assert(Service.state(c)["posted"].is_empty())
 	assert(Service.action(c,"cancel","",_persist))
 	assert(c["skin_market"]["npc"][client]["balance"]==100)

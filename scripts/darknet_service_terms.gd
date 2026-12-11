@@ -2,8 +2,13 @@ extends RefCounted
 # Integer cents, no flat acceptance fee; both directions use the same bands.
 const BOUNDS := [1000,1500,2000,2500,3000,3500,5001]
 const RATES := [3,4,7,10,16,27,45]
+const TARIFF_VERSION := 2
+const LEGACY_TARIFF_VERSION := 1
+const PRICE_PERCENT := 115
 
-static func quote(start: int,target: int) -> int:
+# Old funded orders retain their original price schedule, including reprices
+# after a real rating change. Apply the uplift before whole-dollar rounding.
+static func quote(start: int,target: int,version: int = TARIFF_VERSION) -> int:
 	if start<400 or start>5000 or target<400 or target>5000 or start==target: return 0
 	var low:=mini(start,target)
 	var high:=maxi(start,target)
@@ -14,7 +19,8 @@ static func quote(start: int,target: int) -> int:
 			cents+=(end-low)*int(RATES[i])
 			low=end
 		if low>=high: break
-	return maxi(1,ceili(float(cents)/100.0))
+	var percent := 100 if version==LEGACY_TARIFF_VERSION else PRICE_PERCENT
+	return maxi(1,ceili(float(cents*percent)/10000.0))
 
 static func distance(contract: Dictionary) -> int:
 	return absi(int(contract.get("target",0))-int(contract.get("start",0)))
