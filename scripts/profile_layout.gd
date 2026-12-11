@@ -61,15 +61,15 @@ static func label(ui, parent: Control, value: String, size: int = UISizes.FONT_B
 	return item
 
 static func profile_tab_skin(active: bool, hover: bool=false) -> StyleBoxFlat:
-	var fill := Color("#223447") if active else (Color("#202c39") if hover else Color.TRANSPARENT)
-	var skin := Layout.surface(fill,Color("#8cb3d7") if active else Color("#35414e"),3)
+	var fill := Color("#173a43") if active else (Color("#182f3d") if hover else Color("#101c29"))
+	var skin := Layout.surface(fill,Color("#56d7ce") if active else Color("#23384a"),7)
 	skin.set_border_width_all(0)
 	skin.border_width_bottom=2 if active else 1
 	skin.content_margin_left=12
 	skin.content_margin_right=12
 	skin.content_margin_top=5
 	skin.content_margin_bottom=5
-	return SurfacePolish.tab(skin,CYAN,active,hover)
+	return SurfacePolish.tab(skin,Color("#56d7ce"),active,hover)
 
 static func style_profile_nav(button: Button, active: bool) -> void:
 	button.add_theme_stylebox_override("normal",profile_tab_skin(active))
@@ -86,13 +86,14 @@ static func style_profile_nav(button: Button, active: bool) -> void:
 	button.add_theme_color_override("font_hover_pressed_color",WHITE)
 	button.add_theme_color_override("font_focus_color",WHITE if active else MUTED)
 	button.add_theme_color_override("font_disabled_color",MUTED.darkened(0.18))
-	button.custom_minimum_size.y=30
+	button.custom_minimum_size.y=36
+	button.add_theme_font_size_override("font_size",14)
 	Layout.fit_flow_button(button)
 
 static func style_subtabs(tabs: TabContainer) -> void:
 	# Separate the navigation strip from its content. A quiet inactive
 	# surface and a cyan underline are clearer than overlapping outlines.
-	for spec in [["tab_selected",Color("#283b4c"),Color("#7fa8c8")],["tab_unselected",Color("#171e27"),Color("#303c49")],["tab_hovered",Color("#26313e"),Color("#526a80")]]:
+	for spec in [["tab_selected",Color("#173b43"),Color("#56d7ce")],["tab_unselected",Color("#101c29"),Color("#23384a")],["tab_hovered",Color("#193443"),Color("#408a96")]]:
 		var skin := Layout.surface(spec[1],spec[2],6)
 		skin.set_border_width_all(1)
 		if spec[0]=="tab_selected": skin.border_width_bottom=3
@@ -101,7 +102,7 @@ static func style_subtabs(tabs: TabContainer) -> void:
 		skin.content_margin_top=8
 		skin.content_margin_bottom=8
 		tabs.add_theme_stylebox_override(spec[0],skin)
-	var panel := Layout.surface(Color("#131a22"),Color("#303c49"),7)
+	var panel := Layout.surface(Color("#0e1926"),Color("#243c50"),9)
 	for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]:
 		panel.set_content_margin(side,8)
 	tabs.add_theme_stylebox_override("panel",panel)
@@ -153,7 +154,7 @@ static func emphasize(item: Label) -> void:
 	item.add_theme_font_override("font",_emphasis_font)
 
 static func section_heading(ui, parent: Control, title: String) -> void:
-	var heading := label(ui,parent,title,12,Color("#aebdcb"),true)
+	var heading := label(ui,parent,title,12,Color("#90c9d1"),true)
 	emphasize(heading)
 
 # Presentation-only thresholds; missing samples stay neutral.
@@ -168,20 +169,25 @@ static func performance_tint(value: float, available: bool, thresholds: Array) -
 	return palette[tier]
 
 static func profile_stat(ui, parent: Control, title: String, value: String, tint: Color) -> void:
+	var tile := PanelContainer.new()
+	tile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var skin := Layout.surface(Color("#102131").lerp(tint,0.07),Color("#274154").lerp(tint,0.33),7)
+	skin.border_width_left=3
+	for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]: skin.set_content_margin(side,8)
+	tile.add_theme_stylebox_override("panel",skin)
+	parent.add_child(tile)
 	var column := VBoxContainer.new()
-	column.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	column.add_theme_constant_override("separation",3)
-	parent.add_child(column)
-	var caption := label(ui,column,title,11,MUTED)
+	column.add_theme_constant_override("separation",2)
+	tile.add_child(column)
+	var caption := label(ui,column,title,11,MUTED,true)
 	caption.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	var number := label(ui,column,value,29 if ui.get_viewport_rect().size.y>=820.0 else 23,tint,true)
+	var number := label(ui,column,value,26 if ui.get_viewport_rect().size.y>=820.0 else 22,tint,true)
 	emphasize(number)
-	Editorial.cell(number,tint,0,false,true)
 
 static func profile_rule(parent: Control, vertical: bool=false) -> void:
 	var rule: Separator = VSeparator.new() if vertical else HSeparator.new()
 	var line := StyleBoxLine.new()
-	line.color=Color("#3a4b5e")
+	line.color=Color("#294458")
 	line.thickness=1
 	line.vertical=vertical
 	rule.add_theme_stylebox_override("separator",line)
@@ -202,7 +208,7 @@ static func official_history(played: Array) -> Array:
 		var side := int(row[ProStats.SIDE])
 		var own := int(m["score_a"] if side==0 else m["score_b"])
 		var other := int(m["score_b"] if side==0 else m["score_a"])
-		result.append({"map":str(m["map"]),"score":"%d:%d"%[own,other],"won":own>other,"kills":int(row[ProStats.K]),"deaths":int(row[ProStats.D]),"rating":float(row[ProStats.RATING]),"official_map":m})
+		result.append({"map":str(m["map"]),"score":"%d:%d"%[own,other],"won":own>other,"kills":int(row[ProStats.K]),"deaths":int(row[ProStats.D]),"rating":float(row[ProStats.RATING]),"official_map":m,"opponent":str(m["b"] if side==0 else m["a"]),"team":str(m["a"] if side==0 else m["b"])})
 	return result
 
 static func official_recent(played: Array) -> Dictionary:
@@ -280,7 +286,7 @@ static func overview_cell(ui, parent: Control, value: String, extent: float, tin
 static func overview_panel(ui, parent: Control, title: String, subtitle: String) -> VBoxContainer:
 	var panel: VBoxContainer=ui._card(parent,"","",0)
 	var frame := panel.get_parent().get_parent() as PanelContainer
-	frame.add_theme_stylebox_override("panel",Layout.surface(Color("#182431"),Color("#303e4e"),5))
+	frame.add_theme_stylebox_override("panel",Layout.surface(Color("#102131"),Color("#294459"),9))
 	var padding := panel.get_parent() as MarginContainer
 	for edge in ["left","right","top","bottom"]: padding.add_theme_constant_override("margin_"+edge,10)
 	panel.add_theme_constant_override("separation",5)
@@ -292,7 +298,7 @@ static func overview_panel(ui, parent: Control, title: String, subtitle: String)
 static func match_desk(ui, parent: Control, p: Dictionary, played: Array=[], full_history: bool=false) -> void:
 	var pro: bool=not ui.faceit_workspace
 	var history: Array=official_history(played) if pro else (p.get("history",[]) if p.get("history",[]) is Array else [])
-	var wide: bool=ui.page_scroll.size.x>=920.0
+	var wide: bool=ui.page_scroll.size.x>=1120.0 and not full_history
 	var roomy: bool=ui.get_viewport_rect().size.y>=820.0
 	var desk: BoxContainer=HBoxContainer.new() if wide else VBoxContainer.new()
 	desk.name="ProfileMatchDesk"
@@ -308,15 +314,22 @@ static func match_desk(ui, parent: Control, p: Dictionary, played: Array=[], ful
 	var chart := Graph.new()
 	chart.name="OverviewRatingTrend"
 	chart.configure("RATING_TREND",trend,PackedStringArray([localized_text(ui,"No rated matches yet","Пока нет матчей с рейтингом"),localized_text(ui,"Older → newer","Раньше → позже")]))
-	chart.custom_minimum_size.y=130 if roomy else 92
-	chart.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	chart.custom_minimum_size.y=150 if roomy else 110
 	timeline.add_child(chart)
+	if pro and not trend.is_empty():
+		var insight := HFlowContainer.new()
+		insight.add_theme_constant_override("h_separation",12)
+		timeline.add_child(insight)
+		var peak: float=float(trend.max())
+		var latest: float=float(trend[-1])
+		label(ui,insight,localized_text(ui,"LATEST","ПОСЛЕДНИЙ")+"  %.2f"%latest,13,performance_tint(latest,true,[0.85,1.0,1.15,1.35]),true)
+		label(ui,insight,localized_text(ui,"BEST IN WINDOW","ЛУЧШИЙ ЗА ПЕРИОД")+"  %.2f"%peak,13,performance_tint(peak,true,[0.85,1.0,1.15,1.35]),true)
 	var headers := HBoxContainer.new()
 	headers.add_theme_constant_override("separation",6)
-	var header_map := label(ui,headers,localized_text(ui,"MAP","КАРТА"),11,MUTED)
+	var header_map := label(ui,headers,localized_text(ui,"MAP / OPPONENT","КАРТА / СОПЕРНИК") if pro else localized_text(ui,"MAP","КАРТА"),11,MUTED,true)
 	header_map.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	overview_cell(ui,headers,localized_text(ui,"RESULT","ИТОГ"),60,MUTED)
-	overview_cell(ui,headers,"K / D",55,MUTED)
+	overview_cell(ui,headers,"K / D",68,MUTED)
 	overview_cell(ui,headers,"RTG",46,MUTED)
 	overview_cell(ui,headers,"",12,MUTED)
 	var shown:=0
@@ -332,33 +345,46 @@ static func match_desk(ui, parent: Control, p: Dictionary, played: Array=[], ful
 		var map_name := str(entry.get("map","—"))
 		var thumb := TextureRect.new()
 		thumb.texture=Art.map_art(map_name)
-		thumb.custom_minimum_size=Vector2(48,24)
+		thumb.custom_minimum_size=Vector2(60,34) if pro else Vector2(48,24)
 		thumb.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 		thumb.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		thumb.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		row.add_child(thumb)
-		var map_caption := map_name.capitalize()
-		if pro:
-			var official: Dictionary=entry["official_map"]
-			map_caption+=" · "+club_name(str(official["a"]))+" / "+club_name(str(official["b"]))
-		var name_label := label(ui,row,map_caption,13,WHITE,true)
-		name_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		var names := VBoxContainer.new()
+		names.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		names.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+		names.add_theme_constant_override("separation",1)
+		row.add_child(names)
+		var name_label := label(ui,names,map_name.capitalize(),14,WHITE,true)
 		name_label.autowrap_mode=TextServer.AUTOWRAP_OFF
 		name_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-		name_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		if pro:
+			var official: Dictionary=entry["official_map"]
+			var opponent := str(entry["opponent"])
+			var detail_row := HBoxContainer.new()
+			detail_row.add_theme_constant_override("separation",4)
+			names.add_child(detail_row)
+			detail_row.add_child(Art.view(Art.logo(opponent),Vector2(15,15)))
+			var sub := label(ui,detail_row,club_name(str(entry["team"]))+" vs "+club_name(opponent),11,MUTED)
+			sub.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			sub.autowrap_mode=TextServer.AUTOWRAP_OFF
+			sub.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+			name_label.tooltip_text=str(official["event"])+" · "+club_name(str(entry["team"]))+" vs "+club_name(opponent)
 		var result_color:=Editorial.outcome(entry)
 		var outcome:=str(entry.get("score","—"))
 		if outcome=="—" and entry.has("won"): outcome=localized_text(ui,"Win","Победа") if bool(entry["won"]) else localized_text(ui,"Loss","Поражение")
 		overview_cell(ui,row,outcome,60,result_color,true)
-		overview_cell(ui,row,"%s / %s"%[str(entry.get("kills","—")),str(entry.get("deaths","—"))],55,WHITE)
+		overview_cell(ui,row,"%s / %s"%[str(entry.get("kills","—")),str(entry.get("deaths","—"))],68,WHITE)
 		var rating: Variant=entry.get("rating")
 		var valid_rating: bool=(rating is int or rating is float) and is_finite(float(rating)) and float(rating)>=0.0
-		overview_cell(ui,row,"%.2f"%float(rating) if valid_rating else "—",46,GREEN if valid_rating and float(rating)>=1.0 else WHITE,true)
+		overview_cell(ui,row,"%.2f"%float(rating) if valid_rating else "—",46,performance_tint(float(rating) if valid_rating else 0.0,valid_rating,[0.85,1.0,1.15,1.35]),true)
 		if pro: _wrap_official(ui,table,row,entry,i)
 		else: MatchDetails.wrap(ui,table,row,p,entry,i)
 		var button:=table.get_child(-1) as Button
 		button.name="ProfileOverviewMatch%d"%i
-		button.custom_minimum_size.y=32
+		button.custom_minimum_size.y=46 if pro else 32
+		if pro:
+			button.tooltip_text=str(entry["official_map"]["event"])+" · "+club_name(str(entry["team"]))+" vs "+club_name(str(entry["opponent"]))
 		button.add_theme_stylebox_override("normal",Editorial.row_skin(result_color,shown))
 		button.add_theme_stylebox_override("hover",Editorial.row_skin(result_color,shown,true))
 		shown+=1
@@ -367,6 +393,15 @@ static func match_desk(ui, parent: Control, p: Dictionary, played: Array=[], ful
 		var empty := label(ui,table,localized_text(ui,"No official maps recorded yet.","Официальных карт пока нет.") if pro else localized_text(ui,"No matches recorded yet.","В истории пока нет матчей."),14,WHITE,true)
 		empty.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		label(ui,table,localized_text(ui,"Results appear after an official match.","Результаты появятся после официального матча.") if pro else localized_text(ui,"Results will appear after the first recorded game.","Результаты появятся после первой записанной игры."),12,MUTED)
+	if pro and not full_history and str(ui.profile_tab)=="ATTRIBUTES" and shown>0:
+		var more: Button=ui._button(localized_text(ui,"All official maps  ›","Все ПРО-матчи  ›"),func():
+			var tabs := parent.get_parent()
+			while tabs!=null and not tabs is TabContainer: tabs=tabs.get_parent()
+			if tabs is TabContainer and tabs.get_tab_count()>2: tabs.current_tab=2
+		,false)
+		more.name="ProfileOpenProHistory"
+		style_profile_nav(more,false)
+		table.add_child(more)
 	if not pro and str(ui.profile_tab)!="FACEIT":
 		var all_matches: Button=ui._button(localized_text(ui,"Open statistics  ›","Открыть статистику  ›"),Callable(ui,"_set_profile_tab").bind("FACEIT"),false)
 		all_matches.name="ProfileOverviewStatistics"
@@ -385,13 +420,13 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	var panel: VBoxContainer = ui._card(parent,"","",0)
 	panel.name = "ProfileIdentity"
 	var identity_frame := panel.get_parent().get_parent() as PanelContainer
-	var skin := Layout.surface(Color("#182431"),Color("#49647b"),8)
+	var skin := Layout.surface(Color("#102131"),Color("#397582"),10)
 	skin.border_width_top=1
 	skin.border_width_left=3
 	identity_frame.add_theme_stylebox_override("panel",skin)
 	# A single subtle backdrop, not a collection of decorative cards.
 	var gradient := Gradient.new()
-	gradient.colors=PackedColorArray([Color("#28465c"),Color("#1e3041"),Color("#182431")])
+	gradient.colors=PackedColorArray([Color("#153f49"),Color("#162b41"),Color("#101e30")])
 	gradient.offsets=PackedFloat32Array([0.0,0.42,1.0])
 	var backdrop := GradientTexture2D.new()
 	backdrop.gradient=gradient
@@ -481,7 +516,7 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	else:
 		label(ui,details,localized_text(ui,"FREE AGENT","СВОБОДНЫЙ АГЕНТ") if not bool(p.get("is_alias",false)) else localized_text(ui,"FACEIT ACCOUNT","АККАУНТ FACEIT"),12,MUTED)
 	var ovr := Attributes.overall(development)
-	var skill_label := label(ui,details,"%.1f OVR" % ovr,26,WHITE,true)
+	var skill_label := label(ui,details,"%.1f OVR" % ovr,27,color(ovr),true)
 	emphasize(skill_label)
 	if not bool(p.get("is_alias",false)):
 		var pro_level := Attributes.ProGame.level(development)
@@ -495,7 +530,7 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	rating_row.add_theme_constant_override("separation",8)
 	performance.add_child(rating_row)
 	var headline := ("%.2f RTG"%float(recent["rating"]) if int(recent["count"])>0 else "— RTG") if pro else "%d ELO"%int(p["elo"])
-	var elo_label := label(ui,rating_row,headline,34 if ui.get_viewport_rect().size.y>=820.0 else 28,CYAN if pro else Color("#edb17b"),true)
+	var elo_label := label(ui,rating_row,headline,40 if ui.get_viewport_rect().size.y>=820.0 else 32,performance_tint(float(recent["rating"]),int(recent["count"])>0,[0.85,1.0,1.15,1.35]) if pro else Color("#edb17b"),true)
 	emphasize(elo_label)
 	elo_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var right := VBoxContainer.new()
@@ -507,14 +542,19 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	rank_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	label(ui,right,"%s %d" % [localized_text(ui,"MAPS","КАРТЫ") if pro else localized_text(ui,"MATCHES","МАТЧИ"),played.size() if pro else int(p["matches"])],11,MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	profile_rule(performance)
-	section_heading(ui,performance,localized_text(ui,"LAST MATCHES","ПОСЛЕДНИЕ МАТЧИ")+" · "+str(int(recent["count"])))
+	section_heading(ui,performance,(localized_text(ui,"LAST OFFICIAL MAPS","ПОСЛЕДНИЕ ПРО-КАРТЫ") if pro else localized_text(ui,"LAST MATCHES","ПОСЛЕДНИЕ МАТЧИ"))+" · "+str(int(recent["count"])))
 	var stats := GridContainer.new()
 	stats.name = "ProfilePerformanceMetrics"
 	stats.columns = 2 if three or not wide or ui.page_scroll.size.x<1050.0 else 4
 	stats.add_theme_constant_override("h_separation",12)
 	stats.add_theme_constant_override("v_separation",5 if ui.get_viewport_rect().size.y>=820.0 else 2)
 	performance.add_child(stats)
-	profile_stat(ui,stats,localized_text(ui,"RATING","РЕЙТИНГ"),"%.2f" % float(recent["rating"]) if float(recent["rating"])>=0 else "—",performance_tint(float(recent["rating"]),float(recent["rating"])>=0 and int(recent["count"])>0,[0.85,1.0,1.15,1.35]))
+	if pro:
+		var recent_wins := 0
+		for entry in played.slice(0,20): recent_wins+=int(ProStats.player_won(entry))
+		profile_stat(ui,stats,localized_text(ui,"W / L","П / ПОР"),"%d / %d"%[recent_wins,int(recent["count"])-recent_wins] if int(recent["count"])>0 else "—",performance_tint(float(recent["winrate"]),int(recent["count"])>0,[35.0,45.0,55.0,65.0]))
+	else:
+		profile_stat(ui,stats,localized_text(ui,"RATING","РЕЙТИНГ"),"%.2f" % float(recent["rating"]) if float(recent["rating"])>=0 else "—",performance_tint(float(recent["rating"]),float(recent["rating"])>=0 and int(recent["count"])>0,[0.85,1.0,1.15,1.35]))
 	profile_stat(ui,stats,"K/D","%.2f" % float(recent["kd"]) if int(recent["count"])>0 else "—",performance_tint(float(recent["kd"]),int(recent["count"])>0,[0.75,0.95,1.15,1.5]))
 	profile_stat(ui,stats,"ADR","%.1f" % float(recent["adr"]) if float(recent["adr"])>=0 else "—",performance_tint(float(recent["adr"]),float(recent["adr"])>=0 and int(recent["count"])>0,[55.0,70.0,85.0,105.0]))
 	profile_stat(ui,stats,localized_text(ui,"WIN RATE","ПОБЕДЫ, %"),"%.0f%%" % float(recent["winrate"]) if int(recent["count"])>0 else "—",performance_tint(float(recent["winrate"]),int(recent["count"])>0,[35.0,45.0,55.0,65.0]))
