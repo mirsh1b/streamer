@@ -129,7 +129,12 @@ static func tab_bar(ui) -> void:
 	if not ui.faceit_workspace: style_profile_nav(back,false)
 	row.add_child(back)
 	var tabs := {"ATTRIBUTES":localized_text(ui,"PROFILE","ПРОФИЛЬ"),"FACEIT":localized_text(ui,"STATISTICS","СТАТИСТИКА") if ui.faceit_workspace else localized_text(ui,"PRO STATS","ПРО-СТАТИСТИКА"),"MODES":localized_text(ui,"OTHER MODES","ДРУГИЕ РЕЖИМЫ"),"CAREER":localized_text(ui,"CAREER / CONTRACT","КАРЬЕРА / КОНТРАКТ"),"SOCIAL":localized_text(ui,"SOCIAL","ОБЩЕНИЕ"),"CHEMISTRY":localized_text(ui,"CHEMISTRY","СЫГРАННОСТЬ")}
+	var person_visible: bool=not ui.faceit_workspace or ui.profile_id=="you"
+	if not person_visible:
+		var profile: Dictionary=load("res://scripts/faceit_world.gd").profile(ui.career,ui.profile_id)
+		person_visible=load("res://scripts/link_sections.gd").faceit_connection(ui.career,profile)
 	for key in tabs:
+		if not person_visible and key in ["MODES","CAREER","CHEMISTRY"]: continue
 		# Official statistics are part of the general profile, not a duplicate page.
 		if not ui.faceit_workspace and key=="FACEIT":
 			continue
