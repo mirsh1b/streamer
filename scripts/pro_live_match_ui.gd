@@ -323,13 +323,13 @@ static func _team_card(ui,parent: Control,result: Dictionary,session: Dictionary
 	identity.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	heading.add_child(identity)
 	var columns: Array=[
-		["K/D/A","Убийства / смерти / ассисты",68],
-		["RTG","Рейтинг игрока",46],
-		["ADR","Средний урон за раунд",43],
-		["KAST","Раунды с вкладом",44],
-		["HS","Доля убийств в голову",39],
-		["OP","Первые дуэли: победы / поражения",34],
-		["CL","Выигранные клатчи",30]
+		["K/D/A","Убийства / смерти / ассисты" if ui.ui_language=="ru" else "Kills / deaths / assists",68],
+		["RTG","Рейтинг игрока" if ui.ui_language=="ru" else "Player rating",46],
+		["ADR","Средний урон за раунд" if ui.ui_language=="ru" else "Average damage per round",43],
+		["KAST","Раунды с убийством, ассистом, выживанием или разменом" if ui.ui_language=="ru" else "Rounds with kill, assist, survival or trade",44],
+		["HS","Доля убийств в голову" if ui.ui_language=="ru" else "Headshot percentage",39],
+		["OP","Первые дуэли: победы / поражения" if ui.ui_language=="ru" else "Opening duels won / lost",34],
+		["CL","Выигранные клатчи" if ui.ui_language=="ru" else "Clutches won",30]
 	]
 	for spec in columns:
 		var header:=_label(null,heading,str(spec[0]),8,FAINT,true)
@@ -443,7 +443,9 @@ static func _killfeed(ui,parent: Control,result: Dictionary) -> void:
 		var winner_side:=0 if str(latest.get("winner",""))=="YOU" else 1
 		var winner_tint: Color=HOME if winner_side==0 else AWAY
 		var recap:=PanelContainer.new()
-		recap.add_theme_stylebox_override("panel",_skin(Color("#172333"),winner_tint,7,true))
+		var recap_style:=_skin(Color("#172333"),winner_tint,7,true)
+		recap_style.set_content_margin_all(6)
+		recap.add_theme_stylebox_override("panel",recap_style)
 		box.add_child(recap)
 		var recap_row:=_h(recap,7)
 		var round_number:=int(latest.get("number",rounds.size()))
@@ -484,7 +486,9 @@ static func _killfeed(ui,parent: Control,result: Dictionary) -> void:
 		var target_name:=str(board[target].get("name","—")) if target>=0 and target<board.size() else "—"
 		var tile:=PanelContainer.new()
 		tile.custom_minimum_size=Vector2(172,50)
-		tile.add_theme_stylebox_override("panel",_skin(Color("#172434"),event_tint,6,true))
+		var event_style:=_skin(Color("#172434"),event_tint,6,true)
+		event_style.set_content_margin_all(6)
+		tile.add_theme_stylebox_override("panel",event_style)
 		flow.add_child(tile)
 		var body:=_v(tile,1)
 		var top:=_h(body,4)
@@ -503,7 +507,8 @@ static func _killfeed(ui,parent: Control,result: Dictionary) -> void:
 			body.add_child(_label(null,body,weapon,8,FAINT,false))
 			tile.tooltip_text=weapon+" · "+actor_name+" → "+target_name
 	if count==0:
-		var empty:=_label(null,box,"Первые события появятся после завершения раунда." if ru else "Round events will appear here after the first round.",10,MUTED,false)
+		var empty_text:="Первые события появятся после завершения раунда." if ru else "Round events will appear here after the first round."
+		var empty:=_label(null,box,empty_text,10,MUTED,false)
 		box.add_child(empty)
 
 static func _timeline(ui,parent: Control,result: Dictionary) -> void:
@@ -539,7 +544,9 @@ static func _timeline(ui,parent: Control,result: Dictionary) -> void:
 		var tint: Color=HOME if won else AWAY
 		var tile:=PanelContainer.new()
 		tile.custom_minimum_size=Vector2(43,38)
-		tile.add_theme_stylebox_override("panel",_skin(Color(tint.r,tint.g,tint.b,0.13),tint,5,false))
+		var round_style:=_skin(Color(tint.r,tint.g,tint.b,0.13),tint,5,false)
+		round_style.set_content_margin_all(3)
+		tile.add_theme_stylebox_override("panel",round_style)
 		var side_text:=str(entry.get("side",""))
 		tile.tooltip_text="R%d · %s · %d:%d · %s" % [i+1,side_text,int(entry.get("our_score",0)),int(entry.get("enemy_score",0)),str(entry.get("note",""))]
 		flow.add_child(tile)
