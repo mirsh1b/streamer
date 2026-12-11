@@ -890,6 +890,18 @@ const LinkChannels = preload("res://scripts/link_channel_store.gd")
 const TrainingPlan = preload("res://scripts/npc_training_plan.gd")
 const DarknetDuo = preload("res://scripts/darknet_duo.gd")
 
+# Validate all stamped NPC slots before any player or world counters change.
+static func matches_npc_sessions(career: Dictionary, lobby: Dictionary) -> bool:
+	if not lobby.has(MatchIdentity.KEY): return true
+	for side in ["ours","theirs"]:
+		for member in lobby.get(side,[]):
+			if not member is Dictionary: return false
+			var id := str(member.get("id",""))
+			if id=="you": continue
+			var person := RosterLookup.active(career.get("faceit_players",[]),Accounts.owner_id(id))
+			if not MatchIdentity.matches_npc(career,lobby,id,person): return false
+	return true
+
 static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionary, simulate_background: bool = true) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
@@ -1259,10 +1271,13 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 	var delta := int(result["elo_delta"])
 	var teams := [[], []]
 	var records := {}
+	var lobby: Dictionary = result.get("lobby",{})
+	if not result.get("scoreboard") is Array or result["scoreboard"].size()!=10: return false
 	for row in result["scoreboard"]:
-		var id := str(row["id"])
+		if not row is Dictionary or not row.get("team") in [0,1]: return false
+		var id := str(row.get("id",""))
 		var owner := Accounts.owner_id(id)
-		if not by_id.has(owner): return false
+		if not by_id.has(owner) or not MatchIdentity.matches_npc(career,lobby,id,by_id[owner]): return false
 		var record: Dictionary = Accounts.alias_record(career,id) if id!=owner else by_id[owner]
 		if record.is_empty() or records.has(owner): return false
 		records[owner] = record

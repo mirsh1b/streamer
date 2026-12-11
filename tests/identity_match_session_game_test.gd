@@ -127,6 +127,12 @@ func _match() -> void:
 	var evidence: Dictionary=Session.call("for_archive",second,card["scoreboard"])
 	check(evidence.size()==10,"all ten match rows retain evidence")
 	if not overlay:
+		check(World.call("matches_npc_sessions",c,job["lobby"]),"all stamped NPC accounts valid before settlement")
+		var changed: Dictionary=c.duplicate(true)
+		changed["faceit_players"][0]["faceit_account_uid"]="replacement_uid"
+		var unchanged: Dictionary=changed.duplicate(true)
+		check(not World.call("settle_live",changed,second,21,0),"reject live match with replaced account")
+		check(changed==unchanged,"rejected live settlement leaves career unchanged")
 		var batch=Batch.new()
 		batch.worker_limit=1
 		var results: Array=batch.run([job])

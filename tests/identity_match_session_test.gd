@@ -42,6 +42,15 @@ func _initialize() -> void:
 	Session.freeze(c,lobby,[you,alias],[primary,loan])
 	check(lobby[Session.KEY].size()==4 and lobby["map"]=="MIRAGE","capture both teams without modifying simulation input")
 	check(Session.matches_human(c,lobby),"unchanged session valid")
+	check(Session.matches_npc(c,lobby,"npc_0003",primary),"unchanged NPC primary valid")
+	var alt_person := {"id":"npc_0001"}
+	check(Session.matches_npc(c,lobby,"npc_alt_0001_1",alt_person),"unchanged NPC alias valid")
+	c["faceit_accounts"]["npc"]["npc_alt_0001_1"]["account_uid"]="replacement"
+	check(not Session.matches_npc(c,lobby,"npc_alt_0001_1",alt_person),"recycled alias rejected")
+	c["faceit_accounts"]["npc"]["npc_alt_0001_1"]["account_uid"]="bought_npc"
+	check(not Session.matches_npc(c,lobby,"npc_0003",{"id":"npc_0003","faceit_account_uid":"replacement"}),"recycled primary rejected")
+	check(not Session.matches_npc(c,lobby,"npc_0003",{"id":"npc_0003","faceit_no_account":true}),"accountless primary rejected")
+	check(Session.matches_npc(c,{},"npc_0003",primary),"legacy NPC match accepted")
 	c["faceit_accounts"]["own"]["main"]["account_uid"]="replacement"
 	check(not Session.matches_human(c,lobby),"same slot replacement rejected")
 	check(Session.matches_human(c,{}),"legacy no-stamp lobby preserves old behavior")

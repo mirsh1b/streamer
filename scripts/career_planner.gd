@@ -257,7 +257,8 @@ static func step(c: Dictionary, advance: Callable) -> String:
 					# Same game-time reservation used by the manual calendar. Long
 					# overtime is compressed into its reserved 90-minute slot.
 					await advance.call(mini(duration,10+2*result["rounds"].size()),true,excluded)
-					Progress.apply_faceit_result(c,lobby,result)
+					if not Progress.apply_faceit_result(c,lobby,result):
+						return "WAIT"
 					Calendar.record(c,"FACEIT",start,"%s  %d:%d" % [result["map"],result["our_score"],result["enemy_score"]])
 					return "FACEIT"
 				# No viable lobby: don't charge energy or invent a result.

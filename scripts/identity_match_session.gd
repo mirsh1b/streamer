@@ -86,6 +86,23 @@ static func matches_human(c: Dictionary, lobby: Dictionary) -> bool:
 	var uid := _id(current.get("account_uid","faceit_you_"+slot))
 	return not row.is_empty() and not slot.is_empty() and not current.is_empty() and not uid.is_empty() and row.get("operator_id")=="you" and row.get("slot")==slot and row.get("account_uid")==uid
 
+# Never settle a stamped NPC match against a recycled account slot.
+# Read the active inventory directly; retired aliases are not settlement targets.
+static func matches_npc(c: Dictionary, lobby: Dictionary, id: String, person: Dictionary) -> bool:
+	if not lobby.has(KEY): return true
+	var row := _dict(_dict(lobby.get(KEY)).get(id))
+	var operator := _alias_operator(id) if id.begins_with("npc_alt_") else id
+	if operator.is_empty() or person.is_empty() or person.get("id")!=operator or person.has("retired_day"): return false
+	var uid := ""
+	if id.begins_with("npc_alt_"):
+		var current := _dict(_dict(_dict(c.get("faceit_accounts")).get("npc")).get(id))
+		if current.is_empty() or current.get("owner")!=operator: return false
+		uid=_id(current.get("account_uid",id))
+	else:
+		if not id.begins_with("npc_") or bool(person.get("faceit_no_account",false)): return false
+		uid=_id(person.get("faceit_account_uid","faceit_primary_"+id))
+	return not uid.is_empty() and row.get("operator_id")==operator and row.get("slot")==id and row.get("account_uid")==uid
+
 # Only copy rows for actual participants. Never derive historical identity
 # from current inventory, including old and compacted prehistory matches.
 static func for_archive(result: Dictionary, board: Array) -> Dictionary:

@@ -21,10 +21,14 @@ const RankedPsychology = preload("res://scripts/npc_parties.gd")
 
 
 # Called only by the match room after claiming the completion.
-static func apply_faceit_result(career: Dictionary, pending_lobby: Dictionary, result: Dictionary) -> void:
-	if not MuseumAccounts.matches_session(career, pending_lobby):
+static func apply_faceit_result(career: Dictionary, pending_lobby: Dictionary, result: Dictionary) -> bool:
+	if not MuseumAccounts.matches_session(career, pending_lobby) or not FaceitWorld.matches_npc_sessions(career,pending_lobby):
 		push_warning("Ignoring FACEIT result for a different or missing account.")
-		return
+		# Preserve rejected results for diagnosis, never in the played-match history.
+		var recovery: Array = career.get("recovery_faceit_results",[]) if career.get("recovery_faceit_results",[]) is Array else []
+		recovery.append(result.duplicate(true))
+		career["recovery_faceit_results"]=recovery.slice(maxi(0,recovery.size()-20))
+		return false
 	# A completed match spends the one-shot warm-up; simulation previews do not.
 	Form.clear_dm_warmup(career)
 	FaceitRules.sync_season(career)
@@ -86,6 +90,7 @@ static func apply_faceit_result(career: Dictionary, pending_lobby: Dictionary, r
 		var service=load("res://scripts/darknet_service.gd")
 		service.record_match(career,result)
 	PersonalNewsData.capture(career)
+	return true
 
 # Shared permanent training settlement for manual and scheduled activities.
 static func apply_training(career: Dictionary, category: String) -> void:

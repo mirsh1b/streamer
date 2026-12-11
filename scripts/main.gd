@@ -2826,7 +2826,15 @@ func _finish_match(result: Dictionary) -> void:
 		return
 	# Claim completion before mutating any career counters.
 	match_busy = false
-	CareerProgress.apply_faceit_result(career, pending_lobby, result)
+	if not CareerProgress.apply_faceit_result(career, pending_lobby, result):
+		SharedQueue.release_human(career)
+		pending_lobby = {}
+		room_result = {}
+		room_open = false
+		SaveManager.stage_career(career)
+		match_status = "Матч не засчитан: аккаунт или состав изменился." if ui_language=="ru" else "Match not settled: account or roster changed."
+		_show_page("FACEIT")
+		return
 	PartySessions.record_match(career,pending_lobby.get("party_ids",[]),int(result["our_score"])>int(result["enemy_score"]))
 	SharedQueue.release_human(career)
 	DM.review_program(career,MatchAnalysis.analyze(result))
