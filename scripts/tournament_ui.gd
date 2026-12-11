@@ -90,6 +90,7 @@ static func build(ui) -> void:
 			row.add_child(Art.view(Art.logo(tag), Vector2(32,32)))
 			var team_link: Button=ui._button(str(team["name"])+"  ↗",Callable(ui,"_open_club_page").bind(tag),false)
 			team_link.name="TournamentTeam_"+tag
+			team_link.disabled=ui.match_busy or ui.activity_busy or ui.planner_running or ui.role_selecting or ui.room_open or ui.dm_waiting
 			team_link.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			team_link.alignment=HORIZONTAL_ALIGNMENT_LEFT
 			team_link.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
