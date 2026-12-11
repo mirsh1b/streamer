@@ -54,7 +54,8 @@ static func team(tag: String, c: Dictionary = {}) -> Dictionary:
 	if not c.is_empty():
 		_world_script().ensure_world(c)
 		_market_script().state(c)
-	var divisions: Array = GameData.scene_rosters() if c.is_empty() else _life_script().scene(c)
+		return _life_script().scene_team(c,tag)
+	var divisions: Array = GameData.scene_rosters()
 	for tier in divisions:
 		for entry in tier["teams"]:
 			if str(entry["tag"]) == tag:

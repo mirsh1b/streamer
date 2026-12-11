@@ -165,32 +165,51 @@ static func club_players(c: Dictionary, tag: String) -> Array:
 			out.append(by_id[id])
 	return out
 
+# Hydrate only the requested club with exactly the same live roster rules as
+# the full scene. Never cache lineups across maps: injuries/form can change.
+static func _scene_club(c: Dictionary,club: Dictionary,s: Dictionary,by_id: Dictionary) -> void:
+	var roster: Array=[]
+	for id in s["clubs"].get(str(club["tag"]),{}).get("roster",[]):
+		if by_id.has(id): roster.append(by_id[id])
+	if roster.size()<5: return
+	if not c.get("club_market",{}).is_empty():
+		roster=Market.lineup(c,str(club["tag"]),false)
+		if roster.is_empty(): return
+	else:
+		roster.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return strength(a)>strength(b))
+		roster=roster.slice(0,5)
+	var names: Array=[]
+	var ids: Array=[]
+	var total:=0.0
+	for p in roster:
+		names.append(p["name"])
+		ids.append(p["id"])
+		total+=strength(p)
+	club["players"]=names
+	club["player_ids"]=ids
+	club["star"]=names[0]
+	club["rating"]=clampi(roundi(total/5.0),0,100)
+
 static func scene(c: Dictionary) -> Array[Dictionary]:
-	var divisions := Data.scene_rosters()
+	var divisions:=Data.scene_rosters()
+	var s:=ensure(c)
+	var by_id:=index(c)
 	for division in divisions:
 		for club in division["teams"]:
-			var roster := club_players(c, str(club["tag"]))
-			if roster.size() < 5:
-				continue
-			if not c.get("club_market",{}).is_empty():
-				roster = Market.lineup(c,str(club["tag"]),false)
-				if roster.is_empty():
-					continue
-			else:
-				roster.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return strength(a) > strength(b))
-				roster = roster.slice(0,5)
-			var names: Array = []
-			var ids: Array = []
-			var total := 0.0
-			for p in roster:
-				names.append(p["name"])
-				ids.append(p["id"])
-				total += strength(p)
-			club["players"] = names
-			club["player_ids"] = ids
-			club["star"] = names[0]
-			club["rating"] = clampi(roundi(total / 5.0), 0, 100)
+			_scene_club(c,club,s,by_id)
 	return divisions
+
+# The match engine needs one team, not the entire league presentation.
+static func scene_team(c: Dictionary,tag: String) -> Dictionary:
+	for division in Data.scene_rosters():
+		for club in division["teams"]:
+			if str(club["tag"])!=tag: continue
+			_scene_club(c,club,ensure(c),index(c))
+			club["tier"]=division["tier"]
+			club["threshold"]=division["threshold"]
+			return club
+	return {}
+
 
 static func _link(a: Dictionary, b: Dictionary, delta: int) -> void:
 	var aid := str(a["id"])

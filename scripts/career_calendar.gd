@@ -270,6 +270,7 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			sync_sleep_debt(c)
 		remaining -= step
 		if int(s["minute"]) == CUP_TIME:
+			var evening_started := Time.get_ticks_usec()
 			var start := stamp(c)
 			var before := int(ContractData.state(c)["matches"])
 			var amateur_reserve := AmateurCircuit.player_reserve(c,int(c["day"]))
@@ -280,9 +281,18 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 				await Cups.advance(c,allowed,tree)
 			else:
 				Cups.advance(c, allowed)
+			var club_us := Time.get_ticks_usec()-evening_started
+			var amateur_started := Time.get_ticks_usec()
 			var amateur_event := AmateurCircuit.current(c)
 			var amateur_occupied: Array = amateur_event.get("reserved",{}).keys() if int(amateur_event.get("day",-1))==int(c["day"]) else []
 			var amateur_played := AmateurCircuit.advance(c,allowed)
+			var amateur_us := Time.get_ticks_usec()-amateur_started
+			if not profile.is_empty():
+				profile["club_evening_us"]=int(profile.get("club_evening_us",0))+club_us
+				profile["amateur_evening_us"]=int(profile.get("amateur_evening_us",0))+amateur_us
+			# One diagnostic per slow evening, not per frame or match.
+			if club_us+amateur_us>=150000:
+				print("CLOCK_SLOW 18:00 day=%d club_ms=%.1f amateur_ms=%.1f"%[int(c["day"]),float(club_us)/1000.0,float(amateur_us)/1000.0])
 			var played := maxi(0, int(ContractData.state(c)["matches"]) - before) + amateur_played
 			if played > 0:
 				add_energy(c, -MATCH_ENERGY * played)

@@ -23,6 +23,15 @@ func _initialize() -> void:
 			expected_tags[str(team["tag"])] = true
 	var rankings := Cups.rankings(c)
 	assert(rankings.size() == expected_tags.size())
+	# Targeted team hydration must match the full live scene, including roster
+	# IDs, team strength, tier and threshold. Do not cache stale lineups.
+	var life := preload("res://scripts/living_world.gd")
+	for division in life.scene(c):
+		for team in division["teams"]:
+			var expected: Dictionary=team.duplicate(true)
+			expected["tier"]=division["tier"]
+			expected["threshold"]=division["threshold"]
+			assert(Pro.team(str(team["tag"]),c)==expected,"Targeted lookup differs for "+str(team["tag"]))
 	for row in rankings:
 		assert(expected_tags.erase(str(row["tag"])), "Missing or duplicate club in rankings.")
 	assert(expected_tags.is_empty())
