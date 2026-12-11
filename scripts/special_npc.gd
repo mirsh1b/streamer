@@ -247,6 +247,7 @@ static func daily_post(p: Dictionary,day: int) -> void:
 	var stage:=arc_stage(elapsed)
 	var state: Dictionary=p.get("arthas_feed",{}) if p.get("arthas_feed",{}) is Dictionary else {}
 	var posts: Array=state.get("posts",[]) if state.get("posts",[]) is Array else []
+	var match_ref: Dictionary={}
 	var kind:=""
 	var ru:=""
 	var en:=""
@@ -262,6 +263,11 @@ static func daily_post(p: Dictionary,day: int) -> void:
 		var aftermath:=elapsed>=ARC_DAYS
 		if gap>=(42 if aftermath else 21) and _recent_grief(history,day):
 			kind="MATCH_REACTION"
+			for i in range(history.size()-1,-1,-1):
+				var record: Variant=history[i]
+				if record is Dictionary and _recent_grief([record],day):
+					match_ref=record
+					break
 			ru="В катке снова был намеренный саботаж. Лучше закончу на сегодня." if aftermath else "Ну вот опять. Чел в моей тиме специально руинит. Заебали эти любители внимания. Можно просто сыграть нормально?"
 			en="Another game with deliberate sabotage. Better call it a day." if aftermath else "Here we go again. Someone on my team is deliberately throwing. Sick of these attention seekers. Can we just play a normal game?"
 			if not aftermath:
@@ -288,7 +294,7 @@ static func daily_post(p: Dictionary,day: int) -> void:
 		var serial:=int(state.get("serial",0))+1
 		state["serial"]=serial
 		state["last_day"]=day
-		posts.append({"serial":serial,"day":day,"kind":kind,"text":ru,"text_en":en,"ovr":float(p.get("skill",89.0)),"elo":int(p.get("elo",START_ELO))})
+		posts.append({"profile_match_id":str(match_ref.get("profile_match_id","")),"prehistory_id":str(match_ref.get("prehistory_id","")),"serial":serial,"day":day,"kind":kind,"text":ru,"text_en":en,"ovr":float(p.get("skill",89.0)),"elo":int(p.get("elo",START_ELO))})
 		while posts.size()>POST_LIMIT: posts.pop_front()
 	state["posts"]=posts
 	p["arthas_feed"]=state
