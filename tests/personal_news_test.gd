@@ -122,7 +122,7 @@ func _run() -> void:
 	_select_filter(body,"ALL")
 	await process_frame
 	var layout := body.find_child("NewsroomLayout",true,false)
-	assert(layout is HBoxContainer)
+	assert(layout is BoxContainer,"Newsroom must use a horizontal or vertical responsive layout")
 	var selection_buttons := body.find_children("NewsSelect*","Button",true,false)
 	assert(not selection_buttons.is_empty())
 	for item in selection_buttons:

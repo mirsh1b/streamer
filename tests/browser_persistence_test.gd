@@ -148,7 +148,7 @@ func _run() -> void:
 	assert(loaded["pinned"]==["faceit","cs-updates"])
 	var corrupted := {"version":1,"order":["aim","faceit","faceit","unknown"],"tabs":{"aim":{"history":[{"page":"AIM","workspace":false,"fields":{"aim_mode":"BOGUS","match_busy":true,"aim_history_page":-10}}],"index":9999},"faceit":{"history":[{"page":"TRAINING","workspace":true,"fields":{}}],"index":0}}}
 	var repaired := Browser.sanitize_memory(corrupted)
-	assert(repaired["order"]==["aim"])
+	assert(repaired["order"]==["home","aim"] and repaired["tabs"].has("home"))
 	var fields: Dictionary = repaired["tabs"]["aim"]["history"][0]["fields"]
 	assert(not fields.has("aim_mode") and not fields.has("match_busy") and int(fields["aim_history_page"])==0)
 	assert(Browser.sanitize_memory({"version":1,"tabs":null,"order":[]}).is_empty())
