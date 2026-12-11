@@ -124,14 +124,14 @@ func _run() -> void:
 		next+=60
 	assert(delivered,"A deferred question should receive one eventual reply during available attention windows")
 	var thread := D.thread_messages(saved,id)
-	var original: Dictionary={}
+	var outgoing_message: Dictionary={}
 	var reply: Dictionary={}
 	for message in thread:
 		if int(message.get("serial",-1))==sent_serial and message.get("source","")=="PLAYER":
-			original=message
+			outgoing_message=message
 		elif int(message.get("reply_to_serial",-2))==sent_serial and message.get("source","")=="DIRECT":
 			reply=message
-	assert(not original.is_empty() and not reply.is_empty() and original.get("delivery","")=="READ")
+	assert(not outgoing_message.is_empty() and not reply.is_empty() and outgoing_message.get("delivery","")=="READ")
 	assert(int(D.bond(saved,id)["trust"])==before)
 	assert(D.unread(saved,id)==1)
 	D.mark_read(saved,id)
