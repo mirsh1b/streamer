@@ -4755,17 +4755,13 @@ func _advance_planner_clock(minutes: int, occupied: bool = false, extra_excluded
 
 
 func _advance_live_segment(start: int, minutes: int, excluded: Array, tree: SceneTree = null) -> void:
+	# Calendar.advance already advanced DM and appended its occupied NPC IDs
+	# to this segment's exclusions before dispatching the LIVE world callback.
 	var started := Time.get_ticks_usec()
-	var dm_occupied := DM.advance(career,start,minutes,excluded)
-	if planner_running:
-		planner_profile["dm_us"] = int(planner_profile.get("dm_us",0))+Time.get_ticks_usec()-started
-	started = Time.get_ticks_usec()
-	var reserved := excluded.duplicate()
-	reserved.append_array(dm_occupied)
 	if tree != null:
-		await live_world.advance(career,start,minutes,reserved,tree)
+		await live_world.advance(career,start,minutes,excluded,tree)
 	else:
-		live_world.advance(career,start,minutes,reserved)
+		live_world.advance(career,start,minutes,excluded)
 	if planner_running:
 		planner_profile["live_us"] = int(planner_profile.get("live_us",0))+Time.get_ticks_usec()-started
 
