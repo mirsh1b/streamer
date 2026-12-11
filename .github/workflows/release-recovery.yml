@@ -36,6 +36,9 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
+      RECOVERY_EVENT_NAME: ${{ github.event_name }}
+      RECOVERY_TRIGGER_WORKFLOW: ${{ github.event.workflow_run.name || '' }}
+      RECOVERY_TRIGGER_CONCLUSION: ${{ github.event.workflow_run.conclusion || '' }}
     steps:
       - uses: actions/checkout@v4
         with:
