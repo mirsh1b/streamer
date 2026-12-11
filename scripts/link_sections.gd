@@ -908,6 +908,7 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	else:
 		label(face,loc(ui,"FACEIT не привязан","FACEIT not linked"),14,MUTED)
 	_mode_connections(ui,other_modes,id,p)
+	if LinkConnections.npc_connected(p) and Accounts.signed_in(ui.career): _guide_personal(ui,parent,id)
 	var bio_data: Dictionary=load("res://scripts/player_bio.gd").describe(p,str(ui.ui_language))
 	var bio_text := str(bio_data.get("text","")).strip_edges()
 	if not bio_text.is_empty() and str(bio_data.get("kind",""))!="PRIVATE":
@@ -1848,3 +1849,51 @@ static func _guide_action_cards(ui, parent: Control) -> void:
 			values.add_child(cell)
 			label(cell,item[j+2],23,Color("#9dcc9a") if item[j+2]!="0" else MUTED)
 			label(cell,[loc(ui,"Доверие","Trust"),loc(ui,"Сыгранность","Chemistry"),loc(ui,"Напряжение","Tension")][j],12,MUTED)
+
+
+static func _guide_personal(ui, parent: Control, id: String) -> void:
+	var social: Dictionary=Rules.social(ui.career)
+	var friend: bool=id in social.get("friends",[])
+	var blocked: bool=id in social.get("blocked",[])
+	var muted: bool=id in social.get("muted",[])
+	var bond: Dictionary=social.get("bonds",{}).get(id,{})
+	var card := _identity_card(parent,RED)
+	chip(card,loc(ui,"ЛИЧНАЯ ПОДСКАЗКА","PERSONAL GUIDE"),RED)
+	label(card,loc(ui,"Как развивать знакомство","Build your relationship"),22)
+	label(card,loc(ui,"Только для тебя · текущий аккаунт FACEIT","Only you · current FACEIT account"),12,MUTED)
+	if blocked or muted:
+		label(card,loc(ui,"Общение ограничено настройками контакта.","Communication is restricted by contact settings."),15,RED)
+		return
+	if bond.is_empty() and not friend:
+		label(card,loc(ui,"Пока нет истории отношений. Начни с обычного знакомства или совместной игры.","No relationship history yet. Start with a conversation or a shared game."),15)
+	else:
+		var trust := clampi(int(bond.get("trust",40)),0,100)
+		var chemistry := clampi(int(bond.get("chemistry",0)),0,100)
+		var tension := clampi(int(bond.get("tension",0)),0,100)
+		var metrics := columns(ui,card)
+		for entry in [[loc(ui,"Доверие","Trust"),trust,CYAN],[loc(ui,"Сыгранность","Chemistry"),chemistry,PURPLE],[loc(ui,"Напряжение","Tension"),tension,RED]]:
+			var tile := panel(metrics,Color("#191f2d"))
+			label(tile,entry[0],13,MUTED)
+			label(tile,"%d / 100"%entry[1],24,entry[2])
+			var bar := ProgressBar.new()
+			bar.max_value=100
+			bar.value=entry[1]
+			bar.show_percentage=false
+			bar.custom_minimum_size.y=7
+			var fill := StyleBoxFlat.new()
+			fill.bg_color=entry[2]
+			fill.set_corner_radius_all(4)
+			bar.add_theme_stylebox_override("fill",fill)
+			tile.add_child(bar)
+		var advice := loc(ui,"Поддерживай контакт и играй вместе без конфликтов.","Stay in touch and play together without conflict.")
+		if tension>=40:
+			advice=loc(ui,"Отношения напряжены. Дай собеседнику время; если вы друзья, используй извинение при конфликте.","Relations are strained. Give them time; if you are friends, use the apology action after conflict.")
+		elif not friend:
+			advice=loc(ui,"Вы пока не друзья. Общайся без давления и предложи дружбу, когда знакомство станет устойчивее.","You are not friends yet. Talk without pressure and offer friendship once rapport improves.")
+		elif trust<45:
+			advice=loc(ui,"Доверие пока невысокое. Помогают спокойное общение и совместные матчи.","Trust is still low. Calm conversations and shared matches can help.")
+		elif chemistry<40:
+			advice=loc(ui,"Развивай сыгранность через совместные матчи и обсуждение тактики.","Build chemistry through shared matches and tactical discussion.")
+		label(card,loc(ui,"РЕКОМЕНДАЦИЯ","RECOMMENDATION"),12,RED)
+		label(card,advice,15)
+	button(ui,card,loc(ui,"Открыть справочник отношений  ›","Open relationship guide  ›"),func(): ui.set_meta("LinkGuideCategory",4); ui._set_social_tab("LINK_GUIDE"),RED,true)
