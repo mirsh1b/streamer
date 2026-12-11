@@ -470,10 +470,36 @@ static func _identity_account(ui,parent: Control,slot: String,account: Dictionar
 			var badge=load("res://scripts/faceit_level_badge.gd")
 			stats.add_child(badge.make(int(elo),ui.ui_language=="ru",24.0))
 	label(stats,(str(int(elo))+" ELO" if elo is int or elo is float else "— ELO")+"  ·  "+(str(int(matches)) if matches is int or matches is float else "—")+" "+loc(ui,"матчей","matches"),12,MUTED)
-	var status:=HBoxContainer.new()
+	var status:=HFlowContainer.new()
+	status.add_theme_constant_override("h_separation",5)
 	card.add_child(status)
 	chip(status,loc(ui,"ПРИВЯЗАН","CONNECTED") if connected else loc(ui,"НЕ ПРИВЯЗАН","NOT CONNECTED"),CYAN if connected else MUTED)
 	if active: chip(status,loc(ui,"ВХОД ВЫПОЛНЕН","SIGNED IN"),Color("#8cdfaf"))
+	if connected: chip(status,loc(ui,"ПРИВАТНО","PRIVATE"),PURPLE)
+	var wins: Variant=Accounts.value(c,slot,"wins",null)
+	var losses: Variant=Accounts.value(c,slot,"losses",null)
+	if (wins is int or wins is float) and (losses is int or losses is float) and float(wins)>=0.0 and float(losses)>=0.0 and float(wins)+float(losses)>0.0:
+		var ratio: float=float(wins)/(float(wins)+float(losses))
+		var result:=HBoxContainer.new()
+		card.add_child(result)
+		var count:=label(result,loc(ui,"%d побед · %d поражений","%d wins · %d losses")%[int(wins),int(losses)],11,MUTED)
+		count.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		label(result,"%.1f%% WR"%(ratio*100.0),13,CYAN if ratio>=0.5 else RED)
+		var track:=ProgressBar.new()
+		track.max_value=1.0
+		track.step=0.0
+		track.value=ratio
+		track.show_percentage=false
+		track.custom_minimum_size.y=5
+		var rail:=style(Color("#283348"),Color("#283348"))
+		rail.set_content_margin_all(0)
+		rail.set_corner_radius_all(3)
+		var fill:=style(CYAN if ratio>=0.5 else RED,CYAN if ratio>=0.5 else RED)
+		fill.set_content_margin_all(0)
+		fill.set_corner_radius_all(3)
+		track.add_theme_stylebox_override("background",rail)
+		track.add_theme_stylebox_override("fill",fill)
+		card.add_child(track)
 	if not eligible:
 		label(card,loc(ui,"Привязка недоступна: аккаунт заблокирован для операций, временно передан или владение не подтверждено.","Connection unavailable: account is locked, loaned or ownership is uncertain."),12,MUTED)
 	var action:=button(ui,card,loc(ui,"Отвязать аккаунт","Disconnect account") if connected else loc(ui,"Привязать аккаунт","Connect account"),_link_change.bind(ui,slot,uid,not connected),CYAN if connected else PURPLE,not connected and eligible and active and registered)
@@ -550,16 +576,21 @@ static func identity(ui, parent: Control) -> void:
 	var top:=HBoxContainer.new()
 	top.add_theme_constant_override("separation",14)
 	hero.add_child(top)
-	top.add_child(LinkVisuals.avatar(Art.avatar("link_player",avatar_index),94,accent if registered else Color.TRANSPARENT))
+	var portrait:=LinkVisuals.avatar(Art.avatar("link_player",avatar_index),94,accent if registered else Color.TRANSPARENT)
+	top.add_child(portrait)
+	var hero_photo:=portrait.get_child(0) as TextureRect
 	var info:=VBoxContainer.new()
 	info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	top.add_child(info)
-	label(info,"LINK  /  SOCIAL NETWORK",12,accent)
+	var identity_tag:=label(info,"LINK  /  SOCIAL NETWORK",12,accent)
 	var name:=label(info,str(s["nickname"]),32)
 	name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	label(info,loc(ui,"Личный профиль","Personal profile") if registered else loc(ui,"Профиль ещё не создан","Profile not registered"),14,MUTED)
 	var bio:=str(config.get("bio","")).strip_edges()
-	if not bio.is_empty(): label(info,bio.left(120),13,INK)
+	var bio_label:=label(info,bio.left(120),13,INK)
+	bio_label.visible=not bio.is_empty()
+	var preview_status:=label(info,"",11,accent)
+	preview_status.hide()
 	var inventory: Dictionary=Accounts.state(ui.career)["own"]
 	var connected:=0
 	for slot in inventory:
@@ -569,6 +600,8 @@ static func identity(ui, parent: Control) -> void:
 	root.add_child(overview)
 	_identity_metric(overview,loc(ui,"ПРИВЯЗКИ FACEIT","FACEIT CONNECTIONS"),"%d / %d"%[connected,inventory.size()],accent)
 	_identity_metric(overview,loc(ui,"СООБЩЕСТВА","COMMUNITIES"),"%d / %d"%[s["memberships"].size(),Rules.COMMUNITIES.size()],CYAN)
+	if ui.page_scroll.size.x>=780:
+		_identity_metric(overview,loc(ui,"ВИДИМОСТЬ СВЯЗЕЙ","CONNECTION VISIBILITY"),loc(ui,"Личная","Private"),PURPLE)
 	var workspace: BoxContainer=HBoxContainer.new() if ui.page_scroll.size.x>=1040 else VBoxContainer.new()
 	workspace.add_theme_constant_override("separation",12)
 	root.add_child(workspace)
@@ -582,6 +615,7 @@ static func identity(ui, parent: Control) -> void:
 	workspace.add_child(right)
 	var editor:=_identity_card(left,accent)
 	label(editor,loc(ui,"Настройка профиля","Edit profile"),22)
+	label(editor,loc(ui,"Изменения видны сразу в шапке. Сохрани, когда закончишь.","Preview changes in the header. Save when you're ready."),12,MUTED)
 	label(editor,loc(ui,"Имя LINK","LINK name"),12,MUTED)
 	var edit:=LineEdit.new()
 	edit.name="LinkIdentityName"
@@ -602,9 +636,32 @@ static func identity(ui, parent: Control) -> void:
 	palette.name="LinkIdentityAccent"
 	for title in [loc(ui,"Аметист","Amethyst"),loc(ui,"Неон","Neon"),loc(ui,"Закат","Sunset"),loc(ui,"Малина","Rose")]: palette.add_item(title)
 	palette.select(accent_index)
-	palette.item_selected.connect(func(index: int): banner.texture=_identity_banner(index))
 	input_style(palette)
 	editor.add_child(palette)
+	var swatches:=HBoxContainer.new()
+	swatches.add_theme_constant_override("separation",7)
+	editor.add_child(swatches)
+	var color_buttons: Array[Button]=[]
+	for i in range(LINK_ACCENTS.size()):
+		var swatch:=Button.new()
+		swatch.name="LinkThemeSwatch%d"%i
+		swatch.custom_minimum_size=Vector2(36,30)
+		swatch.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		swatch.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+		swatch.tooltip_text=palette.get_item_text(i)
+		for state in ["normal","hover","pressed","focus"]:
+			var skin:=style(LINK_ACCENTS[i].darkened(0.16) if state=="normal" else LINK_ACCENTS[i],LINK_ACCENTS[i].lightened(0.30))
+			skin.set_content_margin_all(2)
+			skin.set_corner_radius_all(7)
+			if state=="focus":
+				skin.draw_center=false
+				skin.set_border_width_all(2)
+			swatch.add_theme_stylebox_override(state,skin)
+		swatch.add_theme_color_override("font_color",Color("#111827"))
+		swatch.add_theme_color_override("font_hover_color",Color("#111827"))
+		swatch.pressed.connect(func(): palette.select(i); palette.item_selected.emit(i))
+		swatches.add_child(swatch)
+		color_buttons.append(swatch)
 	label(editor,loc(ui,"Аватар LINK","LINK avatar"),12,MUTED)
 	var avatars:=HBoxContainer.new()
 	editor.add_child(avatars)
@@ -616,9 +673,20 @@ static func identity(ui, parent: Control) -> void:
 	choice.add_item(loc(ui,"По умолчанию","Default"))
 	for i in range(30): choice.add_item(loc(ui,"Аватар %d","Avatar %d")%(i+1))
 	choice.select(avatar_index+1)
-	choice.item_selected.connect(func(index: int): preview.texture=Art.avatar("link_player",index-1))
 	input_style(choice)
 	avatars.add_child(choice)
+	var arrows:=HBoxContainer.new()
+	editor.add_child(arrows)
+	var prev:=button(ui,arrows,loc(ui,"‹  Предыдущий","‹  Previous"),func():
+		var index:=posmod(choice.selected-1,choice.item_count)
+		choice.select(index)
+		choice.item_selected.emit(index),accent)
+	var next:=button(ui,arrows,loc(ui,"Следующий  ›","Next  ›"),func():
+		var index:=posmod(choice.selected+1,choice.item_count)
+		choice.select(index)
+		choice.item_selected.emit(index),accent)
+	prev.alignment=HORIZONTAL_ALIGNMENT_CENTER
+	next.alignment=HORIZONTAL_ALIGNMENT_CENTER
 	var notice:=label(editor,"",12,RED)
 	notice.hide()
 	var save_profile:=func():
@@ -628,9 +696,46 @@ static func identity(ui, parent: Control) -> void:
 			notice.show()
 			return
 		Channels.state(ui.career)["profile_style"]={"accent":palette.selected,"avatar":choice.selected-1,"bio":about.text.strip_edges().left(120)}
+		root.set_meta("link_edit_dirty",false)
 		ui._save_faceit_social()
 	var save:=button(ui,editor,loc(ui,"Сохранить профиль","Save profile") if registered else loc(ui,"Создать профиль","Create profile"),save_profile,accent,true)
 	save.name="LinkIdentitySave"
+	var reset:=button(ui,editor,loc(ui,"Отменить изменения","Discard changes"),func():
+		edit.text=str(s["nickname"])
+		about.text=bio.left(120)
+		palette.select(accent_index)
+		choice.select(avatar_index+1)
+		palette.item_selected.emit(accent_index)
+		notice.hide(),MUTED)
+	reset.name="LinkIdentityReset"
+	var refresh_preview:=func():
+		var selected:=clampi(palette.selected,0,LINK_ACCENTS.size()-1)
+		var tint: Color=LINK_ACCENTS[selected]
+		var dirty:=edit.text!=str(s["nickname"]) or about.text!=bio.left(120) or selected!=accent_index or choice.selected-1!=avatar_index
+		root.set_meta("link_edit_dirty",dirty)
+		name.text=edit.text.strip_edges() if not edit.text.strip_edges().is_empty() else "—"
+		bio_label.text=about.text
+		bio_label.visible=not about.text.strip_edges().is_empty()
+		banner.texture=_identity_banner(selected)
+		var photo:=Art.avatar("link_player",choice.selected-1)
+		preview.texture=photo
+		hero_photo.texture=photo
+		identity_tag.add_theme_color_override("font_color",tint)
+		var frame:=hero.get_parent() as PanelContainer
+		var skin:=style(Color("#141d31"),tint.darkened(0.55))
+		skin.border_width_top=2
+		frame.add_theme_stylebox_override("panel",skin)
+		for i in range(color_buttons.size()): color_buttons[i].text="✓" if selected==i else ""
+		preview_status.text=loc(ui,"ПРЕДПРОСМОТР · НЕ СОХРАНЕНО","PREVIEW · UNSAVED")
+		preview_status.visible=dirty
+		preview_status.add_theme_color_override("font_color",tint)
+		save.disabled=_link_busy(ui) or (registered and not dirty)
+		reset.disabled=not dirty
+	edit.text_changed.connect(func(_value: String): refresh_preview.call())
+	about.text_changed.connect(func(_value: String): refresh_preview.call())
+	palette.item_selected.connect(func(_index: int): refresh_preview.call())
+	choice.item_selected.connect(func(_index: int): refresh_preview.call())
+	refresh_preview.call()
 	edit.text_submitted.connect(func(_value: String): 
 		if not save.disabled: save.pressed.emit())
 	var community:=_identity_card(left,CYAN)
@@ -656,7 +761,16 @@ static func identity(ui, parent: Control) -> void:
 	manage.disabled=manage.disabled or _link_busy(ui)
 	LinkVisuals.decorate(manage,"FACEIT",Color("#ff9454"),18)
 	if inventory.is_empty(): label(accounts,loc(ui,"У тебя пока нет аккаунтов FACEIT.","You have no FACEIT accounts yet."),14,MUTED)
-	for slot in inventory:
+	var ordered_slots: Array=inventory.keys()
+	ordered_slots.sort_custom(func(a,b):
+		var a_active: bool=ui._faceit_can_resume() and Accounts.active_id(ui.career)==str(a)
+		var b_active: bool=ui._faceit_can_resume() and Accounts.active_id(ui.career)==str(b)
+		if a_active!=b_active: return a_active
+		var a_connected:=_link_connected(ui.career,str(a))
+		var b_connected:=_link_connected(ui.career,str(b))
+		if a_connected!=b_connected: return a_connected
+		return str(a)<str(b))
+	for slot in ordered_slots:
 		var record: Variant=inventory[slot]
 		if record is Dictionary: _identity_account(ui,accounts,str(slot),record,registered)
 	var modes := VBoxContainer.new()
