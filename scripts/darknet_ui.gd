@@ -798,7 +798,7 @@ func _work() -> void:
 	claimed_elo_input.max_value = 5000
 	claimed_elo_input.step = 25
 	claimed_elo_input.suffix = " ELO"
-	claimed_elo_input.value = Service.player_claimed_elo_inputed_elo(c)
+	claimed_elo_input.value = Service.player_claimed_elo(c)
 	profile_box.add_child(claimed_elo_input)
 	if not registered:
 		_label(profile_box, "Ты пока не зарегистрирован в каталоге бустеров.", 15, TEXT)
@@ -813,7 +813,7 @@ func _work() -> void:
 		_label(profile_box, "Рейтинг не подтверждается. Заказчики увидят заявленный ELO, тариф и подтверждённую историю сделок.", 12, MUTED)
 		var update_button := _button(profile_box, "Обновить заявленный ELO", func(): _service_action("update_claim", str(int(claimed_elo_input.value))), true)
 		update_button.name = "DarknetBoosterUpdateElo"
-		update_button.disabled = not Service.player_can_register(c) or int(claim.value) == Service.player_claimed_elo(c)
+		update_button.disabled = not Service.player_can_register(c) or int(claimed_elo_input.value) == Service.player_claimed_elo(c)
 	if not Service.player_can_register(c):
 		_label(profile_box, "Регистрация и изменение рейтинга доступны при активном аккаунте, свободном слоте и отсутствии работы бустером, очереди или блокировки.", 11, MUTED)
 	var stats:=_flow(box)

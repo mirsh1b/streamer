@@ -548,7 +548,7 @@ static func build_team_life(ui,parent: Control,key: String,own: bool) -> void:
 			previous.custom_minimum_size.x=42
 			D.action(previous,false,D.CYAN)
 			pager.add_child(previous)
-			var page_label:=label(ui,pager,"Страница %d / %d · %d событий"%(history_page+1,page_count,history.size()),12,D.MUTED,true)
+			var page_label:=label(ui,pager,"Страница %d / %d · %d событий" % [history_page+1,page_count,history.size()],12,D.MUTED,true)
 			page_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			page_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 			var next:=ui._button("›",_change_team_history_page.bind(ui,parent,key,own,history_page+1),false)
