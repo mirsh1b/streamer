@@ -155,7 +155,7 @@ static func _invalid_post_reason(c: Dictionary,row: Dictionary,day: int) -> Stri
 	if day>int(row.get("search_deadline",row["deadline"])): return "SEARCH_EXPIRED"
 	if not Trade.eligible(c,client,day): return "CUSTOMER_UNAVAILABLE"
 	var a:=Trade.find(c,client,str(row["uid"]))
-	if a.is_empty() or bool(a["locked"]) or Trade.state(c)["listings"].has(row["uid"]): return "ACCOUNT_UNAVAILABLE"
+	if a.is_empty() or bool(a["locked"]) or Trade.state(c)["listings"].has(row["uid"]) or not Trade.can_transfer(c,client,a): return "ACCOUNT_UNAVAILABLE"
 	if int(a["data"]["elo"])!=int(row["start"]): return "ACCOUNT_CHANGED"
 	return ""
 
@@ -1032,7 +1032,7 @@ static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int
 	var debit := Wallet.wallet(c,client)
 	var credit := Wallet.wallet(c,executor)
 	var cost := int(offer["price"])
-	if a.is_empty() or a["locked"] or Trade.state(c)["listings"].has(uid) or debit.is_empty() or credit.is_empty() or cost<=0 or (not bool(offer.get("reserved",false)) and int(Market.funds(c,client)["available"])<cost): return false
+	if a.is_empty() or a["locked"] or not Trade.can_transfer(c,client,a) or Trade.state(c)["listings"].has(uid) or debit.is_empty() or credit.is_empty() or cost<=0 or (not bool(offer.get("reserved",false)) and int(Market.funds(c,client)["available"])<cost): return false
 	if not Ledger.unique_live_uid(c,uid,client,str(a["slot"])): return false
 	var base:=order_base(offer)
 	if int(a["data"]["elo"])!=int(offer["start"]) or base<=0 or cost!=Policy.quote(base,int(offer.get("budget_percent",100))): return false
@@ -1047,7 +1047,6 @@ static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int
 	var capacity_curve:=npc_capacity(c,person,day,28,Terms.distance(offer))
 	var return_meta: Dictionary={}
 	if client=="you":
-		if not Trade.can_transfer(c,client,a): return false
 		return_meta=Accounts.state(c)["own"][a["slot"]].duplicate(true)
 		return_meta.erase("data")
 		LinkConsent.strip_account_consent(return_meta)

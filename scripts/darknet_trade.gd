@@ -400,7 +400,10 @@ static func daily(c: Dictionary,day: int,excluded: Array=[]) -> void:
 	for uid in rows.keys():
 		var row: Dictionary=rows[uid]
 		var owner:=str(row["seller"])
-		if day-int(row["day"])>=EXPIRY or not eligible(c,owner,day) or find(c,owner,str(uid)).is_empty():
+		var account:=find(c,owner,str(uid))
+		# Listings created before a seller became a pro must not remain buyable.
+		# Revalidate identity protection every day, not only at publication time.
+		if day-int(row["day"])>=EXPIRY or not eligible(c,owner,day) or account.is_empty() or bool(account.get("locked",false)) or not can_transfer(c,owner,account):
 			rows.erase(uid)
 			continue
 		# Sellers adjust stale asks, but player prices are never changed.
