@@ -41,8 +41,9 @@ static func media_goal(id: String) -> Array:
 static func traits(id: String) -> Dictionary:
 	var profile := Streamers.lookup_profile(id)
 	if bool(profile.get("media_pack_v1",false)):
+		# Older/custom media profiles may omit or partially populate traits.
 		var media: Variant = profile.get("media_traits",[])
-		if media is Array and media.size()>=4 and str(media[0]) in ARCHETYPES:
+		if media is Array and media.size()>=4 and str(media[0]) in ARCHETYPES and (media[1] is int or media[1] is float) and (media[2] is int or media[2] is float) and (media[3] is int or media[3] is float):
 			return {"style":str(media[0]),"patience":clampi(int(media[1]),0,100),"sociability":clampi(int(media[2]),0,100),"ambition":clampi(int(media[3]),0,100),"curated":true}
 	var name := original_name(id)
 	var row: Array = CURATED.get(name,[])

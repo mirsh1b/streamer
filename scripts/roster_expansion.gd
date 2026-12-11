@@ -625,6 +625,7 @@ const DATA = [
 		"source_elo":0,
 		"reference_status":"FICTION",
 		"media_pack_v1":true,
+		"media_traits":["COMPETITIVE",40,62,78],
 		"account_buyer":true,
 		"occupation":"PERFORMER",
 		"occupation_label_ru":"Исполнитель",

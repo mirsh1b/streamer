@@ -15,7 +15,15 @@ func settle() -> void:
 
 func press(id: String) -> void:
 	var b := game.find_child(id,true,false) as Button
-	assert(is_instance_valid(b) and not b.disabled and b.is_visible_in_tree(),"Unavailable button: "+id)
+	# FACEIT has dedicated FaceitNav* controls; preserve career PageSection_* IDs.
+	if not is_instance_valid(b) and id.begins_with("PageSection_"):
+		var section := id.trim_prefix("PageSection_")
+		var faceit_key := {"QUEUE":"PLAY","FRIENDS":"SOCIAL"}.get(section,section)
+		b = game.find_child("FaceitNav"+str(faceit_key),true,false) as Button
+	if not is_instance_valid(b) or b.disabled or not b.is_visible_in_tree():
+		push_error("Unavailable button: "+id)
+		quit(1)
+		return
 	b.pressed.emit()
 	await settle()
 

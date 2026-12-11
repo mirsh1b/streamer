@@ -37,9 +37,11 @@ static func answer(action: String,variant: int,language: String = "ru") -> Strin
 
 static func toxicity(id: String) -> float:
 	var t := Personality.traits(id)
-	var style := str(t["style"])
+	var style := str(t.get("style","CALM"))
+	var patience := clampf(float(t.get("patience",50)),0.0,100.0)
+	var ambition := clampf(float(t.get("ambition",50)),0.0,100.0)
 	var bias := 0.22 if style=="IMPULSIVE" else (0.10 if style=="COMPETITIVE" else (-0.25 if style in ["CALM","WARM","LOYAL"] else 0.0))
-	return clampf((100.0-float(t["patience"]))/100.0*0.65+float(t["ambition"])/100.0*0.18+bias,0.0,1.0)
+	return clampf((100.0-patience)/100.0*0.65+ambition/100.0*0.18+bias,0.0,1.0)
 
 static func _rank(board: Array,side: int) -> Array:
 	var indices := []

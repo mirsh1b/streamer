@@ -295,7 +295,7 @@ static func _elo_tile(parent: Control,caption: String,value: String,tint: Color=
 	amount.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 
 static func _history_date(e: Dictionary) -> String:
-	if not number(e.get("day")): return "—"
+	if not number(e.get("day")) or int(e.get("day",0))<0: return "—"
 	var date:=Time.get_datetime_dict_from_unix_time(Calendar.EPOCH+(int(e["day"])-1)*86400)
 	return "%02d.%02d.%04d"%[date["day"],date["month"],date["year"]]
 

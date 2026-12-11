@@ -356,8 +356,9 @@ static func _talent_schema(data: Dictionary, profile: Dictionary, identity: Stri
 				current_value = float(legend["start"][i]) if not legend.is_empty() else clampf(float(reference["base"])+float(role_bias[i])+rng.randf_range(-2.0,2.0),1.0,94.0)
 			if not star.is_empty() and not bool(data.get("signature_initialized_v3",false)):
 				var years := float(data.get("age",22))
-				if Birthdays.DATES.has(id):
-					years=float(1-Birthdays.birth_day(id,EPOCH))/YEAR_DAYS
+				var birth_day := Birthdays.birth_day(id,EPOCH)
+				if birth_day>0:
+					years=float(1-birth_day)/YEAR_DAYS
 				# These are established real-world reference profiles, not raw rookies.
 				var age_penalty := maxf(0.0,years-29.0)*1.5
 				current_value = maxf(current_value,float(star["start"][i])-age_penalty)
@@ -792,14 +793,15 @@ static func _apply_reference_birth(data: Dictionary, profile: Dictionary, identi
 	if id in Birthdays.UNKNOWN:
 		data["birth_reference_quality"] = "UNVERIFIED AGE"
 		return
-	if not Birthdays.DATES.has(id):
+	var birth_day := Birthdays.birth_day(id,EPOCH)
+	if birth_day<=0:
 		return
-	var reference := str(Birthdays.DATES[id])
-	if str(data.get("birth_reference_v1","")) == reference and int(data["birth_day"])==Birthdays.birth_day(id,EPOCH):
+	var reference := str(birth_day)
+	if str(data.get("birth_reference_v1","")) == reference and int(data["birth_day"])==birth_day:
 		return
 	data["birth_reference_v1"] = reference
 	data["birth_reference_quality"] = "ESTIMATED AGE" if id in Birthdays.ESTIMATED else "PUBLIC BIRTH DATE"
-	data["birth_day"] = Birthdays.birth_day(id,EPOCH)
+	data["birth_day"] = birth_day
 	var life: Dictionary = profile.get("career_life",{}) if profile.get("career_life",{}) is Dictionary else {}
 	if not life.is_empty():
 		life["birth_day"] = data["birth_day"]
