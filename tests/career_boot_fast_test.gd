@@ -196,6 +196,9 @@ func _run() -> void:
 			assert(is_equal_approx(badge.custom_minimum_size.y,expected_badge_size),"Incorrect FACEIT rank badge size at "+str(resolution))
 			bottom=maxf(bottom,player.get_global_rect().end.y)
 		print("MATCH GEOMETRY ",resolution," viewport=",viewport_size," board_bottom=",bottom," viewport_bottom=",scroll.get_global_rect().end.y," board_height=",board.size.y," viewport_height=",scroll.size.y)
+		if resolution.y<=800:
+			var compact_hint := game.find_child("RoomPositionHint",true,false) as Label
+			assert(compact_hint!=null and not compact_hint.visible,"Compact matchroom must not reserve a separate line for the round-side hint")
 		assert(bottom<=scroll.get_global_rect().end.y+2.0,"Scoreboard extends below visible viewport at "+str(resolution))
 		var events := fixed.find_child("PageSection_EVENTS",true,false) as Button
 		events.pressed.emit()
