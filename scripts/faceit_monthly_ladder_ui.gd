@@ -18,6 +18,8 @@ static var open_crest_texture: Texture2D
 static var global_crest_texture: Texture2D
 const GREEN := Color("#83d6ac")
 const RED := Color("#f29090")
+const SORT_IDS := ["elo","played","wins","losses","winrate","prize","rank"]
+const SORT_LABELS := ["ELO","Матчи","Победы","Поражения","Винрейт","Приз","Место"]
 
 # Original scalable artwork; all text and controls remain native Godot nodes.
 static func banner(p: Control,worldwide: bool=false) -> void:
@@ -241,7 +243,41 @@ static func wins_cell(ui,p: Control,entry: Dictionary,column_width: int=82) -> v
 		var ratio:=label(ui,h,"%d%% WR"%roundi(100.0*wins/played),11,GREEN if wins*2>=played else RED)
 		ratio.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 
-static func board(ui,p: Control,rows: Array,eligible: int,picker: OptionButton,legacy: bool,live: bool,worldwide: bool,page: int,board_width: float) -> void:
+static func _sort_metric(entry: Dictionary,key: String) -> float:
+	var played:=int(entry.get("played",0))
+	var wins:=int(entry.get("wins",0))
+	match key:
+		"played": return float(played)
+		"wins": return float(wins)
+		"losses": return float(maxi(0,played-wins))
+		"winrate": return 100.0*float(wins)/float(maxi(1,played))
+		"prize": return float(int(entry.get("prize",0)))
+		"rank": return float(int(entry.get("rank",0)))
+		_: return float(int(entry.get("elo",0)))
+
+# Display order is independent from the frozen official Elo rank and payout.
+static func _sort_rows(source: Array,key: String,descending: bool=true) -> Array:
+	var sorted: Array=source.duplicate(true)
+	sorted.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+		var av:=_sort_metric(a,key)
+		var bv:=_sort_metric(b,key)
+		if not is_equal_approx(av,bv): return av>bv if descending else av<bv
+		var ar:=int(a.get("rank",0))
+		var br:=int(b.get("rank",0))
+		if ar>0 and br>0 and ar!=br: return ar<br
+		if (ar>0)!=(br>0): return ar>0
+		var ae:=int(a.get("elo",0))
+		var be:=int(b.get("elo",0))
+		if ae!=be: return ae>be
+		return str(a.get("id",""))<str(b.get("id","")))
+	return sorted
+
+static func _display_index(rows: Array,id: String) -> int:
+	for i in range(rows.size()):
+		if str(rows[i].get("id",""))==id: return i
+	return -1
+
+static func board(ui,p: Control,rows: Array,eligible: int,legacy: bool,live: bool,worldwide: bool,page: int,board_width: float) -> void:
 	var accent:=mode_ink(worldwide)
 	var dimensions:=Layout.columns(board_width)
 	var compact: bool=dimensions["compact"]
@@ -264,10 +300,43 @@ static func board(ui,p: Control,rows: Array,eligible: int,picker: OptionButton,l
 	title_row.add_child(heading)
 	section(ui,heading,"01","ТАБЛИЦА ЛИДЕРОВ",accent)
 	label(ui,heading,"%d участников в зачёте"%eligible,12,MUTED)
-	if not legacy and rows.size()>=10: label(ui,heading,"Граница топ-10: %d ELO"%int(rows[9]["elo"]),12,BLUE,true)
-	picker.custom_minimum_size.x=142
-	action_skin(picker,accent)
-	title_row.add_child(picker)
+	var leader_elo:=0
+	var cutoff_elo:=-1
+	for standing in rows:
+		var standing_rank:=int(standing.get("rank",0))
+		if standing_rank==1: leader_elo=int(standing.get("elo",0))
+		if standing_rank==10: cutoff_elo=int(standing.get("elo",0))
+	if leader_elo==0:
+		for standing in rows: leader_elo=maxi(leader_elo,int(standing.get("elo",0)))
+	if not legacy and rows.size()>=10 and cutoff_elo>=0:
+		label(ui,heading,"Граница топ-10: %d ELO"%cutoff_elo,12,BLUE,true)
+	var controls:=row(title_row,4)
+	label(ui,controls,"СОРТ:",11,MUTED,true)
+	var sort_picker:=OptionButton.new()
+	sort_picker.name="MonthlyLadderSort"
+	for sort_label in SORT_LABELS: sort_picker.add_item(sort_label)
+	var sort_key:=str(ui.get_meta("monthly_ladder_sort","elo"))
+	if not SORT_IDS.has(sort_key): sort_key="elo"
+	sort_picker.select(SORT_IDS.find(sort_key))
+	sort_picker.custom_minimum_size.x=116 if compact else 132
+	sort_picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	action_skin(sort_picker,accent)
+	sort_picker.item_selected.connect(func(index: int):
+		ui.set_meta("monthly_ladder_sort",SORT_IDS[index])
+		ui.set_meta("monthly_ladder_sort_desc",SORT_IDS[index]!="rank")
+		ui.set_meta("monthly_ladder_page",0)
+		ui._show_page("FACEIT_MONTHLY"))
+	controls.add_child(sort_picker)
+	var descending:=bool(ui.get_meta("monthly_ladder_sort_desc",true))
+	var direction:=ui._button("↓" if descending else "↑",func():
+		ui.set_meta("monthly_ladder_sort_desc",not bool(ui.get_meta("monthly_ladder_sort_desc",true)))
+		ui.set_meta("monthly_ladder_page",0)
+		ui._show_page("FACEIT_MONTHLY"),false)
+	direction.name="MonthlyLadderSortDirection"
+	direction.custom_minimum_size.x=36
+	direction.tooltip_text="По убыванию" if descending else "По возрастанию"
+	action_skin(direction,accent)
+	controls.add_child(direction)
 	var header:=panel(v,Color("#292b2f"),Color("#414349"),4)
 	var h:=row(header,4)
 	cell(ui,h,"#",rank_width,11,MUTED)
@@ -277,28 +346,31 @@ static func board(ui,p: Control,rows: Array,eligible: int,picker: OptionButton,l
 	if show_role: cell(ui,h,"РОЛЬ",68,11,MUTED)
 	cell(ui,h,"ELO",elo_width,11,ORANGE)
 	if wide and not legacy: cell(ui,h,"ДО ЛИДЕРА",80,11,MUTED)
-	cell(ui,h,"П / МАТЧИ",games_width,11,MUTED)
+	cell(ui,h,"ПОБЕДЫ / МАТЧИ",games_width,11,MUTED)
 	cell(ui,h,"ПРИЗ",prize_width,11,MUTED)
 	var offset:=page*L.PRIZES.size()
 	var count:=L.PRIZES.size() if page==0 else mini(L.PRIZES.size(),rows.size()-offset)
 	for i in range(offset,offset+count):
 		var entry: Dictionary=rows[i] if i<rows.size() else {}
-		var tint: Color=MEDALS[i] if i<3 else MUTED
+		var official_rank:=int(entry.get("rank",i+1)) if not entry.is_empty() else i+1
+		if official_rank<=0: official_rank=i+1
+		var medal:=official_rank<=3
+		var tint: Color=MEDALS[official_rank-1] if medal else MUTED
 		var own: bool=entry.get("id","")=="you"
 		var bg:=Color("#252629") if i%2==0 else Color("#202124")
-		if i<3: bg=bg.lerp(tint,0.10)
+		if medal: bg=bg.lerp(tint,0.10)
 		if own: bg=bg.lerp(accent,0.14)
-		var card:=panel(v,bg,accent if own else tint.darkened(0.55) if i<3 else Color("#383a3f"),4)
-		card.name="MonthlyRank%d"%(i+1)
+		var card:=panel(v,bg,accent if own else tint.darkened(0.55) if medal else Color("#383a3f"),4)
+		card.name="MonthlyRank%d"%official_rank
 		var card_frame := card.get_parent().get_parent() as PanelContainer
 		var row_style := card_frame.get_theme_stylebox("panel").duplicate() as StyleBoxFlat
-		if own or i<3:
+		if own or medal:
 			row_style.border_width_left=3
 			row_style.set_content_margin(SIDE_LEFT,1)
 		card_frame.add_theme_stylebox_override("panel",row_style)
 		h=row(card,4)
 		h.custom_minimum_size.y=32
-		rank_chip(ui,h,i,tint,rank_width)
+		rank_chip(ui,h,official_rank-1,tint,rank_width)
 		if entry.is_empty():
 			var name_label:=label(ui,h,"Свободное место",13,MUTED,true)
 			name_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -309,7 +381,7 @@ static func board(ui,p: Control,rows: Array,eligible: int,picker: OptionButton,l
 			var b: Button=ui._profile_button(str(entry["id"]),str(entry["name"])+(" · ТЫ" if own else ""),24 if compact else 28,name_width,"FACEIT")
 			b.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
 			b.add_theme_stylebox_override("hover",style(Color("#424242"),tint))
-			b.name="MonthlyProfile"+str(i+1)
+			b.name="MonthlyProfile"+str(official_rank)
 			if own: b.add_theme_color_override("font_color",accent)
 			b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			h.add_child(b)
@@ -323,16 +395,15 @@ static func board(ui,p: Control,rows: Array,eligible: int,picker: OptionButton,l
 		var elo_label:=label(ui,rating,"—" if entry.is_empty() else str(entry.get("elo","—")),16,ORANGE,true)
 		elo_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		if wide and not legacy:
-			var gap_text: String="—" if entry.is_empty() or i==0 else "%+d"%(int(entry["elo"])-int(rows[0]["elo"]))
+			var gap_text: String="—" if entry.is_empty() or official_rank==1 else "%+d"%(int(entry["elo"])-leader_elo)
 			cell(ui,h,gap_text,80,12,MUTED)
 		wins_cell(ui,h,entry,games_width)
 		var payout:=int(entry.get("prize",0))
 		var prize_text: String=cash(payout) if payout>0 else "—"
-		cell(ui,h,prize_text,prize_width,13 if compact else 14,tint if i<3 else (accent if payout>0 else MUTED))
+		cell(ui,h,prize_text,prize_width,13 if compact else 14,tint if medal else (accent if payout>0 else MUTED))
 		var prize_label := h.get_child(-1) as Label
-		Editorial.cell(prize_label,tint,i,false,i<3 or own)
-	if not legacy:
-		label(ui,v,"Места по Elo. При равенстве — по ID аккаунта. За незанятые места призы не начисляются.",11,MUTED)
+		Editorial.cell(prize_label,tint,official_rank-1,false,medal or own)
+	label(ui,v,"Сортировка меняет только порядок строк; официальное место и приз не пересчитываются.",11,MUTED)
 	var pages:=maxi(1,ceili(float(rows.size())/L.PRIZES.size()))
 	if pages>1:
 		var nav:=row(v,5)
@@ -342,7 +413,7 @@ static func board(ui,p: Control,rows: Array,eligible: int,picker: OptionButton,l
 		prev.custom_minimum_size.x=36
 		action_skin(prev,accent)
 		nav.add_child(prev)
-		var counter:=label(ui,nav,"%d / %d · места %d–%d"%[page+1,pages,offset+1,mini(rows.size(),offset+L.PRIZES.size())],12,BLUE,true)
+		var counter:=label(ui,nav,"%d / %d · записи %d–%d"%[page+1,pages,offset+1,mini(rows.size(),offset+L.PRIZES.size())],12,BLUE,true)
 		counter.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		counter.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		counter.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
@@ -394,7 +465,7 @@ static func _status_text(ui,entry: Dictionary) -> String:
 
 # Search also reveals unqualified players; never silently hide a pro or a
 # nine-match candidate. Archived results retain their original status.
-static func search_players(ui,p: Control,available: Array,ranked_count: int,worldwide: bool) -> void:
+static func search_players(ui,p: Control,available: Array,ranked_count: int,worldwide: bool,display_rows: Array) -> void:
 	var accent:=mode_ink(worldwide)
 	var v:=panel(p,Color("#202124"),Color("#43454a"),8)
 	v.name="MonthlyPlayerSearch"
@@ -445,8 +516,9 @@ static func search_players(ui,p: Control,available: Array,ranked_count: int,worl
 			var rating:=int(entry.get("elo",0))
 			cell(ui,line,str(rating) if rating>0 else "—",58,14,ORANGE)
 			var place:=int(entry.get("rank",0))
-			if place>0 and place<=ranked_count:
-				var rank_link: Button=ui._button("#%d"%place,func(): _change_page(ui,floori(float(place-1)/L.PRIZES.size())),false)
+			var display_index:=_display_index(display_rows,str(entry.get("id","")))
+			if place>0 and place<=ranked_count and display_index>=0:
+				var rank_link: Button=ui._button("#%d"%place,func(): _change_page(ui,floori(float(display_index)/L.PRIZES.size())),false)
 				rank_link.custom_minimum_size.x=54
 				rank_link.tooltip_text="Показать место в ладдере"
 				action_skin(rank_link,accent)
@@ -481,10 +553,19 @@ static func build(ui) -> void:
 		ui.set_meta("monthly_ladder_month",0)
 	var live:=key==current
 	var snapshot: Dictionary=archive.get(str(key),{})
-	var rows: Array=L.standings(c,current,day,worldwide) if live else snapshot.get("top",[])
+	var official_rows: Array=L.standings(c,current,day,worldwide) if live else snapshot.get("top",[])
 	if not live and snapshot.has("entries"):
-		rows=snapshot["entries"].filter(func(entry):return int(entry.get("rank",0))>0)
-	var available: Array=L.entries(c,current,day,worldwide,rows,true) if live else snapshot.get("entries",snapshot.get("top",[])).duplicate(true)
+		official_rows=snapshot["entries"].filter(func(entry):return int(entry.get("rank",0))>0)
+	var legacy: bool=not live and snapshot.get("ranking","")!="elo"
+	if not ui.has_meta("monthly_ladder_sort"):
+		ui.set_meta("monthly_ladder_sort","rank" if legacy else "elo")
+	if not ui.has_meta("monthly_ladder_sort_desc"):
+		ui.set_meta("monthly_ladder_sort_desc",not legacy)
+	var sort_key:=str(ui.get_meta("monthly_ladder_sort","elo"))
+	if not SORT_IDS.has(sort_key): sort_key="elo"
+	var sort_desc:=bool(ui.get_meta("monthly_ladder_sort_desc",true))
+	var rows: Array=_sort_rows(official_rows,sort_key,sort_desc)
+	var available: Array=L.entries(c,current,day,worldwide,official_rows,true) if live else snapshot.get("entries",snapshot.get("top",[])).duplicate(true)
 	if not live and not snapshot.has("entries") and not snapshot.get("own",{}).is_empty() and not available.any(func(entry):return entry.get("id","")=="you"):
 		available.append(snapshot["own"].duplicate(true))
 	var own: Dictionary=months.get(str(current),{}).get("you",{}).duplicate() if live else snapshot.get("own",{})
@@ -515,6 +596,46 @@ static func build(ui) -> void:
 	action_skin(global_tab,mode_ink(true),worldwide)
 	global_tab.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	tabs.add_child(global_tab)
+	var choices: Array=[current]
+	for month_key in archive:
+		if int(month_key)!=current: choices.append(int(month_key))
+	choices.sort_custom(func(a,b):return int(a)>int(b))
+	var selected_month_index:=choices.find(key)
+	if selected_month_index<0: selected_month_index=0
+	var period:=panel(ui.page_container,Color("#202124"),Color("#43454a"),7)
+	period.name="MonthlyPeriodNavigator"
+	var period_row:=row(period,6)
+	var period_title:=label(ui,period_row,"ПЕРИОД",12,accent,true)
+	period_title.custom_minimum_size.x=62
+	var picker:=OptionButton.new()
+	picker.name="MonthlyLadderMonth"
+	for month_key in choices:
+		picker.add_item(month_name(ui,int(month_key))+(" · ТЕКУЩИЙ" if int(month_key)==current else " · АРХИВ"))
+	picker.select(selected_month_index)
+	picker.custom_minimum_size.y=34
+	picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	action_skin(picker,accent)
+	picker.item_selected.connect(func(index: int):
+		_change_month(ui,0 if int(choices[index])==current else int(choices[index])))
+	period_row.add_child(picker)
+	var older:=ui._button("‹",func():
+		_change_month(ui,int(choices[mini(selected_month_index+1,choices.size()-1)])),false)
+	older.name="MonthlyOlderMonth"
+	older.disabled=selected_month_index>=choices.size()-1
+	older.custom_minimum_size.x=36
+	older.tooltip_text="Более ранний месяц"
+	action_skin(older,accent)
+	period_row.add_child(older)
+	var newer:=ui._button("›",func():
+		var newer_key:=int(choices[maxi(0,selected_month_index-1)])
+		_change_month(ui,0 if newer_key==current else newer_key),false)
+	newer.name="MonthlyNewerMonth"
+	newer.disabled=selected_month_index<=0
+	newer.custom_minimum_size.x=36
+	newer.tooltip_text="Более новый месяц"
+	action_skin(newer,accent)
+	period_row.add_child(newer)
+	label(ui,period,"Сохранено месяцев: %d · доступны все итоги из архива"%archive.size(),11,MUTED)
 	var hero:=panel(ui.page_container,Color("#211d21"),Color("#577c9a") if worldwide else Color("#a35b36"),7)
 	banner(hero,worldwide)
 	var head:=row(hero,14)
@@ -561,29 +682,14 @@ static func build(ui) -> void:
 	if split: right.custom_minimum_size.x=side_width
 	right.add_theme_constant_override("separation",6)
 	body.add_child(right)
-	var choices: Array=[current]
-	for k in archive:
-		if int(k)!=current: choices.append(int(k))
-	choices.sort()
-	choices.reverse()
-	var picker:=OptionButton.new()
-	picker.name="MonthlyLadderMonth"
-	for k in choices: picker.add_item(month_name(ui,int(k))+(" · АКТИВНЫЙ" if int(k)==current else ""))
-	picker.select(choices.find(key))
-	picker.custom_minimum_size.y=34
-	picker.item_selected.connect(func(i: int):
-		ui.set_meta("monthly_ladder_month",0 if int(choices[i])==current else int(choices[i]))
-		ui.set_meta("monthly_ladder_page",0)
-		ui._show_page("FACEIT_MONTHLY"))
-	var legacy: bool=not live and snapshot.get("ranking","")!="elo"
 	if legacy:
 		label(ui,left,"Архив по старым правилам зачёта. Места и выплаты сохранены.",12,GOLD)
 	if partial:
 		label(ui,left,"Восстановлено из сохранённых реальных матчей. Часть старых матчей могла не сохраниться.",12,GOLD)
 	if worldwide and archive.size()<s["archive"].size():
 		label(ui,left,"Архив GLOBAL ведётся с этого обновления; старые итоги OPEN сохранены.",11,MUTED)
-	board(ui,left,rows,rows.size() if live else int(snapshot.get("eligible",0)),picker,legacy,live,worldwide,page,board_width)
-	search_players(ui,right,available,rows.size(),worldwide)
+	board(ui,left,rows,rows.size() if live else int(snapshot.get("eligible",0)),legacy,live,worldwide,page,board_width)
+	search_players(ui,right,available,official_rows.size(),worldwide,rows)
 	var personal:=panel(right,Color("#202124"),Color("#43454a"),8)
 	personal.name="MonthlyLadderProgress"
 	section(ui,personal,"04","ТВОЙ ПРОГРЕСС",accent)
@@ -602,11 +708,13 @@ static func build(ui) -> void:
 		level_row.add_child(LevelBadge.make(own_elo,ui.ui_language=="ru",32))
 		var level_label:=label(ui,level_row,"УРОВЕНЬ FACEIT %d"%LevelBadge.level(own_elo),13,ORANGE,true)
 		level_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-	if rank>0 and rank<=rows.size():
-		var own_link: Button=ui._button("Показать моё место",func(): _change_page(ui,floori(float(rank-1)/L.PRIZES.size())),false)
-		own_link.name="MonthlyOwnPosition"
-		action_skin(own_link,accent)
-		personal.add_child(own_link)
+	if rank>0:
+		var own_display_index:=_display_index(rows,"you")
+		if own_display_index>=0:
+			var own_link: Button=ui._button("Показать моё место",func(): _change_page(ui,floori(float(own_display_index)/L.PRIZES.size())),false)
+			own_link.name="MonthlyOwnPosition"
+			action_skin(own_link,accent)
+			personal.add_child(own_link)
 	var wins:=int(own.get("wins",0))
 	if played>0:
 		var form:=row(personal)
@@ -626,16 +734,16 @@ static func build(ui) -> void:
 	elif live and played<L.MIN_MATCHES:
 		label(ui,personal,("Восстановлено: не менее %d / %d матчей" if partial else "Допуск: %d / %d матчей")%[played,L.MIN_MATCHES],13,MUTED,true)
 		meter(ui,personal,100.0*played/L.MIN_MATCHES,accent)
-	elif live and rank>10 and rows.size()>=10:
-		var target:=int(rows[9]["elo"])+1
+	elif live and rank>10 and official_rows.size()>=10:
+		var target:=int(official_rows[9]["elo"])+1
 		label(ui,personal,"До обгона 10-го места: %d ELO"%maxi(0,target-own_elo),13,MUTED,true)
 		label(ui,personal,"Цель: %d ELO"%target,12,BLUE,true)
 	elif live and rank>0:
 		label(ui,personal,"Ты в глобальном топ-10. Удержи позицию!" if worldwide else "Ты в призовой зоне. Удержи позицию!",13,GOLD,true)
-		if rank>1 and rank<=rows.size():
-			label(ui,personal,"До обгона следующего места: %d ELO"%maxi(1,int(rows[rank-2]["elo"])+1-own_elo),12,BLUE)
-		if rows.size()>10:
-			label(ui,personal,"Запас над 11-м местом: %d ELO"%maxi(0,own_elo-int(rows[10]["elo"])),12,MUTED)
+		if rank>1 and rank<=official_rows.size():
+			label(ui,personal,"До обгона следующего места: %d ELO"%maxi(1,int(official_rows[rank-2]["elo"])+1-own_elo),12,BLUE)
+		if official_rows.size()>10:
+			label(ui,personal,"Запас над 11-м местом: %d ELO"%maxi(0,own_elo-int(official_rows[10]["elo"])),12,MUTED)
 	elif live:
 		label(ui,personal,"Сейчас игрок не допущен к зачёту.",12,GOLD)
 	elif played>0 and rank==0:
@@ -651,7 +759,7 @@ static func build(ui) -> void:
 		label(ui,prize,"Прогноз. Окончательная выплата в конце месяца.",11,MUTED)
 	elif not live and worldwide and pool==0:
 		label(ui,prize,"Архивный месяц до введения денежных призов GLOBAL.",11,MUTED)
-	podium(ui,right,rows,legacy,live,worldwide,side_width<510)
+	podium(ui,right,official_rows,legacy,live,worldwide,side_width<510)
 	var foot: BoxContainer=HBoxContainer.new() if width>=950 else VBoxContainer.new()
 	foot.add_theme_constant_override("separation",8)
 	ui.page_container.add_child(foot)
@@ -688,7 +796,7 @@ static func build(ui) -> void:
 		detail.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var history:=panel(foot,Color("#202124"),Color("#43454a"),8)
 	section(ui,history,"06","АРХИВ МЕСЯЦЕВ",accent)
-	label(ui,history,"Завершено месяцев: %d"%archive.size(),12,MUTED)
+	label(ui,history,"Завершено месяцев: %d · полный список доступен в переключателе периода выше"%archive.size(),12,MUTED)
 	if archive.is_empty(): label(ui,history,"Первый месяц появится здесь после подведения итогов.",13,MUTED)
 	var archived_keys: Array=archive.keys()
 	archived_keys.sort_custom(func(a,b):return int(a)>int(b))
