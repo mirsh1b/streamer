@@ -383,14 +383,14 @@ static func room_overview(ui, lobby: Dictionary, live: bool, parent: Control = n
 	middle.move_child(toggle,contacts.get_index())
 	for p in lobby.get("ours",[])+lobby.get("theirs",[]):
 		if str(p.get("id",""))=="you": continue
-		Matchroom.label(contacts,str(p.get("name","")),12)
+		contacts.add_child(ui._nickname_button(str(p.get("id","")),str(p.get("name","")),12,Color("#e8edf4")))
 		ui._add_match_friend_action(contacts,str(p.get("id","")))
 	if not ui.party_ids.is_empty():
 		var party := Matchroom.panel(middle)
 		Matchroom.label(party,words(ui,"PARTY","ПАТИ")+"  %d / 5"%(ui.party_ids.size()+1),13)
 		for id in ui.party_ids:
 			var person := World.profile(ui.career,str(id))
-			if not person.is_empty(): Matchroom.label(party,str(person["name"]),12,Matchroom.MUTED)
+			if not person.is_empty(): party.add_child(ui._nickname_button(str(id),str(person["name"]),12,Matchroom.MUTED))
 	return middle
 
 # Dedicated platform chrome. The career shell remains alive but hidden.
