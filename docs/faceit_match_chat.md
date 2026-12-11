@@ -60,3 +60,7 @@ All 377 named PRO/VETERAN/STREAMER roster entries in the base catalog, legacy st
 43 authored interview-reference entries (26 added from web-retrieved interview excerpts, 17 inherited references not re-verified in this pass). The remainder are marked ROSTER_ONLY; roster data does not establish a real person's behavior. No VOD playback, no comprehensive interview review, no real quotes. Every signature is fictional and context-gated. No tests, simulations or build verification.
 
 Full audit: `docs/faceit_chat_persona_catalog.md`.
+
+## Revision 5 — individual cadence and replies
+
+16 additional interview-reference entries, total 59 authored profiles; 15 newly matched roster rows. The new references are listed in the persona registry and audit. New matches use the v5 delivery path: individual punctuation/cadence, restrained or expressive highlights, party greeting familiarity, short subject-specific replies and occasional omission of redundant addressed names among party mates. Ordinary NPCs also get role/theme-specific team follow-ups. An ace or clutch no longer loses its factual topic to generic praise in the new path. Named signatures remain public-account only. Old frozen v1-v4 lobbies keep their original rendering path. All language is fictional, not actual quotes, and no new real-person private behavior is inferred. No tests, engine or simulations run.

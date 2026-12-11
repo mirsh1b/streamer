@@ -567,6 +567,214 @@ const INTERVIEWS := {
       "elo won't win the round, play it"
     ],
     "INTERVIEW_EXCERPT"
+  ],
+  "broky": [
+    "READING",
+    "RESERVED",
+    [
+      "https://www.hltv.org/news/29130"
+    ],
+    "AWP role fit and good reads despite mistakes",
+    [
+      "по инфе нормально, надо точнее закончить",
+      "reads are fine, need a cleaner finish"
+    ],
+    "INTERVIEW_EXCERPT"
+  ],
+  "woxic": [
+    "MOMENTUM",
+    "COMPETITIVE",
+    [
+      "https://www.hltv.org/news/44147"
+    ],
+    "Keeping communication and morale during deficits",
+    [
+      "даже если летим, инфу не выключаем",
+      "keep the comms going even when we're behind"
+    ],
+    "INTERVIEW_EXCERPT"
+  ],
+  "snappi": [
+    "FEEDBACK",
+    "ANALYTICAL",
+    [
+      "https://www.hltv.org/news/45301"
+    ],
+    "Communication gaps and inconsistency",
+    [
+      "давайте уберём путаницу в коллах",
+      "let's clear up the calls"
+    ],
+    "INTERVIEW_EXCERPT"
+  ],
+  "chopper": [
+    "FEEDBACK",
+    "ANALYTICAL",
+    [
+      "https://www.hltv.org/news/42012"
+    ],
+    "Communication and decisions on T side",
+    [
+      "по решениям давайте конкретнее",
+      "let's be more precise about our decisions"
+    ],
+    "INTERVIEW_EXCERPT"
+  ],
+  "kyxsan": [
+    "INITIATIVE",
+    "ANALYTICAL",
+    [
+      "https://www.hltv.org/news/45393"
+    ],
+    "Combining teammates' information and own reads",
+    [
+      "дайте инфу, соберём из неё решение",
+      "give me the info, we'll build a call"
+    ],
+    "INTERVIEW_EXCERPT"
+  ],
+  "nertz": [
+    "COMPOSURE",
+    "RESERVED",
+    [
+      "https://www.hltv.org/news/40078"
+    ],
+    "Less discussion and more play",
+    [
+      "меньше разговоров, играем следующий",
+      "less talk, play the next"
+    ],
+    "INTERVIEW_EXCERPT"
+  ],
+  "tabsen": [
+    "SUPPORT",
+    "LOYAL",
+    [
+      "https://www.hltv.org/news/30041"
+    ],
+    "Adapting to what the team needs",
+    [
+      "давайте сыграем так, как нужно команде",
+      "play what the team needs"
+    ],
+    "INTERVIEW_EXCERPT"
+  ],
+  "rain": [
+    "COMPOSURE",
+    "CALM",
+    [
+      "https://www.hltv.org/news/45268"
+    ],
+    "Self-described relaxed approach to leadership",
+    [
+      "норм, без суеты, играем",
+      "all good, no rush, keep playing"
+    ],
+    "INTERVIEW_EXCERPT"
+  ],
+  "kennys": [
+    "MOMENTUM",
+    "WARM",
+    [
+      "https://www.hltv.org/news/29040"
+    ],
+    "Preparation and confidence",
+    [
+      "не теряем уверенность после ошибки",
+      "don't lose confidence after a mistake"
+    ],
+    "INTERVIEW_EXCERPT"
+  ],
+  "w0nderful": [
+    "DISCIPLINE",
+    "CALM",
+    [
+      "https://www.hltv.org/news/43440"
+    ],
+    "Preparation before important games",
+    [
+      "не забываем про то, что уже работает",
+      "remember what's been working"
+    ],
+    "INTERVIEW_EXCERPT"
+  ],
+  "snax": [
+    "SUPPORT",
+    "CALM",
+    [
+      "https://www.hltv.org/news/21870"
+    ],
+    "Contribution through communication and support beyond fragging",
+    [
+      "не только фраги, помогаем инфой",
+      "not just frags, help with info"
+    ],
+    "INTERVIEW_EXCERPT"
+  ],
+  "get_right": [
+    "ACCOUNTABILITY",
+    "LOYAL",
+    [
+      "https://www.hltv.org/news/25805"
+    ],
+    "Value of effort and improvement",
+    [
+      "работаем над моментами, не сдаёмся",
+      "work on the details, keep trying"
+    ],
+    "INTERVIEW_EXCERPT"
+  ],
+  "pimp": [
+    "FEEDBACK",
+    "ANALYTICAL",
+    [
+      "https://www.hltv.org/news/10187"
+    ],
+    "Discussion of communication and individual skill",
+    [
+      "связь и решения важнее спора",
+      "comms and decisions beat arguing"
+    ],
+    "INTERVIEW_EXCERPT"
+  ],
+  "n0thing": [
+    "COMPOSURE",
+    "WARM",
+    [
+      "https://www.hltv.org/news/19943"
+    ],
+    "Preparation and not getting ahead of the team",
+    [
+      "не забегаем вперёд, следующий раунд",
+      "don't get ahead of ourselves, next round"
+    ],
+    "INTERVIEW_EXCERPT"
+  ],
+  "tarik": [
+    "COMPOSURE",
+    "WARM",
+    [
+      "https://www.hltv.org/news/22639"
+    ],
+    "Self-described level-headed approach with exceptional pressure",
+    [
+      "сбрасываем прошлый раунд, всё норм",
+      "reset the last round, we're good"
+    ],
+    "INTERVIEW_EXCERPT"
+  ],
+  "dupreeh": [
+    "READING",
+    "ANALYTICAL",
+    [
+      "https://www.hltv.org/news/42583"
+    ],
+    "Public discussion of analysis and the competitive meta",
+    [
+      "надо смотреть, как они отвечают на наши действия",
+      "watch how they react to our plays"
+    ],
+    "INTERVIEW_EXCERPT"
   ]
 }
 const ROLE_THEMES := {"AWP":"DISCIPLINE","IGL":"FEEDBACK","ENTRY":"ENTRY","SUPPORT":"SUPPORT","LURK":"READING","LURKER":"READING","RIFLER":"COORDINATION"}
@@ -642,3 +850,91 @@ static func render(words: Dictionary,voice: Dictionary,topic: String,channel: St
 	elif topic in ["LOSS","DRY"] and rng.randf()<brevity*0.003:
 		return _pair(SHORT,name,rng)
 	return out
+
+# V5 delivery: use the frozen individual parameters, never current roster
+# data. These are fictional language preferences, not real-person diagnoses.
+const REPLY_FORMS := {
+	"HELLO":[["ку, {name}","hey, {name}"],["gl hf, {name}","gl hf, {name}"],["удачи, {name}","good luck, {name}"]],
+	"PRAISE":[["спс, {name}","ty, {name}"],["спасибо, {name}","thanks, {name}"],["ценю, {name}","appreciate it, {name}"]],
+	"THANKS":[["нз, {name}","np, {name}"],["без проблем, {name}","no problem, {name}"],["всё норм, {name}","all good, {name}"]],
+	"APOLOGY":[["бывает, {name}","happens, {name}"],["всё ок, {name}","all ok, {name}"],["принял, {name}","got it, {name}"]],
+	"ENCOURAGE":[["да, {name}, играем","yeah, {name}, keep playing"],["согласен, {name}","agreed, {name}"],["до конца, {name}","play it out, {name}"]],
+	"HELP":[["нз, {name}","np, {name}"],["норм, {name}","all good, {name}"],["вместе, {name}","together, {name}"]],
+	"FRIEND":[["после игры, {name}","after the game, {name}"],["гляну потом, {name}","I'll check later, {name}"],["пока играем, {name}","playing for now, {name}"]],
+	"FAN":[["спасибо, {name}","thanks, {name}"],["ценю, {name}","appreciate it, {name}"],["gl, {name}","gl, {name}"]]
+}
+const TEAM_CLOSERS := {
+	"DISCIPLINE":[["без лишнего риска","avoid unnecessary risks"],["по закупке смотрим","check the buy"]],
+	"READING":[["учитываем их реакцию","watch their response"],["не спешим с решением","don't rush the decision"]],
+	"ACCOUNTABILITY":[["свои ошибки тоже учитываем","account for our own mistakes"],["по одному моменту исправим","fix one thing at a time"]],
+	"COORDINATION":[["давайте вместе","let's play together"],["инфу друг другу","share info with each other"]],
+	"COMPOSURE":[["спокойно дальше","stay calm"],["по раунду за раз","one round at a time"]],
+	"FEEDBACK":[["по делу, что меняем?","what do we change, specifically?"],["предлагайте варианты","offer options"]],
+	"INITIATIVE":[["видите вариант — говорите","call it if you see an option"],["не молчим","keep the comms going"]],
+	"MOMENTUM":[["погнали дальше","keep going"],["держим темп","keep the pace"]],
+	"SUPPORT":[["помогаем друг другу","help each other"],["держим размены","be ready to trade"]],
+	"ENTRY":[["вместе в контакт","take fights together"],["без одиночных пиков","no solo peeks"]]
+}
+static func _cadence(words: Dictionary,voice: Dictionary,name: String,channel: String,topic: String,rng: RandomNumberGenerator,same_party: bool) -> Dictionary:
+	var p: Dictionary=voice.get("persona",{})
+	if p.is_empty() or name.is_empty(): return words
+	var out := words.duplicate()
+	# Protect literal nicknames (including mixed case, punctuation and spaces).
+	# Only adjust punctuation around a full message, never its facts.
+	var register := int(p.get("register",0))
+	var rhythm := int(p.get("rhythm",0))
+	var emphasis := float(p.get("expressiveness",50))
+	for lang in ["ru","en"]:
+		var line := str(out.get(lang,"")).strip_edges()
+		if line.is_empty(): continue
+		if register==0 and line.ends_with("."): line=line.left(line.length()-1)
+		elif register==1 and not line.ends_with(".") and not line.ends_with("!") and not line.ends_with("?") and not line.ends_with(")"): line+="."
+		# Emphatic punctuation is reserved for positive highlights.
+		if topic in ["ACE","CLUTCH","MULTI","EXACT_MULTI","COMEBACK"] and rhythm in [2,6] and emphasis>=65.0 and not line.ends_with("?") and not line.ends_with(")"):
+			line=line.trim_suffix(".").trim_suffix("!")+"!"
+		if channel=="TEAM" and same_party and topic=="HELLO" and float(p.get("familiarity",50))>65.0 and line.length()<65 and not line.ends_with(")") and not line.ends_with("!"): line+=" :)"
+		out[lang]=line
+	return out
+
+static func render_v5(words: Dictionary,voice: Dictionary,topic: String,channel: String,name: String,rng: RandomNumberGenerator,same_party: bool) -> Dictionary:
+	var p: Dictionary=voice.get("persona",{})
+	if p.is_empty(): return words
+	var out := words.duplicate()
+	var brevity := float(p.get("brevity",50))
+	# Keep exact factual praise intact; never replace an ace with a generic
+	# remark or turn opponent praise into a team-only tactical suggestion.
+	if topic=="HELLO" and rng.randf()<0.45: out=_pair(GREET,name,rng)
+	elif topic in TEAM_TOPICS and channel=="TEAM":
+		var sig: Variant=p.get("signature")
+		var suffix: Array=[]
+		var chance := lerpf(0.10,0.35,float(p.get("initiative",50))/100.0)
+		if rng.randf()<chance and brevity<75.0:
+			if sig is Array and sig.size()==2: suffix=sig
+			else:
+				var bank: Array=TEAM_CLOSERS.get(str(p.get("theme","COMPOSURE")),TEAM_CLOSERS["COMPOSURE"])
+				suffix=bank[rng.randi_range(0,bank.size()-1)]
+		if suffix.size()==2:
+			for i in range(2):
+				var lang := "ru" if i==0 else "en"
+				var line := str(out.get(lang,""))
+				var extra := str(suffix[i])
+				if line.length()+extra.length()>118 or line.to_lower().contains(extra.to_lower()): continue
+				out[lang]=line+(" " if line.ends_with(".") or line.ends_with("!") or line.ends_with("?") else ". ")+extra
+	return _cadence(out,voice,name,channel,topic,rng,same_party)
+
+static func reply_v5(words: Dictionary,voice: Dictionary,topic: String,channel: String,name: String,rng: RandomNumberGenerator,same_party: bool) -> Dictionary:
+	var p: Dictionary=voice.get("persona",{})
+	if p.is_empty(): return words
+	var out := words.duplicate()
+	var chance := lerpf(0.12,0.55,float(p.get("brevity",50))/100.0)
+	if REPLY_FORMS.has(topic) and rng.randf()<chance:
+		var bank: Array=REPLY_FORMS[topic]
+		out=_pair(bank,name,rng)
+	# Exact recipient still resides in message metadata. Some ordinary
+	# acquaintances omit a redundant name in very short acknowledgements.
+	if same_party and topic in ["THANKS","PRAISE","APOLOGY","HELP"] and float(p.get("addressing",50))<30.0 and rng.randf()<0.5:
+		for lang in ["ru","en"]:
+			var line := str(out.get(lang,""))
+			var suffix := ", "+name
+			if line.ends_with(suffix): out[lang]=line.trim_suffix(suffix)
+	return _cadence(out,voice,name,channel,topic,rng,same_party)

@@ -17,10 +17,10 @@ Snapshot of game roster at 7918ea4439d48857c47db8c3a06a22a9c038faa7. The table i
 | npc_0017 | sh1ro | PRO | PRIOR_REFERENCE | https://www.hltv.org/news/38092 |
 | npc_0018 | molodoy | PRO | ROSTER_ONLY | Game roster |
 | npc_0019 | b1t | PRO | PRIOR_REFERENCE | https://www.hltv.org/news/46197 |
-| npc_0020 | w0nderful | PRO | ROSTER_ONLY | Game roster |
+| npc_0020 | w0nderful | PRO | INTERVIEW_EXCERPT | https://www.hltv.org/news/43440 |
 | npc_0021 | iM | PRO | INTERVIEW_EXCERPT | https://www.hltv.org/news/41978 |
 | npc_0022 | Jimpphat | PRO | INTERVIEW_EXCERPT | https://www.hltv.org/news/45427 |
-| npc_0023 | broky | PRO | ROSTER_ONLY | Game roster |
+| npc_0023 | broky | PRO | INTERVIEW_EXCERPT | https://www.hltv.org/news/29130 |
 | npc_0024 | XANTARES | PRO | PRIOR_REFERENCE | https://www.hltv.org/news/25767 |
 | npc_0025 | KSCERATO | PRO | INTERVIEW_EXCERPT | https://www.hltv.org/news/40225 |
 | npc_0026 | YEKINDAR | PRO | INTERVIEW_EXCERPT | https://www.hltv.org/news/35579 |
@@ -51,7 +51,7 @@ Snapshot of game roster at 7918ea4439d48857c47db8c3a06a22a9c038faa7. The table i
 | npc_0051 | jottAAA | PRO | ROSTER_ONLY | Game roster |
 | npc_0052 | MAJ3R | PRO | INTERVIEW_EXCERPT | https://www.hltv.org/news/23947 |
 | npc_0053 | Wicadia | PRO | ROSTER_ONLY | Game roster |
-| npc_0054 | woxic | PRO | ROSTER_ONLY | Game roster |
+| npc_0054 | woxic | PRO | INTERVIEW_EXCERPT | https://www.hltv.org/news/44147 |
 | npc_0055 | alex666 | PRO | ROSTER_ONLY | Game roster |
 | npc_0056 | esenthial | PRO | ROSTER_ONLY | Game roster |
 | npc_0057 | headtr1ck | PRO | ROSTER_ONLY | Game roster |
@@ -67,7 +67,7 @@ Snapshot of game roster at 7918ea4439d48857c47db8c3a06a22a9c038faa7. The table i
 | npc_0067 | MATYS | PRO | ROSTER_ONLY | Game roster |
 | npc_0068 | SunPayus | PRO | INTERVIEW_EXCERPT | https://www.hltv.org/news/44490 |
 | npc_0069 | NAF | PRO | INTERVIEW_EXCERPT | https://www.hltv.org/news/38942 |
-| npc_0070 | NertZ | PRO | ROSTER_ONLY | Game roster |
+| npc_0070 | NertZ | PRO | INTERVIEW_EXCERPT | https://www.hltv.org/news/40078 |
 | npc_0071 | siuhy | PRO | INTERVIEW_EXCERPT | https://www.hltv.org/news/32809 |
 | npc_0072 | ultimate | PRO | ROSTER_ONLY | Game roster |
 | npc_0073 | bodyy | PRO | ROSTER_ONLY | Game roster |
@@ -97,7 +97,7 @@ Snapshot of game roster at 7918ea4439d48857c47db8c3a06a22a9c038faa7. The table i
 | npc_0097 | Maden | PRO | ROSTER_ONLY | Game roster |
 | npc_0098 | r1nkle | PRO | ROSTER_ONLY | Game roster |
 | npc_0099 | sjuush | PRO | ROSTER_ONLY | Game roster |
-| npc_0100 | Snappi | PRO | ROSTER_ONLY | Game roster |
+| npc_0100 | Snappi | PRO | INTERVIEW_EXCERPT | https://www.hltv.org/news/45301 |
 | npc_0101 | xKacpersky | PRO | ROSTER_ONLY | Game roster |
 | npc_0102 | Grim | PRO | ROSTER_ONLY | Game roster |
 | npc_0103 | hallzerk | PRO | ROSTER_ONLY | Game roster |
@@ -232,7 +232,7 @@ Snapshot of game roster at 7918ea4439d48857c47db8c3a06a22a9c038faa7. The table i
 | npc_0233 | maxxkor | PRO | ROSTER_ONLY | Game roster |
 | npc_0234 | rdnzao | PRO | ROSTER_ONLY | Game roster |
 | npc_0302 | f0rest | VETERAN | ROSTER_ONLY | Game roster |
-| npc_0303 | GeT_RiGhT | VETERAN | ROSTER_ONLY | Game roster |
+| npc_0303 | GeT_RiGhT | VETERAN | INTERVIEW_EXCERPT | https://www.hltv.org/news/25805 |
 | npc_0304 | HeatoN | VETERAN | ROSTER_ONLY | Game roster |
 | npc_0305 | SpawN | VETERAN | ROSTER_ONLY | Game roster |
 | npc_0306 | Potti | VETERAN | ROSTER_ONLY | Game roster |
@@ -242,31 +242,31 @@ Snapshot of game roster at 7918ea4439d48857c47db8c3a06a22a9c038faa7. The table i
 | npc_0310 | FalleN | PRO | INTERVIEW_EXCERPT | https://www.hltv.org/news/24060 |
 | npc_0311 | Dosia | VETERAN | ROSTER_ONLY | Game roster |
 | npc_0312 | GuardiaN | VETERAN | ROSTER_ONLY | Game roster |
-| npc_0313 | kennyS | VETERAN | ROSTER_ONLY | Game roster |
+| npc_0313 | kennyS | VETERAN | INTERVIEW_EXCERPT | https://www.hltv.org/news/29040 |
 | npc_0314 | shox | VETERAN | ROSTER_ONLY | Game roster |
 | npc_0315 | flusha | VETERAN | ROSTER_ONLY | Game roster |
 | npc_0316 | olofmeister | VETERAN | ROSTER_ONLY | Game roster |
 | npc_0317 | Xyp9x | VETERAN | ROSTER_ONLY | Game roster |
 | npc_0318 | pashaBiceps | VETERAN | ROSTER_ONLY | Game roster |
 | npc_0319 | ScreaM | VETERAN | ROSTER_ONLY | Game roster |
-| npc_0320 | dupreeh | VETERAN | ROSTER_ONLY | Game roster |
+| npc_0320 | dupreeh | VETERAN | INTERVIEW_EXCERPT | https://www.hltv.org/news/42583 |
 | npc_0321 | Hiko | VETERAN | ROSTER_ONLY | Game roster |
 | npc_0322 | Lobanjica | STREAMER | INTERVIEW_EXCERPT | https://www.hltv.org/news/35921 |
 | npc_0323 | ohnePixel | STREAMER | ROSTER_ONLY | Game roster |
 | npc_0325 | Anomaly | STREAMER | ROSTER_ONLY | Game roster |
 | npc_0326 | freakazoid | STREAMER | ROSTER_ONLY | Game roster |
-| npc_0327 | Pimp | STREAMER | ROSTER_ONLY | Game roster |
-| npc_0328 | n0thing | STREAMER | ROSTER_ONLY | Game roster |
+| npc_0327 | Pimp | STREAMER | INTERVIEW_EXCERPT | https://www.hltv.org/news/10187 |
+| npc_0328 | n0thing | STREAMER | INTERVIEW_EXCERPT | https://www.hltv.org/news/19943 |
 | npc_0329 | stewie2k | STREAMER | INTERVIEW_EXCERPT | https://www.hltv.org/news/23606 |
 | npc_0330 | jasonR | STREAMER | ROSTER_ONLY | Game roster |
-| npc_0331 | Tarik | STREAMER | ROSTER_ONLY | Game roster |
+| npc_0331 | Tarik | STREAMER | INTERVIEW_EXCERPT | https://www.hltv.org/news/22639 |
 | npc_0332 | D0cC | STREAMER | ROSTER_ONLY | Game roster |
 | npc_0333 | joispoi24 | STREAMER | ROSTER_ONLY | Game roster |
 | npc_0534 | REZ | PRO | ROSTER_ONLY | Game roster |
 | npc_0540 | alex | PRO | ROSTER_ONLY | Game roster |
 | npc_0554 | snow | PRO | ROSTER_ONLY | Game roster |
 | npc_0579 | Brollan | PRO | ROSTER_ONLY | Game roster |
-| npc_0666 | tabseN | PRO | ROSTER_ONLY | Game roster |
+| npc_0666 | tabseN | PRO | INTERVIEW_EXCERPT | https://www.hltv.org/news/30041 |
 | npc_0705 | TeSeS | PRO | ROSTER_ONLY | Game roster |
 | npc_0779 | coldzera | VETERAN | ROSTER_ONLY | Game roster |
 | npc_0817 | karrigan | PRO | PRIOR_REFERENCE | https://www.hltv.org/news/42271 |
@@ -274,10 +274,10 @@ Snapshot of game roster at 7918ea4439d48857c47db8c3a06a22a9c038faa7. The table i
 | npc_0842 | fl0m | STREAMER | INTERVIEW_EXCERPT | https://esports-news.co.uk/2025/12/14/fl0m-interview-starladder-budapest-major/ |
 | npc_0894 | acoR | PRO | ROSTER_ONLY | Game roster |
 | npc_0925 | KRIMZ | PRO | ROSTER_ONLY | Game roster |
-| npc_0961 | Snax | PRO | ROSTER_ONLY | Game roster |
+| npc_0961 | Snax | PRO | INTERVIEW_EXCERPT | https://www.hltv.org/news/21870 |
 | npc_0963 | jabbi | PRO | ROSTER_ONLY | Game roster |
-| npc_0996 | chopper | PRO | ROSTER_ONLY | Game roster |
-| npc_0997 | kyxsan | PRO | ROSTER_ONLY | Game roster |
+| npc_0996 | chopper | PRO | INTERVIEW_EXCERPT | https://www.hltv.org/news/42012 |
+| npc_0997 | kyxsan | PRO | INTERVIEW_EXCERPT | https://www.hltv.org/news/45393 |
 | npc_0998 | kyousuke | PRO | ROSTER_ONLY | Game roster |
 | npc_0999 | yuurih | PRO | ROSTER_ONLY | Game roster |
 | npc_900000 | StRoGo | STREAMER | ROSTER_ONLY | https://faceittracker.net/players/StRoGo |
@@ -381,3 +381,5 @@ Snapshot of game roster at 7918ea4439d48857c47db8c3a06a22a9c038faa7. The table i
 | npc_900148 | WarOwl | STREAMER | ROSTER_ONLY | https://csdb.gg/creators/ |
 | npc_900149 | m0E | STREAMER | ROSTER_ONLY | https://liquipedia.net/counterstrike/M0E |
 | npc_900150 | FURIOUSSS | STREAMER | ROSTER_ONLY | https://www.youtube.com/watch?v=QxqtRrw2hY4 |
+
+Revision 5: additional public interview excerpts inspected 2026-12-11. The remaining ROSTER_ONLY rows are not researched behavioral profiles. The roster snapshot remains the original inventory; this revision does not add roster entries.

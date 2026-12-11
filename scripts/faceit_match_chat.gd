@@ -35,7 +35,7 @@ static func begin(result: Dictionary,lobby: Dictionary,seed_value: int) -> Dicti
 	var roster: Array=[]
 	var seen := {}
 	var human := -1
-	var revision := clampi(int(lobby.get("_faceit_chat_revision",1)),1,4)
+	var revision := clampi(int(lobby.get("_faceit_chat_revision",1)),1,5)
 	for i in range(10):
 		var p: Dictionary=board[i]
 		var id := str(p.get("id",""))
@@ -143,7 +143,9 @@ static func _say(state: Dictionary,target: int,channel: String,topic: String,rou
 	if int(state.get("revision",1))>=3 and topic=="FAN": words=Delivery.fan(name,_traits(state,actor),rng)
 	if int(state.get("revision",1))>=3:
 		words=Delivery.decorate(words,state["roster"][actor],_traits(state,actor),topic,channel,rng)
-	if int(state.get("revision",1))>=4: words=Persona.render(words,_traits(state,actor),topic,channel,name,rng,_same_party(state,actor,target))
+	if int(state.get("revision",1))>=5:
+		words=Persona.render_v5(words,_traits(state,actor),topic,channel,name,rng,_same_party(state,actor,target))
+	elif int(state.get("revision",1))>=4: words=Persona.render(words,_traits(state,actor),topic,channel,name,rng,_same_party(state,actor,target))
 	return _append(state,actor,target,channel,topic,round_no,words,reply_to)
 
 static func _warmup(state: Dictionary,rng: RandomNumberGenerator) -> void:
@@ -277,6 +279,8 @@ static func _reply_v2(state: Dictionary,number: int,rng: RandomNumberGenerator) 
 		if int(state.get("revision",1))>=4: chance*=Persona.response_factor(traits)
 		if rng.randf()>=chance: continue
 		var words := Context.reply(topic,str(traits["style"]),str(roster[target]["name"]),rng,channel)
+		if int(state.get("revision",1))>=5:
+			words=Persona.reply_v5(words,traits,topic,channel,str(roster[target]["name"]),rng,_same_party(state,actor,target))
 		if _append(state,actor,target,channel,"ACK",number,words,int(last["serial"])): return true
 	return false
 
