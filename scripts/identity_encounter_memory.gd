@@ -8,6 +8,9 @@ const Refs=preload("res://scripts/identity_encounter_refs.gd")
 const FIELD:="identity_knowledge_v1"
 const BRANCH:="_ranked_encounters"
 const REPLY_BRANCH:="_ranked_reply_baseline"
+const FAMILIAR_BRANCH:="_ranked_familiar_baseline"
+const FAMILIAR_DAYS:=12
+const FAMILIAR_SUBJECTS:=16
 const REPLY_DAYS:=12
 const REPLY_SUBJECTS:=32
 const WINDOW:=Refs.WINDOW # existing recent-match window, now per physical observer
@@ -75,7 +78,7 @@ static func remember_settled(c: Dictionary,event: String) -> bool:
 		var next:=Refs.with_event(prior_refs,event)
 		if next==old: continue
 		if not event in old and event in next and (prior_refs.is_empty() or int(event)>int(prior_refs[-1])):
-			_compare_encounters(c,str(observer),event,prior_refs,int(day),archive)
+			_compare_encounters(c,str(observer),event,prior_refs,int(day),archive,local)
 			if _dict(archive.get("dialogue_by_match")).has(event):
 				_remember_replies(c,local,str(observer),event,int(day))
 		local[BRANCH]=next
@@ -87,14 +90,25 @@ static func remember_settled(c: Dictionary,event: String) -> bool:
 # Compare actual teammates against at least three earlier observations of
 # the same stable account. No operator comparison or hidden skill input.
 # A normal change of form or role can create the same weak clues.
-static func _compare_encounters(c: Dictionary,observer: String,event: String,old: Array,day: int,archive: Dictionary) -> void:
-	if old.size()<3: return
+static func _compare_encounters(c: Dictionary,observer: String,event: String,old: Array,day: int,archive: Dictionary,local: Dictionary) -> void:
+	if old.is_empty() and not local.has(FAMILIAR_BRANCH): return
 	var current:=Encounters.read_match(c,observer,event,day)
 	if current.is_empty(): return
 	var targets: Dictionary={}
 	for uid in current["accounts"]:
 		if current["accounts"][uid]["team"]==current["own_team"]: targets[uid]={}
 	if targets.is_empty(): return
+	# Keep compact observations only for repeatedly encountered teammates.
+	# This preserves familiarity when unrelated games displace the 20 refs.
+	var raw_ledger: Variant=local.get(FAMILIAR_BRANCH,{})
+	var ledger: Dictionary=raw_ledger if raw_ledger is Dictionary and not raw_ledger.is_read_only() else {}
+	for uid in targets:
+		var retained: Variant=ledger.get(uid,[])
+		if not retained is Array: continue
+		for row in retained:
+			if not row is Dictionary or not _integer(row.get("day")): continue
+			var date:=int(row["day"])
+			if date>=maxi(1,day-Suspicion.WINDOW) and date<day: targets[uid][date]=row
 	for prior in old:
 		if int(prior)>=int(event): continue
 		var card:=_dict(_dict(archive.get("maps")).get(prior))
@@ -119,8 +133,28 @@ static func _compare_encounters(c: Dictionary,observer: String,event: String,old
 				targets[uid][earlier]=sample
 	for uid in targets:
 		var samples: Array=targets[uid].values()
-		if samples.size()<3: continue
 		var now: Dictionary=current["accounts"][uid]
+		# Two distinct encounters are enough to remember a familiar teammate,
+		# but three earlier days are still required for any suspicion.
+		if not samples.is_empty() or ledger.has(uid):
+			var compact: Dictionary={"day":day,"map":current["map"],"role":now.get("role","")}
+			for key in ["rating","rating_model_version","kills","headshots"]:
+				if now.has(key): compact[key]=now[key]
+			var remembered: Dictionary={}
+			for date in targets[uid]:
+				var sample: Dictionary=targets[uid][date]
+				var clean: Dictionary={"day":int(date),"map":str(sample.get("map","")),"role":str(sample.get("role",""))}
+				for key in ["rating","rating_model_version","kills","headshots"]:
+					var value: Variant=sample.get(key)
+					if (value is int or value is float) and is_finite(float(value)): clean[key]=value
+				remembered[int(date)]=clean
+			remembered[day]=compact
+			var dates:=remembered.keys()
+			dates.sort()
+			var rows: Array=[]
+			for date in dates.slice(-FAMILIAR_DAYS): rows.append(remembered[date])
+			ledger[uid]=rows
+		if samples.size()<3: continue
 		var ratings: Array=[]
 		var hs_rates: Array=[]
 		var roles: Dictionary={}
@@ -149,6 +183,20 @@ static func _compare_encounters(c: Dictionary,observer: String,event: String,old
 			var difference:=absf(float(now["headshots"])/float(now["kills"])-middle)
 			if role_changed or difference>=0.30 or (difference<=0.10 and now.get("role","")==known_role and not known_role.is_empty()):
 				Suspicion.observe(c,observer,str(uid),"ranked:"+event,day,"STYLE",role_changed or difference>=0.30)
+
+	# Keep a bounded, observer-local memory; do not retain extra full cards.
+	var ages: Dictionary={}
+	for uid in ledger.keys():
+		var newest:=0
+		if ledger[uid] is Array:
+			for row in ledger[uid]:
+				if row is Dictionary and _integer(row.get("day")) and int(row["day"])<=day: newest=maxi(newest,int(row["day"]))
+		if newest<maxi(1,day-Suspicion.WINDOW): ledger.erase(uid)
+		else: ages[uid]=newest
+	var subjects:=ages.keys()
+	subjects.sort_custom(func(a,b):return int(ages[a])<int(ages[b]) if ages[a]!=ages[b] else str(a)<str(b))
+	while subjects.size()>FAMILIAR_SUBJECTS: ledger.erase(subjects.pop_front())
+	if not ledger.is_empty(): local[FAMILIAR_BRANCH]=ledger
 
 # A rare actual reply may be remembered much longer than the ordinary
 # twenty recent maps. Store one compact classified response per day/account,
