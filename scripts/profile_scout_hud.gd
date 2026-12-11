@@ -61,14 +61,19 @@ class RangeBar extends Control:
 		resized.connect(queue_redraw)
 	func _draw() -> void:
 		var y:=size.y/2.0
-		draw_line(Vector2(0,y),Vector2(size.x,y),Color("#303c48"),4.0)
+		var start:=4.0
+		var span:=maxf(0.0,size.x-8.0)
+		draw_line(Vector2(start,y),Vector2(start+span,y),Color("#303c48"),4.0,true)
 		if not bool(item.get("known",false)): return
-		var lo:=size.x*float(item["low"])/100.0
-		var hi:=size.x*float(item["high"])/100.0
-		draw_line(Vector2(0,y),Vector2(lo,y),Color("#3d6975"),4.0)
-		draw_line(Vector2(lo,y),Vector2(hi,y),Color("#55d8e8"),4.0)
-		draw_circle(Vector2(lo,y),2.6,Color("#ff8b45"))
-		draw_circle(Vector2(hi,y),2.6,Color("#55d8e8"))
+		var lo:=start+span*float(item["low"])/100.0
+		var hi:=start+span*float(item["high"])/100.0
+		draw_line(Vector2(start,y),Vector2(lo,y),Color("#3d6975"),4.0,true)
+		draw_line(Vector2(lo,y),Vector2(hi,y),Color("#55d8e8"),4.0,true)
+		if is_equal_approx(lo,hi):
+			draw_circle(Vector2(hi,y),3.0,Color("#55d8e8"),true,-1,true)
+		else:
+			draw_circle(Vector2(lo,y),2.6,Color("#ff8b45"),true,-1,true)
+			draw_circle(Vector2(hi,y),2.6,Color("#55d8e8"),true,-1,true)
 
 static func evidence(development: Dictionary,count: int) -> Array:
 	var out: Array=[]
@@ -90,10 +95,19 @@ static func build(ui,parent: Control,development: Dictionary,id: String) -> void
 	var count:=together+against
 	var ru: bool=ui.ui_language=="ru"
 	var rows:=evidence(development,count)
-	var hero:=HUD.panel(ui,parent,"СКАУТИНГ / ОЦЕНКА ИГРОКА" if ru else "SCOUTING / PLAYER REPORT",Color("#a34c25"))
+	var hero:=HUD.panel(ui,parent,"",Color("#486674"))
 	hero.name="ProfileScoutHud"
+	HUD.shell(ui,hero,Color("#486674"),Color("#17212a"),12)
+	var title:=HUD.label(ui,hero,"Навыки игрока" if ru else "Player skills",21,HUD.WHITE,true)
+	title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	var known_count:=0
+	for item in rows:
+		if bool(item["known"]): known_count+=1
+	var coverage:=HUD.label(ui,hero,("Оценено %d из %d навыков" if ru else "%d of %d skills assessed")%[known_count,rows.size()],13,HUD.CYAN,true)
+	coverage.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	var top:=HFlowContainer.new()
 	top.add_theme_constant_override("h_separation",8)
+	top.add_theme_constant_override("v_separation",8)
 	hero.add_child(top)
 	HUD.metric(ui,top,"ИЗУЧЕННОСТЬ" if ru else "KNOWLEDGE","%d%%"%mini(100,count*5),HUD.CYAN,float(mini(100,count*5)))
 	HUD.metric(ui,top,"ВМЕСТЕ" if ru else "TOGETHER",str(together))
@@ -112,7 +126,7 @@ static func build(ui,parent: Control,development: Dictionary,id: String) -> void
 	radar.rows=rows
 	radar.captions=["Аим","Игра","Клатч","Гранаты","Позиция"] if ru else ["Aim","Sense","Clutch","Utility","Position"]
 	radar_panel.add_child(radar)
-	var key:=HUD.label(ui,radar_panel,"Оранжевый — минимум · голубой — максимум" if ru else "Orange: lower · cyan: upper",11,HUD.MUTED)
+	var key:=HUD.label(ui,radar_panel,"Оранжевый — нижняя оценка · голубой — верхняя" if ru else "Orange: lower estimate · cyan: upper",12,HUD.MUTED)
 	key.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	if count==0:
 		var empty:=HUD.label(ui,radar_panel,"Пока нет совместных или очных матчей." if ru else "No matches together or against yet.",12,HUD.MUTED)
@@ -123,7 +137,7 @@ static func build(ui,parent: Control,development: Dictionary,id: String) -> void
 		for i in range(group*5,group*5+5):
 			var item: Dictionary=rows[i]
 			var cell:=HUD.panel(ui,col)
-			HUD.shell(ui,cell,Color("#303c48"),Color("#1b222a"),6)
+			HUD.shell(ui,cell,Color("#3a5360") if item["known"] else Color("#303c48"),Color("#1c2933") if item["known"] else Color("#1b222a"),8)
 			cell.add_theme_constant_override("separation",3)
 			var line:=HBoxContainer.new()
 			cell.add_child(line)
@@ -134,6 +148,8 @@ static func build(ui,parent: Control,development: Dictionary,id: String) -> void
 			if item["known"]: value=str(item["low"]) if item["low"]==item["high"] else "%d–%d"%[item["low"],item["high"]]
 			var number:=HUD.label(ui,line,value,16,HUD.CYAN if item["known"] else HUD.MUTED,true)
 			number.name="ScoutHudSkill_%d"%i
+			number.tooltip_text=("Точное значение" if ru else "Exact value") if item["known"] and item["low"]==item["high"] else (("Диапазон оценки" if ru else "Estimated range") if item["known"] else ("Недостаточно данных" if ru else "Not enough evidence"))
+			number.mouse_filter=Control.MOUSE_FILTER_PASS
 			var range_bar:=RangeBar.new()
 			range_bar.item=item
 			cell.add_child(range_bar)

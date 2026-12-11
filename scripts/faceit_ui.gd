@@ -1624,16 +1624,22 @@ static func profile(ui) -> void:
 			captions.append("Тренировки" if ui.ui_language=="ru" else "Training")
 		var metrics_index := -1
 		var maps_index := -1
+		# ATTRIBUTES already renders the exact same ScoutHUD in its metrics
+		# pane. Keep one skills destination; FACEIT match stats are distinct.
 		if not ui.faceit_workspace and str(ui.profile_tab) in ["ATTRIBUTES","FACEIT"]:
 			metrics_index=captions.size()
-			captions.append("Показатели" if ui.ui_language=="ru" else "Metrics")
-		if str(ui.profile_tab)=="ATTRIBUTES":
+			if str(ui.profile_tab)=="ATTRIBUTES":
+				captions.append("Навыки" if ui.ui_language=="ru" else "Skills")
+			else:
+				captions.append("Статистика матчей" if ui.ui_language=="ru" else "Match stats")
+		# Map knowledge is private and is rendered only for the controlled player.
+		if str(ui.profile_tab)=="ATTRIBUTES" and id=="you":
 			maps_index=captions.size()
 			captions.append("Карты" if ui.ui_language=="ru" else "Maps")
 		var scout_index := -1
-		if id!="you" and str(ui.profile_tab) in ["FACEIT","ATTRIBUTES"]:
+		if id!="you" and str(ui.profile_tab)=="FACEIT":
 			scout_index = captions.size()
-			captions.append("Навыки игрока" if ui.ui_language=="ru" else "Scouting")
+			captions.append("Навыки" if ui.ui_language=="ru" else "Skills")
 		var relation_index := -1
 		if unified_faceit:
 			relation_index=captions.size()
@@ -1797,10 +1803,8 @@ static func profile(ui) -> void:
 			ProfileLayout.history(ui,analysis,p)
 			_profile_matches(ui,analysis,p)
 			if unified_faceit:
-				# Preserve the modern overview, while the history and relationship
-				# tabs contain the functions formerly hidden in another profile.
-				ProfileLayout.history(ui,analysis,p)
-				_profile_matches(ui,analysis,p)
+				# History and match archive are already rendered directly above.
+				# Only add the comparison and relationship controls here.
 				ProfileLayout.compare(ui,analysis,p,World.account_ladder(ui.career),rank)
 				if relations!=null: _faceit_relationships(ui,relations,p,id)
 				_faceit_account_reports(ui,extra,id)

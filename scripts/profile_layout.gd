@@ -89,14 +89,26 @@ static func style_profile_nav(button: Button, active: bool) -> void:
 	Layout.fit_flow_button(button)
 
 static func style_subtabs(tabs: TabContainer) -> void:
-	tabs.add_theme_stylebox_override("tab_selected",profile_tab_skin(true))
-	tabs.add_theme_stylebox_override("tab_unselected",profile_tab_skin(false))
-	tabs.add_theme_stylebox_override("tab_hovered",profile_tab_skin(false,true))
-	tabs.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
+	# Separate the navigation strip from its content. A quiet inactive
+	# surface and a cyan underline are clearer than overlapping outlines.
+	for spec in [["tab_selected",Color("#283b4c"),Color("#7fa8c8")],["tab_unselected",Color("#171e27"),Color("#303c49")],["tab_hovered",Color("#26313e"),Color("#526a80")]]:
+		var skin := Layout.surface(spec[1],spec[2],6)
+		skin.set_border_width_all(1)
+		if spec[0]=="tab_selected": skin.border_width_bottom=3
+		skin.content_margin_left=12
+		skin.content_margin_right=12
+		skin.content_margin_top=8
+		skin.content_margin_bottom=8
+		tabs.add_theme_stylebox_override(spec[0],skin)
+	var panel := Layout.surface(Color("#131a22"),Color("#303c49"),7)
+	for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]:
+		panel.set_content_margin(side,8)
+	tabs.add_theme_stylebox_override("panel",panel)
+	tabs.add_theme_constant_override("h_separation",4)
 	tabs.add_theme_color_override("font_selected_color",WHITE)
-	tabs.add_theme_color_override("font_unselected_color",MUTED)
+	tabs.add_theme_color_override("font_unselected_color",Color("#aab8c6"))
 	tabs.add_theme_color_override("font_hovered_color",WHITE)
-	tabs.add_theme_font_size_override("font_size",13)
+	tabs.add_theme_font_size_override("font_size",14)
 
 static func tab_bar(ui) -> void:
 	var row := HFlowContainer.new()
