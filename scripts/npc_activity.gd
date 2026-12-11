@@ -151,10 +151,33 @@ static func personal_day_off(p: Dictionary,day: int) -> bool:
 	var chance := int({"T1":3,"T2":3,"T3":4,"GRINDER":4,"TALENT":4,"SEMI_PRO":5,"STREAMER":5,"STUDENT":8,"CASUAL":12,"VETERAN":14}.get(kind,8))
 	return life_roll(p,day,"real-life-day-off")<chance
 
+# Performers have identity-seeded production schedules. These are fictional
+# calendar commitments, not claims about a public person's private itinerary.
+static func _performer_work_window(p: Dictionary,day: int) -> Vector2i:
+	var profile := str(p.get("performer_schedule_profile","SCREEN"))
+	var music := profile=="MUSIC"
+	var is_weekend := weekend(day)
+	var chance := (86 if music else 90) if not is_weekend else (72 if music else 54)
+	if life_roll(p,day,"performer-work",100)>=chance: return Vector2i.ZERO
+	var start := 0
+	var duration := 0
+	if music:
+		start=10*60+15*life_roll(p,day,"performer-start",13)
+		duration=7*60+15*life_roll(p,day,"performer-duration",17)
+		if is_weekend and life_roll(p,day,"performer-show",100)<55:
+			start=15*60+15*life_roll(p,day,"performer-show-start",5)
+			duration=6*60+15*life_roll(p,day,"performer-show-duration",9)
+	else:
+		start=(8 if is_weekend else 7)*60+15*life_roll(p,day,"performer-start",9)
+		duration=(8 if is_weekend else 9)*60+15*life_roll(p,day,"performer-duration",13 if not is_weekend else 9)
+	return Vector2i(start,mini(1440,start+duration))
+
 # Work and school are obligations, unlike a voluntary queue preference.
 # Commuting is included in the appointment, not treated as an all-day lock.
 static func work_window(p: Dictionary,day: int) -> Vector2i:
-	if Athlete.is_athlete(p) or weekend(day): return Vector2i.ZERO
+	if Athlete.is_athlete(p): return Vector2i.ZERO
+	if str(p.get("npc_occupation",""))=="PERFORMER": return _performer_work_window(p,day)
+	if weekend(day): return Vector2i.ZERO
 	var kind:=category(p,true)
 	if day==1 and str(p.get("id","")) in STARTER_IDS: return Vector2i.ZERO
 	var travel:=15+15*personal_roll(p,"commute-minutes",2)
