@@ -337,21 +337,44 @@ static func layout(parent: Control,wide: bool) -> Array:
 	return [a,middle,b]
 
 static func map_panel(ui,parent: Control,map_name: String,votes: Dictionary={}) -> void:
-	var heading := horizontal(parent)
-	var name := label(heading,loc(ui,"Карта","Map"),14)
+	var heading := horizontal(parent,8)
+	var name := label(heading,loc(ui,"КАРТА МАТЧА","MATCH MAP"),11,ORANGE)
 	name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	var veto_info := column(parent)
+	var veto_info := panel(parent,Color("#111d2d"))
+	veto_info.name="MatchroomMapVetoDetails"
 	veto_info.hide()
-	var veto := action(heading,"ⓘ Veto",func(): veto_info.visible=not veto_info.visible)
-	veto.custom_minimum_size.x=70
+	if votes.is_empty():
+		label(veto_info,loc(ui,"Голоса за карту не сохранены","No map votes were recorded"),11,MUTED)
+	else:
+		for key in votes:
+			var vote_row := horizontal(veto_info,8)
+			var map_vote := label(vote_row,str(key),12,WHITE)
+			map_vote.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			label(vote_row,str(votes[key]),12,ORANGE)
+	var veto := action(heading,loc(ui,"ⓘ ВЕТО","ⓘ VETO"),func(): veto_info.visible=not veto_info.visible)
+	veto.custom_minimum_size.x=86
 	veto.disabled=votes.is_empty()
-	veto.tooltip_text=loc(ui,"Нет сохранённых голосов","No recorded votes") if votes.is_empty() else loc(ui,"Голоса за карту","Map votes")
-	for key in votes: label(veto_info,"%s  ·  %s"%[key,votes[key]],12,MUTED)
+	veto.tooltip_text=loc(ui,"Нет сохранённых голосов","No recorded votes") if votes.is_empty() else loc(ui,"Показать историю голосования за карту","Show map veto history")
 	var map := panel(parent,Color("#17283d"))
-	var row := horizontal(map)
-	var picture:=Art.view(Art.map_art(map_name),Vector2(76,44))
+	map.name="MatchroomMapHero"
+	var map_frame := map.get_parent() as PanelContainer
+	map_frame.add_theme_stylebox_override("panel",SurfacePolish.card(UI.surface(Color("#17283d"),EDGE,7),ORANGE,true))
+	var row := horizontal(map,12)
+	row.add_theme_constant_override("separation",12)
+	var picture_frame := PanelContainer.new()
+	picture_frame.custom_minimum_size=Vector2(142,82)
+	picture_frame.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	picture_frame.add_theme_stylebox_override("panel",UI.surface(Color("#0c1522"),Color("#3b526e"),5))
+	row.add_child(picture_frame)
+	var picture := Art.view(Art.map_art(map_name),Vector2(136,76))
 	picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	row.add_child(picture)
-	var info:=column(row)
-	label(info,map_name.capitalize(),16,Broadcast.INK).text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-	label(info,"CS2 · 5v5",11,Broadcast.MUTED)
+	picture_frame.add_child(picture)
+	var info := column(row)
+	info.add_theme_constant_override("separation",4)
+	label(info,loc(ui,"АКТИВНАЯ КАРТА","ACTIVE MAP"),10,ORANGE)
+	var map_title := label(info,map_name.capitalize(),22,Broadcast.INK)
+	map_title.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	var details := horizontal(info,6)
+	var game_mode := label(details,"CS2",11,WHITE)
+	game_mode.add_theme_stylebox_override("normal",Broadcast.skin(Color("#26384f"),Color("#3c5573"),4,false))
+	label(details,"5v5",11,Broadcast.MUTED)
