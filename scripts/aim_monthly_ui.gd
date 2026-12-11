@@ -58,10 +58,14 @@ static func build(ui,page: Control) -> void:
 		title.add_child(subtitle)
 	else:
 		skin.heading(page,"ЛАДДЕР МЕСЯЦА","Рейтинг AIM-дуэлей за месяц · Топ-5 получают призовые","CHART")
-	var tabs: HBoxContainer = skin.row(page,7)
+	var tabs_shell: VBoxContainer=skin.panel(page,"",EDGE,Color("#121925"),5)
+	tabs_shell.add_theme_constant_override("separation",0)
+	var tabs: HBoxContainer = skin.row(tabs_shell,6)
 	for i in range(sections.size()):
-		var button: Button = skin.action(tabs,str(sections[i]),_navigate.bind(ui,"aim_monthly_view",i),false,selected==i,35)
+		var button: Button = skin.action(tabs,str(sections[i]),_navigate.bind(ui,"aim_monthly_view",i),selected==i,selected==i,38)
 		button.name = "AimMonthlyView%d"%i
+		button.add_theme_font_size_override("font_size",12)
+		button.tooltip_text=["Открыть текущий рейтинг","Посмотреть призовой фонд и правила","Открыть архив завершённых месяцев"][i]
 	match selected:
 		1: _rules(ui,page,skin,active,s)
 		2: _archive(ui,page,skin,s)
@@ -321,9 +325,16 @@ static func _table_row(ui,board: Control,skin: Script,data: Dictionary,rank: int
 	var podium := rank in [1,2,3]
 	var row_fill := Color("#33271d") if own else (Color("#282a32").lerp(color,0.15 if rank==1 else 0.09) if podium else (Color("#1c2634") if rank%2==0 else Color("#18212d")))
 	var row_edge := ORANGE if own else (color.darkened(0.48) if rank in [1,2,3,4,5] else EDGE)
-	var frame: VBoxContainer = skin.panel(board,"",row_edge,row_fill,3)
-	frame.custom_minimum_size.y=43 if closed else 40
-	var r: HBoxContainer = skin.row(frame,5)
+	var frame: VBoxContainer = skin.panel(board,"",row_edge,row_fill,4)
+	frame.custom_minimum_size.y=45 if closed else 42
+	var row_panel:=frame.get_parent() as PanelContainer
+	var row_style: StyleBoxFlat=skin.surface(row_fill,row_edge,5)
+	row_style.set_corner_radius_all(7)
+	row_style.border_width_left=3 if own else (2 if podium else 1)
+	row_style.shadow_color=Color(ORANGE,0.16) if own else Color(color,0.13 if rank==1 else (0.06 if podium else 0.0))
+	row_style.shadow_size=6 if own else (4 if rank==1 else (2 if podium else 0))
+	row_panel.add_theme_stylebox_override("panel",row_style)
+	var r: HBoxContainer = skin.row(frame,6)
 	r.custom_minimum_size.y=33
 	var rank_label := _cell(ui,skin,r,str(rank) if rank>0 else "—",30,ORANGE if own else color,closed)
 	skin.rank_style(rank_label,rank,ORANGE if own else color,own)
@@ -525,8 +536,19 @@ static func _archive(ui,page: Control,skin: Script,s: Dictionary) -> void:
 	var selected: Dictionary = archives[index]
 	var start := int(selected["start"])
 	var stats := Monthly.progress(s)
-	var timeline: VBoxContainer = skin.panel(page,"АРХИВ ИТОГОВ",VIOLET,DARK,7)
-	var strip: Control = skin.column(timeline,7) if ui.get_viewport_rect().size.x<1060.0 else skin.row(timeline,6)
+	var timeline: VBoxContainer = skin.panel(page,"",VIOLET.darkened(0.45),Color("#141b28"),9)
+	var timeline_heading: HBoxContainer=skin.row(timeline,6)
+	var timeline_mark: ColorRect=ColorRect.new()
+	timeline_mark.color=ORANGE
+	timeline_mark.custom_minimum_size=Vector2(3,22)
+	timeline_mark.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	timeline_heading.add_child(timeline_mark)
+	var timeline_titles: VBoxContainer=skin.column(timeline_heading,0)
+	timeline_titles.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	timeline_titles.add_child(skin.strong_label("АРХИВ СЕЗОНОВ",14,WHITE))
+	timeline_titles.add_child(skin.label("Выбери месяц, чтобы открыть его результаты",11,MUTED))
+	timeline_heading.add_child(skin.label("%d СОХРАНЕНО"%archives.size(),10,GOLD))
+	var strip: Control = skin.column(timeline,7) if ui.get_viewport_rect().size.x<1060.0 else skin.row(timeline,7)
 	var navigation: VBoxContainer = skin.column(strip,4)
 	navigation.custom_minimum_size.x=246
 	navigation.size_flags_stretch_ratio=1.0
@@ -577,18 +599,22 @@ static func _archive(ui,page: Control,skin: Script,s: Dictionary) -> void:
 		var card: VBoxContainer = skin.panel(strip,"",ORANGE if i==index else EDGE,Color("#33271d") if i==index else Color("#202737"),4)
 		card.add_theme_constant_override("separation",2)
 		var pick: Button = skin.action(card,("◆  " if i==index else "")+Dates.month_title(int(month["start"]),ui.ui_language),_select_month.bind(ui,int(month["start"])),false,i==index,29)
-		var card_skin: StyleBoxFlat = skin.surface(Color("#372b21") if i==index else Color("#202737"),GOLD if i==index else EDGE,4)
-		card_skin.border_width_bottom=2 if i==index else 1
+		var card_skin: StyleBoxFlat = skin.surface(Color("#3a2b20") if i==index else Color("#202737"),GOLD.darkened(0.12) if i==index else EDGE,7)
+		card_skin.set_border_width_all(1)
 		card_skin.border_width_top=2 if i==index else 1
-		card_skin.shadow_color=Color(GOLD,0.13) if i==index else Color.TRANSPARENT
-		card_skin.shadow_size=4 if i==index else 0
+		card_skin.border_width_bottom=3 if i==index else 1
+		card_skin.shadow_color=Color(GOLD,0.20) if i==index else Color(VIOLET,0.045)
+		card_skin.shadow_size=7 if i==index else 2
 		card.get_parent().add_theme_stylebox_override("panel",card_skin)
 		pick.name = "AimArchiveMonth%d"%i
-		var card_info: HBoxContainer = skin.row(card,5)
-		if not rows.is_empty(): skin.avatar(card_info,ui,str(rows[0]["id"]),32)
+		var card_info: HBoxContainer = skin.row(card,7)
+		card_info.custom_minimum_size.y=40
+		if not rows.is_empty(): skin.avatar(card_info,ui,str(rows[0]["id"]),34)
 		var names: VBoxContainer = skin.column(card_info,0)
-		names.add_child(skin.label("ЧЕМПИОН",10,MUTED))
-		names.add_child(skin.label(champion,14,GOLD))
+		names.add_child(skin.label("ЧЕМПИОН МЕСЯЦА",9,MUTED))
+		var champion_name: Label=skin.strong_label(champion,14,GOLD)
+		champion_name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		names.add_child(champion_name)
 		var place: VBoxContainer = skin.column(card_info,0)
 		place.add_child(skin.label("ТВОЁ МЕСТО",10,MUTED))
 		var pos: Label = skin.strong_label("#%d"%int(own["rank"]) if int(own["rank"])>0 else "—",17,ORANGE)
