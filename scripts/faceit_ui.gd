@@ -3034,6 +3034,8 @@ static func friendship_history_panel(ui,parent: Control,id: String,current_teamm
 				event_title = "История дружбы перенесена из старого сохранения" if ui.ui_language=="ru" else "Friendship restored from an older save"
 			"TEAM_JOINED":
 				event_title = "Попали в один состав" if ui.ui_language=="ru" else "Joined the same roster"
+			"TEAM_HISTORY_IMPORTED":
+				event_title = "История состава перенесена из старого сохранения" if ui.ui_language=="ru" else "Roster history restored from an older save"
 			"TEAM_REJOINED":
 				event_title = "Снова стали товарищами по команде" if ui.ui_language=="ru" else "Rejoined the same roster"
 			"TEAM_LEFT":
