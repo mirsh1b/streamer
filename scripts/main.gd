@@ -6690,7 +6690,7 @@ func _aim_play(cup: bool = false,challenge_id: String = "",money: bool = false) 
 		else:
 			aim_notice = "Матч завершён, но результат не удалось сохранить."
 	else:
-		Calendar.record(career,"AIM_DUEL",start,"%s %d:%d"%(result["mode"],result["our_score"],result["enemy_score"]))
+		Calendar.record(career, "AIM_DUEL", start, "%s %d:%d" % [result["mode"], result["our_score"], result["enemy_score"]])
 		aim_tab = "CUPS" if cup else "HISTORY"
 		aim_history_filter = "ALL"
 		aim_history_page = 0
