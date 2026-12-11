@@ -154,7 +154,8 @@ static func _team_identity(parent: Control,team: Dictionary,side: int,large: boo
 	var row:=_h(parent,9)
 	var logo_size:=58 if large else 40
 	var logo:=Art.view(Art.logo(str(team.get("tag","TEAM"))),Vector2(logo_size,logo_size))
-	var stack:=_v(row,2)
+	var stack:=VBoxContainer.new()
+	stack.add_theme_constant_override("separation",2)
 	stack.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var name:=_label(null,stack,str(team.get("name",team.get("tag","TEAM"))),18 if large else 15,INK,true)
 	name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
