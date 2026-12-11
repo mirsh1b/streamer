@@ -274,6 +274,7 @@ var queue_generation := 0
 var queue_clock_advancing := false
 var queue_cancel_pending := false
 var queue_cancel_refresh := true
+var queue_search_info: Dictionary = {}
 var match_pacing_scale := 1.0 # Regression tests can accelerate waits without changing the state machine.
 const REST_SPEEDS := [0, 1, 2, 4]
 var rest_speed := 0 # No artificial timer at maximum speed.
@@ -1150,7 +1151,7 @@ func _build_faceit_queue(parent: Control) -> void:
 	MatchmakingDesign.cta(find_match_button,searching)
 	var reason := Calendar.reason(career,"FACEIT")
 	var queue_reason := _t("Finish the current activity first.") if activity_busy else (_t("Awaiting match acceptance.") if match_busy and not searching else (_t(reason) if not match_busy else ""))
-	find_match_button.disabled = activity_busy or (match_busy and not searching) or (not match_busy and not reason.is_empty())
+	find_match_button.disabled = queue_cancel_pending or activity_busy or (match_busy and not searching) or (not match_busy and not reason.is_empty())
 	if not match_busy and PartySessions.break_wait_possible(career,party_ids):
 		find_match_button.disabled = true
 		if queue_reason.is_empty(): queue_reason = _t("Your party members are on a break.")
@@ -1690,7 +1691,7 @@ func _run_match() -> void:
 		faceit_tab = "ACCOUNTS"
 		_show_page("FACEIT")
 		return
-	if match_busy or room_open or activity_busy or not Calendar.reason(career, "FACEIT").is_empty():
+	if not startup_complete or match_busy or room_open or activity_busy or planner_running or close_requested or closing_career or not Calendar.reason(career, "FACEIT").is_empty():
 		return
 	for id in party_ids.duplicate():
 		if Generations.retired(career, str(id)):
@@ -1724,11 +1725,15 @@ func _run_match() -> void:
 	SharedQueue.begin_human(career,queued_party,started_at)
 	queue_cancel_pending=false
 	queue_cancel_refresh=true
+	queue_search_info.clear()
 	clock_accumulator=0.0
 	var ranges := FaceitRules.search_ranges(career,queued_party)
 	var stage := 0
 	var waited_minutes := 0
 	var failure_reason := ""
+	var last_step_us := 0
+	# Arrivals are evaluated on the shared queue's real 15-minute ticks.
+	var first_arrival := (floori(float(started_at)/SharedQueue.STEP)+1)*SharedQueue.STEP
 	SharedQueue.set_human_radius(career,int(ranges[0]))
 	_update_queue_status(int(ranges[0]),waited_minutes)
 	_show_page("FACEIT")
@@ -1738,12 +1743,18 @@ func _run_match() -> void:
 		SharedQueue.set_human_radius(career,radius)
 		_update_queue_status(radius,waited_minutes)
 		# Search owns the clock while normal manual time is locked. Use the
-		# ordinary three-minute simulation quantum and 1x career-time rate.
-		# The radius stays unchanged throughout this actual waiting interval.
+		# ordinary three-minute quantum and selected career-time rate. Count
+		# simulation work toward pacing rather than sleeping on top of it.
 		var step := mini(SEARCH_STEP_MINUTES,SEARCH_LIMIT_MINUTES-waited_minutes)
 		if step<=0: break
-		await get_tree().create_timer(float(step)/CLOCK_MINUTES_PER_SECOND*maxf(0.05,match_pacing_scale)).timeout
+		var interval := float(step)/CLOCK_MINUTES_PER_SECOND/maxf(1.0,clock_speed)*maxf(0.05,match_pacing_scale)
+		var delay := maxf(0.0,interval-float(last_step_us)/1000000.0)
+		if delay>0.0:
+			await get_tree().create_timer(delay).timeout
+		else:
+			await get_tree().process_frame
 		if token!=queue_generation or not match_busy: return
+		var step_started := Time.get_ticks_usec()
 		var before := SharedQueue.stamp(int(career["day"]),int(Calendar.state(career)["minute"]))
 		queue_clock_advancing=true
 		await _advance_clock(step,true,queued_party,true)
@@ -1768,7 +1779,9 @@ func _run_match() -> void:
 				failure_reason="%s · %s" % [str(FaceitWorld.profile(career,str(id)).get("name",id)),_t(FaceitRules.presence(career,str(id)))]
 				break
 		if not failure_reason.is_empty(): break
-		pending_lobby=FaceitWorld.search_shared(career,queued_party,queued_map,-1,radius,aim_busy_ids)
+		queue_search_info={"stamp":after,"radius":radius,"compatible":-1}
+		pending_lobby=FaceitWorld.search_shared(career,queued_party,queued_map,-1,radius,aim_busy_ids,queue_search_info)
+		queue_search_info["queued"]=SharedQueue.count(career)
 		if pending_lobby.get("ours",[]).size()==5 and pending_lobby.get("theirs",[]).size()==5:
 			if active_page=="FACEIT": _show_page("FACEIT")
 			_offer_match(token)
@@ -1777,9 +1790,12 @@ func _run_match() -> void:
 		_show_queue_rejection()
 		_refresh_queue_count()
 		if waited_minutes>=SEARCH_LIMIT_MINUTES: break
-		# A failed poll can widen the next interval only after world time
-		# has actually advanced. The shared scheduler sees that same radius.
-		stage+=1
+		# Widening cannot help a queue with fewer than the required owners.
+		# Give the initial rating band one genuine arrival tick before widening.
+		# The rating bands and candidate eligibility themselves stay unchanged.
+		if after>=first_arrival and SharedQueue.count(career)>=9-queued_party.size():
+			stage=mini(stage+1,ranges.size()-1)
+		last_step_us=Time.get_ticks_usec()-step_started
 	_cancel_search(false)
 	if failure_reason.is_empty():
 		match_status = ("Поиск завершён: нет подходящего матча за %d мин." if ui_language=="ru" else "Search ended: no suitable match after %d min.") % waited_minutes
@@ -1802,16 +1818,26 @@ func _refresh_queue_count(refresh_population: bool = true) -> void:
 		queue_count_label.text = ("NPC в очереди: %d · нужно вне группы: %d" if ui_language=="ru" else "NPCs queued: %d · needed outside party: %d") % [queued,needed]
 		if match_busy and pending_lobby.is_empty() and queued<needed:
 			queue_count_label.text += (" · не хватает минимум %d" if ui_language=="ru" else " · at least %d missing") % (needed-queued)
-		queue_count_label.tooltip_text = "Общая очередь NPC, а не число подходящих по ELO. Сон, занятость, блокировки и лимиты учитываются." if ui_language=="ru" else "Shared NPC queue, not the rating-compatible pool. Schedule, blocks and activity limits still apply."
+		var stamp := SharedQueue.stamp(int(career["day"]),int(Calendar.state(career)["minute"]))
+		var radius := int(SharedQueue.state(career)["human"].get("radius",-1))
+		if match_busy and pending_lobby.is_empty() and not queue_cancel_pending:
+			var current := int(queue_search_info.get("stamp",-1))==stamp and int(queue_search_info.get("radius",-2))==radius and int(queue_search_info.get("queued",-1))==queued
+			var compatible := int(queue_search_info.get("compatible",-1)) if current else -1
+			if compatible>=0:
+				queue_count_label.text += ("\nПодходят по ELO: %d / %d" if ui_language=="ru" else "\nRating-compatible: %d / %d") % [compatible,needed]
+			if queued<needed:
+				var arrival := SharedQueue.STEP-posmod(stamp,SharedQueue.STEP)
+				queue_count_label.text += ("\nСледующая проверка новых NPC: через %d мин" if ui_language=="ru" else "\nNext NPC arrival check: in %d min") % arrival
+		queue_count_label.tooltip_text = "Общая очередь NPC. Подходящие — обычные кандидаты последней попытки с учётом ELO, занятости, блокировок и доступности. Матч требует принятия приглашения." if ui_language=="ru" else "Shared NPC queue. Compatible means ordinary candidates from the latest attempt, respecting rating, availability and restrictions. A match still requires acceptance."
 		queue_count_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		queue_count_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	if refresh_population and active_page=="FACEIT":
 		FaceitUI.refresh_online(self)
 
 func _update_queue_status(radius: int, elapsed: int) -> void:
-	_refresh_queue_count()
+	_refresh_queue_count(false)
 	var range_text := ("ELO ±%d" % radius) if radius<999999 else ("любой ELO" if ui_language=="ru" else "open range")
-	match_status = ("Поиск · %s · %d игровых мин" if ui_language=="ru" else "Searching · %s · %d career min") % [range_text,elapsed]
+	match_status = ("Поиск · %s · %d / %d игровых мин" if ui_language=="ru" else "Searching · %s · %d / %d career min") % [range_text,elapsed,SEARCH_LIMIT_MINUTES]
 	if is_instance_valid(match_status_label):
 		match_status_label.text = match_status
 
@@ -1943,6 +1969,7 @@ func _cancel_search(refresh: bool = true) -> void:
 		return
 	queue_cancel_pending=false
 	queue_cancel_refresh=true
+	queue_search_info.clear()
 	queue_generation += 1
 	_close_accept_dialog()
 	SharedQueue.release_human(career)
@@ -4289,6 +4316,7 @@ func _refresh_time_controls() -> void:
 		return
 	var minute := int(Calendar.state(career)["minute"])
 	var room_clock := _playing_room()
+	var searching := match_busy and pending_lobby.is_empty() and not room_open and not queue_cancel_pending
 	var busy := not startup_complete or activity_busy or planner_running or (match_busy and not room_clock) or (room_clock and room_quick_sim)
 	var running := not room_paused if room_clock else clock_running
 	var shown_speed := room_speed if room_clock else clock_speed
@@ -4313,7 +4341,7 @@ func _refresh_time_controls() -> void:
 		if not is_instance_valid(button) or button.is_queued_for_deletion():
 			clock_speed_buttons.remove_at(index)
 			continue
-		button.disabled = busy
+		button.disabled = busy and not (searching and startup_complete and not activity_busy and not planner_running and not close_requested)
 		button.set_pressed_no_signal(is_equal_approx(float(button.get_meta("clock_speed")), shown_speed))
 	for index in range(clock_sleep_buttons.size()-1,-1,-1):
 		var button := clock_sleep_buttons[index]
@@ -4349,7 +4377,7 @@ func _set_clock_speed(speed: float) -> void:
 	if _playing_room():
 		_set_room_speed(speed)
 		return
-	if match_busy:
+	if match_busy and (not pending_lobby.is_empty() or room_open or queue_cancel_pending or close_requested):
 		return
 	clock_speed = speed
 	clock_accumulator = 0.0

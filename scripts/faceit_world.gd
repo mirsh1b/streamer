@@ -629,7 +629,7 @@ static func assemble_ranked(career: Dictionary, fixed: Array, pool: Array, picke
 	if teams.is_empty(): return {}
 	return {"ours":teams[0],"theirs":teams[1],"party_groups":party_groups}
 
-static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_value: int = -1, search_range: int = -1, queued_only: bool = false, extra_excluded: Array = []) -> Dictionary:
+static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_value: int = -1, search_range: int = -1, queued_only: bool = false, extra_excluded: Array = [], diagnostics: Variant = null) -> Dictionary:
 	ensure_world(career)
 	if not Accounts.has_account(career) or Injuries.blocked(career,int(career.get("day",1))) or Moderation.banned(career, "you") or not Rules.queue_party_reason(career,party).is_empty():
 		return {}
@@ -680,6 +680,7 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 			fixed_has_suspect = true
 	var allow_rare := rare_account_buyer_roll(rng) and not fixed_has_suspect
 	var queued_owners := Queue.entries_of(career) if queued_only else {}
+	var compatible := 0
 	var blocked := {}
 	for blocked_id in Rules.social(career)["blocked"]:
 		blocked[blocked_id] = true
@@ -699,6 +700,13 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 					rare_candidates.append(p)
 			else:
 				candidates.append(p)
+				if diagnostics is Dictionary and (search_range<0 or absf(float(p["elo"])-center)<=float(search_range)):
+					compatible+=1
+	if diagnostics is Dictionary:
+		# Exactly the ordinary eligible pool used by this attempt. Special
+		# account rolls cannot replace the required ordinary minimum.
+		diagnostics["compatible"]=compatible
+		diagnostics["queued"]=Queue.count(career)
 	if candidates.size() < 10-fixed.size():
 		return {}
 	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
@@ -801,9 +809,9 @@ static func waiting_search_owners(career: Dictionary, candidates: Array, by_id: 
 
 # Production ranked search uses the same queue for manual and planner play.
 # A rejected invitation leaves everyone except the decliner in the queue.
-static func search_shared(career: Dictionary, party: Array, map_name: String, seed_value: int, radius: int, extra_excluded: Array = []) -> Dictionary:
+static func search_shared(career: Dictionary, party: Array, map_name: String, seed_value: int, radius: int, extra_excluded: Array = [], diagnostics: Variant = null) -> Dictionary:
 	Queue.state(career)["last_player_declines"] = 0
-	var lobby := make_lobby(career,party,map_name,seed_value,radius,true,extra_excluded)
+	var lobby := make_lobby(career,party,map_name,seed_value,radius,true,extra_excluded,diagnostics)
 	if lobby.is_empty(): return {}
 	var day := int(career.get("day",1))
 	var minute := int(career.get("calendar",{}).get("minute",Rules.queue_hour(career)*60))
