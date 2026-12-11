@@ -8,6 +8,7 @@ const ChatDelivery = preload("res://scripts/faceit_match_chat_delivery.gd")
 const ChatPersona = preload("res://scripts/faceit_match_chat_personas.gd")
 const ChatSpeech = preload("res://scripts/faceit_match_chat_speech.gd")
 const AdvancedVoice = preload("res://scripts/faceit_match_chat_public_voices.gd")
+const PressureVoice = preload("res://scripts/faceit_match_chat_pressure_voice.gd")
 const StreamerCatalog = preload("res://scripts/russian_streamers.gd")
 const ReferenceNames = preload("res://scripts/npc_nicknames.gd")
 
@@ -115,7 +116,8 @@ static func _chat_profile(c: Dictionary,profile: Dictionary,row: Dictionary) -> 
 	var public_id := operator if named_public else ""
 	var speech := ChatSpeech.freeze(str(row.get("account_uid","")),public_id,handle,persona)
 	var advanced := AdvancedVoice.freeze(str(row.get("account_uid","")),handle,category)
-	return {"pro":pro,"public_pro":publicly_known,"elo":int(profile.get("elo",0)),"voice":{"style":persona["style"],"sociability":voice["sociability"],"patience":voice["patience"],"ambition":voice["ambition"],"delivery":delivery,"persona":persona,"speech":speech,"advanced_voice":advanced}}
+	var pressure_voice := PressureVoice.freeze(str(row.get("account_uid","")),handle)
+	return {"pro":pro,"public_pro":publicly_known,"elo":int(profile.get("elo",0)),"voice":{"style":persona["style"],"sociability":voice["sociability"],"patience":voice["patience"],"ambition":voice["ambition"],"delivery":delivery,"persona":persona,"speech":speech,"advanced_voice":advanced,"pressure_voice":pressure_voice}}
 
 static func freeze(c: Dictionary, lobby: Dictionary, ours: Array, theirs: Array) -> void:
 	var records := {}
@@ -142,7 +144,7 @@ static func freeze(c: Dictionary, lobby: Dictionary, ours: Array, theirs: Array)
 	for id in chat_profiles.keys():
 		if not records.has(id): chat_profiles.erase(id)
 	lobby["_faceit_chat_v1"]=chat_profiles
-	lobby["_faceit_chat_revision"]=7
+	lobby["_faceit_chat_revision"]=8
 
 # Legacy lobbies have no stamp: preserve the old slot check in Accounts.
 # New stamped lobbies fail closed for the human if the account UID changed.
