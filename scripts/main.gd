@@ -4618,6 +4618,13 @@ func _on_save_finished(path: String, _success: bool) -> void:
 
 # Monotonic wall time, independent of game clock speed or pause. Called only
 # at settled transaction boundaries. A busy writer or failed write is retried.
+func _request_chat_read_save() -> void:
+	if not startup_complete or career.is_empty() or closing_career or close_requested: return
+	# Coalesce bursts while scrolling. The existing checkpoint path owns
+	# validation, snapshotting, retries and all transaction boundaries.
+	var due:=Time.get_ticks_msec()+1500
+	next_autosave_ms=mini(next_autosave_ms,due) if next_autosave_ms>0 else due
+
 func _periodic_checkpoint() -> void:
 	if not startup_complete or career.is_empty() or closing_career or close_requested:
 		return

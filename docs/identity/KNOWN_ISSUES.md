@@ -51,3 +51,6 @@
 
 
 - Cross-platform receipt pass: new human receipt UI relies on actual focused visible rows, not thread selection; old high-watermark statuses cannot be reconstructed per message. Group NPC receipts prove only an actual reply to the player's quoted message, not every silent reader. Public legacy post identifiers assigned lazily; existing legacy news/mail/read timestamps are not invented. Counts may refresh on the next normal page rebuild outside the open conversation. Full runtime/focus/scroll, legacy save and concurrent account lifecycle checks remain unexecuted; no Actions or career simulation requested.
+
+
+- Reading follow-up: the previous group-only-replies limitation is superseded for private groups; bounded actual NPC visit events now record silent reads. Legacy member join dates are unknown; only newly added/re-added members get an explicit join serial. No arbitrary public audience counts. Receipt save scheduling uses existing safe checkpoint/retry path, not synchronous disk confirmation. Actual Godot runtime, legacy save migration, modal/focus and scroll validation remain unexecuted.

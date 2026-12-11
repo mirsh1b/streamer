@@ -349,7 +349,9 @@ static func _initiative(c: Dictionary,root: Dictionary) -> bool:
 			if unread>0:
 				var visible: Array=[]
 				for msg in Dialogue.thread_messages(s,peer):
-					if not Dialogue.owner_read(s,peer,msg) and now-int(msg.get("minute",now))>=15: visible.append(int(msg.get("serial",0)))
+					if not Dialogue.owner_read(s,peer,msg) and now-int(msg.get("minute",now))>=15:
+						visible.append(int(msg.get("serial",0)))
+						if visible.size()>=6: break
 				if not visible.is_empty() and mark_visible(c,peer,visible,owner): root["last_private_read"]=now
 		if now-int(s.get("last_private_initiative",-10000))<10080: continue
 		if not reciprocal(c,owner,peer): continue

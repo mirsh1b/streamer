@@ -216,8 +216,13 @@ static func build(ui, parent: Control, social: Dictionary) -> void:
 			S.label(cited,C.message(quote,ui.ui_language).left(160),12,MUTED)
 		S.message_body(ui,bubble,msg)
 		if not G.player_read(ui.career,selected,msg): observer.watch(bubble,seq)
-		if id=="you" and msg.get("readers",{}) is Dictionary and not msg.get("readers",{}).is_empty():
-			S.label(bubble,S.loc(ui,"Прочитали (подтверждено ответом): %d","Confirmed readers (by reply): %d")%msg["readers"].size(),11,TEAL)
+		if id=="you" and selected.begins_with("group:"):
+			var receipt:=G.reader_summary(msg)
+			var total:=int(receipt["count"])
+			var status:=S.label(bubble,S.loc(ui,"Прочитали: %d","Read by: %d")%total if total>0 else S.loc(ui,"Отправлено","Sent"),11,TEAL if total>0 else MUTED)
+			if total>0:
+				var at_read:=int(receipt["last"])
+				status.tooltip_text=S.loc(ui,"Просмотры: %d · ответы: %d · последняя отметка D%d %02d:%02d","Visits: %d · replies: %d · latest receipt D%d %02d:%02d")%[int(receipt["visits"]),int(receipt["replies"]),floori(float(at_read)/1440.0)+1,floori(float(posmod(at_read,1440))/60.0),posmod(at_read,60)]
 		if msg.has("reaction"): S.chip(bubble,str(msg["reaction"]),TEAL)
 		rows_for_search.append({"node":row,"text":(str(msg.get("name",""))+" "+C.message(msg,ui.ui_language)).to_lower()})
 	var apply_search := func(value):

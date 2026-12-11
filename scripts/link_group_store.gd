@@ -172,6 +172,10 @@ static func invite(c: Dictionary, key: String, id: String) -> bool:
 	var members: Array=state(c)["groups"][key]["members"]
 	if id in members or members.size()>=MAX_MEMBERS-1: return false
 	members.append(id)
+	var group: Dictionary=state(c)["groups"][key]
+	var joined: Dictionary=group.get("member_join_seq",{})
+	joined[id]=int(state(c).get("message_seq",0))
+	group["member_join_seq"]=joined
 	return true
 
 static func remove(c: Dictionary, key: String, id: String) -> bool:
@@ -179,6 +183,8 @@ static func remove(c: Dictionary, key: String, id: String) -> bool:
 	var members: Array=state(c)["groups"][key]["members"]
 	if not id in members: return false
 	members.erase(id)
+	var group: Dictionary=state(c)["groups"][key]
+	if group.get("member_join_seq") is Dictionary: group["member_join_seq"].erase(id)
 	return true
 
 static func delete(c: Dictionary, key: String) -> bool:
@@ -262,9 +268,10 @@ static func send(c: Dictionary, key: String, raw: String, quote_seq: int=0,promp
 # Deferred chat is independent of matchmaking and never changes bonds, Elo,
 # availability or the result of a match. Called only as game time advances.
 static func tick(c: Dictionary,status_for: Callable) -> bool:
-	if not c.get("link_groups",{}).get("pending_replies",{}) is Dictionary or c.get("link_groups",{}).get("pending_replies",{}).is_empty(): return false
+	if not c.get("link_groups") is Dictionary: return false
 	var s := state(c)
 	var stamp := (int(c.get("day",1))-1)*1440+int(c.get("calendar",{}).get("minute",0))
+	var visited:=_read_visits(c,s,stamp,status_for)
 	for key in s["pending_replies"].keys():
 		if not allowed(c,str(key)):
 			s["pending_replies"].erase(key)
@@ -291,18 +298,12 @@ static func tick(c: Dictionary,status_for: Callable) -> bool:
 		reply.merge(author,true)
 		# Only the actual quoted message has evidence of being read by this NPC.
 		var quoted_seq:=int(reply.get("reply_to",{}).get("seq",0))
-		if quoted_seq>0:
-			for original in s["history"].get(key,[]):
-				if int(original.get("seq",0))!=quoted_seq or original.get("id")!="you": continue
-				var readers: Dictionary=original.get("readers",{})
-				if not readers.has(author["id"]): readers[author["id"]]=stamp
-				original["readers"]=readers
-				break
+		if quoted_seq>0: _record_reader(c,s,str(key),str(author["id"]),quoted_seq,stamp,"REPLY")
 		append(c,str(key),reply)
 		Pacing.record(c,str(key),str(reply["id"]),token,stamp)
 		if not Discussion.continue_thread(job,reply,stamp): s["pending_replies"].erase(key)
 		return true
-	return false
+	return visited
 
 # Bounded, deterministic NPC activity from actual settled matches. Do not
 # consume simulation RNG, reveal alternate owners or invent real-person quotes.
@@ -409,3 +410,99 @@ static func total_unread(c: Dictionary) -> int:
 	var count:=0
 	for key in keys: count+=unread(c,str(key))
 	return count
+
+
+# A member may silently open a private group without participating in a
+# discussion. Public/ranked rooms are not enumerated: no invented audience.
+static func _record_reader(c: Dictionary,s: Dictionary,key: String,reader: String,seq: int,stamp: int,source: String) -> bool:
+	if reader=="you" or seq<=0 or source not in ["VISIT","REPLY"]: return false
+	var group: Dictionary=s["groups"].get(key,{})
+	if group.is_empty() or reader not in group.get("members",[]): return false
+	var joined: Dictionary=group.get("member_join_seq",{})
+	if seq<=int(joined.get(reader,0)): return false
+	var inbox=load("res://scripts/link_private_inbox.gd")
+	if inbox.author(c,reader).is_empty(): return false
+	var social: Dictionary=inbox.existing_state(c,reader)
+	for row in s["history"].get(key,[]):
+		if not row is Dictionary or int(row.get("seq",0))!=seq: continue
+		var sender:=str(row.get("id",""))
+		if sender==reader or sender.is_empty() or int(row.get("at",stamp+1))>stamp: return false
+		if sender in social.get("blocked",[]) or sender in social.get("muted",[]): return false
+		var readers: Variant=row.get("readers",{})
+		if not readers is Dictionary or readers.has(reader): return false
+		readers[reader]=stamp
+		row["readers"]=readers
+		var sources: Dictionary=row.get("reader_sources",{}) if row.get("reader_sources",{}) is Dictionary else {}
+		sources[reader]=source
+		row["reader_sources"]=sources
+		return true
+	return false
+
+static func _read_visits(c: Dictionary,s: Dictionary,stamp: int,status_for: Callable) -> bool:
+	if not status_for.is_valid(): return false
+	var hour:=floori(float(stamp)/60.0)
+	if hour<=int(s.get("read_visit_hour",-1)): return false
+	s["read_visit_hour"]=hour
+	var keys: Array=s["groups"].keys()
+	if keys.is_empty(): return false
+	var cursor:=posmod(int(s.get("read_visit_cursor",0)),keys.size())
+	var changed:=false
+	# Two rooms and one member per room per clock hour, at most six newly
+	# read posts per visit. Never catch up by replaying missed hours.
+	for offset in range(mini(2,keys.size())):
+		var key:=str(keys[(cursor+offset)%keys.size()])
+		s["read_visit_cursor"]=(cursor+offset+1)%keys.size()
+		if not key.begins_with("group:"): continue
+		var group: Dictionary=s["groups"][key]
+		var members: Array=group.get("members",[])
+		var rows: Array=s["history"].get(key,[])
+		if members.is_empty() or rows.is_empty(): continue
+		var member_cursor:=posmod(int(group.get("read_member_cursor",0)),members.size())
+		group["read_member_cursor"]=(member_cursor+1)%members.size()
+		var reader:=str(members[member_cursor])
+		if reader=="you" or not reader.begins_with("npc_"): continue
+		var visits: Dictionary=group.get("read_visits",{})
+		if stamp-int(visits.get(reader,-10000))<120: continue
+		var inbox=load("res://scripts/link_private_inbox.gd")
+		var p: Dictionary=inbox.person(c,reader)
+		if p.is_empty() or inbox.author(c,reader).is_empty(): continue
+		var dialogue=load("res://scripts/social_dialogue.gd")
+		var traits: Dictionary=dialogue.traits(reader)
+		var chance:=clampi(20+floori(float(traits.get("sociability",40))*0.6),20,80)
+		if posmod((key+reader+str(hour)+"/read").hash(),100)>=chance: continue
+		if str(status_for.call(reader))!="ONLINE": continue
+		var joined: Dictionary=group.get("member_join_seq",{})
+		var count:=0
+		for i in range(rows.size()-1,-1,-1):
+			var row: Variant=rows[i]
+			if not row is Dictionary: continue
+			var seq:=int(row.get("seq",0))
+			var age:=stamp-int(row.get("at",stamp+1))
+			if seq<=int(joined.get(reader,0)) or age<15 or age>4320: continue
+			if _record_reader(c,s,key,reader,seq,stamp,"VISIT"):
+				count+=1
+				changed=true
+			if count>=6: break
+		visits[reader]=stamp
+		# Membership removals must not leave a growing per-room visit map.
+		for id in visits.keys():
+			if id not in members: visits.erase(id)
+		group["read_visits"]=visits
+	return changed
+
+# UI projection of recorded readers. Unknown/legacy receipt times are not
+# substituted; current names are not used to rewrite a historical author.
+static func reader_summary(row: Dictionary) -> Dictionary:
+	var readers: Variant=row.get("readers",{})
+	var sources: Variant=row.get("reader_sources",{})
+	var result:={"count":0,"visits":0,"replies":0,"last":-1}
+	if not readers is Dictionary: return result
+	for id in readers:
+		var at: Variant=readers[id]
+		if not id is String or not id.begins_with("npc_") or id.begins_with("npc_alt_") or not (at is int or at is float) or not is_finite(float(at)) or int(at)<int(row.get("at",0)): continue
+		result["count"]+=1
+		result["last"]=maxi(int(result["last"]),int(at))
+		var source:=str(sources.get(id,"")) if sources is Dictionary else ""
+		if source=="VISIT": result["visits"]+=1
+		elif source=="REPLY": result["replies"]+=1
+	return result
