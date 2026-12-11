@@ -131,8 +131,96 @@ static func review_appearance(person: Dictionary,honors: Dictionary,day: int) ->
 			look["updated"]=day
 			look["reason"]="AWARD" if award else "TEAM"
 			changed=true
+	if previous is Dictionary and previous!=next and int(state.get("reviewed",0))<day:
+		_review_wall(identity,uid,previous,next,day,changed)
 	if previous is Dictionary and previous==next and not changed: return
 	look["version"]=1
 	look["observed"]=next
 	look["reviewed"]=day
 	identity["appearance"]=look
+
+
+# Public profile posts are distinct from channels, DMs and automatic activity.
+# The NPC ledger keeps recent authored milestones; manual posts are not evicted.
+const WALL_NPC_LIMIT := 32
+const WALL_POST_GAP := 21
+
+static func _wall_append(owner: Dictionary,entry: Dictionary,npc: bool) -> bool:
+	if owner.is_read_only(): return false
+	var wall: Variant=owner.get("wall_posts",[])
+	if not wall is Array: return false
+	var serial := maxi(0,int(owner.get("wall_serial",0)))+1
+	entry["serial"]=serial
+	wall.push_front(entry)
+	if npc and wall.size()>WALL_NPC_LIMIT: wall.resize(WALL_NPC_LIMIT)
+	owner["wall_posts"]=wall
+	owner["wall_serial"]=serial
+	return true
+
+static func _review_wall(identity: Dictionary,uid: String,previous: Dictionary,next: Dictionary,day: int,redesigned: bool) -> void:
+	var last := int(identity.get("wall_last_day",0))
+	if last>0 and day-last<WALL_POST_GAP: return
+	var team := str(next.get("team",""))
+	var origin := str(previous.get("team",""))
+	var titles := maxi(0,int(next.get("titles",0))-int(previous.get("titles",0)))
+	var mvps := maxi(0,int(next.get("mvps",0))-int(previous.get("mvps",0)))
+	var top20 := maxi(0,int(next.get("top20",0))-int(previous.get("top20",0)))
+	var kind := "AWARD" if titles+mvps+top20>0 else "TEAM" if team!=origin and not team.is_empty() else ""
+	if kind.is_empty() or posmod((uid+"/wall/"+str(day)+"/"+kind).hash(),3)==0: return
+	var entry := {"day":day,"kind":kind,"style":posmod((uid+"/wall-voice").hash(),3),"redesigned":redesigned}
+	if kind=="AWARD":
+		entry["titles"]=titles
+		entry["mvps"]=mvps
+		entry["top20"]=top20
+	else:
+		entry["team"]=team
+		entry["from"]=origin
+	if _wall_append(identity,entry,true): identity["wall_last_day"]=day
+
+static func wall_rows(owner: Dictionary,today: int) -> Array:
+	var result: Array=[]
+	var raw: Variant=owner.get("wall_posts",[])
+	if not raw is Array: return result
+	var seen := {}
+	for row in raw:
+		if not row is Dictionary or not row.get("kind") in ["TEXT","TEAM","AWARD"]: continue
+		var day: Variant=row.get("day")
+		var serial: Variant=row.get("serial")
+		if not (day is int or day is float) or not is_finite(float(day)) or int(day)<1 or int(day)>today: continue
+		if not (serial is int or serial is float) or not is_finite(float(serial)) or int(serial)<=0 or seen.has(int(serial)): continue
+		if row["kind"]=="TEXT" and (not row.get("text") is String or str(row["text"]).strip_edges().is_empty()): continue
+		if row["kind"]=="TEAM" and (not row.get("team") is String or str(row["team"]).is_empty()): continue
+		seen[int(serial)]=true
+		result.append(row)
+	result.sort_custom(func(a: Dictionary,b: Dictionary): return int(a["serial"])>int(b["serial"]))
+	return result
+
+static func post_player(s: Dictionary,raw: String,day: int) -> bool:
+	if player_author(s).is_empty() or day<1: return false
+	var message := raw.strip_edges()
+	if message.is_empty() or message.length()>280: return false
+	for i in range(message.length()):
+		if message.unicode_at(i)<32 or message.unicode_at(i) in [127,0x2028,0x2029,0x202d,0x202e,0x2066,0x2067,0x2068,0x2069]: return false
+	return _wall_append(s,{"day":day,"kind":"TEXT","text":message},false)
+
+static func pin_player(s: Dictionary,serial: int,today: int) -> bool:
+	if player_author(s).is_empty(): return false
+	if int(s.get("wall_pinned",0))==serial:
+		s.erase("wall_pinned")
+		return true
+	for row in wall_rows(s,today):
+		if int(row["serial"])==serial and row["kind"]=="TEXT":
+			s["wall_pinned"]=serial
+			return true
+	return false
+
+static func delete_player_post(s: Dictionary,serial: int) -> bool:
+	if player_author(s).is_empty() or not s.get("wall_posts") is Array: return false
+	var wall: Array=s["wall_posts"]
+	for i in range(wall.size()):
+		var row: Variant=wall[i]
+		if row is Dictionary and row.get("kind")=="TEXT" and int(row.get("serial",0))==serial:
+			wall.remove_at(i)
+			if int(s.get("wall_pinned",0))==serial: s.erase("wall_pinned")
+			return true
+	return false
