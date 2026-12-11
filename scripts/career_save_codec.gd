@@ -27,23 +27,23 @@ static func read_text(path: String) -> String:
 # a second career dictionary. Plain JSON and NRZ1 use identical UTF-8 digests.
 static func verify_digest(path: String, expected: String) -> bool:
 	if expected.length()!=64: return false
-	var raw := _read_bytes(path)
-	return not raw.is_empty() and _raw_digest(raw)==expected
+	return not _read_bytes(path,expected).is_empty()
 
-static func _read_bytes(path: String) -> PackedByteArray:
+static func _read_bytes(path: String, expected: String = "") -> PackedByteArray:
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null: return PackedByteArray()
 	if file.get_buffer(4).get_string_from_ascii() != MAGIC:
 		file.seek(0)
 		var plain := file.get_buffer(file.get_length())
 		file.close()
+		if not expected.is_empty() and _raw_digest(plain)!=expected: return PackedByteArray()
 		return plain
 	if file.get_length() <= HEADER_BYTES:
 		file.close()
 		return PackedByteArray()
 	var expected_size := file.get_64()
 	var digest := file.get_buffer(64).get_string_from_ascii()
-	if digest.length() != 64 or expected_size <= 0 or expected_size > MAX_RAW_BYTES or file.get_length() - HEADER_BYTES > MAX_RAW_BYTES:
+	if digest.length() != 64 or (not expected.is_empty() and digest!=expected) or expected_size <= 0 or expected_size > MAX_RAW_BYTES or file.get_length() - HEADER_BYTES > MAX_RAW_BYTES:
 		file.close()
 		return PackedByteArray()
 	var packed := file.get_buffer(file.get_length() - HEADER_BYTES)

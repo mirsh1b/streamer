@@ -611,7 +611,9 @@ func _build_shell() -> void:
 	time_row.add_child(global_clock_status)
 	_build_clock_controls(time_row, true)
 	if is_instance_valid(Soundtrack.mini_player):
-		var radio := _button("Радио · F8" if ui_language=="ru" else "Radio · F8",Callable(Soundtrack,"toggle_radio"),false)
+		var radio := _button("♫",Callable(Soundtrack,"toggle_radio"),false)
+		radio.tooltip_text = "Радио · F8" if ui_language=="ru" else "Radio · F8"
+		radio.custom_minimum_size.x = 36.0
 		radio.name="GlobalRadio"
 		time_row.add_child(radio)
 		Soundtrack.set_radio_embedded(true)
