@@ -274,6 +274,7 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 		lobby["ranked_grief_v1"]=true
 		lobby["grief_day"]=day
 		MatchIdentity.freeze(career,lobby,assembled["ours"],assembled["theirs"])
+		Accounts.freeze_alt_motives(career,lobby,day,[assembled["ours"],assembled["theirs"]])
 		Chemistry.freeze(career,lobby,day)
 		CSMeta.freeze(lobby,day)
 		active.append({"id": id, "seed": seed_value, "rounds": 0, "lobby": lobby, "finished": false})

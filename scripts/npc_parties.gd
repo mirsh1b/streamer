@@ -39,15 +39,22 @@ static func same_club(a: Dictionary,b: Dictionary) -> bool:
 	var club := club_id(a)
 	return not club.is_empty() and club==club_id(b)
 
+static func _social_id(p: Dictionary) -> String:
+	var id := str(p.get("id",""))
+	if id.begins_with("npc_alt_"):
+		var parts := id.split("_")
+		if parts.size()==4: return "npc_"+parts[2]
+	return id
+
 static func bond(a: Dictionary,b: Dictionary) -> Dictionary:
 	var life: Dictionary = a.get("career_life",{})
 	var saved = life.get("social_bonds",{})
-	var record = saved.get(str(b.get("id","")),{}) if saved is Dictionary else {}
+	var record = saved.get(_social_id(b),{}) if saved is Dictionary else {}
 	if record is Dictionary and not record.is_empty():
 		var status := str(record.get("status","CONTACT"))
 		return {"trust":clampi(int(record.get("trust",40)),0,100),"tension":clampi(int(record.get("tension",0)),0,100),"games":maxi(0,int(record.get("games",0))),"wins":clampi(int(record.get("wins",0)),0,maxi(0,int(record.get("games",0)))),"conflicts":maxi(0,int(record.get("conflicts",0))),"last_day":maxi(0,int(record.get("last_day",0))),"cooldown":maxi(0,int(record.get("cooldown",0))),"since":maxi(0,int(record.get("since",0))),"status":status if status in ["FRIEND","FORMER","CONTACT"] else "CONTACT"}
 	var other: Dictionary = b.get("career_life",{})
-	var score := mini(int(life.get("relations",{}).get(str(b.get("id","")),0)),int(other.get("relations",{}).get(str(a.get("id","")),0)))
+	var score := mini(int(life.get("relations",{}).get(_social_id(b),0)),int(other.get("relations",{}).get(_social_id(a),0)))
 	var club := str(life.get("club",""))
 	var teammate := not club.is_empty() and club==str(other.get("club","")) and score>=0
 	return {"trust":clampi(40+score*5+(15 if teammate else 0),0,100),"tension":maxi(0,-score*7),"games":0,"wins":0,"conflicts":0,"last_day":0,"cooldown":0,"since":0,"status":"FRIEND" if score>=2 or teammate else "CONTACT"}
@@ -55,23 +62,23 @@ static func bond(a: Dictionary,b: Dictionary) -> Dictionary:
 # Internal matchmaking callers may reuse the bond they just read. It is never
 # cached across calls or mutations; all legacy hostility checks remain intact.
 static func friends(a: Dictionary,b: Dictionary,known_bond: Dictionary = {}) -> bool:
-	if str(a.get("id",""))==str(b.get("id","")):
+	if _social_id(a)==_social_id(b):
 		return false
 	var life: Dictionary = a.get("career_life",{})
 	var other: Dictionary = b.get("career_life",{})
 	# A saved bond is authoritative; legacy scores are the migration fallback.
-	if life.get("social_bonds",{}) is Dictionary and life.get("social_bonds",{}).has(str(b.get("id",""))):
+	if life.get("social_bonds",{}) is Dictionary and life.get("social_bonds",{}).has(_social_id(b)):
 		return str((bond(a,b) if known_bond.is_empty() else known_bond)["status"])=="FRIEND"
-	if int(life.get("relations",{}).get(str(b.get("id","")),0))<0 or int(other.get("relations",{}).get(str(a.get("id","")),0))<0:
+	if int(life.get("relations",{}).get(_social_id(b),0))<0 or int(other.get("relations",{}).get(_social_id(a),0))<0:
 		return false
 	return str((bond(a,b) if known_bond.is_empty() else known_bond)["status"])=="FRIEND"
 
 # Preserve explicit feuds, including old saves without a detailed bond.
 static func compatible(a: Dictionary,b: Dictionary,known_bond: Dictionary = {}) -> bool:
 	var life: Dictionary = a.get("career_life",{})
-	if not life.get("social_bonds",{}).has(str(b.get("id",""))):
+	if not life.get("social_bonds",{}).has(_social_id(b)):
 		var other: Dictionary = b.get("career_life",{})
-		if int(life.get("relations",{}).get(str(b.get("id","")),0))<0 or int(other.get("relations",{}).get(str(a.get("id","")),0))<0:
+		if int(life.get("relations",{}).get(_social_id(b),0))<0 or int(other.get("relations",{}).get(_social_id(a),0))<0:
 			return false
 	var row := bond(a,b) if known_bond.is_empty() else known_bond
 	return int(row["tension"])<55 and str(row["status"])!="FORMER"
@@ -156,11 +163,13 @@ static func form(players: Array,day: int,minute: int,c: Dictionary = {}) -> Arra
 	var ordered := players.duplicate()
 	ordered.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return str(a["id"])<str(b["id"]))
 	var by_id := {}
+	var by_owner := {}
 	var clubs := {}
 	for p in ordered:
 		var id := str(p["id"])
 		by_id[id] = p
-		var club := str(p.get("career_life",{}).get("club",""))
+		by_owner[_social_id(p)]=id
+		var club := club_id(p)
 		if not club.is_empty():
 			if not clubs.has(club):
 				clubs[club] = []
@@ -189,7 +198,7 @@ static func form(players: Array,day: int,minute: int,c: Dictionary = {}) -> Arra
 		var contacts: Array = life.get("relations",{}).keys()
 		var seen := {}
 		for member in contacts: seen[member]=true
-		for source in [life.get("social_bonds",{}).keys(),clubs.get(str(life.get("club","")),[])]:
+		for source in [life.get("social_bonds",{}).keys(),clubs.get(club_id(host),[])]:
 			for member in source:
 				if not seen.has(member):
 					seen[member]=true
@@ -199,10 +208,12 @@ static func form(players: Array,day: int,minute: int,c: Dictionary = {}) -> Arra
 				seen[partner["id"]]=true
 				contacts.append(partner["id"])
 		var ranked: Array = []
+		var checked := {}
 		for raw in contacts:
-			var member := str(raw)
-			if member==id or taken.has(member) or not by_id.has(member):
+			var member := str(by_owner.get(str(raw),str(raw)))
+			if member==id or taken.has(member) or not by_id.has(member) or checked.has(member):
 				continue
+			checked[member]=true
 			var person: Dictionary = by_id[member]
 			var teammate := same_club(host,person)
 			if club_only and not teammate: continue

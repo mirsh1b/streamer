@@ -2634,6 +2634,14 @@ static func account_inquiry(ui, parent: Control, id: String, direct: bool) -> vo
 		if not main.is_empty():
 			card.add_child(ui._label("Linked main account confirmed.", 13, GREEN, true))
 			card.add_child(ui._profile_button(str(main["id"]), "%s · %d ELO" % [main["name"], int(main["elo"])], 32))
+		var disclosure: Dictionary=info.get("disclosed_alt_motive",{})
+		if not disclosure.is_empty():
+			var ru: bool=ui.ui_language=="ru"
+			var heading := ("ПРИЧИНА СОЗДАНИЯ" if ru else "WHY CREATED") if disclosure.get("kind","")=="CREATE" else ("ПОЧЕМУ ИГРАЛ НА ТВИНКЕ" if ru else "WHY USED ALT")
+			card.add_child(ui._label(heading+" · "+ui._t("DAY")+" "+str(disclosure.get("day",1)),12,MUTED,true))
+			var explanation: Label=ui._label(Accounts.alt_motive_label(str(disclosure.get("reason","")),ru),14,WHITE,false)
+			explanation.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+			card.add_child(explanation)
 	else:
 		for method in Accounts.INVESTIGATION_METHODS:
 			if info["clues"].has(method):

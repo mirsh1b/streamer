@@ -8,6 +8,7 @@ const RosterLookup = preload("res://scripts/roster_lookup.gd")
 const Registration = preload("res://scripts/faceit_registration.gd")
 const AccountMarket = preload("res://scripts/faceit_account_market.gd")
 const UIDMigration = preload("res://scripts/identity_uid_migration.gd")
+const AltPolicy = preload("res://scripts/npc_alt_policy.gd")
 const REGISTRATION_FEE := Registration.FEE
 const LIMIT := 3
 const START_ELO := 650
@@ -436,7 +437,7 @@ static func aliases_for(c: Dictionary, id: String) -> Array:
 			result.append(a)
 	return result
 
-static func _create_npc(c: Dictionary, p: Dictionary, rng: RandomNumberGenerator, established: bool) -> bool:
+static func _create_npc(c: Dictionary, p: Dictionary, rng: RandomNumberGenerator, established: bool, motive: Dictionary = {}) -> bool:
 	var s := state(c)
 	var existing := aliases_for(c, str(p["id"]))
 	if bool(p.get("faceit_no_account",false)): return false
@@ -471,6 +472,7 @@ static func _create_npc(c: Dictionary, p: Dictionary, rng: RandomNumberGenerator
 		return false
 	serials[owner_key] = serial + 1
 	s["npc"][id] = {"id": id, "owner": p["id"], "name": name, "elo": elo, "matches": history.size(), "history": history, "created": int(c.get("day", 1)), "peak_elo": elo}
+	s["npc"][id]["alt_origin"] = {"day":int(c.get("day",1)),"reason":"HISTORICAL_IMPORT" if established else str(motive.get("reason","UNRECORDED")),"inputs":motive.get("inputs",{}).duplicate(true)}
 	s["minted_elo"] = int(s["minted_elo"]) + elo
 	return true
 
@@ -503,8 +505,8 @@ static func daily(c: Dictionary, day: int) -> void:
 		p["_ac_return_checked"]=true
 		var return_rng := RandomNumberGenerator.new()
 		return_rng.seed=("%s/%d/ac-return" % [p["id"],expiry]).hash()
-		if return_rng.randf()<0.45 and str(p["id"]).trim_prefix("npc_").is_valid_int():
-			if _create_npc(c,p,return_rng,false):
+		if AltPolicy.return_willing(p,expiry) and str(p["id"]).trim_prefix("npc_").is_valid_int():
+			if _create_npc(c,p,return_rng,false,{"reason":"RETURN_AFTER_BAN","inputs":{"ban_expired":expiry}}):
 				var created: Array=aliases_for(c,str(p["id"]))
 				p["_ac_return_account"]=str(created.back()["id"])
 	if day % 7 == 0:
@@ -514,12 +516,17 @@ static func daily(c: Dictionary, day: int) -> void:
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = day * 95319 + 711
-	# 15% chance of one new alternate registration per world week.
-	if rng.randf() >= 0.15:
-		return
-	var candidates := _candidates(c).filter(func(p: Dictionary) -> bool: return Registration.can_pay(c, str(p["id"])))
-	if not candidates.is_empty():
-		_create_npc(c, candidates[rng.randi_range(0, candidates.size() - 1)], rng, false)
+	# One registration opportunity per week, at most. No randomly assigned owner.
+	var candidates: Array = []
+	for p in _candidates(c):
+		var id := str(p["id"])
+		if int(c.get("faceit_moderation",{}).get("bans",{}).get(id,0))>day or int(p.get("_ac_banned_until",0))>day: continue
+		if not Registration.can_pay(c,id): continue
+		var motive := AltPolicy.registration(c,p,day)
+		if not motive.is_empty(): candidates.append({"person":p,"motive":motive})
+	candidates.sort_custom(func(a,b): return float(a["motive"]["score"])>float(b["motive"]["score"]) if float(a["motive"]["score"])!=float(b["motive"]["score"]) else str(a["person"]["id"])<str(b["person"]["id"]))
+	for option in candidates:
+		if _create_npc(c,option["person"],rng,false,option["motive"]): break
 
 static func npc_profile(c: Dictionary, id: String) -> Dictionary:
 	var record := alias_record(c, id)
@@ -529,6 +536,7 @@ static func npc_profile(c: Dictionary, id: String) -> Dictionary:
 	if p.is_empty():
 		return {}
 	var view := p.duplicate()
+	view.erase("_npc_account_intents")
 	# The physical owner supplies ability and condition; the selected account
 	# supplies all public FACEIT counters and social data, including aliases.
 	for key in ACCOUNT_KEYS:
@@ -597,18 +605,108 @@ static func background_profile(c: Dictionary, p: Dictionary, day: int, by_owner:
 		if slot!=str(p["id"]): return npc_profile(c,slot)
 		return primary_profile(p) if not bool(p.get("faceit_no_account",false)) else {}
 	var alternatives: Array = by_owner.get(p["id"], [])
-	if not alternatives.is_empty():
-		alternatives=alternatives.filter(func(a):return not bool(a.get("darknet_contract",false)))
 	if alternatives.is_empty():
 		return primary_profile(p) if not bool(p.get("faceit_no_account",false)) else {}
-	var roll := absi(("%s/%d/alt" % [p["id"], day]).hash()) % 100
-	if roll >= 20 and str(p.get("_ac_return_account","")).is_empty():
-		return primary_profile(p)
-	if not str(p.get("_ac_return_account","")).is_empty() and roll<75:
-		var returned := npc_profile(c,str(p["_ac_return_account"]))
-		if not returned.is_empty(): return returned
-	var a: Dictionary = alternatives[roll % alternatives.size()]
-	return npc_profile(c, str(a["id"]))
+	var intent := daily_alt_intent(c,p,day,alternatives)
+	var selected := str(intent.get("account",p["id"]))
+	if selected==str(p["id"]):
+		return primary_profile(p) if not bool(p.get("faceit_no_account",false)) else {}
+	var profile := npc_profile(c,selected)
+	if not profile.is_empty():
+		var role := str(intent.get("role",""))
+		if role in AltPolicy.ROLES and intent.get("reason","")=="EXPERIMENT":
+			# A different preferred role, not a skill bonus or forced allocation.
+			profile["preferred_role"]=role
+	return profile
+
+# Persist one decision per person/date. Repeated queue refreshes and save/load
+# cannot reroll the account. Keep a few days for ongoing rooms crossing midnight.
+static func daily_alt_intent(c: Dictionary,p: Dictionary,day: int,alternatives: Array) -> Dictionary:
+	var diary: Dictionary=p.get("_npc_account_intents",{}) if p.get("_npc_account_intents",{}) is Dictionary else {}
+	var key := str(day)
+	var cached: Variant=diary.get(key,{})
+	if cached is Dictionary and not cached.is_empty():
+		var selected := str(cached.get("account",""))
+		if selected==str(p["id"]) and not bool(p.get("faceit_no_account",false)): return cached
+		if alternatives.any(func(row): return str(row.get("id",""))==selected and not bool(row.get("darknet_contract",false)) and not row.has("retired_day")): return cached
+	var intent := AltPolicy.choose(c,p,alternatives,day)
+	diary[key]=intent
+	for old in diary.keys():
+		if not str(old).is_valid_int() or int(old)<day-4: diary.erase(old)
+	p["_npc_account_intents"]=diary
+	return intent
+
+# Private metadata belongs to the frozen lobby, never to the public scoreboard.
+# Explicit invitations and rematches keep the requested account; only ordinary
+# autonomous queue decisions carry the psychological intent.
+static func freeze_alt_motives(c: Dictionary,lobby: Dictionary,day: int,teams: Array,rematch: bool = false) -> void:
+	var frozen := {}
+	for team in teams:
+		for profile in team:
+			var id := str(profile.get("id",""))
+			if not id.begins_with("npc_alt_"): continue
+			var record := alias_record(c,id)
+			var person := owner(c,id)
+			if record.is_empty() or person.is_empty(): continue
+			var intent: Dictionary=person.get("_npc_account_intents",{}).get(str(day),{})
+			var motive := {}
+			if bool(record.get("darknet_contract",false)):
+				motive={"reason":"BOOST_CONTRACT","day":day}
+			elif rematch:
+				motive={"reason":"REMATCH","day":day}
+			elif id in lobby.get("party_ids",[]):
+				motive={"reason":"PARTY_INVITATION","day":day}
+			elif str(intent.get("account",""))==id:
+				motive=intent.duplicate(true)
+			else:
+				motive={"reason":"UNRECORDED","day":day}
+			motive["owner"]=str(person["id"])
+			frozen[id]=motive
+	lobby["_npc_alt_motives"]=frozen
+
+# Write only after real settlement. Old saves/rooms never acquire fabricated
+# motives; the account's match history and ELO remain the authoritative ledger.
+static func record_alt_usage(person: Dictionary,record: Dictionary,entry: Dictionary,lobby: Dictionary = {},background: bool = false) -> void:
+	var id := str(record.get("id",""))
+	if id==str(person.get("id","")) or not id.begins_with("npc_alt_"): return
+	var day := int(entry.get("day",1))
+	if day<1 or bool(entry.get("generated_history",false)): return
+	var match_id := str(entry.get("profile_match_id",""))
+	if match_id.is_empty() or match_id=="0": return
+	var usage: Dictionary=record.get("alt_usage",{}) if record.get("alt_usage",{}) is Dictionary else {}
+	var events: Array=usage.get("events",[]) if usage.get("events",[]) is Array else []
+	if events.any(func(e): return str(e.get("match_id",""))==match_id): return
+	var motive: Dictionary=lobby.get("_npc_alt_motives",{}).get(id,{})
+	if motive.is_empty() and background:
+		var intent: Dictionary=person.get("_npc_account_intents",{}).get(str(day),{})
+		if str(intent.get("account",""))==id: motive=intent
+	var reason := "BOOST_CONTRACT" if bool(record.get("darknet_contract",false)) else str(motive.get("reason","UNRECORDED"))
+	if not motive.is_empty() and str(motive.get("owner",person["id"]))!=str(person["id"]): reason="UNRECORDED"
+	events.append({"match_id":match_id,"day":day,"owner":str(person["id"]),"reason":reason,"inputs":motive.get("inputs",{}).duplicate(true),"role":str(motive.get("role",""))})
+	while events.size()>64: events.pop_front()
+	var totals: Dictionary=usage.get("totals",{}) if usage.get("totals",{}) is Dictionary else {}
+	totals[reason]=int(totals.get(reason,0))+1
+	usage["events"]=events
+	usage["totals"]=totals
+	record["alt_usage"]=usage
+
+# Only a successful private ASK discloses a past reason. Identity evidence by
+# itself does not reveal the NPC's private mood or the account's future intent.
+static func disclosed_alt_motive(record: Dictionary) -> Dictionary:
+	var events: Array=record.get("alt_usage",{}).get("events",[])
+	for i in range(events.size()-1,-1,-1):
+		var e: Dictionary=events[i]
+		if str(e.get("owner",""))!=str(record.get("owner","")): continue
+		if str(e.get("reason","")) in ["UNRECORDED",""]: return {}
+		return {"reason":str(e["reason"]),"day":int(e["day"]),"kind":"USE"}
+	var origin: Dictionary=record.get("alt_origin",{})
+	var reason := str(origin.get("reason",""))
+	if reason in ["","HISTORICAL_IMPORT","UNRECORDED"]: return {}
+	return {"reason":reason,"day":int(origin.get("day",1)),"kind":"CREATE"}
+
+static func alt_motive_label(reason: String,ru: bool) -> String:
+	var labels := {"TILT":["Серия поражений и тильт","Losing streak and tilt"],"PROTECT_ELO":["Желание сохранить рейтинг основы","Protecting main-account rating"],"FRIENDS":["Желание поиграть с друзьями другого рейтинга","Playing with friends of a different rank"],"EXPERIMENT":["Освоение другой роли","Experimenting with another role"],"RELAX":["Игра без давления результата","Playing without ranking pressure"],"ANONYMITY":["Желание остаться анонимным","Seeking anonymity"],"RETURN_AFTER_BAN":["Возвращение после окончания бана","Returning after a completed suspension"],"ONLY_ACCOUNT":["Нет доступной основы","No available main account"],"PARTY_INVITATION":["Приглашение в группу","Party invitation"],"REMATCH":["Повторный матч на том же аккаунте","Rematch on the same account"],"BOOST_CONTRACT":["Рабочий заказ","Contract work"]}
+	return str(labels.get(reason,["Причина неизвестна","Unknown reason"])[0 if ru else 1])
 
 # Cheap necessary conditions, shared with callers that can avoid scanning history.
 static func suspicion_eligible(p: Dictionary) -> bool:
@@ -712,6 +810,7 @@ static func investigate_method(c: Dictionary, id: String, method: String) -> boo
 		var chance := clampf(0.08 + float(trust) * 0.006 + float(confidence) * 0.002, 0.08, 0.76)
 		if not record.is_empty() and rng.randf() < chance:
 			info["revealed"] = record["owner"]
+			info["disclosed_alt_motive"]=disclosed_alt_motive(record)
 			reply = "MAIN_DISCLOSED"
 		else:
 			reply = ["REFUSED", "EVASIVE", "NOT_MY_ALT"][rng.randi_range(0, 2)] if not record.is_empty() else "NOT_MY_ALT"

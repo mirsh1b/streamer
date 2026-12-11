@@ -673,7 +673,6 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 	var center := average(fixed)
 	var candidates: Array = []
 	var rare_candidates: Array = []
-	var smurfs: Array = []
 	var fixed_has_suspect := false
 	for p in fixed:
 		if potential_account_buyer(p):
@@ -681,6 +680,8 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 	var allow_rare := rare_account_buyer_roll(rng) and not fixed_has_suspect
 	var queued_owners := Queue.entries_of(career) if queued_only else {}
 	var compatible := 0
+	var aliases := Accounts.aliases_by_owner(career)
+	var selected_accounts := {}
 	var blocked := {}
 	for blocked_id in Rules.social(career)["blocked"]:
 		blocked[blocked_id] = true
@@ -689,12 +690,17 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 		var id := str(p["id"])
 		var owner := Accounts.owner_id(id)
 		if queued_only and not queued_owners.has(owner): continue
+		# Exactly one autonomous account per physical NPC in both LIVE and
+		# human searches. Explicit party invitations were handled above.
+		if owner!="you" and (aliases.has(owner) or career.get("darknet_service",{}).get("npc_active",{}).has(owner) or career.get("darknet_service",{}).get("npc_helpers",{}).has(owner)):
+			if not selected_accounts.has(owner):
+				var person: Dictionary=Accounts.owner(career,owner)
+				selected_accounts[owner]=Accounts.background_profile(career,person,day,aliases) if not person.is_empty() else {}
+			var selected: Dictionary=selected_accounts[owner]
+			if selected.is_empty() or str(selected["id"])!=id or DarknetDuo.loan(selected): continue
+			p=selected
 		if not used.has(owner) and not live.has(owner) and not live.has(id) and not blocked.has(id) and not blocked.has(owner) and not Moderation.banned(career, id, day) and Activity.commitment(career,by_id.get(owner,{}),day,minute).is_empty() and (search_range < 0 or Activity.can_play(career,by_id.get(owner,{}),day,minute)):
-			if bool(p.get("is_alias", false)):
-				var gap := absf(float(p["elo"]) - center)
-				if gap <= 300.0 and (search_range < 0 or gap <= float(search_range)):
-					smurfs.append(p)
-			elif potential_account_buyer(p):
+			if potential_account_buyer(p):
 				var gap := absf(float(p["elo"]) - center)
 				if gap <= ACCOUNT_BUYER_MAX_GAP and (search_range < 0 or gap <= float(search_range)):
 					rare_candidates.append(p)
@@ -734,13 +740,6 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 	# Exactly one rare roll per successful ordinary lobby; never roll per slot.
 	if allow_rare and not rare_candidates.is_empty():
 		picked.append(rare_candidates[rng.randi_range(0, rare_candidates.size() - 1)])
-	if picked.is_empty() and not smurfs.is_empty() and rng.randf() < Accounts.NPC_MATCH_CHANCE:
-		var alias: Dictionary = smurfs[rng.randi_range(0, smurfs.size() - 1)]
-		var owner := Accounts.owner_id(str(alias["id"]))
-		var remaining: Array = pool.filter(func(p: Dictionary) -> bool: return p["id"] != owner)
-		if remaining.size() >= 9 - fixed.size():
-			picked.append(alias)
-			pool = remaining
 	var assembled := assemble_ranked(career,fixed,pool,picked,candidates,day,minute,rng,wide,queued_only)
 	if assembled.is_empty(): return {}
 	var best_a: Array = assembled["ours"]
@@ -755,6 +754,7 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 				Activity.recover_break(Accounts.owner(career,str(player["id"])),day,minute)
 	var lobby := {"ranked_grief_v1":true,"grief_day":int(career.get("day",1)),"ours": _snapshot(best_a, ranks, career), "theirs": _snapshot(best_b, ranks, career), "our_avg": our_avg, "enemy_avg": enemy_avg, "gain": reward(our_avg, enemy_avg, true,mixed), "loss": reward(our_avg, enemy_avg, false,mixed), "mixed_party": mixed, "map": map_name, "server": "EU CENTRAL", "wide": wide, "search_range": search_range, "search_center": center, "party_ids": party.duplicate(), "party_groups": party_groups}
 	MatchIdentity.freeze(career,lobby,best_a,best_b)
+	Accounts.freeze_alt_motives(career,lobby,day,[best_a,best_b])
 	return lobby
 
 static func open_npc_parties(career: Dictionary) -> Array:
@@ -804,7 +804,7 @@ static func waiting_search_owners(career: Dictionary, candidates: Array, by_id: 
 		if party_owners.has(owner) or owner in blocked: continue
 		var person: Dictionary = by_id.get(owner,{})
 		if person.is_empty() or potential_account_buyer(person) or DarknetDuo.loan(person) or Moderation.banned(career,owner,day): continue
-		primary.append(Accounts.primary_profile(person))
+		primary.append(row)
 	return WaitTurn.hold(primary,Queue.entries_of(career),since,now,center,radius,9-party.size())
 
 # Production ranked search uses the same queue for manual and planner play.
@@ -1013,6 +1013,7 @@ static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionar
 					continue
 				var before_elo:=int(record["elo"])
 				_append(record, details[id], int(deltas.get(id, delta if is_ours else -delta)))
+				Accounts.record_alt_usage(person,record,details[id],lobby)
 				MatchArchive.record_elo(career,match_id,details[id])
 				Moderation.record_npc_loss(career,record,details[id],result,int(career["day"]))
 				if bool(record.get("darknet_contract",false)):
@@ -1193,6 +1194,7 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 			var record: Dictionary = Accounts.alias_record(career, id) if id != person["id"] else person
 			var before_elo:=int(record["elo"])
 			_append(record, entry, int(deltas[id]))
+			Accounts.record_alt_usage(person,record,entry,{},true)
 			MatchArchive.record_elo(career,match_id,entry)
 			Moderation.record_npc_loss(career,record,entry,result,day)
 			if bool(record.get("darknet_contract",false)):
@@ -1272,6 +1274,7 @@ static func rematch(career: Dictionary, previous: Dictionary, respect_schedule: 
 	var mixed := Rules.mixed_party(career,old_party)
 	var lobby := {"ranked_grief_v1":true,"grief_day":int(career.get("day",1)),"ours": _snapshot(teams[0], ranks), "theirs": _snapshot(teams[1], ranks), "our_avg": a, "enemy_avg": b, "gain": reward(a,b,true,mixed), "loss": reward(a,b,false,mixed), "mixed_party": mixed, "map": previous["map"], "server": "EU CENTRAL", "wide": true, "rematch": true, "party_ids": old_party.duplicate(), "party_groups": previous.get("party_groups",[]).duplicate(true)}
 	MatchIdentity.freeze(career,lobby,teams[0],teams[1])
+	Accounts.freeze_alt_motives(career,lobby,int(career.get("day",1)),teams,true)
 	return lobby
 
 
@@ -1376,6 +1379,7 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 		if int(entry.get("kills",0))>=35 and not news_card.is_empty(): entry["news_match"]=news_card
 		var before_elo:=int(record["elo"])
 		_append(record, entry, int(deltas.get(id, 0)))
+		Accounts.record_alt_usage(person,record,entry,lobby)
 		MatchArchive.record_elo(career,match_id,entry)
 		Moderation.record_npc_loss(career,record,entry,result,day)
 		if bool(record.get("darknet_contract",false)):
