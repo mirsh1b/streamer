@@ -107,5 +107,11 @@ func _initialize() -> void:
 	var dossier:=Evidence.dossier(legacy,"you","uid_1",rows,4)
 	check(dossier["summary"]==Evidence.report(legacy,"you","uid_1",rows,4),"profile and conversation use the same report")
 	check(dossier["timeline"].any(func(row): return row["kind"]=="DISPUTED"),"merged profile retains disputed observations")
+	var duplicate_case: Dictionary={}
+	check(Suspicion.observe(duplicate_case,"you","uid_1","ranked:1",2,"STYLE",true),"first observation accepted")
+	check(not Suspicion.observe(duplicate_case,"you","uid_1","faceit-match:1",2,"STYLE",true),"namespace alias rejected at write")
+	check(Suspicion._rows(duplicate_case,"you","uid_1").size()==1,"duplicate does not consume history")
+	check(Suspicion.observe(duplicate_case,"you","uid_1","match:1",2,"STYLE",false),"conflicting observation retained")
+	check(Suspicion.summary(duplicate_case,"you","uid_1",2)["ambiguous"]==1,"conflict still visible")
 	print("Identity encounter integration: %d checks, %d failures"%[checks,failures])
 	quit(0 if failures==0 else 1)
