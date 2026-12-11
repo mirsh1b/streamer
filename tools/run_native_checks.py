@@ -29,9 +29,18 @@ def main():
         def run(test, marker, disabled=False, scalar=False):
             env["NR_DISABLE_NATIVE"] = "1" if disabled else "0"
             env["NR_NATIVE_FORCE_SCALAR"] = "1" if scalar else "0"
-            result = subprocess.run([godot, "--headless", "--path", ".", "--script", "res://tests/" + test + ".gd"], env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900)
-            log = result.stdout + result.stderr
-            (args.logs / (test + ("-fallback" if disabled else ("-scalar" if scalar else "")) + ".log")).write_text(log, encoding="utf-8")
+            log_path = args.logs / (test + ("-fallback" if disabled else ("-scalar" if scalar else "")) + ".log")
+            # Integrated growth compares 24,000 full sessions and their ledgers.
+            # Keep every case, but allow slower hosted runners more time.
+            timeout = 3600 if test == "native_growth_exact_test" else 900
+            print(f"Running {test} (timeout={timeout}s)", flush=True)
+            with log_path.open("w", encoding="utf-8") as output:
+                try:
+                    result = subprocess.run([godot, "--headless", "--path", ".", "--script", "res://tests/" + test + ".gd"], env=env, stdout=output, stderr=subprocess.STDOUT, timeout=timeout)
+                except subprocess.TimeoutExpired:
+                    print(log_path.read_text(encoding="utf-8", errors="replace"), end="")
+                    raise SystemExit(f"Native validation timed out: {test} after {timeout}s")
+            log = log_path.read_text(encoding="utf-8", errors="replace")
             print(log, end="")
             if result.returncode or marker not in log or any(e in log for e in ("SCRIPT ERROR:", "Parse Error:", "Compile Error:", "Assertion failed", "Failed to load script")):
                 raise SystemExit("Native validation failed: " + test)
