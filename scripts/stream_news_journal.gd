@@ -79,12 +79,12 @@ static func _scene_story(c: Dictionary,day: int) -> Dictionary:
 				best={"name":str(p[1]),"rating":float(p[9]),"map":str(m.get("map","")),"pro_map_id":int(m.get("id",-1)),"pro_player_id":str(p[0]),"pro_day":int(m["day"]),"evidence":pro_evidence(m)}
 	return best
 
-static func _post(p: Dictionary,day: int,scene: Dictionary,last_kind: String) -> Dictionary:
+static func _post(p: Dictionary,day: int,scene: Dictionary,last_kind: String,variant: int=0) -> Dictionary:
 	var id := str(p["id"])
 	var voice := posmod(id.hash(),VOICES.size())
 	var persona := posmod(id.hash(),PERSONAL_POSTS.size())
 	var choice := posmod(("%s:%d:topic"%[id,day]).hash(),4)
-	var index := posmod(("%s:%d:line"%[id,day]).hash(),4)
+	var index := posmod(("%s:%d:line"%[id,day]).hash()+variant,4)
 	var match_row := _latest_match(p,day)
 	var data := {"kind":"OPINION","text":"","text_en":""}
 	if choice==0 and not match_row.is_empty() and last_kind!="MATCH_RECAP":
@@ -119,7 +119,7 @@ static func _post(p: Dictionary,day: int,scene: Dictionary,last_kind: String) ->
 			data["text_en"]=plans_en[index]
 	if data["kind"] in ["OPINION","MEME"]:
 		var pool: Array=PERSONAL_POSTS[persona]
-		var line_index: int=posmod(("%s:%d:personal"%[id,day]).hash(),pool.size())
+		var line_index: int=posmod(("%s:%d:personal"%[id,day]).hash()+variant,pool.size())
 		var pair: Array=pool[line_index]
 		data["kind"]="MEME" if persona==2 else "OPINION"
 		data["text"]=pair[0]
@@ -248,13 +248,24 @@ static func capture(c: Dictionary,s: Dictionary,day: int) -> void:
 		if published>=DAILY_LIMIT: break
 		var id := str(p["id"])
 		var author := _dict(authors.get(id))
-		var row := _post(p,day,scene,str(author.get("kind","")))
+		var recent := {}
+		for prior in _array(by_author.get(id)):
+			var text := str(_dict(_dict(prior).get("data")).get("text",""))
+			if not text.is_empty(): recent[text]=true
+		var row := {}
+		# Try alternate existing authored lines, without changing publication
+		# frequency, selecting a new event or consuming gameplay RNG.
+		for variant in range(8):
+			var candidate := _post(p,day,scene,str(author.get("kind","")),variant)
+			var text := str(_dict(candidate.get("data")).get("text",""))
+			if text.is_empty() or recent.has(text) or text==str(author.get("text","")): continue
+			row=candidate
+			break
+		if row.is_empty(): continue
 		var data := _dict(row.get("data"))
 		if data.get("kind","")=="MATCH_RECAP" and (not str(data.get("profile_match_id","")).is_empty() or not str(data.get("prehistory_id","")).is_empty()):
 			var card := MatchSnapshot.match_card(MatchArchive.resolve(c,id,data))
 			if not card.is_empty(): data["news_match"]=card
-		# Don't publish identical text twice in succession for one author.
-		if str(row["data"]["text"])==str(author.get("text","")): continue
 		posts.append(row)
 		_remember(by_author,row)
 		authors[id]={"day":day,"kind":row["data"]["kind"],"text":row["data"]["text"]}

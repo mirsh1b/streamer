@@ -827,6 +827,20 @@ static func _attachment(ui,parent: Control,row: Dictionary,pro: Dictionary,facei
 	_compact_action(button,true)
 	panel.add_child(button)
 
+# A single lead sits outside the chronological day groups; it is still
+# the same event, with the same read/bookmark state and stable key.
+static func _day_heading(ui,parent: Control,row: Dictionary,lead: bool=false) -> void:
+	var line := HBoxContainer.new()
+	line.name="NewsLeadHeading" if lead else "NewsDayHeading"
+	line.add_theme_constant_override("separation",8)
+	parent.add_child(line)
+	var heading := _t(ui,"★  ВЫБОР РЕДАКЦИИ","★  EDITOR'S PICK") if lead else _stamp(ui,row).to_upper()
+	var label: Label=ui._label(heading,13,Design.GOLD if lead else Design.MUTED,true)
+	line.add_child(label)
+	var rule := HSeparator.new()
+	rule.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	line.add_child(rule)
+
 static func _preview(ui, parent: Control, row: Dictionary) -> void:
 	for child in parent.get_children():
 		parent.remove_child(child)
@@ -841,7 +855,9 @@ static func _preview(ui, parent: Control, row: Dictionary) -> void:
 	var eyebrow := HFlowContainer.new()
 	eyebrow.add_theme_constant_override("h_separation",6)
 	box.add_child(eyebrow)
-	var kicker: Label = ui._label(_category(ui,Data.topic(row))+"  ·  "+_stamp(ui,row),11,tint,true)
+	var is_lead := str(ui.get_meta("news_lead_key",""))==str(row["key"])
+	var kicker: Label = ui._label((_t(ui,"★ ВЫБОР РЕДАКЦИИ","★ EDITOR'S PICK")+"  ·  " if is_lead else "")+_category(ui,Data.topic(row))+"  ·  "+_stamp(ui,row),11,Design.GOLD if is_lead else tint,true)
+	kicker.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	kicker.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	eyebrow.add_child(kicker)
 	var is_read := Data.read(ui.career,str(row["key"]))
@@ -1177,6 +1193,16 @@ static func build(ui,parent: Control) -> void:
 	var author_id := str(ui.get_meta("news_author","")) if filter=="STREAMERS" else ""
 	var rows := Data.collect(ui.career,filter,predicate,min_day,author_id)
 	rows.sort_custom(Data._sort)
+	var lead_key := ""
+	if filter=="FRONT" and query.is_empty() and not rows.is_empty():
+		var best := Data.featured(ui.career,rows)
+		var lead: Dictionary=rows[best]
+		var age := int(ui.career.get("day",1))-int(lead.get("day",0))
+		if age>=0 and age<=7 and int(lead.get("priority",0))>=3:
+			lead_key=str(lead["key"])
+			rows.remove_at(best)
+			rows.push_front(lead)
+	ui.set_meta("news_lead_key",lead_key)
 	var pages := maxi(1,ceili(float(rows.size())/PAGE_SIZE))
 	var page := clampi(int(ui.get_meta("news_page",0)),0,pages-1)
 	ui.set_meta("news_page",page)
@@ -1242,7 +1268,16 @@ static func build(ui,parent: Control) -> void:
 	scroll.name = "PersonalNewsList"
 	var available_height := clampf(ui.get_viewport_rect().size.y-270.0,240.0,720.0)
 	var natural_height := float(maxi(0,visible.size()-1)*FEED_GAP)
-	for row in visible: natural_height+=float(_row_height(row))
+	var last_day := -1
+	for row in visible:
+		natural_height+=float(_row_height(row))
+		if str(row["key"])==lead_key:
+			natural_height+=24.0+FEED_GAP
+			continue
+		var day := int(row.get("day",0))
+		if day!=last_day:
+			natural_height+=24.0+FEED_GAP
+			last_day=day
 	scroll.custom_minimum_size.y = minf(available_height if wide else 360.0,natural_height)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	feed.add_child(scroll)
@@ -1250,12 +1285,19 @@ static func build(ui,parent: Control) -> void:
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation",FEED_GAP)
 	scroll.add_child(body)
-	var selected: Dictionary = visible[Data.featured(ui.career,visible)] if filter=="FRONT" and page==0 and query.is_empty() else visible[0]
+	var selected: Dictionary = visible[0]
 	var remembered := str(ui.get_meta("news_selected",""))
 	for row in visible:
 		if str(row["key"])==remembered: selected=row; break
 	var group := ButtonGroup.new()
+	last_day=-1
 	for row in visible:
+		var day := int(row.get("day",0))
+		if str(row["key"])==lead_key:
+			_day_heading(ui,body,row,true)
+		elif day!=last_day:
+			_day_heading(ui,body,row)
+			last_day=day
 		_feed_row(ui,body,preview,row,group,row["key"]==selected["key"])
 	_preview(ui,preview,selected)
 
