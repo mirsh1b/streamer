@@ -52,14 +52,13 @@ func _run() -> void:
 		if not candidate is Dictionary: continue
 		var candidate_id := str(candidate.get("id",""))
 		if candidate_id.is_empty() or candidate_id=="you" or bool(candidate.get("is_alias",false)) or candidate_id.begins_with("npc_alt_") or candidate.get("history",[]).is_empty(): continue
-		var candidate_uid := LinkConnections.primary_uid(candidate)
-		if candidate_uid.is_empty(): continue
-		# Make the fixture's NPC identity visible through the real consent API.
-		if not LinkConnections.change_npc(career,candidate_id,candidate_uid,"CONNECT"): continue
-		if not LinkConnections.change_npc(career,candidate_id,candidate_uid,"PUBLISH"): continue
+		# Public-role NPCs already carry an explicit public FACEIT identity.
+		# Filter cheaply before the expensive account-ownership verification.
+		if not LinkConnections.npc_connected(candidate): continue
+		if not LinkSections.faceit_connection(career,candidate): continue
 		p=candidate
 		break
-	assert(not p.is_empty() and LinkSections.faceit_connection(career,p),"Career chronicle fixture requires a published, visible non-alias NPC identity")
+	assert(not p.is_empty(),"Career chronicle fixture requires a public, verified non-alias NPC identity")
 	# Controlled QA record, not production history or fabricated save migration.
 	p["career_chronicle"]={"version":1,"since":1,"samples":[[1,850,390],[8,960,402],[15,900,409],[22,1040,427],[29,1120,451]],"teams":[[1,""],[15,"QA CLUB"]],"best":[],"phases":[],"wages":1200,"prizes":200,"paid_day":29,"prize_events":{}}
 	career["day"]=30
