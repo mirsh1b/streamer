@@ -109,6 +109,17 @@ static func mixed_party(c: Dictionary, party: Array) -> bool:
 static func _blocked(s: Dictionary, id: String) -> bool:
 	return id in s["blocked"] or Accounts.owner_id(id) in s["blocked"]
 
+static func _current_team_mate(c: Dictionary, id: String) -> bool:
+	if id == "you" or id.begins_with("npc_alt_"):
+		return false
+	var tag := str(c.get("pro_career",{}).get("contract",{}).get("tag",""))
+	if tag.is_empty():
+		return false
+	var person := Accounts.owner(c,id)
+	if person.is_empty() or person.has("retired_day") or bool(person.get("faceit_no_account",false)):
+		return false
+	return str(person.get("career_life",{}).get("club","")) == tag
+
 static func _friend_reason(c: Dictionary, s: Dictionary, id: String) -> String:
 	if c.get("npc_generations", {}).get("retired", {}).has(Accounts.owner_id(id)):
 		return "RETIRED"
@@ -118,7 +129,7 @@ static func _friend_reason(c: Dictionary, s: Dictionary, id: String) -> String:
 	if bool(Accounts.owner(c,id).get("faceit_no_account",false)): return "NO FACEIT ACCOUNT"
 	if _blocked(s, id) or id in s["muted"]:
 		return "COMMUNICATION RESTRICTED"
-	if id in s["friends"]:
+	if id in s["friends"] or id in s.get("team_friends",[]) or _current_team_mate(c,id):
 		return "ALREADY FRIENDS"
 	if s["friends"].size() >= FRIEND_LIMIT:
 		return "FRIEND LIST FULL"
@@ -414,7 +425,7 @@ static func request_rows(s: Dictionary,direction: String) -> Array:
 
 static func friend_status(c: Dictionary, id: String) -> String:
 	var s := social(c)
-	if id in s["friends"]:
+	if id in s["friends"] or (_current_team_mate(c,id) and not _blocked(s,id)):
 		return "FRIEND"
 	return str(s["friend_requests"].get(id,{}).get("status",""))
 
@@ -1027,13 +1038,16 @@ static func social(career: Dictionary) -> Dictionary:
 	return s
 
 static func is_friend(career: Dictionary, id: String) -> bool:
-	return id in social(career)["friends"] and not is_blocked(career, id)
+	var s := social(career)
+	return (id in s["friends"] or _current_team_mate(career,id)) and not _blocked(s,id)
 
 static func set_friend(career: Dictionary, id: String, enabled: bool) -> void:
 	if enabled:
 		request_friend(career,id)
 		return
 	var s := social(career)
+	if _current_team_mate(career,id) and not _blocked(s,id):
+		return
 	if id in s["team_friends"]:
 		s["team_friends"].erase(id)
 	if id in s["friends"]:
