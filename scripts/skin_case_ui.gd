@@ -13,6 +13,10 @@ var choice := 0
 var reel: Control
 var strip: HBoxContainer
 var result_label: Label
+var result_metrics: HFlowContainer
+var result_values: Array[Label] = []
+var item_dialog: AcceptDialog
+var item_body: VBoxContainer
 var cost_label: Label
 var open_button: Button
 var picker: OptionButton
@@ -146,8 +150,32 @@ func setup(ui: Control,page: Control) -> void:
 	extra_box.size_flags_stretch_ratio=2.0
 	reels_box.add_child(extra_box)
 	extra_box.hide()
-	result_label=_label("",16)
-	add_child(result_label)
+	var result_panel := PanelContainer.new()
+	result_panel.add_theme_stylebox_override("panel",page_ui._surface(Color("#18222e"),Color("#344354"),8,9))
+	add_child(result_panel)
+	var result_body := VBoxContainer.new()
+	result_body.add_theme_constant_override("separation",6)
+	result_panel.add_child(result_body)
+	result_body.add_child(_label(loc("ПОСЛЕДНЕЕ ОТКРЫТИЕ","LAST OPENING"),13,Color("#a5b5c5")))
+	result_label=_label("",15)
+	result_body.add_child(result_label)
+	result_metrics=HFlowContainer.new()
+	result_metrics.add_theme_constant_override("h_separation",7)
+	result_metrics.add_theme_constant_override("v_separation",5)
+	result_body.add_child(result_metrics)
+	for caption in [loc("Потрачено","Spent"),loc("Стоимость полученного","Received value"),loc("Разница стоимости","Value difference")]:
+		var metric := PanelContainer.new()
+		metric.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		metric.custom_minimum_size.x=125
+		metric.add_theme_stylebox_override("panel",page_ui._surface(Color("#111923"),Color("#344354"),6,7))
+		result_metrics.add_child(metric)
+		var stack := VBoxContainer.new()
+		metric.add_child(stack)
+		stack.add_child(_label(caption,11,Color("#a5b5c5")))
+		var value := _label("—",20)
+		stack.add_child(value)
+		result_values.append(value)
+	result_metrics.hide()
 	var actions := HFlowContainer.new()
 	actions.add_theme_constant_override("h_separation",8)
 	add_child(actions)
@@ -173,6 +201,15 @@ func setup(ui: Control,page: Control) -> void:
 	opening_status.name="SkinCaseOpeningStatus"
 	add_child(opening_status)
 	_build_catalog()
+	item_dialog=AcceptDialog.new()
+	item_dialog.name="SkinCaseItemDetails"
+	item_dialog.title=loc("Информация о предмете","Item details")
+	item_dialog.ok_button_text=loc("Закрыть","Close")
+	add_child(item_dialog)
+	item_body=VBoxContainer.new()
+	item_body.custom_minimum_size.x=310
+	item_body.add_theme_constant_override("separation",8)
+	item_dialog.add_child(item_body)
 	var memory: Dictionary=page_ui.get_meta("skin_case_catalog_state",{})
 	choice=clampi(int(memory.get("choice",0)),0,2)
 	picker.select(choice)
@@ -325,7 +362,50 @@ func _card(id: String,wide: bool = false,catalogue: bool = false) -> PanelContai
 		for child in col.get_children():
 			if child is Control: child.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		col.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		panel.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+		var inspect := Button.new()
+		inspect.text=loc("Подробнее ›","Details ›")
+		inspect.custom_minimum_size.y=26
+		inspect.add_theme_font_size_override("font_size",11)
+		page_ui._style_market_action(inspect,false,5,3)
+		inspect.pressed.connect(_inspect_item.bind(id))
+		col.add_child(inspect)
+		panel.custom_minimum_size.y=184
+		panel.gui_input.connect(func(event: InputEvent):
+			if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
+				_inspect_item(id))
 	return panel
+
+func _inspect_item(id: String) -> void:
+	if busy or not is_instance_valid(item_dialog): return
+	var row := Market.item(id)
+	if row.is_empty(): return
+	for child in item_body.get_children():
+		item_body.remove_child(child)
+		child.queue_free()
+	var tint := Color(str(row.get("color","#64748b")))
+	var heading := _label(str(row.get("name",id)),22,tint)
+	item_body.add_child(heading)
+	var art := page_ui._skin_texture(id) as Texture2D
+	if art!=null:
+		var picture := TextureRect.new()
+		picture.texture=art
+		picture.custom_minimum_size=Vector2(0,160)
+		picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		item_body.add_child(picture)
+	else:
+		item_body.add_child(_label(str(row.get("weapon","—")),18,tint))
+	item_body.add_child(_label(page_ui._rarity(str(row.get("rarity","")))+" · "+page_ui._wear(str(row.get("wear",""))),14,tint))
+	item_body.add_child(_label(loc("Рыночная цена: $%d","Market price: $%d")%Market.price(host.career,id),23,ACCENT))
+	item_body.add_child(_label(loc("В наличии на рынке: %d","Exchange stock: %d")%Market.stock(host.career,id),14))
+	var index := Cases.item_case(id)
+	if index<0:
+		item_body.add_child(_label(loc("Предмет не входит в содержимое кейсов.","This item is not in the case pools."),14))
+	else:
+		item_body.add_child(_label(loc("Кейс: %s · Шанс за одно открытие: %.4f%%","Case: %s · Chance per opening: %.4f%%")%[Cases.LABELS[index],Cases.item_probability(index,id)*100.0],15,Color(Cases.COLORS[index])))
+		item_body.add_child(_label(loc("Цена кейса: $%d. Выпадение не гарантировано.","Case price: $%d. Drop is not guaranteed.")%Cases.price(host.career.get("skin_market",{}),index),13))
+	item_dialog.popup_centered()
 
 # Browse all game items independently of the actual drop pool.
 func _build_catalog() -> void:
@@ -544,6 +624,7 @@ func _idle_reel() -> void:
 
 func _show_last() -> void:
 	if last.is_empty():
+		result_metrics.hide()
 		result_label.text=loc("Примеры возможных предметов. Открытий ещё не было.","Examples of possible items. No opening yet.")
 		return
 	var lines: PackedStringArray=[]
@@ -555,7 +636,11 @@ func _show_last() -> void:
 		spent+=int(result["cost"])
 		returned+=value
 		lines.append(loc("Выпало: %s · $%d","Received: %s · $%d")%[str(Market.item(id).get("name",id)),value]+(loc(" · Дубликат продан"," · Duplicate sold") if bool(result.get("duplicate",false)) else loc(" · В инвентарь"," · To inventory")))
-	lines.append(loc("Потрачено: $%d · Получено деньгами и предметами: $%d · Разница: %+d $","Spent $%d · Cash and item value $%d · Estimated difference %+d $")%[spent,returned,returned-spent])
+	result_values[0].text="$%d"%spent
+	result_values[1].text="$%d"%returned
+	result_values[2].text="%+d $"%(returned-spent)
+	result_values[2].add_theme_color_override("font_color",ACCENT if returned>=spent else Color("#ff8b89"))
+	result_metrics.show()
 	result_label.text="\n".join(lines)
 	result_label.add_theme_color_override("font_color",ACCENT if returned>=spent else Color("#e5edf6"))
 
@@ -608,6 +693,7 @@ func _open() -> void:
 	if is_instance_valid(host.browser_shell): host.browser_shell.refresh_status()
 	busy=true
 	_update()
+	result_metrics.hide()
 	result_label.text=loc("Результат получен. Открытие…","Result received. Revealing…")
 	_animate()
 
