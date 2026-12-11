@@ -4297,7 +4297,8 @@ func _refresh_cs_updates() -> void:
 		_show_page("CS_UPDATES")
 
 func _refresh_clock() -> void:
-	if career.is_empty():
+	# An incompletely initialized career is not a running clock.
+	if career.is_empty() or not career.has("day"):
 		return
 	var s := Calendar.state(career)
 	var navigation_locked := match_busy or activity_busy or planner_running
@@ -4355,7 +4356,8 @@ func _refresh_clock() -> void:
 
 
 func _refresh_sleep_progress_ui() -> void:
-	if career.is_empty():
+	# An incompletely initialized career is not a running clock.
+	if career.is_empty() or not career.has("day"):
 		return
 	var s := Calendar.state(career)
 	# Clock labels are driven by the lightweight display path every frame.
@@ -4575,6 +4577,7 @@ func _dm_clock_available() -> bool:
 	return startup_complete and _dm_clock_active() and not dm_stop and not close_requested and not closing_career and not planner_running
 
 func _refresh_global_time_status(minute: int, room_clock: bool, night: bool, display_day: int = -1) -> void:
+	if not career.has("day"): return
 	# A speed change or save notification must not jump the visual clock ahead.
 	if display_day<1 and activity_busy and activity_name=="END DAY / SLEEP" and morning_start_stamp>=0:
 		var shown := clampi(floori(morning_display_stamp),morning_start_stamp,morning_committed_stamp)
@@ -4611,7 +4614,8 @@ func _refresh_global_time_status(minute: int, room_clock: bool, night: bool, dis
 
 
 func _refresh_time_controls() -> void:
-	if career.is_empty():
+	# An incompletely initialized career is not a running clock.
+	if career.is_empty() or not career.has("day"):
 		return
 	var minute := int(Calendar.state(career)["minute"])
 	var room_clock := _playing_room()
