@@ -102,6 +102,25 @@ static func boundaries(c: Dictionary,day: int) -> Array:
 		if not bool(session.get("done",false)) and not at in result: result.append(at)
 	return result
 
+# Calendar queries don't need to allocate and deduplicate every start time.
+# Read the live plan each call: an activity may change it during a clock step.
+static func next_boundary(c: Dictionary,day: int,minute: int,limit: int) -> int:
+	var p: Dictionary=c.get("team_life",{}).get("plan",{})
+	if int(p.get("day",0))!=day or bool(p.get("settled",false)): return limit
+	var next:=limit
+	for session in p.get("sessions",[]):
+		if bool(session.get("done",false)): continue
+		var at:=int(session.get("start",TIME))
+		if at>minute and at<next: next=at
+	return next
+
+static func has_boundary(c: Dictionary,day: int,minute: int) -> bool:
+	var p: Dictionary=c.get("team_life",{}).get("plan",{})
+	if int(p.get("day",0))!=day or bool(p.get("settled",false)): return false
+	for session in p.get("sessions",[]):
+		if not bool(session.get("done",false)) and int(session.get("start",TIME))==minute: return true
+	return false
+
 # An agreed team appointment is not a request to enter the ranked queue.
 # Real obligations and recovery still win; queue preference/limits do not
 # turn an otherwise free evening into an automatic cancellation.
