@@ -1048,42 +1048,7 @@ static func npc_party(career: Dictionary, id: String) -> Array:
 # this simulation. Use the actual career-life club tag, never nickname matching.
 # Alternate accounts stay account-scoped and do not inherit their owner's team.
 static func current_team_friend_ids(c: Dictionary, id: String) -> Array:
-	if id.begins_with("npc_alt_"):
-		return []
-	var tag := ""
-	var blocked: Array = []
-	if id == "you":
-		tag = str(c.get("pro_career",{}).get("contract",{}).get("tag",""))
-		if tag.is_empty():
-			return []
-		blocked = Rules.social(c).get("blocked",[])
-	else:
-		var person := RosterLookup.active(c.get("faceit_players",[]),id)
-		if person.is_empty() or bool(person.get("faceit_no_account",false)) or person.has("retired_day"):
-			return []
-		tag = str(person.get("career_life",{}).get("club",""))
-		var payload: Variant = person.get("faceit_account_payload",{})
-		var social: Variant = payload.get("faceit_social",person.get("faceit_social",{})) if payload is Dictionary else person.get("faceit_social",{})
-		if social is Dictionary and social.get("blocked",[]) is Array:
-			blocked = social.get("blocked",[])
-	if tag.is_empty():
-		return []
-	var out: Array = []
-	for candidate in c.get("faceit_players",[]):
-		if not candidate is Dictionary:
-			continue
-		var other_id := str(candidate.get("id",""))
-		if other_id.is_empty() or other_id == id or candidate.has("retired_day") or bool(candidate.get("faceit_no_account",false)):
-			continue
-		if str(candidate.get("career_life",{}).get("club","")) != tag:
-			continue
-		if other_id in blocked or Accounts.owner_id(other_id) in blocked:
-			continue
-		out.append(other_id)
-	if id != "you" and str(c.get("pro_career",{}).get("contract",{}).get("tag","")) == tag and not ("you" in blocked) and not Rules.is_blocked(c,id):
-		out.append("you")
-	out.sort()
-	return out
+	return Rules.current_team_friend_ids(c,id)
 
 # Persisted team links survive transfers; current teammates are included even
 # before the next career-save/market synchronization.
