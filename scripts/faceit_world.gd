@@ -1429,15 +1429,19 @@ static func _background_day_impl(career: Dictionary, excluded: Array, day: int, 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = day * 739391 + 593
 	var busy := live_ids(career)
+	# The offline daily resolver joins the same persisted owner-level queue used
+	# by player search and LIVE. It does not create a parallel NPC-only pool.
+	Queue.refresh(career,day,1080,busy,excluded)
 	var excluded_owners := {}
-	for id in excluded + busy + Queue.reserved(career) + Queue.entries_of(career).keys():
+	for id in excluded + busy + Queue.reserved(career):
 		excluded_owners[Accounts.owner_id(str(id))] = true
+	var queued_entries := Queue.entries_of(career)
 	var players: Array = []
 	var persons := {}
 	var aliases := Accounts.aliases_by_owner(career)
 	for p in career["faceit_players"]:
 		persons[p["id"]] = p
-		if bool(p.get("faceit_no_account",false)) or excluded_owners.has(p["id"]) or Moderation.banned(career, str(p["id"]), day):
+		if bool(p.get("faceit_no_account",false)) or excluded_owners.has(p["id"]) or not queued_entries.has(Accounts.owner_id(str(p["id"]))) or Moderation.banned(career, str(p["id"]), day):
 			continue
 		if not Activity.commitment(career,p,day,1080,true).is_empty():
 			continue
@@ -1515,6 +1519,18 @@ static func _background_day_impl(career: Dictionary, excluded: Array, day: int, 
 			push_error("Could not partition background FACEIT lobby with shared ranked policy.")
 			continue
 		group = ranked_teams[0]+ranked_teams[1]
+		var queue_lobby := {"ours":ranked_teams[0],"theirs":ranked_teams[1],"party_ids":NPCParties.ids(party)}
+		var rejected := Queue.invite(career,queue_lobby,day,1080)
+		if not rejected.is_empty():
+			var declined_owners := {}
+			for id in rejected: declined_owners[Accounts.owner_id(str(id))]=true
+			for member in group:
+				if not declined_owners.has(Accounts.owner_id(str(member["id"]))): players.append(member)
+			players.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a["elo"])>int(b["elo"]))
+			continue
+		# Claim every accepted queue entry exactly once before preparing its
+		# immutable match job. This prevents another resolver from double-booking.
+		Queue.consume(career,queue_lobby)
 		group_parties.append([] if party.is_empty() else [NPCParties.ids(party)])
 		var map_name: String = Attributes.MAPS[rng.randi_range(0, Attributes.MAPS.size() - 1)]
 		groups.append(group)
