@@ -77,6 +77,8 @@ var notification_button: Button
 var social_notification_button: Button
 var go_button: Button
 var skin_shortcut: Button
+var calendar_shortcut: Button
+var settings_shortcut: Button
 var _hint_error := false
 
 # Native drag-and-drop changes only tab order, never the active route.
@@ -257,6 +259,27 @@ func setup(ui: Control, memory: Dictionary) -> void:
 	skin_shortcut.add_theme_color_override("font_color",Color("#b7d4a3"))
 	skin_shortcut.add_theme_stylebox_override("normal",chrome(Color("#26352b"),Color("#465e49")))
 	top.add_child(skin_shortcut)
+
+	# Career utilities live in the browser's upper-right chrome, not in the
+	# start-page content. Keep them compact and reachable from every site.
+	var utility_actions := HBoxContainer.new()
+	utility_actions.name = "BrowserUtilityShortcuts"
+	utility_actions.add_theme_constant_override("separation",4)
+	top.add_child(utility_actions)
+	var ru := str(game.get("ui_language")) == "ru"
+	calendar_shortcut = _button("▦","Календарь карьеры" if ru else "Career calendar",Callable(game,"_open_career_page").bind("CALENDAR"))
+	calendar_shortcut.name = "BrowserCalendarShortcut"
+	calendar_shortcut.custom_minimum_size = Vector2(30,30)
+	calendar_shortcut.add_theme_font_size_override("font_size",14)
+	calendar_shortcut.focus_mode = Control.FOCUS_NONE
+	utility_actions.add_child(calendar_shortcut)
+	settings_shortcut = _button("⚙","Настройки интерфейса" if ru else "Interface settings",Callable(game,"_open_career_page").bind("MENU"))
+	settings_shortcut.name = "BrowserSettingsShortcut"
+	settings_shortcut.custom_minimum_size = Vector2(30,30)
+	settings_shortcut.add_theme_font_size_override("font_size",14)
+	settings_shortcut.focus_mode = Control.FOCUS_NONE
+	utility_actions.add_child(settings_shortcut)
+
 	var popup := add.get_popup()
 	var keys: Array = []
 	popup.add_item("Восстановить все вкладки",RESTORE_ALL_ID)
@@ -1060,7 +1083,8 @@ func _update(force: bool = false) -> void:
 			hidden_menu.add_separator()
 		hidden_menu.add_item("Управление вкладками и размером…",MANAGE_TABS_ID)
 		overflow.visible = true
-		overflow.text = "Ещё "+str(_overflow_sites.size()) if not _overflow_sites.is_empty() else "⚙"
+		overflow.text = "Ещё "+str(_overflow_sites.size()) if not _overflow_sites.is_empty() else "⋯"
+		overflow.custom_minimum_size.x = 62.0 if not _overflow_sites.is_empty() else 30.0
 		overflow.tooltip_text = "Скрытые вкладки и управление размерами" if not _overflow_sites.is_empty() else "Управление вкладками и их размерами"
 		skin_shortcut.hide()
 		for id in visible_order:
@@ -1168,6 +1192,10 @@ func _set_enabled() -> void:
 	SharedUI.set_button_hint(go_button,busy_hint,"Перейти")
 	skin_shortcut.disabled = busy
 	SharedUI.set_button_hint(skin_shortcut,busy_hint,"Открыть торговую площадку скинов")
+	calendar_shortcut.disabled = busy
+	SharedUI.set_button_hint(calendar_shortcut,busy_hint,"Календарь карьеры")
+	settings_shortcut.disabled = busy
+	SharedUI.set_button_hint(settings_shortcut,busy_hint,"Настройки интерфейса")
 	notification_button.disabled = busy
 	SharedUI.set_button_hint(notification_button,busy_hint,"Входящие письма")
 	social_notification_button.disabled = busy
