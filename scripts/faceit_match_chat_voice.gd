@@ -72,11 +72,11 @@ static func render(topic: String,style: String,name: String,rng: RandomNumberGen
 	if style=="ANALYTICAL" and form<3: form=5
 	if topic=="GG" and form in [7,9]: form=5
 	var parts: Array[String]=[]
-	for lang in range(2):
+	for lang in range(1):
 		var body:=str(core[lang]).replace("{name}",name)
 		# Most chat is short; full composition is intentionally uncommon.
 		if form in [3,6,8,9] and not body.to_lower().begins_with(str(prefix[lang]).to_lower()): body=str(prefix[lang])+", "+body
 		if form in [4,5,7,8,9]: body+=". "+str(after[lang])
 		if form in [7,9]: body+=". "+str(tail[lang])
 		parts.append(body)
-	return {"ru":parts[0],"en":parts[1]}
+	return {"ru":parts[0],"en":parts[0]}
