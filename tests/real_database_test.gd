@@ -24,6 +24,7 @@ func _initialize() -> void:
 		handles[key] = true
 	assert(handles.size()==1000)
 	assert(Names.CATEGORIES[673]=="PRO" and Names.NAMES[673]=="Ax1Le")
+	assert(Birthdays.DATES["npc_0673"]=="2002-04-29")
 	var counts := {}
 	for category in Names.CATEGORIES:
 		counts[category] = int(counts.get(category,0))+1
