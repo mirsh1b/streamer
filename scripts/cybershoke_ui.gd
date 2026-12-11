@@ -1260,24 +1260,51 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 	rival_box.add_child(label("Только ваши очные перестрелки. Встреча — сессия с ≥8 дуэлями. Для сравнения нужны 10 встреч без пересечения выборок.",12,MUTED,true))
 	var ids: Array = rivals.keys()
 	ids=ids.filter(func(id): return int(rivals[id].get("meetings",0))>=2)
-	ids.sort_custom(func(a,b): return int(rivals[a]["meetings"])>int(rivals[b]["meetings"]))
 	var search := LineEdit.new()
 	search.name="DMRivalSearch"
 	search.placeholder_text="Никнейм соперника"
+	search.clear_button_enabled=true
 	var filters := row(rival_box,6)
 	search.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	filters.add_child(search)
 	var picker := OptionButton.new()
 	picker.name="DMRivalPicker"
 	picker.clip_text=true
+	picker.custom_minimum_size.y=38
 	picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	filters.add_child(picker)
+	var sort_line := row(rival_box,8)
+	sort_line.add_child(label("СОРТИРОВКА",11,MUTED,true))
+	var sort_picker := OptionButton.new()
+	sort_picker.name="DMRivalSort"
+	sort_picker.add_item("Больше дуэлей")
+	sort_picker.add_item("Больше встреч")
+	sort_picker.add_item("Недавно встречались")
+	sort_picker.add_item("По нику")
+	sort_picker.select(0)
+	sort_picker.custom_minimum_size.x=230
+	sort_picker.tooltip_text="Порядок списка соперников. По умолчанию — общее число дуэлей."
+	sort_line.add_child(sort_picker)
 	var duel_card := studio_panel(rival_box,Color("#121823"),EDGE,10)
 	var matchup := row(duel_card,16)
 	matchup.alignment=BoxContainer.ALIGNMENT_CENTER
-	var own_avatar := studio_portrait(matchup,ui.career,"you",68)
+	var own_profile: Dictionary=World.player_profile(ui.career)
+	var own_elo := int(own_profile.get("elo",0))
+	var own_side := stack(matchup,4)
+	own_side.alignment=BoxContainer.ALIGNMENT_CENTER
+	own_side.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var own_avatar := studio_portrait(own_side,ui.career,"you",68)
+	var own_rating := row(own_side,3)
+	own_rating.alignment=BoxContainer.ALIGNMENT_CENTER
+	if own_elo>0:
+		var own_badge: TextureRect=LevelBadge.make(own_elo,true,24,0,24)
+		own_badge.name="DMRivalOwnFaceitBadge"
+		own_rating.add_child(own_badge)
+	var own_elo_label := label("%d ELO"%own_elo if own_elo>0 else "ELO —",12,STUDIO_MINT,true)
+	own_elo_label.name="DMRivalOwnElo"
+	own_rating.add_child(own_elo_label)
 	var center := stack(matchup,4)
-	center.size_flags_horizontal=Control.SIZE_FILL
+	center.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	center.custom_minimum_size.x=245
 	var title := label("",18,PURPLE,true)
 	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -1288,12 +1315,28 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 	var kd_label := label("",15,GREEN)
 	kd_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	center.add_child(kd_label)
+	var enemy_side := stack(matchup,4)
+	enemy_side.alignment=BoxContainer.ALIGNMENT_CENTER
+	enemy_side.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var enemy := TextureRect.new()
 	enemy.name="DMRivalAvatar"
 	enemy.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	enemy.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	enemy.custom_minimum_size=Vector2(68,68)
-	matchup.add_child(enemy)
+	enemy_side.add_child(enemy)
+	var enemy_rating := row(enemy_side,3)
+	enemy_rating.alignment=BoxContainer.ALIGNMENT_CENTER
+	var enemy_badge := TextureRect.new()
+	enemy_badge.name="DMRivalFaceitBadge"
+	enemy_badge.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	enemy_badge.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	enemy_badge.custom_minimum_size=Vector2(24,24)
+	enemy_badge.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	enemy_badge.hide()
+	enemy_rating.add_child(enemy_badge)
+	var enemy_elo_label := label("ELO —",12,STUDIO_MINT,true)
+	enemy_elo_label.name="DMRivalElo"
+	enemy_rating.add_child(enemy_elo_label)
 	var trend := label("",14,MUTED,true)
 	trend.name="DMRivalTrend"
 	rival_box.add_child(trend)
@@ -1319,9 +1362,17 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 		if i<0 or i>=picker.item_count: return
 		var id := str(picker.get_item_metadata(i))
 		var r: Dictionary = rivals[id]
+		var rival_profile: Dictionary=World.profile(ui.career,id)
+		var rival_elo := int(rival_profile.get("elo",0))
 		own_avatar.show()
 		enemy.show()
 		enemy.texture=Art.account_avatar(ui.career,id)
+		enemy_badge.visible=rival_elo>0
+		enemy_badge.texture=LevelBadge.texture(rival_elo) if rival_elo>0 else null
+		enemy_badge.tooltip_text=LevelBadge.description(rival_elo,true) if rival_elo>0 else ""
+		enemy_badge.set_meta("elo",rival_elo)
+		enemy_elo_label.text="%d ELO"%rival_elo if rival_elo>0 else "ELO —"
+		enemy_elo_label.tooltip_text="Текущий FACEIT ELO соперника."
 		title.text="Вы  VS  "+str(r["name"])
 		score.text="%d : %d"%[int(r["k"]),int(r["d"])]
 		kd_label.text=DuelStats.kd([r["k"],r["d"]])+" K/D"
@@ -1349,23 +1400,68 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 		else:
 			detail.text="Динамика появится после 10 встреч."
 	var fill := func(query: String):
+		var keep_id := ""
+		if picker.selected>=0 and picker.selected<picker.item_count:
+			keep_id=str(picker.get_item_metadata(picker.selected))
 		picker.clear()
 		var needle := query.to_lower().strip_edges()
-		for id in ids:
+		var ordered_ids: Array=ids.duplicate()
+		var sort_mode := sort_picker.selected
+		ordered_ids.sort_custom(func(a,b):
+			var left: Dictionary=rivals[a]
+			var right: Dictionary=rivals[b]
+			var left_duels := int(left.get("k",0))+int(left.get("d",0))
+			var right_duels := int(right.get("k",0))+int(right.get("d",0))
+			var left_meetings := int(left.get("meetings",0))
+			var right_meetings := int(right.get("meetings",0))
+			var left_day := int(left.get("last_day",0))
+			var right_day := int(right.get("last_day",0))
+			if sort_mode==0:
+				if left_duels!=right_duels: return left_duels>right_duels
+				if left_meetings!=right_meetings: return left_meetings>right_meetings
+			elif sort_mode==1:
+				if left_meetings!=right_meetings: return left_meetings>right_meetings
+				if left_duels!=right_duels: return left_duels>right_duels
+			elif sort_mode==2:
+				if left_day!=right_day: return left_day>right_day
+				if left_duels!=right_duels: return left_duels>right_duels
+			else:
+				var left_name := str(left.get("name",a)).to_lower()
+				var right_name := str(right.get("name",b)).to_lower()
+				if left_name!=right_name: return left_name<right_name
+				if left_duels!=right_duels: return left_duels>right_duels
+			if left_day!=right_day: return left_day>right_day
+			return str(a)<str(b))
+		var selected_index := -1
+		for id in ordered_ids:
 			var r: Dictionary = rivals[id]
 			if not needle.is_empty() and not str(r["name"]).to_lower().contains(needle): continue
-			picker.add_item("%s · %d"%[r["name"],r["meetings"]])
-			picker.set_item_metadata(picker.item_count-1,id)
+			var rival_profile: Dictionary=World.profile(ui.career,str(id))
+			var rival_elo := int(rival_profile.get("elo",0))
+			var duels := int(r.get("k",0))+int(r.get("d",0))
+			var caption := "%s · %d дуэлей · %d встреч"%[str(r["name"]),duels,int(r.get("meetings",0))]
+			if rival_elo>0: caption+=" · %d ELO"%rival_elo
+			picker.add_item(caption)
+			var item_index := picker.item_count-1
+			picker.set_item_metadata(item_index,id)
+			if rival_elo>0:
+				picker.set_item_icon(item_index,LevelBadge.texture(rival_elo))
+				picker.set_item_tooltip(item_index,LevelBadge.description(rival_elo,true))
+			if str(id)==keep_id: selected_index=item_index
 			if picker.item_count>=60: break
 		picker.disabled=picker.item_count==0
+		sort_picker.disabled=ids.is_empty()
 		if picker.item_count>0:
-			picker.select(0)
-			render.call(0)
+			picker.select(selected_index if selected_index>=0 else 0)
+			render.call(picker.selected)
 		else:
 			title.text="Пока нет повторных встреч" if ids.is_empty() else "Соперник не найден"
 			score.text="—"
 			kd_label.text=""
 			enemy.texture=null
+			enemy_badge.texture=null
+			enemy_badge.hide()
+			enemy_elo_label.text="ELO —"
 			own_avatar.hide()
 			enemy.hide()
 			trend.text="Тренируйтесь с одними и теми же игроками." if ids.is_empty() else "Попробуйте другой никнейм."
@@ -1374,6 +1470,7 @@ static func _build_duel_analytics(ui,root: Control) -> void:
 			recent_table.clear()
 			profile_button.disabled=true
 	search.text_changed.connect(fill)
+	sort_picker.item_selected.connect(func(_index): fill.call(search.text))
 	picker.item_selected.connect(render)
 	fill.call("")
 
