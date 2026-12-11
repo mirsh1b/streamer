@@ -15,6 +15,8 @@ func _test_weapon_labels() -> void:
 
 func _test_damage_display() -> void:
 	assert(View.effective_damage(100, 27, 4) == 100)
+	assert(View.effective_damage(100, 200, 1) == 100)
+	assert(View.effective_hit_damage(100, 200, 1) == 100)
 	assert(View.effective_hit_damage(100, 27, 3) == 27)
 	assert(View.effective_hit_damage(100, 27, 4) == 19)
 	assert(View.effective_hit_damage(100, 85, 2) == 15)
@@ -72,6 +74,12 @@ func _test_generated_events() -> int:
 		assert(zone_seen[mode].size() == 3, "All hit zones must be reachable for " + mode)
 	return checks
 
+func _test_live_entrypoint_wires_visual_events() -> void:
+	var main_source := FileAccess.get_file_as_string("res://scripts/main.gd")
+	assert(main_source.contains('session["visual_events_enabled"] = true'))
+	assert(main_source.contains('Aim.play_duel_round(session)'))
+	assert(main_source.contains('session.get("last_event",{}).duplicate(true)'))
+
 func _test_visuals_do_not_change_results() -> int:
 	var a: Dictionary = Data.fresh_career()
 	var b: Dictionary = Data.fresh_career()
@@ -107,6 +115,7 @@ func _test_visuals_do_not_change_results() -> int:
 func _initialize() -> void:
 	_test_weapon_labels()
 	_test_damage_display()
+	_test_live_entrypoint_wires_visual_events()
 	var generated_checks := _test_generated_events()
 	var parity_rounds := _test_visuals_do_not_change_results()
 	print("PASS: AIM duel visuals; ", generated_checks, " generated events, ", parity_rounds, " live parity rounds, 3 modes, capped damage, nonlethal legs, clean weapon labels")
