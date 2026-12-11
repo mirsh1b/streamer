@@ -540,7 +540,11 @@ static func _link_change(ui,slot: String,expected_uid: String,connect: bool) -> 
 	Accounts.state(c)
 	if connect and not ui._faceit_can_resume(): return
 	if LinkConnections.change_own(c,slot,expected_uid,"CONNECT" if connect else "DISCONNECT"):
+		ui.social_notice=""
 		ui._save_faceit_social()
+	elif not connect and LinkConnections.pro_member(c,"you"):
+		ui.social_notice="Пока действует профессиональный контракт, нужно оставить хотя бы одну привязку FACEIT к LINK."
+		ui._show_page("SOCIAL")
 
 static func _link_publish(ui,slot: String,expected_uid: String,publish: bool) -> void:
 	if _link_busy(ui): return
@@ -3040,6 +3044,10 @@ static func identity(ui, parent: Control) -> void:
 	var connected:=0
 	for slot in inventory:
 		if _link_connected(ui.career,str(slot)): connected+=1
+	if LinkConnections.pro_member(ui.career,"you") and not LinkConnections.own_has_connection(ui.career):
+		var requirement := _identity_card(root,RED)
+		label(requirement,"ПРОФЕССИОНАЛЬНАЯ КОМАНДА",14,RED,true)
+		label(requirement,"Пока действует контракт, нужно привязать хотя бы один свой аккаунт FACEIT. Привязка остаётся приватной, если не включать публичность.",13,MUTED)
 	var overview:=_responsive_columns(ui,root,780.0,8)
 	_identity_metric(overview,"ПРИВЯЗКИ FACEIT","%d / %d"%[connected,inventory.size()],accent)
 	_identity_metric(overview,"СООБЩЕСТВА","%d / %d"%[s["memberships"].size(),Rules.COMMUNITIES.size()],CYAN)

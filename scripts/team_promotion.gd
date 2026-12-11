@@ -5,6 +5,7 @@ const Roles = preload("res://scripts/role_system.gd")
 const Injuries = preload("res://scripts/player_injuries.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
 const Mail = preload("res://scripts/player_mail.gd")
+const Pro = preload("res://scripts/pro_career.gd")
 const MIN_MAPS := 8
 const MIN_WINS := 5
 const MIN_TITLES := 1
@@ -168,6 +169,7 @@ static func accept(c: Dictionary,accepted: bool) -> bool:
 	var o: Dictionary=state(c)["offer"]
 	if o.get("status","")!="PENDING" or int(c["day"])>=int(o.get("day",0)): return false
 	if accepted:
+		if not Pro.profile_link_ready(c): return false
 		var fresh:=group(c,"player",int(c["day"]))
 		if fresh.is_empty() or not same(fresh["ids"],o["team"]["ids"]) or fresh["roles"]!=o["team"]["roles"]: return false
 	o["status"]="ACCEPTED" if accepted else "DECLINED"

@@ -306,6 +306,7 @@ static func delete_owned(c: Dictionary, id: String, pin: String = "") -> bool:
 	if session_busy(c) or not s["own"].has(id):
 		return false
 	var account: Dictionary = s["own"][id]
+	if not LinkConsent.can_delete_own_account(c,id): return false
 	if bool(account.get("locked", false)):
 		return false
 	var digest := str(account.get("pin_digest", ""))

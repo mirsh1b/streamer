@@ -2,6 +2,7 @@ extends RefCounted
 
 const Identity = preload("res://scripts/identity_link.gd")
 const SocialEvents = preload("res://scripts/identity_social_events.gd")
+const ProDossier = preload("res://scripts/identity_pro_dossier.gd")
 const DISCLOSURE_PENDING := "link_disclosure_pending_v1"
 
 # A selective grant can enqueue a notice; the notice is not knowledge.
@@ -75,25 +76,52 @@ static func _has_grant(row: Dictionary,uid: String,recipient: String) -> bool:
 static func primary_uid(person: Dictionary) -> String:
 	return str(person.get("faceit_account_uid","faceit_primary_"+str(person.get("id",""))))
 
-# Stable simulated adoption without consuming gameplay randomness.
-static func initialize_npc(person: Dictionary) -> void:
-	Identity.initialize_npc(person)
+# A professional club requires a FACEIT binding. Outside a pro roster, NPCs
+# keep their own choice; a team-created public binding is withdrawn on release.
+static func npc_pro_linkable(person: Dictionary) -> bool:
 	var id := str(person.get("id",""))
-	if id.is_empty() or id=="you" or id.begins_with("npc_alt_") or bool(person.get("is_alias",false)): return
-	if bool(person.get("locked",false)) or bool(person.get("darknet_contract",false)): return
-	if bool(person.get("faceit_no_account",false)) or bool(person.get("account_buyer",false)): return
+	if id.is_empty() or id=="you" or id.begins_with("npc_alt_") or bool(person.get("is_alias",false)): return false
+	if person.has("retired_day") or bool(person.get("retired",false)): return false
+	if bool(person.get("locked",false)) or bool(person.get("darknet_contract",false)) or bool(person.get("faceit_no_account",false)): return false
 	var uid := primary_uid(person)
-	if uid.is_empty(): return
-	if person.get("link_primary_auto_disabled_uid")==uid: return
-	# A private connection is an explicit choice, not missing adoption.
-	if person.get("link_faceit_private_uid")==uid: return
-	if not str(person.get("link_faceit_public_uid","")).is_empty(): return
+	if uid.is_empty() or Identity.npc_identity(person,id).is_empty(): return false
+	var private_uid := str(person.get("link_faceit_private_uid",""))
+	var public_uid := str(person.get("link_faceit_public_uid",""))
+	if not private_uid.is_empty() and private_uid!=uid: return false
+	if not public_uid.is_empty() and public_uid!=uid: return false
+	if bool(person.get("account_buyer",false)) and private_uid!=uid: return false
+	return true
+
+static func initialize_npc(person: Dictionary, force_pro_team: bool = false) -> void:
+	Identity.initialize_npc(person)
+	if not npc_pro_linkable(person): return
 	var life: Dictionary=person.get("career_life",{})
-	var public_role: bool=str(person.get("npc_category","")) in ["PRO","STREAMER"] or bool(person.get("streamer_pack",false)) or not str(life.get("club","")).is_empty() or not str(life.get("mix","")).is_empty()
-	if public_role:
-		person["link_faceit_public_uid"]=uid
-	elif not person.has("link_faceit_public_uid"):
+	var pro_team := force_pro_team or not str(life.get("club","")).is_empty()
+	var uid := primary_uid(person)
+	if not pro_team:
+		if not person.has("link_faceit_public_uid"):
+			person["link_faceit_public_uid"]=""
+		return
+	# A private connection is an explicit choice, not missing adoption.
+	if person.get("link_faceit_private_uid")==uid:
+		person.erase("link_primary_auto_disabled_uid")
+		return
+	if person.get("link_faceit_public_uid")==uid:
+		person.erase("link_primary_auto_disabled_uid")
+		return
+	# Joining a professional roster requires the public FACEIT identity to exist.
+	# Remember that this was automatic so it can be withdrawn if the player leaves.
+	person.erase("link_primary_auto_disabled_uid")
+	person["link_faceit_public_uid"]=uid
+	person["link_faceit_team_auto_uid"]=uid
+
+static func release_team_auto_binding(person: Dictionary) -> void:
+	if person.is_read_only(): return
+	var uid := str(person.get("link_faceit_team_auto_uid",""))
+	if uid.is_empty(): return
+	if person.get("link_faceit_public_uid","")==uid:
 		person["link_faceit_public_uid"]=""
+	person.erase("link_faceit_team_auto_uid")
 
 static func npc_connected(person: Dictionary) -> bool:
 	var id := str(person.get("id",""))
@@ -147,6 +175,42 @@ static func own_connected(c: Dictionary, slot: String) -> bool:
 	var uid: Variant=account.get("account_uid")
 	return uid is String and account.get("link_private_uid")==uid and not Identity.player_author(c.get("link_channels",{})).is_empty() and eligible(c,"you",slot,uid)
 
+static func own_has_connection(c: Dictionary) -> bool:
+	var own: Variant=c.get("faceit_accounts",{}).get("own",{})
+	if not own is Dictionary: return false
+	for slot in own:
+		if own_connected(c,str(slot)): return true
+	return false
+
+static func pro_member(c: Dictionary, person_id: String) -> bool:
+	var status := str(ProDossier.membership(c,person_id).get("status",""))
+	if status in ["ACTIVE","CONFLICT"]: return true
+	if person_id=="you":
+		var deal: Dictionary=c.get("pro_career",{}).get("contract",{})
+		var day := int(c.get("day",1))
+		return not str(deal.get("tag","")).is_empty() and int(deal.get("start",day))<=day and day<int(deal.get("end",0))
+	for raw in c.get("faceit_players",[]):
+		if raw is Dictionary and str(raw.get("id",""))==person_id:
+			return not str(raw.get("career_life",{}).get("club","")).is_empty()
+	return false
+
+# While a professional contract is active, at least one FACEIT account must
+# remain connected to LINK. Other linked accounts can still be removed.
+static func can_disconnect_own(c: Dictionary, slot: String) -> bool:
+	if not pro_member(c,"you"): return true
+	var own: Variant=c.get("faceit_accounts",{}).get("own",{})
+	if not own is Dictionary: return false
+	for other_slot in own:
+		if str(other_slot)!=slot and own_connected(c,str(other_slot)): return true
+	return false
+
+static func can_delete_own_account(c: Dictionary, slot: String) -> bool:
+	if not pro_member(c,"you"): return true
+	var own: Variant=c.get("faceit_accounts",{}).get("own",{})
+	if not own is Dictionary or not own.has(slot) or own.size()<=1: return false
+	if own_connected(c,slot): return can_disconnect_own(c,slot)
+	return true
+
 static func _current_npc(c: Dictionary, person: Dictionary) -> Dictionary:
 	var id := str(person.get("id",""))
 	if id=="you" or id.begins_with("npc_alt_") or bool(person.get("is_alias",false)): return {}
@@ -163,8 +227,9 @@ static func change_own(c: Dictionary, slot: String, uid: String, action: String)
 	var state: Dictionary=c.get("faceit_accounts",{})
 	var account: Variant=state.get("own",{}).get(slot)
 	if not account is Dictionary or account.is_read_only() or uid.is_empty() or account.get("account_uid")!=uid or account.get("owner")!="you": return false
-	# Revocation remains possible for an inactive, locked or unregistered account.
+	# Keep one linked account for the full duration of a professional contract.
 	if action=="DISCONNECT":
+		if not can_disconnect_own(c,slot): return false
 		account.erase("link_private_uid")
 		account.erase("link_public_uid")
 		account.erase("link_disclosure")
@@ -268,7 +333,9 @@ static func change_npc(c: Dictionary, id: String, uid: String, action: String) -
 		if not raw is Dictionary or raw.get("id")!=id or primary_uid(raw)!=uid: continue
 		if raw.is_read_only(): return false
 		if action=="DISCONNECT":
+			if pro_member(c,id): return false
 			raw["link_faceit_public_uid"]=""
+			raw.erase("link_faceit_team_auto_uid")
 			raw.erase("link_faceit_private_uid")
 			raw.erase("link_disclosure")
 			raw["link_primary_auto_disabled_uid"]=uid
@@ -277,16 +344,21 @@ static func change_npc(c: Dictionary, id: String, uid: String, action: String) -
 		if action=="HIDE":
 			if npc_connected(raw): raw["link_faceit_private_uid"]=uid
 			raw["link_faceit_public_uid"]=""
+			raw.erase("link_faceit_team_auto_uid")
 			return true
 		if action not in ["CONNECT","PUBLISH"] or not eligible(c,id,id,uid): return false
 		if action=="CONNECT":
 			raw["link_faceit_private_uid"]=uid
 			raw["link_faceit_public_uid"]=""
+			raw.erase("link_faceit_team_auto_uid")
+			raw.erase("link_primary_auto_disabled_uid")
 			raw.erase("link_disclosure")
 			cancel_pending(c,id,id,uid)
 			return true
 		if raw.get("link_faceit_private_uid")!=uid: return false
 		raw["link_faceit_public_uid"]=uid
+		raw.erase("link_faceit_team_auto_uid")
+		raw.erase("link_primary_auto_disabled_uid")
 		return true
 	var slot := _alias_slot_by_uid(c,id,uid)
 	return not slot.is_empty() and change_npc_alt(c,id,slot,uid,action)

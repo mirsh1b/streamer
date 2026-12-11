@@ -7,6 +7,7 @@ const Respect = preload("res://scripts/player_respect.gd")
 # A single persistent roster/finance ledger; FACEIT IDs remain the source of player identity.
 const Data = preload("res://scripts/game_data.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
+const LinkConnections = preload("res://scripts/link_faceit_connections.gd")
 const Form = preload("res://scripts/player_form.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Roles = preload("res://scripts/role_system.gd")
@@ -113,16 +114,18 @@ static func state(c: Dictionary) -> Dictionary:
 			return current
 	var index := _profile_index(c)
 	var by_name := {}
+	var pool: Array = []
 	for p in index.values():
+		if not LinkConnections.npc_pro_linkable(p): continue
 		by_name[str(p.get("public_handle",p["name"]))] = p
+		pool.append(p)
+	pool.sort_custom(func(a: Dictionary,b: Dictionary): return int(a["elo"]) > int(b["elo"]))
 	var s := current
 	var defaults := {"clubs": {}, "news": [], "last_day": int(c.get("day", 1)), "last_market": int(c.get("day", 1)) - 7}
 	for key in defaults:
 		if not s.has(key) or (defaults[key] is Dictionary and not s[key] is Dictionary) or (defaults[key] is Array and not s[key] is Array):
 			s[key] = defaults[key]
 	var used := {}
-	var pool: Array = index.values()
-	pool.sort_custom(func(a: Dictionary,b: Dictionary): return int(a["elo"]) > int(b["elo"]))
 	var life: Dictionary = c.get("living_world",{})
 	var reserved := {}
 	for tag in life.get("clubs",{}):
@@ -446,7 +449,7 @@ static func free_agents(c: Dictionary) -> Array:
 			used[d["id"]] = true
 	var pool: Array = []
 	for p in c.get("faceit_players",[]):
-		if str(p.get("npc_category",""))!="ATHLETE" and not used.has(p["id"]) and not _ac_excluded(p) and (int(p["elo"]) >= 1400 or int(p.get("career_life",{}).get("released_day",0)) > 0):
+		if str(p.get("npc_category",""))!="ATHLETE" and LinkConnections.npc_pro_linkable(p) and not used.has(p["id"]) and not _ac_excluded(p) and (int(p["elo"]) >= 1400 or int(p.get("career_life",{}).get("released_day",0)) > 0):
 			pool.append(p)
 	pool.sort_custom(func(a: Dictionary,b: Dictionary): return float(a["skill"]) > float(b["skill"]))
 	return pool
@@ -618,7 +621,7 @@ static func replace_retiree(c: Dictionary, id: String, day: int, reason: String 
 	var candidate: Dictionary = {}
 	var best := -1.0
 	for p in c.get("faceit_players", []):
-		if used.has(p["id"]) or _ac_excluded(p) or p.has("retired_day") or str(p.get("npc_category",""))=="ATHLETE" or int(p.get("development", {}).get("age", 25)) >= 35:
+		if used.has(p["id"]) or _ac_excluded(p) or not LinkConnections.npc_pro_linkable(p) or p.has("retired_day") or str(p.get("npc_category",""))=="ATHLETE" or int(p.get("development", {}).get("age", 25)) >= 35:
 			continue
 		# A future rookie cannot use an emergency vacancy to bypass the real
 		# amateur/ranked route. Established pros still qualify as emergency cover.
@@ -700,9 +703,15 @@ static func _sync_life(c: Dictionary, s: Dictionary, day: int, known_players: Di
 		var next := str(assigned.get(id,""))
 		data["offer"] = {}
 		if old == next:
+			if not next.is_empty():
+				LinkConnections.initialize_npc(p)
 			continue
 		Chronicle.observe(p,day)
 		data["club"] = next
+		if next.is_empty():
+			LinkConnections.release_team_auto_binding(p)
+		else:
+			LinkConnections.initialize_npc(p)
 		Chronicle.team(p,day,next)
 		data["joined"] = day
 		if not known_players.is_empty() and not bool(c.get("_world_generation_active",false)):

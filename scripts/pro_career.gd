@@ -14,6 +14,7 @@ const ProStats = preload("res://scripts/pro_stats.gd")
 const DynamicCareer = preload("res://scripts/dynamic_career.gd")
 
 const Accounts = preload("res://scripts/faceit_accounts.gd")
+const LinkConnections = preload("res://scripts/link_faceit_connections.gd")
 const ContractData = preload("res://scripts/career_contract_data.gd")
 
 const Attributes = preload("res://scripts/player_attributes.gd")
@@ -49,6 +50,10 @@ static func fresh() -> Dictionary:
 
 static func state(c: Dictionary) -> Dictionary:
 	return ContractData.state(c)
+
+static func profile_link_ready(c: Dictionary) -> bool:
+	Accounts.state(c)
+	return LinkConnections.own_has_connection(c)
 
 
 static func team(tag: String, c: Dictionary = {}) -> Dictionary:
@@ -388,6 +393,7 @@ static func loan_options(c: Dictionary) -> Array:
 	return tags
 
 static func loan(c: Dictionary, tag: String) -> bool:
+	if not profile_link_ready(c): return false
 	if not tag in loan_options(c):
 		return false
 	var s := state(c)
@@ -664,6 +670,9 @@ static func sign(c: Dictionary, tag: String = "") -> bool:
 			break
 	if deal.is_empty():
 		return false
+	if not profile_link_ready(c):
+		note(c,"Перед подписанием профессионального контракта зарегистрируй LINK и привяжи к нему хотя бы один аккаунт FACEIT.")
+		return false
 	var previous: Dictionary = s["contract"]
 	# A current-club offer must not create a transfer to the same club or
 	# charge a fictitious buyout. Extensions use the existing renewal path.
@@ -705,6 +714,9 @@ static func renew(c: Dictionary) -> bool:
 	var deal: Dictionary = s["contract"]
 	if deal.is_empty() or not s["loan"].is_empty() or int(s["confidence"]) < 55 or int(deal["end"]) - int(c["day"]) > 14 or int(c["day"]) >= int(deal["end"]):
 		return false
+	if not profile_link_ready(c):
+		note(c,"Для продления профессионального контракта нужна привязка FACEIT к LINK.")
+		return false
 	if not _market_script().affordable(c,str(deal["tag"]),0,0,int(deal.get("win_bonus",0))):
 		note(c,"Club cannot fund a contract extension.")
 		return false
@@ -732,7 +744,7 @@ static func prepare_live(c: Dictionary,trial_match: bool,seed_value: int=-1,cloc
 	if deal.is_empty(): return {}
 	if trial_match:
 		if bool(deal.get("offer",false)) or int(c["day"])>=int(deal["expires"]): return {}
-	elif int(s["bench_since"])>0 or int(c["day"])>=int(deal["end"]):
+	elif not profile_link_ready(c) or int(s["bench_since"])>0 or int(c["day"])>=int(deal["end"]):
 		return {}
 	var ours := team(str(deal["tag"]),c)
 	if ours.is_empty(): return {}

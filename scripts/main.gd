@@ -59,6 +59,7 @@ const MatchIncidents = preload("res://scripts/match_incidents.gd")
 const FaceitWorld = preload("res://scripts/faceit_world.gd")
 const NPCParties = preload("res://scripts/npc_parties.gd")
 const FaceitAccounts = preload("res://scripts/faceit_accounts.gd")
+const LinkConnections = preload("res://scripts/link_faceit_connections.gd")
 const BoostEvidence = preload("res://scripts/identity_boost_evidence.gd")
 const FaceitPortal = preload("res://scripts/faceit_portal.gd")
 const FaceitPalette = preload("res://scripts/ui_neutral_palette.gd")
@@ -3931,8 +3932,18 @@ func _skip_pro_live() -> void:
 		pro_live_skip_requested=true
 
 
+func _open_pro_link_setup() -> void:
+	faceit_workspace=false
+	faceit_login_required=false
+	social_notice="Для профессионального контракта нужно создать профиль LINK и привязать к нему хотя бы один аккаунт FACEIT. Публиковать связь не обязательно."
+	_set_social_tab("LINK_PROFILE")
+
+
 func _career_action(action: String, tag: String = "") -> void:
 	if match_busy or activity_busy:
+		return
+	if action in ["sign","official","renew","loan"] and not ProCareer.profile_link_ready(career):
+		_open_pro_link_setup()
 		return
 	if action == "amateur_map":
 		var amateur: Dictionary = ContractData.state(career)["amateur"]
@@ -4085,6 +4096,9 @@ func _build_career() -> void:
 	var deal: Dictionary = s["contract"]
 	var trial: Dictionary = s["trial"]
 	var day := int(career["day"])
+	var offers: Array = ProCareer.offers(career)
+	var link_ready := ProCareer.profile_link_ready(career)
+	var pro_member := LinkConnections.pro_member(career,"you")
 	_add_page_header("CAREER / TRANSFER MARKET", "Your professional journey", "Earn trials through FACEIT and training. Official team matches are separate from the FACEIT ladder.")
 	var tabs := CyberCareer.tabs(self)
 	var stages := ["UNKNOWN PLAYER","FACEIT PROSPECT","SEMI-PRO","T3 PROFESSIONAL","T2 PROFESSIONAL","T1 STAR","SCENE LEGEND"]
@@ -4104,6 +4118,12 @@ func _build_career() -> void:
 	var mean := 0.0 if int(s["matches"]) == 0 else float(s["rating_sum"]) / float(s["matches"])
 	_career_line(summary, _t("AVERAGE RATING  %.2f   ·   T3 %d / T2 %d / T1 %d appearances") % [mean, int(s["appearances"]["T3"]), int(s["appearances"]["T2"]), int(s["appearances"]["T1"])])
 	_career_line(summary,_t("BEST OFFICIAL RATING %.2f · T1 TITLES %d · TRANSFER FEES $%d") % [float(s["best_rating"]),int(s["t1_titles"]),int(s["transfer_fees"])])
+	if not link_ready and (pro_member or not offers.is_empty()):
+		var link_required := _card(page_container,"FACEIT ↔ LINK","ОБЯЗАТЕЛЬНО ДЛЯ ПРОФЕССИОНАЛЬНОЙ КОМАНДЫ",0)
+		link_required.name="ProFaceitLinkRequirement"
+		var requirement_text := "Текущий профессиональный контракт требует привязки FACEIT к LINK. Официальные матчи и продление станут доступны после привязки." if pro_member else "Перед подписанием профессионального контракта создай профиль LINK и привяжи хотя бы один свой аккаунт FACEIT. Публиковать связь не обязательно."
+		_career_line(link_required,requirement_text,true)
+		link_required.add_child(_button("ПРИВЯЗАТЬ FACEIT К LINK",Callable(self,"_open_pro_link_setup"),true))
 	var wide_career := CyberDesign.width(self)>=850.0
 	var career_views := InterfaceUI.workspace_tabs(self,page_container,"CareerDynamicsViews",["Клуб и форма","Предложения","Скаутинг","Цели"] if ui_language=="ru" else ["Club & form","Offers","Scouting","Goals"])
 	var career_top := CyberDesign.row(career_views[0], wide_career)
@@ -4153,7 +4173,6 @@ func _build_career() -> void:
 			_career_button(details, "RENEW CONTRACT", "renew")
 	var market := CyberDesign.accent_card(self,market_col,"TRANSFER INBOX","COMPARE SIMULTANEOUS OFFERS",CyberDesign.PINK)
 	market.name = "CyberTransferInbox"
-	var offers := ProCareer.offers(career)
 	var trial_count: int = s["invitations"].size() if trial.is_empty() else int(not bool(trial.get("offer",false)))
 	var lists := CyberCareer.offer_filters(self,market,offers.size(),trial_count)
 	var contract_list: VBoxContainer = lists[0]
@@ -4327,6 +4346,9 @@ func _mail_action(action: String,id: int) -> void:
 	if match_busy or activity_busy or planner_running: return
 	var m := PlayerMail.find(career,id)
 	if m.is_empty(): return
+	if action=="accept" and str(m.get("kind",""))=="OFFER" and not ProCareer.profile_link_ready(career):
+		_open_pro_link_setup()
+		return
 	var active := PlayerMail.opportunity(career,m)
 	mail_notice=""
 	if action=="archive":

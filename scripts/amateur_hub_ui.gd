@@ -330,7 +330,11 @@ static func build_promotion(ui,parent: Control,busy: bool) -> void:
 		label(ui,panel,"Твоя зарплата: $%d/день"%int(offer["human"].get("daily",0)),14,LIME,true)
 		if status=="ACCEPTED": label(ui,panel,"Принято · ждём трансферного окна",13,AMBER,true)
 		else:
+			var link_ready := P.profile_link_ready(c)
+			if not link_ready:
+				label(ui,panel,"Перед переходом в профессиональную команду нужно привязать аккаунт FACEIT к профилю LINK. Публиковать связь не обязательно.",13,AMBER,true)
+				button(ui,panel,"Привязать FACEIT к LINK",Callable(ui,"_open_pro_link_setup"),busy,true)
 			var actions:=D.row(panel,true,8)
-			button(ui,actions,"Принять предложение",func(): refresh(ui,"Предложение принято" if Promotion.accept(c,true) else "Предложение недоступно"),busy,true)
+			button(ui,actions,"Принять предложение",func(): refresh(ui,"Предложение принято" if Promotion.accept(c,true) else "Предложение недоступно"),busy or not link_ready,true)
 			button(ui,actions,"Отказаться",func(): Promotion.accept(c,false); refresh(ui),busy)
 	elif not status.is_empty(): label(ui,panel,"Предыдущее предложение закрыто",12,D.MUTED)
