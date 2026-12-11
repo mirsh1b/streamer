@@ -68,5 +68,40 @@ func _initialize() -> void:
 	var before:=legacy.duplicate(true)
 	Evidence.report(legacy,"you","uid_1",rows,4)
 	check(before==legacy,"report does not mutate evidence")
+	# Familiarity survives eviction of the old full-match references.
+	var long_memory: Dictionary={}
+	for day in range(1,4): game(long_memory,day)
+	for day in range(4,27):
+		var unrelated:=game(long_memory,day,"ENTRY",1.0,2,3,"Mirage",false)
+		# Distinct people and accounts, same physical observer.
+		var archive: Dictionary=long_memory["profile_match_archive"]
+		var card: Dictionary=archive["maps"][unrelated]
+		var stamps: Dictionary=archive["identity_by_match"][unrelated]
+		for row in card["scoreboard"]:
+			if row["id"]=="you": continue
+			var old_id: String=row["id"]
+			var fresh_id: String="npc_%d"%(100+day*10+int(old_id.trim_prefix("npc_")))
+			var stamp: Dictionary=stamps[old_id]
+			stamps.erase(old_id)
+			row["id"]=fresh_id
+			stamp["operator_id"]=fresh_id
+			stamp["slot"]=fresh_id
+			stamp["account_uid"]="unrelated_"+fresh_id
+			stamps[fresh_id]=stamp
+		Memory.remember_settled(long_memory,unrelated)
+	check(not "1" in Memory.references(long_memory,"you"),"old match reference evicted")
+	long_memory=JSON.parse_string(JSON.stringify(long_memory))
+	game(long_memory,27,"AWP",1.9,2,8)
+	check(Suspicion.summary(long_memory,"you","uid_1",27)["support"]==2,"familiar teammate survives unrelated games and reload")
+	check(Suspicion.summary(long_memory,"npc_6","uid_1",27)["support"]==0,"long memory never uses enemy observations")
+	# The visible history must not count more observations than the summary.
+	var timeline_case: Dictionary={}
+	Suspicion.observe(timeline_case,"you","uid_1","ranked:1",2,"STYLE",true)
+	Suspicion.observe(timeline_case,"you","uid_1","match:1",2,"STYLE",true)
+	Suspicion.observe(timeline_case,"you","uid_1","ranked:2",2,"STYLE",true)
+	Suspicion.observe(timeline_case,"you","uid_1","ranked:3",2,"STYLE",false)
+	var dated:=Suspicion.timeline(timeline_case,"you","uid_1",2)
+	check(dated.size()==1 and dated[0]["kind"]=="DISPUTED","same day disagreement is one disputed observation")
+	check(Suspicion.summary(timeline_case,"you","uid_1",2)["support"]==0,"disputed day does not support suspicion")
 	print("Identity encounter integration: %d checks, %d failures"%[checks,failures])
 	quit(0 if failures==0 else 1)
