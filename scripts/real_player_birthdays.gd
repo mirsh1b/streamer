@@ -3,7 +3,7 @@ extends RefCounted
 # Public factual dates from Liquipedia contributors (CC BY-SA 3.0),
 # and individually cited public sources. See data/real_player_birthdays_sources.json.
 # Stable identity keys avoid collisions between unrelated people sharing a nickname.
-const DATES: Dictionary = {
+const DATES = {
 	"npc_0004": "1997-03-14",
 	"npc_0005": "1997-02-18",
 	"npc_0006": "2002-09-26",
