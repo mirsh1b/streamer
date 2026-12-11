@@ -181,6 +181,7 @@ void call_round(void* checked,GDExtensionClassInstancePtr,const GDExtensionConst
     if(out.complete&&(!checked||trace_valid(out.data.data(),int64_t(out.length)))&&resize(result.ptr(),int64_t(out.length)))std::copy_n(out.data.data(),out.length,f_write(result.ptr(),0));
     finish();
 }
+#include "dm_combat.inc"
 void init(void*,GDExtensionInitializationLevel level){
     if(level!=GDEXTENSION_INITIALIZATION_SCENE)return;
 #define LOAD(var,T,key) var=proc<T>(key);if(!var)return
@@ -227,6 +228,10 @@ void init(void*,GDExtensionInitializationLevel level){
     GDExtensionPropertyInfo validation_result=prop(INT,out);
     mi.name=validate_method.ptr();mi.method_userdata=nullptr;mi.call_func=call_validate;
     mi.return_value_info=&validation_result;mi.argument_count=1;
+    register_method(library,class_name.ptr(),&mi);
+    Name dm_method("dm_slice_v1");
+    mi.name=dm_method.ptr();mi.method_userdata=nullptr;mi.call_func=call_dm_slice;
+    mi.return_value_info=&r;mi.argument_count=2;mi.arguments_info=args;mi.arguments_metadata=meta;
     register_method(library,class_name.ptr(),&mi);dtor(STR)(hint.ptr());
 }
 void deinit(void*,GDExtensionInitializationLevel level){if(level==GDEXTENSION_INITIALIZATION_SCENE&&registered){proc<GDExtensionInterfaceClassdbUnregisterExtensionClass>("classdb_unregister_extension_class")(library,class_name.ptr());dtor(SN)(class_name.ptr());registered=false;}}
