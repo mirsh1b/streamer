@@ -74,6 +74,12 @@ static func build(ui) -> void:
 	for e in s["events"]:
 		var card := Design.accent_card(ui,events_col,"%s  #%d" % [str(e["name"]).to_upper(),e["edition"]],ui._t("%s  /  DAY %d–%d  /  $%d PRIZE") % [e["tier"],e["start"],int(e["start"])+3,e["prize"]],_tier_color(str(e["tier"])))
 		card.add_child(ui._badge("ЗАВЕРШЁН" if bool(e["finished"]) else "ИДЁТ ТУРНИР",Design.ALT,Design.GREEN if bool(e["finished"]) else Design.CYAN))
+		var event_details: Button=ui._button("ОТКРЫТЬ ТУРНИР И РЕЗУЛЬТАТЫ  ↗",_results.bind(ui,e.duplicate(true)),false)
+		event_details.name="TournamentEventDetails_"+str(e.get("edition",0))
+		event_details.disabled=ui.match_busy or ui.activity_busy or ui.planner_running or ui.role_selecting or ui.room_open or ui.dm_waiting
+		event_details.tooltip_text="Открыть сохранённую сетку, матчи и составы"
+		TeamBackdrops.button(event_details,str(e.get("champion",e.get("teams",[""])[0] if not e.get("teams",[]).is_empty() else "")))
+		card.add_child(event_details)
 		for tag in Cups.standings(e):
 			var team := Pro.team(tag,c)
 			var row := HBoxContainer.new()
@@ -109,9 +115,6 @@ static func build(ui) -> void:
 			match_link.add_theme_stylebox_override("pressed",ui._make_style(Color("#1a2a38"),Design.CYAN,5))
 			card.add_child(match_link)
 		if bool(e["finished"]):
-			var result_button: Button=ui._button("СЕТКА ТУРНИРА →",_results.bind(ui,e),true)
-			result_button.disabled=ui.match_busy or ui.activity_busy or ui.planner_running or ui.role_selecting or ui.room_open or ui.dm_waiting
-			card.add_child(result_button)
 			var champion_tag:=str(e.get("champion",""))
 			if not champion_tag.is_empty():
 				var champion_link: Button=ui._button("ЧЕМПИОН: "+champion_tag+"  ↗",Callable(ui,"_open_club_page").bind(champion_tag),false)
@@ -146,10 +149,17 @@ static func build(ui) -> void:
 		var archive_head := ResultUI.horizontal(archive_card)
 		var champion := str(e.get("champion",""))
 		if not champion.is_empty(): archive_head.add_child(Art.view(Art.logo(champion),Vector2(38,38)))
-		var caption: Label=ui._label("%s #%d"%[e.get("name",""),e.get("edition",0)],15,Design.WHITE,true)
-		caption.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		caption.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-		archive_head.add_child(caption)
+		var archive_title: Button=ui._button("%s #%d  ↗"%[e.get("name",""),e.get("edition",0)],_results.bind(ui,e.duplicate(true)),false)
+		archive_title.name="TournamentArchiveTitle_"+str(e.get("edition",0))
+		archive_title.disabled=ui.match_busy or ui.activity_busy or ui.planner_running or ui.role_selecting or ui.room_open or ui.dm_waiting
+		archive_title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		archive_title.alignment=HORIZONTAL_ALIGNMENT_LEFT
+		archive_title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		archive_title.add_theme_font_size_override("font_size",15)
+		archive_title.tooltip_text="Открыть архивный турнир"
+		archive_title.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+		archive_title.add_theme_color_override("font_color",Design.WHITE)
+		archive_head.add_child(archive_title)
 		if not champion.is_empty():
 			var champion_link: Button=ui._button(champion+"  ↗",Callable(ui,"_open_club_page").bind(champion),false)
 			champion_link.disabled=ui.match_busy or ui.activity_busy or ui.planner_running or ui.role_selecting or ui.room_open or ui.dm_waiting
