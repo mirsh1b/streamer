@@ -53,9 +53,17 @@ static func session_spans(c: Dictionary,id: String,day: int) -> Array:
 	var p: Dictionary=c.get("team_life",{}).get("plan",{})
 	if int(p.get("day",0))!=day or bool(p.get("settled",false)): return []
 	var spans: Array=[]
-	for session in p.get("sessions",[]):
+	var sessions: Array=p.get("sessions",[])
+	var indices: Array=[]
+	if p.has("by_person"): indices=p["by_person"].get(id,[])
+	else:
+		# Lazy compatibility for pre-update saves. The index is rebuilt on next day.
+		for i in range(sessions.size()):
+			if sessions[i]["teams"].any(func(t):return id in t["ids"]): indices.append(i)
+	for index in indices:
+		if int(index)<0 or int(index)>=sessions.size(): continue
+		var session: Dictionary=sessions[int(index)]
 		if bool(session.get("done",false)): continue
-		if not session["teams"].any(func(t):return id in t["ids"]): continue
 		var start:=int(session.get("start",TIME))
 		var duration:=int(session.get("duration",100 if session["kind"]=="SCRIM" else 90))
 		spans.append(Vector2i(maxi(0,start-45),mini(1440,start+duration)))
@@ -117,7 +125,7 @@ static func completed_this_week(c: Dictionary,key: String,day: int,kind: String)
 static func plan(c: Dictionary,day: int,clocked: bool=false) -> void:
 	var s:=state(c)
 	if int(s["plan"].get("day",0))==day: return
-	var p: Dictionary={"day":day,"sessions":[],"reserved":{},"ends":{},"settled":false}
+	var p: Dictionary={"day":day,"sessions":[],"by_person":{},"reserved":{},"ends":{},"settled":false}
 	s["plan"]=p
 	var activity=load("res://scripts/npc_activity.gd")
 	var weekday: int=activity.weekday(day)
@@ -164,7 +172,7 @@ static func plan(c: Dictionary,day: int,clocked: bool=false) -> void:
 				if id!="you":
 					p["reserved"][id]=true
 					p["ends"][id]=TIME+(60 if pair.size()==2 else 90)
-			p["sessions"].append({"kind":kind,"teams":pair,"start":TIME,"duration":100 if kind=="SCRIM" else 90})
+			_book(p,kind,pair,TIME,100 if kind=="SCRIM" else 90,kind)
 
 # Professional calendar: discrete slots, not a weekly hard cap. Each scrim
 # is a real separate map; the later slot is revalidated against overtime.
@@ -185,6 +193,11 @@ static func _plan_pro_day(c: Dictionary,p: Dictionary,day: int,weekday: int) -> 
 		var proxy: Dictionary={"career_life":{"club":str(tag)}}
 		e["fixture"]=not activity.pending_club_fixture(c,proxy,day).is_empty()
 		e["bootcamp"]=posmod(activity.week(day)+posmod(str(tag).hash(),6),6)==0 and weekday in [0,1,2]
+		var team_interest:=0.0
+		for id in e["ids"]:
+			var person: Dictionary=c if id=="you" else A.owner(c,str(id))
+			team_interest+=1.0 if id=="you" else float(activity.LifePhase.factor(person,day,"TEAM"))
+		e["second_scrim"]=bool(e["bootcamp"]) or team_interest>=4.75
 		buckets[tier].append(e)
 	for tier in buckets:
 		var teams: Array=buckets[tier]
@@ -200,15 +213,19 @@ static func _plan_pro_day(c: Dictionary,p: Dictionary,day: int,weekday: int) -> 
 		var free: Array=teams.filter(func(t):return not bool(t["fixture"]) and (weekday in [1,3,4] or bool(t["bootcamp"])))
 		if free.size()<2: continue
 		for at in [870,1080]:
-			var rotated:=free.duplicate()
+			var rotated: Array=free.filter(func(t):return bool(t["second_scrim"])) if at==1080 else free.duplicate()
+			if rotated.size()<2: continue
 			var offset:=posmod(day+(0 if at==870 else 1),rotated.size())
 			rotated=rotated.slice(offset)+rotated.slice(0,offset)
 			for i in range(0,rotated.size()-1,2):
 				_book(p,"SCRIM",rotated.slice(i,i+2),at,100,"BOOTCAMP" if bool(rotated[i]["bootcamp"]) and bool(rotated[i+1]["bootcamp"]) else "SCRIM")
 
 static func _book(p: Dictionary,kind: String,teams: Array,start: int,duration: int,focus: String) -> void:
+	var index: int=p["sessions"].size()
 	for team in teams:
 		for id in team["ids"]:
+			if not p["by_person"].has(id): p["by_person"][id]=[]
+			p["by_person"][id].append(index)
 			if id=="you": continue
 			p["reserved"][id]=true
 			p["ends"][id]=maxi(int(p["ends"].get(id,0)),start+duration)
@@ -359,6 +376,14 @@ static func advance(c: Dictionary,day: int,allow_human: bool,tree: SceneTree=nul
 				remember(c,t,day,"MISSED","Roster unavailable")
 				for id in t["ids"]: p["reserved"].erase(id)
 			continue
+		# Apply the elapsed rest before freezing the lineup condition; never credit it twice.
+		for members in lineups:
+			for snapshot in members:
+				var id:=str(snapshot["id"])
+				if id=="you": continue
+				var person:=A.owner(c,id)
+				activity.recover_break(person,day,minute)
+				snapshot["condition"]=Form.ensure(person).duplicate(true)
 		if session["kind"]=="TRAIN":
 			var length:=int(session.get("duration",90))
 			var focus:=str(session.get("focus","TRAIN"))

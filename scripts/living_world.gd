@@ -612,11 +612,13 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 	var injury_seed := Injuries.seed_for(c)
 	var by_id := index(c)
 	var starters: Dictionary={}
+	var club_competition: Dictionary={}
 	if clocked:
 		# One lineup lookup per club, not per NPC. The same selection as official play.
 		for tag in c.get("club_market",{}).get("clubs",{}):
 			var human: bool=str(c.get("pro_career",{}).get("contract",{}).get("tag",""))==str(tag) and int(c.get("pro_career",{}).get("bench_since",0))==0
 			for member in Market.lineup(c,str(tag),human): starters[str(member.get("id",""))]=true
+			club_competition[str(tag)]=not Activity.pending_club_fixture(c,{"career_life":{"club":str(tag)}},day).is_empty()
 	var occupied := {}
 	for id in excluded:
 		occupied[str(id)] = true
@@ -629,7 +631,8 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 		Form.ensure(p)
 		if clocked:
 			var club:=str(p.get("career_life",{}).get("club",""))
-			Activity.LifePhase.update(p,day,club,not club.is_empty() and not starters.has(str(p["id"])),not Activity.pending_club_fixture(c,p,day).is_empty())
+			var competitive: bool=bool(club_competition.get(club,false)) if not club.is_empty() else Activity.category(p) in ["TALENT","GRINDER","SEMI_PRO"]
+			Activity.LifePhase.update(p,day,club,not club.is_empty() and not starters.has(str(p["id"])),competitive)
 		var medical := Injuries.daily(p,day,injury_seed)
 		if not medical.is_empty():
 			var e: Dictionary = medical["episode"]

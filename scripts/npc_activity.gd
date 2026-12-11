@@ -411,9 +411,13 @@ static func tournament(c: Dictionary, p: Dictionary, day: int) -> String:
 			if stage>=0 and stage<CUP_DAYS and club in event.get("teams",[]):
 				return str(event.get("name","Club tournament"))
 	var upcoming := int(cups.get("next_start",-1))
+	if upcoming>0: upcoming=LifePhase.cup_start(upcoming)
 	if upcoming>0 and day>=upcoming:
-		var cycle := floori(float(day-upcoming)/CUP_INTERVAL)
-		var stage := (day-upcoming)%CUP_INTERVAL
+		var cycle:=0
+		while day>=upcoming+CUP_INTERVAL:
+			upcoming=LifePhase.cup_start(upcoming+CUP_INTERVAL)
+			cycle+=1
+		var stage:=day-upcoming
 		if stage>=0 and stage<CUP_DAYS:
 			_load_clubs()
 			var tier := str(tiers.get(club,""))
@@ -550,7 +554,9 @@ static func pending_mix_fixture(c: Dictionary,p: Dictionary,day: int) -> bool:
 static func _pending_blocks(c: Dictionary,p: Dictionary,day: int,ignore_team_reservation: bool=false) -> Array:
 	var blocks: Array=[]
 	var fixture:=pending_club_fixture(c,p,day)
-	var maps:=int(fixture.get("maps",0))
+	var phase: Dictionary=p.get("life_phase_v1",{})
+	var bench:=int(phase.get("day",0))==day and bool(phase.get("bench",false))
+	var maps:=0 if bench else int(fixture.get("maps",0))
 	if maps>0:
 		blocks.append({"kind":str(fixture["kind"]),"span":Vector2i(LifeTime.PREP_START,mini(1440,LifeTime.FIXTURE_TIME+maps*100))})
 	var amateur:=pending_amateur_maps(c,p,day)
@@ -588,7 +594,11 @@ static func fixture_unavailable(c: Dictionary,p: Dictionary,day: int,minute: int
 	var owner:=Accounts.owner(c,id)
 	if owner.is_empty(): return true
 	if id in live or id in c.get("shared_faceit_queue",{}).get("human",{}).get("ids",[]) or Injuries.blocked(owner,day) or owner.has("retired_day") or bool(owner.get("retired",false)): return true
-	if bool(c.get("clock_faceit_v2",false)) and day==int(c.get("day",day)) and not work_status(owner,day,minute).is_empty(): return true
+	if bool(c.get("clock_faceit_v2",false)) and day==int(c.get("day",day)):
+		if not work_status(owner,day,minute).is_empty(): return true
+		var personal: Dictionary=owner.get("npc_activity",{})
+		var at:=LifeTime.stamp(day,minute)
+		if int(personal.get("sleep_plan_day",LifeTime.NONE))==day and at>=int(personal.get("sleep_plan_start",at+1)) and at<int(personal.get("sleep_plan_end",at)): return true
 	if not LifeTime.status(owner,day,minute).is_empty() or dm_busy(c,id,day,minute) or aim_busy(owner,day,minute): return true
 	if include_pending and not commitment(c,owner,day,minute).is_empty(): return true
 	return false
@@ -930,7 +940,7 @@ static func record(p: Dictionary, day: int, minute: int, background: bool = fals
 	s["weeks"][wk] = int(s["weeks"].get(wk,0))+1
 	if not background:
 		var rest := 15+_roll(p,day+count(p,day),"break")%(16 if marathon(p,day) else 76)
-		if day>1: rest=roundi(float(rest)*LifePhase.discipline(p))
+		if day>1: rest=roundi(float(rest)*LifePhase.discipline(p)*LifePhase.trait(p,"REST"))
 		var ended := (day-1)*1440+minute
 		s["last_end"] = ended
 		s["until"] = maxi(int(s["until"]),ended+rest)

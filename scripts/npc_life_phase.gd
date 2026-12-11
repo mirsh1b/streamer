@@ -66,5 +66,5 @@ static func update(p: Dictionary,day: int,club: String,bench: bool,competitive: 
 		until=day+1+roll(p,"holiday-length/%d"%day,4)
 	elif not club.is_empty():
 		mode_now="OFFSEASON" if offseason(day) else ("BENCH" if bench else ("COMPETITION" if competitive else "SEASON"))
-	elif formerly_pro: mode_now="FREE_AGENT"
+	elif formerly_pro or (competitive and trait(p,"TEAM")>=1.0): mode_now="FREE_AGENT"
 	p["life_phase_v1"]={"day":day,"mode":mode_now,"since":int(old.get("since",day)) if str(old.get("mode",""))==mode_now else day,"until":until,"club":club,"bench":bench,"ever_pro":formerly_pro}
