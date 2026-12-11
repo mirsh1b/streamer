@@ -30,6 +30,7 @@ static func read_match(c: Dictionary, observer: String, event: String, as_of_day
 	var accounts: Dictionary={}
 	var sides: Array[int]=[0,0]
 	var own_uid: String=""
+	var own_team: int=-1
 	for raw in board:
 		if not raw is Dictionary: return {}
 		var id: Variant=raw.get("id")
@@ -45,13 +46,19 @@ static func read_match(c: Dictionary, observer: String, event: String, as_of_day
 		if not _key(uid) or not _key(operator) or accounts.has(uid) or operators.has(operator): return {}
 		if stamp.get("nick")!=name: return {}
 		operators[operator]=true
-		if operator==observer: own_uid=uid
+		if operator==observer:
+			own_uid=uid
+			own_team=int(team)
 		var role: Variant=raw.get("role","")
-		accounts[uid]={"name":name,"role":role if _key(role) else "","team":int(team)}
+		var visible: Dictionary={"name":name,"role":role if _key(role) else "","team":int(team)}
+		for key in ["rating","kills","deaths","assists","damage","headshots"]:
+			var value: Variant=raw.get(key)
+			if (value is int or value is float) and is_finite(float(value)) and float(value)>=0.0: visible[key]=float(value)
+		accounts[uid]=visible
 	if sides!=[5,5] or own_uid.is_empty(): return {}
 	accounts.erase(own_uid)
 	var map_name: Variant=card.get("map","")
-	return {"event":event,"day":int(day),"map":map_name if _key(map_name) else "","accounts":accounts}
+	return {"event":event,"day":int(day),"map":map_name if _key(map_name) else "","accounts":accounts,"own_team":own_team,"rounds":int(card.get("our_score",0))+int(card.get("enemy_score",0))}
 
 # Callers supply their own recent history (human/NPC). Even a foreign history
 # entry cannot grant access: read_match rechecks the frozen observer operator.
