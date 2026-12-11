@@ -75,7 +75,7 @@ class RangeBar extends Control:
 			draw_circle(Vector2(lo,y),2.6,Color("#ff8b45"),true,-1,true)
 			draw_circle(Vector2(hi,y),2.6,Color("#55d8e8"),true,-1,true)
 
-static func evidence(development: Dictionary,count: int) -> Array:
+static func evidence(development: Dictionary,count: float) -> Array:
 	var out: Array=[]
 	var keys:=Attributes.MECHANICS+Attributes.MENTAL
 	var values: Dictionary=development.get("attributes",{})
@@ -83,7 +83,7 @@ static func evidence(development: Dictionary,count: int) -> Array:
 		var item: Dictionary={"known":false,"low":0,"high":0}
 		if count>=i+1 and values.has(keys[i]):
 			var actual:=float(values[keys[i]])
-			var spread:=maxi(0,20-count)
+			var spread:=maxf(0.0,20.0-count)
 			item={"known":true,"low":maxi(0,floori(actual-spread)) if spread>0 else roundi(actual),"high":mini(100,ceili(actual+spread)) if spread>0 else roundi(actual)}
 		out.append(item)
 	return out
@@ -92,7 +92,9 @@ static func build(ui,parent: Control,development: Dictionary,id: String) -> void
 	var social:=Rules.social(ui.career)
 	var together:=int(social.get("shared_matches",{}).get(id,{}).get("played",0))
 	var against:=int(social.get("rivals",{}).get(id,{}).get("played",0))
-	var count:=together+against
+	var progress:=Rules.scouting_progress(ui.career,id)
+	# Skill evidence advances with the same accelerated, relationship-weighted study.
+	var count:=progress/5.0
 	var ru: bool=ui.ui_language=="ru"
 	var rows:=evidence(development,count)
 	var hero:=HUD.panel(ui,parent,"",Color("#486674"))
@@ -109,10 +111,10 @@ static func build(ui,parent: Control,development: Dictionary,id: String) -> void
 	top.add_theme_constant_override("h_separation",8)
 	top.add_theme_constant_override("v_separation",8)
 	hero.add_child(top)
-	HUD.metric(ui,top,"ИЗУЧЕННОСТЬ" if ru else "KNOWLEDGE","%d%%"%mini(100,count*5),HUD.CYAN,float(mini(100,count*5)))
+	HUD.metric(ui,top,"ИЗУЧЕННОСТЬ" if ru else "KNOWLEDGE","%d%%"%roundi(progress),HUD.CYAN,progress)
 	HUD.metric(ui,top,"ВМЕСТЕ" if ru else "TOGETHER",str(together))
 	HUD.metric(ui,top,"ПРОТИВ" if ru else "AGAINST",str(against))
-	var note:=HUD.label(ui,hero,"Оценки уточняются в совместных матчах. Скрытые навыки не раскрываются." if ru else "Shared matches refine estimates. Hidden skills remain private.",12,HUD.MUTED)
+	var note:=HUD.label(ui,hero,"Союзники изучаются быстрее врагов; пати даёт максимальный прирост. Знания угасают очень медленно." if ru else "Allies are learned faster than opponents; party matches give the strongest boost. Knowledge fades very slowly.",12,HUD.MUTED)
 	note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	var names: Array=["Стрельба","Реакция","Контроль спрея","Передвижение","Прицеливание","Понимание игры","Позиционирование","Гранаты","Коммуникация","Клатчи"] if ru else ["Aim","Reaction","Spray","Movement","Crosshair","Game sense","Positioning","Utility","Communication","Clutch"]
 	var columns:=HFlowContainer.new()
