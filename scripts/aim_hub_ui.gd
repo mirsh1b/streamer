@@ -369,7 +369,7 @@ static func build(ui) -> void:
 	avatar(profile,ui,"you",44)
 	var player := column(profile,2)
 	player.custom_minimum_size.x = 140
-	player.add_child(strong_label(str(ui.career.get("player_name","PLAYER")),17,WHITE))
+	profile_link(ui,player,"you",str(ui.career.get("player_name","PLAYER")),17,WHITE)
 	player.add_child(strong_label("AIM Elo  %d"%int(s["elo"]),17,ORANGE))
 	var energy := label(_localized(ui,"Energy %d/100","Энергия %d/100")%int(cal["energy"]),13,MUTED)
 	energy.custom_minimum_size.x = 110
