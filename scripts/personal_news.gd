@@ -250,7 +250,9 @@ static func _event_table(parent: Control,headers: Array,rows: Array,height: int)
 	tree.columns=headers.size()
 	tree.hide_root=true
 	tree.column_titles_visible=true
-	tree.custom_minimum_size.y=height
+	var row_height := ceili(tree.get_theme_font("font").get_height(14))+10
+	tree.custom_minimum_size.y=minf(height,36.0+maxi(1,rows.size())*row_height)
+	tree.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	for i in range(headers.size()):
 		tree.set_column_title(i,str(headers[i]))
 		tree.set_column_expand(i,i==0)
@@ -258,7 +260,9 @@ static func _event_table(parent: Control,headers: Array,rows: Array,height: int)
 	var head := tree.create_item()
 	for values in rows:
 		var item := tree.create_item(head)
-		for i in range(values.size()): item.set_text(i,str(values[i]))
+		for i in range(mini(values.size(),headers.size())):
+			item.set_text(i,str(values[i]))
+			item.set_tooltip_text(i,str(values[i]))
 	parent.add_child(tree)
 
 # Wrapped labels only have their real height after layout. Fit the window
