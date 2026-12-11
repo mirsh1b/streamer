@@ -143,7 +143,7 @@ static func _team_data(result: Dictionary,session: Dictionary,side: int) -> Dict
 
 static func _score_value(parent: Control,value: String,tint: Color,size: int=48) -> void:
 	var label:=_label(null,parent,value,size,tint,true)
-	label.custom_minimum_size=Vector2(48,58)
+	label.custom_minimum_size=Vector2(62,58)
 	label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	parent.add_child(label)
 
@@ -161,7 +161,7 @@ static func _team_identity(parent: Control,team: Dictionary,side: int,large: boo
 	var subtitle:=_label(null,stack,"HOME SIDE" if side==0 else "AWAY SIDE",9,tint,true)
 	stack.add_child(subtitle)
 
-static func _map_tile(parent: Control,map_name: String,rounds_played: int,regulation: int) -> void:
+static func _map_tile(parent: Control,map_name: String,rounds_played: int,format_label: String) -> void:
 	var frame:=PanelContainer.new()
 	frame.custom_minimum_size=Vector2(174,108)
 	frame.size_flags_horizontal=Control.SIZE_SHRINK_END
@@ -193,7 +193,7 @@ static func _map_tile(parent: Control,map_name: String,rounds_played: int,regula
 	content.add_child(caption)
 	var title:=_label(null,content,map_name,18,INK,true)
 	content.add_child(title)
-	var progress:=_label(null,content,"ROUND %02d  /  MR%d" % [rounds_played,Format.half(Format.CURRENT)],9,Color("#c1d0df"),true)
+	var progress:=_label(null,content,"ROUND %02d  /  %s" % [rounds_played,format_label],9,Color("#c1d0df"),true)
 	content.add_child(progress)
 
 static func _hero(ui,parent: Control,session: Dictionary,result: Dictionary,stage: String) -> void:
@@ -235,14 +235,14 @@ static func _hero(ui,parent: Control,session: Dictionary,result: Dictionary,stag
 		elif stage=="FINAL": stage_text="МАТЧ ЗАВЕРШЁН"
 		elif stage.begins_with("HALFTIME"): stage_text="СМЕНА СТОРОН"
 		elif stage.begins_with("OVERTIME"): stage_text="ОВЕРТАЙМ · СМЕНА СТОРОН"
-		elif stage.begins_with("LIVE"): stage_text="ИДЁТ МАТЧ · РАУНД %d" % rounds.size()
+		elif stage.begins_with("LIVE"): stage_text=stage.replace("LIVE · ROUND ","МАТЧ ИДЁТ · РАУНД ")
 	var phase:=_label(null,center,stage_text,10,GREEN if stage=="FINAL" else HOME,true)
 	phase.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	center.add_child(phase)
 	var right:=_v(body,3)
 	right.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	_team_identity(right,_team_data(result,session,1),1,true)
-	_map_tile(body,map_name,rounds.size(),Format.regulation(Format.version_of(result)))
+	_map_tile(body,map_name,rounds.size(),Format.label(Format.version_of(result)))
 	var meta:=_h(frame,8)
 	var opponent:=_label(null,meta,str(session.get("opponent","OPPONENT")),10,MUTED,false)
 	opponent.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -327,12 +327,12 @@ static func _team_card(ui,parent: Control,result: Dictionary,session: Dictionary
 		var rating:=float(player.get("rating",0.0))
 		var adr: String=("%.0f" % (float(player.get("damage",0))/float(count))) if count>0 else "—"
 		var kast_value:=100.0*float(player.get("kas",0))/maxf(1.0,float(count))
-		var kast: String=("%.0f%%" % kast_value) if count>0 else "—"
+			var kast: String=("%.0f%%" % kast_value) if count>0 else "—"
 		var hs_value:=100.0*float(player.get("headshots",0))/maxf(1.0,float(kills))
 		var hs: String=("%.0f%%" % hs_value) if kills>0 else "—"
-		var op: String="%d:%d" % [int(player.get("opening_win",0)),int(player.get("opening_loss",0))]
-		var clutch:=str(int(totals["clutches"][i]))
-		_value(row,"%d/%d/%d" % [kills,deaths,assists],68,INK,true)
+		var op: String="%d:%d" % [int(player.get("opening_win",0)),int(player.get("opening_loss",0))] if count>0 else "—"
+		var clutch:=str(int(totals["clutches"][i])) if count>0 else "—"
+		_value(row,"%d/%d/%d" % [kills,deaths,assists] if count>0 else "—",68,INK,true)
 		_value(row,("%.2f" % rating) if count>0 else "—",46,GREEN if count>0 and rating>=1.15 else INK,true)
 		_value(row,adr,43,INK)
 		_value(row,kast,44,GREEN if count>0 and kast_value>=75.0 else INK)
@@ -452,7 +452,8 @@ static func _mvp(ui,parent: Control,result: Dictionary) -> void:
 	stack.add_child(_label(null,stack,"%d K  ·  %d D  ·  %d A" % [int(player.get("kills",0)),int(player.get("deaths",0)),int(player.get("assists",0))],10,MUTED,false))
 	var rating:=_label(null,row,"%.2f" % float(player.get("rating",0.0)),26,tint,true)
 	row.add_child(rating)
-	_pill(box,"ПОБЕДА" if won and ui.ui_language=="ru" else "ПОРАЖЕНИЕ" if ui.ui_language=="ru" else "VICTORY" if won else "DEFEAT",tint,Color("#1c2b27") if won else Color("#2d2025"),9)
+	var outcome:=("ПОБЕДА" if won else "ПОРАЖЕНИЕ") if ui.ui_language=="ru" else ("VICTORY" if won else "DEFEAT")
+	_pill(box,outcome,tint,Color("#1c2b27") if won else Color("#2d2025"),9)
 
 static func _render(ui,parent: Control,session: Dictionary,stage: String) -> void:
 	var simulator: Variant=session.get("simulator",null)
