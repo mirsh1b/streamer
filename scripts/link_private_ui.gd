@@ -270,6 +270,8 @@ static func build(ui,parent: Control) -> void:
 		bubble.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
 		bubble.custom_minimum_size.x=minf(460.0,maxf(210.0,ui.page_scroll.size.x*0.52))
 		var bubble_style:=Sections.style(Color("#302542") if mine else Color("#1b2433"),Color("#514474") if mine else Color("#344357"))
+		for edge in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]:
+			bubble_style.set_content_margin(edge,0)
 		bubble_style.set_corner_radius_all(11)
 		bubble_style.border_width_right=3 if mine else 1
 		bubble_style.border_width_left=1 if mine else 3
