@@ -365,5 +365,5 @@ func _assert_single_header(game: Control) -> void:
 	assert(game.find_child("GlobalTimeControls",true,false).is_visible_in_tree())
 	var popup := (browser.find_child("BrowserNewTab",true,false) as MenuButton).get_popup()
 	var catalog=preload("res://scripts/browser_shell.gd")
-	assert(popup.item_count==catalog.SITES.size()+2,"All sites plus restore command and separator must remain accessible")
+	assert(popup.item_count==catalog.SITES.size()+1,"All openable sites plus restore command and separator must remain accessible")
 	assert(popup.get_item_index(catalog.RESTORE_ALL_ID)>=0)
