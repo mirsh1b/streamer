@@ -295,6 +295,14 @@ static func overview_panel(ui, parent: Control, title: String, subtitle: String)
 	label(ui,panel,subtitle,12,MUTED)
 	return panel
 
+static func _open_pro_history(parent: Control) -> void:
+	var node: Node=parent
+	while node!=null and not node is TabContainer:
+		node=node.get_parent()
+	if node is TabContainer:
+		var tabs := node as TabContainer
+		if tabs.get_tab_count()>2: tabs.current_tab=2
+
 static func match_desk(ui, parent: Control, p: Dictionary, played: Array=[], full_history: bool=false) -> void:
 	var pro: bool=not ui.faceit_workspace
 	var history: Array=official_history(played) if pro else (p.get("history",[]) if p.get("history",[]) is Array else [])
@@ -307,6 +315,7 @@ static func match_desk(ui, parent: Control, p: Dictionary, played: Array=[], ful
 	var table := overview_panel(ui,desk,localized_text(ui,"Recent results","Последние матчи"),localized_text(ui,"PRO · official maps","ПРО · официальные карты") if pro else localized_text(ui,"FACEIT · recorded results","FACEIT · история результатов"))
 	table.get_parent().get_parent().size_flags_stretch_ratio=1.35
 	var timeline := overview_panel(ui,desk,localized_text(ui,"Rating history","Динамика рейтинга"),localized_text(ui,"Last 20 official maps","Последние 20 официальных карт") if pro else localized_text(ui,"Last 20 matches · recorded rating","Последние 20 матчей · записанный рейтинг"))
+	if full_history: desk.move_child(timeline.get_parent().get_parent(),0)
 	var trend: Array=[]
 	for raw in history.slice(maxi(0,history.size()-20)):
 		if raw is Dictionary and (raw.get("rating") is int or raw.get("rating") is float) and is_finite(float(raw["rating"])) and float(raw["rating"])>=0.0:
@@ -394,11 +403,7 @@ static func match_desk(ui, parent: Control, p: Dictionary, played: Array=[], ful
 		empty.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		label(ui,table,localized_text(ui,"Results appear after an official match.","Результаты появятся после официального матча.") if pro else localized_text(ui,"Results will appear after the first recorded game.","Результаты появятся после первой записанной игры."),12,MUTED)
 	if pro and not full_history and str(ui.profile_tab)=="ATTRIBUTES" and shown>0:
-		var more: Button=ui._button(localized_text(ui,"All official maps  ›","Все ПРО-матчи  ›"),func():
-			var tabs := parent.get_parent()
-			while tabs!=null and not tabs is TabContainer: tabs=tabs.get_parent()
-			if tabs is TabContainer and tabs.get_tab_count()>2: tabs.current_tab=2
-		,false)
+		var more: Button=ui._button(localized_text(ui,"Match history  ›","История ПРО-матчей  ›"),_open_pro_history.bind(parent),false)
 		more.name="ProfileOpenProHistory"
 		style_profile_nav(more,false)
 		table.add_child(more)
@@ -445,7 +450,7 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	panel.add_theme_constant_override("separation",8)
 	var wide: bool = ui.page_scroll.size.x>=820.0 and str(ui.profile_tab)!="CAREER" and not p.has("retired_day")
 	var full_profile := str(ui.profile_tab) in ["ATTRIBUTES","FACEIT","SOCIAL"]
-	var three: bool = wide and full_profile and ui.page_scroll.size.x>=980.0
+	var three: bool = wide and full_profile and ui.page_scroll.size.x>=1120.0
 	var summary: BoxContainer = HBoxContainer.new() if wide else VBoxContainer.new()
 	summary.add_theme_constant_override("separation",16 if wide else 10)
 	panel.add_child(summary)
@@ -474,7 +479,7 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	details.add_theme_constant_override("separation",3)
 	identity.add_child(details)
-	var nickname := ProfileName.add(ui,details,p,str(p["name"]),34 if ui.get_viewport_rect().size.y>=820.0 else 29,WHITE,185.0)
+	var nickname := ProfileName.add(ui,details,p,str(p["name"]),34 if ui.get_viewport_rect().size.y>=820.0 else 29,WHITE,185.0,"ProfileNickname",not pro)
 	emphasize(nickname)
 	var identity_meta := HFlowContainer.new()
 	identity_meta.add_theme_constant_override("h_separation",7)
@@ -536,7 +541,7 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	var right := VBoxContainer.new()
 	right.custom_minimum_size.x = 112
 	rating_row.add_child(right)
-	var rank_text := localized_text(ui,"OFFICIAL MAPS","ОФИЦИАЛЬНЫЕ КАРТЫ") if pro else "%s · EU %s"%[Rules.label(int(p["elo"])),"#%d"%rank if rank>0 else "—"]
+	var rank_text := localized_text(ui,"IN ARCHIVE","В АРХИВЕ") if pro else "%s · EU %s"%[Rules.label(int(p["elo"])),"#%d"%rank if rank>0 else "—"]
 	var rank_label := label(ui,right,rank_text,12 if pro else 14,WHITE,true)
 	rank_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	rank_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -552,7 +557,7 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	if pro:
 		var recent_wins := 0
 		for entry in played.slice(0,20): recent_wins+=int(ProStats.player_won(entry))
-		profile_stat(ui,stats,localized_text(ui,"W / L","П / ПОР"),"%d / %d"%[recent_wins,int(recent["count"])-recent_wins] if int(recent["count"])>0 else "—",performance_tint(float(recent["winrate"]),int(recent["count"])>0,[35.0,45.0,55.0,65.0]))
+		profile_stat(ui,stats,localized_text(ui,"WINS / LOSSES","ПОБЕДЫ / ПОРАЖЕНИЯ"),"%d / %d"%[recent_wins,int(recent["count"])-recent_wins] if int(recent["count"])>0 else "—",performance_tint(float(recent["winrate"]),int(recent["count"])>0,[35.0,45.0,55.0,65.0]))
 	else:
 		profile_stat(ui,stats,localized_text(ui,"RATING","РЕЙТИНГ"),"%.2f" % float(recent["rating"]) if float(recent["rating"])>=0 else "—",performance_tint(float(recent["rating"]),float(recent["rating"])>=0 and int(recent["count"])>0,[0.85,1.0,1.15,1.35]))
 	profile_stat(ui,stats,"K/D","%.2f" % float(recent["kd"]) if int(recent["count"])>0 else "—",performance_tint(float(recent["kd"]),int(recent["count"])>0,[0.75,0.95,1.15,1.5]))
