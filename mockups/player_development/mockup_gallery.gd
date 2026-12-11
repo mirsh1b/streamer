@@ -281,7 +281,7 @@ func _render_player_dossier(parent: Control) -> void:
 	page_tabs.add_theme_constant_override("separation", 5)
 	parent.add_child(page_tabs)
 	for item in ["ОБЗОР", "ХАРАКТЕРИСТИКИ", "ПРО-СЦЕНА", "РАЗВИТИЕ"]:
-		var active := item == "ХАРАКТЕРИСТИКИ"
+		var active: bool = str(item) == "ХАРАКТЕРИСТИКИ"
 		var tab := _pill(item, LIME if active else MUTED, Color("#263b2b") if active else PANEL)
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		page_tabs.add_child(tab)
@@ -511,7 +511,7 @@ func _trend_card(parent: Control) -> void:
 	controls.add_theme_constant_override("separation", 5)
 	box.add_child(controls)
 	for period in ["7 ДНЕЙ", "30 ДНЕЙ", "90 ДНЕЙ", "СЕЗОН"]:
-		var active := period == "30 ДНЕЙ"
+		var active: bool = str(period) == "30 ДНЕЙ"
 		controls.add_child(_pill(period, LIME if active else MUTED, Color("#293b24") if active else PANEL_ALT))
 	var chart := TrendChart.new()
 	chart.custom_minimum_size = Vector2(0, 112)
