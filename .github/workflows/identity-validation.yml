@@ -7,6 +7,8 @@ on:
     branches: [main]
     paths:
       - 'scripts/identity_*.gd'
+      - 'scripts/profile_live_match.gd'
+      - 'tests/profile_live_match_test.gd'
       - 'scripts/save_manager.gd'
       - 'scripts/career_save_codec.gd'
       - 'tests/identity_*.gd'
@@ -54,6 +56,7 @@ jobs:
           run_test identity_background_receipt_test 'IDENTITY BACKGROUND RECEIPT: 24 checks; 0 failures'
           run_test identity_background_rebind_test 'IDENTITY BACKGROUND REBIND: 42 checks; 0 failures'
           run_test identity_background_day_test 'IDENTITY BACKGROUND DAY: 21 checks; 0 failures'
+          run_test profile_live_match_test 'PROFILE LIVE MATCH: 21 checks; 0 failures'
       - uses: actions/upload-artifact@v4
         if: always()
         with:

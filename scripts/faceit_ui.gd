@@ -4,6 +4,7 @@ const Editorial = preload("res://scripts/profile_editorial.gd")
 const BanCalendar = preload("res://scripts/career_calendar.gd")
 const ScoutHUD = preload("res://scripts/profile_scout_hud.gd")
 const ProfileHUD = preload("res://scripts/faceit_profile_hud.gd")
+const ProfileLiveMatch = preload("res://scripts/profile_live_match.gd")
 const AgeUI = preload("res://scripts/player_age_ui.gd")
 const Sessions = preload("res://scripts/party_sessions.gd")
 const Special = preload("res://scripts/special_npc.gd")
@@ -1565,6 +1566,7 @@ static func profile(ui) -> void:
 	if id!="you":
 		var status := Rules.presence(ui.career,id,ui.party_ids)
 		social_header.add_child(ui._label(presence_text(ui,id,status),13,presence_color(status),true))
+		ProfileLiveMatch.add_button(ui,social_header,id)
 		if Accounts.signed_in(ui.career):
 			var message_button: Button = ui._button("MESSAGE",Callable(ui,"_open_social_contact").bind(id),true)
 			message_button.name = "ProfileMessage"
@@ -1590,7 +1592,8 @@ static func profile(ui) -> void:
 		control.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		if control is Button:
 			control.custom_minimum_size.y = 30
-			if social_slot!=null: ProfileHUD.button(ui,control)
+			if control.name=="ProfileWatchLive": ProfileHUD.button(ui,control,true)
+			elif social_slot!=null: ProfileHUD.button(ui,control)
 	ui.top_title.text = ProfileLayout.localized_text(ui,"PLAYER PROFILE","ПРОФИЛЬ ИГРОКА") + " · " + str(p["name"])
 	if ui.profile_tab=="MODES":
 		ModeStatsUI.build(ui,ui.page_container,p)
