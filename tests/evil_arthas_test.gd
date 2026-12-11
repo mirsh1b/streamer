@@ -90,7 +90,8 @@ func _run() -> void:
 	for day in range(1,1001):
 		dm_days+=int(DM.daily_dm_intent(p,day,"STREAMER"))
 		cup_days+=int(Special.wants_cup(day))
-	assert(dm_days>0 and dm_days<60 and cup_days>700 and cup_days<900)
+	assert(Special.DM_DAY_CHANCE==15)
+	assert(dm_days>=110 and dm_days<=190 and cup_days>700 and cup_days<900)
 	var chosen:=0
 	var preferred_days:=0
 	var rng:=RandomNumberGenerator.new()
