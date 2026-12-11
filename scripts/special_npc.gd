@@ -15,6 +15,10 @@ const ARC_DAYS := 365
 const PEAK_DAY := 200
 const FALL_DAY := 230
 const CRASH_DAY := 365
+# Papich is a solo-first player: only rare emergency offers can pull him into a club.
+const TEAM_OFFER_CHANCE := 4
+const TEAM_TERM_DAYS := 28
+const TEAM_SOLO_BREAK_DAYS := 120
 const CRASH := [60.0,59.0,58.0,62.0,72.0,94.0,90.0,70.0,45.0,90.0]
 const END_SKILLS := CRASH
 const POST_LIMIT := 48
@@ -158,6 +162,33 @@ static func voice(topic: String,seed: int,warm: bool = false) -> Dictionary:
 
 static func is_identity(id: String) -> bool:
 	return id==ID
+
+
+# Club membership is an exception, not his default career path. One deterministic
+# offer roll per day prevents repeated market passes from spamming new chances.
+static func accepts_team_offer(p: Dictionary,day: int,club_tag: String) -> bool:
+	if not is_identity(str(p.get("id",""))) or not p.get("career_life",{}) is Dictionary: return false
+	var life: Dictionary=p["career_life"]
+	if day<int(life.get("solo_team_next_offer_day",0)) or int(life.get("solo_team_last_offer_day",-1))==day: return false
+	life["solo_team_last_offer_day"]=day
+	var offer_key := "%s|solo-team|%d|%s" % [ID,day,club_tag]
+	return posmod(offer_key.hash(),100)<TEAM_OFFER_CHANCE
+
+
+static func team_joined(p: Dictionary,day: int) -> void:
+	if not is_identity(str(p.get("id",""))): return
+	if not p.get("career_life",{}) is Dictionary: p["career_life"]={}
+	var life: Dictionary=p["career_life"]
+	life["solo_team_last_joined_day"]=day
+	life["solo_team_next_offer_day"]=day+TEAM_TERM_DAYS+TEAM_SOLO_BREAK_DAYS
+
+
+static func team_left(p: Dictionary,day: int) -> void:
+	if not is_identity(str(p.get("id",""))): return
+	if not p.get("career_life",{}) is Dictionary: p["career_life"]={}
+	var life: Dictionary=p["career_life"]
+	life["solo_team_next_offer_day"]=day+TEAM_SOLO_BREAK_DAYS
+
 
 static func remark(language: String) -> String:
 	return "Чета изи не почувствовал" if language=="ru" else "Kinda easy, didn't even feel it."
