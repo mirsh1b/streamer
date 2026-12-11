@@ -1,0 +1,60 @@
+name: Godot build only
+run-name: Godot 4.8 build-only / ${{ github.sha }}
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/godot-build-only.yml'
+      - 'project.godot'
+      - 'export_presets.cfg'
+      - 'scenes/**'
+      - 'scripts/**'
+      - 'assets/**'
+      - 'data/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nr-godot-build-only-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install official Godot 4.8.0 stable
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.8.0
+          use-dotnet: false
+          include-templates: true
+
+      - name: Confirm engine version
+        run: godot --version
+
+      - name: Import project resources (no gameplay or test scripts)
+        run: |
+          set -euo pipefail
+          godot --headless --editor --path . --import
+
+      - name: Export standalone PCK
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/godot-build-only"
+          mkdir -p "$dest"
+          godot --headless --path . --export-pack "Windows Desktop" "$dest/NextRound.pck"
+          test -s "$dest/NextRound.pck"
+          zip -qr "$dest/source.zip" . -x ".git/*" ".godot/*" ".import/*" "build/*"
+          sha256sum "$dest/NextRound.pck" "$dest/source.zip" > "$dest/SHA256SUMS"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NextRound-Godot-4.8-build-${{ github.sha }}
+          path: ${{ runner.temp }}/godot-build-only/
+          if-no-files-found: error
+          retention-days: 7
