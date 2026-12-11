@@ -22,8 +22,10 @@ static func initialize_npc(person: Dictionary) -> void:
 static func npc_connected(person: Dictionary) -> bool:
 	var id := str(person.get("id",""))
 	if id.is_empty() or id=="you" or id.begins_with("npc_alt_") or bool(person.get("is_alias",false)): return false
-	if bool(person.get("faceit_no_account",false)) or bool(person.get("account_buyer",false)) or bool(person.get("locked",false)) or bool(person.get("darknet_contract",false)): return false
+	if bool(person.get("faceit_no_account",false)) or bool(person.get("locked",false)) or bool(person.get("darknet_contract",false)): return false
 	var uid := primary_uid(person)
+	# Legacy adoption never covers purchased accounts. Explicit new consent can.
+	if bool(person.get("account_buyer",false)) and person.get("link_faceit_private_uid")!=uid: return false
 	return not uid.is_empty() and person.get("link_faceit_public_uid","")==uid
 
 static func own_public(account: Dictionary) -> bool:
@@ -67,9 +69,17 @@ static func own_connected(c: Dictionary, slot: String) -> bool:
 	var uid: Variant=account.get("account_uid")
 	return uid is String and account.get("link_private_uid")==uid and not Identity.player_author(c.get("link_channels",{})).is_empty() and eligible(c,"you",slot,uid)
 
-static func public_npc(c: Dictionary, person: Dictionary) -> bool:
+static func _current_npc(c: Dictionary, person: Dictionary) -> Dictionary:
 	var id := str(person.get("id",""))
-	return npc_connected(person) and eligible(c,id,id,primary_uid(person))
+	if id=="you" or id.begins_with("npc_alt_") or bool(person.get("is_alias",false)): return {}
+	for raw in c.get("faceit_players",[]):
+		if raw is Dictionary and raw.get("id")==id and primary_uid(raw)==primary_uid(person): return raw
+	return {}
+
+static func public_npc(c: Dictionary, person: Dictionary) -> bool:
+	var current := _current_npc(c,person)
+	var id := str(current.get("id",""))
+	return npc_connected(current) and eligible(c,id,id,primary_uid(current))
 
 static func change_own(c: Dictionary, slot: String, uid: String, action: String) -> bool:
 	var state: Dictionary=c.get("faceit_accounts",{})
@@ -150,11 +160,12 @@ static func share_own(c: Dictionary, slot: String, uid: String, recipient: Strin
 # Legacy public adoption is preserved; explicit NPC consent is a separate
 # action for future social decisions, not a new random disclosure roll.
 static func npc_visible(c: Dictionary, person: Dictionary, viewer: String) -> bool:
-	var id := str(person.get("id",""))
-	var uid := primary_uid(person)
+	var current := _current_npc(c,person)
+	var id := str(current.get("id",""))
+	var uid := primary_uid(current)
 	if not eligible(c,id,id,uid): return false
-	if npc_connected(person): return true
-	return person.get("link_faceit_private_uid")==uid and (viewer==id or _shared_with(c,person,uid,viewer))
+	if npc_connected(current): return true
+	return current.get("link_faceit_private_uid")==uid and (viewer==id or _shared_with(c,current,uid,viewer))
 
 static func change_npc(c: Dictionary, id: String, uid: String, action: String) -> bool:
 	for raw in c.get("faceit_players",[]):
@@ -168,7 +179,7 @@ static func change_npc(c: Dictionary, id: String, uid: String, action: String) -
 			if npc_connected(raw): raw["link_faceit_private_uid"]=uid
 			raw["link_faceit_public_uid"]=""
 			return true
-		if action not in ["CONNECT","PUBLISH"] or not eligible(c,id,id,uid) or bool(raw.get("account_buyer",false)): return false
+		if action not in ["CONNECT","PUBLISH"] or not eligible(c,id,id,uid): return false
 		if action=="CONNECT":
 			raw["link_faceit_private_uid"]=uid
 			raw["link_faceit_public_uid"]=""
@@ -183,8 +194,10 @@ static func share_npc(c: Dictionary,id: String,uid: String,recipient: String,dis
 	if id==recipient: return false
 	for raw in c.get("faceit_players",[]):
 		if not raw is Dictionary or raw.get("id")!=id or primary_uid(raw)!=uid: continue
+		var target := recipient_uid(c,recipient) if disclose else Identity.uid_for(recipient)
+		if target.is_empty(): return false
 		if disclose:
 			if not eligible(c,id,id,uid) or (raw.get("link_faceit_private_uid")!=uid and not npc_connected(raw)): return false
 			raw["link_faceit_private_uid"]=uid
-		return _set_grant(raw,uid,recipient_uid(c,recipient) if disclose else Identity.uid_for(recipient),disclose)
+		return _set_grant(raw,uid,target,disclose)
 	return false
