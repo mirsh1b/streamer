@@ -958,7 +958,7 @@ static func record(p: Dictionary, day: int, minute: int, background: bool = fals
 	s["weeks"][wk] = int(s["weeks"].get(wk,0))+1
 	if not background:
 		var rest := 15+_roll(p,day+count(p,day),"break")%(16 if marathon(p,day) else 76)
-		if day>1: rest=roundi(float(rest)*LifePhase.discipline(p)*LifePhase.trait(p,"REST"))
+		if day>1: rest=roundi(float(rest)*LifePhase.discipline(p)*LifePhase.interest_trait(p,"REST"))
 		var ended := (day-1)*1440+minute
 		s["last_end"] = ended
 		s["until"] = maxi(int(s["until"]),ended+rest)

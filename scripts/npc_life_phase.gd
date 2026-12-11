@@ -10,7 +10,7 @@ static func roll(p: Dictionary,salt: String,modulo: int=101) -> int:
 	x=((x^(x>>16))*0x45d9f3b)&0xffffffff
 	return posmod(x^(x>>16),maxi(1,modulo))
 
-static func trait(p: Dictionary,mode: String) -> float:
+static func interest_trait(p: Dictionary,mode: String) -> float:
 	# A broad range, not a match-count target. Independent interests allow
 	# someone to enjoy both practice and ranked or neither.
 	return 0.60+0.008*float(roll(p,mode))
@@ -39,7 +39,7 @@ static func mode(p: Dictionary,day: int) -> String:
 
 static func factor(p: Dictionary,day: int,activity: String) -> float:
 	if day<=1: return 1.0
-	var base:=trait(p,activity)
+	var base:=interest_trait(p,activity)
 	if activity=="TRAIN": base*=discipline(p)
 	match mode(p,day):
 		"RECOVERY": return base*(0.35 if activity=="FACEIT" else 0.50)
@@ -66,5 +66,5 @@ static func update(p: Dictionary,day: int,club: String,bench: bool,competitive: 
 		until=day+1+roll(p,"holiday-length/%d"%day,4)
 	elif not club.is_empty():
 		mode_now="OFFSEASON" if offseason(day) else ("BENCH" if bench else ("COMPETITION" if competitive else "SEASON"))
-	elif formerly_pro or (competitive and trait(p,"TEAM")>=1.0): mode_now="FREE_AGENT"
+	elif formerly_pro or (competitive and interest_trait(p,"TEAM")>=1.0): mode_now="FREE_AGENT"
 	p["life_phase_v1"]={"day":day,"mode":mode_now,"since":int(old.get("since",day)) if str(old.get("mode",""))==mode_now else day,"until":until,"club":club,"bench":bench,"ever_pro":formerly_pro}
