@@ -14,6 +14,7 @@ static func _link(rows: Dictionary,id: String,success: bool,day: int) -> void:
 	var key:="done" if success else "failed"
 	row[key]=int(row[key])+1
 	row["last"]=day
+	row["last_success"]=success
 	rows[id]=row
 	if rows.size()>LINK_LIMIT:
 		var oldest:=""
@@ -204,9 +205,9 @@ static func customer_network(s: Dictionary,client: String) -> Dictionary:
 		for id in partners:
 			var partner: Dictionary=partners[id]
 			if str(id).is_empty() or str(id)==client or str(id)==str(source) or direct.has(str(id)): continue
-			if int(partner.get("done",0))<2 or int(partner.get("done",0))<=int(partner.get("failed",0)): continue
+			if int(partner.get("done",0))<2 or int(partner.get("done",0))<=int(partner.get("failed",0)) or partner.get("last_success",true)==false: continue
 			var reverse: Dictionary=profile(s,str(id)).get("partners",{}).get(str(source),{})
-			if int(reverse.get("done",0))<2 or int(reverse.get("done",0))<=int(reverse.get("failed",0)): continue
+			if int(reverse.get("done",0))<2 or int(reverse.get("done",0))<=int(reverse.get("failed",0)) or reverse.get("last_success",true)==false: continue
 			if not recommended.has(str(id)):
 				recommended[str(id)]=str(source)
 	return {"direct":direct,"recommended":recommended,"circle":circle}
@@ -217,7 +218,12 @@ static func network_signal(network: Dictionary,worker: String) -> Dictionary:
 		var done:=int(direct.get("done",0))
 		var failed:=int(direct.get("failed",0))
 		var last_failed:=str(direct.get("last_status","")) not in ["","COMPLETED"]
-		return {"kind":"DISTRUST" if last_failed or failed>=done else ("CIRCLE" if trusted_link(direct) else "KNOWN"),"score":clampf(done*18.0-failed*26.0-(25.0 if last_failed else 0.0),-125.0,65.0),"done":done,"failed":failed}
+		var distrust:=last_failed or failed>=done
+		var score:=clampf(done*18.0-failed*26.0-(25.0 if last_failed else 0.0),-125.0,65.0)
+		# A broken relationship must never grant a positive personal bid bonus
+		# simply because many older orders were successful.
+		if distrust: score=minf(score,-1.0)
+		return {"kind":"DISTRUST" if distrust else ("CIRCLE" if trusted_link(direct) else "KNOWN"),"score":score,"done":done,"failed":failed}
 	var source:=str(network.get("recommended",{}).get(worker,""))
 	if not source.is_empty(): return {"kind":"REFERRED","score":25.0,"source":source}
 	return {"kind":"UNKNOWN","score":0.0}
