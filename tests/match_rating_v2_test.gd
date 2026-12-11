@@ -64,7 +64,14 @@ func _initialize() -> void:
 	var totals: Dictionary=Stats.snapshot(account)["stats_totals"]
 	assert(totals["overtimes"]==0 and totals["rating_records"]["2"]["matches"]==1)
 	var restored_bucket: Dictionary=JSON.parse_string(JSON.stringify(bucket))
-	assert(restored_bucket["rating_records"]==bucket["rating_records"])
+	var restored_records: Dictionary=R.rating_records(restored_bucket)
+	assert(restored_records.size()==bucket["rating_records"].size())
+	for key in bucket["rating_records"]:
+		var original_record: Dictionary=bucket["rating_records"][key]
+		var restored_record: Dictionary=restored_records.get(key,{})
+		assert(int(restored_record.get("matches",-1))==int(original_record["matches"]))
+		assert(is_equal_approx(float(restored_record.get("rating_sum",-1.0)),float(original_record["rating_sum"])))
+		assert(is_equal_approx(float(restored_record.get("best_rating",-1.0)),float(original_record["best_rating"])))
 	var profiles: Array=[]
 	for i in range(10): profiles.append(profile(i))
 	var rounds:=0
