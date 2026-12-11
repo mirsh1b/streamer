@@ -10,6 +10,7 @@ const TeamBackdrops = preload("res://scripts/team_backdrops.gd")
 const Design = preload("res://scripts/cyber_design.gd")
 const Layout = preload("res://scripts/interface_ui.gd")
 const Roles = preload("res://scripts/role_choice.gd")
+const PagedList = preload("res://scripts/paged_list.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
 const INK := Color("#edf4fb")
 const MUTED := Color("#a5b6c8")
@@ -314,8 +315,9 @@ static func _roster(ui,parent: Control,b: Dictionary,tag: String) -> void:
 	var rows:=Layout.bounded_list(card,300,"MarketRosterList")
 	# Let the roster use the real remaining viewport height instead of a fixed 300 px pane.
 	# This keeps all signed players visible on common desktop resolutions and only paginates when needed.
-	if is_instance_valid(ui.page_scroll):
-		(rows.get_parent() as Control).fit_to_viewport(ui.page_scroll,18.0)
+	var roster_pager:=rows.get_parent() as PagedList
+	if is_instance_valid(ui.page_scroll) and roster_pager!=null:
+		roster_pager.fit_to_viewport(ui.page_scroll,18.0)
 	for deal in deals:
 		var id:=str(deal["id"])
 		var person:=World.profile(c,id)
