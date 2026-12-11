@@ -2711,7 +2711,7 @@ func _build_live_board(parent: Control) -> void:
 			player.add_theme_color_override("font_color", NPCParties.tint(lobby,identity,FACEIT_ORANGE if own else TEXT))
 			player.add_theme_color_override("font_disabled_color", NPCParties.tint(lobby,identity,FACEIT_ORANGE if own else TEXT))
 			player.tooltip_text = "%s · %d ELO" % [p["name"], int(snapshot.get("elo", 0))]
-			var prospect := Attributes.prospect_kind(snapshot)
+			var prospect := Attributes.prospect_kind(snapshot) if load("res://scripts/link_faceit_connections.gd").person_fields_visible(career,snapshot) else ""
 			if not prospect.is_empty():
 				var identity_stack := VBoxContainer.new()
 				identity_stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -3447,7 +3447,8 @@ func _add_faceit_player(parent: Control, p: Dictionary) -> void:
 	nickname.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(nickname)
 	row.add_child(_label("%d ELO  ·  #%d" % [int(p["elo"]), int(p["rank"])], 12, FACEIT_ORANGE, true))
-	_add_prospect_badge(card,Attributes.prospect_kind(p))
+	if load("res://scripts/link_faceit_connections.gd").person_fields_visible(career,p):
+		_add_prospect_badge(card,Attributes.prospect_kind(p))
 	if bool(p.get("potential_account_buyer", false)):
 		var warning := _label(FaceitWorld.ACCOUNT_BUYER_LABEL, 11, Color("#f4bd63"), true)
 		warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -3599,8 +3600,11 @@ func _profile_button(id: String, title: String, icon_size: int = 32, min_width: 
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var person := FaceitWorld.profile(career,identity) if not identity.is_empty() else {}
 	button.disabled = person.is_empty()
-	var age_hint := AgeUI.hint(person,int(career.get("day",1)),ui_language)
-	if not age_hint.is_empty(): button.tooltip_text += "\n"+age_hint
+	# Generic account buttons can be rendered by archived matches, friends,
+	# ladders and popups. Never use an owner's private age in their tooltip.
+	if load("res://scripts/link_faceit_connections.gd").person_fields_visible(career,person):
+		var age_hint := AgeUI.hint(person,int(career.get("day",1)),ui_language)
+		if not age_hint.is_empty(): button.tooltip_text += "\n"+age_hint
 	ProfileHover.button(button,_profile_hover_color())
 	return button
 

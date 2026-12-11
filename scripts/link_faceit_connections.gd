@@ -185,6 +185,17 @@ static func change_own(c: Dictionary, slot: String, uid: String, action: String)
 	account["link_public_uid"]=uid
 	return true
 
+# Presentation gate for physical-person data on an account surface. Avoid
+# building the full ownership snapshot for the common undisclosed case.
+# Alternate accounts remain account-only even when a LINK shortcut exists.
+static func person_fields_visible(c: Dictionary,profile: Dictionary,viewer: String="you") -> bool:
+	var id := str(profile.get("id",""))
+	if id=="you": return viewer=="you"
+	if id.is_empty() or id.begins_with("npc_alt_") or bool(profile.get("is_alias",false)): return false
+	var uid := primary_uid(profile)
+	if not npc_connected(profile) and (profile.get("link_faceit_private_uid")!=uid or not _shared_with(c,profile,uid,viewer)): return false
+	return npc_visible(c,profile,viewer)
+
 # A viewer can see a public link, not the account's private verification.
 # This is a disclosure of one current account, not other aliases or owner history.
 static func visible(c: Dictionary, profile: Dictionary, viewer: String="you") -> bool:

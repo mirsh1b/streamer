@@ -6,7 +6,9 @@ const Attributes = preload("res://scripts/player_attributes.gd")
 # All profile headers use exactly the same classification, wording and colors
 # as match badges. No additional talent rolls and no exposed internal classes.
 static func add(ui,parent: Control,profile: Dictionary,nickname: String,size: int,tint: Color,name_limit: float = 240.0,node_name: String = "ProfileNickname", show_faceit_level: bool = true) -> Label:
-	var kind := Attributes.prospect_kind(profile)
+	var kind := ""
+	if not bool(profile.get("is_alias",false)) and (not ui.faceit_workspace or load("res://scripts/link_faceit_connections.gd").person_fields_visible(ui.career,profile)):
+		kind=Attributes.prospect_kind(profile)
 	var row := HFlowContainer.new()
 	row.name="ProfileNameRow"
 	row.size_flags_horizontal=Control.SIZE_EXPAND_FILL

@@ -88,3 +88,8 @@ Static 5F follow-up: private chat shows only currently granted accounts with nic
 - Source review only; no test, build or simulation launched. Runtime save migration and GUI click verification pending.
 
 LIVE/save follow-up: the shared disk writer now requests full-precision JSON float serialization for both explicit and background saves; compressed container and backup recovery logic unchanged. Added unexecuted regressions for independent alias subscriptions, replacement/transfer, legacy migration idempotence and full scoreboard replay (exact recursive numeric equivalence, no tolerance). UI regression targets the selected match's frozen UID. The existing replay failure is not considered resolved until rerun; old rounded saves cannot regain lost precision. Save size/write latency also need validation.
+
+## Privacy audit — account presentation surfaces
+
+- Shared physical-person presentation gate for public/account UI. Undisclosed primary and alias accounts no longer display owner age in generic profile-button tooltips/friend cards or private talent markers in ranked headers and roster cards. Matchroom tilt warning derives from observable account losses rather than hidden psychology. Procedural avatar fingerprints no longer directly encode person/alternate slot arithmetic. Original underlying portrait art and gameplay state retained.
+- Static changes only, no runtime validation. Remaining audit includes account presence/detail and legacy social navigation; no claim of total privacy closure.

@@ -147,7 +147,7 @@ static func avatar(id: String, choice: int = -1) -> Texture2D:
 		if illustration != null:
 			return illustration
 	var selected := posmod(id.hash(),30) if choice < 0 else posmod(choice,30)
-	var key := "avatar_v2:" + id + ":" + str(selected)
+	var key := "avatar_v3:" + id + ":" + str(selected)
 	var cached := _texture_cache.lookup(key)
 	if cached != null:
 		return cached
@@ -189,13 +189,9 @@ static func avatar(id: String, choice: int = -1) -> Texture2D:
 	else:
 		# Sci-fi helmet / cyberpunk avatar.
 		svg += '<path d="M25 45L40 19H88L103 45V82L82 108H46L25 82Z" fill="#293340" stroke="%s" stroke-width="4"/><path d="M31 49L44 36H84L97 49L91 70H37Z" fill="#101620"/><path d="M39 53L58 58L70 58L89 53L87 64H41Z" fill="%s"/><path d="M44 76L64 85L84 76L79 95H49Z" fill="#141b25"/><path d="M51 88H77" stroke="%s" stroke-width="3"/>' % [ink,ink,ink]
-	var fingerprint := posmod(id.hash(),1048576)
-	if id.begins_with("npc_") and id.trim_prefix("npc_").is_valid_int():
-		fingerprint = int(id.trim_prefix("npc_"))
-	elif id.begins_with("npc_alt_"):
-		var parts := id.split("_")
-		if parts.size()==4:
-			fingerprint = 1024 + int(parts[2])*4 + int(parts[3])
+	# Decorative pixels must not encode a physical person number or a
+	# reversible primary/alternate slot relationship.
+	var fingerprint := posmod(("avatar-art-v3/"+id+"/"+str(selected)).hash(),1048576)
 	svg += '<rect x="4" y="115" width="120" height="9" rx="2" fill="#10141c" opacity=".94"/>'
 	for bit in range(20):
 		if (fingerprint & (1 << bit)) != 0:

@@ -456,12 +456,21 @@ static func profile_banner(ui, profile: Dictionary, rank: int, club_tag: String 
 
 static func _room_extras(ui,box: Control,p: Dictionary) -> void:
 	var id := str(p.get("id",""))
-	ui._add_prospect_badge(box,preload("res://scripts/player_attributes.gd").prospect_kind(p))
-	var psychology: Dictionary=Accounts.owner(ui.career,id).get("ranked_psychology",{}) if id!="you" and not id.begins_with("you:") else {}
-	if str(psychology.get("reaction",""))=="CHASE" and int(psychology.get("until",0))>=int(ui.career.get("day",1)):
+	var visible: bool=load("res://scripts/link_faceit_connections.gd").person_fields_visible(ui.career,p)
+	if visible: ui._add_prospect_badge(box,preload("res://scripts/player_attributes.gd").prospect_kind(p))
+	# Private psychology is not a public account flag. Use the actual
+	# account's recent loss streak as an observable warning instead.
+	var recent: Dictionary=World.stats(p)
+	var history: Array=p.get("history",[])
+	var losses:=0
+	for row in history:
+		if not row is Dictionary or not row.has("win") or bool(row["win"]): break
+		losses+=1
+		if losses>=3: break
+	if losses>=3 and int(recent.get("count",0))>=3:
 		var tilt := line(ui,box,words(ui,"TILTED","В ТИЛЬТЕ"),11,ORANGE,true)
 		tilt.name="TiltBadge"
-		tilt.tooltip_text=words(ui,"Chasing lost Elo after a losing streak.","Пытается отыграть потерянное ELO после серии поражений.")
+		tilt.tooltip_text=words(ui,"Three recent losses; possible tilt, not a confirmed mental state.","Три недавних поражения: возможный тильт, не подтверждённое состояние.")
 
 static func room_overview(ui, lobby: Dictionary, live: bool, parent: Control = null) -> VBoxContainer:
 	var root := Matchroom.column(ui.page_container if parent==null else parent)
@@ -720,8 +729,10 @@ static func _friends(ui, parent: Control) -> void:
 		card.add_child(row)
 		row.add_child(Art.view(Art.account_avatar(c,str(id)),Vector2(UISizes.LIST_AVATAR,UISizes.LIST_AVATAR)))
 		var info := _column(row,85)
-		var friend_name := line(ui,info,AgeUI.append_caption(str(player["name"]),player,int(c.get("day",1)),ui.ui_language),13,WHITE,true)
-		friend_name.tooltip_text=AgeUI.hint(player,int(c.get("day",1)),ui.ui_language)
+		var show_person: bool=load("res://scripts/link_faceit_connections.gd").person_fields_visible(c,player)
+		var caption := AgeUI.append_caption(str(player["name"]),player,int(c.get("day",1)),ui.ui_language) if show_person else str(player["name"])
+		var friend_name := line(ui,info,caption,13,WHITE,true)
+		if show_person: friend_name.tooltip_text=AgeUI.hint(player,int(c.get("day",1)),ui.ui_language)
 		var status := Rules.presence(c,str(id),ui.party_ids,live)
 		var detail := Rules.presence_detail(c,str(id),status)
 		var tint := Color("#61d66c") if status in ["ONLINE","PARTY","QUEUED FOR FACEIT"] else (Color("#ffb35a") if status in ["IN TOURNAMENT","PREPARING FOR TOURNAMENT","TEAM MATCH DAY","IN MATCH","TEAM PRACTICE","STREAMING"] else MUTED)
