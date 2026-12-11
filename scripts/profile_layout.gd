@@ -216,8 +216,67 @@ static func official_recent(played: Array) -> Dictionary:
 	if summary.is_empty(): return {"count":0,"rating":-1.0,"kd":0.0,"adr":-1.0,"winrate":0.0}
 	return {"count":int(summary["maps"]),"rating":float(summary["rating"]),"kd":float(summary["kd"]),"adr":float(summary["adr"]),"winrate":100.0*float(summary["wins"])/float(summary["maps"])}
 
-# Display the actual official map, not a FACEIT archive lookup.
-static func _open_official_map(ui,m: Dictionary) -> void:
+# Official match report: all values come from the recorded map.
+static func _official_team_header(ui,parent: Control,tag: String,score: int,won: bool) -> void:
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	box.add_theme_constant_override("separation",4)
+	parent.add_child(box)
+	var logo := Art.view(Art.logo(tag),Vector2(48,48))
+	logo.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+	box.add_child(logo)
+	var title := label(ui,box,club_name(tag),18,WHITE,true)
+	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	title.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	var result := label(ui,box,localized_text(ui,"VICTORY","ПОБЕДА") if won else localized_text(ui,"DEFEAT","ПОРАЖЕНИЕ"),12,GREEN if won else RED,true)
+	result.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	var number := label(ui,box,str(score),42,GREEN if won else RED,true)
+	number.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	emphasize(number)
+
+static func _official_scoreboard(ui,parent: Control,m: Dictionary,side: int,focus_id: String) -> void:
+	var tag := str(m["a"] if side==0 else m["b"])
+	var won := (int(m["score_a"])>int(m["score_b"]))==(side==0)
+	var team := overview_panel(ui,parent,club_name(tag),localized_text(ui,"Winner · official map","Победитель · официальная карта") if won else localized_text(ui,"Defeat · official map","Поражение · официальная карта"))
+	var heading_row := HBoxContainer.new()
+	heading_row.add_theme_constant_override("separation",5)
+	team.add_child(heading_row)
+	var heading := label(ui,heading_row,localized_text(ui,"PLAYER / ROLE","ИГРОК / РОЛЬ"),12,MUTED,true)
+	heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	for title in ["K","D","A","ADR","KAST","RTG"]: overview_cell(ui,heading_row,title,48,MUTED,true)
+	var index := 0
+	for raw in m["rows"]:
+		if not raw is Array or raw.size()<11 or int(raw[ProStats.SIDE])!=side: continue
+		var featured := str(raw[ProStats.ID])==focus_id
+		var rtg := float(raw[ProStats.RATING])
+		var tint := performance_tint(rtg,true,[0.85,1.0,1.15,1.35])
+		var tile := PanelContainer.new()
+		var skin := Editorial.row_skin(CYAN if featured else (GREEN if won else RED),index,false,featured)
+		skin.set_content_margin_all(5)
+		tile.add_theme_stylebox_override("panel",skin)
+		team.add_child(tile)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation",5)
+		tile.add_child(row)
+		row.add_child(Art.view(Art.avatar(str(raw[ProStats.ID])),Vector2(28,28)))
+		var identity := VBoxContainer.new()
+		identity.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		identity.add_theme_constant_override("separation",0)
+		row.add_child(identity)
+		var nickname := label(ui,identity,str(raw[ProStats.NAME]),14,CYAN if featured else WHITE,true)
+		nickname.autowrap_mode=TextServer.AUTOWRAP_OFF
+		nickname.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		label(ui,identity,ui._t(str(raw[ProStats.ROLE])) if not str(raw[ProStats.ROLE]).is_empty() else "—",10,MUTED)
+		for key in [ProStats.K,ProStats.D,ProStats.A]: overview_cell(ui,row,str(int(raw[key])),48,WHITE)
+		var rounds := maxf(1.0,float(m["rounds"]))
+		var adr := float(raw[ProStats.DMG])/rounds
+		var kast := 100.0*float(raw[ProStats.KAST])/rounds
+		overview_cell(ui,row,"%.1f"%adr,48,performance_tint(adr,true,[55.0,70.0,85.0,105.0]))
+		overview_cell(ui,row,"%.0f%%"%kast,48,performance_tint(kast,true,[55.0,65.0,75.0,85.0]))
+		overview_cell(ui,row,"%.2f"%rtg,48,tint,true)
+		index+=1
+
+static func _open_official_map(ui,m: Dictionary,focus_id: String="") -> void:
 	var old := ui.get_node_or_null("ProfileOfficialMap") as Window
 	if is_instance_valid(old): return
 	var window := Window.new()
@@ -233,36 +292,51 @@ static func _open_official_map(ui,m: Dictionary) -> void:
 	window.close_requested.connect(close_window)
 	window.window_input.connect(func(event: InputEvent):
 		if event.is_action_pressed("ui_cancel"): close_window.call())
+	var surface := PanelContainer.new()
+	surface.add_theme_stylebox_override("panel",Layout.surface(Color("#0c1826"),Color("#35556a"),6))
+	window.add_child(surface)
+	surface.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var outer := VBoxContainer.new()
+	outer.add_theme_constant_override("separation",8)
+	surface.add_child(outer)
+	var top := HBoxContainer.new()
+	outer.add_child(top)
+	var heading := label(ui,top,localized_text(ui,"OFFICIAL MATCH REPORT","ОТЧЁТ ОФИЦИАЛЬНОГО МАТЧА"),15,CYAN,true)
+	heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var close: Button=ui._button(localized_text(ui,"Close  ×","Закрыть  ×"),close_window,false)
+	style_profile_nav(close,false)
+	top.add_child(close)
+	var panel := overview_panel(ui,outer,str(m["event"]),"%s · %s · %s"%[str(m["map"]).capitalize(),str(m["tier"]),localized_text(ui,"Official map","Официальная карта")])
+	var scoreline := HBoxContainer.new()
+	scoreline.add_theme_constant_override("separation",12)
+	panel.add_child(scoreline)
+	var a := int(m["score_a"])
+	var b := int(m["score_b"])
+	_official_team_header(ui,scoreline,str(m["a"]),a,a>b)
+	var center := VBoxContainer.new()
+	center.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	scoreline.add_child(center)
+	var art := Art.view(Art.map_art(str(m["map"])),Vector2(126,62))
+	art.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+	center.add_child(art)
+	var map_label := label(ui,center,str(m["map"]).capitalize(),14,WHITE,true)
+	map_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	var rounds := label(ui,center,"%d %s"%[int(m["rounds"]),localized_text(ui,"rounds","раундов")],11,MUTED)
+	rounds.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	_official_team_header(ui,scoreline,str(m["b"]),b,b>a)
 	var scroll := ScrollContainer.new()
-	window.add_child(scroll)
-	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	outer.add_child(scroll)
 	var body := VBoxContainer.new()
 	body.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation",8)
 	scroll.add_child(body)
-	var panel := overview_panel(ui,body,"%s · %s"%[str(m["event"]),str(m["map"])],str(m["tier"]))
-	label(ui,panel,"%s  %d : %d  %s"%[club_name(str(m["a"])),int(m["score_a"]),int(m["score_b"]),club_name(str(m["b"]))],24,WHITE,true)
-	for side in [0,1]:
-		var tag := str(m["a"] if side==0 else m["b"])
-		var team := overview_panel(ui,body,club_name(tag),localized_text(ui,"Official scoreboard","Официальная статистика"))
-		var headings := HBoxContainer.new()
-		team.add_child(headings)
-		var heading := label(ui,headings,localized_text(ui,"PLAYER","ИГРОК"),12,MUTED,true)
-		heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		for title in ["K","D","A","ADR","RTG"]: overview_cell(ui,headings,title,54,MUTED)
-		for raw in m["rows"]:
-			if not raw is Array or raw.size()<11 or int(raw[ProStats.SIDE])!=side: continue
-			var row := HBoxContainer.new()
-			team.add_child(row)
-			var nickname: Label=label(ui,row,str(raw[ProStats.NAME]),14,WHITE,true)
-			nickname.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-			for key in [ProStats.K,ProStats.D,ProStats.A]: overview_cell(ui,row,str(int(raw[key])),54,WHITE)
-			overview_cell(ui,row,"%.1f"%(float(raw[ProStats.DMG])/maxf(1.0,float(m["rounds"]))),54,WHITE)
-			overview_cell(ui,row,"%.2f"%float(raw[ProStats.RATING]),54,GREEN if float(raw[ProStats.RATING])>=1.0 else RED,true)
-	window.popup_centered(Vector2i(mini(850,int(ui.get_viewport_rect().size.x*0.9)),mini(650,int(ui.get_viewport_rect().size.y*0.9))))
+	for side in [0,1]: _official_scoreboard(ui,body,m,side,focus_id)
+	window.popup_centered(Vector2i(mini(940,int(ui.get_viewport_rect().size.x*0.94)),mini(820,int(ui.get_viewport_rect().size.y*0.92))))
 
-static func _wrap_official(ui,parent: Control,row: HBoxContainer,entry: Dictionary,index: int) -> void:
-	var b: Button=ui._button("",_open_official_map.bind(ui,entry["official_map"]),false)
+static func _wrap_official(ui,parent: Control,row: HBoxContainer,entry: Dictionary,index: int,focus_id: String="") -> void:
+	var b: Button=ui._button("",_open_official_map.bind(ui,entry["official_map"],focus_id),false)
 	b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	b.custom_minimum_size.y=32
 	b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
@@ -274,6 +348,7 @@ static func _wrap_official(ui,parent: Control,row: HBoxContainer,entry: Dictiona
 	label(ui,row,"›",14,CYAN,true)
 	MatchDetails._pass(margin)
 	parent.add_child(b)
+
 static func overview_cell(ui, parent: Control, value: String, extent: float, tint: Color, strong: bool=false) -> Label:
 	var item := label(ui,parent,value,12,tint,strong)
 	item.custom_minimum_size.x=extent
@@ -387,7 +462,7 @@ static func match_desk(ui, parent: Control, p: Dictionary, played: Array=[], ful
 		var rating: Variant=entry.get("rating")
 		var valid_rating: bool=(rating is int or rating is float) and is_finite(float(rating)) and float(rating)>=0.0
 		overview_cell(ui,row,"%.2f"%float(rating) if valid_rating else "—",46,performance_tint(float(rating) if valid_rating else 0.0,valid_rating,[0.85,1.0,1.15,1.35]),true)
-		if pro: _wrap_official(ui,table,row,entry,i)
+		if pro: _wrap_official(ui,table,row,entry,i,str(p.get("id","")))
 		else: MatchDetails.wrap(ui,table,row,p,entry,i)
 		var button:=table.get_child(-1) as Button
 		button.name="ProfileOverviewMatch%d"%i
