@@ -1195,23 +1195,52 @@ static func available(career: Dictionary, id: String, day: int, minute: int) -> 
 # Ready-to-play and in-session are separate, non-overlapping populations.
 static func online_snapshot(career: Dictionary) -> Dictionary:
 	var available := 0
-	var in_session := 0
+	var in_match := 0
+	var accepting := 0
+	var searching := 0
+	var elo_bands := [0,0,0,0]
 	var day := int(career.get("day",1))
 	var minute := int(career.get("calendar",{}).get("minute",queue_hour(career)*60))
 	var live := live_owners(career)
+	var queue := SharedQueue.entries_of(career)
+	var human: Dictionary = career.get("shared_faceit_queue",{}).get("human",{})
+	var phase := str(human.get("phase",""))
+	var reserved := {}
 	for raw in SharedQueue.reserved(career):
-		live[Accounts.owner_id(str(raw))]=true
+		reserved[Accounts.owner_id(str(raw))]=true
+	var party := {}
+	if phase=="SEARCHING":
+		for raw in human.get("party",[]):
+			party[Accounts.owner_id(str(raw))]=true
 	var seen := {}
 	for p in career.get("faceit_players",[]):
 		var id := Accounts.owner_id(str(p.get("id","")))
 		if id.is_empty() or id=="you" or seen.has(id) or bool(p.get("faceit_no_account",false)) or p.has("retired_day") or bool(p.get("retired",false)) or career.get("npc_generations",{}).get("retired",{}).has(id): continue
 		seen[id]=true
-		if live.has(id):
-			in_session+=1
+		if live.has(id) or (phase=="PLAYING" and reserved.has(id)):
+			in_match+=1
+		elif reserved.has(id):
+			accepting+=1
 		elif not Moderation.banned(career,id,day) and Activity.can_play(career,p,day,minute):
 			available+=1
+			if queue.has(id) or party.has(id):
+				searching+=1
+				var elo := int(p.get("elo",650))
+				elo_bands[queue_elo_band(elo)]+=1
 	var self_online := int(Accounts.signed_in(career))
-	return {"online":available+in_session+self_online,"available":available,"in_session":in_session,"self":self_online}
+	var self_match := int(self_online>0 and phase=="PLAYING")
+	var self_offer := int(self_online>0 and phase=="OFFER")
+	if self_online>0 and phase=="SEARCHING":
+		searching+=1
+		elo_bands[queue_elo_band(int(career.get("elo",650)))]+=1
+	return {"online":available+in_match+accepting+self_online,"available":available,"in_session":in_match+accepting,"self":self_online,"in_match":in_match+self_match,"accepting":accepting+self_offer,"searching":searching,"queue_elo_bands":elo_bands}
+
+# Main-account rating for the owner-level queue, not a promise of lobby compatibility.
+static func queue_elo_band(elo: int) -> int:
+	if elo<1000: return 0
+	if elo<2000: return 1
+	if elo<3000: return 2
+	return 3
 
 static func online_count(career: Dictionary) -> int:
 	return int(online_snapshot(career)["online"])

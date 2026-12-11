@@ -40,8 +40,21 @@ const RED := Color(0.96, 0.31, 0.34)
 # Refresh this small label at committed clock changes, not by rebuilding the page.
 static func update_online_label(ui, label: Label) -> void:
 	var population := Rules.online_snapshot(ui.career)
-	label.text = Portal.words(ui,"Online: ","В сети: ")+str(population["online"])
-	label.tooltip_text = Portal.words(ui,"Available NPCs: %d · In match or accepting: %d · You: %d","Доступны для FACEIT: %d · В матче или подтверждают: %d · Ты: %d") % [population["available"],population["in_session"],population["self"]]
+	label.text = Portal.words(ui,"● Online %d","● В сети %d")%int(population["online"])
+	var group := label.get_parent()
+	var playing := group.find_child("FaceitPlayingCount",true,false) as Label
+	var queue := group.find_child("FaceitSearchingCount",true,false) as Label
+	var distribution := group.get_parent().find_child("FaceitQueueElo",true,false) as Label
+	if is_instance_valid(playing):
+		playing.text=Portal.words(ui,"In match %d","В матчах %d")%int(population["in_match"])
+	if is_instance_valid(queue):
+		queue.text=Portal.words(ui,"Searching %d","Ищут %d")%int(population["searching"])
+	var bands: Array=population["queue_elo_bands"]
+	if is_instance_valid(distribution):
+		distribution.text=Portal.words(ui,"ELO  <1k: %d  ·  1–2k: %d  ·  2–3k: %d  ·  3k+: %d","ELO  до 1к: %d  ·  1–2к: %d  ·  2–3к: %d  ·  3к+: %d")%bands
+		distribution.tooltip_text=Portal.words(ui,"Queue distribution by main-account NPC ELO (your active ELO). Not a guarantee of matching.","Распределение ищущих по ELO основных аккаунтов NPC (у вас — активный ELO). Не гарантирует подбор.")
+		distribution.mouse_filter=Control.MOUSE_FILTER_PASS
+	label.tooltip_text = Portal.words(ui,"Available NPCs: %d · Confirming: %d","Доступны для FACEIT: %d · Подтверждают матч: %d") % [population["available"],population["accepting"]]
 	label.mouse_filter = Control.MOUSE_FILTER_PASS
 
 static func refresh_online(ui) -> void:
@@ -57,10 +70,30 @@ static func party(ui, card: Control) -> void:
 	var online: Label = ui._label(Portal.words(ui,"EU 5v5 Queue","EU 5v5 · Поиск матча"),15,WHITE,true)
 	online.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(online)
-	var population: Label = ui._label("",12,GREEN,true)
+	var activity_frame := PanelContainer.new()
+	activity_frame.name="FaceitActivitySummary"
+	var activity_skin: StyleBoxFlat=ui._make_style(Color("#20242b"),Color("#3a404b"),5)
+	activity_frame.add_theme_stylebox_override("panel",activity_skin)
+	header.add_child(activity_frame)
+	var activity_stack := VBoxContainer.new()
+	activity_stack.add_theme_constant_override("separation",2)
+	activity_frame.add_child(activity_stack)
+	var activity_row := HBoxContainer.new()
+	activity_row.add_theme_constant_override("separation",10)
+	activity_stack.add_child(activity_row)
+	var population: Label = ui._label("",12,GREEN,false)
 	population.name = "FaceitOnlineCount"
+	activity_row.add_child(population)
+	var playing: Label=ui._label("",12,Color("#8ac5ed"),false)
+	playing.name="FaceitPlayingCount"
+	activity_row.add_child(playing)
+	var searching: Label=ui._label("",12,Portal.ORANGE,false)
+	searching.name="FaceitSearchingCount"
+	activity_row.add_child(searching)
+	var elo_line: Label=ui._label("",11,MUTED,false)
+	elo_line.name="FaceitQueueElo"
+	activity_stack.add_child(elo_line)
 	update_online_label(ui,population)
-	header.add_child(population)
 	var browse: Button = ui._button("NPC PARTIES",Callable(ui,"_open_npc_parties"),false)
 	browse.disabled = ui.match_busy or ui.activity_busy or not ui.party_ids.is_empty()
 	header.add_child(browse)

@@ -1737,6 +1737,8 @@ func _refresh_queue_count() -> void:
 		queue_count_label.tooltip_text = "Общая очередь NPC, а не число подходящих по ELO. Сон, занятость, блокировки и лимиты учитываются." if ui_language=="ru" else "Shared NPC queue, not the rating-compatible pool. Schedule, blocks and activity limits still apply."
 		queue_count_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		queue_count_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	if active_page=="FACEIT":
+		FaceitUI.refresh_online(self)
 
 func _update_queue_status(radius: int, elapsed: int) -> void:
 	_refresh_queue_count()

@@ -29,9 +29,17 @@ func _initialize() -> void:
 	assert(Rules.presence(c,str(p["id"]),[p["id"]])=="PARTY")
 	c["live_faceit"] = {"active":[{"lobby":{"ours":[p],"theirs":[]}}]}
 	assert(Rules.presence(c,str(p["id"]))=="IN MATCH")
-	assert(Rules.online_count(c)==0)
+	assert(Rules.online_count(c)==1)
+	assert(Rules.online_snapshot(c)["in_match"]==1)
+	assert(Rules.online_snapshot(c)["searching"]==0)
 	assert(Rules.availability_reason(c,str(p["id"]))=="IN MATCH")
 	c["live_faceit"] = {"active":[]}
+	c["shared_faceit_queue"]={"entries":{str(p["id"]):{"since":0}}}
+	var snapshot := Rules.online_snapshot(c)
+	assert(snapshot["searching"]==1 and snapshot["in_match"]==0)
+	assert(snapshot["queue_elo_bands"]==[1,0,0,0])
+	assert(Rules.queue_elo_band(999)==0 and Rules.queue_elo_band(1000)==1)
+	assert(Rules.queue_elo_band(2000)==2 and Rules.queue_elo_band(3000)==3)
 	Activity.ledger(p)["until"] = (day_found-1)*1440+minute_found+30
 	assert(Rules.presence(c,str(p["id"]))=="ON BREAK")
 	assert(Rules.online_count(c)==0)
