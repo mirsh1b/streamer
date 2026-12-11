@@ -47,6 +47,111 @@ static func cta(button: Button,searching: bool) -> void:
 	button.add_theme_color_override("font_pressed_color",Color.WHITE)
 	button.add_theme_color_override("font_disabled_color",MUTED)
 
+# Search telemetry is presentation only. Values are supplied by the
+# controller after each settled world step; no extra matchmaking pass.
+static func _search_metric(ui, grid: GridContainer, caption: String, tint: Color, node_name: String) -> Label:
+	var card := PanelContainer.new()
+	card.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	card.add_theme_stylebox_override("panel",skin(Color("#111820"),Color("#344450"),6,9))
+	grid.add_child(card)
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation",3)
+	card.add_child(body)
+	var heading: Label=ui._label(caption,11,MUTED,true)
+	heading.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	body.add_child(heading)
+	var value: Label=ui._label("—",23,tint,true)
+	value.name=node_name
+	value.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	body.add_child(value)
+	return value
+
+static func search_console(ui, parent: Control) -> Dictionary:
+	var ru: bool=ui.ui_language=="ru"
+	var root := VBoxContainer.new()
+	root.name="FaceitSearchConsole"
+	root.add_theme_constant_override("separation",8)
+	parent.add_child(root)
+	var header := HBoxContainer.new()
+	root.add_child(header)
+	var live: Label=ui._label("●  LIVE / "+("МИР АКТИВЕН" if ru else "WORLD ACTIVE"),12,Color("#91e6ad"),true)
+	live.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	live.name="FaceitSearchLive"
+	header.add_child(live)
+	var speed: Label=ui._label("×1",14,ORANGE,true)
+	speed.name="FaceitSearchSpeed"
+	header.add_child(speed)
+	var grid := GridContainer.new()
+	grid.columns=2
+	grid.add_theme_constant_override("h_separation",6)
+	grid.add_theme_constant_override("v_separation",6)
+	root.add_child(grid)
+	var elapsed := _search_metric(ui,grid,"В ОЧЕРЕДИ, МИН" if ru else "WAIT, MIN",INK,"FaceitSearchElapsed")
+	var radius := _search_metric(ui,grid,"ДИАПАЗОН ELO" if ru else "ELO RANGE",ORANGE,"FaceitSearchRadius")
+	var queued := _search_metric(ui,grid,"NPC ИЩУТ" if ru else "NPCS QUEUED",INK,"FaceitSearchQueued")
+	var compatible := _search_metric(ui,grid,"ПОДХОДЯТ ПО ELO" if ru else "RATING COMPATIBLE",Color("#91e6ad"),"FaceitSearchCompatible")
+	var limit: Label=ui._label("ЛИМИТ ОЖИДАНИЯ" if ru else "SEARCH TIME LIMIT",10,MUTED,true)
+	root.add_child(limit)
+	var bar := ProgressBar.new()
+	bar.name="FaceitSearchTimeLimit"
+	bar.min_value=0.0
+	bar.max_value=60.0
+	bar.step=0.0
+	bar.show_percentage=false
+	bar.custom_minimum_size.y=7
+	bar.add_theme_stylebox_override("background",skin(Color("#111820"),Color("#33414d"),4,0))
+	bar.add_theme_stylebox_override("fill",skin(ORANGE,ORANGE,4,0))
+	root.add_child(bar)
+	var hint: Label=ui._label("",12,MUTED,false)
+	hint.name="FaceitSearchHint"
+	hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	root.add_child(hint)
+	root.hide()
+	return {"root":root,"live":live,"speed":speed,"elapsed":elapsed,"radius":radius,"queued":queued,"compatible":compatible,"bar":bar,"hint":hint}
+
+static func _caption(label: Label, caption: String) -> void:
+	if label.text!=caption: label.text=caption
+
+static func refresh_search_console(controls: Dictionary, data: Dictionary, ru: bool) -> void:
+	var root: Control=controls.get("root") as Control
+	if not is_instance_valid(root): return
+	root.visible=bool(data.get("active",false))
+	if not root.visible: return
+	var cancelling:=bool(data.get("cancelling",false))
+	var waited:=int(data["waited"])
+	var limit:=int(data["limit"])
+	var radius:=int(data["radius"])
+	var queued:=int(data["queued"])
+	var needed:=int(data["needed"])
+	var compatible:=int(data["compatible"])
+	_caption(controls["live"],"●  "+("ОТМЕНА ПОИСКА" if ru else "CANCELLING") if cancelling else "●  LIVE / "+("МИР АКТИВЕН" if ru else "WORLD ACTIVE"))
+	_caption(controls["speed"],"×%d"%int(data["speed"]))
+	_caption(controls["elapsed"],"%02d / %02d"%[waited,limit])
+	_caption(controls["radius"],"±%d"%radius if radius>=0 and radius<999999 else ("ЛЮБОЙ" if ru else "OPEN") if radius>=999999 else "—")
+	_caption(controls["queued"],str(queued))
+	_caption(controls["compatible"],"%d / %d"%[compatible,needed] if compatible>=0 else "— / %d"%needed)
+	var hint: String
+	if cancelling:
+		hint="Завершаем текущий шаг мира." if ru else "Settling the current world step."
+	elif queued<needed:
+		hint=("Не хватает минимум %d NPC · проверка прибытий через %d мин." if ru else "At least %d NPCs missing · arrivals checked in %d min.")%[needed-queued,int(data["arrival"])]
+	elif compatible<0:
+		hint="Проверяем актуальный состав очереди." if ru else "Checking the current queue."
+	elif compatible<needed:
+		hint="Ждём игроков подходящего рейтинга." if ru else "Waiting for rating-compatible players."
+	else:
+		hint="Подбор состава и принятие приглашений." if ru else "Assembling teams and checking invitations."
+	_caption(controls["hint"],hint)
+	var bar: ProgressBar=controls["bar"]
+	bar.max_value=float(limit)
+	if int(bar.get_meta("target",-1))!=waited:
+		var old: Tween=bar.get_meta("motion",null) as Tween
+		if old!=null and old.is_valid(): old.kill()
+		bar.set_meta("target",waited)
+		var motion:=bar.create_tween()
+		motion.tween_property(bar,"value",float(waited),0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		bar.set_meta("motion",motion)
+
 # Full-width portrait; art and border never intercept the profile click.
 static func portrait(parent: Control,texture: Texture2D,height: float,action: Callable,own: bool,caption: String) -> Button:
 	var button:=Button.new()

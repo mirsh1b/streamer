@@ -152,6 +152,7 @@ var page_scroll: ScrollContainer
 var find_match_button: Button
 var match_status_label: Label
 var queue_count_label: Label
+var queue_console: Dictionary = {}
 var match_busy := false
 var activity_busy := false
 var activity_name := ""
@@ -655,6 +656,7 @@ func _show_page(page_id: String) -> void:
 	find_match_button = null
 	match_status_label = null
 	queue_count_label = null
+	queue_console.clear()
 	room_score_label = null
 	room_phase_label = null
 	room_note_label = null
@@ -1832,8 +1834,23 @@ func _refresh_queue_count(refresh_population: bool = true) -> void:
 		queue_count_label.tooltip_text = "Общая очередь NPC. Подходящие — обычные кандидаты последней попытки с учётом ELO, занятости, блокировок и доступности. Матч требует принятия приглашения." if ui_language=="ru" else "Shared NPC queue. Compatible means ordinary candidates from the latest attempt, respecting rating, availability and restrictions. A match still requires acceptance."
 		queue_count_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		queue_count_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	_refresh_search_console()
 	if refresh_population and active_page=="FACEIT":
 		FaceitUI.refresh_online(self)
+
+func _refresh_search_console() -> void:
+	if queue_console.is_empty(): return
+	var searching := match_busy and pending_lobby.is_empty() and not room_open
+	if not searching:
+		MatchmakingDesign.refresh_search_console(queue_console,{"active":false},ui_language=="ru")
+		return
+	var human: Dictionary=SharedQueue.state(career)["human"]
+	var stamp:=SharedQueue.stamp(int(career["day"]),int(Calendar.state(career)["minute"]))
+	var queued:=SharedQueue.count(career)
+	var radius:=int(human.get("radius",-1))
+	var current:=int(queue_search_info.get("stamp",-1))==stamp and int(queue_search_info.get("radius",-2))==radius and int(queue_search_info.get("queued",-1))==queued
+	var compatible:=int(queue_search_info.get("compatible",-1)) if current else (0 if queued==0 else -1)
+	MatchmakingDesign.refresh_search_console(queue_console,{"active":true,"cancelling":queue_cancel_pending,"waited":clampi(stamp-int(human.get("since",stamp)),0,SEARCH_LIMIT_MINUTES),"limit":SEARCH_LIMIT_MINUTES,"radius":radius,"queued":queued,"needed":maxi(0,9-party_ids.size()),"compatible":compatible,"arrival":SharedQueue.STEP-posmod(stamp,SharedQueue.STEP),"speed":clock_speed},ui_language=="ru")
 
 func _update_queue_status(radius: int, elapsed: int) -> void:
 	_refresh_queue_count(false)
@@ -1967,6 +1984,7 @@ func _cancel_search(refresh: bool = true) -> void:
 		match_status="Отмена поиска · завершаем текущий шаг мира" if ui_language=="ru" else "Cancelling search · settling current world step"
 		if is_instance_valid(match_status_label): match_status_label.text=match_status
 		if is_instance_valid(find_match_button): find_match_button.disabled=true
+		_refresh_search_console()
 		return
 	queue_cancel_pending=false
 	queue_cancel_refresh=true
@@ -4383,6 +4401,7 @@ func _set_clock_speed(speed: float) -> void:
 	clock_speed = speed
 	clock_accumulator = 0.0
 	_refresh_time_controls()
+	_refresh_search_console()
 
 
 func _on_save_finished(path: String, _success: bool) -> void:

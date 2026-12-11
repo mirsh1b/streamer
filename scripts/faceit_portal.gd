@@ -818,6 +818,7 @@ static func dashboard(ui) -> void:
 		action_card.name="FaceitQueueAction"
 		MatchmakingDesign.surface(action_card,true)
 	line(ui,action_card,words(ui,"MATCH SEARCH","ПОИСК МАТЧА"),12,ORANGE,true)
+	ui.queue_console=MatchmakingDesign.search_console(ui,action_card)
 	var queue:=panel(ui,queue_col,words(ui,"MATCH READINESS","ГОТОВНОСТЬ К МАТЧУ"))
 	queue.name="FaceitMatchSettings"
 	MatchmakingDesign.surface(queue)
@@ -836,6 +837,9 @@ static func dashboard(ui) -> void:
 	ui._build_faceit_activity(market)
 	var count: Label=ui.queue_count_label
 	count.reparent(market,false)
+	# Search details already have their own console; keep the market's
+	# overall online snapshot without repeating the same queue summary.
+	count.visible=not ui.match_busy
 	var recap:=panel(ui,queue_col)
 	recap.name="FaceitSkillStrip"
 	MatchmakingDesign.surface(recap)
