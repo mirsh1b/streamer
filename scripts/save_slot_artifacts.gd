@@ -17,7 +17,7 @@ static func remove(absolute: String) -> bool:
 			var target: String = absolute+suffix+ending
 			if FileAccess.file_exists(target) and DirAccess.remove_absolute(target)!=OK: return false
 	# Keep corrupt/recovered evidence and all other slots. Remove primary last.
-	for suffix in [".browser.json.tmp",".browser.json",".bak.tmp",".bak",".tmp",""]:
+	for suffix in [".browser.json.tmp",".browser.json",".repair.tmp",".bak.tmp",".bak",".tmp",""]:
 		var target := absolute+str(suffix)
 		if FileAccess.file_exists(target) and DirAccess.remove_absolute(target)!=OK: return false
 	return true
