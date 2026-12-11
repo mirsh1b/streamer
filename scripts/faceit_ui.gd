@@ -3007,7 +3007,13 @@ static func friendship_history_panel(ui,parent: Control,id: String,current_teamm
 	var level := clampi(int(history.get("level",1)),1,4)
 	var saved_team_friends: Variant = state.get("team_friends",[])
 	var former_teammate := not current_teammate and saved_team_friends is Array and id in saved_team_friends
-	var title := "ИСТОРИЯ КОМАНДНОЙ ДРУЖБЫ" if current_teammate and ui.ui_language=="ru" else ("TEAMMATE HISTORY" if current_teammate else ("ИСТОРИЯ БЫВШИХ ТОВАРИЩЕЙ" if former_teammate and ui.ui_language=="ru" else ("FORMER TEAMMATE HISTORY" if former_teammate else ("ИСТОРИЯ ДРУЖБЫ" if ui.ui_language=="ru" else "FRIENDSHIP HISTORY"))))
+	var title := ""
+	if current_teammate:
+		title = "ИСТОРИЯ КОМАНДНОЙ ДРУЖБЫ" if ui.ui_language=="ru" else "TEAMMATE HISTORY"
+	elif former_teammate:
+		title = "ИСТОРИЯ БЫВШИХ ТОВАРИЩЕЙ" if ui.ui_language=="ru" else "FORMER TEAMMATE HISTORY"
+	else:
+		title = "ИСТОРИЯ ДРУЖБЫ" if ui.ui_language=="ru" else "FRIENDSHIP HISTORY"
 	var subtitle := "%s · %d %s · %d %s" % [names[level],int(history.get("days",0)),"дн." if ui.ui_language=="ru" else "days",int(history.get("matches",0)),"совместных матчей" if ui.ui_language=="ru" else "shared matches"]
 	var panel: VBoxContainer = ui._card(parent,title,subtitle,0)
 	panel.name = "FriendshipChronicle_"+id
