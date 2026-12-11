@@ -1,5 +1,6 @@
 extends RefCounted
 const MatchIdentity = preload("res://scripts/identity_match_session.gd")
+const EncounterMemory = preload("res://scripts/identity_encounter_memory.gd")
 const BackgroundReceipt = preload("res://scripts/identity_background_receipt.gd")
 
 const Snapshot = preload("res://scripts/news_event_snapshot.gd")
@@ -65,6 +66,7 @@ static func prune(c: Dictionary) -> void:
 				if msg is Dictionary:
 					var key := str(msg.get("match_id",""))
 					if not key.is_empty(): used[key]=true
+	EncounterMemory.retain(c,used)
 	for id in s["maps"].keys():
 		if not used.has(id): s["maps"].erase(id)
 	# World generation moves version-2 cards into a permanent, indexed archive.
@@ -112,6 +114,9 @@ static func record_elo(c: Dictionary,match_id: String,entry: Dictionary) -> void
 		if str(row["id"])!=str(entry.get("id","")): continue
 		for key in ["elo_before","elo_after","elo_delta_actual"]:
 			if entry.has(key): row[key]=entry[key]
+		# Shared by human, live and background settlement. The helper waits
+		# until all ten actual Elo updates are present, never a partial board.
+		EncounterMemory.remember_settled(c,match_id)
 		return
 
 static func _known_names(c: Dictionary) -> Dictionary:
