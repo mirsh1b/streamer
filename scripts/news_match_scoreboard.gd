@@ -255,7 +255,7 @@ static func build(ui,dialog: Window,parent: Control,card: Dictionary,focus: Stri
 	summary.add_theme_font_override("font",Matchroom.bold())
 	summary.name="NewsMatchScore"
 	summary.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
-	var teams: BoxContainer=HBoxContainer.new() if available_width>=800.0 else VBoxContainer.new()
+	var teams: BoxContainer=HBoxContainer.new() if available_width>=900.0 else VBoxContainer.new()
 	teams.name="NewsMatchTeams"
 	teams.add_theme_constant_override("separation",8)
 	teams.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -294,7 +294,8 @@ static func build_room(ui,dialog: Window,parent: Control,card: Dictionary,focus:
 		tab.add_theme_stylebox_override("pressed",_style(Matchroom.ORANGE,Matchroom.ORANGE))
 		tab.add_theme_color_override("font_pressed_color",Matchroom.WHITE)
 	room_tab.set_pressed_no_signal(true)
-	var cols := Matchroom.layout(room,width>=800)
+	# Prioritize roster width; place overview above the teams on smaller screens.
+	var cols := _archive_columns(room,width)
 	var best:=RatingPanel.best_recorded(card) if int(card["our_score"])+int(card["enemy_score"])>0 else {}
 	var mvp:=str(best.get("id",""))
 	for side in range(2):
@@ -316,19 +317,35 @@ static func build_room(ui,dialog: Window,parent: Control,card: Dictionary,focus:
 	var middle: VBoxContainer=cols[1]
 	_archive_summary(ui,dialog,middle,card,best,focus)
 	_team_comparison(ui,middle,teams)
-	var form_toggle:=Matchroom.action(middle,loc(ui,"ТЕКУЩАЯ ФОРМА ИГРОКОВ","CURRENT PLAYER FORM"),func(): pass)
-	form_toggle.name="NewsMatchCurrentForm"
-	form_toggle.toggle_mode=true
-	form_toggle.tooltip_text=loc(ui,"Показать текущую статистику последних 20 матчей. Она не относится к архивному результату.","Show current last-20 statistics. These are not part of the archived result.")
-	form_toggle.toggled.connect(func(visible: bool):
-		for form in room.find_children("MatchroomCurrentForm","VBoxContainer",true,false):
-			form.visible=visible
-		form_toggle.text=loc(ui,"СКРЫТЬ ТЕКУЩУЮ ФОРМУ","HIDE CURRENT FORM") if visible else loc(ui,"ТЕКУЩАЯ ФОРМА ИГРОКОВ","CURRENT PLAYER FORM"))
-	if review.is_valid(): Matchroom.action(middle,loc(ui,"СМОТРЕТЬ РАУНДЫ","WATCH DEMO"),review)
-	else:
-		var notice := Matchroom.panel(middle,Color("#132237"))
-		Matchroom.label(notice,loc(ui,"◷  РАУНДЫ НЕ СОХРАНЕНЫ","◷  DEMO UNAVAILABLE"),13,Color("#aec2da"))
+	if review.is_valid():
+		Matchroom.action(middle,loc(ui,"СМОТРЕТЬ РАУНДЫ","WATCH DEMO"),review,true)
 	build(ui,dialog,scoreboard,card,focus,width)
+
+static func _archive_columns(parent: Control,width: float) -> Array:
+	var columns: BoxContainer=HBoxContainer.new() if width>=1000.0 else VBoxContainer.new()
+	columns.name="MatchroomColumns"
+	columns.add_theme_constant_override("separation",10)
+	parent.add_child(columns)
+	var middle := Matchroom.column(columns)
+	middle.size_flags_vertical=Control.SIZE_SHRINK_BEGIN
+	middle.add_theme_constant_override("separation",6)
+	var roster_parent: Control=columns
+	if width<1000.0:
+		var pair: BoxContainer=HBoxContainer.new() if width>=720.0 else VBoxContainer.new()
+		pair.add_theme_constant_override("separation",10)
+		columns.add_child(pair)
+		roster_parent=pair
+	var left := Matchroom.column(roster_parent)
+	var right := Matchroom.column(roster_parent)
+	for roster in [left,right]:
+		roster.size_flags_vertical=Control.SIZE_SHRINK_BEGIN
+		roster.add_theme_constant_override("separation",5)
+	if width>=1000.0:
+		columns.move_child(left,0)
+		left.size_flags_stretch_ratio=1.2
+		right.size_flags_stretch_ratio=1.2
+		middle.size_flags_stretch_ratio=0.85
+	return [left,middle,right]
 
 # Separate the real match performance from the current last-20 form.
 static func _recorded_strip(ui,box: Control,p: Dictionary,side: int,award: String,featured: bool) -> void:
@@ -346,17 +363,18 @@ static func _recorded_strip(ui,box: Control,p: Dictionary,side: int,award: Strin
 	score.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	var rtg:=_metric(p,"rating")
 	var ink:=Design.MUTED if rtg=="—" else MVPBadge.GOLD if award=="MVP" else Color("#91e6ad") if float(rtg)>=1.15 else Color("#f39aa5") if float(rtg)<0.85 else Design.WHITE
-	_label(row,"RTG "+rtg,0,ink,12)
 	if not award.is_empty():
-		var marker:=MVPBadge.make(box,award,ui.ui_language=="ru")
-		marker.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+		var marker:=_label(row,"★ MVP" if award=="MVP" else "✦ TEAM MVP",0,accent,10)
+		marker.tooltip_text=MVPBadge.description(award,ui.ui_language=="ru")
+		marker.mouse_filter=Control.MOUSE_FILTER_PASS
+	_label(row,"RTG "+rtg,0,ink,12)
 	strip.tooltip_text=loc(ui,"Статистика именно этого матча","Statistics from this match")
 	strip.mouse_filter=Control.MOUSE_FILTER_PASS
 
 static func _archive_summary(ui,dialog: Window,parent: Control,card: Dictionary,best: Dictionary,focus: String) -> void:
 	var map_name:=str(card.get("map",""))
 	var hero:=Matchroom.panel(parent,Color("#14202c"))
-	var image:=Matchroom.Art.view(Matchroom.Art.map_art(map_name),Vector2(0,118))
+	var image:=Matchroom.Art.view(Matchroom.Art.map_art(map_name),Vector2(0,100))
 	image.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	image.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	hero.add_child(image)
@@ -391,7 +409,7 @@ static func _archive_summary(ui,dialog: Window,parent: Control,card: Dictionary,
 		Matchroom.label(info,"RTG "+_metric(best,"rating")+"  ·  "+_metric(best,"kills")+"/"+_metric(best,"deaths")+"/"+_metric(best,"assists"),12,MVPBadge.GOLD)
 		if str(best.get("id",""))==focus:
 			Matchroom.label(spotlight,loc(ui,"Герой новости","Featured player"),11,Design.MUTED)
-	Matchroom.label(parent,loc(ui,"Архив матча · данные сохранены","Match archive · recorded data"),11,Design.MUTED)
+	# Archive status is already conveyed by the dialog's source line.
 
 # Small indicator on a fixed 0–2 rating scale, never a new rating calculation.
 static func _rating_cell(parent: Control,value: String,ink: Color) -> Label:

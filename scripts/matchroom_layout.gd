@@ -186,19 +186,27 @@ static func player(ui,parent: Control,p: Dictionary,stats: Dictionary,current: b
 	var frame := box.get_parent() as PanelContainer
 	var is_self: bool=str(p.get("id",""))=="you"
 	frame.add_theme_stylebox_override("panel",Broadcast.skin(Color("#23344a") if is_self else Color("#1d2732"),Broadcast.team_tint(side),3 if live_roster else 4,is_self))
+	if compact_archive:
+		frame.add_theme_stylebox_override("panel",Broadcast.skin(Color("#101e30"),Broadcast.team_tint(side),5,is_self))
+		frame.size_flags_vertical=Control.SIZE_SHRINK_BEGIN
+		box.add_theme_constant_override("separation",3)
 	if live_roster:
 		# Keep the original full roster labels while avoiding excess padding.
 		frame.name="MatchroomCompactPlayer"
 		box.add_theme_constant_override("separation",2)
 	var row := horizontal(box,6)
 	var id := str(p.get("id",""))
-	row.add_child(avatar(ui,p,Vector2(36,36) if live_roster else Vector2(40,40)))
+	row.add_child(avatar(ui,p,Vector2(36,36) if live_roster or compact_archive else Vector2(40,40)))
 	var names := column(row)
 	names.add_theme_constant_override("separation",0)
 	var nick := action(names,str(p.get("name",id))+(" ♛" if bool(p.get("captain",false)) else ""),open)
 	nick.name="MatchroomProfile"
 	nick.set_meta("profile_id",id)
-	nick.custom_minimum_size.y=20 if live_roster else 22
+	nick.custom_minimum_size.y=19 if compact_archive else 20 if live_roster else 22
+	if compact_archive:
+		nick.add_theme_font_size_override("font_size",14)
+		nick.add_theme_stylebox_override("hover",StyleBoxEmpty.new())
+		nick.add_theme_color_override("font_hover_color",Broadcast.team_tint(side))
 	nick.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
 	nick.alignment=HORIZONTAL_ALIGNMENT_LEFT
 	nick.add_theme_color_override("font_color",p.get("name_tint",WHITE))
@@ -219,13 +227,12 @@ static func player(ui,parent: Control,p: Dictionary,stats: Dictionary,current: b
 	var elo := int(p.get("elo",-1))
 	label(row,(str(elo)+("*" if bool(p.get("elo_current",false)) else "")) if elo>=100 else "—",12,MUTED)
 	if elo>=100: row.add_child(Badge.make(elo,ui.ui_language=="ru",Badge.MIN_DISPLAY_SIZE,int(p.get("rank",0))))
-	# Archived rooms can collapse present-day form without removing it.
-	var form_parent: Control=box
+	# Archived rooms always expose account-local current form in a compact grid.
 	if compact_archive:
-		form_parent=column(box)
-		form_parent.name="MatchroomCurrentForm"
-		form_parent.hide()
-		form_parent.add_theme_constant_override("separation",3)
+		_archive_form(ui,box,p,stats)
+		if extra.is_valid(): extra.call(box,p)
+		return
+	var form_parent: Control=box
 	var divider := HSeparator.new()
 	var rule := StyleBoxLine.new()
 	rule.color=EDGE
@@ -250,6 +257,48 @@ static func player(ui,parent: Control,p: Dictionary,stats: Dictionary,current: b
 	var kr := "%.2f"%float(stats["kr"]) if known and bool(stats.get("kr_available",false)) else "—"
 	stat(metrics,kd+"/"+kr,"K/D / K/R")
 	if extra.is_valid(): extra.call(box,p)
+
+# Keep current form visibly separate from the archived match. Missing
+# metrics are not zeroes; they simply do not occupy a cell in the grid.
+static func _archive_form(ui,parent: Control,p: Dictionary,stats: Dictionary) -> void:
+	var form := column(parent)
+	form.name="MatchroomCurrentForm"
+	form.add_theme_constant_override("separation",2)
+	var count := int(stats.get("count",0))
+	var caption := label(form,loc(ui,"ФОРМА · %d ИЗ 20","FORM · %d OF 20")%count,10,Color("#91acc9"))
+	caption.tooltip_text=loc(ui,"Текущая форма аккаунта, не статистика архивного матча.","Current account form, not the archived match statistics.")
+	caption.mouse_filter=Control.MOUSE_FILTER_PASS
+	if count<=0:
+		caption.text=loc(ui,"ФОРМА · НЕТ ДАННЫХ","FORM · NO DATA")
+		return
+	var cells: Array=[]
+	var matches: Variant=p.get("matches")
+	if matches is int or matches is float:
+		cells.append([loc(ui,"Матчи","Matches"),str(int(matches))])
+	for spec in [["winrate","WR","%.0f%%"],["avg_kills","K","%.1f"],["hs","HS","%.0f%%"],["kd","K/D","%.2f"],["kr","K/R","%.2f"],["adr","ADR","%.0f"],["rating","RTG","%.2f"]]:
+		var key := str(spec[0])
+		if key=="kd" and not bool(stats.get("kd_available",false)): continue
+		if key=="kr" and not bool(stats.get("kr_available",false)): continue
+		var value: Variant=stats.get(key)
+		if not (value is int or value is float) or not is_finite(float(value)) or float(value)<0.0: continue
+		cells.append([str(spec[1]),str(spec[2])%float(value)])
+	var grid := GridContainer.new()
+	grid.columns=4
+	grid.add_theme_constant_override("h_separation",4)
+	grid.add_theme_constant_override("v_separation",2)
+	form.add_child(grid)
+	for item in cells:
+		var cell := horizontal(grid,3)
+		cell.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		var heading := label(cell,str(item[0]),10,Color("#91acc9"))
+		heading.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		var amount := label(cell,str(item[1]),11,WHITE)
+		amount.add_theme_font_override("font",bold())
+		amount.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		amount.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+		amount.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		cell.tooltip_text=str(item[0])+" "+str(item[1])
+		cell.mouse_filter=Control.MOUSE_FILTER_PASS
 
 # Active rosters intentionally use the classic two-tier card:
 # identity / ELO / level above, full Overall / Last 20 captions below.

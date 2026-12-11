@@ -353,6 +353,27 @@ static func _comment_section(ui,parent: Control,row: Dictionary,dialog: Window=n
 		message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		copy.add_child(message)
 
+static func _match_dialog_theme() -> Theme:
+	var skin := FaceitTheme.platform_theme().duplicate() as Theme
+	var navy := Color("#0b1422")
+	var edge := Color("#29435e")
+	for kind in ["Window","AcceptDialog"]:
+		for item in ["embedded_border","embedded_unfocused_border"]:
+			var original := skin.get_stylebox(item,kind)
+			if original is StyleBoxFlat:
+				var frame := original.duplicate() as StyleBoxFlat
+				frame.bg_color=navy
+				frame.border_color=edge
+				skin.set_stylebox(item,kind,frame)
+		skin.set_color("title_color",kind,Color("#dceafa"))
+	skin.set_stylebox("panel","AcceptDialog",UI.surface(navy,edge,6))
+	for kind in ["HScrollBar","VScrollBar"]:
+		skin.set_stylebox("scroll",kind,UI.surface(navy,navy,3))
+		skin.set_stylebox("grabber",kind,UI.surface(Color("#29435e"),Color("#29435e"),3))
+		skin.set_stylebox("grabber_highlight",kind,UI.surface(Color("#466b8e"),Color("#466b8e"),3))
+		skin.set_stylebox("grabber_pressed",kind,UI.surface(Color("#ff641d"),Color("#ff641d"),3))
+	return skin
+
 static func _read_story(ui,row: Dictionary) -> void:
 	if ui.match_busy or ui.activity_busy or ui.planner_running: return
 	var role_dialog := ui.get_node_or_null("PlayerRoleChoice") as Window
@@ -375,6 +396,7 @@ static func _read_story(ui,row: Dictionary) -> void:
 	dialog.theme=Design.page_theme()
 	dialog.ok_button_text=_t(ui,"Назад к новостям","Back to news")
 	var match_event := str(row["source"]) in ["MATCH","NPC_MATCH","RIVAL"]
+	var has_match_room := false
 	var cup_event := str(row["source"])=="CUP"
 	var pro_event := str(row["source"])=="PRO_RECORD"
 	if cup_event: dialog.title=_t(ui,"Результаты турнира","Tournament results")
@@ -387,7 +409,7 @@ static func _read_story(ui,row: Dictionary) -> void:
 	dialog.add_child(scroll)
 	var content := VBoxContainer.new()
 	content.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	content.add_theme_constant_override("separation",7)
+	content.add_theme_constant_override("separation",6 if match_event else 7)
 	scroll.add_child(content)
 	if not cup_event:
 		_event_line(ui,content,_title(ui,row),22)
@@ -402,11 +424,17 @@ static func _read_story(ui,row: Dictionary) -> void:
 		if card.is_empty() and source=="NPC_MATCH": card=Event.legacy_match(ui.career,row)
 		if not card.is_empty():
 			var focus := str(row.get("id","you")) if source=="NPC_MATCH" else "you"
-			dialog.theme=FaceitTheme.platform_theme()
+			dialog.theme=_match_dialog_theme()
+			has_match_room=true
+			dialog.title=_t(ui,"FACEIT · Архив матча","FACEIT · Match archive")
 			var review := Callable()
 			if Data.can_review_match(ui.career,row): review=func(): dialog.hide(); dialog.queue_free(); _open_match_review(ui,row)
 			MatchBoard.build_room(ui,dialog,content,card,focus,content_width,review)
-			_event_line(ui,content,_t(ui,"Сохранённая таблица завершённого матча. Журнал раундов доступен только для последнего собственного матча.","Recorded final scoreboard. Round log is available only for the latest personal match."),12)
+			# The demo action exists only when the actual round log is available.
+			for tab_name in ["NewsMatchRoomTab","NewsMatchStatsTab"]:
+				var tab := content.find_child(tab_name,true,false) as Button
+				if tab!=null:
+					tab.pressed.connect(_fit_match_dialog.bind(dialog,scroll,content,maxf(200.0,viewport.y-120.0)))
 		else:
 			var stats := []
 			var names := {"kills":_t(ui,"Убийства","Kills"),"deaths":_t(ui,"Смерти","Deaths"),"assists":_t(ui,"Помощь","Assists"),"rating":_t(ui,"Рейтинг","Rating"),"rounds":_t(ui,"Раунды","Rounds"),"adr":"ADR","headshots":_t(ui,"Хедшоты","Headshots"),"elo_delta":"ELO"}
@@ -454,7 +482,7 @@ static func _read_story(ui,row: Dictionary) -> void:
 		_event_line(ui,content,_t(ui,"Источник: сохранённое событие игрового мира.","Source: recorded simulation event."),12)
 	var actions := HFlowContainer.new()
 	content.add_child(actions)
-	if Data.can_review_match(ui.career,row):
+	if not has_match_room and Data.can_review_match(ui.career,row):
 		actions.add_child(ui._button(_t(ui,"Разбор раундов →","Round review →"),func(): dialog.hide(); dialog.queue_free(); _open_match_review(ui,row),true))
 	if source=="MAIL" and not bool(row.get("mail_missing",false)):
 		actions.add_child(ui._button(_t(ui,"Открыть письмо →","Open mail →"),func(): dialog.hide(); dialog.queue_free(); _open_mail(ui,int(m["id"])),false))
