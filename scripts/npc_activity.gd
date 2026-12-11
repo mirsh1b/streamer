@@ -3,6 +3,7 @@ const Dates = preload("res://scripts/career_dates.gd")
 const Special = preload("res://scripts/special_npc.gd")
 const Athlete = preload("res://scripts/athlete_life.gd")
 const Injuries = preload("res://scripts/player_injuries.gd")
+const LifeTime = preload("res://scripts/life_activity_time.gd")
 
 const Data = preload("res://scripts/game_data.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
@@ -427,33 +428,106 @@ static func regular_fixtures(c: Dictionary,day: int) -> Array:
 				fixtures.append({"tag":str(tag),"opponent":other,"tier":tier})
 	return fixtures
 
-static func commitment(c: Dictionary, p: Dictionary, day: int, minute: int = 0, background: bool = false, ignore_team_reservation: bool = false) -> String:
-	if Injuries.blocked(p,day):
-		return "INJURED"
-	if Athlete.is_athlete(p):
-		var duty := Athlete.duty(p,day,minute)
-		if not duty.is_empty(): return duty
-	if club_day(c,p,day):
-		return "IN TOURNAMENT"
-	var club := str(p.get("career_life",{}).get("club",""))
-	if not club.is_empty():
-		var fixture := regular_fixture(c,day,club)
-		if not fixture.is_empty(): return "TEAM MATCH DAY"
+# The group stage has three actual pairings, not four days of blanket lockout.
+# Future finals are tentative until all group results exist.
+static func _cup_maps_for(club: String,tags: Array,stage: int,event: Dictionary={}) -> int:
+	if tags.size()<3 or not club in tags: return 0
+	if stage>=0 and stage<3:
+		var pair: Array=[[0,1],[1,2],[0,2]][stage]
+		return 1 if club in [tags[pair[0]],tags[pair[1]]] else 0
+	if stage==3:
+		if event.get("matches",[]).size()>=3:
+			var cup=load("res://scripts/tournaments.gd")
+			return 3 if club in cup.standings(event).slice(0,2) else 0
+		return 3
+	return 0
+
+static func pending_club_fixture(c: Dictionary,p: Dictionary,day: int) -> Dictionary:
+	var club:=str(p.get("career_life",{}).get("club",""))
+	if club.is_empty(): return {}
+	var cups: Dictionary=c.get("tournaments",{})
+	if day<=int(cups.get("last_day",-2147483648)): return {}
+	for event in cups.get("events",[]):
+		if not event is Dictionary or bool(event.get("finished",false)): continue
+		var stage:=day-int(event.get("start",day+1))
+		if stage<0 or stage>=CUP_DAYS: continue
+		var maps:=_cup_maps_for(club,event.get("teams",[]),stage,event)
+		if maps>0: return {"kind":"IN TOURNAMENT","maps":maps}
+	var upcoming:=int(cups.get("next_start",-2147483648))
+	if upcoming!=-2147483648 and day>=upcoming:
+		var cycle:=floori(float(day-upcoming)/CUP_INTERVAL)
+		var stage:=(day-upcoming)%CUP_INTERVAL
+		if stage<CUP_DAYS:
+			_load_clubs()
+			var tags:=entrants(division_tags.get(str(tiers.get(club,"")),[]),int(cups.get("edition",0))+1+cycle)
+			var maps:=_cup_maps_for(club,tags,stage)
+			if maps>0: return {"kind":"IN TOURNAMENT","maps":maps}
+	if not regular_fixture(c,day,club).is_empty(): return {"kind":"TEAM MATCH DAY","maps":1}
+	return {}
+
+static func pending_amateur_maps(c: Dictionary,p: Dictionary,day: int) -> int:
+	var life: Dictionary=p.get("career_life",{})
+	if not str(life.get("club","")).is_empty(): return 0
 	var event: Dictionary=c.get("pro_career",{}).get("amateur_circuit",{}).get("event",{})
-	var reserved: Dictionary=event.get("reserved",{})
 	var id:=str(p.get("id",""))
-	if club.is_empty() and int(event.get("day",-1))==day and reserved.has(id) and str(p.get("career_life",{}).get("mix",""))==str(reserved[id]): return "TEAM MATCH DAY"
-	if amateur_day(p,day):
-		return "TEAM MATCH DAY"
-	var team_plan: Dictionary=c.get("team_life",{}).get("plan",{})
-	if not ignore_team_reservation and int(team_plan.get("day",0))==day and (background or (minute>=990 and minute<int(team_plan.get("ends",{}).get(id,1170)))) and team_plan.get("reserved",{}).has(id): return "TEAM PRACTICE"
-	if not background and minute>=21*60:
-		if club_day(c,p,day+1):
-			return "PREPARING FOR TOURNAMENT"
-		if not club.is_empty() and not regular_fixture(c,day+1,club).is_empty():
-			return "TEAM MATCH DAY"
-		if amateur_day(p,day+1):
-			return "TEAM MATCH DAY"
+	var reserved: Dictionary=event.get("reserved",{})
+	if int(event.get("day",-2147483648))==day and reserved.has(id) and str(life.get("mix",""))==str(reserved[id]):
+		return 3 if int(event.get("round",0))==1 and int(event.get("final_bo",1))==3 else 1
+	return 0
+
+static func _pending_blocks(c: Dictionary,p: Dictionary,day: int,ignore_team_reservation: bool=false) -> Array:
+	var blocks: Array=[]
+	var fixture:=pending_club_fixture(c,p,day)
+	var maps:=int(fixture.get("maps",0))
+	if maps>0:
+		blocks.append({"kind":str(fixture["kind"]),"span":Vector2i(LifeTime.PREP_START,mini(1440,LifeTime.FIXTURE_TIME+maps*100))})
+	var amateur:=pending_amateur_maps(c,p,day)
+	if amateur>0: blocks.append({"kind":"TEAM MATCH DAY","span":Vector2i(LifeTime.PREP_START,mini(1440,LifeTime.FIXTURE_TIME+amateur*100))})
+	var id:=str(p.get("id",""))
+	var plan: Dictionary=c.get("team_life",{}).get("plan",{})
+	if not ignore_team_reservation and int(plan.get("day",0))==day and plan.get("reserved",{}).has(id):
+		# Old saves may have settled sessions but no timed occupation entries.
+		var end:=int(plan.get("ends",{}).get(id,1170))
+		if not bool(plan.get("settled",false)) or LifeTime.entries(p).is_empty():
+			blocks.append({"kind":"TEAM PRACTICE","span":Vector2i(990,mini(1440,end))})
+	return blocks
+
+# One physical owner is occupied even when a different FACEIT account is used.
+static func reserve_activity(p: Dictionary,day: int,minute: int,duration: int,kind: String) -> void:
+	LifeTime.reserve(p,day,minute,duration,kind)
+	if p.is_empty() or duration<=0: return
+	var s:=ledger(p)
+	var end:=LifeTime.stamp(day,minute+duration)
+	if end>=int(s.get("last_end",LifeTime.NONE)):
+		s["last_end"]=end
+		s["until"]=end+15 if day<1 and int(s["until"])==0 else maxi(int(s["until"]),end+15)
+
+static func reserve_roster(c: Dictionary,board: Array,day: int,minute: int,duration: int,kind: String) -> void:
+	var seen: Dictionary={}
+	for row in board:
+		if not row is Dictionary: continue
+		var id:=Accounts.owner_id(str(row.get("id","")))
+		if id.is_empty() or seen.has(id): continue
+		seen[id]=true
+		if id=="you": LifeTime.reserve(c,day,minute,duration,kind)
+		else: reserve_activity(Accounts.owner(c,id),day,minute,duration,kind)
+
+static func commitment(c: Dictionary, p: Dictionary, day: int, minute: int = 0, background: bool = false, ignore_team_reservation: bool = false) -> String:
+	if Injuries.blocked(p,day): return "INJURED"
+	var actual:=LifeTime.status(p,day,minute)
+	if not actual.is_empty(): return actual
+	if Athlete.is_athlete(p):
+		var duty:=Athlete.duty(p,day,minute)
+		if not duty.is_empty(): return duty
+	# Legacy non-clocked callers have no intra-day match starts. Preserve
+	# conservative exclusivity there; normal clocked play uses actual windows.
+	if background:
+		if club_day(c,p,day): return "IN TOURNAMENT"
+		if not str(p.get("career_life",{}).get("club","")).is_empty() and not regular_fixture(c,day,str(p["career_life"]["club"])).is_empty(): return "TEAM MATCH DAY"
+		if pending_amateur_maps(c,p,day)>0 or amateur_day(p,day): return "TEAM MATCH DAY"
+	for block in _pending_blocks(c,p,day,ignore_team_reservation):
+		var span: Vector2i=block["span"]
+		if background or (minute>=span.x and minute<span.y): return str(block["kind"])
 	return ""
 
 static func commitment_for(c: Dictionary, id: String, day: int, minute: int = 0, background: bool = false) -> String:
@@ -552,11 +626,13 @@ static func _schedule_uncached(p: Dictionary,day: int,kind: String) -> Vector2i:
 
 # Forecast of scheduled minutes only: no queue, energy or future result
 # is generated here. Use the same current and previous overnight windows.
-static func forecast_ranked_windows(p: Dictionary,day: int,from_minute: int=0) -> Array:
+static func forecast_ranked_windows(p: Dictionary,day: int,from_minute: int=0,c: Dictionary={}) -> Array:
 	var window:=schedule(p,day)
 	var previous:=schedule(p,maxi(1,day-1))
 	var kind:=category(p)
-	var blocks: Array=[]
+	var blocks: Array=LifeTime.blocks(p,day)
+	if not c.is_empty():
+		for block in _pending_blocks(c,p,day): blocks.append(block["span"])
 	var starter:=day==1 and str(p.get("id","")) in STARTER_IDS and kind not in PRO_KINDS
 	if not starter and not weekend(day) and not Athlete.is_athlete(p):
 		if kind=="STUDENT":

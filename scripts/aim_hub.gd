@@ -290,7 +290,7 @@ static func _club_played_today(c: Dictionary, p: Dictionary, day: int) -> bool:
 
 static func activity_weight(c: Dictionary, p: Dictionary, cup: bool = false, day: int = -2147483648, first_prize: int = 200) -> float:
 	var activity_day := int(c.get("day",1)) if day==-2147483648 else day
-	if p.has("retired_day") or not Activity.commitment(c,p,activity_day,0,true).is_empty():
+	if p.has("retired_day") or Injuries.blocked(p,activity_day):
 		return 0.0
 	var group := activity_group(c,p)
 	var weights := {"GRINDER":1.0,"FREE":0.30,"T3":0.265,"T2":0.125,"T1":0.060} if not cup else {"GRINDER":1.0,"FREE":0.22,"T3":0.095,"T2":0.040,"T1":0.022}
@@ -311,8 +311,6 @@ static func activity_weight(c: Dictionary, p: Dictionary, cup: bool = false, day
 	else:
 		var fatigue := float(Form.ensure(p)["fatigue"])
 		weight *= clampf((70.0-fatigue)/35.0,0.0,1.0)
-		if _club_played_today(c,p,activity_day):
-			weight *= 0.08
 	if not cup:
 		weight *= Activity.daily_mode_interest(p,activity_day,"AIM") if activity_day!=1 else 1.0
 	return clampf(weight,0.0,1.0)

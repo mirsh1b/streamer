@@ -208,6 +208,7 @@ static func _match(c: Dictionary,e: Dictionary,ia: int,ib: int,allow_player: boo
 		var order:=Format.map_order(MAPS,seed)
 		var wins_a:=0
 		var wins_b:=0
+		var elapsed:=0
 		var world = load("res://scripts/faceit_world.gd")
 		for n in range(bo):
 			# Refresh the player's snapshot after each real map; NPC dictionaries
@@ -225,14 +226,18 @@ static func _match(c: Dictionary,e: Dictionary,ia: int,ib: int,allow_player: boo
 			var lobby: Dictionary={"ours":ours,"theirs":theirs,"our_avg":average(ours),"enemy_avg":average(theirs),"chemistry_official":true}
 			Chemistry.freeze(c,lobby,day)
 			var result: Dictionary=load("res://scripts/match_simulator.gd").new().simulate_match(c,map_name,map_seed,lobby)
+			var duration:=Activity.LifeTime.map_minutes(result["rounds"].size())
+			Activity.reserve_roster(c,result["scoreboard"],day,TIME+elapsed,duration,"TEAM MATCH DAY")
+			elapsed+=duration
 			_settle(c,e,ia,ib,ours,theirs,result,day,map_seed)
 			var won:=bool(result["won"])
 			wins_a+=int(won)
 			wins_b+=int(not won)
 			var score: String="%d:%d"%[int(result["our_score"]),int(result["enemy_score"])]
-			row["maps"].append({"map":map_name,"score":score,"winner":ia if won else ib,"scoreboard":result["scoreboard"].duplicate(true)})
+			row["maps"].append({"map":map_name,"score":score,"winner":ia if won else ib,"scoreboard":result["scoreboard"].duplicate(true),"duration_minutes":duration})
 			row["participants"]=result["scoreboard"].map(func(p):return str(p["id"]))
 			if Format.series_done(wins_a,wins_b,bo): break
+		row["duration_minutes"]=elapsed
 		row["kind"]="PLAYED"
 		row["map"]=str(row["maps"][0]["map"]) if bo==1 else ""
 		row["score"]=str(row["maps"][0]["score"]) if bo==1 else "%d:%d"%[wins_a,wins_b]

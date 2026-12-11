@@ -198,6 +198,7 @@ static func advance(c: Dictionary,day: int,allow_human: bool,tree: SceneTree=nul
 	if int(p.get("day",0))!=day or bool(p.get("settled",false)): return {}
 	p["settled"]=true
 	var world=load("res://scripts/faceit_world.gd")
+	var activity=load("res://scripts/npc_activity.gd")
 	var live: Array=world.live_ids(c)
 	var human_result: Dictionary={}
 	for session in p["sessions"]:
@@ -227,6 +228,9 @@ static func advance(c: Dictionary,day: int,allow_human: bool,tree: SceneTree=nul
 						if credit>0.0: Roles.train(Roles.player_data(c) if id=="you" else person,role,0.9*Attr.practice_quality(person)*credit/float(Attr.SOURCE_UNITS["ROLE"]))
 					Form.update(person,"TRAIN",day,1.0,false,24,id!="you",480,90)
 					Adaptive.practice(person,day,90)
+					if id=="you": activity.LifeTime.reserve(c,day,TIME,90,"TEAM PRACTICE")
+					else: activity.reserve_activity(person,day,TIME,90,"TEAM PRACTICE")
+					p["ends"][id]=TIME+90
 				remember(c,t,day,"TRAIN","90 min")
 				AccountSuspicion.team_conversation(c,t["ids"],"practice:%s:%d"%[str(t["key"]),day],day)
 			if human: human_result={"kind":"TRAIN","minutes":90}
@@ -244,7 +248,10 @@ static func advance(c: Dictionary,day: int,allow_human: bool,tree: SceneTree=nul
 			load("res://scripts/club_market.gd").prepare_lobby(lobby,map_name)
 			Chemistry.freeze(c,lobby,day)
 			var result: Dictionary=load("res://scripts/match_simulator.gd").new().simulate_match(c if human else {},map_name,seed,lobby)
+			var duration: int=activity.LifeTime.map_minutes(result["rounds"].size())
+			activity.reserve_roster(c,result["scoreboard"],day,TIME,duration,"TEAM PRACTICE")
 			for row in result["scoreboard"]:
+				p["ends"][str(row["id"])]=TIME+duration
 				var id:=str(row["id"])
 				var person: Dictionary=c if id=="you" else A.owner(c,id)
 				var won: bool=bool(result["won"])==(int(row["team"])==0)
@@ -256,5 +263,5 @@ static func advance(c: Dictionary,day: int,allow_human: bool,tree: SceneTree=nul
 			remember(c,teams[1],day,"SCRIM","%s · %d:%d"%[map_name,result["enemy_score"],result["our_score"]],scrim_report(result,1,str(teams[0]["key"])))
 			for t in teams:
 				AccountSuspicion.team_conversation(c,t["ids"],"scrim:%s:%d"%[str(t["key"]),day],day)
-			if human: human_result={"kind":"SCRIM","minutes":60,"map":map_name,"score":"%d:%d"%[result["our_score"],result["enemy_score"]]}
+			if human: human_result={"kind":"SCRIM","minutes":duration,"map":map_name,"score":"%d:%d"%[result["our_score"],result["enemy_score"]]}
 	return human_result

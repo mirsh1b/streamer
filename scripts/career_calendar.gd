@@ -15,6 +15,7 @@ const Pro = preload("res://scripts/pro_career.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
 const AmateurCircuit = preload("res://scripts/amateur_circuit.gd")
 const TeamLife = preload("res://scripts/team_life.gd")
+const LifeTime = preload("res://scripts/life_activity_time.gd")
 const Cups = preload("res://scripts/tournaments.gd")
 const Awards = preload("res://scripts/annual_awards.gd")
 const Aim = preload("res://scripts/aim_hub.gd")
@@ -121,6 +122,7 @@ static func reason(c: Dictionary, kind: String, cup: bool = false) -> String:
 		return "FACEIT matchmaking suspended."
 	var s := state(c)
 	var minute := int(s["minute"])
+	if not LifeTime.status(c,int(c.get("day",1)),minute).is_empty(): return "Finish the current activity first."
 	var duration := TRAIN_MINUTES if kind == "TRAINING" else (REST_MINUTES if kind == "REST" else MATCH_RESERVE)
 	var cost := TRAIN_ENERGY if kind == "TRAINING" else (0 if kind == "REST" else MATCH_ENERGY)
 	if kind == "AIM_DUEL":
@@ -225,9 +227,10 @@ static func fatigue_label(c: Dictionary) -> String:
 		return "MODERATE FATIGUE"
 	return "FRESH"
 
-static func record(c: Dictionary, activity: String, start: String, detail: String = "") -> void:
+static func record(c: Dictionary, activity: String, start: String, detail: String = "", end_at: int=LifeTime.NONE) -> void:
 	var history: Array = state(c)["history"]
-	history.push_front({"activity": activity, "start": start, "end": stamp(c), "day": int(c["day"]), "detail": detail})
+	var finish:=stamp(c) if end_at==LifeTime.NONE else "%s  %s"%[date_text(floori(float(end_at)/1440.0)+1),clock_text(posmod(end_at,1440))]
+	history.push_front({"activity": activity, "start": start, "end": finish, "day": int(c["day"]), "detail": detail})
 	while history.size() > 100:
 		history.pop_back()
 
@@ -245,11 +248,15 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 	var frame_started := Time.get_ticks_usec()
 	var aim_window_day := -1
 	var aim_windows: Array = []
-	while remaining > 0:
-		# Stop only between fully settled calendar segments, never mid-transaction.
-		if stop_requested.is_valid() and bool(stop_requested.call()): break
+	var forced_until:=LifeTime.latest_end(c)
+	while remaining>0 or forced_until>LifeTime.stamp(int(c["day"]),int(s["minute"])):
 		var minute := int(s["minute"])
-		var step := mini(remaining, 1440 - minute)
+		var at:=LifeTime.stamp(int(c["day"]),minute)
+		var forced:=forced_until>at
+		# A settled scheduled match cannot be cancelled halfway through its clock time.
+		if not forced and stop_requested.is_valid() and bool(stop_requested.call()): break
+		var step := mini(maxi(remaining,forced_until-at),1440-minute)
+		if forced: step=mini(step,forced_until-at)
 		if minute < CUP_TIME:
 			step = mini(step, CUP_TIME - minute)
 		# A long skip must hit exact registration/open/close times rather than
@@ -276,7 +283,7 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 		if not npc_only:
 			s["awake_minutes"] = mini(4320,int(s["awake_minutes"])+step)
 			sync_sleep_debt(c)
-		remaining -= step
+		remaining = maxi(0,remaining-step)
 		if int(s["minute"]) == CUP_TIME:
 			var evening_started := Time.get_ticks_usec()
 			var start := stamp(c)
@@ -284,15 +291,13 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			var amateur_reserve := AmateurCircuit.player_reserve(c,int(c["day"]))
 			var reserve := Cups.player_reserve(c, int(c["day"])) + amateur_reserve
 			var regular := not Cups.Activity.regular_fixture(c,int(c["day"])).is_empty()
-			var allowed := not npc_only and not occupied and not Injuries.blocked(c,int(c["day"])) and reserve > 0 and int(s["energy"]) >= MATCH_ENERGY * reserve and float(Form.ensure(c)["fatigue"]) + 12.0 * float(maxi(0, reserve - 1)) < FATIGUE_LIMIT
+			var allowed := not npc_only and not occupied and forced_until<=LifeTime.stamp(int(c["day"]),CUP_TIME) and not Injuries.blocked(c,int(c["day"])) and reserve > 0 and int(s["energy"]) >= MATCH_ENERGY * reserve and float(Form.ensure(c)["fatigue"]) + 12.0 * float(maxi(0, reserve - 1)) < FATIGUE_LIMIT
 			if tree!=null:
 				await Cups.advance(c,allowed,tree)
 			else:
 				Cups.advance(c, allowed)
 			var club_us := Time.get_ticks_usec()-evening_started
 			var amateur_started := Time.get_ticks_usec()
-			var amateur_event := AmateurCircuit.current(c)
-			var amateur_occupied: Array = amateur_event.get("reserved",{}).keys() if int(amateur_event.get("day",-1))==int(c["day"]) else []
 			var amateur_played := AmateurCircuit.advance(c,allowed)
 			var amateur_us := Time.get_ticks_usec()-amateur_started
 			if not profile.is_empty():
@@ -306,22 +311,13 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 				add_energy(c, -MATCH_ENERGY * played)
 				s["matches"] = int(s["matches"]) + played
 				mark_activity(c,"MATCH",played)
-				s["awake_minutes"] = mini(4320,int(s["awake_minutes"])+60*played)
-				sync_sleep_debt(c)
 				s["matches_since_break"] = int(s["matches_since_break"]) + played
-				if live_progress.is_valid():
-					if tree != null:
-						await live_progress.call((int(c["day"])-1)*1440+int(s["minute"]),60*played,excluded+amateur_occupied)
-					else:
-						live_progress.call((int(c["day"])-1)*1440+int(s["minute"]),60*played,excluded+amateur_occupied)
-				next_minute = int(s["minute"]) + 60 * played
-				s["minute"] = mini(next_minute, 1439)
-				record(c, "AMATEUR CUP" if amateur_played>0 else ("OFFICIAL" if regular else "CLUB TOURNAMENT"), start, "%d maps" % played)
-				remaining = maxi(0, remaining - 60 * played)
+				forced_until=maxi(forced_until,LifeTime.latest_end(c))
+				record(c,"AMATEUR CUP" if amateur_played>0 else ("OFFICIAL" if regular else "CLUB TOURNAMENT"),start,"%d maps"%played,forced_until)
 			elif reserve > 0 and (not allowed or amateur_reserve>0):
 				record(c, "MISSED AMATEUR CUP" if amateur_reserve>0 else "MISSED CLUB MATCH", start, "Forfeit" if amateur_reserve>0 else "Substitute played")
 			var session_kind:=TeamLife.scheduled(c,int(c["day"]))
-			var session_allowed:=not npc_only and not occupied and played==0 and not Injuries.blocked(c,int(c["day"])) and float(Form.ensure(c)["fatigue"])<FATIGUE_LIMIT
+			var session_allowed:=not npc_only and not occupied and forced_until<=LifeTime.stamp(int(c["day"]),CUP_TIME) and played==0 and not Injuries.blocked(c,int(c["day"])) and float(Form.ensure(c)["fatigue"])<FATIGUE_LIMIT
 			if session_kind=="TRAIN": session_allowed=session_allowed and int(s["energy"])>=TRAIN_ENERGY and maxi(int(s["training"]),recent_count(c,"TRAIN"))<MAX_TRAINING and Attributes.remaining_practice(c)>0.00001
 			elif session_kind=="SCRIM": session_allowed=session_allowed and int(s["energy"])>=MATCH_ENERGY
 			var team_result: Dictionary={}
@@ -338,16 +334,8 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 					s["matches"]=int(s["matches"])+1
 					s["matches_since_break"]=int(s["matches_since_break"])+1
 					mark_activity(c,"MATCH")
-				s["awake_minutes"]=mini(4320,int(s["awake_minutes"])+duration)
-				sync_sleep_debt(c)
-				if live_progress.is_valid():
-					var reserved: Array=TeamLife.state(c)["plan"].get("reserved",{}).keys()
-					if tree!=null: await live_progress.call((int(c["day"])-1)*1440+int(s["minute"]),duration,excluded+reserved)
-					else: live_progress.call((int(c["day"])-1)*1440+int(s["minute"]),duration,excluded+reserved)
-				next_minute=int(s["minute"])+duration
-				s["minute"]=mini(next_minute,1439)
-				record(c,"TEAM PRACTICE" if training else "TEAM SCRIM",start,"%d min"%duration if training else str(team_result.get("map",""))+" · "+str(team_result.get("score","")))
-				remaining=maxi(0,remaining-duration)
+				forced_until=maxi(forced_until,LifeTime.latest_end(c))
+				record(c,"TEAM PRACTICE" if training else "TEAM SCRIM",start,"%d min"%duration if training else str(team_result.get("map",""))+" · "+str(team_result.get("score","")),forced_until)
 		# Simulate a bounded number of independent ranked NPC duels once per day.
 		for aim_minute in aim_windows:
 			if minute<int(aim_minute) and int(s["minute"])>=int(aim_minute):

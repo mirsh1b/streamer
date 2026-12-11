@@ -120,6 +120,7 @@ static func _series(c: Dictionary, event: Dictionary, a: String, b: String, day:
 	var wins_b := 0
 	var round_diff := 0
 	var maps: Array = []
+	var elapsed := 0
 	var target := 2 if is_final else 1
 	while wins_a < target and wins_b < target:
 		if not maps.is_empty():
@@ -139,6 +140,10 @@ static func _series(c: Dictionary, event: Dictionary, a: String, b: String, day:
 		var a_score := int(result["our_score"])
 		var b_score := int(result["enemy_score"])
 		var board: Array = result["scoreboard"]
+		var duration:=Activity.LifeTime.map_minutes(result["rounds"].size())
+		var kind: String="TEAM MATCH DAY" if bool(event.get("regular",false)) else "IN TOURNAMENT"
+		Activity.reserve_roster(c,board,day,Activity.LifeTime.FIXTURE_TIME+elapsed,duration,kind)
+		elapsed+=duration
 		ProStats.record(c,result,day,a,b,str(event["tier"]),str(event["name"]),ours,theirs)
 		var regular := bool(event.get("regular",false))
 		if not player_tag.is_empty():
@@ -164,9 +169,9 @@ static func _series(c: Dictionary, event: Dictionary, a: String, b: String, day:
 		wins_a += int(a_score > b_score)
 		wins_b += int(b_score > a_score)
 		round_diff += a_score - b_score
-		maps.append({"map": map_name, "a": a_score, "b": b_score, "engine_version": result["engine_version"], "round_count": result["rounds"].size(), "overtime_rules_version":int(result.get("overtime_rules_version",2)), "rating_model_version":int(result.get("rating_model_version",1))})
+		maps.append({"map": map_name, "a": a_score, "b": b_score, "engine_version": result["engine_version"], "round_count": result["rounds"].size(), "duration_minutes":duration, "overtime_rules_version":int(result.get("overtime_rules_version",2)), "rating_model_version":int(result.get("rating_model_version",1))})
 	var winner := a if wins_a > wins_b else b
-	return {"day": day, "a": a, "b": b, "a_maps": wins_a, "b_maps": wins_b, "maps": maps, "winner": winner, "round_diff": round_diff, "final": is_final, "player_tag": player_tag}
+	return {"day": day, "a": a, "b": b, "a_maps": wins_a, "b_maps": wins_b, "maps": maps, "winner": winner, "round_diff": round_diff, "final": is_final, "player_tag": player_tag, "duration_minutes":elapsed}
 
 static func _record(s: Dictionary, event: Dictionary, match_data: Dictionary) -> void:
 	event["matches"].append(match_data)

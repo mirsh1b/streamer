@@ -501,8 +501,6 @@ static func target_load(server: int, at: int) -> int:
 # the evening before a tournament can be used for a short warm-up.
 static func pro_window(c: Dictionary,p: Dictionary,day: int) -> Vector2i:
 	if camp_for(c,p,day): return Vector2i(19*60,21*60)
-	if Activity.club_day(c,p,day+1):
-		return Vector2i(19*60,20*60)
 	var offset := _personal_choice(p,"dm-time-offset",31)+Activity.life_roll(p,day,"pro-dm-jitter",61)-30
 	var habit := _personal_choice(p,"dm-pro-habit",3)
 	if Activity.life_roll(p,day,"pro-dm-change")<14:
@@ -659,8 +657,6 @@ static func _departure_bucket(c: Dictionary,p: Dictionary,at: int,busy_index: Va
 	var day := floori(float(at)/1440.0)+1
 	var minute := posmod(at,1440)
 	var desired := session_duration(p,at)
-	if Activity.category(p) in Activity.PRO_KINDS and Activity.club_day(c,p,day+1):
-		desired=mini(desired,30)
 	var minimum := 15 if desired<30 else 25
 	var remaining := NPC_DM_LIMIT-npc_minutes(p,day)
 	var fatigue_room := floori(maxf(0.0,60.0-Activity.available_fatigue(p,day,minute))/0.16)
