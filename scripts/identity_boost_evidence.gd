@@ -37,7 +37,10 @@ static func _has_stamped_account(stamps: Dictionary,event: String,uid: String) -
 		if stamp is Dictionary and stamp.get("account_uid")==uid: return true
 	return false
 
-static func observations(c: Dictionary, observer: String, uid: String, history_rows: Array, day: int, decoded: Dictionary={}) -> Array:
+static func observations(c: Dictionary, observer: String, uid: String, history_rows: Array, day: int) -> Array:
+	return _observations(c,observer,uid,history_rows,day,{})
+
+static func _observations(c: Dictionary, observer: String, uid: String, history_rows: Array, day: int, decoded: Dictionary) -> Array:
 	if uid.is_empty() or observer.is_empty() or day<1: return []
 	var cards: Array=[]
 	var seen := {}
@@ -123,7 +126,7 @@ static func _merged(c: Dictionary, observer: String, uid: String, history_rows: 
 		combined.append(row)
 	# Actual event-time observations take precedence over a later reconstruction.
 	# Recompute only legacy encounters that were not captured by the new writer.
-	for row in observations(c,observer,uid,history,day,decoded):
+	for row in _observations(c,observer,uid,history,day,decoded):
 		var id:=_match_id(row["event"])
 		if id.is_empty() or captured.has(id): continue
 		row["event"]="ranked:"+id
