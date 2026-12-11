@@ -7,6 +7,18 @@ const Snapshot = preload("res://scripts/news_event_snapshot.gd")
 func _initialize() -> void:
 	call_deferred("_run")
 
+func _select_filter(body: Control,key: String) -> void:
+	if key=="FRONT":
+		(body.find_child("NewsFilter_FRONT",true,false) as Button).pressed.emit()
+		return
+	for menu in body.find_children("NewsFilterMenu_*","MenuButton",true,false):
+		var popup := (menu as MenuButton).get_popup()
+		for i in range(popup.item_count):
+			if popup.get_item_metadata(i)==key:
+				popup.id_pressed.emit(popup.get_item_id(i))
+				return
+	assert(false,"Missing news filter "+key)
+
 func _run() -> void:
 	var c := {"day":12,"elo":1010,"matches":1,"faceit_players":[{"id":"friend","name":"Friend"},{"id":"stranger","name":"Stranger"}],"faceit_social":{"friends":["friend"]},"match_archive":[{"number":1,"day":12,"elo":1010,"delta":25,"kills":30,"deaths":10,"assists":3,"map":"MIRAGE","score":"13:6","won":true}],"player_mail":{"messages":[{"id":1,"kind":"INFO","subject":"WELCOME_MAIL"},{"id":2,"kind":"OFFER","subject":"CONTRACT_OFFER","day":12,"expires":15,"sender":"Club"}]},"club_market":{"news":[{"day":11,"id":"friend","kind":"SIGN","from":"FREE","to":"Club"},{"day":11,"id":"stranger","kind":"TRANSFER","from":"A","to":"B"}]},"living_world":{"events":[{"day":11,"id":"friend","text":"Friend: FREE → Club"},{"day":10,"id":"friend","text":"Friend switched role to AWP."}]}}
 	var before := c.duplicate(true)
@@ -59,10 +71,18 @@ func _run() -> void:
 	var body: Control = game.get("page_container")
 	assert(game.get("active_page")=="NEWS" and body.find_child("PersonalNews",true,false)!=null)
 	assert(not (game.get("page_scroll") as ScrollContainer).get_h_scroll_bar().visible)
-	for key in ["PERSONAL","CONTACTS","SCENE","ALL"]:
-		var filter := body.find_child("NewsFilter_"+key,true,false) as Button
-		assert(filter!=null)
-		filter.pressed.emit()
+	var toolbar := body.find_child("NewsFilterToolbar",true,false) as HFlowContainer
+	assert(toolbar!=null and toolbar.size.y<=68.0,"Compact news toolbar at 1280x720")
+	var keys := ["FRONT"]
+	for menu in body.find_children("NewsFilterMenu_*","MenuButton",true,false):
+		var popup := (menu as MenuButton).get_popup()
+		for i in range(popup.item_count):
+			var id := str(popup.get_item_metadata(i))
+			assert(not keys.has(id),"Duplicate filter")
+			keys.append(id)
+	assert(keys.size()==15,"All original news filters must remain reachable")
+	for key in ["FRONT","STREAMERS","FACEIT_RECORDS","PRO_RECORDS","DM_RECORDS","AIM_NEWS","TRANSFERS","UPDATES","PERSONAL","CONTACTS","SCENE","ALL"]:
+		_select_filter(body,key)
 		await process_frame
 		assert(game.get_meta("news_filter")==key)
 	var search := body.find_child("NewsSearch",true,false) as LineEdit
@@ -75,13 +95,10 @@ func _run() -> void:
 	clear.pressed.emit()
 	await process_frame
 	assert(body.find_child("NewsHero",true,false)!=null and game.get_meta("news_query")=="")
-	var archive_tab := body.find_child("NewsFilter_ARCHIVE",true,false) as Button
-	assert(archive_tab!=null)
-	archive_tab.pressed.emit()
+	_select_filter(body,"ARCHIVE")
 	await process_frame
 	assert(game.get_meta("news_filter")=="ARCHIVE")
-	var all_tab := body.find_child("NewsFilter_ALL",true,false) as Button
-	all_tab.pressed.emit()
+	_select_filter(body,"ALL")
 	await process_frame
 	var layout := body.find_child("NewsroomLayout",true,false)
 	assert(layout is HBoxContainer)
@@ -106,8 +123,7 @@ func _run() -> void:
 	bookmark.pressed.emit()
 	await process_frame
 	assert(Journal.saved(career,key))
-	var saved_tab := body.find_child("NewsFilter_SAVED",true,false) as Button
-	saved_tab.pressed.emit()
+	_select_filter(body,"SAVED")
 	await process_frame
 	assert(News.collect(career,"SAVED").size()==1)
 	var details := body.find_child("NewsDetails",true,false) as Button
@@ -121,12 +137,10 @@ func _run() -> void:
 	for dialog in game.find_children("*","AcceptDialog",false,false):
 		dialog.hide()
 		dialog.queue_free()
-	var unread := body.find_child("NewsFilter_UNREAD",true,false) as Button
-	unread.pressed.emit()
+	_select_filter(body,"UNREAD")
 	await process_frame
 	assert(News.collect(career,"UNREAD").all(func(row): return row["key"]!=key))
-	var all := body.find_child("NewsFilter_ALL",true,false) as Button
-	all.pressed.emit()
+	_select_filter(body,"ALL")
 	await process_frame
 	var next := body.find_child("NewsNext",true,false) as Button
 	if next!=null:

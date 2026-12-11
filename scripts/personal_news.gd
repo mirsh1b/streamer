@@ -14,6 +14,9 @@ const GREEN := Color("#98dd91")
 const Data = preload("res://scripts/personal_news_data.gd")
 const Design = preload("res://scripts/cyber_design.gd")
 const PAGE_SIZE := 10
+const TOPIC_FILTERS := ["STREAMERS","FACEIT_RECORDS","PRO_RECORDS","DM_RECORDS","AIM_NEWS","TRANSFERS","UPDATES"]
+const SCOPE_FILTERS := ["PERSONAL","CONTACTS","SCENE","ALL"]
+const JOURNAL_FILTERS := ["UNREAD","SAVED","ARCHIVE"]
 const ClubData = preload("res://scripts/game_data.gd")
 static var _club_names: Dictionary = {}
 
@@ -536,10 +539,62 @@ static func _feed_row(ui,parent: Control,preview: Control,row: Dictionary,group:
 		for other in group.get_buttons(): other.set_pressed_no_signal(other==button)
 		_preview(ui,preview,row))
 
+static func _choose_filter(ui,key: String) -> void:
+	if str(ui.get_meta("news_filter","FRONT"))==key: return
+	ui.set_meta("news_filter",key)
+	ui.set_meta("news_page",0)
+	ui.set_meta("news_selected","")
+	ui._show_page("NEWS")
+
+# One control per group, with the selected filter visible on the button.
+# Keep the original mutually exclusive filter keys and their full menu labels.
+static func _short_filter(ui,key: String) -> String:
+	match key:
+		"FACEIT_RECORDS": return "FACEIT"
+		"DM_RECORDS": return "DM"
+		"PRO_RECORDS": return _t(ui,"Про-сцена","Pro scene")
+		"UPDATES": return _t(ui,"Патчи CS2","CS2 patches")
+		"AIM_NEWS": return "AIM"
+		"SAVED": return _t(ui,"Сохранённые","Saved")
+		"PERSONAL": return _t(ui,"Моя карьера","My career")
+		_: return _category(ui,key).capitalize()
+
+static func _compact_action(button: Button,active: bool=false) -> void:
+	Design.action(button,active)
+	button.custom_minimum_size.y=28
+	button.add_theme_font_size_override("font_size",12)
+	button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	for state in ["normal","hover","pressed","hover_pressed","disabled","focus"]:
+		var source := button.get_theme_stylebox(state) as StyleBoxFlat
+		if source==null: continue
+		var compact := source.duplicate() as StyleBoxFlat
+		compact.content_margin_top=3
+		compact.content_margin_bottom=3
+		compact.content_margin_left=8
+		compact.content_margin_right=8
+		button.add_theme_stylebox_override(state,compact)
+
+static func _filter_menu(ui,parent: Control,id: String,caption: String,keys: Array,selected: String) -> void:
+	var menu := MenuButton.new()
+	menu.name="NewsFilterMenu_"+id
+	menu.text=(_short_filter(ui,selected) if selected in keys else caption)+"  ▾"
+	menu.tooltip_text=_category(ui,selected) if selected in keys else caption
+	menu.focus_mode=Control.FOCUS_ALL
+	_compact_action(menu,selected in keys)
+	parent.add_child(menu)
+	var popup := menu.get_popup()
+	for i in range(keys.size()):
+		var key := str(keys[i])
+		popup.add_radio_check_item(_category(ui,key),i)
+		popup.set_item_metadata(i,key)
+		popup.set_item_checked(i,key==selected)
+	popup.id_pressed.connect(func(index: int):
+		if index>=0 and index<keys.size(): _choose_filter(ui,str(keys[index])))
+
 static func build(ui,parent: Control) -> void:
 	var root := VBoxContainer.new()
 	root.name = "PersonalNews"
-	root.add_theme_constant_override("separation",8)
+	root.add_theme_constant_override("separation",5)
 	parent.add_child(root)
 	var account := primary(ui.career)
 	var header := HFlowContainer.new()
@@ -548,42 +603,48 @@ static func build(ui,parent: Control) -> void:
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	heading.add_theme_constant_override("separation",0)
 	header.add_child(heading)
-	heading.add_child(ui._label("NEXT ROUND  /  NEWSROOM",11,Design.CYAN,true))
-	heading.add_child(ui._label(_t(ui,"Новостная лента","Newsroom"),27,ui.TEXT,true))
+	heading.add_child(ui._label(_t(ui,"Новостная лента","Newsroom"),22,ui.TEXT,true))
 	header.add_child(ui._label(_t(ui,"День %d  ·  %d ELO","Day %d  ·  %d ELO")%[int(ui.career.get("day",1)),int(account.get("elo",650))],15,Design.MUTED,true))
 	var filter := str(ui.get_meta("news_filter","FRONT"))
 	if not filter in Data.TOPICS+["ALL","PERSONAL","CONTACTS","SCENE","UPDATES","SAVED","UNREAD","ARCHIVE"]: filter = "FRONT"
-	var navigation: VBoxContainer = ui._card(root,"","",0)
-	for keys in [["FRONT","STREAMERS","FACEIT_RECORDS","PRO_RECORDS","DM_RECORDS","AIM_NEWS","TRANSFERS","UPDATES"],["PERSONAL","CONTACTS","SCENE","ALL","UNREAD","SAVED","ARCHIVE"]]:
-		var bar := HFlowContainer.new()
-		bar.add_theme_constant_override("h_separation",6)
-		navigation.add_child(bar)
-		for key in keys:
-			var button: Button = ui._button(_category(ui,key),func():
-				ui.set_meta("news_filter",key)
-				ui.set_meta("news_page",0)
-				ui.set_meta("news_selected","")
-				ui._show_page("NEWS"),filter==key)
-			button.name = "NewsFilter_"+key
-			button.custom_minimum_size.y=34
-			bar.add_child(button)
-	var subtitles := {"FRONT":_t(ui,"Главные события карьеры и мира CS2. Без потока рядовых результатов.","Important career and CS2 stories without routine results."),"STREAMERS":_t(ui,"Личные записи EvilArthas и игровые дневники стримеров.","EvilArthas posts and simulated streamer match diaries."),"FACEIT_RECORDS":_t(ui,"Выдающиеся результаты завершённых матчей · от 35 фрагов.","Standout completed matches · 35+ kills."),"PRO_RECORDS":_t(ui,"Официальные карты, чемпионаты и рейтинги.","Official maps, championships and rankings."),"DM_RECORDS":_t(ui,"Итоги сезонов и лидеры накопленной статистики.","Season results and cumulative career leaders."),"AIM_NEWS":_t(ui,"Завершённые дуэли с крупной победой · 13:0–13:4.","Completed dominant duels · 13:0–13:4.")}
-	var section: Label = ui._label(_category(ui,filter),19,ui.TEXT,true)
-	root.add_child(section)
-	if subtitles.has(filter):
-		var sub: Label = ui._label(str(subtitles[filter]),13,Design.MUTED,false)
-		sub.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-		root.add_child(sub)
-	var query := str(ui.get_meta("news_query",""))
+	var navigation := PanelContainer.new()
+	navigation.name="NewsCompactNavigation"
+	navigation.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var nav_skin := UI.surface(Color("#131f2e"),Color("#30465e"),6)
+	nav_skin.content_margin_left=6
+	nav_skin.content_margin_right=6
+	nav_skin.content_margin_top=5
+	nav_skin.content_margin_bottom=5
+	navigation.add_theme_stylebox_override("panel",nav_skin)
+	root.add_child(navigation)
 	var tools := HFlowContainer.new()
-	root.add_child(tools)
+	tools.name="NewsFilterToolbar"
+	tools.add_theme_constant_override("h_separation",5)
+	tools.add_theme_constant_override("v_separation",4)
+	navigation.add_child(tools)
+	var front: Button=ui._button(_t(ui,"Главное","Top stories"),func(): _choose_filter(ui,"FRONT"),filter=="FRONT")
+	front.name="NewsFilter_FRONT"
+	_compact_action(front,filter=="FRONT")
+	tools.add_child(front)
+	_filter_menu(ui,tools,"TOPIC",_t(ui,"Темы","Topics"),TOPIC_FILTERS,filter)
+	_filter_menu(ui,tools,"SCOPE",_t(ui,"Лента","Feed"),SCOPE_FILTERS,filter)
+	_filter_menu(ui,tools,"JOURNAL",_t(ui,"Закладки","Library"),JOURNAL_FILTERS,filter)
+	var subtitles := {"FRONT":_t(ui,"Главные события карьеры и мира CS2. Без потока рядовых результатов.","Important career and CS2 stories without routine results."),"STREAMERS":_t(ui,"Личные записи EvilArthas и игровые дневники стримеров.","EvilArthas posts and simulated streamer match diaries."),"FACEIT_RECORDS":_t(ui,"Выдающиеся результаты завершённых матчей · от 35 фрагов.","Standout completed matches · 35+ kills."),"PRO_RECORDS":_t(ui,"Официальные карты, чемпионаты и рейтинги.","Official maps, championships and rankings."),"DM_RECORDS":_t(ui,"Итоги сезонов и лидеры накопленной статистики.","Season results and cumulative career leaders."),"AIM_NEWS":_t(ui,"Завершённые дуэли с крупной победой · 13:0–13:4.","Completed dominant duels · 13:0–13:4.")}
+	var query := str(ui.get_meta("news_query",""))
 	var search := LineEdit.new()
 	search.name = "NewsSearch"
 	search.placeholder_text = _t(ui,"Поиск игроков, команд, событий…","Search players, teams, events…")
 	search.tooltip_text = _t(ui,"Поиск по всем сохранённым событиям категории, включая архив.","Search all retained stories in this category, including archive.")
 	search.max_length = 80
 	search.text = query
-	search.custom_minimum_size = Vector2(220,32)
+	search.custom_minimum_size = Vector2(170,28)
+	search.add_theme_font_size_override("font_size",12)
+	var search_skin := UI.surface(Color("#0e1928"),Color("#30465e"),5)
+	search_skin.content_margin_left=8
+	search_skin.content_margin_right=8
+	search_skin.content_margin_top=3
+	search_skin.content_margin_bottom=3
+	search.add_theme_stylebox_override("normal",search_skin)
 	search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tools.add_child(search)
 	var submit := func(value: String):
@@ -594,11 +655,13 @@ static func build(ui,parent: Control) -> void:
 	search.text_submitted.connect(submit)
 	var search_button: Button = ui._button(_t(ui,"Найти","Find"),func(): submit.call(search.text),false)
 	search_button.name = "NewsSearchSubmit"
+	_compact_action(search_button)
 	tools.add_child(search_button)
 	if not query.is_empty():
 		var clear: Button = ui._button("×",func(): submit.call(""),false)
 		clear.name = "NewsSearchClear"
 		clear.custom_minimum_size.x = 28
+		_compact_action(clear)
 		tools.add_child(clear)
 	var rows := collect(ui.career,filter) if query.is_empty() else Data.collect(ui.career,filter,_matches_query.bind(ui,query))
 	rows.sort_custom(Data._sort)
@@ -608,7 +671,18 @@ static func build(ui,parent: Control) -> void:
 	var visible := rows.slice(page*PAGE_SIZE,(page+1)*PAGE_SIZE)
 	var unread := 0
 	for row in rows: unread += int(not Data.read(ui.career,str(row["key"])))
-	tools.add_child(ui._label(_t(ui,"%d событий · %d новых","%d stories · %d unread")%[rows.size(),unread],12,Design.MUTED,false))
+	var summary := HFlowContainer.new()
+	summary.name="NewsCompactSummary"
+	summary.add_theme_constant_override("h_separation",8)
+	summary.add_theme_constant_override("v_separation",3)
+	root.add_child(summary)
+	var section: Label=ui._label(_category(ui,filter),14,Design.CYAN,true)
+	section.tooltip_text=str(subtitles.get(filter,_category(ui,filter)))
+	summary.add_child(section)
+	var count_label: Label=ui._label(_t(ui,"%d событий · %d новых","%d stories · %d unread")%[rows.size(),unread],12,Design.MUTED,false)
+	count_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	count_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	summary.add_child(count_label)
 	var notice := str(ui.get_meta("news_notice",""))
 	if not notice.is_empty(): root.add_child(ui._label(notice,12,ORANGE,false))
 	var read_all: Button = ui._button(_t(ui,"Прочитать страницу","Mark page read"),func():
@@ -617,7 +691,8 @@ static func build(ui,parent: Control) -> void:
 		ui._show_page("NEWS"),false)
 	read_all.name = "NewsReadAll"
 	read_all.disabled = rows.is_empty() or ui.match_busy or ui.activity_busy or ui.planner_running
-	tools.add_child(read_all)
+	_compact_action(read_all)
+	summary.add_child(read_all)
 	if visible.is_empty():
 		ui.set_meta("news_selected","")
 		var title := _t(ui,"Ничего не найдено","No results") if not query.is_empty() else _t(ui,"Пока нет событий","No events yet")
@@ -637,7 +712,7 @@ static func build(ui,parent: Control) -> void:
 	var feed: VBoxContainer = ui._card(left,_t(ui,"СОБЫТИЯ","STORIES"),"",0)
 	var scroll := ScrollContainer.new()
 	scroll.name = "PersonalNewsList"
-	var available_height := clampf(ui.get_viewport_rect().size.y-340.0,240.0,720.0)
+	var available_height := clampf(ui.get_viewport_rect().size.y-270.0,240.0,720.0)
 	scroll.custom_minimum_size.y = minf(available_height,maxf(110.0,visible.size()*82.0+35.0)) if wide else minf(420.0,maxf(160.0,visible.size()*82.0+35.0))
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	feed.add_child(scroll)
