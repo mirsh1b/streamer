@@ -500,13 +500,14 @@ static func decorate(words: Dictionary,p: Dictionary,voice: Dictionary,topic: St
 	var bank: Dictionary=THEMES.get(_theme(p,voice),THEMES["COMPOSURE"])
 	var options: Array=bank["good" if topic in TOPIC_GOOD else "bad"]
 	var pair: Array=options[rng.randi_range(0,options.size()-1)]
-	for i in range(2):
+	for i in range(1):
 		var lang := "ru" if i==0 else "en"
 		var current := str(out.get(lang,""))
 		var extra := str(pair[i])
 		if current.length()+extra.length()>145 or current.to_lower().contains(extra.to_lower()): continue
 		var separator := " " if current.ends_with(".") or current.ends_with("!") or current.ends_with("?") else ". "
 		out[lang]=current+separator+extra
+	if out.has("ru"): out["en"]=out["ru"]
 	return out
 
 # Fan language reflects fictional individual restraint, not pro status (which
@@ -517,4 +518,5 @@ static func fan(name: String,voice: Dictionary,rng: RandomNumberGenerator) -> Di
 	var quiet: bool=str(voice.get("style","")) in ["RESERVED","ANALYTICAL","CALM"] or float(voice.get("sociability",50))<45.0
 	var bank: Array=FAN_LOW if quiet else FAN_HIGH
 	var pair: Array=bank[rng.randi_range(0,bank.size()-1)]
-	return {"ru":str(pair[0]).replace("{name}",name),"en":str(pair[1]).replace("{name}",name)}
+	var text := str(pair[0]).replace("{name}",name)
+	return {"ru":text,"en":text}
