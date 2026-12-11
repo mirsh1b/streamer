@@ -2569,6 +2569,24 @@ func _set_profile_tab(tab: String) -> void:
 	_show_page("PROFILE")
 
 
+# Shared nickname links select the profile belonging to the current workspace.
+# Explicit full-profile actions keep calling _open_profile directly.
+func _open_context_profile(id: String, requested_tab: String = "") -> void:
+	if requested_tab.is_empty():
+		match active_page:
+			"CYBERSHOKE":
+				_dm_open_platform_profile(id)
+				return
+			"AIM":
+				set_meta("ProfileModes",2)
+				requested_tab = "MODES"
+			"SOCIAL":
+				requested_tab = "SOCIAL"
+			"PRO_STATS":
+				set_meta("ProfileModes",0)
+				requested_tab = "MODES"
+	_open_profile(id,requested_tab)
+
 func _open_profile(id: String, requested_tab: String = "") -> void:
 	if has_meta("profile_match_return") and get_meta("profile_match_return").get("target","")!=id: remove_meta("profile_match_return")
 	if career.is_empty() or id.is_empty() or FaceitWorld.profile(career,id).is_empty():
@@ -2637,7 +2655,7 @@ func _nickname_button(id: String, caption: String, font_size: int = 13, tint: Co
 	button.focus_mode = Control.FOCUS_NONE if button.disabled else Control.FOCUS_ALL
 	button.mouse_default_cursor_shape = Control.CURSOR_ARROW if button.disabled else Control.CURSOR_POINTING_HAND
 	button.tooltip_text = caption if button.disabled else caption+" · "+("Открыть профиль" if ui_language=="ru" else "Open profile")
-	button.pressed.connect(Callable(self,"_open_profile").bind(id))
+	button.pressed.connect(Callable(self,"_open_context_profile").bind(id))
 	return button
 
 # Read-only player card; no navigation, saves, or changes to the current match.
@@ -3105,7 +3123,7 @@ func _profile_button(id: String, title: String, icon_size: int = 32, min_width: 
 		if not found.is_empty():
 			identity = found
 	icon_size = maxi(18, roundi(float(icon_size) * 0.85))
-	var button := _button("", Callable(self, "_open_profile").bind(identity,requested_tab), false)
+	var button := _button("", Callable(self, "_open_context_profile").bind(identity,requested_tab), false)
 	# Nicknames are user data, not translation keys.
 	button.text = title
 	button.icon = VisualAssets.account_avatar(career,identity if not identity.is_empty() else title)
@@ -5517,11 +5535,47 @@ func _dm_tab(tab: String) -> void:
 	_show_page("CYBERSHOKE")
 
 func _dm_open_platform_profile(id: String) -> void:
-	if activity_busy or match_busy or planner_running or dm_waiting:
-		_preview_profile(id)
+	if id.is_empty() or career.is_empty() or FaceitWorld.profile(career,id).is_empty(): return
+	if is_instance_valid(role_choice_window) and role_choice_window.visible: return
+	if activity_busy or match_busy or planner_running or dm_waiting or room_open or role_selecting:
+		_preview_dm_profile(id)
 		return
+	if active_page=="CYBERSHOKE" and dm_tab=="PROFILES" and str(get_meta("dm_platform_profile",""))==id: return
+	if active_page=="CYBERSHOKE" and dm_tab!="PROFILES":
+		set_meta("dm_profile_return",dm_tab)
+		set_meta("dm_profile_return_scroll",page_scroll.scroll_vertical if is_instance_valid(page_scroll) else 0)
 	set_meta("dm_platform_profile",id)
 	_dm_tab("PROFILES")
+
+func _dm_back_from_platform_profile() -> void:
+	if active_page!="CYBERSHOKE" or dm_tab!="PROFILES" or activity_busy or match_busy or planner_running or dm_waiting: return
+	var target := str(get_meta("dm_profile_return","SERVERS"))
+	var scroll := int(get_meta("dm_profile_return_scroll",0))
+	if has_meta("dm_profile_return"): remove_meta("dm_profile_return")
+	if has_meta("dm_profile_return_scroll"): remove_meta("dm_profile_return_scroll")
+	_dm_tab(target)
+	if is_instance_valid(page_scroll): page_scroll.set_deferred("scroll_vertical",scroll)
+
+# Live DM must not be left just to inspect another participant.
+func _preview_dm_profile(id: String) -> void:
+	if is_instance_valid(get_node_or_null("QuickPlayerProfile")): return
+	var person := FaceitWorld.profile(career,id)
+	if person.is_empty(): return
+	var state := DM.state(career)
+	var totals: Dictionary = DM.personal(career) if id=="you" else state.get("npc_totals",{}).get(id,{})
+	var k := int(totals.get("k",0))
+	var d := int(totals.get("d",0))
+	var hs := int(totals.get("hs",0))
+	var dialog := AcceptDialog.new()
+	dialog.name = "QuickPlayerProfile"
+	dialog.title = str(person.get("name",id))+" · CYBERSHOKE"
+	dialog.dialog_text = ("Профиль DM" if ui_language=="ru" else "DM profile")+"\n"+("%d min · K/D %s · HS %s"%[int(totals.get("minutes",0)),"%.2f"%(float(k)/maxf(1.0,float(d))) if k+d>0 else "—","%.0f%%"%(100.0*float(hs)/float(k)) if k>0 else "—"])
+	dialog.ok_button_text = "Закрыть" if ui_language=="ru" else "Close"
+	dialog.confirmed.connect(dialog.queue_free)
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.close_requested.connect(dialog.queue_free)
+	add_child(dialog)
+	dialog.popup_centered(Vector2i(440,180))
 
 func _dm_refresh_coach() -> void:
 	if active_page!="CYBERSHOKE" or dm_tab!="COACH" or activity_busy or match_busy or planner_running: return
