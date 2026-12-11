@@ -891,9 +891,21 @@ static func npc_friends(career: Dictionary, id: String) -> Array:
 # Public FACEIT friends only. Older person-level relationship ledgers
 # cannot be converted into a public list of account friendships.
 static func public_npc_friends(c: Dictionary,id: String) -> Array:
-	var profile := profile(c,id)
-	if profile.is_empty() or bool(profile.get("faceit_no_account",false)): return []
-	var social: Variant=profile.get("faceit_account_payload",{}).get("faceit_social",profile.get("faceit_social",{}))
+	# Read the exact inventory row; alias profile projections contain some
+	# person fields for simulation and must not supply a fallback ledger.
+	var account: Dictionary={}
+	if id.begins_with("npc_alt_"):
+		var inventory: Variant=c.get("faceit_accounts")
+		if not inventory is Dictionary or not inventory.get("npc") is Dictionary: return []
+		var row: Variant=inventory["npc"].get(id)
+		if not row is Dictionary or row.get("id")!=id: return []
+		account=row
+	else:
+		account=RosterLookup.active(c.get("faceit_players",[]),id)
+	if account.is_empty() or bool(account.get("faceit_no_account",false)) or account.has("retired_day"): return []
+	var payload: Variant=account.get("faceit_account_payload",{})
+	if not payload is Dictionary: return []
+	var social: Variant=payload.get("faceit_social",account.get("faceit_social",{}))
 	if not social is Dictionary or not bool(social.get("friendship_v2",false)) or not social.get("friends") is Array: return []
 	return social["friends"].duplicate()
 
