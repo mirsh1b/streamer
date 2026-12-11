@@ -114,7 +114,7 @@ func _ready() -> void:
 		return
 	if OS.has_environment("NR_LAUNCHER_TEST"): print("LAUNCHER DIAGNOSTICS data=",OS.get_user_data_dir()," root=",U.root()," args=",args)
 	get_window().min_size = Vector2i(960,540)
-	get_window().title="NEXT ROUND Launcher "+_self_product_version()
+	get_window().title="NEXT ROUND — Лаунчер "+_self_product_version()
 	local = U.installed()
 	news_cache = News.snapshot(U.read("user://release-news.json"))
 	var saved_patch := U.read(U.state_path("pending-update.json"))
