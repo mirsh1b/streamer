@@ -17,7 +17,7 @@ func _initialize() -> void:
 	s.friends=[]
 	s.muted=["npc_a","npc_b"]
 	for i in range(20): M.rivals(s,match_data,20+i,{})
-	assert(s.rivals.npc_a.recent.size()==12 and match_data.rival_notes.is_empty())
+	assert(s.rivals.npc_a.recent.size()>=20 and int(s.rivals.npc_a.recent[0].day)==39 and match_data.rival_notes.is_empty())
 	assert(M.rivalry_status(s,"npc_a",200)=="DORMANT")
 	var c := {"day":42,"pro_career":{"earned":999999}}
 	M.match_result(c,match_data,"FACEIT")
@@ -34,5 +34,5 @@ func _initialize() -> void:
 	var legacy := {"day":100,"pro_career":{"highest_tier":1,"best_rating":1.5},"tournaments":{"player_titles":2}}
 	var old := M.legacy(legacy,{"stats_totals":{"best_rating":1.7}})
 	assert(old.unlocked.FIRST_CONTRACT.day==0 and old.unlocked.FIRST_TROPHY.day==0 and old.best.rating==1.7 and not old.unlocked.has("MAJOR"))
-	print("PASS: rival records, real direct kills, cooldown, revenge, friendship, bounded history, museum, legacy and JSON roundtrip")
+	print("PASS: rival records, real direct kills, cooldown, revenge, friendship, full rival history, museum, legacy and JSON roundtrip")
 	quit()
