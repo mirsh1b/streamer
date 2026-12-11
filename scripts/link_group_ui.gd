@@ -174,7 +174,9 @@ static func build(ui, parent: Control, social: Dictionary) -> void:
 		var at := int(msg.get("at",0))
 		var heading := HBoxContainer.new()
 		bubble.add_child(heading)
-		S.label(heading,"%s  ·  D%d %02d:%02d"%[str(msg.get("name","")),floori(float(at)/1440.0)+1,floori(float(posmod(at,1440))/60.0),posmod(at,60)],13,TEAL if id=="you" else TINT).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		var sender: Button = ui._nickname_button(id,str(msg.get("name","")),13,TEAL if id=="you" else TINT)
+		heading.add_child(sender)
+		S.label(heading,"D%d %02d:%02d"%[floori(float(at)/1440.0)+1,floori(float(posmod(at,1440))/60.0),posmod(at,60)],12,MUTED)
 		if msg.get("event","")=="DISCUSSION": S.chip(heading,S.loc(ui,"Ответ","Reply"),TEAL)
 		var seq := int(msg.get("seq",0))
 		if seq>0:
@@ -296,7 +298,7 @@ static func members(ui, side: Control, key: String, social: Dictionary) -> void:
 		var npc_owned := Living.npc_group(group)
 		S.label(side,S.loc(ui,"Участников: %d","Members: %d")%(ids.size()+1) if npc_owned else "%d / %d"%[ids.size()+1,G.MAX_MEMBERS],14,TEAL)
 		var owner := World.profile(ui.career,str(group.get("owner","you"))) if npc_owned else {}
-		S.label(side,(str(owner.get("name",group.get("owner",""))) if npc_owned else str(C.state(ui.career)["nickname"]))+" · "+S.loc(ui,"Владелец","Owner"),14,TINT)
+		side.add_child(ui._nickname_button(str(group.get("owner","")) if npc_owned else "you",(str(owner.get("name",group.get("owner",""))) if npc_owned else str(C.state(ui.career)["nickname"]))+" · "+S.loc(ui,"Владелец","Owner"),14,TINT))
 		if npc_owned:
 			S.chip(side,S.loc(ui,"Создан NPC","Created by NPC"),TEAL)
 			var plan: Dictionary=group.get("plan",{})
@@ -325,7 +327,7 @@ static func members(ui, side: Control, key: String, social: Dictionary) -> void:
 			var row := HBoxContainer.new()
 			member_list.add_child(row)
 			row.add_child(V.avatar(Art.avatar(str(id)),32))
-			S.label(row,str(p.get("name",id)),14).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			row.add_child(ui._nickname_button(str(id),str(p.get("name",id)),14,TINT))
 			if npc_owned: continue
 			var remove := S.button(ui,row,"×",func():
 				if not busy(ui) and G.remove(ui.career,key,str(id)): ui._save_faceit_social(),MUTED)
