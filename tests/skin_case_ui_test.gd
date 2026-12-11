@@ -56,6 +56,24 @@ func _run():
 	panel.catalog_search.text=""
 	panel._catalog_filter_changed()
 	assert(panel.catalog_ids.size()==Catalog.ITEMS.size())
+	# Exact per-item odds must sum to the case's complete probability mass.
+	for index in range(3):
+		var total := 0.0
+		for row in Catalog.ITEMS:
+			var id := str(row["id"])
+			var chance := Cases.item_probability(index,id)
+			assert(chance>=0.0)
+			if Cases.item_case(id)!=index: assert(chance==0.0)
+			total+=chance
+		assert(absf(total-1.0)<0.000001)
+	panel.catalog_page_jump.item_selected.emit(2)
+	assert(panel.catalog_page==2)
+	panel.catalog_weapon.select(1)
+	panel._catalog_filter_changed()
+	for id in panel.catalog_ids: assert(Market.item(id)["weapon"]==panel.catalog_weapon.get_item_text(1))
+	panel.catalog_weapon.select(0)
+	panel._catalog_filter_changed()
+	assert(panel.catalog_ids.size()==Catalog.ITEMS.size())
 	assert(ResourceLoader.exists("res://assets/cases/case_art.webp"))
 	# Exercise real page permission logic, not an always-true mock.
 	var initial_cash := Market.wallet(host.career)

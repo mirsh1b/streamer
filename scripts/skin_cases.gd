@@ -59,6 +59,21 @@ static func pool(index: int,tier: int) -> Array:
 	if index<0 or index>=3 or tier<0 or tier>=5: return []
 	return _pools[index][tier].duplicate()
 
+# Read-only probability of this exact catalogue ID in a single opening.
+# Mirrors _roll: choose a tier, then uniformly choose one item in that tier.
+static func item_probability(index: int,id: String) -> float:
+	_prepare()
+	if index<0 or index>=3 or int(_case_for.get(id,-1))!=index: return 0.0
+	var tier := _tier(_meta[id])
+	if tier<0: return 0.0
+	var ids: Array=_pools[index][tier]
+	if ids.is_empty(): return 0.0
+	return float(ODDS[index][tier])/10000.0/float(ids.size())
+
+static func item_case(id: String) -> int:
+	_prepare()
+	return int(_case_for.get(id,-1))
+
 static func expected_value(s: Dictionary,index: int) -> float:
 	_prepare()
 	if index<0 or index>=3: return 0
