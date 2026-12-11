@@ -472,67 +472,6 @@ static func _tile(ui, parent: Control, entry: Array, primary: bool, card_size: V
 	# Preserve the button's hit target while keeping the authored full-card layout.
 	UI.fit_anchored_button(tile, content, Vector2(36, 36))
 
-static func _utility_skin(hover: bool=false, down: bool=false) -> StyleBoxFlat:
-	var fill := Color("#142234")
-	var edge := Color("#354b61")
-	if hover:
-		fill = Color("#1b3045")
-		edge = Color("#6885a4")
-	if down:
-		fill = Color("#223b50")
-		edge = Color("#8aa9c9")
-	return _surface(fill, edge, 9, 0.10, 2.0)
-
-
-static func _utility_button(ui, parent: Control, title: String, page: String, node_name: String) -> void:
-	var button: Button = ui._button(title, Callable(ui, "_open_career_page").bind(page), false)
-	button.name = node_name
-	button.custom_minimum_size = Vector2(194, 46)
-	button.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	button.add_theme_font_size_override("font_size", 16)
-	var base_font: Font = UI.make_theme().default_font
-	if base_font == null:
-		base_font = ThemeDB.fallback_font
-	button.add_theme_font_override("font", UI.strong_font(base_font))
-	button.add_theme_stylebox_override("normal", _utility_skin())
-	button.add_theme_stylebox_override("hover", _utility_skin(true))
-	button.add_theme_stylebox_override("pressed", _utility_skin(true, true))
-	button.add_theme_stylebox_override("hover_pressed", _utility_skin(true, true))
-	button.add_theme_color_override("font_color", INK)
-	button.add_theme_color_override("font_hover_color", Color("#ffffff"))
-	parent.add_child(button)
-
-
-static func _quick_access(ui, parent: Control) -> void:
-	var bar := PanelContainer.new()
-	bar.name = "StartPageQuickAccess"
-	bar.custom_minimum_size = Vector2(0, 56)
-	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bar.add_theme_stylebox_override("panel", _surface(Color("#111e2c"), Color("#2d4359"), 10, 0.12, 2.0))
-	parent.add_child(bar)
-
-	var margin := MarginContainer.new()
-	for edge in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + edge, 14 if edge in ["left", "right"] else 6)
-	bar.add_child(margin)
-
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	margin.add_child(row)
-
-	var copy := VBoxContainer.new()
-	copy.alignment = BoxContainer.ALIGNMENT_CENTER
-	copy.add_theme_constant_override("separation", 1)
-	row.add_child(copy)
-	_label(copy, "БЫСТРЫЕ РАЗДЕЛЫ", 13, ACCENT, true)
-	_label(copy, "Планирование карьеры и настройки интерфейса", 14, MUTED)
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(spacer)
-
-	_utility_button(ui, row, "▦  КАЛЕНДАРЬ", "CALENDAR", "StartUtility_CALENDAR")
-	_utility_button(ui, row, "⚙  НАСТРОЙКИ", "MENU", "StartUtility_SETTINGS")
-
 static func build(ui, parent: Control) -> void:
 	var ru: bool = ui.ui_language == "ru"
 
@@ -569,9 +508,6 @@ static func build(ui, parent: Control) -> void:
 	var primary_height := 340.0 * height_factor
 	var secondary_height := 232.0 * height_factor
 
-	# Calendar and settings stay separate from the platform cards, but are now
-	# immediately available at the top instead of occupying the bottom of the page.
-	_quick_access(ui, root)
 	_hero(root, ru, hero_height)
 
 	_section_heading(root, "01", "ПЛОЩАДКИ" if ru else "PLATFORMS", "05  /  ОСНОВНЫЕ" if ru else "05  /  CORE")
