@@ -28,6 +28,7 @@ const Chronicle = preload("res://scripts/npc_career_history.gd")
 const Respect = preload("res://scripts/player_respect.gd")
 
 const ProStatsUI = preload("res://scripts/pro_stats_ui.gd")
+const ProLiveUI = preload("res://scripts/pro_live_match_ui.gd")
 
 const CyberDesign = preload("res://scripts/cyber_design.gd")
 const VisualKit = preload("res://scripts/ui_visuals.gd")
@@ -163,6 +164,9 @@ var activity_busy := false
 var activity_name := ""
 var activity_progress := 0
 var activity_return_page := ""
+var pro_live_session: Dictionary = {}
+var pro_live_stage := ""
+var pro_live_skip_requested := false
 const CLOCK_SPEEDS := [1.0, 2.0, 4.0, 8.0]
 const MORNING_SPEEDS := MorningSkipSpeed.SPEEDS
 const MORNING_STEP_INTERVAL := MorningSkipSpeed.STEP_INTERVAL
@@ -683,6 +687,8 @@ func _style_nav(button: Button, page_id: String, selected: bool) -> void:
 
 func _show_page(page_id: String) -> void:
 	set_meta("nr_ui_language",ui_language)
+	if activity_busy and activity_name in ["OFFICIAL","TRIAL"] and page_id!="PRO_LIVE":
+		return
 	if page_id!="PROFILE":
 		if has_meta("profile_match_return"): remove_meta("profile_match_return")
 		if has_meta("faceit_profile_origin"): remove_meta("faceit_profile_origin")
@@ -901,6 +907,9 @@ func _show_page(page_id: String) -> void:
 		"PRO_STATS":
 			top_title.text = "PRO STATS"
 			ProStatsUI.build(self)
+		"PRO_LIVE":
+			top_title.text = "HLTV · LIVE MATCH"
+			ProLiveUI.build(self,page_container,pro_live_session,pro_live_stage)
 		"SCENE":
 			top_title.text = "HLTV · ПРО-СЦЕНА"
 			_build_pro_scene()
@@ -3878,6 +3887,11 @@ func _signed(value: int) -> String:
 	return ("+" if value >= 0 else "") + str(value)
 
 
+func _skip_pro_live() -> void:
+	if activity_busy and active_page=="PRO_LIVE":
+		pro_live_skip_requested=true
+
+
 func _career_action(action: String, tag: String = "") -> void:
 	if match_busy or activity_busy:
 		return
@@ -3885,21 +3899,82 @@ func _career_action(action: String, tag: String = "") -> void:
 		var amateur: Dictionary = ContractData.state(career)["amateur"]
 		if not ProCareer.AmateurRoster.match_reason(career).is_empty() or int(career["day"]) < int(amateur["next_day"]):
 			return
-	if action in ["trial_match", "official"]:
-		var kind := "TRIAL" if action == "trial_match" else "OFFICIAL"
+	if action in ["trial_match","official"]:
+		var kind: String="TRIAL" if action=="trial_match" else "OFFICIAL"
 		var ps := ContractData.state(career)
-		var deal: Dictionary = ps["trial"] if action == "trial_match" else ps["contract"]
-		if deal.is_empty() or (action == "trial_match" and bool(deal.get("offer", false))) or (action == "official" and int(ps["bench_since"]) > 0):
+		var deal: Dictionary=ps["trial"] if action=="trial_match" else ps["contract"]
+		if deal.is_empty() or (action=="trial_match" and bool(deal.get("offer",false))) or (action=="official" and int(ps["bench_since"])>0):
 			return
-		if not Calendar.begin(career, kind):
+		if not Calendar.begin(career,kind):
 			return
 		var start := Calendar.stamp(career)
-		if ProCareer.play(career, action == "trial_match", -1, false, true):
-			await _timed_activity(kind,int(ps.get("last_manual_duration",60)))
-			Calendar.record(career, kind, start, str(deal.get("tag", "")))
-		else:
+		var session: Dictionary=ProCareer.prepare_live(career,action=="trial_match",-1,true)
+		if session.is_empty():
 			Calendar.cancel_match_start(career)
 			ProCareer.note(career,"No available lineup at this time. Try again later.")
+			_finish_activity()
+			return
+		pro_live_session=session
+		pro_live_stage="PRE-MATCH"
+		pro_live_skip_requested=false
+		activity_return_page="CAREER"
+		activity_busy=true
+		activity_name=kind
+		activity_progress=0
+		_show_page("PRO_LIVE")
+		await get_tree().create_timer(0.65).timeout
+		var simulator: Variant=session["simulator"]
+		var format_version := MatchFormat.version_of(simulator.result)
+		var half_rounds := MatchFormat.half(format_version)
+		var regulation := MatchFormat.regulation(format_version)
+		while not bool(simulator.finished):
+			var completed_rounds: int=simulator.result.get("rounds",[]).size()
+			if completed_rounds==half_rounds or MatchFormat.overtime_reset(completed_rounds,format_version):
+				pro_live_stage="HALFTIME · SIDE SWITCH" if completed_rounds==half_rounds else "OVERTIME · SIDE SWITCH"
+				ProLiveUI.refresh(self,page_container,pro_live_session,pro_live_stage)
+				if not pro_live_skip_requested:
+					await get_tree().create_timer(0.7).timeout
+			pro_live_stage="LIVE · ROUND %d" % (completed_rounds+1)
+			ProLiveUI.refresh(self,page_container,pro_live_session,pro_live_stage)
+			if not pro_live_skip_requested:
+				await get_tree().create_timer(0.24*maxf(0.1,match_pacing_scale)).timeout
+			if not is_inside_tree():
+				return
+			simulator.play_round()
+			var played_rounds: int=simulator.result.get("rounds",[]).size()
+			pro_live_stage="LIVE · ROUND %d" % played_rounds
+			ProLiveUI.refresh(self,page_container,pro_live_session,pro_live_stage)
+			if not pro_live_skip_requested:
+				await get_tree().create_timer(0.34*maxf(0.1,match_pacing_scale)).timeout
+		if not is_inside_tree():
+			return
+		pro_live_stage="FINAL"
+		ProLiveUI.refresh(self,page_container,pro_live_session,pro_live_stage)
+		if not ProCareer.finish_live(career,pro_live_session,false):
+			activity_busy=false
+			activity_name=""
+			pro_live_session={}
+			pro_live_stage=""
+			Calendar.cancel_match_start(career)
+			ProCareer.note(career,"The professional match could not be settled. The match has not been added to career history.")
+			_show_page("CAREER")
+			_finish_activity()
+			return
+		var duration:=int(ProCareer.state(career).get("last_manual_duration",60))
+		var participants: Array=session.get("participant_ids",[])
+		if duration>0:
+			await _advance_clock(duration,true,participants,true)
+		Calendar.record(career,kind,start,str(deal.get("tag","")))
+		if not pro_live_skip_requested:
+			await get_tree().create_timer(1.0).timeout
+		pro_live_session={}
+		pro_live_stage=""
+		pro_live_skip_requested=false
+		activity_busy=false
+		activity_name=""
+		activity_progress=0
+		activity_return_page=""
+		_show_page("CAREER")
 		_finish_activity()
 		return
 	match action:
