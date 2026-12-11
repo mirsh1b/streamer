@@ -239,10 +239,9 @@ func _write_disk(absolute: String, career: Dictionary) -> bool:
 		elif DirAccess.rename_absolute(temp,backup)!=OK:
 			return false
 	var serialized := JSON.stringify(career)
-	var expected_digest := serialized.sha256_text()
-	var written := Codec.write_text(temp,serialized)
+	var expected_digest := Codec.write_text_digest(temp,serialized)
 	serialized = ""
-	if not written:
+	if expected_digest.is_empty():
 		DirAccess.remove_absolute(temp)
 		return false
 	# The writer owns a readable dictionary and Godot generated the JSON.
@@ -355,12 +354,14 @@ func queue_social_save(career: Dictionary) -> bool:
 	if not _readable(career):
 		return false
 	_finish_autosave(false)
-	var snapshot: Dictionary = _career_snapshot(career)
 	if _autosave_thread.is_started():
-		_pending_social_snapshot = snapshot
+		# A newer snapshot supersedes the queued one. Release the old owned
+		# dictionary before deep-copying the current world, not afterwards.
+		_pending_social_snapshot = {}
+		_pending_social_snapshot = _career_snapshot(career)
 		_pending_social_path = save_path
 		return true
-	return _start_autosave(save_path,snapshot)
+	return _start_autosave(save_path,_career_snapshot(career))
 
 func has_save_failure() -> bool:
 	return _failed_saves.has(save_path)
@@ -675,6 +676,7 @@ func repair_slot(slot: int) -> bool:
 	if selected.is_empty(): return false
 	var source: String = selected["path"]
 	if source==original: return true
+	if IdentityCheckpoint.blocked(selected["data"]): return false
 	# The source has already passed JSON/schema and container validation.
 	# Restore its exact bytes, without serializing an entire parsed world again.
 	selected.clear()
