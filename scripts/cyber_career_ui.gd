@@ -7,6 +7,8 @@ const Awards = preload("res://scripts/annual_awards.gd")
 const AwardsUI = preload("res://scripts/awards_ui.gd")
 const Pro = preload("res://scripts/pro_career.gd")
 const PersonEvidence = preload("res://scripts/identity_ranked_person_evidence.gd")
+const Visuals = preload("res://scripts/identity_career_visuals.gd")
+const Qualification = preload("res://scripts/identity_qualification.gd")
 const Agents = preload("res://scripts/career_agents.gd")
 const Market = preload("res://scripts/club_market.gd")
 const Dynamic = preload("res://scripts/dynamic_career.gd")
@@ -131,19 +133,32 @@ static func _personal_ranked_report(ui,parent: Control) -> void:
 			child.queue_free()
 		var data := PersonEvidence.summary(ui.career,"you")
 		var count := int(data["maps"])
-		var head: Label=ui._label(loc(ui,"PERSONAL FACEIT EXPERIENCE · %d MAPS","ЛИЧНЫЙ ОПЫТ FACEIT · %d КАРТ")%count,15,Design.CYAN,true)
-		head.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-		box.add_child(head)
-		_value(ui,box,loc(ui,"Owned at match time","Свой аккаунт на момент матча"),str(data["own_maps"]),Design.WHITE)
-		_value(ui,box,loc(ui,"Different recorded owner","Другой зафиксированный владелец"),str(data["other_maps"]),Design.WHITE)
+		Visuals.label(box,loc(ui,"PERSONAL FACEIT EXPERIENCE","ЛИЧНЫЙ ОПЫТ FACEIT"),15,Design.CYAN)
+		var metrics := Visuals.flow(box)
+		Visuals.tile(metrics,loc(ui,"Recorded maps","Подтверждённые карты"),str(count),Design.WHITE)
+		Visuals.tile(metrics,loc(ui,"Win rate","Процент побед"),"%.1f%%"%(100.0*float(data["wins"])/count) if count>0 else "—",Design.GREEN)
+		Visuals.tile(metrics,loc(ui,"Mean rating","Средний рейтинг"),"%.2f"%float(data["rating"]) if count>0 else "—",Design.CYAN)
+		Visuals.segments(box,[[data["own_maps"],Design.GREEN],[data["other_maps"],Design.GOLD],[data["unknown_owner_maps"],Design.MUTED]])
+		_value(ui,box,loc(ui,"Owned at match time","Свой аккаунт на момент матча"),str(data["own_maps"]),Design.GREEN)
+		_value(ui,box,loc(ui,"Different recorded owner","Другой зафиксированный владелец"),str(data["other_maps"]),Design.GOLD)
 		_value(ui,box,loc(ui,"Owner not established","Владелец не установлен"),str(data["unknown_owner_maps"]),Design.MUTED)
-		_value(ui,box,loc(ui,"Wins / mean rating","Победы / средний рейтинг"),"%d / %.2f"%[int(data["wins"]),float(data["rating"])] if count>0 else "—",Design.WHITE)
 		var note: Label=ui._label(loc(ui,"Only retained matches with a complete identity stamp and settled Elo evidence. Not lifetime experience; does not yet change the scouting score.","Только сохранённые матчи с полными данными об участниках и подтверждённым изменением ELO. Не весь карьерный опыт; пока не влияет на балл скаутинга."),12,Design.MUTED,false)
 		note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(note)
 		box.show(),false)
 	parent.add_child(toggle)
 	parent.add_child(box)
+
+static func _gate(ui,parent: Control,title: String,current: float,required: float,format: String="%.0f") -> void:
+	var passed := current>=required
+	var tint := Design.GREEN if passed else Design.GOLD
+	var value := (format%current)+" / "+(format%required)
+	var tile := Visuals.tile(parent,title,value if required>0.0 else format%current,tint,124.0)
+	if required>0.0:
+		Visuals.meter(tile,current,required,tint)
+	else:
+		Visuals.meter(tile,1.0,1.0,tint)
+	Visuals.label(tile,loc(ui,"Met","Выполнено") if passed else loc(ui,"Missing","Не хватает")+" "+(format%(required-current)),12,tint)
 
 static func scouting(ui,parent: Control,tier: String,report: Dictionary) -> void:
 	var eligible := bool(report["eligible"])
@@ -156,23 +171,26 @@ static func scouting(ui,parent: Control,tier: String,report: Dictionary) -> void
 	score_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	header.add_child(score_label)
 	header.add_child(ui._badge(loc(ui,"READY","ГОТОВ") if eligible else loc(ui,"DEVELOPING","В РАЗВИТИИ"),Design.ALT,Design.GREEN if eligible else Design.MUTED))
-	card.add_child(ui._progress(score,Design.GREEN if eligible else Design.VIOLET))
+	Visuals.meter(card,score,minimum,Design.GREEN if eligible else Design.VIOLET)
 	var summary: Label=ui._label(loc(ui,"Scouting score reached","Порог скаутинга достигнут") if score>=minimum else loc(ui,"%.1f points to target","До порога %.1f балла")%(minimum-score),12,Design.MUTED,false)
 	summary.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	card.add_child(summary)
-	if tier!="T3" and report.has("hard_gates"):
-		var gate_text := loc(ui,"Minimum: Elo %d / %d · OVR %.1f / %.0f · Previous tier maps %d / %d","Минимум: ELO %d / %d · OVR %.1f / %.0f · Карты предыдущего тира %d / %d")%[int(report["actual_elo"]),int(report["required_elo"]),float(report["actual_skill"]),float(report["required_skill"]),int(report["actual_maps"]),int(report["required_maps"])]
-		var gate_label: Label=ui._label(gate_text,12,Design.MUTED,false)
-		gate_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-		card.add_child(gate_label)
-		var recent: Label=ui._label(loc(ui,"Recent rating %.2f / 1.00 · Samples %d / 8","Недавний рейтинг %.2f / 1,00 · Карт %d / 8")%[float(report["recent_rating"]),int(report["samples"])],12,Design.GREEN if bool(report["recent_ok"]) else Design.MUTED,false)
-		recent.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-		card.add_child(recent)
-	elif score>=minimum and not eligible:
-		var hint: Label=ui._label(loc(ui,"More experience or base skill required.","Не хватает опыта или базового навыка."),12,Design.MUTED,false)
-		hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-		card.add_child(hint)
-	if tier=="T3": _personal_ranked_report(ui,card)
+	if report.has("hard_gates"):
+		Visuals.label(card,loc(ui,"ENTRY REQUIREMENTS","УСЛОВИЯ ДОПУСКА"),13,Design.MUTED)
+		var gates := Visuals.flow(card)
+		_gate(ui,gates,"ELO",float(report["actual_elo"]),float(report["required_elo"]))
+		_gate(ui,gates,"OVR",float(report["actual_skill"]),float(report["required_skill"]),"%.1f")
+		_gate(ui,gates,loc(ui,"Experience","Опыт"),float(report["actual_maps"]),float(report["required_maps"]))
+		if tier!="T3":
+			_gate(ui,gates,loc(ui,"Recent rating","Недавний рейтинг"),float(report["recent_rating"]),1.0,"%.2f")
+			_gate(ui,gates,loc(ui,"Recent maps","Недавние карты"),float(report["samples"]),8.0)
+	if tier=="T3":
+		var social: Dictionary=ui.career.get("faceit_social",{})
+		var expiry := Qualification.until(ui.career,"you",int(ui.career.get("day",1)),social.get("qualification",{}))
+		if expiry>0:
+			var priority := Visuals.tile(card,loc(ui,"PERSONAL SCOUT PRIORITY","ЛИЧНЫЙ ПРИОРИТЕТ СКАУТИНГА"),loc(ui,"Until day %d","До дня %d")%expiry,Design.GOLD)
+			Visuals.label(priority,loc(ui,"Normal entry requirements still apply.","Обычные условия допуска действуют."),12,Design.MUTED)
+		_personal_ranked_report(ui,card)
 	var details := VBoxContainer.new()
 	details.name="ScoutFactors_"+tier
 	details.visible=false

@@ -4,6 +4,7 @@ const ProfileName = preload("res://scripts/profile_name_badge.gd")
 
 const Stats = preload("res://scripts/pro_stats.gd")
 const PersonDossier = preload("res://scripts/identity_pro_dossier.gd")
+const Visuals = preload("res://scripts/identity_career_visuals.gd")
 const ProfileLayout = preload("res://scripts/profile_layout.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Art = preload("res://scripts/visual_assets.gd")
@@ -457,29 +458,36 @@ static func _group_view(ui,body: VBoxContainer,opts: Dictionary,_maps: Array) ->
 # Public competitive evidence independent of account prestige. The historical
 # window is the available archive, not a reconstruction of lifetime matches.
 static func _person_dossier(ui,parent: Control,data: Dictionary) -> void:
-	var card := panel(ui,parent,loc(ui,"PERSON · PROFESSIONAL RECORD","ЛИЧНОСТЬ · ПРОФЕССИОНАЛЬНАЯ ИСТОРИЯ"))
+	var card := panel(ui,parent,loc(ui,"PERSON · PROFESSIONAL RECORD","ЛИЧНОСТЬ · ПРОФЕССИОНАЛЬНОЕ ДОСЬЕ"))
 	card.name="HLTVPersonDossier"
-	var hint: Label=ui._label(loc(ui,"Career evidence is separate from FACEIT account stats. All retained official maps, regardless of the selected filter.","Данные карьеры отдельно от FACEIT-аккаунта. Все сохранённые официальные карты, независимо от фильтра."),12,MUTED,false)
-	hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	card.add_child(hint)
+	var count := int(data["maps"])
+	var verified := int(data["verified_maps"])
+	var legacy := int(data["legacy_maps"])
+	var gold := Color("#d7b87a")
+	var violet := Color("#a69ac5")
+	var flow := Visuals.flow(card)
+	Visuals.tile(flow,loc(ui,"Official maps","Официальные карты"),str(count),WHITE)
+	Visuals.tile(flow,loc(ui,"Average rating","Средний рейтинг"),"%.2f"%float(data["rating"]) if count>0 else "—",BLUE)
+	Visuals.tile(flow,loc(ui,"Win rate","Процент побед"),"%.1f%%"%(100.0*float(data["wins"])/count) if count>0 else "—",GREEN)
 	var tiers: Dictionary=data["tiers"]
+	Visuals.label(card,loc(ui,"COMPETITIVE EXPERIENCE","ОПЫТ НА ПРО-СЦЕНЕ"),13,MUTED)
+	var tier_flow := Visuals.flow(card)
+	for spec in [["TIER 1",tiers["T1"],gold],["TIER 2",tiers["T2"],BLUE],["TIER 3",tiers["T3"],violet]]:
+		Visuals.tile(tier_flow,str(spec[0]),str(spec[1]),spec[2])
+	var other := maxi(0,count-int(tiers["T1"])-int(tiers["T2"])-int(tiers["T3"]))
+	Visuals.segments(card,[[tiers["T1"],gold],[tiers["T2"],BLUE],[tiers["T3"],violet],[other,MUTED]])
+	if other>0: Visuals.label(card,loc(ui,"Other / unclassified: %d","Другие / без тира: %d")%other,12,MUTED)
+	Visuals.label(card,loc(ui,"CAREER HONORS","НАГРАДЫ КАРЬЕРЫ"),13,MUTED)
 	var honors: Dictionary=data["honors"]
-	var flow := HFlowContainer.new()
-	flow.add_theme_constant_override("h_separation",6)
-	flow.add_theme_constant_override("v_separation",4)
-	card.add_child(flow)
-	for spec in [[loc(ui,"Official maps","Карты"),str(data["maps"])],["T1 / T2 / T3","%d / %d / %d"%[tiers["T1"],tiers["T2"],tiers["T3"]]],[loc(ui,"Titles","Титулы"),str(honors["titles"])],["MVP",str(honors["mvps"])],["TOP 20",str(honors["top20"])],["#1",str(honors["number_one"])]]:
-		var tile := panel(ui,flow)
-		(tile.get_parent().get_parent() as Control).custom_minimum_size.x=96
-		tile.add_child(ui._label(str(spec[0]),12,MUTED,false))
-		tile.add_child(ui._label(str(spec[1]),18,BLUE,true))
-	var caption: Label=ui._label(loc(ui,"Lineup-checked: %d · Earlier / unchecked: %d","С проверкой состава: %d · Без новой проверки: %d")%[data["verified_maps"],data["legacy_maps"]],12,MUTED,false)
-	caption.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	card.add_child(caption)
+	var awards := Visuals.flow(card)
+	for spec in [[loc(ui,"Titles","Титулы"),honors["titles"]],["MVP",honors["mvps"]],["TOP 20",honors["top20"]],["#1",honors["number_one"]]]:
+		Visuals.tile(awards,str(spec[0]),str(spec[1]),gold if int(spec[1])>0 else MUTED)
+	Visuals.label(card,loc(ui,"RECORD COVERAGE","ПРОВЕРКА ИСТОРИИ"),13,MUTED)
+	Visuals.segments(card,[[verified,GREEN],[legacy,MUTED]])
+	Visuals.label(card,loc(ui,"Lineup-checked: %d · Earlier / unchecked: %d","С проверкой состава: %d · Без новой проверки: %d")%[verified,legacy],13,MUTED)
+	Visuals.label(card,loc(ui,"Retained official maps only. Career records are independent of FACEIT accounts and the selected match filter.","Только сохранённые официальные карты. Карьера не зависит от FACEIT-аккаунта и текущего фильтра матчей."),12,MUTED)
 	if int(data["discarded"])>0:
-		var older: Label=ui._label(loc(ui,"Earlier maps outside the retained archive are not counted here.","Карты вне доступного архива здесь не учитываются."),12,MUTED,false)
-		older.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-		card.add_child(older)
+		Visuals.label(card,loc(ui,"Earlier maps outside the retained archive are not counted here.","Карты вне доступного архива здесь не учитываются."),12,MUTED)
 
 static func _player_view(ui,body: VBoxContainer,opts: Dictionary,maps: Array) -> void:
 	var id := str(opts["player"])
@@ -488,8 +496,7 @@ static func _player_view(ui,body: VBoxContainer,opts: Dictionary,maps: Array) ->
 	var p := Stats.player_summary(played)
 	body.set_meta("hltv_profile_maps",played.size())
 	var box := panel(ui,body)
-	var overview := HBoxContainer.new()
-	box.add_child(overview)
+	var overview := Visuals.flow(box)
 	overview.add_child(Art.view(Art.avatar(id),Vector2(100,100)))
 	var details := VBoxContainer.new()
 	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -506,11 +513,19 @@ static func _player_view(ui,body: VBoxContainer,opts: Dictionary,maps: Array) ->
 	var dossier := PersonDossier.build(ui.career,id)
 	var membership: Dictionary=dossier.get("membership",{})
 	if membership.get("status","")=="ACTIVE":
-		details.add_child(ui._label(loc(ui,"Current team: ","Текущая команда: ")+str(membership["team"])+" · "+str(membership["role"]),13,BLUE,false))
+		var club := str(membership["team"])
+		var team_link := _action(ui,club+" · "+str(membership["role"])+" ↗",_group.bind(ui,body,opts,"team",club),true)
+		team_link.icon=Art.logo(club)
+		team_link.expand_icon=true
+		team_link.add_theme_constant_override("icon_max_width",28)
+		team_link.tooltip_text=loc(ui,"Current team","Текущая команда")+": "+club
+		details.add_child(team_link)
 	elif membership.get("status","")=="CONFLICT":
 		var uncertain: Label=ui._label(loc(ui,"Current team not confirmed","Текущая команда не подтверждена"),13,MUTED,false)
 		uncertain.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		details.add_child(uncertain)
+	if membership.get("status","")=="NONE":
+		Visuals.label(details,loc(ui,"No active club contract","Нет действующего клубного контракта"),13,MUTED)
 	if not dossier.is_empty(): _person_dossier(ui,box,dossier)
 	if played.is_empty():
 		details.add_child(ui._label(loc(ui,"No official maps recorded yet.","Официальных карт пока нет."),14,MUTED,false))
@@ -527,38 +542,33 @@ static func _player_view(ui,body: VBoxContainer,opts: Dictionary,maps: Array) ->
 		team_link.expand_icon = true
 		team_link.add_theme_constant_override("icon_max_width",20)
 		teams.add_child(team_link)
-	var metrics := GridContainer.new()
-	metrics.columns = 3
-	metrics.add_theme_constant_override("h_separation",4)
-	metrics.add_theme_constant_override("v_separation",4)
-	box.add_child(metrics)
+	var performance := panel(ui,box,loc(ui,"MATCH PERFORMANCE","СТАТИСТИКА МАТЧЕЙ"))
+	var metrics := Visuals.flow(performance)
 	for spec in [[loc(ui,"Maps","Карты"),str(p["maps"])],[loc(ui,"Win rate","Победы, %"),"%.1f%%"%(100.0*float(p["wins"])/maxf(1.0,float(p["maps"])))],["Rating","%.2f"%float(p["rating"])],["K/D","%.2f"%float(p["kd"])],["ADR","%.1f"%float(p["adr"])],["KAST","%.1f%%"%float(p["kast"])],["KPR","%.2f"%float(p["kpr"])],["DPR","%.2f"%float(p["dpr"])],["HS%","%.1f%%"%float(p["hs_pct"])]]:
-		var metric := HBoxContainer.new()
-		metric.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		var tile := PanelContainer.new()
-		tile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		tile.add_theme_stylebox_override("panel",ui._make_style(BG,LINE,1))
-		metrics.add_child(tile)
-		tile.add_child(metric)
-		var caption: Label=ui._label(str(spec[0]),12,MUTED,false)
-		caption.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-		metric.add_child(caption)
-		var value: Label=ui._label(str(spec[1]),18,BLUE if str(spec[0])=="Rating" else WHITE,true)
-		value.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-		metric.add_child(value)
+		Visuals.tile(metrics,str(spec[0]),str(spec[1]),BLUE if str(spec[0])=="Rating" else WHITE,104.0)
 	if not identity.is_empty() and not bool(identity.get("is_alias",false)) and not id.begins_with("npc_alt_"):
 		ProfileLayout.biography_content(ui,panel(ui,body),identity)
 	var form := panel(ui,body,loc(ui,"RECENT FORM · LAST 10 MAPS","ФОРМА · ПОСЛЕДНИЕ 10 КАРТ"))
-	var flow := HFlowContainer.new()
-	form.add_child(flow)
-	for entry in played.slice(0,10):
+	var wins := 0
+	var recent := played.slice(0,10)
+	for entry in recent:
+		wins+=int(Stats.player_won(entry))
+	Visuals.label(form,loc(ui,"%d wins / %d losses","%d побед / %d поражений")%[wins,recent.size()-wins],14,WHITE)
+	Visuals.segments(form,[[wins,GREEN],[recent.size()-wins,RED]])
+	var flow := Visuals.flow(form)
+	for entry in recent:
 		var m: Dictionary = entry["match"]
 		var row: Array = entry["row"]
 		var won := Stats.player_won(entry)
-		var b := _action(ui,("%s %.2f" % ["W" if won else "L",float(row[Stats.RATING])]),_match.bind(ui,body,opts,int(m["id"])))
+		var side := int(row[Stats.SIDE])
+		var score := "%d:%d"%[m["score_a"] if side==0 else m["score_b"],m["score_b"] if side==0 else m["score_a"]]
+		var b := _action(ui,"%s · %s\n%s · %.2f RTG"%[str(m["map"]).capitalize(),score,loc(ui,"WIN","ПОБЕДА") if won else loc(ui,"LOSS","ПОРАЖЕНИЕ"),float(row[Stats.RATING])],_match.bind(ui,body,opts,int(m["id"])))
+		b.custom_minimum_size=Vector2(132,58)
+		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		b.tooltip_text = Calendar.date_text(int(m["day"]))+" · "+str(m["map"])+" · "+str(m["event"])
 		b.add_theme_color_override("font_color",GREEN if won else RED)
+		b.add_theme_font_size_override("font_size",13)
+		b.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		flow.add_child(b)
 	var history_box := panel(ui,body,loc(ui,"MATCH HISTORY","ИСТОРИЯ МАТЧЕЙ"))
 	history_box.name = "HLTVHistory"

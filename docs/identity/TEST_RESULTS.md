@@ -111,3 +111,7 @@ Local Godot 4.7.2 isolated project: initial 18+16, repeat 18+16+20+10+19 checks,
 ## Stage 9B.4 qualifier priority — 2026-12-11
 
 Local supplied Godot 4.7.2, exact helper 939b308e2c6f3d40c5625cdaf91b764caf6360d1 and fixture ba22fd25d794a1fb812865897c399dc4747ed0a7. Initial compile error corrected, then two 16-check passes with zero failures. JSON only, no game/CI, production hooks static only. See STAGE_09.md.
+
+## Stage 9B.5 UI components — 2026-12-11
+
+Local Godot 4.7.2 headless isolated layout fixture, 28 checks twice, no failures. Widths 320/720/1180 px; tile bounds, meter clamp, segment ratios and empty state. Helper 12839d6e3200c11f29e03c75e5721d7aeed59b6f, fixture 1cf4fe8e2d2d104ca04197c428584f92e345a60b. The actual game screens were not rendered or compiled in this fixture. No simulation or CI.
