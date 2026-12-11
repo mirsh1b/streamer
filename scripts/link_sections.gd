@@ -1083,6 +1083,7 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	_comparison_card(ui,parent,id,p)
 	_profile_wall(ui,parent,id,person)
 	_appearance_history_card(ui,parent,id,person)
+	_ambition_card(ui,parent,id,person,accent)
 	_bio_history_card(ui,parent,id,person,public_uid,accent)
 	_activity_feed(ui,parent,id,p)
 	_activity_calendar(ui,parent,id,p)
@@ -1672,6 +1673,139 @@ static func _wall_text(ui,post: Dictionary) -> String:
 		if count>0: parts.append(str(item[1])+" +"+str(count))
 	var intros := [loc(ui,"Новый результат в карьере.","A new career milestone."),loc(ui,"Работа продолжается.","The work continues."),loc(ui,"Ещё одна глава.","Another chapter.")]
 	return str(intros[voice])+(" · "+" / ".join(parts) if not parts.is_empty() else "")
+
+static func _ambition_label(ui,kind: String) -> String:
+	match kind:
+		"TOP1": return "HLTV #1"
+		"TOP20": return "HLTV TOP 20"
+		"TITLES": return loc(ui,"Турнирные титулы","Tournament titles")
+		"T1_TITLES": return loc(ui,"Титулы Tier 1","Tier 1 titles")
+		"MVP": return "MVP"
+		"AIM_CUPS": return loc(ui,"Кубки AIM HUB","AIM HUB cups")
+		"AIM_WINS": return loc(ui,"Победы в дуэлях","Duel wins")
+		"DM_MINUTES": return loc(ui,"Минуты DM","DM minutes")
+	return kind
+
+static func _ambition_outcome(ui,row: Dictionary) -> String:
+	match str(row.get("outcome","")):
+		"ACHIEVED": return loc(ui,"Достигнута","Achieved")
+		"RECONSIDERED": return loc(ui,"Пересмотрена","Reconsidered")
+		"CHANGED": return loc(ui,"Изменена игроком","Changed by player")
+	return ""
+
+static func _ambition_card(ui,parent: Control,id: String,person: Dictionary,accent: Color) -> void:
+	var api = preload("res://scripts/link_profile_ambitions.gd")
+	var own := id=="you"
+	var owner: Dictionary
+	if own:
+		owner=Channels.state(ui.career)
+		if LinkIdentity.player_author(owner).is_empty(): return
+	else:
+		if LinkIdentity.npc_identity(person,id).is_empty(): return
+		owner=person.get(LinkIdentity.FIELD,{})
+	var today := int(ui.career.get("day",1))
+	var current := api.view(ui.career,owner,id,today)
+	var rows := api.history(owner,today)
+	var card := _identity_card(parent,accent)
+	card.name="LinkAmbitionCard"
+	label(card,loc(ui,"Карьерная цель","Career ambition"),22,INK)
+	label(card,loc(ui,"Личная цель · только реальные результаты","Personal goal · recorded results only"),12,MUTED)
+	var calendar = preload("res://scripts/career_calendar.gd")
+	if not current.is_empty():
+		var tile := panel(card,Color("#151d2b"))
+		var skin := style(Color("#151d2b"),accent.darkened(0.55))
+		skin.border_width_left=3
+		tile.get_parent().add_theme_stylebox_override("panel",skin)
+		var progress := int(current["progress"])
+		var target := int(current["target"])
+		var achieved := progress>=target
+		var tint := Color("#69d6a5") if achieved else accent
+		label(tile,_ambition_label(ui,str(current["kind"])),19,tint)
+		label(tile,loc(ui,"Цель поставлена","Goal set")+" · "+calendar.date_text(int(current["started"])),12,MUTED)
+		if progress>=0:
+			label(tile,"%d / %d"%[progress,target],28,tint)
+			var bar := ProgressBar.new()
+			bar.max_value=target
+			bar.value=progress
+			bar.show_percentage=false
+			bar.custom_minimum_size.y=8
+			var track := style(Color("#283243"),Color("#283243"))
+			var fill := style(tint,tint)
+			track.set_corner_radius_all(4)
+			fill.set_corner_radius_all(4)
+			bar.add_theme_stylebox_override("background",track)
+			bar.add_theme_stylebox_override("fill",fill)
+			tile.add_child(bar)
+			chip(tile,loc(ui,"ЦЕЛЬ ДОСТИГНУТА","GOAL ACHIEVED") if achieved else loc(ui,"В ПРОЦЕССЕ","IN PROGRESS"),tint)
+			label(tile,loc(ui,"Учитываются результаты после постановки цели.","Only results after the goal was set count."),12,MUTED)
+		else:
+			label(tile,loc(ui,"Прогресс недоступен: исходный счётчик изменился.","Progress unavailable: the source counter changed."),13,MUTED)
+	else:
+		label(card,loc(ui,"Пока нет поставленной цели.","No goal has been set yet."),14,MUTED)
+	if own:
+		var kind := OptionButton.new()
+		kind.name="LinkAmbitionKind"
+		var kinds: Array=api.TARGETS.keys()
+		for value in kinds: kind.add_item(_ambition_label(ui,str(value)))
+		input_style(kind)
+		card.add_child(kind)
+		var target_choice := OptionButton.new()
+		target_choice.name="LinkAmbitionTarget"
+		input_style(target_choice)
+		card.add_child(target_choice)
+		var refresh_targets := func(index: int):
+			target_choice.clear()
+			for amount in api.TARGETS[kinds[index]]:
+				target_choice.add_item(str(amount))
+				target_choice.set_item_metadata(target_choice.item_count-1,amount)
+		kind.item_selected.connect(refresh_targets)
+		if not current.is_empty():
+			kind.select(maxi(0,kinds.find(current["kind"])))
+		refresh_targets.call(kind.selected)
+		if not current.is_empty():
+			for i in range(target_choice.item_count):
+				if int(target_choice.get_item_metadata(i))==int(current["target"]): target_choice.select(i)
+		var note := label(card,loc(ui,"Новая цель считает только будущие результаты.","New goals count future results only."),12,MUTED)
+		var apply := button(ui,card,loc(ui,"Поставить цель","Set goal"),func(): pass,accent)
+		apply.name="LinkAmbitionApply"
+		kind.item_selected.connect(func(_index: int):
+			apply.set_meta("confirm",false)
+			apply.text=loc(ui,"Поставить цель","Set goal"))
+		target_choice.item_selected.connect(func(_index: int):
+			apply.set_meta("confirm",false)
+			apply.text=loc(ui,"Поставить цель","Set goal"))
+		apply.pressed.connect(func():
+			if _link_busy(ui) or target_choice.selected<0: return
+			if not current.is_empty() and not bool(apply.get_meta("confirm",false)):
+				apply.set_meta("confirm",true)
+				apply.text=loc(ui,"Подтвердить новую цель","Confirm new goal")
+				return
+			if api.set_player(ui.career,owner,str(kinds[kind.selected]),int(target_choice.get_item_metadata(target_choice.selected)),int(ui.career.get("day",1))):
+				ui._save_faceit_social()
+			else:
+				note.text=loc(ui,"Не удалось изменить цель. Проверь выбранные параметры.","Could not change the goal. Check the selection.")
+				apply.set_meta("confirm",false)
+				apply.text=loc(ui,"Поставить цель","Set goal"))
+	if rows.is_empty(): return
+	var toggle := button(ui,card,loc(ui,"Архив целей","Goal archive")+" · "+str(rows.size()),func(): pass,accent)
+	var archive := VBoxContainer.new()
+	archive.add_theme_constant_override("separation",6)
+	card.add_child(archive)
+	archive.hide()
+	toggle.pressed.connect(func():
+		if archive.visible:
+			archive.hide()
+			toggle.text=loc(ui,"Архив целей","Goal archive")+" · "+str(rows.size())
+			return
+		if archive.get_child_count()==0:
+			for row in rows:
+				var entry := panel(archive,Color("#151d2b"))
+				var tint := Color("#69d6a5") if row["outcome"]=="ACHIEVED" else MUTED
+				label(entry,_ambition_label(ui,str(row["kind"])),15,INK)
+				label(entry,"%d / %d · "%[int(row["progress"]),int(row["target"])]+_ambition_outcome(ui,row),14,tint)
+				label(entry,calendar.date_text(int(row["started"]))+" — "+calendar.date_text(int(row["ended"])),12,MUTED)
+		archive.show()
+		toggle.text=loc(ui,"Свернуть архив","Collapse archive"))
 
 static func _bio_topic_label(ui,topic: String) -> String:
 	match topic:
@@ -2544,6 +2678,7 @@ static func identity(ui, parent: Control) -> void:
 	_profile_wall(ui,right,"you",{})
 	_activity_feed(ui,right,"you",World.profile(ui.career,"you"))
 	_activity_calendar(ui,right,"you",World.profile(ui.career,"you"))
+	_ambition_card(ui,right,"you",{},accent)
 	var privacy:=_identity_card(right,PURPLE)
 	label(privacy,loc(ui,"Приватность и личность","Privacy & identity"),19)
 	chip(privacy,loc(ui,"ТОЛЬКО ТЕБЕ","ONLY YOU"),PURPLE)
