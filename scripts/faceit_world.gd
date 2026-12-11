@@ -245,7 +245,8 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable(), ge
 			var pro_memberships: Dictionary=load("res://scripts/identity_pro_dossier.gd").memberships(career)
 			for person in players:
 				var member_status := str(pro_memberships.get(str(person.get("id","")),{}).get("status",""))
-				if member_status in ["ACTIVE","CONFLICT"]:
+				var career_club := str(person.get("career_life",{}).get("club",""))
+				if member_status in ["ACTIVE","CONFLICT"] or not career_club.is_empty():
 					LinkConnections.initialize_npc(person,true)
 			career["link_pro_roster_connections_v1"]=true
 		AntiCheat.initialize(career)
