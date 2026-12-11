@@ -792,26 +792,26 @@ func _work() -> void:
 	_label(profile_box, "ПРОФИЛЬ ИСПОЛНИТЕЛЯ", 12, MARKET_ACCENT)
 	var registered := Service.player_registered(c)
 	_label(profile_box, "Заявленный ELO", 13, MUTED)
-	var claim := SpinBox.new()
-	claim.name = "DarknetBoosterClaimElo"
-	claim.min_value = 400
-	claim.max_value = 5000
-	claim.step = 25
-	claim.suffix = " ELO"
-	claim.value = Service.player_claimed_elo(c)
-	profile_box.add_child(claim)
+	var claimed_elo_input := SpinBox.new()
+	claimed_elo_input.name = "DarknetBoosterClaimElo"
+	claimed_elo_input.min_value = 400
+	claimed_elo_input.max_value = 5000
+	claimed_elo_input.step = 25
+	claimed_elo_input.suffix = " ELO"
+	claimed_elo_input.value = Service.player_claimed_elo_inputed_elo(c)
+	profile_box.add_child(claimed_elo_input)
 	if not registered:
 		_label(profile_box, "Ты пока не зарегистрирован в каталоге бустеров.", 15, TEXT)
 		_label(profile_box, "Укажи рейтинг, который увидят заказчики. Его можно завысить или занизить: DARKNET не проверяет заявленный ELO.", 12, AMBER)
 		_label(profile_box, "Ложный рейтинг поможет претендовать на более сложные заказы, но не даст бонуса к реальным матчам. Выплата зависит от фактического прогресса на взятом аккаунте.", 12, MUTED)
-		var register_button := _button(profile_box, "Зарегистрироваться бустером", func(): _service_action("register", str(int(claim.value))), true)
+		var register_button := _button(profile_box, "Зарегистрироваться бустером", func(): _service_action("register", str(int(claimed_elo_input.value))), true)
 		register_button.name = "DarknetBoosterRegister"
 		register_button.disabled = not Service.player_can_register(c)
 	else:
 		_label(profile_box, "Публичный профиль: %s" % Data.alias("you"), 14, GREEN)
 		_label(profile_box, "Заявленный ELO: %d · тариф: %d%%" % [Service.player_claimed_elo(c), Service.player_tariff(c)], 14, TEXT)
 		_label(profile_box, "Рейтинг не подтверждается. Заказчики увидят заявленный ELO, тариф и подтверждённую историю сделок.", 12, MUTED)
-		var update_button := _button(profile_box, "Обновить заявленный ELO", func(): _service_action("update_claim", str(int(claim.value))), true)
+		var update_button := _button(profile_box, "Обновить заявленный ELO", func(): _service_action("update_claim", str(int(claimed_elo_input.value))), true)
 		update_button.name = "DarknetBoosterUpdateElo"
 		update_button.disabled = not Service.player_can_register(c) or int(claim.value) == Service.player_claimed_elo(c)
 	if not Service.player_can_register(c):
