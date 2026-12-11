@@ -31,3 +31,27 @@ Status: implementation increment in main; runtime validation pending. Do not mar
 
 ## Verification to perform when authorized
 Check identity encounter memory and UI, customer history, paid shift plan, team practice attendance, human/LIVE selection and old saves. Compare career-level outcomes with matched seeds and audit no unauthorized identity exposure. New trust/referral, resolved communication/privacy, JSON round-trip, evidence expiry and empty/fragmented work-plan regression assertions were added but not executed.
+
+## Technical stability — targeted ledger regression
+
+- Funded postings now reject duplicate client/account claims even when legacy
+  reverse indexes are missing. Contradictory indexes and nonpositive or
+  fractional escrow block consumption, repricing, acceptance and refund.
+  Disputed postings remain in the save for review; no automatic deletion or
+  redistribution. Missing indexes are tolerated for a unique funded posting
+  by the ledger, not reconstructed as new orders.
+- Settlement identity rejects malformed acceptance day/serial. Contract match
+  receipts reject pre-acceptance days and malformed receipt arrays. Existing
+  match attribution and stable account UID remain unchanged; old unstamped
+  match compatibility remains. No historical replay or guessed progress.
+- Local Godot 4.7.2 (official ed1daf0bf), isolated fixture
+  tests/darknet_stability_test.gd: 31/31 checks, 0.29 s wall time.
+  Tested exact blobs 7a82ba866fe6c32a7ef403822322fc2a9c2e33c8 (ledger)
+  and f91ff166658ea7dc041cad3ec074a3ccd4ac5419 (terms).
+  Covers JSON round trip, missing/conflicting indexes, duplicate reserve/refund,
+  receipt retention, duplicate progress, stable UID and immutable match stamp.
+- Not a full-source build, actual historical career or SaveManager disk
+  round trip. Full checkout blocked by GitHub DNS. Current service wiring,
+  real sale/loan/return with match archive and cross-stage IDENTITY regression
+  remain open. No Actions dispatch or career simulation; no user save modified.
+  Technical stability and IDENTITY stage 8 remain in progress.
