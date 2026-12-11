@@ -164,7 +164,7 @@ static func refresh(ui,root: Control,result: Dictionary,live: bool,spectator: bo
 		name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		name.autowrap_mode=TextServer.AUTOWRAP_OFF
 		if message.get("speaker_id")=="you": name.text+=" · "+"ВЫ"
-		var lang := "ru" if ui.ui_language=="ru" else "en"
+		var lang := "ru"
 		var prior: Dictionary=by_serial.get(int(message.get("reply_to",0)),{})
 		if not compact and not prior.is_empty():
 			var quote := _label(body,"↳ "+str(prior.get("name",""))+": "+str(prior.get(lang,"")).left(85),11,MUTED)

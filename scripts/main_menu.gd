@@ -463,7 +463,7 @@ func _build_slots() -> void:
 			portrait.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			portrait.custom_minimum_size = Vector2(76,76)
 			portrait.add_theme_constant_override("icon_max_width", 68)
-			portrait.tooltip_text = "Изменить портрет" if ui_language == "ru" else "Change portrait"
+			portrait.tooltip_text = "Изменить портрет"
 			row.add_child(portrait)
 		var details := VBoxContainer.new()
 		details.custom_minimum_size.x = 170
@@ -505,7 +505,7 @@ func _pick_slot_portrait(slot: int, selected: int) -> void:
 	Portraits.open_picker(self, selected, ui_language == "ru", func(index: int):
 		if transitioning: return
 		if not SaveManager.set_slot_portrait(slot, index):
-			status = "Не удалось сохранить портрет." if ui_language == "ru" else "Could not save portrait."
+			status = "Не удалось сохранить портрет."
 		else: status = ""
 		_show_view("SLOTS"))
 

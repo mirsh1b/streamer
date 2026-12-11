@@ -133,10 +133,10 @@ static func _append(state: Dictionary,actor: int,target: int,channel: String,kin
 	var rows: Array=state["rows"]
 	if rows.size()>=int(state["limit"]): return false
 	for row in rows:
-		if row["ru"]==words["ru"] or row["en"]==words["en"]: return false
+		if row.get("ru","")==words["ru"]: return false
 	var p: Dictionary=state["roster"][actor]
 	var other: String="" if target<0 else str(state["roster"][target]["id"])
-	rows.append({"serial":rows.size()+1,"round":round_no,"speaker_id":p["id"],"name":p["name"],"side":p["side"],"channel":channel,"kind":kind,"target_id":other,"reply_to":reply_to,"ru":words["ru"],"en":words["en"]})
+	rows.append({"serial":rows.size()+1,"round":round_no,"speaker_id":p["id"],"name":p["name"],"side":p["side"],"channel":channel,"kind":kind,"target_id":other,"reply_to":reply_to,"ru":words["ru"],"en":words["ru"]})
 	return true
 
 static func _say(state: Dictionary,target: int,channel: String,topic: String,round_no: int,rng: RandomNumberGenerator,reply_to: int=0,facts: Dictionary={}) -> bool:

@@ -513,19 +513,19 @@ func _build_shell() -> void:
 				caption = str(item[2] if ui_language == "ru" else item[1])
 				break
 		if page_id == "PROFILE":
-			caption = "МОЙ LINK" if ui_language=="ru" else "MY LINK"
+			caption = "МОЙ LINK"
 		elif page_id == "MARKET":
-			caption = "РЫНОК КЛУБОВ" if ui_language=="ru" else "CLUB MARKET"
+			caption = "РЫНОК КЛУБОВ"
 		elif page_id == "NEWS":
-			caption = "ЛИЧНЫЕ СОБЫТИЯ" if ui_language=="ru" else "PERSONAL EVENTS"
+			caption = "ЛИЧНЫЕ СОБЫТИЯ"
 		elif page_id == "CAREER":
-			caption = "КОНТРАКТЫ" if ui_language=="ru" else "CONTRACTS"
+			caption = "КОНТРАКТЫ"
 		elif page_id == "SCENE":
-			caption = "ПРО-СЦЕНА" if ui_language=="ru" else "PRO SCENE"
+			caption = "ПРО-СЦЕНА"
 		elif page_id == "CLUBS":
-			caption = "РЕЙТИНГ КОМАНД" if ui_language=="ru" else "TEAM RANKING"
+			caption = "РЕЙТИНГ КОМАНД"
 		elif page_id == "PRO_STATS":
-			caption = "СТАТИСТИКА" if ui_language=="ru" else "STATISTICS"
+			caption = "СТАТИСТИКА"
 		elif page_id == "LIVE":
 			caption = "LIVE"
 		elif page_id == "MENU":
@@ -630,7 +630,7 @@ func _build_shell() -> void:
 	_build_clock_controls(time_row, true)
 	if is_instance_valid(Soundtrack.mini_player):
 		var radio := _button("♫",Callable(Soundtrack,"toggle_radio"),false)
-		radio.tooltip_text = "Радио · F8" if ui_language=="ru" else "Radio · F8"
+		radio.tooltip_text = "Радио · F8"
 		radio.custom_minimum_size.x = 36.0
 		radio.name="GlobalRadio"
 		time_row.add_child(radio)
@@ -846,7 +846,7 @@ func _show_page(page_id: String) -> void:
 			else:
 				_add_page_header("From faceit to legend / SOCIAL","FRIENDS" if faceit_workspace else "LINK","")
 				var login := _card(page_container,"FRIENDS" if faceit_workspace else "LINK","",0)
-				login.add_child(_label("Sign in to FACEIT to use friends and messages." if ui_language=="en" else "Войди в FACEIT, чтобы пользоваться друзьями и сообщениями.",14,TEXT,false))
+				login.add_child(_label("Войди в FACEIT, чтобы пользоваться друзьями и сообщениями.",14,TEXT,false))
 				login.add_child(_button("FACEIT",Callable(self,"_set_faceit_tab").bind("ACCOUNTS"),true))
 		"LADDER":
 			top_title.text = "FACEIT LADDER"
@@ -858,7 +858,7 @@ func _show_page(page_id: String) -> void:
 			top_title.text = "TOURNAMENT CENTRE"
 			TournamentUI.build(self)
 		"AWARDS":
-			top_title.text = "LINK · НАГРАДЫ" if ui_language=="ru" else "LINK · AWARDS"
+			top_title.text = "LINK · НАГРАДЫ"
 			AwardsUI.build(self)
 		"FACEIT_MONTHLY":
 			top_title.text = "FACEIT MONTHLY LADDER"
@@ -867,10 +867,10 @@ func _show_page(page_id: String) -> void:
 			top_title.text = "FACEIT SEASON TOP 20"
 			FaceitSeasonUI.build(self)
 		"DARKNET":
-			top_title.text = "ДАРКНЕТ" if ui_language=="ru" else "DARKNET"
+			top_title.text = "ДАРКНЕТ"
 			load("res://scripts/darknet_ui.gd").open_site(self)
 		"SKIN_MARKET":
-			top_title.text = "ТОРГОВАЯ ПЛОЩАДКА" if ui_language=="ru" else "SKIN MARKET"
+			top_title.text = "ТОРГОВАЯ ПЛОЩАДКА"
 			load("res://scripts/skin_market_ui.gd").open_site(self)
 		"MARKET":
 			top_title.text = "CLUB MARKET"
@@ -885,10 +885,10 @@ func _show_page(page_id: String) -> void:
 			top_title.text = "CALENDAR"
 			_build_calendar()
 		"NEWS":
-			top_title.text = "LINK · ЛИЧНЫЕ СОБЫТИЯ" if ui_language=="ru" else "LINK · PERSONAL EVENTS"
+			top_title.text = "LINK · ЛИЧНЫЕ СОБЫТИЯ"
 			PersonalNews.build(self,page_container)
 		"INBOX":
-			top_title.text = "ПОЧТА" if ui_language=="ru" else "MAIL"
+			top_title.text = "ПОЧТА"
 			_build_inbox()
 		"MENU":
 			top_title.text = "INTERFACE SETTINGS"
@@ -908,7 +908,7 @@ func _show_page(page_id: String) -> void:
 		_:
 			active_page = "OVERVIEW"
 			_apply_page_theme(active_page)
-			top_title.text = "НОВАЯ ВКЛАДКА" if ui_language=="ru" else "NEW TAB"
+			top_title.text = "НОВАЯ ВКЛАДКА"
 			_build_overview()
 
 	top_title.text = _t(top_title.text)
@@ -1341,19 +1341,19 @@ func _build_roster() -> void:
 	if not ContractData.state(career)["contract"].is_empty():
 		_build_career()
 		return
-	var roster_title := str(ContractData.state(career)["amateur"].get("name","")) if ProCareer.AmateurRoster.active(career) else ("Свободный агент" if ui_language=="ru" else "Free agent")
-	_add_page_header("TEAM / ROSTER", roster_title, ("Состав появляется только после реального вступления в команду." if ui_language=="ru" else "Your roster appears only after you actually join a team."))
+	var roster_title := str(ContractData.state(career)["amateur"].get("name","")) if ProCareer.AmateurRoster.active(career) else ("Свободный агент")
+	_add_page_header("TEAM / ROSTER", roster_title, ("Состав появляется только после реального вступления в команду."))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 15)
 	page_container.add_child(row)
-	var squad := _card(row, ("СОСТАВ" if ui_language=="ru" else "ROSTER"), "", 0)
+	var squad := _card(row, ("СОСТАВ"), "", 0)
 	var roster_active: bool=ProCareer.AmateurRoster.active(career)
 	var members: Array=ProCareer.AmateurRoster.members(career)
 	if not roster_active:
 		squad.add_child(_label("0 / 5", 32, ACCENT, true))
-		squad.add_child(_label("Нет команды" if ui_language=="ru" else "No team", 18, TEXT, true))
+		squad.add_child(_label("Нет команды", 18, TEXT, true))
 		if not members.is_empty():
-			squad.add_child(_label(("Согласились на приглашение: %d" if ui_language=="ru" else "Accepted invitations: %d")%members.size(), 16, MUTED, false))
+			squad.add_child(_label(("Согласились на приглашение: %d")%members.size(), 16, MUTED, false))
 	else:
 		squad.add_child(_label("%d / 5"%(members.size()+1), 24, ACCENT, true))
 		squad.add_child(_profile_button("you",str(career.get("player_name","YOU")),32))
@@ -1407,7 +1407,7 @@ func _open_retired_archive(archive: ItemList) -> void:
 
 
 func _build_pro_scene() -> void:
-	_add_page_header("HLTV / PROFESSIONAL SCENE", "Профессиональная сцена" if ui_language=="ru" else "Professional scene", "Команды, матчи, турниры и карьера" if ui_language=="ru" else "Teams, matches, tournaments and careers")
+	_add_page_header("HLTV / PROFESSIONAL SCENE", "Профессиональная сцена", "Команды, матчи, турниры и карьера")
 	# Ranking, statistics, market and calendar have permanent HLTV sidebar links.
 	# Avoid repeating the same navigation above every tier.
 	_section_bar("PRO_SCENE",[["T3","Тир-3","Tier 3"],["T2","Тир-2","Tier 2"],["T1","Тир-1","Tier 1"],["MIXES","Миксы","Mixes"],["NEWS","Новости","News"],["GENERATIONS","Поколения","Generations"]],"T3")
@@ -1491,7 +1491,7 @@ func _build_pro_scene() -> void:
 			var own_club: bool = str(contract.get("tag", "")) == str(team["tag"]) and int(ContractData.state(career)["bench_since"]) == 0
 			for member in ProCareer.lineup(career,team,own_club):
 				roster_flow.add_child(_profile_button(str(member["id"]),AgeUI.append_caption(str(member["name"]),FaceitWorld.profile(career,str(member["id"])),int(career.get("day",1)),ui_language),24,0))
-			tier_card.add_child(_button("Открыть команду" if ui_language=="ru" else "Open team",Callable(self,"_open_club_page").bind(str(team["tag"])),false))
+			tier_card.add_child(_button("Открыть команду",Callable(self,"_open_club_page").bind(str(team["tag"])),false))
 			_add_rule(tier_card)
 
 	var life := LivingWorld.ensure(career)
@@ -1589,19 +1589,19 @@ func _build_training() -> void:
 	var strip := HFlowContainer.new()
 	strip.add_theme_constant_override("h_separation",12)
 	status.add_child(strip)
-	VisualKit.metric(self,strip,"НАГРУЗКА" if ui_language=="ru" else "PRACTICE LOAD","%.2f / %.1f"%[float(ledger["used"]),Attributes.DAILY_PRACTICE_LIMIT],CyberDesign.CYAN)
-	VisualKit.metric(self,strip,"ЭФФЕКТИВНОСТЬ" if ui_language=="ru" else "EFFICIENCY","%.0f%%"%(Attributes.practice_quality(career)*100.0),CyberDesign.GREEN)
-	VisualKit.metric(self,strip,"ДЛИТЕЛЬНОСТЬ" if ui_language=="ru" else "DURATION",("%d мин" if ui_language=="ru" else "%d min")%Calendar.TRAIN_MINUTES,CyberDesign.WHITE)
-	VisualKit.metric(self,strip,"РАСХОД ЭНЕРГИИ" if ui_language=="ru" else "ENERGY COST",str(Calendar.TRAIN_ENERGY),CyberDesign.GOLD)
+	VisualKit.metric(self,strip,"НАГРУЗКА","%.2f / %.1f"%[float(ledger["used"]),Attributes.DAILY_PRACTICE_LIMIT],CyberDesign.CYAN)
+	VisualKit.metric(self,strip,"ЭФФЕКТИВНОСТЬ","%.0f%%"%(Attributes.practice_quality(career)*100.0),CyberDesign.GREEN)
+	VisualKit.metric(self,strip,"ДЛИТЕЛЬНОСТЬ",("%d мин")%Calendar.TRAIN_MINUTES,CyberDesign.WHITE)
+	VisualKit.metric(self,strip,"РАСХОД ЭНЕРГИИ",str(Calendar.TRAIN_ENERGY),CyberDesign.GOLD)
 	var status_text := training_reason
 	if status_text.is_empty() and (match_busy or activity_busy):
-		status_text = "Текущая активность ещё не завершена." if ui_language=="ru" else "Current activity is not complete."
+		status_text = "Текущая активность ещё не завершена."
 	var exhausted := float(ledger["used"])>=Attributes.DAILY_PRACTICE_LIMIT-0.00001
 	if status_text.is_empty() and exhausted:
 		status_text = _t("Daily learning budget exhausted.")
 	var ready := status_text.is_empty()
 	if ready:
-		status_text = "Тренировка доступна" if ui_language=="ru" else "Training available"
+		status_text = "Тренировка доступна"
 	var available_label := _label(status_text,12,CyberDesign.GREEN if ready else RED,true)
 	available_label.name = "TrainingAvailabilityReason"
 	available_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1721,7 +1721,7 @@ func _open_analysis_dm(report: Dictionary) -> void:
 	dm_weapon = "AK-47"
 	dm_style = "TAP"
 	if not SaveManager.stage_career(career):
-		dm_notice = "Ошибка сохранения" if ui_language=="ru" else "Save failed"
+		dm_notice = "Ошибка сохранения"
 	_show_page("CYBERSHOKE")
 
 func _focus_analysis_training(focus: String) -> void:
@@ -1842,7 +1842,7 @@ func _run_match() -> void:
 	var ranges := FaceitRules.search_ranges(career,queued_party)
 	if ranges.is_empty():
 		_cancel_search(false)
-		match_status = "Поиск недоступен. Попробуй позже." if ui_language=="ru" else "Search unavailable. Try again later."
+		match_status = "Поиск недоступен. Попробуй позже."
 		_show_page("FACEIT")
 		return
 	var stage := 0
@@ -1916,7 +1916,7 @@ func _run_match() -> void:
 		last_step_us=Time.get_ticks_usec()-step_started
 	_cancel_search(false)
 	if failure_reason.is_empty():
-		match_status = ("Поиск завершён: нет подходящего матча за %d мин." if ui_language=="ru" else "Search ended: no suitable match after %d min.") % waited_minutes
+		match_status = ("Поиск завершён: нет подходящего матча за %d мин.") % waited_minutes
 	else:
 		match_status = _t(failure_reason)
 	_show_page(active_page)
@@ -1925,7 +1925,7 @@ func _run_match() -> void:
 func _show_queue_rejection() -> void:
 	var declined := int(SharedQueue.state(career).get("last_player_declines",0))
 	if declined<=0: return
-	match_status = ("Матч отклонён (%d NPC) · продолжаем поиск" if ui_language=="ru" else "Match declined (%d NPCs) · continuing search") % declined
+	match_status = ("Матч отклонён (%d NPC) · продолжаем поиск") % declined
 	if is_instance_valid(match_status_label): match_status_label.text = match_status
 	_refresh_queue_count()
 
@@ -1933,20 +1933,20 @@ func _refresh_queue_count(refresh_population: bool = true) -> void:
 	if is_instance_valid(queue_count_label):
 		var queued := SharedQueue.count(career)
 		var needed := maxi(0,9-party_ids.size())
-		queue_count_label.text = ("NPC в очереди: %d · нужно вне группы: %d" if ui_language=="ru" else "NPCs queued: %d · needed outside party: %d") % [queued,needed]
+		queue_count_label.text = ("NPC в очереди: %d · нужно вне группы: %d") % [queued,needed]
 		if match_busy and pending_lobby.is_empty() and queued<needed:
-			queue_count_label.text += (" · не хватает минимум %d" if ui_language=="ru" else " · at least %d missing") % (needed-queued)
+			queue_count_label.text += (" · не хватает минимум %d") % (needed-queued)
 		var stamp := SharedQueue.stamp(int(career["day"]),int(Calendar.state(career)["minute"]))
 		var radius := int(SharedQueue.state(career)["human"].get("radius",-1))
 		if match_busy and pending_lobby.is_empty() and not queue_cancel_pending:
 			var current := int(queue_search_info.get("stamp",-1))==stamp and int(queue_search_info.get("radius",-2))==radius and int(queue_search_info.get("queued",-1))==queued
 			var compatible := int(queue_search_info.get("compatible",-1)) if current else -1
 			if compatible>=0:
-				queue_count_label.text += ("\nПодходят по ELO: %d / %d" if ui_language=="ru" else "\nRating-compatible: %d / %d") % [compatible,needed]
+				queue_count_label.text += ("\nПодходят по ELO: %d / %d") % [compatible,needed]
 			if queued<needed:
 				var arrival := SharedQueue.STEP-posmod(stamp,SharedQueue.STEP)
-				queue_count_label.text += ("\nСледующая проверка новых NPC: через %d мин" if ui_language=="ru" else "\nNext NPC arrival check: in %d min") % arrival
-		queue_count_label.tooltip_text = "Общая очередь NPC. Подходящие — обычные кандидаты последней попытки с учётом ELO, занятости, блокировок и доступности. Матч требует принятия приглашения." if ui_language=="ru" else "Shared NPC queue. Compatible means ordinary candidates from the latest attempt, respecting rating, availability and restrictions. A match still requires acceptance."
+				queue_count_label.text += ("\nСледующая проверка новых NPC: через %d мин") % arrival
+		queue_count_label.tooltip_text = "Общая очередь NPC. Подходящие — обычные кандидаты последней попытки с учётом ELO, занятости, блокировок и доступности. Матч требует принятия приглашения."
 		queue_count_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		queue_count_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	_refresh_search_console()
@@ -1969,8 +1969,8 @@ func _refresh_search_console() -> void:
 
 func _update_queue_status(radius: int, elapsed: int) -> void:
 	_refresh_queue_count(false)
-	var range_text := ("ELO ±%d" % radius) if radius<999999 else ("любой ELO" if ui_language=="ru" else "open range")
-	match_status = ("Поиск · %s · %d / %d игровых мин" if ui_language=="ru" else "Searching · %s · %d / %d career min") % [range_text,elapsed,SEARCH_LIMIT_MINUTES]
+	var range_text := ("ELO ±%d" % radius) if radius<999999 else ("любой ELO")
+	match_status = ("Поиск · %s · %d / %d игровых мин") % [range_text,elapsed,SEARCH_LIMIT_MINUTES]
 	if is_instance_valid(match_status_label):
 		match_status_label.text = match_status
 
@@ -2101,7 +2101,7 @@ func _cancel_search(refresh: bool = true) -> void:
 	if queue_clock_advancing:
 		queue_cancel_pending=true
 		queue_cancel_refresh=queue_cancel_refresh and refresh
-		match_status="Отмена поиска · завершаем текущий шаг мира" if ui_language=="ru" else "Cancelling search · settling current world step"
+		match_status="Отмена поиска · завершаем текущий шаг мира"
 		if is_instance_valid(match_status_label): match_status_label.text=match_status
 		if is_instance_valid(find_match_button): find_match_button.disabled=true
 		_refresh_search_console()
@@ -2347,7 +2347,7 @@ func _confirm_roles() -> void:
 		return
 	if not FaceitAccounts.matches_session(career,pending_lobby) or not FaceitWorld.matches_npc_sessions(career,pending_lobby):
 		_cancel_search(false)
-		match_status = "Состав изменился. Начни новый поиск." if ui_language=="ru" else "Roster changed. Start a new search."
+		match_status = "Состав изменился. Начни новый поиск."
 		_show_page("FACEIT")
 		return
 	if not Calendar.begin(career, "FACEIT"):
@@ -2710,7 +2710,7 @@ func _build_live_board(parent: Control) -> void:
 		for j in range(headings.size()):
 			var column := _match_metric(headings[j], widths[j], FACEIT_ORANGE if j == 1 else MUTED, true)
 			if j == 1:
-				column.tooltip_text = "По убийствам, затем ADR" if ui_language == "ru" else "Kills, then ADR"
+				column.tooltip_text = "По убийствам, затем ADR"
 				column.mouse_filter = Control.MOUSE_FILTER_PASS
 			columns.add_child(column)
 		for i in range(side*5, mini(side*5+5, board.size())):
@@ -3128,7 +3128,7 @@ func _nickname_button(id: String, caption: String, font_size: int = 13, tint: Co
 	button.disabled = id.is_empty() or FaceitWorld.profile(career,id).is_empty()
 	button.focus_mode = Control.FOCUS_NONE if button.disabled else Control.FOCUS_ALL
 	button.mouse_default_cursor_shape = Control.CURSOR_ARROW if button.disabled else Control.CURSOR_POINTING_HAND
-	button.tooltip_text = caption if button.disabled else caption+" · "+("Открыть профиль" if ui_language=="ru" else "Open profile")
+	button.tooltip_text = caption if button.disabled else caption+" · "+("Открыть профиль")
 	ProfileHover.button(button,_profile_hover_color())
 	button.pressed.connect(Callable(self,"_open_context_profile").bind(id))
 	return button
@@ -3157,17 +3157,17 @@ func _preview_profile(id: String) -> void:
 	var lines: Array[String]=[str(person.get("name",id)), "%d ELO"%int(person.get("elo",0))]
 	if identity_visible:
 		lines[0]=AgeUI.append_caption(lines[0],person,int(career.get("day",1)),ui_language)
-		lines.append(("Роль" if ui_language=="ru" else "Role")+": "+_t(str(person.get("preferred_role","RIFLER"))))
+		lines.append(("Роль")+": "+_t(str(person.get("preferred_role","RIFLER"))))
 	if id=="you": lines[1]+=" · %.1f OVR"%float(person.get("skill",0.0))
-	lines.append(("Матчей" if ui_language=="ru" else "Matches")+": "+str(person.get("matches",0)))
+	lines.append(("Матчей")+": "+str(person.get("matches",0)))
 	lines.append("K/D (20): "+(("%.2f"%float(stats["kd"])) if int(stats["count"])>0 else "—"))
 	dialog.dialog_text="\n".join(lines)
-	dialog.ok_button_text = "Закрыть" if ui_language=="ru" else "Close"
+	dialog.ok_button_text = "Закрыть"
 	dialog.confirmed.connect(dialog.queue_free)
 	dialog.canceled.connect(dialog.queue_free)
 	dialog.close_requested.connect(dialog.queue_free)
 	if not match_busy and not activity_busy and not planner_running and not dm_waiting:
-		dialog.add_button("Профиль FACEIT" if ui_language=="ru" else "FACEIT profile",true,"profile")
+		dialog.add_button("Профиль FACEIT",true,"profile")
 		dialog.custom_action.connect(func(action: String):
 			if action=="profile":
 				dialog.queue_free()
@@ -3213,11 +3213,11 @@ func _update_match_friend_button(button: Button, id: String) -> void:
 				caption = "FRIEND REQUEST DECLINED" if status == "DECLINED" else reason
 	button.text = _t(caption)
 	if status == "PENDING":
-		button.text = "Заявка отправлена · отменить" if ui_language == "ru" else "Request sent · cancel"
+		button.text = "Заявка отправлена · отменить"
 	button.disabled = not _match_friend_available() or not reason.is_empty()
 	button.tooltip_text = _t(reason) if not reason.is_empty() else (_t("WAITING FOR THEIR RESPONSE") if status == "PENDING" else button.text)
 	if not FaceitAccounts.signed_in(career):
-		button.tooltip_text = "Войди в FACEIT" if ui_language == "ru" else "Sign in to FACEIT"
+		button.tooltip_text = "Войди в FACEIT"
 
 func _refresh_match_friend_buttons() -> void:
 	if not is_instance_valid(page_container) or not (active_page == "LIVE" or (active_page == "FACEIT" and room_open)):
@@ -3339,7 +3339,7 @@ func _finish_match(result: Dictionary) -> void:
 		room_result = {}
 		room_open = false
 		SaveManager.stage_career(career)
-		match_status = "Матч не засчитан: аккаунт или состав изменился." if ui_language=="ru" else "Match not settled: account or roster changed."
+		match_status = "Матч не засчитан: аккаунт или состав изменился."
 		_show_page("FACEIT")
 		return
 	PartySessions.record_match(career,pending_lobby.get("party_ids",[]),int(result["our_score"])>int(result["enemy_score"]))
@@ -3428,7 +3428,7 @@ func _build_match_room() -> void:
 	FaceitPortal.room_overview(self,lobby,match_busy,overview)
 	var chemistry_scores: Array=lobby.get("chemistry",{}).get("scores",[])
 	if chemistry_scores.size()==100:
-		var chemistry_summary := _label(("Сыгранность: %.0f / %.0f · 50 — нейтрально" if ui_language=="ru" else "Chemistry: %.0f / %.0f · 50 is neutral")%[Chemistry.team_mean(chemistry_scores,0),Chemistry.team_mean(chemistry_scores,1)],13,MUTED,false)
+		var chemistry_summary := _label(("Сыгранность: %.0f / %.0f · 50 — нейтрально")%[Chemistry.team_mean(chemistry_scores,0),Chemistry.team_mean(chemistry_scores,1)],13,MUTED,false)
 		chemistry_summary.name="MatchTeamChemistry"
 		chemistry_summary.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		overview.add_child(chemistry_summary)
@@ -3479,7 +3479,7 @@ func _add_faceit_player(parent: Control, p: Dictionary) -> void:
 	if load("res://scripts/link_faceit_connections.gd").person_fields_visible(career,p):
 		_add_prospect_badge(card,Attributes.prospect_kind(p))
 	if FaceitWorld.public_rating_anomaly(p,p.get("stats",{})):
-		var warning := _label("Необычные результаты · не доказательство" if ui_language=="ru" else "Unusual results · not proof", 11, Color("#f4bd63"), true)
+		var warning := _label("Необычные результаты · не доказательство", 11, Color("#f4bd63"), true)
 		warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		card.add_child(warning)
 	if bool(p.get("potential_smurf", false)):
@@ -3534,7 +3534,7 @@ func _update_room_score() -> void:
 			var next_ct := MatchFormat.ct_side(room_simulator.starts_ct,room_round,room_simulator.overtime_rules_version)
 			hint_side = "CT" if next_ct else "T"
 		var hint := _room_position_hint(hint_side)
-		if upcoming and not hint.is_empty(): hint = ("Следующий раунд · " if ui_language=="ru" else "Next round · ")+hint
+		if upcoming and not hint.is_empty(): hint = ("Следующий раунд · ")+hint
 		room_position_label.text = hint
 		room_position_label.visible = not hint.is_empty()
 	if is_instance_valid(room_note_label):
@@ -3875,7 +3875,7 @@ func _career_action(action: String, tag: String = "") -> void:
 		"amateur_create":
 			if not ProCareer.create_amateur(career,tag):
 				var notice := AcceptDialog.new()
-				notice.dialog_text = "Не удалось создать команду: нужно от 10 матчей на основном аккаунте, название из 2–24 символов и четыре доступных друга." if ui_language=="ru" else "Cannot create team: 10 matches on the main account, a 2–24 character name and four eligible friends are required."
+				notice.dialog_text = "Не удалось создать команду: нужно от 10 матчей на основном аккаунте, название из 2–24 символов и четыре доступных друга."
 				notice.confirmed.connect(notice.queue_free)
 				notice.canceled.connect(notice.queue_free)
 				add_child(notice)
@@ -3926,7 +3926,7 @@ func _build_career() -> void:
 	var summary := _card(page_container, "CAREER STATUS", stages[ProCareer.stage(career)], 0)
 	summary.add_child(_button("CLUB MARKET & FINANCES",Callable(self,"_show_page").bind("MARKET"),false))
 	var authority := Respect.breakdown(career)
-	_career_line(summary,("УВАЖЕНИЕ %.0f / 100 · %s" if ui_language=="ru" else "RESPECT %.0f / 100 · %s") % [authority["score"],Respect.tier(float(authority["score"]),ui_language)],true)
+	_career_line(summary,("УВАЖЕНИЕ %.0f / 100 · %s") % [authority["score"],Respect.tier(float(authority["score"]),ui_language)],true)
 	_career_line(summary,_t("REPUTATION %.0f / 100  ·  PROFESSIONALISM %.0f / 100  ·  WIN BONUSES $%d") % [float(s["reputation"]),float(s["professionalism"]),int(s["win_bonuses"])],true)
 	var career_metrics := GridContainer.new()
 	career_metrics.name="CareerFinancialReadouts"
@@ -3934,7 +3934,7 @@ func _build_career() -> void:
 	career_metrics.add_theme_constant_override("h_separation",6)
 	career_metrics.add_theme_constant_override("v_separation",5)
 	summary.add_child(career_metrics)
-	for item in [[ "Баланс" if ui_language=="ru" else "Balance","$%d"%int(s["balance"]),CyberDesign.GREEN],["Заработано" if ui_language=="ru" else "Lifetime salary","$%d"%int(s["earned"]),CyberDesign.GOLD],["Про-карты" if ui_language=="ru" else "Official maps",str(int(s["matches"])),CyberDesign.CYAN],["Победы" if ui_language=="ru" else "Wins",str(int(s["wins"])),CyberDesign.WHITE]]:
+	for item in [[ "Баланс","$%d"%int(s["balance"]),CyberDesign.GREEN],["Заработано","$%d"%int(s["earned"]),CyberDesign.GOLD],["Про-карты",str(int(s["matches"])),CyberDesign.CYAN],["Победы",str(int(s["wins"])),CyberDesign.WHITE]]:
 		CyberDesign.metric(self,career_metrics,str(item[0]),str(item[1]),item[2])
 	var mean := 0.0 if int(s["matches"]) == 0 else float(s["rating_sum"]) / float(s["matches"])
 	_career_line(summary, _t("AVERAGE RATING  %.2f   ·   T3 %d / T2 %d / T1 %d appearances") % [mean, int(s["appearances"]["T3"]), int(s["appearances"]["T2"]), int(s["appearances"]["T1"])])
@@ -3959,7 +3959,7 @@ func _build_career() -> void:
 	else:
 		var team := ProCareer.team(str(deal["tag"]), career)
 		CyberCareer.contract(self,club,deal,s,day)
-		club.add_child(_button("Открыть команду" if ui_language=="ru" else "Open team",Callable(self,"_open_club_page").bind(str(deal["tag"])),false))
+		club.add_child(_button("Открыть команду",Callable(self,"_open_club_page").bind(str(deal["tag"])),false))
 		var details := VBoxContainer.new()
 		details.visible = false
 		var toggle_details := _button(CyberCareer.loc(self,"CONTRACT DETAILS","ПОДРОБНОСТИ КОНТРАКТА"),func(): details.visible = not details.visible,false)
@@ -4129,7 +4129,7 @@ func _mail_refresh() -> void:
 
 func _mail_save() -> void:
 	if not SaveManager.stage_career(career):
-		mail_notice = "Не удалось поставить сохранение в очередь." if ui_language=="ru" else "Could not queue save."
+		mail_notice = "Не удалось поставить сохранение в очередь."
 
 func _mail_open(id: int) -> void:
 	if id!=0 and (match_busy or activity_busy or planner_running): return
@@ -4195,22 +4195,22 @@ func _mail_action(action: String,id: int) -> void:
 		if ok:
 			m["status"]="ACCEPTED" if action=="accept" else "DECLINED"
 			PlayerMail.mark_read(career,m)
-			mail_notice="Решение принято." if ui_language=="ru" else "Decision recorded."
+			mail_notice="Решение принято."
 			PlayerMail.sync(career)
 			if not SaveManager.stage_career(career):
-				mail_notice="Ошибка сохранения — решение только в памяти." if ui_language=="ru" else "Save failed — decision only in memory."
+				mail_notice="Ошибка сохранения — решение только в памяти."
 			elif joined_mix:
 				faceit_tab="PLAY"
 				section_preferences["FACEIT_HOME"]="QUEUE"
 				_show_page("FACEIT")
 				return
 		else:
-			mail_notice="Предложение недоступно или условия не выполнены." if ui_language=="ru" else "Offer unavailable or requirements not met."
+			mail_notice="Предложение недоступно или условия не выполнены."
 	_mail_refresh()
 
 func _build_inbox() -> void:
 	ProCareer.offers(career)
-	var heading := _label("Почта" if ui_language=="ru" else "Mail",24,TEXT,true)
+	var heading := _label("Почта",24,TEXT,true)
 	heading.name = "MailPageTitle"
 	page_container.add_child(heading)
 	if not mail_notice.is_empty():
@@ -4365,7 +4365,7 @@ func _refresh_clock() -> void:
 	var unread := PlayerMail.unread(career)
 	var mail_nav := nav_buttons.get("INBOX") as Button
 	if is_instance_valid(mail_nav):
-		var mail_caption := ("ПОЧТА" if ui_language=="ru" else "MAIL") + (" · %d" % unread if unread>0 else "")
+		var mail_caption := ("ПОЧТА") + (" · %d" % unread if unread>0 else "")
 		if mail_nav.text!=mail_caption: mail_nav.text=mail_caption
 	if is_instance_valid(browser_shell):
 		browser_shell.refresh_status(unread)
@@ -4373,7 +4373,7 @@ func _refresh_clock() -> void:
 	if active_page == "AIM" and is_instance_valid(page_container):
 		var aim_energy := page_container.find_child("AimEnergy",true,false) as Label
 		if is_instance_valid(aim_energy):
-			aim_energy.text = ("Энергия %d/100" if ui_language=="ru" else "Energy %d/100") % int(s["energy"])
+			aim_energy.text = ("Энергия %d/100") % int(s["energy"])
 		var aim_progress := page_container.find_child("AimLiveProgress",true,false) as ProgressBar
 		if is_instance_valid(aim_progress):
 			aim_progress.value = float(activity_progress)
@@ -4415,7 +4415,7 @@ func _refresh_sleep_progress_ui() -> void:
 	if active_page=="AIM" and is_instance_valid(page_container):
 		var aim_energy := page_container.find_child("AimEnergy",true,false) as Label
 		if is_instance_valid(aim_energy):
-			aim_energy.text = ("Энергия %d/100" if ui_language=="ru" else "Energy %d/100") % int(s["energy"])
+			aim_energy.text = ("Энергия %d/100") % int(s["energy"])
 		var aim_progress := page_container.find_child("AimLiveProgress",true,false) as ProgressBar
 		if is_instance_valid(aim_progress):
 			aim_progress.value = float(activity_progress)
@@ -4561,7 +4561,7 @@ func _build_clock_controls(parent: Control, global: bool = false) -> void:
 			button.name = "GlobalMorningSpeed" + ("Max" if maximum else str(int(speed)))
 			button.toggle_mode = true
 			button.custom_minimum_size = Vector2(52 if maximum else 32, 28)
-			button.tooltip_text = ("Максимальная скорость компьютера: без искусственных задержек, все события сохраняются." if ui_language=="ru" else "Hardware-limited speed: no artificial delays, all events preserved.") if maximum else (("Скорость перехода к утру " if ui_language=="ru" else "Next morning speed ")+speed_caption)
+			button.tooltip_text = ("Максимальная скорость компьютера: без искусственных задержек, все события сохраняются.") if maximum else (("Скорость перехода к утру ")+speed_caption)
 			button.set_meta("morning_speed", speed)
 			morning_speed_buttons.append(button)
 			morning_controls.add_child(button)
@@ -4591,10 +4591,10 @@ func _faceit_busy_status() -> String:
 	if room_open:
 		return _t("MATCH IN PROGRESS")
 	if not pending_lobby.is_empty():
-		return "ПОДТВЕРЖДЕНИЕ МАТЧА" if ui_language=="ru" else "MATCH ACCEPTANCE"
+		return "ПОДТВЕРЖДЕНИЕ МАТЧА"
 	if queue_cancel_pending:
-		return "ОТМЕНА ПОИСКА" if ui_language=="ru" else "CANCELLING SEARCH"
-	return "ПОИСК МАТЧА · ВРЕМЯ ИДЁТ" if ui_language=="ru" else "MATCH SEARCH · TIME RUNNING"
+		return "ОТМЕНА ПОИСКА"
+	return "ПОИСК МАТЧА · ВРЕМЯ ИДЁТ"
 
 func _dm_clock_active() -> bool:
 	return activity_busy and activity_name=="DEATHMATCH"
@@ -4613,15 +4613,15 @@ func _refresh_global_time_status(minute: int, room_clock: bool, night: bool, dis
 	if is_instance_valid(global_clock_status):
 		var status := _faceit_busy_status() if match_busy else (_t(activity_name) if activity_busy else _t("TIME RUNNING" if clock_running else "TIME PAUSED"))
 		if night and not match_busy and not activity_busy:
-			status = ("НОЧЬ" if ui_language=="ru" else "NIGHT")+" · "+status
+			status = ("НОЧЬ")+" · "+status
 		if room_clock:
 			status += " · " + _t("TIME PAUSED" if room_paused else "TIME RUNNING")
 		if activity_busy and activity_name=="DEATHMATCH":
 			if dm_waiting:
-				status += " · " + ("В очереди" if ui_language=="ru" else "Queued") + " · " + (_t("TIME PAUSED") if dm_paused else "%dx"%int(dm_speed))
+				status += " · " + ("В очереди") + " · " + (_t("TIME PAUSED") if dm_paused else "%dx"%int(dm_speed))
 			else:
 				var dm_minutes := int(DM.state(career)["session"].get("minutes",0))
-				status += (" · %d мин" if ui_language=="ru" else " · %d min") % dm_minutes
+				status += (" · %d мин") % dm_minutes
 			status += " · " + (_t("TIME PAUSED") if dm_paused else "%dx"%int(dm_speed))
 		elif activity_busy:
 			status += " · %d%%" % activity_progress
@@ -4629,11 +4629,11 @@ func _refresh_global_time_status(minute: int, room_clock: bool, night: bool, dis
 				status += " · " + MorningSkipSpeed.caption(morning_speed)
 		var failed := SaveManager.has_save_failure()
 		if failed:
-			status += " · " + ("СБОЙ СОХР." if ui_language=="ru" else "SAVE ERROR")
+			status += " · " + ("СБОЙ СОХР.")
 		var status_color := Color("#ff646c") if failed else TEXT
 		if not global_clock_status.has_theme_color_override("font_color") or global_clock_status.get_theme_color("font_color")!=status_color:
 			global_clock_status.add_theme_color_override("font_color",status_color)
-		global_clock_status.tooltip_text = ("Не удалось сохранить карьеру. Игра повторит запись; не закрывай окно." if ui_language=="ru" else "Save failed. The game will retry; keep the window open.") if failed else ""
+		global_clock_status.tooltip_text = ("Не удалось сохранить карьеру. Игра повторит запись; не закрывай окно.") if failed else ""
 		var day := int(career["day"]) if display_day<1 else display_day
 		var caption := "%s  %s  ·  %s" % [Calendar.display_date(day,ui_language), Calendar.clock_text(minute), status]
 		if global_clock_status.text!=caption: global_clock_status.text=caption
@@ -4656,8 +4656,8 @@ func _refresh_time_controls() -> void:
 	# Derive common state once; unchanged setters can invalidate layout or
 	# redraw controls even though the game state has not changed.
 	var search_clock := match_busy and pending_lobby.is_empty() and not room_open
-	var toggle_caption := (("ОСТАНОВКА" if planner_cancel else "СТОП") if ui_language=="ru" else ("STOPPING" if planner_cancel else "STOP")) if planner_running else (("ВРЕМЯ ИДЁТ" if ui_language=="ru" else "TIME RUNNING") if search_clock else _t("PAUSE TIME" if running else "CONTINUE TIME"))
-	var toggle_hint := ("Остановить на безопасном шаге; сохранение в фоне" if ui_language=="ru" else "Stop at a safe boundary; save in background") if planner_running else (("Во время поиска мир продолжает жить. Отменить поиск можно в FACEIT." if ui_language=="ru" else "The world advances during search. Cancel the search in FACEIT.") if search_clock else toggle_caption)
+	var toggle_caption := (("ОСТАНОВКА" if planner_cancel else "СТОП") if ui_language=="ru" else ("STOPPING" if planner_cancel else "STOP")) if planner_running else (("ВРЕМЯ ИДЁТ") if search_clock else _t("PAUSE TIME" if running else "CONTINUE TIME"))
+	var toggle_hint := ("Остановить на безопасном шаге; сохранение в фоне") if planner_running else (("Во время поиска мир продолжает жить. Отменить поиск можно в FACEIT.") if search_clock else toggle_caption)
 	var toggle_disabled := planner_cancel if planner_running else (not dm_control if dm_clock else busy)
 	var speed_disabled := not dm_control if dm_clock else (busy and not (searching and startup_complete and not activity_busy and not planner_running and not close_requested))
 	var sleep_disabled := busy or match_busy
@@ -4776,8 +4776,8 @@ func prepare_close() -> bool:
 		if find_child("CareerCloseNotice",false,false) == null:
 			var pending := AcceptDialog.new()
 			pending.name = "CareerCloseNotice"
-			pending.title = "Выход из игры" if ui_language=="ru" else "Exiting game"
-			pending.dialog_text = "Игра сохранится и закроется после завершения текущей активности. Если требуется выбор, сделай его." if ui_language=="ru" else "The game will save and close after the current activity. Complete any required choices."
+			pending.title = "Выход из игры"
+			pending.dialog_text = "Игра сохранится и закроется после завершения текущей активности. Если требуется выбор, сделай его."
 			pending.confirmed.connect(pending.queue_free)
 			pending.canceled.connect(pending.queue_free)
 			add_child(pending)
@@ -5031,7 +5031,7 @@ func _calendar_rest() -> void:
 	# Rest is available at night and may cross midnight, without sleep credit.
 	var dialog := Window.new()
 	dialog.name = "RestOptions"
-	dialog.title = "Отдых" if ui_language=="ru" else "Rest"
+	dialog.title = "Отдых"
 	dialog.transient = true
 	dialog.exclusive = true
 	dialog.unresizable = true
@@ -5078,12 +5078,12 @@ func _calendar_rest() -> void:
 	headings.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	headings.add_theme_constant_override("separation",1)
 	header.add_child(headings)
-	headings.add_child(_label("ЛИЧНОЕ ВРЕМЯ" if ui_language=="ru" else "PERSONAL TIME",11,accent,true))
-	headings.add_child(_label("Восстановление" if ui_language=="ru" else "Recovery",23,Color("#edf5f5"),true))
+	headings.add_child(_label("ЛИЧНОЕ ВРЕМЯ",11,accent,true))
+	headings.add_child(_label("Восстановление",23,Color("#edf5f5"),true))
 	var clock_box := VBoxContainer.new()
 	clock_box.add_theme_constant_override("separation",1)
 	header.add_child(clock_box)
-	var clock_caption := _label("СЕЙЧАС" if ui_language=="ru" else "NOW",11,Color("#99b1be"),false)
+	var clock_caption := _label("СЕЙЧАС",11,Color("#99b1be"),false)
 	clock_caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	clock_box.add_child(clock_caption)
 	var clock := _label(Calendar.clock_text(int(Calendar.state(career)["minute"])),22,Color("#edf5f5"),true)
@@ -5099,7 +5099,7 @@ func _calendar_rest() -> void:
 	var controls := VBoxContainer.new()
 	controls.add_theme_constant_override("separation",6)
 	tile.add_child(controls)
-	controls.add_child(_label("ДЛИТЕЛЬНОСТЬ ПЕРЕРЫВА" if ui_language=="ru" else "BREAK DURATION",11,Color("#a3b9c5"),true))
+	controls.add_child(_label("ДЛИТЕЛЬНОСТЬ ПЕРЕРЫВА",11,Color("#a3b9c5"),true))
 	var duration_row := HBoxContainer.new()
 	duration_row.add_theme_constant_override("separation",8)
 	controls.add_child(duration_row)
@@ -5114,8 +5114,8 @@ func _calendar_rest() -> void:
 	exact.step=1
 	exact.value=60
 	exact.custom_minimum_size=Vector2(116,38)
-	exact.tooltip_text="Введи точное количество минут (15–240)" if ui_language=="ru" else "Enter exact minutes (15–240)"
-	exact.suffix="мин" if ui_language=="ru" else "min"
+	exact.tooltip_text="Введи точное количество минут (15–240)"
+	exact.suffix="мин"
 	exact.get_line_edit().add_theme_stylebox_override("normal",_make_style(Color("#0e1c2a"),Color("#3a6074"),5))
 	duration_row.add_child(exact)
 	var slider := HSlider.new()
@@ -5125,7 +5125,7 @@ func _calendar_rest() -> void:
 	slider.step=1
 	slider.value=60
 	slider.custom_minimum_size=Vector2(0,38)
-	slider.tooltip_text="Стрелки клавиатуры — шаг 1 минута" if ui_language=="ru" else "Arrow keys — one-minute steps"
+	slider.tooltip_text="Стрелки клавиатуры — шаг 1 минута"
 	var track := _make_style(Color("#08141f"),Color("#304c5d"),7)
 	track.bg_color=Color("#08141f")
 	track.border_color=Color("#304c5d")
@@ -5144,17 +5144,17 @@ func _calendar_rest() -> void:
 	controls.add_child(slider)
 	var bounds := HBoxContainer.new()
 	controls.add_child(bounds)
-	var lower := _label("15 мин" if ui_language=="ru" else "15 min",11,MUTED,false)
+	var lower := _label("15 мин",11,MUTED,false)
 	lower.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	bounds.add_child(lower)
-	bounds.add_child(_label("4 ч" if ui_language=="ru" else "4 h",11,MUTED,false))
+	bounds.add_child(_label("4 ч",11,MUTED,false))
 	var presets := HBoxContainer.new()
 	presets.add_theme_constant_override("separation",5)
 	controls.add_child(presets)
 	var preset_buttons: Dictionary={}
 	for amount in [15,30,60,120,240]:
-		var title := str(amount)+("м" if ui_language=="ru" else "m")
-		if amount>=60: title=str(int(amount/60.0))+("ч" if ui_language=="ru" else "h")
+		var title := str(amount)+("м")
+		if amount>=60: title=str(int(amount/60.0))+("ч")
 		var preset := _button(title,func(): slider.value=amount,false)
 		preset.toggle_mode=true
 		preset.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -5181,7 +5181,7 @@ func _calendar_rest() -> void:
 	var recovery_layout := VBoxContainer.new()
 	recovery_layout.add_theme_constant_override("separation",5)
 	recovery_tile.add_child(recovery_layout)
-	recovery_layout.add_child(_label("ПРОГНОЗ ВОССТАНОВЛЕНИЯ" if ui_language=="ru" else "ESTIMATED RECOVERY",12,accent,true))
+	recovery_layout.add_child(_label("ПРОГНОЗ ВОССТАНОВЛЕНИЯ",12,accent,true))
 	var recovery := _label("",14,accent,true)
 	recovery.name="RestEnergyForecast"
 	recovery_layout.add_child(recovery)
@@ -5211,31 +5211,31 @@ func _calendar_rest() -> void:
 		var minutes := int(value)
 		var hours := floori(float(minutes)/60.0)
 		var rem := minutes%60
-		duration.text=("%d ч" if ui_language=="ru" else "%d h")%hours if hours>0 else ""
-		if rem>0: duration.text+=(" " if hours>0 else "")+(("%d мин" if ui_language=="ru" else "%d min")%rem)
+		duration.text=("%d ч")%hours if hours>0 else ""
+		if rem>0: duration.text+=(" " if hours>0 else "")+(("%d мин")%rem)
 		# Use the ordinary setters so the SpinBox text stays synchronized.
 		if exact.value!=value: exact.value=value
 		if slider.value!=value: slider.value=value
 		for amount in preset_buttons: preset_buttons[amount].set_pressed_no_signal(int(amount)==minutes)
 		var target := int(Calendar.state(career)["minute"])+minutes
 		var finish_day := int(career.get("day",1))+floori(float(target)/1440.0)
-		finish.text=("Окончание: %s · %s" if ui_language=="ru" else "Ends: %s · %s")%[Calendar.clock_text(posmod(target,1440)),Calendar.display_date(finish_day,ui_language)]
+		finish.text=("Окончание: %s · %s")%[Calendar.clock_text(posmod(target,1440)),Calendar.display_date(finish_day,ui_language)]
 		var energy := floori(float(Calendar.REST_ENERGY)*minutes/60.0)
 		var current := int(Calendar.state(career)["energy"])
 		var projected := mini(100,current+energy)
-		recovery.text=("Энергия: %d → %d  (+%d)" if ui_language=="ru" else "Energy: %d → %d  (+%d)")%[current,projected,projected-current]
+		recovery.text=("Энергия: %d → %d  (+%d)")%[current,projected,projected-current]
 		energy_bar.value=projected
 		var condition := Form.ensure(career)
 		var now_fatigue := float(condition["fatigue"])
 		var after_fatigue := maxf(Form.strain(condition)*0.4,now_fatigue-8.0*minutes/60.0)
 		var predicted_freshness := 100.0-clampf(after_fatigue,0.0,100.0)
-		freshness.text=("Свежесть: %.0f%% → ≈%.0f%%" if ui_language=="ru" else "Freshness: %.0f%% → ≈%.0f%%")%[Form.freshness(condition),predicted_freshness]
+		freshness.text=("Свежесть: %.0f%% → ≈%.0f%%")%[Form.freshness(condition),predicted_freshness]
 		fresh_bar.value=predicted_freshness
-		break_note.text=("Перерыв сбросит серию матчей." if ui_language=="ru" else "Break resets consecutive matches.") if minutes>=Calendar.REST_MINUTES else ("Короткая пауза не сбрасывает серию матчей." if ui_language=="ru" else "Short breaks do not reset consecutive matches.")
+		break_note.text=("Перерыв сбросит серию матчей.") if minutes>=Calendar.REST_MINUTES else ("Короткая пауза не сбрасывает серию матчей.")
 	slider.value_changed.connect(update_duration)
 	exact.value_changed.connect(update_duration)
 	update_duration.call(60.0)
-	layout.add_child(_label("Скорость пропуска времени" if ui_language=="ru" else "Time skip speed", 14, TEXT, true))
+	layout.add_child(_label("Скорость пропуска времени", 14, TEXT, true))
 	var speed_choice := HBoxContainer.new()
 	speed_choice.name="RestSpeed"
 	speed_choice.add_theme_constant_override("separation",5)
@@ -5243,7 +5243,7 @@ func _calendar_rest() -> void:
 	layout.add_child(speed_choice)
 	var speed_group := ButtonGroup.new()
 	for speed in [1,2,4,0]:
-		var speed_button := _button(("Макс." if ui_language=="ru" else "Max") if speed==0 else "×%d"%speed,func(): speed_choice.set_meta("selected_speed",speed),false)
+		var speed_button := _button(("Макс.") if speed==0 else "×%d"%speed,func(): speed_choice.set_meta("selected_speed",speed),false)
 		speed_button.name="RestSpeed_%d"%speed
 		speed_button.toggle_mode=true
 		speed_button.button_group=speed_group
@@ -5254,10 +5254,10 @@ func _calendar_rest() -> void:
 		speed_button.add_theme_stylebox_override("pressed",_make_style(Color("#214d52"),accent,7))
 		speed_button.add_theme_stylebox_override("hover_pressed",_make_style(Color("#214d52"),accent,7))
 		for state in ["font_color","font_hover_color","font_pressed_color","font_hover_pressed_color"]: speed_button.add_theme_color_override(state,Color("#dceeed"))
-		speed_button.tooltip_text=("Без искусственной задержки" if ui_language=="ru" else "No artificial delay") if speed==0 else "×%d"%speed
+		speed_button.tooltip_text=("Без искусственной задержки") if speed==0 else "×%d"%speed
 		speed_choice.add_child(speed_button)
 		speed_button.set_pressed_no_signal(speed==int(speed_choice.get_meta("selected_speed")))
-	var info := _label("Мир продолжает жить во время отдыха. Короткий отдых не заменяет сон." if ui_language=="ru" else "The world keeps running while you rest. A short break does not replace sleep.",12,MUTED,false)
+	var info := _label("Мир продолжает жить во время отдыха. Короткий отдых не заменяет сон.",12,MUTED,false)
 	info.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	layout.add_child(info)
 	var actions := HBoxContainer.new()
@@ -5266,7 +5266,7 @@ func _calendar_rest() -> void:
 	var cancel := func():
 		dialog.hide()
 		dialog.queue_free()
-	var confirm := _button("Отдохнуть" if ui_language=="ru" else "Rest",func():
+	var confirm := _button("Отдохнуть",func():
 		if dialog.is_queued_for_deletion(): return
 		exact.apply()
 		var minutes := int(slider.value)
@@ -5284,11 +5284,11 @@ func _calendar_rest() -> void:
 	for state in ["font_color","font_hover_color","font_pressed_color"]: confirm.add_theme_color_override(state,Color("#edfafa"))
 	actions.add_child(confirm)
 	var refresh_confirm := func(value: float):
-		confirm.text=("Отдохнуть · %d мин" if ui_language=="ru" else "Rest · %d min")%int(value)
+		confirm.text=("Отдохнуть · %d мин")%int(value)
 	slider.value_changed.connect(refresh_confirm)
 	exact.value_changed.connect(refresh_confirm)
 	refresh_confirm.call(slider.value)
-	var cancel_button := _button("Отмена" if ui_language=="ru" else "Cancel",cancel,false)
+	var cancel_button := _button("Отмена",cancel,false)
 	cancel_button.name = "RestCancel"
 	cancel_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cancel_button.custom_minimum_size.y = 44
@@ -5572,7 +5572,7 @@ func _simulate_calendar_days() -> void:
 			planner_drafts.erase(key)
 	if not planner_drafts.is_empty():
 		var notice := AcceptDialog.new()
-		notice.dialog_text = "Сначала сохрани или сбрось изменения расписания." if ui_language=="ru" else "Save or discard schedule changes before simulation."
+		notice.dialog_text = "Сначала сохрани или сбрось изменения расписания."
 		add_child(notice)
 		notice.confirmed.connect(notice.queue_free)
 		notice.canceled.connect(notice.queue_free)
@@ -5688,18 +5688,18 @@ func _build_calendar_month(week_page: Control) -> void:
 			var training_count: int = scheduled["training"].size()
 			var match_count := int(scheduled["matches"])
 			if training_count>0 or match_count>0:
-				events.append(("%s %d · FACEIT %d") % ["Трен." if ui_language=="ru" else "Train",training_count,match_count])
+				events.append(("%s %d · FACEIT %d") % ["Трен.",training_count,match_count])
 			if int(scheduled.get("dm_minutes",0))>0 or int(scheduled.get("aim_duels",0))>0:
 				events.append("DM %dm · AIM %d"%[int(scheduled.get("dm_minutes",0)),int(scheduled.get("aim_duels",0))])
 		if AmateurCircuit.player_reserve(career,day)>0:
-			events.append("18:00 · "+("Любительский кубок" if ui_language=="ru" else "Amateur cup"))
+			events.append("18:00 · "+("Любительский кубок"))
 		if day > 1 and Attributes.is_birthday(development, day):
 			events.append(_t("BIRTHDAY"))
 		var next_cup := int(cups["next_start"])
 		if (day >= next_cup and (day - next_cup) % Tournaments.INTERVAL < 4) or (not cups["events"].is_empty() and day >= int(cups["events"][0]["start"]) and day <= int(cups["events"][0]["start"]) + 3):
 			events.insert(0,"18:00 " + _t("CUP"))
 		if day>=int(career["day"]) and not Tournaments.Activity.regular_fixture(career,day).is_empty():
-			events.insert(0,"18:00 "+("Матч клуба" if ui_language=="ru" else "Club match"))
+			events.insert(0,"18:00 "+("Матч клуба"))
 		if not ps["contract"].is_empty() and day == int(ps["contract"]["end"]):
 			events.append(_t("CONTRACT END"))
 		if not ps["trial"].is_empty() and day == int(ps["trial"]["expires"]):
@@ -5714,15 +5714,15 @@ func _build_calendar_month(week_page: Control) -> void:
 		if count > 0:
 			events.append("%d %s" % [count, _t("ACTIVITIES")])
 		if events.is_empty():
-			events.append(("Свободно" if ui_language=="ru" else "Free day") if day>=today else "—")
+			events.append(("Свободно") if day>=today else "—")
 		var details := events.duplicate()
 		var estimate := ""
 		if not scheduled.is_empty():
 			estimate = PlannerUI.workload(self,scheduled)
 			for focus in scheduled["training"]:
-				details.append(("Тренировка: " if ui_language=="ru" else "Training: ")+_t(str(focus)))
+				details.append(("Тренировка: ")+_t(str(focus)))
 			if int(scheduled["matches"])>0:
-				details.append(("FACEIT · Карта: " if ui_language=="ru" else "FACEIT · Map: ")+_t(str(scheduled["map"])))
+				details.append(("FACEIT · Карта: ")+_t(str(scheduled["map"])))
 			if int(scheduled["dm_minutes"])>0:
 				details.append("DM · "+str(scheduled["dm_weapon"]))
 			if int(scheduled["aim_duels"])>0:
@@ -6310,7 +6310,7 @@ func _aim_select_mode(index: int) -> void:
 func _aim_find_money(stake: int) -> void:
 	if match_busy or activity_busy or not party_ids.is_empty(): return
 	if int(Aim._cup_wallet(career,"you").get("balance",0))<stake:
-		aim_notice = "Недостаточно денег" if ui_language=="ru" else "Insufficient funds"
+		aim_notice = "Недостаточно денег"
 		_show_page("AIM")
 		return
 	activity_busy = true
@@ -6319,7 +6319,7 @@ func _aim_find_money(stake: int) -> void:
 	var found := false
 	while waited<=30:
 		if active_page!="AIM" or aim_mode!=mode or not Calendar.reason(career,"AIM_DUEL").is_empty(): break
-		aim_notice = ("Поиск денежной дуэли · %d мин" if ui_language=="ru" else "Cash duel search · %d min")%waited
+		aim_notice = ("Поиск денежной дуэли · %d мин")%waited
 		_show_page("AIM")
 		await get_tree().create_timer(0.7).timeout
 		if active_page!="AIM" or aim_mode!=mode: break
@@ -6330,7 +6330,7 @@ func _aim_find_money(stake: int) -> void:
 		_advance_clock(3,true)
 		waited += 3
 	activity_busy = false
-	aim_notice = ("Соперник найден" if ui_language=="ru" else "Opponent found") if found else ("Никто сейчас не ищет денежную дуэль" if ui_language=="ru" else "No cash duel opponents available")
+	aim_notice = ("Соперник найден") if found else ("Никто сейчас не ищет денежную дуэль")
 	_save_faceit_social()
 	if active_page=="AIM": _show_page("AIM")
 
@@ -6344,7 +6344,7 @@ func _aim_find() -> void:
 	while waited<=30:
 		if active_page!="AIM" or aim_mode!=mode or not Calendar.reason(career,"AIM_DUEL").is_empty():
 			break
-		aim_notice = ("Поиск соперника · %d мин" if ui_language=="ru" else "Searching for opponent · %d min")%waited
+		aim_notice = ("Поиск соперника · %d мин")%waited
 		_show_page("AIM")
 		await get_tree().create_timer(0.7).timeout
 		if active_page!="AIM" or aim_mode!=mode: break
@@ -6356,7 +6356,7 @@ func _aim_find() -> void:
 		_advance_clock(3,true)
 		waited += 3
 	activity_busy = false
-	aim_notice = ("Соперники сейчас недоступны." if ui_language=="ru" else "No available opponents right now.") if aim_opponent.is_empty() else ""
+	aim_notice = ("Соперники сейчас недоступны.") if aim_opponent.is_empty() else ""
 	_save_faceit_social()
 	if active_page=="AIM": _show_page("AIM")
 
@@ -6412,7 +6412,7 @@ func _aim_play(cup: bool = false,challenge_id: String = "",money: bool = false) 
 		if has_meta("aim_display_cup"): remove_meta("aim_display_cup")
 		Calendar.cancel_aim_start(career)
 		if not challenge_id.is_empty():
-			aim_notice = "Не удалось начать дуэль. Вызов сохранён, попробуй позже." if ui_language=="ru" else "Could not start the duel. Challenge kept; try later."
+			aim_notice = "Не удалось начать дуэль. Вызов сохранён, попробуй позже."
 		_show_page("AIM")
 		return
 	aim_busy_ids = [str(result["b"])]
@@ -6616,8 +6616,8 @@ func _preview_dm_profile(id: String) -> void:
 	var dialog := AcceptDialog.new()
 	dialog.name = "QuickPlayerProfile"
 	dialog.title = str(person.get("name",id))+" · CYBERSHOKE"
-	dialog.dialog_text = ("Профиль DM" if ui_language=="ru" else "DM profile")+"\n"+("%d min · K/D %s · HS %s"%[int(totals.get("minutes",0)),"%.2f"%(float(k)/maxf(1.0,float(d))) if k+d>0 else "—","%.0f%%"%(100.0*float(hs)/float(k)) if k>0 else "—"])
-	dialog.ok_button_text = "Закрыть" if ui_language=="ru" else "Close"
+	dialog.dialog_text = ("Профиль DM")+"\n"+("%d min · K/D %s · HS %s"%[int(totals.get("minutes",0)),"%.2f"%(float(k)/maxf(1.0,float(d))) if k+d>0 else "—","%.0f%%"%(100.0*float(hs)/float(k)) if k>0 else "—"])
+	dialog.ok_button_text = "Закрыть"
 	dialog.confirmed.connect(dialog.queue_free)
 	dialog.canceled.connect(dialog.queue_free)
 	dialog.close_requested.connect(dialog.queue_free)
@@ -6634,10 +6634,10 @@ func _dm_coach_buy(plan: int = 1) -> void:
 	if activity_busy or match_busy or planner_running: return
 	var coach := preload("res://scripts/dm_career.gd")
 	if coach.buy(ContractData.state(career),DM.stamp(career),0,plan):
-		dm_notice = str(coach.PLAN_NAMES[plan])+(" · активирован" if ui_language=="ru" else " · activated")
-		if not SaveManager.stage_career(career): dm_notice = "Ошибка сохранения" if ui_language=="ru" else "Save failed"
+		dm_notice = str(coach.PLAN_NAMES[plan])+(" · активирован")
+		if not SaveManager.stage_career(career): dm_notice = "Ошибка сохранения"
 	else:
-		dm_notice = "Недостаточно средств или тариф недоступен" if ui_language=="ru" else "Insufficient funds or plan unavailable"
+		dm_notice = "Недостаточно средств или тариф недоступен"
 	_show_page("CYBERSHOKE")
 
 func _dm_coach_prepare() -> void:
@@ -6687,11 +6687,11 @@ func _dm_buy(plan: String) -> void:
 	if match_busy or activity_busy or planner_running:
 		return
 	if DM.buy(career,plan):
-		dm_notice = "Подписка активирована" if ui_language=="ru" else "Subscription activated"
+		dm_notice = "Подписка активирована"
 		if not SaveManager.stage_career(career):
-			dm_notice = "Ошибка сохранения" if ui_language=="ru" else "Save failed"
+			dm_notice = "Ошибка сохранения"
 	else:
-		dm_notice = "Недостаточно средств или тариф недоступен" if ui_language=="ru" else "Insufficient funds or unavailable plan"
+		dm_notice = "Недостаточно средств или тариф недоступен"
 	_show_page("CYBERSHOKE")
 
 func _dm_alerts(enabled: bool) -> void:
@@ -6699,7 +6699,7 @@ func _dm_alerts(enabled: bool) -> void:
 		return
 	DM.state(career)["pro_alerts"] = enabled
 	if not SaveManager.stage_career(career):
-		dm_notice = "Ошибка сохранения" if ui_language=="ru" else "Save failed"
+		dm_notice = "Ошибка сохранения"
 
 func _dm_leave() -> void:
 	dm_stop = true
@@ -6731,7 +6731,7 @@ func _dm_enter(pro: bool = false) -> void:
 				if DM.can_join(career,i):
 					break
 		if candidate<0:
-			dm_notice = "Про-игроков сейчас нет онлайн" if ui_language=="ru" else "No pros online right now"
+			dm_notice = "Про-игроков сейчас нет онлайн"
 			DMUI.refresh(self)
 			return
 		dm_server = candidate
@@ -6759,7 +6759,7 @@ func _dm_enter(pro: bool = false) -> void:
 		await _advance_clock(DM.STEP,false,[],true)
 		wait_minutes += DM.STEP
 		_periodic_checkpoint()
-		dm_notice = ("В очереди %d мин. · %s" if ui_language=="ru" else "Queued %d min · %s")%[wait_minutes,DM.tier(career)]
+		dm_notice = ("В очереди %d мин. · %s")%[wait_minutes,DM.tier(career)]
 		DMUI.refresh(self)
 		if DM.can_join(career,dm_server):
 			dm_waiting = false
@@ -6786,9 +6786,9 @@ func _dm_enter(pro: bool = false) -> void:
 		var why := DM.reason(career)
 		var reached := DMProgress.target_reached(active)
 		DM.finish(career)
-		dm_notice = DMUI._why(self,why) if not why.is_empty() else (("Лимит времени достигнут" if ui_language=="ru" else "Time target reached") if reached else ("Сессия завершена" if ui_language=="ru" else "Session complete"))
+		dm_notice = DMUI._why(self,why) if not why.is_empty() else (("Лимит времени достигнут") if reached else ("Сессия завершена"))
 	else:
-		dm_notice = "Подключение отменено или нет места" if ui_language=="ru" else "Connection cancelled or no available slot"
+		dm_notice = "Подключение отменено или нет места"
 	dm_stop = false
 	dm_paused = true
 	dm_speed = 1.0
@@ -6796,5 +6796,5 @@ func _dm_enter(pro: bool = false) -> void:
 	activity_name = ""
 	activity_progress = 0
 	if not SaveManager.stage_career(career):
-		dm_notice += " · " + ("Ошибка сохранения" if ui_language=="ru" else "Save failed")
+		dm_notice += " · " + ("Ошибка сохранения")
 	_show_page("CYBERSHOKE")

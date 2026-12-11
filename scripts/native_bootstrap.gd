@@ -5,6 +5,7 @@ const PAYLOAD := "res://generated/native_runtime/"
 const ENGINE := "4.7.2.stable.official.ed1daf0bf"
 
 func _init() -> void:
+	TranslationServer.set_locale("ru")
 	if not FileAccess.file_exists(PAYLOAD+"manifest.json"): return
 	if OS.has_environment("NR_DISABLE_NATIVE") and OS.get_environment("NR_DISABLE_NATIVE")=="1": return
 	var manifest = JSON.parse_string(FileAccess.get_file_as_string(PAYLOAD+"manifest.json"))

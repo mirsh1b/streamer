@@ -201,7 +201,7 @@ func _build_slots() -> void:
 			portrait.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			portrait.custom_minimum_size = Vector2(76,76)
 			portrait.add_theme_constant_override("icon_max_width", 68)
-			portrait.tooltip_text = "Изменить портрет" if ui_language == "ru" else "Change portrait"
+			portrait.tooltip_text = "Изменить портрет"
 			row.add_child(portrait)
 		var details := VBoxContainer.new()
 		details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
