@@ -3030,7 +3030,9 @@ func _open_profile(id: String, requested_tab: String = "") -> void:
 	if career.is_empty() or id.is_empty(): return
 	var target := FaceitWorld.profile(career,id)
 	if target.is_empty(): return
-	if not faceit_workspace and requested_tab!="FACEIT" and _link_contact_has_identity(id):
+	# Explicit FACEIT chemistry is account-scoped, not a LINK profile.
+	# Keep the default LINK route for generic person navigation.
+	if not faceit_workspace and requested_tab not in ["FACEIT","CHEMISTRY"] and _link_contact_has_identity(id):
 		_open_link_identity(id)
 		return
 	if not faceit_workspace:
