@@ -37,3 +37,8 @@ Godot 4.7.2 supplied Linux engine, isolated project using exact source files (gi
 - Static source review only at user request. No tests, gameplay simulations, builds or runner dispatch. Full project compile, stable graphical capture, real sale/loan/return, SaveManager disk round trip, browser history and remaining surface audit are outstanding. Stage 5 remains IN PROGRESS.
 
 Static follow-up: existing UID-based NPC consent APIs now also accept unambiguous alternate accounts; an explicit disconnect suppresses subsequent automatic sharing even when no previous recipient exists. Read-only grant maps are rejected. No runtime validation performed.
+
+## 5D — account preview and navigation (source-only)
+
+- Quick preview suppresses internal OVR for other players; age and role require visible person identity. Alias general-profile routes are redirected to the account workspace; stale attribute tabs cannot bypass the permission gate. Rating anomaly uses observable stats rather than the hidden purchase flag.
+- Return metadata between LINK and FACEIT records the exact alternate slot, UID and permitted owner; stale/revoked links are checked before navigation. No runtime tests, simulations, builds or graphical captures were run. Stage remains IN PROGRESS.

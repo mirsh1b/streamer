@@ -2920,6 +2920,7 @@ func _save_link_private() -> void:
 func _open_link_identity(id: String,expected_uid: String="") -> void:
 	if career.is_empty() or id.is_empty(): return
 	var from_alias := id.begins_with("npc_alt_")
+	var source_slot := id
 	if from_alias:
 		if not faceit_workspace or active_page!="PROFILE" or profile_id!=id or expected_uid.is_empty(): return
 		if match_busy or activity_busy or planner_running or dm_waiting or room_open or role_selecting: return
@@ -2934,7 +2935,14 @@ func _open_link_identity(id: String,expected_uid: String="") -> void:
 	if match_busy or activity_busy or planner_running or dm_waiting or room_open or role_selecting:
 		_preview_profile(id)
 		return
-	if active_page=="PROFILE" and profile_id==id:
+	if from_alias:
+		_remember_character_platform("LINK",source_slot)
+		var back: Dictionary=get_meta("character_platform_return_LINK",{})
+		back["id"]=id
+		back["account_slot"]=source_slot
+		back["account_uid"]=expected_uid
+		set_meta("character_platform_return_LINK",back)
+	elif active_page=="PROFILE" and profile_id==id:
 		_remember_character_platform("LINK",id)
 	elif active_page!="SOCIAL" or social_tab!="LINK_PROFILE" or str(get_meta("link_public_identity","you"))!=id:
 		if has_meta("character_platform_return_LINK"): remove_meta("character_platform_return_LINK")
@@ -3045,7 +3053,17 @@ func _preview_profile(id: String) -> void:
 	var dialog := AcceptDialog.new()
 	dialog.name = "QuickPlayerProfile"
 	dialog.title = str(person.get("name",id))
-	dialog.dialog_text = ("%s\n%d ELO · %.1f OVR\n%s: %s\n%s: %s\n%s: %s" % [AgeUI.append_caption(str(person.get("name",id)),person,int(career.get("day",1)),ui_language),int(person.get("elo",0)),float(person.get("skill",0.0)),("Роль" if ui_language=="ru" else "Role"),_t(str(person.get("preferred_role","RIFLER"))),("Матчей" if ui_language=="ru" else "Matches"),str(person.get("matches",0)),"K/D (20)",("%.2f"%float(stats["kd"])) if int(stats["count"])>0 else "—"])
+	# A quick account preview cannot expose the hidden operator's age, role,
+	# or internal skill. Only the controlled player sees their exact OVR.
+	var identity_visible: bool=id=="you" or (not id.begins_with("npc_alt_") and not bool(person.get("is_alias",false)) and ((not faceit_workspace and not match_busy and not room_open) or load("res://scripts/link_sections.gd").faceit_connection(career,person)))
+	var lines: Array[String]=[str(person.get("name",id)), "%d ELO"%int(person.get("elo",0))]
+	if identity_visible:
+		lines[0]=AgeUI.append_caption(lines[0],person,int(career.get("day",1)),ui_language)
+		lines.append(("Роль" if ui_language=="ru" else "Role")+": "+_t(str(person.get("preferred_role","RIFLER"))))
+	if id=="you": lines[1]+=" · %.1f OVR"%float(person.get("skill",0.0))
+	lines.append(("Матчей" if ui_language=="ru" else "Matches")+": "+str(person.get("matches",0)))
+	lines.append("K/D (20): "+(("%.2f"%float(stats["kd"])) if int(stats["count"])>0 else "—"))
+	dialog.dialog_text="\n".join(lines)
 	dialog.ok_button_text = "Закрыть" if ui_language=="ru" else "Close"
 	dialog.confirmed.connect(dialog.queue_free)
 	dialog.canceled.connect(dialog.queue_free)
@@ -6018,12 +6036,24 @@ func _return_from_character_platform(site: String,id: String) -> bool:
 	var key := "character_platform_return_"+site
 	var saved: Dictionary=get_meta(key,{})
 	if saved.is_empty() or str(saved.get("id",""))!=id or FaceitWorld.profile(career,id).is_empty(): return false
+	var account_slot := str(saved.get("account_slot",""))
+	if not account_slot.is_empty():
+		var account := FaceitWorld.profile(career,account_slot)
+		var owner: String=load("res://scripts/link_faceit_connections.gd").linked_alias_person(career,account)
+		var expected_owner := str(saved.get("link_person",id))
+		if owner.is_empty() or owner!=expected_owner or str(account.get("account_uid",account_slot))!=str(saved.get("account_uid","")):
+			remove_meta(key)
+			if site=="LINK": _show_page("SOCIAL")
+			return false
 	remove_meta(key)
 	if site=="LINK" and has_meta("link_public_identity"): remove_meta("link_public_identity")
 	if bool(saved.get("link",false)):
-		_open_link_identity(id)
+		_open_link_identity(id,str(saved.get("account_uid","")))
 		if is_instance_valid(page_scroll): page_scroll.set_deferred("scroll_vertical",int(saved.get("scroll",0)))
 		return active_page=="SOCIAL"
+	if not account_slot.is_empty():
+		if not FaceitAccounts.signed_in(career): return false
+		id=account_slot
 	faceit_workspace=bool(saved.get("workspace",false)) and FaceitAccounts.signed_in(career)
 	faceit_login_required=false
 	profile_id=id
@@ -6052,7 +6082,10 @@ func _faceit_open_platform_profile(id: String,expected_uid: String="") -> void:
 	if not FaceitAccounts.signed_in(career):
 		_faceit_enter_site()
 		return
-	_remember_character_platform("FACEIT",id)
+	if id.begins_with("npc_alt_") and not expected_uid.is_empty():
+		set_meta("character_platform_return_FACEIT",{"id":id,"link":true,"link_person":str(get_meta("link_public_identity","")),"account_slot":id,"account_uid":expected_uid,"scroll":page_scroll.scroll_vertical if is_instance_valid(page_scroll) else 0})
+	else:
+		_remember_character_platform("FACEIT",id)
 	faceit_workspace=true
 	faceit_login_required=false
 	set_meta("platform_transition","FACEIT")

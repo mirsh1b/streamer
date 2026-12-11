@@ -1833,8 +1833,12 @@ static func profile(ui) -> void:
 		ui.page_container.add_child(ui._label("Player not found.",16,RED,true))
 		return
 	# A private FACEIT account must not act as a shortcut to the person dossier.
-	var person_visible: bool=not ui.faceit_workspace or id=="you" or LinkSections.faceit_connection(ui.career,p)
-	if not person_visible and str(ui.profile_tab) in ["CAREER","MODES","CHEMISTRY"]:
+	var alias_account := bool(p.get("is_alias",false)) or id.begins_with("npc_alt_")
+	var person_visible: bool=id=="you" or (not alias_account and (not ui.faceit_workspace or LinkSections.faceit_connection(ui.career,p)))
+	if alias_account and not ui.faceit_workspace:
+		# Even an old general-profile route cannot turn an alias into a person.
+		ui.faceit_workspace=true
+	if not person_visible and str(ui.profile_tab) not in ["FACEIT","SOCIAL"]:
 		ui.profile_tab="FACEIT"
 		ui.set_meta("ProfileFACEITView",0)
 	# The general profile has one overview, one official match tab and one
@@ -2150,8 +2154,9 @@ static func profile(ui) -> void:
 			var follow: Button = ui._button("UNFOLLOW LIVE" if ui.live_world.is_following(ui.career,id) else "FOLLOW LIVE",Callable(ui,"_toggle_live_follow").bind(id),false)
 			follow.disabled = ui.match_busy or ui.activity_busy
 			activity_card.add_child(follow)
-	if World.potential_account_buyer(p,recent):
-		ProfileLayout.label(ui,left,World.ACCOUNT_BUYER_LABEL+" · "+ProfileLayout.localized_text(ui,"Not proof.","Не доказательство."),12,Color("#f4bd63"),true)
+	# Public statistics may indicate an anomaly, not hidden purchase truth.
+	if id!="you" and int(p.get("elo",0))>=World.ACCOUNT_BUYER_MIN_ELO and int(recent.get("count",0))>=10 and float(recent.get("kd",0.0))<=0.80 and (float(recent.get("adr",-1.0))<0.0 or float(recent["adr"])<=70.0):
+		ProfileLayout.label(ui,left,ProfileLayout.localized_text(ui,"Unusual rating / recent results · not proof.","Необычное соотношение рейтинга и результатов · не доказательство."),12,Color("#f4bd63"),true)
 	if Accounts.suspected(p,recent):
 		ProfileLayout.label(ui,left,ProfileLayout.localized_text(ui,"Potential smurf · not proof.","Возможный смурф · не доказательство."),12,Color("#f4bd63"),true)
 	if Moderation.banned(ui.career,id):
