@@ -19,6 +19,7 @@ const LifeTime = preload("res://scripts/life_activity_time.gd")
 const Cups = preload("res://scripts/tournaments.gd")
 const Awards = preload("res://scripts/annual_awards.gd")
 const Aim = preload("res://scripts/aim_hub.gd")
+const DM = preload("res://scripts/cybershoke.gd")
 const MORNING := 480
 const NIGHT := 1380
 const CUP_TIME := 1080
@@ -327,12 +328,23 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 				step = mini(step,int(aim_minute)-minute)
 		if clock_driven:
 			step=World.Life.next_personal_boundary(c,int(c["day"]),minute,minute+step)-minute
+		# Deathmatch is a world service, not a side effect of the main-scene
+		# callback. Advance its NPC population for every calendar caller,
+		# whether or not a human has an active session or the UI is on CYBERSHOKE.
+		var dm_started:=Time.get_ticks_usec()
+		var dm_occupied:=DM.advance(c,at,step,excluded)
+		if profile.has("dm_us"):
+			profile["dm_us"]=int(profile.get("dm_us",0))+Time.get_ticks_usec()-dm_started
+		var segment_excluded:=excluded.duplicate()
+		segment_excluded.append_array(dm_occupied)
 		if live_progress.is_valid():
 			step = mini(step,15)
+			# DM must see the final segment length. The 15-minute cap is applied
+			# before DM.advance below, so this call is intentionally moved above.
 			if tree != null:
-				await live_progress.call((int(c["day"])-1)*1440+minute,step,excluded)
+				await live_progress.call(at,step,segment_excluded)
 			else:
-				live_progress.call((int(c["day"])-1)*1440+minute,step,excluded)
+				live_progress.call(at,step,segment_excluded)
 		# Keep the boundary separate: state() normalizes the public clock to 0..1439.
 		var next_minute := minute + step
 		s["minute"] = mini(next_minute, 1439)
