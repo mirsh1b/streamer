@@ -8,6 +8,7 @@ const P=preload("res://scripts/npc_parties.gd")
 const D=preload("res://scripts/social_dialogue.gd")
 const Rules=preload("res://scripts/faceit_rules.gd")
 const A=preload("res://scripts/faceit_accounts.gd")
+const Inbox=preload("res://scripts/link_private_inbox.gd")
 
 func _initialize() -> void: call_deferred("_run")
 
@@ -42,6 +43,13 @@ func _run() -> void:
 	assert(C.register(c,"LinkProbe"))
 	assert(G.visible_keys(c).is_empty(),"Registration alone cannot reveal NPC chats")
 	var social := Rules.social(c)
+	for id in ids:
+		assert(Inbox.send(c,"you","Привет из LINK",id))
+		Inbox.mark_read(c,id)
+		assert(Inbox.send(c,id,"Привет из профиля LINK"))
+		Inbox.mark_read(c,"you",id)
+		assert(Inbox.reciprocal(c,"you",id))
+		Inbox.state(c)["bonds"][id]={"trust":70,"tension":0}
 	social["friends"]=ids.duplicate()
 	for id in ids: D.bond(social,id)["trust"]=70
 	var mixed: Dictionary=result.duplicate(true)
