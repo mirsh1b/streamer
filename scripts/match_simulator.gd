@@ -812,9 +812,6 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 				killer = first if decider_team == 0 else second
 				victim = second if decider_team == 0 else first
 				trade = false
-			if trade and last_victim >= 0:
-				deltas[last_victim]["traded"] = true
-				pair_trades[_pair_index(killer,last_victim)]+=1
 			var attacking := 0 if killer < 5 else 1
 			var defending := 1 - attacking
 			var helper := -1

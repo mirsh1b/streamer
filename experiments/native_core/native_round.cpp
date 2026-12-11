@@ -51,6 +51,7 @@ constexpr auto OBJ=GDEXTENSION_VARIANT_TYPE_OBJECT;
 // Captain quality follows chemistry. Each participant: 22 live/static scalars
 // plus three phases of 19 exact power terms and one contact weight.
 constexpr int HEADER=114, STRIDE=82;
+constexpr int ROUND_TIMER_TICKS=12;
 struct Side {
     int a[5],n=5;
     bool has(int v) const {for(int i=0;i<n;++i)if(a[i]==v)return true;return false;}
@@ -58,7 +59,7 @@ struct Side {
 };
 // output: winner, reason, planted, clutch0, clutch1, plant_step; seven fields per event:
 // kind, actor, victim, helper, flags (utility=1,flash=2,HS=4,trade=8), damage, traded victim.
-enum Event {KILL=1,PLANT=2,DEFUSE=3,EXPLODE=4,SAVE=5,SAVED_EXPLODE=6,TIME=7};
+enum Event {KILL=1,PLANT=2,DEFUSE=3,EXPLODE=4,SAVE=5,SAVED_EXPLODE=6,TIME=7,HIT=8,MISS=9};
 enum Reason {ELIMINATION=0,DEFUSED=1,BOMBED=2,EXPIRED=3};
 struct RoundRng {
     void *obj;
@@ -172,7 +173,7 @@ void simulate(const double*p,const RoundRng&r,RoundTrace&out){
         const int weapon_code=static_cast<int>(rows[killer][0]);
         const double hit_chance=std::clamp(0.63+rows[killer][17]*0.22+(weapon_code==3?0.04:0.0)+(flash?0.10:0.0),0.52,0.92);
         if(r.f()>=hit_chance){
-            event(9,killer,victim,helper,int(utility)|int(flash)*2,0,-1);
+            event(MISS,killer,victim,helper,int(utility)|int(flash)*2,0,-1);
             retreat[killer]=0.75;retreat[victim]=0.75;
             last_killer=last_loser=last_victim=-1;
             ++step;decay_retreat();continue;
@@ -189,7 +190,7 @@ void simulate(const double*p,const RoundRng&r,RoundTrace&out){
         health[victim]-=applied;
         const int flags=int(utility)|int(flash)*2|int(hs)*4;
         if(health[victim]>0){
-            event(8,killer,victim,helper,flags,applied,-1);
+            event(HIT,killer,victim,helper,flags,applied,-1);
             retreat[killer]=0.35;retreat[victim]=1.0;
             last_killer=last_loser=last_victim=-1;
             ++step;decay_retreat();continue;
