@@ -3246,7 +3246,7 @@ static func friendship_history_panel(ui,parent: Control,id: String,current_teamm
 	panel.add_child(event_section)
 
 static func friendship_controls(ui,parent: Control,id: String) -> void:
-	var ru := ui.ui_language=="ru"
+	var ru: bool = ui.ui_language=="ru"
 	if Rules.is_blocked(ui.career,id):
 		var blocked_row := HFlowContainer.new()
 		blocked_row.add_theme_constant_override("h_separation",7)
