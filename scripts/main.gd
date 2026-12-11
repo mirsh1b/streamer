@@ -3611,7 +3611,11 @@ func _update_room_score() -> void:
 		var hint := _room_position_hint(hint_side)
 		if upcoming and not hint.is_empty(): hint = ("Следующий раунд · ")+hint
 		room_position_label.text = hint
-		room_position_label.visible = not hint.is_empty()
+		var compact_room := get_viewport_rect().size.y <= 800.0
+		# The round-side hint is already represented by the pinned phase label.
+		# On short screens keep it as a tooltip instead of spending a whole row.
+		room_phase_label.tooltip_text = hint if compact_room else ""
+		room_position_label.visible = not hint.is_empty() and not compact_room
 	if is_instance_valid(room_note_label):
 		room_note_label.text = ""
 	if room_round > 0 and room_round <= rounds.size():
