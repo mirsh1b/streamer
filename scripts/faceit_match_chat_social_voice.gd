@@ -11,19 +11,19 @@ const PACKS := {
     "Initiative and mutual understanding across different styles",
     [
       "{name}, не бойся предложить свой вариант",
-      "{name}, don't be afraid to suggest a play"
+      null
     ],
     [
       "{name}, давай подстроимся друг под друга",
-      "{name}, let's adapt to each other"
+      null
     ],
     [
       "{name}, хорошая командная работа, ценю",
-      "{name}, good teamwork, appreciate it"
+      null
     ],
     [
       "{name}, отлично сыграно, респект",
-      "{name}, well played, respect"
+      null
     ]
   ],
   "blamef": [
@@ -31,19 +31,19 @@ const PACKS := {
     "Shared understanding and avoiding recurring communication mistakes",
     [
       "{name}, надо понять, почему опять потеряли раунд",
-      "{name}, work out why we lost that round again"
+      null
     ],
     [
       "{name}, давай сверим, что каждый понял по коллу",
-      "{name}, let's check we're on the same page"
+      null
     ],
     [
       "{name}, спасибо, полезный момент",
-      "{name}, thanks, useful play"
+      null
     ],
     [
       "{name}, сильный раунд, хорошо сыграл",
-      "{name}, strong round, well played"
+      null
     ]
   ],
   "zweih": [
@@ -51,19 +51,19 @@ const PACKS := {
     "Accountability for poor results and communication interruptions",
     [
       "{name}, без оправданий, следующий сыграем внимательнее",
-      "{name}, no excuses, play next more carefully"
+      null
     ],
     [
       "{name}, ок, давай просто по делу",
-      "{name}, okay, keep it practical"
+      null
     ],
     [
       "спс, {name}, ещё не конец",
-      "ty {name}, not done yet"
+      null
     ],
     [
       "{name}, норм сыграл",
-      "{name}, well played"
+      null
     ]
   ],
   "freakazoid": [
@@ -71,19 +71,19 @@ const PACKS := {
     "Focus on own initiative and flexible roles",
     [
       "{name}, играем на победу, а не лишь бы не отдать",
-      "{name}, play to win, not just avoid losing"
+      null
     ],
     [
       "{name}, давай вместе в следующий контакт",
-      "{name}, let's take the next fight together"
+      null
     ],
     [
       "{name}, спасибо, хорошие командные действия",
-      "{name}, thanks, good teamwork"
+      null
     ],
     [
       "{name}, nice play, респект",
-      "{name}, nice play, respect"
+      null
     ]
   ],
   "evelone": [
@@ -91,19 +91,19 @@ const PACKS := {
     "Enjoyment of competitive media events despite criticism",
     [
       "{name}, ну ладно, ещё интересно будет, играем)",
-      "{name}, alright, still an interesting game :)"
+      null
     ],
     [
       "{name}, да всё норм, давай дальше катать",
-      "{name}, all good, let's keep playing"
+      null
     ],
     [
       "ооо, спасибо, {name})",
-      "ohh, thanks {name} :)"
+      null
     ],
     [
       "{name}, хорош, вот это момент)",
-      "{name}, nice, what a play :)"
+      null
     ]
   ],
   "worldedit": [
@@ -111,19 +111,19 @@ const PACKS := {
     "Working on individual issues during structured practice",
     [
       "{name}, поправим конкретный момент, не всё сразу",
-      "{name}, fix that specific play, not everything at once"
+      null
     ],
     [
       "{name}, нормально, повторять ошибку не будем постараемся",
-      "{name}, all good, let's try not to repeat it"
+      null
     ],
     [
       "спасибо, {name}, полезно",
-      "thanks {name}, useful"
+      null
     ],
     [
       "{name}, хороший раунд",
-      "{name}, good round"
+      null
     ]
   ],
   "nitr0": [
@@ -131,19 +131,19 @@ const PACKS := {
     "Practical preparation and team chemistry; taking competition match by match",
     [
       "{name}, не думаем слишком далеко, следующий раунд отдельно",
-      "{name}, don't think too far ahead, one round at a time"
+      null
     ],
     [
       "{name}, всё ок, дальше сыграемся",
-      "{name}, all good, keep building coordination"
+      null
     ],
     [
       "спасибо, {name}, это помогает команде",
-      "thanks {name}, helps the team"
+      null
     ],
     [
       "{name}, well played, удачи",
-      "{name}, well played, gl"
+      null
     ]
   ],
   "vini": [
@@ -151,19 +151,19 @@ const PACKS := {
     "Talking through setbacks and giving teammates room to play",
     [
       "{name}, давайте искать решение, а не виноватого",
-      "{name}, look for a solution, not someone to blame"
+      null
     ],
     [
       "{name}, бывает, скажи что тебе нужно от нас",
-      "{name}, happens, say what you need from us"
+      null
     ],
     [
       "спасибо, {name}, вместе лучше получается",
-      "thanks {name}, better together"
+      null
     ],
     [
       "{name}, хороший момент, респект",
-      "{name}, good play, respect"
+      null
     ]
   ],
   "tn1r": [
@@ -171,19 +171,19 @@ const PACKS := {
     "Improving consistency and finding room for individual initiative",
     [
       "{name}, попробуем сыграть проще, но не зажиматься",
-      "{name}, try to play simpler without holding back"
+      null
     ],
     [
       "{name}, не парься, найдём свой вариант",
-      "{name}, don't worry, find our approach"
+      null
     ],
     [
       "спасибо, {name}, стараемся стабильнее",
-      "thanks {name}, trying to be more consistent"
+      null
     ],
     [
       "{name}, хорошо сделал",
-      "{name}, well played"
+      null
     ]
   ],
   "boombl4": [
@@ -191,19 +191,19 @@ const PACKS := {
     "Finding a coherent team game under changing structure",
     [
       "{name}, надо найти общий вариант на следующий",
-      "{name}, need a shared plan for next"
+      null
     ],
     [
       "{name}, ладно, подстроимся, играем вместе",
-      "{name}, alright, adapt, play together"
+      null
     ],
     [
       "спс, {name}, хороший командный момент",
-      "ty {name}, good team play"
+      null
     ],
     [
       "{name}, красивый раунд",
-      "{name}, nice round"
+      null
     ]
   ],
   "makazze": [
@@ -211,19 +211,19 @@ const PACKS := {
     "Focus on the present event rather than distant pressure",
     [
       "{name}, не думаем о результате заранее, играем сейчас",
-      "{name}, don't think about the result yet, play now"
+      null
     ],
     [
       "{name}, всё норм, просто следующий",
-      "{name}, all good, just next"
+      null
     ],
     [
       "спасибо, {name}, дальше работаем",
-      "thanks {name}, keep working"
+      null
     ],
     [
       "{name}, nice, сильный момент",
-      "{name}, nice, strong play"
+      null
     ]
   ],
   "hallzerk": [
@@ -231,19 +231,19 @@ const PACKS := {
     "Maintaining useful communication under pressure",
     [
       "{name}, даже под давлением давайте нормально давать инфу",
-      "{name}, keep the info clear even under pressure"
+      null
     ],
     [
       "{name}, всё хорошо, скажи только что видел",
-      "{name}, all good, just call what you saw"
+      null
     ],
     [
       "спс, {name}, хорошая связь",
-      "ty {name}, good comms"
+      null
     ],
     [
       "{name}, хороший момент, nice",
-      "{name}, good play, nice"
+      null
     ]
   ],
   "grim": [
@@ -251,18 +251,18 @@ const PACKS := {
     "Communication as an important area of team development",
     [
       "{name}, попробуем больше полезной инфы в следующем",
-      "{name}, try more useful comms next"
+      null
     ],
     [
       "{name}, норм, держим связь дальше",
-      "{name}, all good, keep comms up"
+      null
     ],
     [
       "спасибо, {name}, полезно сыграли",
-      "thanks {name}, good teamwork"
+      null
     ],
     [
-      "{name}, nice play",
+      null,
       "{name}, nice play"
     ]
   ],
@@ -271,26 +271,26 @@ const PACKS := {
     "Improve results despite limited preparation opportunities",
     [
       "{name}, не бросаем работу из-за одного раунда",
-      "{name}, don't drop the work over one round"
+      null
     ],
     [
       "{name}, ок, спокойно следующий",
-      "{name}, okay, steady next"
+      null
     ],
     [
       "ty, {name}, хорошо",
-      "ty {name}, nice"
+      null
     ],
     [
-      "{name}, wp",
+      null,
       "{name}, wp"
     ]
   ]
 }
-const PARTY_APOLOGY := [["всё норм, {name}, некст","all good {name}, next"],["не парься, {name}, играем дальше","don't worry {name}, play on"],["бывает, {name}, вместе исправим","happens {name}, fix it together"],["окей, {name}, без суеты","okay {name}, no rush"],["да ладно, {name}, не страшно","it's fine {name}, no big deal"],["{name}, приняли, следующий","{name}, got it, next"],["{name}, не зацикливайся","{name}, don't dwell on it"],["всё ок, {name})","all ok {name} :)"]]
-const STRANGER_APOLOGY := [["принято, {name}","understood {name}"],["бывает, {name}","happens {name}"],["ок, {name}, дальше","ok {name}, next"],["без проблем, {name}","no problem {name}"],["нормально, {name}","all fine {name}"],["ничего, {name}","no worries {name}"],["понял, {name}","got it {name}"],["всё в порядке, {name}","all good {name}"]]
-const OPPONENT_REPLY := [["спасибо, {name}","thanks {name}"],["ty, {name}","ty {name}"],["респект, {name}","respect {name}"],["ценю, {name}","appreciate it {name}"],["спс, {name}","ty {name}"],["спасибо, {name})","thanks {name} :)"],["приятно, {name}","nice to hear {name}"],["thank you, {name}","thank you {name}"]]
-const OPPONENT_PRAISE := [["{name}, хороший клатч","{name}, nice clutch"],["{name}, мощный клатч","{name}, huge clutch"],["{name}, красиво вытащил клатч","{name}, clean clutch"],["{name}, клатч зачёт","{name}, solid clutch"],["{name}, респект за клатч","{name}, respect for that clutch"],["{name}, вот это клатч","{name}, what a clutch"],["{name}, хороший клатч, wp","{name}, nice clutch, wp"],["{name}, сильная концовка клатча","{name}, strong clutch finish"]]
+const PARTY_APOLOGY := [["всё норм, {name}, некст",null],["не парься, {name}, играем дальше",null],["бывает, {name}, вместе исправим",null],["окей, {name}, без суеты",null],["да ладно, {name}, не страшно",null],["{name}, приняли, следующий",null],["{name}, не зацикливайся",null],["всё ок, {name})",null]]
+const STRANGER_APOLOGY := [["принято, {name}",null],["бывает, {name}",null],["ок, {name}, дальше",null],["без проблем, {name}",null],["нормально, {name}",null],["ничего, {name}",null],["понял, {name}",null],["всё в порядке, {name}",null]]
+const OPPONENT_REPLY := [["спасибо, {name}",null],["ty, {name}",null],["респект, {name}",null],["ценю, {name}",null],["спс, {name}",null],["спасибо, {name})",null],["приятно, {name}",null],["thank you, {name}",null]]
+const OPPONENT_PRAISE := [["{name}, хороший клатч",null],["{name}, мощный клатч",null],["{name}, красиво вытащил клатч",null],["{name}, клатч зачёт",null],["{name}, респект за клатч",null],["{name}, вот это клатч",null],["{name}, хороший клатч, wp",null],["{name}, сильная концовка клатча",null]]
 
 static func freeze(account_uid: String,handle: String) -> Dictionary:
 	var out := {"party":posmod((account_uid+"/v9-party").hash(),8),"stranger":posmod((account_uid+"/v9-stranger").hash(),8),"opponent":posmod((account_uid+"/v9-opponent").hash(),8),"openness":posmod((account_uid+"/v9-openness").hash(),101)}
