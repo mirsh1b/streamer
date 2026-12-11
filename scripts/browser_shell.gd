@@ -737,7 +737,14 @@ func open_social_invites() -> void:
 	game.call("_show_page","SOCIAL")
 
 func refresh_status(known_unread: int = -1) -> void:
-	if not is_instance_valid(career_status):
+	# Rebind chrome references if a route rebuild detached an older control.
+	if not is_instance_valid(career_status) or not is_ancestor_of(career_status):
+		career_status = find_child("BrowserCareerStatus",true,false) as Label
+	if not is_instance_valid(notification_button) or not is_ancestor_of(notification_button):
+		notification_button = find_child("BrowserNotifications",true,false) as Button
+	if not is_instance_valid(social_notification_button) or not is_ancestor_of(social_notification_button):
+		social_notification_button = find_child("BrowserSocialNotifications",true,false) as Button
+	if not is_instance_valid(career_status) or not is_instance_valid(notification_button) or not is_instance_valid(social_notification_button):
 		return
 	var c: Dictionary = game.get("career")
 	if c.is_empty():

@@ -15,6 +15,8 @@ on:
       - 'tests/column_pager_test.gd'
       - 'scripts/player_lore_catalog.gd'
       - 'scripts/interface_ui.gd'
+      - 'scripts/ui_anchored_button_fit.gd'
+      - 'scripts/browser_start_page.gd'
       - 'scripts/profile_layout.gd'
       - 'scripts/faceit_ui.gd'
       - 'tests/paged_list_test.gd'
@@ -60,7 +62,7 @@ jobs:
           timeout 240s xvfb-run -a -s '-screen 0 1920x1080x24' godot --path . --rendering-method gl_compatibility --audio-driver Dummy --script res://tests/reliability_ui_test.gd 2>&1 | tee test-output/reliability-ui.log
           grep -F 'PASS independent morning speed controls' test-output/reliability-ui.log
           grep -F 'PASS real career retry while paused' test-output/reliability-ui.log
-          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/reliability-*.log; then exit 1; fi
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script|ERROR: Lambda capture at index' test-output/reliability-*.log; then exit 1; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:

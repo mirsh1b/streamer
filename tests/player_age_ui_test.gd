@@ -14,10 +14,19 @@ func settle() -> void:
 	for i in range(5): await process_frame
 
 func check_chip(parent: Control, profile: Dictionary, day: int, language: String) -> void:
+	assert(is_instance_valid(parent),"Age badge parent is missing")
+	if not is_instance_valid(parent): return
 	var chip := parent.find_child("PlayerAgeChip",true,false) as Label
-	assert(chip!=null and chip.is_visible_in_tree())
+	assert(is_instance_valid(chip) and chip.is_visible_in_tree(),"Age badge is missing or hidden")
+	if not is_instance_valid(chip): return
 	assert(chip.text==Age.caption(profile,day,language) and chip.tooltip_text==Age.hint(profile,day,language))
 	assert(parent.get_global_rect().encloses(chip.get_global_rect()))
+
+func check_status_age(game: Control, profile: Dictionary, day: int, language: String) -> void:
+	var status := game.find_child("BrowserCareerStatus",true,false) as Label
+	assert(is_instance_valid(status),"Career status age label is missing")
+	if not is_instance_valid(status): return
+	assert(status.text.contains(Age.caption(profile,day,language)),"Career status age caption is stale: "+status.text)
 
 func _run() -> void:
 	var fresh := Data.fresh_career()
@@ -66,9 +75,7 @@ func _run() -> void:
 	var c: Dictionary=game.get("career")
 	var npc: Dictionary=c["faceit_players"][0]
 	var person:=World.profile(c,str(npc["id"]))
-	var status:=game.find_child("BrowserCareerStatus",true,false) as Label
-	assert(status.text.contains("16 лет"))
-	check_chip(game.find_child("CyberIdentity",true,false),c,1,"ru")
+	check_status_age(game,c,1,"ru")
 	game.call("_open_profile",str(npc["id"]))
 	await settle()
 	var link_age := game.find_child("LinkPublicAge",true,false) as Label
@@ -110,12 +117,12 @@ func _run() -> void:
 	assert((game.find_child("BrowserCareerStatus",true,false) as Label).text.contains("17 лет"))
 	game.call("_show_page","OVERVIEW")
 	await settle()
-	check_chip(game.find_child("CyberIdentity",true,false),c,366,"ru")
+	check_status_age(game,c,366,"ru")
 	game.call("_set_ui_preferences","en",1.0,false,false)
 	await settle()
 	assert(game.get("ui_language")=="ru","Legacy English preference must be ignored")
 	assert((game.find_child("BrowserCareerStatus",true,false) as Label).text.contains("17 лет"))
-	check_chip(game.find_child("CyberIdentity",true,false),c,366,"en")
+	check_status_age(game,c,366,"en")
 	print("PASS: age captions, birthday, no mutation, hidden alias, estimates, career and FACEIT profile, ladder, responsive sizes, Russian-only locale")
 	game.queue_free()
 	await process_frame

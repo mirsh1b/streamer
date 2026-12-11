@@ -106,7 +106,11 @@ func _run() -> void:
 		await process_frame
 		assert(not browser.get("notification_button").disabled)
 	var c: Dictionary = game.get("career")
-	c["calendar"]["energy"] = 63
+	var calendar: Dictionary = c.get("calendar",{}).duplicate(true)
+	calendar["energy"] = 63
+	c["calendar"] = calendar
+	game.set("career",c)
+	assert(int(game.get("career").get("calendar",{}).get("energy",-1))==63,"Energy fixture must update the active career")
 	var saved_mail: Variant = c.get("player_mail",{})
 	var saved_social: Dictionary = c.get("faceit_social",{}).duplicate(true)
 	c["player_mail"] = {"messages":[{"read":false,"archived":false},{"read":true,"archived":false},{"read":false,"archived":true}]}
@@ -122,7 +126,9 @@ func _run() -> void:
 	assert(browser.get("social_notification_button").text.ends_with("(2)"))
 	c["player_mail"] = saved_mail
 	c["faceit_social"] = saved_social
-	assert(browser.get("career_status").text.contains("63%"))
+	browser.call("refresh_status")
+	var status_label := browser.find_child("BrowserCareerStatus",true,false) as Label
+	assert(is_instance_valid(status_label) and status_label.text.contains("63%"),"Browser status must reflect the current career energy")
 	assert(int(c["day"])==day and int(c["elo"])==elo)
 	# A clean browser session opens only Home; create the tabs this scenario reorders.
 	browser.call("_ensure","skins")

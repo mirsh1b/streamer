@@ -1558,7 +1558,11 @@ func _build_training() -> void:
 	overview.add_child(_progress(float(ledger["used"])/Attributes.DAILY_PRACTICE_LIMIT*100.0, ACCENT))
 	var training_reason := Calendar.reason(career,"TRAINING")
 	# At 720p keep the session overview and all three visible drills above the fold.
-	var compact := CyberDesign.width(self)<1050.0 or get_viewport_rect().size.y<820.0
+	var training_width: float = CyberDesign.width(self)
+	var compact := training_width<1050.0 or get_viewport_rect().size.y<820.0
+	# Short screens with enough horizontal room use two compact columns so all
+	# three actions in each focus group fit without a vertical scroll bar.
+	var training_columns := 1 if training_width<900.0 else (2 if compact else (3 if training_width>=1350.0 else 2))
 	if not training_reason.is_empty():
 		var warning := _label(training_reason,12,RED,false)
 		warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1625,7 +1629,7 @@ func _build_training() -> void:
 		var training_row := GridContainer.new()
 		training_row.name="TrainingDrillGrid%d"%index
 		training_row.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		training_row.columns = 1 if compact else (3 if CyberDesign.width(self)>=1350.0 else 2)
+		training_row.columns = training_columns
 		training_row.add_theme_constant_override("h_separation", 10)
 		training_row.add_theme_constant_override("v_separation", 4 if compact else 10)
 		session_pages[index].add_child(training_row)
@@ -1643,12 +1647,17 @@ func _add_training_card(parent: Control, title: String, category: String, descri
 	var card := CyberDesign.accent_card(self,parent,"","",drill_tint)
 	card.name = "TrainingCard_"+category.replace(" ","_")
 	var margin := card.get_parent() as MarginContainer
-	var tiled: bool=parent is GridContainer and (parent as GridContainer).columns>1
 	var compact_layout := CyberDesign.width(self)<1050.0 or get_viewport_rect().size.y<820.0
-	margin.add_theme_constant_override("margin_top",10 if tiled else (0 if compact_layout else 4))
-	margin.add_theme_constant_override("margin_bottom",10 if tiled else (0 if compact_layout else 4))
-	card.add_theme_constant_override("separation",8 if tiled else (1 if compact_layout else 3))
-	var wide := CyberDesign.width(self)>=850.0 and not tiled
+	var grid_columns := (parent as GridContainer).columns if parent is GridContainer else 1
+	var tiled: bool=grid_columns>1
+	var tile_width := CyberDesign.width(self)/float(maxi(1,grid_columns))
+	# Two columns at 1280x720 are wide enough for a horizontal card; three
+	# columns on large displays keep the original vertical editorial tile.
+	var wide := tile_width>=470.0
+	var dense_tile := tiled and wide and compact_layout
+	margin.add_theme_constant_override("margin_top",4 if dense_tile else (10 if tiled else (0 if compact_layout else 4)))
+	margin.add_theme_constant_override("margin_bottom",4 if dense_tile else (10 if tiled else (0 if compact_layout else 4)))
+	card.add_theme_constant_override("separation",4 if dense_tile else (8 if tiled else (1 if compact_layout else 3)))
 	var line := CyberDesign.row(card,wide,10)
 	var details := CyberDesign.column(line,3.0)
 	details.add_theme_constant_override("separation",2)
@@ -1660,7 +1669,7 @@ func _add_training_card(parent: Control, title: String, category: String, descri
 	art.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	art.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	var title_label := _label(title,20 if tiled else 16,CyberDesign.WHITE,true)
+	var title_label := _label(title,20 if tiled and not wide else 16,CyberDesign.WHITE,true)
 	title_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	title_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	title_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -1671,7 +1680,7 @@ func _add_training_card(parent: Control, title: String, category: String, descri
 	var target := _label(", ".join(keys),12,CyberDesign.MUTED,false)
 	target.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	details.add_child(target)
-	if tiled:
+	if tiled and not wide:
 		var artwork:=VisualKit.banner(details,category,64)
 		artwork.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	var description_label := _label(description,13 if tiled else 12,MUTED,false)
@@ -1684,9 +1693,9 @@ func _add_training_card(parent: Control, title: String, category: String, descri
 	button.disabled = match_busy or activity_busy or not reason.is_empty() or float(forecast.get("units",0.0))<=0.00001
 	var blocked_reason := _t("Finish the current activity first.") if match_busy or activity_busy else (_t(reason) if not reason.is_empty() else _t("Daily learning budget exhausted."))
 	InterfaceUI.set_button_hint(button,blocked_reason,button.text+"\n"+_t(description))
-	button.custom_minimum_size = Vector2(102 if wide else 0,42 if tiled else 32)
+	button.custom_minimum_size = Vector2(96 if wide else 0,32 if compact_layout else (42 if tiled else 32))
 	button.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-	if tiled: button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	if tiled and not wide: button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	CyberDesign.action(button,true,drill_tint)
 	var estimates := HBoxContainer.new()
 	estimates.add_theme_constant_override("separation",7)

@@ -3,6 +3,8 @@ const ListPager = preload("res://scripts/paged_list.gd")
 const ControlFinish = preload("res://scripts/ui_control_finish.gd")
 const SurfaceDetails = preload("res://scripts/ui_surface_details.gd")
 const TextReadability = preload("res://scripts/ui_text_readability.gd")
+const AnchoredButtonFit = preload("res://scripts/ui_anchored_button_fit.gd")
+const ANCHORED_FIT_META := "_nr_anchored_button_fit_driver"
 
 # Shared presentation tokens, original identity marks and interface preferences.
 const PREFS_PATH := "user://next_round_ui.cfg"
@@ -1624,25 +1626,15 @@ static func fit_flow_button(button: Button) -> void:
 			button.tooltip_text = button.text
 
 # Godot Button is not a Container: manually anchored content does not
-# contribute to its minimum size. Bind only composite tiles that opt in.
-# Reflow is signal-driven, not a per-frame traversal, and never shrinks fonts.
+# contribute to its minimum size. A retained driver owns the signal callbacks;
+# no stack-local lambdas survive the call that creates a composite tile.
 static func fit_anchored_button(button: Button,content: Control,padding: Vector2=Vector2.ZERO,fit_width: bool=false) -> void:
-	var floor_size := button.custom_minimum_size
-	var state := {"pending":false}
-	var fit := func():
-		state["pending"]=false
-		if not is_instance_valid(button) or not is_instance_valid(content) or not button.is_inside_tree() or button.is_queued_for_deletion(): return
-		var required := content.get_combined_minimum_size()+padding
-		var target := Vector2(maxf(floor_size.x,required.x) if fit_width else floor_size.x,maxf(floor_size.y,required.y))
-		if not button.custom_minimum_size.is_equal_approx(target):
-			button.custom_minimum_size=target
-	var schedule := func():
-		if bool(state["pending"]): return
-		state["pending"]=true
-		fit.call_deferred()
-	content.minimum_size_changed.connect(schedule)
-	content.resized.connect(schedule)
-	schedule.call()
+	if not is_instance_valid(button) or not is_instance_valid(content): return
+	var driver: Variant = button.get_meta(ANCHORED_FIT_META,null)
+	if not driver is AnchoredButtonFit:
+		driver = AnchoredButtonFit.new()
+		button.set_meta(ANCHORED_FIT_META,driver)
+	driver.attach(button,content,padding,fit_width)
 
 static func set_button_hint(button: Button, reason: String, normal: String = "") -> void:
 	var caption := normal if not normal.is_empty() else button.text
