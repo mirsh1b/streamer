@@ -120,7 +120,8 @@ static func _compare_encounters(c: Dictionary,observer: String,event: String,old
 		var hs_rates: Array=[]
 		var roles: Dictionary={}
 		for sample in samples:
-			if sample.has("rating"): ratings.append(float(sample["rating"]))
+			# Ratings from different formula generations are not comparable.
+			if sample.has("rating") and int(sample.get("rating_model_version",0))>0 and sample.get("rating_model_version")==now.get("rating_model_version"): ratings.append(float(sample["rating"]))
 			if float(sample.get("kills",0))>=8 and sample.has("headshots"):
 				hs_rates.append(float(sample["headshots"])/float(sample["kills"]))
 			var role:=str(sample.get("role",""))
