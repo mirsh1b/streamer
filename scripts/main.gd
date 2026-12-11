@@ -1557,6 +1557,8 @@ func _build_training() -> void:
 	overview.add_child(load_label)
 	overview.add_child(_progress(float(ledger["used"])/Attributes.DAILY_PRACTICE_LIMIT*100.0, ACCENT))
 	var training_reason := Calendar.reason(career,"TRAINING")
+	# At 720p keep the session overview and all three visible drills above the fold.
+	var compact := CyberDesign.width(self)<1050.0 or get_viewport_rect().size.y<820.0
 	if not training_reason.is_empty():
 		var warning := _label(training_reason,12,RED,false)
 		warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1585,10 +1587,10 @@ func _build_training() -> void:
 	# Keep cost, daily load and the real calendar restriction on the session tab.
 	var status := CyberDesign.accent_card(self,sessions,"","",CyberDesign.CYAN)
 	status.name = "TrainingAvailability"
-	status.add_theme_constant_override("separation",7)
+	status.add_theme_constant_override("separation",3 if compact else 7)
 	var margin := status.get_parent() as MarginContainer
-	margin.add_theme_constant_override("margin_top",5)
-	margin.add_theme_constant_override("margin_bottom",5)
+	margin.add_theme_constant_override("margin_top",0 if compact else 5)
+	margin.add_theme_constant_override("margin_bottom",0 if compact else 5)
 	var strip := HFlowContainer.new()
 	strip.add_theme_constant_override("h_separation",12)
 	status.add_child(strip)
@@ -1610,11 +1612,10 @@ func _build_training() -> void:
 	available_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status.add_child(available_label)
 	var load_bar := _progress(clampf(float(ledger["used"])/Attributes.DAILY_PRACTICE_LIMIT*100.0,0.0,100.0),CyberDesign.RED if exhausted else (CyberDesign.GOLD if float(ledger["used"])>=Attributes.DAILY_PRACTICE_LIMIT*0.75 else CyberDesign.CYAN))
-	load_bar.custom_minimum_size.y = 5
+	load_bar.custom_minimum_size.y = 3 if compact else 5
 	status.add_child(load_bar)
 	var training_factor := DynamicCareer.training_factor(career)
 	var drills := [["AIM LAB","AIM","Crosshair placement, first bullet accuracy and controlled sprays."], ["UTILITY ROOM","UTILITY","Smokes, flashes, map control and reliable team setups."], ["MOVEMENT LAB","MOVEMENT","Movement, crosshair placement and reaction."], ["DEMO REVIEW","GAME SENSE","Decision-making, rotations, trading and clutch discipline."], ["CLUTCH LAB","CLUTCH","Retakes, duels and late-round decisions."], ["TEAM PLAY LAB","TEAM PLAY","Trading, communication, spacing and coordinated utility."]]
-	var compact := CyberDesign.width(self)<1050.0 or get_viewport_rect().size.y<820.0
 	var session_pages: Array[Control] = []
 	if compact:
 		session_pages.assign(InterfaceUI.workspace_tabs(self,sessions,"TrainingFocus",["Механика","Командная игра"] if ui_language=="ru" else ["Mechanics","Team play"]))
@@ -1626,7 +1627,7 @@ func _build_training() -> void:
 		training_row.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		training_row.columns = 1 if compact else (3 if CyberDesign.width(self)>=1350.0 else 2)
 		training_row.add_theme_constant_override("h_separation", 10)
-		training_row.add_theme_constant_override("v_separation", 10)
+		training_row.add_theme_constant_override("v_separation", 4 if compact else 10)
 		session_pages[index].add_child(training_row)
 		for drill in (drills.slice(index*3,index*3+3) if compact else drills):
 			_add_training_card(training_row,str(drill[0]),str(drill[1]),str(drill[2]),training_factor,training_reason)
@@ -1643,9 +1644,10 @@ func _add_training_card(parent: Control, title: String, category: String, descri
 	card.name = "TrainingCard_"+category.replace(" ","_")
 	var margin := card.get_parent() as MarginContainer
 	var tiled: bool=parent is GridContainer and (parent as GridContainer).columns>1
-	margin.add_theme_constant_override("margin_top",10 if tiled else 4)
-	margin.add_theme_constant_override("margin_bottom",10 if tiled else 4)
-	card.add_theme_constant_override("separation",8 if tiled else 3)
+	var compact_layout := CyberDesign.width(self)<1050.0 or get_viewport_rect().size.y<820.0
+	margin.add_theme_constant_override("margin_top",10 if tiled else (0 if compact_layout else 4))
+	margin.add_theme_constant_override("margin_bottom",10 if tiled else (0 if compact_layout else 4))
+	card.add_theme_constant_override("separation",8 if tiled else (1 if compact_layout else 3))
 	var wide := CyberDesign.width(self)>=850.0 and not tiled
 	var line := CyberDesign.row(card,wide,10)
 	var details := CyberDesign.column(line,3.0)

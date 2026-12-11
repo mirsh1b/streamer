@@ -179,8 +179,8 @@ func setup(ui: Control, memory: Dictionary) -> void:
 	add.add_theme_stylebox_override("normal",chrome(Color("#26374a"),BORDER))
 	add.add_theme_stylebox_override("hover",chrome(Color("#324b61"),Color("#6489ad")))
 	top.add_child(add)
-	# Outside the scroll container, always first even when every tab is closed.
-	top.move_child(add,1)
+	# The site catalog stays leftmost, ahead of the home shortcut and scrollable tabs.
+	top.move_child(add,0)
 	# Visible even when the scrollable browser tabs overflow at narrow widths.
 	skin_shortcut = _button("СКИНЫ","Открыть торговую площадку скинов",open_site.bind("skins"))
 	skin_shortcut.name = "BrowserSkinShortcut"
