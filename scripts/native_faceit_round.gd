@@ -4,7 +4,7 @@ extends RefCounted
 const TACTICS := ["BALANCED","FAST","DEFAULT"]
 const REASONS := ["ELIMINATION","DEFUSE","BOMB EXPLODED","TIME EXPIRED"]
 const WEAPONS := {"PISTOL":0,"SMG":1,"RIFLE":2,"AWP":3}
-const ROUND_TIMER_TICKS := 12
+const MAX_PLANT_STEP := 9
 const MAX_TRACE_VALUES := 384
 const Perf = preload("res://scripts/match_performance.gd")
 const Form = preload("res://scripts/player_form.gd")
@@ -114,7 +114,7 @@ static func _valid(trace: PackedFloat64Array) -> bool:
 		if not is_finite(v) or v!=floorf(v) or v< -1.0 or v>100.0: return false
 	if trace[0]<0 or trace[0]>1 or trace[1]<0 or trace[1]>3 or trace[2]<0 or trace[2]>1: return false
 	if trace[3]< -1 or trace[3]>4 or (trace[4]!=-1 and (trace[4]<5 or trace[4]>9)): return false
-	if trace[5]< -1 or trace[5]>=ROUND_TIMER_TICKS: return false
+	if trace[5]< -1 or trace[5]>MAX_PLANT_STEP: return false
 	var live := 1023
 	var last := -1
 	for at in range(6,trace.size(),7):

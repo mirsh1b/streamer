@@ -31,7 +31,8 @@ const TACTICS = ["BALANCED", "FAST", "DEFAULT"]
 const BUY_MODES = ["AUTO", "FORCE", "SAVE"]
 const FULL_BUY_CASH := 3700
 const MAX_REGULAR_OVERTIME_INDEX := 204
-const ROUND_TIMER_TICKS := 12
+const ROUND_TIMER_START_KILLS := 6
+const ROUND_TIMER_EXPIRE_CHANCE := 0.25
 # Match-local K/D momentum is independent of the V7 condition-power modifier.
 const ROUND_MOMENTUM_DECAY := 0.86
 # Preserve v1 replay behavior; current models use the requested .48 / +/-8 curve.
@@ -748,7 +749,7 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 					reason = "BOMB EXPLODED"
 					_event(events, "explode", -1, -1, "CT saved equipment · bomb exploded")
 					break
-			if not emergency and not planted and step >= 6 and rng.randf() < 0.25:
+			if not emergency and not planted and step >= ROUND_TIMER_START_KILLS and rng.randf() < ROUND_TIMER_EXPIRE_CHANCE:
 				winner = ct_team
 				reason = "TIME EXPIRED"
 				_event(events, "time", -1, -1, "Round timer expired")
@@ -856,7 +857,8 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 			if helper >= 0:
 				pair_assists[_pair_index(killer,helper)]+=1
 				deltas[helper]["assists"]+=1
-				_event(events,"flash" if flash else ("grenade" if utility else "assist"),helper,victim,"%s · %s on %s"%[_name(helper),"flash support" if flash else ("utility pressure" if utility else "damage assist"),_name(victim)],{"damage":0})
+				deltas[helper]["damage"]+=damage
+				_event(events,"flash" if flash else ("grenade" if utility else "assist"),helper,victim,"%s · %s on %s"%[_name(helper),"flash support" if flash else ("utility pressure" if utility else "damage assist"),_name(victim)],{"damage":damage})
 			var ac_mode := str(players[killer].get("ac_mode",""))
 			if not ac_mode.is_empty():
 				var account := str(result["scoreboard"][killer]["id"])
@@ -869,14 +871,14 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 				opening_board[victim]["opening_loss"]=int(opening_board[victim].get("opening_loss",0))+1
 				opening_resolved=true
 			deltas[killer]["kills"]+=1
-			deltas[killer]["damage"]+=damage
+			deltas[killer]["damage"]+=100-damage
 			deltas[victim]["deaths"]+=1
 			deltas[killer]["headshots"]+=int(hs)
 			for mate in alive[defending]:
 				if int(mate)!=victim: pair_opportunities[_pair_index(victim,int(mate))]+=1
 			alive[defending].erase(victim)
 			players[killer]["money"]=mini(16000,int(players[killer]["money"])+(100 if weapon=="AWP" else (600 if weapon=="SMG" else 300)))
-			_event(events,"kill",killer,victim,"%s > %s · %s%s%s"%[_name(killer),_name(victim),weapon," · HS" if hs else ""," · TRADE" if trade else ""],{"damage":damage,"headshot":hs,"trade":trade,"weapon":weapon})
+			_event(events,"kill",killer,victim,"%s > %s · %s%s%s"%[_name(killer),_name(victim),weapon," · HS" if hs else ""," · TRADE" if trade else ""],{"damage":100-damage,"headshot":hs,"trade":trade,"weapon":weapon})
 			last_killer=killer
 			last_loser=defending
 			last_victim=victim
@@ -998,7 +1000,8 @@ func _apply_native_trace(trace:PackedFloat64Array,site:String,events:Array,delta
 					if utility: players[helper]["utility"]=maxi(0,int(players[helper]["utility"])-1)
 					pair_assists[_pair_index(a,helper)]+=1
 					deltas[helper]["assists"]+=1
-					_event(events,"flash" if flash else ("grenade" if utility else "assist"),helper,victim,"%s · %s on %s"%[_name(helper),"flash support" if flash else ("utility pressure" if utility else "damage assist"),_name(victim)],{"damage":0})
+					deltas[helper]["damage"]+=damage
+					_event(events,"flash" if flash else ("grenade" if utility else "assist"),helper,victim,"%s · %s on %s"%[_name(helper),"flash support" if flash else ("utility pressure" if utility else "damage assist"),_name(victim)],{"damage":damage})
 				var p: Dictionary = players[a]
 				var ac_mode := str(p.get("ac_mode",""))
 				var board: Array = result["scoreboard"]
@@ -1012,7 +1015,7 @@ func _apply_native_trace(trace:PackedFloat64Array,site:String,events:Array,delta
 					board[victim]["opening_loss"]=int(board[victim].get("opening_loss",0))+1
 					opening_resolved=true
 				deltas[a]["kills"]+=1
-				deltas[a]["damage"]+=damage
+				deltas[a]["damage"]+=100-damage
 				deltas[victim]["deaths"]+=1
 				deltas[a]["headshots"]+=int(hs)
 				var defending := int(victim>=5)
@@ -1020,7 +1023,7 @@ func _apply_native_trace(trace:PackedFloat64Array,site:String,events:Array,delta
 					if int(mate)!=victim: pair_opportunities[_pair_index(victim,int(mate))]+=1
 				alive[defending].erase(victim)
 				p["money"]=mini(16000,int(p["money"])+(100 if p["weapon"]=="AWP" else (600 if p["weapon"]=="SMG" else 300)))
-				_event(events,"kill",a,victim,"%s > %s · %s%s%s"%[_name(a),_name(victim),p["weapon"]," · HS" if hs else ""," · TRADE" if trade else ""],{"damage":damage,"headshot":hs,"trade":trade,"weapon":p["weapon"]})
+				_event(events,"kill",a,victim,"%s > %s · %s%s%s"%[_name(a),_name(victim),p["weapon"]," · HS" if hs else ""," · TRADE" if trade else ""],{"damage":100-damage,"headshot":hs,"trade":trade,"weapon":p["weapon"]})
 				last=victim
 
 # One confirmed event per map; never infer malicious intent from poor stats.

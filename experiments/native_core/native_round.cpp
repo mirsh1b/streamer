@@ -51,7 +51,9 @@ constexpr auto OBJ=GDEXTENSION_VARIANT_TYPE_OBJECT;
 // Captain quality follows chemistry. Each participant: 22 live/static scalars
 // plus three phases of 19 exact power terms and one contact weight.
 constexpr int HEADER=114, STRIDE=82;
-constexpr int ROUND_TIMER_TICKS=12;
+constexpr int ROUND_TIMER_START_KILLS=6;
+constexpr double ROUND_TIMER_EXPIRE_CHANCE=0.25;
+constexpr int MAX_PLANT_STEP=9;
 constexpr int ROUND_TRACE_MAX_VALUES=384;
 struct Side {
     int a[5],n=5;
@@ -137,7 +139,7 @@ void simulate(const double*p,const RoundRng&r,RoundTrace&out){
         if(!emergency&&planted&&alive[ct].n<=2&&alive[tt].n>=alive[ct].n+2&&step-plant_step>=2){bool valuable=false;for(int j=0;j<alive[ct].n;++j)if(rows[alive[ct].a[j]][0]>=2)valuable=true;
             double save=0.65;if(model>=4){bool kit=false;for(int j=0;j<alive[ct].n;++j)kit=kit||rows[alive[ct].a[j]][1];save=std::clamp(0.65+0.06*double(alive[tt].n-alive[ct].n-2)-0.20*(captain[ct]-0.5)-(kit?0.08:0.0),0.35,0.85);}
             if(valuable&&r.f()<save){for(int j=0;j<alive[ct].n;++j)event(SAVE,alive[ct].a[j]);winner=tt;reason=BOMBED;event(SAVED_EXPLODE);break;}}
-        if(!emergency&&!planted&&step>=6&&r.f()<0.25){winner=ct;reason=EXPIRED;event(TIME);break;}
+        if(!emergency&&!planted&&step>=ROUND_TIMER_START_KILLS&&r.f()<ROUND_TIMER_EXPIRE_CHANCE){winner=ct;reason=EXPIRED;event(TIME);break;}
         for(int side=0;side<2;++side)if(alive[side].n==1&&alive[1-side].n>=2)clutch[side]=alive[side].a[0];
         int phase=step<3?0:(step<4?1:2);
         // Only utility and phase change combat power inside a round. Clutch

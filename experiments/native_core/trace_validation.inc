@@ -5,7 +5,7 @@ bool trace_valid(const double *v,int64_t n){
     for(int64_t i=0;i<n;++i)if(!integer(v[i],-1,100))return false;
     if(v[0]<0||v[0]>1||v[1]<0||v[1]>3||v[2]<0||v[2]>1)return false;
     if(v[3]<-1||v[3]>4||(v[4]!=-1&&(v[4]<5||v[4]>9)))return false;
-    if(v[5]<-1||v[5]>=ROUND_TIMER_TICKS)return false;
+    if(v[5]<-1||v[5]>MAX_PLANT_STEP)return false;
     unsigned live=1023;
     int last=-1;
     for(int64_t at=6;at<n;at+=7){

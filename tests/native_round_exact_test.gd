@@ -5,11 +5,14 @@ func _initialize() -> void:
 	assert(ClassDB.class_exists(&"NRNativeRoundV1"))
 	assert(is_equal_approx(EngineModel.ROUND_MOMENTUM_PER_KD,0.48),"Current round momentum must remain 0.48")
 	assert(is_equal_approx(EngineModel.ROUND_MOMENTUM_LIMIT,8.0),"Current round momentum cap must remain +/-8")
+	assert(EngineModel.ROUND_TIMER_START_KILLS==6,"Round timer checks must start after six kills")
 	var old_us := 0
 	var new_us := 0
 	var rounds := 0
 	var native_count := 0
 	var kill_events := 0
+	var timer_expiries := 0
+	var timeouts_before_six_kills := 0
 	var rng := RandomNumberGenerator.new()
 	rng.seed=451
 	for trial in range(160):
@@ -60,11 +63,21 @@ func _initialize() -> void:
 				var momentum_per_kd:=EngineModel.ROUND_MOMENTUM_LEGACY_PER_KD if a.round_balance_model==1 else EngineModel.ROUND_MOMENTUM_PER_KD
 				var expected_form:=clampf(form_before[i]*EngineModel.ROUND_MOMENTUM_DECAY+float(kd)*momentum_per_kd,-EngineModel.ROUND_MOMENTUM_LIMIT,EngineModel.ROUND_MOMENTUM_LIMIT)
 				assert(is_equal_approx(float(a.players[i]["form"]),expected_form),"K/D momentum formula drifted for player "+str(i))
+			var round_kill_events:=0
 			for event in x["events"]:
 				var kind:=str(event.get("type",""))
-				if kind=="kill": kill_events+=1
+				if kind=="kill":
+					kill_events+=1
+					round_kill_events+=1
 				assert(not ["hit","miss"].has(kind),"Current combat must resolve a selected duel as a kill")
-			assert(int(x["our_kills"])+int(x["enemy_kills"])>=4,"A 5v5 round must contain a meaningful number of kills")
+			var round_kills:=int(x["our_kills"])+int(x["enemy_kills"])
+			assert(round_kill_events==round_kills,"Every recorded duel must produce exactly one kill")
+			var round_damage:=0
+			for row in x["player_rounds"]: round_damage+=int(row["damage"])
+			assert(round_damage==round_kills*100,"Kill and assist damage must sum to 100 per elimination")
+			if str(x["reason"])=="TIME EXPIRED":
+				timer_expiries+=1
+				if round_kills<6: timeouts_before_six_kills+=1
 			assert(x["events"]==y["events"],"Native/fallback combat event trace diverged")
 			if x!=y or a.rng.state!=b.rng.state or a.players!=b.players or a.result!=b.result:
 				printerr("MISMATCH trial ",trial," round ",count," native ",b.native_round_count," seed ",job["seed"]," format ",lobby["overtime_rules_version"]," model ",lobby["round_balance_model"])
@@ -78,5 +91,7 @@ func _initialize() -> void:
 		native_count+=b.native_round_count
 	assert(rounds==native_count,"Native silently fell back")
 	assert(kill_events>0,"Combat must record lethal duel events")
-	print("PASS exact native complete combat ",rounds," rounds / 160 matches; lethal contacts, native/fallback RNG and event parity, form, equipment, Rating 1.0/2.0, legacy and MR15; baseline_us=",old_us," native_us=",new_us)
+	assert(timer_expiries>0,"Kill-based round timer must be exercised")
+	assert(timeouts_before_six_kills==0,"Round timer must never expire before six kills")
+	print("PASS exact native complete combat ",rounds," rounds / 160 matches; lethal contacts, kill/assist damage accounting, six-kill timer, native/fallback RNG and event parity, form, equipment, Rating 1.0/2.0, legacy and MR15; baseline_us=",old_us," native_us=",new_us)
 	quit()
