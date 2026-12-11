@@ -1,7 +1,7 @@
 extends RefCounted
 
 # Controller-neutral allocation. The caller supplies initialized profiles and
-# actual requests. Identity is used only as a dictionary key, never as a bonus.
+# actual requests. Stable identity resolves verified role history and legacy, never raw combat power.
 const ROLES = ["ENTRY", "AWP", "SUPPORT", "RIFLER", "IGL"]
 const FIT = {"ENTRY":["aim","reaction","movement"],"AWP":["aim","reaction","positioning"],"RIFLER":["aim","spray","crosshair"],"SUPPORT":["utility","communication","positioning"],"IGL":["game_sense","communication","positioning"]}
 
