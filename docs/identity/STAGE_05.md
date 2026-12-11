@@ -66,3 +66,5 @@ Static 5F follow-up: private chat shows only currently granted accounts with nic
 - No tests, builds, simulations or graphical runs performed; runtime validation remains outstanding.
 
 5G follow-up: primary-account lifecycle invalidation clears delivery-time request UIDs in both materialized NPC inbox indexes, including when there are no pending disclosure notices. A loan followed by return of the same UID cannot revive an earlier unprocessed request; a fresh actual message is required. Human staged deletion still only changes the copy-on-write notice queue. Runtime validation pending.
+
+5G person-local trust follow-up: primary requests may use the NPC recipient's existing LINK trust (same trust/tension and 30-day recency gates as competitive friendship), verified reciprocal paired read exchanges and both parties' restrictions. The alternative route applies to human and NPC contacts equally, does not import FACEIT friendships, does not award trust or roll a new chance. No claim that all relationship-growth paths are already symmetric; those remain stage 3/10 dependencies. No runtime tests.
