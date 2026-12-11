@@ -221,7 +221,11 @@ static func reaction_match(c: Dictionary,row: Dictionary) -> Dictionary:
 		var stored := _dict(_dict(s.get(bucket)).get(key))
 		if stored.get("source","")=="PRO_RECORD" and int(stored.get("day",0))==day and str(stored.get("id",""))==id and not _pro_board(_array(_dict(stored.get("data")).get("pro_board"))).is_empty():
 			return stored.duplicate(true)
-	for raw in _array(_dict(c.get("pro_stats")).get("maps")):
+	var evidence := StreamJournal.pro_evidence(_dict(data.get("pro_evidence")))
+	var candidates: Array=[]
+	if not evidence.is_empty(): candidates.append(evidence)
+	candidates.append_array(_array(_dict(c.get("pro_stats")).get("maps")))
+	for raw in candidates:
 		var m := _dict(raw)
 		if int(m.get("id",-1))!=serial or int(m.get("day",0))!=day: continue
 		var board := _pro_board(_array(m.get("rows")))
@@ -422,6 +426,9 @@ static func _snapshot(row: Dictionary) -> Dictionary:
 		data["podium"]=_array(row["data"].get("podium")).slice(0,5).duplicate(true)
 	if row["source"]=="PRO_RECORD":
 		data["pro_board"]=_pro_board(_array(row["data"].get("pro_board")))
+	if row["source"]=="STREAM_POST" and row["data"].get("kind","")=="PRO_REACTION":
+		var evidence := StreamJournal.pro_evidence(_dict(row["data"].get("pro_evidence")))
+		if not evidence.is_empty(): data["pro_evidence"]=evidence
 	if row["source"]=="CUP": data["series"]=Event.cup_card({"matches":row["data"].get("series",[])})
 	if row["source"]=="YEAR": data["top"]=Event.year_card(row["data"].get("top",[]))
 	if row["source"]=="CS_UPDATE":

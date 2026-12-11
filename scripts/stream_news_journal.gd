@@ -3,6 +3,8 @@ extends RefCounted
 # A bounded journal freezes each post at the day boundary; old saves start
 # publishing prospectively, never receive invented historical activity.
 const Special = preload("res://scripts/special_npc.gd")
+const MatchArchive = preload("res://scripts/profile_match_archive.gd")
+const MatchSnapshot = preload("res://scripts/news_event_snapshot.gd")
 const LIMIT := 180
 const DAILY_LIMIT := 6
 const AUTHOR_LIMIT := 8
@@ -40,6 +42,31 @@ static func _latest_match(p: Dictionary,day: int) -> Dictionary:
 		if int(m.get("day",0))==day-1 and m.has("kills") and not str(m.get("map","")).is_empty(): return m
 	return {}
 
+# Frozen official map evidence is deliberately small: ten player rows,
+# identifying metadata and final scores. Never include rounds or full ledgers.
+static func pro_evidence(raw: Dictionary) -> Dictionary:
+	var id := int(raw.get("id",-1))
+	var day := int(raw.get("day",0))
+	var sa := int(raw.get("score_a",-1))
+	var sb := int(raw.get("score_b",-1))
+	var map_name := str(raw.get("map","")).left(40)
+	if id<0 or day<1 or sa<0 or sb<0 or sa+sb==0 or map_name.is_empty(): return {}
+	var rows := _array(raw.get("rows"))
+	if rows.size()!=10: return {}
+	var seen := {}
+	var sides := [0,0]
+	var board: Array=[]
+	for p in rows:
+		if not p is Array or p.size()<11: return {}
+		var player := str(p[0]).left(128)
+		var side := int(p[2])
+		if player.is_empty() or seen.has(player) or side not in [0,1] or not is_finite(float(p[9])): return {}
+		seen[player]=true
+		sides[side]+=1
+		board.append([player,str(p[1]).left(100),side,int(p[3]),int(p[4]),int(p[5]),int(p[6]),int(p[7]),int(p[8]),float(p[9]),str(p[10]).left(40)])
+	if sides!=[5,5]: return {}
+	return {"id":id,"day":day,"map":map_name,"event":str(raw.get("event","")).left(160),"a":str(raw.get("a","")).left(80),"b":str(raw.get("b","")).left(80),"score_a":sa,"score_b":sb,"rows":board}
+
 static func _scene_story(c: Dictionary,day: int) -> Dictionary:
 	var maps := _array(_dict(c.get("pro_stats")).get("maps"))
 	var best := {}
@@ -49,7 +76,7 @@ static func _scene_story(c: Dictionary,day: int) -> Dictionary:
 		for p in _array(m.get("rows")):
 			if not p is Array or p.size()<11 or float(p[9])<1.6: continue
 			if best.is_empty() or float(p[9])>float(best["rating"]):
-				best={"name":str(p[1]),"rating":float(p[9]),"map":str(m.get("map","")),"pro_map_id":int(m.get("id",-1)),"pro_player_id":str(p[0]),"pro_day":int(m["day"])}
+				best={"name":str(p[1]),"rating":float(p[9]),"map":str(m.get("map","")),"pro_map_id":int(m.get("id",-1)),"pro_player_id":str(p[0]),"pro_day":int(m["day"]),"evidence":pro_evidence(m)}
 	return best
 
 static func _post(p: Dictionary,day: int,scene: Dictionary,last_kind: String) -> Dictionary:
@@ -76,6 +103,8 @@ static func _post(p: Dictionary,day: int,scene: Dictionary,last_kind: String) ->
 		data["pro_map_id"]=int(scene.get("pro_map_id",-1))
 		data["pro_player_id"]=str(scene.get("pro_player_id",""))
 		data["pro_day"]=int(scene.get("pro_day",0))
+		var evidence := _dict(scene.get("evidence"))
+		if not evidence.is_empty(): data["pro_evidence"]=evidence.duplicate(true)
 		data["text"]="%s: %.2f рейтинга на %s. %s"%[scene["name"],scene["rating"],scene["map"],VOICES[voice][0][index]]
 		data["text_en"]="%s: %.2f rating on %s. %s"%[scene["name"],scene["rating"],scene["map"],VOICES[voice][1][index]]
 	else:
@@ -220,6 +249,10 @@ static func capture(c: Dictionary,s: Dictionary,day: int) -> void:
 		var id := str(p["id"])
 		var author := _dict(authors.get(id))
 		var row := _post(p,day,scene,str(author.get("kind","")))
+		var data := _dict(row.get("data"))
+		if data.get("kind","")=="MATCH_RECAP" and (not str(data.get("profile_match_id","")).is_empty() or not str(data.get("prehistory_id","")).is_empty()):
+			var card := MatchSnapshot.match_card(MatchArchive.resolve(c,id,data))
+			if not card.is_empty(): data["news_match"]=card
 		# Don't publish identical text twice in succession for one author.
 		if str(row["data"]["text"])==str(author.get("text","")): continue
 		posts.append(row)

@@ -182,6 +182,8 @@ static func _post_entry(row: Dictionary) -> Dictionary:
 	# Cross-check fields when the publication actually retained them.
 	for key in ["map","score","kills","deaths","assists"]:
 		if data.has(key) and str(data[key])!="": entry[key]=data[key]
+	var frozen := Event.match_card(_dict(data.get("news_match")))
+	if not frozen.is_empty(): entry["news_match"]=frozen
 	return entry
 
 static func _post_match(ui,row: Dictionary) -> Dictionary:
@@ -510,14 +512,14 @@ static func _stamp(ui,row: Dictionary) -> String:
 static func _thumb(ui,row: Dictionary,dimensions: Vector2) -> Control:
 	var tex: Texture2D = null
 	if bool(row.get("profile",false)): tex = Art.portrait(str(row.get("id","")))
-	elif row["source"] in ["MATCH","NPC_MATCH","RIVAL"] and row["data"].has("map"):
+	elif row["source"] in ["MATCH","NPC_MATCH","RIVAL","PRO_RECORD","AIM_RECORD"] and row["data"].has("map"):
 		tex = Art.map_art(str(row["data"]["map"]))
 	if tex!=null: return Art.view(tex,dimensions)
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = dimensions
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_theme_stylebox_override("panel",UI.surface(Design.ALT,Design.LINE,6))
-	var glyphs := {"MATCH":"CS","NPC_MATCH":"CS","RIVAL":"VS","MAIL":"@","DM":"DM","TRANSFER":"↔","CUP":"★","YEAR":"#","MUSEUM":"★","CS_UPDATE":"CS"}
+	var glyphs := {"MATCH":"CS","NPC_MATCH":"CS","RIVAL":"VS","MAIL":"@","DM":"DM","TRANSFER":"↔","CUP":"★","YEAR":"#","MUSEUM":"★","CS_UPDATE":"CS","PRO_RECORD":"PRO","DM_RECORD":"DM","AIM_RECORD":"AIM","AIM_MONTH":"★"}
 	var glyph: Label = ui._label(str(glyphs.get(row["source"],"NR")),18,_news_color(row),true)
 	glyph.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	glyph.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -753,6 +755,17 @@ static func _attachment(ui,parent: Control,row: Dictionary,pro: Dictionary,facei
 	var frame := panel.get_parent().get_parent() as PanelContainer
 	frame.add_theme_stylebox_override("panel",Design.panel(tint,false))
 	panel.add_child(ui._label(("PRO" if professional else "FACEIT")+"  ·  "+_t(ui,"ПРИКРЕПЛЁННЫЙ МАТЧ","ATTACHED MATCH"),12,tint,true))
+	var artwork: Texture2D=Art.map_art(str(data.get("map","")))
+	if artwork!=null:
+		var banner := TextureRect.new()
+		banner.name="NewsAttachmentMapArt"
+		banner.texture=artwork
+		banner.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		banner.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		banner.custom_minimum_size.y=68
+		banner.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		banner.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		panel.add_child(banner)
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation",5)
 	panel.add_child(line)
