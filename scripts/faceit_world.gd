@@ -1181,14 +1181,16 @@ static func _background_day(career: Dictionary, excluded: Array, day: int, tree:
 	var budget_start := Time.get_ticks_usec()
 	var claimed := {}
 	var follower_ranks := Followers.ranks(career)
-	for n in range(results.size()):
+	for n in range(mini(results.size(),jobs.size())):
 		var result: Dictionary = results[n]
 		var group: Array = groups[n]
 		# Validate frozen identity before any per-match mutation. Preserve the
 		# rejected compact result and its original inputs for reconciliation.
 		var receipt := BackgroundReceipt.prepare(jobs[n],result,day)
 		var proof_conflict := "INVALID_RECEIPT_INPUT" if day>0 and receipt.is_empty() else BackgroundReceipt.conflict(career,receipt)
-		if proof_conflict=="ALREADY_SETTLED": continue
+		if proof_conflict=="ALREADY_SETTLED":
+			BackgroundIdentity.mark_settled(jobs[n],claimed)
+			continue
 		if not proof_conflict.is_empty():
 			BackgroundIdentity.preserve(career,jobs[n],result,day,proof_conflict)
 			continue
