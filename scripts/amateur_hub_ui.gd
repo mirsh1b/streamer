@@ -542,7 +542,7 @@ static func build_team_life(ui,parent: Control,key: String,own: bool) -> void:
 			_history_button(ui,panel,event,i,c,key,detail)
 		if page_count>1:
 			var pager:=D.row(panel,true,6)
-			var previous:=ui._button("‹",_change_team_history_page.bind(ui,parent,key,own,history_page-1),false)
+			var previous: Button=ui._button("‹",_change_team_history_page.bind(ui,parent,key,own,history_page-1),false)
 			previous.name="TeamLifeHistoryPrevious"
 			previous.disabled=history_page==0
 			previous.custom_minimum_size.x=42
@@ -551,7 +551,7 @@ static func build_team_life(ui,parent: Control,key: String,own: bool) -> void:
 			var page_label:=label(ui,pager,"Страница %d / %d · %d событий" % [history_page+1,page_count,history.size()],12,D.MUTED,true)
 			page_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			page_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-			var next:=ui._button("›",_change_team_history_page.bind(ui,parent,key,own,history_page+1),false)
+			var next: Button=ui._button("›",_change_team_history_page.bind(ui,parent,key,own,history_page+1),false)
 			next.name="TeamLifeHistoryNext"
 			next.disabled=history_page>=page_count-1
 			next.custom_minimum_size.x=42
