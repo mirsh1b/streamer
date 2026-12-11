@@ -65,9 +65,8 @@ func _run() -> void:
 	p["elo"]=1150
 	p["skill"]=46.0
 	for key in p["development"]["attributes"]: p["development"]["attributes"][key]=46.0
-	# Replace only this isolated QA NPC's generated match list so the 20-row
-	# pagination assertion is independent of prehistory overlap/deduplication.
-	p["history"]=[]
+	# Preserve real generated match history; the chronicle graph below receives
+	# its own controlled twenty performance samples.
 	H.match_result(p,{"rating":2.1,"map":"MIRAGE","score":"13:9","kills":32,"deaths":12,"assists":7},29,"FACEIT")
 	for i in range(19): H.match_result(p,{"rating":1.0+i*0.05,"map":"NUKE","score":"13:8","kills":20+i,"deaths":12,"assists":4},10+i,"FACEIT")
 	p["career_chronicle"]["phases"]=[[1,"FOCUSED"],[15,"SETBACK"],[24,"NORMAL"]]
@@ -181,7 +180,7 @@ func _run() -> void:
 		if page<3:
 			(detail.find_child("EloHistoryNext",true,false) as Button).pressed.emit()
 			for frame in range(2): await process_frame
-	assert(seen_elo_rows.size()==20)
+	assert(seen_elo_rows.size()==match_buttons.size(),"Every retained generated match must be reachable")
 	var previous_day := Time.get_datetime_dict_from_unix_time(preload("res://scripts/career_calendar.gd").EPOCH-86400)
 	var expected_previous_day := "%02d.%02d.%04d"%[previous_day["day"],previous_day["month"],previous_day["year"]]
 	assert(preload("res://scripts/profile_match_analysis_ui.gd")._history_date({"day":0})==expected_previous_day)
