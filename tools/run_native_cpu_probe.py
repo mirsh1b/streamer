@@ -9,7 +9,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "experiments/native_core"
-ENGINE = "4.7.2.stable.official.ed1daf0bf"
+ENGINE = "4.8.stable.official.6b1d9928d"
 
 
 def main():
