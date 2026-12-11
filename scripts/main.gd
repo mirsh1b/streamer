@@ -364,6 +364,9 @@ func _ready() -> void:
 	animate_pages = bool(prefs["animations"])
 	get_window().content_scale_factor = ui_scale
 	theme = InterfaceUI.make_theme()
+	var text_pass := InterfaceUI.TextReadability.new()
+	text_pass.name="CareerTextReadability"
+	add_child(text_pass)
 	_build_shell()
 	if not is_instance_valid(page_container) or not is_instance_valid(page_scroll):
 		return
@@ -479,7 +482,7 @@ func _build_shell() -> void:
 		nav_button.custom_minimum_size = Vector2(0, 35)
 		nav_button.clip_text = true
 		nav_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		nav_button.add_theme_font_size_override("font_size", 13)
+		nav_button.add_theme_font_size_override("font_size", InterfaceUI.TextReadability.CONTROL_TEXT)
 		nav_button.add_theme_constant_override("h_separation", 7)
 		nav_button.add_theme_constant_override("icon_max_width", 18)
 		nav_buttons[page_id] = nav_button
@@ -3465,7 +3468,7 @@ func _button(text_value: String, callback: Callable, accent: bool) -> Button:
 	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	button.focus_mode = Control.FOCUS_ALL
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	button.add_theme_font_size_override("font_size", 12 if button.text.length() > 24 else 13)
+	button.add_theme_font_size_override("font_size", InterfaceUI.TextReadability.CONTROL_TEXT)
 	button.tooltip_text = button.text
 	button.add_theme_color_override("font_disabled_color", MUTED)
 	button.add_theme_stylebox_override("disabled", _make_style(PANEL_ALT, LINE, 8))
@@ -3490,7 +3493,7 @@ func _button(text_value: String, callback: Callable, accent: bool) -> Button:
 func _label(text_value: String, size: int, color: Color, strong: bool) -> Label:
 	var label := Label.new()
 	label.text = _t(text_value)
-	label.add_theme_font_size_override("font_size", InterfaceUI.compact_font(size))
+	label.add_theme_font_size_override("font_size", maxi(InterfaceUI.compact_font(size),14 if label.text.length()>32 else 13))
 	var ink := color
 	if faceit_workspace:
 		if color == ACCENT:

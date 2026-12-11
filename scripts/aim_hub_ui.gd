@@ -74,7 +74,7 @@ static func platform_theme() -> Theme:
 static func label(value: String, font_size: int = 14, color: Color = WHITE, wrap: bool = false) -> Label:
 	var l := Label.new()
 	l.text = value
-	l.add_theme_font_size_override("font_size", font_size)
+	l.add_theme_font_size_override("font_size", maxi(UISizes.compact_font(font_size),14 if wrap else 13))
 	l.add_theme_color_override("font_color", color)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if wrap:

@@ -57,12 +57,12 @@ static func polish(theme: Theme, bg: Color, raised: Color, edge: Color, accent: 
 		paint(theme,kind,"slider",bg,edge,4)
 		paint(theme,kind,"grabber_area",accent.darkened(0.22),accent.darkened(0.22),4)
 		paint(theme,kind,"grabber_area_highlight",accent,accent,4)
-	var tip := paint(theme,"TooltipPanel","panel",raised,edge.lerp(accent,0.50),6)
-	tip.content_margin_left = 10
-	tip.content_margin_right = 10
-	tip.content_margin_top = 6
-	tip.content_margin_bottom = 6
-	theme.set_color("font_color","TooltipLabel",text)
+	var tip := paint(theme,"TooltipPanel","panel",bg.lerp(raised,0.55),edge.lerp(accent,0.68),8)
+	tip.content_margin_left = 12
+	tip.content_margin_right = 12
+	tip.content_margin_top = 9
+	tip.content_margin_bottom = 9
+	theme.set_color("font_color","TooltipLabel",text.lightened(0.08))
 	# Cohesive tactile controls across career, FACEIT, AIM and browser themes.
 	# Inherit existing content margins to avoid changing compact layout geometry.
 	for kind in ["Button","OptionButton"]:

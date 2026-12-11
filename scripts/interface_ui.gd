@@ -2,6 +2,7 @@ extends RefCounted
 const ListPager = preload("res://scripts/paged_list.gd")
 const ControlFinish = preload("res://scripts/ui_control_finish.gd")
 const SurfaceDetails = preload("res://scripts/ui_surface_details.gd")
+const TextReadability = preload("res://scripts/ui_text_readability.gd")
 
 # Shared presentation tokens, original identity marks and interface preferences.
 const PREFS_PATH := "user://next_round_ui.cfg"
@@ -10,9 +11,9 @@ const SCALE_MAX := 1.2
 const SCALE_DEFAULT := 0.9
 const SCALE_LABELS := ["70%", "80%", "90%", "100%", "110%", "120%"]
 const DENSITY_VERSION := 2
-const FONT_BODY := 14
-const FONT_SECONDARY := 12
-const FONT_HEADING := 18
+const FONT_BODY := 15
+const FONT_SECONDARY := 13
+const FONT_HEADING := 19
 const BUTTON_HEIGHT := 38
 const PLAYER_CARD_HEIGHT := 58
 const LIST_AVATAR := 40
@@ -23,8 +24,8 @@ const PANEL := Color("#132133")
 const PANEL_ALT := Color("#1a2b40")
 const LINE := Color("#2a4057")
 const TEXT := Color("#edf3fa")
-const MUTED := Color("#a5b5c5")
-const FAINT := Color("#8495a7")
+const MUTED := Color("#b1c0d0")
+const FAINT := Color("#a1b1c3")
 const ACCENT := Color("#c4f447")
 const ACCENT_DARK := Color("#303e22")
 const MAPS := ["MIRAGE", "INFERNO", "ANCIENT", "NUKE", "ANUBIS"]
@@ -1320,9 +1321,8 @@ static func scale_at(index: int) -> float:
 	return clampf(SCALE_MIN + float(index) * 0.1, SCALE_MIN, SCALE_MAX)
 
 static func compact_font(requested: int) -> int:
-	if requested <= 14:
-		return maxi(12, requested)
-	return maxi(15, roundi(float(requested) * 0.92))
+	# Typography is independent of panel density and the saved interface scale.
+	return TextReadability.label_size(requested)
 
 static func compact_card_height(requested: float) -> float:
 	return roundf(requested * 0.72)
@@ -1438,6 +1438,7 @@ static func apply_control_skin(theme: Theme, bg: Color, raised: Color, edge: Col
 	ControlFinish.polish(theme,bg,raised,edge,accent,text,muted)
 	SurfaceDetails.polish(theme,bg,raised,edge,accent,text,muted)
 	NeutralPalette.finish_theme(theme)
+	TextReadability.apply_theme(theme)
 
 
 static var _shared_theme: Theme
@@ -1624,6 +1625,7 @@ static func ensure_button_caption(button: Button) -> void:
 		button.tooltip_text = button.text
 
 static func stabilize_layout(node: Node) -> void:
+	TextReadability.polish(node)
 	if node is Label:
 		readable_label(node)
 	elif node is Button:

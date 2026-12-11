@@ -71,6 +71,9 @@ var volume_slider: HSlider
 func _ready() -> void:
 	# The very first visible frame uses native controls only. Never let a
 	# save migration, theme resource or display setting leave a blank window.
+	var text_pass := InterfaceUI.TextReadability.new()
+	text_pass.name="MenuTextReadability"
+	add_child(text_pass)
 	_build_boot_notice()
 	_finish_menu_boot.call_deferred()
 	_menu_boot_watchdog.call_deferred()
@@ -227,7 +230,7 @@ func _button(value: String, action: Callable, primary: bool = false) -> Button:
 	button.custom_minimum_size.x = 84
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.custom_minimum_size.y = 38
-	button.add_theme_font_size_override("font_size", 12 if button.text.length() > 24 else 14)
+	button.add_theme_font_size_override("font_size", InterfaceUI.TextReadability.CONTROL_TEXT)
 	button.tooltip_text = button.text
 	button.add_theme_color_override("font_color", BG if primary else TEXT)
 	button.add_theme_color_override("font_hover_color", BG if primary else LIME)
