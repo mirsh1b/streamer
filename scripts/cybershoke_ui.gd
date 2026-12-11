@@ -2200,7 +2200,11 @@ static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
 		studio_kicker(identity,"ПОЗИЦИЯ СЕЗОНА")
 		var rank_line := row(identity,9)
 		var rank_label := label("#%d"%rank if rank>0 else "—",34,STUDIO_MINT)
-		rank_label.custom_minimum_size.x=65
+		# Three- and four-digit places must remain fully visible in the compact
+		# dossier row; the old fixed 65 px width clipped #276 to #27.
+		rank_label.clip_text=false
+		rank_label.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
+		rank_label.custom_minimum_size.x=65 if rank<100 else (88 if rank<1000 else 106)
 		rank_line.add_child(rank_label)
 		var season_link := studio_button(rank_line,Dates.month_title(int(c.get("day",1)),ui.ui_language)+" ›",Callable(ui,"_dm_tab").bind("SEASON"),"DMProfileSeason")
 		season_link.tooltip_text="Открыть сезонный рейтинг"
