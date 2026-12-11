@@ -2743,7 +2743,7 @@ static func post_match(ui, parent: Control, result: Dictionary) -> void:
 		if kind=="MESSAGE":
 			notice.add_child(ui._button("НАПИСАТЬ",Callable(ui,"_open_social_contact").bind(id),false))
 		else:
-			notice.add_child(ui._button(("ПРИГЛАШЕНИЯ" if ui.ui_language=="ru" else "INVITATIONS") if kind in ["PARTY","DUEL"] else "INCOMING REQUESTS",Callable(ui,"_open_duel_offers") if kind=="DUEL" else Callable(ui,"_set_social_tab").bind("INVITES" if kind=="PARTY" else "INCOMING"),false))
+			notice.add_child(ui._button("ПРИГЛАШЕНИЯ" if kind in ["PARTY","DUEL"] else "ВХОДЯЩИЕ ЗАПРОСЫ",Callable(ui,"_open_duel_offers") if kind=="DUEL" else Callable(ui,"_set_social_tab").bind("INVITES" if kind=="PARTY" else "INCOMING"),false))
 	for key in ["map_votes"]:
 		var values: Dictionary = lobby.get(key, {})
 		if not values.is_empty():
