@@ -10,7 +10,8 @@ static func _integer(value: Variant) -> int:
 	return int(value)
 
 static func _eligible(a: Dictionary,b: Dictionary,day: int) -> bool:
-	return day>0 and a.get("id")==str(a.get("id","")) and a.get("id")!=b.get("id") and not Identity.npc_author(str(a.get("id","")),a).is_empty() and not Identity.npc_author(str(b.get("id","")),b).is_empty()
+	# Retired NPCs remain people in the social graph; retirement ends competition, not memory.
+	return day>0 and a.get("id")==str(a.get("id","")) and a.get("id")!=b.get("id") and not Identity.npc_identity(a,str(a.get("id",""))).is_empty() and not Identity.npc_identity(b,str(b.get("id",""))).is_empty()
 
 static func _append(person: Dictionary,peer: Dictionary,day: int,kind: String) -> void:
 	var life: Variant=person.get("career_life",{})
