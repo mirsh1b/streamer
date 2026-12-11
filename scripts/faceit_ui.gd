@@ -1128,6 +1128,8 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		else:
 			friend_caption = "Не в друзьях" if ui.ui_language=="ru" else "Not a friend"
 		account.add_child(_link_label(friend_caption,13,Color("#8ba4c3")))
+		if Rules.is_friend(ui.career,id):
+			friendship_history_panel(ui,details,id,current_teammate)
 	if show_person and Accounts.owner_id(id)==id and status!="RETIRED":
 		var person := Accounts.owner(ui.career,id)
 		var day := int(ui.career["day"])
@@ -2416,6 +2418,8 @@ static func _profile_social(ui, parent: Control, p: Dictionary, id: String) -> v
 		info.add_child(ui._label(ui._t("Personality: %s  ·  Relationship: %+d") % [ui._t(Rules.personality(id)), int(Rules.social(ui.career)["relationships"].get(id,0))], 13, WHITE, true))
 		var friend := Rules.is_friend(ui.career, id)
 		friendship_controls(ui,info,id)
+		if friend:
+			friendship_history_panel(ui,info,id,World.current_team_friend_ids(ui.career,"you").has(id))
 		var members := World.npc_party(ui.career,id)
 		if not members.is_empty():
 			var names := PackedStringArray()
@@ -2956,7 +2960,91 @@ static func attribute_panel(ui, parent: Control, development: Dictionary) -> voi
 			line.move_child(meter,1)
 
 
+static func friendship_history_panel(ui,parent: Control,id: String,current_teammate: bool = false) -> void:
+	var state := Rules.social(ui.career)
+	if not Rules.is_friend(ui.career,id):
+		return
+	var history := Dialogue.friendship(ui.career,state,id)
+	var bond := Dialogue.bond(state,id)
+	var names := ["","Друг","Приятель","Близкий друг","Давний друг"] if ui.ui_language=="ru" else ["","Friend","Established friend","Close friend","Longtime friend"]
+	var level := clampi(int(history.get("level",1)),1,4)
+	var title := "ИСТОРИЯ КОМАНДНОЙ ДРУЖБЫ" if current_teammate and ui.ui_language=="ru" else ("TEAMMATE HISTORY" if current_teammate else ("ИСТОРИЯ ДРУЖБЫ" if ui.ui_language=="ru" else "FRIENDSHIP HISTORY"))
+	var subtitle := "%s · %d %s · %d %s" % [names[level],int(history.get("days",0)),"дн." if ui.ui_language=="ru" else "days",int(history.get("matches",0)),"совместных матчей" if ui.ui_language=="ru" else "shared matches"]
+	var panel: VBoxContainer = ui._card(parent,title,subtitle,0)
+	panel.name = "FriendshipChronicle_"+id
+	panel.add_child(ui._label(("Доверие %d/100 · Химия %d/100 · Напряжение %d/100" if ui.ui_language=="ru" else "Trust %d/100 · Chemistry %d/100 · Tension %d/100") % [int(bond.get("trust",40)),int(bond.get("chemistry",0)),int(bond.get("tension",0))],12,GREEN if bool(history.get("active",false)) else MUTED,true))
+	var spells: Array = history.get("team_spells",[])
+	if not spells.is_empty():
+		var total_days := 0
+		var completed := 0
+		var current_day := int(ui.career.get("day",1))
+		var last_club := ""
+		for spell in spells:
+			if not spell is Dictionary:
+				continue
+			var joined := int(spell.get("joined_day",current_day))
+			var left := int(spell.get("left_day",-1))
+			total_days += maxi(0,(left if left>=0 else current_day)-joined)
+			if left>=0:
+				completed += 1
+			last_club = str(spell.get("club",""))
+			if left<0:
+				last_club = str(spell.get("club",""))
+		var team_summary := "Составов: %d · вместе %d дн." % [spells.size(),total_days] if ui.ui_language=="ru" else "%d roster spells · %d days together" % [spells.size(),total_days]
+		if not last_club.is_empty():
+			team_summary += " · "+last_club
+		panel.add_child(ui._label(team_summary,11,MUTED,false))
+	var events := Dialogue.friendship_timeline(state,id)
+	events.reverse()
+	var shown := 0
+	for event in events:
+		if shown>=5:
+			break
+		if not event is Dictionary:
+			continue
+		var key := str(event.get("key",""))
+		var event_title := ""
+		match key:
+			"FRIEND_ADDED":
+				event_title = "Добавили друг друга в друзья" if ui.ui_language=="ru" else "Became FACEIT friends"
+			"TEAM_JOINED":
+				event_title = "Попали в один состав" if ui.ui_language=="ru" else "Joined the same roster"
+			"TEAM_REJOINED":
+				event_title = "Снова стали товарищами по команде" if ui.ui_language=="ru" else "Rejoined the same roster"
+			"TEAM_LEFT":
+				event_title = "Разошлись по командам, сохранив дружбу" if ui.ui_language=="ru" else "Moved to different teams; friendship stayed"
+			"FIRST_MATCH":
+				event_title = "Первый совместный матч" if ui.ui_language=="ru" else "First match together"
+			"FIRST_POSITIVE_CONTACT":
+				event_title = "Первый хороший разговор" if ui.ui_language=="ru" else "First positive conversation"
+			"CONTACTS_5","CONTACTS_10","CONTACTS_20","CONTACTS_40":
+				event_title = "Дней общения: %d" % int(event.get("count",0)) if ui.ui_language=="ru" else "%d days in contact" % int(event.get("count",0))
+			"MATCHES_5","MATCHES_10","MATCHES_25","MATCHES_50","MATCHES_100":
+				event_title = "Совместных матчей: %d" % int(event.get("count",0)) if ui.ui_language=="ru" else "%d matches together" % int(event.get("count",0))
+			"FRIENDSHIP_LEVEL_2","FRIENDSHIP_LEVEL_3","FRIENDSHIP_LEVEL_4":
+				var milestone_level := int(event.get("level",int(key.get_slice("_",2))))
+				event_title = "Новый уровень дружбы: %s" % names[clampi(milestone_level,1,4)] if ui.ui_language=="ru" else "Friendship reached: %s" % names[clampi(milestone_level,1,4)]
+		if event_title.is_empty():
+			continue
+		var club := str(event.get("club",""))
+		if not club.is_empty() and key in ["TEAM_JOINED","TEAM_REJOINED","TEAM_LEFT"]:
+			event_title += " · "+club
+		var day_text := "День %d" % int(event.get("day",0)) if ui.ui_language=="ru" else "Day %d" % int(event.get("day",0))
+		panel.add_child(ui._label(day_text+"  ·  "+event_title,11,MUTED,false))
+		shown += 1
+	if shown==0:
+		panel.add_child(ui._label("История будет пополняться после матчей и общения." if ui.ui_language=="ru" else "History will grow as you play and stay in touch.",11,MUTED,false))
+
+
 static func friendship_controls(ui, parent: Control, id: String) -> void:
+	if Rules.is_blocked(ui.career,id):
+		var blocked_row := HFlowContainer.new()
+		parent.add_child(blocked_row)
+		blocked_row.add_child(ui._label("ИГРОК ЗАБЛОКИРОВАН" if ui.ui_language=="ru" else "PLAYER BLOCKED",12,RED,true))
+		var unblock: Button = ui._button("РАЗБЛОКИРОВАТЬ" if ui.ui_language=="ru" else "UNBLOCK",Callable(ui,"_set_npc_restriction").bind(id,"blocked",false),false)
+		unblock.disabled = ui.match_busy or ui.activity_busy
+		blocked_row.add_child(unblock)
+		return
 	if World.current_team_friend_ids(ui.career,"you").has(id):
 		var teammate_row := HFlowContainer.new()
 		parent.add_child(teammate_row)
@@ -2965,6 +3053,9 @@ static func friendship_controls(ui, parent: Control, id: String) -> void:
 		var mute_button: Button = ui._button("РАЗМЬЮТИТЬ" if muted else "ЗАГЛУШИТЬ",Callable(ui,"_set_npc_restriction").bind(id,"muted",not muted),false)
 		mute_button.disabled = ui.match_busy or ui.activity_busy
 		teammate_row.add_child(mute_button)
+		var block_button: Button = ui._button("ЗАБЛОКИРОВАТЬ" if ui.ui_language=="ru" else "BLOCK",Callable(ui,"_set_npc_restriction").bind(id,"blocked",true),false)
+		block_button.disabled = ui.match_busy or ui.activity_busy
+		teammate_row.add_child(block_button)
 		return
 	var status := Rules.friend_status(ui.career,id)
 	var reason := Rules.friend_request_reason(ui.career,id)
@@ -2974,6 +3065,9 @@ static func friendship_controls(ui, parent: Control, id: String) -> void:
 		var remove: Button = ui._button("УДАЛИТЬ ИЗ ДРУЗЕЙ", Callable(ui,"_set_friend").bind(id,false),false)
 		remove.disabled = ui.match_busy or ui.activity_busy
 		row.add_child(remove)
+		var block_button: Button = ui._button("ЗАБЛОКИРОВАТЬ" if ui.ui_language=="ru" else "BLOCK",Callable(ui,"_set_npc_restriction").bind(id,"blocked",true),false)
+		block_button.disabled = ui.match_busy or ui.activity_busy
+		row.add_child(block_button)
 		var state := Rules.social(ui.career)
 		var history := Dialogue.friendship(ui.career,state,id)
 		var level := int(history["level"])
