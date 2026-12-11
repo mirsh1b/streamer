@@ -1,0 +1,70 @@
+extends SceneTree
+# Targeted regression for the settlement-local cache, without a career run.
+const E=preload("res://scripts/identity_encounters.gd")
+const M=preload("res://scripts/identity_encounter_memory.gd")
+var checks:=0
+var failures:=0
+func check(ok: bool,label: String) -> void:
+	checks+=1
+	if not ok:
+		failures+=1
+		printerr("FAIL: "+label)
+func add(c: Dictionary,event: String,day: int) -> void:
+	var rows: Array=[]
+	var stamps: Dictionary={}
+	for i in range(10):
+		var id: String="you" if i==0 else "npc_%d"%i
+		var name: String="Player%d"%i
+		rows.append({"id":id,"name":name,"team":int(i>=5),"role":"ENTRY","kills":10,"headshots":5,"rating":1.0,"rating_model_version":2})
+		stamps[id]={"operator_id":id,"account_uid":"uid_%d"%i,"nick":name,"slot":"main" if i==0 else id,"owner_id":"PRIVATE_OWNER"}
+	var archive: Dictionary=c["profile_match_archive"]
+	archive["maps"][event]={"day":day,"map":"Mirage","scoreboard":rows}
+	archive["identity_by_match"][event]=stamps
+	archive["dialogue_by_match"][event]=[[0,1,1,"CALM"],[5,6,2,"RUDE"],[0,6,3,"GRIEF"]]
+func _initialize() -> void:
+	var c: Dictionary={"profile_match_archive":{"maps":{},"identity_by_match":{},"dialogue_by_match":{}}}
+	add(c,"1",2)
+	var before:=c.duplicate(true)
+	var prepared:=E._prepare_match(c,"1",2)
+	check(not prepared.is_empty(),"valid board prepared")
+	var cache: Dictionary={}
+	for i in range(10):
+		var observer: String="you" if i==0 else "npc_%d"%i
+		var view:=E._settlement_view(c,observer,"1",2,cache)
+		check(view==E.read_match(c,observer,"1",2),"cached projection equals ordinary reader "+observer)
+		check(view["accounts"].size()==9 and not view["accounts"].has("uid_%d"%i),"observer excluded "+observer)
+		check(not JSON.stringify(view).contains("PRIVATE_OWNER") and not view.has("operators"),"private fields absent "+observer)
+	check(cache.size()==1,"one decoded board for all observers")
+	var a:=E._observer_view(prepared,"you")
+	var b:=E._observer_view(prepared,"npc_5")
+	check(a["accounts"]["uid_1"]["responses"]==["CALM"],"team A sees own dialogue")
+	check(not a["accounts"]["uid_6"].has("responses"),"team A cannot see opponent dialogue")
+	check(b["accounts"]["uid_6"]["responses"]==["RUDE"],"team B sees own dialogue only")
+	check(not b["accounts"]["uid_1"].has("responses"),"team B cannot see opponent dialogue")
+	a["accounts"]["uid_1"]["responses"].append("RUDE")
+	a["accounts"]["uid_1"]["role"]="AWP"
+	check(E._observer_view(prepared,"you")["accounts"]["uid_1"]["responses"]==["CALM"],"nested array is detached")
+	check(E._observer_view(prepared,"npc_5")["accounts"]["uid_1"]["role"]=="ENTRY","row mutation cannot leak")
+	check(E._observer_view(prepared,"outsider").is_empty(),"outsider cannot project")
+	check(c==before,"source career unchanged")
+	check(E._prepare_match(c,"1",1).is_empty(),"future match rejected")
+	var damaged:=c.duplicate(true)
+	damaged["profile_match_archive"]["identity_by_match"]["1"]["npc_1"]["operator_id"]="you"
+	var failed: Dictionary={}
+	check(E._settlement_view(damaged,"you","1",2,failed).is_empty(),"duplicate operator fails closed")
+	check(failed.has("1") and failed["1"].is_empty(),"failed validation cached locally")
+	check(E._settlement_view(damaged,"npc_5","1",2,failed).is_empty(),"failed cache never grants access")
+	var history: Array=[]
+	for i in range(1,26):
+		add(c,str(i),i)
+		history.append({"profile_match_id":str(i)})
+	var refs:=M.history(c,"you",history,25)
+	var views:=M.recent_views(c,"you",history,25)
+	check(refs.size()==20 and views.size()==20,"existing twenty-match window preserved")
+	var actual: Array=[]
+	for view in views: actual.append({"profile_match_id":view["event"]})
+	check(actual==refs and refs[0]["profile_match_id"]=="6","identical ordered history")
+	check(M.has_encounter(c,"you","uid_1",history,25),"known encounter visible")
+	check(not M.has_encounter(c,"npc_outsider","uid_1",history,25),"foreign history remains private")
+	print("IDENTITY ENCOUNTER CACHE: %d checks; %d failures"%[checks,failures])
+	quit(0 if failures==0 else 1)
