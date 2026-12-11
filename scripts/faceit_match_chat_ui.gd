@@ -86,14 +86,15 @@ static func build(ui,parent: Control,result: Dictionary,live: bool,spectator: bo
 		var notice := _label(root,"Упоминание: @ник. Enter — отправить.",11,MUTED)
 		notice.name="ChatNotice"
 		var submit := func():
-			if not ui.match_busy or ui.room_simulator==null: return
+			if not is_instance_valid(root) or not root.is_inside_tree() or root.is_queued_for_deletion(): return
+			if not ui.match_busy or ui.room_simulator==null or not Chat.can_send(ui.room_simulator.result): return
 			var channel := "TEAM" if channels.get_selected_id()==0 else "ALL"
 			if ui.room_simulator.send_match_chat(input.text,channel):
 				input.clear()
 				notice.text="Сообщение отправлено."
 				ui._refresh_match_chat()
 			else:
-				notice.text="Лимит, повтор или пустое сообщение. Попробуй в следующем раунде."
+				notice.text="Сообщение не отправлено. Проверь текст и лимит матча."
 		send.pressed.connect(submit)
 		input.text_submitted.connect(func(_value: String): submit.call())
 	refresh(ui,root,result,live,spectator,compact)
@@ -107,12 +108,13 @@ static func refresh(ui,root: Control,result: Dictionary,live: bool,spectator: bo
 	var input := root.find_child("ChatInput",true,false) as LineEdit
 	var pacing := root.find_child("ChatPacing",true,false) as Label
 	var exhausted: bool=result.get("match_chat",[]).size()>=int(result.get("match_chat_limit",10))
-	var can_send := live and Chat.can_send(result)
+	var can_send := live and not spectator and Chat.can_send(result)
 	if send!=null: send.disabled=not can_send
 	if input!=null: input.editable=live and not exhausted
 	if pacing!=null:
 		if exhausted: pacing.text="Лимит матча исчерпан."
-		elif not can_send: pacing.text="Сообщение уже отправлено в этом раунде. Можно набрать следующее."
+		elif not live: pacing.text="Матч завершён. Чат доступен только для чтения."
+		elif not can_send: pacing.text="Отправка недоступна. Можно набрать следующее сообщение."
 		else: pacing.text="Можно отправить одно сообщение в этом раунде."
 	var available := Chat.visible(result,spectator)
 	var visible: Array=[]
@@ -170,7 +172,7 @@ static func refresh(ui,root: Control,result: Dictionary,live: bool,spectator: bo
 			var quote := _label(body,"↳ "+str(prior.get("name",""))+": "+str(prior.get(lang,"")).left(85),11,MUTED)
 			quote.tooltip_text=str(prior.get(lang,""))
 		_label(body,str(message.get(lang,"")),13,INK)
-		if not compact and not spectator and input!=null and message.get("speaker_id")!="you":
+		if live and not exhausted and not compact and not spectator and input!=null and message.get("speaker_id")!="you":
 			var reply := Button.new()
 			reply.text="Ответить"
 			reply.size_flags_horizontal=Control.SIZE_SHRINK_END

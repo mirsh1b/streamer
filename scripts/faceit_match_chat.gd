@@ -40,7 +40,7 @@ static func begin(result: Dictionary,lobby: Dictionary,seed_value: int) -> Dicti
 	var roster: Array=[]
 	var seen := {}
 	var human := -1
-	var revision := clampi(int(lobby.get("_faceit_chat_revision",1)),1,16)
+	var revision := clampi(int(lobby.get("_faceit_chat_revision",1)),1,17)
 	for i in range(10):
 		var p: Dictionary=board[i]
 		var id := str(p.get("id",""))
@@ -133,7 +133,10 @@ static func _append(state: Dictionary,actor: int,target: int,channel: String,kin
 	var rows: Array=state["rows"]
 	if rows.size()>=int(state["limit"]): return false
 	for row in rows:
-		if row.get("ru","")==words["ru"]: return false
+		if row.get("ru","")==words["ru"]:
+			# Human messages may repeat in a later round; NPC phrases still
+			# deduplicate. Older revisions retain their original semantics.
+			if int(state.get("revision",1))<17 or kind!="PLAYER": return false
 	var p: Dictionary=state["roster"][actor]
 	var other: String="" if target<0 else str(state["roster"][target]["id"])
 	rows.append({"serial":rows.size()+1,"round":round_no,"speaker_id":p["id"],"name":p["name"],"side":p["side"],"channel":channel,"kind":kind,"target_id":other,"reply_to":reply_to,"ru":words["ru"],"en":words["ru"]})
@@ -178,6 +181,7 @@ static func _warmup(state: Dictionary,rng: RandomNumberGenerator) -> void:
 	for i in range(10):
 		if bool(state["roster"][i]["public_pro"]): targets.append(i)
 	var chance := 0.68 if int(state.get("revision",1))<3 else 0.45
+	if int(state.get("revision",1))>=17: chance=0.20
 	if not targets.is_empty() and rng.randf()<chance:
 		var target := targets[rng.randi_range(0,targets.size()-1)]
 		if _say(state,target,"ALL","FAN",0,rng): return
@@ -260,6 +264,55 @@ static func _intent(raw: String) -> String:
 			if text.contains(" "+str(phrase)+" "): return topic
 	return ""
 
+
+# Revision 17: resolve a single literal nickname, including spaces, dots,
+# dashes and Cyrillic. Ambiguous, multiple or unknown explicit mentions
+# must not accidentally summon a different NPC. No regex or hidden IDs.
+static func _mention_v17(state: Dictionary,raw: String,channel: String) -> Dictionary:
+	var text := raw.to_lower()
+	var at := text.find("@")
+	if at<0: return {"actor":-1,"body":raw}
+	if at>0 and text.substr(at-1,1) not in [" ","(",",",":",";"]: return {"actor":-2,"body":raw}
+	var roster: Array=state["roster"]
+	var human := int(state["human"])
+	if human<0 or human>=roster.size(): return {"actor":-2,"body":raw}
+	var actor := -1
+	var length := 0
+	var ambiguous := false
+	for j in range(roster.size()):
+		if j==human: continue
+		if channel=="TEAM" and roster[j]["side"]!=roster[human]["side"]: continue
+		var token := "@"+str(roster[j]["name"]).to_lower()
+		if not text.substr(at).begins_with(token): continue
+		var end := at+token.length()
+		if end<text.length() and text.substr(end,1) not in [" ","!",".",",","?",":",";",")"]: continue
+		if token.length()>length:
+			actor=j
+			length=token.length()
+			ambiguous=false
+		elif token.length()==length:
+			ambiguous=true
+	if actor<0 or ambiguous: return {"actor":-2,"body":raw}
+	var body := raw.substr(0,at)+" "+raw.substr(at+length)
+	if body.contains("@"): return {"actor":-2,"body":raw}
+	return {"actor":actor,"body":body.strip_edges()}
+
+static func _intent_v17(raw: String) -> String:
+	# Strip punctuation after the literal mention was removed, not before.
+	# Avoid optimistic acknowledgements of arbitrary, mixed or negative text.
+	var normalized := raw.to_lower()
+	for mark in [".",",","!","?",";",":","(",")","-"]:
+		normalized=normalized.replace(mark," ")
+	var text := " "+" ".join(normalized.split(" ",false))+" "
+	for word in ["дебил","идиот","лох","заткнись","мразь","бот","idiot","stupid","shut up","trash","moron","ez","блять","бля","нахуй","fuck","fucking","shit"]:
+		if text.contains(" "+word+" "): return ""
+	# These exact idioms contain a negation but are positive by construction.
+	for phrase in ["не сдаёмся","не сдаемся","не тильтуем","don't give up","dont give up"]:
+		if text.strip_edges()==phrase: return "ENCOURAGE"
+	for negation in ["не","нет","никакой","никогда","not","no","never","don't","dont","but","но","хотя","without","без"]:
+		if text.contains(" "+negation+" "): return ""
+	return _intent(text)
+
 static func _already_replied(rows: Array,serial: int) -> bool:
 	for row in rows:
 		if int(row.get("reply_to",0))==serial: return true
@@ -284,7 +337,12 @@ static func _reply_v2(state: Dictionary,number: int,rng: RandomNumberGenerator) 
 			if roster[j]["id"]==last.get("target_id",""): actor=j
 		if target<0: continue
 		if kind=="PLAYER":
-			topic=_intent(str(last["ru"]))
+			if int(state.get("revision",1))>=17:
+				var addressed := _mention_v17(state,str(last["ru"]),channel)
+				if int(addressed["actor"])==-2: continue
+				topic=_intent_v17(str(addressed["body"]))
+			else:
+				topic=_intent(str(last["ru"]))
 			if topic.is_empty(): continue
 			if bool(last.get("ambiguous_mention",false)): continue
 			# A private friendship request requires a specific recipient.
@@ -324,6 +382,12 @@ static func _reply_v2(state: Dictionary,number: int,rng: RandomNumberGenerator) 
 static func can_send(result: Dictionary) -> bool:
 	if int(result.get("match_chat_version",0))!=VERSION: return false
 	var rows: Array=result.get("match_chat",[])
+	var human_present := false
+	for p in result.get("scoreboard",[]):
+		if p is Dictionary and p.get("id")=="you":
+			human_present=true
+			break
+	if not human_present: return false
 	if rows.size()>=int(result.get("match_chat_limit",MAX_MESSAGES)): return false
 	var number: int=result.get("rounds",[]).size()
 	for row in rows:
@@ -338,7 +402,7 @@ static func player_message(state: Dictionary,result: Dictionary,raw: String,chan
 	for row in state["rows"]:
 		if row["kind"]=="PLAYER" and int(row["round"])==round_no: return false
 	if int(state.get("revision",1))>=2:
-		var mention := _mention(state,text,channel)
+		var mention := int(_mention_v17(state,text,channel)["actor"]) if int(state.get("revision",1))>=17 else _mention(state,text,channel)
 		if not _append(state,int(state["human"]),mention if mention>=0 else -1,channel,"PLAYER",round_no,{"ru":text,"en":text}): return false
 		if mention==-2: state["rows"].back()["ambiguous_mention"]=true
 		return true

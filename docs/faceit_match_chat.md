@@ -114,3 +114,7 @@ Added 70 previously procedural named roster entries: 16 with public material ref
 ## Revision 16 — final 100 previously procedural named voices
 
 Added 100 previously procedural named roster entries: 9 with public material references (5 direct text, 2 third-party, 1 video synopsis, 1 non-CS adaptation), 91 original fictional models without behavioral evidence. Three bilingual contexts each (team setback, actual trade acknowledgement, apology). Reuses V10 renderer and frozen account-specific packs; no new runtime layer. V1–V15 replays keep stored voice packs. Evidence inventory: `docs/faceit_chat_public_voice_research.md`. No tests, builds, engine launch, simulations or CI. No gameplay or message-cap change.
+
+## Revision 17 — friend-playtest hardening
+
+Literal @mention resolution now uses the longest eligible full nickname, rejects multiple or ambiguous mentions, and removes the entire nickname before interpreting the message. Conservative response classification avoids acknowledging negative/insulting phrases as praise. Human messages can repeat in later rounds; the one-per-round and global 8–10 limit remain. Warm-up fan probability reduced to 20% for new matches. Composer checks the current simulator/result before submitting, hides reply controls when finished/exhausted, and disables writing for non-player matches. Existing Russian-only localization contract is retained. No balance, save schema or combat changes; prior NPC generation revisions remain selected for old frozen lobbies. Static review only, no engine build, CI, or simulation.
