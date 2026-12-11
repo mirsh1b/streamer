@@ -318,15 +318,12 @@ func _build_home() -> void:
 	_home_gap(left, 48)
 
 	var latest := 0
-	var occupied := 0
 	var vacant := 0
 	if not menu_boot_pending:
 		latest = SaveManager.latest_slot()
 		for slot in range(1, SaveManager.SLOT_COUNT + 1):
 			var info: Dictionary = SaveManager.slot_info(slot)
-			if bool(info.get("occupied", false)):
-				occupied += 1
-			elif not bool(info.get("damaged", false)) and vacant == 0:
+			if not bool(info.get("occupied", false)) and not bool(info.get("damaged", false)) and vacant == 0:
 				vacant = slot
 
 	var continue_action: Callable = _show_view.bind("SLOTS")
