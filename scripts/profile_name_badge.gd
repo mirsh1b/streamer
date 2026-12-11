@@ -1,5 +1,6 @@
 extends RefCounted
 const LevelBadge = preload("res://scripts/faceit_level_badge.gd")
+const Rules = preload("res://scripts/faceit_rules.gd")
 
 const Attributes = preload("res://scripts/player_attributes.gd")
 
@@ -27,6 +28,26 @@ static func add(ui,parent: Control,profile: Dictionary,nickname: String,size: in
 	if show_faceit_level and int(profile.get("elo",-1))>=100:
 		row.add_child(LevelBadge.make(int(profile["elo"]),str(ui.ui_language)=="ru",LevelBadge.PROFILE_SIZE))
 	row.add_child(nick)
+	var career_status:=Rules.professional_label(ui.career,str(profile.get("id","")))
+	var status_ink:=Color("#f2c27d") if career_status.ends_with("PRO") else Color("#8fc7e8") if career_status=="ACADEMY" else Color("#a7b2c2")
+	var status_badge:=ui._label(career_status,10,status_ink,true)
+	status_badge.name="ProfileCareerStatusBadge"
+	status_badge.autowrap_mode=TextServer.AUTOWRAP_OFF
+	status_badge.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	status_badge.mouse_filter=Control.MOUSE_FILTER_PASS
+	var status_skin:=StyleBoxFlat.new()
+	status_skin.bg_color=Color(status_ink.r,status_ink.g,status_ink.b,0.10)
+	status_skin.border_color=Color(status_ink.r,status_ink.g,status_ink.b,0.52)
+	status_skin.set_border_width_all(1)
+	status_skin.set_corner_radius_all(4)
+	status_skin.content_margin_left=6
+	status_skin.content_margin_right=6
+	status_skin.content_margin_top=2
+	status_skin.content_margin_bottom=2
+	status_badge.add_theme_stylebox_override("normal",status_skin)
+	var elo:=int(profile.get("elo",0))
+	status_badge.tooltip_text=career_status+" · FACEIT "+str(LevelBadge.level(elo))+" · "+str(elo)+" ELO" if elo>=100 else career_status
+	row.add_child(status_badge)
 	if kind.is_empty():
 		nick.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		return nick
