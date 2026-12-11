@@ -96,14 +96,13 @@ static func remember_settled(c: Dictionary,event: String) -> bool:
 # the same stable account. No operator comparison or hidden skill input.
 # A normal change of form or role can create the same weak clues.
 static func _compare_encounters(c: Dictionary,observer: String,event: String,old: Array,day: int,archive: Dictionary,local: Dictionary,current: Dictionary,decoded: Dictionary) -> void:
-	if old.is_empty() and not local.has(FAMILIAR_BRANCH): return
 	if current.is_empty(): return
 	var targets: Dictionary={}
 	for uid in current["accounts"]:
 		if current["accounts"][uid]["team"]==current["own_team"]: targets[uid]={}
 	if targets.is_empty(): return
-	# Keep compact observations only for repeatedly encountered teammates.
-	# This preserves familiarity when unrelated games displace the 20 refs.
+	# Keep compact observations for every teammate from their first settled encounter.
+	# The day map is an inference cache; the event map is the complete lifetime diary.
 	var raw_ledger: Variant=local.get(FAMILIAR_BRANCH,{})
 	if not raw_ledger is Dictionary or raw_ledger.is_read_only(): return
 	var ledger: Dictionary=raw_ledger
@@ -143,19 +142,24 @@ static func _compare_encounters(c: Dictionary,observer: String,event: String,old
 		var samples: Array=targets[uid].values()
 		var now: Dictionary=current["accounts"][uid]
 		if _newer_sample(ledger.get(uid,[]),day): continue
-		# Two distinct encounters are enough to remember a familiar teammate,
-		# but three earlier days are still required for any suspicion.
-		if not samples.is_empty() or ledger.has(uid):
-			var compact:=_compact_sample(now,day)
-			if compact.is_empty(): continue
-			compact["map"]=current["map"]
-			for date in targets[uid]:
-				var sample: Dictionary=targets[uid][date]
-				var clean:=_compact_sample(sample,int(date))
-				if not clean.is_empty(): retained_days[str(int(date))]=clean
-			retained_days[str(day)]=compact
-			retained["last_day"]=maxi(int(retained.get("last_day",0)),day)
-			ledger[uid]=retained
+		var compact:=_compact_sample(now,day)
+		if compact.is_empty(): continue
+		compact["map"]=current["map"]
+		compact["event"]=event
+		var retained_events: Dictionary=retained["events"]
+		for date in targets[uid]:
+			var sample: Dictionary=targets[uid][date]
+			var clean:=_compact_sample(sample,int(date))
+			if not clean.is_empty():
+				retained_days[str(int(date))]=clean
+				var archive_key: String="archive_"+str(int(date))
+				if not retained_events.has(archive_key):
+					clean["event"]=archive_key
+					retained_events[archive_key]=clean
+		retained_days[str(day)]=compact
+		retained_events[event]=compact
+		retained["last_day"]=maxi(int(retained.get("last_day",0)),day)
+		ledger[uid]=retained
 		if samples.size()<3: continue
 		var ratings: Array=[]
 		var hs_rates: Array=[]
@@ -215,29 +219,31 @@ static func _remember_replies(c: Dictionary,local: Dictionary,observer: String,e
 		var history: Dictionary=_memory_history(ledger.get(uid,[]))
 		if _newer_sample(history,day): continue
 		var history_days: Dictionary=history["days"]
+		var history_events: Dictionary=history["events"]
+		if history_events.has(event): continue
 		var by_day: Dictionary={}
 		for date in range(maxi(1,day-Suspicion.WINDOW),day+1):
 			var raw: Variant=history_days.get(str(date))
 			if raw is Dictionary and _event(raw.get("event")) and raw.get("kind") in ["COOPERATIVE","HOSTILE"]:
 				by_day[date]=raw
-		# A second incident on the same day cannot manufacture another clue.
-		if by_day.has(day): continue
+		# Count at most one communication clue per day, but retain every reply event.
+		var already_today:=by_day.has(day)
 		var counts: Dictionary={"COOPERATIVE":0,"HOSTILE":0}
 		for previous in by_day.values(): counts[previous["kind"]]+=1
 		var dominant: String="COOPERATIVE" if int(counts["COOPERATIVE"])>=int(counts["HOSTILE"]) else "HOSTILE"
 		var total:=by_day.size()
-		if int(counts[dominant])>=3 and int(counts[dominant])*4>=total*3:
+		if not already_today and int(counts[dominant])>=3 and int(counts[dominant])*4>=total*3:
 			Suspicion.observe(c,observer,str(uid),"ranked:"+event,day,"COMMUNICATION",kind!=dominant)
-		by_day[day]={"day":day,"event":event,"kind":kind}
-		for date in by_day:
-			history_days[str(int(date))]=by_day[date]
+		var reply_row: Dictionary={"day":day,"event":event,"kind":kind}
+		history_events[event]=reply_row
+		if not already_today: history_days[str(day)]=reply_row
 		history["last_day"]=maxi(int(history.get("last_day",0)),day)
 		ledger[uid]=history
 	# Compact response memories remain attached to every observer/account for life.
 	if not ledger.is_empty(): local[REPLY_BRANCH]=ledger
 
 static func _newer_sample(rows: Variant,day: int) -> bool:
-	if rows is Dictionary and rows.get("days") is Dictionary:
+	if rows is Dictionary and rows.get("days") is Dictionary and rows.get("events") is Dictionary:
 		return int(rows.get("last_day",0))>day
 	if rows is Array:
 		for row in rows:
@@ -245,16 +251,21 @@ static func _newer_sample(rows: Variant,day: int) -> bool:
 	return false
 
 static func _memory_history(value: Variant) -> Dictionary:
-	if value is Dictionary and value.get("days") is Dictionary:
+	if value is Dictionary and value.get("days") is Dictionary and value.get("events") is Dictionary:
 		return value
 	var days: Dictionary={}
+	var events: Dictionary={}
 	if value is Array:
 		for row in value:
 			if row is Dictionary and _integer(row.get("day")) and int(row["day"])>0:
-				days[str(int(row["day"]))]=row.duplicate(true)
+				var date:=str(int(row["day"]))
+				days[date]=row.duplicate(true)
+				var event_id:=str(row.get("event",""))
+				if event_id.is_empty(): event_id="legacy_"+date
+				events[event_id]=row.duplicate(true)
 	var newest:=0
 	for raw_day in days.keys(): newest=maxi(newest,int(str(raw_day)))
-	return {"days":days,"last_day":newest}
+	return {"days":days,"events":events,"last_day":newest}
 
 static func _rating_value(value: Variant) -> bool:
 	return (value is int or value is float) and is_finite(float(value)) and float(value)>=0.0 and float(value)<=5.0

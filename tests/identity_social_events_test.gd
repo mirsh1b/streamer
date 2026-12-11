@@ -88,9 +88,12 @@ func _initialize() -> void:
 		familiar_ledger[uid]=[{"day":1,"map":"MIRAGE","role":"AWP","rating":1.1,"rating_model_version":1,"kills":20,"headshots":10}]
 		familiar_accounts[uid]={"team":0,"rating":1.2,"rating_model_version":1,"kills":20,"headshots":10,"role":"AWP"}
 	familiar_local[Memory.FAMILIAR_BRANCH]=familiar_ledger
-	Memory._compare_encounters({}, "observer", "event_1000", [], 1000, {}, familiar_local, {"accounts":familiar_accounts,"own_team":0,"map":"MIRAGE"}, {})
+	Memory._compare_encounters({}, "observer", "1000", [], 1000, {}, familiar_local, {"accounts":familiar_accounts,"own_team":0,"map":"MIRAGE"}, {})
 	var familiar_saved: Dictionary=familiar_local[Memory.FAMILIAR_BRANCH]
-	ck("lifetime familiarity retains old days and more than 16 peers",familiar_saved.size()==20 and familiar_saved["familiar_0"]["days"].has("1") and familiar_saved["familiar_0"]["days"].has("1000"))
+	ck("lifetime familiarity retains old days and more than 16 peers",familiar_saved.size()==20 and familiar_saved["familiar_0"]["days"].has("1") and familiar_saved["familiar_0"]["days"].has("1000") and familiar_saved["familiar_0"]["events"].has("1000"))
+	var first_local: Dictionary={}
+	Memory._compare_encounters({}, "observer_first", "1001", [], 1001, {}, first_local, {"accounts":{"first_peer":{"team":0,"rating":1.1,"rating_model_version":1,"kills":20,"headshots":10,"role":"AWP"}},"own_team":0,"map":"MIRAGE"}, {})
+	ck("first encounter is remembered immediately",first_local[Memory.FAMILIAR_BRANCH]["first_peer"]["events"].has("1001"))
 	var reply_local: Dictionary={}
 	var reply_ledger: Dictionary={}
 	var reply_accounts: Dictionary={}
@@ -99,8 +102,10 @@ func _initialize() -> void:
 		reply_ledger[uid]=[{"day":1,"event":"event_old","kind":"COOPERATIVE"}]
 		reply_accounts[uid]={"responses":["FOCUS"]}
 	reply_local[Memory.REPLY_BRANCH]=reply_ledger
-	Memory._remember_replies({},reply_local,"observer","event_1000",1000,{"accounts":reply_accounts})
+	Memory._remember_replies({},reply_local,"observer","1000",1000,{"accounts":reply_accounts})
 	var replies_saved: Dictionary=reply_local[Memory.REPLY_BRANCH]
-	ck("lifetime reply memory retains old days and more than 32 peers",replies_saved.size()==40 and replies_saved["reply_0"]["days"].has("1") and replies_saved["reply_0"]["days"].has("1000"))
+	ck("lifetime reply memory retains old days and more than 32 peers",replies_saved.size()==40 and replies_saved["reply_0"]["days"].has("1") and replies_saved["reply_0"]["days"].has("1000") and replies_saved["reply_0"]["events"].has("1000"))
+	Memory._remember_replies({},reply_local,"observer","1001",1000,{"accounts":{"reply_0":{"responses":["RUDE"]}}})
+	ck("same-day replies are all remembered without double-counting the day",replies_saved["reply_0"]["events"].has("1001") and replies_saved["reply_0"]["days"].size()==2)
 	print("RESULT ",checks-failures,"/",checks)
 	quit(1 if failures else 0)
