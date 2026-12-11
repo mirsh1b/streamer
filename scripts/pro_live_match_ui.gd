@@ -265,4 +265,5 @@ static func _render(ui,parent: Control,session: Dictionary,stage: String) -> voi
 		var mvp_index:=int(result.get("mvp_index",0))
 		var mvp: Dictionary=board[clampi(mvp_index,0,board.size()-1)]
 		var footer:=_panel(ui,parent,Color("#14231e"),GREEN)
-		footer.add_child(_label(ui,footer,"PLAYER OF THE MATCH  ·  %s  ·  %.2f RATING" % [str(mvp.get("name","—")),float(mvp.get("rating",0.0))],13,GREEN,true))
+		var outcome: String="ПОБЕДА" if bool(result.get("won",false)) else "ПОРАЖЕНИЕ"
+		footer.add_child(_label(ui,footer,"%s  ·  MVP %s  ·  %.2f RATING" % [outcome,str(mvp.get("name","—")),float(mvp.get("rating",0.0))],13,GREEN,true))
