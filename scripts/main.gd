@@ -4993,7 +4993,7 @@ func prepare_close() -> bool:
 	# Do not rebuild a page just before saving and quitting.
 	if match_busy and (not room_open or role_selecting):
 		_cancel_search(false)
-	if match_busy or activity_busy or planner_running:
+	if match_busy or activity_busy or planner_running or clock_step_active:
 		close_requested = true
 		if planner_running:
 			planner_cancel = true
@@ -5046,7 +5046,8 @@ func _process(delta: float) -> void:
 		return
 	if activity_busy and activity_name=="END DAY / SLEEP":
 		_animate_morning_clock(delta)
-	if not match_busy and not activity_busy and not planner_running:
+	# Do not checkpoint or exit while a cooperative calendar mutation is in flight.
+	if not match_busy and not activity_busy and not planner_running and not clock_step_active:
 		if close_requested:
 			# Re-enter the shared OS-close path only once the active work settled.
 			get_node("/root/Soundtrack").call("request_quit")
