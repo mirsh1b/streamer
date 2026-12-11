@@ -140,6 +140,7 @@ static func _set_grant(row: Dictionary, uid: String, recipient: String, disclose
 	if not grants is Dictionary:
 		if not disclose: return false
 		grants={}
+	if grants.is_read_only(): return false
 	if disclose: grants[recipient]=uid
 	else: grants.erase(recipient)
 	row["link_disclosure"]=grants
@@ -190,7 +191,8 @@ static func change_npc(c: Dictionary, id: String, uid: String, action: String) -
 		if raw.get("link_faceit_private_uid")!=uid: return false
 		raw["link_faceit_public_uid"]=uid
 		return true
-	return false
+	var slot := _alias_slot_by_uid(c,id,uid)
+	return not slot.is_empty() and change_npc_alt(c,id,slot,uid,action)
 
 static func share_npc(c: Dictionary,id: String,uid: String,recipient: String,disclose: bool) -> bool:
 	if id==recipient: return false
@@ -202,7 +204,20 @@ static func share_npc(c: Dictionary,id: String,uid: String,recipient: String,dis
 			if not eligible(c,id,id,uid) or (raw.get("link_faceit_private_uid")!=uid and not npc_connected(raw)): return false
 			raw["link_faceit_private_uid"]=uid
 		return _set_grant(raw,uid,target,disclose)
-	return false
+	var slot := _alias_slot_by_uid(c,id,uid)
+	return not slot.is_empty() and share_npc_alt(c,id,slot,uid,recipient,disclose)
+
+# Existing UID-based NPC APIs also resolve alternate accounts without guessing.
+# Ambiguous matching rows cannot select an arbitrary slot.
+static func _alias_slot_by_uid(c: Dictionary,id: String,uid: String) -> String:
+	var state: Variant=c.get("faceit_accounts",{})
+	if not state is Dictionary or not state.get("npc") is Dictionary: return ""
+	var slot := ""
+	for key in state["npc"]:
+		if _alias_row(c,id,str(key),uid).is_empty(): continue
+		if not slot.is_empty(): return ""
+		slot=str(key)
+	return slot
 
 # Alternate accounts keep consent on the exact inventory row, never on a
 # physical person's primary account or a projected public alias profile.
@@ -228,7 +243,8 @@ static func change_npc_alt(c: Dictionary,id: String,slot: String,uid: String,act
 		row.erase("link_public_uid")
 		row.erase("link_disclosure")
 		row.erase("link_consent_owner")
-		# Retain the autonomous-decision ledger so explicit revocation is respected.
+		# Explicit disconnect is a durable decision, even with no previous recipients.
+		row["link_auto_disclosure_disabled"]=true
 		return true
 	if action=="HIDE":
 		row.erase("link_public_uid")
@@ -254,7 +270,7 @@ static func share_npc_alt(c: Dictionary,id: String,slot: String,uid: String,reci
 	if not _set_grant(row,uid,target,disclose): return false
 	# A later autonomous decision must not undo an explicit revocation.
 	var decisions: Variant=row.get("link_disclosure_decisions",{})
-	if not decisions is Dictionary: decisions={}
+	decisions=decisions.duplicate() if decisions is Dictionary else {}
 	decisions[target]=uid
 	row["link_disclosure_decisions"]=decisions
 	return true
@@ -268,7 +284,9 @@ static func consider_alt_disclosure(c: Dictionary,p: Dictionary,intent: Dictiona
 	var slot := str(intent.get("account",""))
 	var friend := str(intent.get("friend",""))
 	if friend.is_empty() or friend==id: return
-	var bonds: Variant=p.get("career_life",{}).get("social_bonds",{})
+	var life: Variant=p.get("career_life",{})
+	if not life is Dictionary: return
+	var bonds: Variant=life.get("social_bonds",{})
 	if not bonds is Dictionary: return
 	var bond: Variant=bonds.get(friend,{})
 	if not bond is Dictionary or bond.get("status")!="FRIEND" or float(bond.get("trust",0))<55.0 or int(bond.get("tension",0))>=35 or int(bond.get("cooldown",0))>day or int(bond.get("last_day",0))<day-30 or int(bond.get("last_day",0))>day: return
@@ -278,7 +296,7 @@ static func consider_alt_disclosure(c: Dictionary,p: Dictionary,intent: Dictiona
 	if not raw is Dictionary: return
 	var uid := str(raw.get("account_uid",slot))
 	var row := _alias_row(c,id,slot,uid)
-	if row.is_empty() or row.is_read_only(): return
+	if row.is_empty() or row.is_read_only() or bool(row.get("link_auto_disclosure_disabled",false)): return
 	var decisions: Variant=row.get("link_disclosure_decisions",{})
 	if not decisions is Dictionary or decisions.has(target): return
 	if not eligible(c,id,slot,uid): return
