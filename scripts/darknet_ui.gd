@@ -626,6 +626,11 @@ func _customer_order() -> void:
 					else:
 						_label(item,trn("Нет подтверждённой истории. Заявленный ELO не проверен.","No verified history. Claimed Elo is unverified."),12,AMBER)
 					if int(bid["previous_successes"])+int(bid["previous_failures"])>0: _label(item,trn("Ваши прошлые заказы: %d успешно / %d сорвано","Your past orders: %d completed / %d failed")%[int(bid["previous_successes"]),int(bid["previous_failures"])],12,MUTED)
+					match str(bid.get("relationship","UNKNOWN")):
+						"CIRCLE": _label(item,trn("Ваш проверенный круг","Your trusted circle"),13,GREEN)
+						"KNOWN": _label(item,trn("Знакомый исполнитель","Known executor"),13,GREEN)
+						"REFERRED": _label(item,trn("Личная рекомендация проверенного исполнителя","Personal recommendation from a trusted executor"),13,GREEN)
+						"DISTRUST": _label(item,trn("Есть негативный личный опыт","Negative personal experience"),13,AMBER)
 					for offer in variants:
 						var quote_box:=_box(item,BG)
 						var title:=trn("Встречное предложение · +%d дн.","Counter-offer · +%d days")%int(offer["extra_days"]) if bool(offer["flexible"]) else trn("Стандартные условия","Standard terms")
@@ -748,6 +753,10 @@ func _work() -> void:
 	var relationships:=_flow(box)
 	_stat(relationships,trn("Довольные клиенты","Satisfied clients"),str(clients["satisfied"]),GREEN)
 	_stat(relationships,trn("Повторные клиенты","Repeat clients"),str(Service.repeat_clients(s,"you")))
+	var trust:=Service.Work.relationship_summary(s,"you")
+	_stat(relationships,trn("Доверенный круг","Trusted circle"),str(trust["circle"]),GREEN)
+	_stat(relationships,trn("Недоверие клиентов","Client distrust"),str(trust["distrust"]),AMBER)
+	_label(box,trn("Личные связи влияют на выбор исполнителя. Закрытые предложения открываются всем после истечения приоритета.","Personal relationships affect executor selection. Private offers open to everyone after priority expires."),12,MUTED)
 	var month:=Service.Business.totals(s,"you",Service.Business.month_key(int(c.get("day",1))))
 	_stat(relationships,trn("Выплаты за месяц","Monthly payouts"),"$%d"%int(month["earned"]),GREEN)
 	_button(box,trn("Финансы и архив","Finances and archive"),_view.bind("deals"))
@@ -834,9 +843,10 @@ func _work() -> void:
 		_stat(overview,trn("Резерв заказчика","Customer reserve"),"$%d"%int(row["price"]),GREEN)
 		_stat(overview,trn("Срок работы","Work term"),trn("%d дн.","%d days")%Service.Policy.work_term(row))
 		_label(card,trn("Поиск исполнителя ещё %d дн.","Executor search: %d days left")%maxi(0,int(row.get("search_deadline",row.get("deadline",0)))-int(c.get("day",1))),12,MUTED)
-		var reserved_for:=Service.Business.reserved_for(row,int(c.get("day",1)))
-		if reserved_for=="you": _label(card,trn("Повторный заказ · персональное предложение до завтра","Repeat customer · priority offer until tomorrow"),13,GREEN)
-		elif not reserved_for.is_empty(): _label(card,trn("Приоритет прежнего исполнителя до завтра","Previous executor has priority until tomorrow"),12,AMBER)
+		var priority:=Service.Business.priority_workers(row,int(c.get("day",1)))
+		var priority_ok:=priority.is_empty() or priority.has("you")
+		if priority.has("you"): _label(card,trn("Личный заказ · приоритет доверенного круга до завтра","Personal order · trusted circle priority until tomorrow"),13,GREEN)
+		elif not priority.is_empty(): _label(card,trn("Закрытый круг · публичный доступ с завтра","Private circle · public access tomorrow"),12,AMBER)
 		var rating_ok:=hero_elo>=int(row["target"])+100
 		if not rating_ok: _label(card,trn("Необходим ELO от %d","Requires Elo %d or higher")%(int(row["target"])+100),12,AMBER)
 		var regular:=Service.player_offer(c,row,false,curve)
@@ -848,10 +858,10 @@ func _work() -> void:
 		var net:=maxi(0,int(regular.get("quote",0))-Trade.fee(int(regular.get("quote",0))))
 		var btn:=_button(actions,trn("Заявка · чистыми $%d","Bid · net $%d")%net,_service_action.bind("bid",str(row["id"])),true)
 		btn.name="DarknetAcceptService_"+str(row["id"])
-		btn.disabled=not can_accept or (not reserved_for.is_empty() and reserved_for!="you") or not rating_ok or regular.is_empty() or int(regular.get("quote",0))>int(row["price"])
+		btn.disabled=not can_accept or not priority_ok or not rating_ok or regular.is_empty() or int(regular.get("quote",0))>int(row["price"])
 		if not flexible.is_empty():
 			var alt:=_button(actions,trn("Встречная $%d · до дня %d","Counter $%d · due day %d")%[int(flexible["quote"]),int(flexible["due"])],_service_action.bind("bid_flexible",str(row["id"])))
-			alt.disabled=not can_accept or (not reserved_for.is_empty() and reserved_for!="you") or not rating_ok or int(flexible["quote"])>int(row["price"])
+			alt.disabled=not can_accept or not priority_ok or not rating_ok or int(flexible["quote"])>int(row["price"])
 
 func _boosters() -> void:
 	var directory = load("res://scripts/darknet_executor_directory.gd").new()
@@ -1001,7 +1011,7 @@ func _business_attention() -> int:
 	var s:=Service.state(c)
 	var count:=0
 	for row in s["posted"].values():
-		if Service.Business.reserved_for(row,int(c.get("day",1)))=="you": count+=1
+		if Service.Business.priority_workers(row,int(c.get("day",1))).has("you"): count+=1
 	var order:=Service.customer_order(c)
 	count+=int(order.get("extension_request",{}).get("status","")=="PENDING")
 	var active: Dictionary=s["active"]
@@ -1015,7 +1025,7 @@ func _messages() -> void:
 	var own: Dictionary=s["active"]
 	var priority_offers:=0
 	for job in Service.offers(c):
-		if Service.Business.reserved_for(job,int(c.get("day",1)))!="you": continue
+		if not Service.Business.priority_workers(job,int(c.get("day",1))).has("you"): continue
 		priority_offers+=1
 		var offer:=_box(root_body,RAISED)
 		_label(offer,trn("ПОВТОРНЫЙ ЗАКАЗ","RETURNING CUSTOMER"),12,GREEN)
