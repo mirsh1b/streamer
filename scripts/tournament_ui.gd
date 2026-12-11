@@ -31,14 +31,14 @@ static func build(ui) -> void:
 	overview.name = "CyberTournamentSummary"
 	var metrics := Design.row(overview, Design.width(ui)>=620.0, 5)
 	Design.metric(ui,metrics,"TITLES",str(s["player_titles"]),Design.GOLD)
-	Design.metric(ui,metrics,_loc(ui,"PERSONAL PRIZE","ЛИЧНЫЕ ПРИЗОВЫЕ"),"$%d" % int(s["player_prize"]),Design.GREEN)
-	Design.metric(ui,metrics,_loc(ui,"NEXT EVENT DAY","ДЕНЬ СЛЕД. ТУРНИРА"),str(Cups.upcoming(c)),Design.CYAN)
-	_line(ui, overview, _loc(ui,"Cups and regular club fixtures run at 18:00. Regular rounds are Wednesday, Saturday and Sunday outside cup days; new cups finish on Sunday.","Кубки и официальные встречи клуба проходят в 18:00. Регулярные туры — в среду, субботу и воскресенье вне кубковых дней; новые кубки завершаются в воскресенье."), Design.MUTED)
+	Design.metric(ui,metrics,"ЛИЧНЫЕ ПРИЗОВЫЕ","$%d" % int(s["player_prize"]),Design.GREEN)
+	Design.metric(ui,metrics,"ДЕНЬ СЛЕД. ТУРНИРА",str(Cups.upcoming(c)),Design.CYAN)
+	_line(ui, overview, "Кубки и официальные встречи клуба проходят в 18:00. Регулярные туры — в среду, субботу и воскресенье вне кубковых дней; новые кубки завершаются в воскресенье.", Design.MUTED)
 	var day := int(c["day"])
 	for offset in range(15):
 		var fixture := Cups.Activity.regular_fixture(c,day+offset)
 		if not fixture.is_empty() and day+offset>int(s["last_day"]):
-			_line(ui,overview,_loc(ui,"Next regular fixture: day %d · %s vs %s","Ближайший матч клуба: день %d · %s — %s")%[day+offset,fixture["tag"],fixture["opponent"]],Design.CYAN)
+			_line(ui,overview,"Ближайший матч клуба: день %d · %s — %s"%[day+offset,fixture["tag"],fixture["opponent"]],Design.CYAN)
 			break
 	_line(ui, overview, "Signed starters play their club's scheduled maps. Free agents and benched players can follow the results.", ui.MUTED)
 	var advance: Button = ui._button("END DAY / SLEEP", Callable(ui, "_tournament_day"), true)
@@ -53,10 +53,10 @@ static func build(ui) -> void:
 	if s["events"].is_empty():
 		for i in range(Cups.TITLES.size()):
 			var card := Design.accent_card(ui,events_col,Cups.TITLES[i].to_upper(),ui._t("T%d  /  START DAY %d") % [3-i,s["next_start"]],_tier_color("T%d" % (3-i)))
-			_line(ui, card, _loc(ui,"$%d total prize · Three clubs · BO3 final","$%d призовых · три клуба · финал BO3") % Cups.PURSES[i], Design.WHITE)
+			_line(ui, card, "$%d призовых · три клуба · финал BO3" % Cups.PURSES[i], Design.WHITE)
 	for e in s["events"]:
 		var card := Design.accent_card(ui,events_col,"%s  #%d" % [str(e["name"]).to_upper(),e["edition"]],ui._t("%s  /  DAY %d–%d  /  $%d PRIZE") % [e["tier"],e["start"],int(e["start"])+3,e["prize"]],_tier_color(str(e["tier"])))
-		card.add_child(ui._badge(_loc(ui,"COMPLETED","ЗАВЕРШЁН") if bool(e["finished"]) else _loc(ui,"IN PROGRESS","ИДЁТ ТУРНИР"),Design.ALT,Design.GREEN if bool(e["finished"]) else Design.CYAN))
+		card.add_child(ui._badge("ЗАВЕРШЁН" if bool(e["finished"]) else "ИДЁТ ТУРНИР",Design.ALT,Design.GREEN if bool(e["finished"]) else Design.CYAN))
 		for tag in Cups.standings(e):
 			var team := Pro.team(tag,c)
 			var row := HBoxContainer.new()
@@ -75,12 +75,12 @@ static func build(ui) -> void:
 			var details := PackedStringArray()
 			for map in m["maps"]:
 				details.append("%s %d:%d" % [map["map"], map["a"], map["b"]])
-			_line(ui, card, "%s  ·  %s %d:%d %s  |  %s%s" % [_loc(ui,"FINAL BO3","ФИНАЛ BO3") if m["final"] else _loc(ui,"GROUP BO1","ГРУППА BO1"), m["a"], m["a_maps"], m["b_maps"], m["b"], ", ".join(details), _loc(ui," · YOU PLAYED"," · ТЫ ИГРАЛ") if not str(m["player_tag"]).is_empty() else ""], ui.ACCENT if not str(m["player_tag"]).is_empty() else ui.TEXT)
+			_line(ui, card, "%s  ·  %s %d:%d %s  |  %s%s" % ["ФИНАЛ BO3" if m["final"] else "ГРУППА BO1", m["a"], m["a_maps"], m["b_maps"], m["b"], ", ".join(details), " · ТЫ ИГРАЛ" if not str(m["player_tag"]).is_empty() else ""], ui.ACCENT if not str(m["player_tag"]).is_empty() else ui.TEXT)
 		if bool(e["finished"]):
-			var result_button: Button=ui._button(_loc(ui,"VIEW BRACKET →","СЕТКА ТУРНИРА →"),_results.bind(ui,e),true)
+			var result_button: Button=ui._button("СЕТКА ТУРНИРА →",_results.bind(ui,e),true)
 			result_button.disabled=ui.match_busy or ui.activity_busy or ui.planner_running
 			card.add_child(result_button)
-			_line(ui, card, _loc(ui,"CHAMPION: ","ЧЕМПИОН: ") + str(e.get("champion","—")), ui.ACCENT)
+			_line(ui, card, "ЧЕМПИОН: " + str(e.get("champion","—")), ui.ACCENT)
 			if e.has("mvp"):
 				var mvp: Dictionary = e["mvp"]
 				card.add_child(ui._profile_button(str(mvp["id"]), ui._t("MVP: %s · %.2f RTG") % [mvp["name"], mvp["rating"]], 30, 0))
@@ -88,8 +88,8 @@ static func build(ui) -> void:
 			for i in range(Cups.PAIRS.size()):
 				if i >= e["matches"].size():
 					var pair: Array = Cups.PAIRS[i]
-					_line(ui, card, _loc(ui,"DAY %d · %s vs %s · BO1","ДЕНЬ %d · %s — %s · BO1") % [int(e["start"])+i, e["teams"][pair[0]], e["teams"][pair[1]]], ui.MUTED)
-			_line(ui, card, _loc(ui,"Final on day %d · BO3","Финал в день %d · BO3") % (int(e["start"])+3), ui.MUTED)
+					_line(ui, card, "ДЕНЬ %d · %s — %s · BO1" % [int(e["start"])+i, e["teams"][pair[0]], e["teams"][pair[1]]], ui.MUTED)
+			_line(ui, card, "Финал в день %d · BO3" % (int(e["start"])+3), ui.MUTED)
 	var history := Design.accent_card(ui,rail,"PAST CHAMPIONS","LAST 30 COMPLETED CUPS",Design.PINK)
 	history.name = "CyberCupArchive"
 	var archive_rows := UIStrings.bounded_list(history,clampf(ui.page_scroll.size.y*0.65,220.0,720.0),"TournamentArchiveRows")
@@ -102,8 +102,8 @@ static func build(ui) -> void:
 		caption.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		caption.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		archive_head.add_child(caption)
-		_line(ui,archive_card,_loc(ui,"Club prize: $%d","Призовые клуба: $%d")%roundi(float(e.get("prize",0))*0.6),Design.GOLD)
-		var archive_button: Button=ui._button(_loc(ui,"VIEW BRACKET →","СЕТКА ТУРНИРА →"),_results.bind(ui,e),false)
+		_line(ui,archive_card,"Призовые клуба: $%d"%roundi(float(e.get("prize",0))*0.6),Design.GOLD)
+		var archive_button: Button=ui._button("СЕТКА ТУРНИРА →",_results.bind(ui,e),false)
 		archive_button.disabled=ui.match_busy or ui.activity_busy or ui.planner_running
 		archive_card.add_child(archive_button)
 	if s["archive"].is_empty():
@@ -150,8 +150,8 @@ static func legacy_rankings(ui) -> void:
 	pager.add_child(next)
 	pager.add_child(ui._button("VIEW TOURNAMENTS", Callable(ui, "_show_page").bind("TOURNAMENTS"), true))
 
-static func _loc(ui,en: String,ru: String) -> String:
-	return ru if ui.ui_language=="ru" else en
+static func _loc(_ui,_en: String,ru: String) -> String:
+	return ru
 
 static func _tier_color(tier: String) -> Color:
 	return Design.GOLD if tier=="T1" else (Design.PINK if tier=="T2" else Design.CYAN)

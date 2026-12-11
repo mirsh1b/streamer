@@ -647,8 +647,8 @@ func _build_world_history_picker(parent: Control, ru: bool) -> void:
 	panel.add_child(_label("90 и 360 дней требуют больше времени и места на диске." if ru else "90 and 360 days require more time and disk space.", 14, MUTED, true))
 
 
-func _loading_text(ru: String, en: String) -> String:
-	return ru if ui_language == "ru" else en
+func _loading_text(ru: String, _en: String) -> String:
+	return ru
 
 
 func _show_loading(nickname: String, new_world: bool) -> void:
@@ -686,9 +686,9 @@ func _show_loading(nickname: String, new_world: bool) -> void:
 	loading_brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_child(loading_brand)
 	column.add_child(_label("WORLD ENGINE", 16, LIME))
-	column.add_child(_label(_loading_text("СОЗДАНИЕ МИРА", "CREATING WORLD") if new_world else _loading_text("ЗАГРУЗКА КАРЬЕРЫ", "LOADING CAREER"), 36, TEXT, true))
+	column.add_child(_label("СОЗДАНИЕ МИРА" if new_world else "ЗАГРУЗКА КАРЬЕРЫ", 36, TEXT, true))
 	if not nickname.is_empty():
-		column.add_child(_label(_loading_text("Карьера", "Career") + " / " + nickname, 17, MUTED, true))
+		column.add_child(_label("Карьера" + " / " + nickname, 17, MUTED, true))
 	var panel := _panel(column)
 	panel.add_theme_constant_override("separation", 12)
 	loading_stage = _label("", 19, TEXT, true)
@@ -714,11 +714,11 @@ func _show_loading(nickname: String, new_world: bool) -> void:
 	panel.add_child(loading_elapsed)
 	if new_world:
 		var step_panel := _panel(column)
-		for line in [_loading_text("01  Игроки и аккаунты", "01  Players and accounts"), _loading_text("02  Жизнь мира · %d игровых дней", "02  Living world · %d game days") % creation_world_days, _loading_text("03  Архив завершённых матчей", "03  Completed match archive"), _loading_text("04  Проверка истории и сохранение", "04  Verify history and save"), _loading_text("05  Подготовка интерфейса", "05  Prepare interface")]:
+		for line in ["01  Игроки и аккаунты", "02  Жизнь мира · %d игровых дней" % creation_world_days, "03  Архив завершённых матчей", "04  Проверка истории и сохранение", "05  Подготовка интерфейса"]:
 			var step := _label(line, 15, MUTED, true)
 			step_panel.add_child(step)
 			loading_steps.append(step)
-		column.add_child(_label(_loading_text("Каждый матч рассчитывается движком. Новый сейв будет записан после проверки истории.", "Every match runs the full engine. The save is written after history verification."), 14, MUTED, true))
+		column.add_child(_label("Каждый матч рассчитывается движком. Новый сейв будет записан после проверки истории.", 14, MUTED, true))
 	else:
 		loading_bar.indeterminate = false
 		loading_percent.show()
@@ -738,45 +738,45 @@ func _update_loading(data: Dictionary) -> void:
 	var fraction := clampf(float(done) / maxf(1.0, total), 0.0, 1.0)
 	var progress := 2.0
 	var active := 0
-	var text := _loading_text("Создание персонажей и рейтингов", "Creating players and ratings")
+	var text := "Создание персонажей и рейтингов"
 	match stage:
 		"accounts":
 			progress = 5
-			text = _loading_text("Создание команд и аккаунтов", "Creating teams and accounts")
+			text = "Создание команд и аккаунтов"
 		"aim_history":
 			progress = 5 + floori(4.0*fraction)
 			active = 1
-			text = _loading_text("Симуляция предыстории AIM HUB", "Simulating AIM HUB history")
+			text = "Симуляция предыстории AIM HUB"
 		"live_history", "live_minutes":
 			progress = 10.0 + 78.0 * fraction
 			active = 1
-			text = _loading_text("Симуляция жизни NPC · FACEIT, тренировки, турниры", "Simulating NPC life · FACEIT, practice, tournaments")
+			text = "Симуляция жизни NPC · FACEIT, тренировки, турниры"
 		"main_matches", "aliases":
 			progress = 10 + floori(78.0 * fraction)
 			active = 1 if stage == "main_matches" else 2
-			text = _loading_text("Симуляция основных матчей FACEIT", "Simulating main FACEIT matches") if active == 1 else _loading_text("Симуляция дополнительных аккаунтов", "Simulating alternate accounts")
+			text = "Симуляция основных матчей FACEIT" if active == 1 else "Симуляция дополнительных аккаунтов"
 		"archive":
 			progress = 88.0 + 4.0*fraction
 			active = 2
-			text = _loading_text("Сбор и проверка архива матчей", "Collecting and checking match archive")
+			text = "Сбор и проверка архива матчей"
 		"validate":
 			progress = 94
 			active = 3
-			text = _loading_text("Проверка архива и состояния мира", "Verifying history and world state")
+			text = "Проверка архива и состояния мира"
 		"save":
 			progress = 96
 			active = 3
-			text = _loading_text("Запись нового сохранения", "Writing new career save")
+			text = "Запись нового сохранения"
 		"enter":
 			progress = 98
 			active = 4
-			text = _loading_text("Загрузка интерфейса карьеры", "Loading career interface")
+			text = "Загрузка интерфейса карьеры"
 		"ready":
 			progress = 100
 			active = 5
-			text = _loading_text("Мир готов", "World ready")
+			text = "Мир готов"
 		"failed":
-			text = _loading_text("Не удалось создать мир", "World generation failed")
+			text = "Не удалось создать мир"
 	loading_stage.text = text
 	# Only real completed work raises the target. Presentation catches up
 	# smoothly in _process rather than jumping directly to the new value.
@@ -785,11 +785,11 @@ func _update_loading(data: Dictionary) -> void:
 		var completed_days := floori(float(done)/1440.0)
 		var total_days := ceili(float(total)/1440.0)
 		var within_day := done%1440
-		loading_counts.text = _loading_text("Дни: %d / %d · +%02d:%02d · Раунды: %d", "Days: %d / %d · +%02d:%02d · Rounds: %d") % [completed_days,total_days,floori(float(within_day)/60.0),within_day%60,rounds]
+		loading_counts.text = "Дни: %d / %d · +%02d:%02d · Раунды: %d" % [completed_days,total_days,floori(float(within_day)/60.0),within_day%60,rounds]
 	elif stage in ["aim_history","live_history"]:
-		loading_counts.text = _loading_text("Дни: %d / %d    •    Раунды: %d", "Days: %d / %d    •    Rounds: %d") % [done,total,rounds]
+		loading_counts.text = "Дни: %d / %d    •    Раунды: %d" % [done,total,rounds]
 	else:
-		loading_counts.text = _loading_text("Матчи: %d / %d    •    Раунды: %d", "Matches: %d / %d    •    Rounds: %d") % [done, total, rounds] if total > 0 else _loading_text("Подготовка данных…", "Preparing data…")
+		loading_counts.text = "Матчи: %d / %d    •    Раунды: %d" % [done, total, rounds] if total > 0 else "Подготовка данных…"
 	for i in range(loading_steps.size()):
 		loading_steps[i].add_theme_color_override("font_color", LIME if i <= active else MUTED)
 
@@ -805,7 +805,7 @@ func _process(delta: float) -> void:
 		var caption := "%d%%"%floori(loading_bar.value)
 		if loading_percent.text!=caption: loading_percent.text=caption
 	var seconds := maxi(0, floori(float(Time.get_ticks_msec() - loading_started) / 1000.0))
-	var elapsed := _loading_text("Прошло: %02d:%02d", "Elapsed: %02d:%02d") % [floori(float(seconds) / 60.0), seconds % 60]
+	var elapsed := "Прошло: %02d:%02d" % [floori(float(seconds) / 60.0), seconds % 60]
 	if loading_elapsed.text!=elapsed: loading_elapsed.text=elapsed
 
 
@@ -832,7 +832,7 @@ func _create_from_input() -> void:
 	var slot := selected_slot
 	var fresh: Dictionary = SaveManager.prepare_new_slot(slot, nickname, RoleChoice.selected(creation_role_picker, creation_role))
 	if fresh.is_empty():
-		status = _loading_text("Не удалось создать карьеру. Проверьте имя и слот.", "Could not create career. Check nickname and slot.")
+		status = "Не удалось создать карьеру. Проверьте имя и слот."
 		_show_view("CREATE")
 		return
 	fresh[Portraits.FIELD] = creation_portrait
@@ -872,7 +872,7 @@ func _create_from_input() -> void:
 	transitioning = false
 	if not created:
 		_hide_loading()
-		status = _loading_text("Не удалось записать сохранение. Проверьте свободное место.", "Could not write career save. Check disk space.")
+		status = "Не удалось записать сохранение. Проверьте свободное место."
 		if not creation_error.is_empty():
 			status += "\n" + creation_error.left(1400)
 		_show_view("CREATE")

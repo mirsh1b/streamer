@@ -86,8 +86,8 @@ func _panel(parent: Control, min_height: float = 0) -> VBoxContainer:
 	column.add_theme_constant_override("separation",5)
 	return column
 
-func _local(ru: String, en: String) -> String:
-	return ru if ui_language == "ru" else en
+func _local(ru: String, _en: String) -> String:
+	return ru
 
 func _page_heading(kicker: String, title: String, description: String) -> void:
 	content.add_child(_label(kicker,14,HOT))
@@ -106,7 +106,7 @@ func _option(parent: Control, title: String, choices: Array, selected: int) -> O
 	return option
 
 func _build_settings() -> void:
-	_page_heading(_local("03 / ПАРАМЕТРЫ","03 / PREFERENCES"),_local("Настройки","Settings"),_local("Настрой игру под себя. Параметры общие для всех карьер.","Make the game yours. Preferences are shared by all careers."))
+	_page_heading("03 / ПАРАМЕТРЫ","Настройки","Настрой игру под себя. Параметры общие для всех карьер.")
 	var columns := HBoxContainer.new()
 	columns.add_theme_constant_override("separation",14)
 	content.add_child(columns)
@@ -119,7 +119,7 @@ func _build_settings() -> void:
 	right.add_theme_constant_override("separation",8)
 	columns.add_child(right)
 	var display := _panel(left)
-	_section(display,_local("01   ЭКРАН И FPS","01   DISPLAY & FPS"),_local("Режим окна и плавность игры","Window mode and frame rate"))
+	_section(display,"01   ЭКРАН И FPS","Режим окна и плавность игры")
 	var display_row := HBoxContainer.new()
 	display.add_child(display_row)
 	var window_col := VBoxContainer.new()
@@ -151,7 +151,7 @@ func _build_settings() -> void:
 	animation_toggle.button_pressed = animate_pages
 	interface.add_child(animation_toggle)
 	var audio := _panel(right)
-	_section(audio,_local("03   ЗВУК","03   AUDIO"),_local("Общая громкость игры","Master game volume"))
+	_section(audio,"03   ЗВУК","Общая громкость игры")
 	var volume_label := _label(_t("Master volume · %d%%") % int(settings_values["volume"]),17,BRAND_WHITE)
 	audio.add_child(volume_label)
 	volume_slider = HSlider.new()
@@ -169,7 +169,7 @@ func _build_settings() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation",10)
 	actions.add_child(row)
-	var note := _label(_local("Экран и общая громкость — после сохранения. Музыка — сразу.","Display and master volume apply on save. Music applies immediately."),14,FAINT,true)
+	var note := _label("Экран и общая громкость — после сохранения. Музыка — сразу.",14,FAINT,true)
 	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(note)
 	var defaults := _button("RESTORE DEFAULTS",_restore_defaults)
@@ -182,7 +182,7 @@ func _build_settings() -> void:
 	row.add_child(apply)
 
 func _build_slots() -> void:
-	_page_heading(_local("02 / СОХРАНЕНИЯ","02 / SAVES"),_local("Выбери свою карьеру","Choose your career"),_local("Каждый слот — отдельный игрок, свой рейтинг и история матчей.","Each slot has its own player, rating and match history."))
+	_page_heading("02 / СОХРАНЕНИЯ","Выбери свою карьеру","Каждый слот — отдельный игрок, свой рейтинг и история матчей.")
 	var latest := SaveManager.latest_slot()
 	for slot in range(1,SaveManager.SLOT_COUNT+1):
 		var info := SaveManager.slot_info(slot)
@@ -215,7 +215,7 @@ func _build_slots() -> void:
 			details.add_child(_label(str(info["name"]),26,BRAND_WHITE,true))
 			details.add_child(_label(_t("%d ELO  /  DAY %d  /  %d MATCHES") % [info["elo"],info["day"],info["matches"]],16,FAINT,true))
 			if slot == latest:
-				details.add_child(_label(_local("ПОСЛЕДНЯЯ КАРЬЕРА","LAST PLAYED"),13,HOT))
+				details.add_child(_label("ПОСЛЕДНЯЯ КАРЬЕРА",13,HOT))
 		else:
 			details.add_child(_label("EMPTY SLOT",22,BRAND_WHITE))
 			details.add_child(_label("Start a new career at 650 Elo.",16,FAINT,true))
@@ -240,21 +240,21 @@ func _build_slots() -> void:
 			actions.add_child(create)
 
 func _build_create() -> void:
-	_page_heading(_local("02 / НОВАЯ КАРЬЕРА","02 / NEW CAREER"),_local("Создай игрока","Create your player"),_local("Слот %02d. Здесь начинается твой путь к профессиональной сцене." % selected_slot,"Slot %02d. Your road to pro starts here." % selected_slot))
+	_page_heading("02 / НОВАЯ КАРЬЕРА","Создай игрока",_local("Слот %02d. Здесь начинается твой путь к профессиональной сцене." % selected_slot,"Slot %02d. Your road to pro starts here." % selected_slot))
 	var form := _panel(content)
-	_section(form,_local("НИКНЕЙМ ИГРОКА","PLAYER NICKNAME"),_local("Имя будет видно в рейтинге, матчах и профиле.","Your name appears in the ladder, matches and profile."))
+	_section(form,"НИКНЕЙМ ИГРОКА","Имя будет видно в рейтинге, матчах и профиле.")
 	name_input = LineEdit.new()
 	name_input.placeholder_text = _t("e.g. rook1e")
 	name_input.max_length = 20
 	name_input.custom_minimum_size.y = 58
 	name_input.add_theme_font_size_override("font_size",24)
 	form.add_child(name_input)
-	var hint := _label(_local("2–20 символов • Стартовый рейтинг 650 Elo","2–20 characters • Starting rating 650 Elo"),16,FAINT,true)
+	var hint := _label("2–20 символов • Стартовый рейтинг 650 Elo",16,FAINT,true)
 	form.add_child(hint)
 	var ru := ui_language == "ru"
 	# Reuse the base history picker in the actual polished creation screen.
 	_build_world_history_picker(form, ru)
-	form.add_child(_label(_local("ИГРОВАЯ РОЛЬ","PLAYING ROLE"),15,HOT,true))
+	form.add_child(_label("ИГРОВАЯ РОЛЬ",15,HOT,true))
 	creation_role_picker = RoleChoice.picker(creation_role,ru)
 	creation_role_picker.name = "MenuRolePicker"
 	form.add_child(creation_role_picker)
@@ -265,7 +265,7 @@ func _build_create() -> void:
 	creation_role_picker.item_selected.connect(func(index: int):
 		creation_role = str(RoleChoice.ROLES[index])
 		role_description.text = RoleChoice.description(creation_role,ru))
-	form.add_child(_label(_local("ПОРТРЕТ ПЕРСОНАЖА","CHARACTER PORTRAIT"),15,HOT,true))
+	form.add_child(_label("ПОРТРЕТ ПЕРСОНАЖА",15,HOT,true))
 	Portraits.picker(form, creation_portrait, ru, func(index: int): creation_portrait = index, 100, Color("#ff605c"))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation",12)
@@ -283,21 +283,21 @@ func _build_create() -> void:
 	name_input.text_changed.connect(func(value: String) -> void:
 		start.disabled = not SaveManager.valid_name(value)
 		InterfaceUI.set_button_hint(start,_t("Enter a valid nickname: 2–20 characters, no control characters."))
-		hint.text = _local("Никнейм принят • 650 Elo","Nickname accepted • 650 Elo") if not start.disabled else _local("Введи от 2 до 20 символов","Enter 2–20 characters"))
+		hint.text = "Никнейм принят • 650 Elo" if not start.disabled else "Введи от 2 до 20 символов")
 	name_input.text_submitted.connect(func(value: String) -> void:
 		if SaveManager.valid_name(value):
 			_create_from_input())
 	name_input.call_deferred("grab_focus")
 	var journey := _panel(content)
-	_section(journey,_local("ТВОЙ ПУТЬ","YOUR JOURNEY"),_local("Тренировки, FACEIT, команды и профессиональная сцена.","Train, play FACEIT, join teams and reach the pro scene."))
+	_section(journey,"ТВОЙ ПУТЬ","Тренировки, FACEIT, команды и профессиональная сцена.")
 	journey.add_child(_brand_title("650 ELO   /   FACEIT   /   PRO",34,HOT))
 
 func _build_about() -> void:
-	_page_heading("04 / FROM FACEIT TO LEGEND",_local("От новичка до легенды","From rookie to legend"),_local("Одиночный симулятор карьеры киберспортсмена.","A single-player esports career simulator."))
+	_page_heading("04 / FROM FACEIT TO LEGEND","От новичка до легенды","Одиночный симулятор карьеры киберспортсмена.")
 	var card := _panel(content)
-	_section(card,_local("КАРЬЕРА","CAREER"),_local("Развивай навыки, поднимай рейтинг и находи команду.","Build skills, climb the ladder and find a team."))
+	_section(card,"КАРЬЕРА","Развивай навыки, поднимай рейтинг и находи команду.")
 	card.add_child(_brand_title("FACEIT    /    T3    /    T2    /    T1",34,HOT))
 	var privacy := _panel(content)
-	_section(privacy,_local("ЛОКАЛЬНАЯ ИГРА","OFFLINE GAME"),_local("Все соперники симулируются. Реальный аккаунт FACEIT и интернет не нужны.","Opponents are simulated. No live FACEIT account or internet required."))
-	privacy.add_child(_label(_local("Сохранения остаются на твоём ПК.","Saves stay on your PC."),17,BRAND_WHITE,true))
+	_section(privacy,"ЛОКАЛЬНАЯ ИГРА","Все соперники симулируются. Реальный аккаунт FACEIT и интернет не нужны.")
+	privacy.add_child(_label("Сохранения остаются на твоём ПК.",17,BRAND_WHITE,true))
 	privacy.add_child(_label(BuildInfo.diagnostic(),13,FAINT,true))

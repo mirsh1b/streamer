@@ -60,8 +60,8 @@ var reel_marker: ColorRect
 var extra_tracks: Array=[]
 const ART_PATH := "res://assets/cases/case_art.webp"
 
-func loc(ru: String,en: String) -> String:
-	return page_ui.loc(ru,en)
+func loc(ru: String,_en: String) -> String:
+	return ru
 
 func _label(text: String,font_size: int,color: Color = Color("#e5edf6")) -> Label:
 	var l := Label.new()
@@ -76,7 +76,7 @@ func setup(ui: Control,page: Control) -> void:
 	page_ui=page
 	name="SkinCasesPanel"
 	add_theme_constant_override("separation",7)
-	add_child(_label(loc("Только игровые доллары. Цена выше среднего выпадения; прибыль не гарантирована.","Career money only. Price exceeds average drop value; no guaranteed profit."),13))
+	add_child(_label("Только игровые доллары. Цена выше среднего выпадения; прибыль не гарантирована.",13))
 	picker=OptionButton.new()
 	picker.name="SkinCasePicker"
 	for i in range(3): picker.add_item(Cases.LABELS[i] if host.ui_language=="ru" else Cases.LABELS_EN[i])
@@ -96,7 +96,7 @@ func setup(ui: Control,page: Control) -> void:
 	odds_row.add_theme_constant_override("h_separation",6)
 	odds_row.add_theme_constant_override("v_separation",5)
 	info.add_child(odds_row)
-	var odds_names := [loc("Обычный","Common"),loc("Запрещённый","Restricted"),loc("Засекреченный","Classified"),loc("Тайный","Covert"),loc("Особый","Special")]
+	var odds_names := ["Обычный","Запрещённый","Засекреченный","Тайный","Особый"]
 	var odds_colors := ["#9daec0","#8847ff","#d32ce6","#eb4b4b","#e9bc67"]
 	for tier in range(5):
 		var tint := Color(odds_colors[tier])
@@ -114,7 +114,7 @@ func setup(ui: Control,page: Control) -> void:
 		odds_values.append(value)
 	odds_label=_label("",13,Color("#c1cddd"))
 	info.add_child(odds_label)
-	add_child(_label(loc("Дубликат автоматически продаётся рынку по 95% текущей цены. Нельзя вывести деньги из игры.","Duplicates are sold to the exchange for 95% of the current quote. No cash-out."),12,Color("#a5b5c5")))
+	add_child(_label("Дубликат автоматически продаётся рынку по 95% текущей цены. Нельзя вывести деньги из игры.",12,Color("#a5b5c5")))
 	reels_box=HBoxContainer.new()
 	reels_box.add_theme_constant_override("separation",8)
 	reels_box.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -156,14 +156,14 @@ func setup(ui: Control,page: Control) -> void:
 	var result_body := VBoxContainer.new()
 	result_body.add_theme_constant_override("separation",6)
 	result_panel.add_child(result_body)
-	result_body.add_child(_label(loc("ПОСЛЕДНЕЕ ОТКРЫТИЕ","LAST OPENING"),13,Color("#a5b5c5")))
+	result_body.add_child(_label("ПОСЛЕДНЕЕ ОТКРЫТИЕ",13,Color("#a5b5c5")))
 	result_label=_label("",15)
 	result_body.add_child(result_label)
 	result_metrics=HFlowContainer.new()
 	result_metrics.add_theme_constant_override("h_separation",7)
 	result_metrics.add_theme_constant_override("v_separation",5)
 	result_body.add_child(result_metrics)
-	for caption in [loc("Потрачено","Spent"),loc("Стоимость полученного","Received value"),loc("Разница стоимости","Value difference")]:
+	for caption in ["Потрачено","Стоимость полученного","Разница стоимости"]:
 		var metric := PanelContainer.new()
 		metric.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		metric.custom_minimum_size.x=125
@@ -194,7 +194,7 @@ func setup(ui: Control,page: Control) -> void:
 	triple_button.pressed.connect(_confirm.bind(3))
 	actions.add_child(triple_button)
 	skip_button=Button.new()
-	skip_button.text=loc("Пропустить анимацию","Skip animation")
+	skip_button.text="Пропустить анимацию"
 	skip_button.pressed.connect(_finish)
 	actions.add_child(skip_button)
 	opening_status=_label("",12,Color("#a5b5c5"))
@@ -203,8 +203,8 @@ func setup(ui: Control,page: Control) -> void:
 	_build_catalog()
 	item_dialog=AcceptDialog.new()
 	item_dialog.name="SkinCaseItemDetails"
-	item_dialog.title=loc("Информация о предмете","Item details")
-	item_dialog.ok_button_text=loc("Закрыть","Close")
+	item_dialog.title="Информация о предмете"
+	item_dialog.ok_button_text="Закрыть"
 	add_child(item_dialog)
 	item_body=VBoxContainer.new()
 	item_body.custom_minimum_size.x=310
@@ -222,9 +222,9 @@ func setup(ui: Control,page: Control) -> void:
 	catalog_sort.select(clampi(int(memory.get("sort",0)),0,2))
 	catalog_weapon.select(clampi(int(memory.get("weapon",0)),0,catalog_weapon.item_count-1))
 	confirmation=ConfirmationDialog.new()
-	confirmation.title=loc("Подтверждение открытия","Confirm opening")
-	confirmation.ok_button_text=loc("Открыть","Open")
-	confirmation.cancel_button_text=loc("Отмена","Cancel")
+	confirmation.title="Подтверждение открытия"
+	confirmation.ok_button_text="Открыть"
+	confirmation.cancel_button_text="Отмена"
 	confirmation.confirmed.connect(_open)
 	confirmation.canceled.connect(_cancel_confirmation)
 	add_child(confirmation)
@@ -262,19 +262,19 @@ func _select(index: int) -> void:
 func _update() -> void:
 	var s: Dictionary=host.career.get("skin_market",{})
 	var price := Cases.price(s,choice)
-	cost_label.text=loc("Цена $%d · Осталось открытий сегодня: %d / %d · NPC открыли: %d","Price $%d · Openings left today: %d / %d · NPC openings: %d")%[price,Cases.remaining(host.career),Cases.MAX_DAILY,int(s.get("case_npc",0))]
-	open_button.text=loc("Открыть ×1 · $%d","Open ×1 · $%d")%price
+	cost_label.text="Цена $%d · Осталось открытий сегодня: %d / %d · NPC открыли: %d"%[price,Cases.remaining(host.career),Cases.MAX_DAILY,int(s.get("case_npc",0))]
+	open_button.text="Открыть ×1 · $%d"%price
 	open_button.tooltip_text=open_button.text
-	triple_button.text=loc("Открыть ×3 · $%d","Open ×3 · $%d")%(price*3)
+	triple_button.text="Открыть ×3 · $%d"%(price*3)
 	var odds: Array=Cases.ODDS[choice]
 	for tier in range(odds_values.size()):
 		odds_values[tier].text="%.2f%%"%(float(odds[tier])/100.0)
-	odds_label.text=loc("Средняя стоимость предмета: $%d · Шанс получить предмет дешевле кейса: %.1f%%","Average drop value $%d · Chance of drop worth less than case %.1f%%")%[roundi(Cases.expected_value(s,choice)),Cases.loss_probability(s,choice)*100.0]
+	odds_label.text="Средняя стоимость предмета: $%d · Шанс получить предмет дешевле кейса: %.1f%%"%[roundi(Cases.expected_value(s,choice)),Cases.loss_probability(s,choice)*100.0]
 	for i in range(case_cards.size()):
 		case_prices[i].text="$%d"%Cases.price(s,i)
 		var total := 0
 		for tier in range(5): total+=Cases.pool(i,tier).size()
-		case_details[i].text=loc("%d предметов%s","%d items%s")%[total,loc(" · ВЫБРАН"," · SELECTED") if i==choice else ""]
+		case_details[i].text="%d предметов%s"%[total," · ВЫБРАН" if i==choice else ""]
 		case_cards[i].disabled=busy
 		var tint := Color(Cases.COLORS[i])
 		var skin := SharedUI.surface(Color("#151b24").lerp(tint,0.12 if i==choice else 0.03),tint if i==choice else Color("#344051"),8)
@@ -288,16 +288,16 @@ func _update() -> void:
 	var cash := Market.wallet(host.career)
 	var remaining := Cases.remaining(host.career)
 	var inventory_size := Cases.account_inventory(host.career).size()
-	if busy: opening_status.text=loc("Показываем сохранённый результат…","Revealing the saved result…")
-	elif not page_ui._cases_allowed(): opening_status.text=loc("Заверши текущую активность и войди в аккаунт.","Finish current activity and sign in.")
-	elif price<=0: opening_status.text=loc("Кейс недоступен.","Case unavailable.")
-	elif remaining<=0: opening_status.text=loc("Дневной лимит исчерпан.","Daily limit reached.")
-	elif inventory_size>=Cases.MAX_ITEMS: opening_status.text=loc("Инвентарь заполнен.","Inventory full.")
-	elif cash<price: opening_status.text=loc("Недостаточно игровых средств · Не хватает $%d","Insufficient career funds · $%d short")%(price-cash)
-	else: opening_status.text=loc("Баланс $%d · Свободно мест: %d · Осталось открытий: %d","Balance $%d · Free slots: %d · Openings left: %d")%[cash,Cases.MAX_ITEMS-inventory_size,remaining]
+	if busy: opening_status.text="Показываем сохранённый результат…"
+	elif not page_ui._cases_allowed(): opening_status.text="Заверши текущую активность и войди в аккаунт."
+	elif price<=0: opening_status.text="Кейс недоступен."
+	elif remaining<=0: opening_status.text="Дневной лимит исчерпан."
+	elif inventory_size>=Cases.MAX_ITEMS: opening_status.text="Инвентарь заполнен."
+	elif cash<price: opening_status.text="Недостаточно игровых средств · Не хватает $%d"%(price-cash)
+	else: opening_status.text="Баланс $%d · Свободно мест: %d · Осталось открытий: %d"%[cash,Cases.MAX_ITEMS-inventory_size,remaining]
 	open_button.tooltip_text=opening_status.text if open_button.disabled else open_button.text
 	if triple_button.disabled and not open_button.disabled:
-		triple_button.tooltip_text=loc("Для ×3 нужны три свободных места, три открытия и $%d.","×3 requires three free slots, three openings and $%d.")%(price*3)
+		triple_button.tooltip_text="Для ×3 нужны три свободных места, три открытия и $%d."%(price*3)
 	else: triple_button.tooltip_text=opening_status.text if triple_button.disabled else triple_button.text
 
 func _card(id: String,wide: bool = false,catalogue: bool = false) -> PanelContainer:
@@ -348,7 +348,7 @@ func _card(id: String,wide: bool = false,catalogue: bool = false) -> PanelContai
 		panel.custom_minimum_size.y=156
 		var case_index := Cases.item_case(id)
 		var probability := Cases.item_probability(choice,id)
-		var detail_text := loc("Не выпадает из кейсов","Not in cases")
+		var detail_text := "Не выпадает из кейсов"
 		var detail_tint := Color("#a5b5c5")
 		if case_index>=0:
 			detail_tint=Color(Cases.COLORS[case_index])
@@ -357,14 +357,14 @@ func _card(id: String,wide: bool = false,catalogue: bool = false) -> PanelContai
 		detail.autowrap_mode=TextServer.AUTOWRAP_OFF
 		detail.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		col.add_child(detail)
-		panel.tooltip_text+="\n"+loc("Шанс за одно открытие выбранного кейса: %.4f%%","Chance per opening of selected case: %.4f%%")%(probability*100.0)
-		if case_index>=0: panel.tooltip_text+="\n"+loc("Кейс %s · %.4f%% за одно открытие","Case %s · %.4f%% per opening")%[Cases.LABELS[case_index],Cases.item_probability(case_index,id)*100.0]
+		panel.tooltip_text+="\n"+"Шанс за одно открытие выбранного кейса: %.4f%%"%(probability*100.0)
+		if case_index>=0: panel.tooltip_text+="\n"+"Кейс %s · %.4f%% за одно открытие"%[Cases.LABELS[case_index],Cases.item_probability(case_index,id)*100.0]
 		for child in col.get_children():
 			if child is Control: child.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		col.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		panel.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 		var inspect := Button.new()
-		inspect.text=loc("Подробнее ›","Details ›")
+		inspect.text="Подробнее ›"
 		inspect.custom_minimum_size.y=26
 		inspect.add_theme_font_size_override("font_size",11)
 		page_ui._style_market_action(inspect,false,5,3)
@@ -397,14 +397,14 @@ func _inspect_item(id: String) -> void:
 	else:
 		item_body.add_child(_label(str(row.get("weapon","—")),18,tint))
 	item_body.add_child(_label(page_ui._rarity(str(row.get("rarity","")))+" · "+page_ui._wear(str(row.get("wear",""))),14,tint))
-	item_body.add_child(_label(loc("Рыночная цена: $%d","Market price: $%d")%Market.price(host.career,id),23,ACCENT))
-	item_body.add_child(_label(loc("В наличии на рынке: %d","Exchange stock: %d")%Market.stock(host.career,id),14))
+	item_body.add_child(_label("Рыночная цена: $%d"%Market.price(host.career,id),23,ACCENT))
+	item_body.add_child(_label("В наличии на рынке: %d"%Market.stock(host.career,id),14))
 	var index := Cases.item_case(id)
 	if index<0:
-		item_body.add_child(_label(loc("Предмет не входит в содержимое кейсов.","This item is not in the case pools."),14))
+		item_body.add_child(_label("Предмет не входит в содержимое кейсов.",14))
 	else:
-		item_body.add_child(_label(loc("Кейс: %s · Шанс за одно открытие: %.4f%%","Case: %s · Chance per opening: %.4f%%")%[Cases.LABELS[index],Cases.item_probability(index,id)*100.0],15,Color(Cases.COLORS[index])))
-		item_body.add_child(_label(loc("Цена кейса: $%d. Выпадение не гарантировано.","Case price: $%d. Drop is not guaranteed.")%Cases.price(host.career.get("skin_market",{}),index),13))
+		item_body.add_child(_label("Кейс: %s · Шанс за одно открытие: %.4f%%"%[Cases.LABELS[index],Cases.item_probability(index,id)*100.0],15,Color(Cases.COLORS[index])))
+		item_body.add_child(_label("Цена кейса: $%d. Выпадение не гарантировано."%Cases.price(host.career.get("skin_market",{}),index),13))
 	item_dialog.popup_centered()
 
 # Browse all game items independently of the actual drop pool.
@@ -418,31 +418,31 @@ func _build_catalog() -> void:
 	panel.add_child(body)
 	var header := HBoxContainer.new()
 	body.add_child(header)
-	var title := _label(loc("ВСЕ СКИНЫ В ИГРЕ","ALL SKINS IN GAME"),17)
+	var title := _label("ВСЕ СКИНЫ В ИГРЕ",17)
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	header.add_child(title)
 	catalog_count=_label("",13,ACCENT)
 	header.add_child(catalog_count)
-	body.add_child(_label(loc("Полный игровой каталог. Фильтр кейса показывает только его реальные выпадения. Цены рыночные.","Full game catalogue. The case filter shows actual possible drops. Prices are market quotes."),12,Color("#a5b5c5")))
+	body.add_child(_label("Полный игровой каталог. Фильтр кейса показывает только его реальные выпадения. Цены рыночные.",12,Color("#a5b5c5")))
 	var filters := HFlowContainer.new()
 	filters.add_theme_constant_override("h_separation",7)
 	filters.add_theme_constant_override("v_separation",6)
 	body.add_child(filters)
 	catalog_search=LineEdit.new()
 	catalog_search.name="SkinCaseCatalogSearch"
-	catalog_search.placeholder_text=loc("Оружие, название или качество","Weapon, name or wear")
+	catalog_search.placeholder_text="Оружие, название или качество"
 	catalog_search.clear_button_enabled=true
 	catalog_search.custom_minimum_size=Vector2(190,34)
 	catalog_search.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	filters.add_child(catalog_search)
 	catalog_scope=OptionButton.new()
 	catalog_scope.name="SkinCaseCatalogScope"
-	catalog_scope.add_item(loc("Весь каталог","All items"))
-	catalog_scope.add_item(loc("Выбранный кейс","Selected case"))
+	catalog_scope.add_item("Весь каталог")
+	catalog_scope.add_item("Выбранный кейс")
 	filters.add_child(catalog_scope)
 	catalog_rarity=OptionButton.new()
 	catalog_rarity.name="SkinCaseCatalogRarity"
-	catalog_rarity.add_item(loc("Любая редкость","Any rarity"))
+	catalog_rarity.add_item("Любая редкость")
 	var rarities: Array[String]=[]
 	for row in Catalog.ITEMS:
 		var rarity := str(row.get("rarity",""))
@@ -453,7 +453,7 @@ func _build_catalog() -> void:
 	filters.add_child(catalog_rarity)
 	catalog_weapon=OptionButton.new()
 	catalog_weapon.name="SkinCaseCatalogWeapon"
-	catalog_weapon.add_item(loc("Любое оружие","Any weapon"))
+	catalog_weapon.add_item("Любое оружие")
 	var weapons: Array[String]=[]
 	for row in Catalog.ITEMS:
 		var weapon := str(row.get("weapon",""))
@@ -463,11 +463,11 @@ func _build_catalog() -> void:
 	filters.add_child(catalog_weapon)
 	catalog_sort=OptionButton.new()
 	catalog_sort.name="SkinCaseCatalogSort"
-	for label in [loc("Цена ↓","Price ↓"),loc("Цена ↑","Price ↑"),loc("Название A–Z","Name A–Z")]:
+	for label in ["Цена ↓","Цена ↑","Название A–Z"]:
 		catalog_sort.add_item(label)
 	filters.add_child(catalog_sort)
 	var reset := Button.new()
-	reset.text=loc("Сбросить","Reset")
+	reset.text="Сбросить"
 	filters.add_child(reset)
 	reset.pressed.connect(func():
 		catalog_search.set_block_signals(true)
@@ -482,14 +482,14 @@ func _build_catalog() -> void:
 	var top_nav := HBoxContainer.new()
 	body.add_child(top_nav)
 	catalog_top_previous=Button.new()
-	catalog_top_previous.text=loc("‹ Назад","‹ Previous")
+	catalog_top_previous.text="‹ Назад"
 	top_nav.add_child(catalog_top_previous)
 	catalog_page_jump=OptionButton.new()
 	catalog_page_jump.name="SkinCaseCatalogPageJump"
 	catalog_page_jump.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	top_nav.add_child(catalog_page_jump)
 	catalog_top_next=Button.new()
-	catalog_top_next.text=loc("Далее ›","Next ›")
+	catalog_top_next.text="Далее ›"
 	top_nav.add_child(catalog_top_next)
 	catalog_top_previous.pressed.connect(func():
 		catalog_page-=1
@@ -591,16 +591,16 @@ func _render_catalog() -> void:
 		card.name="SkinCaseCatalogItem_"+id
 		catalog_grid.add_child(card)
 	if catalog_ids.is_empty():
-		catalog_grid.add_child(_label(loc("Ничего не найдено","No matches"),14,Color("#a5b5c5")))
-	catalog_count.text=loc("%d / %d предметов","%d / %d items")%[catalog_ids.size(),Catalog.ITEMS.size()]
-	catalog_page_label.text=loc("Страница %d / %d · %d–%d из %d","Page %d / %d · %d–%d of %d")%[catalog_page+1,pages,first+1 if end>0 else 0,end,catalog_ids.size()]
+		catalog_grid.add_child(_label("Ничего не найдено",14,Color("#a5b5c5")))
+	catalog_count.text="%d / %d предметов"%[catalog_ids.size(),Catalog.ITEMS.size()]
+	catalog_page_label.text="Страница %d / %d · %d–%d из %d"%[catalog_page+1,pages,first+1 if end>0 else 0,end,catalog_ids.size()]
 	catalog_previous.disabled=catalog_page==0
 	catalog_next.disabled=catalog_page>=pages-1
 	catalog_top_previous.disabled=catalog_previous.disabled
 	catalog_top_next.disabled=catalog_next.disabled
 	catalog_page_jump.clear()
 	for i in range(pages):
-		catalog_page_jump.add_item(loc("Страница %d из %d","Page %d of %d")%[i+1,pages])
+		catalog_page_jump.add_item("Страница %d из %d"%[i+1,pages])
 	catalog_page_jump.select(catalog_page)
 	catalog_page_jump.disabled=pages<=1
 	page_ui.set_meta("skin_case_catalog_state",{"choice":choice,"page":catalog_page,"query":catalog_search.text,"scope":catalog_scope.selected,"rarity":catalog_rarity.selected,"sort":catalog_sort.selected,"weapon":catalog_weapon.selected})
@@ -625,7 +625,7 @@ func _idle_reel() -> void:
 func _show_last() -> void:
 	if last.is_empty():
 		result_metrics.hide()
-		result_label.text=loc("Примеры возможных предметов. Открытий ещё не было.","Examples of possible items. No opening yet.")
+		result_label.text="Примеры возможных предметов. Открытий ещё не было."
 		return
 	var lines: PackedStringArray=[]
 	var spent := 0
@@ -635,7 +635,7 @@ func _show_last() -> void:
 		var value := int(result.get("payout",0)) if bool(result.get("duplicate",false)) else int(result.get("value",0))
 		spent+=int(result["cost"])
 		returned+=value
-		lines.append(loc("Выпало: %s · $%d","Received: %s · $%d")%[str(Market.item(id).get("name",id)),value]+(loc(" · Дубликат продан"," · Duplicate sold") if bool(result.get("duplicate",false)) else loc(" · В инвентарь"," · To inventory")))
+		lines.append("Выпало: %s · $%d"%[str(Market.item(id).get("name",id)),value]+(" · Дубликат продан" if bool(result.get("duplicate",false)) else " · В инвентарь"))
 	result_values[0].text="$%d"%spent
 	result_values[1].text="$%d"%returned
 	result_values[2].text="%+d $"%(returned-spent)
@@ -652,7 +652,7 @@ func _confirm(count: int = 1) -> void:
 	confirmed_index=choice
 	confirmed_count=count
 	confirmed_price=Cases.price(host.career.get("skin_market",{}),choice)*count
-	confirmation.dialog_text=loc("Открыть %d × %s за $%d игровых денег? Результаты случайные.","Open %d × %s for $%d career money? Results are random.")%[count,Cases.LABELS[choice],confirmed_price]
+	confirmation.dialog_text="Открыть %d × %s за $%d игровых денег? Результаты случайные."%[count,Cases.LABELS[choice],confirmed_price]
 	confirmation.popup_centered()
 
 func _cancel_confirmation() -> void:
@@ -679,13 +679,13 @@ func _open() -> void:
 	var cash := Market.wallet(host.career)
 	var results := Cases.open_batch(host.career,index,count,expected)
 	if results.is_empty():
-		result_label.text=loc("Открытие недоступно. Проверь баланс, цену и дневной лимит.","Opening unavailable. Check balance, price and daily limit.")
+		result_label.text="Открытие недоступно. Проверь баланс, цену и дневной лимит."
 		_update()
 		return
 	if not host.get_node("/root/SaveManager").stage_career(host.career):
 		for key in before: market[key]=before[key]
 		host.career["pro_career"]["balance"]=cash
-		result_label.text=loc("Не удалось сохранить. Деньги возвращены.","Save failed. Money restored.")
+		result_label.text="Не удалось сохранить. Деньги возвращены."
 		_update()
 		return
 	batch=results
@@ -694,7 +694,7 @@ func _open() -> void:
 	busy=true
 	_update()
 	result_metrics.hide()
-	result_label.text=loc("Результат получен. Открытие…","Result received. Revealing…")
+	result_label.text="Результат получен. Открытие…"
 	_animate()
 
 
