@@ -152,23 +152,48 @@ static func mark_receipts(c: Dictionary,reader: String,peer: String,incoming_row
 # Read-only contact history, derived from the two actual mirrored ledgers.
 # The same origin may appear in a thread and its recent feed after a save.
 # Normalize numeric IDs and ignore conflicting copies instead of choosing one.
-static func _indexed_messages(thread: Variant,feed: Variant,peer: String) -> Dictionary:
+static func _indexed_messages(thread: Variant,feed: Variant,peer: String,now: int) -> Dictionary:
 	var out: Dictionary={}
 	var conflicts: Dictionary={}
+	var serial_keys: Dictionary={}
 	if not thread is Array or not feed is Array: return out
 	for ledger in [thread,feed]:
 		for raw in ledger:
 			if not raw is Dictionary or raw.get("id")!=peer or raw.get("source") not in ["PLAYER","DIRECT"]: continue
 			var key := _origin_key(raw)
-			if key.is_empty() or conflicts.has(key): continue
+			if key.is_empty(): continue
+			var serial := _integer(raw.get("serial"))
+			if serial<1: continue
+			# One local serial cannot identify two different messages. Reject
+			# both origins, even if each has a convincing remote mirror.
+			if serial_keys.has(serial) and serial_keys[serial]!=key:
+				conflicts[key]=true
+				conflicts[serial_keys[serial]]=true
+				out.erase(serial_keys[serial])
+			else: serial_keys[serial]=key
+			if conflicts.has(key):
+				out.erase(key)
+				continue
+			var sent := _integer(raw.get("minute"))
+			var invalid := sent<0 or sent>now
+			if raw.get("source")=="PLAYER":
+				if raw.get("delivery") not in ["READ","UNREAD"]: invalid=true
+				if raw.has("read_minute"):
+					var stamp := _integer(raw.get("read_minute"))
+					if raw.get("delivery")!="READ" or stamp<sent or stamp>now: invalid=true
+			if invalid:
+				out.erase(key)
+				conflicts[key]=true
+				continue
 			if out.has(key):
 				var old: Dictionary=out[key]
-				var same := _integer(old.get("serial"))==_integer(raw.get("serial")) and _integer(old.get("minute"))==_integer(raw.get("minute"))
-				for field in ["source","author_link_uid","recipient_link_uid","author_name","recipient_name","text","reply","topic","delivery"]:
-					if old.get(field)!=raw.get(field): same=false
+				var same := _same_message(old,raw) and old.get("delivery")==raw.get("delivery")
+				if old.has("read_minute") and raw.has("read_minute") and _integer(old["read_minute"])!=_integer(raw["read_minute"]): same=false
 				if not same:
 					out.erase(key)
 					conflicts[key]=true
+				elif raw.has("read_minute") and not old.has("read_minute"):
+					out[key]=raw
 			else:
 				out[key]=raw
 	return out
@@ -182,8 +207,8 @@ static func exchange_summary(owner: String,peer: String,own: Dictionary,other: D
 	var own_threads: Variant=own.get("dm_threads")
 	var other_threads: Variant=other.get("dm_threads")
 	if not own_threads is Dictionary or not other_threads is Dictionary: return result
-	var a := _indexed_messages(own_threads.get(peer,[]),own.get("dialogue_feed",[]),peer)
-	var b := _indexed_messages(other_threads.get(owner,[]),other.get("dialogue_feed",[]),owner)
+	var a := _indexed_messages(own_threads.get(peer,[]),own.get("dialogue_feed",[]),peer,now)
+	var b := _indexed_messages(other_threads.get(owner,[]),other.get("dialogue_feed",[]),owner,now)
 	for key in a:
 		if not b.has(key): continue
 		var row: Dictionary=a[key]
