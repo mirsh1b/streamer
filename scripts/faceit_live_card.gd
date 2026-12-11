@@ -37,7 +37,12 @@ static func label(parent: Control, value: String, px: int, tint: Color, expand: 
 	parent.add_child(l)
 	return l
 
-static func style(button: Button, game: Dictionary, result: Dictionary, map_texture: Texture2D, selected: bool, ru: bool) -> void:
+# Team colours follow the current CT/T assignment, not a permanent team slot.
+static func side_tint(our_ct: bool, side: int) -> Color:
+	var team_is_ct := our_ct if side==0 else not our_ct
+	return BLUE if team_is_ct else ORANGE
+
+static func style(button: Button, game: Dictionary, result: Dictionary, map_texture: Texture2D, selected: bool, ru: bool, our_ct: bool = false) -> void:
 	var lobby: Dictionary=game["lobby"]
 	var a := str(lobby["ours"][0]["name"])
 	var b := str(lobby["theirs"][0]["name"])
@@ -89,8 +94,10 @@ static func style(button: Button, game: Dictionary, result: Dictionary, map_text
 	names.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	names.add_theme_constant_override("separation",0)
 	matchup.add_child(names)
-	label(names,a,12,ORANGE,true)
-	label(names,b,12,BLUE,true)
+	var our_name := label(names,a,12,side_tint(our_ct,0),true)
+	our_name.name="LiveCardTeamOurs"
+	var enemy_name := label(names,b,12,side_tint(our_ct,1),true)
+	enemy_name.name="LiveCardTeamTheirs"
 	var score_box:=PanelContainer.new()
 	score_box.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	score_box.size_flags_vertical=Control.SIZE_SHRINK_CENTER
@@ -105,7 +112,7 @@ static func style(button: Button, game: Dictionary, result: Dictionary, map_text
 	button.set_meta("live_round_revision",revision(game))
 
 # Preserve the clickable Button and all of its children during score updates.
-static func refresh_score(button: Button, game: Dictionary, result: Dictionary, ru: bool) -> void:
+static func refresh_score(button: Button, game: Dictionary, result: Dictionary, ru: bool, our_ct: bool = false) -> void:
 	var lobby: Dictionary=game["lobby"]
 	var final := bool(game.get("finished",false))
 	var score := "%d : %d"%[int(result["our_score"]),int(result["enemy_score"])]
@@ -113,6 +120,10 @@ static func refresh_score(button: Button, game: Dictionary, result: Dictionary, 
 	var status := button.find_child("LiveCardStatus",true,false) as Label
 	var numbers := button.find_child("LiveCardScore",true,false) as Label
 	var meta := button.find_child("LiveCardMeta",true,false) as Label
+	var our_name := button.find_child("LiveCardTeamOurs",true,false) as Label
+	var enemy_name := button.find_child("LiveCardTeamTheirs",true,false) as Label
+	if our_name!=null: our_name.add_theme_color_override("font_color",side_tint(our_ct,0))
+	if enemy_name!=null: enemy_name.add_theme_color_override("font_color",side_tint(our_ct,1))
 	status.text=("ИТОГ" if ru else "FINAL") if final else "● LIVE"
 	status.add_theme_color_override("font_color",MUTED if final else ORANGE)
 	numbers.text=score

@@ -94,7 +94,11 @@ static func refresh_rounds(ui,root: Control,snapshot: Dictionary,selected: Dicti
 		var card := root.find_child("FaceitWatch_"+str(g["id"]),true,false) as Button
 		if card==null: return false
 		if card.get_meta("live_round_revision",[])!=Cards.revision(g):
-			Cards.refresh_score(card,g,ui.live_world.match_result(g),ui.ui_language=="ru")
+			var result: Dictionary=ui.live_world.match_result(g)
+			var rounds: Array=result.get("rounds",[])
+			var last_round: Dictionary=rounds.back() if not rounds.is_empty() else {}
+			var our_ct := _team_zero_is_ct(ui,g,result,last_round,bool(g.get("finished",false)))
+			Cards.refresh_score(card,g,result,ui.ui_language=="ru",our_ct)
 	if details.get_meta("live_round_revision",[])!=Cards.revision(selected):
 		redraw_details(ui,details,selected)
 	root.set_meta("revision",snapshot["revision"])
@@ -121,6 +125,17 @@ static func inspected_round(ui,game: Dictionary,rounds: Array) -> Dictionary:
 		for r in rounds:
 			if int(r.get("number",0))==requested: return r
 	return rounds.back()
+
+
+# Auto-follow uses the next round's side; pinned history uses the selected round's recorded side.
+static func _team_zero_is_ct(ui,game: Dictionary,result: Dictionary,recorded_round: Dictionary={},prefer_recorded: bool=false) -> bool:
+	if prefer_recorded:
+		var recorded_side := str(recorded_round.get("side",""))
+		if recorded_side=="CT": return true
+		if recorded_side=="T": return false
+	var simulator: Variant=ui.live_world.engine(game)
+	var rounds: Array=result.get("rounds",[])
+	return MatchFormat.ct_side(bool(simulator.starts_ct),rounds.size(),MatchFormat.version_of(result))
 
 
 static func inspect_round(ui,details: Control,game: Dictionary,number: int) -> void:
@@ -270,9 +285,12 @@ static func populate(ui,root: Control) -> void:
 	for g in games.slice(page*4,mini(games.size(),(page+1)*4)):
 		var l: Dictionary=g["lobby"]
 		var r: Dictionary=ui.live_world.match_result(g)
+		var card_rounds: Array=r.get("rounds",[])
+		var last_round: Dictionary=card_rounds.back() if not card_rounds.is_empty() else {}
+		var our_ct := _team_zero_is_ct(ui,g,r,last_round,bool(g.get("finished",false)))
 		var card := action(ui,cards,"",Callable(ui,"_watch_live").bind(str(g["id"])),str(g["id"])==ui.live_watch)
 		card.name="FaceitWatch_"+str(g["id"])
-		Cards.style(card,g,r,Art.map_art(str(l["map"])),str(g["id"])==ui.live_watch,ui.ui_language=="ru")
+		Cards.style(card,g,r,Art.map_art(str(l["map"])),str(g["id"])==ui.live_watch,ui.ui_language=="ru",our_ct)
 	if games.is_empty():
 		strip.hide()
 		var empty := Portal.panel(ui,root)
@@ -319,6 +337,7 @@ static func detail(ui,root: Control,g: Dictionary) -> void:
 	compact_panel(main)
 	main.name="CyberSpectatorScore"
 	var final := bool(g.get("finished",false))
+	var our_ct := _team_zero_is_ct(ui,g,result,inspected,pinned or final)
 	var status := loc(ui,"ЗАВЕРШЁН","FINAL") if final else loc(ui,"● В ЭФИРЕ","● LIVE")
 	var metadata := row(main,6)
 	Studio.art(metadata,"LIVE",Vector2(48,26))
@@ -344,7 +363,7 @@ static func detail(ui,root: Control,g: Dictionary) -> void:
 		if side==0: team_group.add_child(Art.view(Art.account_avatar(ui.career,str(lead["id"])),Vector2(52,52)))
 		var team := row(team_group,4,false)
 		if side==1: team_group.add_child(Art.view(Art.account_avatar(ui.career,str(lead["id"])),Vector2(52,52)))
-		var name_label := text(ui,team,"team_"+str(lead["name"]),20,ORANGE if side==0 else BLUE,true)
+		var name_label := text(ui,team,"team_"+str(lead["name"]),20,Cards.side_tint(our_ct,side),true)
 		name_label.autowrap_mode=TextServer.AUTOWRAP_OFF
 		name_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		name_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT if side==1 else HORIZONTAL_ALIGNMENT_LEFT
@@ -392,7 +411,7 @@ static func detail(ui,root: Control,g: Dictionary) -> void:
 	# Base the roster split on the allocated area, not the whole window.
 	var available: float = ui.page_scroll.size.x
 	var teams := row(left,8,available>=1500.0 if wide else available>=900.0)
-	for side in range(2): roster(ui,teams,lobby,result,side)
+	for side in range(2): roster(ui,teams,lobby,result,side,our_ct)
 	var side_panel := Portal.panel(ui,layout,loc(ui,"ХОД МАТЧА","MATCH ACTIVITY"))
 	if wide: (side_panel.get_parent().get_parent() as Control).size_flags_stretch_ratio=1.0
 	analytics(ui,side_panel,root,g,rounds,inspected)
@@ -405,10 +424,11 @@ static func detail(ui,root: Control,g: Dictionary) -> void:
 		var round_title := text(ui,round_panel,loc(ui,"Раунд %d · %s","Round %d · %s")%[int(last["number"]),UI.event_text(str(last.get("note","")),ui.ui_language)],15,WHITE,true)
 		round_title.name="LiveInspectedRoundTitle"
 		text(ui,round_panel,loc(ui,"Счёт после раунда: %d : %d","Score after round: %d : %d")%[int(last["our_score"]),int(last["enemy_score"])],13,WHITE,true)
-		var side := str(last.get("side",""))
+		var round_side := str(last.get("side",""))
 		var site := str(last.get("site",""))
-		if side in ["CT","T"]:
-			text(ui,round_panel,loc(ui,"Стороны: %s / %s","Sides: %s / %s")%[side,"T" if side=="CT" else "CT"],12,MUTED)
+		if round_side in ["CT","T"]:
+			var round_our_ct := round_side=="CT"
+			text(ui,round_panel,loc(ui,"Стороны: %s / %s","Sides: %s / %s")%[round_side,"T" if round_our_ct else "CT"],12,Cards.side_tint(round_our_ct,0))
 		if site in ["A","B"]:
 			text(ui,round_panel,loc(ui,"Цель атаки: %s","Attack target: %s")%site,12,MUTED)
 		var alive: Array=last.get("alive_counts",[])
@@ -456,12 +476,18 @@ static func detail(ui,root: Control,g: Dictionary) -> void:
 		var friend_button := player.find_child("MatchFriend_*",false,false) as Button
 		if friend_button!=null: UI.fit_flow_button(friend_button)
 
-static func roster(ui,parent: Control,lobby: Dictionary,result: Dictionary,side: int) -> void:
+static func roster(ui,parent: Control,lobby: Dictionary,result: Dictionary,side: int,our_ct: bool) -> void:
 	var card := Portal.panel(ui,parent)
 	card.name="LiveRoster%d"%side
 	card.add_theme_constant_override("separation",8)
-	var tint := ORANGE if side==0 else BLUE
-	text(ui,card,"team_"+str(lobby["ours" if side==0 else "theirs"][0]["name"]),20,tint,true)
+	var tint := Cards.side_tint(our_ct,side)
+	var heading := row(card,8)
+	var team_name := text(ui,heading,"team_"+str(lobby["ours" if side==0 else "theirs"][0]["name"]),20,tint,true)
+	team_name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var team_is_ct := our_ct if side==0 else not our_ct
+	var side_caption := loc(ui,"CT · ЗАЩИТА","CT · DEFENSE") if team_is_ct else loc(ui,"T · АТАКА","T · ATTACK")
+	var side_label := text(ui,heading,side_caption,10,tint,true)
+	side_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	var headings := row(card,4)
 	var player_heading := text(ui,headings,loc(ui,"ИГРОК / ELO","PLAYER / ELO"),11,MUTED)
 	player_heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
