@@ -84,7 +84,8 @@ static func professional_label(c: Dictionary,id: String) -> String:
 		for division in load("res://scripts/game_data.gd").scene_rosters():
 			for candidate in division.get("teams",[]):
 				if str(candidate.get("tag",""))==tag:
-					return str(division.get("tier_name","T3")).to_upper()+" PRO"
+					var tier:=str(division.get("tier","T3")).to_upper()
+					return tier+" PRO" if tier in ["T1","T2","T3"] else "T3 PRO"
 	if not str(life.get("mix","")).is_empty():
 		return "ACADEMY"
 	return "FREE AGENT"
