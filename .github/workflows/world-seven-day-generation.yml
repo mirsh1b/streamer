@@ -1,5 +1,5 @@
 name: Seven-day full-population world generation
-run-name: Seven-day world soak / synchronized role cache
+run-name: Seven-day world soak / role cache + current team-life
 on:
   push:
     branches: [main]
@@ -7,6 +7,7 @@ on:
       - '.github/workflows/world-seven-day-generation.yml'
       - 'scripts/role_allocation.gd'
       - 'scripts/role_system.gd'
+      - 'scripts/team_life.gd'
       - 'tests/role_cache_parity_test.gd'
   workflow_dispatch:
 
