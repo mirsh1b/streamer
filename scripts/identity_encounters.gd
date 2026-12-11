@@ -1,0 +1,103 @@
+extends RefCounted
+
+# Read-only adapter for personal encounters. Private stamps authenticate the
+# participant and account keys; the projection contains only scoreboard facts.
+const Recognition = preload("res://scripts/identity_recognition.gd")
+
+static func _dict(value: Variant) -> Dictionary:
+	return value if value is Dictionary else {}
+
+static func _key(value: Variant) -> bool:
+	return value is String and not value.is_empty() and value==value.strip_edges()
+
+static func _day(value: Variant) -> bool:
+	return (value is int or value is float) and is_finite(float(value)) and float(value)>=1.0 and float(value)<=2147483647.0 and floor(float(value))==float(value)
+
+# Only complete, stamped, positive-day archive cards are accepted. No guesses
+# from names or current inventory; partial/old cards remain unknown.
+static func read_match(c: Dictionary, observer: String, event: String, as_of_day: int) -> Dictionary:
+	if not _key(observer) or not event.is_valid_int() or int(event)<1 or str(int(event))!=event: return {}
+	var archive:=_dict(c.get("profile_match_archive"))
+	var card:=_dict(_dict(archive.get("maps")).get(event))
+	if card.is_empty(): return {}
+	var day: Variant=card.get("day")
+	if not _day(day) or int(day)>as_of_day: return {}
+	var board: Variant=card.get("scoreboard")
+	var stamps:=_dict(_dict(archive.get("identity_by_match")).get(event))
+	if not board is Array or board.size()!=10 or stamps.size()!=10: return {}
+	var ids: Dictionary={}
+	var operators: Dictionary={}
+	var accounts: Dictionary={}
+	var sides: Array[int]=[0,0]
+	var own_uid: String=""
+	for raw in board:
+		if not raw is Dictionary: return {}
+		var id: Variant=raw.get("id")
+		var name: Variant=raw.get("name")
+		var team: Variant=raw.get("team")
+		if not _key(id) or not _key(name) or ids.has(id): return {}
+		if not (team is int or team is float) or (float(team)!=0.0 and float(team)!=1.0): return {}
+		ids[id]=true
+		sides[int(team)]+=1
+		var stamp:=_dict(stamps.get(id))
+		var uid: Variant=stamp.get("account_uid")
+		var operator: Variant=stamp.get("operator_id")
+		if not _key(uid) or not _key(operator) or accounts.has(uid) or operators.has(operator): return {}
+		if stamp.get("nick")!=name: return {}
+		operators[operator]=true
+		if operator==observer: own_uid=uid
+		var role: Variant=raw.get("role","")
+		accounts[uid]={"name":name,"role":role if _key(role) else "","team":int(team)}
+	if sides!=[5,5] or own_uid.is_empty(): return {}
+	accounts.erase(own_uid)
+	var map_name: Variant=card.get("map","")
+	return {"event":event,"day":int(day),"map":map_name if _key(map_name) else "","accounts":accounts}
+
+# Callers supply their own recent history (human/NPC). Even a foreign history
+# entry cannot grant access: read_match rechecks the frozen observer operator.
+static func recent(c: Dictionary, observer: String, history: Array, as_of_day: int) -> Array:
+	var result: Array=[]
+	var seen: Dictionary={}
+	for raw in history:
+		if not raw is Dictionary: continue
+		var event: Variant=raw.get("profile_match_id")
+		if not _key(event) or seen.has(event): continue
+		seen[event]=true
+		var match_view:=read_match(c,observer,event,as_of_day)
+		if not match_view.is_empty(): result.append(match_view)
+	return result
+
+# A comparison is an on-demand projection, not a second persistent knowledge
+# store. Same-map/role similarity is weak; simultaneous appearances only
+# oppose the hypothesis of one operator, never common account ownership.
+static func compare(c: Dictionary, observer: String, history: Array, first: String, second: String, as_of_day: int) -> Dictionary:
+	var observations: Array=[]
+	if first==second or not _key(first) or not _key(second): return Recognition.summary(observations,observer,first,second,as_of_day)
+	var first_by_style: Dictionary={}
+	var second_by_style: Dictionary={}
+	for view in recent(c,observer,history,as_of_day):
+		var accounts: Dictionary=view["accounts"]
+		var event: String=view["event"]
+		var day: int=view["day"]
+		if accounts.has(first) and accounts.has(second):
+			Recognition.record(observations,Recognition.clue(observer,first,second,"match:"+event,day,"MATCH_STYLE","COUNTER"))
+			continue
+		for uid in [first,second]:
+			if not accounts.has(uid): continue
+			var role: String=accounts[uid]["role"]
+			if role.is_empty() or str(view["map"]).is_empty(): continue
+			var key:=JSON.stringify([view["map"],role])
+			var styles: Dictionary=first_by_style if uid==first else second_by_style
+			# One weak clue per distinct observed map/role, not every pair of
+			# games. Earliest representative is deterministic across reloads.
+			var old:=_dict(styles.get(key))
+			if old.is_empty() or day<int(old["day"]) or (day==int(old["day"]) and int(event)<int(old["event"])):
+				styles[key]={"event":event,"day":day}
+	for key in first_by_style:
+		if not second_by_style.has(key): continue
+		var a: Dictionary=first_by_style[key]
+		var b: Dictionary=second_by_style[key]
+		var pair: Array[String]=[a["event"],b["event"]]
+		pair.sort()
+		Recognition.record(observations,Recognition.clue(observer,first,second,"style:"+pair[0]+":"+pair[1],maxi(int(a["day"]),int(b["day"])),"MATCH_STYLE","SUPPORT"))
+	return Recognition.summary(observations,observer,first,second,as_of_day)
