@@ -998,6 +998,7 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 		elif reason=="TEAM": label(info,"После перехода в команду",12,MUTED)
 	if id!="you" and not load("res://scripts/link_private_inbox.gd").author(ui.career,id,true).is_empty():
 		button(ui,hero,"Написать в LINK",Callable(ui,"_open_link_dm").bind(id),accent)
+	_feed_follow_button(ui,hero,id,accent)
 	var life: Dictionary=person.get("career_life",{})
 	var club := str(life.get("club",""))
 	if id=="you": club=str(ui.career.get("pro_career",{}).get("contract",{}).get("tag",""))
@@ -2139,6 +2140,174 @@ static func _appearance_history_card(ui,parent: Control,id: String,person: Dicti
 		list.show()
 		toggle.text="Свернуть историю")
 
+static func _feed_follow_button(ui,parent: Control,id: String,accent: Color) -> void:
+	var api = preload("res://scripts/link_personal_feed.gd")
+	if LinkIdentity.player_author(ui.career.get("link_channels",{})).is_empty(): return
+	var followed := api.is_following(ui.career,id)
+	var action := button(ui,parent,"✓ В подписках" if followed else "+ Подписаться на обновления",func():
+		if not _link_busy(ui) and api.toggle_follow(ui.career,id): ui._save_faceit_social(),accent,followed)
+	action.name="LinkFollowProfile"
+	if not followed and api.following(ui.career).size()>=api.FOLLOW_LIMIT:
+		action.disabled=true
+		action.tooltip_text="Достигнут лимит подписок"
+
+static func _feed_event_tile(ui,parent: Control,row: Dictionary,accent: Color) -> void:
+	var api = preload("res://scripts/link_personal_feed.gd")
+	var calendar = preload("res://scripts/career_calendar.gd")
+	var peer := str(row["id"])
+	var data: Dictionary=row["payload"]
+	var kind := str(row["kind"])
+	var tint := Color("#efc36c") if kind=="POST" and data.get("kind")=="AWARD" else CYAN if kind=="POST" and data.get("kind")=="TEAM" else accent
+	var tile := panel(parent,Color("#151d2b"))
+	var skin := style(Color("#151d2b"),tint.darkened(0.65))
+	skin.border_width_left=3
+	tile.get_parent().add_theme_stylebox_override("panel",skin)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation",8)
+	tile.add_child(head)
+	head.add_child(LinkVisuals.avatar(Art.avatar(peer),40))
+	var info := VBoxContainer.new()
+	info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	head.add_child(info)
+	label(info,str(row["name"]),17,INK)
+	var reasons := PackedStringArray()
+	for source in row["sources"]:
+		reasons.append(str({"FOLLOW":"Подписка","CONTACT":"Контакт","TEAM":"Сокомандник"}.get(source,"")))
+	label(info,calendar.date_text(int(row["day"]))+" · "+" / ".join(reasons),12,MUTED)
+	if kind=="POST":
+		chip(tile,"КАРЬЕРНОЕ ДОСТИЖЕНИЕ" if data.get("kind")=="AWARD" else "НОВАЯ КОМАНДА" if data.get("kind")=="TEAM" else "ПУБЛИКАЦИЯ",tint)
+		label(tile,_wall_text(ui,data),16,INK)
+		if bool(data.get("redesigned",false)): label(tile,"Также обновил оформление",12,MUTED)
+	elif kind=="BIO":
+		chip(tile,"ОБНОВИЛ ОПИСАНИЕ",tint)
+		label(tile,str(data.get("ru" if ui.ui_language=="ru" else "en","")),16,INK)
+		chip(tile,_bio_topic_label(ui,str(data.get("topic",""))),MUTED)
+	elif kind=="COVER":
+		chip(tile,"НОВОЕ ОФОРМЛЕНИЕ",tint)
+		var art := Art.view(_identity_banner(int(data["accent"]),int(data["banner"]),int(data["motif"])),Vector2(0,86))
+		art.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		tile.add_child(art)
+	var actions := HFlowContainer.new()
+	tile.add_child(actions)
+	button(ui,actions,"Открыть профиль",Callable(ui,"_open_link_identity").bind(peer),tint)
+	if kind=="POST":
+		var serial := int(data["serial"])
+		var liked := api.liked(ui.career,peer,serial)
+		var reaction := button(ui,actions,"♥ В избранном" if liked else "♡ В избранное",func(): pass,tint,liked)
+		reaction.pressed.connect(func():
+			if _link_busy(ui): return
+			if api.toggle_like(ui.career,peer,serial):
+				ui._save_faceit_social())
+
+static func _personal_feed_card(ui,parent: Control,accent: Color) -> void:
+	var api = preload("res://scripts/link_personal_feed.gd")
+	if LinkIdentity.player_author(ui.career.get("link_channels",{})).is_empty(): return
+	var card := _identity_card(parent,accent)
+	card.name="LinkPersonalFeed"
+	label(card,"МОЯ ЛЕНТА  /  LINK",22,INK)
+	label(card,"Публикации, описания и обложки людей, за которыми ты следишь.",13,MUTED)
+	var controls := HFlowContainer.new()
+	card.add_child(controls)
+	var toggle := button(ui,controls,"Открыть ленту",func(): pass,accent,true)
+	var manage := button(ui,controls,"Подписки · "+str(api.following(ui.career).size())+"/"+str(api.FOLLOW_LIMIT),func(): pass,accent)
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation",8)
+	card.add_child(body)
+	body.hide()
+	var filters := HFlowContainer.new()
+	body.add_child(filters)
+	var source := OptionButton.new()
+	for name in ["Все источники","Подписки","Контакты","Команда"]: source.add_item(name)
+	source.select(clampi(int(ui.get_meta("LinkFeedSource",0)),0,3))
+	input_style(source)
+	filters.add_child(source)
+	var category := OptionButton.new()
+	for name in ["Все события","Публикации","Описания","Оформление"]: category.add_item(name)
+	category.select(clampi(int(ui.get_meta("LinkFeedKind",0)),0,3))
+	input_style(category)
+	filters.add_child(category)
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation",8)
+	body.add_child(list)
+	var footer := HBoxContainer.new()
+	body.add_child(footer)
+	var prev := button(ui,footer,"‹",func(): pass,accent)
+	var counter := label(footer,"",12,MUTED)
+	counter.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	counter.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	var next := button(ui,footer,"›",func(): pass,accent)
+	var cache: Array=[]
+	var refresh := func():
+		cache.clear()
+		cache.append_array(api.feed(ui.career,["ALL","FOLLOW","CONTACT","TEAM"][source.selected],["ALL","POST","BIO","COVER"][category.selected]))
+	var paint := func(page: int):
+		var pages := maxi(1,ceili(float(cache.size())/6.0))
+		var current := clampi(page,0,pages-1)
+		ui.set_meta("LinkFeedPage",current)
+		for child in list.get_children():
+			list.remove_child(child)
+			child.queue_free()
+		counter.text="%d / %d · %d событий"%[current+1,pages,cache.size()]
+		prev.disabled=current==0
+		next.disabled=current==pages-1
+		if cache.is_empty(): label(list,"Нет событий за последние 90 игровых дней. Подпишись на игроков или измени фильтры.",14,MUTED)
+		for row in cache.slice(current*6,(current+1)*6): _feed_event_tile(ui,list,row,accent)
+	var subscriptions := VBoxContainer.new()
+	card.add_child(subscriptions)
+	subscriptions.hide()
+	var render_subscriptions := func():
+		for child in subscriptions.get_children():
+			subscriptions.remove_child(child)
+			child.queue_free()
+		var rows := api.subscriptions(ui.career)
+		if rows.is_empty(): label(subscriptions,"Пока нет подписок. Открой профиль интересующего игрока.",14,MUTED)
+		for row in rows:
+			var peer := str(row["id"])
+			var line := HFlowContainer.new()
+			subscriptions.add_child(line)
+			if bool(row["active"]):
+				button(ui,line,str(row["name"]),Callable(ui,"_open_link_identity").bind(peer),accent)
+			else: label(line,str(row["name"])+" · архив",14,MUTED)
+			button(ui,line,"Отписаться",func():
+				if not _link_busy(ui) and api.toggle_follow(ui.career,peer): ui._save_faceit_social(),MUTED)
+	toggle.pressed.connect(func():
+		var opened := not body.visible
+		ui.set_meta("LinkFeedOpen",opened)
+		ui.set_meta("LinkFeedManage",false)
+		subscriptions.hide()
+		body.visible=opened
+		toggle.text="Свернуть ленту" if opened else "Открыть ленту"
+		if opened:
+			refresh.call()
+			paint.call(int(ui.get_meta("LinkFeedPage",0))))
+	manage.pressed.connect(func():
+		var opened := not subscriptions.visible
+		ui.set_meta("LinkFeedManage",opened)
+		ui.set_meta("LinkFeedOpen",false)
+		body.hide()
+		toggle.text="Открыть ленту"
+		subscriptions.visible=opened
+		if opened: render_subscriptions.call())
+	source.item_selected.connect(func(index: int):
+		ui.set_meta("LinkFeedSource",index)
+		refresh.call()
+		paint.call(0))
+	category.item_selected.connect(func(index: int):
+		ui.set_meta("LinkFeedKind",index)
+		refresh.call()
+		paint.call(0))
+	prev.pressed.connect(func(): paint.call(int(ui.get_meta("LinkFeedPage",0))-1))
+	next.pressed.connect(func(): paint.call(int(ui.get_meta("LinkFeedPage",0))+1))
+	if bool(ui.get_meta("LinkFeedManage",false)):
+		subscriptions.show()
+		render_subscriptions.call()
+	elif bool(ui.get_meta("LinkFeedOpen",false)):
+		body.show()
+		toggle.text="Свернуть ленту"
+		refresh.call()
+		paint.call(int(ui.get_meta("LinkFeedPage",0)))
+
 static func _profile_wall(ui,parent: Control,id: String,person: Dictionary) -> void:
 	var own := id=="you"
 	var owner: Dictionary
@@ -2701,6 +2870,7 @@ static func identity(ui, parent: Control) -> void:
 	_identity_metric(overview,"ПРИВЯЗКИ FACEIT","%d / %d"%[connected,inventory.size()],accent)
 	_identity_metric(overview,"СООБЩЕСТВА","%d / %d"%[s["memberships"].size(),Rules.COMMUNITIES.size()],CYAN)
 	_identity_metric(overview,"ВИДИМОСТЬ СВЯЗЕЙ","Личная",PURPLE)
+	if registered: _personal_feed_card(ui,root,accent)
 	var workspace := _responsive_columns(ui,root,1040.0,12)
 	var left:=VBoxContainer.new()
 	left.size_flags_horizontal=Control.SIZE_EXPAND_FILL
