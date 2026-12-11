@@ -17,7 +17,15 @@ static func _day(value: Variant) -> bool:
 # Only complete, stamped, positive-day archive cards are accepted. No guesses
 # from names or current inventory; partial/old cards remain unknown.
 static func read_match(c: Dictionary, observer: String, event: String, as_of_day: int) -> Dictionary:
-	if not _key(observer) or not event.is_valid_int() or int(event)<1 or str(int(event))!=event: return {}
+	if not _key(observer): return {}
+	# This prepared value is fresh and may be consumed without copying it.
+	return _observer_view(_prepare_match(c,event,as_of_day),observer,false)
+
+# Internal settlement-only snapshot. Authenticate and decode the ten rows
+# once, before projecting separate observer views. Never persist this value
+# or expose its operator lookup to the UI.
+static func _prepare_match(c: Dictionary,event: String,as_of_day: int) -> Dictionary:
+	if not event.is_valid_int() or int(event)<1 or str(int(event))!=event: return {}
 	var archive:=_dict(c.get("profile_match_archive"))
 	var card:=_dict(_dict(archive.get("maps")).get(event))
 	if card.is_empty(): return {}
@@ -30,8 +38,6 @@ static func read_match(c: Dictionary, observer: String, event: String, as_of_day
 	var operators: Dictionary={}
 	var accounts: Dictionary={}
 	var sides: Array[int]=[0,0]
-	var own_uid: String=""
-	var own_team: int=-1
 	var board_uids: Array[String]=[]
 	for raw in board:
 		if not raw is Dictionary: return {}
@@ -47,10 +53,7 @@ static func read_match(c: Dictionary, observer: String, event: String, as_of_day
 		var operator: Variant=stamp.get("operator_id")
 		if not _key(uid) or not _key(operator) or accounts.has(uid) or operators.has(operator): return {}
 		if not _key(stamp.get("nick")) or stamp["nick"]!=name: return {}
-		operators[operator]=true
-		if operator==observer:
-			own_uid=uid
-			own_team=int(team)
+		operators[operator]=uid
 		var role: Variant=raw.get("role","")
 		var visible: Dictionary={"name":name,"role":role if _key(role) else "","team":int(team)}
 		for key in ["rating","kills","deaths","assists","damage","headshots"]:
@@ -61,7 +64,7 @@ static func read_match(c: Dictionary, observer: String, event: String, as_of_day
 		else: visible.erase("rating")
 		accounts[uid]=visible
 		board_uids.append(uid)
-	if sides!=[5,5] or own_uid.is_empty(): return {}
+	if sides!=[5,5]: return {}
 	# Only teammates heard a team incident. No silence-based inference,
 	# no enemy replies, hidden effects, or private operator information.
 	var replies: Variant=_dict(archive.get("dialogue_by_match")).get(event,[])
@@ -71,15 +74,36 @@ static func read_match(c: Dictionary, observer: String, event: String, as_of_day
 			if not _index(reply[0]) or not _index(reply[1]) or reply[0]==reply[1] or not _day(reply[2]): continue
 			var speaker: String=board_uids[int(reply[0])]
 			var target: String=board_uids[int(reply[1])]
-			if int(accounts[speaker]["team"])!=own_team or int(accounts[target]["team"])!=own_team or target==own_uid: continue
+			if accounts[speaker]["team"]!=accounts[target]["team"]: continue
 			var action: Variant=reply[3]
 			if not action is String or not action in ["FOCUS","CALM","RUDE","GRIEF","DUEL"]: continue
 			var observed: Array=accounts[target].get("responses",[])
 			if not observed.has(action): observed.append(action)
 			accounts[target]["responses"]=observed
-	accounts.erase(own_uid)
 	var map_name: Variant=card.get("map","")
-	return {"event":event,"day":int(day),"map":map_name if _key(map_name) else "","accounts":accounts,"own_team":own_team}
+	return {"event":event,"day":int(day),"map":map_name if _key(map_name) else "","accounts":accounts,"operators":operators}
+
+# Each consumer gets a detached projection when sharing a prepared match.
+# The opposing team's private responses and the observer's own row never
+# cross this boundary, just as in the original single-observer reader.
+static func _observer_view(prepared: Dictionary,observer: String,detached: bool=true) -> Dictionary:
+	if prepared.is_empty() or not _key(observer): return {}
+	var own_uid: String=prepared["operators"].get(observer,"")
+	if own_uid.is_empty(): return {}
+	var source: Dictionary=prepared["accounts"]
+	var own_team: int=source[own_uid]["team"]
+	var accounts: Dictionary=source.duplicate(true) if detached else source
+	accounts.erase(own_uid)
+	for uid in accounts:
+		var row: Dictionary=accounts[uid]
+		if int(row["team"])!=own_team: row.erase("responses")
+	return {"event":prepared["event"],"day":prepared["day"],"map":prepared["map"],"accounts":accounts,"own_team":own_team}
+
+# Cache exists only on the stack of a single settled match, with a fixed
+# as_of_day. Failed authentication is cached as an empty dictionary too.
+static func _settlement_view(c: Dictionary,observer: String,event: String,as_of_day: int,cache: Dictionary) -> Dictionary:
+	if not cache.has(event): cache[event]=_prepare_match(c,event,as_of_day)
+	return _observer_view(cache[event],observer)
 
 static func _index(value: Variant) -> bool:
 	return (value is int or value is float) and is_finite(float(value)) and float(value)>=0.0 and float(value)<=9.0 and floor(float(value))==float(value)
