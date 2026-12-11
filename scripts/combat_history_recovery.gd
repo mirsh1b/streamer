@@ -217,7 +217,12 @@ static func _collect_bad_from_record(record: Dictionary, bad_ids: Dictionary, ca
 			var match_id := str(row.get("profile_match_id", ""))
 			if match_id.is_empty():
 				continue
-			if _bad_entry(row) or _bad_card(cards.get(match_id, {})):
+			var card: Variant = cards.get(match_id, {})
+			# An explicitly stamped fixed-engine card is authoritative even when
+			# its score/round count is unusual; do not infer corruption from it.
+			if card is Dictionary and int(card.get("combat_flow_version", 0)) >= 3:
+				continue
+			if _bad_entry(row) or _bad_card(card):
 				bad_ids[match_id] = true
 
 	var payload: Variant = record.get("faceit_account_payload", {})
