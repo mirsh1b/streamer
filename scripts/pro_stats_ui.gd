@@ -132,11 +132,13 @@ static func build(ui) -> void:
 	var search := LineEdit.new()
 	search.name = "HLTVSearch"
 	search.placeholder_text = "Поиск игрока"
-	search.custom_minimum_size = Vector2(220,38)
+	search.custom_minimum_size = Vector2(230,40)
 	search.add_theme_font_size_override("font_size",14)
 	filters.add_child(search)
 	search.text_submitted.connect(_search.bind(ui,body,opts))
-	filters.add_child(_action(ui,"НАЙТИ",func(): _search(search.text,ui,body,opts)))
+	var find_button := _action(ui,"НАЙТИ",func(): _search(search.text,ui,body,opts))
+	find_button.custom_minimum_size.x=72
+	filters.add_child(find_button)
 	_render(ui,body,opts)
 
 static func _action(ui,title: String,callback: Callable,primary: bool = false) -> Button:
@@ -162,7 +164,8 @@ static func _option(ui,parent: Control,body: VBoxContainer,opts: Dictionary,key:
 	option.add_theme_color_override("font_color",WHITE)
 	option.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	option.fit_to_longest_item = false
-	option.custom_minimum_size = Vector2(150,38)
+	var filter_widths := {"event":190,"team":180,"days":142,"tier":124,"map":136,"min":112}
+	option.custom_minimum_size = Vector2(float(filter_widths.get(key,150)),40)
 	option.add_theme_font_size_override("font_size",14)
 	for title in labels:
 		option.add_item(str(title))
@@ -425,13 +428,20 @@ static func _groups(ui,body: VBoxContainer,opts: Dictionary,maps: Array,key: Str
 	_pager(ui,body,opts,groups.size())
 
 static func team_cell(ui,parent: Control,body: VBoxContainer,opts: Dictionary,tag: String,right: bool,won: bool) -> void:
-	var brand:=TeamBackdrops.surface(parent,tag,2)
-	var group:=HBoxContainer.new()
+	var brand := TeamBackdrops.surface(parent,tag,8)
+	var frame := brand.get_parent() as PanelContainer
+	frame.custom_minimum_size = Vector2(0,54)
+	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	frame.size_flags_stretch_ratio = 1.0
+	frame.clip_contents = true
+	brand.add_theme_constant_override("separation",0)
+	var group := HBoxContainer.new()
 	group.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	group.add_theme_constant_override("separation",5)
+	group.add_theme_constant_override("separation",8)
+	group.alignment=BoxContainer.ALIGNMENT_CENTER
 	brand.add_child(group)
-	var logo:=Art.view(Art.logo(tag),Vector2(28,28))
-	var link:=_action(ui,tag,_group.bind(ui,body,opts,"team",tag))
+	var logo := Art.view(Art.logo(tag),Vector2(30,30))
+	var link := _action(ui,tag,_group.bind(ui,body,opts,"team",tag))
 	link.name="HLTVTeam_"+tag
 	link.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	link.alignment=HORIZONTAL_ALIGNMENT_RIGHT if right else HORIZONTAL_ALIGNMENT_LEFT
@@ -446,18 +456,26 @@ static func team_cell(ui,parent: Control,body: VBoxContainer,opts: Dictionary,ta
 	if right: group.add_child(logo)
 
 static func score_cell(ui,parent: Control,a: int,b: int,large: bool=false) -> void:
+	var plate := PanelContainer.new()
+	plate.custom_minimum_size=Vector2(94,54)
+	var edge := Color("#547d69") if a>b else (Color("#80545d") if b>a else LINE)
+	plate.add_theme_stylebox_override("panel",ui._make_style(Color("#111b27"),edge,7))
+	parent.add_child(plate)
+	var margin := MarginContainer.new()
+	for side in ["left","right"]: margin.add_theme_constant_override("margin_"+side,7)
+	for side in ["top","bottom"]: margin.add_theme_constant_override("margin_"+side,5)
+	plate.add_child(margin)
 	var scores := HBoxContainer.new()
-	scores.custom_minimum_size.x=100 if large else 76
 	scores.alignment=BoxContainer.ALIGNMENT_CENTER
 	scores.add_theme_constant_override("separation",5)
-	parent.add_child(scores)
+	margin.add_child(scores)
 	for index in range(3):
 		var value := str(a) if index==0 else (str(b) if index==2 else ":")
 		var tint := GREEN if (index==0 and a>b) or (index==2 and b>a) else (MUTED if index==1 else WHITE)
-		var number: Label = ui._label(value,27 if large else 17,tint,true)
+		var number: Label = ui._label(value,24 if large else 21,tint,true)
 		number.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		number.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		number.custom_minimum_size.x=24 if index!=1 else 8
+		number.custom_minimum_size.x=25 if index!=1 else 8
 		scores.add_child(number)
 
 static func _pass_mouse_events(node: Node) -> void:
@@ -498,36 +516,149 @@ static func _interactive_match_result(ui,row: HBoxContainer,body: VBoxContainer,
 			_match(ui,body,opts,match_id)
 	)
 
+static func _interactive_match_card(ui,card: PanelContainer,content: VBoxContainer,body: VBoxContainer,opts: Dictionary,match_id: int,alternate: bool) -> void:
+	_pass_mouse_events(content)
+	var report_button := card.find_child("HLTVMatchButton_"+str(match_id),true,false) as Button
+	if is_instance_valid(report_button): report_button.mouse_filter=Control.MOUSE_FILTER_STOP
+	card.name="HLTVMatch_"+str(match_id)
+	card.mouse_filter=Control.MOUSE_FILTER_STOP
+	card.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	card.focus_mode=Control.FOCUS_ALL
+	card.tooltip_text="Открыть подробный протокол матча"
+	var normal_style: StyleBoxFlat = ui._make_style(Color("#182533") if alternate else Color("#1c2938"),Color("#3a5064"),8)
+	var hover_style: StyleBoxFlat = ui._make_style(Color("#24384b"),BLUE,1)
+	card.add_theme_stylebox_override("panel",normal_style)
+	var set_hover := func(active: bool) -> void:
+		if is_instance_valid(card):
+			card.add_theme_stylebox_override("panel",hover_style if active else normal_style)
+	card.mouse_entered.connect(func(): set_hover.call(true))
+	card.mouse_exited.connect(func(): set_hover.call(false))
+	card.focus_entered.connect(func(): set_hover.call(true))
+	card.focus_exited.connect(func(): set_hover.call(false))
+	card.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
+			card.accept_event()
+			_match(ui,body,opts,match_id)
+		elif event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE]:
+			card.accept_event()
+			_match(ui,body,opts,match_id)
+	)
+
+static func _result_width(ui,body: Control) -> float:
+	var available := float(body.size.x)
+	if is_instance_valid(ui.page_scroll) and ui.page_scroll.size.x>0.0:
+		available=float(ui.page_scroll.size.x)
+	if available<=0.0:
+		available=float(body.get_viewport_rect().size.x)
+	return clampf(available*0.90,320.0,1800.0)
+
+static func _result_compact(width: float) -> bool:
+	var window_width := float(DisplayServer.window_get_size().x)
+	return width<1080.0 or (window_width>0.0 and window_width<1050.0)
+
+static func _result_host(parent: Control) -> CenterContainer:
+	var host := CenterContainer.new()
+	host.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	parent.add_child(host)
+	return host
+
+static func _result_event_link(ui,parent: Control,body: VBoxContainer,opts: Dictionary,m: Dictionary,expand: bool=true) -> Button:
+	var tier := str(m.get("tier",""))
+	var event_name := str(m.get("event",""))
+	var caption := tier+" · "+event_name if not tier.is_empty() else event_name
+	var link := _action(ui,caption,_group.bind(ui,body,opts,"event",event_name))
+	link.name="HLTVMatchEvent_"+str(m["id"])
+	link.add_theme_font_size_override("font_size",12)
+	link.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	link.alignment=HORIZONTAL_ALIGNMENT_LEFT
+	link.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+	link.add_theme_stylebox_override("hover",ui._make_style(Color("#24384b"),BLUE,3))
+	link.add_theme_color_override("font_color",MUTED)
+	link.add_theme_color_override("font_hover_color",BLUE)
+	link.tooltip_text=event_name+" · Открыть историю турнира"
+	if expand: link.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	parent.add_child(link)
+	return link
+
+static func _result_match_button(ui,parent: Control,body: VBoxContainer,opts: Dictionary,m: Dictionary) -> void:
+	var match_button := _action(ui,"ОТЧЁТ",_match.bind(ui,body,opts,int(m["id"])))
+	match_button.name="HLTVMatchButton_"+str(m["id"])
+	match_button.tooltip_text="Открыть подробный протокол матча"
+	match_button.custom_minimum_size=Vector2(88,44)
+	parent.add_child(match_button)
+
+static func _result_card(ui,box: VBoxContainer,body: VBoxContainer,opts: Dictionary,m: Dictionary,index: int,width: float) -> void:
+	var host := _result_host(box)
+	var card := PanelContainer.new()
+	card.name="HLTVResultCard_"+str(m.get("id",index))
+	card.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+	card.custom_minimum_size=Vector2(width,0)
+	card.add_theme_stylebox_override("panel",ui._make_style(Color("#182533"),Color("#3a5064"),8))
+	host.add_child(card)
+	var margin := MarginContainer.new()
+	for side in ["left","right"]: margin.add_theme_constant_override("margin_"+side,8)
+	for side in ["top","bottom"]: margin.add_theme_constant_override("margin_"+side,7)
+	card.add_child(margin)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation",7)
+	margin.add_child(content)
+	var compact := _result_compact(width)
+	var team_row := HBoxContainer.new()
+	team_row.add_theme_constant_override("separation",9)
+	team_row.custom_minimum_size.y=54
+	content.add_child(team_row)
+	team_cell(ui,team_row,body,opts,str(m["a"]),true,int(m["score_a"])>int(m["score_b"]))
+	score_cell(ui,team_row,int(m["score_a"]),int(m["score_b"]),true)
+	team_cell(ui,team_row,body,opts,str(m["b"]),false,int(m["score_b"])>int(m["score_a"]))
+	if compact:
+		var meta_row := HBoxContainer.new()
+		meta_row.add_theme_constant_override("separation",10)
+		meta_row.custom_minimum_size.y=36
+		content.add_child(meta_row)
+		var map_label: Label=ui._label(str(m["map"]).capitalize(),13,BLUE,true)
+		map_label.custom_minimum_size.x=104
+		map_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		meta_row.add_child(map_label)
+		_result_event_link(ui,meta_row,body,opts,m,true)
+		_result_match_button(ui,meta_row,body,opts,m)
+	else:
+		var meta := VBoxContainer.new()
+		meta.custom_minimum_size.x=210
+		meta.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+		meta.add_theme_constant_override("separation",4)
+		var map_label: Label=ui._label(str(m["map"]).capitalize(),15,WHITE,true)
+		map_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		meta.add_child(map_label)
+		_result_event_link(ui,meta,body,opts,m,true)
+		team_row.add_child(meta)
+		_result_match_button(ui,team_row,body,opts,m)
+	_interactive_match_card(ui,card,content,body,opts,int(m["id"]),index%2==0)
+
 static func _results(ui,body: VBoxContainer,opts: Dictionary,maps: Array) -> void:
 	var reversed := maps.duplicate()
 	reversed.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a["day"]) > int(b["day"]) if int(a["day"]) != int(b["day"]) else int(a["id"]) > int(b["id"]))
 	var box := panel(ui,body,"ПОСЛЕДНИЕ РЕЗУЛЬТАТЫ КАРТ")
+	box.add_theme_constant_override("separation",10)
+	var width := _result_width(ui,body)
 	var offset := int(opts["page"])*PAGE_SIZE
 	var last_day := -1
 	for i in range(offset,mini(reversed.size(),offset+PAGE_SIZE)):
 		var m: Dictionary = reversed[i]
 		if int(m["day"]) != last_day:
 			last_day = int(m["day"])
-			box.add_child(ui._label(Calendar.date_text(last_day),13,BLUE,true))
-		var row := _line(ui,box,i%2==0)
-		team_cell(ui,row,body,opts,str(m["a"]),true,int(m["score_a"])>int(m["score_b"]))
-		score_cell(ui,row,int(m["score_a"]),int(m["score_b"]))
-		team_cell(ui,row,body,opts,str(m["b"]),false,int(m["score_b"])>int(m["score_a"]))
-		_cell(ui,row,str(m["map"]).capitalize(),78,MUTED)
-		var event_name:=str(m["event"])
-		var event_link:=_action(ui,"%s · %s"%[m["tier"],event_name],_group.bind(ui,body,opts,"event",event_name))
-		event_link.name="HLTVMatchEvent_"+str(m["id"])
-		event_link.custom_minimum_size.x=100
-		event_link.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-		event_link.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
-		event_link.add_theme_color_override("font_color",MUTED)
-		event_link.tooltip_text=event_name+" · Открыть историю турнира"
-		row.add_child(event_link)
-		var open_hint: Label=ui._label("↗",17,BLUE,true)
-		open_hint.custom_minimum_size.x=24
-		open_hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		row.add_child(open_hint)
-		_interactive_match_result(ui,row,body,opts,int(m["id"]),i%2==0)
+			var date_host := _result_host(box)
+			var date_row := HBoxContainer.new()
+			date_row.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+			date_row.custom_minimum_size.x=width
+			date_row.add_theme_constant_override("separation",10)
+			date_host.add_child(date_row)
+			var date_label: Label=ui._label(Calendar.date_text(last_day),13,BLUE,true)
+			date_row.add_child(date_label)
+			var rule := HSeparator.new()
+			rule.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			rule.modulate=Color(1,1,1,0.28)
+			date_row.add_child(rule)
+		_result_card(ui,box,body,opts,m,i,width)
 	_pager(ui,body,opts,reversed.size())
 
 static func _roster_view(ui,body: VBoxContainer,opts: Dictionary) -> void:
