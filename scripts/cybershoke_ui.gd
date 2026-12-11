@@ -1717,7 +1717,11 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 	picker.name="DMSeasonPicker"
 	picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	filters.add_child(picker)
+	var award_book := CareerDM.award_state(s,day)
+	var archive: Dictionary=award_book["archive"]
 	var months: Array = s.get("career_seasons",{}).keys()
+	for key in archive:
+		if not key in months: months.append(key)
 	if not str(first) in months: months.append(str(first))
 	months.sort_custom(func(a,b): return int(a)>int(b))
 	for key in months:
@@ -1732,9 +1736,26 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 	rules.tooltip_text=localize(ui,"Очки: K/D, сила соперников и стабильность. Статусы актуальны на сегодня.","Points: K/D, opponent strength and stability. Memberships shown are current.")
 	rules.mouse_filter=Control.MOUSE_FILTER_STOP
 	side.add_child(rules)
+	var fund_card := studio_panel(side,Color("#242638"),Color("#746244"),10)
+	studio_kicker(fund_card,localize(ui,"ПРИЗОВОЙ ФОНД","PRIZE POOL"),Color("#ffcf83"))
+	var fund_value := label("",32,Color("#ffcf83"))
+	fund_card.add_child(fund_value)
+	var fund_note := label("",12,STUDIO_MUTE,true)
+	fund_card.add_child(fund_note)
+	var prize_strip := row(fund_card,3)
+	var pool_labels: Array[Label]=[]
+	for i in range(CareerDM.PRIZES.size()):
+		var slot := studio_panel(prize_strip,Color("#191f2a"),Color("#594d3b") if i==0 else STUDIO_EDGE,4)
+		var prize_label := label("#%d\n$%d"%[i+1,CareerDM.prize(i+1)],12,Color("#ffcf83") if i==0 else STUDIO_INK)
+		prize_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		slot.add_child(prize_label)
+		pool_labels.append(prize_label)
+	var earned := label("",13,STUDIO_MINT,true)
+	fund_card.add_child(earned)
 	var podium := row(card)
 	var leaders: Array[Label]=[]
 	var leader_scores: Array[Label]=[]
+	var leader_prizes: Array[Label]=[]
 	for i in range(3):
 		var place := studio_panel(podium,Color("#30283a") if i==0 else Color("#202838"),Color("#aa8e58") if i==0 else STUDIO_EDGE,12)
 		place.add_child(label("#%02d  /  %s"%[i+1,"LEADER" if i==0 else "TOP 3"],14,Color("#ffcf83") if i==0 else STUDIO_MUTE))
@@ -1744,6 +1765,9 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 		var score := label("—",14,STUDIO_MINT)
 		place.add_child(score)
 		leader_scores.append(score)
+		var reward := label("—",20,Color("#ffcf83") if i==0 else STUDIO_MINT)
+		place.add_child(reward)
+		leader_prizes.append(reward)
 	studio_rule(side)
 	studio_kicker(side,localize(ui,"МОЯ ПОЗИЦИЯ","MY POSITION"))
 	var note := label("",21,STUDIO_MINT,true)
@@ -1756,12 +1780,12 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 	var season_dates := label("",15,STUDIO_MUTE,true)
 	side.add_child(season_dates)
 	var month_bar := studio_bar(side,0.0,STUDIO_VIOLET)
-	var tree := _table(card,["#",localize(ui,"Игрок","Player"),localize(ui,"Статус","Status"),"min","K/D","HS%",localize(ui,"Очки","Points")],"DMSeasonBoard",360)
+	var tree := _table(card,["#",localize(ui,"Игрок","Player"),localize(ui,"Статус","Status"),"min","K/D","HS%",localize(ui,"Очки","Points"),localize(ui,"Призовые","Prize")],"DMSeasonBoard",360)
 	studio_tree(tree)
 	tree.select_mode=Tree.SELECT_ROW
 	tree.set_column_expand(0,false)
 	tree.set_column_custom_minimum_width(0,44)
-	for col in [2,3,4,5,6]:
+	for col in [2,3,4,5,6,7]:
 		tree.set_column_expand(col,true)
 		tree.set_column_custom_minimum_width(col,86 if col==2 else 62)
 		tree.set_column_expand_ratio(col,1)
@@ -1783,9 +1807,29 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 	var render := func():
 		var key := int(picker.get_item_metadata(picker.selected))
 		var ladder := CareerDM.ladder(s,key)
+		var snapshot: Dictionary=archive.get(str(key),{})
+		var closed := not snapshot.is_empty()
+		var prize_season := closed or (key==first and key>=int(award_book["first"]))
+		var amounts: Dictionary=snapshot.get("awards",{})
+		var paid: Dictionary=snapshot.get("paid_days",{})
+		var paid_total := 0
+		var awarded_total := 0
+		for id in amounts: awarded_total+=int(amounts[id])
+		for id in paid: paid_total+=int(amounts.get(id,0))
+		fund_value.text="$%d"%int(snapshot.get("fund",CareerDM.PRIZE_FUND)) if prize_season else "—"
+		prize_strip.visible=prize_season
+		for i in range(pool_labels.size()):
+			pool_labels[i].text="#%d\n$%d"%[i+1,CareerDM.prize(i+1)] if not closed else "#%d\n$%d"%[i+1,int(amounts.get(str(ladder[i]["id"]),0)) if i<ladder.size() else 0]
+		fund_note.text=localize(ui,"5 мест · по итогам месяца","5 places · month-end payout") if prize_season else localize(ui,"Сезон до введения призовых","Season before prize program")
+		if closed: fund_note.text=localize(ui,"Выплачено $%d · ожидает $%d","Paid $%d · pending $%d")%[paid_total,awarded_total-paid_total]
+		earned.text=localize(ui,"За карьеру получено: $%d","Career prizes received: $%d")%int(award_book["earned"].get("you",0))
 		for i in range(3):
 			leaders[i].text=str(ladder[i]["name"]) if i<ladder.size() else "—"
 			leader_scores[i].text=localize(ui,"%d очков","%d points")%int(ladder[i]["points"]) if i<ladder.size() else "—"
+			var amount := (int(amounts.get(str(ladder[i]["id"]),0)) if closed else (CareerDM.prize(i+1) if prize_season else 0)) if i<ladder.size() else 0
+			var paid_here := closed and i<ladder.size() and paid.has(str(ladder[i]["id"]))
+			leader_prizes[i].text=("$%d"%amount+(" ✓" if paid_here else " · "+localize(ui,"ожидает","pending") if closed else "")) if amount>0 else "—"
+			leader_prizes[i].tooltip_text=localize(ui,"Начислено","Paid") if closed and i<ladder.size() and paid.has(str(ladder[i]["id"])) else (localize(ui,"Ожидает выплаты","Pending payout") if closed else localize(ui,"Приз при сохранении места","Projected prize"))
 		tree.clear()
 		var head := tree.create_item()
 		var rank := 0
@@ -1806,7 +1850,9 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 			var a: Array=r["total"]
 			var member := DM.status(ui.career) if id=="you" else DM.npc_status(ui.career,World.profile(ui.career,id),DM.stamp(ui.career))
 			var item := tree.create_item(head)
-			var values := [i+1,r["name"],member,a[0],"%.2f"%(float(a[1])/maxf(1.0,float(a[2]))),"%.0f%%"%(100.0*float(a[3])/maxf(1.0,float(a[1]))),r["points"]]
+			var amount := int(amounts.get(id,0)) if closed else (CareerDM.prize(i+1) if prize_season else 0)
+			var reward_text := ("$%d"%amount+(" ✓" if paid.has(id) else " …" if closed else "")) if amount>0 else "—"
+			var values := [i+1,r["name"],member,int(a[0]),"%.2f"%(float(a[1])/maxf(1.0,float(a[2]))),"%.0f%%"%(100.0*float(a[3])/maxf(1.0,float(a[1]))),r["points"],reward_text]
 			for j in range(values.size()): _cell(item,j,str(values[j]),membership_color(member) if j==2 else (PURPLE if id=="you" else WHITE))
 			item.set_metadata(0,id)
 			for col in range(tree.columns): item.set_selectable(col,true)
@@ -1814,8 +1860,12 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 			item.set_icon(1,Art.account_avatar(ui.career,id))
 			item.set_icon_max_width(1,25)
 			item.set_custom_color(6,STUDIO_MINT)
-			if i<3 or id=="you":
-				for col in range(tree.columns): item.set_custom_bg_color(col,Color("#293047") if id=="you" else Color("#202939"))
+			item.set_custom_color(7,STUDIO_MINT if amount>0 and closed and paid.has(id) else (Color("#ffcf83") if amount>0 else STUDIO_MUTE))
+			if amount>0:
+				item.set_tooltip_text(7,localize(ui,"Начислено","Paid") if closed and paid.has(id) else (localize(ui,"Ожидает выплаты","Pending payout") if closed else localize(ui,"Прогноз, выплата в конце месяца","Projected, paid at month end")))
+			if amount>0 or i<3 or id=="you":
+				for col in range(tree.columns): item.set_custom_bg_color(col,Color("#293047") if id=="you" else (Color("#30293a") if i==0 and amount>0 else Color("#202939")))
+				if amount>0: item.set_custom_color(0,Color("#ffcf83"))
 		page_info.text=localize(ui,"%d–%d из %d · двойной клик: профиль","%d–%d of %d · double-click: profile")%[offset+1 if not matched.is_empty() else 0,mini(offset+page_size,matched.size()),matched.size()]
 		prev.disabled=int(pager["page"])==0
 		next.disabled=int(pager["page"])>=int(pager["pages"])-1
@@ -1823,7 +1873,10 @@ static func _build_season(ui,root: Control,s: Dictionary) -> void:
 		mine.disabled=rank==0
 		note.text=("#%d"%rank if rank>0 else "—")+"\n"+localize(ui,"Участников: %d","Ranked players: %d")%ladder.size()
 		var own: Dictionary=s.get("career_seasons",{}).get(str(key),{}).get("you",{})
-		var total: Array=own.get("total",[0,0,0,0])
+		var total: Array=snapshot.get("own_total",[0,0,0,0]) if closed else own.get("total",[0,0,0,0])
+		var own_amount := int(amounts.get("you",0)) if closed else (CareerDM.prize(rank) if prize_season else 0)
+		if own_amount>0:
+			note.text+="\n"+(localize(ui,"Получено: $%d","Received: $%d") if closed and paid.has("you") else (localize(ui,"Ожидается: $%d","Pending: $%d") if closed else localize(ui,"Текущий приз: $%d","Projected prize: $%d")))%own_amount
 		qualifying.text=localize(ui,"Квалификация\n%d / 120 мин. · %d / 100 перестрелок","Qualification\n%d / 120 min · %d / 100 engagements")%[total[0],int(total[1])+int(total[2])]
 		qualify_bar.value=clampf(minf(float(total[0])/120.0,float(int(total[1])+int(total[2]))/100.0),0.0,1.0)
 		var bounds := Dates.month_bounds(key)

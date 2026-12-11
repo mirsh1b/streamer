@@ -118,6 +118,7 @@ static func recover(c: Dictionary) -> void:
 		else:
 			s["session"] = {}
 	var now := stamp(c)
+	CareerDM.sync_awards(c,s,floori(float(now)/1440.0)+1)
 	var valid_bucket := floori(float(now)/WINDOW)
 	var known := {}
 	for p in c.get("faceit_players",[]):
@@ -682,6 +683,7 @@ static func sync(c: Dictionary, at: int, excluded: Array = [],use_busy_index: bo
 	var s := state(c)
 	var bucket := floori(float(at)/WINDOW)
 	var day := floori(float(at)/1440.0)+1
+	CareerDM.sync_awards(c,s,day)
 	var minute := posmod(at,1440)
 	var live_owners := Rules.live_owners(c)
 	var forbidden := live_owners.duplicate()

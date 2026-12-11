@@ -7,6 +7,8 @@ const TERM := 30*1440
 const MIN_RANK_MINUTES := 120
 const MIN_RANK_ENCOUNTERS := 100
 const MAX_SEASONS := 12
+const PRIZES := [200,120,80,60,40]
+const PRIZE_FUND := 500
 
 static func blank() -> Array:
 	return [0,0,0,0]
@@ -47,6 +49,7 @@ static func record(s: Dictionary,p: Dictionary,map_name: String,day: int,minutes
 	# Crowded DM only; do not farm a single weak opponent for ranked points.
 	if n<6: return
 	var key := str(month(s,day))
+	if s.get("season_awards",{}).get("archive",{}).has(key): return
 	if not s.get("career_seasons") is Dictionary: s["career_seasons"]={}
 	var seasons: Dictionary=s["career_seasons"]
 	if not seasons.has(key):
@@ -99,6 +102,8 @@ static func points(r: Dictionary) -> int:
 	return clampi(roundi(2000.0*(k+100.0)/(k+d+200.0)-100.0*deviation),0,2000)
 
 static func ladder(s: Dictionary,first: int) -> Array:
+	var closed: Dictionary=s.get("season_awards",{}).get("archive",{}).get(str(first),{})
+	if not closed.is_empty(): return closed.get("rows",[])
 	var result := []
 	var season: Dictionary=s.get("career_seasons",{}).get(str(first),{})
 	for id in season:
@@ -110,6 +115,88 @@ static func ladder(s: Dictionary,first: int) -> Array:
 		if int(a["points"])==int(b["points"]): return str(a["id"])<str(b["id"])
 		return int(a["points"])>int(b["points"]))
 	return result
+
+# The first eligible month is the current month on installation. Existing
+# historical tables remain readable but never create retroactive awards.
+static func prize(rank: int) -> int:
+	return int(PRIZES[rank-1]) if rank>0 and rank<=PRIZES.size() else 0
+
+static func award_state(s: Dictionary,day: int) -> Dictionary:
+	if not s.get("season_awards") is Dictionary:
+		var first := Dates.month_bounds(day).x
+		s["season_awards"]={"first":first,"next":first,"archive":{},"pending":{},"earned":{},"last_day":-1}
+	return s["season_awards"]
+
+static func _credit_award(c: Dictionary,id: String,amount: int,day: int) -> bool:
+	if id=="you":
+		var contract: Script=load("res://scripts/career_contract_data.gd")
+		var wallet: Dictionary=contract.state(c)
+		wallet["balance"]=int(wallet.get("balance",0))+amount
+		return true
+	# Same physical cash wallet as AIM monthly prizes. No extra Chronicle
+	# credit here: the daily finance ledger would otherwise pay it twice.
+	var market: Script=load("res://scripts/skin_market.gd")
+	var wallet: Dictionary=c.get("skin_market",{}).get("npc",{}).get(id,{})
+	if wallet.is_empty():
+		var world: Script=load("res://scripts/faceit_world.gd")
+		var profile: Dictionary=world.profile(c,id)
+		if profile.is_empty(): return false
+		wallet=market._seed(c,market.state(c),profile,day)
+	if wallet.is_empty(): return false
+	wallet["balance"]=int(wallet.get("balance",0))+amount
+	wallet["prizes"]=int(wallet.get("prizes",0))+amount
+	return true
+
+static func sync_awards(c: Dictionary,s: Dictionary,day: int) -> void:
+	var awards := award_state(s,day)
+	# Called from the DM clock at bucket boundaries; cheap on normal ticks.
+	if day<=int(awards["last_day"]): return
+	var current := Dates.month_bounds(day).x
+	var first := int(awards["next"])
+	var archive: Dictionary=awards["archive"]
+	var pending: Dictionary=awards["pending"]
+	while first<current:
+		var key := str(first)
+		if not archive.has(key):
+			var rows := ladder(s,first).duplicate(true)
+			var snapshot := {"rows":rows,"fund":PRIZE_FUND,"awards":{},"paid_days":{},"closed_day":day,"own_total":s.get("career_seasons",{}).get(key,{}).get("you",{}).get("total",blank()).duplicate()}
+			for i in range(mini(PRIZES.size(),rows.size())):
+				var id := str(rows[i]["id"])
+				var amount := prize(i+1)
+				snapshot["awards"][id]=amount
+				pending[key+":"+id]={"month":first,"id":id,"amount":amount}
+			archive[key]=snapshot
+			# Frozen final rows replace mutable aggregates for completed prize seasons.
+			if s.get("career_seasons") is Dictionary: s["career_seasons"].erase(key)
+		first=Dates.month_bounds(first).y+1
+		awards["next"]=first
+	for token in pending.keys():
+		var award: Dictionary=pending[token]
+		var id := str(award["id"])
+		var amount := int(award["amount"])
+		var snapshot: Dictionary=archive[str(award["month"])]
+		if snapshot["paid_days"].has(id):
+			pending.erase(token)
+			continue
+		if not _credit_award(c,id,amount,day): continue
+		snapshot["paid_days"][id]=day
+		awards["earned"][id]=int(awards["earned"].get(id,0))+amount
+		pending.erase(token)
+	# Mail only after the actual wallet credit (or for a ranked non-winner).
+	for key in archive:
+		var snapshot: Dictionary=archive[key]
+		if bool(snapshot.get("notified",false)): continue
+		var rows: Array=snapshot["rows"]
+		var own_rank := 0
+		for i in range(rows.size()):
+			if rows[i]["id"]=="you": own_rank=i+1; break
+		if own_rank>0:
+			var amount := int(snapshot["awards"].get("you",0))
+			if amount>0 and not snapshot["paid_days"].has("you"): continue
+			var mail: Script=load("res://scripts/player_mail.gd")
+			mail.send(c,"dm-month:"+str(key),"INFO","CYBERSHOKE","DM_MONTHLY_RESULT","","",0,day,{"month":int(key),"rank":own_rank,"points":int(rows[own_rank-1]["points"]),"prize":amount})
+		snapshot["notified"]=true
+	awards["last_day"]=day
 
 static func active(f: Dictionary,at: int) -> bool:
 	return int(f.get("dm_coach_until",0))>at

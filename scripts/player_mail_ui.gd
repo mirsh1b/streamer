@@ -31,6 +31,7 @@ static func subject(ui,m: Dictionary) -> String:
 		"BIRTHDAY": return loc(ui,"Happy birthday!","С днём рождения!")
 		"SALARY": return loc(ui,"Salary statement","Ведомость зарплаты")
 		"AIM_MONTHLY_RESULT": return loc(ui,"AIM HUB: monthly results","AIM HUB: итоги месяца")
+		"DM_MONTHLY_RESULT": return loc(ui,"CYBERSHOKE: season results","CYBERSHOKE: итоги сезона")
 	return ui._t(str(m.get("subject","")))
 
 static func sender(ui,m: Dictionary) -> String:
@@ -57,7 +58,7 @@ static func letter_category(m: Dictionary) -> String:
 	if is_connection(m): return "network"
 	if str(m.get("subject","")) in ["FACEIT: ELO correction","FACEIT_ELO_REVOKED"]: return "security"
 	if str(m.get("subject","")).begins_with("MEDICAL_"): return "medical"
-	if str(m.get("subject","")) in ["SALARY","DM_ELITE_DROP","FACEIT_ELO_REFUND","AIM_MONTHLY_RESULT"]: return "reward"
+	if str(m.get("subject","")) in ["SALARY","DM_ELITE_DROP","FACEIT_ELO_REFUND","AIM_MONTHLY_RESULT","DM_MONTHLY_RESULT"]: return "reward"
 	return "message"
 
 static func letter_tint(category: String) -> Color:
@@ -313,6 +314,10 @@ static func letter_view(ui,box: VBoxContainer,selected: Dictionary) -> void:
 			var terms: Dictionary = selected.get("terms",{})
 			var dates: Script = load("res://scripts/career_dates.gd")
 			content = loc(ui,"%s: place #%d, %d monthly Elo, %d ranked duels. Prize credited: $%d. The new month starts at zero; your lifetime AIM Elo remains unchanged.","%s: место #%d, %d Elo месяца, %d рейтинговых дуэлей. Начислено: $%d. Новый месяц начинается с нуля; общий AIM Elo сохранён.")%[dates.month_title(int(terms.get("month",1)),ui.ui_language),int(terms.get("rank",0)),int(terms.get("elo",0)),int(terms.get("played",0)),int(terms.get("prize",0))]
+		"DM_MONTHLY_RESULT":
+			var terms: Dictionary=selected.get("terms",{})
+			var dates: Script=load("res://scripts/career_dates.gd")
+			content=loc(ui,"%s: place #%d, %d points. Prize credited: $%d. The new season has started; lifetime DM statistics are preserved.","%s: место #%d, %d очков. Начислено: $%d. Новый сезон начался; общая статистика DM сохранена.")%[dates.month_title(int(terms.get("month",1)),ui.ui_language),int(terms.get("rank",0)),int(terms.get("points",0)),int(terms.get("prize",0))]
 		_: content=Strings.event_text(str(selected.get("detail","")),ui.ui_language)
 	var text: Label=ui._label(content,15,ui.TEXT,false)
 	text.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
