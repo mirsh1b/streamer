@@ -21,6 +21,7 @@ const Art = preload("res://scripts/visual_assets.gd")
 const Bio = preload("res://scripts/player_bio.gd")
 const Graph = preload("res://scripts/profile_charts.gd")
 const ProStats = preload("res://scripts/pro_stats.gd")
+const MatchCalendar = preload("res://scripts/career_calendar.gd")
 const MatchDetails = preload("res://scripts/profile_match_details_ui.gd")
 const Layout = preload("res://scripts/interface_ui.gd")
 const VisualKit = preload("res://scripts/ui_visuals.gd")
@@ -234,6 +235,16 @@ static func _official_team_header(ui,parent: Control,tag: String,score: int,won:
 	number.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	emphasize(number)
 
+# The old compact map archive stores ratings, not a voted MVP.
+# Highlight the highest recorded rating (including exact ties), never invent an award.
+static func _best_recorded_rating(m: Dictionary,side: int=-1) -> float:
+	var best := -1.0
+	for raw in m.get("rows",[]):
+		if not raw is Array or raw.size()<11 or (side>=0 and int(raw[ProStats.SIDE])!=side): continue
+		var value := float(raw[ProStats.RATING])
+		if is_finite(value) and value>=0.0: best=maxf(best,value)
+	return best
+
 static func _official_scoreboard(ui,parent: Control,m: Dictionary,side: int,focus_id: String) -> void:
 	var tag := str(m["a"] if side==0 else m["b"])
 	var won := (int(m["score_a"])>int(m["score_b"]))==(side==0)
@@ -244,14 +255,19 @@ static func _official_scoreboard(ui,parent: Control,m: Dictionary,side: int,focu
 	var heading := label(ui,heading_row,localized_text(ui,"PLAYER / ROLE","ИГРОК / РОЛЬ"),12,MUTED,true)
 	heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	for title in ["K","D","A","ADR","KAST","RTG"]: overview_cell(ui,heading_row,title,48,MUTED,true)
+	var best := _best_recorded_rating(m)
+	var team_best := _best_recorded_rating(m,side)
 	var index := 0
 	for raw in m["rows"]:
 		if not raw is Array or raw.size()<11 or int(raw[ProStats.SIDE])!=side: continue
 		var featured := str(raw[ProStats.ID])==focus_id
 		var rtg := float(raw[ProStats.RATING])
-		var tint := performance_tint(rtg,true,[0.85,1.0,1.15,1.35])
+		var tint := performance_tint(rtg,is_finite(rtg) and rtg>=0.0,[0.85,1.0,1.15,1.35])
+		var top_match := best>=0.0 and is_equal_approx(rtg,best)
+		var top_team := not top_match and team_best>=0.0 and is_equal_approx(rtg,team_best)
 		var tile := PanelContainer.new()
-		var skin := Editorial.row_skin(CYAN if featured else (GREEN if won else RED),index,false,featured)
+		var edge := GOLD if top_match else (Color("#b4bfe8") if top_team else (CYAN if featured else (GREEN if won else RED)))
+		var skin := Editorial.row_skin(edge,index,false,featured or top_match or top_team)
 		skin.set_content_margin_all(5)
 		tile.add_theme_stylebox_override("panel",skin)
 		team.add_child(tile)
@@ -266,7 +282,14 @@ static func _official_scoreboard(ui,parent: Control,m: Dictionary,side: int,focu
 		var nickname := label(ui,identity,str(raw[ProStats.NAME]),14,CYAN if featured else WHITE,true)
 		nickname.autowrap_mode=TextServer.AUTOWRAP_OFF
 		nickname.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-		label(ui,identity,ui._t(str(raw[ProStats.ROLE])) if not str(raw[ProStats.ROLE]).is_empty() else "—",10,MUTED)
+		var role := ui._t(str(raw[ProStats.ROLE])) if not str(raw[ProStats.ROLE]).is_empty() else "—"
+		var subtitle := label(ui,identity,role+("  ·  "+localized_text(ui,"YOUR VIEW","ВЫБРАН") if featured else ""),10,MUTED)
+		subtitle.autowrap_mode=TextServer.AUTOWRAP_OFF
+		subtitle.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		if top_match or top_team:
+			var award := label(ui,identity,localized_text(ui,"★ TOP RATING","★ ЛУЧШИЙ РЕЙТИНГ") if top_match else localized_text(ui,"◆ TEAM BEST","◆ ЛУЧШИЙ В КОМАНДЕ"),10,edge,true)
+			award.autowrap_mode=TextServer.AUTOWRAP_OFF
+			award.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		for key in [ProStats.K,ProStats.D,ProStats.A]: overview_cell(ui,row,str(int(raw[key])),48,WHITE)
 		var rounds := maxf(1.0,float(m["rounds"]))
 		var adr := float(raw[ProStats.DMG])/rounds
@@ -306,7 +329,7 @@ static func _open_official_map(ui,m: Dictionary,focus_id: String="") -> void:
 	var close: Button=ui._button(localized_text(ui,"Close  ×","Закрыть  ×"),close_window,false)
 	style_profile_nav(close,false)
 	top.add_child(close)
-	var panel := overview_panel(ui,outer,str(m["event"]),"%s · %s · %s"%[str(m["map"]).capitalize(),str(m["tier"]),localized_text(ui,"Official map","Официальная карта")])
+	var panel := overview_panel(ui,outer,str(m["event"]),"%s · %s · %s"%[str(m["tier"]),MatchCalendar.date_text(int(m["day"])),localized_text(ui,"Official map","Официальная карта")])
 	var scoreline := HBoxContainer.new()
 	scoreline.add_theme_constant_override("separation",12)
 	panel.add_child(scoreline)
@@ -332,8 +355,13 @@ static func _open_official_map(ui,m: Dictionary,focus_id: String="") -> void:
 	body.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation",8)
 	scroll.add_child(body)
-	for side in [0,1]: _official_scoreboard(ui,body,m,side,focus_id)
-	window.popup_centered(Vector2i(mini(940,int(ui.get_viewport_rect().size.x*0.94)),mini(820,int(ui.get_viewport_rect().size.y*0.92))))
+	var viewport := ui.get_viewport_rect().size
+	var width := mini(1320,int(viewport.x*0.94))
+	var teams: BoxContainer=HBoxContainer.new() if width>=1160 else VBoxContainer.new()
+	teams.add_theme_constant_override("separation",8)
+	body.add_child(teams)
+	for side in [0,1]: _official_scoreboard(ui,teams,m,side,focus_id)
+	window.popup_centered(Vector2i(width,mini(820,int(viewport.y*0.92))))
 
 static func _wrap_official(ui,parent: Control,row: HBoxContainer,entry: Dictionary,index: int,focus_id: String="") -> void:
 	var b: Button=ui._button("",_open_official_map.bind(ui,entry["official_map"],focus_id),false)
@@ -408,6 +436,23 @@ static func match_desk(ui, parent: Control, p: Dictionary, played: Array=[], ful
 		var latest: float=float(trend[-1])
 		label(ui,insight,localized_text(ui,"LATEST","ПОСЛЕДНИЙ")+"  %.2f"%latest,13,performance_tint(latest,true,[0.85,1.0,1.15,1.35]),true)
 		label(ui,insight,localized_text(ui,"BEST IN WINDOW","ЛУЧШИЙ ЗА ПЕРИОД")+"  %.2f"%peak,13,performance_tint(peak,true,[0.85,1.0,1.15,1.35]),true)
+		# The form strip follows the same chronological official maps as the chart.
+		var form_line := HBoxContainer.new()
+		form_line.add_theme_constant_override("separation",3)
+		timeline.add_child(form_line)
+		for raw in history.slice(maxi(0,history.size()-10)):
+			var victory := bool(raw.get("won",false))
+			var ink := GREEN if victory else RED
+			var block := PanelContainer.new()
+			block.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			var block_skin := Layout.surface(Color("#102131").lerp(ink,0.12),ink.darkened(0.45),4)
+			block_skin.set_content_margin_all(3)
+			block.add_theme_stylebox_override("panel",block_skin)
+			form_line.add_child(block)
+			var mark := label(ui,block,localized_text(ui,"W","В") if victory else localized_text(ui,"L","П"),12,ink,true)
+			mark.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+			block.tooltip_text=str(raw.get("map","")).capitalize()+" · "+str(raw.get("score",""))
+			mark.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	var headers := HBoxContainer.new()
 	headers.add_theme_constant_override("separation",6)
 	var header_map := label(ui,headers,localized_text(ui,"MAP / OPPONENT","КАРТА / СОПЕРНИК") if pro else localized_text(ui,"MAP","КАРТА"),11,MUTED,true)
@@ -453,6 +498,10 @@ static func match_desk(ui, parent: Control, p: Dictionary, played: Array=[], ful
 			sub.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			sub.autowrap_mode=TextServer.AUTOWRAP_OFF
 			sub.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+			if full_history:
+				var event_label := label(ui,names,MatchCalendar.date_text(int(official["day"]))+" · "+str(official["event"]),11,CYAN)
+				event_label.autowrap_mode=TextServer.AUTOWRAP_OFF
+				event_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 			name_label.tooltip_text=str(official["event"])+" · "+club_name(str(entry["team"]))+" vs "+club_name(opponent)
 		var result_color:=Editorial.outcome(entry)
 		var outcome:=str(entry.get("score","—"))
@@ -466,7 +515,7 @@ static func match_desk(ui, parent: Control, p: Dictionary, played: Array=[], ful
 		else: MatchDetails.wrap(ui,table,row,p,entry,i)
 		var button:=table.get_child(-1) as Button
 		button.name="ProfileOverviewMatch%d"%i
-		button.custom_minimum_size.y=46 if pro else 32
+		button.custom_minimum_size.y=(62 if full_history else 46) if pro else 32
 		if pro:
 			button.tooltip_text=str(entry["official_map"]["event"])+" · "+club_name(str(entry["team"]))+" vs "+club_name(str(entry["opponent"]))
 		button.add_theme_stylebox_override("normal",Editorial.row_skin(result_color,shown))
