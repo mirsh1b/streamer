@@ -67,7 +67,15 @@ struct RoundRng {
 };
 bool approx_one(double x){return x==1.0||std::abs(x-1.0)<std::max(0.00001,0.00001*std::abs(x));}
 int pick(const Side &s,const double *w,const RoundRng&r){double total=0;for(int j=0;j<s.n;++j)total+=w[s.a[j]];double roll=r.f()*total;for(int j=0;j<s.n;++j){roll-=w[s.a[j]];if(roll<=0.0)return s.a[j];}return s.a[s.n-1];}
-double duel(double a,double b,int numbers,int model){double x=model==1?(a-b)/30.0+double(numbers)*0.10:(a-b)/39.0+double(numbers)*0.065;return std::clamp(1.0/(1.0+std::exp(-std::clamp(x,-8.0,8.0))),0.04,0.96);}
+double duel(double a,double b,int numbers,int model){
+    double x=model==1?(a-b)/30.0+double(numbers)*0.10:(a-b)/39.0+double(numbers)*0.065;
+    if(model>=7){
+        const double imbalance=std::max(0.0,std::abs(double(numbers))-1.0);
+        const double direction=numbers>0?1.0:(numbers<0?-1.0:0.0);
+        x+=direction*imbalance*0.14;
+    }
+    return std::clamp(1.0/(1.0+std::exp(-std::clamp(x,-8.0,8.0))),0.04,0.96);
+}
 double power(const double *p,const double *t,int util,int phase,bool ct,int tactic,double morale,double cohesion,bool meta,int model){
     double v=t[0]+p[4]+p[5]+p[6]+t[1]+morale+cohesion*5.0;
     v+=t[2];v+=p[2]?5.0:0.0;v+=double(util)*2.0;
@@ -81,7 +89,7 @@ double power(const double *p,const double *t,int util,int phase,bool ct,int tact
 bool round_input(const double*p,int64_t n){
     if(n!=HEADER+10*STRIDE)return false;
     if(!nr_cpu::bounded(p,static_cast<size_t>(n),1e9))return false;
-    if(!integer(p[0],1,4)||!flag(p[1])||!integer(p[2],0,2)||!integer(p[3],0,2)||!flag(p[4])||!integer(p[5],-1,1)||(p[4]&&p[5]<0)||!flag(p[10])||!flag(p[11]))return false;
+    if(!integer(p[0],1,7)||!flag(p[1])||!integer(p[2],0,2)||!integer(p[3],0,2)||!flag(p[4])||!integer(p[5],-1,1)||(p[4]&&p[5]<0)||!flag(p[10])||!flag(p[11]))return false;
     for(int i=12;i<112;++i)if(p[i]<=0||p[i]>2)return false;
     for(int i=0;i<10;++i){const double*q=p+HEADER+i*STRIDE;
       if(!integer(q[0],0,3)||!flag(q[1])||!flag(q[2])||!integer(q[3],0,7)||!flag(q[11])||q[12]<0||q[12]>1||q[13]<=0||q[14]<=0||q[15]<0||q[15]>1||q[16]<0||q[16]>1||q[17]<0||q[17]>1)return false;
