@@ -1,0 +1,63 @@
+name: AIM duel visual validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/aim_hub.gd'
+      - 'scripts/aim_live_duel_view.gd'
+      - 'scripts/main.gd'
+      - 'tools/aim_duel_visual_test.gd'
+      - '.github/workflows/aim-duel-visual-validation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aim-duel-visual-validation
+  cancel-in-progress: false
+
+jobs:
+  focused-aim-visual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install latest stable Godot 4.7.2
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          include-templates: false
+
+      - name: Confirm stable engine version
+        run: |
+          mkdir -p test-output
+          godot --version | tee test-output/engine-version.log
+          grep -F '4.7.2.stable' test-output/engine-version.log
+
+      - name: Import project resources
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 120s godot --headless --path . --import 2>&1 | tee test-output/import.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/import.log; then exit 1; fi
+
+      - name: Run focused AIM duel visual regression
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 90s godot --headless --path . --script res://tools/aim_duel_visual_test.gd 2>&1 | tee test-output/aim-duel-visual.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Assertion failed|^FAIL:' test-output/aim-duel-visual.log; then exit 1; fi
+          grep -F 'PASS: AIM duel visuals;' test-output/aim-duel-visual.log
+
+      - name: Upload focused test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aim-duel-visual-logs
+          path: test-output/
+          if-no-files-found: warn
+          retention-days: 7
