@@ -171,10 +171,27 @@ static func rounds_for(capacity: int) -> int:
 	return rounds
 
 static func evening_boundaries() -> Array:
-	# Round settlement boundaries must be identical for normal time and skips.
+	# Registration opens/closes and scheduled arrival slots must be processed
+	# at the same timestamps during ordinary play and long calendar skips.
 	var points: Array=[900]
 	for minute in range(1020,1381,15): points.append(minute)
 	return points
+
+# Return the next persisted round boundary for an unattended NPC-only cup.
+# Human brackets remain interactive and are deliberately not auto-advanced.
+# The calendar uses this absolute timestamp to keep large skips from delaying
+# a round until the next evening or midnight refresh.
+static func next_unattended_boundary(c: Dictionary,after: int) -> int:
+	var next := -1
+	var events: Variant=state(c).get("daily_cups",[])
+	if not events is Array: return next
+	for reg in events:
+		if not reg is Dictionary or str(reg.get("status",""))!="STARTED": continue
+		var cup: Variant=reg.get("bracket",{})
+		if not cup is Dictionary or str(cup.get("status",""))!="ACTIVE": continue
+		var due := int(cup.get("next_round_at",-1))
+		if due>after and (next<0 or due<next): next=due
+	return next
 
 # Paid evening cups distribute retained fees; existing started cups keep their awards.
 static func pooled_prizes(cup: Dictionary) -> bool:
