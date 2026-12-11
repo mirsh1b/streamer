@@ -78,11 +78,13 @@ static func character_texture(id: String) -> Texture2D:
 	if Special.is_identity(id) and ResourceLoader.exists(ARTHAS_AVATAR,"Texture2D"):
 		var custom := ResourceLoader.load(ARTHAS_AVATAR,"Texture2D") as Texture2D
 		if custom!=null: return _texture_cache.store(key,custom)
+	# Any explicitly bundled character portrait wins over the generic vector fallback.
+	# This covers media NPCs as well as athletes and keeps avatars offline.
+	var photo_path := "res://assets/characters/"+id+".webp"
+	if ResourceLoader.exists(photo_path,"Texture2D"):
+		var photo := ResourceLoader.load(photo_path,"Texture2D") as Texture2D
+		if photo!=null: return _texture_cache.store(key,photo)
 	if AthleteLife.DATA.has(id):
-		var photo_path := "res://assets/characters/"+id+".webp"
-		if ResourceLoader.exists(photo_path,"Texture2D"):
-			var athlete_photo := ResourceLoader.load(photo_path,"Texture2D") as Texture2D
-			if athlete_photo!=null: return _texture_cache.store(key,athlete_photo)
 		var athlete_path := "res://assets/characters/"+id+".svg"
 		if ResourceLoader.exists(athlete_path,"Texture2D"):
 			var crest := ResourceLoader.load(athlete_path,"Texture2D") as Texture2D

@@ -359,10 +359,10 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable(), ge
 	AntiCheat.initialize(career)
 
 # Backfill metadata for media NPCs saved before performer schedules were persisted.
-# The catalog remains authoritative; earned ratings, histories and relationships
-# are never touched. Derived daily preferences are invalidated only when repaired.
+# V2 also catches later catalog additions such as Dora when an older save has
+# already completed the original one-time migration. Earned progress is untouched.
 static func _migrate_streamer_metadata(c: Dictionary) -> void:
-	if bool(c.get("streamer_metadata_v1",false)):
+	if bool(c.get("streamer_metadata_v2",false)):
 		return
 	for p in c.get("faceit_players",[]):
 		if not p is Dictionary:
@@ -385,7 +385,7 @@ static func _migrate_streamer_metadata(c: Dictionary) -> void:
 			if str(p.get(field,"")).is_empty() and not str(source.get(source_key,"")).is_empty():
 				p[field]=str(source[source_key])
 		var schedule := str(source.get("schedule_profile","SCREEN"))
-		if str(p.get("performer_schedule_profile","")) not in ["SCREEN","MUSIC"]:
+		if str(p.get("performer_schedule_profile",""))!=schedule:
 			p["performer_schedule_profile"]=schedule
 		var defaults: Variant=source.get("life_preferences",{})
 		if defaults is Dictionary and not defaults.is_empty():
@@ -401,6 +401,7 @@ static func _migrate_streamer_metadata(c: Dictionary) -> void:
 				p["life_preferences"]=preferences
 				p.erase("life_rhythm_v2")
 	c["streamer_metadata_v1"]=true
+	c["streamer_metadata_v2"]=true
 
 static func _repair_initial_roles(c: Dictionary) -> void:
 	if not bool(c.get("reference_roles_v3",false)):
