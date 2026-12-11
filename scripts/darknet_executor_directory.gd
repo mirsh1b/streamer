@@ -11,7 +11,9 @@ const DIM := Color("#a6adbb")
 const GREEN := Color("#83d3a3")
 const AMBER := Color("#eab875")
 const RED := Color("#f35c66")
-const CARD := Color("#22252e")
+const CARD := Color("#171d2b")
+const CYAN := Color("#83c9e8")
+const HISTORY_PAGE := 8
 var site: Control
 var rows: Array[Dictionary] = []
 var grid: GridContainer
@@ -58,7 +60,7 @@ static func roster(c: Dictionary) -> Array[Dictionary]:
 		elif own.is_empty(): status = "no_account"
 		elif Service.Work.paused(s,str(id),day): status = "paused"
 		var advertised := Service.public_worker(c,p,int(own.get("elo",-1)))
-		result.append({"alias":Data.alias(str(id)), "elo":advertised["claimed"], "tariff":advertised["tariff"], "matches":-1, "peak":-1, "rating":Service.rating({"reputation":rep}, str(id)), "done":int(r.get("done", 0)), "failed":int(r.get("failed", 0)), "earned":int(r.get("earned", 0)), "status":status, "order":a, "loan_elo":int(loan.get("elo", -1)), "repeat_clients":Service.repeat_clients(s,str(id)), "days_left":maxi(0, int(a.get("deadline", day))-day), "reviews":Service.Work.profile(s,str(id)).get("reviews",[]),"month_finance":Service.Business.totals(s,str(id),month),"year_finance":Service.Business.totals(s,str(id),month.substr(0,4))})
+		result.append({"alias":Data.alias(str(id)), "worker_id":str(id), "elo":advertised["claimed"], "tariff":advertised["tariff"], "matches":-1, "peak":-1, "rating":Service.rating({"reputation":rep}, str(id)), "done":int(r.get("done", 0)), "failed":int(r.get("failed", 0)), "earned":int(r.get("earned", 0)), "status":status, "order":a, "loan_elo":int(loan.get("elo", -1)), "repeat_clients":Service.repeat_clients(s,str(id)), "days_left":maxi(0, int(a.get("deadline", day))-day), "reviews":Service.Work.profile(s,str(id)).get("reviews",[]),"month_finance":Service.Business.totals(s,str(id),month),"year_finance":Service.Business.totals(s,str(id),month.substr(0,4))})
 	return result
 
 func _t(ru: String, en: String) -> String:
@@ -75,16 +77,33 @@ func setup(parent_site: Control) -> void:
 	sort_mode = clampi(int(memory.get("sort", 0)), 0, 4)
 	status_mode = clampi(int(memory.get("status", 0)), 0, 3)
 	page = maxi(0, int(memory.get("page", 0)))
+	var route: Dictionary=site.host.get_meta("darknet_executor_route",{})
+	var chosen:=str(route.get("alias",""))
+	if not chosen.is_empty():
+		for r in rows:
+			if str(r["alias"])==chosen:
+				_history(r,route)
+				return
+		site.host.remove_meta("darknet_executor_route")
 	site._label(self, _t("Исполнители DARKNET", "DARKNET executors"), 26)
 	site._label(self, _t("Анонимные профили · ELO со слов исполнителя · реальные результаты заказов", "Anonymous profiles · self-reported Elo · actual order results"), 13, DIM)
-	var totals := site._box(self, CARD) as VBoxContainer
-	var stats := site._flow(totals) as HFlowContainer
-	_metric(stats, _t("В каталоге", "Directory"), str(rows.size()), INK)
-	_metric(stats, _t("Выполняют заказ", "On contract"), str(s["npc_active"].size()), AMBER)
-	_metric(stats, _t("Моя репутация", "My reputation"), "%d/100" % Service.rating(s,"you"), GREEN)
-	_metric(stats, _t("Мой заработок", "My earnings"), "$%d" % int(s["earned"]), GREEN)
-	_metric(stats, _t("Повторные клиенты", "Repeat clients"), str(Service.repeat_clients(s,"you")), INK)
-	_metric(stats, _t("Мои заказы", "My orders"), "%d / %d" % [s["completed"],s["cancelled"]], INK, _t("Выполнено / сорвано", "Completed / failed"))
+	var stats:=site._flow(self) as HFlowContainer
+	var idle:=0
+	var busy_count:=0
+	for r in rows:
+		idle+=int(r["status"]=="idle")
+		busy_count+=int(r["status"]=="busy")
+	_tile(stats,_t("В каталоге","Directory"),str(rows.size()),INK)
+	_tile(stats,_t("Без заказа","Available"),str(idle),GREEN)
+	_tile(stats,_t("В работе","On contract"),str(busy_count),AMBER)
+	_tile(stats,_t("Недоступны","Unavailable"),str(rows.size()-idle-busy_count),DIM)
+	var own:=site._box(self,Color("#141f30")) as VBoxContainer
+	var own_row:=site._flow(own) as HFlowContainer
+	_metric(own_row,_t("Моя репутация","My reputation"),"%d/100"%Service.rating(s,"you"),GREEN)
+	_metric(own_row,_t("Мой заработок","My earnings"),"$%d"%int(s["earned"]),GREEN)
+	_metric(own_row,_t("Повторные клиенты","Repeat clients"),str(Service.repeat_clients(s,"you")),INK)
+	_metric(own_row,_t("Мои заказы","My orders"),"%d / %d"%[s["completed"],s["cancelled"]],INK,_t("Выполнено / сорвано","Completed / failed"))
+	site._button(own_row,_t("Мои сделки ↗","My deals ↗"),Callable(site,"_view").bind("deals"))
 	var filters := site._box(self) as VBoxContainer
 	var controls := site._flow(filters) as HFlowContainer
 	var field := LineEdit.new()
@@ -123,12 +142,6 @@ func setup(parent_site: Control) -> void:
 	resized.connect(_columns)
 	_refresh()
 	_columns()
-	var history: Array = s.get("history", [])
-	if not history.is_empty():
-		var log_box := site._box(self) as VBoxContainer
-		site._label(log_box, _t("Мои последние заказы", "My recent orders"), 18)
-		for h in history.slice(0, 10):
-			site._label(log_box, "%s · %d → %d ELO · %s · $%d" % [_t("Буст", "Boost") if h.get("kind") == "BOOST" else _t("Дебуст", "Deboost"), int(h.get("start", 0)), int(h.get("final_elo", 0)), str(h.get("status", "")), int(h.get("paid", 0))], 13)
 
 func _columns() -> void:
 	if is_instance_valid(grid): grid.columns = 2 if size.x >= 780 else 1
@@ -163,72 +176,304 @@ func _refresh() -> void:
 	site.host.set_meta("darknet_executors", {"search":search,"sort":sort_mode,"status":status_mode,"page":page})
 	Shared.stabilize_layout(grid)
 
+# Directory cards prioritize availability, reliability and rate.
+# Personal identities and raw account/contract IDs never appear in the UI.
+func _tile(parent: Control,heading: String,value: String,tint: Color=INK) -> void:
+	var box:=site._box(parent,Color("#121d2c"),125) as VBoxContainer
+	_metric(box,heading,value,tint)
+
+func _skin(body: VBoxContainer,accent: Color) -> void:
+	var frame:=body.get_parent().get_parent() as PanelContainer
+	if frame==null: return
+	var style:=StyleBoxFlat.new()
+	style.bg_color=CARD
+	style.border_color=accent.darkened(0.55)
+	style.set_border_width_all(1)
+	style.border_width_top=3
+	style.set_corner_radius_all(8)
+	frame.add_theme_stylebox_override("panel",style)
+
+func _status(status: String) -> String:
+	var labels: Dictionary={"idle":_t("Без заказа","Available"),"busy":_t("В работе","On contract"),"banned":_t("Блокировка","Suspended"),"archived":_t("Архив","Archived"),"ineligible":_t("Недоступен","Ineligible"),"no_account":_t("Нет аккаунта","No account"),"paused":_t("Перерыв","On hiatus")}
+	return str(labels.get(status,status))
+
+func _status_color(status: String) -> Color:
+	return GREEN if status=="idle" else AMBER if status=="busy" else RED if status=="banned" else DIM
+
+func _result(status: String) -> String:
+	var labels: Dictionary={"COMPLETED":_t("Выполнен","Completed"),"EXPIRED":_t("Срок истёк","Expired"),"BANNED":_t("Блокировка","Suspended"),"CANCELLED":_t("Отменён","Cancelled"),"INELIGIBLE":_t("Недоступен","Ineligible"),"SERVICE_REMOVED":_t("Услуга отключена","Service removed"),"UNASSIGNED":_t("Не назначен","Unassigned"),"FAILED":_t("Не выполнен","Failed")}
+	return str(labels.get(status,_t("Неизвестный результат","Unknown result")))
+
+func _bar(parent: Control,value: float,tint: Color) -> void:
+	var meter:=ProgressBar.new()
+	meter.max_value=100.0
+	meter.step=0.0
+	meter.value=clampf(value,0,100)
+	meter.show_percentage=false
+	meter.custom_minimum_size.y=6
+	for state in ["background","fill"]:
+		var skin:=StyleBoxFlat.new()
+		skin.bg_color=tint if state=="fill" else Color("#303e50")
+		skin.set_corner_radius_all(3)
+		meter.add_theme_stylebox_override(state,skin)
+	parent.add_child(meter)
+
 func _card(r: Dictionary) -> void:
-	var body := site._box(grid, CARD) as VBoxContainer
-	body.name = "Executor_" + str(r["alias"])
-	body.add_theme_constant_override("separation", 6)
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 12)
+	var body:=site._box(grid,CARD) as VBoxContainer
+	body.name="Executor_"+str(r["alias"])
+	var status:=str(r["status"])
+	_skin(body,_status_color(status))
+	var head:=HBoxContainer.new()
+	head.add_theme_constant_override("separation",10)
 	body.add_child(head)
-	var elo := int(r["elo"])
-	if elo >= 0: head.add_child(Badge.make(elo, site.host.ui_language == "ru", 52.0))
-	var identity := VBoxContainer.new()
-	identity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	identity.add_theme_constant_override("separation", 3)
+	var elo:=int(r["elo"])
+	if elo>=0:
+		var badge:=Badge.make(elo,site.host.ui_language=="ru",56.0)
+		badge.modulate=Color(1.16,1.16,1.16,1.0)
+		head.add_child(badge)
+	var identity:=VBoxContainer.new()
+	identity.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	head.add_child(identity)
-	site._label(identity, str(r["alias"]), 20, INK)
-	site._label(identity, _t("Уровень %d · %d ELO (заявлено)", "Level %d · %d Elo (claimed)") % [Badge.level(elo), elo] if elo >= 0 else _t("Нет данных об ELO", "No Elo data"), 15, AMBER)
-	var status := str(r["status"])
-	var statuses := {"idle":_t("Без заказа", "No active order"),"busy":_t("В работе", "On contract"),"banned":_t("Блокировка", "Suspended"),"archived":_t("Архив", "Archived"),"ineligible":_t("Недоступен", "Ineligible"),"no_account":_t("Нет аккаунта", "No account"),"paused":_t("Перерыв в работе", "On hiatus")}
-	var status_color := AMBER if status == "busy" else RED if status == "banned" else GREEN if status == "idle" else DIM
-	site._label(identity, "●  " + str(statuses[status]), 12, status_color)
-	var meter := ProgressBar.new()
-	meter.name = "ExecutorReputation"
-	meter.max_value = 100
-	meter.value = int(r["rating"])
-	meter.show_percentage = false
-	meter.custom_minimum_size.y = 8
-	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color("#383c48")
-	bg.set_corner_radius_all(4)
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = GREEN if int(r["rating"]) >= 60 else AMBER if int(r["rating"]) >= 40 else RED
-	fill.set_corner_radius_all(4)
-	meter.add_theme_stylebox_override("background", bg)
-	meter.add_theme_stylebox_override("fill", fill)
-	site._label(body, _t("Репутация · %d / 100", "Reputation · %d / 100") % int(r["rating"]), 13, DIM)
-	body.add_child(meter)
-	var metrics := site._flow(body) as HFlowContainer
-	_metric(metrics, _t("Выполнено", "Completed"), str(r["done"]), GREEN)
-	_metric(metrics, _t("Сорвано", "Failed"), str(r["failed"]), RED)
-	_metric(metrics, _t("Повторные клиенты", "Repeat clients"), str(r["repeat_clients"]), INK)
-	_metric(metrics, _t("Заработано", "Earned"), "$%d" % int(r["earned"]), INK)
-	_metric(metrics, _t("За месяц", "This month"), "$%d" % int(r.get("month_finance",{}).get("earned",0)), GREEN)
-	_metric(metrics, _t("За год", "This year"), "$%d" % int(r.get("year_finance",{}).get("earned",0)), GREEN)
-	_metric(metrics, _t("Тариф от базового", "Base rate multiplier"), "%d%%" % int(r["tariff"]), INK, _t("Цена зависит от диапазона ELO", "Price depends on the Elo range"))
-	site._label(body, _t("Пример: 2000 → 2100 ELO · $%d", "Example: 2000 → 2100 Elo · $%d") % Service.Policy.quote(Service.price(2000,2100),int(r["tariff"])), 12, DIM)
-	var total := int(r["done"])+int(r["failed"])
-	var detail := _t("Успешность: %d%%", "Completion rate: %d%%") % roundi(100.0*int(r["done"])/maxi(1,total)) if total > 0 else _t("Первый заказ / нет истории", "First order / no history")
-	var a: Dictionary = r["order"]
+	site._label(identity,str(r["alias"]),20,INK)
+	site._label(identity,_t("%d ELO · заявлено","%d Elo · claimed")%elo if elo>=0 else _t("ELO не заявлено","No claimed Elo"),13,AMBER)
+	site._label(identity,"● "+_status(status),12,_status_color(status))
+	var rating:=int(r["rating"])
+	var tint:=GREEN if rating>=60 else AMBER if rating>=40 else RED
+	var rep_line:=site._flow(body) as HFlowContainer
+	site._label(rep_line,_t("Репутация","Reputation"),13,DIM).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	site._label(rep_line,"%d / 100"%rating,18,tint)
+	_bar(body,float(rating),tint)
+	var metrics:=site._flow(body) as HFlowContainer
+	var total:=int(r["done"])+int(r["failed"])
+	_metric(metrics,_t("Выполнено","Completed"),str(r["done"]),GREEN)
+	_metric(metrics,_t("Сорвано","Failed"),str(r["failed"]),RED)
+	_metric(metrics,_t("Успешность","Completion rate"),"%d%%"%roundi(100.0*int(r["done"])/total) if total>0 else "—",INK)
+	_metric(metrics,_t("Тариф","Rate"),"%d%%"%int(r["tariff"]),CYAN)
+	var a: Dictionary=r["order"]
 	if not a.is_empty():
-		var kind := _t("Буст", "Boost")
-		detail = _t("%s · цель %d ELO · сейчас %s · осталось %d дн.", "%s · target %d Elo · now %s · %d days left") % [kind, int(a.get("target",0)), str(r["loan_elo"]) if int(r["loan_elo"]) >= 0 else "—", int(r["days_left"])]
-	if a.is_empty() and int(r["peak"]) >= 0:
-		detail += _t(" · Пик %d ELO", " · Peak %d Elo") % int(r["peak"])
-	site._label(body, detail, 13, DIM)
-	var shift: Dictionary=a.get("work_shift",{})
-	if not a.is_empty() and not shift.is_empty():
-		var start:=int(shift.get("start",-1))
-		var finish:=int(shift.get("end",-1))
-		if start<0: site._label(body,_t("Сегодня нет общей рабочей смены","No shared work shift today"),12,DIM)
-		else: site._label(body,_t("План смены: %02d:%02d–%02d:%02d","Planned shift: %02d:%02d–%02d:%02d")%[floori(float(start)/60.0),start%60,floori(float(finish)/60.0),finish%60],12,DIM)
-	var reviews: Array=r.get("reviews",[])
-	if not reviews.is_empty():
-		var toggle: Button=site._button(body,_t("История заказов", "Order history"),Callable())
-		toggle.disabled=false
-		var log_panel:=VBoxContainer.new()
-		log_panel.hide()
-		body.add_child(log_panel)
-		for item in reviews.slice(0,6):
-			site._label(log_panel,_t("День %d · %s · $%d", "Day %d · %s · $%d")%[int(item["day"]),_t("Выполнен","Completed") if bool(item["success"]) else _t("Не выполнен","Failed"),int(item["paid"])],12,GREEN if bool(item["success"]) else RED)
-		toggle.pressed.connect(func():log_panel.visible=not log_panel.visible)
+		var job:=site._box(body,Color("#101b2a")) as VBoxContainer
+		site._label(job,_t("ТЕКУЩИЙ ЗАКАЗ","CURRENT ORDER"),11,AMBER)
+		var current:=int(r["loan_elo"])
+		site._label(job,"%s  →  %d ELO"%[str(current) if current>=0 else "—",int(a.get("target",0))],18,INK)
+		if a.has("start") and a.has("target") and current>=0:
+			var gap:=int(a["target"])-int(a["start"])
+			if gap!=0: _bar(job,100.0*float(current-int(a["start"]))/gap,AMBER)
+		site._label(job,_t("До срока: %d дн. · Матчей: %d","Due in %d days · Maps: %d")%[int(r["days_left"]),int(a.get("completed_maps",0))],12,DIM)
+	else:
+		site._label(body,_t("Нет активного заказа","No active order"),12,DIM)
+	site._button(body,_t("Профиль и история заказов  ›","Profile & order history  ›"),_open_history.bind(str(r["alias"])),true)
+
+func _route(route: Dictionary,top: bool=true) -> void:
+	site.host.set_meta("darknet_executor_route",route)
+	if top:
+		var node: Node=site
+		while node!=null and not node is ScrollContainer: node=node.get_parent()
+		if node is ScrollContainer: node.set_deferred("scroll_vertical",0)
+	site._render()
+
+func _open_history(alias: String) -> void:
+	_route({"alias":alias,"page":0,"filter":0,"order":""})
+
+func _back() -> void:
+	_route({})
+
+# Public projection: never copy credentials, customer IDs, loan slots, or
+# settlement match IDs. Only allow recorded numeric fields and result codes.
+static func _project(raw: Dictionary,payment: int,role: String) -> Dictionary:
+	var out: Dictionary={"status":str(raw.get("status","FAILED")),"paid":payment,"role":role}
+	for key in ["closed","accepted","deadline","ready_day","start","target","final_elo","maps","escrow","fee","refund","net_match_delta"]:
+		var v: Variant=raw.get(key)
+		if v is int or v is float: out[key]=int(v)
+	out["failure_reason"]=str(raw.get("failure_reason",""))
+	var recent: Array=[]
+	for item in raw.get("recent_results",[]):
+		if not item is Dictionary: continue
+		if item.has("day") and item.has("delta") and item.has("elo"):
+			recent.append({"day":int(item["day"]),"delta":int(item["delta"]),"elo":int(item["elo"])})
+	out["recent"]=recent
+	return out
+
+static func _review_key(row: Dictionary) -> String:
+	return "%d/%d/%d/%s"%[int(row.get("closed",row.get("day",0))),int(row.get("paid",0)),int(row.get("maps",0)),str(row.get("status",""))]
+
+# Reconcile bounded older reviews against the detailed ledger as a multiset.
+# Identical same-day orders must not disappear merely because their payouts match.
+static func history_rows(c: Dictionary,r: Dictionary) -> Array[Dictionary]:
+	var state: Dictionary=c.get("darknet_service",{})
+	var worker:=str(r.get("worker_id",""))
+	var result: Array[Dictionary]=[]
+	var covered: Dictionary={}
+	var seen: Dictionary={}
+	for source in ["npc_history","history"]:
+		for raw in state.get(source,[]):
+			if not raw is Dictionary: continue
+			var lead:=str(raw.get("executor","you" if source=="history" else ""))
+			var helper:=str(raw.get("helper",""))
+			if worker.is_empty() or (worker!=lead and worker!=helper): continue
+			var id:=str(raw.get("id",""))
+			if not id.is_empty() and seen.has(id): continue
+			if not id.is_empty(): seen[id]=true
+			var support:=worker==helper and worker!=lead
+			var payout:=int(raw.get("helper_paid",0)) if support else int(raw.get("executor_paid",raw.get("paid",0)))
+			var row:=_project(raw,payout,"DUO" if support else "LEAD")
+			row["key"]="ledger:"+source+":"+str(result.size())+":"+str(row.get("closed",0)) if id.is_empty() else "ledger:"+id
+			result.append(row)
+			var signature:=_review_key(row)
+			covered[signature]=int(covered.get(signature,0))+1
+	for review in r.get("reviews",[]):
+		if not review is Dictionary: continue
+		var signature:=_review_key(review)
+		if int(covered.get(signature,0))>0:
+			covered[signature]=int(covered[signature])-1
+			continue
+		var row:=_project(review,int(review.get("paid",0)),"")
+		row["closed"]=int(review.get("day",0))
+		row["key"]="review:"+signature+":"+str(result.size())
+		result.append(row)
+	result.sort_custom(func(a,b):return int(a.get("closed",0))>int(b.get("closed",0)) if int(a.get("closed",0))!=int(b.get("closed",0)) else str(a["key"])<str(b["key"]))
+	return result
+
+func _number(row: Dictionary,key: String,prefix: String="",suffix: String="") -> String:
+	return prefix+str(int(row[key]))+suffix if row.has(key) else "—"
+
+func _duration(row: Dictionary) -> String:
+	if not row.has("accepted") or not row.has("closed"): return "—"
+	var days:=maxi(0,int(row["closed"])-int(row["accepted"]))
+	return _t("В тот же день","Same day") if days==0 else _t("%d дн.","%d days")%days
+
+func _history(r: Dictionary,route: Dictionary) -> void:
+	var nav:=site._flow(self) as HFlowContainer
+	site._button(nav,_t("‹ К исполнителям","‹ Back to directory"),_back)
+	site._label(nav,"DARKNET  /  "+str(r["alias"]),13,DIM)
+	var orders:=history_rows(site.c,r)
+	var order_key:=str(route.get("order",""))
+	if not order_key.is_empty():
+		for row in orders:
+			if str(row["key"])==order_key:
+				var back_route:=route.duplicate()
+				back_route["order"]=""
+				site._button(nav,_t("‹ К истории","‹ Back to history"),_route.bind(back_route))
+				_order_detail(r,row)
+				return
+	var hero:=site._box(self,CARD) as VBoxContainer
+	_skin(hero,CYAN)
+	var head:=HBoxContainer.new()
+	hero.add_child(head)
+	if int(r["elo"])>=0: head.add_child(Badge.make(int(r["elo"]),site.host.ui_language=="ru",68.0))
+	var title:=VBoxContainer.new()
+	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	site._label(title,_t("ПРОФИЛЬ ИСПОЛНИТЕЛЯ","EXECUTOR PROFILE"),11,CYAN)
+	site._label(title,str(r["alias"]),27,INK)
+	site._label(title,"● "+_status(str(r["status"])),13,_status_color(str(r["status"])))
+	site._label(title,_t("Заявленный ELO: ","Claimed Elo: ")+_number(r,"elo") if int(r["elo"])>=0 else _t("ELO не заявлено","No claimed Elo"),12,AMBER)
+	var stats:=site._flow(hero) as HFlowContainer
+	_metric(stats,_t("Репутация","Reputation"),"%d/100"%int(r["rating"]),CYAN)
+	_metric(stats,_t("Выполнено","Completed"),str(r["done"]),GREEN)
+	_metric(stats,_t("Сорвано","Failed"),str(r["failed"]),RED)
+	_metric(stats,_t("Повторные клиенты","Repeat clients"),str(r["repeat_clients"]),INK)
+	_metric(stats,_t("Заработок","Earnings"),"$%d"%int(r["earned"]),GREEN)
+	var finance:=site._flow(hero) as HFlowContainer
+	_metric(finance,_t("За месяц","This month"),"$%d"%int(r.get("month_finance",{}).get("earned",0)),GREEN)
+	_metric(finance,_t("За год","This year"),"$%d"%int(r.get("year_finance",{}).get("earned",0)),GREEN)
+	_metric(finance,_t("Тариф","Rate"),"%d%%"%int(r["tariff"]),CYAN)
+	var active: Dictionary=r["order"]
+	if not active.is_empty():
+		var job:=site._box(self,Color("#152333")) as VBoxContainer
+		site._label(job,_t("Активный заказ","Active order"),18,AMBER)
+		var current:=int(r["loan_elo"])
+		site._label(job,"%s → %s ELO  ·  "%[_number(active,"start"),_number(active,"target")]+_t("Сейчас: ","Now: ")+(str(current) if current>=0 else "—"),16,INK)
+		var progress:=site._flow(job) as HFlowContainer
+		_metric(progress,_t("Матчей","Maps"),_number(active,"completed_maps"))
+		_metric(progress,_t("До срока","Due in"),str(r["days_left"])+_t(" дн."," days"),AMBER)
+		_metric(progress,_t("Принят в день","Accepted day"),_number(active,"accepted"))
+		var shift: Dictionary=active.get("work_shift",{})
+		if int(shift.get("start",-1))>=0:
+			var a:=int(shift["start"])
+			var b:=int(shift.get("end",a))
+			site._label(job,_t("План смены: %02d:%02d–%02d:%02d","Planned shift: %02d:%02d–%02d:%02d")%[floori(a/60.0),a%60,floori(b/60.0),b%60],12,DIM)
+	site._label(self,_t("История заказов","Order history"),23)
+	site._label(self,_t("Сохранённые заказы · нажми на запись для разбора. Старые записи могут содержать только итог.","Recorded orders · open an entry for details. Older records may contain only the outcome."),12,DIM)
+	var toolbar:=site._flow(self) as HFlowContainer
+	var filter:=OptionButton.new()
+	for title_text in [_t("Все заказы","All orders"),_t("Выполненные","Completed"),_t("Не выполненные","Not completed")]: filter.add_item(title_text)
+	var mode:=clampi(int(route.get("filter",0)),0,2)
+	filter.select(mode)
+	toolbar.add_child(filter)
+	filter.item_selected.connect(func(index: int):
+		var next_route:=route.duplicate()
+		next_route["filter"]=index
+		next_route["page"]=0
+		_route(next_route,false))
+	var filtered:=orders.filter(func(row):return mode==0 or (row["status"]=="COMPLETED")== (mode==1))
+	var pages:=maxi(1,ceili(float(filtered.size())/HISTORY_PAGE))
+	var current_page:=clampi(int(route.get("page",0)),0,pages-1)
+	site._label(toolbar,"%d · %d / %d"%[filtered.size(),current_page+1,pages],13,DIM)
+	for offset in [-1,1]:
+		var next_route:=route.duplicate()
+		next_route["page"]=current_page+offset
+		var button:=site._button(toolbar,"‹" if offset<0 else "›",_route.bind(next_route,false))
+		button.disabled=current_page+offset<0 or current_page+offset>=pages
+	if filtered.is_empty(): site._label(self,_t("Нет записей по выбранному фильтру.","No recorded orders match this filter."),14,DIM)
+	for row in filtered.slice(current_page*HISTORY_PAGE,(current_page+1)*HISTORY_PAGE):
+		var record:=site._box(self,Color("#152232")) as VBoxContainer
+		var line:=site._flow(record) as HFlowContainer
+		var completed: bool=row["status"]=="COMPLETED"
+		site._label(line,_result(str(row["status"])),15,GREEN if completed else RED)
+		site._label(line,_t("День ","Day ")+_number(row,"closed"),13,DIM)
+		_metric(line,_t("Старт → цель","Start → target"),"%s → %s"%[_number(row,"start"),_number(row,"target")])
+		_metric(line,_t("Итог ELO","Final Elo"),_number(row,"final_elo"),CYAN)
+		_metric(line,_t("Срок / матчи","Duration / maps"),_duration(row)+" · "+_number(row,"maps"))
+		_metric(line,_t("Заработок","Payout"),_number(row,"paid","$"),GREEN)
+		var detail_route:=route.duplicate()
+		detail_route["page"]=current_page
+		detail_route["order"]=row["key"]
+		site._button(line,_t("Разбор ›","Details ›"),_route.bind(detail_route),true)
+
+func _order_detail(r: Dictionary,row: Dictionary) -> void:
+	var hero:=site._box(self,CARD) as VBoxContainer
+	var ok: bool=row["status"]=="COMPLETED"
+	_skin(hero,GREEN if ok else RED)
+	site._label(hero,_t("Разбор заказа","Order breakdown"),26)
+	site._label(hero,str(r["alias"])+"  ·  "+_result(str(row["status"])),18,GREEN if ok else RED)
+	site._label(hero,_t("Роль: напарник","Role: duo partner") if row["role"]=="DUO" else _t("Роль: основной исполнитель","Role: lead executor") if row["role"]=="LEAD" else _t("Старая запись · роль не сохранена","Legacy record · role not recorded"),12,DIM)
+	var points:=site._flow(hero) as HFlowContainer
+	_tile(points,_t("Стартовый ELO","Starting Elo"),_number(row,"start"))
+	_tile(points,_t("Цель","Target"),_number(row,"target"),AMBER)
+	_tile(points,_t("Финальный ELO","Final Elo"),_number(row,"final_elo"),CYAN)
+	var gain: String="—"
+	if row.has("start") and row.has("final_elo"): gain="%+d"%(int(row["final_elo"])-int(row["start"]))
+	_tile(points,_t("Изменение ELO","Elo change"),gain,INK)
+	var timing:=site._box(self,Color("#152232")) as VBoxContainer
+	site._label(timing,_t("Ход выполнения","Timeline"),19)
+	var dates:=site._flow(timing) as HFlowContainer
+	_metric(dates,_t("Принят · день","Accepted · day"),_number(row,"accepted"))
+	_metric(dates,_t("Дедлайн · день","Deadline · day"),_number(row,"deadline"))
+	_metric(dates,_t("Закрыт · день","Closed · day"),_number(row,"closed"))
+	_metric(dates,_t("Заняло","Duration"),_duration(row),CYAN)
+	_metric(dates,_t("Матчей","Maps played"),_number(row,"maps"))
+	if int(row.get("ready_day",0))>0: site._label(timing,_t("Цель достигнута в день ","Target reached on day ")+str(row["ready_day"]),13,GREEN)
+	var reason:=str(site._failure_text(row))
+	if not ok:
+		site._label(timing,_t("Причина: ","Reason: ")+(reason if not reason.is_empty() else _result(str(row["status"]))),14,RED)
+	var money:=site._box(self,Color("#132538")) as VBoxContainer
+	site._label(money,_t("Расчёт по заказу","Settlement"),19)
+	var amounts:=site._flow(money) as HFlowContainer
+	_metric(amounts,_t("Резерв заказа","Order escrow"),_number(row,"escrow","$"))
+	_metric(amounts,_t("Комиссия заказа","Order fee"),_number(row,"fee","$"),AMBER)
+	_metric(amounts,_t("Возврат клиенту","Customer refund"),_number(row,"refund","$"))
+	_metric(amounts,_t("Выплата исполнителю","Executor payout"),_number(row,"paid","$"),GREEN)
+	site._label(money,_t("Выплата относится только к этому исполнителю. Резерв, комиссия и возврат — ко всему заказу.","Payout is this worker's share. Escrow, fee and refund describe the entire order."),12,DIM)
+	var recent: Array=row.get("recent",[])
+	var activity:=site._box(self) as VBoxContainer
+	site._label(activity,_t("Последние записанные матчи","Last recorded matches"),19)
+	if row.has("net_match_delta"): site._label(activity,_t("Чистое изменение ELO за матчи: %+d","Net match Elo change: %+d")%int(row["net_match_delta"]),14,CYAN)
+	if recent.is_empty(): site._label(activity,_t("Подробности матчей не сохранены.","Match details were not recorded."),13,DIM)
+	else:
+		site._label(activity,_t("Последние %d записей, не вся история заказа.","Last %d entries, not the entire order history.")%recent.size(),12,DIM)
+		for item in recent:
+			var line:=site._flow(activity) as HFlowContainer
+			site._label(line,_t("День ","Day ")+str(item["day"]),13,DIM)
+			site._label(line,"%+d ELO"%int(item["delta"]),16,GREEN if int(item["delta"])>0 else RED if int(item["delta"])<0 else DIM)
+			site._label(line,_t("После матча: ","After match: ")+str(item["elo"]),14,INK)
+	site._label(self,_t("— означает, что показатель не был записан. Имена клиентов и данные аккаунтов скрыты.","— indicates unavailable historical data. Customer identities and account details are hidden."),12,DIM)
