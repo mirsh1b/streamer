@@ -1869,7 +1869,7 @@ static func _activity_calendar(ui,parent: Control,id: String,p: Dictionary) -> v
 		if selected.is_empty():
 			var empty_text: String="В этот день нет сохранённых матчей FACEIT. Выбери другую подсвеченную дату."
 			if faceit_matches.is_empty(): empty_text="За последние 90 игровых дней в этом сохранении не найдено доступных записей FACEIT."
-			note(ui,match_list,empty_text,MUTED)
+			label(match_list,empty_text,12,MUTED)
 			return
 		var open_match := func(entry: Dictionary):
 			load("res://scripts/profile_match_details_ui.gd").open(ui,{"id":id,"name":str(p.get("name",id))},entry)
@@ -1964,8 +1964,6 @@ static func _activity_calendar(ui,parent: Control,id: String,p: Dictionary) -> v
 	var select_day := func(day: int):
 		selected_day=day
 		detail.text=_calendar_detail(ui,day,data.get(day,{}))
-		var count:=int(faceit_counts.get(day,0))
-		if count>0: detail.text+="\nFACEIT: %d %s"%[count,_calendar_ru_word(count,"матч","матча","матчей")]
 		render_matches.call(day)
 		refresh.call(filter.selected)
 	var grid:=GridContainer.new()
@@ -1981,9 +1979,9 @@ static func _activity_calendar(ui,parent: Control,id: String,p: Dictionary) -> v
 		day_header.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		day_header.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	for offset in range(int(dates.weekday(first))):
-		var blank:=Control.new()
-		blank.custom_minimum_size.y=34
-		grid.add_child(blank)
+		var leading_blank:=Control.new()
+		leading_blank.custom_minimum_size.y=34
+		grid.add_child(leading_blank)
 	for day in range(first,today+1):
 		var cell:=Button.new()
 		cell.name="LinkActivityCalendarDay%d"%day
@@ -1994,19 +1992,15 @@ static func _activity_calendar(ui,parent: Control,id: String,p: Dictionary) -> v
 		cell.alignment=HORIZONTAL_ALIGNMENT_CENTER
 		cell.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 		var tip:=_calendar_detail(ui,day,data.get(day,{}))
-		var match_count:=int(faceit_counts.get(day,0))
-		if match_count>0: tip+="\nFACEIT: %d %s"%[match_count,_calendar_ru_word(match_count,"матч","матча","матчей")]
 		cell.tooltip_text=tip
 		cell.pressed.connect(select_day.bind(day))
 		grid.add_child(cell)
 		cells[day]=cell
 	for offset in range(posmod(7-int(dates.weekday(first))-(today-first+1),7)):
-		var blank:=Control.new()
-		blank.custom_minimum_size.y=34
-		grid.add_child(blank)
-	var selected_count:=int(faceit_counts.get(selected_day,0))
+		var trailing_blank:=Control.new()
+		trailing_blank.custom_minimum_size.y=34
+		grid.add_child(trailing_blank)
 	detail.text=_calendar_detail(ui,selected_day,data.get(selected_day,{}))
-	if selected_count>0: detail.text+="\nFACEIT: %d %s"%[selected_count,_calendar_ru_word(selected_count,"матч","матча","матчей")]
 	render_matches.call(selected_day)
 	refresh.call(filter.selected)
 	filter.item_selected.connect(refresh)
