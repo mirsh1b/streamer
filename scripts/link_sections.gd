@@ -554,6 +554,16 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	else:
 		label(face,loc(ui,"Нет аккаунта","No account"),14,MUTED)
 	_mode_connections(ui,cards,id,p)
+	var bio_data: Dictionary=load("res://scripts/player_bio.gd").describe(p,str(ui.ui_language))
+	var bio_text := str(bio_data.get("text","")).strip_edges()
+	if not bio_text.is_empty() and str(bio_data.get("kind",""))!="PRIVATE":
+		var biography := _identity_card(parent,PURPLE)
+		label(biography,loc(ui,"О личности","About the player"),22,INK)
+		var historical := str(bio_data.get("kind",""))=="VERIFIED"
+		chip(biography,loc(ui,"Историческая справка","Historical background") if historical else loc(ui,"Игровая биография","In-game biography"),PURPLE)
+		label(biography,bio_text,14,INK)
+		if historical:
+			label(biography,loc(ui,"История до начала карьеры не определяет текущую команду в симуляции.","Background history does not determine the current simulated team."),12,MUTED)
 	button(ui,parent,loc(ui,"К моему LINK","My LINK"),func(): ui.remove_meta("link_public_identity"); ui._set_social_tab("LINK_PROFILE"),PURPLE)
 
 static func _mode_connections(ui,parent: Control,id: String,p: Dictionary) -> void:
