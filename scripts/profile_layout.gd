@@ -415,6 +415,8 @@ static func _open_pro_history(parent: Control) -> void:
 static func match_desk(ui, parent: Control, p: Dictionary, played: Array=[], full_history: bool=false) -> void:
 	var pro: bool=not ui.faceit_workspace
 	var history: Array=official_history(played) if pro else (p.get("history",[]) if p.get("history",[]) is Array else [])
+	# The hero and the dedicated PRO tab already explain a missing archive.
+	if pro and history.is_empty(): return
 	var wide: bool=ui.page_scroll.size.x>=1120.0 and not full_history
 	var roomy: bool=ui.get_viewport_rect().size.y>=820.0
 	var desk: BoxContainer=HBoxContainer.new() if wide else VBoxContainer.new()
@@ -423,9 +425,6 @@ static func match_desk(ui, parent: Control, p: Dictionary, played: Array=[], ful
 	parent.add_child(desk)
 	var table := overview_panel(ui,desk,localized_text(ui,"Recent results","Последние матчи"),localized_text(ui,"PRO · official maps","ПРО · официальные карты") if pro else localized_text(ui,"FACEIT · recorded results","FACEIT · история результатов"))
 	table.get_parent().get_parent().size_flags_stretch_ratio=1.35
-	if pro and history.is_empty():
-		label(ui,table,localized_text(ui,"No official maps recorded yet.","Официальных карт пока нет."),13,MUTED)
-		return
 	var timeline := overview_panel(ui,desk,localized_text(ui,"Rating history","Динамика рейтинга"),localized_text(ui,"Last 20 official maps","Последние 20 официальных карт") if pro else localized_text(ui,"Last 20 matches · recorded rating","Последние 20 матчей · записанный рейтинг"))
 	if full_history: desk.move_child(timeline.get_parent().get_parent(),0)
 	var trend: Array=[]
@@ -671,26 +670,26 @@ static func hero(ui, parent: Control, p: Dictionary, recent: Dictionary, develop
 	var birth := AgeUI.birth_text(p,int(ui.career.get("day",1)))
 	if not birth.is_empty():
 		label(ui,details,localized_text(ui,"Born: ","Дата рождения: ")+birth,11,MUTED)
-	var rating_row := HBoxContainer.new()
-	rating_row.add_theme_constant_override("separation",8)
-	performance.add_child(rating_row)
-	var headline := ("%.2f RTG"%float(recent["rating"]) if int(recent["count"])>0 else "— RTG") if pro else "%d ELO"%int(p["elo"])
-	var elo_label := label(ui,rating_row,headline,40 if ui.get_viewport_rect().size.y>=820.0 else 32,performance_tint(float(recent["rating"]),int(recent["count"])>0,[0.85,1.0,1.15,1.35]) if pro else Color("#edb17b"),true)
-	emphasize(elo_label)
-	elo_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var right := VBoxContainer.new()
-	right.custom_minimum_size.x = 112
-	rating_row.add_child(right)
-	var rank_text := localized_text(ui,"IN ARCHIVE","В АРХИВЕ") if pro else "%s · EU %s"%[Rules.label(int(p["elo"])),"#%d"%rank if rank>0 else "—"]
-	var rank_label := label(ui,right,rank_text,12 if pro else 14,WHITE,true)
-	rank_label.autowrap_mode = TextServer.AUTOWRAP_OFF
-	rank_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	label(ui,right,"%s %d" % [localized_text(ui,"MAPS","КАРТЫ") if pro else localized_text(ui,"MATCHES","МАТЧИ"),played.size() if pro else int(p["matches"])],11,MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	profile_rule(performance)
-	section_heading(ui,performance,(localized_text(ui,"LAST OFFICIAL MAPS","ПОСЛЕДНИЕ ПРО-КАРТЫ") if pro else localized_text(ui,"LAST MATCHES","ПОСЛЕДНИЕ МАТЧИ"))+" · "+str(int(recent["count"])))
 	if pro and played.is_empty():
-		label(ui,performance,localized_text(ui,"Statistics unlock after the first official map.","Статистика появится после первой официальной карты."),13,MUTED)
+		CharacterLinks.empty_pro(ui,performance,tag)
 	else:
+		var rating_row := HBoxContainer.new()
+		rating_row.add_theme_constant_override("separation",8)
+		performance.add_child(rating_row)
+		var headline := ("%.2f RTG"%float(recent["rating"]) if int(recent["count"])>0 else "— RTG") if pro else "%d ELO"%int(p["elo"])
+		var elo_label := label(ui,rating_row,headline,40 if ui.get_viewport_rect().size.y>=820.0 else 32,performance_tint(float(recent["rating"]),int(recent["count"])>0,[0.85,1.0,1.15,1.35]) if pro else Color("#edb17b"),true)
+		emphasize(elo_label)
+		elo_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var right := VBoxContainer.new()
+		right.custom_minimum_size.x = 112
+		rating_row.add_child(right)
+		var rank_text := localized_text(ui,"IN ARCHIVE","В АРХИВЕ") if pro else "%s · EU %s"%[Rules.label(int(p["elo"])),"#%d"%rank if rank>0 else "—"]
+		var rank_label := label(ui,right,rank_text,12 if pro else 14,WHITE,true)
+		rank_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		rank_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		label(ui,right,"%s %d" % [localized_text(ui,"MAPS","КАРТЫ") if pro else localized_text(ui,"MATCHES","МАТЧИ"),played.size() if pro else int(p["matches"])],11,MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		profile_rule(performance)
+		section_heading(ui,performance,(localized_text(ui,"LAST OFFICIAL MAPS","ПОСЛЕДНИЕ ПРО-КАРТЫ") if pro else localized_text(ui,"LAST MATCHES","ПОСЛЕДНИЕ МАТЧИ"))+" · "+str(int(recent["count"])))
 		var stats := GridContainer.new()
 		stats.name = "ProfilePerformanceMetrics"
 		stats.columns = 2 if three or not wide or ui.page_scroll.size.x<1050.0 else 4
