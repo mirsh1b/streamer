@@ -83,11 +83,14 @@ func _run() -> void:
 	old_primary.store_string(JSON.stringify({"player_name":"Probe1","elo":1500,"day":13}))
 	old_primary.close()
 	var newest := FileAccess.open(interrupted_path+".tmp",FileAccess.WRITE)
-	newest.store_string(JSON.stringify({"player_name":"Probe1","elo":1600,"day":14}))
+	var exact := JSON.stringify({"player_name":"Probe1","elo":1600,"day":14,"unknown":{"nested":[1,2,3]}},"  ")+"\n"
+	newest.store_string(exact)
 	newest.close()
 	if not require(int(saves.call("slot_info",1)["elo"])==1600,"Valid older primary masked pending checkpoint"): return
 	if not require(bool(saves.call("open_slot",1)),"Valid-primary recovery failed"): return
 	if not require(int(saves.call("_read",interrupted_path)["elo"])==1600,"Pending checkpoint was not promoted"): return
+	if not require(FileAccess.get_file_as_string(interrupted_path)==exact,"Recovery must preserve the exact source bytes"): return
+	if not require(FileAccess.get_file_as_string(interrupted_path+".bak")==exact,"Recovery fallback must preserve the newest bytes"): return
 	saves.call("leave_slot")
 	var cleanup: DirAccess = DirAccess.open(folder)
 	for filename in cleanup.get_files():
