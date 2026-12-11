@@ -93,7 +93,7 @@ static func choose(c: Dictionary,key: String,group: Dictionary,job: Dictionary,s
 		if status not in ["ONLINE","PARTY","QUEUED FOR FACEIT"]: continue
 		var traits := Chat.traits(id)
 		var willingness := clampf(0.12+float(traits["sociability"])*0.004+float(bond.get("trust",40))*0.004-float(bond.get("tension",0))*0.005,0.12,0.83)
-		if float(posmod((key+id+str(source["seq"])+"/willing").hash(),1000))/1000.0>=willingness: continue
+		if target.is_empty() and float(posmod((key+id+str(source["seq"])+"/willing").hash(),1000))/1000.0>=willingness: continue
 		var score := float(traits["sociability"])+float(bond.get("trust",40))*0.5+float(posmod((key+id+str(source["seq"])).hash(),25))
 		candidates.append({"id":id,"name":str(p.get("name",id)),"traits":traits,"status":status,"score":score,"bond":bond})
 	candidates.sort_custom(func(a,b): return float(a["score"])>float(b["score"]) if a["score"]!=b["score"] else str(a["id"])<str(b["id"]))
