@@ -147,6 +147,28 @@ static func _append(s: Dictionary,id: String,msg: Dictionary) -> void:
 	s["dialogue_feed"]=s["dialogue_feed"].slice(0,160)
 	s["dialogue_serial"]=msg["serial"]
 
+# Record only the outcome of an actual paired read. The account UID stays
+# on the recipient's private row, never on the requester's message.
+static func _resolve_profile_request(c: Dictionary,recipient: String,sender: String,incoming: Dictionary,outgoing: Dictionary) -> void:
+	if recipient=="you" or not outgoing.get("text") is String or not LinkConsent.is_primary_request(outgoing["text"]): return
+	if outgoing.get("delivery")!="READ" or SocialEvents.paired(recipient,sender,incoming,outgoing,Dialogue.minute(c)).is_empty(): return
+	if incoming.has("link_request_resolved"): return
+	var own := existing_state(c,recipient)
+	var peer := existing_state(c,sender)
+	if own.is_empty() or peer.is_empty(): return
+	var expected := str(incoming.get("link_request_uid",""))
+	var shared := can_message(c,sender,recipient) and LinkConsent.consider_primary_request(c,recipient,sender,outgoing["text"],int(c.get("day",1)),expected)
+	# Update the exact local serial in both indexes, also after JSON reload.
+	for ledger in [own["dm_threads"].get(sender,[]),own["dialogue_feed"]]:
+		for row in ledger:
+			if row is Dictionary and row.get("serial")==incoming.get("serial") and row.get("origin_uid")==incoming.get("origin_uid") and row.get("origin_serial")==incoming.get("origin_serial"):
+				row["link_request_resolved"]=true
+				row.erase("link_request_uid")
+	for ledger in [peer["dm_threads"].get(recipient,[]),peer["dialogue_feed"]]:
+		for row in ledger:
+			if row is Dictionary and row.get("serial")==outgoing.get("serial") and row.get("origin_uid")==outgoing.get("origin_uid") and row.get("origin_serial")==outgoing.get("origin_serial"):
+				row["link_request_result"]="SHARED" if shared else "NO_NEW_ACCESS"
+
 static func _mirror(c: Dictionary,owner: String,peer_id: String,msg: Dictionary) -> void:
 	var other := state(c,peer_id)
 	if other.is_empty(): return
@@ -169,12 +191,16 @@ static func _mirror(c: Dictionary,owner: String,peer_id: String,msg: Dictionary)
 	if entry["source"]=="PLAYER": entry["delivery"]="UNREAD"
 	else: entry.erase("delivery")
 	entry["deferred_considered"]=true
+	entry.erase("link_request_uid")
+	entry.erase("link_request_resolved")
+	entry.erase("link_request_result")
+	if entry["source"]=="DIRECT" and peer_id!="you" and msg.get("text") is String and LinkConsent.is_primary_request(msg["text"]):
+		entry["link_request_uid"]=LinkConsent.primary_request_uid(c,peer_id)
 	_append(other,owner,entry)
 	if msg.get("source","")=="PLAYER" and msg.get("delivery","")=="READ":
 		Dialogue.mark_visible(other,owner,[int(entry["serial"])],Dialogue.minute(c))
 		SocialEvents.remember_read(c,peer_id,owner,entry,msg,Dialogue.minute(c))
-		if peer_id!="you" and msg.get("text") is String and not SocialEvents.paired(peer_id,owner,entry,msg,Dialogue.minute(c)).is_empty():
-			LinkConsent.consider_primary_request(c,peer_id,owner,msg["text"],int(c.get("day",1)))
+		_resolve_profile_request(c,peer_id,owner,entry,msg)
 	elif entry["source"]=="PLAYER" and entry.has("reply_to_serial"):
 		Dialogue.mark_visible(other,owner,[int(entry["reply_to_serial"])],Dialogue.minute(c))
 		# A delivered delayed reply proves only its original question was read.
@@ -189,7 +215,7 @@ static func _mirror(c: Dictionary,owner: String,peer_id: String,msg: Dictionary)
 					if not question.get("text") is String: continue
 					for sent in own["dm_threads"].get(peer_id,[]):
 						if sent is Dictionary and sent.get("delivery")=="READ" and not SocialEvents.paired(peer_id,owner,question,sent,Dialogue.minute(c)).is_empty():
-							LinkConsent.consider_primary_request(c,peer_id,owner,question["text"],int(c.get("day",1)))
+							_resolve_profile_request(c,peer_id,owner,question,sent)
 							break
 
 static func _stamp_new(c: Dictionary,s: Dictionary,owner: String,before: int) -> void:

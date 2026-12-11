@@ -245,6 +245,10 @@ static func build(ui,parent: Control) -> void:
 		elif not Inbox.Dialogue.owner_read(s,id,row): observer.watch(bubble,int(row.get("serial",0)))
 		Sections.label(column,stamp_text,12,PURPLE if mine else CYAN)
 		Sections.label(column,Inbox.Dialogue.message_text(row,str(ui.ui_language)),15,INK)
+		if mine and row.get("link_request_result") in ["SHARED","NO_NEW_ACCESS"]:
+			var shared: bool=row["link_request_result"]=="SHARED"
+			Sections.chip(column,_loc(ui,"ДОСТУП ПРЕДОСТАВЛЕН","ACCESS GRANTED") if shared else _loc(ui,"НОВЫЙ ДОСТУП НЕ ПРЕДОСТАВЛЕН","NO NEW ACCESS GRANTED"),CYAN if shared else MUTED)
+			if shared: Sections.label(column,_loc(ui,"На момент ответа. Текущий доступ — в профиле LINK.","At the time of reply. See LINK profile for current access."),11,MUTED)
 	Sections.remember_chat_scroll(ui,scroll,"private:"+id)
 	var compose := HBoxContainer.new()
 	chat.add_child(compose)

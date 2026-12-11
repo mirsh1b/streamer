@@ -58,3 +58,9 @@ Static 5E follow-up: alias projection now uses the shared consent scrubber so ne
 - Read-only own account rows reject consent mutation. No tests, builds, simulations or graphical runs performed; runtime validation remains outstanding.
 
 Static 5F follow-up: private chat shows only currently granted accounts with nickname/level/ELO and a route to LINK, without acknowledging evidence just by rendering. A draft-only request shortcut uses the existing real message path and does not overwrite drafts or send automatically. Legacy pending notices whose exact slot/UID grant no longer exists are removed even if their recipient is offline; actual reading still uses full ownership authorization. No new relationship thresholds, gameplay rolls, tests, builds or graphical checks.
+
+## 5G — exact-account delayed request resolution (source-only)
+
+- A primary account request captures its exact currently eligible UID only on the NPC recipient's private incoming message at delivery. Immediate and delayed replies both recheck that UID, paired read receipt, restrictions and existing consent policy. Old unbound requests fail closed; a sale/loan/replacement cannot turn a pending question into consent for a different account.
+- The original sender's message shows an explicit historical result (access granted / no new access), without storing the private target UID in that message. Actual current access still comes from the existing permission projection. Both local thread/feed copies receive the outcome, including after reload. Resolved requests cannot be replayed. Existing generic dialogue attention policy remains unchanged.
+- No tests, builds, simulations or graphical runs performed; runtime validation remains outstanding.

@@ -404,20 +404,33 @@ static func _trusted_friend(p: Dictionary,friend: String,day: int) -> bool:
 	if not (trust is int or trust is float) or not is_finite(float(trust)) or float(trust)<55.0: return false
 	return int(bond.get("tension",0))<35 and int(bond.get("cooldown",0))<=day and int(bond.get("last_day",0))>=maxi(1,day-30) and int(bond.get("last_day",0))<=day
 
-# An actual addressed, read LINK request, not a random daily reveal. The inbox
-# validates paired message copies. Only this primary account may be disclosed.
-static func consider_primary_request(c: Dictionary,id: String,peer: String,raw: String,day: int) -> bool:
-	if id=="you" or id==peer or day<1: return false
+# Explicit intent only: never infer a disclosure from a generic conversation.
+static func is_primary_request(raw: String) -> bool:
 	var request := raw.strip_edges().to_lower()
-	if request.ends_with("?") or request.ends_with("!"): request=request.left(request.length()-1).strip_edges()
-	if not request in ["скинь свой фейсит","скинь свой faceit","покажи свой профиль faceit","send your faceit profile","show me your faceit profile"]: return false
+	if request.ends_with("?") or request.ends_with("!") or request.ends_with("."): request=request.left(request.length()-1).strip_edges()
+	return request in ["скинь свой фейсит","скинь свой faceit","покажи свой профиль faceit","покажи свой профиль фейсит","можно твой faceit","можно твой фейсит","send your faceit profile","show me your faceit profile","can i see your faceit profile"]
+
+# Capture the account at delivery, only in the recipient's private inbox.
+# A delayed reply cannot silently select a replacement or purchased account.
+static func primary_request_uid(c: Dictionary,id: String) -> String:
+	if id=="you" or id.is_empty(): return ""
+	for p in c.get("faceit_players",[]):
+		if not p is Dictionary or p.get("id")!=id: continue
+		var uid := primary_uid(p)
+		return uid if eligible(c,id,id,uid) else ""
+	return ""
+
+# An actual addressed, read LINK request, not a random daily reveal. The inbox
+# validates paired message copies and the delivery-time account UID.
+static func consider_primary_request(c: Dictionary,id: String,peer: String,raw: String,day: int,expected_uid: String="") -> bool:
+	if id=="you" or id==peer or day<1 or expected_uid.is_empty() or not is_primary_request(raw): return false
 	var recipient := recipient_uid(c,peer)
 	if recipient.is_empty(): return false
 	for p in c.get("faceit_players",[]):
 		if not p is Dictionary or p.get("id")!=id or p.is_read_only(): continue
 		if not _trusted_friend(p,peer,day): return false
 		var uid := primary_uid(p)
-		if p.get("link_primary_auto_disabled_uid")==uid or not eligible(c,id,id,uid): return false
+		if uid!=expected_uid or p.get("link_primary_auto_disabled_uid")==uid or not eligible(c,id,id,uid): return false
 		var decisions: Variant=p.get("link_primary_disclosure_decisions",{})
 		if not decisions is Dictionary or decisions.get(recipient)==uid: return false
 		if npc_connected(p): return false
