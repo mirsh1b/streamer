@@ -97,7 +97,9 @@ func _run() -> void:
 	assert(CareerDM.ladder(s,1).size()==37)
 	game.call("_dm_open_platform_profile",who)
 	await process_frame
-	assert(body.find_child("DMProfilePicker",true,false) is OptionButton)
+	assert(body.find_child("DMProfilePicker",true,false)==null)
+	var initial_results := body.find_child("DMProfileSearchResults",true,false) as ItemList
+	assert(initial_results!=null and not initial_results.visible and initial_results.item_count==0)
 	assert(body.find_child("DMProfileHistory",true,false) is Tree)
 	assert(body.find_child("DMProfileChart",true,false)!=null)
 	await _snap("dm-career-profile")
@@ -118,11 +120,26 @@ func _run() -> void:
 	profile_search.text="__no_such_dm_player__"
 	profile_search.text_changed.emit(profile_search.text)
 	await process_frame
-	assert(body.find_child("DMProfileChart",true,false)==null)
+	var profile_results := body.find_child("DMProfileSearchResults",true,false) as ItemList
+	var search_hint := body.find_child("DMProfileSearchHint",true,false) as Label
+	assert(not profile_results.visible and profile_results.item_count==0 and search_hint.visible)
+	assert(body.find_child("DMProfileChart",true,false)!=null)
+	assert(str(game.get_meta("dm_platform_profile"))==who)
 	profile_search.text=""
 	profile_search.text_changed.emit("")
 	await process_frame
+	assert(not profile_results.visible and not search_hint.visible)
 	assert(body.find_child("DMProfileChart",true,false)!=null)
+	var other: Dictionary=c["faceit_players"][1]
+	profile_search.text=str(other["name"])
+	profile_search.text_changed.emit(profile_search.text)
+	assert(profile_results.visible and profile_results.item_count>0 and profile_results.item_count<=6)
+	assert(str(profile_results.get_item_text(0)).to_lower()==profile_search.text.to_lower())
+	assert(str(game.get_meta("dm_platform_profile"))==who)
+	var chosen := str(profile_results.get_item_metadata(0))
+	profile_search.text_submitted.emit(profile_search.text)
+	assert(str(game.get_meta("dm_platform_profile"))==chosen)
+	assert(not profile_results.visible and profile_search.text.is_empty())
 	game.call("_dm_tab","SEASON")
 	await process_frame
 	var board := body.find_child("DMSeasonBoard",true,false) as Tree

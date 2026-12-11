@@ -1487,15 +1487,25 @@ static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
 	search.name="DMProfileSearch"
 	search.placeholder_text=localize(ui,"Поиск по никнейму","Search nickname")
 	search.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	search.clear_button_enabled=true
+	search.tooltip_text=localize(ui,"Введите никнейм. Enter открывает первое совпадение.","Type a nickname. Enter opens the first match.")
 	controls.add_child(search)
-	var picker := OptionButton.new()
-	picker.name="DMProfilePicker"
-	picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	picker.clip_text=true
-	controls.add_child(picker)
 	var mine := studio_button(controls,localize(ui,"Мой профиль","My profile"),Callable(ui,"_dm_open_platform_profile").bind("you"),"DMProfileMine")
 	mine.size_flags_horizontal=Control.SIZE_FILL
 	mine.custom_minimum_size.x=130
+	# Inline suggestions exist only during a search; no full-directory popup.
+	var results_note := label("",12,STUDIO_MUTE,true)
+	results_note.name="DMProfileSearchHint"
+	results_note.hide()
+	directory.add_child(results_note)
+	var results := ItemList.new()
+	results.name="DMProfileSearchResults"
+	results.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	results.add_theme_font_size_override("font_size",14)
+	results.add_theme_constant_override("v_separation",5)
+	results.add_theme_stylebox_override("panel",style(Color("#111722"),STUDIO_EDGE,5))
+	results.hide()
+	directory.add_child(results)
 	var selected := str(ui.get_meta("dm_platform_profile","you"))
 	var content := stack(root)
 	var render := func(id: String):
@@ -1619,40 +1629,53 @@ static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
 			for j in range(values.size()): _cell(item,j,str(values[j]))
 		if keys.is_empty(): recent.add_child(label(localize(ui,"Пока нет истории тренировок.","No recorded practice yet."),13,MUTED))
 	var fill := func(query: String):
-		picker.clear()
+		results.clear()
+		results.hide()
+		results_note.hide()
 		var needle := query.strip_edges().to_lower()
-		var ids := ["you"]
-		var names := [localize(ui,"Мой профиль","My profile")]
+		if needle.is_empty(): return
+		var matches: Array[Dictionary] = []
+		var seen := {}
 		for person in c.get("faceit_players",[]):
 			var id := str(person.get("id",""))
-			var name := str(person.get("name",id))
-			if needle.is_empty() and id!=selected and not s.get("career_profiles",{}).has(id): continue
-			if not needle.is_empty() and not name.to_lower().contains(needle) and not id.to_lower().contains(needle): continue
-			ids.append(id)
-			names.append(name)
-			if ids.size()>=60: break
-		if not selected in ids and needle.is_empty():
-			var target := World.profile(c,selected)
-			if not target.is_empty(): ids.append(selected); names.append(str(target.get("name",selected)))
-		for i in range(ids.size()):
-			picker.add_item(names[i])
-			picker.set_item_metadata(i,ids[i])
-		if not needle.is_empty() and ids.size()==1:
-			picker.clear()
-			picker.add_item(localize(ui,"Никнейм не найден","No matching nickname"))
-			for child in content.get_children():
-				content.remove_child(child)
-				child.queue_free()
-			content.add_child(label(localize(ui,"Игрок не найден. Измените запрос.","Player not found. Change your search."),14,MUTED))
+			if id.is_empty() or id=="you" or seen.has(id): continue
+			var nickname := str(person.get("name",id))
+			var key := nickname.to_lower()
+			if not key.contains(needle): continue
+			seen[id]=true
+			var rank := 0 if key==needle else (1 if key.begins_with(needle) else 2)
+			matches.append({"id":id,"name":nickname,"key":key,"rank":rank})
+		results_note.show()
+		if matches.is_empty():
+			results_note.text=localize(ui,"Никнейм не найден. Уточните запрос.","No matching nickname. Refine your search.")
 			return
-		var pos := maxi(0,ids.find(str(ui.get_meta("dm_platform_profile",selected)))) if needle.is_empty() else (1 if ids.size()>1 else 0)
-		picker.select(pos)
-		render.call(str(ids[pos]))
+		matches.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+			if int(a["rank"])!=int(b["rank"]): return int(a["rank"])<int(b["rank"])
+			if str(a["key"])!=str(b["key"]): return str(a["key"])<str(b["key"])
+			return str(a["id"])<str(b["id"]))
+		var visible_count := mini(6,matches.size())
+		results_note.text=localize(ui,"Найдено: %d · показано: %d","Matches: %d · showing: %d")%[matches.size(),visible_count]
+		if matches.size()>visible_count:
+			results_note.text+=" · "+localize(ui,"Уточните никнейм","Refine nickname")
+		for i in range(visible_count):
+			results.add_item(str(matches[i]["name"]))
+			results.set_item_metadata(i,str(matches[i]["id"]))
+			results.set_item_tooltip(i,str(matches[i]["name"])+" · "+str(matches[i]["id"]))
+		results.custom_minimum_size.y=visible_count*(ceili(results.get_theme_font("font").get_height(14))+10)+14
+		results.show()
+	var open_result := func(index: int):
+		if index<0 or index>=results.item_count: return
+		var id := str(results.get_item_metadata(index))
+		search.clear()
+		fill.call("")
+		render.call(id)
 	search.text_changed.connect(fill)
-	picker.item_selected.connect(func(i):
-		var id: Variant=picker.get_item_metadata(i)
-		if id is String: render.call(id))
-	fill.call("")
+	search.text_submitted.connect(func(_query: String):
+		if results.item_count>0: open_result.call(0))
+	results.item_selected.connect(open_result)
+	if selected!="you" and World.profile(c,selected).is_empty(): selected="you"
+	render.call(selected)
+
 
 static func _build_season(ui,root: Control,s: Dictionary) -> void:
 	var day := int(ui.career.get("day",1))
