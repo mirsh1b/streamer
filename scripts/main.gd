@@ -2040,6 +2040,8 @@ func _offer_match(token: int) -> void:
 	yes.custom_minimum_size.y=42
 	no.custom_minimum_size.y=42
 	accept_dialog.popup_centered(Vector2i(mini(760,int(get_viewport_rect().size.x)-32),420))
+	MatchmakingDesign.play_match_found(self)
+	if animate_pages: MatchmakingDesign.animate_match_offer(frame)
 	for remaining in range(ACCEPT_SECONDS, 0, -1):
 		if token != queue_generation or not match_busy or room_open:
 			return
@@ -2121,6 +2123,8 @@ func _accept_match() -> void:
 	negotiation_context = {"seed": Negotiation.roll_seed(pending_lobby["ours"], relationships, rng), "style": "BALANCED", "relationships": relationships, "backed_id": ""}
 	_refresh_role_preview()
 	_show_page("FACEIT")
+	if animate_pages and active_page=="FACEIT" and room_open and role_selecting:
+		MatchmakingDesign.animate_lobby_entry(self,str(pending_lobby.get("map","")),ui_language=="ru")
 
 
 func _refresh_role_preview() -> void:
