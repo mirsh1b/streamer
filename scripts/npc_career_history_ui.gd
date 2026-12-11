@@ -1,6 +1,7 @@
 extends RefCounted
 const Calendar = preload("res://scripts/career_calendar.gd")
 const Data = preload("res://scripts/game_data.gd")
+const MatchDate = preload("res://scripts/match_datetime.gd")
 const HUD = preload("res://scripts/faceit_profile_hud.gd")
 const Finish = preload("res://scripts/faceit_profile_finish.gd")
 const Art = preload("res://scripts/visual_assets.gd")
@@ -208,7 +209,9 @@ static func _list(ui,body: VBoxContainer,report: Dictionary,id: String,section: 
 			info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			head.add_child(info)
 			item=line(ui,info,map_name+"  ·  "+str(row["score"]),INK,16,true)
-			line(ui,info,str(row["source"])+"  ·  "+("Дата неизвестна" if int(row["day"])==-999999 else archive_date(int(row["day"]))),MUTED,11)
+			var match_date:=MatchDate.format(row.get("started_at",-1))
+			var date_caption:=MatchDate.label(row.get("started_at",-1),ui.ui_language=="ru") if not match_date.is_empty() else ("Время начала не сохранено" if ui.ui_language=="ru" else "Start time not saved")
+			line(ui,info,str(row["source"])+"  ·  "+date_caption if int(row["day"])==-999999 else str(row["source"])+"  ·  "+archive_date(int(row["day"]))+("  ·  "+match_date if not match_date.is_empty() else "  ·  "+date_caption),MUTED,11)
 			var kda:=VBoxContainer.new()
 			kda.custom_minimum_size.x=92
 			head.add_child(kda)
