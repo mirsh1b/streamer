@@ -1,7 +1,7 @@
 // Exact port of native_faceit_round.gd::_valid. Check every field before
 // integer casts or bit shifts, preserving the legacy accepted trace schema.
 bool trace_valid(const double *v,int64_t n){
-    if(n<13||n>128||(n-6)%7!=0)return false;
+    if(n<13||n>ROUND_TRACE_MAX_VALUES||(n-6)%7!=0)return false;
     for(int64_t i=0;i<n;++i)if(!integer(v[i],-1,100))return false;
     if(v[0]<0||v[0]>1||v[1]<0||v[1]>3||v[2]<0||v[2]>1)return false;
     if(v[3]<-1||v[3]>4||(v[4]!=-1&&(v[4]<5||v[4]>9)))return false;

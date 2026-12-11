@@ -54,7 +54,8 @@ func _initialize() -> void:
 			for i in range(10):
 				var row: Dictionary=x["player_rounds"][i]
 				var kd:=int(row["kills"])-int(row["deaths"])
-				var expected_form:=clampf(form_before[i]*EngineModel.ROUND_MOMENTUM_DECAY+float(kd)*EngineModel.ROUND_MOMENTUM_PER_KD,-EngineModel.ROUND_MOMENTUM_LIMIT,EngineModel.ROUND_MOMENTUM_LIMIT)
+				var momentum_per_kd:=EngineModel.ROUND_MOMENTUM_LEGACY_PER_KD if a.round_balance_model==1 else EngineModel.ROUND_MOMENTUM_PER_KD
+				var expected_form:=clampf(form_before[i]*EngineModel.ROUND_MOMENTUM_DECAY+float(kd)*momentum_per_kd,-EngineModel.ROUND_MOMENTUM_LIMIT,EngineModel.ROUND_MOMENTUM_LIMIT)
 				assert(is_equal_approx(float(a.players[i]["form"]),expected_form),"K/D momentum formula drifted for player "+str(i))
 			for event in x["events"]:
 				var kind:=str(event.get("type",""))

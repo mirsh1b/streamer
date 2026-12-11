@@ -52,6 +52,7 @@ constexpr auto OBJ=GDEXTENSION_VARIANT_TYPE_OBJECT;
 // plus three phases of 19 exact power terms and one contact weight.
 constexpr int HEADER=114, STRIDE=82;
 constexpr int ROUND_TIMER_TICKS=12;
+constexpr int ROUND_TRACE_MAX_VALUES=320;
 struct Side {
     int a[5],n=5;
     bool has(int v) const {for(int i=0;i<n;++i)if(a[i]==v)return true;return false;}
@@ -92,10 +93,10 @@ bool round_input(const double*p,int64_t n){
       for(int phase=0;phase<3;++phase)if(q[22+phase*20+19]<=0)return false;
     }return true;
 }
-// Ten players imply at most nine kills; objective/exit events fit the
-// existing 128-value trace ABI. Keep the whole trace on the worker stack.
+// A contact can emit support, hit/miss and return-fire events. Reserve room
+// for all 12 contact ticks plus objective events in the checked trace ABI.
 struct RoundTrace {
-    std::array<double,128> data;
+    std::array<double,ROUND_TRACE_MAX_VALUES> data;
     size_t length=6;
     bool complete=true;
     void event(int kind,int a,int b,int helper,int flags,int damage,int prev) {
@@ -179,9 +180,9 @@ void simulate(const double*p,const RoundRng&r,RoundTrace&out){
             ++step;decay_retreat();continue;
         }
         bool hs=r.f()<rows[killer][17];
-        int low=38,high=54;
-        if(weapon_code==2){low=48;high=66;}else if(weapon_code==3){low=78;high=96;}
-        int damage=r.range(low,high);
+        int damage=r.range(38,54);
+        if(weapon_code==2)damage=r.range(48,66);
+        else if(weapon_code==3)damage=r.range(78,96);
         if(hs)damage=int(std::round(double(damage)*1.35));
         if(rows[victim][2]!=0.0)damage=int(std::round(double(damage)*0.82));
         if(helper>=0&&utility&&!flash)damage+=r.range(8,14);

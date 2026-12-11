@@ -23,7 +23,7 @@ func _initialize() -> void:
 				altered[i]=bad
 				assert(bool(ClassDB.class_call_static(&"NRNativeRoundV1",&"validate_trace",altered))==Bridge._valid(altered))
 				checked+=1
-	for n in range(140):
+	for n in range(Bridge.MAX_TRACE_VALUES+20):
 		var invalid := PackedFloat64Array()
 		invalid.resize(n)
 		assert(bool(ClassDB.class_call_static(&"NRNativeRoundV1",&"validate_trace",invalid))==Bridge._valid(invalid))

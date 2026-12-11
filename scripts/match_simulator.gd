@@ -34,6 +34,7 @@ const MAX_REGULAR_OVERTIME_INDEX := 204
 const ROUND_TIMER_TICKS := 12
 # Match-local K/D momentum is separate from the V7 condition-power modifier.
 const ROUND_MOMENTUM_DECAY := 0.86
+const ROUND_MOMENTUM_LEGACY_PER_KD := 0.7
 const ROUND_MOMENTUM_PER_KD := 0.48
 const ROUND_MOMENTUM_LIMIT := 8.0
 const COUNTERS = ["kills", "deaths", "assists", "damage", "headshots", "multi", "kas"]
@@ -977,7 +978,8 @@ func play_round(tactic: String = "AUTO_META", buy_mode: String = "AUTO") -> Dict
 			p["saved"] = alive[side].has(i)
 			var payout: int = 0 if side == t_team and side != winner and reason == "TIME EXPIRED" and bool(p["saved"]) else reward
 			p["money"] = mini(16000, int(p["money"]) + payout)
-			p["form"] = clampf(float(p["form"]) * ROUND_MOMENTUM_DECAY + float(int(d["kills"]) - int(d["deaths"])) * ROUND_MOMENTUM_PER_KD, -ROUND_MOMENTUM_LIMIT, ROUND_MOMENTUM_LIMIT)
+			var momentum_per_kd := ROUND_MOMENTUM_LEGACY_PER_KD if round_balance_model==1 else ROUND_MOMENTUM_PER_KD
+			p["form"] = clampf(float(p["form"]) * ROUND_MOMENTUM_DECAY + float(int(d["kills"]) - int(d["deaths"])) * momentum_per_kd, -ROUND_MOMENTUM_LIMIT, ROUND_MOMENTUM_LIMIT)
 			buys[i]["reward"] = payout
 			buys[i]["saved"] = p["saved"]
 			buys[i]["cash_end"] = p["money"]

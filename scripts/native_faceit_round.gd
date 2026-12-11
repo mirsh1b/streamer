@@ -5,6 +5,7 @@ const TACTICS := ["BALANCED","FAST","DEFAULT"]
 const REASONS := ["ELIMINATION","DEFUSE","BOMB EXPLODED","TIME EXPIRED"]
 const WEAPONS := {"PISTOL":0,"SMG":1,"RIFLE":2,"AWP":3}
 const ROUND_TIMER_TICKS := 12
+const MAX_TRACE_VALUES := 320
 const Perf = preload("res://scripts/match_performance.gd")
 const Form = preload("res://scripts/player_form.gd")
 const Ranked = preload("res://scripts/ranked_match_model.gd")
@@ -108,7 +109,7 @@ func _geometry(sim,i:int,weapon:String,site:String,anchors:Array) -> PackedFloat
 # Reject invalid ABI/results before changing game data. Every draw is rolled
 # back on failure, so an unavailable or rejected native call is deterministic.
 static func _valid(trace: PackedFloat64Array) -> bool:
-	if trace.size()<13 or trace.size()>128 or (trace.size()-6)%7!=0: return false
+	if trace.size()<13 or trace.size()>MAX_TRACE_VALUES or (trace.size()-6)%7!=0: return false
 	for v in trace:
 		if not is_finite(v) or v!=floorf(v) or v< -1.0 or v>100.0: return false
 	if trace[0]<0 or trace[0]>1 or trace[1]<0 or trace[1]>3 or trace[2]<0 or trace[2]>1: return false
