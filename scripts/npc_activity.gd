@@ -281,7 +281,7 @@ static func entrants(teams: Array, edition: int) -> Array:
 		tags.append(str(team["tag"]) if team is Dictionary else str(team))
 	return tags
 
-static func category(p: Dictionary) -> String:
+static func category(p: Dictionary,ignore_mix: bool=false) -> String:
 	var club := str(p.get("career_life", {}).get("club", ""))
 	if not club.is_empty():
 		_load_clubs()
@@ -289,7 +289,7 @@ static func category(p: Dictionary) -> String:
 	if str(p.get("npc_category", "")) == "STREAMER" or bool(p.get("streamer_pack", false)):
 		return "STREAMER"
 	var age := int(p.get("development", {}).get("age", 23))
-	if not str(p.get("career_life",{}).get("mix","")).is_empty():
+	if not ignore_mix and not str(p.get("career_life",{}).get("mix","")).is_empty():
 		return "SEMI_PRO"
 	if age >= 32:
 		return "VETERAN"
@@ -475,6 +475,19 @@ static func pending_amateur_maps(c: Dictionary,p: Dictionary,day: int) -> int:
 		return 3 if int(event.get("round",0))==1 and int(event.get("final_bo",1))==3 else 1
 	return 0
 
+# A weekend mix is booked only if its actual pairing exists. Do not book
+# teams already entered in the amateur cup, or replay legacy daily fixtures.
+static func pending_mix_fixture(c: Dictionary,p: Dictionary,day: int) -> bool:
+	if not amateur_day(p,day): return false
+	var world: Dictionary=c.get("living_world",{})
+	if day<=int(c.get("day",day)) and int(world.get("mix_fixture_pending_day",LifeTime.NONE))!=day: return false
+	var event: Dictionary=c.get("pro_career",{}).get("amateur_circuit",{}).get("event",{})
+	var reserved: Array=event.get("reserved",{}).values() if int(event.get("day",LifeTime.NONE))==day else []
+	var tag:=str(p.get("career_life",{}).get("mix",""))
+	var keys: Array=world.get("mixes",{}).keys().filter(func(key):return not str(key) in reserved)
+	var index:=keys.find(tag)
+	return index>=0 and (index%2==1 or index+1<keys.size())
+
 static func _pending_blocks(c: Dictionary,p: Dictionary,day: int,ignore_team_reservation: bool=false) -> Array:
 	var blocks: Array=[]
 	var fixture:=pending_club_fixture(c,p,day)
@@ -482,14 +495,23 @@ static func _pending_blocks(c: Dictionary,p: Dictionary,day: int,ignore_team_res
 	if maps>0:
 		blocks.append({"kind":str(fixture["kind"]),"span":Vector2i(LifeTime.PREP_START,mini(1440,LifeTime.FIXTURE_TIME+maps*100))})
 	var amateur:=pending_amateur_maps(c,p,day)
-	if amateur>0: blocks.append({"kind":"TEAM MATCH DAY","span":Vector2i(LifeTime.PREP_START,mini(1440,LifeTime.FIXTURE_TIME+amateur*100))})
+	if amateur>0 or pending_mix_fixture(c,p,day): blocks.append({"kind":"TEAM MATCH DAY","span":Vector2i(LifeTime.PREP_START,mini(1440,LifeTime.FIXTURE_TIME+maxi(1,amateur)*100))})
 	var id:=str(p.get("id",""))
 	var plan: Dictionary=c.get("team_life",{}).get("plan",{})
 	if not ignore_team_reservation and int(plan.get("day",0))==day and plan.get("reserved",{}).has(id):
 		# Old saves may have settled sessions but no timed occupation entries.
 		var end:=int(plan.get("ends",{}).get(id,1170))
-		if not bool(plan.get("settled",false)) or LifeTime.entries(p).is_empty():
+		if not bool(plan.get("settled",false)) or LifeTime.status(p,day,1080)!="TEAM PRACTICE":
 			blocks.append({"kind":"TEAM PRACTICE","span":Vector2i(990,mini(1440,end))})
+	var personal: Dictionary=p.get("npc_activity",{})
+	if int(personal.get("training_plan_day",LifeTime.NONE))==day:
+		var start:=int(personal.get("training_plan_minute",0))
+		blocks.append({"kind":"TRAINING","span":Vector2i(start,start+LifeTime.TRAIN_MINUTES)})
+	if int(personal.get("sleep_plan_day",LifeTime.NONE))==day:
+		var day_start:=LifeTime.stamp(day,0)
+		var left:=maxi(0,int(personal.get("sleep_plan_start",day_start))-day_start)
+		var right:=mini(1440,int(personal.get("sleep_plan_end",day_start))-day_start)
+		if left<right: blocks.append({"kind":"SLEEPING","span":Vector2i(left,right)})
 	return blocks
 
 # One physical owner is occupied even when a different FACEIT account is used.
@@ -542,6 +564,32 @@ static func training_focus(p: Dictionary,day: int) -> int:
 	return posmod(floori(float(day+offset-1)/56.0)+phase,3)-1
 
 const AdaptiveTraining = preload("res://scripts/npc_training_plan.gd")
+
+# Ordinary individual practice is a single 30-minute appointment, never
+# the whole 11:00–17:00 block previously displayed as team practice.
+static func training_plan_minute(p: Dictionary,day: int) -> int:
+	if Athlete.is_athlete(p) or p.has("retired_day") or bool(p.get("retired",false)) or Injuries.blocked(p,day) or personal_day_off(p,day) or marathon(p,day): return -1
+	var kind:=category(p)
+	if not _training_eligible(p,day,kind): return -1
+	var personal:=category(p,true)
+	if not weekend(day):
+		if personal=="STUDENT": return 930
+		if personal=="CASUAL" and day_type(p,day)!="DAY LEAVE": return 600 if chronotype(p)=="MORNING" else 1140
+	if kind in PRO_KINDS: return 660 if life_roll(p,day,"individual-practice-time",2)==0 else 780
+	if chronotype(p)=="NIGHT": return 1020
+	return 600 if life_roll(p,day,"individual-practice-time",2)==0 else 660
+
+# Sleep is credited at the wake boundary, not the moment midnight is crossed.
+# Overnight queue windows naturally postpone bedtime into the following day.
+static func sleep_window(p: Dictionary,day: int) -> Vector2i:
+	var previous:=schedule(p,day-1)
+	var today:=schedule(p,day)
+	var duration:=Form.npc_sleep_target(p,day)
+	var start:=previous.y+30 if previous.x>previous.y else maxi(-180,previous.y-1440+30)
+	if previous.x<=previous.y and chronotype(p)=="MORNING":
+		start=mini(start,today.x-duration)
+	var end:=clampi(ceili(float(start+duration)/15.0)*15,15,1440-15)
+	return Vector2i(start,end)
 
 static func training_today(c: Dictionary, p: Dictionary, day: int) -> bool:
 	if Athlete.is_athlete(p): return false
@@ -630,14 +678,15 @@ static func forecast_ranked_windows(p: Dictionary,day: int,from_minute: int=0,c:
 	var window:=schedule(p,day)
 	var previous:=schedule(p,maxi(1,day-1))
 	var kind:=category(p)
+	var personal_kind:=category(p,true)
 	var blocks: Array=LifeTime.blocks(p,day)
 	if not c.is_empty():
 		for block in _pending_blocks(c,p,day): blocks.append(block["span"])
 	var starter:=day==1 and str(p.get("id","")) in STARTER_IDS and kind not in PRO_KINDS
 	if not starter and not weekend(day) and not Athlete.is_athlete(p):
-		if kind=="STUDENT":
+		if personal_kind=="STUDENT":
 			blocks.append(Vector2i(8*60,15*60))
-		elif kind=="CASUAL" and day_type(p,day)!="DAY LEAVE":
+		elif personal_kind=="CASUAL" and day_type(p,day)!="DAY LEAVE":
 			var start:=((12 if chronotype(p)=="MORNING" else 8)+personal_roll(p,"work-shift",3))*60
 			blocks.append(Vector2i(start,start+8*60))
 	if day>1 and weekend(day) and previous.x>previous.y:
@@ -698,19 +747,22 @@ static func routine_status(c: Dictionary, p: Dictionary, day: int, minute: int, 
 		var previous_window := schedule(p,day-1) if day!=1 else window
 		var scheduled := _scheduled_at_windows(day,minute,window,previous_window)
 		var exceptional := day_type(p,day)
+		var personal_kind:=category(p,true)
+		var activity: Dictionary=p.get("npc_activity",{})
+		var clocked_day:=int(c.get("living_world",{}).get("personal_clock_day",LifeTime.NONE))==day
 		# Morning players have a later work shift; night players can queue
 		# across midnight. Do not overwrite the stable personal chronotype.
 		if not starter:
-			if kind=="STUDENT" and not weekend(day) and hour>=8 and hour<15:
+			if personal_kind=="STUDENT" and not weekend(day) and hour>=8 and hour<15:
 				return "AT SCHOOL"
-			if kind=="CASUAL" and not weekend(day) and exceptional!="DAY LEAVE":
+			if personal_kind=="CASUAL" and not weekend(day) and exceptional!="DAY LEAVE":
 				var work_start := (12 if mode=="MORNING" else 8)+personal_roll(p,"work-shift",3)
 				if hour>=work_start and hour<work_start+8:
 					return "AT WORK"
 			var late_finish := previous_window.x>previous_window.y and minute>=previous_window.y and minute<mini(1440,previous_window.y+7*60)
-			if (weekend(day) and late_finish) or (not scheduled and (late_finish or (mode=="NIGHT" and hour>=7 and hour<14) or (mode!="NIGHT" and hour<8))):
+			if int(activity.get("sleep_plan_day",LifeTime.NONE))!=day and not clocked_day and ((weekend(day) and late_finish) or (not scheduled and (late_finish or (mode=="NIGHT" and hour>=7 and hour<14) or (mode!="NIGHT" and hour<8)))):
 				return "SLEEPING"
-			if hour>=11 and hour<(17 if kind in PRO_KINDS else 13) and not marathon(p,day) and _training_eligible(p,day,kind):
+			if not clocked_day and hour>=11 and hour<(17 if kind in PRO_KINDS else 13) and not marathon(p,day) and _training_eligible(p,day,kind):
 				return "TEAM PRACTICE" if kind in ["T1","T2","T3","SEMI_PRO"] else "TRAINING"
 		if not scheduled:
 			return "STREAMING" if kind=="STREAMER" and hour>=14 and hour<22 else "OFFLINE"
@@ -745,7 +797,7 @@ static func can_train_aim(c: Dictionary,p: Dictionary,day: int,minute: int,busy_
 	var s := ledger(p)
 	if int(s.get("aim_day",0))==day and int(s.get("aim_count",0))>=6: return false
 	var status := routine_status(c,p,day,minute)
-	return status in ["ONLINE","TRAINING"]
+	return status in ["ONLINE","TRAINING"] and commitment(c,p,day,minute).is_empty()
 
 static func can_account(c: Dictionary, id: String, day: int, minute: int) -> bool:
 	return can_play(c,Accounts.owner(c,id),day,minute)

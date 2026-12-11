@@ -10,3 +10,12 @@ Owner decision: remove fixed daily, weekly and consecutive FACEIT/official map c
 - Separate AIM duel/training limits and engine concurrency limits are unchanged; those are not FACEIT/official match-count restrictions.
 - No simulations, Godot runs or tests were launched for this change by request. Regression expectations were updated for the new rule. Actual match-volume distribution and performance remain unmeasured.
 - Follow-up: audit full-day professional commitments, personal scheduling, queue intent and fatigue using existing saves before changing further balance parameters.
+
+## Clocked obligations — first implementation
+
+- Official group-stage matchdays are determined by actual pairings; only finalists are booked for the final when standings are known. Upcoming matches reserve preparation time, then recorded map durations take over. Each map occupies ten setup minutes plus the engine's round duration; BO3 maps are sequential, not a fixed 60-minute block.
+- Actual intervals are stored on the physical person and survive save/load and midnight. FACEIT/AIM/DM and paid-work forecasts respect the same intervals. Team sessions use the existing 90-minute training duration and real scrim duration.
+- Clocked careers schedule ordinary mix fixtures at 18:00 rather than awarding maps at midnight. Unpaired mixes and cup participants are excluded from this fixture. Individual NPC practice is scheduled for a real 30-minute slot; it may be missed when the person is occupied.
+- Sleep recovery is applied at scheduled wake time, with actual elapsed available minutes reduced by late matches, AIM and DM. Sports duties and travel have time windows; free evenings remain possible.
+- The previous day's non-clocked compatibility paths remain conservative where no intra-day time exists. Existing saves on their already-settled current day do not replay legacy training or mix results. Full retroactive reconstruction is not attempted.
+- Known follow-up: manual pro/trial flow, cross-mode roster collision at the moment of official series selection, detailed travel/meal/social scheduling, legacy compatibility callers and regression execution still need verification. No gameplay, compilation, tests or simulation was run.

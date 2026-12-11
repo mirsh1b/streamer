@@ -271,6 +271,9 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 		for aim_minute in aim_windows:
 			if minute<int(aim_minute):
 				step = mini(step,int(aim_minute)-minute)
+		if clock_driven:
+			for boundary in World.Life.personal_boundaries(c,int(c["day"])):
+				if minute<int(boundary): step=mini(step,int(boundary)-minute)
 		if live_progress.is_valid():
 			step = mini(step,15)
 			if tree != null:
@@ -284,6 +287,9 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			s["awake_minutes"] = mini(4320,int(s["awake_minutes"])+step)
 			sync_sleep_debt(c)
 		remaining = maxi(0,remaining-step)
+		if clock_driven:
+			if tree!=null: await World.Life.advance_personal(c,int(c["day"]),int(s["minute"]),excluded,tree)
+			else: World.Life.advance_personal(c,int(c["day"]),int(s["minute"]),excluded)
 		if int(s["minute"]) == CUP_TIME:
 			var evening_started := Time.get_ticks_usec()
 			var start := stamp(c)
@@ -298,6 +304,10 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 				Cups.advance(c, allowed)
 			var club_us := Time.get_ticks_usec()-evening_started
 			var amateur_started := Time.get_ticks_usec()
+			# Resolve ordinary paired mixes before the cup changes its reserved roster.
+			if clock_driven:
+				if tree!=null: await World.Life.advance_mix_fixtures(c,int(c["day"]),excluded if occupied else [],tree)
+				else: World.Life.advance_mix_fixtures(c,int(c["day"]),excluded if occupied else [])
 			var amateur_played := AmateurCircuit.advance(c,allowed)
 			var amateur_us := Time.get_ticks_usec()-amateur_started
 			if not profile.is_empty():

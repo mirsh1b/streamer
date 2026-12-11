@@ -1072,9 +1072,9 @@ static func advance_world(career: Dictionary, excluded: Array = [], target_day: 
 	for day in range(int(s["last_day"]) + 1, today + 1):
 		var reserved := live_ids(career) + (excluded if day==today else [])
 		if tree!=null:
-			await Life.daily(career,day,reserved,tree)
+			await Life.daily(career,day,reserved,tree,clock_driven and day==today)
 		else:
-			Life.daily(career,day,reserved)
+			Life.daily(career,day,reserved,null,clock_driven and day==today)
 		if tree!=null: await tree.process_frame
 		Accounts.daily(career, day)
 		var trading = load("res://scripts/darknet_trade.gd")

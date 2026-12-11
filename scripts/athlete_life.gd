@@ -27,9 +27,10 @@ static func window(p: Dictionary,day: int) -> Vector2i:
 	var d := config(p)
 	if d.is_empty(): return Vector2i.ZERO
 	var kind := day_kind(p,day)
-	if kind in ["SPORT MATCH","SPORT TRAVEL"]: return Vector2i.ZERO
 	var shift := (roll(p,day,"window")%5-2)*15
 	var start := int(d["start"])+shift
+	if kind=="SPORT MATCH": start=maxi(start,18*60+45)
+	if kind=="SPORT TRAVEL": start=maxi(start,17*60+30)
 	if kind=="SPORT MEDIA": start+=45
 	if kind=="SPORT RECOVERY": start+=30
 	var stop := mini(1430,int(d["end"])+shift)
@@ -41,7 +42,8 @@ static func duty(p: Dictionary,day: int,minute: int) -> String:
 	var at := posmod(minute,1440)
 	if at<420: return "SLEEPING"
 	var kind := day_kind(p,day)
-	if kind in ["SPORT MATCH","SPORT TRAVEL"]: return kind
+	if kind=="SPORT MATCH" and at>=11*60+30 and at<18*60+30: return kind
+	if kind=="SPORT TRAVEL" and at>=9*60 and at<17*60+30: return kind
 	var w := window(p,day)
 	if w!=Vector2i.ZERO and at>=w.x and at<w.y: return ""
 	if at>=int(d["training_start"]) and at<int(d["training_end"]):

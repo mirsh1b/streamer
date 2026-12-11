@@ -517,6 +517,7 @@ static func dm_available(c: Dictionary,p: Dictionary,day: int,minute: int,busy_i
 	if Activity.faceit_busy(c,str(p.get("id","")),busy_index): return false
 	if npc_minutes(p,day)>=NPC_DM_LIMIT or Injuries.blocked(p,day) or Activity.personal_busy(p,day,minute) or Activity.aim_busy(p,day,minute):
 		return false
+	if not Activity.commitment(c,p,day,minute).is_empty(): return false
 	var status := Activity.routine_status(c,p,day,minute,false,true)
 	if minute>=19*60 and minute<21*60 and status not in ["ONLINE"] and camp_for(c,p,day):
 		return false
@@ -677,6 +678,7 @@ static func _rest_after_dm(p: Dictionary,bucket: int) -> void:
 	# All departures, including a real-life interruption, have a cooldown.
 	# Stable individual breaks of 30–60 game minutes (from bucket start).
 	p["dm_rest_until"]=maxi(int(p.get("dm_rest_until",-1)),bucket+2+_personal_choice(p,"dm-rest-v4/%d"%bucket,3))
+	p["dm_last_end"]=bucket*WINDOW
 
 static func sync(c: Dictionary, at: int, excluded: Array = [],use_busy_index: bool = true) -> void:
 	var s := state(c)

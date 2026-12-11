@@ -645,7 +645,7 @@ static func _cup_candidates(c: Dictionary, rng: RandomNumberGenerator, count: in
 		# Opening is only the moment the tournament becomes known. A player
 		# currently in a match may still register later in the two-hour window.
 		if evening.is_empty() or int(evening.get("interest_version",0))<3:
-			if Activity.faceit_busy(c,id,busy_index) or Activity.dm_busy(c,id,day,minute) or Activity.aim_busy(p,day,minute): continue
+			if Activity.faceit_busy(c,id,busy_index) or Activity.dm_busy(c,id,day,minute) or Activity.aim_busy(p,day,minute) or not Activity.commitment(c,p,day,minute).is_empty(): continue
 		var weight := activity_weight(c,p,true,day,first_prize)
 		if weight<=0.0: continue
 		if max_elo>0:
@@ -1413,7 +1413,7 @@ static func _update_registration(c: Dictionary, reg: Dictionary, now: int) -> vo
 			if not registration_busy_ready:
 				registration_busy=Activity.faceit_busy_index(c)
 				registration_busy_ready=true
-			if Injuries.blocked(p,day_at) or Activity.faceit_busy(c,id,registration_busy) or Activity.dm_busy(c,id,day_at,minute_at) or Activity.aim_busy(p,day_at,minute_at) or activity_weight(c,p,true,day_at,recruitment_prize(reg))<=0.0: continue
+			if Injuries.blocked(p,day_at) or Activity.faceit_busy(c,id,registration_busy) or Activity.dm_busy(c,id,day_at,minute_at) or Activity.aim_busy(p,day_at,minute_at) or not Activity.commitment(c,p,day_at,minute_at).is_empty() or activity_weight(c,p,true,day_at,recruitment_prize(reg))<=0.0: continue
 		if modern_registration and int(reg.get("interest_version",0))>=2:
 			if not Activity.can_train_aim(c,p,day_at,minute_at,registration_busy): continue
 		if modern_registration and int(reg.get("interest_version",0))>=3:
@@ -1446,7 +1446,7 @@ static func _update_registration(c: Dictionary, reg: Dictionary, now: int) -> vo
 				var day := int(c.get("day",1))
 				var minute := int(c.get("calendar",{}).get("minute",480))
 				special_busy = str(id) in World.live_ids(c) or Activity.dm_busy(c,str(id),day,minute)
-			var occupied := modern and not entrant.is_empty() and (Activity.faceit_busy(c,str(id),busy_index) or Activity.dm_busy(c,str(id),day_now,minute_now) or Activity.aim_busy(entrant,day_now,minute_now))
+			var occupied := modern and not entrant.is_empty() and (Activity.faceit_busy(c,str(id),busy_index) or Activity.dm_busy(c,str(id),day_now,minute_now) or Activity.aim_busy(entrant,day_now,minute_now) or not Activity.commitment(c,entrant,day_now,minute_now).is_empty())
 			var unavailable := false
 			if modern and int(reg.get("interest_version",0))>=3 and not entrant.is_empty() and not occupied:
 				# Check actual starting availability, not merely the absence of

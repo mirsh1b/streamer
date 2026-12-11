@@ -420,12 +420,14 @@ static func _review_mixes(s: Dictionary, by_id: Dictionary, day: int, rng: Rando
 		s["mixes"][id] = {"name": name, "roster": roster, "created": day, "maps": 0, "wins": 0}
 		s["created"] = int(s["created"]) + 1
 
-static func _mix_fixtures(s: Dictionary, by_id: Dictionary, day: int, rng: RandomNumberGenerator, c: Dictionary = {}, tree: SceneTree = null) -> void:
+static func _mix_fixtures(s: Dictionary, by_id: Dictionary, day: int, rng: RandomNumberGenerator, c: Dictionary = {}, tree: SceneTree = null, clocked: bool=false,excluded: Array=[]) -> void:
 	var event: Dictionary=c.get("pro_career",{}).get("amateur_circuit",{}).get("event",{})
 	var format = preload("res://scripts/amateur_format.gd")
 	var ids: Array = s["mixes"].keys().filter(func(key):return not format.reserved_mix(event,str(key),day))
 	var jobs: Array = []
 	var fixtures: Array = []
+	var busy:=Activity.faceit_busy_index(c) if clocked else {}
+	for id in excluded: busy[str(id)]=true
 	for i in range(0, ids.size() - 1, 2):
 		var a: Dictionary = s["mixes"][ids[i]]
 		var b: Dictionary = s["mixes"][ids[i + 1]]
@@ -440,6 +442,7 @@ static func _mix_fixtures(s: Dictionary, by_id: Dictionary, day: int, rng: Rando
 		# An amateur mix without a healthy five skips this fixture.
 		if (aa+bb).any(func(p: Dictionary) -> bool: return Injuries.blocked(p,day)):
 			continue
+		if clocked and (aa+bb).any(func(p: Dictionary)->bool: return busy.has(str(p["id"])) or Activity.dm_busy(c,str(p["id"]),day,1080) or Activity.aim_busy(p,day,1080) or not Activity.LifeTime.status(p,day,1080).is_empty() or Activity.personal_busy(p,day,1080) or Activity.available_fatigue(p,day,1080)>=60.0): continue
 		var map_name: String = Attributes.MAPS[rng.randi_range(0, Attributes.MAPS.size() - 1)]
 		var job := Batch.job(aa, bb, map_name, int(rng.randi()))
 		Chemistry.freeze(c,job["lobby"],day)
@@ -457,6 +460,7 @@ static func _mix_fixtures(s: Dictionary, by_id: Dictionary, day: int, rng: Rando
 		var a: Dictionary = fixture["a"]
 		var b: Dictionary = fixture["b"]
 		var won := bool(result["won"])
+		if clocked: Activity.reserve_roster(c,result["scoreboard"],day,1080,Activity.LifeTime.map_minutes(int(result["round_count"])),"TEAM MATCH DAY")
 		a["maps"] = int(a["maps"]) + 1
 		b["maps"] = int(b["maps"]) + 1
 		a["wins"] = int(a["wins"]) + int(won)
@@ -477,11 +481,101 @@ static func _mix_fixtures(s: Dictionary, by_id: Dictionary, day: int, rng: Rando
 
 const AdaptiveTraining = preload("res://scripts/npc_training_plan.gd")
 
-static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree = null) -> void:
+static func _train_person(p: Dictionary,day: int,rng: RandomNumberGenerator) -> void:
+	var life: Dictionary=p["career_life"]
+	life["training"]=int(life["training"])+1
+	var role:=str(p["preferred_role"]) if rng.randf()<0.7 else str(Roles.ROLES[rng.randi_range(0,4)])
+	var intensity:=ControllerRules.training_factor(p)
+	var credit:=Attributes.train_npc(p,role,intensity,day)
+	if credit>0.0: Roles.train(p,role,0.9*Attributes.practice_quality(p)*intensity*credit/float(Attributes.SOURCE_UNITS["ROLE"]))
+	Form.npc_training_load(p,day)
+	AdaptiveTraining.practice(p,day,30)
+
+static func _add_slot(slots: Dictionary,minute: int,id: String) -> void:
+	var key:=str(minute)
+	if not slots.has(key): slots[key]=[]
+	slots[key].append(id)
+
+static func personal_boundaries(c: Dictionary,day: int) -> Array:
+	var s: Dictionary=c.get("living_world",{})
+	if int(s.get("personal_clock_day",Activity.LifeTime.NONE))!=day: return []
+	var result: Array=[]
+	for key in ["sleep_slots","training_slots"]:
+		for minute in s.get(key,{}):
+			if not int(minute) in result: result.append(int(minute))
+	return result
+
+static func advance_personal(c: Dictionary,day: int,minute: int,excluded: Array=[],tree: SceneTree=null) -> void:
+	var s: Dictionary=c.get("living_world",{})
+	if int(s.get("personal_clock_day",Activity.LifeTime.NONE))!=day: return
+	var key:=str(minute)
+	var sleeping: Dictionary=s.get("sleep_slots",{})
+	var training: Dictionary=s.get("training_slots",{})
+	if not sleeping.has(key) and not training.has(key): return
+	var by_id:=index(c)
+	var busy:=Activity.faceit_busy_index(c)
+	for id in excluded: busy[str(id)]=true
+	var at:=Activity.LifeTime.stamp(day,minute)
+	var started:=Time.get_ticks_usec()
+	var sleepers: Array=sleeping.get(key,[])
+	while not sleepers.is_empty():
+		var id:=str(sleepers.pop_back())
+		var p: Dictionary=by_id.get(id,{})
+		if p.is_empty(): continue
+		var ledger:=Activity.ledger(p)
+		var start:=int(ledger.get("sleep_plan_start",at))
+		start=maxi(start,Activity.LifeTime.latest_end(p))
+		for field in ["last_end","aim_until","aim_cup_until"]:
+			start=maxi(start,int(ledger.get(field,Activity.LifeTime.NONE)))
+		start=maxi(start,int(p.get("dm_last_end",Activity.LifeTime.NONE)))
+		var minutes:=mini(Form.npc_sleep_target(p,day),maxi(0,at-start))
+		if busy.has(id) or Activity.dm_busy(c,id,day,minute) or Activity.aim_busy(p,day,minute): minutes=0
+		Form.npc_sleep(p,day,minutes)
+		if minutes>0: Activity.LifeTime.reserve(p,day,minute-minutes,minutes,"SLEEPING")
+		if tree!=null and Time.get_ticks_usec()-started>=8000:
+			await tree.process_frame
+			started=Time.get_ticks_usec()
+	sleeping.erase(key)
+	var trainees: Array=training.get(key,[])
+	while not trainees.is_empty():
+		var id:=str(trainees.pop_back())
+		var p: Dictionary=by_id.get(id,{})
+		if p.is_empty(): continue
+		var ledger:=Activity.ledger(p)
+		ledger.erase("training_plan_day")
+		ledger.erase("training_plan_minute")
+		if busy.has(id) or Activity.dm_busy(c,id,day,minute) or Activity.aim_busy(p,day,minute) or Activity.personal_busy(p,day,minute): continue
+		var status:=Activity.routine_status(c,p,day,minute)
+		if not status in ["ONLINE","OFFLINE","TRAINING"] or not Activity.commitment(c,p,day,minute+29).is_empty(): continue
+		Activity.recover_break(p,day,minute)
+		_train_person(p,day,_rng("individual-practice/%d/%s"%[day,id]))
+		Activity.reserve_activity(p,day,minute,Activity.LifeTime.TRAIN_MINUTES,"TRAINING")
+		p["skill"]=Attributes.overall(Attributes.ensure(p))
+		if tree!=null and Time.get_ticks_usec()-started>=8000:
+			await tree.process_frame
+			started=Time.get_ticks_usec()
+	training.erase(key)
+
+static func advance_mix_fixtures(c: Dictionary,day: int,excluded: Array=[],tree: SceneTree=null) -> void:
+	var s: Dictionary=c.get("living_world",{})
+	if int(s.get("mix_fixture_pending_day",Activity.LifeTime.NONE))!=day: return
+	# Consume the actual appointment once. Old saves with no pending marker
+	# already settled their weekend matches at the old daily boundary.
+	s.erase("mix_fixture_pending_day")
+	if tree!=null: await _mix_fixtures(s,index(c),day,_rng("mix-fixtures/%d"%day),c,tree,true,excluded)
+	else: _mix_fixtures(s,index(c),day,_rng("mix-fixtures/%d"%day),c,null,true,excluded)
+
+static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree = null, clocked: bool=false) -> void:
 	var s := ensure(c)
 	Market.state(c)
 	if day <= int(s["last_day"]):
 		return
+	if clocked:
+		s["personal_clock_day"]=day
+		s["sleep_slots"]={}
+		s["training_slots"]={}
+		if Activity.weekend(day): s["mix_fixture_pending_day"]=day
+		else: s.erase("mix_fixture_pending_day")
 	var rng := _rng("career-day-%d" % day)
 	var injury_seed := Injuries.seed_for(c)
 	var by_id := index(c)
@@ -502,7 +596,14 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 				"INJURY": _note(s,p,day,"%s: %s (%d дн. до полного восстановления)." % [p["name"],Injuries.title(e,true),int(e["end"])-day])
 				"RETURNED": _note(s,p,day,"%s вернулся к игре после травмы, восстановление продолжается." % p["name"])
 				"RECOVERED": _note(s,p,day,"%s полностью восстановился после травмы." % p["name"])
-		Form.npc_sleep(p,day)
+		if clocked:
+			var window:=Activity.sleep_window(p,day)
+			var ledger:=Activity.ledger(p)
+			ledger["sleep_plan_day"]=day
+			ledger["sleep_plan_start"]=Activity.LifeTime.stamp(day,window.x)
+			ledger["sleep_plan_end"]=Activity.LifeTime.stamp(day,window.y)
+			_add_slot(s["sleep_slots"],window.y,str(p["id"]))
+		else: Form.npc_sleep(p,day)
 		AdaptiveTraining.daily(p,day)
 		var life: Dictionary = p["career_life"]
 		age(p, day)
@@ -512,15 +613,15 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 		life["talent"] = Attributes.talent_rate(development)
 		if not Attributes.prospect_kind(p).is_empty(): Chronicle.phase(p,day,Attributes.prospect_phase(p,day))
 		Attributes.prospect_daily_decay(p,day)
-		if Activity.training_today(c,p,day) and float(Form.ensure(p)["fatigue"]) < 60.0 and not occupied.has(str(p["id"])):
-			life["training"] = int(life["training"]) + 1
-			var role := str(p["preferred_role"]) if rng.randf() < 0.7 else str(Roles.ROLES[rng.randi_range(0, 4)])
-			var intensity := ControllerRules.training_factor(p)
-			var credit := Attributes.train_npc(p,role,intensity,day)
-			if credit>0.0:
-				Roles.train(p,role,0.9*Attributes.practice_quality(p)*intensity*credit/float(Attributes.SOURCE_UNITS["ROLE"]))
-			Form.npc_training_load(p,day)
-			AdaptiveTraining.practice(p,day,30)
+		if clocked:
+			var minute:=Activity.training_plan_minute(p,day)
+			if minute>=0:
+				var ledger:=Activity.ledger(p)
+				ledger["training_plan_day"]=day
+				ledger["training_plan_minute"]=minute
+				_add_slot(s["training_slots"],minute,str(p["id"]))
+		elif Activity.training_today(c,p,day) and float(Form.ensure(p)["fatigue"])<60.0 and not occupied.has(str(p["id"])):
+			_train_person(p,day,rng)
 		Roles.age_roles(p,day)
 		p["skill"] = Attributes.overall(development)
 		if Special.is_identity(str(p["id"])):
@@ -561,7 +662,7 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 		Schema.prune_npc_contacts(by_id)
 	if Activity.weekday(day)==6:
 		_review_mixes(s, by_id, day, rng, c)
-	if Activity.weekend(day):
+	if Activity.weekend(day) and not clocked:
 		if tree!=null:
 			await _mix_fixtures(s,by_id,day,rng,c,tree)
 		else:
