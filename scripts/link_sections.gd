@@ -808,6 +808,37 @@ static func _identity_account(ui,parent: Control,slot: String,account: Dictionar
 		open_profile.disabled=open_profile.disabled or _link_busy(ui)
 
 # Read only the public primary account and the canonical person, never an alias.
+# The current viewer explicitly chooses which owned account to disclose to
+# the already opened LINK person. No FACEIT friendship is inferred.
+static func _share_account(ui,slot: String,uid: String,recipient: String,disclose: bool) -> void:
+	if _link_busy(ui) or ui.active_page!="SOCIAL" or ui.social_tab!="LINK_PROFILE" or str(ui.get_meta("link_public_identity","you"))!=recipient: return
+	if disclose and not ui._faceit_can_resume(): return
+	if LinkConnections.share_own(ui.career,slot,uid,recipient,disclose):
+		ui._save_faceit_social()
+
+static func _disclosure_card(ui,parent: Control,recipient: String,nickname: String) -> void:
+	var c: Dictionary=ui.career
+	var state := Accounts.state(c)
+	var recipient_uid := LinkConnections.recipient_uid(c,recipient)
+	if recipient_uid.is_empty(): return
+	var box: VBoxContainer=null
+	for slot in state["own"]:
+		var account: Dictionary=state["own"][slot]
+		var uid := str(account.get("account_uid",""))
+		var grants: Variant=account.get("link_disclosure",{})
+		var shared: bool=grants is Dictionary and grants.get(recipient_uid)==uid
+		var can_share := str(state.get("active",""))==str(slot) and bool(state.get("signed_in",false)) and _link_connected(c,str(slot))
+		if not shared and not can_share: continue
+		if box==null:
+			box=_identity_card(parent,PURPLE)
+			box.name="LinkSelectiveDisclosure"
+			label(box,loc(ui,"Выборочное раскрытие","Selective disclosure"),18,INK)
+			label(box,loc(ui,"Разреши только этому пользователю увидеть связь с выбранным FACEIT-аккаунтом. Остальные связи не публикуются.","Allow only this LINK user to see the selected FACEIT connection. Other accounts stay private."),13,MUTED)
+		var caption := str(account.get("name","FACEIT"))
+		var action := button(ui,box,loc(ui,"Отозвать доступ: ","Revoke access: ")+caption if shared else loc(ui,"Раскрыть для ","Share with ")+nickname+" · "+caption,_share_account.bind(ui,str(slot),uid,recipient,not shared),PURPLE)
+		action.name="LinkDisclosure_"+str(slot)
+		action.disabled=action.disabled or _link_busy(ui) or (not shared and not can_share)
+
 static func public_identity_name(person: Dictionary) -> String:
 	return LinkIdentity.npc_name(person)
 
@@ -871,6 +902,7 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	if not role in RoleUI.ROLES: role=str(person.get("preferred_role",""))
 	var role_value:=_identity_metric(facts,loc(ui,"РОЛЬ","ROLE"),RoleUI.title(role,language=="ru") if role in RoleUI.ROLES else "—",RoleUI.ink(role))
 	role_value.name="LinkPublicRole"
+	_disclosure_card(ui,parent,id,nickname)
 	label(parent,loc(ui,"Игровые площадки","Gaming platforms"),22,INK)
 	label(parent,loc(ui,"Рейтинги и история каждой площадки учитываются отдельно.","Ratings and history are tracked separately on each platform."),13,MUTED)
 	var cards := _responsive_columns(ui,parent,1140.0,10)
@@ -880,7 +912,7 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	other_modes.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	other_modes.add_theme_constant_override("separation",10)
 	cards.add_child(other_modes)
-	if LinkConnections.public_npc(ui.career,p):
+	if LinkConnections.npc_visible(ui.career,p,"you"):
 		var face_rating: Variant=p.get("elo",null)
 		var rating_row := HBoxContainer.new()
 		face.add_child(rating_row)
@@ -899,7 +931,7 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 		label(face,loc(ui,"FACEIT не привязан","FACEIT not linked"),14,MUTED)
 	_mode_connections(ui,other_modes,id,p)
 	_activity_feed(ui,parent,id,p)
-	if LinkConnections.public_npc(ui.career,p) and Accounts.signed_in(ui.career): _guide_personal(ui,parent,id)
+	if LinkConnections.npc_visible(ui.career,p,"you") and Accounts.signed_in(ui.career): _guide_personal(ui,parent,id)
 	var bio_data: Dictionary=load("res://scripts/player_bio.gd").describe(p,str(ui.ui_language))
 	var bio_text := str(bio_data.get("text","")).strip_edges()
 	if not bio_text.is_empty() and str(bio_data.get("kind",""))!="PRIVATE":
