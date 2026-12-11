@@ -78,7 +78,10 @@ static func build(ui) -> void:
 		event_details.name="TournamentEventDetails_"+str(e.get("edition",0))
 		event_details.disabled=ui.match_busy or ui.activity_busy or ui.planner_running or ui.role_selecting or ui.room_open or ui.dm_waiting
 		event_details.tooltip_text="Открыть сохранённую сетку, матчи и составы"
-		TeamBackdrops.button(event_details,str(e.get("champion",e.get("teams",[""])[0] if not e.get("teams",[]).is_empty() else "")))
+		var event_brand:=str(e.get("champion",""))
+		var event_teams: Array=e.get("teams",[])
+		if event_brand.is_empty() and not event_teams.is_empty(): event_brand=str(event_teams[0])
+		if not event_brand.is_empty(): TeamBackdrops.button(event_details,event_brand)
 		card.add_child(event_details)
 		for tag in Cups.standings(e):
 			var team := Pro.team(tag,c)
