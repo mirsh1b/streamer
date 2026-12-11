@@ -271,10 +271,55 @@ static func distribution(c: Dictionary, day: int) -> Dictionary:
 	var s := state(c)
 	return {"day":day,"population":players.size(),"mean_ovr":snappedf(sum/maxi(1,players.size()),0.01),"bands":counts,"under_21":youth,"generated":generated,"retired":int(s["retired_count"]),"born":int(s["newcomers"]),"pending":s["pending_retirements_v2"].size()}
 
+# Restore ScreaM from the retired archive when upgrading an existing save.
+# The replacement NPC remains active; no existing career or FACEIT Elo is discarded.
+static func _restore_scream_prime(c: Dictionary,day: int,s: Dictionary) -> void:
+	const SCREAM_ID := "npc_0319"
+	var retired: Dictionary=s.get("retired",{}) if s.get("retired",{}) is Dictionary else {}
+	if not retired.has(SCREAM_ID):
+		return
+	var players: Array=c.get("faceit_players",[])
+	for active in players:
+		if active is Dictionary and Accounts.owner_id(str(active.get("id","")))==SCREAM_ID:
+			retired.erase(SCREAM_ID)
+			s["retired"]=retired
+			return
+	var p: Dictionary=retired[SCREAM_ID].duplicate(true)
+	var restored_elo := int(p.get("elo",0))
+	var account_state := Accounts.state(c)
+	var aliases: Dictionary=s.get("retired_aliases",{}) if s.get("retired_aliases",{}) is Dictionary else {}
+	for alias_id in aliases.keys():
+		var alias: Dictionary=aliases[alias_id] if aliases[alias_id] is Dictionary else {}
+		if Accounts.owner_id(str(alias.get("owner","")))==SCREAM_ID:
+			account_state["npc"][str(alias_id)]=alias.duplicate(true)
+			restored_elo+=int(alias.get("elo",0))
+			aliases.erase(alias_id)
+	s["retired_aliases"]=aliases
+	p.erase("retired_day")
+	p.erase("retirement_reason")
+	p["day"]=day
+	p["population_slot"]=players.size()
+	var life: Dictionary=p.get("career_life",{}) if p.get("career_life",{}) is Dictionary else {}
+	life["club"]=""
+	life["mix"]=""
+	life["offer"]={}
+	p["career_life"]=life
+	Attributes.ensure(p,SCREAM_ID,false)
+	Attributes.sync_age(p,day,false)
+	p["skill"]=float(p.get("development",{}).get("attributes",{}).values().reduce(func(total,value): return total+float(value),0.0))/10.0
+	players.append(p)
+	c["faceit_players"]=players
+	retired.erase(SCREAM_ID)
+	s["retired"]=retired
+	s["retired_count"]=maxi(0,int(s.get("retired_count",0))-1)
+	s["elo_removed"]=maxi(0,int(s.get("elo_removed",0))-restored_elo)
+	_news(c,p,day,"%s вернулся в активную карьеру в своей прайм-версии."%str(p.get("name","ScreaM")),"CAREER_RETURN")
+
 # Decisions survive busy sessions and reloads. The same 12-per-28-day budget
 # remains; a delayed player does not consume another retirement RNG draw.
 static func review(c: Dictionary, day: int, excluded: Array = []) -> int:
 	var s := state(c)
+	_restore_scream_prime(c,day,s)
 	var pending: Dictionary=s["pending_retirements_v2"]
 	var scheduled := day%REVIEW_INTERVAL==0 and day>int(s["last_review"])
 	if not scheduled and (pending.is_empty() or int(s["review_replacements_v2"])>=MAX_REPLACEMENTS):
