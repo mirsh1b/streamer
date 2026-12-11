@@ -347,14 +347,43 @@ static func _review_mixes(s: Dictionary, by_id: Dictionary, day: int, rng: Rando
 	for id in s["mixes"].keys():
 		var mix: Dictionary = s["mixes"][id]
 		var members: Array = mix["roster"]
-		if members.size() != 5 or not members.all(func(member: Variant) -> bool: return by_id.has(member)) or (day - int(mix["created"]) >= 21 and rng.randf() < 0.10):
+		var registered:=false
+		for entry in c.get("pro_career",{}).get("amateur_circuit",{}).get("event",{}).get("teams",[]):
+			if str(entry.get("key",""))==str(id): registered=true; break
+		if registered: continue
+		if members.size()==4 and not mix.has("vacant_since"): mix["vacant_since"]=day
+		if members.size()<4 or not members.all(func(member: Variant) -> bool: return by_id.has(member)) or (members.size()==5 and day-int(mix["created"])>=21 and rng.randf()<0.10):
 			_dissolve(s, by_id, str(id), day)
-	if s["mixes"].size() >= MAX_MIXES:
-		return
 	var player_team: Dictionary = c.get("pro_career",{}).get("amateur",{})
 	var player_roster: Array = player_team.get("roster",[]) if c.get("pro_career",{}).get("contract",{}).is_empty() and not bool(player_team.get("archived",false)) else []
 	var free: Array = by_id.values().filter(func(p: Dictionary) -> bool: return not p["id"] in player_roster and str(p.get("npc_category",""))!="ATHLETE" and not Special.is_identity(str(p["id"])) and str(p["career_life"]["club"]).is_empty() and str(p["career_life"]["mix"]).is_empty() and p["career_life"]["offer"].is_empty())
-	if free.size() < 5:
+	# Open vacancies for at least a week. NPCs use the same rating compatibility
+	# as applications and do not recruit a player from another roster.
+	for key in s["mixes"].keys():
+		var mix: Dictionary=s["mixes"][key]
+		if mix["roster"].size()!=4 or day-int(mix.get("vacant_since",day))<7: continue
+		var locked:=false
+		for entry in c.get("pro_career",{}).get("amateur_circuit",{}).get("event",{}).get("teams",[]):
+			if str(entry.get("key",""))==str(key): locked=true; break
+		if locked: continue
+		var captain: Dictionary=by_id.get(mix["roster"][0],{})
+		if captain.is_empty(): continue
+		var best: Dictionary={}
+		var score: float=-INF
+		for candidate in free:
+			var gap:=absf(float(candidate["elo"])-float(captain["elo"]))
+			if gap>350.0: continue
+			var value:=float(captain["career_life"]["relations"].get(candidate["id"],0))*100.0-gap
+			if value>score: best=candidate; score=value
+		if not best.is_empty():
+			mix["roster"].append(best["id"])
+			best["career_life"]["mix"]=str(key)
+			mix.erase("vacant_since")
+			free.erase(best)
+			_note(s,best,day,"Joined %s."%mix["name"])
+		elif day-int(mix.get("vacant_since",day))>=21:
+			_dissolve(s,by_id,str(key),day)
+	if free.size() < 5 or s["mixes"].size()>=MAX_MIXES:
 		return
 	for attempt in range(3):
 		if s["mixes"].size() >= MAX_MIXES or free.size() < 5:
@@ -397,9 +426,9 @@ static func _mix_fixtures(s: Dictionary, by_id: Dictionary, day: int, rng: Rando
 		var aa: Array = []
 		var bb: Array = []
 		for id in a["roster"]:
-			aa.append(by_id[id])
+			if by_id.has(id): aa.append(by_id[id])
 		for id in b["roster"]:
-			bb.append(by_id[id])
+			if by_id.has(id): bb.append(by_id[id])
 		if aa.size() != 5 or bb.size() != 5:
 			continue
 		# An amateur mix without a healthy five skips this fixture.

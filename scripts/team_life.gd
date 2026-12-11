@@ -1,0 +1,256 @@
+extends RefCounted
+# Sessions use the common calendar and real match engine, never ranked Elo or official results.
+const A = preload("res://scripts/faceit_accounts.gd")
+const Attr = preload("res://scripts/player_attributes.gd")
+const Roles = preload("res://scripts/role_system.gd")
+const Form = preload("res://scripts/player_form.gd")
+const Chemistry = preload("res://scripts/team_chemistry.gd")
+const Injuries = preload("res://scripts/player_injuries.gd")
+const Adaptive = preload("res://scripts/npc_training_plan.gd")
+const Dates = preload("res://scripts/career_dates.gd")
+const TIME := 1080
+
+static func state(c: Dictionary) -> Dictionary:
+	if not c.get("team_life") is Dictionary: c["team_life"]={}
+	var s: Dictionary=c["team_life"]
+	if not s.get("plan") is Dictionary: s["plan"]={}
+	if not s.get("teams") is Dictionary: s["teams"]={}
+	return s
+
+static func own_key(c: Dictionary) -> String:
+	var p: Dictionary=c.get("pro_career",{})
+	if not p.get("contract",{}).is_empty(): return str(p["contract"]["tag"])
+	var a: Dictionary=p.get("amateur",{})
+	if a.is_empty() or bool(a.get("archived",false)): return ""
+	return str(a.get("origin_mix","player/%d/%s"%[int(a.get("created",1)),str(a.get("name",""))]))
+
+static func summary(c: Dictionary,key: String) -> Dictionary:
+	return state(c)["teams"].get(key,{})
+
+static func scheduled(c: Dictionary,day: int) -> String:
+	var p: Dictionary=state(c)["plan"]
+	if int(p.get("day",0))!=day or bool(p.get("settled",false)): return ""
+	for session in p.get("sessions",[]):
+		for team in session["teams"]:
+			if "you" in team["ids"]: return str(session["kind"])
+	return ""
+
+static func appointment(c: Dictionary,key: String,day: int) -> Dictionary:
+	var p: Dictionary=state(c)["plan"]
+	if int(p.get("day",0))!=day or bool(p.get("settled",false)): return {}
+	for session in p.get("sessions",[]):
+		if session["teams"].any(func(t):return t["key"]==key): return session
+	return {}
+
+static func reserved(c: Dictionary,id: String,day: int,minute: int,background: bool=false) -> bool:
+	var plan: Dictionary=c.get("team_life",{}).get("plan",{})
+	return int(plan.get("day",0))==day and (background or (minute>=TIME-90 and minute<int(plan.get("ends",{}).get(id,TIME+90)))) and plan.get("reserved",{}).has(id)
+
+# An agreed team appointment is not a request to enter the ranked queue.
+# Real obligations and recovery still win; queue preference/limits do not
+# turn an otherwise free evening into an automatic cancellation.
+static func available(c: Dictionary,p: Dictionary,day: int) -> bool:
+	var activity=load("res://scripts/npc_activity.gd")
+	if p.is_empty() or activity.personal_busy(p,day,TIME) or activity.dm_busy(c,str(p.get("id","")),day,TIME): return false
+	var status: String=activity.routine_status(c,p,day,TIME,false,false,true)
+	if not status in ["ONLINE","OFFLINE","FACEIT LIMIT REACHED","WEEKLY FACEIT LIMIT"]: return false
+	var life: Dictionary=p.get("career_life",{})
+	if str(life.get("club","" )).is_empty() and not str(life.get("mix","" )).is_empty():
+		# Membership alone must not erase a person's school or work schedule.
+		var personal:=p.duplicate()
+		personal["career_life"]=life.duplicate()
+		personal["career_life"]["mix"]=""
+		var personal_status: String=activity.routine_status(c,personal,day,TIME,false,false,true)
+		if personal_status in ["AT WORK","AT SCHOOL","SLEEPING","STREAMING"]: return false
+	return true
+
+static func entry(c: Dictionary,key: String,tier: String,lineup: Array,day: int) -> Dictionary:
+	if lineup.size()!=5: return {}
+	var ids: Array=[]
+	var roles: Dictionary={}
+	for snapshot in lineup:
+		var id:=str(snapshot["id"])
+		if id in ids or bool(snapshot.get("medical_standin",false)): return {}
+		ids.append(id)
+		roles[id]=str(snapshot.get("role",snapshot.get("preferred_role","ENTRY")))
+		if id=="you":
+			if Injuries.blocked(c,day): return {}
+			continue
+		var p:=A.owner(c,id)
+		if not available(c,p,day): return {}
+	return {"key":key,"tier":tier,"ids":ids,"roles":roles}
+
+# Tuesday/Thursday are preferred; Wednesday/Friday retry a missed session.
+# A retry never grants a second successful session of the same kind that week.
+static func completed_this_week(c: Dictionary,key: String,day: int,kind: String) -> bool:
+	for event in summary(c,key).get("history",[]):
+		if Dates.week(int(event.get("day",0)))!=Dates.week(day): continue
+		if event.get("kind","")==kind: return true
+	return false
+
+static func plan(c: Dictionary,day: int) -> void:
+	var s:=state(c)
+	if int(s["plan"].get("day",0))==day: return
+	var p: Dictionary={"day":day,"sessions":[],"reserved":{},"ends":{},"settled":false}
+	s["plan"]=p
+	var activity=load("res://scripts/npc_activity.gd")
+	var weekday: int=activity.weekday(day)
+	if not weekday in [1,2,3,4]: return
+	var kind: String="TRAIN" if weekday<=2 else "SCRIM"
+	var circuit=load("res://scripts/amateur_circuit.gd")
+	var market=load("res://scripts/club_market.gd")
+	var pro: Dictionary=c.get("pro_career",{})
+	var deal: Dictionary=pro.get("contract",{})
+	var buckets: Dictionary={"AMATEUR":[],"T3":[],"T2":[],"T1":[]}
+	var a: Dictionary=pro.get("amateur",{})
+	if deal.is_empty() and not a.is_empty() and not bool(a.get("archived",false)) and circuit.player_reserve(c,day)==0:
+		var e:=entry(c,own_key(c),"AMATEUR",circuit.lineup(c,{"key":"player","roster":["you"]+a["roster"]},day,false),day)
+		if not e.is_empty(): buckets["AMATEUR"].append(e)
+	for key in c.get("living_world",{}).get("mixes",{}):
+		var mix: Dictionary=c["living_world"]["mixes"][key]
+		var e:=entry(c,str(key),"AMATEUR",circuit.lineup(c,{"key":key,"roster":mix["roster"]},day,false),day)
+		if not e.is_empty(): buckets["AMATEUR"].append(e)
+	for tag in market.state(c)["clubs"]:
+		var club: Dictionary=market.club(c,str(tag))
+		var tier: String=["T3","T2","T1"][int(club["tier"])]
+		var human:=str(deal.get("tag",""))==str(tag) and int(pro.get("bench_since",0))==0
+		var e:=entry(c,str(tag),tier,market.lineup(c,str(tag),human),day)
+		if not e.is_empty(): buckets[tier].append(e)
+	var used: Dictionary={}
+	for tier in buckets:
+		var teams: Array=buckets[tier].filter(func(t):return not completed_this_week(c,str(t["key"]),day,kind))
+		# Stable rotation prevents the same opponent each week.
+		teams.sort_custom(func(x,y): return str(x["key"])<str(y["key"]))
+		if not teams.is_empty():
+			var offset:=posmod(floori(float(day)/7.0),teams.size())
+			teams=teams.slice(offset)+teams.slice(0,offset)
+		var step:=2 if kind=="SCRIM" else 1
+		for i in range(0,teams.size(),step):
+			var pair: Array=teams.slice(i,mini(i+step,teams.size()))
+			if kind=="SCRIM" and pair.size()!=2: continue
+			var ids: Array=[]
+			for team in pair: ids.append_array(team["ids"])
+			if ids.any(func(id):return used.has(id)): continue
+			for id in ids:
+				used[id]=true
+				if id!="you":
+					p["reserved"][id]=true
+					p["ends"][id]=TIME+(60 if pair.size()==2 else 90)
+			p["sessions"].append({"kind":kind,"teams":pair})
+
+static func lineup(c: Dictionary,t: Dictionary,day: int,live: Array) -> Array:
+	var world=load("res://scripts/faceit_world.gd")
+	var activity=load("res://scripts/npc_activity.gd")
+	var result: Array=[]
+	var key:=str(t["key"])
+	var own:=own_key(c)
+	for raw in t["ids"]:
+		var id:=str(raw)
+		var p: Dictionary=c if id=="you" else A.owner(c,id)
+		if p.is_empty() or Injuries.blocked(p,day) or p.has("retired_day") or float(Form.ensure(p)["fatigue"])>=60.0: return []
+		if id=="you":
+			if own!=key: return []
+			if t["tier"]!="AMATEUR" and int(c.get("pro_career",{}).get("bench_since",0))>0: return []
+			if t["tier"]=="AMATEUR" and not load("res://scripts/amateur_roster.gd").match_reason(c).is_empty(): return []
+			p=world.player_profile(c)
+		else:
+			if id in live or activity.dm_busy(c,id,day,TIME) or activity.aim_busy(p,day,TIME): return []
+			if not available(c,p,day): return []
+			var life: Dictionary=p.get("career_life",{})
+			if t["tier"]=="AMATEUR":
+				if not str(life.get("club","")).is_empty(): return []
+				if "you" in t["ids"]:
+					if not id in c.get("pro_career",{}).get("amateur",{}).get("roster",[]): return []
+				elif str(life.get("mix",""))!=key: return []
+			elif str(life.get("club",""))!=key: return []
+		var snapshot:=p.duplicate(true)
+		if id=="you":
+			snapshot["elo"]=int(A.primary(c,"elo",650))
+			snapshot["account_id"]="main"
+		snapshot["role"]=t["roles"][id]
+		result.append(snapshot)
+	return result
+
+static func remember(c: Dictionary,t: Dictionary,day: int,kind: String,detail: String,report: Dictionary={}) -> void:
+	var teams: Dictionary=state(c)["teams"]
+	var key:=str(t["key"])
+	var log: Dictionary=teams.get(key,{"training":0,"scrims":0,"missed":0,"history":[]})
+	var counter: String="training" if kind=="TRAIN" else "scrims" if kind=="SCRIM" else "missed"
+	log[counter]=int(log[counter])+1
+	var event: Dictionary={"day":day,"kind":kind,"detail":detail}
+	if not report.is_empty(): event["report"]=report
+	log["history"].push_front(event)
+	if log["history"].size()>20: log["history"].pop_back()
+	teams[key]=log
+
+# Store one compact, side-correct result; no ranked or official statistics.
+static func scrim_report(result: Dictionary,side: int,opponent: String) -> Dictionary:
+	var board: Array=[]
+	for r in result.get("scoreboard",[]):
+		if int(r.get("team",-1))!=side: continue
+		board.append({"id":str(r["id"]),"name":str(r["name"]),"rating":float(r["rating"]),"kills":int(r["kills"]),"deaths":int(r["deaths"])})
+	board.sort_custom(func(a,b):return float(a["rating"])>float(b["rating"]))
+	return {"map":str(result["map"]),"opponent":opponent,"won":bool(result["won"])==(side==0),"own":int(result["our_score"] if side==0 else result["enemy_score"]),"enemy":int(result["enemy_score"] if side==0 else result["our_score"]),"board":board}
+
+static func advance(c: Dictionary,day: int,allow_human: bool,tree: SceneTree=null) -> Dictionary:
+	var p: Dictionary=state(c)["plan"]
+	if int(p.get("day",0))!=day or bool(p.get("settled",false)): return {}
+	p["settled"]=true
+	var world=load("res://scripts/faceit_world.gd")
+	var live: Array=world.live_ids(c)
+	var human_result: Dictionary={}
+	for session in p["sessions"]:
+		if tree!=null: await tree.process_frame
+		var teams: Array=session["teams"]
+		var lineups: Array=[]
+		var blocked:=false
+		var human:=false
+		for t in teams:
+			var includes: bool="you" in t["ids"]
+			human=human or includes
+			var members:=lineup(c,t,day,live) if not includes or allow_human else []
+			if members.size()!=5: blocked=true
+			lineups.append(members)
+		if blocked:
+			for t in teams:
+				remember(c,t,day,"MISSED","Roster unavailable")
+				for id in t["ids"]: p["reserved"].erase(id)
+			continue
+		if session["kind"]=="TRAIN":
+			for t in teams:
+				for id in t["ids"]:
+					var person: Dictionary=c if id=="you" else A.owner(c,str(id))
+					var role:=str(t["roles"][id])
+					for n in range(3):
+						var credit:=Attr.train_npc(person,role,1.0,day)
+						if credit>0.0: Roles.train(Roles.player_data(c) if id=="you" else person,role,0.9*Attr.practice_quality(person)*credit/float(Attr.SOURCE_UNITS["ROLE"]))
+					Form.update(person,"TRAIN",day,1.0,false,24,id!="you",480,90)
+					Adaptive.practice(person,day,90)
+				remember(c,t,day,"TRAIN","90 min")
+			if human: human_result={"kind":"TRAIN","minutes":90}
+		else:
+			var ours: Array=lineups[0]
+			var theirs: Array=lineups[1]
+			# The real match engine expects the human on side zero.
+			if "you" in teams[1]["ids"]:
+				var swap:=ours; ours=theirs; theirs=swap
+				teams=[teams[1],teams[0]]
+			var seed:=posmod((str(teams[0]["key"])+"/"+str(teams[1]["key"])+"/"+str(day)).hash(),2147483647)
+			var map_name: String=Attr.MAPS[posmod(seed,Attr.MAPS.size())]
+			var lobby: Dictionary={"ours":ours,"theirs":theirs,"our_avg":load("res://scripts/amateur_circuit.gd").average(ours),"enemy_avg":load("res://scripts/amateur_circuit.gd").average(theirs),"chemistry_official":true}
+			if teams[0]["tier"]!="AMATEUR": lobby["pro_tier"]=teams[0]["tier"]
+			load("res://scripts/club_market.gd").prepare_lobby(lobby,map_name)
+			Chemistry.freeze(c,lobby,day)
+			var result: Dictionary=load("res://scripts/match_simulator.gd").new().simulate_match(c if human else {},map_name,seed,lobby)
+			for row in result["scoreboard"]:
+				var id:=str(row["id"])
+				var person: Dictionary=c if id=="you" else A.owner(c,id)
+				var won: bool=bool(result["won"])==(int(row["team"])==0)
+				Attr.practice(person,map_name,str(row["role"]),float(row["rating"]),id!="you","TEAM",result["rounds"].size(),day)
+				Roles.experience(Roles.player_data(c) if id=="you" else person,str(row["role"]),0.35)
+				Form.update(person,"MATCH",day,float(row["rating"]),won,result["rounds"].size(),id!="you")
+			Chemistry.record(c,result,day)
+			remember(c,teams[0],day,"SCRIM","%s · %d:%d"%[map_name,result["our_score"],result["enemy_score"]],scrim_report(result,0,str(teams[1]["key"])))
+			remember(c,teams[1],day,"SCRIM","%s · %d:%d"%[map_name,result["enemy_score"],result["our_score"]],scrim_report(result,1,str(teams[0]["key"])))
+			if human: human_result={"kind":"SCRIM","minutes":60,"map":map_name,"score":"%d:%d"%[result["our_score"],result["enemy_score"]]}
+	return human_result

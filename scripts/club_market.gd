@@ -590,6 +590,8 @@ static func advance(c: Dictionary, through_day: int = -1, tree: SceneTree = null
 			_post_club(b,"operations",-OPERATIONS[tier],day)
 			_post_club(b,"wages",-wages,day)
 		if day-int(s["last_market"]) >= 7:
+			var group_market: bool=day==int(c["day"]) and not bool(c.get("_world_generation_active",false))
+			if group_market: load("res://scripts/team_promotion.gd").market_review(c,day)
 			if tree != null:
 				await _market_day(c,day,index,tree)
 				slice_started = Time.get_ticks_usec()
@@ -597,6 +599,7 @@ static func advance(c: Dictionary, through_day: int = -1, tree: SceneTree = null
 				_market_day(c,day,index)
 			_sync_life(c,s,day,index)
 			s["last_market"] = day
+			if group_market: load("res://scripts/team_promotion.gd").offer_human(c,day)
 		s["last_day"] = day
 
 # Living World remains the source of player relationships and career history.
@@ -651,8 +654,9 @@ static func _sync_life(c: Dictionary, s: Dictionary, day: int, known_players: Di
 	for mix_id in moved:
 		if not life["mixes"].has(mix_id):
 			continue
-		for member in life["mixes"][mix_id]["roster"]:
-			if index.has(member):
-				index[member]["career_life"]["mix"] = ""
-		life["mixes"].erase(mix_id)
-		life["disbanded"] = int(life["disbanded"])+1
+		var mix: Dictionary=life["mixes"][mix_id]
+		for member in mix["roster"].duplicate():
+			if not assigned.has(str(member)): continue
+			mix["roster"].erase(member)
+			if index.has(member): index[member]["career_life"]["mix"] = ""
+		mix["vacant_since"]=day

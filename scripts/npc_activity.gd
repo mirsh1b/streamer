@@ -452,7 +452,7 @@ static func regular_fixtures(c: Dictionary,day: int) -> Array:
 				fixtures.append({"tag":str(tag),"opponent":other,"tier":tier})
 	return fixtures
 
-static func commitment(c: Dictionary, p: Dictionary, day: int, minute: int = 0, background: bool = false) -> String:
+static func commitment(c: Dictionary, p: Dictionary, day: int, minute: int = 0, background: bool = false, ignore_team_reservation: bool = false) -> String:
 	if Injuries.blocked(p,day):
 		return "INJURED"
 	if Athlete.is_athlete(p):
@@ -470,6 +470,8 @@ static func commitment(c: Dictionary, p: Dictionary, day: int, minute: int = 0, 
 	if club.is_empty() and int(event.get("day",-1))==day and reserved.has(id) and str(p.get("career_life",{}).get("mix",""))==str(reserved[id]): return "TEAM MATCH DAY"
 	if amateur_day(p,day):
 		return "TEAM MATCH DAY"
+	var team_plan: Dictionary=c.get("team_life",{}).get("plan",{})
+	if not ignore_team_reservation and int(team_plan.get("day",0))==day and (background or (minute>=990 and minute<int(team_plan.get("ends",{}).get(id,1170)))) and team_plan.get("reserved",{}).has(id): return "TEAM PRACTICE"
 	if not background and minute>=21*60:
 		if club_day(c,p,day+1):
 			return "PREPARING FOR TOURNAMENT"
@@ -619,12 +621,12 @@ static func _scheduled_at_windows(day: int, minute: int, window: Vector2i, previ
 
 # personal_checks_done is only for a synchronous caller that just checked
 # personal_busy() and aim_busy() at this exact day/minute. Never cache status.
-static func routine_status(c: Dictionary, p: Dictionary, day: int, minute: int, background: bool = false, personal_checks_done: bool = false) -> String:
+static func routine_status(c: Dictionary, p: Dictionary, day: int, minute: int, background: bool = false, personal_checks_done: bool = false, ignore_team_reservation: bool = false) -> String:
 	if p.is_empty():
 		return "OFFLINE"
 	if p.has("retired_day") or bool(p.get("retired",false)) or c.get("npc_generations",{}).get("retired",{}).has(str(p.get("id",""))):
 		return "RETIRED"
-	var reserved := commitment(c,p,day,minute,background)
+	var reserved := commitment(c,p,day,minute,background,ignore_team_reservation)
 	if not reserved.is_empty():
 		return reserved
 	var kind := category(p)

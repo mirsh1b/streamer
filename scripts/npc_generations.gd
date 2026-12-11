@@ -185,16 +185,12 @@ static func replace(c: Dictionary, slot: int, day: int, reason: String = "") -> 
 	var former_club := str(p["career_life"].get("club", ""))
 	if not Market.replace_retiree(c, id, day):
 		return false
-	# Dissolve a five-person NPC mix instead of leaving a dangling roster.
+	# A retirement opens a real vacancy; the remaining team can recruit.
 	var life: Dictionary = c["living_world"]
 	var mix_id := str(p["career_life"].get("mix", ""))
 	if life["mixes"].has(mix_id):
-		var members: Array = life["mixes"][mix_id]["roster"]
-		for member in players:
-			if member["id"] in members:
-				member["career_life"]["mix"] = ""
-		life["mixes"].erase(mix_id)
-		life["disbanded"] = int(life["disbanded"]) + 1
+		life["mixes"][mix_id]["roster"].erase(id)
+		life["mixes"][mix_id]["vacant_since"]=day
 	p["career_life"]["club"] = ""
 	p["career_life"]["mix"] = ""
 	p["career_life"]["offer"] = {}

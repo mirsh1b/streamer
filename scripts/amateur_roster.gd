@@ -77,6 +77,7 @@ static func invite(c: Dictionary,id: String) -> String:
 
 static func remove(c: Dictionary,id: String) -> bool:
 	if not can_recruit(c): return false
+	if active(c) and not str(Data.state(c)["amateur"].get("origin_mix","")).is_empty(): return false
 	var roster := members(c)
 	if not id in roster: return false
 	roster.erase(id)
@@ -105,7 +106,9 @@ static func found(c: Dictionary,title: String) -> bool:
 static func reconcile(c: Dictionary) -> void:
 	var s := Data.state(c)
 	var a: Dictionary = s["amateur"]
-	if not a.is_empty() and not s["contract"].is_empty(): a["archived"] = true
+	if not a.is_empty() and not bool(a.get("archived",false)) and not s["contract"].is_empty():
+		if not a.has("promoted_to"): restore_mix(c,a)
+		a["archived"] = true
 	if s.has("amateur_draft"):
 		var d := draft(c)
 		for id in d["members"].duplicate():
@@ -127,3 +130,86 @@ static func match_reason(c: Dictionary) -> String:
 		for id in a["roster"]:
 			if not membership_reason(c,str(id)).is_empty(): return "ROSTER CHANGED"
 	return ""
+
+# Existing NPC squads keep their identity and results when one member leaves.
+static func join_reason(c: Dictionary,key: String) -> String:
+	if not can_recruit(c) or active(c): return "LOCKED"
+	var mix: Dictionary=c.get("living_world",{}).get("mixes",{}).get(key,{})
+	if mix.is_empty() or mix.get("roster",[]).size()!=4: return "NO VACANCY"
+	for entry in Data.state(c).get("amateur_circuit",{}).get("event",{}).get("teams",[]):
+		if str(entry.get("key",""))==key: return "CUP LOCK"
+	var total:=0.0
+	var known:=false
+	var social:=Rules.social(c)
+	for raw in mix["roster"]:
+		var id:=str(raw)
+		var p:=Accounts.owner(c,id)
+		if p.is_empty() or p.has("retired_day") or bool(p.get("retired",false)) or Moderation.banned(c,id) or Rules.is_blocked(c,id): return "ROSTER CHANGED"
+		var life: Dictionary=p.get("career_life",{})
+		if not str(life.get("club","")).is_empty() or str(life.get("mix",""))!=key: return "ROSTER CHANGED"
+		total+=float(p.get("elo",650))
+		if id in social["friends"] and int(Dialogue.bond(social,id)["trust"])>=35: known=true
+	if absf(float(Accounts.primary(c,"elo",650))-total/4.0)> (450.0 if known else 250.0): return "RATING GAP"
+	var last: Dictionary=draft(c).get("applications",{}).get(key,{})
+	if int(c["day"])<int(last.get("day",-Cooldown))+Cooldown: return "COOLDOWN"
+	return ""
+
+static func apply_to_mix(c: Dictionary,key: String) -> String:
+	var why:=join_reason(c,key)
+	if not why.is_empty(): return why
+	var life: Dictionary=c["living_world"]
+	var mix: Dictionary=life["mixes"][key]
+	var d:=draft(c)
+	if not d.get("applications") is Dictionary: d["applications"]={}
+	var social:=Rules.social(c)
+	var support:=0
+	var total:=0.0
+	for raw in mix["roster"]:
+		var id:=str(raw)
+		var p:=Accounts.owner(c,id)
+		total+=float(p.get("elo",650))
+		if id in social["friends"] and int(Dialogue.bond(social,id)["trust"])>=35: support+=1
+	var chance:=clampf(0.35+0.12*support+(float(Accounts.primary(c,"elo",650))-total/4.0)/1500.0,0.12,0.90)
+	var day:=int(c["day"])
+	var accepted:=float(posmod((key+"/application/"+str(day)).hash(),10000))/10000.0<chance
+	d["applications"][key]={"day":day,"status":"ACCEPTED" if accepted else "DECLINED"}
+	if not accepted: return "DECLINED"
+	var s:=Data.state(c)
+	if not s["amateur"].is_empty():
+		if not s.get("amateur_archive") is Array: s["amateur_archive"]=[]
+		s["amateur_archive"].push_front(s["amateur"].duplicate(true))
+		s["amateur_archive"].resize(mini(20,s["amateur_archive"].size()))
+	var roster: Array=mix["roster"].duplicate()
+	s["amateur"]={"name":mix["name"],"roster":roster,"matches":0,"wins":0,"titles":0,"prior_maps":int(mix.get("maps",0)),"prior_wins":int(mix.get("wins",0)),"prior_titles":int(mix.get("titles",0)),"created":int(mix.get("created",day)),"joined":day,"origin_mix":key,"captain":str(roster[0]),"cup_round":0,"next_day":day,"recruitment_v1":true,"departures":[],"team_life":mix.get("team_life",{}).duplicate(true)}
+	for id in roster: Accounts.owner(c,str(id))["career_life"]["mix"]=""
+	life["mixes"].erase(key)
+	d["members"]=[]
+	d["name"]=""
+	return "ACCEPTED"
+
+# On a solo transfer or voluntary exit the four teammates remain a real squad.
+static func restore_mix(c: Dictionary,a: Dictionary) -> void:
+	var life: Dictionary=c.get("living_world",{})
+	if not life.get("mixes") is Dictionary: return
+	var ids: Array=[]
+	for raw in a.get("roster",[]):
+		if membership_reason(c,str(raw)).is_empty(): ids.append(str(raw))
+	if ids.size()!=4: return
+	var key:=str(a.get("origin_mix",""))
+	if key.is_empty() or life["mixes"].has(key):
+		var serial:=int(life.get("next_mix",1))
+		while life["mixes"].has("mix_%04d"%serial): serial+=1
+		key="mix_%04d"%serial
+		life["next_mix"]=serial+1
+	life["mixes"][key]={"name":a["name"],"roster":ids,"created":a.get("created",c["day"]),"maps":int(a.get("prior_maps",0))+int(a.get("matches",0)),"wins":int(a.get("prior_wins",0))+int(a.get("wins",0)),"titles":int(a.get("prior_titles",0))+int(a.get("titles",0)),"vacant_since":int(c["day"])}
+	for id in ids: Accounts.owner(c,id)["career_life"]["mix"]=key
+	var logs: Dictionary=c.get("team_life",{}).get("teams",{})
+	var old_key:=str(a.get("origin_mix","player/%d/%s"%[int(a.get("created",1)),str(a["name"])]))
+	if old_key!=key and logs.has(old_key): logs[key]=logs[old_key].duplicate(true)
+
+static func leave(c: Dictionary) -> bool:
+	if not active(c) or not can_recruit(c): return false
+	var a: Dictionary=Data.state(c)["amateur"]
+	restore_mix(c,a)
+	a["archived"]=true
+	return true

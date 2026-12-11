@@ -14,6 +14,7 @@ const Form = preload("res://scripts/player_form.gd")
 const Pro = preload("res://scripts/pro_career.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
 const AmateurCircuit = preload("res://scripts/amateur_circuit.gd")
+const TeamLife = preload("res://scripts/team_life.gd")
 const Cups = preload("res://scripts/tournaments.gd")
 const Awards = preload("res://scripts/annual_awards.gd")
 const Aim = preload("res://scripts/aim_hub.gd")
@@ -145,6 +146,13 @@ static func reason(c: Dictionary, kind: String, cup: bool = false) -> String:
 		return "Daily match limit reached."
 	if minute < CUP_TIME and minute + duration >= CUP_TIME and Cups.player_reserve(c, int(c["day"])) + AmateurCircuit.player_reserve(c,int(c["day"])) > 0:
 		return "Amateur cup scheduled at 18:00. Leave time for it." if AmateurCircuit.player_reserve(c,int(c["day"]))>0 else "Club match scheduled at 18:00. Leave time for it."
+	var team_kind:=TeamLife.scheduled(c,int(c["day"])) if minute<CUP_TIME else ""
+	if not team_kind.is_empty() and kind!="REST":
+		if minute+duration>=CUP_TIME: return "Team practice at 18:00. Leave time for it."
+		var reserve_energy:=TRAIN_ENERGY if team_kind=="TRAIN" else MATCH_ENERGY
+		if int(s["energy"])<cost+reserve_energy: return "Reserve energy for team practice at 18:00."
+		if team_kind=="TRAIN" and kind=="TRAINING" and maxi(int(s["training"]),recent_count(c,"TRAIN"))+1>=MAX_TRAINING: return "Reserve the last training slot for the team."
+		if team_kind=="SCRIM" and kind in ["FACEIT","OFFICIAL","TRIAL"] and maxi(int(s["matches"]),recent_count(c,"MATCH"))+1>=MAX_MATCHES: return "Reserve the last match slot for the team."
 	return ""
 
 static func begin(c: Dictionary, kind: String, cup: bool = false) -> bool:
@@ -312,6 +320,34 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 				remaining = maxi(0, remaining - 60 * played)
 			elif reserve > 0 and (not allowed or amateur_reserve>0):
 				record(c, "MISSED AMATEUR CUP" if amateur_reserve>0 else "MISSED CLUB MATCH", start, "Forfeit" if amateur_reserve>0 else "Substitute played")
+			var session_kind:=TeamLife.scheduled(c,int(c["day"]))
+			var session_allowed:=not npc_only and not occupied and played==0 and not Injuries.blocked(c,int(c["day"])) and float(Form.ensure(c)["fatigue"])<FATIGUE_LIMIT
+			if session_kind=="TRAIN": session_allowed=session_allowed and int(s["energy"])>=TRAIN_ENERGY and maxi(int(s["training"]),recent_count(c,"TRAIN"))<MAX_TRAINING and Attributes.remaining_practice(c)>0.00001
+			elif session_kind=="SCRIM": session_allowed=session_allowed and int(s["energy"])>=MATCH_ENERGY and maxi(int(s["matches"]),recent_count(c,"MATCH"))<MAX_MATCHES and int(s["matches_since_break"])<MAX_STRAIGHT_MATCHES
+			var team_result: Dictionary={}
+			if tree!=null: team_result=await TeamLife.advance(c,int(c["day"]),session_allowed,tree)
+			else: team_result=await TeamLife.advance(c,int(c["day"]),session_allowed)
+			if not team_result.is_empty():
+				var duration:=int(team_result["minutes"])
+				var training: bool=team_result["kind"]=="TRAIN"
+				add_energy(c,-TRAIN_ENERGY if training else -MATCH_ENERGY)
+				if training:
+					s["training"]=int(s["training"])+1
+					mark_activity(c,"TRAIN")
+				else:
+					s["matches"]=int(s["matches"])+1
+					s["matches_since_break"]=int(s["matches_since_break"])+1
+					mark_activity(c,"MATCH")
+				s["awake_minutes"]=mini(4320,int(s["awake_minutes"])+duration)
+				sync_sleep_debt(c)
+				if live_progress.is_valid():
+					var reserved: Array=TeamLife.state(c)["plan"].get("reserved",{}).keys()
+					if tree!=null: await live_progress.call((int(c["day"])-1)*1440+int(s["minute"]),duration,excluded+reserved)
+					else: live_progress.call((int(c["day"])-1)*1440+int(s["minute"]),duration,excluded+reserved)
+				next_minute=int(s["minute"])+duration
+				s["minute"]=mini(next_minute,1439)
+				record(c,"TEAM PRACTICE" if training else "TEAM SCRIM",start,"%d min"%duration if training else str(team_result.get("map",""))+" · "+str(team_result.get("score","")))
+				remaining=maxi(0,remaining-duration)
 		# Simulate a bounded number of independent ranked NPC duels once per day.
 		for aim_minute in aim_windows:
 			if minute<int(aim_minute) and int(s["minute"])>=int(aim_minute):
@@ -353,6 +389,7 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 				World.advance_world(c,excluded,-1,null,clock_driven)
 			if not npc_only: Pro.tick(c)
 			AmateurCircuit.auto_schedule(c)
+			if not npc_only: TeamLife.plan(c,int(c["day"]))
 			PersonalNewsData.capture(c)
 			if profile.has("midnight_us"):
 				profile["midnight_us"] = int(profile["midnight_us"])+Time.get_ticks_usec()-midnight_started

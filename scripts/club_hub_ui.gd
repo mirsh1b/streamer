@@ -122,6 +122,7 @@ static func build(ui) -> void:
 					D.metric(ui,stats,"OVR","%.1f"%Attributes.overall(Attributes.ensure(p.duplicate(true))),D.GOLD)
 					if bool(p.get("medical_standin",false)): line(ui,tile,loc(ui,"Замена","Stand-in"),D.GOLD)
 			line(ui,roster,loc(ui,"Игроков на контракте: %d · Касса: $%d","Contracted players: %d · Cash: $%d")%[finance.get("roster",[]).size()+int(signed),int(finance.get("cash",0))])
+			load("res://scripts/amateur_hub_ui.gd").build_team_life(ui,ui.page_container,tag,signed)
 			if not compact:
 				var summary := D.accent_card(ui,ui.page_container,loc(ui,"Текущая ситуация","Club status"),"",D.CYAN)
 				events(ui,UI.bounded_list(summary,180,"ClubOverviewEvents"),tag,false)

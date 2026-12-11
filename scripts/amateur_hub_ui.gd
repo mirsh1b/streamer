@@ -1,6 +1,8 @@
 extends RefCounted
 # Hand-built Godot controls, not a raster mockup. All values come from the save.
 const Circuit = preload("res://scripts/amateur_circuit.gd")
+const TeamLife = preload("res://scripts/team_life.gd")
+const Promotion = preload("res://scripts/team_promotion.gd")
 const R = preload("res://scripts/amateur_roster.gd")
 const P = preload("res://scripts/pro_career.gd")
 const A = preload("res://scripts/faceit_accounts.gd")
@@ -45,7 +47,7 @@ static func button(ui,parent: Control,title: String,callback: Callable,disabled:
 	return b
 
 static func text_reason(ui,key: String) -> String:
-	var ru := {"ACCEPTED":"Согласен","DECLINED":"Пока отказался","COOLDOWN":"Недавно приглашён","PRO CLUB":"Профессиональный контракт","OTHER TEAM":"Уже в другой команде","OTHER CAREER":"Другая карьера","CONTACT":"Нужен контакт","RELATIONSHIP":"Недостаточно доверия","SUSPENDED":"Дисквалифицирован","RETIRED":"Завершил карьеру","IDENTITY":"Основной профиль","FULL":"Состав заполнен","LOCKED":"Недоступно","INCOMPLETE":"Нужна полная пятёрка","ROSTER CHANGED":"Состав изменился"}
+	var ru := {"ACCEPTED":"Согласен","DECLINED":"Пока отказался","COOLDOWN":"Недавно приглашён","PRO CLUB":"Профессиональный контракт","OTHER TEAM":"Уже в другой команде","OTHER CAREER":"Другая карьера","CONTACT":"Нужен контакт","RELATIONSHIP":"Недостаточно доверия","SUSPENDED":"Дисквалифицирован","RETIRED":"Завершил карьеру","IDENTITY":"Основной профиль","FULL":"Состав заполнен","LOCKED":"Недоступно","INCOMPLETE":"Нужна полная пятёрка","ROSTER CHANGED":"Состав изменился","NO VACANCY":"Нет свободного места","CUP LOCK":"Состав участвует в кубке","RATING GAP":"Слишком большая разница ELO"}
 	return str(ru.get(key,key)) if ui.ui_language=="ru" else key.capitalize()
 
 static func refresh(ui,message: String="") -> void:
@@ -65,7 +67,7 @@ static func player(ui,parent: Control,id: String,allow_remove: bool,busy: bool) 
 	head.add_child(profile)
 	label(ui,head,str(p.get("preferred_role","—")),12,LIME,true)
 	label(ui,row,"%d ELO   ·   OVR %.0f" % [int(A.primary(ui.career,"elo",650)) if id=="you" else int(p.get("elo",0)),float(p.get("skill",0))],12,D.MUTED)
-	if id=="you": label(ui,row,loc(ui,"Founder / player","Основатель / игрок"),11,LIME)
+	if id=="you": label(ui,row,loc(ui,"Team member","Игрок состава") if not str(P.state(ui.career)["amateur"].get("origin_mix","")).is_empty() else loc(ui,"Founder / player","Основатель / игрок"),11,LIME)
 	elif allow_remove: button(ui,row,loc(ui,"Release slot","Освободить слот"),func():
 		R.remove(ui.career,id)
 		refresh(ui),busy)
@@ -97,7 +99,7 @@ static func build(ui,parent: Control) -> void:
 	var identity:=D.column(headline)
 	label(ui,identity,"NEXT ROUND   /   AMATEUR CIRCUIT",11,LIME,true)
 	label(ui,identity,str(a["name"]) if active else loc(ui,"Build your five","Собери свою пятёрку"),26,INK,true)
-	label(ui,identity,loc(ui,"Recruit players individually. Nobody joins without consent.","Приглашай игроков по одному. Никто не вступает в состав без согласия."),13,D.MUTED)
+	label(ui,identity,loc(ui,"Amateur roster · train together, compete in cups and earn a professional offer.","Любительский состав · тренируйтесь вместе, выступайте в кубках и заслужите профессиональный контракт.") if active else loc(ui,"Recruit players individually or apply to an existing roster.","Собери свою пятёрку или подай заявку в существующий состав."),13,D.MUTED)
 	var metrics := GridContainer.new()
 	metrics.columns = 2 if D.width(ui)<900 else 4
 	hero.add_child(metrics)
@@ -105,15 +107,23 @@ static func build(ui,parent: Control) -> void:
 	D.metric(ui,metrics,loc(ui,"Maps","Карты"),str(a.get("matches",0)) if active else "0")
 	D.metric(ui,metrics,loc(ui,"Wins","Победы"),str(a.get("wins",0)) if active else "0")
 	D.metric(ui,metrics,loc(ui,"Trophies","Трофеи"),str(a.get("titles",0)) if active else "0",AMBER)
+	if active and not str(a.get("origin_mix","" )).is_empty():
+		label(ui,hero,loc(ui,"Existing squad · prior history: %d maps / %d wins / %d trophies","Существующий состав · до вступления: %d карт / %d побед / %d трофеев")%[int(a.get("prior_maps",0)),int(a.get("prior_wins",0)),int(a.get("prior_titles",0))],12,D.MUTED)
 	var notice := str(ui.get_meta("amateur_notice",""))
 	if not notice.is_empty(): label(ui,hero,notice,13,AMBER,true)
+	if active:
+		var dashboard:=D.row(parent,D.width(ui)>=1100,10)
+		var schedule_col:=D.column(dashboard,1.3)
+		var promotion_col:=D.column(dashboard,1.0)
+		build_team_life(ui,schedule_col,TeamLife.own_key(c),true)
+		build_promotion(ui,promotion_col,busy)
 	build_circuit(ui,parent,busy)
 	var columns := D.row(parent,D.width(ui)>=850,12)
 	var left := D.column(columns,1.0)
 	var right := D.column(columns,1.2)
 	label(ui,left,loc(ui,"01  /  STARTING FIVE","01  /  ОСНОВНАЯ ПЯТЁРКА"),14,LIME,true)
 	player(ui,left,"you",false,busy)
-	for raw in roster: player(ui,left,str(raw),true,busy)
+	for raw in roster: player(ui,left,str(raw),not active or str(a.get("origin_mix","")).is_empty(),busy)
 	for i in range(4-roster.size()):
 		var empty := surface(ui,left)
 		label(ui,empty,loc(ui,"OPEN SLOT %02d","СВОБОДНЫЙ СЛОТ %02d") % (roster.size()+i+2),13,D.MUTED,true)
@@ -134,6 +144,7 @@ static func build(ui,parent: Control) -> void:
 	else:
 		var why := R.match_reason(c)
 		if not why.is_empty(): label(ui,left,text_reason(ui,why),12,AMBER)
+		button(ui,left,loc(ui,"Leave team","Покинуть состав"),func(): refresh(ui,loc(ui,"Left team","Команда покинута") if R.leave(c) else loc(ui,"Cannot leave now","Сейчас выйти нельзя")),busy)
 	label(ui,right,loc(ui,"02  /  RECRUITMENT DESK","02  /  ЦЕНТР НАБОРА"),14,LIME,true)
 	if not R.can_recruit(c):
 		label(ui,right,loc(ui,"Roster locked during the cup.","Состав зафиксирован до завершения кубка.") if Circuit.Format.human_index(Circuit.current(c))>=0 else loc(ui,"10 main-account matches and no active trial or contract required.","Нужно 10 матчей на основном аккаунте. Нельзя участвовать во время просмотра в клубе или при действующем контракте."),13,AMBER)
@@ -166,10 +177,17 @@ static func build(ui,parent: Control) -> void:
 	label(ui,parent,loc(ui,"03  /  LIVING AMATEUR SCENE","03  /  ЖИВАЯ ЛЮБИТЕЛЬСКАЯ СЦЕНА"),14,LIME,true)
 	var mixes: Dictionary = c.get("living_world",{}).get("mixes",{})
 	if mixes.is_empty(): label(ui,parent,loc(ui,"NPC teams form during their weekly career review.","Команды NPC формируются во время еженедельной симуляции карьеры."),13,D.MUTED)
-	for mix in mixes.values():
+	for key in mixes:
+		var mix: Dictionary=mixes[key]
 		var card := surface(ui,parent)
 		label(ui,card,str(mix.get("name","—")),15,INK,true)
 		label(ui,card,loc(ui,"%d players   /   %d maps   /   %d wins","%d игроков   /   %d карт   /   %d побед") % [mix.get("roster",[]).size(),int(mix.get("maps",0)),int(mix.get("wins",0))],12,D.MUTED)
+		if mix.get("roster",[]).size()==4 and not active:
+			var why:=R.join_reason(c,str(key))
+			label(ui,card,loc(ui,"OPEN SLOT / APPLICATION","ОТКРЫТА ВАКАНСИЯ / ЗАЯВКА"),12,LIME,true)
+			if not why.is_empty(): label(ui,card,text_reason(ui,why),12,AMBER)
+			var apply:=button(ui,card,loc(ui,"Apply to team","Подать заявку"),func(): refresh(ui,text_reason(ui,R.apply_to_mix(c,str(key)))),busy or not why.is_empty(),true)
+			apply.name="AmateurApply_"+str(key)
 
 static func team_name(e: Dictionary,i: int) -> String:
 	return str(e["teams"][i]["name"]) if i>=0 else "—"
@@ -224,3 +242,90 @@ static func build_circuit(ui,parent: Control,busy: bool) -> void:
 	fixture(ui,bracket,e,0,2,3)
 	var finalists: Array=e.get("finalists",[])
 	fixture(ui,bracket,e,1,int(finalists[0]) if finalists.size()==2 else -1,int(finalists[1]) if finalists.size()==2 else -1)
+
+static func build_team_life(ui,parent: Control,key: String,own: bool) -> void:
+	var c: Dictionary=ui.career
+	var panel:=surface(ui,parent,true)
+	panel.name="TeamLifePanel"
+	label(ui,panel,loc(ui,"TEAM LIFE  /  WEEKLY PROGRAM","ЖИЗНЬ КОМАНДЫ  /  РАСПИСАНИЕ"),19,INK,true)
+	var week:=D.row(panel,true,6)
+	for spec in [["ВТ","TUE","ТРЕНИРОВКА","PRACTICE","18:00 — 19:30"],["ЧТ","THU","ПРАКК","SCRIM","18:00 — 19:00"]]:
+		var tile:=surface(ui,week)
+		label(ui,tile,loc(ui,spec[1],spec[0])+"  /  "+loc(ui,spec[3],spec[2]),12,LIME,true)
+		label(ui,tile,spec[4],17,INK,true)
+	label(ui,panel,loc(ui,"Wednesday and Friday are backup days. Five available players required; official matches first.","Среда и пятница — резервные дни. Нужна свободная пятёрка; официальные матчи важнее."),12,D.MUTED)
+	var stats:=TeamLife.summary(c,key)
+	var tiles:=GridContainer.new()
+	tiles.columns=3 if D.width(ui)>=700 else 2
+	panel.add_child(tiles)
+	D.metric(ui,tiles,loc(ui,"Training","Тренировки"),str(stats.get("training",0)),LIME)
+	D.metric(ui,tiles,loc(ui,"Scrims","Пракки"),str(stats.get("scrims",0)),D.CYAN)
+	D.metric(ui,tiles,loc(ui,"Cancelled","Пропуски"),str(stats.get("missed",0)),AMBER)
+	var session:=TeamLife.appointment(c,key,int(c["day"]))
+	if not session.is_empty():
+		var scheduled:=str(session["kind"])
+		var appointment:=surface(ui,panel,true)
+		label(ui,appointment,loc(ui,"TODAY 18:00 · CONFIRMED","СЕГОДНЯ 18:00 · ПОДТВЕРЖДЕНО"),11,LIME,true)
+		label(ui,appointment,loc(ui,"Role practice","Тренировка ролей") if scheduled=="TRAIN" else loc(ui,"Practice match","Тренировочный матч"),16,INK,true)
+		if own: label(ui,appointment,loc(ui,"Reserve %d energy","Оставь %d энергии")%(Calendar.TRAIN_ENERGY if scheduled=="TRAIN" else Calendar.MATCH_ENERGY),12,AMBER)
+		for t in session["teams"]:
+			if t["key"]==key: continue
+			var rival: Dictionary=c.get("living_world",{}).get("mixes",{}).get(str(t["key"]),{})
+			label(ui,appointment,loc(ui,"Opponent: ","Соперник: ")+str(rival.get("name",t["key"])),13,D.CYAN,true)
+	elif own and not bool(TeamLife.state(c)["plan"].get("settled",false)) and Calendar.Dates.weekday(int(c["day"])) in [1,2,3,4]:
+		label(ui,panel,loc(ui,"No confirmed session today","На сегодня нет подтверждённого занятия"),12,AMBER,true)
+	for event in stats.get("history",[]).slice(0,4):
+		var kind:=str(event["kind"])
+		var name:=loc(ui,"Training","Тренировка") if kind=="TRAIN" else loc(ui,"Scrim","Пракк") if kind=="SCRIM" else loc(ui,"Cancelled","Отмена")
+		var history_row:=surface(ui,panel)
+		var h:=D.row(history_row,true,8)
+		var title:=label(ui,h,name,12,AMBER if kind=="MISSED" else LIME,true)
+		title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		label(ui,h,Calendar.date_text(int(event["day"])),11,D.MUTED)
+		label(ui,history_row,loc(ui,"Roster unavailable","Состав недоступен") if kind=="MISSED" else str(event["detail"]),14,INK,true)
+		var report: Dictionary=event.get("report",{})
+		if not report.is_empty():
+			var outcome:=loc(ui,"WIN","ПОБЕДА") if bool(report["won"]) else loc(ui,"LOSS","ПОРАЖЕНИЕ")
+			label(ui,history_row,outcome,12,LIME if bool(report["won"]) else Color("#ed8585"),true)
+			var board: Array=report.get("board",[])
+			if not board.is_empty():
+				var best: Dictionary=board[0]
+				label(ui,history_row,loc(ui,"Top performer","Лучший в команде"),11,D.MUTED)
+				var player_line:=D.row(history_row,true,5)
+				var link: Button=ui._profile_button(str(best["id"]),str(best["name"]),26,74)
+				link.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+				player_line.add_child(link)
+				label(ui,player_line,"%.2f  ·  %d–%d"%[float(best["rating"]),int(best["kills"]),int(best["deaths"])],12,D.CYAN,true)
+
+static func build_promotion(ui,parent: Control,busy: bool) -> void:
+	var c: Dictionary=ui.career
+	var panel:=surface(ui,parent,true)
+	panel.name="TeamPromotionPanel"
+	label(ui,panel,loc(ui,"ROAD TO TIER 3  /  FULL ROSTER","ПУТЬ В TIER 3  /  ВСЕЙ ПЯТЁРКОЙ"),19,INK,true)
+	var proof:=Promotion.evidence(c,"player",["you"]+R.members(c))
+	var grid:=GridContainer.new()
+	grid.columns=3 if D.width(ui)>=1100 else 2
+	panel.add_child(grid)
+	D.metric(ui,grid,loc(ui,"Cup maps","Карты кубка"),"%d / %d"%[int(proof["maps"]),Promotion.MIN_MAPS],LIME)
+	D.metric(ui,grid,loc(ui,"Wins","Победы"),"%d / %d"%[int(proof["wins"]),Promotion.MIN_WINS],LIME)
+	D.metric(ui,grid,loc(ui,"Titles","Трофеи"),"%d / %d"%[int(proof["titles"]),Promotion.MIN_TITLES],AMBER)
+	var wr:=100.0*int(proof["wins"])/maxi(1,int(proof["maps"]))
+	label(ui,panel,loc(ui,"Win rate %.0f%% / 55%%","Победы %.0f%% / 55%%")%wr,13,LIME if wr>=55 else D.MUTED,true)
+	panel.add_child(ui._progress(clampf(100.0*wr/55.0,0.0,100.0),LIME))
+	label(ui,panel,loc(ui,"Only real cup maps played by the same five count.","В зачёт идут только реальные карты кубка этой пятёркой."),12,D.MUTED)
+	label(ui,panel,loc(ui,"Club must have expiring contracts and sufficient cash.","Клубу нужны истекающие контракты и достаточный бюджет."),12,D.MUTED)
+	var offer: Dictionary=Promotion.state(c)["offer"]
+	var status:=str(offer.get("status",""))
+	if status in ["PENDING","ACCEPTED"]:
+		label(ui,panel,str(offer["tag"])+"  ·  "+Calendar.date_text(int(offer["day"])),20,AMBER,true)
+		for role in offer["team"]["roles"]:
+			var id:=str(offer["team"]["roles"][role])
+			var p:=A.owner(c,id)
+			panel.add_child(ui._profile_button(id,str(p.get("name",id))+" · "+str(role),28,80))
+		label(ui,panel,loc(ui,"Your salary: $%d/day","Твоя зарплата: $%d/день")%int(offer["human"].get("daily",0)),14,LIME,true)
+		if status=="ACCEPTED": label(ui,panel,loc(ui,"Accepted · awaiting market review","Принято · ждём трансферного окна"),13,AMBER,true)
+		else:
+			var actions:=D.row(panel,true,8)
+			button(ui,actions,loc(ui,"Accept team offer","Принять предложение"),func(): refresh(ui,loc(ui,"Offer accepted","Предложение принято") if Promotion.accept(c,true) else loc(ui,"Offer unavailable","Предложение недоступно")),busy,true)
+			button(ui,actions,loc(ui,"Decline","Отказаться"),func(): Promotion.accept(c,false); refresh(ui),busy)
+	elif not status.is_empty(): label(ui,panel,loc(ui,"Previous offer closed","Предыдущее предложение закрыто"),12,D.MUTED)
