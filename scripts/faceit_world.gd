@@ -1119,6 +1119,8 @@ static func team_friend_ids(c: Dictionary, id: String) -> Array:
 		var friend_id := str(raw)
 		if friend_id.is_empty() or friend_id == id or friend_id in blocked or Accounts.owner_id(friend_id) in blocked:
 			continue
+		if friend_id == "you" and id != "you" and Rules.is_blocked(c,id):
+			continue
 		unique[friend_id] = true
 	var result: Array = unique.keys()
 	result.sort()
