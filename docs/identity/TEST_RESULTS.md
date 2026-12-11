@@ -85,3 +85,7 @@ Previous checkpoint CI 48760500246 and Windows export 48760500101 succeeded; bro
 ## Stage 9A official person evidence — 2026-12-11
 
 Local Godot 4.7.2 supplied Linux engine: exact helper and fixture hashes verified; isolated project with exact extracted ProStats.state/record and AnnualAwards._player/track_map. Final 20+10 checks x2, zero failures. Method body FNV-1a: state 46225044, record 9a620f8d, _player f8f9eed1, track_map 30cc6edd. Tests do not exercise full gameplay or disk SaveManager. Direct clone blocked by GitHub DNS. No new CI, simulator or export. Stage 9A remains open; see STAGE_09.md.
+
+## Stage 9B dossier — 2026-12-11
+
+Local Godot 4.7.2, two final passes of 20 evidence + 10 integration + 16 dossier checks, zero failures (92 total). Isolated project using exact helper scripts and extracted production ProStats.state/record and AnnualAwards._player/track_map. No full checkout, no real match simulation, no runner dispatch. Helper blob 7df52888a3a125e2414c84640ce08b8219305227 and fixture 68c41ee399abed97544219c1fc4c82f0d47ec693. UI wiring static only. Account switching fixture is data-only, not an actual sale/loan lifecycle. Remaining gates documented in STAGE_09.md.

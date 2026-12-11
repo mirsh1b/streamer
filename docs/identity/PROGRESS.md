@@ -44,3 +44,5 @@ Next session: verify 3A dedicated CI and proceed to 3B independent LINK contacts
 
 - [ ] 8A: DARKNET sale/loan identity boundary. Shared Trade._take invalidates outgoing holder LINK verification; human customer return metadata no longer restores old verification (b8f0421, f6cbbca). Explicit reconnection required after return; no changes to price, ELO, account history or personal LINK identity. Static source review only; symmetric sale/loan/return and save/load tests pending.
 - [ ] 8B: observer-local social consequences, disclosure and account-versus-person graph policy; depends on stages 4–7. No automatic public exposure of private contracts or transactions. Earlier stages remain open.
+
+- [ ] 9B.1: shared public professional dossier and conflict-aware current club display implemented, with separate checked/legacy map counts; isolated regression 92/92. Existing reputation/scouting formulas unchanged, visual and production verification still open.

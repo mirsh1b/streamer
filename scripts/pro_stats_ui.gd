@@ -3,6 +3,7 @@ const RoleDisplay = preload("res://scripts/role_choice.gd")
 const ProfileName = preload("res://scripts/profile_name_badge.gd")
 
 const Stats = preload("res://scripts/pro_stats.gd")
+const PersonDossier = preload("res://scripts/identity_pro_dossier.gd")
 const ProfileLayout = preload("res://scripts/profile_layout.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Art = preload("res://scripts/visual_assets.gd")
@@ -448,6 +449,33 @@ static func _group_view(ui,body: VBoxContainer,opts: Dictionary,_maps: Array) ->
 		_cell(ui,row,str(p["maps"]),60)
 	if not group_maps.is_empty(): _results(ui,body,opts,group_maps)
 
+# Public competitive evidence independent of account prestige. The historical
+# window is the available archive, not a reconstruction of lifetime matches.
+static func _person_dossier(ui,parent: Control,data: Dictionary) -> void:
+	var card := panel(ui,parent,loc(ui,"PERSON · PROFESSIONAL RECORD","ЛИЧНОСТЬ · ПРОФЕССИОНАЛЬНАЯ ИСТОРИЯ"))
+	card.name="HLTVPersonDossier"
+	var hint: Label=ui._label(loc(ui,"Career evidence is separate from FACEIT account stats. All retained official maps, regardless of the selected filter.","Данные карьеры отдельно от FACEIT-аккаунта. Все сохранённые официальные карты, независимо от фильтра."),12,MUTED,false)
+	hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	card.add_child(hint)
+	var tiers: Dictionary=data["tiers"]
+	var honors: Dictionary=data["honors"]
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation",6)
+	flow.add_theme_constant_override("v_separation",4)
+	card.add_child(flow)
+	for spec in [[loc(ui,"Official maps","Карты"),str(data["maps"])],["T1 / T2 / T3","%d / %d / %d"%[tiers["T1"],tiers["T2"],tiers["T3"]]],[loc(ui,"Titles","Титулы"),str(honors["titles"])],["MVP",str(honors["mvps"])],["TOP 20",str(honors["top20"])],["#1",str(honors["number_one"])]]:
+		var tile := panel(ui,flow)
+		(tile.get_parent().get_parent() as Control).custom_minimum_size.x=96
+		tile.add_child(ui._label(str(spec[0]),12,MUTED,false))
+		tile.add_child(ui._label(str(spec[1]),18,BLUE,true))
+	var caption: Label=ui._label(loc(ui,"Lineup-checked: %d · Earlier / unchecked: %d","С проверкой состава: %d · Без новой проверки: %d")%[data["verified_maps"],data["legacy_maps"]],12,MUTED,false)
+	caption.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	card.add_child(caption)
+	if int(data["discarded"])>0:
+		var older: Label=ui._label(loc(ui,"Earlier maps outside the retained archive are not counted here.","Карты вне доступного архива здесь не учитываются."),12,MUTED,false)
+		older.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		card.add_child(older)
+
 static func _player_view(ui,body: VBoxContainer,opts: Dictionary,maps: Array) -> void:
 	var id := str(opts["player"])
 	_back_button(ui,body,opts)
@@ -470,8 +498,15 @@ static func _player_view(ui,body: VBoxContainer,opts: Dictionary,maps: Array) ->
 	if nickname.is_empty(): nickname = id
 	var identity := World.profile(ui.career,id)
 	ProfileName.add(ui,details,identity,nickname,26,WHITE,200.0,"HLTVProfileName")
-	if not roster_entry.is_empty():
-		details.add_child(ui._label(loc(ui,"Current team: ","Текущая команда: ")+str(roster_entry["team"])+" · "+str(roster_entry["role"]),13,BLUE,false))
+	var dossier := PersonDossier.build(ui.career,id)
+	var membership: Dictionary=dossier.get("membership",{})
+	if membership.get("status","")=="ACTIVE":
+		details.add_child(ui._label(loc(ui,"Current team: ","Текущая команда: ")+str(membership["team"])+" · "+str(membership["role"]),13,BLUE,false))
+	elif membership.get("status","")=="CONFLICT":
+		var uncertain: Label=ui._label(loc(ui,"Current team not confirmed","Текущая команда не подтверждена"),13,MUTED,false)
+		uncertain.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		details.add_child(uncertain)
+	if not dossier.is_empty(): _person_dossier(ui,box,dossier)
 	if played.is_empty():
 		details.add_child(ui._label(loc(ui,"No official maps recorded yet.","Официальных карт пока нет."),14,MUTED,false))
 		if not identity.is_empty() and not bool(identity.get("is_alias",false)) and not id.begins_with("npc_alt_"):
