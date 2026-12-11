@@ -25,9 +25,6 @@ static func add(ui,parent: Control,profile: Dictionary,nickname: String,size: in
 	nick.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	nick.mouse_filter=Control.MOUSE_FILTER_PASS
 	nick.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-	if show_faceit_level and int(profile.get("elo",-1))>=100:
-		row.add_child(LevelBadge.make(int(profile["elo"]),str(ui.ui_language)=="ru",LevelBadge.PROFILE_SIZE))
-	row.add_child(nick)
 	var career_status:=Rules.professional_label(ui.career,str(profile.get("id","")))
 	var status_ink:=Color("#f2c27d") if career_status.ends_with("PRO") else Color("#8fc7e8") if career_status=="ACADEMY" else Color("#a7b2c2")
 	var status_shell:=PanelContainer.new()
@@ -49,7 +46,11 @@ static func add(ui,parent: Control,profile: Dictionary,nickname: String,size: in
 	status_badge.autowrap_mode=TextServer.AUTOWRAP_OFF
 	status_badge.mouse_filter=Control.MOUSE_FILTER_PASS
 	var elo:=int(profile.get("elo",0))
-	status_shell.tooltip_text=career_status+" · FACEIT "+str(LevelBadge.level(elo))+" · "+str(elo)+" ELO" if elo>=100 else career_status
+	var competitive_rank:="ELITE" if elo>=Rules.ELITE_ELO else "LVL "+str(LevelBadge.level(elo))
+	status_shell.tooltip_text=career_status+" · FACEIT "+competitive_rank+" · "+str(elo)+" ELO" if elo>=100 else career_status
+	if show_faceit_level and elo>=100:
+		row.add_child(LevelBadge.make(elo,str(ui.ui_language)=="ru",LevelBadge.PROFILE_SIZE))
+	row.add_child(nick)
 	if kind.is_empty():
 		nick.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		return nick
