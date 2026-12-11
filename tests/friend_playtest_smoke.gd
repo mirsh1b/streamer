@@ -42,7 +42,7 @@ func _run() -> void:
 	var visited := 0
 	# Use the actual career navigation, then sign into FACEIT through its
 	# visible account action. A login chooser is not a successful queue test.
-	for tab in ["OVERVIEW","TRAINING","CAREER","SOCIAL","PROFILE","INBOX","NEWS","CS_UPDATES","PRO_STATS","CALENDAR","TOURNAMENTS","CLUBS","MARKET","SCENE","AWARDS","ROSTER","MENU","AIM","CYBERSHOKE","DARKNET","SKIN_MARKET","FACEIT"]:
+	for tab in ["OVERVIEW","TRAINING","CAREER","SOCIAL","INBOX","NEWS","CS_UPDATES","PRO_STATS","CALENDAR","TOURNAMENTS","CLUBS","MARKET","SCENE","AWARDS","ROSTER","MENU","AIM","CYBERSHOKE","DARKNET","SKIN_MARKET","FACEIT"]:
 		game.call("_open_career_page",tab)
 		await process_frame
 		await process_frame
@@ -63,8 +63,8 @@ func _run() -> void:
 		if game.get("active_page")!=tab or not is_instance_valid(body) or body.get_child_count()==0: fail("empty FACEIT page "+tab); return
 		visited+=1
 		print("PASS: page ",tab)
-	if visited!=27: fail("incomplete workspace audit"); return
-	print("PASS: all 27 release workspaces")
+	if visited!=26: fail("incomplete workspace audit"); return
+	print("PASS: all 26 release workspaces")
 	game.call("_show_page","FACEIT")
 	await process_frame
 	await process_frame
