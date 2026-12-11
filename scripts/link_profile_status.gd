@@ -6,6 +6,7 @@ extends RefCounted
 const Identity = preload("res://scripts/identity_link.gd")
 const Personality = preload("res://scripts/npc_chat_personality.gd")
 const Personas = preload("res://scripts/link_profile_personas.gd")
+const Ambitions = preload("res://scripts/link_profile_ambitions.gd")
 const Daily = preload("res://scripts/mode_daily_stats.gd")
 const Foundation = preload("res://scripts/identity_foundation.gd")
 const Connections = preload("res://scripts/link_faceit_connections.gd")
@@ -249,8 +250,13 @@ static func _repeats(status: Dictionary,prior: Dictionary,old: Variant,today: in
 			if _valid_status(row,today) and (status["ru"]==row["ru"] or status["en"]==row["en"]): return true
 	return false
 
-static func _candidate(person: Dictionary,topic: String,day: int,detail: String,source: String,attempt: int,recovery_faceit: bool) -> Dictionary:
+static func _candidate(person: Dictionary,topic: String,day: int,detail: String,source: String,attempt: int,recovery_faceit: bool,goal_ru: String="",goal_en: String="") -> Dictionary:
 	var status := _build(person,topic,day,detail,source,attempt)
+	if not goal_ru.is_empty() and not goal_en.is_empty():
+		var n := posmod((str(person["id"])+"/goal-bio/"+str(day)+"/"+str(attempt)).hash(),FULL_VARIANTS)
+		var tone: Array=Voices.get(status["voice"],Voices["CALM"])
+		status["ru"]=_part(Contexts[topic],0,n%8)+". "+goal_ru+" "+_part(tone,0,(n>>3)%8)+"."
+		status["en"]=_part(Contexts[topic],1,n%8)+". "+goal_en+" "+_part(tone,1,(n>>3)%8)+"."
 	if recovery_faceit:
 		var n := posmod((str(person["id"])+"/recover/"+str(day)+"/"+str(attempt)).hash(),FULL_VARIANTS)
 		var ru := ["После неудачного турнира снова играю FACEIT. Надо вернуть форму.","Турнир не забрали. Гринжу FACEIT, хочу исправить ошибки.","Без трофея, извините. Сейчас катки на FACEIT и работа над собой.","Турнир остался позади. Возвращаюсь к форме через FACEIT."]
@@ -262,7 +268,7 @@ static func _candidate(person: Dictionary,topic: String,day: int,detail: String,
 		status["requires_public_faceit"]=true
 	return status
 
-static func _write(person: Dictionary,topic: String,day: int,detail: String="",source: String="weekly",recovery_faceit: bool=false,faceit_uid: String="") -> void:
+static func _write(person: Dictionary,topic: String,day: int,detail: String="",source: String="weekly",recovery_faceit: bool=false,faceit_uid: String="",goal_ru: String="",goal_en: String="") -> void:
 	if day<1 or person.is_read_only() or bool(person.get("retired",false)) or person.has("retired_day"): return
 	if topic.begins_with("FACEIT") and faceit_uid.is_empty(): return
 	if not Identity.initialize_npc(person): return
@@ -276,10 +282,10 @@ static func _write(person: Dictionary,topic: String,day: int,detail: String="",s
 	if old is Array:
 		for row in old.slice(0,HISTORY_LIMIT):
 			if _valid_status(row,day) and int(row["day"])==day and row.get("source")==source: return
-	var status := _candidate(person,topic,day,detail,source,0,recovery_faceit)
+	var status := _candidate(person,topic,day,detail,source,0,recovery_faceit,goal_ru,goal_en)
 	for attempt in range(1,13):
 		if not _repeats(status,prior,old,day): break
-		status=_candidate(person,topic,day,detail,source,attempt,recovery_faceit)
+		status=_candidate(person,topic,day,detail,source,attempt,recovery_faceit,goal_ru,goal_en)
 	# Important events remain recordable even if a small phrase bank is
 	# exhausted; routine weekly updates can wait for a fresh variant.
 	if source=="weekly" and not prior.is_empty() and _repeats(status,prior,old,day): return
@@ -307,6 +313,7 @@ static func weekly(c: Dictionary,person: Dictionary,day: int,snapshot: Dictionar
 	var id := str(person.get("id",""))
 	var uid := Identity.uid_for(id)
 	if uid.is_empty() or id=="you" or posmod(day,7)!=posmod(uid.hash(),7): return
+	Ambitions.review(c,person,day)
 	var old := current(person,id,day)
 	if not old.is_empty() and day-int(old["day"])<7: return
 	var club := str(person.get("career_life",{}).get("club",""))
@@ -352,7 +359,8 @@ static func weekly(c: Dictionary,person: Dictionary,day: int,snapshot: Dictionar
 	if recovery_faceit:
 		_write(person,"FACEIT",day,"","weekly",true,faceit_uid)
 	else:
-		_write(person,topic,day,"","weekly",false,faceit_uid)
+		var mention_goal := topic in ["GENERAL","PRO","FREE"] and posmod((uid+"/goal-bio/"+str(day)).hash(),3)==0
+		_write(person,topic,day,"","weekly",false,faceit_uid,Ambitions.bio_clause(c,person,day,"ru") if mention_goal else "",Ambitions.bio_clause(c,person,day,"en") if mention_goal else "")
 
 static func tournament(c: Dictionary,event: Dictionary,day: int,event_key: String,mvp_id: String) -> void:
 	if bool(c.get("_world_generation_active",false)): return
