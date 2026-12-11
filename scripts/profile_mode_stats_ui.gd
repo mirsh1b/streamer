@@ -26,7 +26,9 @@ static func note(ui,parent: Control,message: String,tint: Color = MUTED) -> Labe
 static func card(ui,parent: Control,title: String,tint: Color) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.add_theme_stylebox_override("panel",ui._make_style(Color("#18293e"),Color("#304c67"),8))
+	var skin: StyleBoxFlat=ui._make_style(Color("#152235").lerp(tint,0.065),Color("#30445c").lerp(tint,0.32),8)
+	skin.border_width_left=3
+	panel.add_theme_stylebox_override("panel",skin)
 	parent.add_child(panel)
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation",4)
@@ -42,7 +44,7 @@ static func metrics(ui,parent: Control,items: Array,tint: Color) -> void:
 	grid.add_theme_constant_override("v_separation",6)
 	parent.add_child(grid)
 	for item in items:
-		var box := card(ui,grid,str(item[0]),MUTED)
+		var box := card(ui,grid,str(item[0]),tint)
 		var value: Label = ui._label(str(item[1]),24,tint,true)
 		value.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		box.add_child(value)

@@ -443,6 +443,10 @@ static func build(ui) -> void:
 	for tab in TABS:
 		var b := action(tabs, "%s  /  %s"%[tab_codes[tab],_tab_name(ui,tab)], Callable(ui,"_aim_switch_tab").bind(tab),false,ui.aim_tab==tab,42)
 		b.name = "AimTab"+tab
+		# FlowContainer wraps at smaller resolutions; do not rely on clipped text
+		# or icon-only minimum sizes to lay out the six real tab captions.
+		var tab_font: Font=b.get_theme_font("font")
+		b.custom_minimum_size.x=maxf(114.0,ceilf(tab_font.get_string_size(b.text,HORIZONTAL_ALIGNMENT_LEFT,-1,b.get_theme_font_size("font_size")).x+46.0))
 		b.icon = Assets.nav_icon({"DUELS":"AIM","CUPS":"TOURNAMENTS","HISTORY":"STATS","LADDER":"LADDER","MONTHLY":"LADDER","PROFILES":"ROSTER"}[tab],false)
 		b.add_theme_color_override("icon_normal_color",ORANGE if ui.aim_tab==tab else MUTED)
 		b.add_theme_color_override("icon_hover_color",ORANGE)
@@ -479,6 +483,8 @@ static func _platform_profile(ui, page: Control) -> void:
 	var mine := action(bar,_localized(ui,"My profile","Мой профиль"),Callable(ui,"_aim_open_platform_profile").bind("you"),false,id=="you",36)
 	mine.name="AimProfileMine"
 	mine.size_flags_horizontal=Control.SIZE_SHRINK_END
+	back.custom_minimum_size.x=100
+	mine.custom_minimum_size.x=134
 	if person.is_empty() or id.begins_with("npc_alt_") or bool(person.get("is_alias",false)):
 		page.add_child(label(_localized(ui,"This profile is unavailable.","Этот профиль недоступен."),14,MUTED,true))
 		return

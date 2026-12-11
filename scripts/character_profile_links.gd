@@ -48,7 +48,6 @@ static func _pulse(button: Button, skin: StyleBoxFlat, arrow: Label, accent: Col
 	if old is Tween and old.is_valid(): old.kill()
 	var bg := Color("#142233").lerp(accent,0.18 if on else 0.075)
 	var edge := accent if on else accent.darkened(0.48)
-	var arrow_tint := accent.lightened(0.25) if on else accent
 	if not animate:
 		skin.bg_color=bg
 		skin.border_color=edge
@@ -64,11 +63,13 @@ static func _pulse(button: Button, skin: StyleBoxFlat, arrow: Label, accent: Col
 static func _platform_button(ui, parent: Control, id: String, key: String, title: String, subtitle: String, accent: Color, unavailable: bool) -> void:
 	var button := Button.new()
 	button.name={"FACEIT":"CharacterOpenFaceit","CYBERSHOKE":"CharacterOpenCybershoke","AIM":"CharacterOpenAim"}[key]
-	button.custom_minimum_size=Vector2(146,58)
+	button.custom_minimum_size=Vector2(190,60)
 	button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	button.disabled=blocked(ui) or unavailable
 	button.mouse_default_cursor_shape=Control.CURSOR_ARROW if button.disabled else Control.CURSOR_POINTING_HAND
 	button.tooltip_text=title+" · "+subtitle
+	button.set_meta("profile_id",id)
+	button.set_meta("platform",key)
 	var normal := _skin(accent,Color("#142233").lerp(accent,0.075),accent.darkened(0.48))
 	for state in ["normal","hover"]:
 		button.add_theme_stylebox_override(state,normal)
@@ -103,6 +104,7 @@ static func _platform_button(ui, parent: Control, id: String, key: String, title
 	words.add_child(_label(title,14,accent if not button.disabled else MUTED))
 	words.add_child(_label(subtitle,11,WHITE if not button.disabled else MUTED))
 	var arrow := _label("↗",17,accent if not button.disabled else MUTED)
+	arrow.custom_minimum_size.x=18
 	arrow.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	arrow.modulate=Color(1,1,1,0.72)
 	row.add_child(arrow)

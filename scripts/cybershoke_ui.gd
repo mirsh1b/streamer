@@ -1566,9 +1566,8 @@ static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
 	var c: Dictionary=ui.career
 	var directory := studio_panel(root,Color("#181e2a"),STUDIO_EDGE,7)
 	var controls := row(directory,12)
-	if ui.has_meta("dm_profile_return") or ui.has_meta("character_platform_return_CYBERSHOKE"):
-		var back := studio_button(controls,localize(ui,"‹ Назад","‹ Back"),Callable(ui,"_dm_back_from_platform_profile"),"DMProfileBack")
-		back.size_flags_horizontal=Control.SIZE_FILL
+	var back := studio_button(controls,localize(ui,"‹ Назад","‹ Back"),Callable(ui,"_dm_back_from_platform_profile"),"DMProfileBack")
+	back.size_flags_horizontal=Control.SIZE_FILL
 	var directory_title := label(localize(ui,"БАЗА ИГРОКОВ","PLAYER DIRECTORY"),16,STUDIO_MINT)
 	directory_title.custom_minimum_size.x=158
 	controls.add_child(directory_title)
@@ -1777,12 +1776,14 @@ static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
 		var id := str(results.get_item_metadata(index))
 		search.clear()
 		fill.call("")
-		render.call(id)
+		# Use the same route as nickname links; records browser history and
+		# plays the platform animation. Defer so the result widget can finish.
+		ui.call_deferred("_dm_open_platform_profile",id)
 	search.text_changed.connect(fill)
 	search.text_submitted.connect(func(_query: String):
 		if results.item_count>0: open_result.call(0))
 	results.item_selected.connect(open_result)
-	if selected!="you" and World.profile(c,selected).is_empty(): selected="you"
+	# An obsolete saved route must not silently change the target to "you".
 	render.call(selected)
 
 

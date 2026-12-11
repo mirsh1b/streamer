@@ -5614,6 +5614,7 @@ func _aim_open_platform_profile(id: String) -> void:
 		return
 	if active_page=="AIM" and aim_tab=="PROFILES" and str(get_meta("aim_platform_profile","you"))==id: return
 	if active_page=="AIM" and aim_tab!="PROFILES":
+		if has_meta("character_platform_return_AIM"): remove_meta("character_platform_return_AIM")
 		set_meta("aim_profile_return",aim_tab)
 		set_meta("aim_profile_return_scroll",page_scroll.scroll_vertical if is_instance_valid(page_scroll) else 0)
 	faceit_workspace=false
@@ -5943,7 +5944,10 @@ func _dm_open_platform_profile(id: String) -> void:
 		_preview_dm_profile(id)
 		return
 	if active_page=="CYBERSHOKE" and dm_tab=="PROFILES" and str(get_meta("dm_platform_profile",""))==id: return
+	faceit_workspace=false
+	faceit_login_required=false
 	if active_page=="CYBERSHOKE" and dm_tab!="PROFILES":
+		if has_meta("character_platform_return_CYBERSHOKE"): remove_meta("character_platform_return_CYBERSHOKE")
 		set_meta("dm_profile_return",dm_tab)
 		set_meta("dm_profile_return_scroll",page_scroll.scroll_vertical if is_instance_valid(page_scroll) else 0)
 	set_meta("dm_platform_profile",id)
