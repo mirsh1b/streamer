@@ -1614,20 +1614,38 @@ static func _build_platform_profile(ui,root: Control,s: Dictionary) -> void:
 		chart_card.add_child(label(localize(ui,"Дни без данных — пропуски на графике.","Missing days are gaps, not zeros."),12,MUTED,true))
 		var recent := studio_panel(lower)
 		studio_kicker(recent,localize(ui,"ИСТОРИЯ / ПОСЛЕДНИЕ 7 АКТИВНЫХ ДНЕЙ","HISTORY / LAST 7 ACTIVE DAYS"))
-		var tree := _table(recent,[localize(ui,"Дата","Date"),"min","K","D","K/D","HS%"],"DMProfileHistory",193)
+		var tree := _table(recent,[localize(ui,"Дата","Date"),localize(ui,"Оружие","Weapon"),"min","K","D","K/D","HS%"],"DMProfileHistory",193)
 		studio_tree(tree)
+		tree.set_column_expand_ratio(0,2)
+		tree.set_column_expand_ratio(1,2)
+		tree.set_column_custom_minimum_width(0,94)
+		tree.set_column_custom_minimum_width(1,88)
 		var head := tree.create_item()
 		var days: Dictionary=s.get("profile_days",{}).get(id,{}).get("days",{})
 		var keys := days.keys()
 		keys.sort_custom(func(a,b): return int(a)>int(b))
-		for key in keys.slice(0,7):
-			var a := [0,0,0,0]
-			for v in days[key].get("weapons",{}).values():
-				for j in range(4): a[j]+=int(v[j])
-			var item := tree.create_item(head)
-			var values := [Calendar.date_text(int(key)),a[0],a[1],a[2],"%.2f"%(float(a[1])/maxf(1.0,float(a[2]))),"%.0f%%"%(100.0*float(a[3])/maxf(1.0,float(a[1])))]
-			for j in range(values.size()): _cell(item,j,str(values[j]))
-		if keys.is_empty(): recent.add_child(label(localize(ui,"Пока нет истории тренировок.","No recorded practice yet."),13,MUTED))
+		var active_days := 0
+		for key in keys:
+			var weapons: Dictionary=days[key].get("weapons",{})
+			var weapon_keys := weapons.keys()
+			weapon_keys.sort_custom(func(left,right):
+				var left_minutes := int(weapons[left][0])
+				var right_minutes := int(weapons[right][0])
+				return left_minutes>right_minutes if left_minutes!=right_minutes else str(left)<str(right))
+			var has_activity := false
+			# The ledger is grouped by day and weapon, not by individual visits.
+			for weapon in weapon_keys:
+				var a: Array=weapons[weapon]
+				if int(a[0])<=0: continue
+				has_activity=true
+				var item := tree.create_item(head)
+				var weapon_name := str(weapon).strip_edges()
+				var values := [Calendar.date_text(int(key)),weapon_name if not weapon_name.is_empty() else "—",a[0],a[1],a[2],"%.2f"%(float(a[1])/maxf(1.0,float(a[2]))),_live_hs({"k":a[1],"hs":a[3]})]
+				for j in range(values.size()): _cell(item,j,str(values[j]),STUDIO_VIOLET if j==1 else WHITE)
+			if has_activity: active_days+=1
+			if active_days>=7: break
+		if active_days==0: recent.add_child(label(localize(ui,"Пока нет истории тренировок.","No recorded practice yet."),13,MUTED))
+		else: recent.add_child(label(localize(ui,"Статистика по каждому оружию за день. Несколько тренировок с одной пушкой суммируются.","Per-weapon daily stats. Multiple visits with the same weapon are combined."),12,STUDIO_MUTE,true))
 	var fill := func(query: String):
 		results.clear()
 		results.hide()
