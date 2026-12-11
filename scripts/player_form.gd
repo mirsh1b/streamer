@@ -158,14 +158,15 @@ static func npc_sleep_target(p: Dictionary,day: int) -> int:
 	rng.seed = ("%s/sleep/%d" % [str(p.get("id","")),day]).hash()
 	return rng.randi_range(360,540)
 
-static func npc_sleep(p: Dictionary, day: int,actual_minutes: int=-1) -> void:
-	if str(p.get("id","you")) == "you": return
+static func npc_sleep(p: Dictionary, day: int,actual_minutes: int=-1) -> Dictionary:
+	if str(p.get("id","you")) == "you": return ensure(p)
 	var s := ensure(p)
-	if int(s.get("last_npc_sleep_day",-2147483648)) >= day: return
+	if int(s.get("last_npc_sleep_day",-2147483648)) >= day: return s
 	var minutes:=npc_sleep_target(p,day) if actual_minutes<0 else maxi(0,actual_minutes)
 	if minutes>0: update(p,"SLEEP",day,1.0,false,24,true,minutes)
 	# A missed sleep window cannot be credited again by save/load.
 	s["last_npc_sleep_day"]=day
+	return s
 
 # NPC sessions are shorter than the user's full training activity.
 static func npc_training_load(p: Dictionary, day: int = -1) -> void:
