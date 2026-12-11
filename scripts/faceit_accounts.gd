@@ -791,7 +791,13 @@ static func can_investigate(c: Dictionary, id: String, method: String) -> bool:
 	var social: Dictionary = c.get("faceit_social", {})
 	if id == "you" or not encountered(c, id) or id in social.get("blocked", []) or not method in INVESTIGATION_METHODS:
 		return false
-	if method in ["ASK", "CONTACTS"] and (not id in social.get("friends", []) or id in social.get("muted", [])):
+	var known_friends: Array = social.get("friends",[]).duplicate() if social.get("friends",[]) is Array else []
+	var team_friends: Variant = social.get("team_friends",[])
+	if team_friends is Array:
+		for friend_id in team_friends:
+			if not known_friends.has(friend_id):
+				known_friends.append(friend_id)
+	if method in ["ASK", "CONTACTS"] and (not id in known_friends or id in social.get("muted", [])):
 		return false
 	var info := investigation(c, id)
 	# A trusted contact can be asked about a past decision even after their
@@ -835,8 +841,15 @@ static func _finding(c: Dictionary, id: String, method: String) -> String:
 			return "%s · %.0f OVR" % [str(p.get("preferred_role", "")), float(p.get("skill", 0))]
 		"CONTACTS":
 			var count := 0
+			var social: Dictionary = c.get("faceit_social",{})
+			var friends: Array = social.get("friends",[]).duplicate() if social.get("friends",[]) is Array else []
+			var team_friends: Variant = social.get("team_friends",[])
+			if team_friends is Array:
+				for friend_id in team_friends:
+					if not friends.has(friend_id):
+						friends.append(friend_id)
 			for contact in p.get("career_life", {}).get("relations", {}):
-				if contact in c.get("faceit_social", {}).get("friends", []):
+				if contact in friends:
 					count += 1
 			return str(count)
 	return ""
