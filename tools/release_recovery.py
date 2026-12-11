@@ -116,24 +116,46 @@ def release(path):
     return json.loads(p.stdout)
 
 
+def asset_matches(asset, size, digest):
+    return (type(size) is int and 0 < size <= 500000000 and
+            isinstance(digest, str) and len(digest) == 64 and
+            all(ch in "0123456789abcdef" for ch in digest) and
+            asset.get("state") == "uploaded" and asset.get("size") == size and
+            (not asset.get("digest") or asset["digest"] == "sha256:" + digest))
+
+
 def published_launcher():
     rel = release("releases/tags/nr-launcher-v1")
     assets = {a["name"]: a for a in rel.get("assets", []) if a.get("state") == "uploaded"}
     if not {"NextRoundLauncher.exe", "launcher-manifest.json"} <= assets.keys():
         return ""
-    # Release notes can advance before the manifest upload. Only the actual
-    # manifest consumed by installed launchers is authoritative.
+    # Only the actual manifest consumed by installed launchers is authoritative.
     manifest = json.loads(gh("release", "download", "nr-launcher-v1", "--pattern",
                              "launcher-manifest.json", "--output", "-", "--repo", REPO))
+    if not isinstance(manifest, dict):
+        return ""
     sha = manifest.get("commit", "")
     digest = manifest.get("sha256", "")
-    if not local_commit(sha) or not isinstance(digest, str) or len(digest) != 64:
+    size = manifest.get("size")
+    number, attempt = manifest.get("number"), manifest.get("attempt")
+    if not local_commit(sha) or any(type(n) is not int or not 0 < n <= 2147483647 for n in (number, attempt)):
         return ""
-    exe = assets["NextRoundLauncher.exe"]
-    if exe.get("size") != manifest.get("size"):
+    tag = f"nr-launcher-build-{number}-{attempt}"
+    if manifest.get("tag") != tag or not asset_matches(assets["NextRoundLauncher.exe"], size, digest):
         return ""
-    if exe.get("digest") and exe["digest"] != "sha256:" + digest:
+    # Self-update downloads from the immutable tag, not the public pointer.
+    immutable = release("releases/tags/" + tag)
+    if immutable.get("draft"):
         return ""
+    payload = {a["name"]: a for a in immutable.get("assets", [])}
+    if not asset_matches(payload.get("NextRoundLauncher.exe", {}), size, digest):
+        note(f"Launcher: immutable payload {tag} is incomplete or inconsistent.")
+        return ""
+    if "compressed_size" in manifest or "compressed_sha256" in manifest:
+        packed_size = manifest.get("compressed_size")
+        if not asset_matches(payload.get("NextRoundLauncher.exe.gz", {}), packed_size, manifest.get("compressed_sha256")) or packed_size > size:
+            note(f"Launcher: compressed payload {tag} is missing or inconsistent.")
+            return ""
     return sha
 
 
@@ -222,13 +244,15 @@ def stable():
     if active_game_build(rows, same_game):
         note("Game: matching or recent Windows build retained.")
         return
+    # A later cancelled/failed duplicate must not cause another export
+    # when an equivalent candidate has already passed.
+    if any(same_game(r["head_sha"]) for r in good) or same_game(published):
+        note("Game: no runtime or build-input changes since the tested version.")
+        return
     head = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     exact = [r for r in rows if r["head_sha"] == head and not parked_scheduled_run(r)]
     if not exact:
-        if any(same_game(r["head_sha"]) for r in good) or same_game(published):
-            note("Game: no runtime or build-input changes since the tested version.")
-        else:
-            dispatch(GAME)
+        dispatch(GAME)
     else:
         last = max(exact, key=lambda r: r["run_number"])
         if last.get("conclusion") != "success":
