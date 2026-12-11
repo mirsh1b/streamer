@@ -2,6 +2,7 @@ extends SceneTree
 # Pure equivalence fixtures. No simulated matches, calendar advancement or
 # user saves are involved. Run only on an explicit verification request.
 const Life=preload("res://scripts/living_world.gd")
+const TeamLife=preload("res://scripts/team_life.gd")
 const Match=preload("res://scripts/match_simulator.gd")
 const UI=preload("res://scripts/interface_ui.gd")
 var checks:=0
@@ -41,6 +42,27 @@ func _initialize() -> void:
 	check(c==before,"boundary reads do not mutate career")
 	c["living_world"]["training_slots"]["495"]=["npc_7"]
 	check(Life.next_personal_boundary(c,4,480,600)==495,"new live retry visible")
+	# Unsorted, overlapping, completed and legacy default-start sessions.
+	var team_c: Dictionary={"team_life":{"plan":{"day":4,"settled":false,"sessions":[{"start":630},{"start":480},{"start":480},{"start":495,"done":true},{"start":600},{}]}}}
+	for settled in [false,true]:
+		team_c["team_life"]["plan"]["settled"]=settled
+		var team_before:=team_c.duplicate(true)
+		for day in [3,4,5]:
+			var old: Array=TeamLife.boundaries(team_c,day)
+			for minute in [0,479,480,481,495,599,600,629,630,TeamLife.TIME,1439]:
+				check(TeamLife.has_boundary(team_c,day,minute)==(minute in old),"same team boundary membership")
+				for step in [0,1,15,60,1440-minute]:
+					var limit:=mini(1440,minute+step)
+					var expected:=limit
+					for boundary in old:
+						if int(boundary)>minute: expected=mini(expected,int(boundary))
+					check(TeamLife.next_boundary(team_c,day,minute,limit)==expected,"same next team boundary")
+		check(team_c==team_before,"team boundary reads do not mutate career")
+	team_c["team_life"]["plan"]["settled"]=false
+	team_c["team_life"]["plan"]["sessions"].append({"start":490})
+	check(TeamLife.next_boundary(team_c,4,480,600)==490,"new team session visible")
+	team_c["team_life"]["plan"]["sessions"].back()["done"]=true
+	check(not TeamLife.has_boundary(team_c,4,490),"completed team session no longer visible")
 	var sim:=Match.new()
 	for scenario in range(4):
 		sim.players.clear()
