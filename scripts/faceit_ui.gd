@@ -511,6 +511,7 @@ static func _link_navigation(ui, nav: VBoxContainer, state: Dictionary, guest: b
 	nav.add_child(_link_divider())
 	var purple := Color("#a890ff")
 	var cyan := Color("#56dce2")
+	_link_nav_item(ui,nav,"?  Справочник общения" if ru else "?  Communication guide","LINK_GUIDE","LinkGuideNav",cyan)
 	if guest:
 		_link_nav_item(ui,nav,"◈  Профиль LINK" if ru else "◈  LINK profile","LINK_PROFILE","LinkIdentityNav",purple)
 		_link_nav_item(ui,nav,"#  LINK Classic","COMMUNITY","LinkSection_CLASSIC",purple)
@@ -565,7 +566,7 @@ const LinkVisuals = preload("res://scripts/link_visuals.gd")
 const LinkGroupsUI = preload("res://scripts/link_group_ui.gd")
 
 static func _link_social(ui, state: Dictionary, guest: bool = false) -> void:
-	if guest and not ui.social_tab in ["COMMUNITY","LINK_PROFILE","GROUPS"]: ui.social_tab="LINK_PROFILE"
+	if guest and not ui.social_tab in ["COMMUNITY","LINK_PROFILE","GROUPS","LINK_GUIDE"]: ui.social_tab="LINK_PROFILE"
 	var ru: bool = ui.ui_language=="ru"
 	ui.shell_topbar.hide()
 	ui.shell_background.color = Color("#0d0f17")
@@ -592,6 +593,7 @@ static func _link_social(ui, state: Dictionary, guest: bool = false) -> void:
 		content.add_child(notice)
 	match ui.social_tab:
 		"LINK_PROFILE": LinkSections.identity(ui,content)
+		"LINK_GUIDE": LinkSections.communication_guide(ui,content)
 		"GROUPS": LinkGroupsUI.build(ui,content,state)
 		"INCOMING": _social_requests(ui,state,"IN",content)
 		"OUTGOING": _social_requests(ui,state,"OUT",content)
