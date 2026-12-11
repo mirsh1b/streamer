@@ -244,6 +244,10 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 		var step := mini(remaining, 1440 - minute)
 		if minute < CUP_TIME:
 			step = mini(step, CUP_TIME - minute)
+		# A long skip must hit exact registration/open/close times rather than
+		# resolving evening cups only at an unrelated activity boundary.
+		for cup_minute in Aim.evening_boundaries():
+			if minute<int(cup_minute): step=mini(step,int(cup_minute)-minute)
 		# Windows are deterministic functions of the date alone. Recompute at
 		# midnight, not at every three/fifteen-minute segment.
 		if aim_window_day!=int(c["day"]):

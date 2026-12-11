@@ -1,4 +1,5 @@
 extends RefCounted
+const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Injuries = preload("res://scripts/player_injuries.gd")
 const Activity = preload("res://scripts/npc_activity.gd")
 const Special = preload("res://scripts/special_npc.gd")
@@ -18,7 +19,11 @@ const WEIGHTS = {
 }
 const MAPS = {"RIFLE": "AIM ARENA", "PISTOL": "PISTOL BOX", "AWP": "SNIPER YARD"}
 const PRIZES = [0, 0, 50, 200]
-const CUP_CAPACITY := 8
+const CUP_CAPACITY := 8 # legacy saved cups
+const EVENING_CAPACITIES := [16,32,64]
+const EVENING_FUNDS := [10,50,200]
+const EVENING_STARTS := [1020,1140,1260]
+const EVENING_VERSION := 2
 const CUP_OPEN_MINUTE := 480
 const CUP_CLOSE_OFFSET := 2 * 1440 + 1080
 const NPC_DUEL_HOUR := 19 # legacy fixture; daily activity now chooses its own hour
@@ -75,7 +80,7 @@ static func _valid_registration(reg: Dictionary) -> bool:
 	if not reg.get("roster") is Array or not reg.get("queue") is Array or not reg.get("slots") is Array or not reg.get("bracket",{}) is Dictionary:
 		return false
 	var capacity := int(reg.get("capacity",8))
-	if not capacity in [4,8,16] or reg["roster"].size()>capacity or reg["queue"].size()!=reg["slots"].size() or reg["queue"].size()>capacity:
+	if not capacity in [4,8,16,32,64] or reg["roster"].size()>capacity or reg["queue"].size()!=reg["slots"].size() or reg["queue"].size()>capacity:
 		return false
 	var seen := {}
 	for id in reg["roster"]:
@@ -93,20 +98,47 @@ static func _valid_active_cup(cup: Dictionary) -> bool:
 			return false
 	var stage := int(cup["stage"])
 	var capacity := int(cup.get("capacity",8))
-	if not capacity in [4,8,16] or stage < 0 or stage >= rounds_for(capacity) or not cup.get("mode","") in MODES or not cup.get("remaining") is Array or not cup.get("results") is Array:
+	if not capacity in [4,8,16,32,64] or stage < 0 or stage >= rounds_for(capacity) or not cup.get("mode","") in MODES or not cup.get("remaining") is Array or not cup.get("results") is Array:
 		return false
 	var remaining: Array = cup["remaining"]
 	if remaining.size() != (capacity >> stage) or not remaining.has("you"):
 		return false
 	var seen := {}
 	for id in remaining:
-		if not id is String or str(id).is_empty() or seen.has(id):
-			return false
+		if not id is String: return false
+		if str(id).is_empty():
+			if int(cup.get("format_version",0))!=EVENING_VERSION: return false
+			continue
+		if seen.has(id): return false
 		seen[id] = true
 	return true
 
 static func rounds_for(capacity: int) -> int:
-	return 2 if capacity==4 else (4 if capacity==16 else 3)
+	var rounds := 0
+	var size := capacity
+	while size>1:
+		size >>= 1
+		rounds += 1
+	return rounds
+
+static func evening_boundaries() -> Array:
+	return [900,1020,1140,1260,1380]
+
+static func prize_pool(cup: Dictionary) -> int:
+	return prize_for(cup,true)+prize_for(cup,false)+(200 if prize_for(cup,true)>=500 else 0)
+
+# Bit-reversed slot order spreads early entrants across both halves, then
+# quarters. Confirmed slots are stable; an incomplete draw needs no fake NPCs.
+static func draw_order(capacity: int) -> Array:
+	var order: Array = []
+	for i in range(capacity):
+		var value := i
+		var slot := 0
+		for _bit in range(rounds_for(capacity)):
+			slot = (slot<<1)|(value&1)
+			value >>= 1
+		order.append(slot)
+	return order
 
 static func prize_for(cup: Dictionary, champion: bool) -> int:
 	return int(cup.get("first_prize",200)) if champion else int(cup.get("second_prize",50))
@@ -634,28 +666,36 @@ static func expire(c: Dictionary) -> void:
 		cup["stage"] = stage + 1
 		_finish_npc_bracket(c, cup, winners)
 		_finish_cup(c, "EXPIRED", 0)
+		if int(cup.get("format_version",0))==EVENING_VERSION:
+			_reserve_completed_rounds(c,cup,stage,_stamp(c))
 
 static func _stamp(c: Dictionary) -> int:
 	return (int(c.get("day",1))-1)*1440+int(c.get("calendar",{}).get("minute",480))
 
-# Two non-overlapping events per day. IDs and signup order survive save/load.
-static func _new_registration(c: Dictionary, day: int, index: int) -> Dictionary:
+# Three fixed evening events. The prize fund includes both paid places.
+# Candidate recruitment begins when registration opens, not at midnight.
+static func _new_registration(_c: Dictionary, day: int, index: int) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = day*7919+3659+index*1723
-	var capacity: int = int([4,8,8][posmod(day,3)] if index==0 else [8,16,16][posmod(day,3)])
-	var first := int([40,60,80][posmod(day,3)]) if index==0 else int([160,240,500][posmod(day,3)])
-	var second := 250 if first>=500 else roundi(float(first)*0.25)
-	var day_start := (day-1)*1440
-	var opens := day_start+(480 if index==0 else 840)
-	var closes := day_start+(720 if index==0 else 1140)
-	var max_elo := int([1350,1250,0][posmod(day,3)]) if index==0 else 0
-	var queue := _cup_candidates(c,rng,capacity,[],first,max_elo,index==1)
-	var slots: Array = []
-	# A varying signup rush can fill the bracket well before the cutoff.
-	var span := rng.randi_range(90,closes-opens-1)
+	var first: int = [8,40,160][index]
+	var at := (day-1)*1440+int(EVENING_STARTS[index])
+	return {"id":"%d-evening-%d"%[day,index],"format_version":EVENING_VERSION,"day":day,"week":floori(float(day-1)/7.0),"capacity":int(EVENING_CAPACITIES[index]),"max_elo":0,"first_prize":int(first),"second_prize":int(EVENING_FUNDS[index])-int(first),"open":at-120,"close":at,"deadline_stamp":at+120,"seed":rng.randi(),"mode":MODES[(day+index-1)%MODES.size()],"status":"PENDING","roster":[],"queue":[],"slots":[],"queue_ready":false,"bracket":{}}
+
+static func _recruit_evening(c: Dictionary,reg: Dictionary) -> void:
+	if int(reg.get("format_version",0))!=EVENING_VERSION or bool(reg.get("queue_ready",false)): return
+	reg["queue_ready"]=true
+	var rng := RandomNumberGenerator.new()
+	rng.seed=int(reg["seed"])+137
+	var capacity := int(reg["capacity"])
+	# No artificial refill at closing time. The initially interested, eligible
+	# candidates can register; withdrawals leave actual vacant slots.
+	var queue := _cup_candidates(c,rng,capacity,[],prize_for(reg,true),0,capacity==64)
+	var slots: Array=[]
+	var span := rng.randi_range(90,119)
 	for i in range(queue.size()):
-		slots.append(opens+mini(closes-opens-1,floori(float(i)*span/maxi(1,capacity-1))))
-	return {"id":"%d-%d"%[day,index],"day":day,"week":floori(float(day-1)/7.0),"capacity":capacity,"max_elo":max_elo,"first_prize":first,"second_prize":second,"open":opens,"close":closes,"deadline_stamp":day_start+(1020 if index==0 else 1380),"seed":rng.randi(),"mode":MODES[(day+index-1)%MODES.size()],"status":"PENDING","roster":[],"queue":queue,"slots":slots,"bracket":{}}
+		slots.append(int(reg["open"])+floori(float(i)*span/maxi(1,capacity-1)))
+	reg["queue"]=queue
+	reg["slots"]=slots
 
 # Each confirmed entrant keeps their slot, even if somebody withdraws.
 static func draw_slots(reg: Dictionary) -> Array:
@@ -673,12 +713,14 @@ static func draw_slots(reg: Dictionary) -> Array:
 			draw[i] = ""
 		else:
 			seen[id] = true
+	var order: Array = draw_order(capacity) if int(reg.get("format_version",0))==EVENING_VERSION else range(capacity)
 	for id in roster:
 		if not seen.has(id):
-			var slot := draw.find("")
-			if slot>=0:
-				draw[slot] = id
-				seen[id] = true
+			for slot in order:
+				if str(draw[slot]).is_empty():
+					draw[slot] = id
+					seen[id] = true
+					break
 	reg["draw"] = draw
 	return draw
 
@@ -688,30 +730,35 @@ static func preview_bracket(reg: Dictionary) -> Dictionary:
 	for id in reg["queue"]:
 		if reg["roster"].has(id) or draw.has(id):
 			continue
-		var slot := draw.find("")
-		if slot<0:
-			break
-		draw[slot] = id
-		projected.append(id)
+		var order: Array = draw_order(draw.size()) if int(reg.get("format_version",0))==EVENING_VERSION else range(draw.size())
+		for slot in order:
+			if str(draw[slot]).is_empty():
+				draw[slot] = id
+				projected.append(id)
+				break
 	return {"capacity":int(reg.get("capacity",8)),"roster":draw,"results":[],"projected":projected}
 
 static func _start_registered_cup(c: Dictionary, reg: Dictionary) -> void:
 	var s := state(c)
 	var roster: Array = reg["roster"]
 	var capacity := int(reg.get("capacity",8))
-	if roster.size()!=capacity:
+	var modern := int(reg.get("format_version",0))==EVENING_VERSION
+	if (modern and roster.size()<2) or (not modern and roster.size()!=capacity):
 		for id in roster: _refund_entry(c,reg,str(id))
 		reg["status"] = "CANCELLED"
 		return
 	var human := roster.has("you")
 	var draw := draw_slots(reg)
 	var start_day := floori(float(reg["close"])/1440.0)+1
-	var bracket := {"id":str(reg.get("id","legacy")),"status":"ACTIVE","mode":reg["mode"],"capacity":capacity,"first_prize":prize_for(reg,true),"second_prize":prize_for(reg,false),"roster":draw.duplicate(),"remaining":draw.duplicate(),"stage":0,"results":[],"start":start_day,"deadline":start_day+4,"deadline_stamp":int(reg.get("deadline_stamp",(start_day+4)*1440)),"seed":reg["seed"]}
+	var bracket := {"format_version":int(reg.get("format_version",0)),"entrant_count":roster.size(),"id":str(reg.get("id","legacy")),"status":"ACTIVE","mode":reg["mode"],"capacity":capacity,"first_prize":prize_for(reg,true),"second_prize":prize_for(reg,false),"roster":draw.duplicate(),"remaining":draw.duplicate(),"stage":0,"results":[],"start":start_day,"deadline":start_day+4,"deadline_stamp":int(reg.get("deadline_stamp",(start_day+4)*1440)),"seed":reg["seed"]}
 	reg["status"] = "STARTED"
 	if human:
 		s["cup"] = bracket
+		if modern: _hold_participants(c,bracket,draw,deadline_stamp(bracket))
+		_advance_human_byes(c,bracket)
 	else:
 		_finish_npc_bracket(c,bracket,draw.duplicate())
+		if modern: _reserve_completed_rounds(c,bracket,0,_stamp(c))
 		bracket["status"] = "FINISHED"
 		_award_npc_cup(c,bracket)
 		reg["status"] = "FINISHED"
@@ -747,8 +794,8 @@ static func daily_events(c: Dictionary) -> Array:
 		if active.get("status","")=="ACTIVE" and events.is_empty():
 			active["id"] = str(active.get("id","legacy"))
 			events.append({"id":active["id"],"week":0,"open":(int(active.get("start",day))-1)*1440,"close":(int(active.get("start",day))-1)*1440+1,"seed":active["seed"],"capacity":int(active.get("capacity",8)),"mode":active["mode"],"status":"STARTED","roster":active.get("roster",active["remaining"]).duplicate(),"queue":[],"slots":[],"bracket":{}})
-		events.append(_new_registration(c,day,0))
-		events.append(_new_registration(c,day,1))
+		for index in range(EVENING_STARTS.size()):
+			events.append(_new_registration(c,day,index))
 		s["daily_cups"] = events
 		s["daily_cup_day"] = day
 		s["next_cup_day"] = day+1
@@ -904,6 +951,7 @@ static func _update_registration(c: Dictionary, reg: Dictionary, now: int) -> vo
 		return
 	if now<int(reg["open"]):
 		return
+	_recruit_evening(c,reg)
 	reg["status"] = "OPEN"
 	var roster: Array = reg["roster"]
 	var capacity := int(reg.get("capacity",8))
@@ -915,7 +963,12 @@ static func _update_registration(c: Dictionary, reg: Dictionary, now: int) -> vo
 				roster.append(id)
 				draw_slots(reg)
 	if now>=int(reg["close"]):
-		# Replace retired/suspended registrants at lock time, not after play begins.
+		# New cups retain real vacancies. Legacy paid/old brackets keep their
+		# original refund and replacement rules.
+		var modern := int(reg.get("format_version",0))==EVENING_VERSION
+		var busy_index := Activity.faceit_busy_index(c) if modern else {}
+		var day_now := int(c.get("day",1))
+		var minute_now := int(c.get("calendar",{}).get("minute",480))
 		for id in roster.duplicate():
 			if id=="you":
 				continue
@@ -925,10 +978,11 @@ static func _update_registration(c: Dictionary, reg: Dictionary, now: int) -> vo
 				var day := int(c.get("day",1))
 				var minute := int(c.get("calendar",{}).get("minute",480))
 				special_busy = str(id) in World.live_ids(c) or Activity.dm_busy(c,str(id),day,minute)
-			if entrant.is_empty() or Moderation.banned(c,str(id)) or Injuries.blocked(entrant,int(c.get("day",1))) or activity_weight(c,entrant,true,-1,prize_for(reg,true))<=0.0 or special_busy:
+			var occupied := modern and not entrant.is_empty() and (Activity.faceit_busy(c,str(id),busy_index) or Activity.dm_busy(c,str(id),day_now,minute_now) or Activity.aim_busy(entrant,day_now,minute_now))
+			if entrant.is_empty() or Moderation.banned(c,str(id)) or Injuries.blocked(entrant,day_now) or activity_weight(c,entrant,true,-1,prize_for(reg,true))<=0.0 or special_busy or occupied:
 				_refund_entry(c,reg,str(id))
 				roster.erase(id)
-		if roster.size()<capacity:
+		if not modern and roster.size()<capacity:
 			var rng := RandomNumberGenerator.new()
 			rng.seed = int(reg["seed"])+9871
 			if entry_fee(reg)==0:
@@ -1025,6 +1079,8 @@ static func _finish_cup(c: Dictionary, status: String, prize: int) -> void:
 	var s: Dictionary = c["aim_hub"]
 	var cup: Dictionary = s["cup"]
 	cup["status"] = status
+	if int(cup.get("format_version",0))==EVENING_VERSION:
+		_release_participants(c,cup,[],_stamp(c)+15)
 	cup["prize"] = prize
 	_award_npc_cup(c,cup)
 	for reg in s.get("daily_cups",[])+[s.get("registration",{})]:
@@ -1057,6 +1113,9 @@ static func cup_match(c: Dictionary) -> Dictionary:
 	for i in range(0, remaining.size(), 2):
 		var a_id := str(remaining[i])
 		var b_id := str(remaining[i+1])
+		if a_id.is_empty() or b_id.is_empty():
+			winners.append(_record_bye(cup,a_id,b_id,stage))
+			continue
 		var a: Dictionary = c if a_id == "you" else World.profile(c, a_id)
 		var b: Dictionary = c if b_id=="you" else World.profile(c,b_id)
 		if a.is_empty() or b.is_empty():
@@ -1077,6 +1136,8 @@ static func cup_match(c: Dictionary) -> Dictionary:
 		_remember(c, own, false)
 	cup["remaining"] = winners
 	cup["stage"] = stage + 1
+	if int(cup.get("format_version",0))==EVENING_VERSION:
+		_release_participants(c,cup,winners,_stamp(c)+15)
 	if winners.size() == 1:
 		cup["champion"] = winners[0]
 		_finish_cup(c, "CHAMPION" if winners[0] == "you" else "ELIMINATED", prize_for(cup,winners[0]=="you"))
@@ -1085,6 +1146,10 @@ static func cup_match(c: Dictionary) -> Dictionary:
 		cup["status"] = "ELIMINATED"
 		_finish_npc_bracket(c, cup, winners)
 		_finish_cup(c,"ELIMINATED",100 if prize_for(cup,true)>=500 and remaining.size()==4 else 0)
+		if int(cup.get("format_version",0))==EVENING_VERSION:
+			_reserve_completed_rounds(c,cup,stage+1,_stamp(c)+15)
+	else:
+		_advance_human_byes(c,cup)
 	return own
 
 static func _play_final_map(c: Dictionary,cup: Dictionary) -> Dictionary:
@@ -1136,7 +1201,72 @@ static func _cup_load(p: Dictionary,result: Dictionary,side_a: bool,day: int) ->
 	var margin := float(int(result["our_score"])-int(result["enemy_score"]))*(1.0 if side_a else -1.0)
 	Form.update(p,"AIM_DUEL",day,1.0+margin/26.0,bool(result["won"])==side_a,result["rounds"].size(),true)
 
+# Physical NPCs cannot join FACEIT, DM or another AIM session while committed
+# to an active evening cup. These holds never count as played duels.
+static func _hold_participants(c: Dictionary,cup: Dictionary,ids: Array,until: int) -> void:
+	for raw in ids:
+		var id := str(raw)
+		if id.is_empty() or id=="you": continue
+		var p := Accounts.owner(c,id)
+		if p.is_empty(): continue
+		var ledger := Activity.ledger(p)
+		ledger["aim_cup_id"]=str(cup["id"])
+		ledger["aim_cup_start"]=_stamp(c)
+		ledger["aim_cup_until"]=until
+
+static func _release_participants(c: Dictionary,cup: Dictionary,keep: Array,until: int) -> void:
+	for raw in cup.get("roster",[]):
+		var id := str(raw)
+		if id.is_empty() or id=="you" or id in keep: continue
+		var p := Accounts.owner(c,id)
+		if p.is_empty(): continue
+		var ledger := Activity.ledger(p)
+		if str(ledger.get("aim_cup_id",""))==str(cup.get("id","")):
+			ledger["aim_cup_until"]=mini(int(ledger.get("aim_cup_until",until)),until)
+
+# The unattended bracket uses the existing real duel engine. Reserve the
+# time represented by completed maps, without inventing matches for BYEs.
+static func _reserve_completed_rounds(c: Dictionary,cup: Dictionary,from_stage: int,start: int) -> void:
+	var ends := {}
+	for result in cup.get("results",[]):
+		var stage := int(result.get("stage",-1))
+		if stage<from_stage or bool(result.get("bye",false)) or bool(result.get("forfeit",false)): continue
+		var maps: int = result.get("maps",[]).size() if int(result.get("best_of",1))==3 else 1
+		var until := start+(stage-from_stage+maps)*15
+		for id in [str(result.get("a","")),str(result.get("b",""))]:
+			if id.is_empty() or id=="you": continue
+			ends[id]=maxi(int(ends.get(id,0)),until)
+	for id in ends:
+		_hold_participants(c,cup,[id],int(ends[id]))
+
+# A vacant slot is not a duel, never generates rounds, and never changes
+# stats, fatigue, Elo or the random stream of actual maps.
+static func _record_bye(cup: Dictionary,a_id: String,b_id: String,stage: int) -> String:
+	var winner := b_id if a_id.is_empty() else a_id
+	cup["results"].append({"stage":stage,"a":a_id,"b":b_id,"score":"—:—","winner":winner,"bye":true,"best_of":1,"rounds":[]})
+	return winner
+
+# Resolve the whole round when the human has a free pass. The player does
+# not spend energy/time clicking an empty opponent. NPC pairs still play.
+static func _advance_human_byes(c: Dictionary,cup: Dictionary) -> void:
+	if int(cup.get("format_version",0))!=EVENING_VERSION: return
+	while cup.get("status","")=="ACTIVE" and next_opponent(cup).is_empty() and cup["remaining"].size()>1:
+		var remaining: Array=cup["remaining"]
+		var stage := int(cup["stage"])
+		var winners: Array=[]
+		for i in range(0,remaining.size(),2):
+			var a_id := str(remaining[i])
+			var b_id := str(remaining[i+1])
+			winners.append(_record_bye(cup,a_id,b_id,stage) if a_id.is_empty() or b_id.is_empty() else _npc_cup_pair(c,cup,a_id,b_id,stage,i))
+		cup["remaining"]=winners
+		cup["stage"]=stage+1
+		_release_participants(c,cup,winners,_stamp(c)+15)
+		if winners.size()==1:
+			cup["champion"]=winners[0]
+			_finish_cup(c,"CHAMPION",prize_for(cup,true))
+
 static func _npc_cup_pair(c: Dictionary, cup: Dictionary, a_id: String, b_id: String, stage: int, index: int) -> String:
+	if a_id.is_empty() or b_id.is_empty(): return _record_bye(cup,a_id,b_id,stage)
 	var a := World.profile(c, a_id)
 	var b := World.profile(c, b_id)
 	if is_final(cup,stage):

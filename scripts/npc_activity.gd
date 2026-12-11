@@ -679,7 +679,7 @@ static func can_play(c: Dictionary, p: Dictionary, day: int, minute: int, backgr
 static func aim_busy(p: Dictionary,day: int,minute: int) -> bool:
 	var at := (day-1)*1440+minute
 	var s := ledger(p)
-	return at>=int(s.get("aim_start",-1)) and at<int(s.get("aim_until",-1))
+	return (at>=int(s.get("aim_start",-1)) and at<int(s.get("aim_until",-1))) or (at>=int(s.get("aim_cup_start",-1)) and at<int(s.get("aim_cup_until",-1)))
 
 static func reserve_aim(p: Dictionary,day: int,minute: int,duration: int) -> void:
 	var s := ledger(p)

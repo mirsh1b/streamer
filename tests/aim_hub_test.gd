@@ -90,6 +90,10 @@ func _initialize() -> void:
 	Calendar.state(c)["minute"]=old_minute
 	assert(int(c["elo"])==elo and int(c["matches"])==0)
 	Aim.state(c)["elo"] = 1000
+	# New careers use the fixed evening schedule. Retain the former full
+	# and paid brackets as explicit legacy-save fixtures below.
+	_check_evening_layout()
+	_install_legacy_day(c,1)
 	var events := Aim.daily_events(c)
 	assert(events.size()==2)
 	assert(int(events[0]["max_elo"])==1250 and int(events[1]["max_elo"])==0)
@@ -146,6 +150,7 @@ func _initialize() -> void:
 	assert(int(Pro.state(c)["balance"])==balance)
 	c["day"] = 2
 	Calendar.state(c)["minute"] = 719
+	_install_legacy_day(c,2)
 	var third: Dictionary = Aim.daily_events(c)[0]
 	assert(third["roster"].size()==int(third["capacity"]) and Aim.entry_reason(c,str(third["id"]))=="FULL")
 	assert(not Aim.enter_cup(c,str(third["mode"]),70,str(third["id"])))
@@ -294,3 +299,59 @@ func _assert_bo3(result: Dictionary) -> void:
 	assert(maxi(wins[0],wins[1])==2 and mini(wins[0],wins[1])<=1)
 	assert(result["score"]=="%d:%d"%wins)
 	assert(result["winner"]==(result["a"] if wins[0]==2 else result["b"]))
+
+func _legacy_registration(c: Dictionary, day: int, index: int) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = day*7919+3659+index*1723
+	var capacity: int = int([4,8,8][posmod(day,3)] if index==0 else [8,16,16][posmod(day,3)])
+	var first := int([40,60,80][posmod(day,3)]) if index==0 else int([160,240,500][posmod(day,3)])
+	var second := 250 if first>=500 else roundi(float(first)*0.25)
+	var day_start := (day-1)*1440
+	var opens := day_start+(480 if index==0 else 840)
+	var closes := day_start+(720 if index==0 else 1140)
+	var max_elo := int([1350,1250,0][posmod(day,3)]) if index==0 else 0
+	var queue := Aim._cup_candidates(c,rng,capacity,[],first,max_elo,index==1)
+	var slots: Array = []
+	# A varying signup rush can fill the bracket well before the cutoff.
+	var span := rng.randi_range(90,closes-opens-1)
+	for i in range(queue.size()):
+		slots.append(opens+mini(closes-opens-1,floori(float(i)*span/maxi(1,capacity-1))))
+	return {"id":"%d-%d"%[day,index],"day":day,"week":floori(float(day-1)/7.0),"capacity":capacity,"max_elo":max_elo,"first_prize":first,"second_prize":second,"open":opens,"close":closes,"deadline_stamp":day_start+(1020 if index==0 else 1380),"seed":rng.randi(),"mode":Aim.MODES[(day+index-1)%Aim.MODES.size()],"status":"PENDING","roster":[],"queue":queue,"slots":slots,"bracket":{}}
+
+func _install_legacy_day(c: Dictionary,day: int) -> void:
+	var s := Aim.state(c)
+	s["daily_cup_day"]=day
+	s["daily_cups"]=[_legacy_registration(c,day,0),_legacy_registration(c,day,1)]
+	s["registration"]={}
+
+# Pure schedule/draw assertions; no matches are simulated by this helper.
+func _check_evening_layout() -> void:
+	var probe := {}
+	var events := Aim.daily_events(probe)
+	assert(events.size()==3)
+	for i in range(3):
+		var reg: Dictionary=events[i]
+		var capacity: int=[16,32,64][i]
+		assert(int(reg["capacity"])==capacity)
+		assert(Aim.prize_pool(reg)==[10,50,200][i])
+		assert(int(reg["close"])==[1020,1140,1260][i])
+		assert(int(reg["deadline_stamp"])-int(reg["close"])==120)
+		var order := Aim.draw_order(capacity)
+		assert(order.size()==capacity and order[0]==0 and order[1]==capacity>>1)
+		var seen := {}
+		for slot in order:
+			assert(not seen.has(slot) and slot>=0 and slot<capacity)
+			seen[slot]=true
+		reg["roster"]=["you","npc_fixture"]
+		var draw := Aim.draw_slots(reg)
+		assert(draw[0]=="you" and draw[capacity>>1]=="npc_fixture")
+		assert(draw.count("")==capacity-2)
+		var cup := {"format_version":Aim.EVENING_VERSION,"capacity":capacity,"remaining":draw,"roster":draw,"stage":0,"seed":1,"deadline":9,"mode":"RIFLE","results":[],"status":"ACTIVE"}
+		assert(Aim._valid_active_cup(cup))
+		assert(Aim.next_opponent(cup).is_empty())
+		assert(Aim._record_bye(cup,"you","",0)=="you")
+		assert(cup["results"][0]["rounds"].is_empty() and cup["results"][0]["bye"])
+		var stages := AimSkin.cup_pairs(cup)
+		assert(stages.size()==[4,5,6][i] and stages[0].size()==capacity>>1)
+		assert(stages[0][0]["winner"]=="you")
+	print("PASS: fixed evening funds, capacities, stable distributed draw, no fake maps for byes")
