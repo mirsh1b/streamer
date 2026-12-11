@@ -1615,33 +1615,70 @@ static func lfg(ui, parent: Control) -> void:
 
 
 static func communication_guide(ui, parent: Control) -> void:
-	var body := panel(parent,Color("#151a26"))
+	var body := panel(parent,Color("#10141f"))
 	body.name="LinkCommunicationGuide"
-	chip(body,"LINK  /  HELP",CYAN)
-	label(body,loc(ui,"Справочник общения","Communication guide"),28)
-	label(body,loc(ui,"Выбери тему, скопируй пример и отправь его в личном диалоге. Ответ зависит от характера, отношений и доступности собеседника. Советы не дают автоматической прибавки навыков.","Choose a topic, copy a prompt and send it in a direct message. Replies depend on personality, relationships and availability. Advice does not automatically increase skills."),15,MUTED)
+	body.add_theme_constant_override("separation",12)
+	var hero := panel(body,Color("#201b35"))
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation",14)
+	hero.add_child(top)
+	emblem(top,"?",PURPLE,64)
+	var intro := VBoxContainer.new()
+	intro.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	top.add_child(intro)
+	chip(intro,"LINK  /  KNOWLEDGE BASE",PURPLE)
+	label(intro,loc(ui,"Справочник общения","Communication guide"),28)
+	label(intro,loc(ui,"Находи общий язык с игроками","Find common ground with players"),15,MUTED)
+	var metrics := VBoxContainer.new()
+	top.add_child(metrics)
+	label(metrics,"35",30,CYAN)
+	label(metrics,loc(ui,"ТЕМ  /  5 РАЗДЕЛОВ","TOPICS  /  5 SECTIONS"),11,MUTED)
+	label(hero,loc(ui,"Выбери вопрос, скопируй его и отправь в личном диалоге. NPC отвечают с учётом характера, отношений и доступности.","Choose a prompt, copy it and send it in a direct message. NPC replies depend on personality, relationships and availability."),15)
 	var groups: Array = [["Тренировки","Practice","#56dce2",[["TRAIN","Подход к тренировкам","Practice approach"],["AIM","Советы по точности","Accuracy advice"],["AWP","Игра со снайперской винтовкой","Sniper advice"],["UTILITY","Гранаты и тайминги","Utility and timing"],["MOVEMENT","Остановки и пики","Movement and peeks"],["MAP","Изучение карт","Map knowledge"],["DEMO","Разбор ошибок","Review mistakes"],["EQUIPMENT","Настройки и оборудование","Settings and gear"]]],["Тактика и роли","Tactics & roles","#a890ff",[["ROLE","Выбор позиции","Choose a role"],["IGL","Капитанские решения","Calling decisions"],["ECONOMY","Закупки и экономика раунда","Round economy"],["CLUTCH","Решения в меньшинстве","Clutch decisions"],["COMMUNICATION","Обмен информацией","Team information"],["ENTRY","Первый контакт","Opening duels"],["SUPPORT","Помощь тиммейтам","Supporting teammates"],["LURK","Игра на отрезании","Lurking"]]],["Карьера и результаты","Career & results","#efad89",[["TEAM","Выбор состава","Roster choices"],["EVENT","Подготовка к турнирам","Tournament preparation"],["ELO","Подход к рейтингу","Rating advice"],["RANK","Прогресс по рангу","Rank progression"],["GOALS","Личные цели","Personal goals"],["FEEDBACK","Общие советы по игре","General feedback"],["CELEBRATE","Обсудить успех","Discuss success"],["LOSS","Обсудить поражение","Discuss a loss"]]],["Жизнь и расписание","Life & schedule","#9dcc9a",[["SCHEDULE","Когда удобно общаться или играть","Availability discussion"],["REST","Восстановление","Recovery"],["STREAM","Обсудить стримы","Discuss streaming"],["WORK","Обсудить работу","Discuss work"],["STUDY","Обсудить учёбу","Discuss studies"],["TILT","Справляться с эмоциями","Manage tilt"],["PLAY","Обсудить совместную игру; не автоматический инвайт","Discuss playing; not an automatic invite"]]],["Отношения","Relationships","#ee718b",[["HELLO","Начать разговор","Start a conversation"],["FRIEND","Обсудить знакомство","Discuss friendship"],["PRAISE","Выразить уважение","Show appreciation"],["APOLOGY","Попытаться сгладить конфликт","Try to ease conflict"]]]]
-	var tabs := HFlowContainer.new()
-	body.add_child(tabs)
 	var selected := clampi(int(ui.get_meta("LinkGuideCategory",0)),0,groups.size()-1)
+	var tabs := HFlowContainer.new()
+	tabs.add_theme_constant_override("h_separation",8)
+	tabs.add_theme_constant_override("v_separation",8)
+	body.add_child(tabs)
+	var marks := ["01","02","03","04","05"]
 	for i in range(groups.size()):
-		var group: Array=groups[i]
-		button(ui,tabs,loc(ui,group[0],group[1]),func(): ui.set_meta("LinkGuideCategory",i); ui._set_social_tab("LINK_GUIDE"),Color(group[2]),i==selected)
-	divider(body)
+		var category: Array=groups[i]
+		var nav := button(ui,tabs,marks[i]+"  "+loc(ui,category[0],category[1])+"  ·  "+str(category[3].size()),func(): ui.set_meta("LinkGuideCategory",i); ui._set_social_tab("LINK_GUIDE"),Color(category[2]),i==selected)
+		nav.custom_minimum_size.y=44
+		nav.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	var group: Array=groups[selected]
 	var accent := Color(group[2])
-	label(body,loc(ui,group[0],group[1]),20,accent)
+	var section := HBoxContainer.new()
+	body.add_child(section)
+	label(section,loc(ui,group[0],group[1]),22,accent).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	chip(section,loc(ui,"%d вопросов","%d prompts")%group[3].size(),accent)
 	var bank = preload("res://scripts/npc_dialogue_situations.gd")
 	var grid := GridContainer.new()
 	grid.columns=2 if ui.page_scroll.size.x>=1100 else 1
 	grid.add_theme_constant_override("h_separation",10)
 	grid.add_theme_constant_override("v_separation",10)
 	body.add_child(grid)
+	var number := 0
 	for item in group[3]:
+		number+=1
 		var topic: Dictionary=bank.TOPICS[item[0]]
-		var phrase := str(topic["ru" if ui.ui_language=="ru" else "en"][0])
+		var phrases: Array=topic["ru" if ui.ui_language=="ru" else "en"]
+		var phrase := str(phrases[0])
 		var tile := panel(grid,Color("#191f2d"))
-		label(tile,phrase,17)
-		label(tile,loc(ui,"Зачем: ","Why: ")+loc(ui,item[1],item[2]),14,MUTED)
-		var copy := button(ui,tile,loc(ui,"Копировать вопрос","Copy prompt"),func(): DisplayServer.clipboard_set(phrase),accent)
+		var skin := style(Color("#191f2d"),accent.darkened(0.65))
+		skin.border_width_left=3
+		tile.get_parent().add_theme_stylebox_override("panel",skin)
+		tile.add_theme_constant_override("separation",7)
+		var heading := HBoxContainer.new()
+		tile.add_child(heading)
+		chip(heading,"%02d"%number,accent)
+		label(heading,str(item[0]),11,MUTED)
+		label(tile,phrase,18)
+		label(tile,loc(ui,"ЗАЧЕМ ПИСАТЬ","WHY ASK"),11,accent)
+		label(tile,loc(ui,item[1],item[2]),14,INK)
+		var copy := button(ui,tile,loc(ui,"Копировать вопрос  ›","Copy prompt  ›"),func(): DisplayServer.clipboard_set(phrase),accent)
+		copy.custom_minimum_size.y=38
+		copy.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 		copy.pressed.connect(func(): copy.text=loc(ui,"Скопировано ✓","Copied ✓"))
+	var note := panel(body,Color("#171c29"))
+	label(note,loc(ui,"Важно: общение не гарантирует ответ, приглашение в пати или прирост навыков. Не спамь одинаковыми вопросами.","Note: messaging does not guarantee a reply, party invitation or skill gain. Avoid repeating the same questions."),13,MUTED)
