@@ -181,20 +181,24 @@ static func stat(parent: Control,value: String,caption: String) -> void:
 	heading.tooltip_text=caption
 	amount.tooltip_text=value
 
-static func player(ui,parent: Control,p: Dictionary,stats: Dictionary,current: bool,open: Callable,extra: Callable=Callable(),side: int=0,compact_archive: bool=false) -> void:
+static func player(ui,parent: Control,p: Dictionary,stats: Dictionary,current: bool,open: Callable,extra: Callable=Callable(),side: int=0,compact_archive: bool=false,live_roster: bool=false) -> void:
 	var box := panel(parent,Color("#142337"))
 	var frame := box.get_parent() as PanelContainer
 	var is_self: bool=str(p.get("id",""))=="you"
-	frame.add_theme_stylebox_override("panel",Broadcast.skin(Color("#23344a") if is_self else Color("#1d2732"),Broadcast.team_tint(side),4,is_self))
+	frame.add_theme_stylebox_override("panel",Broadcast.skin(Color("#23344a") if is_self else Color("#1d2732"),Broadcast.team_tint(side),3 if live_roster else 4,is_self))
+	if live_roster:
+		# Keep the original full roster labels while avoiding excess padding.
+		frame.name="MatchroomCompactPlayer"
+		box.add_theme_constant_override("separation",2)
 	var row := horizontal(box,6)
 	var id := str(p.get("id",""))
-	row.add_child(avatar(ui,p,Vector2(40,40)))
+	row.add_child(avatar(ui,p,Vector2(36,36) if live_roster else Vector2(40,40)))
 	var names := column(row)
 	names.add_theme_constant_override("separation",0)
 	var nick := action(names,str(p.get("name",id))+(" ♛" if bool(p.get("captain",false)) else ""),open)
 	nick.name="MatchroomProfile"
 	nick.set_meta("profile_id",id)
-	nick.custom_minimum_size.y=22
+	nick.custom_minimum_size.y=20 if live_roster else 22
 	nick.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
 	nick.alignment=HORIZONTAL_ALIGNMENT_LEFT
 	nick.add_theme_color_override("font_color",p.get("name_tint",WHITE))
@@ -204,6 +208,7 @@ static func player(ui,parent: Control,p: Dictionary,stats: Dictionary,current: b
 	var role := label(names,displayed,11,RoleDisplay.ink(displayed))
 	role.tooltip_text=RoleDisplay.hint(displayed,ui.ui_language=="ru",assigned!="—")
 	role.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	role.mouse_filter=Control.MOUSE_FILTER_PASS
 	var mark:=RankedGrief.label(p,ui.ui_language=="ru")
 	if not mark.is_empty():
 		var warning:=label(names,mark,10,Color("#ff6666"))
@@ -237,7 +242,8 @@ static func player(ui,parent: Control,p: Dictionary,stats: Dictionary,current: b
 	recent.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	var metrics := horizontal(form_parent,5)
 	var known := int(stats.get("count",0))>0
-	stat(metrics,str(p.get("matches","—")),loc(ui,"Матчи","Matches"))
+	var matches: Variant=p.get("matches","—")
+	stat(metrics,str(int(matches)) if live_roster and (matches is int or matches is float) else str(matches),loc(ui,"Матчи","Matches"))
 	stat(metrics,"%.0f%%"%float(stats["winrate"]) if known and stats.has("winrate") else "—",loc(ui,"Победы","Win rate"))
 	stat(metrics,"%.0f/%.0f%%"%[float(stats["avg_kills"]),float(stats["hs"])] if known and stats.has("avg_kills") and stats.has("hs") else "—","K / HS")
 	var kd := "%.2f"%float(stats["kd"]) if known and bool(stats.get("kd_available",false)) else "—"
@@ -245,86 +251,11 @@ static func player(ui,parent: Control,p: Dictionary,stats: Dictionary,current: b
 	stat(metrics,kd+"/"+kr,"K/D / K/R")
 	if extra.is_valid(): extra.call(box,p)
 
-# The active lobby has only five people per side. Keep the identity and
-# the four real form metrics side by side, rather than five tall dashboards.
-# Archive cards retain their detailed form layout.
+# Active rosters intentionally use the classic two-tier card:
+# identity / ELO / level above, full Overall / Last 20 captions below.
+# Reuse the same source of statistics and profile actions as archive cards.
 static func compact_player(ui,parent: Control,p: Dictionary,stats: Dictionary,open: Callable,extra: Callable,side: int) -> void:
-	var box:=panel(parent,Color("#142337"))
-	var frame:=box.get_parent() as PanelContainer
-	frame.name="MatchroomCompactPlayer"
-	var self_player:=str(p.get("id",""))=="you"
-	frame.add_theme_stylebox_override("panel",Broadcast.skin(Color("#23344a") if self_player else Color("#1d2732"),Broadcast.team_tint(side),3,self_player))
-	box.add_theme_constant_override("separation",2)
-	var row:=horizontal(box,5)
-	var identity:=horizontal(row,5)
-	identity.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	identity.size_flags_stretch_ratio=1.1
-	var portrait:=avatar(ui,p,Vector2(32,32))
-	portrait.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-	identity.add_child(portrait)
-	var names:=column(identity)
-	names.add_theme_constant_override("separation",0)
-	var id:=str(p.get("id",""))
-	var nick:=action(names,str(p.get("name",id))+(" ♛" if bool(p.get("captain",false)) else ""),open)
-	nick.name="MatchroomProfile"
-	nick.set_meta("profile_id",id)
-	nick.custom_minimum_size.y=19
-	nick.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
-	nick.alignment=HORIZONTAL_ALIGNMENT_LEFT
-	nick.add_theme_color_override("font_color",p.get("name_tint",WHITE))
-	nick.tooltip_text=str(p.get("name",id))
-	nick.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-	var assigned:=RoleDisplay.recorded(p)
-	var displayed:=assigned if assigned!="—" else RoleDisplay.preferred(p)
-	var role:=label(names,displayed,13,RoleDisplay.ink(displayed))
-	role.clip_text=true
-	role.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-	role.tooltip_text=RoleDisplay.hint(displayed,ui.ui_language=="ru",assigned!="—")
-	role.mouse_filter=Control.MOUSE_FILTER_PASS
-	var elo:=int(p.get("elo",-1))
-	var level:=column(row,false)
-	level.add_theme_constant_override("separation",0)
-	if elo>=100:
-		var badge:=Badge.make(elo,ui.ui_language=="ru",Badge.MIN_DISPLAY_SIZE,int(p.get("rank",0)))
-		badge.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
-		level.add_child(badge)
-	var elo_label:=label(level,(str(elo)+("*" if bool(p.get("elo_current",false)) else "")) if elo>=100 else "—",13,MUTED)
-	elo_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	var metrics:=GridContainer.new()
-	metrics.columns=2
-	metrics.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	metrics.add_theme_constant_override("h_separation",5)
-	metrics.add_theme_constant_override("v_separation",1)
-	row.add_child(metrics)
-	var known:=int(stats.get("count",0))>0
-	var kd: String="%.2f"%float(stats["kd"]) if known and bool(stats.get("kd_available",false)) else "—"
-	var kr: String="%.2f"%float(stats["kr"]) if known and bool(stats.get("kr_available",false)) else "—"
-	var values: Array=[
-		[loc(ui,"М","M"),str(p.get("matches","—")),loc(ui,"Всего матчей","Total matches")],
-		["WR","%.0f%%"%float(stats["winrate"]) if known and stats.has("winrate") else "—",loc(ui,"Победы · последние 20","Win rate · last 20")],
-		["K/HS","%.0f/%.0f%%"%[float(stats["avg_kills"]),float(stats["hs"])] if known and stats.has("avg_kills") and stats.has("hs") else "—",loc(ui,"Убийства / HS% · последние 20","Kills / HS% · last 20")],
-		["KD/KR",kd+"/"+kr,loc(ui,"K/D и K/R · последние 20","K/D and K/R · last 20")]
-	]
-	for spec in values:
-		var value:=label(metrics,"%s  %s"%[spec[0],spec[1]],13,WHITE)
-		value.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		value.clip_text=true
-		value.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-		value.tooltip_text=str(spec[2])+": "+str(spec[1])
-		value.mouse_filter=Control.MOUSE_FILTER_PASS
-	# Keep every warning and prospect marker; they share a compact status row.
-	var markers:=HFlowContainer.new()
-	markers.add_theme_constant_override("h_separation",5)
-	markers.add_theme_constant_override("v_separation",0)
-	box.add_child(markers)
-	var mark:=RankedGrief.label(p,ui.ui_language=="ru")
-	if not mark.is_empty():
-		var warning:=label(markers,mark,13,Color("#ff6666"))
-		warning.name="RoomConfirmedGrief"
-		warning.tooltip_text=RankedGrief.tooltip(p,ui.ui_language=="ru")
-		warning.mouse_filter=Control.MOUSE_FILTER_PASS
-	if extra.is_valid(): extra.call(markers,p)
-	markers.visible=markers.get_child_count()>0
+	player(ui,parent,p,stats,false,open,extra,side,false,true)
 
 static func layout(parent: Control,wide: bool) -> Array:
 	var frame: BoxContainer=HBoxContainer.new() if wide else VBoxContainer.new()

@@ -469,11 +469,12 @@ static func room_overview(ui, lobby: Dictionary, live: bool, parent: Control = n
 	var wide: bool=ui.get_viewport_rect().size.x>=1000
 	var cols := Matchroom.layout(root,wide)
 	var frame:=cols[0].get_parent() as BoxContainer
-	frame.add_theme_constant_override("separation",8)
+	# Restore the original symmetric team / map / team columns.
+	frame.add_theme_constant_override("separation",12 if wide else 8)
 	for index in [0,2]:
-		cols[index].add_theme_constant_override("separation",3)
-		cols[index].size_flags_stretch_ratio=1.7
-	cols[1].size_flags_stretch_ratio=0.85
+		cols[index].add_theme_constant_override("separation",5)
+	for col in cols:
+		col.size_flags_stretch_ratio=1.0
 	cols[0].name="FaceitTeam0"
 	cols[2].name="FaceitTeam1"
 	for side in range(2):
