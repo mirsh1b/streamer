@@ -4651,42 +4651,47 @@ func _refresh_time_controls() -> void:
 	var shown_speed := dm_speed if dm_clock else (room_speed if room_clock else clock_speed)
 	var night := minute >= Calendar.NIGHT or minute < Calendar.MORNING
 	_refresh_global_time_status(minute,room_clock,night)
+	# Derive common state once; unchanged setters can invalidate layout or
+	# redraw controls even though the game state has not changed.
+	var search_clock := match_busy and pending_lobby.is_empty() and not room_open
+	var toggle_caption := (("ОСТАНОВКА" if planner_cancel else "СТОП") if ui_language=="ru" else ("STOPPING" if planner_cancel else "STOP")) if planner_running else (("ВРЕМЯ ИДЁТ" if ui_language=="ru" else "TIME RUNNING") if search_clock else _t("PAUSE TIME" if running else "CONTINUE TIME"))
+	var toggle_hint := ("Остановить на безопасном шаге; сохранение в фоне" if ui_language=="ru" else "Stop at a safe boundary; save in background") if planner_running else (("Во время поиска мир продолжает жить. Отменить поиск можно в FACEIT." if ui_language=="ru" else "The world advances during search. Cancel the search in FACEIT.") if search_clock else toggle_caption)
+	var toggle_disabled := planner_cancel if planner_running else (not dm_control if dm_clock else busy)
+	var speed_disabled := not dm_control if dm_clock else (busy and not (searching and startup_complete and not activity_busy and not planner_running and not close_requested))
+	var sleep_disabled := busy or match_busy
+	var morning_disabled := not _can_set_morning_speed()
 	for index in range(clock_toggle_buttons.size()-1,-1,-1):
 		var button := clock_toggle_buttons[index]
 		if not is_instance_valid(button) or button.is_queued_for_deletion():
 			clock_toggle_buttons.remove_at(index)
 			continue
-		if planner_running:
-			button.text = ("ОСТАНОВКА" if planner_cancel else "СТОП") if ui_language=="ru" else ("STOPPING" if planner_cancel else "STOP")
-			button.tooltip_text = "Остановить на безопасном шаге; сохранение в фоне" if ui_language=="ru" else "Stop at a safe boundary; save in background"
-			button.disabled = planner_cancel
-		else:
-			var search_clock := match_busy and pending_lobby.is_empty() and not room_open
-			button.text = ("ВРЕМЯ ИДЁТ" if ui_language=="ru" else "TIME RUNNING") if search_clock else _t("PAUSE TIME" if running else "CONTINUE TIME")
-			button.tooltip_text = ("Во время поиска мир продолжает жить. Отменить поиск можно в FACEIT." if ui_language=="ru" else "The world advances during search. Cancel the search in FACEIT.") if search_clock else button.text
-			button.disabled = not dm_control if dm_clock else busy
+		if button.text!=toggle_caption: button.text=toggle_caption
+		if button.tooltip_text!=toggle_hint: button.tooltip_text=toggle_hint
+		if button.disabled!=toggle_disabled: button.disabled=toggle_disabled
 	for index in range(clock_speed_buttons.size()-1,-1,-1):
 		var button := clock_speed_buttons[index]
 		if not is_instance_valid(button) or button.is_queued_for_deletion():
 			clock_speed_buttons.remove_at(index)
 			continue
-		button.disabled = not dm_control if dm_clock else (busy and not (searching and startup_complete and not activity_busy and not planner_running and not close_requested))
-		button.set_pressed_no_signal(is_equal_approx(float(button.get_meta("clock_speed")), shown_speed))
+		if button.disabled!=speed_disabled: button.disabled=speed_disabled
+		var selected:=is_equal_approx(float(button.get_meta("clock_speed")),shown_speed)
+		if button.button_pressed!=selected: button.set_pressed_no_signal(selected)
 	for index in range(clock_sleep_buttons.size()-1,-1,-1):
 		var button := clock_sleep_buttons[index]
 		if not is_instance_valid(button) or button.is_queued_for_deletion():
 			clock_sleep_buttons.remove_at(index)
 			continue
-		button.disabled = busy or match_busy
+		if button.disabled!=sleep_disabled: button.disabled=sleep_disabled
 	for index in range(morning_speed_buttons.size()-1,-1,-1):
 		var button := morning_speed_buttons[index]
 		if not is_instance_valid(button) or button.is_queued_for_deletion():
 			morning_speed_buttons.remove_at(index)
 			continue
-		button.disabled = not _can_set_morning_speed()
-		button.set_pressed_no_signal(is_equal_approx(float(button.get_meta("morning_speed")), morning_speed))
-	if is_instance_valid(global_calendar_button):
-		global_calendar_button.disabled = busy or match_busy
+		if button.disabled!=morning_disabled: button.disabled=morning_disabled
+		var selected:=is_equal_approx(float(button.get_meta("morning_speed")),morning_speed)
+		if button.button_pressed!=selected: button.set_pressed_no_signal(selected)
+	if is_instance_valid(global_calendar_button) and global_calendar_button.disabled!=sleep_disabled:
+		global_calendar_button.disabled=sleep_disabled
 
 
 func _can_set_morning_speed() -> bool:
