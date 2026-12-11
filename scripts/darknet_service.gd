@@ -400,8 +400,9 @@ static func ranked_bids(workers: Array,job: Dictionary,day: int=-1,market: Dicti
 		if referral is Array and not referral.is_empty() and not str(job["id"]) in referral: continue
 		if referral is String and not referral.is_empty() and referral!=str(job["id"]): continue
 		var personal:=Work.network_signal(network,id)
-		var needed:=Policy.estimated_maps(job,int(worker.get("claimed",650)))
-		var curve: Array=worker.get("capacity_by_budget",{}).get(daily_budget,worker.get("capacity_curve",[]))
+		var needed:=0
+		var curve: Array=[]
+		var forecast_inputs_ready:=false
 		var modes: Array=[bool(worker["chosen_mode"])] if worker.has("chosen_mode") else [false,true]
 		for flexible in modes:
 			var terms:=Policy.contract_terms(base,int(worker["tariff"]),job,today,bool(flexible))
@@ -410,6 +411,12 @@ static func ranked_bids(workers: Array,job: Dictionary,day: int=-1,market: Dicti
 			row.merge(terms,true)
 			var score:=_bid(row,job,personal)
 			if score<0: continue
+			# Rejected quotes never need capacity work; both accepted variants
+			# share the same distance and worker-specific forecast inputs.
+			if not forecast_inputs_ready:
+				needed=Policy.estimated_maps(job,int(worker.get("claimed",650)))
+				curve=worker.get("capacity_by_budget",{}).get(daily_budget,worker.get("capacity_curve",[]))
+				forecast_inputs_ready=true
 			var capacity:=bid_capacity(curve,today,int(row["due"]),distance,id!="you")
 			if str(worker["id"])!="you" and capacity>=0 and capacity<maxi(MIN_MAPS,ceili(float(needed)*0.65)): continue
 			var estimate:=Business.forecast(job,int(worker.get("claimed",650)),capacity,int(row["due"])-today+1,worker.get("evidence",{}))
