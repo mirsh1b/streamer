@@ -655,7 +655,7 @@ static func party_reason(c: Dictionary, id: String, incoming: bool = false) -> S
 	var guest: bool = contracted or Dialogue.minute(c) < int(s["requeue_until"].get(id,0)) or (incoming and id in s["invites"] and int(s["requeue_offers"].get(id,-1)) == int(c.get("day",1)))
 	if id == "you" or p.is_empty() or _blocked(s,id) or (not id in s["friends"] and not guest):
 		return "NOT AN ACCEPTED FRIEND"
-	if _gap(c,p) > party_gap(c) and not mixed_friend_day(c,s,id):
+	if _gap(c,p) > party_gap(c) and not _current_team_mate(c,id) and not mixed_friend_day(c,s,id):
 		return "PARTY ELO GAP TOO LARGE"
 	var bond := Dialogue.bond(s,id)
 	if int(bond["trust"]) <= 20 or int(bond["tension"]) >= 80:
@@ -1087,12 +1087,13 @@ static func validate_party(c: Dictionary, party: Array, incoming_id: String = ""
 		low = mini(low,elo)
 		high = maxi(high,elo)
 	if high-low > party_gap(c):
-		# Individual outliers already passed party_reason; a spread between two
-		# ordinary-range contacts also needs genuine social consent.
+		# A current professional teammate is a roster-approved exception;
+		# unrelated mixed-rank stacks still need earned friendship and consent.
 		var s := social(c)
 		var allowed := false
 		for raw in party:
-			if mixed_friend_day(c,s,str(raw)):
+			var member_id := str(raw)
+			if _current_team_mate(c,member_id) or mixed_friend_day(c,s,member_id):
 				allowed = true
 				break
 		if not allowed:
