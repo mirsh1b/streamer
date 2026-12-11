@@ -8,7 +8,7 @@ const Situations = preload("res://scripts/npc_dialogue_situations.gd")
 const Policy = preload("res://scripts/social_message_policy.gd")
 
 func _initialize() -> void:
-	for lang in ["en", "ru"]:
+	for lang in ["ru"]:
 		var seen := {}
 		for intent in D.INTENTS:
 			for variant in range(512):
@@ -19,32 +19,31 @@ func _initialize() -> void:
 	# Exhaustively exercise each authored topic / real presence / tone.
 	var situations := 0
 	var unique_ru := {}
-	var unique_en := {}
 	for key in Situations.TOPICS:
-		for lang in ["ru","en"]:
-			for phrase in Situations.TOPICS[key][lang]:
-				assert(Situations.classify(phrase)==key,"Wrong topic: "+str(phrase))
+		assert(not Situations.TOPICS[key].has("en") and not Situations.TOPICS[key].has("answer_en"),"English topic bank retained")
+		for phrase in Situations.TOPICS[key]["ru"]:
+			assert(Situations.classify(phrase)==key,"Wrong topic: "+str(phrase))
 		for status in Situations.CONTEXTS:
 			for tone in Situations.TONES:
 				for variant in range(Situations.ANSWER_VARIANTS):
 					var answer := Situations.compose(key,status,"",tone,variant,50.0,true)
-					assert(not str(answer["ru"]).is_empty() and not str(answer["en"]).is_empty())
+					assert(not str(answer["ru"]).is_empty() and answer["en"]==answer["ru"])
 					assert(not str(answer["ru"]).begins_with(str(Situations.TONES[tone][0])+" "+str(Situations.CONTEXTS[status][0])))
 					if key not in ["PLAY","SCHEDULE"] or status in ["ONLINE","PARTY"]:
 						assert(not str(answer["ru"]).contains(str(Situations.CONTEXTS[status][0])))
 					else:
 						assert(str(answer["ru"]).contains(str(Situations.CONTEXTS[status][0])))
 					unique_ru[answer["ru"]]=true
-					unique_en[answer["en"]]=true
 					situations += 1
 	assert(situations==Situations.ANSWER_COUNT and situations>=60000)
 	for status in Situations.CONTEXTS:
-		for lang in ["ru","en"]:
+		for lang in ["ru"]:
 			for relationship in [{"trust":10,"tension":65},{"trust":40,"tension":0},{"trust":90,"tension":0}]:
 				var history := [{"source":"PLAYER","text":"го фейсит?","topic":"PLAY","serial":19}]
 				var choices := Situations.suggestions("npc_900002",status,relationship,true,50.0,history,2,lang)
 				assert(choices.size()==3)
 				assert(choices==Situations.suggestions("npc_900002",status,relationship,true,50.0,history,2,lang))
+				assert(choices==Situations.suggestions("npc_900002",status,relationship,true,50.0,history,2,"en"),"Legacy argument must still produce Russian prompts")
 				var topics := {}
 				for choice in choices:
 					assert(not topics.has(choice["topic"]))
@@ -52,7 +51,7 @@ func _initialize() -> void:
 					if status!="ONLINE":
 						assert(choice["topic"]!="PLAY")
 					topics[choice["topic"]]=true
-	print("PASS: ",situations," context combinations; ",unique_ru.size()," distinct RU and ",unique_en.size()," EN direct texts; contextual suggestions")
+	print("PASS: ",situations," context combinations; ",unique_ru.size()," distinct Russian direct texts; contextual suggestions")
 	# Reproduce the reported two-question conversation, for every archetype.
 	for tone in Situations.TONES:
 		var goals := Situations.compose("GOALS","ONLINE","",tone,0,50.0,true)
