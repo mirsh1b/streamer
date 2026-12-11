@@ -245,6 +245,18 @@ static func _talent_schema(data: Dictionary, profile: Dictionary, identity: Stri
 	var special_id := identity if not identity.is_empty() else str(profile.get("id",""))
 	if Special.is_identity(special_id):
 		var first := not bool(data.get("evil_arthas_v1",false))
+		var migrate_arc := not bool(data.get("arthas_arc_v2",false))
+		if migrate_arc:
+			var arc_day: int=clampi(int(data.get("arthas_arc_elapsed",0)),0,Special.ARC_DAYS)
+			var arc_values: Array=Special.arc_attributes(arc_day)
+			var arc_keys: Array=MECHANICS+MENTAL
+			var arc_caps: Dictionary={}
+			for i in range(arc_keys.size()):
+				data["attributes"][arc_keys[i]]=arc_values[i]
+				arc_caps[arc_keys[i]]=arc_values[i]
+			data["attribute_caps"]=arc_caps
+			data["arthas_arc_elapsed"]=arc_day
+			data["arthas_arc_v2"]=true
 		var special_keys: Array=MECHANICS+MENTAL
 		var special_caps := {}
 		# The daily tick owns the phase caps. UI/match snapshots only read them.
