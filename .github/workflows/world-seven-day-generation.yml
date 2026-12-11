@@ -1,4 +1,5 @@
 name: Seven-day full-population world generation
+run-name: Seven-day world soak / synchronized role cache
 on:
   push:
     branches: [main]
