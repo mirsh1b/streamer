@@ -1831,6 +1831,11 @@ static func profile(ui) -> void:
 		ProfileLayout.tab_bar(ui)
 		ui.page_container.add_child(ui._label("Player not found.",16,RED,true))
 		return
+	# A private FACEIT account must not act as a shortcut to the person dossier.
+	var person_visible: bool=not ui.faceit_workspace or id=="you" or LinkSections.faceit_connection(ui.career,p)
+	if not person_visible and str(ui.profile_tab) in ["CAREER","MODES","CHEMISTRY"]:
+		ui.profile_tab="FACEIT"
+		ui.set_meta("ProfileFACEITView",0)
 	# The general profile has one overview, one official match tab and one
 	# skills tab. Preserve older callers that requested the old statistics page.
 	if not ui.faceit_workspace and str(ui.profile_tab)=="FACEIT":
@@ -1875,7 +1880,7 @@ static func profile(ui) -> void:
 					for child in controls.get_children():
 						if child is Label: child.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var medical := Injuries.describe(p,int(ui.career.get("day",1)),ui.ui_language=="ru")
-	if not medical.is_empty():
+	if person_visible and not medical.is_empty():
 		var injury_label: Label = ui._label(medical,14,RED,true)
 		injury_label.name = "ProfileInjuryStatus"
 		injury_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -2069,15 +2074,18 @@ static func profile(ui) -> void:
 		ProfileLayout.CharacterLinks.pro_card(ui,left,p,ProfileLayout.club_tag(ui.career,p),recorded_maps)
 	# Above secondary reputation and activity panels; in FACEIT this is the
 	# first card of the right column, so the existing match list stays intact.
-	ProfileLayout.biography(ui,(right if ui.faceit_workspace else left) if compact_history else about,p)
-	var respect := Respect.breakdown(ui.career,p,-1,true)
-	var respect_card: VBoxContainer = ui._card(left if compact_history else about,"УВАЖЕНИЕ" if ui.ui_language=="ru" else "RESPECT","",0)
-	respect_card.add_child(ui._label("%.0f / 100 · %s" % [float(respect["score"]),Respect.tier(float(respect["score"]),ui.ui_language)],19,WHITE,true))
-	var respect_detail: Label = ui._label(("FACEIT %.0f · Проф. сцена %.0f · Трофеи %.0f · Награды %.0f" if ui.ui_language=="ru" else "FACEIT %.0f · Pro scene %.0f · Trophies %.0f · Awards %.0f") % [respect["faceit"],respect["professional"],respect["trophies"],respect["annual"]],12,MUTED,false)
-	respect_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	respect_card.add_child(respect_detail)
-	respect_card.add_child(ui._label(("Подписчики: +%.1f уважения" if ui.ui_language=="ru" else "Followers: +%.1f respect") % float(respect["followers"]),12,MUTED,false))
-	respect_card.add_child(ui._label(("Скины: +%.1f уважения" if ui.ui_language=="ru" else "Skins: +%.1f respect") % float(respect.get("skins",0.0)),12,MUTED,false))
+	if person_visible:
+		ProfileLayout.biography(ui,(right if ui.faceit_workspace else left) if compact_history else about,p)
+		var respect := Respect.breakdown(ui.career,p,-1,true)
+		var respect_card: VBoxContainer = ui._card(left if compact_history else about,"УВАЖЕНИЕ" if ui.ui_language=="ru" else "RESPECT","",0)
+		respect_card.add_child(ui._label("%.0f / 100 · %s" % [float(respect["score"]),Respect.tier(float(respect["score"]),ui.ui_language)],19,WHITE,true))
+		var respect_detail: Label = ui._label(("FACEIT %.0f · Проф. сцена %.0f · Трофеи %.0f · Награды %.0f" if ui.ui_language=="ru" else "FACEIT %.0f · Pro scene %.0f · Trophies %.0f · Awards %.0f") % [respect["faceit"],respect["professional"],respect["trophies"],respect["annual"]],12,MUTED,false)
+		respect_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		respect_card.add_child(respect_detail)
+		respect_card.add_child(ui._label(("Подписчики: +%.1f уважения" if ui.ui_language=="ru" else "Followers: +%.1f respect") % float(respect["followers"]),12,MUTED,false))
+		respect_card.add_child(ui._label(("Скины: +%.1f уважения" if ui.ui_language=="ru" else "Skins: +%.1f respect") % float(respect.get("skins",0.0)),12,MUTED,false))
+		if float(respect["legacy"])>0.0:
+			respect_card.add_child(ui._label(("Наследие %.0f" if ui.ui_language=="ru" else "Legacy %.0f") % float(respect["legacy"]),13,WHITE,true))
 	var followers: Dictionary = Rules.Followers.graph(ui.career).get(follower_id,{})
 	if not followers.is_empty():
 		var fan_card: VBoxContainer = ui._card(left if compact_history else about,"Последние подписчики" if ui.ui_language=="ru" else "Recent followers","",0)
@@ -2093,16 +2101,15 @@ static func profile(ui) -> void:
 			var fan := World.profile(ui.career,fan_id)
 			if not fan.is_empty():
 				fan_card.add_child(ui._profile_button(fan_id,str(fan["name"]),24))
-	if float(respect["legacy"])>0.0:
-		respect_card.add_child(ui._label(("Наследие %.0f" if ui.ui_language=="ru" else "Legacy %.0f") % float(respect["legacy"]),13,WHITE,true))
 	if p.has("retired_day"):
 		ProfileLayout.label(ui,left,"RETIRED",15,MUTED,true)
 		var retirement_parent: Control=analysis if unified_faceit else right
 		var retirement: VBoxContainer = ui._card(retirement_parent,"CAREER ARCHIVE","Retired players retain their historical records.",0)
-		retirement.add_child(ui._label("%s %d · %s %d" % [ui._t("RETIREMENT DAY"),int(p["retired_day"]),ui._t("AGE"),int(development["age"])],13,WHITE,true))
-		retirement.add_child(ui._label("%s · %d ELO · %d %s" % [str(p.get("last_club","")),int(p["elo"]),int(p["matches"]),ui._t("MATCHES")],13,MUTED,false))
-		var life: Dictionary = p.get("career_life", {})
-		retirement.add_child(ui._label("%s: %d ELO · %s: %d" % [ui._t("PEAK ELO"),int(p.get("peak_elo",life.get("peak_elo",p["elo"]))),ui._t("OFFICIAL MAPS"),int(life.get("pro_maps",0))],13,WHITE,false))
+		if person_visible:
+			retirement.add_child(ui._label("%s %d · %s %d" % [ui._t("RETIREMENT DAY"),int(p["retired_day"]),ui._t("AGE"),int(development["age"])],13,WHITE,true))
+			retirement.add_child(ui._label("%s · %d ELO · %d %s" % [str(p.get("last_club","")),int(p["elo"]),int(p["matches"]),ui._t("MATCHES")],13,MUTED,false))
+			var life: Dictionary = p.get("career_life", {})
+			retirement.add_child(ui._label("%s: %d ELO · %s: %d" % [ui._t("PEAK ELO"),int(p.get("peak_elo",life.get("peak_elo",p["elo"]))),ui._t("OFFICIAL MAPS"),int(life.get("pro_maps",0))],13,WHITE,false))
 		ProfileLayout.history(ui,retirement_parent,p,recorded_maps)
 		# Retired players can still review authentic stored FACEIT scoreboards.
 		if str(ui.profile_tab)=="FACEIT":
@@ -2110,12 +2117,12 @@ static func profile(ui) -> void:
 		if unified_faceit and relations!=null:
 			_faceit_relationships(ui,relations,p,id)
 			_faceit_account_reports(ui,extra,id)
-		if not compact_history:
+		if not compact_history and person_visible:
 			var honors: VBoxContainer = ui._card(extra if unified_faceit else profile_content,"CAREER HONORS","",0)
 			AwardsUI.profile(ui,honors,id)
 			FaceitSeasonUI.profile(ui,honors,id)
 		return
-	if id!="you":
+	if id!="you" and person_visible:
 		var person := Accounts.owner(ui.career,id)
 		if not person.is_empty():
 			var day := int(ui.career["day"])
