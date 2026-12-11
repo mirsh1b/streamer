@@ -2,20 +2,33 @@ name: Windows EXE - every patch
 run-name: Windows EXE / ${{ github.sha }}
 
 on:
-  # Ordinary development pushes must not flood the runner queue.
-  # Build a pinned snapshot on workflow edits, on schedule or manually.
+  # Start a fast hosted candidate immediately for real game/build-input changes.
+  # Concurrency below keeps only one active and one pending automatic candidate.
   push:
     branches: [main]
     paths:
-      - '.github/workflows/windows-every-patch.yml'
-      # A repair to the compile gate's regression suite must also validate the release build.
-      - 'tests/darknet_customer_test.gd'
-      - 'tests/reliability_patch_test.gd'
+      - 'assets/**'
+      - 'data/**'
+      - 'scenes/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'experiments/native_core/**'
+      - 'project.godot'
+      - 'export_presets.cfg'
+      - '.gitattributes'
       - 'tools/build_native_payload.py'
+      - 'tools/run_native_checks.py'
+      - 'tools/fetch_skin_art.py'
+      - 'tools/import_athlete_portraits.py'
+      - '.github/workflows/windows-every-patch.yml'
   workflow_dispatch:
     inputs:
       full_validation:
         description: 'Run full gameplay and native regression suite'
+        type: boolean
+        default: false
+      automatic_request:
+        description: 'Internal watchdog request; coalesce with ordinary hosted builds'
         type: boolean
         default: false
       export_runner:
@@ -28,8 +41,7 @@ on:
           - cloud
           - local
   schedule:
-    # Independent lanes: hosted Windows is always scheduled; either local PC can take the optional local lane.
-    - cron: '5,20,35,50 * * * *'
+    # Hosted recovery is handled by the watchdog; keep an independent local lane.
     - cron: '8,38 * * * *'
     - cron: '17 3 * * *'
 
@@ -39,18 +51,17 @@ permissions:
 env:
   GODOT_VERSION: '4.7.2'
 
-# Preserve manual and workflow-edit snapshots; coalesce pending builds per schedule.
-# Local runner outages must never block the independent hosted schedule.
+# Never interrupt an active candidate. New ordinary pushes replace only the
+# pending automatic hosted request; manual/pinned and local/audit lanes stay separate.
 concurrency:
-  # One active and one pending per lane. The optional local lane never holds the cloud lane.
-  group: next-round-game-build-${{ github.event_name == 'schedule' && (github.event.schedule == '17 3 * * *' && 'daily-audit' || github.event.schedule == '8,38 * * * *' && 'scheduled-local' || 'scheduled-cloud') || format('snapshot-{0}-{1}-{2}', github.sha, github.event_name == 'push' && 'local' || inputs.export_runner || 'both', inputs.full_validation && 'full' || 'fast') }}
+  group: next-round-game-build-${{ ((github.event_name == 'push' && !(contains(github.event.head_commit.message || '', '[pin-') || contains(github.event.head_commit.message || '', '[pin_') || contains(github.event.head_commit.message || '', 'pinned'))) || (github.event_name == 'workflow_dispatch' && inputs.automatic_request && inputs.export_runner == 'cloud' && !inputs.full_validation)) && 'automatic-cloud' || (github.event_name == 'schedule' && (github.event.schedule == '17 3 * * *' && 'daily-audit' || 'scheduled-local')) || format('snapshot-{0}-{1}-{2}-{3}', github.sha, github.event_name, inputs.export_runner || 'both', inputs.full_validation && 'full' || 'fast') }}
   cancel-in-progress: false
 
 jobs:
   dispatch-cloud:
-    # A workflow edit or "both" run queues the local export directly.
-    # Launch the independent hosted build without blocking the local export.
-    if: github.repository == 'mirsh1b/streamer' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.export_runner == 'both'))
+    # Only explicit pins and "both" requests fan out to both runner pools.
+    # Ordinary pushes already use hosted Windows and must not dispatch a duplicate.
+    if: github.repository == 'mirsh1b/streamer' && github.ref == 'refs/heads/main' && ((github.event_name == 'push' && (contains(github.event.head_commit.message || '', '[pin-') || contains(github.event.head_commit.message || '', '[pin_') || contains(github.event.head_commit.message || '', 'pinned'))) || (github.event_name == 'workflow_dispatch' && inputs.export_runner == 'both'))
     runs-on: ubuntu-latest
     timeout-minutes: 3
     continue-on-error: true
@@ -184,9 +195,9 @@ jobs:
 
   export:
     if: github.repository == 'mirsh1b/streamer' && github.ref == 'refs/heads/main'
-    # Workflow edits go straight to the local pool; hosted builds remain independent.
-    # The local schedule and local/both manual runs share the two-PC label.
-    runs-on: ${{ (github.event_name == 'push' || (github.event_name == 'schedule' && github.event.schedule == '8,38 * * * *') || (github.event_name == 'workflow_dispatch' && (inputs.export_runner == 'local' || inputs.export_runner == 'both'))) && 'streamer-windows-export' || 'windows-latest' }}
+    # Normal game changes use hosted Windows immediately; explicit pins and
+    # local/both requests share the existing two-PC pool.
+    runs-on: ${{ ((github.event_name == 'push' && (contains(github.event.head_commit.message || '', '[pin-') || contains(github.event.head_commit.message || '', '[pin_') || contains(github.event.head_commit.message || '', 'pinned'))) || (github.event_name == 'schedule' && github.event.schedule == '8,38 * * * *') || (github.event_name == 'workflow_dispatch' && (inputs.export_runner == 'local' || inputs.export_runner == 'both'))) && 'streamer-windows-export' || 'windows-latest' }}
     timeout-minutes: 120
     defaults:
       run:
@@ -458,7 +469,7 @@ jobs:
   windows-native-validation:
     if: github.event_name == 'workflow_dispatch' && inputs.full_validation || github.event_name == 'schedule' && github.event.schedule == '17 3 * * *'
     needs: export
-    runs-on: ${{ (github.event_name == 'push' || (github.event_name == 'schedule' && github.event.schedule == '8,38 * * * *') || (github.event_name == 'workflow_dispatch' && (inputs.export_runner == 'local' || inputs.export_runner == 'both'))) && 'streamer-windows-export' || 'windows-latest' }}
+    runs-on: ${{ ((github.event_name == 'push' && (contains(github.event.head_commit.message || '', '[pin-') || contains(github.event.head_commit.message || '', '[pin_') || contains(github.event.head_commit.message || '', 'pinned'))) || (github.event_name == 'schedule' && github.event.schedule == '8,38 * * * *') || (github.event_name == 'workflow_dispatch' && (inputs.export_runner == 'local' || inputs.export_runner == 'both'))) && 'streamer-windows-export' || 'windows-latest' }}
     timeout-minutes: 240
     defaults:
       run:
@@ -583,7 +594,7 @@ jobs:
   # Both Windows checks consume artifacts from export and can run independently.
   windows-smoke:
     needs: export
-    runs-on: ${{ (github.event_name == 'push' || (github.event_name == 'schedule' && github.event.schedule == '8,38 * * * *') || (github.event_name == 'workflow_dispatch' && (inputs.export_runner == 'local' || inputs.export_runner == 'both'))) && 'streamer-windows-export' || 'windows-latest' }}
+    runs-on: ${{ ((github.event_name == 'push' && (contains(github.event.head_commit.message || '', '[pin-') || contains(github.event.head_commit.message || '', '[pin_') || contains(github.event.head_commit.message || '', 'pinned'))) || (github.event_name == 'schedule' && github.event.schedule == '8,38 * * * *') || (github.event_name == 'workflow_dispatch' && (inputs.export_runner == 'local' || inputs.export_runner == 'both'))) && 'streamer-windows-export' || 'windows-latest' }}
     timeout-minutes: 60
     defaults:
       run:
@@ -627,3 +638,22 @@ jobs:
             ${{ runner.temp }}/game-windows-health.log
           if-no-files-found: ignore
           retention-days: 7
+
+  request-stable:
+    # Dispatches made with GITHUB_TOKEN have not consistently delivered the
+    # workflow_run success event. Request publication explicitly after all
+    # required jobs finish; the publisher still waits for parent success.
+    needs: [dispatch-cloud, export, linux-validation, windows-native-validation, windows-smoke]
+    if: always() && !cancelled() && github.event_name == 'workflow_dispatch' && needs.export.result == 'success' && needs.windows-smoke.result == 'success' && (needs.linux-validation.result == 'success' || needs.linux-validation.result == 'skipped') && (needs.windows-native-validation.result == 'success' || needs.windows-native-validation.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    continue-on-error: true
+    permissions:
+      actions: write
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Request verified Stable publication
+        run: gh workflow run windows-stable.yml --ref main -f source_run="$GITHUB_RUN_ID"

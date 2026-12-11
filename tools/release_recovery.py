@@ -42,7 +42,7 @@ def same_game(sha):
     # require a new game binary. Include tests and the build definition.
     return ancestor(sha) and subprocess.run(
         ["git", "diff", "--quiet", sha, "HEAD", "--", "assets/", "data/", "scenes/",
-         "scripts/", "tests/", "project.godot", "export_presets.cfg",
+         "scripts/", "tests/", "project.godot", "export_presets.cfg", ".gitattributes",
          "tools/fetch_skin_art.py", "tools/import_athlete_portraits.py", "experiments/native_core/",
          "tools/build_native_payload.py", "tools/run_native_checks.py",
          ".github/workflows/windows-every-patch.yml", ".github/workflows/windows-stable.yml"]
@@ -97,7 +97,7 @@ def dispatch(workflow):
     # Recovery uses the independent hosted lane; scheduled local builds and
     # explicit manual both/local choices retain their existing behavior.
     if workflow == GAME:
-        args.extend(["-f", "export_runner=cloud"])
+        args.extend(["-f", "export_runner=cloud", "-f", "automatic_request=true"])
     gh(*args)
     note(f"Requested {workflow} on main.")
 

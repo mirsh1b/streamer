@@ -31,7 +31,7 @@ class Recovery(unittest.TestCase):
     def test_game_recovery_dispatch_uses_only_cloud_lane(self):
         with patch.object(r, "gh") as gh:
             r.dispatch(r.GAME)
-            gh.assert_called_once_with("workflow", "run", r.GAME, "--ref", "main", "--repo", REPO, "-f", "export_runner=cloud")
+            gh.assert_called_once_with("workflow", "run", r.GAME, "--ref", "main", "--repo", REPO, "-f", "export_runner=cloud", "-f", "automatic_request=true")
 
     def test_failed_retry_once(self):
         with patch.object(r,"api",return_value=run()), patch.object(r,"gh") as gh:

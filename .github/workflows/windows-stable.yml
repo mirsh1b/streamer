@@ -8,6 +8,11 @@ on:
     branches: [main]
     paths: ['.github/workflows/windows-stable.yml', 'launcher/release_news.py', 'launcher/test_release_news.py']
   workflow_dispatch:
+    inputs:
+      source_run:
+        description: 'Optional completed/finishing Windows build run ID'
+        type: string
+        required: false
   schedule:
     - cron: '12,42 * * * *'
 permissions:
@@ -40,10 +45,22 @@ jobs:
           TRIGGER_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
           TRIGGER_BRANCH: ${{ github.event.workflow_run.head_branch }}
           TRIGGER_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
+          REQUESTED_RUN: ${{ inputs.source_run }}
         shell: bash
         run: |
           set -euo pipefail
           git fetch origin main
+          # A direct request may reach this runner just before its parent
+          # workflow is marked complete. Wait, authenticate the exact run, and
+          # retain all existing job, artifact and main-ancestry checks below.
+          if [[ -n "$REQUESTED_RUN" ]]; then
+            python3 tools/test_await_windows_candidate.py
+            TRIGGER_SHA=$(python3 tools/await_windows_candidate.py "$REQUESTED_RUN" "$GH_REPO")
+            TRIGGER_RUN="$REQUESTED_RUN"
+            TRIGGER_CONCLUSION=success
+            TRIGGER_BRANCH=main
+            TRIGGER_REPO="$GH_REPO"
+          fi
           # Each successful run includes BOTH export and actual Windows startup.
           # Re-select on every invocation, so an older delayed event cannot downgrade.
           # Search completed successes independently of the flood of cancelled pushes.
@@ -122,6 +139,8 @@ jobs:
           original = json.loads((dest / "manifest.json").read_text(encoding="utf-8"))
           sha = os.environ["SOURCE_SHA"]
           assert original["commit"] == sha and original["standalone"] is True
+          if "build_run_id" in original:
+              assert original["build_run_id"] == int(os.environ["SOURCE_RUN"]), "Artifact run mismatch"
           def info(path):
               with path.open("rb") as f:
                   return {"size": path.stat().st_size, "sha256": hashlib.file_digest(f, "sha256").hexdigest()}
