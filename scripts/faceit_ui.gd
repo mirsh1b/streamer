@@ -2523,6 +2523,7 @@ static func _profile_social(ui, parent: Control, p: Dictionary, id: String) -> v
 
 
 const MatchDetails = preload("res://scripts/profile_match_details_ui.gd")
+const MatchDate = preload("res://scripts/match_datetime.gd")
 
 static func _profile_matches(ui, parent: Control, p: Dictionary, fill_viewport: bool = false) -> void:
 	var history: Array = p.get("history", [])
@@ -2556,6 +2557,13 @@ static func _profile_matches(ui, parent: Control, p: Dictionary, fill_viewport: 
 		map_label.autowrap_mode=TextServer.AUTOWRAP_OFF
 		map_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		row.add_child(map_label)
+		var match_start:=MatchDate.compact(entry.get("started_at",-1))
+		var date_label: Label=ui._label(match_start if not match_start.is_empty() else "—",10,MUTED,false)
+		date_label.custom_minimum_size.x=118
+		date_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+		date_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		date_label.tooltip_text=MatchDate.label(entry.get("started_at",-1),ui.ui_language=="ru") if not match_start.is_empty() else "Время начала матча не сохранено в старой записи"
+		row.add_child(date_label)
 		var score_label: Label=ui._label(str(entry.get("score","—")),12,tint,true)
 		score_label.custom_minimum_size.x=45
 		score_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
