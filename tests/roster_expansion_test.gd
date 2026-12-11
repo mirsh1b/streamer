@@ -14,7 +14,7 @@ func _initialize() -> void:
 	_nickname_regression()
 	var c := Data.fresh_career()
 	World.ensure_world(c)
-	assert(World.POPULATION==1350 and World.POPULATION==Streamers.TOTAL and World.roster_complete(c["faceit_players"],c))
+	assert(World.POPULATION==Streamers.TOTAL and Streamers.TOTAL==Streamers.LEGACY_TOTAL+Expansion.COUNT and World.roster_complete(c["faceit_players"],c))
 	var ids := {}
 	var names := {}
 	var counts := {}
@@ -207,7 +207,7 @@ func _initialize() -> void:
 	var expanded_once: Array=pre_patch["faceit_players"].duplicate(true)
 	World.ensure_world(pre_patch)
 	assert(pre_patch["faceit_players"]==expanded_once)
-	print("PASS: 1155 -> 1350 migration preserves existing records and appends 145 FACEIT and 50 media identities")
+	print("PASS: 1155 -> ",World.POPULATION," migration preserves existing records and appends 145 FACEIT and ",Streamers.TOTAL-1300," media identities")
 	# MEDIA PACK: preserve the entire old 1300-slot roster and append only
 	# the new identities. They start empty, even when the save is mid-career.
 	var media_legacy := pre_patch
@@ -216,11 +216,11 @@ func _initialize() -> void:
 	var media_original: Array=media_legacy["faceit_players"].duplicate(true)
 	var old_minted:=int(media_legacy.get("faceit_accounts",{}).get("minted_elo",0))
 	World.ensure_world(media_legacy)
-	assert(media_legacy["faceit_players"].size()==1350)
+	assert(media_legacy["faceit_players"].size()==Streamers.TOTAL)
 	assert(media_legacy["faceit_players"].slice(0,1300)==media_original)
 	var minted:=0
 	var goals: Dictionary={}
-	for slot in range(1300,1350):
+	for slot in range(1300,Streamers.TOTAL):
 		var p: Dictionary=media_legacy["faceit_players"][slot]
 		var id: String=Streamers.seed_identity(slot)
 		var source:=Streamers.roster_profile(id)
@@ -242,7 +242,7 @@ func _initialize() -> void:
 	World.ensure_world(media_legacy)
 	assert(media_legacy["faceit_players"]==media_once)
 	assert(int(media_legacy["faceit_accounts"]["minted_elo"])==old_minted+minted)
-	print("PASS: 1300 -> 1350 fictional creator expansion and stable private identities")
+	print("PASS: 1300 -> ",Streamers.TOTAL," fictional creator expansion and stable private identities")
 	var once: Array=legacy["faceit_players"].duplicate(true)
 	World.ensure_world(legacy)
 	assert(legacy["faceit_players"]==once)
