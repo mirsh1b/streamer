@@ -266,11 +266,31 @@ static func _team_title(c: Dictionary,key: String,snapshot: Dictionary={}) -> St
 	var club: Dictionary=P.team(key,c)
 	return str(club.get("name",key))
 
+static func _hide_detail(detail: VBoxContainer) -> void:
+	detail.visible=false
+	var frame: Node=detail.get_parent().get_parent() if detail.get_parent()!=null and detail.get_parent().get_parent()!=null else null
+	if frame is Control: (frame as Control).visible=false
+
+static func _team_detail_title(ui,parent: Control,c: Dictionary,key: String,title: String,accent: Color) -> void:
+	var club: Dictionary=P.team(key,c) if not key.is_empty() else {}
+	if not club.is_empty():
+		var link: Button=ui._button(title+"  ↗",Callable(ui,"_open_club_page").bind(key),false)
+		link.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		link.alignment=HORIZONTAL_ALIGNMENT_LEFT
+		link.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		link.tooltip_text=title+" · Открыть страницу команды"
+		link.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+		link.add_theme_color_override("font_color",accent)
+		D.action(link,false,accent)
+		parent.add_child(link)
+	else:
+		var name:=label(ui,parent,title,16,accent,true)
+		name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+
 static func _team_detail(ui,parent: Control,c: Dictionary,title: String,key: String,tier: String,entries: Array,planned: Array,accent: Color) -> void:
 	var box:=surface(ui,parent,true)
 	var header:=D.row(box,true,6)
-	var name:=label(ui,header,title,16,accent,true)
-	name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	_team_detail_title(ui,header,c,key,title,accent)
 	if not tier.is_empty(): label(ui,header,tier,11,D.MUTED,true)
 	var rows: Array=entries if not entries.is_empty() else planned
 	if rows.is_empty():
@@ -315,6 +335,10 @@ static func _show_history_detail(ui,detail: VBoxContainer,c: Dictionary,key: Str
 	var title_label:=label(ui,header,title,16,tint,true)
 	title_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	label(ui,header,Calendar.date_text(day),12,D.MUTED)
+	var close:=ui._button("Скрыть  ×",_hide_detail.bind(detail),false)
+	close.tooltip_text="Закрыть подробности"
+	D.action(close,false,D.MUTED)
+	header.add_child(close)
 	if not report.is_empty():
 		var own_team: Dictionary=report.get("own_team",event.get("team",{}))
 		var rival_team: Dictionary=report.get("opponent_team",{})
@@ -328,14 +352,14 @@ static func _show_history_detail(ui,detail: VBoxContainer,c: Dictionary,key: Str
 		var hero:=surface(ui,detail,true)
 		var score_row:=D.row(hero,D.width(ui)>=620.0,8)
 		var left:=D.column(score_row)
-		label(ui,left,own_name,17,INK,true)
+		_team_detail_title(ui,left,c,own_key,own_name,INK)
 		label(ui,left,"ВАША КОМАНДА",10,D.MUTED,true)
 		var score:=label(ui,score_row,"%d  :  %d"%[own_score,enemy_score],30,LIME if won else Color("#ed8585"),true)
 		score.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		score.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		var right:=D.column(score_row)
 		right.alignment=BoxContainer.ALIGNMENT_END
-		label(ui,right,rival_name,17,INK,true)
+		_team_detail_title(ui,right,c,rival_key,rival_name,INK)
 		label(ui,right,"СОПЕРНИК",10,D.MUTED,true)
 		var meta:=str(report.get("map","")).to_upper()
 		if int(report.get("rounds",0))>0: meta+="  ·  %d РАУНДОВ"%int(report["rounds"])
@@ -368,11 +392,16 @@ static func _show_history_detail(ui,detail: VBoxContainer,c: Dictionary,key: Str
 static func _show_session_detail(ui,detail: VBoxContainer,c: Dictionary,session: Dictionary,key: String) -> void:
 	_clear_detail(detail)
 	detail.visible=true
-	if detail.get_parent() is Control: (detail.get_parent() as Control).visible=true
+	var frame: Node=detail.get_parent().get_parent() if detail.get_parent()!=null and detail.get_parent().get_parent()!=null else null
+	if frame is Control: (frame as Control).visible=true
 	var kind:=str(session.get("kind","TRAIN"))
 	var header:=D.row(detail,true,8)
 	var title:=label(ui,header,"ЗАПЛАНИРОВАННЫЙ ПРАК" if kind=="SCRIM" else "ЗАПЛАНИРОВАННОЕ ЗАНЯТИЕ",16,D.CYAN if kind=="SCRIM" else LIME,true)
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var close:=ui._button("Скрыть  ×",_hide_detail.bind(detail),false)
+	close.tooltip_text="Закрыть подробности"
+	D.action(close,false,D.MUTED)
+	header.add_child(close)
 	var at:=int(session.get("start",TeamLife.TIME))
 	var duration:=int(session.get("duration",100 if kind=="SCRIM" else 90))
 	label(ui,header,Calendar.clock_text(at)+" · %d мин"%duration,12,D.MUTED)
