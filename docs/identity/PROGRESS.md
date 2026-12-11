@@ -17,6 +17,7 @@ Current: stage 2 — IN PROGRESS (user-approved deferral of outstanding stage 1 
     - [ ] 2B.2: background settlement and recovery (in progress).
       - [x] 2B.2a: preflight helper, production loop guard and preservation of rejected compact results/original jobs authored; helper tested against build 921 and old full-day regression reproduced. Full current-checkout day test pending.
       - [ ] 2B.2b: reconcile legitimately delayed/conflicting results without replay or double settlement; verify save/load, prehistory and long-run overhead.
+        - Recovery record deduplication and malformed-result preflight implemented; exact candidate tested on published build 921 (16 checks x 3). Current-source CI and actual single-settlement reconciliation remain open.
 - [ ] Stages 3–12 (see MASTER_PLAN.md).
 
 Next session: verify new dedicated CI (including 2B.1 suites previously not executed and background day gate), fix regressions, continue 2B.2b, not stage 3. Stage 1 historical user saves and final gates remain deferred; automatic UID materialization off.
