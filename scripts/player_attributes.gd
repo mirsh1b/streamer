@@ -21,7 +21,6 @@ const MATCH_OVERFLOW_RATES := [0.30,0.18,0.10,0.07,0.04,0.03,0.02]
 const MATCH_SOURCES := ["FACEIT","TEAM","TRIAL","TOURNAMENT","AMATEUR"]
 const SOURCE_UNITS := {"FOCUS":1.0,"ROLE":0.9,"FACEIT":0.8,"TEAM":0.95,"TRIAL":0.85,"TOURNAMENT":1.0,"AMATEUR":0.85,"AIM_DUEL":0.18,"DEATHMATCH":0.045}
 const TALENT_VERSION := 4
-const HISTORY_LIMIT := 36
 const Nicknames = preload("res://scripts/npc_nicknames.gd")
 const Birthdays = preload("res://scripts/real_player_birthdays.gd")
 const Streamers = preload("res://scripts/russian_streamers.gd")
@@ -1084,19 +1083,15 @@ static func _normalize_history(data: Dictionary) -> Array:
 					break
 			if not inserted:
 				rows.append(row)
-	while rows.size()>HISTORY_LIMIT:
-		rows.pop_front()
 	data["history_v1"]=rows
 	data["history_version"]=1
 	return rows
 
 
-# Stores only the controlled player's compact daily development record.
-# Existing saves start with an honest baseline; no unrecorded past is fabricated.
+# Stores a compact daily development record for every persistent player and NPC profile.
+# History is complete for newly recorded days; no arbitrary age limit is applied.
 static func record_history(profile: Dictionary, day: int = -1) -> void:
-	var identity := str(profile.get("id",""))
-	if identity!="you" and not (identity.is_empty() and profile.has("player_name")):
-		return
+	# Every persistent profile receives its own development timeline, including NPCs.
 	var value: Variant = profile.get("development",{})
 	if not value is Dictionary or value.is_empty():
 		return
@@ -1124,8 +1119,6 @@ static func record_history(profile: Dictionary, day: int = -1) -> void:
 			break
 	if not inserted:
 		history.append(snapshot)
-	while history.size()>HISTORY_LIMIT:
-		history.pop_front()
 	data["history_v1"]=history
 	data["history_version"]=1
 
