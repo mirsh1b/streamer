@@ -20,7 +20,16 @@ credits=["# Athlete avatar photo credits", "", "Photos cropped to square and res
 preview=Image.new("RGB",(640,640))
 for i,(ident,url,box,author,license_name,license_url,page) in enumerate(SOURCES):
     dest=root/(ident+".webp")
-    if not dest.exists():
+    # A truncated cache entry must not permanently poison subsequent exports.
+    valid = False
+    if dest.is_file():
+        try:
+            with Image.open(dest) as cached:
+                valid = cached.format == "WEBP" and cached.size == (320, 320) and dest.stat().st_size < 200000
+                cached.load()
+        except (OSError, ValueError):
+            valid = False
+    if not valid:
         req=Request(url,headers={"User-Agent":"NextRoundGame/1.0 (licensed avatar asset import; github.com/mirsh1b/streamer)"})
         for attempt in range(3):
             try:
@@ -37,7 +46,16 @@ for i,(ident,url,box,author,license_name,license_url,page) in enumerate(SOURCES)
             x,y,side=(round(v*im.width) for v in box)
             assert x>=0 and y>=0 and x+side<=im.width and y+side<=im.height
             im=im.crop((x,y,x+side,y+side)).resize((320,320),Image.Resampling.LANCZOS)
-            im.save(dest,"WEBP",quality=88,method=6)
+            temporary = dest.with_suffix(".webp.tmp")
+            try:
+                im.save(temporary,"WEBP",quality=88,method=6)
+                with Image.open(temporary) as check:
+                    check.load()
+                    if check.format != "WEBP" or check.size != (320, 320) or temporary.stat().st_size >= 200000:
+                        raise ValueError("Invalid generated portrait: "+ident)
+                temporary.replace(dest)
+            finally:
+                temporary.unlink(missing_ok=True)
     with Image.open(dest) as im:
         assert im.format=="WEBP" and im.size==(320,320)
         preview.paste(im.convert("RGB"),(i%2*320,i//2*320))
