@@ -57,7 +57,13 @@ func _run() -> void:
 	var c: Dictionary=game.get("career")
 	var lobby := World.make_lobby(c,[],"MIRAGE",731,-1)
 	assert(not lobby.is_empty())
-	var rival := str(lobby["theirs"][0]["id"])
+	var rival := ""
+	for opponent in lobby["theirs"]:
+		var candidate := str(opponent.get("id",""))
+		if candidate.begins_with("npc_alt_") or World.profile(c,candidate).is_empty(): continue
+		rival=candidate
+		break
+	assert(not rival.is_empty(),"Lobby must include a primary rival with a resolvable profile")
 	var total_kills := 0
 	var total_deaths := 0
 	var wins := 0
