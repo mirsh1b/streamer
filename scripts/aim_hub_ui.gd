@@ -522,7 +522,7 @@ static func profile_round_share(entry: Dictionary) -> Variant:
 static func _profile_modes(ui,parent: Control,report: Dictionary) -> void:
 	var modes := _profile_card(parent,VIOLET)
 	modes.name="AimProfileDisciplines"
-	_profile_caption(modes,_localized(ui,"DISCIPLINES / RANKED","ДИСЦИПЛИНЫ / РЕЙТИНГ"))
+	_profile_caption(modes,_localized(ui,"DISCIPLINES / RECORDED","ДИСЦИПЛИНЫ / УЧЁТ"))
 	var total := 0
 	for mode in Aim.MODES:
 		var record: Dictionary=report["modes"].get(mode,{})
@@ -565,7 +565,7 @@ static func _profile_modes(ui,parent: Control,report: Dictionary) -> void:
 		bar.add_theme_stylebox_override("background",surface(Color("#26364c"),Color("#26364c"),0))
 		bar.add_theme_stylebox_override("fill",surface(tint,tint,0))
 		bar.tooltip_text=_localized(ui,"Win rate in this discipline","Процент побед в этой дисциплине")
-	modes.add_child(label(_localized(ui,"Share of recorded ranked duels · win rate","Доля записанных дуэлей · процент побед"),12,MUTED,true))
+	modes.add_child(label(_localized(ui,"Share of recorded duels · win rate","Доля записанных дуэлей · процент побед"),12,MUTED,true))
 
 static func _profile_history(ui,parent: Control,report: Dictionary) -> void:
 	var card := _profile_card(parent,Color("#7598c3"))
@@ -676,7 +676,7 @@ static func _profile_performance(ui,parent: Control,report: Dictionary,days: int
 	_profile_metric(metrics,"AIM ELO",str(report["rating"]),ORANGE)
 	_profile_metric(metrics,_localized(ui,"Peak Elo","Пик ELO"),str(report["peak"]) if report["peak"]!=null else "—",VIOLET)
 	_profile_metric(metrics,_localized(ui,"Win rate","Победы"),winrate(wins,played),GREEN)
-	var summary := row(card,5)
+	var summary := metrics if _profile_available_width(ui)>=1420.0 else row(card,5)
 	_profile_metric(summary,_localized(ui,"Duels","Дуэли"),str(played),WHITE)
 	_profile_metric(summary,_localized(ui,"Wins / losses","Победы / поражения"),"%d / %d"%[wins,losses],WHITE)
 	_profile_metric(summary,_localized(ui,"Cup titles","Кубки"),str(report["titles"]) if report["titles"]!=null else "—",GOLD)
@@ -684,7 +684,7 @@ static func _profile_performance(ui,parent: Control,report: Dictionary,days: int
 	card.add_child(label(_localized(ui,"Current Elo is live · other totals follow the period · cups counted separately","ELO текущий · остальные итоги за период · кубки отдельно"),12,MUTED,true))
 	if days>0 and (int(report["since"])==0 or int(report["since"])>int(ui.career.get("day",1))-days+1):
 		card.add_child(label(_localized(ui,"Partial archive: older data may be incomplete.","Неполный архив: старые результаты могут отсутствовать."),12,GOLD,true))
-	if played==0: card.add_child(label(_localized(ui,"No recorded ranked duels in this period.","Нет записанных рейтинговых дуэлей за период."),13,MUTED,true))
+	if played==0: card.add_child(label(_localized(ui,"No recorded duels in this period.","Нет записанных дуэлей за период."),13,MUTED,true))
 	var trend := _profile_card(parent,Color("#7598c3"))
 	_profile_caption(trend,_localized(ui,"ROUND SHARE / LAST 20 RECORDED DUELS","ДОЛЯ ВЫИГРАННЫХ РАУНДОВ / ПОСЛЕДНИЕ 20 ДУЭЛЕЙ"),Color("#7fcfdc"))
 	var points: Array=[]
@@ -694,6 +694,10 @@ static func _profile_performance(ui,parent: Control,report: Dictionary,days: int
 	graph.configure("TREND",points,PackedStringArray([_localized(ui,"Earlier","Раньше"),_localized(ui,"Recent","Недавно")]),Color("#7fcfdc"))
 	graph.custom_minimum_size.y=95
 	trend.add_child(graph)
+
+static func _profile_available_width(ui) -> float:
+	var scroll := ui.page_scroll as ScrollContainer
+	return scroll.size.x-32.0 if is_instance_valid(scroll) and scroll.size.x>0.0 else ui.get_viewport_rect().size.x-32.0
 
 static func _platform_profile(ui, page: Control) -> void:
 	var id := str(ui.get_meta("aim_platform_profile","you"))
@@ -737,16 +741,16 @@ static func _platform_profile(ui, page: Control) -> void:
 			child.queue_free()
 		var days: int=[0,30,365][index]
 		var report: Dictionary=stats.duels(ui.career,person,days)
-		var layout: BoxContainer=row(content,8) if ui.get_viewport_rect().size.x>=1050.0 else column(content,6)
+		var layout: BoxContainer=row(content,8) if _profile_available_width(ui)>=960.0 else column(content,6)
 		var left := column(layout,6)
 		if layout is HBoxContainer:
-			left.custom_minimum_size.x=274
+			left.custom_minimum_size.x=260
 			left.size_flags_horizontal=Control.SIZE_FILL
 		var dossier := _profile_card(left,ORANGE)
 		dossier.name="AimProfileDossier"
 		_profile_caption(dossier,"PLAYER DOSSIER / AIM",ORANGE)
 		var hero := row(dossier,8)
-		avatar(hero,ui,id,66)
+		avatar(hero,ui,id,60)
 		var copy := column(hero,2)
 		copy.add_child(strong_label(str(person.get("name",id)),24,WHITE,true))
 		var role := RoleDisplay.preferred(ui.career if id=="you" else person)
