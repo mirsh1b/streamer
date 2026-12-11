@@ -50,7 +50,7 @@ static func ranking_row(ui, parent: Control, index: int, p: Dictionary) -> void:
 	frame.add_child(line)
 	ranking_cell(ui,line,"#" if header else str(index+1),28,Design.MUTED,true)
 	if header:
-		var name_label: Label=ui._label(_loc(ui,"PLAYER","ИГРОК"),12,Design.MUTED,true)
+		var name_label: Label=ui._label("ИГРОК",12,Design.MUTED,true)
 		name_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		line.add_child(name_label)
 	else:
@@ -59,7 +59,7 @@ static func ranking_row(ui, parent: Control, index: int, p: Dictionary) -> void:
 		player.clip_text=true
 		player.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		line.add_child(player)
-	var cells := [["RTG", "%.2f"%float(p.get("rating",0)),55],[ _loc(ui,"MAPS","КАРТЫ"),str(p.get("maps",0)),56],["MVP",str(p.get("mvps",0)),45],[_loc(ui,"TITLES","ТИТУЛЫ"),str(p.get("titles",0)),65],[_loc(ui,"PTS","ОЧКИ"),"%.1f"%float(p.get("score",0)),58]]
+	var cells := [["RTG", "%.2f"%float(p.get("rating",0)),55],[ "КАРТЫ",str(p.get("maps",0)),56],["MVP",str(p.get("mvps",0)),45],["ТИТУЛЫ",str(p.get("titles",0)),65],["ОЧКИ","%.1f"%float(p.get("score",0)),58]]
 	for i in range(cells.size()):
 		var spec: Array=cells[i]
 		ranking_cell(ui,line,str(spec[0] if header else spec[1]),float(spec[2]),Design.MUTED if header else (Design.CYAN if i==0 else Design.WHITE),header or i==0)
@@ -72,7 +72,7 @@ static func build(ui) -> void:
 		ui.awards_year = current
 	var year: int = ui.awards_year
 	var key := str(year)
-	ui._add_page_header("PRO SCENE / AWARDS", _loc(ui,"Your history of achievements","Твоя история достижений"), _loc(ui,"Annual rankings are earned in completed official tournaments. T1 results matter most.","Годовой рейтинг формируется по завершённым официальным турнирам. Результаты T1 наиболее значимы."))
+	ui._add_page_header("PRO SCENE / AWARDS", "Твоя история достижений", "Годовой рейтинг формируется по завершённым официальным турнирам. Результаты T1 наиболее значимы.")
 	var selector := Design.accent_card(ui,ui.page_container,"","",Design.CYAN)
 	selector.name = "CyberAwardYear"
 	var choices: Array = [current]
@@ -87,7 +87,7 @@ static func build(ui) -> void:
 		key = str(year)
 	var selector_row := HBoxContainer.new()
 	selector.add_child(selector_row)
-	selector_row.add_child(ui._label(_loc(ui,"AWARD YEAR","ГОД НАГРАД"),15,Design.WHITE,true))
+	selector_row.add_child(ui._label("ГОД НАГРАД",15,Design.WHITE,true))
 	var picker := OptionButton.new()
 	picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for option in choices:
@@ -104,27 +104,27 @@ static func build(ui) -> void:
 	var rail := pages[1]
 	# Show real archive coverage, without promoting players before eligibility.
 	var highlights:=Design.row(leaderboard,Design.width(ui)>=760.0,10)
-	var race_summary:=Design.accent_card(ui,highlights,_loc(ui,"ANNUAL RACE","ГОНКА ГОДА"),"",Design.GOLD)
-	var race_name: Label=ui._label(str(rows[0]["name"]) if not rows.is_empty() else _loc(ui,"No eligible players yet","Пока нет участников"),27,Design.GOLD,true)
+	var race_summary:=Design.accent_card(ui,highlights,"ГОНКА ГОДА","",Design.GOLD)
+	var race_name: Label=ui._label(str(rows[0]["name"]) if not rows.is_empty() else "Пока нет участников",27,Design.GOLD,true)
 	race_name.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	race_summary.add_child(race_name)
-	_line(ui,race_summary,_loc(ui,"Current standings","Текущий рейтинг") if year==current else _loc(ui,"Final results","Итоги года"),Design.MUTED)
-	var hall_summary:=Design.accent_card(ui,highlights,_loc(ui,"HALL OF FAME","ЗАЛ СЛАВЫ"),"",Design.VIOLET)
+	_line(ui,race_summary,"Текущий рейтинг" if year==current else "Итоги года",Design.MUTED)
+	var hall_summary:=Design.accent_card(ui,highlights,"ЗАЛ СЛАВЫ","",Design.VIOLET)
 	var count: Label=ui._label(str(s["hall"].size()),30,Design.VIOLET,true)
 	hall_summary.add_child(count)
-	_line(ui,hall_summary,_loc(ui,"Inducted legends","Игроков в зале славы"),Design.MUTED)
+	_line(ui,hall_summary,"Игроков в зале славы",Design.MUTED)
 	var top := Design.accent_card(ui,leaderboard,"TOP 20 PLAYERS OF THE YEAR","%d · %s" % [year,ui._t("12 MAPS / 3 CUPS REQUIRED")],Design.GOLD)
 	top.name = "CyberAnnualTop"
 	if rows.is_empty():
-		Studio.feature(ui,top,"CUP",_loc(ui,"PLAYER OF THE YEAR RACE","ГОНКА ЗА ЗВАНИЕ ИГРОКА ГОДА"),_loc(ui,"Official tournament performance","Результаты официальных турниров"),true)
+		Studio.feature(ui,top,"CUP","ГОНКА ЗА ЗВАНИЕ ИГРОКА ГОДА","Результаты официальных турниров",true)
 		_line(ui, top, ui._t("Not enough completed tournament maps yet."), ui.MUTED)
-		_line(ui,top,_loc(ui,"The leaderboard will populate when the qualification requirements are met.","Рейтинг появится, когда игроки выполнят условия отбора."),Design.MUTED)
+		_line(ui,top,"Рейтинг появится, когда игроки выполнят условия отбора.",Design.MUTED)
 	else:
 		var leader: Dictionary = rows[0]
 		Studio.feature(ui,top,"CUP","#1  "+str(leader["name"]),ui._t("PLAYER OF THE YEAR") if year!=current else ui._t("CURRENT LEADER"),ui.get_viewport_rect().size.y<820.0)
 		var hero := Design.row(top,true,5)
 		Design.metric(ui,hero,"RATING","%.2f" % float(leader["rating"]),Design.CYAN)
-		Design.metric(ui,hero,_loc(ui,"MAPS","КАРТЫ"),str(leader["maps"]),Design.WHITE)
+		Design.metric(ui,hero,"КАРТЫ",str(leader["maps"]),Design.WHITE)
 		Design.metric(ui,hero,"MVP",str(leader["mvps"]),Design.GOLD)
 		Design.separator(top)
 		ranking_row(ui,top,-1,{})
@@ -134,7 +134,7 @@ static func build(ui) -> void:
 			var p: Dictionary = rows[index]
 			ranking_row(ui,ranking_rows,index,p)
 	var annual := Design.accent_card(ui,rail,"ANNUAL HONORS","",Design.PINK)
-	Studio.feature(ui,annual,"MEDAL",_loc(ui,"ANNUAL HONORS","НАГРАДЫ СЕЗОНА"),str(year),true)
+	Studio.feature(ui,annual,"MEDAL","НАГРАДЫ СЕЗОНА",str(year),true)
 	var archive: Dictionary = s["years"].get(key, {})
 	if archive.is_empty():
 		_line(ui, annual, ui._t("Annual awards are finalized on January 1."), ui.MUTED)
@@ -153,7 +153,7 @@ static func build(ui) -> void:
 		var p: Dictionary = e["mvp"]
 		_row(ui, mvp_rows, str(p["id"]), str(p["name"]), "%s #%d  ·  %s  ·  %.2f RTG" % [e["name"], e["edition"], e["tier"], p["rating"]], str(p["id"]) == "you")
 	var hall := Design.accent_card(ui,pages[2],"HALL OF FAME","",Design.VIOLET)
-	Studio.feature(ui,hall,"HALL",_loc(ui,"LEGENDS OF THE GAME","ЛЕГЕНДЫ ИГРЫ"),_loc(ui,"Lifetime achievements","Достижения за всю карьеру"),ui.get_viewport_rect().size.y<820.0)
+	Studio.feature(ui,hall,"HALL","ЛЕГЕНДЫ ИГРЫ","Достижения за всю карьеру",ui.get_viewport_rect().size.y<820.0)
 	_line(ui, hall, ui._t("Legends: two #1 awards; or five Top 20 years with two Top 5s; or three Top 20 years, six T1 MVPs and three T1 titles."), ui.MUTED)
 	var legends: Array = s["hall"].values()
 	legends.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["year"]) < int(b["year"]) if int(a["year"]) != int(b["year"]) else str(a["id"]) < str(b["id"]))
@@ -165,7 +165,7 @@ static func build(ui) -> void:
 		_row(ui, hall_rows, str(entry["id"]), str(entry["name"]), "%d  ·  %d #1  ·  %d TOP 20  ·  %d MVP" % [entry["year"], h["number_one"], h["top20"], h["mvps"]], true)
 	var mine := Design.accent_card(ui,pages[3],"YOUR CAREER HONORS","",Design.GOLD)
 	var personal := Awards.honors(c,"you")
-	Studio.feature(ui,mine,"CUP",_loc(ui,"TROPHY CABINET","КОЛЛЕКЦИЯ ТРОФЕЕВ"),_loc(ui,"Your official career record","Твои официальные достижения"),true)
+	Studio.feature(ui,mine,"CUP","КОЛЛЕКЦИЯ ТРОФЕЕВ","Твои официальные достижения",true)
 	var personal_metrics := GridContainer.new()
 	personal_metrics.columns=3 if Design.width(ui)>=680.0 else 2
 	personal_metrics.add_theme_constant_override("h_separation",6)
@@ -174,7 +174,7 @@ static func build(ui) -> void:
 	Design.metric(ui,personal_metrics,"MVP",str(personal.get("mvps",0)),Design.CYAN)
 	Design.metric(ui,personal_metrics,"TOP 20",str(personal.get("top20",0)),Design.GOLD)
 	Design.metric(ui,personal_metrics,"#1",str(personal.get("number_one",0)),Design.GOLD)
-	Design.metric(ui,personal_metrics,_loc(ui,"TITLES","ТИТУЛЫ"),str(personal.get("titles",0)),Design.GOLD)
+	Design.metric(ui,personal_metrics,"ТИТУЛЫ",str(personal.get("titles",0)),Design.GOLD)
 	Design.metric(ui,personal_metrics,"U21",str(personal.get("young_awards",0)),Design.VIOLET)
 	profile(ui, mine, "you")
 
@@ -187,5 +187,5 @@ static func profile(ui, parent: Control, id: String) -> void:
 	if Awards.state(ui.career)["hall"].has(id):
 		_line(ui, parent, "%s  ·  %d" % [ui._t("HALL OF FAME"), Awards.state(ui.career)["hall"][id]["year"]], ui.ACCENT)
 
-static func _loc(ui,en: String,ru: String) -> String:
-	return ru if ui.ui_language=="ru" else en
+static func _loc(_ui,_en: String,ru: String) -> String:
+	return ru

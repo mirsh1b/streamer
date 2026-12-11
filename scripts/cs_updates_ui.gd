@@ -14,18 +14,18 @@ const PANEL := Color("#18212c")
 const INSET := Color("#111923")
 const GOLD_EDGE := Color("#59472f")
 
-static func localized(ui,ru: String,en: String) -> String:
-	return ru if ui.ui_language=="ru" else en
+static func localized(_ui,ru: String,_en: String) -> String:
+	return ru
 
 static func version(serial: int) -> String:
 	return "%d.%02d" % [1+floori(float(serial)/100.0),serial%100]
 
 static func title(ui,kind: String) -> String:
 	match kind:
-		"MAJOR": return localized(ui,"Крупный патч","Major update")
-		"HOTFIX": return localized(ui,"Хотфикс","Hotfix")
-		"BASE": return localized(ui,"Стартовая версия","Initial release")
-		_: return localized(ui,"Баланс","Balance update")
+		"MAJOR": return "Крупный патч"
+		"HOTFIX": return "Хотфикс"
+		"BASE": return "Стартовая версия"
+		_: return "Баланс"
 
 static func key_name(ui,group: String,key: String) -> String:
 	if group=="weapon":
@@ -43,9 +43,9 @@ static func description(ui,group: String,key: String,delta: int) -> String:
 		return localized(ui,"Повышена эффективность оружия в перестрелках." if up else "Снижена эффективность оружия в перестрелках.","Weapon effectiveness increased." if up else "Weapon effectiveness reduced.")
 	if group=="map_ct":
 		return localized(ui,"Оборона стала немного сильнее." if up else "Преимущество обороны уменьшено.","Defense is slightly stronger." if up else "The defense advantage is reduced.")
-	if key=="FAST": return localized(ui,"Изменена сила ранних контактов.","Early-round strength adjusted.")
-	if key=="DEFAULT": return localized(ui,"Изменена сила поздних контактов.","Late-round strength adjusted.")
-	return localized(ui,"Изменена сила сбалансированной тактики.","Balanced tactic strength adjusted.")
+	if key=="FAST": return "Изменена сила ранних контактов."
+	if key=="DEFAULT": return "Изменена сила поздних контактов."
+	return "Изменена сила сбалансированной тактики."
 
 static func label(parent: Control,content: String,size: int,color: Color=WHITE,wrap: bool=false) -> Label:
 	var l := Label.new()
@@ -131,22 +131,22 @@ static func build(ui) -> void:
 	nameplate.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	nameplate.add_theme_constant_override("separation",3)
 	h.add_child(nameplate)
-	label(nameplate,localized(ui,"NEXT ROUND / ОБНОВЛЕНИЯ ИГРОВОЙ МЕТЫ","NEXT ROUND / GAME META UPDATES"),14,ORANGE)
+	label(nameplate,"NEXT ROUND / ОБНОВЛЕНИЯ ИГРОВОЙ МЕТЫ",14,ORANGE)
 	label(nameplate,"CS2 Updates",38)
-	label(nameplate,localized(ui,"История баланса оружия, карт и тактической игры.","Weapon, map and tactical balance history."),17,MUTED,true)
+	label(nameplate,"История баланса оружия, карт и тактической игры.",17,MUTED,true)
 	var v := panel(h,INSET,LINE,14)
 	var version_frame := v.get_parent() as PanelContainer
 	version_frame.size_flags_horizontal=Control.SIZE_FILL
 	version_frame.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	v.add_theme_constant_override("separation",4)
-	label(v,localized(ui,"ТЕКУЩАЯ ВЕРСИЯ","CURRENT VERSION"),13,MUTED)
+	label(v,"ТЕКУЩАЯ ВЕРСИЯ",13,MUTED)
 	var live := label(v,version(serial),32,ORANGE)
 	live.name="CSMetaVersion"
 	label(v,Calendar.date_text(int(current["day"])),12,GREEN)
 	var tabs := row(ui.page_container)
-	tab(tabs,localized(ui,"Патчноуты","Patch notes"),"CSNotes",Callable(ui,"_select_cs_update").bind("NOTES",int(ui.cs_update_serial)),ui.cs_update_tab=="NOTES")
-	tab(tabs,localized(ui,"Текущая мета","Current meta"),"CSCurrentMeta",Callable(ui,"_select_cs_update").bind("META",int(ui.cs_update_serial)),ui.cs_update_tab=="META")
-	var marker := label(tabs,localized(ui,"СИМУЛЯЦИЯ · НЕ РЕАЛЬНЫЕ ПАТЧИ VALVE","SIMULATION · NOT REAL VALVE UPDATES"),10,MUTED,true)
+	tab(tabs,"Патчноуты","CSNotes",Callable(ui,"_select_cs_update").bind("NOTES",int(ui.cs_update_serial)),ui.cs_update_tab=="NOTES")
+	tab(tabs,"Текущая мета","CSCurrentMeta",Callable(ui,"_select_cs_update").bind("META",int(ui.cs_update_serial)),ui.cs_update_tab=="META")
+	var marker := label(tabs,"СИМУЛЯЦИЯ · НЕ РЕАЛЬНЫЕ ПАТЧИ VALVE",10,MUTED,true)
 	marker.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	marker.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	marker.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
@@ -166,12 +166,12 @@ static func build(ui) -> void:
 	archive_frame.custom_minimum_size.x=238 if ui.get_viewport_rect().size.x<1100.0 else 300
 	archive_frame.size_flags_horizontal=Control.SIZE_FILL
 	archive_frame.size_flags_vertical=Control.SIZE_EXPAND_FILL
-	label(archive,localized(ui,"Лента обновлений","Update history"),22)
-	label(archive,localized(ui,"Всего версий: %d","Total releases: %d")%history.size(),13,MUTED,true)
+	label(archive,"Лента обновлений",22)
+	label(archive,"Всего версий: %d"%history.size(),13,MUTED,true)
 	for i in range(first,last):
 		var entry: Dictionary=history[i]
 		var n := int(entry["serial"])
-		var caption := (localized(ui,"АКТИВНО","ACTIVE")+"  /  " if n==serial else "")+version(n)+"\n"+title(ui,str(entry["kind"]))+" · "+Calendar.date_text(int(entry["day"]))
+		var caption := ("АКТИВНО"+"  /  " if n==serial else "")+version(n)+"\n"+title(ui,str(entry["kind"]))+" · "+Calendar.date_text(int(entry["day"]))
 		var choose := button(archive,caption,"CSRelease_%d"%n,Callable(ui,"_select_cs_update").bind("NOTES",-1 if n==serial else n),n==selected)
 		choose.alignment=HORIZONTAL_ALIGNMENT_LEFT
 		choose.custom_minimum_size.y=64 if compact else 76
@@ -193,14 +193,14 @@ static func build(ui) -> void:
 	var head := row(detail)
 	var heading := label(head,version(selected)+" / "+title(ui,str(history[index]["kind"])),15,ORANGE,true)
 	heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	label(head,localized(ui,"АКТИВНО","ACTIVE") if selected==serial else localized(ui,"АРХИВ","ARCHIVE"),11,GREEN if selected==serial else MUTED)
+	label(head,"АКТИВНО" if selected==serial else "АРХИВ",11,GREEN if selected==serial else MUTED)
 	var release: Dictionary=history[index]
 	var changes: Array=release["changes"]
-	label(detail,localized(ui,"Стартовый баланс","Initial balance") if changes.is_empty() else title(ui,str(release["kind"])),36,WHITE,true)
-	label(detail,Calendar.date_text(int(release["day"]))+" · "+localized(ui,"Изменений: ","Changes: ")+str(changes.size()),15,MUTED)
+	label(detail,"Стартовый баланс" if changes.is_empty() else title(ui,str(release["kind"])),36,WHITE,true)
+	label(detail,Calendar.date_text(int(release["day"]))+" · "+"Изменений: "+str(changes.size()),15,MUTED)
 	rule(detail)
 	if changes.is_empty():
-		label(detail,localized(ui,"Стартовый баланс. Все коэффициенты меты равны нулю.","Initial balance. All meta offsets are zero."),15,WHITE,true)
+		label(detail,"Стартовый баланс. Все коэффициенты меты равны нулю.",15,WHITE,true)
 	for change in changes:
 		var group := str(change["group"])
 		var key := str(change["key"])
@@ -216,16 +216,16 @@ static func build(ui) -> void:
 		var number := label(line,"%+.1f"%(delta*0.5),20,color_of(delta))
 		number.name="CSChange_"+group+"_"+key
 		number.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-		number.tooltip_text=localized(ui,"Изменение в единицах силы, не в процентах.","Change in power units, not percent.")
+		number.tooltip_text="Изменение в единицах силы, не в процентах."
 	rule(detail)
 	var note := detail
-	label(note,localized(ui,"Что это значит для тебя","What this means for you"),22,WHITE,true)
-	label(note,localized(ui,"Адаптируй оружие и тактику к текущей мете. Навыки и экономика важнее небольших поправок.","Adapt weapons and tactics to the current meta. Skill and economy matter more than small balance adjustments."),16,MUTED,true)
+	label(note,"Что это значит для тебя",22,WHITE,true)
+	label(note,"Адаптируй оружие и тактику к текущей мете. Навыки и экономика важнее небольших поправок.",16,MUTED,true)
 	rule(detail)
-	label(detail,localized(ui,"Новые матчи 5×5 используют актуальный баланс. Начатые матчи сохраняют свою версию.","New 5v5 matches use the current balance. Matches in progress retain their version."),14,MUTED,true)
+	label(detail,"Новые матчи 5×5 используют актуальный баланс. Начатые матчи сохраняют свою версию.",14,MUTED,true)
 
 static func _meta(ui,current: Dictionary) -> void:
-	label(ui.page_container,localized(ui,"Баланс текущей версии","Current version balance"),26,WHITE,true)
+	label(ui.page_container,"Баланс текущей версии",26,WHITE,true)
 	var columns := HFlowContainer.new()
 	columns.add_theme_constant_override("h_separation",12)
 	columns.add_theme_constant_override("v_separation",12)
@@ -260,4 +260,4 @@ static func _meta(ui,current: Dictionary) -> void:
 				bar.add_theme_stylebox_override("fill",UI.surface(tint,tint,2))
 				scale.add_child(bar)
 	var info := panel(ui.page_container,INSET,GOLD_EDGE,14)
-	label(info,localized(ui,"Значения — суммарные поправки к базовой силе, не проценты. Карты меняют CT, тактики — соответствующую фазу раунда. Действует в матчах 5×5.","Values are cumulative power offsets, not percentages. Maps affect CT; tactics affect their round phase. Applies to 5v5 matches."),14,MUTED,true)
+	label(info,"Значения — суммарные поправки к базовой силе, не проценты. Карты меняют CT, тактики — соответствующую фазу раунда. Действует в матчах 5×5.",14,MUTED,true)

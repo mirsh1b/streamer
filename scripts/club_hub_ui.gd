@@ -112,7 +112,7 @@ static func roster_tile(ui,parent: Control,p: Dictionary,tag: String,compact: bo
 	nick.custom_minimum_size.y=22
 	info.add_child(nick)
 	if bool(p.get("medical_standin",false)):
-		caption(info,loc(ui,"ЗАМЕНА","STAND-IN"),10,AMBER,true)
+		caption(info,"ЗАМЕНА",10,AMBER,true)
 	var extent:=46.0 if compact else 84.0
 	var portrait:=Art.view(Art.account_avatar(ui.career,str(p["id"])),Vector2(extent,extent))
 	portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -128,16 +128,16 @@ static func overview_life(ui,parent: Control,tag: String,signed: bool,compact: b
 	schedule.name="TeamLifePanel"
 	schedule.get_parent().size_flags_stretch_ratio=1.5
 	var title:=D.row(schedule,true,6)
-	var heading:=caption(title,loc(ui,"ЖИЗНЬ КОМАНДЫ / РАСПИСАНИЕ","TEAM LIFE / SCHEDULE"),14 if compact else 16,INK,true)
+	var heading:=caption(title,"ЖИЗНЬ КОМАНДЫ / РАСПИСАНИЕ",14 if compact else 16,INK,true)
 	heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	var more: Button=ui._button(loc(ui,"Подробнее →","Details →"),set_tab.bind(ui,5),false)
+	var more: Button=ui._button("Подробнее →",set_tab.bind(ui,5),false)
 	more.custom_minimum_size=Vector2(90,26)
 	more.name="ClubScheduleDetails"
 	D.action(more,false,D.GREEN)
 	title.add_child(more)
 	var week:=D.row(schedule,false,5)
 	var appointments:=Life.day_sessions(ui.career,tag,int(ui.career["day"]))
-	if appointments.is_empty(): caption(week,loc(ui,"Сегодня нет командных занятий","No team sessions today"),12,D.MUTED,false,true)
+	if appointments.is_empty(): caption(week,"Сегодня нет командных занятий",12,D.MUTED,false,true)
 	for slot in appointments:
 		var tint:=ICE if slot["kind"]=="SCRIM" else D.GREEN
 		var entry:=card(week,tint,Color("#101e2b"),5)
@@ -146,36 +146,36 @@ static func overview_life(ui,parent: Control,tag: String,signed: bool,compact: b
 		var duration:=int(slot.get("duration",90))
 		caption(entry,heading_text,12,tint,true,true)
 		var timing:=Calendar.clock_text(at)+" — "+Calendar.clock_text(at+duration)
-		if slot["kind"]=="SCRIM": timing+=" "+loc(ui,"(план)","(est.)")
-		if bool(slot.get("done",false)): timing+=" · "+loc(ui,"старт обработан","start processed")
+		if slot["kind"]=="SCRIM": timing+=" "+"(план)"
+		if bool(slot.get("done",false)): timing+=" · "+"старт обработан"
 		caption(entry,timing,13,INK,true,true)
 	var stats:=Life.summary(ui.career,tag)
 	var counters:=D.row(schedule,true,5)
-	stat(counters,loc(ui,"Тренировки","Practice"),str(stats.get("training",0)),D.GREEN,true)
-	stat(counters,loc(ui,"Пракки","Scrims"),str(stats.get("scrims",0)),ICE,true)
-	stat(counters,loc(ui,"Пропуски","Missed"),str(stats.get("missed",0)),AMBER,true)
-	caption(schedule,loc(ui,"План меняется с календарём. Прак может затянуться; официальные матчи в приоритете.","Schedule follows the calendar. Scrims may run long; official matches take priority."),11,D.MUTED,false,true)
+	stat(counters,"Тренировки",str(stats.get("training",0)),D.GREEN,true)
+	stat(counters,"Пракки",str(stats.get("scrims",0)),ICE,true)
+	stat(counters,"Пропуски",str(stats.get("missed",0)),AMBER,true)
+	caption(schedule,"План меняется с календарём. Прак может затянуться; официальные матчи в приоритете.",11,D.MUTED,false,true)
 	var status:=card(split,ICE,Color("#142331"),8)
 	status.name="ClubOverviewEvents"
-	caption(status,loc(ui,"ТЕКУЩАЯ СИТУАЦИЯ","CLUB STATUS"),14 if compact else 16,INK,true)
+	caption(status,"ТЕКУЩАЯ СИТУАЦИЯ",14 if compact else 16,INK,true)
 	var appointment:=Life.appointment(ui.career,tag,int(ui.career["day"]))
 	if not appointment.is_empty():
 		var training:=str(appointment.get("kind",""))=="TRAIN"
-		caption(status,loc(ui,"Сегодня · ","Today · ")+Calendar.clock_text(int(appointment.get("start",Life.TIME)))+" · "+Life.focus_label(appointment,ui.ui_language=="ru"),13,D.GREEN,true,true)
-		if signed: caption(status,loc(ui,"Оставь %d энергии","Reserve %d energy")%(Calendar.TRAIN_ENERGY if training else Calendar.MATCH_ENERGY),11,AMBER)
+		caption(status,"Сегодня · "+Calendar.clock_text(int(appointment.get("start",Life.TIME)))+" · "+Life.focus_label(appointment,ui.ui_language=="ru"),13,D.GREEN,true,true)
+		if signed: caption(status,"Оставь %d энергии"%(Calendar.TRAIN_ENERGY if training else Calendar.MATCH_ENERGY),11,AMBER)
 		for t in appointment.get("teams",[]):
 			if str(t.get("key",""))!=tag:
-				caption(status,loc(ui,"Соперник: ","Opponent: ")+str(t.get("key","")),12,ICE,false,true)
+				caption(status,"Соперник: "+str(t.get("key","")),12,ICE,false,true)
 				break
 	events(ui,status,tag,false,true)
-	var history: Button=ui._button(loc(ui,"История турниров →","Tournament history →"),set_tab.bind(ui,3),false)
+	var history: Button=ui._button("История турниров →",set_tab.bind(ui,3),false)
 	history.name="ClubOverviewHistory"
 	history.custom_minimum_size=Vector2(0,27)
 	D.action(history,false,ICE)
 	status.add_child(history)
 
-static func loc(ui, ru: String, en: String) -> String:
-	return ru if ui.ui_language=="ru" else en
+static func loc(_ui, ru: String, _en: String) -> String:
+	return ru
 
 static func line(ui, parent: Control, value: String, tint: Color=D.MUTED, size: int=13) -> void:
 	var l: Label = ui._label(value,size,tint,false)
@@ -190,9 +190,9 @@ static func build(ui) -> void:
 	var rankings := Cups.rankings(c)
 	var compact: bool = ui.get_viewport_rect().size.y<820.0
 	if not compact:
-		ui._add_page_header("PRO SCENE / CLUB DIRECTORY",loc(ui,"Профессиональные команды","Professional teams"),loc(ui,"Составы, контракты, история и расписание клубов.","Rosters, contracts, history and club schedules."))
+		ui._add_page_header("PRO SCENE / CLUB DIRECTORY","Профессиональные команды","Составы, контракты, история и расписание клубов.")
 	if rankings.is_empty():
-		line(ui,ui.page_container,loc(ui,"Нет доступных команд","No clubs available"))
+		line(ui,ui.page_container,"Нет доступных команд")
 		return
 	var selected: Dictionary = rankings[0]
 	var wanted := str(ui.get_meta("club_focus_tag",""))
@@ -213,7 +213,7 @@ static func build(ui) -> void:
 	var i := tags.find(tag)
 	toolbar.add_child(ui._button("‹",Callable(ui,"_open_club_page").bind(tags[posmod(i-1,tags.size())]),false))
 	toolbar.add_child(ui._button("›",Callable(ui,"_open_club_page").bind(tags[posmod(i+1,tags.size())]),false))
-	toolbar.add_child(ui._button(loc(ui,"Турниры","Tournaments"),Callable(ui,"_show_page").bind("TOURNAMENTS"),false))
+	toolbar.add_child(ui._button("Турниры",Callable(ui,"_show_page").bind("TOURNAMENTS"),false))
 	var team := Pro.team(tag,c)
 	var finance := Market.club(c,tag)
 	var contract := Contract.state(c)
@@ -234,12 +234,12 @@ static func build(ui) -> void:
 	title.add_theme_constant_override("separation",2)
 	caption(title,"%s  /  %s"%[tag,selected["tier"]],12,brand_accent,true)
 	caption(title,str(selected["name"]),28 if compact else 38,INK,true,true)
-	caption(title,loc(ui,"Рейтинг команды %d","Team rating %d")%selected["rating"],13,D.MUTED)
-	if signed: caption(title,loc(ui,"ВАШ КЛУБ","YOUR CLUB"),11,D.GREEN,true)
+	caption(title,"Рейтинг команды %d"%selected["rating"],13,D.MUTED)
+	if signed: caption(title,"ВАШ КЛУБ",11,D.GREEN,true)
 	var numbers:=D.column(banner,1.8)
 	numbers.add_theme_constant_override("separation",4)
 	var rank:=D.row(numbers,true,8)
-	var rank_caption:=caption(rank,loc(ui,"МИРОВОЙ РЕЙТИНГ КЛУБА","CLUB WORLD RANK"),11,D.MUTED,true)
+	var rank_caption:=caption(rank,"МИРОВОЙ РЕЙТИНГ КЛУБА",11,D.MUTED,true)
 	rank_caption.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	caption(rank,"#%d"%int(selected["rank"]),24 if compact else 31,AMBER,true)
 	var metrics:=GridContainer.new()
@@ -248,10 +248,10 @@ static func build(ui) -> void:
 	metrics.add_theme_constant_override("h_separation",5)
 	metrics.add_theme_constant_override("v_separation",4)
 	numbers.add_child(metrics)
-	stat(metrics,loc(ui,"ОЧКИ","POINTS"),str(selected["points"]),ICE,compact)
-	stat(metrics,loc(ui,"ТРОФЕИ","TITLES"),str(selected["titles"]),AMBER,compact)
-	stat(metrics,loc(ui,"ПОБЕДЫ / СЕРИИ","WINS / SERIES"),"%d / %d"%[selected["wins"],selected["series"]],INK,compact)
-	stat(metrics,loc(ui,"ПРИЗОВЫЕ","PRIZES"),"$%d"%int(selected["prize"]),D.GREEN,compact)
+	stat(metrics,"ОЧКИ",str(selected["points"]),ICE,compact)
+	stat(metrics,"ТРОФЕИ",str(selected["titles"]),AMBER,compact)
+	stat(metrics,"ПОБЕДЫ / СЕРИИ","%d / %d"%[selected["wins"],selected["series"]],INK,compact)
+	stat(metrics,"ПРИЗОВЫЕ","$%d"%int(selected["prize"]),D.GREEN,compact)
 	# Only render the selected tab. Navigation expands across the available
 	# width on desktop and wraps on narrow layouts without hiding content.
 	var tab_nav: Control=null
@@ -284,11 +284,11 @@ static func build(ui) -> void:
 		0:
 			var roster:=TeamBackdrops.banner(ui.page_container,tag,8,false)
 			var heading:=D.row(roster,D.width(ui)>=740.0,6)
-			var roster_title:=caption(heading,loc(ui,"СТАРТОВАЯ ПЯТЁРКА","STARTING FIVE"),20 if compact else 26,INK,true)
+			var roster_title:=caption(heading,"СТАРТОВАЯ ПЯТЁРКА",20 if compact else 26,INK,true)
 			roster_title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-			caption(heading,loc(ui,"Контракты: %d  ·  Касса: $%d","Contracts: %d  ·  Cash: $%d")%[finance.get("roster",[]).size()+int(signed),int(finance.get("cash",0))],12,AMBER,true)
+			caption(heading,"Контракты: %d  ·  Касса: $%d"%[finance.get("roster",[]).size()+int(signed),int(finance.get("cash",0))],12,AMBER,true)
 			if starters.is_empty():
-				caption(roster,loc(ui,"Состав недоступен","Lineup unavailable"),14,D.MUTED,false,true)
+				caption(roster,"Состав недоступен",14,D.MUTED,false,true)
 			else:
 				var grid:=GridContainer.new()
 				grid.columns=5 if D.width(ui)>= (790.0 if compact else 1040.0) else (3 if D.width(ui)>=620.0 else 2)
@@ -299,7 +299,7 @@ static func build(ui) -> void:
 				for p in starters: roster_tile(ui,grid,p,tag,compact or D.width(ui)<1040.0)
 			overview_life(ui,ui.page_container,tag,signed,compact)
 		1:
-			var card := D.accent_card(ui,ui.page_container,loc(ui,"Контракты и состав","Contracts and roster"),"",accent)
+			var card := D.accent_card(ui,ui.page_container,"Контракты и состав","",accent)
 			var rows := UI.bounded_list(card,225 if compact else 360,"ClubRosterRows")
 			var ids := {}
 			for p in starters: ids[str(p["id"])]=true
@@ -310,14 +310,14 @@ static func build(ui) -> void:
 				if not p.is_empty(): member(ui,rows,p,deal,ids.has(str(deal["id"])))
 			for p in starters:
 				if bool(p.get("medical_standin",false)):
-					rows.add_child(ui._profile_button(str(p["id"]),str(p["name"])+" · "+loc(ui,"Замена","Stand-in"),30,0))
+					rows.add_child(ui._profile_button(str(p["id"]),str(p["name"])+" · "+"Замена",30,0))
 		2:
-			var card := D.accent_card(ui,ui.page_container,loc(ui,"Экономика клуба","Club economy"),"",D.GREEN)
+			var card := D.accent_card(ui,ui.page_container,"Экономика клуба","",D.GREEN)
 			var finance_rows := UI.bounded_list(card,150 if compact else 220,"ClubFinanceRows")
-			for pair in [[loc(ui,"Касса","Cash"),"cash"],[loc(ui,"Спонсоры","Sponsors"),"sponsor"],[loc(ui,"Призовые","Prizes"),"prizes"],[loc(ui,"Зарплаты","Wages"),"wages"],[loc(ui,"Расходы","Operations"),"operations"],[loc(ui,"Продажи","Transfer income"),"transfer_in"],[loc(ui,"Покупки","Transfer spending"),"transfer_out"]]:
+			for pair in [["Касса","cash"],["Спонсоры","sponsor"],["Призовые","prizes"],["Зарплаты","wages"],["Расходы","operations"],["Продажи","transfer_in"],["Покупки","transfer_out"]]:
 				line(ui,finance_rows,"%s  ·  $%d"%[pair[0],int(finance.get(pair[1],0))],D.WHITE,14)
-			line(ui,card,loc(ui,"Зарплаты в день: $%d","Daily payroll: $%d")%Market.wage_bill(c,tag),D.GOLD)
-			var feed := D.accent_card(ui,ui.page_container,loc(ui,"Последние трансферы","Recent transfers"),"",D.VIOLET)
+			line(ui,card,"Зарплаты в день: $%d"%Market.wage_bill(c,tag),D.GOLD)
+			var feed := D.accent_card(ui,ui.page_container,"Последние трансферы","",D.VIOLET)
 			var transfer_rows := UI.bounded_list(feed,105 if compact else 220,"ClubTransferRows")
 			var count := 0
 			for e in Market.state(c)["news"]:
@@ -328,12 +328,12 @@ static func build(ui) -> void:
 				transfer.add_child(ui._nickname_button(str(e.get("id","")),str(p.get("name",e.get("id",""))),14,D.WHITE))
 				line(ui,transfer,"%s → %s · $%d"%[e.get("from",""),e.get("to",""),e.get("fee",0)],D.WHITE)
 				count+=1
-			if count==0: line(ui,transfer_rows,loc(ui,"Трансферов пока нет","No transfers yet"))
+			if count==0: line(ui,transfer_rows,"Трансферов пока нет")
 		3:
-			var card := D.accent_card(ui,ui.page_container,loc(ui,"Турнирная история","Tournament history"),"",D.GOLD)
+			var card := D.accent_card(ui,ui.page_container,"Турнирная история","",D.GOLD)
 			events(ui,UI.bounded_list(card,230 if compact else 380,"ClubHistoryRows"),tag,true)
 		4:
-			var card := D.accent_card(ui,ui.page_container,loc(ui,"Рейтинг клубов","Club rankings"),"",D.CYAN)
+			var card := D.accent_card(ui,ui.page_container,"Рейтинг клубов","",D.CYAN)
 			var page_size := 4 if compact else 8
 			var pages := maxi(1,ceili(float(rankings.size())/page_size))
 			var current := clampi(int(ui.get_meta("club_ranking_page",0)),0,pages-1)
@@ -362,8 +362,8 @@ static func member(ui,parent: Control,p: Dictionary,deal: Dictionary,starter: bo
 	var row := D.row(parent,D.width(ui)>=660,8)
 	row.add_child(ui._profile_button(str(p["id"]),str(p["name"]),34,130))
 	var details := D.column(row)
-	line(ui,details,"%s · %s"%[loc(ui,"Основа","Starter") if starter else loc(ui,"Резерв","Reserve"),ui._t(str(deal.get("role",p.get("preferred_role",""))))],D.CYAN if starter else D.VIOLET)
-	line(ui,details,"%d ELO · %.1f OVR · $%d / %s · %s %d"%[int(p.get("elo",0)),Attributes.overall(Attributes.ensure(p.duplicate(true))),int(deal.get("daily",0))*7,loc(ui,"нед.","week"),loc(ui,"до дня","until day"),int(deal.get("end",0))],D.WHITE)
+	line(ui,details,"%s · %s"%["Основа" if starter else "Резерв",ui._t(str(deal.get("role",p.get("preferred_role",""))))],D.CYAN if starter else D.VIOLET)
+	line(ui,details,"%d ELO · %.1f OVR · $%d / %s · %s %d"%[int(p.get("elo",0)),Attributes.overall(Attributes.ensure(p.duplicate(true))),int(deal.get("daily",0))*7,"нед.","до дня",int(deal.get("end",0))],D.WHITE)
 
 static func events(ui,parent: Control,tag: String,archive: bool,preview: bool=false) -> void:
 	var state := Cups.state(ui.career)
@@ -375,14 +375,14 @@ static func events(ui,parent: Control,tag: String,archive: bool,preview: bool=fa
 		var fixture := Cups.Activity.regular_fixture(ui.career,day,tag)
 		if fixture.is_empty(): continue
 		var weekdays := ["Пн","Вт","Ср","Чт","Пт","Сб","Вс"] if ui.ui_language=="ru" else ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]
-		line(ui,parent,loc(ui,"Ближайший тур: %s · день %d · 18:00 · %s","Next round: %s · day %d · 18:00 · %s")%[weekdays[Cups.Activity.weekday(day)],day,str(fixture["opponent"])],D.CYAN)
+		line(ui,parent,"Ближайший тур: %s · день %d · 18:00 · %s"%[weekdays[Cups.Activity.weekday(day)],day,str(fixture["opponent"])],D.CYAN)
 		count+=1
 		if preview: return
 		break
 	for e in state["events"]:
 		if tag not in e.get("teams",[]): continue
 		count+=1
-		line(ui,parent,"%s #%d · %s %d"%[e["name"],e["edition"],loc(ui,"День","Day"),e["start"]],D.WHITE)
+		line(ui,parent,"%s #%d · %s %d"%[e["name"],e["edition"],"День",e["start"]],D.WHITE)
 		if preview: return
 		for m in e.get("matches",[]):
 			if tag in [str(m.get("a","")),str(m.get("b",""))]:
@@ -391,5 +391,5 @@ static func events(ui,parent: Control,tag: String,archive: bool,preview: bool=fa
 		for e in state["archive"]:
 			if str(e.get("champion",""))!=tag: continue
 			count+=1
-			line(ui,parent,loc(ui,"Чемпион · %s #%d","Champion · %s #%d")%[e["name"],e["edition"]],D.GOLD)
-	if count==0: line(ui,parent,loc(ui,"Пока нет турнирных записей","No tournament records yet"))
+			line(ui,parent,"Чемпион · %s #%d"%[e["name"],e["edition"]],D.GOLD)
+	if count==0: line(ui,parent,"Пока нет турнирных записей")

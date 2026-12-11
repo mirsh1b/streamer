@@ -22,7 +22,7 @@ static func competition(ui, parent: Control, tag: String) -> void:
 	var c: Dictionary = ui.career
 	var data := Market.competition(c,tag)
 	ui._career_line(parent,ui._t("ROLE COMPETITION / ")+ui._t(str(data["role"])),true)
-	Design.meter(ui,parent,_loc(ui,"Selection","Отбор"),clampf(float(data["score"]),0.0,100.0),Design.CYAN)
+	Design.meter(ui,parent,"Отбор",clampf(float(data["score"]),0.0,100.0),Design.CYAN)
 	for rival in data["rivals"]:
 		var row := HBoxContainer.new()
 		parent.add_child(row)
@@ -95,7 +95,7 @@ static func _button(ui,parent: Control,title: String,action: Callable,tint: Colo
 	return button
 
 static func _club_name(ui,tag: String) -> String:
-	if tag=="FREE": return _loc(ui,"Free agent","Свободный агент")
+	if tag=="FREE": return "Свободный агент"
 	if tag.is_empty(): return "—"
 	return str(Pro.team(tag).get("name",tag))
 
@@ -111,11 +111,11 @@ static func _directory(ui,parent: Control,tags: Array,clubs: Dictionary,tag: Str
 		var frame:=box.get_parent() as PanelContainer
 		frame.custom_minimum_size.x=238
 		frame.size_flags_horizontal=Control.SIZE_FILL
-	_text(box,_loc(ui,"CLUB DIRECTORY","КЛУБЫ"),15,GOLD,true)
+	_text(box,"КЛУБЫ",15,GOLD,true)
 	var filters:=Design.row(box,not wide,5)
 	var search:=LineEdit.new()
 	search.name="MarketClubSearch"
-	search.placeholder_text=_loc(ui,"Search club or tag…","Найти клуб…")
+	search.placeholder_text="Найти клуб…"
 	search.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	search.custom_minimum_size.y=34
 	search.text=str(ui.get_meta("market_club_search",""))
@@ -124,7 +124,7 @@ static func _directory(ui,parent: Control,tags: Array,clubs: Dictionary,tag: Str
 	tier.name="MarketTierFilter"
 	tier.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	tier.custom_minimum_size.y=32
-	for title in [_loc(ui,"All tiers","Все уровни"),"T1","T2","T3"]: tier.add_item(title)
+	for title in ["Все уровни","T1","T2","T3"]: tier.add_item(title)
 	tier.select(clampi(int(ui.get_meta("market_club_tier",0)),0,3))
 	filters.add_child(tier)
 	var picker:=OptionButton.new()
@@ -165,8 +165,8 @@ static func _directory(ui,parent: Control,tags: Array,clubs: Dictionary,tag: Str
 		picker.disabled=picker.item_count==0
 		picker.select(selected_index)
 		if selected_index>=0: list.select(selected_index)
-		count.text=_loc(ui,"%d / %d clubs","Клубов: %d / %d")%[picker.item_count,tags.size()]
-		if picker.item_count==0: count.text=_loc(ui,"No matching clubs","Ничего не найдено")
+		count.text="Клубов: %d / %d"%[picker.item_count,tags.size()]
+		if picker.item_count==0: count.text="Ничего не найдено"
 	search.text_changed.connect(func(value: String):
 		ui.set_meta("market_club_search",value)
 		refresh.call())
@@ -190,21 +190,21 @@ static func _club_header(ui,parent: Control,tag: String,b: Dictionary) -> void:
 	_text(identity,_club_name(ui,tag),34,INK,true,true)
 	var human: Dictionary=ContractData.state(ui.career)["contract"]
 	var count: int=b.get("roster",[]).size()+int(str(human.get("tag",""))==tag)
-	_text(identity,_loc(ui,"%d players under contract","Игроков на контракте: %d")%count,12,MUTED)
-	var link:=_button(ui,line,_loc(ui,"Club profile →","Профиль клуба →"),Callable(ui,"_open_club_page").bind(tag),GOLD)
+	_text(identity,"Игроков на контракте: %d"%count,12,MUTED)
+	var link:=_button(ui,line,"Профиль клуба →",Callable(ui,"_open_club_page").bind(tag),GOLD)
 	link.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
 	link.custom_minimum_size.x=125
-	if int(b["cash"])<0: _text(hero,_loc(ui,"Financial deficit — new signings blocked.","Дефицит бюджета — новые контракты заблокированы."),13,RED,true,true)
+	if int(b["cash"])<0: _text(hero,"Дефицит бюджета — новые контракты заблокированы.",13,RED,true,true)
 
 static func _category(ui,key: String) -> String:
 	match key:
-		"sponsor": return _loc(ui,"Sponsorship","Спонсоры")
-		"prizes": return _loc(ui,"Prize money","Призовые")
-		"transfer_in": return _loc(ui,"Player sales","Продажи игроков")
-		"transfer_out": return _loc(ui,"Player purchases","Покупки игроков")
-		"wages": return _loc(ui,"Salaries","Зарплаты")
-		"operations": return _loc(ui,"Operating costs","Расходы клуба")
-		"bonuses": return _loc(ui,"Bonuses","Бонусы")
+		"sponsor": return "Спонсоры"
+		"prizes": return "Призовые"
+		"transfer_in": return "Продажи игроков"
+		"transfer_out": return "Покупки игроков"
+		"wages": return "Зарплаты"
+		"operations": return "Расходы клуба"
+		"bonuses": return "Бонусы"
 	return ui._t(key)
 
 static func _bar(parent: Control,value: int,peak: int,tint: Color) -> void:
@@ -249,42 +249,42 @@ static func _finance(ui,parent: Control,b: Dictionary,tag: String) -> void:
 	var payroll:=Market.wage_bill(ui.career,tag)
 	var projected:=int(Market.SPONSOR[tier])-int(Market.OPERATIONS[tier])-payroll
 	var metrics:=Design.row(parent,Design.width(ui)>=650.0,6)
-	_metric(metrics,_loc(ui,"CLUB CASH","КАССА КЛУБА"),_money(int(b["cash"])),GREEN if int(b["cash"])>=0 else RED,30)
-	_metric(metrics,_loc(ui,"DAILY PAYROLL","ЗАРПЛАТЫ / ДЕНЬ"),_money(payroll),GOLD)
-	_metric(metrics,_loc(ui,"7-DAY FORECAST","ПРОГНОЗ / 7 ДНЕЙ"),_money(projected*7,true),GREEN if projected>=0 else RED)
+	_metric(metrics,"КАССА КЛУБА",_money(int(b["cash"])),GREEN if int(b["cash"])>=0 else RED,30)
+	_metric(metrics,"ЗАРПЛАТЫ / ДЕНЬ",_money(payroll),GOLD)
+	_metric(metrics,"ПРОГНОЗ / 7 ДНЕЙ",_money(projected*7,true),GREEN if projected>=0 else RED)
 	var split:=Design.row(parent,Design.width(ui)>=1200.0,7)
 	var ledger:=_surface(split,BLUE,10)
 	ledger.name="MarketFinanceLedger"
 	ledger.get_parent().size_flags_stretch_ratio=1.2
-	_text(ledger,_loc(ui,"FINANCIAL SUMMARY · ALL TIME","ФИНАНСЫ · ЗА ВСЁ ВРЕМЯ"),20,INK,true,true)
+	_text(ledger,"ФИНАНСЫ · ЗА ВСЁ ВРЕМЯ",20,INK,true,true)
 	var income_keys:=["sponsor","prizes","transfer_in"]
 	var expense_keys:=["wages","operations","transfer_out","bonuses"]
 	var breakdown:=Design.row(ledger,Design.width(ui)>=1440.0,6)
-	var income:=_breakdown(ui,breakdown,b,income_keys,GREEN,_loc(ui,"RECORDED INCOME","ДОХОДЫ"))
-	var expenses:=_breakdown(ui,breakdown,b,expense_keys,RED,_loc(ui,"RECORDED EXPENSES","РАСХОДЫ"))
+	var income:=_breakdown(ui,breakdown,b,income_keys,GREEN,"ДОХОДЫ")
+	var expenses:=_breakdown(ui,breakdown,b,expense_keys,RED,"РАСХОДЫ")
 	var total:=income-expenses
 	var net:=Design.row(ledger,true,5)
-	_text(net,_loc(ui,"Net recorded categories","Баланс учтённых статей"),13,MUTED,true).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	_text(net,"Баланс учтённых статей",13,MUTED,true).size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	_text(net,_money(total,true),18,GREEN if total>=0 else RED,true)
 	var forecast:=_surface(ledger,BLUE,8)
-	_text(forecast,_loc(ui,"DAILY OPERATING FLOW","ЕЖЕДНЕВНЫЙ ДЕНЕЖНЫЙ ПОТОК"),12,BLUE,true)
-	for entry in [[_loc(ui,"Sponsors","Спонсоры"),int(Market.SPONSOR[tier])],[_loc(ui,"Operations","Расходы клуба"),-int(Market.OPERATIONS[tier])],[_loc(ui,"Payroll","Зарплаты"),-payroll]]:
+	_text(forecast,"ЕЖЕДНЕВНЫЙ ДЕНЕЖНЫЙ ПОТОК",12,BLUE,true)
+	for entry in [["Спонсоры",int(Market.SPONSOR[tier])],["Расходы клуба",-int(Market.OPERATIONS[tier])],["Зарплаты",-payroll]]:
 		var line:=Design.row(forecast,true,4)
 		_text(line,str(entry[0]),13,MUTED).size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		_text(line,_money(int(entry[1]),true),14,GREEN if int(entry[1])>=0 else RED,true)
-	_text(forecast,_loc(ui,"Forecast excludes transfers, prizes and bonuses.","Прогноз без трансферов, призовых и бонусов."),11,MUTED,false,true)
+	_text(forecast,"Прогноз без трансферов, призовых и бонусов.",11,MUTED,false,true)
 	var history:=_surface(split,GOLD,10)
 	history.name="MarketTransactionHistory"
-	_text(history,_loc(ui,"RECENT TRANSACTIONS","ПОСЛЕДНИЕ ОПЕРАЦИИ"),20,GOLD,true,true)
+	_text(history,"ПОСЛЕДНИЕ ОПЕРАЦИИ",20,GOLD,true,true)
 	var entries: Array=b.get("ledger",[])
-	_text(history,_loc(ui,"Saved operations: %d","Сохранено операций: %d")%entries.size(),12,MUTED)
+	_text(history,"Сохранено операций: %d"%entries.size(),12,MUTED)
 	var rows:=Layout.bounded_list(history,300,"MarketLedgerList")
-	if entries.is_empty(): _text(rows,_loc(ui,"No transactions recorded yet.","Пока нет записанных операций."),14,MUTED,false,true)
+	if entries.is_empty(): _text(rows,"Пока нет записанных операций.",14,MUTED,false,true)
 	for raw in entries:
 		if not raw is Dictionary: continue
 		var amount:=int(raw.get("amount",0))
 		var line:=Design.row(rows,true,6)
-		_text(line,_loc(ui,"Day %d","День %d")%int(raw.get("day",0)),11,MUTED)
+		_text(line,"День %d"%int(raw.get("day",0)),11,MUTED)
 		_text(line,_category(ui,str(raw.get("category",""))),13,INK).size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		var number:=_text(line,_money(amount,true),14,GREEN if amount>=0 else RED,true)
 		number.custom_minimum_size.x=86
@@ -300,8 +300,8 @@ static func _roster(ui,parent: Control,b: Dictionary,tag: String) -> void:
 	var starters: Dictionary={}
 	for person in Market.lineup(c,tag,signed and int(contract_state["bench_since"])==0): starters[person["id"]]=true
 	var card:=_surface(parent,BLUE)
-	_text(card,_loc(ui,"ROSTER & CONTRACTS","СОСТАВ И КОНТРАКТЫ"),16,INK,true)
-	_text(card,_loc(ui,"Daily payroll: %s","Общая зарплата в день: %s")%_money(Market.wage_bill(c,tag)),13,GOLD,true)
+	_text(card,"СОСТАВ И КОНТРАКТЫ",16,INK,true)
+	_text(card,"Общая зарплата в день: %s"%_money(Market.wage_bill(c,tag)),13,GOLD,true)
 	var deals: Array=b["roster"].duplicate()
 	if signed:
 		var player_deal:=human.duplicate()
@@ -325,27 +325,27 @@ static func _roster(ui,parent: Control,b: Dictionary,tag: String) -> void:
 		info.add_theme_constant_override("separation",2)
 		var nick: Button=ui._nickname_button(id,str(person.get("name",c.get("player_name",""))),16,INK)
 		info.add_child(nick)
-		_text(info,Roles.title(role,ui.ui_language=="ru")+"  ·  "+_loc(ui,"STARTER","ОСНОВА") if starting else Roles.title(role,ui.ui_language=="ru")+"  ·  "+_loc(ui,"RESERVE","ЗАПАС"),12,Roles.ink(role),true)
+		_text(info,Roles.title(role,ui.ui_language=="ru")+"  ·  "+"ОСНОВА" if starting else Roles.title(role,ui.ui_language=="ru")+"  ·  "+"ЗАПАС",12,Roles.ink(role),true)
 		AgeUI.chip(info,person,int(c.get("day",1)),ui.ui_language,BLUE,11)
 		var stats:=Design.row(line,true,5)
-		_metric(stats,_loc(ui,"PER WEEK","В НЕДЕЛЮ"),_money(int(deal.get("daily",0))*7),GOLD,16)
-		_metric(stats,_loc(ui,"FORM","ФОРМА"),"%.2f"%float(deal["form"]) if deal.has("form") else "—",BLUE,16)
-		_metric(stats,_loc(ui,"CONTRACT","КОНТРАКТ"),_loc(ui,"Day %d","День %d")%int(deal["end"]) if deal.has("end") else "—",INK,16)
+		_metric(stats,"В НЕДЕЛЮ",_money(int(deal.get("daily",0))*7),GOLD,16)
+		_metric(stats,"ФОРМА","%.2f"%float(deal["form"]) if deal.has("form") else "—",BLUE,16)
+		_metric(stats,"КОНТРАКТ","День %d"%int(deal["end"]) if deal.has("end") else "—",INK,16)
 
 static func _news(ui,parent: Control,events: Array) -> void:
 	var card:=_surface(parent,BLUE,10)
 	card.name="CyberMarketNews"
-	_text(card,_loc(ui,"TRANSFER CENTRE","ТРАНСФЕРНЫЙ ЦЕНТР"),22,INK,true)
-	_text(card,_loc(ui,"Recorded market moves · newest first","Сохранённые переходы · сначала новые"),13,MUTED)
+	_text(card,"ТРАНСФЕРНЫЙ ЦЕНТР",22,INK,true)
+	_text(card,"Сохранённые переходы · сначала новые",13,MUTED)
 	var filters:=Design.row(card,true,6)
 	var query:=LineEdit.new()
-	query.placeholder_text=_loc(ui,"Player or club…","Игрок или клуб…")
+	query.placeholder_text="Игрок или клуб…"
 	query.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	filters.add_child(query)
 	var kind:=OptionButton.new()
 	kind.custom_minimum_size.x=132
 	var types:=["","TRANSFER","SIGN","RELEASE","RENEW"]
-	for label in [_loc(ui,"All events","Все события"),_loc(ui,"Transfers","Трансферы"),_loc(ui,"Signings","Подписания"),_loc(ui,"Releases","Уходы"),_loc(ui,"Renewals","Продления")]: kind.add_item(label)
+	for label in ["Все события","Трансферы","Подписания","Уходы","Продления"]: kind.add_item(label)
 	filters.add_child(kind)
 	var rows:=Layout.bounded_list(card,350,"MarketNewsList")
 	var records: Array=[]
@@ -366,7 +366,7 @@ static func _news(ui,parent: Control,events: Array) -> void:
 			if not needle.is_empty() and not (str(record["name"])+" "+origin+" "+destination+" "+_club_name(ui,origin)+" "+_club_name(ui,destination)).to_lower().contains(needle): continue
 			var tile:=_surface(rows,GREEN if event_kind=="SIGN" else GOLD if event_kind=="TRANSFER" else BLUE,7)
 			var top:=Design.row(tile,true,5)
-			_text(top,_loc(ui,"Day %d","День %d")%int(e.get("day",0)),12,MUTED)
+			_text(top,"День %d"%int(e.get("day",0)),12,MUTED)
 			var nick: Button=ui._nickname_button(str(e.get("id","")),str(record["name"]),16,INK)
 			top.add_child(nick)
 			_text(top,ui._t(event_kind),12,GOLD,true)
@@ -376,27 +376,27 @@ static func _news(ui,parent: Control,events: Array) -> void:
 			_text(clubs,_club_name(ui,destination),14,INK,true).size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			_text(clubs,_money(int(e.get("fee",0))),15,GREEN,true)
 			count+=1
-		if count==0: _text(rows,_loc(ui,"No matching market moves.","Нет подходящих событий."),14,MUTED,false,true)
+		if count==0: _text(rows,"Нет подходящих событий.",14,MUTED,false,true)
 	query.text_changed.connect(func(_value: String): render.call())
 	kind.item_selected.connect(func(_index: int): render.call())
 	render.call()
 
 static func _agents(ui,parent: Control,free: Array) -> void:
 	var card:=_surface(parent,Design.VIOLET,10)
-	_text(card,_loc(ui,"FREE AGENT DATABASE","БАЗА СВОБОДНЫХ АГЕНТОВ"),22,INK,true)
+	_text(card,"БАЗА СВОБОДНЫХ АГЕНТОВ",22,INK,true)
 	var filters:=Design.row(card,true,6)
 	var search:=LineEdit.new()
-	search.placeholder_text=_loc(ui,"Search nickname…","Найти по нику…")
+	search.placeholder_text="Найти по нику…"
 	search.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	filters.add_child(search)
 	var role:=OptionButton.new()
 	role.custom_minimum_size.x=150
-	role.add_item(_loc(ui,"All roles","Все роли"))
+	role.add_item("Все роли")
 	for id in Roles.ROLES: role.add_item(Roles.title(id,ui.ui_language=="ru"))
 	filters.add_child(role)
 	var sort:=OptionButton.new()
-	sort.add_item(_loc(ui,"By skill","По навыку"))
-	sort.add_item(_loc(ui,"By Elo","По Elo"))
+	sort.add_item("По навыку")
+	sort.add_item("По Elo")
 	filters.add_child(sort)
 	var rows:=Layout.bounded_list(card,330,"MarketAgentsList")
 	var pager:=Design.row(card,true,6)
@@ -417,7 +417,7 @@ static func _agents(ui,parent: Control,free: Array) -> void:
 		if sort.selected==1: found.sort_custom(func(a,b): return int(a.get("elo",0))>int(b.get("elo",0)))
 		var pages:=maxi(1,ceili(float(found.size())/20.0))
 		page[0]=clampi(int(page[0]),0,pages-1)
-		summary.text=_loc(ui,"%d players · page %d / %d","Игроков: %d · страница %d / %d")%[found.size(),int(page[0])+1,pages]
+		summary.text="Игроков: %d · страница %d / %d"%[found.size(),int(page[0])+1,pages]
 		prev.disabled=int(page[0])==0
 		next.disabled=int(page[0])>=pages-1
 		for p in found.slice(int(page[0])*20,(int(page[0])+1)*20):
@@ -432,9 +432,9 @@ static func _agents(ui,parent: Control,free: Array) -> void:
 			role_label.custom_minimum_size.x=90
 			var elo:=_text(line,"%d ELO"%int(p["elo"]),15,BLUE,true)
 			elo.custom_minimum_size.x=80
-			var skill:=_text(line,_loc(ui,"Skill %.0f","Навык %.0f")%float(p["skill"]),14,GOLD,true)
+			var skill:=_text(line,"Навык %.0f"%float(p["skill"]),14,GOLD,true)
 			skill.custom_minimum_size.x=80
-		if found.is_empty(): _text(rows,_loc(ui,"No matching free agents.","Нет подходящих игроков."),14,MUTED,false,true)
+		if found.is_empty(): _text(rows,"Нет подходящих игроков.",14,MUTED,false,true)
 	card.set_meta("agent_render",render)
 	search.text_changed.connect(func(_value: String): page[0]=0; render.call())
 	role.item_selected.connect(func(_index: int): page[0]=0; render.call())
@@ -449,9 +449,9 @@ static func build(ui) -> void:
 	var identity:=Design.column(line)
 	identity.add_theme_constant_override("separation",2)
 	_text(identity,"EU  /  CLUB ECONOMY",13,GOLD,true)
-	_text(identity,_loc(ui,"Club market","Рынок клубов"),34,INK,true,true)
-	_text(identity,_loc(ui,"Club finances, rosters and transfer activity","Финансы, составы и трансферная активность"),15,MUTED,false,true)
-	_text(line,_loc(ui,"%d clubs","Клубов: %d")%s["clubs"].size(),16,BLUE,true)
+	_text(identity,"Рынок клубов",34,INK,true,true)
+	_text(identity,"Финансы, составы и трансферная активность",15,MUTED,false,true)
+	_text(line,"Клубов: %d"%s["clubs"].size(),16,BLUE,true)
 	var tabs: HFlowContainer=ui._section_bar("CLUB_MARKET",[["FINANCE","Финансы","Finances"],["ROSTER","Состав","Roster"],["NEWS","Трансферы","Transfer news"],["AGENTS","Свободные агенты","Free agents"]],"FINANCE")
 	for button in tabs.get_children():
 		if button is Button:
@@ -464,7 +464,7 @@ static func build(ui) -> void:
 	var tags: Array=s["clubs"].keys()
 	tags.sort_custom(func(a,b): return int(s["clubs"][a]["tier"])>int(s["clubs"][b]["tier"]) if int(s["clubs"][a]["tier"])!=int(s["clubs"][b]["tier"]) else _club_name(ui,str(a)).nocasecmp_to(_club_name(ui,str(b)))<0)
 	if tags.is_empty():
-		_text(finances,_loc(ui,"No clubs available","Нет доступных клубов"),14,MUTED)
+		_text(finances,"Нет доступных клубов",14,MUTED)
 		ui._finish_sections("FINANCE")
 		return
 	var tag:=str(ui.get_meta("market_selected_club",str(tags[0])))
@@ -481,5 +481,5 @@ static func build(ui) -> void:
 	_agents(ui,agents_page,Market.free_agents(c))
 	ui._finish_sections("FINANCE")
 
-static func _loc(ui,en: String,ru: String) -> String:
-	return ru if ui.ui_language=="ru" else en
+static func _loc(_ui,_en: String,ru: String) -> String:
+	return ru
