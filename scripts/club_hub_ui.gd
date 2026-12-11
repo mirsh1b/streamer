@@ -393,7 +393,7 @@ static func events(ui,parent: Control,tag: String,archive: bool,preview: bool=fa
 		var fixture := Cups.Activity.regular_fixture(ui.career,day,tag)
 		if fixture.is_empty(): continue
 		var weekdays := ["Пн","Вт","Ср","Чт","Пт","Сб","Вс"] if ui.ui_language=="ru" else ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]
-		var upcoming:=ui._button("Ближайший тур: %s · день %d · 18:00 · %s  ↗"%[weekdays[Cups.Activity.weekday(day)],day,str(fixture["opponent"])],Callable(ui,"_show_page").bind("TOURNAMENTS"),false)
+		var upcoming: Button = ui._button("Ближайший тур: %s · день %d · 18:00 · %s  ↗"%[weekdays[Cups.Activity.weekday(day)],day,str(fixture["opponent"])],Callable(ui,"_show_page").bind("TOURNAMENTS"),false)
 		upcoming.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		upcoming.alignment=HORIZONTAL_ALIGNMENT_LEFT
 		upcoming.add_theme_color_override("font_color",D.CYAN)
