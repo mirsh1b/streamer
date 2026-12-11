@@ -41,18 +41,18 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Install Godot 4.7.2 stable (setup-godot requires full semver 4.7.2)
+      - name: Install Godot 4.8.0 stable (setup-godot requires full semver 4.7.2)
         uses: chickensoft-games/setup-godot@v2
         with:
-          version: 4.7.2
+          version: 4.8.0
           use-dotnet: false
           include-templates: false
-      - name: Confirm Godot 4.7.2 stable
+      - name: Confirm Godot 4.8.0 stable
         shell: bash
         run: |
           mkdir -p test-output
           godot --version | tee test-output/engine-version.log
-          grep -F '4.7.2.stable' test-output/engine-version.log
+          grep -F '4.8.stable' test-output/engine-version.log
       - name: Isolate NPC expansion script load
         run: godot --headless --path . --script res://tests/roster_expansion_load_test.gd
 
@@ -80,10 +80,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Install Godot 4.7.2 stable (setup-godot requires full semver 4.7.2)
+      - name: Install Godot 4.8.0 stable (setup-godot requires full semver 4.7.2)
         uses: chickensoft-games/setup-godot@v2
         with:
-          version: 4.7.2
+          version: 4.8.0
           use-dotnet: false
           include-templates: false
       - name: Import and parse project
@@ -93,12 +93,12 @@ jobs:
           mkdir -p test-output
           godot --headless --path . --import 2>&1 | tee test-output/import.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Failed to load script' test-output/import.log; then exit 1; fi
-      - name: Confirm Godot 4.7.2 stable for full regression
+      - name: Confirm Godot 4.8.0 stable for full regression
         shell: bash
         run: |
           mkdir -p test-output
           godot --version | tee test-output/full-engine-version.log
-          grep -F '4.7.2.stable' test-output/full-engine-version.log
+          grep -F '4.8.stable' test-output/full-engine-version.log
       - name: Compile every production script independently
         shell: bash
         run: |
