@@ -206,7 +206,10 @@ func acceptance_tooltip(preview: Dictionary) -> String:
 		notes.append(tr2("ELO %d · gap %d","ELO %d · разница %d") % [int(member.get("elo",0)),int(member.get("elo_gap",0))])
 		if bool(member.get("friend",false)):
 			notes.append(tr2("friendship L%d · %d days","дружба ур. %d · %d дн.") % [int(member.get("friendship_level",1)),int(member.get("friendship_days",0))])
-		elif float(member.get("vouch",0.0))>=0.005:
+			var friendship_bonus := float(member.get("friendship_bonus",0.0))
+			if friendship_bonus>=0.001:
+				notes.append(tr2("friendship +%.1f pp","дружба +%.1f п.п.") % (friendship_bonus*100.0))
+		if float(member.get("vouch",0.0))>=0.005:
 			notes.append(tr2("friend's vouch +%.1f pp","поручительство друга +%.1f п.п.") % (float(member.get("vouch",0.0))*100.0))
 		var shared := int(member.get("shared_games",0))
 		var rivals := int(member.get("rival_games",0))
@@ -277,8 +280,17 @@ func add_card(entry: Dictionary) -> void:
 		var rating:=text_label("%d ELO" % int(p["elo"]),14,INK)
 		rating.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		row.add_child(rating)
-	var row:=Parties.bond(players[0],players[1])
-	body.add_child(text_label(tr2("Group chemistry · trust %d/100 · %d games together","Связь внутри группы · доверие %d/100 · совместных игр: %d") % [int(row["trust"]),int(row["games"])],12,MUTED))
+	var group_trust := 0
+	var group_games := 0
+	var group_pairs := 0
+	for i in range(players.size()):
+		for j in range(i+1,players.size()):
+			var pair_bond := Parties.bond(players[i],players[j])
+			group_trust += int(pair_bond.get("trust",40))
+			group_games += int(pair_bond.get("games",0))
+			group_pairs += 1
+	var average_trust := roundi(float(group_trust)/maxi(1,group_pairs))
+	body.add_child(text_label(tr2("Group chemistry · avg trust %d/100 · %d pair games","Связь внутри группы · среднее доверие %d/100 · %d общих игр в парах") % [average_trust,group_games],12,MUTED))
 	var preview: Dictionary=entry.get("preview",{})
 	if str(entry["reason"]).is_empty():
 		var chance := clampf(float(preview.get("chance",0.0)),0.0,1.0)
@@ -293,7 +305,7 @@ func add_card(entry: Dictionary) -> void:
 			var signals: Array[String]=[]
 			if bool(member.get("friend",false)):
 				signals.append(tr2("friend L%d","друг ур.%d") % int(member.get("friendship_level",1)))
-			elif float(member.get("vouch",0.0))>=0.005:
+			if float(member.get("vouch",0.0))>=0.005:
 				signals.append(tr2("vouched","есть поручительство"))
 			var shared := int(member.get("shared_games",0))
 			var rivals := int(member.get("rival_games",0))
