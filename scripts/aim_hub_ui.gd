@@ -248,6 +248,28 @@ static func profile_line(ui,parent: Control,title: String,id: String,tint: Color
 	r.add_child(key)
 	profile_link(ui,r,id,name_for(ui,id),13,tint)
 
+# A compact real-result ribbon; no new state or simulation work.
+static func result_ribbon(parent: Control,wins: int,losses: int,height: int=5) -> void:
+	var track := row(parent,2)
+	track.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	for i in range(2):
+		var count: int = wins if i==0 else losses
+		if count<=0: continue
+		var segment := ColorRect.new()
+		segment.color = GREEN if i==0 else RED
+		segment.custom_minimum_size.y=height
+		segment.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		segment.size_flags_stretch_ratio=float(count)
+		segment.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		track.add_child(segment)
+	if wins+losses<=0:
+		var empty := ColorRect.new()
+		empty.color=LINE
+		empty.custom_minimum_size.y=height
+		empty.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		empty.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		track.add_child(empty)
+
 static func winrate(wins: int, count: int) -> String:
 	return "%.1f%%" % (100.0 * float(wins) / count) if count > 0 else "—"
 
@@ -647,7 +669,13 @@ static func _recent_panels(ui, parent: Control, s: Dictionary, horizontal: bool)
 		avatar(rr,ui,str(last.get("b","")),32)
 		profile_link(ui,rr,str(last.get("b","")),str(last.get("name","—")),16)
 		rr.add_child(fixed_label("%d : %d"%[int(last.get("our_score",0)),int(last.get("enemy_score",0))],20,GREEN if bool(last.get("won",false)) else RED,70))
-		recent.add_child(label(str(last.get("mode",""))+"  ·  "+_localized(ui,"Day %d","День %d")%int(last.get("day",1)),13,MUTED,true))
+		var meta_row := row(recent,4)
+		var outcome := label(_localized(ui,"WIN","ПОБЕДА") if bool(last.get("won",false)) else _localized(ui,"LOSS","ПОРАЖЕНИЕ"),12,GREEN if bool(last.get("won",false)) else RED)
+		outcome.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		meta_row.add_child(outcome)
+		meta_row.add_child(fixed_label(str(last.get("mode","")),12,VIOLET))
+		meta_row.add_child(fixed_label("%+d Elo"%int(last.get("elo_delta",0)) if bool(last.get("ranked",false)) else "—",12,ORANGE))
+		result_ribbon(recent,int(last.get("our_score",0)),int(last.get("enemy_score",0)),4)
 	var open := action(recent,_localized(ui,"View history →","Вся история →"),Callable(ui,"_aim_switch_tab").bind("HISTORY"),false,false,32)
 	open.disabled = ui.match_busy or ui.activity_busy
 	var community := panel(strip,_localized(ui,"COMMUNITY / LATEST","СООБЩЕСТВО / ПОСЛЕДНЕЕ"))
@@ -655,14 +683,22 @@ static func _recent_panels(ui, parent: Control, s: Dictionary, horizontal: bool)
 	for duel in s["npc_history"].slice(0,2):
 		if not duel is Dictionary: continue
 		var rr := row(community,5)
-		profile_link(ui,rr,str(duel.get("a","")),str(duel.get("a_name","—")),13)
-		rr.add_child(fixed_label("%d : %d"%[int(duel.get("our_score",0)),int(duel.get("enemy_score",0))],15,VIOLET,62))
-		profile_link(ui,rr,str(duel.get("b","")),str(duel.get("name","—")),13)
+		var left_score := int(duel.get("our_score",0))
+		var right_score := int(duel.get("enemy_score",0))
+		profile_link(ui,rr,str(duel.get("a","")),str(duel.get("a_name","—")),13,GREEN if left_score>right_score else WHITE)
+		rr.add_child(fixed_label("%d : %d"%[left_score,right_score],15,VIOLET,62))
+		profile_link(ui,rr,str(duel.get("b","")),str(duel.get("name","—")),13,GREEN if right_score>left_score else WHITE)
 	if s["npc_history"].is_empty():
 		community.add_child(label(_localized(ui,"No recorded duels","Пока нет записанных дуэлей"),14,MUTED,true))
 	var power_panel := panel(strip,_localized(ui,"DISCIPLINE POWER","СИЛА ДИСЦИПЛИНЫ"))
-	power_panel.add_child(label("%s  /  %.1f"%[ui.aim_mode,Aim.power(ui.career,ui.aim_mode)],23,VIOLET))
-	meter(power_panel,Aim.power(ui.career,ui.aim_mode),100,8)
+	var power_value := Aim.power(ui.career,ui.aim_mode)
+	var power_row := row(power_panel,4)
+	mark(power_row,Vector2(32,32),VIOLET)
+	var power_label := strong_label("%s / %.1f"%[ui.aim_mode,power_value],23,VIOLET)
+	power_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	power_row.add_child(power_label)
+	var power_bar := meter(power_panel,power_value,100,6)
+	power_bar.add_theme_stylebox_override("fill",surface(VIOLET,VIOLET,0))
 	power_panel.add_child(label(_localized(ui,"Based on your actual skills","На основе реальных навыков"),13,MUTED,true))
 
 static func _cash_duels(ui, page: Control, offer: Dictionary) -> void:
@@ -1855,8 +1891,9 @@ static func _history(ui, page: Control, s: Dictionary) -> void:
 	first.disabled = ui.aim_history_page==0
 	var prev := action(pager,"‹",Callable(ui,"_aim_history_turn").bind(-1),false,false,30)
 	prev.disabled = ui.aim_history_page==0
-	var counter := label("%d / %d" % [ui.aim_history_page+1,pages],14,MUTED)
-	counter.custom_minimum_size.x = 52
+	var counter := fixed_label("%d / %d" % [ui.aim_history_page+1,pages],14,MUTED,62)
+	counter.mouse_filter=Control.MOUSE_FILTER_STOP
+	counter.tooltip_text=_localized(ui,"Showing %d–%d of %d","Показано %d–%d из %d")%[start+1 if not visible.is_empty() else 0,start+visible.size(),indices.size()]
 	pager.add_child(counter)
 	var next := action(pager,"›",Callable(ui,"_aim_history_turn").bind(1),false,false,30)
 	next.disabled = ui.aim_history_page+1>=pages

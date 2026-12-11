@@ -113,6 +113,8 @@ static func _prize_panel(ui,parent: Control,skin: Script,days: int,total: int) -
 		r.add_child(title)
 		var value: Label = skin.fixed_label("$%d"%Monthly.PRIZES[i],17,color,68)
 		r.add_child(value)
+		value.mouse_filter=Control.MOUSE_FILTER_STOP
+		value.tooltip_text=loc(ui,"%.1f%% of prize pool","%.1f%% призового фонда")%(100.0*float(Monthly.PRIZES[i])/float(maxi(1,Monthly.FUND)))
 	var picture: VBoxContainer = skin.column(body,0)
 	picture.size_flags_stretch_ratio = 1.0
 	_art(picture,172,true)
@@ -137,6 +139,7 @@ static func _personal(ui,parent: Control,skin: Script,ranks: Array,own: int,earn
 		tile.add_child(value)
 	if int(data["played"])>0:
 		skin.line(parent,loc(ui,"Win rate · W / L","Винрейт · В / П"),"%s · %d / %d"%[skin.winrate(int(data["wins"]),int(data["played"])),int(data["wins"]),int(data["played"])-int(data["wins"])])
+	skin.result_ribbon(parent,int(data["wins"]),maxi(0,int(data["played"])-int(data["wins"])),4)
 	skin.line(parent,loc(ui,"Projected / career prizes","Текущий приз / заработано"),"$%d  /  $%d"%[Monthly.prize(own),earned],GOLD)
 	if own==0:
 		parent.add_child(skin.label(loc(ui,"Play a ranked duel to enter the ladder.","Сыграй рейтинговую дуэль, чтобы получить место."),12,MUTED,true))
