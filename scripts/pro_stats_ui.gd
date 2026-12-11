@@ -1112,20 +1112,53 @@ static func _broadcast_killfeed(ui,body: Control,m: Dictionary) -> void:
 		var actor_name := str(actor_row[Stats.NAME])
 		var tint := BROADCAST_HOME if int(actor_row[Stats.SIDE])==0 else BROADCAST_AWAY
 		var glyph := "☠" if kind=="kill" else ("✹" if kind=="flash" else ("✦" if kind=="grenade" else "•"))
-		var chip := PanelContainer.new()
-		chip.custom_minimum_size=Vector2(29,29)
-		chip.add_theme_stylebox_override("panel",ui._make_style(Color("#202c37"),tint,3))
-		flow.add_child(chip)
-		var icon: Label = ui._label(glyph,16,tint,true)
-		icon.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		icon.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-		icon.tooltip_text=actor_name+" → "+target_name
-		var description := actor_name+" → "+target_name
+		var description:=actor_name+" → "+target_name
 		if (flags & 1)!=0: description+=" · HS"
 		if (flags & 2)!=0: description+=" · TRADE"
 		if not str(raw[4]).is_empty(): description+=" · "+str(raw[4])
+		var actor_id:=str(actor_row[Stats.ID]) if actor_row.size()>Stats.ID else ""
+		var target_id:=str(rows[target][Stats.ID]) if target>=0 and target<rows.size() and rows[target] is Array and rows[target].size()>Stats.ID else ""
+		var chip:=PanelContainer.new()
+		chip.custom_minimum_size=Vector2(150,32)
+		chip.add_theme_stylebox_override("panel",ui._make_style(Color("#202c37"),tint,3))
 		chip.tooltip_text=description
-		chip.add_child(icon)
+		flow.add_child(chip)
+		var event_row:=HBoxContainer.new()
+		event_row.add_theme_constant_override("separation",2)
+		chip.add_child(event_row)
+		if not actor_id.is_empty():
+			var actor_link:=_action(ui,actor_name,_player.bind(ui,body,opts,actor_id,actor_name))
+			actor_link.custom_minimum_size=Vector2(64,28)
+			actor_link.add_theme_font_size_override("font_size",10)
+			actor_link.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+			actor_link.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+			actor_link.add_theme_color_override("font_color",tint)
+			actor_link.tooltip_text=actor_name+" · Открыть профиль игрока"
+			event_row.add_child(actor_link)
+		else:
+			var actor_label:=ui._label(actor_name,10,tint,true)
+			actor_label.custom_minimum_size.x=64
+			actor_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+			event_row.add_child(actor_label)
+		var icon:=ui._label(glyph,13,tint,true)
+		icon.custom_minimum_size.x=14
+		icon.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		icon.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		event_row.add_child(icon)
+		if not target_id.is_empty():
+			var target_link:=_action(ui,target_name,_player.bind(ui,body,opts,target_id,target_name))
+			target_link.custom_minimum_size=Vector2(64,28)
+			target_link.add_theme_font_size_override("font_size",10)
+			target_link.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+			target_link.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+			target_link.add_theme_color_override("font_color",BROADCAST_INK)
+			target_link.tooltip_text=target_name+" · Открыть профиль игрока"
+			event_row.add_child(target_link)
+		else:
+			var target_label:=ui._label(target_name,10,BROADCAST_MUTED,false)
+			target_label.custom_minimum_size.x=64
+			target_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+			event_row.add_child(target_label)
 	if flow.get_child_count()==0:
 		stack.add_child(ui._label("Нет событий убийств в заключительном раунде.",11,BROADCAST_MUTED,false))
 
