@@ -21,6 +21,7 @@ const Injuries = preload("res://scripts/player_injuries.gd")
 const NPC_DM_LIMIT := 90
 const MAPS := ["MIRAGE", "INFERNO", "ANCIENT"]
 const CombatKernel = preload("res://scripts/dm_combat_kernel.gd")
+const Scheduler = preload("res://scripts/compute_scheduler.gd")
 const CAPACITY := 20
 const PUBLIC_CAPACITY := 18
 # Individual preference, not a population quota. Professional schedules,
@@ -1278,6 +1279,15 @@ static func _simulate_slice(c: Dictionary,index: int,minutes: int,end: int,s: Di
 				if p["id"]=="you" and not s["session"].is_empty():
 					_track_rhythm(s["session"],snapshot,[0,0,0],minutes,0)
 		return
+	var prepared := _prepare_slice_combat(c,index,minutes,end,s)
+	_roll_slice_packet(prepared["packet"])
+	_commit_slice_combat(c,index,minutes,end,s,prepared)
+
+# Coordinator owns all normalization and personal rhythm updates. Workers
+# receive only the independent contact calculation, never a career/profile.
+static func _prepare_slice_combat(c: Dictionary,index: int,minutes: int,end: int,s: Dictionary,detached: bool=false) -> Dictionary:
+	var rows: Array=s["servers"][index]["rows"]
+	var n := rows.size()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = ("dm-score/%d/%d/%d"%[index,end,minutes]).hash()
 	var counts := {}
@@ -1323,7 +1333,33 @@ static func _simulate_slice(c: Dictionary,index: int,minutes: int,end: int,s: Di
 	var expected := float(n*minutes)*density*3.5*lerpf(1.0,AWP_CONTACT_TEMPO,float(awp_count)/float(n))
 	var events := floori(expected)+int(rng.randf()<fposmod(expected,1.0))
 	var ranking := {}
-	CombatKernel.roll(rows,fluctuating,prefix,weights,total_weight,events,rng,counts,connected,encounters,slice_pairs,ranking,WEAPON_POWER)
+	var packet := {"rows":rows.duplicate(true) if detached else rows,"fluctuating":fluctuating,"prefix":prefix,"weights":weights,"total_weight":total_weight,"events":events,"rng":rng,"counts":counts,"connected":connected,"encounters":encounters,"slice_pairs":slice_pairs,"ranking":ranking}
+	return {"packet":packet,"profiles":profiles,"base_power":total_base_power}
+
+static func _roll_slice_packet(packet: Dictionary) -> void:
+	var prefix: Array[float]=packet["prefix"]
+	var weights: Array[float]=packet["weights"]
+	CombatKernel.roll(packet["rows"],packet["fluctuating"],prefix,weights,float(packet["total_weight"]),int(packet["events"]),packet["rng"],packet["counts"],bool(packet["connected"]),packet["encounters"],packet["slice_pairs"],packet["ranking"],WEAPON_POWER)
+
+# Publication retains server and participant order, including all ranking,
+# equipment, practice, condition, market drops and historical records.
+static func _commit_slice_combat(c: Dictionary,index: int,minutes: int,end: int,s: Dictionary,prepared: Dictionary,detached: bool=false) -> void:
+	var rows: Array=s["servers"][index]["rows"]
+	var n := rows.size()
+	var packet: Dictionary=prepared["packet"]
+	if detached:
+		var rolled: Array=packet["rows"]
+		for i in range(n):
+			for key in ["death_streak","worst_streak"]:
+				if rolled[i].has(key): rows[i][key]=rolled[i][key]
+	var counts: Dictionary=packet["counts"]
+	var ranking: Dictionary=packet["ranking"]
+	var profiles: Dictionary=prepared["profiles"]
+	var total_base_power:=float(prepared["base_power"])
+	var connected:=bool(packet["connected"])
+	var active: Dictionary=s["session"]
+	var encounters: Dictionary=packet["encounters"]
+	var slice_pairs: Dictionary=packet["slice_pairs"]
 	var combat_day := floori(float(maxi(0,end-1))/1440.0)+1
 	var counter_keys := ["k","d","hs"]
 	if connected:
@@ -1406,6 +1442,40 @@ static func _reset_sample(p: Dictionary) -> void:
 
 # NPC simulation is batched in fifteen-minute windows; the connected server
 # updates every three game minutes. Roster changes happen at window boundaries.
+# Private generation only. Every server must fit one original slice, and
+# no physical person can be shared. Legacy, human, partial and experimental
+# native paths retain their existing sequential execution.
+static func _generation_dm_wave(c: Dictionary,s: Dictionary,stop: int) -> bool:
+	if not bool(c.get("_world_generation_active",false)) or not Scheduler.generation_coordinator() or Scheduler.capacity()<2 or not s["session"].is_empty() or CombatKernel.native_dm_enabled: return false
+	var seen: Dictionary={}
+	var durations: Array[int]=[]
+	var players: Array=c.get("faceit_players",[])
+	for index in range(MAPS.size()):
+		var server: Dictionary=s["servers"][index]
+		var duration := clampi(stop-int(server["last"]),0,WINDOW)
+		var rows: Array=server["rows"]
+		if duration<=0 or rows.size()<6: return false
+		for row in rows:
+			if not row is Dictionary: return false
+			var id:=str(row.get("id",""))
+			var slot:=int(row.get("slot",-1))
+			if not id.begins_with("npc_") or id.begins_with("npc_alt_") or seen.has(id) or slot<0 or slot>=players.size() or str(players[slot].get("id",""))!=id: return false
+			if WINDOW-clampi(int(row.get("sample_minutes",0)),0,WINDOW-1)<duration: return false
+			seen[id]=true
+		durations.append(duration)
+	var prepared: Array[Dictionary]=[]
+	var packets: Array[Dictionary]=[]
+	for index in range(MAPS.size()):
+		var job := _prepare_slice_combat(c,index,durations[index],stop,s,true)
+		prepared.append(job)
+		packets.append(job["packet"])
+	var execute := func(i: int): _roll_slice_packet(packets[i])
+	Scheduler.run_sync(execute,packets.size(),Scheduler.capacity(),Scheduler.GENERATION,"Independent NPC DM combat")
+	for index in range(MAPS.size()):
+		_commit_slice_combat(c,index,durations[index],stop,s,prepared[index],true)
+		s["servers"][index]["last"]=stop
+	return true
+
 static func advance(c: Dictionary,start: int,minutes: int,excluded: Array = []) -> Array:
 	var s := state(c)
 	var occupied := {}
@@ -1416,6 +1486,9 @@ static func advance(c: Dictionary,start: int,minutes: int,excluded: Array = []) 
 		occupied.merge(s["ids"])
 		var boundary := (floori(float(cursor)/WINDOW)+1)*WINDOW
 		var stop := mini(end,boundary)
+		if stop==boundary and _generation_dm_wave(c,s,stop):
+			cursor=stop
+			continue
 		for index in range(MAPS.size()):
 			var server: Dictionary = s["servers"][index]
 			var playing: bool = not s["session"].is_empty() and int(s["session"]["server"])==index
