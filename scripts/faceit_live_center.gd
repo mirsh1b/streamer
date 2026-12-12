@@ -118,42 +118,41 @@ static func view_snapshot(ui, games: Array, selected: Dictionary) -> Dictionary:
 	var visible := games.slice(page*4,page*4+4)
 	var ids: Array=[]
 	for g in visible: ids.append(str(g["id"]))
-	var context: Array=[ui.live_filter,ui.live_watch,ui.get_meta("live_map_filter","ALL"),ui.get_meta("live_elo_filter",0),ui.career.get("day",1),ui.career.get("elo",650),state["following"],state["active"].size(),ui.ui_language,ids,ProfileLiveMatch.pinned(ui),bool(selected.get("finished",false))]
+	var context: Array=[ui.live_filter,ui.live_watch,ui.get_meta("live_map_filter","ALL"),ui.get_meta("live_elo_filter",0),ui.career.get("day",1),ui.career.get("elo",650),state["following"],state["active"].size(),ui.ui_language,ui.match_busy,ui.activity_busy,ui.planner_running,ids,ProfileLiveMatch.pinned(ui),bool(selected.get("finished",false))]
 	return {"structure":hash([context,games.size(),page,str(selected.get("id",""))]),"revision":Cards.visible_revision(games,page,selected,context),"visible":visible}
 
 
 # Reuse filters, the match strip and its clickable cards while rounds advance.
 # Only the selected match's detailed panel is rebuilt when its own score changes.
 static func refresh_rounds(ui,root: Control,snapshot: Dictionary,selected: Dictionary) -> bool:
-	var details := root.find_child("LiveMatchDetail",true,false) as VBoxContainer
-	if details==null: return false
+	var view := root.find_child("LiveNativeView",true,false) as LiveView
+	if view==null: return false
+	var waiting := false
+	var entries: Array=[]
 	for g in snapshot["visible"]:
-		var card := root.find_child("FaceitWatch_"+str(g["id"]),true,false) as Button
-		if card==null or bool(card.get_meta("awaiting_live_replay",false)): return false
-		if card.get_meta("live_round_revision",[])!=Cards.revision(g):
-			var result: Dictionary=ui.live_world.score_summary(g)
-			if result.is_empty(): return false
-			var our_ct := _summary_team_zero_is_ct(g,result)
-			Cards.refresh_score(card,g,result,ui.ui_language=="ru",our_ct)
-	if details.get_meta("live_round_revision",[])!=Cards.revision(selected):
-		redraw_details(ui,details,selected)
-	root.set_meta("revision",snapshot["revision"])
+		var card := view.find_child("FaceitWatch_"+str(g["id"]),true,false) as Button
+		if card==null: return false
+		var summary: Dictionary=ui.live_world.score_summary(g)
+		var data := card_data(ui,g,summary)
+		entries.append(data)
+		if summary.is_empty(): waiting=true
+		if card.get_meta("live_card_revision",[])!=data["revision"] or summary.is_empty():
+			view.update_card(card,data)
+	view.games=entries
+	if view.detail_box.get_meta("live_round_revision",[])!=Cards.revision(selected) or bool(view.external_selected.get("waiting",false)):
+		configure_detail(ui,view,selected)
+		view.rebuild_detail()
+		if bool(view.external_selected.get("waiting",false)): waiting=true
+	root.set_meta("revision",-1 if waiting else snapshot["revision"])
 	return true
 
-
-static func redraw_details(ui,details: Control,selected: Dictionary) -> void:
-	if ui.page_container.find_child("LiveNativeView",true,false)!=null:
-		refresh(ui,true)
-		return
+static func redraw_details(ui,_details: Control,selected: Dictionary) -> void:
+	var view := ui.page_container.find_child("LiveNativeView",true,false) as LiveView
+	if view==null or str(view.external_selected.get("id",""))!=str(selected.get("id","")): return
 	var y: int=ui.page_scroll.scroll_vertical
-	for child in details.get_children():
-		details.remove_child(child)
-		child.queue_free()
-	if not selected.is_empty(): detail(ui,details,selected)
-	details.set_meta("live_round_revision",Cards.revision(selected))
-	UI.stabilize_layout(details)
+	configure_detail(ui,view,selected)
+	view.rebuild_detail()
 	ui.page_scroll.set_deferred("scroll_vertical",y)
-
 
 static func inspected_round(ui,game: Dictionary,rounds: Array) -> Dictionary:
 	if rounds.is_empty(): return {}
@@ -194,7 +193,8 @@ static func inspect_round(ui,details: Control,game: Dictionary,number: int) -> v
 static func live_panel(ui,parent: Control,heading: String="",accent: Color=PANEL_LINE) -> VBoxContainer:
 	var content := Portal.panel(ui,parent,heading)
 	var frame := content.get_parent().get_parent() as PanelContainer
-	var skin := Cards.surface(PANEL_BG,PANEL_LINE,10)
+	var skin := Cards.surface(PANEL_BG,PANEL_LINE,5)
+	skin.set_meta("lobby_surface",true)
 	if accent!=PANEL_LINE:
 		skin.border_color=accent
 		skin.border_width_top=2
@@ -226,6 +226,9 @@ static func refresh(ui,force: bool=false) -> bool:
 	for node in root.find_children("Live*Filter","OptionButton",true,false):
 		if not force and node.get_popup().visible: return true
 	var y: int=ui.page_scroll.scroll_vertical
+	if not force and int(root.get_meta("structure",-1))==int(snapshot["structure"]) and refresh_rounds(ui,root,snapshot,selected):
+		ui.page_scroll.set_deferred("scroll_vertical",y)
+		return true
 	for child in root.get_children():
 		root.remove_child(child)
 		child.queue_free()
@@ -273,7 +276,8 @@ static func card_data(ui,g: Dictionary,summary: Dictionary) -> Dictionary:
 		"sa":summary.get("our_score","—"),"sb":summary.get("enemy_score","—"),"round_count":int(g.get("rounds",0)),
 		"ea":roundi(float(lobby["our_avg"])),"eb":roundi(float(lobby["enemy_avg"])),
 		"elo":roundi((float(lobby["our_avg"])+float(lobby["enemy_avg"]))*0.5),"a_ct":ct,
-		"finished":bool(g.get("finished",false)),"waiting":summary.is_empty(),"date":MatchDate.label(lobby.get("match_start",-1),true)}
+		"finished":bool(g.get("finished",false)),"waiting":summary.is_empty(),"date":MatchDate.label(lobby.get("match_start",-1),true),
+		"compact_date":MatchDate.compact(lobby.get("match_start",-1)),"revision":[Cards.revision(g),summary.is_empty()]}
 
 static func populate(ui,root: Control) -> void:
 	var games := filter_games(ui)
@@ -287,6 +291,7 @@ static func populate(ui,root: Control) -> void:
 	var view := LiveView.new()
 	view.name="LiveNativeView"
 	view.external=true
+	view.layout_source=ui.page_scroll
 	view.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	view.external_total=games.size()
 	view.external_live=ui.live_world.state(ui.career)["active"].size()
@@ -311,6 +316,23 @@ static func populate(ui,root: Control) -> void:
 		"elo":func(value: int): set_filter(ui,"live_elo_filter",value),
 		"reset":reset_filters.bind(ui),"page":set_page.bind(ui),"match":Callable(ui,"_watch_live"),
 		"tab":func(i: int): ui.set_meta("LiveDetailView",i)}
+	configure_detail(ui,view,selected)
+	root.add_child(view)
+	view.detail_box.set_meta("live_round_revision",Cards.revision(selected))
+	if bool(view.external_selected.get("waiting",false)): root.set_meta("revision",-1)
+
+static func configure_detail(ui,view: Control,selected: Dictionary) -> void:
+	view.external_selected={}
+	view.roster_builder=Callable()
+	view.round_builder=Callable()
+	view.contacts_builder=Callable()
+	view.chat_builder=Callable()
+	view.graph_builder=Callable()
+	view.notice_builder=Callable()
+	view.callbacks.erase("round")
+	view.tab=clampi(int(ui.get_meta("LiveDetailView",0)),0,3)
+	view.selected_round=0
+	view.following=true
 	if not selected.is_empty():
 		var summary: Dictionary=ui.live_world.score_summary(selected)
 		var result: Dictionary=ui.live_world.match_result(selected)
@@ -318,7 +340,7 @@ static func populate(ui,root: Control) -> void:
 		view.external_selected=data
 		if result.is_empty():
 			data["waiting"]=true
-			root.set_meta("revision",-1)
+
 		else:
 			var lobby: Dictionary=selected["lobby"]
 			var rounds: Array=result.get("rounds",[])
@@ -346,7 +368,7 @@ static func populate(ui,root: Control) -> void:
 				ui.set_meta("live_inspected_match",str(selected["id"]))
 				ui.set_meta("live_inspected_round",number)
 				if number>0: ui.set_meta("LiveDetailView",1)
-				refresh(ui,true)
+				redraw_details(ui,null,selected)
 			view.notice_builder=Callable(ui,"_add_match_friend_notice")
 			view.roster_builder=func(parent: Control,side: int): roster(ui,parent,lobby,result,side,ct)
 			view.round_builder=func(parent: Control): build_round_details(ui,parent,selected,result,inspected)
@@ -360,7 +382,8 @@ static func populate(ui,root: Control) -> void:
 					frame.custom_minimum_size.x=295
 					frame.size_flags_stretch_ratio=0.65
 				analytics(ui,chart_panel,parent,selected,rounds,inspected,ct)
-	root.add_child(view)
+
+	if is_instance_valid(view.detail_box): view.detail_box.set_meta("live_round_revision",Cards.revision(selected))
 
 static func set_chart_mode(ui,details: Control,g: Dictionary,mode: String) -> void:
 	if str(ui.get_meta("live_chart_mode","SCORE"))==mode: return
@@ -388,184 +411,6 @@ static func analytics(ui,parent: Control,details: Control,g: Dictionary,rounds: 
 	var note := loc(ui,"Деньги перед закупкой · нажми на график","Cash before buy · click chart") if mode=="CASH" else loc(ui,"Счёт по раундам · нажми на график","Score by round · click chart")
 	text(ui,parent,note,11,MUTED)
 
-
-static func detail(ui,root: Control,g: Dictionary) -> void:
-	var lobby: Dictionary=g["lobby"]
-	var result: Dictionary=ui.live_world.match_result(g)
-	if result.is_empty():
-		root.set_meta("live_round_revision",[])
-		var waiting := Portal.panel(ui,root)
-		text(ui,waiting,loc(ui,"Восстанавливаем историю матча…","Restoring match history…"),15,MUTED)
-		return
-	var rounds: Array=result["rounds"]
-	var inspected := inspected_round(ui,g,rounds)
-	var pinned := str(ui.get_meta("live_inspected_match",""))==str(g["id"]) and int(ui.get_meta("live_inspected_round",0))>0
-	var main := live_panel(ui,root)
-	compact_panel(main)
-	main.name="CyberSpectatorScore"
-	var final := bool(g.get("finished",false))
-	var our_ct := _team_zero_is_ct(ui,g,result,inspected,pinned or final)
-	var status := loc(ui,"ЗАВЕРШЁН","FINAL") if final else loc(ui,"● В ЭФИРЕ","● LIVE")
-	var metadata := row(main,9)
-	var map_thumb := Art.view(Art.map_art(str(lobby["map"])),Vector2(64,34))
-	map_thumb.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	metadata.add_child(map_thumb)
-	chip(ui,metadata,status,MUTED if final else ORANGE)
-	text(ui,metadata,str(lobby["map"]).to_upper()+"  /  BO1 · "+MatchFormat.label(MatchFormat.version_of(result)),14,WHITE,true).autowrap_mode=TextServer.AUTOWRAP_OFF
-	var hint := text(ui,metadata,loc(ui,"Сыграно раундов: %d","Rounds played: %d")%rounds.size(),12,MUTED)
-	hint.autowrap_mode=TextServer.AUTOWRAP_OFF
-	hint.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	var score := row(main,14)
-	for side in range(2):
-		var side_key := "ours" if side==0 else "theirs"
-		var members: Array=lobby.get(side_key,[])
-		var lead := TeamName.leader(members)
-		if side==1:
-			var score_frame := PanelContainer.new()
-			var score_skin := Cards.surface(DARK,Color("#434955"),10)
-			score_skin.set_content_margin_all(12)
-			score_frame.add_theme_stylebox_override("panel",score_skin)
-			score_frame.custom_minimum_size.x=162
-			score_frame.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-			score.add_child(score_frame)
-			var score_text := text(ui,score_frame,"%d  :  %d"%[int(result["our_score"]),int(result["enemy_score"])],46,WHITE,true)
-			score_text.name="LiveScoreValue"
-			score_text.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-			score_text.autowrap_mode=TextServer.AUTOWRAP_OFF
-			score_text.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-		var team_shell := PanelContainer.new()
-		team_shell.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		var tint := Cards.side_tint(our_ct,side)
-		var team_skin := Cards.surface(DARK.lerp(tint,0.08),DARK.lerp(tint,0.30),9)
-		team_skin.set_content_margin_all(9)
-		if side==0: team_skin.border_width_left=3
-		else: team_skin.border_width_right=3
-		team_shell.add_theme_stylebox_override("panel",team_skin)
-		score.add_child(team_shell)
-		var team_group := row(team_shell,9)
-		if side==0 and not lead.is_empty(): team_group.add_child(Art.view(Art.account_avatar(ui.career,str(lead.get("id",""))),Vector2(52,52)))
-		var team := row(team_group,4,false)
-		if side==1 and not lead.is_empty(): team_group.add_child(Art.view(Art.account_avatar(ui.career,str(lead.get("id",""))),Vector2(52,52)))
-		var name_label := text(ui,team,TeamName.label(members),20,Cards.side_tint(our_ct,side),true)
-		name_label.autowrap_mode=TextServer.AUTOWRAP_OFF
-		name_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-		name_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT if side==1 else HORIZONTAL_ALIGNMENT_LEFT
-		var elo_label := text(ui,team,loc(ui,"Средний ELO: %.0f","Average ELO: %.0f")%float(lobby["our_avg" if side==0 else "enemy_avg"]),12,MUTED)
-		elo_label.horizontal_alignment=name_label.horizontal_alignment
-		var side_label := text(ui,team,"CT" if (our_ct if side==0 else not our_ct) else "T",11,Cards.side_tint(our_ct,side),true)
-		side_label.horizontal_alignment=name_label.horizontal_alignment
-	ui._add_match_friend_notice(main)
-	var timeline_header := row(main,6)
-	var timeline_caption := text(ui,timeline_header,loc(ui,"ИСТОРИЯ РАУНДОВ","ROUND HISTORY"),12,MUTED,true)
-	timeline_caption.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	timeline_caption.autowrap_mode=TextServer.AUTOWRAP_OFF
-	var mode := text(ui,timeline_header,loc(ui,"Раунд %d · %d:%d · архив","Round %d · %d:%d · history")%[int(inspected.get("number",0)),int(inspected.get("our_score",0)),int(inspected.get("enemy_score",0))] if pinned else loc(ui,"Автообновление","Auto-follow"),11,ORANGE if pinned else GREEN,true)
-	mode.name="LiveRoundMode"
-	mode.autowrap_mode=TextServer.AUTOWRAP_OFF
-	mode.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-	var latest := action(ui,timeline_header,loc(ui,"К последнему","Latest round"),inspect_round.bind(ui,root,g,0),pinned)
-	latest.name="LiveInspectLatest"
-	latest.disabled=not pinned
-	var timeline := flow(main)
-	timeline.name="LiveRoundTimeline"
-	for r in rounds:
-		var a_won := str(r.get("winner",""))=="YOU"
-		var tile := Button.new()
-		tile.name="LiveInspectRound_%d"%int(r["number"])
-		tile.text=str(r["number"])
-		tile.custom_minimum_size=Vector2(32,32)
-		tile.add_theme_font_size_override("font_size",16)
-		tile.add_theme_color_override("font_color",WHITE)
-		var chosen := int(r["number"])==int(inspected.get("number",0))
-		var recorded_side:=str(r.get("side",""))
-		var winner_tint:=Cards.side_tint(recorded_side=="CT",0 if a_won else 1) if recorded_side in ["CT","T"] else MUTED
-		var border := WHITE if chosen else winner_tint
-		var fill := DARK.lerp(winner_tint,0.28 if chosen else 0.13)
-		var tile_skin := Cards.surface(fill,border if chosen else DARK.lerp(winner_tint,0.47),5)
-		tile_skin.border_width_bottom=3 if chosen else 2
-		tile.add_theme_stylebox_override("normal",tile_skin)
-		tile.add_theme_stylebox_override("hover",UI.surface(fill.lightened(0.2),WHITE,3))
-		tile.add_theme_stylebox_override("pressed",UI.surface(fill.lightened(0.15),WHITE,3))
-		tile.tooltip_text="%d:%d · %s"%[int(r["our_score"]),int(r["enemy_score"]),UI.event_text(str(r.get("note","")),ui.ui_language)]
-		tile.pressed.connect(inspect_round.bind(ui,root,g,int(r["number"])))
-		timeline.add_child(tile)
-	if rounds.is_empty(): text(ui,timeline,loc(ui,"Первый раунд ещё не сыгран","First round has not finished"),12,MUTED).autowrap_mode=TextServer.AUTOWRAP_OFF
-	var wide: bool=ui.page_scroll.size.x>=1180.0
-	var views := ViewportFit.tabs(ui,root,"LiveDetailView",[loc(ui,"Составы и график","Teams & chart"),loc(ui,"Разбор раунда","Round details"),loc(ui,"Игроки","Players")])
-	var available: float = ui.page_scroll.size.x
-	# Keep two full-width scoreboards on medium displays, with the chart below.
-	var three_columns := available>=1500.0
-	var layout := row(views[0],10,three_columns)
-	var left := row(layout,10,false)
-	left.size_flags_stretch_ratio=3.0
-	var teams := row(left,10,available>=900.0)
-	for side in range(2): roster(ui,teams,lobby,result,side,our_ct)
-	var side_panel := live_panel(ui,layout,loc(ui,"ХОД МАТЧА","MATCH ACTIVITY"))
-	if three_columns: (side_panel.get_parent().get_parent() as Control).size_flags_stretch_ratio=1.0
-	analytics(ui,side_panel,root,g,rounds,inspected,our_ct)
-	MatchChatUI.build(ui,left if three_columns else views[0],result,not final,true)
-	var round_layout := row(views[1],8,wide)
-	var round_panel := live_panel(ui,round_layout,loc(ui,"РАЗБОР РАУНДА","ROUND DETAILS"))
-	compact_panel(round_panel)
-	if not inspected.is_empty():
-		var last := inspected
-		var round_title := text(ui,round_panel,loc(ui,"Раунд %d · %s","Round %d · %s")%[int(last["number"]),UI.event_text(str(last.get("note","")),ui.ui_language)],15,WHITE,true)
-		round_title.name="LiveInspectedRoundTitle"
-		text(ui,round_panel,loc(ui,"Счёт после раунда: %d : %d","Score after round: %d : %d")%[int(last["our_score"]),int(last["enemy_score"])],13,WHITE,true)
-		var round_side := str(last.get("side",""))
-		var site := str(last.get("site",""))
-		if round_side in ["CT","T"]:
-			var round_our_ct := round_side=="CT"
-			text(ui,round_panel,loc(ui,"Стороны: %s / %s","Sides: %s / %s")%[round_side,"T" if round_our_ct else "CT"],12,Cards.side_tint(round_our_ct,0))
-		if site in ["A","B"]:
-			text(ui,round_panel,loc(ui,"Цель атаки: %s","Attack target: %s")%site,12,MUTED)
-		var alive: Array=last.get("alive_counts",[])
-		if alive.size()==2:
-			text(ui,round_panel,loc(ui,"Выжили: %d / %d","Survivors: %d / %d")%[int(alive[0]),int(alive[1])],12,MUTED)
-		var budgets: Array=last.get("team_budgets",[])
-		if budgets.size()==2:
-			text(ui,round_panel,loc(ui,"Деньги до закупки: $%d / $%d","Cash before buy: $%d / $%d")%[int(budgets[0].get("cash",0)),int(budgets[1].get("cash",0))],12,MUTED)
-		for i in range(rounds.size()-1,maxi(-1,rounds.size()-5),-1):
-			var r: Dictionary=rounds[i]
-			var recorded_side:=str(r.get("side",""))
-			var winner_tint:=Cards.side_tint(recorded_side=="CT",0 if r["winner"]=="YOU" else 1) if recorded_side in ["CT","T"] else MUTED
-			text(ui,round_panel,"R%02d   %d:%d   %s"%[int(r["number"]),int(r["our_score"]),int(r["enemy_score"]),UI.event_text(str(r.get("note","")),ui.ui_language)],12,winner_tint)
-	else: text(ui,round_panel,loc(ui,"События появятся после первого раунда.","Events appear after the first round."),12,MUTED)
-	var image := TextureRect.new()
-	image.texture=Art.map_art(str(lobby["map"]))
-	image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	image.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	image.custom_minimum_size.y=104
-	image.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	round_panel.add_child(image)
-	text(ui,round_panel,loc(ui,"Иллюстрация карты · %s","Map illustration · %s")%str(lobby["map"]),11,MUTED)
-	var events_parent: Control=round_layout
-	var events := live_panel(ui,events_parent,loc(ui,"СОБЫТИЯ РАУНДА %d","ROUND %d EVENTS")%int(inspected.get("number",0)) if not inspected.is_empty() else loc(ui,"СОБЫТИЯ РАУНДА","ROUND EVENTS"))
-	if not inspected.is_empty():
-		var log: Array=inspected.get("events",[])
-		for e in log.slice(maxi(0,log.size()-8)):
-			text(ui,events,UI.event_text(str(e.get("text","")),ui.ui_language),12,MUTED)
-	else: text(ui,events,loc(ui,"Ожидание первого раунда","Waiting for first round"),12,MUTED)
-
-	var contacts := live_panel(ui,views[2])
-	var contact_list := flow(contacts)
-	contact_list.name="LiveContactActions"
-	contact_list.visible=bool(ui.get_meta("live_contacts_open",false))
-	var open_contacts := action(ui,contacts,loc(ui,"Действия с игроками ▾","Player actions ▾"),func():
-		contact_list.visible=not contact_list.visible
-		ui.set_meta("live_contacts_open",contact_list.visible))
-	open_contacts.name="LivePlayerActionsToggle"
-	contacts.move_child(open_contacts,0)
-	for p in result["scoreboard"]:
-		var player := row(contact_list,1,false)
-		player.custom_minimum_size.x=180
-		var player_name := text(ui,player,str(p["name"]),12,MUTED)
-		player_name.autowrap_mode=TextServer.AUTOWRAP_OFF
-		player_name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-		ui._add_match_friend_action(player,str(p["id"]))
-		var friend_button := player.find_child("MatchFriend_*",false,false) as Button
-		if friend_button!=null: UI.fit_flow_button(friend_button)
 
 static func build_round_details(ui,parent: Control,g: Dictionary,result: Dictionary,inspected: Dictionary) -> void:
 	var lobby: Dictionary=g["lobby"]
@@ -615,10 +460,10 @@ static func build_round_details(ui,parent: Control,g: Dictionary,result: Diction
 
 
 static func build_contacts(ui,parent: Control,result: Dictionary) -> void:
-	var contacts := live_panel(ui,parent)
+	var contacts := live_panel(ui,parent,"ИГРОКИ МАТЧА")
 	var contact_list := flow(contacts)
 	contact_list.name="LiveContactActions"
-	contact_list.visible=bool(ui.get_meta("live_contacts_open",false))
+	contact_list.visible=bool(ui.get_meta("live_contacts_open",true))
 	var open_contacts := action(ui,contacts,loc(ui,"Действия с игроками ▾","Player actions ▾"),func():
 		contact_list.visible=not contact_list.visible
 		ui.set_meta("live_contacts_open",contact_list.visible))
@@ -627,9 +472,11 @@ static func build_contacts(ui,parent: Control,result: Dictionary) -> void:
 	for p in result["scoreboard"]:
 		var player := row(contact_list,1,false)
 		player.custom_minimum_size.x=180
-		var player_name := text(ui,player,str(p["name"]),12,MUTED)
-		player_name.autowrap_mode=TextServer.AUTOWRAP_OFF
-		player_name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		var player_name: Button=ui._profile_button(str(p["id"]),str(p["name"]),28,120,"FACEIT")
+		player_name.clip_text=true
+		player.add_child(player_name)
+		var stats := text(ui,player,"%d / %d / %d  ·  RTG %s"%[int(p.get("kills",0)),int(p.get("deaths",0)),int(p.get("assists",0)),"%.2f"%float(p.get("rating",0)) if int(p.get("rounds",0))>0 else "—"],12,MUTED)
+		stats.autowrap_mode=TextServer.AUTOWRAP_OFF
 		ui._add_match_friend_action(player,str(p["id"]))
 		var friend_button := player.find_child("MatchFriend_*",false,false) as Button
 		if friend_button!=null: UI.fit_flow_button(friend_button)
@@ -675,7 +522,8 @@ static func roster(ui,parent: Control,lobby: Dictionary,result: Dictionary,side:
 		var party: Dictionary=party_info.get(id,{})
 		var grouped := int(party.get("number",0))>0
 		var party_tint: Color=party.get("color",PANEL_LINE) if grouped else PANEL_LINE
-		var player_skin := Cards.surface(ROW_BG if players.find(p)%2==0 else ROW_ALT,Color("#292b2e"),4)
+		var player_skin := Cards.surface(ROW_BG if players.find(p)%2==0 else ROW_ALT,Color("#292b2e"),3)
+		player_skin.set_meta("lobby_surface",true)
 		if grouped:
 			player_skin.border_color=DARK.lerp(party_tint,0.55)
 			player_skin.border_width_left=3
@@ -685,6 +533,7 @@ static func roster(ui,parent: Control,lobby: Dictionary,result: Dictionary,side:
 		var entry := row(player_frame,6)
 		entry.custom_minimum_size.y=36
 		var identity_group := row(entry,6)
+		identity_group.custom_minimum_size.x=124
 		if elo>0:
 			identity_group.add_child(Badge.make(elo,ui.ui_language=="ru",22))
 		else:
@@ -702,6 +551,7 @@ static func roster(ui,parent: Control,lobby: Dictionary,result: Dictionary,side:
 		if not mark.is_empty(): nick.add_theme_color_override("font_color",RED)
 		nick.custom_minimum_size.y=28
 		nick.add_theme_font_size_override("font_size",14)
+		nick.clip_text=true
 		nick.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		nick.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
 		nick.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -721,6 +571,7 @@ static func roster(ui,parent: Control,lobby: Dictionary,result: Dictionary,side:
 			party_label.tooltip_text=MatchParties.tooltip(party,ui.ui_language=="ru")
 			(party_label.get_parent() as Control).tooltip_text=party_label.tooltip_text
 		var role_label := text(ui,secondary,role,11,RoleDisplay.ink(role),true)
+		role_label.autowrap_mode=TextServer.AUTOWRAP_OFF
 		role_label.tooltip_text=RoleDisplay.hint(role,ui.ui_language=="ru")
 		var sub := text(ui,identity,meta,11,MUTED)
 		sub.autowrap_mode=TextServer.AUTOWRAP_OFF
@@ -739,9 +590,17 @@ static func roster(ui,parent: Control,lobby: Dictionary,result: Dictionary,side:
 		var followed: bool=ui.live_world.is_following(ui.career,id,lobby)
 		var follow := action(ui,entry,"★" if followed else "☆",Callable(ui,"_toggle_live_follow").bind(id,lobby),false)
 		follow.name="LiveFollow_"+id
-		follow.custom_minimum_size=Vector2(26,26)
+		follow.custom_minimum_size=Vector2(26,28)
+		# Do not let a larger star glyph shift the statistic columns.
+		follow.add_theme_font_size_override("font_size",13)
+		for state in ["normal","hover","pressed"]:
+			var style := follow.get_theme_stylebox(state).duplicate() as StyleBoxFlat
+			if style!=null:
+				style.set_content_margin_all(3)
+				style.set_meta("lobby_surface",true)
+				follow.add_theme_stylebox_override(state,style)
 		follow.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 		if followed: follow.add_theme_color_override("font_color",Color("#f6cf73"))
 		follow.tooltip_text=loc(ui,"Перестать следить за аккаунтом","Unfollow account") if followed else loc(ui,"Следить за аккаунтом","Follow account")
-		follow.disabled=follow_uid.is_empty() or (not followed and ui.live_world.state(ui.career)["following"].size()>=40)
+		follow.disabled=follow_uid.is_empty() or ui.match_busy or ui.activity_busy or (not followed and ui.live_world.state(ui.career)["following"].size()>=40)
 		if follow_uid.is_empty(): follow.tooltip_text=loc(ui,"В старом матче нет подтверждённого ID аккаунта","Legacy match has no verified account ID")
