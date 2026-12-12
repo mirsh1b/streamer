@@ -72,6 +72,7 @@ static func snapshot(c: Dictionary) -> Dictionary:
 	if not inventory.is_empty(): tiles.skins = "Предметов в инвентаре · %d" % inventory.size()
 	var condition := section(c,"condition")
 	return {"heading":heading,"detail":detail,"letter":int(next.get("id",0)),"tiles":tiles,
+		"elo":int(c.get("elo",-1)) if signed_in else -1,
 		"day":"КАРЬЕРА    /    ДЕНЬ %d" % day,
 		"energy":percent(section(c,"calendar"),"energy"),
 		"form":percent(condition,"form"),"fatigue":percent(condition,"fatigue")}

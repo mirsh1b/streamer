@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Summary = preload("res://scripts/start_page_summary.gd")
+const LevelBadge = preload("res://scripts/faceit_level_badge.gd")
 const Visuals = preload("res://scripts/visual_assets.gd")
 const Art = preload("res://scripts/browser_site_art.gd")
 const UI = preload("res://scripts/interface_ui.gd")
@@ -364,6 +365,8 @@ static func _hero(ui, parent: Control, height: float, fields: Dictionary) -> voi
 static func _refresh(ui, root: Control, fields: Dictionary) -> void:
 	if root.is_queued_for_deletion() or not root.is_inside_tree(): return
 	var data := Summary.snapshot(ui.career)
+	fields.badge.visible = data.elo >= 0
+	if fields.badge.visible: LevelBadge.refresh_rating(fields.badge,data.elo)
 	for key in ["day","heading","detail","energy","form","fatigue"]:
 		var label: Label = fields[key]
 		if label.text != data[key]: label.text = data[key]
@@ -500,7 +503,23 @@ static func _tile(ui, parent: Control, entry: Array, primary: bool, card_size: V
 	var tag_ru := str(entry[4] if entry.size() > 4 and ru else (entry[5] if entry.size() > 5 else ""))
 	if not tag_ru.is_empty():
 		_eyebrow(content, tag_ru.to_upper(), accent)
-	var description := _label(content, str(entry[2] if ru else entry[3]), 19 if primary else 17, MUTED.lerp(accent, 0.12), false, true)
+	var summary_row: Control = content
+	if site == "faceit":
+		var rating := HBoxContainer.new()
+		rating.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		rating.add_theme_constant_override("separation",10)
+		content.add_child(rating)
+		var badge := LevelBadge.make(int(ui.career.get("elo",650)),true,48)
+		badge.name = "StartFaceitLevel"
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		rating.add_child(badge)
+		fields.badge = badge
+		summary_row = rating
+	var description := _label(summary_row, str(entry[2] if ru else entry[3]), 19 if primary else 17, MUTED.lerp(accent, 0.12), false, true)
+	if site == "faceit":
+		description.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		description.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		description.add_theme_font_size_override("font_size",22)
 	fields.tiles[site] = description
 	description.set_meta("default_text",description.text)
 	description.custom_minimum_size.y = 44 if primary else 36

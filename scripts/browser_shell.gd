@@ -1,4 +1,5 @@
 extends VBoxContainer
+const LevelBadge = preload("res://scripts/faceit_level_badge.gd")
 const AgeUI = preload("res://scripts/player_age_ui.gd")
 const GameBrand = preload("res://scripts/game_brand.gd")
 
@@ -73,6 +74,7 @@ var _last_busy := false
 var _memory_path := ""
 var _last_written := ""
 var career_status: Label
+var career_badge: TextureRect
 var notification_button: Button
 var social_notification_button: Button
 var go_button: Button
@@ -338,6 +340,13 @@ func setup(ui: Control, memory: Dictionary) -> void:
 	status_row.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	status_row.size_flags_stretch_ratio=1.5
 	tools_row.add_child(status_row)
+	var identity := HBoxContainer.new()
+	identity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	identity.add_theme_constant_override("separation",6)
+	status_row.add_child(identity)
+	career_badge = LevelBadge.make(int(game.career.get("elo",650)),true,32)
+	career_badge.name = "BrowserCareerLevel"
+	identity.add_child(career_badge)
 	career_status = Label.new()
 	career_status.name = "BrowserCareerStatus"
 	career_status.add_theme_font_size_override("font_size",16)
@@ -345,7 +354,7 @@ func setup(ui: Control, memory: Dictionary) -> void:
 	career_status.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	career_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	career_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	status_row.add_child(career_status)
+	identity.add_child(career_status)
 	notification_button = _button("Почта","Входящие письма",open_inbox)
 	notification_button.name = "BrowserNotifications"
 	notification_button.custom_minimum_size.y = 29
@@ -901,6 +910,8 @@ func open_social_invites() -> void:
 
 func refresh_status(known_unread: int = -1) -> void:
 	# Rebind chrome references if a route rebuild detached an older control.
+	if not is_instance_valid(career_badge) or not is_ancestor_of(career_badge):
+		career_badge = find_child("BrowserCareerLevel",true,false) as TextureRect
 	if not is_instance_valid(career_status) or not is_ancestor_of(career_status):
 		career_status = find_child("BrowserCareerStatus",true,false) as Label
 	if not is_instance_valid(notification_button) or not is_ancestor_of(notification_button):
@@ -919,8 +930,13 @@ func refresh_status(known_unread: int = -1) -> void:
 	var team := str(contract.get("tag","Без команды"))
 	# FACEIT already shows the signed-in account Elo; the global clock owns time.
 	var parts := PackedStringArray([AgeUI.append_caption(str(c.get("player_name","ROOKIE")),c,int(c.get("day",1)),str(game.get("ui_language")))])
-	if not bool(game.get("faceit_workspace")) or not bool(c.get("faceit_accounts",{}).get("signed_in",true)):
-		parts.append("%d ELO" % int(c.get("elo",650)))
+	var show_elo := not bool(game.get("faceit_workspace")) or not bool(c.get("faceit_accounts",{}).get("signed_in",true))
+	var elo := int(c.get("elo",650))
+	if is_instance_valid(career_badge):
+		career_badge.visible = show_elo
+		if show_elo: LevelBadge.refresh_rating(career_badge,elo)
+	if show_elo:
+		parts.insert(0,"%d ELO" % elo)
 	parts.append(team)
 	parts.append("$%d" % int(pro.get("balance",0)))
 	parts.append("%s %d%%" % ["Энергия",int(calendar.get("energy",100))])

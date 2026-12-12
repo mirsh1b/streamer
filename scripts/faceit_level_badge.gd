@@ -78,6 +78,13 @@ static func snapshot(lobby: Dictionary,id: String) -> Dictionary:
 			if p is Dictionary and str(p.get("id",""))==id: return p
 	return {}
 
+static func refresh_rating(badge: TextureRect, elo: int) -> void:
+	if badge.get_meta("elo",null) == elo: return
+	badge.texture = texture(elo)
+	badge.tooltip_text = description(elo,true)
+	badge.set_meta("elo",elo)
+	badge.set_meta("level",level(elo))
+
 static func make(elo: int,ru: bool,size: float=20.0,rank: int=0,min_display_size: float=MIN_DISPLAY_SIZE) -> TextureRect:
 	var badge := TextureRect.new()
 	badge.name="FaceitLevelBadge"
