@@ -6,6 +6,7 @@ const Editorial = preload("res://scripts/profile_editorial.gd")
 const AgeUI = preload("res://scripts/player_age_ui.gd")
 const LevelBadge = preload("res://scripts/faceit_level_badge.gd")
 const NPCParties = preload("res://scripts/npc_parties.gd")
+const MatchParties = preload("res://scripts/match_party_snapshot.gd")
 
 const Stats = preload("res://scripts/career_stats.gd")
 const RatingPanel = preload("res://scripts/rating_performance_ui.gd")
@@ -96,6 +97,8 @@ static func _cells(ui, table: GridContainer, values: Array, color: Color = WHITE
 		if i==0 and not match_entry.is_empty():
 			var timed:=MatchDetails.timed_entry(ui.career,"you",match_entry)
 			var caption:=str(values[i])+" ›\n"+MatchDate.interval(timed,ui.ui_language=="ru")
+			var party: Dictionary=timed.get("_history_party",{})
+			if not party.is_empty(): caption+=" · "+MatchParties.short_label(party,ui.ui_language=="ru")
 			var b: Button = ui._button(caption,Callable(MatchDetails.open).bind(ui,{"id":"you","name":ui.career.get("player_name","You")},timed),false)
 			b.custom_minimum_size.y = 56
 			b.add_theme_font_size_override("font_size",12)
@@ -993,6 +996,7 @@ static func build_scoreboard(ui, parent: Control, result: Dictionary) -> void:
 	var mvp_id := str(players[mvp_index]["id"]) if mvp_index >= 0 and mvp_index < players.size() else ""
 	var version:=RatingPanel.version(result)
 	var card: VBoxContainer = ui._card(parent, "MATCH SCOREBOARD", "%s  ·  %d ROUNDS  ·  RATING %s" % [result.get("map", ""), rounds.size(),str(version)+".0" if version>0 else "—"], 0)
+	var parties:=MatchParties.index(result,players,ui.ui_language=="ru")
 	var own: Dictionary = players[0]
 	var parts:=RatingPanel.evidence(own,rounds.size())
 	RatingPanel.build(card,own,parts,rounds.size(),ui.ui_language=="ru",mvp_index==0)
@@ -1019,6 +1023,6 @@ static func build_scoreboard(ui, parent: Control, result: Dictionary) -> void:
 		_cells(ui, table, ["PLAYER", "ROLE", "K", "D", "A", "K/D", "ADR", "HS %", "KAS %", "2K+", "RATING"], MUTED, true)
 		for p in sorted_team(players, team_id, ui.scoreboard_sort, ui.scoreboard_ascending, rounds.size()):
 			var snapshot := LevelBadge.snapshot(result.get("lobby",{}),str(p["id"]))
-			var display_name := NPCParties.label(result.get("lobby",{}),str(p["id"])) + str(p["name"]) + (" ★" if str(p["id"]) == mvp_id else "") + (" (YOU)" if p["id"] == "you" else "")
+			var display_name := MatchParties.prefix(parties.get(str(p["id"]),{})) + str(p["name"]) + (" ★" if str(p["id"]) == mvp_id else "") + (" (YOU)" if p["id"] == "you" else "")
 			_cells(ui, table, [display_name, p["role"], str(int(p["kills"])), str(int(p["deaths"])), str(int(p["assists"])), Stats.ratio(p["kills"], p["deaths"]), "%.1f" % scoreboard_value(p, "ADR", rounds.size()), Stats.percent(p["headshots"], p["kills"]), Stats.percent(p["kas"], rounds.size()), str(int(p["multi"])), "%.2f" % float(p["rating"])], GREEN if p["id"] == "you" else WHITE, false, str(p["id"]), bool(p.get("potential_account_buyer", false)), bool(p.get("potential_smurf", false)), Attributes.match_prospect(result.get("lobby",{}),str(p["id"])), int(snapshot.get("elo",-1)), int(snapshot.get("rank",0)),{},RankedGrief.label(p,ui.ui_language=="ru"),RankedGrief.tooltip(p,ui.ui_language=="ru"))
 	card.add_child(ui._label("★ MVP · KAS: kill, assist or survival · 2K+: multi-kill rounds · —: no denominator", 10, MUTED, false))
