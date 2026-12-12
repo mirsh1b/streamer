@@ -227,6 +227,34 @@ static func recorded_id(card: Dictionary,id: String,entry: Dictionary) -> String
 	if not str(entry.get("profile_match_id","")).is_empty() and _matches(card,original,entry): return original
 	return id
 
+# Private navigation evidence must travel with the exact archived match.
+# The same numeric ID may be stored in hot, cold, or generated prehistory
+# storage. Never infer a missing historical UID from today's roster.
+# This helper is for trusted internal consumers; never attach its result
+# to a public card or UI metadata.
+static func record_with_identity(c: Dictionary,match_id: String) -> Dictionary:
+	if match_id.is_empty(): return {}
+	var archive: Variant=c.get("profile_match_archive")
+	if not archive is Dictionary: return {}
+	var stamps: Variant=archive.get("identity_by_match",{})
+	var evidence: Variant=stamps.get(match_id,{}) if stamps is Dictionary else {}
+	var maps: Variant=archive.get("maps",{})
+	var hot: Variant=maps.get(match_id) if maps is Dictionary else null
+	if hot is Dictionary and not hot.is_empty():
+		return {"card":hot,"identity":evidence}
+	var cold:=ColdArchive.record_for(archive,match_id)
+	if not cold.is_empty():
+		var card: Variant=cold.get("card")
+		if not card is Dictionary or card.is_empty(): return {}
+		# Identity and scoreboard are sealed in the same record.
+		return {"card":card,"identity":cold.get("identity",{})}
+	var prehistory: Variant=c.get("world_prehistory")
+	if prehistory is Dictionary and int(prehistory.get("version",0))==2:
+		var archived_maps: Variant=prehistory.get("maps")
+		if archived_maps is Array and _prehistory_card_exists(archived_maps,match_id):
+			return {"card":archived_maps[int(match_id)-1],"identity":evidence}
+	return {}
+
 static func resolve(c: Dictionary,id: String,entry: Dictionary) -> Dictionary:
 	var key := str(entry.get("profile_match_id",""))
 	var card: Dictionary = c.get("profile_match_archive",{}).get("maps",{}).get(key,{}) if not key.is_empty() else {}

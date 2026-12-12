@@ -65,7 +65,7 @@ static func _archive_player(ui,p: Dictionary,elo: Dictionary) -> void:
 	archive.theme=Design.page_theme()
 	archive.ok_button_text=loc(ui,"Закрыть","Close")
 	var rating_text := str(elo["elo"]) if int(elo["elo"])>0 else "—"
-	archive.dialog_text=loc(ui,"Профиль больше недоступен. Сохранённая статистика матча:","Profile unavailable. Recorded match statistics:")+"\nELO "+rating_text+" · K/D/A "+_metric(p,"kills")+"/"+_metric(p,"deaths")+"/"+_metric(p,"assists")+" · RTG "+_metric(p,"rating")
+	archive.dialog_text=loc(ui,"Архивная запись. Связь с текущим аккаунтом не подтверждена.\nСохранённая статистика матча:","Archived record. Current account identity is not verified.\nRecorded match statistics:")+"\nELO "+rating_text+" · K/D/A "+_metric(p,"kills")+"/"+_metric(p,"deaths")+"/"+_metric(p,"assists")+" · RTG "+_metric(p,"rating")
 	archive.confirmed.connect(archive.queue_free)
 	archive.canceled.connect(archive.queue_free)
 	archive.close_requested.connect(archive.queue_free)
@@ -80,9 +80,8 @@ static func current_archive_profile(c: Dictionary,p: Dictionary,context: Diction
 	if not entry is Dictionary or not card is Dictionary: return {}
 	var match_id := str(entry.get("profile_match_id",""))
 	if match_id.is_empty(): return {}
-	var archive: Variant=c.get("profile_match_archive")
-	if not archive is Dictionary or not archive.get("maps") is Dictionary or not archive.get("identity_by_match") is Dictionary: return {}
-	var saved: Variant=archive["maps"].get(match_id)
+	var record: Dictionary=load("res://scripts/profile_match_archive.gd").record_with_identity(c,match_id)
+	var saved: Variant=record.get("card")
 	if not saved is Dictionary: return {}
 	var snapshot=load("res://scripts/news_event_snapshot.gd")
 	var recorded: Dictionary=snapshot.match_card(saved)
@@ -94,7 +93,7 @@ static func current_archive_profile(c: Dictionary,p: Dictionary,context: Diction
 			matched=true
 			break
 	if not matched: return {}
-	var stamps: Variant=archive["identity_by_match"].get(match_id)
+	var stamps: Variant=record.get("identity")
 	if not stamps is Dictionary or not stamps.get(id) is Dictionary: return {}
 	var stamp: Dictionary=stamps[id]
 	if stamp.get("nick")!=p.get("name") or not stamp.get("account_uid") is String or str(stamp["account_uid"]).is_empty(): return {}
@@ -113,11 +112,12 @@ static func _open_player(ui,dialog: Window,p: Dictionary) -> void:
 	if not is_instance_valid(dialog) or not dialog.visible: return
 	var current := current_archive_profile(ui.career,p,archive_context(ui,dialog))
 	var elo := rating(ui.career,p)
-	dialog.hide()
-	dialog.queue_free()
 	if not current.is_empty():
+		dialog.hide()
+		dialog.queue_free()
 		ui._open_profile(str(p["id"]),"FACEIT")
 	else:
+		# Keep the original match open when only archival evidence exists.
 		_archive_player(ui,p,elo)
 
 static func _team(ui,dialog: Window,parent: Control,board: Array,side: int,focus: String,score: int,other: int,featured: bool,mvp: String="") -> void:
