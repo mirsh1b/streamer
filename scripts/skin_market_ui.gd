@@ -1,6 +1,8 @@
 extends VBoxContainer
 const SharedUI = preload("res://scripts/interface_ui.gd")
-const WorkspaceArt = preload("res://scripts/ui_workspace_art.gd")
+const MONEY := Color("#b4df68")
+var rows_mode := false
+var display_switch: Button
 const Motion = preload("res://scripts/ui_motion.gd")
 const Market = preload("res://scripts/skin_market.gd")
 const Supply = preload("res://scripts/skin_supply.gd")
@@ -10,12 +12,12 @@ const Peer = preload("res://scripts/skin_peer_market.gd")
 const History = preload("res://scripts/skin_market_history.gd")
 const PriceChart = preload("res://scripts/skin_price_chart.gd")
 const CasePanel = preload("res://scripts/skin_case_ui.gd")
-const ACCENT := Color("#b9f447")
-const INK := Color("#edf3fa")
-const MUTED := Color("#a5b5c5")
-const BG := Color("#141b14")
-const PANEL := Color("#202b21")
-const EDGE := Color("#43533b")
+const ACCENT := Color("#66c0f4")
+const INK := Color("#e8f3fc")
+const MUTED := Color("#a7bed1")
+const BG := Color("#101b29")
+const PANEL := Color("#1b3044")
+const EDGE := Color("#304960")
 static var _market_theme: Theme
 const RARITIES := ["","Ширпотреб","Промышленное","Промышленное качество","Армейское","Армейское качество","Запрещённое","Засекреченное","Тайное","Экстраординарное","Контрабанда"]
 var ui
@@ -125,7 +127,7 @@ static func platform_theme() -> Theme:
 	for kind in ["Button","OptionButton"]:
 		skin.set_stylebox("normal",kind,SharedUI.surface(PANEL,EDGE,6))
 		skin.set_stylebox("hover",kind,SharedUI.surface(PANEL.lightened(0.10),ACCENT,6))
-		var pressed := SharedUI.surface(Color("#303b29"),ACCENT,6)
+		var pressed := SharedUI.surface(Color("#225579"),ACCENT,6)
 		skin.set_stylebox("pressed",kind,pressed)
 		skin.set_stylebox("hover_pressed",kind,pressed)
 		skin.set_stylebox("disabled",kind,SharedUI.surface(BG,EDGE,6))
@@ -153,36 +155,54 @@ func setup(host: Control,p: Dictionary,in_browser: bool = false) -> void:
 	compact_layout = layout_width<920.0
 	selected_id = str(memory.get("selected",""))
 	page_index = maxi(0,int(memory.get("page",0)))
-	root.add_theme_constant_override("separation",7)
+	rows_mode = bool(memory.get("rows",wide_layout))
+	root.add_theme_constant_override("separation",9)
 	var header_row := HFlowContainer.new()
 	header_row.add_theme_constant_override("h_separation",10)
 	header_row.add_theme_constant_override("v_separation",4)
-	root.add_child(header_row)
+	if embedded:
+		var banner := _panel(root,Color("#193956"),Color("#235075"),0)
+		var gradient := GradientTexture2D.new()
+		gradient.gradient=Gradient.new()
+		gradient.gradient.colors=PackedColorArray([Color("#20547a"),Color("#183650"),Color("#102539")])
+		gradient.gradient.offsets=PackedFloat32Array([0.0,0.54,1.0])
+		var wash := TextureRect.new()
+		wash.texture=gradient
+		wash.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		wash.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		banner.add_child(wash)
+		var pad := MarginContainer.new()
+		for side in ["left","right","top","bottom"]: pad.add_theme_constant_override("margin_"+side,16 if layout_width>=1500 else 10)
+		banner.add_child(pad)
+		pad.add_child(header_row)
+	else: root.add_child(header_row)
+	if embedded and wide_layout:
+		var mark := RarityBadge.new()
+		mark.custom_minimum_size=Vector2(62,58)
+		mark.tint=ACCENT
+		mark.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		header_row.add_child(mark)
 	var brand := VBoxContainer.new()
 	brand.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	brand.add_theme_constant_override("separation",1)
-	if embedded and layout_width>=1200.0: WorkspaceArt.place(header_row,"SKIN_MARKET",Vector2(90,54))
+
 	header_row.add_child(brand)
 	var header := Label.new()
 	if embedded:
-		brand.add_child(_label("РЫНОК СКИНОВ",13,ACCENT))
+		brand.add_child(_label("STEAM    /    COUNTER-STRIKE 2",14,ACCENT))
 	header.text="Торговая площадка" if embedded else str(person.get("name",""))+" / "+"КОЛЛЕКЦИЯ"
 	header.add_theme_color_override("font_color",INK)
 	header.add_theme_font_size_override("font_size",34 if embedded else 22)
 	brand.add_child(header)
 	if embedded:
-		var tagline := Label.new()
-		tagline.text="Реальные скины CS2 · живой игровой рынок"
-		tagline.add_theme_font_size_override("font_size",14)
-		tagline.add_theme_color_override("font_color",MUTED)
-		brand.add_child(tagline)
-		wallet_value=_metric(header_row,"БАЛАНС",ACCENT)
+		wallet_value=_metric(header_row,"КОШЕЛЁК",MONEY)
 		collection_value=_metric(header_row,"КОЛЛЕКЦИЯ",INK)
 		activity_value=_metric(header_row,"ЛОТЫ ИГРОКОВ",INK)
 	var nav := HFlowContainer.new()
 	nav.add_theme_constant_override("h_separation",5)
 	nav.add_theme_constant_override("v_separation",4)
-	root.add_child(nav)
+	if embedded: _panel(root,Color("#112234"),BG,3).add_child(nav)
+	else: root.add_child(nav)
 	if owns() or embedded:
 		var own_button := Button.new()
 		own_button.text = "Инвентарь"
@@ -191,7 +211,7 @@ func setup(host: Control,p: Dictionary,in_browser: bool = false) -> void:
 		view_buttons["inventory"]=own_button
 		nav.add_child(own_button)
 		var market_button := Button.new()
-		market_button.text = "Торговая площадка"
+		market_button.text = "Рынок"
 		market_button.pressed.connect(func(): _view("market"))
 		market_button.name="SkinMarketCatalog"
 		view_buttons["market"]=market_button
@@ -200,7 +220,7 @@ func setup(host: Control,p: Dictionary,in_browser: bool = false) -> void:
 			nav.move_child(market_button,0)
 			var registry_button := Button.new()
 			registry_button.name="SkinMarketOwned"
-			registry_button.text="Имеющиеся скины"
+			registry_button.text="Коллекции"
 			registry_button.pressed.connect(func(): _view("owned"))
 			view_buttons["owned"]=registry_button
 			nav.add_child(registry_button)
@@ -258,6 +278,7 @@ func setup(host: Control,p: Dictionary,in_browser: bool = false) -> void:
 	query.clear_button_enabled=true
 	query.text = str(memory.get("query",""))
 	query.text_changed.connect(func(_value: String):
+		catalogue_scroll.scroll_vertical=0
 		page_index = 0
 		refresh()
 	)
@@ -273,16 +294,31 @@ func setup(host: Control,p: Dictionary,in_browser: bool = false) -> void:
 	for caption in ["Название A–Z","Цена ↓","Цена ↑","Популярные"]: sort_picker.add_item(caption)
 	sort_picker.tooltip_text="Сортировка каталога"
 	sort_picker.item_selected.connect(func(_index: int):
+		catalogue_scroll.scroll_vertical=0
 		page_index=0
 		refresh())
 	sort_picker.name="SkinMarketSort"
 	sort_picker.select(clampi(int(memory.get("sort",3 if embedded else 0)),0,3))
 	filters.add_child(sort_picker)
+	if embedded:
+		query.custom_minimum_size.y=40
+		query.add_theme_font_size_override("font_size",16)
+		query.add_theme_stylebox_override("normal",_surface(BG,EDGE,3,9))
+		sort_picker.custom_minimum_size=Vector2(172,40)
+		display_switch=Button.new()
+		display_switch.name="SkinMarketLayout"
+		display_switch.custom_minimum_size=Vector2(110,40)
+		display_switch.pressed.connect(func():
+			rows_mode=not rows_mode
+			catalogue_scroll.scroll_vertical=0
+			refresh())
+		filters.add_child(display_switch)
 	category_picker=OptionButton.new()
 	category_picker.name="SkinMarketCategory"
 	for caption in ["Все предметы","Винтовки","AWP","Пистолеты","SMG","Тяжёлое","Ножи","Перчатки"]: category_picker.add_item(caption)
 	category_picker.select(clampi(int(memory.get("category",0)),0,KINDS.size()-1))
 	category_picker.item_selected.connect(func(_index: int):
+		catalogue_scroll.scroll_vertical=0
 		page_index=0
 		refresh())
 
@@ -291,26 +327,27 @@ func setup(host: Control,p: Dictionary,in_browser: bool = false) -> void:
 	affordable_picker.text="По карману"
 	affordable_picker.button_pressed=bool(memory.get("affordable",false))
 	affordable_picker.toggled.connect(func(_pressed: bool):
+		catalogue_scroll.scroll_vertical=0
 		page_index=0
 		refresh())
 
 	var body := HBoxContainer.new()
-	body.add_theme_constant_override("separation",8)
+	body.add_theme_constant_override("separation",14)
 	body.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	if embedded: body.custom_minimum_size.y=clampf(ui.page_scroll.size.y-300.0,260.0,680.0)
 	else: body.custom_minimum_size.y=240
 	root.add_child(body)
 	facet_panel=PanelContainer.new()
 	facet_panel.name="SkinMarketFilters"
-	facet_panel.add_theme_stylebox_override("panel",_surface(PANEL,EDGE,8,8))
+	facet_panel.add_theme_stylebox_override("panel",_surface(PANEL,EDGE,4,12))
 	var facets: Container = VBoxContainer.new() if wide_layout else HFlowContainer.new()
 	facet_panel.add_child(facets)
-	if facets is VBoxContainer: facets.add_theme_constant_override("separation",5)
+	if facets is VBoxContainer: facets.add_theme_constant_override("separation",10 if layout_width>=1500 else 6)
 	else:
 		facets.add_theme_constant_override("h_separation",6)
 		facets.add_theme_constant_override("v_separation",4)
 	if wide_layout:
-		facet_panel.custom_minimum_size.x=166
+		facet_panel.custom_minimum_size.x=245 if layout_width>=1500 else 206
 		body.add_child(facet_panel)
 	else:
 		root.add_child(facet_panel)
@@ -353,12 +390,15 @@ func setup(host: Control,p: Dictionary,in_browser: bool = false) -> void:
 	reset.text="Сбросить"
 	reset.pressed.connect(_reset_filters)
 	facets.add_child(reset)
+	if wide_layout:
+		for field in [category_picker,rarity_picker,reset,price_min,price_max]:
+			field.custom_minimum_size.y=36 if layout_width>=1500 else 30
 	var center := VBoxContainer.new()
 	center.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	center.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	body.add_child(center)
 	center.add_theme_constant_override("separation",6)
-	var section := _panel(center,Color("#151b24"),EDGE,7)
+	var section := _panel(center,Color("#142638"),EDGE,7)
 	var section_row := HBoxContainer.new()
 	section.add_child(section_row)
 	var section_copy := VBoxContainer.new()
@@ -414,6 +454,7 @@ func setup(host: Control,p: Dictionary,in_browser: bool = false) -> void:
 	prev_button.custom_minimum_size=Vector2(42,30)
 	prev_button.tooltip_text="Предыдущая страница"
 	prev_button.pressed.connect(func():
+		catalogue_scroll.scroll_vertical=0
 		page_index = maxi(0,page_index-1)
 		refresh()
 	)
@@ -427,6 +468,7 @@ func setup(host: Control,p: Dictionary,in_browser: bool = false) -> void:
 	next_button.custom_minimum_size=Vector2(42,30)
 	next_button.tooltip_text="Следующая страница"
 	next_button.pressed.connect(func():
+		catalogue_scroll.scroll_vertical=0
 		page_index += 1
 		refresh()
 	)
@@ -482,6 +524,7 @@ func refresh_from_clock() -> void:
 
 func _view(next: String) -> void:
 	var changed := market_view!=next
+	if changed: catalogue_scroll.scroll_vertical=0
 	market_view=next
 	selected_id=""
 	page_index=0
@@ -503,15 +546,17 @@ func refresh() -> void:
 	for mode in view_buttons:
 		var button: Button = view_buttons[mode]
 		button.custom_minimum_size.y=36
-		button.add_theme_font_size_override("font_size",14)
-		_style_market_action(button,mode==market_view,6,6)
+		button.add_theme_font_size_override("font_size",16 if embedded and layout_width>=1500 else 14)
+		_style_market_action(button,mode==market_view,4,8)
 		if embedded:
 			var active: bool=mode==market_view
 			var tab_accent := REGISTRY_ACCENT if mode=="owned" else ACCENT
-			var tab_style:=_surface(Color("#20343a") if active and mode=="owned" else (Color("#2a3a2a") if active else Color.TRANSPARENT),tab_accent if active else EDGE,3,7)
+			var tab_style:=_surface(Color("#20343a") if active and mode=="owned" else (Color("#214d6b") if active else Color.TRANSPARENT),tab_accent if active else EDGE,3,7)
 			tab_style.set_border_width_all(0)
 			tab_style.border_width_bottom=3 if active else 1
 			button.add_theme_stylebox_override("normal",tab_style)
+			button.add_theme_stylebox_override("hover",_surface(Color("#285678"),EDGE,3,7))
+			button.add_theme_color_override("font_hover_color",INK)
 			button.add_theme_color_override("font_color",tab_accent if active else MUTED)
 	owned_index=build_owned_index(ui.career) if market_view in ["owned","market"] else {}
 	var ids := Market.inventory(ui.career,person)
@@ -552,7 +597,11 @@ func refresh() -> void:
 	sort_picker.set_item_text(3,"Больше владельцев" if registry else "Популярные")
 	stock_picker.text="Есть лоты" if registry else "В наличии у площадки"
 	inspection_panel.add_theme_stylebox_override("panel",_surface(Color("#17252e") if registry else PANEL,Color("#365b67") if registry else EDGE,9,9))
-	if not compact_layout: inspection_panel.custom_minimum_size.x=300 if registry and layout_width>=1200.0 else 256
+	if not compact_layout: inspection_panel.custom_minimum_size.x=334 if layout_width>=1500 else (285 if registry and wide_layout else 256)
+	if embedded:
+		display_switch.visible=catalogue_view
+		display_switch.text="▦  Сетка" if rows_mode else "☰  Список"
+		display_switch.tooltip_text="Показать карточки" if rows_mode else "Показать список"
 	inspection_panel.visible=catalogue_view
 	facet_panel.visible=catalogue_view
 	sort_picker.visible=catalogue_view
@@ -639,21 +688,20 @@ func refresh() -> void:
 	var grid := GridContainer.new()
 	grid.name="SkinMarketGrid"
 	var available := layout_width-(184.0 if wide_layout else 0.0)-(inspection_panel.custom_minimum_size.x+20.0 if not compact_layout else 0.0)-64.0
-	grid.columns=clampi(floori((available+TILE_GAP)/float(TILE_WIDTH+TILE_GAP)),1,7)
+	grid.columns=1 if rows_mode else clampi(floori((available+TILE_GAP)/float(TILE_WIDTH+TILE_GAP)),1,7)
 	page_grid=grid
 	grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	grid.add_theme_constant_override("h_separation",TILE_GAP)
-	grid.add_theme_constant_override("v_separation",TILE_GAP)
+	grid.add_theme_constant_override("v_separation",5 if rows_mode else TILE_GAP)
 	list.add_child(grid)
 	for raw in visible_ids:
 		var id := str(raw)
 		grid.add_child(_tile(id,int(quotes[id]),ids))
 	_fit_grid.call_deferred()
 	_show_item(ids)
-	if filtered.is_empty() and registry:
-		_empty_peer("Пока нет предметов в открытых коллекциях и на площадке. Реестр заполнится по мере получения скинов." if shown.is_empty() else "По этим фильтрам ничего не найдено. Попробуй другой ник или название скина.")
-	elif filtered.is_empty():
-		_empty_peer("Пока нет доступных лотов. Скины появятся после открытия кейсов, дропов CYBERSHOKE и продаж игроками." if market_view=="market" and shown.is_empty() else "Ничего не найдено. Измени запрос или сбрось фильтры.")
+	if filtered.is_empty():
+		inspection_panel.hide()
+		_empty_catalogue(shown.is_empty(),low>high and high>0)
 	_remember()
 
 func _fit_grid() -> void:
@@ -663,11 +711,11 @@ func _fit_grid() -> void:
 	var scrollbar := catalogue_scroll.get_v_scroll_bar()
 	# Reserve the scrollbar even when it is hidden: row count must not oscillate.
 	available-=maxf(14.0,scrollbar.get_combined_minimum_size().x)+4.0
-	page_grid.columns=clampi(floori((available+TILE_GAP)/float(TILE_WIDTH+TILE_GAP)),1,7)
+	page_grid.columns=1 if rows_mode else clampi(floori((available+TILE_GAP)/float(TILE_WIDTH+TILE_GAP)),1,7)
 
 func _update_section() -> void:
-	var titles := {"owned":"Имеющиеся скины","market":"Торговая площадка","inventory":"Коллекция","peer":"Лоты игроков","offers":"Входящие предложения","history":"История операций","my_listings":"Мои объявления","cases":"Кейсы и коллекции"}
-	var descriptions := {"owned":"Реестр открытых коллекций · выбери предмет, чтобы увидеть владельцев","market":"Только реальные лоты · кейсы и дропы CYBERSHOKE","inventory":"Управляй коллекцией и выставляй предметы на продажу","peer":"Сравни цены, договаривайся с продавцами","offers":"Личные предложения от знакомых игроков","history":"Последние операции с предметами и игровыми деньгами","my_listings":"Активные лоты, срок действия и спрос","cases":"Игровые предметы · случайный результат"}
+	var titles := {"owned":"Имеющиеся скины","market":"Предметы в продаже","inventory":"Коллекция","peer":"Лоты игроков","offers":"Входящие предложения","history":"История операций","my_listings":"Мои объявления","cases":"Кейсы и коллекции"}
+	var descriptions := {"owned":"Реестр открытых коллекций · выбери предмет, чтобы увидеть владельцев","market":"Цены площадки в игровых долларах · предложения игроков в карточке","inventory":"Управляй коллекцией и выставляй предметы на продажу","peer":"Сравни цены, договаривайся с продавцами","offers":"Личные предложения от знакомых игроков","history":"Последние операции с предметами и игровыми деньгами","my_listings":"Активные лоты, срок действия и спрос","cases":"Игровые предметы · случайный результат"}
 	section_title.text=str(titles.get(market_view,""))
 	section_detail.text=str(descriptions.get(market_view,""))
 	if market_view=="inventory" and str(person.get("id",""))!="you":
@@ -675,11 +723,12 @@ func _update_section() -> void:
 	section_count.text=""
 
 func _remember() -> void:
-	if embedded: ui.set_meta("skin_market_view_state",{"view":market_view,"selected":selected_id,"page":page_index,"query":query.text,"sort":sort_picker.selected,"category":category_picker.selected,"affordable":affordable_picker.button_pressed,"rarity":rarity_picker.selected,"min_price":roundi(price_min.value),"max_price":roundi(price_max.value),"in_stock":stock_picker.button_pressed,"favorites_only":favorite_picker.button_pressed})
+	if embedded: ui.set_meta("skin_market_view_state",{"rows":rows_mode,"view":market_view,"selected":selected_id,"page":page_index,"query":query.text,"sort":sort_picker.selected,"category":category_picker.selected,"affordable":affordable_picker.button_pressed,"rarity":rarity_picker.selected,"min_price":roundi(price_min.value),"max_price":roundi(price_max.value),"in_stock":stock_picker.button_pressed,"favorites_only":favorite_picker.button_pressed})
 
 func _select_item(id: String,ids: Array) -> void:
 	if selected_id!=id: owner_page=0
 	selected_id=id
+	(inspector.get_parent() as ScrollContainer).scroll_vertical=0
 	# Selecting a skin only updates two small UI regions, not the whole catalogue.
 	if is_instance_valid(page_grid):
 		for tile in page_grid.get_children():
@@ -689,10 +738,39 @@ func _select_item(id: String,ids: Array) -> void:
 					var active: bool = tile.name=="SkinTile_"+id
 					style.set_border_width_all(2 if active else 1)
 					style.border_width_top=3
+					if rows_mode: style.border_width_top=1
+					if rows_mode: style.border_width_left=4
 					var tint := Color(str(Market.item(str(tile.name).trim_prefix("SkinTile_")).get("color","#777777")))
 					style.border_color=(REGISTRY_ACCENT if market_view=="owned" else ACCENT) if active else tint.darkened(0.45)
 	_show_item(ids)
 	_remember()
+
+# Optional art is packaged separately. The fallback describes rarity only.
+class RarityBadge extends Control:
+	var tint: Color
+	func _draw() -> void:
+		var r := minf(size.x,size.y)*0.43
+		if r<1.0: return
+		var c := size*0.5
+		var top := c+Vector2.UP*r
+		var left := c+Vector2(-0.88,-0.48)*r
+		var right := c+Vector2(0.88,-0.48)*r
+		var down := Vector2.DOWN*r
+		draw_colored_polygon(PackedVector2Array([top,right,c,left]),tint.lightened(0.32))
+		draw_colored_polygon(PackedVector2Array([left,c,c+down,left+down]),tint)
+		draw_colored_polygon(PackedVector2Array([right,c,c+down,right+down]),tint.darkened(0.42))
+		draw_polyline(PackedVector2Array([left,c,right]),Color("#101b29"),2.0,true)
+		draw_line(c,c+down,Color("#101b29"),2.0,true)
+		draw_line(left.lerp(top,0.48),c.lerp(right,0.48),Color("#101b29"),2.0,true)
+
+func _show_art(target: TextureRect,id: String) -> void:
+	target.texture=_skin_texture(id)
+	if target.texture!=null: return
+	var badge := RarityBadge.new()
+	badge.tint=Color(str(Market.item(id).get("color","#66c0f4")))
+	badge.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	target.add_child(badge)
+	badge.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 func _skin_texture(id: String) -> Texture2D:
 	if not texture_paths.has(id):
@@ -734,8 +812,9 @@ func _show_item(ids: Array) -> void:
 	display.add_theme_stylebox_override("panel",stage_skin)
 	inspector.add_child(display)
 	var image := TextureRect.new()
-	image.texture=_skin_texture(id)
-	image.custom_minimum_size=Vector2(0,96)
+	_show_art(image,id)
+	image.custom_minimum_size=Vector2(0,156 if wide_layout else 96)
+	if image.texture==null: display.tooltip_text="Изображение недоступно. Цвет значка показывает редкость."
 	image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	image.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	image.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -743,7 +822,7 @@ func _show_item(ids: Array) -> void:
 	var price := Market.price(ui.career,id)
 	var price_row := HBoxContainer.new()
 	inspector.add_child(price_row)
-	var price_label := _label("$%d"%price,25,ACCENT)
+	var price_label := _label("$%d"%price,25,MONEY)
 	price_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	price_row.add_child(price_label)
 	var stock_label := _label("В наличии: %d"%Market.stock(ui.career,id),12,MUTED)
@@ -769,7 +848,11 @@ func _show_item(ids: Array) -> void:
 		action.name="SkinMarketTradeAction"
 		action.text="Купить · $%d"%price if market_view=="market" else "Продать · $%d"%Market.sell_price(id,ui.career)
 		action.custom_minimum_size.y=38
-		_style_market_action(action,true,7,7)
+		_style_market_action(action,true,4,8)
+		action.add_theme_stylebox_override("normal",_surface(Color("#577c17"),Color("#83a830"),4,8))
+		action.add_theme_stylebox_override("hover",_surface(Color("#709821"),MONEY,4,8))
+		action.add_theme_color_override("font_color",Color.WHITE)
+		action.add_theme_color_override("font_hover_color",Color.WHITE)
 		action.disabled=market_view=="market" and (ids.has(id) or Market.wallet(ui.career)<price or Market.stock(ui.career,id)<=0)
 		if market_view=="inventory" and not Supply.has(ui.career.get("skin_market",{}),SupplyCases.account_uid(ui.career),id):
 			action.disabled=true
@@ -867,7 +950,7 @@ func _page(count: int) -> void:
 	page_index=clampi(page_index,0,pages-1)
 	page_label.text="%d–%d из %d  ·  %d / %d"%[page_index*PAGE_SIZE+1 if count>0 else 0,mini((page_index+1)*PAGE_SIZE,count),count,page_index+1,pages]
 	section_count.text="Всего: %d"%count if market_view!="cases" else ""
-	paging_bar.visible=pages>1 or market_view in ["market","inventory","owned"]
+	paging_bar.visible=pages>1
 	prev_button.disabled=page_index==0
 	next_button.disabled=page_index+1>=pages
 
@@ -879,7 +962,7 @@ func _panel(parent: Container,fill: Color=PANEL,border: Color=EDGE,padding: int=
 	return panel
 
 func _empty_peer(text: String) -> void:
-	var panel := _panel(list,Color("#151b24"),EDGE,12)
+	var panel := _panel(list,Color("#142638"),EDGE,12)
 	var note := _label(text,13,MUTED)
 	note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	panel.add_child(note)
@@ -902,7 +985,7 @@ func _refresh_peer() -> void:
 			_empty_peer("Нет новых предложений. Друзья присылают их редко.")
 			return
 		var text := _offer_text(offer)
-		var offer_panel := _panel(list,Color("#1c2727"),Color("#53694b"),12)
+		var offer_panel := _panel(list,Color("#1b3444"),Color("#38637b"),12)
 		var offer_body := VBoxContainer.new()
 		offer_panel.add_child(offer_body)
 		offer_body.add_child(_label("ЛИЧНОЕ ПРЕДЛОЖЕНИЕ",12,ACCENT))
@@ -945,7 +1028,7 @@ func _refresh_peer() -> void:
 		preview.custom_minimum_size=Vector2(78,48)
 		preview.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 		preview.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		preview.texture=_skin_texture(key)
+		_show_art(preview,key)
 		line.add_child(preview)
 		var detail := VBoxContainer.new()
 		detail.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -970,7 +1053,7 @@ func _refresh_peer() -> void:
 		if Peer.friend(ui.career,owner):
 			var friend_label := Label.new()
 			friend_label.text="Друг · готов к скидке"
-			friend_label.add_theme_color_override("font_color",Color("#b9f447"))
+			friend_label.add_theme_color_override("font_color",Color("#66c0f4"))
 			detail.add_child(friend_label)
 		var actions := VBoxContainer.new()
 		actions.add_theme_constant_override("separation",3)
@@ -1080,10 +1163,10 @@ func _decline() -> void:
 		refresh()
 
 func _style_market_action(button: Button, active: bool, radius: int, padding: int) -> void:
-	var ink := Color("#10170a") if active else INK
+	var ink := Color("#092237") if active else INK
 	button.add_theme_stylebox_override("normal",_surface(ACCENT if active else PANEL,ACCENT if active else EDGE,radius,padding))
 	button.add_theme_stylebox_override("hover",_surface(ACCENT.lightened(0.10) if active else PANEL.lightened(0.10),ACCENT,radius,padding))
-	var pressed := _surface(ACCENT.darkened(0.16) if active else Color("#303b29"),ACCENT,radius,padding)
+	var pressed := _surface(ACCENT.darkened(0.16) if active else Color("#225579"),ACCENT,radius,padding)
 	button.add_theme_stylebox_override("pressed",pressed)
 	button.add_theme_stylebox_override("hover_pressed",pressed)
 	button.add_theme_stylebox_override("disabled",_surface(BG,EDGE,radius,padding))
@@ -1109,10 +1192,10 @@ func _label(value: String,font_size: int,color: Color) -> Label:
 
 func _metric(parent: Container,title: String,color: Color) -> Label:
 	var panel := PanelContainer.new()
-	var metric_style := _surface(Color("#19251d"),EDGE,8,9)
+	var metric_style := _surface(Color("#132b40"),EDGE,3,11)
 	metric_style.border_width_bottom=2
 	panel.add_theme_stylebox_override("panel",metric_style)
-	panel.custom_minimum_size.x=112
+	panel.custom_minimum_size.x=153 if layout_width>=1500 else 120
 	parent.add_child(panel)
 	var col := VBoxContainer.new()
 	panel.add_child(col)
@@ -1142,6 +1225,7 @@ func _price_input(node_name: String,amount: int) -> SpinBox:
 	return field
 
 func _filter_changed() -> void:
+	catalogue_scroll.scroll_vertical=0
 	page_index=0
 	refresh()
 
@@ -1162,77 +1246,80 @@ func _tile(id: String,price: int,ids: Array) -> Button:
 	tile.name="SkinTile_"+id
 	var registry := market_view=="owned"
 	var accent := REGISTRY_ACCENT if registry else ACCENT
-	tile.custom_minimum_size=Vector2(TILE_WIDTH,176 if registry else 150)
+	tile.custom_minimum_size=Vector2(TILE_WIDTH,86 if rows_mode else (202 if registry else 172))
 	tile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	tile.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	var selected := id==selected_id
 	var rarity_color := Color(str(row.get("color","#777777")))
-	var style := _surface((Color("#192932") if registry else Color("#19241d")).lerp(rarity_color,0.08),accent if selected else EDGE,8,6)
+	var style := _surface((Color("#192932") if registry else Color("#182b3c")).lerp(rarity_color,0.08),accent if selected else EDGE,8,6)
 	style.set_border_width_all(2 if selected else 1)
 	style.border_width_top=3
 	style.border_color=accent if selected else rarity_color.darkened(0.45)
 	tile.add_theme_stylebox_override("normal",style)
-	var hover := _surface((Color("#28434e") if registry else Color("#29382c")).lerp(rarity_color,0.12),accent,8,8)
+	var hover := _surface((Color("#28434e") if registry else Color("#294c66")).lerp(rarity_color,0.12),accent,8,8)
 	hover.border_width_top=3
 	tile.add_theme_stylebox_override("hover",hover)
 	tile.tooltip_text=str(row.get("name",id))+" · "+_wear(str(row.get("wear","")))
 	tile.pressed.connect(_select_item.bind(id,ids))
-	var content := VBoxContainer.new()
-	content.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	content.add_theme_constant_override("separation",2)
-	tile.add_child(content)
-	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	content.offset_left=7
-	content.offset_right=-7
-	content.offset_top=6
-	content.offset_bottom=-6
-	var picture := TextureRect.new()
-	picture.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	picture.custom_minimum_size.y=76 if registry else 66
-	picture.size_flags_vertical=Control.SIZE_FILL
-	picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	picture.texture=_skin_texture(id)
-	content.add_child(picture)
-	var heading := _label(str(row.get("name",id)),13,INK)
-	heading.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	heading.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-	content.add_child(heading)
-	var rarity := _label("■ "+_rarity(str(row.get("rarity",""))),11,rarity_color)
-	rarity.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	rarity.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-	content.add_child(rarity)
-	var wear := _label(_wear(str(row.get("wear",""))),10,MUTED)
-	wear.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	wear.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-	content.add_child(wear)
-	var footer := HBoxContainer.new()
-	footer.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	content.add_child(footer)
-	var cost := _label(("≈$%d" if registry else "$%d")%price,19,accent)
-	cost.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	cost.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	footer.add_child(cost)
-	if registry:
-		var record: Dictionary=owned_index.get(id,{})
-		var owners: Array=record.get("owners",[])
-		var copies := owners.size()+int(record.get("stock",0))
-		var count := _label("×%d"%copies,12,INK)
-		count.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		footer.add_child(count)
-		var info := _label("%d влад. · %d лот."%[owners.size(),_registry_lots(record)],11,REGISTRY_ACCENT if _registry_lots(record)>0 else MUTED)
-		info.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		info.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-		content.add_child(info)
-		tile.tooltip_text+="\nЭкземпляров в открытом реестре: %d · владельцев: %d · лотов: %d"%[copies,owners.size(),_registry_lots(record)]
-	elif market_view=="market":
-		var record: Dictionary=owned_index.get(id,{})
-		var stock := int(record.get("stock",0))
-		var offers := int(record.get("npc_listed",0))
-		var status := _label("×%d"%(stock+offers),11,ACCENT if stock+offers>0 else MUTED)
-		status.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		status.tooltip_text="На площадке: %d · от игроков: %d"%[stock,offers]
-		footer.add_child(status)
+	if rows_mode:
+		_market_row(tile,id,row,price,rarity_color)
+	else:
+		var content := VBoxContainer.new()
+		content.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		content.add_theme_constant_override("separation",2)
+		tile.add_child(content)
+		content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		content.offset_left=7
+		content.offset_right=-7
+		content.offset_top=6
+		content.offset_bottom=-6
+		var picture := TextureRect.new()
+		picture.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		picture.custom_minimum_size.y=76 if registry else 66
+		picture.size_flags_vertical=Control.SIZE_FILL
+		picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_show_art(picture,id)
+		content.add_child(picture)
+		var heading := _label(str(row.get("name",id)),13,INK)
+		heading.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		heading.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		content.add_child(heading)
+		var rarity := _label("■ "+_rarity(str(row.get("rarity",""))),11,rarity_color)
+		rarity.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		rarity.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		content.add_child(rarity)
+		var wear := _label(_wear(str(row.get("wear",""))),10,MUTED)
+		wear.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		wear.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		content.add_child(wear)
+		var footer := HBoxContainer.new()
+		footer.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		content.add_child(footer)
+		var cost := _label(("≈$%d" if registry else "$%d")%price,19,MONEY)
+		cost.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		cost.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		footer.add_child(cost)
+		if registry:
+			var record: Dictionary=owned_index.get(id,{})
+			var owners: Array=record.get("owners",[])
+			var copies := owners.size()+int(record.get("stock",0))
+			var count := _label("×%d"%copies,12,INK)
+			count.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			footer.add_child(count)
+			var info := _label("%d влад. · %d лот."%[owners.size(),_registry_lots(record)],11,REGISTRY_ACCENT if _registry_lots(record)>0 else MUTED)
+			info.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			info.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+			content.add_child(info)
+			tile.tooltip_text+="\nЭкземпляров в открытом реестре: %d · владельцев: %d · лотов: %d"%[copies,owners.size(),_registry_lots(record)]
+		elif market_view=="market":
+			var record: Dictionary=owned_index.get(id,{})
+			var stock := int(record.get("stock",0))
+			var offers := int(record.get("npc_listed",0))
+			var status := _label("×%d"%(stock+offers),11,ACCENT if stock+offers>0 else MUTED)
+			status.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			status.tooltip_text="На площадке: %d · от игроков: %d"%[stock,offers]
+			footer.add_child(status)
 	if owns():
 		var star := Button.new()
 		star.name="SkinFavorite_"+id
@@ -1246,6 +1333,9 @@ func _tile(id: String,price: int,ids: Array) -> Button:
 		star.offset_right=-4
 		star.offset_top=4
 		star.offset_bottom=26
+		if rows_mode:
+			star.offset_top=28
+			star.offset_bottom=56
 		star.pressed.connect(_toggle_favorite.bind(id))
 	return tile
 
@@ -1284,7 +1374,7 @@ func _refresh_history() -> void:
 		var row := HBoxContainer.new()
 		panel.add_child(row)
 		var image := TextureRect.new()
-		image.texture=_skin_texture(id)
+		_show_art(image,id)
 		image.custom_minimum_size=Vector2(76,46)
 		image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 		image.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -1378,7 +1468,7 @@ func _refresh_my_listings() -> void:
 		var row := HBoxContainer.new()
 		panel.add_child(row)
 		var preview := TextureRect.new()
-		preview.texture=_skin_texture(id)
+		_show_art(preview,id)
 		preview.custom_minimum_size=Vector2(78,48)
 		preview.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 		preview.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -1567,7 +1657,7 @@ func _show_registry_item() -> void:
 	stage.clip_contents=true
 	inspector.add_child(stage)
 	var picture := TextureRect.new()
-	picture.texture=_skin_texture(id)
+	_show_art(picture,id)
 	picture.custom_minimum_size.y=118
 	picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -1677,3 +1767,105 @@ func _add_registry_owner(owner: Dictionary) -> void:
 	var caption := _label(status,12,tint)
 	caption.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(caption)
+
+func _market_row(tile: Button,id: String,item: Dictionary,price: int,tint: Color) -> void:
+	for state in ["normal","hover"]:
+		var skin := tile.get_theme_stylebox(state) as StyleBoxFlat
+		skin.border_width_top=1
+		skin.border_width_left=4
+		skin.set_corner_radius_all(3)
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation",14)
+	tile.add_child(line)
+	line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	line.offset_left=14
+	line.offset_right=-40 if owns() else -14
+	var art := TextureRect.new()
+	art.custom_minimum_size.x=96 if wide_layout else 64
+	_show_art(art,id)
+	art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	line.add_child(art)
+	var info := VBoxContainer.new()
+	info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	info.alignment=BoxContainer.ALIGNMENT_CENTER
+	line.add_child(info)
+	var heading := _label(str(item.get("name",id)),18,INK)
+	var sub := _label(_rarity(str(item.get("rarity","")))+"   ·   "+_wear(str(item.get("wear",""))),14,tint.lightened(0.25))
+	for text in [heading,sub]:
+		text.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		info.add_child(text)
+	if market_view!="inventory" and not compact_layout:
+		var record: Dictionary=owned_index.get(id,{})
+		var amount := _registry_lots(record) if market_view=="owned" else int(record.get("stock",0))+int(record.get("npc_listed",0))
+		var count := _label("Лотов   %d"%amount,15,MUTED)
+		count.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		line.add_child(count)
+	var value := _label(("≈ $%d" if market_view=="owned" else "$%d")%price,21,MONEY)
+	value.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	value.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	value.custom_minimum_size.x=86
+	line.add_child(value)
+	line.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	for child in line.find_children("*","Control",true,false): child.mouse_filter=Control.MOUSE_FILTER_IGNORE
+
+func _empty_catalogue(no_supply: bool,invalid_range: bool) -> void:
+	var panel := _panel(list,Color("#162b40"),EDGE,22)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation",24)
+	panel.add_child(row)
+	if no_supply and wide_layout:
+		var art := TextureRect.new()
+		if ResourceLoader.exists(CasePanel.ART_PATH):
+			var source := load(CasePanel.ART_PATH) as Texture2D
+			var atlas := AtlasTexture.new()
+			atlas.atlas=source
+			atlas.region=Rect2(0,source.get_height()*0.13,source.get_width()/3.0,source.get_height()*0.75)
+			art.texture=atlas
+		art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		art.custom_minimum_size=Vector2(256,210) if layout_width>=1500 else Vector2(194,168)
+		if art.texture!=null: row.add_child(art)
+		else: art.free()
+	var box := VBoxContainer.new()
+	box.alignment=BoxContainer.ALIGNMENT_CENTER
+	box.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	box.add_theme_constant_override("separation",14)
+	row.add_child(box)
+	var title := "Ничего не найдено"
+	var reason := "Измени запрос или сбрось фильтры, чтобы увидеть все предметы."
+	if invalid_range:
+		title="Проверь диапазон цен"
+		reason="Минимальная цена выше максимальной. Укажи 0 в верхней границе, чтобы снять ограничение."
+	elif no_supply:
+		title="Пока нет лотов в продаже"
+		reason="Лоты появятся, когда игроки выставят предметы на продажу. Пополнить коллекцию можно из кейсов и через дропы CYBERSHOKE."
+		if market_view=="inventory":
+			title="Инвентарь пуст"
+			reason="Здесь появятся предметы из покупок, кейсов и дропов CYBERSHOKE."
+		elif market_view=="owned":
+			title="Публичных коллекций пока нет"
+			reason="Когда появятся предметы, здесь можно будет посмотреть их владельцев и предложения."
+	box.add_child(_label("COUNTER-STRIKE 2",13,ACCENT))
+	for text in [_label(title,28,INK),_label(reason,17,MUTED)]:
+		text.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(text)
+	var actions := HFlowContainer.new()
+	actions.add_theme_constant_override("h_separation",10)
+	box.add_child(actions)
+	if invalid_range or not no_supply:
+		_empty_action(actions,"Сбросить фильтры",_reset_filters)
+	elif embedded or owns():
+		_empty_action(actions,"Перейти к кейсам",_view.bind("cases"))
+		if market_view=="market":
+			_empty_action(actions,"Мой инвентарь",_view.bind("inventory"))
+			if embedded: _empty_action(actions,"Коллекции",_view.bind("owned"))
+		else: _empty_action(actions,"На рынок",_view.bind("market"))
+
+func _empty_action(parent: Container,caption: String,callback: Callable) -> void:
+	var button := Button.new()
+	button.text=caption
+	button.custom_minimum_size.y=42
+	_style_market_action(button,parent.get_child_count()==0,3,11)
+	button.pressed.connect(callback)
+	parent.add_child(button)
