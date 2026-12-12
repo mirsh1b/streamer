@@ -737,6 +737,9 @@ func _motion_route(page_id: String) -> Array:
 
 func _show_page(page_id: String) -> void:
 	set_meta("nr_ui_language",ui_language)
+	# Leaving the authentication page abandons the transient profile request.
+	if has_meta("pending_faceit_profile") and (not faceit_workspace or page_id!="FACEIT"):
+		remove_meta("pending_faceit_profile")
 	if activity_busy and activity_name in ["OFFICIAL","TRIAL"] and page_id!="PRO_LIVE":
 		return
 	if page_id!="PROFILE":
@@ -3091,7 +3094,7 @@ func _set_profile_tab(tab: String) -> void:
 # Every nickname opens the native profile of its platform.
 # Explicit FACEIT account links stay separate from LINK identity links.
 func _open_context_profile(id: String, requested_tab: String = "") -> void:
-	if requested_tab in ["FACEIT","CHEMISTRY"]:
+	if requested_tab in ["FACEIT","CHEMISTRY","SOCIAL","CAREER","RIVAL"]:
 		_open_profile(id,requested_tab)
 		return
 	if faceit_workspace:
@@ -3230,10 +3233,14 @@ func _open_profile(id: String, requested_tab: String = "") -> void:
 	if not faceit_workspace and requested_tab.is_empty() and _link_contact_has_identity(id):
 		_open_link_identity(id)
 		return
+	if not _faceit_can_resume():
+		var origin: Dictionary={}
+		if not faceit_workspace:
+			origin={"page":active_page,"social_tab":social_tab,"peer":link_dm_peer,"contact":social_contact_id,"identity":str(get_meta("link_public_identity","you")),"scroll":page_scroll.scroll_vertical if is_instance_valid(page_scroll) else 0}
+		_faceit_enter_site()
+		set_meta("pending_faceit_profile",{"id":id,"tab":requested_tab,"origin":origin})
+		return
 	if not faceit_workspace:
-		if not _faceit_can_resume():
-			_faceit_enter_site()
-			return
 		set_meta("faceit_profile_origin",{"page":active_page,"social_tab":social_tab,"peer":link_dm_peer,"contact":social_contact_id,"identity":str(get_meta("link_public_identity","you")),"scroll":page_scroll.scroll_vertical if is_instance_valid(page_scroll) else 0})
 		faceit_workspace=true
 		faceit_login_required=false
@@ -3251,7 +3258,8 @@ func _open_profile(id: String, requested_tab: String = "") -> void:
 	if faceit_workspace and profile_tab in ["FACEIT","SOCIAL"]:
 		# Explicit rival shortcuts go to relationships; ordinary names open overview.
 		profile_tab="FACEIT"
-		set_meta("ProfileFACEITView",(5 if id!="you" else 4) if requested_tab=="RIVAL" else (3 if requested_tab=="SOCIAL" and room_open else 0))
+		var relationship_index:=5 if id!="you" else 4
+		set_meta("ProfileFACEITView",relationship_index if requested_tab=="RIVAL" or (requested_tab=="SOCIAL" and not room_open) else (3 if requested_tab=="SOCIAL" else 0))
 	profile_id = id
 	profile_return = active_page if active_page != "PROFILE" else profile_return
 	_show_page("PROFILE")
@@ -6477,8 +6485,15 @@ func _reset_faceit_account_view(logged_out: bool = false) -> void:
 	faceit_tab = "ACCOUNTS" if logged_out else "PLAY"
 
 func _faceit_account_changed(notice: String, logged_out: bool = false) -> void:
+	var destination: Dictionary=get_meta("pending_faceit_profile",{})
+	if has_meta("pending_faceit_profile"): remove_meta("pending_faceit_profile")
 	_reset_faceit_account_view(logged_out)
 	social_notice = notice
+	if not logged_out and _faceit_can_resume() and not destination.is_empty() and not FaceitWorld.profile(career,str(destination.get("id",""))).is_empty():
+		var origin: Dictionary=destination.get("origin",{})
+		if not origin.is_empty(): set_meta("faceit_profile_origin",origin)
+		_open_profile(str(destination["id"]),str(destination.get("tab","")))
+		return
 	_show_page("FACEIT")
 
 
