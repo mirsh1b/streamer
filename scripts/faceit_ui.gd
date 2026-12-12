@@ -94,8 +94,10 @@ static func update_online_label(ui, label: Label, supplied: Dictionary={}) -> vo
 	var own_level := Rules.level(int(ui.career.get("elo",650)))
 	var own_count := frame.find_child("FaceitOwnQueueLevel",true,false) as Label
 	if is_instance_valid(own_count):
-		own_count.text=Portal.words(ui,"YOUR LVL %d · %d","Уровень %d · в поиске %d")%[own_level,int(levels[own_level-1])]
-		own_count.tooltip_text=Portal.words(ui,"Searching at your official FACEIT level, including you if queued.","Ищут на вашем официальном уровне FACEIT, включая вас, если вы в поиске.")
+		var own_caption: String=Portal.words(ui,"YOUR LVL %d · %d","Уровень %d · в поиске %d")%[own_level,int(levels[own_level-1])]
+		if own_count.text!=own_caption: own_count.text=own_caption
+		var own_hint: String=Portal.words(ui,"Searching at your official FACEIT level, including you if queued.","Ищут на вашем официальном уровне FACEIT, включая вас, если вы в поиске.")
+		if own_count.tooltip_text!=own_hint: own_count.tooltip_text=own_hint
 	for i in range(10):
 		var tile := frame.find_child("FaceitQueueLevel%d"%(i+1),true,false) as PanelContainer
 		if not is_instance_valid(tile): continue
@@ -287,7 +289,7 @@ static func refresh_online(ui,cooperative: bool=false) -> void:
 	var source: Dictionary=ui.career
 	var account:=Accounts.active_id(source)
 	ui.set_meta("faceit_online_sampling",true)
-	var population: Dictionary=await Rules.online_snapshot(source,ui.get_tree())
+	var population: Dictionary=await Rules.online_snapshot_cooperative(source,ui.get_tree())
 	if not is_instance_valid(ui): return
 	ui.remove_meta("faceit_online_sampling")
 	if not is_same(source,ui.career) or account!=Accounts.active_id(ui.career): return

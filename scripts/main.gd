@@ -6260,7 +6260,7 @@ func _mark_live_page_refresh() -> void:
 	# on unrelated world matches. Navigation still renders current data.
 	# Rankings refresh after a settlement immediately, plus an hourly fallback
 	# for eligibility/moderation changes that do not append a match.
-	if day==live_page_day and bucket==live_page_bucket and (not match_sensitive or serial==live_page_match_serial): return
+	if active_page!="STATS" and day==live_page_day and bucket==live_page_bucket and (not match_sensitive or serial==live_page_match_serial): return
 	if not clock_refresh_due:
 		clock_refresh_due=true
 		clock_refresh_not_before=Time.get_ticks_msec()+20

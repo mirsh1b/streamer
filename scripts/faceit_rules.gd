@@ -1894,34 +1894,40 @@ static func available(career: Dictionary, id: String, day: int, minute: int) -> 
 
 # Count actual people, never account aliases or a generated display number.
 # Ready-to-play and in-session are separate, non-overlapping populations.
-static func online_snapshot(career: Dictionary, tree: SceneTree = null) -> Dictionary:
-	var available := 0
-	var in_match := 0
-	var accepting := 0
-	var searching := 0
-	var elo_bands := [0,0,0,0]
-	var queue_levels := [0,0,0,0,0,0,0,0,0,0]
-	var day := int(career.get("day",1))
-	var minute := int(career.get("calendar",{}).get("minute",queue_hour(career)*60))
-	var live := live_owners(career)
-	var queue := SharedQueue.entries_of(career)
-	var human: Dictionary = career.get("shared_faceit_queue",{}).get("human",{})
-	var phase := str(human.get("phase",""))
-	var reserved := {}
+# Both the exact synchronous API and the budgeted presentation path use the
+# same accumulator. Existing simulation callers never receive a coroutine.
+static func _online_context(career: Dictionary) -> Dictionary:
+	var human: Dictionary=career.get("shared_faceit_queue",{}).get("human",{})
+	var phase:=str(human.get("phase",""))
+	var reserved: Dictionary={}
 	for raw in SharedQueue.reserved(career):
 		reserved[Accounts.owner_id(str(raw))]=true
-	var party := {}
+	var party: Dictionary={}
 	if phase=="SEARCHING":
 		for raw in human.get("party",[]):
 			party[Accounts.owner_id(str(raw))]=true
-	var seen := {}
-	var slice_started:=Time.get_ticks_usec()
-	for p in career.get("faceit_players",[]):
-		if tree!=null and Time.get_ticks_usec()-slice_started>=4000:
-			await tree.process_frame
-			slice_started=Time.get_ticks_usec()
-		var id := Accounts.owner_id(str(p.get("id","")))
-		if id.is_empty() or id=="you" or seen.has(id) or bool(p.get("faceit_no_account",false)) or p.has("retired_day") or bool(p.get("retired",false)) or career.get("npc_generations",{}).get("retired",{}).has(id): continue
+	return {"day":int(career.get("day",1)),"minute":int(career.get("calendar",{}).get("minute",queue_hour(career)*60)),"live":live_owners(career),"queue":SharedQueue.entries_of(career),"phase":phase,"reserved":reserved,"party":party,"seen":{},"available":0,"in_match":0,"accepting":0,"searching":0,"queue_elo_bands":[0,0,0,0],"queue_levels":[0,0,0,0,0,0,0,0,0,0]}
+
+static func _online_scan(career: Dictionary,players: Array,begin: int,end: int,s: Dictionary) -> void:
+	var day:=int(s["day"])
+	var minute:=int(s["minute"])
+	var phase:=str(s["phase"])
+	var live: Dictionary=s["live"]
+	var reserved: Dictionary=s["reserved"]
+	var queue: Dictionary=s["queue"]
+	var party: Dictionary=s["party"]
+	var seen: Dictionary=s["seen"]
+	var retired: Dictionary=career.get("npc_generations",{}).get("retired",{})
+	var available:=int(s["available"])
+	var in_match:=int(s["in_match"])
+	var accepting:=int(s["accepting"])
+	var searching:=int(s["searching"])
+	var elo_bands: Array=s["queue_elo_bands"]
+	var queue_levels: Array=s["queue_levels"]
+	for i in range(begin,end):
+		var p: Dictionary=players[i]
+		var id:=Accounts.owner_id(str(p.get("id","")))
+		if id.is_empty() or id=="you" or seen.has(id) or bool(p.get("faceit_no_account",false)) or p.has("retired_day") or bool(p.get("retired",false)) or retired.has(id): continue
 		seen[id]=true
 		if live.has(id) or (phase=="PLAYING" and reserved.has(id)):
 			in_match+=1
@@ -1931,18 +1937,48 @@ static func online_snapshot(career: Dictionary, tree: SceneTree = null) -> Dicti
 			available+=1
 			if queue.has(id) or party.has(id):
 				searching+=1
-				var elo := int(p.get("elo",650))
+				var elo:=int(p.get("elo",650))
 				elo_bands[queue_elo_band(elo)]+=1
 				queue_levels[level(elo)-1]+=1
-	var self_online := int(Accounts.signed_in(career))
-	var self_match := int(self_online>0 and phase=="PLAYING")
-	var self_offer := int(self_online>0 and phase=="OFFER")
+	s["available"]=available
+	s["in_match"]=in_match
+	s["accepting"]=accepting
+	s["searching"]=searching
+
+static func _online_finish(career: Dictionary,s: Dictionary) -> Dictionary:
+	var available:=int(s["available"])
+	var in_match:=int(s["in_match"])
+	var accepting:=int(s["accepting"])
+	var searching:=int(s["searching"])
+	var phase:=str(s["phase"])
+	var elo_bands: Array=s["queue_elo_bands"]
+	var queue_levels: Array=s["queue_levels"]
+	var self_online:=int(Accounts.signed_in(career))
+	var self_match:=int(self_online>0 and phase=="PLAYING")
+	var self_offer:=int(self_online>0 and phase=="OFFER")
 	if self_online>0 and phase=="SEARCHING":
 		searching+=1
-		var own_elo := int(career.get("elo",650))
+		var own_elo:=int(career.get("elo",650))
 		elo_bands[queue_elo_band(own_elo)]+=1
 		queue_levels[level(own_elo)-1]+=1
 	return {"online":available+in_match+accepting+self_online,"available":available,"in_session":in_match+accepting,"self":self_online,"in_match":in_match+self_match,"accepting":accepting+self_offer,"searching":searching,"queue_elo_bands":elo_bands,"queue_levels":queue_levels}
+
+static func online_snapshot(career: Dictionary) -> Dictionary:
+	var s:=_online_context(career)
+	var players: Array=career.get("faceit_players",[])
+	_online_scan(career,players,0,players.size(),s)
+	return _online_finish(career,s)
+
+static func online_snapshot_cooperative(career: Dictionary,tree: SceneTree) -> Dictionary:
+	var s:=_online_context(career)
+	var players: Array=career.get("faceit_players",[])
+	var slice_started:=Time.get_ticks_usec()
+	for begin in range(0,players.size(),16):
+		_online_scan(career,players,begin,mini(begin+16,players.size()),s)
+		if Time.get_ticks_usec()-slice_started>=4000:
+			await tree.process_frame
+			slice_started=Time.get_ticks_usec()
+	return _online_finish(career,s)
 
 # Main-account rating for the owner-level queue, not a promise of lobby compatibility.
 static func queue_elo_band(elo: int) -> int:
