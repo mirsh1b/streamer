@@ -378,8 +378,10 @@ void call_growth_dict(void*,GDExtensionClassInstancePtr,const GDExtensionConstVa
         value=old+speed*p[2]*weight*p[3]*p[4];
         out[2*i]=old;out[2*i+1]=std::clamp(std::floor(value/0.001+0.5)*0.001,old,std::max(old,ceiling));
     }
-    if(resize(result.ptr(),20))std::copy(out.begin(),out.end(),f_write(result.ptr(),0));
-    finish();
+    if(resize(result.ptr(),20)){
+        if(auto* dest=f_write(result.ptr(),0)){std::copy(out.begin(),out.end(),dest);finish();return;}
+    }
+    Value empty(F64);destroy(ret);from_type(F64)(ret,empty.ptr());
 }
 void init(void*,GDExtensionInitializationLevel level){
     if(level!=GDEXTENSION_INITIALIZATION_SCENE)return;

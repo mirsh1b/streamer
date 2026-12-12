@@ -154,8 +154,8 @@ static func _valid(trace: PackedFloat64Array) -> bool:
 # They are not legal output of the current lethal-duel engine. Verify the
 # terminal outcome as well: a structurally valid but truncated trace must
 # never be published as a completed round. No RNG or game state is touched.
-static func _current_round_valid(trace: PackedFloat64Array,ct: int) -> bool:
-	if ct<0 or ct>1 or not _valid(trace): return false
+static func _current_round_valid(trace: PackedFloat64Array,ct: int,model: int=1,emergency: bool=false,decider: int=-1) -> bool:
+	if ct<0 or ct>1 or model<1 or (emergency and decider not in [0,1]) or not _valid(trace): return false
 	var t := 1-ct
 	var winner := int(trace[0])
 	var reason := int(trace[1])
@@ -164,13 +164,16 @@ static func _current_round_valid(trace: PackedFloat64Array,ct: int) -> bool:
 	var plant_step := -1
 	var terminal := 0
 	var last_kind := 0
+	var saved := 0
 	for at in range(6,trace.size(),7):
 		var kind := int(trace[at])
 		var actor := int(trace[at+1])
-		if terminal!=0 or kind>=8: return false
+		if terminal!=0 or kind>=8 or (emergency and kind!=1): return false
+		if saved!=0 and kind not in [5,6]: return false
 		match kind:
 			1:
-				if alive[0]==0 or alive[1]==0: return false
+				if alive[0]==0 or alive[1]==0 or (plant_step>=0 and kills-plant_step>=4): return false
+				if emergency and int(actor>=5)!=decider: return false
 				var victim := int(trace[at+2])
 				var helper := int(trace[at+3])
 				var flags := int(trace[at+4])
@@ -178,16 +181,24 @@ static func _current_round_valid(trace: PackedFloat64Array,ct: int) -> bool:
 				alive[int(victim>=5)]-=1
 				kills+=1
 			2:
-				if plant_step>=0 or int(actor>=5)!=t or alive[0]==0 or alive[1]==0: return false
+				if plant_step>=0 or int(actor>=5)!=t or alive[0]==0 or alive[1]==0 or kills<(3 if model>=4 else 2): return false
 				plant_step=kills
 			3:
 				if plant_step<0 or int(actor>=5)!=ct: return false
 				terminal=kind
-			4,6:
-				if plant_step<0: return false
+			4:
+				if plant_step<0 or kills-plant_step<4: return false
+				terminal=kind
+			6:
+				if plant_step<0 or saved==0 or saved!=alive[ct]: return false
 				terminal=kind
 			5:
-				if plant_step<0 or int(actor>=5)!=ct: return false
+				if plant_step<0 or int(actor>=5)!=ct or kills-plant_step<2 or kills-plant_step>=4 or alive[ct]>2 or alive[t]<alive[ct]+2: return false
+				# Every surviving CT is saved exactly once, in roster order.
+				# Transport validation already guarantees the actor is alive.
+				for earlier in range(6,at,7):
+					if int(trace[earlier])==5 and int(trace[earlier+1])>=actor: return false
+				saved+=1
 			7:
 				if plant_step>=0 or kills<6 or alive[0]==0 or alive[1]==0: return false
 				terminal=kind
@@ -212,7 +223,8 @@ func run(sim,ct:int,tactic:String,enemy:String,emergency:bool,captain:Array,site
 		var candidate:=Cuda.offer(Cuda.FACEIT,data,saved_rng)
 		if not candidate.is_empty():
 			var gpu_trace: PackedFloat64Array=candidate["trace"]
-			if _valid(gpu_trace):
+			# GPU candidates must pass the same current-rules gate as CPU output.
+			if _current_round_valid(gpu_trace,ct,int(sim.round_balance_model),emergency,int(sim.decider_team)):
 				sim.rng.state=int(candidate["state"])
 				return gpu_trace
 	var started: int=Time.get_ticks_usec() if observe_cuda else 0
@@ -221,7 +233,7 @@ func run(sim,ct:int,tactic:String,enemy:String,emergency:bool,captain:Array,site
 		trace=ClassDB.class_call_static(&"NRNativeRoundV1",&"combat_checked",data,sim.rng)
 	else:
 		trace=ClassDB.class_call_static(&"NRNativeRoundV1",&"combat",data,sim.rng)
-	if not trace is PackedFloat64Array or trace.is_empty() or not _current_round_valid(trace,ct):
+	if not trace is PackedFloat64Array or trace.is_empty() or not _current_round_valid(trace,ct,int(sim.round_balance_model),emergency,int(sim.decider_team)):
 		sim.rng.state=saved_rng
 		return PackedFloat64Array()
 	if observe_cuda: Cuda.observe(Cuda.FACEIT,data,saved_rng,trace,sim.rng.state,Time.get_ticks_usec()-started)

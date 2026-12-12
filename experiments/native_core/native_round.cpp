@@ -197,8 +197,12 @@ void call_round(void* checked,GDExtensionClassInstancePtr,const GDExtensionConst
     if(!rng||!cast(rng,rng_tag)||n!=HEADER+10*STRIDE){finish();return;}
     const double*p=f_index(data.ptr(),0);if(!p||!round_input(p,n)){finish();return;}
     RoundTrace out;simulate(p,RoundRng{rng},out);
-    if(out.complete&&(!checked||trace_valid(out.data.data(),int64_t(out.length)))&&resize(result.ptr(),int64_t(out.length)))std::copy_n(out.data.data(),out.length,f_write(result.ptr(),0));
-    finish();
+    if(out.complete&&(!checked||trace_valid(out.data.data(),int64_t(out.length)))&&resize(result.ptr(),int64_t(out.length))){
+        if(auto* dest=f_write(result.ptr(),0)){std::copy_n(out.data.data(),out.length,dest);finish();return;}
+    }
+    // Never return a partially allocated trace after a failed resize/write.
+    // The GDScript owner restores its RNG and uses the ordinary engine.
+    Value empty(F64);destroy(ret);from_type(F64)(ret,empty.ptr());
 }
 #include "dm_combat.inc"
 #include "cuda_bridge.inc"

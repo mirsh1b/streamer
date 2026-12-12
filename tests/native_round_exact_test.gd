@@ -19,6 +19,14 @@ func _check_terminal_trace_contract() -> void:
 	assert(not Bridge._current_round_valid(incorrect,0),"Winner must agree with the lethal ledger")
 	var early_timeout := PackedFloat64Array([0,3,0,-1,-1,-1,1,0,5,-1,0,0,-1,7,-1,-1,-1,0,0,-1])
 	assert(not Bridge._current_round_valid(early_timeout,0),"Timer cannot end a round before six eliminations")
+	# Same terminal contract for GPU and CPU. Early plants and an explosion
+	# without a completed timer or save cannot be authoritative results.
+	var early_plant := PackedFloat64Array([1,2,1,-1,-1,1,1,5,0,-1,0,0,-1,2,5,-1,-1,0,0,-1,4,-1,-1,-1,0,0,-1])
+	assert(Bridge._valid(early_plant) and not Bridge._current_round_valid(early_plant,0,4))
+	var premature_explosion := PackedFloat64Array([1,2,1,-1,-1,3,1,5,0,-1,0,0,-1,1,5,1,-1,0,0,-1,1,5,2,-1,0,0,-1,2,5,-1,-1,0,0,-1,4,-1,-1,-1,0,0,-1])
+	assert(Bridge._valid(premature_explosion) and not Bridge._current_round_valid(premature_explosion,0,4))
+	assert(Bridge._current_round_valid(trace,0,4,true,0))
+	assert(not Bridge._current_round_valid(trace,0,4,true,1))
 
 func _initialize() -> void:
 	_check_terminal_trace_contract()
