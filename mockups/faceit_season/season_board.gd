@@ -45,7 +45,13 @@ var search_hint: Label
 var expand_search: Button
 var reset_button: Button
 var outside_count := 0
-const COLUMN_FLEX := {"name":3.0,"role":1.0,"elo":0.9,"gap":0.9,"gain":0.8,"played":0.6,"winrate":0.9,"adr":0.7,"avg_kills":0.8,"kdr":0.7}
+var inspector: VBoxContainer
+var selected_id := ""
+var selected_row: Dictionary = {}
+var narrow_inspect := false
+var table_frame: Control
+var close_inspector: Button
+const COLUMN_FLEX := {"name":3.0,"role":1.0,"elo":0.9,"gap":0.9,"gain":0.8,"played":0.6,"wins":0.9,"winrate":0.7,"adr":0.7,"avg_kills":0.8,"kdr":0.7}
 func skin(bg: Color, edge: Color = EDGE, radius: int = 8, pad: int = 10) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color=bg
@@ -235,6 +241,109 @@ func sort_header(parent: Control, caption: String, key: String, width: int, hint
 	header_captions[key]=caption
 	header_hints[key]=hint
 
+func compact_fact(parent: Control, caption: String, value: String, tint: Color=INK) -> void:
+	var frame:=PanelContainer.new()
+	frame.add_theme_stylebox_override("panel",skin(Color("#1c1c1f"),EDGE,5,12))
+	frame.custom_minimum_size=Vector2(124,48)
+	parent.add_child(frame)
+	var c:=vbox(frame,1)
+	txt(c,caption,10,MUTED,0,true)
+	txt(c,value,19,tint,0,true)
+
+func summary(parent: Control) -> void:
+	var live:=bool(season.get("live",true))
+	compact_fact(parent,"ДО КОНЦА СЕЗОНА" if live else "СЕЗОН","%d дней"%int(season.get("days_left",0)) if live else "Завершён",ORANGE)
+	compact_fact(parent,"УЧАСТНИКИ",str(season.get("eligible",rows.size())))
+	compact_fact(parent,"ПОРОГ ТОП-20","%d ELO"%int(rows[19].elo) if rows.size()>=20 else "—",GOLD)
+	compact_fact(parent,"МОЁ МЕСТО","#%s"%str(season.get("personal",{}).get("rank","—")) if not season.get("personal",{}).is_empty() else "—",INK)
+
+func select_preview(p: Dictionary) -> void:
+	selected_row=p
+	selected_id=str(p.get("id",""))
+	update_inspector()
+	if size.x<1450.0:
+		narrow_inspect=true
+		adapt()
+	else:
+		render_page()
+
+func comparison_line(parent: Control, p: Dictionary, own: Dictionary, key: String, caption: String, fmt: String) -> void:
+	var r:=hbox(parent,4)
+	var l:=txt(r,caption,12,MUTED,0,true)
+	l.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var val:=txt(r,metric_text(p,key,fmt),14,INK,53,true)
+	val.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	var diff: String="—"
+	var tint:=MUTED
+	if p.get(key)!=null and own.get(key)!=null:
+		var d:=float(p[key])-float(own[key])
+		diff=("%+.2f" if key=="kdr" else "%+.1f")%d
+		if metric_text(p,key,fmt).ends_with("*") or metric_text(own,key,fmt).ends_with("*"): diff+="*"
+		tint=GREEN if d>0.0 else RED if d<0.0 else MUTED
+	var change:=txt(r,diff,12,tint,58,true)
+	change.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+
+func update_inspector() -> void:
+	if not is_instance_valid(inspector): return
+	for child in inspector.get_children():
+		inspector.remove_child(child)
+		child.queue_free()
+	var p:=selected_row
+	if p.is_empty():
+		txt(inspector,"Выбери игрока в таблице",14,MUTED)
+		return
+	var head:=hbox(inspector,8)
+	portrait(head,p,44)
+	var identity:=vbox(head,1)
+	var n:=txt(identity,str(p.get("name","—")),23,INK,0,true)
+	n.clip_text=true
+	n.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	txt(identity,"#%03d  ·  %s"%[int(p.get("rank",0)),str(p.get("role","—"))],12,MUTED)
+	var elo_row:=hbox(inspector,6)
+	badge(elo_row,int(p.get("elo",0)))
+	txt(elo_row,"%d ELO"%int(p.get("elo",0)),22,ORANGE,0,true)
+	flex(elo_row)
+	txt(elo_row,"%+d"%int(p.get("gain",0)),15,GREEN if int(p.get("gain",0))>=0 else RED,0,true)
+	var outcomes:=int(p.get("wins",0))+int(p.get("losses",0))
+	if outcomes>0:
+		var w:=hbox(inspector,4)
+		txt(w,"%d W"%int(p.get("wins",0)),12,GREEN,0,true)
+		flex(w)
+		var wl_partial:=not bool(p.get("wl_full",false)) and int(p.get("sample",0))<int(p.get("played",0))
+		txt(w,"%.1f%%%s"%[100.0*int(p.get("wins",0))/outcomes,"*" if wl_partial else ""],13,INK,0,true)
+		flex(w)
+		txt(w,"%d L"%int(p.get("losses",0)),12,RED,0,true)
+		var bar:=ProgressBar.new()
+		bar.show_percentage=false
+		bar.max_value=outcomes
+		bar.value=int(p.get("wins",0))
+		bar.custom_minimum_size.y=5
+		bar.add_theme_stylebox_override("background",skin(Color("#5a292d"),Color("#5a292d"),2,0))
+		bar.add_theme_stylebox_override("fill",skin(GREEN,GREEN,2,0))
+		inspector.add_child(bar)
+	var compare:=hbox(inspector,4)
+	var label:=txt(compare,"СРАВНЕНИЕ С ТОБОЙ",11,MUTED,0,true)
+	label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	txt(compare,"Δ",11,MUTED,58,true).horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	var own: Dictionary=season.get("personal",{})
+	comparison_line(inspector,p,own,"adr","ADR","%.1f")
+	comparison_line(inspector,p,own,"avg_kills","AVG KILLS","%.1f")
+	comparison_line(inspector,p,own,"kdr","KDR","%.2f")
+	txt(inspector,"Доступно матчей: %d / %d"%[int(p.get("sample",0)),int(p.get("played",0))],11,MUTED)
+	var coverage:=txt(inspector,"* — сравнение по неполным данным",11,MUTED)
+	coverage.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	var factory: Callable=season.get("profile_factory",Callable())
+	if factory.is_valid():
+		var open_button: Button=factory.call(p)
+		open_button.text="Открыть профиль  →"
+		open_button.custom_minimum_size.y=34
+		open_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		inspector.add_child(open_button)
+	else:
+		var open_button:=btn(inspector,"Открыть профиль  →",func(): pass,true)
+		open_button.disabled=true
+		open_button.tooltip_text="В макете только просмотр; полный профиль подключается в игре"
+
 func configure(data: Array, context: Dictionary) -> void:
 	rows=data.slice(0,200)
 	season=context
@@ -252,28 +361,29 @@ func configure(data: Array, context: Dictionary) -> void:
 	for side in ["left","right","top","bottom"]: margin.add_theme_constant_override("margin_"+side,0 if bool(season.get("embedded",false)) else 18)
 	root=vbox(margin,6)
 	if not bool(season.get("embedded",false)):
-		var nav := hbox(root,10)
-		btn(nav,"‹  FACEIT",func(): back_requested.emit())
-		txt(nav,"/   СЕЗОННЫЙ РЕЙТИНГ",14,MUTED,0,true)
+		var nav:=hbox(root,8)
+		btn(nav,"‹ FACEIT",func(): back_requested.emit())
+		txt(nav,"/  СЕЗОННЫЙ РЕЙТИНГ",12,MUTED,0,true)
 		flex(nav)
-		txt(nav,"МАКЕТ  /  ДЕМО-ДАННЫЕ",12,MUTED,0,true)
-		var heading := hbox(root,16)
-		var copy := vbox(heading,2)
-		txt(copy,"СЕЗОН %02d   /   ТЕКУЩАЯ ГОНКА"%int(season.get("number",1)),13,ORANGE,0,true)
-		txt(copy,"Топ-200 FACEIT",36,INK,0,true)
-		txt(copy,"Рейтинг по итоговому ELO · от 10 матчей за сезон",14,MUTED)
-		var tabs := hbox(heading,6)
-		tabs.size_flags_horizontal=Control.SIZE_SHRINK_END
-		tabs.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-		btn(tabs,"Рейтинг",func(): search.text=""; filter_rows(),true)
-		btn(tabs,"Мой результат",func(): jump_to_me())
-		var archive := btn(tabs,"Архив",func(): pass)
-		archive.disabled=true
-		archive.tooltip_text="Архив подключается к игровым данным после согласования"
+		txt(nav,"КОНЦЕПТ / ДЕМО-ДАННЫЕ",11,MUTED,0,true)
+		var heading:=hbox(root,10)
+		var copy:=vbox(heading,1)
+		txt(copy,"СЕЗОН %02d   ·   FACEIT"%int(season.get("number",1)),12,ORANGE,0,true)
+		txt(copy,"Сезонный рейтинг",29,INK,0,true)
+		txt(copy,"Минимум 10 матчей  ·  Награды за топ-20",12,MUTED)
+		if get_viewport_rect().size.x>=1050:
+			summary(heading)
+	if bool(season.get("embedded",false)) or get_viewport_rect().size.x<1050:
+		var facts:=HFlowContainer.new()
+		facts.add_theme_constant_override("h_separation",6)
+		facts.add_theme_constant_override("v_separation",4)
+		root.add_child(facts)
+		summary(facts)
 	var split := hbox(root,14)
 	split.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	var table := card(split,4)
-	table.get_parent().size_flags_stretch_ratio=4.0
+	table_frame=table.get_parent() as Control
+	table_frame.size_flags_stretch_ratio=4.0
 	var tools := hbox(table,10)
 	title=txt(tools,"РЕЙТИНГ ИГРОКОВ",17,INK,0,true)
 	search=LineEdit.new()
@@ -343,111 +453,83 @@ func configure(data: Array, context: Dictionary) -> void:
 	table_scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	table.add_child(table_scroll)
 	var grid:=vbox(table_scroll,3)
-	grid.custom_minimum_size.x=925
+	grid.custom_minimum_size.x=1060
 	var header_panel:=PanelContainer.new()
 	header_panel.add_theme_stylebox_override("panel",skin(Color("#242427"),EDGE,5,0))
 	grid.add_child(header_panel)
 	var header := hbox(header_panel,6)
 	sort_header(header,"#","rank",46,"Место в официальном рейтинге")
 	sort_header(header,"ИГРОК","name",145,"Никнейм",true)
-	for col in [["РОЛЬ","role",80,"Игровая роль"],["LVL","level",46,"Уровень FACEIT"],["ELO","elo",66,"Рейтинг ELO"],["ДО ЛИД.","gap",78,"Отставание от лидера"],["± ELO","gain",64,"Прирост ELO"],["ИГРЫ","played",54,"Матчи сезона"],["W/L","winrate",76,"Доля побед по доступным результатам; отдельно победы и поражения в меню сортировки"],["ADR","adr",58,"Урон за раунд"],["AVG K","avg_kills",70,"Убийств за матч"],["KDR","kdr",58,"Убийства / смерти"]]:
+	for col in [["РОЛЬ","role",80,"Игровая роль"],["LVL","level",46,"Уровень FACEIT"],["ELO","elo",66,"Рейтинг ELO"],["ДО ЛИД.","gap",78,"Отставание от лидера"],["± ELO","gain",64,"Прирост ELO"],["ИГРЫ","played",54,"Матчи сезона"],["W/L","wins",72,"Количество побед; поражения в меню"],["WIN%","winrate",62,"Процент побед"],["ADR","adr",58,"Урон за раунд"],["AVG K","avg_kills",70,"Убийств за матч"],["KDR","kdr",58,"Убийства / смерти"]]:
 		sort_header(header,str(col[0]),str(col[1]),int(col[2]),str(col[3]))
+	txt(header,"ОБЗОР",10,MUTED,48,true).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	sync_sort_controls()
 	body=vbox(grid,1)
 	counter=txt(table,"",13,MUTED)
 	pager=hbox(table,5)
 	rail_scroll = ScrollContainer.new()
-	rail_scroll.custom_minimum_size.x=302
+	rail_scroll.custom_minimum_size.x=316
 	rail_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	split.add_child(rail_scroll)
 	var rail := vbox(rail_scroll,10)
-	var season_card := card(rail,8,Color("#503323"))
-	var live:=bool(season.get("live",true))
-	var season_head:=hbox(season_card,4)
-	txt(season_head,"СЕЗОН %02d"%int(season.get("number",1)),13,ORANGE,0,true)
-	flex(season_head)
-	txt(season_head,"● LIVE" if live else "ЗАВЕРШЁН",11,GREEN if live else MUTED,0,true)
-	txt(season_card,"%d дней"%int(season.get("days_left",0)) if live else "Итоги сезона",30,INK,0,true)
-	txt(season_card,"до завершения сезона" if live else "Результаты до сброса ELO",14,MUTED)
-	var progress := ProgressBar.new()
-	progress.max_value=int(season.get("days_total",180))
-	progress.value=progress.max_value-int(season.get("days_left",0))
-	progress.show_percentage=false
-	progress.custom_minimum_size.y=7
-	progress.add_theme_stylebox_override("background",skin(Color("#303030"),EDGE,4,0))
-	progress.add_theme_stylebox_override("fill",skin(ORANGE,ORANGE,4,0))
-	season_card.add_child(progress)
-	progress.visible=live
-	var season_footer:=hbox(season_card,4)
-	txt(season_footer,"%d участников"%int(season.get("eligible",rows.size())),12,MUTED)
-	flex(season_footer)
-	if live: txt(season_footer,"%.0f%% сезона"%(100.0*progress.value/maxf(1.0,progress.max_value)),12,ORANGE,0,true)
-	var podium := card(rail,6)
-	txt(podium,"ЛИДЕРЫ СЕЗОНА",13,GOLD,0,true)
-	for p in rows.slice(0,3):
-		var podium_row:=PanelContainer.new()
-		var podium_tint:=medal(int(p.rank))
-		var podium_style:=skin(Color("#202023").lerp(podium_tint,0.07),podium_tint.darkened(0.62),5,6)
-		podium_row.add_theme_stylebox_override("panel",podium_style)
-		podium_row.custom_minimum_size.y=36
-		podium.add_child(podium_row)
-		var r := hbox(podium_row,6)
-		txt(r,"#%d"%int(p.rank),17,medal(int(p.rank)),28,true)
-		var factory: Callable=season.get("profile_factory",Callable())
-		if factory.is_valid():
-			var leader_button: Button=factory.call(p)
-			leader_button.custom_minimum_size=Vector2(0,32)
-			leader_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-			leader_button.add_theme_font_size_override("font_size",14)
-			leader_button.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
-			leader_button.add_theme_stylebox_override("hover",skin(Color("#333333"),ORANGE,4,0))
-			leader_button.clip_text=true
-			r.add_child(leader_button)
-		else:
-			portrait(r,p,30)
-			var name := txt(r,str(p.name),14,INK,0,true)
-			name.clip_text=true
-			name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-			name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		txt(r,str(p.elo),16,podium_tint,0,true)
-	var mine := card(rail,8,ORANGE.darkened(0.5))
+	var focus_card:=card(rail,7,Color("#663c29"))
+	var focus_head:=hbox(focus_card,4)
+	txt(focus_head,"ОБЗОР ИГРОКА",12,ORANGE,0,true)
+	flex(focus_head)
+	close_inspector=btn(focus_head,"‹ К таблице",func():
+		narrow_inspect=false
+		adapt())
+	close_inspector.visible=false
+	inspector=vbox(focus_card,7)
+	if not rows.is_empty():
+		selected_row=rows[0]
+		var previous_id:=str(saved.get("selected_id",""))
+		for entry in rows:
+			if str(entry.id)==previous_id:
+				selected_row=entry
+				break
+		selected_id=str(selected_row.id)
+	update_inspector()
+	var mine:=card(rail,6,Color("#503323"))
 	txt(mine,"МОЯ ПОЗИЦИЯ",12,ORANGE,0,true)
 	var p: Dictionary=season.get("personal",{})
-	var identity:=hbox(mine,10)
-	portrait(identity,p,44)
-	var identity_copy:=vbox(identity,1)
-	var personal_name:=txt(identity_copy,str(p.get("name","Нет позиции")),14,MUTED,0,true)
-	personal_name.clip_text=true
-	personal_name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-	txt(identity_copy,"#%s"%str(p.get("rank","—")),30,INK,0,true)
-	var my_elo:=hbox(mine,6)
-	if not p.is_empty(): badge(my_elo,int(p.get("elo",0)))
-	txt(my_elo,"%s ELO"%str(p.get("elo","—")),20,ORANGE,0,true)
-	flex(my_elo)
-	if not p.is_empty(): txt(my_elo,"%+d"%int(p.get("gain",0)),16,GREEN if int(p.get("gain",0))>=0 else RED,0,true)
+	var my_head:=hbox(mine,7)
+	portrait(my_head,p,38)
+	var my_copy:=vbox(my_head,1)
+	var my_name:=txt(my_copy,str(p.get("name","Нет позиции")),13,MUTED,0,true)
+	my_name.clip_text=true
+	my_name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	txt(my_copy,"#%s"%str(p.get("rank","—")),25,INK,0,true)
 	if not p.is_empty():
-		var chips:=hbox(mine,5)
-		stat_chip(chips,"ADR",metric_text(p,"adr","%.1f"))
-		stat_chip(chips,"KDR",metric_text(p,"kdr","%.2f"))
-		var chips2:=hbox(mine,5)
-		stat_chip(chips2,"AVG KILLS",metric_text(p,"avg_kills","%.1f"))
-		var wl: String="—"
-		if p.has("wins"):
-			wl="%d/%d"%[int(p["wins"]),int(p.get("losses",0))]
-			if not bool(p.get("wl_full",false)) and int(p.get("sample",0))<int(p.get("played",0)): wl+="*"
-		stat_chip(chips2,"W/L",wl)
-	rail_jump=btn(mine,"Показать меня в рейтинге",func(): jump_to_me(),true)
+		var my_elo:=hbox(mine,6)
+		badge(my_elo,int(p.get("elo",0)))
+		txt(my_elo,"%d ELO"%int(p.get("elo",0)),18,ORANGE,0,true)
+		flex(my_elo)
+		txt(my_elo,"%+d"%int(p.get("gain",0)),14,GREEN if int(p.get("gain",0))>=0 else RED,0,true)
+		if rows.size()>=20:
+			var need:=maxi(0,int(rows[19].elo)-int(p.get("elo",0)))
+			var gap_caption: String="До ELO 20-го места: +%d"%need if bool(season.get("live",true)) else "Отставание от 20-го: %d ELO"%need
+			txt(mine,gap_caption if need>0 else "Порог ELO топ-20 достигнут",12,GOLD)
+	rail_jump=btn(mine,"Показать меня  →",func(): jump_to_me(),true)
 	rail_jump.disabled=int(p.get("rank",0))<1 or int(p.get("rank",0))>rows.size()
-	if rail_jump.disabled: txt(mine,"Нет места в этой таблице",12,MUTED)
-	var info := card(rail,7)
-	txt(info,"КАК РАБОТАЕТ РЕЙТИНГ",12,MUTED,0,true)
-	var note := txt(info,"Топ-200 — таблица.\nНаграды остаются для топ-20.\nПри равном ELO действуют\nправила текущего сезона.",13,MUTED)
-	note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	detail=txt(info,"Выбери игрока в таблице.",13,MUTED)
-	detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	var podium:=card(rail,5)
+	txt(podium,"ЛИДЕРЫ СЕЗОНА",12,GOLD,0,true)
+	for leader in rows.slice(0,3):
+		var row:=hbox(podium,6)
+		txt(row,"#%d"%int(leader.rank),15,medal(int(leader.rank)),25,true)
+		portrait(row,leader,24)
+		var who:=btn(row,str(leader.name),func(): select_preview(leader))
+		who.alignment=HORIZONTAL_ALIGNMENT_LEFT
+		who.clip_text=true
+		who.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		who.custom_minimum_size.y=28
+		who.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+		txt(row,str(leader.elo),16,medal(int(leader.rank)),0,true)
 	player_selected.connect(func(id: String):
-		for row in rows:
-			if str(row.id)==id: detail.text="Выбран: %s · #%d"%[row.name,row.rank]; break)
+		for entry in rows:
+			if str(entry.id)==id:
+				select_preview(entry)
+				break)
 	ready_layout=true
 	per_page=10
 	if get_viewport_rect().size.y>=1000: per_page=20
@@ -456,7 +538,12 @@ func configure(data: Array, context: Dictionary) -> void:
 	adapt()
 func adapt() -> void:
 	if not ready_layout: return
-	rail_scroll.visible=size.x>=1360.0
+	var wide:=size.x>=1450.0
+	if wide: narrow_inspect=false
+	rail_scroll.visible=wide or narrow_inspect
+	table_frame.visible=wide or not narrow_inspect
+	rail_scroll.size_flags_horizontal=Control.SIZE_FILL if wide else Control.SIZE_EXPAND_FILL
+	close_inspector.visible=not wide and narrow_inspect
 	var next := 20 if (get_viewport_rect().size.y if bool(season.get("embedded",false)) else size.y)>=1000.0 else 10
 	var first := page*per_page
 	per_page=next
@@ -518,6 +605,9 @@ func reset_filters() -> void:
 	filter_rows()
 
 func jump_to_me() -> void:
+	if narrow_inspect:
+		narrow_inspect=false
+		adapt()
 	var own_rank:=int(season.get("personal",{}).get("rank",0))
 	if own_rank<1 or own_rank>rows.size(): return
 	# Expand only when necessary so a top-50 filter cannot hide the player's jump.
@@ -549,7 +639,7 @@ func render_page() -> void:
 	var first := page*per_page
 	var last := mini(first+per_page,filtered.size())
 	var save_view: Callable=season.get("save_view",Callable())
-	if save_view.is_valid(): save_view.call({"offset":first,"query":search.text,"sort":sort_key,"descending":descending,"top_limit":top_limit})
+	if save_view.is_valid(): save_view.call({"offset":first,"query":search.text,"sort":sort_key,"descending":descending,"top_limit":top_limit,"selected_id":selected_id})
 	title.text="ТОП-%d FACEIT"%top_limit
 	counter.text="Показано %d–%d из %d · топ-%d · %d на странице"%[first+1 if last>0 else 0,last,filtered.size(),top_limit,per_page]
 	for i in range(first,last):
@@ -559,8 +649,8 @@ func render_page() -> void:
 		var rank := int(p.rank)
 		var row_fill:=Color("#30231d") if own else Color("#202023") if i%2==0 else Color("#1c1c1e")
 		if rank<=3 and not own: row_fill=Color("#202023").lerp(medal(rank),0.11)
-		var skin_box := skin(row_fill,ORANGE if own else Color("#29292c"),4,0)
-		if rank<=3 and not own: skin_box.border_color=medal(rank).darkened(0.47)
+		var skin_box := skin(row_fill,ORANGE if own or str(p.id)==selected_id else Color("#29292c"),4,0)
+		if rank<=3 and not own and str(p.id)!=selected_id: skin_box.border_color=medal(rank).darkened(0.47)
 		frame.add_theme_stylebox_override("panel",skin_box)
 		frame.custom_minimum_size.y=32
 		body.add_child(frame)
@@ -613,7 +703,9 @@ func render_page() -> void:
 		var suffix: String="*" if partial else ""
 		var wl_suffix: String="" if bool(p.get("wl_full",false)) else suffix
 		var adr_suffix: String="*" if int(p.get("adr_sample",sample))<int(p.played) else ""
-		var wl:=txt(r,"%d/%d%s"%[int(p.get("wins",0)),int(p.get("losses",0)),wl_suffix] if p.has("wins") else "—",12,INK,76)
+		var wl:=txt(r,"%d/%d%s"%[int(p.get("wins",0)),int(p.get("losses",0)),wl_suffix] if p.has("wins") else "—",12,INK,72)
+		var total_wl:=int(p.get("wins",0))+int(p.get("losses",0))
+		var win_percent:=txt(r,"%.1f%%%s"%[100.0*int(p.get("wins",0))/total_wl,wl_suffix] if total_wl>0 else "—",12,GREEN if total_wl>0 and int(p.get("wins",0))*2>=total_wl else RED if total_wl>0 else MUTED,62,true)
 		var adr:=txt(r,"%.1f%s"%[float(p["adr"]),adr_suffix] if p.get("adr")!=null else "—",13,INK,58)
 		var avg:=txt(r,"%.1f%s"%[float(p["avg_kills"]),suffix] if p.get("avg_kills")!=null else "—",13,INK,70)
 		var kd:=txt(r,"%.2f%s"%[float(p["kdr"]),suffix] if p.get("kdr")!=null else "—",13,INK,58)
@@ -625,7 +717,11 @@ func render_page() -> void:
 		adr.tooltip_text="Средний урон за раунд. Матчей с уроном: %d / %d."%[int(p.get("adr_sample",sample)),int(p.played)]
 		avg.tooltip_text="Убийств за матч. Доступно: %d / %d."%[sample,int(p.played)]
 		kd.tooltip_text="Убийства / смерти. Доступно: %d / %d."%[sample,int(p.played)]
-		var keys:= ["rank","name","role","level","elo","gap","gain","played","winrate","adr","avg_kills","kdr"]
+		var inspect_button:=btn(r,"›",func(): select_preview(p),str(p.id)==selected_id,48)
+		inspect_button.custom_minimum_size=Vector2(48,28)
+		inspect_button.tooltip_text="Сравнить статистику игрока со своей"
+		win_percent.tooltip_text=wl.tooltip_text
+		var keys:= ["rank","name","role","level","elo","gap","gain","played","wins","winrate","adr","avg_kills","kdr","inspect"]
 		for column in range(r.get_child_count()):
 			var cell:=r.get_child(column) as Control
 			var key: String=keys[column]
