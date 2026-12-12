@@ -25,8 +25,8 @@ static func _line(ui, parent: Control, value: String, color: Color) -> void:
 static func build(ui) -> void:
 	var c: Dictionary = ui.career
 	var s := Cups.state(c)
-	ui._add_page_header("COMPETITION / EU CIRCUIT", "Tournament centre", "One circuit. Three tiers. Group matches are BO1; the top two clubs reach a BO3 final.")
-	var pages := UIStrings.workspace_tabs(ui,ui.page_container,"TournamentWorkspace",["Обзор","Турниры","Архив"] if ui.ui_language=="ru" else ["Overview","Events","Archive"])
+	ui._add_page_header("HLTV / COUNTER-STRIKE 2", "Турниры", "Расписание, текущие соревнования и архив завершённых турниров")
+	var pages := UIStrings.workspace_tabs(ui,ui.page_container,"TournamentWorkspace",["Обзор","Турниры","Результаты"] if ui.ui_language=="ru" else ["Overview","Events","Archive"])
 	var overview := Design.accent_card(ui, pages[0], "YOUR TOURNAMENT CAREER", UIStrings.career_status(ContractData.status(c),ui.ui_language), Design.CYAN)
 	overview.name = "CyberTournamentSummary"
 	var metrics := Design.row(overview, Design.width(ui)>=620.0, 5)

@@ -24,15 +24,15 @@ const WORKSPACES := {
 	"NEWS":["#171420","#272034","#382941","#d2adf6"],
 	"TRAINING":["#0b1524","#14243a","#1e3550","#79bdff"],
 	"CALENDAR":["#0b1422","#142338","#1e334b","#89c5ff"],
-	"CAREER":["#1e1b14","#30291d","#453a28","#f2ca7b"],
-	"ROSTER":["#161d29","#242e40","#323f55","#aabfff"],
-	"MARKET":["#101f1b","#1b3028","#2a4033","#e6c27b"],
-	"SCENE":["#121a27","#1f2c40","#2e4058","#86b6fa"],
-	"CLUBS":["#171e26","#26323c","#354550","#a0d4eb"],
-	"TOURNAMENTS":["#211721","#322238","#47304c","#f2a4d5"],
+	"CAREER":["#18212a","#26333f","#34485b","#91b9e8"],
+	"ROSTER":["#18212a","#26333f","#34485b","#91b9e8"],
+	"MARKET":["#18212a","#26333f","#34485b","#91b9e8"],
+	"SCENE":["#18212a","#26333f","#34485b","#91b9e8"],
+	"CLUBS":["#18212a","#26333f","#34485b","#91b9e8"],
+	"TOURNAMENTS":["#18212a","#26333f","#34485b","#91b9e8"],
 	"AWARDS":["#211b13","#32291c","#463926","#f5cc75"],
-	"PRO_STATS":["#0f2022","#183237","#24494c","#78e2d0"],
-	"PRO_LIVE":["#21191d","#34262d","#48323a","#ff9f91"],
+	"PRO_STATS":["#18212a","#26333f","#34485b","#91b9e8"],
+	"PRO_LIVE":["#18212a","#26333f","#34485b","#91b9e8"],
 	"INBOX":["#1a1729","#29233c","#3a3150","#bca9ff"],
 	"SOCIAL":["#1b1628","#30233d","#433052","#d0a6ff"],
 	"MENU":["#171d26","#242d3b","#354252","#a8c1de"],
@@ -40,6 +40,11 @@ const WORKSPACES := {
 	"ACADEMY":["#11251f","#19382d","#284e3e","#8ce5b0"],
 	"SCOUTING":["#101d2d","#192f47","#24425e","#91d5ff"]
 }
+
+const HLTV_PAGES := ["SCENE","CLUBS","PRO_STATS","TOURNAMENTS","CAREER","ROSTER","MARKET","PRO_LIVE"]
+
+static func is_hltv(page: String) -> bool:
+	return page in HLTV_PAGES
 
 static func page_accent(page: String) -> Color:
 	var colors: Array=WORKSPACES.get(page,[])
@@ -74,9 +79,12 @@ static func workspace_card(page: String,accent: Color,featured: bool=false) -> S
 		skin.set_border_width_all(1)
 		skin.border_width_left=3 if featured else 1
 		skin.shadow_size=0
-	elif page in ["PRO_LIVE","PRO_STATS"]:
-		skin.set_corner_radius_all(4)
-		skin.border_width_left=3 if featured else 1
+	elif is_hltv(page):
+		skin.bg_color=page_panel(page)
+		skin.border_color=Color("#394957")
+		skin.set_corner_radius_all(2)
+		skin.set_border_width_all(1)
+		skin.shadow_size=0
 	elif page in ["CAREER","MARKET","AWARDS"]:
 		skin.border_width_top=2 if featured else 1
 		skin.border_width_left=1
@@ -140,7 +148,7 @@ static func action(button: Button, primary: bool, color: Color = CYAN,page: Stri
 	var edge:=page_edge(page)
 	# The training workspace uses a stable blue action surface even for warm
 	# disciplines (clutch, team play). Semantic warning labels remain independent.
-	if page=="TRAINING":
+	if page=="TRAINING" or is_hltv(page):
 		color=page_accent(page)
 	var normal := BaseUI.surface(color.darkened(0.64) if primary else raised,color.darkened(0.28) if primary else edge,7 if page=="TRAINING" else 5)
 	if primary: normal.border_width_bottom = 2
@@ -270,7 +278,7 @@ static func header(ui, parent: Control, kicker: String, title: String, descripti
 	var page := str(ui.active_page)
 	var accent := page_accent(page)
 	var frame := PanelContainer.new()
-	frame.custom_minimum_size.y = 55
+	frame.custom_minimum_size.y = 46 if is_hltv(page) else 55
 	var skin := workspace_card(page,accent,true)
 	skin.border_width_left = 3
 	frame.add_theme_stylebox_override("panel", skin)
@@ -288,7 +296,7 @@ static func header(ui, parent: Control, kicker: String, title: String, descripti
 	row.add_child(box)
 	var section: Label = ui._label(kicker, 11, accent, true)
 	box.add_child(section)
-	var title_label: Label = ui._label(str(ui._t(title)), 30 if page=="TRAINING" else 26, WHITE, true)
+	var title_label: Label = ui._label(str(ui._t(title)), 22 if is_hltv(page) else (30 if page=="TRAINING" else 26), WHITE, true)
 	title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(title_label)
 	if not description.is_empty():
@@ -296,7 +304,7 @@ static func header(ui, parent: Control, kicker: String, title: String, descripti
 		detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(detail)
 	# Artwork is decorative, never a mouse target or a compact-layout minimum.
-	if width(ui)>=760.0:
+	if width(ui)>=760.0 and not is_hltv(page):
 		var art := TextureRect.new()
 		art.texture = VisualKit.texture(page,true)
 		art.custom_minimum_size = Vector2(100,60) if width(ui)>=1050.0 else Vector2(76,46)

@@ -37,6 +37,7 @@ var memory_watch: MemoryWatch
 const Respect = preload("res://scripts/player_respect.gd")
 
 const ProStatsUI = preload("res://scripts/pro_stats_ui.gd")
+const HLTVScene = preload("res://scripts/hltv_scene_ui.gd")
 const ProLiveUI = preload("res://scripts/pro_live_match_ui.gd")
 
 const CyberDesign = preload("res://scripts/cyber_design.gd")
@@ -569,9 +570,9 @@ func _build_shell() -> void:
 		elif page_id == "CAREER":
 			caption = "КОНТРАКТЫ"
 		elif page_id == "SCENE":
-			caption = "ПРО-СЦЕНА"
+			caption = "КОМАНДЫ"
 		elif page_id == "CLUBS":
-			caption = "РЕЙТИНГ КОМАНД"
+			caption = "РЕЙТИНГ КЛУБОВ"
 		elif page_id == "PRO_STATS":
 			caption = "СТАТИСТИКА"
 		elif page_id == "LIVE":
@@ -1066,8 +1067,9 @@ func _apply_page_theme(page_id: String) -> void:
 func _sync_faceit_shell() -> void:
 	if not is_instance_valid(faceit_sidebar) or not is_instance_valid(faceit_top):
 		return
-	career_sidebar.theme = CyberDesign.page_theme()
-	career_top.theme = CyberDesign.page_theme()
+	var hltv := not faceit_workspace and CyberDesign.is_hltv(active_page)
+	career_sidebar.theme = CyberDesign.page_theme(active_page) if hltv else CyberDesign.page_theme()
+	career_top.theme = CyberDesign.page_theme(active_page) if hltv else CyberDesign.page_theme()
 	career_sidebar.visible = not faceit_workspace
 	career_top.visible = not faceit_workspace
 	faceit_sidebar.visible = faceit_workspace and not faceit_login_required and FaceitAccounts.signed_in(career)
@@ -1075,7 +1077,7 @@ func _sync_faceit_shell() -> void:
 	if faceit_workspace:
 		faceit_sidebar.theme = FaceitPortal.platform_theme()
 		faceit_top.theme = FaceitPortal.platform_theme()
-	var shell_skin_key := "faceit" if faceit_workspace else "career"
+	var shell_skin_key := "faceit" if faceit_workspace else ("hltv" if hltv else "career")
 	if str(get_meta("applied_shell_skin",""))==shell_skin_key:
 		shell_background.color = FaceitPalette.FACEIT_BG if faceit_workspace else CyberDesign.BG
 		return
@@ -1090,10 +1092,10 @@ func _sync_faceit_shell() -> void:
 				FaceitPortal.decorate_button(self,control,control.name=="GlobalTimeToggle")
 			else:
 				CyberDesign.action(control,control.name=="GlobalTimeToggle")
-	shell_sidebar.custom_minimum_size.x = 166 if faceit_workspace else 184
+	shell_sidebar.custom_minimum_size.x = 166 if faceit_workspace else (200 if hltv else 184)
 	shell_background.color = FaceitPalette.FACEIT_BG if faceit_workspace else CyberDesign.BG
-	shell_sidebar.add_theme_stylebox_override("panel",_make_style(FaceitPalette.FACEIT_BG,FaceitPalette.FACEIT_LINE,0) if faceit_workspace else _make_style(Color("#151f2b"),Color("#303e4d"),0))
-	shell_topbar.add_theme_stylebox_override("panel",_make_style(FaceitPalette.FACEIT_PANEL,FaceitPalette.FACEIT_LINE,0) if faceit_workspace else _make_style(Color("#182431"),Color("#303e4d"),0))
+	shell_sidebar.add_theme_stylebox_override("panel",_make_style(FaceitPalette.FACEIT_BG,FaceitPalette.FACEIT_LINE,0) if faceit_workspace else _make_style(Color("#202b35") if hltv else Color("#151f2b"),Color("#394957") if hltv else Color("#303e4d"),0))
+	shell_topbar.add_theme_stylebox_override("panel",_make_style(FaceitPalette.FACEIT_PANEL,FaceitPalette.FACEIT_LINE,0) if faceit_workspace else _make_style(Color("#34485b") if hltv else Color("#182431"),Color("#394957") if hltv else Color("#303e4d"),0))
 
 
 func _open_career_page(page_id: String) -> void:
@@ -1117,6 +1119,7 @@ func _open_career_page(page_id: String) -> void:
 	elif page_id=="PROFILE":
 		_open_link_identity("you")
 	else:
+		if page_id=="CLUBS": set_meta("club_focus_tag","")
 		_show_page(page_id)
 
 func _faceit_can_resume() -> bool:
@@ -1591,7 +1594,7 @@ func _open_retired_archive(archive: ItemList) -> void:
 
 
 func _build_pro_scene() -> void:
-	_add_page_header("HLTV / ПРОФЕССИОНАЛЬНАЯ СЦЕНА", "Профессиональная сцена", "Команды, матчи, турниры и карьера")
+	_add_page_header("HLTV / COUNTER-STRIKE 2", "Профессиональная сцена", "Каталог команд · рейтинги · турниры · новости игрового мира")
 	# Ranking, statistics, market and calendar have permanent HLTV sidebar links.
 	# Avoid repeating the same navigation above every tier.
 	_section_bar("PRO_SCENE",[["T3","Тир-3","Tier 3"],["T2","Тир-2","Tier 2"],["T1","Тир-1","Tier 1"],["MIXES","Миксы","Mixes"],["NEWS","Новости","News"],["GENERATIONS","Поколения","Generations"]],"T3")
@@ -1600,7 +1603,8 @@ func _build_pro_scene() -> void:
 	var news_page := _section_content("NEWS")
 	var generations_page := _section_content("GENERATIONS")
 	var generations := Generations.state(career)
-	var generations_card := _card(generations_page,"PLAYER GENERATIONS","CAREER DEBUTS AND RETIREMENTS",0)
+	HLTVScene.heading(self,generations_page,"Поколения игроков","Дебюты и завершение карьеры")
+	var generations_card := HLTVScene.block(generations_page,HLTVScene.DARK)
 	_career_line(generations_card,"%s: %d · %s: %d" % [_t("RETIRED"),int(generations["retired_count"]),_t("NEW PLAYERS"),int(generations["newcomers"])],true)
 	var generation_news := InterfaceUI.bounded_list(generations_card,130,"GenerationNewsList")
 	for event in generations["news"].slice(0,10):
@@ -1635,51 +1639,18 @@ func _build_pro_scene() -> void:
 		archive_nav.add_child(next)
 		search.text_changed.connect(_fill_retired_archive.bind(archive,open_archive))
 		_fill_retired_archive("", archive,open_archive)
-	var current_elo := int(career.get("elo", 650))
+	var current_elo := int(career.get("elo",650))
 	var scene_data: Array[Dictionary] = LivingWorld.scene(career)
-
-	for tier_data in scene_data:
-		var tier_name: String = str(tier_data["tier"])
-		var threshold: int = int(tier_data["threshold"])
-		var unlocked: bool = current_elo >= threshold
-		var tier_card := _card(tier_pages[tier_name], tier_name + "  /  " + str(tier_data["subtitle"]), "%d ELO TO ENTER" % threshold, 0)
-		tier_card.add_child(_badge("ACCESS GRANTED" if unlocked else "LOCKED", ACCENT_DARK if unlocked else PANEL_ALT, ACCENT if unlocked else FAINT))
-		var teams: Array=tier_data["teams"]
-		if teams.is_empty():
-			continue
-		var picker := OptionButton.new()
-		picker.name="SceneTeamPicker_"+tier_name
-		var key := "scene_team_"+tier_name
-		var selected := clampi(int(get_meta(key,0)),0,teams.size()-1)
-		for club in teams:
-			picker.add_item(str(club["name"]))
-		picker.select(selected)
-		picker.item_selected.connect(func(index: int): set_meta(key,index); _show_page("SCENE"))
-		tier_card.add_child(picker)
-		for team in [teams[selected]]:
-			var team_row := HBoxContainer.new()
-			team_row.add_child(VisualAssets.view(VisualAssets.logo(str(team["tag"])), Vector2(36, 36)))
-			team_row.add_child(_label(str(team["tag"]), 11, ACCENT if unlocked else MUTED, true))
-			var team_spacer := Control.new()
-			team_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			team_row.add_child(team_spacer)
-			var team_name := _label(str(team["name"]), 10, TEXT, true)
-			team_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-			team_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			team_row.add_child(team_name)
-			tier_card.add_child(team_row)
-			tier_card.add_child(_label(_t("STAR  /  %s     TEAM RATING  %d") % [str(team["star"]), int(team["rating"])], 9, MUTED, false))
-			var roster_flow := HFlowContainer.new()
-			tier_card.add_child(roster_flow)
-			var contract: Dictionary = ContractData.state(career)["contract"]
-			var own_club: bool = str(contract.get("tag", "")) == str(team["tag"]) and int(ContractData.state(career)["bench_since"]) == 0
-			for member in ProCareer.lineup(career,team,own_club):
-				roster_flow.add_child(_profile_button(str(member["id"]),AgeUI.append_caption(str(member["name"]),FaceitWorld.profile(career,str(member["id"])),int(career.get("day",1)),ui_language),24,0))
-			tier_card.add_child(_button("Открыть команду",Callable(self,"_open_club_page").bind(str(team["tag"])),false))
-			_add_rule(tier_card)
-
+	var rankings: Array = Tournaments.rankings(career)
+	var ranks: Dictionary = HLTVScene.rank_index(rankings)
 	var life := LivingWorld.ensure(career)
-	var feed := _card(news_page, "LIVING WORLD", "INDEPENDENT CAREERS / WORLD NEWS", 0)
+	for tier_data in scene_data:
+		var tier_name := str(tier_data["tier"])
+		if tier_pages.has(tier_name):
+			HLTVScene.tier_page(self,tier_pages[tier_name],tier_data,current_elo,rankings,ranks,life)
+
+	HLTVScene.heading(self,news_page,"Новости Counter-Strike")
+	var feed := HLTVScene.block(news_page,HLTVScene.DARK)
 	_career_line(feed, _t("%d amateur teams  ·  %d signings  ·  %d teams formed  ·  %d disbanded") % [life["mixes"].size(), int(life["transfers"]), int(life["created"]), int(life["disbanded"])], true)
 	feed.add_child(_button("ADVANCE TO NEXT MORNING", Callable(self, "_living_day"), false))
 	var news_rows := InterfaceUI.bounded_list(feed,235,"SceneNewsList")
@@ -1687,7 +1658,8 @@ func _build_pro_scene() -> void:
 		_career_line(news_rows, _t("DAY %d  ·  %s") % [int(event["day"]), InterfaceUI.event_text(str(event["text"]),ui_language)])
 	if life["events"].is_empty():
 		_career_line(feed, "World events will appear as the career calendar advances.")
-	var mixes := _card(mix_page, "AMATEUR TEAMS", "PLAYER-CREATED MIXES", 0)
+	HLTVScene.heading(self,mix_page,"Любительские команды")
+	var mixes := HLTVScene.block(mix_page,HLTVScene.DARK)
 	var mix_rows := InterfaceUI.bounded_list(mixes,280,"SceneMixList")
 	for id in life["mixes"]:
 		var mix: Dictionary = life["mixes"][id]

@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Cups = preload("res://scripts/tournaments.gd")
+const HLTVScene = preload("res://scripts/hltv_scene_ui.gd")
 const Market = preload("res://scripts/club_market.gd")
 const Pro = preload("res://scripts/pro_career.gd")
 const Contract = preload("res://scripts/career_contract_data.gd")
@@ -19,7 +20,7 @@ const Roles = preload("res://scripts/role_choice.gd")
 const AMBER := Color("#ffc36b")
 const ICE := Color("#9ad5ee")
 const INK := Color("#edf4fb")
-const NIGHT := Color("#111e2b")
+const NIGHT := Color("#26333f")
 static var _display_font: SystemFont
 
 # Compact, self-contained club surfaces; existing shared page theme remains
@@ -44,7 +45,7 @@ static func card(parent: Control,tint: Color,fill: Color=NIGHT,padding: int=8) -
 	var panel:=PanelContainer.new()
 	panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	panel.clip_contents=true
-	var skin:=UI.surface(fill,tint.darkened(0.48),8)
+	var skin:=UI.surface(fill,Color("#394957"),2)
 	skin.border_width_left=2
 	skin.content_margin_left=padding
 	skin.content_margin_right=padding
@@ -201,10 +202,14 @@ static func build(ui) -> void:
 	if rankings.is_empty():
 		line(ui,ui.page_container,"Нет доступных команд")
 		return
-	var selected: Dictionary = rankings[0]
 	var wanted := str(ui.get_meta("club_focus_tag",""))
+	if wanted.is_empty():
+		HLTVScene.ranking_page(ui,ui.page_container,rankings)
+		return
+	var selected: Dictionary = rankings[0]
 	var tags: Array[String] = []
 	var toolbar: BoxContainer=D.row(ui.page_container,true,5)
+	toolbar.add_child(ui._button("‹ Рейтинг",Callable(ui,"_open_career_page").bind("CLUBS"),false))
 	var picker := OptionButton.new()
 	picker.name = "ClubHubPicker"
 	picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
