@@ -185,7 +185,7 @@ func configure(data: Array, context: Dictionary) -> void:
 	player.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	for col in [["РОЛЬ",74],["LVL",34],["ELO",66],["ДО ЛИД.",74],["± ELO",56],["ИГРЫ",44],["W/L",72],["ADR",56],["AVG K",60],["K/D",54]]:
 		txt(header,col[0],12,MUTED,col[1],true)
-	body=vbox(grid,2)
+	body=vbox(grid,1)
 	counter=txt(table,"",13,MUTED)
 	pager=hbox(table,5)
 	rail_scroll = ScrollContainer.new()
@@ -240,8 +240,8 @@ func configure(data: Array, context: Dictionary) -> void:
 	adapt()
 func adapt() -> void:
 	if not ready_layout: return
-	rail_scroll.visible=size.x>=1280.0
-	var next := 20 if float(season.get("viewport_height",size.y))>=1000.0 else 10
+	rail_scroll.visible=size.x>=1360.0
+	var next := 20 if (get_viewport_rect().size.y if bool(season.get("embedded",false)) else size.y)>=1000.0 else 10
 	var first := page*per_page
 	per_page=next
 	page=floori(float(first)/per_page)
@@ -279,7 +279,7 @@ func render_page() -> void:
 		var skin_box := skin(Color("#29221d") if rank<=3 else Color("#201b18") if own else Color("#222222") if i%2==0 else SURFACE,ORANGE if own else Color("#292929"),4,0)
 		if rank<=3 and not own: skin_box.border_color=medal(rank).darkened(0.35)
 		frame.add_theme_stylebox_override("panel",skin_box)
-		frame.custom_minimum_size.y=34
+		frame.custom_minimum_size.y=32
 		body.add_child(frame)
 		var r := hbox(frame,6)
 		txt(r,"#%03d"%rank,14,medal(rank),46,true)
