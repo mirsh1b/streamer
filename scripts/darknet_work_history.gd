@@ -110,11 +110,9 @@ static func wants_work(c: Dictionary,id: String,day: int,minute: int) -> bool:
 	if id.is_empty() or day<1 or minute>=1440: return false
 	var lead:=str(s.get("npc_helpers",{}).get(id,id))
 	var a: Dictionary=jobs.get(lead,{})
-	if a.is_empty():
-		var human: Dictionary=s.get("active",{})
-		if str(human.get("helper",""))!=id: return false
-		a=human
-		lead="you"
+	# A human partnership is not permission to start autonomous paid work.
+	# The player must actually invite the helper; ordinary leisure remains.
+	if a.is_empty(): return false
 	# Legacy records may lack the helper field, but an explicit mismatch
 	# means the cached helper index is stale.
 	if id!=lead and a.has("helper") and str(a["helper"])!=id: return false
@@ -130,7 +128,7 @@ static func wants_work(c: Dictionary,id: String,day: int,minute: int) -> bool:
 	# The daily fallback has no exact start time; keep the old unplanned
 	# contract behavior, but never override an explicitly empty plan.
 	if minute<0: return true
-	# Legacy contracts and manual human invitations use their old intent until planned.
+	# Legacy NPC contracts use their old intent until planned.
 	# Same deterministic intent for a pair. Availability, sleep, work shifts,
 	# club events, fatigue and all daily/weekly limits remain normal queue gates.
 	return posmod(hash(str(a.get("id",lead))+"/work/"+str(day)+"/"+str(floori(float(minute)/15.0))),100)<65
@@ -266,6 +264,23 @@ static func _slots(person: Dictionary,day: int,c: Dictionary={},from_minute: int
 	# Subtract only actual and expected occupied time, not entire match days.
 	if not c.is_empty() and activity.Injuries.blocked(person,day): return []
 	return Shift.slots_in_windows(activity.forecast_ranked_windows(person,day,from_minute,c))
+
+# Forecast actual free hours without committing an appointment, advancing
+# the calendar or copying the whole career. Each row is a real contiguous
+# ranked window. The user decides whether to play in one of these windows.
+static func helper_windows(person: Dictionary,contract: Dictionary,day: int,minute: int,c: Dictionary={},days: int=3) -> Array:
+	var result: Array=[]
+	if person.is_empty() or int(contract.get("ready_day",0))>0: return result
+	var p:=person.duplicate()
+	for key in ["npc_activity","condition"]:
+		if p.get(key) is Dictionary: p[key]=p[key].duplicate(true)
+	var stop:=mini(day+clampi(days,1,7),int(contract.get("deadline",day))+1)
+	for at in range(day,stop):
+		var from_minute:=minute if at==day else 0
+		var slots:=_slots(p,at,c,from_minute)
+		var plan:=Shift.intensive(str(contract.get("id",""))+"/helper-preview",at,slots,[],false,from_minute,work_budget(contract,at))
+		result.append({"day":at,"windows":plan["windows"],"minutes":plan["planned_minutes"]})
+	return result
 
 # A pair needs sustainable common hours, not merely one overlapping session.
 # Use the same calendar windows and sustainable work time as solo play.

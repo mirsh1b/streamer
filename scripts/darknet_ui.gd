@@ -578,8 +578,12 @@ func _service_action(kind: String, token: String = "") -> void:
 	if kind=="release_duo" and ok and not old_helper.is_empty():
 		var rules=load("res://scripts/faceit_rules.gd")
 		if not str(rules.party_reason(c,old_helper)).is_empty(): host.party_ids.erase(old_helper)
+	if kind=="rebind_duo":
+		notice="Аккаунт напарника обновлён. Исполнитель и доли прежние; пригласи новый слот." if ok else "Смена недоступна: проверь рейтинг, занятость и аккаунт."
+		if ok and not old_helper.is_empty(): host.party_ids.erase(old_helper)
 	if kind in ["invite_duo","duo"]:
-		notice="Напарник принял условия. Собери пати во вкладке парного буста." if ok else "Исполнитель отказался от этой выплаты или недоступен. Повторное предложение в тот же день не изменит решение."
+		var decision:=Service.Duo.decision(Service.state(c)["active"],Accounts.owner_id(token),int(c.get("day",1)))
+		notice="Напарник принял условия. Собери пати во вкладке парного буста." if ok else ("Напарник отказался. Решение сохранено до завтра." if decision=="DECLINED" else "Предложение недоступно или не удалось сохранить решение.")
 	if ok:
 		if old_slot!=Accounts.active_id(c) or old_uid!=Trade.slot_uid(c,"you",Accounts.active_id(c)):
 			if host.has_method("_reset_faceit_account_view"): host._reset_faceit_account_view(not Accounts.signed_in(c))
@@ -900,8 +904,17 @@ func _duo_work() -> void:
 			var release:=_button(paired,"Отказаться от партнёрства до первого матча",_confirm_duo_release)
 			release.name="DarknetDuoRelease"
 			release.disabled=int(active.get("completed_maps",0))>0 or progress.get("status")!="ACTIVE" or Service.actual_busy(c,partner)
-			if not account.is_empty() and absi(int(account["elo"])-int(progress.get("elo",active["start"])))>Service.Duo.MAX_GAP:
-				_label(paired,"Разница ELO сейчас слишком велика для парной очереди.",13,AMBER)
+			if not account.is_empty():
+				var gap:=absi(int(account["elo"])-int(progress.get("elo",active["start"])))
+				_label(paired,"Разница рейтингов: %d / %d ELO"%[gap,Service.Duo.MAX_GAP],13,GREEN if gap<=Service.Duo.MAX_GAP else AMBER)
+				if gap>Service.Duo.MAX_GAP and progress.get("status")=="ACTIVE":
+					_label(paired,"Парная очередь недоступна. Можно использовать другой существующий аккаунт того же исполнителя.",13,AMBER)
+					var options:=Service.helper_rebind_options(c,active,int(progress.get("elo",active["start"])))
+					for option in options:
+						var change:=_button(paired,"Согласовать аккаунт · %d ELO"%int(option["elo"]),_confirm_duo_rebind.bind(str(option["slot"]),int(option["elo"])))
+						change.disabled=Accounts.active_id(c)!=str(active["slot"]) or not Accounts.signed_in(c)
+					if options.is_empty(): _label(paired,"У напарника нет другого подходящего аккаунта. Остаётся дождаться совместимости или закрыть договор.",12,MUTED)
+				if progress.get("status")=="ACTIVE": _duo_schedule_panel(paired,active,partner,day,minute)
 		else:
 			var search:=_box(root_body)
 			_label(search,"Подбор исполнителя",20,TEXT)
@@ -916,6 +929,13 @@ func _duo_work() -> void:
 				for raw in host.party_ids:
 					if raw not in candidates and Service._can_offer_helper(c,str(raw)): candidates.push_front(str(raw))
 				_label(search,"Свободные совместимые аккаунты сейчас. Показаны репутация и фактический ELO, не скрытые навыки.",12,MUTED)
+				_button(search,"Обновить список",_render)
+				var decisions: Variant=active.get("duo_decisions",{})
+				if decisions is Dictionary and int(decisions.get("day",0))==day and decisions.get("owners",{}) is Dictionary:
+					var rejected:=0
+					for outcome in decisions.get("owners",{}).values():
+						if outcome=="DECLINED": rejected+=1
+					if rejected>0: _label(search,"Отказались сегодня: %d. Новое предложение тем же исполнителям — завтра."%rejected,12,AMBER)
 				if candidates.is_empty(): _label(search,"Сейчас нет подходящих кандидатов. Загляни позже: у каждого свой график.",14,AMBER)
 				for raw in candidates:
 					var id:=str(raw)
@@ -945,6 +965,31 @@ func _duo_work() -> void:
 		if shown>=8: break
 	if shown==0: _label(history,"Совместных завершённых договоров пока нет.",13,MUTED)
 	_label(history,"История сохраняет фактические выплаты и результаты, а не предполагаемый заработок.",12,MUTED)
+
+func _duo_schedule_panel(parent: Control,active: Dictionary,partner: String,day: int,minute: int) -> void:
+	var box:=_box(parent,BG)
+	_label(box,"БЛИЖАЙШИЕ СВОБОДНЫЕ ЧАСЫ",12,MARKET_ACCENT)
+	var rows:=Service.Work.helper_windows(Trade.person(c,partner),active,day,minute,c)
+	for row in rows:
+		var line:=_flow(box)
+		var offset:=int(row["day"])-day
+		_label(line,"Сегодня" if offset==0 else ("Завтра" if offset==1 else "День %d"%int(row["day"])),13,TEXT)
+		if row["windows"].is_empty(): _label(line,"Нет полного свободного окна",12,AMBER)
+		for window in row["windows"]:
+			var start:=int(window["start"])
+			var end:=int(window["end"])
+			_label(line,"%02d:%02d – %02d:%02d"%[start/60,start%60,end/60,end%60],13,GREEN)
+	if rows.is_empty(): _label(box,"До окончания договора нет прогнозируемых дней.",12,MUTED)
+	_label(box,"Прогноз свободного времени NPC, не бронь. Сон, работа, матчи и внезапные дела могут изменить доступность.",12,MUTED)
+
+func _confirm_duo_rebind(slot: String,elo: int) -> void:
+	var dialog:=ConfirmationDialog.new()
+	dialog.title="Согласовать другой аккаунт?"
+	dialog.dialog_text="Напарник использует свой существующий аккаунт с %d ELO. Сумма, срок, заработанный прогресс и доли не изменятся."%elo
+	add_child(dialog)
+	dialog.confirmed.connect(func():dialog.queue_free();_service_action("rebind_duo",slot))
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.popup_centered(Vector2i(430,190))
 
 func _confirm_duo_release() -> void:
 	var dialog:=ConfirmationDialog.new()

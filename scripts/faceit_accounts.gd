@@ -497,7 +497,7 @@ static func _create_npc(c: Dictionary, p: Dictionary, rng: RandomNumberGenerator
 		return false
 	var owner_key := str(p["id"])
 	var services: Dictionary=c.get("darknet_service",{})
-	if str(services.get("active",{}).get("client",""))==owner_key or services.get("npc_clients",{}).has(owner_key) or services.get("npc_active",{}).has(owner_key) or services.get("npc_helpers",{}).has(owner_key): return false
+	if owner_key in [str(services.get("active",{}).get("client","")),str(services.get("active",{}).get("helper",""))] or services.get("npc_clients",{}).has(owner_key) or services.get("npc_active",{}).has(owner_key) or services.get("npc_helpers",{}).has(owner_key): return false
 	if Special.is_identity(owner_key): return false
 	if not established and not Registration.can_pay(c, owner_key):
 		return false
@@ -634,7 +634,7 @@ static func npc_profile(c: Dictionary, id: String) -> Dictionary:
 		if not service.Policy.is_boost(active): return {}
 		var helper:=str(active.get("helper",""))
 		if not helper.is_empty():
-			if moderation.banned(c,helper,day) or service.worker_tier(c,owner(c,helper))=="T1": return {}
+			if not service._partner_valid(c,active) or moderation.banned(c,helper,day) or moderation.banned(c,str(active.get("helper_account",helper)),day) or service.worker_tier(c,owner(c,helper))=="T1": return {}
 			view["darknet_duo_partner"]=str(active.get("helper_account",helper))
 	return view
 

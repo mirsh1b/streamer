@@ -1104,6 +1104,9 @@ static func _rebind_helper(c: Dictionary,active: Dictionary,executor: String,slo
 static func rebind_player_helper(c: Dictionary,slot: String) -> bool:
 	var active: Dictionary=state(c)["active"]
 	if active.is_empty() or progress(c).get("status")!="ACTIVE" or Accounts.active_id(c)!=str(active["slot"]) or not Accounts.signed_in(c): return false
+	var owner:=str(active.get("helper",""))
+	var current:=helper_account(c,owner,str(active.get("helper_account",owner)))
+	if current.is_empty() or absi(int(current["elo"])-int(c.get("elo",650)))<=Duo.MAX_GAP: return false
 	var rules=load("res://scripts/faceit_rules.gd")
 	if not bool(rules.can_message(c,slot)): return false
 	return _rebind_helper(c,active,"you",slot)
