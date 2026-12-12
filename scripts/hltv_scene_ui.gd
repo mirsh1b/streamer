@@ -7,6 +7,8 @@ const D = preload("res://scripts/cyber_design.gd")
 const Art = preload("res://scripts/visual_assets.gd")
 const Pro = preload("res://scripts/pro_career.gd")
 const Contract = preload("res://scripts/career_contract_data.gd")
+const Stats = preload("res://scripts/pro_stats.gd")
+const Calendar = preload("res://scripts/career_calendar.gd")
 const INK := Color("#e6edf5")
 const MUTED := Color("#a1afbf")
 const BLUE := Color("#91b9e8")
@@ -301,6 +303,56 @@ static func directory(ui,parent: Control,source: Array,ranks: Dictionary,filter_
 	next.pressed.connect(_turn.bind(1,ui,list,teams,ranks,state,counter,previous,next))
 	_render(ui,list,teams,ranks,state,counter,previous,next)
 
+# Cache a small set of validated official results, not full scoreboards.
+# Refresh only when the archive changes or the world moves to a new day.
+static func recent_results(ui) -> Array:
+	var archive: Variant=ui.career.get("pro_stats",{})
+	var raw: Dictionary=archive if archive is Dictionary else {}
+	var maps: Variant=raw.get("maps",[])
+	var revision := [int(ui.career.get("day",1)),int(raw.get("serial",0)),maps.size() if maps is Array else 0]
+	if ui.get_meta("hltv_results_revision",[])==revision:
+		return ui.get_meta("hltv_results_preview",[])
+	var results := Stats.filtered(ui.career)
+	results.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+		if int(a["day"])!=int(b["day"]): return int(a["day"])>int(b["day"])
+		return int(a["id"])>int(b["id"]))
+	var preview: Array=[]
+	for m in results.slice(0,5):
+		preview.append({"id":m["id"],"day":m["day"],"a":m["a"],"b":m["b"],"score_a":m["score_a"],"score_b":m["score_b"],"map":m["map"]})
+	ui.set_meta("hltv_results_revision",revision)
+	ui.set_meta("hltv_results_preview",preview)
+	return preview
+
+static func open_results(ui,match_id: int=0) -> void:
+	ui.set_meta("hltv_pending_match",match_id)
+	ui._open_career_page("PRO_STATS")
+	if ui.has_meta("hltv_pending_match"): ui.remove_meta("hltv_pending_match")
+
+static func result_preview(ui,parent: Control) -> void:
+	heading(ui,parent,"ПОСЛЕДНИЕ РЕЗУЛЬТАТЫ")
+	var box := block(parent,DARK)
+	var results := recent_results(ui)
+	for m in results:
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation",4)
+		box.add_child(line)
+		var home := Art.view(Art.logo(str(m["a"])),Vector2(24,24))
+		home.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		line.add_child(home)
+		var score := link(ui,line,"%s  %d:%d  %s"%[m["a"],m["score_a"],m["score_b"],m["b"]],open_results.bind(ui,int(m["id"])),true)
+		score.name="HLTVRecentResult_"+str(m["id"])
+		score.custom_minimum_size.y=34
+		score.tooltip_text="%s · %s · Открыть протокол"%[Calendar.date_text(int(m["day"])),str(m["map"])]
+		var away := Art.view(Art.logo(str(m["b"])),Vector2(24,24))
+		away.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		line.add_child(away)
+		var detail := text(ui,box,"%s · %s"%[Calendar.date_text(int(m["day"])),str(m["map"])],11,MUTED)
+		detail.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	if results.is_empty():
+		var empty := text(ui,box,"Нет сыгранных официальных карт",12,MUTED)
+		empty.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	link(ui,box,"Все результаты →",open_results.bind(ui,0),true)
+
 static func sidebar(ui,parent: Control,rankings: Array,life: Dictionary) -> void:
 	heading(ui,parent,"МИРОВОЙ РЕЙТИНГ")
 	var box := block(parent,DARK)
@@ -310,10 +362,11 @@ static func sidebar(ui,parent: Control,rankings: Array,life: Dictionary) -> void
 		b.expand_icon=true
 		b.add_theme_constant_override("icon_max_width",24)
 	link(ui,box,"Весь рейтинг →",Callable(ui,"_open_career_page").bind("CLUBS"),true)
+	result_preview(ui,parent)
 	heading(ui,parent,"ПОСЛЕДНИЕ НОВОСТИ")
 	var news := block(parent,DARK)
 	for event in life.get("events",[]).slice(0,5):
-		text(ui,news,"День %d"%int(event.get("day",0)),11,BLUE,true)
+		text(ui,news,Calendar.date_text(maxi(1,int(event.get("day",1)))),11,BLUE,true)
 		var title := text(ui,news,UI.event_text(str(event.get("text","")),ui.ui_language),13,INK)
 		title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		news.add_child(HSeparator.new())

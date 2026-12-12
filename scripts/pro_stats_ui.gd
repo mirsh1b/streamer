@@ -143,6 +143,18 @@ static func build(ui) -> void:
 	root.name = "ProStatisticsPortal"
 	_hero(ui,root)
 	var opts := {"days":0,"tier":"","map":"","event":"","team":"","min":1,"query":"","sort":"rating","page":0,"view":"players","player":"","match":0,"expanded":false,"player_tab":"overview","back":[],"group":"","group_key":"","history_days":0,"history_map":"","history_outcome":"","history_order":"date","player_name":""}
+	# Automatic world-clock refresh must preserve filters, match details and back stack.
+	if bool(ui.get("live_page_refreshing")):
+		var saved: Variant=ui.get_meta("hltv_statistics_view_state",{})
+		if saved is Dictionary: opts.merge(saved,true)
+	ui.set_meta("hltv_statistics_view_state",opts)
+	var pending_match := int(ui.get_meta("hltv_pending_match",-1))
+	if ui.has_meta("hltv_pending_match"):
+		ui.remove_meta("hltv_pending_match")
+		if pending_match>=0:
+			opts["view"]="results"
+			opts["page"]=0
+			opts["back"]=[]
 	var tabs := HFlowContainer.new()
 	tabs.add_theme_constant_override("h_separation",8)
 	tabs.add_theme_constant_override("v_separation",8)
@@ -197,6 +209,8 @@ static func build(ui) -> void:
 	var search := LineEdit.new()
 	search.name = "HLTVSearch"
 	search.placeholder_text = "Поиск игрока"
+	search.text=str(opts.get("query",""))
+	search.clear_button_enabled=true
 	search.custom_minimum_size = Vector2(220,40)
 	search.add_theme_font_size_override("font_size",14)
 	search.add_theme_stylebox_override("normal",ui._make_style(Color("#182532"),LINE,4))
@@ -208,7 +222,10 @@ static func build(ui) -> void:
 	var find_button := _action(ui,"НАЙТИ",func(): _search(search.text,ui,body,opts))
 	find_button.custom_minimum_size.x=72
 	filters.add_child(find_button)
-	_render(ui,body,opts)
+	if pending_match>0:
+		_enter(ui,body,opts,"match",{"match":pending_match})
+	else:
+		_render(ui,body,opts)
 
 static func _action(ui,title: String,callback: Callable,primary: bool = false) -> Button:
 	var b: Button = ui._button(title,callback,primary)
