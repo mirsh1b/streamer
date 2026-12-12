@@ -139,7 +139,8 @@ def main():
     manifest.update(round=sha(round_data), round_cpu=sha(cpu_round), cuda_experimental=True,
                     cuda_qualified=args.qualified, cuda_arch=args.arch,
                     cuda_min_driver=min_driver,
-                    cuda_default_mode="off" if args.default_off else "auto")
+                    cuda_default_mode="off" if args.default_off else "auto",
+                    wave_source_sha256=sha(raw), wave_sha256=sha(wave_source.encode("utf-8")))
     output.mkdir(parents=True, exist_ok=False)
     (output / "core.bin").write_bytes(core)
     (output / "round.bin").write_bytes(round_data)
@@ -149,6 +150,8 @@ def main():
     wave.mkdir()
     gd = wave / "match_simulator_wave.gd"
     gd.write_text(wave_source, encoding="utf-8", newline="\n")
+    # Raw UTF-8 companion survives Godot export, where .gd becomes .gdc.
+    (wave / "match_simulator_wave.txt").write_bytes(gd.read_bytes())
     (wave / "wave_manifest.json").write_text(json.dumps({
         "source_sha256": sha(raw), "wave_sha256": sha(gd.read_bytes())
     }, indent=2)+"\n", encoding="utf-8")

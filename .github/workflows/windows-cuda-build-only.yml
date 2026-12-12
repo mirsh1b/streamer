@@ -135,7 +135,10 @@ jobs:
           foreach ($name in @('core.bin','round.bin','round_cpu.bin','manifest.json')) {
             Copy-Item "$payload/$name" "generated/native_runtime/$name" -Force
           }
-          # The source-only wave runner is separately included in the payload.
+          # Embed the exact generated wave source and its integrity record.
+          New-Item -ItemType Directory -Force "generated/cuda_runtime" | Out-Null
+          Copy-Item "$payload/wave/match_simulator_wave.txt" "generated/cuda_runtime/match_simulator_wave.txt" -Force
+          Copy-Item "$payload/wave/wave_manifest.json" "generated/cuda_runtime/wave_manifest.json" -Force
           $dest = "$env:RUNNER_TEMP/nr-cuda-export"
           New-Item -ItemType Directory -Force $dest | Out-Null
           & $env:NR_GODOT --headless --path . --editor --import --quit 2>&1 | Tee-Object "$dest/import.log"

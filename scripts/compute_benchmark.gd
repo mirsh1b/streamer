@@ -4,7 +4,9 @@ extends RefCounted
 const Cuda = preload("res://scripts/cuda_hybrid.gd")
 const Scheduler = preload("res://scripts/compute_scheduler.gd")
 const NATIVE := &"NRNativeRoundV1"
-const BATCH := 64
+const FACEIT_BATCH := 256
+const DM_BATCH := 64
+var batch_size := FACEIT_BATCH
 const WARM_US := 2000000
 const SAMPLE_US := 12000000
 var fixtures: Array = []
@@ -61,6 +63,7 @@ func cpu_slot(i: int) -> void:
 
 func prepare(k: int) -> bool:
 	kind=k
+	batch_size=FACEIT_BATCH if k==0 else DM_BATCH
 	fixtures.clear()
 	references.clear()
 	var digest := HashingContext.new()
@@ -68,7 +71,7 @@ func prepare(k: int) -> bool:
 	var gen := RandomNumberGenerator.new()
 	gen.seed=44313+k
 	var rng := RandomNumberGenerator.new()
-	for i in range(BATCH):
+	for i in range(batch_size):
 		rng.seed=8832+i+k*1000
 		var data := fixture(i,gen) if k==0 else dm_fixture(i,gen)
 		var job := {"input":data,"state":rng.state}
@@ -83,14 +86,17 @@ func prepare(k: int) -> bool:
 func wave(hybrid: bool) -> Dictionary:
 	var start := Time.get_ticks_usec()
 	var candidates: Array=[]
-	if hybrid: candidates=Cuda.offer_wave(kind,fixtures)
+	if hybrid:
+		var capacity := Cuda.wave_capacity(kind)
+		for offset in range(0,batch_size,capacity):
+			candidates.append_array(Cuda.offer_wave(kind,fixtures.slice(offset,mini(offset+capacity,batch_size))))
 	output=[]
-	output.resize(BATCH)
+	output.resize(batch_size)
 	var missing: Array[int]=[]
 	var accepted:=0
 	var mismatch:=0
-	for i in range(BATCH):
-		var candidate: Dictionary=candidates[i] if candidates.size()==BATCH else {}
+	for i in range(batch_size):
+		var candidate: Dictionary=candidates[i] if candidates.size()==batch_size else {}
 		if candidate.is_empty():
 			missing.append(i)
 		else:
@@ -98,8 +104,12 @@ func wave(hybrid: bool) -> Dictionary:
 			if candidate["trace"]!=references[i]["trace"] or int(candidate["state"])!=int(references[i]["next"]):
 				mismatch+=1
 				Cuda.reject(kind)
-	var task := func(index: int): cpu_slot(missing[index])
-	Scheduler.run_sync(task,missing.size(),workers,Scheduler.WORLD,"FTL benchmark")
+	var groups := mini(missing.size(),workers)
+	if groups>0:
+		var chunk := ceili(float(missing.size())/float(groups))
+		var task := func(group: int):
+			for index in range(group*chunk,mini((group+1)*chunk,missing.size())): cpu_slot(missing[index])
+		Scheduler.run_sync(task,groups,groups,Scheduler.WORLD,"FTL benchmark")
 	var observe: Array=[]
 	for i in missing:
 		var result: Dictionary=output[i] if output[i] is Dictionary else {}
@@ -107,7 +117,10 @@ func wave(hybrid: bool) -> Dictionary:
 			mismatch+=1
 		elif hybrid:
 			observe.append(result)
-	if hybrid and not observe.is_empty(): Cuda.observe_wave(kind,observe)
+	if hybrid and observe.size()==batch_size:
+		var capacity := Cuda.wave_capacity(kind)
+		for offset in range(0,batch_size,capacity):
+			Cuda.observe_wave(kind,observe.slice(offset,mini(offset+capacity,batch_size)))
 	return {"us":maxi(1,Time.get_ticks_usec()-start),"accepted":accepted,"mismatch":mismatch}
 
 func publish(data: Dictionary) -> void:
@@ -156,7 +169,7 @@ func sample(k: int,hybrid: bool,completed: Dictionary) -> Dictionary:
 	var events:=0
 	while duration<SAMPLE_US:
 		var result:=wave(hybrid)
-		jobs+=BATCH
+		jobs+=batch_size
 		events+=events_per_wave
 		gpu_jobs+=int(result["accepted"])
 		mismatch+=int(result["mismatch"])
@@ -170,7 +183,7 @@ func sample(k: int,hybrid: bool,completed: Dictionary) -> Dictionary:
 	latencies.sort()
 	var metrics:=Cuda.metrics() if hybrid else {}
 	var counters: Dictionary=metrics.get("faceit" if k==0 else "dm",{})
-	return {"reference_sha256":reference_digest,"jobs":jobs,"seconds":duration/1000000.0,"per_second":jobs*1000000.0/maxi(1,duration),"events_per_second":events*1000000.0/maxi(1,duration),"gpu_jobs":gpu_jobs,"gpu_share":float(gpu_jobs)/maxi(1,jobs),"p95_ms":latencies[mini(latencies.size()-1,floori(latencies.size()*0.95))]/1000.0,"mismatch":mismatch+int(counters.get("mismatch",0)),"shadow_matched":int(counters.get("matched",0)),"quarantined":bool(counters.get("quarantined",0))}
+	return {"reference_sha256":reference_digest,"batch_size":batch_size,"cuda_wave_capacity":Cuda.wave_capacity(kind) if hybrid else 0,"jobs":jobs,"seconds":duration/1000000.0,"per_second":jobs*1000000.0/maxi(1,duration),"events_per_second":events*1000000.0/maxi(1,duration),"gpu_jobs":gpu_jobs,"gpu_share":float(gpu_jobs)/maxi(1,jobs),"p95_ms":latencies[mini(latencies.size()-1,floori(latencies.size()*0.95))]/1000.0,"mismatch":mismatch+int(counters.get("mismatch",0)),"shadow_matched":int(counters.get("matched",0)),"quarantined":bool(counters.get("quarantined",0))}
 
 func run(request: String,path: String) -> int:
 	mode=request

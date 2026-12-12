@@ -83,6 +83,9 @@ func _init() -> void:
 
 func _ready() -> void:
 	Cuda.initialize()
+	if Cuda.mode!=0:
+		var waves: Script=load("res://scripts/cuda_match_wave.gd")
+		if waves!=null: waves.prime()
 	set_process(Cuda.mode!=0)
 	if Cuda.mode!=0:
 		process_mode=Node.PROCESS_MODE_ALWAYS

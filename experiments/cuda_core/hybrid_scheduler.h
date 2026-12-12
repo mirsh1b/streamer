@@ -23,7 +23,11 @@ NR_CUDA_API int nr_hybrid_observe(int kind,const double* input,int input_len,uin
  */
 NR_CUDA_API int nr_hybrid_offer(int kind,const double* input,int input_len,uint64_t state,
     double* out,int capacity,int* length,uint64_t* next_state);
-/* Wave ABI: 1..64 independent jobs, FACEIT input stride 934/output 384;
+/* Explicit FACEIT waves can use 256 slots. DM stays at 64; its event
+ * budget and renderer deadline are unchanged. */
+#define NR_CUDA_FACEIT_WAVE_MAX 256
+#define NR_CUDA_DM_WAVE_MAX 64
+/* Wave ABI: FACEIT input stride 934/output 384;
  * DM input stride 516/output 4416. Each actual length is supplied separately.
  * offer_wave returns number accepted; zero length per slot means CPU fallback.
  * Observe only CPU-authored results, with no side effect on simulation.

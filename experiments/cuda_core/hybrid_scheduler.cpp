@@ -22,7 +22,8 @@
 namespace {
 using Clock=std::chrono::steady_clock;
 using Micros=std::chrono::microseconds;
-constexpr int MAX_QUEUE=256, MAX_BATCH=64, FACE_IN=934, FACE_OUT=384, DM_IN=516, DM_OUT=4416;
+constexpr int MAX_QUEUE=768, MAX_BATCH=NR_CUDA_FACEIT_WAVE_MAX, FACE_IN=934, FACE_OUT=384, DM_IN=516, DM_OUT=4416;
+constexpr int batch_limit(int kind,bool wave=true){return kind==0&&wave?NR_CUDA_FACEIT_WAVE_MAX:NR_CUDA_DM_WAVE_MAX;}
 constexpr int DM_JOB_EVENTS=8192, DM_BATCH_EVENTS=131072;
 constexpr uint64_t MIN_PARITY=128;
 constexpr auto COLLECT=std::chrono::milliseconds(2);
@@ -194,7 +195,7 @@ class Scheduler {
     bool can_offer(int kind,int profile,bool ready_wave=false) const{
         const auto& c=stats_[kind];
         if(mode_!=2||stopping_||unavailable_||pressure_||c.quarantine||c.matched<MIN_PARITY)return false;
-        for(int i=kind==1&&ready_wave?2:MIN_BATCH[kind];i<=MAX_BATCH;++i)if(profitable(kind,i,ready_wave,profile))return true;
+        for(int i=kind==1&&ready_wave?2:MIN_BATCH[kind];i<=batch_limit(kind,ready_wave);++i)if(profitable(kind,i,ready_wave,profile))return true;
         return false;
     }
     static void complete(const JobPtr&j,bool ok,const double*p=nullptr,int len=0,uint64_t state=0){
@@ -343,7 +344,7 @@ class Scheduler {
                     const int profile=chosen->profile;
                     int dm_events=0;
                     auto gather=[&]{
-                        for(auto it=queue_.begin();it!=queue_.end()&&batch.size()<MAX_BATCH;){
+                        for(auto it=queue_.begin();it!=queue_.end()&&batch.size()<size_t(batch_limit(kind,wave!=0));){
                             if((*it)->kind==kind&&(*it)->shadow==shadow&&(*it)->wave==wave&&
                                (wave!=0||(*it)->profile==profile)){
                                 const int events=kind==1?int((*it)->input[1]):0;
@@ -355,7 +356,7 @@ class Scheduler {
                     gather();
                     // A complete explicit wave was admitted atomically: no collection
                     // delay and no mixing with another packet's slot order.
-                    while(wave==0&&batch.size()<MAX_BATCH&&!stopping_&&!pressure_&&Clock::now()<until){
+                    while(wave==0&&batch.size()<size_t(batch_limit(kind,false))&&!stopping_&&!pressure_&&Clock::now()<until){
                         if(shadow&&std::any_of(queue_.begin(),queue_.end(),[](const JobPtr&j){return !j->shadow;}))break;
                         work_.wait_until(g,until);gather();
                     }
@@ -444,7 +445,7 @@ public:
     int observe_wave(int kind,const double* input,const int* lengths,const uint64_t* states,
                      const double* refs,const int* ref_lengths,const uint64_t* ref_states,
                      const uint64_t* cpu_us,int count){
-        if(mode_==0||kind<0||kind>1||count<1||count>MAX_BATCH||
+        if(mode_==0||kind<0||kind>1||count<1||count>batch_limit(kind)||
            !input||!lengths||!states||!refs||!ref_lengths||!ref_states||!cpu_us)return 0;
         const int in_stride=kind==0?FACE_IN:DM_IN,out_stride=kind==0?FACE_OUT:DM_OUT;
         std::vector<JobPtr> jobs;jobs.reserve(count);
@@ -468,7 +469,7 @@ public:
     }
     int offer_wave(int kind,const double* input,const int* lengths,const uint64_t* states,int count,
                    double*out,int*out_lengths,uint64_t*next){
-        if(kind<0||kind>1||count<1||count>MAX_BATCH||!input||!lengths||!states||!out||!out_lengths||!next)return 0;
+        if(kind<0||kind>1||count<1||count>batch_limit(kind)||!input||!lengths||!states||!out||!out_lengths||!next)return 0;
         // A zero length is the explicit per-slot CPU fallback. Never publish
         // output or RNG for a slot that has not passed the CUDA validator.
         std::fill_n(out_lengths,count,0);

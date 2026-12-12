@@ -3,8 +3,8 @@
 // All Godot values are read/written on the calling thread. The scheduler only
 // receives detached numeric data, never a Variant, Object or RNG instance.
 #ifdef NR_CUDA_BRIDGE
-enum CudaOp {CUDA_MODE=0,CUDA_OFFER,CUDA_OBSERVE,CUDA_PRESSURE,CUDA_METRICS,CUDA_OFFER_WAVE,CUDA_OBSERVE_WAVE,CUDA_REJECT,CUDA_AVAILABLE};
-int cuda_ops[]={CUDA_MODE,CUDA_OFFER,CUDA_OBSERVE,CUDA_PRESSURE,CUDA_METRICS,CUDA_OFFER_WAVE,CUDA_OBSERVE_WAVE,CUDA_REJECT,CUDA_AVAILABLE};
+enum CudaOp {CUDA_MODE=0,CUDA_OFFER,CUDA_OBSERVE,CUDA_PRESSURE,CUDA_METRICS,CUDA_OFFER_WAVE,CUDA_OBSERVE_WAVE,CUDA_REJECT,CUDA_AVAILABLE,CUDA_WAVE_CAPACITY};
+int cuda_ops[]={CUDA_MODE,CUDA_OFFER,CUDA_OBSERVE,CUDA_PRESSURE,CUDA_METRICS,CUDA_OFFER_WAVE,CUDA_OBSERVE_WAVE,CUDA_REJECT,CUDA_AVAILABLE,CUDA_WAVE_CAPACITY};
 
 bool cuda_state(const double*p,uint64_t&state){
     if(!integer(p[0],0,4294967295.0)||!integer(p[1],0,4294967295.0))return false;
@@ -16,12 +16,12 @@ void cuda_state_out(double*p,uint64_t state){
 }
 // Packed waves carry no Godot objects and preserve slot order across fallback.
 void cuda_wave(int op,const double*p,int64_t n,Value&result){
-    if(n<2||!integer(p[0],0,1)||!integer(p[1],1,64))return;
+    if(n<2||!integer(p[0],0,1)||!integer(p[1],1,p[0]==0?NR_CUDA_FACEIT_WAVE_MAX:NR_CUDA_DM_WAVE_MAX))return;
     const int kind=int(p[0]), count=int(p[1]), is=kind==0?934:516, os=kind==0?384:4416;
     const bool observe=op==CUDA_OBSERVE_WAVE;
     std::vector<double> inputs(size_t(count)*is), outputs(size_t(count)*os);
-    std::array<int,64> lengths{},out_lengths{};
-    std::array<uint64_t,64> states{},next{},times{};
+    std::array<int,NR_CUDA_FACEIT_WAVE_MAX> lengths{},out_lengths{};
+    std::array<uint64_t,NR_CUDA_FACEIT_WAVE_MAX> states{},next{},times{};
     int64_t cursor=2;
     for(int i=0;i<count;++i){
         const int header=observe?7:3;
@@ -76,6 +76,10 @@ void call_cuda(void*userdata,GDExtensionClassInstancePtr,const GDExtensionConstV
     const int op=*static_cast<int*>(userdata);
     if(op==CUDA_OFFER_WAVE||op==CUDA_OBSERVE_WAVE){
         try{cuda_wave(op,p,n,result);}catch(...){/* CPU remains authoritative */}
+    }else if(op==CUDA_WAVE_CAPACITY&&n==1&&integer(p[0],0,1)){
+        if(resize(result.ptr(),1)){
+            if(double*q=f_write(result.ptr(),0))q[0]=p[0]==0?NR_CUDA_FACEIT_WAVE_MAX:NR_CUDA_DM_WAVE_MAX;
+        }
     }else if(op==CUDA_AVAILABLE&&n==1&&integer(p[0],0,1)){
         if(resize(result.ptr(),1)){
             if(double*q=f_write(result.ptr(),0))q[0]=nr_hybrid_available(int(p[0]));

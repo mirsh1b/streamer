@@ -6,9 +6,14 @@ const ComputeScheduler = preload("res://scripts/compute_scheduler.gd")
 const FACEIT := 0
 const DM := 1
 static var mode := 0
+static var faceit_wave_capacity := 64
+
+static func wave_capacity(kind: int) -> int:
+	return faceit_wave_capacity if kind==FACEIT else 64
 
 static func initialize() -> void:
 	mode=0
+	faceit_wave_capacity=64
 	if not ClassDB.class_exists(NATIVE): return
 	for method in [&"cuda_mode",&"cuda_offer",&"cuda_observe",&"cuda_pressure",&"cuda_metrics",&"cuda_offer_wave",&"cuda_observe_wave",&"cuda_reject",&"cuda_available"]:
 		if not ClassDB.class_has_method(NATIVE,method): return
@@ -18,6 +23,10 @@ static func initialize() -> void:
 	var value: Variant=ClassDB.class_call_static(NATIVE,&"cuda_mode",PackedFloat64Array([workers]))
 	if value is PackedFloat64Array and value.size()==1:
 		mode=clampi(int(value[0]),0,2)
+	if mode!=0 and ClassDB.class_has_method(NATIVE,&"cuda_wave_capacity"):
+		var cap: Variant=ClassDB.class_call_static(NATIVE,&"cuda_wave_capacity",PackedFloat64Array([FACEIT]))
+		if cap is PackedFloat64Array and cap.size()==1 and cap[0] in [64.0,128.0,256.0]:
+			faceit_wave_capacity=int(cap[0])
 
 static func available(kind: int) -> bool:
 	if mode==0: return false
@@ -92,7 +101,7 @@ static func offer_wave(kind: int,jobs: Array) -> Array:
 	var result: Array=[]
 	result.resize(jobs.size())
 	for i in range(result.size()): result[i]={}
-	if mode!=2 or jobs.is_empty() or jobs.size()>64 or OS.get_thread_caller_id()==OS.get_main_thread_id() or not available(kind): return result
+	if mode!=2 or jobs.is_empty() or jobs.size()>wave_capacity(kind) or OS.get_thread_caller_id()==OS.get_main_thread_id() or not available(kind): return result
 	var packet:=PackedFloat64Array([kind,jobs.size()])
 	for job in jobs:
 		var input: PackedFloat64Array=job["input"]
@@ -117,7 +126,7 @@ static func offer_wave(kind: int,jobs: Array) -> Array:
 	return parsed if cursor==response.size() else result
 
 static func observe_wave(kind: int,jobs: Array) -> void:
-	if jobs.is_empty() or jobs.size()>64 or not available(kind): return
+	if jobs.is_empty() or jobs.size()>wave_capacity(kind) or not available(kind): return
 	var packet:=PackedFloat64Array([kind,jobs.size()])
 	for job in jobs:
 		var input: PackedFloat64Array=job["input"]
