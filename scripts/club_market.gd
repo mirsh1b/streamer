@@ -410,7 +410,7 @@ static func _medical_cover(c: Dictionary, tag: String) -> Array:
 		for d in clubs[club_tag].get("roster",[]):
 			var id := str(d["id"])
 			assigned[id] = true
-			if index.has(id) and not _ac_excluded(index[id]) and not Injuries.blocked(index[id],day):
+			if index.has(id) and LinkConnections.npc_pro_linkable(index[id]) and not _ac_excluded(index[id]) and not Injuries.blocked(index[id],day):
 				healthy+=1
 				covered[str(d.get("role",""))]=true
 		deficits[club_tag] = maxi(0,5-healthy)
@@ -470,7 +470,7 @@ static func lineup(c: Dictionary, tag: String, human: bool, unavailable: Callabl
 			if d["role"] != role or used.has(d["id"]):
 				continue
 			var p := _profile(c,str(d["id"]))
-			if p.is_empty() or _ac_excluded(p) or Injuries.blocked(p,day) or (unavailable.is_valid() and bool(unavailable.call(p))):
+			if not LinkConnections.npc_pro_linkable(p) or _ac_excluded(p) or Injuries.blocked(p,day) or (unavailable.is_valid() and bool(unavailable.call(p))):
 				continue
 			var score := _npc_score(p,d,c)
 			if score > best_score:
@@ -489,7 +489,7 @@ static func lineup(c: Dictionary, tag: String, human: bool, unavailable: Callabl
 		for d in b.get("roster",[]):
 			if used.has(d["id"]): continue
 			var p:=_profile(c,str(d["id"]))
-			if p.is_empty() or _ac_excluded(p) or Injuries.blocked(p,day) or (unavailable.is_valid() and bool(unavailable.call(p))): continue
+			if not LinkConnections.npc_pro_linkable(p) or _ac_excluded(p) or Injuries.blocked(p,day) or (unavailable.is_valid() and bool(unavailable.call(p))): continue
 			candidates.append({"person":p,"contract":d["role"],"form":d.get("form",1.0)})
 		for pick in ClubRoles.select_cover(candidates,missing):
 			var fill: Dictionary=pick["person"].duplicate(true)
@@ -583,7 +583,7 @@ static func _find_candidate(pool: Array, role: String, tier: int, minimum: float
 	var best: Dictionary = {}
 	var score := minimum
 	for p in pool:
-		if Special.is_identity(str(p.get("id",""))) or p.has("retired_day") or bool(p.get("retired",false)) or Injuries.blocked(p,int(c.get("day",1))) or not ClubRoles.qualified(p,role) or float(p["skill"]) < [45.0,60.0,72.0][tier] or int(p.get("elo",0)) < [1400,1750,2100][tier]:
+		if Special.is_identity(str(p.get("id",""))) or not LinkConnections.npc_pro_linkable(p) or Injuries.blocked(p,int(c.get("day",1))) or not ClubRoles.qualified(p,role) or float(p["skill"]) < [45.0,60.0,72.0][tier] or int(p.get("elo",0)) < [1400,1750,2100][tier]:
 			continue
 		var rating := Roles.skill(p,role)*0.8+float(p["skill"])*0.2+Respect.selection_bonus(Respect.score(c,p,0))
 		# Scouting cannot turn a below-threshold applicant into an upgrade.
@@ -754,7 +754,7 @@ static func _market_day(c: Dictionary, day: int, index: Dictionary, tree: SceneT
 				if same_role < 2:
 					continue
 				var p: Dictionary = index.get(str(d["id"]),{})
-				if Special.is_identity(str(d.get("id",""))) or p.is_empty() or c.get("tournaments",{}).get("pending_people",{}).has(str(d["id"])) or moved_today.has(str(d["id"])) or not transfer_eligible(p,d,day,int(seller["tier"])):
+				if Special.is_identity(str(d.get("id",""))) or not LinkConnections.npc_pro_linkable(p) or c.get("tournaments",{}).get("pending_people",{}).has(str(d["id"])) or moved_today.has(str(d["id"])) or not transfer_eligible(p,d,day,int(seller["tier"])):
 					continue
 				var value := _npc_score(p,d,c)
 				var local_best := 0.0
@@ -1072,6 +1072,8 @@ static func _sync_life(c: Dictionary, s: Dictionary, day: int, known_players: Di
 	# FACEIT roster friendships must still sync in old saves that predate the
 	# Living World club ledger.
 	_sync_team_friend_links(c,s,index)
+	# Reconcile signed members even if the derived living-world ledger is absent.
+	LinkConnections.sync_pro_connections(c)
 	if life.is_empty() or not life.get("clubs", {}) is Dictionary:
 		return
 	var assigned := {}
@@ -1097,8 +1099,6 @@ static func _sync_life(c: Dictionary, s: Dictionary, day: int, known_players: Di
 		data["club_role"]=str(assigned_roles.get(id,""))
 		data["offer"] = {}
 		if old == next:
-			if not next.is_empty():
-				LinkConnections.initialize_npc(p)
 			continue
 		Chronicle.observe(p,day)
 		data["club"] = next
@@ -1109,10 +1109,6 @@ static func _sync_life(c: Dictionary, s: Dictionary, day: int, known_players: Di
 			if not academy_club.is_empty():
 				Academy.remember_report(academy_club,p,p["academy_v1"])
 				if Academy.matches(academy_club.get("academy_v1",{}),p,academy_tag): academy_club.erase("academy_v1")
-		if next.is_empty():
-			LinkConnections.release_team_auto_binding(p)
-		else:
-			LinkConnections.initialize_npc(p)
 		Chronicle.team(p,day,next)
 		data["joined"] = day
 		if not known_players.is_empty() and not bool(c.get("_world_generation_active",false)):

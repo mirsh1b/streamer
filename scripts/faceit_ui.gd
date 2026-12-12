@@ -1208,8 +1208,8 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	if not link: SocialDesign.action(invite,not joined,"INVITES")
 	invite.name = "SocialPartyAction"
 	var reason := Rules.party_invite_reason(ui.career,id)
-	invite.disabled = busy or (not joined and (status not in ["ONLINE","QUEUED FOR FACEIT"] or ui.party_ids.size() >= World.PARTY_LIMIT or not reason.is_empty()))
-	var invite_reason: String = ui._t("Finish the current activity first.") if busy else ui._t("PARTY FULL") if ui.party_ids.size()>=World.PARTY_LIMIT else ui._t("PLAYER UNAVAILABLE") if status not in ["ONLINE","QUEUED FOR FACEIT"] else ui._t(reason)
+	invite.disabled = busy or (not joined and (ui.party_ids.size() >= World.PARTY_LIMIT or not reason.is_empty()))
+	var invite_reason: String = ui._t("Finish the current activity first.") if busy else ui._t("PARTY FULL") if ui.party_ids.size()>=World.PARTY_LIMIT else ui._t("PLAYER UNAVAILABLE") if not reason.is_empty() and status not in ["ONLINE","QUEUED FOR FACEIT","PARTY"] else ui._t(reason)
 	RuntimeUI.set_button_hint(invite,invite_reason)
 	actions.add_child(invite)
 	if not joined and not reason.is_empty():

@@ -7,6 +7,7 @@ const Injuries = preload("res://scripts/player_injuries.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
 const Mail = preload("res://scripts/player_mail.gd")
 const Pro = preload("res://scripts/pro_career.gd")
+const LinkConnections = preload("res://scripts/link_faceit_connections.gd")
 const MIN_MAPS := 8
 const MIN_WINS := 5
 const MIN_TITLES := 1
@@ -81,7 +82,7 @@ static func group(c: Dictionary,key: String,day: int) -> Dictionary:
 			if not human or Injuries.blocked(c,day) or Moderation.banned(c,id,day): return {}
 			continue
 		var p:=A.owner(c,id)
-		if p.is_empty() or p.has("retired_day") or bool(p.get("retired",false)) or Injuries.blocked(p,day) or Moderation.banned(c,id,day) or market._ac_excluded(p): return {}
+		if not LinkConnections.npc_pro_linkable(p) or Injuries.blocked(p,day) or Moderation.banned(c,id,day) or market._ac_excluded(p): return {}
 		var life: Dictionary=p.get("career_life",{})
 		if not str(life.get("club","")).is_empty() or str(life.get("mix",""))!=("" if human else key): return {}
 		if int(p.get("elo",0))<1400 or float(p.get("skill",0))<45.0: return {}

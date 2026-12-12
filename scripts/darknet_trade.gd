@@ -205,6 +205,8 @@ static func _install_primary(p: Dictionary, a: Dictionary) -> void:
 	for key in ["link_reconnect_since","link_reconnect_acquired_uid","link_reconnect_auto_uid"]: p.erase(key)
 	# Replacing a primary account must never carry an old public identity link.
 	p["link_faceit_public_uid"]=""
+	p.erase("link_faceit_team_auto_uid")
+	p.erase("link_faceit_team_auto_private_uid")
 	p.erase("link_faceit_private_uid")
 	p.erase("link_disclosure")
 	p.erase("link_primary_disclosure_decisions")
@@ -297,6 +299,8 @@ static func _take(c: Dictionary, owner: String, a: Dictionary, day: int) -> void
 		p["faceit_no_account"]=true
 		for key in ["link_reconnect_since","link_reconnect_acquired_uid","link_reconnect_auto_uid"]: p.erase(key)
 		p["link_faceit_public_uid"]=""
+		p.erase("link_faceit_team_auto_uid")
+		p.erase("link_faceit_team_auto_private_uid")
 		p.erase("link_faceit_private_uid")
 		p.erase("link_disclosure")
 		p.erase("link_primary_disclosure_decisions")
@@ -535,10 +539,19 @@ static func action(c: Dictionary,kind: String,uid: String,price: int,persist: Ca
 	c.merge(staged)
 	return true
 
-static func register_npc(c: Dictionary,p: Dictionary,day: int) -> bool:
+# A legacy contracted NPC who genuinely lost a primary account can pay the
+# normal registration fee to return. This is not permission to trade a pro UID.
+static func _pro_registration_eligible(c: Dictionary,p: Dictionary,day: int) -> bool:
+	var owner := str(p.get("id",""))
+	if not LinkConsent.pro_member(c,owner) or p.has("retired_day") or bool(p.get("retired",false)) or bool(p.get("locked",false)) or bool(p.get("darknet_contract",false)) or Moderation.banned(c,owner,day): return false
+	var services: Dictionary=c.get("darknet_service",{})
+	return not owner in [str(services.get("active",{}).get("client","")),str(services.get("active",{}).get("helper",""))] and not services.get("npc_clients",{}).has(owner) and not services.get("npc_active",{}).has(owner) and not services.get("npc_helpers",{}).has(owner)
+
+static func register_npc(c: Dictionary,p: Dictionary,day: int,pro_recovery: bool=false) -> bool:
 	var owner:=str(p["id"])
 	if Accounts.aliases_for(c,owner).size()>=Accounts.LIMIT: return false
-	if not bool(p.get("faceit_no_account",false)) or not eligible(c,owner,day) or busy(c,owner) or int(Pricing.funds(c,owner)["available"])<Registration.FEE: return false
+	var allowed := _pro_registration_eligible(c,p,day) if pro_recovery else eligible(c,owner,day)
+	if not bool(p.get("faceit_no_account",false)) or not allowed or busy(c,owner) or int(Pricing.funds(c,owner)["available"])<Registration.FEE: return false
 	var s:=Accounts.state(c)
 	var serials: Dictionary=s["next_npc_serial"]
 	var serial:=maxi(1,int(serials.get(owner,1)))
@@ -553,6 +566,7 @@ static func register_npc(c: Dictionary,p: Dictionary,day: int) -> bool:
 	p["link_reconnect_acquired_uid"]=str(p.get("faceit_account_uid",""))
 	_ranked_epoch(c,owner,str(p.get("faceit_account_uid","")),day)
 	s["minted_elo"]=int(s.get("minted_elo",0))+Accounts.START_ELO
+	if pro_recovery: LinkConsent.sync_pro_connections(c)
 	return true
 
 static func daily(c: Dictionary,day: int,excluded: Array=[]) -> void:
@@ -592,10 +606,16 @@ static func daily(c: Dictionary,day: int,excluded: Array=[]) -> void:
 						data["created"]=account["created"]
 						var current_quote:=Pricing.quote(data,day)
 						if current_quote>0: publish(c,str(owner),uid,mini(int(intent.get("ask",0)),current_quote),day)
+	# Contracted people with a legacy missing primary account must not be
+	# permanently barred from the ordinary paid registration route.
+	var pro_members := LinkConsent.roster_ids(c)
 	# Owners who sold their only account reconsider periodically, not immediately.
 	for p in c.get("faceit_players",[]):
 		if not bool(p.get("faceit_no_account",false)) or str(p["id"]) in excluded: continue
 		var owner:=str(p["id"])
+		if pro_members.has(owner):
+			register_npc(c,p,day,true)
+			continue
 		if not eligible(c,owner,day): continue
 		var r: Dictionary=p.get("faceit_reentry",{})
 		if day<int(r.get("next_day",day)) or r.get("decision")=="QUIT": continue

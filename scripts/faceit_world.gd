@@ -242,14 +242,10 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable(), ge
 		if not bool(career.get("link_npc_identity_v1",false)):
 			for person in players: LinkIdentity.initialize_npc(person)
 			career["link_npc_identity_v1"]=true
-		if not bool(career.get("link_pro_roster_connections_v1",false)):
-			var pro_memberships: Dictionary=load("res://scripts/identity_pro_dossier.gd").memberships(career)
-			for person in players:
-				var member_status := str(pro_memberships.get(str(person.get("id","")),{}).get("status",""))
-				var career_club := str(person.get("career_life",{}).get("club",""))
-				if member_status in ["ACTIVE","CONFLICT"] or not career_club.is_empty():
-					LinkConnections.initialize_npc(person,true)
+		if not bool(career.get("link_pro_roster_connections_v2",false)):
+			LinkConnections.sync_pro_connections(career)
 			career["link_pro_roster_connections_v1"]=true
+			career["link_pro_roster_connections_v2"]=true
 		AntiCheat.initialize(career)
 		_migrate_npc_sleep(career)
 		if not bool(career.get("chronicle_v1",false)):
@@ -351,6 +347,8 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable(), ge
 	for person in career["faceit_players"]: LinkConnections.initialize_npc(person)
 	career["link_npc_connections_v1"]=true
 	career["link_public_roles_v2"]=true
+	LinkConnections.sync_pro_connections(career)
+	career["link_pro_roster_connections_v2"]=true
 	if fresh_world and generate_legacy_history:
 		Prehistory.generate(career, progress)
 		Respect.refresh_ladder(career)
