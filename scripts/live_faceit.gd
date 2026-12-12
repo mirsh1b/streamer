@@ -35,6 +35,11 @@ var simulators: Dictionary = {}
 # Detached, last-settled views used by UI while a private engine is in flight.
 var _round_views: Dictionary = {}
 var _restoring_ids: Dictionary = {}
+# Detached round rows only. Bounded by room count and round count; the cache
+# is never persisted, and eviction cannot affect simulation or history.
+const VIEW_CACHE_ROOMS := CLOCK_ROOM_LIMIT
+const VIEW_CACHE_ROUNDS := 64
+var _round_history_views: Dictionary = {}
 
 # Only independent, already initialized engines enter the worker pool. No
 # scene, career, shared queue or persisted room is touched by these tasks.
@@ -89,13 +94,51 @@ func _play_round_group(engines: Array, workers: int) -> void:
 
 
 
+# Build the same deep UI snapshot without reallocating the entire historical
+# combat ledger on every round. Compare every reused row against the current
+# source, so corrections to an older round are reflected as well as appends.
+# No live engine container is retained in this cache.
+func _snapshot_result(id: String,result: Dictionary) -> Dictionary:
+	var source: Variant=result.get("rounds")
+	if not source is Array or source.size()>VIEW_CACHE_ROUNDS:
+		_round_history_views.erase(id)
+		return result.duplicate(true)
+	var rounds: Array=source
+	if not _round_history_views.has(id) and _round_history_views.size()>=VIEW_CACHE_ROOMS:
+		_round_history_views.erase(_round_history_views.keys()[0])
+	var previous: Array=_round_history_views.get(id,[])
+	# Never mutate a previous snapshot's top-level ledger.
+	var ledger: Array=[]
+	ledger.resize(rounds.size())
+	for i in range(rounds.size()):
+		var entry: Variant=rounds[i]
+		if i<previous.size() and previous[i]==entry:
+			ledger[i]=previous[i]
+		elif entry is Dictionary or entry is Array:
+			ledger[i]=entry.duplicate(true)
+		else:
+			ledger[i]=entry
+	# All other fields, including scoreboard, chat and lobby, retain the
+	# original deep-copy semantics. The cache's rows are only exposed through
+	# match_result()/cached_match_result(), which deep-copy their return value.
+	var snapshot:=result.duplicate()
+	snapshot.erase("rounds")
+	snapshot=snapshot.duplicate(true)
+	snapshot["rounds"]=ledger
+	_round_history_views[id]=ledger
+	return snapshot
+
+func _forget_engine(id: String) -> void:
+	simulators.erase(id)
+	_round_history_views.erase(id)
+
 # These copies are UI-only; worker RNG, equipment and round state remain
 # inside the original engine. UI cannot accidentally mutate worker results.
 func _play_round_group_cooperative(games: Array,offset: int,engines: Array,workers: int,tree: SceneTree) -> void:
 	for i in range(engines.size()):
 		var sim: Simulator=engines[i]
 		var id:=str(games[offset+i]["id"])
-		_round_views[id]={"result":sim.result.duplicate(true),"starts_ct":sim.starts_ct}
+		_round_views[id]={"result":_snapshot_result(id,sim.result),"starts_ct":sim.starts_ct}
 	var play:=func(i: int):
 		var sim: Simulator=engines[i]
 		if not sim.finished: sim.play_round()
@@ -171,7 +214,7 @@ func reconcile_restored_rooms(career: Dictionary) -> void:
 		else:
 			# Retain the conflicting room for recovery; do not settle it twice.
 			abandoned.append(game)
-			if not claimed_rooms.has(room_id): simulators.erase(room_id)
+			if not claimed_rooms.has(room_id): _forget_engine(room_id)
 	s["active"] = valid
 	s["recovery_rooms"] = abandoned.slice(maxi(0,abandoned.size()-20))
 	var daily: Dictionary = s["daily_completed"]
@@ -415,7 +458,9 @@ static func _restore_engine(game: Dictionary) -> Simulator:
 
 func engine(game: Dictionary) -> Simulator:
 	var id:=str(game["id"])
-	if not simulators.has(id): simulators[id]=_restore_engine(game)
+	if not simulators.has(id):
+		_round_history_views.erase(id)
+		simulators[id]=_restore_engine(game)
 	return simulators[id]
 
 # Restore only missing engines. Tasks use immutable room inputs while the
@@ -442,7 +487,10 @@ func _prepare_round_group(games: Array,offset: int,last: int,workers: int) -> Ar
 			lock.unlock()
 		Scheduler.run_sync(replay,missing.size(),workers,Scheduler.world_priority(),"Restore independent LIVE matches")
 		for i in range(missing.size()):
-			if restored[i] is Simulator: simulators[str(missing[i]["id"])]=restored[i]
+			if restored[i] is Simulator:
+				var id:=str(missing[i]["id"])
+				_round_history_views.erase(id)
+				simulators[id]=restored[i]
 	var engines: Array=[]
 	for i in range(offset,last): engines.append(engine(games[i]))
 	return engines
@@ -518,7 +566,9 @@ func _prepare_round_group_cooperative(games: Array,offset: int,last: int,workers
 		await Scheduler.run_cooperative(replay,missing.size(),workers,tree,Scheduler.WORLD,"Restore independent LIVE matches")
 		for i in range(missing.size()):
 			var id:=str(missing[i]["id"])
-			if restored[i] is Simulator: simulators[id]=restored[i]
+			if restored[i] is Simulator:
+				_round_history_views.erase(id)
+				simulators[id]=restored[i]
 			_restoring_ids.erase(id)
 	var engines: Array=[]
 	for i in range(offset,last): engines.append(engine(games[i]))
@@ -590,16 +640,17 @@ func advance(career: Dictionary, start: int, minutes: int, excluded: Array = [],
 						recovery.append(game)
 						s["recovery_rooms"] = recovery.slice(maxi(0,recovery.size()-20))
 						active.erase(game)
-						simulators.erase(str(game["id"]))
+						_forget_engine(str(game["id"]))
 						continue
 					_record_completion(s,floori(float(ended)/1440.0)+1,int(game["rounds"]))
 					game["ended_at"] = ended
 					game["finished"] = true
+					_round_history_views.erase(str(game["id"]))
 					active.erase(game)
 					recent.push_front(game)
 					while recent.size() > RECENT_LIMIT:
 						var old: Dictionary = recent.pop_back()
-						simulators.erase(str(old["id"]))
+						_forget_engine(str(old["id"]))
 		var now := start + elapsed
 		if tree != null:
 			await ensure(career, floori(float(now) / 1440.0) + 1, floori(float(now % 1440) / 60.0), excluded,now%1440,tree)
