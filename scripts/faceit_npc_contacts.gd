@@ -86,6 +86,16 @@ static func ensure(c: Dictionary) -> Dictionary:
 	if not c.is_empty() and not c.is_read_only(): c[FIELD]=graph
 	return graph
 
+# A permanent transfer ends the operator's competitive relationships.
+# Return the exact old records for archival; never delete personal LINK bonds.
+static func archive_sale(c: Dictionary,account_uid: String) -> Dictionary:
+	if account_uid.is_empty(): return {}
+	var graph := ensure(c)
+	var previous := _dict(graph.get(account_uid)).duplicate(true)
+	for peer in previous:
+		_unlink(graph,account_uid,str(peer))
+	return previous
+
 static func row(c: Dictionary,a: Dictionary,b: Dictionary,day: int) -> Dictionary:
 	var record := _dict(_dict(ensure(c).get(uid(a))).get(uid(b)))
 	var out := _neutral() if record.is_empty() else record.duplicate()

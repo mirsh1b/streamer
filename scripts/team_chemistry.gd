@@ -25,7 +25,18 @@ static func valid_record(v: Variant) -> bool:
 
 static func identity(c: Dictionary,p: Dictionary,official: bool = false) -> String:
 	var id := str(p.get("id",""))
-	if id!="you" or official: return id
+	if official: return id
+	if id!="you":
+		# A reused primary slot must not inherit the previous ranked operator's
+		# cooperation scores. Keep old evidence under its original key.
+		var epoch := _dict(_dict(c.get("faceit_ranked_chemistry_epochs")).get(id))
+		if not epoch.is_empty():
+			return "ranked@"+id+":"+str(epoch.get("serial",1))+":"+str(epoch.get("uid",""))
+		# Older saves may already contain a replacement before this epoch map.
+		var uid := str(p.get("faceit_account_uid",""))
+		if id.begins_with("npc_") and not id.begins_with("npc_alt_") and not uid.is_empty() and uid!="faceit_primary_"+id:
+			return "ranked@"+id+":legacy:"+uid
+		return id
 	var account := str(p.get("account_id",""))
 	if account.is_empty(): account=str(_dict(c.get("faceit_accounts")).get("active","main"))
 	return "you" if account in ["","main"] else "you@"+account

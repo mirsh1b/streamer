@@ -344,12 +344,22 @@ static func _archive_peer_social(s: Dictionary,slot: String,uid: String,day: int
 		var values: Variant=s.get(field)
 		if values is Array and slot in values:
 			archived[field]=true
-			values.erase(slot)
-	for field in ["friend_links","friend_requests","dm_threads","bonds","shared_matches","relationships","impressions","friend_cooldown","invite_expiry","invite_cooldown","party_cooldown","party_reciprocity","reciprocal_offers","requeue_offers","requeue_until","duel_offers","opponent_party_offers","opponent_contact_until","dm_encounters","rivals","commendations"]:
+			while slot in values: values.erase(slot)
+	for field in ["friend_links","friend_requests","dm_threads","bonds","shared_matches","relationships","impressions","friend_cooldown","invite_expiry","invite_cooldown","party_cooldown","party_reciprocity","reciprocal_offers","requeue_offers","requeue_until","duel_offers","opponent_party_offers","opponent_contact_until","dm_encounters","rivals","commendations","delayed_dm","dm_pending_offer"]:
 		var values: Variant=s.get(field)
 		if values is Dictionary and values.has(slot):
 			archived[field]=values[slot]
 			values.erase(slot)
+	var feed: Variant=s.get("dialogue_feed")
+	if feed is Array:
+		var retained: Array=[]
+		var removed: Array=[]
+		for message in feed:
+			if message is Dictionary and str(message.get("id",""))==slot: removed.append(message)
+			else: retained.append(message)
+		if not removed.is_empty():
+			archived["dialogue_feed"]=removed
+			s["dialogue_feed"]=retained
 	if archived.is_empty(): return
 	if not s.get("archived_account_contacts") is Dictionary: s["archived_account_contacts"]={}
 	var history: Array=s["archived_account_contacts"].get(uid,[])
@@ -376,6 +386,46 @@ static func _archive_npc_peer(c: Dictionary,slot: String,uid: String,day: int) -
 			if payload is Dictionary and payload.get("faceit_social") is Dictionary and not is_same(direct,payload["faceit_social"]):
 				_archive_peer_social(payload["faceit_social"],slot,uid,day)
 
+# Preserve the old owner's account-social history outside the transferable
+# payload. The buyer receives competitive statistics, not someone else's
+# correspondence, accumulated trust, or friendship privileges.
+static func _reset_sold_social(c: Dictionary,a: Dictionary,seller: String,buyer: String,day: int,serial: int,ranked: Dictionary) -> Dictionary:
+	var previous: Variant=a["data"].get("faceit_social",{})
+	var old: Dictionary=previous if previous is Dictionary else {}
+	var count := {}
+	for field in ["friends","team_friends"]:
+		var peers: Variant=old.get(field,[])
+		if peers is Array:
+			for peer in peers:
+				if peer is String and not peer.is_empty() and peer!="you": count[peer]=true
+	var ranked_count := 0
+	for peer in ranked:
+		var record: Variant=ranked[peer]
+		if record is Dictionary and record.get("status")=="FRIEND": ranked_count+=1
+	var fresh := {"friends":[],"friend_links":{},"team_friends":[],"friendship_v2":true}
+	# Keep account competition and moderation state, not personal privileges.
+	for field in ["country","queue_hour","community","qualification","qualification_titles","community_stats","season_titles","blocked","muted"]:
+		if old.has(field):
+			var value: Variant=old[field]
+			fresh[field]=value.duplicate(true) if value is Array or value is Dictionary else value
+	var archives: Variant=c.get("faceit_transfer_social_archive")
+	if not archives is Dictionary:
+		archives={}
+		c["faceit_transfer_social_archive"]=archives
+	var key := str(serial)
+	# Transaction serials are unique in normal saves. A legacy collision
+	# cannot overwrite the previous evidence.
+	while archives.has(key): key+=":"
+	archives[key]={"account_uid":str(a["uid"]),"seller":seller,"buyer":buyer,"day":day,"social":old,"ranked":ranked}
+	a["data"]["faceit_social"]=fresh
+	return {"explicit":count.size(),"ranked":ranked_count}
+
+static func _ranked_epoch(c: Dictionary,slot: String,uid: String,day: int) -> void:
+	if not c.get("faceit_ranked_chemistry_epochs") is Dictionary: c["faceit_ranked_chemistry_epochs"]={}
+	var epochs: Dictionary=c["faceit_ranked_chemistry_epochs"]
+	var old: Dictionary=epochs.get(slot,{})
+	epochs[slot]={"uid":uid,"day":day,"serial":int(old.get("serial",0))+1}
+
 static func purchase(c: Dictionary,buyer: String,uid: String,day: int,expected_price: int=-1) -> bool:
 	if not can_purchase(c,buyer,uid,day,expected_price): return false
 	var s:=state(c)
@@ -389,10 +439,11 @@ static func purchase(c: Dictionary,buyer: String,uid: String,day: int,expected_p
 	var debit:=Registration.wallet(c,buyer)
 	var credit:=Registration.wallet(c,seller)
 	# Everything above is preflight; synchronous settlement cannot interleave.
-	var inherited_friends: Array=[]
+	var ranked_contacts=load("res://scripts/faceit_npc_contacts.gd")
+	var ranked_archive: Dictionary=ranked_contacts.archive_sale(c,uid)
+	if seller=="you" and uid=="faceit_you_main":
+		_archive_npc_peer(c,"you",uid,day)
 	if seller!="you":
-		if buyer=="you":
-			inherited_friends=load("res://scripts/faceit_npc_contacts.gd").friend_slots(c,str(a["slot"]))
 		_archive_player_peer(c,str(a["slot"]),uid,day)
 		_archive_npc_peer(c,str(a["slot"]),uid,day)
 		if a["slot"]==seller:
@@ -403,25 +454,16 @@ static func purchase(c: Dictionary,buyer: String,uid: String,day: int,expected_p
 				_archive_player_peer(c,str(promoted["id"]),promoted_uid,day)
 				_archive_npc_peer(c,str(promoted["id"]),promoted_uid,day)
 	_take(c,seller,a,day)
-	# A permanent sale transfers the account, not live invitations addressed to
-	# its previous operator. Loans/returns intentionally retain their own path.
-	var social: Variant=a["data"].get("faceit_social",{})
-	if social is Dictionary:
-		social["invites"]=[]
-		for field in ["invite_expiry","friend_requests","requeue_offers","requeue_until","reciprocal_offers","opponent_party_offers","duel_offers","dm_pending_offer","opponent_contact_until"]:
-			social[field]={}
-	if buyer=="you" and social is Dictionary and not inherited_friends.is_empty():
-		var friends: Variant=social.get("friends",[])
-		if not friends is Array: friends=[]
-		for peer in inherited_friends:
-			if peer!="you" and peer!=seller and not peer in friends and not peer in social.get("blocked",[]): friends.append(peer)
-		social["friends"]=friends
-		social["friendship_v2"]=true
-		a["data"]["faceit_social"]=social
+	# Previous-owner data is archived in the same synchronous transaction.
+	var archived_contacts := _reset_sold_social(c,a,seller,buyer,day,int(s["serial"])+1,ranked_archive)
+	if seller!="you" and a["slot"]==seller:
+		var replacement := person(c,seller)
+		_ranked_epoch(c,seller,str(replacement.get("faceit_account_uid","")),day)
 	_give(c,buyer,a)
 	if buyer!="you":
 		var recipient := person(c,buyer)
 		if not recipient.is_empty() and recipient.get("faceit_account_uid")==uid:
+			_ranked_epoch(c,buyer,uid,day)
 			# The purchase date is not the account's original creation date.
 			recipient["link_reconnect_since"]=day
 			recipient["link_reconnect_acquired_uid"]=uid
@@ -431,7 +473,7 @@ static func purchase(c: Dictionary,buyer: String,uid: String,day: int,expected_p
 	credit["faceit_accounts_sold"]=int(credit.get("faceit_accounts_sold",0))+paid
 	s["fees"]=int(s["fees"])+commission
 	s["serial"]=int(s["serial"])+1
-	var history_row := {"uid":uid,"name":a["name"],"buyer":buyer,"seller":seller,"price":price,"fee":commission,"day":day,"elo":a["data"].get("elo",650)}
+	var history_row := {"uid":uid,"name":a["name"],"buyer":buyer,"seller":seller,"price":price,"fee":commission,"day":day,"elo":a["data"].get("elo",650),"archived_social_contacts":archived_contacts}
 	var basis: Dictionary=s["cost_basis"].get(uid,{})
 	if str(basis.get("owner",""))==seller:
 		var profit := paid-int(basis["price"])
@@ -474,6 +516,7 @@ static func register_npc(c: Dictionary,p: Dictionary,day: int) -> bool:
 	_install_primary(p,{"uid":"faceit_registered_"+owner+"_"+str(serial),"name":name,"created":day,"data":Accounts._fresh()})
 	p["link_reconnect_since"]=day
 	p["link_reconnect_acquired_uid"]=str(p.get("faceit_account_uid",""))
+	_ranked_epoch(c,owner,str(p.get("faceit_account_uid","")),day)
 	s["minted_elo"]=int(s.get("minted_elo",0))+Accounts.START_ELO
 	return true
 

@@ -456,7 +456,7 @@ func _detail(parent: Control,a: Dictionary) -> void:
 func _confirm_buy(lot: String,price: int,nickname: String) -> void:
 	var dialog:=ConfirmationDialog.new()
 	dialog.title="Подтверждение покупки"
-	dialog.dialog_text="Купить %s за $%d? Аккаунт займёт свободный слот. Навыки не изменятся."%[nickname,price]
+	dialog.dialog_text="Купить %s за $%d? Аккаунт займёт свободный слот. Рейтинг и история матчей сохранятся, но навыки, друзья, переписки и доверие прежнего владельца не перейдут к тебе."%[nickname,price]
 	add_child(dialog)
 	dialog.confirmed.connect(func():dialog.queue_free();_trade("buy",lot,price))
 	dialog.canceled.connect(dialog.queue_free)

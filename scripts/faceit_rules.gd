@@ -570,8 +570,8 @@ static func _migrate_friends(c: Dictionary, s: Dictionary) -> void:
 		if id in kept or id == "you" or _blocked(s,id):
 			continue
 		var shared := int(s["shared_matches"].get(id,{}).get("played",0))
-		var starter: bool = id in STARTER_FRIENDS and Accounts.active_id(c) == "main"
 		var p := contact_profile(c,id)
+		var starter: bool = id in STARTER_FRIENDS and Accounts.active_id(c) == "main" and RankedContacts.original(p)
 		if starter or (not p.is_empty() and shared >= 3 and int(Dialogue.bond(s,id)["trust"]) >= 45 and _gap(c,p) <= 900):
 			kept.append(id)
 		else:
@@ -954,7 +954,7 @@ static func _party_acceptance_factors(c: Dictionary,id: String,cold: bool,public
 		"memory_bonus":0.0,
 		"vouch":0.0
 	}
-	if id in STARTER_FRIENDS and Accounts.active_id(c)=="main" and not public_lfg:
+	if id in STARTER_FRIENDS and Accounts.active_id(c)=="main" and RankedContacts.original(p) and id in s["friends"] and not _blocked(s,id) and not public_lfg:
 		context["chance"] = 1.0
 		return context
 	var fatigue := float(Accounts.owner(c,id).get("condition",{}).get("fatigue",0.0))
