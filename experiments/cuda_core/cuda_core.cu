@@ -6,6 +6,9 @@
 #include <vector>
 #include <algorithm>
 #include <new>
+#include <mutex>
+#include <memory>
+#include <atomic>
 #include "cuda_core.h"
 
 namespace {
@@ -54,6 +57,7 @@ struct RoundRng {
     }
 };
 #include "generated_combat.cuh"
+#include "generated_validation.cuh"
 constexpr int FACE_IN=HEADER+10*STRIDE, FACE_OUT=ROUND_TRACE_MAX_VALUES;
 constexpr int DM_IN=nr_dm::HEAD+nr_dm::MAX_N*nr_dm::ROW;
 constexpr int DM_OUT=nr_dm::MAX_N*nr_dm::OUT+nr_dm::MAX_N*nr_dm::MAX_N;
@@ -78,21 +82,73 @@ __global__ void dm_kernel(const double* inputs,const uint64_t* states,int jobs,d
     int n=int(p[0]);lengths[i]=n*nr_dm::OUT+(p[3]?n*n:0);
     next[i]=rng.state;
 }
+// One low-priority stream and persistent device storage per combat family.
+// All host callers are serialized. GPU work never touches live Godot state.
 template<class T> struct DeviceBuffer {
     T* p=nullptr;
+    size_t capacity=0;
+    DeviceBuffer()=default;
+    DeviceBuffer(const DeviceBuffer&)=delete;
+    DeviceBuffer& operator=(const DeviceBuffer&)=delete;
     ~DeviceBuffer(){if(p)cudaFree(p);}
-    bool allocate(size_t n){return cudaMalloc(reinterpret_cast<void**>(&p),n*sizeof(T))==cudaSuccess;}
-    bool upload(const T* src,size_t n){return cudaMemcpy(p,src,n*sizeof(T),cudaMemcpyHostToDevice)==cudaSuccess;}
-    bool download(T* dst,size_t n){return cudaMemcpy(dst,p,n*sizeof(T),cudaMemcpyDeviceToHost)==cudaSuccess;}
-};
-bool validate_face(const double*p,int count){
-    if(count<6||count>FACE_OUT||(count-6)%7)return false;
-    if(!integer(p[0],0,1)||!integer(p[1],0,3)||!flag(p[2])||!integer(p[3],-1,9)||!integer(p[4],-1,9)||!integer(p[5],-1,MAX_PLANT_STEP))return false;
-    for(int i=6;i<count;i+=7){
-        if(!integer(p[i],KILL,TIME)||!integer(p[i+1],-1,9)||!integer(p[i+2],-1,9)||!integer(p[i+3],-1,9)||!integer(p[i+4],0,15)||!integer(p[i+5],0,100)||!integer(p[i+6],-1,9))return false;
+    bool reserve(size_t n){
+        if(n<=capacity)return true;
+        T* next=nullptr;
+        if(cudaMalloc(reinterpret_cast<void**>(&next),n*sizeof(T))!=cudaSuccess)return false;
+        if(p&&cudaFree(p)!=cudaSuccess){cudaFree(next);return false;}
+        p=next;capacity=n;return true;
     }
-    return true;
-}
+    size_t bytes() const {return capacity*sizeof(T);}
+};
+struct Workspace {
+    int device=-1;
+    cudaStream_t stream=nullptr;
+    bool poisoned=false;
+    size_t slots=0;
+    DeviceBuffer<double> di,dout;
+    DeviceBuffer<uint64_t> ds,dnext;
+    DeviceBuffer<int> dl;
+    std::vector<double> staged;
+    std::vector<int> sizes;
+    std::vector<uint64_t> states;
+    Workspace()=default;
+    Workspace(const Workspace&)=delete;
+    Workspace& operator=(const Workspace&)=delete;
+    ~Workspace(){if(stream)cudaStreamDestroy(stream);}
+    bool reserve(size_t jobs,size_t in_stride,size_t out_stride){
+        int current=-1;
+        if(poisoned||cudaGetDevice(&current)!=cudaSuccess)return false;
+        if(device<0){
+            device=current;
+            int least=0,greatest=0;
+            if(cudaDeviceGetStreamPriorityRange(&least,&greatest)!=cudaSuccess||
+               cudaStreamCreateWithPriority(&stream,cudaStreamNonBlocking,least)!=cudaSuccess){
+                poisoned=true;return false;
+            }
+        }
+        if(device!=current)return false;
+        size_t target=std::max(size_t(1),slots);
+        while(target<jobs)target*=2;
+        if(!di.reserve(target*in_stride)||!dout.reserve(target*out_stride)||
+           !ds.reserve(target)||!dnext.reserve(target)||!dl.reserve(target))return false;
+        slots=target;
+        staged.resize(jobs*out_stride);
+        sizes.resize(jobs);states.resize(jobs);
+        return true;
+    }
+    size_t bytes() const {return di.bytes()+dout.bytes()+ds.bytes()+dnext.bytes()+dl.bytes();}
+    int fault(int code){
+        // A failed async operation may have queued earlier copies. Never reuse
+        // their backing host vectors until the stream is drained.
+        if(stream)cudaStreamSynchronize(stream);
+        poisoned=true;
+        return code;
+    }
+};
+std::mutex workspace_lock;
+std::unique_ptr<Workspace> face_workspace,dm_workspace;
+uint64_t batches=0,uploaded=0,downloaded=0;
+bool validate_face(const double*p,int count){return trace_valid(p,count);}
 bool validate_dm(const double* in,const double*out,int count){
     int n=int(in[0]),events=int(in[1]);bool rank=in[3]!=0;
     if(count!=n*nr_dm::OUT+(rank?n*n:0))return false;
@@ -108,35 +164,86 @@ bool validate_dm(const double* in,const double*out,int count){
 int run(bool face,const double* inputs,const int* input_lengths,const uint64_t* states,int jobs,double* outputs,int* lengths,uint64_t* next){
     if(!inputs||!states||!outputs||!lengths||!next||jobs<1||jobs>MAX_JOBS||(!face&&!input_lengths))return 1;
     const size_t in_stride=face?FACE_IN:DM_IN, out_stride=face?FACE_OUT:DM_OUT;
+    size_t in_width=face?FACE_IN:0, out_width=0;
     for(int i=0;i<jobs;++i){
         const double*p=inputs+size_t(i)*in_stride;
-        if(face?!round_input(p,FACE_IN):(!nr_dm::valid(p,input_lengths[i])))return 2;
+        if(face){
+            if(!round_input(p,FACE_IN))return 2;
+        }else{
+            if(input_lengths[i]<nr_dm::HEAD||input_lengths[i]>DM_IN||!nr_dm::valid(p,input_lengths[i]))return 2;
+            in_width=std::max(in_width,size_t(input_lengths[i]));
+            const int n=int(p[0]);
+            out_width=std::max(out_width,size_t(n*nr_dm::OUT+(p[3]?n*n:0)));
+        }
     }
     try {
-        size_t in_n=size_t(jobs)*in_stride,out_n=size_t(jobs)*out_stride;
-        std::vector<double> staged(out_n,0.0);
-        std::vector<int> sizes(jobs);
-        std::vector<uint64_t> next_states(jobs);
-        DeviceBuffer<double> di,dout;DeviceBuffer<uint64_t> ds,dnext;DeviceBuffer<int> dl;
-        if(!di.allocate(in_n)||!dout.allocate(out_n)||!ds.allocate(jobs)||!dnext.allocate(jobs)||!dl.allocate(jobs))return 3;
-        if(!di.upload(inputs,in_n)||!ds.upload(states,jobs)||cudaMemset(dout.p,0,out_n*sizeof(double))!=cudaSuccess)return 4;
-        int blocks=(jobs+THREADS-1)/THREADS;
-        if(face)face_kernel<<<blocks,THREADS>>>(di.p,ds.p,jobs,dout.p,dl.p,dnext.p);
-        else dm_kernel<<<blocks,THREADS>>>(di.p,ds.p,jobs,dout.p,dl.p,dnext.p);
-        if(cudaGetLastError()!=cudaSuccess||cudaDeviceSynchronize()!=cudaSuccess)return 5;
-        if(!dout.download(staged.data(),out_n)||!dl.download(sizes.data(),jobs)||!dnext.download(next_states.data(),jobs))return 6;
-        for(int i=0;i<jobs;++i){
-            const double*p=staged.data()+size_t(i)*out_stride;
-            if(face?!validate_face(p,sizes[i]):!validate_dm(inputs+size_t(i)*in_stride,p,sizes[i]))return 7;
+        std::lock_guard<std::mutex> guard(workspace_lock);
+        auto& ptr=face?face_workspace:dm_workspace;
+        if(!ptr)ptr=std::make_unique<Workspace>();
+        auto& w=*ptr;
+        if(!w.reserve(jobs,in_stride,out_stride))return 3;
+        const size_t ib=in_stride*sizeof(double),ob=out_stride*sizeof(double);
+        const size_t sb=size_t(jobs)*sizeof(uint64_t),lb=size_t(jobs)*sizeof(int);
+        auto s=w.stream;
+        // Transfer only the largest *used* DM input row, not 64-player padding.
+        if(cudaMemcpy2DAsync(w.di.p,ib,inputs,ib,in_width*sizeof(double),jobs,cudaMemcpyHostToDevice,s)!=cudaSuccess||
+           cudaMemcpyAsync(w.ds.p,states,sb,cudaMemcpyHostToDevice,s)!=cudaSuccess)return w.fault(4);
+        const int blocks=(jobs+THREADS-1)/THREADS;
+        if(face)face_kernel<<<blocks,THREADS,0,s>>>(w.di.p,w.ds.p,jobs,w.dout.p,w.dl.p,w.dnext.p);
+        else dm_kernel<<<blocks,THREADS,0,s>>>(w.di.p,w.ds.p,jobs,w.dout.p,w.dl.p,w.dnext.p);
+        if(cudaGetLastError()!=cudaSuccess)return w.fault(5);
+        if(cudaMemcpyAsync(w.sizes.data(),w.dl.p,lb,cudaMemcpyDeviceToHost,s)!=cudaSuccess||
+           cudaMemcpyAsync(w.states.data(),w.dnext.p,sb,cudaMemcpyDeviceToHost,s)!=cudaSuccess)return w.fault(6);
+        if(face){
+            // Exact trace length is only known after the round. Read headers
+            // first; the subsequent pitched copy skips the unused trace tail.
+            if(cudaStreamSynchronize(s)!=cudaSuccess)return w.fault(5);
+            for(int len:w.sizes){
+                if(len<13||len>FACE_OUT||(len-6)%7)return w.fault(7);
+                out_width=std::max(out_width,size_t(len));
+            }
         }
-        // Transactional host publication. Caller still owns game state / RNG.
-        std::copy(staged.begin(),staged.end(),outputs);
-        std::copy(sizes.begin(),sizes.end(),lengths);
-        std::copy(next_states.begin(),next_states.end(),next);
+        if(!out_width||out_width>out_stride||
+           cudaMemcpy2DAsync(w.staged.data(),ob,w.dout.p,ob,out_width*sizeof(double),jobs,cudaMemcpyDeviceToHost,s)!=cudaSuccess||
+           cudaStreamSynchronize(s)!=cudaSuccess)return w.fault(6);
+        for(int i=0;i<jobs;++i){
+            double*p=w.staged.data()+size_t(i)*out_stride;
+            const int n=w.sizes[i];
+            if(n<0||size_t(n)>out_width||
+               (face?!validate_face(p,n):!validate_dm(inputs+size_t(i)*in_stride,p,n)))return w.fault(7);
+            // Old padded ABI promised zeros; never expose stale VRAM tail.
+            std::fill(p+n,p+out_stride,0.0);
+        }
+        std::copy(w.staged.begin(),w.staged.end(),outputs);
+        std::copy(w.sizes.begin(),w.sizes.end(),lengths);
+        std::copy(w.states.begin(),w.states.end(),next);
+        ++batches;
+        uploaded+=in_width*sizeof(double)*jobs+sb;
+        downloaded+=out_width*sizeof(double)*jobs+lb+sb;
         return 0;
     } catch(const std::bad_alloc&){return 8;}
 }
+
 }
 extern "C" int nr_cuda_device_count(){int n=0;return cudaGetDeviceCount(&n)==cudaSuccess?n:0;}
 extern "C" int nr_cuda_faceit_batch(const double* in,const uint64_t* states,int jobs,double* out,int* lengths,uint64_t* next){return run(true,in,nullptr,states,jobs,out,lengths,next);}
 extern "C" int nr_cuda_dm_batch(const double* in,const int* in_lengths,const uint64_t* states,int jobs,double* out,int* lengths,uint64_t* next){return run(false,in,in_lengths,states,jobs,out,lengths,next);}
+
+extern "C" int nr_cuda_abi_version(){return 2;}
+extern "C" int nr_cuda_memory_stats(uint64_t* out,int count){
+    if(!out||count<4)return 1;
+    std::lock_guard<std::mutex> guard(workspace_lock);
+    out[0]=(face_workspace?face_workspace->bytes():0)+(dm_workspace?dm_workspace->bytes():0);
+    out[1]=batches;out[2]=uploaded;out[3]=downloaded;
+    return 0;
+}
+extern "C" int nr_cuda_release(){
+    std::lock_guard<std::mutex> guard(workspace_lock);
+    int current=-1;
+    if(!face_workspace&&!dm_workspace)return 0;
+    if(cudaGetDevice(&current)!=cudaSuccess)return 1;
+    if((face_workspace&&face_workspace->device>=0&&face_workspace->device!=current)||
+       (dm_workspace&&dm_workspace->device>=0&&dm_workspace->device!=current))return 1;
+    face_workspace.reset();dm_workspace.reset();
+    return 0;
+}

@@ -16,6 +16,11 @@ extern "C" {
  * Calls are synchronous; use a dedicated coordinator, not the UI thread.
  */
 NR_CUDA_API int nr_cuda_device_count(void);
+NR_CUDA_API int nr_cuda_abi_version(void);
+/* out: resident device buffer bytes, successful batches, H2D bytes, D2H bytes. */
+NR_CUDA_API int nr_cuda_memory_stats(uint64_t *out, int count);
+/* Release only after callers have stopped. The owning CUDA device must be current. */
+NR_CUDA_API int nr_cuda_release(void);
 NR_CUDA_API int nr_cuda_faceit_batch(const double *inputs, const uint64_t *states,
     int jobs, double *traces, int *lengths, uint64_t *next_states);
 NR_CUDA_API int nr_cuda_dm_batch(const double *inputs, const int *input_lengths,

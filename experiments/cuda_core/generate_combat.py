@@ -12,7 +12,7 @@ def section(s, a, b):
     return s[x:y]
 
 def main():
-    source, output = map(Path, sys.argv[1:])
+    source, output, validation = map(Path, sys.argv[1:])
     face = (source / "native_round.cpp").read_text(encoding="utf-8")
     dm = (source / "dm_combat.inc").read_text(encoding="utf-8")
     constants = section(face, "constexpr int HEADER=", "struct RoundRng {")
@@ -38,6 +38,8 @@ def main():
         s = s.replace(signature, "__device__ " + signature)
     # Host validation functions intentionally stay host-only.
     output.write_text("// Generated; do not edit. CPU combat sources are authoritative.\n" + s, encoding="utf-8")
+    checked = (source / "trace_validation.inc").read_text(encoding="utf-8")
+    validation.write_text(section(checked, "bool trace_valid(", "void call_validate("), encoding="utf-8")
 
 if __name__ == "__main__":
     main()
