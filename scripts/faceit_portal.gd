@@ -777,6 +777,7 @@ static func _friends(ui, parent: Control) -> void:
 		card.add_child(request_button)
 
 const MatchDetails = preload("res://scripts/profile_match_details_ui.gd")
+const MatchDate = preload("res://scripts/match_datetime.gd")
 
 static func _history_list(ui, parent: Control, profile: Dictionary, hud: bool=false, trend_chart=null) -> void:
 	var card := panel(ui,parent,"ПОСЛЕДНИЕ МАТЧИ")
@@ -798,6 +799,7 @@ static func _history_list(ui, parent: Control, profile: Dictionary, hud: bool=fa
 	if history.is_empty():
 		line(ui,card,"Сыграй матч, чтобы увидеть результаты.",12,MUTED)
 	for i in range(history.size()-1,maxi(-1,history.size()-6),-1):
+		if not history[i] is Dictionary: continue
 		var item: Dictionary=history[i]
 		var row:=HBoxContainer.new()
 		var detail:=MatchDetails.history_entry(ui,profile,i)
@@ -823,21 +825,22 @@ static func _history_list(ui, parent: Control, profile: Dictionary, hud: bool=fa
 		var outcome:=line(ui,result_chip,("ПОБЕДА" if won else "ПОРАЖЕНИЕ") if result_known else "—",11,tint,true)
 		outcome.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		if hud and result_known: ProfileFinish.result_badge(outcome,won)
-		if hud:
-			var map_info:=VBoxContainer.new()
-			map_info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-			map_info.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-			map_info.add_theme_constant_override("separation",0)
-			row.add_child(map_info)
-			var map_label:=line(ui,map_info,map_name if not map_name.is_empty() else "Матч",11,MUTED,true)
-			map_label.autowrap_mode=TextServer.AUTOWRAP_OFF
-			map_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-			var score_label:=line(ui,map_info,score if not score.is_empty() else "—",17,WHITE,true)
-			score_label.autowrap_mode=TextServer.AUTOWRAP_OFF
-			score_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-		else:
-			var desc:=line(ui,row,("%s  %s"%[map_name,score]).strip_edges() if not (map_name+score).is_empty() else "Матч",12,WHITE)
-			desc.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		var map_info:=VBoxContainer.new()
+		map_info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		map_info.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+		map_info.add_theme_constant_override("separation",0)
+		row.add_child(map_info)
+		var map_label:=line(ui,map_info,map_name if not map_name.is_empty() else "Матч",11,MUTED,true)
+		map_label.autowrap_mode=TextServer.AUTOWRAP_OFF
+		map_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		var score_label:=line(ui,map_info,score if not score.is_empty() else "—",17 if hud else 13,WHITE,true)
+		score_label.autowrap_mode=TextServer.AUTOWRAP_OFF
+		score_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		var timing:=line(ui,map_info,MatchDate.interval(detail,ui.ui_language=="ru"),11,MUTED)
+		timing.name="ProfileRecentMatchTime%d"%i
+		timing.autowrap_mode=TextServer.AUTOWRAP_OFF
+		timing.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		timing.tooltip_text=MatchDate.description(detail,ui.ui_language=="ru")
 		var kd_label := line(ui,row,"%d/%d" % [int(item.get("kills",0)),int(item.get("deaths",0))] if item.has("kills") else "—",12,MUTED)
 		var rating:=ProfileHUD.Insights.rating_of(item)
 		var rt_label:=line(ui,row,"%.2f"%rating if rating>=0.0 else "—",15 if hud else 13,ProfileHUD.GREEN if rating>=1.0 else ProfileHUD.RED if rating>=0.0 else MUTED,true)
@@ -860,7 +863,7 @@ static func _history_list(ui, parent: Control, profile: Dictionary, hud: bool=fa
 		if hud:
 			var hit:=card.get_child(card.get_child_count()-1) as Button
 			ProfileHUD.button(ui,hit)
-			hit.custom_minimum_size.y=48
+			hit.custom_minimum_size.y=maxf(hit.custom_minimum_size.y,64.0)
 			var match_style:=hit.get_theme_stylebox("normal").duplicate() as StyleBoxFlat
 			match_style.bg_color=Color("#1a232d").lerp(tint,0.045)
 			match_style.border_width_left=3

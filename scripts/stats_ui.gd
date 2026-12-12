@@ -87,12 +87,17 @@ static func _player_cell(ui, table: GridContainer, profile: Button, flagged: boo
 	stack.add_child(warning)
 
 const MatchDetails = preload("res://scripts/profile_match_details_ui.gd")
+const MatchDate = preload("res://scripts/match_datetime.gd")
 
 static func _cells(ui, table: GridContainer, values: Array, color: Color = WHITE, heading: bool = false, profile_id: String = "", flagged: bool = false, smurf: bool = false, prospect: String = "", elo: int = -1, rank: int = 0, match_entry: Dictionary = {},grief_text: String="",grief_tooltip: String="") -> void:
 	for i in range(values.size()):
 		if i==0 and not match_entry.is_empty():
-			var b: Button = ui._button(str(values[i])+" ›",Callable(MatchDetails.open).bind(ui,{"id":"you","name":ui.career.get("player_name","You")},match_entry),false)
-			b.custom_minimum_size.y = 36 if table.has_meta("faceit_archive") else 23
+			var timed:=MatchDetails.timed_entry(ui.career,"you",match_entry)
+			var caption:=str(values[i])+" ›\n"+MatchDate.interval(timed,ui.ui_language=="ru")
+			var b: Button = ui._button(caption,Callable(MatchDetails.open).bind(ui,{"id":"you","name":ui.career.get("player_name","You")},timed),false)
+			b.custom_minimum_size.y = 56
+			b.add_theme_font_size_override("font_size",12)
+			b.tooltip_text=MatchDate.description(timed,ui.ui_language=="ru")
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			table.add_child(b)
 			continue

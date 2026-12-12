@@ -3,12 +3,14 @@ extends Control
 const Art = preload("res://scripts/visual_assets.gd")
 const World = preload("res://scripts/faceit_world.gd")
 const Finish = preload("res://scripts/faceit_profile_finish.gd")
+const MatchDate = preload("res://scripts/match_datetime.gd")
 const INK := Color("#f1f1f1")
 const MUTED := Color("#b3b3b3")
 const CYAN := Color("#8bc9ec")
 const GREEN := Color("#78dc9c")
 const RED := Color("#f18b91")
 var samples: Array = []
+var recorded_times: Array = []
 var russian := true
 var high := 2.0
 var hovered := -1
@@ -44,8 +46,9 @@ static func maps(profile: Dictionary) -> Array:
 		return ac>bc if ac!=bc else str(a["map"])<str(b["map"]))
 	return result
 
-func configure(profile: Dictionary,ru: bool,on_match: Callable=Callable()) -> void:
+func configure(profile: Dictionary,ru: bool,on_match: Callable=Callable(),recorded_entries: Array=[]) -> void:
 	samples=sample_history(profile)
+	recorded_times=recorded_entries
 	open_match=on_match
 	hovered=-1
 	keyboard_index=-1
@@ -269,6 +272,8 @@ func _get_tooltip(at_position: Vector2) -> String:
 	var outcome: String=("Победа" if russian else "Win") if entry.get("won")==true else (("Поражение" if russian else "Loss") if entry.get("won")==false else "—")
 	var kd: String="%d / %d"%[int(entry["kills"]),int(entry["deaths"])] if entry.has("kills") and entry.has("deaths") else "—"
 	var result: String="%s · %s · %s\nRating: %s  ·  K/D: %s"%[str(entry.get("map","")),score,outcome,"%.2f"%rating if rating>=0 else "—",kd]
+	var timed: Dictionary=recorded_times[i] if i<recorded_times.size() and recorded_times[i] is Dictionary else entry
+	result+="\n"+MatchDate.description(timed,russian)
 	if hit>=0 and open_match.is_valid(): result+="\n"+("Нажмите, чтобы открыть матч" if russian else "Click to open match")
 	return result
 

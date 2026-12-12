@@ -286,8 +286,8 @@ static func build(ui,dialog: Window,parent: Control,card: Dictionary,focus: Stri
 	summary.add_theme_font_override("font",Matchroom.bold())
 	summary.name="NewsMatchScore"
 	summary.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
-	var start_caption:=MatchDate.label(card.get("started_at",-1),ui.ui_language=="ru")
-	var date_label:=_label(parent,start_caption if not start_caption.is_empty() else loc(ui,"Время начала матча не сохранено","Match start time not saved"),0,Design.MUTED,11)
+	var start_caption:=MatchDate.description(card,ui.ui_language=="ru")
+	var date_label:=_label(parent,start_caption,0,Design.MUTED,11)
 	date_label.name="NewsMatchStartTime"
 	date_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
 	var teams: BoxContainer=HBoxContainer.new() if available_width>=900.0 else VBoxContainer.new()
@@ -313,8 +313,8 @@ static func build_room(ui,dialog: Window,parent: Control,card: Dictionary,focus:
 		teams[int(p["team"])].append(historical)
 	var header := Matchroom.header(ui,parent,teams,int(card["our_score"]),int(card["enemy_score"]),loc(ui,"Завершён","Finished"))
 	Matchroom.set_score(header["score"],int(card["our_score"]),int(card["enemy_score"]),true)
-	var start_caption:=MatchDate.label(card.get("started_at",-1),ui.ui_language=="ru")
-	var date_label:=Matchroom.label(parent,start_caption if not start_caption.is_empty() else loc(ui,"Время начала матча не сохранено","Match start time not saved"),11,Design.MUTED)
+	var start_caption:=MatchDate.description(card,ui.ui_language=="ru")
+	var date_label:=Matchroom.label(parent,start_caption,11,Design.MUTED)
 	date_label.name="NewsMatchRoomStartTime"
 	var tabs := Matchroom.horizontal(parent)
 	var room := Matchroom.column(parent)
@@ -429,8 +429,8 @@ static func _archive_summary(ui,dialog: Window,parent: Control,card: Dictionary,
 	Matchroom.label(score,str(b),27,Matchroom.ResultBadge.tint(Matchroom.ResultBadge.outcome(b,a)))
 	var caption:=Matchroom.label(hero,loc(ui,"ИТОГ МАТЧА · %d РАУНДОВ","FINAL RESULT · %d ROUNDS")%(a+b),11,Design.MUTED)
 	caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	var start_caption:=MatchDate.label(card.get("started_at",-1),ui.ui_language=="ru")
-	var date_label:=Matchroom.label(hero,start_caption if not start_caption.is_empty() else loc(ui,"Время начала матча не сохранено","Match start time not saved"),10,Design.MUTED)
+	var start_caption:=MatchDate.description(card,ui.ui_language=="ru")
+	var date_label:=Matchroom.label(hero,start_caption,10,Design.MUTED)
 	date_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	if not best.is_empty():
 		var spotlight:=Matchroom.panel(parent,Color("#30271c"))

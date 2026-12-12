@@ -1289,6 +1289,8 @@ static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionar
 	var match_id := MatchArchive.record(career,result,int(career.get("day",1)),int(career.get("calendar",{}).get("minute",-1)))
 	result["profile_match_id"] = match_id
 	var news_card := NewsSnapshot.match_card(result) if board.any(func(p): return int(p.get("kills",0))>=35) else {}
+	var recorded_times:=MatchDate.stamps(career.get("profile_match_archive",{}).get("maps",{}).get(match_id,{}))
+	if not news_card.is_empty(): news_card.merge(recorded_times,true)
 	if board.size() == 10:
 		for p in board:
 			var entry: Dictionary = p.duplicate(true)
@@ -1297,6 +1299,7 @@ static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionar
 			entry["overtime_rules_version"] = int(result.get("overtime_rules_version",2))
 			entry["day"] = int(career.get("day",1))
 			if MatchDate.valid_stamp(started_at): entry["started_at"]=int(started_at)
+			entry.merge(recorded_times,true)
 			entry["map"] = str(result.get("map",""))
 			entry["profile_match_id"] = match_id
 			entry["score"] = "%d:%d" % [result["our_score"],result["enemy_score"]] if int(p["team"])==0 else "%d:%d" % [result["enemy_score"],result["our_score"]]
@@ -1808,6 +1811,8 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 	if actual_started_at>=0 and result.get("lobby") is Dictionary and not result["lobby"].has("match_start"): result["lobby"]["match_start"]=actual_started_at
 	var match_id := MatchArchive.record(career,result,day,end_minute if end_minute>=0 else int(career.get("calendar",{}).get("minute",-1)))
 	var news_card := NewsSnapshot.match_card(result) if result["scoreboard"].any(func(p): return int(p.get("kills",0))>=35) else {}
+	var recorded_times:=MatchDate.stamps(career.get("profile_match_archive",{}).get("maps",{}).get(match_id,{}))
+	if not news_card.is_empty(): news_card.merge(recorded_times,true)
 	for row in result["scoreboard"]:
 		var id := str(row["id"])
 		var owner := Accounts.owner_id(id)
@@ -1819,6 +1824,7 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 		entry["map"] = result["map"]
 		entry["day"] = day
 		if actual_started_at>=0 and MatchDate.valid_stamp(actual_started_at): entry["started_at"]=actual_started_at
+		entry.merge(recorded_times,true)
 		entry["rounds"] = result["rounds"].size()
 		entry["overtime_rules_version"] = int(result.get("overtime_rules_version",2))
 		entry["score"] = "%d:%d" % [result["our_score"],result["enemy_score"]] if side_a else "%d:%d" % [result["enemy_score"],result["our_score"]]

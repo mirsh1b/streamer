@@ -80,7 +80,27 @@ static func history_entry(ui,profile: Dictionary,index: int) -> Dictionary:
 			var archived: Dictionary=archive[j]
 			if int(archived.get("number",-1))==int(profile.get("matches",0))-(history.size()-1-index) and int(archived.get("kills",-1))==int(item.get("kills",-2)) and int(archived.get("deaths",-1))==int(item.get("deaths",-2)):
 				for key in ["map","score","news_match","profile_match_id","day","delta"]:
-					if archived.has(key): detail[key]=archived[key]
+					if archived.has(key) and (key!="profile_match_id" or str(detail.get("profile_match_id","")).is_empty()): detail[key]=archived[key]
+	return timed_entry(ui.career,str(profile.get("id","")),detail)
+
+# Resolve only an exact linked archive record (including transferred accounts).
+# Do not scan unrelated matches or derive timestamps from scores or duration.
+static func timed_entry(c: Dictionary,id: String,entry: Dictionary) -> Dictionary:
+	var detail:=entry.duplicate()
+	if id.is_empty(): id=str(entry.get("id",""))
+	var key:=str(entry.get("profile_match_id",""))
+	var card: Dictionary={}
+	if not key.is_empty() and not id.is_empty():
+		var saved: Variant=c.get("profile_match_archive",{}).get("maps",{}).get(key,{})
+		if saved is Dictionary and Archive._matches(saved,Archive.recorded_id(saved,id,entry),entry):
+			card=saved
+	if card.is_empty() and not id.is_empty():
+		var embedded: Variant=entry.get("news_match",{})
+		if embedded is Dictionary and Archive._matches(embedded,id,entry): card=embedded
+	var times:=MatchDate.stamps(entry,card)
+	for field in ["started_at","finished_at"]:
+		detail.erase(field)
+		if times.has(field): detail[field]=times[field]
 	return detail
 
 # Full-width hit target with the existing thumbnail, result and metrics.
@@ -90,7 +110,7 @@ static func wrap(ui,parent: Control,row: HBoxContainer,profile: Dictionary,entry
 	b.custom_minimum_size = Vector2(0,32)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	b.tooltip_text = "Открыть статистику матча"
+	b.tooltip_text = "Открыть статистику матча\n"+MatchDate.description(entry,ui.ui_language=="ru")
 	var tint := Editorial.outcome(entry)
 	b.add_theme_stylebox_override("normal",Editorial.row_skin(tint,index))
 	b.add_theme_stylebox_override("hover",Editorial.row_skin(tint,index,true))
@@ -103,6 +123,7 @@ static func wrap(ui,parent: Control,row: HBoxContainer,profile: Dictionary,entry
 	_label(ui,row,"›",14,ORANGE,true)
 	_pass(margin)
 	parent.add_child(b)
+	UI.fit_anchored_button(b,margin,Vector2(0,6))
 
 static func _metric(entry: Dictionary,key: String,decimals: int=0) -> String:
 	var v: Variant=entry.get(key)
@@ -171,19 +192,7 @@ static func _cell(ui,grid: GridContainer,message: String,width: int,tint: Color,
 	return l
 
 static func _date_line(ui,card: Dictionary,entry: Dictionary) -> String:
-	var started: Variant=card.get("started_at",entry.get("started_at"))
-	var finished: Variant=card.get("finished_at",entry.get("finished_at"))
-	var parts: Array[String]=[]
-	# Keep date and clock visually separated in the match header. The
-	# shared formatter returns a plain space; the detail panel uses a middle dot.
-	var start_text:=MatchDate.format(started).replace(" "," · ")
-	if not start_text.is_empty():
-		parts.append("Начало: "+start_text)
-	if MatchDate.valid_stamp(finished):
-		parts.append("Завершён: "+MatchDate.format(finished).replace(" "," · "))
-	if parts.is_empty():
-		parts.append("Время матча не сохранено")
-	return parts[0] if parts.size()==1 else parts[0]+"  ·  "+parts[1]
+	return MatchDate.description(entry,ui.ui_language=="ru",card)
 
 static func _name_link(ui,window: Node,grid: GridContainer,p: Dictionary,selected: bool,ink: Color,fill: Color) -> Button:
 	var b := Button.new()
@@ -550,7 +559,8 @@ static func open(ui,profile: Dictionary,entry: Dictionary,frozen: Dictionary={})
 	var score_label := _hero_label(ui,summary,score if not score.is_empty() else "—",30,WHITE)
 	score_label.name="ProfileMatchScore"
 	var date_label := _label(ui,summary,_date_line(ui,card,entry),11,MUTED)
-	date_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	date_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	date_label.tooltip_text=date_label.text
 	date_label.name="ProfileMatchDate"
 	var rating_row: Dictionary=entry.duplicate()
 	for player in card.get("scoreboard",[]):

@@ -27,6 +27,7 @@ const Graph = preload("res://scripts/profile_charts.gd")
 const ProStats = preload("res://scripts/pro_stats.gd")
 const MatchCalendar = preload("res://scripts/career_calendar.gd")
 const MatchDetails = preload("res://scripts/profile_match_details_ui.gd")
+const MatchDate = preload("res://scripts/match_datetime.gd")
 const Layout = preload("res://scripts/interface_ui.gd")
 const VisualKit = preload("res://scripts/ui_visuals.gd")
 const GREEN := Color("#82bf92")
@@ -614,7 +615,7 @@ static func match_desk(ui, parent: Control, p: Dictionary, played: Array=[], ful
 	for i in range(history.size()-1,maxi(-1,history.size()-20-1),-1):
 		if shown>=row_limit: break
 		if not history[i] is Dictionary: continue
-		var entry: Dictionary=history[i]
+		var entry: Dictionary=history[i] if pro else MatchDetails.history_entry(ui,p,i)
 		if not entry.has("map") or not (entry.has("kills") or entry.has("score") or entry.has("profile_match_id") or entry.has("prehistory_id")): continue
 		if shown==0: table.add_child(headers)
 		var row := HBoxContainer.new()
@@ -651,6 +652,11 @@ static func match_desk(ui, parent: Control, p: Dictionary, played: Array=[], ful
 				event_label.autowrap_mode=TextServer.AUTOWRAP_OFF
 				event_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 			name_label.tooltip_text=str(official["event"])+" · "+club_name(str(entry["team"]))+" vs "+club_name(opponent)
+		else:
+			var timing:=label(ui,names,MatchDate.interval(entry,ui.ui_language=="ru"),11,MUTED)
+			timing.autowrap_mode=TextServer.AUTOWRAP_OFF
+			timing.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+			timing.tooltip_text=MatchDate.description(entry,ui.ui_language=="ru")
 		var result_color:=Editorial.outcome(entry)
 		var outcome:=str(entry.get("score","—"))
 		if outcome=="—" and entry.has("won"): outcome=localized_text(ui,"Win","Победа") if bool(entry["won"]) else localized_text(ui,"Loss","Поражение")
@@ -663,7 +669,7 @@ static func match_desk(ui, parent: Control, p: Dictionary, played: Array=[], ful
 		else: MatchDetails.wrap(ui,table,row,p,entry,i)
 		var button:=table.get_child(-1) as Button
 		button.name="ProfileOverviewMatch%d"%i
-		button.custom_minimum_size.y=(62 if full_history else 46) if pro else 32
+		button.custom_minimum_size.y=maxf(button.custom_minimum_size.y,(62 if full_history else 46) if pro else 50)
 		if pro:
 			button.tooltip_text=str(entry["official_map"]["event"])+" · "+club_name(str(entry["team"]))+" vs "+club_name(str(entry["opponent"]))
 		button.add_theme_stylebox_override("normal",Editorial.row_skin(result_color,shown))

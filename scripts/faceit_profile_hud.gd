@@ -10,6 +10,7 @@ const RED := Color("#f18b91")
 const Finish = preload("res://scripts/faceit_profile_finish.gd")
 const SurfacePolish = preload("res://scripts/ui_surface_polish.gd")
 const Insights = preload("res://scripts/faceit_profile_insights.gd")
+const MatchDate = preload("res://scripts/match_datetime.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
 const BanCalendar = preload("res://scripts/career_calendar.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
@@ -154,7 +155,7 @@ static func performance(ui,parent: Control,p: Dictionary) -> Control:
 	var open_entry:=func(index: int):
 		if index>=0 and index<entries.size() and not entries[index].is_empty():
 			match_details.open(ui,p,entries[index])
-	chart.configure(p,ui.ui_language=="ru",open_entry)
+	chart.configure(p,ui.ui_language=="ru",open_entry,entries)
 	body.add_child(chart)
 	if not history.is_empty():
 		_trend_preview(ui,body,chart,entries,open_entry)
@@ -193,7 +194,7 @@ static func performance(ui,parent: Control,p: Dictionary) -> Control:
 		tile.add_theme_color_override("font_color",tint)
 		tile.add_theme_color_override("font_hover_color",WHITE)
 		tile.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-		tile.tooltip_text=words(ui,"Open match","Открыть матч")
+		tile.tooltip_text=words(ui,"Open match","Открыть матч")+"\n"+MatchDate.description(entries[i],ui.ui_language=="ru")
 		tile.mouse_entered.connect(chart.preview_match.bind(i))
 		tile.mouse_exited.connect(chart.preview_match.bind(-1))
 		tile.pressed.connect(open_entry.bind(i))
@@ -221,7 +222,7 @@ static func _trend_preview(ui,parent: Control,chart,entries: Array,open_entry: C
 	row.add_theme_constant_override("separation",7)
 	preview.add_child(row)
 	var image:=TextureRect.new()
-	image.custom_minimum_size=Vector2(48,38)
+	image.custom_minimum_size=Vector2(48,52)
 	image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	image.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	row.add_child(image)
@@ -233,6 +234,10 @@ static func _trend_preview(ui,parent: Control,chart,entries: Array,open_entry: C
 	title.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	var subtitle:=label(ui,info,"—",11,MUTED)
 	subtitle.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	var timing:=label(ui,info,"",11,MUTED)
+	timing.name="ProfileHudTrendTime"
+	timing.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	timing.mouse_filter=Control.MOUSE_FILTER_PASS
 	var rtg:=VBoxContainer.new()
 	rtg.add_theme_constant_override("separation",0)
 	row.add_child(rtg)
@@ -257,6 +262,9 @@ static func _trend_preview(ui,parent: Control,chart,entries: Array,open_entry: C
 		var outcome:=words(ui,"WIN","ПОБЕДА") if e.get("won")==true else (words(ui,"LOSS","ПОРАЖЕНИЕ") if e.get("won")==false else "—")
 		var kd: String="%d/%d"%[int(e["kills"]),int(e["deaths"])] if e.has("kills") and e.has("deaths") else "—"
 		subtitle.text=outcome+"  ·  K/D "+kd
+		timing.text=MatchDate.interval(e,ui.ui_language=="ru")
+		timing.tooltip_text=MatchDate.description(e,ui.ui_language=="ru")
+		action.tooltip_text=words(ui,"Open match details","Открыть статистику матча")+"\n"+timing.tooltip_text
 		subtitle.add_theme_color_override("font_color",GREEN if e.get("won")==true else RED if e.get("won")==false else MUTED)
 		var rating:=Insights.rating_of(e)
 		number.text="%.2f"%rating if rating>=0.0 else "—"

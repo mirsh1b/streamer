@@ -695,8 +695,9 @@ static func _faceit_match_preview(ui,parent: Control,entry: Dictionary) -> void:
 	label(details,"K/D  %d/%d"%[int(recent["kills"]),int(recent["deaths"])] if int(recent["count"])>0 else "K/D  —",12,INK)
 	label(details,"ADR  %.0f"%float(recent["adr"]) if float(recent["adr"])>=0 else "ADR  —",12,INK)
 	label(details,"RTG  %.2f"%float(recent["rating"]) if float(recent["rating"])>=0 else "RTG  —",12,INK)
-	if int(entry.get("day",0))>0 and not bool(entry.get("generated_history",false)):
-		label(details,preload("res://scripts/career_calendar.gd").date_text(int(entry["day"])),11,Color("#a9a9a9"))
+	var timed: Dictionary=load("res://scripts/profile_match_details_ui.gd").timed_entry(ui.career,str(entry.get("id","")),entry)
+	var clock:=preload("res://scripts/match_datetime.gd").interval(timed,ui.ui_language=="ru")
+	label(tile,clock,11,Color("#a9a9a9"))
 
 static func _faceit_microstats(ui,body: Control,profile: Dictionary,peak: int,baseline: int=0) -> void:
 	var accent := Color("#ff864b")
@@ -1606,7 +1607,8 @@ static func _calendar_faceit_matches(c: Dictionary,id: String,p: Dictionary,firs
 						"profile_match_id":str(key),"team":side,
 						"our_score":own,"enemy_score":against,"rounds":a+b
 					},true)
-					if card.has("finished_at"): recovered["finished_at"]=card["finished_at"]
+					for field in ["started_at","finished_at"]:
+						if card.has(field): recovered[field]=card[field]
 					_calendar_add_match(out,indexes,recovered,first,today)
 					break
 	out.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
@@ -1906,7 +1908,7 @@ static func _activity_calendar(ui,parent: Control,id: String,p: Dictionary) -> v
 		var open_match := func(entry: Dictionary):
 			load("res://scripts/profile_match_details_ui.gd").open(ui,{"id":id,"name":str(p.get("name",id))},entry)
 		for index in range(selected.size()):
-			var entry: Dictionary=selected[index]
+			var entry: Dictionary=load("res://scripts/profile_match_details_ui.gd").timed_entry(ui.career,id,selected[index])
 			var won_value: Variant=entry.get("won")
 			var tint:=CYAN
 			var outcome: String="МАТЧ"
@@ -1924,7 +1926,7 @@ static func _activity_calendar(ui,parent: Control,id: String,p: Dictionary) -> v
 			if score.is_empty(): score="— : —"
 			var match_button:=button(ui,match_list,"",open_match.bind(entry.duplicate(true)),tint)
 			match_button.name="LinkActivityCalendarMatch_%d"%index
-			match_button.custom_minimum_size=Vector2(0,72)
+			match_button.custom_minimum_size=Vector2(0,82)
 			match_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			match_button.size_flags_vertical=Control.SIZE_SHRINK_BEGIN
 			match_button.clip_contents=true
@@ -1981,6 +1983,12 @@ static func _activity_calendar(ui,parent: Control,id: String,p: Dictionary) -> v
 			stats_label.autowrap_mode=TextServer.AUTOWRAP_OFF
 			stats_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 			stats_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			var times_label:=label(info,preload("res://scripts/match_datetime.gd").interval(entry,ui.ui_language=="ru"),11,MUTED)
+			times_label.name="LinkActivityMatchTime%d"%index
+			times_label.autowrap_mode=TextServer.AUTOWRAP_OFF
+			times_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+			times_label.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			match_button.tooltip_text+="\n"+preload("res://scripts/match_datetime.gd").description(entry,ui.ui_language=="ru")
 	var legend := label(card,"",12,MUTED)
 	legend.name="LinkActivityCalendarLegend"
 	var refresh := func(mode: int):

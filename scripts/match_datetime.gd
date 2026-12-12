@@ -20,3 +20,35 @@ static func label(stamp: Variant,ru: bool=true) -> String:
 
 static func compact(stamp: Variant) -> String:
 	return format(stamp)
+
+# Prefer validated archived evidence, then the individual recorded row.
+# Never infer missing clocks from match length, day or current calendar.
+static func stamps(entry: Dictionary,card: Dictionary={}) -> Dictionary:
+	var result: Dictionary={}
+	for key in ["started_at","finished_at"]:
+		var value: Variant=card.get(key)
+		if not valid_stamp(value): value=entry.get(key)
+		if valid_stamp(value): result[key]=int(value)
+	if result.has_all(["started_at","finished_at"]) and int(result["finished_at"])<int(result["started_at"]):
+		result.erase("finished_at")
+	return result
+
+static func interval(entry: Dictionary,ru: bool=true,card: Dictionary={}) -> String:
+	var times:=stamps(entry,card)
+	var started: Variant=times.get("started_at")
+	var finished: Variant=times.get("finished_at")
+	if valid_stamp(started) and valid_stamp(finished):
+		var a:=int(started)
+		var b:=int(finished)
+		if floori(float(a)/1440.0)==floori(float(b)/1440.0):
+			return Calendar.date_text(floori(float(a)/1440.0)+1)+" · "+Calendar.clock_text(posmod(a,1440))+"–"+Calendar.clock_text(posmod(b,1440))
+		return format(a)+" – "+format(b)
+	if valid_stamp(started): return (("Нач. " if ru else "Start ")+format(started)+(" · Кон. —" if ru else " · End —"))
+	if valid_stamp(finished): return (("Нач. — · Кон. " if ru else "Start — · End ")+format(finished))
+	return "Нач. — · Кон. —" if ru else "Start — · End —"
+
+static func description(entry: Dictionary,ru: bool=true,card: Dictionary={}) -> String:
+	var times:=stamps(entry,card)
+	var a:=format(times.get("started_at"))
+	var b:=format(times.get("finished_at"))
+	return ("Начало: " if ru else "Start: ")+(a if not a.is_empty() else "—")+("  ·  Окончание: " if ru else "  ·  End: ")+(b if not b.is_empty() else "—")

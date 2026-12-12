@@ -2538,7 +2538,7 @@ static func _profile_matches(ui, parent: Control, p: Dictionary, fill_viewport: 
 	for i in range(history.size()-1,-1,-1):
 		if displayed>=20: break
 		if not history[i] is Dictionary: continue
-		var entry: Dictionary = history[i]
+		var entry: Dictionary = MatchDetails.history_entry(ui,p,i)
 		# Older history can lack headshots or the final result.
 		# Keep it reviewable without inventing unavailable stats.
 		if not entry.has("map") or not (entry.has("kills") or entry.has("score") or entry.has("profile_match_id") or entry.has("prehistory_id")): continue
@@ -2553,18 +2553,20 @@ static func _profile_matches(ui, parent: Control, p: Dictionary, fill_viewport: 
 		var thumb := Art.view(Art.map_art(str(entry.get("map",""))),Vector2(45,24))
 		thumb.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		row.add_child(thumb)
+		var map_info:=VBoxContainer.new()
+		map_info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		map_info.add_theme_constant_override("separation",1)
+		row.add_child(map_info)
 		var map_label: Label=ui._label(str(entry.get("map","—")).capitalize(),13,WHITE,true)
-		map_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		map_label.autowrap_mode=TextServer.AUTOWRAP_OFF
 		map_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-		row.add_child(map_label)
-		var match_start:=MatchDate.compact(entry.get("started_at",-1))
-		var date_label: Label=ui._label(match_start if not match_start.is_empty() else "—",10,MUTED,false)
-		date_label.custom_minimum_size.x=118
-		date_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+		map_info.add_child(map_label)
+		var date_label: Label=ui._label(MatchDate.interval(entry,ui.ui_language=="ru"),11,MUTED,false)
+		date_label.name="ProfileHistoryMatchTime%d"%i
+		date_label.autowrap_mode=TextServer.AUTOWRAP_OFF
 		date_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-		date_label.tooltip_text=MatchDate.label(entry.get("started_at",-1),ui.ui_language=="ru") if not match_start.is_empty() else "Время начала матча не сохранено в старой записи"
-		row.add_child(date_label)
+		date_label.tooltip_text=MatchDate.description(entry,ui.ui_language=="ru")
+		map_info.add_child(date_label)
 		var score_label: Label=ui._label(str(entry.get("score","—")),12,tint,true)
 		score_label.custom_minimum_size.x=45
 		score_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
