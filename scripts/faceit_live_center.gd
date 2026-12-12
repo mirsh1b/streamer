@@ -95,11 +95,9 @@ static func refresh_rounds(ui,root: Control,snapshot: Dictionary,selected: Dicti
 		var card := root.find_child("FaceitWatch_"+str(g["id"]),true,false) as Button
 		if card==null: return false
 		if card.get_meta("live_round_revision",[])!=Cards.revision(g):
-			var result: Dictionary=ui.live_world.match_result(g)
+			var result: Dictionary=ui.live_world.score_summary(g)
 			if result.is_empty(): return false
-			var rounds: Array=result.get("rounds",[])
-			var last_round: Dictionary=rounds.back() if not rounds.is_empty() else {}
-			var our_ct := _team_zero_is_ct(ui,g,result,last_round,bool(g.get("finished",false)))
+			var our_ct := _summary_team_zero_is_ct(g,result)
 			Cards.refresh_score(card,g,result,ui.ui_language=="ru",our_ct)
 	if details.get_meta("live_round_revision",[])!=Cards.revision(selected):
 		redraw_details(ui,details,selected)
@@ -130,6 +128,13 @@ static func inspected_round(ui,game: Dictionary,rounds: Array) -> Dictionary:
 
 
 # Auto-follow uses the next round's side; pinned history uses the selected round's recorded side.
+static func _summary_team_zero_is_ct(game: Dictionary,summary: Dictionary) -> bool:
+	if bool(game.get("finished",false)):
+		var recorded_side:=str(summary.get("last_side",""))
+		if recorded_side=="CT": return true
+		if recorded_side=="T": return false
+	return MatchFormat.ct_side(bool(summary.get("starts_ct",false)),int(summary.get("round_count",0)),MatchFormat.version_of(summary))
+
 static func _team_zero_is_ct(ui,game: Dictionary,result: Dictionary,recorded_round: Dictionary={},prefer_recorded: bool=false) -> bool:
 	if prefer_recorded:
 		var recorded_side := str(recorded_round.get("side",""))
@@ -285,16 +290,14 @@ static func populate(ui,root: Control) -> void:
 	var cards := row(strip,6)
 	for g in games.slice(page*4,mini(games.size(),(page+1)*4)):
 		var l: Dictionary=g["lobby"]
-		var r: Dictionary=ui.live_world.match_result(g)
+		var r: Dictionary=ui.live_world.score_summary(g)
 		if r.is_empty():
 			var waiting := action(ui,cards,loc(ui,"Восстановление матча…","Restoring match…"),Callable(ui,"_watch_live").bind(str(g["id"])),false)
 			waiting.name="FaceitWatch_"+str(g["id"])
 			waiting.custom_minimum_size=Vector2(180,72)
 			root.set_meta("revision",-1)
 			continue
-		var card_rounds: Array=r.get("rounds",[])
-		var last_round: Dictionary=card_rounds.back() if not card_rounds.is_empty() else {}
-		var our_ct := _team_zero_is_ct(ui,g,r,last_round,bool(g.get("finished",false)))
+		var our_ct := _summary_team_zero_is_ct(g,r)
 		var card := action(ui,cards,"",Callable(ui,"_watch_live").bind(str(g["id"])),str(g["id"])==ui.live_watch)
 		card.name="FaceitWatch_"+str(g["id"])
 		Cards.style(card,g,r,Art.map_art(str(l["map"])),str(g["id"])==ui.live_watch,ui.ui_language=="ru",our_ct)

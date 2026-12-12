@@ -51,7 +51,9 @@ static func world_priority() -> int:
 
 # All ticket fields and queue mutations are under the same mutex. A job never
 # needs this mutex to finish. Reap only completed pool IDs, once, before
-# admitting more work. Stable FIFO among equal-priority batches.
+# admitting more work. A large ticket is sliced into bounded waves and
+# requeued after each completed wave: new player requests and short world
+# jobs can use the freed budget rather than wait behind an entire batch.
 static func _pump_locked() -> void:
 	var used := 0
 	for i in range(_running.size()-1,-1,-1):
@@ -59,9 +61,15 @@ static func _pump_locked() -> void:
 		var task := int(ticket["task"])
 		if WorkerThreadPool.is_group_task_completed(task):
 			WorkerThreadPool.wait_for_group_task_completion(task)
-			ticket["done"]=true
-			_completed+=int(ticket["count"])
+			_completed+=int(ticket["wave_count"])
 			_running.remove_at(i)
+			if int(ticket["next"])>=int(ticket["count"]):
+				ticket["done"]=true
+				ticket.erase("work")
+			else:
+				# No other wave of this ticket runs at the same time. Its
+				# original job indices remain stable, including fallback.
+				_pending.append(ticket)
 		else:
 			used+=int(ticket["workers"])
 	var limit := capacity()
@@ -75,14 +83,24 @@ static func _pump_locked() -> void:
 		var ceiling := limit if int(ticket["priority"])==PLAYER or limit<=1 else limit-1
 		var available := mini(ceiling-used,limit-used)
 		if available<=0: break
-		var workers := mini(available,int(ticket["requested"]))
-		var task := WorkerThreadPool.add_group_task(ticket["work"],int(ticket["count"]),workers,true,str(ticket["label"]))
+		var offset := int(ticket["next"])
+		var remaining := int(ticket["count"])-offset
+		var workers := mini(remaining,mini(available,int(ticket["requested"])))
+		# Small groups stay single-dispatch. Background waves are shorter
+		# so they relinquish capacity sooner; world/player waves amortize
+		# pool setup across a second set of independent jobs.
+		var wave_count := mini(remaining,workers*(1 if int(ticket["priority"])==BACKGROUND else 2))
+		var work: Callable=ticket["work"]
+		var execute := func(index: int): work.call(offset+index)
+		var task := WorkerThreadPool.add_group_task(execute,wave_count,workers,true,str(ticket["label"]))
 		_pending.remove_at(best)
-		ticket.erase("work")
 		if task<0:
 			ticket["failed"]=true
 			ticket["done"]=true
+			ticket.erase("work")
 			continue
+		ticket["next"]=offset+wave_count
+		ticket["wave_count"]=wave_count
 		ticket["task"]=task
 		ticket["workers"]=workers
 		_running.append(ticket)
@@ -90,7 +108,7 @@ static func _pump_locked() -> void:
 		_peak_workers=maxi(_peak_workers,used)
 
 static func _submit(work: Callable,count: int,requested: int,priority: int,label: String) -> Dictionary:
-	var ticket := {"work":work,"count":count,"requested":clampi(requested,1,count),"priority":priority,"label":label,"task":-1,"workers":0,"done":false,"failed":false}
+	var ticket := {"work":work,"count":count,"next":0,"wave_count":0,"requested":clampi(requested,1,count),"priority":priority,"label":label,"task":-1,"workers":0,"done":false,"failed":false}
 	_mutex.lock()
 	_pending.append(ticket)
 	_pump_locked()
@@ -104,11 +122,11 @@ static func _done(ticket: Dictionary) -> bool:
 	_mutex.unlock()
 	return complete
 
-static func _failed(ticket: Dictionary) -> bool:
+static func _fallback_start(ticket: Dictionary) -> int:
 	_mutex.lock()
-	var failed := bool(ticket["failed"])
+	var start := int(ticket["next"]) if bool(ticket["failed"]) else int(ticket["count"])
 	_mutex.unlock()
-	return failed
+	return start
 
 # Synchronous compatibility path for headless callers / dedicated coordinators.
 # Never wait recursively inside a pool worker.
@@ -119,8 +137,7 @@ static func run_sync(work: Callable,count: int,requested: int,priority: int=WORL
 		return
 	var ticket := _submit(work,count,requested,priority,label)
 	while not _done(ticket): OS.delay_usec(500)
-	if _failed(ticket):
-		for i in range(count): work.call(i)
+	for i in range(_fallback_start(ticket),count): work.call(i)
 
 # The GUI caller yields while queued/running. Only the scheduler joins a
 # completed group. A failure to create a pool task falls back without dropping
@@ -132,16 +149,20 @@ static func run_cooperative(work: Callable,count: int,requested: int,tree: Scene
 		return
 	var ticket := _submit(work,count,requested,priority,label)
 	while not _done(ticket): await tree.process_frame
-	if _failed(ticket):
-		for i in range(count):
-			work.call(i)
-			await tree.process_frame
+	# Only the never-submitted suffix is retried. Completed waves must
+	# never be reexecuted (e.g. a LIVE engine would play another round).
+	for i in range(_fallback_start(ticket),count):
+		work.call(i)
+		await tree.process_frame
 
 static func metrics() -> Dictionary:
 	_mutex.lock()
 	_pump_locked()
 	var used := 0
 	for ticket in _running: used+=int(ticket["workers"])
-	var result := {"capacity":capacity(),"active_workers":used,"queued_groups":_pending.size(),"running_groups":_running.size(),"peak_workers":_peak_workers,"completed_jobs":_completed}
+	var queued_jobs := 0
+	for ticket in _pending: queued_jobs+=int(ticket["count"])-int(ticket["next"])
+	for ticket in _running: queued_jobs+=int(ticket["count"])-int(ticket["next"])
+	var result := {"capacity":capacity(),"active_workers":used,"queued_groups":_pending.size(),"running_groups":_running.size(),"queued_jobs":queued_jobs,"peak_workers":_peak_workers,"completed_jobs":_completed}
 	_mutex.unlock()
 	return result

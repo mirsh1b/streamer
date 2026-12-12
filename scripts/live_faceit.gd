@@ -432,6 +432,31 @@ func _prepare_round_group(games: Array,offset: int,last: int,workers: int) -> Ar
 
 # UI reads a detached result; never allow a widget to retain a mutable
 # engine dictionary across process_frame while worker computation is active.
+# Score-only reads never duplicate the round ledger, combat events or
+# scoreboard. The same published state is used by cards and full detail.
+# Only scalar values escape; callers cannot mutate the engine.
+static func _score_summary(result: Dictionary,starts_ct: bool) -> Dictionary:
+	if not result.has("our_score") or not result.has("enemy_score"): return {}
+	var rounds: Array=result.get("rounds",[])
+	var side: String=""
+	if not rounds.is_empty(): side=str(rounds.back().get("side",""))
+	return {"our_score":int(result["our_score"]),"enemy_score":int(result["enemy_score"]),"round_count":rounds.size(),"last_side":side,"starts_ct":starts_ct,"overtime_rules_version":Simulator.ScoreRules.version_of(result)}
+
+func cached_score_summary(game: Dictionary) -> Dictionary:
+	var id:=str(game["id"])
+	if _round_views.has(id):
+		var view: Dictionary=_round_views[id]
+		return _score_summary(view["result"],bool(view["starts_ct"]))
+	if _restoring_ids.has(id) or not simulators.has(id): return {}
+	var sim: Simulator=simulators[id]
+	return _score_summary(sim.result,sim.starts_ct)
+
+func score_summary(game: Dictionary) -> Dictionary:
+	var id:=str(game["id"])
+	if _round_views.has(id) or _restoring_ids.has(id) or simulators.has(id): return cached_score_summary(game)
+	var sim:=engine(game)
+	return _score_summary(sim.result,sim.starts_ct)
+
 func cached_match_result(game: Dictionary) -> Dictionary:
 	var id:=str(game["id"])
 	if _round_views.has(id): return _round_views[id]["result"].duplicate(true)
