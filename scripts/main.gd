@@ -3442,144 +3442,18 @@ func _nickname_button(id: String, caption: String, font_size: int = 13, tint: Co
 
 # Read-only player card; no navigation, saves, or changes to the current match.
 func _preview_profile(id: String) -> void:
-	# Do not open a second exclusive child while the mandatory role dialog is active.
-	if is_instance_valid(role_choice_window) and role_choice_window.visible:
-		return
-	if career.is_empty() or id.is_empty():
-		return
-	var source := FaceitWorld.profile(career,id)
-	if source.is_empty():
-		return
-	var existing := get_node_or_null("QuickPlayerProfile")
-	if is_instance_valid(existing):
-		return
-	var person: Dictionary=source
-	var stats := FaceitWorld.stats(person)
-	var ru := ui_language=="ru"
-	var elo := int(person.get("elo",0))
-	var dialog := AcceptDialog.new()
-	dialog.name = "QuickPlayerProfile"
-	dialog.title = "FACEIT · "+str(person.get("name",id))
+	if is_instance_valid(role_choice_window) and role_choice_window.visible: return
+	if career.is_empty() or id.is_empty() or is_instance_valid(get_node_or_null("QuickPlayerProfile")): return
+	var person := FaceitWorld.profile(career,id)
+	if person.is_empty(): return
 	var identity_visible: bool=id=="you" or (not id.begins_with("npc_alt_") and not bool(person.get("is_alias",false)) and ((not faceit_workspace and not match_busy and not room_open) or load("res://scripts/link_sections.gd").faceit_connection(career,person)))
-	var root := VBoxContainer.new()
-	root.custom_minimum_size=Vector2(440,0)
-	root.add_theme_constant_override("separation",14)
-	var brand := HBoxContainer.new()
-	root.add_child(brand)
-	brand.add_child(_quick_profile_text("FACEIT",15,Color("#ff914d")))
-	var spacer := Control.new()
-	spacer.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	brand.add_child(spacer)
-	brand.add_child(_quick_profile_text("ПРОФИЛЬ ИГРОКА" if ru else "PLAYER PROFILE",12,Color("#aeb4c0")))
-	dialog.add_child(root)
-	var header := PanelContainer.new()
-	header.add_theme_stylebox_override("panel",_quick_profile_style(Color("#25232a"),Color("#785039"),14))
-	root.add_child(header)
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation",14)
-	header.add_child(head)
-	var avatar := TextureRect.new()
-	avatar.texture=VisualAssets.account_avatar(career,id)
-	avatar.custom_minimum_size=Vector2(88,88)
-	avatar.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	avatar.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	var avatar_frame := PanelContainer.new()
-	avatar_frame.add_theme_stylebox_override("panel",_quick_profile_style(Color("#17181d"),Color("#a76339"),10))
-	head.add_child(avatar_frame)
-	avatar_frame.add_child(avatar)
-	var info := VBoxContainer.new()
-	info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	head.add_child(info)
-	var nick := _quick_profile_text(str(person.get("name",id)),25,Color("#f5f5f7"))
-	nick.text=str(person.get("name",id))
-	nick.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-	info.add_child(nick)
-	var rank := HBoxContainer.new()
-	info.add_child(rank)
-	rank.add_child(LevelBadge.make(elo,ru,30.0))
-	rank.add_child(_quick_profile_text("%d ELO"%elo,26,Color("#ff914d")))
-	var level_text := _quick_profile_text(("УР. %d" if ru else "LVL %d")%LevelBadge.level(elo),13,Color("#c6b5aa"))
-	rank.add_child(level_text)
-	info.add_child(_label(("%d матчей" if ru else "%d matches")%int(person.get("matches",0)),14,Color("#aeb4c0"),false))
+	var detail := ""
 	if identity_visible:
-		var detail := AgeUI.append_caption(_t(str(person.get("preferred_role","RIFLER"))),person,int(career.get("day",1)),ui_language)
+		detail=AgeUI.append_caption(_t(str(person.get("preferred_role","RIFLER"))),person,int(career.get("day",1)),ui_language)
 		if id=="you": detail+=" · %.1f OVR"%float(person.get("skill",0.0))
-		info.add_child(_label(detail,13,Color("#aeb4c0"),false))
-	var count := int(stats.get("count",0))
-	root.add_child(_label(("ПОСЛЕДНИЕ МАТЧИ · %d / 20" if ru else "RECENT MATCHES · %d / 20")%count,13,Color("#aeb4c0"),true))
-	var metrics := GridContainer.new()
-	metrics.columns=3
-	metrics.add_theme_constant_override("h_separation",8)
-	metrics.add_theme_constant_override("v_separation",8)
-	root.add_child(metrics)
-	_quick_profile_metric(metrics,"K/D","%.2f"%float(stats["kd"]) if bool(stats.get("kd_available",false)) else "—",Color("#f1f3f6"))
-	_quick_profile_metric(metrics,"AVG KILLS","%.1f"%float(stats["avg_kills"]) if count>0 else "—",Color("#f1f3f6"))
-	_quick_profile_metric(metrics,"WIN RATE","%.0f%%"%float(stats["winrate"]) if count>0 else "—",Color("#72d6a0") if float(stats["winrate"])>=50.0 else Color("#e6a18b"))
-	_quick_profile_metric(metrics,"ADR","%.1f"%float(stats["adr"]) if float(stats["adr"])>=0 else "—",Color("#f1f3f6"))
-	_quick_profile_metric(metrics,"K/R","%.2f"%float(stats["kr"]) if bool(stats.get("kr_available",false)) else "—",Color("#f1f3f6"))
-	_quick_profile_metric(metrics,"RATING","%.2f"%float(stats["rating"]) if float(stats["rating"])>=0 else "—",Color("#ffb47d"))
-	var form := HBoxContainer.new()
-	form.add_theme_constant_override("separation",5)
-	root.add_child(_quick_profile_text("ФОРМА · ПОСЛЕДНИЕ 10" if ru else "FORM · LAST 10",12,Color("#aeb4c0")))
-	root.add_child(form)
-	var history: Array=person.get("history",[]) if person.get("history",[]) is Array else []
-	for i in range(maxi(0,history.size()-10),history.size()):
-		var entry: Variant=history[i]
-		if not entry is Dictionary or not entry.has("won"): continue
-		var won := bool(entry["won"])
-		var chip := PanelContainer.new()
-		chip.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		chip.add_theme_stylebox_override("panel",_quick_profile_style(Color("#19352b") if won else Color("#38252a"),Color("#346c50") if won else Color("#75404a"),7))
-		var mark := _quick_profile_text("W" if won else "L",14,Color("#8ce5b0") if won else Color("#f0a2a9"))
-		mark.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		chip.add_child(mark)
-		form.add_child(chip)
-	if form.get_child_count()==0: form.add_child(_quick_profile_text("—",14,Color("#aeb4c0")))
-	dialog.ok_button_text = "Закрыть" if ru else "Close"
-	dialog.confirmed.connect(dialog.queue_free)
-	dialog.canceled.connect(dialog.queue_free)
-	dialog.close_requested.connect(dialog.queue_free)
-	if not match_busy and not activity_busy and not planner_running and not dm_waiting:
-		dialog.add_button("Профиль FACEIT" if ru else "FACEIT profile",true,"profile")
-		dialog.custom_action.connect(func(action: String):
-			if action=="profile":
-				dialog.queue_free()
-				_open_profile(id,"FACEIT"))
-	add_child(dialog)
-	dialog.popup_centered(Vector2i(500,490))
-	root.modulate.a=0.0
-	root.create_tween().tween_property(root,"modulate:a",1.0,0.16)
-
-func _quick_profile_style(surface: Color,edge: Color,radius: int) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color=surface
-	style.border_color=edge
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(radius)
-	style.content_margin_left=12
-	style.content_margin_right=12
-	style.content_margin_top=10
-	style.content_margin_bottom=10
-	return style
-
-func _quick_profile_metric(parent: Control,caption: String,value: String,tint: Color) -> void:
-	var tile := PanelContainer.new()
-	tile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	tile.add_theme_stylebox_override("panel",_quick_profile_style(Color("#202228"),Color("#343741"),9))
-	parent.add_child(tile)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation",4)
-	tile.add_child(column)
-	column.add_child(_quick_profile_text(caption,12,Color("#aeb4c0")))
-	column.add_child(_quick_profile_text(value,26,tint))
-
-func _quick_profile_text(value: String,font_size: int,tint: Color) -> Label:
-	var label := Label.new()
-	label.text=value
-	label.add_theme_font_size_override("font_size",font_size)
-	label.add_theme_color_override("font_color",tint)
-	return label
-
+	var can_open := not match_busy and not activity_busy and not planner_running and not dm_waiting
+	var preview: Script=preload("res://scripts/faceit_quick_profile.gd")
+	preview.open(self,id,person,FaceitWorld.stats(person),VisualAssets.account_avatar(career,id),detail,can_open)
 
 # A matchroom action is bound to the displayed account ID, never a nickname.
 # Keep the current room/scoreboard alive when clicking social controls.
