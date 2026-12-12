@@ -602,7 +602,8 @@ static func _partner_valid(c: Dictionary,active: Dictionary) -> bool:
 
 static func helper_share(offer: Dictionary,price: int=-1) -> int:
 	var gross:=int(offer.get("escrow",offer.get("price",0))) if price<0 else price
-	return Ledger.share(gross-Terms.fee(gross,order_tariff_version(offer)),true)
+	var version:=int(offer.get("tariff_version",Terms.LEGACY_TARIFF_VERSION)) if offer.has("accepted") else order_tariff_version(offer)
+	return Ledger.share(gross-Terms.fee(gross,version),true)
 
 static func _can_offer_helper(c: Dictionary,id: String) -> bool:
 	var active: Dictionary=state(c)["active"]
@@ -656,7 +657,7 @@ static func add_helper(c: Dictionary,id: String) -> bool:
 	var bond: Dictionary=dialogue.bond(rules.social(c),id)
 	var affinity:=Work.affinity(Work.profile(s,"you").get("partners",{}),owner)
 	var familiar:=bool(rules.is_friend(c,id)) or affinity>0.0
-	if int(bond.get("tension",0))>=30 or affinity<0.0: return false
+	if int(bond.get("tension",0))>=30 or int(bond.get("trust",40))<=20 or affinity<0.0: return false
 	var needed:=Policy.estimated_maps(active,player_claimed_elo(c))
 	var chance:=Duo.consent_chance(helper_share(active),needed,int(Market.funds(c,owner)["available"]),familiar,int(bond.get("trust",40)),affinity,worker_allowed(c,p,day))
 	if not Duo.accepts(str(active["id"]),owner,day,chance): return false

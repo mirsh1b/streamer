@@ -88,7 +88,7 @@ func setup(ui: Control) -> void:
 	finance_year=str(memory.get("finance_year",""))
 	finance_month=clampi(int(memory.get("finance_month",0)),0,12)
 	boost_mode=str(memory.get("boost_mode","customer"))
-	if not boost_mode in ["customer","work"]: boost_mode="customer"
+	if not boost_mode in ["customer","work","duo"]: boost_mode="customer"
 	job_page=maxi(0,int(memory.get("job_page",0)))
 	job_sort=clampi(int(memory.get("job_sort",0)),0,2)
 	job_eligible=bool(memory.get("job_eligible",false))
@@ -573,8 +573,9 @@ func _service_action(kind: String, token: String = "") -> void:
 	if kind=="register": notice="Профиль бустера создан. Заявленный ELO появился в каталоге исполнителей." if ok else "Регистрация недоступна: нужен активный FACEIT-аккаунт, свободный слот и отсутствие работы бустером, очереди или бана."
 	if kind=="update_claim": notice="Заявленный ELO обновлён." if ok else "Не удалось изменить ELO: проверь свободный слот, очередь и активную работу бустером."
 	if kind in ["bid","bid_flexible"]: notice="Заказ получен." if ok else "Заявка не прошла: конкуренция, тариф или ограничения аккаунта."
-	if kind=="invite_duo":
-		notice="Напарник согласился. Пригласи его в FACEIT перед матчем." if ok else "Исполнитель не согласился или сейчас недоступен."
+	if kind=="release_duo": notice="Партнёрство завершено до начала матчей." if ok else "После начала работы доли договора изменить нельзя."
+	if kind in ["invite_duo","duo"]:
+		notice="Напарник принял условия. Собери пати во вкладке парного буста." if ok else "Исполнитель отказался от этой выплаты или недоступен. Повторное предложение в тот же день не изменит решение."
 	if ok:
 		if old_slot!=Accounts.active_id(c) or old_uid!=Trade.slot_uid(c,"you",Accounts.active_id(c)):
 			if host.has_method("_reset_faceit_account_view"): host._reset_faceit_account_view(not Accounts.signed_in(c))
@@ -785,7 +786,11 @@ func _boost() -> void:
 	var work:=_button(tabs,"Работа бустером",_set_boost_mode.bind("work"),boost_mode=="work")
 	work.name="DarknetBoostWork"
 	work.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var duo:=_button(tabs,"Парный буст",_set_boost_mode.bind("duo"),boost_mode=="duo")
+	duo.name="DarknetBoostDuo"
+	duo.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	if boost_mode=="customer": _customer_order()
+	elif boost_mode=="duo": _duo_work()
 	else: _work()
 
 func _set_boost_mode(mode: String) -> void:
@@ -803,6 +808,127 @@ func _open_boost_mode(mode: String) -> void:
 func _job_page(delta: int) -> void:
 	job_page=maxi(0,job_page+delta)
 	_render()
+
+# A separate workstation avoids scanning the roster on every ordinary
+# DARKNET work-page refresh. All data comes from the existing contracts.
+func _duo_work() -> void:
+	var s:=Service.state(c)
+	var active: Dictionary=s["active"]
+	var day:=int(c.get("day",1))
+	var hero:=_box(root_body,Color("#172538"))
+	_label(hero,"DUO  /  СОВМЕСТНОЕ ИСПОЛНЕНИЕ",12,MARKET_ACCENT)
+	_label(hero,"Два исполнителя · одна цель",24,TEXT)
+	_label(hero,"Один аккаунт заказчика, один реальный аккаунт напарника. Только совместные матчи засчитываются в договор.",13,MUTED)
+	var summary:=_flow(hero)
+	_stat(summary,"Дуо NPC в работе",str(s["npc_helpers"].size()),GREEN)
+	var partners: Dictionary=Service.Work.profile(s,"you").get("partners",{})
+	var trusted:=0
+	for id in partners:
+		if Service.Work.affinity(partners,str(id))>0.0: trusted+=1
+	_stat(summary,"Проверенные напарники",str(trusted))
+	_stat(summary,"Доли после комиссии","50 / 50",MARKET_ACCENT)
+	if active.is_empty():
+		var own_order:=Service.customer_order(c)
+		var empty:=_box(root_body)
+		if not own_order.is_empty() and not str(own_order.get("helper","")).is_empty():
+			_label(empty,"Твой заказ исполняет пара",20,GREEN)
+			_stat(_flow(empty),"Цель",str(own_order.get("target",0))+" ELO")
+			_label(empty,"Ведущий: "+Data.alias(str(own_order.get("executor","")))+" · напарник: "+Data.alias(str(own_order["helper"])),13,MUTED)
+			_button(empty,"Открыть свой заказ",_set_boost_mode.bind("customer"),true)
+		else:
+			_label(empty,"Сначала возьми заказ",20,TEXT)
+			_label(empty,"Выбери контракт в разделе работы бустером. Напарника можно пригласить до первого засчитанного матча. Он вправе отказаться от предложенной выплаты.",13,MUTED)
+			_button(empty,"К доступным заказам",_set_boost_mode.bind("work"),true)
+	else:
+		var progress:=Service.progress(c)
+		var partner:=str(active.get("helper",""))
+		var slot:=str(active.get("helper_account",""))
+		var share:=Service.helper_share(active)
+		var gross:=int(active.get("escrow",0))
+		var net:=gross-Service.Terms.fee(gross,int(active.get("tariff_version",Service.Terms.LEGACY_TARIFF_VERSION)))
+		var contract:=_box(root_body)
+		_label(contract,"ТЕКУЩИЙ ДОГОВОР",12,MARKET_ACCENT)
+		_label(contract,"%d → %d ELO"%[int(active["start"]),int(active["target"])],24,TEXT)
+		var cards:=_flow(contract)
+		_stat(cards,"Твоя доля при успехе","$%d"%(net-share),GREEN)
+		_stat(cards,"Доля напарника","$%d"%share,GREEN)
+		_stat(cards,"Матчей засчитано",str(progress.get("maps",0)))
+		_stat(cards,"Дней осталось",str(maxi(0,int(active["deadline"])-day)),AMBER)
+		_label(contract,"Выплаты указаны при полном достижении цели. При провале — за реальный прогресс; при бане — возврат.",12,MUTED)
+		if not partner.is_empty():
+			var paired:=_box(root_body,Color("#162a29"))
+			_label(paired,"ПАРТНЁРСТВО СОГЛАСОВАНО",12,GREEN)
+			_label(paired,Data.alias(partner),22,TEXT)
+			var account:=Service.helper_account(c,partner,slot)
+			var is_joined: bool=slot in host.party_ids
+			var rules=load("res://scripts/faceit_rules.gd")
+			var minute:=int(c.get("calendar",{}).get("minute",1140))
+			var available: bool=not account.is_empty() and bool(rules.available(c,slot,day,minute)) and not Service.actual_busy(c,partner)
+			var indicators:=_flow(paired)
+			_stat(indicators,"ELO аккаунта",str(account.get("elo","—")))
+			_stat(indicators,"Репутация","%d/100"%Service.rating(s,partner))
+			_stat(indicators,"Статус","В пати" if is_joined else ("Свободен" if available else "Недоступен"),GREEN if is_joined or available else AMBER)
+			_label(paired,"После входа в игру пригласи именно согласованный аккаунт. Обычные ограничения FACEIT и занятость продолжают действовать.",12,MUTED)
+			var join:=_button(paired,"Пригласить в пати" if not is_joined else "Напарник уже в пати",Callable(host,"_toggle_party").bind(true,slot),true)
+			join.name="DarknetDuoJoinParty"
+			join.disabled=is_joined or not available or progress.get("status")!="ACTIVE" or Accounts.active_id(c)!=str(active["slot"]) or not Accounts.signed_in(c)
+			var release:=_button(paired,"Отказаться от партнёрства до первого матча",_confirm_duo_release)
+			release.name="DarknetDuoRelease"
+			release.disabled=int(active.get("completed_maps",0))>0 or progress.get("status")!="ACTIVE" or Service.actual_busy(c,partner)
+			if not account.is_empty() and absi(int(account["elo"])-int(progress.get("elo",active["start"])))>Service.Duo.MAX_GAP:
+				_label(paired,"Разница ELO сейчас слишком велика для парной очереди.",13,AMBER)
+		else:
+			var search:=_box(root_body)
+			_label(search,"Подбор исполнителя",20,TEXT)
+			if progress.get("status")!="ACTIVE" or int(active.get("completed_maps",0))>0:
+				_label(search,"Подбор доступен только до начала работы по действующему договору.",13,AMBER)
+			elif share<=0:
+				_label(search,"Резерва недостаточно для оплаты обоим исполнителям.",13,AMBER)
+			elif Accounts.active_id(c)!=str(active["slot"]) or not Accounts.signed_in(c):
+				_label(search,"Войди на аккаунт заказчика для проверки совместимости и приглашений.",13,AMBER)
+			else:
+				var candidates:=Service.helper_candidates(c,8)
+				for raw in host.party_ids:
+					if raw not in candidates and Service._can_offer_helper(c,str(raw)): candidates.push_front(str(raw))
+				_label(search,"Свободные совместимые аккаунты сейчас. Показаны репутация и фактический ELO, не скрытые навыки.",12,MUTED)
+				if candidates.is_empty(): _label(search,"Сейчас нет подходящих кандидатов. Загляни позже: у каждого свой график.",14,AMBER)
+				for raw in candidates:
+					var id:=str(raw)
+					var owner:=Accounts.owner_id(id)
+					var account:=Service.helper_account(c,owner,id)
+					if account.is_empty(): continue
+					var card:=_box(search,BG)
+					var header:=_flow(card)
+					_label(header,Data.alias(owner),17,TEXT)
+					header.add_child(Badge.make(int(account["elo"]),true,40))
+					var link: Dictionary=partners.get(owner,{})
+					_label(card,"Репутация %d/100 · успешных совместных заказов %d"%[Service.rating(s,owner),int(link.get("done",0))],12,MUTED)
+					if Service.Work.affinity(partners,owner)>0.0: _label(card,"Проверенный напарник",12,GREEN)
+					elif id in host.party_ids: _label(card,"Уже в твоей пати",12,GREEN)
+					var invite:=_button(card,"Предложить $%d за выполнение"%share,_service_action.bind("invite_duo",id),true)
+					invite.name="DarknetDuoOffer_"+id
+		_button(contract,"Вернуться к договору",_set_boost_mode.bind("work"))
+	var history:=_box(root_body)
+	_label(history,"История сотрудничества",20,TEXT)
+	var shown:=0
+	for row in s["history"]:
+		if str(row.get("helper","")).is_empty(): continue
+		var line:=_flow(history)
+		_label(line,"День %d · %s · %d матчей"%[int(row.get("closed",0)),Data.alias(str(row["helper"])),int(row.get("maps",0))],13,TEXT)
+		_label(line,"+$%d · %s"%[int(row.get("paid",0)), "Выполнено" if row.get("status")=="COMPLETED" else "Не выполнено"],13,GREEN if row.get("status")=="COMPLETED" else AMBER)
+		shown+=1
+		if shown>=8: break
+	if shown==0: _label(history,"Совместных завершённых договоров пока нет.",13,MUTED)
+	_label(history,"История сохраняет фактические выплаты и результаты, а не предполагаемый заработок.",12,MUTED)
+
+func _confirm_duo_release() -> void:
+	var dialog:=ConfirmationDialog.new()
+	dialog.title="Отказаться от напарника?"
+	dialog.dialog_text="До первого засчитанного матча выплата напарнику ещё не заработана. После отказа продолжишь заказ самостоятельно."
+	add_child(dialog)
+	dialog.confirmed.connect(func():dialog.queue_free();_service_action("release_duo",""))
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.popup_centered(Vector2i(430,180))
 
 func _work() -> void:
 	var box := _box(root_body)
@@ -865,18 +991,8 @@ func _work() -> void:
 		var full_net:=int(active["escrow"])-Service.Terms.fee(int(active["escrow"]),int(active.get("tariff_version",Service.Terms.LEGACY_TARIFF_VERSION)))
 		if not str(active.get("helper","")).is_empty(): full_net-=floori(float(full_net)/2.0)
 		_label(box,"К получению сейчас $%d · при выполнении $%d"%[int(p.get("payable",0)),full_net],18,GREEN)
-		if not str(active.get("helper","")).is_empty():
-			_label(box,"Совместный договор: %s · доля напарника 50%%"%Data.alias(str(active["helper"])),13,MUTED)
-		elif active["kind"]=="BOOST" and int(active.get("completed_maps",0))==0:
-			_label(box,"Для совместного исполнения пригласи напарника обычным способом в FACEIT и вернись сюда до первого матча. После повторного входа пригласи того же участника.",12,MUTED)
-			for helper in host.party_ids:
-				_button(box,"Предложить совместную работу: %s"%Data.alias(Accounts.owner_id(str(helper))),_service_action.bind("duo",str(helper)))
-			var candidates:=Service.helper_candidates(c)
-			for helper in candidates:
-				if helper in host.party_ids: continue
-				_button(box,"Предложить договор: %s"%Data.alias(Accounts.owner_id(str(helper))),_service_action.bind("invite_duo",str(helper)))
-			if candidates.is_empty() and host.party_ids.is_empty():
-				_label(box,"Сейчас нет подходящих исполнителей. Проверь позже: занятость, рейтинг и согласие имеют значение.",12,MUTED)
+		var duo_button:=_button(box,"Управление парным бустом" if not str(active.get("helper","")).is_empty() else "Найти напарника",_set_boost_mode.bind("duo"))
+		duo_button.name="DarknetOpenDuo"
 		var status := str(p.get("status",""))
 		_label(box,str({"ACTIVE":"В работе","READY":"Цель выполнена","EXPIRED":"Срок истёк","BANNED":"Блокировка","INELIGIBLE":"Контракт TIER 1","SERVICE_REMOVED":"Услуга отключена · полный возврат"}.get(status,status)),14,RED if status!="READY" else GREEN)
 		var request: Dictionary=active.get("extension_request",{})

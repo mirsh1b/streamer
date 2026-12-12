@@ -4,6 +4,13 @@ const Ledger=preload("res://scripts/darknet_order_ledger.gd")
 const Terms=preload("res://scripts/darknet_service_terms.gd")
 func _initialize()->void:
 	var loan: Dictionary={"id":"npc_alt_1300_1","elo":700,"darknet_duo_partner":"npc_1301"}
+	# Paid consent is stable across reloads, depends on actual payout and
+	# does not require the helper to independently register for solo work.
+	assert(Duo.consent_chance(0,5,0,true,90,30.0,true)==0)
+	assert(Duo.consent_chance(20,5,0,false,40,0.0,false)>Duo.consent_chance(1,5,0,false,40,0.0,false))
+	assert(Duo.consent_chance(5,5,0,true,90,30.0,false)>Duo.consent_chance(5,5,500,false,40,0.0,false))
+	for day in range(1,31):
+		assert(Duo.accepts("stable","npc_1301",day,40)==Duo.accepts("stable","npc_1301",day,40))
 	var helper: Dictionary={"id":"npc_1301","elo":800}
 	var stranger: Dictionary={"id":"npc_1302","elo":750}
 	assert(Duo.pair([loan,helper,stranger])==[loan,helper])
