@@ -33,7 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ github.sha }}
       - name: Install official Godot 4.8.0 stable
@@ -53,7 +53,7 @@ jobs:
           "$engine" --version | tee "$dest/engine-version.txt"
           grep -F "4.8.stable" "$dest/engine-version.txt"
       - name: Restore athlete portrait cache
-        uses: actions/cache@v4
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: |
             assets/characters/npc_90015[1-4].webp
@@ -64,7 +64,7 @@ jobs:
           python3 -m pip install Pillow
           python3 tools/import_athlete_portraits.py
       - name: Restore optional skin artwork cache
-        uses: actions/cache@v4
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: assets/skins
           key: nr-skin-art-v1-${{ hashFiles('scripts/skin_catalog.gd', 'tools/fetch_skin_art.py') }}
@@ -92,7 +92,7 @@ jobs:
           printf '%s\n' "$GITHUB_SHA" > "$dest/commit.txt"
           git archive --format=zip --output="$dest/source.zip" "$GITHUB_SHA"
           (cd "$dest" && sha256sum Godot_v4.8-stable_linux.x86_64 NextRound.pck source.zip > SHA256SUMS)
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: NextRound-Linux-playtest-${{ github.sha }}
           path: ${{ runner.temp }}/linux-playtest/

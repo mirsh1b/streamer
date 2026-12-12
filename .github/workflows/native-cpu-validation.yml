@@ -24,8 +24,8 @@ jobs:
       matrix:
         optimization: ${{ fromJSON(inputs.optimization == 'all' && '["portable","lto","pgo"]' || format('["{0}"]', inputs.optimization)) }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: 88d5694ec68a6b09d255328ef802742e4f9a53de
           path: cpu-reference
@@ -39,7 +39,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 tools/run_native_cpu_probe.py --godot "$(command -v godot)" --reference cpu-reference/experiments/native_core/native_round.cpp --logs "$RUNNER_TEMP/cpu-probe" --optimization "${{ matrix.optimization }}"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
           name: native-cpu-${{ matrix.optimization }}-logs

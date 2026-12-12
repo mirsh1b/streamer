@@ -18,11 +18,11 @@ jobs:
       NR_CUDA_MODE: 'off'
       NR_DISABLE_NATIVE: '1'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
       - name: Prepare sources before toolchain installation
@@ -80,7 +80,7 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or (Select-String -Quiet -Path "$dest/export.log" -Pattern 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Export failed')) { throw 'CPU export failed' }
           if (!(Test-Path "$dest/NextRound.exe")) { throw 'Missing CPU EXE' }
           $env:GITHUB_SHA | Set-Content "$dest/commit.txt"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: NextRound-Windows-CPU-compile-only-${{ github.sha }}
           path: ${{ runner.temp }}/nr-cpu-export/
@@ -121,7 +121,7 @@ jobs:
           Remove-Item Env:CMAKE_GENERATOR_TOOLSET -ErrorAction SilentlyContinue
           python experiments/cuda_core/build_payload.py --godot $env:NR_GODOT --cpu-payload generated/native_runtime --output "$env:RUNNER_TEMP/nr-cuda-payload"
           if ($LASTEXITCODE -ne 0) { throw 'CUDA compilation failed' }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: NextRound-CUDA-payload-unified-${{ github.sha }}
           path: ${{ runner.temp }}/nr-cuda-payload/
@@ -150,7 +150,7 @@ jobs:
           $env:GITHUB_SHA | Set-Content "$dest/commit.txt"
           Copy-Item "$payload/manifest.json" "$dest/cuda-manifest.json"
           'Experimental compilation only. No gameplay, parity, or performance validation.' | Set-Content "$dest/README.txt"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: NextRound-Windows-CUDA-experimental-${{ github.sha }}
           path: ${{ runner.temp }}/nr-cuda-export/
@@ -158,7 +158,7 @@ jobs:
           retention-days: 7
       - name: Retain compilation diagnostics
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: cuda-compile-diagnostics-${{ github.sha }}
           path: |

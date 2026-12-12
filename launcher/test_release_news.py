@@ -1,3 +1,5 @@
+import contextlib
+import io
 import json
 import os
 import pathlib
@@ -33,7 +35,13 @@ class ReleaseNewsTest(unittest.TestCase):
                 git("commit", "-qm", "Unrelated technical details")
                 new = git("rev-parse", "HEAD")
                 self.assertEqual([x["title"] for x in collect(old)], ["Первое обновление"])
-                entries = collect(new)
+                warnings = io.StringIO()
+                with contextlib.redirect_stderr(warnings):
+                    entries = collect(new)
+                diagnostics = warnings.getvalue()
+                self.assertIn("2026-12-11-invalid.json", diagnostics)
+                self.assertIn("2026-12-12-long.json", diagnostics)
+                self.assertEqual(diagnostics.count("::warning::Ignoring malformed release news"), 2)
                 self.assertEqual([x["title"] for x in entries], ["Новое обновление", "Первое обновление"])
                 self.assertNotIn("Internal", legacy_notes(entries))
                 self.assertNotIn("Internal", legacy_notes([]))

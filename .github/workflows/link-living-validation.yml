@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Install Godot 4.8.0
         uses: chickensoft-games/setup-godot@v2
         with:
@@ -39,7 +39,7 @@ jobs:
         run: |
           bash tools/run_godot_test.sh 240 test-output/link_living_soak_test.log godot --headless --path . --script res://tests/link_living_soak_test.gd
           grep -F 'PASS LINK 30-day soak' test-output/link_living_soak_test.log
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
           name: link-living-validation

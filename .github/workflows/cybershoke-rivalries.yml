@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: chickensoft-games/setup-godot@v2
         with:
           version: 4.8.0
@@ -27,7 +27,7 @@ jobs:
           timeout 90s godot --headless --path . --script res://tests/cybershoke_rivalry_test.gd 2>&1 | tee test-output/rivalries.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Assertion failed|Failed to load script' test-output/rivalries.log; then exit 1; fi
           grep -F 'PASS: individual habits' test-output/rivalries.log
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
           name: cybershoke-rivalries

@@ -41,7 +41,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: chickensoft-games/setup-godot@v2
         with:
           version: 4.8.0
@@ -74,7 +74,7 @@ jobs:
           grep -F 'IDENTITY PROFILE CHECKPOINT: 30 checks; 0 failures' test-output/identity_profile_checkpoint_test.log
           grep -F 'IDENTITY ENCOUNTER REFS: 16 checks; 0 failures' test-output/identity_encounter_refs_test.log
           grep -F 'Identity encounter memory: 26 checks, 0 failures' test-output/identity_encounter_memory_test.log
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
           name: core-equivalence
@@ -86,7 +86,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 34
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: chickensoft-games/setup-godot@v2
         with:
           version: 4.8.0
@@ -132,7 +132,7 @@ jobs:
           grep -E 'PROFILE_RESULT|PROFILE_BREAKDOWN|IDENTITY_CHECKPOINT|PARTIAL:|PASS full continuous' test-output/calendar.log | tail -n 30 >> "$GITHUB_STEP_SUMMARY"
           # Partial runs must not be cached as successful complete profiles.
           exit "$status"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
           name: core-calendar-profile

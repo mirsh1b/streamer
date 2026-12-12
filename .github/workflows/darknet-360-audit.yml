@@ -70,7 +70,7 @@ jobs:
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' test-output/startup.log; then exit 1; fi
           grep -E '^(FTL|NEXT ROUND) BUILD:' test-output/startup.log
           grep -F 'MENU READY:' test-output/startup.log
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
           name: darknet-stable-startup
@@ -89,7 +89,7 @@ jobs:
       STABLE_SHA: ${{ needs.resolve.outputs.sha }}
       AUDIT: ${{ matrix.test }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ needs.resolve.outputs.sha }}
       - uses: chickensoft-games/setup-godot@v2
@@ -129,7 +129,7 @@ jobs:
           PY
           fi
           if grep -E 'SCRIPT ERROR:|Parse Error:|Assertion failed|Compile Error:|Failed to load script' test-output/audit.log; then exit 1; fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
           name: ${{ matrix.test }}-stable-360

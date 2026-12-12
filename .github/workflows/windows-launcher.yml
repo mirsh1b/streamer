@@ -45,7 +45,7 @@ jobs:
     outputs:
       needed: ${{ steps.version.outputs.needed }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0
       - name: Recover missed launcher releases without rebuilding unchanged code
@@ -75,7 +75,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: chickensoft-games/setup-godot@v2
         with:
           version: 4.8.0
@@ -139,14 +139,14 @@ jobs:
           # Keep the immutable legacy asset for every installed updater, while
           # offering the correctly named executable to new/manual downloads.
           cp dist/NextRoundLauncher.exe dist/From-FACEIT-to-Legends.exe
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: NextRoundLauncher
           path: dist/
           if-no-files-found: error
       - name: Preserve launcher diagnostics on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: launcher-failure-logs-${{ github.run_id }}-${{ github.run_attempt }}
           path: dist/*.log
@@ -159,7 +159,7 @@ jobs:
       run:
         shell: powershell -NoLogo -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File {0}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
       - name: Create isolated launcher test folders
@@ -181,7 +181,7 @@ jobs:
           $gh = @(Get-ChildItem -LiteralPath $directory -Filter gh.exe -File -Recurse)
           if ($gh.Count -ne 1) { throw 'Expected one GitHub CLI executable' }
           $gh[0].DirectoryName | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: NextRoundLauncher
           path: dist
@@ -202,7 +202,7 @@ jobs:
       - name: Real Windows self-update and rollback
         run: |
           ./launcher/tests/windows_self_update.ps1 -Launcher dist/NextRoundLauncher.exe | Tee-Object -FilePath launcher-self-update.log
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
           name: launcher-windows-log
@@ -220,7 +220,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: NextRoundLauncher
           path: dist

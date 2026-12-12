@@ -33,7 +33,7 @@ jobs:
     # 50 minutes for the actual simulation, plus setup/import and artifact upload.
     timeout-minutes: 55
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ github.sha }}
       - uses: chickensoft-games/setup-godot@v2
@@ -104,7 +104,7 @@ jobs:
           fi
           jq -n --arg revision "$GITHUB_SHA" --arg run_id "$GITHUB_RUN_ID" --arg outcome "$SIMULATION_OUTCOME" --arg progress "$progress" --argjson completed_days "${last_day:-0}" '{revision:$revision,run_id:$run_id,outcome:$outcome,requested_days:7,completed_days:$completed_days,progress:$progress}' > test-output/result.json
           { printf '### Seven-day simulation\n\nRevision: `%s`\n\nOutcome: %s; completed days: %s/7\n\n' "$GITHUB_SHA" "$SIMULATION_OUTCOME" "${last_day:-0}"; printf '```text\n%s\n```\n' "$progress"; } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
           retention-days: 30

@@ -14,9 +14,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       # Historical V3 is intentionally frozen; V4 and later use native-core CI.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: b8588232235cd692ee948c505d26a10d2a57ccda
           path: reference-v3
@@ -34,7 +34,7 @@ jobs:
           python3 experiments/native_round_v3/run.py --godot "$(command -v godot)" --project "$GITHUB_WORKSPACE/reference-v3" --optimization pgo --logs "$RUNNER_TEMP/nr-native-round-v3" 2>&1 | tee "$RUNNER_TEMP/nr-native-round-v3/runner.log"
           grep -F 'PASS: isolated native match experiment; input checkout unchanged' "$RUNNER_TEMP/nr-native-round-v3/runner.log"
           git diff --exit-code
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
           name: native-round-v3-regression-logs

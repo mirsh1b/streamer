@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Install Godot 4.8
         uses: chickensoft-games/setup-godot@v2
         with:
@@ -37,7 +37,7 @@ jobs:
           grep -F 'PASS: OVR materially controls individual output and team win rate' test-output/ovr-impact.log
       - name: Upload OVR report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: ovr-impact-report
           path: test-output/ovr-impact.log
