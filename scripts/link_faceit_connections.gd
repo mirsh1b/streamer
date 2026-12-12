@@ -699,6 +699,8 @@ static func strip_account_consent(row: Dictionary) -> void:
 const FACEIT_REQUEST_TEXT := "Скинешь свой профиль LINK?"
 const FACEIT_REQUEST_COOLDOWN := 3 * 1440
 const FACEIT_REQUEST_FIELD := "faceit_link_request_v1"
+const FACEIT_REQUEST_LEDGER := "faceit_link_request_cooldowns_v2"
+const FACEIT_REQUEST_LIFETIME := 2 * 1440
 
 static func is_faceit_request(raw: String) -> bool:
 	var value := raw.strip_edges().to_lower().replace("ё","е")
@@ -719,25 +721,101 @@ static func faceit_link_open(c: Dictionary,profile: Dictionary) -> bool:
 		return not linked_alias_person(c,profile).is_empty()
 	return visible(c,profile)
 
-static func _faceit_request_state(s: Dictionary,id: String,uid: String,recipient: String,now: int) -> String:
-	var relation: Variant=s.get("bonds",{}).get(id,{})
-	if not relation is Dictionary: return "ASK"
+# The cooldown belongs to the requesting LINK identity and exact FACEIT UID,
+# not to a disposable sender slot. Read legacy records in inactive accounts
+# too; a new request persists the cooldown separately from account inventory.
+static func _request_key(uid: String,recipient: String) -> String:
+	return JSON.stringify([uid,recipient]).sha256_text()
+
+static func _request_minute(row: Variant,now: int) -> int:
+	if not row is Dictionary: return -1
+	var sent: Variant=row.get("minute")
+	if not (sent is int or sent is float) or not is_finite(float(sent)) or float(sent)!=floor(float(sent)): return -1
+	if float(sent)<0.0 or float(sent)>float(now) or float(now)-float(sent)>=FACEIT_REQUEST_COOLDOWN: return -1
+	return int(sent)
+
+static func _local_faceit_request(s: Dictionary,id: String,uid: String,recipient: String,now: int) -> Dictionary:
+	var bonds: Variant=s.get("bonds",{})
+	if not bonds is Dictionary: return {}
+	var relation: Variant=bonds.get(id,{})
+	if not relation is Dictionary: return {}
 	var last: Variant=relation.get(FACEIT_REQUEST_FIELD,{})
-	if not last is Dictionary or last.get("uid")!=uid or last.get("recipient")!=recipient: return "ASK"
-	var sent:=int(last.get("minute",-1))
-	if sent<0 or sent>now or now-sent>=FACEIT_REQUEST_COOLDOWN: return "ASK"
-	var pending: Variant=s.get("delayed_dm",{}).get(id,[])
-	var entries: Array=pending if pending is Array else [pending] if pending is Dictionary else []
-	for item in entries:
-		if item is Dictionary and int(item.get("serial",-1))==int(last.get("serial",-2)) and now<int(item.get("expires",0)):
-			return "WAIT"
-	return "COOLDOWN"
+	if not last is Dictionary or last.get("uid")!=uid or last.get("recipient")!=recipient or _request_minute(last,now)<0: return {}
+	return last
+
+static func _latest_faceit_request(c: Dictionary,s: Dictionary,id: String,uid: String,recipient: String,now: int) -> int:
+	var latest:=_request_minute(_local_faceit_request(s,id,uid,recipient,now),now)
+	var ledger: Variant=c.get(FACEIT_REQUEST_LEDGER,{})
+	if ledger is Dictionary:
+		latest=maxi(latest,_request_minute(ledger.get(_request_key(uid,recipient)),now))
+	var accounts: Variant=c.get("faceit_accounts",{})
+	if not accounts is Dictionary or not accounts.get("own") is Dictionary: return latest
+	for slot in accounts["own"]:
+		if slot==accounts.get("active"): continue
+		var account: Variant=accounts["own"][slot]
+		if not account is Dictionary or not account.get("data") is Dictionary: continue
+		var social: Variant=account["data"].get("faceit_social")
+		if social is Dictionary:
+			latest=maxi(latest,_request_minute(_local_faceit_request(social,id,uid,recipient,now),now))
+	return latest
+
+static func _record_faceit_request(c: Dictionary,uid: String,recipient: String,now: int) -> void:
+	if c.is_read_only(): return
+	var raw: Variant=c.get(FACEIT_REQUEST_LEDGER,{})
+	var ledger: Dictionary=raw.duplicate() if raw is Dictionary else {}
+	for key in ledger.keys():
+		if _request_minute(ledger[key],now)<0: ledger.erase(key)
+	ledger[_request_key(uid,recipient)]={"minute":now}
+	c[FACEIT_REQUEST_LEDGER]=ledger
+
+static func faceit_request_info(c: Dictionary,s: Dictionary,id: String,profile: Dictionary,now: int) -> Dictionary:
+	if faceit_link_open(c,profile): return {"state":"OPEN","remaining":0}
+	var recipient:=recipient_uid(c,"you")
+	if recipient.is_empty(): return {"state":"REGISTER","remaining":0}
+	var uid:=faceit_profile_uid(profile)
+	if uid.is_empty(): return {"state":"UNAVAILABLE","remaining":0}
+	var sent:=_latest_faceit_request(c,s,id,uid,recipient,now)
+	if sent<0: return {"state":"ASK","remaining":0}
+	var remaining:=FACEIT_REQUEST_COOLDOWN-(now-sent)
+	var local:=_local_faceit_request(s,id,uid,recipient,now)
+	if local.is_empty() or _request_minute(local,now)!=sent:
+		return {"state":"COOLDOWN","remaining":remaining,"other_account":true}
+	# Present the actual request status, not a peek into the NPC's private
+	# attention queue. An unanswered message may genuinely be ignored.
+	if now-sent<FACEIT_REQUEST_LIFETIME:
+		var history: Variant=s.get("dm_threads",{}).get(id,[])
+		var answered:=false
+		var serial:=int(local.get("serial",-1))
+		if history is Array and serial>0:
+			for row in history:
+				if row is Dictionary and row.get("source")=="DIRECT" and int(row.get("reply_to_serial",-2))==serial:
+					answered=true
+					break
+		if not answered: return {"state":"WAIT","remaining":remaining}
+	return {"state":"COOLDOWN","remaining":remaining}
 
 static func faceit_request_state(c: Dictionary,s: Dictionary,id: String,profile: Dictionary,now: int) -> String:
-	if faceit_link_open(c,profile): return "OPEN"
-	var recipient:=recipient_uid(c,"you")
-	if recipient.is_empty(): return "REGISTER"
-	return _faceit_request_state(s,id,faceit_profile_uid(profile),recipient,now)
+	return str(faceit_request_info(c,s,id,profile,now)["state"])
+
+static func faceit_request_wait_text(minutes: int) -> String:
+	var days:=floori(float(minutes)/1440.0)
+	var hours:=floori(float(minutes%1440)/60.0)
+	var rest:=minutes%60
+	if days>0: return "%d д. %d ч."%[days,hours]
+	if hours>0: return "%d ч. %d мин."%[hours,rest]
+	return "%d мин."%maxi(1,rest)
+
+# An old success message may not open a newly purchased/replaced account.
+# Only the current header can offer an independently authorized new profile.
+static func faceit_shared_message_open(c: Dictionary,profile: Dictionary,msg: Dictionary) -> bool:
+	var frozen: Variant=msg.get("_identity_comm_pair")
+	var communication=load("res://scripts/identity_communication.gd")
+	if not communication.valid_pair(frozen) or frozen["contact"]!=faceit_profile_uid(profile) or frozen["human"]!=communication.active_uid(c): return false
+	return faceit_link_open(c,profile)
+
+static func faceit_request_can_wait(outgoing: Dictionary) -> bool:
+	var marker: Variant=outgoing.get(FACEIT_REQUEST_FIELD)
+	return marker is Dictionary and marker.get("status")=="ASK"
 
 # Capture recipient LINK registration and the frozen contact account when
 # sending. A second request cannot replace an outstanding request's consent.
@@ -747,9 +825,12 @@ static func capture_faceit_request(c: Dictionary,s: Dictionary,id: String,outgoi
 	var communication=load("res://scripts/identity_communication.gd")
 	var status:="REGISTER" if recipient.is_empty() else "INVALID"
 	if not recipient.is_empty() and communication.valid_pair(pair):
-		status=_faceit_request_state(s,id,str(pair["contact"]),recipient,int(outgoing["minute"]))
+		var uid:=str(pair["contact"])
+		var now:=int(outgoing["minute"])
+		status="COOLDOWN" if _latest_faceit_request(c,s,id,uid,recipient,now)>=0 else "ASK"
 		if status=="ASK":
-			relation[FACEIT_REQUEST_FIELD]={"uid":pair["contact"],"recipient":recipient,"serial":outgoing["serial"],"minute":outgoing["minute"]}
+			relation[FACEIT_REQUEST_FIELD]={"uid":uid,"recipient":recipient,"serial":outgoing["serial"],"minute":now}
+			_record_faceit_request(c,uid,recipient,now)
 	outgoing[FACEIT_REQUEST_FIELD]={"status":status,"recipient":recipient}
 
 # Only called at a genuine reply boundary (immediate read or delayed read
@@ -770,7 +851,7 @@ static func answer_faceit_request(c: Dictionary,s: Dictionary,slot: String,outgo
 	if not last is Dictionary or last.get("uid")!=uid or last.get("serial")!=outgoing.get("serial") or last.get("recipient")!=marker.get("recipient"):
 		return {"ru":"Давай вернемся к этому позже."}
 	var sent:=int(outgoing.get("minute",-1))
-	if sent<0 or now<sent or now-sent>=2880: return {"ru":"Эта просьба уже неактуальна. Давай вернемся к ней позже."}
+	if sent<0 or now<sent or now-sent>=FACEIT_REQUEST_LIFETIME: return {"ru":"Эта просьба уже неактуальна. Давай вернемся к ней позже."}
 	var sender_slot:=str(c.get("faceit_accounts",{}).get("active",""))
 	if _link_restricted(c,id,"you") or not eligible(c,id,slot,uid) or not eligible(c,"you",sender_slot,str(frozen["human"])): return {"ru":"Не хочу связывать этот аккаунт с личным профилем."}
 	var row: Dictionary={}
@@ -792,7 +873,11 @@ static func answer_faceit_request(c: Dictionary,s: Dictionary,slot: String,outgo
 	var threshold:=clampi(62-floori((float(personality.get("sociability",50))-50.0)*0.18),54,72)
 	if id!=slot: threshold=mini(85,threshold+10)
 	var known: bool=slot in s.get("friends",[]) or int(context.get("encounters",0))>=3
-	if not known or int(relation.get("trust",40))<threshold or int(relation.get("tension",0))>=30:
+	if int(relation.get("tension",0))>=30:
+		return {"ru":"После наших разногласий не хочу давать личный контакт. Сначала давай наладим общение."}
+	if not known:
+		return {"ru":"Мы пока почти не знакомы. Давай сначала пообщаемся или сыграем вместе."}
+	if int(relation.get("trust",40))<threshold:
 		var refusals: Array=["Пока рано, давай сначала получше познакомимся.","Я не всем даю личный LINK. Давай еще поиграем вместе.","Не хочу пока переносить общение в LINK. Пообщаемся здесь."]
 		return {"ru":refusals[posmod((uid+str(outgoing.get("serial"))).hash(),refusals.size())]}
 	# No public publication. Grant only to the registered requester, bound to

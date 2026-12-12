@@ -1226,16 +1226,21 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	actions.add_child(profile_action)
 	if not link:
 		var link_requests=load("res://scripts/link_faceit_connections.gd")
-		var request_state: String=link_requests.faceit_request_state(ui.career,s,id,p,Dialogue.minute(ui.career))
-		var caption: String={"OPEN":"Профиль LINK","WAIT":"LINK: ждем ответа","COOLDOWN":"LINK: повторить позже"}.get(request_state,"Запросить LINK")
+		var request_info: Dictionary=link_requests.faceit_request_info(ui.career,s,id,p,Dialogue.minute(ui.career))
+		var request_state: String=str(request_info["state"])
+		var caption: String={"OPEN":"Профиль LINK","WAIT":"LINK: запрос отправлен","COOLDOWN":"LINK: позже","REGISTER":"Создать LINK","UNAVAILABLE":"LINK недоступен"}.get(request_state,"Запросить LINK")
+		if request_state=="COOLDOWN": caption="LINK: "+link_requests.faceit_request_wait_text(int(request_info["remaining"]))
 		var link_action: Button=ui._button(caption,_faceit_link_action.bind(ui,id,link_requests.faceit_profile_uid(p)),false)
 		link_action.name="SocialOpenLinkProfile"
 		SocialDesign.action(link_action,false,"LINK_PROFILE")
 		if request_state=="OPEN":
 			link_action.add_theme_stylebox_override("normal",SocialDesign.skin(Color("#292335"),Color("#68528d"),10,5))
 			link_action.add_theme_color_override("font_color",Color("#d9c7ff"))
-		link_action.disabled=busy or request_state not in ["OPEN","ASK"] or (request_state=="ASK" and not Rules.can_message(ui.career,id))
-		var hint: String={"OPEN":"Открыть доступный профиль LINK.","ASK":"Отправить просьбу поделиться личным LINK в переписку. Игрок может отказать.","WAIT":"Просьба отправлена. Дождись, пока собеседник прочитает и ответит.","COOLDOWN":"Повторить просьбу можно через три игровых дня после предыдущей.","REGISTER":"Сначала создай свой профиль в LINK."}.get(request_state,"")
+		link_action.disabled=busy or request_state not in ["OPEN","ASK","REGISTER"] or (request_state=="ASK" and not Rules.can_message(ui.career,id))
+		var hint: String={"OPEN":"Открыть доступный профиль LINK.","ASK":"Отправить просьбу поделиться личным LINK. Общение и совместные игры помогают заслужить доверие.","WAIT":"Просьба отправлена. Собеседник может ответить позднее или не ответить.","COOLDOWN":"Повторная просьба пока недоступна.","REGISTER":"Открыть свой LINK и зарегистрироваться. Затем вернись к другу.","UNAVAILABLE":"Нет доступного аккаунта FACEIT."}.get(request_state,"")
+		if bool(request_info.get("other_account",false)): hint+=" Запрос уже был отправлен с другого FACEIT-аккаунта."
+		if int(request_info.get("remaining",0))>0: hint+=" Повторить через: "+link_requests.faceit_request_wait_text(int(request_info["remaining"]))
+		if request_state=="ASK" and not Rules.can_message(ui.career,id): hint="Переписка с этим игроком недоступна."
 		link_action.tooltip_text=hint
 		actions.add_child(link_action)
 	var join_party: Button = _link_button(ui,ui._t("ПОПРОСИТЬСЯ В ПАТИ"),Callable(ui,"_request_join_npc_party").bind(id),false,Color("#56dce2")) if link else ui._button("Вступить в пати" if ui.ui_language=="ru" else "Request to join",Callable(ui,"_request_join_npc_party").bind(id),false)
@@ -1438,6 +1443,8 @@ static func _faceit_link_action(ui,id: String,expected_uid: String) -> void:
 	var state: String=api.faceit_request_state(ui.career,Rules.social(ui.career),id,p,Dialogue.minute(ui.career))
 	if state=="OPEN":
 		ui._open_link_identity(id,expected_uid)
+	elif state=="REGISTER":
+		ui._set_social_tab("LINK_PROFILE")
 	elif state=="ASK" and Rules.can_message(ui.career,id):
 		# An explicit shortcut is sent as a real message; keep an unrelated draft.
 		ui._send_social_message(id,api.FACEIT_REQUEST_TEXT,true)
@@ -1578,7 +1585,7 @@ static func _social_messages(ui, parent: Control, s: Dictionary, id: String, lim
 		var reply: Variant=msg.get("reply",{})
 		if ui.faceit_workspace and not id.is_empty() and msg.get("source")=="DIRECT" and reply is Dictionary and reply.get("link_shared",false)==true:
 			var api=load("res://scripts/link_faceit_connections.gd")
-			if api.faceit_link_open(ui.career,p):
+			if api.faceit_shared_message_open(ui.career,p,msg):
 				var shortcut: Button=ui._button("Открыть профиль LINK",_faceit_link_action.bind(ui,id,api.faceit_profile_uid(p)),false)
 				shortcut.name="SocialSharedLinkProfile"
 				SocialDesign.action(shortcut,false,"LINK_PROFILE")

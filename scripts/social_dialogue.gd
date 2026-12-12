@@ -412,7 +412,7 @@ static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status:
 		if s.get("delayed_dm") is Dictionary: s["delayed_dm"].erase(id)
 	elif outgoing["delivery"]=="READ" and attention.withdraw_previous(value):
 		_cancel_previous_question(s,id,serial,now)
-	elif not closing and count<3 and action.is_empty() and (deferred or (not allowed and status not in ["ONLINE","PARTY","QUEUED FOR FACEIT","RETIRED","BANNED"])):
+	elif not closing and count<3 and action.is_empty() and (not link_request or link_requests.faceit_request_can_wait(outgoing)) and (deferred or (not allowed and status not in ["ONLINE","PARTY","QUEUED FOR FACEIT","RETIRED","BANNED"])):
 		var positive:=deferred and friend and not recall and topic not in ["INSULT","APOLOGY","PLAY","OTHER","FRIEND"]
 		_queue_delayed(s,id,outgoing,relation,context,authority,now,deferred,positive)
 	relation["last_contact"] = now
@@ -564,6 +564,8 @@ static func _recover_delayed(c: Dictionary,s: Dictionary,context_for: Callable,n
 			if msg.get("source","")!="PLAYER": continue
 			if msg.get("delivery","")!="UNREAD" or now-int(msg.get("minute",now))>=2880: break
 			if bool(msg.get("deferred_considered",false)) or not _ordinary_message(msg): continue
+			# Unstamped legacy text must not be retroactively turned into consent.
+			if load("res://scripts/link_faceit_connections.gd").is_faceit_request(str(msg.get("text",""))): continue
 			candidates.append(msg)
 			if candidates.size()>=3: break
 		candidates.reverse()
