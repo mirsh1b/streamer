@@ -490,6 +490,7 @@ static func aliases_for(c: Dictionary, id: String) -> Array:
 	return result
 
 static func _create_npc(c: Dictionary, p: Dictionary, rng: RandomNumberGenerator, established: bool, motive: Dictionary = {}) -> bool:
+	if LinkConsent.public_identity(p): return false
 	var s := state(c)
 	var existing := aliases_for(c, str(p["id"]))
 	if bool(p.get("faceit_no_account",false)): return false
@@ -530,7 +531,7 @@ static func _create_npc(c: Dictionary, p: Dictionary, rng: RandomNumberGenerator
 
 static func _candidates(c: Dictionary) -> Array:
 	return c.get("faceit_players", []).filter(func(p: Dictionary) -> bool:
-		return not bool(p.get("faceit_no_account",false)) and not Special.is_identity(str(p["id"])) and int(p["elo"]) >= 1750 and float(p["skill"]) >= 55.0 and not bool(p.get("account_buyer", false)) and aliases_for(c, str(p["id"])).size() < LIMIT - 1)
+		return not LinkConsent.public_identity(p) and not bool(p.get("faceit_no_account",false)) and not Special.is_identity(str(p["id"])) and int(p["elo"]) >= 1750 and float(p["skill"]) >= 55.0 and not bool(p.get("account_buyer", false)) and aliases_for(c, str(p["id"])).size() < LIMIT - 1)
 
 static func ensure_npcs(c: Dictionary) -> void:
 	var s := state(c)
@@ -566,7 +567,7 @@ static func daily(c: Dictionary, day: int) -> void:
 				p["_ac_return_expiry"]=expiry
 	if day % 7 == 0:
 		var anti = load("res://scripts/faceit_anticheat.gd")
-		AccountMarket.refresh(c,day,func(p): return anti.protected_identity(p))
+		AccountMarket.refresh(c,day,func(p): return LinkConsent.public_identity(p) or anti.protected_identity(p))
 	if day % 7 != 0 or s["npc"].size() >= NPC_LIMIT:
 		return
 	var rng := RandomNumberGenerator.new()
@@ -662,6 +663,8 @@ static func aliases_by_owner(c: Dictionary) -> Dictionary:
 	return out
 
 static func background_profile(c: Dictionary, p: Dictionary, day: int, by_owner: Dictionary, minute: int=-1) -> Dictionary:
+	# Existing paid contracts finish through the existing settlement path; ordinary
+	# public identities never select an alternate account.
 	var services: Dictionary=c.get("darknet_service",{})
 	var id:=str(p["id"])
 	var contract: Dictionary=services.get("npc_active",{}).get(id,{})
@@ -685,6 +688,8 @@ static func background_profile(c: Dictionary, p: Dictionary, day: int, by_owner:
 			return primary_profile(p)
 		# An invalid helper slot cannot select somebody else's account.
 		# Fall through to the ordinary personal account selection.
+	if LinkConsent.public_identity(p):
+		return primary_profile(p) if not bool(p.get("faceit_no_account",false)) else {}
 	var alternatives: Array = by_owner.get(p["id"], [])
 	# Loan/locked accounts remain unavailable even if a stale save has lost
 	# the associated contract index.
@@ -706,6 +711,8 @@ static func background_profile(c: Dictionary, p: Dictionary, day: int, by_owner:
 # Persist one decision per person/date. Repeated queue refreshes and save/load
 # cannot reroll the account. Keep a few days for ongoing rooms crossing midnight.
 static func daily_alt_intent(c: Dictionary,p: Dictionary,day: int,alternatives: Array) -> Dictionary:
+	if LinkConsent.public_identity(p):
+		return {"day":day,"account":str(p["id"]),"reason":"PRIMARY","role":"","inputs":{}}
 	var diary: Dictionary=p.get("_npc_account_intents",{}) if p.get("_npc_account_intents",{}) is Dictionary else {}
 	var key := str(day)
 	var cached: Variant=diary.get(key,{})
