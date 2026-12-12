@@ -1,10 +1,18 @@
 extends RefCounted
 const ROUNDS := 600000
-const FILE := "launcher-accounts.dat"
 const ACCOUNTS := ["artem666", "demon2"]
-
-static func config_path() -> String:
-	return "user://" + FILE if OS.has_feature("editor") else OS.get_executable_path().get_base_dir().path_join(FILE)
+# Embedded salted password verifiers. No plaintext or external credential file.
+# This is a local access gate, not server-side authentication.
+const VERIFIERS := {
+	"artem666": {
+		"salt": "e24632ea098177ad4e6a9196856cadbd7efa7ec0d3f5e2e0e7ebaafd4210747e",
+		"verifier": "2b3be6ae576aa05068179b1d079e70bca02efe6a9e9e0e414854e3657b497db1"
+	},
+	"demon2": {
+		"salt": "8d5ec3b8aa5e6cb88bc1ce80f4a2df4a8f9d59ba4e2f6483b7e37f7216961166",
+		"verifier": "b54de932a29e28c655b358776c5f4475c20c0b6b4b9806d209a508b0720ff25f"
+	}
+}
 
 static func derive(password: String, salt: PackedByteArray) -> PackedByteArray:
 	var crypto := Crypto.new()
@@ -20,13 +28,7 @@ static func derive(password: String, salt: PackedByteArray) -> PackedByteArray:
 
 static func verify(account: String, password: String) -> bool:
 	if not account in ACCOUNTS or password.is_empty() or password.length()>128: return false
-	var path := config_path()
-	var file := FileAccess.open(path,FileAccess.READ)
-	if file==null or file.get_length()>8192: return false
-	var config: Variant = JSON.parse_string(file.get_as_text())
-	if not config is Dictionary or config.get("version")!=1 or not config.get("accounts") is Dictionary: return false
-	var entry: Variant = config["accounts"].get(account)
-	if not entry is Dictionary: return false
+	var entry: Dictionary = VERIFIERS[account]
 	var salt := str(entry.get("salt","")).hex_decode()
 	var expected := str(entry.get("verifier","")).hex_decode()
 	if salt.size()!=32 or expected.size()!=32: return false

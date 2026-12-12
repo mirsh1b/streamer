@@ -101,8 +101,6 @@ func _ready() -> void:
 	login.text_submitted.connect(func(_value: String): password.grab_focus())
 	password.text_submitted.connect(func(_value: String): _submit())
 	_focus_login.call_deferred()
-	if not FileAccess.file_exists(Auth.config_path()):
-		message.text="Нет файла доступа launcher-accounts.dat. Поместите его рядом с лаунчером."
 
 # Preview and fixture login can be removed before the deferred focus runs.
 func _focus_login() -> void:
@@ -116,9 +114,6 @@ func _submit() -> void:
 	password.clear()
 	if account.is_empty() or secret.is_empty():
 		message.text="Введите логин и пароль."
-		return
-	if not FileAccess.file_exists(Auth.config_path()):
-		message.text="Файл доступа не найден. Поместите его рядом с лаунчером."
 		return
 	submit.disabled=true
 	login.editable=false

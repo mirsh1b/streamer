@@ -143,6 +143,44 @@ jobs:
           # Keep the immutable legacy asset for every installed updater, while
           # offering the correctly named executable to new/manual downloads.
           cp dist/NextRoundLauncher.exe dist/From-FACEIT-to-Legends.exe
+      # Keep the actual user verifiers in the production export. The existing
+      # end-to-end startup fixture uses a separate export with a synthetic
+      # verifier, never an external override or a password bypass in production.
+      - name: Export isolated launcher startup fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/launcher-fixture-output"
+          fixture_project="$RUNNER_TEMP/launcher-fixture-project"
+          cp -a launcher/app "$fixture_project"
+          rm -rf "$fixture_project/.godot"
+          python - "$fixture_project/account_auth.gd" <<'PY'
+          import hashlib, pathlib, re, sys
+          path = pathlib.Path(sys.argv[1])
+          source = path.read_text(encoding="utf-8")
+          salt = bytes.fromhex("a5" * 32)
+          digest = hashlib.pbkdf2_hmac("sha256", b"launcher-ci-fixture-only", salt, 600000)
+          # Replace only the demon2 entry in the isolated copy.
+          source, count = re.subn(
+              r'("demon2":\s*\{\s*"salt":\s*")[0-9a-f]{64}(",\s*"verifier":\s*")[0-9a-f]{64}(")',
+              lambda m: m[1] + salt.hex() + m[2] + digest.hex() + m[3],
+              source,
+          )
+          if count != 1:
+              raise SystemExit("Expected one embedded demon2 verifier")
+          path.write_text(source, encoding="utf-8")
+          PY
+          godot --headless --path "$fixture_project" --editor --import --quit 2>&1 | tee dist/fixture-import.log
+          godot --headless --path "$fixture_project" --export-release "Windows Desktop" "$RUNNER_TEMP/launcher-fixture-output/NextRoundLauncher.exe" 2>&1 | tee dist/fixture-export.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Export failed' dist/fixture-{import,export}.log; then exit 1; fi
+          test -s "$RUNNER_TEMP/launcher-fixture-output/NextRoundLauncher.exe"
+          test ! -f "$RUNNER_TEMP/launcher-fixture-output/NextRoundLauncher.pck"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: NextRoundLauncherStartupFixture
+          path: ${{ runner.temp }}/launcher-fixture-output/NextRoundLauncher.exe
+          if-no-files-found: error
+          retention-days: 1
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: NextRoundLauncher
@@ -197,12 +235,16 @@ jobs:
           if (!(Test-Path $log)) { throw "No runtime log" }
           Get-Content $log
           if (Select-String -Path $log -Pattern 'SCRIPT ERROR:|Parse Error:|Failed to load script') { throw "Launcher script error" }
-      - name: Real installed game startup through launcher
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: NextRoundLauncherStartupFixture
+          path: startup-fixture
+      - name: Real installed game startup through launcher (synthetic account export)
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          ./launcher/tests/windows_game_launch.ps1 -Launcher dist/NextRoundLauncher.exe
+          ./launcher/tests/windows_game_launch.ps1 -Launcher startup-fixture/NextRoundLauncher.exe
       - name: Real Windows self-update and rollback
         run: |
           ./launcher/tests/windows_self_update.ps1 -Launcher dist/NextRoundLauncher.exe | Tee-Object -FilePath launcher-self-update.log
