@@ -24,7 +24,30 @@ static func title(tag: String) -> String:
 static func tier(tag: String) -> String:
 	return str(_catalog[tag]["tier"]) if known(tag) else ""
 
-static func current(ui,id: String,person_surface: bool=false) -> String:
+# Share an exact roster projection during a single synchronous list render.
+# Do not retain it across game-time updates or account transfers.
+static func ui_context(c: Dictionary,verify_accounts: bool=true) -> Dictionary:
+	var tags: Dictionary={}
+	var conflicts: Dictionary={}
+	var day:=int(c.get("day",1))
+	var clubs:=_dict(_dict(c.get("club_market")).get("clubs"))
+	for key in clubs:
+		var tag:=str(key)
+		if not known(tag): continue
+		var roster: Variant=_dict(clubs[key]).get("roster",[])
+		if not roster is Array: continue
+		for raw in roster:
+			if not raw is Dictionary: continue
+			var id:=str(raw.get("id",""))
+			if id.is_empty() or int(raw.get("signed_day",0))>day or day>=int(raw.get("end",2147483647)): continue
+			if tags.has(id) and tags[id]!=tag: conflicts[id]=true
+			tags[id]=tag
+	for id in conflicts: tags.erase(id)
+	var context: Dictionary={"affiliations":tags}
+	if verify_accounts: context["verification"]=load("res://scripts/link_faceit_connections.gd").visibility_snapshot(c)
+	return context
+
+static func current(ui,id: String,person_surface: bool=false,context: Dictionary={}) -> String:
 	if id.is_empty() or id.begins_with("npc_alt_"): return ""
 	var c: Dictionary=ui.career
 	var day:=int(c.get("day",1))
@@ -34,6 +57,10 @@ static func current(ui,id: String,person_surface: bool=false) -> String:
 		return tag if known(tag) and int(deal.get("start",0))<=day and day<int(deal.get("end",2147483647)) else ""
 	var person: Dictionary=load("res://scripts/faceit_accounts.gd").owner(c,id)
 	if person.is_empty() or str(person.get("id",""))!=id or person.has("retired_day") or bool(person.get("is_alias",false)): return ""
+	if context.has("affiliations"):
+		var indexed:=str(context["affiliations"].get(id,""))
+		if not indexed.is_empty() and not person_surface and not load("res://scripts/link_faceit_connections.gd").person_fields_visible(c,person,"you",context.get("verification")): return ""
+		return indexed
 	var clubs:=_dict(_dict(c.get("club_market")).get("clubs"))
 	var tag_found:=""
 	for key in clubs:
@@ -154,8 +181,8 @@ static func _position(control: Control,badge: Button,extent: float) -> void:
 	badge.position=Vector2(roundf(minf(left+measured+GAP,max_x)),roundf((control.size.y-extent)*0.5))
 	badge.size=Vector2(extent,extent)
 
-static func attach_current(ui,control: Control,id: String,person_surface: bool=false,extent: float=INLINE_SIZE) -> void:
-	attach(ui,control,current(ui,id,person_surface),extent)
+static func attach_current(ui,control: Control,id: String,person_surface: bool=false,extent: float=INLINE_SIZE,context: Dictionary={}) -> void:
+	attach(ui,control,current(ui,id,person_surface,context),extent)
 
 static func attach_recorded(ui,control: Control,row: Dictionary,lobby: Dictionary={}) -> void:
 	attach(ui,control,recorded(row,lobby),INLINE_SIZE,true)

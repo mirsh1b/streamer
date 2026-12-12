@@ -1033,6 +1033,7 @@ static func refresh_contacts(ui) -> bool:
 
 static func _fill_contacts(ui, list: ItemList, results: Label, contacts: Array) -> void:
 	list.clear()
+	var club_context:=ClubBadge.ui_context(ui.career)
 	var card_parent := list.get_parent().find_child("FaceitContactCards" if ui.faceit_workspace else "LinkContactCards",true,false) as VBoxContainer
 	var card_scroll := card_parent.get_parent() as ScrollContainer if card_parent!=null and ui.faceit_workspace else null
 	var saved_scroll := card_scroll.scroll_vertical if card_scroll!=null else 0
@@ -1088,7 +1089,7 @@ static func _fill_contacts(ui, list: ItemList, results: Label, contacts: Array) 
 			card.set_meta("contact_index",index)
 			var contact_nickname:=card.find_child("ContactNickname",true,false) as Label
 			if contact_nickname!=null:
-				ClubBadge.attach_current(ui,contact_nickname,str(contact["id"]))
+				ClubBadge.attach_current(ui,contact_nickname,str(contact["id"]),false,ClubBadge.INLINE_SIZE,club_context)
 			card.tooltip_text=text
 			card.pressed.connect(func():
 				list.select(index)

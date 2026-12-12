@@ -254,7 +254,7 @@ static func rank_index(rankings: Array) -> Dictionary:
 	for entry in rankings: result[str(entry["tag"])]=entry
 	return result
 
-static func _club_row(ui,parent: Control,team: Dictionary,rank: Dictionary,contract: Dictionary,alternate: bool) -> void:
+static func _club_row(ui,parent: Control,team: Dictionary,rank: Dictionary,contract: Dictionary,alternate: bool,context: Dictionary={}) -> void:
 	var tag := str(team.get("tag",""))
 	if tag.is_empty(): return
 	var body := block(parent,ROW if alternate else DARK,8)
@@ -306,7 +306,7 @@ static func _club_row(ui,parent: Control,team: Dictionary,rank: Dictionary,contr
 		var tile := block(roster,TILE,4)
 		tile.add_theme_constant_override("separation",3)
 		var player: Button=ui._profile_button(id,nick,48,96)
-		ClubBadge.attach_current(ui,player,id,true)
+		ClubBadge.attach_current(ui,player,id,true,ClubBadge.INLINE_SIZE,context)
 		player.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		player.custom_minimum_size.y=46
 		player.add_theme_font_size_override("font_size",13)
@@ -339,7 +339,7 @@ static func catalog_width(ui) -> float:
 	var available := D.width(ui)
 	return available-RAIL_WIDTH-8.0 if available>=1400.0 else available
 
-static func compact_player(ui,parent: Control,member: Dictionary,index: Dictionary) -> void:
+static func compact_player(ui,parent: Control,member: Dictionary,index: Dictionary,context: Dictionary={}) -> void:
 	var id := str(member.get("id",""))
 	var nick := str(member.get("name",id))
 	var p: Dictionary=index.get(id,{})
@@ -359,7 +359,7 @@ static func compact_player(ui,parent: Control,member: Dictionary,index: Dictiona
 		cell.add_child(header)
 		identity=header
 	var player: Button=ui._profile_button(id,nick,24,76 if inline_rank else 90)
-	ClubBadge.attach_current(ui,player,id,true)
+	ClubBadge.attach_current(ui,player,id,true,ClubBadge.INLINE_SIZE,context)
 	player.name="HLTVCompactPlayer_"+id
 	player.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	compact_skin(player)
@@ -400,7 +400,7 @@ static func compact_player(ui,parent: Control,member: Dictionary,index: Dictiona
 		label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	b.custom_minimum_size.y=maxf(30.0,values.get_combined_minimum_size().y)
 
-static func compact_club_row(ui,parent: Control,team: Dictionary,rank: Dictionary,contract: Dictionary,index: Dictionary,alternate: bool) -> void:
+static func compact_club_row(ui,parent: Control,team: Dictionary,rank: Dictionary,contract: Dictionary,index: Dictionary,alternate: bool,context: Dictionary={}) -> void:
 	var tag := str(team.get("tag",""))
 	if tag.is_empty(): return
 	var body := block(parent,ROW if alternate else DARK,3)
@@ -443,7 +443,7 @@ static func compact_club_row(ui,parent: Control,team: Dictionary,rank: Dictionar
 	row.add_child(roster)
 	var human:=own and int(Contract.state(ui.career)["bench_since"])==0
 	var lineup: Array=team["_ui_lineup"] if not human and team.has("_ui_lineup") else Pro.lineup(ui.career,team,human)
-	for member in lineup: compact_player(ui,roster,member,index)
+	for member in lineup: compact_player(ui,roster,member,index,context)
 	if lineup.is_empty(): text(ui,roster,"Состав пока не опубликован",12,MUTED)
 
 # Ranking is a real table; no roster lookups or avatar allocation for its rows.
@@ -525,6 +525,7 @@ static func _render(ui,list: VBoxContainer,teams: Array,ranks: Dictionary,state:
 	var wide := D.width(ui)>=780.0
 	if ranking and not filtered.is_empty(): _rank_row(ui,list,{},wide,false,true)
 	var index: Dictionary=player_index(ui) if compact and not ranking and not filtered.is_empty() else {}
+	var context:=ClubBadge.ui_context(ui.career,false) if not ranking and not filtered.is_empty() else {}
 	if not ranking and compact and not filtered.is_empty():
 		var legend := block(list,HEADER,4)
 		var guide := text(ui,legend,"МЕСТО / КЛУБ / ОЧКИ  ·  FACEIT: уровень и ELO  ·  K/D: убийства/смерти  ·  ADR: урон/раунд  ·  AVG: убийства/карта  ·  RTG: рейтинг",11,INK,true)
@@ -535,9 +536,9 @@ static func _render(ui,list: VBoxContainer,teams: Array,ranks: Dictionary,state:
 		if ranking:
 			_rank_row(ui,list,team,wide,i%2==1)
 		elif compact:
-			compact_club_row(ui,list,team,rank,contract,index,i%2==1)
+			compact_club_row(ui,list,team,rank,contract,index,i%2==1,context)
 		else:
-			_club_row(ui,list,team,rank,contract,i%2==1)
+			_club_row(ui,list,team,rank,contract,i%2==1,context)
 	if filtered.is_empty():
 		var empty := block(list,DARK)
 		text(ui,empty,"Команды не найдены" if not query.is_empty() else "Нет команд в этой категории",14,MUTED)

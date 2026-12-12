@@ -270,6 +270,7 @@ static func _ladder_navigation(ui,parent: Control,pages: int,total: int,own_rank
 
 static func build_ladder(ui) -> void:
 	var career: Dictionary = ui.career
+	var club_context:=ClubBadge.ui_context(career)
 	# Global Elo rank and filters need metadata only. Defer recent match
 	# aggregation until we know which rows can participate in the sort.
 	var detailed := str(ui.ladder_sort) not in ["ELO","LEVEL","SEASON ELO","MATCHES"]
@@ -383,8 +384,8 @@ static func build_ladder(ui) -> void:
 		var has_stats := int(entry["count"]) > 0
 		var color := GREEN if entry["id"] == "you" else WHITE
 		_cells(ui, table, ["#%d" % int(season_ranks[entry["id"]] if ui.ladder_sort == "SEASON ELO" else entry["rank"])], color)
-		var player_button: Button = ui._profile_button(str(entry["id"]), str(entry["name"]) + (ui._t(" (YOU)") if entry["id"] == "you" else ""), 30)
-		ClubBadge.attach_current(ui,player_button,str(entry["id"]))
+		var player_button: Button = ui._profile_button(str(entry["id"]), str(entry["name"]) + (ui._t(" (YOU)") if entry["id"] == "you" else ""), 30,120,"",false,club_context)
+		ClubBadge.attach_current(ui,player_button,str(entry["id"]),false,ClubBadge.INLINE_SIZE,club_context)
 		player_button.custom_minimum_size = Vector2(190,32)
 		player_button.add_theme_font_size_override("font_size",16)
 		player_button.clip_text = true

@@ -253,6 +253,10 @@ static func own_public(account: Dictionary) -> bool:
 # normalize the career first. Never infer ownership from a nickname or friendship.
 const Foundation = preload("res://scripts/identity_foundation.gd")
 
+# For one synchronous UI build only; never retain it across transfers, loans or ticks.
+static func visibility_snapshot(c: Dictionary) -> Dictionary:
+	return _verified_snapshot(c)
+
 static func _verified_snapshot(c: Dictionary) -> Dictionary:
 	# The foundation snapshot tolerates malformed containers for diagnostics.
 	# Verification must instead fail closed on uncertain loan evidence.
@@ -271,9 +275,10 @@ static func _owns_slot(snapshot: Dictionary,person_id: String,slot: String,uid: 
 	var entry: Dictionary=snapshot["accounts"].get(uid,{})
 	return entry.get("owner_id")==person_id and entry.get("holder_id")==person_id and entry.get("slot")==slot and not bool(entry.get("loan",false))
 
-static func eligible(c: Dictionary, person_id: String, slot: String, uid: String) -> bool:
+static func eligible(c: Dictionary, person_id: String, slot: String, uid: String, verification: Variant=null) -> bool:
 	if uid.is_empty() or uid!=uid.strip_edges() or person_id.is_empty() or slot.is_empty(): return false
-	if not _owns_slot(_verified_snapshot(c),person_id,slot,uid): return false
+	var snapshot: Dictionary=verification if verification is Dictionary else _verified_snapshot(c)
+	if not _owns_slot(snapshot,person_id,slot,uid): return false
 	var inventory: Dictionary=c.get("faceit_accounts",{})
 	if person_id=="you":
 		var account: Variant=inventory.get("own",{}).get(slot)
@@ -386,13 +391,13 @@ static func change_own(c: Dictionary, slot: String, uid: String, action: String)
 # Presentation gate for physical-person data on an account surface. Avoid
 # building the full ownership snapshot for the common undisclosed case.
 # Alternate accounts remain account-only even when a LINK shortcut exists.
-static func person_fields_visible(c: Dictionary,profile: Dictionary,viewer: String="you") -> bool:
+static func person_fields_visible(c: Dictionary,profile: Dictionary,viewer: String="you",verification: Variant=null) -> bool:
 	var id := str(profile.get("id",""))
 	if id=="you": return viewer=="you"
 	if id.is_empty() or id.begins_with("npc_alt_") or bool(profile.get("is_alias",false)): return false
 	var uid := primary_uid(profile)
 	if not npc_connected(profile) and (profile.get("link_faceit_private_uid")!=uid or not _shared_with(c,profile,uid,viewer)): return false
-	return npc_visible(c,profile,viewer)
+	return npc_visible(c,profile,viewer,verification)
 
 # A viewer can see a public link, not the account's private verification.
 # This is a disclosure of one current account, not other aliases or owner history.
@@ -453,11 +458,11 @@ static func share_own(c: Dictionary, slot: String, uid: String, recipient: Strin
 # NPC primary accounts use the same current-owner and recipient checks.
 # Legacy public adoption is preserved; explicit NPC consent is a separate
 # action for future social decisions, not a new random disclosure roll.
-static func npc_visible(c: Dictionary, person: Dictionary, viewer: String) -> bool:
+static func npc_visible(c: Dictionary, person: Dictionary, viewer: String,verification: Variant=null) -> bool:
 	var current := _current_npc(c,person)
 	var id := str(current.get("id",""))
 	var uid := primary_uid(current)
-	if not eligible(c,id,id,uid): return false
+	if not eligible(c,id,id,uid,verification): return false
 	if npc_connected(current): return true
 	return current.get("link_faceit_private_uid")==uid and (viewer==id or _shared_with(c,current,uid,viewer))
 

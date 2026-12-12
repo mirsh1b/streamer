@@ -4548,7 +4548,7 @@ func _build_map_cards(parent: Control = null) -> void:
 	_refresh_map_cards()
 
 
-func _profile_button(id: String, title: String, icon_size: int = 32, min_width: int = 120, requested_tab: String = "", show_club: bool=false) -> Button:
+func _profile_button(id: String, title: String, icon_size: int = 32, min_width: int = 120, requested_tab: String = "", show_club: bool=false, context: Dictionary={}) -> Button:
 	var identity := id
 	if id.is_empty() or (id != "you" and not id.begins_with("npc_")):
 		var found := PlayerProfile.resolve_id(career,id,title)
@@ -4578,11 +4578,11 @@ func _profile_button(id: String, title: String, icon_size: int = 32, min_width: 
 		# Never eagerly scan the entire account inventory once per roster cell.
 		button.mouse_entered.connect(_hltv_profile_hint.bind(button,identity,title))
 		button.mouse_exited.connect(func(): button.tooltip_text=_t("Open profile: ")+title)
-	elif LinkConnections.person_fields_visible(career,person):
+	elif LinkConnections.person_fields_visible(career,person,"you",context.get("verification")):
 		var age_hint := AgeUI.hint(person,int(career.get("day",1)),ui_language)
 		if not age_hint.is_empty(): button.tooltip_text += "\n"+age_hint
 	ProfileHover.button(button,_profile_hover_color())
-	if show_club: ClubBadge.attach_current(self,button,identity)
+	if show_club: ClubBadge.attach_current(self,button,identity,false,ClubBadge.INLINE_SIZE,context)
 	return button
 
 
