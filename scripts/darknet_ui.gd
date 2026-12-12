@@ -49,6 +49,7 @@ var boost_mode := "customer"
 var duo_view := "contract"
 var duo_directory_page := 0
 var duo_history_page := 0
+var duo_history_filter := "all"
 var job_page := 0
 var job_sort := 0
 var job_eligible := false
@@ -99,6 +100,8 @@ func setup(ui: Control) -> void:
 	if not duo_view in ["contract","partners","history"]: duo_view="contract"
 	duo_directory_page=maxi(0,int(memory.get("duo_directory_page",0)))
 	duo_history_page=maxi(0,int(memory.get("duo_history_page",0)))
+	duo_history_filter=str(memory.get("duo_history_filter","all"))
+	if not duo_history_filter in ["all","done","failed"]: duo_history_filter="all"
 	job_page=maxi(0,int(memory.get("job_page",0)))
 	job_sort=clampi(int(memory.get("job_sort",0)),0,2)
 	job_eligible=bool(memory.get("job_eligible",false))
@@ -106,7 +109,7 @@ func setup(ui: Control) -> void:
 	_render()
 
 func _remember() -> void:
-	host.set_meta("darknet_view",{"section":section,"selected":selected,"page":page,"min_elo":min_elo,"max_elo":max_elo,"max_price":max_price,"needle":needle,"ascending":ascending,"market_sort":market_sort,"boost_mode":boost_mode,"duo_view":duo_view,"duo_directory_page":duo_directory_page,"duo_history_page":duo_history_page,"job_page":job_page,"job_sort":job_sort,"job_eligible":job_eligible,"manual_order":manual_order,"finance_year":finance_year,"finance_month":finance_month})
+	host.set_meta("darknet_view",{"section":section,"selected":selected,"page":page,"min_elo":min_elo,"max_elo":max_elo,"max_price":max_price,"needle":needle,"ascending":ascending,"market_sort":market_sort,"boost_mode":boost_mode,"duo_view":duo_view,"duo_directory_page":duo_directory_page,"duo_history_page":duo_history_page,"duo_history_filter":duo_history_filter,"job_page":job_page,"job_sort":job_sort,"job_eligible":job_eligible,"manual_order":manual_order,"finance_year":finance_year,"finance_month":finance_month})
 
 func _clear(node: Node) -> void:
 	for child in node.get_children():
@@ -850,13 +853,13 @@ func _duo_work() -> void:
 	_label(intro,"Совместная работа · реальные матчи · общая выплата",12,MUTED)
 	DuoStyle.chip(head,"НЕТ АКТИВНОГО ДОГОВОРА" if active.is_empty() else ("ПАРА СОБРАНА" if not str(active.get("helper","")).is_empty() else "НУЖЕН НАПАРНИК"),MUTED if active.is_empty() else (GREEN if not str(active.get("helper","")).is_empty() else AMBER))
 	var summary:=_flow(hero)
-	DuoStyle.metric(summary,"Пар NPC в работе",str(s["npc_helpers"].size()),GREEN)
+	DuoStyle.chip(summary,"Пар в работе: %d"%s["npc_helpers"].size(),GREEN)
 	var partners: Dictionary=Service.Work.profile(s,"you").get("partners",{})
 	var trusted:=0
 	for id in partners:
 		if Service.Work.partner_signal(partners,str(id),day)["kind"]=="TRUSTED": trusted+=1
-	DuoStyle.metric(summary,"Проверенные связи",str(trusted),TEXT)
-	DuoStyle.metric(summary,"Доли после комиссии","50 / 50",Color("#8ab9ef"))
+	DuoStyle.chip(summary,"Проверенные связи: %d"%trusted,TEXT)
+	DuoStyle.chip(summary,"50 / 50 после комиссии",Color("#8ab9ef"))
 	var duo_rows: Array=[]
 	for row in s["history"]:
 		if row is Dictionary and not str(row.get("helper","")).is_empty(): duo_rows.append(row)
@@ -881,8 +884,13 @@ func _duo_work() -> void:
 			_label(empty,"Ведущий: "+Data.alias(str(own_order.get("executor","")))+" · напарник: "+Data.alias(str(own_order["helper"])),13,MUTED)
 			DuoStyle.button(_button(empty,"Открыть свой заказ",_set_boost_mode.bind("customer"),true),true)
 		else:
-			_label(empty,"Сначала возьми заказ",20,TEXT)
-			_label(empty,"Выбери контракт в разделе работы бустером. Напарника можно пригласить до первого матча на аккаунте заказчика. Он вправе отказаться от предложенной выплаты.",13,MUTED)
+			_label(empty,"Собери свою первую пару",22,TEXT)
+			var steps:=_flow(empty)
+			for step in [["01","Возьми заказ"],["02","Согласуй напарника"],["03","Выполни цель"]]:
+				var item:=DuoStyle.surface(steps,BG,EDGE,10,135)
+				_label(item,str(step[0]),23,GREEN)
+				_label(item,str(step[1]),14,TEXT)
+			_label(empty,"Приглашение доступно до первого матча на аккаунте клиента. Напарник вправе отказаться.",13,MUTED)
 			DuoStyle.button(_button(empty,"К доступным заказам",_set_boost_mode.bind("work"),true),true)
 	else:
 		var progress:=Service.progress(c)
@@ -930,6 +938,7 @@ func _duo_work() -> void:
 			var indicators:=_flow(paired)
 			DuoStyle.metric(indicators,"ELO аккаунта",str(account.get("elo","—")),TEXT)
 			DuoStyle.metric(indicators,"Репутация","%d/100"%Service.rating(s,partner),TEXT)
+			DuoStyle.metric(indicators,"При успехе","$%d"%share,Color("#8ab9ef"))
 			DuoStyle.chip(indicators,"В ПАТИ" if is_joined else ("СВОБОДЕН" if available else "НЕДОСТУПЕН"),GREEN if is_joined or available else AMBER)
 			_label(paired,"Пригласи согласованный аккаунт. Занятость и ограничения FACEIT действуют.",12,MUTED)
 			var join:=_button(paired,"Пригласить в пати" if not is_joined else "Напарник уже в пати",Callable(host,"_toggle_party").bind(true,slot),true)
@@ -951,6 +960,7 @@ func _duo_work() -> void:
 			if not account.is_empty():
 				var gap:=absi(int(account["elo"])-int(progress.get("elo",active["start"])))
 				_label(paired,"Разница рейтингов: %d / %d ELO"%[gap,Service.Duo.MAX_GAP],13,GREEN if gap<=Service.Duo.MAX_GAP else AMBER)
+				DuoStyle.ratio(paired,gap,Service.Duo.MAX_GAP,GREEN if gap<=Service.Duo.MAX_GAP else AMBER)
 				if gap>Service.Duo.MAX_GAP and progress.get("status")=="ACTIVE":
 					_label(paired,"Парная очередь недоступна. Можно использовать другой существующий аккаунт того же исполнителя.",13,AMBER)
 					var options:=Service.helper_rebind_options(c,active,int(progress.get("elo",active["start"])))
@@ -994,7 +1004,9 @@ func _duo_work() -> void:
 					_label(header,"%d ELO"%int(account["elo"]),20,TEXT)
 					DuoStyle.chip(header,"Разница %d"%absi(int(account["elo"])-int(c.get("elo",650))),GREEN)
 					var link: Dictionary=partners.get(owner,{})
-					_label(card,"Репутация %d/100 · выполнено %d · не выполнено %d"%[Service.rating(s,owner),int(link.get("done",0)),int(link.get("failed",0))],12,MUTED)
+					_label(card,"Репутация %d/100"%Service.rating(s,owner),12,MUTED)
+					DuoStyle.ratio(card,Service.rating(s,owner),100)
+					_label(card,"Совместные заказы: %d / %d успешно"%[int(link.get("done",0)),int(link.get("done",0))+int(link.get("failed",0))] if not link.is_empty() else "Совместных заказов пока нет",12,MUTED)
 					var partner_status:=Service.Work.partner_signal(partners,owner,day)
 					if partner_status["kind"]=="TRUSTED": _label(card,"Проверенный напарник",12,GREEN)
 					elif partner_status["kind"]=="KNOWN": _label(card,"Уже работали вместе",12,GREEN)
@@ -1026,7 +1038,7 @@ func _duo_identity(parent: Control,owner: String,subtitle: String,ink: Color) ->
 	var row:=_flow(parent)
 	var alias:=Data.alias(owner)
 	# Anonymous identicon: never leak the actual FACEIT nickname or portrait.
-	DuoStyle.monogram(row,alias.right(2).to_upper(),ink,44)
+	DuoStyle.identicon(row,alias)
 	var details:=VBoxContainer.new()
 	details.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	details.add_theme_constant_override("separation",3)
@@ -1051,6 +1063,12 @@ func _duo_pager(parent: Control,which: String,page_index: int,total: int,limit: 
 	next.disabled=page_index+1>=pages
 	DuoStyle.button(next)
 
+func _set_duo_history_filter(value: String) -> void:
+	if duo_history_filter==value: return
+	duo_history_filter=value
+	duo_history_page=0
+	_render()
+
 func _duo_history(rows: Array) -> void:
 	var history:=DuoStyle.surface(root_body,PANEL,EDGE,13)
 	history.name="DarknetDuoHistory"
@@ -1070,19 +1088,33 @@ func _duo_history(rows: Array) -> void:
 	if rows.is_empty():
 		_label(history,"Совместных завершённых договоров пока нет.",13,MUTED)
 		return
-	duo_history_page=mini(duo_history_page,maxi(0,ceili(float(rows.size())/6.0)-1))
-	for row in rows.slice(duo_history_page*6,duo_history_page*6+6):
+	var filters:=_flow(history)
+	for item in [["all","Все · %d"%rows.size()],["done","Успешные · %d"%done],["failed","Не выполнены · %d"%(rows.size()-done)]]:
+		var filter:=_button(filters,str(item[1]),_set_duo_history_filter.bind(str(item[0])),duo_history_filter==str(item[0]))
+		filter.name="DarknetDuoHistoryFilter_"+str(item[0])
+		DuoStyle.button(filter,duo_history_filter==str(item[0]))
+	var visible_rows:=rows.filter(func(row): return duo_history_filter=="all" or (row.get("status")=="COMPLETED" if duo_history_filter=="done" else row.get("status")!="COMPLETED"))
+	if visible_rows.is_empty():
+		_label(history,"Нет договоров с выбранным результатом.",13,MUTED)
+		return
+	duo_history_page=mini(duo_history_page,maxi(0,ceili(float(visible_rows.size())/6.0)-1))
+	for row in visible_rows.slice(duo_history_page*6,duo_history_page*6+6):
 		var success:=row.get("status")=="COMPLETED"
 		var card:=DuoStyle.surface(history,BG,EDGE,10)
 		var heading:=_flow(card)
 		_label(heading,_duo_date(int(row.get("closed",1))),12,MUTED)
 		DuoStyle.chip(heading,"ВЫПОЛНЕНО" if success else "НЕ ВЫПОЛНЕНО",GREEN if success else AMBER)
 		_duo_identity(card,str(row["helper"]),"Совместный договор",MUTED)
+		if row.has("start") and row.has("target") and row.has("final_elo"):
+			_label(card,"%d → %d ELO · цель %d"%[int(row["start"]),int(row["final_elo"]),int(row["target"])],16,TEXT)
+			var goal:=Service.Terms.distance(row)
+			var achieved:=Service.Terms.achieved(row,int(row["final_elo"]),int(row.get("maps",0)))
+			DuoStyle.ratio(card,achieved,goal,GREEN if success else AMBER)
 		var figures:=_flow(card)
 		DuoStyle.metric(figures,"Матчей",str(row.get("maps",0)),TEXT)
 		DuoStyle.metric(figures,"Тебе","$%d"%int(row.get("paid",0)),GREEN)
 		DuoStyle.metric(figures,"Напарнику","$%d"%int(row.get("helper_paid",0)),Color("#8ab9ef"))
-	_duo_pager(history,"history",duo_history_page,rows.size(),6)
+	_duo_pager(history,"history",duo_history_page,visible_rows.size(),6)
 
 func _duo_payment_panel(parent: Control,active: Dictionary,progress: Dictionary,full: Dictionary,paired: bool) -> void:
 	var box:=DuoStyle.surface(parent,BG,Color("#354a4c"),11)
@@ -1152,6 +1184,10 @@ func _duo_directory(s: Dictionary,day: int) -> void:
 		var stats:=_flow(card)
 		DuoStyle.metric(stats,"Выполнено",str(row["done"]),GREEN)
 		DuoStyle.metric(stats,"Не выполнено",str(row["failed"]),AMBER)
+		var count:=int(row["done"])+int(row["failed"])
+		if count>0:
+			_label(card,"Успешность: %d%%"%roundi(100.0*int(row["done"])/count),12,MUTED)
+			DuoStyle.ratio(card,int(row["done"]),count)
 		if int(row["tracked"])>0:
 			DuoStyle.metric(stats,"Твой доход","$%d"%int(row["earned"]),GREEN)
 			DuoStyle.metric(stats,"Матчей",str(row["maps"]),TEXT)

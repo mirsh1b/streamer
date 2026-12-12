@@ -63,6 +63,50 @@ static func monogram(parent: Control,value: String,ink: Color,extent: float=44.0
 	text.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	text.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 
+# A deterministic mirrored mosaic from the public anonymous alias only.
+# Same alias, same glyph; the current availability never changes its identity.
+static func identicon(parent: Control,alias: String) -> void:
+	var panel:=PanelContainer.new()
+	panel.custom_minimum_size=Vector2(46,46)
+	panel.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+	panel.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	panel.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var seed_value:=alias.hash()
+	var palette: Array[Color]=[GREEN,Color("#8ab9ef"),Color("#c1a8e8"),Color("#eab875"),Color("#86cdd0")]
+	var ink:=palette[posmod(seed_value,palette.size())]
+	var skin:=style(Color("#14232b"),ink.darkened(0.45),10)
+	for side in ["left","right","top","bottom"]: skin.set("content_margin_"+side,8.0)
+	panel.add_theme_stylebox_override("panel",skin)
+	parent.add_child(panel)
+	var grid:=GridContainer.new()
+	grid.columns=5
+	grid.add_theme_constant_override("h_separation",2)
+	grid.add_theme_constant_override("v_separation",2)
+	grid.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	panel.add_child(grid)
+	for y in range(5):
+		for x in range(5):
+			var bit:=y*3+mini(x,4-x)
+			var cell:=ColorRect.new()
+			cell.custom_minimum_size=Vector2(4,4)
+			cell.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			cell.size_flags_vertical=Control.SIZE_EXPAND_FILL
+			cell.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			cell.color=ink if ((seed_value>>bit)&1)!=0 or (x==2 and y==2) else Color("#1c3038")
+			grid.add_child(cell)
+
+static func ratio(parent: Control,done: int,total: int,ink: Color=GREEN) -> void:
+	if total<=0: return
+	var bar:=ProgressBar.new()
+	bar.max_value=total
+	bar.value=clampi(done,0,total)
+	bar.show_percentage=false
+	bar.custom_minimum_size.y=7
+	bar.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	bar.add_theme_stylebox_override("background",style(Color("#26333e"),Color("#26333e"),3))
+	bar.add_theme_stylebox_override("fill",style(ink,ink,3))
+	parent.add_child(bar)
+
 static func metric(parent: Control,title: String,value: String,ink: Color) -> void:
 	var body:=surface(parent,Color("#101820"),Color("#293843"),9,112)
 	body.add_theme_constant_override("separation",2)
@@ -84,6 +128,9 @@ static func button(node: Button,primary: bool=false,danger: bool=false) -> void:
 		skin.content_margin_right=12
 		skin.content_margin_top=8
 		skin.content_margin_bottom=8
+		if state=="focus":
+			skin.draw_center=false
+			skin.set_border_width_all(2)
 		node.add_theme_stylebox_override(state,skin)
 	node.add_theme_color_override("font_color",ink if primary or danger else TEXT)
 	node.add_theme_color_override("font_hover_color",TEXT)
