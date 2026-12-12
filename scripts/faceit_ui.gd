@@ -2706,8 +2706,10 @@ static func profile(ui) -> void:
 				condition_card(ui,training,p,true)
 
 
-static func _scouted_attributes(ui,parent: Control,_p: Dictionary,development: Dictionary,id: String) -> void:
-	ScoutHUD.build(ui,parent,development,id)
+static func _scouted_attributes(ui,parent: Control,p: Dictionary,development: Dictionary,id: String) -> void:
+	# Never expose a prior identity through an alternate account before its creation.
+	var first_day:=maxi(1,int(p.get("account_created",1))) if bool(p.get("is_alias",false)) else 1
+	ScoutHUD.build(ui,parent,development,id,first_day)
 
 # The unified FACEIT profile reuses all existing social actions and permissions.
 static func _faceit_relationships(ui,parent: Control,p: Dictionary,id: String) -> void:
