@@ -99,10 +99,10 @@ __global__ void face_kernel(const double* inputs,const uint64_t* states,int jobs
 }
 // The dense table uses many independent CUDA lanes even when there are
 // only two or three independent DM servers. No RNG calls occur here.
-__global__ void dm_probability_kernel(const double* inputs,int jobs,double* tables,size_t stride){
+__global__ void dm_probability_kernel(const double* inputs,int jobs,double* tables,size_t stride,const uint8_t* dirty){
     const size_t index=size_t(blockIdx.x)*blockDim.x+threadIdx.x;
     const size_t job=index/stride,pair=index%stride;
-    if(job>=size_t(jobs))return;
+    if(job>=size_t(jobs)||(dirty&&!dirty[job]))return;
     const double*p=inputs+job*DM_IN;
     const int n=int(p[0]);
     if(!dm_dense(n,int(p[1]))||pair>=size_t(n*n))return;
@@ -154,6 +154,7 @@ struct Workspace {
     size_t slots=0;
     DeviceBuffer<double> di,dm_scratch,dm_probabilities;
     DeviceBuffer<uint32_t> dm_counts;
+    DeviceBuffer<uint8_t> table_dirty_device;
     DeviceBuffer<int8_t> face_bytes;
     DeviceBuffer<uint64_t> ds,dnext;
     DeviceBuffer<int> dl;
@@ -168,6 +169,8 @@ struct Workspace {
     std::vector<double> staged;
     std::vector<int8_t> face_staged;
     std::vector<uint32_t> dm_staged;
+    std::vector<uint8_t> table_valid,table_dirty;
+    size_t table_stride=0;
     std::vector<int> sizes;
     std::vector<uint64_t> states;
     Workspace()=default;
@@ -205,7 +208,7 @@ struct Workspace {
         sizes.resize(jobs);states.resize(jobs);
         return true;
     }
-    size_t bytes() const {return di.bytes()+dm_counts.bytes()+ds.bytes()+dnext.bytes()+dl.bytes()+delta_indices.bytes()+delta_values.bytes()+dm_scratch.bytes()+face_bytes.bytes()+dm_probabilities.bytes();}
+    size_t bytes() const {return di.bytes()+dm_counts.bytes()+ds.bytes()+dnext.bytes()+dl.bytes()+delta_indices.bytes()+delta_values.bytes()+dm_scratch.bytes()+face_bytes.bytes()+dm_probabilities.bytes()+table_dirty_device.bytes();}
     int launch_threads(int jobs) const {
         // One independent RNG stream per job. Small batches formerly used
         // only one SM (64 jobs / 64 threads). Spread blocks over SMs instead.
@@ -215,6 +218,46 @@ struct Workspace {
         int threads=1;
         while(threads<target&&threads<MAX_THREADS)threads*=2;
         return threads;
+    }
+    bool plan_tables(const double*inputs,int jobs,size_t stride){
+        const size_t cells=size_t(jobs)*stride;
+        if(!stride||cells>DM_TABLE_MAX_CELLS)return false;
+        // A new allocation or pitch changes every device row's identity.
+        if(stride!=table_stride||cells>dm_probabilities.capacity){
+            std::fill(table_valid.begin(),table_valid.end(),uint8_t(0));
+            table_stride=stride;
+        }
+        if(!dm_probabilities.reserve(cells))return false;
+        table_valid.resize(std::max(table_valid.size(),size_t(jobs)),0);
+        table_dirty.resize(jobs,0);
+        bool any=false,clean=false;
+        for(int i=0;i<jobs;++i){
+            const double*p=inputs+size_t(i)*DM_IN;
+            const int n=int(p[0]);
+            table_dirty[i]=0;
+            if(!dm_dense(n,int(p[1])))continue;
+            const double*old=input_mirror.data()+size_t(i)*DM_IN;
+            bool same=table_valid[i]&&valid_lengths[i]>=nr_dm::HEAD+n*nr_dm::ROW&&old[0]==p[0];
+            // Only power and weapon affect the table. Weight, tilt, HS,
+            // event count and RNG are deliberately NOT table-cache keys.
+            for(int j=0;same&&j<n;++j){
+                const size_t off=nr_dm::HEAD+j*nr_dm::ROW+2;
+                same=std::memcmp(p+off,old+off,2*sizeof(double))==0;
+            }
+            table_dirty[i]=same?0:1;
+            any=any||!same;clean=clean||same;
+        }
+        if(any&&clean&&!table_dirty_device.reserve(jobs))return false;
+        return true;
+    }
+    void remember_tables(const double*inputs,int jobs,bool precompute){
+        // No allocations after DMA starts. Only mark rows backed by the
+        // successful kernel and current input snapshot.
+        const int tracked=std::min(jobs,int(table_valid.size()));
+        for(int i=0;i<tracked;++i){
+            const double*p=inputs+size_t(i)*DM_IN;
+            table_valid[i]=precompute&&dm_dense(int(p[0]),int(p[1]))?1:0;
+        }
     }
     bool plan_delta(const double* inputs,const int* lengths,bool face,int jobs,size_t stride,size_t width){
         changed_indices.clear();changed_values.clear();
@@ -308,8 +351,17 @@ int run(bool face,const double* inputs,const int* input_lengths,const uint64_t* 
         const size_t ib=in_stride*sizeof(double),ob=out_stride*sizeof(uint32_t);
         const size_t sb=size_t(jobs)*sizeof(uint64_t),lb=size_t(jobs)*sizeof(int);
         auto s=w.stream;
+        // Make all allocation decisions before enqueueing asynchronous copies.
+        const bool precompute=!face&&dense&&w.plan_tables(inputs,jobs,scratch_stride);
+        const bool delta=w.plan_delta(inputs,input_lengths,face,jobs,in_stride,in_width);
+        const bool table_work=precompute&&std::any_of(w.table_dirty.begin(),w.table_dirty.end(),[](uint8_t x){return x!=0;});
+        bool table_mask=false;
+        if(table_work)for(int i=0;i<jobs;++i){
+            const double*p=inputs+size_t(i)*DM_IN;
+            if(dm_dense(int(p[0]),int(p[1]))&&!w.table_dirty[i]){table_mask=true;break;}
+        }
         size_t input_bytes=in_width*sizeof(double)*jobs;
-        if(w.plan_delta(inputs,input_lengths,face,jobs,in_stride,in_width)){
+        if(delta){
             const int count=int(w.changed_indices.size());
             const size_t index_bytes=size_t(count)*sizeof(uint32_t),value_bytes=size_t(count)*sizeof(double);
             input_bytes=index_bytes+value_bytes;
@@ -324,12 +376,15 @@ int run(bool face,const double* inputs,const int* input_lengths,const uint64_t* 
             if(cudaMemcpy2DAsync(w.di.p,ib,inputs,ib,in_width*sizeof(double),jobs,cudaMemcpyHostToDevice,s)!=cudaSuccess)return w.fault(4);
         }
         if(cudaMemcpyAsync(w.ds.p,states,sb,cudaMemcpyHostToDevice,s)!=cudaSuccess)return w.fault(4);
-        // Reserve optional probability tables before launching any table
-        // work. Failure to allocate is just an optimization miss.
-        const size_t table_cells=size_t(jobs)*scratch_stride;
-        const bool precompute=dense&&table_cells<=DM_TABLE_MAX_CELLS&&w.dm_probabilities.reserve(table_cells);
-        if(precompute){
-            dm_probability_kernel<<<int((table_cells+127)/128),128,0,s>>>(w.di.p,jobs,w.dm_probabilities.p,scratch_stride);
+        if(table_work){
+            const size_t table_cells=size_t(jobs)*scratch_stride;
+            if(table_mask){
+                if(cudaMemcpyAsync(w.table_dirty_device.p,w.table_dirty.data(),size_t(jobs),cudaMemcpyHostToDevice,s)!=cudaSuccess)
+                    return w.fault(4);
+                input_bytes+=size_t(jobs);
+            }
+            dm_probability_kernel<<<int((table_cells+127)/128),128,0,s>>>(w.di.p,jobs,w.dm_probabilities.p,scratch_stride,
+                table_mask?w.table_dirty_device.p:nullptr);
             if(cudaGetLastError()!=cudaSuccess)return w.fault(5);
         }
         const int threads=w.launch_threads(jobs), blocks=(jobs+threads-1)/threads;
@@ -368,6 +423,7 @@ int run(bool face,const double* inputs,const int* input_lengths,const uint64_t* 
             // The public ABI is unchanged: exact doubles and zero tails.
             std::fill(p+n,p+out_stride,0.0);
         }
+        if(!face)w.remember_tables(inputs,jobs,precompute);
         w.remember_inputs(inputs,input_lengths,face,jobs,in_stride);
         std::copy(w.staged.begin(),w.staged.end(),outputs);
         std::copy(w.sizes.begin(),w.sizes.end(),lengths);
