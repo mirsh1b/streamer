@@ -793,7 +793,7 @@ func _customer_order() -> void:
 	_label(box,"Выбранный бюджет — максимум. Неиспользованная сумма возвращается при назначении. ELO исполнителя заявлен им самим; успех не гарантирован.",12,MUTED)
 
 func _boost() -> void:
-	_section(root_body,"Буст","Оформляй заказ или конкурируй за работу исполнителем.")
+	if boost_mode!="duo": _section(root_body,"Буст","Оформляй заказ или конкурируй за работу исполнителем.")
 	var tabs:=_flow(root_body)
 	var buy:=_button(tabs,"Заказать буст",_set_boost_mode.bind("customer"),boost_mode=="customer")
 	buy.name="DarknetBoostCustomer"
@@ -815,6 +815,7 @@ func _boost() -> void:
 
 func _set_boost_mode(mode: String) -> void:
 	var changed := boost_mode!=mode
+	if changed and mode=="duo": duo_view="contract"
 	boost_mode=mode
 	job_page=0
 	_render()
@@ -822,6 +823,7 @@ func _set_boost_mode(mode: String) -> void:
 
 func _open_boost_mode(mode: String) -> void:
 	var changed := boost_mode!=mode
+	if mode=="duo": duo_view="contract"
 	boost_mode=mode
 	_view("boost",changed)
 
@@ -872,23 +874,22 @@ func _duo_work() -> void:
 		return
 	if active.is_empty():
 		var own_order:=Service.customer_order(c)
-		var empty:=_box(root_body)
+		var empty:=DuoStyle.surface(root_body,PANEL,EDGE,14)
 		if not own_order.is_empty() and not str(own_order.get("helper","")).is_empty():
 			_label(empty,"Твой заказ исполняет пара",20,GREEN)
 			_stat(_flow(empty),"Цель",str(own_order.get("target",0))+" ELO")
 			_label(empty,"Ведущий: "+Data.alias(str(own_order.get("executor","")))+" · напарник: "+Data.alias(str(own_order["helper"])),13,MUTED)
-			_button(empty,"Открыть свой заказ",_set_boost_mode.bind("customer"),true)
+			DuoStyle.button(_button(empty,"Открыть свой заказ",_set_boost_mode.bind("customer"),true),true)
 		else:
 			_label(empty,"Сначала возьми заказ",20,TEXT)
 			_label(empty,"Выбери контракт в разделе работы бустером. Напарника можно пригласить до первого матча на аккаунте заказчика. Он вправе отказаться от предложенной выплаты.",13,MUTED)
-			_button(empty,"К доступным заказам",_set_boost_mode.bind("work"),true)
+			DuoStyle.button(_button(empty,"К доступным заказам",_set_boost_mode.bind("work"),true),true)
 	else:
 		var progress:=Service.progress(c)
 		var partner:=str(active.get("helper",""))
 		var slot:=str(active.get("helper_account",""))
 		var full:=Service.duo_payment(active,Service.Terms.distance(active),true)
 		var share:=int(full["helper"])
-		var net:=int(full["lead"])+share
 		var contract:=DuoStyle.surface(root_body,PANEL,Color("#34495a"),14)
 		var contract_head:=_flow(contract)
 		_label(contract_head,"ТЕКУЩИЙ ДОГОВОР",12,GREEN)
@@ -898,10 +899,10 @@ func _duo_work() -> void:
 		DuoStyle.metric(score,"Начальный ELO",str(active["start"]),MUTED)
 		DuoStyle.metric(score,"Текущий ELO",str(progress.get("elo","—")),TEXT)
 		DuoStyle.metric(score,"Цель ELO",str(active["target"]),GREEN)
-		var cards:=_flow(contract)
-		DuoStyle.metric(cards,"Матчей засчитано",str(progress.get("maps","—")),TEXT)
-		DuoStyle.metric(cards,"Дней осталось",str(maxi(0,int(active["deadline"])-day)),AMBER)
-		DuoStyle.metric(cards,"Срок",_duo_date(int(active["deadline"])),TEXT)
+		var facts:=_flow(contract)
+		DuoStyle.chip(facts,"Матчей: "+str(progress.get("maps","—")),MUTED)
+		DuoStyle.chip(facts,"Осталось дней: %d"%maxi(0,int(active["deadline"])-day),AMBER)
+		DuoStyle.chip(facts,"До "+_duo_date(int(active["deadline"])),MUTED)
 		var goal:=Service.Terms.distance(active)
 		var earned:=clampi(int(progress.get("achieved",0)),0,goal)
 		var progress_head:=_flow(contract)
@@ -916,13 +917,8 @@ func _duo_work() -> void:
 		meter.add_theme_stylebox_override("background",host._make_style(BG,EDGE,6))
 		meter.add_theme_stylebox_override("fill",host._make_style(GREEN,GREEN,6))
 		contract.add_child(meter)
+		# Put the actionable partner panel before secondary financial detail.
 		var recent: Array=active.get("recent_results",[])
-		if not recent.is_empty():
-			_label(contract,"Динамика ELO · последние матчи",12,MUTED)
-			var chart:=DuoChart.new()
-			contract.add_child(chart)
-			chart.setup(recent,int(active["target"]))
-		_duo_payment_panel(contract,active,progress,full,not partner.is_empty())
 		if not partner.is_empty():
 			var paired:=DuoStyle.surface(root_body,Color("#162a29"),Color("#365b50"),14)
 			_duo_identity(paired,partner,"Согласованный напарник",GREEN)
@@ -935,11 +931,13 @@ func _duo_work() -> void:
 			DuoStyle.metric(indicators,"ELO аккаунта",str(account.get("elo","—")),TEXT)
 			DuoStyle.metric(indicators,"Репутация","%d/100"%Service.rating(s,partner),TEXT)
 			DuoStyle.chip(indicators,"В ПАТИ" if is_joined else ("СВОБОДЕН" if available else "НЕДОСТУПЕН"),GREEN if is_joined or available else AMBER)
-			_label(paired,"После входа в игру пригласи именно согласованный аккаунт. Обычные ограничения FACEIT и занятость продолжают действовать.",12,MUTED)
+			_label(paired,"Пригласи согласованный аккаунт. Занятость и ограничения FACEIT действуют.",12,MUTED)
 			var join:=_button(paired,"Пригласить в пати" if not is_joined else "Напарник уже в пати",Callable(host,"_toggle_party").bind(true,slot),true)
 			join.name="DarknetDuoJoinParty"
 			DuoStyle.button(join,true)
 			join.disabled=is_joined or not available or progress.get("status")!="ACTIVE" or Accounts.active_id(c)!=str(active["slot"]) or not Accounts.signed_in(c)
+			if not is_joined and not available: _label(paired,"Напарник сейчас занят или недоступен. Проверь расписание ниже.",12,AMBER)
+			elif not is_joined and (Accounts.active_id(c)!=str(active["slot"]) or not Accounts.signed_in(c)): _label(paired,"Для приглашения войди на аккаунт заказчика.",12,AMBER)
 			if not is_joined and available and Accounts.active_id(c)==str(active["slot"]):
 				var candidate: Array=host.party_ids.duplicate()
 				candidate.append(slot)
@@ -1002,10 +1000,17 @@ func _duo_work() -> void:
 					elif partner_status["kind"]=="KNOWN": _label(card,"Уже работали вместе",12,GREEN)
 					elif partner_status["kind"]=="RISK": _label(card,"Неудачный опыт сотрудничества",12,AMBER)
 					elif id in host.party_ids: _label(card,"Уже в твоей пати",12,GREEN)
-					var invite:=_button(card,"Предложить $%d за выполнение"%share,_confirm_duo_offer.bind(id,owner,share),true)
+					var invite:=_button(card,"Предложить $%d"%share,_confirm_duo_offer.bind(id,owner,share),true)
 					invite.name="DarknetDuoOffer_"+id
 					DuoStyle.button(invite,true)
-		_button(contract,"Вернуться к договору",_set_boost_mode.bind("work"))
+		_duo_payment_panel(root_body,active,progress,full,not partner.is_empty())
+		if not recent.is_empty():
+			var trend:=DuoStyle.surface(root_body,PANEL,EDGE,11)
+			_label(trend,"Динамика ELO · последние матчи",16,TEXT)
+			var chart:=DuoChart.new()
+			trend.add_child(chart)
+			chart.setup(recent,int(active["target"]))
+		_button(root_body,"Вернуться к работе бустером",_set_boost_mode.bind("work"))
 
 func _set_duo_view(mode: String) -> void:
 	if mode==duo_view: return

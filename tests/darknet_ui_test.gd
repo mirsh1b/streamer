@@ -54,6 +54,15 @@ func _run() -> void:
 				await process_frame
 				await RenderingServer.frame_post_draw
 				assert(root.get_texture().get_image().save_png("res://test-output/darknet_duo.png")==OK)
+			for view in ["partners","history","contract"]:
+				var tab:=site.find_child("DarknetDuoView_"+view,true,false) as Button
+				assert(is_instance_valid(tab) and not tab.disabled)
+				tab.pressed.emit()
+				await process_frame
+				assert(site.get("duo_view")==view)
+				if view=="partners": assert(is_instance_valid(site.find_child("DarknetDuoDirectory",true,false)))
+				if view=="history": assert(is_instance_valid(site.find_child("DarknetDuoHistory",true,false)))
+				assert(int(game.get("career")["pro_career"]["balance"])==balance)
 			var customer:=site.find_child("DarknetBoostCustomer",true,false) as Button
 			customer.pressed.emit()
 			await process_frame
