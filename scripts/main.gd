@@ -6816,12 +6816,20 @@ func _build_calendar_dashboard(parent: Control, s: Dictionary) -> void:
 	day_bar.max_value=1440.0
 	day_bar.custom_minimum_size.y=6
 	calendar_dashboard["day_bar"]=day_bar
-	var ticks := HBoxContainer.new()
+	var ticks := Control.new()
+	ticks.custom_minimum_size.y=18
+	ticks.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	time_rail.add_child(ticks)
-	for mark in ["00:00","06:00","12:00","18:00","24:00"]:
-		var tick := _calendar_dashboard_text(ticks,mark,11,Color("#98adc4"),false)
-		tick.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		tick.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT if mark=="24:00" else HORIZONTAL_ALIGNMENT_LEFT
+	var marks := ["00:00","06:00","12:00","18:00","24:00"]
+	for index in range(marks.size()):
+		var tick := _calendar_dashboard_text(ticks,marks[index],11,Color("#98adc4"),false)
+		tick.autowrap_mode=TextServer.AUTOWRAP_OFF
+		var point := float(index)/4.0
+		tick.anchor_left=point
+		tick.anchor_right=point
+		tick.offset_left=0 if index==0 else (-50 if index==4 else -25)
+		tick.offset_right=50 if index==0 else (0 if index==4 else 25)
+		tick.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT if index==0 else (HORIZONTAL_ALIGNMENT_RIGHT if index==4 else HORIZONTAL_ALIGNMENT_CENTER)
 	_calendar_dashboard_rule(root)
 
 	# Asymmetric readiness and recovery zones. Flow wraps on smaller windows.
@@ -6876,7 +6884,11 @@ func _build_calendar_dashboard(parent: Control, s: Dictionary) -> void:
 	var state_title := _calendar_dashboard_text(state_row,"Состояние",12,Color("#a3b8d2"))
 	state_title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	state_title.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-	calendar_dashboard["state"]=_calendar_dashboard_text(state_row,"—",17,Color("#e8f1ff"),true)
+	var state_value := _calendar_dashboard_text(state_row,"—",17,Color("#e8f1ff"),true)
+	state_value.autowrap_mode=TextServer.AUTOWRAP_OFF
+	state_value.custom_minimum_size.x=96
+	state_value.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	calendar_dashboard["state"]=state_value
 	var advice := _calendar_dashboard_text(warning,"",12,Color("#a3b8d2"))
 	calendar_dashboard["recovery_note"]=advice
 
@@ -6932,8 +6944,8 @@ func _refresh_calendar_dashboard(s: Dictionary, settled_date: bool = true) -> vo
 		var bar := calendar_dashboard.get(key+"_bar") as ProgressBar
 		if is_instance_valid(bar) and bar.value!=value: bar.value=value
 	var strain := Form.strain(condition)
-	_calendar_dashboard_value("readiness_note","Текущее самочувствие: "+_t(Calendar.fatigue_label(career)))
-	_calendar_dashboard_value("recovery_note","Отдых и сон снижают накопленную нагрузку." if strain>=15.0 else "Нагрузка остаётся низкой.")
+	_calendar_dashboard_value("readiness_note","Форма, усталость и уверенность меняются в ходе игрового дня.")
+	_calendar_dashboard_value("recovery_note","Нагрузка: 1 ч отдыха −1,6 · 8 ч сна −12." if strain>=15.0 else "Нагрузка остаётся низкой.")
 	_calendar_dashboard_value("penalty","−%.1f"%(strain*0.10))
 	_calendar_dashboard_value("floor","%.1f%%"%Form.minimum_fatigue(strain))
 	_calendar_dashboard_value("state",_t(Calendar.fatigue_label(career)))
