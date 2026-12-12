@@ -635,7 +635,7 @@ func _show_loading(nickname: String, new_world: bool) -> void:
 	var brand := column.find_child("LoadingBrand", true, false) as Control
 	if brand != null:
 		brand.custom_minimum_size.y = 68
-	loading_percent.add_theme_font_size_override("font_size", 54)
+	loading_percent.add_theme_font_size_override("font_size",54 if new_world else 30)
 	loading_percent.add_theme_color_override("font_color", MENU_ACCENT)
 	loading_stage.add_theme_font_size_override("font_size", 24)
 	loading_counts.add_theme_font_size_override("font_size", 19)
@@ -658,6 +658,10 @@ func _show_loading(nickname: String, new_world: bool) -> void:
 		for step in loading_steps:
 			step.set_meta("original_caption", step.text)
 		_update_stage_badges(str(loading_last.get("stage", "population")))
+
+func _loading_phase(key: String,title: String,detail: String,caption: String="В процессе") -> void:
+	super._loading_phase(key,title,detail,caption)
+	if is_instance_valid(loading_percent): loading_percent.add_theme_font_size_override("font_size",30)
 
 func _update_loading(data: Dictionary) -> void:
 	super._update_loading(data)

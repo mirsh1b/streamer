@@ -59,6 +59,8 @@ var loading_steps: Array[Label] = []
 var loading_started := 0
 var loading_last: Dictionary = {}
 var loading_target := 0.0
+var loading_phase_started := 0
+var loading_phase_key := ""
 var startup_capture: Logger
 var startup_log_offset: int = 0
 var menu_boot_stage := "Starting main menu"
@@ -734,6 +736,8 @@ func _loading_text(ru: String, _en: String) -> String:
 func _show_loading(nickname: String, new_world: bool) -> void:
 	_hide_loading()
 	loading_started = Time.get_ticks_msec()
+	loading_phase_started = loading_started
+	loading_phase_key = ""
 	loading_sample_at = 0
 	loading_live_started = 0
 	loading_live_done = 0
@@ -770,7 +774,7 @@ func _show_loading(nickname: String, new_world: bool) -> void:
 	var loading_brand := GameBrand.view(Vector2(0,104),false,"LoadingBrand")
 	loading_brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_child(loading_brand)
-	column.add_child(_label("СИМУЛЯЦИЯ МИРА", 16, LIME))
+	column.add_child(_label("СИМУЛЯЦИЯ МИРА" if new_world else "ВОССТАНОВЛЕНИЕ СОХРАНЕНИЯ",16,LIME))
 	column.add_child(_label("СОЗДАНИЕ МИРА" if new_world else "ЗАГРУЗКА КАРЬЕРЫ", 36, TEXT, true))
 	if not nickname.is_empty():
 		column.add_child(_label("Карьера" + " / " + nickname, 17, MUTED, true))
@@ -781,6 +785,7 @@ func _show_loading(nickname: String, new_world: bool) -> void:
 	panel.add_child(loading_stage)
 	loading_percent = _label("0%", 32, LIME)
 	loading_percent.name = "GenerationPercent"
+	loading_percent.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	panel.add_child(loading_percent)
 	loading_bar = ProgressBar.new()
 	loading_bar.name = "GenerationProgress"
@@ -794,6 +799,7 @@ func _show_loading(nickname: String, new_world: bool) -> void:
 	panel.add_child(loading_bar)
 	loading_counts = _label("", 15, MUTED, true)
 	loading_counts.name = "GenerationCounts"
+	loading_counts.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	panel.add_child(loading_counts)
 	loading_elapsed = _label("", 14, MUTED)
 	panel.add_child(loading_elapsed)
@@ -808,13 +814,22 @@ func _show_loading(nickname: String, new_world: bool) -> void:
 			step_panel.add_child(step)
 			loading_steps.append(step)
 		column.add_child(_label("Каждый матч рассчитывается движком. Новый сейв будет записан после проверки истории.", 14, MUTED, true))
-	else:
-		loading_bar.indeterminate = false
-		loading_percent.show()
-	_update_loading({"stage": "population" if new_world else "enter"})
+	_update_loading({"stage":"population" if new_world else "slot_check"})
 	# The opaque loading background keeps blocking input immediately.
 	if animate_pages: Motion.reveal(column,0.15,0.82)
 
+
+# A phase number is not an estimate of total time. Never pretend that an
+# unmeasured disk read, script compile or migration is almost finished.
+func _loading_phase(key: String,title: String,detail: String,caption: String="В процессе") -> void:
+	if not is_instance_valid(loading_overlay): return
+	if loading_phase_key!=key:
+		loading_phase_key=key
+		loading_phase_started=Time.get_ticks_msec()
+	loading_bar.indeterminate=true
+	loading_percent.text=caption
+	loading_stage.text=title
+	loading_counts.text=detail
 
 func _update_loading(data: Dictionary) -> void:
 	if not is_instance_valid(loading_overlay):
@@ -826,6 +841,22 @@ func _update_loading(data: Dictionary) -> void:
 	var snapshot := {"stage": stage, "done": done, "total": total, "rounds": rounds}
 	if snapshot==loading_last: return
 	loading_last = snapshot
+	if stage=="slot_check":
+		_loading_phase("slot_check","Проверка выбранного сохранения…","Чтение и проверка файла. Время зависит от размера карьеры.")
+		return
+	if stage=="enter":
+		_loading_phase("enter","Подготовка карьеры…","Проверка модулей и восстановление игрового мира.")
+		return
+	if stage=="ready":
+		loading_phase_key="ready"
+		loading_phase_started=Time.get_ticks_msec()
+		loading_bar.indeterminate=false
+		loading_bar.value=100.0
+		loading_target=100.0
+		loading_percent.text="100%"
+		loading_stage.text="Карьера готова"
+		loading_counts.text="Все стадии загрузки завершены."
+		return
 	if stage in ["live_minutes","live_history"]:
 		if loading_live_started==0: loading_live_started=Time.get_ticks_msec()
 		var unit := 1440 if stage=="live_history" else 1
@@ -864,14 +895,6 @@ func _update_loading(data: Dictionary) -> void:
 			progress = 96
 			active = 3
 			text = "Запись нового сохранения"
-		"enter":
-			progress = 98
-			active = 4
-			text = "Загрузка интерфейса карьеры"
-		"ready":
-			progress = 100
-			active = 5
-			text = "Мир готов"
 		"failed":
 			text = "Не удалось создать мир"
 	loading_stage.text = text
@@ -903,6 +926,9 @@ func _process(delta: float) -> void:
 		if loading_percent.text!=caption: loading_percent.text=caption
 	var seconds := maxi(0, floori(float(Time.get_ticks_msec() - loading_started) / 1000.0))
 	var elapsed := "Прошло: %02d:%02d" % [floori(float(seconds) / 60.0), seconds % 60]
+	if loading_bar.indeterminate:
+		var phase_seconds:=maxi(0,floori(float(Time.get_ticks_msec()-loading_phase_started)/1000.0))
+		elapsed+="  ·  Текущий этап: %02d:%02d"%[floori(float(phase_seconds)/60.0),phase_seconds%60]
 	if loading_elapsed.text!=elapsed: loading_elapsed.text=elapsed
 	if generation_task!=null and is_instance_valid(loading_compute) and Time.get_ticks_msec()>=loading_sample_at:
 		loading_sample_at=Time.get_ticks_msec()+500
@@ -1011,16 +1037,25 @@ func _open_slot(slot: int) -> void:
 	# A click immediately opens the loading screen; only this slot is decoded.
 	transitioning = true
 	_show_loading("", false)
-	_update_loading({"stage":"enter"})
-	loading_stage.text = "Проверка выбранного сохранения…"
+	_update_loading({"stage":"slot_check"})
 	await get_tree().process_frame
 	await get_tree().process_frame
+	if _slot_preview_running:
+		_loading_phase("slot_wait","Ожидание завершения чтения…","Дожидаемся текущей дисковой операции, чтобы не читать два сохранения одновременно.")
 	await _await_slot_preview()
 	if _menu_closing: return
 	if slot==1 and SaveManager._has_unimported_legacy():
+		_loading_phase("slot_import","Перенос старого сохранения…","Сохранение исходных файлов перед импортом.")
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if _menu_closing: return
 		SaveManager.migrate_legacy()
+	_loading_phase("slot_verify","Проверка выбранного сохранения…","Чтение и проверка доступности контрольной точки.")
 	await SaveManager.prime_slot_summaries(slot,true)
 	if _menu_closing or not is_inside_tree(): return
+	_loading_phase("slot_open","Открытие слота…","Проверка источника и восстановление резервной копии при необходимости.")
+	await get_tree().process_frame
+	if _menu_closing: return
 	if not SaveManager.open_slot(slot):
 		transitioning = false
 		_hide_loading()
@@ -1049,10 +1084,15 @@ func _finish_enter_game() -> void:
 	# Give the loading label an actual draw before blocking resource compilation.
 	await get_tree().process_frame
 	if _menu_closing: return
-	var dependency_errors := _career_compile_diagnostic(true)
+	var dependency_errors := await _career_compile_cooperative()
+	if _menu_closing: return
 	if not dependency_errors.is_empty():
 		_load_failed("Не удалось скомпилировать модули карьеры. " + dependency_errors + _recent_script_error())
 		return
+	_loading_phase("scene","Загрузка сцены карьеры…","Создание игрового интерфейса и подготовка запуска.")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if _menu_closing: return
 	var packed := ResourceLoader.load(MainScene) as PackedScene
 	if packed == null or not packed.can_instantiate():
 		_load_failed("Не удалось загрузить сцену карьеры. " + _career_compile_diagnostic() + _recent_script_error())
@@ -1074,6 +1114,7 @@ func _finish_enter_game() -> void:
 	var previous_scale := get_window().content_scale_factor
 	candidate.hide()
 	candidate.set("preferences_path", preferences_path)
+	_loading_phase("startup_0","Чтение и восстановление сохранения…","Декодирование данных, проверка и необходимые миграции.","Этап 1 / 11")
 	tree.root.add_child(candidate)
 	# _ready now yields during the staged career initialization. A single
 	# process frame is not a completion signal; keep the menu until ready.
@@ -1082,6 +1123,7 @@ func _finish_enter_game() -> void:
 		if _menu_closing: return
 		if bool(candidate.get("startup_finished")) or Time.get_ticks_msec()>=deadline:
 			break
+		_show_career_startup_phase(clampi(int(candidate.get("startup_progress")),0,10))
 		await tree.process_frame
 	if not is_instance_valid(candidate):
 		get_window().content_scale_factor = previous_scale
@@ -1142,6 +1184,36 @@ func _recent_script_error() -> String:
 			return "\n" + detail.left(360)
 	return ""
 
+
+func _show_career_startup_phase(step: int) -> void:
+	var titles:=["Чтение и восстановление сохранения…","Восстановление ролей…","Загрузка мира FACEIT…","Восстановление активных матчей…","Социальные связи и очереди…","Восстановление сезона FACEIT…","Профессиональные контракты…","Финансы и сообщения NPC…","Календарь турниров и история…","Подготовка интерфейса…","Построение главного экрана…"]
+	_loading_phase("startup_%d"%step,titles[step],"Стадии не равны по длительности. Общий процент и оставшееся время неизвестны.","Этап %d / %d"%[step+1,titles.size()])
+
+# Keep the existing preflight's exact validation coverage. Yield between
+# resources so the user sees measured file counts, not a fictional ETA.
+func _career_compile_cooperative() -> String:
+	var directory:=DirAccess.open("res://scripts")
+	var paths:=PackedStringArray()
+	if directory!=null:
+		for file in directory.get_files():
+			if file.ends_with(".gd") and file!="main_menu.gd": paths.append(file)
+	var failed:=PackedStringArray()
+	var checked:=0
+	var slice_started:=Time.get_ticks_msec()
+	_loading_phase("compile","Проверка игровых модулей…","Проверено файлов: 0 / %d"%paths.size())
+	await get_tree().process_frame
+	await get_tree().process_frame
+	for file in paths:
+		if _menu_closing: return ""
+		var dependency:=ResourceLoader.load("res://scripts/"+file,"Script") as Script
+		if dependency==null or not dependency.can_instantiate(): failed.append(file)
+		checked+=1
+		if Time.get_ticks_msec()-slice_started>=12:
+			_loading_phase("compile","Проверка игровых модулей…","Проверено файлов: %d / %d"%[checked,paths.size()])
+			await get_tree().process_frame
+			slice_started=Time.get_ticks_msec()
+	_loading_phase("compile","Проверка игровых модулей…","Проверено файлов: %d / %d"%[checked,paths.size()])
+	return "" if failed.is_empty() else "Check Godot output. Affected scripts: "+", ".join(failed)
 
 func _career_compile_diagnostic(only_failures: bool = false) -> String:
 	# Report the actual failing dependency paths, rather than suggesting that a save is damaged.

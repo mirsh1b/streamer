@@ -371,6 +371,8 @@ func _ready() -> void:
 func _initialize_startup() -> void:
 	await get_tree().process_frame
 	print("Career startup: ", BuildInfo.diagnostic())
+	startup_stage = "Reading career save"
+	startup_progress = 0
 	career = SaveManager.load_career()
 	if career.is_empty():
 		startup_stage = "Save could not be read; original files retained"
