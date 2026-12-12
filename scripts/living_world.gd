@@ -332,6 +332,9 @@ static func social_day(c: Dictionary, day: int, known_players: Dictionary = {}, 
 		# remains in the person's lifetime graph; active peers can still reconcile.
 		if day%28==0:
 			for id in records.keys():
+				if tree!=null and Time.get_ticks_usec()-slice_started>=4000:
+					await tree.process_frame
+					slice_started=Time.get_ticks_usec()
 				if str(a["id"])>=str(id) or not by_id.has(id): continue
 				var mate: Dictionary=by_id[id]
 				if NPCParties.review(a,mate,day,not bool(c.get("_world_generation_active",false)))=="FORMER":
@@ -341,9 +344,12 @@ static func social_day(c: Dictionary, day: int, known_players: Dictionary = {}, 
 		if rng.randf()>=0.045:
 			continue
 		var contacts: Array = life["relations"].keys()
+		var contact_index: Dictionary={}
+		for id in contacts: contact_index[id]=true
 		for id in records:
-			if not contacts.has(id):
+			if not contact_index.has(id):
 				contacts.append(id)
+				contact_index[id]=true
 		contacts.sort()
 		var candidates: Array = contacts.filter(func(id: Variant) -> bool: return by_id.has(str(id)))
 		if not candidates.is_empty() and rng.randf()<0.8:

@@ -2,6 +2,7 @@ extends RefCounted
 # Offline fictional account service. A contract loans a real account and escrows
 # existing NPC cash; ordinary ranked matches are the only source of progress.
 const Trade = preload("res://scripts/darknet_trade.gd")
+const Scheduler = preload("res://scripts/compute_scheduler.gd")
 const LinkConsent = preload("res://scripts/link_faceit_connections.gd")
 const Terms = preload("res://scripts/darknet_service_terms.gd")
 const Policy = preload("res://scripts/darknet_worker_policy.gd")
@@ -438,11 +439,48 @@ static func _market_pool(c: Dictionary,day: int,occupied: Dictionary) -> Diction
 	return {"workers":workers,"helpers":helpers}
 
 static func ranked_bids(workers: Array,job: Dictionary,day: int=-1,market: Dictionary={}) -> Array:
-	var result: Array=[]
-	if not Policy.is_boost(job): return result
+	if not Policy.is_boost(job): return []
 	var today:=int(job.get("created",1)) if day<0 else day
-	var base:=order_base(job)
 	var network:=Work.customer_network(market,str(job["client"])) if not market.is_empty() else {}
+	var result:=_bid_rows(workers,job,today,network)
+	_sort_bids(result)
+	return result
+
+# Only detached worker/offer/network data may enter the shared pool.
+# Financial and identity writes remain with the ordered market coordinator.
+static func ranked_bids_cooperative(workers: Array,job: Dictionary,day: int,market: Dictionary,tree: SceneTree) -> Array:
+	if tree==null or workers.size()<12 or Scheduler.capacity()<2 or OS.get_thread_caller_id()!=OS.get_main_thread_id():
+		return ranked_bids(workers,job,day,market)
+	if not Policy.is_boost(job): return []
+	var today:=int(job.get("created",1)) if day<0 else day
+	var network: Dictionary=Work.customer_network(market,str(job["client"])).duplicate(true) if not market.is_empty() else {}
+	var offer:=job.duplicate(true)
+	var snapshots:=workers.duplicate(true)
+	var chunks:=mini(Scheduler.capacity(),ceili(float(snapshots.size())/6.0))
+	var stride:=ceili(float(snapshots.size())/float(chunks))
+	var results: Array=[]
+	results.resize(chunks)
+	var lock:=Mutex.new()
+	var calculate:=func(index: int):
+		var first:=index*stride
+		var rows:=_bid_rows(snapshots.slice(first,mini(first+stride,snapshots.size())),offer,today,network)
+		lock.lock()
+		results[index]=rows
+		lock.unlock()
+	await Scheduler.run_cooperative(calculate,chunks,chunks,tree,Scheduler.WORLD,"Independent economy bid forecasts")
+	var result: Array=[]
+	for index in range(chunks):
+		if results[index] is Array:
+			result.append_array(results[index])
+		else:
+			var first:=index*stride
+			result.append_array(_bid_rows(snapshots.slice(first,mini(first+stride,snapshots.size())),offer,today,network))
+	_sort_bids(result)
+	return result
+
+static func _bid_rows(workers: Array,job: Dictionary,today: int,network: Dictionary) -> Array:
+	var result: Array=[]
+	var base:=order_base(job)
 	var distance:=Terms.distance(job)
 	var daily_budget:=Policy.daily_work_minutes(distance)
 	for worker in workers:
@@ -483,11 +521,13 @@ static func ranked_bids(workers: Array,job: Dictionary,day: int=-1,market: Dicti
 			# Source identity stays internal; the customer UI shows only the
 			# existence of a recommendation, not another worker's private links.
 			result.append(row)
+	return result
+
+static func _sort_bids(result: Array) -> void:
 	result.sort_custom(func(a,b):
 		if a["score"]!=b["score"]: return float(a["score"])>float(b["score"])
 		if a["id"]!=b["id"]: return str(a["id"])<str(b["id"])
 		return not bool(a["flexible"]) and bool(b["flexible"]))
-	return result
 
 static func customer_bids(c: Dictionary,pool: Dictionary={}) -> Array:
 	var job:=customer_order(c)
@@ -1622,7 +1662,7 @@ static func retire_removed_services(c: Dictionary,day: int,excluded: Array=[]) -
 			close_npc(c,str(id),day,true)
 	return not has_removed_services(c)
 
-static func daily(c: Dictionary,day: int,excluded: Array=[]) -> void:
+static func daily(c: Dictionary,day: int,excluded: Array=[],tree: SceneTree=null) -> void:
 	var s := state(c)
 	if has_removed_services(c): retire_removed_services(c,day,excluded)
 	if day<=int(s.get("last_day",0)): return
@@ -1685,7 +1725,11 @@ static func daily(c: Dictionary,day: int,excluded: Array=[]) -> void:
 		var player_first := int(job.get("player_priority_until", 0)) >= day and (preferred_workers.is_empty() or preferred_workers.has("you"))
 		if player_first: continue
 		if occupied.has(job["client"]) or (job["client"]=="you" and bool(job.get("manual_choice",false))): continue
-		for worker in ranked_bids(workers,job,day,s):
+		var bids: Array=[]
+		if tree!=null and c.has("_identity_checkpoint_inflight"):
+			bids=await ranked_bids_cooperative(workers,job,day,s,tree)
+		else: bids=ranked_bids(workers,job,day,s)
+		for worker in bids:
 			var person:=Trade.person(c,str(worker["id"]))
 			var client:=str(job["client"])
 			if client!="you":

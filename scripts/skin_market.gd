@@ -404,7 +404,7 @@ static func advance(c: Dictionary,day: int,tree: SceneTree = null) -> void:
 	var finances: Array = []
 	var slice_started := Time.get_ticks_usec()
 	for owner in active:
-		if tree != null and Time.get_ticks_usec()-slice_started >= 8000:
+		if tree != null and Time.get_ticks_usec()-slice_started >= 4000:
 			await tree.process_frame
 			slice_started = Time.get_ticks_usec()
 		var p: Dictionary = active[owner]
@@ -419,7 +419,7 @@ static func advance(c: Dictionary,day: int,tree: SceneTree = null) -> void:
 				var rng := _rng(str(owner),day+100000)
 				f["listing_day"] = day+7+rng.randi_range(0,7)
 				Peer.publish(s,p,f,day,rng)
-	if tree != null and Time.get_ticks_usec()-slice_started >= 8000:
+	if tree != null and Time.get_ticks_usec()-slice_started >= 4000:
 		await tree.process_frame
 		slice_started = Time.get_ticks_usec()
 	_reprice(s,day)
@@ -427,7 +427,7 @@ static func advance(c: Dictionary,day: int,tree: SceneTree = null) -> void:
 	# inventories are repriced only when read, not on every future day.
 	var quotes: Dictionary = s["prices"]
 	for f in finances:
-		if tree != null and Time.get_ticks_usec()-slice_started >= 8000:
+		if tree != null and Time.get_ticks_usec()-slice_started >= 4000:
 			await tree.process_frame
 			slice_started = Time.get_ticks_usec()
 		var total := 0

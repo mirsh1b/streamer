@@ -90,6 +90,8 @@ static func _pump_locked() -> void:
 		for i in range(_pending.size()):
 			var candidate: Dictionary=_pending[i]
 			if int(candidate["inflight"])>=int(candidate["requested"]): continue
+			var candidate_limit:=generation_limit if int(candidate["priority"])==GENERATION else gameplay_limit
+			if used>=candidate_limit: continue
 			if best<0 or int(candidate["priority"])<int(_pending[best]["priority"]): best=i
 		if best<0: break
 		var ticket: Dictionary=_pending[best]
@@ -188,11 +190,14 @@ static func generation_metrics() -> Dictionary:
 
 static func metrics() -> Dictionary:
 	_mutex.lock()
-	_pump_locked()
 	var used := 0
 	for ticket in _running: used+=int(ticket["workers"])
 	var queued_jobs := 0
+	var by_system: Dictionary={}
+	for flight in _running:
+		var name:=str(flight["ticket"]["label"])
+		by_system[name]=int(by_system.get(name,0))+int(flight["workers"])
 	for ticket in _pending: queued_jobs+=int(ticket["count"])-int(ticket["next"])
-	var result := {"capacity":capacity(),"active_workers":used,"queued_groups":_pending.size(),"running_groups":_running.size(),"queued_jobs":queued_jobs,"peak_workers":_peak_workers,"completed_jobs":_completed}
+	var result := {"capacity":capacity(),"active_workers":used,"queued_groups":_pending.size(),"running_groups":_running.size(),"queued_jobs":queued_jobs,"peak_workers":_peak_workers,"completed_jobs":_completed,"workers_by_job":by_system}
 	_mutex.unlock()
 	return result

@@ -1848,7 +1848,8 @@ static func advance_world(career: Dictionary, excluded: Array = [], target_day: 
 			if tree!=null: await team_life.plan(career,day,clock_driven,tree)
 			else: team_life.plan(career,day,clock_driven)
 		var services = load("res://scripts/darknet_service.gd")
-		services.daily(career,day,reserved)
+		if tree!=null: await services.daily(career,day,reserved,tree)
+		else: services.daily(career,day,reserved)
 		if tree!=null: await tree.process_frame
 		AntiCheat.daily(career,day)
 		if tree!=null: await tree.process_frame

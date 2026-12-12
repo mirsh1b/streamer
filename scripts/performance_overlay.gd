@@ -1,5 +1,6 @@
 extends CanvasLayer
 ## Optional diagnostics. Hardware counters are never replaced with estimated FPS-based load.
+const Scheduler = preload("res://scripts/compute_scheduler.gd")
 const MUTED := Color("91a0b7")
 const WHITE := Color("edf4ff")
 const CYAN := Color("62d8ef")
@@ -106,6 +107,8 @@ func _build() -> void:
 	_add_metric(body, "ОЗУ", "игра", AMBER, false)
 	_add_metric(body, "ПИК ОЗУ", "наблюд.", AMBER, false)
 	_add_metric(body, "ПИК КАДРА", "2 сек.", AMBER, false)
+	_add_metric(body, "ПОТОКИ", "пул", CYAN, false)
+	_add_metric(body, "ОЧЕРЕДЬ", "задачи", CYAN, false)
 	_add_metric(body, "УЗЛЫ", "сцена", CYAN, false)
 	_add_metric(body, "РЕСУРСЫ", "", CYAN, false)
 	_add_metric(body, "СИРОТЫ", "вне дерева", AMBER, false)
@@ -164,6 +167,9 @@ func _process(delta: float) -> void:
 		fps_value.text = str(fps)
 		fps_value.add_theme_color_override("font_color", GREEN if fps >= 60 else (AMBER if fps >= 30 else RED))
 		fps_detail.text = "FPS  /  %.1f мс" % (1000.0 / fps) if fps > 0 else "FPS"
+		var compute:=Scheduler.metrics()
+		values["ПОТОКИ"].text="%d/%d"%[int(compute["active_workers"]),int(compute["capacity"])]
+		values["ОЧЕРЕДЬ"].text=str(compute["queued_jobs"])
 	if not probe.is_empty():
 		probe_age += delta
 		_poll_probe()
