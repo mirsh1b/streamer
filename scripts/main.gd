@@ -1282,7 +1282,7 @@ func _build_faceit() -> void:
 		_build_match_room()
 		return
 	if faceit_login_required or not FaceitAccounts.signed_in(career) or faceit_tab=="ACCOUNTS":
-		FaceitPortal.header(self)
+		if not faceit_login_required and FaceitAccounts.signed_in(career): FaceitPortal.header(self)
 		FaceitPortal.accounts(self)
 		return
 	if faceit_tab=="AVATARS":

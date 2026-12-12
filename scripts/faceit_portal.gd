@@ -126,164 +126,283 @@ static func header(ui) -> void:
 			tab.disabled = ui.match_busy or ui.activity_busy or ui.room_open
 			nav.add_child(tab)
 
+static func _picker_box(parent: Control, gap: int, horizontal := false) -> BoxContainer:
+	var box: BoxContainer = HBoxContainer.new() if horizontal else VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_theme_constant_override("separation",gap)
+	parent.add_child(box)
+	return box
+
+static func _picker_panel(parent: Control, featured: bool, padding: int) -> PanelContainer:
+	var frame := PanelContainer.new()
+	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var skin := StyleBoxFlat.new()
+	skin.bg_color = Color("#191b21")
+	skin.border_color = Color("#99502c") if featured else Color("#393c46")
+	skin.set_border_width_all(1)
+	skin.set_corner_radius_all(16)
+	skin.set_content_margin_all(padding)
+	frame.add_theme_stylebox_override("panel",skin)
+	parent.add_child(frame)
+	return frame
+
+static func _picker_art(parent: Control, texture: Texture2D, hero: bool) -> void:
+	var image := TextureRect.new()
+	image.texture = texture
+	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(image)
+	var fade := GradientTexture2D.new()
+	fade.gradient = Gradient.new()
+	if hero:
+		fade.gradient.offsets = PackedFloat32Array([0.0,0.42,0.76,1.0])
+		fade.gradient.colors = PackedColorArray([Color("#0e1014"),Color("#0e1014f4"),Color("#0e1014ad"),Color("#0e1014e0")])
+	else:
+		fade.gradient.offsets = PackedFloat32Array([0.0,0.65,1.0])
+		fade.gradient.colors = PackedColorArray([Color("#191b2100"),Color("#191b2100"),Color("#191b21")])
+	var shade := TextureRect.new()
+	shade.texture = fade
+	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(shade)
+
+static func _picker_rating(ui, parent: Control, elo: int, large: bool) -> void:
+	var level := LevelBadge.level(elo)
+	var row := _picker_box(parent,14,true)
+	row.add_child(LevelBadge.make(elo,true,82 if large else 58))
+	var text := _picker_box(row,2)
+	line(ui,text,"%d ELO" % elo,39 if large else 28,WHITE,true)
+	var limits: Array = Rules.LEVEL_MAX + LevelBadge.EXTENDED_MAX
+	if level > limits.size():
+		line(ui,text,"Уровень %d · Максимальный" % level,17,MUTED)
+		return
+	var target := int(limits[level-1])+1
+	var start := int(limits[level-2])+1 if level > 1 else 0
+	line(ui,text,"Уровень %d   ·   До %d-го ещё %d ELO" % [level,level+1,target-elo],17,Color("#d8c38b"))
+	var bar := ProgressBar.new()
+	bar.name = "FaceitLevelProgress"
+	bar.min_value = start
+	bar.max_value = target
+	bar.value = elo
+	bar.show_percentage = false
+	bar.custom_minimum_size.y = 7
+	for part in ["background","fill"]:
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color("#373a43") if part=="background" else Color("#ffb542")
+		style.set_corner_radius_all(3)
+		bar.add_theme_stylebox_override(part,style)
+	parent.add_child(bar)
+
+static func _picker_account(ui, parent: Control, state: Dictionary, key: String, large: bool, featured: bool, confirmed: bool, busy: bool) -> void:
+	var c: Dictionary = ui.career
+	var account: Dictionary = state.own[key]
+	var active: bool = key == state.active and confirmed
+	var locked := bool(account.get("locked",false)) or bool(account.get("darknet_contract",false))
+	var uid := str(account.get("account_uid",""))
+	var market: Variant = c.get("darknet_market")
+	var listings: Variant = market.get("listings") if market is Dictionary else null
+	var lot: Dictionary = listings[uid] if listings is Dictionary and listings.get(uid) is Dictionary else {}
+	var selling: bool = not uid.is_empty() and lot.get("seller","") == "you"
+	var frame := _picker_panel(parent,featured,14 if large else 24)
+	frame.name = "FaceitSlot_" + key
+	var body := _picker_box(frame,14,large)
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var portrait := Art.account_avatar(c,"you",key)
+	if large:
+		var photo := PanelContainer.new()
+		photo.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
+		photo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		photo.size_flags_stretch_ratio = 0.94
+		body.add_child(photo)
+		_picker_art(photo,portrait,false)
+	var margin := MarginContainer.new()
+	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	margin.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	if large:
+		for edge in ["top","bottom","left","right"]:
+			margin.add_theme_constant_override("margin_"+edge,22)
+	body.add_child(margin)
+	var entry := _picker_box(margin,16 if large else 12)
+	var head := _picker_box(entry,10,true)
+	if not large: head.add_child(Art.view(portrait,Vector2(76,76)))
+	var identity := _picker_box(head,4)
+	var kind := "ВРЕМЕННЫЙ АККАУНТ" if locked else ("ОСНОВНОЙ АККАУНТ" if key=="main" else "ДОПОЛНИТЕЛЬНЫЙ")
+	line(ui,identity,kind,15,ORANGE,true)
+	var nick := line(ui,identity,str(account.name),46 if large else 28,WHITE,true)
+	nick.tooltip_text = str(account.name)
+	var menu := Button.new()
+	menu.name = "FaceitOptions_" + key
+	menu.text = "•••"
+	menu.tooltip_text = "Управление аккаунтом"
+	menu.custom_minimum_size = Vector2(56,44)
+	menu.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	menu.toggle_mode = true
+	decorate_button(ui,menu,false)
+	head.add_child(menu)
+	var remove := orange_button(ui,"Удалить аккаунт",Callable(ui,"_faceit_delete_input").bind(key),false)
+	remove.name = "FaceitDelete_" + key
+	remove.disabled = busy or locked or not Accounts.LinkConsent.can_delete_own_account(c,key)
+	remove.add_theme_color_override("font_color",Color("#ff8585"))
+	remove.visible = false
+	menu.toggled.connect(remove.set_visible)
+	entry.add_child(remove)
+	SharedSkin.set_button_hint(remove,"Временный аккаунт нужно вернуть владельцу." if locked else ("Сначала заверши текущую активность." if busy else "Аккаунт связан с профессиональным составом."))
+	var status := "В сети" if active else ("Последний вход" if key==state.active else "Готов к входу")
+	if locked: status += "   /   Аккаунт заказчика"
+	elif selling: status += "   /   На продаже · $%d" % int(lot.get("price",0))
+	line(ui,entry,status,17,Color("#74daad") if active else Color("#c1c5ce"),true)
+	_picker_rating(ui,entry,int(Accounts.value(c,key,"elo",650)),large)
+	var totals: Dictionary = Accounts.value(c,key,"stats_totals",{})
+	var deaths := int(totals.get("deaths",0))
+	var kd := ("%.2f" % (float(totals.get("kills",0))/deaths)).replace(".",",") if deaths>0 else "—"
+	var metrics := _picker_box(entry,12,true)
+	for pair in [["Матчи",str(int(Accounts.value(c,key,"matches",0)))],["K/D",kd]]:
+		var stat := _picker_box(metrics,2)
+		line(ui,stat,pair[0],17,MUTED)
+		line(ui,stat,pair[1],28,WHITE,true)
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	entry.add_child(spacer)
+	var pin: LineEdit
+	var has_pin := not str(account.get("pin_digest","")).is_empty()
+	if has_pin and not active:
+		pin = LineEdit.new()
+		pin.secret = true
+		pin.max_length = 8
+		pin.placeholder_text = "Локальный PIN (4–8 цифр)"
+		pin.custom_minimum_size.y = 44
+		entry.add_child(pin)
+	if active: line(ui,entry,"PIN включён" if has_pin else "Без локального PIN",15,MUTED)
+	var login := orange_button(ui,"Активен" if active else "Войти",Callable(ui,"_faceit_sign_in_input").bind(key,pin),not active)
+	login.name = "FaceitLogin_" + key
+	login.custom_minimum_size.y = 58
+	login.add_theme_font_size_override("font_size",22)
+	login.disabled = active or busy
+	SharedSkin.set_button_hint(login,"Вход уже выполнен." if active else "Сначала заверши текущую активность.")
+	entry.add_child(login)
+
+
+static func _picker_register(ui, parent: Control, state: Dictionary, confirmed: bool, busy: bool) -> void:
+	var c: Dictionary = ui.career
+	var reserved := Accounts.reserved_slots(c)
+	var free := maxi(0,Accounts.LIMIT-state.own.size()-reserved)
+	var balance := int(c.get("pro_career",{}).get("balance",0))
+	var fee := Accounts.REGISTRATION_FEE
+	var rename_allowed := confirmed and Accounts.active_id(c)=="main" and int(c["matches"])==0 and not bool(state.own.main.get("locked",false))
+	if state.own.size() >= Accounts.LIMIT and not rename_allowed:
+		var full := _picker_panel(parent,false,18)
+		line(ui,full,"Все слоты заняты   ·   %d из %d" % [state.own.size(),Accounts.LIMIT],18,MUTED,true)
+		return
+	var frame := _picker_panel(parent,false,32)
+	frame.name = "FaceitRegistrationPanel"
+	var box := _picker_box(frame,16)
+	line(ui,box,"Новый аккаунт",32,WHITE,true)
+	line(ui,box,"Свободно слотов · %d из %d" % [free,Accounts.LIMIT],19,MUTED)
+	var slots := _picker_box(box,8,true)
+	for i in Accounts.LIMIT:
+		var segment := ColorRect.new()
+		segment.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		segment.custom_minimum_size.y = 6
+		segment.color = ORANGE if i < state.own.size() else (Color("#ebbf61") if i < state.own.size()+reserved else Color("#414550"))
+		slots.add_child(segment)
+	if reserved: line(ui,box,"Один слот зарезервирован для возврата аккаунта с бустинга.",17,Color("#ebbf61"))
+	for pair in [["Баланс",balance],["Стоимость регистрации",fee]]:
+		var row := _picker_box(box,10,true)
+		line(ui,row,pair[0],19,MUTED).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var amount := line(ui,row,"$%d" % pair[1],20,WHITE,true)
+		amount.autowrap_mode = TextServer.AUTOWRAP_OFF
+	var reason := ""
+	if busy: reason = "Сначала заверши текущую активность."
+	elif free == 0: reason = "Нет свободных слотов."
+	elif not Accounts.can_afford_registration(c): reason = "Для регистрации не хватает $%d" % (fee-balance)
+	if not reason.is_empty():
+		var note := _picker_panel(box,false,18)
+		var warning := note.get_theme_stylebox("panel") as StyleBoxFlat
+		warning.bg_color = Color("#282327")
+		warning.border_color = Color("#4c3730")
+		line(ui,note,reason,18,Color("#ffac79"),true)
+	var space := Control.new()
+	space.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(space)
+	var nick := LineEdit.new()
+	nick.name = "FaceitRegistrationName"
+	nick.placeholder_text = "Новый ник FACEIT"
+	nick.max_length = 20
+	nick.custom_minimum_size.y = 46
+	nick.visible = reason.is_empty() or rename_allowed
+	box.add_child(nick)
+	var create := orange_button(ui,"Создать аккаунт · $%d" % fee,Callable(ui,"_faceit_create_input").bind(nick))
+	create.name = "FaceitRegisterAccount"
+	create.custom_minimum_size.y = 58
+	create.add_theme_font_size_override("font_size",20)
+	create.add_theme_color_override("font_disabled_color",Color("#aeb3be"))
+	create.add_theme_stylebox_override("disabled",ui._make_style(Color("#30323a"),Color("#43454c"),8))
+	create.disabled = not reason.is_empty()
+	SharedSkin.set_button_hint(create,reason)
+	box.add_child(create)
+	if rename_allowed:
+		var rename := orange_button(ui,"Изменить основной ник",Callable(ui,"_faceit_rename_input").bind(nick),false)
+		rename.disabled = busy
+		box.add_child(rename)
+
 static func accounts(ui) -> void:
 	var c: Dictionary = ui.career
 	var state := Accounts.state(c)
-	var card := panel(ui,ui.page_container)
-	MatchmakingDesign.surface(card)
-	card.name = "FaceitAccountPicker"
-	line(ui,card,"FACEIT / CS2",12,ORANGE,true)
-	line(ui,card,"Выбери аккаунт",36,WHITE,true)
-	line(ui,card,"Это внутриигровая авторизация. Не вводи реальные пароли FACEIT.",12,MUTED)
 	var busy: bool = ui._faceit_account_busy()
 	var confirmed: bool = Accounts.signed_in(c) and not ui.faceit_login_required
-	var slots := _flow(card)
-	slots.add_theme_constant_override("h_separation",12)
-	slots.add_theme_constant_override("v_separation",12)
-	var ranked: Array = state["own"].keys()
-	ranked.sort_custom(func(a, b):
+	var width := float(ui.get_viewport_rect().size.x)
+	if ui.page_scroll.size.x > 400: width = minf(width,ui.page_scroll.size.x)
+	var outer := PanelContainer.new()
+	outer.name = "FaceitAccountPicker"
+	outer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	outer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	if not confirmed:
+		# The page builder resets both flags when navigating away.
+		ui.page_container.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		ui.page_container.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
+	outer.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
+	ui.page_container.add_child(outer)
+	_picker_art(outer,Art.optional_webp("res://assets/maps/mirage.webp","MIRAGE"),true)
+	var inset := MarginContainer.new()
+	outer.add_child(inset)
+	var side := maxi(18,int((width-(1050 if state.own.is_empty() else 1660))/2))
+	for edge in ["left","right"]: inset.add_theme_constant_override("margin_"+edge,side)
+	for edge in ["top","bottom"]: inset.add_theme_constant_override("margin_"+edge,24 if confirmed else 58)
+	var card := _picker_box(inset,26)
+	card.alignment = BoxContainer.ALIGNMENT_CENTER
+	var title := _picker_box(card,8)
+	title.name = "FaceitPortalBanner" if not confirmed else "FaceitPickerTitle"
+	line(ui,title,"СОРЕВНОВАТЕЛЬНЫЙ РЕЖИМ   /   5 × 5",17,ORANGE,true)
+	line(ui,title,"Мои аккаунты" if confirmed else "Выбери аккаунт",44 if confirmed else 60,WHITE,true)
+	if not confirmed:
+		line(ui,title,"Войди в существующий аккаунт или создай новый для этой карьеры." if not state.own.is_empty() else "Создай аккаунт или приобрети его на игровой площадке.",22,Color("#c1c5ce"))
+	if not ui.social_notice.is_empty(): line(ui,card,str(ui.social_notice),18,ORANGE,true)
+	var ranked: Array = state.own.keys()
+	ranked.sort_custom(func(a,b):
 		var ea := int(Accounts.value(c,str(a),"elo",650))
 		var eb := int(Accounts.value(c,str(b),"elo",650))
 		return ea>eb if ea!=eb else str(a)<str(b))
-	var positions: Array = []
-	if not ranked.is_empty():
-		positions.append(ranked[0])
-		positions.append(ranked[1] if ranked.size()>1 else "")
-		positions.append(ranked[2] if ranked.size()>2 else "")
+	var available := width-2*side-60
+	var large := ranked.size()==1 and available>=1190
+	var columns := 3 if available>=1370 else (2 if available>=900 else 1)
+	var grid: Container
+	if large:
+		grid = _picker_box(card,26,true)
 	else:
-		positions=["","",""]
-	for slot in range(positions.size()):
-		var key := str(positions[slot])
-		if key.is_empty():
-			var empty := panel(ui,slots,"СВОБОДНЫЙ СЛОТ",220)
-			var empty_frame := empty.get_parent().get_parent() as PanelContainer
-			empty_frame.add_theme_stylebox_override("panel",ui._make_style(Color("#19181c"),Color("#3b2b31"),9))
-			var empty_space := Control.new()
-			empty_space.size_flags_vertical=Control.SIZE_EXPAND_FILL
-			empty.add_child(empty_space)
-			var placeholder := line(ui,empty,"＋",42,Color("#80616a"),true)
-			placeholder.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-			line(ui,empty,"Новый аккаунт",18,MUTED,true).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-			line(ui,empty,"Регистрация · $100",12,ORANGE).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-			var bottom_space := Control.new()
-			bottom_space.size_flags_vertical=Control.SIZE_EXPAND_FILL
-			empty.add_child(bottom_space)
-			continue
-		var account: Dictionary = state["own"][key]
-		var featured := slot==0
-		var entry := panel(ui,slots,"",320 if featured else 240)
-		var elo := int(Accounts.value(c,key,"elo",650))
-		var level := LevelBadge.level(elo)
-		var accent := ORANGE if featured else MUTED
-		var frame := entry.get_parent().get_parent() as PanelContainer
-		var skin: StyleBoxFlat = ui._make_style(Color("#1b191d").lerp(accent,0.07 if featured else 0.025),accent if featured else accent.darkened(0.55),9)
-		skin.border_width_top=2 if featured else 1
-		skin.shadow_color=Color(accent,0.08 if featured else 0.02)
-		skin.shadow_size=3 if featured else 1
-		frame.add_theme_stylebox_override("panel",skin)
-		line(ui,entry,"МАКСИМАЛЬНЫЙ ELO" if featured else "АККАУНТ",12,accent,true)
-		var row := HBoxContainer.new()
-		entry.add_child(row)
-		row.add_child(Art.view(Art.account_avatar(c,"you",key),Vector2(96,96) if featured else Vector2(76,76)))
-		var info := VBoxContainer.new()
-		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(info)
-		line(ui,info,str(account["name"]),19,WHITE,true)
-		line(ui,info,"ОСНОВНОЙ АККАУНТ" if key=="main" else "ДОПОЛНИТЕЛЬНЫЙ",11,MUTED)
-		line(ui,info,"УРОВЕНЬ %d"%level,14,accent,true)
-		var totals: Dictionary = Accounts.value(c,key,"stats_totals",{})
-		var deaths := int(totals.get("deaths",0))
-		var kd := "%.2f" % (float(totals.get("kills",0))/deaths) if deaths>0 else "—"
-		var account_rating:=HBoxContainer.new()
-		entry.add_child(account_rating)
-		account_rating.add_child(LevelBadge.make(elo,ui.ui_language=="ru",42.0))
-		line(ui,account_rating,"%d ELO"%elo,28 if featured else 22,WHITE,true).size_flags_vertical=Control.SIZE_SHRINK_CENTER
-		var metrics := HBoxContainer.new()
-		metrics.add_theme_constant_override("separation",8)
-		entry.add_child(metrics)
-		var kd_tile := panel(ui,metrics,"K/D")
-		line(ui,kd_tile,kd,20,MUTED if deaths<=0 else Color("#65d6a0") if float(kd)>=1.15 else Color("#ef7885") if float(kd)<0.85 else WHITE,true)
-		var match_tile := panel(ui,metrics,"МАТЧИ")
-		line(ui,match_tile,str(int(Accounts.value(c,key,"matches",0))),20,WHITE,true)
-		var spacer := Control.new()
-		spacer.size_flags_vertical=Control.SIZE_EXPAND_FILL
-		entry.add_child(spacer)
-		var active: bool = key==state["active"] and confirmed
-		var status_text := "● В СЕТИ" if active else "● ПОСЛЕДНИЙ ВХОД" if key==state["active"] else "○ ГОТОВ К ВХОДУ"
-		line(ui,entry,status_text,11,Color("#65d6a0") if active else ORANGE if key==state["active"] else MUTED,true)
-		var has_pin := not str(account.get("pin_digest","")).is_empty()
-		var pin: LineEdit = null
-		var actions := VBoxContainer.new()
-		entry.add_child(actions)
-		if has_pin and not active:
-			pin = LineEdit.new()
-			pin.secret = true
-			pin.max_length = 8
-			pin.placeholder_text = "PIN (4–8)"
-			actions.add_child(pin)
-		var login := orange_button(ui,"АКТИВЕН" if active else "ВОЙТИ",Callable(ui,"_faceit_sign_in_input").bind(key,pin),not active)
-		login.name = "FaceitLogin_" + key
-		login.custom_minimum_size.y=46
-		login.add_theme_font_size_override("font_size",18)
-		MatchmakingDesign.cta(login,false)
-		decorate_button(ui,login,not active)
-		login.custom_minimum_size.y=46
-		login.disabled = active or busy
-		SharedSkin.set_button_hint(login,ui._t("Already signed in.") if active else ui._t("Finish the current activity first."))
-		actions.add_child(login)
-		var remove := orange_button(ui,"УДАЛИТЬ",Callable(ui,"_faceit_delete_input").bind(key),false)
-		remove.name = "FaceitDelete_" + key
-		remove.custom_minimum_size.y=30
-		remove.add_theme_font_size_override("font_size",12)
-		remove.add_theme_stylebox_override("normal",ui._make_style(Color("#1a2639"),Color("#50333a"),4))
-		remove.add_theme_stylebox_override("hover",ui._make_style(Color("#cf4049"),Color("#ef646c"),4))
-		remove.add_theme_stylebox_override("pressed",ui._make_style(Color("#822029"),Color("#a92d35"),4))
-		remove.disabled = busy or bool(account.get("locked", false))
-		SharedSkin.set_button_hint(remove,"Временный аккаунт нужно вернуть владельцу." if bool(account.get("locked",false)) else ui._t("Finish the current activity first."))
-		actions.add_child(remove)
-		if active:
-			line(ui,entry,"PIN включён" if has_pin else "Без локального PIN",11,MUTED)
-	var create_card := panel(ui,card,"НОВЫЙ АККАУНТ")
-	MatchmakingDesign.surface(create_card)
-	var funds := HBoxContainer.new()
-	create_card.add_child(funds)
-	var wallet := line(ui,funds,"Баланс: $%d" % int(c.get("pro_career",{}).get("balance",0)),16,Color("#65d6a0") if Accounts.can_afford_registration(c) else Color("#efad79"),true)
-	wallet.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	line(ui,funds,"Стоимость регистрации · $100",13,ORANGE,true)
-	var capacity := ProgressBar.new()
-	capacity.max_value=Accounts.LIMIT
-	capacity.value=state["own"].size()
-	capacity.show_percentage=false
-	capacity.custom_minimum_size.y=6
-	capacity.add_theme_stylebox_override("background",ui._make_style(Color("#1d1b20"),Color("#3c2c33"),3))
-	capacity.add_theme_stylebox_override("fill",ui._make_style(Color("#a65a66"),Color("#b76b76"),3))
-	create_card.add_child(capacity)
-	line(ui,create_card,"Занято слотов: %d / %d" % [state["own"].size(),Accounts.LIMIT],12,MUTED,true)
-	var nick := LineEdit.new()
-	nick.placeholder_text = "Новый ник FACEIT"
-	nick.max_length = 20
-	var registration_row := _flow(create_card)
-	registration_row.add_theme_constant_override("h_separation",10)
-	nick.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	nick.custom_minimum_size.y=42
-	registration_row.add_child(nick)
-	var create := orange_button(ui,"РЕГИСТРАЦИЯ · $100",Callable(ui,"_faceit_create_input").bind(nick))
-	create.name = "FaceitRegisterAccount"
-	create.custom_minimum_size.y=42
-	create.disabled = busy or state["own"].size()>=Accounts.LIMIT or not Accounts.can_afford_registration(c)
-	var registration_reason: String = ui._t("Finish the current activity first.") if busy else ui._t("No free account slots.") if state["own"].size()>=Accounts.LIMIT else "Для регистрации необходимо $100."
-	SharedSkin.set_button_hint(create,registration_reason)
-	if state["own"].size()>=Accounts.LIMIT:
-		line(ui,create_card,ui._t("No free account slots."),12,MUTED)
-	if not Accounts.can_afford_registration(c):
-		line(ui,create_card,"Для регистрации необходимо $100.",12,MUTED)
-	create.custom_minimum_size.x=190
-	registration_row.add_child(create)
-	if confirmed and Accounts.active_id(c)=="main" and int(c["matches"])==0:
-		var rename := orange_button(ui,"ИЗМЕНИТЬ ОСНОВНОЙ НИК",Callable(ui,"_faceit_rename_input").bind(nick),false)
-		rename.disabled = busy
-		SharedSkin.set_button_hint(rename,ui._t("Finish the current activity first."))
-		create_card.add_child(rename)
+		var tiles := GridContainer.new()
+		tiles.columns = mini(columns,ranked.size()+1)
+		tiles.add_theme_constant_override("h_separation",24)
+		tiles.add_theme_constant_override("v_separation",22)
+		card.add_child(tiles)
+		grid = tiles
+	for key in ranked:
+		_picker_account(ui,grid,state,str(key),large,key==ranked[0],confirmed,busy)
+	if large: grid.get_child(0).size_flags_stretch_ratio = 1.65
+	var register_parent: Control = card if ranked.size()>=columns or ranked.is_empty() else grid
+	if ranked.is_empty(): grid.hide()
+	_picker_register(ui,register_parent,state,confirmed,busy)
+	line(ui,card,"Игровые аккаунты действуют только в этой карьере. Пароль от настоящего FACEIT не нужен.",17,MUTED)
 	if confirmed:
 		var security := panel(ui,card,"ЛОКАЛЬНЫЙ PIN")
 		line(ui,security,"Необязательная локальная блокировка, не интернет-авторизация. Пустой новый PIN удаляет блокировку.",11,MUTED)
@@ -298,16 +417,14 @@ static func accounts(ui) -> void:
 		new_pin.placeholder_text = "Новый PIN, 4–8 цифр"
 		security.add_child(new_pin)
 		var change := orange_button(ui,"СОХРАНИТЬ PIN",Callable(ui,"_faceit_pin_input").bind(old_pin,new_pin),false)
-		change.disabled = busy
-		SharedSkin.set_button_hint(change,ui._t("Finish the current activity first."))
+		change.disabled = busy or bool(state.own[state.active].get("locked",false))
+		SharedSkin.set_button_hint(change,"Для временного аккаунта нельзя менять PIN." if bool(state.own[state.active].get("locked",false)) else ui._t("Finish the current activity first."))
 		security.add_child(change)
 		var logout := orange_button(ui,"ВЫЙТИ ИЗ АККАУНТА",Callable(ui,"_faceit_sign_out"),false)
 		logout.name = "FaceitSignOut"
 		logout.disabled = busy
 		SharedSkin.set_button_hint(logout,ui._t("Finish the current activity first."))
 		card.add_child(logout)
-	if not ui.social_notice.is_empty():
-		line(ui,card,str(ui.social_notice),13,ORANGE,true)
 
 static func avatars(ui) -> void:
 	var c: Dictionary = ui.career

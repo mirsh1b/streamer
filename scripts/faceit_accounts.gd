@@ -236,9 +236,12 @@ static func has_account(c: Dictionary) -> bool:
 static func can_afford_registration(c: Dictionary) -> bool:
 	return Registration.can_pay(c)
 
+static func reserved_slots(c: Dictionary) -> int:
+	return 1 if c.get("darknet_service",{}).get("npc_clients",{}).has("you") else 0
+
 static func create(c: Dictionary, raw: String) -> bool:
 	var s := state(c)
-	var reserved:=1 if c.get("darknet_service",{}).get("npc_clients",{}).has("you") else 0
+	var reserved := reserved_slots(c)
 	if session_busy(c) or s["own"].size() >= LIMIT-reserved or not valid_name(c, raw) or not Registration.can_pay(c):
 		return false
 	var serial := maxi(1, int(s.get("next_alt_serial", 1)))
