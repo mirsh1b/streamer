@@ -15,8 +15,8 @@ static func evidence(p: Dictionary,day: int) -> Dictionary:
 	var by_role: Dictionary={}
 	for row in history:
 		if not row is Dictionary or not row.has("day") or row.has("prehistory_id"): continue
-		var when:=int(row["day"])
-		if when>day or when<day-56: continue
+		var observed_day:=int(row["day"])
+		if observed_day>day or observed_day<day-56: continue
 		var rating: Variant=row.get("rating")
 		if not (rating is int or rating is float) or not is_finite(float(rating)) or float(rating)<0.0: continue
 		maps+=1
