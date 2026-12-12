@@ -8,7 +8,31 @@ static func state(c: Dictionary) -> Dictionary:
 	var s: Dictionary = c.get("player_mail",{}) if c.get("player_mail",{}) is Dictionary else {}
 	if not s.get("messages") is Array: s["messages"]=[]
 	if not s.get("seen") is Dictionary: s["seen"]={}
-	if not s.has("serial"): s["serial"]=0
+	if not s.get("serial") is int and not s.get("serial") is float: s["serial"]=0
+	# Normalize old saves once: valid unique IDs, serial above every existing
+	# letter, and safe terms. Never discard a valid letter or reset read flags.
+	if int(s.get("schema_version",0))!=2:
+		var serial := maxi(0,int(s["serial"]))
+		for m in s["messages"]:
+			if m is Dictionary: serial=maxi(serial,int(m.get("id",0)))
+		var ids := {}
+		var valid: Array=[]
+		for m in s["messages"]:
+			if not m is Dictionary: continue
+			var id := int(m.get("id",0))
+			if id<=0 or ids.has(id):
+				serial+=1
+				id=serial
+			m["id"]=id
+			ids[id]=true
+			if not m.get("terms") is Dictionary: m["terms"]={}
+			if not m.has("day"): m["day"]=int(c.get("day",1))
+			if not m.has("subject"): m["subject"]="CAREER_UPDATE"
+			if not m.has("kind"): m["kind"]="INFO"
+			valid.append(m)
+		s["messages"]=valid
+		s["serial"]=serial
+		s["schema_version"]=2
 	c["player_mail"]=s
 	return s
 
@@ -20,11 +44,18 @@ static func requires_open(m: Dictionary) -> bool:
 static func _trim(c: Dictionary,s: Dictionary) -> void:
 	while s["messages"].size()>LIMIT:
 		var remove_index := -1
-		for i in range(s["messages"].size()-1,-1,-1):
-			var letter = s["messages"][i]
-			if not letter is Dictionary or (not requires_open(letter) and opportunity(c,letter).is_empty()):
-				remove_index = i
+		# Prefer already read/archived notices before any unread routine mail.
+		for pass_index in range(2):
+			for i in range(s["messages"].size()-1,-1,-1):
+				var letter = s["messages"][i]
+				if not letter is Dictionary:
+					remove_index=i
+					break
+				if requires_open(letter) or not opportunity(c,letter).is_empty(): continue
+				if pass_index==0 and not bool(letter.get("read",false)) and not bool(letter.get("archived",false)): continue
+				remove_index=i
 				break
+			if remove_index>=0: break
 		if remove_index<0:
 			# Never silently discard a real offer; the career model bounds
 			# the number of simultaneous offers independently of the inbox.
@@ -89,17 +120,56 @@ static func sync(c: Dictionary) -> void:
 				send(c,key,kind,tag,str(spec[2]),"",tag,expires,-1,entry)
 			if expires-day==1:
 				send(c,"reminder:"+key,"INFO",tag,"EXPIRY_REMINDER","",tag,expires)
+	# Restore only outstanding real relationship events from older saves;
+	# never create a new opportunity simply to populate an empty inbox.
+	var raw_social = Accounts.primary(c,"faceit_social",{})
+	var social: Dictionary = raw_social if raw_social is Dictionary else {}
+	var requests: Dictionary = social.get("friend_requests",{}) if social.get("friend_requests",{}) is Dictionary else {}
+	for target in requests:
+		var request = requests[target]
+		if not request is Dictionary or request.get("status","")!="INCOMING": continue
+		var network_key := str(request.get("network_key",""))
+		var expires := int(request.get("due",0))
+		if network_key.is_empty() or expires<=day: continue
+		var guest := Accounts.owner(c,str(target))
+		_restore_network(c,network_key,"INTRO",str(guest.get("name",target)),"NETWORK_INTRO",str(target),expires,request)
+	var network: Dictionary = c.get("career_network",{}) if c.get("career_network",{}) is Dictionary else {}
+	var mix: Dictionary = network.get("mix",{}) if network.get("mix",{}) is Dictionary else {}
+	var mix_key := str(mix.get("key",""))
+	var mix_expires := int(mix.get("expires",0))
+	if mix.get("status","")=="PENDING" and not mix_key.is_empty() and mix_expires>day:
+		var host := Accounts.owner(c,str(mix.get("sponsor","")))
+		_restore_network(c,mix_key,"MIX",str(host.get("name",mix.get("sponsor","FACEIT"))),"NETWORK_MIX",mix_key,mix_expires,mix)
 	# Reconcile status with authoritative career state, including choices made in Transfers.
 	for m in s["messages"]:
 		if not m is Dictionary or str(m.get("kind","")) not in ["TRIAL","OFFER","INTRO","MIX"] or not str(m.get("status","")).is_empty(): continue
 		var active := opportunity(c,m)
 		if not active.is_empty():
 			if m.get("terms",{})!=active: m["terms"]=active.duplicate(true)
+			m["archived"]=false
 			continue
 		var resolved := network_status(c,m)
 		if not resolved.is_empty(): m["status"]=resolved
 		elif int(m.get("expires",0))<=day: m["status"]="EXPIRED"
 		else: m["status"]="CLOSED"
+
+static func _restore_network(c: Dictionary,key: String,kind: String,sender: String,subject: String,tag: String,expires: int,terms: Dictionary) -> void:
+	var s := state(c)
+	for m in s["messages"]:
+		if not m is Dictionary or m.get("kind","")!=kind or m.get("tag","")!=tag or int(m.get("expires",0))!=expires: continue
+		if kind=="INTRO" and str(m.get("terms",{}).get("network_key",""))!=key: continue
+		if str(m.get("status","")).is_empty():
+			s["seen"][key]=int(c.get("day",1))
+			return
+	s["seen"].erase(key)
+	send(c,key,kind,sender,subject,"",tag,expires,-1,terms)
+
+# Career actions resolve the exact letter, regardless of which UI initiated
+# them. Never mark a different offer from the same club as accepted.
+static func resolve(c: Dictionary,kind: String,tag: String,expires: int,result: String) -> void:
+	for m in state(c)["messages"]:
+		if m is Dictionary and m.get("kind","")==kind and m.get("tag","")==tag and int(m.get("expires",0))==expires and str(m.get("status","")).is_empty():
+			m["status"]=result
 
 static func _network_entry(c: Dictionary,m: Dictionary) -> Dictionary:
 	var terms: Dictionary = m.get("terms",{}) if m.get("terms",{}) is Dictionary else {}
@@ -133,7 +203,7 @@ static func opportunity(c: Dictionary,m: Dictionary) -> Dictionary:
 			return entry
 		return {}
 	if str(m.get("kind","")) not in ["TRIAL","OFFER"]: return {}
-	var p: Dictionary = c.get("pro_career",{})
+	var p: Dictionary = c.get("pro_career",{}) if c.get("pro_career",{}) is Dictionary else {}
 	var key := "invitations" if m["kind"]=="TRIAL" else "offers"
 	for entry in p.get(key,[]):
 		if entry is Dictionary and str(entry.get("tag",""))==str(m.get("tag","")) and int(entry.get("expires",0))==int(m.get("expires",-1)) and int(entry["expires"])>int(c.get("day",1)):

@@ -4693,13 +4693,13 @@ func _mail_action(action: String,id: int) -> void:
 	if match_busy or activity_busy or planner_running: return
 	var m := PlayerMail.find(career,id)
 	if m.is_empty(): return
-	if action=="accept" and str(m.get("kind",""))=="OFFER" and not ProCareer.profile_link_ready(career):
+	var active := PlayerMail.opportunity(career,m)
+	if action=="accept" and not active.is_empty() and str(m.get("kind",""))=="OFFER" and not ProCareer.profile_link_ready(career):
 		_open_pro_link_setup()
 		return
-	var active := PlayerMail.opportunity(career,m)
 	mail_notice=""
 	if action=="archive":
-		if not active.is_empty(): return
+		if not active.is_empty() or PlayerMail.requires_open(m): return
 		m["archived"]=not bool(m.get("archived",false))
 		# Archiving does not imply opening a letter or acknowledging a reward.
 		mail_selected=0
@@ -4742,6 +4742,11 @@ func _mail_action(action: String,id: int) -> void:
 			mail_notice="Предложение недоступно или условия не выполнены."
 	_mail_refresh()
 
+func _mail_clock_revision() -> int:
+	# Bounded mailbox only: avoid rebuilding every 15 game minutes while
+	# the player is reading. Day changes still refresh deadlines.
+	return hash([int(career.get("day",1)),PlayerMail.state(career)["messages"],match_busy,activity_busy,planner_running,party_ids,FaceitAccounts.active_id(career),FaceitAccounts.signed_in(career)])
+
 func _build_inbox() -> void:
 	ProCareer.offers(career)
 	var title_row:=HFlowContainer.new()
@@ -4754,6 +4759,7 @@ func _build_inbox() -> void:
 	if not mail_notice.is_empty():
 		page_container.add_child(_label(mail_notice,14,ACCENT,true))
 	MailUI.build(self,page_container)
+	set_meta("mail_clock_revision",_mail_clock_revision())
 
 
 func _build_menu() -> void:
@@ -5703,6 +5709,9 @@ func _flush_live_page_refresh() -> bool:
 		"OVERVIEW": handled=true
 		"TRAINING": handled=int(get_meta("training_clock_revision",-1))==_training_clock_revision()
 		"CALENDAR": handled=int(get_meta("calendar_clock_revision",-1))==_calendar_clock_revision()
+		"INBOX":
+			PlayerMail.sync(career)
+			handled=int(get_meta("mail_clock_revision",-1))==_mail_clock_revision() and mail_selected==0
 		"CYBERSHOKE":
 			if dm_tab=="RECORDS": handled=DMUI.refresh_records(self)
 		"SKIN_MARKET":

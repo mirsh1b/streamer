@@ -620,6 +620,7 @@ static func start_trial(c: Dictionary, tag: String) -> bool:
 			for key in ["recommended_by","recommended_name","source","scout_fit"]:
 				if invitation.has(key):
 					s["trial"][key] = invitation[key]
+			Mail.resolve(c,"TRIAL",tag,int(invitation["expires"]),"ACCEPTED")
 			s["invitations"].erase(invitation)
 			note(c, "Started a three-map trial at %s." % tag)
 			return true
@@ -632,6 +633,7 @@ static func decline_one(c: Dictionary,kind: String,tag: String,expires: int) -> 
 	for i in range(list.size()):
 		var entry: Dictionary=list[i]
 		if str(entry.get("tag",""))!=tag or int(entry.get("expires",0))!=expires: continue
+		Mail.resolve(c,kind,tag,expires,"DECLINED")
 		list.remove_at(i)
 		if kind=="OFFER" and bool(s["trial"].get("offer",false)) and str(s["trial"].get("tag",""))==tag:
 			s["trial"]={}
@@ -695,6 +697,7 @@ static func sign(c: Dictionary, tag: String = "") -> bool:
 	deal["end"] = int(c["day"]) + int(deal["duration"])
 	Agents.lock_contract(c,deal)
 	s["contract"] = deal
+	Mail.resolve(c,"OFFER",tag,int(deal.get("expires",0)),"ACCEPTED")
 	AmateurRoster.reconcile(c)
 	Memories.unlock(c,"FIRST_CONTRACT",int(c["day"]),str(deal["tag"]))
 	s["highest_tier"] = maxi(int(s["highest_tier"]), TIERS.find(deal["tier"]))
