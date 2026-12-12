@@ -2,6 +2,13 @@ extends Node
 # Payload is part of the authenticated game pack, never downloaded at runtime.
 # Only load our exact build, and never trust a previously extracted DLL blindly.
 const PAYLOAD := "res://generated/native_runtime/"
+const Cuda = preload("res://scripts/cuda_hybrid.gd")
+var _cuda_frame_at := 0
+var _cuda_sample_at := 0
+var _cuda_log_at := 0
+var _cuda_slow_frames := 0
+var _cuda_frames := 0
+var _cuda_pressure := false
 const SUPPORTED_ENGINE_BUILDS := {
 	"4.8.stable.official.6b1d9928d": [4, 8, 0, "6b1d9928d"]
 }
@@ -41,6 +48,36 @@ func _init() -> void:
 				dm.native_dm_enabled=dm.native_available()
 				if dm.native_dm_enabled: print("NATIVE DM EXPERIMENT READY")
 		print("NATIVE CORE READY: verified core and round libraries")
+
+func _ready() -> void:
+	Cuda.initialize()
+	set_process(Cuda.mode!=0)
+	if Cuda.mode!=0:
+		process_mode=Node.PROCESS_MODE_ALWAYS
+		_cuda_frame_at=Time.get_ticks_usec()
+		_cuda_sample_at=_cuda_frame_at
+		_cuda_log_at=_cuda_frame_at
+		print("CUDA HYBRID EXPERIMENT MODE: ",Cuda.mode)
+
+func _process(_delta: float) -> void:
+	var now:=Time.get_ticks_usec()
+	# Wall frame interval, not GPU utilization inferred from FPS. This is a
+	# conservative renderer-latency guard, not a promise of GPU preemption.
+	if DisplayServer.get_name()!="headless":
+		_cuda_frames+=1
+		if now-_cuda_frame_at>25000: _cuda_slow_frames+=1
+		if now-_cuda_sample_at>=250000:
+			var busy:=_cuda_frames>0 and _cuda_slow_frames*3>=_cuda_frames
+			if busy!=_cuda_pressure:
+				_cuda_pressure=busy
+				Cuda.pressure(busy)
+			_cuda_frames=0
+			_cuda_slow_frames=0
+			_cuda_sample_at=now
+	_cuda_frame_at=now
+	if OS.get_environment("NR_CUDA_LOG")=="1" and now-_cuda_log_at>=15000000:
+		_cuda_log_at=now
+		print("CUDA_METRICS ",JSON.stringify(Cuda.metrics()))
 
 func _load_payload(id:String,digest:String,platform:String) -> bool:
 	if digest.length()!=64 or not digest.is_valid_hex_number(false): return false

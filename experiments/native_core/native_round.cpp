@@ -7,6 +7,9 @@
 #include <string>
 #include <vector>
 #include "cpu_dispatch.inc"
+#ifdef NR_CUDA_BRIDGE
+#include "../cuda_core/hybrid_scheduler.h"
+#endif
 
 namespace {
 using V=GDExtensionVariantType;
@@ -190,6 +193,7 @@ void call_round(void* checked,GDExtensionClassInstancePtr,const GDExtensionConst
     finish();
 }
 #include "dm_combat.inc"
+#include "cuda_bridge.inc"
 void init(void*,GDExtensionInitializationLevel level){
     if(level!=GDEXTENSION_INITIALIZATION_SCENE)return;
 #define LOAD(var,T,key) var=proc<T>(key);if(!var)return
@@ -242,9 +246,26 @@ void init(void*,GDExtensionInitializationLevel level){
     Name dm_method("dm_slice_v1");
     mi.name=dm_method.ptr();mi.method_userdata=nullptr;mi.call_func=call_dm_slice;
     mi.return_value_info=&r;mi.argument_count=2;mi.arguments_info=args;mi.arguments_metadata=meta;
-    register_method(library,class_name.ptr(),&mi);dtor(STR)(hint.ptr());
+    register_method(library,class_name.ptr(),&mi);
+#ifdef NR_CUDA_BRIDGE
+    const char* cuda_names[]={"cuda_mode","cuda_offer","cuda_observe","cuda_pressure","cuda_metrics"};
+    mi.call_func=call_cuda;mi.argument_count=1;mi.return_value_info=&r;
+    for(int i=0;i<5;++i){
+        Name cuda_name(cuda_names[i]);mi.name=cuda_name.ptr();mi.method_userdata=&cuda_ops[i];
+        register_method(library,class_name.ptr(),&mi);
+    }
+#endif
+    dtor(STR)(hint.ptr());
 }
-void deinit(void*,GDExtensionInitializationLevel level){if(level==GDEXTENSION_INITIALIZATION_SCENE&&registered){proc<GDExtensionInterfaceClassdbUnregisterExtensionClass>("classdb_unregister_extension_class")(library,class_name.ptr());dtor(SN)(class_name.ptr());registered=false;}}
+void deinit(void*,GDExtensionInitializationLevel level){
+    if(level==GDEXTENSION_INITIALIZATION_SCENE&&registered){
+#ifdef NR_CUDA_BRIDGE
+        nr_hybrid_shutdown();
+#endif
+        proc<GDExtensionInterfaceClassdbUnregisterExtensionClass>("classdb_unregister_extension_class")(library,class_name.ptr());
+        dtor(SN)(class_name.ptr());registered=false;
+    }
+}
 }
 #ifdef _WIN32
 #define EXPORT __declspec(dllexport)

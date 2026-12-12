@@ -7,6 +7,7 @@ const WEAPONS := {"PISTOL":0,"SMG":1,"RIFLE":2,"AWP":3}
 const MAX_PLANT_STEP := 9
 const MAX_TRACE_VALUES := 384
 const Perf = preload("res://scripts/match_performance.gd")
+const Cuda = preload("res://scripts/cuda_hybrid.gd")
 const Form = preload("res://scripts/player_form.gd")
 const Ranked = preload("res://scripts/ranked_match_model.gd")
 const RoundV4 = preload("res://scripts/faceit_round_model.gd")
@@ -20,6 +21,7 @@ var headshot_cache: Array[Dictionary] = []
 # rows per player (3 site classes x 2 weapon classes x 2 kit states).
 const ROW_CACHE_LIMIT := 12
 var row_cache: Array[Dictionary] = []
+var _cuda_npc_only := false
 static var enabled := available()
 # Payload capability is immutable after native bootstrap. Older payloads
 # still use the original combat entry point and script-side validator.
@@ -34,9 +36,11 @@ func reset() -> void:
 	static_rows.clear()
 	headshot_cache.clear()
 	row_cache.clear()
+	_cuda_npc_only=false
 
 func _prepare(sim) -> void:
 	if not static_rows.is_empty(): return
+	if Cuda.mode!=0: _cuda_npc_only=Cuda.npc_only(sim.result.get("scoreboard",[]))
 	for i in range(10):
 		var p: Dictionary = sim.players[i]
 		var a: Dictionary = p["development"]["attributes"]
@@ -202,6 +206,16 @@ func run(sim,ct:int,tactic:String,enemy:String,emergency:bool,captain:Array,site
 	# The shipping native module exposes combat_checked; older payloads
 	# retain combat. Both use the same lethal-duel and objective-timing model.
 	var saved_rng: int = sim.rng.state
+	var cuda_scope: int=sim.cuda_batch_scope if _cuda_npc_only else 0
+	var observe_cuda: bool=Cuda.mode!=0 and cuda_scope>0
+	if observe_cuda and cuda_scope==2:
+		var candidate:=Cuda.offer(Cuda.FACEIT,data,saved_rng)
+		if not candidate.is_empty():
+			var gpu_trace: PackedFloat64Array=candidate["trace"]
+			if _valid(gpu_trace):
+				sim.rng.state=int(candidate["state"])
+				return gpu_trace
+	var started: int=Time.get_ticks_usec() if observe_cuda else 0
 	var trace: Variant
 	if _checked_combat:
 		trace=ClassDB.class_call_static(&"NRNativeRoundV1",&"combat_checked",data,sim.rng)
@@ -210,4 +224,5 @@ func run(sim,ct:int,tactic:String,enemy:String,emergency:bool,captain:Array,site
 	if not trace is PackedFloat64Array or trace.is_empty() or not _current_round_valid(trace,ct):
 		sim.rng.state=saved_rng
 		return PackedFloat64Array()
+	if observe_cuda: Cuda.observe(Cuda.FACEIT,data,saved_rng,trace,sim.rng.state,Time.get_ticks_usec()-started)
 	return trace

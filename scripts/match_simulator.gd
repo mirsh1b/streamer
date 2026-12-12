@@ -63,6 +63,9 @@ var round_terms_enabled := true
 const NativeRound = preload("res://scripts/native_faceit_round.gd")
 var native_round_enabled := NativeRound.enabled
 var native_round_count := 0
+# 0 CPU only, 1 shadow observation, 2 cooperative worker candidate eligible.
+# Runtime scheduling metadata only; never saved or used in the combat model.
+var cuda_batch_scope := 0
 var _native_round: RefCounted
 var _round_power_terms: Array[Dictionary] = []
 const WEAPON_POWER := {"PISTOL":0.0,"SMG":9.0,"RIFLE":19.0,"AWP":23.0}

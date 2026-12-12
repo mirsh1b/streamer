@@ -20,6 +20,7 @@ var _job_count := 0
 var _worker_count := 0
 var _engine: Script
 var _detailed := false
+var _cuda_cooperative := false
 var _lock := Mutex.new()
 
 # Only copy combat inputs. The persistent career, history, social graph and
@@ -67,6 +68,9 @@ func _execute(index: int) -> void:
 	# deep lobby snapshot before any mutation; do not copy it a second time.
 	var item: Dictionary = _jobs[index]
 	var sim = _engine.new()
+	# The complete engine still owns each match and plays dependent rounds in
+	# order. Only independent engines may offer their ready combat inputs.
+	sim.cuda_batch_scope=2 if _cuda_cooperative else 1
 	var result: Dictionary = sim.simulate_match({}, str(item["map"]), int(item["seed"]), item["lobby"])
 	if not _valid_result(result):
 		if collect_worker_metrics:
@@ -102,6 +106,7 @@ func _prepare(jobs: Array, detailed: bool) -> bool:
 	_worker_count = worker_budget(OS.get_processor_count(),_job_count,int(ProjectSettings.get_setting("threading/worker_pool/max_threads",-1)),worker_limit)
 	_retry_indices = []
 	_detailed = detailed
+	_cuda_cooperative = false
 	_results = []
 	_results.resize(jobs.size())
 	_active_workers = 0
@@ -131,6 +136,7 @@ func _release_batch() -> void:
 	_jobs = []
 	_results = []
 	_retry_indices = []
+	_cuda_cooperative=false
 
 func _collect(retry: bool = true) -> Array:
 	# Same full engine and seed for a missing worker result.
@@ -161,6 +167,7 @@ func run(jobs: Array, parallel: bool = true, detailed: bool = false) -> Array:
 func run_cooperative(jobs: Array, tree: SceneTree, detailed: bool = false) -> Array:
 	if jobs.is_empty() or not _prepare(jobs,detailed):
 		return []
+	_cuda_cooperative=tree!=null and OS.get_thread_caller_id()==OS.get_main_thread_id()
 	# Even one worker is useful: a low-core CPU must not run a full
 	# simulated match on the UI thread between two rendered frames.
 	await Scheduler.run_cooperative(Callable(self,"_execute"),_job_count,_workers(),tree,Scheduler.WORLD,"Full NPC match simulation")

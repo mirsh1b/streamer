@@ -76,7 +76,10 @@ func _play_round_group(engines: Array, workers: int) -> void:
 	if workers>1 and engines.size()>=MIN_PARALLEL_ROOMS and (dedicated_coordinator or OS.get_thread_caller_id()==OS.get_main_thread_id()):
 		var play := func(i: int):
 			var sim: Simulator = engines[i]
+			# LIVE joins synchronously: observe only, never add GPU wait to UI.
+			sim.cuda_batch_scope=1
 			if not sim.finished: sim.play_round()
+			sim.cuda_batch_scope=0
 		Scheduler.run_sync(play,engines.size(),workers,Scheduler.world_priority(),"LIVE independent rounds")
 	else:
 		for sim in engines:

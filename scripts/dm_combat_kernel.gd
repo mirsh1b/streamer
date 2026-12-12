@@ -1,4 +1,6 @@
 extends RefCounted
+const Cuda = preload("res://scripts/cuda_hybrid.gd")
+const ComputeScheduler = preload("res://scripts/compute_scheduler.gd")
 
 # Exact encounter sampler. The slice freezes each participant's mechanics,
 # rhythm and contact weights before any combat event; only counts change.
@@ -90,7 +92,18 @@ static func _try_native(rows: Array,fluctuating: Dictionary,prefix: Array[float]
 		weapons.append(weapon)
 		input.append_array(PackedFloat64Array([prefix[i],weights[i],float(power),slot,hs,int(tilted),int(streak),int(worst)]))
 	var saved_rng: int=rng.state
-	var raw_result: Variant=ClassDB.class_call_static(&"NRNativeRoundV1",&"dm_slice_v1",input,rng)
+	var observe_cuda:=Cuda.mode!=0
+	var candidate: Dictionary={}
+	# Only the explicitly registered private-world coordinator may wait for a
+	# DM candidate. The normal main-thread server loop observes asynchronously.
+	if observe_cuda and OS.get_thread_caller_id()!=OS.get_main_thread_id() and ComputeScheduler.can_dispatch():
+		candidate=Cuda.offer(Cuda.DM,input,saved_rng)
+	var started: int=Time.get_ticks_usec() if observe_cuda else 0
+	var raw_result: Variant
+	if candidate.is_empty():
+		raw_result=ClassDB.class_call_static(&"NRNativeRoundV1",&"dm_slice_v1",input,rng)
+	else:
+		raw_result=candidate["trace"]
 	if not raw_result is PackedFloat64Array or raw_result.size()!=n*5+(n*n if rank_enabled else 0):
 		rng.state=saved_rng
 		return false
@@ -121,6 +134,12 @@ static func _try_native(rows: Array,fluctuating: Dictionary,prefix: Array[float]
 		if total_contacts!=events:
 			rng.state=saved_rng
 			return false
+	# The entire output passed the original native DM validator. Only now
+	# publish the candidate RNG or enqueue the immutable CPU observation.
+	if not candidate.is_empty():
+		rng.state=int(candidate["state"])
+	elif observe_cuda:
+		Cuda.observe(Cuda.DM,input,saved_rng,result,rng.state,Time.get_ticks_usec()-started)
 	for i in range(n):
 		var off:=i*5
 		var counter: Array=counts[ids[i]]
