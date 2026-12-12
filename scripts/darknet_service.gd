@@ -654,9 +654,9 @@ static func helper_candidates(c: Dictionary,limit: int=8) -> Array:
 	for p in c.get("faceit_players",[]):
 		var owner:=str(p.get("id",""))
 		if Duo.decision(active,owner,day)!="" or Balance.skill_elo(float(p.get("skill",34.0)))<int(active["target"]) or not _helper_base_allowed(c,active,owner,day): continue
-		var signal:=Work.partner_signal(links,owner,day)
-		if signal["kind"]=="COOLDOWN": continue
-		var score:=float(rating(s,owner))+float(signal["score"])+float(posmod(hash(str(active["id"])+"/"+str(day)+"/"+owner),21))
+		var partner_status:=Work.partner_signal(links,owner,day)
+		if partner_status["kind"]=="COOLDOWN": continue
+		var score:=float(rating(s,owner))+float(partner_status["score"])+float(posmod(hash(str(active["id"])+"/"+str(day)+"/"+owner),21))
 		shortlist.append({"id":owner,"score":score})
 	shortlist.sort_custom(func(a,b):return float(a["score"])>float(b["score"]) if a["score"]!=b["score"] else str(a["id"])<str(b["id"]))
 	for entry in shortlist:
@@ -680,10 +680,10 @@ static func add_helper(c: Dictionary,id: String) -> bool:
 	var rules=load("res://scripts/faceit_rules.gd")
 	var dialogue=load("res://scripts/social_dialogue.gd")
 	var bond: Dictionary=dialogue.bond(rules.social(c),id)
-	var signal:=Work.partner_signal(Work.profile(s,"you").get("partners",{}),owner,day)
-	var affinity:=float(signal["score"])
-	var familiar:=bool(rules.is_friend(c,id)) or signal["kind"] in ["TRUSTED","KNOWN"]
-	if int(bond.get("tension",0))>=30 or int(bond.get("trust",40))<=20 or signal["kind"]=="COOLDOWN":
+	var partner_status:=Work.partner_signal(Work.profile(s,"you").get("partners",{}),owner,day)
+	var affinity:=float(partner_status["score"])
+	var familiar:=bool(rules.is_friend(c,id)) or partner_status["kind"] in ["TRUSTED","KNOWN"]
+	if int(bond.get("tension",0))>=30 or int(bond.get("trust",40))<=20 or partner_status["kind"]=="COOLDOWN":
 		Duo.remember_decision(active,owner,day,"DECLINED")
 		return false
 	var needed:=Policy.estimated_maps(active,player_claimed_elo(c))
@@ -1193,12 +1193,12 @@ static func choose_helper(c: Dictionary,offer: Dictionary,executor: String,day: 
 		var candidate:=Trade.person(c,id)
 		if candidate.is_empty() or Balance.skill_elo(float(candidate.get("skill",34.0)))<int(offer["target"]): continue
 		if not _helper_base_allowed(c,offer,id,day): continue
-		var signal:=Work.partner_signal(partners,id,day)
-		if signal["kind"]=="COOLDOWN": continue
-		var familiar:=known.has(id) or signal["kind"] in ["KNOWN","TRUSTED"]
+		var partner_status:=Work.partner_signal(partners,id,day)
+		if partner_status["kind"]=="COOLDOWN": continue
+		var familiar:=known.has(id) or partner_status["kind"] in ["KNOWN","TRUSTED"]
 		# A first paid introduction does not require the helper to register
 		# as a solo worker. Prefer actual acquaintances and proven partners.
-		var score:=float(rating(s,id))+float(signal["score"])+(50.0 if familiar else 0.0)+(10.0 if bool(w.get("worker",false)) else 0.0)
+		var score:=float(rating(s,id))+float(partner_status["score"])+(50.0 if familiar else 0.0)+(10.0 if bool(w.get("worker",false)) else 0.0)
 		score+=float(posmod(hash(str(offer["id"])+"/rank/"+id),21))
 		shortlist.append({"id":id,"score":score})
 	shortlist.sort_custom(func(a,b):return float(a["score"])>float(b["score"]) if a["score"]!=b["score"] else str(a["id"])<str(b["id"]))

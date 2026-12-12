@@ -4,11 +4,11 @@ extends RefCounted
 const Roles = preload("res://scripts/role_system.gd")
 const Allocation = preload("res://scripts/role_allocation.gd")
 
-static func reference(p: Dictionary) -> String:
+static func reference_role(p: Dictionary) -> String:
 	return Allocation.reference_role(p)
 
 static func preferred(p: Dictionary) -> String:
-	var role := reference(p)
+	var role := reference_role(p)
 	if role.is_empty(): role=str(p.get("preferred_role",""))
 	return role if role in Roles.ROLES else ""
 
@@ -28,7 +28,7 @@ static func recruitment_bonus(p: Dictionary,role: String) -> float:
 
 static func specialization_bonus(p: Dictionary,role: String) -> float:
 	if role!=preferred(p): return 0.0
-	if reference(p).is_empty(): return 120.0
+	if reference_role(p).is_empty(): return 120.0
 	# Keep the only verified AWPer / caller even if an elite rifler has
 	# higher generic ability; actual role conflicts still use mastery.
 	return 10000.0 if role in ["AWP","IGL"] else 1000.0
