@@ -17,6 +17,8 @@ COMPLETE = "\nfunc _complete_cuda_round_impl(prepared: Dictionary,candidate: Dic
 GPU = "\tvar data: PackedFloat64Array=prepared[\"input\"]\n\tvar state: int=prepared[\"state\"]\n\tvar observation: Dictionary={}\n\tif not data.is_empty():\n\t\tif not candidate.is_empty():\n\t\t\tvar gpu_trace: PackedFloat64Array=candidate[\"trace\"]\n\t\t\tif NativeRound._current_round_valid(gpu_trace,ct_team,int(round_balance_model),emergency,int(decider_team)):\n\t\t\t\ttrace=gpu_trace\n\t\t\t\trng.state=int(candidate[\"state\"])\n\t\t\telse:\n\t\t\t\tCudaWave.reject(CudaWave.FACEIT)\n\t\tif trace.is_empty():\n\t\t\tvar started:=Time.get_ticks_usec()\n\t\t\ttrace=_native_round.run_prepared(self,data,ct_team,emergency,false)\n\t\t\tif capture and not trace.is_empty():\n\t\t\t\tobservation={\"input\":data,\"state\":state,\"trace\":trace,\"next\":rng.state,\"cpu_us\":Time.get_ticks_usec()-started}\n"
 
 def generate(source: str) -> str:
+    # Normalize only parser input. The manifest still hashes original bytes.
+    source = source.replace("\r\n", "\n")
     if source.count(SIGNATURE) != 1 or not source.startswith("extends RefCounted\n") or "\nclass_name " in source:
         raise ValueError("Unsupported match engine structure")
     start = source.index(SIGNATURE)

@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """Derive device functions from the current CPU source; fail closed on ABI drift."""
-import re
 import sys
 from pathlib import Path
 
@@ -11,8 +10,7 @@ def section(s, a, b):
     y = s.index(b, x)
     return s[x:y]
 
-def main():
-    source, output, validation = map(Path, sys.argv[1:])
+def generate(source: Path, output: Path, validation: Path):
     face = (source / "native_round.cpp").read_text(encoding="utf-8")
     dm = (source / "dm_combat.inc").read_text(encoding="utf-8")
     constants = section(face, "constexpr int HEADER=", "struct RoundRng {")
@@ -50,7 +48,10 @@ def main():
     if "MAX_N=64, ROW=8, OUT=5, HEAD=4" not in dm_body:
         raise SystemExit("DM ABI changed")
     # Keep validation on host: use the same bounds and input predicates as CPU.
-    helpers = helpers.replace("nr_cpu::bounded(p,static_cast<size_t>(n),1e9)", "bounded(p,static_cast<size_t>(n),1e9)")
+    old_bounds = "nr_cpu::bounded(p,static_cast<size_t>(n),1e9)"
+    if helpers.count(old_bounds) != 1:
+        raise SystemExit("CUDA input validation anchor changed")
+    helpers = helpers.replace(old_bounds, "bounded(p,static_cast<size_t>(n),1e9)")
     dm_body = dm_body.replace("constexpr double ODDS", "__device__ __constant__ double ODDS").replace("constexpr double WEIGHTS", "__device__ __constant__ double WEIGHTS")
     # Keep the CPU source unchanged. CUDA's directional pair cache lives
     # in a reusable per-job VRAM segment rather than a 32 KiB local array
@@ -97,7 +98,6 @@ def main():
             raise SystemExit(f"CUDA function anchor changed: {signature}")
         s = s.replace(signature, "__device__ " + signature)
     # Host validation functions intentionally stay host-only.
-    output.write_text("// Generated; do not edit. CPU combat sources are authoritative.\n" + s, encoding="utf-8")
     checked = (source / "trace_validation.inc").read_text(encoding="utf-8")
     host_trace = section(checked, "bool trace_valid(", "void call_validate(")
     # The CPU uses runtime SIMD; CUDA host validation must remain portable
@@ -106,7 +106,15 @@ def main():
     if host_trace.count(old_check) != 1:
         raise SystemExit("CUDA trace validation anchor changed")
     host_trace = host_trace.replace(old_check, "integral(v,static_cast<size_t>(n),-1.0,100.0)")
-    validation.write_text(host_trace, encoding="utf-8")
+    if "nr_cpu::" in s or "nr_cpu::" in host_trace:
+        raise SystemExit("Unsupported native CPU helper in generated CUDA source")
+    output.write_text("// Generated; do not edit. CPU combat sources are authoritative.\n" + s, encoding="utf-8", newline="\n")
+    validation.write_text(host_trace, encoding="utf-8", newline="\n")
+
+def main():
+    if len(sys.argv) != 4:
+        raise SystemExit("Usage: generate_combat.py NATIVE_SOURCE COMBAT_OUTPUT VALIDATION_OUTPUT")
+    generate(*map(Path, sys.argv[1:]))
 
 if __name__ == "__main__":
     main()

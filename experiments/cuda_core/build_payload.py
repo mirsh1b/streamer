@@ -16,6 +16,7 @@ REPO = HERE.parents[1]
 sys.path.insert(0, str(REPO / "tools"))
 from build_native_payload import SUPPORTED_ENGINE_PREFIXES, is_x86_64_payload, source_digest
 from generate_wave import generate
+from generate_combat import generate as generate_device
 
 def sha(data):
     return hashlib.sha256(data).hexdigest()
@@ -61,6 +62,8 @@ def main():
     wave_source = generate(raw.decode("utf-8"))
     with tempfile.TemporaryDirectory(prefix="nr-cuda-payload-") as tmp:
         tmp = Path(tmp)
+        # Fail on source drift before invoking the toolchain.
+        generate_device(REPO / "experiments/native_core", tmp / "generated_combat.cuh", tmp / "generated_validation.cuh")
         subprocess.run([godot, "--headless", "--dump-gdextension-interface"], cwd=tmp, check=True, timeout=30)
         if not (tmp / "gdextension_interface.h").is_file():
             raise SystemExit("Godot did not generate the required header")
