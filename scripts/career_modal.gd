@@ -21,7 +21,7 @@ var accept_text := "Подтвердить"
 var cancel_text := "Отмена"
 var destructive := false
 var notice_only := false
-var desired_size := Vector2(640,350)
+var desired_size := Vector2(840,380)
 var close_allowed := true
 var _screen: Control
 var _panel: PanelContainer
@@ -45,7 +45,7 @@ func _ready() -> void:
 	_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_screen.mouse_filter=Control.MOUSE_FILTER_STOP
 	var dim := ColorRect.new()
-	dim.color=Color(0.018,0.027,0.045,0.80)
+	dim.color=Color(0.018,0.027,0.045,0.70)
 	_screen.add_child(dim)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -70,9 +70,9 @@ func _ready() -> void:
 	strip.color=RED if destructive else BLUE
 	strip.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	column.add_child(strip)
-	_eyebrow=caption(eyebrow_text,13,BLUE)
+	_eyebrow=caption(eyebrow_text,16,BLUE)
 	column.add_child(_eyebrow)
-	_heading=caption(heading_text,27,INK,true)
+	_heading=caption(heading_text,34,INK,true)
 	_heading.name="ModalHeading"
 	column.add_child(_heading)
 	var scroll := ScrollContainer.new()
@@ -102,7 +102,7 @@ func _ready() -> void:
 	_schedule_layout()
 
 func _build_content() -> void:
-	_body.add_child(caption(message_text,18,MUTED))
+	_body.add_child(caption(message_text,22,MUTED))
 	if not notice_only:
 		_safe_button=action(cancel_text,"secondary",_cancel)
 		_actions.add_child(_safe_button)
@@ -131,7 +131,7 @@ func _layout() -> void:
 	var available := _screen.size
 	if available.x<=0 or available.y<=0: available=get_viewport().get_visible_rect().size
 	var target := Vector2(minf(desired_size.x,maxf(1,available.x-32)),minf(desired_size.y,maxf(1,available.y-32)))
-	_actions.vertical=target.x<480
+	_actions.vertical=target.x<650
 	_panel.size=target
 	_center_panel()
 
@@ -176,7 +176,8 @@ func _input(event: InputEvent) -> void:
 		for button in _focus_buttons:
 			if is_instance_valid(button) and button.is_visible_in_tree() and not button.disabled: available.append(button)
 		if available.is_empty(): return
-		var current := available.find(get_viewport().gui_get_focus_owner())
+		var focus := get_viewport().gui_get_focus_owner()
+		var current := available.find(focus) if focus is Button else -1
 		var step := -1 if event.shift_pressed else 1
 		available[posmod(current+step,available.size())].grab_focus()
 
@@ -212,11 +213,11 @@ func caption(value: String,points: int,color: Color,strong: bool=false) -> Label
 func action(value: String,kind: String,callback: Callable) -> Button:
 	var button := Button.new()
 	button.text=value
-	button.custom_minimum_size.y=44
+	button.custom_minimum_size.y=54
 	button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	button.clip_text=true
 	button.tooltip_text=value
-	button.add_theme_font_size_override("font_size",16)
+	button.add_theme_font_size_override("font_size",21)
 	var fill := Color("#223246")
 	var edge := Color("#405773")
 	var foreground := INK
@@ -252,6 +253,7 @@ static func surface(fill: Color,border: Color,radius: int) -> StyleBoxFlat:
 	return style
 
 static func notice(owner: Node,title: String,message: String,danger: bool=false) -> void:
+	if is_instance_valid(owner.get_node_or_null("CareerNotice")): return
 	var script := load("res://scripts/career_modal.gd") as Script
 	var dialog: CanvasLayer=script.new()
 	dialog.set("heading_text",title)

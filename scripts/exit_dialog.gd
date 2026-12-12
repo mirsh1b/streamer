@@ -19,7 +19,7 @@ var _saving := false
 func _init() -> void:
 	heading_text="Завершение сессии"
 	eyebrow_text="КАРЬЕРА / БЕЗОПАСНЫЙ ВЫХОД"
-	desired_size=Vector2(720,520)
+	desired_size=Vector2(960,570)
 
 func _build_content() -> void:
 	_status_panel=PanelContainer.new()
@@ -40,22 +40,22 @@ func _build_content() -> void:
 	_status_dot.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	_status_dot.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	row.add_child(_status_dot)
-	_status_title=caption("",13,AMBER,true)
+	_status_title=caption("",16,AMBER,true)
 	row.add_child(_status_title)
-	_activity_value=caption("",21,INK,true)
+	_activity_value=caption("",26,INK,true)
 	column.add_child(_activity_value)
-	_status_body=caption("",16,MUTED)
+	_status_body=caption("",21,MUTED)
 	column.add_child(_status_body)
 	_progress=ProgressBar.new()
 	_progress.name="ExitSaveProgress"
 	_progress.show_percentage=false
 	_progress.indeterminate=true
-	_progress.custom_minimum_size.y=8
+	_progress.custom_minimum_size.y=12
 	_progress.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	_progress.add_theme_stylebox_override("background",surface(Color("#24374a"),Color("#24374a"),4))
 	_progress.add_theme_stylebox_override("fill",surface(BLUE,BLUE,4))
 	column.add_child(_progress)
-	_warning=caption("Экстренный выход прерывает активность. Может быть потерян прогресс после последней проверенной точки.",15,AMBER)
+	_warning=caption("Экстренный выход прерывает активность. Может быть потерян прогресс после последней проверенной точки.",19,AMBER)
 	_body.add_child(_warning)
 	_stay_button=action("Остаться в игре","secondary",_cancel)
 	_stay_button.name="ExitStay"
@@ -115,6 +115,7 @@ func set_save_result(report: Dictionary) -> void:
 
 func _set_saving(value: bool) -> void:
 	_saving=value
+	desired_size=Vector2(960,430 if value else 570)
 	close_allowed=not value
 	_progress.visible=value
 	_actions.visible=not value
