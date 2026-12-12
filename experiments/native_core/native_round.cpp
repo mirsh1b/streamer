@@ -260,9 +260,9 @@ void init(void*,GDExtensionInitializationLevel level){
     mi.return_value_info=&r;mi.argument_count=2;mi.arguments_info=args;mi.arguments_metadata=meta;
     register_method(library,class_name.ptr(),&mi);
 #ifdef NR_CUDA_BRIDGE
-    const char* cuda_names[]={"cuda_mode","cuda_offer","cuda_observe","cuda_pressure","cuda_metrics"};
+    const char* cuda_names[]={"cuda_mode","cuda_offer","cuda_observe","cuda_pressure","cuda_metrics","cuda_offer_wave","cuda_observe_wave","cuda_reject"};
     mi.call_func=call_cuda;mi.argument_count=1;mi.return_value_info=&r;
-    for(int i=0;i<5;++i){
+    for(int i=0;i<8;++i){
         Name cuda_name(cuda_names[i]);mi.name=cuda_name.ptr();mi.method_userdata=&cuda_ops[i];
         register_method(library,class_name.ptr(),&mi);
     }

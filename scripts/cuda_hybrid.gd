@@ -9,7 +9,7 @@ static var mode := 0
 static func initialize() -> void:
 	mode=0
 	if not ClassDB.class_exists(NATIVE): return
-	for method in [&"cuda_mode",&"cuda_offer",&"cuda_observe",&"cuda_pressure",&"cuda_metrics"]:
+	for method in [&"cuda_mode",&"cuda_offer",&"cuda_observe",&"cuda_pressure",&"cuda_metrics",&"cuda_offer_wave",&"cuda_observe_wave",&"cuda_reject"]:
 		if not ClassDB.class_has_method(NATIVE,method): return
 	var value: Variant=ClassDB.class_call_static(NATIVE,&"cuda_mode",PackedFloat64Array())
 	if value is PackedFloat64Array and value.size()==1:
@@ -75,3 +75,48 @@ static func metrics() -> Dictionary:
 	result["uploaded_bytes"]=int(values[28])
 	result["downloaded_bytes"]=int(values[29])
 	return result
+
+static func reject(kind: int) -> void:
+	if mode!=0: ClassDB.class_call_static(NATIVE,&"cuda_reject",PackedFloat64Array([kind]))
+
+static func offer_wave(kind: int,jobs: Array) -> Array:
+	var result: Array=[]
+	result.resize(jobs.size())
+	for i in range(result.size()): result[i]={}
+	if mode!=2 or jobs.is_empty() or jobs.size()>64 or OS.get_thread_caller_id()==OS.get_main_thread_id(): return result
+	var packet:=PackedFloat64Array([kind,jobs.size()])
+	for job in jobs:
+		var input: PackedFloat64Array=job["input"]
+		packet.append_array(_words(int(job["state"])))
+		packet.append(float(input.size()))
+		packet.append_array(input)
+	var response: Variant=ClassDB.class_call_static(NATIVE,&"cuda_offer_wave",packet)
+	if not response is PackedFloat64Array or response.size()<1 or response[0]!=float(jobs.size()): return result
+	var parsed: Array=[]
+	var cursor:=1
+	var max_len:=384 if kind==FACEIT else 4416
+	for i in range(jobs.size()):
+		if response.size()-cursor<3: return result
+		var length: float=response[cursor]
+		var lo: float=response[cursor+1]
+		var hi: float=response[cursor+2]
+		cursor+=3
+		if not is_finite(length) or length!=floorf(length) or length<0.0 or length>float(max_len) or response.size()-cursor<int(length): return result
+		if not is_finite(lo) or not is_finite(hi) or lo<0.0 or hi<0.0 or lo>4294967295.0 or hi>4294967295.0 or lo!=floorf(lo) or hi!=floorf(hi): return result
+		parsed.append({"state":_state(lo,hi),"trace":response.slice(cursor,cursor+int(length))} if length>0.0 else {})
+		cursor+=int(length)
+	return parsed if cursor==response.size() else result
+
+static func observe_wave(kind: int,jobs: Array) -> void:
+	if mode==0 or jobs.is_empty() or jobs.size()>64: return
+	var packet:=PackedFloat64Array([kind,jobs.size()])
+	for job in jobs:
+		var input: PackedFloat64Array=job["input"]
+		var trace: PackedFloat64Array=job["trace"]
+		if trace.is_empty(): return
+		packet.append_array(_words(int(job["state"])))
+		packet.append_array(_words(int(job["next"])))
+		packet.append_array(PackedFloat64Array([clampi(int(job["cpu_us"]),1,1000000000),input.size(),trace.size()]))
+		packet.append_array(input)
+		packet.append_array(trace)
+	ClassDB.class_call_static(NATIVE,&"cuda_observe_wave",packet)
