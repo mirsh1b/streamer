@@ -1,4 +1,6 @@
 extends RefCounted
+
+const ClubNames = preload("res://scripts/game_data.gd")
 const ListPager = preload("res://scripts/paged_list.gd")
 const ControlFinish = preload("res://scripts/ui_control_finish.gd")
 const SurfaceDetails = preload("res://scripts/ui_surface_details.gd")
@@ -1537,6 +1539,7 @@ const ROLE_LINES_RU := {"Can I have my main role?":"Можно мне мою о�
 static var _event_regex: Array[RegEx] = []
 
 static func event_text(value: String, _language: String = "ru") -> String:
+	value=ClubNames.display_club_event(value)
 	var language := "ru"
 	if value.is_empty():
 		return value

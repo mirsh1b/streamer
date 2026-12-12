@@ -1,5 +1,7 @@
 extends RefCounted
 
+const ClubNames = preload("res://scripts/game_data.gd")
+
 # HLTV-inspired editorial directory. All positions, teams and news are read
 # from the existing career; the UI neither advances time nor creates results.
 const UI = preload("res://scripts/interface_ui.gd")
@@ -339,7 +341,7 @@ static func result_preview(ui,parent: Control) -> void:
 		var home := Art.view(Art.logo(str(m["a"])),Vector2(24,24))
 		home.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		line.add_child(home)
-		var score := link(ui,line,"%s  %d:%d  %s"%[m["a"],m["score_a"],m["score_b"],m["b"]],open_results.bind(ui,int(m["id"])),true)
+		var score := link(ui,line,"%s  %d:%d  %s"%[ClubNames.club_display_name(str(m["a"])),m["score_a"],m["score_b"],ClubNames.club_display_name(str(m["b"]))],open_results.bind(ui,int(m["id"])),true)
 		score.name="HLTVRecentResult_"+str(m["id"])
 		score.custom_minimum_size.y=34
 		score.tooltip_text="%s · %s · Открыть протокол"%[Calendar.date_text(int(m["day"])),str(m["map"])]

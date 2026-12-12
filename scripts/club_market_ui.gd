@@ -1,5 +1,7 @@
 extends RefCounted
 
+const ClubNames = preload("res://scripts/game_data.gd")
+
 const AgeUI = preload("res://scripts/player_age_ui.gd")
 const ContractData = preload("res://scripts/career_contract_data.gd")
 const Market = preload("res://scripts/club_market.gd")
@@ -192,7 +194,7 @@ static func _club_header(ui,parent: Control,tag: String,b: Dictionary) -> void:
 	line.add_child(Art.view(Art.logo(tag),Vector2(62,62)))
 	var identity:=Design.column(line)
 	identity.add_theme_constant_override("separation",2)
-	_text(identity,Pro.TIERS[int(b["tier"])]+"  /  "+tag,12,tint,true)
+	_text(identity,"КЛУБ  /  "+Pro.TIERS[int(b["tier"])],12,tint,true)
 	_text(identity,_club_name(ui,tag),34,INK,true,true)
 	var human: Dictionary=ContractData.state(ui.career)["contract"]
 	var count: int=b.get("roster",[]).size()+int(str(human.get("tag",""))==tag)

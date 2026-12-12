@@ -1,5 +1,7 @@
 extends RefCounted
 
+const ClubNames = preload("res://scripts/game_data.gd")
+
 const Cups = preload("res://scripts/tournaments.gd")
 const HLTVScene = preload("res://scripts/hltv_scene_ui.gd")
 const Market = preload("res://scripts/club_market.gd")
@@ -244,7 +246,7 @@ static func build(ui) -> void:
 	identity.add_child(Art.view(Art.logo(tag),Vector2(logo_size,logo_size)))
 	var title:=D.column(identity)
 	title.add_theme_constant_override("separation",2)
-	caption(title,"%s  /  %s"%[tag,selected["tier"]],12,brand_accent,true)
+	caption(title,"КЛУБ  /  %s"%selected["tier"],12,brand_accent,true)
 	caption(title,str(selected["name"]),28 if compact else 38,INK,true,true)
 	caption(title,"Рейтинг команды %d"%selected["rating"],13,D.MUTED)
 	if signed: caption(title,"ВАШ КЛУБ",11,D.GREEN,true)
@@ -404,7 +406,7 @@ static func events(ui,parent: Control,tag: String,archive: bool,preview: bool=fa
 		var fixture := Cups.Activity.regular_fixture(ui.career,day,tag)
 		if fixture.is_empty(): continue
 		var weekdays := ["Пн","Вт","Ср","Чт","Пт","Сб","Вс"] if ui.ui_language=="ru" else ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]
-		var upcoming: Button = ui._button("Ближайший тур: %s · день %d · 18:00 · %s  ↗"%[weekdays[Cups.Activity.weekday(day)],day,str(fixture["opponent"])],Callable(ui,"_open_club_page").bind(str(fixture["opponent"])),false)
+		var upcoming: Button = ui._button("Ближайший тур: %s · день %d · 18:00 · %s  ↗"%[weekdays[Cups.Activity.weekday(day)],day,ClubNames.club_display_name(str(fixture["opponent"]))],Callable(ui,"_open_club_page").bind(str(fixture["opponent"])),false)
 		upcoming.disabled=ui.match_busy or ui.activity_busy or ui.planner_running or ui.role_selecting or ui.room_open or ui.dm_waiting
 		upcoming.tooltip_text="Открыть страницу команды-соперника"
 		upcoming.size_flags_horizontal=Control.SIZE_EXPAND_FILL

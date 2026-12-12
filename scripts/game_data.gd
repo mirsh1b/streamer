@@ -810,6 +810,40 @@ static func scene_rosters() -> Array[Dictionary]:
 	]
 
 
+# Display names only. Stable IDs remain the keys for saves, logos, filters and simulation.
+static var _club_display_names: Dictionary = {}
+
+static func club_display_name(tag: String) -> String:
+	if tag.is_empty(): return "—"
+	if tag=="FREE": return "Свободный агент"
+	if _club_display_names.is_empty():
+		var names := {}
+		for division in scene_rosters():
+			for club in division["teams"]:
+				names[str(club["tag"])]=str(club["name"])
+		_club_display_names=names
+	return str(_club_display_names.get(tag,tag))
+
+static func club_display_names(tags: Array) -> PackedStringArray:
+	var names := PackedStringArray()
+	for tag in tags: names.append(club_display_name(str(tag)))
+	return names
+
+# Old saved event messages sometimes contain opaque VRS identifiers.
+# Match whole tokens only, leaving numbers, player names and unrelated text alone.
+static func display_club_event(value: String) -> String:
+	if not value.contains("VRS"): return value
+	var pattern := RegEx.new()
+	if pattern.compile("\\bVRS[0-9]{3}\\b")!=OK: return value
+	var result := value
+	var matches := pattern.search_all(value)
+	for i in range(matches.size()-1,-1,-1):
+		var hit: RegExMatch=matches[i]
+		var tag := hit.get_string()
+		var title := club_display_name(tag)
+		if title!=tag: result=result.substr(0,hit.get_start())+title+result.substr(hit.get_end())
+	return result
+
 static func club_tags() -> Array[String]:
 	var tags: Array[String] = []
 	for division in scene_rosters():

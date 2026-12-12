@@ -1,4 +1,6 @@
 extends RefCounted
+
+const ClubNames = preload("res://scripts/game_data.gd")
 const Art = preload("res://scripts/visual_assets.gd")
 const TeamBackdrops = preload("res://scripts/team_backdrops.gd")
 const MailUI = preload("res://scripts/player_mail_ui.gd")
@@ -50,7 +52,7 @@ static func _club_name(ui, tag: String) -> String:
 		for division in ClubData.scene_rosters():
 			for club in division["teams"]:
 				_club_names[str(club["tag"])]=str(club["name"])
-	return str(_club_names.get(tag,tag))
+	return ClubNames.club_display_name(tag)
 
 static func _post_kind(ui,kind: String) -> String:
 	match kind:
@@ -86,7 +88,7 @@ static func _title(ui, row: Dictionary) -> String:
 			var pair: Array = titles.get(m.get("remark",""),["Матч против %s","Match against %s"])
 			return _t(ui,pair[0],pair[1])%str(row["person"])
 		"YEAR": return _t(ui,"%s — #%d в итогах %d года","%s — #%d in the %d rankings")%[m["name"],int(m["rank"]),int(m["year"])]
-		"CUP": return _t(ui,"Твой трофей: %s","Your trophy: %s")%str(m["name"]) if bool(m.get("personal_win",false)) else _t(ui,"%s выиграла %s","%s won %s")%[m["champion"],m["name"]]
+		"CUP": return _t(ui,"Твой трофей: %s","Your trophy: %s")%str(m["name"]) if bool(m.get("personal_win",false)) else _t(ui,"%s выиграла %s","%s won %s")%[_club_name(ui,str(m["champion"])),m["name"]]
 		"MAIL": return MailUI.subject(ui,m)
 		"TRANSFER":
 			var person := str(row["person"])
@@ -121,7 +123,7 @@ static func _detail(ui, row: Dictionary) -> String:
 			return detail
 		"YEAR": return _t(ui,"Средний рейтинг %.2f","Average rating %.2f")%float(m["rating"]) if m.has("rating") else ""
 		"CUP":
-			var detail := "%s · %s"%[m.get("tier",""),m.get("champion","")]
+			var detail := "%s · %s"%[m.get("tier",""),_club_name(ui,str(m.get("champion","")))]
 			if not str(m.get("mvp","")).is_empty(): detail += " · MVP %s (%.2f)"%[m["mvp"],float(m.get("rating",0.0))]
 			return detail
 		"MAIL":

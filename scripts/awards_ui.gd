@@ -1,5 +1,7 @@
 extends RefCounted
 
+const ClubNames = preload("res://scripts/game_data.gd")
+
 const Awards = preload("res://scripts/annual_awards.gd")
 const Design = preload("res://scripts/cyber_design.gd")
 const Layout = preload("res://scripts/interface_ui.gd")
@@ -142,7 +144,7 @@ static func build(ui) -> void:
 		var youth: Dictionary = archive["young"]
 		if not youth.is_empty():
 			_row(ui, annual, str(youth["id"]), str(youth["name"]), "%s  ·  %d %s" % [ui._t("BEST YOUNG PLAYER"), youth["age"], ui._t("AGE")], true)
-		_line(ui, annual, "%s  ·  %s" % [ui._t("TEAM OF THE YEAR"), archive["team"]], ui.ACCENT)
+		_line(ui, annual, "%s  ·  %s" % [ui._t("TEAM OF THE YEAR"), ClubNames.club_display_name(str(archive["team"]))], ui.ACCENT)
 	var medals := Design.accent_card(ui,rail,"TOURNAMENT MVP","MOST RECENT 20",Design.CYAN)
 	var events := Awards.events(c, year)
 	if events.is_empty():

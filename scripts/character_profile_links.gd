@@ -1,5 +1,7 @@
 extends RefCounted
 
+const ClubNames = preload("res://scripts/game_data.gd")
+
 const Stats = preload("res://scripts/pro_stats.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Assets = preload("res://scripts/visual_assets.gd")
@@ -255,7 +257,7 @@ static func pro_card(ui, parent: Control, p: Dictionary, current_team: String, r
 	choice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	choice.add_item(loc(ui,"All recorded teams","Все команды"))
 	for tag in tags.slice(1):
-		choice.add_item(tag + (loc(ui," · current"," · текущая") if tag == current_team else ""))
+		choice.add_item(ClubNames.club_display_name(tag) + (loc(ui," · current"," · текущая") if tag == current_team else ""))
 	choice.disabled = tags.size() == 1
 	filter_row.add_child(choice)
 	var metrics := VBoxContainer.new()

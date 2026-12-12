@@ -1,4 +1,6 @@
 extends RefCounted
+
+const ClubNames = preload("res://scripts/game_data.gd")
 const Memories = preload("res://scripts/career_memories.gd")
 
 const Design = preload("res://scripts/cyber_design.gd")
@@ -74,7 +76,7 @@ static func groups(ui, bar: HFlowContainer, top: Control, market: Control, summa
 	for e in rows:
 		if not e is Dictionary:
 			continue
-		var text := "День %d · %s → %s · $%d" % [int(e.get("day",0)),str(e.get("from","—")),str(e.get("to","—")),int(e.get("fee",0))]
+		var text := "День %d · %s → %s · $%d" % [int(e.get("day",0)),ClubNames.club_display_name(str(e.get("from","—"))),ClubNames.club_display_name(str(e.get("to","—"))),int(e.get("fee",0))]
 		var label: Label = ui._label(text,13,Design.WHITE,false)
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		transfers.add_child(label)
@@ -287,7 +289,7 @@ static func result_row(ui,parent: Control,entry: Dictionary) -> void:
 	row.add_child(ui._badge("П" if won else "Пор.",Design.ALT,Design.GREEN if won else Design.RED))
 	row.add_child(ui._label(str(entry.get("day",0)),11,Design.MUTED,false))
 	row.add_child(Art.view(Art.logo(str(entry.get("tag",""))),Vector2(21,21)))
-	var names: Label = ui._label("%s — %s" % [str(entry.get("tag","—")),str(entry.get("opponent","—"))],12,Design.WHITE,true)
+	var names: Label = ui._label("%s — %s" % [ClubNames.club_display_name(str(entry.get("tag","—"))),ClubNames.club_display_name(str(entry.get("opponent","—")))],12,Design.WHITE,true)
 	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	names.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	row.add_child(names)
@@ -502,7 +504,7 @@ static func _negotiation_dialog(ui,offer: Dictionary) -> void:
 	dialog.wrap_controls = false
 	dialog.theme = Design.page_theme().duplicate() as Theme
 	dialog.theme.set_stylebox("panel","AcceptDialog",Design.panel(Design.VIOLET))
-	dialog.title = "Переговоры о контракте"+" · "+str(offer["tag"])
+	dialog.title = "Переговоры о контракте"+" · "+ClubNames.club_display_name(str(offer["tag"]))
 	dialog.ok_button_text = "Отправить предложение"
 	dialog.cancel_button_text = "Отмена"
 	var content := VBoxContainer.new()

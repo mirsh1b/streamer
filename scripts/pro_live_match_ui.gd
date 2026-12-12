@@ -1,5 +1,7 @@
 extends RefCounted
 
+const ClubNames = preload("res://scripts/game_data.gd")
+
 const Art = preload("res://scripts/visual_assets.gd")
 const Format = preload("res://scripts/match_score_rules.gd")
 
@@ -195,7 +197,7 @@ static func _team_identity(ui,parent: Control,team: Dictionary,side: int,team_ze
 	stack.add_theme_constant_override("separation",2)
 	stack.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var tag:=str(team.get("tag",""))
-	var team_name: String = str(team.get("name",tag if not tag.is_empty() else "TEAM"))
+	var team_name: String = ClubNames.club_display_name(str(team.get("name",tag if not tag.is_empty() else "TEAM")))
 	if not tag.is_empty():
 		_club_link(ui,stack,tag,team_name,INK,18 if large else 15,side==1)
 	else:
@@ -314,7 +316,7 @@ static func _hero(ui,parent: Control,session: Dictionary,result: Dictionary,stag
 	_team_identity(ui,right,_team_data(result,session,1),1,team_zero_ct,true)
 	_map_tile(body,map_name,rounds.size(),Format.label(Format.version_of(result)),ui.ui_language=="ru")
 	var meta:=_h(frame,8)
-	var opponent:=_label(null,meta,str(session.get("opponent","OPPONENT")),10,MUTED,false)
+	var opponent:=_label(null,meta,ClubNames.club_display_name(str(session.get("opponent","OPPONENT"))),10,MUTED,false)
 	opponent.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	meta.add_child(opponent)
 	var fmt:=Format.label(Format.version_of(result))
@@ -354,7 +356,7 @@ static func _team_card(ui,parent: Control,result: Dictionary,session: Dictionary
 	var title_stack:=_v(top,1)
 	title_stack.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var tag:=str(team.get("tag",""))
-	var title_text:=str(team.get("name",tag if not tag.is_empty() else "TEAM"))
+	var title_text:=ClubNames.club_display_name(str(team.get("name",tag if not tag.is_empty() else "TEAM")))
 	if not tag.is_empty():
 		_club_link(ui,title_stack,tag,title_text,INK,16)
 	else:
@@ -658,7 +660,7 @@ static func _mvp(ui,parent: Control,result: Dictionary) -> void:
 	var side:=int(player.get("team",0))
 	var team:=_team_data(result,{},side)
 	var team_tag:=str(team.get("tag",""))
-	var team_title:=str(team.get("name",team_tag if not team_tag.is_empty() else "TEAM"))+"  ·  "+str(player.get("role","PLAYER"))
+	var team_title:=ClubNames.club_display_name(str(team.get("name",team_tag if not team_tag.is_empty() else "TEAM")))+"  ·  "+str(player.get("role","PLAYER"))
 	if not team_tag.is_empty():
 		_club_link(ui,stack,team_tag,team_title,MUTED,9)
 	else:

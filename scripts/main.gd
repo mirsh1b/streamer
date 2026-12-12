@@ -4682,12 +4682,12 @@ func _build_career() -> void:
 		club.add_child(details)
 		ClubMarketUI.competition(self,details,str(deal["tag"]))
 		if not s["loan"].is_empty():
-			_career_line(details,_t("ON LOAN FROM %s · return day %d") % [s["loan"]["parent"]["tag"],s["loan"]["end"]],true)
+			_career_line(details,_t("ON LOAN FROM %s · return day %d") % [GameData.club_display_name(str(s["loan"]["parent"]["tag"])),s["loan"]["end"]],true)
 		if int(s["last_coach_day"]) != day:
 			_career_button(details,"DISCUSS DEVELOPMENT WITH COACH","coach_support")
 			_career_button(details,"CHALLENGE COACH DECISION","coach_conflict")
 		for loan_tag in ProCareer.loan_options(career):
-			_career_button(details,"REQUEST LOAN TO "+str(loan_tag),"loan",str(loan_tag))
+			_career_button(details,"REQUEST LOAN TO "+GameData.club_display_name(str(loan_tag)),"loan",str(loan_tag))
 		details.add_child(_label("STARTING FIVE", 12, MUTED, true))
 		var lineup_flow := HFlowContainer.new()
 		details.add_child(lineup_flow)
@@ -4710,7 +4710,7 @@ func _build_career() -> void:
 	for offer in offers:
 		CyberCareer.offer(self,contract_list,offer,s)
 	if not trial.is_empty() and not bool(trial.get("offer",false)):
-		_career_line(trial_list,_t("TRIAL %s · %d / 3 maps · avg %.2f · expires day %d") % [trial["tag"],trial["games"],float(trial["rating_sum"])/maxf(1.0,float(trial["games"])),trial["expires"]],true)
+		_career_line(trial_list,_t("TRIAL %s · %d / 3 maps · avg %.2f · expires day %d") % [GameData.club_display_name(str(trial["tag"])),trial["games"],float(trial["rating_sum"])/maxf(1.0,float(trial["games"])),trial["expires"]],true)
 		CyberCareer.referral(self,trial_list,trial)
 		_career_button(trial_list,"PLAY TRIAL MAP","trial_match","",true)
 	elif trial.is_empty():
@@ -4720,7 +4720,7 @@ func _build_career() -> void:
 			var action_box := CyberDesign.column(invitation)
 			_career_line(action_box,CyberCareer.loc(self,"Trial until day %d","Просмотр до дня %d") % int(invite.get("expires",day)))
 			CyberCareer.referral(self,action_box,invite)
-			_career_button(action_box,_t("ACCEPT TRIAL — ")+str(invite["tag"]),"trial",str(invite["tag"]))
+			_career_button(action_box,_t("ACCEPT TRIAL — ")+GameData.club_display_name(str(invite["tag"])),"trial",str(invite["tag"]))
 	if not s["offers"].is_empty() or not s["invitations"].is_empty() or not trial.is_empty():
 		_career_button(market,"DECLINE ALL OPPORTUNITIES","decline")
 	else:

@@ -1,5 +1,7 @@
 extends RefCounted
 
+const ClubNames = preload("res://scripts/game_data.gd")
+
 const ContractData = preload("res://scripts/career_contract_data.gd")
 const Cups = preload("res://scripts/tournaments.gd")
 const Pro = preload("res://scripts/pro_career.gd")
@@ -44,16 +46,16 @@ static func build(ui) -> void:
 			overview.add_child(next_match)
 			next_match.add_child(ui._label("Ближайший матч · день %d ·"%[day+offset],12,Design.MUTED,true))
 			var home_tag:=str(fixture["tag"])
-			var home_link: Button=ui._button(home_tag+"  ↗",Callable(ui,"_open_club_page").bind(home_tag),false)
+			var home_link: Button=ui._button(ClubNames.club_display_name(home_tag)+"  ↗",Callable(ui,"_open_club_page").bind(home_tag),false)
 			home_link.disabled=ui.match_busy or ui.activity_busy or ui.planner_running or ui.role_selecting or ui.room_open or ui.dm_waiting
-			home_link.tooltip_text="Открыть страницу "+home_tag
+			home_link.tooltip_text="Открыть страницу "+ClubNames.club_display_name(home_tag)
 			TeamBackdrops.button(home_link,home_tag)
 			next_match.add_child(home_link)
 			next_match.add_child(ui._label("VS",11,Design.MUTED,true))
 			var opponent_tag:=str(fixture["opponent"])
-			var opponent_link: Button=ui._button(opponent_tag+"  ↗",Callable(ui,"_open_club_page").bind(opponent_tag),false)
+			var opponent_link: Button=ui._button(ClubNames.club_display_name(opponent_tag)+"  ↗",Callable(ui,"_open_club_page").bind(opponent_tag),false)
 			opponent_link.disabled=home_link.disabled
-			opponent_link.tooltip_text="Открыть страницу "+opponent_tag
+			opponent_link.tooltip_text="Открыть страницу "+ClubNames.club_display_name(opponent_tag)
 			TeamBackdrops.button(opponent_link,opponent_tag)
 			next_match.add_child(opponent_link)
 			break
@@ -108,7 +110,7 @@ static func build(ui) -> void:
 			var details:=PackedStringArray()
 			for map in m.get("maps",[]):
 				details.append("%s %d:%d"%[map.get("map","—"),int(map.get("a",0)),int(map.get("b",0))])
-			var match_text: String="%s  ·  %s %d:%d %s  |  %s%s  ↗"%["ФИНАЛ BO3" if bool(m.get("final",false)) else "ГРУППА BO1",m.get("a","—"),int(m.get("a_maps",0)),int(m.get("b_maps",0)),m.get("b","—"),", ".join(details)," · ТЫ ИГРАЛ" if not str(m.get("player_tag","")).is_empty() else ""]
+			var match_text: String="%s  ·  %s %d:%d %s  |  %s%s  ↗"%["ФИНАЛ BO3" if bool(m.get("final",false)) else "ГРУППА BO1",ClubNames.club_display_name(str(m.get("a","—"))),int(m.get("a_maps",0)),int(m.get("b_maps",0)),ClubNames.club_display_name(str(m.get("b","—"))),", ".join(details)," · ТЫ ИГРАЛ" if not str(m.get("player_tag","")).is_empty() else ""]
 			var match_link: Button=ui._button(match_text,_results.bind(ui,e.duplicate(true)),false)
 			match_link.name="TournamentMatch_%s_%d_%d"%[str(e.get("tier","")),int(e.get("edition",0)),match_index]
 			match_link.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -124,7 +126,7 @@ static func build(ui) -> void:
 		if bool(e["finished"]):
 			var champion_tag:=str(e.get("champion",""))
 			if not champion_tag.is_empty():
-				var champion_link: Button=ui._button("ЧЕМПИОН: "+champion_tag+"  ↗",Callable(ui,"_open_club_page").bind(champion_tag),false)
+				var champion_link: Button=ui._button("ЧЕМПИОН: "+ClubNames.club_display_name(champion_tag)+"  ↗",Callable(ui,"_open_club_page").bind(champion_tag),false)
 				champion_link.disabled=ui.match_busy or ui.activity_busy or ui.planner_running or ui.role_selecting or ui.room_open or ui.dm_waiting
 				champion_link.tooltip_text="Открыть страницу чемпиона"
 				TeamBackdrops.button(champion_link,champion_tag)
@@ -142,9 +144,9 @@ static func build(ui) -> void:
 					fixture_row.add_child(ui._label("ДЕНЬ %d ·"%[int(e["start"])+i],12,ui.MUTED,true))
 					for side in pair:
 						var opponent_tag:=str(e["teams"][side])
-						var team_link: Button=ui._button(opponent_tag,Callable(ui,"_open_club_page").bind(opponent_tag),false)
+						var team_link: Button=ui._button(ClubNames.club_display_name(opponent_tag),Callable(ui,"_open_club_page").bind(opponent_tag),false)
 						team_link.disabled=ui.match_busy or ui.activity_busy or ui.planner_running or ui.role_selecting or ui.room_open or ui.dm_waiting
-						team_link.tooltip_text="Открыть страницу "+opponent_tag
+						team_link.tooltip_text="Открыть страницу "+ClubNames.club_display_name(opponent_tag)
 						TeamBackdrops.button(team_link,opponent_tag)
 						fixture_row.add_child(team_link)
 					fixture_row.add_child(ui._label("· BO1",12,ui.MUTED,true))
@@ -169,7 +171,7 @@ static func build(ui) -> void:
 		archive_title.add_theme_color_override("font_color",Design.WHITE)
 		archive_head.add_child(archive_title)
 		if not champion.is_empty():
-			var champion_link: Button=ui._button(champion+"  ↗",Callable(ui,"_open_club_page").bind(champion),false)
+			var champion_link: Button=ui._button(ClubNames.club_display_name(champion)+"  ↗",Callable(ui,"_open_club_page").bind(champion),false)
 			champion_link.disabled=ui.match_busy or ui.activity_busy or ui.planner_running or ui.role_selecting or ui.room_open or ui.dm_waiting
 			champion_link.tooltip_text="Открыть страницу чемпиона"
 			TeamBackdrops.button(champion_link,champion)

@@ -1,4 +1,6 @@
 extends RefCounted
+
+const ClubNames = preload("res://scripts/game_data.gd")
 const LinkConnections = preload("res://scripts/link_faceit_connections.gd")
 const DisclosureMemory = preload("res://scripts/identity_disclosure_memory.gd")
 const LinkIdentity = preload("res://scripts/identity_link.gd")
@@ -1302,7 +1304,7 @@ static func _career_timeline_rows(ui,c: Dictionary,id: String,person: Dictionary
 		var kind := str(raw["kind"])
 		var title := "Трансфер" if kind=="TRANSFER" else "Контракт" if kind=="SIGN" else "Уход из команды"
 		if kind=="RETIREMENT": title="Завершение карьеры"
-		var detail := origin+" → "+dest if kind=="TRANSFER" else dest if kind=="SIGN" else origin
+		var detail := ClubNames.club_display_name(origin)+" → "+ClubNames.club_display_name(dest) if kind=="TRANSFER" else ClubNames.club_display_name(dest) if kind=="SIGN" else ClubNames.club_display_name(origin)
 		if detail.is_empty(): continue
 		_career_event(rows,seen,today,day,"team",title,detail,origin+"/"+dest)
 		destinations[str(day)+"/"+("" if dest=="FREE" else dest)]=true
@@ -1313,13 +1315,13 @@ static func _career_timeline_rows(ui,c: Dictionary,id: String,person: Dictionary
 			var origin := str(raw.get("from",""))
 			var dest := str(raw.get("to",""))
 			if origin.is_empty() or dest.is_empty() or origin==dest: continue
-			_career_event(rows,seen,today,raw.get("day"),"team","Трансфер",origin+" → "+dest,origin+"/"+dest)
+			_career_event(rows,seen,today,raw.get("day"),"team","Трансфер",ClubNames.club_display_name(origin)+" → "+ClubNames.club_display_name(dest),origin+"/"+dest)
 			destinations[str(raw.get("day"))+"/"+dest]=true
 		var deal: Dictionary=pro.get("contract",{})
 		var membership := preload("res://scripts/identity_pro_dossier.gd").membership(c,id)
 		var tag := str(deal.get("tag",""))
 		if membership.get("status")=="ACTIVE" and membership.get("team")==tag and not destinations.has(str(deal.get("start"))+"/"+tag):
-			_career_event(rows,seen,today,deal.get("start"),"team","Начало текущего контракта",tag)
+			_career_event(rows,seen,today,deal.get("start"),"team","Начало текущего контракта",ClubNames.club_display_name(tag),tag)
 	else:
 		# Chronicle rows are observations, not proof of the precise signing
 		# date. Never interpret a recorded mix as a professional club.
@@ -1327,7 +1329,7 @@ static func _career_timeline_rows(ui,c: Dictionary,id: String,person: Dictionary
 			if not raw is Array or raw.size()!=2 or not raw[1] is String: continue
 			var tag: String=raw[1]
 			if tag.begins_with("MIX:") or destinations.has(str(raw[0])+"/"+tag): continue
-			_career_event(rows,seen,today,raw[0],"team","Команда в хронике",tag if not tag.is_empty() else "Без профессиональной команды")
+			_career_event(rows,seen,today,raw[0],"team","Команда в хронике",ClubNames.club_display_name(tag) if not tag.is_empty() else "Без профессиональной команды",tag)
 	# Named titles require actual event participation for the champion club.
 	# Archive is bounded; aggregate honors stay in the achievement showcase.
 	var events: Array=c.get("tournaments",{}).get("archive",[])
@@ -1339,7 +1341,7 @@ static func _career_timeline_rows(ui,c: Dictionary,id: String,person: Dictionary
 		if champion.is_empty() or name.is_empty() or not (start is int or start is float): continue
 		var played: Dictionary=raw.get("award_players",{}).get(id,{})
 		if int(played.get("clubs",{}).get(champion,0))<=0: continue
-		_career_event(rows,seen,today,int(start)+3,"title","Победа в турнире",name+" · "+champion,str(raw.get("tier",""))+"/"+str(raw.get("edition",""))+"/"+str(start))
+		_career_event(rows,seen,today,int(start)+3,"title","Победа в турнире",name+" · "+ClubNames.club_display_name(champion),str(raw.get("tier",""))+"/"+str(raw.get("edition",""))+"/"+str(start))
 	var awards: Dictionary=c.get("annual_awards",{})
 	for bucket in awards.get("active",{}).values()+awards.get("years",{}).values():
 		if not bucket is Dictionary: continue
@@ -2230,11 +2232,11 @@ static func _relationship_peer(ui,parent: Control,row: Dictionary,kind: String,a
 	if kind=="opponents":
 		label(info,"Карт друг против друга"+" · "+str(against),13,accent)
 		label(info,"Победы против него"+" · "+str(row["against_wins"])+" / "+str(against),12,MUTED)
-		if not str(row.get("last_opponent_team","")).is_empty(): label(info,"Последняя команда соперника"+" · "+str(row["last_opponent_team"]),12,MUTED)
+		if not str(row.get("last_opponent_team","")).is_empty(): label(info,"Последняя команда соперника"+" · "+ClubNames.club_display_name(str(row["last_opponent_team"])),12,MUTED)
 	else:
 		label(info,"Совместных карт"+" · "+str(together),13,accent)
 		var team := str(row.get("current_team",row.get("last_team","")))
-		if not team.is_empty(): label(info,team,12,MUTED)
+		if not team.is_empty(): label(info,ClubNames.club_display_name(team),12,MUTED)
 		if together>0:
 			label(info,"Победы вместе"+" · "+str(row["wins"])+" / "+str(together),12,MUTED)
 	if day>0:

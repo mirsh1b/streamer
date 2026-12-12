@@ -1,4 +1,6 @@
 extends RefCounted
+
+const ClubNames = preload("res://scripts/game_data.gd")
 # Historical tournament results. Uses the same club emblems and palette as
 # the competition centre. Never runs a match or reads live standings.
 const Art = preload("res://scripts/visual_assets.gd")
@@ -105,19 +107,19 @@ static func team(parent: Control,tag: String,ink: Color,logo_size: int=26,ui=nul
 	if not tag.is_empty() and tag!="—":
 		line.add_child(Art.view(Art.logo(tag),Vector2(logo_size,logo_size)))
 	if ui!=null and not tag.is_empty() and tag!="—":
-		var link: Button=ui._button(tag,_open_team_from_dialog.bind(ui,tag),false)
+		var link: Button=ui._button(ClubNames.club_display_name(tag),_open_team_from_dialog.bind(ui,tag),false)
 		link.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		link.alignment=HORIZONTAL_ALIGNMENT_LEFT
 		link.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-		link.tooltip_text=tag+" · Открыть страницу команды"
+		link.tooltip_text=ClubNames.club_display_name(tag)+" · Открыть страницу команды"
 		TeamBackdrops.button(link,tag)
 		line.add_child(link)
 	else:
-		var name_label:=text(line,tag if not tag.is_empty() else "—",17,ink)
+		var name_label:=text(line,ClubNames.club_display_name(tag),17,ink)
 		name_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		name_label.clip_text=true
 		name_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-		name_label.tooltip_text=tag
+		name_label.tooltip_text=ClubNames.club_display_name(tag)
 		name_label.mouse_filter=Control.MOUSE_FILTER_PASS
 	return line
 
@@ -226,7 +228,7 @@ static func fixture(parent: Control,match_data: Dictionary,ru: bool,final: bool,
 		var score_cell := text(row,"%d : %d"%[a,b],20 if final else 17,INK)
 		score_cell.custom_minimum_size.x=65
 		score_cell.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		var result := text(map_body,words(ru,"КАРТУ ВЗЯЛА: ","MAP WINNER: ")+str(match_data.get("a","") if a>b else match_data.get("b","")) if a!=b else words(ru,"НИЧЬЯ","DRAW"),11,GREEN if a!=b else MUTED,true)
+		var result := text(map_body,words(ru,"КАРТУ ВЗЯЛА: ","MAP WINNER: ")+ClubNames.club_display_name(str(match_data.get("a","") if a>b else match_data.get("b",""))) if a!=b else words(ru,"НИЧЬЯ","DRAW"),11,GREEN if a!=b else MUTED,true)
 		result.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	if maps.is_empty(): text(card,words(ru,"Счёт карт не сохранился.","Map scores not retained."),12,MUTED,true)
 
@@ -280,7 +282,7 @@ static func build(parent: Control,data: Dictionary,series: Array,day: int,ru: bo
 		emblem.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
 		winner.add_child(emblem)
 	if ui!=null and not champion.is_empty():
-		var champion_link: Button=ui._button(champion,_open_team_from_dialog.bind(ui,champion),false)
+		var champion_link: Button=ui._button(ClubNames.club_display_name(champion),_open_team_from_dialog.bind(ui,champion),false)
 		champion_link.name="CupChampionTeamLink"
 		champion_link.custom_minimum_size.y=44
 		champion_link.add_theme_font_size_override("font_size",26)
@@ -289,7 +291,7 @@ static func build(parent: Control,data: Dictionary,series: Array,day: int,ru: bo
 		TeamBackdrops.button(champion_link,champion)
 		winner.add_child(champion_link)
 	else:
-		var champion_title:=text(winner,champion if not champion.is_empty() else "—",32,GOLD,true)
+		var champion_title:=text(winner,ClubNames.club_display_name(champion),32,GOLD,true)
 		champion_title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	var runner := str(data.get("runner_up",""))
 	if not runner.is_empty():

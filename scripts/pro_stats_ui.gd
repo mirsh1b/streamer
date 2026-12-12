@@ -1,4 +1,6 @@
 extends RefCounted
+
+const ClubNames = preload("res://scripts/game_data.gd")
 const RoleDisplay = preload("res://scripts/role_choice.gd")
 const ProfileName = preload("res://scripts/profile_name_badge.gd")
 
@@ -200,7 +202,7 @@ static func build(ui) -> void:
 	var team_labels: Array = ["Все команды"]
 	for entry in Stats.groups(archive,"team"):
 		team_values.append(str(entry["name"]))
-		team_labels.append(str(entry["name"]))
+		team_labels.append(ClubNames.club_display_name(str(entry["name"])))
 	_option(ui,filters,body,opts,"team","Команда",team_labels,team_values)
 	_option(ui,filters,body,opts,"days","Период",["Вся история","30 дней","90 дней","180 дней","365 дней"],[0,30,90,180,365])
 	_option(ui,filters,body,opts,"tier","Уровень",["Все","T1","T2","T3"],["","T1","T2","T3"])
@@ -469,7 +471,7 @@ static func _players(ui,body: VBoxContainer,opts: Dictionary,maps: Array) -> voi
 		teams.add_theme_constant_override("h_separation",3)
 		teams.add_theme_constant_override("v_separation",2)
 		row.add_child(teams)
-		teams.tooltip_text="/".join(PackedStringArray(p["teams"].keys()))
+		teams.tooltip_text=" / ".join(ClubNames.club_display_names(p["teams"].keys()))
 		for tag in p["teams"].keys():
 			var team_button:=_action(ui,"",_group.bind(ui,body,opts,"team",str(tag)))
 			team_button.name="HLTVPlayerTeam_"+str(p["id"])+"_"+str(tag)
@@ -478,7 +480,7 @@ static func _players(ui,body: VBoxContainer,opts: Dictionary,maps: Array) -> voi
 			team_button.custom_minimum_size=Vector2(26,26)
 			team_button.add_theme_constant_override("icon_max_width",22)
 			team_button.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
-			team_button.tooltip_text=str(tag)+" · Открыть историю команды"
+			team_button.tooltip_text=ClubNames.club_display_name(str(tag))+" · Открыть историю команды"
 			TeamBackdrops.button(team_button,str(tag))
 			teams.add_child(team_button)
 		for spec in specs:
@@ -504,7 +506,7 @@ static func _groups(ui,body: VBoxContainer,opts: Dictionary,maps: Array,key: Str
 		var row := _line(ui,TeamBackdrops.surface(box,str(p["name"]),3) if key=="team" else box,i%2==0)
 		if key=="team":
 			row.add_child(Art.view(Art.logo(str(p["name"])),Vector2(28,28)))
-		var link := _action(ui,str(p["name"]),_group.bind(ui,body,opts,key,str(p["name"])))
+		var link := _action(ui,ClubNames.club_display_name(str(p["name"])) if key=="team" else str(p["name"]),_group.bind(ui,body,opts,key,str(p["name"])))
 		link.name = "HLTVGroup_"+key+"_"+str(i)
 		link.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		link.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -530,7 +532,7 @@ static func team_cell(ui,parent: Control,body: VBoxContainer,opts: Dictionary,ta
 	group.alignment=BoxContainer.ALIGNMENT_CENTER
 	brand.add_child(group)
 	var logo := Art.view(Art.logo(tag),Vector2(30,30))
-	var link := _action(ui,tag,_group.bind(ui,body,opts,"team",tag))
+	var link := _action(ui,ClubNames.club_display_name(tag),_group.bind(ui,body,opts,"team",tag))
 	link.name="HLTVTeam_"+tag
 	link.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	link.alignment=HORIZONTAL_ALIGNMENT_RIGHT if right else HORIZONTAL_ALIGNMENT_LEFT
@@ -538,7 +540,7 @@ static func team_cell(ui,parent: Control,body: VBoxContainer,opts: Dictionary,ta
 	link.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
 	link.add_theme_stylebox_override("hover",ui._make_style(Color("#30485d"),BLUE,3))
 	link.add_theme_color_override("font_color",WHITE if won else MUTED)
-	link.tooltip_text=tag+" · Открыть историю команды"
+	link.tooltip_text=ClubNames.club_display_name(tag)+" · Открыть историю команды"
 	TeamBackdrops.button(link,tag)
 	if not right: group.add_child(logo)
 	group.add_child(link)
@@ -730,7 +732,7 @@ static func _roster_view(ui,body: VBoxContainer,opts: Dictionary) -> void:
 	var query := search.text.to_lower()
 	var visible_rows: Array = []
 	for p in roster:
-		if query.is_empty() or str(p["name"]).to_lower().contains(query) or str(p["team"]).to_lower().contains(query):
+		if query.is_empty() or str(p["name"]).to_lower().contains(query) or str(p["team"]).to_lower().contains(query) or ClubNames.club_display_name(str(p["team"])).to_lower().contains(query):
 			visible_rows.append(p)
 	var offset := int(opts["page"])*PAGE_SIZE
 	for i in range(offset,mini(offset+PAGE_SIZE,visible_rows.size())):
@@ -739,7 +741,7 @@ static func _roster_view(ui,body: VBoxContainer,opts: Dictionary) -> void:
 		row.add_child(Art.view(Art.logo(str(p["team"])),Vector2(24,24)))
 		_name(ui,row,str(p["id"]),str(p["name"]),_player.bind(ui,body,opts,str(p["id"]),str(p["name"])))
 		var club := str(p["team"])
-		var link := _action(ui,club+" ↗",_group.bind(ui,body,opts,"team",club))
+		var link := _action(ui,ClubNames.club_display_name(club)+" ↗",_group.bind(ui,body,opts,"team",club))
 		link.custom_minimum_size.x=80
 		row.add_child(link)
 		_cell(ui,row,str(p["role"]),100)
@@ -758,12 +760,12 @@ static func _club_overview(ui,body: VBoxContainer,opts: Dictionary,box: VBoxCont
 	var identity := VBoxContainer.new()
 	identity.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	banner.add_child(identity)
-	var team_link:=_action(ui,tag+"  ↗",_group.bind(ui,body,opts,"team",tag))
+	var team_link:=_action(ui,ClubNames.club_display_name(tag)+"  ↗",_group.bind(ui,body,opts,"team",tag))
 	team_link.name="HLTVClubOverviewTeamLink"
 	team_link.add_theme_font_size_override("font_size",25)
 	team_link.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
 	team_link.add_theme_color_override("font_color",WHITE)
-	team_link.tooltip_text=tag+" · Открыть историю команды"
+	team_link.tooltip_text=ClubNames.club_display_name(tag)+" · Открыть историю команды"
 	TeamBackdrops.button(team_link,tag)
 	identity.add_child(team_link)
 	Visuals.label(identity,"ПРОФЕССИОНАЛЬНАЯ ИСТОРИЯ КЛУБА",13,TeamBackdrops.accent(tag))
@@ -809,7 +811,7 @@ static func _club_overview(ui,body: VBoxContainer,opts: Dictionary,box: VBoxCont
 		for entry in report["recent"]:
 			var opponent := str(entry["opponent"])
 			var won := bool(entry["won"])
-			var link := _action(ui,"%s %d:%d\n%s · %s"%[opponent,entry["score_for"],entry["score_against"],str(entry["map"]).capitalize(),"ПОБЕДА" if won else "ПОРАЖЕНИЕ"],_match.bind(ui,body,opts,int(entry["id"])))
+			var link := _action(ui,"%s %d:%d\n%s · %s"%[ClubNames.club_display_name(opponent),entry["score_for"],entry["score_against"],str(entry["map"]).capitalize(),"ПОБЕДА" if won else "ПОРАЖЕНИЕ"],_match.bind(ui,body,opts,int(entry["id"])))
 			TeamBackdrops.button(link,opponent)
 			link.icon=Art.logo(opponent)
 			link.expand_icon=true
@@ -818,7 +820,7 @@ static func _club_overview(ui,body: VBoxContainer,opts: Dictionary,box: VBoxCont
 			link.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			link.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 			link.add_theme_color_override("font_color",GREEN if won else RED)
-			link.tooltip_text=Calendar.date_text(int(entry["day"]))+" · "+str(entry["event"])+" · "+opponent
+			link.tooltip_text=Calendar.date_text(int(entry["day"]))+" · "+str(entry["event"])+" · "+ClubNames.club_display_name(opponent)
 			recent.add_child(link)
 
 static func _group_view(ui,body: VBoxContainer,opts: Dictionary,_maps: Array) -> void:
@@ -899,12 +901,12 @@ static func _player_view(ui,body: VBoxContainer,opts: Dictionary,maps: Array) ->
 	var membership: Dictionary=dossier.get("membership",{})
 	if membership.get("status","")=="ACTIVE":
 		var club := str(membership["team"])
-		var team_link := _action(ui,club+" · "+str(membership["role"])+" ↗",_group.bind(ui,body,opts,"team",club),true)
+		var team_link := _action(ui,ClubNames.club_display_name(club)+" · "+str(membership["role"])+" ↗",_group.bind(ui,body,opts,"team",club),true)
 		TeamBackdrops.button(team_link,club)
 		team_link.icon=Art.logo(club)
 		team_link.expand_icon=true
 		team_link.add_theme_constant_override("icon_max_width",28)
-		team_link.tooltip_text="Текущая команда"+": "+club
+		team_link.tooltip_text="Текущая команда"+": "+ClubNames.club_display_name(club)
 		details.add_child(team_link)
 	elif membership.get("status","")=="CONFLICT":
 		var uncertain: Label=ui._label("Текущая команда не подтверждена",13,MUTED,false)
@@ -923,7 +925,7 @@ static func _player_view(ui,body: VBoxContainer,opts: Dictionary,maps: Array) ->
 	var teams := HFlowContainer.new()
 	details.add_child(teams)
 	for tag in p["teams"]:
-		var team_link := _action(ui,str(tag),_group.bind(ui,body,opts,"team",str(tag)))
+		var team_link := _action(ui,ClubNames.club_display_name(str(tag)),_group.bind(ui,body,opts,"team",str(tag)))
 		TeamBackdrops.button(team_link,str(tag))
 		team_link.icon = Art.logo(str(tag))
 		team_link.expand_icon = true
@@ -1005,7 +1007,7 @@ static func _player_view(ui,body: VBoxContainer,opts: Dictionary,maps: Array) ->
 		var description := VBoxContainer.new()
 		description.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(description)
-		var title: Label = ui._label("%s  %d:%d  %s" % [m["a"] if side==0 else m["b"],m["score_a"] if side==0 else m["score_b"],m["score_b"] if side==0 else m["score_a"],opponent],14,WHITE,true)
+		var title: Label = ui._label("%s  %d:%d  %s" % [ClubNames.club_display_name(str(m["a"] if side==0 else m["b"])),m["score_a"] if side==0 else m["score_b"],m["score_b"] if side==0 else m["score_a"],ClubNames.club_display_name(opponent)],14,WHITE,true)
 		title.autowrap_mode = TextServer.AUTOWRAP_OFF
 		title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		description.add_child(title)
@@ -1054,14 +1056,14 @@ static func _broadcast_team(ui,body: Control,opts: Dictionary,m: Dictionary,side
 	team_header.add_theme_constant_override("separation",7)
 	stack.add_child(team_header)
 	team_header.add_child(Art.view(Art.logo(tag),Vector2(27,27)))
-	var team_name:=_action(ui,tag,_group.bind(ui,body,opts,"team",tag))
+	var team_name:=_action(ui,ClubNames.club_display_name(tag),_group.bind(ui,body,opts,"team",tag))
 	team_name.name="HLTVBroadcastTeamLinkHome" if side==0 else "HLTVBroadcastTeamLinkAway"
 	team_name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	team_name.alignment=HORIZONTAL_ALIGNMENT_LEFT
 	team_name.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	team_name.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
 	team_name.add_theme_color_override("font_color",BROADCAST_INK)
-	team_name.tooltip_text=tag+" · Открыть историю команды"
+	team_name.tooltip_text=ClubNames.club_display_name(tag)+" · Открыть историю команды"
 	TeamBackdrops.button(team_name,tag)
 	team_header.add_child(team_name)
 	team_header.add_child(ui._label("КОМАНДА А" if side==0 else "КОМАНДА Б",10,tint,true))
