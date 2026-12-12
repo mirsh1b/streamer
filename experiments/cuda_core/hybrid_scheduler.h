@@ -19,6 +19,16 @@ NR_CUDA_API int nr_hybrid_observe(int kind,const double* input,int input_len,uin
  */
 NR_CUDA_API int nr_hybrid_offer(int kind,const double* input,int input_len,uint64_t state,
     double* out,int capacity,int* length,uint64_t* next_state);
+/* Wave ABI: 1..64 independent jobs, FACEIT input stride 934/output 384;
+ * DM input stride 516/output 4416. Each actual length is supplied separately.
+ * offer_wave returns number accepted; zero length per slot means CPU fallback.
+ * Observe only CPU-authored results, with no side effect on simulation.
+ */
+NR_CUDA_API int nr_hybrid_observe_wave(int kind,const double* inputs,const int* lengths,const uint64_t* states,
+    const double* references,const int* ref_lengths,const uint64_t* ref_states,const uint64_t* cpu_us,int count);
+NR_CUDA_API int nr_hybrid_offer_wave(int kind,const double* inputs,const int* lengths,const uint64_t* states,int count,
+    double* outputs,int* out_lengths,uint64_t* next_states);
+NR_CUDA_API void nr_hybrid_quarantine(int kind);
 NR_CUDA_API void nr_hybrid_pressure(int busy);
 /* Each mode: observed, matched, mismatch, dropped, offered, accepted, fallback,
  * GPU batches, GPU jobs, CPU mean us, GPU mean batch us, quarantined.

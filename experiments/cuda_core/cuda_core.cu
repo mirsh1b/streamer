@@ -67,6 +67,7 @@ constexpr int FACE_IN=HEADER+10*STRIDE, FACE_OUT=ROUND_TRACE_MAX_VALUES;
 constexpr int DM_IN=nr_dm::HEAD+nr_dm::MAX_N*nr_dm::ROW;
 constexpr int DM_OUT=nr_dm::MAX_N*nr_dm::OUT+nr_dm::MAX_N*nr_dm::MAX_N;
 constexpr int MAX_JOBS=4096, THREADS=64;
+constexpr int DM_JOB_EVENTS=8192, DM_BATCH_EVENTS=131072;
 
 __global__ void face_kernel(const double* inputs,const uint64_t* states,int jobs,double* outputs,int* lengths,uint64_t* next){
     int i=blockIdx.x*blockDim.x+threadIdx.x;
@@ -225,12 +226,17 @@ int run(bool face,const double* inputs,const int* input_lengths,const uint64_t* 
     if(!inputs||!states||!outputs||!lengths||!next||jobs<1||jobs>MAX_JOBS||(!face&&!input_lengths))return 1;
     const size_t in_stride=face?FACE_IN:DM_IN, out_stride=face?FACE_OUT:DM_OUT;
     size_t in_width=face?FACE_IN:0, out_width=0;
+    int dm_events=0;
     for(int i=0;i<jobs;++i){
         const double*p=inputs+size_t(i)*in_stride;
         if(face){
             if(!round_input(p,FACE_IN))return 2;
         }else{
             if(input_lengths[i]<nr_dm::HEAD||input_lengths[i]>DM_IN||!nr_dm::valid(p,input_lengths[i]))return 2;
+            // Reject only the accelerator request; the CPU still processes
+            // every event. Prevent oversized display-GPU launches / TDR.
+            if(p[1]>DM_JOB_EVENTS)return 9;
+            dm_events+=int(p[1]);if(dm_events>DM_BATCH_EVENTS)return 9;
             in_width=std::max(in_width,size_t(input_lengths[i]));
             const int n=int(p[0]);
             out_width=std::max(out_width,size_t(n*nr_dm::OUT+(p[3]?n*n:0)));
@@ -241,7 +247,7 @@ int run(bool face,const double* inputs,const int* input_lengths,const uint64_t* 
         auto& ptr=face?face_workspace:dm_workspace;
         if(!ptr)ptr=std::make_unique<Workspace>();
         auto& w=*ptr;
-        if(!w.reserve(jobs,in_stride,out_stride))return 3;
+        if(!w.reserve(jobs,in_stride,out_stride)){w.poisoned=true;return 3;}
         const size_t ib=in_stride*sizeof(double),ob=out_stride*sizeof(double);
         const size_t sb=size_t(jobs)*sizeof(uint64_t),lb=size_t(jobs)*sizeof(int);
         auto s=w.stream;

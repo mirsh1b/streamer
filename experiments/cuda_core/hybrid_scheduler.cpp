@@ -16,6 +16,7 @@ namespace {
 using Clock=std::chrono::steady_clock;
 using Micros=std::chrono::microseconds;
 constexpr int MAX_QUEUE=256, MAX_BATCH=64, FACE_IN=934, FACE_OUT=384, DM_IN=516, DM_OUT=4416;
+constexpr int DM_JOB_EVENTS=8192, DM_BATCH_EVENTS=131072;
 constexpr uint64_t MIN_PARITY=128;
 constexpr auto COLLECT=std::chrono::milliseconds(2);
 constexpr auto DEADLINE=std::chrono::milliseconds(35);
@@ -46,6 +47,7 @@ struct Counters {
     uint64_t observed=0,matched=0,mismatch=0,dropped=0,offered=0,accepted=0,fallback=0,batches=0,jobs=0;
     double cpu_mean=0.0,gpu_mean=0.0;
     bool quarantine=false;
+    uint64_t wave_attempts=0;
     std::array<Timing,BIN_COUNT> by_size{};
 };
 struct Job {
@@ -60,6 +62,12 @@ struct Job {
 using JobPtr=std::shared_ptr<Job>;
 bool valid_input(int kind,int len){
     return kind==0?len==FACE_IN:kind==1&&len>=20&&len<=DM_IN;
+}
+bool admissible(int kind,const double* input,int len){
+    if(!input||!valid_input(kind,len))return false;
+    // Capacity guard applies only to the accelerator; exact CPU simulation
+    // is still mandatory for a large slice. Never launch an unbounded kernel.
+    return kind==0||(std::isfinite(input[1])&&input[1]>=1&&input[1]<=DM_JOB_EVENTS&&std::floor(input[1])==input[1]);
 }
 bool valid_output(int kind,int len){
     return kind==0?len>=13&&len<=FACE_OUT&&(len-6)%7==0:
@@ -77,14 +85,21 @@ class Scheduler {
     const unsigned cpu_workers_=std::max(1u,std::thread::hardware_concurrency()>2?
         std::thread::hardware_concurrency()-2:1u);
     std::array<uint64_t,4> memory_{};
-    bool enqueue(const JobPtr& j){
-        if(stopping_||unavailable_||pressure_||stats_[j->kind].quarantine||queue_.size()>=MAX_QUEUE)return false;
+    bool enqueue_many(const std::vector<JobPtr>& jobs){
+        if(jobs.empty()||stopping_||unavailable_||pressure_||
+           stats_[jobs.front()->kind].quarantine||queue_.size()+jobs.size()>MAX_QUEUE)return false;
         if(!worker_.joinable()){
             try{worker_=std::thread([this]{loop();});}
             catch(...){unavailable_=true;return false;}
         }
-        queue_.push_back(j);work_.notify_one();return true;
+        // Atomic admission under lock: a failed allocation must not leave
+        // orphaned jobs or partially admitted waves.
+        const size_t before=queue_.size();
+        try{for(const auto& j:jobs)queue_.push_back(j);}
+        catch(...){while(queue_.size()>before)queue_.pop_back();return false;}
+        work_.notify_one();return true;
     }
+    bool enqueue(const JobPtr& j){return enqueue_many({j});}
     // Always compare at the actual batch size. Conservative CPU estimate
     // includes independent workers; a large sequential CPU sum is not fair.
     bool profitable(int kind,int count) const {
@@ -154,7 +169,7 @@ class Scheduler {
             auto& c=stats_[kind];
             memory_=memory;++c.batches;c.jobs+=n;
             c.gpu_mean=ewma(c.gpu_mean,gpu_us);
-            if(!consistent){c.quarantine=true;}
+            if(!consistent&&rc!=9){c.quarantine=true;}
             if(shadow){
                 c.matched+=equal;c.mismatch+=mismatch;
                 if(mismatch)c.quarantine=true;
@@ -163,6 +178,10 @@ class Scheduler {
                     t.cpu_us=ewma(t.cpu_us,sum_cpu/n);t.gpu_us=ewma(t.gpu_us,gpu_us);++t.samples;
                     c.cpu_mean=ewma(c.cpu_mean,sum_cpu/n);
                 }
+            }
+            if(!shadow&&consistent){
+                auto& t=c.by_size[bin_for(n)];
+                t.gpu_us=ewma(t.gpu_us,gpu_us);
             }
             // If renderer pressure or a shutdown arrived meanwhile, do not
             // publish candidates. All callers still own untouched RNG states.
@@ -198,10 +217,13 @@ class Scheduler {
                 }else{
                     const auto until=Clock::now()+COLLECT;
                     const int kind=queue_.front()->kind;const bool shadow=queue_.front()->shadow;
+                    int dm_events=0;
                     auto gather=[&]{
                         for(auto it=queue_.begin();it!=queue_.end()&&batch.size()<MAX_BATCH;){
                             if((*it)->kind==kind&&(*it)->shadow==shadow){
-                                batch.push_back(*it);it=queue_.erase(it);
+                                const int events=kind==1?int((*it)->input[1]):0;
+                                if(dm_events+events>DM_BATCH_EVENTS){++it;continue;}
+                                dm_events+=events;batch.push_back(*it);it=queue_.erase(it);
                             }else ++it;
                         }
                     };
@@ -230,7 +252,7 @@ public:
     ~Scheduler(){shutdown();}
     int mode() const{return mode_;}
     int observe(int kind,const double*input,int len,uint64_t state,const double*ref,int ref_len,uint64_t next,uint64_t cpu_us){
-        if(mode_==0||!input||!ref||!valid_input(kind,len)||!valid_output(kind,ref_len))return 0;
+        if(mode_==0||!ref||!admissible(kind,input,len)||!valid_output(kind,ref_len))return 0;
         auto j=std::make_shared<Job>();j->kind=kind;j->shadow=true;
         j->input.assign(input,input+len);j->reference.assign(ref,ref+ref_len);
         j->state=state;j->ref_state=next;j->cpu_us=std::max(uint64_t(1),cpu_us);
@@ -239,12 +261,13 @@ public:
         if(!enqueue(j)){++stats_[kind].dropped;return 0;}return 1;
     }
     int offer(int kind,const double*input,int len,uint64_t state,double*out,int capacity,int*length,uint64_t*next){
-        if(mode_!=2||!input||!out||!length||!next||!valid_input(kind,len)||capacity<(kind==0?FACE_OUT:DM_OUT))return 0;
+        if(mode_!=2||!out||!length||!next||!admissible(kind,input,len)||capacity<(kind==0?FACE_OUT:DM_OUT))return 0;
         JobPtr j;
         {
             std::lock_guard<std::mutex> g(lock_);
             ++stats_[kind].offered;
-            if(!can_offer(kind)){++stats_[kind].fallback;return 0;}
+            // Periodic CPU reference sample even after qualification.
+            if(!can_offer(kind)||stats_[kind].offered%32==0){++stats_[kind].fallback;return 0;}
             j=std::make_shared<Job>();j->kind=kind;j->input.assign(input,input+len);j->state=state;
             if(!enqueue(j)){++stats_[kind].fallback;return 0;}
         }
@@ -259,6 +282,72 @@ public:
         }
         {std::lock_guard<std::mutex> g(lock_);if(ok)++stats_[kind].accepted;else ++stats_[kind].fallback;}
         return ok?1:0;
+    }
+    int observe_wave(int kind,const double* input,const int* lengths,const uint64_t* states,
+                     const double* refs,const int* ref_lengths,const uint64_t* ref_states,
+                     const uint64_t* cpu_us,int count){
+        if(mode_==0||kind<0||kind>1||count<1||count>MAX_BATCH||
+           !input||!lengths||!states||!refs||!ref_lengths||!ref_states||!cpu_us)return 0;
+        const int in_stride=kind==0?FACE_IN:DM_IN,out_stride=kind==0?FACE_OUT:DM_OUT;
+        std::vector<JobPtr> jobs;jobs.reserve(count);
+        for(int i=0;i<count;++i){
+            const double*p=input+size_t(i)*in_stride,*r=refs+size_t(i)*out_stride;
+            if(!admissible(kind,p,lengths[i])||!valid_output(kind,ref_lengths[i]))return 0;
+            auto j=std::make_shared<Job>();j->kind=kind;j->shadow=true;
+            j->input.assign(p,p+lengths[i]);j->reference.assign(r,r+ref_lengths[i]);
+            j->state=states[i];j->ref_state=ref_states[i];j->cpu_us=std::max(uint64_t(1),cpu_us[i]);
+            jobs.push_back(std::move(j));
+        }
+        std::lock_guard<std::mutex> g(lock_);
+        stats_[kind].observed+=count;
+        if(!enqueue_many(jobs)){stats_[kind].dropped+=count;return 0;}
+        return count;
+    }
+    int offer_wave(int kind,const double* input,const int* lengths,const uint64_t* states,int count,
+                   double*out,int*out_lengths,uint64_t*next){
+        if(kind<0||kind>1||count<1||count>MAX_BATCH||!input||!lengths||!states||!out||!out_lengths||!next)return 0;
+        // A zero length is the explicit per-slot CPU fallback. Never publish
+        // output or RNG for a slot that has not passed the CUDA validator.
+        std::fill_n(out_lengths,count,0);
+        if(mode_!=2)return 0;
+        const int in_stride=kind==0?FACE_IN:DM_IN,out_stride=kind==0?FACE_OUT:DM_OUT;
+        int dm_events=0;
+        for(int i=0;i<count;++i){
+            const double*p=input+size_t(i)*in_stride;
+            if(!admissible(kind,p,lengths[i]))return 0;
+            if(kind==1){dm_events+=int(p[1]);if(dm_events>DM_BATCH_EVENTS)return 0;}
+        }
+        std::vector<JobPtr> jobs;jobs.reserve(count);
+        {
+            std::lock_guard<std::mutex> g(lock_);
+            auto& c=stats_[kind];c.offered+=count;++c.wave_attempts;
+            if(!can_offer(kind)||!profitable(kind,count)||c.wave_attempts%8==0){c.fallback+=count;return 0;}
+            for(int i=0;i<count;++i){
+                const double*p=input+size_t(i)*in_stride;
+                auto j=std::make_shared<Job>();j->kind=kind;j->input.assign(p,p+lengths[i]);j->state=states[i];
+                jobs.push_back(std::move(j));
+            }
+            if(!enqueue_many(jobs)){c.fallback+=count;return 0;}
+        }
+        // One absolute deadline for the entire wave, not N consecutive waits.
+        const auto until=Clock::now()+DEADLINE;
+        int accepted=0;
+        for(int i=0;i<count;++i){
+            const auto& j=jobs[i];
+            std::unique_lock<std::mutex> g(j->lock);
+            if(!j->ready.wait_until(g,until,[&]{return j->done;}))j->abandoned=true;
+            else if(j->ok&&j->result.size()<=size_t(out_stride)){
+                std::copy(j->result.begin(),j->result.end(),out+size_t(i)*out_stride);
+                out_lengths[i]=int(j->result.size());next[i]=j->next;++accepted;
+            }
+        }
+        {std::lock_guard<std::mutex> g(lock_);stats_[kind].accepted+=accepted;stats_[kind].fallback+=count-accepted;}
+        return accepted;
+    }
+    void quarantine(int kind){
+        if(kind<0||kind>1)return;
+        std::lock_guard<std::mutex> g(lock_);
+        stats_[kind].quarantine=true;work_.notify_one();
     }
     void pressure(int busy){
         std::lock_guard<std::mutex> g(lock_);pressure_=busy!=0;work_.notify_one();
@@ -298,3 +387,11 @@ extern "C" int nr_hybrid_offer(int k,const double*p,int n,uint64_t s,double*out,
 extern "C" void nr_hybrid_pressure(int busy){scheduler().pressure(busy);}
 extern "C" int nr_hybrid_metrics(uint64_t*out,int n){return scheduler().metrics(out,n);}
 extern "C" void nr_hybrid_shutdown(){scheduler().shutdown();}
+
+extern "C" int nr_hybrid_observe_wave(int k,const double*p,const int*n,const uint64_t*s,const double*r,const int*m,const uint64_t*t,const uint64_t*us,int count){
+    try{return scheduler().observe_wave(k,p,n,s,r,m,t,us,count);}catch(...){return 0;}
+}
+extern "C" int nr_hybrid_offer_wave(int k,const double*p,const int*n,const uint64_t*s,int count,double*out,int*len,uint64_t*next){
+    try{return scheduler().offer_wave(k,p,n,s,count,out,len,next);}catch(...){if(len&&count>0&&count<=MAX_BATCH)std::fill_n(len,count,0);return 0;}
+}
+extern "C" void nr_hybrid_quarantine(int kind){scheduler().quarantine(kind);}
