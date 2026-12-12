@@ -46,6 +46,7 @@ static func _valid_row(row: Variant) -> bool:
 static func _repair_groups(s: Dictionary,now: int) -> void:
 	var groups: Dictionary=s["groups"]
 	var occupied: Dictionary={}
+	var expired: Dictionary={}
 	var keys:=groups.keys()
 	keys.sort()
 	for key in keys:
@@ -56,13 +57,17 @@ static func _repair_groups(s: Dictionary,now: int) -> void:
 			var row: Dictionary=groups[key]
 			if row["phase"]!=phase: continue
 			if now>=int(row.get("until",0)):
-				_drop(s,str(key),now)
+				for id in row["members"]: expired[id]=true
+				groups.erase(key)
 				continue
 			if row["members"].any(func(id): return occupied.has(id)):
 				# Do not impose cooldown on the valid surviving reservation.
 				groups.erase(key)
 				continue
 			for id in row["members"]: occupied[id]=true
+	# Expired duplicate records must not penalize the surviving agreement.
+	for id in expired:
+		if not occupied.has(id): s["cooldown"][id]=maxi(now+30,int(s["cooldown"].get(id,0)))
 
 static func locked(c: Dictionary) -> Dictionary:
 	var out: Dictionary={}
@@ -559,27 +564,44 @@ static func resume_npc_duo(c: Dictionary,ids: Array,played: int,pressure: Dictio
 	s["groups"][str(ids[0])]={"members":ids.duplicate(),"target":2,"phase":"BREAK","role":"RIFLER","posted":now,"ready_at":ready,"until":mini(now+120,ready+Decisions.waiting_budget(str(ids[0]))),"matches":played,"pressure":pressure.duplicate(true),"excluded":excluded.duplicate()}
 
 # Candidates are real unreserved queue entrants, never generated on demand.
-static func recruitment_candidates(c: Dictionary,existing: Array) -> Array:
-	var entries: Dictionary=c.get("shared_faceit_queue",{}).get("entries",{})
+static func _recruitment_context(c: Dictionary,existing: Array) -> Dictionary:
 	var taken:=locked(c)
 	var human: Dictionary=c.get("shared_faceit_queue",{}).get("human",{})
 	for raw in human.get("ids",[])+human.get("party",[]): taken[Accounts.owner_id(str(raw))]=true
-	var day:=int(c.get("day",1))
-	var now:=_now(c)
-	var aliases:=Accounts.aliases_by_owner(c)
 	var peers: Array=[]
-	if existing.is_empty(): return []
+	if existing.is_empty(): return {}
 	for id in existing:
 		var p:=Accounts.owner(c,str(id))
-		if p.is_empty(): return []
+		if p.is_empty(): return {}
 		peers.append(p)
+		taken[Accounts.owner_id(str(id))]=true
+	return {"taken":taken,"peers":peers,"entries":c.get("shared_faceit_queue",{}).get("entries",{}),"now":_now(c),"day":int(c.get("day",1)),"aliases":Accounts.aliases_by_owner(c)}
+
+static func _recruitment_eligible(c: Dictionary,p: Dictionary,ctx: Dictionary) -> bool:
+	var id:=str(p.get("id",""))
+	var now:=int(ctx["now"])
+	var day:=int(ctx["day"])
+	var entries: Dictionary=ctx["entries"]
+	if id.is_empty() or ctx["taken"].has(id) or not entries.has(id) or int(entries[id].get("until",0))<=now: return false
+	if not _available(c,p,day,ctx["aliases"]) or not Activity.can_play(c,p,day,posmod(now,1440)): return false
+	if not compatible_elo(int(c.get("elo",650)),int(p.get("elo",650))) or desired_size(id,day,posmod(now,1440))!=3: return false
+	return Decisions.compatible_candidate(p,ctx["peers"],day,floori(float(now)/15.0))
+
+# Admission rechecks only the selected account, not the entire candidate list.
+static func can_recruit(c: Dictionary,id: String,existing: Array) -> bool:
+	var ctx:=_recruitment_context(c,existing)
+	if ctx.is_empty(): return false
+	var p:=Accounts.owner(c,id)
+	return str(p.get("id",""))==id and _recruitment_eligible(c,p,ctx)
+
+static func recruitment_candidates(c: Dictionary,existing: Array) -> Array:
+	var ctx:=_recruitment_context(c,existing)
+	if ctx.is_empty(): return []
+	var peers: Array=ctx["peers"]
 	var out: Array=[]
 	for p in c.get("faceit_players",[]):
 		var id:=str(p.get("id",""))
-		if id in existing or taken.has(id) or not entries.has(id) or int(entries[id].get("until",0))<=now: continue
-		if not _available(c,p,day,aliases) or not Activity.can_play(c,p,day,posmod(now,1440)): continue
-		if not compatible_elo(int(c.get("elo",650)),int(p.get("elo",650))) or desired_size(id,day,posmod(now,1440))!=3: continue
-		if not Decisions.compatible_candidate(p,peers,day,floori(float(now)/15.0)): continue
+		if not _recruitment_eligible(c,p,ctx): continue
 		var bond:=Parties.bond(peers[0],p)
 		var score:=float(bond["trust"])-float(bond["tension"])+Parties.reputation(p)*0.25-float(absi(int(p.get("elo",650))-int(c.get("elo",650))))*0.04
 		if str(p.get("preferred_role",""))!=str(peers[0].get("preferred_role","")): score+=8.0

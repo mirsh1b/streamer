@@ -1269,8 +1269,7 @@ static func request_join_party(c: Dictionary, members: Array,public_lfg: bool = 
 # outgoing initiative is credited to the player for a captain's invite.
 static func request_npc_led_recruit(c: Dictionary,id: String,members: Array) -> String:
 	if members.size()!=1 or id in members: return "PARTY FULL"
-	var eligible: bool=SharedQueue.LFG.recruitment_candidates(c,members).any(func(row): return str(row["id"])==id)
-	if not eligible: return "PLAYER UNAVAILABLE"
+	if not SharedQueue.LFG.can_recruit(c,id,members): return "PLAYER UNAVAILABLE"
 	var now:=Dialogue.minute(c)
 	if now<int(npc_party_review(c,id).get("until",0)): return "PARTY INVITATION DECLINED"
 	var s:=social(c)
