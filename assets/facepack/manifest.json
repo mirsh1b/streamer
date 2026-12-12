@@ -5,7 +5,7 @@
     256,
     256
   ],
-  "count": 1444,
+  "count": 1454,
   "notes": "AI-generated portraits. Public-figure images are artistic interpretations, not verified photographic likenesses. Fictional NPCs are invented characters. The final 36 FACEIT NPC portraits use a photorealistic human style; previous artwork is preserved in the repository archive.",
   "portraits": [
     {
@@ -11489,6 +11489,116 @@
         160
       ],
       "appearance_reference": "https://sg.news.yahoo.com/dota-2-ti10-sumail-arteezy-shine-latest-chapter-og-eg-rivalry-110134905.html"
+    },
+    {
+      "id": "npc_900452",
+      "name": "ana",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "37306fd573174dd70368d9bc577ac0cb3ddba362",
+      "size": [
+        160,
+        160
+      ],
+      "appearance_reference": "https://www.gamer.org/stranger-to-god-how-ana-became-the-best-carry-in-dota-2/"
+    },
+    {
+      "id": "npc_900453",
+      "name": "Ceb",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "c1a1845958938af5186ef06963899b92297640ac",
+      "size": [
+        160,
+        160
+      ],
+      "appearance_reference": "https://www.redbull.com/jp-ja/mind-set-win-podcast-sebastien-debs"
+    },
+    {
+      "id": "npc_900454",
+      "name": "JerAx",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "e14bd60d73b3d7b762f526c88d066cba7b43fd49",
+      "size": [
+        160,
+        160
+      ],
+      "appearance_reference": "https://www.redbull.com/eu-en/who-is-jerax-dota-team-og"
+    },
+    {
+      "id": "npc_900455",
+      "name": "KuroKy",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "fb468b8d6c7ba082474da1e499cf6e1e81b19718",
+      "size": [
+        160,
+        160
+      ],
+      "appearance_reference": "https://www.gosugamers.net/dota2/players/7166-kuroky"
+    },
+    {
+      "id": "npc_900456",
+      "name": "Puppey",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "3ccb2cf932a327598d83748c7fa49e9847653e60",
+      "size": [
+        160,
+        160
+      ],
+      "appearance_reference": "https://www.gosugamers.net/dota2/players/13514-puppey"
+    },
+    {
+      "id": "npc_900457",
+      "name": "GH",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "7ec86a17e1331cbb3d5ae0f7344dd4af921b908f",
+      "size": [
+        160,
+        160
+      ],
+      "appearance_reference": "https://cyberscore.live/en/players/7023/"
+    },
+    {
+      "id": "npc_900458",
+      "name": "Nisha",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "85c19dc14466829521f4dba49d55fac3ce8f35e4",
+      "size": [
+        160,
+        160
+      ],
+      "appearance_reference": "https://ggscore.com/en/dota-2/player/nisha"
+    },
+    {
+      "id": "npc_900459",
+      "name": "Quinn",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "87c986dff15c3360329e1ec0709a4d59d10c1a4e",
+      "size": [
+        160,
+        160
+      ],
+      "appearance_reference": "https://game-tournaments.com/dota-2/player/cc-c"
+    },
+    {
+      "id": "npc_900460",
+      "name": "33",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "b6cffe7bbbe6976fb5507107fd1a00a392f3ddbd",
+      "size": [
+        160,
+        160
+      ],
+      "appearance_reference": "https://liquipedia.net/dota2/33"
+    },
+    {
+      "id": "npc_900461",
+      "name": "ATF",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "fbd295459b5c0ccae6a4cf343d44ca5cb7aa7973",
+      "size": [
+        160,
+        160
+      ],
+      "appearance_reference": "https://stratz.com/players/183719386-atf"
     }
   ],
   "special_portraits": [
@@ -11534,5 +11644,5 @@
     }
   ],
   "special_portraits_count": 5,
-  "total_unique_portraits": 1449
+  "total_unique_portraits": 1459
 }
