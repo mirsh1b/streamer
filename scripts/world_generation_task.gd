@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Activity = preload("res://scripts/npc_activity.gd")
+const Scheduler = preload("res://scripts/compute_scheduler.gd")
 const DAYS := 14
 const DAY_OPTIONS := [1, 7, 14, 30, 90, 360]
 const TEST_DAYS := 1
@@ -117,9 +118,11 @@ static func generate_new(world: Script, fresh: Dictionary, report: Callable=Call
 	return fresh
 
 func _generate(world: Script, fresh: Dictionary, days: int) -> Dictionary:
+	Scheduler.register_coordinator()
 	Activity.begin_generation_memo()
 	var generated:=generate_new(world,fresh,Callable(self,"_report"),days,true,Callable(self,"cancelled"))
 	Activity.end_generation_memo()
+	Scheduler.unregister_coordinator()
 	if generated.is_empty(): _report("cancelled" if cancelled() else "failed")
 	return generated
 

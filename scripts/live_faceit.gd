@@ -22,6 +22,7 @@ const RECENT_LIMIT := 20
 const SPAWN_INTERVAL := Queue.POLL_MINUTES
 const ROUND_MINUTES := Simulator.ScoreRules.ROUND_MINUTES
 const RoundBatch = preload("res://scripts/npc_match_batch.gd")
+const Scheduler = preload("res://scripts/compute_scheduler.gd")
 const ROUND_GROUP_SIZE := 12
 const MIN_PARALLEL_ROOMS := 8
 var parallel_rounds := true
@@ -73,8 +74,7 @@ func _play_round_group(engines: Array, workers: int) -> void:
 		var play := func(i: int):
 			var sim: Simulator = engines[i]
 			if not sim.finished: sim.play_round()
-		var task := WorkerThreadPool.add_group_task(play,engines.size(),mini(workers,engines.size()),true,"LIVE independent rounds")
-		WorkerThreadPool.wait_for_group_task_completion(task)
+		Scheduler.run_sync(play,engines.size(),workers,Scheduler.world_priority(),"LIVE independent rounds")
 	else:
 		for sim in engines:
 			if not sim.finished: sim.play_round()
@@ -402,8 +402,7 @@ func _prepare_round_group(games: Array,offset: int,last: int,workers: int) -> Ar
 			lock.lock()
 			restored[i]=sim
 			lock.unlock()
-		var task:=WorkerThreadPool.add_group_task(replay,missing.size(),mini(workers,missing.size()),true,"Restore independent LIVE matches")
-		WorkerThreadPool.wait_for_group_task_completion(task)
+		Scheduler.run_sync(replay,missing.size(),workers,Scheduler.world_priority(),"Restore independent LIVE matches")
 		for i in range(missing.size()):
 			if restored[i] is Simulator: simulators[str(missing[i]["id"])]=restored[i]
 	var engines: Array=[]

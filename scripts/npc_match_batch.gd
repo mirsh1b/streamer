@@ -1,4 +1,5 @@
 extends RefCounted
+const Scheduler = preload("res://scripts/compute_scheduler.gd")
 const CombatInputSnapshot = preload("res://scripts/match_input_snapshot.gd")
 const MatchIdentity = preload("res://scripts/identity_match_session.gd")
 
@@ -112,13 +113,7 @@ func _prepare(jobs: Array, detailed: bool) -> bool:
 # at least two (or one on a dual-core host) for rendering/coordinator/save work,
 # and increases the reserve on workstation-class CPUs.
 static func worker_budget(logical_cpus: int, jobs: int, pool_limit: int = -1, requested_limit: int = 0) -> int:
-	if jobs <= 0: return 0
-	var cpus := maxi(1,logical_cpus)
-	var reserve := maxi(2,ceili(float(cpus)*0.125))
-	var budget := maxi(1,cpus-reserve)
-	if pool_limit>0: budget=mini(budget,pool_limit)
-	if requested_limit>0: budget=mini(budget,requested_limit)
-	return mini(budget,jobs)
+	return Scheduler.worker_budget(logical_cpus,jobs,pool_limit,requested_limit)
 
 func _workers() -> int:
 	return _worker_count
@@ -126,12 +121,6 @@ func _workers() -> int:
 # Read after run()/run_cooperative() has joined all tasks.
 func worker_metrics() -> Dictionary:
 	return {"logical_cpus":OS.get_processor_count(),"budget":_workers(),"peak":_peak_workers,"threads":_thread_ids.size(),"jobs":_job_count}
-
-func _launch() -> int:
-	# This is required work for a locked career activity, not optional background
-	# prefetch. Low-priority pool quotas can otherwise silently cap parallelism.
-	# Explicit budget still reserves capacity for UI, I/O and coordination.
-	return WorkerThreadPool.add_group_task(Callable(self,"_execute"),_jobs.size(),_workers(),true,"Full NPC match simulation")
 
 func _retry_missing(index: int) -> void:
 	_execute(_retry_indices[index])
@@ -161,8 +150,7 @@ func run(jobs: Array, parallel: bool = true, detailed: bool = false) -> Array:
 	if jobs.is_empty() or not _prepare(jobs,detailed):
 		return []
 	if parallel and _workers()>1 and jobs.size()>1:
-		var task := _launch()
-		WorkerThreadPool.wait_for_group_task_completion(task)
+		Scheduler.run_sync(Callable(self,"_execute"),_job_count,_workers(),Scheduler.world_priority(),"Full NPC match simulation")
 	else:
 		for i in range(jobs.size()):
 			_execute(i)
@@ -175,19 +163,13 @@ func run_cooperative(jobs: Array, tree: SceneTree, detailed: bool = false) -> Ar
 		return []
 	# Even one worker is useful: a low-core CPU must not run a full
 	# simulated match on the UI thread between two rendered frames.
-	var task := _launch()
-	while not WorkerThreadPool.is_group_task_completed(task):
-		await tree.process_frame
-	WorkerThreadPool.wait_for_group_task_completion(task)
+	await Scheduler.run_cooperative(Callable(self,"_execute"),_job_count,_workers(),tree,Scheduler.WORLD,"Full NPC match simulation")
 	# All initial tasks have joined. Dispatch only missing jobs, with the
 	# same original index/seed and the existing per-batch worker budget.
 	for i in range(_results.size()):
 		if not _results[i] is Dictionary: _retry_indices.append(i)
 	if not _retry_indices.is_empty():
-		var retry_task := WorkerThreadPool.add_group_task(Callable(self,"_retry_missing"),_retry_indices.size(),mini(_workers(),_retry_indices.size()),true,"Retry NPC matches")
-		while not WorkerThreadPool.is_group_task_completed(retry_task):
-			await tree.process_frame
-		WorkerThreadPool.wait_for_group_task_completion(retry_task)
+		await Scheduler.run_cooperative(Callable(self,"_retry_missing"),_retry_indices.size(),_workers(),tree,Scheduler.WORLD,"Retry NPC matches")
 	return _collect(false)
 
 static func _valid_result(result: Dictionary) -> bool:
