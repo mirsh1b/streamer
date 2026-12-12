@@ -147,6 +147,33 @@ template<class T> struct DeviceBuffer {
     }
     size_t bytes() const {return capacity*sizeof(T);}
 };
+// Bounded persistent pinned staging. If allocation fails or exceeds the
+// budget, keep the exact existing pageable transfer path.
+constexpr size_t PINNED_LIMIT=8*1024*1024;
+struct PinnedArena {
+    unsigned char* p=nullptr;
+    size_t capacity=0;
+    PinnedArena()=default;
+    PinnedArena(const PinnedArena&)=delete;
+    PinnedArena& operator=(const PinnedArena&)=delete;
+    ~PinnedArena(){if(p)cudaFreeHost(p);}
+    bool reserve(size_t need){
+        if(!need||need>PINNED_LIMIT)return false;
+        if(need<=capacity)return true;
+        size_t target=4096;while(target<need)target*=2;
+        unsigned char* next=nullptr;
+        if(cudaMallocHost(reinterpret_cast<void**>(&next),target)!=cudaSuccess)return false;
+        if(p&&cudaFreeHost(p)!=cudaSuccess){cudaFreeHost(next);return false;}
+        p=next;capacity=target;return true;
+    }
+};
+struct TransferLayout {
+    size_t cursor=0;
+    size_t take(size_t bytes){
+        const size_t start=(cursor+63)&~size_t(63);
+        cursor=start+bytes;return start;
+    }
+};
 struct Workspace {
     int device=-1, multiprocessors=1;
     cudaStream_t stream=nullptr;
@@ -173,10 +200,11 @@ struct Workspace {
     size_t table_stride=0;
     std::vector<int> sizes;
     std::vector<uint64_t> states;
+    PinnedArena host_dma;
     Workspace()=default;
     Workspace(const Workspace&)=delete;
     Workspace& operator=(const Workspace&)=delete;
-    ~Workspace(){if(stream)cudaStreamDestroy(stream);}
+    ~Workspace(){if(stream){cudaStreamSynchronize(stream);cudaStreamDestroy(stream);}}
     bool reserve(size_t jobs,size_t in_stride,size_t out_stride,size_t scratch_stride,bool face){
         int current=-1;
         if(poisoned||cudaGetDevice(&current)!=cudaSuccess)return false;
@@ -360,26 +388,56 @@ int run(bool face,const double* inputs,const int* input_lengths,const uint64_t* 
             const double*p=inputs+size_t(i)*DM_IN;
             if(dm_dense(int(p[0]),int(p[1]))&&!w.table_dirty[i]){table_mask=true;break;}
         }
-        size_t input_bytes=in_width*sizeof(double)*jobs;
+        // All allocation decisions precede DMA. Host rows use the actual
+        // width; the device's stable slot pitch and ABI do not change.
+        const size_t ip=in_width*sizeof(double);
+        const size_t op=face?FACE_OUT*sizeof(int8_t):out_width*sizeof(uint32_t);
+        const size_t dib=w.changed_indices.size()*sizeof(uint32_t);
+        const size_t dvb=w.changed_values.size()*sizeof(double);
+        TransferLayout layout;
+        const size_t in_at=layout.take(delta?0:ip*jobs);
+        const size_t idx_at=layout.take(delta?dib:0);
+        const size_t val_at=layout.take(delta?dvb:0);
+        const size_t rng_at=layout.take(sb);
+        const size_t mask_at=layout.take(table_mask?size_t(jobs):0);
+        const size_t len_at=layout.take(lb);
+        const size_t next_at=layout.take(sb);
+        const size_t out_at=layout.take(op*jobs);
+        const bool pinned=w.host_dma.reserve(layout.cursor);
+        unsigned char* host=pinned?w.host_dma.p:nullptr;
+        if(pinned){
+            if(delta){
+                if(dib){
+                    std::memcpy(host+idx_at,w.changed_indices.data(),dib);
+                    std::memcpy(host+val_at,w.changed_values.data(),dvb);
+                }
+            }else{
+                for(int i=0;i<jobs;++i)
+                    std::memcpy(host+in_at+size_t(i)*ip,inputs+size_t(i)*in_stride,ip);
+            }
+            std::memcpy(host+rng_at,states,sb);
+            if(table_mask)std::memcpy(host+mask_at,w.table_dirty.data(),size_t(jobs));
+        }
+        size_t input_bytes=ip*jobs;
         if(delta){
             const int count=int(w.changed_indices.size());
             const size_t index_bytes=size_t(count)*sizeof(uint32_t),value_bytes=size_t(count)*sizeof(double);
             input_bytes=index_bytes+value_bytes;
             if(count){
-                if(cudaMemcpyAsync(w.delta_indices.p,w.changed_indices.data(),index_bytes,cudaMemcpyHostToDevice,s)!=cudaSuccess||
-                   cudaMemcpyAsync(w.delta_values.p,w.changed_values.data(),value_bytes,cudaMemcpyHostToDevice,s)!=cudaSuccess)return w.fault(4);
+                if(cudaMemcpyAsync(w.delta_indices.p,pinned?static_cast<const void*>(host+idx_at):w.changed_indices.data(),index_bytes,cudaMemcpyHostToDevice,s)!=cudaSuccess||
+                   cudaMemcpyAsync(w.delta_values.p,pinned?static_cast<const void*>(host+val_at):w.changed_values.data(),value_bytes,cudaMemcpyHostToDevice,s)!=cudaSuccess)return w.fault(4);
                 apply_input_delta<<<(count+255)/256,256,0,s>>>(w.di.p,w.delta_indices.p,w.delta_values.p,count);
                 if(cudaGetLastError()!=cudaSuccess)return w.fault(5);
             }
         }else{
             // Transfer only the largest *used* DM input row, not 64-player padding.
-            if(cudaMemcpy2DAsync(w.di.p,ib,inputs,ib,in_width*sizeof(double),jobs,cudaMemcpyHostToDevice,s)!=cudaSuccess)return w.fault(4);
+            if(cudaMemcpy2DAsync(w.di.p,ib,pinned?static_cast<const void*>(host+in_at):inputs,pinned?ip:ib,ip,jobs,cudaMemcpyHostToDevice,s)!=cudaSuccess)return w.fault(4);
         }
-        if(cudaMemcpyAsync(w.ds.p,states,sb,cudaMemcpyHostToDevice,s)!=cudaSuccess)return w.fault(4);
+        if(cudaMemcpyAsync(w.ds.p,pinned?static_cast<const void*>(host+rng_at):states,sb,cudaMemcpyHostToDevice,s)!=cudaSuccess)return w.fault(4);
         if(table_work){
             const size_t table_cells=size_t(jobs)*scratch_stride;
             if(table_mask){
-                if(cudaMemcpyAsync(w.table_dirty_device.p,w.table_dirty.data(),size_t(jobs),cudaMemcpyHostToDevice,s)!=cudaSuccess)
+                if(cudaMemcpyAsync(w.table_dirty_device.p,pinned?static_cast<const void*>(host+mask_at):w.table_dirty.data(),size_t(jobs),cudaMemcpyHostToDevice,s)!=cudaSuccess)
                     return w.fault(4);
                 input_bytes+=size_t(jobs);
             }
@@ -391,33 +449,46 @@ int run(bool face,const double* inputs,const int* input_lengths,const uint64_t* 
         if(face)face_kernel<<<blocks,threads,0,s>>>(w.di.p,w.ds.p,jobs,w.face_bytes.p,w.dl.p,w.dnext.p);
         else dm_kernel<<<blocks,threads,0,s>>>(w.di.p,w.ds.p,jobs,w.dm_counts.p,w.dl.p,w.dnext.p,w.dm_scratch.p,scratch_stride,precompute?w.dm_probabilities.p:nullptr);
         if(cudaGetLastError()!=cudaSuccess)return w.fault(5);
-        if(cudaMemcpyAsync(w.sizes.data(),w.dl.p,lb,cudaMemcpyDeviceToHost,s)!=cudaSuccess||
-           cudaMemcpyAsync(w.states.data(),w.dnext.p,sb,cudaMemcpyDeviceToHost,s)!=cudaSuccess)return w.fault(6);
+        if(cudaMemcpyAsync(pinned?static_cast<void*>(host+len_at):w.sizes.data(),w.dl.p,lb,cudaMemcpyDeviceToHost,s)!=cudaSuccess||
+           cudaMemcpyAsync(pinned?static_cast<void*>(host+next_at):w.states.data(),w.dnext.p,sb,cudaMemcpyDeviceToHost,s)!=cudaSuccess)return w.fault(6);
         // FACEIT uses one fixed-size byte row (384 B vs 3072 B for
         // padded doubles). Read metadata and payload in a single stream
         // synchronization; no round-trip just to discover trace lengths.
         const size_t payload_bytes=face?size_t(jobs)*FACE_OUT*sizeof(int8_t):
                                             out_width*sizeof(uint32_t)*jobs;
         if(face){
-            if(cudaMemcpyAsync(w.face_staged.data(),w.face_bytes.p,payload_bytes,cudaMemcpyDeviceToHost,s)!=cudaSuccess)
+            if(cudaMemcpyAsync(pinned?static_cast<void*>(host+out_at):w.face_staged.data(),w.face_bytes.p,payload_bytes,cudaMemcpyDeviceToHost,s)!=cudaSuccess)
                 return w.fault(6);
         }else if(!out_width||out_width>out_stride||
-           cudaMemcpy2DAsync(w.dm_staged.data(),ob,w.dm_counts.p,ob,out_width*sizeof(uint32_t),jobs,cudaMemcpyDeviceToHost,s)!=cudaSuccess){
+           cudaMemcpy2DAsync(pinned?static_cast<void*>(host+out_at):w.dm_staged.data(),pinned?op:ob,w.dm_counts.p,ob,op,jobs,cudaMemcpyDeviceToHost,s)!=cudaSuccess){
             return w.fault(6);
         }
         if(cudaStreamSynchronize(s)!=cudaSuccess)return w.fault(6);
+        if(pinned){
+            std::memcpy(w.sizes.data(),host+len_at,lb);
+            std::memcpy(w.states.data(),host+next_at,sb);
+        }
         for(int i=0;i<jobs;++i){
             double*p=w.staged.data()+size_t(i)*out_stride;
             const int n=w.sizes[i];
             if(face){
                 if(n<13||n>FACE_OUT||(n-6)%7)return w.fault(7);
-                const int8_t* row=w.face_staged.data()+size_t(i)*FACE_OUT;
+                const int8_t* row=pinned?reinterpret_cast<const int8_t*>(host+out_at+size_t(i)*op):w.face_staged.data()+size_t(i)*FACE_OUT;
                 for(int j=0;j<n;++j)p[j]=double(row[j]);
                 if(!validate_face(p,n))return w.fault(7);
             }else{
                 if(n<0||size_t(n)>out_width)return w.fault(7);
-                const uint32_t* row=w.dm_staged.data()+size_t(i)*out_stride;
-                for(int j=0;j<n;++j)p[j]=double(row[j]);
+                if(pinned){
+                    const unsigned char* row=host+out_at+size_t(i)*op;
+                    for(int j=0;j<n;++j){
+                        uint32_t value=0;
+                        std::memcpy(&value,row+size_t(j)*sizeof(value),sizeof(value));
+                        p[j]=double(value);
+                    }
+                }else{
+                    const uint32_t* row=w.dm_staged.data()+size_t(i)*out_stride;
+                    for(int j=0;j<n;++j)p[j]=double(row[j]);
+                }
                 if(!validate_dm(inputs+size_t(i)*in_stride,p,n))return w.fault(7);
             }
             // The public ABI is unchanged: exact doubles and zero tails.
