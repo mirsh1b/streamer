@@ -7,6 +7,18 @@ const TEST_DAYS := 1
 var _mutex := Mutex.new()
 var _progress: Dictionary = {"stage": "population", "done": 0, "total": 0, "rounds": 0}
 var _thread := Thread.new()
+var _cancel_requested := false
+
+func request_cancel() -> void:
+	_mutex.lock()
+	_cancel_requested = true
+	_mutex.unlock()
+
+func cancelled() -> bool:
+	_mutex.lock()
+	var result := _cancel_requested
+	_mutex.unlock()
+	return result
 
 func _report(stage: String, done: int = 0, total: int = 0, rounds: int = 0) -> void:
 	_mutex.lock()
@@ -21,7 +33,7 @@ func progress() -> Dictionary:
 
 # The normal calendar drives both NPC-only modes and ranked rooms. Keep the
 # clock moving forwards: absolute days are shared by contracts and seasons.
-static func generate_new(world: Script, fresh: Dictionary, report: Callable=Callable(), days: int=DAYS, dedicated_coordinator: bool=false) -> Dictionary:
+static func generate_new(world: Script, fresh: Dictionary, report: Callable=Callable(), days: int=DAYS, dedicated_coordinator: bool=false, stop_requested: Callable=Callable()) -> Dictionary:
 	if not DAY_OPTIONS.has(days): return {}
 	if bool(fresh.get("_world_generation_active",false)) or int(fresh.get("day",1))!=1 or not fresh.get("faceit_players",[]).is_empty() or not fresh.get("world_prehistory",{}).is_empty(): return {}
 	var clock: Script=load("res://scripts/career_calendar.gd")
@@ -63,7 +75,9 @@ static func generate_new(world: Script, fresh: Dictionary, report: Callable=Call
 			var completed := int(fresh.get("live_faceit",{}).get("completed_rounds",0))
 			report.call("live_minutes",elapsed,total_minutes,completed)
 	for i in range(days):
-		clock.advance(fresh,1440,true,["you"],null,segment,{},settled)
+		if stop_requested.is_valid() and bool(stop_requested.call()): return {}
+		clock.advance(fresh,1440,true,["you"],null,segment,{},settled,stop_requested)
+		if stop_requested.is_valid() and bool(stop_requested.call()): return {}
 		if int(fresh["day"])!=i+2 or int(calendar["minute"])!=start_minute: return {}
 		var daily: Dictionary=live.state(fresh)
 		print("WORLD HISTORY DAY ",i+1,"/",days," maps=",daily["completed_maps"]," rounds=",daily["completed_rounds"]," ms=",Time.get_ticks_msec()-started)
@@ -77,6 +91,7 @@ static func generate_new(world: Script, fresh: Dictionary, report: Callable=Call
 	if count<=0 or cards.size()!=count or not state.get("recovery_rooms",[]).is_empty(): return {}
 	if report.is_valid(): report.call("archive",0,count,0)
 	for i in range(1,count+1):
+		if i%64==0 and stop_requested.is_valid() and bool(stop_requested.call()): return {}
 		var card: Dictionary=cards.get(str(i),{})
 		if card.get("scoreboard",[]).size()!=10: return {}
 		var owners: Dictionary={}
@@ -101,13 +116,17 @@ static func generate_new(world: Script, fresh: Dictionary, report: Callable=Call
 
 func _generate(world: Script, fresh: Dictionary, days: int) -> Dictionary:
 	Activity.begin_generation_memo()
-	var generated:=generate_new(world,fresh,Callable(self,"_report"),days,true)
+	var generated:=generate_new(world,fresh,Callable(self,"_report"),days,true,Callable(self,"cancelled"))
 	Activity.end_generation_memo()
 	if generated.is_empty(): _report("failed")
 	return generated
 
 func start(world: Script, fresh: Dictionary, days: int=DAYS) -> Error:
 	if not DAY_OPTIONS.has(days): return ERR_INVALID_PARAMETER
+	if _thread.is_started(): return ERR_BUSY
+	_mutex.lock()
+	_cancel_requested = false
+	_mutex.unlock()
 	return _thread.start(Callable(self, "_generate").bind(world, fresh, days))
 
 func running() -> bool:

@@ -39,6 +39,7 @@ var creation_role_picker: OptionButton
 var creation_world_days: int = WorldTask.DAY_OPTIONS[0]
 var selected_slot := 0
 var transitioning := false
+var _menu_closing := false
 var generation_task: WorldTask
 var loading_overlay: Control
 var loading_bar: ProgressBar
@@ -831,6 +832,7 @@ func _hide_loading() -> void:
 func _exit_tree() -> void:
 	# Do not free a live Thread or its private career if the application closes.
 	if generation_task != null:
+		generation_task.request_cancel()
 		generation_task.join()
 		generation_task = null
 	if startup_capture != null:
@@ -853,6 +855,7 @@ func _create_from_input() -> void:
 	_show_loading(nickname, true)
 	await get_tree().process_frame
 	await get_tree().process_frame
+	if _menu_closing: return
 	var dependency_errors := _career_compile_diagnostic(true)
 	if not dependency_errors.is_empty():
 		_load_failed("Не удалось скомпилировать модули карьеры. " + dependency_errors + _recent_script_error())
@@ -873,13 +876,16 @@ func _create_from_input() -> void:
 	_update_loading(generation_task.progress())
 	var generated := generation_task.join()
 	generation_task = null
+	if _menu_closing: return
 	if generated.is_empty():
 		_load_failed("Не удалось создать начальную историю матчей.")
 		return
 	_update_loading({"stage": "save", "done": int(generated["world_prehistory"]["match_count"]), "total": int(generated["world_prehistory"]["match_count"]), "rounds": int(generated["world_prehistory"]["rounds"])})
 	await get_tree().process_frame
 	await get_tree().process_frame
+	if _menu_closing: return
 	var created := await SaveManager.commit_new_slot_cooperative(slot, generated)
+	if _menu_closing: return
 	var creation_error := _stop_startup_capture()
 	transitioning = false
 	if not created:
@@ -903,10 +909,11 @@ func _open_slot(slot: int) -> void:
 	loading_stage.text = "Проверка выбранного сохранения…"
 	await get_tree().process_frame
 	await get_tree().process_frame
+	if _menu_closing: return
 	if slot==1 and SaveManager._has_unimported_legacy():
 		SaveManager.migrate_legacy()
 	await SaveManager.prime_slot_summaries(slot,true)
-	if not is_inside_tree(): return
+	if _menu_closing or not is_inside_tree(): return
 	if not SaveManager.open_slot(slot):
 		transitioning = false
 		_hide_loading()
@@ -934,6 +941,7 @@ func _finish_enter_game() -> void:
 	await get_tree().process_frame
 	# Give the loading label an actual draw before blocking resource compilation.
 	await get_tree().process_frame
+	if _menu_closing: return
 	var dependency_errors := _career_compile_diagnostic(true)
 	if not dependency_errors.is_empty():
 		_load_failed("Не удалось скомпилировать модули карьеры. " + dependency_errors + _recent_script_error())
@@ -964,6 +972,7 @@ func _finish_enter_game() -> void:
 	# process frame is not a completion signal; keep the menu until ready.
 	var deadline := Time.get_ticks_msec()+120000
 	while is_instance_valid(candidate) and not bool(candidate.get("startup_complete")):
+		if _menu_closing: return
 		if bool(candidate.get("startup_finished")) or Time.get_ticks_msec()>=deadline:
 			break
 		await tree.process_frame
@@ -988,6 +997,7 @@ func _finish_enter_game() -> void:
 		while loading_bar.value<100.0:
 			await tree.process_frame
 	await tree.process_frame
+	if _menu_closing: return
 	candidate.show()
 	tree.current_scene = candidate
 	hide()
@@ -1099,6 +1109,22 @@ func _delete_slot(slot: int) -> void:
 	status = "Карьера удалена." if SaveManager.delete_slot(slot) else "Не удалось удалить слот."
 	_show_view("SLOTS")
 
+
+# Stop private unfinished generation; never abandon a checkpoint being written.
+func prepare_close() -> bool:
+	_menu_closing = true
+	transitioning = true
+	if generation_task != null:
+		generation_task.request_cancel()
+		if is_instance_valid(loading_stage): loading_stage.text = "Отмена создания мира…"
+		while generation_task != null and generation_task.running():
+			await get_tree().process_frame
+	if SaveManager.slot_scan_running():
+		if is_instance_valid(loading_stage): loading_stage.text = "Завершение проверки сохранения…"
+		while SaveManager.slot_scan_running():
+			await get_tree().process_frame
+	await SaveManager.flush_queued_saves()
+	return true
 
 func _quit_safely() -> void:
 	var music := get_node_or_null("/root/Soundtrack")
