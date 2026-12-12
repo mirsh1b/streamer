@@ -32,6 +32,8 @@ var _prepared_load: Dictionary = {}
 # The menu worker owns only detached decoded slots. The regular writer is joined first.
 var _slot_scan_thread := Thread.new()
 var _restore_normalize_thread := Thread.new()
+var _restore_active:=false
+var _restore_generation:=0
 var _autosave_thread := Thread.new()
 var _autosave_path := ""
 var _pending_social_snapshot: Dictionary = {}
@@ -143,6 +145,7 @@ func _load_timing(label: String, started: int) -> int:
 # Keep synchronous callers compatible. The graphical startup takes the
 # cooperative route below; both use exactly the same migration stages.
 func load_career() -> Dictionary:
+	if _restore_active: return {}
 	var context:=_prepare_career_restore()
 	if context.is_empty(): return {}
 	var restored:=_with_defaults(context["parsed"])
@@ -155,10 +158,20 @@ func _normalize_owned_for_restore(schema: Script,parsed: Dictionary) -> Dictiona
 	return restored if restored is Dictionary and _readable(restored) else {}
 
 func load_career_cooperative() -> Dictionary:
+	if _restore_active: return {}
+	_restore_active=true
+	_restore_generation+=1
+	var generation:=_restore_generation
+	var original_path:=save_path
+	var original_slot:=active_slot
 	var context:=_prepare_career_restore()
-	if context.is_empty(): return {}
+	if context.is_empty():
+		_restore_active=false
+		return {}
 	var schema:=_dependency(SCHEMA_PATH)
-	if schema==null: return {}
+	if schema==null:
+		_restore_active=false
+		return {}
 	var restored: Dictionary={}
 	# Preload the script on the main thread. The worker exclusively owns
 	# the parsed graph until joined; the loading screen remains responsive.
@@ -169,7 +182,14 @@ func load_career_cooperative() -> Dictionary:
 		if value is Dictionary: restored=value
 	else:
 		restored=_with_defaults(context["parsed"])
-	return _finish_career_restore(context,restored)
+	# A watchdog may return to the menu during normalization. Never let a
+	# cancelled restore publish migrations or checkpoints to a different slot.
+	if generation!=_restore_generation or original_path!=save_path or original_slot!=active_slot:
+		_restore_active=false
+		return {}
+	var finished:=_finish_career_restore(context,restored)
+	_restore_active=false
+	return finished
 
 func _prepare_career_restore() -> Dictionary:
 	var load_started := Time.get_ticks_msec()
@@ -1218,6 +1238,9 @@ func _prepare_primary_load(path: String) -> Dictionary:
 	return {"slot_path":path,"path":path,"signature":signature,"digest":digest,"data":parsed}
 
 func open_slot_for_load(slot: int) -> bool:
+	# A cancelled loader must join its detached world before another one
+	# starts allocating memory or taking ownership of a different slot.
+	while _restore_active: await get_tree().process_frame
 	_prepared_load={}
 	await flush_queued_saves()
 	var path := slot_path(slot)
@@ -1285,6 +1308,7 @@ func latest_slot() -> int:
 
 
 func open_slot(slot: int) -> bool:
+	if _restore_active: return false
 	_prepared_load={}
 	var info := slot_info(slot)
 	if not bool(info.get("occupied", false)) or bool(info.get("damaged", false)):
@@ -1334,6 +1358,7 @@ func create_slot(slot: int, nickname: String, role: String = "ENTRY") -> bool:
 	return generated is Dictionary and not generated.is_empty() and commit_new_slot(slot,generated)
 
 func _prepare_slot_commit(slot: int, fresh: Dictionary) -> bool:
+	if _restore_active: return false
 	var path := slot_path(slot)
 	if path.is_empty() or fresh.is_empty() or not valid_name(str(fresh.get("player_name", ""))) or bool(browser_slot_info(slot).get("occupied", false)):
 		return false
@@ -1372,6 +1397,7 @@ func commit_new_slot_cooperative(slot: int, fresh: Dictionary) -> bool:
 
 
 func delete_slot(slot: int) -> bool:
+	if _restore_active: return false
 	_finish_autosave(true)
 	var path := slot_path(slot)
 	if path.is_empty() or active_slot == slot:
@@ -1403,6 +1429,7 @@ func delete_slot(slot: int) -> bool:
 
 
 func leave_slot() -> void:
+	_restore_generation+=1
 	_prepared_load={}
 	_finish_autosave(true)
 	ColdArchive.clear_cache()
