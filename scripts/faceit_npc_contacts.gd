@@ -167,6 +167,14 @@ static func record(c: Dictionary,result: Dictionary,day: int) -> void:
 					r["status"]="FRIEND"
 					r["cooldown"]=0
 				_store(graph,a,b,r)
+				# Rare invitation to exchange LINK contacts after real ranked games.
+				# The inbox validates current consent, account UIDs and both identities.
+				if day>0 and not bool(c.get("_world_generation_active",false)) and r["status"]=="FRIEND" and int(r["games"])>=6 and int(r["trust"])>=65 and int(r["tension"])<20 and posmod((a+":"+b+":"+str(day)+"/link-intro").hash(),100)<6 and _dict(graph.get(a)).get(b)==r:
+					var first_id := str(_dict(team[i]).get("id",""))
+					var second_id := str(_dict(team[j]).get("id",""))
+					if not first_id.begins_with("npc_alt_") and not second_id.begins_with("npc_alt_"):
+						var inbox=load("res://scripts/link_private_inbox.gd")
+						if inbox!=null: inbox.queue_ranked_intro(c,first_id,a,second_id,b,day)
 	result["ranked_contacts_recorded_v1"]=true
 
 static func index(c: Dictionary) -> Dictionary:

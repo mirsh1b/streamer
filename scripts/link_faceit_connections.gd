@@ -352,6 +352,7 @@ static func change_npc(c: Dictionary, id: String, uid: String, action: String) -
 		if raw.is_read_only(): return false
 		if action=="DISCONNECT":
 			if pro_member(c,id): return false
+			raw.erase("link_reconnect_auto_uid")
 			raw["link_faceit_public_uid"]=""
 			raw.erase("link_faceit_team_auto_uid")
 			raw.erase("link_faceit_private_uid")
@@ -360,12 +361,14 @@ static func change_npc(c: Dictionary, id: String, uid: String, action: String) -
 			cancel_pending(c,id,id,uid)
 			return true
 		if action=="HIDE":
+			raw.erase("link_reconnect_auto_uid")
 			if npc_connected(raw): raw["link_faceit_private_uid"]=uid
 			raw["link_faceit_public_uid"]=""
 			raw.erase("link_faceit_team_auto_uid")
 			return true
 		if action not in ["CONNECT","PUBLISH"] or not eligible(c,id,id,uid): return false
 		if action=="CONNECT":
+			raw.erase("link_reconnect_auto_uid")
 			raw["link_faceit_private_uid"]=uid
 			raw["link_faceit_public_uid"]=""
 			raw.erase("link_faceit_team_auto_uid")
@@ -607,6 +610,49 @@ static func _trusted_link_peer(c: Dictionary,id: String,peer: String,day: int) -
 	var last := int(history.get("last_message_minute",-1))
 	return bool(history.get("reciprocal",false)) and last>=maxi(0,now-30*1440) and last<=now
 
+# Optional private reconnection after replacing a main account. A personal
+# LINK contact can survive the sale, but only the owner may disclose the new UID.
+static func consider_link_reconnect(c: Dictionary,id: String,peer: String,day: int) -> bool:
+	if id=="you" or id==peer or day<1 or bool(c.get("_world_generation_active",false)): return false
+	if posmod((id+":"+peer+":"+str(day)+"/reconnect").hash(),100)>=4: return false
+	var root: Variant=c.get("link_private_inbox")
+	if not root is Dictionary or not root.get("people") is Dictionary: return false
+	var own: Variant=root["people"].get(Identity.uid_for(id))
+	var other: Variant=root["people"].get(Identity.uid_for(peer))
+	if not own is Dictionary or not other is Dictionary: return false
+	if not peer in own.get("contacts",[]) or not id in other.get("contacts",[]): return false
+	if not _trusted_link_peer(c,id,peer,day): return false
+	var recipient := recipient_uid(c,peer)
+	if recipient.is_empty(): return false
+	for p in c.get("faceit_players",[]):
+		if not p is Dictionary or p.get("id")!=id or p.is_read_only(): continue
+		var uid := primary_uid(p)
+		# Do not auto-reveal any ordinary hidden account. Only a genuinely new
+		# primary account with a dated registration or purchase is eligible.
+		var created := int(p.get("link_reconnect_since",0))
+		if p.get("link_reconnect_acquired_uid")!=uid or uid=="faceit_primary_"+id or created<=0 or day-created<2 or day-created>30: return false
+		if p.get("link_primary_auto_disabled_uid")==uid or npc_connected(p): return false
+		var decisions: Variant=p.get("link_primary_disclosure_decisions",{})
+		if not decisions is Dictionary or decisions.get(recipient)==uid: return false
+		# The relationship must have existed before the new account.
+		var before := (created-1)*1440
+		var history: Variant=own.get("dm_threads",{}).get(peer,[])
+		if not history is Array or not history.any(func(row): return row is Dictionary and int(row.get("minute",before))<before and row.get("author_link_uid") in [Identity.uid_for(id),Identity.uid_for(peer)]): return false
+		if not eligible(c,id,id,uid): return false
+		if p.get("link_faceit_private_uid")!=uid:
+			# Never override a previous explicit hide/disconnect or replace
+			# the consent of another account.
+			if not str(p.get("link_faceit_private_uid","")).is_empty(): return false
+			if not decisions.is_empty() or not change_npc(c,id,uid,"CONNECT"): return false
+		elif p.get("link_reconnect_auto_uid")!=uid:
+			# Manually connected or hidden accounts stay private unless
+			# the owner makes an explicit disclosure.
+			return false
+		if not share_npc(c,id,uid,peer,true): return false
+		p["link_reconnect_auto_uid"]=uid
+		return true
+	return false
+
 # Explicit intent only: never infer a disclosure from a generic conversation.
 static func is_primary_request(raw: String) -> bool:
 	var request := raw.strip_edges().to_lower()
@@ -631,7 +677,7 @@ static func consider_primary_request(c: Dictionary,id: String,peer: String,raw: 
 	if recipient.is_empty(): return false
 	for p in c.get("faceit_players",[]):
 		if not p is Dictionary or p.get("id")!=id or p.is_read_only(): continue
-		if not _trusted_friend(p,peer,day) and not _trusted_link_peer(c,id,peer,day): return false
+		if not _trusted_link_peer(c,id,peer,day): return false
 		var uid := primary_uid(p)
 		if uid!=expected_uid or p.get("link_primary_auto_disabled_uid")==uid or not eligible(c,id,id,uid): return false
 		var decisions: Variant=p.get("link_primary_disclosure_decisions",{})

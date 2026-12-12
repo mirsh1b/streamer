@@ -168,6 +168,7 @@ static func cancel(c: Dictionary, owner: String, uid: String) -> bool:
 	return true
 
 static func _install_primary(p: Dictionary, a: Dictionary) -> void:
+	for key in ["link_reconnect_since","link_reconnect_acquired_uid","link_reconnect_auto_uid"]: p.erase(key)
 	# Replacing a primary account must never carry an old public identity link.
 	p["link_faceit_public_uid"]=""
 	p.erase("link_faceit_private_uid")
@@ -260,6 +261,7 @@ static func _take(c: Dictionary, owner: String, a: Dictionary, day: int) -> void
 		s["npc"].erase(other["id"])
 	else:
 		p["faceit_no_account"]=true
+		for key in ["link_reconnect_since","link_reconnect_acquired_uid","link_reconnect_auto_uid"]: p.erase(key)
 		p["link_faceit_public_uid"]=""
 		p.erase("link_faceit_private_uid")
 		p.erase("link_disclosure")
@@ -417,6 +419,12 @@ static func purchase(c: Dictionary,buyer: String,uid: String,day: int,expected_p
 		social["friendship_v2"]=true
 		a["data"]["faceit_social"]=social
 	_give(c,buyer,a)
+	if buyer!="you":
+		var recipient := person(c,buyer)
+		if not recipient.is_empty() and recipient.get("faceit_account_uid")==uid:
+			# The purchase date is not the account's original creation date.
+			recipient["link_reconnect_since"]=day
+			recipient["link_reconnect_acquired_uid"]=uid
 	debit["balance"]=int(debit["balance"])-price
 	debit["faceit_accounts_bought"]=int(debit.get("faceit_accounts_bought",0))+price
 	credit["balance"]=int(credit["balance"])+paid
@@ -464,6 +472,8 @@ static func register_npc(c: Dictionary,p: Dictionary,day: int) -> bool:
 	if not Registration.charge(c,s,owner): return false
 	serials[owner]=serial+1
 	_install_primary(p,{"uid":"faceit_registered_"+owner+"_"+str(serial),"name":name,"created":day,"data":Accounts._fresh()})
+	p["link_reconnect_since"]=day
+	p["link_reconnect_acquired_uid"]=str(p.get("faceit_account_uid",""))
 	s["minted_elo"]=int(s.get("minted_elo",0))+Accounts.START_ELO
 	return true
 

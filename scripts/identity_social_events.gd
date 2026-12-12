@@ -201,7 +201,7 @@ static func _indexed_messages(thread: Variant,feed: Variant,peer: String,now: in
 # A receipt is not a friendship, and no contact list or hidden owner data
 # is consulted. Counts cover retained, authenticated messages only.
 static func exchange_summary(owner: String,peer: String,own: Dictionary,other: Dictionary,now: int) -> Dictionary:
-	var result := {"sent_read":0,"received_read":0,"last_message_minute":-1,"reciprocal":false}
+	var result := {"sent_read":0,"received_read":0,"last_message_minute":-1,"reciprocal":false,"last_positive_sent":-1,"last_positive_received":-1}
 	if owner==peer or own.get("owner_uid")!=Identity.uid_for(owner) or other.get("owner_uid")!=Identity.uid_for(peer): return result
 	if Identity.uid_for(owner).is_empty() or Identity.uid_for(peer).is_empty(): return result
 	var own_threads: Variant=own.get("dm_threads")
@@ -221,5 +221,10 @@ static func exchange_summary(owner: String,peer: String,own: Dictionary,other: D
 		var field := "sent_read" if outgoing else "received_read"
 		result[field]=int(result[field])+1
 		result["last_message_minute"]=maxi(int(result["last_message_minute"]),int(fact["minute"]))
+		# Only actual, paired, read, ordinary exchanges can develop personal
+		# trust. Competitive requests, insults and apologies are not rewards.
+		if not row.has("action") and not mirror.has("action") and not bool(row.get("recall",false)) and not bool(mirror.get("recall",false)) and not str(row.get("topic","")) in ["INSULT","APOLOGY","PLAY","FRIEND"]:
+			var positive_field := "last_positive_sent" if outgoing else "last_positive_received"
+			result[positive_field]=maxi(int(result[positive_field]),int(fact["minute"]))
 	result["reciprocal"]=int(result["sent_read"])>0 and int(result["received_read"])>0
 	return result

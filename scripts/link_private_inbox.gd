@@ -13,6 +13,9 @@ const Lookup = preload("res://scripts/roster_lookup.gd")
 const Respect = preload("res://scripts/player_respect.gd")
 const KEY := "link_private_inbox"
 const VERSION := 1
+const INTRO_KEY := "link_ranked_intro_v1"
+const INTRO_LIMIT := 32
+const CONTACT_LIMIT := 120
 
 static func person(c: Dictionary,id: String,include_retired: bool=false) -> Dictionary:
 	if Identity.uid_for(id).is_empty() or id=="you": return {}
@@ -296,8 +299,125 @@ static func _disclosure_read_status(c: Dictionary,recipient: String,subject: Str
 	var status := presence(c,recipient)
 	return "READ" if status in ["ONLINE","PARTY","QUEUED FOR FACEIT"] else "WAIT"
 
+# A suggestion is not a contact or a disclosure. It expires rather than
+# identifying a different owner when an account is sold before delivery.
+static func _intro_valid(c: Dictionary,id: String,uid: String) -> bool:
+	var p := person(c,id)
+	return not p.is_empty() and not uid.is_empty() and not id.begins_with("npc_alt_") and LinkConsent.primary_uid(p)==uid and LinkConsent.npc_connected(p) and LinkConsent.eligible(c,id,id,uid)
+
+static func queue_ranked_intro(c: Dictionary,a: String,a_uid: String,b: String,b_uid: String,day: int) -> void:
+	if day<1 or int(c.get("day",0))!=day or a==b or a=="you" or b=="you" or c.is_read_only(): return
+	if bool(c.get("_world_generation_active",false)) or Identity.uid_for(a).is_empty() or Identity.uid_for(b).is_empty(): return
+	# Avoid constructing inboxes on matchmaking or merely viewing a profile.
+	var sa := existing_state(c,a)
+	var sb := existing_state(c,b)
+	if b in sa.get("contacts",[]) or a in sb.get("contacts",[]) or sa.get("dm_threads",{}).has(b) or sb.get("dm_threads",{}).has(a): return
+	if LinkConsent._link_restricted(c,a,b): return
+	var pending: Variant=c.get(INTRO_KEY,{})
+	if not pending is Dictionary or pending.is_read_only(): return
+	var key := JSON.stringify([a,b] if a<b else [b,a]).sha256_text()
+	if pending.has(key) or pending.size()>=INTRO_LIMIT: return
+	if not _intro_valid(c,a,a_uid) or not _intro_valid(c,b,b_uid): return
+	var sender := a if posmod((key+str(day)).hash(),2)==0 else b
+	pending[key]={"a":a,"b":b,"a_uid":a_uid,"b_uid":b_uid,"sender":sender,"day":day,"expires":day+3}
+	c[INTRO_KEY]=pending
+
+static func _tick_ranked_intro(c: Dictionary) -> bool:
+	var pending: Variant=c.get(INTRO_KEY)
+	if not pending is Dictionary or pending.is_empty() or bool(c.get("_world_generation_active",false)): return false
+	var now := Dialogue.minute(c)
+	var day := int(c.get("day",1))
+	var hour := floori(float(now)/60.0)
+	if hour<=int(c.get("link_ranked_intro_hour",-1)): return false
+	c["link_ranked_intro_hour"]=hour
+	# At most one successful introduction per hour, two candidates inspected.
+	# Waiting and expiration never fabricate a message from either participant.
+	var changed := false
+	var keys: Array=pending.keys()
+	for key in keys:
+		var candidate: Variant=pending[key]
+		if not candidate is Dictionary or day>=int(candidate.get("expires",0)):
+			pending.erase(key)
+			changed=true
+	if pending.is_empty(): return changed
+	keys=pending.keys()
+	var cursor := posmod(int(c.get("link_ranked_intro_cursor",0)),keys.size())
+	for i in range(mini(2,keys.size())):
+		var key: String=str(keys[(cursor+i)%keys.size()])
+		c["link_ranked_intro_cursor"]=(cursor+i+1)%keys.size()
+		if not pending.has(key): continue
+		var candidate: Dictionary=pending[key]
+		var a := str(candidate.get("a",""))
+		var b := str(candidate.get("b",""))
+		var owner := str(candidate.get("sender",""))
+		if owner not in [a,b] or owner=="you" or a==b or b=="you" or a=="you" or LinkConsent._link_restricted(c,a,b):
+			pending.erase(key)
+			changed=true
+			continue
+		var peer := b if owner==a else a
+		var own := existing_state(c,owner)
+		var other := existing_state(c,peer)
+		if peer in own.get("contacts",[]) or owner in other.get("contacts",[]) or own.get("dm_threads",{}).has(peer) or other.get("dm_threads",{}).has(owner):
+			pending.erase(key)
+			changed=true
+			continue
+		if not _intro_valid(c,a,str(candidate.get("a_uid",""))) or not _intro_valid(c,b,str(candidate.get("b_uid",""))):
+			pending.erase(key)
+			changed=true
+			continue
+		if now-int(own.get("last_ranked_intro",-10080))<10080 or now-int(other.get("last_ranked_intro",-10080))<10080: continue
+		if own.get("contacts",[]).size()>=CONTACT_LIMIT or other.get("contacts",[]).size()>=CONTACT_LIMIT: continue
+		if presence(c,owner)!="ONLINE" or presence(c,peer)!="ONLINE": continue
+		var messages := ["Привет! Хорошо сыграли, давай оставаться на связи в LINK.","Привет, приятно было играть вместе. Будем на связи?","Привет! Давай общаться здесь, даже когда не играем."]
+		var line: String=messages[posmod((key+str(day)).hash(),messages.size())]
+		if send(c,peer,line,owner):
+			var sent := existing_state(c,owner)
+			var received := existing_state(c,peer)
+			if not sent.is_empty(): sent["last_ranked_intro"]=now
+			if not received.is_empty(): received["last_ranked_intro"]=now
+			pending.erase(key)
+			return true
+	return changed
+
+# Advance personal trust only when both sides have a new positive, paired
+# read message. Repeated reads and old messages cannot manufacture trust.
+static func _grow_link_trust(c: Dictionary,owner: String,peer: String,now: int) -> bool:
+	if owner=="you" or owner==peer or LinkConsent._link_restricted(c,owner,peer): return false
+	var own := existing_state(c,owner)
+	var other := existing_state(c,peer)
+	if own.is_empty() or other.is_empty(): return false
+	var history := SocialEvents.exchange_summary(owner,peer,own,other,now)
+	var evidence := mini(int(history.get("last_positive_sent",-1)),int(history.get("last_positive_received",-1)))
+	if evidence<maxi(0,now-7*1440) or not bool(history.get("reciprocal",false)): return false
+	var day := floori(float(now)/1440.0)+1
+	var changed := false
+	for pair in [[own,peer],[other,owner]]:
+		var s: Dictionary=pair[0]
+		var id := str(pair[1])
+		var bond := Dialogue.bond(s,id)
+		if int(bond.get("last_link_trust_day",-1))>=day or int(bond.get("last_link_trust_minute",-1))>=evidence: continue
+		if int(bond.get("tension",0))>=35 or now<int(bond.get("silence_until",-1)): continue
+		bond["trust"]=mini(100,int(bond.get("trust",40))+3)
+		bond["last_link_trust_day"]=day
+		bond["last_link_trust_minute"]=evidence
+		changed=true
+	return changed
+
+# A real NPC may save a known person after a reciprocal read exchange.
+# The human address book is never written by the autonomous policy.
+static func _save_known_npc_contact(c: Dictionary,s: Dictionary,owner: String,peer: String,now: int) -> bool:
+	if owner=="you" or owner==peer or peer in s.get("contacts",[]) or s.get("contacts",[]).size()>=CONTACT_LIMIT: return false
+	if now-int(s.get("last_auto_contact",-1440))<1440 or LinkConsent._link_restricted(c,owner,peer): return false
+	var bond: Variant=s.get("bonds",{}).get(peer,{})
+	if not bond is Dictionary or int(bond.get("trust",40))<55 or int(bond.get("tension",0))>=30: return false
+	if now<int(bond.get("silence_until",-1)) or not reciprocal(c,owner,peer): return false
+	if not set_contact(c,peer,true,owner): return false
+	s["last_auto_contact"]=now
+	return true
+
 static func tick(c: Dictionary) -> bool:
-	var changed := DisclosureMemory.process_pending(c,Dialogue.minute(c),func(recipient: String,subject: String) -> String: return _disclosure_read_status(c,recipient,subject))
+	var changed := _tick_ranked_intro(c)
+	changed=DisclosureMemory.process_pending(c,Dialogue.minute(c),func(recipient: String,subject: String) -> String: return _disclosure_read_status(c,recipient,subject)) or changed
 	var root: Variant=c.get(KEY)
 	if not root is Dictionary or root.get("version")!=VERSION or not root.get("people") is Dictionary: return changed
 	if not root.get("pending_owners") is Array: root["pending_owners"]=[]
@@ -405,6 +525,9 @@ static func _initiative(c: Dictionary,root: Dictionary) -> bool:
 					visible.append(serial)
 					if visible.size()>=int(attention.budget(status,personality)): break
 			if not visible.is_empty() and mark_visible(c,peer,visible,owner): root["last_private_read"]=now
+		if status=="ONLINE" and _grow_link_trust(c,owner,peer,now): return true
+		if status=="ONLINE" and _save_known_npc_contact(c,s,owner,peer,now): return true
+		if status=="ONLINE" and peer in s.get("contacts",[]) and LinkConsent.consider_link_reconnect(c,owner,peer,int(c.get("day",1))): return true
 		if now-int(s.get("last_private_initiative",-10000))<10080: continue
 		if not reciprocal(c,owner,peer): continue
 		var history: Array=s["dm_threads"].get(peer,[])

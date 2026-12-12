@@ -38,19 +38,22 @@ static func plan_status(row: Dictionary,day: int,minute: int) -> String:
 	if day>int(plan["day"]) or (day==int(plan["day"]) and minute>=PLAN_END): return "MISSED"
 	return "PENDING"
 
-static func _can_found(ids: Array,people: Dictionary,groups: Dictionary,day: int) -> bool:
+static func _can_found(c: Dictionary,ids: Array,people: Dictionary,groups: Dictionary,day: int) -> bool:
 	if ids.size()<2 or ids.size()>3: return false
 	for id in ids:
-		var a: Dictionary=people[id]
+		if not people.has(id) or day<1: return false
 		var count := 0
 		for group in groups.values():
 			if npc_group(group) and id in group["members"]: count+=1
 		if count>=MAX_MEMBER_GROUPS: return false
+		var inbox=load("res://scripts/link_private_inbox.gd")
+		var own: Dictionary=inbox.existing_state(c,str(id))
+		if own.is_empty(): return false
 		for other in ids:
 			if id==other: continue
-			var b: Dictionary=people[other]
-			var rel := Parties.bond(a,b)
-			if int(rel["games"])<3 or not Parties.can_group(a,b,day,rel) or not Parties.compatible(a,b,rel): return false
+			if not other in own.get("contacts",[]) or not inbox.reciprocal(c,str(id),str(other)): return false
+			var rel: Variant=own.get("bonds",{}).get(other,{})
+			if not rel is Dictionary or int(rel.get("trust",40))<55 or int(rel.get("tension",0))>=30 or load("res://scripts/link_faceit_connections.gd")._link_restricted(c,str(id),str(other)): return false
 	return true
 
 static func _invite(c: Dictionary,s: Dictionary,row: Dictionary,ids: Array,day: int) -> void:
@@ -78,7 +81,11 @@ static func observe(c: Dictionary,s: Dictionary,match_id: String,result: Diction
 		s["last_group_prune"]=day
 		for key in groups.keys():
 			var row: Dictionary=groups[key]
-			if npc_group(row) and not bool(row.get("player_member",false)) and not pending(c,row) and day-int(row.get("last_played",day))>INACTIVE_DAYS:
+			var chat: Array=s["history"].get(key,[])
+			var recent: Dictionary=chat.back() if not chat.is_empty() and chat.back() is Dictionary else {}
+			var last_chat_day := 1+floori(float(recent.get("at",0))/1440.0)
+			var last_activity := maxi(last_chat_day,int(row.get("last_played",row.get("created",day))))
+			if npc_group(row) and not bool(row.get("player_member",false)) and not pending(c,row) and day-last_activity>INACTIVE_DAYS:
 				groups.erase(key)
 				s["history"].erase(key)
 				s["last_npc"].erase(key)
@@ -117,7 +124,7 @@ static func observe(c: Dictionary,s: Dictionary,match_id: String,result: Diction
 				found_count=0
 				for row in groups.values():
 					if npc_group(row): found_count+=1
-			if found_count>=MAX_NPC_GROUPS or not _can_found(ids,people,groups,day): continue
+			if found_count>=MAX_NPC_GROUPS or not _can_found(c,ids,people,groups,day): continue
 			var candidates: Array=[]
 			for id in ids: candidates.append(score_rows[id])
 			var host := str(Voice.select_author(candidates,match_id+"/host")["id"])
@@ -130,11 +137,18 @@ static func observe(c: Dictionary,s: Dictionary,match_id: String,result: Diction
 		if includes_player: _invite(c,s,group,ids,day)
 		var plan: Dictionary=group.get("plan",{})
 		var status := plan_status(group,day,minute)
-		if status=="PENDING" and day==int(plan["day"]) and minute>=PLAN_START and minute<PLAN_END:
+		var stamp: Dictionary=result.get("lobby",{}).get("_identity_at_start",{})
+		var current_uids := {}
+		for id in ids:
+			var account: Variant=stamp.get(id,{})
+			if account is Dictionary and account.get("slot")==id and account.get("owner_id")==id and account.get("operator_id")==id and not str(account.get("account_uid","")).is_empty():
+				current_uids[id]=account["account_uid"]
+		if status=="PENDING" and day==int(plan["day"]) and minute>=PLAN_START and minute<PLAN_END and current_uids.size()==ids.size() and plan.get("account_uids",{})==current_uids:
 			plan["status"]="PLAYED"
 			plan["match_id"]=match_id
 			group["played_sessions"]=int(group.get("played_sessions",0))+1
-		elif status in ["NONE","MISSED","PLAYED"] and day>=int(plan.get("day",0))+2 and posmod((match_id+key+"/plan").hash(),100)<35 and _can_found(ids,people,{},day):
+		elif status in ["NONE","MISSED","PLAYED"] and day>=int(plan.get("day",0))+2 and posmod((match_id+key+"/plan").hash(),100)<35 and _can_found(c,ids,people,{},day):
 			# A proposed evening window is a preference, not a reservation.
 			# Matchmaking still applies availability, Elo, reputation and consent.
-			group["plan"]={"day":day+1,"status":"PENDING","created_match":match_id}
+			if current_uids.size()==ids.size():
+				group["plan"]={"day":day+1,"status":"PENDING","created_match":match_id,"account_uids":current_uids}
