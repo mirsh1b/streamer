@@ -1,6 +1,12 @@
 name: Portable native CPU validation
 on:
   workflow_dispatch:
+    inputs:
+      optimization:
+        description: "CPU build to compare (all runs three independent variants)"
+        type: choice
+        options: [portable, lto, pgo, all]
+        default: portable
 permissions:
   contents: read
 
@@ -16,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        optimization: [portable, pgo]
+        optimization: ${{ fromJSON(inputs.optimization == 'all' && '["portable","lto","pgo"]' || format('["{0}"]', inputs.optimization)) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4

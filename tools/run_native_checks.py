@@ -53,6 +53,7 @@ def main():
         run("native_ranked_exact_test", "PASS native module absent", True)
         for test, marker in TESTS:
             run(test, marker)
+        run("npc_party_balance_exact_test", "PASS exact 2400 party balance cases", scalar=True)
         run("native_round_exact_test", "PASS exact native complete combat", scalar=True)
     print("PASS all integrated native and GDScript fallback checks")
 

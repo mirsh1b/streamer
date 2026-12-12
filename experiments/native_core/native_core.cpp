@@ -6,6 +6,7 @@
 #include <limits>
 #include <string>
 #include <vector>
+#include "cpu_dispatch.inc"
 
 namespace {
 using V=GDExtensionVariantType;
@@ -41,20 +42,81 @@ uint32_t append_hash(uint32_t h,const std::string&s){for(unsigned char c:s)h=h*3
 uint32_t mix(uint32_t x){x=(x^(x>>16))*0x45d9f3bu;x=(x^(x>>16))*0x45d9f3bu;return x^(x>>16);}
 int roll(uint32_t h,const std::string&s,int mod){return int(mix(append_hash(h,s))%uint32_t(mod));}
 // 0: Exact exhaustive 5v5 balancing, preserving original mask traversal and ties.
+// Candidate masks are compact, and every candidate adds selected weights in
+// the original index order. SIMD lanes are independent candidates, not a
+// horizontal sum; therefore floating-point rounding and tie order are kept.
+int balance_scalar(const uint16_t *masks,size_t count,const double *weights,int nr,double fixed,double total) {
+    double best=std::numeric_limits<double>::infinity();int chosen=-1;
+    for(size_t i=0;i<count;++i) {
+        double sum=fixed;const unsigned mask=masks[i];
+        for(int j=0;j<nr;++j)if(mask&(1u<<j))sum+=weights[j];
+        const double gap=std::abs(2.0*sum-total);
+        if(gap<best){best=gap;chosen=int(mask);}
+    }
+    return chosen;
+}
+#if (defined(__GNUC__) || defined(__clang__)) && defined(__x86_64__)
+__attribute__((target("avx2"),noinline))
+int balance_avx2(const uint16_t *masks,size_t count,const double *weights,int nr,double fixed,double total) {
+    double best=std::numeric_limits<double>::infinity();int chosen=-1;
+    const auto zero=_mm256_setzero_si256();
+    const auto abs_mask=_mm256_castsi256_pd(_mm256_set1_epi64x(INT64_C(0x7fffffffffffffff)));
+    const auto total_v=_mm256_set1_pd(total);
+    const auto twice=_mm256_set1_pd(2.0);
+    size_t i=0;
+    for(;count-i>=4;i+=4) {
+        const auto mask=_mm256_set_epi64x(masks[i+3],masks[i+2],masks[i+1],masks[i]);
+        auto sum=_mm256_set1_pd(fixed);
+        for(int j=0;j<nr;++j) {
+            const auto bit=_mm256_set1_epi64x(INT64_C(1)<<j);
+            const auto absent=_mm256_cmpeq_epi64(_mm256_and_si256(mask,bit),zero);
+            const auto added=_mm256_add_pd(sum,_mm256_set1_pd(weights[j]));
+            // Unselected values leave the original accumulator untouched.
+            sum=_mm256_blendv_pd(added,sum,_mm256_castsi256_pd(absent));
+        }
+        const auto gap=_mm256_and_pd(_mm256_sub_pd(_mm256_mul_pd(twice,sum),total_v),abs_mask);
+        alignas(32) double gaps[4];
+        _mm256_store_pd(gaps,gap);
+        for(size_t lane=0;lane<4;++lane)if(gaps[lane]<best){best=gaps[lane];chosen=masks[i+lane];}
+    }
+    for(;i<count;++i) {
+        double sum=fixed;const unsigned mask=masks[i];
+        for(int j=0;j<nr;++j)if(mask&(1u<<j))sum+=weights[j];
+        const double gap=std::abs(2.0*sum-total);
+        if(gap<best){best=gap;chosen=int(mask);}
+    }
+    return chosen;
+}
+#endif
 bool balance(const double *p,int64_t n,std::vector<double>&out){
     if(n!=20)return false;
-    int fixed[10],rest[10],nf=0,nr=0;double total=0;
-    for(int i=0;i<10;++i){if(!std::isfinite(p[i])||std::abs(p[i])>1e12||!flag(p[10+i]))return false;total+=p[i];if(p[10+i])fixed[nf++]=i;else rest[nr++]=i;}
-    if(nf>5)return false;
-    double best=std::numeric_limits<double>::infinity();int chosen=-1;
-    for(int mask=0;mask<(1<<nr);++mask){
-        int count=nf;for(int j=0;j<nr;++j)count+=(mask>>j)&1;
-        if(count!=5)continue;
-        double sum=0;for(int j=0;j<nf;++j)sum+=p[fixed[j]];
-        for(int j=0;j<nr;++j)if(mask&(1<<j))sum+=p[rest[j]];
-        double gap=std::abs(2.0*sum-total);
-        if(gap<best){best=gap;chosen=mask;}
+    int fixed[10],rest[10],nf=0,nr=0;double total=0,fixed_sum=0;
+    double weights[10];
+    for(int i=0;i<10;++i){
+        if(!std::isfinite(p[i])||std::abs(p[i])>1e12||!flag(p[10+i]))return false;
+        total+=p[i];
+        if(p[10+i]){fixed[nf++]=i;fixed_sum+=p[i];}
+        else {rest[nr]=i;weights[nr++]=p[i];}
     }
+    if(nf>5)return false;
+    // Enumerate only masks with the required number of free players, in
+    // ascending order. C(10,5)=252 is the maximum; no heap or sorting.
+    std::array<uint16_t,252> masks;
+    size_t count=0;const unsigned end=1u<<nr;
+    unsigned mask=(1u<<(5-nf))-1u;
+    while(mask<end) {
+        masks[count++]=static_cast<uint16_t>(mask);
+        if(mask==0)break;
+        const unsigned low=mask&(0u-mask),next=mask+low;
+        mask=next|(((next^mask)>>2)/low);
+    }
+    int chosen;
+#if (defined(__GNUC__) || defined(__clang__)) && defined(__x86_64__)
+    static const bool avx2=nr_cpu::avx2_enabled();
+    if(avx2&&count>=32)chosen=balance_avx2(masks.data(),count,weights,nr,fixed_sum,total);
+    else
+#endif
+    chosen=balance_scalar(masks.data(),count,weights,nr,fixed_sum,total);
     if(chosen<0)return false;
     for(int j=0;j<nf;++j)out.push_back(fixed[j]);
     for(int j=0;j<nr;++j)if(chosen&(1<<j))out.push_back(rest[j]);
@@ -106,7 +168,7 @@ bool motivation(const double*p,int64_t n,std::vector<double>&out){
 bool powers(const double*p,int64_t n,std::vector<double>&out){
     if(n<29||n%29)return false;
     for(int64_t i=0;i<n;i+=29){const double*t=p+i;
-        for(int j=0;j<29;++j)if(!std::isfinite(t[j])||std::abs(t[j])>1e12)return false;
+        if(!nr_cpu::bounded(t,29,1e12))return false;
         if(!flag(t[23])||!integer(t[24],0,100)||!flag(t[25])||!flag(t[26])||!integer(t[27],0,3)||!integer(t[28],0,10000))return false;
         double value=t[0]+t[18]+t[19]+t[20]+t[1]+t[21]+t[22]*5.0;
         value+=t[2];value+=t[23]?5.0:0.0;value+=t[24]*2.0;
@@ -167,7 +229,7 @@ bool daily_profile(const double*p,int64_t n,std::vector<double>&out){
 // learning and weights are taken from the unchanged GDScript ledger.
 bool growth(const double*p,int64_t n,std::vector<double>&out){
     if(n<8||(n-5)%3)return false;
-    for(int64_t i=0;i<n;++i)if(!std::isfinite(p[i])||std::abs(p[i])>1e9)return false;
+    if(!nr_cpu::bounded(p,static_cast<size_t>(n),1e9))return false;
     if(p[0]<=0||p[1]<0||p[2]<0||p[3]<0||p[4]<0)return false;
     for(int64_t i=5;i<n;i+=3){double old=p[i],ceiling=p[i+1],weight=p[i+2];
         if(weight<=0){out.push_back(old);continue;}
@@ -182,7 +244,11 @@ void call_compute(void*,GDExtensionClassInstancePtr,const GDExtensionConstVarian
     if(argc!=2||type(args[0])!=INT||type(args[1])!=F64){finish();return;}
     int64_t op=0;to_type(INT)(&op,const_cast<void*>(args[0]));Value data(F64,args[1]);auto n=size(data.ptr());
     if(n<=0||n>1000000||op<0||op>5){finish();return;}
-    const double*p=f_index(data.ptr(),0);std::vector<double>out;out.reserve(size_t(n/2+10));
+    const double*p=f_index(data.ptr(),0);std::vector<double>out;
+    // Reserve the actual output shape; daily profiles expand 6 inputs to 10
+    // values, whereas power and growth shrink. Avoid repeated growth/copies.
+    const int64_t capacity=op==0?10:op==1?(n-2)/4:op==2?(n-1)/2:op==3?n/29:op==4?(n/6)*10:(n-5)/3;
+    if(capacity>0)out.reserve(static_cast<size_t>(capacity));
     bool ok=op==0?balance(p,n,out):op==1?ranked(p,n,out):op==2?motivation(p,n,out):op==3?powers(p,n,out):op==4?daily_profile(p,n,out):growth(p,n,out);
     if(ok&&!out.empty()&&resize(result.ptr(),int64_t(out.size())))std::copy(out.begin(),out.end(),f_write(result.ptr(),0));
     finish();

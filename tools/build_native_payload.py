@@ -64,7 +64,10 @@ def main():
         flags = ["-O3", "-std=c++17", "-march=x86-64", "-mtune=generic", "-shared", "-fno-fast-math", "-ffp-contract=off", "-Wall", "-Wextra", "-Werror", "-I", str(temp)]
         flags += ["-static", "-static-libgcc", "-static-libstdc++"] if args.platform == "Windows" else ["-fPIC"]
         if args.lto: flags.append("-flto")
-        manifest = {"engine": engine, "platform": args.platform, "cache_key": cache_key, "module_keys": module_keys}
+        manifest = {"engine": engine, "platform": args.platform, "cache_key": cache_key, "module_keys": module_keys,
+                    "optimization": "release-lto" if args.lto else "release",
+                    "cpu_baseline": "x86-64", "cpu_dispatch": "runtime-avx2-or-scalar",
+                    "floating_point": "strict-no-contract"}
         payloads = {}
         for name in ("core", "round"):
             binary = temp / (name + (".dll" if args.platform == "Windows" else ".so"))
