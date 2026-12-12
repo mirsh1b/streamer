@@ -80,11 +80,22 @@ var vsync_toggle: CheckButton
 var volume_slider: HSlider
 
 
+func _dispatch_compute_benchmark() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.size()!=3 or args[0]!="--ftl-benchmark" or not args[1] in ["cpu","cuda"] or not args[2].is_absolute_path():
+		push_error("Benchmark startup: invalid headless arguments")
+		get_tree().quit(2)
+		return
+	var status := get_tree().change_scene_to_file("res://scenes/compute_benchmark.tscn")
+	if status!=OK:
+		push_error("Benchmark startup: cannot load packaged benchmark scene: "+error_string(status))
+		get_tree().quit(2)
+
 func _ready() -> void:
-	# A benchmark must never start career discovery or migration, even if an
-	# export template ignores a command-line scene override.
+	# Exported release binaries cannot override the main scene via --scene.
+	# Dispatch before any menu initialization or career discovery.
 	if DisplayServer.get_name()=="headless" and "--ftl-benchmark" in OS.get_cmdline_user_args():
-		get_tree().change_scene_to_file.call_deferred("res://scenes/compute_benchmark.tscn")
+		_dispatch_compute_benchmark.call_deferred()
 		return
 	# Apply the fixed 75% interface density before attaching any visible controls.
 	# This keeps the boot notice and the finished menu on the same first-frame scale.
