@@ -77,6 +77,8 @@ static func style_tab(button: Button,selected: bool) -> void:
 		normal.shadow_color=Color(Hub.ORANGE,0.12)
 		normal.shadow_size=3
 	button.add_theme_stylebox_override("normal",normal)
+	button.add_theme_stylebox_override("pressed",normal if selected else Hub.surface(Color("#4c3021"),Hub.ORANGE,5))
+	button.add_theme_color_override("font_pressed_color",Hub.ORANGE if selected else Hub.WHITE)
 	button.add_theme_color_override("font_color",Hub.ORANGE if selected else Hub.WHITE)
 	button.add_theme_color_override("font_focus_color",Hub.ORANGE if selected else Hub.WHITE)
 

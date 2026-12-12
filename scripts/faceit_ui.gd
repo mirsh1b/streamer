@@ -3178,8 +3178,8 @@ static func role_card(ui, parent: Control, p: Dictionary, editable: bool, compac
 		role_panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		var shell := StyleBoxFlat.new()
 		var training_view: bool=str(ui.active_page)=="TRAINING" and not ui.faceit_workspace
-		shell.bg_color=(Color("#1c3650") if is_preferred else Color("#14243a")) if training_view else (Color("#202020") if is_preferred else Color("#1b1b1b"))
-		shell.border_color=(Color("#79bdff") if is_preferred else Color("#304b66")) if training_view else (Color(tint.r,tint.g,tint.b,0.40) if is_preferred else Color("#343434"))
+		shell.bg_color=(Color("#39291e") if is_preferred else Color("#27202b")) if training_view else (Color("#202020") if is_preferred else Color("#1b1b1b"))
+		shell.border_color=(Color("#ff922f") if is_preferred else Color("#514052")) if training_view else (Color(tint.r,tint.g,tint.b,0.40) if is_preferred else Color("#343434"))
 		shell.set_border_width_all(1)
 		shell.set_corner_radius_all(8)
 		shell.content_margin_left=9
@@ -3574,8 +3574,8 @@ static func _attribute_group(ui,parent: Control,state: Dictionary,group: String)
 		var label: Label=ui._label(str(Attributes.LABELS.get(key,key)),12,WHITE,false)
 		label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		line.add_child(label)
-		line.add_child(ui._label("%.1f"%float(values[key]),12,Color("#a9d8ff") if str(ui.active_page)=="TRAINING" and not ui.faceit_workspace else GREEN,true))
-		var meter: ProgressBar=ui._progress(float(values[key]),Color("#79bdff") if str(ui.active_page)=="TRAINING" and not ui.faceit_workspace else GREEN)
+		line.add_child(ui._label("%.1f"%float(values[key]),12,Color("#ffd27a") if str(ui.active_page)=="TRAINING" and not ui.faceit_workspace else GREEN,true))
+		var meter: ProgressBar=ui._progress(float(values[key]),Color("#ff922f") if str(ui.active_page)=="TRAINING" and not ui.faceit_workspace else GREEN)
 		meter.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		meter.custom_minimum_size.x=45
 		line.add_child(meter)
@@ -4002,7 +4002,7 @@ static func condition_card(ui, parent: Control, profile: Dictionary, editable: b
 		readings.add_theme_constant_override("v_separation",6)
 		card.add_child(readings)
 		var ru: bool=ui.ui_language=="ru"
-		for item in [[("БАЗОВЫЙ OVR" if ru else "BASE OVR"),"%.1f"%base,Color("#79bdff")],[("ГОТОВНОСТЬ" if ru else "READINESS"),"%.1f"%effective,Color("#79bdff")],[("ВЛИЯНИЕ ФОРМЫ" if ru else "FORM EFFECT"),"%+.1f"%modifier,GREEN if modifier>=0.0 else RED]]:
+		for item in [[("БАЗОВЫЙ OVR" if ru else "BASE OVR"),"%.1f"%base,Color("#ff922f")],[("ГОТОВНОСТЬ" if ru else "READINESS"),"%.1f"%effective,Color("#b39aff")],[("ВЛИЯНИЕ ФОРМЫ" if ru else "FORM EFFECT"),"%+.1f"%modifier,GREEN if modifier>=0.0 else RED]]:
 			var tile: VBoxContainer=ui._card(readings,"","",0)
 			tile.add_theme_constant_override("separation",3)
 			var padding := tile.get_parent() as MarginContainer
