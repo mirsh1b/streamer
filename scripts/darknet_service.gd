@@ -608,6 +608,14 @@ static func helper_share(offer: Dictionary,price: int=-1) -> int:
 	var version:=int(offer.get("tariff_version",Terms.LEGACY_TARIFF_VERSION)) if offer.has("accepted") else order_tariff_version(offer)
 	return Ledger.share(gross-Terms.fee(gross,version),true)
 
+# A preview never changes the contract or credits a wallet. Keep the same
+# rounding, fee and refund calculations as the real settlement.
+static func duo_payment(contract: Dictionary,achieved: int,completed: bool,banned: bool=false,paired: bool=true) -> Dictionary:
+	var settlement:=Terms.settlement(contract,achieved,completed,banned)
+	var net:=int(settlement["paid"])
+	var share:=Ledger.share(net,paired)
+	return {"lead":net-share,"helper":share,"fee":int(settlement["fee"]),"refund":int(settlement["refund"]),"escrow":maxi(0,int(contract.get("escrow",0)))}
+
 static func helper_has_started(c: Dictionary,active: Dictionary) -> bool:
 	if int(active.get("completed_maps",0))>0 or int(active.get("ready_day",0))>0: return true
 	var loan:=loan_account(c,active,"you")
@@ -679,7 +687,7 @@ static func add_helper(c: Dictionary,id: String) -> bool:
 		Duo.remember_decision(active,owner,day,"DECLINED")
 		return false
 	var needed:=Policy.estimated_maps(active,player_claimed_elo(c))
-	var chance:=Duo.consent_chance(helper_share(active),needed,int(Market.funds(c,owner)["available"]),familiar,int(bond.get("trust",40)),affinity,worker_allowed(c,p,day))
+	var chance:=Duo.consent_chance(helper_share(active),needed,int(Market.funds(c,owner)["available"]),familiar,int(bond.get("trust",40)),affinity,worker_allowed(c,p,day),Work.observed_hourly(s,owner))
 	if not Duo.accepts(str(active["id"]),owner,day,chance):
 		Duo.remember_decision(active,owner,day,"DECLINED")
 		return false
@@ -826,8 +834,8 @@ static func progress(c: Dictionary) -> Dictionary:
 	elif reached: status="READY"
 	var settlement := Terms.settlement(active,done,status=="READY",status in ["BANNED","SERVICE_REMOVED"])
 	var payable:=int(settlement["paid"])
-	payable-=Ledger.share(payable,not str(active.get("helper","")).is_empty())
-	return {"status":status,"elo":elo,"maps":maps,"achieved":done,"payable":payable,"refund":settlement["refund"]}
+	var share:=Ledger.share(payable,not str(active.get("helper","")).is_empty())
+	return {"status":status,"elo":elo,"maps":maps,"achieved":done,"payable":payable-share,"helper_payable":share,"fee":settlement["fee"],"refund":settlement["refund"]}
 
 # Called only by normal ranked settlement, after the account's match delta
 # and statistics are committed. Account switching never calls this hook.
@@ -1157,7 +1165,7 @@ static func helper_allowed(c: Dictionary,offer: Dictionary,executor: String,help
 	var trust:=mini(int(bond["trust"]),int(reverse["trust"]))
 	var familiar:=friends or affinity>0.0 or (mini(int(bond["games"]),int(reverse["games"]))>=3 and trust>=55)
 	var needed:=Policy.estimated_maps(offer,int(lead.get("elo",650)))
-	var chance:=Duo.consent_chance(share,needed,int(Market.funds(c,helper)["available"]),familiar,trust,affinity,worker_allowed(c,p,day))
+	var chance:=Duo.consent_chance(share,needed,int(Market.funds(c,helper)["available"]),familiar,trust,affinity,worker_allowed(c,p,day),Work.observed_hourly(s,helper))
 	return Duo.accepts(str(offer["id"]),helper,day,chance)
 
 static func choose_helper(c: Dictionary,offer: Dictionary,executor: String,day: int,workers: Array,agreed_price: int=-1) -> String:
@@ -1195,13 +1203,20 @@ static func choose_helper(c: Dictionary,offer: Dictionary,executor: String,day: 
 		shortlist.append({"id":id,"score":score})
 	shortlist.sort_custom(func(a,b):return float(a["score"])>float(b["score"]) if a["score"]!=b["score"] else str(a["id"])<str(b["id"]))
 	var checked:=0
+	var best:=""
+	var best_score:=-INF
 	for entry in shortlist:
 		var helper:=str(entry["id"])
 		if not helper_allowed(c,offer,executor,helper,day,agreed_price): continue
 		checked+=1
-		if Work.duo_schedule(person,Trade.person(c,helper),day,c,Terms.distance(offer)): return helper
+		var capacity:=Work.duo_capacity(person,Trade.person(c,helper),day,c,Terms.distance(offer))
+		if Work.duo_capacity_allowed(capacity,Terms.distance(offer)):
+			# More shared sessions and days reduce schedule risk without
+			# promising wins or imposing a minimum number of played maps.
+			var score:=float(entry["score"])+mini(30,int(capacity["shared"])*3)+int(capacity["days"])*3
+			if score>best_score: best=helper; best_score=score
 		if checked>=8: break
-	return ""
+	return best
 
 static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int,helper: String="",flexible: bool=false) -> bool:
 	if not Policy.is_boost(offer): return false
@@ -1237,7 +1252,7 @@ static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int
 	var partner_slot:=helper_slot(c,helper,int(offer["start"]),int(offer["target"])) if not helper.is_empty() else ""
 	if not helper.is_empty() and (not helper_allowed(c,offer,executor,helper,day,negotiated) or partner_slot.is_empty() or not Work.duo_schedule(person,Trade.person(c,helper),day,c,Terms.distance(offer))): return false
 	var refund:=cost-negotiated
-	var capacity_curve:=npc_capacity(c,person,day,28,Terms.distance(offer))
+	var capacity_curve:=npc_capacity(c,person,day,28,Terms.distance(offer)) if helper.is_empty() else Work.duo_capacity_curve(person,Trade.person(c,helper),day,c,Terms.distance(offer),28)
 	var return_meta: Dictionary={}
 	if client=="you":
 		Accounts.picker_slots(c,true)

@@ -9,6 +9,8 @@ func _initialize()->void:
 	assert(Duo.consent_chance(0,5,0,true,90,30.0,true)==0)
 	assert(Duo.consent_chance(20,5,0,false,40,0.0,false)>Duo.consent_chance(1,5,0,false,40,0.0,false))
 	assert(Duo.consent_chance(5,5,0,true,90,30.0,false)>Duo.consent_chance(5,5,500,false,40,0.0,false))
+	assert(Duo.consent_chance(5,5,100,false,40,0.0,false,8.0)<Duo.consent_chance(5,5,100,false,40,0.0,false))
+	assert(Duo.consent_chance(50,5,100,false,40,0.0,false,1.0)==Duo.consent_chance(50,5,100,false,40,0.0,false))
 	for day in range(1,31):
 		assert(Duo.accepts("stable","npc_1301",day,40)==Duo.accepts("stable","npc_1301",day,40))
 	var decision_row: Dictionary={}

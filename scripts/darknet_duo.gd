@@ -4,13 +4,14 @@ const MAX_GAP := 350
 const Shift=preload("res://scripts/darknet_shift_plan.gd")
 # A paid partnership is a separate choice from becoming a solo booster.
 # Price, time, existing trust and spendable cash shape the stable offer roll.
-static func consent_chance(share: int,estimated: int,available: int,familiar: bool,trust: int,affinity: float,willing: bool) -> int:
+static func consent_chance(share: int,estimated: int,available: int,familiar: bool,trust: int,affinity: float,willing: bool,alternative_hourly: float=0.0) -> int:
 	if share<=0: return 0
 	var hourly:=float(share)/maxf(1.0,float(estimated)*1.5)
 	var money:=clampi(roundi(hourly*12.0),0,45)
 	var need:=20 if available<50 else (10 if available<250 else -15)
 	var link:=clampi(roundi(affinity*0.35),-35,25)
-	return clampi(12+money+need+link+(20+clampi(trust,0,100)/4 if familiar else 0)+(12 if willing else 0),5,90)
+	var opportunity:=clampi(roundi(maxf(0.0,alternative_hourly-hourly)*8.0),0,25)
+	return clampi(12+money+need+link+(20+clampi(trust,0,100)/4 if familiar else 0)+(12 if willing else 0)-opportunity,5,90)
 
 static func accepts(token: String,owner: String,day: int,chance: int) -> bool:
 	return chance>0 and posmod(hash(token+"/paid-duo/"+owner+"/"+str(day)),100)<chance

@@ -324,6 +324,35 @@ static func helper_windows(person: Dictionary,contract: Dictionary,day: int,minu
 
 # A pair needs sustainable common hours, not merely one overlapping session.
 # Use the same calendar windows and sustainable work time as solo play.
+# Forecast a pair with the same contiguous slots and budget as the live
+# shift planner. Prefix totals are compatible with Policy.projected_capacity.
+static func duo_capacity_curve(lead: Dictionary,partner: Dictionary,day: int,c: Dictionary={},distance: int=200,days: int=28) -> Array:
+	var result: Array=[0]
+	if lead.is_empty() or partner.is_empty(): return result
+	var a:=lead.duplicate()
+	var b:=partner.duplicate()
+	for p in [a,b]:
+		for key in ["npc_activity","condition"]:
+			if p.get(key) is Dictionary: p[key]=p[key].duplicate(true)
+	var budget:=Policy.daily_work_minutes(distance)
+	for offset in range(clampi(days,0,28)):
+		var at:=day+offset
+		var minute:=int(c.get("calendar",{}).get("minute",0)) if at==int(c.get("day",0)) else 0
+		var maps:=Shift.map_capacity(_slots(a,at,c,minute),_slots(b,at,c,minute),true,budget)
+		result.append(int(result[-1])+maps)
+	return result
+
+# Use observed payouts rather than inventing alternative income. Small or
+# missing samples do not penalize new workers.
+static func observed_hourly(s: Dictionary,id: String) -> float:
+	var paid:=0
+	var maps:=0
+	for review in profile(s,id).get("reviews",[]):
+		if not review is Dictionary: continue
+		paid+=maxi(0,int(review.get("paid",0)))
+		maps+=maxi(0,int(review.get("maps",0)))
+	return float(paid)/(float(maps)*1.5) if maps>=5 else 0.0
+
 static func duo_capacity(lead: Dictionary,partner: Dictionary,day: int,c: Dictionary={},distance: int=200) -> Dictionary:
 	if lead.is_empty() or partner.is_empty(): return {"solo":0,"shared":0,"days":0}
 	var a:=lead.duplicate()
@@ -350,7 +379,10 @@ static func duo_schedule(lead: Dictionary,partner: Dictionary,day: int,c: Dictio
 	var capacity:=duo_capacity(lead,partner,day,c,distance)
 	# One common slot can be enough for a short job. Longer work should have
 	# reasonable shared availability, not a mandatory number of matches.
-	return int(capacity["shared"])>0 and (distance<=75 or int(capacity["shared"])*3>=int(capacity["solo"]))
+	return duo_capacity_allowed(capacity,distance)
+
+static func duo_capacity_allowed(capacity: Dictionary,distance: int) -> bool:
+	return int(capacity.get("shared",0))>0 and (distance<=75 or int(capacity.get("shared",0))*3>=int(capacity.get("solo",0)))
 
 static func overlap(lead: Dictionary,partner: Dictionary,day: int,c: Dictionary={}) -> bool:
 	if lead.is_empty() or partner.is_empty(): return false
