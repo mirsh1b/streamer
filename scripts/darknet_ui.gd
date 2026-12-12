@@ -12,6 +12,7 @@ const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Market = preload("res://scripts/faceit_account_market.gd")
 const Badge = preload("res://scripts/faceit_level_badge.gd")
 const ContractView = preload("res://scripts/darknet_contract_panel.gd")
+const DuoTimeline = preload("res://scripts/darknet_duo_timeline.gd")
 const Room = preload("res://scripts/darknet_contract_room.gd")
 const FinanceChart = preload("res://scripts/darknet_finance_chart.gd")
 const MarketStatus = preload("res://scripts/darknet_market_status.gd")
@@ -854,9 +855,9 @@ func _duo_work() -> void:
 		var progress:=Service.progress(c)
 		var partner:=str(active.get("helper",""))
 		var slot:=str(active.get("helper_account",""))
-		var share:=Service.helper_share(active)
-		var gross:=int(active.get("escrow",0))
-		var net:=gross-Service.Terms.fee(gross,int(active.get("tariff_version",Service.Terms.LEGACY_TARIFF_VERSION)))
+		var full:=Service.duo_payment(active,Service.Terms.distance(active),true)
+		var share:=int(full["helper"])
+		var net:=int(full["lead"])+share
 		var contract:=_box(root_body)
 		_label(contract,"ТЕКУЩИЙ ДОГОВОР",12,MARKET_ACCENT)
 		_label(contract,"%d → %d ELO"%[int(active["start"]),int(active["target"])],24,TEXT)
@@ -877,7 +878,8 @@ func _duo_work() -> void:
 		meter.add_theme_stylebox_override("background",host._make_style(BG,EDGE,6))
 		meter.add_theme_stylebox_override("fill",host._make_style(GREEN,GREEN,6))
 		contract.add_child(meter)
-		_label(contract,"Выплаты указаны при полном достижении цели. При провале — за реальный прогресс; при бане — возврат.",12,MUTED)
+		_label(contract,"Выплаты указаны для парного договора при полном достижении цели. При провале — за реальный прогресс; при бане — возврат.",12,MUTED)
+		_duo_payment_panel(contract,active,progress,full,not partner.is_empty())
 		if not partner.is_empty():
 			var paired:=_box(root_body,Color("#162a29"))
 			_label(paired,"ПАРТНЁРСТВО СОГЛАСОВАНО",12,GREEN)
@@ -953,7 +955,7 @@ func _duo_work() -> void:
 					elif signal["kind"]=="KNOWN": _label(card,"Уже работали вместе",12,GREEN)
 					elif signal["kind"]=="RISK": _label(card,"Неудачный опыт сотрудничества",12,AMBER)
 					elif id in host.party_ids: _label(card,"Уже в твоей пати",12,GREEN)
-					var invite:=_button(card,"Предложить $%d за выполнение"%share,_service_action.bind("invite_duo",id),true)
+					var invite:=_button(card,"Предложить $%d за выполнение"%share,_confirm_duo_offer.bind(id,owner,share),true)
 					invite.name="DarknetDuoOffer_"+id
 		_button(contract,"Вернуться к договору",_set_boost_mode.bind("work"))
 	_duo_directory(s,day)
@@ -969,6 +971,49 @@ func _duo_work() -> void:
 		if shown>=8: break
 	if shown==0: _label(history,"Совместных завершённых договоров пока нет.",13,MUTED)
 	_label(history,"История сохраняет фактические выплаты и результаты, а не предполагаемый заработок.",12,MUTED)
+
+func _duo_payment_panel(parent: Control,active: Dictionary,progress: Dictionary,full: Dictionary,paired: bool) -> void:
+	var box:=_box(parent,BG)
+	box.name="DarknetDuoPayment"
+	_label(box,"РАСЧЁТ ВЫПЛАТ",12,MARKET_ACCENT)
+	var totals:=_flow(box)
+	_stat(totals,"В резерве","$%d"%int(full["escrow"]))
+	_stat(totals,"Комиссия при успехе","$%d"%int(full["fee"]))
+	var bar:=HBoxContainer.new()
+	bar.add_theme_constant_override("separation",2)
+	bar.custom_minimum_size.y=12
+	box.add_child(bar)
+	for key in ["lead","helper","fee"]:
+		var amount:=int(full[key])
+		if amount<=0: continue
+		var cell:=Panel.new()
+		cell.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		cell.size_flags_stretch_ratio=float(amount)
+		var ink:=GREEN if key=="lead" else (Color("#76a9e8") if key=="helper" else AMBER)
+		cell.add_theme_stylebox_override("panel",host._make_style(ink,ink,3))
+		cell.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		bar.add_child(cell)
+	_label(box,"Зелёный — ведущий · синий — напарник · янтарный — комиссия",12,MUTED)
+	if progress.get("status")=="MISSING":
+		_label(box,"Расчёт текущего закрытия недоступен: не найден аккаунт договора.",12,AMBER)
+		return
+	var current:=Service.duo_payment(active,int(progress.get("achieved",0)),progress.get("status")=="READY",progress.get("status") in ["BANNED","SERVICE_REMOVED"],paired)
+	_label(box,"Если закрыть договор сейчас",16,TEXT)
+	var cells:=_flow(box)
+	_stat(cells,"Тебе","$%d"%int(current["lead"]),GREEN)
+	_stat(cells,"Напарнику","$%d"%int(current["helper"]))
+	_stat(cells,"Возврат клиенту","$%d"%int(current["refund"]),AMBER)
+	_stat(cells,"Комиссия","$%d"%int(current["fee"]))
+	_label(box,"Предварительный расчёт, не выплата. Деньги перечисляются только при фактическом закрытии договора.",12,MUTED)
+
+func _confirm_duo_offer(id: String,owner: String,share: int) -> void:
+	var dialog:=ConfirmationDialog.new()
+	dialog.title="Предложение напарнику"
+	dialog.dialog_text="%s получит $%d при выполнении цели. Чистая выплата делится поровну; при неполном выполнении обе доли уменьшаются. Отказ сохраняется до следующего игрового дня."%[Data.alias(owner),share]
+	add_child(dialog)
+	dialog.confirmed.connect(func():dialog.queue_free();_service_action("invite_duo",id))
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.popup_centered(Vector2i(460,220))
 
 func _duo_directory(s: Dictionary,day: int) -> void:
 	var box:=_box(root_body)
@@ -1012,6 +1057,9 @@ func _duo_schedule_panel(parent: Control,active: Dictionary,partner: String,day:
 			var start:=int(window["start"])
 			var end:=int(window["end"])
 			_label(line,"%02d:%02d – %02d:%02d"%[start/60,start%60,end/60,end%60],13,GREEN)
+		var timeline:=DuoTimeline.new()
+		box.add_child(timeline)
+		timeline.setup(row["windows"],minute if offset==0 else -1)
 	if rows.is_empty(): _label(box,"До окончания договора нет прогнозируемых дней.",12,MUTED)
 	_label(box,"Прогноз свободного времени NPC, не бронь. Сон, работа, матчи и внезапные дела могут изменить доступность.",12,MUTED)
 
