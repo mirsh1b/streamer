@@ -1563,9 +1563,9 @@ func _bench_run_mode(mode: String,path: String,base: float,span: float) -> Dicti
 	_bench_render()
 	var report:=bench_base+"-"+mode+".json"
 	var log_path:=bench_base+"-"+mode+".log"
-	# The executable is the exact verified standalone build. No new game,
-	# no world generation; the explicit scene and user arguments isolate it.
-	var args:=PackedStringArray(["--headless","--max-fps","60","--log-file",log_path,"--scene","res://scenes/compute_benchmark.tscn","--","--ftl-benchmark",mode,report])
+	# Release templates reject --scene before any GDScript runs. Use the
+	# packaged main scene's early headless benchmark dispatch instead.
+	var args:=PackedStringArray(["--headless","--max-fps","60","--log-file",log_path,"--","--ftl-benchmark",mode,report])
 	bench_pid=OS.create_process(path,args)
 	if bench_pid<=0: return _bench_error("Не удалось создать процесс",log_path)
 	var started:=Time.get_ticks_msec()
