@@ -844,9 +844,12 @@ static func display_club_event(value: String) -> String:
 		if title!=tag: result=result.substr(0,hit.get_start())+title+result.substr(hit.get_end())
 	return result
 
+static var _club_tag_cache: Array[String] = []
+
 static func club_tags() -> Array[String]:
-	var tags: Array[String] = []
-	for division in scene_rosters():
-		for club in division["teams"]:
-			tags.append(str(club["tag"]))
-	return tags
+	# The catalog is immutable; callers may still edit their own returned array.
+	if _club_tag_cache.is_empty():
+		for division in scene_rosters():
+			for club in division["teams"]:
+				_club_tag_cache.append(str(club["tag"]))
+	return _club_tag_cache.duplicate()

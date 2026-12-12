@@ -163,7 +163,7 @@ static func faceit_elo(ui,id: String,profile: Dictionary={}) -> int:
 	if id.is_empty(): return -1
 	if id=="you": return int(Accounts.primary(ui.career,"elo",-1))
 	var person: Dictionary=profile
-	if person.is_empty():
+	if person.is_empty() or bool(person.get("_ui_roster_preview",false)):
 		person=Accounts.alias_record(ui.career,id) if id.begins_with("npc_alt_") else Accounts.owner(ui.career,id)
 	if person.is_empty() or bool(person.get("faceit_no_account",false)) or person.has("retired_day"): return -1
 	return int(person.get("elo",-1))

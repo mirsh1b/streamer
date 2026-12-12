@@ -50,7 +50,7 @@ static func rankings(c: Dictionary,prepared_scene: Array=[]) -> Array:
 	var divisions: Array=prepared_scene
 	if divisions.is_empty():
 		World.ensure_world(c)
-		divisions=Life.scene(c)
+		divisions=Life.scene(c,"",true)
 	for tier in divisions:
 		for team in tier["teams"]:
 			var row: Dictionary = s["clubs"][team["tag"]].duplicate()

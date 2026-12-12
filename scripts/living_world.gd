@@ -219,15 +219,20 @@ static func _scene_club(c: Dictionary,club: Dictionary,s: Dictionary,by_id: Dict
 	club["player_ids"]=ids
 	club["star"]=str(names[0]) if not names.is_empty() else ""
 	club["rating"]=clampi(roundi(total/maxf(1.0,roster.size())),0,100)
-	if ui_lineup:
-		club["_ui_lineup"]=roster
+	if ui_lineup and not c.get("club_market",{}).is_empty():
+		# Retain only display identifiers, not full NPC histories and inventories.
+		# ELO and account availability are read from the live profile on rendering.
+		var preview: Array=[]
+		for p in roster:
+			preview.append({"id":p["id"],"name":p["name"],"_ui_roster_preview":true})
+		club["_ui_lineup"]=preview
 
-static func scene(c: Dictionary,ui_tier: String="") -> Array[Dictionary]:
+static func scene(c: Dictionary,ui_tier: String="",batch_rankings: bool=false) -> Array[Dictionary]:
 	var divisions:=Data.scene_rosters()
 	var s:=ensure(c)
 	var by_id:=index(c)
 	# Recompute for every scene read; never persist medical or roster selections.
-	var market_context: Dictionary=Market.lineup_context(c) if not ui_tier.is_empty() and not c.get("club_market",{}).is_empty() else {}
+	var market_context: Dictionary=Market.lineup_context(c) if (batch_rankings or not ui_tier.is_empty()) and not c.get("club_market",{}).is_empty() else {}
 	for division in divisions:
 		for club in division["teams"]:
 			_scene_club(c,club,s,by_id,market_context,not ui_tier.is_empty() and str(division["tier"])==ui_tier)
