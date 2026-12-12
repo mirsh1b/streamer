@@ -420,11 +420,13 @@ static func _read_story(ui,row: Dictionary) -> void:
 	var m: Dictionary=row["data"]
 	var source := str(row["source"])
 	if source in ["MATCH","NPC_MATCH","RIVAL"]:
-		var card := Event.match_card(_dict(m.get("news_match")))
+		var focus := str(row.get("id","you")) if source=="NPC_MATCH" else "you"
+		var entry:=_post_entry(row)
+		var card := MatchArchive.resolve(ui.career,focus,entry) if not entry["profile_match_id"].is_empty() or not entry["prehistory_id"].is_empty() else {}
+		if card.is_empty(): card=Event.match_card(_dict(m.get("news_match")))
 		if card.is_empty() and Data.can_review_match(ui.career,row): card=Event.match_card(_dict(ui.career.get("last_match")))
 		if card.is_empty() and source=="NPC_MATCH": card=Event.legacy_match(ui.career,row)
 		if not card.is_empty():
-			var focus := str(row.get("id","you")) if source=="NPC_MATCH" else "you"
 			dialog.theme=_match_dialog_theme()
 			has_match_room=true
 			dialog.title=_t(ui,"FACEIT · Архив матча","FACEIT · Match archive")
