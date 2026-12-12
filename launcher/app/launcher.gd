@@ -1332,6 +1332,15 @@ func show_cuda_mode() -> void:
 	cpu_line.name="BenchmarkCPU"
 	var gpu_line := label("",Rect2(15,129,760,24),14,Color("b7ed83"),true,lab)
 	gpu_line.name="BenchmarkCUDA"
+	for track in [["BenchmarkCPUBar",126,"65b9f4"],["BenchmarkCUDABar",151,"a9df75"]]:
+		var meter := ProgressBar.new()
+		meter.name=str(track[0])
+		meter.position=Vector2(15,int(track[1]))
+		meter.size=Vector2(760,4)
+		meter.show_percentage=false
+		meter.add_theme_stylebox_override("background",style(Color("1d3049"),Color("1d3049"),3))
+		meter.add_theme_stylebox_override("fill",style(Color(str(track[2])),Color(str(track[2])),3))
+		lab.add_child(meter)
 	var advice := label("",Rect2(15,155,760,24),15,Color("ffd098"),true,lab)
 	advice.name="BenchmarkAdvice"
 	label("Реальные ядра · одинаковые seed · p95 пакета · карьера не загружается",Rect2(15,179,760,20),12,Color("8da9c9"),false,lab)
@@ -1428,9 +1437,28 @@ func _bench_render() -> void:
 	run.tooltip_text="CPU + CUDA: по 28 с нагрузки + запуск и проверка файлов" if _bench_capable() else "Обнови игру до версии с Performance Lab"
 	bar.value=bench_progress*100.0
 	stage.text=("CPU" if bench_stage=="cpu" else "CUDA")+" · "+("FACEIT" if bench_report.get("phase")=="faceit" else "DM" if bench_report.get("phase")=="dm" else "подготовка")+" · %d%% · %d задач"%[int(bench_progress*100.0),int(bench_report.get("jobs",0))] if bench_active else ("Тест готов к запуску · ~56 секунд нагрузки" if _bench_capable() else "Для бенчмарка нужна новая установленная сборка")
-	if not bench_active and bench_progress>=1.0: stage.text="Измерение завершено · производительность ядер, не FPS"
+	if not bench_active and bench_progress>=1.0: stage.text="Результат · %d CPU-потоков · производительность ядер, не FPS"%int(bench_cpu.get("workers",0))
+	if _bench_report_valid(bench_cpu): stage.tooltip_text=str(bench_cpu.get("cpu",""))+" · SHA "+bench_commit.left(12)
+	stage.mouse_filter=Control.MOUSE_FILTER_PASS
 	cpu_line.text="CPU    "+_bench_line(bench_cpu)
 	gpu_line.text="CUDA  "+_bench_line(bench_cuda)
+	var cpu_bar:=dialog.find_child("BenchmarkCPUBar",true,false) as ProgressBar
+	var cuda_bar:=dialog.find_child("BenchmarkCUDABar",true,false) as ProgressBar
+	var cpu_score:=1.0 if _bench_report_valid(bench_cpu) else 0.0
+	var cuda_score:=0.0
+	if cpu_score>0.0 and _bench_report_valid(bench_cuda):
+		var cpu_rows: Dictionary=bench_cpu["results"]
+		var gpu_rows: Dictionary=bench_cuda["results"]
+		var ratios: Array[float]=[]
+		for k in ["faceit","dm"]:
+			var cr: Dictionary=cpu_rows[k]
+			var gr: Dictionary=gpu_rows[k]
+			if cr.get("reference_sha256")==gr.get("reference_sha256") and int(gr.get("mismatch",0))==0 and not bool(gr.get("quarantined",false)):
+				ratios.append(float(gr["per_second"])/float(cr["per_second"]))
+		if ratios.size()==2: cuda_score=sqrt(ratios[0]*ratios[1])
+	var max_score:=maxf(1.0,cuda_score)
+	if is_instance_valid(cpu_bar): cpu_bar.value=100.0*cpu_score/max_score
+	if is_instance_valid(cuda_bar): cuda_bar.value=100.0*cuda_score/max_score
 	advice.text=_bench_advice()
 	advice.tooltip_text=advice.text
 	advice.mouse_filter=Control.MOUSE_FILTER_PASS
