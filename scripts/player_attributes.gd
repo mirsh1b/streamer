@@ -918,7 +918,13 @@ static func train(profile: Dictionary, focus: String, intensity: float = 1.0) ->
 static func preview_training(profile: Dictionary, focus: String, intensity: float = 1.0) -> Dictionary:
 	var data := ensure(profile)
 	var condition: Dictionary = profile.get("condition",{}) if profile.get("condition",{}) is Dictionary else {}
-	var snapshot := {"day":int(profile.get("day",1)),"skill":overall(data),"development":data.duplicate(true),"condition":condition.duplicate(true)}
+	# Growth uses current attributes and the practice ledger, not the archive.
+	# Avoid recursively cloning years of immutable daily snapshots for each UI
+	# forecast. The detached calculation can still record its own scratch day.
+	var preview_data:=data.duplicate()
+	preview_data.erase("history_v1")
+	preview_data.erase("history_version")
+	var snapshot := {"day":int(profile.get("day",1)),"skill":overall(data),"development":preview_data.duplicate(true),"condition":condition.duplicate(true)}
 	train(snapshot, focus, intensity)
 	return progress_state(snapshot["development"])["last"]
 

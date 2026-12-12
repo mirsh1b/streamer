@@ -1785,6 +1785,20 @@ func _training_skill_details(details: VBoxContainer) -> void:
 		FaceitUI.attribute_panel(self,details,Attributes.ensure(career))
 	details.show()
 
+func _build_training_analytics(skills: Control,development: Dictionary,rows: Array,reason: String) -> void:
+	var analytics:=AimSkillsBoard.new()
+	analytics.name="AimSkillsAnalytics"
+	skills.add_child(analytics)
+	analytics.view_changed.connect(_training_skill_view_changed)
+	analytics.configure(development,int(career.get("day",1)),rows,reason,Callable(self,"_open_analysis_training"),int(get_meta("training_skill_period",7)),str(get_meta("training_skill_metric","ovr")))
+	var details:=VBoxContainer.new()
+	details.name="TrainingLegacyDetails"
+	var toggle:=AimUI.action(skills,"Расширенные характеристики  ▾",Callable(self,"_training_skill_details").bind(details),false,false,32)
+	toggle.name="TrainingDetailsToggle"
+	skills.add_child(details)
+	details.hide()
+	InterfaceUI.stabilize_layout(skills)
+
 func _build_training() -> void:
 	section_key="TRAINING"
 	AimTrainingBoard.build_header(page_container,Callable(self,"_training_board_navigate"))
@@ -1890,19 +1904,15 @@ func _build_training() -> void:
 	board_data.merge(history_snapshot,true)
 	board.configure(board_data,Callable(self,"_train"),Callable(self,"_training_board_navigate"))
 	FaceitUI.condition_card(self,condition_row,career,true)
-	var analytics:=AimSkillsBoard.new()
-	analytics.name="AimSkillsAnalytics"
-	skills.add_child(analytics)
-	analytics.view_changed.connect(_training_skill_view_changed)
-	analytics.configure(development,int(career.get("day",1)),rows,"" if ready else status_text,Callable(self,"_open_analysis_training"),int(get_meta("training_skill_period",7)),str(get_meta("training_skill_metric","ovr")))
-	# Keep the original exact 30-day snapshot and additional career details
-	# available without cluttering the approved analytical dashboard.
-	var details:=VBoxContainer.new()
-	details.name="TrainingLegacyDetails"
-	var toggle:=AimUI.action(skills,"Расширенные характеристики  ▾",Callable(self,"_training_skill_details").bind(details),false,false,32)
-	toggle.name="TrainingDetailsToggle"
-	skills.add_child(details)
-	details.hide()
+	# The expensive history graph and its controls are built only when the
+	# skills tab is actually opened, not on every hidden-tab clock refresh.
+	skills.hide()
+	skills.visibility_changed.connect(func():
+		if skills.is_visible_in_tree() and not skills.has_meta("analytics_built"):
+			skills.set_meta("analytics_built",true)
+			_build_training_analytics(skills,development,rows,"" if ready else status_text)
+	)
+
 	FaceitUI.role_card(self,roles,Roles.player_data(career),true,true)
 	_finish_sections("SESSIONS")
 	set_meta("training_clock_revision",_training_clock_revision())
@@ -6239,7 +6249,9 @@ func _live_page_safe() -> bool:
 func _flush_live_page_refresh() -> bool:
 	if not clock_refresh_due: return false
 	var now := Time.get_ticks_msec()
-	var minimum := 250 if active_page=="LIVE" else LIVE_PAGE_MIN_MS
+	# Heavy profile and training pages may contain a full archive or many
+	# controls. Coalesce successive settlements; live match cadence is unchanged.
+	var minimum := 250 if active_page=="LIVE" else (1500 if active_page in ["PROFILE","TRAINING","PRO_STATS"] else LIVE_PAGE_MIN_MS)
 	if now<clock_refresh_not_before or now-last_live_refresh<minimum: return false
 	# While a popup or active reading interaction protects the page, do not
 	# scan the entire control tree every rendered frame. The pending refresh

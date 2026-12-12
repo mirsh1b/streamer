@@ -5,6 +5,7 @@ const Attributes=preload("res://scripts/player_attributes.gd")
 const Rules=preload("res://scripts/faceit_rules.gd")
 const Calendar=preload("res://scripts/career_calendar.gd")
 const HISTORY_INK=Color("#ff8b45")
+static var _slider_icons: Dictionary={}
 
 # Radar and uncertainty bars draw only the values already visible to the scout.
 class Radar extends Control:
@@ -104,10 +105,15 @@ static func _earliest_day(development: Dictionary,today: int,minimum: int) -> in
 	return today
 
 static func _slider_icon(fill: Color,edge: Color) -> Texture2D:
+	var key:=fill.to_html(false)+edge.to_html(false)
+	if _slider_icons.has(key): return _slider_icons[key]
 	var svg: String='<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 22 22"><circle cx="11" cy="11" r="9" fill="#%s" stroke="#%s" stroke-width="2"/><circle cx="11" cy="11" r="3" fill="#202020"/></svg>'%[fill.to_html(false),edge.to_html(false)]
 	var pixels:=Image.new()
 	if pixels.load_svg_from_string(svg)!=OK: return null
-	return ImageTexture.create_from_image(pixels)
+	var texture:=ImageTexture.create_from_image(pixels)
+	if _slider_icons.size()>=3: _slider_icons.clear()
+	_slider_icons[key]=texture
+	return texture
 
 static func _history_style(fill: Color) -> StyleBoxFlat:
 	var skin:=StyleBoxFlat.new()
@@ -180,13 +186,18 @@ static func _apply_history_view(day: int,today: int,first: int,development: Dict
 		var bar: RangeBar=bars[i]
 		var visible_value:=bool(item["known"])
 		if visible_value: known+=1
-		label.text=(str(item["low"]) if item["low"]==item["high"] else "%d–%d"%[item["low"],item["high"]]) if visible_value else "—"
-		label.add_theme_color_override("font_color",HUD.CYAN if visible_value else HUD.MUTED)
-		label.tooltip_text=("Точное значение" if item["low"]==item["high"] else "Диапазон оценки") if visible_value else ("Нет сохранённого среза" if snapshot.is_empty() else "Недостаточно данных скаутинга")
-		bar.item=item
-		bar.queue_redraw()
-	radar.rows=rows
-	radar.queue_redraw()
+		var reading: String=(str(item["low"]) if item["low"]==item["high"] else "%d–%d"%[item["low"],item["high"]]) if visible_value else "—"
+		if label.text!=reading: label.text=reading
+		var tint:=HUD.CYAN if visible_value else HUD.MUTED
+		if label.get_theme_color("font_color")!=tint: label.add_theme_color_override("font_color",tint)
+		var hint: String=("Точное значение" if item["low"]==item["high"] else "Диапазон оценки") if visible_value else ("Нет сохранённого среза" if snapshot.is_empty() else "Недостаточно данных скаутинга")
+		if label.tooltip_text!=hint: label.tooltip_text=hint
+		if bar.item!=item:
+			bar.item=item
+			bar.queue_redraw()
+	if radar.rows!=rows:
+		radar.rows=rows
+		radar.queue_redraw()
 	coverage.text="Оценено %d из %d навыков"%[known,rows.size()]
 	if day!=today and snapshot.is_empty():
 		status.text="На эту дату нет точного среза. Выбери другой день."
@@ -288,5 +299,27 @@ static func build(ui,parent: Control,development: Dictionary,id: String,first_al
 			cell.add_child(range_bar)
 			bars.append(range_bar)
 	var slider: HSlider=history_controls["slider"]
-	slider.value_changed.connect(func(value: float): _apply_history_view(roundi(value),today,first,development,count,history_controls,radar,numbers,bars,coverage))
-	_apply_history_view(today,today,first,development,count,history_controls,radar,numbers,bars,coverage)
+	# Retain a selected archive date during automatic profile refreshes.
+	# Store only one current profile selection, never an expanding ID cache.
+	var route_key:=str(ui.career.get("player_name",""))+"/"+id
+	var selection: Dictionary=ui.get_meta("scout_history_selection",{})
+	var chosen_day:=today
+	if bool(ui.get("live_page_refreshing")) and selection.get("key","")==route_key:
+		chosen_day=clampi(int(selection.get("day",today)),first,today) if not bool(selection.get("live",true)) else today
+	slider.set_value_no_signal(chosen_day)
+	ui.set_meta("scout_history_selection",{"key":route_key,"day":chosen_day,"live":chosen_day==today})
+	# Drag events can arrive faster than frames. Publish only the latest day
+	# once per deferred turn; leave the native thumb responsive immediately.
+	var pending: Dictionary={"queued":false}
+	slider.value_changed.connect(func(value: float):
+		var selected:=roundi(value)
+		ui.set_meta("scout_history_selection",{"key":route_key,"day":selected,"live":selected==today})
+		if pending["queued"]: return
+		pending["queued"]=true
+		var publish:=func():
+			pending["queued"]=false
+			if not is_instance_valid(slider) or slider.is_queued_for_deletion() or not slider.is_inside_tree(): return
+			_apply_history_view(roundi(slider.value),today,first,development,count,history_controls,radar,numbers,bars,coverage)
+		publish.call_deferred()
+	)
+	_apply_history_view(chosen_day,today,first,development,count,history_controls,radar,numbers,bars,coverage)

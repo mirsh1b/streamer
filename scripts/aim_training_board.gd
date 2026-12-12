@@ -16,6 +16,8 @@ var chosen: int = 0
 var list: VBoxContainer
 var detail: VBoxContainer
 var notice: Label
+# Fixed catalogue of six illustrations; rasterize each once per process.
+static var _banner_cache: Dictionary={}
 signal drill_selected(kind: String)
 
 func configure(data: Dictionary, start: Callable, navigate: Callable) -> void:
@@ -152,6 +154,7 @@ func _clear(parent: Control) -> void:
 		child.queue_free()
 
 func _select(index: int) -> void:
+	if chosen==index: return
 	chosen=index
 	_render_choice()
 	var drills: Array=snapshot.get("drills",[])
@@ -198,9 +201,12 @@ func _render_choice() -> void:
 	_text(head,"ТРЕНИРОВОЧНЫЙ МОДУЛЬ  /  %02d"%(chosen+1),12,HOT,true).size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	_text(head,"90 МИН" if not snapshot.has("duration") else str(snapshot["duration"]).to_upper(),12,DIM,true)
 	var art:=Art.banner(detail,kind,74)
-	var pixels:=Image.new()
-	if pixels.load_svg_from_string(Editorial.svg(kind,Art.tint(kind).to_html(false)),3.0)==OK:
-		art.texture=ImageTexture.create_from_image(pixels)
+	if not _banner_cache.has(kind):
+		var pixels:=Image.new()
+		if pixels.load_svg_from_string(Editorial.svg(kind,Art.tint(kind).to_html(false)),3.0)==OK:
+			if _banner_cache.size()>=6: _banner_cache.clear()
+			_banner_cache[kind]=ImageTexture.create_from_image(pixels)
+	if _banner_cache.has(kind): art.texture=_banner_cache[kind]
 	art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_text(detail,str(active["title"]),29,INK,true,true)
 	_text(detail,str(active["description"]),14,DIM,false,true)
