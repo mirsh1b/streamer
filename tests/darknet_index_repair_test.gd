@@ -9,7 +9,7 @@ func check(ok:bool,caption:String)->void:
 		printerr("FAIL: "+caption)
 func _initialize()->void:
 	var job:Dictionary={"id":"job","client":"you","uid":"loan_uid","executor":"npc_1","helper":"npc_2","slot":"npc_alt_1_1","accepted":4,"escrow":20}
-	var post:Dictionary={"id":"post","client":"npc_3","uid":"post_uid","reserved":true,"escrow":7}
+	var post:Dictionary={"id":"post","client":"npc_3","uid":"post_uid","reserved":true,"escrow":7,"price":7}
 	var c:Dictionary={"faceit_accounts":{"own":{},"npc":{"npc_alt_1_1":{"id":"npc_alt_1_1","owner":"npc_1","account_uid":"loan_uid","locked":true,"history":[{"match_id":"old"}]}}},"faceit_players":[],"darknet_service":{"npc_active":{"npc_1":job},"posted":{"post":post}},"pro_career":{"balance":40}}
 	c=JSON.parse_string(JSON.stringify(c))
 	var s:Dictionary=c["darknet_service"]

@@ -39,6 +39,20 @@ func _initialize() -> void:
 	s["posted"]["job_1"]["escrow"]=20.5
 	check(not Ledger.posted_valid(s,"job_1"),"fractional escrow rejected")
 	s["posted"]["job_1"]["escrow"]=20.0
+	var funded: Dictionary=s["posted"]["job_1"]
+	funded["reserved"]=false
+	check(Ledger.refund(s,wallet,"job_1").is_empty(),"unfunded record cannot refund")
+	funded.erase("reserved")
+	check(Ledger.consume(s,"job_1").is_empty(),"missing funding marker cannot become loan")
+	funded["reserved"]=true
+	funded["price"]=40
+	check(not Ledger.posted_valid(s,"job_1"),"price escrow mismatch")
+	check(Ledger.refund(s,wallet,"job_1").is_empty(),"mismatched quote cannot refund")
+	funded["price"]=20.0
+	s["posted_uids"]["foreign_account"]="job_1"
+	check(not Ledger.posted_valid(s,"job_1"),"conflicting reverse alias")
+	s["posted_uids"].clear()
+	check(wallet["balance"]==180 and s["posted"].has("job_1"),"disputed funding unchanged")
 	check(not Ledger.refund(s,wallet,"job_1").is_empty(),"valid legacy refund")
 	check(Ledger.refund(s,wallet,"job_1").is_empty() and wallet["balance"]==200,"refund once")
 	var job: Dictionary={"id":"job_1","uid":"account_1","client":"npc_1","slot":"alt_1","accepted":5,"deadline":20,"start":650,"target":750,"escrow":20}

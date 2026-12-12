@@ -7,6 +7,7 @@ func _initialize()->void:
 	var row: Dictionary={"id":"job_1","client":"npc_1","uid":"account_1","escrow":3}
 	assert(Ledger.reserve(s,cash,row))
 	assert(cash["balance"]==197 and cash["darknet_service_spent"]==3)
+	assert(s["posted"]["job_1"]["reserved"]==true and s["posted"]["job_1"]["price"]==3)
 	assert(not Ledger.reserve(s,cash,row))
 	var duplicate:=row.duplicate()
 	duplicate["id"]="job_2"

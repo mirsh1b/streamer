@@ -16,9 +16,18 @@ static func posted_valid(s: Dictionary,id: String) -> bool:
 	var uid: Variant=row.get("uid")
 	var escrow: Variant=row.get("escrow")
 	if not client is String or client.is_empty() or not uid is String or uid.is_empty(): return false
+	# Only a funded posting may release money or become a loan. An integral
+	# quote must equal its escrow; never invent funding from a damaged save.
+	if not row.get("reserved") is bool or not row["reserved"]: return false
 	if not _whole(escrow) or escrow<=0: return false
+	var price: Variant=row.get("price")
+	if not _whole(price) or price!=escrow: return false
 	if clients.has(client) and clients[client]!=id: return false
 	if uids.has(uid) and uids[uid]!=id: return false
+	for key in clients:
+		if key!=client and clients[key]==id: return false
+	for key in uids:
+		if key!=uid and uids[key]==id: return false
 	for key in rows:
 		if key==id: continue
 		var other: Variant=rows[key]
@@ -26,18 +35,25 @@ static func posted_valid(s: Dictionary,id: String) -> bool:
 	return true
 
 static func reserve(s: Dictionary,wallet: Dictionary,row: Dictionary) -> bool:
-	var id:=str(row.get("id",""))
-	var client:=str(row.get("client",""))
-	var uid:=str(row.get("uid",""))
+	if not row.get("id") is String or not row.get("client") is String or not row.get("uid") is String: return false
+	var id: String=row["id"]
+	var client: String=row["client"]
+	var uid: String=row["uid"]
 	if not _whole(row.get("escrow")): return false
 	var cost:=int(row.get("escrow",0))
+	var price: Variant=row.get("price",cost)
+	if not _whole(price) or price!=cost: return false
 	if id.is_empty() or client.is_empty() or uid.is_empty() or cost<=0 or int(wallet.get("balance",0))<cost: return false
 	if s["posted"].has(id) or s["posted_clients"].has(client) or s["posted_uids"].has(uid): return false
+	if id in s["posted_clients"].values() or id in s["posted_uids"].values(): return false
 	for other in s["posted"].values():
 		if not other is Dictionary or other.get("id")==id or other.get("client")==client or other.get("uid")==uid: return false
 	wallet["balance"]=int(wallet["balance"])-cost
 	wallet["darknet_service_spent"]=int(wallet.get("darknet_service_spent",0))+cost
-	s["posted"][id]=row.duplicate(true)
+	var funded:=row.duplicate(true)
+	funded["reserved"]=true
+	funded["price"]=cost
+	s["posted"][id]=funded
 	s["posted_clients"][client]=id
 	s["posted_uids"][uid]=id
 	return true
