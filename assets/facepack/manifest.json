@@ -5,7 +5,7 @@
     256,
     256
   ],
-  "count": 1424,
+  "count": 1434,
   "notes": "AI-generated portraits. Public-figure images are artistic interpretations, not verified photographic likenesses. Fictional NPCs are invented characters. The final 36 FACEIT NPC portraits use a photorealistic human style; previous artwork is preserved in the repository archive.",
   "portraits": [
     {
@@ -11279,6 +11279,106 @@
         160
       ],
       "appearance_reference": "https://www.cybersport.ru/tags/dota-2/gpk-o-matche-protiv-spirit-esli-by-my-na-vtoroi-karte-po-drugomu-sygrali-to-mogli-by-i-2-0-spokoino-zakryt"
+    },
+    {
+      "id": "npc_900432",
+      "name": "Save-",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "ed4b32025e121981f3e8565046134864eab2b929",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900433",
+      "name": "Pure",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "f9b9d425aafaebab3e402ddef2aa8a07e4a02da0",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900434",
+      "name": "Nightfall",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "7f3d4360d7a39da17a1f2a00564168b2a7ef75e2",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900435",
+      "name": "No[o]ne",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "6e4472e6e2b9f15c3fa6aff908e861f158be8338",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900436",
+      "name": "Resolut1on",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "dc638e9d814959daba168bd07f78260192ff0bd0",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900437",
+      "name": "RodjER",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "72493288bba3c50f7442c1c66ecb8576a9ee0bf8",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900438",
+      "name": "9pasha",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "06a919bc4f4489104c406ff9cc4514f51060fd17",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900439",
+      "name": "Afoninje",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "d2140bf9cba0fc2d8020b5ec03d7ae862037a66b",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900440",
+      "name": "ALOHADANCE",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "62bc452a67e4e7ed20340a9e6cd6804cd3a54743",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900441",
+      "name": "Daxak",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "9fa61d7f28c85162d77ce49a658a2ed856a7f2d1",
+      "size": [
+        160,
+        160
+      ]
     }
   ],
   "special_portraits": [
@@ -11324,5 +11424,5 @@
     }
   ],
   "special_portraits_count": 5,
-  "total_unique_portraits": 1429
+  "total_unique_portraits": 1439
 }
