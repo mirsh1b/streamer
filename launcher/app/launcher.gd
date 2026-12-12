@@ -77,6 +77,9 @@ var speed_mbps := 0.0
 var download_done := 0
 var download_total := 0
 var downloading := false
+var patch_active := false
+var patch_pause_requested := false
+var manual_self_pending := false
 var range_jobs: Array[Dictionary] = []
 var range_successes := 0
 var settings: Dictionary = {}
@@ -205,18 +208,13 @@ func _handoff_self(target: String, token: String, manifest: Dictionary) -> bool:
 	return true
 
 func periodic_check() -> void:
-	if busy or _game_running(): return
-	# Prioritize the game pointer; self-update metadata is independent.
+	if busy or manual_self_pending or _game_running(): return
+	# Discover the game pointer first, but never start an automatic game
+	# transfer before giving launcher updates their opportunity.
+	var found := false
 	if auto_update:
-		var found := await check_remote()
-		# Only install a verified published release, never while a game runs.
-		# Manual checks remain discovery-only; an opted-out or pinned user
-		# retains the exact installed version. Failed downloads back off.
-		if found and auto_update and not busy and not _game_running() and update_available() and Time.get_ticks_msec()>=auto_retry_at_ms:
-			var target := str(pending_patch.get("commit",remote.get("commit","")))
-			await update_game()
-			auto_retry_at_ms=0 if str(local.get("commit",""))==target else Time.get_ticks_msec()+AUTO_INSTALL_RETRY_MS
-	if busy or _game_running(): return
+		found = await check_remote()
+	if busy or manual_self_pending or _game_running(): return
 	if _self_supported() and Time.get_ticks_msec()-last_self_check_ms>=SELF_CHECK_INTERVAL_MS:
 		busy=true
 		var cleaned: Variant=await run_disk(Callable(SelfCleanup,"prune").bind(_self_target(),_self_number()))
@@ -225,7 +223,11 @@ func periodic_check() -> void:
 		await check_self()
 		if busy or _game_running(): return
 		if auto_self and self_available() and int(self_remote["number"])!=int(settings.get("self_failed_number",0)):
-			await install_self()
+			if await install_self(): return
+	if found and auto_update and not busy and not manual_self_pending and not _game_running() and update_available() and Time.get_ticks_msec()>=auto_retry_at_ms:
+		var target := str(pending_patch.get("commit",remote.get("commit","")))
+		await update_game()
+		auto_retry_at_ms=0 if str(local.get("commit",""))==target else Time.get_ticks_msec()+AUTO_INSTALL_RETRY_MS
 
 func _release_base() -> String:
 	return U.BASE
@@ -979,7 +981,7 @@ func refresh() -> void:
 	available_exe_label.add_theme_color_override("font_color",available_label.get_theme_color("font_color"))
 	refresh_hero_state(installed_ok,remote_ok,same_build)
 	var locked := busy or _game_running()
-	self_button.disabled = locked or not _self_supported()
+	self_button.disabled = (locked and not patch_active) or patch_pause_requested or manual_self_pending or not _self_supported()
 	var target_version := SelfUpdate.product_label(self_remote)
 	self_button.text = ("↻  Обновить до "+target_version if not target_version.is_empty() and target_version!=_self_product_version() else "↻  Обновить лаунчер") if self_available() else "↻  Проверить лаунчер"
 	self_button.tooltip_text = self_status if not self_status.is_empty() else "Проверить обновление самого лаунчера"
@@ -995,7 +997,10 @@ func refresh() -> void:
 	var remote_number := int(BuildInfo.metadata(remote).get("stable_number",0)) if remote_ok else 0
 	var newer_patch_available: bool = not pending_patch.is_empty() and remote_ok and remote.get("commit")!=pending_patch.get("commit") and remote.get("commit")!=local.get("commit") and pinned_commit.is_empty()
 	update_button.text = ("ПРОДОЛЖИТЬ №%d"%pending_number if pending_number>0 else "ПРОДОЛЖИТЬ") if not pending_patch.is_empty() else ("↓  УСТАНОВИТЬ" if not installed_ok else "↻  ОБНОВИТЬ")
-	update_button.disabled = locked or (installed_ok and (not pinned_commit.is_empty() or (pending_patch.is_empty() and remote_ok and same_build)))
+	update_button.disabled = (locked or (installed_ok and (not pinned_commit.is_empty() or (pending_patch.is_empty() and remote_ok and same_build)))) and not patch_active
+	if patch_active:
+		update_button.text = "ПАУЗА…" if patch_pause_requested else "⏸  ПАУЗА"
+		update_button.disabled = patch_pause_requested
 	discard_patch.visible = selected_tab==0 and not pending_patch.is_empty()
 	discard_patch.disabled = locked
 	if newer_patch_available:
@@ -1013,6 +1018,9 @@ func refresh() -> void:
 		update_button.tooltip_text = "Продолжить загрузку "+pending_caption+" без повторного скачивания проверенных частей."+newer_caption
 	else:
 		update_button.tooltip_text = "Скачать проверенное обновление без автоматического запуска игры"
+	if patch_active:
+		update_button.tooltip_text = "Приостановить загрузку. Проверенные части останутся на диске."
+		self_button.tooltip_text = "Приостановить игровой патч и проверить обновление лаунчера."
 	connection.text = "● Доступен" if online else "● Не проверен / офлайн"
 	connection.add_theme_color_override("font_color",GREEN if online else MUTED)
 	var feed := news_source()
@@ -1056,7 +1064,13 @@ func check_self(manual: bool = false) -> bool:
 	return not self_remote.is_empty()
 
 func self_action() -> void:
-	if busy or _game_running() or not _self_supported(): return
+	if manual_self_pending or _game_running() or not _self_supported(): return
+	if busy:
+		if not patch_active: return
+		manual_self_pending=true
+		request_patch_pause()
+		while busy: await get_tree().process_frame
+		manual_self_pending=false
 	# Always recheck the published pointer before a manual installation.
 	if not await check_self(true): return
 	if self_available(): await install_self()
@@ -1281,7 +1295,7 @@ func native_patch_range(job: Dictionary, url: String, total: int) -> bool:
 	var last := int(job["last"])
 	curl_download_path=path
 	log_download("Резервный Range %d-%d · %d байт" % [first,last,job["size"]])
-	var response: Dictionary = await native_http.fetch(url,path,int(job["size"]),"%d-%d" % [first,last],45,12000)
+	var response: Dictionary = await native_http.fetch(url,path,int(job["size"]),"%d-%d" % [first,last],45,12000,func(): return patch_pause_requested)
 	curl_download_path=""
 	var good := bool(response["ok"]) and int(response["code"])==206 and range_header_ok(response["headers"],first,last,total) and disk_bytes(path)==int(job["size"])
 	log_download("Windows curl range %d-%d: HTTP %d, exit %d, %d/%d байт, %s" % [first,last,response["code"],response["exit"],disk_bytes(path),job["size"],str(response.get("error",""))])
@@ -1559,8 +1573,31 @@ func check_remote() -> bool:
 	refresh()
 	return ok
 
+func request_patch_pause() -> void:
+	if not patch_active or patch_pause_requested: return
+	patch_pause_requested=true
+	auto_retry_at_ms=Time.get_ticks_msec()+AUTO_INSTALL_RETRY_MS
+	status.text="Приостанавливаю патч…"
+	log_download("Запрошена пауза игрового патча")
+	refresh()
+
+func pause_patch() -> bool:
+	patch_active=false
+	patch_pause_requested=false
+	downloading=false
+	busy=false
+	auto_retry_at_ms=Time.get_ticks_msec()+AUTO_INSTALL_RETRY_MS
+	status.text="Патч на паузе"
+	details.text="Проверенные части сохранены · нажми «Продолжить»"
+	log_download("Игровой патч приостановлен по запросу")
+	refresh()
+	return false
+
 func update_game() -> void:
-	if busy or _game_running(): return
+	if patch_active:
+		request_patch_pause()
+		return
+	if busy or manual_self_pending or _game_running(): return
 	# Freeze the chosen manifest until completion; checking never starts a download.
 	if not pinned_commit.is_empty():
 		status.text = "Сначала сними фиксацию версии в настройках"
@@ -1840,7 +1877,14 @@ func install(m: Dictionary) -> bool:
 	if m.has("patch_chunks") and local.get("commit")!=m["commit"]:
 		if not U.atomic_write(U.state_path("pending-update.json"),m): return patch_failed("Не удалось сохранить выбранную сборку")
 		pending_patch=m.duplicate(true)
-		return await install_incremental(m,folder)
+		patch_active=true
+		patch_pause_requested=false
+		refresh()
+		var completed := await install_incremental(m,folder)
+		patch_active=false
+		patch_pause_requested=false
+		refresh()
+		return completed
 	# Reuse identical verified files from the active or previous installation.
 	var pending_files: Array[String] = []
 	var candidates := [local,U.read(U.state_path("current.bak"))]
@@ -1934,6 +1978,7 @@ func install_incremental(m: Dictionary, folder: String) -> bool:
 		if err!=OK: return patch_failed("Не удалось запустить подготовку патча")
 		while worker.is_alive(): await get_tree().process_frame
 		var plan: Dictionary = worker.wait_to_finish()
+		if patch_pause_requested: return pause_patch()
 		if plan.has("error"): return patch_failed(str(plan["error"]))
 		download_total=int(plan["bytes"])
 		download_done=0
@@ -1944,6 +1989,7 @@ func install_incremental(m: Dictionary, folder: String) -> bool:
 		var missing: Array = plan["missing"]
 		log_download("Патч %s: %d отдельных диапазонов" % [str(m["commit"]).left(12),missing.size()])
 		for offset in range(0,missing.size(),6):
+			if patch_pause_requested: return pause_patch()
 			range_jobs.clear()
 			for i in range(offset,mini(offset+6,missing.size())):
 				var job: Dictionary=missing[i]
@@ -1953,6 +1999,7 @@ func install_incremental(m: Dictionary, folder: String) -> bool:
 				range_jobs.append(job)
 			downloading=true
 			for attempt in range(0 if prefer_native and native_http.available() else 2):
+				if patch_pause_requested: break
 				status.text = "Загрузка только изменений" if attempt==0 else "Повтор недостающих частей…"
 				var accepted := 0
 				for job in range_jobs:
@@ -1962,6 +2009,11 @@ func install_incremental(m: Dictionary, folder: String) -> bool:
 					for job in range_jobs:
 						if job["done"]: continue
 						var request: HTTPRequest=job["request"]
+						if patch_pause_requested:
+							request.cancel_request()
+							job["done"]=true
+							job["ok"]=false
+							continue
 						var received := request.get_downloaded_bytes()
 						if received>int(job["last_bytes"]):
 							job["last_bytes"]=received
@@ -1990,7 +2042,7 @@ func install_incremental(m: Dictionary, folder: String) -> bool:
 						job["ok"]=false
 						failed=true
 					DirAccess.remove_absolute(str(job["path"]))
-				if not failed: break
+				if not failed or patch_pause_requested: break
 				# If the whole batch failed, change transport immediately instead
 				# of repeating six identical stalled connections.
 				if accepted==0 and native_http.available(): break
@@ -1999,6 +2051,7 @@ func install_incremental(m: Dictionary, folder: String) -> bool:
 			if native_http.available():
 				var consecutive_failures := 0
 				for job in range_jobs:
+					if patch_pause_requested: break
 					if job.get("applied",false): continue
 					status.text="Резервное соединение Windows…"
 					job["ok"]=await native_patch_range(job,_asset_url(m,"NextRound.exe"),size)
@@ -2022,13 +2075,19 @@ func install_incremental(m: Dictionary, folder: String) -> bool:
 					var reason := str(job.get("error",""))
 					if not reason.is_empty(): failure_reason=reason
 			range_jobs.clear()
+			if patch_pause_requested: return pause_patch()
 			if failed:
 				return patch_failed("Патч приостановлен: "+(failure_reason if not failure_reason.is_empty() else "сервер не передал данные")+". Проверенные части сохранены. Нажми «Продолжить».")
 			await get_tree().process_frame
 		status.text = "Проверка собранного EXE…"
 		await get_tree().process_frame
+		if patch_pause_requested: return pause_patch()
 		if not file_matches(stage,size,hash): return patch_failed("Контрольная сумма патча не совпала. Старая версия сохранена.")
 		if DirAccess.rename_absolute(stage,target)!=OK: return patch_failed("Не удалось завершить запись EXE")
+	if patch_pause_requested: return pause_patch()
+	# Final verified package extraction and activation are not interruptible.
+	patch_active=false
+	refresh()
 	var pack := folder.path_join("NextRound.pck")
 	var pack_size := int(m["files"]["NextRound.pck"]["size"])
 	var pack_hash := str(m["files"]["NextRound.pck"]["sha256"])

@@ -24,7 +24,7 @@ static func final_headers(raw: String) -> Dictionary:
 		elif not line.is_empty(): headers.append(line)
 	return {"code":code,"headers":headers}
 
-func fetch(url: String, path: String, limit: int, byte_range: String = "", timeout: int = 900, idle_timeout_ms: int = 0) -> Dictionary:
+func fetch(url: String, path: String, limit: int, byte_range: String = "", timeout: int = 900, idle_timeout_ms: int = 0, cancel_requested: Callable = Callable()) -> Dictionary:
 	var failure := {"ok":false,"code":0,"headers":PackedStringArray(),"exit":-1}
 	if not available() or pid>0 or limit<=0: return failure
 	if not url.begins_with("https://") and not (protocols=="=http" and url.begins_with("http://127.0.0.1:")): return failure
@@ -42,9 +42,14 @@ func fetch(url: String, path: String, limit: int, byte_range: String = "", timeo
 		return failure
 	var oversized := false
 	var idle := false
+	var cancelled := false
 	var last_bytes := 0
 	var last_progress := Time.get_ticks_msec()
 	while OS.is_process_running(pid):
+		if cancel_requested.is_valid() and bool(cancel_requested.call()):
+			cancelled=true
+			OS.kill(pid)
+			break
 		var f := FileAccess.open(output,FileAccess.READ)
 		var received := f.get_length() if f!=null else 0
 		if f!=null: f.close()
@@ -68,8 +73,9 @@ func fetch(url: String, path: String, limit: int, byte_range: String = "", timeo
 	var length := f.get_length() if f!=null else -1
 	if f!=null: f.close()
 	result["exit"]=exit_code
-	result["ok"]=not oversized and not idle and exit_code==0 and length>=0 and length<=limit
-	if idle: result["error"]="Нет данных за %d с" % ceili(float(idle_timeout_ms)/1000.0)
+	result["ok"]=not oversized and not idle and not cancelled and exit_code==0 and length>=0 and length<=limit
+	if cancelled: result["error"]="Загрузка приостановлена"
+	elif idle: result["error"]="Нет данных за %d с" % ceili(float(idle_timeout_ms)/1000.0)
 	elif oversized: result["error"]="Ответ превышает размер части"
 	elif exit_code!=0: result["error"]="Ошибка сетевого запроса"
 	if not result["ok"]: DirAccess.remove_absolute(output)
