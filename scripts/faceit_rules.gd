@@ -775,10 +775,11 @@ static func party_break(c: Dictionary,id: String,status: String) -> Dictionary:
 	var day := int(c.get("day",1))
 	var minute := int(c.get("calendar",{}).get("minute",queue_hour(c)*60))
 	var now := SharedQueue.stamp(day,minute)
+	if status not in ["ON BREAK","OFFLINE"] or not party_reason(c,id).is_empty(): return {}
 	if status=="ON BREAK":
 		var until := int(Activity.ledger(Accounts.owner(c,id)).get("until",0))
 		return {"reason":"REST","until":until} if until>now else {}
-	if status!="OFFLINE" or not party_reason(c,id).is_empty(): return {}
+	if status!="OFFLINE": return {}
 	var absence := _party_offline_window(c,id)
 	var end := int(absence.get("end",-1))
 	if end<=minute or end-minute>30 or end>=1440: return {}
@@ -899,6 +900,7 @@ static func chat_party(c: Dictionary,id: String,party: Array) -> String:
 	if reason.is_empty():
 		reason = request_party(c,id,true,false,false,cold)
 	if reason=="PARTY INVITATION ACCEPTED":
+		SharedQueue.leave(c,id,Dialogue.minute(c))
 		party.append(id)
 		s["invites"].erase(id)
 		s["invite_expiry"].erase(id)

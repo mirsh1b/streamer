@@ -10,6 +10,7 @@ const Moderation = preload("res://scripts/faceit_moderation.gd")
 const Portal = preload("res://scripts/faceit_portal.gd")
 const Series = preload("res://scripts/party_series.gd")
 const Motion = preload("res://scripts/ui_motion.gd")
+const Decisions = preload("res://scripts/npc_party_decisions.gd")
 
 static func state(c: Dictionary) -> Dictionary:
 	var social := Rules.social(c)
@@ -19,6 +20,87 @@ static func state(c: Dictionary) -> Dictionary:
 	for key in ["plans","stacks","requests","breaks"]:
 		if not s.get(key) is Dictionary: s[key] = {}
 	return s
+
+# A live party is not persisted across career reloads. Remove only the
+# active session/guest permission; appointments and saved stacks survive.
+static func clear_departed(c: Dictionary,members: Array) -> void:
+	if members.is_empty() or not Accounts.has_account(c): return
+	var social := Rules.social(c)
+	var session: Variant=social.get("party_sessions")
+	for id in members:
+		social["requeue_until"].erase(id)
+		if session is Dictionary:
+			for field in ["breaks","series"]:
+				var rows: Variant=session.get(field)
+				if rows is Dictionary: rows.erase(id)
+
+static func member_uid(c: Dictionary,id: String) -> String:
+	var p:=Rules.contact_profile(c,id)
+	if p.is_empty(): return ""
+	return str(p.get("account_uid",p.get("faceit_account_uid",id)))
+
+# Do not reset the deadline on redraws, failed searches, or repeated breaks.
+# A known return can extend this waiting period, but only within the existing
+# two-hour autonomous LFG session horizon.
+static func sync_idle(c: Dictionary,party: Array,waiting: Dictionary,reset: bool=false) -> void:
+	var removed: Array=[]
+	for id in waiting.keys():
+		if not id in party:
+			removed.append(id)
+			waiting.erase(id)
+	clear_departed(c,removed)
+	if party.is_empty(): return
+	var now:=Dialogue.minute(c)
+	var known_return:=now
+	var live:=Rules.live_owners(c)
+	for raw in party:
+		var id:=str(raw)
+		var pause:=Rules.party_break(c,id,Rules.presence(c,id,party,live))
+		if not pause.is_empty(): known_return=maxi(known_return,int(pause["until"]))
+	for raw in party:
+		var id:=str(raw)
+		var budget:=Decisions.waiting_budget(Accounts.owner_id(id))
+		if not waiting.has(id):
+			waiting[id]={"uid":member_uid(c,id),"since":now,"until":now+budget,"played":0}
+		elif reset and not member_replaced(c,waiting,id):
+			waiting[id]["since"]=now
+			waiting[id]["until"]=now+budget
+		var row: Dictionary=waiting[id]
+		var deadline:=mini(int(row["since"])+120,known_return+budget)
+		# Extend only for a real break; using the current time would make
+		# every ordinary tick renew the deadline forever.
+		if known_return>now and now<int(row["until"]): row["until"]=maxi(int(row["until"]),deadline)
+
+static func idle_expired(waiting: Dictionary,id: String,now: int) -> bool:
+	return waiting.has(id) and now>=int(waiting[id]["until"])
+
+static func member_replaced(c: Dictionary,waiting: Dictionary,id: String) -> bool:
+	if not waiting.has(id): return false
+	var uid:=member_uid(c,id)
+	return uid.is_empty() or uid!=str(waiting[id]["uid"])
+
+# Same continuation choice as autonomous NPC stacks. An agreed series
+# or a valid paid contract keeps its terms and ordinary availability gates.
+static func decide_own_rematch(c: Dictionary,party: Array,waiting: Dictionary,won: bool) -> Array:
+	var departed: Array=[]
+	var social:=Rules.social(c)
+	var sessions: Dictionary=social.get("party_sessions",{})
+	var series: Dictionary=sessions.get("series",{})
+	var now:=Dialogue.minute(c)
+	for raw in party.duplicate():
+		var id:=str(raw)
+		if not waiting.has(id) or member_replaced(c,waiting,id): continue
+		var row: Dictionary=waiting[id]
+		var played:=int(row.get("played",0))+1
+		row["played"]=played
+		if series.has(id) or Rules.paid_partner(c,id): continue
+		var person:=Accounts.owner(c,id)
+		if Queue.LFG.wants_next(person,now,played,won): continue
+		Series.say(c,id,"Я на этом закончу, спасибо за игру.","I'm done for now, thanks for the game.","BUSY")
+		party.erase(id)
+		departed.append(id)
+	clear_departed(c,departed)
+	return departed
 
 static func eligible(c: Dictionary,id: String) -> bool:
 	var s := Rules.social(c)
@@ -801,6 +883,8 @@ static func build(ui,parent: Control) -> void:
 	if not ui.npc_party_host.is_empty():
 		Portal.line(ui,hero,ui._npc_party_caption(),13,HUB_GOLD,true)
 		_hub_action(ui,hero,"Покинуть пати NPC",ui._leave_npc_host_party,HUB_RED,ui.match_busy or ui.activity_busy or ui.planner_running)
+	elif not ui.party_ids.is_empty():
+		_hub_action(ui,hero,Portal.words(ui,"Leave party","Покинуть пати"),Callable(ui,"_leave_own_party"),HUB_RED,ui.match_busy or ui.activity_busy or ui.planner_running)
 	var roster := _hub_flow(hero)
 	var seats := "●".repeat(clampi(ui.party_ids.size()+1,1,5))+"○".repeat(clampi(4-ui.party_ids.size(),0,4))
 	Portal.line(ui,roster,seats+"  "+Portal.words(ui,"Group %d/5","Группа %d/5")%(ui.party_ids.size()+1),16,HUB_MINT,true)

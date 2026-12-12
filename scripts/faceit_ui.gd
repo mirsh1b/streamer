@@ -329,6 +329,11 @@ static func party(ui, card: Control) -> void:
 		var leave: Button=ui._button("Покинуть пати",Callable(ui,"_leave_npc_host_party"),false)
 		leave.disabled=ui.match_busy or ui.activity_busy
 		header.add_child(leave)
+	elif not ui.party_ids.is_empty():
+		var leave: Button=Portal.orange_button(ui,Portal.words(ui,"Leave party","Покинуть пати"),Callable(ui,"_leave_own_party"),false)
+		leave.name="FaceitLeaveOwnParty"
+		leave.disabled=ui.match_busy or ui.activity_busy or ui.planner_running
+		header.add_child(leave)
 	var browse: Button=ui._button(Portal.words(ui,"FIND A PARTY","НАЙТИ ГРУППУ"),Callable(ui,"_open_npc_parties"),false)
 	browse.name="FaceitBrowseParties"
 	browse.disabled=ui.match_busy or ui.activity_busy or not ui.party_ids.is_empty()
