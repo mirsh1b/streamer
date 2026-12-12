@@ -29,6 +29,7 @@ const ModeStatsUI = preload("res://scripts/profile_mode_stats_ui.gd")
 const ChronicleUI = preload("res://scripts/npc_career_history_ui.gd")
 const Portal = preload("res://scripts/faceit_portal.gd")
 const MatchmakingDesign = preload("res://scripts/faceit_matchmaking_design.gd")
+const SocialDesign = preload("res://scripts/faceit_social_design.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Form = preload("res://scripts/player_form.gd")
 
@@ -622,8 +623,7 @@ static func social(ui) -> void:
 	ui.fixed_page_bar.add_child(tabs)
 	for item in [["FRIENDS","FRIENDS"],["INCOMING","INCOMING REQUESTS"],["OUTGOING","OUTGOING REQUESTS"],["INVITES","PARTY INVITES"],["MESSAGES","MESSAGES"],["COMMUNITY","COMMUNITIES"],["FILTERS","FILTERS"],["RIVALS","RIVALS"],["PARTNERS","Напарники"],["LFG","Поиск пати"]]:
 		var key := str(item[0])
-		var title: String = ("СОПЕРНИКИ" if ui.ui_language=="ru" else "RIVALS") if key=="RIVALS" else ui._t(str(item[1]))
-		if key=="INVITES": title="ПРИГЛАШЕНИЯ" if ui.ui_language=="ru" else "INVITATIONS"
+		var title: String = str({"FRIENDS":"Друзья","INCOMING":"Входящие","OUTGOING":"Исходящие","INVITES":"Приглашения","MESSAGES":"Диалоги","COMMUNITY":"Сообщества","FILTERS":"Фильтры","RIVALS":"Соперники","PARTNERS":"Напарники","LFG":"Поиск пати"}[key])
 		if key == "INVITES":
 			var pending: int = state["invites"].size()+state["duel_offers"].size()
 			if pending > 0:
@@ -636,14 +636,8 @@ static func social(ui) -> void:
 				title += " (%d)" % open
 		var tab: Button = ui._button(title, Callable(ui, "_set_social_tab").bind(key), ui.social_tab == key) if ui.faceit_workspace else _link_button(ui,title,Callable(ui,"_set_social_tab").bind(key),ui.social_tab==key,Color("#a890ff"))
 		tab.name = "SocialTab" + key
-		if ui.faceit_workspace:
-			var active: bool=ui.social_tab==key
-			var skin: StyleBoxFlat=ui._make_style(Color("#26262b") if active else Color.TRANSPARENT,Color("#ff9251") if active else Color("#383b44"),3)
-			skin.set_border_width_all(0)
-			skin.border_width_bottom=3 if active else 1
-			tab.add_theme_stylebox_override("normal",skin)
-			tab.add_theme_color_override("font_color",Color("#ff9251") if active else MUTED)
-			tab.custom_minimum_size.y=36
+		SocialDesign.action(tab,ui.social_tab==key,key)
+		tab.custom_minimum_size.y=34
 		tabs.add_child(tab)
 	if ui.social_tab=="LFG":
 		LinkSections.lfg(ui,ui.page_container)
@@ -657,39 +651,7 @@ static func social(ui) -> void:
 		return
 	var live := World.live_ids(ui.career)
 	var contacts := _contacts(ui,state,live)
-	var toolbar := HFlowContainer.new()
-	ui.page_container.add_child(toolbar)
-	toolbar.add_theme_constant_override("h_separation",10)
-	var title: Label=ui._label("Друзья и сообщество" if ui.ui_language=="ru" else "Friends & community",31,WHITE,true)
-	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	ui.page_container.add_child(title)
-	ui.page_container.move_child(title,toolbar.get_index())
-	var online := 0
-	for contact in contacts:
-		online += int(contact["status"] in ["ONLINE","PARTY","QUEUED FOR FACEIT"])
-	var summary: Label = ui._label("%d %s · %d %s · %s %d/5" % [contacts.size(), ui._t("FRIENDS"), online, ui._t("ONLINE"), ui._t("PARTY"), ui.party_ids.size()+1], 12, GREEN, true)
-	summary.name = "SocialPresenceSummary"
-	toolbar.add_child(summary)
-	var own_elo := int(ui.career["elo"])
-	var range_text := ("до 1000 ELO" if ui.ui_language=="ru" else "up to 1000 ELO") if own_elo<2000 else ("без верхнего лимита (все 2000+)" if ui.ui_language=="ru" else "unlimited (all 2000+)")
-	var party_range: Label=ui._label("%s · %d ELO · %s: %s" % [Accounts.nickname(ui.career),own_elo,ui._t("PARTY RANGE"),range_text],12,MUTED,false)
-	party_range.tooltip_text="Если хотя бы один участник ниже 2000 ELO, разница между самым низким и высоким рейтингом не более 1000. При 2000+ у всех — без лимита." if ui.ui_language=="ru" else "If any member is below 2000 ELO, the full party spread is at most 1000. All members at 2000+ have no upper limit."
-	toolbar.add_child(party_range)
-	toolbar.add_child(ui._label(ui._t("MIXED PARTY ACTIVE: REDUCED ELO" if Rules.mixed_party(ui.career,ui.party_ids) else "TRUSTED FRIENDS CAN SOMETIMES QUEUE ACROSS RANKS"),12,GREEN if Rules.mixed_party(ui.career,ui.party_ids) else MUTED,false))
-	toolbar.add_child(ui._button("НАЙТИ ИГРОКОВ", Callable(ui, "_show_page").bind("LADDER"), false))
-	var back: Button = ui._button("НАЗАД В FACEIT", Callable(ui, "_faceit_open_play"), false)
-	back.name = "FaceitSocialBack"
-	back.disabled = ui.match_busy or ui.activity_busy
-	toolbar.add_child(back)
-	if ui.social_tab=="FRIENDS":
-		var info: Label=ui._label("Друзья принадлежат этому аккаунту FACEIT. После продажи доступ к ним исчезнет. Сохраняй знакомых отдельно в LINK.",13,MUTED,false)
-		info.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-		ui.page_container.add_child(info)
-		toolbar.add_child(ui._button("МОЙ LINK",Callable(ui,"_set_social_tab").bind("LINK_DM"),false))
-	if not ui.social_notice.is_empty():
-		var notice: Label = ui._label(ui.social_notice, 12, GREEN, true)
-		notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		ui.page_container.add_child(notice)
+	SocialDesign.header(ui,contacts)
 	match ui.social_tab:
 		"INCOMING":
 			_social_requests(ui,state,"IN")
@@ -797,7 +759,8 @@ static func _contacts(ui, s: Dictionary, live: Variant) -> Array:
 				ids.append(target)
 	for raw in ids:
 		var id := str(raw)
-		if not Rules.is_friend_in(ui.career,s,id) and (ui.social_tab!="MESSAGES" or not Rules.can_message_in(ui.career,s,id)):
+		var is_friend := Rules.is_friend_in(ui.career,s,id)
+		if not is_friend and (ui.social_tab!="MESSAGES" or not Rules.can_message_in(ui.career,s,id)):
 			continue
 		var p := World.profile(ui.career, id)
 		if p.is_empty():
@@ -806,7 +769,7 @@ static func _contacts(ui, s: Dictionary, live: Variant) -> Array:
 		var status := _social_status(ui, id, live)
 		var priority := 0 if status == "PARTY" else (1 if status in ["ONLINE","QUEUED FOR FACEIT"] else (2 if is_busy_presence(status) else 3))
 		var latest: Array=Dialogue.thread_messages(s,id) if ui.social_tab=="MESSAGES" else []
-		contacts.append({"id":id,"name":str(p["name"]),"elo":int(p["elo"]),"status":status,"priority":priority,"favorite":bool(bond["favorite"]),"trust":int(bond["trust"]),"unread":Dialogue.unread(s,id) if ui.social_tab=="MESSAGES" else 0,"last_serial":int(latest[0].get("serial",0)) if not latest.is_empty() else 0})
+		contacts.append({"id":id,"name":str(p["name"]),"elo":int(p["elo"]),"friend":is_friend,"status":status,"priority":priority,"favorite":bool(bond["favorite"]),"trust":int(bond["trust"]),"unread":Dialogue.unread(s,id) if ui.social_tab=="MESSAGES" else 0,"last_serial":int(latest[0].get("serial",0)) if not latest.is_empty() else 0})
 	contacts.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
 		if bool(a["favorite"]) != bool(b["favorite"]):
 			return bool(a["favorite"])
@@ -822,7 +785,14 @@ static func _contacts(ui, s: Dictionary, live: Variant) -> Array:
 
 static func _social_workspace(ui, s: Dictionary, contacts: Array, parent: Control = null) -> void:
 	if parent==null: parent=ui.page_container
-	var workspace: BoxContainer = HBoxContainer.new() if ui.page_scroll.size.x >= 880.0 else VBoxContainer.new()
+	var workspace: BoxContainer
+	if ui.faceit_workspace:
+		workspace=BoxContainer.new()
+		workspace.vertical=true
+		workspace.resized.connect(SocialDesign.responsive_columns.bind(workspace,ui.page_scroll))
+		SocialDesign.responsive_columns.call_deferred(workspace,ui.page_scroll)
+	else:
+		workspace=HBoxContainer.new() if ui.page_scroll.size.x>=880.0 else VBoxContainer.new()
 	workspace.name = "SocialWorkspace" if ui.social_tab=="FRIENDS" else "SocialMessagesWorkspace"
 	workspace.add_theme_constant_override("separation", 10)
 	workspace.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -831,8 +801,8 @@ static func _social_workspace(ui, s: Dictionary, contacts: Array, parent: Contro
 	var right: VBoxContainer = ui._card(workspace, "", "", 0)
 	right.name = "SocialContactDetails"
 	var link: bool = not ui.faceit_workspace
-	(left.get_parent().get_parent() as Control).size_flags_stretch_ratio = 0.58 if link else 0.85
-	(right.get_parent().get_parent() as Control).size_flags_stretch_ratio = 1.42 if link else 1.15
+	(left.get_parent().get_parent() as Control).size_flags_stretch_ratio = 0.58 if link else 0.68
+	(right.get_parent().get_parent() as Control).size_flags_stretch_ratio = 1.42 if link else 1.32
 	if link:
 		for column in [left,right]:
 			var frame: PanelContainer = column.get_parent().get_parent() as PanelContainer
@@ -844,8 +814,9 @@ static func _social_workspace(ui, s: Dictionary, contacts: Array, parent: Contro
 	else:
 		for column in [left,right]:
 			var frame: PanelContainer=column.get_parent().get_parent() as PanelContainer
-			frame.add_theme_stylebox_override("panel",ui._make_style(Color("#1b1e25"),Color("#383c46"),8))
+			frame.add_theme_stylebox_override("panel",SocialDesign.skin(Color("#1b2028"),SocialDesign.EDGE,0,0))
 		left.add_theme_constant_override("separation",8)
+		left.get_child(0).add_theme_font_size_override("font_size",19)
 	var search := LineEdit.new()
 	search.name = "SocialSearch"
 	search.placeholder_text = ("Поиск собеседников" if ui.ui_language=="ru" else "Search conversations") if ui.social_tab=="MESSAGES" else ui._t("SEARCH FRIENDS")
@@ -855,7 +826,10 @@ static func _social_workspace(ui, s: Dictionary, contacts: Array, parent: Contro
 		search.custom_minimum_size.y=39
 		search.add_theme_font_size_override("font_size",15)
 		search.add_theme_stylebox_override("normal",_link_style(Color("#1b2130"),Color("#343b50")))
-	if not link: search.custom_minimum_size.y=38
+	if not link:
+		search.custom_minimum_size.y=38
+		search.add_theme_stylebox_override("normal",SocialDesign.skin(Color("#13171e"),SocialDesign.EDGE,10,6))
+		search.add_theme_stylebox_override("focus",SocialDesign.skin(Color("#13171e"),SocialDesign.ORANGE,10,6))
 	left.add_child(search)
 	var filter := OptionButton.new()
 	filter.name = "SocialStatusFilter"
@@ -863,6 +837,7 @@ static func _social_workspace(ui, s: Dictionary, contacts: Array, parent: Contro
 		filter.add_item(ui._t(item))
 	filter.select(clampi(int(ui.social_status_filter),0,4))
 	if link: filter.custom_minimum_size.y=34
+	else: SocialDesign.action(filter)
 	left.add_child(filter)
 	var results: Label = ui._label("", 11, MUTED, false)
 	results.name = "SocialContactResults"
@@ -888,18 +863,18 @@ static func _social_workspace(ui, s: Dictionary, contacts: Array, parent: Contro
 		list.add_theme_stylebox_override("selected",_link_style(Color("#302553"),Color("#8e75da")))
 		list.add_theme_stylebox_override("selected_focus",_link_style(Color("#302553"),Color("#8e75da")))
 	left.add_child(list)
-	if link:
+	if link or contacts.size()<=80:
 		# Retain the native ItemList as the selection/filter model; visible rows
 		# use native buttons with separate name, preview and presence labels.
 		list.hide()
 		var cards_scroll := ScrollContainer.new()
-		cards_scroll.name="LinkContactScroll"
-		cards_scroll.custom_minimum_size.y=clampf(ui.page_scroll.size.y*0.42,160.0,380.0)
+		cards_scroll.name="LinkContactScroll" if link else "FaceitContactScroll"
+		cards_scroll.custom_minimum_size.y=clampf(ui.page_scroll.size.y*0.42,160.0,380.0) if link else clampf(ui.page_scroll.size.y*0.48,220.0,450.0)
 		cards_scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
 		cards_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 		left.add_child(cards_scroll)
 		var cards := VBoxContainer.new()
-		cards.name="LinkContactCards"
+		cards.name="LinkContactCards" if link else "FaceitContactCards"
 		cards.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		cards.add_theme_constant_override("separation",6)
 		cards_scroll.add_child(cards)
@@ -926,6 +901,7 @@ static func _social_workspace(ui, s: Dictionary, contacts: Array, parent: Contro
 		ui.social_contact_id = str(list.get_item_metadata(index))
 		contacts.assign(_contacts(ui,s,Rules.live_owners(ui.career)))
 		ui.social_show_inquiry = false
+		_link_highlight_contacts(list)
 		_social_detail(ui, right, s, contacts))
 
 # When the user is typing in search, update the existing list in place
@@ -944,17 +920,14 @@ static func refresh_contacts(ui) -> bool:
 	contacts.assign(_contacts(ui,state,Rules.live_owners(ui.career)))
 	_fill_contacts(ui,list,results,contacts)
 	_social_detail(ui,right,state,contacts)
-	var summary := ui.page_container.find_child("SocialPresenceSummary",true,false) as Label
-	if is_instance_valid(summary):
-		var online := 0
-		for contact in contacts:
-			online += int(contact["status"] in ["ONLINE","PARTY","QUEUED FOR FACEIT"])
-		summary.text = "%d %s · %d %s · %s %d/5" % [contacts.size(),ui._t("FRIENDS"),online,ui._t("ONLINE"),ui._t("PARTY"),ui.party_ids.size()+1]
+	if ui.faceit_workspace: SocialDesign.refresh(ui,contacts)
 	return true
 
 static func _fill_contacts(ui, list: ItemList, results: Label, contacts: Array) -> void:
 	list.clear()
-	var card_parent := list.get_parent().find_child("LinkContactCards",true,false) as VBoxContainer
+	var card_parent := list.get_parent().find_child("FaceitContactCards" if ui.faceit_workspace else "LinkContactCards",true,false) as VBoxContainer
+	var card_scroll := card_parent.get_parent() as ScrollContainer if card_parent!=null and ui.faceit_workspace else null
+	var saved_scroll := card_scroll.scroll_vertical if card_scroll!=null else 0
 	if card_parent!=null:
 		for child in card_parent.get_children():
 			card_parent.remove_child(child)
@@ -993,7 +966,10 @@ static func _fill_contacts(ui, list: ItemList, results: Label, contacts: Array) 
 				var at := int(history[0].get("minute",0))
 				display_name += "  ·  %02d:%02d"%[floori(float(posmod(at,1440))/60.0),posmod(at,60)]
 			var card := LinkVisuals.contact_card(card_parent,Art.account_avatar(ui.career,str(contact["id"])),display_name,preview,"%d Elo · %s"%[int(contact["elo"]),presence_text(ui,str(contact["id"]),str(contact["status"]))],presence,false)
-			card.name="LinkContact_%s"%str(contact["id"])
+			if ui.faceit_workspace:
+				SocialDesign.contact_style(card,false)
+				card.custom_minimum_size.y=maxf(76.0,card.get_child(0).get_combined_minimum_size().y+8.0)
+			card.name=("FaceitContact_%s" if ui.faceit_workspace else "LinkContact_%s")%str(contact["id"])
 			card.set_meta("contact_index",index)
 			card.tooltip_text=text
 			card.pressed.connect(func():
@@ -1011,13 +987,21 @@ static func _fill_contacts(ui, list: ItemList, results: Label, contacts: Array) 
 			list.select(0)
 	results.text = "%d / %d · %s" % [list.item_count,contacts.size(),ui._t("CONTACTS")] if list.item_count > 0 else ui._t("No matching friends.")
 	_link_highlight_contacts(list)
+	if card_scroll!=null: card_scroll.set_deferred("scroll_vertical",saved_scroll)
 
 static func _link_highlight_contacts(list: ItemList) -> void:
 	var cards := list.get_parent().find_child("LinkContactCards",true,false) as VBoxContainer
+	var faceit := false
+	if cards==null:
+		cards=list.get_parent().find_child("FaceitContactCards",true,false) as VBoxContainer
+		faceit=true
 	if cards==null: return
 	var selected := list.get_selected_items()
 	for card in cards.get_children():
-		if card is Button: LinkVisuals.contact_style(card,int(card.get_meta("contact_index",-1)) in selected)
+		if card is Button:
+			var active := int(card.get_meta("contact_index",-1)) in selected
+			if faceit: SocialDesign.contact_style(card,active)
+			else: LinkVisuals.contact_style(card,active)
 
 static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -> void:
 	for child in panel.get_children():
@@ -1034,7 +1018,12 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 			panel.add_child(_link_label("Нет выбранного диалога" if ui.ui_language=="ru" else "No conversation selected",23))
 			panel.add_child(ui._label("Выбери собеседника слева или найди игрока в рейтинге." if ui.ui_language=="ru" else "Select a contact or find a player in the ladder.",14,MUTED,false))
 		else:
-			panel.add_child(ui._label("Выбери друга, чтобы посмотреть подробности.", 14, MUTED, false))
+			var empty := SocialDesign.surface(panel,Color("#20252d"),SocialDesign.EDGE,18,18)
+			empty.add_child(SocialDesign.caption(ui,"Нет выбранного контакта",20,SocialDesign.INK,true))
+			empty.add_child(SocialDesign.caption(ui,"Выбери друга или найди нового игрока в рейтинге FACEIT.",14,SocialDesign.MUTED))
+			var find: Button=ui._button("Найти игроков",Callable(ui,"_show_page").bind("LADDER"),true)
+			SocialDesign.action(find,true,"LFG")
+			empty.add_child(find)
 		return
 	var p := World.profile(ui.career, id)
 	if p.is_empty():
@@ -1077,7 +1066,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		chat.add_child(_link_divider())
 	var header := HBoxContainer.new()
 	details.add_child(header)
-	header.add_child(LinkVisuals.avatar(Art.account_avatar(ui.career,id),68) if link else Art.view(Art.account_avatar(ui.career,id),Vector2(48,48)))
+	header.add_child(LinkVisuals.avatar(Art.account_avatar(ui.career,id),68) if link else LinkVisuals.avatar(Art.account_avatar(ui.career,id),60,presence_color(str(contact["status"]))))
 	var identity := VBoxContainer.new()
 	identity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(identity)
@@ -1096,11 +1085,12 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	var saved_team_ids: Variant = social_state.get("team_friends",[])
 	var former_teammate: bool = not current_teammate and is_faceit_friend and saved_team_ids is Array and id in saved_team_ids
 	var subtitle:=HFlowContainer.new()
-	subtitle.name="SocialPresence"
+	subtitle.name="SocialPresenceChips"
 	subtitle.add_theme_constant_override("h_separation",5)
 	subtitle.add_theme_constant_override("v_separation",4)
 	if link:
 		var presence_label: Label=ui._label("●  "+presence_text(ui,id,status),12,Color("#51dc93") if status in ["ONLINE","PARTY","QUEUED FOR FACEIT"] else presence_color(status),true)
+		presence_label.name="SocialPresence"
 		presence_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		subtitle.add_child(presence_label)
 	else:
@@ -1109,7 +1099,11 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		LinkSections.chip(subtitle,career_status,career_ink)
 		LinkSections.chip(subtitle,"%s · %d ELO"%[Rules.label(int(p["elo"])),int(p["elo"])],Color("#ff985d"))
 		var presence_ink:=Color("#51dc93") if status in ["ONLINE","PARTY","QUEUED FOR FACEIT"] else presence_color(status)
-		LinkSections.chip(subtitle,"●  "+presence_text(ui,id,status),presence_ink)
+		var presence_label := SocialDesign.caption(ui,"●  "+presence_text(ui,id,status),13,presence_ink,true)
+		presence_label.name="SocialPresence"
+		presence_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		presence_label.tooltip_text=presence_label.text
+		subtitle.add_child(presence_label)
 	identity.add_child(subtitle)
 	if link:
 		var account := _link_panel(details,Color("#101520"))
@@ -1144,9 +1138,13 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		var activity_parent: Control = details if link else identity
 		activity_parent.add_child(ui._label("%s · FACEIT %d · %s %d" % [ui._t(category),Activity.count(person,day),ui._t("THIS WEEK"),Activity.week_count(person,day)],11,MUTED,false))
 	var actions: Container = VBoxContainer.new() if link else HFlowContainer.new()
+	if not link:
+		actions.add_theme_constant_override("h_separation",8)
+		actions.add_theme_constant_override("v_separation",6)
 	details.add_child(actions)
 	var joined: bool = ui.party_ids.has(id)
 	var invite: Button = _link_button(ui,ui._t("УДАЛИТЬ ИЗ ПАТИ" if joined else "ПРИГЛАСИТЬ В ПАТИ"),Callable(ui,"_toggle_party").bind(not joined,id),true,Color("#a890ff")) if link else ui._button("УДАЛИТЬ ИЗ ПАТИ" if joined else "ПРИГЛАСИТЬ В ПАТИ", Callable(ui,"_toggle_party").bind(not joined,id),not joined)
+	if not link: SocialDesign.action(invite,not joined,"INVITES")
 	invite.name = "SocialPartyAction"
 	var reason := Rules.party_invite_reason(ui.career,id)
 	invite.disabled = busy or (not joined and (status not in ["ONLINE","QUEUED FOR FACEIT"] or ui.party_ids.size() >= World.PARTY_LIMIT or not reason.is_empty()))
@@ -1161,10 +1159,12 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		profile_action=_link_button(ui,"ПРОФИЛЬ LINK" if ui.ui_language=="ru" else "LINK PROFILE",Callable(ui,"_open_link_contact_profile").bind(id),false,Color("#a890ff"))
 	else:
 		profile_action=ui._button("Профиль FACEIT" if ui.ui_language=="ru" else "FACEIT PROFILE",Callable(ui,"_open_profile").bind(id,"FACEIT"),false)
+	if not link: SocialDesign.action(profile_action,false,"LINK_PROFILE")
 	profile_action.name="SocialOpenNativeProfile"
 	profile_action.disabled=busy
 	actions.add_child(profile_action)
 	var join_party: Button = _link_button(ui,ui._t("ПОПРОСИТЬСЯ В ПАТИ"),Callable(ui,"_request_join_npc_party").bind(id),false,Color("#56dce2")) if link else ui._button("ПОПРОСИТЬСЯ В ПАТИ",Callable(ui,"_request_join_npc_party").bind(id),false)
+	if not link: SocialDesign.action(join_party,false,"GROUPS")
 	join_party.name = "AskJoinNpcParty"
 	join_party.disabled = busy or not ui.party_ids.is_empty() or status not in ["ONLINE","QUEUED FOR FACEIT"]
 	RuntimeUI.set_button_hint(join_party,ui._t("Finish the current activity first.") if busy else ui._t("LEAVE YOUR PARTY FIRST") if not ui.party_ids.is_empty() else ui._t("PLAYER UNAVAILABLE"))
@@ -1172,6 +1172,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	var more := MenuButton.new()
 	more.text = ui._t("MORE")
 	more.custom_minimum_size.y = 30
+	if not link: SocialDesign.action(more)
 	more.disabled = busy
 	actions.add_child(more)
 	var menu := more.get_popup()
@@ -1188,9 +1189,10 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	if link:
 		details.add_child(_link_divider() if link else HSeparator.new())
 		details.add_child(_link_label("Отношения" if ui.ui_language=="ru" else "Relationship",17))
-	var relation: Container = VBoxContainer.new() if link else HFlowContainer.new()
+	var relation: Container = VBoxContainer.new()
 	details.add_child(relation)
 	relation.add_child(ui._label(ui._t(Dialogue.relationship(s,id)),13,GREEN,true))
+	var meters: Control=relation if link else SocialDesign.flow(relation)
 	for item in [["TRUST","trust"],["CHEMISTRY","chemistry"],["TENSION","tension"]]:
 		if link:
 			var meter := HBoxContainer.new()
@@ -1216,7 +1218,8 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 			meter.add_child(gauge)
 			meter.add_child(_link_label(str(int(bond[item[1]])),13,tint))
 		else:
-			relation.add_child(ui._label("%s %d" % [ui._t(item[0]),int(bond[item[1]])],12,MUTED,false))
+			var tint := Color("#63d6a1") if item[1]=="trust" else Color("#83b9ff") if item[1]=="chemistry" else Color("#ee8b7b")
+			SocialDesign.relation_meter(ui,meters,ui._t(item[0]),int(bond[item[1]]),tint)
 	var initiative := Rules.Reciprocity.summary(s,id,int(ui.career["day"]))
 	if int(initiative["outgoing"])+int(initiative["played"])+int(initiative["incoming"])>0:
 		var detail: Label = ui._label(("Пати за 30 дней: ты %d · друг %d" if ui.ui_language=="ru" else "Party days in 30d: you %d · friend %d") % [initiative["outgoing"],initiative["incoming"]],11,MUTED,false)
@@ -1251,6 +1254,10 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 			for child in link_log.get_children():
 				if child is Control: child.visible=query.is_empty() or str(child.get_meta("LinkSearchText","")).contains(query))
 		load("res://scripts/link_sections.gd").remember_chat_scroll(ui,scroll,"faceit-dm:"+str(Accounts.active_id(ui.career))+":"+id)
+	if not link:
+		var log_panel := SocialDesign.surface(chat,Color("#141920"),SocialDesign.EDGE,10,8)
+		var history := RuntimeUI.bounded_list(log_panel,clampf(ui.page_scroll.size.y*0.28,150.0,280.0),"SocialChatHistory",true)
+		_social_messages(ui,history,s,id,60)
 	var compose := HBoxContainer.new()
 	chat.add_child(compose)
 	var message := LineEdit.new()
@@ -1264,6 +1271,10 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		message.custom_minimum_size.y=44
 		message.add_theme_font_size_override("font_size",16)
 		message.add_theme_stylebox_override("normal",_link_style(Color("#1b2130"),Color("#343b50")))
+	if not link:
+		message.custom_minimum_size.y=38
+		message.add_theme_stylebox_override("normal",SocialDesign.skin(Color("#13171e"),SocialDesign.EDGE,9,6))
+		message.add_theme_stylebox_override("focus",SocialDesign.skin(Color("#13171e"),SocialDesign.ORANGE,9,6))
 	compose.add_child(message)
 	var send: Button = _link_button(ui,"➤",func(): _submit_message(ui,id,message),true,Color("#a890ff")) if link else ui._button("ОТПРАВИТЬ",func(): _submit_message(ui,id,message),true)
 	if link:
@@ -1272,6 +1283,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		send.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		LinkVisuals.decorate(send,"SEND",Color("#d9c9ff"),24)
 		send.tooltip_text=ui._t("SEND")
+	if not link: SocialDesign.action(send,true,"SEND")
 	send.name = "SocialSendMessage"
 	send.disabled = not message.editable or message.text.strip_edges().is_empty()
 	compose.add_child(send)
@@ -1291,6 +1303,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	for i in range(options.size()):
 		var phrase := str(options[i]["text"])
 		var suggestion: Button = _link_button(ui,phrase,Callable(ui,"_send_social_message").bind(id,phrase),false,Color("#a890ff")) if link else ui._button(phrase,Callable(ui,"_send_social_message").bind(id,phrase),false)
+		if not link: SocialDesign.action(suggestion)
 		suggestion.name = "SocialSuggestedMessage%d" % i
 		suggestion.tooltip_text = phrase
 		suggestion.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -1305,9 +1318,6 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		quick.tooltip_text="Игровые реплики, не реальные цитаты." if ui.ui_language=="ru" else "Fictional replies, not real quotes."
 	else:
 		chat.add_child(ui._label("Ответы — игровые, не реальные цитаты. Можно написать даже занятому игроку." if ui.ui_language=="ru" else "Fictional replies, not real quotes. Busy players can still receive messages.",11,MUTED,false))
-	if not link:
-		var original_log := RuntimeUI.bounded_list(chat,130,"SocialChatHistory",true)
-		_social_messages(ui,original_log,s,id,60)
 	if ui.social_show_inquiry and Accounts.encountered(ui.career,id):
 		account_inquiry(ui,details,id,true)
 	RuntimeUI.stabilize_layout(panel)
@@ -1407,6 +1417,13 @@ static func _social_messages(ui, parent: Control, s: Dictionary, id: String, lim
 			bubble.add_theme_stylebox_override("panel",_link_style(Color("#15333c") if own else Color("#202636"),Color("#315563") if own else Color("#30394e")))
 			message_line.add_child(bubble)
 			if not own: message_line.add_child(space)
+			bubble.add_child(row)
+		elif ui.faceit_workspace and not id.is_empty():
+			var own: bool=msg.get("source","")=="PLAYER"
+			var bubble := PanelContainer.new()
+			bubble.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			bubble.add_theme_stylebox_override("panel",SocialDesign.skin(Color("#342b26") if own else Color("#232832"),Color("#674430") if own else SocialDesign.EDGE,9,7))
+			parent.add_child(bubble)
 			bubble.add_child(row)
 		else:
 			parent.add_child(row)
