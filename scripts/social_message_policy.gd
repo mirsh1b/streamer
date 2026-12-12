@@ -80,16 +80,21 @@ static func _normalize(value: String) -> String:
 
 static func recently_replied(history: Array, answer: Dictionary) -> bool:
 	var checked := 0
+	var fresh_text: Dictionary={}
+	var fresh_core: Dictionary={}
+	for lang in ["ru","en"]:
+		fresh_text[lang]=_normalize(str(answer.get(lang,"")))
+		fresh_core[lang]=_normalize(str(answer.get("core_"+lang,answer.get(lang,""))))
 	for entry in history:
 		if entry.get("source","")!="DIRECT" or not entry.has("reply"):
 			continue
 		var previous: Dictionary = entry["reply"]
 		for lang in ["ru","en"]:
 			var old := _normalize(str(previous.get(lang,"")))
-			var fresh := _normalize(str(answer.get(lang,"")))
+			var fresh: String=fresh_text[lang]
 			if fresh.is_empty() or old.is_empty(): continue
 			if old==fresh: return true
-			var core := _normalize(str(answer.get("core_"+lang,answer.get(lang,""))))
+			var core: String=fresh_core[lang]
 			var old_core := _normalize(str(previous.get("core_"+lang,"")))
 			# Also detect a repeated substantive answer in legacy replies that
 			# had a fixed voice/status prefix or a generic follow-up appended.

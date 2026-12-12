@@ -29,7 +29,10 @@ static func _add(rows: Array, seen: Dictionary, title: String, phrase: String) -
 	seen[key]=true
 	rows.append({"title":title,"text":phrase})
 
-static func groups(suggestions: Array,on_link: bool=false) -> Array:
+# Only two immutable authored catalogs; never cache career or peer data.
+static var _base_catalogs: Dictionary={}
+
+static func _base_groups(on_link: bool) -> Array:
 	var result: Array=[]
 	var seen: Dictionary={}
 	var mapped: Dictionary={}
@@ -59,6 +62,15 @@ static func groups(suggestions: Array,on_link: bool=false) -> Array:
 	for phrase in EXTRA["recall"]: _add(result[7]["rows"],seen,"Вспомнить разговор — уточни тему",phrase)
 	for phrase in Attention.CLOSINGS:
 		if _has_cyrillic(str(phrase)) or phrase=="gg": _add(result[7]["rows"],seen,"Завершить разговор",str(phrase))
+	return result
+
+static func groups(suggestions: Array,on_link: bool=false) -> Array:
+	if not _base_catalogs.has(on_link):
+		_base_catalogs[on_link]=_base_groups(on_link)
+	var result: Array=_base_catalogs[on_link].duplicate(true)
+	var seen: Dictionary={}
+	for group in result:
+		for row in group["rows"]: seen[normalize(str(row["text"]))]=true
 	var contextual: Array=[]
 	var contextual_seen: Dictionary={}
 	for row in suggestions:
@@ -69,6 +81,45 @@ static func groups(suggestions: Array,on_link: bool=false) -> Array:
 	result.append({"title":"По ситуации","icon":"MESSAGES","rows":contextual})
 	result.append({"title":"Все темы","icon":"MESSAGES","rows":all})
 	for group in result: group["rows"]=_compact(group["rows"])
+	return result
+
+# Build once per modal. A query only checks normalized strings, without
+# recreating the entire catalog or repeatedly normalizing every variant.
+static func search_index(data: Array) -> Array:
+	var by_title: Dictionary={}
+	for group in data:
+		for row in group["rows"]:
+			var key := normalize(str(row["title"]))
+			if not by_title.has(key):
+				by_title[key]={"row":row,"titles":[],"variants":[]}
+			var entry: Dictionary=by_title[key]
+			var title := normalize(str(group["title"])+" "+str(row["title"]))
+			if not title in entry["titles"]: entry["titles"].append(title)
+			# The final aggregate contains every alternative, including contextual.
+			if str(group["title"])=="Все темы": entry["row"]=row
+	for entry in by_title.values():
+		for phrase in entry["row"].get("variants",[entry["row"]["text"]]):
+			entry["variants"].append(normalize(str(phrase)))
+	return by_title.values()
+
+static func search_indexed(index: Array,query: String) -> Array:
+	var result: Array=[]
+	query=normalize(query)
+	for entry in index:
+		var matching := -1
+		var keys: Array=entry["variants"]
+		for i in range(keys.size()):
+			if str(keys[i]).contains(query):
+				matching=i
+				break
+		if matching<0 and not entry["titles"].any(func(value): return str(value).contains(query)): continue
+		var row: Dictionary=entry["row"].duplicate(true)
+		if matching>0:
+			var variants: Array=row["variants"]
+			var phrase: String=str(variants.pop_at(matching))
+			variants.push_front(phrase)
+			row["text"]=phrase
+		result.append(row)
 	return result
 
 static func _has_cyrillic(value: String) -> bool:
@@ -92,30 +143,18 @@ static func _compact(rows: Array) -> Array:
 			result.append(item)
 		var item: Dictionary=by_title[key]
 		var variants: Array=item["variants"]
+		var keys: Dictionary=item.get("_variant_keys",{})
 		var values: Array=row.get("variants",[row.get("text","")])
 		for raw in values:
 			var phrase := str(raw)
-			if not normalize(phrase).is_empty() and not variants.any(func(other): return normalize(str(other))==normalize(phrase)): variants.append(phrase)
+			var normalized := normalize(phrase)
+			if normalized.is_empty() or keys.has(normalized): continue
+			keys[normalized]=true
+			variants.append(phrase)
+		item["_variant_keys"]=keys
 		if not variants.is_empty(): item["text"]=str(variants[0])
+	for item in result: item.erase("_variant_keys")
 	return result
 
 static func search_all(data: Array,query: String) -> Array:
-	query=normalize(query)
-	var matched: Array=[]
-	for group in data:
-		for row in group["rows"]:
-			var title_match := normalize(str(group["title"])+" "+str(row["title"])).contains(query)
-			var variants: Array=row.get("variants",[row["text"]])
-			if title_match or variants.any(func(phrase): return normalize(str(phrase)).contains(query)):
-				matched.append(row)
-	var result := _compact(matched)
-	# If the user typed a particular wording, preview that wording first.
-	for row in result:
-		var variants: Array=row["variants"]
-		for i in range(variants.size()):
-			if normalize(str(variants[i])).contains(query):
-				var phrase: String=str(variants.pop_at(i))
-				variants.push_front(phrase)
-				row["text"]=phrase
-				break
-	return result
+	return search_indexed(search_index(data),query)

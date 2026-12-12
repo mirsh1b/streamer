@@ -180,26 +180,40 @@ static func friend_intent(raw: String) -> bool:
 			return true
 	return false
 
+# Index only immutable authored text. No unbounded cache of player chat.
+static var _authored_index: Dictionary={}
+static var _keyword_index: Array=[]
+static func _ensure_topic_index() -> void:
+	if not _authored_index.is_empty() and not _keyword_index.is_empty(): return
+	var authored: Dictionary={}
+	var keywords: Array=[]
+	for key in TOPICS:
+		for phrase in TOPICS[key]["ru"]:
+			var normalized := normalized_input(str(phrase))
+			if not authored.has(normalized): authored[normalized]=str(key)
+	for key in ["APOLOGY","ROLE","AWP","AIM","UTILITY","MOVEMENT","MAP","DEMO","IGL","ECONOMY","CLUTCH","TILT","RANK","REST","STREAM","SCHEDULE","WORK","STUDY","FRIEND","FEEDBACK","COMMUNICATION","ENTRY","SUPPORT","LURK","GOALS","CELEBRATE","LOSS","EQUIPMENT","EVENT","PLAY","PRAISE","TEAM","ELO","TRAIN","HELLO"]:
+		for word in TOPICS[key]["words"]:
+			var token := normalized_input(str(word))
+			if not token.is_empty(): keywords.append([key,token,token.length()>3])
+	_authored_index=authored
+	_keyword_index=keywords
+
 static func classify(raw: String) -> String:
 	var s := normalized_input(raw)
 	# Exact authored prompts remain the same topic after editing punctuation.
 	if followup_intent(raw): return "OTHER"
-	for key in TOPICS:
-		for phrase in TOPICS[key]["ru"]:
-			if s==normalized_input(str(phrase)):
-				return str(key)
+	_ensure_topic_index()
+	if _authored_index.has(s): return str(_authored_index[s])
 	if s.contains("нахуй") or s.contains("долбо") or s.contains("идиот") or s.contains("fuck you") or s.contains("idiot"):
 		return "INSULT"
 	if party_intent(raw): return "PLAY"
 	if friend_intent(raw): return "FRIEND"
 	if not fact_intent(raw).is_empty(): return "ELO" if fact_intent(raw)=="ELO" else "FEEDBACK"
 	# Specific topics before broad queue/team/training words.
-	for key in ["APOLOGY","ROLE","AWP","AIM","UTILITY","MOVEMENT","MAP","DEMO","IGL","ECONOMY","CLUTCH","TILT","RANK","REST","STREAM","SCHEDULE","WORK","STUDY","FRIEND","FEEDBACK","COMMUNICATION","ENTRY","SUPPORT","LURK","GOALS","CELEBRATE","LOSS","EQUIPMENT","EVENT","PLAY","PRAISE","TEAM","ELO","TRAIN","HELLO"]:
-		for word in TOPICS[key]["words"]:
-			var token := normalized_input(str(word))
-			if token.is_empty(): continue
-			if token.length()>3 and s.contains(token): return key
-			if token.length()<=3 and token in s.split(" ",false): return key
+	var tokens := s.split(" ",false)
+	for entry in _keyword_index:
+		var token: String=entry[1]
+		if (bool(entry[2]) and s.contains(token)) or (not bool(entry[2]) and token in tokens): return str(entry[0])
 	if s in ["ку","го","йо","hi","hey","hello"]: return "HELLO" if s!="го" else "PLAY"
 	return "OTHER"
 

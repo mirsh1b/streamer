@@ -36,6 +36,11 @@ var variant_index := 0
 var card_scroll: ScrollContainer
 var _cards: Array[Button] = []
 var _category_buttons: Array[Button] = []
+var _search_index: Array=[]
+var _search_timer: Timer
+var _render_key := ""
+var _selected_button: Button
+var _styleboxes: Dictionary={}
 
 static func open(ui, id: String, input: LineEdit, profile: Dictionary, status_text: String, relation_text: String, trust_value: int, suggestions: Array, on_link: bool=false) -> void:
 	if not is_instance_valid(input) or not input.editable or is_instance_valid(ui.get_node_or_null("SocialDialogueMenu")): return
@@ -86,11 +91,15 @@ func _space(parent: Control) -> void:
 	parent.add_child(c)
 
 func _style(b: Button, active: bool=false) -> void:
-	Design.action(b)
+	if not b.has_meta("dialogue_style_ready"):
+		Design.action(b)
+		b.set_meta("dialogue_style_ready",true)
 	var accent:=_accent()
-	b.add_theme_stylebox_override("normal",_skin(Color("#33251c") if active and not link_mode else Color("#30243e") if active else Color("#222222"),accent if active else Color("#343434"),12,8))
-	b.add_theme_stylebox_override("hover",_skin(Color("#303030"),accent,12,8))
-	b.add_theme_stylebox_override("pressed",_skin(Color("#33303a"),accent,12,8))
+	if _styleboxes.is_empty():
+		_styleboxes={"normal":_skin(Color("#222222"),Color("#343434"),12,8),"active":_skin(Color("#30243e") if link_mode else Color("#33251c"),accent,12,8),"hover":_skin(Color("#303030"),accent,12,8),"pressed":_skin(Color("#33303a"),accent,12,8)}
+	b.add_theme_stylebox_override("normal",_styleboxes["active" if active else "normal"])
+	b.add_theme_stylebox_override("hover",_styleboxes["hover"])
+	b.add_theme_stylebox_override("pressed",_styleboxes["pressed"])
 	b.add_theme_color_override("font_color",accent if active else FG)
 	b.add_theme_font_size_override("font_size",19)
 
@@ -186,11 +195,19 @@ func _ready() -> void:
 	search.add_theme_stylebox_override("normal",_skin(Color("#141414"),Color("#393939"),10,6))
 	search.add_theme_stylebox_override("focus",_skin(Color("#141414"),_accent(),10,6))
 	right.add_child(search)
+	_search_index=Catalog.search_index(groups)
+	_search_timer=Timer.new()
+	_search_timer.one_shot=true
+	_search_timer.wait_time=0.12
+	add_child(_search_timer)
+	_search_timer.timeout.connect(_rebuild_cards)
 	search.text_changed.connect(func(_value: String):
 		selected={}
 		variant_index=0
-		_rebuild_cards()
-		_refresh_draft())
+		if is_instance_valid(_selected_button): _style(_selected_button,false)
+		_selected_button=null
+		_refresh_draft()
+		_search_timer.start())
 	card_scroll=ScrollContainer.new()
 	card_scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	card_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
@@ -274,7 +291,11 @@ func _choose_category(index: int) -> void:
 	category=index
 	selected={}
 	variant_index=0
+	_selected_button=null
+	_search_timer.stop()
 	search.set_text("")
+	_search_timer.stop()
+	_render_key=""
 	for i in range(_category_buttons.size()):
 		_style(_category_buttons[i],i==index)
 		_category_buttons[i].custom_minimum_size.y=46
@@ -282,12 +303,16 @@ func _choose_category(index: int) -> void:
 	_refresh_draft()
 
 func _rebuild_cards() -> void:
+	var value:=Catalog.normalize(search.text)
+	var key: String="category:"+str(category) if value.is_empty() else "search:"+value
+	if key==_render_key: return
+	_render_key=key
+	_selected_button=null
 	for child in grid.get_children():
 		grid.remove_child(child)
 		child.queue_free()
 	_cards.clear()
-	var value:=Catalog.normalize(search.text)
-	var rows: Array=groups[category]["rows"] if value.is_empty() else Catalog.search_all(groups,value)
+	var rows: Array=groups[category]["rows"] if value.is_empty() else Catalog.search_indexed(_search_index,value)
 	title_label.text=str(groups[category]["title"]) if value.is_empty() else "Результаты поиска"
 	hint.text="Выбери тему. Другие формулировки доступны в черновике."
 	if str(groups[category]["title"])=="LINK и контакты" and value.is_empty(): hint.text="Контакты раскрываются только добровольно. Просьба сама по себе не добавляет доверия."
@@ -331,11 +356,13 @@ func _rebuild_cards() -> void:
 	card_scroll.set_deferred("scroll_vertical",0)
 
 func _select(row: Dictionary, button: Button) -> void:
+	# Ignore stale cards while the debounced search is awaiting its refresh.
+	if not _search_timer.is_stopped(): return
 	selected=row
 	variant_index=0
-	for b in _cards:
-		_style(b,b==button)
-		b.custom_minimum_size.y=60
+	if is_instance_valid(_selected_button) and _selected_button!=button: _style(_selected_button,false)
+	_selected_button=button
+	_style(button,true)
 	_refresh_draft()
 
 func _selected_text() -> String:

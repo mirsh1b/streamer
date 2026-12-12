@@ -275,15 +275,30 @@ static func message_text(msg: Dictionary, _language: String="ru") -> String:
 # Direct conversations retain their own last 60 messages. The global
 # 160-entry feed remains a lightweight recent-activity index.
 static func thread_messages(s: Dictionary,id: String) -> Array:
-	var entries: Array = s.get("dm_threads",{}).get(id,[]).duplicate()
-	var seen := {}
-	for item in entries:
-		seen[int(item.get("serial",-1))] = true
+	var entries: Array=[]
+	var seen: Dictionary={}
+	var ordered := true
+	var last := 9223372036854775807
+	for item in s.get("dm_threads",{}).get(id,[]):
+		if not item is Dictionary: continue
+		var serial: int=int(item.get("serial",-1))
+		if seen.has(serial): continue
+		seen[serial]=true
+		if serial>last: ordered=false
+		last=serial
+		entries.append(item)
 	for item in s["dialogue_feed"]:
-		if item.get("id","")==id and not seen.has(int(item.get("serial",-1))):
-			entries.append(item)
-	entries.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a.get("serial",0))>int(b.get("serial",0)))
-	return entries.slice(0,60)
+		if not item is Dictionary or item.get("id","")!=id: continue
+		var serial: int=int(item.get("serial",-1))
+		if seen.has(serial): continue
+		seen[serial]=true
+		if serial>last: ordered=false
+		last=serial
+		entries.append(item)
+	# Current ledgers are newest-first; only repair the order on legacy merge.
+	if not ordered: entries.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a.get("serial",0))>int(b.get("serial",0)))
+	if entries.size()>60: entries.resize(60)
+	return entries
 
 static func suggestions(c: Dictionary,s: Dictionary,id: String,status: String,authority: float,_language: String="ru") -> Array:
 	var language := "ru"
@@ -539,7 +554,9 @@ static func _pending_items(raw: Variant) -> Array:
 
 static func _ordinary_message(msg: Dictionary) -> bool:
 	var raw := str(msg.get("text",""))
-	return not raw.is_empty() and str(msg.get("topic",Chat.topic(raw)))!="INSULT" and not Chat.Situations.party_intent(raw) and not Chat.Situations.friend_intent(raw)
+	if raw.is_empty(): return false
+	var topic: String=str(msg["topic"]) if msg.has("topic") else Chat.topic(raw)
+	return topic!="INSULT" and not Chat.Situations.party_intent(raw) and not Chat.Situations.friend_intent(raw)
 
 static func _queue_delayed(s: Dictionary,id: String,msg: Dictionary,relation: Dictionary,context: Dictionary,authority: float,now: int,paced: bool=false,positive: bool=false) -> void:
 	if not can_write(s,id) or not _ordinary_message(msg) or now<int(relation.get("silence_until",-1)): return
@@ -629,6 +646,9 @@ static func _deliver_delayed(c: Dictionary,s: Dictionary,status_for: Callable,no
 		if items.is_empty():
 			pending.erase(id)
 			continue
+		# No history reconstruction or presence lookup for a future job.
+		pending[id]=items
+		if not items.any(func(item): return now>=int(item.get("due",0))): continue
 		var history := thread_messages(s,str(id))
 		var attention=load("res://scripts/npc_chat_attention.gd")
 		var by_serial: Dictionary={}
