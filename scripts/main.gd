@@ -305,6 +305,7 @@ var profile_return := "LADDER"
 var profile_return_scroll := 0
 var ladder_filter := "ALL"
 var ladder_sort := "ELO"
+var ladder_sort_ascending := false
 var ladder_search := ""
 var stats_page := 0
 var cs_update_tab := "NOTES"
@@ -1151,6 +1152,7 @@ func _faceit_search_player(entry: LineEdit) -> void:
 	# Platform-wide search must not inherit a narrow ranking filter.
 	ladder_filter = "ALL"
 	ladder_sort = "ELO"
+	ladder_sort_ascending=false
 	ladder_page = 0
 	_show_page("LADDER")
 
@@ -7004,6 +7006,7 @@ func _reset_faceit_account_view(logged_out: bool = false) -> void:
 	profile_return_scroll = 0
 	ladder_filter = "ALL"
 	ladder_sort = "ELO"
+	ladder_sort_ascending=false
 	ladder_search = ""
 	ladder_page = 0
 	stats_page = 0
