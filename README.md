@@ -1,122 +1,122 @@
 # From FACEIT to Legend
 
-**From FACEIT to Legend** is a career-management simulator about starting as an unknown Counter-Strike player and working toward the professional scene.
+**From FACEIT to Legend** — симулятор карьеры, в котором предстоит пройти путь от неизвестного игрока в Counter-Strike до профессиональной сцены.
 
-## Core design principle
+## Основной принцип разработки
 
-A hardcore, grounded career simulation: difficulty must come from competition, scarce time and money, fatigue, uncertainty and consequences — not broken controls or bookkeeping. NPCs and the player live under the same underlying simulation rules. See [hardcore design guardrails](docs/hardcore-design.md) before changing progression or the economy.
+Хардкорная, реалистичная симуляция карьеры: сложность определяется конкуренцией, нехваткой времени и денег, усталостью, неопределённостью и последствиями решений, а не неработающим управлением или рутиной. NPC и игрок живут по одним правилам. Перед изменением прогрессии или экономики ознакомьтесь с [принципами хардкорного дизайна](docs/hardcore-design.md).
 
-## Current starter build
+## Возможности первоначальной сборки
 
-- Dark esports-style Career Hub with Football Manager-inspired navigation.
-- FACEIT-inspired 5v5 matchmaking, solo or with up to two squadmates, match acceptance, live round scoreboard and match room.
-- Automatic match simulation with a round-by-round log.
-- Regulation matches end when a team reaches 13 rounds; a 12:12 score triggers overtime (first to four overtime rounds, win by two).
-- Persistent ladder of 1,000 fictional competitors plus the career player. Matchmaking samples actual ladder ratings, occasionally widens the range, and awards Elo from both team averages (K=50). Recent 20-match statistics and rankings evolve after career days; starting NPC histories are simulated.
-- Fictional T3, T2 and T1 teams and player scene.
-- Individual skill development through Aim, Utility and Game Sense training.
-- Local career save at user://careers/career_1.json through career_3.json (separate careers, with previous-save backups and legacy migration).
+- Тёмный киберспортивный интерфейс карьеры с навигацией в духе Football Manager.
+- Матчмейкинг 5 на 5 в стиле FACEIT: одиночный поиск или группа до трёх человек, подтверждение матча, таблица результатов и комната матча.
+- Автоматическая симуляция матчей с журналом каждого раунда.
+- Основное время заканчивается при 13 выигранных раундах; при счёте 12:12 начинаются дополнительные раунды (до четырёх побед с разницей в два).
+- Постоянный рейтинг 1000 вымышленных соперников и игрока. Подбор учитывает рейтинги участников, иногда расширяет диапазон поиска и начисляет ELO по средним рейтингам обеих команд (K=50). Статистика последних 20 матчей и позиции меняются с течением игровых дней; начальная история NPC симулируется.
+- Вымышленные команды и игроки уровней T3, T2 и T1.
+- Индивидуальное развитие навыков: стрельба, гранаты и понимание игры.
+- Локальные сохранения карьеры от user://careers/career_1.json до career_3.json (независимые карьеры, резервные копии предыдущих сохранений и перенос старого формата).
 
-## Run
+## Запуск
 
-Open this folder in **Godot 4.8 Stable** and press F5 to launch the main menu.
+Откройте папку проекта в **Godot 4.8 Stable** и нажмите F5 для перехода в главное меню.
 
-## Automated simulation test
+## Автоматизированная проверка симуляции
 
-Run from a terminal:
+Выполните в терминале:
 
 ```sh
 godot --headless --path . --script res://tests/smoke_test.gd
 ```
 
-The smoke test simulates 500 matches and checks first-to-13 completion, halftime side swaps, 12:12 overtime, win-by-two overtime results, round-log integrity, T3/T2/T1 thresholds, training impact and career save/load.
+Проверка симулирует 500 матчей и контролирует завершение при 13 победах, смену сторон, дополнительные раунды при 12:12, разницу в два раунда, целостность журнала, пороги T3/T2/T1, влияние тренировок и сохранение/загрузку карьеры.
 
-## Current scope
+## Первоначальный масштаб проекта
 
-This is the single-player career loop with a persistent simulated competitive population. It does not connect to real FACEIT services, Counter-Strike game servers, or real professional player databases. All teams and players in the scene are fictional.
+Одиночная карьера с постоянной симулируемой соревновательной средой. Игра не подключается к реальному FACEIT, серверам Counter-Strike или реальным базам профессиональных игроков. В первоначальной версии команды и игроки были вымышленными.
 
-## Career analytics
+## Аналитика карьеры
 
-Statistics includes 24 career metrics, map splits, a 50-match ELO graph and a rolling archive of 200 detailed matches. The match scoreboard allocates simulated round events across the same ten actual lobby members and feeds their FACEIT histories. The existing 1,000-NPC ladder supports tier filters, nickname/country search and eight sort modes including ADR and rating. Detailed personal statistics begin with this update; earlier results are retained. Run `godot --headless --path . --script res://tests/statistics_test.gd` to validate the statistics.
+Статистика включает 24 показателя карьеры, разбивку по картам, график ELO за 50 матчей и обновляемый архив 200 подробных матчей. Таблица результатов распределяет события раундов между десятью участниками лобби и пополняет их историю FACEIT. Рейтинг 1000 NPC поддерживает фильтры по уровню, поиск по нику и стране и восемь способов сортировки, включая ADR и рейтинг. Подробная личная статистика ведётся с этого обновления; старые результаты сохраняются. Для проверки: `godot --headless --path . --script res://tests/statistics_test.gd`.
 
-## Career & transfers
+## Карьера и трансферы
 
-The Transfers hub introduces the T3 → T2 → T1 career path, two time-limited scouting invitations, three-map trials, contract offers, weekly salary accrued per career day, club-paid transfer fees, renewals, bench recovery and release. Official and trial maps use the existing round simulator with named club lineups and do not change FACEIT Elo or FACEIT statistics. T3 requires 1,400 Elo, 55 skill and 15 FACEIT matches; T2 requires 1,750 Elo, 70 skill and 15 T3 official maps; T1 requires 2,100 Elo, 85 skill and 20 T2 official maps. Existing saves acquire the new career state automatically. Contracts and trial history are persisted. Run `godot --headless --path . --script res://tests/pro_career_test.gd` to validate the career lifecycle.
+Раздел трансферов вводит путь T3 → T2 → T1, два ограниченных по времени приглашения от скаутов, просмотры на трёх картах, предложения контрактов, еженедельную зарплату с начислением по игровым дням, выкуп за счёт клуба, продление, восстановление из запаса и расторжение. Официальные и пробные карты используют симуляцию раундов с именными составами и не меняют ELO или статистику FACEIT. Для T3 нужны 1400 ELO, 55 навыка и 15 матчей FACEIT; для T2 — 1750 ELO, 70 навыка и 15 официальных карт T3; для T1 — 2100 ELO, 85 навыка и 20 официальных карт T2. Старые сохранения автоматически получают новое состояние карьеры. Контракты и история просмотров сохраняются. Проверка: `godot --headless --path . --script res://tests/pro_career_test.gd`.
 
-## FACEIT presentation
+## Интерфейс FACEIT
 
-Match search takes 4–8 seconds and can be cancelled. The acceptance window expires after 15 seconds. Accepted matches start with a four-second warmup, play one simulated round per second, and pause at halftime and overtime entry. Results show each team's scoreboard sorted by rating by default, with selectable statistics and ascending/descending order. Existing career and Elo rules are unchanged. Ladder ADR is calculated from available damage/round records and rating from available rated records; old saves with missing information display a dash until qualifying matches are recorded. New background NPC matches use the full round-event engine; old histories are preserved. The UI smoke test accelerates timers without changing the state machine.
+Поиск матча занимает 4–8 секунд и допускает отмену. На подтверждение даётся 15 секунд. После подтверждения начинается четырёхсекундная разминка, затем симулируется по раунду в секунду с паузами при смене сторон и начале дополнительных раундов. Таблицы результатов обеих команд по умолчанию сортируются по рейтингу; доступны выбор показателей и направление сортировки. Правила карьеры и ELO не меняются. ADR рассчитывается по доступным данным об уроне и раундах, рейтинг — по сохранённым оценкам; если в старых сохранениях данных нет, отображается прочерк до появления подходящих матчей. Новые фоновые матчи NPC используют полноценный движок событий раундов; прежняя история сохраняется. Проверка интерфейса ускоряет таймеры без изменения последовательности состояний.
 
-## Main menu and local storage
+## Главное меню и локальные сохранения
 
-- Continue the latest career, create or load one of three independent save slots, or delete a slot with confirmation.
-- Choose a 2–20 character nickname for each career. The original single save is copied into slot 1 if available and left intact.
-- Display mode, windowed resolution, VSync, FPS cap and master volume are stored separately in `user://next_round_settings.cfg`.
-- Return to the main menu from the career hub (blocked during active matches or if saving fails).
-- Run `godot --headless --path . --script res://tests/menu_test.gd` to validate migration, slot isolation and menu navigation.
+- Продолжение последней карьеры, создание или загрузка одного из трёх независимых слотов, удаление с подтверждением.
+- Ник длиной 2–20 символов для каждой карьеры. Первоначальное единственное сохранение при наличии копируется в слот 1, исходник не меняется.
+- Режим отображения, разрешение окна, VSync, ограничение FPS и общая громкость хранятся отдельно в `user://next_round_settings.cfg`.
+- Возврат из карьеры в главное меню (запрещён во время матча или при ошибке сохранения).
+- Проверка переноса, независимости слотов и навигации: `godot --headless --path . --script res://tests/menu_test.gd`.
 
 ## FACEIT 2.0
 
-The offline hub includes levels 1–10 and Elite at 3000 ELO, expanding queue ranges, cancellation, a 15-second acceptance timer, five-member parties (player + four friends), ten-player map/server voting, profiles, friendships, NPC invitations and post-match chat, same-ten-player rematches, country leaderboards, and 182-career-day seasons ranked by ELO gain. New careers use a middle-weighted NPC Elo distribution; existing populations retain their ratings and histories. Season records begin when the new system is initialized. All votes and NPC activity are local simulations.
+Автономная площадка включает уровни 1–10 и Elite при 3000 ELO, расширяющиеся диапазоны поиска, отмену, 15 секунд на подтверждение, группы из пяти человек (игрок и четыре друга), голосование десяти участников за карту и сервер, профили, дружбу, приглашения NPC и послематчевый чат, реванши тем же составом, рейтинги стран и сезоны по 182 игровых дня с ранжированием по приросту ELO. Новые карьеры получают распределение ELO NPC с преобладанием средних значений; существующие сохраняют рейтинги и историю. История сезонов начинается с инициализации новой системы. Все голосования и действия NPC симулируются локально.
 
-## Visual identity and player profiles
+## Визуальный стиль и профили игроков
 
-- Stable original illustrated male portraits for all simulated competitors; original team emblems and five stylized map illustrations, not official assets or screenshots.
-- Click a player name on the ladder, scoreboard, squad, pro scene or match room to inspect the existing FACEIT profile with current Elo, global rank, skill and last-20 statistics. Select the preferred map directly via its card; the final map is still decided by voting.
-- Short non-blocking page fades and a bounded texture cache.
+- Постоянные оригинальные рисованные мужские портреты всех симулируемых соперников, оригинальные эмблемы команд и пять стилизованных изображений карт вместо официальных материалов или скриншотов.
+- Нажмите на ник в рейтинге, таблице результатов, составе, профессиональной сцене или комнате матча, чтобы открыть профиль FACEIT с текущим ELO, мировой позицией, навыком и статистикой последних 20 матчей. Предпочтительную карту можно выбрать на её карточке; окончательный выбор остаётся за голосованием.
+- Короткие неблокирующие переходы между страницами и ограниченный кэш текстур.
 
-## Interface refresh
+## Обновление интерфейса
 
-The career hub and main menu share a desktop palette and native control theme. Existing visual assets, map cards, profiles and FACEIT 2.0 systems are preserved. The hub adds a career inbox, an overview Elo graph and direct access to social and profile pages. The menu and hub support English/Russian core interface labels, 90–110% UI scale and optional transitions in a separate `user://next_round_ui.cfg`. Russian localization is partial; dynamic reports and some descriptive text remain in English. Desktop regression coverage targets 720p, 900p, 1080p, 1440p and 2160p.
+Карьера и главное меню используют общую настольную палитру и тему элементов управления. Сохраняются визуальные ресурсы, карточки карт, профили и механики FACEIT 2.0. Добавлены почта карьеры, обзорный график ELO и прямой переход к общению и профилям. На этом этапе меню и карьера поддерживали английские и русские подписи, масштаб 90–110% и отключаемые переходы в отдельном файле `user://next_round_ui.cfg`. Русификация тогда была частичной: динамические отчёты и некоторые описания оставались английскими. Проверки настольного интерфейса рассчитаны на 720p, 900p, 1080p, 1440p и 2160p.
 
-## EU competitive circuit
+## Европейская соревновательная лига
 
-All competitors share one EU ladder and one EU Central server. Country and regional ranking controls are removed; existing career ratings and histories are retained. The nine clubs compete in recurring T3 Challenger, T2 Masters and T1 Premier Cups every 14 career days. Three BO1 group matches determine two BO3 finalists. Club points, wins, titles and prizes persist in each save. Signed starters participate in scheduled matches through the match engine; other series are simulated. A participating player receives 15% of the club's prize. Tournament results do not alter FACEIT Elo.
+Все участники используют единый европейский рейтинг и сервер Центральной Европы. Фильтры стран и регионов убраны, прежние рейтинги и история сохранены. Девять клубов участвуют в повторяющихся кубках T3 Challenger, T2 Masters и T1 Premier каждые 14 игровых дней. Три групповых матча BO1 определяют двух финалистов BO3. Очки, победы, титулы и призовые клубов сохраняются. Игроки основного состава участвуют в запланированных матчах через боевой движок; остальные серии симулируются. Участвующий игрок получает 15% клубных призовых. Турнирные результаты не меняют ELO FACEIT.
 
-## Role mastery
+## Владение ролями
 
-Five role ratings, preferred role and experience for all ladder players. Negotiate T roles and CT positions before FACEIT warmup; disputes affect coordination, role mastery affects live duels, and support/IGL/AWP/entry/lurk each have distinct effects. Train and change preference in Training. Official matches use automatic assignments. Existing saves gain role fields without resetting progress.
+У всех участников рейтинга есть пять показателей владения ролями, предпочитаемая роль и опыт. До разминки FACEIT необходимо согласовать роли за T и позиции за CT; конфликты влияют на взаимодействие, владение ролью — на дуэли. Поддержка, капитан, снайпер, энтри и люркер имеют собственные эффекты. Тренироваться и менять предпочтение можно в разделе тренировок. В официальных матчах роли распределяются автоматически. Старые сохранения получают поля ролей без сброса прогресса.
 
-## Career calendar
+## Календарь карьеры
 
-Calendar dates begin 5 January 2026, 08:00. Training costs 90 minutes and 28 energy (max three daily); FACEIT costs 20 energy and advances the clock during warmup/rounds/breaks, with an optional simulate-remaining control. Trial/official maps use 60 minutes; all player matches share a daily cap of five, with eligible club fixtures at 18:00. Rest consumes 60 minutes and restores 18 energy; end-day/sleep advances to 08:00 and restores energy. Clock speed 1x/2x/4x or pause; actions never overlap. NPC ladder matches, salary and season progression run at day boundaries. Calendar history and clock are stored per career. Run `godot --headless --path . --script res://tests/calendar_test.gd` to validate.
+Карьера начинается 5 января 2026 года в 08:00. Тренировка занимает 90 минут и 28 энергии (до трёх в день); FACEIT расходует 20 энергии и продвигает часы во время разминки, раундов и перерывов, доступна симуляция оставшейся части матча. Пробные и официальные карты занимают 60 минут; общий предел игрока — пять карт в день, доступные клубные встречи проходят в 18:00. Отдых занимает 60 минут и восстанавливает 18 энергии; сон переносит время к 08:00 и восстанавливает энергию. Скорости часов 1×/2×/4× или пауза; действия не перекрываются. Матчи NPC, зарплата и прогресс сезонов обрабатываются на границах дней. История календаря и часы хранятся отдельно для каждой карьеры. Проверка: `godot --headless --path . --script res://tests/calendar_test.gd`.
 
 
-## Live FACEIT spectator
+## Наблюдение за текущими матчами FACEIT
 
-The career clock drives five high-ELO NPC lobbies, assembled from online players not already in another live match or the player's party. Each round uses the existing Match Engine and three in-game minutes. Select Live Matches from the sidebar or FACEIT hub, then Watch. Match scores, all ten players' K/D/A and round logs update as time advances. Add a friend or open a profile directly from the spectator screen. Results update NPC Elo and experience only; live lobbies resume from their saved seed and round count. Time pauses on leaving the spectator page. Run `godot --headless --path . --script res://tests/live_faceit_test.gd`.
+Часы карьеры управляют пятью лобби NPC с высоким ELO, собранными из игроков в сети, не занятых другим текущим матчем или группой пользователя. Каждый раунд использует существующий боевой движок и занимает три игровые минуты. Откройте текущие матчи в боковом меню или на FACEIT и выберите наблюдение. Счёт, K/D/A десяти игроков и журнал раундов обновляются с течением времени. Можно добавить друга или открыть профиль прямо из наблюдения. Итоги меняют только ELO и опыт NPC; незавершённые лобби восстанавливаются по сохранённому начальному состоянию генератора и числу раундов. На этом этапе время останавливалось при уходе со страницы наблюдения. Проверка: `godot --headless --path . --script res://tests/live_faceit_test.gd`.
 
-## Career progression
+## Прогресс карьеры
 
-Seven career stages track the highest achieved tier, amateur team formation and legacy. Scouts evaluate Elo, recent form, consistency, role skill, potential, professionalism, tournament exposure and experience. Multiple trial invitations and direct contract offers can coexist. Negotiation has three attempts per offer; wins earn contractual bonuses. Benched players can request 28-day loans and return to their parent club. Amateur teams use four FACEIT friends and play a three-win knockout-style cup through the calendar. No amateur or pro maps alter FACEIT Elo.
+Семь этапов отслеживают максимальный достигнутый уровень, создание любительской команды и наследие. Скауты оценивают ELO, недавнюю форму, стабильность, владение ролью, потенциал, профессионализм, турнирный опыт и общий стаж. Одновременно могут действовать несколько приглашений на просмотр и прямых контрактных предложений. На каждое предложение предусмотрены три попытки переговоров; победы приносят контрактные бонусы. Игроки запаса могут попросить аренду на 28 дней с возвращением в родной клуб. Любительские команды собираются из четырёх друзей FACEIT и участвуют в кубке на выбывание с тремя победами через календарь. Любительские и профессиональные карты не меняют ELO FACEIT.
 
-## Living World
+## Живой мир
 
-The existing 1,000 FACEIT NPCs are the persistent character database. All nine professional clubs reference their IDs. Daily simulation uses the career calendar; NPCs train and age, experience form, develop relationships, create amateur teams, receive offers, sign and move between organizations. Professional statistics are separate from FACEIT results. The Scene page shows dynamic rosters, news and amateur teams; player profiles show career status. Existing saves preserve their FACEIT records. NPCs in active spectator matches are excluded from background matchmaking. Run tests/living_world_test.gd to validate the subsystem.
+Первоначальные 1000 NPC FACEIT образуют постоянную базу персонажей. Девять профессиональных клубов ссылаются на их идентификаторы. Ежедневная симуляция использует календарь карьеры: NPC тренируются, стареют, меняют форму, развивают отношения, создают любительские команды, получают предложения, подписывают контракты и переходят между организациями. Профессиональная статистика отделена от FACEIT. Раздел сцены показывает меняющиеся составы, новости и любительские команды; профили — статус карьеры. Старые сохранения сохраняют результаты FACEIT. NPC из текущих матчей наблюдения исключаются из фонового поиска. Проверка подсистемы: tests/living_world_test.gd.
 
-## Dynamic form and fatigue
+## Динамическая форма и усталость
 
-Each competitor has persistent form, accumulated fatigue, confidence and a temporary trend, separate from OVR and calendar energy. Training adds 12 fatigue, matches usually add about 10, a 60-minute break removes up to 8, overnight recovery removes up to 28. The live engine reduces Elo double counting, softens morale snowballing and incorporates temporary condition in duel power. FACEIT opponents and background players also experience fatigue and recovery; NPCs may skip background games to rest. Official and tournament matches update personal condition. Existing saves migrate without resetting permanent attributes. In-progress spectator replays from older engine versions may replay differently after this balance update.
+У каждого участника есть постоянная форма, накопленная усталость, уверенность и временная тенденция, отдельные от OVR и энергии календаря. Тренировка добавляет 12 усталости, матч обычно около 10, часовой перерыв снимает до 8, ночное восстановление — до 28. Боевой движок уменьшает двойной учёт ELO, ослабляет накопление преимущества от морали и учитывает временное состояние в силе дуэли. Соперники FACEIT и фоновые NPC тоже устают и восстанавливаются; могут пропускать матчи ради отдыха. Официальные и турнирные карты меняют личное состояние. Старые сохранения переносятся без сброса постоянных навыков. Незавершённые матчи наблюдения из старых версий могут воспроизводиться иначе после изменения баланса.
 
-## Social depth
+## Социальная глубина
 
-Friends remember trust, chemistry and tension; conversations and match reactions change these values. Pin friends, search by nickname, inspect their temperament and start a private conversation from Social or a profile. NPCs answer party invitations according to availability and relationship. Each dialogue intent has 512 distinct combinations, totaling 6,144 per language (English and Russian). Direct actions have a one-hour career cooldown, unsolicited messages are capped at one every six game hours, and the persisted feed holds at most 160 entries. Chemistry and tension affect party cohesion. Test with `godot --headless --path . --script res://tests/social_dialogue_test.gd`.
+Друзья помнят доверие, сыгранность и напряжение; разговоры и реакции на матчи меняют эти значения. Закрепляйте друзей, ищите по никам, изучайте темперамент и начинайте личный разговор из общения или профиля. NPC отвечают на приглашения в группу с учётом доступности и отношений. Каждое намерение диалога имеет 512 сочетаний, всего 6144 на каждый из двух языков. Прямые действия имеют часовой игровой перерыв; незапрошенные сообщения ограничены одним за шесть игровых часов, сохранённая лента — 160 записями. Сыгранность и напряжение влияют на взаимодействие в группе. Проверка: `godot --headless --path . --script res://tests/social_dialogue_test.gd`.
 
-## Career age and long-term development
+## Возраст и долгосрочное развитие
 
-New careers begin at age 16 (birthday January 5, 2010). Player and NPC ages advance with the career calendar. Peak player OVR is 99, unlocked gradually by age; sustained balanced training targets age 22 (1.4+ focused sessions/day), 23 (1.0+), 24 (0.65+) or 25 (slower). These are forecasts, not guaranteed OVR awards: inactive or overspecialized players may never reach 99. Role-specific sessions also develop attributes at a smaller rate. Mechanics decline gradually after 30, with slower mental decline; NPCs have individual birthdays, potential and peak ages. Existing saves preserve actual attributes and reconstruct age from career time. Regression: `godot --headless --path . --script res://tests/age_progression_test.gd`.
+Новая карьера начинается в 16 лет (дата рождения 5 января 2010 года). Возраст игрока и NPC меняется с календарём. Максимальный OVR игрока — 99, доступность растёт с возрастом; стабильные сбалансированные тренировки ориентированы на пик в 22 года (1,4+ целевых занятия в день), 23 (1,0+), 24 (0,65+) или 25 (медленнее). Это прогноз, а не гарантированное начисление OVR: неактивные или чрезмерно узкие специалисты могут не достичь 99. Ролевые занятия также понемногу развивают характеристики. Механика постепенно снижается после 30 лет, ментальные навыки — медленнее; NPC имеют личные дни рождения, потенциал и возраст пика. Старые сохранения сохраняют характеристики и восстанавливают возраст по времени карьеры. Проверка: `godot --headless --path . --script res://tests/age_progression_test.gd`.
 
-## Autonomous club market
+## Автономный клубный рынок
 
-All nine clubs use six initially contracted persistent FACEIT NPC IDs, with one assigned role each, no duplicate club membership, and up to seven roster members. Daily sponsor revenue, operations and salaries, prize shares, bonuses, transfer fees and outstanding cash deficits share one per-career ledger. Every seven days clubs review contract expiry, renew, release and recruit free agents or buy role upgrades from other clubs. Human signing and negotiations require a 14-day payroll reserve. Role competition compares actual NPC role skill and professional form against the user's role skill, recent official performances and coach trust. Tournament strength uses the actual roster. Open Club Market & Finances from Pro Scene or Transfers.
+Девять клубов используют по шесть постоянных идентификаторов NPC FACEIT с исходными контрактами, одной назначенной ролью, без двойного членства и с составом до семи человек. Доход от спонсоров, расходы и зарплаты, доли призовых, бонусы, трансферные суммы и дефицит средств учитываются в общем журнале карьеры. Каждые семь дней клубы проверяют сроки контрактов, продлевают, отпускают и нанимают свободных агентов или выкупают более сильных игроков на нужную роль. Подписание игрока и переговоры требуют резерва зарплат на 14 дней. Конкуренция за роль сравнивает реальный навык и профессиональную форму NPC с навыком игрока, недавними официальными выступлениями и доверием тренера. Сила в турнире определяется фактическим составом. Клубный рынок и финансы открываются из профессиональной сцены или трансферов.
 
-## Release checks
+## Проверки выпуска
 
-Russian defaults for new UI preferences, English remains selectable. Shared Cyrillic font with Segoe UI on Windows and fallbacks. Release endurance checks 10,000 seeded matches in ten shards, 3,653 days of career calendar progression, annual reloads, three-slot recovery and both languages in UI smoke. Target-PC FPS and memory still require measurement.
+На этом этапе русский был языком новых настроек по умолчанию, английский оставался доступным. Общий шрифт с кириллицей использует Segoe UI в Windows и запасные варианты. Длительные проверки выпуска охватывают 10 000 матчей с фиксированными начальными состояниями в десяти пакетах, 3653 дня карьеры, ежегодные загрузки, восстановление трёх слотов и оба языка в проверке интерфейса. FPS и память на целевом ПК ещё требовали измерений.
 
-## Simulation foundation
+## Основа симуляции
 
-The pure match performance module centralizes weapon-specific mechanics, role contact frequency, decision power, headshot and duel probabilities. Match input snapshots isolate running matches from career changes. Partial attribute profiles are repaired while preserving valid values. Performance model revision 3 may change old deterministic spectator replays.
+Модуль результатов матча централизует оружейную механику, частоту контактов ролей, силу решений, вероятности попаданий в голову и исходов дуэлей. Снимки входных данных изолируют текущие матчи от изменений карьеры. Неполные профили характеристик восстанавливаются с сохранением валидных значений. Третья версия модели может изменить воспроизведение старых детерминированных матчей наблюдения.
 
 ## Simulation balance (phase 1)
 
