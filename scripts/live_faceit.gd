@@ -26,6 +26,7 @@ const Scheduler = preload("res://scripts/compute_scheduler.gd")
 const ROUND_GROUP_SIZE := 12
 const MIN_PARALLEL_ROOMS := 8
 const GENERATION_PARALLEL_ROOMS := 2
+const COOPERATIVE_PARALLEL_ROOMS := 2
 var parallel_rounds := true
 # The new-world Thread owns its career and can join independent pool tasks.
 # Never enable this for an arbitrary pool worker (nested waits may deadlock).
@@ -71,7 +72,7 @@ static func _round_group_plan(games: Array,workers: int,min_rooms: int=MIN_PARAL
 	if generation:
 		groups.append(count)
 		return groups
-	var target:=clampi(maxi(ROUND_GROUP_SIZE,workers*2),ROUND_GROUP_SIZE,CLOCK_ROOM_LIMIT)
+	var target:=clampi(maxi(ROUND_GROUP_SIZE,workers*2),ROUND_GROUP_SIZE,maxi(CLOCK_ROOM_LIMIT,workers))
 	var batches:=mini(ceili(float(count)/float(target)),maxi(1,floori(float(count)/float(min_rooms))))
 	var base:=floori(float(count)/float(batches))
 	var extra:=count%batches
@@ -600,7 +601,10 @@ func advance(career: Dictionary, start: int, minutes: int, excluded: Array = [],
 		var round_games := active.duplicate()
 		var generation := dedicated_coordinator and Scheduler.generation_coordinator()
 		var workers := Scheduler.worker_budget(OS.get_processor_count(),round_games.size(),int(ProjectSettings.get_setting("threading/worker_pool/max_threads",-1)),round_worker_limit,generation) if parallel_rounds and (dedicated_coordinator or OS.get_thread_caller_id()==OS.get_main_thread_id()) else 1
-		var minimum := GENERATION_PARALLEL_ROOMS if generation else MIN_PARALLEL_ROOMS
+		# Cooperative gameplay already yields until independent work joins.
+		# Use its available workers even for small groups; synchronous callers
+		# retain the established threshold and the duplicate-room guard.
+		var minimum := GENERATION_PARALLEL_ROOMS if generation else (COOPERATIVE_PARALLEL_ROOMS if tree!=null else MIN_PARALLEL_ROOMS)
 		var group_plan := _round_group_plan(round_games,workers,minimum,generation)
 		# Reuse the lazy roster index between synchronous groups. Discard it
 		# before every yield, where the UI/controller could replace roster rows.

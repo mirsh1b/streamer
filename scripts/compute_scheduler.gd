@@ -15,12 +15,13 @@ static var _peak_workers := 0
 static var _completed := 0
 static var _generation_peak := 0
 
-# Private generation gets every logical CPU. Keep the gameplay reserve and
-# explicit diagnostic limits; the engine's actual pool size remains authoritative.
+# Generation gets every logical CPU. Gameplay keeps at most two logical
+# slots (one SMT2 core equivalent on Ryzen 5 5600); this is a worker budget,
+# not OS affinity. Explicit diagnostic and engine pool limits still apply.
 static func worker_budget(logical_cpus: int,jobs: int,pool_limit: int=-1,requested_limit: int=0,generation: bool=false) -> int:
 	if jobs<=0: return 0
 	var cpus := maxi(1,logical_cpus)
-	var reserve := 0 if generation else maxi(2,ceili(float(cpus)*0.125))
+	var reserve := 0 if generation else mini(2,cpus-1)
 	var budget := maxi(1,cpus-reserve)
 	if pool_limit>0: budget=mini(budget,pool_limit)
 	if requested_limit>0: budget=mini(budget,requested_limit)
@@ -91,13 +92,12 @@ static func _pump_locked() -> void:
 		for i in range(1,_pending.size()):
 			if int(_pending[i]["priority"])<int(_pending[best]["priority"]): best=i
 		var ticket: Dictionary = _pending[best]
-		# Reserve one additional dispatch slot for player work if possible.
-		# Small hosts retain their full budget; running jobs are never preempted.
-		# Private generation has no human action waiting for an extra slot.
+		# Do not reserve a second slot inside the gameplay budget. The main
+		# thread keeps its own CPU allowance; queued PLAYER work wins the next
+		# available wave. Running work is never interrupted or duplicated.
 		var priority := int(ticket["priority"])
 		var limit := generation_limit if priority==GENERATION else gameplay_limit
-		var ceiling := limit if priority in [PLAYER,GENERATION] or limit<=2 else limit-1
-		var available := mini(ceiling-used,limit-used)
+		var available := limit-used
 		if available<=0: break
 		var offset := int(ticket["next"])
 		var remaining := int(ticket["count"])-offset
@@ -105,7 +105,7 @@ static func _pump_locked() -> void:
 		# Small groups stay single-dispatch. Background waves are shorter
 		# so they relinquish capacity sooner; world/player waves amortize
 		# pool setup across a second set of independent jobs.
-		var wave_factor := 3 if priority==GENERATION else (1 if priority==BACKGROUND else 2)
+		var wave_factor := 3 if priority==GENERATION else (2 if priority==PLAYER else 1)
 		var wave_count := mini(remaining,workers*wave_factor)
 		var work: Callable=ticket["work"]
 		var execute := func(index: int): work.call(offset+index)

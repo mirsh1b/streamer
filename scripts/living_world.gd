@@ -581,8 +581,10 @@ static func _complete_person_training(c: Dictionary,finished: Array,day: int,min
 	var by_id:=index(c)
 	var generation := tree==null and Scheduler.generation_coordinator()
 	var budget := Scheduler.capacity(generation)
-	var batch_size := maxi(8,budget*2) if generation else 8
-	var minimum := 2 if generation else 4
+	# Scale cooperative training to the full gameplay pool as well.
+	# Native growth retains its direct fast path; snapshots stay bounded.
+	var batch_size := maxi(8,budget*2) if generation else maxi(8,budget)
+	var minimum := 2 if generation or tree!=null else 4
 	while not finished.is_empty():
 		var count:=mini(batch_size,finished.size())
 		var jobs: Array=[]
