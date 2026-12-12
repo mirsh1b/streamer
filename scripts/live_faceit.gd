@@ -243,13 +243,46 @@ func reconcile_restored_rooms(career: Dictionary) -> void:
 		row["maps"] = maxi(0,int(row["maps"]))
 		row["rounds"] = maxi(0,int(row["rounds"]))
 
+# This is an instance-local validation, not a persisted trust flag. A career
+# reload, array replacement or population count change revalidates the full
+# extended roster. Normal generation replacements preserve their slot.
+var _validated_extended_roster: Array=[]
+var _validated_extended_size := -1
+
+func _ensure_runtime_population(career: Dictionary) -> bool:
+	var people: Variant=career.get("faceit_players",[])
+	if people is Array and people.size()==World.POPULATION:
+		_validated_extended_roster=[]
+		_validated_extended_size=-1
+		return true
+	if people is Array and people.size()>World.POPULATION and bool(career.get("population_schema_v4",false)):
+		if _validated_extended_size==people.size() and is_same(_validated_extended_roster,people):
+			return true
+		if World.roster_complete(people,career):
+			_validated_extended_roster=people
+			_validated_extended_size=people.size()
+			return true
+	# Only genuinely incomplete/legacy rosters need repair. Never run normal
+	# queue work on an unrepairable extended roster.
+	World.ensure_world(career)
+	people=career.get("faceit_players",[])
+	if not people is Array or not World.roster_complete(people,career):
+		_validated_extended_roster=[]
+		_validated_extended_size=-1
+		return false
+	_validated_extended_roster=people if people.size()>World.POPULATION else []
+	_validated_extended_size=people.size() if people.size()>World.POPULATION else -1
+	return true
+
 func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minute: int = -1, tree: SceneTree = null) -> void:
 	var s := state(career)
 	var active: Array = s["active"]
 	var at := hour*60 if minute < 0 else minute
 	var absolute := (day-1)*1440+at
-	# Update arrivals even when all live slots are occupied.
-	if career.get("faceit_players",[]).size()!=World.POPULATION: World.ensure_world(career)
+	# Update arrivals even when all live slots are occupied. Returned public
+	# identities are legitimate extra slots, not a missing catalog. A full
+	# startup migration here used to run twice per round for such careers.
+	if not _ensure_runtime_population(career): return
 	var live_ids := World.live_ids(career)
 	if tree != null:
 		await Queue.refresh(career,day,at,live_ids,excluded,tree)
