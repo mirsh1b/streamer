@@ -1,7 +1,6 @@
 extends Control
 const Login = preload("res://account_login.gd")
 const Auth = preload("res://account_auth.gd")
-const ARTEM_POINTER := "https://raw.githubusercontent.com/mirsh1b/streamer/main/launcher/channels/artem666.json"
 const BuildInfo = preload("res://build_info.gd")
 const News = preload("res://release_news.gd")
 const Playtime = preload("res://playtime.gd")
@@ -2386,7 +2385,7 @@ func check_remote() -> bool:
 	var expected := ""
 	var result: Array
 	if U.active_account=="artem666":
-		var pointer: Array=await request_manifest(ARTEM_POINTER,"Контролируемый канал")
+		var pointer: Array=await request_manifest(U.ARTEM_POINTER,"Контролируемый канал")
 		if pointer[0]==HTTPRequest.RESULT_SUCCESS and pointer[1]==200:
 			var selector: Variant=JSON.parse_string(pointer[3].get_string_from_utf8())
 			if selector is Dictionary: expected=str(selector.get("commit",""))

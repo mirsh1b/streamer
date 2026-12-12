@@ -1,6 +1,8 @@
 extends Control
 signal authenticated(account: String)
 const Auth = preload("res://account_auth.gd")
+const U = preload("res://updater.gd")
+const BuildInfo = preload("res://build_info.gd")
 const INK := Color("f6f7fa")
 const MUTED := Color("9da6b6")
 const ORANGE := Color("ff6527")
@@ -11,6 +13,12 @@ var message: Label
 var worker: Thread
 var failures := 0
 var retry_at := 0
+var account_buttons: Dictionary = {}
+var account_versions: Dictionary = {}
+var account_details: Dictionary = {}
+var account_selected: Dictionary = {}
+var refresh_versions: Button
+var loading_versions := false
 
 func skin(bg: String, border: String, radius: int=12) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
@@ -35,6 +43,8 @@ func text(parent: Control, value: String, rect: Rect2, px: int, color: Color=INK
 	l.size=rect.size
 	l.add_theme_font_size_override("font_size",px)
 	l.add_theme_color_override("font_color",color)
+	l.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	l.clip_text=true
 	parent.add_child(l)
 	return l
 
@@ -46,8 +56,11 @@ func field(parent: Control, rect: Rect2, hint: String, secret: bool=false) -> Li
 	e.secret=secret
 	e.max_length=128 if secret else 32
 	e.add_theme_font_size_override("font_size",22)
-	for state in ["normal","read_only"]: e.add_theme_stylebox_override(state,skin("10151e","394353",9))
-	e.add_theme_stylebox_override("focus",skin("151b25","ff6527",9))
+	for state in ["normal","read_only","focus"]:
+		var box := skin("151b25" if state=="focus" else "10151e","ff6527" if state=="focus" else "394353",9)
+		box.content_margin_left=16
+		box.content_margin_right=16
+		e.add_theme_stylebox_override(state,box)
 	parent.add_child(e)
 	return e
 
@@ -64,11 +77,21 @@ func _ready() -> void:
 	text(left,"TO LEGEND",Rect2(54,212,770,90),66)
 	text(left,"ТВОЯ КАРЬЕРА. ТВОЙ ТЕМП.",Rect2(59,323,770,40),25,MUTED)
 	card(left,Rect2(58,385,774,2),"354152","354152",0)
-	text(left,"01  /  РАННИЙ ДОСТУП",Rect2(58,421,730,40),20,ORANGE)
-	text(left,"Новые проверенные сборки из main",Rect2(58,465,730,38),27)
-	text(left,"02  /  КОНТРОЛИРУЕМЫЙ РЕЛИЗ",Rect2(58,535,730,40),20,Color("87b6f9"))
-	text(left,"Обновления по отдельному разрешению",Rect2(58,579,730,38),27)
-	text(left,"ИГРОВЫЕ ВЕРСИИ  /  РАЗДЕЛЬНЫЕ КАТАЛОГИ",Rect2(58,740,770,38),18,MUTED)
+	text(left,"ДОСТУПНЫЕ АККАУНТЫ",Rect2(58,405,540,36),23)
+	refresh_versions=Button.new()
+	refresh_versions.text="↻  Версии"
+	refresh_versions.position=Vector2(669,402)
+	refresh_versions.size=Vector2(163,42)
+	refresh_versions.add_theme_font_size_override("font_size",17)
+	refresh_versions.add_theme_stylebox_override("normal",skin("182130","354152",8))
+	refresh_versions.add_theme_stylebox_override("hover",skin("263344","65778d",8))
+	refresh_versions.pressed.connect(_refresh_versions)
+	refresh_versions.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	left.add_child(refresh_versions)
+	_account_row(left,"demon2","MAIN  /  Автообновления",Rect2(58,461,774,126),ORANGE)
+	_account_row(left,"artem666","STABLE  /  По разрешению",Rect2(58,599,774,126),Color("87b6f9"))
+	text(left,"Выберите аккаунт, затем введите пароль.",Rect2(58,749,774,32),18,MUTED)
+	text(left,"До входа проверяются только сведения о версиях.",Rect2(58,782,774,30),16,MUTED)
 	var right := card(self,Rect2(960,44,644,840),"121822","303b4b",22)
 	text(right,"ВХОД В ЛАУНЧЕР",Rect2(46,57,552,44),30)
 	text(right,"Авторизуйтесь, чтобы открыть свой канал.",Rect2(46,110,552,38),20,MUTED)
@@ -98,9 +121,113 @@ func _ready() -> void:
 	message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	card(right,Rect2(46,725,552,1),"303b4b","303b4b",0)
 	text(right,"FTL LAUNCHER   /   ACCOUNT ACCESS",Rect2(46,750,552,34),16,MUTED)
+	login.text_changed.connect(func(_value: String): _sync_selection())
 	login.text_submitted.connect(func(_value: String): password.grab_focus())
 	password.text_submitted.connect(func(_value: String): _submit())
 	_focus_login.call_deferred()
+	_sync_selection()
+	if not OS.has_environment("NR_LAUNCHER_TEST") and not "--preview" in OS.get_cmdline_user_args():
+		_refresh_versions.call_deferred()
+	else:
+		for account in account_versions:
+			_set_version(account,{},"Не проверена")
+
+func _account_row(parent: Control, account: String, channel: String, rect: Rect2, tint: Color) -> void:
+	var b := Button.new()
+	b.position=rect.position
+	b.size=rect.size
+	b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	b.add_theme_stylebox_override("normal",skin("141e2b","36475b",12))
+	b.add_theme_stylebox_override("hover",skin("202e40",tint.to_html(false),12))
+	b.add_theme_stylebox_override("pressed",skin("273345",tint.to_html(false),12))
+	var focus := skin("202e40",tint.to_html(false),12)
+	focus.bg_color=Color.TRANSPARENT
+	focus.set_border_width_all(2)
+	b.add_theme_stylebox_override("focus",focus)
+	parent.add_child(b)
+	account_buttons[account]=b
+	var mark := card(b,Rect2(18,20,6,86),tint.to_html(false),tint.to_html(false),3)
+	mark.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	text(b,account,Rect2(39,12,340,43),29)
+	text(b,channel,Rect2(39,58,345,30),17,tint)
+	var line := card(b,Rect2(385,18,1,90),"354152","354152",0)
+	line.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	text(b,"ДОСТУПНАЯ ВЕРСИЯ",Rect2(405,8,345,25),13,MUTED)
+	account_versions[account]=text(b,"Проверка…",Rect2(405,32,345,38),24,tint)
+	account_details[account]=text(b,"—",Rect2(405,73,345,27),15,MUTED)
+	var selection := text(b,"ВЫБРАТЬ  →",Rect2(39,91,340,25),13,MUTED)
+	account_selected[account]=selection
+	b.pressed.connect(_choose_account.bind(account))
+
+func _choose_account(account: String) -> void:
+	if worker!=null or not login.editable: return
+	if login.text!=account: password.clear()
+	login.text=account
+	_sync_selection()
+	password.grab_focus()
+
+func _sync_selection() -> void:
+	if not is_instance_valid(login): return
+	for account in account_buttons:
+		var b: Button=account_buttons[account]
+		var selected: bool=login.text.strip_edges().to_lower()==account
+		var tint := ORANGE if account=="demon2" else Color("87b6f9")
+		var normal := skin("29251f" if selected and account=="demon2" else ("1c2b40" if selected else "141e2b"),tint.to_html(false) if selected else "36475b",12)
+		if selected: normal.set_border_width_all(2)
+		b.add_theme_stylebox_override("normal",normal)
+		var choice: Label=account_selected[account]
+		choice.text="✓  ВЫБРАН" if selected else "ВЫБРАТЬ  →"
+		choice.add_theme_color_override("font_color",tint if selected else MUTED)
+
+func _set_version(account: String, manifest: Dictionary, unavailable: String="Недоступна") -> void:
+	var version_label: Label=account_versions[account]
+	var detail_label: Label=account_details[account]
+	if manifest.is_empty():
+		version_label.text=unavailable
+		detail_label.text="Повторите проверку версий" if unavailable=="Недоступна" else "—"
+		version_label.tooltip_text=""
+		return
+	var info := BuildInfo.metadata(manifest)
+	var stable := int(info["stable_number"])
+	var commit := str(manifest["commit"])
+	version_label.text="Stable №%d"%stable if stable>0 else "SHA "+commit.left(7)
+	detail_label.text=BuildInfo.exe_caption(manifest)+"  ·  "+commit.left(7)
+	version_label.tooltip_text=BuildInfo.tooltip(manifest)
+	detail_label.tooltip_text=version_label.tooltip_text
+
+# Read-only metadata; never calls the installer or changes either account state.
+# Separate HTTPRequest nodes avoid interfering with password entry or game downloads.
+func _json(url: String, limit: int) -> Dictionary:
+	var request := HTTPRequest.new()
+	request.use_threads=true
+	request.timeout=12.0
+	request.body_size_limit=limit
+	add_child(request)
+	if request.request(url,PackedStringArray(["Accept: application/json","Cache-Control: no-cache"]))!=OK:
+		request.queue_free()
+		return {}
+	var response: Array=await request.request_completed
+	request.queue_free()
+	if int(response[0])!=HTTPRequest.RESULT_SUCCESS or int(response[1])!=200: return {}
+	var parsed: Variant=JSON.parse_string(response[3].get_string_from_utf8())
+	return parsed if parsed is Dictionary else {}
+
+func _refresh_versions() -> void:
+	if loading_versions or not is_inside_tree(): return
+	loading_versions=true
+	refresh_versions.disabled=true
+	for account in account_versions:
+		_set_version(account,{},"Проверка…")
+	var latest: Dictionary=await _json(U.BASE+"latest/download/manifest.json",1048576)
+	_set_version("demon2",latest if U.valid(latest) else {})
+	var pointer: Dictionary=await _json(U.ARTEM_POINTER,8192)
+	var expected := str(pointer.get("commit",""))
+	var approved: Dictionary={}
+	if U.hex(expected,40):
+		approved=await _json(U.BASE+"download/nr-game-"+expected+"/manifest.json",1048576)
+	_set_version("artem666",approved if U.valid(approved) and approved.get("commit")==expected else {})
+	loading_versions=false
+	refresh_versions.disabled=false
 
 # Preview and fixture login can be removed before the deferred focus runs.
 func _focus_login() -> void:

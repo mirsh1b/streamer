@@ -11,3 +11,5 @@ The embedded verifiers implement a convenience access gate, **not server-backed 
 - The launcher self-update still uses the shared launcher executable, while game releases are account-specific. Boot confirmation does not grant game access.
 
 No test or simulation was initiated by this change. Editor-only existing fixtures retain their editor entry path. The existing Windows startup integration uses a separate short-lived artifact with a synthetic embedded verifier. The published executable is still the production export and is used by the existing boot and self-update smoke checks. No external credential override is allowed.
+
+The sign-in screen lists both accounts with independent available Stable and EXE numbers from the public manifests and a short commit SHA. Clicking a row fills only the login and clears a previous password when switching. The refresh button requests read-only metadata before sign-in, never game payloads or installation state; invalid/unreachable manifests are shown as unavailable, without substituting the other account’s release. Both the login screen and authenticated updater use the same controlled-release pointer URL.
