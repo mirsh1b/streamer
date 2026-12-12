@@ -891,13 +891,13 @@ func build() -> void:
 	panel(Rect2(52,558,466,89),"0e1014","252933")
 	panel(Rect2(525,558,569,94),"0e1014","252933")
 	label("Установлена",Rect2(64,560,143,20),16,MUTED)
-	installed_exe_label=label("EXE —",Rect2(64,580,147,20),14,WHITE,true)
+	installed_exe_label=label("",Rect2(64,580,147,20),14,WHITE,true)
 	installed_exe_label.name="InstalledGameExeBuild"
 	installed_exe_label.mouse_filter=Control.MOUSE_FILTER_PASS
 	installed_label = label("Не установлена",Rect2(217,560,292,40),14,WHITE,true)
 	installed_label.name = "InstalledGameBuild"
 	label("Доступна",Rect2(64,607,143,20),16,MUTED)
-	available_exe_label=label("EXE —",Rect2(64,627,147,20),14,ORANGE,true)
+	available_exe_label=label("",Rect2(64,627,147,20),14,ORANGE,true)
 	available_exe_label.name="AvailableGameExeBuild"
 	available_exe_label.mouse_filter=Control.MOUSE_FILTER_PASS
 	available_label = label("—",Rect2(217,607,292,40),14,ORANGE,true)
@@ -2008,10 +2008,10 @@ func refresh() -> void:
 	var installed_display := BuildInfo.installed_display(local,remote) if same_build else local
 	installed_label.text = BuildInfo.stable_caption(installed_display) if installed_ok else "Не установлена"
 	available_label.text = BuildInfo.stable_caption(remote) if remote_ok else "—"
-	installed_exe_label.text = BuildInfo.exe_caption(installed_display) if installed_ok else "EXE —"
-	available_exe_label.text = BuildInfo.exe_caption(remote) if remote_ok else "EXE —"
-	installed_exe_label.tooltip_text = "Установленная сборка Windows EXE · "+installed_exe_label.text
-	available_exe_label.tooltip_text = "Доступная сборка Windows EXE · "+available_exe_label.text
+	installed_exe_label.text = "Релиз игры" if installed_ok else ""
+	available_exe_label.text = "Релиз игры" if remote_ok else ""
+	installed_exe_label.tooltip_text = BuildInfo.tooltip(installed_display) if installed_ok else ""
+	available_exe_label.tooltip_text = BuildInfo.tooltip(remote) if remote_ok else ""
 	installed_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	available_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	installed_label.tooltip_text = BuildInfo.tooltip(installed_display) if installed_ok else ""

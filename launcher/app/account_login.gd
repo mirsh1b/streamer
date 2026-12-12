@@ -230,12 +230,13 @@ func _set_version(account: String, manifest: Dictionary, unavailable: String="Н
 		version_label.text=unavailable
 		detail_label.text="Повторите проверку версий" if unavailable=="Недоступна" else "—"
 		version_label.tooltip_text=""
+		detail_label.tooltip_text=""
 		return
 	var info := BuildInfo.metadata(manifest)
 	var stable := int(info["stable_number"])
 	var commit := str(manifest["commit"])
 	version_label.text="Stable №%d"%stable if stable>0 else "SHA "+commit.left(7)
-	detail_label.text=BuildInfo.exe_caption(manifest)+"  ·  "+commit.left(7)
+	detail_label.text="Релиз игры  ·  "+commit.left(7)
 	version_label.tooltip_text=BuildInfo.tooltip(manifest)
 	detail_label.tooltip_text=version_label.tooltip_text
 
