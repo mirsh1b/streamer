@@ -173,6 +173,7 @@ static func current_team_friend_ids(c: Dictionary, id: String) -> Array:
 	var own_blocked: Array = []
 	var own_person: Dictionary = {}
 	if id == "you":
+		if not Accounts.has_account(c): return []
 		tag = str(c.get("pro_career",{}).get("contract",{}).get("tag",""))
 		var initial_player_social: Variant = c.get("faceit_social",{})
 		if initial_player_social is Dictionary and initial_player_social.get("blocked",[]) is Array:
@@ -267,6 +268,7 @@ static func current_team_friend_ids(c: Dictionary, id: String) -> Array:
 		if member_id in own_blocked or Accounts.owner_id(member_id) in own_blocked:
 			continue
 		if member_id == "you":
+			if not Accounts.has_account(c): continue
 			if id in player_blocked or Accounts.owner_id(id) in player_blocked:
 				continue
 			out.append("you")
@@ -1166,7 +1168,8 @@ static func _review_friendships(c: Dictionary,s: Dictionary,day: int) -> void:
 		s["friend_cooldown"][id] = day+REQUEST_COOLDOWN
 
 static func social(career: Dictionary) -> Dictionary:
-	var s: Dictionary = career.get("faceit_social", {}) if career.get("faceit_social", {}) is Dictionary else {}
+	var has_account := Accounts.has_account(career)
+	var s: Dictionary = career.get("faceit_social", {}) if has_account and career.get("faceit_social", {}) is Dictionary else {}
 	var defaults := {"friends": STARTER_FRIENDS.duplicate() if Accounts.active_id(career) == "main" else [], "team_friends": [], "invites": [], "relationships": {}, "country": "EU", "last_invite_day": 0, "muted": [], "blocked": [], "shared_matches": {}, "queue_hour": 19, "community": "", "qualification": {}, "qualification_titles": 0, "invite_expiry": {}, "invite_cooldown": {}, "community_stats": {}, "commendations": {}, "season_titles": {}, "rivals": {}, "bonds": {}, "dialogue_feed": [], "dm_threads": {}, "dialogue_serial": 0, "last_social_tick": -10000, "last_unsolicited": -10000, "friend_requests": {}, "friend_cooldown": {}, "request_day": -1, "request_count": 0, "legacy_contacts": [], "friend_links": {}, "party_cooldown": {}, "friend_review_day": -1, "impressions": {}, "requeue_offers": {}, "requeue_until": {}, "social_offer_count": 0, "social_offer_day": -1, "dm_encounters": {}, "dm_offer_day": -10000, "dm_pending_offer": {}, "party_reciprocity": {}, "reciprocal_offers": {}, "reciprocal_tick": -10000, "reciprocal_day": -1, "reciprocal_prune_day": -1, "opponent_contact_until": {}, "opponent_party_offers": {}, "duel_offers": {}}
 	for key in defaults:
 		var fallback = defaults[key]
@@ -1174,6 +1177,11 @@ static func social(career: Dictionary) -> Dictionary:
 		if not s.has(key) or (not (value is int or value is float) if fallback is int or fallback is float else typeof(value) != typeof(fallback)):
 			s[key] = fallback
 	s["country"] = "EU"
+	# No active account: callers can read a neutral schema, not restore roster
+	# friendships or resolve old requests into a nonexistent FACEIT account.
+	if not has_account:
+		s["friendship_v2"]=true
+		return s
 	var day := int(career.get("day", 1))
 	if int(s["reciprocal_prune_day"])!=day:
 		Reciprocity.prune(s,day)

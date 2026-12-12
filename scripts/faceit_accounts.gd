@@ -52,7 +52,7 @@ static func _capture(c: Dictionary) -> Dictionary:
 	return data
 
 static func _fresh() -> Dictionary:
-	return {"elo": START_ELO, "matches": 0, "wins": 0, "losses": 0, "streak": 0, "history": [], "faceit_history": [], "last_match": {}, "stats_totals": {}, "map_stats": {}, "match_archive": [], "peak_elo": START_ELO, "faceit_season": {}, "faceit_social": {"friends": []}, "legacy_last_match": {}}
+	return {"elo": START_ELO, "matches": 0, "wins": 0, "losses": 0, "streak": 0, "history": [], "faceit_history": [], "last_match": {}, "stats_totals": {}, "map_stats": {}, "match_archive": [], "peak_elo": START_ELO, "faceit_season": {}, "faceit_social": {"friends": [], "friendship_v2": true}, "legacy_last_match": {}}
 
 # Top-level account fields are the active account's live state. Inactive data
 # is copied on switch, so gameplay and existing save code need no parallel ledger.

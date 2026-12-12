@@ -514,6 +514,17 @@ func _sell() -> void:
 	var uid:=Trade.slot_uid(c,"you",str(a["id"]))
 	var transfer_account:=Trade.find(c,"you",uid)
 	var transfer_allowed:=not transfer_account.is_empty() and Trade.can_transfer(c,"you",transfer_account)
+	var account_social: Variant=transfer_account.get("data",{}).get("faceit_social",{})
+	var account_friends: Dictionary={}
+	if account_social is Dictionary:
+		for field in ["friends","team_friends"]:
+			var peers: Variant=account_social.get(field,[])
+			if peers is Array:
+				for peer in peers:
+					if peer is String and not peer.is_empty() and peer!="you": account_friends[peer]=true
+	_label(box,"Друзья FACEIT на аккаунте: %d. При продаже доступ к списку друзей, запросам и диалогам этого аккаунта будет потерян."%account_friends.size(),14,AMBER)
+	_label(box,"Личные контакты, переписка и группы LINK останутся у персонажа. Если знакомый ещё не сохранён в LINK, договорись с ним до продажи.",13,MUTED)
+	_button(box,"Открыть контакты LINK ↗",Callable(host,"_set_social_tab").bind("LINK_DM"))
 	var existing: Dictionary=Trade.state(c)["listings"].get(uid,{})
 	var draft: Dictionary=Data.drafts(c).get("sale",{}).get(str(a["id"]),{})
 	var price := SpinBox.new()
@@ -532,12 +543,12 @@ func _sell() -> void:
 	price.value_changed.connect(refresh)
 	refresh.call(price.value)
 	var check:=CheckBox.new()
-	check.text="Подтверждаю риск потери доступа к FACEIT"
-	check.visible=owned.size()==1
+	check.text="Понимаю, что потеряю доступ к друзьям проданного аккаунта"
+	check.visible=true
 	box.add_child(check)
 	var btn := _button(box,"Выставить на продажу" if existing.is_empty() else "Изменить цену",func():_trade("publish",uid,int(price.value),check.button_pressed),true)
 	btn.name="DarknetSaveSale"
-	btn.disabled=int(a["quote"])<=0 or bool(a.get("locked",false)) or not transfer_allowed or not Service.state(c)["active"].is_empty() or (owned.size()==1 and not check.button_pressed)
+	btn.disabled=int(a["quote"])<=0 or bool(a.get("locked",false)) or not transfer_allowed or not Service.state(c)["active"].is_empty() or not check.button_pressed
 	check.toggled.connect(func(v):btn.disabled=int(a["quote"])<=0 or bool(a.get("locked",false)) or not transfer_allowed or not Service.state(c)["active"].is_empty() or not v)
 	if bool(a.get("locked",false)):
 		_label(box,"Аккаунт временно занят действующим договором и недоступен для продажи.",12,AMBER)

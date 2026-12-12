@@ -875,11 +875,11 @@ func _show_page(page_id: String) -> void:
 			_build_live_matches()
 		"SOCIAL":
 			top_title.text = "FRIENDS" if faceit_workspace else "LINK"
-			if FaceitAccounts.signed_in(career):
-				FaceitUI.social(self)
-				# Friends remains a dedicated two-pane workspace. Live previews belong to the career hub.
-			elif not faceit_workspace:
+			if not faceit_workspace:
 				FaceitUI.link_guest(self)
+			elif FaceitAccounts.signed_in(career):
+				FaceitUI.social(self)
+				# FACEIT friends stay inside the competitive workspace.
 			else:
 				_add_page_header("FTL / ОБЩЕНИЕ","FRIENDS" if faceit_workspace else "LINK","")
 				var login := _card(page_container,"FRIENDS" if faceit_workspace else "LINK","",0)
@@ -3055,11 +3055,13 @@ func _open_context_profile(id: String, requested_tab: String = "") -> void:
 # Do not route these to their physical owner's LINK profile.
 func _link_contact_has_identity(id: String) -> bool:
 	if id.is_empty() or id.begins_with("npc_alt_"): return false
+	# A LINK author is a person, even after selling or buying a FACEIT account.
+	if not faceit_workspace and active_page=="SOCIAL" and social_tab in ["LINK_DM","LINK_PROFILE","GROUPS","COMMUNITY","LINK_GUIDE","LINK_HQ"]:
+		if id=="you": return true
+		return not load("res://scripts/link_private_inbox.gd").author(career,id,true).is_empty()
 	var p := FaceitWorld.profile(career,id)
 	if p.is_empty() or bool(p.get("is_alias",false)): return false
-	# Legacy FACEIT social screens can be mounted outside the FACEIT shell.
-	# Their account contacts do not establish person-level LINK identity.
-	if faceit_workspace or (active_page=="SOCIAL" and social_tab not in ["LINK_DM","LINK_PROFILE","GROUPS"]):
+	if faceit_workspace or active_page=="SOCIAL":
 		return load("res://scripts/link_faceit_connections.gd").person_fields_visible(career,p)
 	return not bool(p.get("account_buyer",false)) or load("res://scripts/link_sections.gd").faceit_connection(career,p)
 
@@ -3103,7 +3105,8 @@ func _open_link_identity(id: String,expected_uid: String="") -> void:
 	var person := FaceitWorld.profile(career,id)
 	if person.is_empty() or bool(person.get("is_alias",false)): return
 	# FACEIT-to-LINK navigation requires an authorized current connection.
-	if faceit_workspace and not from_alias and not load("res://scripts/link_sections.gd").faceit_connection(career,person): return
+	var from_faceit_social := active_page=="SOCIAL" and social_tab not in ["LINK_DM","LINK_PROFILE","GROUPS","COMMUNITY","LINK_GUIDE","LINK_HQ"]
+	if (faceit_workspace or from_faceit_social) and not from_alias and not load("res://scripts/link_sections.gd").faceit_connection(career,person): return
 	if match_busy or activity_busy or planner_running or dm_waiting or room_open or role_selecting:
 		return
 	# Preserve the source platform so a LINK identity opened from AIM,
@@ -6444,8 +6447,10 @@ func _submit_faceit_report(id: String, reason: String) -> void:
 
 
 func _open_social_contact(id: String) -> void:
-	if not FaceitRules.can_message(career,id):
+	if not _faceit_can_resume() or not FaceitRules.can_message(career,id):
 		return
+	faceit_workspace=true
+	faceit_login_required=false
 	social_tab = "FRIENDS" if FaceitRules.is_friend(career,id) else "MESSAGES"
 	social_filter = ""
 	social_status_filter = 0
@@ -6455,14 +6460,31 @@ func _open_social_contact(id: String) -> void:
 	page_scroll.set_deferred("scroll_vertical", 0)
 
 
+# Explicit cross-platform navigation. A saved LINK route never opens an
+# account inbox, and competitive tabs always use the FACEIT login gate.
+func _open_faceit_social(tab: String) -> void:
+	if match_busy or activity_busy or planner_running or dm_waiting or room_open or role_selecting: return
+	if not tab in ["FRIENDS","INCOMING","OUTGOING","INVITES","MESSAGES","COMMUNITY","FILTERS","RIVALS","PARTNERS","LFG"]: return
+	faceit_workspace=true
+	faceit_login_required=not _faceit_can_resume()
+	social_tab=tab
+	_show_page("SOCIAL")
+	if is_instance_valid(page_scroll): page_scroll.set_deferred("scroll_vertical",0)
+
 func _set_social_tab(tab: String) -> void:
-	if not tab in ["FRIENDS","INCOMING","OUTGOING","INVITES","MESSAGES","COMMUNITY","FILTERS","RIVALS","PARTNERS","LFG","LINK_PROFILE","GROUPS","LINK_GUIDE","LINK_DM"]:
+	if tab in ["FRIENDS","INCOMING","OUTGOING","INVITES","MESSAGES","FILTERS","RIVALS","PARTNERS","LFG"] or (tab=="COMMUNITY" and faceit_workspace):
+		_open_faceit_social(tab)
 		return
+	if not tab in ["COMMUNITY","LINK_PROFILE","GROUPS","LINK_GUIDE","LINK_DM","LINK_HQ"]: return
+	if match_busy or activity_busy or planner_running or dm_waiting or room_open or role_selecting: return
+	if faceit_workspace and is_instance_valid(browser_shell): browser_shell.remember_faceit_view()
+	faceit_workspace=false
+	faceit_login_required=false
 	if has_meta("character_platform_return_LINK"): remove_meta("character_platform_return_LINK")
 	if tab=="LINK_PROFILE" and has_meta("link_public_identity"): remove_meta("link_public_identity")
 	social_tab = tab
 	_show_page("SOCIAL")
-	page_scroll.set_deferred("scroll_vertical",0)
+	if is_instance_valid(page_scroll): page_scroll.set_deferred("scroll_vertical",0)
 
 
 func _clear_social_contact() -> void:

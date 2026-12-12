@@ -247,18 +247,22 @@ static func server_card(ui, parent: Control, name: String, count: int, selected:
 	copy.add_child(LinkVisuals.contact_label("%d участников"%count,12,MUTED))
 	return b
 
-static func classic(ui, parent: Control, s: Dictionary) -> void:
+static func classic(ui, parent: Control, _s: Dictionary) -> void:
+	var inbox = preload("res://scripts/link_private_inbox.gd")
+	var s: Dictionary=inbox.existing_state(ui.career)
 	var row := columns(ui,parent)
 	row.name="LinkClassicWorkspace"
 	var servers := panel(row,Color("#111622"),0.66)
 	label(servers,"Серверы",21)
 	label(servers,"СООБЩЕСТВА LINK",11,MUTED)
-	var selected := str(ui.get_meta("LinkClassicServer",s.get("community","")))
+	var selected := str(ui.get_meta("LinkClassicServer",""))
 	if not selected in Rules.COMMUNITIES: selected=Rules.COMMUNITIES[0]
 	var groups := {}
 	for name in Rules.COMMUNITIES: groups[name]=[]
 	for p in ui.career.get("faceit_players",[]):
-		groups[Rules.community_for(str(p["id"]))].append(p)
+		if not p is Dictionary: continue
+		var author := LinkIdentity.npc_author(str(p.get("id","")),p)
+		if not author.is_empty(): groups[Rules.community_for(str(author["id"]))].append(author)
 	for name in Rules.COMMUNITIES:
 		var b := server_card(ui,servers,name,groups[name].size(),name==selected,func(): ui.set_meta("LinkClassicServer",name); ui._set_social_tab("COMMUNITY"))
 		b.name="LinkCommunity_"+name.replace(" ","_")
@@ -299,22 +303,11 @@ static func classic(ui, parent: Control, s: Dictionary) -> void:
 			label(body,"Уважай игроков, учитывай их расписание. Доступность пати и согласие определяет симуляция. Жалобы рассматриваются на FACEIT.",15)
 		2:
 			label(body,"Поиск реальной группы",19,RED)
-			var lfg_link := button(ui,body,"Открыть Underground",Callable(ui,"_set_social_tab").bind("LFG"),RED,true)
-			lfg_link.disabled=lfg_link.disabled or not Accounts.signed_in(ui.career)
+			button(ui,body,"Открыть поиск пати FACEIT ↗",Callable(ui,"_open_faceit_social").bind("LFG"),RED,true)
 		3:
-			if not Accounts.signed_in(ui.career):
-				label(body,"Квалификация доступна после входа в FACEIT. Профиль и сообщества LINK останутся твоими.",15,MUTED)
-			var faceit_joined: bool=s.get("community","")==selected
-			var connect := button(ui,body,"Покинуть сообщество FACEIT" if faceit_joined else "Вступить в сообщество FACEIT",Callable(ui,"_join_community").bind("" if faceit_joined else selected),CYAN,true)
-			connect.disabled=connect.disabled or not Accounts.signed_in(ui.career) or s["qualification"].get("status","")=="ACTIVE"
-			var progress: Dictionary=s["community_stats"].get(selected,{})
-			label(body,"%s  ·  %d %s  ·  %d/%d"%[Rules.community_rank(int(progress.get("points",0))),int(progress.get("points",0)),"очков",int(progress.get("wins",0)),int(progress.get("played",0))],18,CYAN)
-			label(body,"PROSPECT QUALIFIER",19)
-			var q: Dictionary=s["qualification"]
-			label(body,"1400 Elo · 15 матчей · 3 победы из 5",13,MUTED)
-			label(body,"%s · %d/5 · %d W"%[ui._t(str(q.get("status","NOT ENTERED"))),int(q.get("played",0)),int(q.get("wins",0))],15)
-			var enter := button(ui,body,"Участвовать",Callable(ui,"_enter_qualification"),PURPLE,true)
-			enter.disabled=enter.disabled or not Accounts.signed_in(ui.career) or not faceit_joined or int(ui.career["elo"])<1400 or int(ui.career["matches"])<15 or q.get("status","")=="ACTIVE" or int(q.get("season",0))==Rules.season_number(ui.career)
+			label(body,"Квалификация FACEIT",19,CYAN)
+			label(body,"Участие, рейтинг и попытки принадлежат выбранному аккаунту FACEIT. Членство в LINK не даёт квалификацию.",15,MUTED)
+			button(ui,body,"Открыть сообщества FACEIT ↗",Callable(ui,"_open_faceit_social").bind("COMMUNITY"),CYAN,true)
 		_:
 			general(ui,body,s,selected,joined)
 	var members := panel(row,Color("#111622"),0.95)
@@ -325,7 +318,7 @@ static func classic(ui, parent: Control, s: Dictionary) -> void:
 	divider(members)
 	var people: Array=groups[selected]
 	var ranked := people.duplicate()
-	ranked.sort_custom(func(a,b): return int(a["elo"])>int(b["elo"]))
+	ranked.sort_custom(func(a,b): return str(a["name"]).naturalnocasecmp_to(str(b["name"]))<0 if a["name"]!=b["name"] else str(a["id"])<str(b["id"]))
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size.y=clampf(ui.page_scroll.size.y*0.42,180.0,420.0)
 	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
@@ -334,17 +327,21 @@ static func classic(ui, parent: Control, s: Dictionary) -> void:
 	var list := VBoxContainer.new()
 	list.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	scroll.add_child(list)
-	var live := Rules.live_owners(ui.career)
 	var shown := 0
-	for p in ranked:
-		var id := str(p["id"])
-		if id in s["blocked"] or id in s["muted"]: continue
-		var status := Rules.presence(ui.career,id,ui.party_ids,live)
-		var public := World.profile(ui.career,id)
-		profile(ui,list,public,"LVL %d · %d Elo · %s"%[Rules.level(int(public.get("elo",0))),int(public.get("elo",0)),ui._t(status)])
+	for person in ranked:
+		var id := str(person["id"])
+		if id in s.get("blocked",[]) or id in s.get("muted",[]): continue
+		var line := HBoxContainer.new()
+		list.add_child(line)
+		line.add_child(LinkVisuals.avatar(Art.avatar(id),44))
+		var copy := VBoxContainer.new()
+		copy.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		line.add_child(copy)
+		button(ui,copy,str(person["name"]),Callable(ui,"_open_link_identity").bind(id),CYAN)
+		label(copy,ui._t(inbox.presence(ui.career,id)),12,MUTED)
 		shown+=1
 		if shown>=24: break
-	label(members,"Показаны первые %d по рейтингу"%shown,12,MUTED)
+	label(members,"Показано %d участников"%shown,12,MUTED)
 
 
 # The post already carries the archive key allocated at real match settlement.
@@ -1005,6 +1002,13 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 		elif reason=="TEAM": label(info,"После перехода в команду",12,MUTED)
 	if id!="you" and not load("res://scripts/link_private_inbox.gd").author(ui.career,id,true).is_empty():
 		button(ui,hero,"Написать в LINK",Callable(ui,"_open_link_dm").bind(id),accent)
+		var inbox = preload("res://scripts/link_private_inbox.gd")
+		var saved_contact: bool=id in inbox.existing_state(ui.career).get("contacts",[])
+		if not LinkIdentity.player_author(ui.career.get("link_channels",{})).is_empty():
+			var contact_button := button(ui,hero,"Убрать из контактов" if saved_contact else "Сохранить контакт LINK",func():
+				if not _link_busy(ui) and inbox.set_contact(ui.career,id,not saved_contact): ui._save_faceit_social(),accent)
+			contact_button.name="LinkProfileSaveContact"
+			label(hero,"Контакт остаётся у тебя после смены или продажи аккаунта FACEIT.",12,MUTED)
 	_feed_follow_button(ui,hero,id,accent)
 	var life: Dictionary=person.get("career_life",{})
 	var club := str(life.get("club",""))
@@ -1098,7 +1102,6 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	_bio_history_card(ui,parent,id,person,public_uid,accent)
 	_activity_feed(ui,parent,id,p)
 	_activity_calendar(ui,parent,id,p)
-	if LinkConnections.npc_visible(ui.career,p,"you") and Accounts.signed_in(ui.career): _guide_personal(ui,parent,id)
 	var bio_data: Dictionary=load("res://scripts/player_bio.gd").describe(p,str(ui.ui_language))
 	var bio_text := str(bio_data.get("text","")).strip_edges()
 	if not bio_text.is_empty() and str(bio_data.get("kind",""))!="PRIVATE":
@@ -3597,18 +3600,7 @@ static func identity(ui, parent: Control) -> void:
 	label(privacy,"Привязки приватны по умолчанию. Ты можешь отдельно опубликовать связь конкретного аккаунта. ELO, друзья и история матчей не объединяются. Диалоги и приглашения работают через текущий FACEIT-профиль.",13,MUTED)
 
 static func hq(ui, parent: Control) -> void:
-	var tabs := HBoxContainer.new()
-	parent.add_child(tabs)
-	var planning: bool=ui.get_meta("LinkHQPlanning",false)
-	var team_tab := button(ui,tabs,"#  команда",func(): ui.set_meta("LinkHQPlanning",false); ui._set_social_tab("PARTNERS"),CYAN,not planning)
-	team_tab.name="LinkHQTeam"
-	team_tab.custom_minimum_size.x=150
-	var practice_tab := button(ui,tabs,"#  напарники и тренировки",func(): ui.set_meta("LinkHQPlanning",true); ui._set_social_tab("PARTNERS"),CYAN,planning)
-	practice_tab.name="LinkHQPlanning"
-	practice_tab.custom_minimum_size.x=240
-	if planning:
-		Sessions.build(ui,parent)
-		return
+	# HQ is a person-owned career space. Competitive plans are native FACEIT.
 	var row := columns(ui,parent)
 	row.name="LinkHQWorkspace"
 	var center := panel(row,Color("#151a26"),1.65)
@@ -3616,16 +3608,12 @@ static func hq(ui, parent: Control) -> void:
 	var pro := Contract.state(ui.career)
 	var tag := str(pro["contract"].get("tag",""))
 	var players: Array=[]
-	var name := "Моя пати FACEIT"
+	var name := "Нет профессиональной команды"
 	if not tag.is_empty():
 		var team := Pro.team(tag,ui.career)
 		if not team.is_empty():
 			name=str(team.get("name",tag))
 			players=Pro.lineup(ui.career,team,int(pro["bench_since"])==0)
-	if players.is_empty():
-		for id in ["you"]+ui.party_ids:
-			var p := World.profile(ui.career,str(id))
-			if not p.is_empty(): players.append(p)
 	var hero := panel(center,Color("#172631"))
 	var hero_skin := style(Color("#172631"),Color("#31535d"))
 	hero_skin.border_width_left=3
@@ -3654,7 +3642,7 @@ static func hq(ui, parent: Control) -> void:
 	LinkVisuals.decorate(team_chat,"MESSAGES",CYAN,18)
 	var metrics := HBoxContainer.new()
 	hero.add_child(metrics)
-	for stat in [[str(players.size())+"/5","Состав"],[str(roundi(Pro.average(players))),"Средний Elo"],[str(Sessions.state(ui.career)["plans"].size()),"Договорённости"]]:
+	for stat in [[str(players.size())+"/5","Состав"],["Нет" if tag.is_empty() else "Активен","Контракт"]]:
 		var tile := panel(metrics,Color("#151b26"))
 		label(tile,str(stat[0]),26,CYAN)
 		label(tile,str(stat[1]),12,MUTED)
@@ -3663,7 +3651,11 @@ static func hq(ui, parent: Control) -> void:
 	divider(roster)
 	for p in players:
 		var player_card := panel(roster,Color("#1a202d"))
-		profile(ui,player_card,p,"%s · %d Elo"%[str(p.get("role",p.get("preferred_role","—"))),int(p.get("elo",0))])
+		var id := str(p.get("id",""))
+		var author := preload("res://scripts/link_private_inbox.gd").author(ui.career,id,true)
+		var title := str(author.get("name","Игрок"))
+		button(ui,player_card,title,Callable(ui,"_open_link_identity").bind(id),CYAN)
+		label(player_card,str(p.get("role",p.get("preferred_role","—"))),13,MUTED)
 	for i in range(players.size(),5):
 		var slot := panel(roster,Color("#171a25"))
 		var empty := HBoxContainer.new()
@@ -3679,21 +3671,10 @@ static func hq(ui, parent: Control) -> void:
 	if tag.is_empty():
 		label(center,"У тебя пока нет контракта с профессиональной командой.",14,MUTED)
 		button(ui,center,"Найти тиммейтов",Callable(ui,"_set_social_tab").bind("LFG"),CYAN)
-	var session := Sessions.state(ui.career)
 	divider(center)
 	label(center,"Совместные игры",20)
-	for id in session["plans"]:
-		var plan: Dictionary=session["plans"][id]
-		var p := World.profile(ui.career,str(id))
-		if p.is_empty(): continue
-		var event := panel(center,Color("#192a35"))
-		label(event,str(p["name"])+" · "+Sessions.time_text(int(plan["at"])),18,CYAN)
-		label(event,"До %d матчей · по доступности NPC"%int(plan.get("target",0)),13,MUTED)
-	if session["plans"].is_empty():
-		var empty := panel(center,Color("#191f2b"))
-		label(empty,"Нет запланированных игр",18)
-		label(empty,"Договорись с напарником заранее — время и доступность проверяются симуляцией.",14,MUTED)
-	button(ui,center,"Договориться о тренировке или матчах",func(): ui.set_meta("LinkHQPlanning",true); ui._set_social_tab("PARTNERS"),CYAN,true)
+	label(center,"Планы матчей и напарники относятся к выбранному аккаунту FACEIT.",14,MUTED)
+	button(ui,center,"Напарники и тренировки FACEIT ↗",Callable(ui,"_open_faceit_social").bind("PARTNERS"),CYAN,true)
 	button(ui,center,"Календарь карьеры",Callable(ui,"_show_page").bind("CALENDAR"),CYAN)
 	career_opportunities(ui,center)
 
@@ -3899,7 +3880,12 @@ static func communication_guide(ui, parent: Control) -> void:
 	body.add_child(section)
 	label(section,loc(ui,group[0],group[1]),22,accent).size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	chip(section,"МЕХАНИКА" if selected==5 else "%d вопросов"%group[3].size(),accent)
-	if selected==5 or selected==4: _guide_mechanics(ui,body,selected==5,accent)
+	if selected==5 or selected==4:
+		var separation := panel(body,Color("#191f2d"))
+		label(separation,"LINK и FACEIT — разные связи",20,accent)
+		label(separation,"Сохрани человека в контактах LINK и общайся с ним здесь. Дружба FACEIT, приглашения и сыгранность относятся к конкретному игровому аккаунту; личные сообщения LINK сами по себе не создают приглашение.",15)
+		if selected==5:
+			button(ui,separation,"Открыть поиск пати FACEIT ↗",Callable(ui,"_open_faceit_social").bind("LFG"),accent,true)
 	if selected==4: label(body,"Примеры сообщений",20,accent)
 	var bank = preload("res://scripts/npc_dialogue_situations.gd")
 	var search := LineEdit.new()
@@ -4050,51 +4036,3 @@ static func _guide_action_cards(ui, parent: Control) -> void:
 			values.add_child(cell)
 			label(cell,item[j+2],23,Color("#9dcc9a") if item[j+2]!="0" else MUTED)
 			label(cell,["Доверие","Сыгранность","Напряжение"][j],12,MUTED)
-
-
-static func _guide_personal(ui, parent: Control, id: String) -> void:
-	var social: Dictionary=Rules.social(ui.career)
-	var friend: bool=id in social.get("friends",[])
-	var blocked: bool=id in social.get("blocked",[])
-	var muted: bool=id in social.get("muted",[])
-	var bond: Dictionary=social.get("bonds",{}).get(id,{})
-	var card := _identity_card(parent,RED)
-	chip(card,"ЛИЧНАЯ ПОДСКАЗКА",RED)
-	label(card,"Как развивать знакомство",22)
-	label(card,"Только для тебя · текущий аккаунт FACEIT",12,MUTED)
-	if blocked or muted:
-		label(card,"Общение ограничено настройками контакта.",15,RED)
-		return
-	if bond.is_empty() and not friend:
-		label(card,"Пока нет истории отношений. Начни с обычного знакомства или совместной игры.",15)
-	else:
-		var trust := clampi(int(bond.get("trust",40)),0,100)
-		var chemistry := clampi(int(bond.get("chemistry",0)),0,100)
-		var tension := clampi(int(bond.get("tension",0)),0,100)
-		var metrics := columns(ui,card)
-		for entry in [["Доверие",trust,CYAN],["Сыгранность",chemistry,PURPLE],["Напряжение",tension,RED]]:
-			var tile := panel(metrics,Color("#191f2d"))
-			label(tile,entry[0],13,MUTED)
-			label(tile,"%d / 100"%entry[1],24,entry[2])
-			var bar := ProgressBar.new()
-			bar.max_value=100
-			bar.value=entry[1]
-			bar.show_percentage=false
-			bar.custom_minimum_size.y=7
-			var fill := StyleBoxFlat.new()
-			fill.bg_color=entry[2]
-			fill.set_corner_radius_all(4)
-			bar.add_theme_stylebox_override("fill",fill)
-			tile.add_child(bar)
-		var advice := "Поддерживай контакт и играй вместе без конфликтов."
-		if tension>=40:
-			advice="Отношения напряжены. Дай собеседнику время; если вы друзья, используй извинение при конфликте."
-		elif not friend:
-			advice="Вы пока не друзья. Общайся без давления и предложи дружбу, когда знакомство станет устойчивее."
-		elif trust<45:
-			advice="Доверие пока невысокое. Помогают спокойное общение и совместные матчи."
-		elif chemistry<40:
-			advice="Развивай сыгранность через совместные матчи и обсуждение тактики."
-		label(card,"РЕКОМЕНДАЦИЯ",12,RED)
-		label(card,advice,15)
-	button(ui,card,"Открыть справочник отношений  ›",func(): ui.set_meta("LinkGuideCategory",4); ui._set_social_tab("LINK_GUIDE"),RED,true)

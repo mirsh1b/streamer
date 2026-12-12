@@ -345,6 +345,13 @@ static func purchase(c: Dictionary,buyer: String,uid: String,day: int,expected_p
 	var credit:=Registration.wallet(c,seller)
 	# Everything above is preflight; synchronous settlement cannot interleave.
 	_take(c,seller,a,day)
+	# A permanent sale transfers the account, not live invitations addressed to
+	# its previous operator. Loans/returns intentionally retain their own path.
+	var social: Variant=a["data"].get("faceit_social",{})
+	if social is Dictionary:
+		social["invites"]=[]
+		for field in ["invite_expiry","friend_requests","requeue_offers","requeue_until","reciprocal_offers","opponent_party_offers","duel_offers","dm_pending_offer","opponent_contact_until"]:
+			social[field]={}
 	_give(c,buyer,a)
 	debit["balance"]=int(debit["balance"])-price
 	debit["faceit_accounts_bought"]=int(debit.get("faceit_accounts_bought",0))+price

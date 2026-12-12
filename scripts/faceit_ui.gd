@@ -504,7 +504,7 @@ static func _link_nav_item(ui, nav: VBoxContainer, title: String, key: String, n
 	button.add_theme_stylebox_override("normal",nav_style)
 	nav.add_child(button)
 
-static func _link_navigation(ui, nav: VBoxContainer, state: Dictionary, guest: bool = false) -> void:
+static func _link_navigation(ui, nav: VBoxContainer) -> void:
 	var ru: bool = ui.ui_language=="ru"
 	nav.name = "LinkNavigation"
 	nav.add_theme_constant_override("separation",3)
@@ -535,61 +535,27 @@ static func _link_navigation(ui, nav: VBoxContainer, state: Dictionary, guest: b
 	var private_count:=Dialogue.total_unread(private_inbox.existing_state(ui.career))
 	_link_nav_item(ui,nav,("▣  Личные сообщения" if ru else "▣  Private messages")+(" (%d)"%private_count if private_count>0 else ""),"LINK_DM","LinkPrivateNav",purple)
 	var group_count:=LinkGroupsUI.G.invite_count(ui.career)+LinkGroupsUI.G.total_unread(ui.career)
-	if guest:
-		_link_nav_item(ui,nav,"#  LINK Classic","COMMUNITY","LinkSection_CLASSIC",purple)
-		_link_nav_item(ui,nav,("Групповые чаты" if ru else "Group chats")+(" (%d)"%group_count if group_count>0 else ""),"GROUPS","LinkGroupsNav",purple)
-		nav.add_child(_link_label("FACEIT нужен только для функций FACEIT." if ru else "FACEIT is only required for FACEIT features.",13,Color("#9fa9c2")))
-		var login := _link_button(ui,"FACEIT  ↗",Callable(ui.browser_shell,"open_site").bind("faceit"),false,Color("#ed985b"))
-		nav.add_child(login)
-		return
-	var legacy_count:=Dialogue.total_unread(state)
-	_link_nav_item(ui,nav,("FACEIT · Диалоги" if ru else "FACEIT · Messages")+(" (%d)"%legacy_count if legacy_count>0 else ""),"MESSAGES","LinkSection_SOCIAL",purple)
 	_link_nav_item(ui,nav,("Групповые чаты" if ru else "Group chats")+(" (%d)"%group_count if group_count>0 else ""),"GROUPS","LinkGroupsNav",purple)
-	_link_nav_item(ui,nav,"FACEIT · Друзья" if ru else "FACEIT · Friends","FRIENDS","SocialTabFRIENDS",purple)
-	var pending := 0
-	for request in Rules.request_rows(state,"IN"):
-		pending += int(request.get("status","")=="INCOMING")
-	_link_nav_item(ui,nav,("＋  Запросы" if ru else "＋  Requests")+("  (%d)"%pending if pending>0 else ""),"INCOMING","SocialTabINCOMING",purple)
-	_link_nav_item(ui,nav,"↗  Исходящие" if ru else "↗  Sent requests","OUTGOING","SocialTabOUTGOING",purple)
-	var invites: int = state["invites"].size()+state["duel_offers"].size()
-	_link_nav_item(ui,nav,("◇  Приглашения" if ru else "◇  Invitations")+("  (%d)"%invites if invites>0 else ""),"INVITES","SocialTabINVITES",purple)
-	_link_nav_item(ui,nav,"⊘  Блок-лист" if ru else "⊘  Block list","FILTERS","SocialTabFILTERS",purple)
 	nav.add_child(_link_divider())
-	nav.add_child(_link_label("СООБЩЕСТВА" if ru else "COMMUNITIES",12,Color("#9fa9c2")))
+	nav.add_child(_link_label("СООБЩЕСТВА LINK",12,Color("#9fa9c2")))
 	_link_nav_item(ui,nav,"#  LINK Classic","COMMUNITY","LinkSection_CLASSIC",purple)
-	_link_nav_item(ui,nav,"◈  Esports HQ","PARTNERS","LinkSection_HQ",cyan)
-	_link_nav_item(ui,nav,"◎  Соперники" if ru else "◎  Rivals","RIVALS","SocialTabRIVALS",purple)
-	var lfg := _link_button(ui,"Underground · LFG",Callable(ui,"_set_social_tab").bind("LFG"),ui.social_tab=="LFG",Color("#ed748e"))
-	LinkVisuals.decorate(lfg,"LFG",Color("#ed748e"))
-	lfg.name = "LinkSection_LFG"
-	lfg.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	lfg.custom_minimum_size.y = 32
-	lfg.disabled = lfg.disabled or ui.room_open
-	nav.add_child(lfg)
-	# LINK is the public social network, not an entry point for illicit services.
-	if is_instance_valid(ui.browser_shell):
-		var button := _link_button(ui,"HLTV · Команда" if ru else "HLTV · Team",Callable(ui,"_open_career_page").bind("CAREER"),false,cyan)
-		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		LinkVisuals.decorate(button,"TEAM",cyan)
-		nav.add_child(button)
+	_link_nav_item(ui,nav,"◈  Esports HQ","LINK_HQ","LinkSection_HQ",cyan)
+	nav.add_child(_link_label("Контакты и переписка не зависят от FACEIT.",13,Color("#9fa9c2")))
 	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	spacer.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	nav.add_child(spacer)
-	var find := _link_button(ui,"Найти игрока" if ru else "Find a player",Callable(ui,"_open_career_page").bind("LADDER"),true,cyan)
-	LinkVisuals.decorate(find,"PLUS",cyan)
-	find.custom_minimum_size.y = 36
-	nav.add_child(find)
-	var back := _link_button(ui,"FACEIT  ↗",Callable(ui,"_faceit_open_play"),false,Color("#ed985b"))
-	back.name = "FaceitSocialBack"
-	nav.add_child(back)
+	var faceit := _link_button(ui,"FACEIT  ↗",Callable(ui,"_open_faceit_social").bind("FRIENDS"),false,Color("#ed985b"))
+	faceit.name="FaceitSocialBack"
+	nav.add_child(faceit)
 
 const LinkSections = preload("res://scripts/link_sections.gd")
 const LinkVisuals = preload("res://scripts/link_visuals.gd")
 const LinkGroupsUI = preload("res://scripts/link_group_ui.gd")
 
-static func _link_social(ui, state: Dictionary, guest: bool = false) -> void:
-	if guest and not ui.social_tab in ["COMMUNITY","LINK_PROFILE","GROUPS","LINK_GUIDE","LINK_DM"]: ui.social_tab="LINK_DM"
-	var ru: bool = ui.ui_language=="ru"
+static func _link_social(ui) -> void:
+	# Old browser history can contain the former combined workspace.
+	if ui.social_tab=="PARTNERS": ui.social_tab="LINK_HQ"
+	if not ui.social_tab in ["COMMUNITY","LINK_PROFILE","GROUPS","LINK_GUIDE","LINK_DM","LINK_HQ"]: ui.social_tab="LINK_DM"
 	ui.shell_topbar.hide()
 	ui.shell_background.color = Color("#0d0f17")
 	var root := HBoxContainer.new()
@@ -603,7 +569,7 @@ static func _link_social(ui, state: Dictionary, guest: bool = false) -> void:
 	nav_scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	root.add_child(nav_scroll)
 	var nav := _link_panel(nav_scroll,Color("#12141e"),0.20)
-	_link_navigation(ui,nav,state,guest)
+	_link_navigation(ui,nav)
 	var content := VBoxContainer.new()
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -617,27 +583,19 @@ static func _link_social(ui, state: Dictionary, guest: bool = false) -> void:
 		"LINK_DM": load("res://scripts/link_private_ui.gd").build(ui,content)
 		"LINK_PROFILE": LinkSections.identity(ui,content)
 		"LINK_GUIDE": LinkSections.communication_guide(ui,content)
-		"GROUPS": LinkGroupsUI.build(ui,content,state)
-		"INCOMING": _social_requests(ui,state,"IN",content)
-		"OUTGOING": _social_requests(ui,state,"OUT",content)
-		"INVITES": _social_invites(ui,state,content)
-		"FILTERS": _social_filters(ui,state,content)
-		"RIVALS": _rival_list(ui,state,content)
-		"COMMUNITY": LinkSections.classic(ui,content,state)
-		"PARTNERS": LinkSections.hq(ui,content)
-		"LFG": LinkSections.lfg(ui,content)
-		_:
-			var contacts := _contacts(ui,state,Rules.live_owners(ui.career))
-			_social_workspace(ui,state,contacts,content)
+		"GROUPS": LinkGroupsUI.build(ui,content,{})
+		"COMMUNITY": LinkSections.classic(ui,content,{})
+		"LINK_HQ": LinkSections.hq(ui,content)
 
 static func link_guest(ui) -> void:
-	_link_social(ui,{"community":"","qualification":{},"community_stats":{},"blocked":[],"muted":[]},true)
+	_link_social(ui)
 
 static func social(ui) -> void:
-	var state := Rules.social(ui.career)
 	if not ui.faceit_workspace:
-		_link_social(ui,state)
+		_link_social(ui)
 		return
+	var state := Rules.social(ui.career)
+	if not ui.social_tab in ["FRIENDS","INCOMING","OUTGOING","INVITES","MESSAGES","COMMUNITY","FILTERS","RIVALS","PARTNERS","LFG"]: ui.social_tab="FRIENDS"
 	# Party Hub has its own compact navigation and explicit back links.
 	if ui.social_tab=="PARTNERS":
 		Sessions.build(ui,ui.page_container)
@@ -647,7 +605,7 @@ static func social(ui) -> void:
 	tabs.add_theme_constant_override("h_separation",5)
 	tabs.add_theme_constant_override("v_separation",4)
 	ui.fixed_page_bar.add_child(tabs)
-	for item in [["FRIENDS","FRIENDS"],["INCOMING","INCOMING REQUESTS"],["OUTGOING","OUTGOING REQUESTS"],["INVITES","PARTY INVITES"],["MESSAGES","MESSAGES"],["COMMUNITY","COMMUNITIES"],["FILTERS","FILTERS"],["RIVALS","RIVALS"],["PARTNERS","Напарники"]]:
+	for item in [["FRIENDS","FRIENDS"],["INCOMING","INCOMING REQUESTS"],["OUTGOING","OUTGOING REQUESTS"],["INVITES","PARTY INVITES"],["MESSAGES","MESSAGES"],["COMMUNITY","COMMUNITIES"],["FILTERS","FILTERS"],["RIVALS","RIVALS"],["PARTNERS","Напарники"],["LFG","Поиск пати"]]:
 		var key := str(item[0])
 		var title: String = ("СОПЕРНИКИ" if ui.ui_language=="ru" else "RIVALS") if key=="RIVALS" else ui._t(str(item[1]))
 		if key=="INVITES": title="ПРИГЛАШЕНИЯ" if ui.ui_language=="ru" else "INVITATIONS"
@@ -672,6 +630,9 @@ static func social(ui) -> void:
 			tab.add_theme_color_override("font_color",Color("#ff9251") if active else MUTED)
 			tab.custom_minimum_size.y=36
 		tabs.add_child(tab)
+	if ui.social_tab=="LFG":
+		LinkSections.lfg(ui,ui.page_container)
+		return
 	# Rivals need neither a friend-presence scan nor the party toolbar.
 	if ui.social_tab=="RIVALS":
 		_rival_list(ui,state)
@@ -702,6 +663,11 @@ static func social(ui) -> void:
 	back.name = "FaceitSocialBack"
 	back.disabled = ui.match_busy or ui.activity_busy
 	toolbar.add_child(back)
+	if ui.social_tab=="FRIENDS":
+		var info: Label=ui._label("Друзья принадлежат этому аккаунту FACEIT. После продажи доступ к ним исчезнет. Сохраняй знакомых отдельно в LINK.",13,MUTED,false)
+		info.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		ui.page_container.add_child(info)
+		toolbar.add_child(ui._button("МОЙ LINK",Callable(ui,"_set_social_tab").bind("LINK_DM"),false))
 	if not ui.social_notice.is_empty():
 		var notice: Label = ui._label(ui.social_notice, 12, GREEN, true)
 		notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -743,9 +709,10 @@ static func presence_text(ui, id: String, status: String) -> String:
 # Cheap change detection on clock steps; never rebuild the entire site on
 # every simulated minute. Actual actions still revalidate on click.
 static func presence_signature(ui) -> String:
-	if ui.active_page=="SOCIAL" and not ui.faceit_workspace and ui.social_tab=="LINK_DM": return ""
-	if ui.active_page=="SOCIAL" and not ui.faceit_workspace and ui.social_tab=="GROUPS":
-		return preload("res://scripts/link_group_store.gd").signature(ui.career,str(ui.get_meta("LinkGroupRoom","elo:2000")))
+	if ui.active_page=="SOCIAL" and not ui.faceit_workspace:
+		if ui.social_tab=="GROUPS":
+			return preload("res://scripts/link_group_store.gd").signature(ui.career,str(ui.get_meta("LinkGroupRoom","elo:2000")))
+		return ""
 	var s := Rules.social(ui.career)
 	var ids: Array = s["friends"].duplicate()
 	ids.append_array(s["invites"])
