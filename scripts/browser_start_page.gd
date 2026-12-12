@@ -434,6 +434,15 @@ static func _brand_rail(parent: Control, accent: Color, secondary: Color) -> voi
 	rail.add_child(side)
 
 
+# Site tiles are a single native Button. Every descendant is decorative;
+# containers, spacers and color rails must never intercept its pointer input.
+static func _ignore_tile_decoration(node: Node) -> void:
+	if node is Control:
+		node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for child in node.get_children():
+		_ignore_tile_decoration(child)
+
+
 static func _tile(ui, parent: Control, entry: Array, primary: bool, card_size: Vector2, fields: Dictionary) -> void:
 	var site := str(entry[0])
 	var ru: bool = ui.ui_language == "ru"
@@ -447,6 +456,7 @@ static func _tile(ui, parent: Control, entry: Array, primary: bool, card_size: V
 	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tile.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	tile.tooltip_text = str(entry[1]) + " · " + str(entry[2] if ru else entry[3])
+	tile.mouse_filter = Control.MOUSE_FILTER_STOP
 	tile.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	tile.pressed.connect(Callable(ui.browser_shell, "open_site").bind(site))
 	tile.add_theme_stylebox_override("normal", _tile_skin(accent, brand_surface))
@@ -543,6 +553,10 @@ static func _tile(ui, parent: Control, entry: Array, primary: bool, card_size: V
 	action.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_label(footer, "→", 18, secondary, true)
 
+	# Route clicks anywhere on the card to its one native Button, including
+	# the expanding spacer, artwork, rating badge, color rail and footer.
+	for child in tile.get_children():
+		_ignore_tile_decoration(child)
 	# Preserve the button's hit target while keeping the authored full-card layout.
 	UI.fit_anchored_button(tile, content, Vector2(36, 36))
 
