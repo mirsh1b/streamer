@@ -307,11 +307,13 @@ static func step(c: Dictionary, advance: Callable, stop_requested: Callable=Call
 					lobby=World.search_shared(c,party,map_name,seed_value,radius)
 					if lobby.get("ours",[]).size()==5 and lobby.get("theirs",[]).size()==5: break
 					lobby={}
-				SharedQueue.release_human(c)
-				if _stopping(stop_requested): return "STOPPED"
+				if _stopping(stop_requested):
+					SharedQueue.release_human(c)
+					return "STOPPED"
 				if lobby.get("ours",[]).size()==5 and lobby.get("theirs",[]).size()==5 and Accounts.matches_session(c,lobby) and World.matches_npc_sessions(c,lobby) and Calendar.begin(c,kind):
 					start=Calendar.stamp(c)
 					World.claim_shared(c,lobby)
+					SharedQueue.reserve_human(c,lobby,true)
 					lobby["auto_role_seed"] = seed_value
 					Roles.prepare(lobby,str(c.get("preferred_role","ENTRY")),false,"",map_name)
 					var result := Simulator.new().simulate_match(c,map_name,seed_value,lobby)
@@ -323,10 +325,12 @@ static func step(c: Dictionary, advance: Callable, stop_requested: Callable=Call
 					# Same game-time reservation used by the manual calendar. Long
 					# overtime is compressed into its reserved 90-minute slot.
 					await advance.call(mini(duration,10+2*result["rounds"].size()),true,excluded)
+					SharedQueue.release_human(c)
 					if not Progress.apply_faceit_result(c,lobby,result):
 						return "WAIT"
 					Calendar.record(c,"FACEIT",start,"%s  %d:%d" % [result["map"],result["our_score"],result["enemy_score"]])
 					return "FACEIT"
+				SharedQueue.release_human(c)
 				# No viable lobby: don't charge energy, invent a result,
 				# or add a second search wait after cancellation or timeout.
 				_contract_observe(c,"NO_LOBBY")
