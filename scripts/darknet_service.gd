@@ -611,7 +611,7 @@ static func _can_offer_helper(c: Dictionary,id: String) -> bool:
 	if progress(c).get("status")!="ACTIVE" or helper_share(active)<=0 or not Accounts.signed_in(c): return false
 	var owner:=Accounts.owner_id(id)
 	var day:=int(c.get("day",1))
-	if not _helper_base_allowed(c,active,owner,day): return false
+	if Duo.decision(active,owner,day)!="" or not _helper_base_allowed(c,active,owner,day): return false
 	return _helper_available_now(c,id,owner,day)
 
 static func _helper_available_now(c: Dictionary,id: String,owner: String,day: int) -> bool:
@@ -636,7 +636,7 @@ static func helper_candidates(c: Dictionary,limit: int=8) -> Array:
 	if wanted==0: return result
 	for p in c.get("faceit_players",[]):
 		var owner:=str(p.get("id",""))
-		if Balance.skill_elo(float(p.get("skill",34.0)))<int(active["target"]) or not _helper_base_allowed(c,active,owner,day): continue
+		if Duo.decision(active,owner,day)!="" or Balance.skill_elo(float(p.get("skill",34.0)))<int(active["target"]) or not _helper_base_allowed(c,active,owner,day): continue
 		var score:=float(rating(s,owner))+Work.affinity(links,owner)+float(posmod(hash(str(active["id"])+"/"+str(day)+"/"+owner),21))
 		shortlist.append({"id":owner,"score":score})
 	shortlist.sort_custom(func(a,b):return float(a["score"])>float(b["score"]) if a["score"]!=b["score"] else str(a["id"])<str(b["id"]))
@@ -663,16 +663,21 @@ static func add_helper(c: Dictionary,id: String) -> bool:
 	var bond: Dictionary=dialogue.bond(rules.social(c),id)
 	var affinity:=Work.affinity(Work.profile(s,"you").get("partners",{}),owner)
 	var familiar:=bool(rules.is_friend(c,id)) or affinity>0.0
-	if int(bond.get("tension",0))>=30 or int(bond.get("trust",40))<=20 or affinity<0.0: return false
+	if int(bond.get("tension",0))>=30 or int(bond.get("trust",40))<=20 or affinity<0.0:
+		Duo.remember_decision(active,owner,day,"DECLINED")
+		return false
 	var needed:=Policy.estimated_maps(active,player_claimed_elo(c))
 	var chance:=Duo.consent_chance(helper_share(active),needed,int(Market.funds(c,owner)["available"]),familiar,int(bond.get("trust",40)),affinity,worker_allowed(c,p,day))
-	if not Duo.accepts(str(active["id"]),owner,day,chance): return false
+	if not Duo.accepts(str(active["id"]),owner,day,chance):
+		Duo.remember_decision(active,owner,day,"DECLINED")
+		return false
 	var account:=helper_account(c,owner,id)
 	if account.is_empty(): return false
 	active["helper"]=owner
 	active["helper_account"]=id
 	active["helper_uid"]=account["uid"]
 	active["helper_since"]=day
+	Duo.remember_decision(active,owner,day,"ACCEPTED")
 	return true
 
 # No earnings exist before the first credited map. Releasing a partner at
@@ -683,6 +688,7 @@ static func release_helper(c: Dictionary) -> bool:
 	if owner.is_empty() or int(active.get("completed_maps",0))!=0 or int(active.get("ready_day",0))>0 or Accounts.session_busy(c) or actual_busy(c,owner): return false
 	var loan:=loan_account(c,active,"you")
 	if loan.is_empty() or int(loan["data"].get("matches",0))!=int(active.get("start_matches",0)): return false
+	Duo.remember_decision(active,owner,int(c.get("day",1)),"RELEASED")
 	for field in ["helper","helper_account","helper_uid","helper_since"]: active.erase(field)
 	return true
 
@@ -912,6 +918,7 @@ static func close(c: Dictionary, claim: bool) -> bool:
 
 static func action(c: Dictionary, kind: String, token: String, persist: Callable) -> bool:
 	if not persist.is_valid() or Accounts.session_busy(c): return false
+	if kind in ["duo","invite_duo"] and not _can_offer_helper(c,token): return false
 	var staged := c.duplicate(true)
 	var ok := false
 	if kind in ["register", "update_claim"]:
@@ -919,15 +926,18 @@ static func action(c: Dictionary, kind: String, token: String, persist: Callable
 		var action_allowed := (kind == "register" and not registered) or (kind == "update_claim" and registered)
 		ok = action_allowed and token.is_valid_int() and set_player_profile(staged, token.to_int())
 	else:
-		ok = compete(staged,token,kind=="bid_flexible") if kind in ["bid","bid_flexible"] else accept(staged,token) if kind=="accept" else add_helper(staged,token) if kind=="duo" else invite_helper(staged,token) if kind=="invite_duo" else release_helper(staged) if kind=="release_duo" else request_extension(staged,state(staged)["active"],"you",int(staged.get("day",1))) if kind=="extend" else close(staged,kind=="claim") if kind in ["claim","cancel"] else false
+		ok = compete(staged,token,kind=="bid_flexible") if kind in ["bid","bid_flexible"] else accept(staged,token) if kind=="accept" else add_helper(staged,token) if kind=="duo" else invite_helper(staged,token) if kind=="invite_duo" else release_helper(staged) if kind=="release_duo" else rebind_player_helper(staged,token) if kind=="rebind_duo" else request_extension(staged,state(staged)["active"],"you",int(staged.get("day",1))) if kind=="extend" else close(staged,kind=="claim") if kind in ["claim","cancel"] else false
 	if ok and kind=="extend":
 		var row: Dictionary=state(staged)["active"]
 		var day:=int(staged.get("day",1))
 		extend_order(staged,row,"you",day,npc_extension_decision(staged,row,"you",day))
-	if not ok or not bool(persist.call(staged)): return false
+	# Persist a real refusal, but do not commit a failed validation.
+	var declined:=not ok and kind in ["duo","invite_duo"] and Duo.decision(state(staged)["active"],Accounts.owner_id(token),int(staged.get("day",1)))=="DECLINED"
+	if not ok and not declined: return false
+	if not bool(persist.call(staged)): return false
 	c.clear()
 	c.merge(staged)
-	return true
+	return ok
 
 # Tiers come from actual current contracts, not Elo or nickname.
 static func player_tier(c: Dictionary) -> String:
@@ -1042,19 +1052,72 @@ static func helper_slot(c: Dictionary,owner: String,elo: int,target: int=-1) -> 
 	if p.is_empty() or bool(p.get("faceit_no_account",false)): return ""
 	var parties=load("res://scripts/npc_parties.gd")
 	var best:=""
-	var best_score:=1000000
+	var best_score:=2147483647
 	var slots: Array=[owner]
 	for alias in Accounts.aliases_for(c,owner): slots.append(str(alias["id"]))
 	for slot in slots:
 		var a:=helper_account(c,owner,str(slot))
 		if a.is_empty() or Moderation.banned(c,str(slot),int(c.get("day",1))): continue
 		var rating_elo:=int(a["elo"])
-		var distance:=absi(rating_elo-elo)
-		var score:=distance if target<0 else distance+absi(rating_elo-target)
-		if distance<=Duo.MAX_GAP and score<best_score and bool(parties.rating_compatible(elo,rating_elo)):
+		var score:=Duo.slot_score(elo,target,rating_elo)
+		if score>=0 and score<best_score and bool(parties.rating_compatible(elo,rating_elo)):
 			best=str(slot)
 			best_score=score
 	return best
+
+# Rebinding preserves the operator and the agreed split. Never replace
+# a disputed account, switch mid-match, create accounts or move escrow.
+static func helper_rebind_options(c: Dictionary,active: Dictionary,elo: int) -> Array:
+	var result: Array=[]
+	var owner:=str(active.get("helper",""))
+	if owner.is_empty() or not _partner_valid(c,active): return result
+	var day:=int(c.get("day",1))
+	if Moderation.banned(c,owner,day) or actual_busy(c,owner) or worker_tier(c,Trade.person(c,owner))=="T1": return result
+	var current:=str(active.get("helper_account",owner))
+	if Moderation.banned(c,current,day): return result
+	var slots: Array=[owner]
+	for alias in Accounts.aliases_for(c,owner): slots.append(str(alias["id"]))
+	for slot in slots:
+		if slot==current or Moderation.banned(c,str(slot),day): continue
+		var account:=helper_account(c,owner,str(slot))
+		if account.is_empty(): continue
+		var score:=Duo.slot_score(elo,int(active["target"]),int(account["elo"]))
+		if score<0: continue
+		account["score"]=score
+		result.append(account)
+	result.sort_custom(func(a,b):return int(a["score"])<int(b["score"]) if a["score"]!=b["score"] else str(a["slot"])<str(b["slot"]))
+	return result
+
+static func _rebind_helper(c: Dictionary,active: Dictionary,executor: String,slot: String) -> bool:
+	if not Policy.is_boost(active) or int(active.get("ready_day",0))>0 or int(c.get("day",1))>int(active.get("deadline",0)) or actual_busy(c,executor) or actual_busy(c,str(active.get("client",""))): return false
+	var loan:=loan_account(c,active,executor)
+	if loan.is_empty(): return false
+	for option in helper_rebind_options(c,active,int(loan["data"]["elo"])):
+		if str(option["slot"])!=slot: continue
+		active["helper_account"]=slot
+		active["helper_uid"]=option["uid"]
+		active["helper_account_changed_day"]=int(c.get("day",1))
+		active["helper_account_changes"]=int(active.get("helper_account_changes",0))+1
+		return true
+	return false
+
+static func rebind_player_helper(c: Dictionary,slot: String) -> bool:
+	var active: Dictionary=state(c)["active"]
+	if active.is_empty() or progress(c).get("status")!="ACTIVE" or Accounts.active_id(c)!=str(active["slot"]) or not Accounts.signed_in(c): return false
+	var rules=load("res://scripts/faceit_rules.gd")
+	if not bool(rules.can_message(c,slot)): return false
+	return _rebind_helper(c,active,"you",slot)
+
+static func _repair_duo_gap(c: Dictionary,active: Dictionary,executor: String) -> void:
+	var owner:=str(active.get("helper",""))
+	if owner.is_empty() or not _partner_valid(c,active) or Trade.busy(c,owner) or Trade.busy(c,executor): return
+	var loan:=loan_account(c,active,executor)
+	if loan.is_empty(): return
+	var elo:=int(loan["data"]["elo"])
+	var current:=helper_account(c,owner,str(active.get("helper_account",owner)))
+	if current.is_empty() or absi(int(current["elo"])-elo)<=Duo.MAX_GAP: return
+	var options:=helper_rebind_options(c,active,elo)
+	if not options.is_empty(): _rebind_helper(c,active,executor,str(options[0]["slot"]))
 
 static func helper_allowed(c: Dictionary,offer: Dictionary,executor: String,helper: String,day: int,agreed_price: int=-1) -> bool:
 	if not Policy.is_boost(offer) or helper==executor or not _helper_base_allowed(c,offer,helper,day): return false
@@ -1403,6 +1466,7 @@ static func daily(c: Dictionary,day: int,excluded: Array=[]) -> void:
 		if str(a["client"])!="you" and a.get("extension_request",{}).get("status","")=="PENDING":
 			extend_order(c,a,str(executor),day,npc_extension_decision(c,a,str(executor),day))
 		if not close_npc(c,str(executor),day):
+			if npc_progress(c,a,day)=="ACTIVE": _repair_duo_gap(c,a,str(executor))
 			var helper:=str(a.get("helper",""))
 			Work.plan(a,day,Trade.person(c,str(executor)),Trade.person(c,helper) if not helper.is_empty() else {},int(c.get("calendar",{}).get("minute",0)) if day==int(c.get("day",0)) else 0,c)
 	var human: Dictionary=s["active"]

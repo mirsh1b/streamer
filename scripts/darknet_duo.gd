@@ -15,6 +15,27 @@ static func consent_chance(share: int,estimated: int,available: int,familiar: bo
 static func accepts(token: String,owner: String,day: int,chance: int) -> bool:
 	return chance>0 and posmod(hash(token+"/paid-duo/"+owner+"/"+str(day)),100)<chance
 
+# One persisted consent outcome per operator and date, not per alias.
+# Only the current date is kept; contracts never accumulate click logs.
+static func decision(contract: Dictionary,owner: String,day: int) -> String:
+	var raw: Variant=contract.get("duo_decisions",{})
+	if not raw is Dictionary or int(raw.get("day",0))!=day: return ""
+	var rows: Variant=raw.get("owners",{})
+	return str(rows.get(owner,"")) if rows is Dictionary else ""
+
+static func remember_decision(contract: Dictionary,owner: String,day: int,outcome: String) -> void:
+	if owner.is_empty() or outcome not in ["ACCEPTED","DECLINED","RELEASED"]: return
+	var raw: Variant=contract.get("duo_decisions",{})
+	if not raw is Dictionary or int(raw.get("day",0))!=day or not raw.get("owners") is Dictionary:
+		raw={"day":day,"owners":{}}
+	raw["owners"][owner]=outcome
+	contract["duo_decisions"]=raw
+
+# Prefer the account with the smallest worst-case gap along the rating path.
+static func slot_score(elo: int,target: int,candidate: int) -> int:
+	if absi(candidate-elo)>MAX_GAP: return -1
+	return absi(candidate-elo) if target<0 else maxi(absi(candidate-elo),absi(candidate-target))*1000+absi(candidate-elo)
+
 static func loan(p: Dictionary) -> bool:
 	return not str(p.get("darknet_duo_partner","")).is_empty()
 static func pair(players: Array) -> Array:
