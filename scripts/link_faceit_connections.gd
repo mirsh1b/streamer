@@ -124,6 +124,19 @@ static func npc_pro_linkable(person: Dictionary) -> bool:
 	var uid := primary_uid(person)
 	return not uid.is_empty() and uid==uid.strip_edges() and not Identity.npc_identity(person,id).is_empty()
 
+# Public-facing NPCs use their real in-world identity and one public primary.
+static func public_identity(person: Dictionary) -> bool:
+	var id := str(person.get("id",""))
+	if id.is_empty() or id=="you" or id.begins_with("npc_alt_") or bool(person.get("is_alias",false)): return false
+	return str(person.get("npc_category","")) in ["STREAMER","ATHLETE","PRO","VETERAN","COMPETITIVE"] or bool(person.get("streamer_pack",false))
+
+static func _publish_public_binding(person: Dictionary,uid: String) -> void:
+	person["link_faceit_private_uid"]=uid
+	person["link_faceit_public_uid"]=uid
+	person.erase("link_primary_auto_disabled_uid")
+	person.erase("link_faceit_team_auto_uid")
+	person.erase("link_faceit_team_auto_private_uid")
+
 static func _publish_team_binding(person: Dictionary,uid: String) -> void:
 	person.erase("link_primary_auto_disabled_uid")
 	if bool(person.get("account_buyer",false)) and person.get("link_faceit_private_uid")!=uid:
@@ -136,7 +149,8 @@ static func _publish_team_binding(person: Dictionary,uid: String) -> void:
 static func initialize_npc(person: Dictionary, force_pro_team: bool = false) -> void:
 	if not Identity.initialize_npc(person) or person.is_read_only() or not npc_pro_linkable(person): return
 	var life: Dictionary=person.get("career_life",{}) if person.get("career_life",{}) is Dictionary else {}
-	var pro_team := force_pro_team or not str(life.get("club","")).is_empty()
+	var permanent := public_identity(person)
+	var pro_team := permanent or force_pro_team or not str(life.get("club","")).is_empty()
 	var uid := primary_uid(person)
 	if not pro_team:
 		if not person.has("link_faceit_public_uid"): person["link_faceit_public_uid"]=""
@@ -148,10 +162,11 @@ static func initialize_npc(person: Dictionary, force_pro_team: bool = false) -> 
 	if not private_uid.is_empty() and private_uid!=uid: return
 	if not public_uid.is_empty() and public_uid!=uid: return
 	if bool(person.get("account_buyer",false)) and private_uid!=uid: return
-	_publish_team_binding(person,uid)
+	if permanent: _publish_public_binding(person,uid)
+	else: _publish_team_binding(person,uid)
 
 static func release_team_auto_binding(person: Dictionary) -> void:
-	if person.is_read_only(): return
+	if person.is_read_only() or public_identity(person): return
 	var uid := str(person.get("link_faceit_team_auto_uid",""))
 	if not uid.is_empty() and person.get("link_faceit_public_uid","")==uid:
 		person["link_faceit_public_uid"]=""
@@ -193,7 +208,8 @@ static func sync_pro_connections(c: Dictionary) -> void:
 	for person in c.get("faceit_players",[]):
 		if not person is Dictionary or person.is_read_only(): continue
 		var id := str(person.get("id",""))
-		if not members.has(id):
+		var permanent := public_identity(person)
+		if not members.has(id) and not permanent:
 			release_team_auto_binding(person)
 			continue
 		if not Identity.initialize_npc(person) or not npc_pro_linkable(person): continue
@@ -215,7 +231,8 @@ static func sync_pro_connections(c: Dictionary) -> void:
 					if raw[target]==uid: retained[target]=uid
 				if retained.is_empty(): person.erase(key)
 				else: person[key]=retained
-		_publish_team_binding(person,uid)
+		if permanent: _publish_public_binding(person,uid)
+		else: _publish_team_binding(person,uid)
 
 static func npc_connected(person: Dictionary) -> bool:
 	var id := str(person.get("id",""))
@@ -448,7 +465,7 @@ static func change_npc(c: Dictionary, id: String, uid: String, action: String) -
 	for raw in c.get("faceit_players",[]):
 		if not raw is Dictionary or raw.get("id")!=id or primary_uid(raw)!=uid: continue
 		if raw.is_read_only(): return false
-		var signed := pro_member(c,id)
+		var signed := pro_member(c,id) or public_identity(raw)
 		if signed and action in ["DISCONNECT","HIDE"]: return false
 		if action=="DISCONNECT":
 			raw.erase("link_reconnect_auto_uid")
@@ -470,7 +487,8 @@ static func change_npc(c: Dictionary, id: String, uid: String, action: String) -
 		if action=="CONNECT":
 			if signed:
 				# Connecting a signed player cannot hide the mandatory team link.
-				_publish_team_binding(raw,uid)
+				if public_identity(raw): _publish_public_binding(raw,uid)
+				else: _publish_team_binding(raw,uid)
 				return true
 			raw.erase("link_reconnect_auto_uid")
 			raw["link_faceit_private_uid"]=uid
