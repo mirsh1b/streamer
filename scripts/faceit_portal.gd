@@ -709,6 +709,8 @@ static func room_overview(ui, lobby: Dictionary, live: bool, parent: Control = n
 		col.size_flags_stretch_ratio=1.0
 	cols[0].name="FaceitTeam0"
 	cols[2].name="FaceitTeam1"
+	var party_board:=Matchroom.MatchParties.roster_board(lobby)
+	var parties:=Matchroom.MatchParties.index(lobby,party_board,ui.ui_language=="ru")
 	for side in range(2):
 		if not live:
 			var a:=int(ui.room_result.get("our_score",-1))
@@ -725,8 +727,7 @@ static func room_overview(ui, lobby: Dictionary, live: bool, parent: Control = n
 			var player: Dictionary=p.duplicate(false)
 			var player_key := str(p.get("id",p.get("name","")))
 			player["captain"]=not captain_key.is_empty() and player_key==captain_key
-			player["name_tint"]=NPCParties.tint(lobby,str(p["id"]),WHITE)
-			player["name"]=NPCParties.label(lobby,str(p["id"]))+str(p["name"])
+			player["match_party_info"]=parties.get(str(p["id"]),{})
 			Matchroom.compact_player(ui,cols[side*2],player,p.get("stats",{}),Callable(ui,"_open_profile").bind(str(p["id"])),func(box,payload): _room_extras(ui,box,payload),side)
 	var middle: VBoxContainer=cols[1]
 	Matchroom.map_panel(ui,middle,str(lobby.get("map","MIRAGE")),lobby.get("map_votes",{}))
@@ -750,12 +751,14 @@ static func room_overview(ui, lobby: Dictionary, live: bool, parent: Control = n
 		if str(p.get("id",""))=="you": continue
 		contacts.add_child(ui._nickname_button(str(p.get("id","")),str(p.get("name","")),12,Color("#e8edf4")))
 		ui._add_match_friend_action(contacts,str(p.get("id","")))
-	if not ui.party_ids.is_empty():
+	var frozen_party: Dictionary=parties.get("you",{})
+	if int(frozen_party.get("number",0))>0:
 		var party := Matchroom.panel(middle)
-		Matchroom.label(party,"ПАТИ"+"  %d / 5"%(ui.party_ids.size()+1),13)
-		for id in ui.party_ids:
-			var person := World.profile(ui.career,str(id))
-			if not person.is_empty(): party.add_child(ui._nickname_button(str(id),str(person["name"]),12,Matchroom.MUTED))
+		Matchroom.label(party,Matchroom.MatchParties.short_label(frozen_party,ui.ui_language=="ru"),13)
+		for person in party_board:
+			var id:=str(person["id"])
+			if id!="you" and int(parties.get(id,{}).get("number",-1))==int(frozen_party["number"]):
+				party.add_child(ui._nickname_button(id,str(person["name"]),12,Matchroom.MUTED))
 	return middle
 
 # Dedicated platform chrome. The career shell remains alive but hidden.
