@@ -119,7 +119,7 @@ func load_career() -> Dictionary:
 	_finish_autosave(true)
 	ColdArchive.clear_cache()
 	_frozen_prehistory={}
-	_migrate_all_combat_history_slots()
+	# Migrate only the selected career below; unrelated slots stay untouched.
 	var selected := _recovery_source(save_path)
 	var parsed: Dictionary=selected.get("data",{})
 	var source: String=selected.get("path","")
@@ -809,7 +809,9 @@ func migrate_legacy() -> void:
 		return
 	if not FileAccess.file_exists(legacy_path) and not FileAccess.file_exists(legacy_path+".bak") and not FileAccess.file_exists(legacy_path+".tmp"): return
 	# Occupied slot 1 cannot import legacy data. Avoid decoding the obsolete world.
-	if slot_info(1).get("occupied", false): return
+	var target := slot_path(1)
+	for suffix in ["", ".tmp", ".bak"]:
+		if FileAccess.file_exists(target + suffix): return
 	var legacy := _read_recoverable(legacy_path)
 	if legacy.is_empty(): return
 	if not _write(slot_path(1), legacy):
@@ -984,7 +986,7 @@ func open_slot(slot: int) -> bool:
 # newly allocated dictionary, and hands it back before any slot write.
 func prepare_new_slot(slot: int, nickname: String, role: String = "ENTRY") -> Dictionary:
 	var path := slot_path(slot)
-	if path.is_empty() or not valid_name(nickname) or bool(slot_info(slot).get("occupied", false)):
+	if path.is_empty() or not valid_name(nickname) or bool(browser_slot_info(slot).get("occupied", false)):
 		return {}
 	var fresh: Dictionary = _new_career()
 	if fresh.is_empty():
@@ -1013,7 +1015,7 @@ func create_slot(slot: int, nickname: String, role: String = "ENTRY") -> bool:
 
 func _prepare_slot_commit(slot: int, fresh: Dictionary) -> bool:
 	var path := slot_path(slot)
-	if path.is_empty() or fresh.is_empty() or not valid_name(str(fresh.get("player_name", ""))) or bool(slot_info(slot).get("occupied", false)):
+	if path.is_empty() or fresh.is_empty() or not valid_name(str(fresh.get("player_name", ""))) or bool(browser_slot_info(slot).get("occupied", false)):
 		return false
 	if bool(fresh.get("_world_generation_active",false)) or fresh.get("world_prehistory", {}).is_empty():
 		push_error("Initial match history could not be generated; no slot was written.")
