@@ -460,11 +460,12 @@ static func _players(ui,body: VBoxContainer,opts: Dictionary,maps: Array) -> voi
 	name.add_theme_font_size_override("font_size",14)
 	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(name)
-	_cell(ui,header,"Команды",82,BLUE)
+	_cell(ui,header,"Команды",100,BLUE)
 	for spec in specs:
 		var b := _action(ui,str(spec[0]),_sort.bind(ui,body,opts,str(spec[1])),opts["sort"]==spec[1])
 		b.add_theme_font_size_override("font_size",13)
 		b.custom_minimum_size = Vector2(int(spec[2])+12,38)
+		b.alignment=HORIZONTAL_ALIGNMENT_CENTER
 		b.clip_text = true
 		header.add_child(b)
 	var offset := int(opts["page"])*PAGE_SIZE
@@ -474,6 +475,8 @@ static func _players(ui,body: VBoxContainer,opts: Dictionary,maps: Array) -> voi
 		_name(ui,row,str(p["id"]),str(p["name"]),_player.bind(ui,body,opts,str(p["id"])))
 		var teams := HFlowContainer.new()
 		teams.custom_minimum_size.x=100
+		teams.size_flags_horizontal=Control.SIZE_FILL
+		teams.clip_contents=true
 		teams.add_theme_constant_override("h_separation",3)
 		teams.add_theme_constant_override("v_separation",2)
 		row.add_child(teams)
@@ -496,9 +499,11 @@ static func _players(ui,body: VBoxContainer,opts: Dictionary,maps: Array) -> voi
 			var tint := WHITE
 			if key == "rating":
 				tint = GREEN if value>=1.15 else (RED if value<0.90 else WHITE)
+			elif key=="kd":
+				tint = GREEN if value>=1.15 else (RED if value<0.85 else WHITE)
 			elif key=="diff":
 				tint = GREEN if value>=0 else RED
-			_cell(ui,row,label,int(spec[2]),tint)
+			_cell(ui,row,label,int(spec[2])+12,tint)
 	if ranked.is_empty():
 		table.add_child(ui._label("Нет игроков по заданным фильтрам.",13,MUTED,false))
 	_pager(ui,body,opts,ranked.size())
