@@ -1446,7 +1446,7 @@ static func _reset_sample(p: Dictionary) -> void:
 # no physical person can be shared. Legacy, human, partial and experimental
 # native paths retain their existing sequential execution.
 static func _generation_dm_wave(c: Dictionary,s: Dictionary,stop: int) -> bool:
-	if not bool(c.get("_world_generation_active",false)) or not Scheduler.generation_coordinator() or Scheduler.capacity()<2 or not s["session"].is_empty() or (CombatKernel.native_dm_enabled and not CombatKernel.cuda_wave_enabled()): return false
+	if not bool(c.get("_world_generation_active",false)) or not Scheduler.generation_coordinator() or Scheduler.capacity(true)<2 or not s["session"].is_empty() or (CombatKernel.native_dm_enabled and not CombatKernel.cuda_wave_enabled()): return false
 	var seen: Dictionary={}
 	var durations: Array[int]=[]
 	var players: Array=c.get("faceit_players",[])
@@ -1472,7 +1472,7 @@ static func _generation_dm_wave(c: Dictionary,s: Dictionary,stop: int) -> bool:
 	var contexts: Array=[]
 	if CombatKernel.cuda_wave_enabled(): contexts=CombatKernel.prepare_cuda_wave(packets)
 	var execute := func(i: int): _roll_slice_packet(packets[i],contexts[i] if contexts.size()==packets.size() else {})
-	Scheduler.run_sync(execute,packets.size(),Scheduler.capacity(),Scheduler.GENERATION,"Independent NPC DM combat")
+	Scheduler.run_sync(execute,packets.size(),Scheduler.capacity(true),Scheduler.GENERATION,"Independent NPC DM combat")
 	if not contexts.is_empty(): CombatKernel.observe_cuda_wave(contexts)
 	for index in range(MAPS.size()):
 		_commit_slice_combat(c,index,durations[index],stop,s,prepared[index],true)

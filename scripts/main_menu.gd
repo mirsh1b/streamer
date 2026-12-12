@@ -847,7 +847,7 @@ func _process(delta: float) -> void:
 		loading_sample_at=Time.get_ticks_msec()+500
 		var stats := WorldTask.compute_metrics()
 		var native_ready := ClassDB.class_exists(&"NRNativeCoreV1") and ClassDB.class_exists(&"NRNativeRoundV1")
-		var line := "%s · пул CPU %d/%d · пик %d" % ["C++ доступен" if native_ready else "GDScript",int(stats["assigned"]),int(stats["capacity"]),int(stats["peak"])]
+		var line := "CPU MAX · %s · пул %d/%d · пик %d" % ["C++ доступен" if native_ready else "GDScript",int(stats["assigned"]),int(stats["capacity"]),int(stats["peak"])]
 		if loading_live_started>0 and str(loading_last.get("stage","")) in ["live_minutes","live_history"]:
 			var live_seconds := maxf(0.001,float(Time.get_ticks_msec()-loading_live_started)/1000.0)
 			if live_seconds>=5.0 and loading_live_done>0:

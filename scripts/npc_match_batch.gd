@@ -111,7 +111,7 @@ func _prepare(jobs: Array, detailed: bool) -> bool:
 	Roles.warm_cache()
 	_jobs = jobs
 	_job_count = jobs.size()
-	_worker_count = worker_budget(OS.get_processor_count(),_job_count,int(ProjectSettings.get_setting("threading/worker_pool/max_threads",-1)),worker_limit)
+	_worker_count = Scheduler.worker_budget(OS.get_processor_count(),_job_count,int(ProjectSettings.get_setting("threading/worker_pool/max_threads",-1)),worker_limit,Scheduler.generation_coordinator())
 	_retry_indices = []
 	_detailed = detailed
 	_cuda_cooperative = false

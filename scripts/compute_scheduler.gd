@@ -15,18 +15,19 @@ static var _peak_workers := 0
 static var _completed := 0
 static var _generation_peak := 0
 
-# Retain the established CPU reserve and diagnostic worker_limit semantics.
-static func worker_budget(logical_cpus: int,jobs: int,pool_limit: int=-1,requested_limit: int=0) -> int:
+# Private generation gets every logical CPU. Keep the gameplay reserve and
+# explicit diagnostic limits; the engine's actual pool size remains authoritative.
+static func worker_budget(logical_cpus: int,jobs: int,pool_limit: int=-1,requested_limit: int=0,generation: bool=false) -> int:
 	if jobs<=0: return 0
 	var cpus := maxi(1,logical_cpus)
-	var reserve := maxi(2,ceili(float(cpus)*0.125))
+	var reserve := 0 if generation else maxi(2,ceili(float(cpus)*0.125))
 	var budget := maxi(1,cpus-reserve)
 	if pool_limit>0: budget=mini(budget,pool_limit)
 	if requested_limit>0: budget=mini(budget,requested_limit)
 	return mini(budget,jobs)
 
-static func capacity() -> int:
-	return worker_budget(OS.get_processor_count(),2147483647,int(ProjectSettings.get_setting("threading/worker_pool/max_threads",-1)))
+static func capacity(generation: bool=false) -> int:
+	return worker_budget(OS.get_processor_count(),2147483647,int(ProjectSettings.get_setting("threading/worker_pool/max_threads",-1)),0,generation)
 
 # Only a dedicated private-world coordinator may join a pool from another
 # thread. Arbitrary pool workers must execute nested work inline.
@@ -83,7 +84,8 @@ static func _pump_locked() -> void:
 				_pending.append(ticket)
 		else:
 			used+=int(ticket["workers"])
-	var limit := capacity()
+	var gameplay_limit := capacity()
+	var generation_limit := capacity(true)
 	while not _pending.is_empty():
 		var best := 0
 		for i in range(1,_pending.size()):
@@ -93,6 +95,7 @@ static func _pump_locked() -> void:
 		# Small hosts retain their full budget; running jobs are never preempted.
 		# Private generation has no human action waiting for an extra slot.
 		var priority := int(ticket["priority"])
+		var limit := generation_limit if priority==GENERATION else gameplay_limit
 		var ceiling := limit if priority in [PLAYER,GENERATION] or limit<=2 else limit-1
 		var available := mini(ceiling-used,limit-used)
 		if available<=0: break
@@ -176,7 +179,7 @@ static func generation_metrics() -> Dictionary:
 	var assigned := 0
 	for ticket in _running:
 		if int(ticket["priority"])==GENERATION: assigned+=int(ticket["workers"])
-	var result := {"capacity":capacity(),"assigned":assigned,"peak":_generation_peak}
+	var result := {"capacity":capacity(true),"assigned":assigned,"peak":_generation_peak}
 	_mutex.unlock()
 	return result
 

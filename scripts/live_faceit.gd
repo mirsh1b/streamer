@@ -25,7 +25,7 @@ const RoundBatch = preload("res://scripts/npc_match_batch.gd")
 const Scheduler = preload("res://scripts/compute_scheduler.gd")
 const ROUND_GROUP_SIZE := 12
 const MIN_PARALLEL_ROOMS := 8
-const GENERATION_PARALLEL_ROOMS := 4
+const GENERATION_PARALLEL_ROOMS := 2
 var parallel_rounds := true
 # The new-world Thread owns its career and can join independent pool tasks.
 # Never enable this for an arbitrary pool worker (nested waits may deadlock).
@@ -49,7 +49,7 @@ var _round_history_views: Dictionary = {}
 # distribute rooms evenly over batches, avoiding an undersized serial tail.
 # Scale the target batch with the CPU budget (bounded by existing LIVE room
 # capacity). Duplicate IDs may alias a Simulator, so they remain serial.
-static func _round_group_plan(games: Array,workers: int,min_rooms: int=MIN_PARALLEL_ROOMS) -> Array[int]:
+static func _round_group_plan(games: Array,workers: int,min_rooms: int=MIN_PARALLEL_ROOMS,generation: bool=false) -> Array[int]:
 	var count:=games.size()
 	var groups: Array[int]=[]
 	if count==0: return groups
@@ -65,6 +65,11 @@ static func _round_group_plan(games: Array,workers: int,min_rooms: int=MIN_PARAL
 	if serial:
 		groups.resize(count)
 		groups.fill(1)
+		return groups
+	# The private coordinator needs no UI-sized room batches. All already
+	# reserved unique rooms can calculate together; never spawn extra rooms.
+	if generation:
+		groups.append(count)
 		return groups
 	var target:=clampi(maxi(ROUND_GROUP_SIZE,workers*2),ROUND_GROUP_SIZE,CLOCK_ROOM_LIMIT)
 	var batches:=mini(ceili(float(count)/float(target)),maxi(1,floori(float(count)/float(min_rooms))))
@@ -593,9 +598,10 @@ func advance(career: Dictionary, start: int, minutes: int, excluded: Array = [],
 		var active: Array = s["active"]
 		var recent: Array = s["recent"]
 		var round_games := active.duplicate()
-		var workers := RoundBatch.worker_budget(OS.get_processor_count(),round_games.size(),int(ProjectSettings.get_setting("threading/worker_pool/max_threads",-1)),round_worker_limit) if parallel_rounds and (dedicated_coordinator or OS.get_thread_caller_id()==OS.get_main_thread_id()) else 1
-		var minimum := GENERATION_PARALLEL_ROOMS if dedicated_coordinator and Scheduler.generation_coordinator() else MIN_PARALLEL_ROOMS
-		var group_plan := _round_group_plan(round_games,workers,minimum)
+		var generation := dedicated_coordinator and Scheduler.generation_coordinator()
+		var workers := Scheduler.worker_budget(OS.get_processor_count(),round_games.size(),int(ProjectSettings.get_setting("threading/worker_pool/max_threads",-1)),round_worker_limit,generation) if parallel_rounds and (dedicated_coordinator or OS.get_thread_caller_id()==OS.get_main_thread_id()) else 1
+		var minimum := GENERATION_PARALLEL_ROOMS if generation else MIN_PARALLEL_ROOMS
+		var group_plan := _round_group_plan(round_games,workers,minimum,generation)
 		# Reuse the lazy roster index between synchronous groups. Discard it
 		# before every yield, where the UI/controller could replace roster rows.
 		var settlement_index: Dictionary = {}

@@ -580,11 +580,14 @@ static func _complete_person_training(c: Dictionary,finished: Array,day: int,min
 	var started:=Time.get_ticks_usec()
 	var by_id:=index(c)
 	var generation := tree==null and Scheduler.generation_coordinator()
+	var budget := Scheduler.capacity(generation)
+	var batch_size := maxi(8,budget*2) if generation else 8
+	var minimum := 2 if generation else 4
 	while not finished.is_empty():
-		var count:=mini(8,finished.size())
+		var count:=mini(batch_size,finished.size())
 		var jobs: Array=[]
 		var job_by_id: Dictionary={}
-		if (tree!=null or generation) and count>=4 and Scheduler.capacity()>=2 and not Attributes.native_growth_enabled:
+		if (tree!=null or generation) and count>=minimum and budget>=2 and not Attributes.native_growth_enabled:
 			for i in range(count):
 				var id:=str(finished[finished.size()-1-i])
 				var person: Dictionary=by_id.get(id,{})
@@ -593,7 +596,7 @@ static func _complete_person_training(c: Dictionary,finished: Array,day: int,min
 				var job:={"id":id}
 				job_by_id[id]=job
 				jobs.append(job)
-		if jobs.size()>=4:
+		if jobs.size()>=minimum:
 			# Do not deep-copy NPC histories for a batch that will run serially.
 			# No yield between selection and capture; workers see only snapshots.
 			for job in jobs:
@@ -611,7 +614,7 @@ static func _complete_person_training(c: Dictionary,finished: Array,day: int,min
 				results[i]=delta
 				lock.unlock()
 			if generation:
-				Scheduler.run_sync(execute,jobs.size(),Scheduler.capacity(),Scheduler.GENERATION,"Independent NPC training")
+				Scheduler.run_sync(execute,jobs.size(),budget,Scheduler.GENERATION,"Independent NPC training")
 			else:
 				await Scheduler.run_cooperative(execute,jobs.size(),Scheduler.capacity(),tree,Scheduler.WORLD,"Independent NPC training")
 			for i in range(jobs.size()):
