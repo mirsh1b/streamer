@@ -383,50 +383,6 @@ jobs:
           key: nr-native-cpu-v4-${{ runner.os }}-${{ runner.arch }}-${{ env.GODOT_VERSION }}-${{ hashFiles('experiments/native_core/**', 'tools/build_native_payload.py') }}
           restore-keys: |
             nr-native-cpu-v4-${{ runner.os }}-${{ runner.arch }}-${{ env.GODOT_VERSION }}-
-      # Hosted export must be able to build CUDA even without a preinstalled
-      # Toolkit. Reuse the same pinned, SHA-256 verified portable archives as
-      # the successful CUDA compile-only lane. Failure stays optional.
-      - name: Restore portable CUDA 12.8.1 compiler
-        if: runner.environment == 'github-hosted'
-        continue-on-error: true
-        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
-        with:
-          path: ${{ runner.temp }}/nr-cuda-12.8.1
-          key: nr-cuda-toolkit-12.8.1-win-x64-v1-${{ hashFiles('experiments/cuda_core/install_windows_toolkit.ps1') }}
-      - name: Prepare optional CUDA compiler and MSVC x64
-        if: runner.environment == 'github-hosted'
-        continue-on-error: true
-        timeout-minutes: 12
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $root = Join-Path $env:RUNNER_TEMP 'nr-cuda-12.8.1'
-          $nvcc = Join-Path $root 'bin/nvcc.exe'
-          if (!(Test-Path -LiteralPath $nvcc -PathType Leaf)) {
-            if (Test-Path -LiteralPath $root) { throw 'Incomplete cached toolkit; CPU fallback' }
-            & ./experiments/cuda_core/install_windows_toolkit.ps1 -Destination $root
-          }
-          & $nvcc --version
-          if ($LASTEXITCODE -ne 0) { throw 'CUDA compiler unavailable' }
-          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
-          $vs = (& $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath | Select-Object -First 1)
-          if (!$vs) { throw 'MSVC x64 toolchain unavailable' }
-          Import-Module "$vs/Common7/Tools/Microsoft.VisualStudio.DevShell.dll"
-          Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
-          $cl = (Get-Command cl.exe -ErrorAction Stop).Source
-          $ninja = (Get-Command ninja.exe -ErrorAction Stop).Source
-          foreach ($name in @('INCLUDE','LIB','LIBPATH','VCToolsInstallDir','WindowsSdkDir','WindowsSDKVersion','VCINSTALLDIR','VSINSTALLDIR','VSCMD_ARG_TGT_ARCH','VSCMD_ARG_HOST_ARCH')) {
-            $value = [Environment]::GetEnvironmentVariable($name)
-            if ($value) { "$name=$value" >> $env:GITHUB_ENV }
-          }
-          # Use the known toolchain for CUDA without changing the existing
-          # UCRT64 compiler chosen explicitly for the CPU modules.
-          "PATH=$root/bin;$env:PATH" >> $env:GITHUB_ENV
-          "CUDA_PATH=$root" >> $env:GITHUB_ENV
-          "CUDACXX=$nvcc" >> $env:GITHUB_ENV
-          "CUDAHOSTCXX=$cl" >> $env:GITHUB_ENV
-          "CXX=$cl" >> $env:GITHUB_ENV
-          "CMAKE_GENERATOR=Ninja" >> $env:GITHUB_ENV
       - name: Restore optional CUDA compiler payload cache
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
@@ -479,6 +435,9 @@ jobs:
           "CUDAHOSTCXX=$cl" >> $env:GITHUB_ENV
           "CXX=$cl" >> $env:GITHUB_ENV
           "CMAKE_GENERATOR=Ninja" >> $env:GITHUB_ENV
+          # The verified x64 environment is already initialized. Avoid a second
+          # vcvars64.bat invocation by nvcc (cmd.exe PATH length overflow).
+          "NVCC_PREPEND_FLAGS=--use-local-env" >> $env:GITHUB_ENV
       - name: Restore Godot imported resources
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
@@ -527,7 +486,8 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or !$version.StartsWith("$($env:GODOT_VERSION).stable")) { throw "Unexpected Godot console version: $version" }
           $phase = [Diagnostics.Stopwatch]::StartNew()
           $bin = Join-Path $env:MINGW_ROOT 'ucrt64/bin'
-          $env:PATH = "$bin;$env:PATH"
+          # Remove repeated PATH components left by the runner/toolchain setup.
+          $env:PATH = ((@($bin) + @($env:PATH -split ';' | Where-Object { $_ })) | Select-Object -Unique) -join ';'
           python tools/build_native_payload.py --godot $godot --platform Windows --cxx (Join-Path $bin 'g++.exe') --output .godot/native_cpu_cache
           if ($LASTEXITCODE -ne 0) { throw 'Windows native payload build failed' }
           Remove-Item Env:CMAKE_GENERATOR_PLATFORM -ErrorAction SilentlyContinue
