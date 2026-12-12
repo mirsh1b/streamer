@@ -5,6 +5,7 @@ const BackgroundReceipt = preload("res://scripts/identity_background_receipt.gd"
 const ColdArchive = preload("res://scripts/cold_match_archive.gd")
 
 const Snapshot = preload("res://scripts/news_event_snapshot.gd")
+const MatchParties = preload("res://scripts/match_party_snapshot.gd")
 const StatRepair = preload("res://scripts/combat_stat_reconciliation.gd")
 const MAX_UNREFERENCED := 256
 const SETTLED_ELO_FIELDS := ["elo_before","elo_after","elo_delta_actual"]
@@ -263,24 +264,100 @@ static func record_with_identity(c: Dictionary,match_id: String) -> Dictionary:
 			return {"card":archived_maps[int(match_id)-1],"identity":evidence}
 	return {}
 
-static func resolve(c: Dictionary,id: String,entry: Dictionary) -> Dictionary:
+# Never fill old party records using today's friendships. A duplicate
+# snapshot must have the same archived ID and the same full scoreboard.
+static func _same_match_card(a: Dictionary,b: Dictionary) -> bool:
+	for field in ["map","our_score","enemy_score"]:
+		if a.get(field)!=b.get(field): return false
+	var left: Variant=a.get("scoreboard")
+	var right: Variant=b.get("scoreboard")
+	if not left is Array or not right is Array or left.size()!=10 or right.size()!=10: return false
+	var rows := {}
+	for p in left:
+		if not p is Dictionary or not p.get("id") is String or rows.has(p["id"]): return false
+		rows[p["id"]]=p
+	for p in right:
+		if not p is Dictionary or not rows.has(p.get("id")): return false
+		var old: Dictionary=rows[p["id"]]
+		for field in ["team","kills","deaths","assists"]:
+			if not p.has(field) or not old.has(field) or p[field]!=old[field]: return false
+		rows.erase(p["id"])
+	return rows.is_empty()
+
+static func _with_party_copy(card: Dictionary,source: Variant) -> Dictionary:
+	if not source is Dictionary: return card
+	var snapshot := Snapshot.match_card(source)
+	if snapshot.is_empty() or not _same_match_card(card,snapshot): return card
+	var evidence := MatchParties.merge_evidence(card,snapshot,card["scoreboard"])
+	if evidence.is_empty(): return card
+	var enriched := card.duplicate(false)
+	enriched.merge(evidence,true)
+	return enriched
+
+static func _party_complete(card: Dictionary) -> bool:
+	return bool(MatchParties.capture(card,card.get("scoreboard",[])).get("party_groups_complete",false))
+
+static func _record_party_copy(card: Dictionary,record: Variant,key: String,include_history: bool=true) -> Dictionary:
+	if not record is Dictionary: return card
+	for field in ["last_match","legacy_last_match"]:
+		var candidate: Variant=record.get(field)
+		if candidate is Dictionary and str(candidate.get("profile_match_id",""))==key:
+			card=_with_party_copy(card,candidate)
+	if include_history:
+		for field in ["history","faceit_history","match_archive"]:
+			var rows: Variant=record.get(field,[])
+			if not rows is Array: continue
+			for row in rows:
+				if row is Dictionary and str(row.get("profile_match_id",""))==key:
+					card=_with_party_copy(card,row.get("news_match",{}))
+					if _party_complete(card): return card
+	return card
+
+# Enrich the returned card only. Do not mutate sealed cold pages or saves.
+static func party_evidence(c: Dictionary,entry: Dictionary,card: Dictionary,deep: bool=false) -> Dictionary:
+	if card.is_empty() or _party_complete(card): return card
+	card=_with_party_copy(card,entry.get("news_match",{}))
 	var key := str(entry.get("profile_match_id",""))
-	var card: Dictionary = c.get("profile_match_archive",{}).get("maps",{}).get(key,{}) if not key.is_empty() else {}
+	if key.is_empty() or _party_complete(card): return card
+	card=_record_party_copy(card,c,key,deep)
+	var accounts: Variant=c.get("faceit_accounts",{})
+	if accounts is Dictionary and accounts.get("own") is Dictionary:
+		for account in accounts["own"].values():
+			if account is Dictionary:
+				card=_record_party_copy(card,account.get("data"),key,deep)
+				if _party_complete(card): return card
+	if not deep or _party_complete(card): return card
+	var members := {}
+	for row in card["scoreboard"]:
+		if row is Dictionary: members[str(row.get("id",""))]=true
+	for person in c.get("faceit_players",[]):
+		if not person is Dictionary or not members.has(str(person.get("id",""))): continue
+		card=_record_party_copy(card,person,key)
+		card=_record_party_copy(card,person.get("faceit_account_payload"),key)
+		if _party_complete(card): return card
+	return card
+
+static func linked_card(c: Dictionary,id: String,entry: Dictionary) -> Dictionary:
+	var key := str(entry.get("profile_match_id",""))
+	if key.is_empty(): return {}
+	var card: Dictionary=c.get("profile_match_archive",{}).get("maps",{}).get(key,{})
 	if _matches(card,recorded_id(card,id,entry),entry): return card
-	if not key.is_empty():
-		card=ColdArchive.card(c.get("profile_match_archive",{}),key)
-		if _matches(card,recorded_id(card,id,entry),entry): return card
+	card=ColdArchive.card(c.get("profile_match_archive",{}),key)
+	if _matches(card,recorded_id(card,id,entry),entry): return card
 	var archive: Dictionary=c.get("world_prehistory",{})
 	if int(archive.get("version",0))==2 and key.is_valid_int():
 		var index:=int(key)-1
 		var maps: Array=archive.get("maps",[])
 		if index>=0 and index<maps.size() and _matches(maps[index],recorded_id(maps[index],id,entry),entry): return maps[index]
+	return {}
+
+static func resolve(c: Dictionary,id: String,entry: Dictionary) -> Dictionary:
+	var card:=linked_card(c,id,entry)
+	if not card.is_empty(): return party_evidence(c,entry,card,true)
 	card = _prehistory(c,str(entry.get("prehistory_id","")))
-	if _matches(card,id,entry): return card
+	if _matches(card,id,entry): return party_evidence(c,entry,card,true)
 	card = entry.get("news_match",{}) if entry.get("news_match",{}) is Dictionary else {}
-	if _matches(card,id,entry): return card
+	if _matches(card,recorded_id(card,id,entry),entry): return party_evidence(c,entry,card,true)
 	card = Snapshot.legacy_match(c,{"id":id,"data":entry})
-	if _matches(card,id,entry): return card
-	# Old saves may retain only the individual row. Never fabricate the
-	# other nine players or run today's engine to reconstruct old scores.
+	if _matches(card,id,entry): return party_evidence(c,entry,card,true)
 	return {}

@@ -117,6 +117,12 @@ static func timed_entry(c: Dictionary,id: String,entry: Dictionary) -> Dictionar
 	if card.is_empty() and not id.is_empty():
 		var embedded: Variant=entry.get("news_match",{})
 		if embedded is Dictionary and Archive._matches(embedded,Archive.recorded_id(embedded,id,entry),entry): card=embedded
+	if card.is_empty() and not id.is_empty() and not key.is_empty(): card=Archive.linked_card(c,id,entry)
+	if not card.is_empty():
+		card=Archive.party_evidence(c,entry,card)
+		var parties:=MatchParties.index(card,card.get("scoreboard",[]),true)
+		var party: Dictionary=parties.get(Archive.recorded_id(card,id,entry),{})
+		if not party.is_empty(): detail["_history_party"]=party
 	var times:=MatchDate.stamps(entry,card)
 	for field in ["started_at","finished_at"]:
 		detail.erase(field)
@@ -141,6 +147,11 @@ static func wrap(ui,parent: Control,row: HBoxContainer,profile: Dictionary,entry
 	for edge in ["left","right"]: margin.add_theme_constant_override("margin_"+edge,8)
 	for edge in ["top","bottom"]: margin.add_theme_constant_override("margin_"+edge,4)
 	margin.add_child(row)
+	var party: Dictionary=entry.get("_history_party",{})
+	if not party.is_empty():
+		var mark:=_label(ui,row,MatchParties.short_label(party,ui.ui_language=="ru"),11,party["color"],true)
+		mark.tooltip_text=MatchParties.tooltip(party,ui.ui_language=="ru")
+		b.tooltip_text+="\n"+mark.tooltip_text
 	var arrow:=_label(ui,row,"›",18,ORANGE,true)
 	arrow.custom_minimum_size.x=12
 	arrow.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -321,8 +332,8 @@ static func _table(ui,window: Node,parent: Control,board: Array,side: int,id: St
 	grid.set_meta("row_height",clampf(floorf((minf(1000.0,viewport.y-54.0)-270.0)/10.0),28.0,64.0))
 	grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	box.add_child(grid)
-	if party_info.is_empty():
-		_label(ui,box,"Состав пати не сохранён" if ui.ui_language=="ru" else "Party data not recorded",11,MUTED)
+	var note := MatchParties.team_note(board,side,party_info,ui.ui_language=="ru")
+	if not note.is_empty(): _label(ui,box,note,12,MUTED,true)
 	var state := {"key":"kills","descending":true}
 	_fill_table(ui,window,grid,team,id,rounds,state,mvp,party_info)
 

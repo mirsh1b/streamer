@@ -1608,6 +1608,7 @@ static func _append(profile: Dictionary, entry: Dictionary, delta: int) -> void:
 		history.pop_front()
 
 const NewsSnapshot = preload("res://scripts/news_event_snapshot.gd")
+const MatchParties = preload("res://scripts/match_party_snapshot.gd")
 const MonthlyLadder = preload("res://scripts/faceit_monthly_ladder.gd")
 const MatchArchive = preload("res://scripts/profile_match_archive.gd")
 const MatchDate = preload("res://scripts/match_datetime.gd")
@@ -1672,6 +1673,8 @@ static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionar
 	if lobby.has("match_start") and result.get("lobby") is Dictionary and not result["lobby"].has("match_start"): result["lobby"]["match_start"]=lobby["match_start"]
 	var result_lobby: Variant=result.get("lobby",{})
 	var started_at: Variant=lobby.get("match_start",result_lobby.get("match_start",-1) if result_lobby is Dictionary else -1)
+	var party_evidence:=MatchParties.capture(lobby,board)
+	if not party_evidence.is_empty(): result.merge(party_evidence,true)
 	var match_id := MatchArchive.record(career,result,int(career.get("day",1)),int(career.get("calendar",{}).get("minute",-1)))
 	if match_id.is_empty(): return false
 	result["profile_match_id"] = match_id
@@ -2088,7 +2091,9 @@ static func rematch(career: Dictionary, previous: Dictionary, respect_schedule: 
 	var a := average(teams[0])
 	var b := average(teams[1])
 	var mixed := Rules.mixed_party(career,old_party)
-	var lobby := {"ranked_grief_v1":true,"grief_day":int(career.get("day",1)),"ours": _snapshot(teams[0], ranks), "theirs": _snapshot(teams[1], ranks), "our_avg": a, "enemy_avg": b, "gain": reward(a,b,true,mixed), "loss": reward(a,b,false,mixed), "mixed_party": mixed, "map": previous["map"], "server": "EU CENTRAL", "wide": true, "rematch": true, "party_ids": old_party.duplicate(), "party_groups": previous.get("party_groups",[]).duplicate(true)}
+	var lobby := {"ranked_grief_v1":true,"grief_day":int(career.get("day",1)),"ours": _snapshot(teams[0], ranks), "theirs": _snapshot(teams[1], ranks), "our_avg": a, "enemy_avg": b, "gain": reward(a,b,true,mixed), "loss": reward(a,b,false,mixed), "mixed_party": mixed, "map": previous["map"], "server": "EU CENTRAL", "wide": true, "rematch": true, "party_ids": old_party.duplicate()}
+	var party_evidence:=MatchParties.capture(previous,MatchParties.roster_board(previous))
+	if not party_evidence.is_empty(): lobby.merge(party_evidence,true)
 	MatchIdentity.freeze(career,lobby,teams[0],teams[1])
 	Accounts.freeze_alt_motives(career,lobby,int(career.get("day",1)),teams,true)
 	return lobby
