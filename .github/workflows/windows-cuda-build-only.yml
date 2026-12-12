@@ -1,0 +1,142 @@
+name: Windows CUDA build only
+run-name: Windows CUDA compile-only / ${{ github.sha }}
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/windows-cuda-build-only.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: nr-cuda-windows-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    env:
+      NR_CUDA_MODE: 'off'
+      NR_DISABLE_NATIVE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare sources before toolchain installation
+        shell: pwsh
+        run: |
+          python experiments/cuda_core/prepare_sources.py --output "$env:RUNNER_TEMP/cuda-prepared"
+          if ($LASTEXITCODE -ne 0) { throw 'CUDA source preparation failed' }
+      - uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.8.0
+          use-dotnet: false
+          include-templates: true
+      - name: Locate exact console engine
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $godot = Join-Path $env:USERPROFILE 'godot/Godot_v4.8-stable_win64_console.exe'
+          if (!(Test-Path -LiteralPath $godot -PathType Leaf)) {
+            $archive = Join-Path $env:RUNNER_TEMP 'godot-console.zip'
+            curl.exe --fail --location --retry 3 --connect-timeout 30 --max-time 600 --output $archive 'https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_win64.exe.zip'
+            if ($LASTEXITCODE -ne 0) { throw 'Godot archive download failed' }
+            Expand-Archive -LiteralPath $archive -DestinationPath "$env:RUNNER_TEMP/godot-console"
+            $engines = @(Get-ChildItem "$env:RUNNER_TEMP/godot-console" -Recurse -Filter 'Godot_v4.8-stable_win64_console.exe')
+            if ($engines.Count -ne 1) { throw 'Missing unique console engine' }
+            $godot = $engines[0].FullName
+          }
+          $version = (& $godot --version | Out-String).Trim()
+          if ($LASTEXITCODE -ne 0 -or $version -ne '4.8.stable.official.6b1d9928d') { throw "Unexpected engine: $version" }
+          "NR_GODOT=$godot" >> $env:GITHUB_ENV
+      - uses: msys2/setup-msys2@v2
+        id: mingw
+        with:
+          msystem: UCRT64
+          update: false
+          install: mingw-w64-ucrt-x86_64-gcc
+      - name: Compile CPU modules and export ordinary game
+        shell: pwsh
+        env:
+          MINGW_ROOT: ${{ steps.mingw.outputs.msys2-location }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $bin = Join-Path $env:MINGW_ROOT 'ucrt64/bin'
+          $env:PATH = "$bin;$env:PATH"
+          python tools/build_native_payload.py --godot $env:NR_GODOT --platform Windows --cxx (Join-Path $bin 'g++.exe')
+          if ($LASTEXITCODE -ne 0) { throw 'CPU native compilation failed' }
+          $dest = "$env:RUNNER_TEMP/nr-cpu-export"
+          New-Item -ItemType Directory -Force $dest | Out-Null
+          & $env:NR_GODOT --headless --path . --editor --import --quit 2>&1 | Tee-Object "$dest/import.log"
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Quiet -Path "$dest/import.log" -Pattern 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script')) { throw 'CPU import failed' }
+          & $env:NR_GODOT --headless --path . --export-release 'Windows Desktop' "$dest/NextRound.exe" 2>&1 | Tee-Object "$dest/export.log"
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Quiet -Path "$dest/export.log" -Pattern 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Export failed')) { throw 'CPU export failed' }
+          if (!(Test-Path "$dest/NextRound.exe")) { throw 'Missing CPU EXE' }
+          $env:GITHUB_SHA | Set-Content "$dest/commit.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NextRound-Windows-CPU-compile-only-${{ github.sha }}
+          path: ${{ runner.temp }}/nr-cpu-export/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Install NVIDIA CUDA compiler without driver
+        uses: Jimver/cuda-toolkit@v0.2.35
+        with:
+          cuda: '12.8.1'
+          method: 'network'
+          sub-packages: '["nvcc","cudart","cudart_dev","thrust","visual_studio_integration"]'
+      - name: Compile experimental CUDA payload
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          nvcc --version
+          if ($LASTEXITCODE -ne 0) { throw 'CUDA compiler unavailable' }
+          $env:CMAKE_GENERATOR = 'Visual Studio 17 2022'
+          $env:CMAKE_GENERATOR_PLATFORM = 'x64'
+          python experiments/cuda_core/build_payload.py --godot $env:NR_GODOT --cpu-payload generated/native_runtime --output "$env:RUNNER_TEMP/nr-cuda-payload" --arch 86 --activate-experimental
+          if ($LASTEXITCODE -ne 0) { throw 'CUDA compilation failed' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NextRound-CUDA-payload-sm86-${{ github.sha }}
+          path: ${{ runner.temp }}/nr-cuda-payload/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Export experimental game with CPU fallback
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $payload = "$env:RUNNER_TEMP/nr-cuda-payload"
+          foreach ($name in @('core.bin','round.bin','round_cpu.bin','manifest.json')) {
+            Copy-Item "$payload/$name" "generated/native_runtime/$name" -Force
+          }
+          # The source-only wave runner is separately included in the payload.
+          $dest = "$env:RUNNER_TEMP/nr-cuda-export"
+          New-Item -ItemType Directory -Force $dest | Out-Null
+          & $env:NR_GODOT --headless --path . --editor --import --quit 2>&1 | Tee-Object "$dest/import.log"
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Quiet -Path "$dest/import.log" -Pattern 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script')) { throw 'CUDA import failed' }
+          & $env:NR_GODOT --headless --path . --export-release 'Windows Desktop' "$dest/NextRound.exe" 2>&1 | Tee-Object "$dest/export.log"
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Quiet -Path "$dest/export.log" -Pattern 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Export failed')) { throw 'CUDA export failed' }
+          if (!(Test-Path "$dest/NextRound.exe")) { throw 'Missing CUDA EXE' }
+          $env:GITHUB_SHA | Set-Content "$dest/commit.txt"
+          Copy-Item "$payload/manifest.json" "$dest/cuda-manifest.json"
+          'Experimental compilation only. No gameplay, parity, or performance validation.' | Set-Content "$dest/README.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NextRound-Windows-CUDA-experimental-${{ github.sha }}
+          path: ${{ runner.temp }}/nr-cuda-export/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Retain compilation diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cuda-compile-diagnostics-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/cuda-prepared/preparation_manifest.json
+            ${{ runner.temp }}/nr-cpu-export/*.log
+            ${{ runner.temp }}/nr-cuda-export/*.log
+          if-no-files-found: ignore
+          retention-days: 7
