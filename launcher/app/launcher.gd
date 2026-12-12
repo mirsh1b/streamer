@@ -238,7 +238,7 @@ func _self_number() -> int:
 	return Build.NUMBER
 
 func _self_version_number() -> String:
-	return "v"+str(ProjectSettings.get_setting("application/config/version","3.1"))
+	return "v"+str(ProjectSettings.get_setting("application/config/version","3.2"))
 
 func _self_product_version() -> String:
 	# Product identity is independent of CI's monotonic build sequence.
