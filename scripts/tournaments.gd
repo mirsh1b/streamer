@@ -44,11 +44,14 @@ static func state(c: Dictionary) -> Dictionary:
 	c["tournaments"] = s
 	return s
 
-static func rankings(c: Dictionary) -> Array:
+static func rankings(c: Dictionary,prepared_scene: Array=[]) -> Array:
 	var s := state(c)
 	var rows: Array = []
-	World.ensure_world(c)
-	for tier in Life.scene(c):
+	var divisions: Array=prepared_scene
+	if divisions.is_empty():
+		World.ensure_world(c)
+		divisions=Life.scene(c)
+	for tier in divisions:
 		for team in tier["teams"]:
 			var row: Dictionary = s["clubs"][team["tag"]].duplicate()
 			row["tag"] = team["tag"]

@@ -266,7 +266,7 @@ static func _club_row(ui,parent: Control,team: Dictionary,rank: Dictionary,contr
 	roster.add_theme_constant_override("v_separation",4)
 	body.add_child(roster)
 	var own: bool=tag==str(contract.get("tag","")) and int(Contract.state(ui.career)["bench_since"])==0
-	var lineup: Array=Pro.lineup(ui.career,team,own)
+	var lineup: Array=team["_ui_lineup"] if not own and team.has("_ui_lineup") else Pro.lineup(ui.career,team,own)
 	for member in lineup:
 		var id := str(member.get("id",""))
 		var nick := str(member.get("name",id))
@@ -408,7 +408,8 @@ static func compact_club_row(ui,parent: Control,team: Dictionary,rank: Dictionar
 	roster.add_theme_constant_override("h_separation",4)
 	roster.add_theme_constant_override("v_separation",2)
 	row.add_child(roster)
-	var lineup: Array=Pro.lineup(ui.career,team,own and int(Contract.state(ui.career)["bench_since"])==0)
+	var human:=own and int(Contract.state(ui.career)["bench_since"])==0
+	var lineup: Array=team["_ui_lineup"] if not human and team.has("_ui_lineup") else Pro.lineup(ui.career,team,human)
 	for member in lineup: compact_player(ui,roster,member,index)
 	if lineup.is_empty(): text(ui,roster,"Состав пока не опубликован",12,MUTED)
 

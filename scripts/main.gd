@@ -1268,6 +1268,10 @@ func _select_page_section(id: String, reset_scroll: bool = true) -> void:
 		if bool(get_meta("calendar_month_dirty",false)) or int(get_meta("calendar_month_rendered_day",-1))!=int(career["day"]):
 			_build_calendar_month(page_sections[id])
 	var next_section: Control = page_sections[id]
+	if section_key=="PRO_SCENE" and not bool(next_section.get_meta("hltv_built",false)):
+		section_preferences[section_key]=id
+		_show_page(active_page)
+		return
 	var section_changed := not next_section.visible
 	section_preferences[section_key]=id
 	if section_key=="MATCH":
@@ -1643,77 +1647,86 @@ func _build_pro_scene() -> void:
 	var mix_page := _section_content("MIXES")
 	var news_page := _section_content("NEWS")
 	var generations_page := _section_content("GENERATIONS")
-	var generations := Generations.state(career)
-	HLTVScene.heading(self,generations_page,"Поколения игроков","Дебюты и завершение карьеры")
-	var generations_card := HLTVScene.block(generations_page,HLTVScene.DARK)
-	_career_line(generations_card,"%s: %d · %s: %d" % [_t("RETIRED"),int(generations["retired_count"]),_t("NEW PLAYERS"),int(generations["newcomers"])],true)
-	var generation_news := InterfaceUI.bounded_list(generations_card,130,"GenerationNewsList")
-	for event in generations["news"].slice(0,10):
-		var row := HFlowContainer.new()
-		generation_news.add_child(row)
-		row.add_child(_label("%s %d · %s" % [_t("DAY"),int(event["day"]),_t(str(event["kind"]))],12,MUTED,false))
-		row.add_child(_profile_button(str(event["id"]),str(event["name"]),24,0))
-	if not generations["retired"].is_empty():
-		var search := LineEdit.new()
-		search.placeholder_text = _t("SEARCH RETIRED PLAYERS")
-		generations_card.add_child(search)
-		var archive := ItemList.new()
-		archive.name = "RetiredPlayerArchive"
-		archive.auto_height = true
-		archive.max_columns = 1
-		archive.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		generations_card.add_child(archive)
-		var open_archive := _button("OPEN PROFILE", Callable(self,"_open_retired_archive").bind(archive), false)
-		open_archive.name = "RetiredOpenProfile"
-		generations_card.add_child(open_archive)
-		archive.item_activated.connect(func(index: int): _open_profile(str(archive.get_item_metadata(index))))
-		var archive_nav := HBoxContainer.new()
-		generations_card.add_child(archive_nav)
-		var prev := _button("‹",func(): _fill_retired_archive(search.text,archive,open_archive,int(archive.get_meta("archive_page",0))-1),false)
-		prev.name="RetiredPrevious"
-		archive_nav.add_child(prev)
-		var count := _label("",12,MUTED,true)
-		count.name="RetiredPageCounter"
-		archive_nav.add_child(count)
-		var next := _button("›",func(): _fill_retired_archive(search.text,archive,open_archive,int(archive.get_meta("archive_page",0))+1),false)
-		next.name="RetiredNext"
-		archive_nav.add_child(next)
-		search.text_changed.connect(_fill_retired_archive.bind(archive,open_archive))
-		_fill_retired_archive("", archive,open_archive)
-	var current_elo := int(career.get("elo",650))
-	var scene_data: Array[Dictionary] = LivingWorld.scene(career)
-	var rankings: Array = Tournaments.rankings(career)
-	var ranks: Dictionary = HLTVScene.rank_index(rankings)
-	var life := LivingWorld.ensure(career)
-	for tier_data in scene_data:
-		var tier_name := str(tier_data["tier"])
-		if tier_pages.has(tier_name):
-			HLTVScene.tier_page(self,tier_pages[tier_name],tier_data,current_elo,rankings,ranks,life)
-
-	HLTVScene.heading(self,news_page,"Новости Counter-Strike")
-	var feed := HLTVScene.block(news_page,HLTVScene.DARK)
-	_career_line(feed, _t("%d amateur teams  ·  %d signings  ·  %d teams formed  ·  %d disbanded") % [life["mixes"].size(), int(life["transfers"]), int(life["created"]), int(life["disbanded"])], true)
-	feed.add_child(_button("ADVANCE TO NEXT MORNING", Callable(self, "_living_day"), false))
-	var news_rows := InterfaceUI.bounded_list(feed,235,"SceneNewsList")
-	for event in life["events"].slice(0, 12):
-		_career_line(news_rows, _t("DAY %d  ·  %s") % [int(event["day"]), InterfaceUI.event_text(str(event["text"]),ui_language)])
-	if life["events"].is_empty():
-		_career_line(feed, "World events will appear as the career calendar advances.")
-	HLTVScene.heading(self,mix_page,"Любительские команды")
-	var mixes := HLTVScene.block(mix_page,HLTVScene.DARK)
-	var mix_rows := InterfaceUI.bounded_list(mixes,280,"SceneMixList")
-	for id in life["mixes"]:
-		var mix: Dictionary = life["mixes"][id]
-		var group := VBoxContainer.new()
-		mix_rows.add_child(group)
-		_career_line(group, _t("%s  ·  %d maps / %d wins") % [mix["name"], int(mix["maps"]), int(mix["wins"])], true)
-		var flow := HFlowContainer.new()
-		group.add_child(flow)
-		for member in mix["roster"]:
-			var p := FaceitWorld.profile(career, str(member))
-			flow.add_child(_profile_button(str(member), AgeUI.append_caption(str(p["name"]),p,int(career.get("day",1)),ui_language), 24, 0))
-	if life["mixes"].is_empty():
-		_career_line(mixes, "No amateur teams yet. NPCs form lineups during weekly reviews.")
+	var selected:=str(section_preferences.get("PRO_SCENE","T3"))
+	if not page_sections.has(selected): selected="T3"
+	page_sections[selected].set_meta("hltv_built",true)
+	if selected=="GENERATIONS":
+		var generations := Generations.state(career)
+		HLTVScene.heading(self,generations_page,"Поколения игроков","Дебюты и завершение карьеры")
+		var generations_card := HLTVScene.block(generations_page,HLTVScene.DARK)
+		_career_line(generations_card,"%s: %d · %s: %d" % [_t("RETIRED"),int(generations["retired_count"]),_t("NEW PLAYERS"),int(generations["newcomers"])],true)
+		var generation_news := InterfaceUI.bounded_list(generations_card,130,"GenerationNewsList")
+		for event in generations["news"].slice(0,10):
+			var row := HFlowContainer.new()
+			generation_news.add_child(row)
+			row.add_child(_label("%s %d · %s" % [_t("DAY"),int(event["day"]),_t(str(event["kind"]))],12,MUTED,false))
+			row.add_child(_profile_button(str(event["id"]),str(event["name"]),24,0))
+		if not generations["retired"].is_empty():
+			var search := LineEdit.new()
+			search.placeholder_text = _t("SEARCH RETIRED PLAYERS")
+			generations_card.add_child(search)
+			var archive := ItemList.new()
+			archive.name = "RetiredPlayerArchive"
+			archive.auto_height = true
+			archive.max_columns = 1
+			archive.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			generations_card.add_child(archive)
+			var open_archive := _button("OPEN PROFILE", Callable(self,"_open_retired_archive").bind(archive), false)
+			open_archive.name = "RetiredOpenProfile"
+			generations_card.add_child(open_archive)
+			archive.item_activated.connect(func(index: int): _open_profile(str(archive.get_item_metadata(index))))
+			var archive_nav := HBoxContainer.new()
+			generations_card.add_child(archive_nav)
+			var prev := _button("‹",func(): _fill_retired_archive(search.text,archive,open_archive,int(archive.get_meta("archive_page",0))-1),false)
+			prev.name="RetiredPrevious"
+			archive_nav.add_child(prev)
+			var count := _label("",12,MUTED,true)
+			count.name="RetiredPageCounter"
+			archive_nav.add_child(count)
+			var next := _button("›",func(): _fill_retired_archive(search.text,archive,open_archive,int(archive.get_meta("archive_page",0))+1),false)
+			next.name="RetiredNext"
+			archive_nav.add_child(next)
+			search.text_changed.connect(_fill_retired_archive.bind(archive,open_archive))
+			_fill_retired_archive("", archive,open_archive)
+	elif selected in ["T1","T2","T3"]:
+		var current_elo := int(career.get("elo",650))
+		FaceitWorld.ensure_world(career)
+		var scene_data: Array[Dictionary] = LivingWorld.scene(career,selected)
+		var rankings: Array = Tournaments.rankings(career,scene_data)
+		var ranks: Dictionary = HLTVScene.rank_index(rankings)
+		var life := LivingWorld.ensure(career)
+		for tier_data in scene_data:
+			var tier_name := str(tier_data["tier"])
+			if tier_name==selected and tier_pages.has(tier_name):
+				HLTVScene.tier_page(self,tier_pages[tier_name],tier_data,current_elo,rankings,ranks,life)
+	elif selected=="NEWS":
+		var life:=LivingWorld.ensure(career)
+		HLTVScene.heading(self,news_page,"Новости Counter-Strike")
+		var feed := HLTVScene.block(news_page,HLTVScene.DARK)
+		_career_line(feed, _t("%d amateur teams  ·  %d signings  ·  %d teams formed  ·  %d disbanded") % [life["mixes"].size(), int(life["transfers"]), int(life["created"]), int(life["disbanded"])], true)
+		feed.add_child(_button("ADVANCE TO NEXT MORNING", Callable(self, "_living_day"), false))
+		var news_rows := InterfaceUI.bounded_list(feed,235,"SceneNewsList")
+		for event in life["events"].slice(0, 12):
+			_career_line(news_rows, _t("DAY %d  ·  %s") % [int(event["day"]), InterfaceUI.event_text(str(event["text"]),ui_language)])
+		if life["events"].is_empty():
+			_career_line(feed, "World events will appear as the career calendar advances.")
+	elif selected=="MIXES":
+		var life:=LivingWorld.ensure(career)
+		HLTVScene.heading(self,mix_page,"Любительские команды")
+		var mixes := HLTVScene.block(mix_page,HLTVScene.DARK)
+		var mix_rows := InterfaceUI.bounded_list(mixes,280,"SceneMixList")
+		for id in life["mixes"]:
+			var mix: Dictionary = life["mixes"][id]
+			var group := VBoxContainer.new()
+			mix_rows.add_child(group)
+			_career_line(group, _t("%s  ·  %d maps / %d wins") % [mix["name"], int(mix["maps"]), int(mix["wins"])], true)
+			var flow := HFlowContainer.new()
+			group.add_child(flow)
+			for member in mix["roster"]:
+				var p := FaceitWorld.profile(career, str(member))
+				flow.add_child(_profile_button(str(member), AgeUI.append_caption(str(p["name"]),p,int(career.get("day",1)),ui_language), 24, 0))
+		if life["mixes"].is_empty():
+			_career_line(mixes, "No amateur teams yet. NPCs form lineups during weekly reviews.")
 	_finish_sections("T3")
 
 
@@ -6221,13 +6234,18 @@ func _personal_stats_revision() -> int:
 	# World matches do not change the active account's personal statistics.
 	return hash([FaceitAccounts.active_id(career),career.get("elo"),career.get("peak_elo"),career.get("matches"),career.get("wins"),career.get("losses"),career.get("streak"),career.get("stats_totals",{}),career.get("map_stats",{}),career.get("match_archive",[]).size()])
 
+func _live_page_serial() -> int:
+	# Official statistics must not rebuild when unrelated FACEIT maps settle.
+	if active_page=="PRO_STATS": return int(career.get("pro_stats",{}).get("serial",0))
+	return int(career.get("profile_match_archive",{}).get("serial",0))
+
 func _live_page_rendered() -> void:
 	if active_page=="STATS": set_meta("personal_stats_ui_revision",_personal_stats_revision())
 	last_live_refresh=Time.get_ticks_msec()
 	var interval := _live_page_interval()
 	live_page_bucket = floori(float(_live_page_stamp())/float(maxi(1,interval)))
 	live_page_day = int(career.get("day",1))
-	live_page_match_serial = int(career.get("profile_match_archive",{}).get("serial",0))
+	live_page_match_serial = _live_page_serial()
 	clock_refresh_due = false
 
 func _mark_live_page_refresh() -> void:
@@ -6236,7 +6254,7 @@ func _mark_live_page_refresh() -> void:
 	if interval<=0: return
 	var bucket := floori(float(_live_page_stamp())/float(interval))
 	var day := int(career.get("day",1))
-	var serial := int(career.get("profile_match_archive",{}).get("serial",0))
+	var serial := _live_page_serial()
 	var match_sensitive := active_page in ["LADDER","FACEIT_MONTHLY","FACEIT_SEASON","FACEIT","PRO_STATS"] or active_page=="STATS"
 	# Profile cards are rebuilt at their existing 15-minute boundary, not
 	# on unrelated world matches. Navigation still renders current data.

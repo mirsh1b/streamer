@@ -198,10 +198,10 @@ static func club_players(c: Dictionary, tag: String) -> Array:
 
 # Hydrate only the requested club with exactly the same live roster rules as
 # the full scene. Never cache lineups across maps: injuries/form can change.
-static func _scene_club(c: Dictionary,club: Dictionary,s: Dictionary,by_id: Dictionary) -> void:
+static func _scene_club(c: Dictionary,club: Dictionary,s: Dictionary,by_id: Dictionary,market_context: Dictionary={},ui_lineup: bool=false) -> void:
 	var roster: Array=[]
 	if not c.get("club_market",{}).is_empty():
-		roster=Market.lineup(c,str(club["tag"]),false)
+		roster=Market.lineup(c,str(club["tag"]),false,Callable(),market_context)
 	else:
 		for id in s["clubs"].get(str(club["tag"]),{}).get("roster",[]):
 			if by_id.has(id) and Market.pro_age_eligible(by_id[id],int(c.get("day",1))): roster.append(by_id[id])
@@ -219,14 +219,18 @@ static func _scene_club(c: Dictionary,club: Dictionary,s: Dictionary,by_id: Dict
 	club["player_ids"]=ids
 	club["star"]=str(names[0]) if not names.is_empty() else ""
 	club["rating"]=clampi(roundi(total/maxf(1.0,roster.size())),0,100)
+	if ui_lineup:
+		club["_ui_lineup"]=roster
 
-static func scene(c: Dictionary) -> Array[Dictionary]:
+static func scene(c: Dictionary,ui_tier: String="") -> Array[Dictionary]:
 	var divisions:=Data.scene_rosters()
 	var s:=ensure(c)
 	var by_id:=index(c)
+	# Recompute for every scene read; never persist medical or roster selections.
+	var market_context: Dictionary=Market.lineup_context(c) if not ui_tier.is_empty() and not c.get("club_market",{}).is_empty() else {}
 	for division in divisions:
 		for club in division["teams"]:
-			_scene_club(c,club,s,by_id)
+			_scene_club(c,club,s,by_id,market_context,not ui_tier.is_empty() and str(division["tier"])==ui_tier)
 	return divisions
 
 # The match engine needs one team, not the entire league presentation.

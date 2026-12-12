@@ -405,10 +405,26 @@ static func competition(c: Dictionary, tag: String) -> Dictionary:
 static func _ac_excluded(p: Dictionary) -> bool:
 	return int(p.get("_ac_convictions",0))>0
 
-static func _medical_cover(c: Dictionary, tag: String) -> Array:
-	var clubs: Dictionary = state(c)["clubs"]
+# One synchronous scene read owns the context; never retain it across ticks.
+static func lineup_context(c: Dictionary) -> Dictionary:
+	var market:=state(c)
+	var index:=_profile_index(c)
+	var first: Dictionary={}
+	for p in c.get("faceit_players",[]):
+		var id:=str(p["id"])
+		if not first.has(id): first[id]=p
+	return {"clubs":market["clubs"],"index":index,"first":first}
+
+static func _lineup_profile(c: Dictionary,id: String,context: Dictionary) -> Dictionary:
+	if context.is_empty(): return _profile(c,id)
+	return context["first"].get(id,{})
+
+static func _medical_cover(c: Dictionary, tag: String, context: Dictionary={}) -> Array:
+	if context.has("medical_cover"): return context["medical_cover"].get(tag,[])
+	var clubs: Dictionary = state(c)["clubs"] if context.is_empty() else context["clubs"]
 	var day := int(c.get("day",1))
-	var index := _profile_index(c)
+	var index: Dictionary = _profile_index(c) if context.is_empty() else context["index"]
+	var all_cover: Dictionary={}
 	var assigned := {}
 	var deficits := {}
 	var gaps: Dictionary={}
@@ -451,11 +467,17 @@ static func _medical_cover(c: Dictionary, tag: String) -> Array:
 					best_index=i
 					best_score=score
 			if best_index>=0: selected.append(pool.pop_at(best_index))
-		if club_tag==tag: return selected
+		if context.is_empty():
+			if club_tag==tag: return selected
+		else:
+			all_cover[club_tag]=selected
+	if not context.is_empty():
+		context["medical_cover"]=all_cover
+		return all_cover.get(tag,[])
 	return []
 
-static func lineup(c: Dictionary, tag: String, human: bool, unavailable: Callable=Callable()) -> Array:
-	var b := club(c,tag)
+static func lineup(c: Dictionary, tag: String, human: bool, unavailable: Callable=Callable(), context: Dictionary={}) -> Array:
+	var b: Dictionary = club(c,tag) if context.is_empty() else context["clubs"].get(tag,{})
 	var day := int(c.get("day",1))
 	human = human and not Injuries.blocked(c,day)
 	var result: Array = []
@@ -479,7 +501,7 @@ static func lineup(c: Dictionary, tag: String, human: bool, unavailable: Callabl
 		for d in b.get("roster",[]):
 			if d["role"] != role or used.has(d["id"]):
 				continue
-			var p := _profile(c,str(d["id"]))
+			var p := _lineup_profile(c,str(d["id"]),context)
 			if (not pro_age_eligible(p,day) or not LinkConnections.npc_pro_linkable(p)) or _ac_excluded(p) or Injuries.blocked(p,day) or (unavailable.is_valid() and bool(unavailable.call(p))):
 				continue
 			var score := _npc_score(p,d,c)
@@ -498,7 +520,7 @@ static func lineup(c: Dictionary, tag: String, human: bool, unavailable: Callabl
 		var candidates: Array=[]
 		for d in b.get("roster",[]):
 			if used.has(d["id"]): continue
-			var p:=_profile(c,str(d["id"]))
+			var p:=_lineup_profile(c,str(d["id"]),context)
 			if (not pro_age_eligible(p,day) or not LinkConnections.npc_pro_linkable(p)) or _ac_excluded(p) or Injuries.blocked(p,day) or (unavailable.is_valid() and bool(unavailable.call(p))): continue
 			candidates.append({"person":p,"contract":d["role"],"form":d.get("form",1.0)})
 		for pick in ClubRoles.select_cover(candidates,missing):
@@ -510,7 +532,7 @@ static func lineup(c: Dictionary, tag: String, human: bool, unavailable: Callabl
 		var assigned: Array=result.map(func(member):return str(member.get("role","")))
 		var missing:=Roles.ROLES.filter(func(role):return not role in assigned)
 		var candidates: Array=[]
-		for p in _medical_cover(c,tag):
+		for p in _medical_cover(c,tag,context):
 			if used.has(p["id"]) or (unavailable.is_valid() and bool(unavailable.call(p))): continue
 			candidates.append({"person":p})
 		for pick in ClubRoles.select_cover(candidates,missing):
