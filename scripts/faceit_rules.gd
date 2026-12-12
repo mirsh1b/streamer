@@ -877,10 +877,12 @@ static func send_message(c: Dictionary,id: String,value: String,party: Array = [
 	return sent
 
 static func party_accept_reason(c: Dictionary, id: String) -> String:
+	if Dialogue.minute(c)<int(npc_party_review(c,id).get("until",0)): return "Этот игрок пока не хочет снова играть с тобой."
 	var reason := party_reason(c,id,true)
 	return availability_reason(c,id) if reason.is_empty() else reason
 
 static func party_invite_reason(c: Dictionary, id: String) -> String:
+	if Dialogue.minute(c)<int(npc_party_review(c,id).get("until",0)): return "Этот игрок пока не хочет снова играть с тобой."
 	var reason := party_reason(c,id)
 	if not reason.is_empty():
 		return reason
@@ -1039,14 +1041,39 @@ static func request_party(c: Dictionary, id: String, online: bool, busy: bool, e
 	return "PARTY INVITATION ACCEPTED"
 
 # Preview exact admission constraints without granting a temporary guest pass.
+static func npc_party_review(c: Dictionary,id: String) -> Dictionary:
+	var all: Variant=social(c).get("npc_party_reviews",{})
+	if not all is Dictionary: return {}
+	var record: Variant=all.get(id,{})
+	if not record is Dictionary: return {}
+	var p:=contact_profile(c,id)
+	if p.is_empty(): return {}
+	var uid:=str(p.get("account_uid",p.get("faceit_account_uid",id)))
+	if record.has("uid") and record["uid"]!=uid: return {}
+	return record
+
+static func record_npc_party_review(c: Dictionary,id: String,pressure: float,action: String,until: int=0) -> void:
+	var p:=contact_profile(c,id)
+	if p.is_empty(): return
+	var s:=social(c)
+	var all: Dictionary=s.get("npc_party_reviews",{}) if s.get("npc_party_reviews",{}) is Dictionary else {}
+	var now:=Dialogue.minute(c)
+	var old:=npc_party_review(c,id)
+	all[id]={"uid":str(p.get("account_uid",p.get("faceit_account_uid",id))),"pressure":clampf(pressure,0.0,6.0),"at":now,"action":action,"until":maxi(until,int(old.get("until",0)))}
+	while all.size()>48:
+		var oldest: String=str(all.keys()[0])
+		for key in all:
+			if int(all[key].get("at",0))<int(all[oldest].get("at",0)): oldest=str(key)
+		all.erase(oldest)
+	s["npc_party_reviews"]=all
+
 static func join_party_reason(c: Dictionary, members: Array,public_lfg: bool = false) -> String:
 	if public_lfg:
 		if members.size() not in [1,2] or SharedQueue.LFG.members(c,str(members[0]))!=members: return "NO AVAILABLE NPC PARTY"
 		var target_reason := SharedQueue.LFG.join_target_reason(c,members)
 		if not target_reason.is_empty(): return target_reason
 		for id in members:
-			var review: Dictionary=social(c).get("npc_party_reviews",{}).get(str(id),{})
-			if Dialogue.minute(c)<int(review.get("until",0)): return "Этот игрок пока не хочет снова играть с тобой."
+			if Dialogue.minute(c)<int(npc_party_review(c,str(id)).get("until",0)): return "Этот игрок пока не хочет снова играть с тобой."
 		var low:=int(c.get("elo",650))
 		var high:=low
 		for raw in members:
@@ -1058,6 +1085,9 @@ static func join_party_reason(c: Dictionary, members: Array,public_lfg: bool = f
 		if not SharedQueue.LFG.compatible_elo(low,high): return "PARTY ELO GAP TOO LARGE"
 	elif members.size() not in [2,3]:
 		return "NO AVAILABLE NPC PARTY"
+	else:
+		for id in members:
+			if Dialogue.minute(c)<int(npc_party_review(c,str(id)).get("until",0)): return "Этот игрок пока не хочет снова играть с тобой."
 	var s := social(c)
 	var original: Dictionary = s["requeue_until"]
 	var temporary := original.duplicate()
@@ -1120,6 +1150,24 @@ static func request_join_party(c: Dictionary, members: Array,public_lfg: bool = 
 		s["requeue_until"] = old_guests
 		return reason
 	return "JOINED NPC PARTY"
+
+# Candidate consent remains identical to ordinary party admission. No
+# outgoing initiative is credited to the player for a captain's invite.
+static func request_npc_led_recruit(c: Dictionary,id: String,members: Array) -> String:
+	if members.size()!=1 or id in members: return "PARTY FULL"
+	var now:=Dialogue.minute(c)
+	if now<int(npc_party_review(c,id).get("until",0)): return "PARTY INVITATION DECLINED"
+	var s:=social(c)
+	var old_guests: Dictionary=s["requeue_until"].duplicate()
+	var cold:=not id in s["friends"]
+	if cold: s["requeue_until"][id]=now+180
+	var proposed:=members.duplicate()
+	proposed.append(id)
+	var reason:=validate_party(c,proposed)
+	if reason.is_empty():
+		reason=request_party(c,id,available(c,id,int(c.get("day",1)),int(c.get("calendar",{}).get("minute",0))),false,false,cold,false,true,members)
+	if reason!="PARTY INVITATION ACCEPTED": s["requeue_until"]=old_guests
+	return reason
 
 static func queue_party_reason(c: Dictionary, party: Array) -> String:
 	var contract: Dictionary=c.get("darknet_service",{}).get("active",{})

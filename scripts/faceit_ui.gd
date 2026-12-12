@@ -262,7 +262,8 @@ static func party(ui, card: Control) -> void:
 	header.add_child(intro)
 	var amount: int=ui.party_ids.size()+1
 	var mode: String=Portal.words(ui,"SOLO","СОЛО") if amount==1 else Portal.words(ui,"FULL STACK","ПОЛНЫЙ СОСТАВ") if amount==5 else Portal.words(ui,"PARTY","ГРУППА")
-	var title: Label=ui._label("Твоя группа    ·    %d / 5"%amount,28 if spacious else 18,WHITE,true)
+	var total: int=int(ui.npc_party_host.get("target",5))
+	var title: Label=ui._label("Группа    ·    %d / %d"%[amount,total],28 if spacious else 18,WHITE,true)
 	title.tooltip_text=mode
 	intro.add_child(title)
 	var npc_led: bool=not ui.npc_party_host.is_empty()
@@ -272,8 +273,8 @@ static func party(ui, card: Control) -> void:
 		captain_status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		intro.add_child(captain_status)
 		var events: Array=ui.npc_party_host.get("events",[])
-		if not events.is_empty():
-			var last_message: Label=ui._label(str(events[-1]),13,MUTED,false)
+		for message in events.slice(maxi(0,events.size()-2)):
+			var last_message: Label=ui._label(str(message),13,MUTED,false)
 			last_message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 			intro.add_child(last_message)
 		var leave: Button=ui._button("Покинуть пати",Callable(ui,"_leave_npc_host_party"),false)

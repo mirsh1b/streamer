@@ -13,12 +13,12 @@ static func review(captain: String,member: String,board: Array,trust: float,tens
 		if item is Dictionary and str(item.get("id",""))==member:
 			row=item
 			break
-	if row.is_empty() or not row.has("rating"): return {"action":"KEEP","pressure":previous,"rating":-1.0,"reason":""}
+	if row.is_empty() or not row.has("rating") or not is_finite(float(row["rating"])): return {"action":"KEEP","pressure":previous,"rating":-1.0,"reason":""}
 	var team := int(row.get("team",-1))
 	var total := 0.0
 	var count := 0
 	for item in board:
-		if item is Dictionary and str(item.get("id",""))!=member and int(item.get("team",-2))==team and item.has("rating"):
+		if item is Dictionary and str(item.get("id",""))!=member and int(item.get("team",-2))==team and item.has("rating") and is_finite(float(item["rating"])):
 			total+=float(item["rating"])
 			count+=1
 	var rating := float(row["rating"])
@@ -69,3 +69,22 @@ static func compatible_candidate(candidate: Dictionary,members: Array,day: int,t
 	for peer in members:
 		if peer.is_empty() or not Parties.rating_compatible(int(peer.get("elo",650)),int(candidate.get("elo",650))) or not Parties.compatible(peer,candidate) or not Parties.compatible(candidate,peer) or not Parties.reputation_willing(peer,candidate,day,tick) or not Parties.reputation_willing(candidate,peer,day,tick): return false
 	return true
+
+# Budget after the actual rest/cooldown boundary, in game minutes.
+static func waiting_budget(id: String) -> int:
+	var traits := Personality.traits(id)
+	return clampi(12+roundi(float(traits["patience"])*0.45),15,60)
+
+static func recruitment_budget(id: String) -> int:
+	var traits := Personality.traits(id)
+	return clampi(12+roundi(float(traits["patience"])*0.23+float(traits["sociability"])*0.12),15,45)
+
+static func continuation_chance(p: Dictionary,played: int,won: bool) -> float:
+	var traits := Personality.traits(str(p.get("id","")))
+	var fatigue := float(p.get("condition",{}).get("fatigue",0.0))
+	if fatigue>=60.0: return 0.0
+	var ambition := float(traits["ambition"])/100.0
+	var patience := float(traits["patience"])/100.0
+	var loss_reaction := -0.12 if str(traits["style"])=="IMPULSIVE" else (-0.05 if ambition<0.6 else 0.02)
+	var base := 0.58+ambition*0.23+patience*0.09+(0.04 if won else loss_reaction)
+	return clampf(base-maxf(0.0,fatigue-25.0)*0.012-float(maxi(0,played-1))*0.075,0.0,0.94)
