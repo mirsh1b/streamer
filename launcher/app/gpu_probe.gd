@@ -50,14 +50,25 @@ static func evaluate(raw: Dictionary,manifest: Dictionary) -> Dictionary:
 	if raw.is_empty(): return {"state":"unknown","name":"","reason":"Не удалось проверить драйвер CUDA"}
 	if raw.get("state")=="timeout": return {"state":"unknown","name":"","reason":"Проверка GPU не завершилась · доступен CPU"}
 	var adapters: Array[String]=[]
-	for name in raw.get("adapters",[]):
+	var raw_adapters: Variant=raw.get("adapters",[])
+	if not raw_adapters is Array: raw_adapters=[]
+	for name in raw_adapters:
 		var clean:=str(name).strip_edges().left(160)
 		if not clean.is_empty() and not clean in adapters: adapters.append(clean)
-	var packet:=PackedFloat64Array([float(raw.get("driver",0))])
+	var version: Variant=raw.get("driver",0)
+	if not (version is int or version is float) or not is_finite(float(version)): version=0
+	var packet:=PackedFloat64Array([float(version)])
 	var names: Dictionary={}
 	var detected: Array[String]=[]
-	for item in raw.get("devices",[]):
+	var raw_devices: Variant=raw.get("devices",[])
+	if not raw_devices is Array: raw_devices=[]
+	for item in raw_devices:
 		if not item is Dictionary: continue
+		var valid:=true
+		for key in ["ordinal","major","minor","sms","mode"]:
+			var value: Variant=item.get(key)
+			if not (value is int or value is float) or not is_finite(float(value)) or float(value)!=floorf(float(value)) or absf(float(value))>1000000.0: valid=false
+		if not valid: continue
 		var ordinal:=int(item.get("ordinal",-1))
 		var name:=str(item.get("name","")).strip_edges().left(160)
 		if not name.is_empty(): detected.append(name)
@@ -73,7 +84,8 @@ static func evaluate(raw: Dictionary,manifest: Dictionary) -> Dictionary:
 		if known: return {"state":"unsupported","name":hardware_name,"reason":"CUDA требует совместимую NVIDIA"}
 	if raw.get("state")=="no_device": return {"state":"unsupported","name":hardware_name,"reason":"Драйвер не обнаружил CUDA-устройство"}
 	var required: Dictionary={"cuda_arch":manifest.get("native_cuda_arch",""),"cuda_min_driver":manifest.get("native_cuda_min_driver",0)}
-	if str(required["cuda_arch"]).is_empty() or float(required["cuda_min_driver"])<=0:
+	var minimum: Variant=required["cuda_min_driver"]
+	if not required["cuda_arch"] is String or str(required["cuda_arch"]).is_empty() or not (minimum is int or minimum is float) or not is_finite(float(minimum)) or float(minimum)!=floorf(float(minimum)) or float(minimum)<=0:
 		return {"state":"unknown","name":hardware_name,"reason":"Требования CUDA-пакета не подтверждены"}
 	var selected:=Selector.select(required,packet)
 	if not selected.is_empty():

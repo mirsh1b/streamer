@@ -45,6 +45,7 @@ def same_game(sha):
          "scripts/", "tests/", "project.godot", "export_presets.cfg", ".gitattributes",
          "tools/fetch_skin_art.py", "tools/import_athlete_portraits.py", "experiments/native_core/",
          "tools/build_native_payload.py", "tools/run_native_checks.py",
+         "experiments/cuda_core/", "tools/package_native_runtime.py",
          ".github/workflows/windows-every-patch.yml", ".github/workflows/windows-stable.yml"]
     ).returncode == 0
 
