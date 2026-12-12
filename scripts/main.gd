@@ -1261,7 +1261,9 @@ func _select_page_section(id: String, reset_scroll: bool = true) -> void:
 	for key in page_section_buttons:
 		var button: Button = page_section_buttons[key]
 		button.set_pressed_no_signal(key==id)
-		if faceit_workspace:
+		if section_key=="MATCH":
+			_room_tab_style(button,key==id)
+		elif faceit_workspace:
 			FaceitPortal.decorate_button(self,button,key==id)
 		elif CyberDesign.enabled(active_page):
 			CyberDesign.action(button,key==id,CyberDesign.page_accent(active_page),active_page)
@@ -2938,6 +2940,42 @@ func _match_metric(value: String, width: float, color: Color, strong: bool = fal
 	return cell
 
 
+# FACEIT match table: keep the original two-team layout and canonical row
+# indices, but use the site's flat graphite surfaces and orange navigation.
+func _room_table_skin(fill: Color,edge: Color,padding: int=0) -> StyleBoxFlat:
+	var st := StyleBoxFlat.new()
+	st.bg_color=fill
+	st.border_color=edge
+	st.set_corner_radius_all(3)
+	st.set_content_margin_all(padding)
+	# Preserve explicit FACEIT colors through the generic UI palette pass.
+	st.set_meta("lobby_surface",true)
+	return st
+
+func _room_tab_style(button: Button,selected: bool,action: bool=false) -> void:
+	var orange := Color("#ff5500")
+	var active_fill := orange if action and selected else Color("#242424")
+	var base := _room_table_skin(active_fill if selected else Color("#161616"),orange if selected else Color("#333333"),7)
+	base.border_width_bottom=3 if selected and not action else 1
+	var hover := _room_table_skin(Color("#ff762e") if action and selected else Color("#2a2a2a"),orange,7)
+	hover.border_width_bottom=3 if selected and not action else 1
+	var pressed := _room_table_skin(Color("#e64b00") if action and selected else Color("#282828"),orange,7)
+	pressed.border_width_bottom=3 if not action else 1
+	var focus := _room_table_skin(Color.TRANSPARENT,orange,7)
+	focus.set_border_width_all(1)
+	var disabled := _room_table_skin(Color("#171717"),Color("#292929"),7)
+	button.add_theme_stylebox_override("normal",base)
+	button.add_theme_stylebox_override("hover",hover)
+	button.add_theme_stylebox_override("pressed",pressed)
+	button.add_theme_stylebox_override("hover_pressed",hover)
+	button.add_theme_stylebox_override("focus",focus)
+	button.add_theme_stylebox_override("disabled",disabled)
+	var ink := Color("#101010") if action and selected else (orange if selected else Color("#d0d0d0"))
+	for key in ["font_color","font_pressed_color","font_hover_pressed_color","font_hover_color"]:
+		button.add_theme_color_override(key,ink)
+	button.add_theme_color_override("font_disabled_color",Color("#777777"))
+	button.custom_minimum_size.y=34
+
 func _build_live_board(parent: Control) -> void:
 	var board: Array = room_result.get("scoreboard", [])
 	var lobby: Dictionary = room_result.get("lobby", {})
@@ -2956,14 +2994,17 @@ func _build_live_board(parent: Control) -> void:
 	for side in range(2):
 		var box := _match_panel(boards)
 		box.add_theme_constant_override("separation",1 if compact else 3)
-		if compact:
-			var margin := box.get_parent() as MarginContainer
-			margin.add_theme_constant_override("margin_top",3)
-			margin.add_theme_constant_override("margin_bottom",3)
+		var margin := box.get_parent() as MarginContainer
+		var frame := margin.get_parent() as PanelContainer
+		var frame_skin := _room_table_skin(Color("#161616"),Color("#353535"))
+		frame_skin.set_border_width_all(1)
+		frame.add_theme_stylebox_override("panel",frame_skin)
+		for edge in ["left","right"]: margin.add_theme_constant_override("margin_"+edge,8)
+		for edge in ["top","bottom"]: margin.add_theme_constant_override("margin_"+edge,4 if compact else 7)
 		var heading := HBoxContainer.new()
 		box.add_child(heading)
 		heading.add_child(VisualAssets.view(VisualAssets.logo(_match_team_name(side)), Vector2(26,26)))
-		var name := _label(_match_team_name(side), 16, TEXT, true)
+		var name := _label(_match_team_name(side), 16, Color("#f0f0f0"), true)
 		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		heading.add_child(name)
@@ -2977,12 +3018,12 @@ func _build_live_board(parent: Control) -> void:
 		var columns := HBoxContainer.new()
 		columns.add_theme_constant_override("separation", 5)
 		box.add_child(columns)
-		var player_heading := _label("PLAYER / ELO", 10, MUTED, true)
+		var player_heading := _label("PLAYER / ELO", 11, Color("#a8a8a8"), true)
 		player_heading.custom_minimum_size.x = 140
 		player_heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		columns.add_child(player_heading)
 		for j in range(headings.size()):
-			var column := _match_metric(headings[j], widths[j], FACEIT_ORANGE if j == 1 else MUTED, true)
+			var column := _match_metric(headings[j], widths[j], FACEIT_ORANGE if j == 1 else Color("#a8a8a8"), true)
 			if j == 1:
 				column.tooltip_text = "По убийствам, затем ADR"
 				column.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -2991,7 +3032,13 @@ func _build_live_board(parent: Control) -> void:
 			var p: Dictionary = board[i]
 			var own := str(p["id"]) == "you"
 			var row_panel := PanelContainer.new()
-			row_panel.add_theme_stylebox_override("panel", Broadcast.skin(Color("#332a25") if own else (Color("#25303d") if i%2 == 0 else Color("#1e2732")), Broadcast.team_tint(side), 1 if compact else 2,own))
+			var row_skin := _room_table_skin(Color("#302117") if own else (Color("#202020") if i%2==0 else Color("#1a1a1a")),Color("#353535"),1 if compact else 2)
+			row_skin.border_width_bottom=1
+			if own:
+				row_skin.border_width_left=3
+				row_skin.border_color=FACEIT_ORANGE
+			row_panel.add_theme_stylebox_override("panel",row_skin)
+			row_panel.set_meta("faceit_flat_score_row",true)
 			box.add_child(row_panel)
 			var row := HBoxContainer.new()
 			row.add_theme_constant_override("separation", 5)
@@ -3003,10 +3050,15 @@ func _build_live_board(parent: Control) -> void:
 			var player := _profile_button(identity, Matchroom.MatchParties.prefix(party)+str(p["name"]), 24, 140)
 			# Ten compact roster rows must fit above the fold at 1280x720.
 			# Two pixels per row recover 20px without hiding player statistics.
-			player.custom_minimum_size.y = 23 if compact else 28
+			player.custom_minimum_size.y = 24 if compact else 30
+			player.add_theme_font_size_override("font_size",13 if compact else 14)
 			player.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			player.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
 			player.add_theme_stylebox_override("disabled", StyleBoxEmpty.new())
+			var link_hover := _room_table_skin(Color("#303030"),FACEIT_ORANGE,0)
+			player.add_theme_stylebox_override("hover",link_hover)
+			player.add_theme_stylebox_override("pressed",link_hover)
+			player.add_theme_color_override("font_hover_color",FACEIT_ORANGE)
 			player.add_theme_color_override("font_disabled_color", FACEIT_ORANGE if own else TEXT)
 			player.add_theme_color_override("font_color", NPCParties.tint(lobby,identity,FACEIT_ORANGE if own else TEXT))
 			player.add_theme_color_override("font_disabled_color", NPCParties.tint(lobby,identity,FACEIT_ORANGE if own else TEXT))
@@ -3025,7 +3077,7 @@ func _build_live_board(parent: Control) -> void:
 				LevelBadge.attach(row,player,int(snapshot.get("elo",-1)),ui_language=="ru",140.0,badge_size,int(snapshot.get("rank",0)),badge_size)
 			var cells: Array[Control] = [player]
 			for j in range(widths.size()):
-				var cell := _match_metric("—", widths[j], TEXT if j in [1,2,3,5] else MUTED)
+				var cell := _match_metric("—", widths[j], Color("#eeeeee") if j in [1,2,3,4,5] else Color("#a8a8a8"),j==1 or j==5)
 				row.add_child(cell)
 				cells.append(cell)
 			room_cells.append(cells)
@@ -3107,7 +3159,7 @@ func _refresh_room_side_colors(our_ct: bool) -> void:
 	room_score_label.set_meta("room_side_revision",our_ct)
 	var board: Array=room_result.get("scoreboard",[])
 	for i in range(mini(board.size(),room_rows.size())):
-		if is_instance_valid(room_rows[i]):
+		if is_instance_valid(room_rows[i]) and not room_rows[i].has_meta("faceit_flat_score_row"):
 			Broadcast.refresh_panel(room_rows[i],0 if i<5 else 1,our_ct)
 	for side in range(2):
 		var heading:=page_container.find_child("RoomBoardSide%d"%side,true,false) as Label
@@ -3151,7 +3203,10 @@ func _refresh_live_details() -> void:
 					cell.tooltip_text = "CT "+_t(pos)+" · "+CTPositions.hint(map_name,pos,ui_language=="ru")+"\nT · "+CTPositions.role_hint(str(p.get("role","")),ui_language=="ru")
 					cell.mouse_filter = Control.MOUSE_FILTER_PASS
 				if j == 6 and cell is Label:
-					cell.add_theme_color_override("font_color", Color("#79cf98") if float(p.get("rating",0)) >= 1.15 else (Color("#eb7878") if room_round > 0 and float(p.get("rating",0)) < 0.85 else TEXT))
+					cell.add_theme_color_override("font_color", Color("#65d69a") if float(p.get("rating",0)) >= 1.15 else (Color("#ff767c") if room_round > 0 and float(p.get("rating",0)) < 0.85 else Color("#eeeeee")))
+				if j == 7:
+					cell.tooltip_text=gear
+					cell.mouse_filter=Control.MOUSE_FILTER_PASS
 	_sort_live_board(board)
 	if is_instance_valid(room_journal) and room_journal_round != room_round:
 		var lines := PackedStringArray()
@@ -3704,15 +3759,17 @@ func _build_match_room() -> void:
 	if not match_busy:
 		var back := _button("BACK TO MATCHMAKING",Callable(self,"_close_room"),false)
 		back.name = "RoomBack"
+		_room_tab_style(back,false,true)
 		tabs.add_child(back)
 		var rematch := _button("REMATCH",Callable(self,"_request_rematch"),true)
 		rematch.name = "RoomRematch"
+		_room_tab_style(rematch,true,true)
 		rematch.disabled = activity_busy or not Calendar.reason(career,"FACEIT").is_empty()
 		tabs.add_child(rematch)
 	if match_busy:
 		_build_match_controls(fixed_page_bar)
 	var board := _section_content("BOARD")
-	room_position_label = _label("",14,FACEIT_ORANGE,true)
+	room_position_label = _label("",13,FACEIT_ORANGE,true)
 	room_position_label.name = "RoomPositionHint"
 	room_position_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	room_position_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
