@@ -116,7 +116,9 @@ static func archive_cache(ui) -> Dictionary:
 	return cached
 
 static func filtered(ui,days: int=0,tier: String="",map_name: String="",event_name: String="",team: String="") -> Array:
-	return Stats.filter_validated(archive_cache(ui)["valid"],int(ui.career.get("day",1)),days,tier,map_name,event_name,team)
+	var valid: Array=archive_cache(ui)["valid"]
+	if days<=0 and tier.is_empty() and map_name.is_empty() and event_name.is_empty() and team.is_empty(): return valid.duplicate()
+	return Stats.filter_validated(valid,int(ui.career.get("day",1)),days,tier,map_name,event_name,team)
 
 static func archive_groups(ui,key: String) -> Array:
 	var cached := archive_cache(ui)
@@ -326,16 +328,21 @@ static func _club_row(ui,parent: Control,team: Dictionary,rank: Dictionary,contr
 	if lineup.is_empty(): text(ui,roster,"Состав пока не опубликован",12,MUTED)
 
 # The catalog spends its space on clubs, not repeated headings and card chrome.
+static var _compact_styles: Dictionary={}
+
 static func compact_skin(button: Button,fill: Color=Color.TRANSPARENT) -> void:
 	button.add_theme_font_size_override("font_size",12)
 	button.clip_text=true
 	button.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	for state in ["normal","hover","pressed","hover_pressed","disabled"]:
-		var skin := UI.surface(fill if state in ["normal","disabled"] else HEADER,LINE,2)
-		skin.bg_color=fill if state in ["normal","disabled"] else HEADER
-		skin.set_border_width_all(0)
-		skin.set_content_margin_all(2)
-		button.add_theme_stylebox_override(state,skin)
+		var tint := fill if state in ["normal","disabled"] else HEADER
+		if not _compact_styles.has(tint):
+			var skin := UI.surface(tint,LINE,2)
+			skin.bg_color=tint
+			skin.set_border_width_all(0)
+			skin.set_content_margin_all(2)
+			_compact_styles[tint]=skin
+		button.add_theme_stylebox_override(state,_compact_styles[tint])
 
 static func catalog_width(ui) -> float:
 	var available := D.width(ui)
@@ -588,7 +595,13 @@ static func _row_tick(ui,list: VBoxContainer,job: Dictionary,state: Dictionary,t
 	list.remove_from_group("hltv_building")
 	list.custom_minimum_size.y=0.0
 	state["_height_key"]=job["height_key"]
-	state["_render_height"]=list.get_combined_minimum_size().y
+	var content_height := 0.0
+	var visible_rows := 0
+	for child in list.get_children():
+		if child is Control and child.visible:
+			content_height+=child.get_combined_minimum_size().y
+			visible_rows+=1
+	state["_render_height"]=content_height+maxi(0,visible_rows-1)*list.get_theme_constant("separation")
 	timer.queue_free()
 
 static func _query_changed(query: String,ui,list: VBoxContainer,teams: Array,ranks: Dictionary,state: Dictionary,counter: Label,previous: Button,next: Button) -> void:
@@ -709,13 +722,24 @@ static func directory(ui,parent: Control,source: Array,ranks: Dictionary,filter_
 
 # Cache a small set of validated official results, not full scoreboards.
 # Refresh only when the archive changes or the world moves to a new day.
+# A five-row sidebar does not need to sort thousands of archived maps.
+static func latest_maps(maps: Array,limit: int) -> Array:
+	var recent: Array=[]
+	for entry in maps:
+		var pos := recent.size()
+		while pos>0:
+			var prior: Dictionary=recent[pos-1]
+			if int(entry["day"])<int(prior["day"]) or (int(entry["day"])==int(prior["day"]) and int(entry["id"])<=int(prior["id"])): break
+			pos-=1
+		if pos>=limit: continue
+		recent.insert(pos,entry)
+		if recent.size()>limit: recent.pop_back()
+	return recent
+
 static func recent_results(ui) -> Array:
 	var cached := archive_cache(ui)
 	if cached.has("recent"): return cached["recent"]
-	var results: Array=cached["valid"].duplicate()
-	results.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
-		if int(a["day"])!=int(b["day"]): return int(a["day"])>int(b["day"])
-		return int(a["id"])>int(b["id"]))
+	var results := latest_maps(cached["valid"],5)
 	var preview: Array=[]
 	for m in results.slice(0,5):
 		preview.append({"id":m["id"],"day":m["day"],"a":m["a"],"b":m["b"],"score_a":m["score_a"],"score_b":m["score_b"],"map":m["map"]})

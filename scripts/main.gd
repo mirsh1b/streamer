@@ -6319,7 +6319,8 @@ func _live_page_interval() -> int:
 		"AIM": return 0 if aim_tab=="CUPS" else 15
 		"SOCIAL","INBOX","DARKNET": return 15
 		"PROFILE": return 15
-		"PRO_STATS","SCENE","CLUBS": return 60
+		"PRO_STATS": return 1440
+		"SCENE","CLUBS": return 60
 		"LADDER","FACEIT_MONTHLY","FACEIT_SEASON","STATS": return 60
 		"TRAINING","CALENDAR","CAREER","MARKET","SKIN_MARKET","TOURNAMENTS","ROSTER","AWARDS","NEWS": return 30
 		_: return 0
