@@ -155,8 +155,8 @@ func configure(data: Array, context: Dictionary) -> void:
 	var margin := MarginContainer.new()
 	add_child(margin)
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for side in ["left","right","top","bottom"]: margin.add_theme_constant_override("margin_"+side,0 if bool(season.get("embedded",false)) else 24)
-	root=vbox(margin,12)
+	for side in ["left","right","top","bottom"]: margin.add_theme_constant_override("margin_"+side,0 if bool(season.get("embedded",false)) else 18)
+	root=vbox(margin,8)
 	if not bool(season.get("embedded",false)):
 		var nav := hbox(root,10)
 		btn(nav,"‹  FACEIT",func(): back_requested.emit())
@@ -178,7 +178,7 @@ func configure(data: Array, context: Dictionary) -> void:
 		archive.tooltip_text="Архив подключается к игровым данным после согласования"
 	var split := hbox(root,14)
 	split.size_flags_vertical=Control.SIZE_EXPAND_FILL
-	var table := card(split,7)
+	var table := card(split,5)
 	table.get_parent().size_flags_stretch_ratio=4.0
 	var tools := hbox(table,10)
 	title=txt(tools,"РЕЙТИНГ ИГРОКОВ",17,INK,0,true)
