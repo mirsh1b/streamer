@@ -76,11 +76,20 @@ func run() -> void:
 		assert(f!=null)
 		f.store_string(pair[1])
 		f.close()
+	# Old and branded game directories may both contain records. A copied
+	# session contributes only its greatest committed value.
+	var old_dir: String=app._other_game_data_path().path_join("playtime")
+	assert(DirAccess.make_dir_recursive_absolute(old_dir)==OK)
+	for pair in [["session-1-2-3.time","3540000"],["session-1-2-7.time","60000"]]:
+		var f := FileAccess.open(old_dir.path_join(pair[0]),FileAccess.WRITE)
+		assert(f!=null)
+		f.store_string(pair[1])
+		f.close()
 	app.playtime_next_ms=0
 	for frame in range(120):
-		if app.playtime_label.text=="1 ч 02 мин": break
+		if app.playtime_label.text=="1 ч 03 мин": break
 		await process_frame
-	assert(app.playtime_label.text=="1 ч 02 мин")
+	assert(app.playtime_label.text=="1 ч 03 мин")
 	app.progress.value=0.0
 	app.smooth_progress(60.0,0.016)
 	assert(app.progress.value>0.0 and app.progress.value<60.0)

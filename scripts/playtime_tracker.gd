@@ -9,13 +9,19 @@ var elapsed_ms := 0
 var last_tick := 0
 var saved_ms := 0
 var next_checkpoint_ms := CHECKPOINT_MS
+var runtime_session := false
 
 func _ready() -> void:
 	# Automated tests and headless server/smoke runs are not player activity.
 	if DisplayServer.get_name()=="headless" or "--script" in OS.get_cmdline_args() or "-s" in OS.get_cmdline_args():
 		set_process(false)
 		return
-	begin(DIRECTORY,Time.get_ticks_msec())
+	# The process lifetime includes startup, main menu, pause and loading.
+	# Ignore scene-tree time scale and paused gameplay.
+	process_mode=Node.PROCESS_MODE_ALWAYS
+	begin(DIRECTORY,0)
+	runtime_session=not session_path.is_empty()
+	if runtime_session: sample(Time.get_ticks_msec())
 
 func begin(directory: String, now: int) -> void:
 	if not session_path.is_empty(): return
@@ -29,11 +35,13 @@ func sample(now: int) -> void:
 	if session_path.is_empty(): return
 	var span := now-last_tick
 	last_tick=now
-	# Long gaps (suspend, debugger, system sleep) are not active game time.
-	if span>0 and span<=5000: elapsed_ms+=span
+	# Count real monotonic elapsed time, not frames or game-clock progress.
+	# A long synchronous world generation or frozen render is still time open.
+	if span>0: elapsed_ms+=span
 	if elapsed_ms>=next_checkpoint_ms:
-		next_checkpoint_ms=elapsed_ms+CHECKPOINT_MS
 		checkpoint()
+		# Retry a failed atomic write without waiting a whole additional interval.
+		next_checkpoint_ms=elapsed_ms+(CHECKPOINT_MS if saved_ms==elapsed_ms else 1000)
 
 func checkpoint() -> void:
 	if session_path.is_empty() or elapsed_ms<=saved_ms: return
@@ -48,5 +56,11 @@ func checkpoint() -> void:
 func _process(_delta: float) -> void:
 	sample(Time.get_ticks_msec())
 
+func _notification(what: int) -> void:
+	if what==NOTIFICATION_WM_CLOSE_REQUEST and runtime_session:
+		sample(Time.get_ticks_msec())
+		checkpoint()
+
 func _exit_tree() -> void:
+	if runtime_session: sample(Time.get_ticks_msec())
 	checkpoint()

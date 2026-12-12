@@ -721,7 +721,7 @@ func build() -> void:
 	playtime_label=label("—",Rect2(64,823,320,34),24,WHITE,true)
 	playtime_label.name="TotalPlaytime"
 	playtime_label.mouse_filter=Control.MOUSE_FILTER_PASS
-	playtime_label.tooltip_text="Реальное время с момента добавления счётчика. Все карьеры на этом ПК."
+	playtime_label.tooltip_text="Общее время открытой игры на этом ПК: меню, загрузки, паузы и все карьеры. Старые записанные сессии учтены без дублей. Часы до появления счётчика неизвестны."
 	label("ТВОЯ КАРЬЕРА  /  ПОСЛЕДНИЙ СОХРАНЁННЫЙ РЕЙТИНГ",Rect2(408,797,680,25),13,MUTED,true)
 	career_rank_icon=TextureRect.new()
 	career_rank_icon.name="CareerFaceitLevelBadge"
@@ -2960,7 +2960,7 @@ func poll_playtime() -> void:
 	if now<playtime_next_ms: return
 	playtime_next_ms=now+5000
 	playtime_worker=Thread.new()
-	if playtime_worker.start(Callable(Playtime,"total_ms").bind(game_data_path().path_join("playtime")))!=OK:
+	if playtime_worker.start(Callable(Playtime,"total_across").bind(Playtime.directories(game_data_path())))!=OK:
 		playtime_worker=null
 
 func smooth_progress(target: float, delta: float) -> void:
