@@ -5,7 +5,7 @@
     256,
     256
   ],
-  "count": 1404,
+  "count": 1414,
   "notes": "AI-generated portraits. Public-figure images are artistic interpretations, not verified photographic likenesses. Fictional NPCs are invented characters. The final 36 FACEIT NPC portraits use a photorealistic human style; previous artwork is preserved in the repository archive.",
   "portraits": [
     {
@@ -11069,6 +11069,106 @@
         160,
         160
       ]
+    },
+    {
+      "id": "npc_900412",
+      "name": "Стас Барецкий",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "3ffb3330e78ac2b8bc907cd8a4de38f940e2757d",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900413",
+      "name": "Сергей Симонов",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "1eb32ab293c93d630f5c2329ec32bc914cbe9da4",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900414",
+      "name": "Николай Должанский",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "2a47f05d5c80f00da05a9466a2f5eca5ca4ef57e",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900415",
+      "name": "Сергей Зверев",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "6a425505094d4d46d91d68fc249ea1d01ad34ad4",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900416",
+      "name": "Николай Воронов",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "11f3aa76960a8e98e47e5bf95750ed371be6a113",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900417",
+      "name": "Кузьма Гридин",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "0f046b5c58c4aa4b6213a794e9911a77a3d39338",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900418",
+      "name": "Сергей Бурунов",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "7dcbcac8d41d67919dc3211a00bdf4df9af989e6",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900419",
+      "name": "Гарик Харламов",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "d85e1aae50c27a916dea20fedab3f98d18ffecbe",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900420",
+      "name": "Дмитрий Нагиев",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "07106c440d9612c13f8e1642c30a623ff3a2a5ad",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900421",
+      "name": "Денис Кукояка",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "86219e4e367bdfcd77c5919e66ebd1e0e951f54c",
+      "size": [
+        160,
+        160
+      ]
     }
   ],
   "special_portraits": [
@@ -11114,5 +11214,5 @@
     }
   ],
   "special_portraits_count": 5,
-  "total_unique_portraits": 1409
+  "total_unique_portraits": 1419
 }
