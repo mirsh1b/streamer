@@ -551,8 +551,41 @@ static func _apply_training_patch(live: Dictionary,before: Dictionary,after: Dic
 		else:
 			live[key]=next
 
+# Calculate the exact same recursive change set on the worker, not when
+# the render thread settles the result. Unchanged history is never in the
+# patch. Keep the full before image as the existing conflict guard.
+static func _build_training_delta(before: Dictionary,after: Dictionary) -> Array:
+	var ops: Array=[]
+	for key in before:
+		if not after.has(key): ops.append([0,key])
+	for key in after:
+		if before.has(key) and before[key]==after[key]: continue
+		var next: Variant=after[key]
+		if next is Dictionary and before.get(key) is Dictionary:
+			ops.append([2,key,next,_build_training_delta(before[key],next)])
+		else:
+			ops.append([1,key,next])
+	return ops
+
+# Preserve dictionary identity and the original erase/assignment order.
+# If an earlier change replaced a nested dictionary, use the same value
+# fallback as _apply_training_patch rather than recursing into stale data.
+static func _commit_training_delta(live: Dictionary,ops: Array) -> void:
+	for op in ops:
+		var key: Variant=op[1]
+		match int(op[0]):
+			0: live.erase(key)
+			1: live[key]=op[2]
+			2:
+				var previous: Variant=live.get(key)
+				if previous is Dictionary: _commit_training_delta(previous,op[3])
+				else: live[key]=op[2]
+
 static func _settle_person_training(p: Dictionary,day: int,id: String,job: Dictionary={}) -> void:
-	if not job.is_empty() and job.get("after") is Dictionary and p==job.get("before"):
+	if not job.is_empty() and job.get("delta") is Array and p==job.get("before"):
+		_commit_training_delta(p,job["delta"])
+		_record_person_training(p,day)
+	elif not job.is_empty() and job.get("after") is Dictionary and p==job.get("before"):
 		_apply_training_patch(p,job["before"],job["after"])
 		_record_person_training(p,day)
 	else:
@@ -565,6 +598,7 @@ static func _settle_person_training(p: Dictionary,day: int,id: String,job: Dicti
 # Training jobs operate on detached physical NPC rows. Keep the due list
 # intact while calculating, then validate and credit in original order.
 static func _complete_person_training(c: Dictionary,finished: Array,day: int,minute: int,tree: SceneTree) -> void:
+	if finished.is_empty(): return
 	var started:=Time.get_ticks_usec()
 	var by_id:=index(c)
 	while not finished.is_empty():
@@ -577,10 +611,15 @@ static func _complete_person_training(c: Dictionary,finished: Array,day: int,min
 				var person: Dictionary=by_id.get(id,{})
 				if job_by_id.has(id) or not _training_due(person,day,minute): continue
 				if str(person.get("id",""))!=id or not id.begins_with("npc_") or id.begins_with("npc_alt_"): continue
-				var job:={"id":id,"before":person.duplicate(true)}
+				var job:={"id":id}
 				job_by_id[id]=job
 				jobs.append(job)
 		if jobs.size()>=4:
+			# Do not deep-copy NPC histories for a batch that will run serially.
+			# No yield between selection and capture; workers see only snapshots.
+			for job in jobs:
+				var person: Dictionary=by_id[job["id"]]
+				job["before"]=person.duplicate(true)
 			var results: Array=[]
 			results.resize(jobs.size())
 			var lock:=Mutex.new()
@@ -588,12 +627,13 @@ static func _complete_person_training(c: Dictionary,finished: Array,day: int,min
 				var item: Dictionary=jobs[i]
 				var owned: Dictionary=item["before"].duplicate(true)
 				_train_person_private(owned,day,_rng("individual-practice/%d/%s"%[day,item["id"]]))
+				var delta:=_build_training_delta(item["before"],owned)
 				lock.lock()
-				results[i]=owned
+				results[i]=delta
 				lock.unlock()
 			await Scheduler.run_cooperative(execute,jobs.size(),Scheduler.capacity(),tree,Scheduler.WORLD,"Independent NPC training")
 			for i in range(jobs.size()):
-				if results[i] is Dictionary: jobs[i]["after"]=results[i]
+				if results[i] is Array: jobs[i]["delta"]=results[i]
 			by_id=index(c)
 		else:
 			job_by_id.clear()
@@ -605,7 +645,7 @@ static func _complete_person_training(c: Dictionary,finished: Array,day: int,min
 				_settle_person_training(person,day,id,job_by_id.get(id,{}))
 		if tree!=null and Time.get_ticks_usec()-started>=8000:
 			await tree.process_frame
-			by_id=index(c)
+			if not finished.is_empty(): by_id=index(c)
 			started=Time.get_ticks_usec()
 
 static func _add_slot(slots: Dictionary,minute: int,id: String) -> void:
