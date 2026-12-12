@@ -4,7 +4,7 @@ signal round_selected(number: int)
 const ORANGE := Color("#ff8b45")
 const BLUE := Color("#69c8e8")
 const MUTED := Color("#bac9da")
-const GRID := Color("#393c42")
+const GRID := Color("#343944")
 var samples: Array = []
 var mode := "SCORE"
 var selected := 0
@@ -40,7 +40,7 @@ func configure(rounds: Array, metric: String, chosen: int, russian: bool, team_z
 		for value in point["values"]:
 			if value!=null: upper=maxf(upper,float(value))
 	upper=maxf(10000.0,ceilf(upper/10000.0)*10000.0) if mode=="CASH" else maxf(4.0,ceilf(upper/4.0)*4.0)
-	custom_minimum_size=Vector2(0,134)
+	custom_minimum_size=Vector2(0,190)
 	size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	mouse_filter=Control.MOUSE_FILTER_STOP
 	mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
@@ -48,7 +48,7 @@ func configure(rounds: Array, metric: String, chosen: int, russian: bool, team_z
 	queue_redraw()
 
 func plot_rect() -> Rect2:
-	return Rect2(47,13,maxf(1.0,size.x-57),maxf(1.0,size.y-37))
+	return Rect2(45,16,maxf(1.0,size.x-59),maxf(1.0,size.y-43))
 
 func point_position(index: int, value: float) -> Vector2:
 	var area:=plot_rect()
@@ -63,9 +63,10 @@ func index_at(x: float) -> int:
 func _draw() -> void:
 	var area:=plot_rect()
 	var font:=get_theme_default_font()
-	for tick in range(3):
-		var y:=area.end.y-area.size.y*float(tick)/2.0
-		var value:=upper*float(tick)/2.0
+	var divisions := 2 if mode=="CASH" else 4
+	for tick in range(divisions+1):
+		var y:=area.end.y-area.size.y*float(tick)/float(divisions)
+		var value:=upper*float(tick)/float(divisions)
 		draw_line(Vector2(area.position.x,y),Vector2(area.end.x,y),GRID,1.0)
 		var tick_label: String = "%dk"%roundi(value/1000.0) if mode=="CASH" else str(roundi(value))
 		draw_string(font,Vector2(1,y+4),tick_label,HORIZONTAL_ALIGNMENT_LEFT,-1,13,MUTED)
@@ -89,7 +90,7 @@ func _draw() -> void:
 				continue
 			has_data=true
 			var pos:=point_position(i,float(value))
-			if connected: draw_line(prev,pos,tint,2.0,true)
+			if connected: draw_line(prev,pos,tint,2.6,true)
 			draw_circle(pos,3.5 if int(samples[i]["number"])==selected else 1.8,tint,true,-1,true)
 			prev=pos
 			connected=true

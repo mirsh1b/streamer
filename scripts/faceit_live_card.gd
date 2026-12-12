@@ -53,32 +53,34 @@ static func style(button: Button, game: Dictionary, result: Dictionary, map_text
 	var map_name := str(lobby["map"])
 	var avg := roundi((float(lobby["our_avg"])+float(lobby["enemy_avg"]))*0.5)
 	button.text=""
-	button.custom_minimum_size=Vector2(244,80)
+	button.custom_minimum_size=Vector2(254,98)
 	button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	button.tooltip_text="%s · %s\n%s %s %s\n%d ELO"%[("ЗАВЕРШЁН" if ru else "FINAL") if final else "LIVE",map_name,a,score,b,avg]
-	button.add_theme_stylebox_override("normal",surface(Color("#2d2424") if selected else Color("#19232f"),ORANGE if selected else Color("#344354"),7))
-	button.add_theme_stylebox_override("hover",surface(Color("#3d2c22") if selected else Color("#2b2f36"),ORANGE))
-	button.add_theme_stylebox_override("pressed",surface(Color("#3d2c22"),ORANGE))
+	var normal := surface(Color("#30251e") if selected else Color("#1c1f25"),ORANGE if selected else Color("#383c45"),9)
+	if selected: normal.border_width_bottom=3
+	button.add_theme_stylebox_override("normal",normal)
+	button.add_theme_stylebox_override("hover",surface(Color("#3a2b21") if selected else Color("#282d35"),ORANGE,9))
+	button.add_theme_stylebox_override("pressed",surface(Color("#3a2b21"),ORANGE,9))
 	var margin := MarginContainer.new()
 	margin.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	button.add_child(margin)
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for edge in ["left","right","top","bottom"]: margin.add_theme_constant_override("margin_"+edge,7)
+	for edge in ["left","right","top","bottom"]: margin.add_theme_constant_override("margin_"+edge,9)
 	var content := HBoxContainer.new()
 	content.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	content.add_theme_constant_override("separation",7)
+	content.add_theme_constant_override("separation",9)
 	margin.add_child(content)
 	var art := TextureRect.new()
 	art.texture=map_texture
 	art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	art.custom_minimum_size=Vector2(52,0)
+	art.custom_minimum_size=Vector2(58,0)
 	art.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	content.add_child(art)
 	var body := VBoxContainer.new()
 	body.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	body.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation",0)
+	body.add_theme_constant_override("separation",3)
 	content.add_child(body)
 	var top := HBoxContainer.new()
 	top.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -96,23 +98,23 @@ static func style(button: Button, game: Dictionary, result: Dictionary, map_text
 	names.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	names.add_theme_constant_override("separation",0)
 	matchup.add_child(names)
-	var our_name := label(names,a,12,side_tint(our_ct,0),true)
+	var our_name := label(names,a,14,side_tint(our_ct,0),true)
 	our_name.name="LiveCardTeamOurs"
-	var enemy_name := label(names,b,12,side_tint(our_ct,1),true)
+	var enemy_name := label(names,b,14,side_tint(our_ct,1),true)
 	enemy_name.name="LiveCardTeamTheirs"
 	var score_box:=PanelContainer.new()
 	score_box.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	score_box.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-	score_box.custom_minimum_size.x=58
-	score_box.add_theme_stylebox_override("panel",surface(Color("#111821"),Color("#45505c"),4))
+	score_box.custom_minimum_size.x=64
+	score_box.add_theme_stylebox_override("panel",surface(Color("#121419"),Color("#414650"),6))
 	matchup.add_child(score_box)
-	var score_label:=label(score_box,score,18,WHITE)
+	var score_label:=label(score_box,score,20,WHITE)
 	score_label.name="LiveCardScore"
 	score_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	var start_text:=MatchDate.compact(lobby.get("match_start",-1))
 	var meta_text:="%d ELO · %s %d"%[avg,"Раундов" if ru else "Rounds",int(game.get("rounds",0))]
 	if not start_text.is_empty(): meta_text+="  ·  "+start_text
-	var meta := label(body,meta_text,10,MUTED)
+	var meta := label(body,meta_text,11,MUTED,true)
 	meta.name="LiveCardMeta"
 	if not start_text.is_empty(): meta.tooltip_text=MatchDate.label(lobby.get("match_start",-1),ru)
 	button.set_meta("live_round_revision",revision(game))
