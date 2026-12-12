@@ -2108,63 +2108,55 @@ func _toggle_party(enabled: bool, id: String) -> void:
 	_save_faceit_social()
 
 
-func _open_npc_parties() -> void:
-	if match_busy or activity_busy or room_open or not FaceitAccounts.signed_in(career):
-		return
-	if is_instance_valid(get_node_or_null("NpcPartyBrowser")):
-		return
-	var browser := preload("res://scripts/npc_party_browser.gd").new()
-	add_child(browser)
-	browser.build(self)
+func _open_npc_parties(id: String="") -> void:
+	if match_busy or activity_busy or room_open or planner_running or dm_waiting or role_selecting: return
+	if not id.is_empty():
+		var p := FaceitWorld.profile(career,id)
+		if p.is_empty(): return
+		set_meta("FaceitPartyFinderFilters",{"query":str(p.get("name",id))})
+	_open_faceit_social("LFG")
 
-
-func _request_join_npc_party(id: String,public_lfg: bool = false,expected_members: Array = []) -> void:
+func _request_join_npc_party(id: String,_public_lfg: bool = true,expected_members: Array = [],expected_offer: Dictionary = {}) -> void:
 	var was_running := clock_running
 	if not await _await_player_boundary(): return
 	if clock_step_active:
 		if not await _await_idle_clock_boundary(): return
-	if match_busy or room_open or activity_busy or not FaceitAccounts.signed_in(career):
+	if match_busy or room_open or activity_busy or planner_running or dm_waiting or role_selecting or not FaceitAccounts.signed_in(career):
+		clock_running=was_running
 		return
-	var joined := false
 	if not party_ids.is_empty():
-		social_notice = "LEAVE YOUR PARTY FIRST"
+		social_notice="LEAVE YOUR PARTY FIRST"
 	else:
-		var advert := SharedQueue.LFG.advert(career,id) if public_lfg else {}
-		var members: Array=advert.get("members",[]) if public_lfg else FaceitWorld.npc_party(career,id)
-		if public_lfg and not expected_members.is_empty() and members!=expected_members:
-			social_notice="Состав изменился. Выбери актуальную пати."
-			clock_running=was_running
-			_show_page(active_page)
-			return
-		social_notice = FaceitRules.request_join_party(career,members,public_lfg)
-		if social_notice == "JOINED NPC PARTY":
-			joined=true
-			if public_lfg: SharedQueue.LFG.transfer(career,id,SharedQueue.stamp(int(career["day"]),int(Calendar.state(career)["minute"])))
-			party_ids = members.duplicate()
-			if public_lfg or members.size() in [1,2]:
-				var now := SharedQueue.stamp(int(career["day"]),int(Calendar.state(career)["minute"]))
+		var advert := SharedQueue.LFG.advert(career,id)
+		var members: Array=advert.get("members",[])
+		var changed := not expected_members.is_empty() and members!=expected_members
+		if not expected_offer.is_empty():
+			changed=changed or advert.is_empty() or int(advert.get("posted",-1))!=int(expected_offer.get("posted",-2)) or SharedQueue.LFG.target_size(advert)!=int(expected_offer.get("target",0))
+		if changed:
+			social_notice="Объявление изменилось. Выбери актуальную пати."
+		else:
+			social_notice=FaceitRules.request_join_party(career,members,true)
+			if social_notice=="JOINED NPC PARTY":
+				var now := _npc_party_now()
+				var target := SharedQueue.LFG.target_size(advert)
+				SharedQueue.LFG.transfer(career,id,now)
+				party_ids=members.duplicate()
 				var leader := str(members[0])
-				var target := clampi(int(advert.get("target",members.size()+1)),members.size()+1,3)
 				var ready := now+SharedQueue.LFG.captain_delay(leader,now)
-				# The NPC group has already played together; do not make a
-				# transferred advert forget the other members' review history.
 				var inherited: Dictionary=advert.get("pressure",{}).duplicate(true)
 				inherited.erase("you")
 				npc_party_host={"leader":leader,"members":members.duplicate(),"ready_at":ready,"played":int(advert.get("matches",0)),"retry":0,"pressure":inherited,"events":[],"target":target,"wait_until":ready+NpcPartyDecisions.waiting_budget(leader),"excluded":advert.get("excluded",[]).duplicate()}
 				if target>members.size()+1:
 					_npc_party_plan_recruit(ready)
 					_npc_party_event(leader,"Ты с нами. Теперь найдём третьего.")
-			for member in party_ids:
-				SharedQueue.leave(career,str(member),SharedQueue.stamp(int(career["day"]),int(Calendar.state(career)["minute"])))
-	if joined and not npc_party_host.is_empty():
-		faceit_tab="PLAY"
-		clock_running=true
-		clock_accumulator=0.0
-		PartySessions.sync_idle(career,party_ids,party_idle)
-		var saved: bool=SaveManager.stage_career(career)
-		_show_page("FACEIT")
-		if not saved: page_container.add_child(_label("Не удалось сохранить изменения общения. Пока они только в памяти.",12,RED,true))
-		return
+				for member in party_ids: SharedQueue.leave(career,str(member),now)
+				faceit_tab="PLAY"
+				clock_running=true
+				clock_accumulator=0.0
+				var saved: bool=SaveManager.stage_career(career)
+				_show_page("FACEIT")
+				if not saved: page_container.add_child(_label("Не удалось сохранить изменения общения. Пока они только в памяти.",12,RED,true))
+				return
 	clock_running=was_running
 	_save_faceit_social()
 

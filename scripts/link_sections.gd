@@ -3926,7 +3926,8 @@ static func lfg(ui,parent: Control) -> void:
 	var locked: bool=ui.match_busy or ui.activity_busy or ui.planner_running or ui.dm_waiting or ui.role_selecting or ui.room_open
 	var blocked := "Сначала покинь свою пати" if not ui.party_ids.is_empty() else ("Сначала заверши текущее действие" if locked else "")
 	var groups: Array=[]
-	for advert in registry.public_rows(ui.career):
+	var seen := {}
+	for advert in registry.listing_rows(ui.career):
 		var ids: Array=advert["members"]
 		if ids.is_empty(): continue
 		var players: Array=[]
@@ -3939,8 +3940,24 @@ static func lfg(ui,parent: Control) -> void:
 		if players.size()!=ids.size(): continue
 		var avg := roundi(float(total)/float(players.size()))
 		var raw_reason: String=Rules.join_party_reason(ui.career,ids,true) if blocked.is_empty() else blocked
+		for id in ids: seen[Accounts.owner_id(str(id))]=true
 		var reason: String="" if raw_reason.is_empty() else str(ui._t(raw_reason))
-		groups.append({"id":str(ids[0]),"players":players,"avg":avg,"compatible":registry.compatible_elo(avg,own_elo),"reason":reason,"phase":str(advert.get("phase","OPEN")),"target":registry.target_size(advert) if advert.has("target") else mini(3,ids.size()+1),"wanted":str(advert.get("role","—")),"matches":int(advert.get("matches",0)),"left":maxi(0,int(advert.get("until",now))-now)})
+		groups.append({"id":str(ids[0]),"players":players,"avg":avg,"compatible":registry.compatible_elo(avg,own_elo),"reason":reason,"phase":str(advert.get("phase","OPEN")),"target":registry.target_size(advert),"posted":int(advert.get("posted",-1)),"public":true,"wanted":str(advert.get("role","—")),"matches":int(advert.get("matches",0)),"left":maxi(0,int(advert.get("until",now))-now)})
+	# Former friend browser entries are deterministic proposals, not public
+	# invitations. Keep them discoverable here but never turn them into ads.
+	for ids in World.open_npc_parties(ui.career):
+		if ids.is_empty() or ids.size()>3 or ids.any(func(id): return seen.has(Accounts.owner_id(str(id))) or id in ui.party_ids): continue
+		var players: Array=[]
+		var total := 0
+		for id in ids:
+			var p := World.profile(ui.career,str(id))
+			if p.is_empty() or bool(p.get("faceit_no_account",false)): continue
+			players.append(_lfg_player_data(ui,p))
+			total+=int(p.get("elo",650))
+		if players.size()!=ids.size(): continue
+		for id in ids: seen[Accounts.owner_id(str(id))]=true
+		var avg := roundi(float(total)/float(players.size()))
+		groups.append({"id":"friends:"+str(ids[0]),"players":players,"avg":avg,"compatible":registry.compatible_elo(avg,own_elo),"reason":"Закрытая группа друзей. Не ищет участников.","phase":"FRIENDS","target":ids.size(),"public":false,"wanted":"","matches":0,"left":0})
 	var own := _lfg_player_data(ui,World.profile(ui.career,"you"))
 	var members: Array=[]
 	for id in ui.party_ids:
@@ -3967,7 +3984,12 @@ static func lfg(ui,parent: Control) -> void:
 	view.join_requested.connect(func(ids):
 		if ids.is_empty() or not is_instance_valid(view) or view.is_queued_for_deletion() or view.join_pending: return
 		view.set_join_pending(true)
-		await ui._request_join_npc_party(str(ids[0]),true,ids.duplicate())
+		var offer: Dictionary={}
+		for g in groups:
+			if bool(g.get("public",false)) and str(g["id"])==str(ids[0]):
+				offer={"posted":g["posted"],"target":g["target"]}
+				break
+		if not offer.is_empty(): await ui._request_join_npc_party(str(ids[0]),true,ids.duplicate(),offer)
 		if is_instance_valid(view) and not view.is_queued_for_deletion(): view.set_join_pending(false))
 
 

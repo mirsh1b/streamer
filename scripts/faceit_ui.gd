@@ -1316,7 +1316,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		if request_state=="ASK" and not Rules.can_message(ui.career,id): hint="Переписка с этим игроком недоступна."
 		link_action.tooltip_text=hint
 		actions.add_child(link_action)
-	var join_party: Button = _link_button(ui,ui._t("ПОПРОСИТЬСЯ В ПАТИ"),Callable(ui,"_request_join_npc_party").bind(id),false,Color("#56dce2")) if link else ui._button("Вступить в пати" if ui.ui_language=="ru" else "Request to join",Callable(ui,"_request_join_npc_party").bind(id),false)
+	var join_party: Button = _link_button(ui,"НАЙТИ ПАТИ ИГРОКА",Callable(ui,"_open_npc_parties").bind(id),false,Color("#56dce2")) if link else ui._button("Найти пати игрока",Callable(ui,"_open_npc_parties").bind(id),false)
 	if not link: SocialDesign.action(join_party,false,"GROUPS")
 	join_party.name = "AskJoinNpcParty"
 	join_party.disabled = busy or not ui.party_ids.is_empty() or status not in ["ONLINE","QUEUED FOR FACEIT"]
@@ -2846,14 +2846,14 @@ static func _profile_social(ui, parent: Control, p: Dictionary, id: String) -> v
 		friendship_controls(ui,info,id)
 		if friend:
 			friendship_history_panel(ui,info,id,World.current_team_friend_ids(ui.career,"you").has(id))
-		var members := World.npc_party(ui.career,id)
+		var members: Array=load("res://scripts/underground_lfg.gd").members(ui.career,id)
 		if not members.is_empty():
 			var names := PackedStringArray()
 			for member in members:
 				names.append(str(World.profile(ui.career,str(member)).get("name",member)))
 			info.add_child(ui._label(ui._t("NPC PARTY")+": "+" + ".join(names),12,GREEN,true))
-		var join: Button = ui._button("ПОПРОСИТЬСЯ В ПАТИ",Callable(ui,"_request_join_npc_party").bind(id),false)
-		join.disabled = ui.match_busy or ui.activity_busy or not ui.party_ids.is_empty() or members.is_empty()
+		var join: Button = ui._button("НАЙТИ ПАТИ ИГРОКА",Callable(ui,"_open_npc_parties").bind(id),false)
+		join.disabled = ui.match_busy or ui.activity_busy or not ui.party_ids.is_empty()
 		info.add_child(join)
 		if not ui.social_notice.is_empty():
 			info.add_child(ui._label(ui.social_notice,12,MUTED,false))

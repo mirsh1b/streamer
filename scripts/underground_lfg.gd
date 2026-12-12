@@ -232,6 +232,13 @@ static func refresh(c: Dictionary,entries: Dictionary,day: int,minute: int,tick:
 				_drop(s,str(key),now)
 			continue
 		if phase!="OPEN": continue
+		# Repair old complete OPEN rows before recruitment; never overfill a duo.
+		if members.size()>=target_size(row):
+			row["phase"]="BREAK"
+			row["ready_at"]=now+captain_delay(str(members[0]),now)
+			row["until"]=int(row["ready_at"])+Decisions.waiting_budget(str(members[0]))
+			row.erase("recruit_until")
+			continue
 		if members.size()==2 and target_size(row)==3 and now>=int(row.get("recruit_until",int(row["until"])-15)):
 			row["target"]=2
 			row["phase"]="QUEUED"
@@ -318,36 +325,47 @@ static func refresh(c: Dictionary,entries: Dictionary,day: int,minute: int,tick:
 		s["cooldown"][id]=now+POST_COOLDOWN
 		used[id]=true
 
-static func public_rows(c: Dictionary) -> Array:
+# Read-only catalogue. Completed agreements are visible, never recruitable.
+static func listing_rows(c: Dictionary) -> Array:
 	var entries: Dictionary=c.get("shared_faceit_queue",{}).get("entries",{})
-	var now:=(int(c.get("day",1))-1)*1440+int(c.get("calendar",{}).get("minute",0))
+	var now:=_now(c)
 	var out: Array=[]
 	var reserved: Array=c.get("shared_faceit_queue",{}).get("human",{}).get("ids",[])
-	for row in c.get("underground_lfg",{}).get("groups",{}).values():
-		if not _valid_row(row) or str(row.get("phase","")) not in ["OPEN","QUEUED"] or now>=int(row.get("until",0)): continue
-		if row["members"].any(func(id): return id in reserved): continue
-		if row.has("target") and row["members"].size()>=target_size(row): continue
-		var members: Array=row.get("members",[])
-		if not members.is_empty() and members.all(func(id): return entries.has(id) and now<int(entries[id].get("until",0))): out.append(row.duplicate(true))
+	var seen := {}
+	var groups: Dictionary=c.get("underground_lfg",{}).get("groups",{})
+	var keys := groups.keys()
+	keys.sort()
+	for phase in ["PLAYING","QUEUED","BREAK","OPEN"]:
+		for key in keys:
+			var row: Variant=groups[key]
+			if not _valid_row(row) or str(row["phase"])!=phase or now>=int(row.get("until",0)): continue
+			var ids: Array=row["members"]
+			if ids.any(func(id): return seen.has(id)): continue
+			for id in ids: seen[id]=true
+			if phase=="PLAYING" or ids.any(func(id): return id in reserved): continue
+			if phase in ["OPEN","QUEUED"] and not ids.all(func(id): return entries.has(id) and now<int(entries[id].get("until",0))): continue
+			out.append(row.duplicate(true))
 	return out
 
+# Keep legacy read callers compatible; eligibility is exclusively join_target_reason.
+static func public_rows(c: Dictionary) -> Array:
+	return listing_rows(c).filter(func(row): return row["phase"] in ["OPEN","QUEUED"] and (not row.has("target") or row["members"].size()<target_size(row)))
+
 static func join_target_reason(c: Dictionary,ids: Array) -> String:
-	for row in public_rows(c):
+	for row in listing_rows(c):
 		if row["members"]!=ids: continue
-		if not row.has("target"): return "" # legacy public adverts
-		if ids.size()+1>target_size(row): return "Пати уже укомплектована."
+		if ids.size()>=target_size(row): return "Пати уже укомплектована."
+		if row["phase"]!="OPEN": return "Пати не ищет участников."
 		return ""
 	return "NO AVAILABLE NPC PARTY"
 
 static func advert(c: Dictionary,id: String) -> Dictionary:
-	for row in public_rows(c):
+	for row in listing_rows(c):
 		if id in row["members"]: return row
 	return {}
 
 static func members(c: Dictionary,id: String) -> Array:
-	for row in public_rows(c):
-		if id in row["members"]: return row["members"]
-	return []
+	return advert(c,id).get("members",[])
 
 # Materialize only complete, currently eligible primary-account groups.
 # A missing member or selected alias never becomes an independent pick.

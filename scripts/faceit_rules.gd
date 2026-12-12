@@ -1094,7 +1094,7 @@ static func _party_acceptance_chance(c: Dictionary,id: String,cold: bool,public_
 
 # NPC consent is independent of chat cooldown and cannot be rerolled by reopening the UI.
 static func request_party(c: Dictionary, id: String, online: bool, busy: bool, emit_message: bool = true, cold: bool = false, record_initiative: bool = true, public_lfg: bool = false, party_members: Array = []) -> String:
-	var reason := party_invite_reason(c,id,public_lfg and id in party_members and SharedQueue.LFG.members(c,id)==party_members)
+	var reason := party_invite_reason(c,id,public_lfg and id in party_members and SharedQueue.LFG.join_target_reason(c,party_members).is_empty())
 	if not reason.is_empty():
 		return reason
 	var s := social(c)
@@ -1146,48 +1146,41 @@ static func record_npc_party_review(c: Dictionary,id: String,pressure: float,act
 		all.erase(oldest)
 	s["npc_party_reviews"]=all
 
-static func join_party_reason(c: Dictionary, members: Array,public_lfg: bool = false) -> String:
-	if public_lfg:
-		if members.size() not in [1,2] or SharedQueue.LFG.members(c,str(members[0]))!=members: return "NO AVAILABLE NPC PARTY"
-		var target_reason := SharedQueue.LFG.join_target_reason(c,members)
-		if not target_reason.is_empty(): return target_reason
-		for id in members:
-			if Dialogue.minute(c)<int(npc_party_review(c,str(id)).get("until",0)): return "Этот игрок пока не хочет снова играть с тобой."
-		var low:=int(c.get("elo",650))
-		var high:=low
-		for raw in members:
-			var p:=contact_profile(c,str(raw))
-			if p.is_empty(): return "NO AVAILABLE NPC PARTY"
-			low=mini(low,int(p["elo"]))
-			high=maxi(high,int(p["elo"]))
-		# Public LFG never grants the rare mixed-rank old-friend exception.
-		if not SharedQueue.LFG.compatible_elo(low,high): return "PARTY ELO GAP TOO LARGE"
-	elif members.size()==3:
-		return "FOUR STACK NOT ALLOWED"
-	elif members.size()!=2:
-		return "NO AVAILABLE NPC PARTY"
-	else:
-		for id in members:
-			if Dialogue.minute(c)<int(npc_party_review(c,str(id)).get("until",0)): return "Этот игрок пока не хочет снова играть с тобой."
+static func join_party_reason(c: Dictionary, members: Array,_public_lfg: bool = true) -> String:
+	# All entry points share the persisted captain's advertised intention.
+	# A computed friend group is not an invitation and a full duo cannot
+	# be converted to a trio by a third person's request.
+	if members.is_empty(): return "NO AVAILABLE NPC PARTY"
+	var target_reason := SharedQueue.LFG.join_target_reason(c,members)
+	if not target_reason.is_empty(): return target_reason
+	if members.size() not in [1,2]: return "PARTY FULL"
+	var low:=int(c.get("elo",650))
+	var high:=low
+	for raw in members:
+		var id := str(raw)
+		if Dialogue.minute(c)<int(npc_party_review(c,id).get("until",0)): return "Этот игрок пока не хочет снова играть с тобой."
+		var p:=contact_profile(c,id)
+		if p.is_empty(): return "NO AVAILABLE NPC PARTY"
+		low=mini(low,int(p["elo"]))
+		high=maxi(high,int(p["elo"]))
+	if not SharedQueue.LFG.compatible_elo(low,high): return "PARTY ELO GAP TOO LARGE"
 	var s := social(c)
 	var original: Dictionary = s["requeue_until"]
 	var temporary := original.duplicate()
 	var now := Dialogue.minute(c)
 	for raw in members:
 		var id := str(raw)
-		if not id in s["friends"]:
-			temporary[id]=now+120
+		if not id in s["friends"]: temporary[id]=now+120
 	s["requeue_until"]=temporary
 	var reason := validate_party(c,members)
 	if reason.is_empty():
 		for raw in members:
-			reason=party_invite_reason(c,str(raw),public_lfg)
-			if not reason.is_empty():
-				break
+			reason=party_invite_reason(c,str(raw),true)
+			if not reason.is_empty(): break
 	s["requeue_until"]=original
 	return reason
 
-static func join_party_preview(c: Dictionary,members: Array,public_lfg: bool = false) -> Dictionary:
+static func join_party_preview(c: Dictionary,members: Array,public_lfg: bool = true) -> Dictionary:
 	var reason := join_party_reason(c,members,public_lfg)
 	if not reason.is_empty(): return {"reason":reason,"chance":0.0,"members":[]}
 	var s := social(c)
@@ -1198,7 +1191,7 @@ static func join_party_preview(c: Dictionary,members: Array,public_lfg: bool = f
 		var p := contact_profile(c,id)
 		if p.is_empty(): return {"reason":"NO AVAILABLE NPC PARTY","chance":0.0,"members":[]}
 		var cold: bool = not (id in s["friends"])
-		var factors := _party_acceptance_factors(c,id,cold,public_lfg,members)
+		var factors := _party_acceptance_factors(c,id,cold,true,members)
 		var chance := float(factors.get("chance",0.0))
 		overall *= chance
 		factors["id"] = id
@@ -1208,7 +1201,7 @@ static func join_party_preview(c: Dictionary,members: Array,public_lfg: bool = f
 		rows.append(factors)
 	return {"reason":"","chance":clampf(overall,0.0,1.0),"members":rows,"respect":roundi(Respect.score(c,{},-1,true))}
 
-static func request_join_party(c: Dictionary, members: Array,public_lfg: bool = false) -> String:
+static func request_join_party(c: Dictionary, members: Array,public_lfg: bool = true) -> String:
 	var preview := join_party_reason(c,members,public_lfg)
 	if not preview.is_empty():
 		return preview
@@ -1223,7 +1216,7 @@ static func request_join_party(c: Dictionary, members: Array,public_lfg: bool = 
 	if reason.is_empty():
 		for raw in members:
 			var id := str(raw)
-			var accepted := request_party(c,id,available(c,id,int(c.get("day",1)),int(c.get("calendar",{}).get("minute",queue_hour(c)*60))),false,false,not id in s["friends"],false,public_lfg,members)
+			var accepted := request_party(c,id,available(c,id,int(c.get("day",1)),int(c.get("calendar",{}).get("minute",queue_hour(c)*60))),false,false,not id in s["friends"],false,true,members)
 			if accepted != "PARTY INVITATION ACCEPTED":
 				reason = accepted
 				break
