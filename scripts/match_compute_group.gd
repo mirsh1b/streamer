@@ -41,7 +41,8 @@ static func finish_one_cooperative(sim,tree: SceneTree,priority: int=Scheduler.P
 		_finish(sim)
 		return
 	await Scheduler.run_cooperative(func(_i: int): _finish(sim),1,1,tree,priority,"Prepared official map")
-	if not sim.finished: _finish(sim)
+	if not sim.finished:
+		await Scheduler.run_cooperative(func(_i: int): _finish(sim),1,1,tree,priority,"Resume prepared official map")
 
 # Prepared engines are private until ordered settlement. Duplicate references
 # remain serial, including the fallback path.

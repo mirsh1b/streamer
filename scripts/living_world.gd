@@ -450,7 +450,8 @@ static func _mix_fixtures(s: Dictionary, by_id: Dictionary, day: int, rng: Rando
 	var jobs: Array = []
 	var fixtures: Array = []
 	var busy:=Activity.faceit_busy_index(c) if clocked else {}
-	for id in excluded: busy[str(id)]=true
+	for id in excluded: busy[Activity.Accounts.owner_id(str(id))]=true
+	var claimed: Dictionary={}
 	for i in range(0, ids.size() - 1, 2):
 		var a: Dictionary = s["mixes"][ids[i]]
 		var b: Dictionary = s["mixes"][ids[i + 1]]
@@ -462,10 +463,18 @@ static func _mix_fixtures(s: Dictionary, by_id: Dictionary, day: int, rng: Rando
 			if by_id.has(id): bb.append(by_id[id])
 		if aa.size() != 5 or bb.size() != 5:
 			continue
+		var owners: Dictionary={}
+		var conflict:=false
+		for person in aa+bb:
+			var id:=Activity.Accounts.owner_id(str(person.get("id","")))
+			if id.is_empty() or claimed.has(id) or owners.has(id): conflict=true
+			owners[id]=true
+		if conflict: continue
 		# An amateur mix without a healthy five skips this fixture.
 		if (aa+bb).any(func(p: Dictionary) -> bool: return Injuries.blocked(p,day)):
 			continue
 		if clocked and (aa+bb).any(func(p: Dictionary)->bool: return busy.has(str(p["id"])) or not Activity.work_status(p,day,1080).is_empty() or Activity.dm_busy(c,str(p["id"]),day,1080) or Activity.aim_busy(p,day,1080) or not Activity.LifeTime.status(p,day,1080).is_empty() or Activity.personal_day_off(p,day) or Activity.available_fatigue(p,day,1080)>=60.0): continue
+		for id in owners: claimed[id]=true
 		var map_name: String = Attributes.MAPS[rng.randi_range(0, Attributes.MAPS.size() - 1)]
 		var job := Batch.job(aa, bb, map_name, int(rng.randi()))
 		Chemistry.freeze(c,job["lobby"],day)

@@ -1,4 +1,5 @@
 extends RefCounted
+const Checkpoint = preload("res://scripts/identity_checkpoint.gd")
 const PersonalNewsData = preload("res://scripts/personal_news_data.gd")
 const Injuries = preload("res://scripts/player_injuries.gd")
 const Mail = preload("res://scripts/player_mail.gd")
@@ -272,6 +273,14 @@ static func record(c: Dictionary, activity: String, start: String, detail: Strin
 # Only midnight advances salary, season and the independent NPC ladder.
 # Scheduled club matches simulate at 18:00; a busy or tired player is replaced.
 static func advance(c: Dictionary, minutes: int, occupied: bool = false, excluded: Array = [], tree: SceneTree = null, live_progress: Callable = Callable(), profile: Dictionary = {}, settled_progress: Callable = Callable(), stop_requested: Callable = Callable()) -> void:
+	# One cooperative writer per career. SaveManager refuses intermediate
+	# snapshots; independent identity checkpoints can still nest inside.
+	if tree!=null:
+		while c.has(Checkpoint.CALENDAR_KEY): await tree.process_frame
+		c[Checkpoint.CALENDAR_KEY]=true
+	elif c.has(Checkpoint.CALENDAR_KEY):
+		push_error("Synchronous calendar advance attempted during an active step.")
+		return
 	var s := state(c)
 	var npc_only:=bool(c.get("_world_generation_active",false))
 	Aim.Monthly.sync(c)
@@ -488,3 +497,4 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 		if tree != null and Time.get_ticks_usec()-frame_started >= 8000:
 			await tree.process_frame
 			frame_started = Time.get_ticks_usec()
+	if tree!=null: c.erase(Checkpoint.CALENDAR_KEY)

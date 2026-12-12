@@ -264,10 +264,10 @@ static func _clock_map_start(c: Dictionary,s: Dictionary,job: Dictionary,event: 
 	# the thread boundary. Keep this experimental until UI/save parity.
 	var sim:=Sim.new()
 	var map_seed:=int(rng.randi())
-	if not human and tree!=null and OS.get_environment("NR_ENABLE_OFFICIAL_WORKER")=="1":
-		sim.start_match({},map_name,map_seed,lobby)
+	if tree!=null and OS.get_environment("NR_ENABLE_OFFICIAL_WORKER")=="1":
+		sim.start_match(c if human else {},map_name,map_seed,lobby)
 		var compute: Script=load("res://scripts/match_compute_group.gd")
-		await compute.finish_one_cooperative(sim,tree,1)
+		await compute.finish_one_cooperative(sim,tree,0 if human else 1)
 	else:
 		sim.simulate_match(c if human else {},map_name,map_seed,lobby)
 	var result: Dictionary=sim.result

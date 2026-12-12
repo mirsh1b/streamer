@@ -1884,6 +1884,8 @@ func _open_analysis_training(focus: String) -> void:
 	call_deferred("_focus_analysis_training",focus)
 
 func _open_analysis_dm(report: Dictionary) -> void:
+	if clock_step_active:
+		if not await _await_idle_clock_boundary(): return
 	if match_busy or activity_busy or planner_running:
 		return
 	if not DM.start_program(career,report):
@@ -1905,6 +1907,8 @@ func _focus_analysis_training(focus: String) -> void:
 		page_scroll.ensure_control_visible(target)
 
 func _train(category: String) -> void:
+	if clock_step_active:
+		if not await _await_idle_clock_boundary(): return
 	if match_busy or activity_busy or not Attributes.FOCUS.has(category) or float(Attributes.progress_state(Attributes.ensure(career))["used"]) >= Attributes.DAILY_PRACTICE_LIMIT - 0.00001 or not Calendar.begin(career, "TRAINING"):
 		return
 	var start := Calendar.stamp(career)
@@ -1915,6 +1919,8 @@ func _train(category: String) -> void:
 
 
 func _toggle_party(enabled: bool, id: String) -> void:
+	if clock_step_active:
+		if not await _await_idle_clock_boundary(): return
 	if not FaceitAccounts.signed_in(career):
 		return
 	if match_busy or activity_busy:
@@ -1955,6 +1961,8 @@ func _open_npc_parties() -> void:
 
 
 func _request_join_npc_party(id: String,public_lfg: bool = false) -> void:
+	if clock_step_active:
+		if not await _await_idle_clock_boundary(): return
 	if match_busy or room_open or activity_busy or not FaceitAccounts.signed_in(career):
 		return
 	if not party_ids.is_empty():
@@ -1971,6 +1979,8 @@ func _request_join_npc_party(id: String,public_lfg: bool = false) -> void:
 
 
 func _run_match() -> void:
+	if clock_step_active:
+		if not await _await_idle_clock_boundary(): return
 	section_preferences["FACEIT_HOME"]="QUEUE"
 	if faceit_login_required or not FaceitAccounts.signed_in(career):
 		faceit_tab = "ACCOUNTS"
@@ -4064,6 +4074,8 @@ func _open_pro_link_setup() -> void:
 
 
 func _career_action(action: String, tag: String = "") -> void:
+	if clock_step_active:
+		if not await _await_idle_clock_boundary(): return
 	if match_busy or activity_busy:
 		return
 	if action in ["sign","official","renew","loan"] and not ProCareer.profile_link_ready(career):
@@ -4416,6 +4428,8 @@ func _set_preferred_role(role: String) -> void:
 
 
 func _train_role(role: String) -> void:
+	if clock_step_active:
+		if not await _await_idle_clock_boundary(): return
 	if match_busy or activity_busy or not role in Roles.ROLES or float(Attributes.progress_state(Attributes.ensure(career))["used"]) >= Attributes.DAILY_PRACTICE_LIMIT - 0.00001 or not Calendar.begin(career, "TRAINING"):
 		return
 	var start := Calendar.stamp(career)
@@ -5322,6 +5336,15 @@ func _process(delta: float) -> void:
 	clock_accumulator -= interval
 	_run_clock_step(quantum,true)
 
+# Player requests stop the idle clock at its next committed boundary.
+# Never begin another reservation or charge energy while an older step owns
+# the calendar. No busy waiting or cancellation of a partly settled match.
+func _await_idle_clock_boundary() -> bool:
+	clock_running=false
+	while clock_step_active and not close_requested and not closing_career:
+		await get_tree().process_frame
+	return not close_requested and not closing_career and not career.is_empty()
+
 func _run_clock_step(minutes: int,smooth: bool=false) -> void:
 	if clock_step_active or closing_career or career.is_empty(): return
 	clock_step_active=true
@@ -5790,6 +5813,8 @@ func _calendar_rest() -> void:
 
 
 func _calendar_rest_for(minutes: int, speed: int = 0) -> void:
+	if clock_step_active:
+		if not await _await_idle_clock_boundary(): return
 	if not _can_start_rest() or not speed in REST_SPEEDS or minutes<15 or minutes>240 or not Calendar.begin(career, "REST"):
 		return
 	var start := Calendar.stamp(career)
@@ -5837,6 +5862,8 @@ func _draw_morning_clock(force: bool = false) -> void:
 
 
 func _calendar_sleep() -> void:
+	if clock_step_active:
+		if not await _await_idle_clock_boundary(): return
 	if not startup_complete or match_busy or activity_busy or planner_running:
 		return
 	activity_return_page = active_page
@@ -6051,6 +6078,8 @@ func _cancel_calendar_simulation() -> void:
 
 
 func _simulate_calendar_days() -> void:
+	if clock_step_active:
+		if not await _await_idle_clock_boundary(): return
 	if active_page != "CALENDAR" or not startup_complete or match_busy or activity_busy or room_open or planner_running or planner_days<=0:
 		return
 	_pause_clock(false)
@@ -6822,6 +6851,8 @@ func _aim_select_mode(index: int) -> void:
 	_show_page("AIM")
 
 func _aim_find_money(stake: int) -> void:
+	if clock_step_active:
+		if not await _await_idle_clock_boundary(): return
 	if match_busy or activity_busy or not party_ids.is_empty(): return
 	if int(Aim._cup_wallet(career,"you").get("balance",0))<stake:
 		aim_notice = "Недостаточно денег"
@@ -6849,6 +6880,8 @@ func _aim_find_money(stake: int) -> void:
 	if active_page=="AIM": _show_page("AIM")
 
 func _aim_find() -> void:
+	if clock_step_active:
+		if not await _await_idle_clock_boundary(): return
 	if match_busy or activity_busy:
 		return
 	aim_opponent = ""
@@ -6882,6 +6915,8 @@ func _build_duel_challenges(parent: Control) -> void:
 	FaceitUI.duel_challenges(self,parent)
 
 func _respond_duel_offer(id: String,accept: bool) -> void:
+	if clock_step_active:
+		if not await _await_idle_clock_boundary(): return
 	if match_busy or activity_busy or planner_running: return
 	if not accept:
 		if FaceitRules.decline_duel_offer(career,id): _save_faceit_social()
@@ -6903,6 +6938,8 @@ func _wait_aim_live(seconds: float) -> void:
 	await get_tree().create_timer(maxf(0.05,seconds*match_pacing_scale)).timeout
 
 func _aim_play(cup: bool = false,challenge_id: String = "",money: bool = false) -> void:
+	if clock_step_active:
+		if not await _await_idle_clock_boundary(): return
 	if match_busy or activity_busy or career.is_empty(): return
 	aim_notice = ""
 	Aim.expire(career)
@@ -7076,6 +7113,8 @@ func _aim_pick_cup(id: String) -> void:
 	if not AimUI.refresh_cups(self): _show_page("AIM")
 
 func _aim_enter_cup() -> void:
+	if clock_step_active:
+		if not await _await_idle_clock_boundary(): return
 	if match_busy or activity_busy:
 		return
 	var registration := Aim.sync_cups(career,aim_cup_id)
@@ -7086,6 +7125,8 @@ func _aim_enter_cup() -> void:
 		_show_page("AIM")
 
 func _aim_leave_cup() -> void:
+	if clock_step_active:
+		if not await _await_idle_clock_boundary(): return
 	if match_busy or activity_busy:
 		return
 	if Aim.leave_cup(career,aim_cup_id):
@@ -7358,6 +7399,8 @@ func _dm_wait_step() -> bool:
 	return not dm_stop and not close_requested
 
 func _dm_enter(pro: bool = false) -> void:
+	if clock_step_active:
+		if not await _await_idle_clock_boundary(): return
 	if not startup_complete or match_busy or activity_busy or planner_running or not DM.reason(career).is_empty():
 		return
 	DM.sync(career,DM.stamp(career),party_ids)

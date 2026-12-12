@@ -589,6 +589,14 @@ static func advance(c: Dictionary,day: int,allow_human: bool,tree: SceneTree=nul
 			var members:=lineup(c,t,day,live,minute) if not includes or allow_human else []
 			if members.size()!=5: blocked=true
 			lineups.append(members)
+		# A malformed roster or alias must not occupy two seats. Check actual
+		# physical owners, not just the planned account strings.
+		var physical: Dictionary={}
+		for members in lineups:
+			for member in members:
+				var owner_id:=A.owner_id(str(member.get("id","")))
+				if owner_id.is_empty() or physical.has(owner_id): blocked=true
+				physical[owner_id]=true
 		if blocked:
 			await _flush_scrims(c,p,pending,queued,day,minute,tree)
 			reserved_ids.clear()
