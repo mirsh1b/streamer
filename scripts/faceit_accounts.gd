@@ -11,7 +11,7 @@ const UIDMigration = preload("res://scripts/identity_uid_migration.gd")
 const AltPolicy = preload("res://scripts/npc_alt_policy.gd")
 const LinkConsent = preload("res://scripts/link_faceit_connections.gd")
 const REGISTRATION_FEE := Registration.FEE
-const LIMIT := 3
+const LIMIT := AccountMarket.ACCOUNT_LIMIT
 const START_ELO := 650
 const AVATAR_CHOICES := 30
 const NPC_INITIAL := 24
@@ -239,11 +239,46 @@ static func can_afford_registration(c: Dictionary) -> bool:
 static func reserved_slots(c: Dictionary) -> int:
 	return 1 if c.get("darknet_service",{}).get("npc_clients",{}).has("you") else 0
 
-static func create(c: Dictionary, raw: String) -> bool:
+static func free_slots(c: Dictionary) -> int:
+	return maxi(0,LIMIT-state(c)["own"].size()-reserved_slots(c))
+
+# Display positions are local to the holder. Never derive UIDs or alt serials
+# from a reusable position. Older saves use main first, then natural serial order.
+const RESERVED := "@return"
+static func picker_slots(c: Dictionary, remember := false) -> Array[String]:
+	var own: Dictionary = state(c)["own"]
+	var slots: Array[String] = []
+	slots.resize(LIMIT)
+	slots.fill("")
+	var pending: Array[String] = []
+	if reserved_slots(c)>0:
+		var service: Dictionary = c["darknet_service"]
+		var job: Dictionary = service.get("npc_active",{}).get(service["npc_clients"]["you"],{})
+		var pos := int(job.get("return_meta",{}).get("picker_slot",LIMIT))
+		slots[clampi(pos,1,LIMIT)-1] = RESERVED
+	for key in own:
+		var index := int(own[key].get("picker_slot",0))-1
+		if index>=0 and index<LIMIT and slots[index].is_empty():
+			slots[index] = key
+		else:
+			pending.append(key)
+	pending.sort_custom(func(a: String,b: String):
+		if a=="main" or b=="main": return a=="main" and b!="main"
+		return a.naturalcasecmp_to(b)<0)
+	for key in pending:
+		var index := slots.find("")
+		if index<0: break
+		slots[index] = key
+		if remember: own[key]["picker_slot"] = index+1
+	return slots
+
+static func create(c: Dictionary, raw: String, position := 0) -> bool:
 	var s := state(c)
-	var reserved := reserved_slots(c)
-	if session_busy(c) or s["own"].size() >= LIMIT-reserved or not valid_name(c, raw) or not Registration.can_pay(c):
+	if session_busy(c) or free_slots(c)==0 or not valid_name(c, raw) or not Registration.can_pay(c):
 		return false
+	var slots := picker_slots(c)
+	if position==0: position = slots.find("")+1
+	if position<1 or position>LIMIT or not slots[position-1].is_empty(): return false
 	var serial := maxi(1, int(s.get("next_alt_serial", 1)))
 	var id := "alt_%d" % serial
 	while s["own"].has(id):
@@ -252,9 +287,10 @@ static func create(c: Dictionary, raw: String) -> bool:
 	# All checks precede the debit; insertion and switch are synchronous.
 	if not Registration.charge(c, s):
 		return false
+	picker_slots(c,true)
 	s["next_alt_serial"] = serial + 1
 	var had_account: bool = s["own"].has(str(s["active"]))
-	s["own"][id] = {"account_uid": "faceit_you_" + id, "owner": "you", "name": raw.strip_edges(), "created": int(c.get("day", 1)), "data": _fresh()}
+	s["own"][id] = {"picker_slot":position, "account_uid": "faceit_you_" + id, "owner": "you", "name": raw.strip_edges(), "created": int(c.get("day", 1)), "data": _fresh()}
 	# No active account exists to snapshot after the last account was lost.
 	# Install the fresh data directly before state() can repair the selection.
 	if not had_account:
@@ -310,7 +346,7 @@ static func delete_owned(c: Dictionary, id: String, pin: String = "") -> bool:
 		return false
 	var account: Dictionary = s["own"][id]
 	if not LinkConsent.can_delete_own_account(c,id): return false
-	if bool(account.get("locked", false)):
+	if bool(account.get("locked", false)) or bool(account.get("darknet_contract",false)):
 		return false
 	var digest := str(account.get("pin_digest", ""))
 	if not digest.is_empty() and _pin_hash(str(account.get("pin_salt", "")), pin) != digest:
@@ -321,6 +357,7 @@ static func delete_owned(c: Dictionary, id: String, pin: String = "") -> bool:
 	if listings.has(uid) and str(listings[uid].get("seller", "")) == "you":
 		listings.erase(uid)
 	LinkConsent.cancel_pending(c,"you",id,uid)
+	picker_slots(c,true)
 	s["own"].erase(id)
 	if str(s["active"]) == id:
 		s["active"] = ""
@@ -339,7 +376,7 @@ static func delete_owned(c: Dictionary, id: String, pin: String = "") -> bool:
 # Transaction boundary for UI entry points. Only account-local state and the
 # wallet are copied, not the NPC world. The disk writer receives the proposed
 # career; failed writes or rejected credentials leave the live session intact.
-static func transition(c: Dictionary, action: String, value: String, pin: String, persist: Callable) -> String:
+static func transition(c: Dictionary, action: String, value: String, pin: String, persist: Callable, position := 0) -> String:
 	if session_busy(c):
 		return "BUSY"
 	if not persist.is_valid():
@@ -358,7 +395,7 @@ static func transition(c: Dictionary, action: String, value: String, pin: String
 	var accepted := false
 	match action:
 		"create":
-			accepted = create(staged, value)
+			accepted = create(staged, value, position)
 		"switch":
 			accepted = sign_in(staged, value, pin)
 		"rename":
@@ -456,7 +493,7 @@ static func _create_npc(c: Dictionary, p: Dictionary, rng: RandomNumberGenerator
 	var s := state(c)
 	var existing := aliases_for(c, str(p["id"]))
 	if bool(p.get("faceit_no_account",false)): return false
-	if existing.size() >= 2 or s["npc"].size() >= NPC_LIMIT:
+	if existing.size() >= LIMIT - 1 or s["npc"].size() >= NPC_LIMIT:
 		return false
 	var owner_key := str(p["id"])
 	var services: Dictionary=c.get("darknet_service",{})
@@ -493,7 +530,7 @@ static func _create_npc(c: Dictionary, p: Dictionary, rng: RandomNumberGenerator
 
 static func _candidates(c: Dictionary) -> Array:
 	return c.get("faceit_players", []).filter(func(p: Dictionary) -> bool:
-		return not bool(p.get("faceit_no_account",false)) and not Special.is_identity(str(p["id"])) and int(p["elo"]) >= 1750 and float(p["skill"]) >= 55.0 and not bool(p.get("account_buyer", false)) and aliases_for(c, str(p["id"])).size() < 2)
+		return not bool(p.get("faceit_no_account",false)) and not Special.is_identity(str(p["id"])) and int(p["elo"]) >= 1750 and float(p["skill"]) >= 55.0 and not bool(p.get("account_buyer", false)) and aliases_for(c, str(p["id"])).size() < LIMIT - 1)
 
 static func ensure_npcs(c: Dictionary) -> void:
 	var s := state(c)

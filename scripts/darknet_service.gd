@@ -57,10 +57,9 @@ static func player_claimed_elo(c: Dictionary) -> int:
 
 static func player_can_register(c: Dictionary) -> bool:
 	var s := state(c)
-	var accounts := Accounts.state(c)
 	if not Accounts.has_account(c) or not Accounts.signed_in(c): return false
 	if Accounts.session_busy(c) or Moderation.banned(c, "you") or player_tier(c) == "T1": return false
-	if accounts["own"].size() >= Accounts.LIMIT or not s["active"].is_empty() or s["npc_helpers"].has("you"): return false
+	if Accounts.free_slots(c)==0 or not s["active"].is_empty() or s["npc_helpers"].has("you"): return false
 	return true
 
 static func player_can_work(c: Dictionary) -> bool:
@@ -630,7 +629,7 @@ static func add_helper(c: Dictionary,id: String) -> bool:
 static func accept(c: Dictionary, token: String, agreed_price: int=-1, agreed_due: int=-1, flexible: bool=false) -> bool:
 	var s := state(c)
 	var ac := Accounts.state(c)
-	if player_tier(c)=="T1" or not customer_order(c).is_empty() or not s["active"].is_empty() or Accounts.session_busy(c) or Moderation.banned(c,"you") or ac["own"].is_empty() or ac["own"].size()>=Accounts.LIMIT: return false
+	if player_tier(c)=="T1" or not customer_order(c).is_empty() or not s["active"].is_empty() or Accounts.session_busy(c) or Moderation.banned(c,"you") or ac["own"].is_empty() or Accounts.free_slots(c)==0: return false
 	var offer := {}
 	for row in offers(c):
 		if row["id"]==token: offer=row; break
@@ -1095,6 +1094,7 @@ static func accept_npc(c: Dictionary,offer: Dictionary,executor: String,day: int
 	var capacity_curve:=npc_capacity(c,person,day,28,Terms.distance(offer))
 	var return_meta: Dictionary={}
 	if client=="you":
+		Accounts.picker_slots(c,true)
 		return_meta=Accounts.state(c)["own"][a["slot"]].duplicate(true)
 		return_meta.erase("data")
 		LinkConsent.strip_account_consent(return_meta)

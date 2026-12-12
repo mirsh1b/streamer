@@ -342,26 +342,23 @@ static func _picker_account(ui, parent: Control, state: Dictionary, key: String,
 static func _picker_register(ui, parent: Control, state: Dictionary, confirmed: bool, busy: bool) -> void:
 	var c: Dictionary = ui.career
 	var reserved := Accounts.reserved_slots(c)
-	var free := maxi(0,Accounts.LIMIT-state.own.size()-reserved)
+	var free := Accounts.free_slots(c)
 	var balance := int(c.get("pro_career",{}).get("balance",0))
 	var fee := Accounts.REGISTRATION_FEE
 	var rename_allowed := confirmed and Accounts.active_id(c)=="main" and int(c["matches"])==0 and not bool(state.own.main.get("locked",false))
+	var working: bool = not c.get("darknet_service",{}).get("active",{}).is_empty()
+	var notice := "Буст в работе. Заверши его, чтобы взять следующий заказ."
 	if state.own.size() >= Accounts.LIMIT and not rename_allowed:
-		var full := _picker_panel(parent,false,18)
+		var full := _picker_box(_picker_panel(parent,false,18),6)
 		line(ui,full,"Все слоты заняты   ·   %d из %d" % [state.own.size(),Accounts.LIMIT],18,MUTED,true)
+		if working: line(ui,full,notice,17,Color("#ebbf61"))
 		return
 	var frame := _picker_panel(parent,false,32)
 	frame.name = "FaceitRegistrationPanel"
 	var box := _picker_box(frame,16)
-	line(ui,box,"Новый аккаунт",32,WHITE,true)
+	line(ui,box,"Новый аккаунт",30,WHITE,true).name = "FaceitRegisterTitle"
 	line(ui,box,"Свободно слотов · %d из %d" % [free,Accounts.LIMIT],19,MUTED)
-	var slots := _picker_box(box,8,true)
-	for i in Accounts.LIMIT:
-		var segment := ColorRect.new()
-		segment.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		segment.custom_minimum_size.y = 6
-		segment.color = ORANGE if i < state.own.size() else (Color("#ebbf61") if i < state.own.size()+reserved else Color("#414550"))
-		slots.add_child(segment)
+	if working: line(ui,box,notice,17,Color("#ebbf61"))
 	if reserved: line(ui,box,"Один слот зарезервирован для возврата аккаунта с бустинга.",17,Color("#ebbf61"))
 	for pair in [["Баланс",balance],["Стоимость регистрации",fee]]:
 		var row := _picker_box(box,10,true)
@@ -402,6 +399,12 @@ static func _picker_register(ui, parent: Control, state: Dictionary, confirmed: 
 		rename.disabled = busy
 		box.add_child(rename)
 
+static func _picker_tab(ui, button: Button, selected: bool) -> void:
+	var style: StyleBoxFlat = ui._make_style(Color("#35231c") if selected else Palette.FACEIT_RAISED,ORANGE if selected else Palette.FACEIT_LINE,8)
+	if selected: style.border_width_bottom = 3
+	button.add_theme_stylebox_override("normal",style)
+	button.add_theme_color_override("font_color",Color("#ff945b") if selected else WHITE)
+
 static func accounts(ui) -> void:
 	var c: Dictionary = ui.career
 	var state := Accounts.state(c)
@@ -424,41 +427,87 @@ static func accounts(ui) -> void:
 	outer.add_child(inset)
 	var side := maxi(18,int((width-(1050 if state.own.is_empty() else 1660))/2))
 	for edge in ["left","right"]: inset.add_theme_constant_override("margin_"+edge,side)
-	var compact: bool = confirmed or state.own.size() >= Accounts.LIMIT
-	for edge in ["top","bottom"]: inset.add_theme_constant_override("margin_"+edge,22 if compact else 58)
-	var card := _picker_box(inset,18 if compact else 26)
+	var compact: bool = confirmed or width<1500
+	for edge in ["top","bottom"]: inset.add_theme_constant_override("margin_"+edge,16 if compact else 24)
+	var card := _picker_box(inset,12 if compact else 17)
 	card.alignment = BoxContainer.ALIGNMENT_CENTER
 	var title := _picker_box(card,8)
 	title.name = "FaceitPortalBanner" if not confirmed else "FaceitPickerTitle"
 	line(ui,title,"СОРЕВНОВАТЕЛЬНЫЙ РЕЖИМ   /   5 × 5",17,ORANGE,true)
-	line(ui,title,"Мои аккаунты" if confirmed else "Выбери аккаунт",44 if confirmed else 60,WHITE,true)
+	line(ui,title,"Мои аккаунты" if confirmed else "Выбери аккаунт",38 if compact else 48,WHITE,true)
 	if not confirmed:
 		line(ui,title,"Войди в существующий аккаунт или создай новый для этой карьеры." if not state.own.is_empty() else "Создай аккаунт или приобрети его на игровой площадке.",22,Color("#c1c5ce"))
 	if not ui.social_notice.is_empty(): line(ui,card,str(ui.social_notice),18,ORANGE,true)
-	var ranked: Array = state.own.keys()
-	ranked.sort_custom(func(a,b):
-		var ea := int(Accounts.value(c,str(a),"elo",650))
-		var eb := int(Accounts.value(c,str(b),"elo",650))
-		return ea>eb if ea!=eb else str(a)<str(b))
+	var slots := Accounts.picker_slots(c,true)
 	var available := width-2*side-60
-	var large := ranked.size()==1 and available>=1190
-	var columns := 3 if available>=1370 else (2 if available>=900 else 1)
-	var grid: Container
-	if large:
-		grid = _picker_box(card,26,true)
-	else:
-		var tiles := GridContainer.new()
-		tiles.columns = mini(columns,ranked.size()+1)
-		tiles.add_theme_constant_override("h_separation",24)
-		tiles.add_theme_constant_override("v_separation",22)
-		card.add_child(tiles)
-		grid = tiles
-	for key in ranked:
-		_picker_account(ui,grid,state,str(key),large,key==ranked[0],confirmed,busy)
-	if large: grid.get_child(0).size_flags_stretch_ratio = 1.65
-	var register_parent: Control = card if ranked.size()>=columns or ranked.is_empty() else grid
-	if ranked.is_empty(): grid.hide()
-	_picker_register(ui,register_parent,state,confirmed,busy)
+	var tabs := GridContainer.new()
+	tabs.name = "FaceitSlotSelector"
+	tabs.columns = Accounts.LIMIT if available>=1030 else (3 if available>=640 else 2)
+	tabs.add_theme_constant_override("h_separation",12)
+	tabs.add_theme_constant_override("v_separation",10)
+	card.add_child(tabs)
+	var large := available>=1190
+	var content := _picker_box(card,24,available>=900)
+	var details := _picker_box(content,0)
+	details.size_flags_stretch_ratio = 1.65 if large else 1.0
+	details.visible = not state.own.is_empty()
+	var cards := {}
+	for key in state.own:
+		_picker_account(ui,details,state,key,large,true,confirmed,busy)
+		cards[key] = details.get_child(-1)
+		cards[key].visible = false
+	var current := str(state.active)
+	if not cards.has(current) and not cards.is_empty(): current = str(cards.keys()[0])
+	if cards.has(current): cards[current].visible = true
+	var full: bool = state.own.size()>=Accounts.LIMIT
+	_picker_register(ui,card if full else content,state,confirmed,busy)
+	var entry := card.find_child("FaceitRegistrationName",true,false) as LineEdit
+	var heading := card.find_child("FaceitRegisterTitle",true,false) as Label
+	var first_free := slots.find("")
+	if entry and first_free>=0:
+		entry.set_meta("picker_slot",first_free+1)
+		heading.text = "Новый аккаунт · слот %d" % (first_free+1)
+	for index in slots.size():
+		var key := slots[index]
+		var position := index+1
+		var reserved := key==Accounts.RESERVED
+		var caption := "Свободно"
+		var subtitle := "+ Создать"
+		if reserved:
+			caption = "На бусте"
+			subtitle = "Резерв возврата"
+		elif not key.is_empty():
+			var account: Dictionary = state.own[key]
+			caption = str(account.name)
+			var lot: Dictionary = c.get("darknet_market",{}).get("listings",{}).get(str(account.get("account_uid","")),{})
+			var kind := "Основной" if key=="main" else "Личный"
+			if account.get("locked",false) or account.get("darknet_contract",false): kind = "Буст"
+			elif lot.get("seller","")=="you": kind = "На продаже"
+			elif key==state.active and confirmed: kind = "В сети"
+			subtitle = "%s  ·  %d ELO" % [kind,Accounts.value(c,key,"elo",650)]
+		var button := Button.new()
+		button.name = "FaceitPick%d" % position
+		button.text = "%02d   %s\n%s" % [position,caption,subtitle]
+		button.tooltip_text = button.text
+		button.clip_text = true
+		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.disabled = reserved
+		decorate_button(ui,button,false)
+		button.custom_minimum_size.y = 76
+		button.add_theme_font_size_override("font_size",18)
+		if reserved: button.add_theme_color_override("font_disabled_color",Color("#ebbf61"))
+		tabs.add_child(button)
+		_picker_tab(ui,button,index==first_free if cards.is_empty() else key==current)
+		button.pressed.connect(func():
+			for item in tabs.get_children(): _picker_tab(ui,item,item==button)
+			if key.is_empty():
+				entry.set_meta("picker_slot",position)
+				heading.text = "Новый аккаунт · слот %d" % position
+				if entry.is_visible_in_tree(): entry.grab_focus()
+			elif cards.has(key):
+				for id in cards: cards[id].visible = id==key
+		)
 	line(ui,card,"Игровые аккаунты действуют только в этой карьере. Пароль от настоящего FACEIT не нужен.",17,MUTED)
 	if confirmed:
 		var security := panel(ui,card,"ЛОКАЛЬНЫЙ PIN")

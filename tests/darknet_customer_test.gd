@@ -52,6 +52,17 @@ func _initialize()->void:
 	assert(Service.customer_order(c).get("helper","").is_empty())
 	assert(not Accounts.has_account(c))
 	var active:=Service.customer_order(c)
+	assert(Accounts.picker_slots(c)[0]==Accounts.RESERVED)
+	var filled: Dictionary=JSON.parse_string(JSON.stringify(c))
+	filled.pro_career.balance=600
+	assert(not Accounts.create(filled,"Reserved",1))
+	for position in [5,3,2,4]:
+		assert(Accounts.create(filled,"Spare%d"%position,position))
+	assert(Accounts.free_slots(filled)==0 and not Accounts.create(filled,"Overflow"))
+	assert(filled.pro_career.balance==200)
+	assert(Service.close_npc(filled,executor,1,true))
+	assert(Accounts.picker_slots(filled)==["main","alt_3","alt_2","alt_4","alt_1"])
+	assert(Trade.slot_uid(filled,"you","main")==uid)
 	assert(c["pro_career"]["balance"]==200-int(active["escrow"]))
 	assert(int(active["escrow"])<=int(offer["escrow"]))
 	var record:=Accounts.alias_record(c,str(active["slot"]))

@@ -3629,14 +3629,14 @@ static func accounts(ui, parent: Control) -> void:
 		button.disabled = active or ui.match_busy or ui.activity_busy or ui.room_open
 		row.add_child(button)
 	var can_rename := Accounts.active_id(ui.career) == "main" and int(ui.career["matches"]) == 0
-	if state["own"].size() < Accounts.LIMIT or can_rename:
+	if Accounts.free_slots(ui.career)>0 or can_rename:
 		var entry := LineEdit.new()
 		entry.placeholder_text = ui._t("FACEIT nickname")
 		entry.max_length = 20
 		card.add_child(entry)
 		var actions := HFlowContainer.new()
 		card.add_child(actions)
-		if state["own"].size() < Accounts.LIMIT:
+		if Accounts.free_slots(ui.career)>0:
 			var create: Button = ui._button("СОЗДАТЬ АККАУНТ · $100", func(): ui._account_action("create", entry.text), true)
 			create.disabled = ui.match_busy or ui.activity_busy or ui.room_open or not Accounts.can_afford_registration(ui.career)
 			actions.add_child(create)

@@ -218,6 +218,7 @@ static func _take(c: Dictionary, owner: String, a: Dictionary, day: int) -> void
 		a["avatar_choice"]=int(account.get("avatar_choice",-1))
 		var portraits=load("res://scripts/player_portraits.gd")
 		a["avatar_portrait"]=int(account.get("avatar_portrait",portraits.choice(c) if not account.has("avatar_seed") and int(a["avatar_choice"])<0 else -1))
+		Accounts.picker_slots(c,true)
 		s["own"].erase(slot)
 		if s["active"]==slot:
 			s["active"]=""
@@ -289,7 +290,8 @@ static func _give(c: Dictionary, owner: String, a: Dictionary) -> void:
 			slot="alt_%d"%serial
 		s["next_alt_serial"]=serial+1
 		var empty: bool=s["own"].is_empty()
-		s["own"][slot]={"owner":"you","account_uid":a["uid"],"name":a["name"],"created":a["created"],"avatar_seed":str(a.get("avatar_seed",a["uid"])),"avatar_choice":int(a.get("avatar_choice",-1)),"avatar_portrait":int(a.get("avatar_portrait",-1)),"data":a["data"].duplicate(true)}
+		var position := Accounts.picker_slots(c,true).find("")+1
+		s["own"][slot]={"picker_slot":position,"owner":"you","account_uid":a["uid"],"name":a["name"],"created":a["created"],"avatar_seed":str(a.get("avatar_seed",a["uid"])),"avatar_choice":int(a.get("avatar_choice",-1)),"avatar_portrait":int(a.get("avatar_portrait",-1)),"data":a["data"].duplicate(true)}
 		move_account_graph(c,a,"you:"+slot)
 		if empty:
 			var data:=Accounts._fresh()
@@ -329,7 +331,8 @@ static func can_purchase(c: Dictionary,buyer: String,uid: String,day: int,expect
 	var a:=find(c,seller,uid)
 	if a.is_empty() or a["locked"] or not can_transfer(c,seller,a): return false
 	if Registration.wallet(c,seller).is_empty() or Registration.wallet(c,buyer).is_empty(): return false
-	return Pricing.can_buy(c,buyer,price,inventory(c,buyer).size())
+	var reserved := Accounts.reserved_slots(c) if buyer=="you" else 0
+	return Pricing.can_buy(c,buyer,price,inventory(c,buyer).size()+reserved)
 
 # A reused NPC primary slot must not resolve an old account's inbox or
 # friendship to the new account. Preserve old records as historical data.
@@ -449,6 +452,7 @@ static func action(c: Dictionary,kind: String,uid: String,price: int,persist: Ca
 
 static func register_npc(c: Dictionary,p: Dictionary,day: int) -> bool:
 	var owner:=str(p["id"])
+	if Accounts.aliases_for(c,owner).size()>=Accounts.LIMIT: return false
 	if not bool(p.get("faceit_no_account",false)) or not eligible(c,owner,day) or busy(c,owner) or int(Pricing.funds(c,owner)["available"])<Registration.FEE: return false
 	var s:=Accounts.state(c)
 	var serials: Dictionary=s["next_npc_serial"]

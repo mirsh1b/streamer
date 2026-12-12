@@ -3,6 +3,7 @@ extends RefCounted
 const RATINGS := [400,500,1000,1500,2000,2500,3000,3500,4000,4500]
 const PRICES := [20,90,250,700,1800,4500,10000,25000,60000,150000]
 const REGISTRATION := 100
+const ACCOUNT_LIMIT := 5
 
 static func base_price(elo: int) -> int:
 	if elo <= RATINGS[0]: return PRICES[0]
@@ -53,7 +54,7 @@ static func funds(c: Dictionary, owner: String) -> Dictionary:
 	return {"balance":balance,"reserve":reserve,"available":maxi(0,balance-reserve),"style":str(f.get("style","BALANCED"))}
 
 static func can_buy(c: Dictionary, owner: String, price: int, account_count: int) -> bool:
-	return price>0 and account_count>=0 and account_count<3 and int(funds(c,owner)["available"])>=price
+	return price>0 and account_count>=0 and account_count<ACCOUNT_LIMIT and int(funds(c,owner)["available"])>=price
 
 static func intent(p: Dictionary, wallet: Dictionary, owned: Array, day: int) -> Dictionary:
 	var count := owned.size()
@@ -89,9 +90,9 @@ static func intent(p: Dictionary, wallet: Dictionary, owned: Array, day: int) ->
 				ask=value
 		if not cheapest.is_empty(): return {"kind":"SELL","account_id":str(cheapest.get("id","")),"ask":ask,"reentry_cost":REGISTRATION if count==1 else 0}
 	var skill := float(p.get("skill",34.0))
-	if count<3 and available>=100 and roll>=900 and roll<950 and style in ["TRADER","GRINDER","COLLECTOR"]:
+	if count<ACCOUNT_LIMIT and available>=100 and roll>=900 and roll<950 and style in ["TRADER","GRINDER","COLLECTOR"]:
 		return {"kind":"BUY","budget":mini(available,200),"target_elo":500+50*(roll%5),"max_gap":150}
-	if count<3 and available>=250 and roll>=950 and style in ["SPENDER","TRADER","COLLECTOR","GRINDER"]:
+	if count<ACCOUNT_LIMIT and available>=250 and roll>=950 and style in ["SPENDER","TRADER","COLLECTOR","GRINDER"]:
 		return {"kind":"BUY","budget":mini(available,roundi(available*0.65)),"target_elo":clampi(roundi(650+skill*25),650,4000)}
 	if available>=20 and roll>=985 and style in ["SPENDER","GRINDER"]:
 		return {"kind":"BOOST","account_id":str(owned[0].get("id","")),"budget":mini(available,roundi(available*0.10))}

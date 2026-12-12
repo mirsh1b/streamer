@@ -47,7 +47,15 @@ func _initialize()->void:
 		assert(Trade.find(c,"you",uid)["locked"])
 		assert(not Trade.publish(c,"you",uid,1,1,true))
 		assert(not Service.action(c,"claim","",_persist))
+		var running := JSON.stringify(c)
 		assert(not Service.action(c,"accept",job["id"],_persist))
+		var attempted_other := false
+		for alternative in jobs:
+			if alternative["client"]!=client:
+				attempted_other = true
+				assert(not Service.action(c,"accept",alternative["id"],_persist))
+				break
+		assert(attempted_other and JSON.stringify(c)==running)
 		assert(not Accounts.set_local_pin(c,"","1234"))
 		assert(not Accounts.set_avatar(c,0))
 		# Changing raw Elo without a settled ranked result cannot earn money.

@@ -58,10 +58,18 @@ func _run() -> void:
 	c.pro_career.balance=500
 	s.own["alt_1"]={"name":"Trader","account_uid":"sell","data":Accounts._fresh(),"created":1,"pin_digest":"test"}
 	s.own.alt_1.data.faceit_history = [{"kills":14,"deaths":7,"rounds":14,"damage":980,"won":false,"headshots":7,"rating":1.01}]
+	for n in [3,4]:
+		s.own["alt_%d"%n]={"name":"Player%d"%n,"account_uid":"owned%d"%n,"data":Accounts._fresh(),"created":1}
 	c.darknet_market={"listings":{"sell":{"seller":"you","price":1500}}}
 	c.darknet_service={"npc_clients":{"you":"npc_0994"}}
 	game._show_page("FACEIT")
 	await check_layout(game,"reserved")
+	assert(game.find_child("FaceitPick5",true,false).disabled)
+	assert(Accounts.free_slots(c)==0)
+	game.find_child("FaceitPick2",true,false).pressed.emit()
+	assert(game.find_child("FaceitSlot_alt_1",true,false).is_visible_in_tree())
+	assert(not game.find_child("FaceitSlot_main",true,false).is_visible_in_tree())
+	assert(Accounts.active_id(c)=="main")
 	assert(game.find_child("FaceitRegisterAccount",true,false).disabled)
 	assert(not Accounts.create(c,"ReservedQA") and c.pro_career.balance==500)
 	var protected_slot = game.find_child("FaceitSlot_alt_1",true,false)
@@ -79,8 +87,17 @@ func _run() -> void:
 	c.darknet_service.npc_clients.clear()
 	s.own["alt_2"]={"name":"Temporary","account_uid":"loan","data":Accounts._fresh(),"created":1,"locked":true,"darknet_contract":true}
 	s.own.alt_2.data.elo=4201
+	c.darknet_service.active={"kind":"BOOST","slot":"alt_2","uid":"loan"}
 	game._show_page("FACEIT")
 	await check_layout(game,"full")
+	assert(s.own.size()==5 and not Accounts.create(c,"SixthQA"))
+	for n in range(1,6):
+		game.find_child("FaceitPick%d"%n,true,false).pressed.emit()
+		assert(game.find_child("FaceitSlot_"+Accounts.picker_slots(c)[n-1],true,false).is_visible_in_tree())
+	await check_layout(game,"boost")
+	root.size=Vector2i(1280,720)
+	await check_layout(game,"boost720")
+	game.find_child("FaceitPick2",true,false).pressed.emit()
 	assert(game.find_child("FaceitRecent_alt_2",true,false).find_child("Sample",true,false).text=="0 / 20")
 	assert(game.find_child("FaceitDelete_alt_2",true,false).disabled)
 	assert(not game.find_child("FaceitLogin_alt_2",true,false).disabled)
@@ -92,6 +109,9 @@ func _run() -> void:
 	game._show_page("FACEIT")
 	assert(game.find_child("FaceitLogin_main",true,false).disabled)
 	game.match_busy=false
+	c.darknet_service.active.clear()
+	s.own.erase("alt_3")
+	s.own.erase("alt_4")
 	s.own.erase("alt_2")
 	s.own.erase("alt_1")
 	game._show_page("FACEIT")
@@ -115,11 +135,13 @@ func _run() -> void:
 	await check_layout(game,"empty")
 	assert(s.own.is_empty() and not game.find_child("FaceitLogin_main",true,false))
 	var cash = c.pro_career.balance
+	game.find_child("FaceitPick5",true,false).pressed.emit()
 	game.find_child("FaceitRegistrationName",true,false).text="FreshQA256"
 	game.find_child("FaceitRegisterAccount",true,false).pressed.emit()
 	for i in 12: await process_frame
 	assert(Accounts.signed_in(c) and Accounts.state(c).own.size()==1)
 	assert(Accounts.nickname(c)=="FreshQA256" and c.pro_career.balance==cash-100)
+	assert(Accounts.picker_slots(c)[4]==Accounts.active_id(c))
 	print("PASS picker states and paid reentry")
 	game.queue_free()
 	await process_frame

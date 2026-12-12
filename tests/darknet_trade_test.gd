@@ -95,6 +95,12 @@ func _initialize()->void:
 	assert(Trade.inventory(c,"npc_0994").size()==3)
 	assert(not Trade.can_purchase(c,"npc_0994","missing",22))
 	assert(Accounts.create(c,"QA_return"))
+	for n in [4,5]:
+		var sold:=Trade.slot_uid(c,"you",Accounts.active_id(c))
+		assert(Trade.publish(c,"you",sold,1,22,true))
+		assert(Trade.purchase(c,"npc_0994",sold,22))
+		assert(Trade.inventory(c,"npc_0994").size()==n)
+		assert(Accounts.create(c,"QA_return%d"%n))
 	var replacement:=Trade.slot_uid(c,"you",Accounts.active_id(c))
 	assert(Trade.publish(c,"you",replacement,1,22,true))
 	assert(not Trade.purchase(c,"npc_0994",replacement,22))

@@ -6335,11 +6335,11 @@ func _faceit_account_busy() -> bool:
 	return match_busy or activity_busy or room_open or role_selecting or planner_running or dm_waiting or FaceitAccounts.session_busy(career)
 
 
-func _faceit_transition(action: String, value: String = "", pin: String = "") -> void:
+func _faceit_transition(action: String, value: String = "", pin: String = "", position := 0) -> void:
 	if _faceit_account_busy():
 		return
 	var deleting_active := action == "delete" and FaceitAccounts.active_id(career) == value
-	var status := FaceitAccounts.transition(career, action, value, pin, Callable(SaveManager, "stage_career"))
+	var status := FaceitAccounts.transition(career, action, value, pin, Callable(SaveManager, "stage_career"), position)
 	if status == "OK":
 		if action == "delete":
 			var notice := FaceitPortal.words(self,"Account permanently deleted.","Аккаунт удалён.")
@@ -6409,7 +6409,7 @@ func _faceit_delete_input(id: String) -> void:
 
 func _faceit_create_input(entry: LineEdit) -> void:
 	if is_instance_valid(entry):
-		_faceit_transition("create", entry.text)
+		_faceit_transition("create", entry.text, "", int(entry.get_meta("picker_slot",0)))
 
 
 func _faceit_rename_input(entry: LineEdit) -> void:
