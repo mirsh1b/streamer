@@ -271,6 +271,11 @@ static func party(ui, card: Control) -> void:
 		captain_status.name="NpcPartyCaptainStatus"
 		captain_status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		intro.add_child(captain_status)
+		var events: Array=ui.npc_party_host.get("events",[])
+		if not events.is_empty():
+			var last_message: Label=ui._label(str(events[-1]),13,MUTED,false)
+			last_message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+			intro.add_child(last_message)
 		var leave: Button=ui._button("Покинуть пати",Callable(ui,"_leave_npc_host_party"),false)
 		leave.disabled=ui.match_busy or ui.activity_busy
 		header.add_child(leave)

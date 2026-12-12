@@ -858,7 +858,7 @@ static func tick_dialogue(c: Dictionary,party: Array = []) -> bool:
 		if not Dialogue.can_write(s,id) or _blocked(s,id) or contact_profile(c,id).is_empty() or bool(Accounts.owner(c,id).get("faceit_no_account",false)): return {}
 		return inbox_context(c,s,id))
 
-static func send_message(c: Dictionary,id: String,value: String,party: Array = []) -> bool:
+static func send_message(c: Dictionary,id: String,value: String,party: Array = [],npc_led: bool=false) -> bool:
 	if value.strip_edges().is_empty() or not can_message(c,id):
 		return false
 	var status := presence(c,id,party)
@@ -868,7 +868,7 @@ static func send_message(c: Dictionary,id: String,value: String,party: Array = [
 	var action := {}
 	if Dialogue.can_chat_action(c,s,id,status,context) and Dialogue.Chat.topic(value) not in ["INSULT","APOLOGY"]:
 		if Dialogue.Chat.Situations.party_intent(value):
-			action = {"type":"PARTY","result":chat_party(c,id,party)}
+			action = {"type":"PARTY","result":"Ты не капитан этой пати." if npc_led else chat_party(c,id,party)}
 		elif Dialogue.Chat.Situations.friend_intent(value):
 			action = {"type":"FRIEND","result":request_friend(c,id)}
 	var sent := Dialogue.send_text(c,s,id,value,status,presence_detail(c,id,status),float(context["authority"]),action,context)
@@ -1044,6 +1044,9 @@ static func join_party_reason(c: Dictionary, members: Array,public_lfg: bool = f
 		if members.size() not in [1,2] or SharedQueue.LFG.members(c,str(members[0]))!=members: return "NO AVAILABLE NPC PARTY"
 		var target_reason := SharedQueue.LFG.join_target_reason(c,members)
 		if not target_reason.is_empty(): return target_reason
+		for id in members:
+			var review: Dictionary=social(c).get("npc_party_reviews",{}).get(str(id),{})
+			if Dialogue.minute(c)<int(review.get("until",0)): return "Этот игрок пока не хочет снова играть с тобой."
 		var low:=int(c.get("elo",650))
 		var high:=low
 		for raw in members:

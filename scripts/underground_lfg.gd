@@ -7,6 +7,7 @@ const Parties = preload("res://scripts/npc_parties.gd")
 const Activity = preload("res://scripts/npc_activity.gd")
 const Moderation = preload("res://scripts/faceit_moderation.gd")
 const Personality = preload("res://scripts/npc_chat_personality.gd")
+const Decisions = preload("res://scripts/npc_party_decisions.gd")
 const MAX_GROUPS := 12
 const POST_COOLDOWN := 120
 const ROLES := ["RIFLER","AWP","SUPPORT","IGL","ENTRY"]
@@ -115,9 +116,10 @@ static func refresh(c: Dictionary,entries: Dictionary,day: int,minute: int,tick:
 		var phase:=str(row["phase"])
 		if phase=="PLAYING": continue
 		if phase=="BREAK":
-			if now>=int(row.get("ready_at",0)) and members.size()==target_size(row) and members.all(func(id): return by_id.has(id)):
+			if now>=int(row.get("ready_at",0)) and members.all(func(id): return by_id.has(id)):
 				if _valid_group(members.map(func(id): return by_id[id])):
-					row["phase"]="QUEUED"
+					row["phase"]="QUEUED" if members.size()==target_size(row) else "OPEN"
+					row["posted"]=now
 					row["ready_at"]=now
 					var deadline := now+90
 					for id in members: deadline=mini(deadline,int(entries[id]["until"]))
@@ -138,7 +140,7 @@ static func refresh(c: Dictionary,entries: Dictionary,day: int,minute: int,tick:
 		var best_score: float=-INF
 		for raw in by_id:
 			var id:=str(raw)
-			if taken.has(id) or s["cooldown"].has(id) or int(targets[id])!=target_size(row): continue
+			if taken.has(id) or s["cooldown"].has(id) or id in row.get("excluded",[]) or int(targets[id])!=target_size(row): continue
 			var p: Dictionary=by_id[id]
 			if not compatible_elo(int(leader["elo"]),int(p["elo"])) or not Parties.compatible(leader,p) or not Parties.compatible(p,leader): continue
 			if not Parties.reputation_willing(leader,p,day,tick) or not Parties.reputation_willing(p,leader,day,tick): continue
@@ -299,7 +301,7 @@ static func claim(c: Dictionary,lobby: Dictionary) -> void:
 				row["until"]=int(c.get("day",1)-1)*1440+int(c.get("calendar",{}).get("minute",0))+360
 				break
 
-static func finish(c: Dictionary,lobby: Dictionary,won: bool,by_id: Dictionary) -> void:
+static func finish(c: Dictionary,lobby: Dictionary,won: bool,by_id: Dictionary,board: Array=[]) -> void:
 	var s:=state(c)
 	var now:=(int(c.get("day",1))-1)*1440+int(c.get("calendar",{}).get("minute",0))
 	var ours:=Parties.ids(lobby.get("ours",[]))
@@ -310,16 +312,88 @@ static func finish(c: Dictionary,lobby: Dictionary,won: bool,by_id: Dictionary) 
 		if not lobby.get("party_groups",[]).any(func(group): return ids.all(func(id): return id in group)): continue
 		row["matches"]=int(row.get("matches",0))+1
 		var victory: bool = won == (ids[0] in ours)
-		var players: Array=ids.map(func(id): return by_id.get(id,{}))
-		var keep := ids.size()==target_size(row) and _valid_group(players)
+		var leader := str(ids[0])
+		var captain: Dictionary=by_id.get(leader,{})
+		if captain.is_empty() or not wants_next(captain,now,int(row["matches"]),victory):
+			_drop(s,str(key),now)
+			continue
+		var pressure: Dictionary=row.get("pressure",{})
+		var survivors: Array=[leader]
+		var match_key := "%s/%d/%d"%[key,now,row["matches"]]
+		for id in ids.slice(1):
+			var p: Dictionary=by_id.get(id,{})
+			if p.is_empty(): continue
+			var bond := Parties.bond(captain,p)
+			var decision := Decisions.review(leader,str(id),board,float(bond["trust"]),float(bond["tension"]),float(pressure.get(id,0.0)),match_key)
+			pressure[id]=decision["pressure"]
+			if decision["action"]!="KICK" and wants_next(p,now,int(row["matches"]),victory) and _valid_group([captain,p]): survivors.append(id)
+			else:
+				s["cooldown"][str(id)]=now+POST_COOLDOWN
+				if decision["action"]=="KICK":
+					var excluded: Array=row.get("excluded",[])
+					if not id in excluded: excluded.append(id)
+					row["excluded"]=excluded
+		if survivors.size()<2:
+			_drop(s,str(key),now)
+			continue
+		var players: Array=survivors.map(func(id): return by_id.get(id,{}))
+		if not _valid_group(players):
+			_drop(s,str(key),now)
+			continue
+		row["members"]=survivors
+		row["pressure"]=pressure
+		row["target"]=3 if survivors.size()==3 or Decisions.wants_expansion(captain,victory,int(row["matches"]),match_key) else 2
+		row["phase"]="BREAK"
+		row["ready_at"]=now+captain_delay(leader,now,true)
+		row["until"]=now+120
+		var roles:=ROLES.duplicate()
 		for p in players:
-			if p.is_empty(): keep=false; break
-			if not wants_next(p,now,int(row["matches"]),victory): keep=false; break
-		if keep:
-			row["phase"]="BREAK"
-			row["ready_at"]=now+captain_delay(str(ids[0]),now,true)
-			row["until"]=now+90
-		else: _drop(s,str(key),now)
+			roles.erase(str(p.get("preferred_role","RIFLER")))
+			row["ready_at"]=maxi(int(row["ready_at"]),int(Activity.ledger(p).get("until",now)))
+		if not roles.is_empty(): row["role"]=roles[posmod(match_key.hash(),roles.size())]
+
+# A human departure does not delete the NPCs' own agreement. Only retain a
+# real compatible NPC duo; they must independently return to the real queue.
+static func resume_npc_duo(c: Dictionary,ids: Array,played: int,pressure: Dictionary={}) -> void:
+	if ids.size()!=2 or ids[0]==ids[1]: return
+	var s:=state(c)
+	var taken:=locked(c)
+	if taken.has(ids[0]) or taken.has(ids[1]) or s["groups"].size()>=MAX_GROUPS: return
+	var a:=Accounts.owner(c,str(ids[0]))
+	var b:=Accounts.owner(c,str(ids[1]))
+	if not _valid_group([a,b]): return
+	var now:=_now(c)
+	var aliases:=Accounts.aliases_by_owner(c)
+	if not _available(c,a,int(c.get("day",1)),aliases) or not _available(c,b,int(c.get("day",1)),aliases): return
+	var ready:=maxi(now+captain_delay(str(ids[0]),now,true),maxi(int(Activity.ledger(a).get("until",now)),int(Activity.ledger(b).get("until",now))))
+	if ready>=now+120: return
+	s["groups"][str(ids[0])]={"members":ids.duplicate(),"target":2,"phase":"BREAK","role":"RIFLER","posted":now,"ready_at":ready,"until":now+120,"matches":played,"pressure":pressure.duplicate(true)}
+
+# Candidates are real unreserved queue entrants, never generated on demand.
+static func recruitment_candidates(c: Dictionary,existing: Array) -> Array:
+	var entries: Dictionary=c.get("shared_faceit_queue",{}).get("entries",{})
+	var taken:=locked(c)
+	var day:=int(c.get("day",1))
+	var now:=_now(c)
+	var aliases:=Accounts.aliases_by_owner(c)
+	var peers: Array=[]
+	for id in existing:
+		var p:=Accounts.owner(c,str(id))
+		if p.is_empty(): return []
+		peers.append(p)
+	var out: Array=[]
+	for p in c.get("faceit_players",[]):
+		var id:=str(p.get("id",""))
+		if id in existing or taken.has(id) or not entries.has(id) or int(entries[id].get("until",0))<=now: continue
+		if not _available(c,p,day,aliases) or not Activity.can_play(c,p,day,posmod(now,1440)): continue
+		if not compatible_elo(int(c.get("elo",650)),int(p.get("elo",650))) or desired_size(id,day,posmod(now,1440))!=3: continue
+		if not Decisions.compatible_candidate(p,peers,day,floori(float(now)/15.0)): continue
+		var bond:=Parties.bond(peers[0],p)
+		var score:=float(bond["trust"])-float(bond["tension"])+Parties.reputation(p)*0.25-float(absi(int(p.get("elo",650))-int(c.get("elo",650))))*0.04
+		if str(p.get("preferred_role",""))!=str(peers[0].get("preferred_role","")): score+=8.0
+		out.append({"id":id,"score":score})
+	out.sort_custom(func(a,b): return float(a["score"])>float(b["score"]) if a["score"]!=b["score"] else str(a["id"])<str(b["id"]))
+	return out
 
 static func wants_next(p: Dictionary,now: int,played: int,won: bool) -> bool:
 	if p.is_empty(): return false

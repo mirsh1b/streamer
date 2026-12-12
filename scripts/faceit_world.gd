@@ -1753,7 +1753,7 @@ static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionar
 				NPCParties.record_ranked(person,1 if bool(details[id]["won"]) else -1,int(career["day"]))
 	Chemistry.record(career,result)
 	RankedContacts.record(career,result,int(career.get("day",1)))
-	_record_party_social(career,lobby,bool(result["won"]),rng,by_id)
+	_record_party_social(career,lobby,bool(result["won"]),rng,by_id,result.get("scoreboard",[]))
 	LinkChannels.observe(career,str(match_id),result,by_id,int(career["day"]),int(career.get("calendar",{}).get("minute",0)))
 	if simulate_background:
 		advance_world(career, details.keys(), int(career.get("day", 1)) + 1)
@@ -2141,7 +2141,7 @@ static func live_ids(career: Dictionary) -> Array:
 	return ids
 
 
-static func _record_party_social(career: Dictionary, lobby: Dictionary, won: bool, rng: RandomNumberGenerator, by_id: Dictionary) -> void:
+static func _record_party_social(career: Dictionary, lobby: Dictionary, won: bool, rng: RandomNumberGenerator, by_id: Dictionary, board: Array=[]) -> void:
 	# The settlement already indexed the active roster. Reuse it for both
 	# social passes, including aliases resolved to their owner.
 	var teams := [[],[]]
@@ -2153,7 +2153,7 @@ static func _record_party_social(career: Dictionary, lobby: Dictionary, won: boo
 	if not teams[0].is_empty() and not teams[1].is_empty():
 		Life.social_match(teams[0],teams[1],won,rng,career)
 	Life.party_match(career,lobby,won,rng,by_id)
-	LFG.finish(career,lobby,won,by_id)
+	LFG.finish(career,lobby,won,by_id,board)
 
 static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -1, end_minute: int = -1, roster_index: Dictionary = {},started_at: int=Activity.LifeTime.NONE) -> bool:
 	var day := int(career["day"]) if end_day < 0 else end_day
@@ -2233,7 +2233,7 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 	social_rng.seed = int(result.get("seed",day*739391))
 	Chemistry.record(career,result,day)
 	RankedContacts.record(career,result,day)
-	_record_party_social(career,result.get("lobby",{}),bool(result["won"]),social_rng,by_id)
+	_record_party_social(career,result.get("lobby",{}),bool(result["won"]),social_rng,by_id,result.get("scoreboard",[]))
 	Moderation.observe_result(career, result, false, day)
 	LinkChannels.observe(career,str(match_id),result,by_id,day,minute)
 	return true
