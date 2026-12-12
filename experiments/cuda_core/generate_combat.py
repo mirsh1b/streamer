@@ -32,7 +32,7 @@ def main():
     # in every device thread. Preserve initialization and first-use order.
     replacements = (
         ("void simulate_slice(const double*p,const RoundRng&r,double*out){",
-         "void simulate_slice(const double*p,const RoundRng&r,uint32_t*out,double*cache){"),
+         "void simulate_slice(const double*p,const RoundRng&r,uint32_t*out,double*cache,const double*probabilities){"),
         ("    std::array<double,MAX_N*MAX_N> cache;\n", ""),
         ("std::fill_n(cache.data(),n*n,-1.0);", "std::fill_n(cache,n*n,-1.0);"),
         # All DM output cells are nonnegative integers. The existing input
@@ -43,11 +43,25 @@ def main():
         ("out[i*OUT+3]=q[6];out[i*OUT+4]=q[7];",
          "out[i*OUT+3]=uint32_t(q[6]);out[i*OUT+4]=uint32_t(q[7]);"),
         ("w[0]+=1;l[1]+=1;", "++w[0];++l[1];"),
+        # Both directional chances are evaluated independently. The combat
+        # loop still chooses the original first-seen direction and stores
+        # the opposite as 1-prob, exactly as the CPU cache does.
+        ("            prob=chance(power[a],power[b],contested,weapon[a],weapon[b]);",
+         "            prob=probabilities?probabilities[pair]:chance(power[a],power[b],contested,weapon[a],weapon[b]);"),
+        ("    const double contested=lerp(0.45,0.55,std::clamp(double(n-2)/18.0,0.0,1.0));",
+         "    const double contested=contested_for(n);"),
     )
     for old, new in replacements:
         if dm_body.count(old) != 1:
             raise SystemExit(f"DM scratch anchor changed: {old}")
         dm_body = dm_body.replace(old, new)
+    # Reuse the CPU expression for both the original loop and the parallel
+    # table kernel. Exact anchors ensure a changed CPU rule fails closed.
+    contest = "    const double contested=lerp(0.45,0.55,std::clamp(double(n-2)/18.0,0.0,1.0));"
+    expression = contest.split("contested=", 1)[1]
+    helper = "__device__ double contested_for(int n){return " + expression + "}\n"
+    position = dm_body.index("void simulate_slice(")
+    dm_body = dm_body[:position] + helper + dm_body[position:]
     s = constants + helpers + trace + combat + dm_body
     # std::array and algorithms are not guaranteed device-callable in MSVC/libstdc++.
     s = s.replace("std::array", "LocalArray").replace("std::clamp", "clamp_value").replace("std::max", "max_value").replace("std::min", "min_value")

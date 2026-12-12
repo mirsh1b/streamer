@@ -69,6 +69,13 @@ constexpr int DM_OUT=nr_dm::MAX_N*nr_dm::OUT+nr_dm::MAX_N*nr_dm::MAX_N;
 constexpr int MAX_JOBS=4096, MAX_THREADS=64;
 static_assert(FACE_IN==934&&FACE_OUT==384&&DM_IN==516&&DM_OUT==4416,"CUDA packet ABI drift");
 constexpr int DM_JOB_EVENTS=8192, DM_BATCH_EVENTS=131072;
+constexpr size_t DM_TABLE_MAX_CELLS=16*1024*1024/sizeof(double);
+
+// Only compute a full directed table for dense enough sessions. This is a
+// candidate cost heuristic; it cannot change the event loop or its RNG.
+__host__ __device__ bool dm_dense(int n,int events){
+    return n>=8&&events>=256&&events>=n*(n-1);
+}
 
 __global__ void face_kernel(const double* inputs,const uint64_t* states,int jobs,int8_t* outputs,int* lengths,uint64_t* next){
     int i=blockIdx.x*blockDim.x+threadIdx.x;
@@ -90,13 +97,30 @@ __global__ void face_kernel(const double* inputs,const uint64_t* states,int jobs
     lengths[i]=int(trace.length);
     next[i]=rng.state;
 }
-__global__ void dm_kernel(const double* inputs,const uint64_t* states,int jobs,uint32_t* outputs,int* lengths,uint64_t* next,double* scratch,size_t scratch_stride){
+// The dense table uses many independent CUDA lanes even when there are
+// only two or three independent DM servers. No RNG calls occur here.
+__global__ void dm_probability_kernel(const double* inputs,int jobs,double* tables,size_t stride){
+    const size_t index=size_t(blockIdx.x)*blockDim.x+threadIdx.x;
+    const size_t job=index/stride,pair=index%stride;
+    if(job>=size_t(jobs))return;
+    const double*p=inputs+job*DM_IN;
+    const int n=int(p[0]);
+    if(!dm_dense(n,int(p[1]))||pair>=size_t(n*n))return;
+    const int a=int(pair)/n,b=int(pair)%n;
+    if(a==b)return;
+    const double*qa=p+nr_dm::HEAD+a*nr_dm::ROW;
+    const double*qb=p+nr_dm::HEAD+b*nr_dm::ROW;
+    tables[index]=nr_dm::chance(qa[2],qb[2],nr_dm::contested_for(n),int(qa[3]),int(qb[3]));
+}
+__global__ void dm_kernel(const double* inputs,const uint64_t* states,int jobs,uint32_t* outputs,int* lengths,uint64_t* next,double* scratch,size_t scratch_stride,const double* tables){
     int i=blockIdx.x*blockDim.x+threadIdx.x;
     if(i>=jobs)return;
     const double*p=inputs+size_t(i)*DM_IN;
     RoundRng rng{states[i]};
-    nr_dm::simulate_slice(p,rng,outputs+size_t(i)*DM_OUT,scratch+size_t(i)*scratch_stride);
-    int n=int(p[0]);lengths[i]=n*nr_dm::OUT+(p[3]?n*n:0);
+    int n=int(p[0]);
+    const double* probs=tables&&dm_dense(n,int(p[1]))?tables+size_t(i)*scratch_stride:nullptr;
+    nr_dm::simulate_slice(p,rng,outputs+size_t(i)*DM_OUT,scratch+size_t(i)*scratch_stride,probs);
+    lengths[i]=n*nr_dm::OUT+(p[3]?n*n:0);
     next[i]=rng.state;
 }
 // Each index is unique within one packet. Apply only changed scalars to the
@@ -128,7 +152,7 @@ struct Workspace {
     cudaStream_t stream=nullptr;
     bool poisoned=false;
     size_t slots=0;
-    DeviceBuffer<double> di,dm_scratch;
+    DeviceBuffer<double> di,dm_scratch,dm_probabilities;
     DeviceBuffer<uint32_t> dm_counts;
     DeviceBuffer<int8_t> face_bytes;
     DeviceBuffer<uint64_t> ds,dnext;
@@ -181,7 +205,7 @@ struct Workspace {
         sizes.resize(jobs);states.resize(jobs);
         return true;
     }
-    size_t bytes() const {return di.bytes()+dm_counts.bytes()+ds.bytes()+dnext.bytes()+dl.bytes()+delta_indices.bytes()+delta_values.bytes()+dm_scratch.bytes()+face_bytes.bytes();}
+    size_t bytes() const {return di.bytes()+dm_counts.bytes()+ds.bytes()+dnext.bytes()+dl.bytes()+delta_indices.bytes()+delta_values.bytes()+dm_scratch.bytes()+face_bytes.bytes()+dm_probabilities.bytes();}
     int launch_threads(int jobs) const {
         // One independent RNG stream per job. Small batches formerly used
         // only one SM (64 jobs / 64 threads). Spread blocks over SMs instead.
@@ -257,6 +281,7 @@ int run(bool face,const double* inputs,const int* input_lengths,const uint64_t* 
     const size_t in_stride=face?FACE_IN:DM_IN, out_stride=face?FACE_OUT:DM_OUT;
     size_t in_width=face?FACE_IN:0, out_width=0, scratch_stride=0;
     int dm_events=0;
+    bool dense=false;
     for(int i=0;i<jobs;++i){
         const double*p=inputs+size_t(i)*in_stride;
         if(face){
@@ -270,6 +295,7 @@ int run(bool face,const double* inputs,const int* input_lengths,const uint64_t* 
             in_width=std::max(in_width,size_t(input_lengths[i]));
             const int n=int(p[0]);
             scratch_stride=std::max(scratch_stride,size_t(n*n));
+            dense=dense||dm_dense(n,int(p[1]));
             out_width=std::max(out_width,size_t(n*nr_dm::OUT+(p[3]?n*n:0)));
         }
     }
@@ -298,9 +324,17 @@ int run(bool face,const double* inputs,const int* input_lengths,const uint64_t* 
             if(cudaMemcpy2DAsync(w.di.p,ib,inputs,ib,in_width*sizeof(double),jobs,cudaMemcpyHostToDevice,s)!=cudaSuccess)return w.fault(4);
         }
         if(cudaMemcpyAsync(w.ds.p,states,sb,cudaMemcpyHostToDevice,s)!=cudaSuccess)return w.fault(4);
+        // Reserve optional probability tables before launching any table
+        // work. Failure to allocate is just an optimization miss.
+        const size_t table_cells=size_t(jobs)*scratch_stride;
+        const bool precompute=dense&&table_cells<=DM_TABLE_MAX_CELLS&&w.dm_probabilities.reserve(table_cells);
+        if(precompute){
+            dm_probability_kernel<<<int((table_cells+127)/128),128,0,s>>>(w.di.p,jobs,w.dm_probabilities.p,scratch_stride);
+            if(cudaGetLastError()!=cudaSuccess)return w.fault(5);
+        }
         const int threads=w.launch_threads(jobs), blocks=(jobs+threads-1)/threads;
         if(face)face_kernel<<<blocks,threads,0,s>>>(w.di.p,w.ds.p,jobs,w.face_bytes.p,w.dl.p,w.dnext.p);
-        else dm_kernel<<<blocks,threads,0,s>>>(w.di.p,w.ds.p,jobs,w.dm_counts.p,w.dl.p,w.dnext.p,w.dm_scratch.p,scratch_stride);
+        else dm_kernel<<<blocks,threads,0,s>>>(w.di.p,w.ds.p,jobs,w.dm_counts.p,w.dl.p,w.dnext.p,w.dm_scratch.p,scratch_stride,precompute?w.dm_probabilities.p:nullptr);
         if(cudaGetLastError()!=cudaSuccess)return w.fault(5);
         if(cudaMemcpyAsync(w.sizes.data(),w.dl.p,lb,cudaMemcpyDeviceToHost,s)!=cudaSuccess||
            cudaMemcpyAsync(w.states.data(),w.dnext.p,sb,cudaMemcpyDeviceToHost,s)!=cudaSuccess)return w.fault(6);
