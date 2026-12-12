@@ -40,6 +40,8 @@ static func generate_new(world: Script, fresh: Dictionary, report: Callable=Call
 	if bool(fresh.get("_world_generation_active",false)) or int(fresh.get("day",1))!=1 or not fresh.get("faceit_players",[]).is_empty() or not fresh.get("world_prehistory",{}).is_empty(): return {}
 	var clock: Script=load("res://scripts/career_calendar.gd")
 	var live_script: Script=load("res://scripts/live_faceit.gd")
+	# Check the DM dependency, but calendar owns its only advancement.
+	var dm: Script=load("res://scripts/cybershoke.gd")
 	var accounts: Script=load("res://scripts/faceit_accounts.gd")
 	if clock==null or live_script==null or dm==null or accounts==null or not clock.can_instantiate() or not live_script.can_instantiate() or not dm.can_instantiate() or not accounts.can_instantiate(): return {}
 	var started:=Time.get_ticks_msec()
