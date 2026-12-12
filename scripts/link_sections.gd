@@ -3914,7 +3914,7 @@ static func lfg(ui,parent: Control) -> void:
 		var avg := roundi(float(total)/float(players.size()))
 		var raw_reason: String=Rules.join_party_reason(ui.career,ids,true) if blocked.is_empty() else blocked
 		var reason: String="" if raw_reason.is_empty() else str(ui._t(raw_reason))
-		groups.append({"id":str(ids[0]),"players":players,"avg":avg,"compatible":registry.compatible_elo(avg,own_elo),"reason":reason,"phase":str(advert.get("phase","OPEN")),"wanted":str(advert.get("role","—")),"matches":int(advert.get("matches",0)),"left":maxi(0,int(advert.get("until",now))-now)})
+		groups.append({"id":str(ids[0]),"players":players,"avg":avg,"compatible":registry.compatible_elo(avg,own_elo),"reason":reason,"phase":str(advert.get("phase","OPEN")),"target":registry.target_size(advert) if advert.has("target") else mini(3,ids.size()+1),"wanted":str(advert.get("role","—")),"matches":int(advert.get("matches",0)),"left":maxi(0,int(advert.get("until",now))-now)})
 	var own := _lfg_player_data(ui,World.profile(ui.career,"you"))
 	var members: Array=[]
 	for id in ui.party_ids:

@@ -265,6 +265,15 @@ static func party(ui, card: Control) -> void:
 	var title: Label=ui._label("Твоя группа    ·    %d / 5"%amount,28 if spacious else 18,WHITE,true)
 	title.tooltip_text=mode
 	intro.add_child(title)
+	var npc_led: bool=not ui.npc_party_host.is_empty()
+	if npc_led:
+		var captain_status: Label=ui._label(ui._npc_party_caption(),13,Portal.ORANGE,true)
+		captain_status.name="NpcPartyCaptainStatus"
+		captain_status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		intro.add_child(captain_status)
+		var leave: Button=ui._button("Покинуть пати",Callable(ui,"_leave_npc_host_party"),false)
+		leave.disabled=ui.match_busy or ui.activity_busy
+		header.add_child(leave)
 	var browse: Button=ui._button(Portal.words(ui,"FIND A PARTY","НАЙТИ ГРУППУ"),Callable(ui,"_open_npc_parties"),false)
 	browse.name="FaceitBrowseParties"
 	browse.disabled=ui.match_busy or ui.activity_busy or not ui.party_ids.is_empty()
@@ -303,11 +312,11 @@ static func party(ui, card: Control) -> void:
 		var slot_header:=HBoxContainer.new()
 		slot_header.add_theme_constant_override("separation",3)
 		content.add_child(slot_header)
-		var tag: Label=ui._label(Portal.words(ui,"YOU","ТЫ") if id=="you" else "%02d / 05"%(i+1),13,Portal.ORANGE if id=="you" else MUTED,true)
+		var tag: Label=ui._label(Portal.words(ui,"YOU","ТЫ") if id=="you" else ("КАПИТАН" if npc_led and id==str(ui.npc_party_host.get("leader","")) else "%02d / 05"%(i+1)),13,Portal.ORANGE if id=="you" else MUTED,true)
 		tag.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		tag.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		slot_header.add_child(tag)
-		if occupied and id!="you":
+		if occupied and id!="you" and not npc_led:
 			var remove: Button=Portal.orange_button(ui,"×",Callable(ui,"_toggle_party").bind(false,id),false)
 			remove.name="FaceitRemoveParty_"+id
 			remove.tooltip_text=Portal.words(ui,"Remove from party","Убрать из группы")
@@ -379,7 +388,7 @@ static func party(ui, card: Control) -> void:
 			center.add_child(free)
 			invite.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
 			invite.add_theme_stylebox_override("hover",MatchmakingDesign.skin(Color("#283442"),Portal.ORANGE,7,4,true))
-			invite.disabled=ui.match_busy or ui.activity_busy
+			invite.disabled=ui.match_busy or ui.activity_busy or npc_led
 			if invite.disabled: center.modulate=Color("#707580")
 			invite.tooltip_text=Portal.words(ui,"Invite a friend","Пригласить друга")
 			content.add_child(invite)

@@ -270,6 +270,8 @@ var incident_event: Dictionary = {}
 var incident_answer := ""
 var match_status := ""
 var party_ids: Array = []
+# Transient like the existing lobby membership; never resurrect a stale party on reload.
+var npc_party_host: Dictionary = {}
 var social_contact_id := ""
 var social_notice := ""
 var match_friend_notice := ""
@@ -1152,6 +1154,7 @@ func _faceit_enter_site(resume_route: bool = true) -> void:
 func _exit_faceit_workspace() -> void:
 	if match_busy or activity_busy:
 		return
+	_npc_party_end("Ты покинул группу NPC.")
 	if is_instance_valid(browser_shell): browser_shell.remember_faceit_view()
 	room_open = false
 	faceit_workspace = false
@@ -1458,6 +1461,7 @@ func _build_faceit_queue(parent: Control) -> void:
 	preferred.mouse_filter=Control.MOUSE_FILTER_PASS
 	map_row.add_child(preferred)
 	var searching := match_busy and pending_lobby.is_empty()
+	var npc_led := not npc_party_host.is_empty()
 	find_match_button = FaceitPortal.orange_button(self,"CANCEL SEARCH" if searching else ("AWAITING ACCEPTANCE" if match_busy else "FIND MATCH   →"),Callable(self,"_cancel_search") if searching else Callable(self,"_run_match"),not searching)
 	find_match_button.name = "FindMatch"
 	find_match_button.custom_minimum_size.y = 58
@@ -1479,6 +1483,10 @@ func _build_faceit_queue(parent: Control) -> void:
 					queue_reason="%s · %s"%[str(FaceitWorld.profile(career,str(id)).get("name",id)),_t(FaceitRules.presence(career,str(id)))]
 					break
 		if not queue_reason.is_empty(): find_match_button.disabled=true
+	if npc_led and not match_busy:
+		find_match_button.text="ПОИСК ЗАПУСКАЕТ КАПИТАН"
+		find_match_button.disabled=true
+		if queue_reason.is_empty(): queue_reason="Капитан начнёт поиск, когда группа будет готова и игровое время идёт."
 	InterfaceUI.set_button_hint(find_match_button,queue_reason)
 	var condition := Form.ensure(career)
 	var day_state := Calendar.state(career)
@@ -1973,6 +1981,7 @@ func _train(category: String) -> void:
 
 
 func _toggle_party(enabled: bool, id: String) -> void:
+	if not npc_party_host.is_empty(): return
 	if not await _await_player_boundary(): return
 	if clock_step_active:
 		if not await _await_idle_clock_boundary(): return
@@ -2032,12 +2041,95 @@ func _request_join_npc_party(id: String,public_lfg: bool = false,expected_member
 		if social_notice == "JOINED NPC PARTY":
 			if public_lfg: SharedQueue.LFG.transfer(career,id,SharedQueue.stamp(int(career["day"]),int(Calendar.state(career)["minute"])))
 			party_ids = members.duplicate()
+			if public_lfg:
+				var now := SharedQueue.stamp(int(career["day"]),int(Calendar.state(career)["minute"]))
+				npc_party_host={"leader":str(members[0]),"members":members.duplicate(),"ready_at":now+SharedQueue.LFG.captain_delay(str(members[0]),now),"played":0,"retry":0}
 			for member in party_ids:
 				SharedQueue.leave(career,str(member),SharedQueue.stamp(int(career["day"]),int(Calendar.state(career)["minute"])))
+	if not npc_party_host.is_empty() and social_notice=="JOINED NPC PARTY":
+		faceit_tab="PLAY"
+		clock_running=true
+		clock_accumulator=0.0
 	_save_faceit_social()
 
+func _npc_party_now() -> int:
+	return SharedQueue.stamp(int(career.get("day",1)),int(Calendar.state(career)["minute"]))
 
-func _run_match() -> void:
+func _npc_party_caption() -> String:
+	if npc_party_host.is_empty(): return ""
+	var leader := str(npc_party_host["leader"])
+	var nick := str(FaceitWorld.profile(career,leader).get("name",leader))
+	var wait := maxi(0,int(npc_party_host["ready_at"])-_npc_party_now())
+	var status := ("Поиск не раньше чем через %d мин."%wait) if wait>0 else "Ожидает готовности группы"
+	if match_busy: status="Поиск или матч"
+	elif not clock_running: status="Игровое время на паузе"
+	return "Капитан: %s · %s · %s"%[nick,"Дуо" if party_ids.size()==1 else "Трио",status]
+
+func _npc_party_end(message: String) -> void:
+	if npc_party_host.is_empty(): return
+	var original: Array=npc_party_host.get("members",[])
+	for id in original:
+		party_ids.erase(id)
+		FaceitRules.social(career)["requeue_until"].erase(id)
+	npc_party_host.clear()
+	social_notice=message
+
+func _leave_npc_host_party() -> void:
+	if match_busy or activity_busy or planner_running: return
+	if not await _await_player_boundary(): return
+	_npc_party_end("Ты покинул группу NPC.")
+	_save_faceit_social()
+
+func _npc_party_after_match(won: bool) -> void:
+	if npc_party_host.is_empty(): return
+	var now := _npc_party_now()
+	var played := int(npc_party_host["played"])+1
+	npc_party_host["played"]=played
+	npc_party_host["retry"]=0
+	for id in party_ids:
+		var p := FaceitWorld.profile(career,str(id))
+		if p.is_empty() or not SharedQueue.LFG.wants_next(p,now,played,won):
+			_npc_party_end("%s завершил серию игр."%str(p.get("name",id)))
+			return
+	# Renew only after every NPC has chosen to continue; no new friendship or
+	# availability exception, and real activity/rest can still end the group.
+	for id in party_ids:
+		if not FaceitRules.is_friend(career,str(id)): FaceitRules.social(career)["requeue_until"][id]=now+120
+	var ready_at := now+SharedQueue.LFG.captain_delay(str(npc_party_host["leader"]),now,true)
+	for id in party_ids:
+		var owner := FaceitAccounts.owner(career,str(id))
+		if owner.is_empty():
+			_npc_party_end("Напарник больше недоступен.")
+			return
+		ready_at=maxi(ready_at,int(NPCActivity.ledger(owner).get("until",now)))
+	npc_party_host["ready_at"]=ready_at
+	clock_running=true
+	clock_accumulator=0.0
+
+func _npc_party_tick() -> void:
+	if npc_party_host.is_empty() or match_busy or activity_busy or planner_running or close_requested or closing_career: return
+	if party_ids!=npc_party_host.get("members",[]):
+		_npc_party_end("Группа NPC распалась: состав изменился.")
+		_show_page(active_page)
+		return
+	if is_instance_valid(page_container):
+		var status := page_container.find_child("NpcPartyCaptainStatus",true,false) as Label
+		if is_instance_valid(status): status.text=_npc_party_caption()
+	if not clock_running or not faceit_workspace or active_page!="FACEIT" or faceit_tab!="PLAY" or role_selecting or dm_waiting or not FaceitAccounts.signed_in(career): return
+	if is_instance_valid(get_node_or_null("RestOptions")) or is_instance_valid(role_choice_window): return
+	if room_open and (room_result.is_empty() or room_result.has("_settlement_error")): return
+	if _npc_party_now()<int(npc_party_host["ready_at"]): return
+	if not Calendar.reason(career,"FACEIT").is_empty() or not FaceitRules.queue_party_reason(career,party_ids).is_empty(): return
+	var now := _npc_party_now()
+	if SharedQueue.cooldown_remaining(career,"you",now)>0: return
+	var live := FaceitWorld.live_ids(career)
+	for id in party_ids:
+		if live.has(FaceitAccounts.owner_id(str(id))) or Moderation.banned(career,str(id)) or SharedQueue.cooldown_remaining(career,str(id),now)>0 or not FaceitRules.available(career,str(id),int(career["day"]),int(Calendar.state(career)["minute"])): return
+	room_open=false
+	_run_match(true)
+
+func _run_match(npc_started: bool=false) -> void:
+	if not npc_party_host.is_empty() and not npc_started: return
 	if not await _await_player_boundary(): return
 	if clock_step_active:
 		if not await _await_idle_clock_boundary(): return
@@ -2096,6 +2188,7 @@ func _run_match() -> void:
 	var ranges := FaceitRules.search_ranges(career,queued_party)
 	if ranges.is_empty():
 		_cancel_search(false)
+		if npc_started: _npc_party_end("Капитан завершил поиск: нет подходящего диапазона.")
 		match_status = "Поиск недоступен. Попробуй позже."
 		_show_page("FACEIT")
 		return
@@ -2168,6 +2261,17 @@ func _run_match() -> void:
 		match_status = ("Поиск завершён: нет подходящего матча за %d мин.") % waited_minutes
 	else:
 		match_status = _t(failure_reason)
+	if npc_started and not npc_party_host.is_empty():
+		var leader := str(npc_party_host["leader"])
+		var p := FaceitWorld.profile(career,leader)
+		var now := _npc_party_now()
+		if failure_reason.is_empty() and int(npc_party_host.get("retry",0))<1 and SharedQueue.LFG.wants_next(p,now,1,false):
+			npc_party_host["retry"]=1
+			npc_party_host["ready_at"]=now+SharedQueue.LFG.captain_delay(leader,now,true)
+			clock_running=true
+			clock_accumulator=0.0
+		else:
+			_npc_party_end("Капитан завершил поиск и распустил группу.")
 	_show_page(active_page)
 
 
@@ -3353,6 +3457,7 @@ func _refresh_live_details() -> void:
 
 
 func _request_rematch() -> void:
+	if not npc_party_host.is_empty(): return
 	# Play again is a normal new search, never an instant private ranked room.
 	if match_busy or activity_busy or not Calendar.reason(career,"FACEIT").is_empty(): return
 	room_open=false
@@ -3773,6 +3878,10 @@ func _cancel_friend_request(id: String) -> void:
 func _respond_invite(id: String, accept: bool) -> void:
 	if match_busy or activity_busy:
 		return
+	if accept and not npc_party_host.is_empty():
+		social_notice="Ты не капитан этой пати. Сначала покинь её."
+		_save_faceit_social()
+		return
 	if accept:
 		var candidate := party_ids.duplicate()
 		if not candidate.has(id):
@@ -3809,6 +3918,7 @@ func _finish_match(result: Dictionary) -> void:
 		room_result["_settlement_error"] = rejection if not rejection.is_empty() else "UNKNOWN"
 		room_round = room_result.get("rounds",[]).size() if room_result.get("rounds",[]) is Array else 0
 		room_open = true
+		_npc_party_end("Серия остановлена: результат матча не засчитан.")
 		var recovery_queued: bool = SaveManager.queue_social_save(career)
 		_request_chat_read_save()
 		match_status = "Матч завершён, но результат не засчитан."
@@ -3817,6 +3927,7 @@ func _finish_match(result: Dictionary) -> void:
 		return
 	PartySessions.record_match(career,pending_lobby.get("party_ids",[]),int(result["our_score"])>int(result["enemy_score"]))
 	SharedQueue.release_human(career)
+	_npc_party_after_match(int(result["our_score"])>int(result["enemy_score"]))
 	DM.review_program(career,MatchAnalysis.analyze(result))
 	_prune_guest_party()
 	Calendar.record(career, "FACEIT", calendar_start_stamp, "%s  %d:%d" % [result["map"], result["our_score"], result["enemy_score"]])
@@ -3896,8 +4007,18 @@ func _build_match_room() -> void:
 		var rematch := _button("REMATCH",Callable(self,"_request_rematch"),true)
 		rematch.name = "RoomRematch"
 		_room_tab_style(rematch,true,true)
-		rematch.disabled = activity_busy or not Calendar.reason(career,"FACEIT").is_empty()
+		rematch.disabled = activity_busy or not Calendar.reason(career,"FACEIT").is_empty() or not npc_party_host.is_empty()
+		if not npc_party_host.is_empty():
+			rematch.text="Решает капитан"
+			rematch.tooltip_text=_npc_party_caption()
 		tabs.add_child(rematch)
+		if not npc_party_host.is_empty():
+			var captain_status := _label(_npc_party_caption(),13,FACEIT_ORANGE,true)
+			captain_status.name="NpcPartyCaptainStatus"
+			captain_status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+			fixed_page_bar.add_child(captain_status)
+			var leave_party := _button("Покинуть пати",Callable(self,"_leave_npc_host_party"),false)
+			fixed_page_bar.add_child(leave_party)
 	if match_busy:
 		_build_match_controls(fixed_page_bar)
 	var board := _section_content("BOARD")
@@ -5047,7 +5168,7 @@ func _prune_guest_party() -> void:
 		var id := str(member)
 		var reservation := NPCActivity.commitment_for(career,id,int(career["day"]),int(Calendar.state(career)["minute"]))
 		var status := FaceitRules.presence(career,id)
-		if not reservation.is_empty() or status in ["RETIRED","BANNED","SLEEPING","AT SCHOOL","AT WORK","TEAM PRACTICE","TRAINING","STREAMING","RECOVERING","OFFLINE","DEATHMATCH","AIM DUEL"]:
+		if not reservation.is_empty() or status in ["RETIRED","BANNED","SLEEPING","AT SCHOOL","AT WORK","TEAM PRACTICE","TRAINING","STREAMING","RECOVERING","OFFLINE","DEATHMATCH","AIM DUEL"] or (not npc_party_host.is_empty() and not status in ["ONLINE","PARTY",SharedQueue.STATUS,"ON BREAK"]):
 			party_ids.erase(id)
 			FaceitRules.social(career)["requeue_until"].erase(id)
 			var person := FaceitWorld.profile(career,id)
@@ -5055,6 +5176,8 @@ func _prune_guest_party() -> void:
 		elif not FaceitRules.is_friend(career,id) and not FaceitRules.party_reason(career,id).is_empty():
 			party_ids.erase(id)
 
+	if not npc_party_host.is_empty() and party_ids!=npc_party_host.get("members",[]):
+		_npc_party_end("Группа NPC распалась: участник ушёл по своим делам.")
 	PartySessions.finish_wait(self)
 
 
@@ -5693,6 +5816,7 @@ func _run_clock_step(minutes: int,smooth: bool=false) -> void:
 	clock_step_active=true
 	await _advance_clock(minutes,false,[],smooth)
 	clock_step_active=false
+	_npc_party_tick()
 	# The pending-step caption must clear even if no further tick is scheduled.
 	if not clock_running:
 		_refresh_time_controls()
@@ -7213,6 +7337,7 @@ func _reset_faceit_account_view(logged_out: bool = false) -> void:
 	clock_accumulator = 0.0
 	queue_generation += 1
 	party_ids.clear()
+	npc_party_host.clear()
 	pending_lobby = {}
 	room_result = {}
 	room_open = false

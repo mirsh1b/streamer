@@ -1042,6 +1042,8 @@ static func request_party(c: Dictionary, id: String, online: bool, busy: bool, e
 static func join_party_reason(c: Dictionary, members: Array,public_lfg: bool = false) -> String:
 	if public_lfg:
 		if members.size() not in [1,2] or SharedQueue.LFG.members(c,str(members[0]))!=members: return "NO AVAILABLE NPC PARTY"
+		var target_reason := SharedQueue.LFG.join_target_reason(c,members)
+		if not target_reason.is_empty(): return target_reason
 		var low:=int(c.get("elo",650))
 		var high:=low
 		for raw in members:

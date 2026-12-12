@@ -35,6 +35,33 @@ static func locked(c: Dictionary) -> Dictionary:
 static func _roll(key: String) -> float:
 	return float(posmod(key.hash(),10000))/10000.0
 
+# Fixed intention per person's four-hour play window, not per UI refresh.
+static func desired_size(id: String,day: int,minute: int) -> int:
+	var traits := Personality.traits(id)
+	var trio := clampf(0.20+float(traits["sociability"])*0.004+(float(traits["patience"])-50.0)*0.002,0.12,0.65)
+	return 3 if _roll("%s/%d/%d/lfg-size"%[id,day,floori(float(minute)/240.0)])<trio else 2
+
+static func captain_delay(id: String,now: int,after_match: bool=false) -> int:
+	var traits := Personality.traits(id)
+	var patience := float(traits["patience"])/100.0
+	var ambition := float(traits["ambition"])/100.0
+	var jitter := _roll("%s/%d/captain-delay/%s"%[id,now,str(after_match)])
+	return clampi(roundi(3.0+patience*12.0+(1.0-ambition)*6.0+jitter*6.0+(5.0 if after_match else 0.0)),3,32)
+
+static func target_size(row: Dictionary) -> int:
+	# Old saves already had a duo; never turn that reservation into a partial trio.
+	return clampi(int(row.get("target",2)),2,3)
+
+static func _valid_group(players: Array) -> bool:
+	if players.is_empty(): return false
+	for i in range(players.size()):
+		var a: Dictionary=players[i]
+		if a.is_empty(): return false
+		for j in range(i+1,players.size()):
+			var b: Dictionary=players[j]
+			if b.is_empty() or not compatible_elo(int(a.get("elo",650)),int(b.get("elo",650))) or not Parties.compatible(a,b) or not Parties.compatible(b,a): return false
+	return true
+
 static func _available(c: Dictionary,p: Dictionary,day: int,aliases: Dictionary) -> bool:
 	var id:=str(p.get("id",""))
 	if id.is_empty() or bool(p.get("faceit_no_account",false)) or bool(p.get("account_buyer",false)) or p.has("retired_day"): return false
@@ -58,7 +85,7 @@ static func prune(c: Dictionary,entries: Dictionary,now: int) -> void:
 		var row: Dictionary=s["groups"][key]
 		var members: Array=row.get("members",[])
 		var phase:=str(row.get("phase",""))
-		if members.size() not in [1,2] or now>=int(row.get("until",0)):
+		if members.is_empty() or members.size()>target_size(row) or now>=int(row.get("until",0)):
 			_drop(s,str(key),now)
 			continue
 		if phase in ["OPEN","QUEUED"] and not members.all(func(id): return entries.has(id)):
@@ -77,6 +104,9 @@ static func refresh(c: Dictionary,entries: Dictionary,day: int,minute: int,tick:
 	for p in c.get("faceit_players",[]):
 		var id:=str(p.get("id",""))
 		if entries.has(id) and _available(c,p,day,aliases): by_id[id]=p
+	# Resolve the preference once per eligible account for this refresh.
+	var targets: Dictionary={}
+	for id in by_id: targets[id]=desired_size(str(id),day,minute)
 	# Existing advertisements are authoritative. Only real queue arrivals
 	# can answer; reopening LINK cannot create or reroll a proposal.
 	for key in s["groups"].keys():
@@ -85,19 +115,20 @@ static func refresh(c: Dictionary,entries: Dictionary,day: int,minute: int,tick:
 		var phase:=str(row["phase"])
 		if phase=="PLAYING": continue
 		if phase=="BREAK":
-			if members.all(func(id): return by_id.has(id)):
-				var a: Dictionary=by_id[members[0]]
-				var b: Dictionary=by_id[members[1]]
-				if compatible_elo(int(a["elo"]),int(b["elo"])) and Parties.compatible(a,b):
+			if now>=int(row.get("ready_at",0)) and members.size()==target_size(row) and members.all(func(id): return by_id.has(id)):
+				if _valid_group(members.map(func(id): return by_id[id])):
 					row["phase"]="QUEUED"
-					row["until"]=mini(int(entries[members[0]]["until"]),int(entries[members[1]]["until"]))
+					row["ready_at"]=now
+					var deadline := now+90
+					for id in members: deadline=mini(deadline,int(entries[id]["until"]))
+					row["until"]=deadline
 				else: _drop(s,str(key),now)
 			continue
 		if not members.all(func(id): return by_id.has(id)):
 			_drop(s,str(key),now)
 			continue
 		if phase=="QUEUED":
-			if not compatible_elo(int(by_id[members[0]]["elo"]),int(by_id[members[1]]["elo"])):
+			if members.size()!=target_size(row) or not _valid_group(members.map(func(id): return by_id[id])):
 				_drop(s,str(key),now)
 			continue
 		if phase!="OPEN" or now<=int(row["posted"]): continue
@@ -107,10 +138,17 @@ static func refresh(c: Dictionary,entries: Dictionary,day: int,minute: int,tick:
 		var best_score: float=-INF
 		for raw in by_id:
 			var id:=str(raw)
-			if taken.has(id) or s["cooldown"].has(id): continue
+			if taken.has(id) or s["cooldown"].has(id) or int(targets[id])!=target_size(row): continue
 			var p: Dictionary=by_id[id]
 			if not compatible_elo(int(leader["elo"]),int(p["elo"])) or not Parties.compatible(leader,p) or not Parties.compatible(p,leader): continue
 			if not Parties.reputation_willing(leader,p,day,tick) or not Parties.reputation_willing(p,leader,day,tick): continue
+			var fits := true
+			for member in members:
+				var peer: Dictionary=by_id[member]
+				if not _valid_group([peer,p]) or not Parties.reputation_willing(peer,p,day,tick) or not Parties.reputation_willing(p,peer,day,tick):
+					fits=false
+					break
+			if not fits: continue
 			var role_fit:=str(p.get("preferred_role","RIFLER"))==str(row["role"])
 			var bond:=Parties.bond(leader,p)
 			var fatigue:=maxf(float(leader.get("condition",{}).get("fatigue",0.0)),float(p.get("condition",{}).get("fatigue",0.0)))
@@ -125,8 +163,14 @@ static func refresh(c: Dictionary,entries: Dictionary,day: int,minute: int,tick:
 				best_score=score
 		if not best.is_empty():
 			members.append(best)
-			row["phase"]="QUEUED"
-			row["until"]=mini(int(entries[members[0]]["until"]),int(entries[best]["until"]))
+			row["until"]=mini(int(row["until"]),int(entries[best]["until"]))
+			if members.size()==target_size(row):
+				row["phase"]="QUEUED"
+				row["ready_at"]=now+captain_delay(str(members[0]),now)
+			else:
+				var remaining_roles := ROLES.duplicate()
+				for member in members: remaining_roles.erase(str(by_id[member].get("preferred_role","RIFLER")))
+				if not remaining_roles.is_empty(): row["role"]=remaining_roles[posmod(("%s/%d/next-role"%[key,tick]).hash(),remaining_roles.size())]
 			s["cooldown"][best]=now+POST_COOLDOWN
 	# Small, rank-neutral supply cap: no reserved elite slots and no fake
 	# low-Elo accounts. Each advert needs one full queue tick for replies.
@@ -149,16 +193,17 @@ static func refresh(c: Dictionary,entries: Dictionary,day: int,minute: int,tick:
 		var chance: float=(0.035 if kind in ["T1","T2","T3"] else 0.12)*lerpf(0.65,1.35,float(traits["sociability"])/100.0)
 		if _roll("%s/%d/lfg-post"%[id,tick])>=chance: continue
 		# Do not lock an isolated player behind an advert with no possible reply.
+		var target := int(targets[id])
 		var nearby:=0
 		for other in by_id:
-			if other!=id and not used.has(other) and not s["cooldown"].has(other) and compatible_elo(int(p["elo"]),int(by_id[other]["elo"])):
+			if other!=id and not used.has(other) and not s["cooldown"].has(other) and int(targets[other])==target and compatible_elo(int(p["elo"]),int(by_id[other]["elo"])):
 				nearby+=1
-				if nearby>=2: break
-		if nearby<2: continue
+				if nearby>=target-1: break
+		if nearby<target-1: continue
 		var roles:=ROLES.duplicate()
 		roles.erase(str(p.get("preferred_role","RIFLER")))
 		var desired: String=roles[posmod(("%s/%d/lfg-role"%[id,tick]).hash(),roles.size())]
-		s["groups"][id]={"members":[id],"phase":"OPEN","role":desired,"posted":now,"until":mini(now+45,int(entries[id]["until"])),"matches":0}
+		s["groups"][id]={"members":[id],"target":target,"phase":"OPEN","role":desired,"posted":now,"until":mini(now+45,int(entries[id]["until"])),"matches":0}
 		s["cooldown"][id]=now+POST_COOLDOWN
 		used[id]=true
 
@@ -168,9 +213,18 @@ static func public_rows(c: Dictionary) -> Array:
 	var out: Array=[]
 	for row in c.get("underground_lfg",{}).get("groups",{}).values():
 		if not row is Dictionary or str(row.get("phase","")) not in ["OPEN","QUEUED"] or now>=int(row.get("until",0)): continue
+		if row.has("target") and row["members"].size()>=target_size(row): continue
 		var members: Array=row.get("members",[])
 		if not members.is_empty() and members.all(func(id): return entries.has(id) and now<int(entries[id].get("until",0))): out.append(row.duplicate(true))
 	return out
+
+static func join_target_reason(c: Dictionary,ids: Array) -> String:
+	for row in public_rows(c):
+		if row["members"]!=ids: continue
+		if not row.has("target"): return "" # legacy public adverts
+		if ids.size()+1!=target_size(row): return "Пати собирает трио — ждёт ещё одного напарника."
+		return ""
+	return "NO AVAILABLE NPC PARTY"
 
 static func members(c: Dictionary,id: String) -> Array:
 	for row in public_rows(c):
@@ -179,6 +233,9 @@ static func members(c: Dictionary,id: String) -> Array:
 
 # Materialize only complete, currently eligible primary-account groups.
 # A missing member or selected alias never becomes an independent pick.
+static func _now(c: Dictionary) -> int:
+	return (int(c.get("day",1))-1)*1440+int(c.get("calendar",{}).get("minute",0))
+
 static func ready_groups(c: Dictionary,pool: Array) -> Array:
 	var by_id: Dictionary={}
 	var indexed := false
@@ -186,17 +243,15 @@ static func ready_groups(c: Dictionary,pool: Array) -> Array:
 	for row in c.get("underground_lfg",{}).get("groups",{}).values():
 		if str(row.get("phase",""))!="QUEUED": continue
 		var ids: Array=row["members"]
-		if ids.size()!=2: continue
+		if ids.size()!=target_size(row) or int(row.get("ready_at",0))>_now(c): continue
 		# Most pools have no complete LFG reservation. Index only on demand,
 		# preserving the original last-row rule and group iteration order.
 		if not indexed:
 			for p in pool: by_id[str(p["id"])]=p
 			indexed=true
 		if ids.all(func(id): return by_id.has(id)):
-			var a: Dictionary=by_id[ids[0]]
-			var b: Dictionary=by_id[ids[1]]
-			if compatible_elo(int(a.get("elo",650)),int(b.get("elo",650))):
-				out.append([a,b])
+			var group: Array=ids.map(func(id): return by_id[id])
+			if _valid_group(group): out.append(group)
 	return out
 
 static func transfer(c: Dictionary,id: String,now: int) -> void:
@@ -224,8 +279,12 @@ static func invalid_members(c: Dictionary,lobby: Dictionary) -> Array:
 		if str(row.get("phase",""))=="PLAYING": continue
 		var same_side:=ids.all(func(id): return id in ours) or ids.all(func(id): return id in theirs)
 		var marked: bool=lobby.get("party_groups",[]).any(func(group): return ids.all(func(id): return id in group))
-		var rating_ok: bool=ids.size()==2 and ratings.has(ids[0]) and ratings.has(ids[1]) and compatible_elo(int(ratings[ids[0]]),int(ratings[ids[1]]))
-		if row.get("phase","")!="QUEUED" or ids.size()!=2 or not same_side or not marked or not rating_ok:
+		var rating_ok: bool=ids.size()==target_size(row) and ids.all(func(id): return ratings.has(id))
+		if rating_ok:
+			for a in ids:
+				for b in ids:
+					if not compatible_elo(int(ratings[a]),int(ratings[b])): rating_ok=false
+		if row.get("phase","")!="QUEUED" or int(row.get("ready_at",0))>_now(c) or not same_side or not marked or not rating_ok:
 			for id in ours+theirs:
 				if Accounts.owner_id(str(id)) in ids: invalid.append(id)
 	return invalid
@@ -250,12 +309,22 @@ static func finish(c: Dictionary,lobby: Dictionary,won: bool,by_id: Dictionary) 
 		var ids: Array=row["members"]
 		if not lobby.get("party_groups",[]).any(func(group): return ids.all(func(id): return id in group)): continue
 		row["matches"]=int(row.get("matches",0))+1
-		var a: Dictionary=by_id.get(ids[0],{})
-		var b: Dictionary=by_id.get(ids[1],{})
 		var victory: bool = won == (ids[0] in ours)
-		var fatigue:=maxf(float(a.get("condition",{}).get("fatigue",0.0)),float(b.get("condition",{}).get("fatigue",0.0)))
-		var chance:=clampf((0.55 if victory else 0.25)-maxf(0.0,fatigue-40.0)*0.008-float(row["matches"]-1)*0.15,0.0,0.70)
-		if not a.is_empty() and not b.is_empty() and int(row["matches"])<3 and compatible_elo(int(a.get("elo",650)),int(b.get("elo",650))) and Parties.compatible(a,b) and _roll("%s/%d/%d/lfg-rematch"%[key,now,row["matches"]])<chance:
+		var players: Array=ids.map(func(id): return by_id.get(id,{}))
+		var keep := ids.size()==target_size(row) and _valid_group(players)
+		for p in players:
+			if p.is_empty(): keep=false; break
+			if not wants_next(p,now,int(row["matches"]),victory): keep=false; break
+		if keep:
 			row["phase"]="BREAK"
+			row["ready_at"]=now+captain_delay(str(ids[0]),now,true)
 			row["until"]=now+90
 		else: _drop(s,str(key),now)
+
+static func wants_next(p: Dictionary,now: int,played: int,won: bool) -> bool:
+	if p.is_empty(): return false
+	var id := str(p.get("id",""))
+	var traits := Personality.traits(id)
+	var fatigue := float(p.get("condition",{}).get("fatigue",0.0))
+	var chance := clampf((0.65 if won else 0.48)+(float(traits["ambition"])-50.0)*0.004+(float(traits["patience"])-50.0)*0.002-maxf(0.0,fatigue-35.0)*0.010-float(maxi(0,played-1))*0.15,0.02,0.93)
+	return played<5 and _roll("%s/%d/%d/captain-rematch"%[id,now,played])<chance

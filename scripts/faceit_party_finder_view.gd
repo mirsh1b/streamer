@@ -277,7 +277,10 @@ func _card(g: Dictionary) -> void:
 	for p in g["players"]: _person(members,p)
 	var details:=VBoxContainer.new(); details.custom_minimum_size.x=190; details.size_flags_horizontal=Control.SIZE_EXPAND_FILL; details.add_theme_constant_override("separation",3); line.add_child(details)
 	var queued: bool=str(g.get("phase",""))=="QUEUED" or (demo and g["players"].size()>1)
-	_label(details,"Дуэт · в очереди" if queued else "Ищет напарника",16,INK,true)
+	var target := clampi(int(g.get("target",g["players"].size()+1)),2,3)
+	var format := "Дуо" if target==2 else "Трио"
+	_label(details,format+" · "+("в очереди" if queued else "собирает состав"),16,INK,true)
+	_label(details,"%d из %d участников"%[g["players"].size(),target],13,MUTED)
 	_label(details,"%d ELO · средний"%int(g["avg"]),15,ORANGE,true)
 	if not queued or demo: _label(details,"Ищет: "+str(g["wanted"]),13,_role_color(str(g["wanted"])))
 	if int(g.get("matches",0))>0: _label(details,"Матчей вместе: %d"%int(g["matches"]),13,MUTED)
