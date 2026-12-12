@@ -224,7 +224,7 @@ static func build_scoreboard(career: Dictionary, result: Dictionary, rng: Random
 		player["rating"] = RatingModel.calculate(float(player["kills"]),float(player["deaths"]),float(player["assists"]),float(player["kas"])/count,count)
 	return players
 
-static func record(career: Dictionary, result: Dictionary) -> void:
+static func record(career: Dictionary, result: Dictionary, recorded_day: int = -1) -> void:
 	var personal: Dictionary = result["scoreboard"][0]
 	var totals: Dictionary = career.get("stats_totals", {}) if career.get("stats_totals", {}) is Dictionary else {}
 	Schema.fill(totals,empty_stats())
@@ -262,7 +262,7 @@ static func record(career: Dictionary, result: Dictionary) -> void:
 	career["map_stats"] = maps
 	career["peak_elo"] = maxi(int(career.get("peak_elo", 650)), int(career["elo"]))
 	var archive: Array = career.get("match_archive", [])
-	archive.append({"day": int(career.get("day",1)), "number": int(career["matches"]), "map": map_name, "role": personal["role"], "form": personal.get("form",55.0), "fatigue": personal.get("fatigue",0.0), "opponent": result["opponent"], "won": result["won"], "score": "%d:%d" % [int(result["our_score"]), int(result["enemy_score"])], "elo": int(career["elo"]), "delta": int(result["elo_delta"]), "kills": personal["kills"], "deaths": personal["deaths"], "assists": personal["assists"], "rating": personal["rating"], "adr": float(personal["damage"]) / maxf(1.0, float(result["rounds"].size()))})
+	archive.append({"day": recorded_day if recorded_day > 0 else int(career.get("day",1)), "number": int(career["matches"]), "map": map_name, "role": personal["role"], "form": personal.get("form",55.0), "fatigue": personal.get("fatigue",0.0), "opponent": result["opponent"], "won": result["won"], "score": "%d:%d" % [int(result["our_score"]), int(result["enemy_score"])], "elo": int(career["elo"]), "delta": int(result["elo_delta"]), "kills": personal["kills"], "deaths": personal["deaths"], "assists": personal["assists"], "rating": personal["rating"], "adr": float(personal["damage"]) / maxf(1.0, float(result["rounds"].size()))})
 	RatingV2.copy_evidence(archive[-1],personal)
 	if RatingV2.version_of(personal)==RatingV2.CURRENT:
 		for field in ["damage","kas","rounds"]: archive[-1][field]=personal[field]

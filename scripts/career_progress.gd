@@ -52,6 +52,7 @@ static func apply_faceit_result(career: Dictionary, pending_lobby: Dictionary, r
 			recovery.append(record)
 			career["recovery_faceit_results"]=recovery.slice(maxi(0,recovery.size()-20))
 		return false
+	var board: Array = result["scoreboard"]
 	# A completed match spends the one-shot warm-up; simulation previews do not.
 	Form.clear_dm_warmup(career)
 	FaceitRules.sync_season(career)
