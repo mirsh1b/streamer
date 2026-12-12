@@ -310,13 +310,11 @@ func _refresh_versions() -> void:
 	if loading_versions or not is_inside_tree(): return
 	loading_versions=true
 	refresh_versions.disabled=true
-	# Keep the last confirmed value visible while a request is in flight.
-	var latest: Dictionary=await release_info.refresh_main(true)
+	# Signals update each account independently as soon as it resolves.
+	await release_info.refresh_both()
 	if not is_inside_tree(): return
-	_set_version("demon2",latest)
-	var approved: Dictionary=await release_info.refresh_approved(true)
-	if not is_inside_tree(): return
-	_set_version("artem666",approved)
+	_set_version("demon2",release_info.main_snapshot())
+	_set_version("artem666",release_info.snapshot())
 	loading_versions=false
 	refresh_versions.disabled=false
 

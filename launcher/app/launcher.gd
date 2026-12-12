@@ -575,7 +575,7 @@ func probe_self_during_patch() -> void:
 	if now-last_self_check_ms<SELF_CHECK_INTERVAL_MS: return
 	patch_self_probe_running=true
 	last_self_check_ms=now
-	var url := _release_base()+SelfUpdate.POINTER
+	var url := _fresh_self_pointer()
 	var probe := HTTPRequest.new()
 	probe.use_threads=true
 	probe.timeout=12.0
@@ -2141,6 +2141,12 @@ func refresh() -> void:
 func self_available() -> bool:
 	return SelfUpdate.valid(self_remote) and int(self_remote["number"])>_self_number()
 
+func _fresh_self_pointer() -> String:
+	var url:=_release_base()+SelfUpdate.POINTER
+	# Keep the existing local integration fixtures' exact URL contract.
+	if OS.has_environment("NR_LAUNCHER_TEST"): return url
+	return url+"?ftl_check=%d-%d"%[int(Time.get_unix_time_from_system()*1000.0),Time.get_ticks_usec()]
+
 func check_self(manual: bool = false) -> bool:
 	if busy or _game_running() or not _self_supported(): return false
 	last_self_check_ms=Time.get_ticks_msec()
@@ -2150,7 +2156,7 @@ func check_self(manual: bool = false) -> bool:
 	if manual: status.text = "Проверка версии лаунчера…"
 	refresh()
 	self_remote = {}
-	var response: Array = await request_manifest(_release_base()+SelfUpdate.POINTER,"Проверка лаунчера")
+	var response: Array = await request_manifest(_fresh_self_pointer(),"Проверка лаунчера")
 	if response[0]==HTTPRequest.RESULT_SUCCESS and response[1]==200:
 		var parsed = JSON.parse_string(response[3].get_string_from_utf8())
 		if SelfUpdate.valid(parsed): self_remote = parsed

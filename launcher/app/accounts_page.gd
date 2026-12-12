@@ -135,13 +135,13 @@ func refresh_versions() -> void:
 	refreshing=true
 	refresh_button.disabled=true
 	status_label.text="Проверяем доступные версии…"
-	# Fetch sequentially within a single refresh. Closing the page frees its
-	# requests; the timer cannot launch a duplicate refresh.
-	var latest: Dictionary=await release_info.refresh_main(true)
+	# Shared resolver refreshes both channels concurrently and coalesces
+	# duplicate requests from the sign-in and signed-in screens.
+	await release_info.refresh_both()
 	if not is_inside_tree(): return
+	var latest:=release_info.main_snapshot()
+	var approved:=release_info.snapshot()
 	set_version("demon2",latest)
-	var approved: Dictionary=await release_info.refresh_approved(true)
-	if not is_inside_tree(): return
 	set_version("artem666",approved)
 	var stamp:=Time.get_time_string_from_system()
 	status_label.text=("Проверено в "+stamp if not latest.is_empty() and not approved.is_empty() else "Не все версии доступны · "+stamp)+"  ·  Автопроверка каждые 5 сек."
