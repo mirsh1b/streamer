@@ -21,6 +21,31 @@ def main():
     helpers = section(face, "bool approx_one(", "// Each duel resolves one elimination.")
     trace = section(face, "struct RoundTrace {", "void simulate(")
     combat = section(face, "void simulate(", '#include "trace_validation.inc"')
+    # Write the existing integral trace straight to the device's byte row.
+    # No per-thread double[384], narrowing after a long round, or copy kernel.
+    # Keep the original bounds check and validate every field before writing.
+    trace_changes = (
+        ("std::array<double,ROUND_TRACE_MAX_VALUES> data;", "int8_t* data;"),
+        ("if(length+7>data.size()){complete=false;return;}",
+         "if(length+7>ROUND_TRACE_MAX_VALUES){complete=false;return;}"),
+        ("const double values[]={double(kind),double(a),double(b),double(helper),double(flags),double(damage),double(prev)};",
+         "const int values[]={kind,a,b,helper,flags,damage,prev};"),
+        ("std::copy_n(values,7,data.data()+length);length+=7;",
+         "for(int j=0;j<7;++j)if(values[j]<-1||values[j]>100){complete=false;return;}"
+         "for(int j=0;j<7;++j)data[length+j]=int8_t(values[j]);length+=7;"),
+    )
+    for old, new in trace_changes:
+        if trace.count(old) != 1:
+            raise SystemExit(f"FACEIT trace storage anchor changed: {old}")
+        trace = trace.replace(old, new)
+    header = "    out.data[0]=winner;out.data[1]=reason;out.data[2]=planted;out.data[3]=clutch[0];out.data[4]=clutch[1];out.data[5]=plant_step;"
+    if combat.count(header) != 1 or combat.count("out.data") != 6:
+        raise SystemExit("FACEIT trace header writes changed")
+    combat = combat.replace(header,
+        "    const int fields[]={winner,reason,int(planted),clutch[0],clutch[1],plant_step};\n"
+        "    for(int j=0;j<6;++j)if(fields[j]<-1||fields[j]>100){out.complete=false;return;}\n"
+        "    for(int j=0;j<6;++j)out.data[j]=int8_t(fields[j]);")
+
     dm_body = section(dm, "namespace nr_dm {", "void call_dm_slice(")
     if "MAX_N=64, ROW=8, OUT=5, HEAD=4" not in dm_body:
         raise SystemExit("DM ABI changed")

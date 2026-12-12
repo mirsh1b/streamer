@@ -80,20 +80,14 @@ __host__ __device__ bool dm_dense(int n,int events){
 __global__ void face_kernel(const double* inputs,const uint64_t* states,int jobs,int8_t* outputs,int* lengths,uint64_t* next){
     int i=blockIdx.x*blockDim.x+threadIdx.x;
     if(i>=jobs)return;
-    RoundRng rng{states[i]};RoundTrace trace{};
-    simulate(inputs+size_t(i)*FACE_IN,rng,trace);
-    // The existing CPU trace validator only accepts integral fields in
-    // [-1,100]. Encode losslessly, rejecting anything outside that contract
-    // BEFORE narrowing. Zero every unused byte in the returned row.
     int8_t* dst=outputs+size_t(i)*FACE_OUT;
-    fill_values(dst,FACE_OUT,0);
     lengths[i]=-1;next[i]=0;
-    if(!trace.complete||trace.length>FACE_OUT)return;
-    for(size_t j=0;j<trace.length;++j){
-        const double v=trace.data[j];
-        if(!(v>=-1.0&&v<=100.0)||v!=trunc(v))return;
-        dst[j]=static_cast<int8_t>(v);
-    }
+    // The generated device trace writes validated integral fields directly
+    // into the job's isolated global-memory row. Combat math stays FP64.
+    RoundRng rng{states[i]};RoundTrace trace{dst};
+    simulate(inputs+size_t(i)*FACE_IN,rng,trace);
+    if(!trace.complete||trace.length<13||trace.length>FACE_OUT)return;
+    fill_values(dst+trace.length,FACE_OUT-int(trace.length),0);
     lengths[i]=int(trace.length);
     next[i]=rng.state;
 }
