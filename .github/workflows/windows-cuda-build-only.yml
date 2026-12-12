@@ -82,20 +82,39 @@ jobs:
           path: ${{ runner.temp }}/nr-cpu-export/
           if-no-files-found: error
           retention-days: 7
-      - name: Install NVIDIA CUDA compiler without driver
-        uses: Jimver/cuda-toolkit@v0.2.35
-        with:
-          cuda: '12.8.1'
-          method: 'network'
-          sub-packages: '["nvcc","cudart","cudart_dev","thrust","visual_studio_integration"]'
+      - name: Extract verified NVIDIA compiler and runtime archives
+        shell: pwsh
+        run: |
+          & ./experiments/cuda_core/install_windows_toolkit.ps1 -Destination "$env:RUNNER_TEMP/nr-cuda-12.8.1"
+      - name: Initialize MSVC x64 environment
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $vs = (& $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath | Select-Object -First 1)
+          if (!$vs) { throw 'MSVC x64 toolchain unavailable' }
+          Import-Module "$vs/Common7/Tools/Microsoft.VisualStudio.DevShell.dll"
+          Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
+          $cl = (Get-Command cl.exe -ErrorAction Stop).Source
+          $ninja = (Get-Command ninja.exe -ErrorAction Stop).Source
+          # Propagate the compiler environment to the following CMake step.
+          foreach ($name in @('PATH','INCLUDE','LIB','LIBPATH','VCToolsInstallDir','WindowsSdkDir','WindowsSDKVersion','VCINSTALLDIR','VSINSTALLDIR','VSCMD_ARG_TGT_ARCH','VSCMD_ARG_HOST_ARCH')) {
+            $value = [Environment]::GetEnvironmentVariable($name)
+            if ($value) { "$name=$value" >> $env:GITHUB_ENV }
+          }
+          "CUDAHOSTCXX=$cl" >> $env:GITHUB_ENV
+          "CXX=$cl" >> $env:GITHUB_ENV
+          "CMAKE_GENERATOR=Ninja" >> $env:GITHUB_ENV
       - name: Compile experimental CUDA payload
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           nvcc --version
           if ($LASTEXITCODE -ne 0) { throw 'CUDA compiler unavailable' }
-          $env:CMAKE_GENERATOR = 'Visual Studio 17 2022'
-          $env:CMAKE_GENERATOR_PLATFORM = 'x64'
+          # Standalone NVIDIA archives do not install MSBuild integration.
+          # Ninja uses the explicit CUDA compiler + MSVC host environment.
+          Remove-Item Env:CMAKE_GENERATOR_PLATFORM -ErrorAction SilentlyContinue
+          Remove-Item Env:CMAKE_GENERATOR_TOOLSET -ErrorAction SilentlyContinue
           python experiments/cuda_core/build_payload.py --godot $env:NR_GODOT --cpu-payload generated/native_runtime --output "$env:RUNNER_TEMP/nr-cuda-payload" --arch 86 --activate-experimental
           if ($LASTEXITCODE -ne 0) { throw 'CUDA compilation failed' }
       - uses: actions/upload-artifact@v4

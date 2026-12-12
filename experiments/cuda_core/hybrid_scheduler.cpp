@@ -11,6 +11,13 @@
 #include <mutex>
 #include <thread>
 #include <vector>
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#endif
 
 namespace {
 using Clock=std::chrono::steady_clock;
@@ -27,8 +34,17 @@ constexpr int MIN_BATCH[2]={8,4};
 constexpr int PROFILE_COUNT=32;
 
 int configured_mode(){
+#ifdef _WIN32
+    // Godot may set the process environment after its own CRT initialized.
+    // Read the OS environment, not this DLL's separate MSVC CRT snapshot.
+    char mode_buffer[64]{};
+    const DWORD len=GetEnvironmentVariableA("NR_CUDA_MODE",mode_buffer,DWORD(sizeof(mode_buffer)));
+    if(!len||len>=sizeof(mode_buffer))return 0;
+    const char* mode=mode_buffer;
+#else
     const char* mode=std::getenv("NR_CUDA_MODE");
     if(!mode)return 0;
+#endif
     if(std::strcmp(mode,"shadow")==0)return 1;
     // Explicit owner/developer opt-in, not offline qualification.
     // Exact shadow, profitability and quarantine gates remain mandatory.
