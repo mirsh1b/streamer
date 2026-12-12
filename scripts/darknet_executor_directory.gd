@@ -35,6 +35,7 @@ static func roster(c: Dictionary) -> Array[Dictionary]:
 	var ids := {}
 	for id in rep: ids[str(id)] = true
 	for id in active: ids[str(id)] = true
+	for id in s.get("worker_lifecycle",{}): ids[str(id)] = true
 	ids.erase("you")
 	var player_profile: Dictionary = s.get("player_profile", {}) if s.get("player_profile", {}) is Dictionary else {}
 	if bool(player_profile.get("registered", false)): ids["you"] = true
@@ -70,17 +71,22 @@ static func roster(c: Dictionary) -> Array[Dictionary]:
 			result.append({"alias":Data.alias("you",c), "worker_id":"you", "elo":Service.player_claimed_elo(c), "tariff":Service.player_tariff(c), "matches":-1, "peak":-1, "rating":Service.rating(s, "you"), "done":int(s.get("completed", 0)), "failed":int(s.get("cancelled", 0)), "earned":int(s.get("earned", 0)), "status":status, "order":contract, "loan_elo":int(loan.get("data", {}).get("elo", -1)) if not loan.is_empty() else -1, "repeat_clients":Service.repeat_clients(s, "you"), "days_left":maxi(0, int(contract.get("deadline", day))-day), "reviews":Service.Work.profile(s, "you").get("reviews", []), "month_finance":Service.Business.totals(s, "you", month), "year_finance":Service.Business.totals(s, "you", month.substr(0, 4))})
 			continue
 		var p: Dictionary = people.get(id, {})
-		var own: Dictionary = p if not p.is_empty() and not p.has("retired_day") and not bool(p.get("faceit_no_account", false)) else aliases.get(id, {}) if not p.is_empty() and not p.has("retired_day") else {}
+		var own: Dictionary = p if not p.is_empty() and not p.has("retired_day") and not bool(p.get("retired",false)) and not bool(p.get("faceit_no_account", false)) else aliases.get(id, {}) if not p.is_empty() and not p.has("retired_day") and not bool(p.get("retired",false)) else {}
 		var loan: Dictionary = records.get(str(a.get("slot", "")), {})
+		var life:=Service.profession(s,str(id))
+		var phase:=str(life.get("phase","ACTIVE"))
 		var status := "idle"
-		if p.is_empty() or p.has("retired_day"): status = "archived"
+		if p.is_empty() or p.has("retired_day") or bool(p.get("retired",false)) or phase=="ARCHIVED": status = "archived"
 		elif Moderation.banned(c, str(id), day): status = "banned"
 		elif Service.worker_tier(c, p) == "T1": status = "ineligible"
-		elif not a.is_empty(): status = "busy"
+		elif not a.is_empty() or s.get("npc_helpers",{}).has(id) or str(s.get("active",{}).get("helper",""))==str(id): status = "busy"
+		elif phase=="LEFT": status = "left"
 		elif own.is_empty(): status = "no_account"
-		elif Service.Work.paused(s, str(id), day): status = "paused"
+		elif phase=="CAREER_BREAK": status = "career_break"
+		elif phase=="BURNOUT" or Service.Work.paused(s, str(id), day): status = "paused"
+		elif not life.is_empty() and (float(p.get("condition",{}).get("fatigue",0.0))>=55.0 or not Service.worker_allowed(c,p,day)): status = "not_accepting"
 		var advertised := Service.public_worker(c, p, int(own.get("elo", -1)))
-		result.append({"alias":Data.alias(str(id)), "worker_id":str(id), "elo":advertised["claimed"], "tariff":advertised["tariff"], "matches":-1, "peak":-1, "rating":Service.rating({"reputation":rep}, str(id)), "done":int(r.get("done", 0)), "failed":int(r.get("failed", 0)), "earned":int(r.get("earned", 0)), "status":status, "order":a, "loan_elo":int(loan.get("elo", -1)), "repeat_clients":Service.repeat_clients(s, str(id)), "days_left":maxi(0, int(a.get("deadline", day))-day), "reviews":Service.Work.profile(s, str(id)).get("reviews", []), "month_finance":Service.Business.totals(s, str(id), month), "year_finance":Service.Business.totals(s, str(id), month.substr(0, 4))})
+		result.append({"alias":Data.alias(str(id)), "worker_id":str(id), "profession":phase, "professional":bool(life.get("professional",false)), "newcomer":not life.is_empty() and int(r.get("done",0))+int(r.get("failed",0))==0, "elo":advertised["claimed"], "tariff":advertised["tariff"], "matches":-1, "peak":-1, "rating":Service.rating({"reputation":rep}, str(id)), "done":int(r.get("done", 0)), "failed":int(r.get("failed", 0)), "earned":int(r.get("earned", 0)), "status":status, "order":a, "loan_elo":int(loan.get("elo", -1)), "repeat_clients":Service.repeat_clients(s, str(id)), "days_left":maxi(0, int(a.get("deadline", day))-day), "reviews":Service.Work.profile(s, str(id)).get("reviews", []), "month_finance":Service.Business.totals(s, str(id), month), "year_finance":Service.Business.totals(s, str(id), month.substr(0, 4))})
 	return result
 
 func _t(ru: String, en: String) -> String:
@@ -95,7 +101,7 @@ func setup(parent_site: Control) -> void:
 	var memory: Dictionary = site.host.get_meta("darknet_executors", {})
 	search = str(memory.get("search", ""))
 	sort_mode = clampi(int(memory.get("sort", 0)), 0, 4)
-	status_mode = clampi(int(memory.get("status", 0)), 0, 3)
+	status_mode = clampi(int(memory.get("status", 0)), 0, 4)
 	page = maxi(0, int(memory.get("page", 0)))
 	var route: Dictionary=site.host.get_meta("darknet_executor_route",{})
 	var chosen:=str(route.get("alias",""))
@@ -110,13 +116,15 @@ func setup(parent_site: Control) -> void:
 	var stats:=site._flow(self) as HFlowContainer
 	var idle:=0
 	var busy_count:=0
+	var archive_count:=0
 	for r in rows:
 		idle+=int(r["status"]=="idle")
 		busy_count+=int(r["status"]=="busy")
-	_tile(stats,_t("В каталоге","Directory"),str(rows.size()),INK)
-	_tile(stats,_t("Без заказа","Available"),str(idle),GREEN)
-	_tile(stats,_t("В работе","On contract"),str(busy_count),AMBER)
-	_tile(stats,_t("Недоступны","Unavailable"),str(rows.size()-idle-busy_count),DIM)
+		archive_count+=int(_is_archive(r))
+	_tile(stats,"В каталоге",str(rows.size()-archive_count),INK)
+	_tile(stats,"Принимают заказы",str(idle),GREEN)
+	_tile(stats,"В работе",str(busy_count),AMBER)
+	_tile(stats,"В архиве",str(archive_count),DIM)
 	var own:=site._box(self,Color("#211d32")) as VBoxContainer
 	var own_row:=site._flow(own) as HFlowContainer
 	_metric(own_row,_t("Моя репутация","My reputation"),"%d/100"%Service.rating(s,"you"),GREEN)
@@ -145,7 +153,7 @@ func setup(parent_site: Control) -> void:
 	controls.add_child(order)
 	var filter := OptionButton.new()
 	filter.name = "DarknetExecutorStatus"
-	for name_text in [_t("Все исполнители", "All executors"), _t("Без заказа", "No active order"), _t("В работе", "On contract"), _t("Недоступные", "Unavailable")]: filter.add_item(name_text)
+	for name_text in ["Действующие профили", "Принимают заказы", "В работе", "Временно недоступные", "Архив и ушедшие"]: filter.add_item(name_text)
 	filter.select(status_mode)
 	controls.add_child(filter)
 	var nav := controls
@@ -183,8 +191,11 @@ func _move(delta: int) -> void:
 	page += delta
 	_refresh()
 
+static func _is_archive(r: Dictionary) -> bool:
+	return str(r.get("profession","")) in ["LEFT","ARCHIVED"] or str(r.get("status","")) in ["left","archived"]
+
 func _refresh() -> void:
-	var visible_rows := rows.filter(func(r): return (search.strip_edges().is_empty() or str(r["alias"]).to_lower().contains(search.strip_edges().to_lower())) and (status_mode == 0 or (status_mode == 1 and r["status"] == "idle") or (status_mode == 2 and r["status"] == "busy") or (status_mode == 3 and not r["status"] in ["busy","idle"])))
+	var visible_rows := rows.filter(func(r): return (search.strip_edges().is_empty() or str(r["alias"]).to_lower().contains(search.strip_edges().to_lower())) and ((status_mode == 0 and not _is_archive(r)) or (status_mode == 1 and r["status"] == "idle") or (status_mode == 2 and r["status"] == "busy") or (status_mode == 3 and not _is_archive(r) and not r["status"] in ["busy","idle"]) or (status_mode == 4 and _is_archive(r))))
 	var key := str(["rating", "elo", "done", "earned", "tariff"][sort_mode])
 	visible_rows.sort_custom(func(a,b): return (int(a[key]) < int(b[key]) if key=="tariff" else int(a[key]) > int(b[key])) if a[key] != b[key] else int(a["elo"] >= 0) > int(b["elo"] >= 0) if (a["elo"] >= 0) != (b["elo"] >= 0) else str(a["alias"]) < str(b["alias"]))
 	var pages := maxi(1, ceili(float(visible_rows.size()) / PAGE_SIZE))
@@ -218,7 +229,7 @@ func _skin(body: VBoxContainer,accent: Color) -> void:
 	frame.add_theme_stylebox_override("panel",style)
 
 func _status(status: String) -> String:
-	var labels: Dictionary={"idle":_t("Без заказа","Available"),"busy":_t("В работе","On contract"),"banned":_t("Блокировка","Suspended"),"archived":_t("Архив","Archived"),"ineligible":_t("Недоступен","Ineligible"),"no_account":_t("Нет аккаунта","No account"),"paused":_t("Перерыв","On hiatus")}
+	var labels: Dictionary={"idle":_t("Без заказа","Available"),"busy":_t("В работе","On contract"),"banned":_t("Блокировка","Suspended"),"archived":_t("Архив","Archived"),"ineligible":_t("Недоступен","Ineligible"),"no_account":_t("Нет аккаунта","No account"),"paused":_t("Перерыв","On hiatus"),"left":"Ушёл из профессии","career_break":"Карьерный перерыв","not_accepting":"Не принимает заказы"}
 	return str(labels.get(status,status))
 
 func _status_color(status: String) -> Color:
@@ -258,6 +269,9 @@ func _card(r: Dictionary) -> void:
 	site._label(identity,str(r["alias"]),20,INK)
 	site._label(identity,_t("%d ELO · заявлено","%d Elo · claimed")%elo if elo>=0 else _t("ELO не заявлено","No claimed Elo"),13,AMBER)
 	site._label(identity,"● "+_status(status),12,_status_color(status))
+	if not _is_archive(r) and str(r.get("worker_id",""))!="you":
+		if bool(r.get("professional",false)): site._label(identity,"Профессиональный бустер",11,CYAN)
+		elif bool(r.get("newcomer",false)): site._label(identity,"Новый профиль",11,DIM)
 	var rating:=int(r["rating"])
 	var tint:=GREEN if rating>=60 else AMBER if rating>=40 else RED
 	var rep_line:=site._flow(body) as HFlowContainer
