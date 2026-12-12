@@ -138,7 +138,17 @@ static func _context(c: Dictionary,s: Dictionary,id: String,owner: String) -> Di
 	var p := person(c,id)
 	if p.is_empty() or not can_message(c,id,owner): return {}
 	var traits := Dialogue.traits(id)
-	return {"friend":false,"friend_level":0,"friend_active":false,"target_respect":_personal_respect(c,id),"authority":_personal_respect(c,owner),"sender_elo":650,"target_elo":650,"encounters":0,"professional":Activity.category(p) in ["T1","T2","T3"],"patience":traits["patience"],"sociability":traits["sociability"],"sender_account":s["owner_uid"]}
+	# A known LINK contact must not be evaluated as an unfamiliar rookie on
+	# every message. Use authenticated, reciprocal personal messages only;
+	# no FACEIT rating, shared-match counter or automatic friendship grant.
+	var encounters := 0
+	if s.get("dm_threads",{}).has(id):
+		var other := existing_state(c,id)
+		if not other.is_empty():
+			var history := SocialEvents.exchange_summary(owner,id,s,other,Dialogue.minute(c))
+			if bool(history.get("reciprocal",false)):
+				encounters=mini(6,mini(int(history.get("sent_read",0)),int(history.get("received_read",0))))
+	return {"friend":false,"friend_level":0,"friend_active":false,"target_respect":_personal_respect(c,id),"authority":_personal_respect(c,owner),"sender_elo":650,"target_elo":650,"encounters":encounters,"professional":Activity.category(p) in ["T1","T2","T3"],"patience":traits["patience"],"sociability":traits["sociability"],"sender_account":s["owner_uid"]}
 
 # Serial numbers belong to each owner's inbox. Preserve a stable origin key
 # across the two bounded views; never treat two account slots as participants.
@@ -495,6 +505,7 @@ static func _initiative(c: Dictionary,root: Dictionary) -> bool:
 		var index:=posmod(int(s.get("read_peer_cursor",0)),peers.size())
 		s["read_peer_cursor"]=(index+1)%peers.size()
 		var peer:=str(peers[index])
+		var read_peer:=peer
 		# Prefer a recent unread thread over an arbitrary old contact; inspect
 		# a bounded window, not the entire address book.
 		var best_score:=-1
@@ -507,7 +518,7 @@ static func _initiative(c: Dictionary,root: Dictionary) -> bool:
 			var score:=mini(count,6)*4+int(relation.get("trust",40))-int(relation.get("tension",0))
 			if candidate in s.get("contacts",[]): score+=8
 			if score>best_score:
-				peer=candidate
+				read_peer=candidate
 				best_score=score
 		# Read received messages during an existing online LINK visit, even
 		# when the seven-day initiative cooldown prevents a new check-in.
@@ -515,16 +526,18 @@ static func _initiative(c: Dictionary,root: Dictionary) -> bool:
 		var status:=presence(c,owner)
 		var personality:=Dialogue.traits(owner)
 		var attention=load("res://scripts/npc_chat_attention.gd")
-		var relationship: Dictionary=s["bonds"].get(peer,{})
-		if best_score>=0 and can_message(c,peer,owner) and attention.visit(owner,"link:"+peer,status,now,personality,relationship):
+		var relationship: Dictionary=s["bonds"].get(read_peer,{})
+		if best_score>=0 and can_message(c,read_peer,owner) and attention.visit(owner,"link:"+read_peer,status,now,personality,relationship):
 			var visible: Array=[]
-			for msg in Dialogue.thread_messages(s,peer):
-				if Dialogue.owner_read(s,peer,msg): continue
+			for msg in Dialogue.thread_messages(s,read_peer):
+				if Dialogue.owner_read(s,read_peer,msg): continue
 				var serial:=int(msg.get("serial",0))
-				if serial>0 and attention.mature(owner,"link:"+peer,int(msg.get("minute",now)),now,serial,status):
+				if serial>0 and attention.mature(owner,"link:"+read_peer,int(msg.get("minute",now)),now,serial,status):
 					visible.append(serial)
 					if visible.size()>=int(attention.budget(status,personality)): break
-			if not visible.is_empty() and mark_visible(c,peer,visible,owner): root["last_private_read"]=now
+			if not visible.is_empty() and mark_visible(c,read_peer,visible,owner): root["last_private_read"]=now
+		# Keep the round-robin relationship candidate independent of unread
+		# priority. A busy unread thread must not starve other saved contacts.
 		if status=="ONLINE" and _grow_link_trust(c,owner,peer,now): return true
 		if status=="ONLINE" and _save_known_npc_contact(c,s,owner,peer,now): return true
 		if status=="ONLINE" and peer in s.get("contacts",[]) and LinkConsent.consider_link_reconnect(c,owner,peer,int(c.get("day",1))): return true

@@ -34,7 +34,9 @@ static func paired(reader: String, peer: String, incoming: Dictionary, outgoing:
 	var reply: Variant=incoming.get("reply")
 	if text is String and not text.strip_edges().is_empty():
 		if reply!=null: return {}
-	elif not reply is Dictionary or not reply.get("ru") is String or not reply.get("en") is String or reply["ru"].strip_edges().is_empty() or reply["en"].strip_edges().is_empty(): return {}
+	# The release is Russian-only. A missing legacy translation is not a
+	# damaged receipt; both copies have already been compared above.
+	elif not reply is Dictionary or not reply.get("ru") is String or reply["ru"].strip_edges().is_empty(): return {}
 	var event := "link-dm:%s:%d"%[origin,serial]
 	if not Knowledge.valid_text(event): return {}
 	return {"event":event,"name":incoming["author_name"],"minute":at}
@@ -223,7 +225,7 @@ static func exchange_summary(owner: String,peer: String,own: Dictionary,other: D
 		result["last_message_minute"]=maxi(int(result["last_message_minute"]),int(fact["minute"]))
 		# Only actual, paired, read, ordinary exchanges can develop personal
 		# trust. Competitive requests, insults and apologies are not rewards.
-		if not row.has("action") and not mirror.has("action") and not bool(row.get("recall",false)) and not bool(mirror.get("recall",false)) and not str(row.get("topic","")) in ["INSULT","APOLOGY","PLAY","FRIEND"]:
+		if not row.has("action") and not mirror.has("action") and not bool(row.get("recall",false)) and not bool(mirror.get("recall",false)) and bool(row.get("discussion_answer",true)) and bool(mirror.get("discussion_answer",true)) and not str(row.get("topic","")) in ["INSULT","APOLOGY","PLAY","FRIEND"]:
 			var positive_field := "last_positive_sent" if outgoing else "last_positive_received"
 			result[positive_field]=maxi(int(result[positive_field]),int(fact["minute"]))
 	result["reciprocal"]=int(result["sent_read"])>0 and int(result["received_read"])>0

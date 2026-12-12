@@ -39,7 +39,7 @@ static func _save(ui) -> void:
 	if is_instance_valid(ui): ui._save_link_private()
 
 static func _send(ui,id: String,input: LineEdit) -> void:
-	if not is_instance_valid(input) or _busy(ui) or ui.link_dm_peer!=id: return
+	if not is_instance_valid(input) or _busy(ui) or ui.link_dm_peer!=id or ui.active_page!="SOCIAL" or ui.faceit_workspace or ui.social_tab!="LINK_DM": return
 	if not input.editable: return
 	if Inbox.send(ui.career,id,input.text):
 		input.editable=false
@@ -111,7 +111,7 @@ static func build(ui,parent: Control) -> void:
 		ui.set_meta("link_dm_query",search.text.strip_edges())
 		_refresh.call_deferred(ui),true)
 	_button(ui,filters,"Сброс",func():
-		ui.remove_meta("link_dm_query")
+		if ui.has_meta("link_dm_query"): ui.remove_meta("link_dm_query")
 		_refresh.call_deferred(ui))
 	var ids := Inbox.known(ui.career,s)
 	var query := str(ui.get_meta("link_dm_query",""))
@@ -183,12 +183,17 @@ static func build(ui,parent: Control) -> void:
 	summary.add_theme_constant_override("h_separation",8)
 	summary.add_theme_constant_override("v_separation",4)
 	chat.add_child(summary)
-	Sections.chip(summary,"ВЗАИМНОЕ ЗНАКОМСТВО" if reciprocal else "НЕТ ПОДТВЕРЖДЁННОГО ОБМЕНА",CYAN if reciprocal else MUTED)
+	Sections.chip(summary,"ВЗАИМНОЕ ЗНАКОМСТВО",CYAN)
+	var reciprocal_chip := summary.get_child(summary.get_child_count()-1) as Control
+	reciprocal_chip.visible=reciprocal
+	Sections.chip(summary,"НЕТ ПОДТВЕРЖДЁННОГО ОБМЕНА",MUTED)
+	var pending_chip := summary.get_child(summary.get_child_count()-1) as Control
+	pending_chip.visible=not reciprocal
 	var counts := Sections.label(summary,"Прочитано: %d исход. / %d вход."%[sent_read,received_read],12,MUTED)
 	counts.tooltip_text="Только подтверждённые сообщения в сохранённой истории, не статистика за всю карьеру."
 	var last_message := int(exchange["last_message_minute"])
-	if last_message>=0:
-		Sections.label(summary,"Последнее из прочитанных: день %d"%(floori(float(last_message)/1440.0)+1),12,MUTED)
+	var last_read_label := Sections.label(summary,"Последнее из прочитанных: день %d"%(floori(float(last_message)/1440.0)+1) if last_message>=0 else "",12,MUTED)
+	last_read_label.visible=last_message>=0
 	var remembered := Inbox.DisclosureMemory.history(ui.career,"you",id)
 	if not remembered.is_empty():
 		Sections.chip(summary,"ЛИЧНЫЕ РАСКРЫТИЯ: %d"%remembered.size(),PURPLE)
@@ -245,14 +250,20 @@ static func build(ui,parent: Control) -> void:
 		if nav!=null: nav.text="▣  Личные сообщения"+(" (%d)"%total if total>0 else "")
 		var updated:=Inbox.contact_history(ui.career,"you",id)
 		counts.text="Прочитано: %d исход. / %d вход."%[int(updated["sent_read"]),int(updated["received_read"])]
-		for contact_id in contact_details.keys():
-			var contact_id_text := str(contact_id)
-			var contact_label: Label=contact_details[contact_id]
-			var contact_unread := Inbox.Dialogue.unread(s,contact_id_text)
-			var contact_status := _status(ui,contact_id_text)
-			var restriction := "ЗАБЛОКИРОВАН" if contact_id_text in s["blocked"] else ("БЕЗ ЗВУКА" if contact_id_text in s["muted"] else "")
-			contact_label.text=(restriction+"  ·  " if not restriction.is_empty() else "")+(("Новых сообщений · %d" % contact_unread) if contact_unread>0 else contact_status)
-			var contact_tint := RED if contact_id_text in s["blocked"] else (GOLD if contact_id_text in s["muted"] else (CYAN if contact_unread>0 else (GREEN if contact_status in ["ONLINE","IN MATCH"] else MUTED)))
+		var mutual := bool(updated["reciprocal"])
+		reciprocal_chip.visible=mutual
+		pending_chip.visible=not mutual
+		var last := int(updated["last_message_minute"])
+		last_read_label.visible=last>=0
+		last_read_label.text="Последнее из прочитанных: день %d"%(floori(float(last)/1440.0)+1) if last>=0 else ""
+		# A read receipt changes only this contact. Do not query the entire
+		# roster's presence again for every visible-message batch.
+		var contact_label: Label=contact_details.get(id)
+		if is_instance_valid(contact_label):
+			var contact_status := _status(ui,id)
+			var restriction := "ЗАБЛОКИРОВАН" if id in s["blocked"] else ("БЕЗ ЗВУКА" if id in s["muted"] else "")
+			contact_label.text=(restriction+"  ·  " if not restriction.is_empty() else "")+(("Новых сообщений · %d" % unread) if unread>0 else contact_status)
+			var contact_tint := RED if id in s["blocked"] else (GOLD if id in s["muted"] else (CYAN if unread>0 else (GREEN if contact_status in ["ONLINE","IN MATCH"] else MUTED)))
 			contact_label.add_theme_color_override("font_color",contact_tint)
 	update_count.call()
 	var observer=load("res://scripts/chat_read_visibility.gd").attach(ui,messages,func(serials: Array) -> Dictionary:

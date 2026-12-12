@@ -3597,7 +3597,7 @@ static func identity(ui, parent: Control) -> void:
 	var privacy:=_identity_card(right,PURPLE)
 	label(privacy,"Приватность и личность",19)
 	chip(privacy,"ТОЛЬКО ТЕБЕ",PURPLE)
-	label(privacy,"Привязки приватны по умолчанию. Ты можешь отдельно опубликовать связь конкретного аккаунта. ELO, друзья и история матчей не объединяются. Диалоги и приглашения работают через текущий FACEIT-профиль.",13,MUTED)
+	label(privacy,"Привязки приватны по умолчанию. Ты можешь отдельно опубликовать связь конкретного аккаунта. ELO, друзья и история матчей не объединяются. Диалоги и приглашения FACEIT принадлежат аккаунту; личные сообщения LINK остаются с тобой.",13,MUTED)
 
 static func hq(ui, parent: Control) -> void:
 	# HQ is a person-owned career space. Competitive plans are native FACEIT.
