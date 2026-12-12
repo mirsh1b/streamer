@@ -1065,9 +1065,12 @@ func _has_cuda_payload() -> bool:
 
 # Show preference separately from availability. A CUDA-containing package
 # does not establish that the current hardware can run its kernels.
-func _start_gpu_probe() -> void:
+func _start_gpu_probe(force: bool=false) -> void:
 	if OS.get_name()!="Windows" or gpu_probe_pid>0: return
-	if gpu_probe_finished>=0 and Time.get_ticks_msec()-gpu_probe_finished<60000: return
+	if not force and gpu_probe_finished>=0 and Time.get_ticks_msec()-gpu_probe_finished<60000: return
+	# Never trust an old successful probe if the new query cannot start.
+	gpu_probe_raw={}
+	gpu_probe_finished=-1
 	gpu_probe_path=ProjectSettings.globalize_path("user://gpu-probe-%d-%d.json"%[OS.get_process_id(),Time.get_ticks_usec()])
 	gpu_probe_started=Time.get_ticks_msec()
 	gpu_probe_pid=GPUProbe.start(gpu_probe_path)
@@ -1079,6 +1082,12 @@ func _poll_gpu_probe() -> void:
 	if OS.is_process_running(gpu_probe_pid):
 		if Time.get_ticks_msec()-gpu_probe_started<15000: return
 		OS.kill(gpu_probe_pid)
+		gpu_probe_pid=-1
+		gpu_probe_finished=Time.get_ticks_msec()
+		gpu_probe_raw={"state":"timeout"}
+		DirAccess.remove_absolute(gpu_probe_path)
+		refresh_compute_mode()
+		return
 	gpu_probe_pid=-1
 	gpu_probe_finished=Time.get_ticks_msec()
 	gpu_probe_raw={}
@@ -1101,6 +1110,12 @@ func _gpu_state() -> Dictionary:
 
 func _cuda_selectable() -> bool:
 	return U.valid(local) and _has_cuda_payload() and _gpu_state().get("state")=="supported"
+
+func _await_gpu_probe(force: bool=false) -> void:
+	_start_gpu_probe(force)
+	while gpu_probe_pid>0:
+		await get_tree().process_frame
+		_poll_gpu_probe()
 
 func _compute_availability() -> String:
 	var info:=_gpu_state()
@@ -1144,7 +1159,7 @@ func refresh_compute_mode() -> void:
 	if not is_instance_valid(cpu_mode_button) or not is_instance_valid(cuda_mode_button): return
 	var locked := busy or _game_running()
 	var cuda_available := _cuda_selectable()
-	var cuda_chosen := compute_mode=="cuda"
+	var cuda_chosen := compute_mode=="cuda" and cuda_available
 	cpu_mode_button.disabled=locked
 	cuda_mode_button.disabled=locked
 	cpu_mode_button.text="● CPU Stable" if not cuda_chosen else "CPU · Stable"
@@ -1161,7 +1176,7 @@ func refresh_compute_mode() -> void:
 			item.add_theme_stylebox_override("normal",style(fill,border,7))
 	_refresh_gpu_dialog()
 	if is_instance_valid(compute_home_status):
-		compute_home_status.text="ВЫЧИСЛЕНИЯ · "+("CUDA BETA" if cuda_chosen else "CPU STABLE")
+		compute_home_status.text="ВЫЧИСЛЕНИЯ · "+("CUDA BETA" if cuda_chosen else ("ПРОВЕРКА GPU" if compute_mode=="cuda" and gpu_probe_pid>0 else "CPU STABLE"))
 		compute_home_status.tooltip_text=_compute_availability()
 	cuda_mode_button.tooltip_text=_compute_availability()+" · Нажми для требований"
 	if selected_tab==4 and is_instance_valid(overlay):
@@ -1283,12 +1298,16 @@ func _refresh_gpu_dialog() -> void:
 		available.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		available.mouse_filter=Control.MOUSE_FILTER_PASS
 	if is_instance_valid(action):
-		action.disabled=compute_mode=="cuda" or not _cuda_selectable()
-		action.text="● Выбран" if compute_mode=="cuda" else ("Выбрать CUDA" if _cuda_selectable() else ("Проверяем…" if state=="pending" else "CUDA недоступна"))
+		var selectable := _cuda_selectable()
+		action.disabled=compute_mode=="cuda" or not selectable or busy or _game_running()
+		action.text="● Выбран" if compute_mode=="cuda" and selectable else ("Выбрать CUDA" if selectable else ("Проверяем…" if state=="pending" else "CUDA недоступна"))
 	if is_instance_valid(retry): retry.disabled=gpu_probe_pid>0 or OS.get_name()!="Windows"
 
 func enable_cuda_mode() -> void:
 	if busy or _game_running() or compute_mode=="cuda": return
+	busy=true
+	await _await_gpu_probe()
+	busy=false
 	if not _cuda_selectable():
 		status.text="CUDA недоступна · режим не изменён"
 		details.text=_compute_availability()
@@ -1305,7 +1324,7 @@ func enable_cuda_mode() -> void:
 	busy=false
 	if not _commit_compute_mode("cuda"): return
 	status.text="Выбран CUDA · Beta"
-	details.text="Игра проверит GPU и драйвер при запуске; при несовместимости — CPU"
+	details.text="GPU и драйвер совместимы · повторная проверка перед запуском"
 	refresh()
 
 func update_available() -> bool:
@@ -2166,12 +2185,17 @@ func launch_installed(force_direct: bool=false) -> void:
 	var manifest := local.duplicate(true)
 	last_compute_result=""
 	last_compute_commit=str(manifest.get("commit",""))
-	launch_cuda=compute_mode=="cuda" and _has_cuda_payload() and not force_direct
+	# Recheck even a saved CUDA preference: driver/GPU may have changed.
+	if compute_mode=="cuda" and _has_cuda_payload() and not force_direct:
+		details.text="Проверка видеокарты и драйвера NVIDIA…"
+		await _await_gpu_probe(true)
+	launch_cuda=compute_mode=="cuda" and _cuda_selectable() and not force_direct
 	if compute_mode=="cuda" and not launch_cuda:
+		var reason := "Прямой запуск без CUDA" if force_direct else _compute_availability()
 		compute_mode="cpu"
 		_save_settings()
-		last_compute_result="CUDA-пакет отсутствует · запуск CPU"
-		log_download("CUDA-пакет недоступен в текущей версии; запуск CPU")
+		last_compute_result=reason+" · запуск CPU"
+		log_download(last_compute_result)
 	log_download("Запуск установленной сборки "+str(manifest.get("commit",""))+" · "+("CUDA experimental" if launch_cuda else "CPU"))
 	launch_worker=Thread.new()
 	var err := launch_worker.start(Callable(U,"launch_verdict").bind(manifest))

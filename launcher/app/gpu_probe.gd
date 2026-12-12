@@ -39,13 +39,16 @@ try { $r.adapters=@(Get-CimInstance Win32_VideoController -OperationTimeoutSec 3
 """
 static func start(path: String) -> int:
 	if OS.get_name()!="Windows": return -1
-	var shell:=OS.get_environment("SystemRoot").path_join("System32/WindowsPowerShell/v1.0/powershell.exe")
+	var root:=OS.get_environment("SystemRoot")
+	if root.is_empty(): return -1
+	var shell:=root.path_join("System32/WindowsPowerShell/v1.0/powershell.exe")
 	if not FileAccess.file_exists(shell): return -1
 	var script: String="$output='"+path.replace("'","''")+"'; "+PS
 	return OS.create_process(shell,PackedStringArray(["-NoLogo","-NoProfile","-NonInteractive","-WindowStyle","Hidden","-EncodedCommand",Marshalls.raw_to_base64(script.to_utf16_buffer())]))
 
 static func evaluate(raw: Dictionary,manifest: Dictionary) -> Dictionary:
 	if raw.is_empty(): return {"state":"unknown","name":"","reason":"Не удалось проверить драйвер CUDA"}
+	if raw.get("state")=="timeout": return {"state":"unknown","name":"","reason":"Проверка GPU не завершилась · доступен CPU"}
 	var adapters: Array[String]=[]
 	for name in raw.get("adapters",[]):
 		var clean:=str(name).strip_edges().left(160)
