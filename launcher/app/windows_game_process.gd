@@ -5,7 +5,7 @@ extends RefCounted
 static func literal(value: String) -> String:
 	return "'"+value.replace("'","''")+"'"
 
-static func command(path: String,log_path: String,standalone: bool,headless: bool,session: String) -> String:
+static func command(path: String,log_path: String,standalone: bool,headless: bool,session: String,compute_mode: String="off") -> String:
 	# Native Windows paths also avoid ambiguity in Win32 argument parsing.
 	var native_path := path.replace("/", "\\")
 	var native_log := log_path.replace("/", "\\")
@@ -14,6 +14,8 @@ static func command(path: String,log_path: String,standalone: bool,headless: boo
 		args+=' --main-pack "'+native_path.get_base_dir().path_join("NextRound.pck").replace("/", "\\")+'"'
 	if headless: args+=" --headless --max-fps 60"
 	var prefix := "$ErrorActionPreference='Stop'; $state="+literal(session+".started")+"; $end="+literal(session+".ended")+"; $cancel="+literal(session+".cancel")+"; $reply="+literal(session+".reply")+"; $log="+literal(native_log)+"; $readyFile="+literal(session+".ready")+"; $health="+literal(session+".health")+"; $stdout="+literal(session+".stdout")+"; $stderr="+literal(session+".stderr")+"; $headless="+("$true" if headless else "$false")+"; "
+	# Explicit per-child mode. Never inherit auto-CUDA in the CPU selection.
+	prefix += "$env:NR_CUDA_MODE="+literal("hybrid-experimental" if compute_mode=="hybrid-experimental" else "off")+"; "
 	var script := """
 function Record($file,$value) {
     try { [IO.File]::WriteAllText($file,($value | ConvertTo-Json -Compress),[Text.UTF8Encoding]::new($false)) } catch {}
@@ -86,7 +88,7 @@ try {
 """
 	return prefix + (script % [literal(native_path),literal(native_path.get_base_dir().replace("/", "\\")),literal(args)])
 
-static func start(path: String,log_path: String,standalone: bool,headless: bool,session: String) -> int:
+static func start(path: String,log_path: String,standalone: bool,headless: bool,session: String,compute_mode: String="off") -> int:
 	var shell := OS.get_environment("SystemRoot").path_join("System32/WindowsPowerShell/v1.0/powershell.exe")
 	if not FileAccess.file_exists(shell): return -1
 	if DirAccess.make_dir_recursive_absolute(session.get_base_dir())!=OK: return -1
@@ -94,7 +96,7 @@ static func start(path: String,log_path: String,standalone: bool,headless: bool,
 	if probe==null: return -1
 	probe.close()
 	DirAccess.remove_absolute(session+".probe")
-	var encoded := Marshalls.raw_to_base64(command(path,log_path,standalone,headless,session).to_utf16_buffer())
+	var encoded := Marshalls.raw_to_base64(command(path,log_path,standalone,headless,session,compute_mode).to_utf16_buffer())
 	return OS.create_process(shell,PackedStringArray(["-NoLogo","-NoProfile","-NonInteractive","-WindowStyle","Hidden","-EncodedCommand",encoded]))
 
 static func read(path: String) -> Dictionary:

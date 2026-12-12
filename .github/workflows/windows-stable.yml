@@ -173,6 +173,11 @@ jobs:
           news = collect(sha)
           manifest = {"commit": sha, "notes": legacy_notes(news), "news": news, "channel": "windows-smoke-tested",
                       "files": {name: info(dest / name) for name in ("NextRound.exe", "NextRound.pck")}}
+          # Preserve the actual bundled compute backend; old exports remain CPU-only.
+          manifest["native_cuda"] = original.get("native_cuda") is True
+          if manifest["native_cuda"]:
+              manifest["native_cuda_arch"] = original.get("native_cuda_arch", "")
+              manifest["native_cuda_min_driver"] = original.get("native_cuda_min_driver", 0)
           # Keep the actual EXE run number, not this publication run number.
           number = original.get("build_number", original.get("run"))
           if type(number) is int and number > 0:

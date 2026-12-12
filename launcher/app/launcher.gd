@@ -113,6 +113,10 @@ var curl_download_path := ""
 var native_http: NativeHTTP
 var prefer_native := false
 var bold_font: SystemFont
+var compute_mode := "cpu"
+var launch_cuda := false
+var cpu_mode_button: Button
+var cuda_mode_button: Button
 
 
 func _ready() -> void:
@@ -130,6 +134,7 @@ func _ready() -> void:
 	var saved_patch := U.read(U.state_path("pending-update.json"))
 	if U.valid(saved_patch) and saved_patch.has("patch_chunks") and saved_patch.get("commit")!=local.get("commit"): pending_patch=saved_patch
 	settings = U.read("user://settings.json")
+	compute_mode = "cuda" if settings.get("compute_mode")=="cuda" else "cpu"
 	auto_update = bool(settings.get("auto_check",true))
 	auto_self = bool(settings.get("auto_self",true))
 	pinned_commit = str(settings.get("pinned_commit",""))
@@ -319,7 +324,7 @@ func _start_game(path: String) -> int:
 	native_game_pid=-1
 	# Capture all scene/display inputs on the main thread. Native process
 	# creation may block on Windows security scanning or a slow drive.
-	var task := Callable(WindowsGameProcess,"start").bind(path,ProjectSettings.globalize_path(GAME_LOG),U.standalone(local),DisplayServer.get_name()=="headless",launch_session)
+	var task := Callable(WindowsGameProcess,"start").bind(path,ProjectSettings.globalize_path(GAME_LOG),U.standalone(local),DisplayServer.get_name()=="headless",launch_session,"hybrid-experimental" if launch_cuda else "off")
 	launch_worker=Thread.new()
 	var pid := -1
 	if launch_worker.start(task)==OK:
@@ -362,6 +367,7 @@ func _save_settings() -> void:
 	settings["auto_check"] = auto_update
 	settings["auto_self"] = auto_self
 	settings["pinned_commit"] = pinned_commit
+	settings["compute_mode"] = compute_mode
 	if not U.atomic_write("user://settings.json",settings):
 		status.text = "Настройки не сохранены на диск"
 
@@ -665,8 +671,14 @@ func build() -> void:
 	label("НА ЭТОМ ПК",Rect2(278,6,107,22),12,GREEN,true,save_card)
 	save_shortcut(Rect2(10,32,375,36),"OpenSavesHome",save_card)
 	panel(Rect2(806,700,299,78),"12151a","30343d")
-	label("КАНАЛ ОБНОВЛЕНИЙ",Rect2(824,709,260,25),14,MUTED,true)
-	label("● Stable",Rect2(824,739,260,26),19,GREEN,true)
+	label("РЕЖИМ ВЫЧИСЛЕНИЙ",Rect2(824,705,260,25),14,MUTED,true)
+	cpu_mode_button=button("CPU · Stable",Rect2(818,733,136,35),select_cpu_mode)
+	cpu_mode_button.name="ComputeCPU"
+	cpu_mode_button.add_theme_font_size_override("font_size",14)
+	cpu_mode_button.tooltip_text="Старый режим на процессоре · стабильная версия для всех видеокарт"
+	cuda_mode_button=button("CUDA · Beta",Rect2(960,733,133,35),show_cuda_mode)
+	cuda_mode_button.name="ComputeCUDA"
+	cuda_mode_button.add_theme_font_size_override("font_size",14)
 	panel(Rect2(40,786,1065,83),"12151a","30343d")
 	label("ВРЕМЯ В ИГРЕ",Rect2(64,797,230,25),14,MUTED,true)
 	playtime_label=label("—",Rect2(64,823,320,34),24,WHITE,true)
@@ -1005,6 +1017,79 @@ func capture_launcher() -> void:
 		result = get_viewport().get_texture().get_image().save_png(folder.path_join("launcher-%d.png" % Time.get_ticks_msec()))
 	status.text = "Скриншот сохранён" if result==OK else "Не удалось сохранить скриншот"
 
+
+# Stable metadata describes the exact installed EXE. An older local manifest
+# may borrow metadata only when the remote commit AND both hashes match.
+func _compute_manifest() -> Dictionary:
+	if local.get("native_cuda")==true: return local
+	if not U.valid(local) or not U.valid(remote) or local.get("commit")!=remote.get("commit"): return local
+	for name in U.FILES:
+		if local["files"][name].get("sha256")!=remote["files"][name].get("sha256") or int(local["files"][name].get("size",0))!=int(remote["files"][name].get("size",0)): return local
+	return remote
+
+func _has_cuda_payload() -> bool:
+	return _compute_manifest().get("native_cuda")==true
+
+func refresh_compute_mode() -> void:
+	if not is_instance_valid(cpu_mode_button) or not is_instance_valid(cuda_mode_button): return
+	var locked := busy or _game_running()
+	cpu_mode_button.disabled=locked
+	cuda_mode_button.disabled=locked
+	var cuda_ready := compute_mode=="cuda" and _has_cuda_payload()
+	cpu_mode_button.text="● CPU Stable" if not cuda_ready else "CPU · Stable"
+	cuda_mode_button.text="● CUDA Beta" if cuda_ready else "CUDA · Beta"
+	for item in [cpu_mode_button,cuda_mode_button]:
+		var chosen: bool=(item==cuda_mode_button and cuda_ready) or (item==cpu_mode_button and not cuda_ready)
+		item.add_theme_stylebox_override("normal",style(Color("163627") if chosen else Color("191b20"),Color("55d578") if chosen else Color("343740")))
+	cuda_mode_button.tooltip_text=("CUDA-пакет установлен" if _has_cuda_payload() else "В установленной версии CUDA-пакета нет")+" · только совместимые NVIDIA; нажми для требований."
+
+func select_cpu_mode() -> void:
+	if busy or _game_running(): return
+	compute_mode="cpu"
+	_save_settings()
+	status.text="Выбран старый режим CPU · Stable"
+	details.text="Вычисления симуляции на процессоре; CUDA отключена"
+	refresh()
+
+func show_cuda_mode() -> void:
+	if busy or _game_running(): return
+	var dialog := ConfirmationDialog.new()
+	dialog.name="CudaComputeMode"
+	dialog.theme=dialog_theme()
+	dialog.title="Новый режим на CUDA · экспериментальный"
+	var availability := "CUDA-модуль присутствует в установленной сборке." if _has_cuda_payload() else "CUDA-модуль в установленной версии не подтверждён. Нужна сборка с CUDA."
+	dialog.dialog_text="ТОЛЬКО NVIDIA  /  Windows x64\n\n"+availability+"\nПоддерживаемые архитектуры: SM 7.5 / 8.0 / 8.6 / 8.9 / 9.0 и совместимые более новые. RTX 3070 поддерживается по архитектуре. AMD и Intel — только CPU.\nДля CUDA 12.8 рекомендуем драйвер 572.61 или новее. CUDA Toolkit игроку не нужен.\n\nFACEIT и DM: GPU обрабатывает подходящие пакеты, CPU — остальные. Игра сама проверяет драйвер и GPU; при несовместимости остаётся CPU.\nРежим экспериментальный: ускорение и точное совпадение ещё не подтверждены."
+	dialog.ok_button_text="Выбрать CUDA" if _has_cuda_payload() else "Понятно"
+	dialog.cancel_button_text="Оставить текущий режим"
+	dialog.confirmed.connect(func(): dialog.queue_free(); enable_cuda_mode())
+	dialog.canceled.connect(dialog.queue_free)
+	add_child(dialog)
+	dialog.popup_centered(Vector2i(850,420))
+
+func enable_cuda_mode() -> void:
+	if busy or _game_running(): return
+	if OS.get_name()!="Windows" or not _has_cuda_payload():
+		compute_mode="cpu"
+		_save_settings()
+		status.text="CUDA недоступна · CPU Stable"
+		details.text="Дождись версии с CUDA-пакетом и используй совместимую NVIDIA"
+		refresh()
+		return
+	# Same game revision and same save path. Preserve a career snapshot before
+	# the first experimental launch; never change save formats or install paths.
+	busy=true
+	refresh()
+	if not await backup_career("cuda-mode"):
+		busy=false
+		refresh()
+		return
+	busy=false
+	compute_mode="cuda"
+	_save_settings()
+	status.text="Выбран новый режим CUDA · Beta"
+	details.text="Совместимость проверит сама игра при запуске"
+	refresh()
+
 func update_available() -> bool:
 	return online and U.valid(remote) and remote.get("commit")!=local.get("commit") and pinned_commit.is_empty()
 
@@ -1123,6 +1208,7 @@ func refresh() -> void:
 	if selected_tab==1: render_news()
 	refresh_save_controls()
 	refresh_settings_summary()
+	refresh_compute_mode()
 
 func self_available() -> bool:
 	return SelfUpdate.valid(self_remote) and int(self_remote["number"])>_self_number()
@@ -1289,7 +1375,7 @@ func show_download_log() -> void:
 	dialog.add_child(viewer)
 	dialog.add_button("Копировать все",true,"copy")
 	dialog.add_button("Открыть папку логов",true,"folder")
-	if direct_launch_offered and OS.get_name()=="Windows" and U.standalone(local) and U.launch_present(local) and not _game_running():
+	if direct_launch_offered and not _has_cuda_payload() and OS.get_name()=="Windows" and U.standalone(local) and U.launch_present(local) and not _game_running():
 		dialog.add_button("Запустить EXE напрямую",true,"direct")
 	dialog.custom_action.connect(func(action: StringName):
 		if action==&"copy": DisplayServer.clipboard_set(viewer.text)
@@ -1826,7 +1912,7 @@ func _cancel_launch(target: int) -> void:
 func _direct_start_verified(path: String) -> bool:
 	# ShellExecute is the same open operation as double-clicking the verified
 	# standalone EXE. Never use it to start a separate-PCK build.
-	if OS.get_name()!="Windows" or not U.standalone(local):
+	if OS.get_name()!="Windows" or launch_cuda or _has_cuda_payload() or not U.standalone(local):
 		return false
 	launch_worker=Thread.new()
 	var err := launch_worker.start(Callable(OS,"shell_open").bind(path))
@@ -1858,7 +1944,12 @@ func launch_installed(force_direct: bool=false) -> void:
 	# Give the pressed/disabled button a rendered frame before disk work.
 	await get_tree().process_frame
 	var manifest := local.duplicate(true)
-	log_download("Запуск установленной сборки "+str(manifest.get("commit","")))
+	launch_cuda=compute_mode=="cuda" and _has_cuda_payload() and not force_direct
+	if compute_mode=="cuda" and not launch_cuda:
+		compute_mode="cpu"
+		_save_settings()
+		log_download("CUDA-пакет недоступен в текущей версии; запуск CPU")
+	log_download("Запуск установленной сборки "+str(manifest.get("commit",""))+" · "+("CUDA experimental" if launch_cuda else "CPU"))
 	launch_worker=Thread.new()
 	var err := launch_worker.start(Callable(U,"launch_verdict").bind(manifest))
 	if err!=OK:
@@ -1897,6 +1988,15 @@ func launch_installed(force_direct: bool=false) -> void:
 		refresh()
 		return
 	game_pid=await _start_game(path)
+	if game_pid<=0 and launch_cuda:
+		launch_cuda=false
+		compute_mode="cpu"
+		_save_settings()
+		launching=false
+		status.text="CUDA не запустилась · выбран CPU Stable"
+		details.text="Нажми «Играть» для безопасного запуска"
+		refresh()
+		return
 	if game_pid<=0:
 		var opened := await _direct_start_verified(path)
 		launching=false
@@ -2350,7 +2450,17 @@ func _process(_delta: float) -> void:
 			if not game_ready and _launch_ready():
 				game_ready=true
 				status.text="Игра запущена · главное меню готово"
-				details.text="Установленная версия · без обновления"
+				details.text="Установленная версия · CPU"
+				if launch_cuda:
+					var launch_log := FileAccess.get_file_as_string(GAME_LOG) if FileAccess.file_exists(GAME_LOG) else ""
+					if launch_log.contains("CUDA AUTO: device"):
+						details.text="CUDA выбрана · гибрид CPU/GPU (Beta)"
+					elif launch_log.contains("CUDA AUTO: CPU fallback") or launch_log.contains("CUDA AUTO: runtime unavailable"):
+						details.text="CUDA недоступна · игра работает на CPU"
+						compute_mode="cpu"
+						_save_settings()
+					else:
+						details.text="CUDA запрошена · фактический режим см. в логах"
 				var ready_source := str(WindowsGameProcess.read(launch_session+".ready").get("source","game-log")) if not launch_session.is_empty() else "game-log"
 				log_download("Запуск: MENU READY · "+ready_source)
 				refresh()
@@ -2381,9 +2491,17 @@ func _process(_delta: float) -> void:
 			native_game_pid=-1
 			game_ready=false
 			launch_cancelled=false
-			direct_launch_offered=not was_cancelled and not was_ready
+			var cuda_failed := launch_cuda and not was_cancelled and (not was_ready or code!=0)
+			launch_cuda=false
+			if cuda_failed:
+				compute_mode="cpu"
+				_save_settings()
+			direct_launch_offered=not was_cancelled and not was_ready and not cuda_failed and not _has_cuda_payload()
 			status.text="Запуск отменён · можно повторить" if was_cancelled else ("Игра закрыта · готов к запуску" if was_ready and code==0 else "Игра завершилась с ошибкой" if was_ready else "Игра закрылась до главного меню")
 			details.text="Можно играть без обновления" if was_cancelled or (was_ready and code==0) else (failure if not failure.is_empty() else "Код %d · нажми «Логи»"%code)
+			if cuda_failed:
+				status.text="CUDA завершилась с ошибкой · выбран CPU Stable"
+				details.text="Следующий запуск будет на CPU; причины в логах"
 			details.tooltip_text=details.text
 			refresh()
 			if not was_cancelled and (not was_ready or code!=0):

@@ -498,6 +498,9 @@ jobs:
           manifest = {"commit": os.environ["GITHUB_SHA"], "run": int(os.environ["GITHUB_RUN_NUMBER"]), "build_number": int(os.environ["GITHUB_RUN_NUMBER"]), "build_run_id": int(os.environ["GITHUB_RUN_ID"]), "built_at": os.environ["NR_BUILT_AT"], "channel": "patch", "standalone": True, "files": {"NextRound.exe": {"size": exe.stat().st_size, "sha256": digest}}}
           native = json.loads(pathlib.Path("generated/native_runtime/manifest.json").read_text(encoding="utf-8"))
           manifest["native_cuda"] = bool(native.get("cuda_experimental", False))
+          if manifest["native_cuda"]:
+              manifest["native_cuda_arch"] = native.get("cuda_arch", "")
+              manifest["native_cuda_min_driver"] = native.get("cuda_min_driver", 0)
           (dest/"manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
           '@ | python -
           if ($LASTEXITCODE -ne 0) { throw 'EXE or build manifest validation failed' }
