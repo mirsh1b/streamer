@@ -1280,11 +1280,13 @@ func native_patch_range(job: Dictionary, url: String, total: int) -> bool:
 	var first := int(job["first"])
 	var last := int(job["last"])
 	curl_download_path=path
-	var response: Dictionary = await native_http.fetch(url,path,int(job["size"]),"%d-%d" % [first,last],180)
+	log_download("Резервный Range %d-%d · %d байт" % [first,last,job["size"]])
+	var response: Dictionary = await native_http.fetch(url,path,int(job["size"]),"%d-%d" % [first,last],45,12000)
 	curl_download_path=""
 	var good := bool(response["ok"]) and int(response["code"])==206 and range_header_ok(response["headers"],first,last,total) and disk_bytes(path)==int(job["size"])
-	log_download("Windows curl range %d-%d: HTTP %d, exit %d" % [first,last,response["code"],response["exit"]])
+	log_download("Windows curl range %d-%d: HTTP %d, exit %d, %d/%d байт, %s" % [first,last,response["code"],response["exit"],disk_bytes(path),job["size"],str(response.get("error",""))])
 	if good: prefer_native=true
+	else: job["error"]="curl: HTTP %d / код %d · %s" % [response["code"],response["exit"],str(response.get("error","неполный или неверный ответ"))]
 	return good
 
 func _exit_tree() -> void:
@@ -1316,7 +1318,8 @@ func start_range(job: Dictionary, url: String, size: int) -> void:
 	var last := int(job["last"])
 	var request := HTTPRequest.new()
 	request.use_threads = true
-	request.download_chunk_size = 524288
+	request.download_chunk_size = 65536
+	request.accept_gzip = false
 	request.timeout = 600.0
 	request.body_size_limit = int(job["size"])
 	request.download_file = str(job["path"])
@@ -1326,12 +1329,18 @@ func start_range(job: Dictionary, url: String, size: int) -> void:
 	job["ok"] = false
 	job["last_bytes"] = 0
 	job["last_progress"] = Time.get_ticks_msec()
+	job["error"] = ""
 	DirAccess.remove_absolute(str(job["path"]))
 	request.request_completed.connect(func(result: int, code: int, headers: PackedStringArray, _body: PackedByteArray):
 		job["ok"] = result==HTTPRequest.RESULT_SUCCESS and code==206 and range_header_ok(headers,first,last,size) and disk_bytes(str(job["path"]))==int(job["size"])
 		job["done"] = true
-		if not job["ok"]: log_download("Range %d-%d: HTTP %d, result %d" % [first,last,code,result]),CONNECT_ONE_SHOT)
-	if request.request(url,PackedStringArray(["Range: bytes=%d-%d" % [first,last],"Accept-Encoding: identity"]))!=OK:
+		if not job["ok"]:
+			job["error"] = "HTTP %d / result %d" % [code,result]
+			log_download("Range %d-%d: %s" % [first,last,job["error"]]),CONNECT_ONE_SHOT)
+	var error := request.request(url,PackedStringArray(["Range: bytes=%d-%d" % [first,last],"Accept-Encoding: identity","Cache-Control: no-cache"]))
+	if error!=OK:
+		job["error"] = "Не удалось начать запрос: %d" % error
+		log_download("Range %d-%d: %s" % [first,last,job["error"]])
 		job["done"] = true
 
 func download_ranges(url: String, path: String, size: int) -> bool:
@@ -1933,6 +1942,7 @@ func install_incremental(m: Dictionary, folder: String) -> bool:
 		details.text = "Нужно скачать %.1f МБ из %.1f МБ" % [float(download_total)/1048576.0,float(size)/1048576.0]
 		speed_sample_ms=0
 		var missing: Array = plan["missing"]
+		log_download("Патч %s: %d отдельных диапазонов" % [str(m["commit"]).left(12),missing.size()])
 		for offset in range(0,missing.size(),6):
 			range_jobs.clear()
 			for i in range(offset,mini(offset+6,missing.size())):
@@ -1943,6 +1953,8 @@ func install_incremental(m: Dictionary, folder: String) -> bool:
 				range_jobs.append(job)
 			downloading=true
 			for attempt in range(0 if prefer_native and native_http.available() else 2):
+				status.text = "Загрузка только изменений" if attempt==0 else "Повтор недостающих частей…"
+				var accepted := 0
 				for job in range_jobs:
 					if not job["ok"]: start_range(job,_asset_url(m,"NextRound.exe"),size)
 				while true:
@@ -1954,10 +1966,12 @@ func install_incremental(m: Dictionary, folder: String) -> bool:
 						if received>int(job["last_bytes"]):
 							job["last_bytes"]=received
 							job["last_progress"]=Time.get_ticks_msec()
-						elif Time.get_ticks_msec()-int(job["last_progress"])>=stall_limit_ms():
+						elif Time.get_ticks_msec()-int(job["last_progress"])>=mini(stall_limit_ms(),15000):
 							request.cancel_request()
 							job["done"]=true
 							job["ok"]=false
+							job["error"]="Нет новых данных за %d с" % ceili(float(mini(stall_limit_ms(),15000))/1000.0)
+							log_download("Патч Range %d-%d: %s (%d байт)" % [job["first"],job["last"],job["error"],received])
 							continue
 						pending=true
 					if not pending: break
@@ -1970,28 +1984,46 @@ func install_incremental(m: Dictionary, folder: String) -> bool:
 					if job.get("applied",false): continue
 					if job["ok"] and PatchData.apply_range(stage,str(job["path"]),job):
 						job["applied"]=true
+						accepted+=1
 					else:
+						if job["ok"]: job["error"]="SHA-256 части не совпал"
 						job["ok"]=false
 						failed=true
 					DirAccess.remove_absolute(str(job["path"]))
 				if not failed: break
+				# If the whole batch failed, change transport immediately instead
+				# of repeating six identical stalled connections.
+				if accepted==0 and native_http.available(): break
 				if attempt==0: await get_tree().create_timer(0.5).timeout
 			# Native TLS can recover only missing ranges; previously verified chunks stay intact.
 			if native_http.available():
+				var consecutive_failures := 0
 				for job in range_jobs:
 					if job.get("applied",false): continue
+					status.text="Резервное соединение Windows…"
 					job["ok"]=await native_patch_range(job,_asset_url(m,"NextRound.exe"),size)
 					if job["ok"] and PatchData.apply_range(stage,str(job["path"]),job):
 						job["applied"]=true
-					else: job["ok"]=false
+						consecutive_failures=0
+					else:
+						if job["ok"]: job["error"]="SHA-256 части не совпал"
+						job["ok"]=false
+						consecutive_failures+=1
 					DirAccess.remove_absolute(str(job["path"]))
+					# Avoid minutes of sequential timeouts on an unavailable CDN.
+					if consecutive_failures>=2: break
 			downloading=false
 			var failed := false
+			var failure_reason := ""
 			for job in range_jobs:
 				if job.get("applied",false): download_done+=int(job["size"])
-				else: failed=true
+				else:
+					failed=true
+					var reason := str(job.get("error",""))
+					if not reason.is_empty(): failure_reason=reason
 			range_jobs.clear()
-			if failed: return patch_failed("Не все части получены. Нажми «Обновить» для продолжения.")
+			if failed:
+				return patch_failed("Патч приостановлен: "+(failure_reason if not failure_reason.is_empty() else "сервер не передал данные")+". Проверенные части сохранены. Нажми «Продолжить».")
 			await get_tree().process_frame
 		status.text = "Проверка собранного EXE…"
 		await get_tree().process_frame
@@ -2105,7 +2137,7 @@ func _process(_delta: float) -> void:
 			speed_sample_bytes = amount
 		details.text = "%.1f / %.1f МБ  ·  %.1f МБ/с" % [float(amount)/1048576.0,float(download_total)/1048576.0,speed_mbps]
 		var seconds_left := ceili(float(maxi(0,download_total-amount))/1048576.0/speed_mbps) if speed_mbps>0.01 else -1
-		var eta := "Осталось ~%d:%02d"%[floori(float(seconds_left)/60.0),seconds_left%60] if seconds_left>=0 else "Расчёт времени…"
+		var eta := "Осталось ~%d:%02d"%[floori(float(seconds_left)/60.0),seconds_left%60] if seconds_left>=0 else ("Ожидание данных…" if not range_jobs.is_empty() else "Подключение…")
 		if transfer_hint.text!=eta: transfer_hint.text=eta
 		details.tooltip_text=details.text+" · "+eta
 	if game_pid>0:

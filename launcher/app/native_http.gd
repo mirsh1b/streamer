@@ -24,7 +24,7 @@ static func final_headers(raw: String) -> Dictionary:
 		elif not line.is_empty(): headers.append(line)
 	return {"code":code,"headers":headers}
 
-func fetch(url: String, path: String, limit: int, byte_range: String = "", timeout: int = 900) -> Dictionary:
+func fetch(url: String, path: String, limit: int, byte_range: String = "", timeout: int = 900, idle_timeout_ms: int = 0) -> Dictionary:
 	var failure := {"ok":false,"code":0,"headers":PackedStringArray(),"exit":-1}
 	if not available() or pid>0 or limit<=0: return failure
 	if not url.begins_with("https://") and not (protocols=="=http" and url.begins_with("http://127.0.0.1:")): return failure
@@ -33,7 +33,7 @@ func fetch(url: String, path: String, limit: int, byte_range: String = "", timeo
 	DirAccess.remove_absolute(output)
 	DirAccess.remove_absolute(header_path)
 	# --disable must be first: ignore local curlrc, including insecure settings.
-	var args := PackedStringArray(["--disable","--proto",protocols,"--proto-redir",protocols,"--fail","--location","--max-redirs","8","--silent","--show-error","--connect-timeout","12","--max-time",str(timeout),"--speed-limit","1024","--speed-time","30","--max-filesize",str(limit),"--header","Accept-Encoding: identity","--dump-header",header_path,"--output",output])
+	var args := PackedStringArray(["--disable","--proto",protocols,"--proto-redir",protocols,"--fail","--location","--max-redirs","8","--silent","--show-error","--connect-timeout","12","--max-time",str(timeout),"--speed-limit","1024","--speed-time","30","--max-filesize",str(limit),"--header","Accept-Encoding: identity","--header","Cache-Control: no-cache","--dump-header",header_path,"--output",output])
 	if not byte_range.is_empty(): args.append_array(["--range",byte_range])
 	args.append_array(["--url",url])
 	pid = OS.create_process(executable,args)
@@ -41,14 +41,24 @@ func fetch(url: String, path: String, limit: int, byte_range: String = "", timeo
 		pid=-1
 		return failure
 	var oversized := false
+	var idle := false
+	var last_bytes := 0
+	var last_progress := Time.get_ticks_msec()
 	while OS.is_process_running(pid):
 		var f := FileAccess.open(output,FileAccess.READ)
-		if f!=null and f.get_length()>limit:
-			f.close()
+		var received := f.get_length() if f!=null else 0
+		if f!=null: f.close()
+		if received>limit:
 			oversized=true
 			OS.kill(pid)
 			break
-		if f!=null: f.close()
+		if received>last_bytes:
+			last_bytes=received
+			last_progress=Time.get_ticks_msec()
+		elif idle_timeout_ms>0 and Time.get_ticks_msec()-last_progress>=idle_timeout_ms:
+			idle=true
+			OS.kill(pid)
+			break
 		await get_tree().create_timer(0.1).timeout
 	var exit_code := OS.get_process_exit_code(pid)
 	pid=-1
@@ -58,6 +68,9 @@ func fetch(url: String, path: String, limit: int, byte_range: String = "", timeo
 	var length := f.get_length() if f!=null else -1
 	if f!=null: f.close()
 	result["exit"]=exit_code
-	result["ok"]=not oversized and exit_code==0 and length>=0 and length<=limit
+	result["ok"]=not oversized and not idle and exit_code==0 and length>=0 and length<=limit
+	if idle: result["error"]="Нет данных за %d с" % ceili(float(idle_timeout_ms)/1000.0)
+	elif oversized: result["error"]="Ответ превышает размер части"
+	elif exit_code!=0: result["error"]="Ошибка сетевого запроса"
 	if not result["ok"]: DirAccess.remove_absolute(output)
 	return result
