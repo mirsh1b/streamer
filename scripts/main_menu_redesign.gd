@@ -364,6 +364,11 @@ func _build_home() -> void:
 	about_button.disabled = menu_boot_pending
 	left.add_child(about_button)
 
+	_home_gap(left, 12)
+	var exit_button := _home_button("ВЫЙТИ ИЗ ИГРЫ", _quit_prompt, false, 54)
+	exit_button.name = "HomeExitGame"
+	left.add_child(exit_button)
+
 	var footer := _home_label("FROM FACEIT TO LEGEND  ·  ЛОКАЛЬНАЯ КАРЬЕРА", 12, Color("#71869a"), true)
 	footer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	root.add_child(footer)
