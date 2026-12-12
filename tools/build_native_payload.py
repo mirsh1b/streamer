@@ -23,6 +23,17 @@ def is_x86_64_payload(data, platform):
             and struct.unpack_from("<H", data, pe+24)[0] == 0x20B)
 
 
+def source_digest(sources):
+    """Compiler-independent identity of the complete native source tree."""
+    sources = Path(sources).resolve(strict=True)
+    digest = hashlib.sha256()
+    for path in sorted(sources.rglob("*"), key=lambda p: p.relative_to(sources).as_posix()):
+        if path.is_file():
+            digest.update(path.relative_to(sources).as_posix().encode("utf-8") + b"\0")
+            digest.update(hashlib.sha256(path.read_bytes()).digest())
+    return digest.hexdigest()
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--godot", required=True, type=Path)
@@ -38,6 +49,7 @@ def main():
         raise SystemExit(f"Unsupported Godot ABI: {engine}")
     sources = args.source.resolve(strict=True)
     output = args.output.resolve()
+    native_sources_sha256 = source_digest(sources)
     # Exact cache identity includes compiler, target, flags, builder and all native inputs.
     fingerprint = hashlib.sha256()
     for value in (engine, args.platform, str(args.lto), subprocess.check_output([args.cxx, "--version"], text=True), subprocess.check_output([args.cxx, "-dumpmachine"], text=True)):
@@ -61,7 +73,7 @@ def main():
     cache_key = fingerprint.hexdigest()
     try:
         cached = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
-        if cached.get("cache_key") == cache_key and cached.get("engine") == engine and cached.get("platform") == args.platform:
+        if cached.get("cache_key") == cache_key and cached.get("engine") == engine and cached.get("platform") == args.platform and cached.get("native_sources_sha256") == native_sources_sha256:
             if all(is_x86_64_payload(data := (output / (name + ".bin")).read_bytes(), args.platform) and hashlib.sha256(data).hexdigest() == cached.get(name) for name in ("core", "round")):
                 print("PASS verified cached native payload", args.platform, cache_key)
                 return
@@ -77,6 +89,7 @@ def main():
         flags += ["-static", "-static-libgcc", "-static-libstdc++"] if args.platform == "Windows" else ["-fPIC", "-fvisibility=hidden"]
         if args.lto: flags.append("-flto")
         manifest = {"engine": engine, "platform": args.platform, "cache_key": cache_key, "module_keys": module_keys,
+                    "native_sources_sha256": native_sources_sha256,
                     "optimization": "release-lto" if args.lto else "release",
                     "cpu_baseline": "x86-64", "cpu_dispatch": "runtime-avx2-or-scalar",
                     "floating_point": "strict-no-contract"}
@@ -103,6 +116,8 @@ def main():
                 raise SystemExit(f"Incorrect native target: {name}")
             payloads[name] = data
             manifest[name] = hashlib.sha256(data).hexdigest()
+        if source_digest(sources) != native_sources_sha256:
+            raise SystemExit("Native source tree changed during compilation; rebuild from a fixed revision")
         output.mkdir(parents=True, exist_ok=True)
         for name, data in payloads.items():
             (output / (name + ".bin")).write_bytes(data)

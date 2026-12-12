@@ -27,7 +27,17 @@ func _init() -> void:
 	for id in ["core","round"]:
 		var class_name_: String = "NRNativeCoreV1" if id=="core" else "NRNativeRoundV1"
 		if ClassDB.class_exists(class_name_): continue
-		if not _load_payload(id,str(manifest.get(id,"")),platform): ready=false
+		if id=="round" and manifest.get("cuda_experimental",false)==true:
+			# The original CPU module is included in this local experimental
+			# package. No CUDA DLL is loaded at all in ordinary CPU mode.
+			var requested:=OS.get_environment("NR_CUDA_MODE") in ["shadow","hybrid"]
+			var loaded:=false
+			if requested:
+				loaded=_load_payload("round",str(manifest.get("round","")),platform)
+			if not loaded and not ClassDB.class_exists(&"NRNativeRoundV1"):
+				loaded=_load_payload("round",str(manifest.get("round_cpu","")),platform,"round_cpu")
+			if not loaded and not ClassDB.class_exists(&"NRNativeRoundV1"): ready=false
+		elif not _load_payload(id,str(manifest.get(id,"")),platform): ready=false
 	if ready and ClassDB.class_exists(&"NRNativeCoreV1") and ClassDB.class_exists(&"NRNativeRoundV1"):
 		# Static members may already have initialized while loading the main scene.
 		# Switch them only after both libraries are registered.
@@ -79,9 +89,9 @@ func _process(_delta: float) -> void:
 		_cuda_log_at=now
 		print("CUDA_METRICS ",JSON.stringify(Cuda.metrics()))
 
-func _load_payload(id:String,digest:String,platform:String) -> bool:
+func _load_payload(id:String,digest:String,platform:String,source_id:String="") -> bool:
 	if digest.length()!=64 or not digest.is_valid_hex_number(false): return false
-	var source := PAYLOAD+id+".bin"
+	var source := PAYLOAD+(id if source_id.is_empty() else source_id)+".bin"
 	if not FileAccess.file_exists(source) or FileAccess.get_sha256(source)!=digest: return false
 	var root := ProjectSettings.globalize_path("user://native_runtime/"+digest)
 	if DirAccess.make_dir_recursive_absolute(root)!=OK: return false

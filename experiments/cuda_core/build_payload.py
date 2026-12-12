@@ -14,7 +14,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 sys.path.insert(0, str(REPO / "tools"))
-from build_native_payload import SUPPORTED_ENGINE_PREFIXES, is_x86_64_payload
+from build_native_payload import SUPPORTED_ENGINE_PREFIXES, is_x86_64_payload, source_digest
 from generate_wave import generate
 
 def sha(data):
@@ -44,6 +44,13 @@ def main():
     manifest = json.loads((cpu / "manifest.json").read_text(encoding="utf-8"))
     if manifest.get("engine") != engine or manifest.get("platform") != target:
         raise SystemExit("CPU payload engine/platform mismatch")
+    if manifest.get("cuda_experimental"):
+        raise SystemExit("Use the original CPU-only payload, not a CUDA payload")
+    expected = source_digest(REPO / "experiments/native_core")
+    if manifest.get("native_sources_sha256") != expected:
+        raise SystemExit("CPU source fingerprint mismatch; rebuild CPU modules from this revision")
+    if source_digest(project / "experiments/native_core") != expected:
+        raise SystemExit("Target project native source fingerprint mismatch")
     core = (cpu / "core.bin").read_bytes()
     cpu_round = (cpu / "round.bin").read_bytes()
     for name, data in (("core", core), ("round", cpu_round)):
@@ -71,14 +78,17 @@ def main():
         round_data = matches[0].read_bytes()
         if not is_x86_64_payload(round_data, target):
             raise SystemExit("Invalid CUDA payload architecture")
+    if source_digest(REPO / "experiments/native_core") != expected or source_digest(project / "experiments/native_core") != expected or source.read_bytes() != raw:
+        raise SystemExit("Sources changed during CUDA compilation; rebuild from a fixed revision")
     # Keep ordinary build cache keys out of the experimental manifest.
     for key in ("cache_key", "module_keys"):
         manifest.pop(key, None)
-    manifest.update(round=sha(round_data), cuda_experimental=True,
+    manifest.update(round=sha(round_data), round_cpu=sha(cpu_round), cuda_experimental=True,
                     cuda_qualified=args.qualified, cuda_arch=args.arch)
     output.mkdir(parents=True, exist_ok=False)
     (output / "core.bin").write_bytes(core)
     (output / "round.bin").write_bytes(round_data)
+    (output / "round_cpu.bin").write_bytes(cpu_round)
     # Generate the source-only engine and its integrity record separately.
     wave = output / "wave"
     wave.mkdir()
