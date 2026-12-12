@@ -656,7 +656,7 @@ static func social(ui) -> void:
 	var toolbar := HFlowContainer.new()
 	ui.page_container.add_child(toolbar)
 	toolbar.add_theme_constant_override("h_separation",10)
-	var title: Label=ui._label("Друзья и сообщество" if ui.ui_language=="ru" else "Друзья и сообщество",31,WHITE,true)
+	var title: Label=ui._label("Друзья и сообщество" if ui.ui_language=="ru" else "Friends & community",31,WHITE,true)
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	ui.page_container.add_child(title)
 	ui.page_container.move_child(title,toolbar.get_index())
@@ -1455,43 +1455,177 @@ static func _open_request_count(state: Dictionary) -> int:
 		total += int(request.get("status","") in ["PENDING","INCOMING"])
 	return total
 
+# FACEIT requests: compact inbox, pending actions first, chronological archive.
+# Only presentation changes here; Rules owns request lifetime and eligibility.
+static func _request_surface(parent: Control, fill: Color, edge: Color, padding: int, accent: Color = Color.TRANSPARENT) -> VBoxContainer:
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var skin := StyleBoxFlat.new()
+	skin.bg_color=fill
+	skin.border_color=edge if accent==Color.TRANSPARENT else accent
+	skin.set_border_width_all(1)
+	if accent!=Color.TRANSPARENT: skin.border_width_left=3
+	skin.set_corner_radius_all(4)
+	skin.set_content_margin_all(padding)
+	panel.add_theme_stylebox_override("panel",skin)
+	parent.add_child(panel)
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation",5)
+	panel.add_child(stack)
+	return stack
+
+static func _request_metric(ui, parent: Control, caption: String, value: String, tint: Color) -> void:
+	var tile := _request_surface(parent,Color("#212121"),Color("#343434"),10)
+	var panel := tile.get_parent() as PanelContainer
+	panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	panel.custom_minimum_size.x=125
+	tile.add_child(ui._label(caption,12,MUTED,true))
+	tile.add_child(ui._label(value,24,tint,true))
+
+static func _request_status_caption(ui, entry: Dictionary, direction: String) -> String:
+	var ru: bool=ui.ui_language=="ru"
+	var status := str(entry.get("status",""))
+	match status:
+		"INCOMING": return "Требует ответа" if ru else "Needs your response"
+		"PENDING": return "Ожидает ответа" if ru else "Awaiting response"
+		"ACCEPTED": return "Принята" if ru else "Accepted"
+		"DECLINED": return "Отклонена" if ru else "Declined"
+		"EXPIRED":
+			if direction=="OUT" and not entry.has("read_minute"): return "Истекла · без ответа" if ru else "Expired · no response"
+			return "Истекла" if ru else "Expired"
+		"CANCELLED": return "Отменена" if ru else "Cancelled"
+		"FRIENDSHIP ENDED": return "Дружба завершена" if ru else "Friendship ended"
+	return ui._t(status)
+
+static func _request_row(ui, parent: Control, entry: Dictionary, p: Dictionary, direction: String, day: int, live: Variant) -> void:
+	var id := str(entry["id"])
+	var ru: bool=ui.ui_language=="ru"
+	var status := str(entry.get("status",""))
+	var active := status in ["PENDING","INCOMING"]
+	var orange := Color("#ff780d")
+	var tint := orange if active else (Color("#74d89c") if status=="ACCEPTED" else (Color("#ef9292") if status=="DECLINED" else MUTED))
+	var card := _request_surface(parent,Color("#22201e") if active else Color("#1c1c1c"),Color("#333333"),9,orange if active else Color.TRANSPARENT)
+	card.name="Request_"+id
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation",16)
+	flow.add_theme_constant_override("v_separation",6)
+	card.add_child(flow)
+	var identity := VBoxContainer.new()
+	identity.custom_minimum_size.x=205
+	identity.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	identity.add_theme_constant_override("separation",2)
+	flow.add_child(identity)
+	var profile: Button=ui._profile_button(id,str(p["name"]),44,205)
+	profile.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+	profile.add_theme_color_override("font_color",WHITE)
+	profile.add_theme_color_override("font_hover_color",orange)
+	profile.add_theme_font_size_override("font_size",16)
+	identity.add_child(profile)
+	var presence := Rules.presence(ui.career,id,ui.party_ids,live)
+	var public_status := Rules.public_presence(ui.career,id,presence)
+	var presence_label: Label=ui._label("● "+presence_text(ui,id,presence),12,presence_color(public_status),false)
+	presence_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	presence_label.autowrap_mode=TextServer.AUTOWRAP_OFF
+	presence_label.tooltip_text=presence_text(ui,id,presence)
+	identity.add_child(presence_label)
+	var rating := HBoxContainer.new()
+	rating.custom_minimum_size.x=112
+	rating.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	rating.add_theme_constant_override("separation",6)
+	flow.add_child(rating)
+	var elo := int(p["elo"])
+	rating.add_child(Portal.LevelBadge.make(elo,ru,34.0))
+	var score := VBoxContainer.new()
+	score.add_theme_constant_override("separation",1)
+	rating.add_child(score)
+	score.add_child(ui._label("ELO",10,MUTED,true))
+	score.add_child(ui._label(str(elo),18,WHITE,true))
+	var result := VBoxContainer.new()
+	result.custom_minimum_size.x=168
+	result.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	result.add_theme_constant_override("separation",3)
+	flow.add_child(result)
+	result.add_child(ui._label("СТАТУС" if ru else "STATUS",10,MUTED,true))
+	var label: Label=ui._label(_request_status_caption(ui,entry,direction),13,tint,true)
+	label.name="RequestStatus_"+id
+	label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	result.add_child(label)
+	if status=="PENDING" and not entry.has("read_minute"):
+		result.add_child(ui._label("Не прочитано" if ru else "Unread",11,MUTED,false))
+	var dates := VBoxContainer.new()
+	dates.custom_minimum_size.x=172
+	dates.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	dates.add_theme_constant_override("separation",2)
+	flow.add_child(dates)
+	var sent := int(entry.get("sent",day))
+	dates.add_child(ui._label(("День %d · %d дн. назад" if ru else "Day %d · %d days ago")%[sent,maxi(0,day-sent)],12,WHITE,false))
+	if not active and entry.has("resolved"):
+		dates.add_child(ui._label(("Завершено: день %d" if ru else "Resolved: day %d")%int(entry["resolved"]),11,MUTED,false))
+	elif active and entry.has("expires"):
+		dates.add_child(ui._label(("Срок до дня %d" if ru else "Expires day %d")%int(entry["expires"]),11,MUTED,false))
+	if active:
+		# Preserve the existing guarded callbacks, restrictions and busy states.
+		friendship_controls(ui,card,id)
+
 static func _social_requests(ui,state: Dictionary,direction: String, parent: Control = null) -> void:
 	if parent==null: parent=ui.page_container
-	var requests: VBoxContainer = ui._card(parent,"ВХОДЯЩИЕ ЗАПРОСЫ" if direction=="IN" else "ИСХОДЯЩИЕ ЗАПРОСЫ","",0)
-	requests.name = "SocialIncomingRequests" if direction=="IN" else "SocialOutgoingRequests"
+	var ru: bool=ui.ui_language=="ru"
+	var incoming := direction=="IN"
+	var requests := VBoxContainer.new()
+	requests.name="SocialIncomingRequests" if incoming else "SocialOutgoingRequests"
+	requests.add_theme_constant_override("separation",9)
+	parent.add_child(requests)
+	var orange := Color("#ff780d")
 	var rows := Rules.request_rows(state,direction)
-	if direction=="OUT":
-		var open := 0
-		for entry in rows:
-			open += int(entry.get("status","")=="PENDING")
-		requests.add_child(ui._label(("Ожидают: %d/20 · Отправлено сегодня: %d/5 · срок 14 дней" if ui.ui_language=="ru" else "Pending: %d/20 · Sent today: %d/5 · expires after 14 days") % [open,int(state["request_count"])],12,MUTED,false))
-	if rows.is_empty():
-		requests.add_child(ui._label("Нет заявок" if ui.ui_language=="ru" else "No requests",13,MUTED,false))
-	var day := int(ui.career["day"])
+	var pending: Array=[]
+	var archive: Array=[]
 	for entry in rows:
-		var id := str(entry["id"])
-		var p := World.profile(ui.career,id)
-		if p.is_empty():
-			continue
-		var card: VBoxContainer = ui._card(requests,"","",0)
-		card.name = "Request_"+id
-		card.add_child(ui._profile_button(id,"%s · %d ELO" % [p["name"],int(p["elo"])],28))
-		var presence := Rules.presence(ui.career,id,ui.party_ids)
-		card.add_child(ui._label(presence_text(ui,id,presence),12,presence_color(presence),true))
-		var status := str(entry.get("status",""))
-		var label: Label = ui._label(ui._t(status),13,GREEN if status=="ACCEPTED" else MUTED,true)
-		if status=="PENDING":
-			label.text = "Ожидает ответа · не прочитано" if ui.ui_language=="ru" else "Awaiting response · unread"
-		if status=="EXPIRED" and direction=="OUT" and not entry.has("read_minute"):
-			label.text = "Истекла · без ответа" if ui.ui_language=="ru" else "Expired · no response"
-		label.name = "RequestStatus_"+id
-		card.add_child(label)
-		var sent := int(entry.get("sent",day))
-		card.add_child(ui._label(("Отправлено: день %d · прошло %d дн." if ui.ui_language=="ru" else "Sent: day %d · %d days ago") % [sent,maxi(0,day-sent)],11,MUTED,false))
-		if status in ["PENDING","INCOMING"]:
-			friendship_controls(ui,card,id)
-		elif entry.has("resolved"):
-			card.add_child(ui._label(("Завершено: день %d" if ui.ui_language=="ru" else "Resolved: day %d") % int(entry["resolved"]),11,MUTED,false))
+		if entry.get("status","") in ["PENDING","INCOMING"]: pending.append(entry)
+		else: archive.append(entry)
+	var header := _request_surface(requests,Color("#201d1b"),Color("#3d3027"),12,orange)
+	header.add_child(ui._label(("Входящие запросы" if incoming else "Исходящие запросы") if ru else ("Incoming requests" if incoming else "Outgoing requests"),25,WHITE,true))
+	var intro: Label=ui._label(("Управляй заявками в друзья и просматривай историю." if incoming else "Следи за отправленными заявками и ответами игроков.") if ru else ("Manage friend requests and review your history." if incoming else "Track sent requests and player responses."),13,MUTED,false)
+	intro.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	header.add_child(intro)
+	var metrics := HFlowContainer.new()
+	metrics.add_theme_constant_override("h_separation",8)
+	metrics.add_theme_constant_override("v_separation",6)
+	requests.add_child(metrics)
+	_request_metric(ui,metrics,"ОЖИДАЮТ" if ru else "PENDING",str(pending.size()) if incoming else "%d / 20"%pending.size(),orange)
+	_request_metric(ui,metrics,"ИСТОРИЯ" if ru else "HISTORY",str(archive.size()),WHITE)
+	if not incoming:
+		_request_metric(ui,metrics,"СЕГОДНЯ" if ru else "SENT TODAY","%d / 5"%int(state["request_count"]),WHITE)
+		var limits: Label=ui._label("Срок действия исходящей заявки: 14 игровых дней" if ru else "Outgoing requests expire after 14 in-game days",12,MUTED,false)
+		limits.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		requests.add_child(limits)
+	var day := int(ui.career["day"])
+	var live := Rules.live_owners(ui.career)
+	var active_list := VBoxContainer.new()
+	active_list.add_theme_constant_override("separation",5)
+	requests.add_child(active_list)
+	active_list.add_child(ui._label(("АКТИВНЫЕ ЗАЯВКИ · %d" if ru else "ACTIVE REQUESTS · %d")%pending.size(),15,orange,true))
+	var active_visible := 0
+	for entry in pending:
+		var p := World.profile(ui.career,str(entry["id"]))
+		if p.is_empty(): continue
+		_request_row(ui,active_list,entry,p,direction,day,live)
+		active_visible+=1
+	if active_visible==0:
+		var empty := _request_surface(active_list,Color("#1b1b1b"),Color("#333333"),12)
+		empty.add_child(ui._label("Нет заявок, требующих ответа." if ru else "No requests awaiting a response.",13,MUTED,false))
+	var history := VBoxContainer.new()
+	history.add_theme_constant_override("separation",5)
+	requests.add_child(history)
+	history.add_child(ui._label(("ИСТОРИЯ ЗАЯВОК · %d" if ru else "REQUEST HISTORY · %d")%archive.size(),15,WHITE,true))
+	var history_visible := 0
+	for entry in archive:
+		var p := World.profile(ui.career,str(entry["id"]))
+		if p.is_empty(): continue
+		_request_row(ui,history,entry,p,direction,day,live)
+		history_visible+=1
+	if history_visible==0:
+		var empty := _request_surface(history,Color("#1b1b1b"),Color("#333333"),12)
+		empty.add_child(ui._label("Завершённых заявок пока нет." if ru else "No completed requests yet.",13,MUTED,false))
 
 static func _social_invites(ui, state: Dictionary, parent: Control = null) -> void:
 	if parent==null: parent=ui.page_container
