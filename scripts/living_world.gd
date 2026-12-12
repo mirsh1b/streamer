@@ -889,10 +889,16 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 	var starters: Dictionary={}
 	var club_competition: Dictionary={}
 	if clocked:
-		# One lineup lookup per club, not per NPC. The same selection as official play.
-		for tag in c.get("club_market",{}).get("clubs",{}):
+		# All selections observe the same pre-update roster. Reuse its index and
+		# medical cover for this pass only; never retain it across a world change.
+		var lineup_context:=Market.lineup_context(c)
+		var club_budget:=Time.get_ticks_usec()
+		for tag in lineup_context["clubs"]:
+			if tree!=null and Time.get_ticks_usec()-club_budget>=4000:
+				await tree.process_frame
+				club_budget=Time.get_ticks_usec()
 			var human: bool=str(c.get("pro_career",{}).get("contract",{}).get("tag",""))==str(tag) and int(c.get("pro_career",{}).get("bench_since",0))==0
-			for member in Market.lineup(c,str(tag),human): starters[str(member.get("id",""))]=true
+			for member in Market.lineup(c,str(tag),human,Callable(),lineup_context): starters[str(member.get("id",""))]=true
 			club_competition[str(tag)]=not Activity.pending_club_fixture(c,{"career_life":{"club":str(tag)}},day).is_empty()
 	var occupied := {}
 	for id in excluded:
