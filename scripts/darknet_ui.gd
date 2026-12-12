@@ -848,7 +848,7 @@ func _duo_work() -> void:
 			_button(empty,"Открыть свой заказ",_set_boost_mode.bind("customer"),true)
 		else:
 			_label(empty,"Сначала возьми заказ",20,TEXT)
-			_label(empty,"Выбери контракт в разделе работы бустером. Напарника можно пригласить до первого засчитанного матча. Он вправе отказаться от предложенной выплаты.",13,MUTED)
+			_label(empty,"Выбери контракт в разделе работы бустером. Напарника можно пригласить до первого матча на аккаунте заказчика. Он вправе отказаться от предложенной выплаты.",13,MUTED)
 			_button(empty,"К доступным заказам",_set_boost_mode.bind("work"),true)
 	else:
 		var progress:=Service.progress(c)
@@ -903,7 +903,7 @@ func _duo_work() -> void:
 					_label(paired,"Приглашение пока недоступно: проверь состав пати, рейтинг или паузу после приглашения.",12,AMBER)
 			var release:=_button(paired,"Отказаться от партнёрства до первого матча",_confirm_duo_release)
 			release.name="DarknetDuoRelease"
-			release.disabled=int(active.get("completed_maps",0))>0 or progress.get("status")!="ACTIVE" or Service.actual_busy(c,partner)
+			release.disabled=Service.helper_has_started(c,active) or progress.get("status")!="ACTIVE" or Service.actual_busy(c,partner)
 			if not account.is_empty():
 				var gap:=absi(int(account["elo"])-int(progress.get("elo",active["start"])))
 				_label(paired,"Разница рейтингов: %d / %d ELO"%[gap,Service.Duo.MAX_GAP],13,GREEN if gap<=Service.Duo.MAX_GAP else AMBER)
@@ -918,7 +918,7 @@ func _duo_work() -> void:
 		else:
 			var search:=_box(root_body)
 			_label(search,"Подбор исполнителя",20,TEXT)
-			if progress.get("status")!="ACTIVE" or int(active.get("completed_maps",0))>0:
+			if progress.get("status")!="ACTIVE" or Service.helper_has_started(c,active):
 				_label(search,"Подбор доступен только до начала работы по действующему договору.",13,AMBER)
 			elif share<=0:
 				_label(search,"Резерва недостаточно для оплаты обоим исполнителям.",13,AMBER)
@@ -968,7 +968,7 @@ func _duo_work() -> void:
 
 func _duo_schedule_panel(parent: Control,active: Dictionary,partner: String,day: int,minute: int) -> void:
 	var box:=_box(parent,BG)
-	_label(box,"БЛИЖАЙШИЕ СВОБОДНЫЕ ЧАСЫ",12,MARKET_ACCENT)
+	_label(box,"ПРЕДЛАГАЕМЫЕ ОКНА ДЛЯ ИГРЫ",12,MARKET_ACCENT)
 	var rows:=Service.Work.helper_windows(Trade.person(c,partner),active,day,minute,c)
 	for row in rows:
 		var line:=_flow(box)
@@ -994,7 +994,7 @@ func _confirm_duo_rebind(slot: String,elo: int) -> void:
 func _confirm_duo_release() -> void:
 	var dialog:=ConfirmationDialog.new()
 	dialog.title="Отказаться от напарника?"
-	dialog.dialog_text="До первого засчитанного матча выплата напарнику ещё не заработана. После отказа продолжишь заказ самостоятельно."
+	dialog.dialog_text="До первого матча выплата напарнику ещё не заработана. После отказа продолжишь заказ самостоятельно."
 	add_child(dialog)
 	dialog.confirmed.connect(func():dialog.queue_free();_service_action("release_duo",""))
 	dialog.canceled.connect(dialog.queue_free)

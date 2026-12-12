@@ -803,17 +803,20 @@ static func ranked_paid_pairs(career: Dictionary,candidates: Array,duo_loans: Ar
 	var entries:=Queue.entries_of(career)
 	var locked:=LFG.locked(career)
 	var result: Array=[]
+	var used_owners: Dictionary={}
 	for group in DarknetDuo.pairs(duo_loans+candidates):
 		var valid:=true
 		var owners: Dictionary={}
 		for p in group:
 			var owner:=Accounts.owner_id(str(p["id"]))
 			var row: Dictionary=entries.get(owner,{})
-			if owners.has(owner) or locked.has(owner) or row.is_empty() or int(row.get("since",now+1))>now or int(row.get("until",0))<=now:
+			if owner.is_empty() or owners.has(owner) or used_owners.has(owner) or locked.has(owner) or row.is_empty() or int(row.get("since",now+1))>now or int(row.get("until",0))<=now:
 				valid=false
 				break
 			owners[owner]=true
-		if valid: result.append(group)
+		if valid:
+			result.append(group)
+			used_owners.merge(owners)
 	result.sort_custom(func(a,b):
 		var sa:=Queue.group_since(entries,a,now)
 		var sb:=Queue.group_since(entries,b,now)

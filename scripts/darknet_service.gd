@@ -605,10 +605,15 @@ static func helper_share(offer: Dictionary,price: int=-1) -> int:
 	var version:=int(offer.get("tariff_version",Terms.LEGACY_TARIFF_VERSION)) if offer.has("accepted") else order_tariff_version(offer)
 	return Ledger.share(gross-Terms.fee(gross,version),true)
 
+static func helper_has_started(c: Dictionary,active: Dictionary) -> bool:
+	if int(active.get("completed_maps",0))>0 or int(active.get("ready_day",0))>0: return true
+	var loan:=loan_account(c,active,"you")
+	return loan.is_empty() or int(loan["data"].get("matches",0))!=int(active.get("start_matches",0))
+
 static func _can_offer_helper(c: Dictionary,id: String) -> bool:
 	var active: Dictionary=state(c)["active"]
 	if active.is_empty() or not Policy.is_boost(active) or Accounts.session_busy(c) or Accounts.active_id(c)!=str(active["slot"]) or int(active.get("completed_maps",0))>0 or not str(active.get("helper","")).is_empty(): return false
-	if progress(c).get("status")!="ACTIVE" or helper_share(active)<=0 or not Accounts.signed_in(c): return false
+	if helper_has_started(c,active) or progress(c).get("status")!="ACTIVE" or helper_share(active)<=0 or not Accounts.signed_in(c): return false
 	var owner:=Accounts.owner_id(id)
 	var day:=int(c.get("day",1))
 	if Duo.decision(active,owner,day)!="" or not _helper_base_allowed(c,active,owner,day): return false
@@ -626,7 +631,7 @@ static func _helper_available_now(c: Dictionary,id: String,owner: String,day: in
 static func helper_candidates(c: Dictionary,limit: int=8) -> Array:
 	var result: Array=[]
 	var active: Dictionary=state(c)["active"]
-	if active.is_empty() or not Policy.is_boost(active) or int(active.get("completed_maps",0))>0 or not str(active.get("helper","")).is_empty() or Accounts.active_id(c)!=str(active["slot"]) or helper_share(active)<=0 or not Accounts.signed_in(c) or Accounts.session_busy(c) or progress(c).get("status")!="ACTIVE": return result
+	if active.is_empty() or not Policy.is_boost(active) or int(active.get("completed_maps",0))>0 or not str(active.get("helper","")).is_empty() or Accounts.active_id(c)!=str(active["slot"]) or helper_share(active)<=0 or not Accounts.signed_in(c) or Accounts.session_busy(c) or helper_has_started(c,active) or progress(c).get("status")!="ACTIVE": return result
 	var day:=int(c.get("day",1))
 	var elo:=int(c.get("elo",650))
 	var s:=state(c)
@@ -918,7 +923,9 @@ static func close(c: Dictionary, claim: bool) -> bool:
 
 static func action(c: Dictionary, kind: String, token: String, persist: Callable) -> bool:
 	if not persist.is_valid() or Accounts.session_busy(c): return false
-	if kind in ["duo","invite_duo"] and not _can_offer_helper(c,token): return false
+	# The fast retry guard is read-only. Availability and social migration
+	# must run on the staged career, never on a failed live transaction.
+	if kind in ["duo","invite_duo"] and Duo.decision(c.get("darknet_service",{}).get("active",{}),Accounts.owner_id(token),int(c.get("day",1)))!="": return false
 	var staged := c.duplicate(true)
 	var ok := false
 	if kind in ["register", "update_claim"]:

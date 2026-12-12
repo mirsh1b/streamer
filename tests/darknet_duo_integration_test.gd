@@ -62,10 +62,13 @@ func _run()->void:
 	h["career_life"]["social_bonds"]={lead:{"status":"FRIEND","trust":95,"tension":0}}
 	var uid:=Trade.slot_uid(c,owner,owner)
 	var offer: Dictionary={"id":"","client":owner,"uid":uid,"start":2150,"target":2350,"price":Service.price(2150,2350),"term":21,"kind":"BOOST"}
+	var advertised:=Service.public_worker(c,a,int(a["elo"]))
+	var terms:=Service.Policy.contract_terms(Service.order_base(offer),int(advertised["tariff"]),offer,day,false)
+	assert(not terms.is_empty())
 	var found:=false
 	for n in range(1000):
 		offer["id"]="duo_qa_"+str(n)
-		if Service.choose_helper(c,offer,lead,day,[{"id":helper}])==helper:
+		if Service.choose_helper(c,offer,lead,day,[{"id":helper}],int(terms["quote"]))==helper:
 			found=true
 			break
 	assert(found,"Autonomous selection must be able to find a willing friend")
@@ -78,6 +81,8 @@ func _run()->void:
 	var contract: Dictionary=Service.state(c)["npc_active"][lead]
 	var slot:=str(contract["slot"])
 	assert(Service.state(c)["npc_helpers"][helper]==lead)
+	assert(contract["helper_uid"]==Service.helper_account(c,helper,str(contract["helper_account"]))["uid"])
+	assert(Service._partner_valid(c,contract))
 	assert(not Trade.eligible(c,helper,day))
 	assert(Trade.find(c,owner,uid).is_empty())
 	assert(Trade.find(c,lead,uid)["locked"])
