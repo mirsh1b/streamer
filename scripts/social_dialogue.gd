@@ -339,8 +339,10 @@ static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status:
 	if allowed or friend:
 		removed = Policy.penalize_spam(relation,count,int(traits(id)["patience"]),friend,allowed or status in ["ONLINE","PARTY","QUEUED FOR FACEIT"],int(context.get("friend_level",1)))
 	var answer := {}
-	var topic := Chat.topic(value)
-	var recall := action.is_empty() and LinkMemory.wants_recall(value)
+	var link_requests=load("res://scripts/link_faceit_connections.gd")
+	var link_request: bool=not s.has("owner_uid") and action.is_empty() and link_requests.is_faceit_request(value)
+	var topic := "OTHER" if link_request else Chat.topic(value)
+	var recall := not link_request and action.is_empty() and LinkMemory.wants_recall(value)
 	var attention=load("res://scripts/npc_chat_attention.gd")
 	var closing: bool=action.is_empty() and not recall and (attention.closing(value) or attention.withdraw_previous(value))
 	# Only ordinary conversation is paced. Immediate competitive action,
@@ -367,7 +369,7 @@ static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status:
 	elif allowed and not deferred and not closing and recall and count<3:
 		var candidate := LinkMemory.recall(s,id,topic,history,now)
 		if not Policy.recently_replied(history,candidate): answer=candidate
-	elif allowed and not deferred and not closing:
+	elif allowed and not deferred and not closing and not link_request:
 		for attempt in range(16):
 			var candidate := Chat.reply(id,context_text,status,detail,relation,authority,friend,count,serial+attempt)
 			if not action.is_empty():
@@ -380,6 +382,10 @@ static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status:
 	if outgoing["delivery"]=="READ": outgoing["read_minute"]=now
 	var communication_pair: Variant=context.get(Communication.STAMP)
 	if Communication.valid_pair(communication_pair): outgoing[Communication.STAMP]=communication_pair.duplicate()
+	if link_request and not removed:
+		link_requests.capture_faceit_request(c,s,id,outgoing,relation)
+		if allowed and not deferred and not closing and count<3:
+			answer=link_requests.answer_faceit_request(c,s,id,outgoing,relation,context,now)
 	if context_text!=value: outgoing["context_text"]=context_text
 	if recall: outgoing["recall"]=true
 	var threads: Dictionary = s.get("dm_threads",{})
@@ -388,10 +394,10 @@ static func send_text(c: Dictionary,s: Dictionary,id: String,raw: String,status:
 	feed.push_front(outgoing)
 	s["dialogue_serial"] = serial
 	if not answer.is_empty():
-		var incoming := {"id":id,"source":"DIRECT","reply":answer,"topic":topic,"minute":now,"serial":serial+1,"reply_to_serial":serial,"discussion_answer":not removed and not recall and action.is_empty() and count<3}
+		var incoming := {"id":id,"source":"DIRECT","reply":answer,"topic":topic,"minute":now,"serial":serial+1,"reply_to_serial":serial,"discussion_answer":not removed and not recall and not link_request and action.is_empty() and count<3}
 		if not action.is_empty() and not removed:
 			incoming["action"] = action.duplicate(true)
-		elif not removed and not recall and count<3: LinkMemory.remember(s,id,topic,answer,now)
+		elif not removed and not recall and not link_request and count<3: LinkMemory.remember(s,id,topic,answer,now)
 		if Communication.valid_pair(communication_pair):
 			incoming[Communication.STAMP]=communication_pair.duplicate()
 			Communication.exchange(c,outgoing,incoming,communication_pair,false)
@@ -664,7 +670,11 @@ static func _deliver_delayed(c: Dictionary,s: Dictionary,status_for: Callable,no
 			continue
 		var serial := int(s["dialogue_serial"])+1
 		var answer := {}
-		if bool(outgoing.get("recall",false)):
+		var link_requests=load("res://scripts/link_faceit_connections.gd")
+		var link_request: bool=not s.has("owner_uid") and outgoing.has(link_requests.FACEIT_REQUEST_FIELD) and link_requests.is_faceit_request(str(outgoing.get("text","")))
+		if link_request:
+			pass # The permission decision happens only after receipt validation.
+		elif bool(outgoing.get("recall",false)):
 			var candidate := LinkMemory.recall(s,str(id),str(outgoing.get("topic","OTHER")),history,now)
 			if not Policy.recently_replied(history,candidate): answer=candidate
 		else:
@@ -675,17 +685,19 @@ static func _deliver_delayed(c: Dictionary,s: Dictionary,status_for: Callable,no
 					break
 		# If all candidate wording repeats, leave the question queued for a later
 		# attempt with a different context, without generating a duplicate.
-		if answer.is_empty():
+		if answer.is_empty() and not link_request:
 			entry["due"]=now+60
 			continue
 		var thread: Array=s.get("dm_threads",{}).get(id,[])
 		if not _mark_outgoing_read(s,str(id),int(entry["serial"]),now):
 			entry["due"]=now+60
 			continue
+		if link_request:
+			answer=link_requests.answer_faceit_request(c,s,str(id),outgoing,relation,context,now)
 		items.erase(entry)
 		if items.is_empty(): pending.erase(id)
-		var incoming := {"id":id,"source":"DIRECT","reply":answer,"topic":str(outgoing.get("topic","OTHER")),"minute":now,"serial":serial,"reply_to_serial":int(entry["serial"]),"discussion_answer":not bool(outgoing.get("recall",false))}
-		if not bool(outgoing.get("recall",false)): LinkMemory.remember(s,str(id),str(outgoing.get("topic","OTHER")),answer,now)
+		var incoming := {"id":id,"source":"DIRECT","reply":answer,"topic":str(outgoing.get("topic","OTHER")),"minute":now,"serial":serial,"reply_to_serial":int(entry["serial"]),"discussion_answer":not link_request and not bool(outgoing.get("recall",false))}
+		if not link_request and not bool(outgoing.get("recall",false)): LinkMemory.remember(s,str(id),str(outgoing.get("topic","OTHER")),answer,now)
 		var communication_pair: Variant=context.get(Communication.STAMP)
 		if Communication.valid_pair(communication_pair) and Communication.valid_pair(outgoing.get(Communication.STAMP)) and outgoing[Communication.STAMP]==communication_pair:
 			incoming[Communication.STAMP]=communication_pair.duplicate()
@@ -918,7 +930,7 @@ static func _mark_outgoing_read(s: Dictionary,id: String,serial: int,now: int) -
 			if sent<0 or sent>now: return false
 			if first.is_empty(): first=row
 			else:
-				for field in ["text","topic","reply","context_text","recall","origin_uid","origin_serial","author_link_uid","recipient_link_uid","author_name","recipient_name"]:
+				for field in ["text","topic","reply","context_text","recall","origin_uid","origin_serial","author_link_uid","recipient_link_uid","author_name","recipient_name","faceit_link_request_v1"]:
 					if row.get(field)!=first.get(field): return false
 				if sent!=_receipt_int(first.get("minute")) or row.get(Communication.STAMP)!=first.get(Communication.STAMP): return false
 			if row.get("delivery")=="READ":

@@ -1224,6 +1224,20 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	profile_action.name="SocialOpenNativeProfile"
 	profile_action.disabled=busy
 	actions.add_child(profile_action)
+	if not link:
+		var link_requests=load("res://scripts/link_faceit_connections.gd")
+		var request_state: String=link_requests.faceit_request_state(ui.career,s,id,p,Dialogue.minute(ui.career))
+		var caption: String={"OPEN":"Профиль LINK","WAIT":"LINK: ждем ответа","COOLDOWN":"LINK: повторить позже"}.get(request_state,"Запросить LINK")
+		var link_action: Button=ui._button(caption,_faceit_link_action.bind(ui,id,link_requests.faceit_profile_uid(p)),false)
+		link_action.name="SocialOpenLinkProfile"
+		SocialDesign.action(link_action,false,"LINK_PROFILE")
+		if request_state=="OPEN":
+			link_action.add_theme_stylebox_override("normal",SocialDesign.skin(Color("#292335"),Color("#68528d"),10,5))
+			link_action.add_theme_color_override("font_color",Color("#d9c7ff"))
+		link_action.disabled=busy or request_state not in ["OPEN","ASK"] or (request_state=="ASK" and not Rules.can_message(ui.career,id))
+		var hint: String={"OPEN":"Открыть доступный профиль LINK.","ASK":"Отправить просьбу поделиться личным LINK в переписку. Игрок может отказать.","WAIT":"Просьба отправлена. Дождись, пока собеседник прочитает и ответит.","COOLDOWN":"Повторить просьбу можно через три игровых дня после предыдущей.","REGISTER":"Сначала создай свой профиль в LINK."}.get(request_state,"")
+		link_action.tooltip_text=hint
+		actions.add_child(link_action)
 	var join_party: Button = _link_button(ui,ui._t("ПОПРОСИТЬСЯ В ПАТИ"),Callable(ui,"_request_join_npc_party").bind(id),false,Color("#56dce2")) if link else ui._button("Вступить в пати" if ui.ui_language=="ru" else "Request to join",Callable(ui,"_request_join_npc_party").bind(id),false)
 	if not link: SocialDesign.action(join_party,false,"GROUPS")
 	join_party.name = "AskJoinNpcParty"
@@ -1413,6 +1427,21 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		account_inquiry(ui,details,id,true)
 	RuntimeUI.stabilize_layout(panel)
 
+# Recheck the selected account at click time; never navigate using a stale
+# card or reveal an unshared physical identity from an alias.
+static func _faceit_link_action(ui,id: String,expected_uid: String) -> void:
+	if not is_instance_valid(ui) or not ui.faceit_workspace or ui.active_page!="SOCIAL" or ui.social_tab not in ["FRIENDS","MESSAGES"] or ui.social_contact_id!=id: return
+	if ui.match_busy or ui.activity_busy or ui.planner_running or ui.dm_waiting or ui.room_open or ui.role_selecting: return
+	var p:=World.profile(ui.career,id)
+	var api=load("res://scripts/link_faceit_connections.gd")
+	if p.is_empty() or expected_uid.is_empty() or api.faceit_profile_uid(p)!=expected_uid: return
+	var state: String=api.faceit_request_state(ui.career,Rules.social(ui.career),id,p,Dialogue.minute(ui.career))
+	if state=="OPEN":
+		ui._open_link_identity(id,expected_uid)
+	elif state=="ASK" and Rules.can_message(ui.career,id):
+		# An explicit shortcut is sent as a real message; keep an unrelated draft.
+		ui._send_social_message(id,api.FACEIT_REQUEST_TEXT,true)
+
 # A named signal handler avoids GDScript's multiline lambda/match parser ambiguity.
 static func _submit_message(ui,id: String,input: LineEdit) -> void:
 	var value := input.text.strip_edges()
@@ -1546,6 +1575,14 @@ static func _social_messages(ui, parent: Control, s: Dictionary, id: String, lim
 		body.text = Dialogue.message_text(msg,ui.ui_language)
 		body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		row.add_child(body)
+		var reply: Variant=msg.get("reply",{})
+		if ui.faceit_workspace and not id.is_empty() and msg.get("source")=="DIRECT" and reply is Dictionary and reply.get("link_shared",false)==true:
+			var api=load("res://scripts/link_faceit_connections.gd")
+			if api.faceit_link_open(ui.career,p):
+				var shortcut: Button=ui._button("Открыть профиль LINK",_faceit_link_action.bind(ui,id,api.faceit_profile_uid(p)),false)
+				shortcut.name="SocialSharedLinkProfile"
+				SocialDesign.action(shortcut,false,"LINK_PROFILE")
+				row.add_child(shortcut)
 		if observer!=null and not Dialogue.owner_read(s,id,msg): observer.watch(body,int(msg.get("serial",0)),row)
 		if msg.get("source","")=="PLAYER":
 			body.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT

@@ -692,3 +692,115 @@ static func consider_primary_request(c: Dictionary,id: String,peer: String,raw: 
 static func strip_account_consent(row: Dictionary) -> void:
 	for key in ["link_private_uid","link_public_uid","link_disclosure","link_consent_owner","link_disclosure_decisions","link_auto_disclosure_disabled","link_faceit_private_uid","link_faceit_public_uid","link_primary_disclosure_decisions","link_primary_auto_disabled_uid"]:
 		row.erase(key)
+
+
+# FACEIT inbox -> LINK: explicit requests use real message delivery and the
+# same per-account consent as public/privately shared profile shortcuts.
+const FACEIT_REQUEST_TEXT := "Скинешь свой профиль LINK?"
+const FACEIT_REQUEST_COOLDOWN := 3 * 1440
+const FACEIT_REQUEST_FIELD := "faceit_link_request_v1"
+
+static func is_faceit_request(raw: String) -> bool:
+	var value := raw.strip_edges().to_lower().replace("ё","е")
+	for ch in ["?","!",".",",",":",";"]:
+		value=value.replace(ch," ")
+	value=" ".join(value.split(" ",false))
+	value=value.trim_prefix("пожалуйста ").trim_suffix(" пожалуйста")
+	return value in ["скинешь свой профиль link","скинешь свой профиль линк","скинешь свой link","скинешь свой линк","скинешь link","скинешь линк","скинь link","скинь линк","скинь свой link","скинь свой линк","скинь свой профиль link","скинь свой профиль линк","дай свой link","дай свой линк","дай link","дай линк","можно твой link","можно твой линк","можно твой профиль link","можно твой профиль линк","покажи свой профиль link","покажи свой профиль линк","поделись своим link","поделись своим линком"]
+
+static func faceit_profile_uid(profile: Dictionary) -> String:
+	var slot := str(profile.get("id",""))
+	if slot.is_empty() or slot=="you": return ""
+	return str(profile.get("account_uid",slot)) if slot.begins_with("npc_alt_") else primary_uid(profile)
+
+static func faceit_link_open(c: Dictionary,profile: Dictionary) -> bool:
+	if faceit_profile_uid(profile).is_empty(): return false
+	if str(profile.get("id","")).begins_with("npc_alt_"):
+		return not linked_alias_person(c,profile).is_empty()
+	return visible(c,profile)
+
+static func _faceit_request_state(s: Dictionary,id: String,uid: String,recipient: String,now: int) -> String:
+	var relation: Variant=s.get("bonds",{}).get(id,{})
+	if not relation is Dictionary: return "ASK"
+	var last: Variant=relation.get(FACEIT_REQUEST_FIELD,{})
+	if not last is Dictionary or last.get("uid")!=uid or last.get("recipient")!=recipient: return "ASK"
+	var sent:=int(last.get("minute",-1))
+	if sent<0 or sent>now or now-sent>=FACEIT_REQUEST_COOLDOWN: return "ASK"
+	var pending: Variant=s.get("delayed_dm",{}).get(id,[])
+	var entries: Array=pending if pending is Array else [pending] if pending is Dictionary else []
+	for item in entries:
+		if item is Dictionary and int(item.get("serial",-1))==int(last.get("serial",-2)) and now<int(item.get("expires",0)):
+			return "WAIT"
+	return "COOLDOWN"
+
+static func faceit_request_state(c: Dictionary,s: Dictionary,id: String,profile: Dictionary,now: int) -> String:
+	if faceit_link_open(c,profile): return "OPEN"
+	var recipient:=recipient_uid(c,"you")
+	if recipient.is_empty(): return "REGISTER"
+	return _faceit_request_state(s,id,faceit_profile_uid(profile),recipient,now)
+
+# Capture recipient LINK registration and the frozen contact account when
+# sending. A second request cannot replace an outstanding request's consent.
+static func capture_faceit_request(c: Dictionary,s: Dictionary,id: String,outgoing: Dictionary,relation: Dictionary) -> void:
+	var pair: Variant=outgoing.get("_identity_comm_pair")
+	var recipient:=recipient_uid(c,"you")
+	var communication=load("res://scripts/identity_communication.gd")
+	var status:="REGISTER" if recipient.is_empty() else "INVALID"
+	if not recipient.is_empty() and communication.valid_pair(pair):
+		status=_faceit_request_state(s,id,str(pair["contact"]),recipient,int(outgoing["minute"]))
+		if status=="ASK":
+			relation[FACEIT_REQUEST_FIELD]={"uid":pair["contact"],"recipient":recipient,"serial":outgoing["serial"],"minute":outgoing["minute"]}
+	outgoing[FACEIT_REQUEST_FIELD]={"status":status,"recipient":recipient}
+
+# Only called at a genuine reply boundary (immediate read or delayed read
+# with matching thread/feed). A request never grants trust or creates a friend.
+static func answer_faceit_request(c: Dictionary,s: Dictionary,slot: String,outgoing: Dictionary,relation: Dictionary,context: Dictionary,now: int) -> Dictionary:
+	var marker: Variant=outgoing.get(FACEIT_REQUEST_FIELD)
+	if not marker is Dictionary or not is_faceit_request(str(outgoing.get("text",""))): return {"ru":"Не сейчас, давай лучше пообщаемся."}
+	if marker.get("status")=="REGISTER": return {"ru":"Сначала создай свой профиль LINK, тогда сможем обменяться контактами."}
+	if marker.get("status") in ["WAIT","COOLDOWN"]: return {"ru":"Мы уже обсуждали LINK. Не торопи меня, вернемся к этому позже."}
+	var communication=load("res://scripts/identity_communication.gd")
+	var frozen: Variant=outgoing.get("_identity_comm_pair")
+	if marker.get("status")!="ASK" or not communication.valid_pair(frozen) or frozen!=context.get("_identity_comm_pair") or communication.active_uid(c)!=frozen["human"] or marker.get("recipient")!=recipient_uid(c,"you") or outgoing.get("delivery")!="READ":
+		return {"ru":"Сейчас не могу обменяться контактами."}
+	var id:=str(frozen["recipient"])
+	var uid:=str(frozen["contact"])
+	var alias:=slot.begins_with("npc_alt_")
+	var last: Variant=relation.get(FACEIT_REQUEST_FIELD,{})
+	if not last is Dictionary or last.get("uid")!=uid or last.get("serial")!=outgoing.get("serial") or last.get("recipient")!=marker.get("recipient"):
+		return {"ru":"Давай вернемся к этому позже."}
+	var sent:=int(outgoing.get("minute",-1))
+	if sent<0 or now<sent or now-sent>=2880: return {"ru":"Эта просьба уже неактуальна. Давай вернемся к ней позже."}
+	var sender_slot:=str(c.get("faceit_accounts",{}).get("active",""))
+	if _link_restricted(c,id,"you") or not eligible(c,id,slot,uid) or not eligible(c,"you",sender_slot,str(frozen["human"])): return {"ru":"Не хочу связывать этот аккаунт с личным профилем."}
+	var row: Dictionary={}
+	if alias:
+		row=_alias_row(c,id,slot,uid)
+	else:
+		for p in c.get("faceit_players",[]):
+			if p is Dictionary and p.get("id")==id and primary_uid(p)==uid:
+				row=p
+				break
+	if row.is_empty() or row.is_read_only(): return {"ru":"Сейчас не могу поделиться LINK."}
+	if (npc_alt_visible(c,id,slot,uid,"you") if alias else npc_visible(c,row,"you")):
+		return {"ru":"Да, мой LINK уже доступен. Открой профиль.","link_shared":true}
+	var recipient:=str(marker["recipient"])
+	var decisions: Variant=row.get("link_disclosure_decisions" if alias else "link_primary_disclosure_decisions",{})
+	if not decisions is Dictionary or decisions.get(recipient)==uid or (bool(row.get("link_auto_disclosure_disabled",false)) if alias else row.get("link_primary_auto_disabled_uid")==uid):
+		return {"ru":"Я решил не раскрывать этот профиль. Давай оставим общение здесь."}
+	var personality: Dictionary=load("res://scripts/npc_chat_personality.gd").traits(id)
+	var threshold:=clampi(62-floori((float(personality.get("sociability",50))-50.0)*0.18),54,72)
+	if id!=slot: threshold=mini(85,threshold+10)
+	var known: bool=slot in s.get("friends",[]) or int(context.get("encounters",0))>=3
+	if not known or int(relation.get("trust",40))<threshold or int(relation.get("tension",0))>=30:
+		var refusals: Array=["Пока рано, давай сначала получше познакомимся.","Я не всем даю личный LINK. Давай еще поиграем вместе.","Не хочу пока переносить общение в LINK. Пообщаемся здесь."]
+		return {"ru":refusals[posmod((uid+str(outgoing.get("serial"))).hash(),refusals.size())]}
+	# No public publication. Grant only to the registered requester, bound to
+	# this exact account. A former explicit revocation is never undone here.
+	if alias:
+		if (row.get("link_private_uid")!=uid or row.get("link_consent_owner")!=id) and not change_npc_alt(c,id,slot,uid,"CONNECT"): return {"ru":"Сейчас не могу поделиться LINK."}
+		if not share_npc_alt(c,id,slot,uid,"you",true): return {"ru":"Сейчас не могу поделиться LINK."}
+	else:
+		if row.get("link_faceit_private_uid")!=uid and not change_npc(c,id,uid,"CONNECT"): return {"ru":"Сейчас не могу поделиться LINK."}
+		if not share_npc(c,id,uid,"you",true): return {"ru":"Сейчас не могу поделиться LINK."}
+	return {"ru":"Да, держи мой LINK. Теперь можешь открыть профиль и написать мне там.","link_shared":true}

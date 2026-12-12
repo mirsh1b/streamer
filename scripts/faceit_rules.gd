@@ -866,7 +866,7 @@ static func send_message(c: Dictionary,id: String,value: String,party: Array = [
 	var was_friend: bool = id in s["friends"]
 	var context := inbox_context(c,s,id)
 	var action := {}
-	if Dialogue.can_chat_action(c,s,id,status,context) and Dialogue.Chat.topic(value) not in ["INSULT","APOLOGY"]:
+	if not load("res://scripts/link_faceit_connections.gd").is_faceit_request(value) and Dialogue.can_chat_action(c,s,id,status,context) and Dialogue.Chat.topic(value) not in ["INSULT","APOLOGY"]:
 		if Dialogue.Chat.Situations.party_intent(value):
 			action = {"type":"PARTY","result":"Ты не капитан этой пати." if npc_led else chat_party(c,id,party)}
 		elif Dialogue.Chat.Situations.friend_intent(value):

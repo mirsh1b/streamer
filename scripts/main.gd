@@ -3756,7 +3756,8 @@ func _open_link_identity(id: String,expected_uid: String="") -> void:
 	var from_alias := id.begins_with("npc_alt_")
 	var source_slot := id
 	if from_alias:
-		if not faceit_workspace or active_page!="PROFILE" or profile_id!=id or expected_uid.is_empty(): return
+		var from_contact: bool=active_page=="SOCIAL" and social_tab in ["FRIENDS","MESSAGES"] and social_contact_id==id
+		if not faceit_workspace or not ((active_page=="PROFILE" and profile_id==id) or from_contact) or expected_uid.is_empty(): return
 		if match_busy or activity_busy or planner_running or dm_waiting or room_open or role_selecting: return
 		var alias := FaceitWorld.profile(career,id)
 		if str(alias.get("account_uid",id))!=expected_uid: return
@@ -3784,7 +3785,7 @@ func _open_link_identity(id: String,expected_uid: String="") -> void:
 		var origin: Dictionary=get_meta("link_identity_origin",{}).duplicate()
 		origin["id"]=id
 		set_meta("link_identity_origin",origin)
-	if from_alias:
+	if from_alias and active_page=="PROFILE":
 		_remember_character_platform("LINK",source_slot)
 		var back: Dictionary=get_meta("character_platform_return_LINK",{})
 		back["id"]=id
@@ -7728,7 +7729,7 @@ func _clear_social_contact() -> void:
 	_show_page("SOCIAL")
 
 
-func _send_social_message(id: String,value: String) -> void:
+func _send_social_message(id: String,value: String,preserve_draft: bool=false) -> void:
 	if match_busy or activity_busy or not FaceitRules.can_message(career,id):
 		return
 	var before := party_ids.size()
@@ -7739,7 +7740,7 @@ func _send_social_message(id: String,value: String) -> void:
 			social_tab = "MESSAGES"
 		elif party_ids.size()>before:
 			social_notice = "PARTY INVITATION ACCEPTED"
-		social_drafts.erase(id)
+		if not preserve_draft: social_drafts.erase(id)
 		social_contact_id = id
 		_save_faceit_social()
 
