@@ -5,6 +5,7 @@ const Data=preload("res://scripts/game_data.gd")
 const Accounts=preload("res://scripts/faceit_accounts.gd")
 const Activity=preload("res://scripts/npc_activity.gd")
 const Roles=preload("res://scripts/role_system.gd")
+const ClubRoles=preload("res://scripts/club_role_plan.gd")
 func _initialize() -> void:
 	var c:=Data.fresh_career()
 	c["world_prehistory"]={"generation_seed":"career-alpha"}
@@ -51,6 +52,7 @@ func _initialize() -> void:
 	assert(a["generation_v2"]==b["generation_v2"] and a["id"]==b["id"] and a["name"]==b["name"])
 	assert(a["role_skills"]==b["role_skills"] and a["development"]["role_aptitude_v1"]==b["development"]["role_aptitude_v1"])
 	_check_role_review(a)
+	_check_stable_team_roles(c["faceit_players"].slice(0,6))
 	assert(roles.size()==5 and directions.size()==3)
 	print("CAREER DIRECTIONS ",directions)
 	print("PASS: 1000 actual newcomer profiles, unique names, exact ceilings, equal starting Elo, save continuation; roles=",roles)
@@ -78,3 +80,22 @@ func _check_role_review(original: Dictionary) -> void:
 	Roles.init_profile(p)
 	assert(p["preferred_role"]==secondary and p["role_skills"]==mastery and Roles.mastery_limit(p,main)==cap)
 	assert(Roles.review_specialization(p,day+57).is_empty())
+
+func _check_stable_team_roles(players: Array) -> void:
+	var record: Dictionary={}
+	var five: Array=players.slice(0,5)
+	var plan:=ClubRoles.stable_plan(five,record)
+	assert(plan.size()==5 and plan.values().size()==5)
+	var unique: Dictionary={}
+	for role in plan.values(): unique[role]=true
+	assert(unique.size()==5)
+	five.reverse()
+	assert(ClubRoles.stable_plan(five,record)==plan)
+	var removed: Dictionary=five.pop_back()
+	var missing:=ClubRoles.missing_roles(five,record)
+	assert(missing==[plan[removed["id"]]])
+	five.append(players[5])
+	var replacement:=ClubRoles.stable_plan(five,record)
+	assert(replacement[players[5]["id"]]==plan[removed["id"]])
+	for p in five:
+		if plan.has(p["id"]): assert(replacement[p["id"]]==plan[p["id"]])

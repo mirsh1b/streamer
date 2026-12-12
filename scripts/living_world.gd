@@ -19,6 +19,7 @@ const Attributes = preload("res://scripts/player_attributes.gd")
 const Form = preload("res://scripts/player_form.gd")
 const ControllerRules = preload("res://scripts/match_controller_rules.gd")
 const Market = preload("res://scripts/club_market.gd")
+const ClubRoles = preload("res://scripts/club_role_plan.gd")
 const SkinFinance = preload("res://scripts/skin_market.gd")
 const Schema = preload("res://scripts/save_schema.gd")
 const Generations = preload("res://scripts/npc_generations.gd")
@@ -399,15 +400,22 @@ static func _review_mixes(s: Dictionary, by_id: Dictionary, day: int, rng: Rando
 		if locked: continue
 		var captain: Dictionary=by_id.get(mix["roster"][0],{})
 		if captain.is_empty(): continue
+		var remaining: Array=[]
+		for member in mix["roster"]: remaining.append(by_id[member])
+		var missing:=ClubRoles.missing_roles(remaining,mix)
 		var best: Dictionary={}
 		var score: float=-INF
 		for candidate in free:
 			var gap:=absf(float(candidate["elo"])-float(captain["elo"]))
 			if gap>350.0: continue
-			var value:=float(captain["career_life"]["relations"].get(candidate["id"],0))*100.0-gap
+			var fit:=0.0
+			for role in missing: fit=maxf(fit,ClubRoles.recruitment_bonus(candidate,role))
+			var value:=float(captain["career_life"]["relations"].get(candidate["id"],0))*100.0-gap+fit
 			if value>score: best=candidate; score=value
 		if not best.is_empty():
 			mix["roster"].append(best["id"])
+			remaining.append(best)
+			ClubRoles.stable_plan(remaining,mix)
 			best["career_life"]["mix"]=str(key)
 			mix.erase("vacant_since")
 			free.erase(best)
@@ -432,7 +440,33 @@ static func _review_mixes(s: Dictionary, by_id: Dictionary, day: int, rng: Rando
 			return av > bv)
 		if candidates.size() < 4:
 			continue
-		members.append_array(candidates.slice(0, 4))
+		# Preserve social/ELO ranking, but prefer covering an unfilled
+		# specialty over a fifth player of the same role when possible.
+		var covered: Dictionary={}
+		var captain_role:=ClubRoles.preferred(captain)
+		if not captain_role.is_empty(): covered[captain_role]=true
+		for slot in range(4):
+			var pick:=0
+			var best_value: float=-INF
+			for i in range(candidates.size()):
+				var candidate: Dictionary=candidates[i]
+				var value:=float(rel.get(candidate["id"],0))*100.0-absf(float(candidate["elo"])-float(captain["elo"]))+float(authority[candidate["id"]])*3.0
+				var fit:=0.0
+				for role in Roles.ROLES:
+					if not covered.has(role): fit=maxf(fit,ClubRoles.recruitment_bonus(candidate,role))
+				value+=fit
+				if value>best_value:
+					best_value=value
+					pick=i
+			var chosen: Dictionary=candidates.pop_at(pick)
+			members.append(chosen)
+			var main:=ClubRoles.preferred(chosen)
+			if not main.is_empty() and not covered.has(main): covered[main]=true
+			else:
+				for role in Roles.ROLES:
+					if not covered.has(role) and ClubRoles.qualified(chosen,role):
+						covered[role]=true
+						break
 		var id := "mix_%04d" % int(s["next_mix"])
 		s["next_mix"] = int(s["next_mix"]) + 1
 		var name := "team_%s_%d" % [captain["name"], int(s["next_mix"]) - 1]
@@ -443,6 +477,7 @@ static func _review_mixes(s: Dictionary, by_id: Dictionary, day: int, rng: Rando
 			p["career_life"]["mix"] = id
 			_note(s, p, day, "%s formed %s." % [captain["name"], name])
 		s["mixes"][id] = {"name": name, "roster": roster, "created": day, "maps": 0, "wins": 0}
+		ClubRoles.stable_plan(members,s["mixes"][id])
 		s["created"] = int(s["created"]) + 1
 
 static func _mix_fixtures(s: Dictionary, by_id: Dictionary, day: int, rng: RandomNumberGenerator, c: Dictionary = {}, tree: SceneTree = null, clocked: bool=false,excluded: Array=[]) -> void:
@@ -479,6 +514,9 @@ static func _mix_fixtures(s: Dictionary, by_id: Dictionary, day: int, rng: Rando
 		for id in owners: claimed[id]=true
 		var map_name: String = Attributes.MAPS[rng.randi_range(0, Attributes.MAPS.size() - 1)]
 		var job := Batch.job(aa, bb, map_name, int(rng.randi()))
+		ClubRoles.apply_plan(job["lobby"]["ours"],ClubRoles.stable_plan(aa,a))
+		ClubRoles.apply_plan(job["lobby"]["theirs"],ClubRoles.stable_plan(bb,b))
+		Market.prepare_lobby(job["lobby"],map_name)
 		Chemistry.freeze(c,job["lobby"],day)
 		jobs.append(job)
 		fixtures.append({"a": a, "b": b, "aa": aa, "bb": bb})
@@ -521,7 +559,7 @@ static func _train_person_private(p: Dictionary,day: int,rng: RandomNumberGenera
 	var main:=str(p["preferred_role"])
 	var aptitude: Variant=p.get("development",{}).get("role_aptitude_v1")
 	var contract_role:=str(life.get("club_role",""))
-	if aptitude is Dictionary and not str(life.get("club","")).is_empty() and contract_role in Roles.ROLES: main=contract_role
+	if not str(life.get("club","")).is_empty() and contract_role in Roles.ROLES: main=contract_role
 	var role:=main
 	if rng.randf()>=0.7:
 		var pick:=rng.randi_range(0,4)

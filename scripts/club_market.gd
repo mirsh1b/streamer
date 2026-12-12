@@ -404,13 +404,21 @@ static func _medical_cover(c: Dictionary, tag: String) -> Array:
 		deficits[club_tag] = maxi(0,5-healthy)
 	var pool: Array = []
 	for p in index.values():
-		if not assigned.has(p["id"]) and not p.has("retired_day") and not _ac_excluded(p) and not Injuries.blocked(p,day):
+		if not assigned.has(p["id"]) and not p.has("retired_day") and not _ac_excluded(p) and not Injuries.blocked(p,day) and not Special.is_identity(str(p["id"])) and str(p.get("npc_category",""))!="ATHLETE" and LinkConnections.npc_pro_linkable(p):
 			pool.append(p)
 	pool.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return float(a["skill"]) > float(b["skill"]) if float(a["skill"]) != float(b["skill"]) else str(a["id"]) < str(b["id"]))
 	for club_tag in tags:
-		var take := mini(int(deficits[club_tag]),pool.size())
-		if club_tag == tag: return pool.slice(0,take)
-		for i in range(take): pool.pop_front()
+		var selected: Array=[]
+		var tier:=clampi(int(clubs[club_tag].get("tier",0)),0,2)
+		for vacancy in range(int(deficits[club_tag])):
+			for i in range(pool.size()):
+				var p: Dictionary=pool[i]
+				# Emergency stand-ins may not bypass rookie entry requirements.
+				if p.has("debut_day") and int(p.get("career_life",{}).get("pro_maps",0))==0:
+					if int(p.get("matches",0))<8 or int(p.get("elo",0))<[1400,1750,2100][tier] or float(p.get("skill",0.0))<[45.0,60.0,72.0][tier]: continue
+				selected.append(pool.pop_at(i))
+				break
+		if club_tag==tag: return selected
 	return []
 
 static func lineup(c: Dictionary, tag: String, human: bool, unavailable: Callable=Callable()) -> Array:
@@ -554,7 +562,7 @@ static func _find_candidate(pool: Array, role: String, tier: int, minimum: float
 	var best: Dictionary = {}
 	var score := minimum
 	for p in pool:
-		if Special.is_identity(str(p.get("id",""))) or Injuries.blocked(p,int(c.get("day",1))) or ClubRoles.preferred(p) != role or float(p["skill"]) < [45.0,60.0,72.0][tier] or int(p.get("elo",0)) < [1400,1750,2100][tier]:
+		if Special.is_identity(str(p.get("id",""))) or Injuries.blocked(p,int(c.get("day",1))) or not ClubRoles.qualified(p,role) or float(p["skill"]) < [45.0,60.0,72.0][tier] or int(p.get("elo",0)) < [1400,1750,2100][tier]:
 			continue
 		var rating := Roles.skill(p,role)*0.8+float(p["skill"])*0.2+Respect.selection_bonus(Respect.score(c,p,0))
 		if rating > score:
@@ -757,7 +765,7 @@ static func replace_retiree(c: Dictionary, id: String, day: int, reason: String 
 			var tier := int(b["tier"])
 			if int(p.get("matches",0))<8 or int(p.get("elo",0))<[1400,1750,2100][tier] or float(p["skill"])<[45.0,60.0,72.0][tier]: continue
 		var score := Roles.skill(p, role) + float(p["skill"]) * 0.25
-		if ClubRoles.preferred(p)==role: score+=200.0
+		score+=ClubRoles.recruitment_bonus(p,role)
 		if score > best:
 			best = score
 			candidate = p

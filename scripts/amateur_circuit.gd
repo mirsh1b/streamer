@@ -8,6 +8,8 @@ const Moderation = preload("res://scripts/faceit_moderation.gd")
 const Attr = preload("res://scripts/player_attributes.gd")
 const Form = preload("res://scripts/player_form.gd")
 const Roles = preload("res://scripts/role_system.gd")
+const ClubRoles = preload("res://scripts/club_role_plan.gd")
+const Snapshot = preload("res://scripts/match_input_snapshot.gd")
 const Chemistry = preload("res://scripts/team_chemistry.gd")
 const Chronicle = preload("res://scripts/npc_career_history.gd")
 const Memories = preload("res://scripts/career_memories.gd")
@@ -79,6 +81,14 @@ static func lineup(c: Dictionary,entry: Dictionary,day: int,check_busy: bool=tru
 		if check_busy and Activity.fixture_unavailable(c,p,day,TIME,live): return []
 		result.append(p)
 	return result
+
+# Use the same club-style roles in league fixtures and official amateur cups.
+# Registration remains authoritative for membership; this is only a tactical plan.
+static func _fixture_roles(c: Dictionary,entry: Dictionary,players: Array) -> Dictionary:
+	var key:=str(entry.get("key",""))
+	var record: Dictionary=c.get("pro_career",{}).get("amateur",{}) if key=="player" else c.get("living_world",{}).get("mixes",{}).get(key,{})
+	var human_role:=str(c.get("preferred_role","")) if key=="player" else ""
+	return ClubRoles.stable_plan(players,record,human_role)
 
 static func candidates(c: Dictionary) -> Array:
 	if not R.active(c) or not R.match_reason(c).is_empty(): return []
@@ -225,6 +235,8 @@ static func _match(c: Dictionary,e: Dictionary,ia: int,ib: int,allow_player: boo
 		var wins_b:=0
 		var elapsed:=0
 		var world = load("res://scripts/faceit_world.gd")
+		var plan_a:=_fixture_roles(c,e["teams"][ia],ours)
+		var plan_b:=_fixture_roles(c,e["teams"][ib],theirs)
 		for n in range(bo):
 			# Refresh the player's snapshot after each real map; NPC dictionaries
 			# already point to the settled profiles. No pre-rolled series winner.
@@ -238,7 +250,10 @@ static func _match(c: Dictionary,e: Dictionary,ia: int,ib: int,allow_player: boo
 					side[i]=player
 			var map_seed:=posmod(seed+n*104729,2147483647)
 			var map_name: String=order[n]
-			var lobby: Dictionary={"ours":ours,"theirs":theirs,"our_avg":average(ours),"enemy_avg":average(theirs),"chemistry_official":true}
+			var lobby: Dictionary={"ours":ours.map(func(p):return Snapshot.profile(p)),"theirs":theirs.map(func(p):return Snapshot.profile(p)),"our_avg":average(ours),"enemy_avg":average(theirs),"chemistry_official":true}
+			ClubRoles.apply_plan(lobby["ours"],plan_a)
+			ClubRoles.apply_plan(lobby["theirs"],plan_b)
+			load("res://scripts/club_market.gd").prepare_lobby(lobby,map_name)
 			Chemistry.freeze(c,lobby,day)
 			var result: Dictionary=load("res://scripts/match_simulator.gd").new().simulate_match(c,map_name,map_seed,lobby)
 			var duration:=Activity.LifeTime.map_minutes(result["rounds"].size())

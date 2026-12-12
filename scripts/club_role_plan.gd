@@ -12,6 +12,20 @@ static func preferred(p: Dictionary) -> String:
 	if role.is_empty(): role=str(p.get("preferred_role",""))
 	return role if role in Roles.ROLES else ""
 
+# A second specialization is not a free professional qualification.
+# Require actual competitive experience and mastery close to the primary.
+static func qualified(p: Dictionary,role: String) -> bool:
+	var main:=preferred(p)
+	if role==main: return true
+	if not role in Roles.ROLES or main.is_empty(): return false
+	var scores: Dictionary=p.get("role_skills",{})
+	var counts: Dictionary=p.get("role_matches",{})
+	return int(counts.get(role,0))>=24 and float(scores.get(role,0.0))>=maxf(45.0,float(scores.get(main,100.0))-8.0)
+
+static func recruitment_bonus(p: Dictionary,role: String) -> float:
+	if preferred(p)==role: return 160.0 if role in ["AWP","IGL"] else 100.0
+	return 55.0 if qualified(p,role) else 0.0
+
 static func specialization_bonus(p: Dictionary,role: String) -> float:
 	if role!=preferred(p): return 0.0
 	if reference(p).is_empty(): return 120.0
@@ -84,3 +98,36 @@ static func repair_lineup(team: Array) -> void:
 	for p in team:
 		var id := str(p["id"])
 		if roles.has(id): p["role"]=roles[id]
+
+# A persistent amateur team plan belongs to a roster, not to the random
+# match seed. Keep valid incumbents in their roles after a departure.
+# The human may explicitly choose a different role at the next fixture.
+static func stable_plan(team: Array,record: Dictionary,human_role: String="") -> Dictionary:
+	if team.is_empty() or team.size()>5: return {}
+	var previous: Dictionary=record.get("role_plan_v1",{}) if record.get("role_plan_v1") is Dictionary else {}
+	var locked: Dictionary={}
+	var used: Dictionary={}
+	if human_role in Roles.ROLES and team.any(func(p):return str(p.get("id",""))=="you"):
+		locked["you"]=human_role
+		used[human_role]=true
+	for p in team:
+		var id:=str(p.get("id",""))
+		var role:=str(previous.get(id,""))
+		if not locked.has(id) and role in Roles.ROLES and not used.has(role):
+			locked[id]=role
+			used[role]=true
+	var plan: Dictionary=locked if locked.size()==team.size() else assign(team,locked,previous)
+	if plan.size()==team.size():
+		record["role_plan_v1"]=plan.duplicate()
+		return plan
+	return {}
+
+static func missing_roles(team: Array,record: Dictionary) -> Array:
+	var plan:=stable_plan(team,record)
+	return Roles.ROLES.filter(func(role):return not role in plan.values())
+
+# Only mutate the disposable lobby rows, never the owner's stored profile.
+static func apply_plan(team: Array,plan: Dictionary) -> void:
+	for p in team:
+		var role:=str(plan.get(str(p.get("id","")),""))
+		if role in Roles.ROLES: p["role"]=role
