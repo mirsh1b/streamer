@@ -282,8 +282,10 @@ static func thread_messages(s: Dictionary,id: String) -> Array:
 	for item in s.get("dm_threads",{}).get(id,[]):
 		if not item is Dictionary: continue
 		var serial: int=int(item.get("serial",-1))
-		if seen.has(serial): continue
-		seen[serial]=true
+		# Preserve conflicting legacy copies for receipt/context validators.
+		# Only identical copies are safe to coalesce.
+		if seen.has(serial) and seen[serial]==item: continue
+		seen[serial]=item
 		if serial>last: ordered=false
 		last=serial
 		entries.append(item)
