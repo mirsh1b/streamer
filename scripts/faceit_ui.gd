@@ -1068,7 +1068,7 @@ static func _fill_contacts(ui, list: ItemList, results: Label, contacts: Array) 
 			continue
 		var id:=str(contact["id"])
 		# Contacts already contain a public projection from _contacts().
-		var shown:=str(contact["status"])
+		var shown:=Rules.public_presence(ui.career,id,str(contact["status"]),club_context)
 		var detail:=Rules.presence_detail(ui.career,id,shown)
 		var status_text: String=ui._t(shown)+(" · "+detail if not detail.is_empty() else "")
 		var avatar:=Art.account_avatar(ui.career,id)

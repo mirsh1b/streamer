@@ -1,5 +1,6 @@
 extends RefCounted
 const MatchIdentity = preload("res://scripts/identity_match_session.gd")
+const CombatSnapshot = preload("res://scripts/match_input_snapshot.gd")
 const RankedPolicy = preload("res://scripts/ranked_search_policy.gd")
 const CSMeta = preload("res://scripts/cs_meta.gd")
 const Chemistry = preload("res://scripts/team_chemistry.gd")
@@ -535,7 +536,18 @@ static func _career_input_snapshot(career: Dictionary, fallback_day: int) -> Dic
 	}
 	for key in ["calendar", "development", "condition", "role_skills", "role_matches", "dynamic_career", "ranked_psychology"]:
 		var value: Variant = career.get(key, {})
-		snapshot[key] = value.duplicate(true) if value is Dictionary else {}
+		if not value is Dictionary:
+			snapshot[key]={}
+		elif key=="calendar":
+			# The match engine reads the calendar minute, not the career diary.
+			var calendar_input: Dictionary=value.duplicate()
+			calendar_input.erase("history")
+			calendar_input.erase("activity_starts")
+			snapshot[key]=calendar_input.duplicate(true)
+		else:
+			# Same projection already used by start_match(). Do not duplicate
+			# years of development and condition diaries into every LIVE room.
+			snapshot[key]=CombatSnapshot.field(key,value)
 	return snapshot
 
 static func _restore_engine(game: Dictionary) -> Simulator:

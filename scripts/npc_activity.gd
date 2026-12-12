@@ -1143,13 +1143,13 @@ static func mark_activity_end(p: Dictionary,at: int) -> void:
 	var s:=ledger(p)
 	s["last_end"]=maxi(int(s.get("last_end",LifeTime.NONE)),at)
 
-static func _break_minutes(p: Dictionary, day: int, minute: int) -> int:
+static func _break_minutes(p: Dictionary, day: int, minute: int,known_condition: Variant=null) -> int:
 	var raw_end: Variant = ledger(p).get("last_end",-1)
 	if not (raw_end is int or raw_end is float) or not is_finite(float(raw_end)): return 0
 	var ended := int(raw_end)
 	var now := (day-1)*1440+minute
 	if ended<0 or now<=ended: return 0
-	var condition := Form.ensure(p)
+	var condition: Dictionary=known_condition if known_condition is Dictionary else Form.ensure(p)
 	if condition.has("last_npc_wake_at"):
 		if ended<=int(condition["last_npc_wake_at"]): return 0
 	elif floori(float(ended)/1440.0)+1<day and int(condition.get("last_npc_sleep_day",-1))>=day:
@@ -1164,7 +1164,7 @@ static func break_recovery(p: Dictionary, day: int, minute: int) -> float:
 
 static func available_fatigue(p: Dictionary, day: int, minute: int) -> float:
 	var condition := Form.ensure(p)
-	var duration := _break_minutes(p,day,minute)
+	var duration := _break_minutes(p,day,minute,condition)
 	return Form.rest_fatigue(condition,duration) if duration>0 else float(condition["fatigue"])
 
 static func recover_break(p: Dictionary, day: int, minute: int) -> void:
