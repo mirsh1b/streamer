@@ -438,8 +438,8 @@ func _build_slots() -> void:
 		card.add_child(_label(_local("СЛОТ %02d", "SLOT %02d") % slot, 15, MENU_ACCENT))
 		card.add_child(_label(_local("ПОВРЕЖДЁН", "DAMAGED") if damaged else (_local("ПОСЛЕДНЯЯ КАРЬЕРА", "LAST PLAYED") if occupied and latest == slot else (_local("ЗАНЯТ", "OCCUPIED") if occupied else _local("СВОБОДЕН", "AVAILABLE"))), 13, RED if damaged else MENU_MUTED, true))
 		if unverified:
-			card.add_child(_label("СОХРАНЕНИЕ НАЙДЕНО",23,MENU_INK,true))
-			card.add_child(_label("Данные будут проверены при загрузке. Файлы карьеры не изменяются в меню.",16,MENU_MUTED,true))
+			card.add_child(_label("ЧТЕНИЕ КАРЬЕРЫ…",23,MENU_INK,true))
+			card.add_child(_label("Читаем данные игрока. Сохранение и резервные копии не изменяются. Можно выбрать загрузку.",16,MENU_MUTED,true))
 		elif occupied and not damaged:
 			var portrait := _button("", _pick_slot_portrait.bind(slot, int(info.get("player_portrait", 0))))
 			portrait.name = "MenuSlotPortrait%d" % slot
@@ -464,7 +464,7 @@ func _build_slots() -> void:
 		card.add_child(spacer)
 		if occupied:
 			if not damaged:
-				var resume := _button("ПРОВЕРИТЬ И ЗАГРУЗИТЬ  →" if unverified else "LOAD   →", _open_slot.bind(slot), true)
+				var resume := _button("ЗАГРУЗИТЬ  →", _open_slot.bind(slot), true)
 				resume.name = "MenuLoadSlot" + str(slot)
 				card.add_child(resume)
 			var erase := _button("DELETE", _delete_prompt.bind(slot))

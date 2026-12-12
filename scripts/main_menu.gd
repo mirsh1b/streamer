@@ -41,6 +41,7 @@ var creation_world_days: int = WorldTask.DAY_OPTIONS[0]
 var selected_slot := 0
 var transitioning := false
 var _menu_closing := false
+var _slot_preview_running := false
 var generation_task: WorldTask
 var loading_overlay: Control
 var loading_bar: ProgressBar
@@ -388,6 +389,7 @@ func _show_view(view: String) -> void:
 	match view:
 		"SLOTS":
 			_build_slots()
+			if changed and not _slot_preview_running: _refresh_slot_previews.call_deferred()
 		"CREATE":
 			_build_create()
 		"SETTINGS":
@@ -408,6 +410,28 @@ func _show_view(view: String) -> void:
 	elif not animate_pages:
 		Motion.reset(content)
 
+
+# Old saves may not have display metadata. Read only one slot at a time
+# on the existing disk worker; leave the main menu and rendering responsive.
+# Opening a career or changing a slot joins the preview before disk mutation.
+func _refresh_slot_previews() -> void:
+	if _slot_preview_running or transitioning or _menu_closing or current_view!="SLOTS": return
+	_slot_preview_running=true
+	for slot in range(1,SaveManager.SLOT_COUNT+1):
+		if transitioning or _menu_closing or current_view!="SLOTS": break
+		var info:=SaveManager.browser_slot_info(slot)
+		if not bool(info.get("unverified",false)): continue
+		# A legacy-only slot is imported only by explicit loading.
+		var path:=SaveManager.slot_path(slot)
+		if not FileAccess.file_exists(path) and not FileAccess.file_exists(path+".bak") and not FileAccess.file_exists(path+".tmp") and not FileAccess.file_exists(path+".migration-older-tmp"): continue
+		await SaveManager.prime_slot_summaries(slot,true)
+		if not transitioning and not _menu_closing and is_inside_tree() and current_view=="SLOTS":
+			_show_view("SLOTS")
+	_slot_preview_running=false
+
+func _await_slot_preview() -> void:
+	while _slot_preview_running:
+		await get_tree().process_frame
 
 func _header(kicker: String, heading: String, description: String) -> void:
 	content.add_child(_label(kicker, 14, LIME))
@@ -546,6 +570,10 @@ func _pick_slot_portrait(slot: int, selected: int) -> void:
 	if transitioning: return
 	Portraits.open_picker(self, selected, ui_language == "ru", func(index: int):
 		if transitioning: return
+		transitioning=true
+		await _await_slot_preview()
+		if _menu_closing: return
+		transitioning=false
 		if not SaveManager.set_slot_portrait(slot, index):
 			status = "Не удалось сохранить портрет."
 		else: status = ""
@@ -555,6 +583,11 @@ func _pick_slot_portrait(slot: int, selected: int) -> void:
 func _start_create(slot: int) -> void:
 	if transitioning or not menu_boot_complete:
 		return
+	if _slot_preview_running:
+		transitioning=true
+		await _await_slot_preview()
+		if _menu_closing: return
+		transitioning=false
 	var info := SaveManager.browser_slot_info(slot)
 	if info.is_empty() or bool(info.get("occupied",false)) or bool(info.get("damaged",false)):
 		status = "Слот недоступен для новой карьеры. Выбери свободный слот. Существующие сохранения не изменены."
@@ -982,6 +1015,7 @@ func _open_slot(slot: int) -> void:
 	loading_stage.text = "Проверка выбранного сохранения…"
 	await get_tree().process_frame
 	await get_tree().process_frame
+	await _await_slot_preview()
 	if _menu_closing: return
 	if slot==1 and SaveManager._has_unimported_legacy():
 		SaveManager.migrate_legacy()
@@ -1180,6 +1214,11 @@ func _delete_prompt(slot: int) -> void:
 
 
 func _delete_slot(slot: int) -> void:
+	if transitioning: return
+	transitioning=true
+	await _await_slot_preview()
+	if _menu_closing: return
+	transitioning=false
 	status = "Карьера удалена." if SaveManager.delete_slot(slot) else "Не удалось удалить слот."
 	_show_view("SLOTS")
 
@@ -1194,6 +1233,7 @@ func prepare_close() -> bool:
 		if is_instance_valid(loading_stage): loading_stage.text = "Отмена создания мира…"
 		while generation_task != null and generation_task.running():
 			await get_tree().process_frame
+	await _await_slot_preview()
 	if SaveManager.slot_scan_running():
 		if is_instance_valid(loading_stage): loading_stage.text = "Завершение проверки сохранения…"
 		while SaveManager.slot_scan_running():

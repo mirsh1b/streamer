@@ -514,6 +514,9 @@ func _write_launcher_profile(absolute: String, career: Dictionary) -> void:
 	var path:=absolute+".launcher-profile.json"
 	var temp:=path+".tmp"
 	var summary: Dictionary={"version":1,"elo":int(career.get("elo",650)),"name":str(career.get("player_name","")),"modified":FileAccess.get_modified_time(absolute),"bytes":bytes,"saved_ms":int(Time.get_unix_time_from_system()*1000.0)}
+	summary["day"]=int(career.get("day",1)) if career.get("day") is int or career.get("day") is float else 1
+	summary["matches"]=int(career.get("matches",0)) if career.get("matches") is int or career.get("matches") is float else 0
+	summary["player_portrait"]=Portraits.choice(career)
 	var out:=FileAccess.open(temp,FileAccess.WRITE)
 	if out==null: return
 	out.store_string(JSON.stringify(summary))
@@ -863,6 +866,9 @@ func _scan_slot_summary(slot: int,path: String,disk_only: bool=false,read_only: 
 		info = {"slot":slot,"occupied":true,"damaged":false,"name":str(parsed.get("player_name","ROOKIE")),"elo":int(parsed.get("elo",650)),"day":int(parsed.get("day",1)) if parsed.get("day") is int or parsed.get("day") is float else 1,"matches":int(parsed.get("matches",0)) if parsed.get("matches") is int or parsed.get("matches") is float else 0,"modified":modified}
 		info["player_portrait"] = Portraits.choice(parsed)
 	var version := int(parsed.get("combat_history_recovery_v1",0))
+	# Publish only disposable display metadata, never a career or its backups.
+	if read_only and not parsed.is_empty() and source==path and signature==_slot_signature(path):
+		_write_launcher_profile(ProjectSettings.globalize_path(path),parsed)
 	return {"signature":signature,"info":info,"source":source,"combat_history_version":version}
 
 func _scan_slot_summaries(jobs: Array) -> Dictionary:
@@ -871,6 +877,32 @@ func _scan_slot_summaries(jobs: Array) -> Dictionary:
 		var path: String=job["path"]
 		result[path]=_scan_slot_summary(int(job["slot"]),path,true,bool(job.get("read_only",false)))
 	return result
+
+# The launcher profile is deliberately display-only. It is not inserted into
+# the verified slot cache and cannot bypass load/repair validation.
+func _browser_profile(slot: int,path: String) -> Dictionary:
+	if _temp_is_newer(path) or not FileAccess.file_exists(path): return {}
+	if FileAccess.file_exists(path+".migration-older-tmp") and not FileAccess.file_exists(path+".migration-older-tmp.retired"): return {}
+	var primary:=FileAccess.open(path,FileAccess.READ)
+	if primary==null: return {}
+	var bytes:=primary.get_length()
+	primary.close()
+	var modified:=FileAccess.get_modified_time(path)
+	var file:=FileAccess.open(path+".launcher-profile.json",FileAccess.READ)
+	if file==null: return {}
+	if file.get_length()>8192:
+		file.close()
+		return {}
+	var summary: Variant=JSON.parse_string(file.get_as_text())
+	file.close()
+	if not summary is Dictionary or summary.get("version")!=1: return {}
+	if summary.get("bytes")!=bytes or summary.get("modified")!=modified: return {}
+	if not summary.get("name") is String or str(summary["name"]).strip_edges().is_empty(): return {}
+	for key in ["elo","day","matches","player_portrait"]:
+		var value: Variant=summary.get(key)
+		if not (value is int or value is float) or not is_finite(float(value)) or float(value)!=floorf(float(value)) or float(value)<0 or float(value)>9007199254740991.0: return {}
+	if not Portraits.valid(summary["player_portrait"]): return {}
+	return {"slot":slot,"occupied":true,"damaged":false,"name":str(summary["name"]),"elo":int(summary["elo"]),"day":int(summary["day"]),"matches":int(summary["matches"]),"player_portrait":int(summary["player_portrait"]),"modified":modified,"preview_only":true}
 
 # Cheap menu-only information. Never decode or migrate a world just to draw navigation.
 # Unverified files stay occupied and cannot be mistaken for an empty slot.
@@ -882,6 +914,8 @@ func browser_slot_info(slot: int) -> Dictionary:
 	if cached.get("signature","")==signature and cached.get("info") is Dictionary:
 		if bool(cached["info"].get("occupied",false)) or slot!=1 or not _has_unimported_legacy():
 			return cached["info"].duplicate()
+	var profile:=_browser_profile(slot,path)
+	if not profile.is_empty(): return profile
 	var modified := -1
 	for suffix in ["",".tmp",".bak",".migration-older-tmp"]:
 		if FileAccess.file_exists(path+suffix):
