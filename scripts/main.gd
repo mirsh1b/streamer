@@ -5463,6 +5463,35 @@ func _refresh_sleep_progress_ui() -> void:
 		AimUI.refresh_cups(self)
 
 
+# An overnight absence is not a short party break. Release the live roster
+# before the calendar builds its NPC exclusion list; preserve future plans,
+# friends and paid contracts. NPC-led duos use the existing departure path.
+func _leave_party_for_sleep() -> void:
+	if has_meta("party_waiting"): remove_meta("party_waiting")
+	if party_ids.is_empty() and npc_party_host.is_empty(): return
+	var members: Array=party_ids.duplicate()
+	for raw in npc_party_host.get("members",[]):
+		if not raw in members: members.append(raw)
+	var message := FaceitPortal.words(self,"You left the party to sleep. Teammates are free to continue playing.","Ты вышел из пати на время сна. Напарники могут продолжить играть.")
+	if not npc_party_host.is_empty():
+		_npc_party_depart(message)
+	else:
+		party_ids.clear()
+		social_notice=message
+	if FaceitAccounts.signed_in(career):
+		var social := FaceitRules.social(career)
+		for id in members:
+			social["requeue_until"].erase(id)
+		if social.get("party_sessions") is Dictionary:
+			var session := PartySessions.state(career)
+			var series := PartySessions.Series.active(session)
+			for id in members:
+				session["breaks"].erase(id)
+				series.erase(id)
+	# No roster or wait marker survives into the next sleep segment.
+	if has_meta("npc_party_cancel_departure"): remove_meta("npc_party_cancel_departure")
+
+
 func _prune_guest_party() -> void:
 	var previous := party_ids.duplicate()
 	var old_breaks: Dictionary = FaceitRules.social(career).get("party_sessions",{}).get("breaks",{}).duplicate() if FaceitAccounts.signed_in(career) else {}
@@ -5563,6 +5592,8 @@ func _planner_stop_requested() -> bool:
 	return planner_cancel or close_requested
 
 func _advance_planner_clock(minutes: int, occupied: bool = false, extra_excluded: Array = [], interrupt_sleep: bool=false) -> void:
+	if interrupt_sleep and occupied and minutes>0 and not _planner_stop_requested():
+		_leave_party_for_sleep()
 	var excluded: Array = aim_busy_ids.duplicate()
 	excluded.append_array(extra_excluded)
 	excluded.append_array(party_ids)
@@ -6692,6 +6723,7 @@ func _calendar_sleep() -> void:
 	activity_busy = true
 	activity_name = "END DAY / SLEEP"
 	activity_progress = 0
+	_leave_party_for_sleep()
 	morning_start_stamp=(int(career["day"])-1)*1440+int(Calendar.state(career)["minute"])
 	morning_target_stamp=morning_start_stamp+minutes
 	morning_committed_stamp=morning_start_stamp
