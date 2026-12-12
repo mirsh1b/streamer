@@ -72,7 +72,7 @@ func _run() -> void:
 	var old_matches: int = int(live.get("matches",0))
 	root.get_node("Soundtrack").call("request_quit")
 	var close_deadline := Time.get_ticks_msec()+120000
-	while not paused and Time.get_ticks_msec()<close_deadline:
+	while (not paused or not root.gui_disable_input) and Time.get_ticks_msec()<close_deadline:
 		await process_frame
 	assert(paused,"Final checkpoint did not complete")
 	assert(not game.get("match_busy") and not game.get("room_open") and not game.get("role_selecting"),"Closing must release an unstarted match")

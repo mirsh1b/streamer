@@ -3,6 +3,8 @@ extends "res://scripts/career_modal.gd"
 signal stay_requested
 signal wait_requested
 signal emergency_exit_requested
+signal stay_after_save_changed(value: bool)
+signal force_exit_requested
 
 var _activity_value: Label
 var _status_title: Label
@@ -10,52 +12,61 @@ var _status_body: Label
 var _status_panel: PanelContainer
 var _status_dot: ColorRect
 var _progress: ProgressBar
+var _elapsed: Label
 var _warning: Label
 var _stay_button: Button
 var _wait_button: Button
 var _emergency_button: Button
 var _saving := false
+var _emergency_saving := false
+var _finalizing := false
+var _stay_after := false
+var _force_armed := false
+var _started_ms := 0
 
 func _init() -> void:
 	heading_text="Завершение сессии"
-	eyebrow_text="КАРЬЕРА / БЕЗОПАСНЫЙ ВЫХОД"
-	desired_size=Vector2(960,570)
+	eyebrow_text="FTL  /  CAREER CHECKPOINT"
+	desired_size=Vector2(780,480)
 
 func _build_content() -> void:
 	_status_panel=PanelContainer.new()
 	_status_panel.name="ExitStatusCard"
 	_body.add_child(_status_panel)
 	var margin := MarginContainer.new()
-	for side in ["left","right"]: margin.add_theme_constant_override("margin_"+side,18)
-	for side in ["top","bottom"]: margin.add_theme_constant_override("margin_"+side,15)
+	for side in ["left","right"]: margin.add_theme_constant_override("margin_"+side,16)
+	for side in ["top","bottom"]: margin.add_theme_constant_override("margin_"+side,12)
 	_status_panel.add_child(margin)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation",8)
+	column.add_theme_constant_override("separation",6)
 	margin.add_child(column)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation",10)
+	row.add_theme_constant_override("separation",8)
 	column.add_child(row)
 	_status_dot=ColorRect.new()
 	_status_dot.custom_minimum_size=Vector2(8,8)
 	_status_dot.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	_status_dot.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	row.add_child(_status_dot)
-	_status_title=caption("",16,AMBER,true)
+	_status_title=caption("",15,AMBER,true)
 	row.add_child(_status_title)
-	_activity_value=caption("",26,INK,true)
+	_elapsed=caption("",15,MUTED)
+	_elapsed.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	row.add_child(_elapsed)
+	_activity_value=caption("",25,INK,true)
 	column.add_child(_activity_value)
-	_status_body=caption("",21,MUTED)
+	_status_body=caption("",19,MUTED)
 	column.add_child(_status_body)
 	_progress=ProgressBar.new()
 	_progress.name="ExitSaveProgress"
 	_progress.show_percentage=false
 	_progress.indeterminate=true
-	_progress.custom_minimum_size.y=12
+	_progress.custom_minimum_size.y=7
 	_progress.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	_progress.add_theme_stylebox_override("background",surface(Color("#24374a"),Color("#24374a"),4))
+	_progress.add_theme_stylebox_override("background",surface(Color("#20364e"),Color("#20364e"),4))
 	_progress.add_theme_stylebox_override("fill",surface(BLUE,BLUE,4))
 	column.add_child(_progress)
-	_warning=caption("Экстренный выход прерывает активность. Может быть потерян прогресс после последней проверенной точки.",19,AMBER)
+	_warning=caption("",17,AMBER)
 	_body.add_child(_warning)
 	_stay_button=action("Остаться в игре","secondary",_cancel)
 	_stay_button.name="ExitStay"
@@ -67,76 +78,163 @@ func _build_content() -> void:
 	_emergency_button=action("Экстренный выход","danger",_emergency)
 	_emergency_button.name="ExitEmergency"
 	_footer.add_child(_emergency_button)
+	for b in [_stay_button,_wait_button,_emergency_button]:
+		b.custom_minimum_size.y=44
+		b.add_theme_font_size_override("font_size",18)
 	set_activity_label("Текущая активность")
+	set_process(false)
 
 func _state(title: String,detail: String,body: String,tint: Color) -> void:
 	_status_title.text=title
 	_status_title.add_theme_color_override("font_color",tint)
 	_status_dot.color=tint
-	_status_panel.add_theme_stylebox_override("panel",surface(Color("#162536"),tint.darkened(0.58),11))
+	_status_panel.add_theme_stylebox_override("panel",surface(Color("#14283e"),tint.darkened(0.58),11))
 	_activity_value.text=detail
 	_status_body.text=body
 
-func set_activity_label(value: String) -> void:
-	_heading.text="Завершение сессии"
-	_state("АКТИВНОСТЬ НЕ ЗАВЕРШЕНА",value if not value.is_empty() else "Текущая активность","Обычный выход дождётся безопасного завершения. Можно остаться в игре или воспользоваться экстренным выходом.",AMBER)
+func _reset() -> void:
+	_saving=false
+	_emergency_saving=false
+	_finalizing=false
+	_stay_after=false
+	_force_armed=false
+	_started_ms=0
+	_elapsed.text=""
+	_progress.hide()
+	close_allowed=true
+	_actions.show()
+	for b in _focus_buttons:
+		b.show()
+		b.disabled=false
+	_stay_button.text="Остаться в игре"
 	_wait_button.text="Дождаться завершения"
-	_wait_button.tooltip_text=_wait_button.text
-	_warning.text="Экстренный выход прерывает активность. Может быть потерян прогресс после последней проверенной точки."
-	_set_saving(false)
+	_emergency_button.text="Экстренный выход"
+	_update_tooltips()
+	set_process(false)
+	_schedule_layout()
+
+func set_activity_label(value: String) -> void:
+	_reset()
+	_heading.text="Завершение сессии"
+	_state("ОЖИДАНИЕ АКТИВНОСТИ",value if not value.is_empty() else "Текущая активность","Дождись завершения действия, чтобы безопасно сохранить карьеру.",AMBER)
+	_warning.text="Экстренный выход прервёт активность и попробует сохранить доступное состояние."
 
 func set_save_failure() -> void:
+	_reset()
 	_heading.text="Не удалось сохранить карьеру"
-	_state("ОШИБКА ЗАПИСИ","Новая контрольная точка не подтверждена","Повтори сохранение или вернись в игру. Экстренный выход попробует записать доступное состояние.",RED)
+	_state("ОШИБКА ЗАПИСИ","Контрольная точка не подтверждена","Повтори запись или вернись в игру. Не удаляй файлы карьеры.",RED)
 	_wait_button.text="Повторить сохранение"
-	_wait_button.tooltip_text=_wait_button.text
-	_warning.text="Не удаляй файлы сохранений. Последняя доступная проверенная копия остаётся основанием для восстановления."
-	_set_saving(false)
+	_warning.text="Экстренный выход попробует сохранить доступное состояние ещё раз."
+	_update_tooltips()
 	_focus_safe.call_deferred()
 
 func set_saving(emergency: bool=true,returning_to_menu: bool=false) -> void:
-	_heading.text="Возвращение в главное меню" if returning_to_menu else "Завершение сессии"
-	_state("ЭКСТРЕННОЕ СОХРАНЕНИЕ" if emergency else "СОХРАНЕНИЕ КАРЬЕРЫ","Записываем контрольную точку…","Проверяем запись на диске. Резервная копия не удаляется, если новая запись не пройдёт проверку.",BLUE)
-	_warning.text="Дождись завершения записи. Сейчас действия заблокированы для защиты карьеры."
-	_set_saving(true)
+	_reset()
+	_saving=true
+	_emergency_saving=emergency
+	_heading.text="Возвращение в меню" if returning_to_menu else "Завершение сессии"
+	_state("ЭКСТРЕННАЯ ЗАПИСЬ" if emergency else "СОХРАНЕНИЕ КАРЬЕРЫ","Записываем контрольную точку","Игра проверяет запись на диске. Процент не показываем: точный объём оставшейся работы неизвестен.",BLUE)
+	_started_ms=Time.get_ticks_msec()
+	_progress.show()
+	_stay_button.visible=not emergency
+	_wait_button.text="Продолжить ожидание"
+	_emergency_button.text="Закрыть без ожидания"
+	_warning.text="Можно изменить решение. Принудительное закрытие может потерять прогресс после последней целой записи." if not emergency else "Принудительное закрытие прерывает запись. Несохранённый прогресс может быть потерян."
+	_update_tooltips()
+	set_process(true)
+	_schedule_layout()
+	_focus_safe.call_deferred()
 
 func set_save_result(report: Dictionary) -> void:
-	if bool(report.get("saved",false)):
-		_state("СОХРАНЕНИЕ ПОДТВЕРЖДЕНО","Карьера сохранена","Свежая контрольная точка проверена. Игра завершает сессию.",GREEN)
-		_warning.text="Прогресс записан."
-	elif bool(report.get("recoverable",false)):
-		_state("ДОСТУПНА ПРОВЕРЕННАЯ КОПИЯ","Новая запись не завершилась","При следующем запуске игра восстановит последнюю целую контрольную точку, если она доступна.",AMBER)
-		_warning.text="Прогресс после этой точки может быть потерян."
-	else:
-		_state("ОШИБКА СОХРАНЕНИЯ","Проверенная копия не найдена","Экстренное закрытие продолжится. Есть риск потери прогресса.",RED)
-		_warning.text="Не удаляй оставшиеся файлы карьеры."
-	_set_saving(true)
+	_finalizing=true
+	_saving=true
+	_emergency_saving=true
+	_stay_after=false
+	_force_armed=false
 	_progress.hide()
-
-func _set_saving(value: bool) -> void:
-	_saving=value
-	desired_size=Vector2(960,430 if value else 570)
-	close_allowed=not value
-	_progress.visible=value
-	_actions.visible=not value
-	_emergency_button.visible=not value
-	for button in _focus_buttons: button.disabled=value
-	if value:
-		var focus := get_viewport().gui_get_focus_owner()
-		if is_instance_valid(focus) and _screen.is_ancestor_of(focus): focus.release_focus()
+	_stay_button.hide()
+	_wait_button.text="Дождаться закрытия"
+	_emergency_button.text="Закрыть без ожидания"
+	if bool(report.get("saved",false)):
+		_state("ЗАПИСЬ ПОДТВЕРЖДЕНА","Карьера сохранена","Завершаем фоновые задачи и закрываем игру.",GREEN)
+		_warning.text="Запись подтверждена. Если закрытие зависнет, можно завершить процесс принудительно."
+	elif bool(report.get("recoverable",false)):
+		_state("ЕСТЬ КОПИЯ ДЛЯ ВОССТАНОВЛЕНИЯ","Новая запись не завершилась","При следующем запуске будет проверена последняя доступная точка.",AMBER)
+		_warning.text="Последние действия могут быть потеряны."
+	else:
+		_state("ОШИБКА СОХРАНЕНИЯ","Проверенная копия не найдена","Завершаем сессию. Есть риск потери прогресса.",RED)
+		_warning.text="Не удаляй оставшиеся файлы карьеры."
+	_update_tooltips()
 	_schedule_layout()
+	_focus_safe.call_deferred()
+
+func _update_tooltips() -> void:
+	for b in [_stay_button,_wait_button,_emergency_button]:
+		b.tooltip_text=b.text
+
+func _process(_delta: float) -> void:
+	if not visible or _started_ms<=0: return
+	var seconds:=maxi(0,(Time.get_ticks_msec()-_started_ms)/1000)
+	var value:="%02d:%02d"%[seconds/60,seconds%60]
+	if _elapsed.text!=value: _elapsed.text=value
+	if seconds>=15 and _saving and not _finalizing and not _force_armed and not _stay_after:
+		_warning.text="Запись занимает больше времени. Можно дождаться её или закрыть процесс с риском потери последних действий."
+
+func _set_stay_after(value: bool) -> void:
+	_stay_after=value
+	_force_armed=false
+	_emergency_button.text="Закрыть без ожидания"
+	_stay_button.text="✓ Остаться после записи" if value else "Остаться после записи"
+	_wait_button.text="Всё-таки выйти" if value else "Продолжить ожидание"
+	_warning.text="После завершения записи игра останется открытой. Текущая запись не прерывается." if value else "Запись продолжится. Принудительное закрытие может потерять несохранённый прогресс."
+	_update_tooltips()
+	stay_after_save_changed.emit(value)
 
 func _cancel() -> void:
-	if not visible or _saving: return
+	if not visible: return
+	if _saving:
+		if not _emergency_saving and not _finalizing: _set_stay_after(true)
+		elif _force_armed: _wait()
+		return
 	hide()
 	stay_requested.emit()
 
 func _wait() -> void:
-	if not visible or _saving: return
+	if not visible: return
+	if _saving:
+		if not _emergency_saving and not _finalizing:
+			_set_stay_after(false)
+		else:
+			_force_armed=false
+			_emergency_button.text="Закрыть без ожидания"
+			_warning.text="Ожидание продолжается. При принудительном закрытии последние действия могут быть потеряны."
+			_update_tooltips()
+		return
 	hide()
 	wait_requested.emit()
 
 func _emergency() -> void:
-	if not visible or _saving: return
-	_emergency_button.disabled=true
-	emergency_exit_requested.emit()
+	if not visible: return
+	if not _saving:
+		emergency_exit_requested.emit()
+		return
+	if not _force_armed:
+		_force_armed=true
+		_emergency_button.text="Подтвердить закрытие без сохранения"
+		_warning.text="ВНИМАНИЕ: повторное нажатие немедленно завершит процесс. Незавершённая запись и последние действия могут быть потеряны."
+		_update_tooltips()
+		return
+	force_exit_requested.emit()
+
+func set_force_failure() -> void:
+	_force_armed=false
+	_emergency_button.text="Закрыть без ожидания"
+	_warning.text="ОС не смогла завершить процесс. Можно дождаться записи или повторить принудительный выход."
+	_update_tooltips()
+
+func _focus_safe() -> void:
+	if not visible: return
+	if _saving:
+		if is_instance_valid(_wait_button) and _wait_button.is_visible_in_tree() and not _wait_button.disabled: _wait_button.grab_focus()
+		return
+	super._focus_safe()

@@ -216,6 +216,7 @@ var _close_save_failed := false
 var _returning_to_menu := false
 var _quit_after_return := false
 var _return_checkpoint_ready := false
+var _stay_after_exit_save := false
 var exit_dialog: CanvasLayer
 var menu_return_confirmation: CanvasLayer
 var close_restore_valid := false
@@ -1309,12 +1310,14 @@ func _return_to_menu() -> void:
 	var previous_clock := clock_running
 	var previous_accumulator := clock_accumulator
 	_returning_to_menu = true
+	_stay_after_exit_save = false
 	closing_career = true
 	clock_running = false
 	clock_accumulator = 0.0
 	_show_exit_dialog()
 	exit_dialog.call("set_saving",false,true)
-	tree.root.gui_disable_input = true
+	# The modal owns input while the career is frozen. A viewport-wide lock
+	# would also block the exit/recovery buttons.
 	await tree.process_frame
 	await tree.process_frame
 	var saved := false
@@ -1322,6 +1325,18 @@ func _return_to_menu() -> void:
 		saved = await SaveManager.flush_queued_saves()
 	if saved and is_instance_valid(browser_shell):
 		browser_shell.flush_memory()
+	if _stay_after_exit_save:
+		_stay_after_exit_save = false
+		_returning_to_menu = false
+		_quit_after_return = false
+		closing_career = false
+		clock_running = previous_clock
+		clock_accumulator = previous_accumulator
+		tree.root.gui_disable_input = previous_input
+		if is_instance_valid(exit_dialog): exit_dialog.hide()
+		_refresh_time_controls()
+		if not saved: CareerModal.notice(self,"Ошибка сохранения","Карьера осталась открытой. Новая контрольная точка не подтверждена.",true)
+		return
 	if saved and _quit_after_return:
 		_return_checkpoint_ready = true
 		_returning_to_menu = false
@@ -5362,6 +5377,8 @@ func _show_exit_dialog() -> void:
 		exit_dialog.connect("stay_requested",Callable(self,"_cancel_pending_close"))
 		exit_dialog.connect("wait_requested",Callable(self,"_wait_for_close"))
 		exit_dialog.connect("emergency_exit_requested",Callable(self,"_request_emergency_exit"))
+		exit_dialog.connect("stay_after_save_changed",Callable(self,"_set_stay_after_exit_save"))
+		exit_dialog.connect("force_exit_requested",Callable(self,"_request_force_exit"))
 		add_child(exit_dialog)
 	exit_dialog.call("set_activity_label",_close_activity_label())
 	if not exit_dialog.visible:
@@ -5387,6 +5404,20 @@ func _cancel_pending_close() -> void:
 	close_restore_valid = false
 	if is_instance_valid(exit_dialog): exit_dialog.hide()
 	_refresh_time_controls()
+
+func _set_stay_after_exit_save(value: bool) -> void:
+	if closing_career: _stay_after_exit_save=value
+
+func _request_force_exit() -> void:
+	if not closing_career or not is_instance_valid(exit_dialog) or not exit_dialog.visible: return
+	# Only a second explicit click in the modal reaches this path. Never try
+	# to join a potentially stalled writer and never remove recovery files.
+	if OS.kill(OS.get_process_id())!=OK:
+		exit_dialog.call("set_force_failure")
+
+func show_close_finalizing() -> void:
+	if is_instance_valid(exit_dialog):
+		exit_dialog.call("set_save_result",{"saved":true,"recoverable":true})
 
 func _request_emergency_exit() -> void:
 	Soundtrack.call("request_emergency_quit")
@@ -5428,6 +5459,7 @@ func prepare_close() -> bool:
 	clock_running = false
 	clock_accumulator = 0.0
 	close_requested = false
+	_stay_after_exit_save = false
 	closing_career = true
 	# Use the existing single-writer queue for the final verified snapshot.
 	# The career is frozen, but the renderer keeps running during compression.
@@ -5435,17 +5467,33 @@ func prepare_close() -> bool:
 	var previous_input := tree.root.gui_disable_input
 	_show_exit_dialog()
 	exit_dialog.call("set_saving",false)
-	tree.root.gui_disable_input = true
+	# Keep the overlay responsive; no gameplay mutation while closing_career.
 	await tree.process_frame
 	await tree.process_frame
 	var queued := SaveManager.queue_social_save(career)
 	var saved := false
 	if queued:
 		saved = await SaveManager.flush_queued_saves()
-	if saved:
-		if is_instance_valid(browser_shell):
-			browser_shell.flush_memory()
-		return true
+	if saved and is_instance_valid(browser_shell):
+		browser_shell.flush_memory()
+	if _stay_after_exit_save:
+		_stay_after_exit_save = false
+		closing_career = false
+		close_requested = false
+		_close_save_failed = false
+		if close_restore_valid:
+			clock_running = close_restore_clock_running
+			clock_accumulator = close_restore_clock_accumulator
+			if _playing_room(): room_paused = close_restore_room_paused
+		close_restore_valid = false
+		planner_cancel = false
+		dm_stop = false
+		tree.root.gui_disable_input = previous_input
+		if is_instance_valid(exit_dialog): exit_dialog.hide()
+		_refresh_time_controls()
+		if not saved: CareerModal.notice(self,"Ошибка сохранения","Карьера осталась открытой. Новая контрольная точка не подтверждена.",true)
+		return false
+	if saved: return true
 	tree.root.gui_disable_input = previous_input
 	closing_career = false
 	_close_save_failed = true
@@ -5471,8 +5519,9 @@ func begin_emergency_close() -> void:
 	if _playing_room():
 		room_paused = true
 	closing_career = true
-	if is_instance_valid(exit_dialog):
-		exit_dialog.call("set_saving")
+	_stay_after_exit_save = false
+	_show_exit_dialog()
+	exit_dialog.call("set_saving")
 
 func finish_emergency_close() -> Dictionary:
 	if not startup_complete or career.is_empty():

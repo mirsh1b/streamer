@@ -113,6 +113,11 @@ func shutdown() -> void:
 	if is_instance_valid(player):
 		player.stop()
 		player.stream = null
+	# Audio stops immediately. Joining a cancelled render must not freeze
+	# the modal or its explicit force-close path.
+	set_process(false)
+	while render_thread!=null and render_thread.is_alive():
+		await get_tree().process_frame
 	if render_thread!=null:
 		render_thread.wait_to_finish()
 		render_thread=null
@@ -133,9 +138,11 @@ func request_quit() -> void:
 		if not accepted:
 			_quit_in_progress = false
 			return
-	tree.root.gui_disable_input = true
+	if is_instance_valid(scene) and scene.has_method("show_close_finalizing"):
+		scene.call("show_close_finalizing")
 	tree.paused = true
-	shutdown()
+	await shutdown()
+	tree.root.gui_disable_input = true
 	await tree.create_timer(0.05).timeout
 	tree.quit()
 
@@ -150,7 +157,7 @@ func request_emergency_quit() -> void:
 	var scene := tree.current_scene
 	if is_instance_valid(scene) and scene.has_method("begin_emergency_close"):
 		scene.call("begin_emergency_close")
-	tree.root.gui_disable_input = true
+	# The exit CanvasLayer processes even while paused; leave its controls live.
 	await tree.process_frame
 	tree.paused = true
 	var report: Dictionary = {}
@@ -163,7 +170,8 @@ func request_emergency_quit() -> void:
 			push_warning("Emergency exit: current checkpoint failed; the last verified career save remains recoverable.")
 		else:
 			push_error("Emergency exit: no verified career checkpoint is available.")
-	shutdown()
+	await shutdown()
+	tree.root.gui_disable_input = true
 	await tree.create_timer(0.1).timeout
 	tree.quit()
 
