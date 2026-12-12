@@ -796,18 +796,42 @@ static func reward(ours: float, theirs: float, won: bool, mixed: bool = false) -
 # Shared autonomous anchors: actual queued owners, complete LFG/paid pairs,
 # oldest group first. A group has the age of its youngest member. Neither
 # rating nor a lifestyle label can jump the line.
+# Ready paid pairs retain their exact account IDs and queue age. An
+# existing registered LFG commitment is not silently overridden.
+static func ranked_paid_pairs(career: Dictionary,candidates: Array,duo_loans: Array,now: int) -> Array:
+	if duo_loans.is_empty(): return []
+	var entries:=Queue.entries_of(career)
+	var locked:=LFG.locked(career)
+	var result: Array=[]
+	for group in DarknetDuo.pairs(duo_loans+candidates):
+		var valid:=true
+		var owners: Dictionary={}
+		for p in group:
+			var owner:=Accounts.owner_id(str(p["id"]))
+			var row: Dictionary=entries.get(owner,{})
+			if owners.has(owner) or locked.has(owner) or row.is_empty() or int(row.get("since",now+1))>now or int(row.get("until",0))<=now:
+				valid=false
+				break
+			owners[owner]=true
+		if valid: result.append(group)
+	result.sort_custom(func(a,b):
+		var sa:=Queue.group_since(entries,a,now)
+		var sb:=Queue.group_since(entries,b,now)
+		return sa<sb if sa!=sb else str(a[0]["id"])<str(b[0]["id"]))
+	return result
+
 static func ranked_anchors(career: Dictionary, candidates: Array, duo_loans: Array, now: int) -> Array:
 	var entries := Queue.entries_of(career)
 	var locked := LFG.locked(career)
 	var ready: Dictionary = {}
-	var paid_pair := DarknetDuo.pair(duo_loans+candidates) if not duo_loans.is_empty() else []
+	var paid_pairs:=ranked_paid_pairs(career,candidates,duo_loans,now)
 	var paid_owners: Dictionary = {}
-	for p in paid_pair: paid_owners[Accounts.owner_id(str(p["id"]))]=true
+	for group in paid_pairs:
+		for p in group: paid_owners[Accounts.owner_id(str(p["id"]))]=true
 	for group in LFG.ready_groups(career,candidates):
 		if group.any(func(p): return paid_owners.has(Accounts.owner_id(str(p["id"])))): continue
 		for p in group: ready[str(p["id"])]=group
-	var fixed_groups: Array = []
-	if not paid_pair.is_empty(): fixed_groups.append(paid_pair)
+	var fixed_groups: Array = paid_pairs.duplicate()
 	for p in candidates:
 		var id := str(p["id"])
 		var owner := Accounts.owner_id(id)
@@ -840,16 +864,38 @@ static func ranked_anchors(career: Dictionary, candidates: Array, duo_loans: Arr
 
 # Do not split a ready paid pair to fill an unrelated lobby. Registered LFG
 # groups are protected separately by assemble_ranked and Queue.invite.
-static func ranked_candidate_pool(career: Dictionary, candidates: Array, duo_loans: Array, fixed: Array, center: float, radius: int, now: int) -> Array:
-	var paid_pair := DarknetDuo.pair(duo_loans+candidates) if not duo_loans.is_empty() else []
+static func ranked_candidate_pool(career: Dictionary, candidates: Array, duo_loans: Array, fixed: Array, center: float, radius: int, now: int, compatible_paid: Array=[]) -> Array:
+	var paid_pairs:=ranked_paid_pairs(career,candidates,duo_loans,now)
 	var protected: Dictionary = {}
-	for p in paid_pair: protected[Accounts.owner_id(str(p["id"]))]=true
+	var entries:=Queue.entries_of(career)
+	compatible_paid.clear()
+	for group in paid_pairs:
+		for p in group: protected[Accounts.owner_id(str(p["id"]))]=true
+		if group.any(func(p):return p in fixed): continue
+		if Queue.compatible_pool(entries,group,center,radius,now).size()==2:
+			compatible_paid.append(group)
 	var pool := candidates.filter(func(p: Dictionary) -> bool:
 		return not p in fixed and not protected.has(Accounts.owner_id(str(p["id"]))))
-	return Queue.compatible_pool(Queue.entries_of(career),pool,center,radius,now)
+	return Queue.compatible_pool(entries,pool,center,radius,now)
 
-static func assemble_ranked(career: Dictionary, fixed: Array, pool: Array, picked: Array, candidates: Array, day: int, minute: int, rng: RandomNumberGenerator, wide: bool, queued_only: bool) -> Dictionary:
-	if fixed.is_empty() or fixed.size()>5 or pool.size()+picked.size()<10-fixed.size(): return {}
+static func assemble_ranked(career: Dictionary, fixed: Array, pool: Array, picked: Array, candidates: Array, day: int, minute: int, rng: RandomNumberGenerator, wide: bool, queued_only: bool, paid_groups: Array=[]) -> Dictionary:
+	if fixed.is_empty() or fixed.size()>5 or pool.size()+picked.size()+paid_groups.size()*2<10-fixed.size(): return {}
+	# Use another whole paid pair only when ordinary candidates cannot fill
+	# the room. Keep every pair on one side and never synthesize solo slots.
+	var paid_allies: Array=[]
+	var paid_enemies: Array=[]
+	var paid_marks: Array=[]
+	for group in paid_groups:
+		if pool.size()+picked.size()+paid_allies.size()+paid_enemies.size()>=10-fixed.size(): break
+		if group.size()!=2: continue
+		if fixed.size()+paid_allies.size()+2<=5:
+			paid_allies.append_array(group)
+		elif paid_enemies.size()+2<=5:
+			paid_enemies.append_array(group)
+		else: break
+		paid_marks.append(NPCParties.ids(group))
+	var paid_count:=paid_allies.size()+paid_enemies.size()
+	if pool.size()+picked.size()+paid_count<10-fixed.size(): return {}
 	# Registered LFG duos are indivisible. Other NPC friend groups retain
 	# their existing selection logic. Never silently fill with half a duo.
 	var locked:=LFG.locked(career) if queued_only else {}
@@ -863,23 +909,24 @@ static func assemble_ranked(career: Dictionary, fixed: Array, pool: Array, picke
 	var enemy_group: Array = []
 	var ally_group: Array = []
 	if rng.randf() < 0.75:
-		var slots := mini(5,10-fixed.size()-picked.size())
+		var slots := mini(5-paid_enemies.size(),10-fixed.size()-picked.size()-paid_count)
 		enemy_group = NPCParties.take(registered,pool,slots,rng)
 		if enemy_group.is_empty() and slots>=2:
 			groups=NPCParties.form(group_candidates,day,minute,career)
 			groups_prepared=true
 			enemy_group=NPCParties.take(groups,pool,slots,rng)
 	if rng.randf() < 0.65:
-		var slots := mini(5-fixed.size(),10-fixed.size()-picked.size()-enemy_group.size())
+		var slots := mini(5-fixed.size()-paid_allies.size(),10-fixed.size()-picked.size()-paid_count-enemy_group.size())
 		ally_group = NPCParties.take(registered,pool,slots,rng)
 		if ally_group.is_empty() and slots>=2:
 			if not groups_prepared: groups=NPCParties.form(group_candidates,day,minute,career)
 			ally_group=NPCParties.take(groups,pool,slots,rng)
 	pool=pool.filter(func(p): return not locked.has(Accounts.owner_id(str(p["id"]))))
-	if pool.size()+picked.size()+ally_group.size()+enemy_group.size()<10-fixed.size(): return {}
+	if pool.size()+picked.size()+paid_count+ally_group.size()+enemy_group.size()<10-fixed.size(): return {}
 	var party_groups: Array = []
 	if fixed.size()>1:
 		party_groups.append(NPCParties.ids(fixed))
+	party_groups.append_array(paid_marks)
 	for group in [ally_group,enemy_group]:
 		if not group.is_empty():
 			party_groups.append(NPCParties.ids(group))
@@ -888,9 +935,9 @@ static func assemble_ranked(career: Dictionary, fixed: Array, pool: Array, picke
 		var now := Queue.stamp(day,minute)
 		var waiting_entries := Queue.entries_of(career)
 		waiting = func(id: String) -> int: return Queue.waiting_in(waiting_entries,id,now)
-	for i in range(10-fixed.size()-picked.size()-ally_group.size()-enemy_group.size()):
-		picked.append(pool.pop_at(RankedPolicy.pick_index(pool,rng,waiting,fixed+ally_group+enemy_group+picked)))
-	var teams := RankedPolicy.partition(fixed+ally_group,enemy_group,picked,rng,wide,22.0 if queued_only else 35.0)
+	for i in range(10-fixed.size()-picked.size()-paid_count-ally_group.size()-enemy_group.size()):
+		picked.append(pool.pop_at(RankedPolicy.pick_index(pool,rng,waiting,fixed+paid_allies+paid_enemies+ally_group+enemy_group+picked)))
+	var teams := RankedPolicy.partition(fixed+paid_allies+ally_group,paid_enemies+enemy_group,picked,rng,wide,22.0 if queued_only else 35.0)
 	if teams.is_empty(): return {}
 	return {"ours":teams[0],"theirs":teams[1],"party_groups":party_groups}
 
@@ -1554,7 +1601,7 @@ static func _background_day_impl(career: Dictionary, excluded: Array, day: int, 
 	var attempted: Dictionary = {}
 	var anchors := ranked_anchors(career,players,duo_loans,now)
 	var cursor := 0
-	while players.size()>=9 and cursor<anchors.size():
+	while (players.size()>=9 or players.size()+duo_loans.size()>=10) and cursor<anchors.size():
 		var search: Dictionary = anchors[cursor]
 		cursor+=1
 		if attempted.has(search["key"]): continue
@@ -1562,9 +1609,10 @@ static func _background_day_impl(career: Dictionary, excluded: Array, day: int, 
 		var fixed: Array = search["fixed"]
 		var center := average(fixed)
 		var radius := RankedPolicy.radius_at(center,int(search["since"]),now)
-		var pool := ranked_candidate_pool(career,players,duo_loans,fixed,center,radius,now)
-		if pool.size()<10-fixed.size(): continue
-		var assembled := assemble_ranked(career,fixed,pool,[],pool.duplicate(),day,search_minute,rng,radius>=400,true)
+		var paid_groups: Array=[]
+		var pool := ranked_candidate_pool(career,players,duo_loans,fixed,center,radius,now,paid_groups)
+		if pool.size()+paid_groups.size()*2<10-fixed.size(): continue
+		var assembled := assemble_ranked(career,fixed,pool,[],pool.duplicate(),day,search_minute,rng,radius>=400,true,paid_groups)
 		if assembled.is_empty(): continue
 		var group: Array = assembled["ours"]+assembled["theirs"]
 		var queue_lobby := {"ours":assembled["ours"],"theirs":assembled["theirs"],"party_groups":assembled["party_groups"]}

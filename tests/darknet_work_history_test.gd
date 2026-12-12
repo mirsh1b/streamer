@@ -29,6 +29,8 @@ func _initialize()->void:
 	current.erase("work_shift")
 	current["ready_day"]=20
 	assert(not W.wants_work(work_c,"npc_1",20,-1))
+	var human: Dictionary={"darknet_service":{"active":{"id":"paid","helper":"npc_2","deadline":30,"accepted":18,"work_shift":{"day":20,"windows":[{"start":1200,"end":1290}]}}}}
+	assert(not W.wants_work(human,"npc_2",20,-1) and not W.wants_work(human,"npc_2",20,1200))
 	assert(W.demand(1)==115 and W.demand(32)==100)
 	for day in range(20,120): W.record(s,"npc_1","client_%d"%day,"",day,true,1,1,"COMPLETED")
 	assert(W.profile(s,"npc_1")["reviews"].size()==32 and W.profile(s,"npc_1")["customers"].size()==32)

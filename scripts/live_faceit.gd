@@ -318,7 +318,7 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 	var attempted: Dictionary = {}
 	var anchors := World.ranked_anchors(career,candidates,duo_loans,absolute)
 	var cursor := 0
-	while active.size()<target and candidates.size()>=9 and started<spawn_limit and attempts<maxi(24,spawn_limit*4) and cursor<anchors.size():
+	while active.size()<target and (candidates.size()>=9 or candidates.size()+duo_loans.size()>=10) and started<spawn_limit and attempts<maxi(24,spawn_limit*4) and cursor<anchors.size():
 		var search: Dictionary = anchors[cursor]
 		cursor+=1
 		if attempted.has(search["key"]): continue
@@ -327,15 +327,16 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 		var fixed: Array = search["fixed"]
 		var center := World.average(fixed)
 		var radius := RankedPolicy.radius_at(center,int(search["since"]),absolute)
-		var pool := World.ranked_candidate_pool(career,candidates,duo_loans,fixed,center,radius,absolute)
-		if pool.size()<10-fixed.size(): continue
+		var paid_groups: Array=[]
+		var pool := World.ranked_candidate_pool(career,candidates,duo_loans,fixed,center,radius,absolute,paid_groups)
+		if pool.size()+paid_groups.size()*2<10-fixed.size(): continue
 		var rng := RandomNumberGenerator.new()
 		rng.seed = ("%d/%d/%d/%s" % [absolute,int(s["serial"]),attempts,str(search["key"])]).hash()
 		var eligible: Array = Queue.compatible_pool(Queue.entries_of(career),rare,center,mini(radius,World.ACCOUNT_BUYER_MAX_GAP),absolute)
 		var picked: Array = []
 		if World.rare_account_buyer_roll(rng) and not eligible.is_empty():
 			picked.append(eligible[rng.randi_range(0,eligible.size()-1)])
-		var assembled := World.assemble_ranked(career,fixed,pool,picked,pool.duplicate(),day,at,rng,radius>=400,true)
+		var assembled := World.assemble_ranked(career,fixed,pool,picked,pool.duplicate(),day,at,rng,radius>=400,true,paid_groups)
 		if assembled.is_empty(): continue
 		var ours: Array = []
 		var theirs: Array = []

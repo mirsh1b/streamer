@@ -33,6 +33,12 @@ func _initialize()->void:
 	assert(Duo.ready_loan_count([loan],[helper,stranger])==1)
 	assert(Duo.ready_loan_count([loan],[stranger])==0)
 	assert(Duo.ready_loan_count([loan,loan.duplicate(true)],[helper])==1)
+	var second_loan: Dictionary={"id":"npc_alt_1302_1","elo":700,"darknet_duo_partner":"npc_1303"}
+	var second_helper: Dictionary={"id":"npc_1303","elo":730}
+	assert(Duo.pairs([loan,helper,second_loan,second_helper]).size()==2)
+	assert(Duo.pairs([loan,loan.duplicate(true),helper,second_loan,second_helper]).size()==2)
+	second_loan["darknet_duo_partner"]=helper["id"]
+	assert(Duo.pairs([loan,helper,second_loan,second_helper]).size()==1)
 	var shift: Dictionary={"day":2,"windows":[{"start":600,"end":780}]}
 	assert(Duo.wait_for_partner(shift,2,615,5,false))
 	assert(not Duo.wait_for_partner(shift,2,615,15,false))

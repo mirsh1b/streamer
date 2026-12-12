@@ -38,17 +38,28 @@ static func slot_score(elo: int,target: int,candidate: int) -> int:
 
 static func loan(p: Dictionary) -> bool:
 	return not str(p.get("darknet_duo_partner","")).is_empty()
-static func pair(players: Array) -> Array:
-	var by_id:={}
+# Resolve every disjoint paid pair, not just the first loan in roster order.
+# The shared queue separately enforces unique physical owners.
+static func pairs(players: Array) -> Array:
+	var by_id: Dictionary={}
+	for p in players: by_id[str(p["id"])]=p
+	var used: Dictionary={}
+	var result: Array=[]
 	for p in players:
-		by_id[str(p["id"])]=p
-	for p in players:
+		var id:=str(p["id"])
 		var partner:=str(p.get("darknet_duo_partner",""))
-		if partner.is_empty(): continue
+		if partner.is_empty() or used.has(id) or used.has(partner): continue
 		var h: Dictionary=by_id.get(partner,{})
 		if h.is_empty() or h==p or loan(h) or absi(int(h["elo"])-int(p["elo"]))>MAX_GAP: continue
-		return [p,h]
-	return []
+		used[id]=true
+		used[partner]=true
+		result.append([p,h])
+	return result
+
+static func pair(players: Array) -> Array:
+	var ready:=pairs(players)
+	return [] if ready.is_empty() else ready[0]
+
 # A queued helper can briefly wait for the other worker during their shared
 # paid shift. Normal patience, cooldown, availability and queue rules remain.
 static func wait_for_partner(shift: Variant,day: int,minute: int,waited: int,partner_ready: bool) -> bool:
