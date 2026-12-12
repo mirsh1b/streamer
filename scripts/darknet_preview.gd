@@ -10,7 +10,12 @@ const Moderation = preload("res://scripts/faceit_moderation.gd")
 const AntiCheat = preload("res://scripts/faceit_anticheat.gd")
 const SECTIONS := ["market","sell","boost","boosters","deals","messages","risks"]
 
-static func alias(owner: String) -> String:
+const Handles = preload("res://scripts/darknet_handles.gd")
+
+static func alias(owner: String,c: Dictionary={}) -> String:
+	return Handles.player(c) if owner=="you" else Handles.npc(owner)
+
+static func private_alias(owner: String) -> String:
 	return "anon_" + ("darknet-fiction-v1/"+owner).sha256_text().substr(0,8)
 
 static func metrics(history: Array) -> Dictionary:
@@ -71,7 +76,7 @@ static func offers(c: Dictionary) -> Array:
 		# Legacy NPC identity and main account share a name; mask this until transfer.
 		if owner!="you" and nickname==str(Trade.person(c,owner).get("name","")):
 			nickname=nickname.left(2)+"•••"
-		result.append({"lot":Trade.public_lot(row),"seller":alias(owner),"name":nickname,"elo":int(data.get("elo",650)),"matches":int(data.get("matches",0)),"wins":int(data.get("wins",0)),"losses":int(data.get("losses",0)),"created":int(a["created"]),"history":public_history(data.get("faceit_history",[])),"price":int(row["price"]),"own":owner=="you","available":not Trade.busy(c,owner),"listed":int(row["day"])})
+		result.append({"lot":Trade.public_lot(row),"seller":private_alias(owner),"name":nickname,"elo":int(data.get("elo",650)),"matches":int(data.get("matches",0)),"wins":int(data.get("wins",0)),"losses":int(data.get("losses",0)),"created":int(a["created"]),"history":public_history(data.get("faceit_history",[])),"price":int(row["price"]),"own":owner=="you","available":not Trade.busy(c,owner),"listed":int(row["day"])})
 	result.sort_custom(func(a: Dictionary,b: Dictionary):return int(a["price"])>int(b["price"]) if int(a["price"])!=int(b["price"]) else str(a["lot"])<str(b["lot"]))
 	return result
 
@@ -87,7 +92,7 @@ static func boost_interest(c: Dictionary) -> Array:
 		if p.has("retired_day") or AntiCheat.protected_identity(p) or Moderation.banned(c,str(owner)): continue
 		var budget := mini(int(row.get("budget",0)),int(Market.funds(c,str(owner))["available"]))
 		if budget<=0: continue
-		result.append({"buyer":alias(str(owner)),"budget":budget})
+		result.append({"buyer":private_alias(str(owner)),"budget":budget})
 	return result
 
 static func boost_quote(from_elo: int, target: int) -> int:

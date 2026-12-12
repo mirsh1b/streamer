@@ -67,7 +67,7 @@ static func roster(c: Dictionary) -> Array[Dictionary]:
 			elif own_account.is_empty() or bool(own_account.get("locked", false)) or not Accounts.signed_in(c): status = "no_account"
 			elif Service.player_tier(c) == "T1" or Accounts.free_slots(c)==0: status = "ineligible"
 			elif Service.Work.paused(s, "you", day): status = "paused"
-			result.append({"alias":Data.alias("you"), "worker_id":"you", "elo":Service.player_claimed_elo(c), "tariff":Service.player_tariff(c), "matches":-1, "peak":-1, "rating":Service.rating(s, "you"), "done":int(s.get("completed", 0)), "failed":int(s.get("cancelled", 0)), "earned":int(s.get("earned", 0)), "status":status, "order":contract, "loan_elo":int(loan.get("data", {}).get("elo", -1)) if not loan.is_empty() else -1, "repeat_clients":Service.repeat_clients(s, "you"), "days_left":maxi(0, int(contract.get("deadline", day))-day), "reviews":Service.Work.profile(s, "you").get("reviews", []), "month_finance":Service.Business.totals(s, "you", month), "year_finance":Service.Business.totals(s, "you", month.substr(0, 4))})
+			result.append({"alias":Data.alias("you",c), "worker_id":"you", "elo":Service.player_claimed_elo(c), "tariff":Service.player_tariff(c), "matches":-1, "peak":-1, "rating":Service.rating(s, "you"), "done":int(s.get("completed", 0)), "failed":int(s.get("cancelled", 0)), "earned":int(s.get("earned", 0)), "status":status, "order":contract, "loan_elo":int(loan.get("data", {}).get("elo", -1)) if not loan.is_empty() else -1, "repeat_clients":Service.repeat_clients(s, "you"), "days_left":maxi(0, int(contract.get("deadline", day))-day), "reviews":Service.Work.profile(s, "you").get("reviews", []), "month_finance":Service.Business.totals(s, "you", month), "year_finance":Service.Business.totals(s, "you", month.substr(0, 4))})
 			continue
 		var p: Dictionary = people.get(id, {})
 		var own: Dictionary = p if not p.is_empty() and not p.has("retired_day") and not bool(p.get("faceit_no_account", false)) else aliases.get(id, {}) if not p.is_empty() and not p.has("retired_day") else {}
@@ -132,7 +132,7 @@ func setup(parent_site: Control) -> void:
 	var controls := site._flow(filters) as HFlowContainer
 	var field := LineEdit.new()
 	field.name = "DarknetExecutorSearch"
-	field.placeholder_text = _t("Поиск по анонимному ID", "Search anonymous ID")
+	field.placeholder_text = "Поиск по нику бустера"
 	field.text = search
 	field.custom_minimum_size.x = 220
 	field.clear_button_enabled = true
@@ -534,6 +534,6 @@ func _alias_mark(parent: Control,alias: String) -> void:
 	skin.set_corner_radius_all(7)
 	frame.add_theme_stylebox_override("panel",skin)
 	parent.add_child(frame)
-	var letters:=site._label(frame,alias.right(4).to_upper(),15,CYAN) as Label
+	var letters:=site._label(frame,alias.left(2).to_upper(),15,CYAN) as Label
 	letters.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	letters.vertical_alignment=VERTICAL_ALIGNMENT_CENTER

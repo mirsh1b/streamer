@@ -7,7 +7,7 @@ class Preview extends "res://scripts/darknet_ui.gd":
 			jobs.append({"kind":"BOOST","id":"demo%d"%i,"client":"npc_000%d"%i,"start":start,"target":start+150,"price":Service.price(start,start+150),"created":32,"search_deadline":40+i})
 		return jobs
 
-	func _service_action(_kind: String,_token: String="") -> void: pass
+	func _service_action(_kind: String,_token: String="",_nickname: Variant=null) -> void: pass
 	func _trade(_kind: String,_uid: String,_price: int,_confirmed: bool=false) -> void: pass
 	func _save(_kind: String,_id: String,_amount: int,_remove: bool=false) -> void: pass
 	func _customer_action(_kind: String,_uid: String="",_target: int=0,_budget: int=100,_manual: bool=true,_expected: Dictionary={}) -> void: pass
@@ -51,7 +51,13 @@ func _ready() -> void:
 	set_meta("darknet_view",{"section":section,"boost_mode":"customer" if "--customer" in args else ("duo" if "--duo" in args else "work")})
 	var accounts:=Preview.Accounts.state(career)
 	accounts.signed_in=not "--blocked" in args
-	if "--registered" in args or "--edit" in args: career.darknet_service={"player_profile":{"registered":true,"claimed_elo":1825}}
+	if "--registered" in args or "--edit" in args: career.darknet_service={"player_profile":{"registered":true,"claimed_elo":1825,"nickname":"Полночь"}}
+	if "--boosters" in args:
+		career.darknet_service={"player_profile":{"registered":true,"claimed_elo":1825,"nickname":"Полночь"},"reputation":{}}
+		for i in 5:
+			var id:="npc_%04d"%i
+			career.faceit_players.append({"id":id,"elo":1500+i*200,"matches":65})
+			career.darknet_service.reputation[id]={"done":3+i,"failed":1}
 	await get_tree().process_frame
 	site.editing_profile="--edit" in args
 	site.setup(self)

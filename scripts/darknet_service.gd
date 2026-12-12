@@ -64,12 +64,16 @@ static func player_can_register(c: Dictionary) -> bool:
 static func player_can_work(c: Dictionary) -> bool:
 	return player_registered(c) and player_can_register(c) and customer_order(c).is_empty()
 
-static func set_player_profile(c: Dictionary, claimed_elo: int) -> bool:
+const Handles = preload("res://scripts/darknet_handles.gd")
+
+static func set_player_profile(c: Dictionary, claimed_elo: int, nickname: Variant=null) -> bool:
+	if nickname!=null and (not nickname is String or not Handles.error(nickname).is_empty()): return false
 	if claimed_elo < 400 or claimed_elo > 5000 or not player_can_register(c): return false
 	var s := state(c)
 	var profile: Dictionary = s.get("player_profile", {})
 	var day := int(c.get("day", 1))
 	if not profile.has("registered_day"): profile["registered_day"] = day
+	profile["nickname"] = Handles.player(c) if nickname==null else str(nickname).strip_edges()
 	profile["registered"] = true
 	profile["claimed_elo"] = claimed_elo
 	profile["updated_day"] = day
@@ -936,7 +940,7 @@ static func close(c: Dictionary, claim: bool) -> bool:
 	s["active"]={}
 	return true
 
-static func action(c: Dictionary, kind: String, token: String, persist: Callable) -> bool:
+static func action(c: Dictionary, kind: String, token: String, persist: Callable, nickname: Variant=null) -> bool:
 	if not persist.is_valid() or Accounts.session_busy(c): return false
 	# The fast retry guard is read-only. Availability and social migration
 	# must run on the staged career, never on a failed live transaction.
@@ -946,7 +950,7 @@ static func action(c: Dictionary, kind: String, token: String, persist: Callable
 	if kind in ["register", "update_claim"]:
 		var registered := player_registered(staged)
 		var action_allowed := (kind == "register" and not registered) or (kind == "update_claim" and registered)
-		ok = action_allowed and token.is_valid_int() and set_player_profile(staged, token.to_int())
+		ok = action_allowed and token.is_valid_int() and set_player_profile(staged, token.to_int(), nickname)
 	else:
 		ok = compete(staged,token,kind=="bid_flexible") if kind in ["bid","bid_flexible"] else accept(staged,token) if kind=="accept" else add_helper(staged,token) if kind=="duo" else invite_helper(staged,token) if kind=="invite_duo" else release_helper(staged) if kind=="release_duo" else rebind_player_helper(staged,token) if kind=="rebind_duo" else request_extension(staged,state(staged)["active"],"you",int(staged.get("day",1))) if kind=="extend" else close(staged,kind=="claim") if kind in ["claim","cancel"] else false
 	if ok and kind=="extend":

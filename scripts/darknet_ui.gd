@@ -55,6 +55,8 @@ var job_page := 0
 var job_sort := 0
 var job_eligible := false
 var draft_elo := -1
+var draft_name: Variant=null
+var name_pick:=0
 var editing_profile := false
 
 # Decorative links are drawn only on resize, behind the header controls.
@@ -276,6 +278,8 @@ func refresh_from_clock() -> void:
 	if is_instance_valid(day): day.text=str(int(c.get("day",1)))
 	if section=="sell": return
 	if section=="boost" and boost_mode=="work":
+		var nick:=find_child("DarknetBoosterName",true,false) as LineEdit
+		if is_instance_valid(nick) and nick.has_focus(): return
 		var claim:=find_child("DarknetBoosterClaimElo",true,false) as SpinBox
 		if is_instance_valid(claim) and claim.get_line_edit().has_focus(): return
 	if section=="boost" and boost_mode=="customer" and is_instance_valid(find_child("DarknetOrderTarget",true,false)):
@@ -639,20 +643,21 @@ func _sell() -> void:
 		_button(box,"Снять объявление",_trade.bind("cancel",uid,0))
 	_label(box,"Объявление действует 28 игровых дней. До покупки аккаунт остаётся у тебя.",12,MUTED)
 
-func _service_action(kind: String, token: String = "") -> void:
+func _service_action(kind: String, token: String = "", nickname: Variant=null) -> void:
 	if host.match_busy or host.activity_busy or host.planner_running or host.room_open: return
 	var old_slot:=Accounts.active_id(c)
 	var old_uid:=Trade.slot_uid(c,"you",old_slot)
 	var old_helper:=str(Service.state(c)["active"].get("helper_account",""))
 	var saver := host.get_node_or_null("/root/SaveManager")
-	var ok := saver!=null and Service.action(c,kind,token,Callable(saver,"stage_career"))
+	var ok := saver!=null and Service.action(c,kind,token,Callable(saver,"stage_career"),nickname)
 	notice="Договор оформлен." if ok else "Операция недоступна: проверь срок, цель, слот и статус аккаунта."
 	if ok and kind in ["register","update_claim"]:
 		draft_elo=-1
+		draft_name=null
 		editing_profile=false
 		job_page=0
 	if kind=="register": notice="Профиль бустера создан. Заявленный ELO появился в каталоге исполнителей." if ok else "Регистрация недоступна: нужен активный FACEIT-аккаунт, свободный слот и отсутствие работы бустером, очереди или бана."
-	if kind=="update_claim": notice="Заявленный ELO обновлён." if ok else "Не удалось изменить ELO: проверь свободный слот, очередь и активную работу бустером."
+	if kind=="update_claim": notice="Профиль бустера обновлён." if ok else "Не удалось изменить профиль: проверь свободный слот, очередь и активную работу бустером."
 	if kind in ["bid","bid_flexible"]: notice="Заказ получен." if ok else "Заявка не прошла: конкуренция, тариф или ограничения аккаунта."
 	if kind=="release_duo": notice="Партнёрство завершено до начала матчей." if ok else "После начала работы доли договора изменить нельзя."
 	if kind=="release_duo" and ok and not old_helper.is_empty():
@@ -730,7 +735,7 @@ func _customer_order() -> void:
 		else:
 			_label(box,"Срок: день %d · Матчей: %d"%[int(row["deadline"]),int(row.get("completed_maps",0))],13)
 		if not executor.is_empty():
-			_label(box,"Исполнитель: %s"%Data.alias(executor),16)
+			_label(box,"Исполнитель: %s"%Data.alias(executor,c),16)
 			_contract_dashboard(box,row,Service.customer_progress(c,row),true)
 			if row.has("completion_forecast"):
 				_label(box,"Оценка на момент назначения (не текущая):",11,MUTED)
@@ -1154,7 +1159,7 @@ func _duo_date(day: int) -> String:
 
 func _duo_identity(parent: Control,owner: String,subtitle: String,ink: Color) -> void:
 	var row:=_flow(parent)
-	var alias:=Data.alias(owner)
+	var alias:=Data.alias(owner,c)
 	# Anonymous identicon: never leak the actual FACEIT nickname or portrait.
 	DuoStyle.identicon(row,alias)
 	var details:=VBoxContainer.new()
@@ -1278,7 +1283,7 @@ func _duo_payment_panel(parent: Control,active: Dictionary,progress: Dictionary,
 func _confirm_duo_offer(id: String,owner: String,share: int) -> void:
 	var dialog:=ConfirmationDialog.new()
 	dialog.title="Предложение напарнику"
-	dialog.dialog_text="%s получит $%d при выполнении цели. Чистая выплата делится поровну; при неполном выполнении обе доли уменьшаются. Отказ сохраняется до следующего игрового дня."%[Data.alias(owner),share]
+	dialog.dialog_text="%s получит $%d при выполнении цели. Чистая выплата делится поровну; при неполном выполнении обе доли уменьшаются. Отказ сохраняется до следующего игрового дня."%[Data.alias(owner,c),share]
 	add_child(dialog)
 	dialog.confirmed.connect(func():dialog.queue_free();_service_action("invite_duo",id))
 	dialog.canceled.connect(dialog.queue_free)
@@ -1387,7 +1392,9 @@ func _work() -> void:
 
 func _edit_profile() -> void:
 	editing_profile=not editing_profile
-	if not editing_profile: draft_elo=-1
+	if not editing_profile:
+		draft_elo=-1
+		draft_name=null
 	_render()
 
 func _worker_profile(s: Dictionary,registered: bool) -> void:
@@ -1402,11 +1409,11 @@ func _worker_profile(s: Dictionary,registered: bool) -> void:
 		copy.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		copy.custom_minimum_size.x=238
 		bar.add_child(copy)
-		_label(copy,"ПРОФИЛЬ БУСТЕРА    /    "+Data.alias("you"),13,MARKET_ACCENT)
+		_label(copy,"ПРОФИЛЬ БУСТЕРА    /    "+Data.alias("you",c),13,MARKET_ACCENT)
 		_label(copy,"Заявлено %d ELO   ·   Тариф %d%%"%[current,Service.player_tariff(c)],19)
 		_stat(bar,"Репутация","%d/100"%Service.rating(s,"you"),GREEN)
 		_stat(bar,"Свободные слоты","%d / %d"%[free,Accounts.LIMIT])
-		var edit:=_button(bar,"Изменить ELO",_edit_profile)
+		var edit:=_button(bar,"Изменить профиль",_edit_profile)
 		edit.name="DarknetEditProfile"
 		edit.custom_minimum_size.x=155
 		edit.size_flags_vertical=Control.SIZE_SHRINK_CENTER
@@ -1423,8 +1430,30 @@ func _worker_profile(s: Dictionary,registered: bool) -> void:
 	form.get_parent().get_parent().size_flags_stretch_ratio=1.42
 	form.add_theme_constant_override("separation",16 if spacious else 12)
 	_label(form,"DARKNET    /    ПРОФИЛЬ ИСПОЛНИТЕЛЯ",14,MARKET_ACCENT)
-	_label(form,"Изменить рейтинг" if registered else "Стать бустером",40 if spacious else 32)
-	_label(form,"Выбери рейтинг для каталога. Заказчики увидят его рядом с псевдонимом "+Data.alias("you")+".",16,MUTED)
+	_label(form,"Ник и рейтинг" if registered else "Стать бустером",40 if spacious else 32)
+	var saved_name:=Data.alias("you",c)
+	_label(form,"Ник в DARKNET   ·   виден заказчикам и напарникам",15,MUTED)
+	var name_row:=HBoxContainer.new()
+	name_row.add_theme_constant_override("separation",12)
+	form.add_child(name_row)
+	var nick:=LineEdit.new()
+	nick.name="DarknetBoosterName"
+	nick.placeholder_text="Ник бустера"
+	nick.max_length=Data.Handles.LIMIT
+	nick.text=saved_name if draft_name==null else str(draft_name)
+	nick.clear_button_enabled=true
+	nick.select_all_on_focus=true
+	nick.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	nick.custom_minimum_size.y=42
+	nick.add_theme_font_size_override("font_size",19)
+	name_row.add_child(nick)
+	_button(name_row,"Другой ник",func():
+		while true:
+			name_pick=(name_pick+1)%Data.Handles.PICKS.size()
+			if Data.Handles.PICKS[name_pick]!=nick.text: break
+		nick.text=Data.Handles.PICKS[name_pick]
+		nick.text_changed.emit(nick.text))
+	var warning:=_label(form,"",14,AMBER)
 	var rating:=HBoxContainer.new()
 	rating.add_theme_constant_override("separation",14)
 	form.add_child(rating)
@@ -1450,22 +1479,30 @@ func _worker_profile(s: Dictionary,registered: bool) -> void:
 	var hint:=_label(form,"",16,GREEN)
 	_label(form,"Рейтинг не проверяется и не усиливает игрока. Оплата зависит от фактического прогресса.",14,MUTED)
 	var actions:=_flow(form)
-	var submit:=_button(actions,"Сохранить ELO" if registered else "Зарегистрироваться бустером   →",func():
+	var submit:=_button(actions,"Сохранить профиль" if registered else "Зарегистрироваться бустером   →",func():
 		input.apply()
-		_service_action("update_claim" if registered else "register",str(int(input.value))),true)
+		_service_action("update_claim" if registered else "register",str(int(input.value)),nick.text),true)
 	submit.name="DarknetBoosterUpdateElo" if registered else "DarknetBoosterRegister"
 	submit.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	_primary(submit)
 	if registered: _button(actions,"Отмена",_edit_profile)
+	var validate:=func():
+		var problem:=Data.Handles.error(nick.text)
+		warning.text=problem
+		warning.visible=not problem.is_empty()
+		var unchanged:=registered and int(input.value)==current and nick.text.strip_edges()==saved_name
+		submit.disabled=not blocked.is_empty() or unchanged or warning.visible
+		submit.tooltip_text=problem if warning.visible else (blocked if not blocked.is_empty() else ("Измени ник или рейтинг." if unchanged else submit.text))
+	nick.text_changed.connect(func(value: String):
+		draft_name=value
+		validate.call())
 	var update:=func(value: float):
 		for child in level.get_children():
 			level.remove_child(child)
 			child.queue_free()
 		level.add_child(Badge.make(int(value),true,52))
 		hint.text="Цель заказа до %d ELO   ·   требуется запас 100 ELO"%int(value-100)
-		var unchanged:=registered and int(value)==current
-		submit.disabled=not blocked.is_empty() or unchanged
-		submit.tooltip_text=blocked if not blocked.is_empty() else ("Укажи новый рейтинг." if unchanged else submit.text)
+		validate.call()
 	update.call(input.value)
 	input.value_changed.connect(func(value: float):
 		draft_elo=int(value)
@@ -1476,7 +1513,7 @@ func _worker_profile(s: Dictionary,registered: bool) -> void:
 		for side in ["top","bottom","left","right"]: guide.get_parent().add_theme_constant_override("margin_"+side,24)
 		guide.add_theme_constant_override("separation",14)
 	_label(guide,"ДОСТУП К РАБОТЕ",14,MUTED)
-	_label(guide,("Можно изменить ELO" if registered else "Можно зарегистрироваться") if blocked.is_empty() else "Доступ ограничен",22,GREEN if blocked.is_empty() else AMBER)
+	_label(guide,("Можно изменить профиль" if registered else "Можно зарегистрироваться") if blocked.is_empty() else "Доступ ограничен",22,GREEN if blocked.is_empty() else AMBER)
 	_label(guide,"Свободно слотов FACEIT   ·   %d из %d"%[free,Accounts.LIMIT],16)
 	var slots:=HBoxContainer.new()
 	guide.add_child(slots)
@@ -1488,7 +1525,7 @@ func _worker_profile(s: Dictionary,registered: bool) -> void:
 		slots.add_child(segment)
 	_label(guide,"Один слот нужен для аккаунта заказчика.",14,MUTED)
 	guide.add_child(HSeparator.new())
-	var steps:=["Укажи ELO для каталога.","Выбери заказ и подай заявку.","Достигни цели и верни аккаунт для выплаты."]
+	var steps:=["Выбери ник и укажи ELO для каталога.","Выбери заказ и подай заявку.","Достигни цели и верни аккаунт для выплаты."]
 	for i in steps.size():
 		var step:=HBoxContainer.new()
 		step.add_theme_constant_override("separation",14)
@@ -1529,7 +1566,7 @@ func _active_job(box: VBoxContainer,s: Dictionary) -> void:
 	var active: Dictionary=s["active"]
 	if not active.is_empty():
 		var p := Service.progress(c)
-		_label(box,"%s · %d → %d ELO · %s"%["Буст",active["start"],active["target"],Data.alias(str(active["client"]))],20)
+		_label(box,"%s · %d → %d ELO · %s"%["Буст",active["start"],active["target"],Data.private_alias(str(active["client"]))],20)
 		_contract_dashboard(box,active,p,false)
 		var full_net:=int(active["escrow"])-Service.Terms.fee(int(active["escrow"]),int(active.get("tariff_version",Service.Terms.LEGACY_TARIFF_VERSION)))
 		if not str(active.get("helper","")).is_empty(): full_net-=floori(float(full_net)/2.0)
@@ -1611,7 +1648,7 @@ func _jobs(box: VBoxContainer,s: Dictionary) -> void:
 		var line:=_flow(card)
 		var kind_label:="БУСТ"
 		_label(line,kind_label,12,GREEN).autowrap_mode=TextServer.AUTOWRAP_OFF
-		_label(line,Data.alias(str(row["client"])),13,MUTED).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		_label(line,Data.private_alias(str(row["client"])),13,MUTED).size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		var overview:=_flow(card)
 		overview.add_child(Badge.make(int(row["start"]),host.ui_language=="ru",38))
 		var goal:=_label(overview,"%d → %d ELO"%[row["start"],row["target"]],21)
@@ -1751,7 +1788,7 @@ func _deals() -> void:
 		var status: String=str({"COMPLETED":"Выполнен","UNASSIGNED":"Не принят","CANCELLED":"Отменён","EXPIRED":"Срок истёк","BANNED":"Блокировка","INELIGIBLE":"Исполнитель недоступен"}.get(row["status"],row["status"]))
 		var card:=_box(customer,BG)
 		var executor:=str(row.get("executor",""))
-		_label(card,Data.alias(executor) if not executor.is_empty() else "Без исполнителя",16,TEXT)
+		_label(card,Data.alias(executor,c) if not executor.is_empty() else "Без исполнителя",16,TEXT)
 		_label(card,"%d → %d ELO · %s"%[int(row["start"]),int(row.get("final_elo",row["start"])),status if host.ui_language=="ru" else str(row["status"])],16,GREEN if row["status"]=="COMPLETED" else AMBER)
 		var stats:=_flow(card)
 		_stat(stats,"Матчей",str(int(row.get("maps",0))))
@@ -1832,14 +1869,14 @@ func _messages() -> void:
 		priority_offers+=1
 		var offer:=_box(root_body,RAISED)
 		_label(offer,"ПОВТОРНЫЙ ЗАКАЗ",12,GREEN)
-		_label(offer,"%s  ·  %d → %d ELO"%[Data.alias(str(job["client"])),int(job["start"]),int(job["target"])],19)
+		_label(offer,"%s  ·  %d → %d ELO"%[Data.private_alias(str(job["client"])),int(job["start"]),int(job["target"])],19)
 		_label(offer,"Приоритет до завтра · резерв $%d"%int(job["price"]),13,MUTED)
 		_button(offer,"К предложениям",_open_boost_mode.bind("work"),true)
 	for row in [current,own]:
 		if row.is_empty(): continue
 		var box:=_box(root_body,RAISED)
 		var other:=str(row.get("client","")) if row==own else str(row.get("executor",""))
-		_label(box,Data.alias(other) if not other.is_empty() else "Площадка DARKNET",18)
+		_label(box,(Data.private_alias(other) if row==own else Data.alias(other,c)) if not other.is_empty() else "Площадка DARKNET",18)
 		_label(box,"Заказ %d → %d ELO · срок до дня %d"%[int(row["start"]),int(row["target"]),int(row["deadline"])],15)
 		if row==current and other.is_empty():
 			_label(box,"Заказ размещён. Доступные предложения находятся в разделе буста.",13,MUTED)
@@ -1908,9 +1945,10 @@ func _contract_room(parent: Control,row: Dictionary,executor: String,writable: b
 	if not Room.participant(row,executor,"you"): return
 	var token:=Room.key(row,executor)
 	var peer:=executor if row.get("client")=="you" else str(row.get("client",""))
+	var peer_name:=Data.alias(peer,c) if peer==executor else Data.private_alias(peer)
 	var entries:=Room.messages(row,executor,"you",host.ui_language)
 	var panel:=_box(parent,BG)
-	_label(panel,"// "+"ЗАКРЫТЫЙ КАНАЛ"+"  ·  "+Data.alias(peer),12,AMBER)
+	_label(panel,"// "+"ЗАКРЫТЫЙ КАНАЛ"+"  ·  "+peer_name,12,AMBER)
 	var route_key:=token if not token.is_empty() else "legacy:"+JSON.stringify([row.get("id",""),row.get("client",""),executor,row.get("closed",0)]).sha256_text()
 	var opened: Dictionary=host.get_meta("darknet_room_open",{})
 	var expanded:=bool(opened.get(route_key,false))
@@ -1952,7 +1990,7 @@ func _contract_room(parent: Control,row: Dictionary,executor: String,writable: b
 			_render.call_deferred())
 	for entry in entries.slice(entries.size()-count):
 		var bubble:=_box(panel,RAISED if bool(entry["mine"]) else PANEL)
-		var author:="Ты" if bool(entry["mine"]) else Data.alias(peer)
+		var author:="Ты" if bool(entry["mine"]) else peer_name
 		_label(bubble,"%s  ·  %s %d  ·  %02d:%02d"%[author,"День",int(entry["day"]),floori(float(entry["minute"])/60.0),int(entry["minute"])%60],12,GREEN if bool(entry["mine"]) else AMBER)
 		if entry.has("quoted_text"):
 			var quote:=_box(bubble,BG)
