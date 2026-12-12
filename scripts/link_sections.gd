@@ -3468,8 +3468,19 @@ static func identity(ui, parent: Control) -> void:
 	info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	top.add_child(info)
 	var identity_tag:=label(info,"LINK  /  SOCIAL NETWORK",12,accent)
-	var name:=label(info,str(s["nickname"]),32)
+	var name_row:=HBoxContainer.new()
+	name_row.add_theme_constant_override("separation",8)
+	info.add_child(name_row)
+	var name:=label(name_row,str(s["nickname"]),32)
+	name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	name.autowrap_mode=TextServer.AUTOWRAP_OFF
 	name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	name.clip_text=true
+	var settings_button:=button(ui,name_row,"⚙  Настройки" if registered else "Создать профиль",func(): pass,accent)
+	settings_button.name="LinkIdentitySettings"
+	settings_button.size_flags_horizontal=Control.SIZE_SHRINK_END
+	settings_button.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	settings_button.tooltip_text="Редактировать личный профиль LINK"
 	label(info,"Личный профиль" if registered else "Профиль ещё не создан",14,MUTED)
 	_identity_age_header(ui,info,ui.career,"LinkOwnAge",accent)
 	var bio:=str(config.get("bio","")).strip_edges()
@@ -3484,20 +3495,26 @@ static func identity(ui, parent: Control) -> void:
 	hero.add_child(private_nav)
 	for entry in [["TRAINING","Развитие и состояние","Development & condition"],["CALENDAR","Календарь","Calendar"],["CAREER","HLTV · Контракт","HLTV · Contract"]]:
 		button(ui,private_nav,loc(ui,str(entry[1]),str(entry[2])),Callable(ui,"_open_career_page").bind(str(entry[0])),accent)
+	# The profile and its settings are separate views with a shared live header.
+	var profile_body:=VBoxContainer.new()
+	profile_body.name="LinkIdentityOverview"
+	profile_body.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	profile_body.add_theme_constant_override("separation",12)
+	root.add_child(profile_body)
 	var inventory: Dictionary=Accounts.state(ui.career)["own"]
 	var connected:=0
 	for slot in inventory:
 		if _link_connected(ui.career,str(slot)): connected+=1
 	if LinkConnections.pro_member(ui.career,"you") and not LinkConnections.own_has_connection(ui.career):
-		var requirement := _identity_card(root,RED)
+		var requirement := _identity_card(profile_body,RED)
 		label(requirement,"ПРОФЕССИОНАЛЬНАЯ КОМАНДА",14,RED,true)
 		label(requirement,"Пока действует контракт, нужно привязать хотя бы один свой аккаунт FACEIT. Привязка остаётся приватной, если не включать публичность.",13,MUTED)
-	var overview:=_responsive_columns(ui,root,780.0,8)
+	var overview:=_responsive_columns(ui,profile_body,780.0,8)
 	_identity_metric(overview,"ПРИВЯЗКИ FACEIT","%d / %d"%[connected,inventory.size()],accent)
 	_identity_metric(overview,"СООБЩЕСТВА","%d / %d"%[s["memberships"].size(),Rules.COMMUNITIES.size()],CYAN)
 	_identity_metric(overview,"ВИДИМОСТЬ СВЯЗЕЙ","Личная",PURPLE)
-	if registered: _personal_feed_card(ui,root,accent)
-	var workspace := _responsive_columns(ui,root,1040.0,12)
+	if registered: _personal_feed_card(ui,profile_body,accent)
+	var workspace := _responsive_columns(ui,profile_body,1040.0,12)
 	var left:=VBoxContainer.new()
 	left.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	left.size_flags_stretch_ratio=1.0
@@ -3506,39 +3523,47 @@ static func identity(ui, parent: Control) -> void:
 	right.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	right.size_flags_stretch_ratio=1.2
 	workspace.add_child(right)
-	var editor:=_identity_card(left,accent)
-	label(editor,"Настройка профиля",22)
-	label(editor,"Изменения видны сразу в шапке. Сохрани, когда закончишь.",12,MUTED)
-	label(editor,"Имя LINK",12,MUTED)
+	var editor:=_identity_card(root,accent)
+	var editor_frame:=editor.get_parent() as PanelContainer
+	editor_frame.name="LinkIdentitySettingsView"
+	editor_frame.hide()
+	label(editor,"Настройки профиля",22)
+	label(editor,"Изменения видны в шапке. Сохрани профиль или вернись без изменений.",13,MUTED)
+	var settings_columns:=_responsive_columns(ui,editor,1040.0,12)
+	var personal:=panel(settings_columns,Color("#151b28"))
+	var appearance:=panel(settings_columns,Color("#151b28"))
+	label(personal,"Личные данные",16,INK)
+	label(appearance,"Оформление",16,INK)
+	label(personal,"Имя LINK",12,MUTED)
 	var edit:=LineEdit.new()
 	edit.name="LinkIdentityName"
 	edit.text=str(s["nickname"])
 	edit.max_length=32
 	input_style(edit)
-	editor.add_child(edit)
-	label(editor,"Описание профиля LINK",12,MUTED)
+	personal.add_child(edit)
+	label(personal,"Описание профиля LINK",12,MUTED)
 	var about:=LineEdit.new()
 	about.name="LinkIdentityBio"
 	about.max_length=240
 	about.text=bio.left(240)
 	about.placeholder_text="Например: AWP · ищу стак"
 	input_style(about)
-	editor.add_child(about)
-	var bio_count := label(editor,"%d / 240"%about.text.length(),12,MUTED)
+	personal.add_child(about)
+	var bio_count := label(personal,"%d / 240"%about.text.length(),12,MUTED)
 	bio_count.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	label(editor,"Описание сохраняется в твоём профиле. NPC обновляют свои описания самостоятельно.",12,MUTED)
-	label(editor,"Цвет оформления",12,MUTED)
+	label(personal,"Описание сохраняется в твоём профиле. NPC обновляют свои описания самостоятельно.",12,MUTED)
+	label(appearance,"Цвет оформления",12,MUTED)
 	var palette:=OptionButton.new()
 	palette.name="LinkIdentityAccent"
 	for title in ["Аметист","Неон","Закат","Малина","Лёд","Изумруд","Золото","Титан"]: palette.add_item(title)
 	palette.select(accent_index)
 	input_style(palette)
-	editor.add_child(palette)
+	appearance.add_child(palette)
 	var swatches:=GridContainer.new()
 	swatches.columns=4
 	swatches.add_theme_constant_override("h_separation",7)
 	swatches.add_theme_constant_override("v_separation",7)
-	editor.add_child(swatches)
+	appearance.add_child(swatches)
 	var color_buttons: Array[Button]=[]
 	for i in range(LINK_ACCENTS.size()):
 		var swatch:=Button.new()
@@ -3560,33 +3585,33 @@ static func identity(ui, parent: Control) -> void:
 		swatch.pressed.connect(func(): palette.select(i); palette.item_selected.emit(i))
 		swatches.add_child(swatch)
 		color_buttons.append(swatch)
-	label(editor,"Стиль обложки",12,MUTED)
+	label(appearance,"Стиль обложки",12,MUTED)
 	var cover:=OptionButton.new()
 	cover.name="LinkIdentityCover"
 	for caption in ["Орбита","Схема","Волна","Импульс","Прицел","Спектр"]:
 		cover.add_item(caption)
 	cover.select(banner_index)
 	input_style(cover)
-	editor.add_child(cover)
-	label(editor,"Графический знак",12,MUTED)
+	appearance.add_child(cover)
+	label(appearance,"Графический знак",12,MUTED)
 	var motif:=OptionButton.new()
 	motif.name="LinkIdentityMotif"
 	for caption in ["Без знака","Гексагон","Вершина","Радар","Переплетение"]: motif.add_item(caption)
 	motif.select(motif_index)
 	input_style(motif)
-	editor.add_child(motif)
-	_cover_gallery(ui,editor,palette,cover,motif)
-	label(editor,"Главная витрина",12,MUTED)
+	appearance.add_child(motif)
+	_cover_gallery(ui,appearance,palette,cover,motif)
+	label(personal,"Главная витрина",12,MUTED)
 	var showcase:=OptionButton.new()
 	showcase.name="LinkIdentityShowcasePreference"
 	for caption in ["Все достижения","FACEIT","CYBERSHOKE","AIM HUB","HLTV / PRO"]: showcase.add_item(caption)
 	showcase.select(showcase_index)
 	input_style(showcase)
-	editor.add_child(showcase)
-	label(editor,"Выбранная площадка будет первой в витрине. Награды не скрываются.",12,MUTED)
-	label(editor,"Аватар LINK",12,MUTED)
+	personal.add_child(showcase)
+	label(personal,"Выбранная площадка будет первой в витрине. Награды не скрываются.",12,MUTED)
+	label(personal,"Аватар LINK",12,MUTED)
 	var avatars:=HBoxContainer.new()
-	editor.add_child(avatars)
+	personal.add_child(avatars)
 	var preview:=Art.view(Art.avatar("link_player",avatar_index),Vector2(54,54))
 	avatars.add_child(preview)
 	var choice:=OptionButton.new()
@@ -3598,7 +3623,7 @@ static func identity(ui, parent: Control) -> void:
 	input_style(choice)
 	avatars.add_child(choice)
 	var arrows:=HBoxContainer.new()
-	editor.add_child(arrows)
+	personal.add_child(arrows)
 	var prev:=button(ui,arrows,"‹  Предыдущий",func():
 		var index:=posmod(choice.selected-1,choice.item_count)
 		choice.select(index)
@@ -3609,7 +3634,7 @@ static func identity(ui, parent: Control) -> void:
 		choice.item_selected.emit(index),accent)
 	prev.alignment=HORIZONTAL_ALIGNMENT_CENTER
 	next.alignment=HORIZONTAL_ALIGNMENT_CENTER
-	_avatar_gallery(ui,editor,choice,accent)
+	_avatar_gallery(ui,personal,choice,accent)
 	var notice:=label(editor,"",12,RED)
 	notice.hide()
 	var save_profile:=func():
@@ -3621,9 +3646,13 @@ static func identity(ui, parent: Control) -> void:
 		Channels.state(ui.career)["profile_style"]={"accent":palette.selected,"avatar":choice.selected-1,"banner":cover.selected,"motif":motif.selected,"showcase":showcase.selected,"bio":about.text.strip_edges().left(240)}
 		root.set_meta("link_edit_dirty",false)
 		ui._save_faceit_social()
-	var save:=button(ui,editor,"Сохранить профиль" if registered else "Создать профиль",save_profile,accent,true)
+	divider(editor)
+	var actions:=HBoxContainer.new()
+	actions.add_theme_constant_override("separation",8)
+	editor.add_child(actions)
+	var save:=button(ui,actions,"Сохранить профиль" if registered else "Создать профиль",save_profile,accent,true)
 	save.name="LinkIdentitySave"
-	var reset:=button(ui,editor,"Отменить изменения",func():
+	var reset_changes:=func():
 		edit.text=str(s["nickname"])
 		about.text=bio.left(240)
 		palette.select(accent_index)
@@ -3635,13 +3664,22 @@ static func identity(ui, parent: Control) -> void:
 		cover.item_selected.emit(banner_index)
 		motif.item_selected.emit(motif_index)
 		choice.item_selected.emit(avatar_index+1)
-		notice.hide(),MUTED)
+		notice.hide()
+	var close_settings:=func():
+		reset_changes.call()
+		editor_frame.hide()
+		profile_body.show()
+		private_nav.show()
+		settings_button.text="⚙  Настройки" if registered else "Создать профиль"
+		root.set_meta("link_edit_dirty",false)
+	var reset:=button(ui,actions,"Отменить и выйти",close_settings,MUTED)
 	reset.name="LinkIdentityReset"
 	var refresh_preview:=func():
 		var selected:=clampi(palette.selected,0,LINK_ACCENTS.size()-1)
 		var tint: Color=LINK_ACCENTS[selected]
 		var dirty:=edit.text!=str(s["nickname"]) or about.text!=bio.left(240) or selected!=accent_index or choice.selected-1!=avatar_index or cover.selected!=banner_index or motif.selected!=motif_index or showcase.selected!=showcase_index
-		root.set_meta("link_edit_dirty",dirty)
+		# The existing refresh guard also protects an open, still unchanged editor.
+		root.set_meta("link_edit_dirty",dirty or editor_frame.visible)
 		name.text=edit.text.strip_edges() if not edit.text.strip_edges().is_empty() else "—"
 		bio_count.text="%d / 240"%about.text.length()
 		bio_label.text=about.text
@@ -3670,7 +3708,7 @@ static func identity(ui, parent: Control) -> void:
 		preview_status.visible=dirty
 		preview_status.add_theme_color_override("font_color",tint)
 		save.disabled=_link_busy(ui) or (registered and not dirty)
-		reset.disabled=not dirty
+
 	edit.text_changed.connect(func(_value: String): refresh_preview.call())
 	about.text_changed.connect(func(_value: String): refresh_preview.call())
 	palette.item_selected.connect(func(_index: int): refresh_preview.call())
@@ -3679,6 +3717,17 @@ static func identity(ui, parent: Control) -> void:
 	showcase.item_selected.connect(func(_index: int): refresh_preview.call())
 	choice.item_selected.connect(func(_index: int): refresh_preview.call())
 	refresh_preview.call()
+	settings_button.pressed.connect(func():
+		if editor_frame.visible:
+			close_settings.call()
+			return
+		if _link_busy(ui): return
+		profile_body.hide()
+		private_nav.hide()
+		editor_frame.show()
+		settings_button.text="←  К профилю"
+		refresh_preview.call()
+		ui.page_scroll.scroll_vertical=0)
 	edit.text_submitted.connect(func(_value: String): 
 		if not save.disabled: save.pressed.emit())
 	var community:=_identity_card(left,CYAN)
@@ -3725,11 +3774,11 @@ static func identity(ui, parent: Control) -> void:
 	_profile_wall(ui,right,"you",{})
 	_activity_feed(ui,right,"you",World.profile(ui.career,"you"))
 	_activity_calendar(ui,right,"you",World.profile(ui.career,"you"))
-	_ambition_card(ui,right,"you",{},accent)
-	_relationship_card(ui,right,"you",accent)
-	_saved_contacts_card(ui,right,accent)
-	_congratulations_card(ui,right,"you",{},accent)
-	var privacy:=_identity_card(right,PURPLE)
+	_ambition_card(ui,left,"you",{},accent)
+	_relationship_card(ui,left,"you",accent)
+	_saved_contacts_card(ui,left,accent)
+	_congratulations_card(ui,left,"you",{},accent)
+	var privacy:=_identity_card(left,PURPLE)
 	label(privacy,"Приватность и личность",19)
 	chip(privacy,"ТОЛЬКО ТЕБЕ",PURPLE)
 	label(privacy,"Привязки приватны по умолчанию. Ты можешь отдельно опубликовать связь конкретного аккаунта. ELO, друзья и история матчей не объединяются. Диалоги и приглашения FACEIT принадлежат аккаунту; личные сообщения LINK остаются с тобой.",13,MUTED)
