@@ -5,7 +5,7 @@
     256,
     256
   ],
-  "count": 1357,
+  "count": 1367,
   "notes": "AI-generated portraits. Public-figure images are artistic interpretations, not verified photographic likenesses. Fictional NPCs are invented characters. The final 36 FACEIT NPC portraits use a photorealistic human style; previous artwork is preserved in the repository archive.",
   "portraits": [
     {
@@ -10599,6 +10599,106 @@
         160,
         160
       ]
+    },
+    {
+      "id": "npc_900365",
+      "name": "Глад Валакас",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "dd78fe3ae1b962fdce0ca9f7940b9480516db0b7",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900366",
+      "name": "Иван Золо",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "995deca09a65a0003be1e5cad7554747648495bd",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900367",
+      "name": "Зубарев",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "c1fdca2e73d5d147b3d58f53ce4a4493d875b235",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900368",
+      "name": "Stint",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "717182f7cf11800aae066eebed8beda31b4a1a42",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900369",
+      "name": "Mazellov",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "ee36d4d5384a8ee9e95a24cc6621097ff1a7fbc4",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900370",
+      "name": "Frame Tamer",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "f3ad7816c8c5d3b28baed94bf05dc471940da367",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900371",
+      "name": "Лололошка",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "8683f046d49210b95986ec46be08d64d695379df",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900372",
+      "name": "Фрост",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "ff6678c46ac382babc74c169596fb5dd604e8ea2",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900373",
+      "name": "BadComedian",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "990b78638168146576c886793a05bf53f39f671f",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900374",
+      "name": "Стас Ай Как Просто",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "bb694e6828f75a06eddced382f513a25c72fb547",
+      "size": [
+        160,
+        160
+      ]
     }
   ],
   "special_portraits": [
@@ -10644,5 +10744,5 @@
     }
   ],
   "special_portraits_count": 5,
-  "total_unique_portraits": 1362
+  "total_unique_portraits": 1372
 }

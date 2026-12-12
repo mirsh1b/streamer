@@ -39,7 +39,7 @@ func _initialize() -> void:
 		var id := "npc_%04d" % slot if slot < Streamers.BASE_POPULATION else Streamers.identity(slot)
 		var reference_profile := Streamers.lookup_profile(id)
 		var fictional_athlete := str(reference_profile.get("category", "")) == "ATHLETE" and int(reference_profile.get("source_elo", 0)) == 0
-		var is_real := id!="npc_900130" and not fictional_athlete and (Nicknames.REAL_PROFILES.has(id) or not reference_profile.is_empty())
+		var is_real := id!="npc_900130" and not fictional_athlete and not bool(reference_profile.get("media_pack_v1",false)) and (Nicknames.REAL_PROFILES.has(id) or not reference_profile.is_empty())
 		var p := {"id":id,"preferred_role":"ENTRY"}
 		var ru := Bio.describe(p,"ru")
 		var en := Bio.describe(p,"en")
