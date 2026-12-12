@@ -1,5 +1,6 @@
 extends RefCounted
 const FaceitPalette = preload("res://scripts/ui_neutral_palette.gd")
+const MatchParties = preload("res://scripts/match_party_snapshot.gd")
 const RoleDisplay = preload("res://scripts/role_choice.gd")
 const MatchFormat = preload("res://scripts/match_score_rules.gd")
 const Editorial = preload("res://scripts/profile_editorial.gd")
@@ -292,7 +293,7 @@ static func _elo_cell(ui,window: Node,grid: GridContainer,p: Dictionary,fill: Co
 	cell.tooltip_text+="\n"+"Открыть профиль"
 	_pass(row)
 
-static func _table(ui,window: Node,parent: Control,board: Array,side: int,id: String,rounds: int,caption: String,score: int,tint: Color,mvp: String="",other: int=-1) -> void:
+static func _table(ui,window: Node,parent: Control,board: Array,side: int,id: String,rounds: int,caption: String,score: int,tint: Color,mvp: String="",other: int=-1,party_info: Dictionary={}) -> void:
 	var team := board.filter(func(p): return int(p.get("team",-1))==side)
 	var team_ink:=ResultBadge.tint(ResultBadge.outcome(score,other)) if other>=0 else tint
 	var box := _panel(parent,Color("#101c2c"),team_ink.darkened(0.60))
@@ -320,10 +321,12 @@ static func _table(ui,window: Node,parent: Control,board: Array,side: int,id: St
 	grid.set_meta("row_height",clampf(floorf((minf(1000.0,viewport.y-54.0)-270.0)/10.0),28.0,64.0))
 	grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	box.add_child(grid)
+	if party_info.is_empty():
+		_label(ui,box,"Состав пати не сохранён" if ui.ui_language=="ru" else "Party data not recorded",11,MUTED)
 	var state := {"key":"kills","descending":true}
-	_fill_table(ui,window,grid,team,id,rounds,state,mvp)
+	_fill_table(ui,window,grid,team,id,rounds,state,mvp,party_info)
 
-static func _fill_table(ui,window: Node,grid: GridContainer,team: Array,id: String,rounds: int,state: Dictionary,mvp: String) -> void:
+static func _fill_table(ui,window: Node,grid: GridContainer,team: Array,id: String,rounds: int,state: Dictionary,mvp: String,party_info: Dictionary={}) -> void:
 	if not is_instance_valid(grid) or not is_instance_valid(window): return
 	Analysis.clear(grid)
 	var headings := ["LVL / ELO","Игрок","Роль","ELO ДО → ПОСЛЕ","K","D","A","ADR","HS%","Rating"]
@@ -346,7 +349,7 @@ static func _fill_table(ui,window: Node,grid: GridContainer,team: Array,id: Stri
 		button.pressed.connect(func():
 			state["descending"]=not state["descending"] if state["key"]==key else key not in ["name","role"]
 			state["key"]=key
-			_fill_table.call_deferred(ui,window,grid,team,id,rounds,state,mvp))
+			_fill_table.call_deferred(ui,window,grid,team,id,rounds,state,mvp,party_info))
 		grid.add_child(button)
 	var sorted := Analysis.sorted(ui,team,state["key"],state["descending"],rounds)
 	var team_best := MVPBadge.team_mvp(team,mvp) if rounds>0 else ""
@@ -360,6 +363,12 @@ static func _fill_table(ui,window: Node,grid: GridContainer,team: Array,id: Stri
 			fill=fill.lerp(Color("#554020") if award=="MVP" else Color("#263b4e"),0.40)
 		_elo_cell(ui,window,grid,p,fill,ink)
 		var nick := _name_link(ui,window,grid,p,selected,ink,fill)
+		var party: Dictionary=party_info.get(str(p["id"]),{})
+		nick.text=MatchParties.prefix(party)+nick.text
+		MatchParties.decorate(nick,party,ui.ui_language=="ru")
+		var grief:=RankedGrief.label(p,ui.ui_language=="ru")
+		if selected or not grief.is_empty():
+			nick.add_theme_color_override("font_color",RED if not grief.is_empty() else ink)
 		_inline_award(nick,award,ui.ui_language=="ru")
 		var role := RoleDisplay.recorded(p)
 		var role_cell := _cell(ui,grid,role,72,RoleDisplay.ink(role),fill,true)
@@ -608,6 +617,7 @@ static func open(ui,profile: Dictionary,entry: Dictionary,frozen: Dictionary={})
 	var group:=ButtonGroup.new()
 	var best:=best_player
 	var rounds:=maxi(0,own+opponent)
+	var party_info:=MatchParties.index(card,card.get("scoreboard",[]),ui.ui_language=="ru")
 	var show_view:=func(key: String):
 		for tab_button in group.get_buttons():
 			tab_button.set_pressed_no_signal(str(tab_button.name)=="ProfileMatchView_"+key)
@@ -625,8 +635,8 @@ static func open(ui,profile: Dictionary,entry: Dictionary,frozen: Dictionary={})
 						_label(ui,details,ui._t(field.to_upper()),12,MUTED)
 						_label(ui,details,_metric(entry,field),14)
 				else:
-					_table(ui,window,body,card["scoreboard"],side,id,rounds,"КОМАНДА ИГРОКА",own,ORANGE,str(best.get("id","")),opponent)
-					_table(ui,window,body,card["scoreboard"],1-side,id,rounds,"СОПЕРНИКИ",opponent,GREEN if opponent>own else MUTED,str(best.get("id","")),own)
+					_table(ui,window,body,card["scoreboard"],side,id,rounds,"КОМАНДА ИГРОКА",own,ORANGE,str(best.get("id","")),opponent,party_info)
+					_table(ui,window,body,card["scoreboard"],1-side,id,rounds,"СОПЕРНИКИ",opponent,GREEN if opponent>own else MUTED,str(best.get("id","")),own,party_info)
 			"RATING":
 				RatingPanel.build(body,rating_row,parts,count,ui.ui_language=="ru",str(best.get("id",""))==id,Art.view(Art.account_avatar(ui.career,id),Vector2(40,40)))
 			"COMPARE": Analysis.comparison(ui,body,card["scoreboard"],id,rounds)
@@ -722,12 +732,13 @@ static func build_archive(ui, parent: Control) -> void:
 	var body:=VBoxContainer.new()
 	parent.add_child(body)
 	var best:=RatingPanel.best_recorded(card)
+	var party_info:=MatchParties.index(card,card.get("scoreboard",[]),ui.ui_language=="ru")
 	var show:=func(key: String):
 		Analysis.clear(body)
 		match key:
 			"TABLE":
-				_table(ui,parent,body,card["scoreboard"],side,id,own+other,"КОМАНДА ИГРОКА",own,ORANGE,str(best.get("id","")),other)
-				_table(ui,parent,body,card["scoreboard"],1-side,id,own+other,"СОПЕРНИКИ",other,MUTED,str(best.get("id","")),own)
+				_table(ui,parent,body,card["scoreboard"],side,id,own+other,"КОМАНДА ИГРОКА",own,ORANGE,str(best.get("id","")),other,party_info)
+				_table(ui,parent,body,card["scoreboard"],1-side,id,own+other,"СОПЕРНИКИ",other,MUTED,str(best.get("id","")),own,party_info)
 			"ROUNDS": Analysis.rounds_view(ui,body,card,side)
 			"COMPARE": Analysis.comparison(ui,body,card["scoreboard"],id,own+other)
 			"ELO": Analysis.elo_history(ui,body,card["scoreboard"],id)

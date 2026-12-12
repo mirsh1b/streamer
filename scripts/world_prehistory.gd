@@ -70,7 +70,10 @@ static func _wave(groups: Array, records: Dictionary, people: Dictionary, archiv
 		group = balanced[0] + balanced[1]
 		groups[group_index] = group
 		var map_name: String = MAPS[rng.randi_range(0, MAPS.size() - 1)]
-		jobs.append(Batch.job(group.slice(0, 5), group.slice(5, 10), map_name, int(rng.randi())))
+		var job:=Batch.job(group.slice(0, 5), group.slice(5, 10), map_name, int(rng.randi()))
+		# Prehistory balances individual queue entries, not premade parties.
+		job["lobby"]["party_groups"]=[]
+		jobs.append(job)
 	var results: Array = Batch.new().run(jobs)
 	if results.size()!=jobs.size():
 		push_error("Prehistory batch incomplete; no partial history will be saved.")
@@ -113,7 +116,7 @@ static func _wave(groups: Array, records: Dictionary, people: Dictionary, archiv
 		var aa: Array = a.map(func(p: Dictionary) -> Dictionary: return people[Accounts.owner_id(str(p["id"]))])
 		var bb: Array = b.map(func(p: Dictionary) -> Dictionary: return people[Accounts.owner_id(str(p["id"]))])
 		Life.social_match(aa, bb, won, rng)
-		archive["maps"].append({"id": match_id, "day": day, "seed": result["seed"], "map": result["map"], "a": result["our_score"], "b": result["enemy_score"], "rounds": rounds, "round_order":result.get("round_order",""), "overtime_rules_version":int(result.get("overtime_rules_version",2)), "rating_model_version":int(result.get("rating_model_version",1)), "mvp_id":str(rows[int(result["mvp_index"])]["id"]) if result.has("mvp_index") else "", "rows": rows})
+		archive["maps"].append({"id": match_id, "day": day, "seed": result["seed"], "map": result["map"], "a": result["our_score"], "b": result["enemy_score"], "rounds": rounds, "round_order":result.get("round_order",""), "overtime_rules_version":int(result.get("overtime_rules_version",2)), "rating_model_version":int(result.get("rating_model_version",1)), "mvp_id":str(rows[int(result["mvp_index"])]["id"]) if result.has("mvp_index") else "", "rows": rows,"party_groups":[]})
 		archive["rounds"] = int(archive["rounds"]) + rounds
 	return true
 

@@ -194,7 +194,7 @@ static func _prehistory(c: Dictionary,id: String) -> Dictionary:
 		row["name"] = names.get(str(row.get("id","")),str(row.get("id","")))
 		rows.append(row)
 	var source: Dictionary={"map":game.get("map",""),"our_score":game.get("a",-1),"enemy_score":game.get("b",-1),"scoreboard":rows}
-	for key in ["overtime_rules_version","rating_model_version","mvp_id"]:
+	for key in ["overtime_rules_version","rating_model_version","mvp_id","party_groups","party_groups_complete"]:
 		if game.has(key): source[key]=game[key]
 	var card := Snapshot.match_card(source)
 	if not card.is_empty():

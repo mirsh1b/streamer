@@ -83,7 +83,11 @@ func _execute(index: int) -> void:
 			_active_workers -= 1
 			_lock.unlock()
 		return
-	var output: Dictionary = result if _detailed else {"won": result["won"], "map": result["map"], "our_score": result["our_score"], "enemy_score": result["enemy_score"], "elo_delta": result["elo_delta"], "scoreboard": result["scoreboard"], "round_count": result["rounds"].size(), "engine_version": result["engine_version"], "seed": item["seed"], "mvp": result["mvp"], "chemistry_evidence":result.get("chemistry_evidence",[]), "anticheat_evidence":result.get("anticheat_evidence",{}), "lobby":{"chemistry":result.get("lobby",{}).get("chemistry",{}),"party_groups":result.get("lobby",{}).get("party_groups",[])}}
+	var output: Dictionary = result if _detailed else {"won": result["won"], "map": result["map"], "our_score": result["our_score"], "enemy_score": result["enemy_score"], "elo_delta": result["elo_delta"], "scoreboard": result["scoreboard"], "round_count": result["rounds"].size(), "engine_version": result["engine_version"], "seed": item["seed"], "mvp": result["mvp"], "chemistry_evidence":result.get("chemistry_evidence",[]), "anticheat_evidence":result.get("anticheat_evidence",{}), "lobby":{"chemistry":result.get("lobby",{}).get("chemistry",{})}}
+	# Keep explicit solo-only lobbies distinct from unavailable party history.
+	if not _detailed:
+		for key in ["party_groups","party_groups_complete","party_ids"]:
+			if item["lobby"].has(key): output["lobby"][key]=item["lobby"][key]
 	# The compact worker result omits the teams but must retain match-time evidence.
 	if not _detailed and item["lobby"].has(MatchIdentity.KEY):
 		output["lobby"][MatchIdentity.KEY]=item["lobby"][MatchIdentity.KEY].duplicate(true)

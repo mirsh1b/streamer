@@ -1,5 +1,6 @@
 extends RefCounted
 const RatingV2 = preload("res://scripts/match_rating_v2.gd")
+const MatchParties = preload("res://scripts/match_party_snapshot.gd")
 # Compact immutable snapshots of settled results. No simulated replay, no
 # live profile lookup, no RNG, and no copies of the round-event ledger.
 static func match_card(result: Dictionary) -> Dictionary:
@@ -33,6 +34,7 @@ static func match_card(result: Dictionary) -> Dictionary:
 	var a := int(result["our_score"])
 	var b := int(result["enemy_score"])
 	var card := {"map":str(result.get("map","")).left(40),"our_score":a,"enemy_score":b,"scoreboard":rows}
+	card.merge(MatchParties.capture(result,rows))
 	if result.has("combat_flow_version"):
 		card["combat_flow_version"] = int(result["combat_flow_version"])
 	var lobby: Variant=result.get("lobby",{})

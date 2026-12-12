@@ -1,4 +1,5 @@
 extends RefCounted
+const MatchParties = preload("res://scripts/match_party_snapshot.gd")
 const RoleDisplay = preload("res://scripts/role_choice.gd")
 const RankedGrief=preload("res://scripts/ranked_grief.gd")
 const Art = preload("res://scripts/visual_assets.gd")
@@ -229,6 +230,10 @@ static func player(ui,parent: Control,p: Dictionary,stats: Dictionary,current: b
 	nick.alignment=HORIZONTAL_ALIGNMENT_LEFT
 	nick.add_theme_color_override("font_color",p.get("name_tint",WHITE))
 	nick.tooltip_text=str(p.get("name",id))
+	if p.has("match_party_info"):
+		var party: Dictionary=p["match_party_info"]
+		nick.text=MatchParties.prefix(party)+nick.text
+		MatchParties.decorate(nick,party,ui.ui_language=="ru")
 	var assigned := RoleDisplay.recorded(p)
 	var displayed := assigned if assigned!="—" else RoleDisplay.preferred(p)
 	var role := label(names,displayed,11,RoleDisplay.ink(displayed))

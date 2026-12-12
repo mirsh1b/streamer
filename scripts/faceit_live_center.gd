@@ -1,4 +1,5 @@
 extends RefCounted
+const MatchParties = preload("res://scripts/match_party_snapshot.gd")
 
 const ViewportFit = preload("res://scripts/ui_viewport_fit.gd")
 const MatchChatUI = preload("res://scripts/faceit_match_chat_ui.gd")
@@ -513,6 +514,7 @@ static func roster(ui,parent: Control,lobby: Dictionary,result: Dictionary,side:
 	fixed(ui,headings,"ADR",54,15,MUTED)
 	fixed(ui,headings,"RTG",60,15,MUTED)
 	fixed(ui,headings,"★",26,11,MUTED)
+	var party_info:=MatchParties.index({"lobby":lobby},result["scoreboard"],ui.ui_language=="ru")
 	var players: Array=[]
 	for p in result["scoreboard"]:
 		if int(p["team"])==side: players.append(p)
@@ -530,6 +532,10 @@ static func roster(ui,parent: Control,lobby: Dictionary,result: Dictionary,side:
 		if not mark.is_empty():
 			nick.add_theme_color_override("font_color",RED)
 			nick.tooltip_text=RankedGrief.tooltip(p,ui.ui_language=="ru")
+		var party: Dictionary=party_info.get(id,{})
+		nick.text=MatchParties.prefix(party)+nick.text
+		MatchParties.decorate(nick,party,ui.ui_language=="ru")
+		if not mark.is_empty(): nick.add_theme_color_override("font_color",RED)
 		nick.custom_minimum_size.y=28
 		nick.add_theme_font_size_override("font_size",18)
 		nick.add_theme_stylebox_override("normal",StyleBoxEmpty.new())

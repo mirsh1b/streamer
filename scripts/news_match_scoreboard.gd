@@ -1,5 +1,6 @@
 extends RefCounted
 const RoleDisplay = preload("res://scripts/role_choice.gd")
+const MatchParties = preload("res://scripts/match_party_snapshot.gd")
 const RankedGrief=preload("res://scripts/ranked_grief.gd")
 
 const Matchroom = preload("res://scripts/matchroom_layout.gd")
@@ -120,7 +121,7 @@ static func _open_player(ui,dialog: Window,p: Dictionary) -> void:
 		# Keep the original match open when only archival evidence exists.
 		_archive_player(ui,p,elo)
 
-static func _team(ui,dialog: Window,parent: Control,board: Array,side: int,focus: String,score: int,other: int,featured: bool,mvp: String="") -> void:
+static func _team(ui,dialog: Window,parent: Control,board: Array,side: int,focus: String,score: int,other: int,featured: bool,mvp: String="",party_info: Dictionary={}) -> void:
 	var panel := PanelContainer.new()
 	panel.name="NewsMatchTeam%d"%side
 	panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -228,7 +229,10 @@ static func _team(ui,dialog: Window,parent: Control,board: Array,side: int,focus
 		identity.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		identity.add_theme_constant_override("separation",0)
 		row.add_child(identity)
-		var name := _label(identity,("★ " if selected else "")+shown_name,86,tint,13)
+		var party: Dictionary=party_info.get(id,{})
+		var name := _label(identity,MatchParties.prefix(party)+("★ " if selected else "")+shown_name,86,tint,13)
+		MatchParties.decorate(name,party,ui.ui_language=="ru")
+		b.tooltip_text+="\n"+MatchParties.tooltip(party,ui.ui_language=="ru")
 		name.name="NewsMatchNickname"
 		name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		name.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
@@ -297,8 +301,9 @@ static func build(ui,dialog: Window,parent: Control,card: Dictionary,focus: Stri
 	parent.add_child(teams)
 	var best := RatingPanel.best_recorded(card) if left_score+right_score>0 else {}
 	var mvp := str(best.get("id",""))
-	_team(ui,dialog,teams,card["scoreboard"],0,focus,left_score,right_score,featured_side==0,mvp)
-	_team(ui,dialog,teams,card["scoreboard"],1,focus,right_score,left_score,featured_side==1,mvp)
+	var party_info:=MatchParties.index(card,card["scoreboard"],ui.ui_language=="ru")
+	_team(ui,dialog,teams,card["scoreboard"],0,focus,left_score,right_score,featured_side==0,mvp,party_info)
+	_team(ui,dialog,teams,card["scoreboard"],1,focus,right_score,left_score,featured_side==1,mvp,party_info)
 	var note := _label(parent,loc(ui,"ELO — только из записи матча. Без подтверждённого ID доступна архивная карточка.","Recorded match Elo only. Without verified account identity, the historical card remains available."),0,Design.MUTED,11)
 	note.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
 	note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -307,9 +312,11 @@ static func build(ui,dialog: Window,parent: Control,card: Dictionary,focus: Stri
 # explicitly labelled current rather than passed off as historical data.
 static func build_room(ui,dialog: Window,parent: Control,card: Dictionary,focus: String,width: float,review: Callable=Callable()) -> void:
 	var teams: Array=[[],[]]
+	var party_info:=MatchParties.index(card,card["scoreboard"],ui.ui_language=="ru")
 	for p in card["scoreboard"]:
 		var historical: Dictionary=p.duplicate(false)
 		historical["archive_only"]=true
+		historical["match_party_info"]=party_info.get(str(p["id"]),{})
 		teams[int(p["team"])].append(historical)
 	var header := Matchroom.header(ui,parent,teams,int(card["our_score"]),int(card["enemy_score"]),loc(ui,"Завершён","Finished"))
 	Matchroom.set_score(header["score"],int(card["our_score"]),int(card["enemy_score"]),true)
