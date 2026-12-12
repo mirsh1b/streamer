@@ -6,6 +6,8 @@ extends RefCounted
 const Codec = preload("res://scripts/career_save_codec.gd")
 const FRAME_CHARS := 512 * 1024
 const LARGE_ROWS := 128
+# Bound the descriptor-only staging queue for unusually large careers.
+const MAX_DEFERRED_FRAMES := 8192
 
 var _file: FileAccess
 var _source: FileAccess
@@ -21,6 +23,13 @@ var _frame_index := 0
 var _reused_frames := 0
 var _encoded_frames := 0
 var _frozen_reused := false
+var _path := ""
+var _allow_noop := false
+var _edge := false
+var _out_offset := Codec.HEADER_BYTES
+var _deferred: Array[Dictionary] = []
+var _previous_by_digest: Dictionary = {}
+var _page_frames: Dictionary = {}
 
 static func eligible(career: Dictionary) -> bool:
 	for key in career:
@@ -36,7 +45,7 @@ static func eligible(career: Dictionary) -> bool:
 # Source must be a previously verified primary (the manager checks its exact
 # file digest). Every new checkpoint still receives an independent full
 # verification before atomic publication. No dependency on an older file.
-func write_checkpoint(path: String, career: Dictionary, source_path: String = "", previous: Dictionary = {}, frozen_archive: Dictionary = {}) -> Dictionary:
+func write_checkpoint(path: String, career: Dictionary, source_path: String = "", previous: Dictionary = {}, frozen_archive: Dictionary = {}, allow_noop: bool = false) -> Dictionary:
 	for key in career:
 		if not key is String: return {}
 	_hash = HashingContext.new()
@@ -46,15 +55,15 @@ func write_checkpoint(path: String, career: Dictionary, source_path: String = ""
 		if _source!=null and _source.get_buffer(4).get_string_from_ascii()!=Codec.CHUNK_MAGIC:
 			_source.close()
 			_source=null
-	_file = FileAccess.open(path,FileAccess.WRITE)
-	if _file==null:
+	_path=path
+	_allow_noop=allow_noop and _source!=null and not FileAccess.file_exists(path) and str(previous.get("digest","")).length()==64
+	if not _allow_noop and not _open_output():
 		if _source!=null: _source.close()
 		return {}
-	_file.store_buffer(Codec.CHUNK_MAGIC.to_ascii_buffer())
-	_file.store_64(0)
-	_file.store_buffer("0".repeat(64).to_ascii_buffer())
+	_edge=true
 	_append("{")
 	_flush()
+	_edge=false
 	var keys := career.keys()
 	keys.sort()
 	var first := true
@@ -66,6 +75,9 @@ func write_checkpoint(path: String, career: Dictionary, source_path: String = ""
 		var old: Dictionary = old_sections.get(key,{})
 		_section=[]
 		_previous=old.get("frames",[])
+		_previous_by_digest={}
+		for frame in _previous:
+			if frame is Dictionary and frame.get("digest") is String: _previous_by_digest[frame["digest"]]=frame
 		_frame_index=0
 		# Only a recursively frozen archive explicitly identified by the main
 		# thread can skip serialization. Reference identity alone is not safe.
@@ -79,32 +91,48 @@ func write_checkpoint(path: String, career: Dictionary, source_path: String = ""
 		else:
 			_append(prefix)
 			var depth := 1 if key=="faceit_players" else (3 if key=="profile_match_archive" else 2)
-			_emit_value(career[key],depth)
+			_emit_value(career[key],depth,1 if key=="profile_match_archive" else 0)
 			_flush()
 		_sections[key]={"prefix":prefix,"frames":_section}
 		_previous=[]
+		_previous_by_digest={}
 		_section=[]
 		_frame_index=0
 	if _ok:
+		_edge=true
 		_append("}")
 		_flush()
+		_edge=false
 	var digest := ""
 	if _ok and _total>0:
 		digest=_hash.finish().hex_encode()
+	# All data frames matched a verified source, and the complete logical
+	# JSON digest agrees. Leave the existing primary and backup untouched.
+	if _ok and _file==null and _allow_noop and digest==previous.get("digest",""):
+		if _source!=null: _source.close()
+		_deferred.clear()
+		return {"digest":digest,"unchanged":true,"reused_frames":_reused_frames,"encoded_frames":0,"raw_bytes":_total}
+	# An insertion/removal/reordering can change the total digest even when
+	# every individual frame was reused. Materialize the deferred frames.
+	if _ok and _file==null: _open_output()
+	if _ok and _file!=null and digest.length()==64:
 		_file.seek(4)
 		_file.store_64(_total)
 		_file.store_buffer(digest.to_ascii_buffer())
 		_file.flush()
 		_ok=_file.get_error()==OK
-	_file.close()
+	if _file!=null: _file.close()
 	if _source!=null: _source.close()
 	if not _ok or digest.length()!=64: return {}
-	return {"digest":digest,"sections":_sections,"frozen_archive":frozen_archive,"reused_frames":_reused_frames,"encoded_frames":_encoded_frames,"frozen_reused":_frozen_reused,"raw_bytes":_total}
+	return {"digest":digest,"sections":_sections,"frozen_archive":frozen_archive,"reused_frames":_reused_frames,"encoded_frames":_encoded_frames,"frozen_reused":_frozen_reused,"raw_bytes":_total,"page_frames":_page_frames}
 
 # Split large containers only at safe JSON boundaries. Unknown dictionary
 # key types and packed arrays use Godot's own serializer without conversion.
-func _emit_value(value: Variant, depth: int) -> void:
+func _emit_value(value: Variant, depth: int, route: int=0) -> void:
 	if not _ok: return
+	if route==3 and value is Dictionary:
+		_emit_cold_pages(value)
+		return
 	if depth>0 and value is Array:
 		_append("[")
 		for i in range(value.size()):
@@ -125,10 +153,33 @@ func _emit_value(value: Variant, depth: int) -> void:
 			if i>0: _append(",")
 			var key: String=keys[i]
 			_append(JSON.stringify(key,"",true,true)+":")
-			_emit_value(value[key],depth-1)
+			var child_route := 2 if route==1 and key=="cold_match_archive_v1" else (3 if route==2 and key=="pages" else 0)
+			_emit_value(value[key],depth-1,child_route)
 		_append("}")
 	else:
 		_append(JSON.stringify(value,"",true,true))
+
+# Frame boundaries coincide with individual cold-page JSON values. Existing
+# NRZ2 readers still see the exact same concatenated JSON, but an indexed
+# reader can seek to one page without decoding the rest of the career.
+func _emit_cold_pages(pages: Dictionary) -> void:
+	var keys := pages.keys()
+	for key in keys:
+		if not key is String:
+			_append(JSON.stringify(pages,"",true,true))
+			return
+	keys.sort()
+	_append("{")
+	for i in range(keys.size()):
+		if not _ok: return
+		var key: String=keys[i]
+		_append(("" if i==0 else ",")+JSON.stringify(key,"",true,true)+":")
+		_flush()
+		var start := _section.size()
+		_append(JSON.stringify(pages[key],"",true,true))
+		_flush()
+		if _ok: _page_frames[key]=_section.slice(start)
+	_append("}")
 
 func _append(value: String) -> void:
 	var cursor := 0
@@ -157,10 +208,17 @@ func _flush() -> void:
 		_frame_index+=1
 		return
 	if not _ok: return
-	var packed := raw.compress(FileAccess.COMPRESSION_ZSTD)
+	# A lexicographic insertion or removal shifts offsets. Hash lookup
+	# reuses exact unchanged frames regardless of their previous position.
+	var candidate: Dictionary=_previous_by_digest.get(digest,{})
+	if not candidate.is_empty() and _reuse(candidate,raw):
+		_frame_index+=1
+		return
+	if not _ok: return
+	var packed := raw.compress(FileAccess.COMPRESSION_ZSTD) if not _edge else PackedByteArray()
 	var stored := packed.size() if not packed.is_empty() and packed.size()<raw.size() else 0
-	_write_frame(raw,packed if stored>0 else raw,stored,digest)
-	_encoded_frames+=1
+	_write_frame(raw,packed if stored>0 else raw,stored,digest,-1,_edge)
+	if not _edge: _encoded_frames+=1
 	_frame_index+=1
 
 func _reuse(frame: Dictionary, known_raw: PackedByteArray = PackedByteArray()) -> bool:
@@ -181,21 +239,67 @@ func _reuse(frame: Dictionary, known_raw: PackedByteArray = PackedByteArray()) -
 	if raw.size()!=count or Codec._raw_digest(raw)!=str(frame.get("digest","")): return false
 	# The manager verified the prior physical file digest before reuse;
 	# verification of the new file will independently decompress these bytes.
-	_write_frame(raw,payload,stored,str(frame["digest"]))
+	_write_frame(raw,payload,stored,str(frame["digest"]),offset)
 	_reused_frames+=1
 	return _ok
 
-func _write_frame(raw: PackedByteArray,payload: PackedByteArray,stored: int,digest: String) -> void:
+# Open the staging file only when new bytes actually need to be written.
+# Deferred entries hold offsets into an already verified source, not a second
+# copy of its payload. The two fixed JSON edge bytes are the only literals.
+func _open_output() -> bool:
+	if _file!=null: return _ok
+	_file=FileAccess.open(_path,FileAccess.WRITE)
+	if _file==null:
+		_ok=false
+		return false
+	_file.store_buffer(Codec.CHUNK_MAGIC.to_ascii_buffer())
+	_file.store_64(0)
+	_file.store_buffer("0".repeat(64).to_ascii_buffer())
+	for item in _deferred:
+		if int(item["source"])>=0:
+			if _source==null:
+				_ok=false
+				break
+			_source.seek(int(item["source"]))
+			var size: int=item["size"]
+			var bytes := _source.get_buffer(size)
+			if bytes.size()!=size:
+				_ok=false
+				break
+			_file.store_buffer(bytes)
+		else:
+			_file.store_32(int(item["count"]))
+			_file.store_32(int(item["stored"]))
+			_file.store_buffer(item["payload"])
+		if _file.get_error()!=OK:
+			_ok=false
+			break
+	_deferred.clear()
+	if _file.get_error()!=OK or _file.get_position()!=_out_offset: _ok=false
+	return _ok
+
+func _write_frame(raw: PackedByteArray,payload: PackedByteArray,stored: int,digest: String,source_offset: int=-1,edge: bool=false) -> void:
 	if not _ok: return
 	if _hash.update(raw)!=OK:
 		_ok=false
 		return
-	var offset := _file.get_position()
-	_file.store_32(raw.size())
-	_file.store_32(stored)
-	_file.store_buffer(payload)
-	if _file.get_error()!=OK:
-		_ok=false
-		return
+	var offset := _out_offset
+	var length := 8+payload.size()
+	if _file==null and (source_offset>=0 or edge) and _deferred.size()<MAX_DEFERRED_FRAMES:
+		var item: Dictionary={"source":source_offset,"size":length}
+		if source_offset<0:
+			item["count"]=raw.size()
+			item["stored"]=stored
+			item["payload"]=payload
+		_deferred.append(item)
+	else:
+		if _file==null and not _open_output(): return
+		_file.store_32(raw.size())
+		_file.store_32(stored)
+		_file.store_buffer(payload)
+		if _file.get_error()!=OK:
+			_ok=false
+			return
+	_out_offset+=length
 	_total+=raw.size()
 	_section.append({"offset":offset,"digest":digest})
