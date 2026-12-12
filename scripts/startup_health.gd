@@ -35,11 +35,15 @@ var stage: String = "Autoload"
 var installed: bool = false
 
 func _enter_tree() -> void:
+	if "--ftl-benchmark" in OS.get_cmdline_user_args():
+		set_process(false)
+		return
 	OS.add_logger(capture)
 	installed = true
 	set_process(true)
 
 func _ready() -> void:
+	if not installed: return
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://logs"))
 	flush_report()
 

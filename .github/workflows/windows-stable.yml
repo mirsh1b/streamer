@@ -177,6 +177,7 @@ jobs:
           if original.get("save_data_dir") == "ftl-v1":
               manifest["save_data_dir"] = "ftl-v1"
           manifest["brand_assets"] = True
+          manifest["compute_benchmark_v1"] = original.get("compute_benchmark_v1") is True
           manifest["native_cuda"] = original.get("native_cuda") is True
           if manifest["native_cuda"]:
               manifest["native_cuda_arch"] = original.get("native_cuda_arch", "")

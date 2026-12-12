@@ -43,6 +43,7 @@ var cached_index := -1
 var cached_stream: AudioStreamWAV
 
 func _ready() -> void:
+	if "--ftl-benchmark" in OS.get_cmdline_user_args(): return
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	get_tree().auto_accept_quit = false
 	player = AudioStreamPlayer.new()

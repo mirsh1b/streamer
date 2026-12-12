@@ -16,6 +16,10 @@ const SUPPORTED_ENGINE_BUILDS := {
 
 func _init() -> void:
 	TranslationServer.set_locale("ru")
+	var args := OS.get_cmdline_user_args()
+	if DisplayServer.get_name()=="headless" and args.size()==3 and args[0]=="--ftl-benchmark" and args[1] in ["cpu","cuda"]:
+		OS.set_environment("NR_CUDA_MODE","off" if args[1]=="cpu" else "hybrid-experimental")
+		OS.set_environment("NR_CUDA_LOG","0")
 	if not FileAccess.file_exists(PAYLOAD+"manifest.json"): return
 	if OS.has_environment("NR_DISABLE_NATIVE") and OS.get_environment("NR_DISABLE_NATIVE")=="1": return
 	var manifest = JSON.parse_string(FileAccess.get_file_as_string(PAYLOAD+"manifest.json"))
