@@ -1539,18 +1539,20 @@ static func _cooperative_dm_wave(c: Dictionary,s: Dictionary,stop: int,tree: Sce
 	return true
 
 static func advance_cooperative(c: Dictionary,start: int,minutes: int,excluded: Array,tree: SceneTree) -> Array:
-	if tree==null or OS.get_thread_caller_id()!=OS.get_main_thread_id() or OS.get_environment("NR_ENABLE_PARALLEL_DM")!="1" or not c.has("_calendar_checkpoint_inflight"):
+	if tree==null or OS.get_thread_caller_id()!=OS.get_main_thread_id() or not c.has("_calendar_checkpoint_inflight"):
 		return advance(c,start,minutes,excluded)
 	var s := state(c)
 	var occupied := {}
 	var cursor := start
+	var allow_parallel:=OS.get_environment("NR_ENABLE_PARALLEL_DM")=="1"
+	var budget_started:=Time.get_ticks_usec()
 	var end := start+maxi(0,minutes)
 	while cursor<end:
 		sync(c,cursor,excluded)
 		occupied.merge(s["ids"])
 		var boundary := (floori(float(cursor)/WINDOW)+1)*WINDOW
 		var stop := mini(end,boundary)
-		if stop==boundary:
+		if stop==boundary and allow_parallel:
 			if await _cooperative_dm_wave(c,s,stop,tree):
 				cursor=stop
 				continue
@@ -1560,6 +1562,11 @@ static func advance_cooperative(c: Dictionary,start: int,minutes: int,excluded: 
 			if stop==boundary or playing:
 				_simulate(c,index,clampi(stop-int(server["last"]),0,WINDOW),stop,s)
 				server["last"] = stop
+				# Default/native/connected paths retain exact combat and settlement.
+				# Do not leave a half-settled server or drop any combat window.
+				if Time.get_ticks_usec()-budget_started>=4000:
+					await tree.process_frame
+					budget_started=Time.get_ticks_usec()
 		cursor = stop
 	if end%WINDOW==0:
 		sync(c,end,excluded)

@@ -717,10 +717,7 @@ func advance(career: Dictionary, start: int, minutes: int, excluded: Array = [],
 		# Use its available workers even for small groups; synchronous callers
 		# retain the established threshold and the duplicate-room guard.
 		var minimum := GENERATION_PARALLEL_ROOMS if generation else (COOPERATIVE_PARALLEL_ROOMS if tree!=null else MIN_PARALLEL_ROOMS)
-		# Leave an additional logical CPU for rendering/audio during interactive LIVE.
-		# Private world generation and synchronous callers keep their original budget.
-		if tree!=null and not generation and OS.get_processor_count()>=8:
-			workers=mini(workers,OS.get_processor_count()-2)
+		# Use the common scheduler capacity; no subsystem owns a fixed CPU set.
 		var group_plan := _round_group_plan(round_games,workers,minimum,generation)
 		# Reuse the lazy roster index between synchronous groups. Discard it
 		# before every yield, where the UI/controller could replace roster rows.

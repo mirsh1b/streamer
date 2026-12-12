@@ -340,7 +340,8 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			# Also recover a save resumed exactly on a scheduled window. The
 			# persisted window ledger makes this safe after a normal boundary tick.
 			if minute==int(aim_minute):
-				Aim.advance_npc_duels(c,int(c["day"]),excluded,int(aim_minute))
+				if tree!=null: await Aim.advance_npc_duels_cooperative(c,int(c["day"]),excluded,int(aim_minute),tree)
+				else: Aim.advance_npc_duels(c,int(c["day"]),excluded,int(aim_minute))
 			if minute<int(aim_minute):
 				step = mini(step,int(aim_minute)-minute)
 		if clock_driven:
@@ -447,7 +448,8 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 		# Simulate a bounded number of independent ranked NPC duels once per day.
 		for aim_minute in aim_windows:
 			if minute<int(aim_minute) and int(s["minute"])>=int(aim_minute):
-				Aim.advance_npc_duels(c,int(c["day"]),excluded,int(aim_minute))
+				if tree!=null: await Aim.advance_npc_duels_cooperative(c,int(c["day"]),excluded,int(aim_minute),tree)
+				else: Aim.advance_npc_duels(c,int(c["day"]),excluded,int(aim_minute))
 		if next_minute >= 1440:
 			var midnight_started := Time.get_ticks_usec()
 			# Recover a missed legacy fixture before advancing the date.

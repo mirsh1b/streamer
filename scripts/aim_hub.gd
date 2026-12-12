@@ -1,5 +1,6 @@
 extends RefCounted
 const Accounts = preload("res://scripts/faceit_accounts.gd")
+const Scheduler = preload("res://scripts/compute_scheduler.gd")
 const Injuries = preload("res://scripts/player_injuries.gd")
 const Activity = preload("res://scripts/npc_activity.gd")
 const Special = preload("res://scripts/special_npc.gd")
@@ -1017,14 +1018,17 @@ static func _record_npc(c: Dictionary, p: Dictionary, won: bool, delta: int, due
 	s["npc_stats"][id] = stats
 
 static func advance_npc_duels(c: Dictionary, day: int, excluded: Array = [], at_minute: int = -1, archive: Dictionary = {}) -> int:
+	return int(_begin_npc_duels(c,day,excluded,at_minute,archive,false)["completed"])
+
+static func _begin_npc_duels(c: Dictionary,day: int,excluded: Array,at_minute: int,archive: Dictionary,cooperative: bool) -> Dictionary:
 	var historical := not archive.is_empty()
 	var s := state(c)
 	var duel_minute := npc_duel_hour(day)*60 if at_minute<0 else at_minute
 	if (day<1 and not historical) or (day>=1 and historical) or day<int(s["npc_last_day"]):
-		return 0
+		return {"completed":0,"jobs":[]}
 	# Existing saves that finished their legacy daily batch must not replay it.
 	if day==int(s["npc_last_day"]) and not s.has("npc_duel_windows"):
-		return 0
+		return {"completed":0,"jobs":[]}
 	if day>int(s["npc_last_day"]):
 		s["npc_duel_windows"] = []
 		s["npc_duel_day_count"] = 0
@@ -1032,11 +1036,11 @@ static func advance_npc_duels(c: Dictionary, day: int, excluded: Array = [], at_
 	if not s.get("npc_duel_windows") is Array:
 		s["npc_duel_windows"] = []
 	if duel_minute in s["npc_duel_windows"] or int(s.get("npc_duel_day_count",0))>=npc_duel_limit(day):
-		return 0
+		return {"completed":0,"jobs":[]}
 	s["npc_duel_windows"].append(duel_minute)
 	var players: Array = c.get("faceit_players",[])
 	if players.size()<2:
-		return 0
+		return {"completed":0,"jobs":[]}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = day*9137+127+duel_minute*193+int(str(archive.get("seed","0")))
 	var unavailable := {}
@@ -1069,6 +1073,10 @@ static func advance_npc_duels(c: Dictionary, day: int, excluded: Array = [], at_
 		if pool.size()>=target*2:
 			break
 	var completed := 0
+	# Only the calendar owner can suspend settlement. Historical generation
+	# and callers without that checkpoint keep the original synchronous route.
+	cooperative=cooperative and not historical and pool.size()>=4
+	var jobs: Array[Dictionary]=[]
 	while pool.size()>=2:
 		var a: Dictionary = pool.pop_back()
 		# Prefer a similarly rated opponent from the sampled available players.
@@ -1085,49 +1093,88 @@ static func advance_npc_duels(c: Dictionary, day: int, excluded: Array = [], at_
 		Activity.reserve_aim(a,day,duel_minute,15)
 		Activity.reserve_aim(b,day,duel_minute,15)
 		var duel_seed := rng.randi()
+		if cooperative:
+			# The pairing pool contains distinct physical NPCs. Session creation
+			# normalizes their attributes on the coordinator before workers run.
+			# The private RNG, rounds and scores are the only worker-owned data.
+			jobs.append({"a":a,"b":b,"a_rating":a_rating,"mode":mode,"seed":duel_seed,"session":create_duel_session(a,b,mode,duel_seed)})
+			continue
 		var result := simulate(a,b,mode,duel_seed)
-		var won := bool(result["won"])
-		result["ranked"] = true
-		# The initial archive is ranked only; it must not create cash transactions.
-		if not historical and money_wants(a,day,floori(float(duel_minute)/60.0)) and money_wants(b,day,floori(float(duel_minute)/60.0)) and _money_settle(c,str(a["id"]),str(b["id"]),5,won):
-			result["money_stake"] = 5
-			result["ranked"] = false
-		var expected := 1.0/(1.0+pow(10.0,float(rating(c,b)-a_rating)/400.0))
-		var delta := roundi(32.0*(float(int(won))-expected)) if bool(result["ranked"]) else 0
-		var b_rating := rating(c,b)
-		result["day"] = day
-		result["a_name"] = str(a["name"])
-		_record_npc(c,a,won,delta,result,true)
-		_record_npc(c,b,not won,-delta,result,false)
-		Monthly.record(c,result,str(a["id"]),str(a["name"]),str(b["id"]),str(b["name"]))
-		Attributes.practice_aim(a,mode,day)
-		Form.update(a,"AIM_DUEL",day,1.0+float(int(result["our_score"])-int(result["enemy_score"]))/26.0,won,result["rounds"].size(),true)
-		Attributes.practice_aim(b,mode,day)
-		Form.update(b,"AIM_DUEL",day,1.0+float(int(result["enemy_score"])-int(result["our_score"]))/26.0,not won,result["rounds"].size(),true)
-		result["day"] = day
-		result["minute"] = duel_minute
-		result["a_group"] = activity_group(c,a)
-		result["b_group"] = activity_group(c,b)
-		result["a_name"] = str(a["name"])
-		result["a_delta"] = rating(c,a)-a_rating
-		result["b_delta"] = rating(c,b)-b_rating
-		if historical:
-			result["seed"] = duel_seed
-			result["a_before"] = a_rating
-			result["b_before"] = b_rating
-			result["a_after"] = rating(c,a)
-			result["b_after"] = rating(c,b)
-			archive["maps"].append(result.duplicate(true))
-			archive["rounds"] = int(archive["rounds"])+result["rounds"].size()
-		s["npc_history"].push_front(result)
-		while s["npc_history"].size()>NPC_HISTORY_LIMIT:
-			s["npc_history"].pop_back()
+		_settle_npc_duel(c,s,a,b,a_rating,mode,duel_seed,result,day,duel_minute,historical,archive)
 		completed += 1
 	s["npc_duel_day_count"] = int(s.get("npc_duel_day_count",0))+completed
-	return completed
+	return {"completed":completed,"jobs":jobs}
 
-# The coordinator calls these only while creating a fresh world. Historical
-# maps use exactly the same queue, capacity, round engine and rating settlement.
+static func advance_npc_duels_cooperative(c: Dictionary,day: int,excluded: Array,duel_minute: int,tree: SceneTree) -> int:
+	if tree==null or not c.has("_calendar_checkpoint_inflight") or OS.get_thread_caller_id()!=OS.get_main_thread_id() or Scheduler.capacity()<2:
+		return advance_npc_duels(c,day,excluded,duel_minute)
+	var prepared:=_begin_npc_duels(c,day,excluded,duel_minute,{},true)
+	var completed:=int(prepared["completed"])
+	var jobs: Array=prepared["jobs"]
+	if jobs.is_empty(): return completed
+	var s:=state(c)
+	var parallel_completed:=0
+	if not jobs.is_empty():
+		var sessions: Array=[]
+		for job in jobs: sessions.append(job["session"])
+		var results: Array=[]
+		results.resize(jobs.size())
+		var lock:=Mutex.new()
+		var execute:=func(index: int):
+			var result:=_play_session_to_end(sessions[index])
+			lock.lock()
+			results[index]=result
+			lock.unlock()
+		await Scheduler.run_cooperative(execute,sessions.size(),Scheduler.capacity(),tree,Scheduler.WORLD,"Independent NPC AIM duels")
+		# Publish each duel exactly once, in the original pairing order.
+		for index in range(jobs.size()):
+			var job: Dictionary=jobs[index]
+			var result: Dictionary=results[index] if results[index] is Dictionary else {}
+			if result.is_empty(): result=simulate(job["a"],job["b"],job["mode"],job["seed"])
+			_settle_npc_duel(c,s,job["a"],job["b"],job["a_rating"],job["mode"],job["seed"],result,day,duel_minute,false,{})
+			parallel_completed+=1
+	s["npc_duel_day_count"] = int(s.get("npc_duel_day_count",0))+parallel_completed
+	return completed+parallel_completed
+
+static func _settle_npc_duel(c: Dictionary,s: Dictionary,a: Dictionary,b: Dictionary,a_rating: int,mode: String,duel_seed: int,result: Dictionary,day: int,duel_minute: int,historical: bool,archive: Dictionary) -> void:
+	var won := bool(result["won"])
+	result["ranked"] = true
+	# The initial archive is ranked only; it must not create cash transactions.
+	if not historical and money_wants(a,day,floori(float(duel_minute)/60.0)) and money_wants(b,day,floori(float(duel_minute)/60.0)) and _money_settle(c,str(a["id"]),str(b["id"]),5,won):
+		result["money_stake"] = 5
+		result["ranked"] = false
+	var expected := 1.0/(1.0+pow(10.0,float(rating(c,b)-a_rating)/400.0))
+	var delta := roundi(32.0*(float(int(won))-expected)) if bool(result["ranked"]) else 0
+	var b_rating := rating(c,b)
+	result["day"] = day
+	result["a_name"] = str(a["name"])
+	_record_npc(c,a,won,delta,result,true)
+	_record_npc(c,b,not won,-delta,result,false)
+	Monthly.record(c,result,str(a["id"]),str(a["name"]),str(b["id"]),str(b["name"]))
+	Attributes.practice_aim(a,mode,day)
+	Form.update(a,"AIM_DUEL",day,1.0+float(int(result["our_score"])-int(result["enemy_score"]))/26.0,won,result["rounds"].size(),true)
+	Attributes.practice_aim(b,mode,day)
+	Form.update(b,"AIM_DUEL",day,1.0+float(int(result["enemy_score"])-int(result["our_score"]))/26.0,not won,result["rounds"].size(),true)
+	result["day"] = day
+	result["minute"] = duel_minute
+	result["a_group"] = activity_group(c,a)
+	result["b_group"] = activity_group(c,b)
+	result["a_name"] = str(a["name"])
+	result["a_delta"] = rating(c,a)-a_rating
+	result["b_delta"] = rating(c,b)-b_rating
+	if historical:
+		result["seed"] = duel_seed
+		result["a_before"] = a_rating
+		result["b_before"] = b_rating
+		result["a_after"] = rating(c,a)
+		result["b_after"] = rating(c,b)
+		archive["maps"].append(result.duplicate(true))
+		archive["rounds"] = int(archive["rounds"])+result["rounds"].size()
+	s["npc_history"].push_front(result)
+	while s["npc_history"].size()>NPC_HISTORY_LIMIT:
+		s["npc_history"].pop_back()
+
+
 static func begin_prehistory(c: Dictionary, seed_value: int) -> Dictionary:
 	var s := state(c)
 	if int(s["rating_version"])<RATING_VERSION or s.has("prehistory") or int(s["played"])!=0 or not s["npc_stats"].is_empty(): return {}
