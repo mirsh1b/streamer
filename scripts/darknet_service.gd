@@ -1055,10 +1055,10 @@ static func refresh_professions(c: Dictionary,day: int) -> void:
 		if not id.begins_with("npc_") or not id.trim_prefix("npc_").is_valid_int(): continue
 		seen[id]=true
 		var row:=profession(s,id)
-		var busy:=s["npc_active"].has(id) or s["npc_helpers"].has(id) or str(s["active"].get("helper",""))==id
-		var known:=s["reputation"].has(id) or not Work.profile(s,id).is_empty() or busy
+		var busy: bool=s["npc_active"].has(id) or s["npc_helpers"].has(id) or str(s["active"].get("helper",""))==id
+		var known: bool=s["reputation"].has(id) or not Work.profile(s,id).is_empty() or busy
 		var tier:=worker_tier(c,p)
-		var retired:=p.has("retired_day") or bool(p.get("retired",false))
+		var retired: bool=p.has("retired_day") or bool(p.get("retired",false))
 		var fatigue:=float(p.get("condition",{}).get("fatigue",0.0))
 		if row.is_empty():
 			if not known:
@@ -1075,7 +1075,7 @@ static func refresh_professions(c: Dictionary,day: int) -> void:
 		var done:=int(rep.get("done",0))
 		var failed:=int(rep.get("failed",0))
 		var available:=int(Market.funds(c,id)["available"])
-		var recent:=busy or (not work.is_empty() and day-last_work<=28)
+		var recent: bool=busy or (not work.is_empty() and day-last_work<=28)
 		var strain:=clampi(int(row.get("strain",0))+(1 if recent and fatigue>=50.0 else -1),0,4)
 		row["strain"]=strain
 		if busy: continue
