@@ -1,4 +1,5 @@
 extends RefCounted
+const Supply = preload("res://scripts/skin_supply.gd")
 # In-game money only. All NPC trading occurs in the daily simulation, never in UI.
 const Catalog = preload("res://scripts/skin_catalog.gd")
 const Data = preload("res://scripts/game_data.gd")
@@ -26,13 +27,6 @@ static func state(c: Dictionary) -> Dictionary:
 	if not s.get("own") is Array: s["own"] = []
 	if not s.get("npc") is Dictionary: s["npc"] = {}
 	if not s.get("stock") is Dictionary: s["stock"] = {}
-	var supply: Dictionary = s["stock"]
-	# Add new catalog entries to existing saves without replenishing sold-out items.
-	if int(s.get("catalog_size", -1)) != Catalog.ITEMS.size() or supply.size() < Catalog.ITEMS.size():
-		for row in Catalog.ITEMS:
-			if supply.has(row["id"]): continue
-			var price := int(row["price"])
-			supply[row["id"]] = 120 if price<2500 else (36 if price<15000 else (16 if price<60000 else 8))
 		s["catalog_size"] = Catalog.ITEMS.size()
 	if not s.get("treasury") is float and not s.get("treasury") is int: s["treasury"] = 100000000
 	if not s.get("recent") is Array: s["recent"] = []
@@ -43,6 +37,7 @@ static func state(c: Dictionary) -> Dictionary:
 	Peer.init(s,int(c.get("day",1)))
 	History.ensure(s)
 	Cases.ensure(s)
+	Supply.ensure(s)
 	c["skin_market"] = s
 	return s
 
@@ -113,29 +108,29 @@ static func buy(c: Dictionary, id: String) -> bool:
 	var pro: Dictionary = c["pro_career"]
 	pro["balance"] = wallet(c)-price
 	ids.append(id)
+	Supply.mark(s,Cases.account_uid(c),id)
 	_record(s,int(c.get("day",1)),"you",id,price,true)
 	return true
 
-# A promotional gift transfers an existing item, not fictional cash.
+# An actual CYBERSHOKE reward mints one item into the recipient's inventory.
 # It is not a market sale and must never manufacture trading volume.
 static func grant_drop(c: Dictionary,id: String) -> bool:
 	var s := state(c)
 	var ids := Cases.account_inventory(c)
 	if Cases.account_uid(c).is_empty(): return false
-	if item(id).is_empty() or ids.has(id) or ids.size()>=MAX_ITEMS or int(s["stock"].get(id,0))<=0:
+	if item(id).is_empty() or ids.has(id) or ids.size()>=MAX_ITEMS:
 		return false
-	s["stock"][id] = int(s["stock"][id])-1
 	ids.append(id)
+	Supply.mark(s,Cases.account_uid(c),id)
 	return true
 
-# Promotional reward to an actual NPC inventory. Same stock constraint as
-# human gifts; neither a trade nor extra cash, and never creates an item.
-static func grant_npc_dm_drop(s: Dictionary,f: Dictionary,id: String) -> bool:
+# The same reward mints one NPC-owned item, with identical provenance rules.
+static func grant_npc_dm_drop(s: Dictionary,f: Dictionary,id: String,owner: String) -> bool:
 	var ids: Variant = f.get("ids",[])
-	if not ids is Array or item(id).is_empty() or ids.has(id) or ids.size()>=MAX_ITEMS or int(s["stock"].get(id,0))<=0:
+	if owner.is_empty() or not ids is Array or item(id).is_empty() or ids.has(id) or ids.size()>=MAX_ITEMS:
 		return false
-	s["stock"][id]=int(s["stock"][id])-1
 	ids.append(id)
+	Supply.mark(s,owner,id)
 	f["ids"]=ids
 	if not f.get("costs") is Dictionary: f["costs"]={}
 	f["costs"][id]=0
@@ -147,7 +142,8 @@ static func sell(c: Dictionary, id: String) -> bool:
 	var ids := Cases.account_inventory(c)
 	if Cases.account_uid(c).is_empty(): return false
 	var price := floori(float(price_in(s,id))*0.95)
-	if not ids.has(id) or not _return(s,id,price): return false
+	if not ids.has(id) or not Supply.has(s,Cases.account_uid(c),id) or not _return(s,id,price): return false
+	Supply.remove(s,Cases.account_uid(c),id)
 	if not c.get("pro_career") is Dictionary: c["pro_career"] = {}
 	var pro: Dictionary = c["pro_career"]
 	pro["balance"] = wallet(c)+price
@@ -217,6 +213,7 @@ static func _npc_buy(s: Dictionary,f: Dictionary,id: String,day: int,owner: Stri
 	f["spent_skin"] = int(f["spent_skin"])+price
 	f["value"] = int(f["value"])+price
 	ids.append(id)
+	Supply.mark(s,owner,id)
 	f["costs"][id] = price
 	_record(s,day,owner,id,price,true)
 	return true
@@ -224,7 +221,8 @@ static func _npc_buy(s: Dictionary,f: Dictionary,id: String,day: int,owner: Stri
 static func _npc_sell(s: Dictionary,f: Dictionary,id: String,day: int,owner: String) -> bool:
 	var ids: Array = f["ids"]
 	var price := floori(float(price_in(s,id))*0.95)
-	if not ids.has(id) or not _return(s,id,price): return false
+	if not ids.has(id) or not Supply.has(s,owner,id) or not _return(s,id,price): return false
+	Supply.remove(s,owner,id)
 	ids.erase(id)
 	f["costs"].erase(id)
 	if str(s["listings"].get(owner,{}).get("id",""))==id: s["listings"].erase(owner)
@@ -330,17 +328,17 @@ static func _tick(c: Dictionary,s: Dictionary,p: Dictionary,f: Dictionary,day: i
 	Traits.evolve(p,f,rng,day)
 	reserve = daily_cost*int(Traits.RESERVE.get(f["style"],28))
 	f["reserve"] = reserve
-	if int(f["balance"])<daily_cost*5 and not f["ids"].is_empty():
-		var lowest := str(f["ids"][0])
-		var lowest_price := sell_price(lowest,c)
+	if int(f["balance"])<daily_cost*5:
+		var lowest := ""
+		var lowest_price := 0
 		for raw in f["ids"]:
 			var key := str(raw)
+			if not Supply.has(s,owner,key): continue
 			var quote := sell_price(key,c)
-			if quote<lowest_price:
+			if lowest.is_empty() or quote<lowest_price:
 				lowest=key
 				lowest_price=quote
-		_npc_sell(s,f,lowest,day,owner)
-		return
+		if not lowest.is_empty() and _npc_sell(s,f,lowest,day,owner): return
 	if day>=int(f["goal_day"]):
 		var cost := int(f["goal_cost"])
 		if f["life_goal"]!="RESERVE" and int(f["balance"])>=reserve+cost and rng.randf()<0.60:
@@ -386,12 +384,10 @@ static func _reprice(s: Dictionary,day: int) -> void:
 	for row in Catalog.ITEMS:
 		var id := str(row["id"])
 		var base := int(row["price"])
-		var initial := 120 if base<2500 else (36 if base<15000 else (16 if base<60000 else 8))
 		var current := price_in(s,id)
-		var scarcity := clampf(1.0-float(s["stock"].get(id,initial))/float(initial),-1.0,1.0)
-		var flow := float(s["flow"].get(id,0))/float(initial)
-		var target := float(base)*clampf(1.0+scarcity*0.8,0.5,2.0)
-		var change := clampf((target/float(maxi(1,current))-1.0)*0.035+flow*0.12,-0.02,0.02)
+		# No phantom scarcity premium for an item that has never been traded.
+		var flow := float(s["flow"].get(id,0))
+		var change := clampf(flow*0.008,-0.02,0.02)
 		s["prices"][id] = clampi(roundi(float(current)*(1.0+change)),maxi(1,roundi(base*0.5)),base*3)
 		History.capture(s,id,day,int(s["prices"][id]))
 	s["flow"].clear()

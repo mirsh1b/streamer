@@ -6,6 +6,11 @@ const Injuries = preload("res://scripts/player_injuries.gd")
 # Form is temporary and independent of permanent attributes and role mastery.
 static func ensure(p: Dictionary, identity: String = "") -> Dictionary:
 	var state: Dictionary = p.get("condition", {}) if p.get("condition", {}) is Dictionary else {}
+	# Old careers had no persistent NPC debt. Never invent past sleep duration.
+	if not (state.get("sleep_debt_minutes") is int or state.get("sleep_debt_minutes") is float):
+		state["sleep_debt_minutes"]=0.0
+	if not (state.get("sleep_debt") is int or state.get("sleep_debt") is float):
+		state["sleep_debt"]=0.0
 	var history_valid := state.get("history",null) is Array
 	# Validate/migrate history once. Never rescan an unbounded lifetime diary
 	# on every NPC update; versioned rows are already normalized.
@@ -90,6 +95,22 @@ static func tilt_strength(p: Dictionary, day: int, continued: bool = false) -> f
 	var experience := clampf(float(p.get("matches",0))/1000.0,0.0,1.0)
 	var temperament := float(posmod((str(p.get("id",""))+"/tilt-temperament").hash(),101))/100.0
 	return clampf(0.35+(losses-3.0)*0.10+(100.0-consistency)*0.003+temperament*0.15-experience*0.15-float(state.get("recovery_wins",0))*0.25,0.05,1.0)
+
+# Eight hours of sleep per 24 hours; delayed sleep and missed sleep are
+# accounted separately. Both controllers use the same capped combat penalty.
+static func sync_awake(p: Dictionary, awake_minutes: int) -> void:
+	var s := ensure(p)
+	s["sleep_debt"]=clampf((float(s["sleep_debt_minutes"])+float(maxi(0,awake_minutes-960)))/60.0,0.0,12.0)
+
+static func settle_sleep_debt(p: Dictionary, minutes: int) -> void:
+	var s := ensure(p)
+	s["sleep_debt_minutes"]=clampf(float(s["sleep_debt_minutes"])+480.0-float(clampi(minutes,0,720)),0.0,720.0)
+	sync_awake(p,0)
+
+static func sync_npc_awake(p: Dictionary, at: int) -> void:
+	var s := ensure(p)
+	if not s.has("last_npc_wake_at"): return
+	sync_awake(p,maxi(0,at-int(s["last_npc_wake_at"])))
 
 static func sleep_penalty(state: Dictionary) -> float:
 	return clampf(float(state.get("sleep_debt",0.0)),0.0,12.0)
@@ -192,13 +213,18 @@ static func npc_sleep_target(p: Dictionary,day: int) -> int:
 	rng.seed = ("%s/sleep/%d" % [str(p.get("id","")),day]).hash()
 	return rng.randi_range(360,540)
 
-static func npc_sleep(p: Dictionary, day: int,actual_minutes: int=-1) -> Dictionary:
+static func npc_sleep(p: Dictionary, day: int,actual_minutes: int=-1,wake_at: int=-2147483648) -> Dictionary:
 	if str(p.get("id","you")) == "you": return ensure(p)
 	var s := ensure(p)
 	if int(s.get("last_npc_sleep_day",-2147483648)) >= day: return s
 	var minutes:=npc_sleep_target(p,day) if actual_minutes<0 else maxi(0,actual_minutes)
-	if minutes>0: update(p,"SLEEP",day,1.0,false,24,true,minutes)
+	if minutes>0:
+		update(p,"SLEEP",day,1.0,false,24,true,minutes)
+	settle_sleep_debt(p,minutes)
 	# A missed sleep window cannot be credited again by save/load.
+	# Keep the previous wake stamp if sleep was completely missed.
+	if minutes>0 and wake_at!=-2147483648: s["last_npc_wake_at"]=wake_at
+	elif wake_at!=-2147483648 and s.has("last_npc_wake_at"): sync_npc_awake(p,wake_at)
 	s["last_npc_sleep_day"]=day
 	return s
 

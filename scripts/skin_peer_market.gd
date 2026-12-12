@@ -1,4 +1,5 @@
 extends RefCounted
+const Supply = preload("res://scripts/skin_supply.gd")
 # Peer trading shares the career's actual inventories and cash. No stock or
 # treasury is touched by a private transfer. Only the day loop posts listings.
 const Catalog = preload("res://scripts/skin_catalog.gd")
@@ -74,6 +75,7 @@ static func _credit(c: Dictionary,s: Dictionary,id: String,delta: int) -> void:
 
 static func _remove(s: Dictionary,owner: String,id: String,received: int) -> void:
 	_ids(s,owner).erase(id)
+	Supply.remove(s,owner,id)
 	if owner=="you":
 		s["player_listings"].erase(id)
 		return
@@ -85,6 +87,7 @@ static func _remove(s: Dictionary,owner: String,id: String,received: int) -> voi
 
 static func _add(s: Dictionary,owner: String,id: String,paid: int) -> void:
 	_ids(s,owner).append(id)
+	Supply.mark(s,owner,id)
 	if owner=="you": return
 	var f: Dictionary = s["npc"][owner]
 	f["spent_skin"]=int(f["spent_skin"])+paid
@@ -105,7 +108,7 @@ static func _move(c: Dictionary,s: Dictionary,seller: String,buyer: String,id: S
 	if seller==buyer or amount<=0 or quote(s,id)<=0 or not _valid_account(c,s,seller) or not _valid_account(c,s,buyer): return false
 	var from_ids := _ids(s,seller)
 	var to_ids := _ids(s,buyer)
-	if not from_ids.has(id) or to_ids.has(id) or to_ids.size()>=MAX_ITEMS or free_cash(c,s,buyer)<amount: return false
+	if not Supply.has(s,seller,id) or not from_ids.has(id) or to_ids.has(id) or to_ids.size()>=MAX_ITEMS or free_cash(c,s,buyer)<amount: return false
 	_credit(c,s,buyer,-amount)
 	_credit(c,s,seller,amount)
 	_remove(s,seller,id,amount)
@@ -115,19 +118,20 @@ static func _move(c: Dictionary,s: Dictionary,seller: String,buyer: String,id: S
 
 static func listing_valid(s: Dictionary,owner: String,l: Dictionary,day: int) -> bool:
 	var f: Dictionary = s.get("npc",{}).get(owner,{})
-	return not f.is_empty() and day<int(l.get("expires",0)) and str(l.get("id","")) in f.get("ids",[])
+	return not f.is_empty() and Supply.has(s,owner,str(l.get("id",""))) and day<int(l.get("expires",0)) and str(l.get("id","")) in f.get("ids",[])
 
 static func publish(s: Dictionary,p: Dictionary,f: Dictionary,day: int,rng: RandomNumberGenerator,force: bool = false) -> void:
 	var owner := str(p["id"])
-	if f["ids"].is_empty() or s["listings"].has(owner): return
+	var tradable: Array=f["ids"].filter(func(id): return Supply.has(s,owner,str(id)))
+	if tradable.is_empty() or s["listings"].has(owner): return
 	var urgent := int(f["balance"])<int(f.get("reserve",0))
 	var style := str(f["style"])
 	var chance := 0.48 if style=="TRADER" else (0.25 if style=="SPENDER" else (0.10 if style=="COLLECTOR" else 0.15))
 	if not force and not urgent and rng.randf()>=chance: return
-	var key := str(f["ids"][rng.randi_range(0,f["ids"].size()-1)])
+	var key := str(tradable[rng.randi_range(0,tradable.size()-1)])
 	if style=="TRADER":
 		var gain := -1.0
-		for raw in f["ids"]:
+		for raw in tradable:
 			var id := str(raw)
 			var current := quote(s,id)
 			var ratio := float(current)/maxf(1.0,float(f.get("costs",{}).get(id,current)))
@@ -137,8 +141,8 @@ static func publish(s: Dictionary,p: Dictionary,f: Dictionary,day: int,rng: Rand
 		if not urgent and not force and gain<1.035 and rng.randf()<0.8: return
 	# Prefer rotating non-favourite items, rather than liquidating the loadout.
 	if style!="TRADER" and not urgent and force:
-		for i in range(mini(4,f["ids"].size())):
-			var candidate := str(f["ids"][rng.randi_range(0,f["ids"].size()-1)])
+		for i in range(mini(4,tradable.size())):
+			var candidate := str(tradable[rng.randi_range(0,tradable.size()-1)])
 			if str(_meta(candidate).get("kind",""))!=str(f["favorite"]):
 				key=candidate
 				break
@@ -209,7 +213,7 @@ static func player_listing_valid(s: Dictionary,id: String,day: int) -> bool:
 	var raw: Variant = s.get("player_listings",{}).get(id,{})
 	if not raw is Dictionary: return false
 	var l: Dictionary = raw
-	return int(l.get("price",0))>0 and day<int(l.get("expires",0)) and id in s.get("own",[])
+	return Supply.has(s,"you",id) and int(l.get("price",0))>0 and day<int(l.get("expires",0)) and id in s.get("own",[])
 
 static func player_listing(c: Dictionary,id: String) -> Dictionary:
 	if not _main(c): return {}
@@ -257,7 +261,7 @@ static func post_player_listing(c: Dictionary,id: String,amount: int) -> bool:
 	if not _main(c): return false
 	var s: Dictionary = c.get("skin_market",{})
 	var market_price := quote(s,id)
-	if market_price<=0 or not id in s.get("own",[]) or amount<maxi(1,ceili(float(market_price)*0.95)) or amount>floori(float(market_price)*1.5): return false
+	if not Supply.has(s,"you",id) or market_price<=0 or not id in s.get("own",[]) or amount<maxi(1,ceili(float(market_price)*0.95)) or amount>floori(float(market_price)*1.5): return false
 	var day := int(c.get("day",1))
 	var current := player_listing(c,id)
 	if not current.is_empty(): return false
@@ -309,7 +313,7 @@ static func swap_quote(c: Dictionary,owner: String,id: String) -> Dictionary:
 	if q.is_empty() or str(q["id"])!=id: return {}
 	var f: Dictionary = s["npc"][owner]
 	var want := str(f.get("wish",""))
-	if want.is_empty() or want==id or not want in s.get("own",[]) or want in f["ids"] or id in s.get("own",[]): return {}
+	if want.is_empty() or want==id or not Supply.has(s,"you",want) or not want in s.get("own",[]) or want in f["ids"] or id in s.get("own",[]): return {}
 	var a := quote(s,id)
 	var b := quote(s,want)
 	if a<=0 or b<=0 or a>2*b or b>2*a: return {}
@@ -356,7 +360,7 @@ static func daily_offer(c: Dictionary,s: Dictionary,active: Dictionary,day: int)
 		var l: Dictionary = s["listings"].get(owner,{})
 		var want := str(f.get("wish",""))
 		var offer := {"owner":owner,"name":str(active[owner].get("name",owner)),"expires":day+7,"created":day}
-		if not want.is_empty() and want in s["own"] and not want in f["ids"]:
+		if not want.is_empty() and Supply.has(s,"you",want) and want in s["own"] and not want in f["ids"]:
 			if listing_valid(s,owner,l,day):
 				var q := swap_quote(c,owner,str(l["id"]))
 				if not q.is_empty():
@@ -389,7 +393,7 @@ static func friend_offer(c: Dictionary) -> Dictionary:
 			if q.is_empty() or str(q["id"])!=id or id in s["own"]: return {}
 			out["amount"]=int(q["minimum"])
 		"BUY":
-			if not id in s["own"] or id in f["ids"] or str(f.get("wish",""))!=id or f["ids"].size()>=MAX_ITEMS or free_cash(c,s,owner)<quote(s,id): return {}
+			if not Supply.has(s,"you",id) or not id in s["own"] or id in f["ids"] or str(f.get("wish",""))!=id or f["ids"].size()>=MAX_ITEMS or free_cash(c,s,owner)<quote(s,id): return {}
 			out["amount"]=quote(s,id)
 		"SWAP":
 			var q := swap_quote(c,owner,id)

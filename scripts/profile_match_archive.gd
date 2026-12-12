@@ -5,6 +5,7 @@ const BackgroundReceipt = preload("res://scripts/identity_background_receipt.gd"
 const ColdArchive = preload("res://scripts/cold_match_archive.gd")
 
 const Snapshot = preload("res://scripts/news_event_snapshot.gd")
+const StatRepair = preload("res://scripts/combat_stat_reconciliation.gd")
 const MAX_UNREFERENCED := 256
 const SETTLED_ELO_FIELDS := ["elo_before","elo_after","elo_delta_actual"]
 
@@ -108,6 +109,8 @@ static func record(c: Dictionary,result: Dictionary,day: int,end_minute: int=-1)
 			card["started_at"]=int(started)
 	var order := Snapshot.round_order(result)
 	if not order.is_empty(): card["round_order"]=order
+	var side_stats := StatRepair.side_counts(result)
+	if not side_stats.is_empty(): card["side_stats"]=side_stats
 	# end_minute may cross midnight; retain the absolute game minute.
 	if day>0 and end_minute>=0: card["finished_at"] = (day-1)*1440+end_minute
 	# Add only public numeric statistics from the actual engine.

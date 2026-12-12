@@ -1065,29 +1065,36 @@ static func mark_activity_end(p: Dictionary,at: int) -> void:
 	var s:=ledger(p)
 	s["last_end"]=maxi(int(s.get("last_end",LifeTime.NONE)),at)
 
-static func break_recovery(p: Dictionary, day: int, minute: int) -> float:
-	var s := ledger(p)
-	var raw_end = s.get("last_end",-1)
-	if not (raw_end is int or raw_end is float) or not is_finite(float(raw_end)):
-		return 0.0
+static func _break_minutes(p: Dictionary, day: int, minute: int) -> int:
+	var raw_end: Variant = ledger(p).get("last_end",-1)
+	if not (raw_end is int or raw_end is float) or not is_finite(float(raw_end)): return 0
 	var ended := int(raw_end)
 	var now := (day-1)*1440+minute
-	if ended<0 or now<=ended:
-		return 0.0
-	if floori(float(ended)/1440.0)+1<day and int(Form.ensure(p).get("last_npc_sleep_day",-1))>=day:
-		return 0.0
-	return minf(10.0,float(now-ended)*0.12)
+	if ended<0 or now<=ended: return 0
+	var condition := Form.ensure(p)
+	if condition.has("last_npc_wake_at"):
+		if ended<=int(condition["last_npc_wake_at"]): return 0
+	elif floori(float(ended)/1440.0)+1<day and int(condition.get("last_npc_sleep_day",-1))>=day:
+		return 0
+	return clampi(now-ended,0,240)
+
+static func break_recovery(p: Dictionary, day: int, minute: int) -> float:
+	var duration := _break_minutes(p,day,minute)
+	if duration<=0: return 0.0
+	var condition := Form.ensure(p)
+	return maxf(0.0,float(condition["fatigue"])-Form.rest_fatigue(condition,duration))
 
 static func available_fatigue(p: Dictionary, day: int, minute: int) -> float:
 	var condition := Form.ensure(p)
-	return maxf(Form.minimum_fatigue(Form.strain(condition)),float(condition["fatigue"])-break_recovery(p,day,minute))
+	var duration := _break_minutes(p,day,minute)
+	return Form.rest_fatigue(condition,duration) if duration>0 else float(condition["fatigue"])
 
 static func recover_break(p: Dictionary, day: int, minute: int) -> void:
-	var s := ledger(p)
-	var recovery := break_recovery(p,day,minute)
-	if recovery>0.0:
-		Form.ensure(p)["fatigue"] = snappedf(available_fatigue(p,day,minute),0.1)
-		s.erase("last_end")
+	Form.sync_npc_awake(p,(day-1)*1440+minute)
+	var duration := _break_minutes(p,day,minute)
+	if duration>0:
+		Form.update(p,"REST",day,1.0,false,24,true,480,duration)
+		ledger(p).erase("last_end")
 
 static func record(p: Dictionary, day: int, minute: int, background: bool = false) -> void:
 	var s := ledger(p)

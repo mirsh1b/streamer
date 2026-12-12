@@ -187,8 +187,36 @@ func load_career() -> Dictionary:
 			push_error("Cannot locate protected original checkpoint after combat migration: "+save_path)
 			return {}
 		backup_source=original
+	# One protected upgrade per career; never rewrite unopened slots or
+	# touch a checkpoint that failed validation. Read the old combat backup
+	# only when the current aggregate actually needs historical evidence.
+	var upgrade_pending := int(parsed.get("earned_world_upgrade_v1",0))<1
+	if upgrade_pending and not _backup_before_migration(save_path,".pre_earned_world_v1.bak",backup_source,source_digest):
+		push_error("Cannot protect original career before market and stats migration: "+save_path)
+		return {}
 	var restored := _with_defaults(parsed)
 	if restored.is_empty(): return {}
+	if upgrade_pending:
+		var stat_repair := _dependency("res://scripts/combat_stat_reconciliation.gd")
+		var supply := _dependency("res://scripts/skin_supply.gd")
+		if stat_repair==null or supply==null: return {}
+		var prior: Dictionary={}
+		if bool(stat_repair.call("needs_evidence",restored)):
+			prior=_read(save_path+".pre_combat_history_v1.bak")
+		stat_repair.call("reconcile",restored,prior)
+		prior.clear()
+		if restored.get("skin_market") is Dictionary: supply.call("ensure",restored["skin_market"])
+		# Preserve existing fatigue, form and player awake penalty. Unknown
+		# historical NPC sleep debt starts neutral rather than being fabricated.
+		var people: Array=restored.get("faceit_players",[]).duplicate()
+		people.append(restored)
+		for person in people:
+			if not person is Dictionary: continue
+			if not person.get("condition") is Dictionary: person["condition"]={}
+			var condition: Dictionary=person["condition"]
+			if not condition.has("sleep_debt_minutes"): condition["sleep_debt_minutes"]=0.0
+			if not condition.has("sleep_debt"): condition["sleep_debt"]=0.0
+		restored["earned_world_upgrade_v1"]=1
 	# Restore only missing, independently proven DARKNET indexes. Keep the
 	# exact original checkpoint before modifying the normalized career.
 	var index_repair := _dependency("res://scripts/darknet_index_repair.gd")
@@ -219,6 +247,10 @@ func load_career() -> Dictionary:
 			if not save_career(restored):
 				push_error("FACEIT result recovery could not be committed; original save retained.")
 				return {}
+			upgrade_pending=false
+	if upgrade_pending and not save_career(restored):
+		push_error("Market and stats migration could not be committed; original save retained.")
+		return {}
 	# Do this even if the current catalog needs no migration. Never clean up
 	# while the career is unreadable, normalization failed or only a recovery
 	# source is available. The original source may still be needed above.

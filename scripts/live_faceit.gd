@@ -368,10 +368,22 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 		if not controller_match:
 			for person in assembled["ours"]:
 				var snapshot := World.live_snapshot(person)
+				var condition: Dictionary=snapshot.get("condition",{})
+				var owner: Dictionary=by_id.get(Accounts.owner_id(str(person["id"])),{})
+				var live_condition: Dictionary=owner.get("condition",{})
+				if live_condition.has("last_npc_wake_at"):
+					condition["sleep_debt"]=clampf((float(live_condition.get("sleep_debt_minutes",0.0))+float(maxi(0,absolute-int(live_condition["last_npc_wake_at"])-960)))/60.0,0.0,12.0)
+					snapshot["condition"]=condition
 				snapshot["potential_account_buyer"]=World.potential_account_buyer(person)
 				ours.append(snapshot)
 			for person in assembled["theirs"]:
 				var snapshot := World.live_snapshot(person)
+				var condition: Dictionary=snapshot.get("condition",{})
+				var owner: Dictionary=by_id.get(Accounts.owner_id(str(person["id"])),{})
+				var live_condition: Dictionary=owner.get("condition",{})
+				if live_condition.has("last_npc_wake_at"):
+					condition["sleep_debt"]=clampf((float(live_condition.get("sleep_debt_minutes",0.0))+float(maxi(0,absolute-int(live_condition["last_npc_wake_at"])-960)))/60.0,0.0,12.0)
+					snapshot["condition"]=condition
 				snapshot["potential_account_buyer"]=World.potential_account_buyer(person)
 				theirs.append(snapshot)
 		var player_lobby: Dictionary={}

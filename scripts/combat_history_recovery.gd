@@ -1,6 +1,7 @@
 extends RefCounted
 
 const MatchFormat = preload("res://scripts/match_score_rules.gd")
+const StatRepair = preload("res://scripts/combat_stat_reconciliation.gd")
 const CareerStats = preload("res://scripts/career_stats.gd")
 const ProfileArchive = preload("res://scripts/profile_match_archive.gd")
 const FaceitRules = preload("res://scripts/faceit_rules.gd")
@@ -295,12 +296,14 @@ static func _card_participant(card: Dictionary, participant_id: String) -> Dicti
 static func _enrich_entry(source: Dictionary, card: Dictionary, participant_id: String) -> Dictionary:
 	var entry := source.duplicate(true)
 	var participant := _card_participant(card, participant_id)
-	for key in ["kills", "deaths", "assists", "damage", "headshots", "multi", "kas", "rating", "role", "team", "elo_before", "elo_after", "elo_delta_actual"]:
+	for key in ["kills", "deaths", "assists", "damage", "headshots", "multi", "kas", "rating", "role", "team", "elo_before", "elo_after", "elo_delta_actual", "rating_model_version"]:
 		if not entry.has(key) and participant.has(key):
 			entry[key] = participant[key]
-	for key in ["map", "day", "overtime_rules_version"]:
+	for key in ["map", "day", "overtime_rules_version", "rating_model_version"]:
 		if not entry.has(key) and card.has(key):
 			entry[key] = card[key]
+	if not entry.has("side_stats") and card.get("side_stats") is Dictionary:
+		entry["side_stats"]=StatRepair.for_team(card["side_stats"],int(participant.get("team",-1)))
 	if not entry.has("rounds"):
 		entry["rounds"] = _round_count(card)
 	if not entry.has("score"):
@@ -497,6 +500,9 @@ static func _subtract_bucket(bucket: Dictionary, entry: Dictionary, card: Dictio
 	for key in amounts:
 		if bucket.has(key):
 			bucket[key] = maxi(0, int(bucket[key]) - int(amounts[key]))
+	StatRepair.subtract_rating(bucket,entry)
+	if StatRepair.valid_side_counts(entry.get("side_stats",{}),rounds,round_wins):
+		StatRepair.subtract_sides(bucket,entry["side_stats"])
 	if bucket.has("rating_sum") and _valid_number(entry.get("rating")):
 		bucket["rating_sum"] = maxf(0.0, float(bucket["rating_sum"]) - float(entry["rating"]))
 	if bucket.get("format_records", {}) is Dictionary:
@@ -539,6 +545,10 @@ static func _rollback_record(record: Dictionary, bad_ids: Dictionary, cards: Dic
 	for match_id in found.keys():
 		var card: Dictionary = cards.get(match_id, {}) if cards.get(match_id, {}) is Dictionary else {}
 		var entry := _enrich_entry(found[match_id], card, participant_id)
+		var last: Variant=record.get("last_match",{})
+		if participant_id=="you" and last is Dictionary and str(last.get("profile_match_id",""))==str(match_id):
+			var exact := StatRepair.side_counts(last)
+			if not exact.is_empty(): entry["side_stats"]=exact
 		enriched[match_id] = entry
 		candidates.append(entry)
 

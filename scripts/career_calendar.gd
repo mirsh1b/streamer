@@ -236,7 +236,7 @@ static func complete_rest(c: Dictionary, minutes: int = REST_MINUTES) -> void:
 
 static func sync_sleep_debt(c: Dictionary) -> void:
 	var awake := int(state(c)["awake_minutes"])
-	Form.ensure(c)["sleep_debt"] = clampf(float(awake-960)/60.0,0.0,12.0)
+	Form.sync_awake(c,awake)
 
 static func complete_sleep(c: Dictionary, minutes: int) -> void:
 	var slept := clampi(minutes, 0, 720)
@@ -246,6 +246,9 @@ static func complete_sleep(c: Dictionary, minutes: int) -> void:
 		return
 	add_energy(c, roundi(float(slept) * 100.0 / 480.0))
 	Form.update(c, "SLEEP", int(c.get("day", 1)), 1.0, false, 24, false, slept)
+	# Short naps still restore fatigue, but only a real night's sleep closes
+	# the daily sleep requirement. Do not count a new day for every nap.
+	if slept>=MIN_SLEEP_MINUTES: Form.settle_sleep_debt(c,slept)
 	if slept >= MIN_SLEEP_MINUTES:
 		s["matches_since_break"] = 0
 		s["awake_minutes"] = 0

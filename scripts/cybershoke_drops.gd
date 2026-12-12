@@ -30,7 +30,9 @@ static func state(c: Dictionary,s: Dictionary) -> Dictionary:
 	return _state(s,"elite_drops","elite-gift-v1/"+str(c.get("player_name",""))+"/"+str(c.get("career_id","")))
 
 static func npc_state(c: Dictionary,p: Dictionary,f: Dictionary) -> Dictionary:
-	return _state(f,"dm_elite_drops","elite-gift-npc-v1/"+str(p.get("id",""))+"/"+str(c.get("career_id","")))
+	var d := _state(f,"dm_elite_drops","elite-gift-npc-v1/"+str(p.get("id",""))+"/"+str(c.get("career_id","")))
+	d["owner"]=str(p.get("id",""))
+	return d
 
 # Stable attempt identity, independent of UI, wall-clock time, reloads or
 # disconnecting. Every failed attempt is consumed just like a successful one.
@@ -59,9 +61,9 @@ static func _candidate(s: Dictionary,own: Array,d: Dictionary,quality: String) -
 	var candidates: Array = []
 	for item in Catalog.ITEMS:
 		var id := str(item["id"])
-		# Never substitute a more valuable item when a cheaper tier is sold out.
+		# Minted rewards do not depend on exchange inventory.
 		# Both catalogue and live price must fit the reward's economic ceiling.
-		if not own.has(id) and int(s["stock"].get(id,0))>0 and eligible_price(quality,int(item["price"])) and eligible_price(quality,Market.price_in(s,id)):
+		if not own.has(id) and eligible_price(quality,int(item["price"])) and eligible_price(quality,Market.price_in(s,id)):
 			candidates.append(id)
 	if candidates.is_empty():
 		return ""
@@ -95,7 +97,7 @@ static func credit(c: Dictionary,s: Dictionary,start: int,end: int,map_name: Str
 static func award_npc(c: Dictionary,f: Dictionary,d: Dictionary,quality: String,at: int) -> bool:
 	var s := Market.state(c)
 	var id := _candidate(s,Market.clean(f.get("ids",[])),d,quality)
-	if id.is_empty() or not Market.grant_npc_dm_drop(s,f,id): return false
+	if id.is_empty() or not Market.grant_npc_dm_drop(s,f,id,str(d.get("owner",""))): return false
 	d["awards"]=int(d["awards"])+1
 	d["cooldown_until"]=at+COOLDOWN_MINUTES
 	return true

@@ -1,6 +1,7 @@
 extends RefCounted
 const RatingModel = preload("res://scripts/match_rating.gd")
 const RatingV2 = preload("res://scripts/match_rating_v2.gd")
+const StatRepair = preload("res://scripts/combat_stat_reconciliation.gd")
 const MatchFormat = preload("res://scripts/match_score_rules.gd")
 
 const GameData = preload("res://scripts/game_data.gd")
@@ -36,6 +37,10 @@ static func ratio(n: float, d: float) -> String:
 
 static func percent(n: float, d: float) -> String:
 	return "%.1f%%" % (100.0 * n / d) if d > 0 else "—"
+
+static func side_percent(bucket: Dictionary,side: String) -> String:
+	if not StatRepair.side_consistent(bucket): return "—"
+	return percent(float(bucket.get(side+"_wins",0)),float(bucket.get(side+"_rounds",0)))
 
 
 static func _valid_role_counter(value: Variant) -> bool:
@@ -264,6 +269,8 @@ static func record(career: Dictionary, result: Dictionary, recorded_day: int = -
 	var archive: Array = career.get("match_archive", [])
 	archive.append({"day": recorded_day if recorded_day > 0 else int(career.get("day",1)), "number": int(career["matches"]), "map": map_name, "role": personal["role"], "form": personal.get("form",55.0), "fatigue": personal.get("fatigue",0.0), "opponent": result["opponent"], "won": result["won"], "score": "%d:%d" % [int(result["our_score"]), int(result["enemy_score"])], "elo": int(career["elo"]), "delta": int(result["elo_delta"]), "kills": personal["kills"], "deaths": personal["deaths"], "assists": personal["assists"], "rating": personal["rating"], "adr": float(personal["damage"]) / maxf(1.0, float(result["rounds"].size()))})
 	RatingV2.copy_evidence(archive[-1],personal)
+	var side_stats := StatRepair.side_counts(result)
+	if not side_stats.is_empty(): archive[-1]["side_stats"]=side_stats
 	if RatingV2.version_of(personal)==RatingV2.CURRENT:
 		for field in ["damage","kas","rounds"]: archive[-1][field]=personal[field]
 	archive[-1]["overtime_rules_version"]=MatchFormat.version_of(result)

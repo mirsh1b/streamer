@@ -1,4 +1,5 @@
 extends RefCounted
+const Supply = preload("res://scripts/skin_supply.gd")
 # Fictional career-only cases. A draw is settled once, before cosmetic animation.
 const Catalog = preload("res://scripts/skin_catalog.gd")
 const History = preload("res://scripts/skin_market_history.gd")
@@ -153,6 +154,7 @@ static func _roll(index: int,rng: RandomNumberGenerator) -> Dictionary:
 
 static func _settle(s: Dictionary,ids: Array,index: int,cost: int,rng: RandomNumberGenerator,day: int,owner: String) -> Dictionary:
 	if ids.size()>=MAX_ITEMS or cost<=0 or index<0 or index>=3: return {}
+	Supply.ensure(s)
 	# Check every possible duplicate payout before drawing. Never reject a
 	# rare result selectively after rolling when the exchange is low on cash.
 	_prepare()
@@ -175,7 +177,9 @@ static func _settle(s: Dictionary,ids: Array,index: int,cost: int,rng: RandomNum
 		# sold to the exchange at the usual fee, never deleted or rerolled.
 		s["stock"][id]=int(s["stock"].get(id,0))+1
 		s["flow"][id]=int(s["flow"].get(id,0))-1
-	else: ids.append(id)
+	else:
+		ids.append(id)
+		Supply.mark(s,owner,id)
 	out.merge({"case":index,"cost":cost,"payout":payout,"duplicate":duplicate,"day":day,"owner":owner,"value":quote(s,id)})
 	return out
 

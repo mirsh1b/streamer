@@ -812,7 +812,7 @@ static func advance_personal(c: Dictionary,day: int,minute: int,excluded: Array=
 		var minutes:=mini(Form.npc_sleep_target(p,day),maxi(0,at-start))
 		if busy.has(id) or Activity.dm_busy(c,id,day,minute) or Activity.aim_busy(p,day,minute): minutes=0
 		ledger["sleep_plan_end"]=at
-		Form.npc_sleep(p,day,minutes)
+		Form.npc_sleep(p,day,minutes,at)
 		if minutes>0: Activity.LifeTime.reserve(p,day,minute-minutes,minutes,"SLEEPING")
 		if tree!=null and Time.get_ticks_usec()-started>=8000:
 			await tree.process_frame

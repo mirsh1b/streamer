@@ -3,6 +3,8 @@ const SharedUI = preload("res://scripts/interface_ui.gd")
 const WorkspaceArt = preload("res://scripts/ui_workspace_art.gd")
 const Motion = preload("res://scripts/ui_motion.gd")
 const Market = preload("res://scripts/skin_market.gd")
+const Supply = preload("res://scripts/skin_supply.gd")
+const SupplyCases = preload("res://scripts/skin_cases.gd")
 const Catalog = preload("res://scripts/skin_catalog.gd")
 const Peer = preload("res://scripts/skin_peer_market.gd")
 const History = preload("res://scripts/skin_market_history.gd")
@@ -563,7 +565,11 @@ func refresh() -> void:
 	var shown: Array = ids
 	if market_view=="market":
 		shown = []
-		for row in Catalog.ITEMS: shown.append(str(row["id"]))
+		var listed := {}
+		for lot in Peer.listings(ui.career): listed[str(lot["id"])]=true
+		for row in Catalog.ITEMS:
+			var key := str(row["id"])
+			if Market.stock(ui.career,key)>0 or listed.has(key): shown.append(key)
 	var needle := query.text.to_lower()
 	var filtered: Array = filter_items(shown,needle)
 	var kind := str(KINDS[category_picker.selected])
@@ -610,7 +616,8 @@ func refresh() -> void:
 		grid.add_child(_tile(id,int(quotes[id]),ids))
 	_fit_grid.call_deferred()
 	_show_item(ids)
-	if filtered.is_empty(): _empty_peer("Ничего не найдено. Измени запрос или сбрось фильтры.")
+	if filtered.is_empty():
+		_empty_peer("Пока нет доступных лотов. Скины появятся после открытия кейсов, дропов CYBERSHOKE и продаж игроками." if market_view=="market" and shown.is_empty() else "Ничего не найдено. Измени запрос или сбрось фильтры.")
 	_remember()
 
 func _fit_grid() -> void:
@@ -623,8 +630,8 @@ func _fit_grid() -> void:
 	page_grid.columns=clampi(floori((available+TILE_GAP)/float(TILE_WIDTH+TILE_GAP)),1,7)
 
 func _update_section() -> void:
-	var titles := {"market":"Каталог предметов","inventory":"Коллекция","peer":"Лоты игроков","offers":"Входящие предложения","history":"История операций","my_listings":"Мои объявления","cases":"Кейсы и коллекции"}
-	var descriptions := {"market":"Рыночные цены · выбери предмет для подробностей","inventory":"Управляй коллекцией и выставляй предметы на продажу","peer":"Сравни цены, договаривайся с продавцами","offers":"Личные предложения от знакомых игроков","history":"Последние операции с предметами и игровыми деньгами","my_listings":"Активные лоты, срок действия и спрос","cases":"Игровые предметы · случайный результат"}
+	var titles := {"market":"Торговая площадка","inventory":"Коллекция","peer":"Лоты игроков","offers":"Входящие предложения","history":"История операций","my_listings":"Мои объявления","cases":"Кейсы и коллекции"}
+	var descriptions := {"market":"Только реальные лоты · кейсы и дропы CYBERSHOKE","inventory":"Управляй коллекцией и выставляй предметы на продажу","peer":"Сравни цены, договаривайся с продавцами","offers":"Личные предложения от знакомых игроков","history":"Последние операции с предметами и игровыми деньгами","my_listings":"Активные лоты, срок действия и спрос","cases":"Игровые предметы · случайный результат"}
 	section_title.text=str(titles.get(market_view,""))
 	section_detail.text=str(descriptions.get(market_view,""))
 	if market_view=="inventory" and str(person.get("id",""))!="you":
@@ -724,6 +731,9 @@ func _show_item(ids: Array) -> void:
 		action.custom_minimum_size.y=38
 		_style_market_action(action,true,7,7)
 		action.disabled=market_view=="market" and (ids.has(id) or Market.wallet(ui.career)<price or Market.stock(ui.career,id)<=0)
+		if market_view=="inventory" and not Supply.has(ui.career.get("skin_market",{}),SupplyCases.account_uid(ui.career),id):
+			action.disabled=true
+			action.tooltip_text="Старый предмет без подтверждённого происхождения; остаётся в коллекции."
 		action.pressed.connect(_confirm.bind(id))
 		inspector_footer.add_child(action)
 		if market_view=="inventory":
@@ -733,6 +743,8 @@ func _show_item(ids: Array) -> void:
 			listing_button.name="SkinMarketListAction"
 			listing_button.text="Выставить на продажу" if lot.is_empty() else "Снять лот · $%d"%int(lot["price"])
 			listing_button.custom_minimum_size.y=34
+			listing_button.disabled=not Supply.has(ui.career.get("skin_market",{}),SupplyCases.account_uid(ui.career),id)
+			if listing_button.disabled: listing_button.tooltip_text="Можно продавать только скины из кейсов и дропов."
 			if lot.is_empty(): listing_button.pressed.connect(_open_listing.bind(id))
 			else: listing_button.pressed.connect(_cancel_listing.bind(id))
 			inspector_footer.add_child(listing_button)
