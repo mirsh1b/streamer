@@ -108,6 +108,12 @@ static func repair_lineup(team: Array) -> void:
 # The human may explicitly choose a different role at the next fixture.
 static func stable_plan(team: Array,record: Dictionary,human_role: String="") -> Dictionary:
 	if team.is_empty() or team.size()>5: return {}
+	var ids: Dictionary={}
+	for p in team:
+		if not p is Dictionary: return {}
+		var id:=str(p.get("id",""))
+		if id.is_empty() or ids.has(id): return {}
+		ids[id]=true
 	var previous: Dictionary=record.get("role_plan_v1",{}) if record.get("role_plan_v1") is Dictionary else {}
 	var locked: Dictionary={}
 	var used: Dictionary={}
@@ -135,3 +141,53 @@ static func apply_plan(team: Array,plan: Dictionary) -> void:
 	for p in team:
 		var role:=str(plan.get(str(p.get("id","")),""))
 		if role in Roles.ROLES: p["role"]=role
+
+# Pure scoring for a temporary replacement. General skill cannot compensate
+# for a completely untrained specialty; form only breaks closer contests.
+static func cover_score(p: Dictionary,role: String,contract: String="",form: float=1.0) -> float:
+	var value:=Allocation.role_score(p,role)+clampf(form,0.5,1.5)*8.0
+	if preferred(p)==role: value+=25.0
+	elif qualified(p,role): value+=12.0
+	if contract==role: value+=10.0
+	return value
+
+# Exact maximum-cardinality, maximum-score cover of the missing positions.
+# At most 32 states per reserve; incumbents are not shuffled to fill a vacancy.
+# Each reserve can occupy exactly one role. Inputs and contracts are immutable.
+static func select_cover(candidates: Array,missing: Array) -> Array:
+	if missing.is_empty() or missing.size()>5: return []
+	var seen_roles: Dictionary={}
+	for role in missing:
+		if not role in Roles.ROLES or seen_roles.has(role): return []
+		seen_roles[role]=true
+	var states: Dictionary={0:{"score":0.0,"picks":[]}}
+	var seen: Dictionary={}
+	for row in candidates:
+		var p: Dictionary=row.get("person",{})
+		var id:=str(p.get("id",""))
+		if id.is_empty() or seen.has(id): continue
+		seen[id]=true
+		var values: Array[float]=[]
+		for role in missing:
+			values.append(cover_score(p,role,str(row.get("contract","")),float(row.get("form",1.0))))
+		var next:=states.duplicate()
+		for mask in range(1<<missing.size()):
+			if not states.has(mask): continue
+			var state: Dictionary=states[mask]
+			for r in range(missing.size()):
+				var bit:=1<<r
+				if (mask&bit)!=0: continue
+				var target:=mask|bit
+				var score:=float(state["score"])+values[r]
+				if not next.has(target) or score>float(next[target]["score"]):
+					var picks: Array=state["picks"].duplicate()
+					picks.append({"person":p,"role":missing[r]})
+					next[target]={"score":score,"picks":picks}
+		states=next
+	var best: Dictionary=states[0]
+	for mask in range(1<<missing.size()):
+		if not states.has(mask): continue
+		var candidate: Dictionary=states[mask]
+		if candidate["picks"].size()>best["picks"].size() or (candidate["picks"].size()==best["picks"].size() and float(candidate["score"])>float(best["score"])):
+			best=candidate
+	return best["picks"]

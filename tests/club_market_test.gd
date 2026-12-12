@@ -24,6 +24,7 @@ func _initialize() -> void:
 		var starters:=Market.lineup(c,tag,false)
 		assert(starters.size()==5 and ClubRoles.unique(starters))
 	_check_spirit_roles(c,s)
+	_check_reserve_cover()
 	var pol := Market.club(c,"POL")
 	var balance := int(pol["cash"])
 	var payroll := Market.wage_bill(c,"POL")
@@ -170,3 +171,19 @@ func _audit_transfers() -> void:
 					assert(not occupied.has(deal["id"]),"Duplicate roster membership")
 					occupied[deal["id"]]=true
 				assert(Market.lineup(c,tag,false).size()==5)
+
+# Pure roster-selection fixture; no games, Elo changes or random outcomes.
+func _check_reserve_cover() -> void:
+	var awp: Dictionary={"id":"reserve_a","preferred_role":"AWP","skill":70.0,"role_skills":{"AWP":83.0,"IGL":40.0},"role_matches":{}}
+	var igl: Dictionary={"id":"reserve_b","preferred_role":"IGL","skill":65.0,"role_skills":{"AWP":45.0,"IGL":78.0},"role_matches":{}}
+	var generic: Dictionary={"id":"reserve_c","preferred_role":"RIFLER","skill":85.0,"role_skills":{"AWP":60.0,"IGL":60.0},"role_matches":{}}
+	var candidates: Array=[{"person":generic},{"person":igl},{"person":awp}]
+	var before:=candidates.duplicate(true)
+	var picks:=ClubRoles.select_cover(candidates,["AWP","IGL"])
+	assert(picks.size()==2)
+	var roles: Dictionary={}
+	for pick in picks: roles[pick["role"]]=pick["person"]["id"]
+	assert(roles=={"AWP":"reserve_a","IGL":"reserve_b"})
+	assert(candidates==before)
+	assert(ClubRoles.select_cover([{"person":awp}],["AWP","IGL"]).size()==1)
+	assert(ClubRoles.select_cover([{"person":awp},{"person":awp}],["AWP","IGL"]).size()==1)

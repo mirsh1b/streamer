@@ -399,15 +399,24 @@ static func _medical_cover(c: Dictionary, tag: String) -> Array:
 	var index := _profile_index(c)
 	var assigned := {}
 	var deficits := {}
+	var gaps: Dictionary={}
 	var tags := clubs.keys()
 	tags.sort()
 	for club_tag in tags:
 		var healthy := 0
+		var covered: Dictionary={}
 		for d in clubs[club_tag].get("roster",[]):
 			var id := str(d["id"])
 			assigned[id] = true
-			if index.has(id) and not _ac_excluded(index[id]) and not Injuries.blocked(index[id],day): healthy += 1
+			if index.has(id) and not _ac_excluded(index[id]) and not Injuries.blocked(index[id],day):
+				healthy+=1
+				covered[str(d.get("role",""))]=true
 		deficits[club_tag] = maxi(0,5-healthy)
+		var missing:=Roles.ROLES.filter(func(role):return not covered.has(role))
+		# Protect the scarce tactical duties first when an internal reserve
+		# can cover one of several vacant positions.
+		missing.sort_custom(func(a,b):return int(a in ["AWP","IGL"])>int(b in ["AWP","IGL"]) if (a in ["AWP","IGL"])!=(b in ["AWP","IGL"]) else Roles.ROLES.find(a)<Roles.ROLES.find(b))
+		gaps[club_tag]=missing
 	var pool: Array = []
 	for p in index.values():
 		if not assigned.has(p["id"]) and not p.has("retired_day") and not _ac_excluded(p) and not Injuries.blocked(p,day) and not Special.is_identity(str(p["id"])) and str(p.get("npc_category",""))!="ATHLETE" and LinkConnections.npc_pro_linkable(p):
@@ -417,13 +426,19 @@ static func _medical_cover(c: Dictionary, tag: String) -> Array:
 		var selected: Array=[]
 		var tier:=clampi(int(clubs[club_tag].get("tier",0)),0,2)
 		for vacancy in range(int(deficits[club_tag])):
+			var role:=str(gaps[club_tag][vacancy])
+			var best_index: int=-1
+			var best_score: float=-INF
 			for i in range(pool.size()):
 				var p: Dictionary=pool[i]
 				# Emergency stand-ins may not bypass rookie entry requirements.
 				if p.has("debut_day") and int(p.get("career_life",{}).get("pro_maps",0))==0:
 					if int(p.get("matches",0))<8 or int(p.get("elo",0))<[1400,1750,2100][tier] or float(p.get("skill",0.0))<[45.0,60.0,72.0][tier]: continue
-				selected.append(pool.pop_at(i))
-				break
+				var score:=ClubRoles.cover_score(p,role)
+				if score>best_score:
+					best_index=i
+					best_score=score
+			if best_index>=0: selected.append(pool.pop_at(best_index))
 		if club_tag==tag: return selected
 	return []
 
@@ -463,37 +478,35 @@ static func lineup(c: Dictionary, tag: String, human: bool, unavailable: Callabl
 			best["role"] = role
 			used[best["id"]] = true
 			result.append(best)
-	var emergency_roles := result.size()<5
-	for d in b.get("roster",[]):
-		if result.size() >= 5:
-			break
-		if used.has(d["id"]):
-			continue
-		var p := _profile(c,str(d["id"]))
-		if not p.is_empty() and not _ac_excluded(p) and not Injuries.blocked(p,day) and (not unavailable.is_valid() or not bool(unavailable.call(p))):
-			var fill := p.duplicate(true)
-			var assigned: Array = []
-			for member in result:
-				assigned.append(str(member.get("role","")))
-			for role in Roles.ROLES:
-				if not role in assigned:
-					fill["role"] = role
-					break
+	# Keep healthy specialists in place. Optimize only the uncovered slots
+	# across eligible internal substitutes, then external medical cover.
+	if result.size()<5:
+		var assigned: Array=result.map(func(member):return str(member.get("role","")))
+		var missing:=Roles.ROLES.filter(func(role):return not role in assigned)
+		var candidates: Array=[]
+		for d in b.get("roster",[]):
+			if used.has(d["id"]): continue
+			var p:=_profile(c,str(d["id"]))
+			if p.is_empty() or _ac_excluded(p) or Injuries.blocked(p,day) or (unavailable.is_valid() and bool(unavailable.call(p))): continue
+			candidates.append({"person":p,"contract":d["role"],"form":d.get("form",1.0)})
+		for pick in ClubRoles.select_cover(candidates,missing):
+			var fill: Dictionary=pick["person"].duplicate(true)
+			fill["role"]=pick["role"]
 			result.append(fill)
-			used[p["id"]] = true
-	if result.size() < 5:
+			used[fill["id"]]=true
+	if result.size()<5:
+		var assigned: Array=result.map(func(member):return str(member.get("role","")))
+		var missing:=Roles.ROLES.filter(func(role):return not role in assigned)
+		var candidates: Array=[]
 		for p in _medical_cover(c,tag):
-			if result.size() >= 5: break
-			if unavailable.is_valid() and bool(unavailable.call(p)): continue
-			var fill: Dictionary = p.duplicate(true)
-			var assigned: Array = result.map(func(member: Dictionary) -> String: return str(member.get("role","")))
-			for role in Roles.ROLES:
-				if not role in assigned:
-					fill["role"] = role
-					break
-			fill["medical_standin"] = true
+			if used.has(p["id"]) or (unavailable.is_valid() and bool(unavailable.call(p))): continue
+			candidates.append({"person":p})
+		for pick in ClubRoles.select_cover(candidates,missing):
+			var fill: Dictionary=pick["person"].duplicate(true)
+			fill["role"]=pick["role"]
+			fill["medical_standin"]=true
 			result.append(fill)
-	if emergency_roles or not ClubRoles.unique(result): ClubRoles.repair_lineup(result)
+	if not ClubRoles.unique(result): ClubRoles.repair_lineup(result)
 	return result
 
 # Official club roles are selected by the coach, not renegotiated as in FACEIT.
@@ -568,7 +581,7 @@ static func _find_candidate(pool: Array, role: String, tier: int, minimum: float
 	var best: Dictionary = {}
 	var score := minimum
 	for p in pool:
-		if Special.is_identity(str(p.get("id",""))) or Injuries.blocked(p,int(c.get("day",1))) or not ClubRoles.qualified(p,role) or float(p["skill"]) < [45.0,60.0,72.0][tier] or int(p.get("elo",0)) < [1400,1750,2100][tier]:
+		if Special.is_identity(str(p.get("id",""))) or p.has("retired_day") or bool(p.get("retired",false)) or Injuries.blocked(p,int(c.get("day",1))) or not ClubRoles.qualified(p,role) or float(p["skill"]) < [45.0,60.0,72.0][tier] or int(p.get("elo",0)) < [1400,1750,2100][tier]:
 			continue
 		var rating := Roles.skill(p,role)*0.8+float(p["skill"])*0.2+Respect.selection_bonus(Respect.score(c,p,0))
 		if rating > score:
@@ -678,17 +691,35 @@ static func _market_day(c: Dictionary, day: int, index: Dictionary, tree: SceneT
 					d["buyout"] = renewed*35
 				d["end"] = day+CONTRACT_DAYS[tier]
 				_event(s,day,"RENEW",str(d["id"]),tag,tag)
-		# A club can sign a sixth reserve from the free pool.
-		if roster.size() < 6:
-			var role: String = Roles.ROLES[posmod(day+str(tag).hash(),5)]
-			var p := _find_candidate(pool,role,tier,0.0,c)
-			if not p.is_empty():
-				var deal := _new_deal(p,tier,role,day,0,maxi(0,int(b["cash"])))
-				if affordable(c,tag,int(deal["daily"])):
-					roster.append(deal)
-					pool.erase(p)
-					moved_today[str(p["id"])] = true
-					_event(s,day,"SIGN",str(p["id"]),"FREE",tag)
+		# Fill an actual contract vacancy before adding a sixth specialist.
+		# For a complete five, prioritize the weakest uncovered backup role.
+		if roster.size()<6:
+			var coverage: Dictionary={}
+			var quality: Dictionary={}
+			for role in Roles.ROLES:
+				coverage[role]=0
+				quality[role]=0.0
+			for d in roster:
+				var p: Dictionary=index.get(str(d["id"]),{})
+				var role:=str(d.get("role",""))
+				if not coverage.has(role) or p.is_empty(): continue
+				coverage[role]=int(coverage[role])+1
+				quality[role]=maxf(float(quality[role]),Roles.skill(p,role))
+			var priorities: Array=Roles.ROLES.duplicate()
+			priorities.sort_custom(func(a,b):
+				if int(coverage[a])!=int(coverage[b]): return int(coverage[a])<int(coverage[b])
+				if float(quality[a])!=float(quality[b]): return float(quality[a])<float(quality[b])
+				return Roles.ROLES.find(a)<Roles.ROLES.find(b))
+			for role in priorities:
+				var p:=_find_candidate(pool,role,tier,0.0,c)
+				if p.is_empty(): continue
+				var deal:=_new_deal(p,tier,role,day,0,maxi(0,int(b["cash"])))
+				if not affordable(c,tag,int(deal["daily"])): continue
+				roster.append(deal)
+				pool.erase(p)
+				moved_today[str(p["id"])]=true
+				_event(s,day,"SIGN",str(p["id"]),"FREE",tag)
+				break
 		# Richer clubs may buy an upgrade from another club, but only a spare for that role.
 		if roster.size() >= ROSTER_LIMIT:
 			continue
@@ -761,7 +792,7 @@ static func replace_retiree(c: Dictionary, id: String, day: int, reason: String 
 	var candidate: Dictionary = {}
 	var best := -1.0
 	for p in c.get("faceit_players", []):
-		if used.has(p["id"]) or _ac_excluded(p) or not LinkConnections.npc_pro_linkable(p) or p.has("retired_day") or str(p.get("npc_category",""))=="ATHLETE" or int(p.get("development", {}).get("age", 25)) >= 35:
+		if used.has(p["id"]) or _ac_excluded(p) or Injuries.blocked(p,day) or not LinkConnections.npc_pro_linkable(p) or p.has("retired_day") or str(p.get("npc_category",""))=="ATHLETE" or int(p.get("development", {}).get("age", 25)) >= 35:
 			continue
 		if Special.is_identity(str(p.get("id",""))) and not Special.accepts_team_offer(p,day,tag):
 			continue
