@@ -3,6 +3,7 @@ signal authenticated(account: String)
 const Auth = preload("res://account_auth.gd")
 const U = preload("res://updater.gd")
 const BuildInfo = preload("res://build_info.gd")
+const Build = preload("res://build_version.gd")
 const INK := Color("f6f7fa")
 const MUTED := Color("9da6b6")
 const ORANGE := Color("ff6527")
@@ -19,6 +20,8 @@ var account_details: Dictionary = {}
 var account_selected: Dictionary = {}
 var refresh_versions: Button
 var loading_versions := false
+var launcher_status: Label
+var update_locked := false
 
 func skin(bg: String, border: String, radius: int=12) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
@@ -91,7 +94,7 @@ func _ready() -> void:
 	_account_row(left,"demon2","MAIN  /  Автообновления",Rect2(58,461,774,126),ORANGE)
 	_account_row(left,"artem666","STABLE  /  По разрешению",Rect2(58,599,774,126),Color("87b6f9"))
 	text(left,"Выберите аккаунт, затем введите пароль.",Rect2(58,749,774,32),18,MUTED)
-	text(left,"До входа проверяются только сведения о версиях.",Rect2(58,782,774,30),16,MUTED)
+	text(left,"Игровые файлы загружаются только после входа.",Rect2(58,782,774,30),16,MUTED)
 	var right := card(self,Rect2(960,44,644,840),"121822","303b4b",22)
 	text(right,"ВХОД В ЛАУНЧЕР",Rect2(46,57,552,44),30)
 	text(right,"Авторизуйтесь, чтобы открыть свой канал.",Rect2(46,110,552,38),20,MUTED)
@@ -119,8 +122,13 @@ func _ready() -> void:
 	right.add_child(submit)
 	message=text(right,"Обновление игры начнётся только после входа.",Rect2(46,620,552,65),19,MUTED)
 	message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	card(right,Rect2(46,725,552,1),"303b4b","303b4b",0)
-	text(right,"FTL LAUNCHER   /   ACCOUNT ACCESS",Rect2(46,750,552,34),16,MUTED)
+	card(right,Rect2(46,708,552,1),"303b4b","303b4b",0)
+	var product:=str(ProjectSettings.get_setting("application/config/version","1.0")).trim_suffix(".0")
+	var edition:=str(ProjectSettings.get_setting("launcher/product_edition","ACCS Edition"))
+	text(right,"ЛАУНЧЕР v"+product+" - "+edition,Rect2(46,724,552,36),21,INK)
+	var build_text: String="№%d"%Build.NUMBER if Build.NUMBER>0 else "DEV"
+	text(right,"Сборка "+build_text+"  ·  Автообновление 20 сек.",Rect2(46,762,552,26),16,MUTED)
+	launcher_status=text(right,"Ожидание проверки лаунчера…",Rect2(46,791,552,32),16,MUTED)
 	login.text_changed.connect(func(_value: String): _sync_selection())
 	login.text_submitted.connect(func(_value: String): password.grab_focus())
 	password.text_submitted.connect(func(_value: String): _submit())
@@ -131,6 +139,34 @@ func _ready() -> void:
 	else:
 		for account in account_versions:
 			_set_version(account,{},"Не проверена")
+
+func set_launcher_status(value: String, tint: Color=MUTED) -> void:
+	if is_instance_valid(launcher_status):
+		launcher_status.text=value
+		launcher_status.add_theme_color_override("font_color",tint)
+
+func lock_for_launcher_update() -> bool:
+	if update_locked or worker!=null or not login.editable or submit.disabled: return false
+	update_locked=true
+	submit.disabled=true
+	login.editable=false
+	password.editable=false
+	password.clear()
+	for account in account_buttons:
+		var button: Button=account_buttons[account]
+		button.disabled=true
+	message.text="Обновляется только лаунчер. Игра и сохранения не затрагиваются."
+	return true
+
+func unlock_launcher_update() -> void:
+	update_locked=false
+	submit.disabled=false
+	login.editable=true
+	password.editable=true
+	for account in account_buttons:
+		var button: Button=account_buttons[account]
+		button.disabled=false
+	message.text="Обновление игры начнётся только после входа."
 
 func _account_row(parent: Control, account: String, channel: String, rect: Rect2, tint: Color) -> void:
 	var b := Button.new()
@@ -235,7 +271,7 @@ func _focus_login() -> void:
 		login.grab_focus()
 
 func _submit() -> void:
-	if worker!=null or Time.get_ticks_msec()<retry_at: return
+	if update_locked or worker!=null or Time.get_ticks_msec()<retry_at: return
 	var account := login.text.strip_edges().to_lower()
 	var secret := password.text
 	password.clear()

@@ -14,8 +14,10 @@ static func product_label(m: Dictionary) -> String:
 	var label_text := "v%d"%int(major)
 	var minor: Variant=m.get("product_minor")
 	if (minor is int or minor is float) and is_finite(float(minor)) and float(minor)>=0.0 and float(minor)<=999.0 and floor(float(minor))==float(minor):
-		label_text+=".%d"%int(minor)
+		if m.get("product_edition")!="ACCS Edition" or int(minor)!=0:
+			label_text+=".%d"%int(minor)
 		if m.get("product_edition")=="CUDA Edition": label_text+=" (CUDA Edition)"
+		if m.get("product_edition")=="ACCS Edition": label_text+=" - ACCS Edition"
 	return label_text
 
 static func valid(m: Variant) -> bool:
@@ -121,6 +123,17 @@ static func wait_exit(pid: int, timeout: int) -> bool:
 	while OS.is_process_running(pid) and Time.get_ticks_msec()<end:
 		OS.delay_msec(100)
 	return not OS.is_process_running(pid)
+
+# Global launcher rollback marker, not a game-account setting. Retain the
+# legacy location so rollback into older launchers is still safe.
+static func failed_number() -> int:
+	return int(U.read("user://settings.json").get("self_failed_number",0))
+
+static func clear_failed() -> void:
+	var settings:=U.read("user://settings.json")
+	if settings.has("self_failed_number"):
+		settings.erase("self_failed_number")
+		U.atomic_write("user://settings.json",settings)
 
 static func mark_failed(m: Dictionary) -> void:
 	var settings := U.read("user://settings.json")

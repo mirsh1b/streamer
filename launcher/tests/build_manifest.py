@@ -9,7 +9,7 @@ attempt = int(os.environ["GITHUB_RUN_ATTEMPT"])
 project = pathlib.Path(__file__).resolve().parents[1] / "app" / "project.godot"
 project_text = project.read_text(encoding="utf-8")
 version = re.search(r'^config/version="([1-9][0-9]{0,2})\.([0-9]{1,3})"$', project_text, re.M)
-edition = re.search(r'^product_edition="(CUDA Edition)"$', project_text, re.M)
+edition = re.search(r'^product_edition="(CUDA Edition|ACCS Edition)"$', project_text, re.M)
 if not version:
     raise ValueError("Launcher project must declare a product version")
 m = {

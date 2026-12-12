@@ -107,10 +107,14 @@ var self_version: Label
 var self_remote: Dictionary = {}
 var auto_self := true
 const GAME_CHECK_SECONDS := 20.0
-const SELF_CHECK_INTERVAL_MS := 60000
+const SELF_CHECK_INTERVAL_MS := 20000
 var last_self_check_ms := -SELF_CHECK_INTERVAL_MS
 var self_toggle: CheckButton
 var self_status := ""
+var preauth_open := false
+var preauth_busy := false
+var preauth_timer: Timer
+var self_cleanup_done := false
 const DOWNLOAD_LOG := "user://downloads.log"
 var last_download_error := ""
 var curl_download_path := ""
@@ -163,6 +167,9 @@ func _ready() -> void:
 	if boot_token_index>=0 and args.size()>boot_token_index+1:
 		await get_tree().process_frame
 		SelfUpdate.confirm(args[boot_token_index+1])
+		if FileAccess.file_exists(SelfUpdate.confirmation(args[boot_token_index+1])):
+			SelfUpdate.clear_failed()
+	_init_network()
 	# Editor-only existing fixture/preview paths cannot bypass an exported build.
 	var editor_fixture := OS.has_feature("editor") and OS.has_environment("NR_LAUNCHER_TEST")
 	var editor_preview := OS.has_feature("editor") and "--preview" in args
@@ -180,8 +187,24 @@ func _ready() -> void:
 		OS.unset_environment("NR_LAUNCHER_LOGIN_PASSWORD")
 		if Auth.verify("demon2",fixture_password): account="demon2"
 	if account.is_empty():
+		preauth_open=true
+		if _self_supported() and not OS.has_environment("NR_LAUNCHER_TEST") and DisplayServer.get_name()!="headless":
+			preauth_timer=Timer.new()
+			preauth_timer.wait_time=float(SELF_CHECK_INTERVAL_MS)/1000.0
+			preauth_timer.timeout.connect(_preauth_check.bind(login_screen))
+			add_child(preauth_timer)
+			preauth_timer.start()
+			_preauth_check.call_deferred(login_screen)
+		else:
+			login_screen.set_launcher_status("Автообновление доступно в Windows EXE")
 		account=await login_screen.authenticated
+		preauth_open=false
+		if is_instance_valid(preauth_timer): preauth_timer.stop()
+		if preauth_busy:
+			login_screen.set_launcher_status("Вход выполнен · завершаем проверку лаунчера…")
+			while preauth_busy: await get_tree().process_frame
 	if not account in Auth.ACCOUNTS: return
+	if is_instance_valid(preauth_timer): preauth_timer.queue_free()
 	remove_child(login_screen)
 	login_screen.queue_free()
 	U.active_account=account
@@ -199,15 +222,8 @@ func _ready() -> void:
 	settings = U.read(U.account_path("settings.json"))
 	compute_mode = "cuda" if settings.get("compute_mode")=="cuda" else "cpu"
 	auto_update = bool(settings.get("auto_check",true))
-	auto_self = bool(settings.get("auto_self",true))
+	auto_self = true # Launcher security/compatibility updates are mandatory.
 	pinned_commit = str(settings.get("pinned_commit",""))
-	http = HTTPRequest.new()
-	http.use_threads = true
-	http.download_chunk_size = 262144
-	http.timeout = 20.0
-	add_child(http)
-	native_http = NativeHTTP.new()
-	add_child(native_http)
 	build()
 	refresh()
 	if not OS.has_environment("NR_LAUNCHER_TEST") and not "--preview" in args: _start_gpu_probe()
@@ -215,9 +231,10 @@ func _ready() -> void:
 		await migrate_installation()
 	var confirm_index := args.find("--confirm-launcher-update")
 	if confirm_index>=0 and args.size()>confirm_index+1:
-		settings.erase("self_failed_number")
-		_save_settings()
-		status.text = "Лаунчер обновлён"
+		if FileAccess.file_exists(SelfUpdate.confirmation(args[confirm_index+1])):
+			settings.erase("self_failed_number")
+			_save_settings()
+			status.text = "Лаунчер обновлён"
 	if "--play-installed" in args:
 		await get_tree().process_frame
 		play.pressed.emit()
@@ -238,12 +255,108 @@ func _ready() -> void:
 	else:
 		var timer := Timer.new()
 		timer.wait_time = GAME_CHECK_SECONDS
-		timer.timeout.connect(func():
-			if not _game_running(): periodic_check())
+		timer.timeout.connect(periodic_check)
 		add_child(timer)
 		if not OS.has_environment("NR_LAUNCHER_TEST"):
 			timer.start()
 			periodic_check.call_deferred()
+
+func _init_network() -> void:
+	http=HTTPRequest.new()
+	http.use_threads=true
+	http.download_chunk_size=262144
+	http.timeout=20.0
+	add_child(http)
+	native_http=NativeHTTP.new()
+	add_child(native_http)
+
+# Before login only the launcher pointer and its own immutable EXE can be
+# fetched here. No game settings, manifest, migration or installer are touched.
+func _preauth_check(screen: Login) -> void:
+	if not preauth_open or preauth_busy or not is_instance_valid(screen): return
+	preauth_busy=true
+	last_self_check_ms=Time.get_ticks_msec()
+	screen.set_launcher_status("Проверка обновлений лаунчера…")
+	if not self_cleanup_done:
+		self_cleanup_done=true
+		await run_disk(Callable(SelfCleanup,"prune").bind(_self_target(),_self_number()))
+	var response: Array=await request_manifest(_release_base()+SelfUpdate.POINTER,"Проверка лаунчера до входа")
+	var candidate: Variant={}
+	if int(response[0])==HTTPRequest.RESULT_SUCCESS and int(response[1])==200:
+		candidate=JSON.parse_string(response[3].get_string_from_utf8())
+	if not preauth_open:
+		preauth_busy=false
+		# Authenticated polling should recheck rather than lose this result.
+		last_self_check_ms=-SELF_CHECK_INTERVAL_MS
+		return
+	if not SelfUpdate.valid(candidate):
+		screen.set_launcher_status("Нет связи · повторная проверка автоматически")
+	elif int(candidate["number"])<=_self_number():
+		screen.set_launcher_status("Лаунчер актуален · проверка каждые 20 сек.",Color("55d578"))
+	elif int(candidate["number"])==SelfUpdate.failed_number():
+		screen.set_launcher_status("Сборка не запустилась · ждём исправленную версию",Color("ffb07e"))
+	elif Time.get_ticks_msec()<self_retry_at_ms:
+		screen.set_launcher_status("Сбой обновления · повтор после паузы",Color("ffb07e"))
+	elif screen.lock_for_launcher_update():
+		var manifest: Dictionary=candidate
+		var success:=await _preauth_install(screen,manifest)
+		if success: return
+		self_retry_at_ms=Time.get_ticks_msec()+AUTO_INSTALL_RETRY_MS
+		screen.unlock_launcher_update()
+		screen.set_launcher_status("Не удалось обновить · повтор автоматически",Color("ffb07e"))
+	else:
+		# Password verification owns the form briefly; do not interrupt it.
+		last_self_check_ms=-SELF_CHECK_INTERVAL_MS
+		screen.set_launcher_status("Новая сборка найдена · обновление после проверки входа")
+	preauth_busy=false
+
+func _preauth_install(screen: Login, manifest: Dictionary) -> bool:
+	var target:=_self_target()
+	var token:=SelfUpdate.make_token()
+	var part:=SelfUpdate.staged(target,token)
+	var size:=int(manifest["size"])
+	var digest:=str(manifest["sha256"])
+	var url:=SelfUpdate.asset(_release_base(),manifest)
+	screen.set_launcher_status("Загрузка лаунчера · сборка №%d"%int(manifest["number"]),ORANGE)
+	# Use the raw immutable EXE and verify the full manifest checksum. The
+	# pre-login path deliberately avoids the game progress and patch machinery.
+	http.download_file=part
+	http.timeout=1800.0
+	http.body_size_limit=size
+	var state: Dictionary={"done":false,"result":0,"code":0}
+	var completed:=func(r: int,c: int,_h: PackedStringArray,_b: PackedByteArray):
+		state["done"]=true
+		state["result"]=r
+		state["code"]=c
+	http.request_completed.connect(completed,CONNECT_ONE_SHOT)
+	var requested:=http.request(url,PackedStringArray(["Accept-Encoding: identity"]))
+	var good:=false
+	if requested==OK:
+		while not state["done"]:
+			var received:=http.get_downloaded_bytes()
+			screen.set_launcher_status("Загрузка лаунчера · %d%%"%clampi(int(float(received)*100.0/maxi(1,size)),0,99),ORANGE)
+			await get_tree().create_timer(0.25).timeout
+		good=int(state["result"])==HTTPRequest.RESULT_SUCCESS and int(state["code"])==200
+	elif http.request_completed.is_connected(completed):
+		http.request_completed.disconnect(completed)
+	http.download_file=""
+	http.timeout=20.0
+	http.body_size_limit=1048576
+	if good:
+		screen.set_launcher_status("Проверка SHA-256…",ORANGE)
+		good=(await run_disk(Callable(SelfUpdate,"verified").bind(part,manifest)))==true
+	if not good and native_http.available():
+		DirAccess.remove_absolute(part)
+		screen.set_launcher_status("Резервная загрузка лаунчера…",ORANGE)
+		var fallback: Dictionary=await native_http.fetch(url,part,size,"",1800,30000)
+		if fallback.get("ok",false) and int(fallback.get("code",0))==200:
+			good=(await run_disk(Callable(SelfUpdate,"verified").bind(part,manifest)))==true
+	if good:
+		screen.set_launcher_status("Обновление проверено · перезапуск…",Color("55d578"))
+		if _handoff_self(target,token,manifest): return true
+	DirAccess.remove_absolute(part)
+	log_download("Самообновление до входа не завершено · сборка "+str(manifest["number"])+" · SHA "+digest.left(12))
+	return false
 
 func migrate_installation() -> void:
 	busy=true
@@ -277,12 +390,13 @@ func _self_number() -> int:
 	return Build.NUMBER
 
 func _self_version_number() -> String:
-	return "v"+str(ProjectSettings.get_setting("application/config/version","3.2"))
+	var version:=str(ProjectSettings.get_setting("application/config/version","1.0"))
+	return "v"+version.trim_suffix(".0") if str(ProjectSettings.get_setting("launcher/product_edition","ACCS Edition"))=="ACCS Edition" else "v"+version
 
 func _self_product_version() -> String:
 	# Product identity is independent of CI's monotonic build sequence.
-	var edition := str(ProjectSettings.get_setting("launcher/product_edition","CUDA Edition"))
-	return _self_version_number()+(" ("+edition+")" if not edition.is_empty() else "")
+	var edition := str(ProjectSettings.get_setting("launcher/product_edition","ACCS Edition"))
+	return _self_version_number()+(" - "+edition if edition=="ACCS Edition" else (" ("+edition+")" if not edition.is_empty() else ""))
 
 func _self_target() -> String:
 	return OS.get_executable_path()
@@ -293,7 +407,10 @@ func _handoff_self(target: String, token: String, manifest: Dictionary) -> bool:
 	return true
 
 func periodic_check() -> void:
-	if U.active_account.is_empty() or manual_self_pending or _game_running(): return
+	if U.active_account.is_empty() or manual_self_pending: return
+	if _game_running():
+		if not OS.has_environment("NR_LAUNCHER_TEST"): await probe_self_during_patch()
+		return
 	if busy:
 		# A game transfer owns the ordinary HTTP clients. Only the small
 		# independent launcher-manifest probe may run alongside it.
@@ -307,13 +424,15 @@ func periodic_check() -> void:
 		found = await check_remote()
 	if busy or manual_self_pending or _game_running(): return
 	if _self_supported() and Time.get_ticks_msec()-last_self_check_ms>=SELF_CHECK_INTERVAL_MS:
-		busy=true
-		var cleaned: Variant=await run_disk(Callable(SelfCleanup,"prune").bind(_self_target(),_self_number()))
-		busy=false
-		if cleaned is int and cleaned>0: log_download("Самообновление: удалено временных файлов %d"%cleaned)
+		if not self_cleanup_done:
+			self_cleanup_done=true
+			busy=true
+			var cleaned: Variant=await run_disk(Callable(SelfCleanup,"prune").bind(_self_target(),_self_number()))
+			busy=false
+			if cleaned is int and cleaned>0: log_download("Самообновление: удалено временных файлов %d"%cleaned)
 		await check_self()
 		if busy or _game_running(): return
-		if auto_self and self_available() and int(self_remote["number"])!=int(settings.get("self_failed_number",0)) and Time.get_ticks_msec()>=self_retry_at_ms:
+		if auto_self and self_available() and int(self_remote["number"])!=SelfUpdate.failed_number() and Time.get_ticks_msec()>=self_retry_at_ms:
 			if await install_self(true): return
 			self_retry_at_ms=Time.get_ticks_msec()+AUTO_INSTALL_RETRY_MS
 	if found and auto_update and not busy and not manual_self_pending and not _game_running() and update_available() and Time.get_ticks_msec()>=auto_retry_at_ms:
@@ -325,9 +444,9 @@ func periodic_check() -> void:
 # progress counters or staged game files. A verified newer build alone
 # justifies interrupting an otherwise healthy game patch.
 func probe_self_during_patch() -> void:
-	if not auto_self or not _self_supported() or patch_self_probe_running or manual_self_pending or patch_pause_requested or not patch_active: return
+	if not auto_self or not _self_supported() or patch_self_probe_running or manual_self_pending or patch_pause_requested or (not patch_active and not _game_running()): return
 	var now := Time.get_ticks_msec()
-	if now-last_self_check_ms<SELF_CHECK_INTERVAL_MS or now<self_retry_at_ms: return
+	if now-last_self_check_ms<SELF_CHECK_INTERVAL_MS: return
 	patch_self_probe_running=true
 	last_self_check_ms=now
 	var url := _release_base()+SelfUpdate.POINTER
@@ -358,11 +477,16 @@ func probe_self_during_patch() -> void:
 		log_download("Фоновая проверка лаунчера curl: HTTP %d"%int(fallback.get("code",0)))
 	patch_self_probe_running=false
 	log_download("Фоновая проверка лаунчера: HTTP %d, result %d"%[code,result])
-	if body.is_empty() or not auto_self or manual_self_pending or _game_running(): return
+	if body.is_empty() or not auto_self or manual_self_pending: return
 	var candidate: Variant=JSON.parse_string(body.get_string_from_utf8())
 	if not SelfUpdate.valid(candidate): return
-	if int(candidate["number"])<=_self_number() or int(candidate["number"])==int(settings.get("self_failed_number",0)): return
-	if busy and not patch_active: return
+	if int(candidate["number"])<=_self_number() or int(candidate["number"])==SelfUpdate.failed_number(): return
+	if _game_running():
+		self_remote=candidate
+		self_status="Обновление лаунчера · установится после выхода из игры"
+		refresh()
+		return
+	if Time.get_ticks_msec()<self_retry_at_ms or (busy and not patch_active): return
 	# Claim the self-update before releasing the game transfer, so a timer or
 	# a second click cannot start another install during the handoff.
 	manual_self_pending=true
@@ -642,7 +766,7 @@ func build() -> void:
 	self_version.mouse_filter=Control.MOUSE_FILTER_PASS
 	self_version.tooltip_text=("Контролируемый релиз" if U.active_account=="artem666" else "Автоматический канал main")+" · Версия лаунчера: "+_self_product_version()+" · Техническая сборка №%d"%_self_number()
 	var edition := panel(Rect2(1478,27,127,27),"1d3024","537b46")
-	var edition_label := label(str(ProjectSettings.get_setting("launcher/product_edition","CUDA Edition")).to_upper(),Rect2(4,1,119,25),13,Color("b8e3a0"),true,edition)
+	var edition_label := label(str(ProjectSettings.get_setting("launcher/product_edition","ACCS Edition")).to_upper(),Rect2(4,1,119,25),13,Color("b8e3a0"),true,edition)
 	edition_label.name="LauncherEdition"
 	edition_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	self_button = button("↻  Обновить лаунчер",Rect2(1240,56,365,40),self_action)
@@ -935,19 +1059,12 @@ func show_tab(tab: int) -> void:
 			overlay.add_child(toggle)
 			self_toggle = CheckButton.new()
 			self_toggle.name = "AutoLauncherUpdate"
-			self_toggle.text = "Автоматически устанавливать обновления лаунчера"
+			self_toggle.text = "Автообновление лаунчера · каждые 20 секунд"
 			self_toggle.position = Vector2(53,168)
 			self_toggle.add_theme_font_size_override("font_size",18)
-			self_toggle.button_pressed = auto_self
-			self_toggle.toggled.connect(func(value):
-				auto_self=value
-				_save_settings()
-				tab_status.text="Настройки сохранены" if U.read(U.account_path("settings.json")).get("auto_self")==value else "Ошибка записи настроек"
-				refresh_settings_summary()
-				if value:
-					last_self_check_ms=-SELF_CHECK_INTERVAL_MS
-					self_retry_at_ms=0
-					periodic_check.call_deferred())
+			self_toggle.button_pressed = true
+			self_toggle.disabled=true
+			self_toggle.tooltip_text="Обязательная проверка даже до авторизации"
 			overlay.add_child(self_toggle)
 			save_secondary("Открыть папку игры",Rect2(53,215,345,40),"OpenGameFolder",preload("res://save_folder.svg"),func(): open_folder(U.directory(local) if U.valid(local) else U.root()),overlay)
 			var rollback_button := button("Вернуть предыдущую версию",Rect2(53,265,365,40),func(): show_tab(0); rollback(),false,overlay)
@@ -1905,7 +2022,7 @@ func check_self(manual: bool = false) -> bool:
 		else: log_download("Проверка лаунчера: некорректный манифест")
 	var target_version := SelfUpdate.product_label(self_remote)
 	self_status = ("Доступно обновление лаунчера"+(" · "+target_version if not target_version.is_empty() else "")) if self_available() else ("Лаунчер актуален" if not self_remote.is_empty() else "Не удалось проверить версию лаунчера")
-	if self_available() and int(self_remote["number"])==int(settings.get("self_failed_number",0)):
+	if self_available() and int(self_remote["number"])==SelfUpdate.failed_number():
 		self_status = "Предыдущая попытка не удалась · можно повторить вручную"
 	if manual and before_launch==launch_serial and not _game_running(): status.text = self_status
 	checking_remote = false
