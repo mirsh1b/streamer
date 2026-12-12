@@ -786,7 +786,7 @@ static func _history_list(ui, parent: Control, profile: Dictionary, hud: bool=fa
 		ProfileHUD.shell(ui,card)
 		var heading:=HBoxContainer.new()
 		card.add_child(heading)
-		ProfileHUD.label(ui,heading,"КАРТА / СЧЁТ",11,ProfileHUD.MUTED).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		ProfileHUD.label(ui,heading,"КАРТА / СЧЁТ / ВРЕМЯ",11,ProfileHUD.MUTED,true).size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		var kd_head := ProfileHUD.label(ui,heading,"K/D",11,ProfileHUD.MUTED)
 		kd_head.custom_minimum_size.x=60
 		kd_head.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -802,6 +802,7 @@ static func _history_list(ui, parent: Control, profile: Dictionary, hud: bool=fa
 		if not history[i] is Dictionary: continue
 		var item: Dictionary=history[i]
 		var row:=HBoxContainer.new()
+		row.add_theme_constant_override("separation",8)
 		var detail:=MatchDetails.history_entry(ui,profile,i)
 		var won:=bool(item.get("won",false))
 		var result_known: bool=item.get("won") is bool
@@ -809,41 +810,46 @@ static func _history_list(ui, parent: Control, profile: Dictionary, hud: bool=fa
 		var map_name:=str(detail.get("map",""))
 		var score:=str(detail.get("score",""))
 		var delta: String="%+d"%int(detail["delta"]) if detail.has("delta") else "—"
-		if map_name in Art.MAPS:
-			var picture:=Art.view(Art.map_art(map_name),Vector2(66,38) if hud else Vector2(46,27))
-			if hud: picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
-			row.add_child(picture)
-		elif hud:
-			var empty_art:=Control.new()
-			empty_art.custom_minimum_size=Vector2(66,38)
-			row.add_child(empty_art)
-		var result_chip := PanelContainer.new()
-		result_chip.custom_minimum_size.x=74
-		result_chip.add_theme_stylebox_override("panel",ui._make_style(Color("#1b252d").lerp(tint,0.12),Color("#39434e").lerp(tint,0.40),4))
-		result_chip.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-		row.add_child(result_chip)
-		var outcome:=line(ui,result_chip,("ПОБЕДА" if won else "ПОРАЖЕНИЕ") if result_known else "—",11,tint,true)
+		var media:=VBoxContainer.new()
+		media.add_theme_constant_override("separation",3)
+		media.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+		media.custom_minimum_size.x=72 if hud else 64
+		row.add_child(media)
+		var picture:=TextureRect.new()
+		picture.texture=Art.map_art(map_name) if map_name in Art.MAPS else null
+		picture.custom_minimum_size=Vector2(72,34) if hud else Vector2(64,29)
+		picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		media.add_child(picture)
+		var result_chip:=PanelContainer.new()
+		var badge_skin:=ProfileFinish.style(Color("#1a252b").lerp(tint,0.10),Color("#39434e").lerp(tint,0.38),4)
+		badge_skin.set_content_margin_all(2)
+		result_chip.add_theme_stylebox_override("panel",badge_skin)
+		media.add_child(result_chip)
+		var outcome:=line(ui,result_chip,("ПОБЕДА" if won else "ПОРАЖЕНИЕ") if result_known else "—",10,tint,true)
 		outcome.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		if hud and result_known: ProfileFinish.result_badge(outcome,won)
+		outcome.autowrap_mode=TextServer.AUTOWRAP_OFF
+		outcome.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		var map_info:=VBoxContainer.new()
 		map_info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		map_info.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-		map_info.add_theme_constant_override("separation",0)
+		map_info.add_theme_constant_override("separation",2)
 		row.add_child(map_info)
-		var map_label:=line(ui,map_info,map_name if not map_name.is_empty() else "Матч",11,MUTED,true)
+		var title_row:=HBoxContainer.new()
+		title_row.add_theme_constant_override("separation",6)
+		map_info.add_child(title_row)
+		var map_label:=line(ui,title_row,map_name.to_upper() if not map_name.is_empty() else "Матч",13,ProfileHUD.WHITE,true)
+		map_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		map_label.autowrap_mode=TextServer.AUTOWRAP_OFF
 		map_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-		var score_label:=line(ui,map_info,score if not score.is_empty() else "—",17 if hud else 13,WHITE,true)
+		var score_label:=line(ui,title_row,score if not score.is_empty() else "—",18 if hud else 15,ProfileHUD.WHITE,true)
 		score_label.autowrap_mode=TextServer.AUTOWRAP_OFF
-		score_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-		var timing:=line(ui,map_info,MatchDate.interval(detail,ui.ui_language=="ru"),11,MUTED)
+		score_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+		var timing:=ProfileFinish.match_time(map_info,detail,ui.ui_language=="ru")
 		timing.name="ProfileRecentMatchTime%d"%i
-		timing.autowrap_mode=TextServer.AUTOWRAP_OFF
-		timing.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-		timing.tooltip_text=MatchDate.description(detail,ui.ui_language=="ru")
-		var kd_label := line(ui,row,"%d/%d" % [int(item.get("kills",0)),int(item.get("deaths",0))] if item.has("kills") else "—",12,MUTED)
+		var kd_label := line(ui,row,"%d/%d" % [int(item["kills"]),int(item["deaths"])] if item.has_all(["kills","deaths"]) else "—",13,ProfileHUD.WHITE)
 		var rating:=ProfileHUD.Insights.rating_of(item)
-		var rt_label:=line(ui,row,"%.2f"%rating if rating>=0.0 else "—",15 if hud else 13,ProfileHUD.GREEN if rating>=1.0 else ProfileHUD.RED if rating>=0.0 else MUTED,true)
+		var rt_label:=line(ui,row,"%.2f"%rating if rating>=0.0 else "—",18 if hud else 15,ProfileHUD.GREEN if rating>=1.0 else ProfileHUD.RED if rating>=0.0 else MUTED,true)
 		if hud:
 			kd_label.custom_minimum_size.x=60
 			kd_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -859,15 +865,15 @@ static func _history_list(ui, parent: Control, profile: Dictionary, hud: bool=fa
 			if hud: change.custom_minimum_size.x=48
 		detail["map"] = map_name
 		detail["score"] = score
-		MatchDetails.wrap(ui,card,row,profile,detail,i)
+		MatchDetails.wrap(ui,card,row,profile,detail,i,70.0 if hud else 64.0)
 		if hud:
 			var hit:=card.get_child(card.get_child_count()-1) as Button
 			ProfileHUD.button(ui,hit)
-			hit.custom_minimum_size.y=maxf(hit.custom_minimum_size.y,64.0)
 			var match_style:=hit.get_theme_stylebox("normal").duplicate() as StyleBoxFlat
-			match_style.bg_color=Color("#1a232d").lerp(tint,0.045)
+			match_style.bg_color=Color("#1b232a").lerp(tint,0.045)
 			match_style.border_width_left=3
 			match_style.border_color=Color("#39434e").lerp(tint,0.43)
+			match_style.set_corner_radius_all(7)
 			var selected_style:=match_style.duplicate() as StyleBoxFlat
 			selected_style.bg_color=Color("#203641")
 			selected_style.border_color=ProfileHUD.CYAN

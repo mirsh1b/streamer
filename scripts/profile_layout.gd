@@ -28,6 +28,7 @@ const ProStats = preload("res://scripts/pro_stats.gd")
 const MatchCalendar = preload("res://scripts/career_calendar.gd")
 const MatchDetails = preload("res://scripts/profile_match_details_ui.gd")
 const MatchDate = preload("res://scripts/match_datetime.gd")
+const MatchTimeFinish = preload("res://scripts/faceit_profile_finish.gd")
 const Layout = preload("res://scripts/interface_ui.gd")
 const VisualKit = preload("res://scripts/ui_visuals.gd")
 const GREEN := Color("#82bf92")
@@ -653,10 +654,7 @@ static func match_desk(ui, parent: Control, p: Dictionary, played: Array=[], ful
 				event_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 			name_label.tooltip_text=str(official["event"])+" · "+club_name(str(entry["team"]))+" vs "+club_name(opponent)
 		else:
-			var timing:=label(ui,names,MatchDate.interval(entry,ui.ui_language=="ru"),11,MUTED)
-			timing.autowrap_mode=TextServer.AUTOWRAP_OFF
-			timing.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-			timing.tooltip_text=MatchDate.description(entry,ui.ui_language=="ru")
+			MatchTimeFinish.match_time(names,entry,ui.ui_language=="ru")
 		var result_color:=Editorial.outcome(entry)
 		var outcome:=str(entry.get("score","—"))
 		if outcome=="—" and entry.has("won"): outcome=localized_text(ui,"Win","Победа") if bool(entry["won"]) else localized_text(ui,"Loss","Поражение")
@@ -666,7 +664,7 @@ static func match_desk(ui, parent: Control, p: Dictionary, played: Array=[], ful
 		var valid_rating: bool=(rating is int or rating is float) and is_finite(float(rating)) and float(rating)>=0.0
 		overview_cell(ui,row,"%.2f"%float(rating) if valid_rating else "—",46,performance_tint(float(rating) if valid_rating else 0.0,valid_rating,[0.85,1.0,1.15,1.35]),true)
 		if pro: _wrap_official(ui,table,row,entry,i,str(p.get("id","")))
-		else: MatchDetails.wrap(ui,table,row,p,entry,i)
+		else: MatchDetails.wrap(ui,table,row,p,entry,i,60.0)
 		var button:=table.get_child(-1) as Button
 		button.name="ProfileOverviewMatch%d"%i
 		button.custom_minimum_size.y=maxf(button.custom_minimum_size.y,(62 if full_history else 46) if pro else 50)

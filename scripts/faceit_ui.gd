@@ -2525,6 +2525,7 @@ static func _profile_social(ui, parent: Control, p: Dictionary, id: String) -> v
 
 const MatchDetails = preload("res://scripts/profile_match_details_ui.gd")
 const MatchDate = preload("res://scripts/match_datetime.gd")
+const MatchTimeFinish = preload("res://scripts/faceit_profile_finish.gd")
 
 static func _profile_matches(ui, parent: Control, p: Dictionary, fill_viewport: bool = false) -> void:
 	var history: Array = p.get("history", [])
@@ -2550,7 +2551,8 @@ static func _profile_matches(ui, parent: Control, p: Dictionary, fill_viewport: 
 		result.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		Editorial.cell(result,tint,i,false,true)
 		row.add_child(result)
-		var thumb := Art.view(Art.map_art(str(entry.get("map",""))),Vector2(45,24))
+		var thumb := Art.view(Art.map_art(str(entry.get("map",""))),Vector2(58,38))
+		thumb.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 		thumb.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		row.add_child(thumb)
 		var map_info:=VBoxContainer.new()
@@ -2561,12 +2563,8 @@ static func _profile_matches(ui, parent: Control, p: Dictionary, fill_viewport: 
 		map_label.autowrap_mode=TextServer.AUTOWRAP_OFF
 		map_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		map_info.add_child(map_label)
-		var date_label: Label=ui._label(MatchDate.interval(entry,ui.ui_language=="ru"),11,MUTED,false)
+		var date_label:=MatchTimeFinish.match_time(map_info,entry,ui.ui_language=="ru")
 		date_label.name="ProfileHistoryMatchTime%d"%i
-		date_label.autowrap_mode=TextServer.AUTOWRAP_OFF
-		date_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-		date_label.tooltip_text=MatchDate.description(entry,ui.ui_language=="ru")
-		map_info.add_child(date_label)
 		var score_label: Label=ui._label(str(entry.get("score","—")),12,tint,true)
 		score_label.custom_minimum_size.x=45
 		score_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -2581,7 +2579,7 @@ static func _profile_matches(ui, parent: Control, p: Dictionary, fill_viewport: 
 		rtg.custom_minimum_size.x=40
 		rtg.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		row.add_child(rtg)
-		MatchDetails.wrap(ui,rows,row,p,entry,i)
+		MatchDetails.wrap(ui,rows,row,p,entry,i,60.0)
 		displayed += 1
 	if displayed==0:
 		log.add_child(ui._label("Пока нет учтённых матчей.",12,MUTED,false))

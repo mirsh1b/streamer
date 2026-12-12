@@ -104,10 +104,10 @@ static func timed_entry(c: Dictionary,id: String,entry: Dictionary) -> Dictionar
 	return detail
 
 # Full-width hit target with the existing thumbnail, result and metrics.
-static func wrap(ui,parent: Control,row: HBoxContainer,profile: Dictionary,entry: Dictionary,index: int) -> void:
+static func wrap(ui,parent: Control,row: HBoxContainer,profile: Dictionary,entry: Dictionary,index: int,minimum_height: float=32.0) -> void:
 	var b: Button = ui._button("",func(): open(ui,profile,entry),false)
 	b.name = "ProfileMatchRow%d"%index
-	b.custom_minimum_size = Vector2(0,32)
+	b.custom_minimum_size = Vector2(0,minimum_height)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.tooltip_text = "Открыть статистику матча\n"+MatchDate.description(entry,ui.ui_language=="ru")
@@ -118,12 +118,16 @@ static func wrap(ui,parent: Control,row: HBoxContainer,profile: Dictionary,entry
 	var margin := MarginContainer.new()
 	b.add_child(margin)
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for edge in ["left","right"]: margin.add_theme_constant_override("margin_"+edge,6)
+	for edge in ["left","right"]: margin.add_theme_constant_override("margin_"+edge,8)
+	for edge in ["top","bottom"]: margin.add_theme_constant_override("margin_"+edge,4)
 	margin.add_child(row)
-	_label(ui,row,"›",14,ORANGE,true)
+	var arrow:=_label(ui,row,"›",18,ORANGE,true)
+	arrow.custom_minimum_size.x=12
+	arrow.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	arrow.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	_pass(margin)
 	parent.add_child(b)
-	UI.fit_anchored_button(b,margin,Vector2(0,6))
+	UI.fit_anchored_button(b,margin)
 
 static func _metric(entry: Dictionary,key: String,decimals: int=0) -> String:
 	var v: Variant=entry.get(key)
@@ -558,10 +562,14 @@ static func open(ui,profile: Dictionary,entry: Dictionary,frozen: Dictionary={})
 	headline.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	var score_label := _hero_label(ui,summary,score if not score.is_empty() else "—",30,WHITE)
 	score_label.name="ProfileMatchScore"
-	var date_label := _label(ui,summary,_date_line(ui,card,entry),11,MUTED)
+	var date_label := _label(ui,summary,_date_line(ui,card,entry),12,Color("#b9c9d4"))
 	date_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	date_label.tooltip_text=date_label.text
 	date_label.name="ProfileMatchDate"
+	var duration:=MatchDate.duration_text(entry,ui.ui_language=="ru",card)
+	if not duration.is_empty():
+		var length_label:=_label(ui,summary,("Длительность: " if ui.ui_language=="ru" else "Duration: ")+duration,11,MUTED)
+		length_label.name="ProfileMatchDuration"
 	var rating_row: Dictionary=entry.duplicate()
 	for player in card.get("scoreboard",[]):
 		if str(player["id"])==id: rating_row.merge(player,true);break

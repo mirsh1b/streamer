@@ -2,6 +2,7 @@ extends RefCounted
 
 const Badge = preload("res://scripts/faceit_level_badge.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
+const MatchDate = preload("res://scripts/match_datetime.gd")
 const WARM := Color("#ff5500")
 const MUTED := Color("#b3b3b3")
 const WHITE := Color("#f3f3f3")
@@ -81,3 +82,21 @@ static func result_badge(l: Label,won: bool) -> void:
 	l.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	l.autowrap_mode=TextServer.AUTOWRAP_OFF
 	l.add_theme_stylebox_override("normal",style(Color("#19382c") if won else Color("#39242b"),Color("#315b45") if won else Color("#643a42"),5))
+
+# Shared compact date/time treatment for every FACEIT profile row.
+static func match_time(parent: Control,entry: Dictionary,ru: bool=true) -> Label:
+	var l:=small_label(parent,"",Color("#b9c9d4"),11)
+	l.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	l.autowrap_mode=TextServer.AUTOWRAP_OFF
+	l.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	l.clip_text=true
+	l.add_theme_constant_override("line_spacing",1)
+	update_match_time(l,entry,ru)
+	return l
+
+static func update_match_time(l: Label,entry: Dictionary,ru: bool=true) -> void:
+	l.text=MatchDate.display_lines(entry,ru)
+	l.tooltip_text=MatchDate.description(entry,ru)
+	var duration:=MatchDate.duration_text(entry,ru)
+	if not duration.is_empty(): l.tooltip_text+="\n"+("Длительность: " if ru else "Duration: ")+duration
+	l.add_theme_color_override("font_color",Color("#b9c9d4") if not MatchDate.stamps(entry).is_empty() else MUTED)

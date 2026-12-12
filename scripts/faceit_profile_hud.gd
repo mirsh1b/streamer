@@ -217,12 +217,19 @@ static func performance(ui,parent: Control,p: Dictionary) -> Control:
 static func _trend_preview(ui,parent: Control,chart,entries: Array,open_entry: Callable) -> void:
 	var preview:=panel(ui,parent)
 	preview.name="ProfileHudTrendPreview"
-	shell(ui,preview,Color("#454545"),Color("#212121"),8)
+	shell(ui,preview,Color("#405665"),Color("#1c252c"),9)
+	var preview_head:=HBoxContainer.new()
+	preview_head.add_theme_constant_override("separation",5)
+	preview.add_child(preview_head)
+	var selected:=label(ui,preview_head,words(ui,"SELECTED MATCH","ВЫБРАННЫЙ МАТЧ"),10,CYAN,true)
+	selected.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var match_position:=label(ui,preview_head,"—",10,MUTED,true)
 	var row:=HBoxContainer.new()
-	row.add_theme_constant_override("separation",7)
+	row.add_theme_constant_override("separation",10)
 	preview.add_child(row)
 	var image:=TextureRect.new()
-	image.custom_minimum_size=Vector2(48,52)
+	image.custom_minimum_size=Vector2(72,62)
+	image.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	image.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	row.add_child(image)
@@ -230,25 +237,32 @@ static func _trend_preview(ui,parent: Control,chart,entries: Array,open_entry: C
 	info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	info.add_theme_constant_override("separation",2)
 	row.add_child(info)
-	var title:=label(ui,info,"—",13,WHITE,true)
+	var title:=label(ui,info,"—",16,WHITE,true)
 	title.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	var subtitle:=label(ui,info,"—",11,MUTED)
 	subtitle.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-	var timing:=label(ui,info,"",11,MUTED)
+	var timing:=Finish.match_time(info,{},ui.ui_language=="ru")
 	timing.name="ProfileHudTrendTime"
-	timing.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-	timing.mouse_filter=Control.MOUSE_FILTER_PASS
+	var rating_tile:=PanelContainer.new()
+	rating_tile.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	var rating_skin:=Finish.style(Color("#182128"),Color("#3a5362"),5)
+	rating_skin.set_content_margin_all(7)
+	rating_tile.add_theme_stylebox_override("panel",rating_skin)
+	row.add_child(rating_tile)
 	var rtg:=VBoxContainer.new()
-	rtg.add_theme_constant_override("separation",0)
-	row.add_child(rtg)
-	label(ui,rtg,"RTG",10,MUTED)
-	var number:=label(ui,rtg,"—",20,CYAN,true)
-	number.custom_minimum_size.x=43
+	rtg.add_theme_constant_override("separation",1)
+	rating_tile.add_child(rtg)
+	label(ui,rtg,"RTG",10,MUTED).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	var number:=label(ui,rtg,"—",23,CYAN,true)
+	number.custom_minimum_size.x=49
+	number.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	var activate:=func():
 		var index:=int(preview.get_meta("match_index",-1))
 		if index>=0: open_entry.call(index)
 	var action: Button=ui._button("›",activate,false)
-	action.custom_minimum_size=Vector2(30,34)
+	action.custom_minimum_size=Vector2(32,44)
+	action.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	action.add_theme_font_size_override("font_size",22)
 	button(ui,action)
 	action.tooltip_text=words(ui,"Open match details","Открыть статистику матча")
 	row.add_child(action)
@@ -256,19 +270,24 @@ static func _trend_preview(ui,parent: Control,chart,entries: Array,open_entry: C
 		preview.set_meta("match_index",index)
 		var e: Dictionary=entries[index] if index>=0 and index<entries.size() else {}
 		action.disabled=e.is_empty()
+		match_position.text="%02d / %02d"%[index+1,entries.size()] if index>=0 and not e.is_empty() else "—"
 		var map_name:=str(e.get("map","")).to_upper()
 		image.texture=Insights.Art.map_art(map_name) if map_name in Insights.Art.MAPS else null
 		title.text=("%s  %s"%[map_name,str(e.get("score",""))]).strip_edges() if not e.is_empty() else "—"
 		var outcome:=words(ui,"WIN","ПОБЕДА") if e.get("won")==true else (words(ui,"LOSS","ПОРАЖЕНИЕ") if e.get("won")==false else "—")
 		var kd: String="%d/%d"%[int(e["kills"]),int(e["deaths"])] if e.has("kills") and e.has("deaths") else "—"
 		subtitle.text=outcome+"  ·  K/D "+kd
-		timing.text=MatchDate.interval(e,ui.ui_language=="ru")
-		timing.tooltip_text=MatchDate.description(e,ui.ui_language=="ru")
+		Finish.update_match_time(timing,e,ui.ui_language=="ru")
 		action.tooltip_text=words(ui,"Open match details","Открыть статистику матча")+"\n"+timing.tooltip_text
 		subtitle.add_theme_color_override("font_color",GREEN if e.get("won")==true else RED if e.get("won")==false else MUTED)
 		var rating:=Insights.rating_of(e)
 		number.text="%.2f"%rating if rating>=0.0 else "—"
-		number.add_theme_color_override("font_color",GREEN if rating>=1.0 else RED if rating>=0.0 else MUTED)
+		var rating_tint:=GREEN if rating>=1.0 else RED if rating>=0.0 else MUTED
+		number.add_theme_color_override("font_color",rating_tint)
+		var skin:=rating_skin.duplicate() as StyleBoxFlat
+		skin.border_color=Color("#3a5362").lerp(rating_tint,0.35)
+		skin.bg_color=Color("#182128").lerp(rating_tint,0.065)
+		rating_tile.add_theme_stylebox_override("panel",skin)
 	chart.match_highlighted.connect(update)
 	update.call(chart.highlighted_index())
 	var legend:=HFlowContainer.new()
