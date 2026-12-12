@@ -25,6 +25,7 @@ const RoundBatch = preload("res://scripts/npc_match_batch.gd")
 const Scheduler = preload("res://scripts/compute_scheduler.gd")
 const ROUND_GROUP_SIZE := 12
 const MIN_PARALLEL_ROOMS := 8
+const GENERATION_PARALLEL_ROOMS := 4
 var parallel_rounds := true
 # The new-world Thread owns its career and can join independent pool tasks.
 # Never enable this for an arbitrary pool worker (nested waits may deadlock).
@@ -43,12 +44,12 @@ var _restoring_ids: Dictionary = {}
 # distribute rooms evenly over batches, avoiding an undersized serial tail.
 # Scale the target batch with the CPU budget (bounded by existing LIVE room
 # capacity). Duplicate IDs may alias a Simulator, so they remain serial.
-static func _round_group_plan(games: Array,workers: int) -> Array[int]:
+static func _round_group_plan(games: Array,workers: int,min_rooms: int=MIN_PARALLEL_ROOMS) -> Array[int]:
 	var count:=games.size()
 	var groups: Array[int]=[]
 	if count==0: return groups
 	var seen: Dictionary={}
-	var serial:=workers<=1 or count<MIN_PARALLEL_ROOMS
+	var serial:=workers<=1 or count<min_rooms
 	if not serial:
 		for game in games:
 			var id:=str(game["id"])
@@ -61,7 +62,7 @@ static func _round_group_plan(games: Array,workers: int) -> Array[int]:
 		groups.fill(1)
 		return groups
 	var target:=clampi(maxi(ROUND_GROUP_SIZE,workers*2),ROUND_GROUP_SIZE,CLOCK_ROOM_LIMIT)
-	var batches:=mini(ceili(float(count)/float(target)),maxi(1,floori(float(count)/float(MIN_PARALLEL_ROOMS))))
+	var batches:=mini(ceili(float(count)/float(target)),maxi(1,floori(float(count)/float(min_rooms))))
 	var base:=floori(float(count)/float(batches))
 	var extra:=count%batches
 	for i in range(batches): groups.append(base+int(i<extra))
@@ -73,7 +74,8 @@ static func _round_group_size(games: Array,workers: int) -> int:
 	return 1 if plan.is_empty() else plan[0]
 
 func _play_round_group(engines: Array, workers: int) -> void:
-	if workers>1 and engines.size()>=MIN_PARALLEL_ROOMS and (dedicated_coordinator or OS.get_thread_caller_id()==OS.get_main_thread_id()):
+	var minimum := GENERATION_PARALLEL_ROOMS if dedicated_coordinator and Scheduler.generation_coordinator() else MIN_PARALLEL_ROOMS
+	if workers>1 and engines.size()>=minimum and (dedicated_coordinator or OS.get_thread_caller_id()==OS.get_main_thread_id()):
 		var play := func(i: int):
 			var sim: Simulator = engines[i]
 			# LIVE joins synchronously: observe only, never add GPU wait to UI.
@@ -542,7 +544,8 @@ func advance(career: Dictionary, start: int, minutes: int, excluded: Array = [],
 		var recent: Array = s["recent"]
 		var round_games := active.duplicate()
 		var workers := RoundBatch.worker_budget(OS.get_processor_count(),round_games.size(),int(ProjectSettings.get_setting("threading/worker_pool/max_threads",-1)),round_worker_limit) if parallel_rounds and (dedicated_coordinator or OS.get_thread_caller_id()==OS.get_main_thread_id()) else 1
-		var group_plan := _round_group_plan(round_games,workers)
+		var minimum := GENERATION_PARALLEL_ROOMS if dedicated_coordinator and Scheduler.generation_coordinator() else MIN_PARALLEL_ROOMS
+		var group_plan := _round_group_plan(round_games,workers,minimum)
 		# Reuse the lazy roster index between synchronous groups. Discard it
 		# before every yield, where the UI/controller could replace roster rows.
 		var settlement_index: Dictionary = {}
@@ -564,7 +567,7 @@ func advance(career: Dictionary, start: int, minutes: int, excluded: Array = [],
 					if last-offset>1: await _play_round_group_cooperative(round_games,offset,engines,workers,tree)
 					elif not engines[0].finished: engines[0].play_round()
 				settlement_index.clear()
-			elif workers>1 and last-offset>=MIN_PARALLEL_ROOMS:
+			elif workers>1 and last-offset>=minimum:
 				engines=_prepare_round_group(round_games,offset,last,workers)
 				if not engines.is_empty(): _play_round_group(engines,workers)
 			# No room slice or populated engine array is needed on the serial path.

@@ -601,11 +601,12 @@ static func _complete_person_training(c: Dictionary,finished: Array,day: int,min
 	if finished.is_empty(): return
 	var started:=Time.get_ticks_usec()
 	var by_id:=index(c)
+	var generation := tree==null and Scheduler.generation_coordinator()
 	while not finished.is_empty():
 		var count:=mini(8,finished.size())
 		var jobs: Array=[]
 		var job_by_id: Dictionary={}
-		if tree!=null and count>=4 and Scheduler.capacity()>=2 and not Attributes.native_growth_enabled:
+		if (tree!=null or generation) and count>=4 and Scheduler.capacity()>=2 and not Attributes.native_growth_enabled:
 			for i in range(count):
 				var id:=str(finished[finished.size()-1-i])
 				var person: Dictionary=by_id.get(id,{})
@@ -631,7 +632,10 @@ static func _complete_person_training(c: Dictionary,finished: Array,day: int,min
 				lock.lock()
 				results[i]=delta
 				lock.unlock()
-			await Scheduler.run_cooperative(execute,jobs.size(),Scheduler.capacity(),tree,Scheduler.WORLD,"Independent NPC training")
+			if generation:
+				Scheduler.run_sync(execute,jobs.size(),Scheduler.capacity(),Scheduler.GENERATION,"Independent NPC training")
+			else:
+				await Scheduler.run_cooperative(execute,jobs.size(),Scheduler.capacity(),tree,Scheduler.WORLD,"Independent NPC training")
 			for i in range(jobs.size()):
 				if results[i] is Array: jobs[i]["delta"]=results[i]
 			by_id=index(c)
