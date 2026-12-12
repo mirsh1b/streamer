@@ -240,14 +240,10 @@ static func scene(c: Dictionary,ui_tier: String="",batch_rankings: bool=false) -
 
 # The match engine needs one team, not the entire league presentation.
 static func scene_team(c: Dictionary,tag: String) -> Dictionary:
-	for division in Data.scene_rosters():
-		for club in division["teams"]:
-			if str(club["tag"])!=tag: continue
-			_scene_club(c,club,ensure(c),index(c))
-			club["tier"]=division["tier"]
-			club["threshold"]=division["threshold"]
-			return club
-	return {}
+	var club:=Data.scene_club(tag)
+	if club.is_empty(): return {}
+	_scene_club(c,club,ensure(c),index(c))
+	return club
 
 
 static func _link(a: Dictionary, b: Dictionary, delta: int) -> void:
@@ -903,7 +899,7 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 				await tree.process_frame
 				club_budget=Time.get_ticks_usec()
 			var human: bool=str(c.get("pro_career",{}).get("contract",{}).get("tag",""))==str(tag) and int(c.get("pro_career",{}).get("bench_since",0))==0
-			for member in Market.lineup(c,str(tag),human,Callable(),lineup_context): starters[str(member.get("id",""))]=true
+			for member in Market.lineup(c,str(tag),human,Callable(),lineup_context,true): starters[str(member.get("id",""))]=true
 			club_competition[str(tag)]=not Activity.pending_club_fixture(c,{"career_life":{"club":str(tag)}},day).is_empty()
 	var occupied := {}
 	for id in excluded:

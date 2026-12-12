@@ -476,7 +476,7 @@ static func _medical_cover(c: Dictionary, tag: String, context: Dictionary={}) -
 		return all_cover.get(tag,[])
 	return []
 
-static func lineup(c: Dictionary, tag: String, human: bool, unavailable: Callable=Callable(), context: Dictionary={}) -> Array:
+static func lineup(c: Dictionary, tag: String, human: bool, unavailable: Callable=Callable(), context: Dictionary={}, planning_only: bool=false) -> Array:
 	var b: Dictionary = club(c,tag) if context.is_empty() else context["clubs"].get(tag,{})
 	var day := int(c.get("day",1))
 	human = human and not Injuries.blocked(c,day)
@@ -507,7 +507,7 @@ static func lineup(c: Dictionary, tag: String, human: bool, unavailable: Callabl
 			var score := _npc_score(p,d,c)
 			if score > best_score:
 				best_score = score
-				best = p.duplicate(true)
+				best = p.duplicate(not planning_only)
 		if not best.is_empty():
 			best["role"] = role
 			used[best["id"]] = true
@@ -524,7 +524,7 @@ static func lineup(c: Dictionary, tag: String, human: bool, unavailable: Callabl
 			if (not pro_age_eligible(p,day) or not LinkConnections.npc_pro_linkable(p)) or _ac_excluded(p) or Injuries.blocked(p,day) or (unavailable.is_valid() and bool(unavailable.call(p))): continue
 			candidates.append({"person":p,"contract":d["role"],"form":d.get("form",1.0)})
 		for pick in ClubRoles.select_cover(candidates,missing):
-			var fill: Dictionary=pick["person"].duplicate(true)
+			var fill: Dictionary=pick["person"].duplicate(not planning_only)
 			fill["role"]=pick["role"]
 			result.append(fill)
 			used[fill["id"]]=true
@@ -536,11 +536,20 @@ static func lineup(c: Dictionary, tag: String, human: bool, unavailable: Callabl
 			if used.has(p["id"]) or (unavailable.is_valid() and bool(unavailable.call(p))): continue
 			candidates.append({"person":p})
 		for pick in ClubRoles.select_cover(candidates,missing):
-			var fill: Dictionary=pick["person"].duplicate(true)
+			var fill: Dictionary=pick["person"].duplicate(not planning_only)
 			fill["role"]=pick["role"]
 			fill["medical_standin"]=true
 			result.append(fill)
-	if not ClubRoles.unique(result): ClubRoles.repair_lineup(result)
+	if not ClubRoles.unique(result):
+		# The exceptional role-repair path may consult skills; give it full
+		# owned inputs even when the caller only wants planning identities.
+		if planning_only: result=result.duplicate(true)
+		ClubRoles.repair_lineup(result)
+	if planning_only:
+		var compact: Array=[]
+		for member in result:
+			compact.append({"id":member["id"],"role":member.get("role",member.get("preferred_role","ENTRY")),"medical_standin":bool(member.get("medical_standin",false))})
+		return compact
 	return result
 
 # Official club roles are selected by the coach, not renegotiated as in FACEIT.

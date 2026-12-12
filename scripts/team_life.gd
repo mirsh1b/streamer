@@ -201,7 +201,7 @@ static func plan(c: Dictionary,day: int,clocked: bool=false,tree: SceneTree=null
 		var club: Dictionary=lineup_context["clubs"][tag]
 		var tier: String=["T3","T2","T1"][int(club["tier"])]
 		var human:=str(deal.get("tag",""))==str(tag) and int(pro.get("bench_since",0))==0
-		var e:=entry(c,str(tag),tier,market.lineup(c,str(tag),human,Callable(),lineup_context),day)
+		var e:=entry(c,str(tag),tier,market.lineup(c,str(tag),human,Callable(),lineup_context,true),day)
 		if not e.is_empty(): buckets[tier].append(e)
 	var used: Dictionary={}
 	for tier in buckets:
@@ -244,7 +244,7 @@ static func _plan_pro_day(c: Dictionary,p: Dictionary,day: int,weekday: int,tree
 		var club: Dictionary=lineup_context["clubs"][tag]
 		var tier: String=["T3","T2","T1"][int(club["tier"])]
 		var human:=str(deal.get("tag",""))==str(tag) and int(c.get("pro_career",{}).get("bench_since",0))==0
-		var e:=entry(c,str(tag),tier,market.lineup(c,str(tag),human,Callable(),lineup_context),day,720)
+		var e:=entry(c,str(tag),tier,market.lineup(c,str(tag),human,Callable(),lineup_context,true),day,720)
 		if e.is_empty() or e["ids"].any(func(id):return seen.has(id)): continue
 		for id in e["ids"]: seen[id]=true
 		var proxy: Dictionary={"career_life":{"club":str(tag)}}

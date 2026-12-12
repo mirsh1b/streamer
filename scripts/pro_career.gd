@@ -61,15 +61,7 @@ static func team(tag: String, c: Dictionary = {}) -> Dictionary:
 		_world_script().ensure_world(c)
 		_market_script().state(c)
 		return _life_script().scene_team(c,tag)
-	var divisions: Array = GameData.scene_rosters()
-	for tier in divisions:
-		for entry in tier["teams"]:
-			if str(entry["tag"]) == tag:
-				var found: Dictionary = entry.duplicate(true)
-				found["tier"] = tier["tier"]
-				found["threshold"] = tier["threshold"]
-				return found
-	return {}
+	return GameData.scene_club(tag)
 
 static func status(c: Dictionary) -> String:
 	return ContractData.status(c)

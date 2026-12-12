@@ -857,3 +857,25 @@ static func club_tags() -> Array[String]:
 		# see a partially appended catalog during save normalization.
 		_club_tag_cache=tags
 	return _club_tag_cache.duplicate()
+
+
+# Static resource catalog: construct the immutable lookup once, not the
+# full league on each single-club request. All callers own their copy.
+static var _club_catalog: Dictionary={}
+static var _club_catalog_lock:=Mutex.new()
+
+static func scene_club(tag: String) -> Dictionary:
+	_club_catalog_lock.lock()
+	if _club_catalog.is_empty():
+		var catalog: Dictionary={}
+		for division in scene_rosters():
+			for entry in division["teams"]:
+				var id:=str(entry["tag"])
+				if catalog.has(id): continue
+				entry["tier"]=division["tier"]
+				entry["threshold"]=division["threshold"]
+				catalog[id]=entry
+		_club_catalog=catalog
+	var template: Dictionary=_club_catalog.get(tag,{})
+	_club_catalog_lock.unlock()
+	return template.duplicate(true)
