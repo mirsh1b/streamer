@@ -4996,7 +4996,7 @@ func _refresh_global_time_status(minute: int, room_clock: bool, night: bool, dis
 			status += " · ЗАВЕРШЕНИЕ ШАГА"
 		if activity_busy and activity_name=="DEATHMATCH":
 			if dm_waiting:
-				status += " · " + ("В очереди") + " · " + (_t("TIME PAUSED") if dm_paused else "%dx"%int(dm_speed))
+				status += " · В очереди"
 			else:
 				var dm_minutes := int(DM.state(career)["session"].get("minutes",0))
 				status += (" · %d мин") % dm_minutes
@@ -7517,18 +7517,25 @@ func _dm_enter(pro: bool = false) -> void:
 	activity_name = "DEATHMATCH"
 	activity_progress = 0
 	dm_stop = false
-	dm_paused = true
+	# Queueing is an active wait, not a paused session. The normal DM
+	# pacing and calendar still own every elapsed minute.
+	dm_paused = false
 	dm_speed = 1.0
 	dm_notice = ""
 	dm_waiting = not DM.can_join(career,dm_server)
 	if dm_waiting:
-		DM.queue(career,dm_server)
+		if not DM.queue(career,dm_server): dm_stop = true
 	else:
 		DM.cancel_queue(career)
 	_show_page("CYBERSHOKE")
 	var wait_minutes := 0
-	while dm_waiting and not dm_stop:
-		if (pro and not DM.has_pro(career,dm_server)) or not DM.reason(career).is_empty() or wait_minutes>=60:
+	while dm_waiting and not dm_stop and not close_requested and not closing_career:
+		if (pro and (DM.tier(career)!="ELITE" or not DM.has_pro(career,dm_server))) or not DM.reason(career).is_empty():
+			break
+		# No artificial timeout: wait for an actual slot, player cancellation
+		# or a real activity restriction. Manual pause/speed remain available.
+		if DM.can_join(career,dm_server):
+			dm_waiting = false
 			break
 		if not await _dm_wait_step():
 			break
@@ -7540,7 +7547,7 @@ func _dm_enter(pro: bool = false) -> void:
 		if DM.can_join(career,dm_server):
 			dm_waiting = false
 	DM.cancel_queue(career)
-	var joined := not dm_stop and (not pro or (DM.tier(career)=="ELITE" and DM.has_pro(career,dm_server))) and DM.join(career,dm_server,dm_weapon,dm_style)
+	var joined := not dm_stop and not close_requested and not closing_career and (not pro or (DM.tier(career)=="ELITE" and DM.has_pro(career,dm_server))) and DM.join(career,dm_server,dm_weapon,dm_style)
 	dm_waiting = false
 	if joined:
 		# A successful server connection starts the live session immediately.
