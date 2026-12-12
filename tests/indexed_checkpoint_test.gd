@@ -16,7 +16,14 @@ func _run() -> void:
 	var path := ProjectSettings.globalize_path("user://qa_indexed_checkpoint_%d.json"%Time.get_ticks_usec())
 	var archive := {"serial":3,"maps":{}}
 	var career := {"player_name":"Probe","elo":650,"day":1,"profile_match_archive":archive}
-	archive[Cold.FIELD]={"version":1,"index":{"1":"p1","2":"p2"},"pages":{"p1":{"records":{"1":{"card":_card(1),"identity":{"private":"not public"}}}},"p2":{"records":{"2":{"card":_card(2)}}}}}}
+	archive[Cold.FIELD]={
+		"version":1,
+		"index":{"1":"p1","2":"p2"},
+		"pages":{
+			"p1":{"records":{"1":{"card":_card(1),"identity":{"private":"not public"}}}},
+			"p2":{"records":{"2":{"card":_card(2)}}}
+		}
+	}
 	var first := Stream.new().write_checkpoint(path,career)
 	assert(not first.is_empty() and Codec.read_text(path)==JSON.stringify(career,"",true,true))
 	assert(Codec.verify_digest(path,first["digest"]) and Index.publish(path,career,first))
