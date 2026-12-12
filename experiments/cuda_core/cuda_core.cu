@@ -70,14 +70,24 @@ constexpr int MAX_JOBS=4096, MAX_THREADS=64;
 static_assert(FACE_IN==934&&FACE_OUT==384&&DM_IN==516&&DM_OUT==4416,"CUDA packet ABI drift");
 constexpr int DM_JOB_EVENTS=8192, DM_BATCH_EVENTS=131072;
 
-__global__ void face_kernel(const double* inputs,const uint64_t* states,int jobs,double* outputs,int* lengths,uint64_t* next){
+__global__ void face_kernel(const double* inputs,const uint64_t* states,int jobs,int8_t* outputs,int* lengths,uint64_t* next){
     int i=blockIdx.x*blockDim.x+threadIdx.x;
     if(i>=jobs)return;
     RoundRng rng{states[i]};RoundTrace trace{};
     simulate(inputs+size_t(i)*FACE_IN,rng,trace);
-    if(!trace.complete){lengths[i]=-1;return;}
+    // The existing CPU trace validator only accepts integral fields in
+    // [-1,100]. Encode losslessly, rejecting anything outside that contract
+    // BEFORE narrowing. Zero every unused byte in the returned row.
+    int8_t* dst=outputs+size_t(i)*FACE_OUT;
+    fill_values(dst,FACE_OUT,0);
+    lengths[i]=-1;next[i]=0;
+    if(!trace.complete||trace.length>FACE_OUT)return;
+    for(size_t j=0;j<trace.length;++j){
+        const double v=trace.data[j];
+        if(!(v>=-1.0&&v<=100.0)||v!=trunc(v))return;
+        dst[j]=static_cast<int8_t>(v);
+    }
     lengths[i]=int(trace.length);
-    copy_values(trace.data.data(),lengths[i],outputs+size_t(i)*FACE_OUT);
     next[i]=rng.state;
 }
 __global__ void dm_kernel(const double* inputs,const uint64_t* states,int jobs,double* outputs,int* lengths,uint64_t* next,double* scratch,size_t scratch_stride){
@@ -119,6 +129,7 @@ struct Workspace {
     bool poisoned=false;
     size_t slots=0;
     DeviceBuffer<double> di,dout,dm_scratch;
+    DeviceBuffer<int8_t> face_bytes;
     DeviceBuffer<uint64_t> ds,dnext;
     DeviceBuffer<int> dl;
     DeviceBuffer<uint32_t> delta_indices;
@@ -130,13 +141,14 @@ struct Workspace {
     std::vector<uint32_t> changed_indices;
     std::vector<double> changed_values;
     std::vector<double> staged;
+    std::vector<int8_t> face_staged;
     std::vector<int> sizes;
     std::vector<uint64_t> states;
     Workspace()=default;
     Workspace(const Workspace&)=delete;
     Workspace& operator=(const Workspace&)=delete;
     ~Workspace(){if(stream)cudaStreamDestroy(stream);}
-    bool reserve(size_t jobs,size_t in_stride,size_t out_stride,size_t scratch_stride){
+    bool reserve(size_t jobs,size_t in_stride,size_t out_stride,size_t scratch_stride,bool face){
         int current=-1;
         if(poisoned||cudaGetDevice(&current)!=cudaSuccess)return false;
         if(device<0){
@@ -154,17 +166,19 @@ struct Workspace {
         // Growing device input storage loses previous contents. Invalidate
         // before reserve, including a partial allocation failure.
         if(target*in_stride>di.capacity)std::fill(valid_lengths.begin(),valid_lengths.end(),0);
-        if(!di.reserve(target*in_stride)||!dout.reserve(target*out_stride)||
+        if(!di.reserve(target*in_stride)||
+           !(face?face_bytes.reserve(target*out_stride):dout.reserve(target*out_stride))||
            !ds.reserve(target)||!dnext.reserve(target)||!dl.reserve(target)||
            (scratch_stride&&!dm_scratch.reserve(target*scratch_stride)))return false;
         slots=target;
         input_mirror.resize(target*in_stride);
         valid_lengths.resize(target,0);
         staged.resize(jobs*out_stride);
+        if(face)face_staged.resize(jobs*out_stride);
         sizes.resize(jobs);states.resize(jobs);
         return true;
     }
-    size_t bytes() const {return di.bytes()+dout.bytes()+ds.bytes()+dnext.bytes()+dl.bytes()+delta_indices.bytes()+delta_values.bytes()+dm_scratch.bytes();}
+    size_t bytes() const {return di.bytes()+dout.bytes()+ds.bytes()+dnext.bytes()+dl.bytes()+delta_indices.bytes()+delta_values.bytes()+dm_scratch.bytes()+face_bytes.bytes();}
     int launch_threads(int jobs) const {
         // One independent RNG stream per job. Small batches formerly used
         // only one SM (64 jobs / 64 threads). Spread blocks over SMs instead.
@@ -261,7 +275,7 @@ int run(bool face,const double* inputs,const int* input_lengths,const uint64_t* 
         auto& ptr=face?face_workspace:dm_workspace;
         if(!ptr)ptr=std::make_unique<Workspace>();
         auto& w=*ptr;
-        if(!w.reserve(jobs,in_stride,out_stride,scratch_stride)){w.poisoned=true;return 3;}
+        if(!w.reserve(jobs,in_stride,out_stride,scratch_stride,face)){w.poisoned=true;return 3;}
         const size_t ib=in_stride*sizeof(double),ob=out_stride*sizeof(double);
         const size_t sb=size_t(jobs)*sizeof(uint64_t),lb=size_t(jobs)*sizeof(int);
         auto s=w.stream;
@@ -282,29 +296,36 @@ int run(bool face,const double* inputs,const int* input_lengths,const uint64_t* 
         }
         if(cudaMemcpyAsync(w.ds.p,states,sb,cudaMemcpyHostToDevice,s)!=cudaSuccess)return w.fault(4);
         const int threads=w.launch_threads(jobs), blocks=(jobs+threads-1)/threads;
-        if(face)face_kernel<<<blocks,threads,0,s>>>(w.di.p,w.ds.p,jobs,w.dout.p,w.dl.p,w.dnext.p);
+        if(face)face_kernel<<<blocks,threads,0,s>>>(w.di.p,w.ds.p,jobs,w.face_bytes.p,w.dl.p,w.dnext.p);
         else dm_kernel<<<blocks,threads,0,s>>>(w.di.p,w.ds.p,jobs,w.dout.p,w.dl.p,w.dnext.p,w.dm_scratch.p,scratch_stride);
         if(cudaGetLastError()!=cudaSuccess)return w.fault(5);
         if(cudaMemcpyAsync(w.sizes.data(),w.dl.p,lb,cudaMemcpyDeviceToHost,s)!=cudaSuccess||
            cudaMemcpyAsync(w.states.data(),w.dnext.p,sb,cudaMemcpyDeviceToHost,s)!=cudaSuccess)return w.fault(6);
+        // FACEIT uses one fixed-size byte row (384 B vs 3072 B for
+        // padded doubles). Read metadata and payload in a single stream
+        // synchronization; no round-trip just to discover trace lengths.
+        const size_t payload_bytes=face?size_t(jobs)*FACE_OUT*sizeof(int8_t):
+                                            out_width*sizeof(double)*jobs;
         if(face){
-            // Exact trace length is only known after the round. Read headers
-            // first; the subsequent pitched copy skips the unused trace tail.
-            if(cudaStreamSynchronize(s)!=cudaSuccess)return w.fault(5);
-            for(int len:w.sizes){
-                if(len<13||len>FACE_OUT||(len-6)%7)return w.fault(7);
-                out_width=std::max(out_width,size_t(len));
-            }
+            if(cudaMemcpyAsync(w.face_staged.data(),w.face_bytes.p,payload_bytes,cudaMemcpyDeviceToHost,s)!=cudaSuccess)
+                return w.fault(6);
+        }else if(!out_width||out_width>out_stride||
+           cudaMemcpy2DAsync(w.staged.data(),ob,w.dout.p,ob,out_width*sizeof(double),jobs,cudaMemcpyDeviceToHost,s)!=cudaSuccess){
+            return w.fault(6);
         }
-        if(!out_width||out_width>out_stride||
-           cudaMemcpy2DAsync(w.staged.data(),ob,w.dout.p,ob,out_width*sizeof(double),jobs,cudaMemcpyDeviceToHost,s)!=cudaSuccess||
-           cudaStreamSynchronize(s)!=cudaSuccess)return w.fault(6);
+        if(cudaStreamSynchronize(s)!=cudaSuccess)return w.fault(6);
         for(int i=0;i<jobs;++i){
             double*p=w.staged.data()+size_t(i)*out_stride;
             const int n=w.sizes[i];
-            if(n<0||size_t(n)>out_width||
-               (face?!validate_face(p,n):!validate_dm(inputs+size_t(i)*in_stride,p,n)))return w.fault(7);
-            // Old padded ABI promised zeros; never expose stale VRAM tail.
+            if(face){
+                if(n<13||n>FACE_OUT||(n-6)%7)return w.fault(7);
+                const int8_t* row=w.face_staged.data()+size_t(i)*FACE_OUT;
+                for(int j=0;j<n;++j)p[j]=double(row[j]);
+                if(!validate_face(p,n))return w.fault(7);
+            }else if(n<0||size_t(n)>out_width||!validate_dm(inputs+size_t(i)*in_stride,p,n)){
+                return w.fault(7);
+            }
+            // The public ABI is unchanged: exact doubles and zero tails.
             std::fill(p+n,p+out_stride,0.0);
         }
         w.remember_inputs(inputs,input_lengths,face,jobs,in_stride);
@@ -313,7 +334,7 @@ int run(bool face,const double* inputs,const int* input_lengths,const uint64_t* 
         std::copy(w.states.begin(),w.states.end(),next);
         ++batches;
         uploaded+=input_bytes+sb;
-        downloaded+=out_width*sizeof(double)*jobs+lb+sb;
+        downloaded+=payload_bytes+lb+sb;
         return 0;
     } catch(const std::bad_alloc&){return 8;}
 }
