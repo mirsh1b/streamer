@@ -1003,6 +1003,30 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 	var compatible := 0
 	var aliases := Accounts.aliases_by_owner(career)
 	var selected_accounts := {}
+	# The human search may use ordinary arrivals, but must not take half
+	# of a ready autonomous paid pair. Evaluate only live contract workers,
+	# independently of the human ELO radius; no full roster rescan.
+	var paid_owners: Dictionary={}
+	if queued_only:
+		var loans: Array=[]
+		var helpers: Array=[]
+		for contract in career.get("darknet_service",{}).get("npc_active",{}).values():
+			if not contract is Dictionary: continue
+			var lead:=str(contract.get("executor",""))
+			var mate:=str(contract.get("helper",""))
+			if lead.is_empty() or mate.is_empty() or lead==mate: continue
+			if used.has(lead) or used.has(mate) or live.has(lead) or live.has(mate) or not queued_owners.has(lead) or not queued_owners.has(mate): continue
+			var a: Dictionary=Accounts.owner(career,lead)
+			var h: Dictionary=Accounts.owner(career,mate)
+			if a.is_empty() or h.is_empty() or not Activity.can_play(career,a,day,minute) or not Activity.can_play(career,h,day,minute): continue
+			var loan:=Accounts.background_profile(career,a,day,aliases,minute)
+			var helper:=Accounts.background_profile(career,h,day,aliases,minute)
+			if loan.is_empty() or helper.is_empty() or not DarknetDuo.loan(loan) or str(loan.get("darknet_duo_partner",""))!=str(helper.get("id","")): continue
+			if Moderation.banned(career,str(loan["id"]),day) or Moderation.banned(career,str(helper["id"]),day): continue
+			loans.append(loan)
+			helpers.append(helper)
+		for group in ranked_paid_pairs(career,helpers,loans,search_now):
+			for worker in group: paid_owners[Accounts.owner_id(str(worker["id"]))]=true
 	var blocked := {}
 	for blocked_id in Rules.social(career)["blocked"]:
 		blocked[blocked_id] = true
@@ -1010,7 +1034,7 @@ static func make_lobby(career: Dictionary, party: Array, map_name: String, seed_
 		if DarknetDuo.loan(p): continue
 		var id := str(p["id"])
 		var owner := Accounts.owner_id(id)
-		if queued_only and not queued_owners.has(owner): continue
+		if queued_only and (not queued_owners.has(owner) or paid_owners.has(owner)): continue
 		# Exactly one autonomous account per physical NPC in both LIVE and
 		# human searches. Explicit party invitations were handled above.
 		if owner!="you" and (aliases.has(owner) or career.get("darknet_service",{}).get("npc_active",{}).has(owner) or career.get("darknet_service",{}).get("npc_helpers",{}).has(owner)):

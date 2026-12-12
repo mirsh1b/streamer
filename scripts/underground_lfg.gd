@@ -40,7 +40,7 @@ static func _available(c: Dictionary,p: Dictionary,day: int,aliases: Dictionary)
 	if id.is_empty() or bool(p.get("faceit_no_account",false)) or bool(p.get("account_buyer",false)) or p.has("retired_day"): return false
 	if Moderation.banned(c,id,day) or Parties.reputation(p)<25.0: return false
 	var contracts: Dictionary=c.get("darknet_service",{})
-	if contracts.get("npc_active",{}).has(id) or contracts.get("npc_helpers",{}).has(id): return false
+	if id==str(contracts.get("active",{}).get("helper","")) or contracts.get("npc_active",{}).has(id) or contracts.get("npc_helpers",{}).has(id): return false
 	if aliases.has(id):
 		var active:=Accounts.background_profile(c,p,day,aliases)
 		if str(active.get("id",""))!=id: return false

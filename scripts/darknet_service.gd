@@ -580,6 +580,9 @@ static func _helper_base_allowed(c: Dictionary,offer: Dictionary,owner: String,d
 	var s:=state(c)
 	var person:=Trade.person(c,owner)
 	if person.is_empty() or not Trade.eligible(c,owner,day) or worker_tier(c,person)!="" or Work.paused(s,owner,day) or s["posted_clients"].has(owner) or Wallet.wallet(c,owner).is_empty() or actual_busy(c,owner): return false
+	# Do not recruit someone who has already promised a public LFG party.
+	for group in c.get("underground_lfg",{}).get("groups",{}).values():
+		if group is Dictionary and str(group.get("phase","")) in ["OPEN","QUEUED","BREAK"] and owner in group.get("members",[]): return false
 	return not bool(person.get("faceit_no_account",false)) and float(person.get("condition",{}).get("fatigue",0.0))<55.0 and Balance.skill_elo(float(person.get("skill",34.0)))>=int(offer.get("target",5001))
 
 static func helper_account(c: Dictionary,owner: String,slot: String) -> Dictionary:
@@ -617,6 +620,7 @@ static func _can_offer_helper(c: Dictionary,id: String) -> bool:
 	var owner:=Accounts.owner_id(id)
 	var day:=int(c.get("day",1))
 	if Duo.decision(active,owner,day)!="" or not _helper_base_allowed(c,active,owner,day): return false
+	if Work.partner_signal(Work.profile(state(c),"you").get("partners",{}),owner,day)["kind"]=="COOLDOWN": return false
 	return _helper_available_now(c,id,owner,day)
 
 static func _helper_available_now(c: Dictionary,id: String,owner: String,day: int) -> bool:

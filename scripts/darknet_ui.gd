@@ -964,7 +964,7 @@ func _duo_work() -> void:
 		if str(row.get("helper","")).is_empty(): continue
 		var line:=_flow(history)
 		_label(line,"День %d · %s · %d матчей"%[int(row.get("closed",0)),Data.alias(str(row["helper"])),int(row.get("maps",0))],13,TEXT)
-		_label(line,"+$%d · %s"%[int(row.get("paid",0)), "Выполнено" if row.get("status")=="COMPLETED" else "Не выполнено"],13,GREEN if row.get("status")=="COMPLETED" else AMBER)
+		_label(line,"Тебе $%d · напарнику $%d · %s"%[int(row.get("paid",0)),int(row.get("helper_paid",0)), "Выполнено" if row.get("status")=="COMPLETED" else "Не выполнено"],13,GREEN if row.get("status")=="COMPLETED" else AMBER)
 		shown+=1
 		if shown>=8: break
 	if shown==0: _label(history,"Совместных завершённых договоров пока нет.",13,MUTED)
@@ -979,7 +979,7 @@ func _duo_directory(s: Dictionary,day: int) -> void:
 	if rows.is_empty():
 		_label(box,"Здесь появятся люди, с которыми ты действительно выполнял заказы.",13,MUTED)
 		return
-	for row in rows.slice(0,8):
+	for row in rows:
 		var id:=str(row["id"])
 		var card:=_box(box,BG)
 		var heading:=_flow(card)
