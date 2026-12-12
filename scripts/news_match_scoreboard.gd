@@ -86,7 +86,13 @@ static func current_archive_profile(c: Dictionary,p: Dictionary,context: Diction
 	if not saved is Dictionary: return {}
 	var snapshot=load("res://scripts/news_event_snapshot.gd")
 	var recorded: Dictionary=snapshot.match_card(saved)
-	if recorded.is_empty() or recorded!=snapshot.match_card(card): return {}
+	var shown: Dictionary=snapshot.match_card(card)
+	if recorded.is_empty() or shown.is_empty(): return {}
+	# Read-time party restoration does not change archived account proof.
+	for field in ["party_groups","party_groups_complete"]:
+		recorded.erase(field)
+		shown.erase(field)
+	if recorded!=shown: return {}
 	var id := str(p.get("id",""))
 	var matched := false
 	for row in recorded["scoreboard"]:
