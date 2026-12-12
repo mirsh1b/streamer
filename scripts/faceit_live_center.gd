@@ -93,7 +93,7 @@ static func refresh_rounds(ui,root: Control,snapshot: Dictionary,selected: Dicti
 	if details==null: return false
 	for g in snapshot["visible"]:
 		var card := root.find_child("FaceitWatch_"+str(g["id"]),true,false) as Button
-		if card==null: return false
+		if card==null or bool(card.get_meta("awaiting_live_replay",false)): return false
 		if card.get_meta("live_round_revision",[])!=Cards.revision(g):
 			var result: Dictionary=ui.live_world.score_summary(g)
 			if result.is_empty(): return false
@@ -294,6 +294,7 @@ static func populate(ui,root: Control) -> void:
 		if r.is_empty():
 			var waiting := action(ui,cards,loc(ui,"Восстановление матча…","Restoring match…"),Callable(ui,"_watch_live").bind(str(g["id"])),false)
 			waiting.name="FaceitWatch_"+str(g["id"])
+			waiting.set_meta("awaiting_live_replay",true)
 			waiting.custom_minimum_size=Vector2(180,72)
 			root.set_meta("revision",-1)
 			continue

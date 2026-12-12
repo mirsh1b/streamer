@@ -552,8 +552,11 @@ static func advance(c: Dictionary,day: int,allow_human: bool,tree: SceneTree=nul
 	var live: Array=world.live_ids(c)
 	var human_result: Dictionary={}
 	var pending: Array=state(c)["pending_sessions"]
-	# Experimental until exact calendar/settlement parity has been measured.
-	var parallel:=defer_settlement and OS.get_environment("NR_ENABLE_PARALLEL_SCRIMS")=="1" and OS.get_thread_caller_id()==OS.get_main_thread_id()
+	# Parallel only for deferred, disjoint physical rosters. Immediate or
+	# human-dependent settlements remain barriers. Headless callers retain
+	# their legacy default unless explicitly opting into the parallel path.
+	var scrim_mode:=OS.get_environment("NR_ENABLE_PARALLEL_SCRIMS")
+	var parallel:=defer_settlement and (scrim_mode=="1" or (tree!=null and scrim_mode!="0")) and OS.get_thread_caller_id()==OS.get_main_thread_id()
 	var queued: Array=[]
 	var reserved_ids: Dictionary={}
 	for session in p["sessions"]:

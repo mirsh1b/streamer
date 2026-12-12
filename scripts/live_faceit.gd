@@ -148,19 +148,28 @@ func reconcile_restored_rooms(career: Dictionary) -> void:
 		ids[str(p["id"])] = true
 	var valid: Array = []
 	var abandoned: Array = Schema.dictionary_rows(s.get("recovery_rooms",[]))
+	var claimed_people: Dictionary={}
+	var claimed_rooms: Dictionary={}
 	for game in Schema.dictionary_rows(s["active"]):
-		var complete := Schema.valid_live_game(game)
+		var room_id:=str(game.get("id",""))
+		var complete := Schema.valid_live_game(game) and not claimed_rooms.has(room_id)
+		var owners: Dictionary={}
 		if complete:
 			for p in game["lobby"]["ours"]+game["lobby"]["theirs"]:
 				var identity := str(p["id"])
-				if not ids.has(Accounts.owner_id(identity)) or (identity.begins_with("npc_alt_") and Accounts.alias_record(career,identity).is_empty()):
+				var owner := Accounts.owner_id(identity)
+				if not ids.has(owner) or owners.has(owner) or claimed_people.has(owner) or (identity.begins_with("npc_alt_") and Accounts.alias_record(career,identity).is_empty()):
 					complete = false
 					break
+				owners[owner]=true
 		if complete:
 			valid.append(game)
+			claimed_rooms[room_id]=true
+			for owner in owners: claimed_people[owner]=true
 		else:
+			# Retain the conflicting room for recovery; do not settle it twice.
 			abandoned.append(game)
-			simulators.erase(str(game.get("id","")))
+			if not claimed_rooms.has(room_id): simulators.erase(room_id)
 	s["active"] = valid
 	s["recovery_rooms"] = abandoned.slice(maxi(0,abandoned.size()-20))
 	var daily: Dictionary = s["daily_completed"]
@@ -286,6 +295,14 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 			var p := World.live_snapshot(selected)
 			p["potential_account_buyer"] = World.potential_account_buyer(selected)
 			theirs.append(p)
+		# Last admission barrier: all ten physical people must be unique
+		# and free, regardless of which FACEIT account they selected.
+		var owners: Dictionary={}
+		for person in ours+theirs:
+			var owner := Accounts.owner_id(str(person["id"]))
+			if owner.is_empty() or owners.has(owner) or busy.has(owner) or excluded_owners.has(owner) or not by_id.has(owner): break
+			owners[owner]=true
+		if owners.size()!=10: continue
 		var invitation := {"ours":ours,"theirs":theirs,"party_groups":assembled["party_groups"]}
 		var rejected := Queue.invite(career,invitation,day,at)
 		if not rejected.is_empty():
@@ -296,10 +313,9 @@ func ensure(career: Dictionary, day: int, hour: int, excluded: Array = [], minut
 			cursor=0
 			continue
 		Queue.consume(career,invitation)
-		var owners := {}
 		for person in ours+theirs:
 			var owner := Accounts.owner_id(str(person["id"]))
-			owners[owner] = true
+			busy[owner]=true
 			Activity.recover_break(by_id[owner],day,at)
 		candidates = candidates.filter(func(person: Dictionary) -> bool: return not owners.has(Accounts.owner_id(str(person["id"]))))
 		duo_loans = duo_loans.filter(func(person: Dictionary) -> bool: return not owners.has(Accounts.owner_id(str(person["id"]))))

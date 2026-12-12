@@ -79,8 +79,8 @@ static func _pump_locked() -> void:
 			if int(_pending[i]["priority"])<int(_pending[best]["priority"]): best=i
 		var ticket: Dictionary = _pending[best]
 		# Reserve one additional dispatch slot for player work if possible.
-		# A one-worker machine remains usable; running jobs are never preempted.
-		var ceiling := limit if int(ticket["priority"])==PLAYER or limit<=1 else limit-1
+		# Small hosts retain their full budget; running jobs are never preempted.
+		var ceiling := limit if int(ticket["priority"])==PLAYER or limit<=2 else limit-1
 		var available := mini(ceiling-used,limit-used)
 		if available<=0: break
 		var offset := int(ticket["next"])
