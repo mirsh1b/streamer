@@ -315,16 +315,91 @@ static func _restore_scream_prime(c: Dictionary,day: int,s: Dictionary) -> void:
 	s["elo_removed"]=maxi(0,int(s.get("elo_removed",0))-restored_elo)
 	_news(c,p,day,"%s вернулся в активную карьеру в своей прайм-версии."%str(p.get("name","ScreaM")),"CAREER_RETURN")
 
+# Media and sports NPCs have careers outside Counter-Strike. Age-based
+# retirement from competitive esports must not remove them from casual play.
+static func _casual_public(person: Dictionary) -> bool:
+	return str(person.get("npc_category","")) in ["STREAMER","ATHLETE"] or bool(person.get("streamer_pack",false))
+
+static func restore_public_careers(c: Dictionary,day: int) -> int:
+	var s := state(c)
+	var retired: Dictionary=s["retired"]
+	var players: Array=c.get("faceit_players",[])
+	var active := {}
+	for p in players:
+		if p is Dictionary: active[str(p.get("id",""))]=true
+	var count := 0
+	for id in retired.keys():
+		var old: Variant=retired[id]
+		if not old is Dictionary or not _casual_public(old) or old.get("retirement_reason")!="CAREER_END" or active.has(str(id)): continue
+		var p: Dictionary=old.duplicate(true)
+		p.erase("retired_day")
+		p.erase("retired")
+		p.erase("retirement_reason")
+		p.erase("_npc_account_intents")
+		p["day"]=day
+		p["population_slot"]=players.size()
+		var life: Dictionary=p.get("career_life",{})
+		life["club"]=""
+		life["mix"]=""
+		life["offer"]={}
+		p["career_life"]=life
+		p.erase("life_phase_v1")
+		Attributes.ensure(p,str(id),false)
+		Attributes.sync_age(p,day,false)
+		players.append(p)
+		active[str(id)]=true
+		retired.erase(id)
+		s["pending_retirements_v2"].erase(id)
+		s["retired_count"]=maxi(0,int(s["retired_count"])-1)
+		if not bool(p.get("faceit_no_account",false)):
+			s["elo_removed"]=int(s["elo_removed"])-int(p.get("elo",0))
+		_news(c,p,day,"%s снова играет в CS в свободное время."%str(p.get("name",id)),"CAREER_RETURN")
+		count+=1
+	c["faceit_players"]=players
+	return count
+
+# Preserve historical accounts and their rating ledger, but stop offering them
+# as live smurfs. Busy owners and contract accounts are deferred until safe.
+static func archive_public_aliases(c: Dictionary,day: int,excluded: Array = []) -> void:
+	var owners := {}
+	for p in c.get("faceit_players",[]):
+		if p is Dictionary and LinkConnections.public_identity(p): owners[str(p.get("id",""))]=p
+	var accounts: Dictionary=Accounts.state(c)["npc"]
+	var candidates: Array=[]
+	for id in accounts:
+		var row: Dictionary=accounts[id]
+		if owners.has(str(row.get("owner",""))) and not bool(row.get("locked",false)) and not bool(row.get("darknet_contract",false)):
+			candidates.append(id)
+	if candidates.is_empty(): return
+	var reserved := _reserved(c,excluded)
+	var s := state(c)
+	for id in candidates:
+		var row: Dictionary=accounts[id]
+		var owner_id := str(row.get("owner",""))
+		if reserved.has(owner_id) or s["retired_aliases"].has(id): continue
+		var archived: Dictionary=row.duplicate(true)
+		archived["retired_day"]=day
+		archived["retirement_reason"]="PUBLIC_PRIMARY_ONLY"
+		LinkConnections.cancel_pending(c,owner_id,str(id),str(row.get("account_uid","")))
+		LinkConnections.strip_account_consent(archived)
+		s["retired_aliases"][id]=archived
+		s["elo_removed"]=int(s["elo_removed"])+int(row.get("elo",0))
+		accounts.erase(id)
+		owners[owner_id].erase("_npc_account_intents")
+
 # Decisions survive busy sessions and reloads. Every unreserved pending
 # retirement is processed; no monthly quota silently delays life-cycle events.
 static func review(c: Dictionary, day: int, excluded: Array = []) -> int:
 	var s := state(c)
 	_restore_scream_prime(c,day,s)
+	var restored := restore_public_careers(c,day)
+	if restored>0: LinkConnections.sync_pro_connections(c)
+	archive_public_aliases(c,day,excluded)
 	var pending: Dictionary=s["pending_retirements_v2"]
 	var scheduled := day%REVIEW_INTERVAL==0 and day>int(s["last_review"])
 	if not scheduled and pending.is_empty():
-		return 0
-	if day<=int(s["last_attempt_v2"]): return 0
+		return restored
+	if day<=int(s["last_attempt_v2"]): return restored
 	s["last_attempt_v2"]=day
 	var players: Array=c.get("faceit_players",[])
 	if scheduled:
@@ -338,7 +413,7 @@ static func review(c: Dictionary, day: int, excluded: Array = []) -> int:
 			var age := int(Attributes.ensure(p)["age"])
 			var professional := not str(p["career_life"].get("club","")).is_empty()
 			var chance := retirement_probability(age,professional,float(p["skill"]))
-			if str(p.get("npc_category",""))=="ATHLETE" and age<55: chance=0.0
+			if _casual_public(p): chance=0.0
 			var injury := Injuries.episode(Injuries.condition(p))
 			if not injury.is_empty() and bool(injury.get("career_ending",false)) and int(injury["severity"])==3 and day>=int(injury["start"])+28 and day<int(injury["end"]):
 				pending[id]={"day":day,"age":100+age,"reason":"INJURY"}
@@ -360,6 +435,9 @@ static func review(c: Dictionary, day: int, excluded: Array = []) -> int:
 				continue
 			if reserved.has(id): continue
 			var decision: Dictionary=pending[id]
+			if _casual_public(players[int(slots[id])]) and decision.get("reason")=="CAREER_END":
+				pending.erase(id)
+				continue
 			candidates.append({"id":id,"slot":slots[id],"age":int(decision["age"]),"day":int(decision["day"]),"reason":str(decision["reason"])})
 		candidates.sort_custom(func(a: Dictionary,b: Dictionary)->bool:
 			if int(a["age"])!=int(b["age"]): return int(a["age"])>int(b["age"])
@@ -378,4 +456,4 @@ static func review(c: Dictionary, day: int, excluded: Array = []) -> int:
 		if annual.is_empty() or int(annual[-1].get("year",-1))!=year:
 			report["year"]=year
 			annual.append(report.duplicate(true))
-	return count
+	return count+restored
