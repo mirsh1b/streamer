@@ -100,6 +100,7 @@ const MonthUI = preload("res://scripts/calendar_month_ui.gd")
 const CalendarJournal = preload("res://scripts/calendar_journal_ui.gd")
 const Aim = preload("res://scripts/aim_hub.gd")
 const AimUI = preload("res://scripts/aim_hub_ui.gd")
+const AimTrainingBoard = preload("res://scripts/aim_training_board.gd")
 const DM = preload("res://scripts/cybershoke.gd")
 const DMUI = preload("res://scripts/cybershoke_ui.gd")
 const ProfileHover = preload("res://scripts/profile_hover.gd")
@@ -1056,7 +1057,7 @@ func _show_page(page_id: String) -> void:
 
 # The platform session owns its theme across internal routes and rebuilds.
 func _apply_page_theme(page_id: String) -> void:
-	var desired: Theme = FaceitPortal.platform_theme() if faceit_workspace else (CyberDesign.page_theme(page_id) if CyberDesign.enabled(page_id) else InterfaceUI.make_theme())
+	var desired: Theme = FaceitPortal.platform_theme() if faceit_workspace else (AimUI.platform_theme() if page_id=="TRAINING" else (CyberDesign.page_theme(page_id) if CyberDesign.enabled(page_id) else InterfaceUI.make_theme()))
 	if theme != desired:
 		theme = desired
 	_sync_faceit_shell()
@@ -1269,6 +1270,8 @@ func _select_page_section(id: String, reset_scroll: bool = true) -> void:
 			_room_tab_style(button,key==id)
 		elif faceit_workspace:
 			FaceitPortal.decorate_button(self,button,key==id)
+		elif section_key=="TRAINING":
+			AimTrainingBoard.style_tab(button,key==id)
 		elif CyberDesign.enabled(active_page):
 			CyberDesign.action(button,key==id,CyberDesign.page_accent(active_page),active_page)
 	if reset_scroll:
@@ -1713,15 +1716,21 @@ func _training_clock_revision() -> int:
 	revision_development.erase("history_version")
 	return hash([career.get("day"),revision_development,Form.ensure(career),Roles.player_data(career),DynamicCareer.training_factor(career),Calendar.reason(career,"TRAINING"),Calendar.reason(career,"REST")])
 
-func _build_training() -> void:
-	_add_page_header("AIM HUB / ТРЕНИРОВКИ", "Тренировки и развитие", "Каждый сыгранный матч развивает навыки. Целевые тренировки улучшают отдельные умения, а отдых помогает эффективнее учиться.")
-	var platform_nav := HFlowContainer.new()
-	page_container.add_child(platform_nav)
-	platform_nav.add_child(_button("← AIM HUB",Callable(self,"_open_career_page").bind("AIM"),false))
-	platform_nav.add_child(_button("CYBERSHOKE ↗",Callable(self,"_open_career_page").bind("CYBERSHOKE"),false))
-	platform_nav.add_child(_button("CALENDAR",Callable(self,"_open_career_page").bind("CALENDAR"),false))
+func _training_board_navigate(target: String) -> void:
+	match target:
+		"AIM","CYBERSHOKE","CALENDAR": _open_career_page(target)
+		"SESSIONS","CONDITION","SKILLS","ROLES": _select_page_section(target)
 
-	_section_bar("TRAINING",[["SESSIONS","Тренировки","Sessions"],["CONDITION","Состояние","Condition"],["SKILLS","Навыки","Skills"],["ROLES","Роли","Roles"]],"SESSIONS")
+func _training_board_selected(kind: String) -> void:
+	set_meta("training_selected_kind",kind)
+
+func _build_training() -> void:
+	section_key="TRAINING"
+	AimTrainingBoard.build_header(page_container,Callable(self,"_training_board_navigate"))
+	var tabs:=AimTrainingBoard.build_tabs(page_container,Callable(self,"_training_board_navigate"),str(section_preferences.get("TRAINING","SESSIONS")))
+	for key in tabs:
+		page_section_buttons[key]=tabs[key]
+		(tabs[key] as Button).toggle_mode=true
 	var sessions := _section_content("SESSIONS")
 	var condition_page := _section_content("CONDITION")
 	var skills := _section_content("SKILLS")
@@ -1731,16 +1740,16 @@ func _build_training() -> void:
 	var ledger := Attributes.progress_state(development)
 	var overview := _card(condition_row, "PLAYER OVR", "CURRENT PLAYER DEVELOPMENT", 0)
 	overview.add_theme_constant_override("separation",9)
-	var training_blue := CyberDesign.page_accent("TRAINING")
+	var training_accent := AimUI.ORANGE
 	var rating_line := HBoxContainer.new()
 	rating_line.add_theme_constant_override("separation",8)
 	overview.add_child(rating_line)
-	var rating := _label("%.1f" % Attributes.overall(development), 44, training_blue, true)
+	var rating := _label("%.1f" % Attributes.overall(development), 44, training_accent, true)
 	rating_line.add_child(rating)
 	var rating_max := _label("/ 99 OVR",16,CyberDesign.MUTED,true)
 	rating_max.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	rating_line.add_child(rating_max)
-	var rating_bar := _progress(Attributes.overall(development),training_blue)
+	var rating_bar := _progress(Attributes.overall(development),training_accent)
 	rating_bar.custom_minimum_size.y=8
 	overview.add_child(rating_bar)
 	var forecast := _label("%s %d · %s %d · %s %.1f" % [_t("AGE"), int(development["age"]), _t("PROJECTED PEAK AGE"), int(development["peak_age"]), _t("AGE CEILING"), Attributes.age_ceiling(development)], 13, MUTED, true)
@@ -1749,17 +1758,11 @@ func _build_training() -> void:
 	var load_strip := HBoxContainer.new()
 	load_strip.add_theme_constant_override("separation",8)
 	overview.add_child(load_strip)
-	VisualKit.metric(self,load_strip,_t("DAILY PRACTICE LOAD"),"%.2f / %.1f"%[float(ledger["used"]),Attributes.DAILY_PRACTICE_LIMIT],training_blue)
-	VisualKit.metric(self,load_strip,_t("LEARNING EFFICIENCY"),"%.0f%%"%(Attributes.practice_quality(career)*100.0),training_blue)
+	VisualKit.metric(self,load_strip,_t("DAILY PRACTICE LOAD"),"%.2f / %.1f"%[float(ledger["used"]),Attributes.DAILY_PRACTICE_LIMIT],training_accent)
+	VisualKit.metric(self,load_strip,_t("LEARNING EFFICIENCY"),"%.0f%%"%(Attributes.practice_quality(career)*100.0),training_accent)
 	var load_ratio := float(ledger["used"])/Attributes.DAILY_PRACTICE_LIMIT*100.0
-	overview.add_child(_progress(load_ratio,CyberDesign.RED if load_ratio>=99.999 else (CyberDesign.GOLD if load_ratio>=75.0 else training_blue)))
+	overview.add_child(_progress(load_ratio,CyberDesign.RED if load_ratio>=99.999 else (CyberDesign.GOLD if load_ratio>=75.0 else training_accent)))
 	var training_reason := Calendar.reason(career,"TRAINING")
-	# At 720p keep the session overview and all three visible drills above the fold.
-	var training_width: float = CyberDesign.width(self)
-	var compact := training_width<1050.0 or get_viewport_rect().size.y<820.0
-	# Short screens with enough horizontal room use two compact columns so all
-	# three actions in each focus group fit without a vertical scroll bar.
-	var training_columns := 1 if training_width<900.0 else (2 if compact else (3 if training_width>=1350.0 else 2))
 	if not training_reason.is_empty():
 		var warning := _label(training_reason,12,RED,false)
 		warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1787,53 +1790,37 @@ func _build_training() -> void:
 	InterfaceUI.set_button_hint(sleep,_t("Finish the current activity first."))
 	recovery.add_child(sleep)
 
-	# Keep cost, daily load and the real calendar restriction on the session tab.
-	var status := CyberDesign.accent_card(self,sessions,"","",CyberDesign.page_accent("TRAINING"))
-	status.name = "TrainingAvailability"
-	status.add_theme_constant_override("separation",3 if compact else 7)
-	var margin := status.get_parent() as MarginContainer
-	margin.add_theme_constant_override("margin_top",0 if compact else 5)
-	margin.add_theme_constant_override("margin_bottom",0 if compact else 5)
-	var strip := HFlowContainer.new()
-	strip.add_theme_constant_override("h_separation",12)
-	status.add_child(strip)
-	VisualKit.metric(self,strip,"НАГРУЗКА","%.2f / %.1f"%[float(ledger["used"]),Attributes.DAILY_PRACTICE_LIMIT],CyberDesign.page_accent("TRAINING"))
-	VisualKit.metric(self,strip,"ЭФФЕКТИВНОСТЬ","%.0f%%"%(Attributes.practice_quality(career)*100.0),CyberDesign.GREEN)
-	VisualKit.metric(self,strip,"ДЛИТЕЛЬНОСТЬ",("%d мин")%Calendar.TRAIN_MINUTES,CyberDesign.WHITE)
-	VisualKit.metric(self,strip,"РАСХОД ЭНЕРГИИ",str(Calendar.TRAIN_ENERGY),CyberDesign.GOLD)
-	var status_text := training_reason
-	if status_text.is_empty() and (match_busy or activity_busy):
-		status_text = "Текущая активность ещё не завершена."
-	var exhausted := float(ledger["used"])>=Attributes.DAILY_PRACTICE_LIMIT-0.00001
+	# Render the approved native board with the actual calendar and attributes.
+	var status_text:=_t(training_reason)
+	if status_text.is_empty() and (match_busy or activity_busy or planner_running):
+		status_text="Текущая активность ещё не завершена."
+	var exhausted:=float(ledger["used"])>=Attributes.DAILY_PRACTICE_LIMIT-0.00001
 	if status_text.is_empty() and exhausted:
-		status_text = _t("Daily learning budget exhausted.")
-	var ready := status_text.is_empty()
-	if ready:
-		status_text = "Тренировка доступна"
-	var available_label := _label(status_text,12,CyberDesign.GREEN if ready else RED,true)
-	available_label.name = "TrainingAvailabilityReason"
-	available_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	status.add_child(available_label)
-	var load_bar := _progress(clampf(float(ledger["used"])/Attributes.DAILY_PRACTICE_LIMIT*100.0,0.0,100.0),CyberDesign.RED if exhausted else (CyberDesign.GOLD if float(ledger["used"])>=Attributes.DAILY_PRACTICE_LIMIT*0.75 else CyberDesign.CYAN))
-	load_bar.custom_minimum_size.y = 3 if compact else 5
-	status.add_child(load_bar)
-	var training_factor := DynamicCareer.training_factor(career)
-	var drills := [["AIM LAB","AIM","Crosshair placement, first bullet accuracy and controlled sprays."], ["UTILITY ROOM","UTILITY","Smokes, flashes, map control and reliable team setups."], ["MOVEMENT LAB","MOVEMENT","Movement, crosshair placement and reaction."], ["DEMO REVIEW","GAME SENSE","Decision-making, rotations, trading and clutch discipline."], ["CLUTCH LAB","CLUTCH","Retakes, duels and late-round decisions."], ["TEAM PLAY LAB","TEAM PLAY","Trading, communication, spacing and coordinated utility."]]
-	var session_pages: Array[Control] = []
-	if compact:
-		session_pages.assign(InterfaceUI.workspace_tabs(self,sessions,"TrainingFocus",["Механика","Командная игра"] if ui_language=="ru" else ["Mechanics","Team play"]))
-	else:
-		session_pages.append(sessions)
-	for index in range(session_pages.size()):
-		var training_row := GridContainer.new()
-		training_row.name="TrainingDrillGrid%d"%index
-		training_row.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		training_row.columns = training_columns
-		training_row.add_theme_constant_override("h_separation", 10)
-		training_row.add_theme_constant_override("v_separation", 4 if compact else 10)
-		session_pages[index].add_child(training_row)
-		for drill in (drills.slice(index*3,index*3+3) if compact else drills):
-			_add_training_card(training_row,str(drill[0]),str(drill[1]),str(drill[2]),training_factor,training_reason)
+		status_text=_t("Daily learning budget exhausted.")
+	var ready:=status_text.is_empty()
+	if ready: status_text="Тренировка доступна"
+	var training_factor:=DynamicCareer.training_factor(career)
+	var drills: Array=[
+		["Тренировка AIM","AIM","Точность первого выстрела, контроль спрея и постановка прицела."],
+		["Тренировка гранат","UTILITY","Дымовые и световые гранаты, контроль карты и командные заготовки."],
+		["Тренировка движения","MOVEMENT","Движение, положение прицела и реакция."],
+		["Разбор демо","GAME SENSE","Решения, перемещения, размены и игра в клатче."],
+		["Тренировка клатчей","CLUTCH","Ретейки, дуэли и решения в концовке раунда."],
+		["Командная тренировка","TEAM PLAY","Размены, коммуникация, дистанция и совместная раскидка."]]
+	var rows: Array=[]
+	for drill in drills:
+		var category:=str(drill[1])
+		var estimate: Dictionary=Attributes.preview_training(career,category,training_factor) if ready else {"gain":0.0,"units":0.0}
+		var available:=ready and float(estimate.get("units",0.0))>0.00001
+		var targets:=PackedStringArray()
+		for key in Attributes.FOCUS[category]: targets.append(_t(str(Attributes.LABELS[key])))
+		rows.append({"kind":category,"title":drill[0],"description":drill[2],"skills":targets,"ovr":"+%.3f"%float(estimate.get("gain",0.0)) if available else "—","xp":"%.2f"%float(estimate.get("units",0.0)) if available else "—","available":available,"reason":status_text if not ready else _t("Daily learning budget exhausted.") if not available else ""})
+	var board:=AimTrainingBoard.new()
+	board.name="AimTrainingBoard"
+	board.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	sessions.add_child(board)
+	board.drill_selected.connect(_training_board_selected)
+	board.configure({"embedded":true,"selected_kind":str(get_meta("training_selected_kind","AIM")),"ready":ready,"reason":status_text,"load":"%.2f / %.1f"%[float(ledger["used"]),Attributes.DAILY_PRACTICE_LIMIT],"load_ratio":clampf(float(ledger["used"])/Attributes.DAILY_PRACTICE_LIMIT,0.0,1.0),"efficiency":"%.0f%%"%(Attributes.practice_quality(career)*100.0),"duration":"%d мин"%Calendar.TRAIN_MINUTES,"energy_cost":"−%d"%Calendar.TRAIN_ENERGY,"drills":rows},Callable(self,"_train"),Callable(self,"_training_board_navigate"))
 	FaceitUI.condition_card(self,condition_row,career,true)
 	FaceitUI.attribute_panel(self,skills,Attributes.ensure(career))
 	FaceitUI.role_card(self,roles,Roles.player_data(career),true,true)
@@ -1941,7 +1928,7 @@ func _open_analysis_training(focus: String) -> void:
 	if match_busy or activity_busy or planner_running or not Attributes.FOCUS.has(focus):
 		return
 	section_preferences["TRAINING"]="SESSIONS"
-	set_meta("TrainingFocus",0 if focus in ["AIM","UTILITY","MOVEMENT"] else 1)
+	set_meta("training_selected_kind",focus)
 	_open_career_page("TRAINING")
 	call_deferred("_focus_analysis_training",focus)
 
@@ -1964,6 +1951,8 @@ func _open_analysis_dm(report: Dictionary) -> void:
 func _focus_analysis_training(focus: String) -> void:
 	if active_page!="TRAINING" or not is_instance_valid(page_container) or not is_instance_valid(page_scroll):
 		return
+	var board:=page_container.find_child("AimTrainingBoard",true,false) as AimTrainingBoard
+	if is_instance_valid(board): board.select_kind(focus)
 	var target := page_container.find_child("TrainingStart_"+focus.replace(" ","_"),true,false) as Control
 	if is_instance_valid(target) and target.is_visible_in_tree():
 		page_scroll.ensure_control_visible(target)

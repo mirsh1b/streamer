@@ -22,7 +22,7 @@ const EXTERNAL_PAGES := ["FACEIT","AIM"]
 const WORKSPACES := {
 	"OVERVIEW":["#101722","#182635","#23384a","#79dce9"],
 	"NEWS":["#171420","#272034","#382941","#d2adf6"],
-	"TRAINING":["#0b1524","#14243a","#1e3550","#79bdff"],
+	"TRAINING":["#19151e","#27202b","#352a36","#ff922f"],
 	"CALENDAR":["#0b1422","#142338","#1e334b","#89c5ff"],
 	"CAREER":["#18212a","#26333f","#34485b","#91b9e8"],
 	"ROSTER":["#18212a","#26333f","#34485b","#91b9e8"],
@@ -72,7 +72,7 @@ static func workspace_card(page: String,accent: Color,featured: bool=false) -> S
 	skin=SurfacePolish.card(skin,accent,featured)
 	if page in ["NEWS","INBOX","SOCIAL"]: skin.set_corner_radius_all(12)
 	elif page=="TRAINING":
-		# Blue chrome throughout; discipline colors are confined to a slim edge.
+		# AIM HUB chrome throughout; discipline colors are confined to a slim edge.
 		skin.bg_color=page_panel(page).lerp(page_accent(page),0.035 if featured else 0.0)
 		skin.border_color=page_edge(page).lerp(page_accent(page),0.16 if featured else 0.0)
 		skin.set_corner_radius_all(9)
@@ -146,7 +146,7 @@ static func navigation(selected: bool, hover: bool, accent: Color=CYAN) -> Style
 static func action(button: Button, primary: bool, color: Color = CYAN,page: String="") -> void:
 	var raised:=page_raised(page)
 	var edge:=page_edge(page)
-	# The training workspace uses a stable blue action surface even for warm
+	# The training workspace uses a stable AIM HUB action surface even for warm
 	# disciplines (clutch, team play). Semantic warning labels remain independent.
 	if page=="TRAINING" or is_hltv(page):
 		color=page_accent(page)
