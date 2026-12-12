@@ -57,9 +57,9 @@ def main():
     # in every device thread. Preserve initialization and first-use order.
     replacements = (
         ("void simulate_slice(const double*p,const RoundRng&r,double*out){",
-         "void simulate_slice(const double*p,const RoundRng&r,uint32_t*out,double*cache,const double*probabilities){"),
+         "void simulate_slice(const double*p,const RoundRng&r,uint32_t*out,double*cache,uint64_t*seen,const double*probabilities){"),
         ("    std::array<double,MAX_N*MAX_N> cache;\n", ""),
-        ("std::fill_n(cache.data(),n*n,-1.0);", "std::fill_n(cache,n*n,-1.0);"),
+        ("std::fill_n(cache.data(),n*n,-1.0);", "std::fill_n(seen,(n*n+63)/64,uint64_t(0));"),
         # All DM output cells are nonnegative integers. The existing input
         # validator bounds streak/worst to 1e9 and events to 1e6. uint32_t
         # represents every intermediate counter exactly; probabilities stay FP64.
@@ -71,8 +71,8 @@ def main():
         # Both directional chances are evaluated independently. The combat
         # loop still chooses the original first-seen direction and stores
         # the opposite as 1-prob, exactly as the CPU cache does.
-        ("            prob=chance(power[a],power[b],contested,weapon[a],weapon[b]);",
-         "            prob=probabilities?probabilities[pair]:chance(power[a],power[b],contested,weapon[a],weapon[b]);"),
+        ("        double prob=cache[pair];\n        if(prob<0.0){\n            prob=chance(power[a],power[b],contested,weapon[a],weapon[b]);\n            cache[pair]=prob;cache[b*n+a]=1.0-prob;\n        }",
+         "        // Only the first observed direction is marked. Its exact probability\n        // is either read from the immutable table or stored once in lazy scratch.\n        // The opposite direction retains CPU semantics: 1.0 - first_chance.\n        const int reverse=b*n+a;\n        const uint64_t mask=uint64_t(1)<<(pair&63);\n        const uint64_t reverse_mask=uint64_t(1)<<(reverse&63);\n        double prob;\n        if(seen[pair>>6]&mask){\n            prob=probabilities?probabilities[pair]:cache[pair];\n        }else if(seen[reverse>>6]&reverse_mask){\n            const double first=probabilities?probabilities[reverse]:cache[reverse];\n            prob=1.0-first;\n        }else{\n            prob=probabilities?probabilities[pair]:chance(power[a],power[b],contested,weapon[a],weapon[b]);\n            if(!probabilities)cache[pair]=prob;\n            seen[pair>>6]|=mask;\n        }"),
         ("    const double contested=lerp(0.45,0.55,std::clamp(double(n-2)/18.0,0.0,1.0));",
          "    const double contested=contested_for(n);"),
     )

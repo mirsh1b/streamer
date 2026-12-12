@@ -106,14 +106,14 @@ __global__ void dm_probability_kernel(const double* inputs,int jobs,double* tabl
     const double*qb=p+nr_dm::HEAD+b*nr_dm::ROW;
     tables[index]=nr_dm::chance(qa[2],qb[2],nr_dm::contested_for(n),int(qa[3]),int(qb[3]));
 }
-__global__ void dm_kernel(const double* inputs,const uint64_t* states,int jobs,uint32_t* outputs,int* lengths,uint64_t* next,double* scratch,size_t scratch_stride,const double* tables){
+__global__ void dm_kernel(const double* inputs,const uint64_t* states,int jobs,uint32_t* outputs,int* lengths,uint64_t* next,double* scratch,size_t scratch_stride,uint64_t* visited,size_t visited_stride,const double* tables){
     int i=blockIdx.x*blockDim.x+threadIdx.x;
     if(i>=jobs)return;
     const double*p=inputs+size_t(i)*DM_IN;
     RoundRng rng{states[i]};
     int n=int(p[0]);
     const double* probs=tables&&dm_dense(n,int(p[1]))?tables+size_t(i)*scratch_stride:nullptr;
-    nr_dm::simulate_slice(p,rng,outputs+size_t(i)*DM_OUT,scratch+size_t(i)*scratch_stride,probs);
+    nr_dm::simulate_slice(p,rng,outputs+size_t(i)*DM_OUT,scratch+size_t(i)*scratch_stride,visited+size_t(i)*visited_stride,probs);
     lengths[i]=n*nr_dm::OUT+(p[3]?n*n:0);
     next[i]=rng.state;
 }
@@ -177,7 +177,7 @@ struct Workspace {
     DeviceBuffer<uint32_t> dm_counts;
     DeviceBuffer<uint8_t> table_dirty_device;
     DeviceBuffer<int8_t> face_bytes;
-    DeviceBuffer<uint64_t> ds,dnext;
+    DeviceBuffer<uint64_t> ds,dnext,dm_visited;
     DeviceBuffer<int> dl;
     DeviceBuffer<uint32_t> delta_indices;
     DeviceBuffer<double> delta_values;
@@ -220,7 +220,8 @@ struct Workspace {
         if(!di.reserve(target*in_stride)||
            !(face?face_bytes.reserve(target*out_stride):dm_counts.reserve(target*out_stride))||
            !ds.reserve(target)||!dnext.reserve(target)||!dl.reserve(target)||
-           (scratch_stride&&!dm_scratch.reserve(target*scratch_stride)))return false;
+           (scratch_stride&&(!dm_scratch.reserve(target*scratch_stride)||
+                            !dm_visited.reserve(target*((scratch_stride+63)/64)))))return false;
         slots=target;
         input_mirror.resize(target*in_stride);
         valid_lengths.resize(target,0);
@@ -230,7 +231,7 @@ struct Workspace {
         sizes.resize(jobs);states.resize(jobs);
         return true;
     }
-    size_t bytes() const {return di.bytes()+dm_counts.bytes()+ds.bytes()+dnext.bytes()+dl.bytes()+delta_indices.bytes()+delta_values.bytes()+dm_scratch.bytes()+face_bytes.bytes()+dm_probabilities.bytes()+table_dirty_device.bytes();}
+    size_t bytes() const {return di.bytes()+dm_counts.bytes()+ds.bytes()+dnext.bytes()+dl.bytes()+delta_indices.bytes()+delta_values.bytes()+dm_scratch.bytes()+face_bytes.bytes()+dm_probabilities.bytes()+table_dirty_device.bytes()+dm_visited.bytes();}
     int launch_threads(int jobs) const {
         // One independent RNG stream per job. Small batches formerly used
         // only one SM (64 jobs / 64 threads). Spread blocks over SMs instead.
@@ -441,7 +442,7 @@ int run(bool face,const double* inputs,const int* input_lengths,const uint64_t* 
         }
         const int threads=w.launch_threads(jobs), blocks=(jobs+threads-1)/threads;
         if(face)face_kernel<<<blocks,threads,0,s>>>(w.di.p,w.ds.p,jobs,w.face_bytes.p,w.dl.p,w.dnext.p);
-        else dm_kernel<<<blocks,threads,0,s>>>(w.di.p,w.ds.p,jobs,w.dm_counts.p,w.dl.p,w.dnext.p,w.dm_scratch.p,scratch_stride,precompute?w.dm_probabilities.p:nullptr);
+        else dm_kernel<<<blocks,threads,0,s>>>(w.di.p,w.ds.p,jobs,w.dm_counts.p,w.dl.p,w.dnext.p,w.dm_scratch.p,scratch_stride,w.dm_visited.p,(scratch_stride+63)/64,precompute?w.dm_probabilities.p:nullptr);
         if(cudaGetLastError()!=cudaSuccess)return w.fault(5);
         if(cudaMemcpyAsync(pinned?static_cast<void*>(host+len_at):w.sizes.data(),w.dl.p,lb,cudaMemcpyDeviceToHost,s)!=cudaSuccess||
            cudaMemcpyAsync(pinned?static_cast<void*>(host+next_at):w.states.data(),w.dnext.p,sb,cudaMemcpyDeviceToHost,s)!=cudaSuccess)return w.fault(6);
