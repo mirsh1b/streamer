@@ -58,15 +58,19 @@ static func letter_category(m: Dictionary) -> String:
 	if is_connection(m): return "network"
 	if str(m.get("subject","")) in ["FACEIT: ELO correction","FACEIT_ELO_REVOKED"]: return "security"
 	if str(m.get("subject","")).begins_with("MEDICAL_"): return "medical"
-	if str(m.get("subject","")) in ["SALARY","DM_ELITE_DROP","FACEIT_ELO_REFUND","AIM_MONTHLY_RESULT","DM_MONTHLY_RESULT"]: return "reward"
+	if str(m.get("subject",""))=="SALARY": return "finance"
+	if str(m.get("subject","")) in ["DM_ELITE_DROP","FACEIT_ELO_REFUND","AIM_MONTHLY_RESULT","DM_MONTHLY_RESULT"]: return "reward"
+	if str(m.get("kind",""))=="CAREER": return "career"
 	return "message"
 
 static func letter_tint(category: String) -> Color:
-	return Color(str({"contract":"#ffd073","network":"#64d9e3","medical":"#f08db6","security":"#f18b91","reward":"#51d9a5","message":"#86b7fa"}.get(category,"#86b7fa")))
+	return Color(str({"contract":"#ffbd68","network":"#55d8dc","medical":"#dba3f5","security":"#ff858b","reward":"#70e1a3","message":"#85b9ff","unread":"#b3a0ff","archive":"#a8b4c6","career":"#91a7ff","finance":"#e4d27e"}.get(category,"#86b7fa")))
 
 static func letter_icon(category: String) -> Texture2D:
 	if _letter_icons.has(category): return _letter_icons[category]
-	var paths := {"security":"<path d='M16 4 26 8v8c0 6-5 10-10 13-5-3-10-7-10-13V8zM16 10v8m0 4h.1'/>","contract":"<rect x='9' y='6' width='14' height='20' rx='2'/><path d='M12 12h8m-8 4h8m-8 4h5'/>","network":"<circle cx='10' cy='12' r='3'/><circle cx='22' cy='12' r='3'/><path d='M4 23v-2q0-5 6-5t6 5v2m1 0v-2q0-5 5-5t6 5v2'/>","medical":"<path d='M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z'/>","reward":"<path d='M6 12h20v15H6zM4 8h24v4H4zM16 8v19M16 8q-10 0-7-5 4-2 7 5 3-7 7-5 3 5-7 5z'/>","message":"<rect x='5' y='8' width='22' height='16' rx='3'/><path d='m6 10 10 8 10-8'/>","unread":"<rect x='4' y='9' width='23' height='16' rx='3'/><path d='m5 11 11 8 10-8'/><circle cx='25' cy='6' r='4' fill='#86b7fa' stroke='#14283d'/>","archive":"<rect x='5' y='5' width='22' height='6' rx='2'/><path d='M7 11v15h18V11M12 16h8'/>"}
+	var paths := {"security":"<path d='M16 4 26 8v8c0 6-5 10-10 13-5-3-10-7-10-13V8zM16 10v8m0 4h.1'/>","contract":"<rect x='9' y='6' width='14' height='20' rx='2'/><path d='M12 12h8m-8 4h8m-8 4h5'/>","network":"<circle cx='10' cy='12' r='3'/><circle cx='22' cy='12' r='3'/><path d='M4 23v-2q0-5 6-5t6 5v2m1 0v-2q0-5 5-5t6 5v2'/>","medical":"<path d='M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z'/>","reward":"<path d='M6 12h20v15H6zM4 8h24v4H4zM16 8v19M16 8q-10 0-7-5 4-2 7 5 3-7 7-5 3 5-7 5z'/>","message":"<rect x='5' y='8' width='22' height='16' rx='3'/><path d='m6 10 10 8 10-8'/>","unread":"<rect x='4' y='9' width='23' height='16' rx='3'/><path d='m5 11 11 8 10-8'/><circle cx='25' cy='6' r='4' fill='#b3a0ff' stroke='#14283d'/>","archive":"<rect x='5' y='5' width='22' height='6' rx='2'/><path d='M7 11v15h18V11M12 16h8'/>"}
+	paths["finance"]="<rect x='4' y='9' width='24' height='14' rx='2'/><circle cx='16' cy='16' r='4'/><path d='M7 16h1m16 0h1'/>"
+	paths["career"]="<path d='M6 25V17h5v8m3 0V12h5v13m3 0V6h5v19M4 27h25'/>"
 	var hex := letter_tint(category).to_html(false)
 	var svg := "<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'><rect x='1' y='1' width='30' height='30' rx='7' fill='#%s' fill-opacity='.12'/><g stroke='#%s' fill='none' stroke-width='1.7' stroke-linejoin='round' stroke-linecap='round'>%s</g></svg>" % [hex,hex,paths.get(category,paths["message"])]
 	var image := Image.new()
@@ -77,11 +81,11 @@ static func letter_icon(category: String) -> Texture2D:
 
 static func letter_style(tint: Color, fresh: bool, hover: bool = false) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#1d3550") if hover else (Color("#172b42") if fresh else Color("#132135"))
-	style.border_color = tint if hover else Color("#263c4f").lerp(tint,0.32 if fresh else 0.0)
+	style.bg_color = Color("#151d29").lerp(tint,0.23 if hover else (0.16 if fresh else 0.075))
+	style.border_color = tint if hover else Color("#26313e").lerp(tint,0.58 if fresh else 0.30)
 	style.set_border_width_all(0)
 	style.border_width_bottom=1
-	style.border_width_left = 3 if fresh else 0
+	style.border_width_left = 4 if fresh else 2
 	style.set_corner_radius_all(7)
 	style.content_margin_left=8
 	style.content_margin_right=8
@@ -156,17 +160,25 @@ static func chip(ui,parent: Control,value: String,color: Color) -> void:
 	label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	panel.add_child(label)
 
-static func action_style(b: Button,primary: bool=false) -> void:
+static func action_style(b: Button,primary: bool=false,tint: Color=BLUE) -> void:
 	b.custom_minimum_size.y=40
-	var base := Color("#28558a") if primary else Color("#1b2e44")
-	var edge := Color("#78aff4") if primary else Color("#3d5673")
+	var base := Color("#17212e").lerp(tint,0.25 if primary else 0.085)
+	var edge := tint.lerp(Color("#273444"),0.15 if primary else 0.64)
 	b.add_theme_stylebox_override("normal",pane_style(base,edge,9))
-	b.add_theme_stylebox_override("hover",pane_style(base.lightened(0.13),BLUE,9))
-	b.add_theme_stylebox_override("pressed",pane_style(base.darkened(0.14),BLUE,9))
-	b.add_theme_stylebox_override("focus",pane_style(Color(0,0,0,0),BLUE,9))
+	b.add_theme_stylebox_override("hover",pane_style(base.lerp(tint,0.15),tint,9))
+	b.add_theme_stylebox_override("pressed",pane_style(base.darkened(0.14),tint,9))
+	b.add_theme_stylebox_override("focus",pane_style(Color(0,0,0,0),tint,9))
 	b.add_theme_stylebox_override("disabled",pane_style(Color("#142234"),Color("#263b52"),9))
 	for state in ["font_color","font_hover_color","font_pressed_color"]: b.add_theme_color_override(state,INK)
 	b.add_theme_color_override("font_disabled_color",Color("#718398"))
+
+static func status_tint(status: String) -> Color:
+	match status:
+		"Принято": return Color("#70e1a3")
+		"Отклонено": return Color("#ff858b")
+		"Ожидает ответа": return Color("#ffbd68")
+		"Срок истёк": return Color("#d0a6a0")
+		_: return SECONDARY
 
 static func folder_matches(m: Dictionary,folder: String) -> bool:
 	if bool(m.get("archived",false))!=(folder=="ARCHIVE"): return false
@@ -228,7 +240,8 @@ static func build(ui,parent: Control) -> void:
 		for entry in [[str(counts["UNREAD"]),"Новых",BLUE],[str(active_count),"Предложений",Color("#ffd073")],[str(pending_network),"Связей",Color("#64d9e3")]]:
 			var tile := PanelContainer.new()
 			tile.custom_minimum_size.x=96
-			tile.add_theme_stylebox_override("panel",pane_style(Color("#132338"),Color("#314c6b"),9))
+			var metric_tint: Color=entry[2]
+			tile.add_theme_stylebox_override("panel",pane_style(Color("#161e29").lerp(metric_tint,0.12),Color("#28323d").lerp(metric_tint,0.48),9))
 			stats.add_child(tile)
 			var metric := VBoxContainer.new()
 			metric.add_theme_constant_override("separation",0)
@@ -279,7 +292,9 @@ static func build(ui,parent: Control) -> void:
 		folder.add_theme_constant_override("icon_max_width",21)
 		folder.alignment=HORIZONTAL_ALIGNMENT_LEFT
 		folder.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		action_style(folder,ui.mail_filter==key)
+		var folder_tint := letter_tint(str(spec[2]))
+		action_style(folder,ui.mail_filter==key,folder_tint)
+		folder.add_theme_color_override("font_color",folder_tint if ui.mail_filter==key else INK)
 	var busy: bool=ui.match_busy or ui.activity_busy or ui.planner_running
 	var read_all := button(ui,folders,"Прочитать все","MailReadAll",Callable(ui,"_mail_read_all"))
 	action_style(read_all)
@@ -297,10 +312,13 @@ static func build(ui,parent: Control) -> void:
 		if m is Dictionary and folder_matches(m,ui.mail_filter): visible.append(m)
 	var pages := maxi(1,ceili(float(visible.size())/12.0))
 	ui.mail_page=clampi(ui.mail_page,0,pages-1)
+	var folder_tint := BLUE
+	for spec in FOLDERS:
+		if spec[0]==ui.mail_filter: folder_tint=letter_tint(str(spec[2]))
 	var list_frame := PanelContainer.new()
 	list_frame.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	list_frame.custom_minimum_size=Vector2(300 if wide else 0,pane_height)
-	list_frame.add_theme_stylebox_override("panel",pane_style(Color("#142338"),Color("#304963"),12))
+	list_frame.add_theme_stylebox_override("panel",pane_style(Color("#151e2b").lerp(folder_tint,0.045),Color("#303c4d").lerp(folder_tint,0.40),12))
 	workspace.add_child(list_frame)
 	var list := VBoxContainer.new()
 	list.name="MailList"
@@ -311,10 +329,10 @@ static func build(ui,parent: Control) -> void:
 	var folder_name := "Входящие"
 	for spec in FOLDERS:
 		if spec[0]==ui.mail_filter: folder_name=str(spec[1])
-	var folder_title := ink_label(ui,folder_name,20,INK,true)
+	var folder_title := ink_label(ui,folder_name,20,folder_tint,true)
 	folder_title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	list_head.add_child(folder_title)
-	list_head.add_child(ink_label(ui,str(visible.size()),15,BLUE,true))
+	list_head.add_child(ink_label(ui,str(visible.size()),15,folder_tint,true))
 	list.add_child(HSeparator.new())
 	var rows := VBoxContainer.new()
 	rows.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -368,7 +386,8 @@ static func build(ui,parent: Control) -> void:
 		reader_frame.custom_minimum_size=Vector2(370,pane_height)
 		reader_frame.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		reader_frame.size_flags_stretch_ratio=1.5
-		reader_frame.add_theme_stylebox_override("panel",pane_style(Color("#111f31"),Color("#304963"),20))
+		var reader_tint := BLUE if selected.is_empty() else letter_tint(letter_category(selected))
+		reader_frame.add_theme_stylebox_override("panel",pane_style(Color("#141d2a").lerp(reader_tint,0.035),Color("#303c4d").lerp(reader_tint,0.40),20))
 		workspace.add_child(reader_frame)
 		var reader_scroll := ScrollContainer.new()
 		reader_scroll.name="MailReaderScroll"
@@ -404,9 +423,11 @@ static func letter_row(ui,rows: Control,m: Dictionary,selected: Dictionary,busy:
 	open.custom_minimum_size.y=78
 	open.clip_contents=true
 	var normal := letter_style(tint,fresh)
-	normal.bg_color=Color("#234566") if chosen else (Color("#1a324e") if fresh else Color("#182a40"))
-	normal.border_width_left=3 if fresh or chosen else 0
-	normal.border_color=BLUE if chosen else tint.darkened(0.35)
+	normal.bg_color=Color("#161f2b").lerp(tint,0.30 if chosen else (0.16 if fresh else 0.075))
+	normal.border_width_left=5 if chosen else (4 if fresh else 2)
+	normal.border_color=tint if chosen or fresh else tint.darkened(0.48)
+	if chosen: normal.set_border_width_all(1)
+	if chosen: normal.border_width_left=5
 	open.add_theme_stylebox_override("normal",normal)
 	open.add_theme_stylebox_override("hover",letter_style(tint,fresh,true))
 	open.add_theme_stylebox_override("pressed",letter_style(tint,true,true))
@@ -431,7 +452,7 @@ static func letter_row(ui,rows: Control,m: Dictionary,selected: Dictionary,busy:
 	words.alignment=BoxContainer.ALIGNMENT_CENTER
 	words.add_theme_constant_override("separation",3)
 	row.add_child(words)
-	var sender_label := ink_label(ui,("●  " if fresh else "")+sender(ui,m),14,INK if fresh else SECONDARY,true)
+	var sender_label := ink_label(ui,("●  " if fresh else "")+sender(ui,m),14,tint if fresh or chosen else INK,true)
 	sender_label.clip_text=true
 	sender_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	sender_label.autowrap_mode=TextServer.AUTOWRAP_OFF
@@ -458,7 +479,7 @@ static func letter_row(ui,rows: Control,m: Dictionary,selected: Dictionary,busy:
 	else:
 		var status := status_text(ui,m,active)
 		if not status.is_empty():
-			var state_label := ink_label(ui,status,12,SECONDARY)
+			var state_label := ink_label(ui,status,12,status_tint(status))
 			state_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 			date_col.add_child(state_label)
 
@@ -473,7 +494,7 @@ static func letter_view(ui,box: VBoxContainer,selected: Dictionary) -> void:
 	box.add_child(detail)
 	var category := letter_category(selected)
 	var tint := letter_tint(category)
-	var categories := {"contract":"КЛУБЫ И КОНТРАКТЫ","network":"СВЯЗИ","medical":"ЗДОРОВЬЕ","security":"БЕЗОПАСНОСТЬ","reward":"НАГРАДЫ","message":"СООБЩЕНИЕ"}
+	var categories := {"contract":"КЛУБЫ И КОНТРАКТЫ","network":"СВЯЗИ","medical":"ЗДОРОВЬЕ","security":"БЕЗОПАСНОСТЬ","reward":"НАГРАДЫ","message":"СООБЩЕНИЕ","career":"КАРЬЕРА","finance":"ФИНАНСЫ"}
 	chip(ui,detail,str(categories.get(category,"СООБЩЕНИЕ")),tint)
 	var heading: Label=ink_label(ui,subject(ui,selected),28,INK,true)
 	heading.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -504,7 +525,7 @@ static func letter_view(ui,box: VBoxContainer,selected: Dictionary) -> void:
 	detail.add_child(HSeparator.new())
 	var active := Mail.opportunity(ui.career,selected)
 	var status := status_text(ui,selected,active)
-	if not status.is_empty(): chip(ui,detail,status,Color("#ffd073") if not active.is_empty() else (Color("#77dbb5") if status=="Принято" else SECONDARY))
+	if not status.is_empty(): chip(ui,detail,status,status_tint(status))
 	var content := ""
 	match str(selected["subject"]):
 		"WELCOME_MAIL": content="Сюда будут приходить реальные приглашения на просмотр и контракты клубов. Проверяй почту после перемотки времени."
@@ -542,7 +563,7 @@ static func letter_view(ui,box: VBoxContainer,selected: Dictionary) -> void:
 			content="%s: место #%d, %d очков. Начислено: $%d. Новый сезон начался; общая статистика DM сохранена."%[dates.month_title(int(terms.get("month",1)),ui.ui_language),int(terms.get("rank",0)),int(terms.get("points",0)),int(terms.get("prize",0))]
 		_: content=Strings.event_text(str(selected.get("detail","")),ui.ui_language)
 	var paper := PanelContainer.new()
-	paper.add_theme_stylebox_override("panel",pane_style(Color("#172a40"),Color("#304963"),16))
+	paper.add_theme_stylebox_override("panel",pane_style(Color("#17212e").lerp(tint,0.08),Color("#303b49").lerp(tint,0.42),16))
 	detail.add_child(paper)
 	var text: Label=ink_label(ui,content,17,INK)
 	text.add_theme_constant_override("line_spacing",5)
@@ -565,7 +586,7 @@ static func letter_view(ui,box: VBoxContainer,selected: Dictionary) -> void:
 	if selected["kind"]=="OFFER":
 		var terms: Dictionary=active if not active.is_empty() else selected.get("terms",{})
 		var term_panel := PanelContainer.new()
-		term_panel.add_theme_stylebox_override("panel",pane_style(Color("#1b3045"),Color("#68583a"),12))
+		term_panel.add_theme_stylebox_override("panel",pane_style(Color("#29251e"),Color("#80633b"),12))
 		detail.add_child(term_panel)
 		var term_box := VBoxContainer.new()
 		term_panel.add_child(term_box)
@@ -577,7 +598,7 @@ static func letter_view(ui,box: VBoxContainer,selected: Dictionary) -> void:
 			var term := VBoxContainer.new()
 			term.custom_minimum_size.x=112
 			term_flow.add_child(term)
-			term.add_child(ink_label(ui,str(entry[0]),20,INK,true))
+			term.add_child(ink_label(ui,str(entry[0]),20,letter_tint("finance") if str(entry[1])!="Срок" else letter_tint("contract"),true))
 			term.add_child(ink_label(ui,str(entry[1]),12,SECONDARY))
 	var actions := HFlowContainer.new()
 	detail.add_child(actions)
@@ -618,5 +639,7 @@ static func letter_view(ui,box: VBoxContainer,selected: Dictionary) -> void:
 	var archive := button(ui,actions,"Вернуть во входящие" if bool(selected.get("archived",false)) else "В архив","MailArchive",Callable(ui,"_mail_action").bind("archive",int(selected["id"])))
 	archive.disabled=not active.is_empty() or busy or Mail.requires_open(selected)
 	for child in actions.get_children():
-		if child is Button: action_style(child,child.name=="MailAccept")
+		if child is Button:
+			var action_tint := Color("#70e1a3") if child.name=="MailAccept" else (Color("#ff858b") if child.name=="MailDecline" else (letter_tint("archive") if child.name=="MailArchive" else tint))
+			action_style(child,child.name=="MailAccept",action_tint)
 	UISizes.set_button_hint(archive,busy_reason if busy else "Сначала ответь на действующее предложение.")
