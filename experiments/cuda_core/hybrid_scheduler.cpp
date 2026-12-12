@@ -20,6 +20,8 @@ constexpr int DM_JOB_EVENTS=8192, DM_BATCH_EVENTS=131072;
 constexpr uint64_t MIN_PARITY=128;
 constexpr auto COLLECT=std::chrono::milliseconds(2);
 constexpr auto DEADLINE=std::chrono::milliseconds(35);
+constexpr auto SHADOW_MAX_AGE=std::chrono::milliseconds(250);
+constexpr size_t SHADOW_QUEUE_LIMIT=MAX_QUEUE-MAX_BATCH;
 constexpr int MIN_BATCH[2]={8,4};
 
 int configured_mode(){
@@ -86,9 +88,12 @@ class Scheduler {
         std::thread::hardware_concurrency()-2:1u);
     std::array<uint64_t,4> memory_{};
     uint64_t next_wave_=1;
+    bool healthy(int kind) const {
+        return mode_!=0&&!stopping_&&!unavailable_&&!pressure_&&!stats_[kind].quarantine;
+    }
     bool enqueue_many(const std::vector<JobPtr>& jobs){
-        if(jobs.empty()||stopping_||unavailable_||pressure_||
-           stats_[jobs.front()->kind].quarantine||queue_.size()+jobs.size()>MAX_QUEUE)return false;
+        if(jobs.empty()||!healthy(jobs.front()->kind)||
+           queue_.size()+jobs.size()>(jobs.front()->shadow?SHADOW_QUEUE_LIMIT:MAX_QUEUE))return false;
         if(!worker_.joinable()){
             try{worker_=std::thread([this]{loop();});}
             catch(...){unavailable_=true;return false;}
@@ -225,8 +230,12 @@ class Scheduler {
                     while(!queue_.empty()){batch.push_back(queue_.front());queue_.pop_front();}
                 }else{
                     const auto until=Clock::now()+COLLECT;
-                    const int kind=queue_.front()->kind;const bool shadow=queue_.front()->shadow;
-                    const uint64_t wave=queue_.front()->wave;
+                    // Authoritative candidates have priority over diagnostic work.
+                    // Do not reorder slots inside one explicit wave.
+                    const auto first=std::find_if(queue_.begin(),queue_.end(),[](const JobPtr&j){return !j->shadow;});
+                    const auto chosen=first==queue_.end()?queue_.front():*first;
+                    const int kind=chosen->kind;const bool shadow=chosen->shadow;
+                    const uint64_t wave=chosen->wave;
                     int dm_events=0;
                     auto gather=[&]{
                         for(auto it=queue_.begin();it!=queue_.end()&&batch.size()<MAX_BATCH;){
@@ -241,6 +250,7 @@ class Scheduler {
                     // A complete explicit wave was admitted atomically: no collection
                     // delay and no mixing with another packet's slot order.
                     while(wave==0&&batch.size()<MAX_BATCH&&!stopping_&&!pressure_&&Clock::now()<until){
+                        if(shadow&&std::any_of(queue_.begin(),queue_.end(),[](const JobPtr&j){return !j->shadow;}))break;
                         work_.wait_until(g,until);gather();
                     }
                 }
@@ -251,6 +261,16 @@ class Scheduler {
                     batch.erase(std::remove_if(batch.begin(),batch.end(),[](const JobPtr&j){
                         std::lock_guard<std::mutex> g(j->lock);return j->abandoned;
                     }),batch.end());
+                    if(!batch.empty()&&batch.front()->shadow){
+                        // Preserve the exact size of a diagnostic wave or drop
+                        // it as a whole; stale measurements must not train routing.
+                        const auto now=Clock::now();
+                        if(std::any_of(batch.begin(),batch.end(),[&](const JobPtr&j){return now-j->enqueued>SHADOW_MAX_AGE;})){
+                            std::lock_guard<std::mutex> g(lock_);
+                            for(const auto& j:batch)++stats_[j->kind].dropped;
+                            batch.clear();
+                        }
+                    }
                     execute(batch);
                 }
             }catch(...){
@@ -263,6 +283,11 @@ class Scheduler {
 public:
     ~Scheduler(){shutdown();}
     int mode() const{return mode_;}
+    int available(int kind){
+        if(kind<0||kind>1)return 0;
+        std::lock_guard<std::mutex> g(lock_);
+        return healthy(kind)?1:0;
+    }
     int observe(int kind,const double*input,int len,uint64_t state,const double*ref,int ref_len,uint64_t next,uint64_t cpu_us){
         if(mode_==0||!ref||!admissible(kind,input,len)||!valid_output(kind,ref_len))return 0;
         auto j=std::make_shared<Job>();j->kind=kind;j->shadow=true;
@@ -393,6 +418,7 @@ public:
 Scheduler& scheduler(){static Scheduler instance;return instance;}
 }
 extern "C" int nr_hybrid_mode(){return scheduler().mode();}
+extern "C" int nr_hybrid_available(int kind){return scheduler().available(kind);}
 extern "C" int nr_hybrid_observe(int k,const double*p,int n,uint64_t s,const double*r,int m,uint64_t t,uint64_t us){
     try{return scheduler().observe(k,p,n,s,r,m,t,us);}catch(...){return 0;}
 }

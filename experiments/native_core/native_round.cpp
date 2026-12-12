@@ -260,7 +260,7 @@ void init(void*,GDExtensionInitializationLevel level){
     mi.return_value_info=&r;mi.argument_count=2;mi.arguments_info=args;mi.arguments_metadata=meta;
     register_method(library,class_name.ptr(),&mi);
 #ifdef NR_CUDA_BRIDGE
-    const char* cuda_names[]={"cuda_mode","cuda_offer","cuda_observe","cuda_pressure","cuda_metrics","cuda_offer_wave","cuda_observe_wave","cuda_reject"};
+    const char* cuda_names[]={"cuda_mode","cuda_offer","cuda_observe","cuda_pressure","cuda_metrics","cuda_offer_wave","cuda_observe_wave","cuda_reject","cuda_available"};
     mi.call_func=call_cuda;mi.argument_count=1;mi.return_value_info=&r;
     static_assert(sizeof(cuda_names)/sizeof(cuda_names[0])==sizeof(cuda_ops)/sizeof(cuda_ops[0]),"CUDA registration mismatch");
     for(size_t i=0;i<sizeof(cuda_names)/sizeof(cuda_names[0]);++i){

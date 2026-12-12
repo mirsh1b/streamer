@@ -9,7 +9,7 @@ const MANIFEST := "res://generated/cuda_runtime/wave_manifest.json"
 const MAX_WAVE := 64
 
 static func available_script() -> Script:
-	if Cuda.mode==0 or OS.get_environment("NR_CUDA_WAVES")!="1": return null
+	if Cuda.mode==0 or OS.get_environment("NR_CUDA_WAVES")!="1" or not Cuda.available(Cuda.FACEIT): return null
 	if not FileAccess.file_exists(SOURCE) or not FileAccess.file_exists(WAVE) or not FileAccess.file_exists(MANIFEST): return null
 	var manifest: Variant=JSON.parse_string(FileAccess.get_file_as_string(MANIFEST))
 	if not manifest is Dictionary: return null
@@ -118,6 +118,9 @@ static func run(jobs: Array,workers: int,tree: SceneTree,store: Callable) -> boo
 	var engine:=available_script()
 	if engine==null or tree==null or OS.get_thread_caller_id()!=OS.get_main_thread_id(): return false
 	for offset in range(0,jobs.size(),MAX_WAVE):
+		# Stop starting expensive split rounds after a quarantine. The caller
+		# retries only unpublished matches through the original CPU engine.
+		if not Cuda.available(Cuda.FACEIT): break
 		var wave:=WaveSession.new(engine,jobs,offset,mini(MAX_WAVE,jobs.size()-offset))
 		await Scheduler.run_cooperative(wave.init_job,wave.count,workers,tree,Scheduler.WORLD,"CUDA match initialization")
 		while wave.begin_round():
@@ -137,6 +140,9 @@ static func run_sync(jobs: Array,workers: int,store: Callable) -> bool:
 	var engine:=available_script()
 	if engine==null: return false
 	for offset in range(0,jobs.size(),MAX_WAVE):
+		# Stop starting expensive split rounds after a quarantine. The caller
+		# retries only unpublished matches through the original CPU engine.
+		if not Cuda.available(Cuda.FACEIT): break
 		var wave:=WaveSession.new(engine,jobs,offset,mini(MAX_WAVE,jobs.size()-offset))
 		Scheduler.run_sync(wave.init_job,wave.count,workers,Scheduler.GENERATION,"CUDA match initialization")
 		while wave.begin_round():

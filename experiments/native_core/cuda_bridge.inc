@@ -3,8 +3,8 @@
 // All Godot values are read/written on the calling thread. The scheduler only
 // receives detached numeric data, never a Variant, Object or RNG instance.
 #ifdef NR_CUDA_BRIDGE
-enum CudaOp {CUDA_MODE=0,CUDA_OFFER,CUDA_OBSERVE,CUDA_PRESSURE,CUDA_METRICS,CUDA_OFFER_WAVE,CUDA_OBSERVE_WAVE,CUDA_REJECT};
-int cuda_ops[]={CUDA_MODE,CUDA_OFFER,CUDA_OBSERVE,CUDA_PRESSURE,CUDA_METRICS,CUDA_OFFER_WAVE,CUDA_OBSERVE_WAVE,CUDA_REJECT};
+enum CudaOp {CUDA_MODE=0,CUDA_OFFER,CUDA_OBSERVE,CUDA_PRESSURE,CUDA_METRICS,CUDA_OFFER_WAVE,CUDA_OBSERVE_WAVE,CUDA_REJECT,CUDA_AVAILABLE};
+int cuda_ops[]={CUDA_MODE,CUDA_OFFER,CUDA_OBSERVE,CUDA_PRESSURE,CUDA_METRICS,CUDA_OFFER_WAVE,CUDA_OBSERVE_WAVE,CUDA_REJECT,CUDA_AVAILABLE};
 
 bool cuda_state(const double*p,uint64_t&state){
     if(!integer(p[0],0,4294967295.0)||!integer(p[1],0,4294967295.0))return false;
@@ -58,7 +58,7 @@ void cuda_wave(int op,const double*p,int64_t n,Value&result){
         total+=out_lengths[i];
     }
     if(!resize(result.ptr(),total))return;
-    double*q=f_write(result.ptr(),0);q[0]=count;int pos=1;
+    double*q=f_write(result.ptr(),0);if(!q)return;q[0]=count;int pos=1;
     for(int i=0;i<count;++i){
         q[pos++]=out_lengths[i];cuda_state_out(q+pos,out_lengths[i]?next[i]:0);pos+=2;
         std::copy_n(outputs.data()+size_t(i)*os,out_lengths[i],q+pos);pos+=out_lengths[i];
@@ -72,9 +72,14 @@ void call_cuda(void*userdata,GDExtensionClassInstancePtr,const GDExtensionConstV
     Value data(F64,args[0]);const auto n=size(data.ptr());
     if(n<0||n>350000){finish();return;}
     const double*p=n?f_index(data.ptr(),0):nullptr;
+    if(n&&!p){finish();return;}
     const int op=*static_cast<int*>(userdata);
     if(op==CUDA_OFFER_WAVE||op==CUDA_OBSERVE_WAVE){
         try{cuda_wave(op,p,n,result);}catch(...){/* CPU remains authoritative */}
+    }else if(op==CUDA_AVAILABLE&&n==1&&integer(p[0],0,1)){
+        if(resize(result.ptr(),1)){
+            if(double*q=f_write(result.ptr(),0))q[0]=nr_hybrid_available(int(p[0]));
+        }
     }else if(op==CUDA_REJECT&&n==1&&integer(p[0],0,1)){
         nr_hybrid_quarantine(int(p[0]));
     }else if(n>5000){

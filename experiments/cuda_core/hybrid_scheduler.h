@@ -9,6 +9,8 @@ extern "C" {
  * Caller owns all input and output buffers; no Godot object crosses threads.
  */
 NR_CUDA_API int nr_hybrid_mode(void);
+/* Cheap health gate; does not initialize CUDA or enqueue work. */
+NR_CUDA_API int nr_hybrid_available(int kind);
 /* Nonblocking observation of a real CPU result. Copies data before returning.
  * A dropped observation has no effect on authoritative simulation.
  */

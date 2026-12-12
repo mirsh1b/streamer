@@ -104,7 +104,7 @@ static func _try_native(rows: Array,fluctuating: Dictionary,prefix: Array[float]
 	var weapons: PackedStringArray=prepared["weapons"]
 	var input: PackedFloat64Array=prepared["input"]
 	var saved_rng: int=rng.state
-	var observe_cuda:=Cuda.mode!=0
+	var observe_cuda:=Cuda.available(Cuda.DM)
 	var candidate: Dictionary=wave_context.get("candidate",{}) if wave else {}
 	# Explicit waves have already offered every independent input together.
 	# The normal main-thread server loop observes asynchronously.
@@ -178,7 +178,7 @@ static func _try_native(rows: Array,fluctuating: Dictionary,prefix: Array[float]
 # The world coordinator calls this only after proving server/person independence.
 # Every context belongs to a single worker; the outer array is read-only.
 static func cuda_wave_enabled() -> bool:
-	return native_dm_enabled and Cuda.mode!=0 and OS.get_environment("NR_CUDA_WAVES")=="1"
+	return native_dm_enabled and Cuda.mode!=0 and OS.get_environment("NR_CUDA_WAVES")=="1" and Cuda.available(Cuda.DM)
 
 static func prepare_cuda_wave(packets: Array) -> Array:
 	var contexts: Array=[]

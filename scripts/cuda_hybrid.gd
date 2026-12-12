@@ -9,11 +9,16 @@ static var mode := 0
 static func initialize() -> void:
 	mode=0
 	if not ClassDB.class_exists(NATIVE): return
-	for method in [&"cuda_mode",&"cuda_offer",&"cuda_observe",&"cuda_pressure",&"cuda_metrics",&"cuda_offer_wave",&"cuda_observe_wave",&"cuda_reject"]:
+	for method in [&"cuda_mode",&"cuda_offer",&"cuda_observe",&"cuda_pressure",&"cuda_metrics",&"cuda_offer_wave",&"cuda_observe_wave",&"cuda_reject",&"cuda_available"]:
 		if not ClassDB.class_has_method(NATIVE,method): return
 	var value: Variant=ClassDB.class_call_static(NATIVE,&"cuda_mode",PackedFloat64Array())
 	if value is PackedFloat64Array and value.size()==1:
 		mode=clampi(int(value[0]),0,2)
+
+static func available(kind: int) -> bool:
+	if mode==0: return false
+	var value: Variant=ClassDB.class_call_static(NATIVE,&"cuda_available",PackedFloat64Array([kind]))
+	return value is PackedFloat64Array and value.size()==1 and value[0]==1.0
 
 static func npc_only(board: Array) -> bool:
 	if board.size()!=10: return false
@@ -32,7 +37,7 @@ static func _state(lo: float,hi: float) -> int:
 static func offer(kind: int,input: PackedFloat64Array,state: int) -> Dictionary:
 	# Active candidates are only permitted in an explicitly cooperative/private
 	# worker scope. Callers must never stall the UI waiting for the GPU.
-	if mode!=2 or OS.get_thread_caller_id()==OS.get_main_thread_id(): return {}
+	if mode!=2 or OS.get_thread_caller_id()==OS.get_main_thread_id() or not available(kind): return {}
 	var packet:=PackedFloat64Array([kind])
 	packet.append_array(_words(state))
 	packet.append_array(input)
@@ -44,7 +49,7 @@ static func offer(kind: int,input: PackedFloat64Array,state: int) -> Dictionary:
 	return {"state":_state(response[0],response[1]),"trace":response.slice(2)}
 
 static func observe(kind: int,input: PackedFloat64Array,state: int,trace: PackedFloat64Array,next: int,cpu_us: int) -> void:
-	if mode==0 or trace.is_empty(): return
+	if trace.is_empty() or not available(kind): return
 	var packet:=PackedFloat64Array([kind])
 	packet.append_array(_words(state))
 	packet.append_array(_words(next))
@@ -83,7 +88,7 @@ static func offer_wave(kind: int,jobs: Array) -> Array:
 	var result: Array=[]
 	result.resize(jobs.size())
 	for i in range(result.size()): result[i]={}
-	if mode!=2 or jobs.is_empty() or jobs.size()>64 or OS.get_thread_caller_id()==OS.get_main_thread_id(): return result
+	if mode!=2 or jobs.is_empty() or jobs.size()>64 or OS.get_thread_caller_id()==OS.get_main_thread_id() or not available(kind): return result
 	var packet:=PackedFloat64Array([kind,jobs.size()])
 	for job in jobs:
 		var input: PackedFloat64Array=job["input"]
@@ -108,7 +113,7 @@ static func offer_wave(kind: int,jobs: Array) -> Array:
 	return parsed if cursor==response.size() else result
 
 static func observe_wave(kind: int,jobs: Array) -> void:
-	if mode==0 or jobs.is_empty() or jobs.size()>64: return
+	if jobs.is_empty() or jobs.size()>64 or not available(kind): return
 	var packet:=PackedFloat64Array([kind,jobs.size()])
 	for job in jobs:
 		var input: PackedFloat64Array=job["input"]

@@ -224,7 +224,7 @@ func run_prepared(sim,data: PackedFloat64Array,ct: int,emergency: bool,allow_cud
 	# retain combat. Both use the same lethal-duel and objective-timing model.
 	var saved_rng: int = sim.rng.state
 	var cuda_scope: int=sim.cuda_batch_scope if _cuda_npc_only else 0
-	var observe_cuda: bool=allow_cuda and Cuda.mode!=0 and cuda_scope>0
+	var observe_cuda: bool=allow_cuda and cuda_scope>0 and Cuda.available(Cuda.FACEIT)
 	if observe_cuda and cuda_scope==2:
 		var candidate:=Cuda.offer(Cuda.FACEIT,data,saved_rng)
 		if not candidate.is_empty():
