@@ -5082,14 +5082,29 @@ func prepare_close() -> bool:
 	close_requested = false
 	close_restore_valid = false
 	closing_career = true
-	if SaveManager.save_career(career):
+	# Use the existing single-writer queue for the final verified snapshot.
+	# The career is frozen, but the renderer keeps running during compression.
+	var tree := get_tree()
+	var previous_input := tree.root.gui_disable_input
+	_show_exit_dialog()
+	exit_dialog.call("set_saving",false)
+	tree.root.gui_disable_input = true
+	await tree.process_frame
+	await tree.process_frame
+	var queued := SaveManager.queue_social_save(career)
+	var saved := false
+	if queued:
+		saved = await SaveManager.flush_queued_saves()
+	if saved:
 		if is_instance_valid(browser_shell):
 			browser_shell.flush_memory()
 		return true
+	tree.root.gui_disable_input = previous_input
 	closing_career = false
 	_show_exit_dialog()
 	exit_dialog.call("set_save_failure")
 	return false
+
 
 func begin_emergency_close() -> void:
 	if not startup_complete or career.is_empty():

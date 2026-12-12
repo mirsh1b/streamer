@@ -15,7 +15,8 @@ static func catalog() -> Array:
 static func hz(note: float) -> float:
 	return 440.0*pow(2.0,(note-69.0)/12.0)
 
-static func render(index: int) -> PackedByteArray:
+static func render(index: int, stop_requested: Callable=Callable()) -> PackedByteArray:
+	if stop_requested.is_valid() and bool(stop_requested.call()): return PackedByteArray()
 	var bpm := float(BPMS[index])
 	var beat := 60.0/bpm
 	var total := 32.0*beat
@@ -37,6 +38,7 @@ static func render(index: int) -> PackedByteArray:
 		for semitone in range(40): notes.append(TAU_F*hz(key+int(offset)+semitone))
 		frequencies[int(offset)]=notes
 	for n in range(frames):
+		if n%512==0 and stop_requested.is_valid() and bool(stop_requested.call()): return PackedByteArray()
 		var t := float(n)/RATE
 		var b := t/beat
 		var bar := int(b/4.0)
@@ -76,6 +78,7 @@ static func render(index: int) -> PackedByteArray:
 	for section in range(4): arrangement.append_array(bytes)
 	var length := frames*4
 	for i in range(RATE*2):
+		if i%512==0 and stop_requested.is_valid() and bool(stop_requested.call()): return PackedByteArray()
 		var gain := float(i)/(RATE*2)
 		for channel in range(2):
 			var first := i*4+channel*2

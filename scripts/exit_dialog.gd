@@ -180,13 +180,13 @@ func set_save_failure() -> void:
 	_saving = false
 	_set_buttons_enabled(true)
 
-func set_saving() -> void:
+func set_saving(emergency: bool=true) -> void:
 	_saving = true
 	if is_instance_valid(_status_title):
-		_status_title.text = "СОХРАНЯЕМ ДОСТУПНЫЙ ПРОГРЕСС"
+		_status_title.text = "СОХРАНЯЕМ ДОСТУПНЫЙ ПРОГРЕСС" if emergency else "СОХРАНЯЕМ КАРЬЕРУ"
 		_status_title.add_theme_color_override("font_color", Color("#ffb17c"))
 	if is_instance_valid(_activity_value):
-		_activity_value.text = "Замораживаем активность и создаём контрольную точку…"
+		_activity_value.text = "Замораживаем активность и создаём контрольную точку…" if emergency else "Записываем последнюю контрольную точку…"
 	if is_instance_valid(_status_body):
 		_status_body.text = "Проверяем запись на диске. Резервная копия не будет удалена, если новая запись не пройдёт проверку."
 	_set_buttons_enabled(false)

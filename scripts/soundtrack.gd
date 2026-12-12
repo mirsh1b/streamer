@@ -35,6 +35,8 @@ var persist_timer: Timer
 var _closing := false
 var _quit_in_progress := false
 var render_thread: Thread
+var _render_cancel_mutex := Mutex.new()
+var _render_cancelled := false
 var render_index := -1
 var mini_player: CanvasLayer
 var cached_index := -1
@@ -91,37 +93,49 @@ func save_preferences() -> bool:
 		push_warning("Music preferences could not be saved.")
 	return ok
 
-# Stop playback while the audio server is still processing frames.
+func _render_should_stop() -> bool:
+	_render_cancel_mutex.lock()
+	var result := _render_cancelled
+	_render_cancel_mutex.unlock()
+	return result
+
+func _cancel_render() -> void:
+	_render_cancel_mutex.lock()
+	_render_cancelled = true
+	_render_cancel_mutex.unlock()
+
+# Stop playback before joining only the cancelled audio worker.
 func shutdown() -> void:
-	if _closing:
-		return
+	if _closing: return
 	_closing = true
+	_cancel_render()
+	if is_instance_valid(player):
+		player.stop()
+		player.stream = null
 	if render_thread!=null:
 		render_thread.wait_to_finish()
 		render_thread=null
 	cached_stream=null
-	if is_instance_valid(player):
-		player.stop()
-		player.stream = null
 	if is_instance_valid(persist_timer) and not persist_timer.is_stopped():
 		persist_timer.stop()
-		save_preferences()
+	save_preferences()
 
 # OS close and in-game Exit use the same save/flush/shutdown path.
 func request_quit() -> void:
 	if _closing or _quit_in_progress: return
 	var tree := get_tree()
 	var scene := tree.current_scene
-	if is_instance_valid(scene) and scene.has_method("prepare_close") and not bool(scene.call("prepare_close")):
-		return
+	# Guard before the cooperative save starts, not after it.
 	_quit_in_progress = true
-	# The final career checkpoint is committed. Reject further GUI input and
-	# stop gameplay during the audio teardown delay.
+	if is_instance_valid(scene) and scene.has_method("prepare_close"):
+		var accepted: bool = bool(await scene.call("prepare_close"))
+		if not accepted:
+			_quit_in_progress = false
+			return
 	tree.root.gui_disable_input = true
 	tree.paused = true
 	shutdown()
-	# Give the audio server time to release the playback before teardown.
-	await tree.create_timer(0.2).timeout
+	await tree.create_timer(0.05).timeout
 	tree.quit()
 
 # Emergency exit deliberately bypasses prepare_close(): that path waits for
@@ -149,7 +163,7 @@ func request_emergency_quit() -> void:
 		else:
 			push_error("Emergency exit: no verified career checkpoint is available.")
 	shutdown()
-	await tree.create_timer(0.65).timeout
+	await tree.create_timer(0.1).timeout
 	tree.quit()
 
 func _notification(what: int) -> void:
@@ -157,6 +171,7 @@ func _notification(what: int) -> void:
 		request_quit()
 
 func _exit_tree() -> void:
+	_cancel_render()
 	if render_thread!=null:
 		render_thread.wait_to_finish()
 		render_thread=null
@@ -235,7 +250,7 @@ func _start_track() -> void:
 		elif render_thread==null:
 			render_index=track_index
 			render_thread=Thread.new()
-			if render_thread.start(Chill.render.bind(int(TRACKS[track_index]["original"])),Thread.PRIORITY_LOW)!=OK:
+			if render_thread.start(Chill.render.bind(int(TRACKS[track_index]["original"]),Callable(self,"_render_should_stop")),Thread.PRIORITY_LOW)!=OK:
 				render_thread=null
 				audio_available=false
 				changed.emit()
