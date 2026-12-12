@@ -42,7 +42,7 @@ class Radar extends Control:
 				lows.append(lo)
 				highs.append(hi)
 				draw_line(lo,hi,Color("#55d8e8"),3.0,true)
-				draw_circle(lo,3.0,Color("#ff8b45"),true,-1,true)
+				if not lo.is_equal_approx(hi): draw_circle(lo,3.0,Color("#ff8b45"),true,-1,true)
 				draw_circle(hi,3.0,Color("#55d8e8"),true,-1,true)
 		if highs.size()==5:
 			var area:=0.0
@@ -51,7 +51,7 @@ class Radar extends Control:
 			highs.append(highs[0])
 			lows.append(lows[0])
 			draw_polyline(highs,Color("#55d8e8"),1.6,true)
-			draw_polyline(lows,Color("#ff8b45"),1.2,true)
+			if lows!=highs: draw_polyline(lows,Color("#ff8b45"),1.2,true)
 
 class RangeBar extends Control:
 	var item: Dictionary={}
@@ -95,6 +95,9 @@ static func build(ui,parent: Control,development: Dictionary,id: String) -> void
 	var progress:=Rules.scouting_progress(ui.career,id)
 	# Skill evidence advances with the same accelerated, relationship-weighted study.
 	var count:=progress/5.0
+	var fully_known:=progress>=100.0
+	# Never round partial knowledge up to 100%; exact disclosure uses the same threshold.
+	var displayed_progress:=100 if fully_known else clampi(floori(progress),0,99)
 	var ru: bool=ui.ui_language=="ru"
 	var rows:=evidence(development,count)
 	var hero:=HUD.panel(ui,parent,"",Color("#486674"))
@@ -111,7 +114,7 @@ static func build(ui,parent: Control,development: Dictionary,id: String) -> void
 	top.add_theme_constant_override("h_separation",8)
 	top.add_theme_constant_override("v_separation",8)
 	hero.add_child(top)
-	HUD.metric(ui,top,"ИЗУЧЕННОСТЬ" if ru else "KNOWLEDGE","%d%%"%roundi(progress),HUD.CYAN,progress)
+	HUD.metric(ui,top,"ИЗУЧЕННОСТЬ" if ru else "KNOWLEDGE","%d%%"%displayed_progress,HUD.CYAN,progress)
 	HUD.metric(ui,top,"ВМЕСТЕ" if ru else "TOGETHER",str(together))
 	HUD.metric(ui,top,"ПРОТИВ" if ru else "AGAINST",str(against))
 	var note:=HUD.label(ui,hero,"Союзники изучаются быстрее врагов; пати даёт максимальный прирост. Знания угасают очень медленно." if ru else "Allies are learned faster than opponents; party matches give the strongest boost. Knowledge fades very slowly.",12,HUD.MUTED)
@@ -128,7 +131,12 @@ static func build(ui,parent: Control,development: Dictionary,id: String) -> void
 	radar.rows=rows
 	radar.captions=["Аим","Игра","Клатч","Гранаты","Позиция"] if ru else ["Aim","Sense","Clutch","Utility","Position"]
 	radar_panel.add_child(radar)
-	var key:=HUD.label(ui,radar_panel,"Оранжевый — нижняя оценка · голубой — верхняя" if ru else "Orange: lower estimate · cyan: upper",12,HUD.MUTED)
+	var key_text: String
+	if fully_known:
+		key_text="Голубой — точные значения навыков" if ru else "Cyan: exact skill values"
+	else:
+		key_text="Оранжевый — нижняя оценка · голубой — верхняя" if ru else "Orange: lower estimate · cyan: upper"
+	var key:=HUD.label(ui,radar_panel,key_text,12,HUD.MUTED)
 	key.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	if count==0:
 		var empty:=HUD.label(ui,radar_panel,"Пока нет совместных или очных матчей." if ru else "No matches together or against yet.",12,HUD.MUTED)
