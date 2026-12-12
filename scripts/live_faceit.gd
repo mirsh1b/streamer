@@ -37,6 +37,8 @@ var simulators: Dictionary = {}
 # Detached, last-settled views used by UI while a private engine is in flight.
 var _round_views: Dictionary = {}
 var _restoring_ids: Dictionary = {}
+# Runtime only: one speculative, already-reserved LIVE round per calendar segment.
+var _early_round: Dictionary = {}
 # Detached round rows only. Bounded by room count and round count; the cache
 # is never persisted, and eviction cannot affect simulation or history.
 const VIEW_CACHE_ROOMS := CLOCK_ROOM_LIMIT
@@ -143,21 +145,84 @@ func _forget_engine(id: String) -> void:
 
 # These copies are UI-only; worker RNG, equipment and round state remain
 # inside the original engine. UI cannot accidentally mutate worker results.
-func _play_round_group_cooperative(games: Array,offset: int,engines: Array,workers: int,tree: SceneTree) -> void:
+func _play_round_group_cooperative(games: Array,offset: int,engines: Array,workers: int,tree: SceneTree,already_played: Dictionary={}) -> void:
+	var pending: Array=[]
 	for i in range(engines.size()):
 		var sim: Simulator=engines[i]
 		var id:=str(games[offset+i]["id"])
+		if already_played.has(id): continue
 		_round_views[id]={"result":_snapshot_result(id,sim.result),"starts_ct":sim.starts_ct}
+		pending.append(sim)
 	var play:=func(i: int):
-		var sim: Simulator=engines[i]
-		# NativeRound checks NPC-only eligibility; Cuda.offer refuses the
-		# main thread and scheduler admission checks all runtime gates.
+		var sim: Simulator=pending[i]
 		sim.cuda_batch_scope=2
 		if not sim.finished: sim.play_round()
 		sim.cuda_batch_scope=0
-	await Scheduler.run_cooperative(play,engines.size(),workers,tree,Scheduler.WORLD,"LIVE independent rounds")
-	# No await between publication and the ordered calendar settlement below.
-	_round_views.clear()
+	if not pending.is_empty():
+		await Scheduler.run_cooperative(play,pending.size(),workers,tree,Scheduler.WORLD,"LIVE independent rounds")
+	# Preserve any detached views for early rooms in later groups.
+	for i in range(engines.size()): _round_views.erase(str(games[offset+i]["id"]))
+
+# Already-admitted LIVE rooms have frozen rosters, private engines and RNG.
+# Start only their next due round while the calendar resolves DM. Do not
+# publish a result, modify a reservation, or advance the persisted room.
+func begin_segment_round(career: Dictionary,start: int,minutes: int) -> void:
+	if not parallel_rounds or dedicated_coordinator or OS.get_thread_caller_id()!=OS.get_main_thread_id(): return
+	if not career.has("_calendar_checkpoint_inflight") or not _early_round.is_empty() or not _round_views.is_empty() or not _restoring_ids.is_empty(): return
+	if OS.get_environment("NR_DISABLE_OVERLAP")=="1": return
+	var s:=state(career)
+	if minutes<=0 or int(s["carry"])+minutes<ROUND_MINUTES: return
+	var rooms: Array=s["active"]
+	var seen: Dictionary={}
+	for room in rooms:
+		var id:=str(room["id"])
+		if seen.has(id): return
+		seen[id]=true
+	var selected: Dictionary={}
+	var engines: Array=[]
+	for room in rooms:
+		var id:=str(room["id"])
+		if not simulators.has(id): continue
+		var sim: Simulator=simulators[id]
+		var before:=int(room.get("rounds",0))
+		if sim.finished or sim.result["rounds"].size()!=before: continue
+		_round_views[id]={"result":_snapshot_result(id,sim.result),"starts_ct":sim.starts_ct}
+		selected[id]={"room":room,"engine":sim,"rounds":before}
+		engines.append(sim)
+	if engines.is_empty(): return
+	var workers:=Scheduler.worker_budget(OS.get_processor_count(),engines.size(),int(ProjectSettings.get_setting("threading/worker_pool/max_threads",-1)),round_worker_limit)
+	var play:=func(index: int):
+		var sim: Simulator=engines[index]
+		sim.cuda_batch_scope=2
+		if not sim.finished: sim.play_round()
+		sim.cuda_batch_scope=0
+	var handle:=Scheduler.begin_cooperative(play,engines.size(),workers,Scheduler.WORLD,"LIVE precompute / DM overlap")
+	_early_round={"handle":handle,"rooms":selected,"start":start,"carry":int(s["carry"])}
+
+# The cache is disposable; a rejected early result is replayed from the
+# unchanged persisted round count, never applied twice.
+func _validate_early_round(early: Dictionary,s: Dictionary,start: int,minutes: int) -> Dictionary:
+	if early.is_empty(): return {}
+	var selected: Dictionary=early["rooms"]
+	var valid: Dictionary={}
+	var active_by_id: Dictionary={}
+	var duplicate:=false
+	for room in s["active"]:
+		var id:=str(room["id"])
+		if active_by_id.has(id): duplicate=true
+		active_by_id[id]=room
+	var boundary_ok:=not duplicate and int(early["start"])==start and int(early["carry"])==int(s["carry"]) and int(s["carry"])+minutes>=ROUND_MINUTES
+	for id in selected:
+		var row: Dictionary=selected[id]
+		var room: Dictionary=active_by_id.get(id,{})
+		var sim: Simulator=row["engine"]
+		if boundary_ok and not room.is_empty() and is_same(room,row["room"]) and int(room.get("rounds",0))==int(row["rounds"]) and is_same(simulators.get(id),sim) and sim.result["rounds"].size()==int(row["rounds"])+1:
+			valid[id]=true
+		else:
+			if is_same(simulators.get(id),sim): _forget_engine(str(id))
+			_round_views.erase(id)
+	return valid
+
 
 func state(career: Dictionary) -> Dictionary:
 	var s: Dictionary = career.get("live_faceit", {}) if career.get("live_faceit", {}) is Dictionary else {}
@@ -694,12 +759,17 @@ func _prepare_round_group_cooperative(games: Array,offset: int,last: int,workers
 
 
 func advance(career: Dictionary, start: int, minutes: int, excluded: Array = [], tree: SceneTree = null) -> void:
+	var early:=_early_round
+	if not early.is_empty():
+		await Scheduler.finish_cooperative(early["handle"],tree)
+		_early_round={}
 	var s := state(career)
 	var elapsed := 0
 	if tree != null:
 		await ensure(career, floori(float(start) / 1440.0) + 1, floori(float(start % 1440) / 60.0), excluded,start%1440,tree)
 	else:
 		ensure(career, floori(float(start) / 1440.0) + 1, floori(float(start % 1440) / 60.0), excluded,start%1440)
+	var already_played:=_validate_early_round(early,s,start,minutes)
 	var slice_started := Time.get_ticks_usec()
 	while elapsed < maxi(0, minutes):
 		var step := mini(minutes - elapsed, ROUND_MINUTES - int(s["carry"]))
@@ -739,7 +809,7 @@ func advance(career: Dictionary, start: int, minutes: int, excluded: Array = [],
 				if not engines.is_empty():
 					# Even a single private round must not block rendering. The
 					# same detached view protects UI reads while it computes.
-					await _play_round_group_cooperative(round_games,offset,engines,workers,tree)
+					await _play_round_group_cooperative(round_games,offset,engines,workers,tree,already_played)
 				settlement_index.clear()
 			elif workers>1 and last-offset>=minimum:
 				engines=_prepare_round_group(round_games,offset,last,workers)
@@ -748,7 +818,7 @@ func advance(career: Dictionary, start: int, minutes: int, excluded: Array = [],
 			for index in range(offset,last):
 				var game: Dictionary = round_games[index]
 				var match_engine: Simulator = engine(game) if engines.is_empty() else engines[index-offset]
-				if engines.is_empty() and not match_engine.finished: match_engine.play_round()
+				if engines.is_empty() and not already_played.has(str(game["id"])) and not match_engine.finished: match_engine.play_round()
 				game["rounds"] = match_engine.result["rounds"].size()
 				if match_engine.finished:
 					var ended := start+elapsed
@@ -778,6 +848,7 @@ func advance(career: Dictionary, start: int, minutes: int, excluded: Array = [],
 					while recent.size() > RECENT_LIMIT:
 						var old: Dictionary = recent.pop_back()
 						_forget_engine(str(old["id"]))
+		already_played.clear()
 		var now := start + elapsed
 		if tree != null:
 			await ensure(career, floori(float(now) / 1440.0) + 1, floori(float(now % 1440) / 60.0), excluded,now%1440,tree)

@@ -275,7 +275,7 @@ static func record(c: Dictionary, activity: String, start: String, detail: Strin
 
 # Only midnight advances salary, season and the independent NPC ladder.
 # Scheduled club matches simulate at 18:00; a busy or tired player is replaced.
-static func advance(c: Dictionary, minutes: int, occupied: bool = false, excluded: Array = [], tree: SceneTree = null, live_progress: Callable = Callable(), profile: Dictionary = {}, settled_progress: Callable = Callable(), stop_requested: Callable = Callable()) -> void:
+static func advance(c: Dictionary, minutes: int, occupied: bool = false, excluded: Array = [], tree: SceneTree = null, live_progress: Callable = Callable(), profile: Dictionary = {}, settled_progress: Callable = Callable(), stop_requested: Callable = Callable(), live_prepare: Callable = Callable()) -> void:
 	# One cooperative writer per career. SaveManager refuses intermediate
 	# snapshots; independent identity checkpoints can still nest inside.
 	if tree!=null:
@@ -351,6 +351,10 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 		# Deathmatch is a world service, not a side effect of the main-scene
 		# callback. Advance its NPC population for every calendar caller,
 		# whether or not a human has an active session or the UI is on CYBERSHOKE.
+		# Only already-reserved, private LIVE engines may compute ahead. DM
+		# still settles first and supplies the real exclusions for matchmaking.
+		if tree!=null and live_progress.is_valid() and live_prepare.is_valid():
+			live_prepare.call(at,step)
 		var dm_started:=Time.get_ticks_usec()
 		var dm_occupied: Array=[]
 		if tree!=null: dm_occupied=await DM.advance_cooperative(c,at,step,excluded,tree)

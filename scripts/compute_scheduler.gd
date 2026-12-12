@@ -165,18 +165,32 @@ static func run_sync(work: Callable,count: int,requested: int,priority: int=WORL
 # The GUI caller yields while queued/running. Only the scheduler joins a
 # completed group. A failure to create a pool task falls back without dropping
 # a job or inventing a result.
+static func begin_cooperative(work: Callable,count: int,requested: int,priority: int=WORLD,label: String="FTL compute") -> Dictionary:
+	if count<=0 or OS.get_thread_caller_id()!=OS.get_main_thread_id(): return {}
+	return {"ticket":_submit(work,count,requested,priority,label),"work":work,"joined":false}
+
+static func finish_cooperative(handle: Dictionary,tree: SceneTree) -> void:
+	if handle.is_empty() or bool(handle.get("joined",false)): return
+	var ticket: Dictionary=handle["ticket"]
+	var work: Callable=handle["work"]
+	# The owner must join even when a pause/close was requested mid-step.
+	while not _done(ticket):
+		if tree!=null: await tree.process_frame
+		else: OS.delay_usec(500)
+	for index in range(_fallback_start(ticket),int(ticket["count"])):
+		work.call(index)
+		if tree!=null: await tree.process_frame
+	handle["joined"]=true
+	handle.erase("work")
+
 static func run_cooperative(work: Callable,count: int,requested: int,tree: SceneTree,priority: int=WORLD,label: String="FTL compute") -> void:
 	if count<=0: return
 	if tree==null or OS.get_thread_caller_id()!=OS.get_main_thread_id():
 		run_sync(work,count,requested,priority,label)
 		return
-	var ticket := _submit(work,count,requested,priority,label)
-	while not _done(ticket): await tree.process_frame
-	# Only the never-submitted suffix is retried. Completed waves must
-	# never be reexecuted (e.g. a LIVE engine would play another round).
-	for i in range(_fallback_start(ticket),count):
-		work.call(i)
-		await tree.process_frame
+	var handle:=begin_cooperative(work,count,requested,priority,label)
+	await finish_cooperative(handle,tree)
+
 
 # Sampling does not pump tasks from the render thread.
 static func generation_metrics() -> Dictionary:

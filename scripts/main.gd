@@ -5643,7 +5643,7 @@ func _advance_clock(minutes: int, occupied: bool = false, extra_excluded: Array 
 	# Always use the cooperative calendar path. Its 8 ms world slices keep the
 	# UI responsive while preserving every 3-minute boundary and event order.
 	var live_progress := Callable(self,"_advance_live_segment").bind(get_tree())
-	await Calendar.advance(career,minutes,occupied,excluded,get_tree(),live_progress,{},settled_progress)
+	await Calendar.advance(career,minutes,occupied,excluded,get_tree(),live_progress,{},settled_progress,Callable(),Callable(self,"_prepare_live_segment"))
 	# If pause/speed changed while the cooperative step was yielding, let the
 	# new controls paint before the synchronous social and UI settlement.
 	if smooth and _clock_input_recent():
@@ -5698,7 +5698,7 @@ func _advance_planner_clock(minutes: int, occupied: bool = false, extra_excluded
 		if not excluded.has(owner): excluded.append(owner)
 	var started := Time.get_ticks_usec()
 	var interrupt := Callable(self,"_planner_stop_requested") if not occupied or interrupt_sleep else Callable()
-	await Calendar.advance(career,minutes,occupied,excluded,get_tree(),Callable(self,"_advance_live_segment").bind(get_tree()),planner_profile,Callable(),interrupt)
+	await Calendar.advance(career,minutes,occupied,excluded,get_tree(),Callable(self,"_advance_live_segment").bind(get_tree()),planner_profile,Callable(),interrupt,Callable(self,"_prepare_live_segment"))
 	planner_profile["calendar_us"] = int(planner_profile.get("calendar_us",0))+Time.get_ticks_usec()-started
 	started = Time.get_ticks_usec()
 	Aim.expire(career)
@@ -5713,6 +5713,9 @@ func _advance_planner_clock(minutes: int, occupied: bool = false, extra_excluded
 	if active_page=="FACEIT":
 		await FaceitUI.refresh_online(self,true)
 
+
+func _prepare_live_segment(start: int,minutes: int) -> void:
+	live_world.begin_segment_round(career,start,minutes)
 
 func _advance_live_segment(start: int, minutes: int, excluded: Array, tree: SceneTree = null) -> void:
 	# Calendar.advance already advanced DM and appended its occupied NPC IDs
