@@ -30,10 +30,16 @@ func _init() -> void:
 		if id=="round" and manifest.get("cuda_experimental",false)==true:
 			# The original CPU module is included in this local experimental
 			# package. No CUDA DLL is loaded at all in ordinary CPU mode.
-			var requested:=OS.get_environment("NR_CUDA_MODE") in ["shadow","hybrid"]
+			# Only the separately built opt-in package selects an active default.
+			if not OS.has_environment("NR_CUDA_MODE") and manifest.get("cuda_default_mode","")=="hybrid-experimental":
+				OS.set_environment("NR_CUDA_MODE","hybrid-experimental")
+			var requested:=OS.get_environment("NR_CUDA_MODE") in ["shadow","hybrid","hybrid-experimental"]
 			var loaded:=false
 			if requested:
 				loaded=_load_payload("round",str(manifest.get("round","")),platform)
+				if loaded and OS.get_environment("NR_CUDA_MODE")=="hybrid-experimental":
+					if not OS.has_environment("NR_ENABLE_NATIVE_DM"): OS.set_environment("NR_ENABLE_NATIVE_DM","1")
+					if not OS.has_environment("NR_CUDA_WAVES"): OS.set_environment("NR_CUDA_WAVES","1")
 			if not loaded and not ClassDB.class_exists(&"NRNativeRoundV1"):
 				loaded=_load_payload("round",str(manifest.get("round_cpu","")),platform,"round_cpu")
 			if not loaded and not ClassDB.class_exists(&"NRNativeRoundV1"): ready=false

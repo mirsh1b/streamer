@@ -87,10 +87,12 @@ static func _round_group_size(games: Array,workers: int) -> int:
 func _play_round_group(engines: Array, workers: int) -> void:
 	var minimum := GENERATION_PARALLEL_ROOMS if dedicated_coordinator and Scheduler.generation_coordinator() else MIN_PARALLEL_ROOMS
 	if workers>1 and engines.size()>=minimum and (dedicated_coordinator or OS.get_thread_caller_id()==OS.get_main_thread_id()):
+		# Only private generation may wait for active GPU candidates here.
+		# Synchronous UI callers remain CPU/shadow only.
+		var scope := 2 if dedicated_coordinator and Scheduler.generation_coordinator() else 1
 		var play := func(i: int):
 			var sim: Simulator = engines[i]
-			# LIVE joins synchronously: observe only, never add GPU wait to UI.
-			sim.cuda_batch_scope=1
+			sim.cuda_batch_scope=scope
 			if not sim.finished: sim.play_round()
 			sim.cuda_batch_scope=0
 		Scheduler.run_sync(play,engines.size(),workers,Scheduler.world_priority(),"LIVE independent rounds")
@@ -147,7 +149,11 @@ func _play_round_group_cooperative(games: Array,offset: int,engines: Array,worke
 		_round_views[id]={"result":_snapshot_result(id,sim.result),"starts_ct":sim.starts_ct}
 	var play:=func(i: int):
 		var sim: Simulator=engines[i]
+		# NativeRound checks NPC-only eligibility; Cuda.offer refuses the
+		# main thread and scheduler admission checks all runtime gates.
+		sim.cuda_batch_scope=2
 		if not sim.finished: sim.play_round()
+		sim.cuda_batch_scope=0
 	await Scheduler.run_cooperative(play,engines.size(),workers,tree,Scheduler.WORLD,"LIVE independent rounds")
 	# No await between publication and the ordered calendar settlement below.
 	_round_views.clear()

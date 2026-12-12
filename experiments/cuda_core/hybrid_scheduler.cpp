@@ -30,6 +30,9 @@ int configured_mode(){
     const char* mode=std::getenv("NR_CUDA_MODE");
     if(!mode)return 0;
     if(std::strcmp(mode,"shadow")==0)return 1;
+    // Explicit owner/developer opt-in, not offline qualification.
+    // Exact shadow, profitability and quarantine gates remain mandatory.
+    if(std::strcmp(mode,"hybrid-experimental")==0)return 2;
     if(std::strcmp(mode,"hybrid")==0){
 #ifdef NR_CUDA_QUALIFIED
         return 2;
@@ -57,7 +60,7 @@ struct Job {
     int kind=0,profile=0;
     bool shadow=false;
     std::vector<double> input,reference,result;
-    uint64_t state=0,ref_state=0,next=0,cpu_us=0,wave=0;
+    uint64_t state=0,ref_state=0,next=0,cpu_us=0,wave=0,admission_epoch=0;
     Clock::time_point enqueued{},completed{};
     bool done=false,ok=false,abandoned=false;
     std::mutex lock;
@@ -123,7 +126,7 @@ class Scheduler {
     unsigned cpu_workers_=std::max(1u,std::thread::hardware_concurrency()>2?
         std::thread::hardware_concurrency()-2:1u);
     std::array<uint64_t,4> memory_{};
-    uint64_t next_wave_=1;
+    uint64_t next_wave_=1,pressure_epoch_=0;
     std::array<BatchStorage,2> storage_{};
     bool healthy(int kind) const {
         return mode_!=0&&!stopping_&&!unavailable_&&!pressure_&&!stats_[kind].quarantine;
@@ -140,7 +143,7 @@ class Scheduler {
         const size_t before=queue_.size();
         try{
             const auto now=Clock::now();
-            for(const auto& j:jobs){j->enqueued=now;queue_.push_back(j);}
+            for(const auto& j:jobs){j->enqueued=now;j->admission_epoch=pressure_epoch_;queue_.push_back(j);}
         }
         catch(...){while(queue_.size()>before)queue_.pop_back();return false;}
         work_.notify_one();return true;
@@ -184,7 +187,7 @@ class Scheduler {
         {
             std::lock_guard<std::mutex> g(lock_);
             permitted=!stopping_&&!unavailable_&&!pressure_&&!stats_[kind].quarantine&&
-                      (shadow||profitable(kind,n,ready_wave,profile));
+                      (shadow||(std::all_of(batch.begin(),batch.end(),[&](const JobPtr& j){return j->admission_epoch==pressure_epoch_;})&&profitable(kind,n,ready_wave,profile)));
             if(!permitted&&shadow)stats_[kind].dropped+=batch.size();
         }
         if(!permitted){reject(batch);return;}
@@ -257,7 +260,8 @@ class Scheduler {
             }
             // If renderer pressure or a shutdown arrived meanwhile, do not
             // publish candidates. All callers still own untouched RNG states.
-            if(stopping_||pressure_||c.quarantine)consistent=false;
+            if(stopping_||pressure_||c.quarantine||(!shadow&&batch.front()->admission_epoch!=pressure_epoch_))consistent=false;
+            if(c.quarantine)cancel_pending_locked(kind);
         }
         if(!shadow)for(int i=0;i<n;++i){
             const double*p=outputs.data()+size_t(i)*out_stride;
@@ -399,7 +403,7 @@ public:
         // No publication after an intervening quarantine/pressure event.
         // Completed jobs are immutable, so the job mutex can stay released.
         std::lock_guard<std::mutex> g(lock_);
-        if(ok&&healthy(kind)){
+        if(ok&&healthy(kind)&&j->admission_epoch==pressure_epoch_){
             std::copy(j->result.begin(),j->result.end(),out);
             *length=int(j->result.size());*next=j->next;++stats_[kind].accepted;
             return 1;
@@ -413,9 +417,12 @@ public:
            !input||!lengths||!states||!refs||!ref_lengths||!ref_states||!cpu_us)return 0;
         const int in_stride=kind==0?FACE_IN:DM_IN,out_stride=kind==0?FACE_OUT:DM_OUT;
         std::vector<JobPtr> jobs;jobs.reserve(count);
+        int dm_events=0;
         for(int i=0;i<count;++i){
             const double*p=input+size_t(i)*in_stride,*r=refs+size_t(i)*out_stride;
             if(!admissible(kind,p,lengths[i])||!valid_output(kind,ref_lengths[i]))return 0;
+            // Never train a different packet-size bucket by splitting a wave.
+            if(kind==1){dm_events+=int(p[1]);if(dm_events>DM_BATCH_EVENTS)return 0;}
             auto j=std::make_shared<Job>();j->kind=kind;j->shadow=true;j->profile=workload_profile(kind,p);
             j->input.assign(p,p+lengths[i]);j->reference.assign(r,r+ref_lengths[i]);
             j->state=states[i];j->ref_state=ref_states[i];j->cpu_us=std::max(uint64_t(1),cpu_us[i]);
@@ -469,7 +476,7 @@ public:
         }
         int accepted=0;
         std::lock_guard<std::mutex> g(lock_);
-        if(healthy(kind))for(int i=0;i<count;++i){
+        if(healthy(kind)&&jobs.front()->admission_epoch==pressure_epoch_)for(int i=0;i<count;++i){
             if(!ready[i])continue;
             const auto&j=jobs[i];
             std::copy(j->result.begin(),j->result.end(),out+size_t(i)*out_stride);
@@ -499,7 +506,9 @@ public:
     }
     void pressure(int busy){
         std::lock_guard<std::mutex> g(lock_);
-        pressure_=busy!=0;
+        const bool next=busy!=0;
+        if(next!=pressure_)++pressure_epoch_;
+        pressure_=next;
         if(pressure_)cancel_pending_locked(-1);
         work_.notify_one();
     }

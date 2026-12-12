@@ -29,6 +29,7 @@ def main():
     parser.add_argument("--project", type=Path, default=REPO)
     parser.add_argument("--arch", default="86")
     parser.add_argument("--qualified", action="store_true", help="Only after approved exact parity and performance qualification")
+    parser.add_argument("--activate-experimental", action="store_true", help="Explicit experimental active GPU default for this separate package; not a qualification result")
     args = parser.parse_args()
     godot = str(args.godot.resolve(strict=True))
     project = args.project.resolve(strict=True)
@@ -87,7 +88,8 @@ def main():
     for key in ("cache_key", "module_keys"):
         manifest.pop(key, None)
     manifest.update(round=sha(round_data), round_cpu=sha(cpu_round), cuda_experimental=True,
-                    cuda_qualified=args.qualified, cuda_arch=args.arch)
+                    cuda_qualified=args.qualified, cuda_arch=args.arch,
+                    cuda_default_mode="hybrid-experimental" if args.activate_experimental else "off")
     output.mkdir(parents=True, exist_ok=False)
     (output / "core.bin").write_bytes(core)
     (output / "round.bin").write_bytes(round_data)
