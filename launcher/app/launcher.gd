@@ -80,6 +80,8 @@ var downloading := false
 var patch_active := false
 var patch_pause_requested := false
 var manual_self_pending := false
+var patch_self_probe_running := false
+var self_retry_at_ms := 0
 var range_jobs: Array[Dictionary] = []
 var range_successes := 0
 var settings: Dictionary = {}
@@ -96,7 +98,7 @@ var self_version: Label
 var self_remote: Dictionary = {}
 var auto_self := true
 const GAME_CHECK_SECONDS := 20.0
-const SELF_CHECK_INTERVAL_MS := 300000
+const SELF_CHECK_INTERVAL_MS := 60000
 var last_self_check_ms := -SELF_CHECK_INTERVAL_MS
 var self_toggle: CheckButton
 var self_status := ""
@@ -157,7 +159,7 @@ func _ready() -> void:
 		var timer := Timer.new()
 		timer.wait_time = GAME_CHECK_SECONDS
 		timer.timeout.connect(func():
-			if not busy and not _game_running(): periodic_check())
+			if not _game_running(): periodic_check())
 		add_child(timer)
 		if not OS.has_environment("NR_LAUNCHER_TEST"):
 			timer.start()
@@ -208,7 +210,13 @@ func _handoff_self(target: String, token: String, manifest: Dictionary) -> bool:
 	return true
 
 func periodic_check() -> void:
-	if busy or manual_self_pending or _game_running(): return
+	if manual_self_pending or _game_running(): return
+	if busy:
+		# A game transfer owns the ordinary HTTP clients. Only the small
+		# independent launcher-manifest probe may run alongside it.
+		if patch_active: await probe_self_during_patch()
+		return
+	if patch_self_probe_running: return
 	# Discover the game pointer first, but never start an automatic game
 	# transfer before giving launcher updates their opportunity.
 	var found := false
@@ -222,12 +230,70 @@ func periodic_check() -> void:
 		if cleaned is int and cleaned>0: log_download("Самообновление: удалено временных файлов %d"%cleaned)
 		await check_self()
 		if busy or _game_running(): return
-		if auto_self and self_available() and int(self_remote["number"])!=int(settings.get("self_failed_number",0)):
-			if await install_self(): return
+		if auto_self and self_available() and int(self_remote["number"])!=int(settings.get("self_failed_number",0)) and Time.get_ticks_msec()>=self_retry_at_ms:
+			if await install_self(true): return
+			self_retry_at_ms=Time.get_ticks_msec()+AUTO_INSTALL_RETRY_MS
 	if found and auto_update and not busy and not manual_self_pending and not _game_running() and update_available() and Time.get_ticks_msec()>=auto_retry_at_ms:
 		var target := str(pending_patch.get("commit",remote.get("commit","")))
 		await update_game()
 		auto_retry_at_ms=0 if str(local.get("commit",""))==target else Time.get_ticks_msec()+AUTO_INSTALL_RETRY_MS
+
+# This probe never touches the main HTTPRequest, native download process,
+# progress counters or staged game files. A verified newer build alone
+# justifies interrupting an otherwise healthy game patch.
+func probe_self_during_patch() -> void:
+	if not auto_self or not _self_supported() or patch_self_probe_running or manual_self_pending or patch_pause_requested or not patch_active: return
+	var now := Time.get_ticks_msec()
+	if now-last_self_check_ms<SELF_CHECK_INTERVAL_MS or now<self_retry_at_ms: return
+	patch_self_probe_running=true
+	last_self_check_ms=now
+	var url := _release_base()+SelfUpdate.POINTER
+	var probe := HTTPRequest.new()
+	probe.use_threads=true
+	probe.timeout=12.0
+	probe.body_size_limit=1048576
+	add_child(probe)
+	var body := PackedByteArray()
+	var code := 0
+	var result := int(HTTPRequest.RESULT_CANT_CONNECT)
+	if probe.request(url,PackedStringArray(["Accept: application/json","Cache-Control: no-cache"]))==OK:
+		var response: Array=await probe.request_completed
+		result=int(response[0])
+		code=int(response[1])
+		if result==HTTPRequest.RESULT_SUCCESS and code==200: body=response[3]
+	probe.queue_free()
+	if body.is_empty() and code==0 and native_http.available() and not manual_self_pending and not _game_running():
+		var transport := NativeHTTP.new()
+		add_child(transport)
+		transport.executable=native_http.executable
+		transport.protocols=native_http.protocols
+		var path := "user://self-probe-%d.part"%OS.get_process_id()
+		var fallback: Dictionary=await transport.fetch(url,path,1048576,"",20,12000)
+		if fallback.get("ok",false) and int(fallback.get("code",0))==200: body=FileAccess.get_file_as_bytes(path)
+		DirAccess.remove_absolute(path)
+		transport.queue_free()
+		log_download("Фоновая проверка лаунчера curl: HTTP %d"%int(fallback.get("code",0)))
+	patch_self_probe_running=false
+	log_download("Фоновая проверка лаунчера: HTTP %d, result %d"%[code,result])
+	if body.is_empty() or not auto_self or manual_self_pending or _game_running(): return
+	var candidate: Variant=JSON.parse_string(body.get_string_from_utf8())
+	if not SelfUpdate.valid(candidate): return
+	if int(candidate["number"])<=_self_number() or int(candidate["number"])==int(settings.get("self_failed_number",0)): return
+	if busy and not patch_active: return
+	# Claim the self-update before releasing the game transfer, so a timer or
+	# a second click cannot start another install during the handoff.
+	manual_self_pending=true
+	if patch_active:
+		request_patch_pause()
+		while busy: await get_tree().process_frame
+	manual_self_pending=false
+	if not auto_self or _game_running():
+		refresh()
+		return
+	self_remote=candidate
+	self_status="Доступно автоматическое обновление лаунчера"
+	if not await install_self(true):
+		self_retry_at_ms=Time.get_ticks_msec()+AUTO_INSTALL_RETRY_MS
 
 func _release_base() -> String:
 	return U.BASE
@@ -758,7 +824,11 @@ func show_tab(tab: int) -> void:
 				auto_self=value
 				_save_settings()
 				tab_status.text="Настройки сохранены" if U.read("user://settings.json").get("auto_self")==value else "Ошибка записи настроек"
-				refresh_settings_summary())
+				refresh_settings_summary()
+				if value:
+					last_self_check_ms=-SELF_CHECK_INTERVAL_MS
+					self_retry_at_ms=0
+					periodic_check.call_deferred())
 			overlay.add_child(self_toggle)
 			save_secondary("Открыть папку игры",Rect2(53,215,345,40),"OpenGameFolder",preload("res://save_folder.svg"),func(): open_folder(U.directory(local) if U.valid(local) else U.root()),overlay)
 			button("Вернуть предыдущую версию",Rect2(53,265,365,40),func(): show_tab(0); rollback(),false,overlay).name = "Rollback"
@@ -1075,7 +1145,7 @@ func self_action() -> void:
 	if not await check_self(true): return
 	if self_available(): await install_self()
 
-func install_self() -> bool:
+func install_self(automatic: bool = false) -> bool:
 	if busy or _game_running() or not _self_supported() or not self_available(): return false
 	var m := self_remote.duplicate(true)
 	var target := _self_target()
@@ -1112,7 +1182,7 @@ func install_self() -> bool:
 		busy = false
 		status.text = "Обновление лаунчера не прошло проверку"
 		log_download("Самообновление: проверка файла не пройдена · версия %s"%str(m.get("number","?")))
-		show_download_log()
+		if not automatic: show_download_log()
 		if not last_download_error.is_empty(): details.text = last_download_error
 		refresh()
 		return false
@@ -1125,7 +1195,7 @@ func install_self() -> bool:
 		busy = false
 		status.text = "Не удалось заменить лаунчер · проверь папку"
 		log_download("Самообновление: не удалось запустить замену EXE")
-		show_download_log()
+		if not automatic: show_download_log()
 		refresh()
 		return false
 	return true
