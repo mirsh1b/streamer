@@ -2741,7 +2741,11 @@ func _process(_delta: float) -> void:
 				details.text="Если окна нет — отмени запуск"
 				details.tooltip_text="Проверь, появилось ли окно игры. Можно остановить зависший запуск и попробовать снова."
 				_refresh_launch_recovery()
-		if not OS.is_process_running(game_pid):
+		# OS.kill() reaps a directly launched Unix child synchronously. Do not
+		# poll that PID again after an acknowledged cancellation. Windows uses
+		# the native supervisor and must still wait for its exit record.
+		var direct_cancelled := launch_cancelled and launch_session.is_empty()
+		if direct_cancelled or not OS.is_process_running(game_pid):
 			# Poll native acknowledgement even if a short-lived supervisor
 			# exited between two normal polling ticks.
 			_read_native_start()
