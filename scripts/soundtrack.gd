@@ -271,6 +271,7 @@ func _process(_delta: float) -> void:
 	var data: PackedByteArray=render_thread.wait_to_finish()
 	render_thread=null
 	var completed:=render_index
+	if _closing or data.is_empty(): return
 	if completed==track_index:
 		cached_index=completed
 		cached_stream=Chill.stream(data)

@@ -200,6 +200,10 @@ const AUTOSAVE_INTERVAL_MS := 5 * 60 * 1000
 var next_autosave_ms := 0
 var close_requested := false
 var closing_career := false
+var _close_save_failed := false
+var _returning_to_menu := false
+var _quit_after_return := false
+var _return_checkpoint_ready := false
 var exit_dialog: Window
 var close_restore_valid := false
 var close_restore_clock_running := false
@@ -1233,7 +1237,8 @@ func _refresh_topbar() -> void:
 
 
 func _return_to_menu() -> void:
-	if activity_busy or planner_running:
+	if closing_career or close_requested or _close_save_failed: return
+	if activity_busy or planner_running or clock_step_active:
 		var notice := AcceptDialog.new()
 		notice.ok_button_text = "Закрыть"
 		notice.title = "АКТИВНОСТЬ НЕ ЗАВЕРШЕНА"
@@ -1253,20 +1258,51 @@ func _return_to_menu() -> void:
 		add_child(notice)
 		notice.popup_centered()
 		return
-	if not SaveManager.save_career(career):
-		var notice := AcceptDialog.new()
-		notice.ok_button_text = "Закрыть"
-		notice.title = "ОШИБКА СОХРАНЕНИЯ"
-		notice.dialog_text = "Не удалось сохранить карьеру. Оставайся в игре и попробуй ещё раз."
-		notice.confirmed.connect(notice.queue_free)
-		notice.canceled.connect(notice.queue_free)
-		add_child(notice)
-		notice.popup_centered()
-		return
-	if is_instance_valid(browser_shell):
-		browser_shell.flush_memory()
+	# Freeze the settled session and use the same verified writer as OS close.
+	var tree := get_tree()
+	var previous_input := tree.root.gui_disable_input
+	var previous_clock := clock_running
+	var previous_accumulator := clock_accumulator
+	_returning_to_menu = true
 	closing_career = true
-	get_tree().change_scene_to_file("res://scenes/menu.tscn")
+	clock_running = false
+	clock_accumulator = 0.0
+	_show_exit_dialog()
+	exit_dialog.call("set_saving",false,true)
+	tree.root.gui_disable_input = true
+	await tree.process_frame
+	await tree.process_frame
+	var saved := false
+	if SaveManager.queue_social_save(career):
+		saved = await SaveManager.flush_queued_saves()
+	if saved and is_instance_valid(browser_shell):
+		browser_shell.flush_memory()
+	if saved and _quit_after_return:
+		_return_checkpoint_ready = true
+		_returning_to_menu = false
+		Soundtrack.call("request_quit")
+		return
+	if saved:
+		var changed := tree.change_scene_to_file("res://scenes/menu.tscn")
+		if changed == OK:
+			tree.root.gui_disable_input = previous_input
+			return
+	_returning_to_menu = false
+	_quit_after_return = false
+	closing_career = false
+	clock_running = previous_clock
+	clock_accumulator = previous_accumulator
+	tree.root.gui_disable_input = previous_input
+	if is_instance_valid(exit_dialog): exit_dialog.hide()
+	var notice := AcceptDialog.new()
+	notice.ok_button_text = "Закрыть"
+	notice.title = "ОШИБКА ВОЗВРАТА В МЕНЮ" if saved else "ОШИБКА СОХРАНЕНИЯ"
+	notice.dialog_text = "Карьера сохранена, но меню не открылось." if saved else "Не удалось сохранить карьеру. Последняя проверенная копия сохранена. Попробуй ещё раз."
+	notice.confirmed.connect(notice.queue_free)
+	notice.canceled.connect(notice.queue_free)
+	add_child(notice)
+	notice.popup_centered()
+	_refresh_time_controls()
 
 
 func _cyber_dashboard():
@@ -5056,11 +5092,15 @@ func _show_exit_dialog() -> void:
 
 func _wait_for_close() -> void:
 	if is_instance_valid(exit_dialog): exit_dialog.hide()
+	if _close_save_failed:
+		_close_save_failed = false
+		Soundtrack.call_deferred("request_quit")
 
 func _cancel_pending_close() -> void:
-	if closing_career or not close_requested:
+	if closing_career or (not close_requested and not _close_save_failed):
 		return
 	close_requested = false
+	_close_save_failed = false
 	planner_cancel = false
 	dm_stop = false
 	if close_restore_valid:
@@ -5075,8 +5115,13 @@ func _request_emergency_exit() -> void:
 	Soundtrack.call("request_emergency_quit")
 
 func prepare_close() -> bool:
-	if not startup_complete or career.is_empty() or closing_career:
-		return true
+	if _return_checkpoint_ready: return true
+	if _returning_to_menu:
+		_quit_after_return = true
+		return false
+	if closing_career: return false
+	if not startup_complete or career.is_empty(): return true
+	_close_save_failed = false
 	# Searches and unstarted role selection can be cancelled safely.
 	# Do not rebuild a page just before saving and quitting.
 	if match_busy and (not room_open or role_selecting):
@@ -5098,10 +5143,14 @@ func prepare_close() -> bool:
 			room_paused = false
 		_show_exit_dialog()
 		return false
+	if not close_restore_valid:
+		close_restore_clock_running = clock_running
+		close_restore_clock_accumulator = clock_accumulator
+		close_restore_room_paused = room_paused
+		close_restore_valid = true
 	clock_running = false
 	clock_accumulator = 0.0
 	close_requested = false
-	close_restore_valid = false
 	closing_career = true
 	# Use the existing single-writer queue for the final verified snapshot.
 	# The career is frozen, but the renderer keeps running during compression.
@@ -5122,6 +5171,7 @@ func prepare_close() -> bool:
 		return true
 	tree.root.gui_disable_input = previous_input
 	closing_career = false
+	_close_save_failed = true
 	_show_exit_dialog()
 	exit_dialog.call("set_save_failure")
 	return false
@@ -5170,7 +5220,7 @@ func _pause_clock(_save: bool = true) -> void:
 func _process(delta: float) -> void:
 	if not startup_complete or career.is_empty():
 		return
-	if closing_career:
+	if closing_career or _close_save_failed:
 		return
 	if activity_busy and activity_name=="END DAY / SLEEP":
 		_animate_morning_clock(delta)

@@ -34,6 +34,7 @@ func progress() -> Dictionary:
 # The normal calendar drives both NPC-only modes and ranked rooms. Keep the
 # clock moving forwards: absolute days are shared by contracts and seasons.
 static func generate_new(world: Script, fresh: Dictionary, report: Callable=Callable(), days: int=DAYS, dedicated_coordinator: bool=false, stop_requested: Callable=Callable()) -> Dictionary:
+	if stop_requested.is_valid() and bool(stop_requested.call()): return {}
 	if not DAY_OPTIONS.has(days): return {}
 	if bool(fresh.get("_world_generation_active",false)) or int(fresh.get("day",1))!=1 or not fresh.get("faceit_players",[]).is_empty() or not fresh.get("world_prehistory",{}).is_empty(): return {}
 	var clock: Script=load("res://scripts/career_calendar.gd")
@@ -47,6 +48,7 @@ static func generate_new(world: Script, fresh: Dictionary, report: Callable=Call
 	fresh["world_seed"]=str(rng.seed)
 	fresh["_world_generation_active"]=true
 	world.ensure_world(fresh,report,false)
+	if stop_requested.is_valid() and bool(stop_requested.call()): return {}
 	if fresh.get("faceit_players",[]).size()!=int(world.POPULATION): return {}
 	var seed_ratings: Dictionary={}
 	for p in fresh["faceit_players"]+accounts.state(fresh)["npc"].values(): seed_ratings[str(p["id"])]=int(p["elo"])
@@ -118,7 +120,7 @@ func _generate(world: Script, fresh: Dictionary, days: int) -> Dictionary:
 	Activity.begin_generation_memo()
 	var generated:=generate_new(world,fresh,Callable(self,"_report"),days,true,Callable(self,"cancelled"))
 	Activity.end_generation_memo()
-	if generated.is_empty(): _report("failed")
+	if generated.is_empty(): _report("cancelled" if cancelled() else "failed")
 	return generated
 
 func start(world: Script, fresh: Dictionary, days: int=DAYS) -> Error:

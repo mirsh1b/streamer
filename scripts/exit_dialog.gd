@@ -167,6 +167,7 @@ func set_activity_label(value: String) -> void:
 	if is_instance_valid(_status_body):
 		_status_body.text = "Обычный выход дождётся безопасного завершения. Если процесс завис, экстренный выход сохранит доступное состояние и не будет ждать окончания активности."
 	_saving = false
+	if is_instance_valid(_wait_button): _wait_button.text = "ПОДОЖДАТЬ"
 	_set_buttons_enabled(true)
 
 func set_save_failure() -> void:
@@ -176,14 +177,15 @@ func set_save_failure() -> void:
 	if is_instance_valid(_activity_value):
 		_activity_value.text = "Последняя запись не прошла проверку"
 	if is_instance_valid(_status_body):
-		_status_body.text = "Не закрывай игру обычным способом. Экстренный выход ещё раз попробует записать карьеру, сохранив предыдущую рабочую копию."
+		_status_body.text = "Повтори сохранение или вернись в игру. Экстренный выход попробует записать карьеру, не удаляя последнюю рабочую копию."
 	_saving = false
+	if is_instance_valid(_wait_button): _wait_button.text = "ПОВТОРИТЬ СОХРАНЕНИЕ"
 	_set_buttons_enabled(true)
 
-func set_saving(emergency: bool=true) -> void:
+func set_saving(emergency: bool=true, returning_to_menu: bool=false) -> void:
 	_saving = true
 	if is_instance_valid(_status_title):
-		_status_title.text = "СОХРАНЯЕМ ДОСТУПНЫЙ ПРОГРЕСС" if emergency else "СОХРАНЯЕМ КАРЬЕРУ"
+		_status_title.text = "СОХРАНЯЕМ ДОСТУПНЫЙ ПРОГРЕСС" if emergency else ("ВОЗВРАЩАЕМСЯ В МЕНЮ" if returning_to_menu else "СОХРАНЯЕМ КАРЬЕРУ")
 		_status_title.add_theme_color_override("font_color", Color("#ffb17c"))
 	if is_instance_valid(_activity_value):
 		_activity_value.text = "Замораживаем активность и создаём контрольную точку…" if emergency else "Записываем последнюю контрольную точку…"

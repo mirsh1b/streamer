@@ -128,6 +128,7 @@ func _menu_boot_error(reason: String) -> void:
 func _finish_menu_boot() -> void:
 	# Let the loading notice reach the renderer before any file access.
 	await get_tree().process_frame
+	if _menu_closing: return
 	_begin_startup_capture()
 	menu_boot_stage = "Загрузка настроек интерфейса"
 	var prefs := InterfaceUI.load_preferences(preferences_path)
@@ -152,6 +153,7 @@ func _finish_menu_boot() -> void:
 	if is_instance_valid(menu_boot_notice):
 		menu_boot_notice.hide()
 	await get_tree().process_frame
+	if _menu_closing: return
 	menu_boot_stage = "Чтение слотов сохранений"
 	var saves := get_node_or_null("/root/SaveManager")
 	if saves == null or not saves.has_method("slot_info") or not saves.has_method("migrate_legacy"):
@@ -181,7 +183,7 @@ func _finish_menu_boot() -> void:
 
 func _menu_boot_watchdog() -> void:
 	await get_tree().create_timer(15.0).timeout
-	if not menu_boot_complete and not menu_boot_failed:
+	if not _menu_closing and not menu_boot_complete and not menu_boot_failed:
 		_menu_boot_error(menu_boot_stage)
 
 func _apply_boot_display() -> void:
@@ -993,6 +995,7 @@ func _finish_enter_game() -> void:
 	# removing the overlay in the same frame as the final progress update.
 	if is_instance_valid(loading_overlay) and not loading_bar.indeterminate:
 		while loading_bar.value<100.0:
+			if _menu_closing: return
 			await tree.process_frame
 	await tree.process_frame
 	if _menu_closing: return
@@ -1112,6 +1115,7 @@ func _delete_slot(slot: int) -> void:
 func prepare_close() -> bool:
 	_menu_closing = true
 	transitioning = true
+	get_tree().root.gui_disable_input = true
 	if generation_task != null:
 		generation_task.request_cancel()
 		if is_instance_valid(loading_stage): loading_stage.text = "Отмена создания мира…"
