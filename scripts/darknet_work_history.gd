@@ -37,6 +37,14 @@ static func record(s: Dictionary,id: String,client: String,partner: String,day: 
 		row["pause_until"]=day+mini(56,7*(int(row["streak"])-2))
 	_link(row["customers"],client,success,day)
 	_link(row["partners"],partner,success,day)
+	if not partner.is_empty():
+		var pair: Dictionary=row["partners"][partner]
+		pair["tracked"]=int(pair.get("tracked",0))+1
+		pair["earned"]=int(pair.get("earned",0))+maxi(0,paid)
+		pair["maps"]=int(pair.get("maps",0))+maxi(0,maps)
+		pair["last_status"]=status
+		pair["last_paid"]=maxi(0,paid)
+		pair["last_maps"]=maxi(0,maps)
 	# Retain a small public summary after the global transaction archive rolls
 	# over. Never store account IDs, client identity or match identifiers here.
 	var review: Dictionary={"day":day,"success":success,"status":status,"paid":paid,"maps":maps}
@@ -65,6 +73,38 @@ static func paused(s: Dictionary,id: String,day: int) -> bool:
 static func affinity(links: Dictionary,id: String) -> float:
 	var r: Dictionary=links.get(id,{})
 	return clampf(float(r.get("done",0))*18.0-float(r.get("failed",0))*26.0,-100.0,65.0)
+
+# A recent failed cooperation is a cooling-off period, not permanent hatred.
+# Old results still contribute to the relationship after the break.
+static func partner_signal(links: Dictionary,id: String,day: int) -> Dictionary:
+	var r: Dictionary=links.get(id,{})
+	var done:=maxi(0,int(r.get("done",0)))
+	var failed:=maxi(0,int(r.get("failed",0)))
+	var last:=int(r.get("last",0))
+	var status:=str(r.get("last_status",""))
+	var wait:=14 if status=="BANNED" else 7
+	var cooling:=not r.is_empty() and not bool(r.get("last_success",true)) and day<last+wait
+	var score:=affinity(links,id)
+	if cooling: score=minf(score,-1.0)
+	var label:="NEW"
+	if cooling: label="COOLDOWN"
+	elif done>=2 and done>failed and bool(r.get("last_success",true)): label="TRUSTED"
+	elif done>0 and score>=0.0: label="KNOWN"
+	elif failed>0: label="RISK"
+	return {"kind":label,"score":score,"done":done,"failed":failed,"last":last,"retry_day":last+wait if cooling else 0,"tracked":int(r.get("tracked",0)),"earned":int(r.get("earned",0)),"maps":int(r.get("maps",0)),"last_paid":int(r.get("last_paid",0)),"last_status":status}
+
+static func partner_directory(s: Dictionary,id: String,day: int) -> Array:
+	var links: Dictionary=profile(s,id).get("partners",{})
+	var result: Array=[]
+	for partner in links:
+		var row:=partner_signal(links,str(partner),day)
+		row["id"]=str(partner)
+		result.append(row)
+	result.sort_custom(func(a,b):
+		if a["score"]!=b["score"]: return float(a["score"])>float(b["score"])
+		if a["last"]!=b["last"]: return int(a["last"])>int(b["last"])
+		return str(a["id"])<str(b["id"]))
+	return result
 
 static func tariff(base: int,id: String,p: Dictionary) -> int:
 	# Some poorly reviewed workers compete on price; others refuse to cut it.

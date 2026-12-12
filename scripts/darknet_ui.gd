@@ -835,7 +835,7 @@ func _duo_work() -> void:
 	var partners: Dictionary=Service.Work.profile(s,"you").get("partners",{})
 	var trusted:=0
 	for id in partners:
-		if Service.Work.affinity(partners,str(id))>0.0: trusted+=1
+		if Service.Work.partner_signal(partners,str(id),day)["kind"]=="TRUSTED": trusted+=1
 	_stat(summary,"Проверенные напарники",str(trusted))
 	_stat(summary,"Доли после комиссии","50 / 50",MARKET_ACCENT)
 	if active.is_empty():
@@ -947,12 +947,16 @@ func _duo_work() -> void:
 					_label(header,Data.alias(owner),17,TEXT)
 					header.add_child(Badge.make(int(account["elo"]),true,40))
 					var link: Dictionary=partners.get(owner,{})
-					_label(card,"Репутация %d/100 · успешных совместных заказов %d"%[Service.rating(s,owner),int(link.get("done",0))],12,MUTED)
-					if Service.Work.affinity(partners,owner)>0.0: _label(card,"Проверенный напарник",12,GREEN)
+					_label(card,"Репутация %d/100 · выполнено %d · не выполнено %d"%[Service.rating(s,owner),int(link.get("done",0)),int(link.get("failed",0))],12,MUTED)
+					var signal:=Service.Work.partner_signal(partners,owner,day)
+					if signal["kind"]=="TRUSTED": _label(card,"Проверенный напарник",12,GREEN)
+					elif signal["kind"]=="KNOWN": _label(card,"Уже работали вместе",12,GREEN)
+					elif signal["kind"]=="RISK": _label(card,"Неудачный опыт сотрудничества",12,AMBER)
 					elif id in host.party_ids: _label(card,"Уже в твоей пати",12,GREEN)
 					var invite:=_button(card,"Предложить $%d за выполнение"%share,_service_action.bind("invite_duo",id),true)
 					invite.name="DarknetDuoOffer_"+id
 		_button(contract,"Вернуться к договору",_set_boost_mode.bind("work"))
+	_duo_directory(s,day)
 	var history:=_box(root_body)
 	_label(history,"История сотрудничества",20,TEXT)
 	var shown:=0
@@ -965,6 +969,35 @@ func _duo_work() -> void:
 		if shown>=8: break
 	if shown==0: _label(history,"Совместных завершённых договоров пока нет.",13,MUTED)
 	_label(history,"История сохраняет фактические выплаты и результаты, а не предполагаемый заработок.",12,MUTED)
+
+func _duo_directory(s: Dictionary,day: int) -> void:
+	var box:=_box(root_body)
+	box.name="DarknetDuoDirectory"
+	_label(box,"РАБОЧИЕ СВЯЗИ",12,MARKET_ACCENT)
+	_label(box,"Твои напарники",20,TEXT)
+	var rows:=Service.Work.partner_directory(s,"you",day)
+	if rows.is_empty():
+		_label(box,"Здесь появятся люди, с которыми ты действительно выполнял заказы.",13,MUTED)
+		return
+	for row in rows.slice(0,8):
+		var id:=str(row["id"])
+		var card:=_box(box,BG)
+		var heading:=_flow(card)
+		_label(heading,Data.alias(id),17,TEXT)
+		var kind:=str(row["kind"])
+		var title: String=str({"TRUSTED":"Проверенный","KNOWN":"Знакомый","COOLDOWN":"Перерыв","RISK":"Риск","NEW":"Новый"}.get(kind,kind))
+		_label(heading,title,12,GREEN if kind in ["TRUSTED","KNOWN"] else AMBER)
+		var stats:=_flow(card)
+		_stat(stats,"Выполнено",str(row["done"]),GREEN)
+		_stat(stats,"Не выполнено",str(row["failed"]),AMBER)
+		if int(row["tracked"])>0:
+			_stat(stats,"Твой доход","$%d"%int(row["earned"]),GREEN)
+			_stat(stats,"Матчей",str(row["maps"]))
+		if int(row["tracked"])<int(row["done"])+int(row["failed"]):
+			_label(card,"Доход и матчи доступны только для договоров после обновления.",12,MUTED)
+		_label(card,"Последний договор: день %d"%int(row["last"]),12,MUTED)
+		if int(row["retry_day"])>day: _label(card,"Новое сотрудничество не раньше дня %d"%int(row["retry_day"]),12,AMBER)
+	_label(box,"Связи отражают только твой опыт. Рабочая репутация не создаёт дружбу в FACEIT или LINK.",12,MUTED)
 
 func _duo_schedule_panel(parent: Control,active: Dictionary,partner: String,day: int,minute: int) -> void:
 	var box:=_box(parent,BG)

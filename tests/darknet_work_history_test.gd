@@ -88,5 +88,13 @@ func _initialize()->void:
 	W.note_customer(veteran,"you","npc_1",13,"EXPIRED")
 	var negative:=W.network_signal(W.customer_network(veteran,"you"),"npc_1")
 	assert(negative["kind"]=="DISTRUST" and float(negative["score"])<0.0)
+	var pair_stats:=W.partner_signal(W.profile(veteran,"npc_1")["partners"],"npc_2",12)
+	assert(pair_stats["kind"]=="COOLDOWN" and pair_stats["retry_day"]==19)
+	assert(pair_stats["done"]==10 and pair_stats["failed"]==1 and pair_stats["earned"]==10 and pair_stats["maps"]==11)
+	assert(W.partner_signal(W.profile(veteran,"npc_1")["partners"],"npc_2",19)["kind"]!="COOLDOWN")
+	var legacy: Dictionary={"old":{"done":3,"failed":0,"last":5}}
+	assert(W.partner_signal(legacy,"old",10)["tracked"]==0 and W.partner_signal(legacy,"old",10)["kind"]=="TRUSTED")
+	var directory:=W.partner_directory(JSON.parse_string(JSON.stringify(veteran)),"npc_1",12)
+	assert(directory.size()==1 and directory[0]["earned"]==10)
 	print("PASS: work intent, persistent reviews and referrals, customer memory, hiatus, seasonality, bounded memory and save roundtrip")
 	quit()

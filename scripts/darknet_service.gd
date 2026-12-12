@@ -642,7 +642,9 @@ static func helper_candidates(c: Dictionary,limit: int=8) -> Array:
 	for p in c.get("faceit_players",[]):
 		var owner:=str(p.get("id",""))
 		if Duo.decision(active,owner,day)!="" or Balance.skill_elo(float(p.get("skill",34.0)))<int(active["target"]) or not _helper_base_allowed(c,active,owner,day): continue
-		var score:=float(rating(s,owner))+Work.affinity(links,owner)+float(posmod(hash(str(active["id"])+"/"+str(day)+"/"+owner),21))
+		var signal:=Work.partner_signal(links,owner,day)
+		if signal["kind"]=="COOLDOWN": continue
+		var score:=float(rating(s,owner))+float(signal["score"])+float(posmod(hash(str(active["id"])+"/"+str(day)+"/"+owner),21))
 		shortlist.append({"id":owner,"score":score})
 	shortlist.sort_custom(func(a,b):return float(a["score"])>float(b["score"]) if a["score"]!=b["score"] else str(a["id"])<str(b["id"]))
 	for entry in shortlist:
@@ -666,9 +668,10 @@ static func add_helper(c: Dictionary,id: String) -> bool:
 	var rules=load("res://scripts/faceit_rules.gd")
 	var dialogue=load("res://scripts/social_dialogue.gd")
 	var bond: Dictionary=dialogue.bond(rules.social(c),id)
-	var affinity:=Work.affinity(Work.profile(s,"you").get("partners",{}),owner)
-	var familiar:=bool(rules.is_friend(c,id)) or affinity>0.0
-	if int(bond.get("tension",0))>=30 or int(bond.get("trust",40))<=20 or affinity<0.0:
+	var signal:=Work.partner_signal(Work.profile(s,"you").get("partners",{}),owner,day)
+	var affinity:=float(signal["score"])
+	var familiar:=bool(rules.is_friend(c,id)) or signal["kind"] in ["TRUSTED","KNOWN"]
+	if int(bond.get("tension",0))>=30 or int(bond.get("trust",40))<=20 or signal["kind"]=="COOLDOWN":
 		Duo.remember_decision(active,owner,day,"DECLINED")
 		return false
 	var needed:=Policy.estimated_maps(active,player_claimed_elo(c))
@@ -1142,8 +1145,10 @@ static func helper_allowed(c: Dictionary,offer: Dictionary,executor: String,help
 	var reverse: Dictionary=parties.bond(p,lead)
 	if not parties.compatible(lead,p,bond) or not parties.compatible(p,lead,reverse): return false
 	if maxi(int(bond["tension"]),int(reverse["tension"]))>=30 or maxi(int(bond["cooldown"]),int(reverse["cooldown"]))>day: return false
-	var affinity:=minf(Work.affinity(Work.profile(s,executor).get("partners",{}),helper),Work.affinity(Work.profile(s,helper).get("partners",{}),executor))
-	if affinity<0.0: return false
+	var lead_signal:=Work.partner_signal(Work.profile(s,executor).get("partners",{}),helper,day)
+	var helper_signal:=Work.partner_signal(Work.profile(s,helper).get("partners",{}),executor,day)
+	if lead_signal["kind"]=="COOLDOWN" or helper_signal["kind"]=="COOLDOWN": return false
+	var affinity:=minf(float(lead_signal["score"]),float(helper_signal["score"]))
 	var friends: bool=parties.friends(lead,p,bond) and parties.friends(p,lead,reverse)
 	var trust:=mini(int(bond["trust"]),int(reverse["trust"]))
 	var familiar:=friends or affinity>0.0 or (mini(int(bond["games"]),int(reverse["games"]))>=3 and trust>=55)
@@ -1163,7 +1168,7 @@ static func choose_helper(c: Dictionary,offer: Dictionary,executor: String,day: 
 	var partners: Dictionary=Work.profile(s,executor).get("partners",{})
 	var established:=false
 	for id in partners:
-		if Work.affinity(partners,str(id))>0.0: established=true; break
+		if Work.partner_signal(partners,str(id),day)["kind"]=="TRUSTED": established=true; break
 	# A lead is more likely to share a valuable or demanding contract;
 	# do not pair every cheap job or manufacture social relationships.
 	var share:=helper_share(offer,agreed_price)
@@ -1176,10 +1181,12 @@ static func choose_helper(c: Dictionary,offer: Dictionary,executor: String,day: 
 		var candidate:=Trade.person(c,id)
 		if candidate.is_empty() or Balance.skill_elo(float(candidate.get("skill",34.0)))<int(offer["target"]): continue
 		if not _helper_base_allowed(c,offer,id,day): continue
-		var familiar:=known.has(id) or Work.affinity(partners,id)>0.0
+		var signal:=Work.partner_signal(partners,id,day)
+		if signal["kind"]=="COOLDOWN": continue
+		var familiar:=known.has(id) or signal["kind"] in ["KNOWN","TRUSTED"]
 		# A first paid introduction does not require the helper to register
 		# as a solo worker. Prefer actual acquaintances and proven partners.
-		var score:=float(rating(s,id))+Work.affinity(partners,id)+(50.0 if familiar else 0.0)+(10.0 if bool(w.get("worker",false)) else 0.0)
+		var score:=float(rating(s,id))+float(signal["score"])+(50.0 if familiar else 0.0)+(10.0 if bool(w.get("worker",false)) else 0.0)
 		score+=float(posmod(hash(str(offer["id"])+"/rank/"+id),21))
 		shortlist.append({"id":id,"score":score})
 	shortlist.sort_custom(func(a,b):return float(a["score"])>float(b["score"]) if a["score"]!=b["score"] else str(a["id"])<str(b["id"]))
