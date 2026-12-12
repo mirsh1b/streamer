@@ -14,6 +14,11 @@ static var _coordinators: Dictionary = {}
 static var _peak_workers := 0
 static var _completed := 0
 static var _generation_peak := 0
+# Optional GUI dispatcher. The existing cooperative/synchronous polling
+# remains the fallback; a stopped dispatcher never owns career state.
+static var _dispatcher: Thread
+static var _dispatcher_wake := Semaphore.new()
+static var _dispatcher_stop := false
 
 # Generation gets every logical CPU. Gameplay reserves exactly one logical
 # slot on multi-threaded hosts, not a physical core or OS affinity mask.
@@ -130,11 +135,61 @@ static func _pump_locked() -> void:
 		# exactly once; pending tickets never hold an unsubmitted job hostage.
 		if int(ticket["next"])<int(ticket["count"]): _pending.append(ticket)
 
+# Fill released slots without waiting for the next rendered frame. Sleep
+# when there is no queued suffix; there is no busy loop in an idle career.
+static func _dispatch_loop() -> void:
+	while true:
+		_mutex.lock()
+		if _dispatcher_stop:
+			_mutex.unlock()
+			return
+		_pump_locked()
+		var waiting:=not _pending.is_empty()
+		_mutex.unlock()
+		if waiting:
+			OS.delay_usec(1000)
+		else:
+			_dispatcher_wake.wait()
+
+static func start_dispatcher() -> bool:
+	if OS.get_thread_caller_id()!=OS.get_main_thread_id() or DisplayServer.get_name()=="headless" or OS.get_environment("NR_DISABLE_COMPUTE_DISPATCHER")=="1": return false
+	_mutex.lock()
+	if _dispatcher!=null:
+		_mutex.unlock()
+		return true
+	_dispatcher_stop=false
+	_dispatcher_wake=Semaphore.new()
+	var thread:=Thread.new()
+	var dispatch:=func(): _dispatch_loop()
+	var error:=thread.start(dispatch,Thread.PRIORITY_LOW)
+	if error==OK: _dispatcher=thread
+	_mutex.unlock()
+	return error==OK
+
+static func stop_dispatcher() -> void:
+	if OS.get_thread_caller_id()!=OS.get_main_thread_id(): return
+	_mutex.lock()
+	var thread:=_dispatcher
+	if thread==null:
+		_mutex.unlock()
+		return
+	_dispatcher_stop=true
+	_dispatcher_wake.post()
+	_mutex.unlock()
+	# Join only the dispatcher, not a possibly stalled simulation. Normal
+	# calendar close already joins its work; emergency exit retains its
+	# existing recovery semantics and never commits an unfinished result.
+	thread.wait_to_finish()
+	_mutex.lock()
+	_dispatcher=null
+	_mutex.unlock()
+
 static func _submit(work: Callable,count: int,requested: int,priority: int,label: String) -> Dictionary:
 	var ticket := {"work":work,"count":count,"next":0,"requested":clampi(requested,1,count),"priority":priority,"label":label,"inflight":0,"done":false,"failed":false}
 	_mutex.lock()
 	_pending.append(ticket)
 	_pump_locked()
+	if _dispatcher!=null and not _dispatcher_stop and not _pending.is_empty(): _dispatcher_wake.post()
 	_mutex.unlock()
 	return ticket
 
@@ -217,6 +272,6 @@ static func metrics() -> Dictionary:
 		var name:=str(flight["ticket"]["label"])
 		by_system[name]=int(by_system.get(name,0))+int(flight["workers"])
 	for ticket in _pending: queued_jobs+=int(ticket["count"])-int(ticket["next"])
-	var result := {"capacity":capacity(),"active_workers":used,"assigned_workers":assigned,"queued_groups":_pending.size(),"running_groups":_running.size(),"active_groups":active_groups,"queued_jobs":queued_jobs,"peak_workers":_peak_workers,"completed_jobs":_completed,"workers_by_job":by_system}
+	var result := {"capacity":capacity(),"active_workers":used,"assigned_workers":assigned,"queued_groups":_pending.size(),"running_groups":_running.size(),"active_groups":active_groups,"queued_jobs":queued_jobs,"peak_workers":_peak_workers,"completed_jobs":_completed,"workers_by_job":by_system,"dispatcher_enabled":_dispatcher!=null and not _dispatcher_stop}
 	_mutex.unlock()
 	return result

@@ -71,6 +71,7 @@ const GameData = preload("res://scripts/game_data.gd")
 const LivingWorld = preload("res://scripts/living_world.gd")
 const Generations = preload("res://scripts/npc_generations.gd")
 const MatchSimulator = preload("res://scripts/match_simulator.gd")
+const ComputeScheduler = preload("res://scripts/compute_scheduler.gd")
 const MatchFormat = preload("res://scripts/match_score_rules.gd")
 const MatchIncidents = preload("res://scripts/match_incidents.gd")
 const FaceitWorld = preload("res://scripts/faceit_world.gd")
@@ -383,6 +384,7 @@ var startup_finished := false
 var startup_progress := 0
 
 func _ready() -> void:
+	ComputeScheduler.start_dispatcher()
 	# Set the shared interface density before startup yields or creates the career HUD.
 	get_window().content_scale_factor = ui_scale
 	await _initialize_startup()
@@ -6009,6 +6011,7 @@ func _periodic_checkpoint() -> bool:
 
 
 func _exit_tree() -> void:
+	ComputeScheduler.stop_dispatcher()
 	if is_instance_valid(Soundtrack): Soundtrack.set_radio_embedded(false)
 	Chronicle.clear_index()
 	NPCActivity.clear_runtime_memos()
