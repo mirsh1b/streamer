@@ -19,10 +19,12 @@ const TINTS := {
 	"ROSTER":"#ffd073", "SCENE":"#ffd073", "CLUBS":"#ffd073",
 	"TOURNAMENTS":"#ffd073", "AWARDS":"#ffd073", "INBOX":"#a994f5",
 	"NEWS":"#7faaff", "STATS":"#51d9a5", "LADDER":"#51d9a5",
-	"MARKET":"#ffb16d", "OVERVIEW":"#64d9e3", "TRAINING":"#64d9e3",
+	"MARKET":"#e6c27b", "OVERVIEW":"#64d9e3",
 	"FACEIT":"#ff8b52", "FACEIT_SEASON":"#ff8b52", "PRO_STATS":"#51d9a5",
 	"SOCIAL":"#a994f5", "LINK":"#a994f5", "LIVE":"#e18486",
-	"DARKNET":"#e18486", "CYBERSHOKE":"#a994f5", "SKINS":"#ffb16d"}
+	"DARKNET":"#e18486", "CYBERSHOKE":"#a994f5", "SKINS":"#ffb16d",
+	"ACADEMY":"#8ce5b0", "SCOUTING":"#91d5ff", "FINANCE":"#e6c27b",
+	"TRAINING":"#ffb36e", "PRO_LIVE":"#ff9f91", "CS_UPDATES":"#d7dd92", "MENU":"#a8c1de"}
 
 static func tint(kind: String) -> Color:
 	return Color(str(TINTS.get(kind, "#64d9e3")))

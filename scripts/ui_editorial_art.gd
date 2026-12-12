@@ -40,6 +40,18 @@ static func motif(kind: String) -> String:
 			return '<path d="M264 28v124h151M284 124l30-36 35 12 53-56m-23 0h23v23"/><g fill="currentColor" fill-opacity=".17"><rect x="281" y="118" width="22" height="34"/><rect x="315" y="89" width="22" height="63"/><rect x="349" y="101" width="22" height="51"/><rect x="383" y="52" width="22" height="100"/></g>'
 		"LADDER", "FACEIT_SEASON":
 			return '<g fill="currentColor" fill-opacity=".10"><rect x="260" y="95" width="50" height="51" rx="4"/><rect x="315" y="55" width="50" height="91" rx="4"/><rect x="370" y="112" width="50" height="34" rx="4"/></g><path d="M322 26l18-11 18 11-7 19h-22z" fill="currentColor" fill-opacity=".4"/><path d="M275 111h20m-20 12h20m-20 12h20M331 73h18m-9 0v48m-10 0h20M385 128h20"/>'
+		"ACADEMY":
+			return '<path d="M259 65l81-36 81 36-81 36z" fill="currentColor" fill-opacity=".12"/><path d="M281 78v32q59 40 118 0V78M421 65v50"/><path d="M290 146h100M305 135h70" stroke-opacity=".5"/><path d="M332 55l8-8 8 8m-8-8v22"/>'
+		"SCOUTING":
+			return '<circle cx="340" cy="90" r="63"/><circle cx="340" cy="90" r="43" stroke-opacity=".4"/><circle cx="340" cy="90" r="22" stroke-opacity=".4"/><path d="M340 27v126M277 90h126" stroke-opacity=".35"/><path d="M340 90l49-39 14 39z" fill="currentColor" fill-opacity=".18"/><circle cx="371" cy="66" r="5" fill="currentColor"/><circle cx="312" cy="119" r="6" fill="currentColor"/>'
+		"FINANCE":
+			return '<path d="M262 143h158M280 142V90h24v52m22 0V65h24v77m22 0V37h24v105" fill="currentColor" fill-opacity=".12"/><path d="M277 68l51-26 34 8 39-28m-22 0h22v22"/><circle cx="290" cy="43" r="18" stroke-opacity=".5"/>'
+		"PRO_LIVE":
+			return '<rect x="260" y="35" width="160" height="110" rx="8"/><path d="M280 92h25l12-24 19 47 17-28h47"/><circle cx="400" cy="50" r="6" fill="currentColor"/>'
+		"CS_UPDATES":
+			return '<path d="M275 32h130v116H275zM291 58h98M291 79h98M291 100h54M291 121h68"/><path d="M364 110l12 12 23-26" stroke-width="5"/>'
+		"MENU":
+			return '<path d="M277 47h126M277 90h126M277 133h126"/><circle cx="310" cy="47" r="12" fill="#172638"/><circle cx="372" cy="90" r="12" fill="#172638"/><circle cx="330" cy="133" r="12" fill="#172638"/>'
 		"MARKET", "SKINS":
 			return '<path d="M274 43l66-24 66 24v87l-66 31-66-31zM274 43l66 36 66-36m-66 36v82M305 32l66 36"/><path d="M356 103l34-16v24l-34 16z" fill="currentColor" fill-opacity=".25"/>'
 		"FACEIT":

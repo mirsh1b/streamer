@@ -16,14 +16,69 @@ const WHITE := Color("#f0f4f9")
 const MUTED := Color("#afbecd")
 const LINE := Color("#3b4858")
 const NAV := ["OVERVIEW","NEWS","PROFILE","TRAINING","CALENDAR","FACEIT","AIM","SOCIAL","LIVE","LADDER","STATS","FACEIT_SEASON","SCENE","CLUBS","PRO_STATS","TOURNAMENTS","CAREER","ROSTER","MARKET","AWARDS","INBOX","MENU"]
-const EXTERNAL_PAGES := ["FACEIT","AIM"]
+const EXTERNAL_PAGES := ["FACEIT","AIM","CYBERSHOKE","DARKNET","SKIN_MARKET"]
+# Fixed route palettes: [canvas, panel, raised, accent]. The semantic
+# green/red, team colors and third-party site branding remain independent.
+const WORKSPACES := {
+	"OVERVIEW":["#101722","#182635","#23384a","#79dce9"],
+	"NEWS":["#171420","#272034","#382941","#d2adf6"],
+	"TRAINING":["#201810","#30241b","#443326","#ffb36e"],
+	"CALENDAR":["#101a2b","#1a2c45","#263d59","#8abaff"],
+	"CAREER":["#1e1b14","#30291d","#453a28","#f2ca7b"],
+	"ROSTER":["#161d29","#242e40","#323f55","#aabfff"],
+	"MARKET":["#101f1b","#1b3028","#2a4033","#e6c27b"],
+	"SCENE":["#121a27","#1f2c40","#2e4058","#86b6fa"],
+	"CLUBS":["#171e26","#26323c","#354550","#a0d4eb"],
+	"TOURNAMENTS":["#211721","#322238","#47304c","#f2a4d5"],
+	"AWARDS":["#211b13","#32291c","#463926","#f5cc75"],
+	"PRO_STATS":["#0f2022","#183237","#24494c","#78e2d0"],
+	"PRO_LIVE":["#21191d","#34262d","#48323a","#ff9f91"],
+	"INBOX":["#1a1729","#29233c","#3a3150","#bca9ff"],
+	"SOCIAL":["#1b1628","#30233d","#433052","#d0a6ff"],
+	"MENU":["#171d26","#242d3b","#354252","#a8c1de"],
+	"CS_UPDATES":["#202019","#323127","#444436","#d7dd92"],
+	"ACADEMY":["#11251f","#19382d","#284e3e","#8ce5b0"],
+	"SCOUTING":["#101d2d","#192f47","#24425e","#91d5ff"]
+}
+
+static func page_accent(page: String) -> Color:
+	var colors: Array=WORKSPACES.get(page,[])
+	return Color(colors[3]) if not colors.is_empty() else VisualKit.tint(page)
+
+static func page_background(page: String) -> Color:
+	var colors: Array=WORKSPACES.get(page,[])
+	return Color(colors[0]) if not colors.is_empty() else BG
+
+static func page_panel(page: String) -> Color:
+	var colors: Array=WORKSPACES.get(page,[])
+	return Color(colors[1]) if not colors.is_empty() else PANEL
+
+static func page_raised(page: String) -> Color:
+	var colors: Array=WORKSPACES.get(page,[])
+	return Color(colors[2]) if not colors.is_empty() else ALT
+
+static func page_edge(page: String) -> Color:
+	return page_raised(page).lerp(page_accent(page),0.22) if WORKSPACES.has(page) else LINE
+
+# A distinct frame treatment for each workspace, with preserved margins.
+static func workspace_card(page: String,accent: Color,featured: bool=false) -> StyleBoxFlat:
+	var skin:=BaseUI.surface(page_panel(page).lerp(accent,0.07 if featured else 0.02),page_edge(page),9)
+	skin=SurfacePolish.card(skin,accent,featured)
+	if page in ["NEWS","INBOX","SOCIAL"]: skin.set_corner_radius_all(12)
+	elif page in ["TRAINING","PRO_LIVE","PRO_STATS"]:
+		skin.set_corner_radius_all(4)
+		skin.border_width_left=3 if featured else 1
+	elif page in ["CAREER","MARKET","AWARDS"]:
+		skin.border_width_top=2 if featured else 1
+		skin.border_width_left=1
+	return skin
 
 static func enabled(page: String) -> bool:
 	return not page in EXTERNAL_PAGES
 
-static func ink(color: Color) -> Color:
+static func ink(color: Color,page: String="") -> Color:
 	if color == BaseUI.ACCENT:
-		return CYAN
+		return page_accent(page) if not page.is_empty() else CYAN
 	if color == BaseUI.TEXT:
 		return WHITE
 	if color == BaseUI.MUTED:
@@ -31,19 +86,19 @@ static func ink(color: Color) -> Color:
 	return color
 
 # Translate legacy shared surface tokens, not arbitrary team/semantic colors.
-static func surface_color(color: Color) -> Color:
+static func surface_color(color: Color,page: String="") -> Color:
 	if color == BaseUI.BG:
-		return BG
+		return page_background(page)
 	if color == BaseUI.SIDEBAR or color == BaseUI.PANEL:
-		return PANEL
+		return page_panel(page)
 	if color == BaseUI.PANEL_ALT:
-		return ALT
+		return page_raised(page)
 	if color == BaseUI.LINE:
-		return LINE
+		return page_edge(page)
 	if color == BaseUI.ACCENT:
-		return CYAN
+		return page_accent(page) if not page.is_empty() else CYAN
 	if color == BaseUI.ACCENT_DARK:
-		return Color("#2e465d")
+		return page_raised(page).lerp(page_accent(page),0.12) if WORKSPACES.has(page) else Color("#2e465d")
 	return color
 
 static func panel(color: Color = CYAN, strong: bool = false) -> StyleBoxFlat:
@@ -197,10 +252,10 @@ static func metric(ui, parent: Control, title: String, value: String, color: Col
 
 static func header(ui, parent: Control, kicker: String, title: String, description: String) -> void:
 	var page := str(ui.active_page)
-	var accent := VisualKit.tint(page)
+	var accent := page_accent(page)
 	var frame := PanelContainer.new()
 	frame.custom_minimum_size.y = 55
-	var skin := BaseUI.surface(PANEL, LINE.lerp(accent,0.45), 7)
+	var skin := workspace_card(page,accent,true)
 	skin.border_width_left = 3
 	frame.add_theme_stylebox_override("panel", skin)
 	parent.add_child(frame)
@@ -227,8 +282,8 @@ static func header(ui, parent: Control, kicker: String, title: String, descripti
 	# Artwork is decorative, never a mouse target or a compact-layout minimum.
 	if width(ui)>=1050.0:
 		var art := TextureRect.new()
-		art.texture = VisualKit.texture(page)
-		art.custom_minimum_size = Vector2(132,48)
+		art.texture = VisualKit.texture(page,true)
+		art.custom_minimum_size = Vector2(88,58)
 		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		art.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -237,8 +292,21 @@ static func header(ui, parent: Control, kicker: String, title: String, descripti
 
 
 static var _editorial_theme: Theme
+static var _workspace_themes: Dictionary={}
 
-static func page_theme() -> Theme:
+static func page_theme(page: String="") -> Theme:
+	if WORKSPACES.has(page):
+		if _workspace_themes.has(page): return _workspace_themes[page]
+		var themed:=page_theme().duplicate() as Theme
+		var bg:=page_background(page)
+		var raised:=page_raised(page)
+		var edge:=page_edge(page)
+		var accent:=page_accent(page)
+		BaseUI.apply_control_skin(themed,bg,raised,edge,accent,WHITE,MUTED)
+		for kind in ["Panel","PanelContainer"]:
+			themed.set_stylebox("panel",kind,workspace_card(page,accent))
+		_workspace_themes[page]=themed
+		return themed
 	if _editorial_theme != null:
 		return _editorial_theme
 	var skin := BaseUI.make_theme().duplicate() as Theme

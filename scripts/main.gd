@@ -703,7 +703,7 @@ func _build_shell() -> void:
 
 func _style_nav(button: Button, page_id: String, selected: bool) -> void:
 	# Each button owns its overrides; unchanged selection does not need new StyleBoxes.
-	var accent := Color("#bba0ff") if page_id in ["PROFILE","NEWS","AWARDS"] else Color("#91bfff") if page_id in ["SCENE","CLUBS","PRO_STATS","TOURNAMENTS","CAREER","ROSTER","MARKET"] else CyberDesign.CYAN
+	var accent := CyberDesign.page_accent(page_id)
 	var signature := "%s:%s:%s" % [page_id,str(selected),accent.to_html()]
 	if str(button.get_meta("career_nav_style",""))==signature: return
 	button.set_meta("career_nav_style",signature)
@@ -851,7 +851,7 @@ func _show_page(page_id: String) -> void:
 	var old_brand := career_sidebar.find_child("CareerBrand",true,false) as Control
 	if is_instance_valid(site_brand):
 		site_brand.text="LINK" if page_id in ["NEWS","AWARDS"] else "HLTV"
-		site_brand.add_theme_color_override("font_color",Color("#bba0ff") if page_id in ["NEWS","AWARDS"] else Color("#91bfff"))
+		site_brand.add_theme_color_override("font_color",CyberDesign.page_accent(page_id))
 		site_brand.visible=not faceit_workspace and not local_pages.is_empty()
 	if is_instance_valid(old_brand): old_brand.hide()
 	shell_sidebar.visible = (FaceitAccounts.signed_in(career) and not faceit_login_required) if faceit_workspace else not local_pages.is_empty()
@@ -1021,7 +1021,7 @@ func _show_page(page_id: String) -> void:
 
 # The platform session owns its theme across internal routes and rebuilds.
 func _apply_page_theme(page_id: String) -> void:
-	var desired: Theme = FaceitPortal.platform_theme() if faceit_workspace else (CyberDesign.page_theme() if CyberDesign.enabled(page_id) else InterfaceUI.make_theme())
+	var desired: Theme = FaceitPortal.platform_theme() if faceit_workspace else (CyberDesign.page_theme(page_id) if CyberDesign.enabled(page_id) else InterfaceUI.make_theme())
 	if theme != desired:
 		theme = desired
 	_sync_faceit_shell()
@@ -1033,6 +1033,12 @@ func _apply_page_theme(page_id: String) -> void:
 		var panel_style: StyleBox = page_scroll.get_theme_stylebox("panel")
 		if not panel_style is StyleBoxFlat or panel_style.bg_color != FaceitPortal.BG or not page_scroll.has_theme_stylebox_override("panel"):
 			page_scroll.add_theme_stylebox_override("panel",_make_style(FaceitPortal.BG,FaceitPortal.BG,0))
+	elif CyberDesign.WORKSPACES.has(page_id):
+		var bg:=CyberDesign.page_background(page_id)
+		shell_background.color=bg
+		var panel_style: StyleBox=page_scroll.get_theme_stylebox("panel")
+		if not page_scroll.has_theme_stylebox_override("panel") or not panel_style is StyleBoxFlat or panel_style.bg_color!=bg:
+			page_scroll.add_theme_stylebox_override("panel",_make_style(bg,bg,0))
 	elif page_scroll.has_theme_stylebox_override("panel"):
 		page_scroll.remove_theme_stylebox_override("panel")
 
@@ -1225,7 +1231,7 @@ func _select_page_section(id: String, reset_scroll: bool = true) -> void:
 		if faceit_workspace:
 			FaceitPortal.decorate_button(self,button,key==id)
 		elif CyberDesign.enabled(active_page):
-			CyberDesign.action(button,key==id)
+			CyberDesign.action(button,key==id,CyberDesign.page_accent(active_page))
 	if reset_scroll:
 		page_scroll.scroll_vertical = 0
 		page_scroll.set_deferred("scroll_vertical",0)
@@ -4047,8 +4053,8 @@ func _card(parent: Control, heading: String = "", subheading: String = "", min_h
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.custom_minimum_size = Vector2(0, InterfaceUI.compact_card_height(min_height))
-	var card_skin: StyleBoxFlat = _make_style(FaceitPalette.FACEIT_PANEL,FaceitPalette.FACEIT_LINE,5) if faceit_workspace else (CyberDesign.panel() if CyberDesign.enabled(active_page) else InterfaceUI.card_style())
-	var card_accent: Color = FaceitPortal.ORANGE if faceit_workspace else (CyberDesign.CYAN if CyberDesign.enabled(active_page) else ACCENT)
+	var card_skin: StyleBoxFlat = _make_style(FaceitPalette.FACEIT_PANEL,FaceitPalette.FACEIT_LINE,5) if faceit_workspace else (CyberDesign.workspace_card(active_page,CyberDesign.page_accent(active_page),not heading.is_empty()) if CyberDesign.enabled(active_page) else InterfaceUI.card_style())
+	var card_accent: Color = FaceitPortal.ORANGE if faceit_workspace else (CyberDesign.page_accent(active_page) if CyberDesign.enabled(active_page) else ACCENT)
 	panel.add_theme_stylebox_override("panel", InterfaceUI.SurfaceDetails.card(card_skin,card_skin.border_color,card_accent,not heading.is_empty()))
 	parent.add_child(panel)
 
@@ -4107,7 +4113,7 @@ func _button(text_value: String, callback: Callable, accent: bool) -> Button:
 	if faceit_workspace:
 		FaceitPortal.decorate_button(self,button,accent)
 	elif CyberDesign.enabled(active_page):
-		CyberDesign.action(button, accent)
+		CyberDesign.action(button, accent,CyberDesign.page_accent(active_page))
 	else:
 		InterfaceUI.SurfaceDetails.action(button,ACCENT)
 	if callback.get_method() in [&"_open_profile",&"_open_context_profile",&"_preview_profile"]:
@@ -4131,7 +4137,7 @@ func _label(text_value: String, size: int, color: Color, strong: bool) -> Label:
 		else:
 			ink = FaceitPalette.faceit_ink(color)
 	elif CyberDesign.enabled(active_page):
-		ink = CyberDesign.ink(color)
+		ink = CyberDesign.ink(color,active_page)
 	label.add_theme_color_override("font_color", ink)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if label.text.length() > 32 else TextServer.AUTOWRAP_OFF
@@ -4142,8 +4148,8 @@ func _label(text_value: String, size: int, color: Color, strong: bool) -> Label:
 
 func _make_style(background: Color, border: Color, radius: int) -> StyleBoxFlat:
 	if not faceit_workspace and CyberDesign.enabled(active_page):
-		background = CyberDesign.surface_color(background)
-		border = CyberDesign.surface_color(border)
+		background = CyberDesign.surface_color(background,active_page)
+		border = CyberDesign.surface_color(border,active_page)
 	var style := StyleBoxFlat.new()
 	style.bg_color = FaceitPalette.faceit_surface(background) if faceit_workspace else InterfaceUI.surface_tint(background)
 	style.border_color = FaceitPalette.faceit_surface(border) if faceit_workspace else InterfaceUI.surface_tint(border)

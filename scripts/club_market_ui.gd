@@ -14,6 +14,7 @@ const PagedList = preload("res://scripts/paged_list.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Scout = preload("res://scripts/club_scouting.gd")
 const Academy = preload("res://scripts/club_academy.gd")
+const VisualKit = preload("res://scripts/ui_visuals.gd")
 const INK := Color("#edf4fb")
 const MUTED := Color("#a5b6c8")
 const GOLD := Color("#efbd72")
@@ -49,10 +50,11 @@ static func _money(value: int, signed: bool=false) -> String:
 		grouped+=digits[i]
 	return ("−" if value<0 else ("+" if signed and value>0 else ""))+"$"+grouped
 
-static func _surface(parent: Control,accent: Color=BLUE,padding: int=10) -> VBoxContainer:
+static func _surface(parent: Control,accent: Color=BLUE,padding: int=10,workspace: String="MARKET") -> VBoxContainer:
 	var panel:=PanelContainer.new()
 	panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	var skin:=Layout.surface(Color("#172432"),accent.darkened(0.58),8)
+	var skin:=Design.workspace_card(workspace,accent,false)
+	skin.bg_color=Design.page_panel(workspace).lerp(accent,0.045)
 	skin.border_width_left=2
 	for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]: skin.set_content_margin(side,padding)
 	panel.add_theme_stylebox_override("panel",skin)
@@ -512,6 +514,27 @@ static func _news(ui,parent: Control,events: Array) -> void:
 	render.call()
 
 # The report is a dated observation, not a live reveal of hidden potential.
+static func _feature_header(ui,parent: Control,kind: String,kicker: String,title: String,accent: Color) -> void:
+	var line:=Design.row(parent,true,8)
+	var text:=Design.column(line)
+	text.add_theme_constant_override("separation",2)
+	_text(text,kicker,11,accent,true,true)
+	_text(text,title,19,INK,true,true)
+	if Design.width(ui)>=900.0:
+		var art:=TextureRect.new()
+		art.texture=VisualKit.texture(kind,true)
+		art.custom_minimum_size=Vector2(70,52)
+		art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		art.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		line.add_child(art)
+
+static func _academy_stat(parent: Control,title: String,value: String) -> void:
+	var tile:=_surface(parent,GREEN,6,"ACADEMY")
+	tile.add_theme_constant_override("separation",1)
+	_text(tile,title,11,MUTED,true,true)
+	_text(tile,value,22,GREEN,true,true)
+
 static func _scouting(ui,parent: Control,b: Dictionary,day: int) -> void:
 	var c: Dictionary=ui.career
 	var market: Dictionary=c.get("club_market",{})
@@ -520,18 +543,18 @@ static func _scouting(ui,parent: Control,b: Dictionary,day: int) -> void:
 	var assigned: Dictionary={}
 	for club in market.get("clubs",{}).values():
 		for deal in club.get("roster",[]): assigned[str(deal["id"])]=true
-	var panel:=_surface(parent,BLUE,8)
+	var panel:=_surface(parent,BLUE,10,"SCOUTING")
 	panel.name="ClubSuccessionPanel"
-	_text(panel,"СКАУТИНГ · ПЛАН СМЕНЫ ПОКОЛЕНИЙ",16,INK,true)
+	_feature_header(ui,panel,"SCOUTING","SCOUT / 01","СКАУТИНГ · ПЛАН СМЕНЫ ПОКОЛЕНИЙ",BLUE)
 	_text(panel,"Наблюдение по реальным матчам. Потенциал и будущий успех неизвестны.",12,MUTED,false,true)
 	if report.is_empty():
 		_text(panel,"Первый отчёт появится после очередного обзора рынка.",12,MUTED,false,true)
 	else:
 		_text(panel,"Последний обзор: %d дн. назад · минимум 8 недавних матчей"%maxi(0,day-int(report.get("day",day))),12,BLUE)
 	var academy: Dictionary=b.get("academy_v1",{}) if b.get("academy_v1") is Dictionary else {}
-	var course_panel:=_surface(panel,GREEN,7)
+	var course_panel:=_surface(panel,GREEN,10,"ACADEMY")
 	course_panel.name="ClubAcademyPanel"
-	_text(course_panel,"АКАДЕМИЯ · ИНДИВИДУАЛЬНАЯ ПОДГОТОВКА",14,INK,true)
+	_feature_header(ui,course_panel,"ACADEMY","ACADEMY / DEVELOPMENT","Индивидуальная подготовка",GREEN)
 	var trainee: Dictionary=index.get(str(academy.get("id","")),{})
 	var course: Dictionary={}
 	var pending: Dictionary={}
@@ -550,11 +573,27 @@ static func _scouting(ui,parent: Control,b: Dictionary,day: int) -> void:
 		line.add_child(ui._nickname_button(str(trainee["id"]),str(trainee["name"]),14,INK))
 		_text(line,Roles.title(str(course["role"]),ui.ui_language=="ru"),13,GREEN,true)
 		_text(line,"%d дн. осталось"%maxi(0,int(course["until"])-day),12,BLUE,true)
-		_text(course_panel,"Занятий: %d · по целевой роли: %d · минут: %d · оплачено %s"%[int(course["sessions"]),int(course["focus_sessions"]),int(course["minutes"]),_money(int(course["cost"]))],12,MUTED,false,true)
+		var duration:=maxi(1,int(course["until"])-int(course["start"]))
+		var elapsed:=clampi(day-int(course["start"]),0,duration)
+		_text(course_panel,"КУРС · %d / %d ДНЕЙ"%[elapsed,duration],12,GREEN,true)
+		var bar:=ProgressBar.new()
+		bar.max_value=duration
+		bar.value=elapsed
+		bar.show_percentage=false
+		bar.custom_minimum_size.y=8
+		bar.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		bar.add_theme_stylebox_override("background",Layout.surface(Color("#11251f"),Color("#315945"),4))
+		bar.add_theme_stylebox_override("fill",Layout.surface(GREEN,GREEN,4))
+		course_panel.add_child(bar)
+		var stats:=Design.row(course_panel,Design.width(ui)>=1050.0,5)
+		_academy_stat(stats,"ЗАНЯТИЙ",str(course["sessions"]))
+		_academy_stat(stats,"ПО РОЛИ",str(course["focus_sessions"]))
+		_academy_stat(stats,"МИНУТ",str(course["minutes"]))
+		_academy_stat(stats,"ОПЛАЧЕНО",_money(int(course["cost"])))
 		_text(course_panel,"Курс не гарантирует контракт и не добавляет тренировочное время.",12,MUTED,false,true)
 	var last: Variant=b.get("academy_last_report_v1")
 	if last is Dictionary and last.has("closed_day"):
-		var result:=_surface(course_panel,BLUE,6)
+		var result:=_surface(course_panel,GREEN,8,"ACADEMY")
 		_text(result,"ПОСЛЕДНИЙ ЗАВЕРШЁННЫЙ КУРС",12,BLUE,true)
 		var statuses: Dictionary={"ENDED":"Срок окончен","SIGNED":"Подписан контракт","RETIRED":"Карьера завершена","CANCELLED":"Курс отменён"}
 		_text(result,"%s · %s · %s"%[str(last.get("name","")),Roles.title(str(last.get("role","")),ui.ui_language=="ru"),str(statuses.get(last.get("outcome",""),"Курс закрыт"))],13,INK,true,true)
@@ -568,7 +607,8 @@ static func _scouting(ui,parent: Control,b: Dictionary,day: int) -> void:
 	for row in Scout.succession(b.get("roster",[]),index,day):
 		var role:=str(row["role"])
 		var risk:=str(row["risk"])
-		var strip:=Design.row(panel,Design.width(ui)>=850.0,6)
+		var risk_tile:=_surface(panel,Roles.ink(role),6,"SCOUTING")
+		var strip:=Design.row(risk_tile,Design.width(ui)>=1000.0,6)
 		var role_text:=_text(strip,Roles.title(role,ui.ui_language=="ru"),13,Roles.ink(role),true)
 		role_text.custom_minimum_size.x=96
 		var status:=_text(strip,str(labels.get(risk,risk)),12,GREEN if risk=="COVERED" else GOLD,true)
@@ -646,14 +686,9 @@ static func _agents(ui,parent: Control,free: Array) -> void:
 static func build(ui) -> void:
 	var c: Dictionary=ui.career
 	var s:=Market.state(c)
-	var header:=_surface(ui.page_container,GOLD,14)
-	var line:=Design.row(header,true,10)
-	var identity:=Design.column(line)
-	identity.add_theme_constant_override("separation",2)
-	_text(identity,"EU  /  CLUB ECONOMY",13,GOLD,true)
-	_text(identity,"Рынок клубов",34,INK,true,true)
-	_text(identity,"Финансы, составы и трансферная активность",15,MUTED,false,true)
-	_text(line,"Клубов: %d"%s["clubs"].size(),16,BLUE,true)
+	var header:=_surface(ui.page_container,GOLD,14,"MARKET")
+	_feature_header(ui,header,"FINANCE","EU / CLUB ECONOMY","Рынок клубов",GOLD)
+	_text(header,"Финансы, составы и трансферная активность · %d клубов"%s["clubs"].size(),14,MUTED,false,true)
 	var tabs: HFlowContainer=ui._section_bar("CLUB_MARKET",[["FINANCE","Финансы","Finances"],["ROSTER","Состав","Roster"],["NEWS","Трансферы","Transfer news"],["AGENTS","Свободные агенты","Free agents"]],"FINANCE")
 	for button in tabs.get_children():
 		if button is Button:
