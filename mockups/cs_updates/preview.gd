@@ -9,7 +9,6 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO,size),Color("#15202e"))
 
 func _ready() -> void:
-	get_window().content_scale_size = Vector2i.ZERO
 	var strip := HBoxContainer.new()
 	add_child(strip)
 	var title := Label.new()

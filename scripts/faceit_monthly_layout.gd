@@ -2,9 +2,7 @@ extends RefCounted
 # Use actual content width (scrollbar and page margins removed). Align
 # breakpoints with main.gd's existing responsive reflow boundaries.
 static func content_width(ui) -> float:
-	if is_instance_valid(ui.page_scroll) and ui.page_scroll.size.x>100.0:
-		return maxf(320.0,float(ui.page_scroll.size.x)-30.0)
-	return maxf(320.0,float(ui.get_viewport_rect().size.x)-225.0)
+	return preload("res://scripts/interface_ui.gd").workspace_size(ui).x
 
 static func two_columns(width: float) -> bool:
 	return width>=1240.0

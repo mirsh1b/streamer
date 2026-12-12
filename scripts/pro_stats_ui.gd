@@ -1,6 +1,7 @@
 extends RefCounted
 
 const ClubNames = preload("res://scripts/game_data.gd")
+const Workspace = preload("res://scripts/interface_ui.gd")
 const RoleDisplay = preload("res://scripts/role_choice.gd")
 const ProfileName = preload("res://scripts/profile_name_badge.gd")
 
@@ -615,17 +616,11 @@ static func _match_surface(ui,surface: Button,content: Control,body: VBoxContain
 	surface.add_theme_stylebox_override("focus",hover_style)
 	surface.pressed.connect(_match.bind(ui,body,opts,match_id))
 
-static func _result_width(ui,body: Control) -> float:
-	var available := float(body.size.x)
-	if is_instance_valid(ui.page_scroll) and ui.page_scroll.size.x>0.0:
-		available=float(ui.page_scroll.size.x)
-	if available<=0.0:
-		available=float(body.get_viewport_rect().size.x)
-	return clampf(available*0.90,320.0,1800.0)
+static func _result_width(ui,_body: Control) -> float:
+	return clampf(Workspace.workspace_size(ui).x*0.90,320.0,1800.0)
 
 static func _result_compact(width: float) -> bool:
-	var window_width := float(DisplayServer.window_get_size().x)
-	return width<1080.0 or (window_width>0.0 and window_width<1050.0)
+	return width<1080.0
 
 static func _result_host(parent: Control) -> CenterContainer:
 	var host := CenterContainer.new()

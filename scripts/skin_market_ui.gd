@@ -149,8 +149,7 @@ func setup(host: Control,p: Dictionary,in_browser: bool = false) -> void:
 	market_view = str(memory.get("view","market" if embedded else "inventory"))
 	if not market_view in ["market","inventory","peer","offers","history","my_listings","cases","owned"]: market_view="market"
 	if not embedded and market_view=="owned": market_view="inventory"
-	layout_width = ui.get_viewport_rect().size.x
-	if not embedded: layout_width = minf(layout_width,1080.0)
+	layout_width = SharedUI.workspace_size(ui).x if embedded else minf(ui.get_viewport_rect().size.x,1080.0)
 	wide_layout = embedded and layout_width>=1200.0
 	compact_layout = layout_width<920.0
 	selected_id = str(memory.get("selected",""))

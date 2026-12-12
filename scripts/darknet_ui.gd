@@ -142,7 +142,7 @@ func _label(parent: Control, value: String, size: int = 13, color: Color = TEXT)
 	var l := Label.new()
 	l.text=value
 	l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	l.add_theme_font_size_override("font_size",maxi(14,size) if host.get_viewport_rect().size.x>=1450 else size)
+	l.add_theme_font_size_override("font_size",maxi(14,size) if SharedUI.workspace_size(host).x>=1450 else size)
 	l.add_theme_color_override("font_color",color)
 	parent.add_child(l)
 	return l
@@ -172,7 +172,7 @@ func _button(parent: Control, value: String, cb: Callable, active: bool = false)
 	var btn := Button.new()
 	btn.text=value
 	btn.custom_minimum_size.y = maxi(36,UISizes.BUTTON_HEIGHT)
-	btn.add_theme_font_size_override("font_size",15 if host.get_viewport_rect().size.x>=1450 else 14)
+	btn.add_theme_font_size_override("font_size",15 if SharedUI.workspace_size(host).x>=1450 else 14)
 	btn.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	btn.add_theme_constant_override("h_separation",10)
 	btn.add_theme_color_override("font_color",TEXT)
@@ -219,7 +219,7 @@ func _primary(button: Button) -> void:
 		button.add_theme_color_override(key,BG)
 
 func _split(parent: Control,threshold := 1020) -> BoxContainer:
-	var line: BoxContainer=HBoxContainer.new() if host.get_viewport_rect().size.x>=threshold else VBoxContainer.new()
+	var line: BoxContainer=HBoxContainer.new() if SharedUI.workspace_size(host).x>=threshold else VBoxContainer.new()
 	line.add_theme_constant_override("separation",16)
 	parent.add_child(line)
 	return line
@@ -308,7 +308,7 @@ func _render() -> void:
 	banner.move_child(pattern,1)
 	pattern.resized.connect(pattern.queue_redraw)
 	var top:=_flow(header)
-	if host.get_viewport_rect().size.x>=1050:
+	if SharedUI.workspace_size(host).x>=1050:
 		if ResourceLoader.exists("res://assets/ui/workspaces/darknet.svg"):
 			WorkspaceArt.place(top,"DARKNET",Vector2(82,60))
 		else:
@@ -442,7 +442,7 @@ func _market() -> void:
 	for a in visible_rows:
 		if a["lot"]==selected: current=a; break
 	selected=str(current["lot"])
-	var content: Container = HBoxContainer.new() if host.get_viewport_rect().size.x>=1100 else VBoxContainer.new()
+	var content: Container = HBoxContainer.new() if SharedUI.workspace_size(host).x>=1100 else VBoxContainer.new()
 	content.add_theme_constant_override("separation",10)
 	root_body.add_child(content)
 	var list := _box(content)
@@ -1426,7 +1426,7 @@ func _worker_profile(s: Dictionary,registered: bool) -> void:
 		return
 	var layout:=_split(root_body)
 	var form:=_box(layout)
-	var spacious:=host.get_viewport_rect().size.x>=1450
+	var spacious:=SharedUI.workspace_size(host).x>=1450
 	if spacious:
 		for side in ["top","bottom","left","right"]: form.get_parent().add_theme_constant_override("margin_"+side,24)
 	form.get_parent().get_parent().size_flags_stretch_ratio=1.42
@@ -1605,7 +1605,7 @@ func _jobs(box: VBoxContainer,s: Dictionary) -> void:
 	caption.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	caption.custom_minimum_size.x=238
 	var filters:=_flow(heading)
-	filters.custom_minimum_size.x=380 if host.get_viewport_rect().size.x>=800 else 0
+	filters.custom_minimum_size.x=380 if SharedUI.workspace_size(host).x>=800 else 0
 	var sort:=OptionButton.new()
 	sort.name="DarknetJobSort"
 	for title in ["По близости ELO","По бюджету","Скоро истекают"]: sort.add_item(title)
@@ -1641,7 +1641,7 @@ func _jobs(box: VBoxContainer,s: Dictionary) -> void:
 			_button(box,"Показать все заказы",func(): job_eligible=false; job_page=0; _render())
 	var curve:=Service.player_capacity(c,int(c.get("day",1))) if not rows.is_empty() else []
 	var cards:=GridContainer.new()
-	cards.columns=2 if host.get_viewport_rect().size.x>=1450 and rows.size()>1 else 1
+	cards.columns=2 if SharedUI.workspace_size(host).x>=1450 and rows.size()>1 else 1
 	cards.add_theme_constant_override("h_separation",14)
 	cards.add_theme_constant_override("v_separation",14)
 	box.add_child(cards)
@@ -1924,7 +1924,7 @@ func _messages() -> void:
 func _risks() -> void:
 	_section(root_body,"Правила и риски","Теневая карьера не гарантирует прибыль или безопасность аккаунта.")
 	var cards:=GridContainer.new()
-	cards.columns=2 if host.get_viewport_rect().size.x>=980 else 1
+	cards.columns=2 if SharedUI.workspace_size(host).x>=980 else 1
 	cards.add_theme_constant_override("h_separation",14)
 	cards.add_theme_constant_override("v_separation",14)
 	root_body.add_child(cards)

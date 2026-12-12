@@ -691,7 +691,7 @@ static func _render(ui,parent: Control,session: Dictionary,stage: String) -> voi
 	var board: Array=result.get("scoreboard",[])
 	var totals:=_event_totals(result)
 	var team_zero_ct:=_team_zero_is_ct(result,session,stage)
-	var viewport_width:=float(ui.get_viewport_rect().size.x)
+	var viewport_width:=preload("res://scripts/interface_ui.gd").workspace_size(ui).x
 	var compact:=viewport_width<1450.0
 	var stacked_details:=viewport_width<1220.0
 	var root:=VBoxContainer.new()

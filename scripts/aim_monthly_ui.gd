@@ -2,6 +2,7 @@ extends RefCounted
 const Monthly = preload("res://scripts/aim_monthly.gd")
 const Dates = preload("res://scripts/career_dates.gd")
 const Assets = preload("res://scripts/visual_assets.gd")
+const Workspace = preload("res://scripts/interface_ui.gd")
 const ORANGE := Color("#ff942b")
 const GOLD := Color("#f9cd76")
 const SILVER := Color("#b8cce8")
@@ -169,8 +170,15 @@ static func _personal(ui,parent: Control,skin: Script,ranks: Array,own: int,earn
 		parent.add_child(skin.label("Сыграй рейтинговую дуэль, чтобы получить место.",12,MUTED,true))
 
 static func _width(ui,base: float,closed: bool) -> float:
-	var factor := clampf(ui.get_viewport_rect().size.x/1080.0,1.0,1.85)
-	return base*(clampf(ui.get_viewport_rect().size.x/1280.0,1.0,1.40) if closed else factor)
+	var width := Workspace.workspace_size(ui).x
+	var factor := clampf(width/1080.0,1.0,1.85)
+	return base*(clampf(width/1280.0,1.0,1.40) if closed else factor)
+
+# Count logical row space after the shell, header, own-player row and pager.
+# Monitor pixels are not Godot control units at the native 100% baseline.
+static func visible_rows(ui,closed: bool) -> int:
+	var height := Workspace.workspace_size(ui).y
+	return clampi(floori((height-500.0)/56.0),4,6 if closed else 9)
 
 static func _cell(ui,skin: Script,parent: Control,value: String,width: float,color: Color,closed: bool,expand: bool=false) -> Label:
 	var cell: Label = skin.cell(parent,value,_width(ui,width,closed),color,expand)
@@ -278,8 +286,7 @@ static func _table(ui,board: Control,skin: Script,ranks: Array,key: String,close
 		if str(spec[0])=="WR": heading_cell.tooltip_text="Win Rate · процент побед"
 		elif str(spec[0])=="W/L": heading_cell.tooltip_text="Победы / поражения"
 	var count := display_rows.size()
-	var height: int = ui.get_window().size.y
-	var page_size := clampi(4+floori(float(height-720)/130.0),4,6) if closed else clampi(5+floori(float(height-720)/80.0),4,9)
+	var page_size := visible_rows(ui,closed)
 	var pages := maxi(1,ceili(float(count)/float(page_size)))
 	var current := clampi(int(ui.get_meta(key,0)),0,pages-1)
 	ui.set_meta(key,current)
@@ -388,7 +395,7 @@ static func _rules(ui,page: Control,skin: Script,active: Dictionary,s: Dictionar
 		var box: VBoxContainer = skin.panel(rules,"",EDGE,Color("#202737"),7)
 		box.add_child(skin.strong_label(str(spec[0]),15,ORANGE))
 		box.add_child(skin.label(str(spec[1]),13,MUTED,true))
-	if ui.get_window().size.y>=850:
+	if Workspace.workspace_size(ui).y>=850.0:
 		var honor: HBoxContainer = skin.row(rules,6)
 		for i in range(3):
 			var center := CenterContainer.new()

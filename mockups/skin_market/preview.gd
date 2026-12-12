@@ -23,7 +23,6 @@ func _draw() -> void:
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	if "--ui-review-quit" in args: get_node("/root/Soundtrack").shutdown()
-	get_window().content_scale_size=Vector2i.ZERO
 	if not "--empty" in args and not "--small" in args: get_window().size=Vector2i(1920,1080)
 	var strip := HBoxContainer.new()
 	add_child(strip)

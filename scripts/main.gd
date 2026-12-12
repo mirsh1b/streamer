@@ -8332,15 +8332,28 @@ func _cyber_band() -> int:
 	if active_page=="FACEIT_MONTHLY":
 		var monthly_layout: Script=load("res://scripts/faceit_monthly_layout.gd")
 		return 10000+int(monthly_layout.band(monthly_layout.content_width(self)))
-	var width := CyberDesign.width(self)
-	var band := 0
-	for boundary in [740.0,750.0,760.0,850.0,880.0,950.0,1000.0,1100.0,1150.0,1240.0,1370.0]:
-		if width >= float(boundary):
-			band += 1
-	var height := get_viewport_rect().size.y
-	var faceit_width: float=page_scroll.size.x-28.0 if is_instance_valid(page_scroll) and page_scroll.size.x>100.0 else get_viewport_rect().size.x-180.0
-	var dashboard_band:=1 if active_page=="FACEIT" and faceit_width>=1100.0 else 0
-	return band*6+(0 if height<820.0 else (2 if height<1000.0 else 4))+dashboard_band
+	# Width predicates in legacy screens use three logical coordinate spaces:
+	# workspace, raw scroll allocation and the root viewport. Track all three
+	# until every page uses its own container, rather than losing reflow at
+	# e.g. 1450/1500 (LIVE, market, profiles) under the 100% baseline.
+	var workspace := InterfaceUI.workspace_size(self)
+	var viewport := get_viewport_rect().size
+	var scroll_width: float=page_scroll.size.x if is_instance_valid(page_scroll) and page_scroll.size.x>100.0 else workspace.x+40.0
+	var boundaries := [380.0,400.0,460.0,470.0,510.0,520.0,540.0,560.0,600.0,620.0,640.0,650.0,660.0,680.0,710.0,740.0,750.0,760.0,780.0,800.0,820.0,825.0,850.0,860.0,880.0,900.0,920.0,940.0,950.0,980.0,1000.0,1030.0,1050.0,1060.0,1080.0,1100.0,1120.0,1128.0,1150.0,1160.0,1180.0,1190.0,1200.0,1220.0,1240.0,1250.0,1280.0,1300.0,1370.0,1390.0,1400.0,1450.0,1500.0,1530.0,1550.0,1600.0,1800.0]
+	var signature := 0
+	for width in [workspace.x,scroll_width,viewport.x]:
+		var band := 0
+		for boundary in boundaries:
+			if float(width)>=float(boundary): band+=1
+		signature=signature*64+band
+	var height_band := 0
+	for boundary in [620.0,720.0,760.0,800.0,820.0,850.0,900.0,910.0,950.0,1000.0,1050.0,1100.0,1150.0,1200.0]:
+		if viewport.y>=boundary: height_band+=1
+	signature=signature*16+height_band
+	if active_page=="AIM":
+		var monthly: Script=load("res://scripts/aim_monthly_ui.gd")
+		signature=signature*16+int(monthly.visible_rows(self,false))+int(workspace.y>=850.0)*2
+	return signature
 
 func _cyber_resize() -> void:
 	if not is_instance_valid(page_scroll):
