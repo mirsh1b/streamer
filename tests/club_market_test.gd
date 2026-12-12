@@ -4,6 +4,7 @@ const World = preload("res://scripts/faceit_world.gd")
 const Market = preload("res://scripts/club_market.gd")
 const Pro = preload("res://scripts/pro_career.gd")
 const ClubRoles = preload("res://scripts/club_role_plan.gd")
+const Scout = preload("res://scripts/club_scouting.gd")
 const Nicknames = preload("res://scripts/npc_nicknames.gd")
 const Roles = preload("res://scripts/role_system.gd")
 
@@ -25,6 +26,7 @@ func _initialize() -> void:
 		assert(starters.size()==5 and ClubRoles.unique(starters))
 	_check_spirit_roles(c,s)
 	_check_reserve_cover()
+	_check_scouting()
 	var pol := Market.club(c,"POL")
 	var balance := int(pol["cash"])
 	var payroll := Market.wage_bill(c,"POL")
@@ -187,3 +189,18 @@ func _check_reserve_cover() -> void:
 	assert(candidates==before)
 	assert(ClubRoles.select_cover([{"person":awp}],["AWP","IGL"]).size()==1)
 	assert(ClubRoles.select_cover([{"person":awp},{"person":awp}],["AWP","IGL"]).size()==1)
+
+# Pure observation fixture; no match simulation or settlement.
+func _check_scouting() -> void:
+	var p: Dictionary={"id":"prospect","name":"prospect","elo":1600,"development":{"age":19,"potential":99.0},"preferred_role":"AWP","role_skills":{"AWP":55.0},"role_matches":{},"history":[]}
+	for i in range(8): p["history"].append({"day":100-i,"rating":1.2,"role":"AWP"})
+	var before:=p.duplicate(true)
+	var report:=Scout.evidence(p,100)
+	assert(report["maps"]==8 and report["rating"]==1.2)
+	assert(not report.has("potential") and not report.has("skill"))
+	assert(Scout.priority(report,"AWP")>0.0)
+	var board:=Scout.build([p],100)
+	assert(board["boards"]["0"]["AWP"].size()==1)
+	assert(board["boards"]["1"]["AWP"].is_empty())
+	assert(Scout.evidence(p,200).is_empty())
+	assert(p==before)

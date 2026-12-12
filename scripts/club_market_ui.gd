@@ -12,6 +12,7 @@ const Layout = preload("res://scripts/interface_ui.gd")
 const Roles = preload("res://scripts/role_choice.gd")
 const PagedList = preload("res://scripts/paged_list.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
+const Scout = preload("res://scripts/club_scouting.gd")
 const INK := Color("#edf4fb")
 const MUTED := Color("#a5b6c8")
 const GOLD := Color("#efbd72")
@@ -364,6 +365,7 @@ static func _roster(ui,parent: Control,b: Dictionary,tag: String) -> void:
 		var warning_text:="%d контракт(ов) уже истекли"%expired_contracts
 		if expiring_contracts>0: warning_text+=" · %d истекают в ближайшие 14 дней"%expiring_contracts
 		_text(warning,warning_text+" — проверь продление или замену игроков.",12,RED if expired_contracts>0 else GOLD,true,true)
+	_scouting(ui,card,b,today)
 	var controls:=Design.row(card,Design.width(ui)>=850.0,6)
 	var search:=LineEdit.new()
 	search.name="MarketRosterSearch"
@@ -507,6 +509,43 @@ static func _news(ui,parent: Control,events: Array) -> void:
 	query.text_changed.connect(func(_value: String): render.call())
 	kind.item_selected.connect(func(_index: int): render.call())
 	render.call()
+
+# The report is a dated observation, not a live reveal of hidden potential.
+static func _scouting(ui,parent: Control,b: Dictionary,day: int) -> void:
+	var c: Dictionary=ui.career
+	var market: Dictionary=c.get("club_market",{})
+	var report: Dictionary=market.get("scouting_v1",{})
+	var index:=Market._profile_index(c)
+	var assigned: Dictionary={}
+	for club in market.get("clubs",{}).values():
+		for deal in club.get("roster",[]): assigned[str(deal["id"])]=true
+	var panel:=_surface(parent,BLUE,8)
+	panel.name="ClubSuccessionPanel"
+	_text(panel,"СКАУТИНГ · ПЛАН СМЕНЫ ПОКОЛЕНИЙ",16,INK,true)
+	_text(panel,"Наблюдение по реальным матчам. Потенциал и будущий успех неизвестны.",12,MUTED,false,true)
+	if report.is_empty():
+		_text(panel,"Первый отчёт появится после очередного обзора рынка.",12,MUTED,false,true)
+	else:
+		_text(panel,"Последний обзор: %d дн. назад · минимум 8 недавних матчей"%maxi(0,day-int(report.get("day",day))),12,BLUE)
+	var board: Dictionary=report.get("boards",{}).get(str(b.get("tier",0)),{})
+	var labels: Dictionary={"VACANT":"Вакансия","EXPIRING":"Контракт истекает","VETERAN":"Возрастной риск","NO_BACKUP":"Нет дублёра","COVERED":"Есть дублёр"}
+	for row in Scout.succession(b.get("roster",[]),index,day):
+		var role:=str(row["role"])
+		var risk:=str(row["risk"])
+		var strip:=Design.row(panel,Design.width(ui)>=850.0,6)
+		var role_text:=_text(strip,Roles.title(role,ui.ui_language=="ru"),13,Roles.ink(role),true)
+		role_text.custom_minimum_size.x=96
+		var status:=_text(strip,str(labels.get(risk,risk)),12,GREEN if risk=="COVERED" else GOLD,true)
+		status.custom_minimum_size.x=138
+		var added:=0
+		for candidate in board.get(role,[]):
+			var id:=str(candidate["id"])
+			if assigned.has(id) or not index.has(id) or index[id].has("retired_day"): continue
+			var nick: Button=ui._nickname_button(id,str(candidate["name"]),13,INK)
+			strip.add_child(nick)
+			nick.tooltip_text="На дату обзора: %d лет · %d ELO · %d матчей · рейтинг %.2f"%[int(candidate["age"]),int(candidate["elo"]),int(candidate["maps"]),float(candidate["rating"])]
+			added+=1
+		if added==0: _text(strip,"Нет кандидатов в отчёте",12,MUTED,false,true)
 
 static func _agents(ui,parent: Control,free: Array) -> void:
 	var card:=_surface(parent,Design.VIOLET,10)

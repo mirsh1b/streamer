@@ -13,6 +13,7 @@ const Form = preload("res://scripts/player_form.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
 const Roles = preload("res://scripts/role_system.gd")
 const ClubRoles = preload("res://scripts/club_role_plan.gd")
+const Scout = preload("res://scripts/club_scouting.gd")
 const Nicknames = preload("res://scripts/npc_nicknames.gd")
 const START_CASH = [40000, 200000, 700000]
 const SPONSOR = [330, 1600, 5000]
@@ -577,13 +578,16 @@ static func free_agents(c: Dictionary) -> Array:
 	pool.sort_custom(func(a: Dictionary,b: Dictionary): return float(a["skill"]) > float(b["skill"]))
 	return pool
 
-static func _find_candidate(pool: Array, role: String, tier: int, minimum: float, c: Dictionary = {}) -> Dictionary:
+static func _find_candidate(pool: Array, role: String, tier: int, minimum: float, c: Dictionary = {},reports: Dictionary={}) -> Dictionary:
 	var best: Dictionary = {}
 	var score := minimum
 	for p in pool:
 		if Special.is_identity(str(p.get("id",""))) or p.has("retired_day") or bool(p.get("retired",false)) or Injuries.blocked(p,int(c.get("day",1))) or not ClubRoles.qualified(p,role) or float(p["skill"]) < [45.0,60.0,72.0][tier] or int(p.get("elo",0)) < [1400,1750,2100][tier]:
 			continue
 		var rating := Roles.skill(p,role)*0.8+float(p["skill"])*0.2+Respect.selection_bonus(Respect.score(c,p,0))
+		# Scouting cannot turn a below-threshold applicant into an upgrade.
+		if rating<=minimum: continue
+		rating+=Scout.priority(reports.get(str(p["id"]),{}),role)
 		if rating > score:
 			score = rating
 			best = p
@@ -599,6 +603,12 @@ static func transfer_eligible(p: Dictionary, deal: Dictionary, day: int, tier: i
 static func _market_day(c: Dictionary, day: int, index: Dictionary, tree: SceneTree = null) -> void:
 	var s := state(c)
 	var pool := free_agents(c)
+	# Only observed, recent match evidence. Persist a bounded public report,
+	# keep the larger per-pass lookup local to this market review.
+	var scouting:=Scout.build(pool,day)
+	var reports: Dictionary=scouting["reports"]
+	scouting.erase("reports")
+	s["scouting_v1"]=scouting
 	# A player may change employer only once in this market pass.
 	# The roster mutates while clubs are visited; without this guard a newly
 	# signed reserve can be bought repeatedly by subsequent clubs on the same day.
@@ -634,7 +644,7 @@ static func _market_day(c: Dictionary, day: int, index: Dictionary, tree: SceneT
 			for member in roster:
 				if member["role"] == d["role"]:
 					role_count += 1
-			var candidate := _find_candidate(pool,str(d["role"]),tier,Roles.skill(p,str(d["role"]))+3.0+Respect.selection_bonus(Respect.score(c,p,0)),c) if not p.is_empty() else {}
+			var candidate := _find_candidate(pool,str(d["role"]),tier,Roles.skill(p,str(d["role"]))+3.0+Respect.selection_bonus(Respect.score(c,p,0)),c,reports) if not p.is_empty() else {}
 			if Special.is_identity(str(d.get("id",""))):
 				# Papich does not roll into a normal renewal. Replace him when
 				# possible; otherwise release an extra or keep only a 7-day
@@ -711,7 +721,7 @@ static func _market_day(c: Dictionary, day: int, index: Dictionary, tree: SceneT
 				if float(quality[a])!=float(quality[b]): return float(quality[a])<float(quality[b])
 				return Roles.ROLES.find(a)<Roles.ROLES.find(b))
 			for role in priorities:
-				var p:=_find_candidate(pool,role,tier,0.0,c)
+				var p:=_find_candidate(pool,role,tier,0.0,c,reports)
 				if p.is_empty(): continue
 				var deal:=_new_deal(p,tier,role,day,0,maxi(0,int(b["cash"])))
 				if not affordable(c,tag,int(deal["daily"])): continue
