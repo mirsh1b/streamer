@@ -1,12 +1,12 @@
 extends VBoxContainer
-const BG:=Color("#12141b")
-const CARD:=Color("#1c2028")
-const EDGE:=Color("#343a48")
+const BG:=Color("#100f19")
+const CARD:=Color("#1b1929")
+const EDGE:=Color("#3c3852")
 const INK:=Color("#eef0f5")
-const DIM:=Color("#a6adbb")
-const GREEN:=Color("#83d3a3")
+const DIM:=Color("#b5b2ca")
+const GREEN:=Color("#63e4bf")
 const AMBER:=Color("#eab875")
-const RED:=Color("#f35c66")
+const RED:=Color("#ff7d98")
 var ru:=true
 
 static func snapshot(s: Dictionary,day: int) -> Dictionary:

@@ -2,9 +2,9 @@ extends RefCounted
 # Small presentation-only components for the anonymous DARKNET workstation.
 # No roster access, account changes, timers or game-state mutations.
 const TEXT:=Color("#eef0f5")
-const MUTED:=Color("#a6adbb")
-const GREEN:=Color("#83d3a3")
-const EDGE:=Color("#344655")
+const MUTED:=Color("#b5b2ca")
+const GREEN:=Color("#63e4bf")
+const EDGE:=Color("#3c3852")
 
 static func style(bg: Color,stroke: Color,radius: int=10) -> StyleBoxFlat:
 	var skin:=StyleBoxFlat.new()

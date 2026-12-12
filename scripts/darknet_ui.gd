@@ -20,15 +20,15 @@ const Room = preload("res://scripts/darknet_contract_room.gd")
 const FinanceChart = preload("res://scripts/darknet_finance_chart.gd")
 const MarketStatus = preload("res://scripts/darknet_market_status.gd")
 const Dates = preload("res://scripts/career_dates.gd")
-const BG := Color("#130f1b")
-const PANEL := Color("#201929")
-const RAISED := Color("#2d2338")
-const EDGE := Color("#493950")
-const RED := Color("#f35c66")
-const MARKET_ACCENT := Color("#e88bb2")
-const TEXT := Color("#eef0f5")
-const MUTED := Color("#a6adbb")
-const GREEN := Color("#83d3a3")
+const BG := Color("#100f19")
+const PANEL := Color("#1b1929")
+const RAISED := Color("#29263b")
+const EDGE := Color("#3c3852")
+const RED := Color("#ff7d98")
+const MARKET_ACCENT := Color("#ff8cb6")
+const TEXT := Color("#f5f3fc")
+const MUTED := Color("#b5b2ca")
+const GREEN := Color("#63e4bf")
 const PAGE_SIZE := 8
 const AMBER := Color("#eab875")
 const JOB_PAGE_SIZE := 6
@@ -54,6 +54,21 @@ var duo_history_filter := "all"
 var job_page := 0
 var job_sort := 0
 var job_eligible := false
+var draft_elo := -1
+var editing_profile := false
+
+# Decorative links are drawn only on resize, behind the header controls.
+class NetworkPattern extends Control:
+	func _draw() -> void:
+		var step:=38.0
+		for x in range(0,int(size.x),38):
+			for y in range(0,int(size.y),38):
+				var point:=Vector2(x,y)
+				if y+step<size.y and x+step<size.x:
+					var direction:=Vector2(1,1) if (x+y)%76==0 else Vector2(-1,1)
+					if x>0: draw_line(point,point+direction*step,Color("#ff91be13"),1,true)
+				draw_circle(point,1.8,Color("#ff91be35"))
+
 var manual_order := true
 var market_sort := 0
 var finance_year := ""
@@ -125,7 +140,7 @@ func _label(parent: Control, value: String, size: int = 13, color: Color = TEXT)
 	var l := Label.new()
 	l.text=value
 	l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	l.add_theme_font_size_override("font_size",size)
+	l.add_theme_font_size_override("font_size",maxi(14,size) if host.get_viewport_rect().size.x>=1450 else size)
 	l.add_theme_color_override("font_color",color)
 	parent.add_child(l)
 	return l
@@ -134,7 +149,7 @@ func _box(parent: Control, tint: Color = PANEL, min_width: float = 0.0) -> VBoxC
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	panel.custom_minimum_size.x=min_width
-	panel.add_theme_stylebox_override("panel",host._make_style(tint,EDGE,9))
+	panel.add_theme_stylebox_override("panel",SharedUI.surface(tint,EDGE,12))
 	parent.add_child(panel)
 	var margin := MarginContainer.new()
 	for edge in ["left","right","top","bottom"]: margin.add_theme_constant_override("margin_"+edge,12)
@@ -154,20 +169,25 @@ func _flow(parent: Control) -> HFlowContainer:
 func _button(parent: Control, value: String, cb: Callable, active: bool = false) -> Button:
 	var btn := Button.new()
 	btn.text=value
-	btn.custom_minimum_size.y = UISizes.BUTTON_HEIGHT
+	btn.custom_minimum_size.y = maxi(36,UISizes.BUTTON_HEIGHT)
+	btn.add_theme_font_size_override("font_size",15 if host.get_viewport_rect().size.x>=1450 else 14)
 	btn.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	btn.add_theme_constant_override("h_separation",10)
 	btn.add_theme_color_override("font_color",TEXT)
 	btn.add_theme_color_override("font_hover_color",TEXT)
-	var normal: StyleBoxFlat = host._make_style(Color("#67313a") if active else RAISED,RED if active else EDGE,7)
+	var normal: StyleBoxFlat = host._make_style(Color("#532d4a") if active else RAISED,RED if active else EDGE,7)
 	if active: normal.border_width_bottom=2
 	btn.add_theme_stylebox_override("normal",normal)
-	btn.add_theme_stylebox_override("hover",host._make_style(Color("#38303c"),RED,7))
-	var pressed: StyleBoxFlat = host._make_style(Color("#783842"),RED,7)
+	btn.add_theme_stylebox_override("hover",host._make_style(Color("#39314c"),RED,7))
+	var pressed: StyleBoxFlat = host._make_style(Color("#6b3659"),RED,7)
 	btn.add_theme_stylebox_override("pressed",pressed)
 	btn.add_theme_stylebox_override("hover_pressed",pressed)
 	for state in ["font_pressed_color","font_hover_pressed_color","font_focus_color"]:
 		btn.add_theme_color_override(state,TEXT)
+	var focus:=SharedUI.surface(Color.TRANSPARENT,MARKET_ACCENT,7)
+	focus.draw_center=false
+	focus.set_border_width_all(2)
+	btn.add_theme_stylebox_override("focus",focus)
 	btn.tooltip_text=value
 	btn.add_theme_stylebox_override("disabled",host._make_style(PANEL,EDGE,7))
 	btn.add_theme_color_override("font_disabled_color",MUTED)
@@ -183,16 +203,24 @@ func _stat(parent: Control, heading: String, value: String, ink: Color = TEXT) -
 	return _label(cell,value,22,ink)
 
 func _section(parent: Control, title: String, description: String) -> void:
-	var prompt := HBoxContainer.new()
-	prompt.add_theme_constant_override("separation",10)
-	parent.add_child(prompt)
-	_label(prompt,">_",30,MARKET_ACCENT)
-	var name_label := _label(prompt,title,32,TEXT)
-	name_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	name_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	_label(parent,description,13,MUTED)
-	var rule := HSeparator.new()
-	parent.add_child(rule)
+	var heading := _label(parent,title,27)
+	heading.add_theme_color_override("font_color",TEXT)
+	_label(parent,description,15,MUTED)
+
+func _primary(button: Button) -> void:
+	button.custom_minimum_size.y=48
+	button.add_theme_font_size_override("font_size",17)
+	for key in ["normal","hover","pressed"]:
+		var ink := MARKET_ACCENT if key=="normal" else (Color("#ffb4d2") if key=="hover" else Color("#dc709d"))
+		button.add_theme_stylebox_override(key,SharedUI.surface(ink,ink,8))
+	for key in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
+		button.add_theme_color_override(key,BG)
+
+func _split(parent: Control,threshold := 1020) -> BoxContainer:
+	var line: BoxContainer=HBoxContainer.new() if host.get_viewport_rect().size.x>=threshold else VBoxContainer.new()
+	line.add_theme_constant_override("separation",16)
+	parent.add_child(line)
+	return line
 
 func _progress(parent: Control,done: int,total: int,caption: String) -> void:
 	_label(parent,caption,13,MUTED)
@@ -217,7 +245,7 @@ func _nav(parent: Control) -> void:
 		btn.name="DarknetNav_"+key
 		btn.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		btn.custom_minimum_size.y=38
-		var skin: StyleBoxFlat=host._make_style(Color("#2a2030") if section==key else Color.TRANSPARENT,MARKET_ACCENT if section==key else EDGE,3)
+		var skin: StyleBoxFlat=host._make_style(Color("#37243c") if section==key else Color.TRANSPARENT,MARKET_ACCENT if section==key else EDGE,3)
 		skin.set_border_width_all(0)
 		skin.border_width_bottom=3 if section==key else 1
 		btn.add_theme_stylebox_override("normal",skin)
@@ -247,6 +275,9 @@ func refresh_from_clock() -> void:
 	if is_instance_valid(available): available.text="$%d"%int(funds["available"])
 	if is_instance_valid(day): day.text=str(int(c.get("day",1)))
 	if section=="sell": return
+	if section=="boost" and boost_mode=="work":
+		var claim:=find_child("DarknetBoosterClaimElo",true,false) as SpinBox
+		if is_instance_valid(claim) and claim.get_line_edit().has_focus(): return
 	if section=="boost" and boost_mode=="customer" and is_instance_valid(find_child("DarknetOrderTarget",true,false)):
 		if live_form_refresh.is_valid(): live_form_refresh.call()
 		return
@@ -255,16 +286,36 @@ func refresh_from_clock() -> void:
 func _render() -> void:
 	live_form_refresh=Callable()
 	_clear(self)
-	var header:=_box(self,BG)
+	var header:=_box(self,PANEL)
+	var banner:=header.get_parent().get_parent() as PanelContainer
+	var art:=TextureRect.new()
+	var gradient:=GradientTexture2D.new()
+	gradient.gradient=Gradient.new()
+	gradient.gradient.colors=PackedColorArray([Color("#432340"),Color("#251d36"),Color("#171625")])
+	gradient.gradient.offsets=PackedFloat32Array([0.0,0.42,1.0])
+	art.texture=gradient
+	art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	art.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	banner.add_child(art)
+	banner.move_child(art,0)
+	var pattern:=NetworkPattern.new()
+	pattern.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	banner.add_child(pattern)
+	banner.move_child(pattern,1)
+	pattern.resized.connect(pattern.queue_redraw)
 	var top:=_flow(header)
+	if host.get_viewport_rect().size.x>=1050:
+		if ResourceLoader.exists("res://assets/ui/workspaces/darknet.svg"):
+			WorkspaceArt.place(top,"DARKNET",Vector2(82,60))
+		else:
+			var logo:=_label(top,">_",38,MARKET_ACCENT)
+			logo.autowrap_mode=TextServer.AUTOWRAP_OFF
 	var brand:=VBoxContainer.new()
 	brand.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	brand.add_theme_constant_override("separation",2)
-	if host.get_viewport_rect().size.x>=1200.0: WorkspaceArt.place(top,"DARKNET",Vector2(88,54))
+	brand.size_flags_stretch_ratio=2.8
 	top.add_child(brand)
-	_label(brand,"DARKNET //",34,MARKET_ACCENT)
-	_label(brand,"ЗАКРЫТЫЙ РЫНОК  /  ВЫМЫШЛЕННАЯ СЕТЬ",12,AMBER)
-	_label(brand,"РЫНОК КИБЕРСПОРТА  ·  АНОНИМНАЯ ЗОНА",11,MUTED)
+	_label(brand,"DARKNET  //",32,MARKET_ACCENT)
+	_label(brand,"ЗАКРЫТЫЙ РЫНОК    /    ВЫМЫШЛЕННАЯ СЕТЬ",12,MUTED)
 	var funds: Dictionary=Market.funds(c,"you")
 	_stat(top,"Баланс","$%d"%int(funds["balance"]),GREEN).name="DarknetLiveBalance"
 	_stat(top,"Доступно","$%d"%int(funds["available"])).name="DarknetLiveAvailable"
@@ -272,7 +323,7 @@ func _render() -> void:
 	_nav(_flow(header))
 	root_body=VBoxContainer.new()
 	root_body.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	root_body.add_theme_constant_override("separation",6)
+	root_body.add_theme_constant_override("separation",12)
 	add_child(root_body)
 	if not notice.is_empty():
 		var feedback:=_box(root_body,RAISED)
@@ -359,8 +410,8 @@ func _market() -> void:
 	if filtered.is_empty():
 		var empty_row:=_flow(root_body)
 		var empty_panel:=_box(empty_row,PANEL,310)
-		_label(empty_panel,"Предложения",20,TEXT)
-		var glyph:=_label(empty_panel,"◇",34,MARKET_ACCENT)
+		_label(empty_panel,"РЫНОК  /  FACEIT",14,MARKET_ACCENT)
+		var glyph:=_label(empty_panel,"◇",42,MARKET_ACCENT)
 		glyph.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		var empty_title:=_label(empty_panel,"Нет подходящих предложений",18,TEXT)
 		empty_title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -370,6 +421,7 @@ func _market() -> void:
 		shortcuts.custom_minimum_size.x=210
 		shortcuts.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		empty_row.add_child(shortcuts)
+		_button(shortcuts,"Работа бустером  →",_open_boost_mode.bind("work"),true)
 		var deals_card:=_box(shortcuts)
 		_label(deals_card,"Мои сделки",18,TEXT)
 		_label(deals_card,"Текущие и завершённые сделки.",13,MUTED)
@@ -443,6 +495,7 @@ func _detail(parent: Control,a: Dictionary) -> void:
 		var allowed:=Trade.can_purchase(c,"you",lot_uid,int(c.get("day",1)),int(a["price"]))
 		var buy:=_button(box,"Купить аккаунт",_confirm_buy.bind(str(a["lot"]),int(a["price"]),str(a["name"])),true)
 		buy.name="DarknetBuy"
+		_primary(buy)
 		buy.disabled=not allowed
 		if identity_blocked:
 			_label(box,"Основной FACEIT профессионального игрока защищён от продажи. Объявление будет снято рынком.",12,AMBER)
@@ -518,8 +571,9 @@ func _save(kind: String,id: String,amount: int,remove: bool = false) -> void:
 
 func _sell() -> void:
 	_section(root_body,"Продажа аккаунта","Управляй объявлением и заранее проверяй чистую выплату.")
-	var box := _box(root_body)
-	_label(box,"1. Выбери свой аккаунт",16)
+	var columns:=_split(root_body)
+	var box := _box(columns)
+	_label(box,"01    Аккаунт",21)
 	var owned := Data.own_accounts(c)
 	var a := _own_picker(box,owned)
 	if a.is_empty():
@@ -530,7 +584,7 @@ func _sell() -> void:
 	_stat(profile,"ELO",str(a["elo"]))
 	_stat(profile,"Матчи",str(a["matches"]))
 	_stat(profile,"Оценка рынка","$%d"%int(a["quote"]),GREEN)
-	_label(box,"2. Цена объявления",16)
+	_label(box,"Перед продажей",18,AMBER)
 	_label(box,"Если продать последний аккаунт, для FACEIT понадобится другой аккаунт. Новая регистрация стоит $100." if owned.size()==1 else "Навыки, деньги и карьера останутся у персонажа.",13,MUTED)
 	var uid:=Trade.slot_uid(c,"you",str(a["id"]))
 	var transfer_account:=Trade.find(c,"you",uid)
@@ -546,10 +600,13 @@ func _sell() -> void:
 	_label(box,"Друзья FACEIT на аккаунте: %d. При продаже доступ к списку друзей, запросам и диалогам этого аккаунта будет потерян."%account_friends.size(),14,AMBER)
 	_label(box,"Личные контакты, переписка и группы LINK останутся у персонажа. Если знакомый ещё не сохранён в LINK, договорись с ним до продажи.",13,MUTED)
 	_button(box,"Открыть контакты LINK ↗",Callable(host,"_set_social_tab").bind("LINK_DM"))
+	box=_box(columns)
+	_label(box,"02    Цена объявления",21)
 	var existing: Dictionary=Trade.state(c)["listings"].get(uid,{})
 	var draft: Dictionary=Data.drafts(c).get("sale",{}).get(str(a["id"]),{})
 	var price := SpinBox.new()
 	price.name="DarknetSalePrice"
+	price.custom_minimum_size.y=46
 	price.min_value=1
 	price.max_value=10000000
 	price.prefix="$ "
@@ -564,11 +621,12 @@ func _sell() -> void:
 	price.value_changed.connect(refresh)
 	refresh.call(price.value)
 	var check:=CheckBox.new()
-	check.text="Понимаю, что потеряю доступ к друзьям проданного аккаунта"
+	check.text="Понимаю, что потеряю доступ к друзьям FACEIT"
 	check.visible=true
 	box.add_child(check)
 	var btn := _button(box,"Выставить на продажу" if existing.is_empty() else "Изменить цену",func():_trade("publish",uid,int(price.value),check.button_pressed),true)
 	btn.name="DarknetSaveSale"
+	_primary(btn)
 	btn.disabled=not Market.sale_elo_allowed(int(a["elo"])) or int(a["quote"])<=0 or bool(a.get("locked",false)) or not transfer_allowed or not Service.state(c)["active"].is_empty() or not check.button_pressed
 	check.toggled.connect(func(v):btn.disabled=not Market.sale_elo_allowed(int(a["elo"])) or int(a["quote"])<=0 or bool(a.get("locked",false)) or not transfer_allowed or not Service.state(c)["active"].is_empty() or not v)
 	if not Market.sale_elo_allowed(int(a["elo"])):
@@ -589,6 +647,10 @@ func _service_action(kind: String, token: String = "") -> void:
 	var saver := host.get_node_or_null("/root/SaveManager")
 	var ok := saver!=null and Service.action(c,kind,token,Callable(saver,"stage_career"))
 	notice="Договор оформлен." if ok else "Операция недоступна: проверь срок, цель, слот и статус аккаунта."
+	if ok and kind in ["register","update_claim"]:
+		draft_elo=-1
+		editing_profile=false
+		job_page=0
 	if kind=="register": notice="Профиль бустера создан. Заявленный ELO появился в каталоге исполнителей." if ok else "Регистрация недоступна: нужен активный FACEIT-аккаунт, свободный слот и отсутствие работы бустером, очереди или бана."
 	if kind=="update_claim": notice="Заявленный ELO обновлён." if ok else "Не удалось изменить ELO: проверь свободный слот, очередь и активную работу бустером."
 	if kind in ["bid","bid_flexible"]: notice="Заказ получен." if ok else "Заявка не прошла: конкуренция, тариф или ограничения аккаунта."
@@ -652,9 +714,10 @@ func _contract_dashboard(parent: Control,row: Dictionary,p: Dictionary,customer:
 	_button(parent,"Открыть закрытый канал договора  ›",_view.bind("messages"))
 
 func _customer_order() -> void:
-	var box:=_box(root_body)
-	_label(box,"Твой заказ",21)
 	var row:=Service.customer_order(c)
+	var layout:=_split(root_body)
+	var box:=_box(layout)
+	_label(box,"Заказ буста",26)
 	if not row.is_empty():
 		var executor:=str(row.get("executor",""))
 		_label(box,"Ожидает исполнителя" if executor.is_empty() else "Выполняется",16,RED)
@@ -737,20 +800,27 @@ func _customer_order() -> void:
 		_button(box,"Отменить заказ",_confirm_contract_close.bind(true))
 		return
 	if not Service.state(c)["active"].is_empty():
-		_label(box,"Сначала заверши текущую работу на чужом аккаунте.",13,MUTED)
+		_label(box,"Сначала заверши текущую работу на чужом аккаунте.",15,MUTED)
+		_button(box,"К действующему договору",_set_boost_mode.bind("work"),true)
 		return
 	_label(box,"1. Выбери аккаунт",14,MUTED)
 	var a:=_own_picker(box,Data.own_accounts(c))
 	if a.is_empty():
-		_label(box,"Нет аккаунтов для заказа.",13,MUTED)
+		_label(box,"Нет аккаунтов для заказа.",15,MUTED)
+		_button(box,"К рынку аккаунтов",_view.bind("market"))
 		return
 	var start:=int(a["elo"])
 	if start+Service.Terms.MIN_ORDER_ELO>Service.Terms.MAX_TARGET_ELO:
 		_label(box,"До максимума рейтинга осталось менее 50 ELO. Заказ недоступен.",13,MUTED)
 		return
 	_label(box,"2. Укажи желаемый ELO · от +50 до +1000",14,MUTED)
+	var summary:=_flow(box)
+	summary.add_child(Badge.make(start,true,52))
+	_stat(summary,"Сейчас","%d ELO"%start)
+	var gain:=_stat(summary,"Прирост","",GREEN)
 	var target:=SpinBox.new()
 	target.name="DarknetOrderTarget"
+	target.custom_minimum_size.y=46
 	target.min_value=start+Service.Terms.MIN_ORDER_ELO
 	target.max_value=mini(5000,start+1000)
 	target.value=mini(5000,start+100)
@@ -761,7 +831,9 @@ func _customer_order() -> void:
 		var preset:=_button(presets,"+%d ELO"%gap,func():target.value=mini(5000,start+gap))
 		preset.name="DarknetTargetPreset_"+str(gap)
 		preset.disabled=start+gap>5000
-	_label(box,"3. Выбери предельный бюджет",14,MUTED)
+	box=_box(layout)
+	_label(box,"Бюджет и условия",26)
+	_label(box,"3. Выбери предельный бюджет",15,MUTED)
 	var budget:=OptionButton.new()
 	budget.name="DarknetOrderBudget"
 	budget.add_item("Эконом · до 80% тарифа",80)
@@ -785,8 +857,10 @@ func _customer_order() -> void:
 	var transfer_allowed:=not transfer_account.is_empty() and Trade.can_transfer(c,"you",transfer_account)
 	var btn:=_button(box,"Разместить заказ",func():_customer_action("post",uid,int(target.value),budget.get_selected_id(),manual.button_pressed),true)
 	btn.name="DarknetPlaceOrder"
+	_primary(btn)
 	var refresh_price:=func():
 		var gap:=int(target.value)-start
+		gain.text="+%d ELO"%gap
 		var amount:=Service.Policy.quote(Service.price(start,int(target.value)),budget.get_selected_id())
 		cost.text="$%d"%amount
 		var left:=int(Market.funds(c,"you")["available"])-amount
@@ -804,7 +878,7 @@ func _customer_order() -> void:
 	_label(box,"Выбранный бюджет — максимум. Неиспользованная сумма возвращается при назначении. ELO исполнителя заявлен им самим; успех не гарантирован.",12,MUTED)
 
 func _boost() -> void:
-	if boost_mode!="duo": _section(root_body,"Буст","Оформляй заказ или конкурируй за работу исполнителем.")
+
 	var tabs:=_flow(root_body)
 	var buy:=_button(tabs,"Заказать буст",_set_boost_mode.bind("customer"),boost_mode=="customer")
 	buy.name="DarknetBoostCustomer"
@@ -818,11 +892,13 @@ func _boost() -> void:
 	if boost_mode=="duo":
 		_duo_work()
 		return
+	if boost_mode=="customer":
+		_customer_order()
+	else:
+		_work()
 	var dashboard:=MarketStatus.new()
 	root_body.add_child(dashboard)
 	dashboard.setup(Service.state(c),int(c.get("day",1)),host.ui_language)
-	if boost_mode=="customer": _customer_order()
-	else: _work()
 
 func _set_boost_mode(mode: String) -> void:
 	var changed := boost_mode!=mode
@@ -851,7 +927,7 @@ func _duo_work() -> void:
 	var hero:=DuoStyle.surface(root_body,Color("#16262c"),Color("#3b665f"),14)
 	hero.name="DarknetDuoPanel"
 	var head:=_flow(hero)
-	DuoStyle.monogram(head,"DUO",Color("#83d3a3"),54)
+	DuoStyle.monogram(head,"DUO",Color("#63e4bf"),54)
 	var intro:=VBoxContainer.new()
 	intro.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	intro.add_theme_constant_override("separation",3)
@@ -1282,41 +1358,153 @@ func _confirm_duo_release() -> void:
 	dialog.canceled.connect(dialog.queue_free)
 	dialog.popup_centered(Vector2i(430,180))
 
+func _host_busy() -> bool:
+	return host.match_busy or host.activity_busy or host.planner_running or host.room_open
+
+func _registration_block() -> String:
+	if _host_busy(): return "Сначала закончи текущую активность."
+	if Service.player_can_register(c): return ""
+	if not Accounts.has_account(c): return "Создай или купи аккаунт FACEIT."
+	if not Accounts.signed_in(c): return "Войди в аккаунт FACEIT."
+	if Accounts.session_busy(c): return "Выйди из очереди или заверши матч FACEIT."
+	if Service.Moderation.banned(c,"you"): return "Дождись окончания блокировки FACEIT."
+	if Service.player_tier(c)=="T1": return "Контракт TIER 1 не позволяет работать бустером."
+	if not Service.state(c)["active"].is_empty(): return "Сначала закрой действующий договор."
+	if Service.state(c)["npc_helpers"].has("you"): return "Заверши работу напарником."
+	if Accounts.free_slots(c)==0: return "Освободи слот для временного аккаунта заказчика."
+	return "Проверь доступность профиля в FACEIT."
+
 func _work() -> void:
-	var box := _box(root_body)
-	var s := Service.state(c)
-	var profile_box := _box(box, Color("#142235"))
-	_label(profile_box, "ПРОФИЛЬ ИСПОЛНИТЕЛЯ", 12, MARKET_ACCENT)
-	var registered := Service.player_registered(c)
-	_label(profile_box, "Заявленный ELO", 13, MUTED)
-	var claimed_elo_input := SpinBox.new()
-	claimed_elo_input.name = "DarknetBoosterClaimElo"
-	claimed_elo_input.min_value = 400
-	claimed_elo_input.max_value = 5000
-	claimed_elo_input.step = 25
-	claimed_elo_input.suffix = " ELO"
-	claimed_elo_input.value = Service.player_claimed_elo(c)
-	profile_box.add_child(claimed_elo_input)
-	if not registered:
-		_label(profile_box, "Ты пока не зарегистрирован в каталоге бустеров.", 15, TEXT)
-		_label(profile_box, "Укажи рейтинг, который увидят заказчики. Его можно завысить или занизить: DARKNET не проверяет заявленный ELO.", 12, AMBER)
-		_label(profile_box, "Ложный рейтинг поможет претендовать на более сложные заказы, но не даст бонуса к реальным матчам. Выплата зависит от фактического прогресса на взятом аккаунте.", 12, MUTED)
-		var register_button := _button(profile_box, "Зарегистрироваться бустером", func(): _service_action("register", str(int(claimed_elo_input.value))), true)
-		register_button.name = "DarknetBoosterRegister"
-		register_button.disabled = not Service.player_can_register(c)
+	var s:=Service.state(c)
+	var registered:=Service.player_registered(c)
+	if not s["active"].is_empty():
+		_active_job(_box(root_body),s)
+		_worker_profile(s,registered)
 	else:
-		_label(profile_box, "Публичный профиль: %s" % Data.alias("you"), 14, GREEN)
-		_label(profile_box, "Заявленный ELO: %d · тариф: %d%%" % [Service.player_claimed_elo(c), Service.player_tariff(c)], 14, TEXT)
-		_label(profile_box, "Рейтинг не подтверждается. Заказчики увидят заявленный ELO, тариф и подтверждённую историю сделок.", 12, MUTED)
-		var update_button := _button(profile_box, "Обновить заявленный ELO", func(): _service_action("update_claim", str(int(claimed_elo_input.value))), true)
-		update_button.name = "DarknetBoosterUpdateElo"
-		update_button.disabled = not Service.player_can_register(c) or int(claimed_elo_input.value) == Service.player_claimed_elo(c)
-	if not Service.player_can_register(c):
-		_label(profile_box, "Регистрация и изменение рейтинга доступны при активном аккаунте, свободном слоте и отсутствии работы бустером, очереди или блокировки.", 11, MUTED)
+		_worker_profile(s,registered)
+		_jobs(_box(root_body),s)
+	_worker_report(_box(root_body),s)
+
+func _edit_profile() -> void:
+	editing_profile=not editing_profile
+	if not editing_profile: draft_elo=-1
+	_render()
+
+func _worker_profile(s: Dictionary,registered: bool) -> void:
+	var current:=Service.player_claimed_elo(c)
+	var blocked:=_registration_block()
+	var free:=Accounts.free_slots(c)
+	if registered and not editing_profile:
+		var brief:=_box(root_body)
+		var bar:=_flow(brief)
+		bar.add_child(Badge.make(current,true,48))
+		var copy:=VBoxContainer.new()
+		copy.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		copy.custom_minimum_size.x=238
+		bar.add_child(copy)
+		_label(copy,"ПРОФИЛЬ БУСТЕРА    /    "+Data.alias("you"),13,MARKET_ACCENT)
+		_label(copy,"Заявлено %d ELO   ·   Тариф %d%%"%[current,Service.player_tariff(c)],19)
+		_stat(bar,"Репутация","%d/100"%Service.rating(s,"you"),GREEN)
+		_stat(bar,"Свободные слоты","%d / %d"%[free,Accounts.LIMIT])
+		var edit:=_button(bar,"Изменить ELO",_edit_profile)
+		edit.name="DarknetEditProfile"
+		edit.custom_minimum_size.x=155
+		edit.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+		edit.disabled=not blocked.is_empty()
+		if edit.disabled:
+			edit.tooltip_text=blocked
+			_label(brief,blocked,14,AMBER)
+		return
+	var layout:=_split(root_body)
+	var form:=_box(layout)
+	var spacious:=host.get_viewport_rect().size.x>=1450
+	if spacious:
+		for side in ["top","bottom","left","right"]: form.get_parent().add_theme_constant_override("margin_"+side,24)
+	form.get_parent().get_parent().size_flags_stretch_ratio=1.42
+	form.add_theme_constant_override("separation",16 if spacious else 12)
+	_label(form,"DARKNET    /    ПРОФИЛЬ ИСПОЛНИТЕЛЯ",14,MARKET_ACCENT)
+	_label(form,"Изменить рейтинг" if registered else "Стать бустером",40 if spacious else 32)
+	_label(form,"Выбери рейтинг для каталога. Заказчики увидят его рядом с псевдонимом "+Data.alias("you")+".",16,MUTED)
+	var rating:=HBoxContainer.new()
+	rating.add_theme_constant_override("separation",14)
+	form.add_child(rating)
+	var actual:=int(Accounts.primary(c,"elo",650))
+	var level:=CenterContainer.new()
+	level.custom_minimum_size.x=52
+	rating.add_child(level)
+	var input:=SpinBox.new()
+	input.name="DarknetBoosterClaimElo"
+	input.min_value=400
+	input.max_value=5000
+	input.step=1
+	input.suffix=" ELO"
+	input.value=draft_elo if draft_elo>=0 else current
+	input.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	input.get_line_edit().add_theme_font_size_override("font_size",23)
+	input.get_line_edit().select_all_on_focus=true
+	input.update_on_text_changed=true
+	input.tooltip_text="Заявленный рейтинг от 400 до 5000 ELO"
+	rating.add_child(input)
+	var mine:=_button(rating,"Мой ELO · %d"%actual,func(): input.value=actual)
+	mine.tooltip_text="Подставить ELO основного аккаунта"
+	var hint:=_label(form,"",16,GREEN)
+	_label(form,"Рейтинг не проверяется и не усиливает игрока. Оплата зависит от фактического прогресса.",14,MUTED)
+	var actions:=_flow(form)
+	var submit:=_button(actions,"Сохранить ELO" if registered else "Зарегистрироваться бустером   →",func():
+		input.apply()
+		_service_action("update_claim" if registered else "register",str(int(input.value))),true)
+	submit.name="DarknetBoosterUpdateElo" if registered else "DarknetBoosterRegister"
+	submit.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	_primary(submit)
+	if registered: _button(actions,"Отмена",_edit_profile)
+	var update:=func(value: float):
+		for child in level.get_children():
+			level.remove_child(child)
+			child.queue_free()
+		level.add_child(Badge.make(int(value),true,52))
+		hint.text="Цель заказа до %d ELO   ·   требуется запас 100 ELO"%int(value-100)
+		var unchanged:=registered and int(value)==current
+		submit.disabled=not blocked.is_empty() or unchanged
+		submit.tooltip_text=blocked if not blocked.is_empty() else ("Укажи новый рейтинг." if unchanged else submit.text)
+	update.call(input.value)
+	input.value_changed.connect(func(value: float):
+		draft_elo=int(value)
+		update.call(value))
+	if not blocked.is_empty(): _label(form,blocked,15,AMBER)
+	var guide:=_box(layout,Color("#211d32"))
+	if spacious:
+		for side in ["top","bottom","left","right"]: guide.get_parent().add_theme_constant_override("margin_"+side,24)
+		guide.add_theme_constant_override("separation",14)
+	_label(guide,"ДОСТУП К РАБОТЕ",14,MUTED)
+	_label(guide,("Можно изменить ELO" if registered else "Можно зарегистрироваться") if blocked.is_empty() else "Доступ ограничен",22,GREEN if blocked.is_empty() else AMBER)
+	_label(guide,"Свободно слотов FACEIT   ·   %d из %d"%[free,Accounts.LIMIT],16)
+	var slots:=HBoxContainer.new()
+	guide.add_child(slots)
+	for i in Accounts.LIMIT:
+		var segment:=ColorRect.new()
+		segment.custom_minimum_size.y=7
+		segment.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		segment.color=GREEN if i>=Accounts.LIMIT-free else EDGE
+		slots.add_child(segment)
+	_label(guide,"Один слот нужен для аккаунта заказчика.",14,MUTED)
+	guide.add_child(HSeparator.new())
+	var steps:=["Укажи ELO для каталога.","Выбери заказ и подай заявку.","Достигни цели и верни аккаунт для выплаты."]
+	for i in steps.size():
+		var step:=HBoxContainer.new()
+		step.add_theme_constant_override("separation",14)
+		guide.add_child(step)
+		_label(step,"0%d"%(i+1),16,MARKET_ACCENT).autowrap_mode=TextServer.AUTOWRAP_OFF
+		_label(step,steps[i],16).size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	if not Service.customer_order(c).is_empty():
+		_label(guide,"Чтобы взять работу, сначала закрой свой заказ.",14,AMBER)
+	_button(guide,"Условия, комиссия и риски",_view.bind("risks"))
+
+func _worker_report(box: VBoxContainer,s: Dictionary) -> void:
+	_label(box,"Результаты работы",22)
 	var stats:=_flow(box)
 	_stat(stats,"Заработано","$%d"%int(s["earned"]),GREEN)
-	_stat(stats,"Выполнено",str(s["completed"]))
-	_stat(stats,"Сорвано",str(s["cancelled"]),AMBER)
+	_stat(stats,"Выполнено",str(int(s["completed"])))
+	_stat(stats,"Сорвано",str(int(s["cancelled"])),AMBER)
 	_stat(stats,"Репутация","%d/100"%Service.rating(s,"you"))
 	var clients:=Service.Business.client_summary(s,"you")
 	var relationships:=_flow(box)
@@ -1325,16 +1513,19 @@ func _work() -> void:
 	var trust:=Service.Work.relationship_summary(s,"you")
 	_stat(relationships,"Доверенный круг",str(trust["circle"]),GREEN)
 	_stat(relationships,"Недоверие клиентов",str(trust["distrust"]),AMBER)
-	_label(box,"Личные связи влияют на выбор исполнителя. Закрытые предложения открываются всем после истечения приоритета.",12,MUTED)
+	_label(box,"Постоянные клиенты могут дать тебе приоритет. После его окончания заявку видят все.",14,MUTED)
 	var month:=Service.Business.totals(s,"you",Service.Business.month_key(int(c.get("day",1))))
 	_stat(relationships,"Выплаты за месяц","$%d"%int(month["earned"]),GREEN)
-	_button(box,"Финансы и архив",_view.bind("deals"))
+	var links:=_flow(box)
+	_button(links,"Финансы и архив",_view.bind("deals"))
 	var tracked:=int(s.get("work_maps",0))
 	if tracked>0: _label(box,"Учтено матчей: %d · Раундов: %d (с этого обновления)"%[tracked,int(s.get("work_rounds",0))],13,MUTED)
 	_label(box,"Резерв заказчика · цель ELO и срок · риск блокировки. Число матчей не ограничено; оплата за реальный прогресс.",13,MUTED)
 	_label(box,"Исполнители планируют несколько матчей в свободные часы; при отставании увеличивают рабочую смену. Сон, работа и лимиты FACEIT сохраняются.",12,MUTED)
-	_button(box,"Условия и риски",_view.bind("risks"))
+	_button(links,"Условия и риски",_view.bind("risks"))
 	if not s["npc_helpers"].is_empty(): _label(box,"Совместных договоров NPC: %d"%s["npc_helpers"].size(),13,MUTED)
+
+func _active_job(box: VBoxContainer,s: Dictionary) -> void:
 	var active: Dictionary=s["active"]
 	if not active.is_empty():
 		var p := Service.progress(c)
@@ -1354,18 +1545,28 @@ func _work() -> void:
 			_label(box,"Продление: "+str({"ACCEPTED":"согласовано","DECLINED":"отклонено","PENDING":"ожидает ответа"}.get(request.get("status",""),"")),13,AMBER)
 		var claim := _button(box,"Вернуть аккаунт и получить оплату",_service_action.bind("claim",""),true)
 		claim.name="DarknetClaimService"
+		_primary(claim)
 		claim.disabled=status!="READY"
 		if claim.disabled: claim.tooltip_text=claim.text+"\n"+"Выплата доступна после выполнения условий договора."
 		_button(box,"Отменить и вернуть аккаунт",_confirm_contract_close.bind(false))
 		return
-	var all_rows: Array=Service.offers(c) if bool(s.get("posted_initialized",false)) else []
+
+func _job_rows(s: Dictionary) -> Array:
+	return Service.offers(c) if bool(s.get("posted_initialized",false)) else []
+
+func _jobs(box: VBoxContainer,s: Dictionary) -> void:
+	var all_rows:=_job_rows(s)
 	var rows: Array=all_rows.duplicate()
 	var claimed_elo:=Service.player_claimed_elo(c)
 	if job_eligible: rows=rows.filter(func(row):return claimed_elo>=int(row["target"])+100)
 	if job_sort==1: rows.sort_custom(func(a,b):return int(a["price"])>int(b["price"]) if int(a["price"])!=int(b["price"]) else str(a["id"])<str(b["id"]))
 	elif job_sort==2: rows.sort_custom(func(a,b):return int(a.get("search_deadline",a.get("deadline",0)))<int(b.get("search_deadline",b.get("deadline",0))) if int(a.get("search_deadline",a.get("deadline",0)))!=int(b.get("search_deadline",b.get("deadline",0))) else str(a["id"])<str(b["id"]))
-	_label(box,"Биржа заказов",20)
-	var filters:=_flow(box)
+	var heading:=_flow(box)
+	var caption:=_label(heading,"Биржа заказов   ·   %d"%rows.size(),24)
+	caption.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	caption.custom_minimum_size.x=238
+	var filters:=_flow(heading)
+	filters.custom_minimum_size.x=380 if host.get_viewport_rect().size.x>=800 else 0
 	var sort:=OptionButton.new()
 	sort.name="DarknetJobSort"
 	for title in ["По близости ELO","По бюджету","Скоро истекают"]: sort.add_item(title)
@@ -1379,32 +1580,43 @@ func _work() -> void:
 	filters.add_child(eligible)
 	eligible.toggled.connect(func(value):job_eligible=value;job_page=0;_render())
 	var controls:=_flow(box)
+	controls.visible=rows.size()>JOB_PAGE_SIZE
 	var pages:=maxi(1,ceili(float(rows.size())/JOB_PAGE_SIZE))
 	job_page=clampi(job_page,0,pages-1)
 	_label(controls,"Найдено: %d · %d/%d"%[rows.size(),job_page+1,pages],13,MUTED).size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	var prev:=_button(controls,"‹",_job_page.bind(-1))
+	var prev:=_button(controls,"← Назад",_job_page.bind(-1))
 	prev.disabled=job_page==0
-	var next:=_button(controls,"›",_job_page.bind(1))
+	var next:=_button(controls,"Далее →",_job_page.bind(1))
 	next.disabled=job_page+1>=pages
-	var can_accept: bool = Service.player_can_work(c)
+	var can_accept: bool = Service.player_can_work(c) and not _host_busy()
 	if not Service.player_registered(c): _label(box,"Сначала зарегистрируйся бустером, чтобы откликаться на заказы.",13,AMBER)
 	elif Service.player_tier(c)=="T1": _label(box,"Игроки TIER 1 не выполняют заказы DARKNET.",13,RED)
-	elif not can_accept: _label(box,"Нужен активный FACEIT-аккаунт и свободный слот; не должно быть текущего заказа клиента, работы бустером или очереди.",13,RED)
+	elif not can_accept:
+		var why:=_registration_block()
+		_label(box,why if not why.is_empty() else "Сначала заверши свой заказ на буст.",15,AMBER)
 	if rows.is_empty():
 		if all_rows.is_empty():
-			_label(box,"Открытых заказов пока нет. Биржа проверяет спрос ежедневно; новые заявки сначала доступны игроку до следующего игрового дня.",13,MUTED)
+			_label(box,"Пока нет открытых заказов. Биржа обновляется каждый игровой день.",15,MUTED)
 		else:
 			_label(box,"Нет заказов под заявленный ELO %d. Подними заявленный рейтинг или отключи фильтр «Подходящие по ELO»." % claimed_elo,13,AMBER)
+			_button(box,"Показать все заказы",func(): job_eligible=false; job_page=0; _render())
 	var curve:=Service.player_capacity(c,int(c.get("day",1))) if not rows.is_empty() else []
+	var cards:=GridContainer.new()
+	cards.columns=2 if host.get_viewport_rect().size.x>=1450 and rows.size()>1 else 1
+	cards.add_theme_constant_override("h_separation",14)
+	cards.add_theme_constant_override("v_separation",14)
+	box.add_child(cards)
 	for row in rows.slice(job_page*JOB_PAGE_SIZE,(job_page+1)*JOB_PAGE_SIZE):
-		var card:=_box(box,RAISED)
+		var card:=_box(cards,RAISED)
 		var line:=_flow(card)
 		var kind_label:="БУСТ"
-		_label(line,kind_label,12,GREEN)
+		_label(line,kind_label,12,GREEN).autowrap_mode=TextServer.AUTOWRAP_OFF
 		_label(line,Data.alias(str(row["client"])),13,MUTED).size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		var overview:=_flow(card)
 		overview.add_child(Badge.make(int(row["start"]),host.ui_language=="ru",38))
-		_label(overview,"%d → %d ELO"%[row["start"],row["target"]],21)
+		var goal:=_label(overview,"%d → %d ELO"%[row["start"],row["target"]],21)
+		goal.autowrap_mode=TextServer.AUTOWRAP_OFF
+		goal.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		_stat(overview,"Резерв заказчика","$%d"%int(row["price"]),GREEN)
 		_stat(overview,"Срок работы","%d дн."%Service.Policy.work_term(row))
 		_label(card,"Поиск исполнителя ещё %d дн."%maxi(0,int(row.get("search_deadline",row.get("deadline",0)))-int(c.get("day",1))),12,MUTED)
@@ -1421,14 +1633,28 @@ func _work() -> void:
 		if not regular.is_empty():
 			_label(card,"Прогноз: %d матчей по плану / %d ориентир · до дня %d"%[int(regular["scheduled_maps"]),int(regular["estimated_maps"]),int(regular["due"])],12,MUTED)
 			_forecast_line(card,regular)
+		var space:=Control.new()
+		space.size_flags_vertical=Control.SIZE_EXPAND_FILL
+		card.add_child(space)
 		var actions:=_flow(card)
 		var net:=maxi(0,int(regular.get("quote",0))-Service.Terms.fee(int(regular.get("quote",0)),Service.order_tariff_version(row)))
 		var btn:=_button(actions,"Заявка · чистыми $%d"%net,_service_action.bind("bid",str(row["id"])),true)
 		btn.name="DarknetAcceptService_"+str(row["id"])
+		_primary(btn)
+		btn.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		btn.disabled=not can_accept or not priority_ok or not rating_ok or regular.is_empty() or int(regular.get("quote",0))>int(row["price"])
+		if btn.disabled:
+			btn.tooltip_text="Сначала заверши регистрацию и проверь доступ к работе."
+			if not priority_ok: btn.tooltip_text="Заявка пока доступна только доверенным исполнителям."
+			elif not rating_ok: btn.tooltip_text="Требуется не менее %d ELO."%(int(row["target"])+100)
+			if can_accept and priority_ok and rating_ok:
+				var reason:="Стандартные условия недоступны." if regular.is_empty() else "Тариф выше бюджета заказчика."
+				btn.tooltip_text=reason
+				_label(card,reason,13,AMBER)
 		if not flexible.is_empty():
 			var alt:=_button(actions,"Встречная $%d · до дня %d"%[int(flexible["quote"]),int(flexible["due"])],_service_action.bind("bid_flexible",str(row["id"])))
 			alt.disabled=not can_accept or not priority_ok or not rating_ok or int(flexible["quote"])>int(row["price"])
+			if alt.disabled: alt.tooltip_text=btn.tooltip_text if not can_accept or not priority_ok or not rating_ok else "Цена выше бюджета заказчика."
 
 func _boosters() -> void:
 	var directory = load("res://scripts/darknet_executor_directory.gd").new()
@@ -1457,19 +1683,24 @@ func _business_finances(parent: Control,totals: Dictionary) -> void:
 	if not finance_year in years: finance_year=current_year
 	var year:=finance_year
 	var card:=_box(parent,RAISED)
-	_label(card,"Финансы бустера",22)
+	var toolbar:=_flow(card)
+	var heading:=_label(toolbar,"Финансы бустера",22)
+	heading.custom_minimum_size.x=220
+	heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var select:=OptionButton.new()
 	select.name="DarknetFinanceYear"
 	for value in years: select.add_item(str(value))
 	select.select(years.find(year))
-	card.add_child(select)
+	select.custom_minimum_size=Vector2(120,36)
+	toolbar.add_child(select)
 	select.item_selected.connect(func(i):finance_year=str(years[i]);_render())
 	var month_select:=OptionButton.new()
 	month_select.name="DarknetFinanceMonth"
 	month_select.add_item("Текущий месяц")
 	for month in range(1,13): month_select.add_item("%s-%02d"%[year,month])
 	month_select.select(finance_month)
-	card.add_child(month_select)
+	month_select.custom_minimum_size=Vector2(175,36)
+	toolbar.add_child(month_select)
 	month_select.item_selected.connect(func(i):finance_month=i;_render())
 	var month_key:=key if finance_month==0 else "%s-%02d"%[year,finance_month]
 	for period in [month_key,year]:
@@ -1627,9 +1858,11 @@ func _messages() -> void:
 	var pages:=maxi(1,ceili(float(closed.size())/12.0))
 	var archive_page:=clampi(int(host.get_meta("darknet_archive_page",0)),0,pages-1)
 	var archive_nav:=_flow(root_body)
+	archive_nav.visible=not closed.is_empty()
 	_label(archive_nav,"Архив каналов · %d / %d"%[archive_page+1,pages],15,MUTED)
 	for offset in [-1,1]:
 		var button:=_button(archive_nav,"‹" if offset<0 else "›",_archive_page.bind(archive_page+offset))
+		button.visible=pages>1
 		button.disabled=archive_page+offset<0 or archive_page+offset>=pages
 	for row in closed.slice(archive_page*12,(archive_page+1)*12):
 		var box:=_box(root_body)
@@ -1641,17 +1874,28 @@ func _messages() -> void:
 		if not why.is_empty(): _label(box,why,12,RED)
 		var executor:=str(row.get("executor","you" if row.get("client")!="you" else ""))
 		if Room.participant(row,executor,"you"): _contract_room(box,row,executor,false)
-	if priority_offers==0 and current.is_empty() and own.is_empty() and closed.is_empty(): _empty("Пока тихо","Здесь появятся реальные события твоих заказов.")
+	if priority_offers==0 and current.is_empty() and own.is_empty() and closed.is_empty():
+		var panel:=_box(root_body)
+		_label(panel,"Нет активных диалогов",22)
+		_label(panel,"После заключения договора здесь появятся переписка, запросы на продление и итоговые выплаты.",16,MUTED)
+		var actions:=_flow(panel)
+		_button(actions,"Работа бустером  →",_open_boost_mode.bind("work"),true)
+		_button(actions,"Заказать буст",_open_boost_mode.bind("customer"))
 
 func _risks() -> void:
 	_section(root_body,"Правила и риски","Теневая карьера не гарантирует прибыль или безопасность аккаунта.")
+	var cards:=GridContainer.new()
+	cards.columns=2 if host.get_viewport_rect().size.x>=980 else 1
+	cards.add_theme_constant_override("h_separation",14)
+	cards.add_theme_constant_override("v_separation",14)
+	root_body.add_child(cards)
 	for rule in [
 		["01 / Блокировка аккаунта","Санкции влияют на доступ к FACEIT и карьеру. При блокировке по заказу средства возвращаются заказчику.",RED],
 		["02 / Резерв и выплата","Буст до $10 включительно — без комиссии. Для новых заказов свыше $10 — 5%, минимум $1. Выплата зависит от реально заработанного ELO. Число матчей не ограничено.",AMBER],
 		["03 / Владение аккаунтом","Покупка не меняет навыки. Продажа последнего аккаунта лишает доступа к FACEIT; новая регистрация стоит $100.",TEXT],
 		["04 / Репутация и конкуренция","Заявленный ELO исполнителя может быть неверным. Проверяй историю и реальные результаты. Цена не гарантирует успех.",TEXT]]:
-		var panel:=_box(root_body)
-		_label(panel,str(rule[0]),18,rule[2])
+		var panel:=_box(cards)
+		_label(panel,str(rule[0]),20,rule[2])
 		_label(panel,str(rule[1]),14,MUTED)
 
 func _empty(title: String, body: String) -> void:

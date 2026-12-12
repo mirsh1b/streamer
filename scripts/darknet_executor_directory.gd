@@ -8,13 +8,13 @@ const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Shared = preload("res://scripts/interface_ui.gd")
 const PAGE_SIZE := 4
 const INK := Color("#eef0f5")
-const DIM := Color("#a6adbb")
-const GREEN := Color("#83d3a3")
+const DIM := Color("#b5b2ca")
+const GREEN := Color("#63e4bf")
 const AMBER := Color("#eab875")
-const RED := Color("#f35c66")
-const CARD := Color("#161c26")
+const RED := Color("#ff7d98")
+const CARD := Color("#1b1929")
 const Room = preload("res://scripts/darknet_contract_room.gd")
-const CYAN := Color("#83c9e8")
+const CYAN := Color("#ff8cb6")
 const HISTORY_PAGE := 8
 var site: Control
 var rows: Array[Dictionary] = []
@@ -117,7 +117,7 @@ func setup(parent_site: Control) -> void:
 	_tile(stats,_t("Без заказа","Available"),str(idle),GREEN)
 	_tile(stats,_t("В работе","On contract"),str(busy_count),AMBER)
 	_tile(stats,_t("Недоступны","Unavailable"),str(rows.size()-idle-busy_count),DIM)
-	var own:=site._box(self,Color("#141f30")) as VBoxContainer
+	var own:=site._box(self,Color("#211d32")) as VBoxContainer
 	var own_row:=site._flow(own) as HFlowContainer
 	_metric(own_row,_t("Моя репутация","My reputation"),"%d/100"%Service.rating(s,"you"),GREEN)
 	_metric(own_row,_t("Мой заработок","My earnings"),"$%d"%int(s["earned"]),GREEN)
@@ -126,6 +126,8 @@ func setup(parent_site: Control) -> void:
 	site._button(own_row,_t("Мои сделки ↗","My deals ↗"),Callable(site,"_view").bind("deals"))
 	if not Service.player_registered(site.c):
 		site._button(own_row, _t("Стать исполнителем", "Register as booster"), Callable(site, "_open_boost_mode").bind("work"), true)
+	else:
+		site._button(own_row,"Биржа заказов →",Callable(site,"_open_boost_mode").bind("work"),true)
 	var filters := site._box(self) as VBoxContainer
 	var controls := site._flow(filters) as HFlowContainer
 	var field := LineEdit.new()
@@ -201,7 +203,7 @@ func _refresh() -> void:
 # Directory cards prioritize availability, reliability and rate.
 # Personal identities and raw account/contract IDs never appear in the UI.
 func _tile(parent: Control,heading: String,value: String,tint: Color=INK) -> void:
-	var box:=site._box(parent,Color("#121d2c"),125) as VBoxContainer
+	var box:=site._box(parent,Color("#100f19"),125) as VBoxContainer
 	_metric(box,heading,value,tint)
 
 func _skin(body: VBoxContainer,accent: Color) -> void:
