@@ -3176,6 +3176,7 @@ func _refresh_room_side_colors(our_ct: bool) -> void:
 
 func _refresh_live_details() -> void:
 	var board: Array = room_result.get("scoreboard", [])
+	var parties := Matchroom.MatchParties.index(room_result,board,ui_language=="ru")
 	var rounds: Array = room_result.get("rounds", [])
 	var purchases: Array = []
 	if room_round > 0 and room_round <= rounds.size():
@@ -3189,7 +3190,7 @@ func _refresh_live_details() -> void:
 		var lobby: Dictionary = room_result.get("lobby", {})
 		var team: Array = lobby.get("ours" if i < 5 else "theirs", [])
 		var snapshot: Dictionary = team[i%5] if team.size() == 5 else {}
-		var nickname := NPCParties.label(lobby,str(p["id"])) + ("%s  ·  %d" % [p.get("name","Player"), int(snapshot.get("elo", 0))])
+		var nickname := Matchroom.MatchParties.prefix(parties.get(str(p["id"]),{})) + ("%s  ·  %d" % [p.get("name","Player"), int(snapshot.get("elo", 0))])
 		if not match_busy and int(room_result.get("mvp_index",-1)) == i:
 			nickname += " ★"
 		var values := [nickname, str(p.get("role","—")), str(p.get("kills",0)), str(p.get("deaths",0)), str(p.get("assists",0)), "%.0f" % (float(p.get("damage",0)) / maxf(1.0, float(room_round))), "%.2f" % float(p.get("rating",0)), gear]
