@@ -1231,7 +1231,7 @@ func _select_page_section(id: String, reset_scroll: bool = true) -> void:
 		if faceit_workspace:
 			FaceitPortal.decorate_button(self,button,key==id)
 		elif CyberDesign.enabled(active_page):
-			CyberDesign.action(button,key==id,CyberDesign.page_accent(active_page))
+			CyberDesign.action(button,key==id,CyberDesign.page_accent(active_page),active_page)
 	if reset_scroll:
 		page_scroll.scroll_vertical = 0
 		page_scroll.set_deferred("scroll_vertical",0)
@@ -1752,7 +1752,7 @@ func _build_training() -> void:
 	recovery.add_child(sleep)
 
 	# Keep cost, daily load and the real calendar restriction on the session tab.
-	var status := CyberDesign.accent_card(self,sessions,"","",CyberDesign.CYAN)
+	var status := CyberDesign.accent_card(self,sessions,"","",CyberDesign.page_accent("TRAINING"))
 	status.name = "TrainingAvailability"
 	status.add_theme_constant_override("separation",3 if compact else 7)
 	var margin := status.get_parent() as MarginContainer
@@ -1761,7 +1761,7 @@ func _build_training() -> void:
 	var strip := HFlowContainer.new()
 	strip.add_theme_constant_override("h_separation",12)
 	status.add_child(strip)
-	VisualKit.metric(self,strip,"НАГРУЗКА","%.2f / %.1f"%[float(ledger["used"]),Attributes.DAILY_PRACTICE_LIMIT],CyberDesign.CYAN)
+	VisualKit.metric(self,strip,"НАГРУЗКА","%.2f / %.1f"%[float(ledger["used"]),Attributes.DAILY_PRACTICE_LIMIT],CyberDesign.page_accent("TRAINING"))
 	VisualKit.metric(self,strip,"ЭФФЕКТИВНОСТЬ","%.0f%%"%(Attributes.practice_quality(career)*100.0),CyberDesign.GREEN)
 	VisualKit.metric(self,strip,"ДЛИТЕЛЬНОСТЬ",("%d мин")%Calendar.TRAIN_MINUTES,CyberDesign.WHITE)
 	VisualKit.metric(self,strip,"РАСХОД ЭНЕРГИИ",str(Calendar.TRAIN_ENERGY),CyberDesign.GOLD)
@@ -1882,7 +1882,7 @@ func _add_training_card(parent: Control, title: String, category: String, descri
 	button.custom_minimum_size = Vector2(96 if wide else 0,32 if compact_layout else (42 if tiled else 32))
 	button.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	if tiled and not wide: button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	CyberDesign.action(button,true,drill_tint)
+	CyberDesign.action(button,true,drill_tint,"TRAINING")
 	var estimates := HBoxContainer.new()
 	estimates.add_theme_constant_override("separation",7)
 	estimates.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -4118,7 +4118,7 @@ func _button(text_value: String, callback: Callable, accent: bool) -> Button:
 	if faceit_workspace:
 		FaceitPortal.decorate_button(self,button,accent)
 	elif CyberDesign.enabled(active_page):
-		CyberDesign.action(button, accent,CyberDesign.page_accent(active_page))
+		CyberDesign.action(button,accent,CyberDesign.page_accent(active_page),active_page)
 	else:
 		InterfaceUI.SurfaceDetails.action(button,ACCENT)
 	if callback.get_method() in [&"_open_profile",&"_open_context_profile",&"_preview_profile"]:

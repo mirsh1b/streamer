@@ -61,7 +61,7 @@ static func metric(ui, parent: Control, heading: String, value: String, accent: 
 	var frame := PanelContainer.new()
 	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#263646")
+	style.bg_color = Color("#192632").lerp(accent,0.12)
 	style.border_color = Color("#35495c").lerp(accent,0.35)
 	style.set_border_width_all(0)
 	style.border_width_bottom = 1
@@ -90,7 +90,7 @@ static func drill_header(ui, parent: Control, title: String, kind: String) -> vo
 	frame.clip_contents = true
 	frame.custom_minimum_size.y = 44
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#2a3746")
+	style.bg_color = Color("#1c222c").lerp(tint(kind),0.14)
 	style.set_corner_radius_all(1)
 	frame.add_theme_stylebox_override("panel",style)
 	parent.add_child(frame)

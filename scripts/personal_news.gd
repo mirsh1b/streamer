@@ -15,6 +15,7 @@ const GREEN := Color("#98dd91")
 const Data = preload("res://scripts/personal_news_data.gd")
 const Audience = preload("res://scripts/streamer_audience_reference.gd")
 const Design = preload("res://scripts/cyber_design.gd")
+const NewsArt = preload("res://scripts/ui_visuals.gd")
 const PAGE_SIZE := 10
 const FEED_ROW_HEIGHT := 70
 const FEED_GAP := 3
@@ -1037,7 +1038,7 @@ static func _feed_row(ui,parent: Control,preview: Control,row: Dictionary,group:
 static func _compact_card(parent: Control) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	var skin := UI.surface(Color("#142234"),Color("#30465e"),6)
+	var skin := Design.workspace_card("NEWS",Design.page_accent("NEWS"))
 	panel.add_theme_stylebox_override("panel",skin)
 	parent.add_child(panel)
 	var margin := MarginContainer.new()
@@ -1070,7 +1071,7 @@ static func _short_filter(ui,key: String) -> String:
 		_: return _category(ui,key).capitalize()
 
 static func _compact_action(button: Button,active: bool=false) -> void:
-	Design.action(button,active)
+	Design.action(button,active,Design.page_accent("NEWS"),"NEWS")
 	button.custom_minimum_size.y=28
 	button.add_theme_font_size_override("font_size",UI.TextReadability.CONTROL_TEXT)
 	button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
@@ -1107,14 +1108,22 @@ static func build(ui,parent: Control) -> void:
 	root.add_theme_constant_override("separation",5)
 	parent.add_child(root)
 	var account := primary(ui.career)
-	var header := HFlowContainer.new()
-	root.add_child(header)
+	var masthead:=_compact_card(root)
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation",10)
+	masthead.add_child(header)
 	var heading := VBoxContainer.new()
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	heading.add_theme_constant_override("separation",0)
+	heading.add_theme_constant_override("separation",2)
 	header.add_child(heading)
-	heading.add_child(ui._label(_t(ui,"Новостная лента","Newsroom"),22,ui.TEXT,true))
-	header.add_child(ui._label(_t(ui,"День %d  ·  %d ELO","Day %d  ·  %d ELO")%[int(ui.career.get("day",1)),int(account.get("elo",650))],15,Design.MUTED,true))
+	heading.add_child(ui._label("LINK / NEWSROOM",11,Design.page_accent("NEWS"),true))
+	heading.add_child(ui._label(_t(ui,"Новостная лента","Newsroom"),26,ui.TEXT,true))
+	heading.add_child(ui._label(_t(ui,"День %d  ·  %d ELO","Day %d  ·  %d ELO")%[int(ui.career.get("day",1)),int(account.get("elo",650))],13,Design.MUTED,true))
+	if Design.width(ui)>=1000.0:
+		var art:=NewsArt.banner(header,"NEWS",58)
+		art.custom_minimum_size.x=96
+		art.size_flags_horizontal=Control.SIZE_SHRINK_END
+		art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	# Persist the initial front-page selection as well as clicked filters.
 	# Re-selecting the active tab is a no-op, not an absent state value.
 	if not ui.has_meta("news_filter"): ui.set_meta("news_filter","FRONT")
@@ -1123,7 +1132,7 @@ static func build(ui,parent: Control) -> void:
 	var navigation := PanelContainer.new()
 	navigation.name="NewsCompactNavigation"
 	navigation.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	var nav_skin := UI.surface(Color("#131f2e"),Color("#30465e"),6)
+	var nav_skin := Design.workspace_card("NEWS",Design.page_accent("NEWS"))
 	nav_skin.content_margin_left=6
 	nav_skin.content_margin_right=6
 	nav_skin.content_margin_top=5
@@ -1164,7 +1173,7 @@ static func build(ui,parent: Control) -> void:
 	search.text = query
 	search.custom_minimum_size = Vector2(170,28)
 	search.add_theme_font_size_override("font_size",UI.TextReadability.CONTROL_TEXT)
-	var search_skin := UI.surface(Color("#0e1928"),Color("#30465e"),5)
+	var search_skin := UI.surface(Design.page_background("NEWS"),Design.page_edge("NEWS"),5)
 	search_skin.content_margin_left=8
 	search_skin.content_margin_right=8
 	search_skin.content_margin_top=3

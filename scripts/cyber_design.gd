@@ -16,7 +16,7 @@ const WHITE := Color("#f0f4f9")
 const MUTED := Color("#afbecd")
 const LINE := Color("#3b4858")
 const NAV := ["OVERVIEW","NEWS","PROFILE","TRAINING","CALENDAR","FACEIT","AIM","SOCIAL","LIVE","LADDER","STATS","FACEIT_SEASON","SCENE","CLUBS","PRO_STATS","TOURNAMENTS","CAREER","ROSTER","MARKET","AWARDS","INBOX","MENU"]
-const EXTERNAL_PAGES := ["FACEIT","AIM","CYBERSHOKE","DARKNET","SKIN_MARKET"]
+const EXTERNAL_PAGES := ["FACEIT","AIM"]
 # Fixed route palettes: [canvas, panel, raised, accent]. The semantic
 # green/red, team colors and third-party site branding remain independent.
 const WORKSPACES := {
@@ -43,7 +43,7 @@ const WORKSPACES := {
 
 static func page_accent(page: String) -> Color:
 	var colors: Array=WORKSPACES.get(page,[])
-	return Color(colors[3]) if not colors.is_empty() else VisualKit.tint(page)
+	return Color(colors[3]) if not colors.is_empty() else CYAN
 
 static func page_background(page: String) -> Color:
 	var colors: Array=WORKSPACES.get(page,[])
@@ -62,6 +62,7 @@ static func page_edge(page: String) -> Color:
 
 # A distinct frame treatment for each workspace, with preserved margins.
 static func workspace_card(page: String,accent: Color,featured: bool=false) -> StyleBoxFlat:
+	if not WORKSPACES.has(page): return panel(accent,featured)
 	var skin:=BaseUI.surface(page_panel(page).lerp(accent,0.07 if featured else 0.02),page_edge(page),9)
 	skin=SurfacePolish.card(skin,accent,featured)
 	if page in ["NEWS","INBOX","SOCIAL"]: skin.set_corner_radius_all(12)
@@ -126,21 +127,23 @@ static func navigation(selected: bool, hover: bool, accent: Color=CYAN) -> Style
 		style.shadow_size = 0
 	return style
 
-static func action(button: Button, primary: bool, color: Color = CYAN) -> void:
-	var normal := BaseUI.surface(color.darkened(0.56) if primary else ALT, color.darkened(0.28) if primary else LINE, 5)
+static func action(button: Button, primary: bool, color: Color = CYAN,page: String="") -> void:
+	var raised:=page_raised(page)
+	var edge:=page_edge(page)
+	var normal := BaseUI.surface(color.darkened(0.64) if primary else raised,color.darkened(0.28) if primary else edge,5)
 	if primary: normal.border_width_bottom = 2
-	var hover := BaseUI.surface(color.darkened(0.42) if primary else Color("#34475b"), color, 5)
+	var hover := BaseUI.surface(color.darkened(0.51) if primary else raised.lerp(color,0.16),color,5)
 	hover.shadow_color = Color.TRANSPARENT
 	hover.shadow_size = 0
 	button.add_theme_stylebox_override("normal", normal)
 	button.add_theme_stylebox_override("hover", hover)
 	var pressed := normal.duplicate() as StyleBoxFlat
-	pressed.bg_color = color.darkened(0.48)
+	pressed.bg_color = color.darkened(0.60)
 	pressed.border_color = color
 	pressed.border_width_bottom = 2
 	button.add_theme_stylebox_override("pressed", pressed)
 	button.add_theme_stylebox_override("hover_pressed", pressed)
-	button.add_theme_stylebox_override("disabled", BaseUI.surface(PANEL, LINE.darkened(0.25), 5))
+	button.add_theme_stylebox_override("disabled", BaseUI.surface(page_panel(page),edge.darkened(0.25),5))
 	button.add_theme_color_override("font_color", WHITE)
 	button.add_theme_color_override("font_hover_color", WHITE)
 	button.add_theme_color_override("font_pressed_color", WHITE)
@@ -181,7 +184,7 @@ static func column(parent: Control, ratio: float = 1.0) -> VBoxContainer:
 static func accent_card(ui, parent: Control, heading: String, subtitle: String = "", color: Color = CYAN) -> VBoxContainer:
 	var body: VBoxContainer = ui._card(parent, heading, subtitle, 0)
 	var frame := body.get_parent().get_parent() as PanelContainer
-	frame.add_theme_stylebox_override("panel", panel(color,true))
+	frame.add_theme_stylebox_override("panel",workspace_card(str(ui.active_page),color,true))
 	return body
 
 static func separator(parent: Control) -> void:
@@ -230,7 +233,8 @@ static func refresh_meter(line: HBoxContainer,value: float) -> void:
 static func metric(ui, parent: Control, title: String, value: String, color: Color = WHITE) -> void:
 	var frame := PanelContainer.new()
 	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var tile := BaseUI.surface(ALT.lerp(color,0.035), LINE.lerp(color,0.40), 7)
+	var page:=str(ui.active_page)
+	var tile := BaseUI.surface(page_raised(page).lerp(color,0.035),page_edge(page).lerp(color,0.40),7)
 	tile.set_border_width_all(0)
 	tile.border_width_left = 3
 	tile.border_width_bottom = 1

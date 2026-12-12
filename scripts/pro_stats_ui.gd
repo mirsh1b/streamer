@@ -11,10 +11,10 @@ const World = preload("res://scripts/faceit_world.gd")
 const Art = preload("res://scripts/visual_assets.gd")
 const TeamBackdrops = preload("res://scripts/team_backdrops.gd")
 const Calendar = preload("res://scripts/career_calendar.gd")
-const BG := Color("#252e38")
-const PANEL := Color("#2d3742")
-const LINE := Color("#43505d")
-const BLUE := Color("#8fb4d5")
+const BG := Color("#15292e")
+const PANEL := Color("#1c3439")
+const LINE := Color("#395b61")
+const BLUE := Color("#8edbd0")
 const WHITE := Color("#eef4fa")
 const MUTED := Color("#a5b8ca")
 const GREEN := Color("#8bd59a")
@@ -33,7 +33,7 @@ static func loc(_ui,_en: String,ru: String) -> String:
 static func panel(ui,parent: Control,title: String = "") -> VBoxContainer:
 	var outer := PanelContainer.new()
 	outer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	outer.add_theme_stylebox_override("panel",ui._make_style(Color("#202b37"),Color("#526579"),7))
+	outer.add_theme_stylebox_override("panel",ui._make_style(Color("#15282c"),Color("#41636a"),7))
 	outer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(outer)
 	var margin := MarginContainer.new()
@@ -56,15 +56,15 @@ static func _metric_tile(ui,parent: Control,title: String,value: String,caption:
 	card.focus_mode=Control.FOCUS_ALL
 	card.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	card.tooltip_text=caption+" · Открыть раздел"
-	var tile_skin: StyleBoxFlat=ui._make_style(Color("#26394a"),Color("#506f89"),8)
+	var tile_skin: StyleBoxFlat=ui._make_style(Color("#223c40"),Color("#4f777a"),8)
 	tile_skin.border_width_top=2
 	tile_skin.border_width_left=2
 	tile_skin.shadow_color=Color("#000000",0.16)
 	tile_skin.shadow_size=3
 	tile_skin.shadow_offset=Vector2(0,1)
 	card.add_theme_stylebox_override("normal",tile_skin)
-	card.add_theme_stylebox_override("hover",ui._make_style(Color("#354b60"),BLUE,8))
-	card.add_theme_stylebox_override("pressed",ui._make_style(Color("#24384b"),BLUE,8))
+	card.add_theme_stylebox_override("hover",ui._make_style(Color("#315356"),BLUE,8))
+	card.add_theme_stylebox_override("pressed",ui._make_style(Color("#214045"),BLUE,8))
 	card.pressed.connect(callback)
 	parent.add_child(card)
 	var margin:=MarginContainer.new()
@@ -86,7 +86,7 @@ static func _hero(ui,parent: Control) -> void:
 	frame.name="HLTVHero"
 	frame.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	frame.custom_minimum_size.y=86.0 if not compact else 78.0
-	var skin: StyleBoxFlat=ui._make_style(Color("#152638"),Color("#527b9c"),8)
+	var skin: StyleBoxFlat=ui._make_style(Color("#132f34"),Color("#548b89"),8)
 	skin.border_width_left=3
 	skin.border_width_top=1
 	skin.shadow_color=Color("#000000",0.18)
@@ -104,7 +104,7 @@ static func _hero(ui,parent: Control) -> void:
 	margin.add_child(row)
 	var emblem := PanelContainer.new()
 	emblem.custom_minimum_size=Vector2(50,50) if compact else Vector2(58,58)
-	emblem.add_theme_stylebox_override("panel",ui._make_style(Color("#0e1b28"),Color("#6186a6"),8))
+	emblem.add_theme_stylebox_override("panel",ui._make_style(Color("#102629"),Color("#5f9490"),8))
 	row.add_child(emblem)
 	emblem.add_child(Art.view(Art.nav_icon("STATS",true),Vector2(30,30)))
 	var copy := VBoxContainer.new()
@@ -125,7 +125,7 @@ static func _hero(ui,parent: Control) -> void:
 	actions.add_theme_constant_override("separation",5)
 	row.add_child(actions)
 	var badge := PanelContainer.new()
-	badge.add_theme_stylebox_override("panel",ui._make_style(Color("#102334"),Color("#5b88a8"),5))
+	badge.add_theme_stylebox_override("panel",ui._make_style(Color("#122c30"),Color("#5b9290"),5))
 	actions.add_child(badge)
 	var badge_label: Label=ui._label("CAREER ARCHIVE",9,BLUE,true)
 	badge_label.custom_minimum_size=Vector2(112,19)
@@ -375,7 +375,7 @@ static func _cell(ui,parent: Control,value: String,width: int,color: Color = WHI
 
 static func _line(ui,parent: Control,alternate: bool = false) -> HBoxContainer:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel",ui._make_style(BG if alternate else Color("#323d49"),LINE,0))
+	p.add_theme_stylebox_override("panel",ui._make_style(BG if alternate else Color("#1d363a"),LINE,0))
 	parent.add_child(p)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation",8)
@@ -568,11 +568,11 @@ static func _match_surface(ui,surface: Button,content: Control,body: VBoxContain
 	surface.tooltip_text="Открыть подробный протокол матча"
 	var normal_style: StyleBoxFlat
 	if result_card:
-		normal_style=ui._make_style(Color("#182533") if alternate else Color("#1c2938"),Color("#3a5064"),8)
+		normal_style=ui._make_style(Color("#142b30") if alternate else Color("#1b3337"),Color("#3a6062"),8)
 	else:
-		normal_style=ui._make_style(BG if alternate else Color("#323d49"),LINE,0)
-	var hover_style: StyleBoxFlat = ui._make_style(Color("#3a5064") if not result_card else Color("#24384b"),BLUE,1)
-	var pressed_style: StyleBoxFlat = ui._make_style(Color("#263c50"),BLUE,1)
+		normal_style=ui._make_style(BG if alternate else Color("#1d363a"),LINE,0)
+	var hover_style: StyleBoxFlat = ui._make_style(Color("#3a6062") if not result_card else Color("#214045"),BLUE,1)
+	var pressed_style: StyleBoxFlat = ui._make_style(Color("#26454a"),BLUE,1)
 	surface.add_theme_stylebox_override("normal",normal_style)
 	surface.add_theme_stylebox_override("hover",hover_style)
 	surface.add_theme_stylebox_override("pressed",pressed_style)
@@ -607,7 +607,7 @@ static func _result_event_link(ui,parent: Control,body: VBoxContainer,opts: Dict
 	link.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	link.alignment=HORIZONTAL_ALIGNMENT_LEFT
 	link.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
-	link.add_theme_stylebox_override("hover",ui._make_style(Color("#24384b"),BLUE,3))
+	link.add_theme_stylebox_override("hover",ui._make_style(Color("#214045"),BLUE,3))
 	link.add_theme_color_override("font_color",MUTED)
 	link.add_theme_color_override("font_hover_color",BLUE)
 	link.tooltip_text=event_name+" · Открыть историю турнира"
