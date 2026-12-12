@@ -134,7 +134,7 @@ func _run() -> void:
 	browser.call("_address_entered","next-round.local/link")
 	assert(game.get("active_page")=="SOCIAL" and mem["active"]=="messages")
 	assert(not game.get("faceit_workspace"))
-	assert((browser.get("address") as LineEdit).text=="next-round.local/link")
+	assert((browser.get("address") as LineEdit).text=="from-faceit-to-legend.local/link")
 	assert(game.find_child("LinkNavigation",true,false)!=null)
 	var link_dm := game.find_child("LinkSection_SOCIAL",true,false) as Button
 	assert(link_dm!=null and not link_dm.disabled)
@@ -239,7 +239,7 @@ func _run() -> void:
 	game.call("_faceit_sign_out")
 	assert(not accounts.signed_in(game.get("career")))
 	browser.call("open_site","scene")
-	browser.call("_address_entered","next-round.local/faceit/ladder")
+	browser.call("_address_entered","from-faceit-to-legend.local/faceit/ladder")
 	assert(game.get("active_page")=="FACEIT" and game.get("faceit_login_required"))
 	assert(game.get("faceit_tab")=="ACCOUNTS")
 	game.call("_faceit_transition","switch","main")

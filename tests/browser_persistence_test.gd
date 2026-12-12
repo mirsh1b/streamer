@@ -82,7 +82,7 @@ func _run() -> void:
 	browser.call("_address_entered","https://faceit")
 	assert(game.get("active_page")=="LADDER")
 	assert(browser.get("hint").visible)
-	browser.call("_address_entered","https://next-round.local/faceit")
+	browser.call("_address_entered","https://from-faceit-to-legend.local/faceit")
 	assert(game.get("active_page")=="FACEIT")
 	assert(not browser.get("hint").visible)
 	assert(not game.get("faceit_login_required"))

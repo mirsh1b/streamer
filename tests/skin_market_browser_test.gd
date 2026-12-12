@@ -122,7 +122,7 @@ func _run() -> void:
 	assert(not game.get("browser_state")["tabs"].has("skins"))
 	shortcut.pressed.emit()
 	assert(game.get("active_page")=="SKIN_MARKET")
-	browser.call("_address_entered","next-round.local/skins")
+	browser.call("_address_entered","from-faceit-to-legend.local/skins")
 	assert(game.get("active_page")=="SKIN_MARKET")
 	assert(int(c["day"])==day)
 	# Original profile inventory continues to work as a window with same logic.
