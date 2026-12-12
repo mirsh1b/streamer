@@ -20,7 +20,6 @@ const Activity = preload("res://scripts/npc_activity.gd")
 const Memories = preload("res://scripts/career_memories.gd")
 const TERM := 21
 const NPC_CAP := 12
-const MIN_MAPS := 3
 const MAX_OFFERS := 20
 
 static func state(c: Dictionary) -> Dictionary:
@@ -460,7 +459,7 @@ static func ranked_bids(workers: Array,job: Dictionary,day: int=-1,market: Dicti
 				curve=worker.get("capacity_by_budget",{}).get(daily_budget,worker.get("capacity_curve",[]))
 				forecast_inputs_ready=true
 			var capacity:=bid_capacity(curve,today,int(row["due"]),distance,id!="you")
-			if str(worker["id"])!="you" and capacity>=0 and capacity<maxi(MIN_MAPS,ceili(float(needed)*0.65)): continue
+			if str(worker["id"])!="you" and capacity>=0 and capacity==0: continue
 			var estimate:=Business.forecast(job,int(worker.get("claimed",650)),capacity,int(row["due"])-today+1,worker.get("evidence",{}))
 			row["completion_forecast"]=estimate
 			row["estimated_maps"]=needed
@@ -740,7 +739,7 @@ static func progress(c: Dictionary) -> Dictionary:
 	var observed_maps := maxi(0,int(a["data"].get("matches",0))-int(active["start_matches"]))
 	var maps := mini(observed_maps,int(active.get("completed_maps",observed_maps)))
 	var done := Terms.achieved(active,elo,maps)
-	var reached := Terms.distance(active)>0 and done>=Terms.distance(active) and maps>=MIN_MAPS
+	var reached := Terms.distance(active)>0 and done>=Terms.distance(active)
 	var status := "ACTIVE"
 	if not Policy.is_boost(active): status="SERVICE_REMOVED"
 	elif Moderation.banned(c,"you") or Moderation.banned(c,str(active["client"])) or (not str(active.get("helper","")).is_empty() and Moderation.banned(c,str(active["helper"]))): status="BANNED"
@@ -768,7 +767,7 @@ static func record_match(c: Dictionary,result: Dictionary) -> void:
 	if not active.has("completed_maps"):
 		active["completed_maps"]=maxi(0,int(c.get("matches",0))-int(active.get("start_matches",0))-1)
 		active["net_match_delta"]=int(c.get("elo",650))-int(active["start"])-int(result.get("elo_delta",0))
-	if Terms.record(active,str(result.get("profile_match_id","")),int(result.get("elo_delta",0)),int(c.get("elo",650)),int(c.get("day",1)),MIN_MAPS):
+	if Terms.record(active,str(result.get("profile_match_id","")),int(result.get("elo_delta",0)),int(c.get("elo",650)),int(c.get("day",1))):
 		var totals:=state(c)
 		totals["work_maps"]=int(totals["work_maps"])+1
 		var rounds: Array=result.get("rounds",[])
@@ -1154,7 +1153,7 @@ static func npc_progress(c: Dictionary,active: Dictionary,day: int) -> String:
 	if day>int(active["deadline"]): return "EXPIRED"
 	var elo := int(a["data"]["elo"])
 	var maps := mini(maxi(0,int(a["data"]["matches"])-int(active["start_matches"])),int(active.get("completed_maps",0)))
-	return "READY" if maps>=MIN_MAPS and Terms.achieved(active,elo,maps)>=Terms.distance(active) else "ACTIVE"
+	return "READY" if Terms.distance(active)>0 and Terms.achieved(active,elo,maps)>=Terms.distance(active) else "ACTIVE"
 
 # Called after actual match settlement for human lobbies, background and LIVE.
 static func record_npc_match(c: Dictionary,record: Dictionary,match_id: String,delta: int,day: int,result: Dictionary={}) -> void:
@@ -1167,7 +1166,7 @@ static func record_npc_match(c: Dictionary,record: Dictionary,match_id: String,d
 	var helper:=str(active.get("helper",""))
 	if not helper.is_empty() and not Duo.played(result,str(record["id"]),str(active.get("helper_account",helper))): return
 	# Account statistics are recorded once by the common match settlement.
-	Terms.record(active,match_id,delta,int(record["elo"]),day,MIN_MAPS)
+	Terms.record(active,match_id,delta,int(record["elo"]),day)
 
 static func close_npc(c: Dictionary,executor: String,day: int,cancel: bool=false) -> bool:
 	var s := state(c)

@@ -25,7 +25,7 @@ func _initialize()->void:
 				var estimate:=B.forecast({"start":1000,"target":1000+gap},claimed,capacity,30)
 				assert(int(estimate["percent"])>=0 and int(estimate["percent"])<=95)
 				assert(int(estimate["maps"])<=capacity)
-				if capacity<3: assert(int(estimate["percent"])==0)
+				if int(estimate["maps"])==0: assert(int(estimate["percent"])==0)
 				checked+=1
 	assert(B.forecast({"start":1000,"target":1200},3000,-1,30)["percent"]==-1)
 	var good: Dictionary={"maps":100,"delta":1000,"days":25,"sample_count":100,"sample_sum":1000,"sample_sq":70000,"done":5,"failed":1}

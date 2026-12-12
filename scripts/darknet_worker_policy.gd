@@ -114,7 +114,7 @@ static func estimated_maps(job: Dictionary,claimed: int) -> int:
 	var margin:=claimed-int(job["target"])
 	var probability:=clampf(0.5+float(margin)/4000.0,0.52,0.80)
 	var gain:=25.0*(2.0*probability-1.0)
-	return maxi(3,ceili(float(distance)/gain))
+	return ceili(float(distance)/gain)
 
 static func schedule_penalty(required: int,capacity: int) -> float:
 	if required<=0 or capacity<0: return 0.0

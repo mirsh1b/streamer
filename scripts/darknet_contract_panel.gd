@@ -23,7 +23,6 @@ static func metrics(row: Dictionary,progress: Dictionary,day: int) -> Dictionary
 	var state:=str(progress.get("status","MISSING"))
 	var pace:="WAITING" if elapsed<3 else ("BEHIND" if earned<expected else "ON_TRACK")
 	if state!="ACTIVE": pace=state
-	elif earned>=goal and maps<3: pace="MIN_MAPS"
 	var shift: Dictionary=row.get("work_shift",{})
 	var minutes:=0
 	if int(shift.get("day",0))==day:
@@ -96,8 +95,8 @@ func setup(row: Dictionary,progress: Dictionary,day: int,customer: bool,language
 	add_theme_constant_override("separation",9)
 	var m:=metrics(row,progress,day)
 	var pace:=str(m["pace"])
-	var labels: Dictionary={"WAITING":_tr("НАЧАЛО РАБОТЫ","GETTING STARTED"),"BEHIND":_tr("ОТСТАВАНИЕ ОТ ГРАФИКА","BEHIND SCHEDULE"),"ON_TRACK":_tr("ПО ГРАФИКУ","ON TRACK"),"MIN_MAPS":_tr("НУЖНЫ ЕЩЁ МАТЧИ","MORE MAPS REQUIRED"),"READY":_tr("ЦЕЛЬ ВЫПОЛНЕНА","TARGET REACHED"),"EXPIRED":_tr("СРОК ИСТЁК","DEADLINE EXPIRED"),"BANNED":_tr("БЛОКИРОВКА","SUSPENDED"),"INELIGIBLE":_tr("НЕДОСТУПЕН","INELIGIBLE"),"SERVICE_REMOVED":_tr("УСЛУГА ОТКЛЮЧЕНА","SERVICE REMOVED"),"MISSING":_tr("АККАУНТ НЕДОСТУПЕН","ACCOUNT UNAVAILABLE")}
-	var ink:=GREEN if pace in ["ON_TRACK","READY"] else (AMBER if pace in ["WAITING","BEHIND","MIN_MAPS"] else RED)
+	var labels: Dictionary={"WAITING":_tr("НАЧАЛО РАБОТЫ","GETTING STARTED"),"BEHIND":_tr("ОТСТАВАНИЕ ОТ ГРАФИКА","BEHIND SCHEDULE"),"ON_TRACK":_tr("ПО ГРАФИКУ","ON TRACK"),"READY":_tr("ЦЕЛЬ ВЫПОЛНЕНА","TARGET REACHED"),"EXPIRED":_tr("СРОК ИСТЁК","DEADLINE EXPIRED"),"BANNED":_tr("БЛОКИРОВКА","SUSPENDED"),"INELIGIBLE":_tr("НЕДОСТУПЕН","INELIGIBLE"),"SERVICE_REMOVED":_tr("УСЛУГА ОТКЛЮЧЕНА","SERVICE REMOVED"),"MISSING":_tr("АККАУНТ НЕДОСТУПЕН","ACCOUNT UNAVAILABLE")}
+	var ink:=GREEN if pace in ["ON_TRACK","READY"] else (AMBER if pace in ["WAITING","BEHIND"] else RED)
 	var header:=_flow(self)
 	_label(header,_tr("КОНТРОЛЬ ДОГОВОРА","CONTRACT CONTROL"),12,MUTED).size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var state_label:=_label(header,str(labels.get(pace,pace)),12,ink)
@@ -113,7 +112,6 @@ func setup(row: Dictionary,progress: Dictionary,day: int,customer: bool,language
 	_cell(cards,_tr("МАТЧИ ПО ДОГОВОРУ","CONTRACT MAPS"),str(m["maps"]))
 	_meter(self,_tr("Засчитанный прирост ELO","Match-earned Elo"),int(m["earned"]),int(m["goal"]),GREEN,"DarknetEloProgress")
 	_meter(self,_tr("Использовано времени (дни)","Time used (days)"),int(m["elapsed"]),int(m["duration"]),AMBER,"DarknetTimeProgress")
-	_meter(self,_tr("Минимум матчей для завершения","Minimum maps to finish"),mini(3,int(m["maps"])),3,GREEN,"DarknetMapProgress")
 	if str(progress.get("status",""))=="ACTIVE":
 		_label(self,_tr("Ориентир к этому дню: +%d ELO. Линейная оценка, не гарантия результата.","Pace reference: +%d Elo by today. A linear reference, not a result guarantee.")%int(m["expected"]),11,MUTED)
 		if customer and int(m["shift_minutes"])>0:

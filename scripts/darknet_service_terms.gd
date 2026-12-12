@@ -55,7 +55,7 @@ static func can_extend(contract: Dictionary, elo: int, day: int) -> bool:
 	var maps:=int(contract.get("completed_maps",0))
 	var total:=distance(contract)
 	var progress:=achieved(contract,elo,maps)
-	return remaining>=0 and remaining<=5 and maps>=3 and total>0 and progress*2>=total and progress<total
+	return remaining>=0 and remaining<=5 and total>0 and progress*2>=total and progress<total
 
 static func extend(contract: Dictionary,elo: int,day: int) -> bool:
 	if not can_extend(contract,elo,day): return false
@@ -72,7 +72,6 @@ static func failure_reason(row: Dictionary) -> String:
 	if status!="EXPIRED": return status
 	var maps:=int(row.get("maps",0))
 	if maps==0: return "NO_MATCHES"
-	if maps<3: return "MINIMUM_MAPS"
 	var progress:=achieved(row,int(row.get("final_elo",row.get("start",0))),maps)
 	if progress<=0: return "NO_NET_ELO"
 	return "TARGET_NOT_REACHED"
@@ -86,7 +85,7 @@ static func settlement(contract: Dictionary,progress: int,completed: bool,banned
 	var commission:=fee(gross,int(contract.get("tariff_version",LEGACY_TARIFF_VERSION)))
 	return {"gross":gross,"fee":commission,"paid":gross-commission,"refund":escrow-gross}
 
-static func record(contract: Dictionary,match_id: String,delta: int,elo: int,day: int,min_maps: int) -> bool:
+static func record(contract: Dictionary,match_id: String,delta: int,elo: int,day: int) -> bool:
 	if contract.is_empty() or match_id.is_empty() or day<int(contract.get("accepted",1)) or day>int(contract.get("deadline",0)) or int(contract.get("ready_day",0))>0: return false
 	# A malformed match receipt list is not proof that no match was credited.
 	if not contract.get("settled_matches",[]) is Array or not contract.get("recent_results",[]) is Array: return false
@@ -104,6 +103,6 @@ static func record(contract: Dictionary,match_id: String,delta: int,elo: int,day
 	recent.push_front({"day":day,"delta":delta,"elo":elo})
 	if recent.size()>12: recent.resize(12)
 	contract["recent_results"]=recent
-	if int(contract["completed_maps"])>=min_maps and distance(contract)>0 and achieved(contract,elo,int(contract["completed_maps"]))>=distance(contract):
+	if distance(contract)>0 and achieved(contract,elo,int(contract["completed_maps"]))>=distance(contract):
 		contract["ready_day"]=day
 	return true

@@ -67,15 +67,13 @@ func _initialize()->void:
 		c["elo"]=job["start"]
 		c["matches"]=initial_maps
 		# Explicit settlement fixtures, real games are covered by career audit.
-		for i in range(3):
-			var step:=int(delta/3) if i<2 else delta-2*int(delta/3)
-			c["elo"]+=step
-			c["matches"]+=1
-			Service.record_match(c,{"profile_match_id":str(i+1),"elo_delta":step})
-			Service.record_match(c,{"profile_match_id":str(i+1),"elo_delta":step})
+		c["elo"]+=delta
+		c["matches"]+=1
+		Service.record_match(c,{"profile_match_id":"quick_finish","elo_delta":delta})
+		Service.record_match(c,{"profile_match_id":"quick_finish","elo_delta":delta})
 		c=JSON.parse_string(JSON.stringify(c))
 		assert(Service.progress(c)["status"]=="READY")
-		assert(Service.progress(c)["maps"]==3)
+		assert(Service.progress(c)["maps"]==1)
 		assert(not Clock.reason(c,"FACEIT").is_empty())
 		var balance:=int(c["pro_career"]["balance"])
 		assert(not Service.action(c,"claim","",_reject))

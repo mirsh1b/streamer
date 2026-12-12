@@ -21,18 +21,18 @@ func _initialize()->void:
 	assert(Terms.quote(650,650)==0 and Terms.quote(399,650)==0)
 	var a:={"start":2000,"target":2100,"escrow":10,"deadline":21,"net_match_delta":0,"completed_maps":0}
 	assert(Terms.achieved(a,2100,3)==0)
-	assert(Terms.record(a,"1",25,2025,1,3))
-	assert(not Terms.record(a,"1",25,2050,1,3))
-	assert(Terms.record(a,"2",-25,2000,1,3))
+	assert(Terms.record(a,"1",25,2025,1))
+	assert(not Terms.record(a,"1",25,2050,1))
+	assert(Terms.record(a,"2",-25,2000,1))
 	assert(Terms.achieved(a,2000,2)==0)
-	assert(Terms.record(a,"3",50,2050,2,3))
+	assert(Terms.record(a,"3",50,2050,2))
 	assert(Terms.achieved(a,2050,3)==50)
 	var part:=Terms.settlement(a,50,false)
 	assert(part["paid"]==5 and part["fee"]==0 and part["refund"]==5)
-	assert(Terms.record(a,"4",50,2100,21,3))
+	assert(Terms.record(a,"4",50,2100,21))
 	assert(a["ready_day"]==21)
-	assert(not Terms.record(a,"5",25,2125,21,3))
-	assert(not Terms.record(a,"6",25,2125,22,3))
+	assert(not Terms.record(a,"5",25,2125,21))
+	assert(not Terms.record(a,"6",25,2125,22))
 	var paid:=Terms.settlement(a,100,true)
 	assert(paid["paid"]==10 and paid["fee"]==0 and paid["refund"]==0)
 	assert(Terms.settlement(a,100,true,true)["refund"]==10)
@@ -50,7 +50,7 @@ func _initialize()->void:
 	var failed: Dictionary={"start":650,"target":750,"status":"EXPIRED","maps":0,"final_elo":650,"net_match_delta":0}
 	assert(Terms.failure_reason(failed)=="NO_MATCHES")
 	failed["maps"]=2
-	assert(Terms.failure_reason(failed)=="MINIMUM_MAPS")
+	assert(Terms.failure_reason(failed)=="NO_NET_ELO")
 	failed["maps"]=3
 	assert(Terms.failure_reason(failed)=="NO_NET_ELO")
 	failed["final_elo"]=700
@@ -60,10 +60,29 @@ func _initialize()->void:
 	assert(Terms.failure_reason(failed)=="BANNED")
 	assert(Terms.failure_reason({"status":"UNASSIGNED","unassigned_reason":"ACCOUNT_CHANGED"})=="ACCOUNT_CHANGED")
 	assert(Terms.failure_reason({"status":"UNASSIGNED"})=="UNASSIGNED")
+	# Completion depends on earned Elo, not the number of receipts.
+	var quick: Dictionary={"start":650,"target":700,"escrow":5,"accepted":1,"deadline":7,"net_match_delta":0,"completed_maps":0}
+	assert(Terms.achieved(quick,700,0)==0)
+	assert(Terms.record(quick,"first",50,700,1))
+	assert(quick["ready_day"]==1 and quick["completed_maps"]==1)
+	assert(not Terms.record(quick,"extra",25,725,2))
+	var two: Dictionary={"start":650,"target":700,"accepted":1,"deadline":7,"net_match_delta":0,"completed_maps":0}
+	assert(Terms.record(two,"a",25,675,1))
+	assert(int(two.get("ready_day",0))==0)
+	assert(Terms.record(two,"b",25,700,7))
+	assert(two["ready_day"]==7 and two["completed_maps"]==2)
+	var late: Dictionary={"start":650,"target":700,"accepted":1,"deadline":7,"net_match_delta":0,"completed_maps":0}
+	assert(not Terms.record(late,"late",50,700,8))
+	assert(int(late.get("ready_day",0))==0)
+	var long_job: Dictionary={"start":650,"target":700,"accepted":1,"deadline":70,"net_match_delta":0,"completed_maps":0}
+	for i in range(40):
+		assert(Terms.record(long_job,str(i),0,650,1))
+	assert(Terms.record(long_job,"last",50,700,2))
+	assert(long_job["completed_maps"]==41 and long_job["ready_day"]==2)
 	var feed: Dictionary={"start":650,"target":1650,"deadline":70,"net_match_delta":0,"completed_maps":0}
 	for i in range(30):
-		assert(Terms.record(feed,str(i),1,651+i,1+i,3))
-		assert(not Terms.record(feed,str(i),1,651+i,1+i,3))
+		assert(Terms.record(feed,str(i),1,651+i,1+i))
+		assert(not Terms.record(feed,str(i),1,651+i,1+i))
 	assert(feed["recent_results"].size()==12 and int(feed["recent_results"][0]["elo"])==680)
 	assert(int(feed["recent_results"][-1]["elo"])==669 and int(feed["completed_maps"])==30)
 	# Every possible partial progress preserves escrow exactly.

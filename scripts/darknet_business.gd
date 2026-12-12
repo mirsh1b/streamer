@@ -199,7 +199,7 @@ static func forecast(job: Dictionary,claimed: int,capacity: int,days: int,observ
 	var observed_rate:=float(count)/maxf(1.0,float(selected.get("days",0)))
 	var rate: float=lerpf(float(capacity)/days*0.70,observed_rate,clampf(float(count)/80.0,0.0,0.85))
 	var maps:=mini(capacity,maxi(0,roundi(rate*days)))
-	if maps<3: return {"percent":0,"maps":maps,"sample":count}
+	if maps<=0: return {"percent":0,"maps":maps,"sample":count}
 	var chance:=hitting_chance(float(gap),mean_per_map,variance,maps)
 	var n:=int(selected.get("done",0))+int(selected.get("failed",0))
 	var survival:=float(int(selected.get("done",0))+3)/float(n+4)

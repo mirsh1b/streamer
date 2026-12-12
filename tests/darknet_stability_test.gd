@@ -71,13 +71,13 @@ func _initialize() -> void:
 	job["accepted"]=5.5
 	check(Ledger.already_settled({},job,"you"),"invalid settlement key blocks payout")
 	job["accepted"]=5
-	check(not Terms.record(job,"old",20,670,4,3),"precontract match rejected")
-	check(Terms.record(job,"m1",20,670,5,3),"current match recorded")
+	check(not Terms.record(job,"old",20,670,4),"precontract match rejected")
+	check(Terms.record(job,"m1",20,670,5),"current match recorded")
 	job=JSON.parse_string(JSON.stringify(job))
-	check(not Terms.record(job,"m1",20,690,6,3),"duplicate match after reload")
+	check(not Terms.record(job,"m1",20,690,6),"duplicate match after reload")
 	check(job["completed_maps"]==1 and job["net_match_delta"]==20,"no duplicate progress")
 	job["settled_matches"]={}
-	check(not Terms.record(job,"m2",20,690,6,3),"malformed receipt list retained")
+	check(not Terms.record(job,"m2",20,690,6),"malformed receipt list retained")
 	var stamped: Dictionary={"lobby":{"_identity_at_start":{"you":{"account_uid":"account_1","slot":"alt_1","operator_id":"you","owner_id":"npc_1"}}}}
 	check(Ledger.match_belongs_to_loan(stamped,job,"you"),"correct immutable match attribution")
 	stamped["lobby"]["_identity_at_start"]["you"]["owner_id"]="npc_2"

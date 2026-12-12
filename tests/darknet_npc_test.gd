@@ -63,15 +63,15 @@ func _initialize()->void:
 	# Settlement fixture: target reached, real simulation settlement exercised separately.
 	var record:=Accounts.alias_record(c,slot)
 	record["elo"]=job["target"]
-	record["matches"]=int(active["start_matches"])+3
+	record["matches"]=int(active["start_matches"])+2
 	assert(Service.npc_progress(c,active,1)=="ACTIVE")
 	var delta:=int(job["target"])-int(job["start"])
-	for i in range(3):
-		var step:=int(delta/3) if i<2 else delta-2*int(delta/3)
+	for i in range(2):
+		var step:=int(delta/2) if i==0 else delta-int(delta/2)
 		Service.record_npc_match(c,record,"fixture_%d"%i,step,1)
 		Service.record_npc_match(c,record,"fixture_%d"%i,step,1)
-	assert(int(active["completed_maps"])==3)
-	active["risk_seen"]=3
+	assert(int(active["completed_maps"])==2)
+	active["risk_seen"]=2
 	assert(Service.npc_progress(c,active,1)=="READY")
 	assert(Accounts.npc_profile(c,slot).is_empty())
 	c=JSON.parse_string(JSON.stringify(c))

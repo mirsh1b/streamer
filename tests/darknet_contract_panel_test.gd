@@ -12,7 +12,7 @@ func _run()->void:
 					var m:=ContractView.metrics({"start":650,"target":650+goal,"accepted":1,"deadline":1+term},{"status":"ACTIVE","maps":2,"achieved":earned},1+elapsed)
 					assert(m["earned"]<=goal and m["earned"]>=0 and m["remaining"]>=0 and m["elapsed"]<=term)
 					assert(m["expected"]<=goal)
-					if earned>=goal: assert(m["pace"]=="MIN_MAPS")
+					assert(m["pace"] in ["WAITING","BEHIND","ON_TRACK"])
 					count+=1
 	var row: Dictionary={"start":1800,"target":2000,"accepted":1,"deadline":31,"escrow":14,"recent_results":[{"day":9,"delta":25,"elo":1850},{"day":9,"delta":-25,"elo":1825}],"work_shift":{"day":10,"planned_minutes":360}}
 	var progress: Dictionary={"status":"ACTIVE","maps":12,"elo":1850,"achieved":50,"refund":11,"payable":3}
@@ -30,10 +30,10 @@ func _run()->void:
 	assert(EloChart.bounds([{"elo":1850}],1850)==Vector2i(1825,1875))
 	panel.setup(row,progress,10,false,"en")
 	await process_frame
-	assert(panel.find_child("DarknetMapProgress",true,false).value==3)
+	assert(panel.find_child("DarknetMapProgress",true,false)==null)
 	panel.setup(row,{"status":"MISSING"},10,true,"ru")
 	assert(panel.find_child("DarknetEloProgress",true,false)==null)
 	panel.queue_free()
 	await process_frame
-	print("PASS dashboard metrics: ",count," cases, RU/EN rendering, three meters, missing account")
+	print("PASS dashboard metrics: ",count," cases, RU/EN rendering, two meters, missing account")
 	quit()
