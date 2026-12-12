@@ -2,6 +2,7 @@ extends RefCounted
 const ControllerRules = preload("res://scripts/match_controller_rules.gd")
 const Chemistry = preload("res://scripts/team_chemistry.gd")
 const LinkPlans = preload("res://scripts/link_group_plans.gd")
+const RankedContacts = preload("res://scripts/faceit_npc_contacts.gd")
 const BondMemory = preload("res://scripts/npc_bond_memory.gd")
 const PublicFriends = preload("res://scripts/link_public_friendships.gd")
 
@@ -191,12 +192,13 @@ static func form(players: Array,day: int,minute: int,c: Dictionary = {}) -> Arra
 	var ordered := players.duplicate()
 	ordered.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return str(a["id"])<str(b["id"]))
 	var by_id := {}
-	var by_owner := {}
+	var by_uid := {}
 	var clubs := {}
 	for p in ordered:
 		var id := str(p["id"])
 		by_id[id] = p
-		by_owner[_social_id(p)]=id
+		var uid := RankedContacts.uid(p)
+		if not uid.is_empty(): by_uid[uid]=p
 		var club := club_id(p)
 		if not club.is_empty():
 			if not clubs.has(club):
@@ -209,11 +211,12 @@ static func form(players: Array,day: int,minute: int,c: Dictionary = {}) -> Arra
 			var y := str(b["id"])
 			return planned.has(x) if planned.has(x)!=planned.has(y) else x<y)
 	var taken := {}
+	var taken_owners := {}
 	var groups: Array = []
 	var session := floori(float(minute)/240.0)
 	for host in ordered:
 		var id := str(host["id"])
-		if taken.has(id):
+		if taken.has(id) or taken_owners.has(_social_id(host)) or RankedContacts.uid(host).is_empty():
 			continue
 		var key := "%s/%d/%d/npc-party-v2" % [id,day,session]
 		var roll := posmod(key.hash(),100)
@@ -222,39 +225,31 @@ static func form(players: Array,day: int,minute: int,c: Dictionary = {}) -> Arra
 		var club_only := roll>=PARTY_INITIATIVE and not planned.has(id)
 		if not planned.has(id) and (roll>=PARTY_INITIATIVE+CLUB_INITIATIVE_BONUS or (club_only and club_id(host).is_empty())):
 			continue
-		var life: Dictionary = host.get("career_life",{})
-		var contacts: Array = life.get("relations",{}).keys()
-		var seen := {}
-		for member in contacts: seen[member]=true
-		for source in [life.get("social_bonds",{}).keys(),clubs.get(club_id(host),[])]:
+		var contacts: Array=RankedContacts.slots(c,host,by_uid,day)
+		for source in [RankedContacts.social(host).get("friends",[]),clubs.get(club_id(host),[]) if RankedContacts.original(host) else [],planned.get(id,[])]:
+			if not source is Array: continue
 			for member in source:
-				if not seen.has(member):
-					seen[member]=true
-					contacts.append(member)
-		for partner in Chemistry.partners(c,id,day,by_id):
-			if not seen.has(partner["id"]):
-				seen[partner["id"]]=true
-				contacts.append(partner["id"])
+				if not member in contacts: contacts.append(member)
 		var ranked: Array = []
 		var checked := {}
 		for raw in contacts:
-			var member := str(by_owner.get(str(raw),str(raw)))
+			var member := str(raw)
 			if member==id or taken.has(member) or not by_id.has(member) or checked.has(member):
 				continue
 			checked[member]=true
 			var person: Dictionary = by_id[member]
-			var teammate := same_club(host,person)
+			if _social_id(host)==_social_id(person) or taken_owners.has(_social_id(person)) or RankedContacts.uid(person).is_empty(): continue
+			var teammate := RankedContacts.original(host) and RankedContacts.original(person) and same_club(host,person)
 			if club_only and not teammate: continue
 			var gap := absf(float(host["elo"])-float(person["elo"]))
 			# An out-of-range contact cannot enter the ranked list, so avoid
 			# constructing a bond or validating its chemistry record.
 			if not rating_compatible(int(host["elo"]),int(person["elo"])): continue
-			var row := bond(host,person)
-			var chemistry := Chemistry.row(c,id,member)
-			var affinity := Chemistry.NEUTRAL if chemistry.is_empty() else Chemistry._score_valid(chemistry,day)
-			var familiar := not chemistry.is_empty() and int(chemistry[0])>=5 and affinity>=56.0 and compatible(host,person,row) and int(row["cooldown"])<=day
-			if not can_group(host,person,day,row) and not familiar: continue
-			if not Chemistry.willing_record(id,member,session,day,chemistry,affinity): continue
+			var row := RankedContacts.row(c,host,person,day)
+			var affinity := clampf(50.0+(float(row["trust"])-40.0)*0.45-float(row["tension"])*0.35,25.0,85.0)
+			var planned_pair: bool=member in planned.get(id,[])
+			if row["status"]=="FORMER" or int(row["tension"])>=55 or int(row["cooldown"])>day: continue
+			if row["status"]!="FRIEND" and not teammate and not planned_pair and not (int(row["games"])>=5 and affinity>=56.0): continue
 			if not reputation_willing(host,person,day,session): continue
 			var score := float(row["trust"])*2.0-float(row["tension"])*2.0+minf(30.0,float(row["games"]))-gap/100.0+float(posmod((key+member).hash(),25))+(affinity-50.0)*1.25
 			score+=(reputation(person)-50.0)*0.6
@@ -269,8 +264,8 @@ static func form(players: Array,day: int,minute: int,c: Dictionary = {}) -> Arra
 			# Friends of friends are welcome, but not rivals or people cooling off.
 			var allowed := true
 			for existing in group:
-				var row := bond(existing,person)
-				if not reputation_willing(existing,person,day,session) or not reputation_willing(person,existing,day,session) or not compatible(existing,person,row) or int(row["cooldown"])>day or not rating_compatible(int(existing["elo"]),int(person["elo"])) or not Chemistry.willing(c,str(existing["id"]),str(person["id"]),day,session):
+				var row := RankedContacts.row(c,existing,person,day)
+				if _social_id(existing)==_social_id(person) or not reputation_willing(existing,person,day,session) or not reputation_willing(person,existing,day,session) or row["status"]=="FORMER" or int(row["tension"])>=55 or int(row["cooldown"])>day or not rating_compatible(int(existing["elo"]),int(person["elo"])):
 					allowed=false
 					break
 			if not allowed:
@@ -281,6 +276,7 @@ static func form(players: Array,day: int,minute: int,c: Dictionary = {}) -> Arra
 		if group.size()>1:
 			for member in group:
 				taken[str(member["id"])]=true
+				taken_owners[_social_id(member)]=true
 			groups.append(group)
 	return groups
 

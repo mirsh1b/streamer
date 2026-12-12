@@ -331,6 +331,46 @@ static func can_purchase(c: Dictionary,buyer: String,uid: String,day: int,expect
 	if Registration.wallet(c,seller).is_empty() or Registration.wallet(c,buyer).is_empty(): return false
 	return Pricing.can_buy(c,buyer,price,inventory(c,buyer).size())
 
+# A reused NPC primary slot must not resolve an old account's inbox or
+# friendship to the new account. Preserve old records as historical data.
+static func _archive_peer_social(s: Dictionary,slot: String,uid: String,day: int) -> void:
+	var archived := {}
+	for field in ["friends","team_friends","invites","muted","blocked","legacy_contacts"]:
+		var values: Variant=s.get(field)
+		if values is Array and slot in values:
+			archived[field]=true
+			values.erase(slot)
+	for field in ["friend_links","friend_requests","dm_threads","bonds","shared_matches","relationships","impressions","friend_cooldown","invite_expiry","invite_cooldown","party_cooldown","party_reciprocity","reciprocal_offers","requeue_offers","requeue_until","duel_offers","opponent_party_offers","opponent_contact_until","dm_encounters","rivals","commendations"]:
+		var values: Variant=s.get(field)
+		if values is Dictionary and values.has(slot):
+			archived[field]=values[slot]
+			values.erase(slot)
+	if archived.is_empty(): return
+	if not s.get("archived_account_contacts") is Dictionary: s["archived_account_contacts"]={}
+	var history: Array=s["archived_account_contacts"].get(uid,[])
+	history.append({"slot":slot,"day":day,"data":archived})
+	s["archived_account_contacts"][uid]=history
+
+static func _archive_player_peer(c: Dictionary,slot: String,uid: String,day: int) -> void:
+	var accounts := Accounts.state(c)
+	for key in accounts["own"]:
+		var data: Dictionary=c if key==accounts["active"] else accounts["own"][key].get("data",{})
+		var social: Variant=data.get("faceit_social")
+		if social is Dictionary: _archive_peer_social(social,slot,uid,day)
+
+# Only the account-scoped payloads are touched. Personal contacts are not
+# stored here. A promoted alias's old slot is retired in the same transaction.
+static func _archive_npc_peer(c: Dictionary,slot: String,uid: String,day: int) -> void:
+	var accounts := Accounts.state(c)
+	for source in [c.get("faceit_players",[]),accounts["npc"].values()]:
+		for record in source:
+			if not record is Dictionary: continue
+			var payload: Variant=record.get("faceit_account_payload")
+			var direct: Variant=record.get("faceit_social")
+			if direct is Dictionary: _archive_peer_social(direct,slot,uid,day)
+			if payload is Dictionary and payload.get("faceit_social") is Dictionary and not is_same(direct,payload["faceit_social"]):
+				_archive_peer_social(payload["faceit_social"],slot,uid,day)
+
 static func purchase(c: Dictionary,buyer: String,uid: String,day: int,expected_price: int=-1) -> bool:
 	if not can_purchase(c,buyer,uid,day,expected_price): return false
 	var s:=state(c)
@@ -344,6 +384,19 @@ static func purchase(c: Dictionary,buyer: String,uid: String,day: int,expected_p
 	var debit:=Registration.wallet(c,buyer)
 	var credit:=Registration.wallet(c,seller)
 	# Everything above is preflight; synchronous settlement cannot interleave.
+	var inherited_friends: Array=[]
+	if seller!="you":
+		if buyer=="you":
+			inherited_friends=load("res://scripts/faceit_npc_contacts.gd").friend_slots(c,str(a["slot"]))
+		_archive_player_peer(c,str(a["slot"]),uid,day)
+		_archive_npc_peer(c,str(a["slot"]),uid,day)
+		if a["slot"]==seller:
+			var alternatives:=Accounts.aliases_for(c,seller).filter(func(other): return not bool(other.get("locked",false)) and not bool(other.get("darknet_contract",false)))
+			if not alternatives.is_empty():
+				var promoted: Dictionary=alternatives[0]
+				var promoted_uid := str(promoted.get("account_uid",promoted["id"]))
+				_archive_player_peer(c,str(promoted["id"]),promoted_uid,day)
+				_archive_npc_peer(c,str(promoted["id"]),promoted_uid,day)
 	_take(c,seller,a,day)
 	# A permanent sale transfers the account, not live invitations addressed to
 	# its previous operator. Loans/returns intentionally retain their own path.
@@ -352,6 +405,14 @@ static func purchase(c: Dictionary,buyer: String,uid: String,day: int,expected_p
 		social["invites"]=[]
 		for field in ["invite_expiry","friend_requests","requeue_offers","requeue_until","reciprocal_offers","opponent_party_offers","duel_offers","dm_pending_offer","opponent_contact_until"]:
 			social[field]={}
+	if buyer=="you" and social is Dictionary and not inherited_friends.is_empty():
+		var friends: Variant=social.get("friends",[])
+		if not friends is Array: friends=[]
+		for peer in inherited_friends:
+			if peer!="you" and peer!=seller and not peer in friends and not peer in social.get("blocked",[]): friends.append(peer)
+		social["friends"]=friends
+		social["friendship_v2"]=true
+		a["data"]["faceit_social"]=social
 	_give(c,buyer,a)
 	debit["balance"]=int(debit["balance"])-price
 	debit["faceit_accounts_bought"]=int(debit.get("faceit_accounts_bought",0))+price

@@ -14,6 +14,7 @@ const RankedGrief = preload("res://scripts/ranked_grief.gd")
 const Special = preload("res://scripts/special_npc.gd")
 const CSMeta = preload("res://scripts/cs_meta.gd")
 const Chemistry = preload("res://scripts/team_chemistry.gd")
+const RankedContacts = preload("res://scripts/faceit_npc_contacts.gd")
 const Injuries = preload("res://scripts/player_injuries.gd")
 const Chronicle = preload("res://scripts/npc_career_history.gd")
 const NPCParties = preload("res://scripts/npc_parties.gd")
@@ -1101,6 +1102,8 @@ static func npc_friends(career: Dictionary, id: String) -> Array:
 		var alias_social: Variant=payload.get("faceit_social",{}) if payload is Dictionary else {}
 		var alias_friends: Array=alias_social.get("friends",[]).duplicate() if alias_social is Dictionary and alias_social.get("friends",[]) is Array else []
 		alias_friends.append_array(team_friend_ids(career,id))
+		for peer in RankedContacts.friend_slots(career,id):
+			if not peer in alias_friends: alias_friends.append(peer)
 		return alias_friends
 	if not by_id.has(id):
 		return []
@@ -1110,10 +1113,8 @@ static func npc_friends(career: Dictionary, id: String) -> Array:
 	var out: Array = []
 	if bool(primary_social.get("friendship_v2",false)) and primary_social.get("friends",[]) is Array:
 		out.append_array(primary_social.get("friends",[]))
-	else:
-		for other in by_id.values():
-			if NPCParties.friends(p,other):
-				out.append(str(other["id"]))
+	for peer in RankedContacts.friend_slots(career,id):
+		if not peer in out: out.append(peer)
 	out.append_array(team_friend_ids(career,id))
 	var unique: Dictionary = {}
 	for raw in out:
@@ -1150,6 +1151,7 @@ static func public_npc_friends(c: Dictionary,id: String) -> Array:
 		if social.get("blocked",[]) is Array:
 			blocked = social.get("blocked",[])
 	out.append_array(team_friend_ids(c,id))
+	out.append_array(RankedContacts.friend_slots(c,id))
 	var unique: Dictionary = {}
 	for raw in out:
 		var friend_id := str(raw)
@@ -1362,6 +1364,7 @@ static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionar
 				Form.update(person,"MATCH",int(career["day"]),float(details[id].get("rating",1.0)),bool(details[id]["won"]),result["rounds"].size(),true)
 				NPCParties.record_ranked(person,1 if bool(details[id]["won"]) else -1,int(career["day"]))
 	Chemistry.record(career,result)
+	RankedContacts.record(career,result,int(career.get("day",1)))
 	_record_party_social(career,lobby,bool(result["won"]),rng,by_id)
 	LinkChannels.observe(career,str(match_id),result,by_id,int(career["day"]),int(career.get("calendar",{}).get("minute",0)))
 	if simulate_background:
@@ -1592,6 +1595,7 @@ static func _background_day_impl(career: Dictionary, excluded: Array, day: int, 
 		var aa: Array = a.map(func(p: Dictionary) -> Dictionary: return persons[Accounts.owner_id(str(p["id"]))])
 		var bb: Array = b.map(func(p: Dictionary) -> Dictionary: return persons[Accounts.owner_id(str(p["id"]))])
 		Chemistry.record(career,result,day)
+		RankedContacts.record(career,result,day)
 		Life.social_match(aa, bb, won, rng,career,day)
 		if not group_parties[n].is_empty():
 			Life.party_match(career,{"ours":a,"theirs":b,"party_groups":group_parties[n]},won,rng,persons,day)
@@ -1854,6 +1858,7 @@ static func settle_live(career: Dictionary, result: Dictionary, end_day: int = -
 	var social_rng := RandomNumberGenerator.new()
 	social_rng.seed = int(result.get("seed",day*739391))
 	Chemistry.record(career,result,day)
+	RankedContacts.record(career,result,day)
 	_record_party_social(career,result.get("lobby",{}),bool(result["won"]),social_rng,by_id)
 	Moderation.observe_result(career, result, false, day)
 	LinkChannels.observe(career,str(match_id),result,by_id,day,minute)

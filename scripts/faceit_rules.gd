@@ -21,6 +21,7 @@ const Communication = preload("res://scripts/identity_communication.gd")
 const Reciprocity = preload("res://scripts/party_reciprocity.gd")
 const OpponentReactions = preload("res://scripts/opponent_reactions.gd")
 const NPCParties = preload("res://scripts/npc_parties.gd")
+const RankedContacts = preload("res://scripts/faceit_npc_contacts.gd")
 
 const LEVEL_MAX = [500, 750, 900, 1050, 1200, 1350, 1530, 1750, 2000]
 const ELITE_ELO := 3000
@@ -174,6 +175,8 @@ static func current_team_friend_ids(c: Dictionary, id: String) -> Array:
 	var own_person: Dictionary = {}
 	if id == "you":
 		if not Accounts.has_account(c): return []
+		var account: Dictionary=Accounts.state(c)["own"].get(Accounts.active_id(c),{})
+		if str(account.get("account_uid","faceit_you_"+Accounts.active_id(c)))!="faceit_you_main": return []
 		tag = str(c.get("pro_career",{}).get("contract",{}).get("tag",""))
 		var initial_player_social: Variant = c.get("faceit_social",{})
 		if initial_player_social is Dictionary and initial_player_social.get("blocked",[]) is Array:
@@ -182,6 +185,7 @@ static func current_team_friend_ids(c: Dictionary, id: String) -> Array:
 		own_person = Accounts.owner(c,id)
 		if own_person.is_empty() or own_person.has("retired_day") or bool(own_person.get("faceit_no_account",false)):
 			return []
+		if not RankedContacts.original(own_person): return []
 		tag = str(own_person.get("career_life",{}).get("club",""))
 		var own_payload: Variant = own_person.get("faceit_account_payload",{})
 		var own_social: Variant = own_payload.get("faceit_social",own_person.get("faceit_social",{})) if own_payload is Dictionary else own_person.get("faceit_social",{})
@@ -269,6 +273,8 @@ static func current_team_friend_ids(c: Dictionary, id: String) -> Array:
 			continue
 		if member_id == "you":
 			if not Accounts.has_account(c): continue
+			var account: Dictionary=Accounts.state(c)["own"].get(Accounts.active_id(c),{})
+			if str(account.get("account_uid","faceit_you_"+Accounts.active_id(c)))!="faceit_you_main": continue
 			if id in player_blocked or Accounts.owner_id(id) in player_blocked:
 				continue
 			out.append("you")
@@ -276,6 +282,7 @@ static func current_team_friend_ids(c: Dictionary, id: String) -> Array:
 		var member := Accounts.owner(c,member_id)
 		if member.is_empty() or member.has("retired_day") or bool(member.get("faceit_no_account",false)):
 			continue
+		if not RankedContacts.original(member): continue
 		var member_payload: Variant = member.get("faceit_account_payload",{})
 		var member_social: Variant = member_payload.get("faceit_social",member.get("faceit_social",{})) if member_payload is Dictionary else member.get("faceit_social",{})
 		var member_blocked: Array = member_social.get("blocked",[]) if member_social is Dictionary and member_social.get("blocked",[]) is Array else []
@@ -886,7 +893,7 @@ static func _party_vouch_bonus(c: Dictionary,s: Dictionary,id: String,party_memb
 		if not bool(link.get("active",false)): continue
 		var friend_profile := contact_profile(c,friend_id)
 		if friend_profile.is_empty(): continue
-		var relation := NPCParties.bond(target,friend_profile)
+		var relation := RankedContacts.row(c,target,friend_profile,int(c.get("day",1)))
 		if str(relation.get("status","CONTACT"))!="FRIEND" or int(relation.get("tension",0))>=55: continue
 		var player_bond := Dialogue.bond(s,friend_id)
 		var personal := clampf((float(player_bond.get("trust",40))-40.0)/60.0,0.0,1.0)
