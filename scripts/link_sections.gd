@@ -1046,6 +1046,16 @@ static func _identity_highlights(ui,parent: Control,id: String) -> void:
 	for entry in items.slice(0,3):
 		chip(highlights,str(entry[0])+" · ×"+str(int(entry[1])),entry[2])
 
+# Use the same read-only game-calendar age for every real LINK identity.
+static func _identity_age_header(ui,parent: Control,person: Dictionary,node_name: String,accent: Color) -> void:
+	var day := int(ui.career.get("day",1))
+	var language := str(ui.ui_language)
+	var badge := AgeUI.chip(parent,person,day,language,accent,14)
+	if badge==null:
+		badge=label(parent,"Возраст не указан",12,MUTED)
+		badge.tooltip_text="В сохранении нет подтверждённых данных о возрасте."
+	badge.name=node_name
+
 static func public_identity(ui,parent: Control,id: String) -> void:
 	if id.begins_with("npc_alt_"): return
 	var p := World.profile(ui.career,id)
@@ -1102,7 +1112,7 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	public_name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	public_name.tooltip_text=nickname
 	public_name.mouse_filter=Control.MOUSE_FILTER_PASS
-	label(info,"Единый профиль личности",14,MUTED)
+	_identity_age_header(ui,info,person,"LinkPublicAge",accent)
 	var status_api = preload("res://scripts/link_profile_status.gd")
 	var live_bio := status_api.current(person,id,int(ui.career.get("day",1)))
 	# Share the public-ownership check across the current card and history.
@@ -1146,13 +1156,7 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	var club_display:=str(club_record.get("name","Неизвестная команда"))
 	var facts := _responsive_columns(ui,hero,780.0,8)
 	_identity_metric(facts,"КОМАНДА",club_display if not club.is_empty() else "Нет команды",accent)
-	var day:=int(ui.career.get("day",1))
 	var language:=str(ui.ui_language)
-	var age:=AgeUI.caption(person,day,language)
-	var age_value:=_identity_metric(facts,"ВОЗРАСТ",age if not age.is_empty() else "—",CYAN)
-	age_value.name="LinkPublicAge"
-	age_value.tooltip_text=AgeUI.hint(person,day,language)
-	age_value.mouse_filter=Control.MOUSE_FILTER_PASS
 	var role:=str(person.get("role",""))
 	if not role in RoleUI.ROLES: role=str(person.get("preferred_role",""))
 	var role_value:=_identity_metric(facts,"РОЛЬ CS2" if language=="ru" else "CS2 ROLE",RoleUI.title(role,language=="ru") if role in RoleUI.ROLES else "—",RoleUI.ink(role))
@@ -3467,6 +3471,7 @@ static func identity(ui, parent: Control) -> void:
 	var name:=label(info,str(s["nickname"]),32)
 	name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	label(info,"Личный профиль" if registered else "Профиль ещё не создан",14,MUTED)
+	_identity_age_header(ui,info,ui.career,"LinkOwnAge",accent)
 	var bio:=str(config.get("bio","")).strip_edges()
 	var bio_label:=label(info,bio.left(240),14,INK)
 	bio_label.visible=not bio.is_empty()
