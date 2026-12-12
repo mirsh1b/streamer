@@ -561,7 +561,10 @@ func _build_slots() -> void:
 			details.add_child(_label("No valid backup found.", 15, MUTED, true))
 		elif bool(info.get("occupied", false)):
 			details.add_child(_label(str(info["name"]), 24, TEXT, true))
-			details.add_child(_label(_t("%d ELO  /  DAY %d  /  %d MATCHES") % [info["elo"], info["day"], info["matches"]], 15, MUTED, true))
+			if bool(info.get("unverified",false)):
+				details.add_child(_label("Данные карьеры уточнятся при загрузке",15,MUTED,true))
+			else:
+				details.add_child(_label(_t("%d ELO  /  DAY %d  /  %d MATCHES") % [info["elo"], info["day"], info["matches"]], 15, MUTED, true))
 		else:
 			details.add_child(_label("EMPTY SLOT", 22, TEXT))
 			details.add_child(_label("Start a new career at 650 Elo.", 15, MUTED, true))
@@ -1113,7 +1116,7 @@ func _finish_enter_game() -> void:
 	# Give the loading label an actual draw before blocking resource compilation.
 	await get_tree().process_frame
 	if _menu_closing: return
-	# Hold validated script references until the career scene is instantiated.
+	# Hold validated script references through the complete career handover.
 	# ResourceLoader uses reference-counted cache entries; dropping each
 	# script during preflight can force another compile during scene loading.
 	var startup_scripts: Array[Script]=[]
@@ -1131,7 +1134,6 @@ func _finish_enter_game() -> void:
 		_load_failed("Не удалось загрузить сцену карьеры. " + _career_compile_diagnostic() + _recent_script_error())
 		return
 	var node := packed.instantiate()
-	startup_scripts.clear()
 	var candidate := node as Control
 	if candidate == null:
 		if is_instance_valid(node):
@@ -1152,13 +1154,22 @@ func _finish_enter_game() -> void:
 	tree.root.add_child(candidate)
 	# _ready now yields during the staged career initialization. A single
 	# process frame is not a completion signal; keep the menu until ready.
+	# This is a no-progress watchdog, not a 120-second limit on a valid
+	# large career. A long blocking migration may complete between frames;
+	# observe its new stage before judging the timeout.
+	var previous_step := -1
 	var deadline := Time.get_ticks_msec()+120000
 	while is_instance_valid(candidate) and not bool(candidate.get("startup_complete")):
 		if _menu_closing: return
-		if bool(candidate.get("startup_finished")) or Time.get_ticks_msec()>=deadline:
-			break
-		_show_career_startup_phase(clampi(int(candidate.get("startup_progress")),0,10))
+		if bool(candidate.get("startup_finished")): break
+		var step := clampi(int(candidate.get("startup_progress")),0,10)
+		if step!=previous_step:
+			previous_step=step
+			deadline=Time.get_ticks_msec()+120000
+		elif Time.get_ticks_msec()>=deadline: break
+		_show_career_startup_phase(step)
 		await tree.process_frame
+	startup_scripts.clear()
 	if not is_instance_valid(candidate):
 		get_window().content_scale_factor = previous_scale
 		_load_failed("Сцена карьеры исчезла во время загрузки." + _recent_script_error())
