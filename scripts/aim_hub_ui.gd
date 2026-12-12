@@ -1485,7 +1485,7 @@ static func _cup_card(ui,parent:Control,event:Dictionary,selected:bool,now:int) 
 	pick.pressed.connect(Callable(ui,"_aim_pick_cup").bind(id))
 	pick.tooltip_text=_cup_title(ui,class_fund)+" · BO1 → BO3\n"+("Собранный фонд" if Aim.pooled_prizes(event) else "Призовой фонд")+" $%d\n"%fund+("Взнос $%d"%fee if fee>0 else "Бесплатно")
 	for mode in ["normal","hover","pressed","hover_pressed","disabled","focus"]:
-		var active:=mode in ["hover","pressed","hover_pressed","focus"]
+		var active: bool=mode in ["hover","pressed","hover_pressed","focus"]
 		var skin:=surface(Color("#25202d").lerp(ink,0.07 if selected else 0.015),ink if selected or active else LINE,0)
 		skin.set_border_width_all(2 if selected else 1)
 		skin.set_corner_radius_all(8)
