@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""Build a separate, local experimental Godot CUDA payload. Never invokes CI,
+game simulation, or tests. Does not overwrite an existing payload directory.
+"""
+import argparse
+import hashlib
+import json
+import platform
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[1]
+sys.path.insert(0, str(REPO / "tools"))
+from build_native_payload import SUPPORTED_ENGINE_PREFIXES, is_x86_64_payload
+from generate_wave import generate
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--godot", type=Path, required=True)
+    parser.add_argument("--cpu-payload", type=Path, required=True, help="CPU payload from the same commit")
+    parser.add_argument("--output", type=Path, required=True, help="New separate payload directory")
+    parser.add_argument("--project", type=Path, default=REPO)
+    parser.add_argument("--arch", default="86")
+    parser.add_argument("--qualified", action="store_true", help="Only after approved exact parity and performance qualification")
+    args = parser.parse_args()
+    godot = str(args.godot.resolve(strict=True))
+    project = args.project.resolve(strict=True)
+    output = args.output.resolve()
+    if output.exists():
+        raise SystemExit("Output already exists; choose a fresh directory")
+    if platform.system() not in ("Windows", "Linux") or platform.machine().lower() not in ("amd64", "x86_64"):
+        raise SystemExit("Local CUDA payload requires Windows/Linux x86-64")
+    target = platform.system()
+    engine = subprocess.check_output([godot, "--version"], text=True).strip()
+    if not any(engine.startswith(p) for p in SUPPORTED_ENGINE_PREFIXES):
+        raise SystemExit(f"Unsupported Godot ABI: {engine}")
+    cpu = args.cpu_payload.resolve(strict=True)
+    manifest = json.loads((cpu / "manifest.json").read_text(encoding="utf-8"))
+    if manifest.get("engine") != engine or manifest.get("platform") != target:
+        raise SystemExit("CPU payload engine/platform mismatch")
+    core = (cpu / "core.bin").read_bytes()
+    cpu_round = (cpu / "round.bin").read_bytes()
+    for name, data in (("core", core), ("round", cpu_round)):
+        if not is_x86_64_payload(data, target) or sha(data) != manifest.get(name):
+            raise SystemExit(f"Invalid CPU payload {name}")
+    source = project / "scripts/match_simulator.gd"
+    raw = source.read_bytes()
+    wave_source = generate(raw.decode("utf-8"))
+    with tempfile.TemporaryDirectory(prefix="nr-cuda-payload-") as tmp:
+        tmp = Path(tmp)
+        subprocess.run([godot, "--headless", "--dump-gdextension-interface"], cwd=tmp, check=True, timeout=30)
+        if not (tmp / "gdextension_interface.h").is_file():
+            raise SystemExit("Godot did not generate the required header")
+        build = tmp / "build"
+        subprocess.run(["cmake", "-S", str(HERE), "-B", str(build),
+                        "-DCMAKE_BUILD_TYPE=Release",
+                        f"-DCMAKE_CUDA_ARCHITECTURES={args.arch}",
+                        f"-DNR_GODOT_ABI_INCLUDE_DIR={tmp}",
+                        f"-DNR_CUDA_QUALIFIED={'ON' if args.qualified else 'OFF'}"], check=True)
+        subprocess.run(["cmake", "--build", str(build), "--target", "nr_round", "--config", "Release"], check=True)
+        name = "nr_round.dll" if target == "Windows" else "nr_round.so"
+        matches = list(build.rglob(name))
+        if len(matches) != 1:
+            raise SystemExit(f"Expected exactly one {name}; found {matches}")
+        round_data = matches[0].read_bytes()
+        if not is_x86_64_payload(round_data, target):
+            raise SystemExit("Invalid CUDA payload architecture")
+    # Keep ordinary build cache keys out of the experimental manifest.
+    for key in ("cache_key", "module_keys"):
+        manifest.pop(key, None)
+    manifest.update(round=sha(round_data), cuda_experimental=True,
+                    cuda_qualified=args.qualified, cuda_arch=args.arch)
+    output.mkdir(parents=True, exist_ok=False)
+    (output / "core.bin").write_bytes(core)
+    (output / "round.bin").write_bytes(round_data)
+    # Generate the source-only engine and its integrity record separately.
+    wave = output / "wave"
+    wave.mkdir()
+    gd = wave / "match_simulator_wave.gd"
+    gd.write_text(wave_source, encoding="utf-8", newline="\n")
+    (wave / "wave_manifest.json").write_text(json.dumps({
+        "source_sha256": sha(raw), "wave_sha256": sha(gd.read_bytes())
+    }, indent=2)+"\n", encoding="utf-8")
+    (output / "manifest.json").write_text(json.dumps(manifest, indent=2)+"\n", encoding="utf-8")
+    print("Experimental payload built:", output)
+    print("No game or simulation was run. Qualification is not a build result.")
+
+if __name__ == "__main__":
+    main()
