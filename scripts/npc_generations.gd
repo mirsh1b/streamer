@@ -54,8 +54,8 @@ static func retirement_probability(age: int, professional: bool, skill: float) -
 	var minimum := 33 if professional else 28
 	if age < minimum:
 		return 0.0
-	if age >= 45:
-		return 1.0
+	if age >= Market.PRO_MAX_AGE:
+		return 1.0 if professional else 0.0
 	var chance := 0.008 + float(age - minimum) * 0.007
 	if age >= 36:
 		chance += float(age - 35) * 0.018
@@ -323,13 +323,14 @@ static func _casual_public(person: Dictionary) -> bool:
 	return str(person.get("npc_category","")) in ["STREAMER","ATHLETE"] or bool(person.get("streamer_pack",false))
 
 # A professional exit releases the roster position, not the person or account.
-static func retire_pro(c: Dictionary,p: Dictionary,day: int) -> bool:
+static func retire_pro(c: Dictionary,p: Dictionary,day: int,reason: String="RETIREMENT",club_tag: String="") -> bool:
 	var id:=str(p["id"])
 	var life: Dictionary=p["career_life"]
-	var former:=str(life.get("club",""))
+	var former:=club_tag if not club_tag.is_empty() else str(life.get("club",""))
 	if former.is_empty(): return true
-	if not Market.replace_retiree(c,id,day): return false
-	p["pro_retired_day_v1"]=day
+	if not Market.replace_retiree(c,id,day,reason): return false
+	p["pro_retired_day_v1"]=int(p.get("pro_retired_day_v1",day))
+	if Special.is_identity(id): Special.team_left(p,day)
 	p["last_club"]=former
 	life["club"]=""
 	life["offer"]={}
@@ -339,6 +340,27 @@ static func retire_pro(c: Dictionary,p: Dictionary,day: int) -> bool:
 	_news(c,p,day,"%s завершил профессиональную карьеру, но продолжает играть в CS в свободное время."%str(p.get("name",id)),"PRO_RETIREMENT")
 	Chronicle.observe(p,day,true)
 	return true
+
+# Daily hard cap, independent of monthly retirement rolls and authored arcs.
+# An already started match keeps its frozen lineup; no new pro lineup may
+# include an ineligible player. The roster contract itself ends on this day.
+static func enforce_pro_age_limit(c: Dictionary,day: int) -> int:
+	var market:=Market.state(c)
+	var index:=Market._profile_index(c)
+	var due: Dictionary={}
+	for tag in market["clubs"]:
+		for deal in market["clubs"][tag]["roster"]:
+			var id:=str(deal.get("id",""))
+			var person: Dictionary=index.get(id,{})
+			if not person.is_empty() and not Market.pro_age_eligible(person,day):
+				due[id]=str(tag)
+	var count:=0
+	var pending: Dictionary=state(c)["pending_retirements_v2"]
+	for id in due:
+		if retire_pro(c,index[id],day,"AGE_LIMIT",str(due[id])):
+			if pending.get(id,{}).get("reason")=="CAREER_END": pending.erase(id)
+			count+=1
+	return count
 
 static func restore_public_careers(c: Dictionary,day: int) -> int:
 	var s := state(c)

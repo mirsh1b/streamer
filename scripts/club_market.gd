@@ -22,6 +22,16 @@ const OPERATIONS = [90, 450, 1600]
 const BASE_WAGE = [20, 100, 300]
 const CONTRACT_DAYS = [56, 84, 112]
 const ROSTER_LIMIT = 7
+const PRO_MAX_AGE := 40
+
+# The upper bound is exclusive: the 40th birthday ends pro eligibility.
+# Read the actual birthday even before the daily development update.
+static func pro_age_eligible(p: Dictionary,day: int = -1) -> bool:
+	if p.is_empty() or p.has("pro_retired_day_v1") or p.has("retired_day") or bool(p.get("retired",false)): return false
+	var development: Dictionary=p.get("development",{})
+	if day>=1 and development.has("birth_day") and (development["birth_day"] is int or development["birth_day"] is float):
+		return Attributes.age_on_day(development,day)<PRO_MAX_AGE
+	return int(development.get("age",25))<PRO_MAX_AGE
 
 static func _event(s: Dictionary, day: int, kind: String, id: String, origin: String, destination: String, fee: int = 0) -> void:
 	s["news"].push_front({"day":day,"kind":kind,"id":id,"from":origin,"to":destination,"fee":fee})
@@ -212,7 +222,7 @@ static func state(c: Dictionary) -> Dictionary:
 	var by_name := {}
 	var pool: Array = []
 	for p in index.values():
-		if (p.has("pro_retired_day_v1") or not LinkConnections.npc_pro_linkable(p)): continue
+		if not pro_age_eligible(p,int(c.get("day",1))) or not LinkConnections.npc_pro_linkable(p): continue
 		by_name[str(p.get("public_handle",p["name"]))] = p
 		pool.append(p)
 	pool.sort_custom(func(a: Dictionary,b: Dictionary): return int(a["elo"]) > int(b["elo"]))
@@ -266,7 +276,7 @@ static func state(c: Dictionary) -> Dictionary:
 				var p: Dictionary = {}
 				if i < previous.size():
 					p = index.get(str(previous[i]), {})
-					if not p.is_empty() and used.has(p["id"]):
+					if not p.is_empty() and (used.has(p["id"]) or not pro_age_eligible(p,int(c.get("day",1)))):
 						p = {}
 				elif i < 5:
 					p = by_name.get(str(club["players"][i]),{})
@@ -410,7 +420,7 @@ static func _medical_cover(c: Dictionary, tag: String) -> Array:
 		for d in clubs[club_tag].get("roster",[]):
 			var id := str(d["id"])
 			assigned[id] = true
-			if index.has(id) and LinkConnections.npc_pro_linkable(index[id]) and not _ac_excluded(index[id]) and not Injuries.blocked(index[id],day):
+			if index.has(id) and pro_age_eligible(index[id],day) and LinkConnections.npc_pro_linkable(index[id]) and not _ac_excluded(index[id]) and not Injuries.blocked(index[id],day):
 				healthy+=1
 				covered[str(d.get("role",""))]=true
 		deficits[club_tag] = maxi(0,5-healthy)
@@ -421,7 +431,7 @@ static func _medical_cover(c: Dictionary, tag: String) -> Array:
 		gaps[club_tag]=missing
 	var pool: Array = []
 	for p in index.values():
-		if not assigned.has(p["id"]) and not p.has("retired_day") and not _ac_excluded(p) and not Injuries.blocked(p,day) and not Special.is_identity(str(p["id"])) and str(p.get("npc_category",""))!="ATHLETE" and not p.has("pro_retired_day_v1") and LinkConnections.npc_pro_linkable(p):
+		if not assigned.has(p["id"]) and not p.has("retired_day") and not _ac_excluded(p) and not Injuries.blocked(p,day) and not Special.is_identity(str(p["id"])) and str(p.get("npc_category",""))!="ATHLETE" and pro_age_eligible(p,day) and LinkConnections.npc_pro_linkable(p):
 			pool.append(p)
 	pool.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return float(a["skill"]) > float(b["skill"]) if float(a["skill"]) != float(b["skill"]) else str(a["id"]) < str(b["id"]))
 	for club_tag in tags:
@@ -470,7 +480,7 @@ static func lineup(c: Dictionary, tag: String, human: bool, unavailable: Callabl
 			if d["role"] != role or used.has(d["id"]):
 				continue
 			var p := _profile(c,str(d["id"]))
-			if (p.has("pro_retired_day_v1") or not LinkConnections.npc_pro_linkable(p)) or _ac_excluded(p) or Injuries.blocked(p,day) or (unavailable.is_valid() and bool(unavailable.call(p))):
+			if (not pro_age_eligible(p,day) or not LinkConnections.npc_pro_linkable(p)) or _ac_excluded(p) or Injuries.blocked(p,day) or (unavailable.is_valid() and bool(unavailable.call(p))):
 				continue
 			var score := _npc_score(p,d,c)
 			if score > best_score:
@@ -489,7 +499,7 @@ static func lineup(c: Dictionary, tag: String, human: bool, unavailable: Callabl
 		for d in b.get("roster",[]):
 			if used.has(d["id"]): continue
 			var p:=_profile(c,str(d["id"]))
-			if (p.has("pro_retired_day_v1") or not LinkConnections.npc_pro_linkable(p)) or _ac_excluded(p) or Injuries.blocked(p,day) or (unavailable.is_valid() and bool(unavailable.call(p))): continue
+			if (not pro_age_eligible(p,day) or not LinkConnections.npc_pro_linkable(p)) or _ac_excluded(p) or Injuries.blocked(p,day) or (unavailable.is_valid() and bool(unavailable.call(p))): continue
 			candidates.append({"person":p,"contract":d["role"],"form":d.get("form",1.0)})
 		for pick in ClubRoles.select_cover(candidates,missing):
 			var fill: Dictionary=pick["person"].duplicate(true)
@@ -566,6 +576,7 @@ static func record_map(c: Dictionary, tag: String, board: Array, won: bool, seed
 		# Role and attribute learning are settled once by LivingWorld.record_pro.
 
 static func free_agents(c: Dictionary) -> Array:
+	var day:=int(c.get("day",1))
 	var used := {}
 	for b in state(c)["clubs"].values():
 		for d in b["roster"]:
@@ -574,16 +585,17 @@ static func free_agents(c: Dictionary) -> Array:
 	for p in c.get("faceit_players",[]):
 		if Special.is_identity(str(p.get("id",""))):
 			continue
-		if str(p.get("npc_category",""))!="ATHLETE" and not p.has("pro_retired_day_v1") and LinkConnections.npc_pro_linkable(p) and not used.has(p["id"]) and not _ac_excluded(p) and (int(p["elo"]) >= 1400 or int(p.get("career_life",{}).get("released_day",0)) > 0):
+		if str(p.get("npc_category",""))!="ATHLETE" and pro_age_eligible(p,day) and LinkConnections.npc_pro_linkable(p) and not used.has(p["id"]) and not _ac_excluded(p) and (int(p["elo"]) >= 1400 or int(p.get("career_life",{}).get("released_day",0)) > 0):
 			pool.append(p)
 	pool.sort_custom(func(a: Dictionary,b: Dictionary): return float(a["skill"]) > float(b["skill"]))
 	return pool
 
 static func _find_candidate(pool: Array, role: String, tier: int, minimum: float, c: Dictionary = {},reports: Dictionary={}) -> Dictionary:
+	var day:=int(c.get("day",1))
 	var best: Dictionary = {}
 	var score := minimum
 	for p in pool:
-		if Special.is_identity(str(p.get("id",""))) or (p.has("pro_retired_day_v1") or not LinkConnections.npc_pro_linkable(p)) or Injuries.blocked(p,int(c.get("day",1))) or not ClubRoles.qualified(p,role) or float(p["skill"]) < [45.0,60.0,72.0][tier] or int(p.get("elo",0)) < [1400,1750,2100][tier]:
+		if Special.is_identity(str(p.get("id",""))) or (not pro_age_eligible(p,day) or not LinkConnections.npc_pro_linkable(p)) or Injuries.blocked(p,int(c.get("day",1))) or not ClubRoles.qualified(p,role) or float(p["skill"]) < [45.0,60.0,72.0][tier] or int(p.get("elo",0)) < [1400,1750,2100][tier]:
 			continue
 		var rating := Roles.skill(p,role)*0.8+float(p["skill"])*0.2+Respect.selection_bonus(Respect.score(c,p,0))
 		# Scouting cannot turn a below-threshold applicant into an upgrade.
@@ -597,6 +609,7 @@ static func _find_candidate(pool: Array, role: String, tier: int, minimum: float
 # A normal paid move requires a meaningful spell at the current club.
 # Renewals do not reset this clock. Legacy saves use the existing joined date.
 static func transfer_eligible(p: Dictionary, deal: Dictionary, day: int, tier: int) -> bool:
+	if not pro_age_eligible(p,day): return false
 	var life: Dictionary = p.get("career_life",{})
 	var joined := int(deal.get("signed_day",life.get("joined",day)))
 	return day-joined >= CONTRACT_DAYS[clampi(tier,0,2)]
@@ -754,7 +767,7 @@ static func _market_day(c: Dictionary, day: int, index: Dictionary, tree: SceneT
 				if same_role < 2:
 					continue
 				var p: Dictionary = index.get(str(d["id"]),{})
-				if Special.is_identity(str(d.get("id",""))) or (p.has("pro_retired_day_v1") or not LinkConnections.npc_pro_linkable(p)) or c.get("tournaments",{}).get("pending_people",{}).has(str(d["id"])) or moved_today.has(str(d["id"])) or not transfer_eligible(p,d,day,int(seller["tier"])):
+				if Special.is_identity(str(d.get("id",""))) or (not pro_age_eligible(p,day) or not LinkConnections.npc_pro_linkable(p)) or c.get("tournaments",{}).get("pending_people",{}).has(str(d["id"])) or moved_today.has(str(d["id"])) or not transfer_eligible(p,d,day,int(seller["tier"])):
 					continue
 				var value := _npc_score(p,d,c)
 				var local_best := 0.0
@@ -803,7 +816,7 @@ static func replace_retiree(c: Dictionary, id: String, day: int, reason: String 
 	var candidate: Dictionary = {}
 	var best := -1.0
 	for p in c.get("faceit_players", []):
-		if used.has(p["id"]) or _ac_excluded(p) or Injuries.blocked(p,day) or (p.has("pro_retired_day_v1") or not LinkConnections.npc_pro_linkable(p)) or p.has("retired_day") or str(p.get("npc_category",""))=="ATHLETE" or int(p.get("development", {}).get("age", 25)) >= 35:
+		if used.has(p["id"]) or _ac_excluded(p) or Injuries.blocked(p,day) or (not pro_age_eligible(p,day) or not LinkConnections.npc_pro_linkable(p)) or p.has("retired_day") or str(p.get("npc_category",""))=="ATHLETE" or int(p.get("development", {}).get("age", 25)) >= 35:
 			continue
 		if Special.is_identity(str(p.get("id",""))) and not Special.accepts_team_offer(p,day,tag):
 			continue
@@ -818,7 +831,7 @@ static func replace_retiree(c: Dictionary, id: String, day: int, reason: String 
 			best = score
 			candidate = p
 	if candidate.is_empty():
-		if roster.size() <= 5:
+		if roster.size() <= 5 and reason!="AGE_LIMIT":
 			return false
 		roster.remove_at(position)
 	else:
@@ -833,7 +846,7 @@ static func replace_retiree(c: Dictionary, id: String, day: int, reason: String 
 # A club funds at most one youth course at a time. This does not sign a
 # player, reserve their time, block other offers or grant promotion.
 static func _academy_eligible(p: Dictionary,day: int) -> bool:
-	return Academy.available(p,day) and not _ac_excluded(p) and not Special.is_identity(str(p["id"])) and str(p.get("npc_category",""))!="ATHLETE" and not p.has("pro_retired_day_v1") and LinkConnections.npc_pro_linkable(p) and not Injuries.blocked(p,day) and Academy.willing(p,day)
+	return Academy.available(p,day) and not _ac_excluded(p) and not Special.is_identity(str(p["id"])) and str(p.get("npc_category",""))!="ATHLETE" and pro_age_eligible(p,day) and LinkConnections.npc_pro_linkable(p) and not Injuries.blocked(p,day) and Academy.willing(p,day)
 
 static func _academy_review(c: Dictionary,s: Dictionary,index: Dictionary,day: int,tree: SceneTree=null) -> void:
 	if day<=int(s.get("academy_review_day",0)): return

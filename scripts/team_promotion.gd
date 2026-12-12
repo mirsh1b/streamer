@@ -82,7 +82,7 @@ static func group(c: Dictionary,key: String,day: int) -> Dictionary:
 			if not human or Injuries.blocked(c,day) or Moderation.banned(c,id,day): return {}
 			continue
 		var p:=A.owner(c,id)
-		if not LinkConnections.npc_pro_linkable(p) or Injuries.blocked(p,day) or Moderation.banned(c,id,day) or market._ac_excluded(p): return {}
+		if not market.pro_age_eligible(p,day) or not LinkConnections.npc_pro_linkable(p) or Injuries.blocked(p,day) or Moderation.banned(c,id,day) or market._ac_excluded(p): return {}
 		var life: Dictionary=p.get("career_life",{})
 		if not str(life.get("club","")).is_empty() or str(life.get("mix",""))!=("" if human else key): return {}
 		if int(p.get("elo",0))<1400 or float(p.get("skill",0))<45.0: return {}
@@ -124,7 +124,7 @@ static func club_plan(c: Dictionary,g: Dictionary,tag: String,decision: int) -> 
 	var wage:=0
 	for role in g["roles"]:
 		var p:=A.owner(c,str(g["roles"][role]))
-		if p.is_empty(): return {}
+		if not market.pro_age_eligible(p,decision): return {}
 		var best: Dictionary={}
 		for d in b["roster"]:
 			if d["role"]!=role or int(d["end"])>decision: continue
@@ -196,6 +196,7 @@ static func commit_group(c: Dictionary,proposal: Dictionary,day: int) -> bool:
 		if not str(d["id"]) in current["slots"].values(): new_roster.append(d)
 	for d in proposal["replacements"]:
 		var next: Dictionary=d.duplicate(true)
+		if not market.pro_age_eligible(A.owner(c,str(next.get("id",""))),day): return false
 		next["signed_day"]=day
 		next["end"]=day+int(market.CONTRACT_DAYS[0])
 		new_roster.append(next)

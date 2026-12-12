@@ -130,14 +130,14 @@ static func ensure(c: Dictionary) -> Dictionary:
 					if row["roster"].is_empty():
 						for nickname in club["players"]:
 							var candidate: Dictionary = handle_index.get(str(nickname),{})
-							if not candidate.is_empty() and not claimed.has(candidate["id"]):
+							if not candidate.is_empty() and not claimed.has(candidate["id"]) and Market.pro_age_eligible(candidate,day):
 								row["roster"].append(candidate["id"])
 								claimed[candidate["id"]] = true
 								candidate["career_life"]["club"] = tag
 					while row["roster"].size()<5:
 						var chosen := ""
 						for member in available:
-							if not Special.is_identity(str(member)) and not claimed.has(member) and (chosen.is_empty() or int(available[member]["elo"])>int(available[chosen]["elo"])):
+							if not Special.is_identity(str(member)) and not claimed.has(member) and Market.pro_age_eligible(available[member],day) and (chosen.is_empty() or int(available[member]["elo"])>int(available[chosen]["elo"])):
 								chosen = str(member)
 						if chosen.is_empty():
 							break
@@ -160,7 +160,7 @@ static func ensure(c: Dictionary) -> Dictionary:
 		_init_player(p, day)
 		by_name[str(p.get("public_handle",p["name"]))] = p
 	var assigned := {}
-	var backups: Array = by_id.values().filter(func(p: Dictionary) -> bool: return not Special.is_identity(str(p["id"])) and not reserved.has(str(p.get("public_handle",p["name"]))))
+	var backups: Array = by_id.values().filter(func(p: Dictionary) -> bool: return not Special.is_identity(str(p["id"])) and Market.pro_age_eligible(p,day) and not reserved.has(str(p.get("public_handle",p["name"]))))
 	backups.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["elo"]) > int(b["elo"]) if int(a["elo"]) != int(b["elo"]) else str(a["id"]) < str(b["id"]))
 	for division in Data.scene_rosters():
 		for club in division["teams"]:
@@ -168,7 +168,7 @@ static func ensure(c: Dictionary) -> Dictionary:
 			var roster: Array = []
 			for nickname in club["players"]:
 				var p: Dictionary = by_name.get(str(nickname), {})
-				if p.is_empty() or assigned.has(str(p["id"])):
+				if p.is_empty() or assigned.has(str(p["id"])) or not Market.pro_age_eligible(p,day):
 					if backups.is_empty():
 						continue
 					p = backups.pop_front()
@@ -871,6 +871,8 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 	Market.state(c)
 	if day <= int(s["last_day"]):
 		return
+	# Check birthdays before any club lineups, team training or wages.
+	Generations.enforce_pro_age_limit(c,day)
 	if clocked:
 		s["personal_clock_day"]=day
 		s["sleep_slots"]={}

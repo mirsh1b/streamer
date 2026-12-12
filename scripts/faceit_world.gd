@@ -267,6 +267,9 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable(), ge
 			career["casual_retirement_migration_v2"]=true
 			career["casual_retirement_migration_v3"]=true
 
+		if not bool(career.get("pro_age_limit_v1",false)):
+			Generations.enforce_pro_age_limit(career,int(career.get("day",1)))
+			career["pro_age_limit_v1"]=true
 		AntiCheat.initialize(career)
 		_migrate_npc_sleep(career)
 		if not bool(career.get("chronicle_v1",false)):
@@ -392,7 +395,8 @@ static func ensure_world(career: Dictionary, progress: Callable = Callable(), ge
 	LinkConnections.sync_pro_connections(career)
 	career["casual_retirement_migration_v2"]=true
 	career["casual_retirement_migration_v3"]=true
-
+	Generations.enforce_pro_age_limit(career,int(career.get("day",1)))
+	career["pro_age_limit_v1"]=true
 	AntiCheat.initialize(career)
 
 # Backfill metadata for media NPCs saved before performer schedules were persisted.
