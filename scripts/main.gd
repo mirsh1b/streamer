@@ -243,6 +243,7 @@ var calendar_strain_meter: VBoxContainer
 var faceit_strain_meter: VBoxContainer
 var calendar_recovery_label: Label
 var calendar_counts_label: Label
+var calendar_dashboard: Dictionary = {}
 var calendar_week_offset := 0
 var planner_day := 1
 var planner_days := 0
@@ -4902,29 +4903,8 @@ func _refresh_clock() -> void:
 		var exit_locked := navigation_locked or clock_step_active or closing_career
 		if is_instance_valid(return_button) and return_button.disabled!=exit_locked:
 			return_button.disabled=exit_locked
-	if is_instance_valid(calendar_status_label):
-		var calendar_status_label_caption: String = Calendar.display_stamp(career,ui_language) + "  ·  " + _t("ENERGY") + " %d / 100" % int(s["energy"])
-		if calendar_status_label.text!=calendar_status_label_caption: calendar_status_label.text=calendar_status_label_caption
-	if is_instance_valid(calendar_progress_label):
-		var calendar_progress_label_caption: String = _t(activity_name) + "  ·  %d%%" % activity_progress if activity_busy else (_faceit_busy_status() if match_busy else (_t("TIME RUNNING") if clock_running else _t("TIME PAUSED")))
-		if calendar_progress_label.text!=calendar_progress_label_caption: calendar_progress_label.text=calendar_progress_label_caption
-	if is_instance_valid(calendar_energy_bar):
-		var calendar_energy_bar_value: float = float(s["energy"])
-		if calendar_energy_bar.value!=calendar_energy_bar_value: calendar_energy_bar.value=calendar_energy_bar_value
-	if is_instance_valid(calendar_condition_label):
-		var condition := Form.ensure(career)
-		var calendar_condition_label_caption: String = _t("FORM %.0f · FATIGUE %.0f · CONFIDENCE %.0f") % [condition["form"],condition["fatigue"],condition["confidence"]]
-		if calendar_condition_label.text!=calendar_condition_label_caption: calendar_condition_label.text=calendar_condition_label_caption
-		if is_instance_valid(calendar_fatigue_bar):
-			var calendar_fatigue_bar_value: float = float(condition["fatigue"])
-			if calendar_fatigue_bar.value!=calendar_fatigue_bar_value: calendar_fatigue_bar.value=calendar_fatigue_bar_value
+	_refresh_calendar_dashboard(s,morning_start_stamp<0)
 	_refresh_strain_meters()
-	if is_instance_valid(calendar_recovery_label):
-		var calendar_recovery_label_caption: String = "%s · %s %d · %s %s" % [_t(Calendar.fatigue_label(career)),_t("MATCHES WITHOUT BREAK"),int(s["matches_since_break"]),_t("LAST SLEEP"),Calendar.clock_text(int(s["last_sleep_minutes"]))]
-		if calendar_recovery_label.text!=calendar_recovery_label_caption: calendar_recovery_label.text=calendar_recovery_label_caption
-	if is_instance_valid(calendar_counts_label):
-		var calendar_counts_label_caption: String = "%s %d / %d · %s %d" % [_t("TRAINING"),int(s["training"]),Calendar.MAX_TRAINING,_t("MATCHES"),int(s["matches"])]
-		if calendar_counts_label.text!=calendar_counts_label_caption: calendar_counts_label.text=calendar_counts_label_caption
 	if active_page=="CS_UPDATES" and int(get_meta("cs_updates_day",-1))!=int(career.get("day",1)):
 		set_meta("cs_updates_day",int(career.get("day",1)))
 		_refresh_cs_updates.call_deferred()
@@ -4970,26 +4950,8 @@ func _refresh_sleep_progress_ui() -> void:
 	else:
 		var minute := int(s["minute"])
 		_refresh_global_time_status(minute,_playing_room(),minute>=Calendar.NIGHT or minute<Calendar.MORNING)
-	if is_instance_valid(calendar_progress_label):
-		var calendar_progress_label_caption: String = _t(activity_name) + "  ·  %d%%" % activity_progress if activity_busy else (_faceit_busy_status() if match_busy else (_t("TIME RUNNING") if clock_running else _t("TIME PAUSED")))
-		if calendar_progress_label.text!=calendar_progress_label_caption: calendar_progress_label.text=calendar_progress_label_caption
-	if is_instance_valid(calendar_energy_bar):
-		var calendar_energy_bar_value: float = float(s["energy"])
-		if calendar_energy_bar.value!=calendar_energy_bar_value: calendar_energy_bar.value=calendar_energy_bar_value
-	if is_instance_valid(calendar_condition_label):
-		var condition := Form.ensure(career)
-		var calendar_condition_label_caption: String = _t("FORM %.0f · FATIGUE %.0f · CONFIDENCE %.0f") % [condition["form"],condition["fatigue"],condition["confidence"]]
-		if calendar_condition_label.text!=calendar_condition_label_caption: calendar_condition_label.text=calendar_condition_label_caption
-		if is_instance_valid(calendar_fatigue_bar):
-			var calendar_fatigue_bar_value: float = float(condition["fatigue"])
-			if calendar_fatigue_bar.value!=calendar_fatigue_bar_value: calendar_fatigue_bar.value=calendar_fatigue_bar_value
+	_refresh_calendar_dashboard(s,morning_start_stamp<0)
 	_refresh_strain_meters()
-	if is_instance_valid(calendar_recovery_label):
-		var calendar_recovery_label_caption: String = "%s · %s %d · %s %s" % [_t(Calendar.fatigue_label(career)),_t("MATCHES WITHOUT BREAK"),int(s["matches_since_break"]),_t("LAST SLEEP"),Calendar.clock_text(int(s["last_sleep_minutes"]))]
-		if calendar_recovery_label.text!=calendar_recovery_label_caption: calendar_recovery_label.text=calendar_recovery_label_caption
-	if is_instance_valid(calendar_counts_label):
-		var calendar_counts_label_caption: String = "%s %d / %d · %s %d" % [_t("TRAINING"),int(s["training"]),Calendar.MAX_TRAINING,_t("MATCHES"),int(s["matches"])]
-		if calendar_counts_label.text!=calendar_counts_label_caption: calendar_counts_label.text=calendar_counts_label_caption
 	if active_page=="CS_UPDATES" and int(get_meta("cs_updates_day",-1))!=int(career.get("day",1)):
 		set_meta("cs_updates_day",int(career.get("day",1)))
 		_refresh_cs_updates.call_deferred()
@@ -6180,7 +6142,7 @@ func _draw_morning_clock(force: bool = false) -> void:
 	var minute := posmod(shown,1440)
 	_refresh_global_time_status(minute,false,minute>=Calendar.NIGHT or minute<Calendar.MORNING,day)
 	if is_instance_valid(calendar_status_label):
-		calendar_status_label.text=Calendar.display_date(day,ui_language)+"  "+Calendar.clock_text(minute)+"  ·  "+_t("ENERGY")+" %d / 100"%int(career.get("calendar",{}).get("energy",100))
+		calendar_status_label.text=Calendar.display_date(day,ui_language)+"  ·  "+Calendar.clock_text(minute)
 	if is_instance_valid(calendar_progress_label):
 		calendar_progress_label.text=_t(activity_name)+"  ·  %d%%"%activity_progress
 
@@ -6566,6 +6528,190 @@ func _build_calendar_month(week_page: Control) -> void:
 		rows.append({"day":day,"number":int(Calendar.Dates.date(day)["day"]),"weekday":Calendar.Dates.weekday(day),"short":Calendar.weekday_text(day,ui_language),"date":Calendar.display_date(day,ui_language),"events":events,"details":details,"matches":int(scheduled.get("matches",0)),"training":scheduled.get("training",[]).size(),"dm":int(scheduled.get("dm_minutes",0)),"aim":int(scheduled.get("aim_duels",0)),"workload":estimate,"draft":day>=today and planner_drafts.has(str(day))})
 	MonthUI.build(week_page,Calendar.Dates.month_title(today,ui_language),ui_language=="ru",today,planner_day,rows,match_busy or activity_busy or planner_running,CyberDesign.width(self),Callable(self,"_select_planner_day"))
 
+# Today dashboard. Pure presentation; calendar and Form remain authoritative.
+func _calendar_dashboard_skin(fill: Color, edge: Color, pad: int = 0, radius: int = 7) -> StyleBoxFlat:
+	var skin := StyleBoxFlat.new()
+	skin.bg_color=fill
+	skin.border_color=edge
+	skin.set_border_width_all(1)
+	skin.set_corner_radius_all(radius)
+	skin.set_content_margin_all(pad)
+	return skin
+
+func _calendar_dashboard_card(parent: Control, fill: Color, edge: Color, min_width: float = 0.0) -> VBoxContainer:
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	panel.custom_minimum_size.x=min_width
+	panel.add_theme_stylebox_override("panel",_calendar_dashboard_skin(fill,edge,12))
+	parent.add_child(panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation",7)
+	panel.add_child(column)
+	return column
+
+func _calendar_dashboard_text(parent: Control, caption: String, size: int, ink: Color, strong: bool = false) -> Label:
+	var label := _label(caption,size,ink,strong)
+	label.add_theme_font_size_override("font_size",size)
+	label.add_theme_color_override("font_color",ink)
+	label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	parent.add_child(label)
+	return label
+
+func _calendar_dashboard_flow(parent: Control) -> HFlowContainer:
+	var flow := HFlowContainer.new()
+	flow.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	flow.add_theme_constant_override("h_separation",9)
+	flow.add_theme_constant_override("v_separation",9)
+	parent.add_child(flow)
+	return flow
+
+func _calendar_dashboard_bar(parent: Control, ink: Color) -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.max_value=100.0
+	bar.show_percentage=false
+	bar.custom_minimum_size.y=12
+	bar.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	bar.add_theme_stylebox_override("background",_calendar_dashboard_skin(Color("#101c2c"),Color("#253b53"),0,6))
+	bar.add_theme_stylebox_override("fill",_calendar_dashboard_skin(ink,ink.lightened(0.12),0,6))
+	parent.add_child(bar)
+	return bar
+
+func _calendar_dashboard_metric(parent: Control, key: String, caption: String, ink: Color = Color("#e8f1ff")) -> void:
+	var tile := _calendar_dashboard_card(parent,Color("#142235"),Color("#2a405a"),128)
+	_calendar_dashboard_text(tile,caption,12,Color("#a3b8d2"))
+	calendar_dashboard[key]=_calendar_dashboard_text(tile,"—",21,ink,true)
+
+func _calendar_dashboard_condition(parent: Control, key: String, caption: String, ink: Color) -> ProgressBar:
+	var heading := HBoxContainer.new()
+	heading.add_theme_constant_override("separation",8)
+	parent.add_child(heading)
+	var title := _calendar_dashboard_text(heading,caption,14,Color("#dbe8f8"),true)
+	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	calendar_dashboard[key]=_calendar_dashboard_text(heading,"—",18,ink,true)
+	var bar := _calendar_dashboard_bar(parent,ink)
+	calendar_dashboard[key+"_bar"]=bar
+	return bar
+
+func _calendar_dashboard_action(parent: Control, caption: String, callback: Callable, primary: bool, node_name: String, disabled: bool) -> Button:
+	var button := _button(caption,callback,false)
+	button.name=node_name
+	button.custom_minimum_size=Vector2(170,48)
+	button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	button.add_theme_font_size_override("font_size",14)
+	var accent := Color("#ff8a40")
+	var fill := Color("#b94c12") if primary else Color("#1c3049")
+	var edge := accent if primary else Color("#466587")
+	button.add_theme_stylebox_override("normal",_calendar_dashboard_skin(fill,edge,10))
+	button.add_theme_stylebox_override("hover",_calendar_dashboard_skin(fill.lightened(0.15),accent if primary else Color("#87b8ef"),10))
+	button.add_theme_stylebox_override("pressed",_calendar_dashboard_skin(fill.darkened(0.2),edge,10))
+	button.add_theme_stylebox_override("disabled",_calendar_dashboard_skin(Color("#172334"),Color("#2b3d51"),10))
+	var focus := _calendar_dashboard_skin(Color.TRANSPARENT,Color("#a6cfff"),0)
+	focus.draw_center=false
+	focus.set_border_width_all(2)
+	button.add_theme_stylebox_override("focus",focus)
+	for state in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
+		button.add_theme_color_override(state,Color("#f5f8ff"))
+	button.add_theme_color_override("font_disabled_color",Color("#778ba5"))
+	button.disabled=disabled
+	parent.add_child(button)
+	return button
+
+func _build_calendar_dashboard(parent: Control, s: Dictionary) -> void:
+	calendar_dashboard.clear()
+	var ru: bool=ui_language=="ru"
+	var root := VBoxContainer.new()
+	root.name="CalendarTodayDashboard"
+	root.add_theme_constant_override("separation",10)
+	parent.add_child(root)
+	calendar_dashboard["root"]=root
+	var top := _calendar_dashboard_flow(root)
+	var date := _calendar_dashboard_card(top,Color("#172940"),Color("#375473"),278)
+	_calendar_dashboard_text(date,"СЕГОДНЯ" if ru else "TODAY",13,Color("#9ebddd"),true)
+	calendar_status_label=_calendar_dashboard_text(date,"",25,Color("#f0f5ff"),true)
+	calendar_progress_label=_calendar_dashboard_text(date,"",13,Color("#a9c7e9"),true)
+	var energy := _calendar_dashboard_card(top,Color("#142b45"),Color("#3a79ad"),278)
+	_calendar_dashboard_text(energy,"ЭНЕРГИЯ" if ru else "ENERGY",13,Color("#9acaff"),true)
+	calendar_dashboard["energy"]=_calendar_dashboard_text(energy,"",28,Color("#eaf5ff"),true)
+	calendar_energy_bar=_calendar_dashboard_bar(energy,Color("#50b7f5"))
+	var body := _calendar_dashboard_flow(root)
+	var physical := _calendar_dashboard_card(body,Color("#142235"),Color("#2d435f"),278)
+	calendar_condition_label=_calendar_dashboard_text(physical,"ФОРМА И СОСТОЯНИЕ" if ru else "FORM & CONDITION",16,Color("#e8f1ff"),true)
+	calendar_condition_label.name="CalendarCondition"
+	_calendar_dashboard_condition(physical,"form","Форма" if ru else "Form",Color("#82c5ff"))
+	calendar_fatigue_bar=_calendar_dashboard_condition(physical,"fatigue","Усталость" if ru else "Fatigue",Color("#f27c83"))
+	_calendar_dashboard_condition(physical,"confidence","Уверенность" if ru else "Confidence",Color("#ac9af4"))
+	var recovery := VBoxContainer.new()
+	recovery.custom_minimum_size.x=278
+	recovery.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	recovery.add_theme_constant_override("separation",9)
+	body.add_child(recovery)
+	var warning := _calendar_dashboard_card(recovery,Color("#252334"),Color("#75505a"))
+	calendar_dashboard["strain_panel"]=warning.get_parent()
+	_calendar_dashboard_text(warning,"НАКОПЛЕННАЯ НАГРУЗКА" if ru else "ACCUMULATED LOAD",13,Color("#c1cee0"),true)
+	calendar_strain_meter=RecoveryMeter.build(self,warning,Form.ensure(career),true)
+	calendar_strain_meter.name="CalendarStrain"
+	var strain_bar := calendar_strain_meter.get_node("StrainBar") as ProgressBar
+	strain_bar.custom_minimum_size.y=12
+	var strain_reading := calendar_strain_meter.get_node("StrainReading") as Label
+	strain_reading.add_theme_font_size_override("font_size",17)
+	var effects := _calendar_dashboard_flow(recovery)
+	_calendar_dashboard_metric(effects,"penalty","Штраф к OVR" if ru else "OVR penalty",Color("#f27c83"))
+	_calendar_dashboard_metric(effects,"floor","Минимум усталости" if ru else "Fatigue floor")
+	_calendar_dashboard_metric(effects,"state","Состояние" if ru else "Condition")
+	var daily := _calendar_dashboard_flow(root)
+	_calendar_dashboard_metric(daily,"streak","Матчи без перерыва" if ru else "Matches without break")
+	_calendar_dashboard_metric(daily,"sleep","Последний сон" if ru else "Last sleep")
+	_calendar_dashboard_metric(daily,"training","Тренировки" if ru else "Training")
+	_calendar_dashboard_metric(daily,"matches","Матчи" if ru else "Matches")
+	var actions := _calendar_dashboard_card(root,Color("#101e30"),Color("#2b405b"))
+	_calendar_dashboard_text(actions,"ДЕЙСТВИЯ" if ru else "QUICK ACTIONS",13,Color("#a5bdd9"),true)
+	var controls := _calendar_dashboard_flow(actions)
+	var busy := activity_busy or match_busy or planner_running
+	var rest := _calendar_dashboard_action(controls,"REST",Callable(self,"_calendar_rest"),false,"CalendarRest",busy or not Calendar.reason(career,"REST").is_empty())
+	var rest_reason := Calendar.reason(career,"REST")
+	rest.tooltip_text=_t(rest_reason) if not rest_reason.is_empty() else rest.text
+	_calendar_dashboard_action(controls,"END DAY / SLEEP",Callable(self,"_calendar_sleep"),true,"CalendarSleep",busy)
+	_calendar_dashboard_action(controls,"TRAINING",Callable(self,"_open_career_page").bind("TRAINING"),false,"CalendarOpenTraining",busy)
+	_calendar_dashboard_action(controls,"FACEIT",Callable(self,"_open_career_page").bind("FACEIT"),false,"CalendarOpenFaceit",busy)
+	_refresh_calendar_dashboard(s,morning_start_stamp<0)
+
+func _calendar_dashboard_value(key: String, caption: String) -> void:
+	var label := calendar_dashboard.get(key) as Label
+	if is_instance_valid(label) and label.text!=caption: label.text=caption
+
+func _refresh_calendar_dashboard(s: Dictionary, settled_date: bool = true) -> void:
+	var root := calendar_dashboard.get("root") as Control
+	if not is_instance_valid(root) or root.is_queued_for_deletion(): return
+	if settled_date and is_instance_valid(calendar_status_label):
+		var stamp := Calendar.display_stamp(career,ui_language)
+		if calendar_status_label.text!=stamp: calendar_status_label.text=stamp
+	if is_instance_valid(calendar_progress_label):
+		var caption := _t(activity_name)+"  ·  %d%%"%activity_progress if activity_busy else (_faceit_busy_status() if match_busy else _t("TIME RUNNING" if clock_running else "TIME PAUSED"))
+		if calendar_progress_label.text!=caption: calendar_progress_label.text=caption
+	_calendar_dashboard_value("energy","%d / 100"%int(s["energy"]))
+	if is_instance_valid(calendar_energy_bar) and calendar_energy_bar.value!=float(s["energy"]):
+		calendar_energy_bar.value=float(s["energy"])
+	var condition := Form.ensure(career)
+	for key in ["form","fatigue","confidence"]:
+		var value := float(condition.get(key,0.0))
+		_calendar_dashboard_value(key,"%.0f"%value)
+		var bar := calendar_dashboard.get(key+"_bar") as ProgressBar
+		if is_instance_valid(bar) and bar.value!=value: bar.value=value
+	var strain := Form.strain(condition)
+	_calendar_dashboard_value("penalty","−%.1f"%(strain*0.10))
+	_calendar_dashboard_value("floor","%.1f%%"%Form.minimum_fatigue(strain))
+	_calendar_dashboard_value("state",_t(Calendar.fatigue_label(career)))
+	_calendar_dashboard_value("streak",str(int(s["matches_since_break"])))
+	_calendar_dashboard_value("sleep",Calendar.clock_text(int(s["last_sleep_minutes"])))
+	_calendar_dashboard_value("training","%d / %d"%[int(s["training"]),Calendar.MAX_TRAINING])
+	_calendar_dashboard_value("matches",str(int(s["matches"])))
+	var panel := calendar_dashboard.get("strain_panel") as PanelContainer
+	if is_instance_valid(panel):
+		var ink := RecoveryMeter.tint(strain)
+		if panel.get_meta("calendar_strain_tint",Color.TRANSPARENT)!=ink:
+			panel.set_meta("calendar_strain_tint",ink)
+			panel.add_theme_stylebox_override("panel",_calendar_dashboard_skin(Color("#142235").lerp(ink,0.13),Color("#35465d").lerp(ink,0.65),12))
+
 func _build_calendar() -> void:
 	planner_day = clampi(planner_day,int(career["day"]),Calendar.Dates.month_bounds(int(career["day"])).y)
 	_add_page_header("CAREER / CALENDAR", "Your schedule", "One activity at a time. Training, matches and rest use game time. Club fixtures run at 18:00.")
@@ -6589,45 +6735,8 @@ func _build_calendar() -> void:
 	planning.add_child(planner_column)
 	PlannerUI.build(self,planner_column)
 	var s := Calendar.state(career)
-	var summary := _card(today_page, "TODAY", "", 0)
-	calendar_status_label = _label("", 21, ACCENT, true)
-	summary.add_child(calendar_status_label)
-	calendar_progress_label = _label("", 14, TEXT, true)
-	summary.add_child(calendar_progress_label)
-	calendar_energy_bar = _progress(float(s["energy"]), ACCENT)
-	summary.add_child(calendar_energy_bar)
-	var condition := Form.ensure(career)
-	calendar_condition_label = _label("",12,MUTED,true)
-	calendar_condition_label.name = "CalendarCondition"
-	calendar_condition_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	summary.add_child(calendar_condition_label)
-	calendar_fatigue_bar = _progress(float(condition["fatigue"]),RED)
-	summary.add_child(calendar_fatigue_bar)
-	calendar_strain_meter=RecoveryMeter.build(self,summary,condition)
-	calendar_strain_meter.name="CalendarStrain"
-	calendar_recovery_label = _label("",12,MUTED,true)
-	calendar_recovery_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	summary.add_child(calendar_recovery_label)
-	calendar_counts_label = _label("",13,MUTED,true)
-	calendar_counts_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	summary.add_child(calendar_counts_label)
+	_build_calendar_dashboard(today_page,s)
 	_refresh_clock()
-	var controls := HFlowContainer.new()
-	summary.add_child(controls)
-	var rest := _button("REST", Callable(self, "_calendar_rest"), false)
-	rest.disabled = activity_busy or match_busy or not Calendar.reason(career, "REST").is_empty()
-	controls.add_child(rest)
-	var sleep := _button("END DAY / SLEEP", Callable(self, "_calendar_sleep"), false)
-	sleep.disabled = activity_busy or match_busy
-	controls.add_child(sleep)
-	var calendar_training := _button("TRAINING", Callable(self, "_open_career_page").bind("TRAINING"), false)
-	calendar_training.name = "CalendarOpenTraining"
-	calendar_training.disabled = match_busy or activity_busy
-	controls.add_child(calendar_training)
-	var calendar_faceit := _button("FACEIT", Callable(self, "_open_career_page").bind("FACEIT"), false)
-	calendar_faceit.name = "CalendarOpenFaceit"
-	calendar_faceit.disabled = match_busy or activity_busy
-	controls.add_child(calendar_faceit)
 	_build_calendar_month(week_page)
 	var log := _card(history_page, "ACTIVITY HISTORY", "", 0)
 	if s["history"].is_empty():
