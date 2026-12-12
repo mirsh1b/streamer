@@ -180,11 +180,7 @@ static func action(button: Button, primary: bool, color: Color = CYAN,page: Stri
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 static func width(ui) -> float:
-	var viewport_width: float = ui.get_viewport_rect().size.x
-	var viewport_available := maxf(320.0, viewport_width - 225.0)
-	if is_instance_valid(ui.page_scroll) and ui.page_scroll.size.x > 100.0:
-		return minf(viewport_available, float(ui.page_scroll.size.x) - 30.0)
-	return viewport_available
+	return BaseUI.workspace_size(ui).x
 
 static func row(parent: Control, horizontal: bool, gap: int = 8) -> BoxContainer:
 	var box: BoxContainer = HBoxContainer.new() if horizontal else VBoxContainer.new()

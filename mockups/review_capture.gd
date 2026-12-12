@@ -73,7 +73,9 @@ func _capture() -> void:
 		push_error("UI_REVIEW: не удалось сохранить PNG")
 		_finish(false)
 		return
-	var window_size:=get_window().size
+	var window:=get_window()
+	var window_size:=window.size
+	var logical_size:=get_viewport().get_visible_rect().size
 	var metadata: Dictionary={
 		"format":"next-round-native-review-v1",
 		"source":"Godot ViewportTexture",
@@ -82,6 +84,9 @@ func _capture() -> void:
 		"revision_supplied":_revision,
 		"engine":Engine.get_version_info(),
 		"window_size":[window_size.x,window_size.y],
+		"content_scale_factor":window.content_scale_factor,
+		"content_scale_size":[window.content_scale_size.x,window.content_scale_size.y],
+		"logical_viewport_size":[logical_size.x,logical_size.y],
 		"image_size":[image.get_width(),image.get_height()],
 		"image_file":png.get_file(),
 		"image_sha256":FileAccess.get_sha256(png),

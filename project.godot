@@ -23,13 +23,15 @@ PlaytimeTracker="*res://scripts/playtime_tracker.gd"
 PerformanceOverlay="*res://scripts/performance_overlay.gd"
 
 [display]
-window/size/viewport_width=1600
-window/size/viewport_height=900
+; Native UI baseline: former 1600x900 / 0.75, now one 100% coordinate system.
+window/size/viewport_width=2133
+window/size/viewport_height=1200
 window/size/window_width_override=1280
 window/size/window_height_override=720
 window/size/mode=2
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
+window/stretch/scale=1.0
 
 [gui]
 theme/custom="res://themes/navy_fallback.tres"

@@ -30,8 +30,8 @@ const SECONDARY := [
 ]
 
 
-# The approval scene uses 100% content scale; the live browser uses 75%.
-# Compensate locally in logical units, constrained by the real scroll area.
+# The approved start page has a deliberately larger card typography.
+# This is a local layout density, NOT compensation for the window UI scale.
 static func _density(parent: Control) -> float:
 	var node: Node=parent
 	while node!=null:
@@ -349,6 +349,26 @@ static func _media(parent: Control,width: float,ru: bool) -> void:
 	locked.add_theme_font_size_override("font_size",_px(parent,13))
 	row.add_child(locked)
 
+# One layout calculation drives both construction and resize invalidation.
+# Keep the approved larger-card proportions at Full HD independently of the
+# window scale; quantize small changes so dragging a window does not thrash.
+static func layout_spec(ui) -> Dictionary:
+	var available := UI.workspace_size(ui,Vector2(40,150))
+	var density := clampf(minf(4.0/3.0,minf(available.x/1450.0,available.y/720.0)),1.0,4.0/3.0)
+	density=roundf(density*24.0)/24.0
+	var design_width := available.x/density
+	var primary_columns := 5 if design_width>=1300.0 else (3 if design_width>=780.0 else (2 if design_width>=460.0 else 1))
+	var secondary_columns := 4 if design_width>=1100.0 else (2 if design_width>=460.0 else 1)
+	return {"density":density,"width":design_width,"primary":primary_columns,"secondary":secondary_columns}
+
+static func layout_band(ui) -> int:
+	var spec := layout_spec(ui)
+	var width := float(spec.width)
+	var band := 0
+	for boundary in [560.0,760.0,850.0,1100.0]:
+		if width>=boundary: band+=1
+	return roundi(float(spec.density)*24.0)*1000+int(spec.primary)*100+int(spec.secondary)*10+band
+
 static func build(ui, parent: Control) -> void:
 	var ru: bool = ui.ui_language == "ru"
 
@@ -367,23 +387,12 @@ static func build(ui, parent: Control) -> void:
 	root.add_theme_constant_override("separation", 12)
 	parent.add_child(root)
 
-	var viewport_width := float(ui.get_viewport_rect().size.x)
-	var viewport_height := float(ui.get_viewport_rect().size.y)
-	var available_width := viewport_width-40.0
-	var available_height := viewport_height-150.0
-	if is_instance_valid(ui.page_scroll):
-		if ui.page_scroll.size.x>100.0: available_width=ui.page_scroll.size.x-40.0
-		if ui.page_scroll.size.y>100.0: available_height=ui.page_scroll.size.y-24.0
-	available_width=maxf(320.0,available_width)
-	available_height=maxf(360.0,available_height)
-	var content_scale := maxf(0.5,float(ui.get_window().content_scale_factor))
-	var density := clampf(minf(1.0/content_scale,minf(available_width/1450.0,available_height/720.0)),1.0,1.5)
-	root.set_meta("start_page_density",density)
+	var spec := layout_spec(ui)
+	root.set_meta("start_page_density",float(spec.density))
 	root.add_theme_constant_override("separation",_px(root,12))
-	# Breakpoints use the effective design width, not physical monitor pixels.
-	var design_width := available_width/density
-	var primary_columns := 5 if design_width>=1300.0 else (3 if design_width>=780.0 else (2 if design_width>=460.0 else 1))
-	var secondary_columns := 4 if design_width>=1100.0 else (2 if design_width>=460.0 else 1)
+	var design_width := float(spec.width)
+	var primary_columns := int(spec.primary)
+	var secondary_columns := int(spec.secondary)
 	var primary_gap := 12
 	var secondary_gap := 12
 	# Let the grid distribute the real available width. Exact per-column minimums

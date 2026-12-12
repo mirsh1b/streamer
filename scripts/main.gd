@@ -8323,6 +8323,9 @@ func _build_dynamic_career(parent: Control, goal_parent: Control, transfer_paren
 
 
 func _cyber_band() -> int:
+	if active_page=="OVERVIEW":
+		var start_page: Script=load("res://scripts/browser_start_page.gd")
+		return 30000+int(start_page.layout_band(self))
 	if active_page=="INBOX" and is_instance_valid(page_scroll):
 		var mail_width := page_scroll.size.x
 		return 20000+(2 if mail_width>=1400.0 else (1 if mail_width>=1080.0 else 0))*100+floori(page_scroll.size.y/64.0)
