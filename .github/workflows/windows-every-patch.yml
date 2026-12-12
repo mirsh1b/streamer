@@ -13,10 +13,12 @@ on:
       - 'scripts/**'
       - 'tests/**'
       - 'experiments/native_core/**'
+      - 'experiments/cuda_core/**'
       - 'project.godot'
       - 'export_presets.cfg'
       - '.gitattributes'
       - 'tools/build_native_payload.py'
+      - 'tools/package_native_runtime.py'
       - 'tools/run_native_checks.py'
       - 'tools/fetch_skin_art.py'
       - 'tools/import_athlete_portraits.py'
@@ -430,6 +432,53 @@ jobs:
         with:
           path: .godot/native_cuda_cache
           key: nr-cuda-unified-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.GODOT_VERSION }}-${{ hashFiles('experiments/cuda_core/**', 'experiments/native_core/**', 'scripts/match_simulator.gd', 'tools/package_native_runtime.py') }}
+      # Ordinary release candidates must contain both CPU and CUDA. The
+      # driver is only needed by the player, never by the build runner.
+      - name: Restore verified portable CUDA toolkit
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ runner.temp }}/nr-release-cuda-12.8.1
+          key: nr-release-cuda-toolkit-12.8.1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('experiments/cuda_core/install_windows_toolkit.ps1') }}
+      - name: Prepare portable CUDA toolkit and MSVC Ninja
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:RUNNER_TEMP 'nr-release-cuda-12.8.1'
+          $valid = $true
+          foreach ($relative in @('bin/nvcc.exe','include/cuda_runtime.h','lib/x64/cudart_static.lib','nvvm/libdevice/libdevice.10.bc')) {
+            if (!(Test-Path -LiteralPath (Join-Path $root $relative) -PathType Leaf)) { $valid = $false }
+          }
+          if ($valid) {
+            & "$root/bin/nvcc.exe" --version
+            $valid = ($LASTEXITCODE -eq 0)
+          }
+          if (!$valid) {
+            if (Test-Path -LiteralPath $root) {
+              $item = Get-Item -LiteralPath $root -Force
+              if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Unexpected toolkit reparse point' }
+              Remove-Item -LiteralPath $root -Recurse -Force
+            }
+            & ./experiments/cuda_core/install_windows_toolkit.ps1 -Destination $root
+          }
+          "CUDA_PATH=$root" >> $env:GITHUB_ENV
+          "CUDACXX=$root/bin/nvcc.exe" >> $env:GITHUB_ENV
+          "$root/bin" >> $env:GITHUB_PATH
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          if (!(Test-Path -LiteralPath $vswhere)) { throw 'MSVC Build Tools required for unified Windows export' }
+          $vs = (& $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath | Select-Object -First 1)
+          if (!$vs) { throw 'MSVC x64 toolchain unavailable' }
+          Import-Module "$vs/Common7/Tools/Microsoft.VisualStudio.DevShell.dll"
+          Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
+          $cl = (Get-Command cl.exe -ErrorAction Stop).Source
+          $null = Get-Command ninja.exe -ErrorAction Stop
+          $null = Get-Command cmake.exe -ErrorAction Stop
+          foreach ($name in @('PATH','INCLUDE','LIB','LIBPATH','VCToolsInstallDir','WindowsSdkDir','WindowsSDKVersion','VCINSTALLDIR','VSINSTALLDIR','VSCMD_ARG_TGT_ARCH','VSCMD_ARG_HOST_ARCH')) {
+            $value = [Environment]::GetEnvironmentVariable($name)
+            if ($value) { "$name=$value" >> $env:GITHUB_ENV }
+          }
+          "CUDAHOSTCXX=$cl" >> $env:GITHUB_ENV
+          "CXX=$cl" >> $env:GITHUB_ENV
+          "CMAKE_GENERATOR=Ninja" >> $env:GITHUB_ENV
       - name: Restore Godot imported resources
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
@@ -481,7 +530,9 @@ jobs:
           $env:PATH = "$bin;$env:PATH"
           python tools/build_native_payload.py --godot $godot --platform Windows --cxx (Join-Path $bin 'g++.exe') --output .godot/native_cpu_cache
           if ($LASTEXITCODE -ne 0) { throw 'Windows native payload build failed' }
-          python tools/package_native_runtime.py --godot $godot --cpu-payload .godot/native_cpu_cache --output generated/native_runtime --cache .godot/native_cuda_cache
+          Remove-Item Env:CMAKE_GENERATOR_PLATFORM -ErrorAction SilentlyContinue
+          Remove-Item Env:CMAKE_GENERATOR_TOOLSET -ErrorAction SilentlyContinue
+          python tools/package_native_runtime.py --godot $godot --cpu-payload .godot/native_cpu_cache --output generated/native_runtime --cache .godot/native_cuda_cache --require-cuda
           if ($LASTEXITCODE -ne 0) { throw 'Native runtime packaging failed' }
           "Native payload: $([Math]::Round($phase.Elapsed.TotalSeconds,2)) s" | Out-File $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
           $phase.Restart()
@@ -541,7 +592,9 @@ jobs:
               digest = hashlib.file_digest(f, "sha256").hexdigest()
           manifest = {"commit": os.environ["GITHUB_SHA"], "run": int(os.environ["GITHUB_RUN_NUMBER"]), "build_number": int(os.environ["GITHUB_RUN_NUMBER"]), "build_run_id": int(os.environ["GITHUB_RUN_ID"]), "built_at": os.environ["NR_BUILT_AT"], "channel": "patch", "standalone": True, "files": {"NextRound.exe": {"size": exe.stat().st_size, "sha256": digest}}}
           native = json.loads(pathlib.Path("generated/native_runtime/manifest.json").read_text(encoding="utf-8"))
-          manifest["native_cuda"] = bool(native.get("cuda_experimental", False))
+          manifest["native_cuda"] = native.get("cuda_experimental") is True
+          if not manifest["native_cuda"] or not pathlib.Path("generated/native_runtime/round_cpu.bin").is_file():
+              raise SystemExit("Unified release requires CUDA and verified CPU fallback")
           if manifest["native_cuda"]:
               manifest["native_cuda_arch"] = native.get("cuda_arch", "")
               manifest["native_cuda_min_driver"] = native.get("cuda_min_driver", 0)
