@@ -56,6 +56,12 @@ static func eligible(career: Dictionary) -> bool:
 func write_checkpoint(path: String, career: Dictionary, source_path: String = "", previous: Dictionary = {}, frozen_archive: Dictionary = {}, allow_noop: bool = false) -> Dictionary:
 	for key in career:
 		if not key is String: return {}
+	# The generic JSON serializer must never see a disk locator via an
+	# unknown dictionary-key shape that bypasses the page emitter.
+	if Cold.has_disk_pages(career):
+		for container in [career["profile_match_archive"],Cold.live_state(career),Cold.live_state(career)["pages"]]:
+			for key in container:
+				if not key is String: return {}
 	_hash = HashingContext.new()
 	if _hash.start(HashingContext.HASH_SHA256)!=OK: return {}
 	if not source_path.is_empty() and source_path!=path and not previous.is_empty():

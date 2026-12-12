@@ -218,7 +218,8 @@ static func is_disk_page(page: Dictionary) -> bool:
 static func has_disk_pages(career: Dictionary) -> bool:
 	var s:=live_state(career)
 	if s.is_empty(): return false
-	for page in s["pages"].values():
+	for id in s["pages"]:
+		var page: Variant=s["pages"][id]
 		if page is Dictionary and is_disk_page(page): return true
 	return false
 
@@ -243,7 +244,11 @@ static func disk_replacements(path: String,checkpoint: Dictionary,replacements: 
 	for id in sources.keys():
 		var page: Dictionary=sources[id]
 		var already:=is_disk_page(page)
-		if not already and (not enabled or not is_sealed_packed(page)): continue
+		if not already:
+			if not enabled or not is_sealed_packed(page): continue
+			var count:=float(page["bytes"])
+			if not is_finite(count) or count!=floorf(count) or count<=0 or count>MAX_PAGE_RAW: continue
+			if page["digest"].length()!=64 or not page["digest"].is_valid_hex_number(false) or page["zstd"].is_empty() or page["zstd"].length()>MAX_PAGE_RAW*2: continue
 		var frames: Variant=checkpoint["page_frames"].get(id)
 		if not frames is Array or frames.is_empty() or frames.size()>DiskPage.MAX_FRAMES: continue
 		var backing:=DiskPage.new()
