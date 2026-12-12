@@ -15,7 +15,7 @@ func _run() -> void:
 	assert(DirAccess.make_dir_recursive_absolute(folder)==OK)
 	var path := folder.path_join("career_2.json")
 	var neighbor := folder.path_join("career_3.json")
-	var suffixes := [".pre_faceit_v5.bak",".pre_roles_v3.bak",".pre_age_v3.bak",".pre_identity_uid_v1.bak",".pre_loan_profile_v2.bak",".pre_darknet_indexes_v1.bak",".pre_boost_only.bak",".pre_compression.bak",".pre_combat_history_v1.bak",".pre_roster_1300.bak",".pre_roster_1155.bak"]
+	var suffixes := [".pre_faceit_v5.bak",".pre_roles_v3.bak",".pre_age_v3.bak",".pre_identity_uid_v1.bak",".pre_loan_profile_v2.bak",".pre_darknet_indexes_v1.bak",".pre_boost_only.bak",".pre_compression.bak",".pre_combat_history_v1.bak",".pre_roster_1300.bak",".pre_roster_1155.bak",".pre_roster_latest.bak",".pre_roster_previous.bak",".pre_roster_latest.bak.tmp"]
 	var removed := [".launcher-profile.json.tmp",".launcher-profile.json",".browser.json.tmp",".browser.json",".repair.tmp",".bak.tmp",".bak",".tmp",""]
 	for suffix in suffixes:
 		removed.append(suffix)

@@ -168,7 +168,7 @@ func load_career() -> Dictionary:
 		var total := int(roster.get_script_constant_map().get("TOTAL",0))
 		var players: Variant=parsed.get("faceit_players",[])
 		if total>0 and (not players is Array or players.size()!=total or not bool(parsed.get("population_schema_v4",false))):
-			if not _backup_before_migration(save_path,".pre_roster_%d.bak"%total,backup_source,source_digest):
+			if not _backup_before_roster(save_path,backup_source,source_digest):
 				push_error("Cannot protect original career before NPC catalog migration: "+save_path)
 				return {}
 	# Preserve raw v5 identity evidence before normalization overwrites invalid
@@ -309,6 +309,60 @@ func _migration_original_source(path: String, source: String, digest: String) ->
 		if not candidate.is_empty() and FileAccess.file_exists(candidate) and FileAccess.get_sha256(candidate)==digest:
 			return candidate
 	return ""
+
+# New catalog expansions need an exact pre-migration checkpoint, not one
+# permanent full career per catalog size. Retain the last two distinct
+# roster snapshots; never touch historical numbered or other migration files.
+# Called by load_career after queued writes finish, with a decoded source.
+func _backup_before_roster(path: String, source: String, digest: String) -> bool:
+	if source.is_empty() or digest.length()!=64: return false
+	var absolute:=ProjectSettings.globalize_path(path)
+	var latest:=absolute+".pre_roster_latest.bak"
+	var previous:=absolute+".pre_roster_previous.bak"
+	# A durable special migration backup (or an existing numbered roster
+	# snapshot) may already contain the exact same checkpoint. Do not copy
+	# it a second time. Never count the rotating ordinary .bak or .tmp.
+	var candidates: Array[String]=[latest,previous]
+	for suffix in SlotArtifacts.MIGRATION_BACKUPS:
+		candidates.append(absolute+str(suffix))
+	var directory:=DirAccess.open(absolute.get_base_dir())
+	if directory==null: return false
+	var prefix:=absolute.get_file()+".pre_roster_"
+	for name in directory.get_files():
+		if name.begins_with(prefix) and name.ends_with(".bak"):
+			var candidate:=absolute.get_base_dir().path_join(name)
+			if not candidate in candidates: candidates.append(candidate)
+	for candidate in candidates:
+		if candidate==source: continue
+		if FileAccess.file_exists(candidate) and FileAccess.get_sha256(candidate)==digest:
+			return true
+	# Stage the new original before rotating anything. If copying fails,
+	# both old snapshots remain untouched and the caller stops migration.
+	var stage:=latest+".tmp"
+	if not _copy_verified(source,stage,digest): return false
+	if FileAccess.file_exists(latest):
+		var old_digest:=FileAccess.get_sha256(latest)
+		# Do not replace a potentially healthy previous snapshot with a
+		# corrupted latest one. Check full readability only on rotation.
+		if old_digest.length()==64 and not _read(latest).is_empty():
+			var previous_stage:=previous+".tmp"
+			if not _copy_verified(latest,previous_stage,old_digest):
+				DirAccess.remove_absolute(stage)
+				return false
+			if DirAccess.rename_absolute(previous_stage,previous)!=OK:
+				DirAccess.remove_absolute(previous_stage)
+				DirAccess.remove_absolute(stage)
+				return false
+		else:
+			# Preserve damaged evidence without interpreting it as valid.
+			var evidence:=latest+".corrupt."+str(Time.get_ticks_usec())
+			if not _copy_verified(latest,evidence,old_digest):
+				DirAccess.remove_absolute(stage)
+				return false
+	if DirAccess.rename_absolute(stage,latest)!=OK:
+		DirAccess.remove_absolute(stage)
+		return false
+	return FileAccess.get_sha256(latest)==digest
 
 func _backup_before_faceit_v5(path: String, source: String="", digest: String="") -> bool:
 	return _backup_before_migration(path,".pre_faceit_v5.bak",source,digest)
