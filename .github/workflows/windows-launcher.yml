@@ -233,10 +233,9 @@ jobs:
           set -euo pipefail
           # Each downloaded binary has its own immutable tag; update pointer last.
           immutable=$(python -c 'import json; print(json.load(open("dist/launcher-manifest.json"))["tag"])')
-          major=$(python -c 'import json; print(int(json.load(open("dist/launcher-manifest.json"))["product_major"]))')
-          [[ "$major" =~ ^[1-9][0-9]{0,2}$ ]]
-          title="From FACEIT to Legend Launcher v$major"
-          notes="Windows x64 launcher v$major. Build: $GITHUB_SHA. Unsigned executable; game updates come from tested Stable releases."
+          product=$(python -c 'import json; m=json.load(open("dist/launcher-manifest.json")); print("v%d.%d" % (m["product_major"],m["product_minor"]) + (" (CUDA Edition)" if m.get("product_edition")=="CUDA Edition" else ""))')
+          title="From FACEIT to Legend Launcher $product"
+          notes="Windows x64 launcher $product. Build: $GITHUB_SHA. Unsigned executable; game updates come from tested Stable releases."
           if ! gh release view "$immutable" >/dev/null 2>&1; then
             gh release create "$immutable" dist/NextRoundLauncher.exe dist/NextRoundLauncher.exe.gz --target main --prerelease --latest=false --title "$title · build $GITHUB_RUN_NUMBER"
           fi
@@ -287,7 +286,7 @@ jobs:
           gh release view "$tag" --json assets --jq '.assets[].name' | grep -Fx NextRoundLauncher.exe
           gh release view "$immutable" --json assets --jq '.assets[].name' | grep -Fx NextRoundLauncher.exe.gz
           {
-            echo "## Verified launcher v$major publication"
+            echo "## Verified launcher $product publication"
             echo "Build: $GITHUB_RUN_NUMBER ($GITHUB_SHA)"
             echo "Download: https://github.com/$GH_REPO/releases/download/$tag/From-FACEIT-to-Legends.exe"
           } >> "$GITHUB_STEP_SUMMARY"

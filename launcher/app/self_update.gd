@@ -10,7 +10,13 @@ const POINTER := "download/nr-launcher-v1/launcher-manifest.json"
 static func product_label(m: Dictionary) -> String:
 	# Optional display metadata only: old manifests still validate and update.
 	var major: Variant=m.get("product_major")
-	return "v%d"%int(major) if positive_int(major,999) else ""
+	if not positive_int(major,999): return ""
+	var label_text := "v%d"%int(major)
+	var minor: Variant=m.get("product_minor")
+	if (minor is int or minor is float) and is_finite(float(minor)) and float(minor)>=0.0 and float(minor)<=999.0 and floor(float(minor))==float(minor):
+		label_text+=".%d"%int(minor)
+		if m.get("product_edition")=="CUDA Edition": label_text+=" (CUDA Edition)"
+	return label_text
 
 static func valid(m: Variant) -> bool:
 	if not m is Dictionary: return false

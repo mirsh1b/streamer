@@ -209,10 +209,13 @@ func _self_supported() -> bool:
 func _self_number() -> int:
 	return Build.NUMBER
 
+func _self_version_number() -> String:
+	return "v"+str(ProjectSettings.get_setting("application/config/version","3.1"))
+
 func _self_product_version() -> String:
 	# Product identity is independent of CI's monotonic build sequence.
-	var version := str(ProjectSettings.get_setting("application/config/version","3.0"))
-	return "v"+version.get_slice(".",0)
+	var edition := str(ProjectSettings.get_setting("launcher/product_edition","CUDA Edition"))
+	return _self_version_number()+(" ("+edition+")" if not edition.is_empty() else "")
 
 func _self_target() -> String:
 	return OS.get_executable_path()
@@ -554,12 +557,13 @@ func build() -> void:
 		set_button_icon(item,nav_icons[i],18)
 		nav_skin(item,i==0)
 		nav.append(item)
-	self_version = label("Лаунчер · "+_self_product_version(),Rect2(1240,28,270,25),16,WHITE,true)
+	self_version = label("Лаунчер · "+_self_version_number(),Rect2(1240,28,230,25),16,WHITE,true)
 	self_version.name="LauncherProductVersion"
 	self_version.mouse_filter=Control.MOUSE_FILTER_PASS
 	self_version.tooltip_text="Версия лаунчера: "+_self_product_version()+" · Техническая сборка №%d"%_self_number()
-	var edition := panel(Rect2(1518,27,87,27),"332219","8e502c")
-	var edition_label := label(_self_product_version().to_upper(),Rect2(4,1,79,25),15,Color("ffb783"),true,edition)
+	var edition := panel(Rect2(1478,27,127,27),"1d3024","537b46")
+	var edition_label := label(str(ProjectSettings.get_setting("launcher/product_edition","CUDA Edition")).to_upper(),Rect2(4,1,119,25),13,Color("b8e3a0"),true,edition)
+	edition_label.name="LauncherEdition"
 	edition_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	self_button = button("↻  Обновить лаунчер",Rect2(1240,56,365,40),self_action)
 	self_button.name = "UpdateLauncher"

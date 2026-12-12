@@ -7,7 +7,9 @@ with p.open("rb") as f:
 number = int(os.environ["GITHUB_RUN_NUMBER"])
 attempt = int(os.environ["GITHUB_RUN_ATTEMPT"])
 project = pathlib.Path(__file__).resolve().parents[1] / "app" / "project.godot"
-version = re.search(r'^config/version="([1-9][0-9]{0,2})\.[0-9]+"$', project.read_text(encoding="utf-8"), re.M)
+project_text = project.read_text(encoding="utf-8")
+version = re.search(r'^config/version="([1-9][0-9]{0,2})\.([0-9]{1,3})"$', project_text, re.M)
+edition = re.search(r'^product_edition="(CUDA Edition)"$', project_text, re.M)
 if not version:
     raise ValueError("Launcher project must declare a product version")
 m = {
@@ -18,6 +20,8 @@ m = {
     "size": p.stat().st_size,
     "sha256": digest,
     "product_major": int(version.group(1)),
+    "product_minor": int(version.group(2)),
+    **({"product_edition": edition.group(1)} if edition else {}),
 }
 packed = d / "NextRoundLauncher.exe.gz"
 with p.open("rb") as src, packed.open("wb") as dst:
