@@ -494,7 +494,7 @@ static func open(ui,profile: Dictionary,entry: Dictionary,frozen: Dictionary={})
 	if frozen.is_empty() and ui.faceit_workspace and not ui.match_busy and not ui.activity_busy and not ui.planner_running and not ui.dm_waiting and not ui.role_selecting:
 		var archived := Archive.resolve(ui.career,str(profile["id"]),entry)
 		if not archived.is_empty():
-			ui.set_meta("faceit_archive_view",{"profile":profile.duplicate(false),"entry":entry.duplicate(true),"card":archived,"scroll":ui.page_scroll.scroll_vertical,"tab":ui.profile_tab,"view":ui.get_meta("ProfileFACEITView",0)})
+			ui.set_meta("faceit_archive_view",{"profile":profile.duplicate(false),"entry":entry.duplicate(true),"card":archived,"scroll":ui.page_scroll.scroll_vertical,"tab":ui.profile_tab,"view":ui.get_meta("ProfileFACEITView",0),"return_page":"STATS" if ui.active_page=="STATS" else "PROFILE"})
 			ui._show_page("FACEIT")
 			return
 	var role_dialog := ui.get_node_or_null("PlayerRoleChoice") as Window
@@ -722,11 +722,15 @@ static func build_archive(ui, parent: Control) -> void:
 	var head:=_panel(parent,Color("#191c21"),Color("#65402b"))
 	var line:=HBoxContainer.new()
 	head.add_child(line)
-	var back: Button=ui._button("← Назад к профилю",func():
+	var return_stats:=str(context.get("return_page","PROFILE"))=="STATS"
+	var back: Button=ui._button("← К статистике" if return_stats else "← Назад к профилю",func():
 		ui.remove_meta("faceit_archive_view")
-		ui._open_profile(str(profile["id"]),str(context["tab"]))
-		ui.set_meta("ProfileFACEITView",context["view"])
-		ui._show_page("PROFILE")
+		if return_stats:
+			ui._show_page("STATS")
+		else:
+			ui._open_profile(str(profile["id"]),str(context["tab"]))
+			ui.set_meta("ProfileFACEITView",context["view"])
+			ui._show_page("PROFILE")
 		ui.page_scroll.set_deferred("scroll_vertical",int(context["scroll"])),false)
 	line.add_child(back)
 	_hero_label(ui,line,"FACEIT  /  "+"ЗАВЕРШЁННЫЙ МАТЧ",18,ORANGE)

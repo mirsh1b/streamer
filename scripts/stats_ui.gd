@@ -9,6 +9,8 @@ const NPCParties = preload("res://scripts/npc_parties.gd")
 const MatchParties = preload("res://scripts/match_party_snapshot.gd")
 
 const Stats = preload("res://scripts/career_stats.gd")
+const StatisticsView = preload("res://scripts/faceit_statistics_view.gd")
+const StatisticsAccounts = preload("res://scripts/faceit_accounts.gd")
 const RatingPanel = preload("res://scripts/rating_performance_ui.gd")
 const Layout = preload("res://scripts/interface_ui.gd")
 const Design = preload("res://scripts/cyber_design.gd")
@@ -485,9 +487,9 @@ static func _stat_band(parent: Control,wide: bool) -> BoxContainer:
 	parent.add_child(band)
 	return band
 
+# The approved native view is also used by mockups/faceit_statistics/preview.tscn.
+# The adapter reads the active account's saved counters; it never creates stats.
 static func _faceit_stats_overview(ui,parent: Control,career: Dictionary,t: Dictionary) -> void:
-	var ru: bool=ui.ui_language=="ru"
-	var wide:=Design.width(ui)>=960.0
 	var played:=int(career["matches"])
 	var wins:=int(career["wins"])
 	var losses:=int(career["losses"])
@@ -497,121 +499,67 @@ static func _faceit_stats_overview(ui,parent: Control,career: Dictionary,t: Dict
 	var kills:=int(t["kills"])
 	var deaths:=int(t["deaths"])
 	var elo:=int(career["elo"])
-	var peak:=maxi(elo,int(career.get("peak_elo",650)))
+	var peak:=maxi(elo,int(career.get("peak_elo",elo)))
 	var archive:=Schema.detailed_archive(career.get("match_archive",[]))
-	var root:=VBoxContainer.new()
-	root.name="FaceitStatisticsDashboard"
-	root.add_theme_constant_override("separation",9)
-	parent.add_child(root)
-	var overview:=_stat_panel(ui,root,"КАРЬЕРА / FACEIT" if ru else "CAREER / FACEIT")
-	var tiles:=_grid(overview,4 if Design.width(ui)>=740.0 else 2)
-	_stat_tile(ui,tiles,"ELO",str(elo),"Текущий рейтинг" if ru else "Current rating",STAT_ORANGE,elo)
-	_stat_tile(ui,tiles,"ПИК ELO" if ru else "PEAK ELO",str(peak),("До пика: %d" if ru else "To peak: %d")%(peak-elo),STAT_ORANGE)
-	_stat_tile(ui,tiles,"МАТЧИ" if ru else "MATCHES",str(played),"%d W / %d L"%[wins,losses],STAT_INK)
-	_stat_tile(ui,tiles,"ВИНРЕЙТ" if ru else "WIN RATE",Stats.percent(wins,known),("%d известных исходов" if ru else "%d known results")%known,STAT_GREEN if known>0 and wins*2>=known else STAT_RED if known>0 else STAT_MUTED)
-	_stat_tile(ui,tiles,"RATING",Stats.ratio(float(t["rating_sum"]),n),"Все версии рейтинга" if ru else "All rating versions",STAT_GOLD)
-	_stat_tile(ui,tiles,"K/D",Stats.ratio(kills,deaths),"%d K / %d D"%[kills,deaths],STAT_BLUE)
-	_stat_tile(ui,tiles,"ADR",Stats.ratio(float(t["damage"]),rounds),"Урон за раунд" if ru else "Damage per round",STAT_BLUE)
-	_stat_tile(ui,tiles,"HS%",Stats.percent(float(t["headshots"]),kills),"Доля хедшотов" if ru else "Headshot share",STAT_BLUE)
-	var band:=_stat_band(root,wide)
-	var trend:=_stat_panel(ui,band,"ДИНАМИКА ELO" if ru else "ELO TREND")
-	(trend.get_parent() as Control).size_flags_stretch_ratio=1.5
-	var graph:=EloGraph.new()
-	graph.language=ui.ui_language
-	graph.set_values(archive)
-	trend.add_child(graph)
-	_stat_label(ui,trend,("%d сохранённых матчей" if ru else "%d archived matches")%graph.values.size(),12,STAT_MUTED)
-	var outcomes:=_stat_panel(ui,band,"БАЛАНС РЕЗУЛЬТАТОВ" if ru else "MATCH OUTCOMES")
-	_stat_pair(ui,outcomes,"Победы" if ru else "Wins",str(wins),STAT_GREEN)
-	_stat_pair(ui,outcomes,"Поражения" if ru else "Losses",str(losses),STAT_RED)
-	if known>0:
-		var split:=_row(outcomes,2)
-		for i in range(2):
-			var count:=wins if i==0 else losses
-			if count<=0: continue
-			var segment:=ColorRect.new()
-			segment.color=STAT_GREEN if i==0 else STAT_RED
-			segment.custom_minimum_size.y=9
-			segment.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-			segment.size_flags_stretch_ratio=float(count)
-			segment.mouse_filter=Control.MOUSE_FILTER_IGNORE
-			split.add_child(segment)
-	var streak:=int(career.get("streak",0))
-	_stat_pair(ui,outcomes,"Текущая серия" if ru else "Current streak","%d %s"%[absi(streak),"W" if streak>0 else "L"] if streak!=0 else "—",STAT_GREEN if streak>0 else STAT_RED if streak<0 else STAT_MUTED)
-	_stat_pair(ui,outcomes,"Подробные данные" if ru else "Detailed data","%d / %d"%[n,played],STAT_BLUE)
-	if played>0: _stat_bar(outcomes,100.0*float(n)/played,STAT_BLUE)
-	var recent_band:=_stat_band(root,wide)
-	var recent:=_stat_panel(ui,recent_band,"ПОСЛЕДНИЕ МАТЧИ" if ru else "RECENT MATCHES")
-	var count:=mini(10,archive.size())
-	var form:=HFlowContainer.new()
-	form.add_theme_constant_override("h_separation",5)
-	form.add_theme_constant_override("v_separation",5)
-	recent.add_child(form)
+	var trend: Array=[]
+	for entry in archive:
+		var value:=float(entry["elo"])
+		if is_finite(value): trend.append(value)
+	var recent: Array=archive.slice(maxi(0,archive.size()-10))
+	var deltas: Array=[]
+	var outcomes: Array=[]
+	var hints: Array=[]
 	var change:=0
 	var recent_wins:=0
 	var rating_sum:=0.0
 	var recent_kills:=0
 	var recent_deaths:=0
-	for i in range(archive.size()-count,archive.size()):
-		var entry: Dictionary=archive[i]
+	for entry in recent:
 		var won:=bool(entry["won"])
-		change+=int(entry["delta"])
+		var delta:=int(entry["delta"])
+		deltas.append(delta)
+		outcomes.append(won)
+		change+=delta
 		recent_wins+=int(won)
 		rating_sum+=float(entry["rating"])
 		recent_kills+=int(entry["kills"])
 		recent_deaths+=int(entry["deaths"])
-		var timed:=MatchDetails.timed_entry(career,"you",entry)
-		var chip: Button=ui._button(("W" if won else "L")+"\n%+d"%int(entry["delta"]),Callable(MatchDetails.open).bind(ui,{"id":"you","name":career.get("player_name","You")},timed),false)
-		chip.custom_minimum_size=Vector2(45,48)
-		chip.add_theme_font_size_override("font_size",13)
-		var tint:=STAT_GREEN if won else STAT_RED
-		for mode in ["normal","hover","pressed","focus"]:
-			chip.add_theme_stylebox_override(mode,StatDesign.skin(Color("#232a34").lerp(tint,0.12),tint.darkened(0.35) if mode=="normal" else tint,5,4))
-		chip.add_theme_color_override("font_color",tint)
-		chip.tooltip_text=str(entry["map"])+" · "+str(entry["score"])+" · "+MatchDate.description(timed,ru)
-		form.add_child(chip)
-	if count>0:
-		_stat_pair(ui,recent,("%d последних сохранённых · %d W" if ru else "%d archived recent · %d W")%[count,recent_wins],"%+d ELO"%change,STAT_GREEN if change>0 else STAT_RED if change<0 else STAT_MUTED)
-	else:
-		_stat_label(ui,recent,"Нет подробных матчей" if ru else "No detailed matches",13,STAT_MUTED)
-	var performance:=_stat_panel(ui,recent_band,("ФОРМА · %d МАТЧЕЙ" if ru else "FORM · %d MATCHES")%count)
-	_stat_pair(ui,performance,"Rating",Stats.ratio(rating_sum,count),STAT_GOLD)
-	_stat_pair(ui,performance,"K/D",Stats.ratio(recent_kills,recent_deaths),STAT_BLUE)
-	_stat_pair(ui,performance,"Винрейт" if ru else "Win rate",Stats.percent(recent_wins,count),STAT_GREEN if count>0 and recent_wins*2>=count else STAT_RED if count>0 else STAT_MUTED)
-	var bottom:=_stat_band(root,wide)
-	var maps_panel:=_stat_panel(ui,bottom,"КАРТЫ / ЗА КАРЬЕРУ" if ru else "MAPS / CAREER")
-	(maps_panel.get_parent() as Control).size_flags_stretch_ratio=1.5
+		hints.append(str(entry["map"])+" · "+str(entry["score"]))
+	var maps: Array=[]
 	var map_data: Dictionary=career.get("map_stats",{})
-	var played_maps:=0
 	for map_name in Stats.MAPS:
 		var bucket:=Stats.safe_stats(map_data.get(map_name,{}))
 		var games:=int(bucket["matches"])
 		if games<=0: continue
-		played_maps+=1
-		var line:=_row(maps_panel,8)
-		var art:=ArchiveArt.view(ArchiveArt.map_art(map_name),Vector2(64,38))
-		art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		line.add_child(art)
-		var info:=VBoxContainer.new()
-		info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		info.add_theme_constant_override("separation",3)
-		line.add_child(info)
-		var top:=_row(info,6)
-		_stat_label(ui,top,map_name,13,STAT_INK,true).size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		_stat_label(ui,top,("%d игр" if ru else "%d games")%games,11,STAT_MUTED)
-		var tint:=STAT_GREEN if int(bucket["wins"])*2>=games else STAT_RED
-		_stat_label(ui,top,Stats.percent(bucket["wins"],games),13,tint,true)
-		_stat_bar(info,100.0*float(bucket["wins"])/games,tint)
-		_stat_label(ui,line,"K/D "+Stats.ratio(bucket["kills"],bucket["deaths"]),12,STAT_BLUE,true)
-	if played_maps==0: _stat_label(ui,maps_panel,"Данные появятся после матчей" if ru else "Play matches to collect data",13,STAT_MUTED)
-	var records:=_stat_panel(ui,bottom,"ЛИЧНЫЕ РЕКОРДЫ" if ru else "PERSONAL RECORDS")
-	_stat_pair(ui,records,"Макс. убийств" if ru else "Most kills",str(int(t["best_kills"])) if n>0 else "—",STAT_GOLD)
-	_stat_pair(ui,records,"Лучший рейтинг" if ru else "Best rating","%.2f"%float(t["best_rating"]) if n>0 else "—",STAT_GOLD)
-	_stat_pair(ui,records,"MVP",str(int(t["mvps"])),STAT_GOLD)
-	_stat_pair(ui,records,"Раунды" if ru else "Rounds",str(rounds),STAT_BLUE)
-	_stat_pair(ui,records,"CT · WR",Stats.side_percent(t,"ct"),STAT_BLUE)
-	_stat_pair(ui,records,"T · WR",Stats.side_percent(t,"t"),STAT_ORANGE)
-	_stat_pair(ui,records,"KAS",Stats.percent(float(t["kas"]),rounds),STAT_INK)
+		maps.append([map_name,games,Stats.percent(bucket["wins"],games),Stats.ratio(bucket["kills"],bucket["deaths"]),ArchiveArt.map_art(map_name)])
+	var count:=recent.size()
+	var streak:=int(career.get("streak",0))
+	var account_id:=StatisticsAccounts.active_id(career)
+	var nickname:=StatisticsAccounts.nickname(career)
+	var view:=StatisticsView.new()
+	view.name="FaceitStatisticsDashboard"
+	view.embedded=true
+	view.available_width=Design.width(ui)
+	view.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	view.set_data({
+		"name":nickname,"elo":elo,"level":LevelBadge.level(elo),"level_texture":LevelBadge.texture(elo),
+		"peak":peak,"to_peak":peak-elo,"peak_progress":100.0*float(elo)/maxf(1.0,float(peak)),
+		"metrics":[["МАТЧИ",str(played),"%d W / %d L"%[wins,losses]],["ВИНРЕЙТ",Stats.percent(wins,known),"%d известных исходов"%known],["RATING",Stats.ratio(float(t["rating_sum"]),n),"Все версии рейтинга"],["K/D",Stats.ratio(kills,deaths),"%d K / %d D"%[kills,deaths]],["ADR",Stats.ratio(float(t["damage"]),rounds),"Урон за раунд"],["HS%",Stats.percent(float(t["headshots"]),kills),"Доля хедшотов"]],
+		"trend":trend,"recent":deltas,"recent_won":outcomes,"recent_hints":hints,
+		"wins":wins,"losses":losses,"known_results":known,"winrate":100.0*float(wins)/known if known>0 else 0.0,
+		"form":"%s Rating · %s K/D"%[Stats.ratio(rating_sum,count),Stats.ratio(recent_kills,recent_deaths)] if count>0 else "—",
+		"recent_wr":Stats.percent(recent_wins,count),"change":"%+d"%change if count>0 else "—",
+		"change_value":change,"streak":"%d %s"%[absi(streak),"W" if streak>0 else "L"] if streak!=0 else "—",
+		"maps":maps,"records":[["Макс. убийств",str(int(t["best_kills"])) if n>0 else "—"],["Лучший рейтинг","%.2f"%float(t["best_rating"]) if n>0 else "—"],["MVP",str(int(t["mvps"]))],["Раунды",str(rounds)],["KAS",Stats.percent(float(t["kas"]),rounds)],["CT · WR",Stats.side_percent(t,"ct")],["T · WR",Stats.side_percent(t,"t")]],
+		"coverage":"Подробные данные: %d / %d матчей · отсутствующие результаты не восстанавливаются."%[n,played]})
+	view.section_requested.connect(func(section: String):
+		var routes: Dictionary={"Обзор":"SUMMARY","Динамика ELO":"ELO_TREND","Показатели":"DETAILS","Рекорды":"RECORDS","Карты":"MAPS","Последний матч":"LAST"}
+		if routes.has(section): ui._select_page_section(str(routes[section])))
+	view.match_requested.connect(func(index: int):
+		if index<0 or index>=recent.size() or StatisticsAccounts.active_id(ui.career)!=account_id or not StatisticsAccounts.signed_in(ui.career): return
+		var timed:=MatchDetails.timed_entry(ui.career,"you",recent[index])
+		MatchDetails.open(ui,{"id":"you","name":nickname},timed))
+	parent.add_child(view)
 
 static func build_stats(ui) -> void:
 	var career: Dictionary = ui.career
@@ -623,7 +571,8 @@ static func build_stats(ui) -> void:
 	var assists := int(totals["assists"])
 	var played := int(career["matches"])
 	var wins := int(career["wins"])
-	ui._add_page_header("FACEIT / STATISTICS" if ui.faceit_workspace else "CAREER / PERFORMANCE LAB", "STATISTICS" if ui.faceit_workspace else "Know your game.", ui._t("Personal performance comes from simulated round events. Detailed data covers %d of %d career matches; legacy results are not invented.") % [n, played])
+	if not ui.faceit_workspace:
+		ui._add_page_header("CAREER / PERFORMANCE LAB","Know your game.",ui._t("Personal performance comes from simulated round events. Detailed data covers %d of %d career matches; legacy results are not invented.")%[n,played])
 	var tabs: Array=[["SUMMARY","Обзор","Overview"],["DETAILS","Показатели","Performance"],["RECORDS","Рекорды","Records"],["MAPS","Карты","Maps"]]
 	if ui.faceit_workspace: tabs.insert(1,["ELO_TREND","Динамика ELO","ELO trend"])
 	else: tabs.append(["ARCHIVE","Матчи","Matches"])
