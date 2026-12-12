@@ -100,9 +100,14 @@ func _ready() -> void:
 	text(right,"FTL LAUNCHER   /   ACCOUNT ACCESS",Rect2(46,750,552,34),16,MUTED)
 	login.text_submitted.connect(func(_value: String): password.grab_focus())
 	password.text_submitted.connect(func(_value: String): _submit())
-	login.grab_focus.call_deferred()
+	_focus_login.call_deferred()
 	if not FileAccess.file_exists(Auth.config_path()):
 		message.text="Нет файла доступа launcher-accounts.dat. Поместите его рядом с лаунчером."
+
+# Preview and fixture login can be removed before the deferred focus runs.
+func _focus_login() -> void:
+	if is_inside_tree() and is_instance_valid(login) and login.is_inside_tree() and login.is_visible_in_tree():
+		login.grab_focus()
 
 func _submit() -> void:
 	if worker!=null or Time.get_ticks_msec()<retry_at: return
