@@ -15,13 +15,13 @@ static var _peak_workers := 0
 static var _completed := 0
 static var _generation_peak := 0
 
-# Generation gets every logical CPU. Gameplay keeps at most two logical
-# slots (one SMT2 core equivalent on Ryzen 5 5600); this is a worker budget,
-# not OS affinity. Explicit diagnostic and engine pool limits still apply.
+# Generation gets every logical CPU. Gameplay reserves exactly one logical
+# slot on multi-threaded hosts, not a physical core or OS affinity mask.
+# Explicit diagnostic and engine pool limits still apply.
 static func worker_budget(logical_cpus: int,jobs: int,pool_limit: int=-1,requested_limit: int=0,generation: bool=false) -> int:
 	if jobs<=0: return 0
 	var cpus := maxi(1,logical_cpus)
-	var reserve := 0 if generation else mini(2,cpus-1)
+	var reserve := 0 if generation else mini(1,cpus-1)
 	var budget := maxi(1,cpus-reserve)
 	if pool_limit>0: budget=mini(budget,pool_limit)
 	if requested_limit>0: budget=mini(budget,requested_limit)

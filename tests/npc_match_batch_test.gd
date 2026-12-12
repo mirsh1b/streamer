@@ -127,7 +127,7 @@ func _verify_hot_paths(c: Dictionary) -> void:
 	print("PASS: optimized ladder and profiles, exact ranks and party proposals across ",old.size()," accounts")
 
 func _verify_worker_budget() -> void:
-	for pair in [[1,1],[2,1],[3,1],[4,2],[8,6],[12,10],[16,14],[24,22],[32,30],[64,62],[128,126]]:
+	for pair in [[1,1],[2,1],[3,2],[4,3],[8,7],[12,11],[16,15],[24,23],[32,31],[64,63],[128,127]]:
 		assert(Batch.worker_budget(pair[0],256)==pair[1],"Unexpected CPU budget: "+str(pair))
 	assert(Batch.worker_budget(64,3)==3)
 	assert(Batch.worker_budget(64,100,8)==8)
