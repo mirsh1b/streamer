@@ -85,9 +85,16 @@ static func style(button: Button, game: Dictionary, result: Dictionary, map_text
 	var top := HBoxContainer.new()
 	top.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	body.add_child(top)
-	var status := label(top,("ИТОГ" if ru else "FINAL") if final else "● LIVE",11,MUTED if final else ORANGE)
+	var status_frame := PanelContainer.new()
+	status_frame.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var live_skin := surface(Color("#30241d") if not final else Color("#252831"),Color("#72503a") if not final else Color("#424650"),5)
+	live_skin.content_margin_left=5
+	live_skin.content_margin_right=5
+	status_frame.add_theme_stylebox_override("panel",live_skin)
+	top.add_child(status_frame)
+	var status := label(status_frame,("ИТОГ" if ru else "FINAL") if final else "● LIVE",11,MUTED if final else ORANGE)
 	status.name="LiveCardStatus"
-	var map_label := label(top,map_name,11,MUTED,true)
+	var map_label := label(top,map_name.to_upper(),11,WHITE,true)
 	map_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	var matchup:=HBoxContainer.new()
 	matchup.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -106,7 +113,9 @@ static func style(button: Button, game: Dictionary, result: Dictionary, map_text
 	score_box.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	score_box.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	score_box.custom_minimum_size.x=64
-	score_box.add_theme_stylebox_override("panel",surface(Color("#121419"),Color("#414650"),6))
+	var score_skin := surface(Color("#101217"),Color("#3a404b"),7)
+	score_skin.set_content_margin_all(3)
+	score_box.add_theme_stylebox_override("panel",score_skin)
 	matchup.add_child(score_box)
 	var score_label:=label(score_box,score,20,WHITE)
 	score_label.name="LiveCardScore"
@@ -140,6 +149,11 @@ static func refresh_score(button: Button, game: Dictionary, result: Dictionary, 
 		enemy_name.add_theme_color_override("font_color",side_tint(our_ct,1))
 	status.text=("ИТОГ" if ru else "FINAL") if final else "● LIVE"
 	status.add_theme_color_override("font_color",MUTED if final else ORANGE)
+	var status_frame := status.get_parent() as PanelContainer
+	var status_skin := surface(Color("#252831") if final else Color("#30241d"),Color("#424650") if final else Color("#72503a"),5)
+	status_skin.content_margin_left=5
+	status_skin.content_margin_right=5
+	status_frame.add_theme_stylebox_override("panel",status_skin)
 	numbers.text=score
 	var start_text:=MatchDate.compact(lobby.get("match_start",-1))
 	meta.text="%d ELO · %s %d"%[avg,"Раундов" if ru else "Rounds",int(game.get("rounds",0))]+("  ·  "+start_text if not start_text.is_empty() else "")

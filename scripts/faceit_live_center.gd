@@ -27,7 +27,8 @@ const RED := Color("#ef8b8b")
 const PANEL_BG := Color("#1b1d22")
 const PANEL_LINE := Color("#373b44")
 const ROW_BG := Color("#24272d")
-const ROW_ALT := Color("#202329")
+const ROW_ALT := Color("#1e2128")
+const DARK := Color("#121419")
 
 static func loc(ui, ru: String, en: String) -> String:
 	return ru if ui.ui_language=="ru" else en
@@ -59,9 +60,37 @@ static func fixed(ui,parent: Control,value: String,w: float,px: int=12,color: Co
 	l.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	return l
 
+static func control_skin(control: Control,selected: bool=false) -> void:
+	var normal := Cards.surface(Color("#38281f") if selected else Color("#23262d"),ORANGE if selected else PANEL_LINE,7)
+	normal.set_content_margin_all(7)
+	if selected: normal.border_width_bottom=2
+	control.add_theme_stylebox_override("normal",normal)
+	var hover := Cards.surface(Color("#413026") if selected else Color("#303540"),ORANGE,7)
+	hover.set_content_margin_all(7)
+	control.add_theme_stylebox_override("hover",hover)
+	control.add_theme_stylebox_override("pressed",hover)
+	for state in ["font_color","font_hover_color","font_pressed_color","font_focus_color","font_hover_pressed_color"]:
+		control.add_theme_color_override(state,ORANGE if selected else WHITE)
+
+static func chip(ui,parent: Control,caption: String,tint: Color) -> Label:
+	var frame := PanelContainer.new()
+	frame.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+	frame.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	var skin := Cards.surface(DARK.lerp(tint,0.12),DARK.lerp(tint,0.48),5)
+	skin.content_margin_left=6
+	skin.content_margin_right=6
+	skin.content_margin_top=2
+	skin.content_margin_bottom=2
+	frame.add_theme_stylebox_override("panel",skin)
+	parent.add_child(frame)
+	var value := text(ui,frame,caption,11,tint,true)
+	value.autowrap_mode=TextServer.AUTOWRAP_OFF
+	return value
+
 static func action(ui,parent: Control,caption: String,callback: Callable,selected: bool=false) -> Button:
 	var b := Portal.orange_button(ui,caption,callback,selected)
 	b.custom_minimum_size=Vector2(28,30)
+	control_skin(b,selected)
 	parent.add_child(b)
 	# HBox buttons also need natural text width, not just flow buttons.
 	UI.fit_flow_button(b)
@@ -256,7 +285,7 @@ static func populate(ui,root: Control) -> void:
 	var identity := row(top,3,false)
 	text(ui,identity,loc(ui,"LIVE / МАТЧ-ЦЕНТР","LIVE / MATCH CENTER"),25,WHITE,true)
 	text(ui,identity,loc(ui,"FACEIT 5v5 · EU  /  Прямые трансляции","FACEIT 5v5 · EU  /  Live matches"),12,MUTED).autowrap_mode=TextServer.AUTOWRAP_OFF
-	var count := text(ui,top,loc(ui,"● В ЭФИРЕ  %d","● LIVE NOW  %d")%s["active"].size(),15,GREEN,true)
+	var count := chip(ui,top,loc(ui,"● В ЭФИРЕ  %d","● LIVE NOW  %d")%s["active"].size(),GREEN)
 	count.autowrap_mode=TextServer.AUTOWRAP_OFF
 	count.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	count.size_flags_vertical=Control.SIZE_SHRINK_CENTER
@@ -273,6 +302,7 @@ static func populate(ui,root: Control) -> void:
 	for map_name in Art.MAPS: map_filter.add_item(str(map_name))
 	map_filter.select(maxi(0,Art.MAPS.find(str(ui.get_meta("live_map_filter","ALL")))+1))
 	map_filter.item_selected.connect(func(i: int): set_filter(ui,"live_map_filter","ALL" if i==0 else str(Art.MAPS[i-1])))
+	control_skin(map_filter)
 	filters.add_child(map_filter)
 	var elo_filter := OptionButton.new()
 	elo_filter.name="LiveEloFilter"
@@ -280,6 +310,7 @@ static func populate(ui,root: Control) -> void:
 	for n in ranges: elo_filter.add_item(loc(ui,"Любой ELO","Any ELO") if n==0 else loc(ui,"Мой ELO ±%d","My ELO ±%d")%n)
 	elo_filter.select(maxi(0,ranges.find(int(ui.get_meta("live_elo_filter",0)))))
 	elo_filter.item_selected.connect(func(i: int): set_filter(ui,"live_elo_filter",ranges[i]))
+	control_skin(elo_filter)
 	filters.add_child(elo_filter)
 	var reset := action(ui,filters,loc(ui,"Сбросить","Reset"),reset_filters.bind(ui))
 	reset.name="LiveResetFilters"
@@ -351,8 +382,9 @@ static func analytics(ui,parent: Control,details: Control,g: Dictionary,rounds: 
 	chart.round_selected.connect(func(number: int): inspect_round(ui,details,g,number))
 	parent.add_child(chart)
 	var key := flow(parent)
-	text(ui,key,loc(ui,"●  Команда 1","●  Team 1")+" · "+("CT" if our_ct else "T"),11,Cards.side_tint(our_ct,0),true).autowrap_mode=TextServer.AUTOWRAP_OFF
-	text(ui,key,loc(ui,"●  Команда 2","●  Team 2")+" · "+("T" if our_ct else "CT"),11,Cards.side_tint(our_ct,1),true).autowrap_mode=TextServer.AUTOWRAP_OFF
+	var lobby: Dictionary=g["lobby"]
+	chip(ui,key,TeamName.nickname(lobby.get("ours",[]))+" · "+("CT" if our_ct else "T"),Cards.side_tint(our_ct,0))
+	chip(ui,key,TeamName.nickname(lobby.get("theirs",[]))+" · "+("T" if our_ct else "CT"),Cards.side_tint(our_ct,1))
 	var note := loc(ui,"Деньги перед закупкой · нажми на график","Cash before buy · click chart") if mode=="CASH" else loc(ui,"Счёт по раундам · нажми на график","Score by round · click chart")
 	text(ui,parent,note,11,MUTED)
 
@@ -374,9 +406,12 @@ static func detail(ui,root: Control,g: Dictionary) -> void:
 	var final := bool(g.get("finished",false))
 	var our_ct := _team_zero_is_ct(ui,g,result,inspected,pinned or final)
 	var status := loc(ui,"ЗАВЕРШЁН","FINAL") if final else loc(ui,"● В ЭФИРЕ","● LIVE")
-	var metadata := row(main,6)
-	Studio.art(metadata,"LIVE",Vector2(48,26))
-	text(ui,metadata,status+"  ·  "+str(lobby["map"])+"  ·  BO1 / "+MatchFormat.label(MatchFormat.version_of(result)),13,MUTED if final else ORANGE,true).autowrap_mode=TextServer.AUTOWRAP_OFF
+	var metadata := row(main,9)
+	var map_thumb := Art.view(Art.map_art(str(lobby["map"])),Vector2(64,34))
+	map_thumb.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	metadata.add_child(map_thumb)
+	chip(ui,metadata,status,MUTED if final else ORANGE)
+	text(ui,metadata,str(lobby["map"]).to_upper()+"  /  BO1 · "+MatchFormat.label(MatchFormat.version_of(result)),14,WHITE,true).autowrap_mode=TextServer.AUTOWRAP_OFF
 	var hint := text(ui,metadata,loc(ui,"Сыграно раундов: %d","Rounds played: %d")%rounds.size(),12,MUTED)
 	hint.autowrap_mode=TextServer.AUTOWRAP_OFF
 	hint.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -388,18 +423,27 @@ static func detail(ui,root: Control,g: Dictionary) -> void:
 		var lead := TeamName.leader(members)
 		if side==1:
 			var score_frame := PanelContainer.new()
-			var score_skin := Cards.surface(Color("#101216"),Color("#424752"),9)
-			score_skin.set_content_margin_all(10)
+			var score_skin := Cards.surface(DARK,Color("#434955"),10)
+			score_skin.set_content_margin_all(12)
 			score_frame.add_theme_stylebox_override("panel",score_skin)
-			score_frame.custom_minimum_size.x=152
+			score_frame.custom_minimum_size.x=162
 			score_frame.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 			score.add_child(score_frame)
-			var score_text := text(ui,score_frame,"%d  :  %d"%[int(result["our_score"]),int(result["enemy_score"])],42,WHITE,true)
+			var score_text := text(ui,score_frame,"%d  :  %d"%[int(result["our_score"]),int(result["enemy_score"])],46,WHITE,true)
 			score_text.name="LiveScoreValue"
 			score_text.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 			score_text.autowrap_mode=TextServer.AUTOWRAP_OFF
 			score_text.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-		var team_group := row(score,8)
+		var team_shell := PanelContainer.new()
+		team_shell.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		var tint := Cards.side_tint(our_ct,side)
+		var team_skin := Cards.surface(DARK.lerp(tint,0.08),DARK.lerp(tint,0.30),9)
+		team_skin.set_content_margin_all(9)
+		if side==0: team_skin.border_width_left=3
+		else: team_skin.border_width_right=3
+		team_shell.add_theme_stylebox_override("panel",team_skin)
+		score.add_child(team_shell)
+		var team_group := row(team_shell,9)
 		if side==0 and not lead.is_empty(): team_group.add_child(Art.view(Art.account_avatar(ui.career,str(lead.get("id",""))),Vector2(52,52)))
 		var team := row(team_group,4,false)
 		if side==1 and not lead.is_empty(): team_group.add_child(Art.view(Art.account_avatar(ui.career,str(lead.get("id",""))),Vector2(52,52)))
@@ -437,9 +481,9 @@ static func detail(ui,root: Control,g: Dictionary) -> void:
 		var recorded_side:=str(r.get("side",""))
 		var winner_tint:=Cards.side_tint(recorded_side=="CT",0 if a_won else 1) if recorded_side in ["CT","T"] else MUTED
 		var border := WHITE if chosen else winner_tint
-		var fill := Color("#181e26").lerp(winner_tint,0.32)
-		var tile_skin := UI.surface(fill,border,5)
-		tile_skin.border_width_bottom=3 if chosen else 1
+		var fill := DARK.lerp(winner_tint,0.28 if chosen else 0.13)
+		var tile_skin := Cards.surface(fill,border if chosen else DARK.lerp(winner_tint,0.47),5)
+		tile_skin.border_width_bottom=3 if chosen else 2
 		tile.add_theme_stylebox_override("normal",tile_skin)
 		tile.add_theme_stylebox_override("hover",UI.surface(fill.lightened(0.2),WHITE,3))
 		tile.add_theme_stylebox_override("pressed",UI.surface(fill.lightened(0.15),WHITE,3))
@@ -559,7 +603,13 @@ static func roster(ui,parent: Control,lobby: Dictionary,result: Dictionary,side:
 		var elo := int(p.get("elo_before",snap.get("elo",0)))
 		var player_frame := PanelContainer.new()
 		player_frame.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		var party: Dictionary=party_info.get(id,{})
+		var grouped := int(party.get("number",0))>0
+		var party_tint: Color=party.get("color",PANEL_LINE) if grouped else PANEL_LINE
 		var player_skin := Cards.surface(ROW_BG if players.find(p)%2==0 else ROW_ALT,Color("#30343d"),6)
+		if grouped:
+			player_skin.border_color=DARK.lerp(party_tint,0.55)
+			player_skin.border_width_left=3
 		player_skin.set_content_margin_all(5)
 		player_frame.add_theme_stylebox_override("panel",player_skin)
 		card.add_child(player_frame)
@@ -578,10 +628,8 @@ static func roster(ui,parent: Control,lobby: Dictionary,result: Dictionary,side:
 		if not mark.is_empty():
 			nick.add_theme_color_override("font_color",RED)
 			nick.tooltip_text=RankedGrief.tooltip(p,ui.ui_language=="ru")
-		var party: Dictionary=party_info.get(id,{})
-		if int(party.get("number",0))>0:
-			nick.text=MatchParties.prefix(party)+nick.text
 		MatchParties.decorate(nick,party,ui.ui_language=="ru")
+		if grouped and mark.is_empty(): nick.add_theme_color_override("font_color",WHITE)
 		if not mark.is_empty(): nick.add_theme_color_override("font_color",RED)
 		nick.custom_minimum_size.y=28
 		nick.add_theme_font_size_override("font_size",16)
@@ -597,9 +645,15 @@ static func roster(ui,parent: Control,lobby: Dictionary,result: Dictionary,side:
 		if id=="you" or (same_account and not id.begins_with("npc_alt_") and not bool(person.get("is_alias",false)) and load("res://scripts/link_faceit_connections.gd").visible(ui.career,person)):
 			meta=Age.append_caption(meta,person,int(ui.career.get("day",1)),ui.ui_language)
 		var role := RoleDisplay.recorded(p)
-		var role_label := text(ui,identity,role,11,RoleDisplay.ink(role),true)
+		var secondary := flow(identity)
+		secondary.add_theme_constant_override("h_separation",5)
+		if grouped:
+			var party_label := chip(ui,secondary,"P%d"%int(party["number"]),party_tint)
+			party_label.tooltip_text=MatchParties.tooltip(party,ui.ui_language=="ru")
+			(party_label.get_parent() as Control).tooltip_text=party_label.tooltip_text
+		var role_label := text(ui,secondary,role,11,RoleDisplay.ink(role),true)
 		role_label.tooltip_text=RoleDisplay.hint(role,ui.ui_language=="ru")
-		var sub := text(ui,identity,meta,12,MUTED)
+		var sub := text(ui,identity,meta,11,MUTED)
 		sub.autowrap_mode=TextServer.AUTOWRAP_OFF
 		sub.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		if not mark.is_empty():

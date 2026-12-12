@@ -63,6 +63,7 @@ func index_at(x: float) -> int:
 func _draw() -> void:
 	var area:=plot_rect()
 	var font:=get_theme_default_font()
+	draw_rect(area,Color("#12151b"))
 	var divisions := 2 if mode=="CASH" else 4
 	for tick in range(divisions+1):
 		var y:=area.end.y-area.size.y*float(tick)/float(divisions)
@@ -79,6 +80,20 @@ func _draw() -> void:
 			draw_rect(Rect2(x-3,area.position.y,6,area.size.y),Color(1,1,1,0.07))
 			draw_line(Vector2(x,area.position.y),Vector2(x,area.end.y),Color("#777d85"),1.0)
 	var has_data:=false
+	# Shade only adjacent known samples; gaps remain gaps.
+	for side in range(2):
+		var tint:=BLUE if (our_ct if side==0 else not our_ct) else ORANGE
+		for i in range(1,samples.size()):
+			var before: Variant=samples[i-1]["values"][side]
+			var after: Variant=samples[i]["values"][side]
+			if before==null or after==null: continue
+			var p0:=point_position(i-1,float(before))
+			var p1:=point_position(i,float(after))
+			if is_equal_approx(p0.y,area.end.y) and is_equal_approx(p1.y,area.end.y): continue
+			var polygon := PackedVector2Array([p0,p1])
+			if not is_equal_approx(p1.y,area.end.y): polygon.append(Vector2(p1.x,area.end.y))
+			if not is_equal_approx(p0.y,area.end.y): polygon.append(Vector2(p0.x,area.end.y))
+			draw_colored_polygon(polygon,Color(tint,0.065))
 	for side in range(2):
 		var tint:=BLUE if (our_ct if side==0 else not our_ct) else ORANGE
 		var prev:=Vector2.ZERO
@@ -91,7 +106,11 @@ func _draw() -> void:
 			has_data=true
 			var pos:=point_position(i,float(value))
 			if connected: draw_line(prev,pos,tint,2.6,true)
-			draw_circle(pos,3.5 if int(samples[i]["number"])==selected else 1.8,tint,true,-1,true)
+			if int(samples[i]["number"])==selected:
+				draw_circle(pos,6.0,Color(tint,0.22),true,-1,true)
+				draw_circle(pos,3.5,tint,true,-1,true)
+			else:
+				draw_circle(pos,1.8,tint,true,-1,true)
 			prev=pos
 			connected=true
 	if not has_data:
