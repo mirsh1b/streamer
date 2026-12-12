@@ -5,7 +5,8 @@
 #include <cstdint>
 #include <limits>
 #include <string>
-#include <vector>
+#include <string_view>
+#include <initializer_list>
 #include "cpu_dispatch.inc"
 
 namespace {
@@ -38,9 +39,29 @@ int64_t size(void*p){int64_t n=0;f_size(p,nullptr,&n,0);return n;}
 bool resize(void*p,int64_t n){GDExtensionConstTypePtr a[]={&n};int64_t err=0;f_resize(p,a,&err,1);return err==0&&size(p)==n;}
 bool integer(double v,double lo,double hi){return std::isfinite(v)&&v>=lo&&v<=hi&&std::trunc(v)==v;}
 bool flag(double v){return v==0||v==1;}
-uint32_t append_hash(uint32_t h,const std::string&s){for(unsigned char c:s)h=h*33u+c;return h;}
+uint32_t append_hash(uint32_t h,std::string_view s){for(unsigned char c:s)h=h*33u+c;return h;}
+// All callers use nonnegative, validated days/phase indices. Preserve the
+// exact decimal ASCII bytes of std::to_string without allocating strings.
+uint32_t append_decimal(uint32_t h,uint32_t value){
+    char digits[10];char* const end=digits+sizeof(digits);char* at=end;
+    do{*--at=static_cast<char>('0'+value%10u);value/=10u;}while(value);
+    return append_hash(h,std::string_view(at,static_cast<size_t>(end-at)));
+}
+uint32_t day_prefix(uint32_t h,int day){return append_decimal(h*33u+'/',static_cast<uint32_t>(day))*33u+'/';}
 uint32_t mix(uint32_t x){x=(x^(x>>16))*0x45d9f3bu;x=(x^(x>>16))*0x45d9f3bu;return x^(x>>16);}
-int roll(uint32_t h,const std::string&s,int mod){return int(mix(append_hash(h,s))%uint32_t(mod));}
+int roll(uint32_t h,std::string_view s,int mod){return int(mix(append_hash(h,s))%uint32_t(mod));}
+// Write directly into the newly allocated Godot result. Never expose a
+// partially written array: call_compute publishes only complete results.
+struct PackedOutput {
+    double* data;
+    size_t capacity;
+    size_t used=0;
+    bool overflow=false;
+    void push_back(double value){if(used>=capacity){overflow=true;return;}data[used++]=value;}
+    void append(std::initializer_list<double> values){for(double value:values)push_back(value);}
+    size_t size() const{return used;}
+    bool complete() const{return !overflow&&used==capacity;}
+};
 // 0: Exact exhaustive 5v5 balancing, preserving original mask traversal and ties.
 // Candidate masks are compact, and every candidate adds selected weights in
 // the original index order. SIMD lanes are independent candidates, not a
@@ -88,7 +109,34 @@ int balance_avx2(const uint16_t *masks,size_t count,const double *weights,int nr
     return chosen;
 }
 #endif
-bool balance(const double *p,int64_t n,std::vector<double>&out){
+// Six possible fixed-party sizes. The total is C(10,5)+C(9,4)+
+// C(8,3)+C(7,2)+C(6,1)+C(5,0)=462. Immutable shared data, no per-lobby
+// enumeration or synchronization. Ascending numeric masks retain ties.
+struct BalanceMasks {
+    std::array<uint16_t,462> masks{};
+    std::array<size_t,6> offsets{},counts{};
+};
+constexpr BalanceMasks make_balance_masks(){
+    BalanceMasks result{};size_t at=0;
+    for(unsigned nf=0;nf<=5;++nf){
+        result.offsets[nf]=at;
+        const unsigned end=1u<<(10-nf);
+        for(unsigned mask=0;mask<end;++mask){
+            unsigned bits=0;for(unsigned v=mask;v;v>>=1)bits+=v&1u;
+            if(bits!=5-nf)continue;
+            result.masks[at++]=static_cast<uint16_t>(mask);
+            ++result.counts[nf];
+        }
+    }
+    return result;
+}
+constexpr auto BALANCE_MASKS=make_balance_masks();
+static_assert(BALANCE_MASKS.counts[0]==252&&BALANCE_MASKS.counts[1]==126&&
+              BALANCE_MASKS.counts[2]==56&&BALANCE_MASKS.counts[3]==21&&
+              BALANCE_MASKS.counts[4]==6&&BALANCE_MASKS.counts[5]==1&&
+              BALANCE_MASKS.offsets[5]+BALANCE_MASKS.counts[5]==BALANCE_MASKS.masks.size(),
+              "Invalid exact balance mask table");
+bool balance(const double *p,int64_t n,PackedOutput&out){
     if(n!=20)return false;
     int fixed[10],rest[10],nf=0,nr=0;double total=0,fixed_sum=0;
     double weights[10];
@@ -99,24 +147,15 @@ bool balance(const double *p,int64_t n,std::vector<double>&out){
         else {rest[nr]=i;weights[nr++]=p[i];}
     }
     if(nf>5)return false;
-    // Enumerate only masks with the required number of free players, in
-    // ascending order. C(10,5)=252 is the maximum; no heap or sorting.
-    std::array<uint16_t,252> masks;
-    size_t count=0;const unsigned end=1u<<nr;
-    unsigned mask=(1u<<(5-nf))-1u;
-    while(mask<end) {
-        masks[count++]=static_cast<uint16_t>(mask);
-        if(mask==0)break;
-        const unsigned low=mask&(0u-mask),next=mask+low;
-        mask=next|(((next^mask)>>2)/low);
-    }
+    const auto* masks=BALANCE_MASKS.masks.data()+BALANCE_MASKS.offsets[nf];
+    const size_t count=BALANCE_MASKS.counts[nf];
     int chosen;
 #if (defined(__GNUC__) || defined(__clang__)) && defined(__x86_64__)
     static const bool avx2=nr_cpu::avx2_enabled();
-    if(avx2&&count>=32)chosen=balance_avx2(masks.data(),count,weights,nr,fixed_sum,total);
+    if(avx2&&count>=32)chosen=balance_avx2(masks,count,weights,nr,fixed_sum,total);
     else
 #endif
-    chosen=balance_scalar(masks.data(),count,weights,nr,fixed_sum,total);
+    chosen=balance_scalar(masks,count,weights,nr,fixed_sum,total);
     if(chosen<0)return false;
     for(int j=0;j<nf;++j)out.push_back(fixed[j]);
     for(int j=0;j<nr;++j)if(chosen&(1<<j))out.push_back(rest[j]);
@@ -126,7 +165,7 @@ bool balance(const double *p,int64_t n,std::vector<double>&out){
 // 1: Ranked intent only, not availability. Current category and reactions
 // supplied by the caller; no mutation, no persistent snapshots of NPC status.
 // Header [day,minute], records [Godot String.hash(),category,marathon,chase].
-bool ranked(const double*p,int64_t n,std::vector<double>&out){
+bool ranked(const double*p,int64_t n,PackedOutput&out){
     if(n<6||(n-2)%4||!integer(p[0],1,10000000)||!integer(p[1],0,1439))return false;
     int day=int(p[0]),minute=int(p[1]);
     const bool weekend=(day%7)>=5; // Tuesday on day 1; Sunday=6, Monday=0.
@@ -149,14 +188,14 @@ bool ranked(const double*p,int64_t n,std::vector<double>&out){
 }
 // 2: Motivation formula only. The live plan flag is supplied each call.
 // Header day, records [Godot String.hash(), active plan].
-bool motivation(const double*p,int64_t n,std::vector<double>&out){
+bool motivation(const double*p,int64_t n,PackedOutput&out){
     if(n<3||(n-1)%2||!integer(p[0],1,10000000))return false;
     int day=int(p[0]);
     for(int64_t i=1;i<n;i+=2){
         if(!integer(p[i],0,4294967295.0)||!flag(p[i+1]))return false;
         auto h=uint32_t(p[i]);int phase=(day+roll(h,"/routine-offset",28))/28;
         double base=0.85+double(roll(h,"/discipline",31))/100.0;
-        if(roll(h,"/routine/"+std::to_string(phase),100)<8)base*=0.30;
+        if(mix(append_decimal(append_hash(h,"/routine/"),static_cast<uint32_t>(phase)))%100u<8u)base*=0.30;
         if(p[i+1])base*=base>=0.65?1.35:1.05;
         out.push_back(std::clamp(base,0.20,1.55));
     }
@@ -165,7 +204,7 @@ bool motivation(const double*p,int64_t n,std::vector<double>&out){
 // 3: Exact cached FACEIT round power combination. Immutable terms 0..17;
 // dynamic form, variation, condition, morale, cohesion, armor, utility,
 // CT flag, meta flag, tactic (0 other,1 balanced,2 fast,3 default), step.
-bool powers(const double*p,int64_t n,std::vector<double>&out){
+bool powers(const double*p,int64_t n,PackedOutput&out){
     if(n<29||n%29)return false;
     for(int64_t i=0;i<n;i+=29){const double*t=p+i;
         if(!nr_cpu::bounded(t,29,1e12))return false;
@@ -186,16 +225,17 @@ bool powers(const double*p,int64_t n,std::vector<double>&out){
 // [day type, window start/end, daily quota, day off, errand start/length,
 // FACEIT interest, DM interest, weekend interest].
 int pos(int x,int m){int r=x%m;return r<0?r+m:r;}
-int personal(uint32_t h,const std::string&s,int mod){return int((uint64_t(append_hash(h,"/"+s))*1103515245ull+12345ull)%uint64_t(mod));}
-int daily_roll(uint32_t h,int day,const std::string&s){return int(append_hash(h,"/"+std::to_string(day)+"/"+s)%100u);}
-int life(uint32_t h,int day,const std::string&s,int mod=100){return roll(h,"/"+std::to_string(day)+"/"+s,mod);}
+int personal(uint32_t h,std::string_view s,int mod){return int((uint64_t(append_hash(h*33u+'/',s))*1103515245ull+12345ull)%uint64_t(mod));}
+int daily_roll(uint32_t prefix,std::string_view s){return int(append_hash(prefix,s)%100u);}
+int life(uint32_t prefix,std::string_view s,int mod=100){return roll(prefix,s,mod);}
 int nearest_half(int n){return int(std::round(double(n)/2.0));}
-bool daily_profile(const double*p,int64_t n,std::vector<double>&out){
+bool daily_profile(const double*p,int64_t n,PackedOutput&out){
     if(n<6||n%6)return false;
     for(int64_t at=0;at<n;at+=6){auto q=p+at;
         if(!integer(q[0],0,4294967295.0)||!integer(q[1],1,10000000)||!integer(q[2],0,9)||!flag(q[3])||!flag(q[4])||!flag(q[5]))return false;
         uint32_t h=uint32_t(q[0]);int day=int(q[1]),kind=int(q[2]);bool weekend=day%7>=5,starter=day==1&&q[4],pro=kind<3;
-        int type=0;int chance=daily_roll(h,day,"exception-v2");
+        const auto today=day_prefix(h,day),origin=day_prefix(h,0);
+        int type=0;int chance=daily_roll(today,"exception-v2");
         if(!starter){if(q[3])type=1;else if(pro){type=chance<4?1:(chance<9?2:0);}else if(kind==8&&!weekend&&chance<3)type=3;else if(weekend&&(kind==8||kind==7||kind==3||kind==6||kind==4||kind==5)&&chance<18)type=4;else if(chance<12)type=2;}
         int start=0,stop=0;
         if(starter&&!pro){start=480;stop=1320;}
@@ -205,29 +245,29 @@ bool daily_profile(const double*p,int64_t n,std::vector<double>&out){
             int mode=3; // PRO=0,NIGHT=1,MORNING=2,DAY=3
             if(q[5])mode=1;else if(pro)mode=0;else{int r=int(append_hash(h,"/chronotype-v1")%100u),share=(kind==3||kind==6)?40:(kind==4?25:(kind==9?10:20));if(r<share)mode=1;else if(r<share+25)mode=2;}
             int offset=personal(h,"queue-offset-v2",121)-60;
-            int variation=day==1?daily_roll(h,day,"queue-jitter-v2")-50:life(h,day,"queue-jitter-v3",151)-75;
-            int drift=offset+variation;if(type==2)drift+=(daily_roll(h,day,"flex-shift")-50)*3;
-            int shift=day==1?personal(h,"queue-shift-v1",3):life(h,0,"queue-shift-v3",3),free_time=weekend?60+personal(h,"weekend-free-time",121):0;
+            int variation=day==1?daily_roll(today,"queue-jitter-v2")-50:life(today,"queue-jitter-v3",151)-75;
+            int drift=offset+variation;if(type==2)drift+=(daily_roll(today,"flex-shift")-50)*3;
+            int shift=day==1?personal(h,"queue-shift-v1",3):life(origin,"queue-shift-v3",3),free_time=weekend?60+personal(h,"weekend-free-time",121):0;
             if(mode==0){start=std::clamp(1020+drift-free_time,weekend?720:900,1140);stop=std::clamp(1320+nearest_half(offset)+nearest_half(variation),1200,1410);}
             else if(mode==1){start=std::clamp((19+shift)*60+drift-free_time,weekend?900:1020,1380);stop=std::clamp((4+shift)*60+nearest_half(drift),180,420);}
             else if(mode==2){start=std::clamp((5+shift)*60+drift,240,480);stop=std::clamp((15+shift)*60+nearest_half(drift)+free_time,780,weekend?1260:1080);}
             else{start=std::clamp((10+personal(h,"day-start",7))*60+drift-free_time,480,1080);stop=std::clamp((kind==8||kind==9?1320:1350)+nearest_half(offset)+nearest_half(variation),1200,1410);}
         }
         const int caps[]={2,3,4,6,5,4,5,3,3,2},off_chance[]={3,3,4,4,4,5,5,8,12,14};
-        int quota=0;if(type==3||type==4)quota=8+daily_roll(h,day,"marathon-quota")%3;else if(type==1)quota=1+daily_roll(h,day,"night-quota")%2;else{
+        int quota=0;if(type==3||type==4)quota=8+daily_roll(today,"marathon-quota")%3;else if(type==1)quota=1+daily_roll(today,"night-quota")%2;else{
             int cap=weekend?std::min(10,caps[kind]*2):caps[kind],off=(kind==0||kind==9)?35:((kind==1||kind==8)?20:10);if(weekend)off=std::max(4,off/2);
-            int r=daily_roll(h,day,"quota");quota=r<off?int(starter):1+int(std::floor(double((r-off)*cap)/double(100-off)));}
-        bool dayoff=day!=1&&type==0&&life(h,day,"real-life-day-off")<off_chance[kind];
+            int r=daily_roll(today,"quota");quota=r<off?int(starter):1+int(std::floor(double((r-off)*cap)/double(100-off)));}
+        bool dayoff=day!=1&&type==0&&life(today,"real-life-day-off")<off_chance[kind];
         int errand=-1,length=0,span=pos(stop-start,1440);
-        if(day!=1&&type==0&&life(h,day,"real-life-errand")<38&&span>=240){errand=pos(start+60+life(h,day,"errand-start",std::max(1,span-180)),1440);length=30+15*life(h,day,"errand-length",7);}
-        auto interest=[&](const std::string&mode){return 0.60+0.004*double(life(h,0,"mode/"+mode,101))+0.006*double(life(h,day,"mode/"+mode,101));};
+        if(day!=1&&type==0&&life(today,"real-life-errand")<38&&span>=240){errand=pos(start+60+life(today,"errand-start",std::max(1,span-180)),1440);length=30+15*life(today,"errand-length",7);}
+        auto interest=[&](std::string_view mode){return 0.60+0.004*double(life(origin,mode,101))+0.006*double(life(today,mode,101));};
         double wi=weekend?(pro?1.25:((kind==3||kind==4||kind==6)?1.45:1.70))+double(personal(h,"weekend-interest",31))/100.0:1.0;
-        out.insert(out.end(),{double(type),double(start),double(stop),double(quota),double(dayoff),double(errand),double(length),interest("FACEIT"),interest("DM"),wi});
+        out.append({double(type),double(start),double(stop),double(quota),double(dayoff),double(errand),double(length),interest("mode/FACEIT"),interest("mode/DM"),wi});
     }return true;
 }
 // 5: Shared player/NPC attribute growth. Credit, ceilings, fatigue quality,
 // learning and weights are taken from the unchanged GDScript ledger.
-bool growth(const double*p,int64_t n,std::vector<double>&out){
+bool growth(const double*p,int64_t n,PackedOutput&out){
     if(n<8||(n-5)%3)return false;
     if(!nr_cpu::bounded(p,static_cast<size_t>(n),1e9))return false;
     if(p[0]<=0||p[1]<0||p[2]<0||p[3]<0||p[4]<0)return false;
@@ -244,13 +284,27 @@ void call_compute(void*,GDExtensionClassInstancePtr,const GDExtensionConstVarian
     if(argc!=2||type(args[0])!=INT||type(args[1])!=F64){finish();return;}
     int64_t op=0;to_type(INT)(&op,const_cast<void*>(args[0]));Value data(F64,args[1]);auto n=size(data.ptr());
     if(n<=0||n>1000000||op<0||op>5){finish();return;}
-    const double*p=f_index(data.ptr(),0);std::vector<double>out;
-    // Reserve the actual output shape; daily profiles expand 6 inputs to 10
-    // values, whereas power and growth shrink. Avoid repeated growth/copies.
-    const int64_t capacity=op==0?10:op==1?(n-2)/4:op==2?(n-1)/2:op==3?n/29:op==4?(n/6)*10:(n-5)/3;
-    if(capacity>0)out.reserve(static_cast<size_t>(capacity));
+    // Validate shape before allocating. Every valid operation has an exact
+    // result length; allocate once and write the final packed array in place.
+    int64_t capacity=0;
+    switch(op){
+        case 0: if(n==20)capacity=10;break;
+        case 1: if(n>=6&&(n-2)%4==0)capacity=(n-2)/4;break;
+        case 2: if(n>=3&&(n-1)%2==0)capacity=(n-1)/2;break;
+        case 3: if(n>=29&&n%29==0)capacity=n/29;break;
+        case 4: if(n>=6&&n%6==0)capacity=(n/6)*10;break;
+        case 5: if(n>=8&&(n-5)%3==0)capacity=(n-5)/3;break;
+        default: break;
+    }
+    if(capacity<=0){finish();return;}
+    auto reject=[&](){Value empty(F64);destroy(ret);from_type(F64)(ret,empty.ptr());};
+    if(!resize(result.ptr(),capacity)){reject();return;}
+    const double* p=f_index(data.ptr(),0);
+    double* dest=f_write(result.ptr(),0);
+    if(!p||!dest){reject();return;}
+    PackedOutput out{dest,static_cast<size_t>(capacity)};
     bool ok=op==0?balance(p,n,out):op==1?ranked(p,n,out):op==2?motivation(p,n,out):op==3?powers(p,n,out):op==4?daily_profile(p,n,out):growth(p,n,out);
-    if(ok&&!out.empty()&&resize(result.ptr(),int64_t(out.size())))std::copy(out.begin(),out.end(),f_write(result.ptr(),0));
+    if(!ok||!out.complete()){reject();return;}
     finish();
 }
 // Read normalized attributes directly through the stable GDExtension ABI.

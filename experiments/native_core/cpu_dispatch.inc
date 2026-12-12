@@ -30,6 +30,14 @@ __attribute__((target("avx2"),noinline))
 bool finite_avx2(const double *x,size_t n) {
     const auto mask=_mm256_set1_epi64x(INT64_C(0x7ff0000000000000));
     size_t i=0;
+    for(;n-i>=16;i+=16) {
+        auto invalid=_mm256_setzero_si256();
+        for(size_t j=0;j<16;j+=4){
+            const auto v=_mm256_castpd_si256(_mm256_loadu_pd(x+i+j));
+            invalid=_mm256_or_si256(invalid,_mm256_cmpeq_epi64(_mm256_and_si256(v,mask),mask));
+        }
+        if(_mm256_movemask_epi8(invalid))return false;
+    }
     for(;n-i>=4;i+=4) {
         const auto v=_mm256_castpd_si256(_mm256_loadu_pd(x+i));
         const auto invalid=_mm256_cmpeq_epi64(_mm256_and_si256(v,mask),mask);
@@ -45,6 +53,14 @@ bool bounded_avx2(const double *x,size_t n,double limit) {
     const auto mask=_mm256_set1_epi64x(INT64_C(0x7fffffffffffffff));
     const auto maxbits=_mm256_set1_epi64x(bits);
     size_t i=0;
+    for(;n-i>=16;i+=16) {
+        auto invalid=_mm256_setzero_si256();
+        for(size_t j=0;j<16;j+=4){
+            const auto v=_mm256_castpd_si256(_mm256_loadu_pd(x+i+j));
+            invalid=_mm256_or_si256(invalid,_mm256_cmpgt_epi64(_mm256_and_si256(v,mask),maxbits));
+        }
+        if(_mm256_movemask_epi8(invalid))return false;
+    }
     for(;n-i>=4;i+=4) {
         const auto v=_mm256_castpd_si256(_mm256_loadu_pd(x+i));
         const auto invalid=_mm256_cmpgt_epi64(_mm256_and_si256(v,mask),maxbits);
@@ -78,10 +94,12 @@ bool bounded(const double *x,size_t n,double limit) {
     if(!std::isfinite(limit) || limit<0.0) return false;
     // Normalize negative zero before using the bitwise positive bound.
     if(limit==0.0) limit=0.0;
+    if(n<4)return bounded_scalar(x,n,limit);
     static const BoundedCheck fn=select_bounded();
     return fn(x,n,limit);
 }
 bool finite(const double *x,size_t n) {
+    if(n<4)return finite_scalar(x,n);
     static const FiniteCheck fn=select_finite();
     return fn(x,n);
 }
