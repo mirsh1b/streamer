@@ -2926,6 +2926,7 @@ func _match_metric(value: String, width: float, color: Color, strong: bool = fal
 func _build_live_board(parent: Control) -> void:
 	var board: Array = room_result.get("scoreboard", [])
 	var lobby: Dictionary = room_result.get("lobby", {})
+	var parties:=Matchroom.MatchParties.index(room_result,board,ui_language=="ru")
 	var widths := [58.0, 26.0, 26.0, 26.0, 36.0, 43.0, 100.0]
 	var headings := ["ROLE","K↓","D","A","ADR","RTG","GEAR / CASH"]
 	var compact := get_viewport_rect().size.y<=800.0
@@ -2983,7 +2984,8 @@ func _build_live_board(parent: Control) -> void:
 			var team: Array = lobby.get("ours" if side == 0 else "theirs", [])
 			var snapshot: Dictionary = team[i%5] if team.size() == 5 else {}
 			var identity := str(p["id"])
-			var player := _profile_button(identity, str(p["name"]), 24, 140)
+			var party: Dictionary=parties.get(identity,{})
+			var player := _profile_button(identity, Matchroom.MatchParties.prefix(party)+str(p["name"]), 24, 140)
 			# Ten compact roster rows must fit above the fold at 1280x720.
 			# Two pixels per row recover 20px without hiding player statistics.
 			player.custom_minimum_size.y = 23 if compact else 28
@@ -2994,6 +2996,7 @@ func _build_live_board(parent: Control) -> void:
 			player.add_theme_color_override("font_color", NPCParties.tint(lobby,identity,FACEIT_ORANGE if own else TEXT))
 			player.add_theme_color_override("font_disabled_color", NPCParties.tint(lobby,identity,FACEIT_ORANGE if own else TEXT))
 			player.tooltip_text = "%s · %d ELO" % [p["name"], int(snapshot.get("elo", 0))]
+			Matchroom.MatchParties.decorate(player,party,ui_language=="ru")
 			var prospect := Attributes.prospect_kind(snapshot) if load("res://scripts/link_faceit_connections.gd").person_fields_visible(career,snapshot) else ""
 			if not prospect.is_empty():
 				var identity_stack := VBoxContainer.new()
