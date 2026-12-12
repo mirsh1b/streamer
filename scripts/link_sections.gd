@@ -253,7 +253,16 @@ static func classic(ui, parent: Control, _s: Dictionary) -> void:
 	var s: Dictionary=inbox.existing_state(ui.career)
 	var row := columns(ui,parent)
 	row.name="LinkClassicWorkspace"
-	var servers := panel(row,Color("#111622"),0.66)
+	row.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	var viewport := ui.page_scroll as ScrollContainer
+	var fit := func():
+		if not is_instance_valid(row) or row.is_queued_for_deletion(): return
+		row.custom_minimum_size.y=0.0 if row.vertical else maxf(0.0,viewport.size.y-32.0)
+	viewport.resized.connect(fit)
+	row.tree_exiting.connect(func():
+		if is_instance_valid(viewport) and viewport.resized.is_connected(fit): viewport.resized.disconnect(fit),CONNECT_ONE_SHOT)
+	fit.call_deferred()
+	var servers := panel(row,Color("#111622"),0.58)
 	label(servers,"Серверы",21)
 	label(servers,"СООБЩЕСТВА LINK",11,MUTED)
 	var selected := str(ui.get_meta("LinkClassicServer",""))
@@ -276,7 +285,7 @@ static func classic(ui, parent: Control, _s: Dictionary) -> void:
 		channel_button.name="LinkChannel%d"%i
 		LinkVisuals.decorate(channel_button,"COMMUNITY",PURPLE if channel==i else MUTED,18)
 		if channel!=i: channel_button.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
-	var body := panel(row,Color("#151a26"),1.55)
+	var body := panel(row,Color("#151a26"),1.85)
 	var channel_header := HBoxContainer.new()
 	body.add_child(channel_header)
 	Studio.art(channel_header,"LINK",Vector2(62,34))
@@ -317,32 +326,118 @@ static func classic(ui, parent: Control, _s: Dictionary) -> void:
 	label(members_title,"Участники",19).size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	chip(members_title,str(groups[selected].size()),MUTED)
 	divider(members)
-	var people: Array=groups[selected]
-	var ranked := people.duplicate()
-	ranked.sort_custom(func(a,b): return str(a["name"]).naturalnocasecmp_to(str(b["name"]))<0 if a["name"]!=b["name"] else str(a["id"])<str(b["id"]))
+	var ranked: Array=[]
+	var counts := [0,0,0,0,0,0]
+	for person in groups[selected]:
+		var id := str(person["id"])
+		if id in s.get("blocked",[]) or id in s.get("muted",[]): continue
+		var status: String=inbox.presence(ui.career,id)
+		var category := _classic_presence_category(status)
+		counts[0]+=1
+		counts[category]+=1
+		ranked.append({"id":id,"name":str(person["name"]),"status":status,"category":category})
+	ranked.sort_custom(func(a,b):
+		if a["category"]!=b["category"]: return a["category"]<b["category"]
+		var order := str(a["name"]).naturalnocasecmp_to(str(b["name"]))
+		return order<0 if order!=0 else str(a["id"])<str(b["id"]))
+	var filter := OptionButton.new()
+	filter.name="LinkMemberFilter"
+	filter.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	filter.custom_minimum_size.y=36
+	var captions := ["Все","В сети","В матчах","Тренируются","Заняты","Не в сети"]
+	for i in range(captions.size()): filter.add_item("%s · %d"%[captions[i],counts[i]])
+	filter.select(clampi(int(ui.get_meta("LinkMemberFilter",0)),0,5))
+	members.add_child(filter)
+	var search := LineEdit.new()
+	search.name="LinkMemberSearch"
+	search.placeholder_text="Поиск по нику…"
+	search.clear_button_enabled=true
+	search.text=str(ui.get_meta("LinkMemberSearch",""))
+	input_style(search)
+	members.add_child(search)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size.y=clampf(ui.page_scroll.size.y*0.42,180.0,420.0)
+	scroll.name="LinkMemberScroll"
+	scroll.custom_minimum_size.y=180
 	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	members.add_child(scroll)
 	var list := VBoxContainer.new()
 	list.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation",4)
 	scroll.add_child(list)
-	var shown := 0
-	for person in ranked:
-		var id := str(person["id"])
-		if id in s.get("blocked",[]) or id in s.get("muted",[]): continue
-		var line := HBoxContainer.new()
-		list.add_child(line)
-		line.add_child(LinkVisuals.avatar(Art.avatar(id),44))
-		var copy := VBoxContainer.new()
-		copy.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		line.add_child(copy)
-		button(ui,copy,str(person["name"]),Callable(ui,"_open_link_identity").bind(id),CYAN)
-		label(copy,ui._t(inbox.presence(ui.career,id)),12,MUTED)
-		shown+=1
-		if shown>=24: break
-	label(members,"Показано %d участников"%shown,12,MUTED)
+	var pager := HBoxContainer.new()
+	members.add_child(pager)
+	var prev := Button.new()
+	prev.text="‹"
+	prev.custom_minimum_size=Vector2(36,32)
+	pager.add_child(prev)
+	var summary := label(pager,"",12,MUTED)
+	summary.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	summary.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	var next := Button.new()
+	next.text="›"
+	next.custom_minimum_size=Vector2(36,32)
+	pager.add_child(next)
+	var paging := {"page":0}
+	var render := func():
+		for child in list.get_children():
+			list.remove_child(child)
+			child.queue_free()
+		var matches: Array=[]
+		var query := search.text.strip_edges().to_lower()
+		for person in ranked:
+			if filter.selected!=0 and int(person["category"])!=filter.selected: continue
+			if not query.is_empty() and not str(person["name"]).to_lower().contains(query): continue
+			matches.append(person)
+		var pages := maxi(1,ceili(float(matches.size())/40.0))
+		paging["page"]=clampi(int(paging["page"]),0,pages-1)
+		var first := int(paging["page"])*40
+		var last := mini(first+40,matches.size())
+		for person in matches.slice(first,last):
+			_classic_member_row(ui,list,person)
+		if matches.is_empty(): label(list,"Нет участников по выбранным условиям.",13,MUTED)
+		summary.text="%d–%d / %d"%[first+1 if last>0 else 0,last,matches.size()]
+		prev.disabled=int(paging["page"])==0
+		next.disabled=int(paging["page"])>=pages-1
+		scroll.set_deferred("scroll_vertical",0)
+	filter.item_selected.connect(func(index):
+		ui.set_meta("LinkMemberFilter",index)
+		paging["page"]=0
+		render.call())
+	search.text_changed.connect(func(value):
+		ui.set_meta("LinkMemberSearch",value)
+		paging["page"]=0
+		render.call())
+	prev.pressed.connect(func(): paging["page"]=int(paging["page"])-1; render.call())
+	next.pressed.connect(func(): paging["page"]=int(paging["page"])+1; render.call())
+	render.call()
+
+static func _classic_presence_category(status: String) -> int:
+	match status:
+		"ONLINE": return 1
+		"IN MATCH","IN TOURNAMENT": return 2
+		"TRAINING","TEAM PRACTICE","DEATHMATCH","AIM DUEL": return 3
+		"OFFLINE","SLEEPING","RETIRED": return 5
+		_: return 4
+
+static func _classic_member_row(ui,parent: Control,person: Dictionary) -> void:
+	var id := str(person["id"])
+	var tint: Color=[MUTED,Color("#65d6a0"),Color("#f0af65"),CYAN,PURPLE,MUTED][int(person["category"])]
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation",8)
+	parent.add_child(line)
+	line.add_child(LinkVisuals.avatar(Art.avatar(id),34))
+	var copy := VBoxContainer.new()
+	copy.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	copy.add_theme_constant_override("separation",0)
+	line.add_child(copy)
+	var nick := button(ui,copy,str(person["name"]),Callable(ui,"_open_link_identity").bind(id),tint)
+	nick.custom_minimum_size.y=24
+	nick.clip_text=true
+	nick.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+	nick.add_theme_stylebox_override("hover",style(Color("#283345"),tint))
+	nick.tooltip_text=str(person["name"])
+	label(copy,"● "+ui._t(str(person["status"])),11,tint)
 
 
 # The post already carries the archive key allocated at real match settlement.
@@ -452,7 +547,7 @@ static func general(ui, body: Control, s: Dictionary, group: String, joined: boo
 	var scroll := ScrollContainer.new()
 	scroll.name="LinkPublicHistory"
 	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
-	scroll.custom_minimum_size.y=clampf(ui.page_scroll.size.y*0.48,180.0,460.0)
+	scroll.custom_minimum_size.y=180
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(scroll)
 	var history := VBoxContainer.new()
