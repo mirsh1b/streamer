@@ -507,7 +507,7 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 		Aim.sync_cups(c)
 		if settled_progress.is_valid():
 			settled_progress.call((int(c["day"])-1)*1440+int(s["minute"]))
-		if tree != null and Time.get_ticks_usec()-frame_started >= 8000:
+		if tree != null and Time.get_ticks_usec()-frame_started >= 4000:
 			await tree.process_frame
 			frame_started = Time.get_ticks_usec()
 	if tree!=null: c.erase(Checkpoint.CALENDAR_KEY)

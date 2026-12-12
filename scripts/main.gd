@@ -5422,7 +5422,7 @@ func _refresh_strain_meters() -> void:
 	if is_instance_valid(faceit_strain_meter):
 		RecoveryMeter.refresh(self,faceit_strain_meter,condition)
 
-func _refresh_clock() -> void:
+func _refresh_clock(refresh_faceit_population: bool=true) -> void:
 	# An incompletely initialized career is not a running clock.
 	if career.is_empty() or not career.has("day"):
 		return
@@ -5446,7 +5446,7 @@ func _refresh_clock() -> void:
 	_refresh_time_controls()
 	_refresh_planner_controls()
 	_refresh_match_friend_buttons()
-	if active_page=="FACEIT":
+	if active_page=="FACEIT" and refresh_faceit_population:
 		FaceitUI.refresh_online(self)
 	if active_page in ["FACEIT","SOCIAL","AIM"]:
 		FaceitUI.refresh_duel_challenges(self)
@@ -5637,6 +5637,7 @@ func _advance_clock(minutes: int, occupied: bool = false, extra_excluded: Array 
 	# new controls paint before the synchronous social and UI settlement.
 	if smooth and _clock_input_recent():
 		await get_tree().process_frame
+	var social_started := Time.get_ticks_usec()
 	Aim.expire(career)
 	# Queue labels are cheap; the full population scan is budgeted separately.
 	_refresh_queue_count(false)
@@ -5650,10 +5651,14 @@ func _advance_clock(minutes: int, occupied: bool = false, extra_excluded: Array 
 	LinkGroups.tick(career,func(id: String) -> String: return str(load("res://scripts/link_private_inbox.gd").presence(career,id)))
 	if not match_busy:
 		_prune_guest_party()
+	# The social transaction is complete. Let the renderer catch up before
+	# optional presentation work, never between dependent social mutations.
+	if smooth and Time.get_ticks_usec()-social_started>=4000:
+		await get_tree().process_frame
 	if active_page=="FACEIT":
 		await FaceitUI.refresh_online(self,true)
 	if refresh_clock:
-		_refresh_clock()
+		_refresh_clock(false)
 	if active_page=="CYBERSHOKE" and activity_name!="END DAY / SLEEP":
 		DMUI.refresh(self)
 	# Schedule only after the actual calendar/queue/match state has settled.

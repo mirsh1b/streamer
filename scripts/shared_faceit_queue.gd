@@ -229,7 +229,7 @@ static func refresh(c: Dictionary, day: int, minute: int, busy_ids: Array = [], 
 	var time_factor:=Activity.ranked_time_factor(minute)
 	var slice_started := Time.get_ticks_usec()
 	for person in c.get("faceit_players",[]):
-		if tree != null and Time.get_ticks_usec()-slice_started >= 8000:
+		if tree != null and Time.get_ticks_usec()-slice_started >= 4000:
 			await tree.process_frame
 			slice_started = Time.get_ticks_usec()
 		var id := str(person.get("id",""))

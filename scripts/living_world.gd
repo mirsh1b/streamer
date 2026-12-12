@@ -322,7 +322,7 @@ static func social_day(c: Dictionary, day: int, known_players: Dictionary = {}, 
 	ordered.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a["elo"]) < int(b["elo"]) if int(a["elo"])!=int(b["elo"]) else str(a["id"])<str(b["id"]))
 	var slice_started := Time.get_ticks_usec()
 	for i in range(ordered.size()):
-		if tree != null and Time.get_ticks_usec()-slice_started >= 8000:
+		if tree != null and Time.get_ticks_usec()-slice_started >= 4000:
 			await tree.process_frame
 			slice_started = Time.get_ticks_usec()
 		var a: Dictionary = ordered[i]
@@ -733,7 +733,7 @@ static func _complete_person_training(c: Dictionary,finished: Array,day: int,min
 			var person: Dictionary=by_id.get(id,{})
 			if _training_due(person,day,minute):
 				_settle_person_training(person,day,id,job_by_id.get(id,{}))
-		if tree!=null and Time.get_ticks_usec()-started>=8000:
+		if tree!=null and Time.get_ticks_usec()-started>=4000:
 			await tree.process_frame
 			if not finished.is_empty(): by_id=index(c)
 			started=Time.get_ticks_usec()
@@ -818,7 +818,7 @@ static func advance_personal(c: Dictionary,day: int,minute: int,excluded: Array=
 		ledger["sleep_plan_end"]=at
 		Form.npc_sleep(p,day,minutes,at)
 		if minutes>0: Activity.LifeTime.reserve(p,day,minute-minutes,minutes,"SLEEPING")
-		if tree!=null and Time.get_ticks_usec()-started>=8000:
+		if tree!=null and Time.get_ticks_usec()-started>=4000:
 			await tree.process_frame
 			started=Time.get_ticks_usec()
 	sleeping.erase(key)
@@ -856,7 +856,7 @@ static func advance_personal(c: Dictionary,day: int,minute: int,excluded: Array=
 		ledger["training_started_day"]=day
 		_add_slot(finishing,minute+Activity.LifeTime.TRAIN_MINUTES,id)
 		s["training_finish_slots"]=finishing
-		if tree!=null and Time.get_ticks_usec()-started>=8000:
+		if tree!=null and Time.get_ticks_usec()-started>=4000:
 			await tree.process_frame
 			started=Time.get_ticks_usec()
 	training.erase(key)
@@ -907,7 +907,7 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 	# Keep RNG order and every NPC update intact; only yield between people.
 	var slice_started := Time.get_ticks_usec()
 	for p in by_id.values():
-		if tree != null and Time.get_ticks_usec()-slice_started >= 8000:
+		if tree != null and Time.get_ticks_usec()-slice_started >= 4000:
 			await tree.process_frame
 			slice_started = Time.get_ticks_usec()
 		# LifePhase.update (clocked) or npc_sleep (background) initializes
@@ -964,14 +964,14 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 				var next_role:=Roles.review_specialization(p,day)
 				if not next_role.is_empty():
 					_note(s,p,day,"%s switched role to %s."%[p["name"],next_role])
-	if tree != null and Time.get_ticks_usec()-slice_started >= 8000:
+	if tree != null and Time.get_ticks_usec()-slice_started >= 4000:
 		await tree.process_frame
 		slice_started = Time.get_ticks_usec()
 	if tree != null:
 		await Market.advance(c,day,tree,by_id)
 	else:
 		Market.advance(c,day,null,by_id)
-	if tree != null and Time.get_ticks_usec()-slice_started >= 8000:
+	if tree != null and Time.get_ticks_usec()-slice_started >= 4000:
 		await tree.process_frame
 	if clocked:
 		# A transfer may change the phase after the morning evaluation.
@@ -1008,7 +1008,7 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 		var retired_person: Variant=retired_profiles[retired_id]
 		if not retired_person is Dictionary: continue
 		_advance_retired_person(c,retired_person,day)
-		if tree!=null and Time.get_ticks_usec()-retired_slice_started>=8000:
+		if tree!=null and Time.get_ticks_usec()-retired_slice_started>=4000:
 			await tree.process_frame
 			retired_slice_started=Time.get_ticks_usec()
 	if Activity.weekday(day)==6:
