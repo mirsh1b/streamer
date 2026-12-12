@@ -3,19 +3,19 @@ const SharedUI = preload("res://scripts/interface_ui.gd")
 
 const INK := Color("#eef5ff")
 const MUTED := Color("#95a9bf")
-const CYAN := Color("#64d9e3")
+const CYAN := Color("#89c5ff")
 const GREEN := Color("#42e6ad")
 const GOLD := Color("#ffd073")
 const VIOLET := Color("#ad8dff")
-const LINE := Color("#2b3b4e")
+const LINE := Color("#304960")
 const SELECT := Color("#a9d8f6")
 
 # Date identity survives selection, pointer hover, focus and a busy calendar.
 # Explicit content margins keep the hit area and anchored content unchanged.
 static func skin(past: bool, weekend: bool, current: bool, selected: bool, hover: bool = false, disabled: bool = false) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
-	var bg := Color("#111924") if past else (Color("#182a2c") if weekend else Color("#192432"))
-	if current: bg=Color("#21424b")
+	var bg := Color("#101a28") if past else (Color("#142936") if weekend else Color("#172a40"))
+	if current: bg=Color("#244566")
 	if selected and not past: bg=bg.lerp(SELECT,0.12)
 	if hover and not disabled: bg=bg.lerp(SELECT,0.09)
 	s.bg_color=bg
@@ -62,7 +62,7 @@ static func build(grid: GridContainer, row: Dictionary, today: int, selected: in
 	var button := Button.new()
 	button.name="CalendarMonthDay%d"%day
 	button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	button.custom_minimum_size=Vector2(0,78 if compact else 94)
+	button.custom_minimum_size=Vector2(0,88 if compact else 104)
 	button.clip_contents=true
 	button.toggle_mode=true
 	button.button_group=group

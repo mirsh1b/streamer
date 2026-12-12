@@ -6731,31 +6731,28 @@ func _refresh_calendar_dashboard(s: Dictionary, settled_date: bool = true) -> vo
 
 func _build_calendar() -> void:
 	planner_day = clampi(planner_day,int(career["day"]),Calendar.Dates.month_bounds(int(career["day"])).y)
-	_add_page_header("CAREER / CALENDAR", "Your schedule", "One activity at a time. Training, matches and rest use game time. Club fixtures run at 18:00.")
-	_section_bar("CALENDAR",[["PLAN","План и симуляция","Plan & simulate"],["WEEK","Календарь","Calendar"],["TODAY","Сегодня","Today"],["HISTORY","История","History"]],"PLAN")
+	_add_page_header("CAREER / CALENDAR", "Календарь карьеры" if ui_language=="ru" else "Career calendar", "Планируй занятия, следи за восстановлением и управляй игровыми днями." if ui_language=="ru" else "Plan activities, manage recovery and advance your career.")
+	_section_bar("CALENDAR",[["PLAN","План дня","Day planner"],["WEEK","Месяц","Month"],["TODAY","Сегодня","Today"],["HISTORY","История","History"]],"PLAN")
 	var plan_page := _section_content("PLAN")
 	var today_page := _section_content("TODAY")
 	var week_page := _section_content("WEEK")
 	var history_page := _section_content("HISTORY")
-	var planning := HFlowContainer.new()
-	planning.add_theme_constant_override("h_separation",8)
-	planning.add_theme_constant_override("v_separation",8)
-	plan_page.add_child(planning)
-	var sim_column := VBoxContainer.new()
-	sim_column.custom_minimum_size.x = 340
-	sim_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	planning.add_child(sim_column)
+	var available_width := CyberDesign.width(self)
+	var split := available_width>=1080.0
+	var planning := CyberDesign.row(plan_page,split,12)
+	var planner_column := CyberDesign.column(planning,2.4)
+	PlannerUI.build(self,planner_column,available_width*0.68 if split else available_width)
+	var sim_column := CyberDesign.column(planning,1.0)
+	sim_column.custom_minimum_size.x=300 if split else 0
 	PlannerUI.build_simulation(self,sim_column)
-	var planner_column := VBoxContainer.new()
-	planner_column.custom_minimum_size.x = 340
-	planner_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	planning.add_child(planner_column)
-	PlannerUI.build(self,planner_column)
+	# Keep stop/progress controls first on narrow screens during an active run.
+	if planner_running:
+		planning.move_child(sim_column,0)
 	var s := Calendar.state(career)
 	_build_calendar_dashboard(today_page,s)
 	_refresh_clock()
 	_build_calendar_month(week_page)
-	var log := _card(history_page, "ACTIVITY HISTORY", "", 0)
+	var log := _card(history_page, "ACTIVITY HISTORY", "Завершённые игровые занятия" if ui_language=="ru" else "Completed career activities", 0)
 	if s["history"].is_empty():
 		log.add_child(_label("No activities yet.", 13, MUTED, false))
 	var history: Array=s["history"].duplicate()

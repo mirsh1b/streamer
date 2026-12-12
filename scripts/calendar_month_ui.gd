@@ -4,12 +4,12 @@ const DayTile = preload("res://scripts/calendar_day_tile.gd")
 
 const INK := Color("#eef5ff")
 const MUTED := Color("#95a9bf")
-const CYAN := Color("#64d9e3")
+const CYAN := Color("#89c5ff")
 const GREEN := Color("#42e6ad")
 const GOLD := Color("#ffd073")
 const VIOLET := Color("#ad8dff")
-const PANEL := Color("#101925")
-const LINE := Color("#2b3b4e")
+const PANEL := Color("#0e1929")
+const LINE := Color("#304960")
 
 static func _surface(bg: Color, border: Color, radius: int = 9) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
@@ -127,9 +127,9 @@ static func _preview(parent: VBoxContainer, row: Dictionary, ru: bool, busy: boo
 	metrics.columns = 2
 	metrics.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(metrics)
-	_metric(metrics,"FACEIT",str(row.get("matches",0)),CYAN,"CalendarPreviewMatches")
-	_metric(metrics,"AIM",str(row.get("aim",0)),VIOLET)
-	_metric(metrics,"ТРЕНИРОВКИ" if ru else "TRAINING",str(row.get("training",0)),INK)
+	_metric(metrics,"FACEIT",str(row.get("matches",0)),Color("#ffad76"),"CalendarPreviewMatches")
+	_metric(metrics,"AIM",str(row.get("aim",0)),Color("#65d9ad"))
+	_metric(metrics,"ТРЕНИРОВКИ" if ru else "TRAINING",str(row.get("training",0)),Color("#70d7e5"))
 	_metric(metrics,"DM · МИН" if ru else "DM · MIN",str(row.get("dm",0)),VIOLET)
 	var workload := str(row.get("workload",""))
 	if not workload.is_empty():
@@ -254,7 +254,7 @@ static func build(parent: Control, title: String, ru: bool, today: int, selected
 	_metric(metrics,"ТРЕНИРОВКИ · ПЛАН" if ru else "TRAINING · PLAN",str(training),INK)
 	_month_progress(body,rows.size()-remaining,rows.size(),ru)
 	var compact := width<1250.0
-	var split := width>=1120.0
+	var split := width>=1300.0
 	var content: BoxContainer = HBoxContainer.new() if split else VBoxContainer.new()
 	content.add_theme_constant_override("separation",10)
 	body.add_child(content)
