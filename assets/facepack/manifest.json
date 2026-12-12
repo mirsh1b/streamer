@@ -5,7 +5,7 @@
     256,
     256
   ],
-  "count": 1434,
+  "count": 1444,
   "notes": "AI-generated portraits. Public-figure images are artistic interpretations, not verified photographic likenesses. Fictional NPCs are invented characters. The final 36 FACEIT NPC portraits use a photorealistic human style; previous artwork is preserved in the repository archive.",
   "portraits": [
     {
@@ -11379,6 +11379,116 @@
         160,
         160
       ]
+    },
+    {
+      "id": "npc_900442",
+      "name": "Malr1ne",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "fcdd6b0fef09d02412fcb2b20f31110f98b9f13e",
+      "size": [
+        160,
+        160
+      ],
+      "appearance_reference": "https://game-tournaments.com/en/dota-2/player/malr1ne"
+    },
+    {
+      "id": "npc_900443",
+      "name": "kiyotaka",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "dbe44e33f6915ae02c1771c5d207a51441055e3e",
+      "size": [
+        160,
+        160
+      ],
+      "appearance_reference": "https://liquipedia.net/dota2/Kiyotaka"
+    },
+    {
+      "id": "npc_900444",
+      "name": "9Class",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "cc7600eee98207f76047debc5cd0a9717d49c9dd",
+      "size": [
+        160,
+        160
+      ],
+      "appearance_reference": "https://www.cybersport.ru/players/dota-2/9class"
+    },
+    {
+      "id": "npc_900445",
+      "name": "XBOCT",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "1656a3f9fed0f13b72c49347947c2974bb49b0a6",
+      "size": [
+        160,
+        160
+      ],
+      "appearance_reference": "https://www.cybersport.ru/tags/dota-2/xboct-o-poezdke-na-ti12-na-russkoiazychnuiu-transliatsiiu-ia-ne-poedu-a-na-ukrainskuiu-vriad-li-pozovut"
+    },
+    {
+      "id": "npc_900446",
+      "name": "Fng",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "1ec5b406404362f7ea4238d50e8c50bb4ba50871",
+      "size": [
+        160,
+        160
+      ],
+      "appearance_reference": "https://hawk.live/posts/fng-listed-the-best-items-for-supports"
+    },
+    {
+      "id": "npc_900447",
+      "name": "Miracle-",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "ab5d3e5d4a9a113c495b6cf21f992a84a026ac57",
+      "size": [
+        160,
+        160
+      ],
+      "appearance_reference": "https://liquipedia.net/dota2/Miracle-"
+    },
+    {
+      "id": "npc_900448",
+      "name": "Arteezy",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "09c55d23659ed3eba9e9cb52ba3fbcb5bef9085e",
+      "size": [
+        160,
+        160
+      ],
+      "appearance_reference": "https://escorenews.com/ru/dota-2/player/arteezy"
+    },
+    {
+      "id": "npc_900449",
+      "name": "N0tail",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "769894897b2b1d197d0257f61f85c5b9c69fa706",
+      "size": [
+        160,
+        160
+      ],
+      "appearance_reference": "https://webthethao.vn/esports/og-dota-2-hoan-thien-doi-hinh-voi-midone-va-saksa-114824.htm"
+    },
+    {
+      "id": "npc_900450",
+      "name": "Topson",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "a7061f7ff20d23db6066107e78e5ed59cff10f31",
+      "size": [
+        160,
+        160
+      ],
+      "appearance_reference": "https://webthethao.vn/esports/og-dota-2-hoan-thien-doi-hinh-voi-midone-va-saksa-114824.htm"
+    },
+    {
+      "id": "npc_900451",
+      "name": "SumaiL",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "ba2ad703ac43c4ecb98c02fff378245cbf8240a2",
+      "size": [
+        160,
+        160
+      ],
+      "appearance_reference": "https://sg.news.yahoo.com/dota-2-ti10-sumail-arteezy-shine-latest-chapter-og-eg-rivalry-110134905.html"
     }
   ],
   "special_portraits": [
@@ -11424,5 +11534,5 @@
     }
   ],
   "special_portraits_count": 5,
-  "total_unique_portraits": 1439
+  "total_unique_portraits": 1449
 }

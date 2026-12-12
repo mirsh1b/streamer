@@ -10144,10 +10144,1100 @@ const DATA = [
 	      ]
 	    }
 	  }
+	},
+	{
+	  "name": "Malr1ne",
+	  "role": "ENTRY",
+	  "base": 55,
+	  "seed_elo": 1650,
+	  "age": 22,
+	  "category": "STREAMER",
+	  "talent": "ORDINARY",
+	  "rank": 0,
+	  "role_known": false,
+	  "source": "",
+	  "source_elo": 0,
+	  "reference_status": "FICTION",
+	  "preserve_seed_elo": true,
+	  "media_pack_v1": true,
+	  "occupation": "PERFORMER",
+	  "occupation_label_ru": "Киберспортсмен Dota 2",
+	  "occupation_label_en": "Dota 2 esports personality",
+	  "schedule_profile": "DOTA_PRO",
+	  "life_preferences": {
+	    "FACEIT": 0.72,
+	    "TRAIN": 0.94,
+	    "TEAM": 0.71,
+	    "AIM": 1.08,
+	    "DM": 0.88,
+	    "REST": 1.05,
+	    "OTHER": 1.76
+	  },
+	  "media_traits": [
+	    "COMPETITIVE",
+	    65,
+	    72,
+	    91
+	  ],
+	  "media_goal": [
+	    "Освоить три карты для уверенных первых контактов",
+	    "Master opening duels on three maps"
+	  ],
+	  "legend_stats": {
+	    "start": [
+	      59,
+	      60,
+	      48,
+	      55,
+	      57,
+	      62,
+	      54,
+	      45,
+	      56,
+	      60
+	    ],
+	    "caps": [
+	      81,
+	      83,
+	      70,
+	      78,
+	      80,
+	      85,
+	      77,
+	      69,
+	      79,
+	      83
+	    ],
+	    "maps": [
+	      54,
+	      51,
+	      48,
+	      42,
+	      49
+	    ],
+	    "consistency": 57,
+	    "potential": 81,
+	    "style": "Быстрые перестроения и первый контакт"
+	  },
+	  "ru": "Профессиональный мидер Dota 2 с опытом международных турниров. В игровой интерпретации: быстрые перестроения и первый контакт. Возраст, характер, CS-рейтинг, навыки, будущая карьера и расписание — художественная игровая модель.",
+	  "en": "Professional Dota midlaner with international tournament experience. Fictional CS playstyle: fast adaptations and opening duels. Age, personality, CS rating, skills, future career and schedule are fictional game parameters.",
+	  "media_dialogue": {
+	    "HELLO": {
+	      "ru": [
+	        "Привет, есть окно после прака?",
+	        "Йо, какой маппул сегодня?"
+	      ]
+	    },
+	    "PLAY": {
+	      "ru": [
+	        "Дай флеш, заберу первый контакт.",
+	        "Если прочитали выход, меняем темп."
+	      ]
+	    },
+	    "PARTY_ACCEPT": {
+	      "ru": [
+	        "Го, пока есть свободный час.",
+	        "Залетаю, если все готовы."
+	      ]
+	    },
+	    "PARTY_DECLINE": {
+	      "ru": [
+	        "Сегодня плотные праки, пас.",
+	        "Перенесём до свободного вечера."
+	      ]
+	    },
+	    "BUSY": {
+	      "ru": [
+	        "Сейчас разбираем матч по Доте.",
+	        "На командной тренировке, позже."
+	      ]
+	    }
+	  }
+	},
+	{
+	  "name": "kiyotaka",
+	  "role": "AWP",
+	  "base": 55,
+	  "seed_elo": 1700,
+	  "age": 22,
+	  "category": "STREAMER",
+	  "talent": "ORDINARY",
+	  "rank": 0,
+	  "role_known": false,
+	  "source": "",
+	  "source_elo": 0,
+	  "reference_status": "FICTION",
+	  "preserve_seed_elo": true,
+	  "media_pack_v1": true,
+	  "occupation": "PERFORMER",
+	  "occupation_label_ru": "Киберспортсмен Dota 2",
+	  "occupation_label_en": "Dota 2 esports personality",
+	  "schedule_profile": "DOTA_PRO",
+	  "life_preferences": {
+	    "FACEIT": 0.68,
+	    "TRAIN": 0.97,
+	    "TEAM": 0.56,
+	    "AIM": 1.17,
+	    "DM": 0.93,
+	    "REST": 1.08,
+	    "OTHER": 1.79
+	  },
+	  "media_traits": [
+	    "COMPETITIVE",
+	    61,
+	    53,
+	    92
+	  ],
+	  "media_goal": [
+	    "Выработать стабильную игру с AWP без лишних повторных пиков",
+	    "Build consistent AWP play without unnecessary repeeks"
+	  ],
+	  "legend_stats": {
+	    "start": [
+	      57,
+	      65,
+	      46,
+	      53,
+	      60,
+	      59,
+	      61,
+	      44,
+	      49,
+	      61
+	    ],
+	    "caps": [
+	      80,
+	      88,
+	      68,
+	      76,
+	      83,
+	      82,
+	      85,
+	      67,
+	      73,
+	      84
+	    ],
+	    "maps": [
+	      57,
+	      46,
+	      49,
+	      54,
+	      44
+	    ],
+	    "consistency": 55,
+	    "potential": 82,
+	    "style": "Снайперские дуэли и смена позиции"
+	  },
+	  "ru": "Профессиональный мидер Dota 2, ранее известный как depressed kid. В игровой интерпретации: снайперские дуэли и смена позиции. Возраст, характер, CS-рейтинг, навыки, будущая карьера и расписание — художественная игровая модель.",
+	  "en": "Professional Dota midlaner formerly known as depressed kid. Fictional CS playstyle: sniper duels and repositioning. Age, personality, CS rating, skills, future career and schedule are fictional game parameters.",
+	  "media_dialogue": {
+	    "HELLO": {
+	      "ru": [
+	        "Привет, AWP в составе свободна?",
+	        "Здорово, сначала разогреюсь."
+	      ]
+	    },
+	    "PLAY": {
+	      "ru": [
+	        "Держу дальнюю линию, не открывайтесь.",
+	        "После выстрела сменю позицию."
+	      ]
+	    },
+	    "PARTY_ACCEPT": {
+	      "ru": [
+	        "Принимаю, если хватит на полную карту.",
+	        "Го, только разминка две минуты."
+	      ]
+	    },
+	    "PARTY_DECLINE": {
+	      "ru": [
+	        "Сегодня разбор драфтов.",
+	        "Пас, нужно восстановиться перед праком."
+	      ]
+	    },
+	    "BUSY": {
+	      "ru": [
+	        "На индивидуальной тренировке.",
+	        "Сейчас занят Дотой, отвечу позже."
+	      ]
+	    }
+	  }
+	},
+	{
+	  "name": "9Class",
+	  "role": "SUPPORT",
+	  "base": 51,
+	  "seed_elo": 1450,
+	  "age": 23,
+	  "category": "STREAMER",
+	  "talent": "ORDINARY",
+	  "rank": 0,
+	  "role_known": false,
+	  "source": "",
+	  "source_elo": 0,
+	  "reference_status": "FICTION",
+	  "preserve_seed_elo": true,
+	  "media_pack_v1": true,
+	  "occupation": "PERFORMER",
+	  "occupation_label_ru": "Киберспортсмен Dota 2",
+	  "occupation_label_en": "Dota 2 esports personality",
+	  "schedule_profile": "DOTA_PRO",
+	  "life_preferences": {
+	    "FACEIT": 0.62,
+	    "TRAIN": 1.05,
+	    "TEAM": 0.82,
+	    "AIM": 0.59,
+	    "DM": 0.56,
+	    "REST": 1.09,
+	    "OTHER": 1.83
+	  },
+	  "media_traits": [
+	    "ANALYTICAL",
+	    81,
+	    67,
+	    88
+	  ],
+	  "media_goal": [
+	    "Найти собственные связки гранат для командных выходов",
+	    "Develop original utility combinations for team executes"
+	  ],
+	  "legend_stats": {
+	    "start": [
+	      47,
+	      48,
+	      49,
+	      50,
+	      53,
+	      64,
+	      59,
+	      66,
+	      61,
+	      51
+	    ],
+	    "caps": [
+	      72,
+	      74,
+	      75,
+	      77,
+	      79,
+	      87,
+	      83,
+	      90,
+	      85,
+	      77
+	    ],
+	    "maps": [
+	      48,
+	      53,
+	      56,
+	      46,
+	      51
+	    ],
+	    "consistency": 61,
+	    "potential": 81,
+	    "style": "Гранаты и нестандартная поддержка"
+	  },
+	  "ru": "Известен выступлениями на четвёртой позиции в Dota 2. В игровой интерпретации: гранаты и нестандартная поддержка. Возраст, характер, CS-рейтинг, навыки, будущая карьера и расписание — художественная игровая модель.",
+	  "en": "Known for playing position four in professional Dota. Fictional CS playstyle: utility and unconventional support. Age, personality, CS rating, skills, future career and schedule are fictional game parameters.",
+	  "media_dialogue": {
+	    "HELLO": {
+	      "ru": [
+	        "Привет, кто играет вторым номером?",
+	        "Здорово, есть интересная раскидка."
+	      ]
+	    },
+	    "PLAY": {
+	      "ru": [
+	        "Я дам флеш на выход, не спеши.",
+	        "Сохраним дым для перетяжки."
+	      ]
+	    },
+	    "PARTY_ACCEPT": {
+	      "ru": [
+	        "Го, попробуем новую связку.",
+	        "Принимаю, сыграем от гранат."
+	      ]
+	    },
+	    "PARTY_DECLINE": {
+	      "ru": [
+	        "Сегодня командный график забит.",
+	        "Пас, ещё нужно разобрать позиции."
+	      ]
+	    },
+	    "BUSY": {
+	      "ru": [
+	        "Сейчас на тренировке саппортов.",
+	        "Смотрю повтор, чуть позже."
+	      ]
+	    }
+	  }
+	},
+	{
+	  "name": "XBOCT",
+	  "role": "RIFLER",
+	  "base": 49,
+	  "seed_elo": 1400,
+	  "age": 36,
+	  "category": "STREAMER",
+	  "talent": "ORDINARY",
+	  "rank": 0,
+	  "role_known": false,
+	  "source": "",
+	  "source_elo": 0,
+	  "reference_status": "FICTION",
+	  "preserve_seed_elo": true,
+	  "media_pack_v1": true,
+	  "occupation": "PERFORMER",
+	  "occupation_label_ru": "Киберспортсмен Dota 2",
+	  "occupation_label_en": "Dota 2 esports personality",
+	  "schedule_profile": "DOTA_FLEX",
+	  "life_preferences": {
+	    "FACEIT": 0.83,
+	    "TRAIN": 0.72,
+	    "TEAM": 1.02,
+	    "AIM": 0.52,
+	    "DM": 0.45,
+	    "REST": 1.18,
+	    "OTHER": 1.35
+	  },
+	  "media_traits": [
+	    "WARM",
+	    72,
+	    83,
+	    65
+	  ],
+	  "media_goal": [
+	    "Собрать состав ветеранов и сыграть любительский кубок",
+	    "Assemble a veteran stack for an amateur cup"
+	  ],
+	  "legend_stats": {
+	    "start": [
+	      44,
+	      47,
+	      45,
+	      43,
+	      48,
+	      61,
+	      54,
+	      46,
+	      68,
+	      47
+	    ],
+	    "caps": [
+	      62,
+	      66,
+	      64,
+	      63,
+	      69,
+	      79,
+	      74,
+	      66,
+	      86,
+	      67
+	    ],
+	    "maps": [
+	      50,
+	      44,
+	      46,
+	      40,
+	      47
+	    ],
+	    "consistency": 63,
+	    "potential": 69,
+	    "style": "Опытные размены и спокойный темп"
+	  },
+	  "ru": "Чемпион The International 2011 в составе NAVI; известен и по работе на трансляциях. В игровой интерпретации: опытные размены и спокойный темп. Возраст, характер, CS-рейтинг, навыки, будущая карьера и расписание — художественная игровая модель.",
+	  "en": "The International 2011 champion with NAVI, also known for broadcast work. Fictional CS playstyle: veteran trades and controlled tempo. Age, personality, CS rating, skills, future career and schedule are fictional game parameters.",
+	  "media_dialogue": {
+	    "HELLO": {
+	      "ru": [
+	        "Здарова, кто в пятёрке?",
+	        "Привет, есть время на пару карт."
+	      ]
+	    },
+	    "PLAY": {
+	      "ru": [
+	        "Давайте не терять оружие по одному.",
+	        "Разменяемся и спокойно заберём точку."
+	      ]
+	    },
+	    "PARTY_ACCEPT": {
+	      "ru": [
+	        "Го, если стак уже собран.",
+	        "Принимаю, сыграем без суеты."
+	      ]
+	    },
+	    "PARTY_DECLINE": {
+	      "ru": [
+	        "Сегодня эфир, перенесём.",
+	        "Пас, не хочется обрывать серию."
+	      ]
+	    },
+	    "BUSY": {
+	      "ru": [
+	        "На студии, потом на связи.",
+	        "Сейчас занят трансляцией."
+	      ]
+	    }
+	  }
+	},
+	{
+	  "name": "Fng",
+	  "role": "IGL",
+	  "base": 49,
+	  "seed_elo": 1350,
+	  "age": 31,
+	  "category": "STREAMER",
+	  "talent": "ORDINARY",
+	  "rank": 0,
+	  "role_known": false,
+	  "source": "",
+	  "source_elo": 0,
+	  "reference_status": "FICTION",
+	  "preserve_seed_elo": true,
+	  "media_pack_v1": true,
+	  "occupation": "PERFORMER",
+	  "occupation_label_ru": "Киберспортсмен Dota 2",
+	  "occupation_label_en": "Dota 2 esports personality",
+	  "schedule_profile": "DOTA_FLEX",
+	  "life_preferences": {
+	    "FACEIT": 0.73,
+	    "TRAIN": 0.92,
+	    "TEAM": 1.11,
+	    "AIM": 0.49,
+	    "DM": 0.42,
+	    "REST": 1.17,
+	    "OTHER": 1.47
+	  },
+	  "media_traits": [
+	    "ANALYTICAL",
+	    91,
+	    74,
+	    77
+	  ],
+	  "media_goal": [
+	    "Научиться вести экономику команды на протяжении всей карты",
+	    "Learn to manage team economy across an entire map"
+	  ],
+	  "legend_stats": {
+	    "start": [
+	      41,
+	      45,
+	      44,
+	      46,
+	      48,
+	      68,
+	      62,
+	      64,
+	      69,
+	      47
+	    ],
+	    "caps": [
+	      63,
+	      66,
+	      66,
+	      69,
+	      71,
+	      90,
+	      86,
+	      86,
+	      90,
+	      70
+	    ],
+	    "maps": [
+	      45,
+	      52,
+	      54,
+	      50,
+	      43
+	    ],
+	    "consistency": 68,
+	    "potential": 75,
+	    "style": "Экономика и координация пятёрки"
+	  },
+	  "ru": "Белорусский игрок Dota 2 с опытом капитанства и игры на пятой позиции. В игровой интерпретации: экономика и координация пятёрки. Возраст, характер, CS-рейтинг, навыки, будущая карьера и расписание — художественная игровая модель.",
+	  "en": "Belarusian Dota player with captain and position-five experience. Fictional CS playstyle: economy and team coordination. Age, personality, CS rating, skills, future career and schedule are fictional game parameters.",
+	  "media_dialogue": {
+	    "HELLO": {
+	      "ru": [
+	        "Привет, роли уже распределили?",
+	        "Здорово, сначала договоримся о коллах."
+	      ]
+	    },
+	    "PLAY": {
+	      "ru": [
+	        "Посчитайте закуп, не форсируем вслепую.",
+	        "Оставим ресурс на следующий раунд."
+	      ]
+	    },
+	    "PARTY_ACCEPT": {
+	      "ru": [
+	        "Готов, если сыграем по общему плану.",
+	        "Принимаю, распределим позиции."
+	      ]
+	    },
+	    "PARTY_DECLINE": {
+	      "ru": [
+	        "Сегодня занят разбором Доты.",
+	        "Давай в другой день, время ограничено."
+	      ]
+	    },
+	    "BUSY": {
+	      "ru": [
+	        "Смотрю командные повторы.",
+	        "На обсуждении стратегии, позже."
+	      ]
+	    }
+	  }
+	},
+	{
+	  "name": "Miracle-",
+	  "role": "RIFLER",
+	  "base": 57,
+	  "seed_elo": 1750,
+	  "age": 29,
+	  "category": "STREAMER",
+	  "talent": "ORDINARY",
+	  "rank": 0,
+	  "role_known": false,
+	  "source": "",
+	  "source_elo": 0,
+	  "reference_status": "FICTION",
+	  "preserve_seed_elo": true,
+	  "media_pack_v1": true,
+	  "occupation": "PERFORMER",
+	  "occupation_label_ru": "Киберспортсмен Dota 2",
+	  "occupation_label_en": "Dota 2 esports personality",
+	  "schedule_profile": "DOTA_FLEX",
+	  "life_preferences": {
+	    "FACEIT": 0.79,
+	    "TRAIN": 1.09,
+	    "TEAM": 0.61,
+	    "AIM": 1.12,
+	    "DM": 0.84,
+	    "REST": 1.18,
+	    "OTHER": 1.36
+	  },
+	  "media_traits": [
+	    "RESERVED",
+	    84,
+	    54,
+	    88
+	  ],
+	  "media_goal": [
+	    "Развить универсальную стрельбу на разных дистанциях",
+	    "Develop versatile rifle play at different ranges"
+	  ],
+	  "legend_stats": {
+	    "start": [
+	      61,
+	      60,
+	      54,
+	      57,
+	      61,
+	      64,
+	      60,
+	      47,
+	      49,
+	      65
+	    ],
+	    "caps": [
+	      85,
+	      84,
+	      78,
+	      81,
+	      85,
+	      86,
+	      84,
+	      72,
+	      74,
+	      89
+	    ],
+	    "maps": [
+	      58,
+	      52,
+	      54,
+	      47,
+	      55
+	    ],
+	    "consistency": 65,
+	    "potential": 84,
+	    "style": "Точные размены и адаптация в меньшинстве"
+	  },
+	  "ru": "Чемпион The International 2017 в составе Team Liquid. В игровой интерпретации: точные размены и адаптация в меньшинстве. Возраст, характер, CS-рейтинг, навыки, будущая карьера и расписание — художественная игровая модель.",
+	  "en": "The International 2017 champion with Team Liquid. Fictional CS playstyle: precise trades and adaptation when outnumbered. Age, personality, CS rating, skills, future career and schedule are fictional game parameters.",
+	  "media_dialogue": {
+	    "HELLO": {
+	      "ru": [
+	        "Привет, есть место под рифлера?",
+	        "Здорово, какую карту играем?"
+	      ]
+	    },
+	    "PLAY": {
+	      "ru": [
+	        "Подожду инфу и сыграю на размен.",
+	        "Не отдаём преимущество, держим углы."
+	      ]
+	    },
+	    "PARTY_ACCEPT": {
+	      "ru": [
+	        "Готов, если есть время закончить карту.",
+	        "Го, зайду после разминки."
+	      ]
+	    },
+	    "PARTY_DECLINE": {
+	      "ru": [
+	        "Сегодня нужен отдых от игр.",
+	        "Перенесём, у меня другие планы."
+	      ]
+	    },
+	    "BUSY": {
+	      "ru": [
+	        "Сейчас тренирую механику.",
+	        "На разборе, напишу позже."
+	      ]
+	    }
+	  }
+	},
+	{
+	  "name": "Arteezy",
+	  "role": "ENTRY",
+	  "base": 58,
+	  "seed_elo": 1850,
+	  "age": 30,
+	  "category": "STREAMER",
+	  "talent": "ORDINARY",
+	  "rank": 0,
+	  "role_known": false,
+	  "source": "",
+	  "source_elo": 0,
+	  "reference_status": "FICTION",
+	  "preserve_seed_elo": true,
+	  "media_pack_v1": true,
+	  "occupation": "PERFORMER",
+	  "occupation_label_ru": "Киберспортсмен Dota 2",
+	  "occupation_label_en": "Dota 2 esports personality",
+	  "schedule_profile": "DOTA_FLEX",
+	  "life_preferences": {
+	    "FACEIT": 0.98,
+	    "TRAIN": 0.93,
+	    "TEAM": 0.69,
+	    "AIM": 1.15,
+	    "DM": 0.96,
+	    "REST": 1.07,
+	    "OTHER": 1.28
+	  },
+	  "media_traits": [
+	    "COMPETITIVE",
+	    69,
+	    70,
+	    87
+	  ],
+	  "media_goal": [
+	    "Дойти до личного рекорда ELO через стабильные первые дуэли",
+	    "Reach a personal Elo record through consistent opening duels"
+	  ],
+	  "legend_stats": {
+	    "start": [
+	      63,
+	      65,
+	      51,
+	      59,
+	      61,
+	      57,
+	      56,
+	      45,
+	      55,
+	      63
+	    ],
+	    "caps": [
+	      85,
+	      87,
+	      74,
+	      82,
+	      84,
+	      79,
+	      79,
+	      69,
+	      79,
+	      85
+	    ],
+	    "maps": [
+	      60,
+	      54,
+	      45,
+	      49,
+	      56
+	    ],
+	    "consistency": 59,
+	    "potential": 83,
+	    "style": "Контроль пространства и быстрый трейд"
+	  },
+	  "ru": "Известный керри Dota 2, выступавший за Evil Geniuses и Team Secret. В игровой интерпретации: контроль пространства и быстрый трейд. Возраст, характер, CS-рейтинг, навыки, будущая карьера и расписание — художественная игровая модель.",
+	  "en": "Renowned Dota carry who played for Evil Geniuses and Team Secret. Fictional CS playstyle: space control and fast trades. Age, personality, CS rating, skills, future career and schedule are fictional game parameters.",
+	  "media_dialogue": {
+	    "HELLO": {
+	      "ru": [
+	        "Привет, погнали на рейтинг?",
+	        "Йо, сколько нас в лобби?"
+	      ]
+	    },
+	    "PLAY": {
+	      "ru": [
+	        "Заберу пространство, идите на трейд.",
+	        "Не давайте им бесплатно занять мид."
+	      ]
+	    },
+	    "PARTY_ACCEPT": {
+	      "ru": [
+	        "Го, если быстро соберёмся.",
+	        "Я готов, кидай инвайт."
+	      ]
+	    },
+	    "PARTY_DECLINE": {
+	      "ru": [
+	        "Сегодня стрим другого формата.",
+	        "Пас, уже отыграл достаточно."
+	      ]
+	    },
+	    "BUSY": {
+	      "ru": [
+	        "Сейчас в эфире Дота.",
+	        "Заканчиваю сессию, позже."
+	      ]
+	    }
+	  }
+	},
+	{
+	  "name": "N0tail",
+	  "role": "IGL",
+	  "base": 51,
+	  "seed_elo": 1500,
+	  "age": 33,
+	  "category": "STREAMER",
+	  "talent": "ORDINARY",
+	  "rank": 0,
+	  "role_known": false,
+	  "source": "",
+	  "source_elo": 0,
+	  "reference_status": "FICTION",
+	  "preserve_seed_elo": true,
+	  "media_pack_v1": true,
+	  "occupation": "PERFORMER",
+	  "occupation_label_ru": "Киберспортсмен Dota 2",
+	  "occupation_label_en": "Dota 2 esports personality",
+	  "schedule_profile": "DOTA_FLEX",
+	  "life_preferences": {
+	    "FACEIT": 0.72,
+	    "TRAIN": 0.85,
+	    "TEAM": 1.24,
+	    "AIM": 0.49,
+	    "DM": 0.42,
+	    "REST": 1.19,
+	    "OTHER": 1.42
+	  },
+	  "media_traits": [
+	    "WARM",
+	    90,
+	    92,
+	    82
+	  ],
+	  "media_goal": [
+	    "Построить стабильную пятёрку с хорошей коммуникацией",
+	    "Build a stable five-player team with good communication"
+	  ],
+	  "legend_stats": {
+	    "start": [
+	      43,
+	      47,
+	      46,
+	      48,
+	      52,
+	      68,
+	      65,
+	      63,
+	      75,
+	      50
+	    ],
+	    "caps": [
+	      65,
+	      69,
+	      68,
+	      71,
+	      76,
+	      89,
+	      87,
+	      85,
+	      94,
+	      74
+	    ],
+	    "maps": [
+	      50,
+	      54,
+	      53,
+	      47,
+	      49
+	    ],
+	    "consistency": 68,
+	    "potential": 79,
+	    "style": "Командная атмосфера и адаптивные коллы"
+	  },
+	  "ru": "Сооснователь OG и двукратный чемпион The International. В игровой интерпретации: командная атмосфера и адаптивные коллы. Возраст, характер, CS-рейтинг, навыки, будущая карьера и расписание — художественная игровая модель.",
+	  "en": "OG co-founder and two-time The International champion. Fictional CS playstyle: team morale and adaptive calls. Age, personality, CS rating, skills, future career and schedule are fictional game parameters.",
+	  "media_dialogue": {
+	    "HELLO": {
+	      "ru": [
+	        "Привет! Как настроение у команды?",
+	        "Здорово, играем вместе?"
+	      ]
+	    },
+	    "PLAY": {
+	      "ru": [
+	        "Спокойно, сыграем следующий раунд сообща.",
+	        "Выберем план, который всем удобен."
+	      ]
+	    },
+	    "PARTY_ACCEPT": {
+	      "ru": [
+	        "Го, командная игра — самое то.",
+	        "Принимаю, если никто не спешит."
+	      ]
+	    },
+	    "PARTY_DECLINE": {
+	      "ru": [
+	        "Сегодня другие командные дела.",
+	        "Давай завтра, всем нужен отдых."
+	      ]
+	    },
+	    "BUSY": {
+	      "ru": [
+	        "Сейчас обсуждаю состав.",
+	        "На встрече, позже отвечу."
+	      ]
+	    }
+	  }
+	},
+	{
+	  "name": "Topson",
+	  "role": "ENTRY",
+	  "base": 54,
+	  "seed_elo": 1600,
+	  "age": 28,
+	  "category": "STREAMER",
+	  "talent": "ORDINARY",
+	  "rank": 0,
+	  "role_known": false,
+	  "source": "",
+	  "source_elo": 0,
+	  "reference_status": "FICTION",
+	  "preserve_seed_elo": true,
+	  "media_pack_v1": true,
+	  "occupation": "PERFORMER",
+	  "occupation_label_ru": "Киберспортсмен Dota 2",
+	  "occupation_label_en": "Dota 2 esports personality",
+	  "schedule_profile": "DOTA_FLEX",
+	  "life_preferences": {
+	    "FACEIT": 0.76,
+	    "TRAIN": 1.12,
+	    "TEAM": 0.67,
+	    "AIM": 0.91,
+	    "DM": 0.74,
+	    "REST": 1.18,
+	    "OTHER": 1.47
+	  },
+	  "media_traits": [
+	    "AMBITIOUS",
+	    75,
+	    59,
+	    88
+	  ],
+	  "media_goal": [
+	    "Разработать несколько нестандартных выходов без потери стабильности",
+	    "Develop unconventional executes without sacrificing consistency"
+	  ],
+	  "legend_stats": {
+	    "start": [
+	      55,
+	      57,
+	      50,
+	      55,
+	      58,
+	      65,
+	      61,
+	      51,
+	      51,
+	      58
+	    ],
+	    "caps": [
+	      80,
+	      82,
+	      75,
+	      80,
+	      82,
+	      89,
+	      86,
+	      76,
+	      76,
+	      82
+	    ],
+	    "maps": [
+	      52,
+	      49,
+	      55,
+	      46,
+	      57
+	    ],
+	    "consistency": 56,
+	    "potential": 83,
+	    "style": "Экспериментальные выходы и неожиданные тайминги"
+	  },
+	  "ru": "Двукратный чемпион The International, известный выступлениями на центральной линии OG. В игровой интерпретации: экспериментальные выходы и неожиданные тайминги. Возраст, характер, CS-рейтинг, навыки, будущая карьера и расписание — художественная игровая модель.",
+	  "en": "Two-time The International champion known for playing mid for OG. Fictional CS playstyle: experimental executes and unexpected timings. Age, personality, CS rating, skills, future career and schedule are fictional game parameters.",
+	  "media_dialogue": {
+	    "HELLO": {
+	      "ru": [
+	        "Привет, проверим новую идею?",
+	        "Здорово, есть интересная карта?"
+	      ]
+	    },
+	    "PLAY": {
+	      "ru": [
+	        "Попробую другой тайминг, прикрой.",
+	        "Не повторяемся, поменяем маршрут."
+	      ]
+	    },
+	    "PARTY_ACCEPT": {
+	      "ru": [
+	        "Го, хочу проверить пару выходов.",
+	        "Принимаю, если готовы экспериментировать."
+	      ]
+	    },
+	    "PARTY_DECLINE": {
+	      "ru": [
+	        "Сегодня другие планы, перенесём.",
+	        "Пас, сначала закончу свою тренировку."
+	      ]
+	    },
+	    "BUSY": {
+	      "ru": [
+	        "Сейчас изучаю новые варианты.",
+	        "Занят разбором игры, позже."
+	      ]
+	    }
+	  }
+	},
+	{
+	  "name": "SumaiL",
+	  "role": "AWP",
+	  "base": 58,
+	  "seed_elo": 1850,
+	  "age": 27,
+	  "category": "STREAMER",
+	  "talent": "ORDINARY",
+	  "rank": 0,
+	  "role_known": false,
+	  "source": "",
+	  "source_elo": 0,
+	  "reference_status": "FICTION",
+	  "preserve_seed_elo": true,
+	  "media_pack_v1": true,
+	  "occupation": "PERFORMER",
+	  "occupation_label_ru": "Киберспортсмен Dota 2",
+	  "occupation_label_en": "Dota 2 esports personality",
+	  "schedule_profile": "DOTA_PRO",
+	  "life_preferences": {
+	    "FACEIT": 0.7,
+	    "TRAIN": 0.98,
+	    "TEAM": 0.62,
+	    "AIM": 1.16,
+	    "DM": 0.85,
+	    "REST": 1.09,
+	    "OTHER": 1.78
+	  },
+	  "media_traits": [
+	    "COMPETITIVE",
+	    74,
+	    60,
+	    91
+	  ],
+	  "media_goal": [
+	    "Освоить снайперские клатчи против сильных соперников",
+	    "Master sniper clutches against strong opponents"
+	  ],
+	  "legend_stats": {
+	    "start": [
+	      60,
+	      69,
+	      48,
+	      58,
+	      65,
+	      63,
+	      65,
+	      46,
+	      52,
+	      66
+	    ],
+	    "caps": [
+	      83,
+	      90,
+	      71,
+	      82,
+	      87,
+	      85,
+	      88,
+	      70,
+	      76,
+	      89
+	    ],
+	    "maps": [
+	      60,
+	      52,
+	      47,
+	      57,
+	      51
+	    ],
+	    "consistency": 63,
+	    "potential": 85,
+	    "style": "Точные первые выстрелы и клатчи"
+	  },
+	  "ru": "Чемпион The International 2015 в составе Evil Geniuses. В игровой интерпретации: точные первые выстрелы и клатчи. Возраст, характер, CS-рейтинг, навыки, будущая карьера и расписание — художественная игровая модель.",
+	  "en": "The International 2015 champion with Evil Geniuses. Fictional CS playstyle: precise opening shots and clutch play. Age, personality, CS rating, skills, future career and schedule are fictional game parameters.",
+	  "media_dialogue": {
+	    "HELLO": {
+	      "ru": [
+	        "Привет, нужен снайпер?",
+	        "Здорово, какой план на пистолетку?"
+	      ]
+	    },
+	    "PLAY": {
+	      "ru": [
+	        "Держу угол, не раскрывай позицию.",
+	        "Сначала информация, потом решающий пик."
+	      ]
+	    },
+	    "PARTY_ACCEPT": {
+	      "ru": [
+	        "Го, есть время на одну карту.",
+	        "Принимаю, если начнём сейчас."
+	      ]
+	    },
+	    "PARTY_DECLINE": {
+	      "ru": [
+	        "Сегодня плотный график Доты.",
+	        "Пас, нужно подготовиться к праку."
+	      ]
+	    },
+	    "BUSY": {
+	      "ru": [
+	        "Сейчас командная сессия.",
+	        "Разбираю игру, отвечу позже."
+	      ]
+	    }
+	  }
 	}
 ]
 # Append new profiles at the end: existing numeric IDs are permanent save keys.
-const COUNT: int = 412
+const COUNT: int = 422
 
 static func lookup(id: String) -> Dictionary:
 	if not id.begins_with("npc_") or not id.trim_prefix("npc_").is_valid_int():
