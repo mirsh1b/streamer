@@ -1,4 +1,5 @@
 extends RefCounted
+const ClubBadge = preload("res://scripts/professional_club_badge.gd")
 const LevelBadge = preload("res://scripts/faceit_level_badge.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
 
@@ -26,6 +27,11 @@ static func add(ui,parent: Control,profile: Dictionary,nickname: String,size: in
 	nick.mouse_filter=Control.MOUSE_FILTER_PASS
 	nick.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	row.add_child(nick)
+	var club_tag:=ClubBadge.current(ui,str(profile.get("id","")),not ui.faceit_workspace)
+	if ClubBadge.known(club_tag):
+		var name_font:=nick.get_theme_font("font")
+		nick.custom_minimum_size.x=minf(name_limit,ceilf(name_font.get_string_size(nickname,HORIZONTAL_ALIGNMENT_LEFT,-1,nick.get_theme_font_size("font_size")).x))+ClubBadge.PROFILE_SIZE+ClubBadge.GAP
+		ClubBadge.attach(ui,nick,club_tag,ClubBadge.PROFILE_SIZE)
 	var career_status:=Rules.professional_label(ui.career,str(profile.get("id","")))
 	var status_ink:=Color("#e8b968") if career_status=="T1 PRO" else Color("#8bc8e8") if career_status=="T2 PRO" else Color("#b6a2e8") if career_status=="T3 PRO" else Color("#86cba4") if career_status=="ACADEMY" else Color("#9aaabd")
 	var status_shell:=PanelContainer.new()
@@ -70,7 +76,7 @@ static func add(ui,parent: Control,profile: Dictionary,nickname: String,size: in
 	# narrow headers can wrap the badge instead of forcing horizontal scroll.
 	var font: Font=nick.get_theme_font("font")
 	var font_size:=nick.get_theme_font_size("font_size")
-	nick.custom_minimum_size.x=minf(name_limit,ceilf(font.get_string_size(nickname,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x)+2.0)
+	nick.custom_minimum_size.x=maxf(nick.custom_minimum_size.x,minf(name_limit,ceilf(font.get_string_size(nickname,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x)+2.0))
 	var badge: Label=ui._label(Attributes.prospect_label(kind,str(ui.ui_language)),12,Attributes.prospect_color(kind),true)
 	badge.name="ProfileTalentBadge"
 	badge.autowrap_mode=TextServer.AUTOWRAP_OFF

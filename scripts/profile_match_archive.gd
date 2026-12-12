@@ -119,6 +119,12 @@ static func record(c: Dictionary,result: Dictionary,day: int,end_minute: int=-1)
 		var row: Dictionary = result["scoreboard"][i]
 		for key in ["kas","multi"]:
 			if row.has(key): card["scoreboard"][i][key] = row[key]
+		if lobby is Dictionary:
+			var chat: Variant=lobby.get("_faceit_chat_v1",{})
+			if chat is Dictionary:
+				var stamp: Variant=chat.get(str(row.get("id","")),{})
+				if stamp is Dictionary and not str(stamp.get("public_club","")).is_empty():
+					card["scoreboard"][i]["club_at_match"]=str(stamp["public_club"])
 	s["maps"][id] = card
 	# Kept separate from public cards returned by resolve() and news snapshots.
 	var evidence := MatchIdentity.for_archive(result,card["scoreboard"])

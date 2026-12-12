@@ -176,7 +176,7 @@ static func podium(ui,p: Control,rows: Array,legacy: bool,live: bool,worldwide: 
 			name_label.autowrap_mode=TextServer.AUTOWRAP_OFF
 			name_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		else:
-			var b: Button=ui._profile_button(str(entry["id"]),str(entry["name"]),28,70,"FACEIT")
+			var b: Button=ui._profile_button(str(entry["id"]),str(entry["name"]),28,70,"FACEIT",true)
 			b.name="MonthlyPodiumProfile%d"%(i+1)
 			b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			b.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
@@ -306,7 +306,7 @@ static func board(ui,p: Control,rows: Array,eligible: int,picker: OptionButton,l
 			name_label.autowrap_mode=TextServer.AUTOWRAP_OFF
 			name_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		else:
-			var b: Button=ui._profile_button(str(entry["id"]),str(entry["name"])+(" · ТЫ" if own else ""),24 if compact else 28,name_width,"FACEIT")
+			var b: Button=ui._profile_button(str(entry["id"]),str(entry["name"])+(" · ТЫ" if own else ""),24 if compact else 28,name_width,"FACEIT",true)
 			b.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
 			b.add_theme_stylebox_override("hover",style(Color("#424242"),tint))
 			b.name="MonthlyProfile"+str(i+1)
@@ -439,7 +439,7 @@ static func search_players(ui,p: Control,available: Array,ranked_count: int,worl
 		for entry in found.slice(0,3):
 			var item:=panel(result,Color("#26282c"),Color("#45474d"),6)
 			var line:=row(item,6)
-			var b: Button=ui._profile_button(str(entry.get("id","")),str(entry.get("name","")),28,84,"FACEIT")
+			var b: Button=ui._profile_button(str(entry.get("id","")),str(entry.get("name","")),28,84,"FACEIT",true)
 			b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			line.add_child(b)
 			var rating:=int(entry.get("elo",0))

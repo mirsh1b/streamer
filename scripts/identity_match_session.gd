@@ -90,18 +90,21 @@ static func _chat_profile(c: Dictionary,profile: Dictionary,row: Dictionary) -> 
 	var pro := category in ["PRO","VETERAN"] or active_club or ChatPersona.is_peer(original)
 	var publicly_known := false
 	var named_public := false
+	var public_club:=""
 	if operator=="you":
 		var deal := _dict(_dict(c.get("pro_career")).get("contract"))
 		pro=not str(deal.get("tag","")).is_empty() and int(deal.get("start",day+1))<=day and day<int(deal.get("end",day))
 		var account := _dict(_dict(_dict(c.get("faceit_accounts")).get("own")).get(str(row.get("slot",""))))
 		var uid := str(row.get("account_uid",""))
 		publicly_known=pro and row.get("owner_id")==operator and account.get("link_public_uid","")==uid and account.get("link_private_uid","")==uid and not bool(account.get("locked",false)) and not bool(account.get("darknet_contract",false))
+		if publicly_known: public_club=str(deal.get("tag",""))
 	elif operator==str(profile.get("id","")) and row.get("owner_id")==operator and not bool(profile.get("account_buyer",false)) and not bool(profile.get("is_alias",false)):
 		var handle := str(profile.get("public_handle",""))
 		var uid := str(row.get("account_uid",""))
 		var consent: bool=not uid.is_empty() and profile.get("link_faceit_public_uid","")==uid
 		named_public=category in ["PRO","VETERAN","STREAMER","COMPETITIVE"] and not original.is_empty() and handle.to_lower()==original and handle.to_lower()==str(row.get("nick","")).to_lower()
 		publicly_known=(pro or category=="STREAMER") and (named_public or (consent and active_club))
+		if publicly_known and active_club: public_club=club
 	# Only the voice parameters cross into the chat engine; no owner ID or
 	# real-world handle is copied from a hidden alias. Internal only.
 	var voice := ChatPersonality.traits(operator)
@@ -121,7 +124,7 @@ static func _chat_profile(c: Dictionary,profile: Dictionary,row: Dictionary) -> 
 	var pressure_voice := PressureVoice.freeze(str(row.get("account_uid","")),handle)
 	var social_voice := SocialVoice.freeze(str(row.get("account_uid","")),handle)
 	var catalog_voice := CatalogVoice.freeze(str(row.get("account_uid","")),public_id,handle,str(profile.get("role",profile.get("preferred_role",""))))
-	return {"pro":pro,"public_pro":publicly_known,"elo":int(profile.get("elo",0)),"voice":{"style":persona["style"],"sociability":voice["sociability"],"patience":voice["patience"],"ambition":voice["ambition"],"delivery":delivery,"persona":persona,"speech":speech,"advanced_voice":advanced,"pressure_voice":pressure_voice,"social_voice":social_voice,"catalog_voice":catalog_voice}}
+	return {"pro":pro,"public_pro":publicly_known,"public_club":public_club,"elo":int(profile.get("elo",0)),"voice":{"style":persona["style"],"sociability":voice["sociability"],"patience":voice["patience"],"ambition":voice["ambition"],"delivery":delivery,"persona":persona,"speech":speech,"advanced_voice":advanced,"pressure_voice":pressure_voice,"social_voice":social_voice,"catalog_voice":catalog_voice}}
 
 static func freeze(c: Dictionary, lobby: Dictionary, ours: Array, theirs: Array) -> void:
 	var records := {}

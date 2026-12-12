@@ -1,4 +1,5 @@
 extends RefCounted
+const ClubBadge = preload("res://scripts/professional_club_badge.gd")
 
 const ClubNames = preload("res://scripts/game_data.gd")
 const LinkConnections = preload("res://scripts/link_faceit_connections.gd")
@@ -202,6 +203,7 @@ static func profile(ui, parent: Control, p: Dictionary, detail: String) -> void:
 	b.add_theme_font_size_override("font_size",15)
 	b.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
 	b.add_theme_stylebox_override("hover",style(Color("#283345"),CYAN))
+	ClubBadge.attach_current(ui,b,id)
 	label(info,detail,12,MUTED)
 
 static func emblem(parent: Control, initials: String, tint: Color, extent: int = 42) -> void:
@@ -1058,6 +1060,25 @@ static func _identity_age_header(ui,parent: Control,person: Dictionary,node_name
 		badge.tooltip_text="В сохранении нет подтверждённых данных о возрасте."
 	badge.name=node_name
 
+static func _club_identity_card(ui,parent: Control,tag: String,accent: Color) -> void:
+	if not ClubBadge.known(tag): return
+	var body:=_identity_card(parent,accent)
+	body.name="LinkProfessionalClub"
+	var row:=HBoxContainer.new()
+	row.add_theme_constant_override("separation",12)
+	body.add_child(row)
+	row.add_child(ClubBadge.make(ui,tag,58.0))
+	var copy:=VBoxContainer.new()
+	copy.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	row.add_child(copy)
+	label(copy,"ПРОФЕССИОНАЛЬНАЯ ОРГАНИЗАЦИЯ" if ui.ui_language=="ru" else "PROFESSIONAL ORGANIZATION",11,accent)
+	var name:=label(copy,ClubBadge.title(tag),22,INK)
+	name.autowrap_mode=TextServer.AUTOWRAP_OFF
+	name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	label(copy,ClubBadge.tier(tag)+" · CS2",13,MUTED)
+	var action:=button(ui,body,"Открыть клуб ↗" if ui.ui_language=="ru" else "Open club ↗",Callable(ui,"_open_club_page").bind(tag),accent)
+	action.disabled=ui.match_busy or ui.activity_busy or ui.planner_running or ui.room_open or ui.role_selecting or ui.dm_waiting
+
 static func public_identity(ui,parent: Control,id: String) -> void:
 	if id.begins_with("npc_alt_"): return
 	var p := World.profile(ui.career,id)
@@ -1114,6 +1135,8 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 	public_name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	public_name.tooltip_text=nickname
 	public_name.mouse_filter=Control.MOUSE_FILTER_PASS
+	var club_tag:=ClubBadge.current(ui,id,true)
+	ClubBadge.attach(ui,public_name,club_tag,ClubBadge.PROFILE_SIZE)
 	_identity_age_header(ui,info,person,"LinkPublicAge",accent)
 	var status_api = preload("res://scripts/link_profile_status.gd")
 	var live_bio := status_api.current(person,id,int(ui.career.get("day",1)))
@@ -1151,11 +1174,9 @@ static func public_identity(ui,parent: Control,id: String) -> void:
 			contact_button.name="LinkProfileSaveContact"
 			label(hero,"Контакт остаётся у тебя после смены или продажи аккаунта FACEIT.",12,MUTED)
 	_feed_follow_button(ui,hero,id,accent)
-	var life: Dictionary=person.get("career_life",{})
-	var club := str(life.get("club",""))
-	if id=="you": club=str(ui.career.get("pro_career",{}).get("contract",{}).get("tag",""))
-	var club_record: Dictionary=Pro.team(club,ui.career) if not club.is_empty() else {}
-	var club_display:=str(club_record.get("name","Неизвестная команда"))
+	var club:=club_tag
+	var club_display:=ClubBadge.title(club)
+	_club_identity_card(ui,hero,club,accent)
 	var facts := _responsive_columns(ui,hero,780.0,8)
 	_identity_metric(facts,"КОМАНДА",club_display if not club.is_empty() else "Нет команды",accent)
 	var language:=str(ui.ui_language)
@@ -3478,6 +3499,9 @@ static func identity(ui, parent: Control) -> void:
 	name.autowrap_mode=TextServer.AUTOWRAP_OFF
 	name.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	name.clip_text=true
+	var own_club:=ClubBadge.current(ui,"you",true)
+	ClubBadge.attach(ui,name,own_club,ClubBadge.PROFILE_SIZE)
+	_club_identity_card(ui,hero,own_club,accent)
 	var settings_button:=button(ui,name_row,"⚙  Настройки" if registered else "Создать профиль",func(): pass,accent)
 	settings_button.name="LinkIdentitySettings"
 	settings_button.size_flags_horizontal=Control.SIZE_SHRINK_END

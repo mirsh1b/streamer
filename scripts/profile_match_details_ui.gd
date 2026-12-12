@@ -1,4 +1,5 @@
 extends RefCounted
+const ClubBadge = preload("res://scripts/professional_club_badge.gd")
 const FaceitPalette = preload("res://scripts/ui_neutral_palette.gd")
 const MatchParties = preload("res://scripts/match_party_snapshot.gd")
 const RoleDisplay = preload("res://scripts/role_choice.gd")
@@ -381,6 +382,7 @@ static func _fill_table(ui,window: Node,grid: GridContainer,team: Array,id: Stri
 		if selected or not grief.is_empty():
 			nick.add_theme_color_override("font_color",RED if not grief.is_empty() else ink)
 		_inline_award(nick,award,ui.ui_language=="ru")
+		ClubBadge.attach_recorded(ui,nick,p)
 		var role := RoleDisplay.recorded(p)
 		var role_cell := _cell(ui,grid,role,72,RoleDisplay.ink(role),fill,true)
 		role_cell.name="ProfileMatchRole_%d"%i

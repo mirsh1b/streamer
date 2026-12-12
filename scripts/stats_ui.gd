@@ -1,4 +1,5 @@
 extends RefCounted
+const ClubBadge = preload("res://scripts/professional_club_badge.gd")
 const RoleDisplay = preload("res://scripts/role_choice.gd")
 const ResultBadge=preload("res://scripts/match_result_badge.gd")
 const RankedGrief=preload("res://scripts/ranked_grief.gd")
@@ -110,6 +111,7 @@ static func _cells(ui, table: GridContainer, values: Array, color: Color = WHITE
 			continue
 		if not profile_id.is_empty() and not heading and table.columns == 11 and i == 0:
 			var profile: Button = ui._profile_button(profile_id, str(values[i]), 24, 151)
+			ClubBadge.attach(ui,profile,str(table.get_meta("recorded_club","")),ClubBadge.INLINE_SIZE,true)
 			profile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			_player_cell(ui, table, profile, flagged, 151.0, smurf, prospect, elo, rank,grief_text,grief_tooltip)
 			continue
@@ -382,6 +384,7 @@ static func build_ladder(ui) -> void:
 		var color := GREEN if entry["id"] == "you" else WHITE
 		_cells(ui, table, ["#%d" % int(season_ranks[entry["id"]] if ui.ladder_sort == "SEASON ELO" else entry["rank"])], color)
 		var player_button: Button = ui._profile_button(str(entry["id"]), str(entry["name"]) + (ui._t(" (YOU)") if entry["id"] == "you" else ""), 30)
+		ClubBadge.attach_current(ui,player_button,str(entry["id"]))
 		player_button.custom_minimum_size = Vector2(190,32)
 		player_button.add_theme_font_size_override("font_size",16)
 		player_button.clip_text = true
@@ -1257,6 +1260,7 @@ static func build_scoreboard(ui, parent: Control, result: Dictionary) -> void:
 		_cells(ui, table, ["PLAYER", "ROLE", "K", "D", "A", "K/D", "ADR", "HS %", "KAS %", "2K+", "RATING"], MUTED, true)
 		for p in sorted_team(players, team_id, ui.scoreboard_sort, ui.scoreboard_ascending, rounds.size()):
 			var snapshot := LevelBadge.snapshot(result.get("lobby",{}),str(p["id"]))
+			table.set_meta("recorded_club",ClubBadge.recorded(p,result.get("lobby",{})))
 			var display_name := MatchParties.prefix(parties.get(str(p["id"]),{})) + str(p["name"]) + (" ★" if str(p["id"]) == mvp_id else "") + (" (YOU)" if p["id"] == "you" else "")
 			_cells(ui, table, [display_name, p["role"], str(int(p["kills"])), str(int(p["deaths"])), str(int(p["assists"])), Stats.ratio(p["kills"], p["deaths"]), "%.1f" % scoreboard_value(p, "ADR", rounds.size()), Stats.percent(p["headshots"], p["kills"]), Stats.percent(p["kas"], rounds.size()), str(int(p["multi"])), "%.2f" % float(p["rating"])], GREEN if p["id"] == "you" else WHITE, false, str(p["id"]), bool(p.get("potential_account_buyer", false)), bool(p.get("potential_smurf", false)), Attributes.match_prospect(result.get("lobby",{}),str(p["id"])), int(snapshot.get("elo",-1)), int(snapshot.get("rank",0)),{},RankedGrief.label(p,ui.ui_language=="ru"),RankedGrief.tooltip(p,ui.ui_language=="ru"))
 	card.add_child(ui._label("★ MVP · KAS: kill, assist or survival · 2K+: multi-kill rounds · —: no denominator", 10, MUTED, false))

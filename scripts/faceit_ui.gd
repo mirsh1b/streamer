@@ -333,7 +333,7 @@ static func party(ui, card: Control) -> void:
 			var nick:=Accounts.nickname(ui.career) if id=="you" else str(profile.get("name",id))
 			var picture:=MatchmakingDesign.portrait(content,Art.account_avatar(ui.career,id),portrait_size,Callable(ui,"_open_context_profile").bind(id),id=="you",nick+" · "+Portal.words(ui,"Open profile","Открыть профиль"))
 			picture.set_meta("profile_id",id)
-			var name_link: Button=ui._nickname_button(id,nick,21 if spacious else 15,WHITE)
+			var name_link: Button=ui._nickname_button(id,nick,21 if spacious else 15,WHITE,true)
 			name_link.alignment=HORIZONTAL_ALIGNMENT_CENTER
 			name_link.custom_minimum_size.y=23
 			content.add_child(name_link)
@@ -1119,7 +1119,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		var chat_identity := VBoxContainer.new()
 		chat_identity.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		chat_header.add_child(chat_identity)
-		var chat_title: Button = ui._nickname_button(id,str(p["name"]),22,WHITE)
+		var chat_title: Button = ui._nickname_button(id,str(p["name"]),22,WHITE,true)
 		chat_title.clip_text=true
 		chat_identity.add_child(chat_title)
 		chat_identity.add_child(_link_label("●  "+presence_text(ui,id,str(contact["status"])),13,Color("#51dc93") if str(contact["status"]) in ["ONLINE","PARTY","QUEUED FOR FACEIT"] else presence_color(str(contact["status"]))))
@@ -1131,7 +1131,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 	var identity := VBoxContainer.new()
 	identity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(identity)
-	var nick: Button = ui._nickname_button(id,str(p["name"]),23 if link else 26,WHITE)
+	var nick: Button = ui._nickname_button(id,str(p["name"]),23 if link else 26,WHITE,true)
 	if link:
 		nick.tooltip_text=("Профиль LINK" if ui.ui_language=="ru" else "LINK profile") if ui._link_contact_has_identity(id) else "FACEIT"
 	nick.clip_text = true
@@ -1175,7 +1175,7 @@ static func _social_detail(ui, panel: Control, s: Dictionary, contacts: Array) -
 		provider_icon.modulate=Color("#ff985d")
 		provider.add_child(provider_icon)
 		provider.add_child(_link_label("FACEIT",14,Color("#ff985d")))
-		account.add_child(ui._profile_button(id,str(p["name"]),24,100,"FACEIT"))
+		account.add_child(ui._profile_button(id,str(p["name"]),24,100,"FACEIT",true))
 		var rank := HBoxContainer.new()
 		account.add_child(rank)
 		LinkSections.chip(rank,"LVL %d"%Rules.level(int(p["elo"])),Color("#ff985d"))
@@ -1685,7 +1685,7 @@ static func _request_row(ui, parent: Control, entry: Dictionary, p: Dictionary, 
 	identity.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	identity.add_theme_constant_override("separation",2)
 	flow.add_child(identity)
-	var profile: Button=ui._profile_button(id,str(p["name"]),44,205)
+	var profile: Button=ui._profile_button(id,str(p["name"]),44,205,"",true)
 	profile.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
 	profile.add_theme_color_override("font_color",WHITE)
 	profile.add_theme_color_override("font_hover_color",orange)
@@ -2574,7 +2574,7 @@ static func profile(ui) -> void:
 				continue
 			var fan := World.profile(ui.career,fan_id)
 			if not fan.is_empty():
-				fan_card.add_child(ui._profile_button(fan_id,str(fan["name"]),24))
+				fan_card.add_child(ui._profile_button(fan_id,str(fan["name"]),24,120,"",true))
 	if p.has("retired_day"):
 		ProfileLayout.label(ui,left,"RETIRED",15,MUTED,true)
 		var retirement_parent: Control=analysis if unified_faceit else right
@@ -2780,7 +2780,7 @@ static func _profile_social(ui, parent: Control, p: Dictionary, id: String) -> v
 		var friends_card: VBoxContainer = ui._card(parent,"ДРУЗЬЯ NPC","",0)
 		var friends := World.public_npc_friends(ui.career,id)
 		for member in friends:
-			friends_card.add_child(ui._profile_button(str(member),str(World.profile(ui.career,str(member)).get("name",member)),24))
+			friends_card.add_child(ui._profile_button(str(member),str(World.profile(ui.career,str(member)).get("name",member)),24,120,"",true))
 		if friends.is_empty():
 			friends_card.add_child(ui._label("НЕТ ДРУЗЕЙ NPC",12,MUTED,false))
 		if friend:
@@ -3489,7 +3489,7 @@ static func community(ui, parent: Control = null) -> void:
 	for person in World.ladder(ui.career):
 		var id := str(person["id"])
 		if id == "you" or Rules.community_for(id) != joined or Rules.is_blocked(ui.career, id): continue
-		var profile: Button = ui._profile_button(id, "%s · %d ELO · %s" % [person["name"], person["elo"], ui._t(str(person.get("preferred_role", "")))], 30)
+		var profile: Button = ui._profile_button(id, "%s · %d ELO · %s" % [person["name"], person["elo"], ui._t(str(person.get("preferred_role", "")))], 30,120,"",true)
 		profile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		own.add_child(profile)
 		shown += 1
@@ -4000,7 +4000,7 @@ static func conversation(ui, parent: Control) -> void:
 		var p := World.profile(ui.career, id)
 		if not p.is_empty():
 			card.add_child(ui._button("ВСЕ СООБЩЕНИЯ", Callable(ui, "_clear_social_contact"), false))
-			card.add_child(ui._nickname_button(id,str(p["name"]),22,WHITE))
+			card.add_child(ui._nickname_button(id,str(p["name"]),22,WHITE,true))
 			bond_panel(ui, card, id)
 			var buttons := HFlowContainer.new()
 			card.add_child(buttons)
@@ -4435,7 +4435,7 @@ static func _rival_row(ui,parent: Control,s: Dictionary,entry: Dictionary) -> vo
 		caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		missing.add_child(caption)
 	else:
-		var button: Button = ui._profile_button(id,nickname,56,220,"RIVAL")
+		var button: Button = ui._profile_button(id,nickname,56,220,"RIVAL",true)
 		button.name = "RivalProfile_"+id
 		button.custom_minimum_size.y = 52
 		button.add_theme_font_size_override("font_size",15)

@@ -1,4 +1,5 @@
 extends Control
+const ClubBadge = preload("res://scripts/professional_club_badge.gd")
 const Motion = preload("res://scripts/ui_motion.gd")
 const DMProgress = preload("res://scripts/dm_progress.gd")
 const MorningSkipSpeed = preload("res://scripts/morning_skip_speed.gd")
@@ -1577,11 +1578,11 @@ func _build_roster() -> void:
 			squad.add_child(_label(("Согласились на приглашение: %d")%members.size(), 16, MUTED, false))
 	else:
 		squad.add_child(_label("%d / 5"%(members.size()+1), 24, ACCENT, true))
-		squad.add_child(_profile_button("you",str(career.get("player_name","YOU")),32))
+		squad.add_child(_profile_button("you",str(career.get("player_name","YOU")),32,120,"",true))
 		for id in members:
 			var person: Dictionary=FaceitWorld.profile(career,str(id))
 			if not person.is_empty():
-				squad.add_child(_profile_button(str(id),str(person.get("name",id)),32))
+				squad.add_child(_profile_button(str(id),str(person.get("name",id)),32,120,"",true))
 	squad.add_child(_button("AMATEUR CIRCUIT", Callable(self,"_show_page").bind("CAREER"), true))
 
 	var goals := _card(row, "SCOUTING REPORT", "WHAT GETS YOU NOTICED", 0)
@@ -3558,6 +3559,7 @@ func _build_live_board(parent: Control) -> void:
 			var identity := str(p["id"])
 			var party: Dictionary=parties.get(identity,{})
 			var player := _profile_button(identity, Matchroom.MatchParties.prefix(party)+str(p["name"]), 24, 140)
+			ClubBadge.attach_recorded(self,player,p,lobby)
 			# Ten compact roster rows must fit above the fold at 1280x720.
 			# Two pixels per row recover 20px without hiding player statistics.
 			player.custom_minimum_size.y = 24 if compact else 30
@@ -3983,7 +3985,7 @@ func _profile_hover_color() -> Color:
 
 # Compact, keyboard-accessible link for tables which already have an avatar.
 # Empty slots remain plain non-interactive text.
-func _nickname_button(id: String, caption: String, font_size: int = 13, tint: Color = TEXT) -> Button:
+func _nickname_button(id: String, caption: String, font_size: int = 13, tint: Color = TEXT, show_club: bool=false) -> Button:
 	var button := Button.new()
 	button.name = "NicknameLink"
 	button.set_meta("profile_id",id)
@@ -4006,6 +4008,7 @@ func _nickname_button(id: String, caption: String, font_size: int = 13, tint: Co
 	button.tooltip_text = caption if button.disabled else caption+" · "+("Открыть профиль")
 	ProfileHover.button(button,_profile_hover_color())
 	button.pressed.connect(Callable(self,"_open_context_profile").bind(id))
+	if show_club: ClubBadge.attach_current(self,button,id)
 	return button
 
 # Read-only player card; no navigation, saves, or changes to the current match.
@@ -4370,6 +4373,7 @@ func _add_faceit_player(parent: Control, p: Dictionary) -> void:
 	var row := HBoxContainer.new()
 	card.add_child(row)
 	var nickname := _profile_button(str(p["id"]), "%s%s" % [p["name"], _t(" · YOU") if p["id"] == "you" else ""], 36)
+	ClubBadge.attach_current(self,nickname,str(p["id"]))
 	nickname.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(nickname)
 	row.add_child(_label("%d ELO  ·  #%d" % [int(p["elo"]), int(p["rank"])], 12, FACEIT_ORANGE, true))
@@ -4515,7 +4519,7 @@ func _build_map_cards(parent: Control = null) -> void:
 	_refresh_map_cards()
 
 
-func _profile_button(id: String, title: String, icon_size: int = 32, min_width: int = 120, requested_tab: String = "") -> Button:
+func _profile_button(id: String, title: String, icon_size: int = 32, min_width: int = 120, requested_tab: String = "", show_club: bool=false) -> Button:
 	var identity := id
 	if id.is_empty() or (id != "you" and not id.begins_with("npc_")):
 		var found := PlayerProfile.resolve_id(career,id,title)
@@ -4544,6 +4548,7 @@ func _profile_button(id: String, title: String, icon_size: int = 32, min_width: 
 		var age_hint := AgeUI.hint(person,int(career.get("day",1)),ui_language)
 		if not age_hint.is_empty(): button.tooltip_text += "\n"+age_hint
 	ProfileHover.button(button,_profile_hover_color())
+	if show_club: ClubBadge.attach_current(self,button,identity)
 	return button
 
 

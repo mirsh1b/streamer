@@ -1,4 +1,5 @@
 extends RefCounted
+const ClubBadge = preload("res://scripts/professional_club_badge.gd")
 
 const ClubNames = preload("res://scripts/game_data.gd")
 
@@ -421,6 +422,7 @@ static func _team_card(ui,parent: Control,result: Dictionary,session: Dictionary
 		var player_id:=str(player.get("id",""))
 		var player_name:=str(player.get("name","UNKNOWN"))
 		var player_link: Button=ui._profile_button(player_id,player_name,26,0)
+		ClubBadge.attach(ui,player_link,tag,ClubBadge.INLINE_SIZE,true)
 		player_link.name="ProLivePlayer_"+player_id
 		player_link.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		player_link.add_theme_font_size_override("font_size",12)

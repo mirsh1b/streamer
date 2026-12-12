@@ -1,4 +1,5 @@
 extends RefCounted
+const ClubBadge = preload("res://scripts/professional_club_badge.gd")
 const MatchParties = preload("res://scripts/match_party_snapshot.gd")
 const LiveView = preload("res://scripts/faceit_live_view.gd")
 const MatchDate = preload("res://scripts/match_datetime.gd")
@@ -556,6 +557,7 @@ static func roster(ui,parent: Control,lobby: Dictionary,result: Dictionary,side:
 		nick.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
 		nick.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		identity.add_child(nick)
+		ClubBadge.attach_recorded(ui,nick,p,lobby)
 		var person := World.profile(ui.career,id)
 		var meta := ("%d ELO"%elo) if elo>0 else "—"
 		# LIVE is a public account surface. Never show an operator's age

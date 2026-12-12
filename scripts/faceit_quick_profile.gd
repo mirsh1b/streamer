@@ -1,4 +1,5 @@
 extends RefCounted
+const ClubBadge = preload("res://scripts/professional_club_badge.gd")
 # In-client FACEIT account preview. Presentation only: does not pause the match,
 # reveal hidden LINK identities, modify account state or stage a save.
 const Levels = preload("res://scripts/faceit_level_badge.gd")
@@ -193,6 +194,7 @@ static func open(ui,id: String,person: Dictionary,stats: Dictionary,avatar_textu
 	nick.clip_text=true
 	nick.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	info.add_child(nick)
+	ClubBadge.attach_current(ui,nick,id,false,ClubBadge.PROFILE_SIZE)
 	var rank := HBoxContainer.new()
 	rank.add_theme_constant_override("separation",9)
 	info.add_child(rank)

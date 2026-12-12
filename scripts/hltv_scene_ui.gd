@@ -1,4 +1,5 @@
 extends RefCounted
+const ClubBadge = preload("res://scripts/professional_club_badge.gd")
 
 const ClubNames = preload("res://scripts/game_data.gd")
 
@@ -272,6 +273,7 @@ static func _club_row(ui,parent: Control,team: Dictionary,rank: Dictionary,contr
 		var tile := block(roster,TILE,4)
 		tile.add_theme_constant_override("separation",3)
 		var player: Button=ui._profile_button(id,nick,48,96)
+	ClubBadge.attach_current(ui,player,id,true)
 		player.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		player.custom_minimum_size.y=46
 		player.add_theme_font_size_override("font_size",13)
@@ -324,6 +326,7 @@ static func compact_player(ui,parent: Control,member: Dictionary,index: Dictiona
 		cell.add_child(header)
 		identity=header
 	var player: Button=ui._profile_button(id,nick,24,76 if inline_rank else 90)
+	ClubBadge.attach_current(ui,player,id,true)
 	player.name="HLTVCompactPlayer_"+id
 	player.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	compact_skin(player)
