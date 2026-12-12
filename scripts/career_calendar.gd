@@ -300,7 +300,8 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 	if tree!=null: await Cups.finish_due(c,initial_at,tree)
 	else: Cups.finish_due(c,initial_at)
 	forced_until=maxi(forced_until,LifeTime.latest_end(c))
-	TeamLife.finish_due(c,initial_at)
+	if tree!=null: await TeamLife.finish_due(c,initial_at,tree)
+	else: TeamLife.finish_due(c,initial_at)
 	while remaining>0 or forced_until>LifeTime.stamp(int(c["day"]),int(s["minute"])):
 		var minute := int(s["minute"])
 		var at:=LifeTime.stamp(int(c["day"]),minute)
@@ -364,7 +365,8 @@ static func advance(c: Dictionary, minutes: int, occupied: bool = false, exclude
 			s["awake_minutes"] = mini(4320,int(s["awake_minutes"])+step)
 			sync_sleep_debt(c)
 		remaining = maxi(0,remaining-step)
-		TeamLife.finish_due(c,at+step)
+		if tree!=null: await TeamLife.finish_due(c,at+step,tree)
+		else: TeamLife.finish_due(c,at+step)
 		if next_minute<1440:
 			if tree!=null: await Cups.finish_due(c,at+step,tree)
 			else: Cups.finish_due(c,at+step)

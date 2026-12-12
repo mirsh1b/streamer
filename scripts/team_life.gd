@@ -11,6 +11,9 @@ const Injuries = preload("res://scripts/player_injuries.gd")
 const Adaptive = preload("res://scripts/npc_training_plan.gd")
 const Dates = preload("res://scripts/career_dates.gd")
 const LifeTime = preload("res://scripts/life_activity_time.gd")
+const Scheduler = preload("res://scripts/compute_scheduler.gd")
+const TrainingDelta = preload("res://scripts/profile_training_delta.gd")
+const Checkpoint = preload("res://scripts/identity_checkpoint.gd")
 const TIME := 1080
 
 static func state(c: Dictionary) -> Dictionary:
@@ -416,7 +419,66 @@ static func scrim_report(result: Dictionary,side: int,opponent: String,own_team:
 
 # Result settlement is separate from reserving the participants. Store only
 # actual match evidence required by training, chemistry and the scrim report.
-static func _settle_training(c: Dictionary,t: Dictionary,day: int,duration: int=90,focus: String="TRAIN") -> void:
+# The personal part of a team session has no cross-person writes. Keep
+# exactly the existing progression, fatigue, RNG and history operations.
+static func _train_member_core(person: Dictionary,role: String,day: int,duration: int,focus: String,human: bool) -> void:
+	for n in range(maxi(1,floori(float(duration)/30.0))):
+		var credit:=Attr.train_team_focus(person,role,focus,day)
+		if credit>0.0: Roles.train(Roles.player_data(person) if human else person,role,0.9*Attr.practice_quality(person)*credit/float(Attr.SOURCE_UNITS["ROLE"]))
+	Form.update(person,"TRAIN",day,1.0,false,24,not human,480,duration)
+	Adaptive.practice(person,day,duration)
+
+# Prepare only one complete, independent NPC lineup. Keep the reservation
+# and pending session in place until the coordinator receives every result.
+# The native growth path stays on its established coordinator; this new
+# GDScript path remains opt-in until exact settlement parity is measured.
+static func _prepare_training_batch(c: Dictionary,t: Dictionary,day: int,duration: int,focus: String,tree: SceneTree) -> Dictionary:
+	if tree==null or OS.get_thread_caller_id()!=OS.get_main_thread_id(): return {}
+	if OS.get_environment("NR_ENABLE_PARALLEL_TEAM_TRAINING")!="1" or not c.has(Checkpoint.CALENDAR_KEY): return {}
+	if Attr.native_growth_enabled or Scheduler.capacity()<2: return {}
+	var ids: Variant=t.get("ids")
+	var roles: Variant=t.get("roles")
+	if not ids is Array or ids.size()!=5 or not roles is Dictionary: return {}
+	var seen: Dictionary={}
+	var jobs: Array=[]
+	for raw_id in ids:
+		if not raw_id is String: return {}
+		var id: String=raw_id
+		if not id.begins_with("npc_") or id.begins_with("npc_alt_") or A.owner_id(id)!=id or seen.has(id): return {}
+		if not roles.has(id): return {}
+		var role:=str(roles[id])
+		if not role in Roles.ROLES: return {}
+		var person:=A.owner(c,id)
+		if person.is_empty() or str(person.get("id",""))!=id: return {}
+		seen[id]=true
+		jobs.append({"id":id,"role":role,"person":person})
+	# No await between roster validation and freezing every input.
+	for i in range(jobs.size()):
+		var job: Dictionary=jobs[i]
+		var person: Dictionary=job["person"]
+		job["before"]=person.duplicate(true)
+		job.erase("person")
+	var results: Array=[]
+	results.resize(jobs.size())
+	var lock:=Mutex.new()
+	var execute:=func(i: int):
+		var item: Dictionary=jobs[i]
+		var before: Dictionary=item["before"]
+		var owned:=before.duplicate(true)
+		_train_member_core(owned,str(item["role"]),day,duration,focus,false)
+		var delta:=TrainingDelta.build(before,owned)
+		lock.lock()
+		results[i]=delta
+		lock.unlock()
+	await Scheduler.run_cooperative(execute,jobs.size(),Scheduler.capacity(),tree,Scheduler.WORLD,"Independent team training")
+	var prepared: Dictionary={}
+	for i in range(jobs.size()):
+		if not results[i] is Array: continue
+		var item: Dictionary=jobs[i]
+		prepared[item["id"]]={"before":item["before"],"delta":results[i],"role":item["role"],"day":day,"duration":duration,"focus":focus}
+	return prepared
+
+static func _settle_training(c: Dictionary,t: Dictionary,day: int,duration: int=90,focus: String="TRAIN",prepared: Dictionary={}) -> void:
 	var activity=load("res://scripts/npc_activity.gd")
 	var professional: bool = str(t.get("tier","")) in activity.PRO_KINDS
 	var focus_key: String=""
@@ -429,11 +491,13 @@ static func _settle_training(c: Dictionary,t: Dictionary,day: int,duration: int=
 		var person: Dictionary=c if id=="you" else A.owner(c,str(id))
 		if person.is_empty(): continue
 		var role:=str(t["roles"][id])
-		for n in range(maxi(1,floori(float(duration)/30.0))):
-			var credit:=Attr.train_team_focus(person,role,focus,day)
-			if credit>0.0: Roles.train(Roles.player_data(c) if id=="you" else person,role,0.9*Attr.practice_quality(person)*credit/float(Attr.SOURCE_UNITS["ROLE"]))
-		Form.update(person,"TRAIN",day,1.0,false,24,id!="you",480,duration)
-		Adaptive.practice(person,day,duration)
+		var patch: Dictionary=prepared.get(str(id),{})
+		if id!="you" and not patch.is_empty() and patch.get("role")==role and patch.get("day")==day and patch.get("duration")==duration and patch.get("focus")==focus and person==patch.get("before"):
+			TrainingDelta.commit(person,patch["delta"])
+		else:
+			# A changed profile or failed worker is always recomputed with
+			# the real engine; no progress is discarded or credited twice.
+			_train_member_core(person,role,day,duration,focus,id=="you")
 		if professional:
 			activity.record_calendar(person,day,"pro_team_sessions")
 			activity.record_calendar(person,day,"pro_team_minutes",duration)
@@ -482,21 +546,24 @@ static func next_finish(c: Dictionary,at: int) -> int:
 		if end>at and (next==LifeTime.NONE or end<next): next=end
 	return next
 
-static func finish_due(c: Dictionary,at: int) -> void:
+static func finish_due(c: Dictionary,at: int,tree: SceneTree=null) -> void:
 	var pending: Array=c.get("team_life",{}).get("pending_sessions",[])
 	if pending.is_empty(): return
-	# All job completion is synchronous. Keep unfinished jobs across save/load
-	# and midnight; an already completed job is removed exactly once.
+	# Settlement is ordered even when detached training is computed in the pool.
+	# Keep unfinished jobs across save/load and midnight; remove each only once.
 	pending.sort_custom(func(a,b):return int(a.get("end",LifeTime.NONE))<int(b.get("end",LifeTime.NONE)))
 	while not pending.is_empty():
 		var job: Dictionary=pending[0]
 		if int(job.get("end",LifeTime.NONE))>at: break
 		var day:=int(job["day"])
 		var teams: Array=job["teams"]
+		var prepared: Dictionary={}
+		if tree!=null and str(job["kind"])=="TRAIN" and teams.size()==1:
+			prepared=await _prepare_training_batch(c,teams[0],day,int(job.get("duration",90)),str(job.get("focus","TRAIN")),tree)
 		for team in teams:
 			for id in team["ids"]: c["team_life"].get("pending_people",{}).erase(str(id))
 		if str(job["kind"])=="TRAIN":
-			for t in teams: _settle_training(c,t,day,int(job.get("duration",90)),str(job.get("focus","TRAIN")))
+			for t in teams: _settle_training(c,t,day,int(job.get("duration",90)),str(job.get("focus","TRAIN")),prepared)
 		elif str(job["kind"])=="SCRIM":
 			_settle_scrim(c,teams,job["result"],int(job["round_count"]),day)
 		pending.pop_front()

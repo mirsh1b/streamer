@@ -12,6 +12,7 @@ const Activity = preload("res://scripts/npc_activity.gd")
 
 const Batch = preload("res://scripts/npc_match_batch.gd")
 const Scheduler = preload("res://scripts/compute_scheduler.gd")
+const TrainingDelta = preload("res://scripts/profile_training_delta.gd")
 const Data = preload("res://scripts/game_data.gd")
 const Roles = preload("res://scripts/role_system.gd")
 const Attributes = preload("res://scripts/player_attributes.gd")
@@ -551,35 +552,12 @@ static func _apply_training_patch(live: Dictionary,before: Dictionary,after: Dic
 		else:
 			live[key]=next
 
-# Calculate the exact same recursive change set on the worker, not when
-# the render thread settles the result. Unchanged history is never in the
-# patch. Keep the full before image as the existing conflict guard.
+# Compatibility wrappers for the individual-training path.
 static func _build_training_delta(before: Dictionary,after: Dictionary) -> Array:
-	var ops: Array=[]
-	for key in before:
-		if not after.has(key): ops.append([0,key])
-	for key in after:
-		if before.has(key) and before[key]==after[key]: continue
-		var next: Variant=after[key]
-		if next is Dictionary and before.get(key) is Dictionary:
-			ops.append([2,key,next,_build_training_delta(before[key],next)])
-		else:
-			ops.append([1,key,next])
-	return ops
+	return TrainingDelta.build(before,after)
 
-# Preserve dictionary identity and the original erase/assignment order.
-# If an earlier change replaced a nested dictionary, use the same value
-# fallback as _apply_training_patch rather than recursing into stale data.
 static func _commit_training_delta(live: Dictionary,ops: Array) -> void:
-	for op in ops:
-		var key: Variant=op[1]
-		match int(op[0]):
-			0: live.erase(key)
-			1: live[key]=op[2]
-			2:
-				var previous: Variant=live.get(key)
-				if previous is Dictionary: _commit_training_delta(previous,op[3])
-				else: live[key]=op[2]
+	TrainingDelta.commit(live,ops)
 
 static func _settle_person_training(p: Dictionary,day: int,id: String,job: Dictionary={}) -> void:
 	if not job.is_empty() and job.get("delta") is Array and p==job.get("before"):
