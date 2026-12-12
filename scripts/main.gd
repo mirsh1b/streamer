@@ -3377,23 +3377,60 @@ func _preview_profile(id: String) -> void:
 	var existing := get_node_or_null("QuickPlayerProfile")
 	if is_instance_valid(existing):
 		return
-	var person := source.duplicate(true)
+	var person: Dictionary=source
 	var stats := FaceitWorld.stats(person)
+	var ru := ui_language=="ru"
+	var elo := int(person.get("elo",0))
 	var dialog := AcceptDialog.new()
 	dialog.name = "QuickPlayerProfile"
 	dialog.title = "FACEIT · "+str(person.get("name",id))
-	# A quick account preview cannot expose the hidden operator's age, role,
-	# or internal skill. Only the controlled player sees their exact OVR.
 	var identity_visible: bool=id=="you" or (not id.begins_with("npc_alt_") and not bool(person.get("is_alias",false)) and ((not faceit_workspace and not match_busy and not room_open) or load("res://scripts/link_sections.gd").faceit_connection(career,person)))
-	var lines: Array[String]=[str(person.get("name",id)), "%d ELO"%int(person.get("elo",0))]
+	var root := VBoxContainer.new()
+	root.custom_minimum_size=Vector2(420,0)
+	root.add_theme_constant_override("separation",12)
+	dialog.add_child(root)
+	var header := PanelContainer.new()
+	header.add_theme_stylebox_override("panel",_quick_profile_style(Color("#24262c"),Color("#454047"),12))
+	root.add_child(header)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation",14)
+	header.add_child(head)
+	var avatar := TextureRect.new()
+	avatar.texture=VisualAssets.account_avatar(career,id)
+	avatar.custom_minimum_size=Vector2(76,76)
+	avatar.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	avatar.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	head.add_child(avatar)
+	var info := VBoxContainer.new()
+	info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	head.add_child(info)
+	var nick := _label(str(person.get("name",id)),23,Color("#f5f5f7"),true)
+	nick.text=str(person.get("name",id))
+	nick.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	info.add_child(nick)
+	var rank := HBoxContainer.new()
+	info.add_child(rank)
+	rank.add_child(LevelBadge.make(elo,ru,30.0))
+	rank.add_child(_label("%d ELO"%elo,23,Color("#ff914d"),true))
+	info.add_child(_label(("%d матчей" if ru else "%d matches")%int(person.get("matches",0)),14,Color("#aeb4c0"),false))
 	if identity_visible:
-		lines[0]=AgeUI.append_caption(lines[0],person,int(career.get("day",1)),ui_language)
-		lines.append(("Роль")+": "+_t(str(person.get("preferred_role","RIFLER"))))
-	if id=="you": lines[1]+=" · %.1f OVR"%float(person.get("skill",0.0))
-	lines.append(("Матчей")+": "+str(person.get("matches",0)))
-	lines.append("K/D (20): "+(("%.2f"%float(stats["kd"])) if int(stats["count"])>0 else "—"))
-	dialog.dialog_text="\n".join(lines)
-	dialog.ok_button_text = "Закрыть"
+		var detail := AgeUI.append_caption(_t(str(person.get("preferred_role","RIFLER"))),person,int(career.get("day",1)),ui_language)
+		if id=="you": detail+=" · %.1f OVR"%float(person.get("skill",0.0))
+		info.add_child(_label(detail,13,Color("#aeb4c0"),false))
+	var count := int(stats.get("count",0))
+	root.add_child(_label(("ПОСЛЕДНИЕ МАТЧИ · %d / 20" if ru else "RECENT MATCHES · %d / 20")%count,13,Color("#aeb4c0"),true))
+	var metrics := GridContainer.new()
+	metrics.columns=3
+	metrics.add_theme_constant_override("h_separation",8)
+	metrics.add_theme_constant_override("v_separation",8)
+	root.add_child(metrics)
+	_quick_profile_metric(metrics,"K/D","%.2f"%float(stats["kd"]) if bool(stats.get("kd_available",false)) else "—",Color("#f1f3f6"))
+	_quick_profile_metric(metrics,"AVG KILLS","%.1f"%float(stats["avg_kills"]) if count>0 else "—",Color("#f1f3f6"))
+	_quick_profile_metric(metrics,"WIN RATE","%.0f%%"%float(stats["winrate"]) if count>0 else "—",Color("#72d6a0"))
+	_quick_profile_metric(metrics,"ADR","%.1f"%float(stats["adr"]) if float(stats["adr"])>=0 else "—",Color("#f1f3f6"))
+	_quick_profile_metric(metrics,"K/R","%.2f"%float(stats["kr"]) if bool(stats.get("kr_available",false)) else "—",Color("#f1f3f6"))
+	_quick_profile_metric(metrics,"RATING","%.2f"%float(stats["rating"]) if float(stats["rating"])>=0 else "—",Color("#ffb47d"))
+	dialog.ok_button_text = "Закрыть" if ru else "Close"
 	dialog.confirmed.connect(dialog.queue_free)
 	dialog.canceled.connect(dialog.queue_free)
 	dialog.close_requested.connect(dialog.queue_free)
@@ -3404,7 +3441,32 @@ func _preview_profile(id: String) -> void:
 				dialog.queue_free()
 				_open_profile(id,"FACEIT"))
 	add_child(dialog)
-	dialog.popup_centered(Vector2i(420,230))
+	dialog.popup_centered(Vector2i(470,390))
+	root.modulate.a=0.0
+	root.create_tween().tween_property(root,"modulate:a",1.0,0.16)
+
+func _quick_profile_style(surface: Color,edge: Color,radius: int) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color=surface
+	style.border_color=edge
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(radius)
+	style.content_margin_left=12
+	style.content_margin_right=12
+	style.content_margin_top=10
+	style.content_margin_bottom=10
+	return style
+
+func _quick_profile_metric(parent: Control,caption: String,value: String,tint: Color) -> void:
+	var tile := PanelContainer.new()
+	tile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	tile.add_theme_stylebox_override("panel",_quick_profile_style(Color("#202228"),Color("#343741"),9))
+	parent.add_child(tile)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation",4)
+	tile.add_child(column)
+	column.add_child(_label(caption,12,Color("#aeb4c0"),true))
+	column.add_child(_label(value,23,tint,true))
 
 
 # A matchroom action is bound to the displayed account ID, never a nickname.
