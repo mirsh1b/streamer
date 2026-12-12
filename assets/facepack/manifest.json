@@ -5,7 +5,7 @@
     256,
     256
   ],
-  "count": 1394,
+  "count": 1404,
   "notes": "AI-generated portraits. Public-figure images are artistic interpretations, not verified photographic likenesses. Fictional NPCs are invented characters. The final 36 FACEIT NPC portraits use a photorealistic human style; previous artwork is preserved in the repository archive.",
   "portraits": [
     {
@@ -10969,6 +10969,106 @@
         160,
         160
       ]
+    },
+    {
+      "id": "npc_900402",
+      "name": "Александр Невский",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "0a71db2943131a750457ef50150cb21f921bd5e4",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900403",
+      "name": "Хасбик",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "0994c27649429ff259e4cdf750381168525e4096",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900404",
+      "name": "Евгений Понасенков",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "3df8099e0a07499770d8cdcfd1852ae24fd696b0",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900405",
+      "name": "Никита Литвинков",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "4e6914b3f0f90502c6eaa4445ace2134eb0f59c3",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900406",
+      "name": "Александр Пистолетов",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "55ba30a0cbf907aaed900c44fbe046a56d065e65",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900407",
+      "name": "Бэбэй",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "d5d77362205ca6873ad7d35f1c78cdd693dc1dd7",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900408",
+      "name": "Богдан Лисевский",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "5a1b9073fc2706f98a4d1a1c15cb225cfd6bc6da",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900409",
+      "name": "Денис Дорохов",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "cdec1319ba12a1a2bf0dfb3f15447a8b19c5e544",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900410",
+      "name": "Никита Джигурда",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "2da6858b63b16bad75ca1c0df97805dbda80081c",
+      "size": [
+        160,
+        160
+      ]
+    },
+    {
+      "id": "npc_900411",
+      "name": "Exile",
+      "kind": "AI_PUBLIC_FIGURE_INTERPRETATION",
+      "git_blob": "85d700507b151c45d1831853f17e8e4ad9a505c6",
+      "size": [
+        160,
+        160
+      ]
     }
   ],
   "special_portraits": [
@@ -11014,5 +11114,5 @@
     }
   ],
   "special_portraits_count": 5,
-  "total_unique_portraits": 1399
+  "total_unique_portraits": 1409
 }
