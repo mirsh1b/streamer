@@ -240,6 +240,9 @@ var live_page_day := -1
 var live_page_match_serial := -1
 var live_page_refreshing := false
 const LIVE_PAGE_MIN_MS := 750
+# Keep automatic play dashboard rebuilds separate from cheap live counters.
+const FACEIT_PLAY_REFRESH_MS := 1800
+var _ui_stall_last_log: Dictionary = {}
 var cyber_layout_band := -1
 var cyber_resize_queued := false
 var calendar_status_label: Label
@@ -821,6 +824,7 @@ func _show_page(page_id: String) -> void:
 		room_open = false
 	if page_id in ["CAREER", "MARKET", "CLUBS", "SCENE", "TOURNAMENTS"] and startup_complete:
 		_initialize_career_market()
+	var render_started:=Time.get_ticks_usec()
 	FaceitRules.sync_season(career)
 	var changed_page := active_page != page_id
 	if changed_page and is_instance_valid(memory_watch): memory_watch.note_navigation()
@@ -1063,6 +1067,7 @@ func _show_page(page_id: String) -> void:
 		# Keep the screen readable from the first frame; never delay input.
 		var platform_changed := not platform_transition.is_empty()
 		page_fade=Motion.reveal(page_container,0.15 if platform_changed else 0.12,0.82 if platform_changed else 0.87)
+	_note_ui_stall("page:"+page_id,render_started)
 
 
 # The platform session owns its theme across internal routes and rebuilds.
@@ -5638,6 +5643,7 @@ func _advance_clock(minutes: int, occupied: bool = false, extra_excluded: Array 
 	if smooth and _clock_input_recent():
 		await get_tree().process_frame
 	var social_started := Time.get_ticks_usec()
+	var post_slice:=Time.get_ticks_usec()
 	Aim.expire(career)
 	# Queue labels are cheap; the full population scan is budgeted separately.
 	_refresh_queue_count(false)
@@ -5645,10 +5651,13 @@ func _advance_clock(minutes: int, occupied: bool = false, extra_excluded: Array 
 	if not occupied and not match_busy and not activity_busy and not planner_running and not room_open and npc_party_host.is_empty():
 		FaceitRules.process_reciprocal_invite(career,party_ids)
 	FaceitRules.tick_dialogue(career,party_ids)
+	_note_ui_stall("clock_social",post_slice)
+	post_slice=Time.get_ticks_usec()
 	var private_link=load("res://scripts/link_private_inbox.gd")
 	private_link.tick(career)
 	load("res://scripts/darknet_contract_room.gd").tick(career,func(id: String) -> String: return str(private_link.presence(career,id)))
-	LinkGroups.tick(career,func(id: String) -> String: return str(load("res://scripts/link_private_inbox.gd").presence(career,id)))
+	LinkGroups.tick(career,func(id: String) -> String: return str(private_link.presence(career,id)))
+	_note_ui_stall("clock_link",post_slice)
 	if not match_busy:
 		_prune_guest_party()
 	# The social transaction is complete. Let the renderer catch up before
@@ -5948,24 +5957,39 @@ func _request_chat_read_save() -> void:
 	var due:=Time.get_ticks_msec()+1500
 	next_autosave_ms=mini(next_autosave_ms,due) if next_autosave_ms>0 else due
 
-func _sample_runtime_memory() -> void:
-	if not is_instance_valid(memory_watch) or career.is_empty(): return
-	if not memory_watch.wants_sample(int(career.get("day",1))): return
+func _note_ui_stall(stage: String, started: int) -> void:
+	var elapsed:=Time.get_ticks_usec()-started
+	if elapsed<35000: return
+	var now:=Time.get_ticks_msec()
+	if now-int(_ui_stall_last_log.get(stage,-5000))<5000: return
+	_ui_stall_last_log[stage]=now
+	print("[FTL frame] %s %.1f ms | page=%s | paused=%s"%[stage,float(elapsed)/1000.0,active_page,str(not clock_running)])
+
+func _sample_runtime_memory() -> bool:
+	if not is_instance_valid(memory_watch) or career.is_empty(): return false
+	if not memory_watch.wants_sample(int(career.get("day",1))): return false
+	var started:=Time.get_ticks_usec()
 	var bytes:=0
 	var entries:=0
 	for metric in [VisualAssets.cache_metrics(),VisualKit.cache_metrics(),MemoryNativeIcons.cache_metrics(),MemoryBrowserArt.cache_metrics(),MemoryPortraits.cache_metrics(),MemoryDMArt.cache_metrics()]:
 		bytes+=int(metric.get("estimated_bytes",0))
 		entries+=int(metric.get("entries",0))
 	memory_watch.observe(career,SaveManager.active_slot,active_page,bytes,entries,Chronicle.cache_metrics())
+	_note_ui_stall("memory_probe",started)
+	return true
 
 func _periodic_checkpoint() -> bool:
 	if not startup_complete or career.is_empty() or closing_career or close_requested:
 		return false
-	_sample_runtime_memory()
+	# Never combine diagnostic sampling and a save snapshot in the same frame.
+	if _sample_runtime_memory(): return true
 	var now := Time.get_ticks_msec()
 	if now < next_autosave_ms and not SaveManager.retry_due():
 		return false
-	if SaveManager.queue_autosave(career):
+	var started:=Time.get_ticks_usec()
+	var queued:=SaveManager.queue_autosave(career)
+	_note_ui_stall("autosave_snapshot",started)
+	if queued:
 		next_autosave_ms = now + AUTOSAVE_INTERVAL_MS
 		if is_instance_valid(browser_shell):
 			browser_shell.flush_memory()
@@ -6270,6 +6294,9 @@ func _run_clock_step(minutes: int,smooth: bool=false) -> void:
 
 # Expensive ranking and history views update at real simulation boundaries,
 # not each rendered frame. Small live controls use their existing fast paths.
+func _is_faceit_play_dashboard() -> bool:
+	return active_page=="FACEIT" and faceit_tab=="PLAY" and not room_open and not role_selecting and not faceit_login_required and not has_meta("faceit_archive_view")
+
 func _live_page_interval() -> int:
 	match active_page:
 		"LIVE": return 3
@@ -6312,6 +6339,10 @@ func _mark_live_page_refresh() -> void:
 	var day := int(career.get("day",1))
 	var serial := _live_page_serial()
 	var match_sensitive := active_page in ["LADDER","FACEIT_MONTHLY","FACEIT_SEASON","FACEIT","PRO_STATS","SCENE","CLUBS","TOURNAMENTS","STATS"]
+	# The play dashboard updates its online and queue controls in place.
+	# Keep the regular 15-game-minute rank/readiness refresh; ignore unrelated
+	# NPC match serials here, not on the actual rankings/history pages.
+	if _is_faceit_play_dashboard(): match_sensitive=false
 	# Profile cards are rebuilt at their existing 15-minute boundary, not
 	# on unrelated world matches. Navigation still renders current data.
 	# Rankings refresh after a settlement immediately, plus an hourly fallback
@@ -6340,6 +6371,7 @@ func _flush_live_page_refresh() -> bool:
 	# Heavy profile and training pages may contain a full archive or many
 	# controls. Coalesce successive settlements; live match cadence is unchanged.
 	var minimum := 250 if active_page=="LIVE" else (2500 if active_page in ["PRO_STATS","SCENE","CLUBS","TOURNAMENTS","ROSTER","MARKET"] else (1500 if active_page in ["PROFILE","TRAINING","LADDER","FACEIT_MONTHLY","FACEIT_SEASON","CYBERSHOKE"] else LIVE_PAGE_MIN_MS))
+	if _is_faceit_play_dashboard(): minimum=FACEIT_PLAY_REFRESH_MS
 	if now<clock_refresh_not_before or now-last_live_refresh<minimum: return false
 	# While a popup or active reading interaction protects the page, do not
 	# scan the entire control tree every rendered frame. The pending refresh
