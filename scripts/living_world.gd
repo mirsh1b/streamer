@@ -522,6 +522,27 @@ static func _add_slot(slots: Dictionary,minute: int,id: String) -> void:
 	if not slots.has(key): slots[key]=[]
 	slots[key].append(id)
 
+# Both existing people and debuting NPCs use the same appointment rules.
+static func _plan_personal_sleep(s: Dictionary,p: Dictionary,day: int,newcomer: bool=false) -> void:
+	var window:=Activity.sleep_window(p,day)
+	var ledger:=Activity.ledger(p)
+	ledger["sleep_plan_day"]=day
+	# The new identity has no recorded time before its debut day.
+	var start:=maxi(0,window.x) if newcomer else window.x
+	ledger["sleep_plan_start"]=Activity.LifeTime.stamp(day,start)
+	# Keep the wake boundary occupied until recovery has been credited.
+	ledger["sleep_plan_end"]=Activity.LifeTime.stamp(day,window.y)+1
+	_add_slot(s["sleep_slots"],window.y,str(p["id"]))
+
+static func _plan_personal_training(s: Dictionary,p: Dictionary,day: int) -> void:
+	var minute:=Activity.training_plan_minute(p,day)
+	var ledger:=Activity.ledger(p)
+	ledger["training_retries"]=0
+	if minute>=0:
+		ledger["training_plan_day"]=day
+		ledger["training_plan_minute"]=minute
+		_add_slot(s["training_slots"],minute,str(p["id"]))
+
 static func personal_boundaries(c: Dictionary,day: int) -> Array:
 	var s: Dictionary=c.get("living_world",{})
 	if int(s.get("personal_clock_day",Activity.LifeTime.NONE))!=day: return []
@@ -687,13 +708,7 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 				"RETURNED": _note(s,p,day,"%s вернулся к игре после травмы, восстановление продолжается." % p["name"])
 				"RECOVERED": _note(s,p,day,"%s полностью восстановился после травмы." % p["name"])
 		if clocked:
-			var window:=Activity.sleep_window(p,day)
-			var ledger:=Activity.ledger(p)
-			ledger["sleep_plan_day"]=day
-			ledger["sleep_plan_start"]=Activity.LifeTime.stamp(day,window.x)
-			# Keep the wake boundary occupied until recovery has been credited.
-			ledger["sleep_plan_end"]=Activity.LifeTime.stamp(day,window.y)+1
-			_add_slot(s["sleep_slots"],window.y,str(p["id"]))
+			_plan_personal_sleep(s,p,day)
 		else: condition=Form.npc_sleep(p,day)
 		AdaptiveTraining.daily(p,day)
 		var life: Dictionary = p["career_life"]
@@ -707,13 +722,7 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 		if not Attributes.prospect_kind(p).is_empty(): Chronicle.phase(p,day,Attributes.prospect_phase(p,day))
 		Attributes.prospect_daily_decay(p,day)
 		if clocked:
-			var minute:=Activity.training_plan_minute(p,day)
-			var ledger:=Activity.ledger(p)
-			ledger["training_retries"]=0
-			if minute>=0:
-				ledger["training_plan_day"]=day
-				ledger["training_plan_minute"]=minute
-				_add_slot(s["training_slots"],minute,str(p["id"]))
+			_plan_personal_training(s,p,day)
 		elif Activity.training_today(c,p,day) and float(Form.ensure(p)["fatigue"])<60.0 and not occupied.has(str(p["id"])):
 			_train_person(p,day,rng)
 		Roles.age_roles(p,day)
@@ -757,8 +766,20 @@ static func daily(c: Dictionary, day: int, excluded: Array = [], tree: SceneTree
 		SkinFinance.advance(c,day)
 	if Generations.review(c, day, excluded) > 0:
 		SkinFinance.bootstrap(c,day)
+		var previous_ids:=by_id
 		by_id = index(c)
 		Schema.prune_npc_contacts(by_id)
+		if clocked:
+			# Review runs after the daily appointment pass. New identities
+			# must participate in this day's clock, not wait until tomorrow.
+			for id in by_id:
+				if previous_ids.has(id): continue
+				var fresh: Dictionary=by_id[id]
+				var competitive:=Activity.category(fresh) in ["TALENT","GRINDER","SEMI_PRO"]
+				Activity.LifePhase.update(fresh,day,"",false,competitive)
+				_plan_personal_sleep(s,fresh,day,true)
+				AdaptiveTraining.daily(fresh,day)
+				_plan_personal_training(s,fresh,day)
 	var generation_state: Dictionary=Generations.state(c)
 	var retired_profiles: Dictionary=generation_state.get("retired",{})
 	var retired_ids: Array=retired_profiles.keys()
