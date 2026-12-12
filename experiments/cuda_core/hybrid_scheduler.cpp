@@ -21,7 +21,6 @@ constexpr uint64_t MIN_PARITY=128;
 constexpr auto COLLECT=std::chrono::milliseconds(2);
 constexpr auto DEADLINE=std::chrono::milliseconds(35);
 constexpr int MIN_BATCH[2]={8,4};
-constexpr int BIN_COUNT=7;
 
 int configured_mode(){
     const char* mode=std::getenv("NR_CUDA_MODE");
@@ -37,10 +36,9 @@ int configured_mode(){
     }
     return 0;
 }
-int bin_for(int n){int b=0;while(n>1&&b<BIN_COUNT-1){n/=2;++b;}return b;}
 double ewma(double old,double now){return old==0.0?now:old*0.85+now*0.15;}
 struct Timing {
-    double cpu_us=0.0,gpu_us=0.0;
+    double cpu_us=0.0,gpu_us=0.0,queue_us=0.0;
     uint64_t samples=0;
 };
 struct Counters {
@@ -48,13 +46,15 @@ struct Counters {
     double cpu_mean=0.0,gpu_mean=0.0;
     bool quarantine=false;
     uint64_t wave_attempts=0;
-    std::array<Timing,BIN_COUNT> by_size{};
+    // Separate exact packet sizes and the two admission paths.
+    std::array<std::array<Timing,MAX_BATCH+1>,2> by_size{};
 };
 struct Job {
     int kind=0;
     bool shadow=false;
     std::vector<double> input,reference,result;
-    uint64_t state=0,ref_state=0,next=0,cpu_us=0;
+    uint64_t state=0,ref_state=0,next=0,cpu_us=0,wave=0;
+    Clock::time_point enqueued{};
     bool done=false,ok=false,abandoned=false;
     std::mutex lock;
     std::condition_variable ready;
@@ -85,6 +85,7 @@ class Scheduler {
     const unsigned cpu_workers_=std::max(1u,std::thread::hardware_concurrency()>2?
         std::thread::hardware_concurrency()-2:1u);
     std::array<uint64_t,4> memory_{};
+    uint64_t next_wave_=1;
     bool enqueue_many(const std::vector<JobPtr>& jobs){
         if(jobs.empty()||stopping_||unavailable_||pressure_||
            stats_[jobs.front()->kind].quarantine||queue_.size()+jobs.size()>MAX_QUEUE)return false;
@@ -95,24 +96,28 @@ class Scheduler {
         // Atomic admission under lock: a failed allocation must not leave
         // orphaned jobs or partially admitted waves.
         const size_t before=queue_.size();
-        try{for(const auto& j:jobs)queue_.push_back(j);}
+        try{
+            const auto now=Clock::now();
+            for(const auto& j:jobs){j->enqueued=now;queue_.push_back(j);}
+        }
         catch(...){while(queue_.size()>before)queue_.pop_back();return false;}
         work_.notify_one();return true;
     }
     bool enqueue(const JobPtr& j){return enqueue_many({j});}
     // Always compare at the actual batch size. Conservative CPU estimate
     // includes independent workers; a large sequential CPU sum is not fair.
-    bool profitable(int kind,int count) const {
+    bool profitable(int kind,int count,bool ready_wave) const {
         const auto& c=stats_[kind];
-        const auto& t=c.by_size[bin_for(count)];
+        const auto& t=c.by_size[ready_wave?1:0][count];
         if(count<MIN_BATCH[kind]||t.samples<4||c.matched<MIN_PARITY||c.quarantine)return false;
         const double cpu=t.cpu_us*std::ceil(double(count)/double(cpu_workers_));
-        return t.gpu_us+double(std::chrono::duration_cast<Micros>(COLLECT).count())<cpu*0.85;
+        const double collection=ready_wave?0.0:double(std::chrono::duration_cast<Micros>(COLLECT).count());
+        return t.gpu_us+std::max(collection,t.queue_us)<cpu*0.85;
     }
-    bool can_offer(int kind) const{
+    bool can_offer(int kind,bool ready_wave=false) const{
         const auto& c=stats_[kind];
         if(mode_!=2||stopping_||unavailable_||pressure_||c.quarantine||c.matched<MIN_PARITY)return false;
-        for(int i=MIN_BATCH[kind];i<=MAX_BATCH;i*=2)if(profitable(kind,i))return true;
+        for(int i=MIN_BATCH[kind];i<=MAX_BATCH;++i)if(profitable(kind,i,ready_wave))return true;
         return false;
     }
     static void complete(const JobPtr&j,bool ok,const double*p=nullptr,int len=0,uint64_t state=0){
@@ -127,16 +132,19 @@ class Scheduler {
     void execute(const std::vector<JobPtr>& batch){
         if(batch.empty())return;
         const int kind=batch.front()->kind,n=int(batch.size());
-        const bool shadow=batch.front()->shadow;
+        const bool shadow=batch.front()->shadow,ready_wave=batch.front()->wave!=0;
         // A renderer-pressure event may arrive during the collection window.
         bool permitted=false;
         {
             std::lock_guard<std::mutex> g(lock_);
             permitted=!stopping_&&!unavailable_&&!pressure_&&!stats_[kind].quarantine&&
-                      (shadow||profitable(kind,n));
+                      (shadow||profitable(kind,n,ready_wave));
             if(!permitted&&shadow)stats_[kind].dropped+=batch.size();
         }
         if(!permitted){reject(batch);return;}
+        const auto before=Clock::now();
+        double queue_us=0.0;
+        for(const auto& j:batch)queue_us=std::max(queue_us,double(std::chrono::duration_cast<Micros>(before-j->enqueued).count()));
         const int in_stride=kind==0?FACE_IN:DM_IN,out_stride=kind==0?FACE_OUT:DM_OUT;
         std::vector<double> inputs(size_t(n)*in_stride,0.0),outputs(size_t(n)*out_stride);
         std::vector<int> input_lengths(n),lengths(n);
@@ -147,7 +155,6 @@ class Scheduler {
             std::copy(j->input.begin(),j->input.end(),inputs.begin()+size_t(i)*in_stride);
             states[i]=j->state;input_lengths[i]=int(j->input.size());sum_cpu+=double(j->cpu_us);
         }
-        const auto before=Clock::now();
         const int rc=kind==0?
             nr_cuda_faceit_batch(inputs.data(),states.data(),n,outputs.data(),lengths.data(),next.data()):
             nr_cuda_dm_batch(inputs.data(),input_lengths.data(),states.data(),n,outputs.data(),lengths.data(),next.data());
@@ -174,14 +181,15 @@ class Scheduler {
                 c.matched+=equal;c.mismatch+=mismatch;
                 if(mismatch)c.quarantine=true;
                 if(consistent&&!mismatch){
-                    auto& t=c.by_size[bin_for(n)];
-                    t.cpu_us=ewma(t.cpu_us,sum_cpu/n);t.gpu_us=ewma(t.gpu_us,gpu_us);++t.samples;
+                    auto& t=c.by_size[ready_wave?1:0][n];
+                    t.cpu_us=ewma(t.cpu_us,sum_cpu/n);t.gpu_us=ewma(t.gpu_us,gpu_us);
+                    t.queue_us=ewma(t.queue_us,queue_us);++t.samples;
                     c.cpu_mean=ewma(c.cpu_mean,sum_cpu/n);
                 }
             }
             if(!shadow&&consistent){
-                auto& t=c.by_size[bin_for(n)];
-                t.gpu_us=ewma(t.gpu_us,gpu_us);
+                auto& t=c.by_size[ready_wave?1:0][n];
+                t.gpu_us=ewma(t.gpu_us,gpu_us);t.queue_us=ewma(t.queue_us,queue_us);
             }
             // If renderer pressure or a shutdown arrived meanwhile, do not
             // publish candidates. All callers still own untouched RNG states.
@@ -217,10 +225,11 @@ class Scheduler {
                 }else{
                     const auto until=Clock::now()+COLLECT;
                     const int kind=queue_.front()->kind;const bool shadow=queue_.front()->shadow;
+                    const uint64_t wave=queue_.front()->wave;
                     int dm_events=0;
                     auto gather=[&]{
                         for(auto it=queue_.begin();it!=queue_.end()&&batch.size()<MAX_BATCH;){
-                            if((*it)->kind==kind&&(*it)->shadow==shadow){
+                            if((*it)->kind==kind&&(*it)->shadow==shadow&&(*it)->wave==wave){
                                 const int events=kind==1?int((*it)->input[1]):0;
                                 if(dm_events+events>DM_BATCH_EVENTS){++it;continue;}
                                 dm_events+=events;batch.push_back(*it);it=queue_.erase(it);
@@ -228,7 +237,9 @@ class Scheduler {
                         }
                     };
                     gather();
-                    while(batch.size()<MAX_BATCH&&!stopping_&&!pressure_&&Clock::now()<until){
+                    // A complete explicit wave was admitted atomically: no collection
+                    // delay and no mixing with another packet's slot order.
+                    while(wave==0&&batch.size()<MAX_BATCH&&!stopping_&&!pressure_&&Clock::now()<until){
                         work_.wait_until(g,until);gather();
                     }
                 }
@@ -300,6 +311,8 @@ public:
         }
         std::lock_guard<std::mutex> g(lock_);
         stats_[kind].observed+=count;
+        const uint64_t wave=next_wave_++;
+        for(auto& j:jobs)j->wave=wave;
         if(!enqueue_many(jobs)){stats_[kind].dropped+=count;return 0;}
         return count;
     }
@@ -321,10 +334,11 @@ public:
         {
             std::lock_guard<std::mutex> g(lock_);
             auto& c=stats_[kind];c.offered+=count;++c.wave_attempts;
-            if(!can_offer(kind)||!profitable(kind,count)||c.wave_attempts%8==0){c.fallback+=count;return 0;}
+            if(!can_offer(kind,true)||!profitable(kind,count,true)||c.wave_attempts%8==0){c.fallback+=count;return 0;}
+            const uint64_t wave=next_wave_++;
             for(int i=0;i<count;++i){
                 const double*p=input+size_t(i)*in_stride;
-                auto j=std::make_shared<Job>();j->kind=kind;j->input.assign(p,p+lengths[i]);j->state=states[i];
+                auto j=std::make_shared<Job>();j->kind=kind;j->input.assign(p,p+lengths[i]);j->state=states[i];j->wave=wave;
                 jobs.push_back(std::move(j));
             }
             if(!enqueue_many(jobs)){c.fallback+=count;return 0;}
