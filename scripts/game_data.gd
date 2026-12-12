@@ -64,8 +64,7 @@ static func next_target(elo: int) -> Dictionary:
 
 
 # Valve VRS snapshot 2026-01-05; ratings and tiers are game balancing values.
-static func scene_rosters() -> Array[Dictionary]:
-	return [
+const SCENE_ROSTERS: Array[Dictionary] = [
 		{
 			"tier": "T3",
 			"threshold": 1400,
@@ -810,6 +809,10 @@ static func scene_rosters() -> Array[Dictionary]:
 	]
 
 
+# Shared bundled catalog; callers of the legacy accessor still own their data.
+static func scene_rosters() -> Array[Dictionary]:
+	return SCENE_ROSTERS.duplicate(true)
+
 # Display names only. Stable IDs remain the keys for saves, logos, filters and simulation.
 static var _club_display_names: Dictionary = {}
 
@@ -818,7 +821,7 @@ static func club_display_name(tag: String) -> String:
 	if tag=="FREE": return "Свободный агент"
 	if _club_display_names.is_empty():
 		var names := {}
-		for division in scene_rosters():
+		for division in SCENE_ROSTERS:
 			for club in division["teams"]:
 				names[str(club["tag"])]=str(club["name"])
 		_club_display_names=names
@@ -850,7 +853,7 @@ static func club_tags() -> Array[String]:
 	# The catalog is immutable; callers may still edit their own returned array.
 	if _club_tag_cache.is_empty():
 		var tags: Array[String]=[]
-		for division in scene_rosters():
+		for division in SCENE_ROSTERS:
 			for club in division["teams"]:
 				tags.append(str(club["tag"]))
 		# Publish only the finished immutable value; concurrent readers never
@@ -868,13 +871,14 @@ static func scene_club(tag: String) -> Dictionary:
 	_club_catalog_lock.lock()
 	if _club_catalog.is_empty():
 		var catalog: Dictionary={}
-		for division in scene_rosters():
+		for division in SCENE_ROSTERS:
 			for entry in division["teams"]:
 				var id:=str(entry["tag"])
 				if catalog.has(id): continue
-				entry["tier"]=division["tier"]
-				entry["threshold"]=division["threshold"]
-				catalog[id]=entry
+				var owned: Dictionary=entry.duplicate(true)
+				owned["tier"]=division["tier"]
+				owned["threshold"]=division["threshold"]
+				catalog[id]=owned
 		_club_catalog=catalog
 	var template: Dictionary=_club_catalog.get(tag,{})
 	_club_catalog_lock.unlock()

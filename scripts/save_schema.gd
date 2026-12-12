@@ -3,6 +3,7 @@ const Chemistry = preload("res://scripts/team_chemistry.gd")
 
 const Data = preload("res://scripts/game_data.gd")
 const Chronicle = preload("res://scripts/npc_career_history.gd")
+const DerivedData = preload("res://scripts/save_derived_data.gd")
 
 static func compatible(value: Variant, fallback: Variant) -> bool:
 	if fallback is int or fallback is float:
@@ -116,6 +117,7 @@ static func normalize(data: Dictionary, take_ownership: bool = false) -> Diction
 	c["faceit_accounts"].erase("account_schema_v4")
 	c["living_world"].erase("startup_schema_v3")
 	c["player_mail"] = normalize_mail(c.get("player_mail",{}),int(c["day"]))
+	DerivedData.relink_knowledge(c)
 	return c
 
 static func valid_match(match_data: Dictionary) -> bool:

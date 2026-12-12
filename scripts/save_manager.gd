@@ -8,6 +8,7 @@ const Codec = preload("res://scripts/career_save_codec.gd")
 const StreamCheckpoint = preload("res://scripts/career_checkpoint_stream.gd")
 const CheckpointIndex = preload("res://scripts/career_checkpoint_index.gd")
 const ColdArchive = preload("res://scripts/cold_match_archive.gd")
+const DerivedData = preload("res://scripts/save_derived_data.gd")
 # Pure runtime guard; no gameplay dependency or disk schema migration.
 const IdentityCheckpoint = preload("res://scripts/identity_checkpoint.gd")
 const CombatHistoryRecovery = preload("res://scripts/combat_history_recovery.gd")
@@ -610,7 +611,7 @@ func _write_disk(absolute: String, career: Dictionary, frozen_archive: Dictionar
 	# Compress sealed cold pages here, not during gameplay or snapshot copying.
 	# The prepared career owns only replacement branches; the live input stays unchanged.
 	var prepared := ColdArchive.prepare_for_write(career)
-	var disk_career: Dictionary=prepared.get("career",career)
+	var disk_career: Dictionary=DerivedData.checkpoint(prepared.get("career",career))
 	var streamed: Dictionary = {}
 	var expected_digest := ""
 	if StreamCheckpoint.eligible(disk_career):
