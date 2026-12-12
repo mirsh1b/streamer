@@ -4,7 +4,7 @@
 // receives detached numeric data, never a Variant, Object or RNG instance.
 #ifdef NR_CUDA_BRIDGE
 enum CudaOp {CUDA_MODE=0,CUDA_OFFER,CUDA_OBSERVE,CUDA_PRESSURE,CUDA_METRICS,CUDA_OFFER_WAVE,CUDA_OBSERVE_WAVE,CUDA_REJECT};
-int cuda_ops[]={CUDA_MODE,CUDA_OFFER,CUDA_OBSERVE,CUDA_PRESSURE,CUDA_METRICS};
+int cuda_ops[]={CUDA_MODE,CUDA_OFFER,CUDA_OBSERVE,CUDA_PRESSURE,CUDA_METRICS,CUDA_OFFER_WAVE,CUDA_OBSERVE_WAVE,CUDA_REJECT};
 
 bool cuda_state(const double*p,uint64_t&state){
     if(!integer(p[0],0,4294967295.0)||!integer(p[1],0,4294967295.0))return false;
