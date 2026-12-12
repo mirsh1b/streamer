@@ -149,7 +149,10 @@ func run() -> void:
 	assert(app.selected_tab==0 and app.online and app.remote["commit"]=="a".repeat(40))
 	assert(app.available_label.text=="Stable №520\n10.12.2026 08:20:02 UTC+3")
 	assert(app.available_label.tooltip_text.contains("Техническая сборка EXE: №259"))
-	assert(app.available_exe_label.text=="EXE №259" and app.installed_exe_label.text=="EXE —")
+	# The public-facing number is Stable; the export number remains in the tooltip.
+	assert(app.available_exe_label.text=="Релиз игры" and app.installed_exe_label.text=="")
+	assert(app.available_exe_label.tooltip_text.contains("Техническая сборка EXE: №259"))
+	assert(app.installed_exe_label.tooltip_text.is_empty())
 	assert(app.news_title.text=="Версия №520")
 	assert(app.find_child("Play",true,false).disabled)
 	assert(U.active_account=="demon2","Fixture must select the automatic release account")
@@ -161,6 +164,8 @@ func run() -> void:
 	assert(SelfUpdater.product_label({"product_major":2})=="v2")
 	assert(SelfUpdater.product_label({"product_major":3})=="v3")
 	assert(SelfUpdater.product_label({"product_major":3,"product_minor":1})=="v3.1")
+	assert(SelfUpdater.product_label({"product_major":1,"product_minor":0,"product_edition":"Final Beta"})=="v1 - Final Beta")
+	assert(SelfUpdater.product_label({"product_major":1,"product_minor":0,"product_edition":"ACCS Edition"})=="v1 - ACCS Edition")
 	assert(SelfUpdater.product_label({"product_major":3,"product_minor":2,"product_edition":"CUDA Edition"})=="v3.2 (CUDA Edition)")
 	assert(SelfUpdater.product_label({"product_major":3,"product_minor":1,"product_edition":"CUDA Edition"})=="v3.1 (CUDA Edition)")
 	assert(SelfUpdater.product_label({"product_major":3,"product_minor":"1"})=="v3")
@@ -333,7 +338,9 @@ func run() -> void:
 	assert(app.update_available())
 	assert(app.installed_label.text=="Stable №520\n10.12.2026 08:20:02 UTC+3" and app.available_label.text=="Stable №521\n10.12.2026 08:20:02 UTC+3")
 	assert(app.available_label.tooltip_text.contains("Коммит: "+"b".repeat(40)))
-	assert(app.installed_exe_label.text=="EXE №259" and app.available_exe_label.text=="EXE №260")
+	assert(app.installed_exe_label.text=="Релиз игры" and app.available_exe_label.text=="Релиз игры")
+	assert(app.installed_exe_label.tooltip_text.contains("Техническая сборка EXE: №259"))
+	assert(app.available_exe_label.tooltip_text.contains("Техническая сборка EXE: №260"))
 	assert(app.available_label.get_theme_color("font_color")==Color("ff5700"))
 	# Both version captions contain two lines. Keep their full rendered
 	# bounds separate from each other and the update controls.
@@ -379,7 +386,8 @@ func run() -> void:
 	assert(FileAccess.get_file_as_string(app.backup_path().path_join(automatic["name"]).path_join("careers/career_1.json"))=="QA career before update")
 	assert(FileAccess.get_file_as_string(save_file)=="QA career before update")
 	assert(app.installed_label.text=="Stable №521\n10.12.2026 08:20:02 UTC+3")
-	assert(app.installed_exe_label.text=="EXE №260")
+	assert(app.installed_exe_label.text=="Релиз игры")
+	assert(app.installed_exe_label.tooltip_text.contains("Техническая сборка EXE: №260"))
 	assert(app.download_total==int(app.local["files"]["NextRound.pck"]["size"]),"Identical EXE was downloaded again")
 	if OS.has_environment("NR_TEST_RANGES"):
 		assert(app.range_successes==1,"Parallel range transfer was not used")
