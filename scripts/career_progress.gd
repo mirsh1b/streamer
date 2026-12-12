@@ -22,25 +22,35 @@ const Special = preload("res://scripts/special_npc.gd")
 
 
 # Called only by the match room after claiming the completion.
-static func apply_faceit_result(career: Dictionary, pending_lobby: Dictionary, result: Dictionary) -> bool:
-	# A fresh simulator result has no archive identity; a reused settled
-	# result must not award ELO and career counters twice.
-	if not str(result.get("profile_match_id","")).is_empty():
-		push_warning("FACEIT result already archived; refusing repeat settlement.")
-		return false
+# Report a precise rejection without weakening the account-identity guard.
+static func faceit_rejection_reason(career: Dictionary, pending_lobby: Dictionary, result: Dictionary) -> String:
+	if not str(result.get("profile_match_id","")).is_empty(): return "ALREADY_ARCHIVED"
 	var board: Variant=result.get("scoreboard")
 	var rounds: Variant=result.get("rounds")
-	if not board is Array or board.is_empty() or not board[0] is Dictionary or board[0].get("id")!="you" or not board[0].get("role") is String or not rounds is Array or rounds.is_empty(): return false
+	if not board is Array or board.is_empty() or not board[0] is Dictionary or board[0].get("id")!="you" or not board[0].get("role") is String or not rounds is Array or rounds.is_empty(): return "INVALID_SCOREBOARD_OR_ROUNDS"
 	for field in ["our_score","enemy_score","elo_delta","player_rating"]:
 		var value: Variant=result.get(field)
-		if not (value is int or value is float) or not is_finite(float(value)): return false
-	if not result.get("won") is bool or not result.get("map") is String or not result.get("opponent") is String: return false
-	if not MuseumAccounts.matches_session(career, pending_lobby) or not FaceitWorld.matches_npc_sessions(career,pending_lobby):
-		push_warning("Ignoring FACEIT result for a different or missing account.")
-		# Preserve rejected results for diagnosis, never in the played-match history.
-		var recovery: Array = career.get("recovery_faceit_results",[]) if career.get("recovery_faceit_results",[]) is Array else []
-		recovery.append(result.duplicate(true))
-		career["recovery_faceit_results"]=recovery.slice(maxi(0,recovery.size()-20))
+		if not (value is int or value is float) or not is_finite(float(value)): return "INVALID_FIELD:" + field
+	if not result.get("won") is bool or not result.get("map") is String or not result.get("opponent") is String: return "INVALID_RESULT"
+	if not MuseumAccounts.matches_session(career,pending_lobby): return "PLAYER_ACCOUNT_CHANGED"
+	var mismatch := FaceitWorld.npc_session_mismatch(career,pending_lobby)
+	if not mismatch.is_empty(): return "NPC_ACCOUNT_CHANGED:" + mismatch
+	return ""
+
+static func apply_faceit_result(career: Dictionary, pending_lobby: Dictionary, result: Dictionary) -> bool:
+	var rejection := faceit_rejection_reason(career,pending_lobby,result)
+	if not rejection.is_empty():
+		push_warning("FACEIT settlement rejected: " + rejection)
+		# Preserve rejected results for diagnosis, never as played matches.
+		# An already archived result has been settled; do not duplicate it.
+		if rejection != "ALREADY_ARCHIVED":
+			var recovery: Array = career.get("recovery_faceit_results",[]) if career.get("recovery_faceit_results",[]) is Array else []
+			var record := result.duplicate(true)
+			record["_settlement_error"] = rejection
+			record["_settlement_day"] = int(career.get("day",1))
+			record["_settlement_minute"] = int(career.get("calendar",{}).get("minute",0))
+			recovery.append(record)
+			career["recovery_faceit_results"]=recovery.slice(maxi(0,recovery.size()-20))
 		return false
 	# A completed match spends the one-shot warm-up; simulation previews do not.
 	Form.clear_dm_warmup(career)

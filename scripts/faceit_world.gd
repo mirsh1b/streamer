@@ -1610,15 +1610,18 @@ const DarknetDuo = preload("res://scripts/darknet_duo.gd")
 
 # Validate all stamped NPC slots before any player or world counters change.
 static func matches_npc_sessions(career: Dictionary, lobby: Dictionary) -> bool:
-	if not lobby.has(MatchIdentity.KEY): return true
+	return npc_session_mismatch(career,lobby).is_empty()
+
+static func npc_session_mismatch(career: Dictionary, lobby: Dictionary) -> String:
+	if not lobby.has(MatchIdentity.KEY): return ""
 	for side in ["ours","theirs"]:
 		for member in lobby.get(side,[]):
-			if not member is Dictionary: return false
+			if not member is Dictionary: return "INVALID_ROSTER"
 			var id := str(member.get("id",""))
 			if id=="you": continue
 			var person := RosterLookup.active(career.get("faceit_players",[]),Accounts.owner_id(id))
-			if not MatchIdentity.matches_npc(career,lobby,id,person): return false
-	return true
+			if not MatchIdentity.matches_npc(career,lobby,id,person): return id if not id.is_empty() else "EMPTY_SLOT"
+	return ""
 
 static func apply_match(career: Dictionary, lobby: Dictionary, result: Dictionary, simulate_background: bool = true) -> void:
 	var rng := RandomNumberGenerator.new()
@@ -1718,7 +1721,15 @@ static func advance_world(career: Dictionary, excluded: Array = [], target_day: 
 	var s := Life.ensure(career)
 	var today := int(career.get("day", 1)) if target_day < 0 else target_day
 	for day in range(int(s["last_day"]) + 1, today + 1):
-		var reserved := live_ids(career) + (excluded if day==today else [])
+		var reserved := live_ids(career)
+		# The human room is also an active ranked reservation. Include both
+		# account slots and owners, even in a midnight/long overtime transition.
+		if day==today:
+			reserved.append_array(excluded)
+			reserved.append_array(Queue.reserved(career))
+			for id in reserved.duplicate():
+				var owner := Accounts.owner_id(str(id))
+				if not reserved.has(owner): reserved.append(owner)
 		if tree!=null:
 			await Life.daily(career,day,reserved,tree,clock_driven and day==today)
 		else:

@@ -1360,7 +1360,7 @@ func _build_overview() -> void:
 
 
 func _build_faceit() -> void:
-	if has_meta("faceit_archive_view") and not match_busy and not activity_busy and not role_selecting:
+	if has_meta("faceit_archive_view") and not room_open and not match_busy and not activity_busy and not role_selecting:
 		load("res://scripts/profile_match_details_ui.gd").build_archive(self,page_container)
 		return
 	if role_selecting:
@@ -3716,12 +3716,18 @@ func _finish_match(result: Dictionary) -> void:
 	# Claim completion before mutating any career counters.
 	match_busy = false
 	if not CareerProgress.apply_faceit_result(career, pending_lobby, result):
+		var rejection := CareerProgress.faceit_rejection_reason(career,pending_lobby,result)
 		SharedQueue.release_human(career)
 		pending_lobby = {}
-		room_result = {}
-		room_open = false
-		SaveManager.stage_career(career)
-		match_status = "Матч не засчитан: аккаунт или состав изменился."
+		# Keep the final score on screen even when settlement was rejected.
+		# Never present rejected Elo as awarded or enable post-match actions.
+		room_result = result.duplicate(false)
+		room_result["_settlement_error"] = rejection if not rejection.is_empty() else "UNKNOWN"
+		room_round = room_result.get("rounds",[]).size() if room_result.get("rounds",[]) is Array else 0
+		room_open = true
+		var recovery_saved: bool = SaveManager.stage_career(career)
+		match_status = "Матч завершён, но результат не засчитан."
+		if not recovery_saved: match_status += " Не удалось сохранить диагностику."
 		_show_page("FACEIT")
 		return
 	PartySessions.record_match(career,pending_lobby.get("party_ids",[]),int(result["our_score"])>int(result["enemy_score"]))
@@ -3739,7 +3745,8 @@ func _finish_match(result: Dictionary) -> void:
 	match_status = "Match complete: %d - %d  |  %s ELO" % [int(result["our_score"]), int(result["enemy_score"]), _signed(int(result["elo_delta"]))]
 	if not saved:
 		match_status += "  |  Save failed. Progress is only in memory."
-	_show_page(active_page)
+	# Completion must not close the finished room via a different active tab.
+	_show_page("FACEIT")
 
 
 func _open_previous_room() -> void:
@@ -3766,7 +3773,22 @@ func _close_room() -> void:
 	_show_page("FACEIT")
 
 
+func _build_unsettled_match_room() -> void:
+	var card := _card(page_container,"МАТЧ ЗАВЕРШЁН","РЕЗУЛЬТАТ НЕ ЗАСЧИТАН",0)
+	card.add_child(_label("%s  :  %s" % [str(room_result.get("our_score","—")),str(room_result.get("enemy_score","—"))],36,TEXT,true))
+	var detail := _label(match_status + " ELO и статистика не начислены повторно или другому аккаунту.",14,MUTED,false)
+	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	card.add_child(detail)
+	var code := _label("Код: " + str(room_result.get("_settlement_error","UNKNOWN")).get_slice(":",0),13,RED,true)
+	code.name = "FaceitSettlementError"
+	card.add_child(code)
+	var back := _button("ВЕРНУТЬСЯ В МАТЧМЕЙКИНГ",Callable(self,"_close_room"),false)
+	card.add_child(back)
+
 func _build_match_room() -> void:
+	if room_result.has("_settlement_error"):
+		_build_unsettled_match_room()
+		return
 	var lobby: Dictionary = room_result.get("lobby",{})
 	if lobby.is_empty():
 		room_open = false
@@ -4973,7 +4995,12 @@ func _advance_clock(minutes: int, occupied: bool = false, extra_excluded: Array 
 		for side in ["ours", "theirs"]:
 			for player in pending_lobby.get(side, []):
 				excluded.append(str(player["id"]))
+		excluded.append_array(SharedQueue.reserved(career))
 	excluded.append_array(party_ids)
+	# Life schedulers use physical owners while FACEIT can use alias slots.
+	for id in excluded.duplicate():
+		var owner := FaceitAccounts.owner_id(str(id))
+		if not excluded.has(owner): excluded.append(owner)
 	# Always use the cooperative calendar path. Its 8 ms world slices keep the
 	# UI responsive while preserving every 3-minute boundary and event order.
 	var live_progress := Callable(self,"_advance_live_segment").bind(get_tree())
