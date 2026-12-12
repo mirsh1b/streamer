@@ -10,6 +10,7 @@ const Build = preload("res://build_version.gd")
 const PatchData = preload("res://patch_data.gd")
 const WindowsGameProcess = preload("res://windows_game_process.gd")
 const NativeHTTP = preload("res://native_http.gd")
+const GPUProbe = preload("res://gpu_probe.gd")
 const ORANGE := Color("ff5700")
 const WHITE := Color("f6f6f7")
 const MUTED := Color("a5a6ad")
@@ -120,6 +121,13 @@ var cuda_mode_button: Button
 var compute_home_status: Label
 var last_compute_result := ""
 var last_compute_commit := ""
+var gpu_probe_pid := -1
+var gpu_probe_path := ""
+var gpu_probe_started := 0
+var gpu_probe_finished := -1
+var gpu_probe_raw: Dictionary={}
+const GPU_RED := Color("ff737d")
+const GPU_AMBER := Color("f3ab7d")
 
 
 func _ready() -> void:
@@ -150,6 +158,7 @@ func _ready() -> void:
 	add_child(native_http)
 	build()
 	refresh()
+	if not OS.has_environment("NR_LAUNCHER_TEST") and not "--preview" in args: _start_gpu_probe()
 	if U.migration_needed():
 		await migrate_installation()
 	var confirm_index := args.find("--confirm-launcher-update")
@@ -1056,11 +1065,54 @@ func _has_cuda_payload() -> bool:
 
 # Show preference separately from availability. A CUDA-containing package
 # does not establish that the current hardware can run its kernels.
+func _start_gpu_probe() -> void:
+	if OS.get_name()!="Windows" or gpu_probe_pid>0: return
+	if gpu_probe_finished>=0 and Time.get_ticks_msec()-gpu_probe_finished<60000: return
+	gpu_probe_path=ProjectSettings.globalize_path("user://gpu-probe-%d-%d.json"%[OS.get_process_id(),Time.get_ticks_usec()])
+	gpu_probe_started=Time.get_ticks_msec()
+	gpu_probe_pid=GPUProbe.start(gpu_probe_path)
+	if gpu_probe_pid<=0: gpu_probe_finished=Time.get_ticks_msec()
+	refresh_compute_mode()
+
+func _poll_gpu_probe() -> void:
+	if gpu_probe_pid<=0: return
+	if OS.is_process_running(gpu_probe_pid):
+		if Time.get_ticks_msec()-gpu_probe_started<15000: return
+		OS.kill(gpu_probe_pid)
+	gpu_probe_pid=-1
+	gpu_probe_finished=Time.get_ticks_msec()
+	gpu_probe_raw={}
+	if FileAccess.file_exists(gpu_probe_path):
+		var file:=FileAccess.open(gpu_probe_path,FileAccess.READ)
+		if file!=null:
+			if file.get_length()<=65536:
+				var parsed: Variant=JSON.parse_string(file.get_as_text())
+				if parsed is Dictionary: gpu_probe_raw=parsed
+			file.close()
+		DirAccess.remove_absolute(gpu_probe_path)
+	refresh_compute_mode()
+
+func _gpu_state() -> Dictionary:
+	if OS.get_name()!="Windows": return {"state":"unsupported","name":_compute_adapter(),"reason":"CUDA доступна только на Windows x64"}
+	if gpu_probe_pid>0: return {"state":"pending","name":_compute_adapter(),"reason":"Проверяем видеокарты и драйвер…"}
+	var info:=GPUProbe.evaluate(gpu_probe_raw,_compute_manifest())
+	if str(info.get("name","")).is_empty(): info["name"]=_compute_adapter()
+	return info
+
+func _cuda_selectable() -> bool:
+	return U.valid(local) and _has_cuda_payload() and _gpu_state().get("state")=="supported"
+
 func _compute_availability() -> String:
-	if OS.get_name()!="Windows": return "CUDA в этом лаунчере доступна только на Windows x64"
+	var info:=_gpu_state()
 	if not U.valid(local): return "Игра ещё не установлена"
-	if not _has_cuda_payload(): return "В установленной версии нет CUDA-модуля"
-	return "CUDA-модуль в сборке есть · проверка GPU при запуске"
+	if not _has_cuda_payload(): return "В установленной версии нет CUDA-модуля · "+str(info["reason"])
+	return str(info["reason"])
+
+func _gpu_color() -> Color:
+	var state:=str(_gpu_state().get("state","unknown"))
+	if state=="unsupported": return GPU_RED
+	if state=="supported" and _has_cuda_payload(): return GREEN
+	return GPU_AMBER
 
 func _compute_result_text() -> String:
 	if last_compute_commit!=str(local.get("commit","")) or last_compute_result.is_empty(): return "Проверка совместимости при запуске"
@@ -1091,7 +1143,7 @@ func _compute_adapter() -> String:
 func refresh_compute_mode() -> void:
 	if not is_instance_valid(cpu_mode_button) or not is_instance_valid(cuda_mode_button): return
 	var locked := busy or _game_running()
-	var cuda_available := _has_cuda_payload() and OS.get_name()=="Windows"
+	var cuda_available := _cuda_selectable()
 	var cuda_chosen := compute_mode=="cuda"
 	cpu_mode_button.disabled=locked
 	cuda_mode_button.disabled=locked
@@ -1107,6 +1159,7 @@ func refresh_compute_mode() -> void:
 			var border := Color("55d578") if key=="cpu" else Color("8cab51") if key=="cuda" else Color("343740")
 			var fill := Color("163627") if key=="cpu" else Color("29341c") if key=="cuda" else Color("191b20")
 			item.add_theme_stylebox_override("normal",style(fill,border,7))
+	_refresh_gpu_dialog()
 	if is_instance_valid(compute_home_status):
 		compute_home_status.text="ВЫЧИСЛЕНИЯ · "+("CUDA BETA" if cuda_chosen else "CPU STABLE")
 		compute_home_status.tooltip_text=_compute_availability()
@@ -1117,7 +1170,8 @@ func refresh_compute_mode() -> void:
 		var action := overlay.find_child("SettingsComputeMode",true,false) as Button
 		if is_instance_valid(summary): summary.text="CUDA Beta · выбрана" if cuda_chosen else "CPU Stable · выбран"
 		if is_instance_valid(detail):
-			detail.text=_compute_result_text() if cuda_available else _compute_availability()
+			detail.text=_compute_result_text() if cuda_available and not last_compute_result.is_empty() else _compute_availability()
+			detail.add_theme_color_override("font_color",_gpu_color())
 			detail.tooltip_text=detail.text
 			detail.mouse_filter=Control.MOUSE_FILTER_PASS
 		if is_instance_valid(action): action.disabled=locked
@@ -1146,6 +1200,7 @@ func select_cpu_mode() -> void:
 
 func show_cuda_mode() -> void:
 	if busy or _game_running(): return
+	_start_gpu_probe()
 	var existing := get_node_or_null("CudaComputeMode") as AcceptDialog
 	if is_instance_valid(existing):
 		existing.popup_centered()
@@ -1156,16 +1211,17 @@ func show_cuda_mode() -> void:
 	dialog.title="Режим вычислений"
 	dialog.ok_button_text="Закрыть"
 	var content := Control.new()
-	content.custom_minimum_size=Vector2(790,370)
+	content.custom_minimum_size=Vector2(790,406)
 	dialog.add_child(content)
 	label("ПРОИЗВОДИТЕЛЬНОСТЬ",Rect2(4,0,782,26),13,Color("f3ab7d"),true,content)
 	label("Выбери, где игра рассчитывает симуляцию",Rect2(4,26,782,35),23,WHITE,true,content)
-	var hardware := label("Адаптер отрисовки: "+_compute_adapter(),Rect2(4,64,782,24),14,MUTED,false,content)
+	var hardware := label("Видеокарта: "+str(_gpu_state()["name"]),Rect2(4,64,782,24),15,WHITE,true,content)
+	hardware.name="DetectedGPU"
 	hardware.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	hardware.tooltip_text=hardware.text+" · Вычислительная NVIDIA может быть другой (например, на ноутбуке)."
 	hardware.mouse_filter=Control.MOUSE_FILTER_PASS
 	var cpu_chosen := compute_mode=="cpu"
-	var cuda_available := OS.get_name()=="Windows" and U.valid(local) and _has_cuda_payload()
+	var cuda_available := _cuda_selectable()
 	var cpu_card := panel(Rect2(0,99,389,192),"141e1d","557763" if cpu_chosen else "34423e",content)
 	var gpu_card := panel(Rect2(401,99,389,192),"1b2017","91b85c" if not cpu_chosen else "424a35",content)
 	label("01 / STABLE",Rect2(14,9,355,23),12,GREEN,true,cpu_card)
@@ -1180,9 +1236,10 @@ func show_cuda_mode() -> void:
 	label("02 / BETA",Rect2(14,9,355,23),12,Color("b8da89"),true,gpu_card)
 	label("CUDA · Гибрид CPU/GPU",Rect2(14,33,355,32),21,WHITE,true,gpu_card)
 	label("Подходящие пакеты FACEIT / DM — на GPU.",Rect2(14,69,355,24),14,WHITE,false,gpu_card)
-	label("NVIDIA GTX 16 / RTX 20 и новее*.",Rect2(14,95,355,24),14,MUTED,false,gpu_card)
+	var gpu_badge:=label("",Rect2(14,95,355,24),14,GREEN,true,gpu_card)
+	gpu_badge.name="GPUCompatibility"
 	label("Эксперимент · возможен прирост скорости.",Rect2(14,119,355,23),14,Color("b8da89"),false,gpu_card)
-	var gpu_action := button("●  Выбран" if not cpu_chosen else ("Выбрать CUDA" if cuda_available else "Нет CUDA-пакета"),Rect2(14,151,361,31),func(): dialog.queue_free(); enable_cuda_mode(),false,gpu_card)
+	var gpu_action := button("●  Выбран" if not cpu_chosen else ("Выбрать CUDA" if cuda_available else "CUDA недоступна"),Rect2(14,151,361,31),func(): dialog.queue_free(); enable_cuda_mode(),false,gpu_card)
 	gpu_action.name="ChooseComputeCUDA"
 	gpu_action.disabled=not cpu_chosen or not cuda_available
 	gpu_action.add_theme_font_size_override("font_size",15)
@@ -1190,17 +1247,49 @@ func show_cuda_mode() -> void:
 	requirements.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	requirements.mouse_filter=Control.MOUSE_FILTER_PASS
 	requirements.tooltip_text=requirements.text
-	var available := label(_compute_availability(),Rect2(4,320,782,22),14,GREEN if cuda_available else Color("f3ab7d"),true,content)
+	var available := label(_compute_availability(),Rect2(4,320,782,22),14,_gpu_color(),true,content)
 	available.name="ComputePackageStatus"
-	label("Toolkit не нужен · при несовместимости — CPU · перед включением создаётся копия карьеры.",Rect2(4,342,782,23),13,MUTED,false,content)
+	label("Toolkit не нужен · при несовместимости — CPU · перед включением создаётся копия карьеры.",Rect2(4,376,782,23),13,MUTED,false,content)
+	var retry:=button("↻ Проверить видеокарты заново",Rect2(4,344,310,28),func(): gpu_probe_finished=-1; _start_gpu_probe(),false,content)
+	retry.name="RetryGPUProbe"
 	dialog.confirmed.connect(dialog.queue_free)
 	dialog.canceled.connect(dialog.queue_free)
 	add_child(dialog)
-	dialog.popup_centered(Vector2i(850,460))
+	dialog.popup_centered(Vector2i(850,496))
+	_refresh_gpu_dialog()
+
+func _refresh_gpu_dialog() -> void:
+	var dialog:=get_node_or_null("CudaComputeMode") as AcceptDialog
+	if not is_instance_valid(dialog): return
+	var info:=_gpu_state()
+	var state:=str(info["state"])
+	var color:=_gpu_color()
+	var hardware:=dialog.find_child("DetectedGPU",true,false) as Label
+	var badge_label:=dialog.find_child("GPUCompatibility",true,false) as Label
+	var available:=dialog.find_child("ComputePackageStatus",true,false) as Label
+	var action:=dialog.find_child("ChooseComputeCUDA",true,false) as Button
+	var retry:=dialog.find_child("RetryGPUProbe",true,false) as Button
+	if is_instance_valid(hardware):
+		hardware.text="Видеокарта: "+str(info["name"])
+		hardware.tooltip_text=hardware.text+" · "+str(info["reason"])
+		hardware.add_theme_color_override("font_color",color)
+	if is_instance_valid(badge_label):
+		badge_label.text="● Поддерживается" if state=="supported" else ("● Не поддерживается" if state=="unsupported" else ("● Проверяем…" if state=="pending" else "● Не подтверждено"))
+		badge_label.add_theme_color_override("font_color",color)
+	if is_instance_valid(available):
+		available.text=_compute_availability()
+		available.add_theme_color_override("font_color",color)
+		available.tooltip_text=available.text
+		available.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		available.mouse_filter=Control.MOUSE_FILTER_PASS
+	if is_instance_valid(action):
+		action.disabled=compute_mode=="cuda" or not _cuda_selectable()
+		action.text="● Выбран" if compute_mode=="cuda" else ("Выбрать CUDA" if _cuda_selectable() else ("Проверяем…" if state=="pending" else "CUDA недоступна"))
+	if is_instance_valid(retry): retry.disabled=gpu_probe_pid>0 or OS.get_name()!="Windows"
 
 func enable_cuda_mode() -> void:
 	if busy or _game_running() or compute_mode=="cuda": return
-	if OS.get_name()!="Windows" or not _has_cuda_payload():
+	if not _cuda_selectable():
 		status.text="CUDA недоступна · режим не изменён"
 		details.text=_compute_availability()
 		refresh()
@@ -1607,6 +1696,8 @@ func native_patch_range(job: Dictionary, url: String, total: int) -> bool:
 	return good
 
 func _exit_tree() -> void:
+	if gpu_probe_pid>0 and OS.is_process_running(gpu_probe_pid): OS.kill(gpu_probe_pid)
+	if not gpu_probe_path.is_empty(): DirAccess.remove_absolute(gpu_probe_path)
 	if launch_worker!=null and launch_worker.is_started(): launch_worker.wait_to_finish()
 	if migration_worker!=null and migration_worker.is_started(): migration_worker.wait_to_finish()
 	if disk_worker!=null and disk_worker.is_started(): disk_worker.wait_to_finish()
@@ -2542,6 +2633,7 @@ func smooth_progress(target: float, delta: float) -> void:
 		if target-progress.value<0.05: progress.value=target
 
 func _process(_delta: float) -> void:
+	_poll_gpu_probe()
 	poll_playtime()
 	poll_career_rank()
 	if not is_instance_valid(transfer_hint): return
