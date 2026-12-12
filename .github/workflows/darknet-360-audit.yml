@@ -68,7 +68,8 @@ jobs:
           godot --version | tee test-output/engine.log
           timeout 90s godot --headless --main-pack "$PWD/test-output/NextRound.pck" --max-fps 60 --quit-after 300 2>&1 | tee test-output/startup.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' test-output/startup.log; then exit 1; fi
-          grep -F 'NEXT ROUND BUILD' test-output/startup.log
+          grep -E '^(FTL|NEXT ROUND) BUILD:' test-output/startup.log
+          grep -F 'MENU READY:' test-output/startup.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
