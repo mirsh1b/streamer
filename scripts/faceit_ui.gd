@@ -53,8 +53,29 @@ const BUSY_PRESENCE := ["IN TOURNAMENT","PREPARING FOR TOURNAMENT","TEAM MATCH D
 static var _activity_icons: Dictionary = {}
 
 # The activity strip is built once. Clock ticks only update values and bars.
-static func update_online_label(ui, label: Label) -> void:
-	var population := Rules.online_snapshot(ui.career)
+# Presentation-only cache: never used for match admission or NPC decisions.
+const ONLINE_REFRESH_MS := 1000
+
+static func _online_cache(ui) -> Dictionary:
+	var cache: Dictionary=ui.get_meta("faceit_online_ui_cache",{})
+	if not is_same(cache.get("career"),ui.career) or cache.get("account","")!=Accounts.active_id(ui.career):
+		return {}
+	return cache
+
+static func _remember_online(ui,population: Dictionary) -> void:
+	ui.set_meta("faceit_online_ui_cache",{"career":ui.career,"account":Accounts.active_id(ui.career),"at":Time.get_ticks_msec(),"population":population})
+
+static func update_online_label(ui, label: Label, supplied: Dictionary={}) -> void:
+	var population:=supplied
+	if population.is_empty():
+		var cache:=_online_cache(ui)
+		population=cache.get("population",{})
+		if population.is_empty() or Time.get_ticks_msec()-int(cache.get("at",0))>=ONLINE_REFRESH_MS:
+			if bool(ui.get_meta("faceit_online_sampling",false)):
+				if population.is_empty(): return
+			else:
+				population=Rules.online_snapshot(ui.career)
+				_remember_online(ui,population)
 	var online_caption := str(population["online"])
 	if label.text!=online_caption: label.text=online_caption
 	var frame: Node = label
@@ -246,11 +267,36 @@ static func _queue_activity(ui,card: Control) -> void:
 		column.add_child(share)
 	update_online_label(ui,online)
 
-static func refresh_online(ui) -> void:
+static func refresh_online(ui,cooperative: bool=false) -> void:
 	if not is_instance_valid(ui.page_container): return
 	var label := ui.page_container.find_child("FaceitOnlineCount",true,false) as Label
-	if is_instance_valid(label) and not label.is_queued_for_deletion():
+	if not is_instance_valid(label) or label.is_queued_for_deletion(): return
+	var cache:=_online_cache(ui)
+	var sampled_at:=int(cache.get("at",-1))
+	if not cache.is_empty() and Time.get_ticks_msec()-sampled_at<ONLINE_REFRESH_MS:
+		if int(label.get_meta("online_sample",-2))!=sampled_at:
+			update_online_label(ui,label,cache["population"])
+			label.set_meta("online_sample",sampled_at)
+		return
+	if bool(ui.get_meta("faceit_online_sampling",false)): return
+	if not cooperative:
 		update_online_label(ui,label)
+		label.set_meta("online_sample",int(_online_cache(ui).get("at",-1)))
+		return
+	# Awaited inside the owning clock step, not an overlapping simulation task.
+	var source: Dictionary=ui.career
+	var account:=Accounts.active_id(source)
+	ui.set_meta("faceit_online_sampling",true)
+	var population: Dictionary=await Rules.online_snapshot(source,ui.get_tree())
+	if not is_instance_valid(ui): return
+	ui.remove_meta("faceit_online_sampling")
+	if not is_same(source,ui.career) or account!=Accounts.active_id(ui.career): return
+	_remember_online(ui,population)
+	if ui.active_page!="FACEIT" or not is_instance_valid(ui.page_container): return
+	label=ui.page_container.find_child("FaceitOnlineCount",true,false) as Label
+	if is_instance_valid(label) and not label.is_queued_for_deletion():
+		update_online_label(ui,label,population)
+		label.set_meta("online_sample",int(_online_cache(ui).get("at",-1)))
 
 static func party(ui, card: Control) -> void:
 	var spacious := MatchmakingDesign.roomy(ui)

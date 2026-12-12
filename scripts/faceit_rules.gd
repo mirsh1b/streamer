@@ -1894,7 +1894,7 @@ static func available(career: Dictionary, id: String, day: int, minute: int) -> 
 
 # Count actual people, never account aliases or a generated display number.
 # Ready-to-play and in-session are separate, non-overlapping populations.
-static func online_snapshot(career: Dictionary) -> Dictionary:
+static func online_snapshot(career: Dictionary, tree: SceneTree = null) -> Dictionary:
 	var available := 0
 	var in_match := 0
 	var accepting := 0
@@ -1915,7 +1915,11 @@ static func online_snapshot(career: Dictionary) -> Dictionary:
 		for raw in human.get("party",[]):
 			party[Accounts.owner_id(str(raw))]=true
 	var seen := {}
+	var slice_started:=Time.get_ticks_usec()
 	for p in career.get("faceit_players",[]):
+		if tree!=null and Time.get_ticks_usec()-slice_started>=4000:
+			await tree.process_frame
+			slice_started=Time.get_ticks_usec()
 		var id := Accounts.owner_id(str(p.get("id","")))
 		if id.is_empty() or id=="you" or seen.has(id) or bool(p.get("faceit_no_account",false)) or p.has("retired_day") or bool(p.get("retired",false)) or career.get("npc_generations",{}).get("retired",{}).has(id): continue
 		seen[id]=true

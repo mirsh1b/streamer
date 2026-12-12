@@ -5575,8 +5575,8 @@ func _advance_clock(minutes: int, occupied: bool = false, extra_excluded: Array 
 	if smooth and _clock_input_recent():
 		await get_tree().process_frame
 	Aim.expire(career)
-	# _refresh_clock below already refreshes the population snapshot.
-	_refresh_queue_count(not refresh_clock)
+	# Queue labels are cheap; the full population scan is budgeted separately.
+	_refresh_queue_count(false)
 	FaceitRules.process_dm_offer(career)
 	if not occupied and not match_busy and not activity_busy and not planner_running and not room_open and npc_party_host.is_empty():
 		FaceitRules.process_reciprocal_invite(career,party_ids)
@@ -5587,6 +5587,8 @@ func _advance_clock(minutes: int, occupied: bool = false, extra_excluded: Array 
 	LinkGroups.tick(career,func(id: String) -> String: return str(load("res://scripts/link_private_inbox.gd").presence(career,id)))
 	if not match_busy:
 		_prune_guest_party()
+	if active_page=="FACEIT":
+		await FaceitUI.refresh_online(self,true)
 	if refresh_clock:
 		_refresh_clock()
 	if active_page=="CYBERSHOKE" and activity_name!="END DAY / SLEEP":
@@ -5888,17 +5890,19 @@ func _sample_runtime_memory() -> void:
 		entries+=int(metric.get("entries",0))
 	memory_watch.observe(career,SaveManager.active_slot,active_page,bytes,entries,Chronicle.cache_metrics())
 
-func _periodic_checkpoint() -> void:
+func _periodic_checkpoint() -> bool:
 	if not startup_complete or career.is_empty() or closing_career or close_requested:
-		return
+		return false
 	_sample_runtime_memory()
 	var now := Time.get_ticks_msec()
 	if now < next_autosave_ms and not SaveManager.retry_due():
-		return
+		return false
 	if SaveManager.queue_autosave(career):
 		next_autosave_ms = now + AUTOSAVE_INTERVAL_MS
 		if is_instance_valid(browser_shell):
 			browser_shell.flush_memory()
+		return true
+	return false
 
 
 func _exit_tree() -> void:
@@ -6132,7 +6136,8 @@ func _process(delta: float) -> void:
 			# Re-enter the shared OS-close path only once the active work settled.
 			get_node("/root/Soundtrack").call("request_quit")
 			return
-		_periodic_checkpoint()
+		# Snapshot creation and a full page rebuild must not share a frame.
+		if _periodic_checkpoint(): return
 	if match_busy or activity_busy or planner_running or clock_step_active or is_instance_valid(role_choice_window):
 		return
 	# Freeze the game clock while selecting rest; cancel leaves its prior running state intact.
@@ -6212,7 +6217,13 @@ func _live_page_interval() -> int:
 func _live_page_stamp() -> int:
 	return (int(career.get("day",1))-1)*1440+int(career.get("calendar",{}).get("minute",0))
 
+func _personal_stats_revision() -> int:
+	# World matches do not change the active account's personal statistics.
+	return hash([FaceitAccounts.active_id(career),career.get("elo"),career.get("peak_elo"),career.get("matches"),career.get("wins"),career.get("losses"),career.get("streak"),career.get("stats_totals",{}),career.get("map_stats",{}),career.get("match_archive",[]).size()])
+
 func _live_page_rendered() -> void:
+	if active_page=="STATS": set_meta("personal_stats_ui_revision",_personal_stats_revision())
+	last_live_refresh=Time.get_ticks_msec()
 	var interval := _live_page_interval()
 	live_page_bucket = floori(float(_live_page_stamp())/float(maxi(1,interval)))
 	live_page_day = int(career.get("day",1))
@@ -6220,12 +6231,13 @@ func _live_page_rendered() -> void:
 	clock_refresh_due = false
 
 func _mark_live_page_refresh() -> void:
+	if active_page=="STATS" and int(get_meta("personal_stats_ui_revision",-1))==_personal_stats_revision(): return
 	var interval := _live_page_interval()
 	if interval<=0: return
 	var bucket := floori(float(_live_page_stamp())/float(interval))
 	var day := int(career.get("day",1))
 	var serial := int(career.get("profile_match_archive",{}).get("serial",0))
-	var match_sensitive := active_page in ["LADDER","FACEIT_MONTHLY","FACEIT_SEASON","STATS","FACEIT","PRO_STATS"]
+	var match_sensitive := active_page in ["LADDER","FACEIT_MONTHLY","FACEIT_SEASON","FACEIT","PRO_STATS"] or active_page=="STATS"
 	# Profile cards are rebuilt at their existing 15-minute boundary, not
 	# on unrelated world matches. Navigation still renders current data.
 	# Rankings refresh after a settlement immediately, plus an hourly fallback
@@ -6251,7 +6263,7 @@ func _flush_live_page_refresh() -> bool:
 	var now := Time.get_ticks_msec()
 	# Heavy profile and training pages may contain a full archive or many
 	# controls. Coalesce successive settlements; live match cadence is unchanged.
-	var minimum := 250 if active_page=="LIVE" else (1500 if active_page in ["PROFILE","TRAINING","PRO_STATS"] else LIVE_PAGE_MIN_MS)
+	var minimum := 250 if active_page=="LIVE" else (1500 if active_page in ["PROFILE","TRAINING","PRO_STATS","LADDER","FACEIT_MONTHLY","FACEIT_SEASON","SCENE","CLUBS","TOURNAMENTS","CYBERSHOKE"] else LIVE_PAGE_MIN_MS)
 	if now<clock_refresh_not_before or now-last_live_refresh<minimum: return false
 	# While a popup or active reading interaction protects the page, do not
 	# scan the entire control tree every rendered frame. The pending refresh
