@@ -488,8 +488,12 @@ jobs:
           $bin = Join-Path $env:MINGW_ROOT 'ucrt64/bin'
           # Remove repeated PATH components left by the runner/toolchain setup.
           $env:PATH = ((@($bin) + @($env:PATH -split ';' | Where-Object { $_ })) | Select-Object -Unique) -join ';'
-          python tools/build_native_payload.py --godot $godot --platform Windows --cxx (Join-Path $bin 'g++.exe') --output .godot/native_cpu_cache
-          if ($LASTEXITCODE -ne 0) { throw 'Windows native payload build failed' }
+          # Preserve compiler diagnostics even if the build fails before Godot import.
+          $ErrorActionPreference = 'Continue'
+          python tools/build_native_payload.py --godot $godot --platform Windows --cxx (Join-Path $bin 'g++.exe') --output .godot/native_cpu_cache 2>&1 | Tee-Object -FilePath "$logs/native-cpu.log"
+          $cpuExit = $LASTEXITCODE
+          $ErrorActionPreference = 'Stop'
+          if ($cpuExit -ne 0) { throw "Windows native payload build failed ($cpuExit)" }
           Remove-Item Env:CMAKE_GENERATOR_PLATFORM -ErrorAction SilentlyContinue
           Remove-Item Env:CMAKE_GENERATOR_TOOLSET -ErrorAction SilentlyContinue
           # Reassert the pinned toolchain after UCRT64 setup; do not let an
@@ -503,8 +507,11 @@ jobs:
           $env:NVCC_PREPEND_FLAGS = '--use-local-env'
           & $nvcc --version
           if ($LASTEXITCODE -ne 0) { throw 'Pinned CUDA compiler failed' }
-          & (Join-Path $bin 'python.exe') tools/package_native_runtime.py --godot $godot --cpu-payload .godot/native_cpu_cache --output generated/native_runtime --cache .godot/native_cuda_cache --require-cuda
-          if ($LASTEXITCODE -ne 0) { throw 'Native runtime packaging failed' }
+          $ErrorActionPreference = 'Continue'
+          & (Join-Path $bin 'python.exe') tools/package_native_runtime.py --godot $godot --cpu-payload .godot/native_cpu_cache --output generated/native_runtime --cache .godot/native_cuda_cache --require-cuda 2>&1 | Tee-Object -FilePath "$logs/native-cuda.log"
+          $cudaExit = $LASTEXITCODE
+          $ErrorActionPreference = 'Stop'
+          if ($cudaExit -ne 0) { throw "Native runtime packaging failed ($cudaExit)" }
           "Native payload: $([Math]::Round($phase.Elapsed.TotalSeconds,2)) s" | Out-File $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
           $phase.Restart()
 

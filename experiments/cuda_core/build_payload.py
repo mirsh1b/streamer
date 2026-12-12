@@ -5,8 +5,10 @@ game simulation, or tests. Does not overwrite an existing payload directory.
 import argparse
 import hashlib
 import json
+import os
 import platform
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -21,6 +23,35 @@ from generate_combat import generate as generate_device
 
 def sha(data):
     return hashlib.sha256(data).hexdigest()
+
+def cmake_environment(target):
+    """Reuse an initialized MSVC x64 shell; never run vcvars twice via nvcc."""
+    env = os.environ.copy()
+    if target != "Windows":
+        return env
+    host = env.get("CUDAHOSTCXX", "").strip('"') or shutil.which("cl.exe", path=env.get("PATH"))
+    initialized = (host and Path(host).is_file()
+                   and env.get("VSCMD_ARG_TGT_ARCH", "").lower() in ("x64", "amd64")
+                   and env.get("INCLUDE") and env.get("LIB"))
+    if initialized:
+        env["CUDAHOSTCXX"] = str(Path(host).resolve())
+        flags = env.get("NVCC_PREPEND_FLAGS", "").strip()
+        if "--use-local-env" not in flags.split():
+            env["NVCC_PREPEND_FLAGS"] = (flags + " --use-local-env").strip()
+        entries = []
+        seen = set()
+        for entry in env.get("PATH", "").split(os.pathsep):
+            if not entry:
+                continue
+            key = os.path.normcase(os.path.normpath(entry.strip('"')))
+            if key not in seen:
+                seen.add(key)
+                entries.append(entry)
+        env["PATH"] = os.pathsep.join(entries)
+        print("CUDA compiler: initialized MSVC x64; reusing local environment "
+              f"(PATH length {len(env['PATH'])})", flush=True)
+    return env
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -71,11 +102,12 @@ def main():
         if not (tmp / "gdextension_interface.h").is_file():
             raise SystemExit("Godot did not generate the required header")
         build = tmp / "build"
+        env = cmake_environment(target)
         subprocess.run(["cmake", "-S", str(HERE), "-B", str(build),
                         "-DCMAKE_BUILD_TYPE=Release",
                         f"-DCMAKE_CUDA_ARCHITECTURES={args.arch}",
                         f"-DNR_GODOT_ABI_INCLUDE_DIR={tmp}",
-                        f"-DNR_CUDA_QUALIFIED={'ON' if args.qualified else 'OFF'}"], check=True)
+                        f"-DNR_CUDA_QUALIFIED={'ON' if args.qualified else 'OFF'}"], check=True, env=env)
         compiler_files = list(build.glob("CMakeFiles/*/CMakeCUDACompiler.cmake"))
         versions = set()
         for config in compiler_files:
@@ -85,7 +117,7 @@ def main():
         if len(versions) != 1:
             raise SystemExit("Cannot determine the actual CUDA compiler/driver version")
         min_driver = versions.pop()
-        subprocess.run(["cmake", "--build", str(build), "--target", "nr_round", "--config", "Release"], check=True)
+        subprocess.run(["cmake", "--build", str(build), "--target", "nr_round", "--config", "Release"], check=True, env=env)
         name = "nr_round.dll" if target == "Windows" else "nr_round.so"
         matches = list(build.rglob(name))
         if len(matches) != 1:
