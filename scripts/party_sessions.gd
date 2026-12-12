@@ -131,36 +131,66 @@ static func tick(c: Dictionary,party: Array) -> void:
 		plan["notified"] = true
 	var breaks: Dictionary = session["breaks"]
 	for id in breaks.keys():
-		if not id in party or not eligible(c,str(id)): breaks.erase(id)
+		if not id in party: breaks.erase(id)
 	for raw in party:
 		var id := str(raw)
-		if not eligible(c,id): continue
 		var status := Rules.presence(c,id,party)
-		if status=="ON BREAK":
-			breaks[id] = int(Activity.ledger(Accounts.owner(c,id))["until"])
+		var pause := Rules.party_break(c,id,status)
+		if not pause.is_empty():
+			var until := int(pause["until"])
+			if not breaks.has(id) and pause["reason"]!="REST":
+				var ru := "Отойду поесть." if pause["reason"]=="MEAL" else "Ненадолго отойду по делам."
+				var en := "Grabbing some food." if pause["reason"]=="MEAL" else "Need to step away briefly."
+				Series.say(c,id,ru+" Вернусь примерно в "+time_text(until)+".",en+" Back around "+time_text(until)+".","BUSY")
+			breaks[id] = until
 		elif breaks.has(id):
 			if now<=int(breaks[id])+120 and status in ["PARTY","ONLINE",Queue.STATUS] and Rules.party_reason(c,id).is_empty():
 				Series.say(c,id,"Я вернулся с перерыва. Готов к следующей катке!","Back from my break. Ready for the next game!")
 			breaks.erase(id)
 
+static func break_caption(c: Dictionary,id: String,ru: bool) -> String:
+	var pause := Rules.party_break(c,id,Rules.presence(c,id))
+	if pause.is_empty(): return ""
+	return Rules.party_absence_label(str(pause["reason"]),ru)+(" · около " if ru else " · around ")+time_text(int(pause["until"]))
+
 static func break_wait_possible(c: Dictionary,party: Array) -> bool:
 	var has_break := false
 	for raw in party:
-		var status := Rules.presence(c,str(raw),party)
-		if not status in ["ON BREAK","ONLINE","PARTY",Queue.STATUS]: return false
-		has_break = has_break or status=="ON BREAK"
+		var id := str(raw)
+		var status := Rules.presence(c,id,party)
+		if not Rules.party_break(c,id,status).is_empty():
+			has_break = true
+		elif not status in ["ONLINE","PARTY",Queue.STATUS]:
+			return false
 	return has_break
+
+static func refresh_wait_ui(ui) -> void:
+	ui.clock_refresh_due=true
+	ui.clock_refresh_not_before=Time.get_ticks_msec()+20
 
 static func wait_for_break(ui) -> void:
 	if ui.match_busy or ui.activity_busy or ui.room_open or ui.planner_running or ui.clock_running or not break_wait_possible(ui.career,ui.party_ids): return
 	ui.set_meta("party_waiting",ui.party_ids.duplicate())
 	ui._toggle_clock()
+	if not ui.clock_running: ui.remove_meta("party_waiting")
+	refresh_wait_ui(ui)
+
+static func cancel_wait(ui) -> void:
+	if not ui.has_meta("party_waiting"): return
+	ui._pause_clock(true,true)
+	refresh_wait_ui(ui)
 
 static func finish_wait(ui) -> void:
 	if not ui.has_meta("party_waiting"): return
-	if not ui.clock_running or ui.get_meta("party_waiting")!=ui.party_ids or not break_wait_possible(ui.career,ui.party_ids):
+	var same: bool = ui.get_meta("party_waiting")==ui.party_ids
+	if not ui.clock_running or not same or not break_wait_possible(ui.career,ui.party_ids):
+		var ready: bool = same and not ui.party_ids.is_empty()
+		for raw in ui.party_ids:
+			if Rules.presence(ui.career,str(raw),ui.party_ids) not in ["ONLINE","PARTY",Queue.STATUS]: ready=false
 		ui.remove_meta("party_waiting")
 		if ui.clock_running: ui._pause_clock()
+		if ready: ui.social_notice=Portal.words(ui,"All teammates are back. Ready to search.","Все напарники вернулись. Можно искать матч.")
+		refresh_wait_ui(ui)
 
 static func save_stack(c: Dictionary,title: String,members: Array) -> bool:
 	var name := title.strip_edges()
@@ -779,8 +809,12 @@ static func build(ui,parent: Control) -> void:
 		var member := World.profile(ui.career,member_id)
 		var member_button: Button=ui._profile_button(member_id,str(member.get("faceit_name",member.get("name",member_id))),30,100)
 		roster.add_child(member_button)
+		var pause := break_caption(ui.career,member_id,ui.ui_language=="ru")
+		if not pause.is_empty(): Portal.line(ui,roster,pause,12,HUB_GOLD,true)
 	if ui.party_ids.is_empty():
 		Portal.line(ui,roster,Portal.words(ui,"Solo · four free slots","Соло · четыре свободных места"),12,HUB_MUTED)
+	elif ui.has_meta("party_waiting"):
+		_hub_action(ui,roster,Portal.words(ui,"Stop waiting","Прекратить ожидание"),cancel_wait.bind(ui),HUB_GOLD,ui.match_busy or ui.activity_busy)
 	elif break_wait_possible(ui.career,ui.party_ids):
 		_hub_action(ui,roster,Portal.words(ui,"Wait for teammates","Дождаться напарников"),wait_for_break.bind(ui),HUB_MINT,busy)
 	if not ui.social_notice.is_empty():

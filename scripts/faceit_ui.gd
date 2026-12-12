@@ -358,10 +358,14 @@ static func party(ui, card: Control) -> void:
 			level_row.add_child(elo)
 			if id!="you":
 				var status:=Rules.public_presence(ui.career,id,Rules.presence(ui.career,id,ui.party_ids))
-				var status_label: Label=ui._label(ui._t(status),13,presence_color(status),false)
-				status_label.tooltip_text=presence_text(ui,id,status)
-				status_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-				status_label.clip_text=true
+				var pause := Sessions.break_caption(ui.career,id,ui.ui_language=="ru")
+				var status_label: Label=ui._label(ui._t(status) if pause.is_empty() else pause,13,presence_color(status) if pause.is_empty() else Portal.ORANGE,false)
+				status_label.tooltip_text=presence_text(ui,id,status) if pause.is_empty() else pause
+				if not pause.is_empty():
+					status_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+				else:
+					status_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+					status_label.clip_text=true
 				status_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 				content.add_child(status_label)
 				var series_text:=Sessions.Series.summary(state.get("party_sessions",{}),id,ui.ui_language)
@@ -403,8 +407,10 @@ static func party(ui, card: Control) -> void:
 				var remove: Button=Portal.orange_button(ui,Portal.words(ui,"REMOVE UNAVAILABLE SLOT","ОСВОБОДИТЬ СЛОТ"),Callable(ui,"_toggle_party").bind(false,id),false)
 				remove.disabled=ui.match_busy or ui.activity_busy
 				content.add_child(remove)
-	if Sessions.break_wait_possible(ui.career,ui.party_ids):
-		Sessions.button(ui,card,"Дождаться напарников",Sessions.wait_for_break.bind(ui),ui.match_busy or ui.activity_busy or ui.room_open or ui.planner_running or ui.clock_running)
+	if ui.has_meta("party_waiting"):
+		Sessions.button(ui,card,Portal.words(ui,"Stop waiting","Прекратить ожидание"),Sessions.cancel_wait.bind(ui),ui.match_busy or ui.activity_busy)
+	elif Sessions.break_wait_possible(ui.career,ui.party_ids):
+		Sessions.button(ui,card,Portal.words(ui,"Wait for teammates","Дождаться напарников"),Sessions.wait_for_break.bind(ui),ui.match_busy or ui.activity_busy or ui.room_open or ui.planner_running or ui.clock_running or npc_led)
 	var friends: Array = sorted_friends(state)
 	var contract: Dictionary=ui.career.get("darknet_service",{}).get("active",{})
 	var paid_partner:=str(contract.get("helper_account",""))
@@ -443,7 +449,9 @@ static func party(ui, card: Control) -> void:
 	row.add_child(invitations)
 	Sessions.button(ui,row,"Напарники и стаки",ui._set_social_tab.bind("PARTNERS"),ui.match_busy or ui.activity_busy)
 	if not ui.social_notice.is_empty():
-		card.add_child(ui._label(ui.social_notice, 15 if spacious else 12, MUTED, false))
+		var notice: Label=ui._label(ui.social_notice,15 if spacious else 12,Portal.ORANGE,false)
+		notice.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		card.add_child(notice)
 
 static func season_summary(ui, card: Control) -> void:
 	var s := Rules.sync_season(ui.career)

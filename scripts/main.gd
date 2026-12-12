@@ -1483,7 +1483,7 @@ func _build_faceit_queue(parent: Control) -> void:
 	find_match_button.disabled = queue_cancel_pending or activity_busy or (match_busy and not searching) or (not match_busy and not reason.is_empty())
 	if not match_busy and PartySessions.break_wait_possible(career,party_ids):
 		find_match_button.disabled = true
-		if queue_reason.is_empty(): queue_reason = _t("Your party members are on a break.")
+		if queue_reason.is_empty(): queue_reason = FaceitPortal.words(self,"A teammate is away. Wait or remove the unavailable slot.","Напарник отошёл. Дождись его или убери из группы.")
 	if not match_busy and not activity_busy and queue_reason.is_empty():
 		var party_reason:=FaceitRules.queue_party_reason(career,party_ids)
 		if not party_reason.is_empty(): queue_reason=_t(party_reason)
@@ -5458,18 +5458,30 @@ func _refresh_sleep_progress_ui() -> void:
 
 
 func _prune_guest_party() -> void:
+	var previous := party_ids.duplicate()
+	var old_breaks: Dictionary = FaceitRules.social(career).get("party_sessions",{}).get("breaks",{}).duplicate() if FaceitAccounts.signed_in(career) else {}
 	PartySessions.tick(career,party_ids)
+	var departures := PackedStringArray()
+	for raw in previous:
+		if not raw in party_ids:
+			var person := FaceitWorld.profile(career,str(raw))
+			var status := FaceitRules.presence(career,str(raw))
+			var reason := FaceitRules.party_departure_label(career,str(raw),status,ui_language=="ru") if status not in ["ONLINE","PARTY","ON BREAK",SharedQueue.STATUS] else FaceitPortal.words(self,"Agreed session ended","Договорённая серия закончилась")
+			departures.append(str(person.get("name",raw))+" · "+reason)
 	for member in party_ids.duplicate():
 		var id := str(member)
 		var reservation := NPCActivity.commitment_for(career,id,int(career["day"]),int(Calendar.state(career)["minute"]))
 		var status := FaceitRules.presence(career,id)
-		if not reservation.is_empty() or status in ["RETIRED","BANNED","SLEEPING","AT SCHOOL","AT WORK","TEAM PRACTICE","TRAINING","STREAMING","RECOVERING","OFFLINE","DEATHMATCH","AIM DUEL"] or (not npc_party_host.is_empty() and not status in ["ONLINE","PARTY",SharedQueue.STATUS,"ON BREAK"]):
+		if reservation.is_empty() and not FaceitRules.party_break(career,id,status).is_empty(): continue
+		if not reservation.is_empty() or status in ["RETIRED","BANNED","SLEEPING","AT SCHOOL","AT WORK","TEAM PRACTICE","TRAINING","STREAMING","RECOVERING","OFFLINE","DEATHMATCH","AIM DUEL","INJURED"] or (not npc_party_host.is_empty() and not status in ["ONLINE","PARTY",SharedQueue.STATUS,"ON BREAK"]):
 			party_ids.erase(id)
 			FaceitRules.social(career)["requeue_until"].erase(id)
 			var person := FaceitWorld.profile(career,id)
-			social_notice = "%s · %s" % [str(person.get("name",id)),_t(status)]
+			departures.append("%s · %s" % [str(person.get("name",id)),FaceitRules.party_departure_label(career,id,status,ui_language=="ru")])
 		elif not FaceitRules.is_friend(career,id) and not FaceitRules.party_reason(career,id).is_empty():
 			party_ids.erase(id)
+			var person := FaceitWorld.profile(career,id)
+			departures.append("%s · %s" % [str(person.get("name",id)),FaceitPortal.words(self,"Party agreement ended","Договорённость о пати закончилась")])
 
 	if not npc_party_host.is_empty() and party_ids!=npc_party_host.get("members",[]):
 		# An actual departure may leave a playable duo. Never adopt an
@@ -5487,6 +5499,12 @@ func _prune_guest_party() -> void:
 			npc_party_host["target"]=party_ids.size()+1
 			npc_party_host.erase("recruit_until")
 			_npc_party_event(str(npc_party_host["leader"]),"Состав изменился. Продолжим оставшейся группой.")
+	if not departures.is_empty():
+		social_notice=FaceitPortal.words(self,"Left the party: ","Покинули пати: ")+"; ".join(departures)
+	var new_breaks: Dictionary = FaceitRules.social(career).get("party_sessions",{}).get("breaks",{}) if FaceitAccounts.signed_in(career) else {}
+	if previous!=party_ids or old_breaks!=new_breaks:
+		if active_page=="FACEIT" or (active_page=="SOCIAL" and social_tab=="PARTNERS"):
+			PartySessions.refresh_wait_ui(self)
 	PartySessions.finish_wait(self)
 
 

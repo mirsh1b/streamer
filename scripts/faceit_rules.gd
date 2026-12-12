@@ -748,6 +748,76 @@ static func presence(c: Dictionary, id: String, party: Array = [], live: Variant
 # Account-facing status projection. Keep the actual person schedule and
 # admission rules in presence(); hiding the reason must never allow an
 # unavailable person to queue. Exact match and queue slots are observable.
+# Party-only explanation. Never expose a person's private routine to the public
+# profile or change eligibility in the shared ranked queue.
+static func _party_offline_window(c: Dictionary,id: String) -> Dictionary:
+	var p := Accounts.owner(c,id)
+	if p.is_empty(): return {}
+	var day := int(c.get("day",1))
+	var minute := int(c.get("calendar",{}).get("minute",queue_hour(c)*60))
+	if Activity.Athlete.is_athlete(p): return {}
+	if Activity.personal_day_off(p,day): return {"reason":"DAY OFF"}
+	if Activity.LifePhase.event_busy(p,day,minute): return {"reason":"PERSONAL"}
+	if Activity._personal_errand(p,day,minute):
+		var span := Activity.errand_window(p,day)
+		var end := span.y if minute>=span.x and minute<span.y else Activity.errand_window(p,day-1).y-1440
+		return {"reason":"ERRAND","end":end}
+	for evening in [false,true]:
+		var meal := Activity.meal_window(p,day,evening)
+		if minute>=meal.x and minute<meal.y: return {"reason":"MEAL","end":meal.y}
+	if not Activity.scheduled_at(p,day,minute): return {"reason":"SCHEDULE"}
+	return {}
+
+# A short absence keeps the existing party seat, not a match reservation.
+# Forecast only an actual known boundary; never invent a return for sleep,
+# work, injuries, long errands, or an unknown offline state.
+static func party_break(c: Dictionary,id: String,status: String) -> Dictionary:
+	var day := int(c.get("day",1))
+	var minute := int(c.get("calendar",{}).get("minute",queue_hour(c)*60))
+	var now := SharedQueue.stamp(day,minute)
+	if status=="ON BREAK":
+		var until := int(Activity.ledger(Accounts.owner(c,id)).get("until",0))
+		return {"reason":"REST","until":until} if until>now else {}
+	if status!="OFFLINE" or not party_reason(c,id).is_empty(): return {}
+	var absence := _party_offline_window(c,id)
+	var end := int(absence.get("end",-1))
+	if end<=minute or end-minute>30 or end>=1440: return {}
+	if not Activity.can_account(c,id,day,end): return {}
+	return {"reason":str(absence["reason"]),"until":SharedQueue.stamp(day,end)}
+
+static func party_absence_label(reason: String,ru: bool) -> String:
+	match reason:
+		"MEAL": return "Ушёл поесть" if ru else "Meal break"
+		"ERRAND": return "Ненадолго по делам" if ru else "Personal errand"
+		"REST": return "Перерыв после игры" if ru else "Match break"
+		"DAY OFF": return "Сегодня отдыхает" if ru else "Day off"
+		"PERSONAL": return "Личные дела" if ru else "Personal plans"
+		"SCHEDULE": return "Закончил игровую сессию" if ru else "Gaming session ended"
+		_: return "Отошёл" if ru else "Away"
+
+static func party_departure_label(c: Dictionary,id: String,status: String,ru: bool) -> String:
+	if status=="OFFLINE": return party_absence_label(str(_party_offline_window(c,id).get("reason","")),ru)
+	var labels := {
+		"SLEEPING":["Пошёл спать","Went to sleep"],
+		"AT SCHOOL":["Учёба","School"],
+		"AT WORK":["Работа","Work"],
+		"TEAM PRACTICE":["Командная тренировка","Team practice"],
+		"TRAINING":["Личная тренировка","Training"],
+		"STREAMING":["Начал стрим","Started streaming"],
+		"RECOVERING":["Нужно восстановиться","Needs recovery"],
+		"DEATHMATCH":["Играет Deathmatch","Playing Deathmatch"],
+		"AIM DUEL":["Ушёл на AIM","Playing AIM"],
+		"INJURED":["Травма","Injury"],
+		"BANNED":["Блокировка FACEIT","FACEIT suspension"],
+		"RETIRED":["Недоступен","Unavailable"],
+		"IN TOURNAMENT":["Турнир","Tournament"],
+		"TEAM MATCH DAY":["Командный матч","Team match"],
+		"PREPARING FOR TOURNAMENT":["Подготовка к турниру","Tournament preparation"],
+		"IN MATCH":["Уже в матче","Already in a match"]
+	}
+	var row: Array = labels.get(status,["Больше не может продолжать","No longer available"])
+	return str(row[0 if ru else 1])
+
 static func public_presence(c: Dictionary,id: String,status: String) -> String:
 	if id=="you": return status
 	if status=="IN MATCH":

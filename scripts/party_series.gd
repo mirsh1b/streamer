@@ -52,8 +52,13 @@ static func tick(c: Dictionary,s: Dictionary,party: Array) -> void:
 			say(c,id,"У меня закончилось свободное время. Продолжим в другой раз.","I'm out of free time. Let's continue another time.","BUSY")
 		else:
 			var status := Rules.presence(c,str(id),party)
+			# An agreed series survives a short real-life break, but its original
+			# end time and match count still apply.
+			if not Rules.party_break(c,str(id),status).is_empty(): continue
 			var reason: Array = {"AT SCHOOL":["Мне пора на учёбу.","I have to go to school."],"AT WORK":["Мне пора на работу.","I have to go to work."],"FACEIT LIMIT REACHED":["На сегодня хватит FACEIT.","That's enough FACEIT for today."],"WEEKLY FACEIT LIMIT":["На этой неделе больше не играю FACEIT.","No more FACEIT for me this week."],"RECOVERING":["Устал, нужно восстановиться.","I'm tired and need to recover."],"OFFLINE":["Мне пора по делам.","I have to go."],"SLEEPING":["Пора спать.","Time to sleep."],"TEAM PRACTICE":["У меня командная тренировка.","I've got team practice."],"TRAINING":["Мне пора тренироваться.","I have to train."],"STREAMING":["Пора начинать стрим.","Time to start my stream."],"DAY OFF":["Сегодня больше не играю.","I'm done playing today."]}.get(status,[])
 			if reason.is_empty(): continue
+			if status=="OFFLINE":
+				reason=[Rules.party_departure_label(c,str(id),status,true)+".",Rules.party_departure_label(c,str(id),status,false)+"."]
 			say(c,id,str(reason[0])+" Продолжим позже.",str(reason[1])+" Let's play later.","BUSY")
 		series.erase(id)
 		party.erase(id)
