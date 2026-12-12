@@ -20,10 +20,10 @@ const Room = preload("res://scripts/darknet_contract_room.gd")
 const FinanceChart = preload("res://scripts/darknet_finance_chart.gd")
 const MarketStatus = preload("res://scripts/darknet_market_status.gd")
 const Dates = preload("res://scripts/career_dates.gd")
-const BG := Color("#0c1018")
-const PANEL := Color("#151b26")
-const RAISED := Color("#202735")
-const EDGE := Color("#394352")
+const BG := Color("#130f1b")
+const PANEL := Color("#201929")
+const RAISED := Color("#2d2338")
+const EDGE := Color("#493950")
 const RED := Color("#f35c66")
 const MARKET_ACCENT := Color("#e88bb2")
 const TEXT := Color("#eef0f5")
@@ -60,11 +60,15 @@ var finance_year := ""
 var finance_month := 0
 var live_form_refresh := Callable()
 
+static var _platform_theme: Theme
+
 static func platform_theme() -> Theme:
+	if _platform_theme!=null: return _platform_theme
 	var t := SharedUI.make_theme().duplicate(true) as Theme
 	SharedUI.apply_control_skin(t,BG,PANEL,EDGE,RED,TEXT,MUTED)
 	for state in ["normal","hover","pressed","disabled"]:
 		t.set_stylebox(state,"OptionButton",SharedUI.surface(RAISED,RED if state=="hover" else EDGE,6))
+	_platform_theme=t
 	return t
 
 static func open_site(ui: Control) -> void:

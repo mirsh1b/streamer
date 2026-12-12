@@ -878,6 +878,13 @@ func _show_page(page_id: String) -> void:
 		page_scroll.theme = page_container.theme
 		page_scroll.add_theme_stylebox_override("panel",_make_style(site.BG,site.BG,0))
 
+	if page_id == "SKIN_MARKET":
+		var skins_site=load("res://scripts/skin_market_ui.gd")
+		shell_background.color=skins_site.BG
+		page_container.theme=skins_site.platform_theme()
+		page_scroll.theme=page_container.theme
+		page_scroll.add_theme_stylebox_override("panel",_make_style(skins_site.BG,skins_site.BG,0))
+
 	if changed_page:
 		page_scroll.set_deferred("scroll_vertical", 0)
 		page_scroll.set_deferred("scroll_horizontal", 0)

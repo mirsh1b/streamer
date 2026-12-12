@@ -11,8 +11,9 @@ const CasePanel = preload("res://scripts/skin_case_ui.gd")
 const ACCENT := Color("#b9f447")
 const INK := Color("#edf3fa")
 const MUTED := Color("#a5b5c5")
-const PANEL := Color("#191e28")
-const EDGE := Color("#343d4c")
+const BG := Color("#141b14")
+const PANEL := Color("#202b21")
+const EDGE := Color("#43533b")
 static var _market_theme: Theme
 const RARITIES := ["","Ширпотреб","Промышленное","Промышленное качество","Армейское","Армейское качество","Запрещённое","Засекреченное","Тайное","Экстраординарное","Контрабанда"]
 var ui
@@ -113,14 +114,14 @@ func owns() -> bool:
 static func platform_theme() -> Theme:
 	if _market_theme != null: return _market_theme
 	var skin := SharedUI.make_theme().duplicate() as Theme
-	SharedUI.apply_control_skin(skin,Color("#11151d"),PANEL,EDGE,ACCENT,INK,MUTED)
+	SharedUI.apply_control_skin(skin,BG,PANEL,EDGE,ACCENT,INK,MUTED)
 	for kind in ["Button","OptionButton"]:
 		skin.set_stylebox("normal",kind,SharedUI.surface(PANEL,EDGE,6))
 		skin.set_stylebox("hover",kind,SharedUI.surface(PANEL.lightened(0.10),ACCENT,6))
 		var pressed := SharedUI.surface(Color("#303b29"),ACCENT,6)
 		skin.set_stylebox("pressed",kind,pressed)
 		skin.set_stylebox("hover_pressed",kind,pressed)
-		skin.set_stylebox("disabled",kind,SharedUI.surface(Color("#151922"),EDGE,6))
+		skin.set_stylebox("disabled",kind,SharedUI.surface(BG,EDGE,6))
 		for state in ["font_color","font_hover_color","font_pressed_color","font_hover_pressed_color","font_focus_color"]:
 			skin.set_color(state,kind,INK)
 		skin.set_color("font_disabled_color",kind,MUTED)
@@ -489,7 +490,7 @@ func refresh() -> void:
 		_style_market_action(button,mode==market_view,6,6)
 		if embedded:
 			var active: bool=mode==market_view
-			var tab_style:=_surface(Color("#222a33") if active else Color.TRANSPARENT,ACCENT if active else EDGE,3,7)
+			var tab_style:=_surface(Color("#2a3a2a") if active else Color.TRANSPARENT,ACCENT if active else EDGE,3,7)
 			tab_style.set_border_width_all(0)
 			tab_style.border_width_bottom=3 if active else 1
 			button.add_theme_stylebox_override("normal",tab_style)
@@ -1025,7 +1026,7 @@ func _style_market_action(button: Button, active: bool, radius: int, padding: in
 	var pressed := _surface(ACCENT.darkened(0.16) if active else Color("#303b29"),ACCENT,radius,padding)
 	button.add_theme_stylebox_override("pressed",pressed)
 	button.add_theme_stylebox_override("hover_pressed",pressed)
-	button.add_theme_stylebox_override("disabled",_surface(Color("#151922"),EDGE,radius,padding))
+	button.add_theme_stylebox_override("disabled",_surface(BG,EDGE,radius,padding))
 	for state in ["font_color","font_hover_color","font_pressed_color","font_hover_pressed_color","font_focus_color"]:
 		button.add_theme_color_override(state,ink)
 	button.add_theme_color_override("font_disabled_color",MUTED)
@@ -1048,7 +1049,7 @@ func _label(value: String,font_size: int,color: Color) -> Label:
 
 func _metric(parent: Container,title: String,color: Color) -> Label:
 	var panel := PanelContainer.new()
-	var metric_style := _surface(Color("#171e28"),EDGE,8,9)
+	var metric_style := _surface(Color("#19251d"),EDGE,8,9)
 	metric_style.border_width_bottom=2
 	panel.add_theme_stylebox_override("panel",metric_style)
 	panel.custom_minimum_size.x=112
@@ -1104,12 +1105,12 @@ func _tile(id: String,price: int,ids: Array) -> Button:
 	tile.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	var selected := id==selected_id
 	var rarity_color := Color(str(row.get("color","#777777")))
-	var style := _surface(Color("#171e29").lerp(rarity_color,0.08),ACCENT if selected else EDGE,7,6)
+	var style := _surface(Color("#19241d").lerp(rarity_color,0.08),ACCENT if selected else EDGE,7,6)
 	style.set_border_width_all(2 if selected else 1)
 	style.border_width_top=3
 	style.border_color=ACCENT if selected else rarity_color.darkened(0.45)
 	tile.add_theme_stylebox_override("normal",style)
-	var hover := _surface(Color("#232a36").lerp(rarity_color,0.12),ACCENT,8,8)
+	var hover := _surface(Color("#29382c").lerp(rarity_color,0.12),ACCENT,8,8)
 	hover.border_width_top=3
 	tile.add_theme_stylebox_override("hover",hover)
 	tile.tooltip_text=str(row.get("name",id))+" · "+_wear(str(row.get("wear","")))

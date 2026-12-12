@@ -687,7 +687,7 @@ static func build(ui) -> void:
 	var c: Dictionary=ui.career
 	var s:=Market.state(c)
 	var header:=_surface(ui.page_container,GOLD,14,"MARKET")
-	_feature_header(ui,header,"FINANCE","EU / CLUB ECONOMY","Рынок клубов",GOLD)
+	_feature_header(ui,header,"MARKET","ЭКОНОМИКА КЛУБОВ / ЕВРОПА","Рынок клубов",GOLD)
 	_text(header,"Финансы, составы и трансферная активность · %d клубов"%s["clubs"].size(),14,MUTED,false,true)
 	var tabs: HFlowContainer=ui._section_bar("CLUB_MARKET",[["FINANCE","Финансы","Finances"],["ROSTER","Состав","Roster"],["NEWS","Трансферы","Transfer news"],["AGENTS","Свободные агенты","Free agents"]],"FINANCE")
 	for button in tabs.get_children():

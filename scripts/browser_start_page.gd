@@ -335,7 +335,11 @@ static func _hero(ui, parent: Control, height: float, fields: Dictionary) -> voi
 	copy.add_theme_constant_override("separation", 7)
 	row.add_child(copy)
 
-	fields.day = _label(copy, "", 15, ACCENT, true)
+	var day_line:=HBoxContainer.new()
+	day_line.add_theme_constant_override("separation",8)
+	copy.add_child(day_line)
+	if ui.get_viewport_rect().size.x>=1150.0: preload("res://scripts/ui_workspace_art.gd").place(day_line,"OVERVIEW",Vector2(50,30))
+	fields.day = _label(day_line, "", 15, ACCENT, true)
 	fields.heading = _label(copy, "", 32, INK, true, true)
 	fields.detail = _label(copy, "", 19, MUTED, false, true)
 	var controls := HFlowContainer.new()

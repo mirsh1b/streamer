@@ -254,12 +254,13 @@ static func _map_tile(parent: Control,map_name: String,rounds_played: int,format
 	content.add_child(progress)
 
 static func _hero(ui,parent: Control,session: Dictionary,result: Dictionary,stage: String,team_zero_ct: bool) -> void:
-	var frame:=_card(parent,Color("#0c1520"),Color("#3b5269"),true,11)
+	var frame:=_card(parent,Color("#22191f"),Color("#65414b"),true,11)
 	frame.name="ProBroadcastHero"
 	var masthead:=_h(frame,8)
+	if ui.get_viewport_rect().size.x>=1050.0: preload("res://scripts/ui_workspace_art.gd").place(masthead,"PRO_LIVE",Vector2(48,29))
 	var brand:=_label(null,masthead,"HLTV",22,INK,true)
 	masthead.add_child(brand)
-	var slash:=_label(null,masthead,"/  PRO SERIES",10,MUTED,true)
+	var slash:=_label(null,masthead,"/  ПРО-СЦЕНА",10,MUTED,true)
 	masthead.add_child(slash)
 	var tier:=_label(null,masthead,str(session.get("tier","PRO"))+"  ·  "+("TRIAL" if bool(session.get("trial_match",false)) else "OFFICIAL"),10,Color("#c1d0df"),true)
 	tier.size_flags_horizontal=Control.SIZE_EXPAND_FILL

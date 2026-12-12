@@ -8,10 +8,15 @@ const TextureCache=preload("res://scripts/texture_cache.gd")
 static var _textures:=TextureCache.new(96,24*1024*1024)
 
 static func cache_metrics() -> Dictionary:
-	return _textures.metrics()
+	var result:=_textures.metrics()
+	var art:=WorkspaceArt.cache_metrics()
+	for key in ["entries","estimated_bytes","limit_bytes","limit_entries"]:
+		result[key]=int(result[key])+int(art[key])
+	return result
 
 static func clear_cache() -> void:
 	_textures.clear()
+	WorkspaceArt.clear_cache()
 
 const TINTS := {
 	"AIM":"#64d9e3", "UTILITY":"#a994f5", "MOVEMENT":"#51d9a5",
