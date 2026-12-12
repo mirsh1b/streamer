@@ -235,6 +235,15 @@ static func build(ui,parent: Control) -> void:
 			tile.add_child(metric)
 			metric.add_child(ink_label(ui,str(entry[0]),23,entry[2],true))
 			metric.add_child(ink_label(ui,str(entry[1]),12,SECONDARY))
+	for m in messages:
+		if m is Dictionary and Mail.requires_open(m):
+			var reward_hint := PanelContainer.new()
+			reward_hint.add_theme_stylebox_override("panel",pane_style(Color("#16372f"),Color("#3b7a64"),8))
+			box.add_child(reward_hint)
+			var reward_note := ink_label(ui,"Новая награда ELITE · открой письмо, чтобы отметить его прочитанным.",13,Color("#91e6ba"),true)
+			reward_note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+			reward_hint.add_child(reward_note)
+			break
 	var workspace: Control=box
 	if wide:
 		var columns := HBoxContainer.new()
@@ -259,7 +268,7 @@ static func build(ui,parent: Control) -> void:
 		bar.add_theme_constant_override("h_separation",6)
 		bar.add_theme_constant_override("v_separation",5)
 		box.add_child(bar)
-		if wide: box.move_child(bar,1)
+		if wide: box.move_child(bar,workspace.get_index())
 		folders=bar
 	folders.name="MailFolders"
 	for spec in FOLDERS:
@@ -422,11 +431,11 @@ static func letter_row(ui,rows: Control,m: Dictionary,selected: Dictionary,busy:
 	words.alignment=BoxContainer.ALIGNMENT_CENTER
 	words.add_theme_constant_override("separation",3)
 	row.add_child(words)
-	var from := ink_label(ui,("●  " if fresh else "")+sender(ui,m),14,INK if fresh else SECONDARY,true)
-	from.clip_text=true
-	from.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-	from.autowrap_mode=TextServer.AUTOWRAP_OFF
-	words.add_child(from)
+	var sender_label := ink_label(ui,("●  " if fresh else "")+sender(ui,m),14,INK if fresh else SECONDARY,true)
+	sender_label.clip_text=true
+	sender_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	sender_label.autowrap_mode=TextServer.AUTOWRAP_OFF
+	words.add_child(sender_label)
 	var title := ink_label(ui,subject(ui,m),14,INK if fresh else SECONDARY)
 	title.clip_text=true
 	title.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
