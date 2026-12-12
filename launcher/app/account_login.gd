@@ -129,7 +129,7 @@ func _ready() -> void:
 	var edition:=str(ProjectSettings.get_setting("launcher/product_edition","ACCS Edition"))
 	text(right,"ЛАУНЧЕР v"+product+" - "+edition,Rect2(46,724,552,36),21,INK)
 	var build_text: String="№%d"%Build.NUMBER if Build.NUMBER>0 else "DEV"
-	text(right,"Сборка "+build_text+"  ·  Автообновление 20 сек.",Rect2(46,762,552,26),16,MUTED)
+	text(right,"Сборка "+build_text+"  ·  Автообновление 5 сек.",Rect2(46,762,552,26),16,MUTED)
 	launcher_status=text(right,"Ожидание проверки лаунчера…",Rect2(46,791,552,32),16,MUTED)
 	login.text_changed.connect(func(_value: String): _sync_selection())
 	login.text_submitted.connect(func(_value: String): password.grab_focus())
@@ -140,7 +140,9 @@ func _ready() -> void:
 		release_info=ReleaseInfo.new()
 		add_child(release_info)
 	release_info.approved_changed.connect(_live_approved)
+	release_info.main_changed.connect(_live_main)
 	if U.valid(release_info.snapshot()): _live_approved(release_info.snapshot())
+	if U.valid(release_info.main_snapshot()): _live_main(release_info.main_snapshot())
 	if not OS.has_environment("NR_LAUNCHER_TEST") and not "--preview" in OS.get_cmdline_user_args() and DisplayServer.get_name()!="headless":
 		release_info.start_live()
 		_refresh_versions.call_deferred()
@@ -240,6 +242,9 @@ func _set_version(account: String, manifest: Dictionary, unavailable: String="Н
 	version_label.tooltip_text=BuildInfo.tooltip(manifest)
 	detail_label.tooltip_text=version_label.tooltip_text
 
+func _live_main(manifest: Dictionary) -> void:
+	if is_inside_tree(): _set_version("demon2",manifest)
+
 func _live_approved(manifest: Dictionary) -> void:
 	if is_inside_tree(): _set_version("artem666",manifest)
 
@@ -248,11 +253,11 @@ func _refresh_versions() -> void:
 	if loading_versions or not is_inside_tree(): return
 	loading_versions=true
 	refresh_versions.disabled=true
-	_set_version("demon2",{},"Проверка…")
-	var latest: Dictionary=await release_info.fetch("demon2")
+	# Keep the last confirmed value visible while a request is in flight.
+	var latest: Dictionary=await release_info.refresh_main(true)
 	if not is_inside_tree(): return
 	_set_version("demon2",latest)
-	var approved: Dictionary=await release_info.fetch("artem666")
+	var approved: Dictionary=await release_info.refresh_approved(true)
 	if not is_inside_tree(): return
 	_set_version("artem666",approved)
 	loading_versions=false

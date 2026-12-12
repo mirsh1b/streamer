@@ -112,8 +112,8 @@ var self_button: Button
 var self_version: Label
 var self_remote: Dictionary = {}
 var auto_self := true
-const GAME_CHECK_SECONDS := 20.0
-const SELF_CHECK_INTERVAL_MS := 20000
+const GAME_CHECK_SECONDS := ReleaseInfo.LIVE_SECONDS
+const SELF_CHECK_INTERVAL_MS := 5000
 var last_self_check_ms := -SELF_CHECK_INTERVAL_MS
 var self_toggle: CheckButton
 var self_status := ""
@@ -310,7 +310,7 @@ func _preauth_check(screen: Login) -> void:
 	if not SelfUpdate.valid(candidate):
 		screen.set_launcher_status("Нет связи · повторная проверка автоматически")
 	elif int(candidate["number"])<=_self_number():
-		screen.set_launcher_status("Лаунчер актуален · проверка каждые 20 сек.",Color("55d578"))
+		screen.set_launcher_status("Лаунчер актуален · проверка каждые 5 сек.",Color("55d578"))
 	elif int(candidate["number"])==SelfUpdate.failed_number():
 		screen.set_launcher_status("Сборка не запустилась · ждём исправленную версию",Color("ffb07e"))
 	elif Time.get_ticks_msec()<self_retry_at_ms:
@@ -1128,7 +1128,7 @@ func show_tab(tab: int) -> void:
 			overlay.add_child(toggle)
 			self_toggle = CheckButton.new()
 			self_toggle.name = "AutoLauncherUpdate"
-			self_toggle.text = "Автообновление лаунчера · каждые 20 секунд"
+			self_toggle.text = "Автообновление лаунчера · каждые 5 секунд"
 			self_toggle.position = Vector2(53,168)
 			self_toggle.add_theme_font_size_override("font_size",18)
 			self_toggle.button_pressed = true
@@ -2588,6 +2588,10 @@ func check_remote() -> bool:
 			result=await request_manifest(_release_base()+"download/nr-game-"+expected+"/manifest.json","Манифест разрешённой версии")
 		else:
 			result=[HTTPRequest.RESULT_CANT_CONNECT,0,PackedStringArray(),PackedByteArray()]
+	elif is_instance_valid(account_release_info) and account_release_info.live_enabled:
+		# The main page and account list consume the same MAIN lookup.
+		var latest: Dictionary=await account_release_info.refresh_main()
+		result=[HTTPRequest.RESULT_SUCCESS,200,PackedStringArray(),JSON.stringify(latest).to_utf8_buffer()] if U.valid(latest) else [HTTPRequest.RESULT_CANT_CONNECT,0,PackedStringArray(),PackedByteArray()]
 	else:
 		result=await request_manifest(_release_base()+"latest/download/manifest.json","manifest.json")
 	var ok := false

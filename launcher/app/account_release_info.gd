@@ -5,6 +5,13 @@ const LIVE_SECONDS := 5.0
 const MIN_REFRESH_MS := 4000
 signal approved_changed(manifest: Dictionary)
 signal approved_checked
+signal main_changed(manifest: Dictionary)
+signal main_checked
+var main_manifest: Dictionary = {}
+var main_polling := false
+var main_last_poll_ms := -100000
+var main_next_poll_ms := 0
+var main_failures := 0
 var live_enabled := false
 var approved_commit := ""
 var approved_manifest: Dictionary = {}
@@ -25,9 +32,40 @@ func start_live() -> void:
 	_poll_live.call_deferred()
 
 func _poll_live() -> void:
-	if not live_enabled or not is_inside_tree() or polling: return
-	if Time.get_ticks_msec()<next_poll_ms: return
-	await refresh_approved()
+	if not live_enabled or not is_inside_tree(): return
+	# Both channels have independent in-flight guards and retry deadlines.
+	# Do not let a slow response for one delay the other.
+	var now:=Time.get_ticks_msec()
+	if not main_polling and now>=main_next_poll_ms:
+		refresh_main()
+	if not polling and now>=next_poll_ms:
+		refresh_approved()
+
+func main_snapshot() -> Dictionary:
+	return main_manifest.duplicate(true)
+
+func refresh_main(force: bool=false) -> Dictionary:
+	if main_polling:
+		await main_checked
+		return main_snapshot()
+	var now:=Time.get_ticks_msec()
+	if not force and (now-main_last_poll_ms<MIN_REFRESH_MS or now<main_next_poll_ms): return main_snapshot()
+	main_polling=true
+	main_last_poll_ms=now
+	var candidate: Dictionary=await _json(U.BASE+"latest/download/manifest.json",1048576)
+	if not U.valid(candidate):
+		candidate={}
+		main_failures+=1
+		main_next_poll_ms=Time.get_ticks_msec()+mini(60000,5000*int(pow(2,mini(main_failures,4))))
+	else:
+		main_failures=0
+		main_next_poll_ms=0
+	if main_manifest!=candidate:
+		main_manifest=candidate.duplicate(true)
+		main_changed.emit(main_snapshot())
+	main_polling=false
+	main_checked.emit()
+	return main_snapshot()
 
 func snapshot() -> Dictionary:
 	return approved_manifest.duplicate(true)
@@ -44,6 +82,7 @@ func refresh_approved(force: bool=false) -> Dictionary:
 	var now:=Time.get_ticks_msec()
 	if not force and (now-last_poll_ms<MIN_REFRESH_MS or now<next_poll_ms): return snapshot()
 	polling=true
+	last_poll_ms=now
 	# A unique query plus no-cache avoids a stale raw.githubusercontent CDN
 	# response when main's small channel pointer changes. Origin propagation
 	# and connectivity still determine delivery time.
@@ -72,7 +111,6 @@ func refresh_approved(force: bool=false) -> Dictionary:
 		failures=0
 		next_poll_ms=0
 	_publish(result)
-	last_poll_ms=Time.get_ticks_msec()
 	polling=false
 	approved_checked.emit()
 	return snapshot()
@@ -110,8 +148,7 @@ func _json(url: String, limit: int) -> Dictionary:
 
 func fetch(account: String) -> Dictionary:
 	if account=="demon2":
-		var latest: Dictionary=await _json(U.BASE+"latest/download/manifest.json",1048576)
-		return latest if U.valid(latest) else {}
+		return await refresh_main()
 	if account=="artem666":
 		return await refresh_approved()
 	return {}
