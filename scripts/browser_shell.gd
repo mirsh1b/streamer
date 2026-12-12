@@ -1023,7 +1023,7 @@ static func sanitize_memory(raw: Variant) -> Dictionary:
 						# Absolute calendar month keys exceed 10,000 (2026*12).
 						fields[field]=int(clampf(float(value),0.0,120000.0))
 					elif fallback is int and (value is int or value is float) and is_finite(float(value)):
-						fields[field] = clampi(int(clampf(float(value),-1.0,10000.0)),-1 if field in ["aim_history_index","cs_update_serial"] else 0,4 if field=="social_status_filter" else (2 if field=="dm_server" else 10000))
+						fields[field] = clampi(int(clampf(float(value),-1.0,10000.0)),-1 if field in ["aim_history_index","cs_update_serial"] else 0,6 if field=="social_status_filter" else (2 if field=="dm_server" else 10000))
 					elif fallback is String and value is String:
 						if VIEW_ENUMS.has(field) and not value in VIEW_ENUMS[field]:
 							continue

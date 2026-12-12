@@ -7,18 +7,18 @@ const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Rules = preload("res://scripts/faceit_rules.gd")
 const LevelBadge = preload("res://scripts/faceit_level_badge.gd")
 const INK := Color("#f4f3f1")
-const MUTED := Color("#a2aab8")
-const ORANGE := Color("#ff8b4e")
+const MUTED := Color("#ababab")
+const ORANGE := Color("#ff661f")
 const ONLINE := Color("#63d6a1")
-const SURFACE := Color("#1a1e25")
-const EDGE := Color("#303641")
+const SURFACE := Color("#1b1b1b")
+const EDGE := Color("#373737")
 
 static func skin(bg: Color, edge: Color, x: float = 12.0, y: float = 9.0) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color=bg
 	s.border_color=edge
 	s.set_border_width_all(1)
-	s.set_corner_radius_all(7)
+	s.set_corner_radius_all(5)
 	# Same opt-out used by the matchmaking panel: preserve deliberate local accents.
 	s.set_meta("lobby_surface",true)
 	s.content_margin_left=x
@@ -44,14 +44,14 @@ static func caption(ui, value: String, size: int, tint: Color = INK, strong: boo
 	return l
 
 static func action(button: Button, primary: bool = false, glyph: String = "") -> void:
-	var normal := skin(Color("#ff7940") if primary else Color("#252b35"),Color("#ff9258") if primary else EDGE,12,7)
+	var normal := skin(Color("#ff661f") if primary else Color("#252525"),Color("#ff661f") if primary else EDGE,10,5)
 	button.add_theme_stylebox_override("normal",normal)
-	button.add_theme_stylebox_override("hover",skin(Color("#ff884a") if primary else Color("#303743"),ORANGE,12,7))
-	var pressed := skin(Color("#d75122") if primary else Color("#3d302a"),ORANGE,12,7)
+	button.add_theme_stylebox_override("hover",skin(Color("#ff8246") if primary else Color("#303030"),ORANGE,10,5))
+	var pressed := skin(Color("#d75122") if primary else Color("#38271e"),ORANGE,10,5)
 	button.add_theme_stylebox_override("pressed",pressed)
 	button.add_theme_stylebox_override("hover_pressed",pressed)
-	button.add_theme_stylebox_override("disabled",skin(Color("#20232a"),Color("#30343c"),12,7))
-	button.add_theme_stylebox_override("focus",skin(Color.TRANSPARENT,ORANGE,12,7))
+	button.add_theme_stylebox_override("disabled",skin(Color("#202020"),Color("#303030"),10,5))
+	button.add_theme_stylebox_override("focus",skin(Color.TRANSPARENT,ORANGE,10,5))
 	for key in ["font_color","font_hover_color","font_pressed_color","font_hover_pressed_color","font_focus_color"]:
 		button.add_theme_color_override(key,Color("#17100b") if primary else INK)
 	button.add_theme_color_override("font_disabled_color",Color("#9299a4"))
@@ -60,6 +60,10 @@ static func action(button: Button, primary: bool = false, glyph: String = "") ->
 	button.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	button.add_theme_font_size_override("font_size",14)
 	if not glyph.is_empty(): Icons.decorate(button,glyph,Color("#17100b") if primary else ORANGE,16)
+	# Icon-bearing actions must reserve the caption, not collapse to an icon.
+	if not button is OptionButton and not button.text.is_empty():
+		button.clip_text=false
+		button.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
 	button.tooltip_text=button.text if button.tooltip_text.is_empty() else button.tooltip_text
 
 static func flow(parent: Control) -> HFlowContainer:
@@ -113,11 +117,15 @@ static func header(ui, contacts: Array) -> void:
 	var ru: bool=ui.ui_language=="ru"
 	var titles := {"FRIENDS":"Друзья","MESSAGES":"Диалоги FACEIT","INCOMING":"Входящие заявки","OUTGOING":"Исходящие заявки","INVITES":"Приглашения","COMMUNITY":"Сообщества","FILTERS":"Фильтры общения"}
 	var english := {"FRIENDS":"Friends","MESSAGES":"FACEIT messages","INCOMING":"Incoming requests","OUTGOING":"Sent requests","INVITES":"Invitations","COMMUNITY":"Communities","FILTERS":"Communication filters"}
-	var hero := surface(ui.page_container,Color("#1a1e25"),Color("#303641"),14,9)
+	var hero := surface(ui.page_container,Color("#1d1d1d"),EDGE,14,9)
+	var hero_skin := skin(Color("#1d1d1d"),EDGE,14,9)
+	hero_skin.border_width_left=3
+	hero_skin.border_color=ORANGE
+	(hero.get_parent() as PanelContainer).add_theme_stylebox_override("panel",hero_skin)
 	hero.name="SocialCommandCenter"
 	hero.add_theme_constant_override("separation",7)
 	var commands := flow(hero)
-	var heading := caption(ui,str((titles if ru else english).get(ui.social_tab,"FACEIT")),25,INK,true)
+	var heading := caption(ui,str((titles if ru else english).get(ui.social_tab,"FACEIT")),27,INK,true)
 	heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	heading.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	commands.add_child(heading)
@@ -227,7 +235,7 @@ static func contact_card(ui, parent: Control, texture: Texture2D, nick: String, 
 	button.add_child(margin)
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for side in ["left","right"]: margin.add_theme_constant_override("margin_"+side,9)
-	for side in ["top","bottom"]: margin.add_theme_constant_override("margin_"+side,6)
+	for side in ["top","bottom"]: margin.add_theme_constant_override("margin_"+side,4)
 	var row := HBoxContainer.new()
 	row.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation",9)
@@ -236,12 +244,13 @@ static func contact_card(ui, parent: Control, texture: Texture2D, nick: String, 
 	var info := VBoxContainer.new()
 	info.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	info.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	info.add_theme_constant_override("separation",2)
+	info.add_theme_constant_override("separation",0)
 	row.add_child(info)
-	var title := Icons.contact_label(nick,16,INK)
+	var title := Icons.contact_label(nick,15,INK)
+	title.add_theme_font_override("font",preload("res://scripts/interface_ui.gd").strong_font(button.get_theme_font("font")))
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	info.add_child(title)
-	info.add_child(Icons.contact_label(status_text,12,status_color))
+	info.add_child(Icons.contact_label("●  "+status_text,12,status_color))
 	info.add_child(Icons.contact_label(preview,12,MUTED))
 	var meta := VBoxContainer.new()
 	meta.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -262,22 +271,23 @@ static func contact_card(ui, parent: Control, texture: Texture2D, nick: String, 
 	if unread>0:
 		var chip := PanelContainer.new()
 		chip.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		chip.add_theme_stylebox_override("panel",skin(Color("#ff7940"),Color("#ff7940"),5,1))
+		chip.add_theme_stylebox_override("panel",skin(ORANGE,ORANGE,5,1))
 		tail.add_child(chip)
 		var count := Icons.contact_label(str(unread),12,Color("#17100b"))
 		count.clip_text=false
 		count.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
 		chip.add_child(count)
-	button.custom_minimum_size.y=maxf(66.0,margin.get_combined_minimum_size().y)
+	button.custom_minimum_size.y=maxf(59.0,margin.get_combined_minimum_size().y)
+	preload("res://scripts/interface_ui.gd").fit_anchored_button(button,margin)
 	return button
 
 static func contact_style(button: Button, selected: bool) -> void:
-	var normal := skin(Color("#2e2927") if selected else Color("#20252e"),Color("#4b3830") if selected else Color("#20252e"),0,0)
+	var normal := skin(Color("#31241c") if selected else Color("#202020"),Color("#75401f") if selected else Color("#292929"),0,0)
 	if selected:
 		normal.border_width_left=3
-		normal.border_color=Color("#b7754f")
+		normal.border_color=ORANGE
 	button.add_theme_stylebox_override("normal",normal)
-	button.add_theme_stylebox_override("hover",skin(Color("#30353f"),ORANGE,0,0))
+	button.add_theme_stylebox_override("hover",skin(Color("#303030"),ORANGE,0,0))
 	var pressed := skin(Color("#3c3028"),ORANGE,0,0)
 	button.add_theme_stylebox_override("pressed",pressed)
 	button.add_theme_stylebox_override("hover_pressed",pressed)
@@ -285,11 +295,11 @@ static func contact_style(button: Button, selected: bool) -> void:
 	button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 
 static func relation_meter(ui, parent: Control, name: String, value: int, tint: Color) -> void:
-	var item := VBoxContainer.new()
-	item.custom_minimum_size.x=126
-	item.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var item := surface(parent,Color("#232323"),Color("#343434"),10,7)
+	var frame := item.get_parent() as PanelContainer
+	frame.custom_minimum_size.x=160
+	frame.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	item.add_theme_constant_override("separation",4)
-	parent.add_child(item)
 	var heading := HBoxContainer.new()
 	item.add_child(heading)
 	var label := caption(ui,name,12,MUTED)
@@ -300,7 +310,7 @@ static func relation_meter(ui, parent: Control, name: String, value: int, tint: 
 	bar.show_percentage=false
 	bar.max_value=100
 	bar.value=clampi(value,0,100)
-	bar.custom_minimum_size.y=4
-	bar.add_theme_stylebox_override("background",skin(Color("#353b45"),Color("#353b45"),0,0))
+	bar.custom_minimum_size.y=5
+	bar.add_theme_stylebox_override("background",skin(Color("#3b3b3b"),Color("#3b3b3b"),0,0))
 	bar.add_theme_stylebox_override("fill",skin(tint,tint,0,0))
 	item.add_child(bar)
