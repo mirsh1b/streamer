@@ -1509,24 +1509,42 @@ static func _cup_card(ui,parent:Control,event:Dictionary,selected:bool,now:int) 
 	var top:=row(copy,7)
 	var title:=strong_label(_cup_title(ui,class_fund),13,ink)
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	title.clip_text=false
+	title.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
 	top.add_child(title)
-	_cup_chip(top,_cup_status(ui,status),_cup_status_color(status))
+	var compact_width: bool=ui.page_scroll.size.x<1390.0
+	if not compact_width:
+		_cup_chip(top,_cup_status(ui,status),_cup_status_color(status))
 	top.add_child(fixed_label(Calendar.clock_text(int(event["close"])%1440),14,WHITE))
+	if compact_width:
+		var timing:=row(copy,5)
+		_cup_chip(timing,_cup_status(ui,status),_cup_status_color(status))
+		var countdown:=label(_cup_countdown(ui,event,now),12,MUTED)
+		countdown.name="AimCupCountdown"
+		countdown.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		countdown.visible=status in ["OPEN","PENDING"]
+		countdown.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+		timing.add_child(countdown)
 	var details:=row(copy,6)
 	var description:=label("%s  |  $%d  |  %d / %d  |  %s"%[str(event["mode"]),fund,enrolled.size(),cap,"ВЗНОС $%d"%fee if fee>0 else "БЕСПЛАТНО"],12,WHITE)
+	description.clip_text=false
+	description.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
 	description.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	details.add_child(description)
-	var countdown:=label(_cup_countdown(ui,event,now) if status in ["OPEN","PENDING"] else "",12,MUTED)
-	countdown.name="AimCupCountdown"
-	countdown.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	countdown.custom_minimum_size.x=116 if status in ["OPEN","PENDING"] else 0
-	countdown.visible=status in ["OPEN","PENDING"]
-	details.add_child(countdown)
+	if not compact_width:
+		var countdown:=label(_cup_countdown(ui,event,now),12,MUTED)
+		countdown.name="AimCupCountdown"
+		countdown.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+		countdown.clip_text=false
+		countdown.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
+		countdown.visible=status in ["OPEN","PENDING"]
+		details.add_child(countdown)
 	var bar:=meter(card,float(enrolled.size()),float(cap),6)
 	bar.add_theme_stylebox_override("fill",surface(ink,ink,0))
 	_cup_tile_passive(margin)
-	pick.custom_minimum_size.y=maxf(76.0,margin.get_combined_minimum_size().y)
-	# Tooltip remains available for narrow/truncated captions.
+	var needed:=margin.get_combined_minimum_size()
+	pick.custom_minimum_size=Vector2(maxf(290.0,needed.x),maxf(76.0,needed.y))
+	# Flow wraps full tiles instead of clipping the event name or fee.
 	pick.tooltip_text+="\n"+description.text+"\n"+_cup_countdown(ui,event,now)
 
 static func cup_pairs(cup: Dictionary) -> Array:
@@ -1793,9 +1811,11 @@ static func _bracket(ui,parent:Control,cup:Dictionary) -> void:
 	legend.add_theme_constant_override("h_separation",3)
 	status_band.add_child(legend)
 	_cup_chip(legend,"ТВОЙ МАТЧ",ORANGE)
-	_cup_chip(legend,"ПОБЕДИТЕЛЬ",GREEN)
+	_cup_chip(legend,"ПОБЕДИТЕЛЬ",GOLD)
 	_cup_chip(legend,"BYE · без матча",MUTED)
-	var live := label("",12,GREEN,true)
+	var live := label("",12,GREEN)
+	live.clip_text=false
+	live.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
 	live.name="AimBracketLiveStatus"
 	status_band.add_child(live)
 	var inspector := column(bracket,4)
@@ -1830,6 +1850,50 @@ static func _bracket_items(cup:Dictionary,stages:Array,selection:int) -> Array:
 	var all: Array=[]
 	for stage in stages: all.append_array(stage)
 	return all
+
+# Fit the bracket scroll to the actual tab viewport, not a percentage of
+# the whole window. The bracket frame survives live refresh/reparenting.
+class CupScrollBudget extends Node:
+	var target: ScrollContainer
+	var outer: ScrollContainer
+	var pending: bool=false
+	func _ready() -> void:
+		target.item_rect_changed.connect(schedule)
+		target.visibility_changed.connect(schedule)
+		schedule()
+	func bind(view: ScrollContainer) -> void:
+		if outer!=view:
+			if is_instance_valid(outer) and outer.resized.is_connected(schedule):
+				outer.resized.disconnect(schedule)
+			outer=view
+			if is_instance_valid(outer): outer.resized.connect(schedule)
+		schedule()
+	func schedule() -> void:
+		if pending or not is_inside_tree(): return
+		pending=true
+		fit.call_deferred()
+	func fit() -> void:
+		pending=false
+		if not is_instance_valid(target) or not is_instance_valid(outer): return
+		if not target.is_visible_in_tree() or not outer.is_ancestor_of(target): return
+		var top:=target.get_global_rect().position.y-outer.get_global_rect().position.y+float(outer.scroll_vertical)
+		var bar:=outer.get_h_scroll_bar()
+		var reserve:=bar.size.y if bar.visible else 0.0
+		var available:=maxf(168.0,floorf(outer.size.y-top-reserve-12.0))
+		if absf(target.custom_minimum_size.y-available)>0.5: target.custom_minimum_size.y=available
+
+static func _bind_cup_scroll_budget(bracket: Control,scroll: ScrollContainer) -> void:
+	var ancestor: Node=bracket.get_parent()
+	while is_instance_valid(ancestor) and not ancestor is ScrollContainer:
+		ancestor=ancestor.get_parent()
+	if not ancestor is ScrollContainer: return
+	var budget:=scroll.get_node_or_null("AimCupScrollBudget") as CupScrollBudget
+	if not is_instance_valid(budget):
+		budget=CupScrollBudget.new()
+		budget.name="AimCupScrollBudget"
+		budget.target=scroll
+		scroll.add_child(budget)
+	budget.bind(ancestor as ScrollContainer)
 
 static func _sync_bracket(ui,bracket:Control,cup:Dictionary,stages:Array,selection:int=-1) -> void:
 	if stages.is_empty(): return
@@ -1893,7 +1957,8 @@ static func _sync_bracket(ui,bracket:Control,cup:Dictionary,stages:Array,selecti
 		scroll=ScrollContainer.new()
 		scroll.name="AimBracketScroll"
 		scroll.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		scroll.custom_minimum_size.y=clampf(ui.get_viewport_rect().size.y*0.52,260.0,680.0)
+		scroll.custom_minimum_size.y=168.0
+		scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
 		target.add_child(scroll)
 		if selection==0:
 			var canvas := CupTreeCanvas.new()
@@ -1994,6 +2059,7 @@ static func _sync_bracket(ui,bracket:Control,cup:Dictionary,stages:Array,selecti
 	target.set_meta("fingerprints",fingerprints)
 	target.set_meta("layout_key",layout_key)
 	target.set_meta("keys",keys)
+	_bind_cup_scroll_budget(bracket,scroll)
 
 static func _bracket_pair(ui,parent:Control,pair:Dictionary,cup:Dictionary,bracket:Control=null) -> void:
 	var mine: bool=pair.get("a","")=="you" or pair.get("b","")=="you"
@@ -2003,7 +2069,7 @@ static func _bracket_pair(ui,parent:Control,pair:Dictionary,cup:Dictionary,brack
 	var best_of := int(pair.get("best_of",1))
 	var current: bool = int(pair.get("stage",-1))==int(cup.get("stage",-2)) and str(cup.get("status",""))=="ACTIVE"
 	var playing: bool=current and mine and bool(cup.get("display_live",false)) and not finished
-	var edge := ORANGE if mine else (Color("#3b6652") if finished and not bye else LINE)
+	var edge := ORANGE if mine else (Color("#705438") if finished and not bye else LINE)
 	var c := panel(parent,"",edge,Color("#302319") if mine else Color("#221e2a"),3)
 	var frame := c.get_parent() as Control
 	frame.custom_minimum_size=Vector2(218,CupTreeCanvas.CARD_H)
