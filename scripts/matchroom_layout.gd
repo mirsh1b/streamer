@@ -164,19 +164,36 @@ static func header(ui,parent: Control,teams: Array,a: int,b: int,status: String)
 	combined.hide()
 	combined.set_meta("left",sa)
 	combined.set_meta("right",sb)
+	combined.set_meta("team_left",left)
+	combined.set_meta("team_right",right)
+	combined.set_meta("header_frame",frame)
 	combined.set_meta("outcome_left",left_outcome)
 	combined.set_meta("outcome_right",right_outcome)
 	set_score(combined,a,b,false)
 	return {"score":combined,"phase":phase}
 
-static func set_score(combined: Label,a: int,b: int,finished: bool) -> void:
+static func set_score(combined: Label,a: int,b: int,finished: bool,our_ct: bool=false) -> void:
 	combined.text="%d : %d"%[a,b]
 	var sa := combined.get_meta("left") as Label
 	var sb := combined.get_meta("right") as Label
 	sa.text=str(a)
 	sb.text=str(b)
-	sa.add_theme_color_override("font_color",ResultBadge.tint(ResultBadge.outcome(a,b)) if finished else Broadcast.HOME)
-	sb.add_theme_color_override("font_color",ResultBadge.tint(ResultBadge.outcome(b,a)) if finished else Broadcast.AWAY)
+	var left_tint:=Broadcast.team_tint(0,our_ct)
+	var right_tint:=Broadcast.team_tint(1,our_ct)
+	sa.add_theme_color_override("font_color",ResultBadge.tint(ResultBadge.outcome(a,b)) if finished else left_tint)
+	sb.add_theme_color_override("font_color",ResultBadge.tint(ResultBadge.outcome(b,a)) if finished else right_tint)
+	if combined.get_meta("header_side",null)!=our_ct:
+		sa.add_theme_stylebox_override("normal",Broadcast.skin(Color("#25334a"),left_tint,1,true))
+		sb.add_theme_stylebox_override("normal",Broadcast.skin(Color("#223147"),right_tint,1,true))
+		if combined.has_meta("team_left"):
+			var left_name: Label=combined.get_meta("team_left")
+			var right_name: Label=combined.get_meta("team_right")
+			left_name.add_theme_color_override("font_color",left_tint)
+			right_name.add_theme_color_override("font_color",right_tint)
+			left_name.tooltip_text=Broadcast.side_caption(0,our_ct)
+			right_name.tooltip_text=Broadcast.side_caption(1,our_ct)
+			Broadcast.refresh_panel(combined.get_meta("header_frame"),0,our_ct)
+		combined.set_meta("header_side",our_ct)
 	if combined.has_meta("outcome_left"):
 		ResultBadge.update(combined.get_meta("outcome_left") as PanelContainer,a,b,finished)
 		ResultBadge.update(combined.get_meta("outcome_right") as PanelContainer,b,a,finished)
@@ -212,6 +229,7 @@ static func player(ui,parent: Control,p: Dictionary,stats: Dictionary,current: b
 	if live_roster:
 		# Keep the original full roster labels while avoiding excess padding.
 		frame.name="MatchroomCompactPlayer"
+		frame.set_meta("broadcast_team",side)
 		box.add_theme_constant_override("separation",2)
 	var row := horizontal(box,6)
 	var id := str(p.get("id",""))

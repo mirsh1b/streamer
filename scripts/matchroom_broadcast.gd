@@ -1,15 +1,33 @@
 extends RefCounted
 const NeutralPalette = preload("res://scripts/ui_neutral_palette.gd")
 
-# Presentation only: colours encode team identity, not skill or win probability.
-const HOME := Color("#ffab70")
-const AWAY := Color("#85b9f1")
+# Presentation only: orange T, blue CT.
+const HOME := Color("#ff8b45")
+const AWAY := Color("#69c8e8")
 const INK := Color("#edf3fc")
 const MUTED := Color("#a6b1c1")
 const WIN := Color("#84dca9")
 
-static func team_tint(side: int) -> Color:
-	return HOME if side==0 else AWAY
+static func team_tint(side: int,our_ct: bool=false) -> Color:
+	return AWAY if (our_ct if side==0 else not our_ct) else HOME
+
+static func side_caption(side: int,our_ct: bool) -> String:
+	return "CT" if (our_ct if side==0 else not our_ct) else "T"
+
+static func recorded_team_tint(entry: Dictionary,side: int) -> Color:
+	var recorded:=str(entry.get("side",""))
+	if recorded not in ["CT","T"]: return MUTED
+	return team_tint(side,recorded=="CT")
+
+static func refresh_panel(panel: Control,side: int,our_ct: bool) -> void:
+	var tint:=team_tint(side,our_ct)
+	if panel.get_meta("broadcast_side_tint",null)==tint: return
+	var original:=panel.get_theme_stylebox("panel") as StyleBoxFlat
+	if original==null: return
+	var style:=original.duplicate() as StyleBoxFlat
+	style.border_color=NeutralPalette.surface(style.bg_color.lerp(tint,0.42 if style.border_width_left==3 else 0.19))
+	panel.add_theme_stylebox_override("panel",style)
+	panel.set_meta("broadcast_side_tint",tint)
 
 static func skin(fill: Color,tint: Color,padding: int=0,accented: bool=false) -> StyleBoxFlat:
 	var s:=StyleBoxFlat.new()
@@ -22,8 +40,8 @@ static func skin(fill: Color,tint: Color,padding: int=0,accented: bool=false) ->
 	return s
 
 static func round_tint(entry: Dictionary,resolved: bool) -> Color:
-	if resolved and entry.get("winner")=="YOU": return HOME
-	if resolved and entry.get("winner")=="OPPONENT": return AWAY
+	if resolved and entry.get("winner")=="YOU": return recorded_team_tint(entry,0)
+	if resolved and entry.get("winner")=="OPPONENT": return recorded_team_tint(entry,1)
 	return MUTED
 
 static func round_skin(entry: Dictionary,resolved: bool) -> StyleBoxFlat:
@@ -80,17 +98,20 @@ static func economy(parent: Control,ru: bool) -> Dictionary:
 			slots.append(block)
 		var ready:=_label(bottom,"—",11,tint)
 		ready.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
-		tiles.append({"cash":cash,"plan":plan,"ready":ready,"slots":slots,"panel":panel})
+		tiles.append({"cash":cash,"plan":plan,"ready":ready,"slots":slots,"panel":panel,"name":name})
 	return {"root":row,"tiles":tiles,"ru":ru}
 
-static func update_economy(view: Dictionary,ours: Dictionary,theirs: Dictionary,plans: Array) -> void:
+static func update_economy(view: Dictionary,ours: Dictionary,theirs: Dictionary,plans: Array,our_ct: bool=false) -> void:
 	var root: HBoxContainer=view["root"]
 	root.visible=not ours.is_empty() and not theirs.is_empty()
 	if not root.visible: return
 	for side in range(2):
 		var data: Dictionary=ours if side==0 else theirs
 		var tile: Dictionary=view["tiles"][side]
-		var tint:=team_tint(side)
+		var tint:=team_tint(side,our_ct)
+		refresh_panel(tile["panel"],side,our_ct)
+		tile["name"].add_theme_color_override("font_color",tint)
+		tile["ready"].add_theme_color_override("font_color",tint)
 		var ready:=clampi(int(data.get("ready",0)),0,5)
 		tile["cash"].text="$%d"%int(data.get("cash",0))
 		tile["plan"].text=str(plans[side])+(" · "+("СБРОС" if view["ru"] else "RESET") if bool(data.get("reset",false)) else "")

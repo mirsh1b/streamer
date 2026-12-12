@@ -410,8 +410,10 @@ static func detail(ui,root: Control,g: Dictionary) -> void:
 		tile.add_theme_font_size_override("font_size",16)
 		tile.add_theme_color_override("font_color",WHITE)
 		var chosen := int(r["number"])==int(inspected.get("number",0))
-		var border := WHITE if chosen else (ORANGE if a_won else BLUE)
-		var fill := Color("#603719") if a_won else Color("#164354")
+		var recorded_side:=str(r.get("side",""))
+		var winner_tint:=Cards.side_tint(recorded_side=="CT",0 if a_won else 1) if recorded_side in ["CT","T"] else MUTED
+		var border := WHITE if chosen else winner_tint
+		var fill := Color("#181e26").lerp(winner_tint,0.32)
 		var tile_skin := UI.surface(fill,border,5)
 		tile_skin.border_width_bottom=3 if chosen else 1
 		tile.add_theme_stylebox_override("normal",tile_skin)

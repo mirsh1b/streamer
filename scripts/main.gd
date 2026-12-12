@@ -2840,6 +2840,18 @@ func _build_match_controls(parent: Control) -> void:
 	_refresh_economy_preview()
 
 
+# Live views follow the upcoming round; final and archived views use the last played side.
+func _room_our_ct() -> bool:
+	var rounds: Array=room_result.get("rounds",[])
+	if match_busy and room_simulator!=null and not room_simulator.finished:
+		return MatchFormat.ct_side(room_simulator.starts_ct,room_round,room_simulator.overtime_rules_version)
+	if not rounds.is_empty():
+		var recorded:=str(rounds.back().get("side",""))
+		if recorded=="CT": return true
+		if recorded=="T": return false
+	return false
+
+
 func _refresh_economy_preview() -> void:
 	if not is_instance_valid(room_economy_label) or room_simulator == null:
 		return
@@ -2847,7 +2859,7 @@ func _refresh_economy_preview() -> void:
 	var theirs := room_simulator.economy_preview(1)
 	var view: Dictionary=room_economy_label.get_meta("broadcast",{})
 	if not view.is_empty():
-		Broadcast.update_economy(view,ours,theirs,[_t(str(ours.get("plan",""))),_t(str(theirs.get("plan","")))])
+		Broadcast.update_economy(view,ours,theirs,[_t(str(ours.get("plan",""))),_t(str(theirs.get("plan","")))],_room_our_ct())
 		room_economy_label.visible=not view["root"].visible
 	if ours.is_empty() or theirs.is_empty():
 		room_economy_label.text = _t("MATCH COMPLETE")
@@ -2916,7 +2928,9 @@ func _build_live_board(parent: Control) -> void:
 		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		heading.add_child(name)
-		heading.add_child(_label("ВАША КОМАНДА" if side == 0 else "СОПЕРНИКИ", 10, Broadcast.team_tint(side), true))
+		var side_label:=_label("ВАША КОМАНДА" if side == 0 else "СОПЕРНИКИ", 10, Broadcast.team_tint(side,_room_our_ct()), true)
+		side_label.name="RoomBoardSide%d"%side
+		heading.add_child(side_label)
 		if not match_busy:
 			var own_score:=int(room_result.get("our_score",-1))
 			var enemy_score:=int(room_result.get("enemy_score",-1))
@@ -2978,7 +2992,7 @@ func _build_live_board(parent: Control) -> void:
 
 
 func _build_round_timeline(parent: Control) -> void:
-	var box := _match_panel(parent, "ROUND HISTORY · ORANGE / YOUR TEAM   ·   BLUE / OPPONENT")
+	var box := _match_panel(parent, "ИСТОРИЯ РАУНДОВ · T / ОРАНЖЕВЫЙ · CT / ГОЛУБОЙ" if ui_language=="ru" else "ROUND HISTORY · T / ORANGE · CT / BLUE")
 	room_timeline = GridContainer.new()
 	room_timeline.columns = MatchFormat.half(MatchFormat.version_of(room_result))
 	room_timeline.add_theme_constant_override("h_separation", 4)
@@ -3044,6 +3058,27 @@ func _sort_live_board(board: Array) -> void:
 				var position := rank + 2
 				if row.get_index() != position:
 					row.get_parent().move_child(row, position)
+
+
+func _refresh_room_side_colors(our_ct: bool) -> void:
+	if not is_instance_valid(page_container): return
+	if room_score_label.get_meta("room_side_revision",null)==our_ct: return
+	room_score_label.set_meta("room_side_revision",our_ct)
+	var board: Array=room_result.get("scoreboard",[])
+	for i in range(mini(board.size(),room_rows.size())):
+		if is_instance_valid(room_rows[i]):
+			Broadcast.refresh_panel(room_rows[i],0 if i<5 else 1,our_ct)
+	for side in range(2):
+		var heading:=page_container.find_child("RoomBoardSide%d"%side,true,false) as Label
+		if is_instance_valid(heading):
+			heading.text=("ВАША КОМАНДА" if side==0 else "СОПЕРНИКИ") if ui_language=="ru" else ("YOUR TEAM" if side==0 else "OPPONENTS")
+			heading.text+=" · "+Broadcast.side_caption(side,our_ct)
+			heading.add_theme_color_override("font_color",Broadcast.team_tint(side,our_ct))
+	var overview:=page_container.find_child("FaceitRoomOverview",true,false) as Control
+	if is_instance_valid(overview):
+		for panel in overview.find_children("MatchroomCompactPlayer*","PanelContainer",true,false):
+			if panel.has_meta("broadcast_team"):
+				Broadcast.refresh_panel(panel,int(panel.get_meta("broadcast_team")),our_ct)
 
 
 func _refresh_live_details() -> void:
@@ -3856,8 +3891,10 @@ func _update_room_score() -> void:
 	if not is_instance_valid(room_score_label) or not is_instance_valid(room_phase_label):
 		return
 	var rounds: Array = room_result.get("rounds", [])
+	var our_ct:=_room_our_ct()
+	_refresh_room_side_colors(our_ct)
 	if is_instance_valid(room_position_label):
-		var hint_side := str(rounds[room_round-1].get("side","")) if match_busy and room_round>0 and room_round<=rounds.size() else ""
+		var hint_side := Broadcast.side_caption(0,our_ct) if match_busy else ""
 		var upcoming := match_busy and room_simulator!=null and (room_stage.begins_with("HALFTIME") or room_stage.begins_with("OVERTIME"))
 		if upcoming:
 			var next_ct := MatchFormat.ct_side(room_simulator.starts_ct,room_round,room_simulator.overtime_rules_version)
@@ -3875,14 +3912,14 @@ func _update_room_score() -> void:
 	if room_round > 0 and room_round <= rounds.size():
 		var entry: Dictionary = rounds[room_round - 1]
 		room_score_label.text = "%d : %d" % [int(entry["our_score"]), int(entry["enemy_score"])]
-		room_phase_label.text = _t("ROUND %d / %s") % [room_round, entry["side"]]
+		room_phase_label.text = _t("ROUND %d / %s") % [room_round+1 if match_busy and room_simulator!=null and not room_simulator.finished else room_round, Broadcast.side_caption(0,our_ct)]
 		if is_instance_valid(room_note_label):
 			room_note_label.text = InterfaceUI.event_text(str(entry["note"]),ui_language)
 			var remaining: Array = entry.get("alive_counts", [])
 			if remaining.size() == 2:
 				room_note_label.text += " · %d v %d alive" % [int(remaining[0]), int(remaining[1])]
 	if match_busy and (room_stage != "LIVE" or room_round == 0):
-		room_phase_label.text = InterfaceUI.event_text(room_stage if room_stage != "LIVE" else "ROUND 1 · LIVE",ui_language)
+		room_phase_label.text = InterfaceUI.event_text(room_stage if room_stage != "LIVE" else "ROUND 1 · LIVE",ui_language)+" · "+Broadcast.side_caption(0,our_ct)
 	if match_busy and room_paused:
 		room_phase_label.text = _t("PAUSED · ") + room_phase_label.text.trim_prefix(_t("PAUSED · "))
 	_refresh_live_details()
@@ -3896,7 +3933,7 @@ func _update_room_score() -> void:
 		var scores := room_score_label.text.split(":")
 		var a := int(room_result.get("our_score",0)) if not match_busy else int(scores[0])
 		var b := int(room_result.get("enemy_score",0)) if not match_busy else int(scores[1])
-		Matchroom.set_score(room_score_label,a,b,not match_busy)
+		Matchroom.set_score(room_score_label,a,b,not match_busy,our_ct)
 
 
 func _on_map_selected(index: int) -> void:

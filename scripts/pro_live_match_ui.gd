@@ -492,7 +492,8 @@ static func _killfeed(ui,parent: Control,result: Dictionary) -> void:
 	_pill(heading,str(count)+(" СОБЫТИЙ" if ru else " EVENTS"),MUTED,Color("#192838"),8)
 	if not latest.is_empty():
 		var winner_side:=0 if str(latest.get("winner",""))=="YOU" else 1
-		var winner_tint: Color=HOME if winner_side==0 else AWAY
+		var recorded_side:=str(latest.get("side",""))
+		var winner_tint: Color=_side_tint(recorded_side=="CT",winner_side) if recorded_side in ["CT","T"] else MUTED
 		var recap:=PanelContainer.new()
 		var recap_style:=_skin(Color("#172333"),winner_tint,7,true)
 		recap_style.set_content_margin_all(6)
@@ -529,7 +530,8 @@ static func _killfeed(ui,parent: Control,result: Dictionary) -> void:
 		var target:=int(raw.get("target",-1))
 		if actor<0 or actor>=board.size(): continue
 		var side:=int(board[actor].get("team",0))
-		var tint: Color=HOME if side==0 else AWAY
+		var recorded_side:=str(latest.get("side",""))
+		var tint: Color=_side_tint(recorded_side=="CT",side) if recorded_side in ["CT","T"] else MUTED
 		var is_headshot:=bool(raw.get("headshot",false))
 		var is_trade:=bool(raw.get("trade",false))
 		var event_tint:=Color("#e7c56e") if is_headshot else tint
@@ -592,8 +594,8 @@ static func _timeline(ui,parent: Control,result: Dictionary) -> void:
 	heading.add_child(title)
 	heading.add_child(_label(null,heading,str(rounds.size())+(" РАУНДОВ" if ru else " ROUNDS"),9,MUTED,true))
 	var legend:=_h(box,5)
-	_pill(legend,"A · ВАША КОМАНДА" if ru else "A · YOU",HOME,Color("#2a211d"),8)
-	_pill(legend,"B · СОПЕРНИК" if ru else "B · OPPONENT",AWAY,Color("#1c2938"),8)
+	_pill(legend,"T · АТАКА" if ru else "T · ATTACK",T_SIDE,Color("#2a211d"),8)
+	_pill(legend,"CT · ЗАЩИТА" if ru else "CT · DEFENSE",CT_SIDE,Color("#1c2938"),8)
 	var flow:=HFlowContainer.new()
 	flow.add_theme_constant_override("h_separation",4)
 	flow.add_theme_constant_override("v_separation",4)
@@ -611,7 +613,8 @@ static func _timeline(ui,parent: Control,result: Dictionary) -> void:
 			_pill(flow,("ОТ %d" % overtime_number) if ru else ("OT %d" % overtime_number),Color("#d7b6ff"),Color("#292337"),8)
 		var entry: Dictionary=rounds[i]
 		var won:=str(entry.get("winner",""))=="YOU"
-		var tint: Color=HOME if won else AWAY
+		var recorded_side:=str(entry.get("side",""))
+		var tint: Color=_side_tint(recorded_side=="CT",0 if won else 1) if recorded_side in ["CT","T"] else MUTED
 		var tile:=PanelContainer.new()
 		tile.custom_minimum_size=Vector2(43,38)
 		var round_style:=_skin(Color(tint.r,tint.g,tint.b,0.13),tint,5,false)
