@@ -185,27 +185,27 @@ static func build(ui) -> void:
 		tab.add_theme_constant_override("icon_max_width",18)
 		tab.custom_minimum_size.x=118
 		tabs.add_child(tab)
-	var archive := Stats.filtered(ui.career)
+	var archive := HLTVDirectory.filtered(ui)
 	var overview := HFlowContainer.new()
 	overview.name = "HLTVOverviewMetrics"
 	overview.add_theme_constant_override("h_separation",10)
 	overview.add_theme_constant_override("v_separation",10)
 	root.add_child(overview)
 	root.move_child(overview,2)
-	var player_total := Stats.rankings(archive,1,"","rating","").size()
+	var player_total := HLTVDirectory.player_index(ui).size()
 	_metric_tile(ui,overview,"ИГРОКОВ В БАЗЕ",str(player_total),"с официальной статистикой",_view.bind(ui,body,opts,"players"),"HLTVOverviewMetric_players")
-	_metric_tile(ui,overview,"КОМАНД",str(Stats.groups(archive,"team").size()),"в архиве матчей",_view.bind(ui,body,opts,"teams"),"HLTVOverviewMetric_teams")
-	_metric_tile(ui,overview,"ТУРНИРОВ",str(Stats.groups(archive,"event").size()),"учтено в карьере",_view.bind(ui,body,opts,"events"),"HLTVOverviewMetric_events")
+	_metric_tile(ui,overview,"КОМАНД",str(HLTVDirectory.archive_groups(ui,"team").size()),"в архиве матчей",_view.bind(ui,body,opts,"teams"),"HLTVOverviewMetric_teams")
+	_metric_tile(ui,overview,"ТУРНИРОВ",str(HLTVDirectory.archive_groups(ui,"event").size()),"учтено в карьере",_view.bind(ui,body,opts,"events"),"HLTVOverviewMetric_events")
 	_metric_tile(ui,overview,"КАРТ В АРХИВЕ",str(archive.size()),"официальные протоколы",_view.bind(ui,body,opts,"results"),"HLTVOverviewMetric_results")
 	var event_values: Array = [""]
 	var event_labels: Array = ["Все турниры"]
-	for entry in Stats.groups(archive,"event"):
+	for entry in HLTVDirectory.archive_groups(ui,"event"):
 		event_values.append(str(entry["name"]))
 		event_labels.append(str(entry["name"]))
 	_option(ui,filters,body,opts,"event","Турнир",event_labels,event_values)
 	var team_values: Array = [""]
 	var team_labels: Array = ["Все команды"]
-	for entry in Stats.groups(archive,"team"):
+	for entry in HLTVDirectory.archive_groups(ui,"team"):
 		team_values.append(str(entry["name"]))
 		team_labels.append(ClubNames.club_display_name(str(entry["name"])))
 	_option(ui,filters,body,opts,"team","Команда",team_labels,team_values)
@@ -369,7 +369,7 @@ static func _render(ui,body: VBoxContainer,opts: Dictionary) -> void:
 	if is_instance_valid(filter_frame): filter_frame.visible = not detail
 	var overview := body.get_parent().find_child("HLTVOverviewMetrics",true,false) as Control
 	if is_instance_valid(overview): overview.visible = not detail and str(opts["view"]) == "players"
-	var maps := Stats.filtered(ui.career) if detail else Stats.filtered(ui.career,int(opts["days"]),str(opts["tier"]),str(opts["map"]),str(opts["event"]),str(opts["team"]))
+	var maps := HLTVDirectory.filtered(ui) if detail else HLTVDirectory.filtered(ui,int(opts["days"]),str(opts["tier"]),str(opts["map"]),str(opts["event"]),str(opts["team"]))
 	var state := Stats.state(ui.career)
 	body.add_child(ui._label("Карт в выборке: %d / %d · рейтинг движка (не официальный рейтинг HLTV)" % [maps.size(),state["maps"].size()],12,MUTED,false))
 	if int(state["discarded"]) > 0:
@@ -450,7 +450,7 @@ static func _toggle_columns(ui,body: VBoxContainer,opts: Dictionary) -> void:
 	_render(ui,body,opts)
 
 static func _players(ui,body: VBoxContainer,opts: Dictionary,maps: Array) -> void:
-	var ranked := Stats.rankings(maps,int(opts["min"]),str(opts["query"]),str(opts["sort"]),str(opts["team"]))
+	var ranked := HLTVDirectory.ranked_players(ui,maps,opts)
 	var table := panel(ui,body)
 	var title := HBoxContainer.new()
 	table.add_child(title)
@@ -850,7 +850,7 @@ static func _group_view(ui,body: VBoxContainer,opts: Dictionary,_maps: Array) ->
 	_back_button(ui,body,opts)
 	var key := str(opts["group_key"])
 	var name := str(opts["group"])
-	var group_maps := Stats.filtered(ui.career,0,"","",name if key=="event" else "",name if key=="team" else "")
+	var group_maps := HLTVDirectory.filtered(ui,0,"","",name if key=="event" else "",name if key=="team" else "")
 	var box := panel(ui,body,name if key!="team" else "ОБЗОР КЛУБА")
 	if key=="team":
 		_club_overview(ui,body,opts,box,name,group_maps)

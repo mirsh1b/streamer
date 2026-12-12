@@ -101,9 +101,12 @@ static func record(c: Dictionary,result: Dictionary,day: int,tag_a: String,tag_b
 	return true
 
 static func filtered(c: Dictionary,days: int = 0,tier: String = "",map_name: String = "",event_name: String = "",team: String = "") -> Array:
+	return filter_validated(Dossier.valid_maps(c),int(c.get("day",1)),days,tier,map_name,event_name,team)
+
+static func filter_validated(validated: Array,day: int,days: int=0,tier: String="",map_name: String="",event_name: String="",team: String="") -> Array:
 	var result: Array = []
-	var cutoff := int(c.get("day",1))-days+1
-	for m in Dossier.valid_maps(c):
+	var cutoff := day-days+1
+	for m in validated:
 		if days > 0 and int(m.get("day",0)) < cutoff:
 			continue
 		if not tier.is_empty() and m.get("tier","") != tier:
@@ -144,8 +147,6 @@ static func rankings(maps: Array,minimum: int = 1,query: String = "",sort_key: S
 			totals[id] = t
 	var result: Array = []
 	for t in totals.values():
-		if int(t["maps"]) < minimum or (not query.is_empty() and not str(t["name"]).to_lower().contains(query.to_lower())):
-			continue
 		t["avg_kills"] = float(t["kills"])/maxf(1.0,float(t["maps"]))
 		t["rating"] = float(t["rating_sum"])/maxf(1.0,float(t["maps"]))
 		t["kd"] = float(t["kills"])/maxf(1.0,float(t["deaths"]))
@@ -155,6 +156,14 @@ static func rankings(maps: Array,minimum: int = 1,query: String = "",sort_key: S
 		t["kpr"] = float(t["kills"])/maxf(1.0,float(t["rounds"]))
 		t["dpr"] = float(t["deaths"])/maxf(1.0,float(t["rounds"]))
 		t["hs_pct"] = 100.0*float(t["hs"])/maxf(1.0,float(t["kills"]))
+		result.append(t)
+	return select_rankings(result,minimum,query,sort_key)
+
+static func select_rankings(totals: Array,minimum: int=1,query: String="",sort_key: String="rating") -> Array:
+	var result: Array=[]
+	var needle:=query.to_lower()
+	for t in totals:
+		if int(t["maps"])<minimum or (not needle.is_empty() and not str(t["name"]).to_lower().contains(needle)): continue
 		result.append(t)
 	result.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
 		var av := float(a.get(sort_key,a["rating"]))

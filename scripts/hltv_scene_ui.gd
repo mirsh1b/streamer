@@ -11,6 +11,7 @@ const Art = preload("res://scripts/visual_assets.gd")
 const Pro = preload("res://scripts/pro_career.gd")
 const Contract = preload("res://scripts/career_contract_data.gd")
 const Stats = preload("res://scripts/pro_stats.gd")
+const Dossier = preload("res://scripts/identity_pro_dossier.gd")
 const LevelBadge = preload("res://scripts/faceit_level_badge.gd")
 const Accounts = preload("res://scripts/faceit_accounts.gd")
 const Calendar = preload("res://scripts/career_calendar.gd")
@@ -98,20 +99,52 @@ static func link(ui,parent: Control,value: String,callback: Callable,expand: boo
 	return item
 
 # Aggregate once per official archive revision, not once per player tile.
-static func player_index(ui) -> Dictionary:
+# All HLTV views share one validated archive per career revision. No copied
+# scoreboards, no persistent save data, no bypass of identity validation.
+static func archive_cache(ui) -> Dictionary:
 	var raw: Variant=ui.career.get("pro_stats",{})
 	var archive: Dictionary=raw if raw is Dictionary else {}
 	var maps: Variant=archive.get("maps",[])
 	var revision := [int(ui.career.get("day",1)),int(archive.get("serial",0)),maps.size() if maps is Array else 0]
-	if is_same(ui.get_meta("hltv_player_archive",null),archive) and ui.get_meta("hltv_player_revision",[])==revision:
-		return ui.get_meta("hltv_player_index",{})
-	var index := {}
-	for entry in Stats.rankings(Stats.filtered(ui.career)):
-		index[str(entry["id"])]=entry
-	ui.set_meta("hltv_player_archive",archive)
-	ui.set_meta("hltv_player_revision",revision)
-	ui.set_meta("hltv_player_index",index)
-	return index
+	var cached: Dictionary=ui.get_meta("hltv_archive_cache",{})
+	if is_same(cached.get("archive"),archive) and is_same(cached.get("source"),maps) and cached.get("revision",[])==revision:
+		return cached
+	cached={"archive":archive,"source":maps,"revision":revision,"valid":Dossier.valid_maps(ui.career)}
+	ui.set_meta("hltv_archive_cache",cached)
+	return cached
+
+static func filtered(ui,days: int=0,tier: String="",map_name: String="",event_name: String="",team: String="") -> Array:
+	return Stats.filter_validated(archive_cache(ui)["valid"],int(ui.career.get("day",1)),days,tier,map_name,event_name,team)
+
+static func archive_groups(ui,key: String) -> Array:
+	var cached := archive_cache(ui)
+	var field := "groups_"+key
+	if not cached.has(field): cached[field]=Stats.groups(cached["valid"],key)
+	return cached[field]
+
+static func player_index(ui) -> Dictionary:
+	var cached := archive_cache(ui)
+	if not cached.has("players"):
+		var index := {}
+		for entry in Stats.rankings(cached["valid"]):
+			index[str(entry["id"])]=entry
+		cached["players"]=index
+	return cached["players"]
+
+# Only one aggregate for the current filter combination. Sorting/paging and
+# changing the minimum map count do not rescan all scoreboards.
+static func ranked_players(ui,maps: Array,opts: Dictionary) -> Array:
+	var cached := archive_cache(ui)
+	var key := [int(opts.get("days",0)),str(opts.get("tier","")),str(opts.get("map","")),str(opts.get("event","")),str(opts.get("team",""))]
+	var totals: Array
+	if key==[0,"","","",""]:
+		totals=player_index(ui).values()
+	else:
+		if cached.get("rank_filter",[])!=key:
+			cached["rank_filter"]=key
+			cached["rank_totals"]=Stats.rankings(maps,1,"","rating",str(opts.get("team","")))
+		totals=cached["rank_totals"]
+	return Stats.select_rankings(totals,int(opts.get("min",1)),str(opts.get("query","")),str(opts.get("sort","rating")))
 
 static func metric(p: Dictionary,key: String) -> String:
 	if int(p.get("maps",0))<=0: return "—"
@@ -606,7 +639,18 @@ static func directory(ui,parent: Control,source: Array,ranks: Dictionary,filter_
 	if filter_tier:
 		var selected := ["","T1","T2","T3"].find(str(state.get("tier","")))
 		tier_picker.select(maxi(0,selected))
-	search.text_changed.connect(_query_changed.bind(ui,list,teams,ranks,state,counter,previous,next))
+	var debounce := Timer.new()
+	debounce.one_shot=true
+	debounce.wait_time=0.16
+	search.add_child(debounce)
+	debounce.timeout.connect(func(): _query_changed(search.text,ui,list,teams,ranks,state,counter,previous,next))
+	search.text_changed.connect(func(value: String):
+		state["query"]=value
+		state["page"]=0
+		debounce.start())
+	search.text_submitted.connect(func(value: String):
+		debounce.stop()
+		_query_changed(value,ui,list,teams,ranks,state,counter,previous,next))
 	if filter_tier:
 		tier_picker.item_selected.connect(_tier_changed.bind(ui,list,teams,ranks,state,counter,previous,next))
 	sort_picker.item_selected.connect(_sort_changed.bind(ui,list,teams,ranks,state,counter,previous,next))
@@ -617,21 +661,16 @@ static func directory(ui,parent: Control,source: Array,ranks: Dictionary,filter_
 # Cache a small set of validated official results, not full scoreboards.
 # Refresh only when the archive changes or the world moves to a new day.
 static func recent_results(ui) -> Array:
-	var archive: Variant=ui.career.get("pro_stats",{})
-	var raw: Dictionary=archive if archive is Dictionary else {}
-	var maps: Variant=raw.get("maps",[])
-	var revision := [int(ui.career.get("day",1)),int(raw.get("serial",0)),maps.size() if maps is Array else 0]
-	if ui.get_meta("hltv_results_revision",[])==revision:
-		return ui.get_meta("hltv_results_preview",[])
-	var results := Stats.filtered(ui.career)
+	var cached := archive_cache(ui)
+	if cached.has("recent"): return cached["recent"]
+	var results: Array=cached["valid"].duplicate()
 	results.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
 		if int(a["day"])!=int(b["day"]): return int(a["day"])>int(b["day"])
 		return int(a["id"])>int(b["id"]))
 	var preview: Array=[]
 	for m in results.slice(0,5):
 		preview.append({"id":m["id"],"day":m["day"],"a":m["a"],"b":m["b"],"score_a":m["score_a"],"score_b":m["score_b"],"map":m["map"]})
-	ui.set_meta("hltv_results_revision",revision)
-	ui.set_meta("hltv_results_preview",preview)
+	cached["recent"]=preview
 	return preview
 
 static func open_results(ui,match_id: int=0) -> void:
@@ -649,7 +688,7 @@ static func result_team(ui,parent: Control,tag: String,won: bool) -> void:
 	b.add_theme_font_size_override("font_size",12)
 	b.add_theme_color_override("font_color",D.GREEN if won else INK)
 	b.tooltip_text=ClubNames.club_display_name(tag)+" · Открыть клуб"
-	if Pro.team(tag,ui.career).is_empty():
+	if not ClubBadge.known(tag):
 		b.disabled=true
 		b.tooltip_text=ClubNames.club_display_name(tag)+" · Клуб больше не доступен"
 
@@ -672,7 +711,7 @@ static func result_preview(ui,parent: Control,club: String="") -> void:
 	var box := block(parent,DARK)
 	var results := recent_results(ui)
 	if not club.is_empty():
-		results=Stats.filtered(ui.career,0,"","","",club)
+		results=filtered(ui,0,"","","",club)
 		results.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
 			return int(a["day"])>int(b["day"]) if int(a["day"])!=int(b["day"]) else int(a["id"])>int(b["id"]))
 		results=results.slice(0,5)
