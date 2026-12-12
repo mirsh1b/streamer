@@ -80,36 +80,26 @@ static func audit_legacy_profile(p: Dictionary) -> bool:
 		init_profile(p)
 	return repaired or invalid
 
-# Saved NPC roles are not trusted over an explicitly known real-player role.
-# Keep role experience/counters, but restore the canonical specialization and its normal mastery floor.
+# A verified role is identity metadata, not a per-match stat buff.
+# Repair a mismatched legacy specialty once, but never refill mastery lost
+# naturally through aging when the preferred role is already correct.
 static func sync_reference_role(p: Dictionary) -> bool:
-	var raw_id := str(p.get("id",""))
-	var id := raw_id
-	if id.begins_with("npc_alt_"):
-		var parts := id.split("_")
-		if parts.size()>=4:
-			id = "npc_"+parts[2]
-	var reference: Dictionary = Nicknames.REAL_PROFILES.get(id,{})
-	if reference.is_empty() or not bool(reference.get("role_known",false)):
-		return false
-	var role := str(reference.get("role",""))
-	if not role in ROLES:
-		return false
-	var data: Dictionary = Attributes.ensure(p,raw_id)
+	var role:=Allocation.reference_role(p)
+	if role.is_empty(): return false
+	var previous_role:=str(p.get("preferred_role",""))
+	if previous_role==role: return false
+	var data: Dictionary=Attributes.ensure(p,str(p.get("id","")))
 	init_profile(p)
-	var previous_role := str(p.get("preferred_role",""))
-	var changed := previous_role!=role
-	if changed:
-		p["preferred_role"] = role
-	var scores: Dictionary = p.get("role_skills",{})
-	var mastery_floor := minf(Attributes.role_limit(data,true),Attributes.overall(data)+9.0)
-	if float(scores.get(role,1.0))+0.001<mastery_floor:
-		scores[role] = snappedf(mastery_floor,0.001)
-		changed = true
-	p["role_skills"] = scores
-	if changed:
-		init_profile(p)
-	return changed
+	p["preferred_role"]=role
+	var scores: Dictionary=p["role_skills"]
+	var mastery_floor:=minf(mastery_limit(p,role),Attributes.overall(data)+9.0)
+	# Aliases are match adapters, not new physical people. Do not grant
+	# them mastery merely because an alternate account requested a role.
+	if not str(p.get("id","")).begins_with("npc_alt_") and not bool(data.get("reference_specialty_repaired_v1",false)):
+		scores[role]=maxf(float(scores.get(role,1.0)),snappedf(mastery_floor,0.001))
+		data["reference_specialty_repaired_v1"]=true
+	init_profile(p)
+	return true
 
 # New generated players have a permanent birth aptitude and an optional
 # secondary role. The current preference can evolve without erasing mastery

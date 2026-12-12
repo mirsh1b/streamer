@@ -50,7 +50,31 @@ func _initialize() -> void:
 	var b:=Gen.newcomer(restored,0,500)
 	assert(a["generation_v2"]==b["generation_v2"] and a["id"]==b["id"] and a["name"]==b["name"])
 	assert(a["role_skills"]==b["role_skills"] and a["development"]["role_aptitude_v1"]==b["development"]["role_aptitude_v1"])
+	_check_role_review(a)
 	assert(roles.size()==5 and directions.size()==3)
 	print("CAREER DIRECTIONS ",directions)
 	print("PASS: 1000 actual newcomer profiles, unique names, exact ceilings, equal starting Elo, save continuation; roles=",roles)
 	quit()
+
+# Explicit fixture for the review contract. No synthetic match settlements.
+func _check_role_review(original: Dictionary) -> void:
+	var p: Dictionary=original.duplicate(true)
+	var main:=str(p["preferred_role"])
+	var secondary:=str(p["development"]["role_aptitude_v1"]["secondary"])
+	p["role_skills"][main]=25.0
+	p["role_skills"][secondary]=40.0
+	for role in Roles.ROLES:
+		if role!=main and role!=secondary: p["role_skills"][role]=20.0
+	var day:=int(p["debut_day"])+56
+	p["role_matches"][secondary]=23
+	assert(Roles.review_specialization(p,day).is_empty())
+	p["role_matches"][secondary]=24
+	assert(Roles.review_specialization(p,day+28).is_empty())
+	assert(Roles.review_specialization(p,day+28).is_empty())
+	p["role_matches"][secondary]=30
+	var mastery: Dictionary=p["role_skills"].duplicate()
+	var cap:=Roles.mastery_limit(p,main)
+	assert(Roles.review_specialization(p,day+56)==secondary)
+	Roles.init_profile(p)
+	assert(p["preferred_role"]==secondary and p["role_skills"]==mastery and Roles.mastery_limit(p,main)==cap)
+	assert(Roles.review_specialization(p,day+57).is_empty())

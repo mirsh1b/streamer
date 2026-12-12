@@ -77,6 +77,8 @@ static func _reference_id(p: Dictionary) -> String:
 	return id
 
 static func reference_role(p: Dictionary) -> String:
+	# Generated people never inherit a catalog identity's specialization.
+	if p.has("generation_v2") or p.get("development",{}).has("role_aptitude_v1"): return ""
 	var id:=_reference_id(p)
 	var reference: Dictionary = Nicknames.REAL_PROFILES.get(id, {})
 	if reference.is_empty(): reference=Streamers.roster_profile(id)

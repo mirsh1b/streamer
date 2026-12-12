@@ -14,6 +14,7 @@ const REVIEW_INTERVAL := 28
 const SCREAM_ID := "npc_0319"
 const FIRST_ID := 1000
 const Blueprint = preload("res://scripts/generation_blueprint.gd")
+const Streamers = preload("res://scripts/russian_streamers.gd")
 const Dates = preload("res://scripts/career_dates.gd")
 
 static func state(c: Dictionary) -> Dictionary:
@@ -113,7 +114,7 @@ static func _unique_id(c: Dictionary) -> String:
 	for p in c.get("faceit_players", []):
 		taken[str(p["id"])] = true
 	var id := "npc_%04d" % int(s["next_id"])
-	while taken.has(id) or s["retired"].has(id):
+	while taken.has(id) or s["retired"].has(id) or Streamers.seed_slot(id)>=0:
 		s["next_id"] = int(s["next_id"]) + 1
 		id = "npc_%04d" % int(s["next_id"])
 	s["next_id"] = int(s["next_id"]) + 1
