@@ -77,6 +77,11 @@ var listing_price: SpinBox
 var listing_demand: Label
 var listing_id := ""
 var texture_paths: Dictionary = {}
+# Public collections only; no hidden account identities or synthetic copies.
+var owned_index: Dictionary = {}
+var owner_page := 0
+const OWNER_PAGE_SIZE := 6
+const REGISTRY_ACCENT := Color("#72d9e8")
 const KINDS := ["","rifle","awp","pistol","smg","heavy","knife","gloves"]
 
 static func open_profile(host,p: Dictionary) -> void:
@@ -140,7 +145,8 @@ func setup(host: Control,p: Dictionary,in_browser: bool = false) -> void:
 	if not embedded: ui._pause_clock(false)
 	var memory: Dictionary = ui.get_meta("skin_market_view_state",{}) if embedded else {}
 	market_view = str(memory.get("view","market" if embedded else "inventory"))
-	if not market_view in ["market","inventory","peer","offers","history","my_listings","cases"]: market_view="market"
+	if not market_view in ["market","inventory","peer","offers","history","my_listings","cases","owned"]: market_view="market"
+	if not embedded and market_view=="owned": market_view="inventory"
 	layout_width = ui.get_viewport_rect().size.x
 	if not embedded: layout_width = minf(layout_width,1080.0)
 	wide_layout = embedded and layout_width>=1200.0
@@ -190,7 +196,15 @@ func setup(host: Control,p: Dictionary,in_browser: bool = false) -> void:
 		market_button.name="SkinMarketCatalog"
 		view_buttons["market"]=market_button
 		nav.add_child(market_button)
-		if embedded: nav.move_child(market_button,0)
+		if embedded:
+			nav.move_child(market_button,0)
+			var registry_button := Button.new()
+			registry_button.name="SkinMarketOwned"
+			registry_button.text="Имеющиеся скины"
+			registry_button.pressed.connect(func(): _view("owned"))
+			view_buttons["owned"]=registry_button
+			nav.add_child(registry_button)
+			nav.move_child(registry_button,1)
 		var peer_button := Button.new()
 		peer_button.text = "От игроков"
 		peer_button.pressed.connect(func(): _view("peer"))
@@ -471,6 +485,7 @@ func _view(next: String) -> void:
 	market_view=next
 	selected_id=""
 	page_index=0
+	owner_page=0
 	refresh()
 	if changed and Motion.enabled(ui):
 		Motion.reveal(list,0.12,0.86)
@@ -492,18 +507,20 @@ func refresh() -> void:
 		_style_market_action(button,mode==market_view,6,6)
 		if embedded:
 			var active: bool=mode==market_view
-			var tab_style:=_surface(Color("#2a3a2a") if active else Color.TRANSPARENT,ACCENT if active else EDGE,3,7)
+			var tab_accent := REGISTRY_ACCENT if mode=="owned" else ACCENT
+			var tab_style:=_surface(Color("#20343a") if active and mode=="owned" else (Color("#2a3a2a") if active else Color.TRANSPARENT),tab_accent if active else EDGE,3,7)
 			tab_style.set_border_width_all(0)
 			tab_style.border_width_bottom=3 if active else 1
 			button.add_theme_stylebox_override("normal",tab_style)
-			button.add_theme_color_override("font_color",ACCENT if active else MUTED)
+			button.add_theme_color_override("font_color",tab_accent if active else MUTED)
+	owned_index=build_owned_index(ui.career) if market_view in ["owned","market"] else {}
 	var ids := Market.inventory(ui.career,person)
 	var collection_total := Market.value(ids,ui.career)
 	_update_section()
 	if embedded:
 		wallet_value.text="$%d"%Market.wallet(ui.career) if owns() else "—"
 		collection_value.text="$%d"%collection_total
-		activity_value.text=str(ui.career.get("skin_market",{}).get("listings",{}).size())
+		activity_value.text=str(Peer.listings(ui.career).size()+Peer.player_listings(ui.career).size())
 	summary.text = "Предметов: %d · Стоимость: $%d · Уважение: +%.1f" % [ids.size(),collection_total,Market.respect_value(collection_total)]
 	if owns() and not embedded: summary.text += " · Баланс: $%d" % Market.wallet(ui.career)
 	summary.visible=not embedded or market_view=="inventory"
@@ -529,13 +546,19 @@ func refresh() -> void:
 	if is_instance_valid(inbox_button): inbox_button.text="Предложения (%d)" % (0 if Peer.friend_offer(ui.career).is_empty() else 1)
 	if view_buttons.has("my_listings"): view_buttons["my_listings"].text="Мои лоты (%d)"%Peer.player_listings(ui.career).size()
 	catalogue_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_SHOW_NEVER if market_view=="cases" else ScrollContainer.SCROLL_MODE_DISABLED
-	var catalogue_view := market_view in ["inventory","market"]
+	var catalogue_view := market_view in ["inventory","market","owned"]
+	var registry := market_view=="owned"
+	query.placeholder_text="Поиск скина или ника владельца" if registry else "Поиск: оружие или название скина"
+	sort_picker.set_item_text(3,"Больше владельцев" if registry else "Популярные")
+	stock_picker.text="Есть лоты" if registry else "В наличии у площадки"
+	inspection_panel.add_theme_stylebox_override("panel",_surface(Color("#17252e") if registry else PANEL,Color("#365b67") if registry else EDGE,9,9))
+	if not compact_layout: inspection_panel.custom_minimum_size.x=300 if registry and layout_width>=1200.0 else 256
 	inspection_panel.visible=catalogue_view
 	facet_panel.visible=catalogue_view
 	sort_picker.visible=catalogue_view
 	query.visible=market_view not in ["offers","history","my_listings","cases"]
 	toolbar.visible=query.visible or sort_picker.visible
-	stock_picker.visible=market_view=="market"
+	stock_picker.visible=market_view in ["market","owned"]
 	affordable_picker.visible=market_view=="market"
 	favorite_picker.visible=owns()
 	if embedded and not owns():
@@ -563,15 +586,16 @@ func refresh() -> void:
 		_remember()
 		return
 	var shown: Array = ids
-	if market_view=="market":
-		shown = []
-		var listed := {}
-		for lot in Peer.listings(ui.career): listed[str(lot["id"])]=true
-		for row in Catalog.ITEMS:
-			var key := str(row["id"])
-			if Market.stock(ui.career,key)>0 or listed.has(key): shown.append(key)
-	var needle := query.text.to_lower()
-	var filtered: Array = filter_items(shown,needle)
+	if registry:
+		shown=owned_index.keys()
+		_add_registry_overview()
+	elif market_view=="market":
+		shown=[]
+		for key in owned_index:
+			var item: Dictionary=owned_index[key]
+			if int(item["stock"])+int(item["npc_listed"])>0: shown.append(key)
+	var needle := query.text.strip_edges().to_lower()
+	var filtered: Array = shown.filter(func(key): return _registry_matches(str(key),needle)) if registry else filter_items(shown,needle)
 	var kind := str(KINDS[category_picker.selected])
 	if not kind.is_empty(): filtered=filtered.filter(func(key): return str(Market.item(str(key)).get("kind",""))==kind)
 	if market_view=="market" and affordable_picker.button_pressed:
@@ -589,22 +613,32 @@ func refresh() -> void:
 		if not rarity.is_empty() and str(Market.item(str(key)).get("rarity",""))!=rarity: continue
 		if owns() and favorite_picker.button_pressed and not key in favorites: continue
 		if market_view=="market" and stock_picker.button_pressed and Market.stock(ui.career,str(key))<=0: continue
+		if registry and stock_picker.button_pressed and _registry_lots(owned_index[key])<=0: continue
 		quotes[key]=price
 		final_ids.append(key)
 	filtered=final_ids
 	var mode := sort_picker.selected
-	var popular := History.popularity(ui.career) if mode==3 else {}
+	var popular := History.popularity(ui.career) if mode==3 and not registry else {}
 	filtered.sort_custom(func(a,b):
-		if mode==0: return str(Market.item(str(a)).get("name",""))<str(Market.item(str(b)).get("name",""))
-		if mode==3 and int(popular.get(a,0))!=int(popular.get(b,0)): return int(popular.get(a,0))>int(popular.get(b,0))
+		if mode==0:
+			var an := str(Market.item(str(a)).get("name",""))
+			var bn := str(Market.item(str(b)).get("name",""))
+			return str(a)<str(b) if an==bn else an<bn
+		if mode==3 and registry:
+			var ac: int=owned_index[a]["owners"].size()
+			var bc: int=owned_index[b]["owners"].size()
+			if ac!=bc: return ac>bc
+		if mode==3 and not registry and int(popular.get(a,0))!=int(popular.get(b,0)): return int(popular.get(a,0))>int(popular.get(b,0))
 		if quotes[a]==quotes[b]: return str(a)<str(b)
 		return quotes[a]>quotes[b] if mode==1 else quotes[a]<quotes[b])
 	_page(filtered.size())
 	var visible_ids := filtered.slice(page_index*PAGE_SIZE,(page_index+1)*PAGE_SIZE)
-	if not selected_id in visible_ids: selected_id = str(visible_ids[0]) if not visible_ids.is_empty() else ""
+	if not selected_id in visible_ids:
+		selected_id = str(visible_ids[0]) if not visible_ids.is_empty() else ""
+		owner_page=0
 	var grid := GridContainer.new()
 	grid.name="SkinMarketGrid"
-	var available := layout_width-(184.0 if wide_layout else 0.0)-(276.0 if not compact_layout else 0.0)-64.0
+	var available := layout_width-(184.0 if wide_layout else 0.0)-(inspection_panel.custom_minimum_size.x+20.0 if not compact_layout else 0.0)-64.0
 	grid.columns=clampi(floori((available+TILE_GAP)/float(TILE_WIDTH+TILE_GAP)),1,7)
 	page_grid=grid
 	grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -616,7 +650,9 @@ func refresh() -> void:
 		grid.add_child(_tile(id,int(quotes[id]),ids))
 	_fit_grid.call_deferred()
 	_show_item(ids)
-	if filtered.is_empty():
+	if filtered.is_empty() and registry:
+		_empty_peer("Пока нет предметов в открытых коллекциях и на площадке. Реестр заполнится по мере получения скинов." if shown.is_empty() else "По этим фильтрам ничего не найдено. Попробуй другой ник или название скина.")
+	elif filtered.is_empty():
 		_empty_peer("Пока нет доступных лотов. Скины появятся после открытия кейсов, дропов CYBERSHOKE и продаж игроками." if market_view=="market" and shown.is_empty() else "Ничего не найдено. Измени запрос или сбрось фильтры.")
 	_remember()
 
@@ -630,8 +666,8 @@ func _fit_grid() -> void:
 	page_grid.columns=clampi(floori((available+TILE_GAP)/float(TILE_WIDTH+TILE_GAP)),1,7)
 
 func _update_section() -> void:
-	var titles := {"market":"Торговая площадка","inventory":"Коллекция","peer":"Лоты игроков","offers":"Входящие предложения","history":"История операций","my_listings":"Мои объявления","cases":"Кейсы и коллекции"}
-	var descriptions := {"market":"Только реальные лоты · кейсы и дропы CYBERSHOKE","inventory":"Управляй коллекцией и выставляй предметы на продажу","peer":"Сравни цены, договаривайся с продавцами","offers":"Личные предложения от знакомых игроков","history":"Последние операции с предметами и игровыми деньгами","my_listings":"Активные лоты, срок действия и спрос","cases":"Игровые предметы · случайный результат"}
+	var titles := {"owned":"Имеющиеся скины","market":"Торговая площадка","inventory":"Коллекция","peer":"Лоты игроков","offers":"Входящие предложения","history":"История операций","my_listings":"Мои объявления","cases":"Кейсы и коллекции"}
+	var descriptions := {"owned":"Реестр открытых коллекций · выбери предмет, чтобы увидеть владельцев","market":"Только реальные лоты · кейсы и дропы CYBERSHOKE","inventory":"Управляй коллекцией и выставляй предметы на продажу","peer":"Сравни цены, договаривайся с продавцами","offers":"Личные предложения от знакомых игроков","history":"Последние операции с предметами и игровыми деньгами","my_listings":"Активные лоты, срок действия и спрос","cases":"Игровые предметы · случайный результат"}
 	section_title.text=str(titles.get(market_view,""))
 	section_detail.text=str(descriptions.get(market_view,""))
 	if market_view=="inventory" and str(person.get("id",""))!="you":
@@ -642,6 +678,7 @@ func _remember() -> void:
 	if embedded: ui.set_meta("skin_market_view_state",{"view":market_view,"selected":selected_id,"page":page_index,"query":query.text,"sort":sort_picker.selected,"category":category_picker.selected,"affordable":affordable_picker.button_pressed,"rarity":rarity_picker.selected,"min_price":roundi(price_min.value),"max_price":roundi(price_max.value),"in_stock":stock_picker.button_pressed,"favorites_only":favorite_picker.button_pressed})
 
 func _select_item(id: String,ids: Array) -> void:
+	if selected_id!=id: owner_page=0
 	selected_id=id
 	# Selecting a skin only updates two small UI regions, not the whole catalogue.
 	if is_instance_valid(page_grid):
@@ -653,7 +690,7 @@ func _select_item(id: String,ids: Array) -> void:
 					style.set_border_width_all(2 if active else 1)
 					style.border_width_top=3
 					var tint := Color(str(Market.item(str(tile.name).trim_prefix("SkinTile_")).get("color","#777777")))
-					style.border_color=ACCENT if active else tint.darkened(0.45)
+					style.border_color=(REGISTRY_ACCENT if market_view=="owned" else ACCENT) if active else tint.darkened(0.45)
 	_show_item(ids)
 	_remember()
 
@@ -675,6 +712,9 @@ func _show_item(ids: Array) -> void:
 			child.queue_free()
 	if selected_id.is_empty():
 		inspector.add_child(_label("Выбери предмет",16,MUTED))
+		return
+	if market_view=="owned":
+		_show_registry_item()
 		return
 	var id := selected_id
 	var row := Market.item(id)
@@ -753,6 +793,14 @@ func _show_item(ids: Array) -> void:
 			SharedUI.set_button_hint(action,reason)
 			inspector_footer.add_child(_label(reason,12,MUTED))
 	if market_view=="market":
+		var record: Dictionary=owned_index.get(id,{})
+		if embedded and not record.is_empty():
+			var owners_button := Button.new()
+			owners_button.name="SkinMarketViewOwners"
+			owners_button.text="Владельцы · %d"%record["owners"].size()
+			owners_button.custom_minimum_size.y=34
+			owners_button.pressed.connect(_browse_registry.bind(id))
+			inspector_footer.add_child(owners_button)
 		inspector.add_child(HSeparator.new())
 		inspector.add_child(_label("Предложения от игроков",15,INK))
 		var offers: Array = Peer.listings(ui.career).filter(func(q): return str(q["id"])==id)
@@ -819,7 +867,7 @@ func _page(count: int) -> void:
 	page_index=clampi(page_index,0,pages-1)
 	page_label.text="%d–%d из %d  ·  %d / %d"%[page_index*PAGE_SIZE+1 if count>0 else 0,mini((page_index+1)*PAGE_SIZE,count),count,page_index+1,pages]
 	section_count.text="Всего: %d"%count if market_view!="cases" else ""
-	paging_bar.visible=pages>1 or market_view in ["market","inventory"]
+	paging_bar.visible=pages>1 or market_view in ["market","inventory","owned"]
 	prev_button.disabled=page_index==0
 	next_button.disabled=page_index+1>=pages
 
@@ -1112,17 +1160,19 @@ func _tile(id: String,price: int,ids: Array) -> Button:
 	var row := Market.item(id)
 	var tile := Button.new()
 	tile.name="SkinTile_"+id
-	tile.custom_minimum_size=Vector2(TILE_WIDTH,150)
+	var registry := market_view=="owned"
+	var accent := REGISTRY_ACCENT if registry else ACCENT
+	tile.custom_minimum_size=Vector2(TILE_WIDTH,176 if registry else 150)
 	tile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	tile.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	var selected := id==selected_id
 	var rarity_color := Color(str(row.get("color","#777777")))
-	var style := _surface(Color("#19241d").lerp(rarity_color,0.08),ACCENT if selected else EDGE,7,6)
+	var style := _surface((Color("#192932") if registry else Color("#19241d")).lerp(rarity_color,0.08),accent if selected else EDGE,8,6)
 	style.set_border_width_all(2 if selected else 1)
 	style.border_width_top=3
-	style.border_color=ACCENT if selected else rarity_color.darkened(0.45)
+	style.border_color=accent if selected else rarity_color.darkened(0.45)
 	tile.add_theme_stylebox_override("normal",style)
-	var hover := _surface(Color("#29382c").lerp(rarity_color,0.12),ACCENT,8,8)
+	var hover := _surface((Color("#28434e") if registry else Color("#29382c")).lerp(rarity_color,0.12),accent,8,8)
 	hover.border_width_top=3
 	tile.add_theme_stylebox_override("hover",hover)
 	tile.tooltip_text=str(row.get("name",id))+" · "+_wear(str(row.get("wear","")))
@@ -1138,7 +1188,7 @@ func _tile(id: String,price: int,ids: Array) -> Button:
 	content.offset_bottom=-6
 	var picture := TextureRect.new()
 	picture.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	picture.custom_minimum_size.y=66
+	picture.custom_minimum_size.y=76 if registry else 66
 	picture.size_flags_vertical=Control.SIZE_FILL
 	picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -1159,14 +1209,29 @@ func _tile(id: String,price: int,ids: Array) -> Button:
 	var footer := HBoxContainer.new()
 	footer.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	content.add_child(footer)
-	var cost := _label("$%d"%price,19,ACCENT)
+	var cost := _label(("≈$%d" if registry else "$%d")%price,19,accent)
 	cost.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	cost.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	footer.add_child(cost)
-	if market_view=="market":
-		var stock := Market.stock(ui.career,id)
-		var status := _label("×%d"%stock if stock>0 else "Нет",11,MUTED)
+	if registry:
+		var record: Dictionary=owned_index.get(id,{})
+		var owners: Array=record.get("owners",[])
+		var copies := owners.size()+int(record.get("stock",0))
+		var count := _label("×%d"%copies,12,INK)
+		count.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		footer.add_child(count)
+		var info := _label("%d влад. · %d лот."%[owners.size(),_registry_lots(record)],11,REGISTRY_ACCENT if _registry_lots(record)>0 else MUTED)
+		info.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		info.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		content.add_child(info)
+		tile.tooltip_text+="\nЭкземпляров в открытом реестре: %d · владельцев: %d · лотов: %d"%[copies,owners.size(),_registry_lots(record)]
+	elif market_view=="market":
+		var record: Dictionary=owned_index.get(id,{})
+		var stock := int(record.get("stock",0))
+		var offers := int(record.get("npc_listed",0))
+		var status := _label("×%d"%(stock+offers),11,ACCENT if stock+offers>0 else MUTED)
 		status.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		status.tooltip_text="На площадке: %d · от игроков: %d"%[stock,offers]
 		footer.add_child(status)
 	if owns():
 		var star := Button.new()
@@ -1340,3 +1405,267 @@ func _refresh_my_listings() -> void:
 		button.custom_minimum_size.y=32
 		button.pressed.connect(_cancel_listing.bind(id))
 		action_box.add_child(button)
+
+
+# ----- Public ownership directory ------------------------------------------------
+# The market uses one-copy-per-skin-ID inventories. A listing is a reference to
+# an existing copy, not extra supply. Only the signed-in personal account is
+# visible; NPC aliases and private account UIDs are never exposed here.
+static func _registry_entry(index: Dictionary,id: String) -> Dictionary:
+	if not index.has(id):
+		index[id]={"owners":[],"stock":0,"npc_listed":0,"own_listed":0}
+	return index[id]
+
+static func _registry_add_owner(index: Dictionary,market: Dictionary,ids: Variant,owner: String,profile_id: String,nickname: String,archived: bool,listed: Dictionary,personal: bool=false) -> void:
+	for raw in Market.clean(ids):
+		var id := str(raw)
+		var entry := _registry_entry(index,id)
+		var price := int(listed.get(id,0))
+		entry["owners"].append({"id":profile_id,"name":nickname,"archived":archived,"self":personal,"earned":Supply.has(market,owner,id),"ask":price})
+		if price>0:
+			var counter := "own_listed" if personal else "npc_listed"
+			entry[counter]=int(entry[counter])+1
+
+static func build_owned_index(career: Dictionary) -> Dictionary:
+	var index := {}
+	var market: Dictionary=career.get("skin_market",{}) if career.get("skin_market",{}) is Dictionary else {}
+	var day := int(career.get("day",1))
+	# Ignore pre-migration warehouse quantities rather than counting seeded supply.
+	if int(market.get("earned_supply_version",0))>=1:
+		var stock: Variant=market.get("stock",{})
+		if stock is Dictionary:
+			for raw in stock:
+				var id := str(raw)
+				var amount := maxi(0,int(stock[raw]))
+				if amount>0 and not Market.item(id).is_empty(): _registry_entry(index,id)["stock"]=amount
+	var lots := {}
+	for lot in Peer.listings(career):
+		var owner := str(lot.get("owner",""))
+		var id := str(lot.get("id",""))
+		if not owner.is_empty() and not id.is_empty() and int(lot.get("ask",0))>0:
+			lots[owner]={id:int(lot["ask"])}
+	var finance: Dictionary=market.get("npc",{}) if market.get("npc",{}) is Dictionary else {}
+	var seen := {}
+	var generations: Dictionary=career.get("npc_generations",{}) if career.get("npc_generations",{}) is Dictionary else {}
+	var retired: Variant=generations.get("retired",{})
+	var retired_rows: Array=retired.values() if retired is Dictionary else []
+	for group in [career.get("faceit_players",[]),retired_rows]:
+		if not group is Array: continue
+		for p in group:
+			if not p is Dictionary: continue
+			var owner := str(p.get("id",""))
+			if owner.is_empty() or owner=="you" or owner.begins_with("npc_alt_") or bool(p.get("is_alias",false)) or seen.has(owner): continue
+			seen[owner]=true
+			var record: Variant=finance.get(owner,{})
+			if not record is Dictionary: continue
+			var archived := p.has("retired_day") or bool(p.get("retired",false)) or (retired is Dictionary and retired.has(owner))
+			var nickname := str(p.get("faceit_name",p.get("name",owner)))
+			_registry_add_owner(index,market,record.get("ids",[]),owner,owner,nickname,archived,{} if archived else lots.get(owner,{}))
+	var uid := SupplyCases.account_uid(career)
+	if not uid.is_empty():
+		var own_ids: Variant=market.get("own",[]) if uid=="faceit_you_main" else market.get("account_items",{}).get(uid,[])
+		var accounts: Dictionary=career.get("faceit_accounts",{})
+		var active: String=str(accounts.get("active","main"))
+		var account: Dictionary=accounts.get("own",{}).get(active,{})
+		var nickname := str(account.get("name",career.get("player_name","ROOKIE")))
+		var own_lots := {}
+		if uid=="faceit_you_main":
+			for lot in Peer.player_listings(career):
+				var id := str(lot.get("id",""))
+				if not id.is_empty() and int(lot.get("price",0))>0 and int(lot.get("expires",0))>day: own_lots[id]=int(lot["price"])
+		_registry_add_owner(index,market,own_ids,uid,"you",nickname,false,own_lots,true)
+	return index
+
+static func _registry_lots(record: Dictionary) -> int:
+	return int(record.get("stock",0))+int(record.get("npc_listed",0))+int(record.get("own_listed",0))
+
+func _registry_matches(id: String,needle: String) -> bool:
+	if needle.is_empty() or str(Market.item(id).get("name","")).to_lower().contains(needle): return true
+	var record: Dictionary=owned_index.get(id,{})
+	for owner in record.get("owners",[]):
+		if str(owner.get("name","")).to_lower().contains(needle): return true
+	return false
+
+func _registry_stat(parent: Container,title: String,value: String,tint: Color) -> void:
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size.x=116
+	panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var style := _surface(Color("#17262e"),Color("#36525d"),8,9)
+	style.border_width_bottom=2
+	style.border_color=tint.darkened(0.48)
+	panel.add_theme_stylebox_override("panel",style)
+	parent.add_child(panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation",1)
+	panel.add_child(column)
+	column.add_child(_label(title,11,MUTED))
+	column.add_child(_label(value,24,tint))
+
+func _add_registry_overview() -> void:
+	var all_owners := {}
+	var copies := 0
+	var lots := 0
+	for entry in owned_index.values():
+		var owners: Array=entry["owners"]
+		copies+=owners.size()
+		lots+=_registry_lots(entry)
+		for owner in owners: all_owners[str(owner["id"])]=true
+	var metrics := HFlowContainer.new()
+	metrics.name="SkinOwnedOverview"
+	metrics.add_theme_constant_override("h_separation",6)
+	metrics.add_theme_constant_override("v_separation",6)
+	list.add_child(metrics)
+	_registry_stat(metrics,"ВИДОВ СКИНОВ",str(owned_index.size()),REGISTRY_ACCENT)
+	_registry_stat(metrics,"В КОЛЛЕКЦИЯХ",str(copies),INK)
+	_registry_stat(metrics,"ВЛАДЕЛЬЦЕВ",str(all_owners.size()),INK)
+	_registry_stat(metrics,"В ПРОДАЖЕ",str(lots),ACCENT)
+	var note := _label("Открытые коллекции и текущий аккаунт · один лот не увеличивает число экземпляров.",12,MUTED)
+	note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	list.add_child(note)
+
+func _browse_registry(id: String) -> void:
+	if not embedded or Market.item(id).is_empty(): return
+	_open_catalogue_item("owned",id)
+
+func _open_catalogue_item(mode: String,id: String) -> void:
+	market_view=mode
+	selected_id=id
+	page_index=0
+	owner_page=0
+	query.text=str(Market.item(id).get("name",id))
+	category_picker.select(0)
+	rarity_picker.select(0)
+	price_min.set_value_no_signal(0)
+	price_max.set_value_no_signal(0)
+	stock_picker.set_pressed_no_signal(false)
+	affordable_picker.set_pressed_no_signal(false)
+	favorite_picker.set_pressed_no_signal(false)
+	refresh()
+
+func _show_registry_item() -> void:
+	var id := selected_id
+	var record: Dictionary=owned_index.get(id,{})
+	if record.is_empty():
+		inspector.add_child(_label("Предмет больше не доступен в реестре",14,MUTED))
+		return
+	var item := Market.item(id)
+	var tint := Color(str(item.get("color","#ffffff")))
+	var kicker := _label("РЕЕСТР КОЛЛЕКЦИЙ",11,REGISTRY_ACCENT)
+	inspector.add_child(kicker)
+	var title := _label(str(item.get("name",id)),21,INK)
+	title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	inspector.add_child(title)
+	var detail := _label(_rarity(str(item.get("rarity","")))+" · "+_wear(str(item.get("wear",""))),12,tint)
+	detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	inspector.add_child(detail)
+	var stage := PanelContainer.new()
+	var stage_style := _surface(Color("#111b24").lerp(tint,0.13),tint.darkened(0.48),9,5)
+	stage_style.border_width_bottom=3
+	stage.add_theme_stylebox_override("panel",stage_style)
+	stage.clip_contents=true
+	inspector.add_child(stage)
+	var picture := TextureRect.new()
+	picture.texture=_skin_texture(id)
+	picture.custom_minimum_size.y=118
+	picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	stage.add_child(picture)
+	inspector.add_child(_label("ОЦЕНОЧНАЯ СТОИМОСТЬ",11,MUTED))
+	inspector.add_child(_label("≈ $%d"%Market.price(ui.career,id),26,REGISTRY_ACCENT))
+	var owners: Array=record["owners"].duplicate()
+	var totals := HFlowContainer.new()
+	totals.add_theme_constant_override("h_separation",6)
+	totals.add_theme_constant_override("v_separation",6)
+	inspector.add_child(totals)
+	_registry_stat(totals,"ЭКЗЕМПЛЯРОВ",str(owners.size()+int(record["stock"])),INK)
+	_registry_stat(totals,"ЛОТОВ",str(_registry_lots(record)),ACCENT)
+	if int(record["stock"])>0:
+		var stock_note := _label("На площадке без владельца: %d"%int(record["stock"]),12,MUTED)
+		stock_note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		inspector.add_child(stock_note)
+	inspector.add_child(HSeparator.new())
+	inspector.add_child(_label("Владельцы · %d"%owners.size(),17,INK))
+	owners.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+		if int(a["ask"])>0 and int(b["ask"])<=0: return true
+		if int(a["ask"])<=0 and int(b["ask"])>0: return false
+		if bool(a["self"])!=bool(b["self"]): return bool(a["self"])
+		if bool(a["archived"])!=bool(b["archived"]): return not bool(a["archived"])
+		var an := str(a["name"]).to_lower()
+		var bn := str(b["name"]).to_lower()
+		return str(a["id"])<str(b["id"]) if an==bn else an<bn)
+	if owners.is_empty():
+		var empty := _label("Экземпляры находятся на площадке. В открытых коллекциях владельцев нет.",12,MUTED)
+		empty.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		inspector.add_child(empty)
+	var pages := maxi(1,ceili(float(owners.size())/OWNER_PAGE_SIZE))
+	owner_page=clampi(owner_page,0,pages-1)
+	for owner in owners.slice(owner_page*OWNER_PAGE_SIZE,(owner_page+1)*OWNER_PAGE_SIZE):
+		_add_registry_owner(owner)
+	if pages>1:
+		var nav := HBoxContainer.new()
+		inspector.add_child(nav)
+		var previous := Button.new()
+		previous.text="‹"
+		previous.tooltip_text="Предыдущие владельцы"
+		previous.custom_minimum_size=Vector2(34,30)
+		previous.disabled=owner_page==0
+		previous.pressed.connect(_step_owner_page.bind(-1))
+		nav.add_child(previous)
+		var indicator := _label("%d / %d"%[owner_page+1,pages],12,MUTED)
+		indicator.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		indicator.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		indicator.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		nav.add_child(indicator)
+		var next := Button.new()
+		next.text="›"
+		next.tooltip_text="Следующие владельцы"
+		next.custom_minimum_size=Vector2(34,30)
+		next.disabled=owner_page>=pages-1
+		next.pressed.connect(_step_owner_page.bind(1))
+		nav.add_child(next)
+	var offers := int(record["stock"])+int(record["npc_listed"])
+	var browse := Button.new()
+	browse.name="SkinOwnedGoToMarket"
+	browse.text="На торговую площадку · %d"%offers if offers>0 else "Нет доступных предложений"
+	browse.custom_minimum_size.y=38
+	browse.disabled=offers<=0
+	_style_market_action(browse,offers>0,7,7)
+	browse.pressed.connect(_open_catalogue_item.bind("market",id))
+	inspector_footer.add_child(browse)
+	if int(record["own_listed"])>0:
+		var my_lot := Button.new()
+		my_lot.text="Мой выставленный лот"
+		my_lot.pressed.connect(_view.bind("my_listings"))
+		inspector_footer.add_child(my_lot)
+
+func _step_owner_page(direction: int) -> void:
+	owner_page=maxi(0,owner_page+direction)
+	_show_item([])
+
+func _add_registry_owner(owner: Dictionary) -> void:
+	var ask := int(owner.get("ask",0))
+	var personal := bool(owner.get("self",false))
+	var legacy := not bool(owner.get("earned",false))
+	var archived := bool(owner.get("archived",false))
+	var tint := ACCENT if ask>0 else (Color("#d5aa73") if legacy else REGISTRY_ACCENT)
+	var panel := PanelContainer.new()
+	var style := _surface(Color("#202c34"),Color("#354d57"),7,6)
+	style.border_width_left=3
+	style.border_color=tint.darkened(0.52)
+	panel.add_theme_stylebox_override("panel",style)
+	inspector.add_child(panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation",3)
+	panel.add_child(column)
+	var nickname := str(owner["name"])
+	var button: Button=ui._profile_button(str(owner["id"]),nickname,40,120,"FACEIT")
+	button.custom_minimum_size.y=42
+	button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	button.add_theme_font_size_override("font_size",14)
+	column.add_child(button)
+	var status := "На продаже · $%d"%ask if ask>0 else ("Старый предмет · не для торговли" if legacy else ("Архивная коллекция" if archived else "В личной коллекции"))
+	if personal: status="Мой скин · "+status
+	var caption := _label(status,12,tint)
+	caption.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(caption)
