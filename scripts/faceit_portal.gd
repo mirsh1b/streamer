@@ -774,7 +774,7 @@ static func chrome(ui, sidebar: ScrollContainer, top: HBoxContainer) -> void:
 	# Preserve existing controls, focus and search input when a data refresh
 	# leaves the surrounding FACEIT navigation unchanged.
 	var signature: Array = [ui.active_page,ui.faceit_tab,ui.ui_language,busy,logged_in,ui.room_open,ui.ladder_search if ui.active_page=="LADDER" else "",account_text,account_icon,int(c.get("elo",650)) if logged_in else 0,sidebar.get_instance_id()]
-	if top.get_meta("nr_chrome_signature",[])==signature and sidebar.get_child_count()==(1 if logged_in else 0) and top.get_child_count()==(4 if logged_in else 3):
+	if top.get_meta("nr_chrome_signature",[])==signature and sidebar.get_child_count()==(1 if logged_in else 0) and top.get_child_count()==(3 if logged_in else 2):
 		return
 	_clear(sidebar)
 	_clear(top)
@@ -794,14 +794,6 @@ static func chrome(ui, sidebar: ScrollContainer, top: HBoxContainer) -> void:
 		back.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
 		back.clip_text=false
 		top.add_child(back)
-		var menu_button := orange_button(ui,"← В МЕНЮ",Callable(ui,"_return_to_menu"),false)
-		menu_button.name="FaceitMainMenu"
-		menu_button.custom_minimum_size.x=112
-		menu_button.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-		menu_button.disabled=busy
-		menu_button.tooltip_text="Сохранить карьеру и вернуться в главное меню"
-		SharedSkin.set_button_hint(menu_button,"Сначала заверши текущую активность." if busy else menu_button.tooltip_text)
-		top.add_child(menu_button)
 		return
 	var margin := MarginContainer.new()
 	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -884,14 +876,6 @@ static func chrome(ui, sidebar: ScrollContainer, top: HBoxContainer) -> void:
 		elo_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 		elo_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		elo_label.custom_minimum_size.x = 76
-	var menu_button := orange_button(ui,"В МЕНЮ",Callable(ui,"_return_to_menu"),false)
-	menu_button.name="FaceitMainMenu"
-	menu_button.custom_minimum_size.x=96
-	menu_button.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-	menu_button.disabled=busy
-	menu_button.tooltip_text="Сохранить карьеру и вернуться в главное меню"
-	SharedSkin.set_button_hint(menu_button,"Сначала заверши текущую активность." if busy else menu_button.tooltip_text)
-	top.add_child(menu_button)
 
 static func _submit_search(_value: String, ui, entry: LineEdit) -> void:
 	ui._faceit_search_player(entry)

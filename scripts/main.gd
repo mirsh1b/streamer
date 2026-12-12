@@ -216,6 +216,7 @@ var _returning_to_menu := false
 var _quit_after_return := false
 var _return_checkpoint_ready := false
 var exit_dialog: Window
+var menu_return_confirmation: ConfirmationDialog
 var close_restore_valid := false
 var close_restore_clock_running := false
 var close_restore_clock_accumulator := 0.0
@@ -595,10 +596,6 @@ func _build_shell() -> void:
 	(footer_card.get_parent().get_parent() as Control).hide()
 	career_status_label = _label(InterfaceUI.career_status(ContractData.status(career),ui_language), 13, ACCENT, true)
 	footer_card.add_child(career_status_label)
-	var menu_button := _button("В ГЛАВНОЕ МЕНЮ", Callable(self, "_return_to_menu"), false)
-	menu_button.name = "CareerMainMenu"
-	menu_button.custom_minimum_size.y = 29
-	side_column.add_child(menu_button)
 
 	faceit_sidebar = ScrollContainer.new()
 	faceit_sidebar.name = "FaceitSidebar"
@@ -635,14 +632,6 @@ func _build_shell() -> void:
 	top_row.add_theme_constant_override("separation", 8)
 	top_margin.add_child(top_row)
 
-	var top_menu_button := _button("В МЕНЮ", Callable(self, "_return_to_menu"), false)
-	top_menu_button.name = "CareerTopMenuButton"
-	top_menu_button.custom_minimum_size = Vector2(92, 26)
-	top_menu_button.add_theme_font_size_override("font_size", 11)
-	top_menu_button.tooltip_text = "Сохранить карьеру и вернуться в главное меню"
-	top_menu_button.disabled = match_busy or activity_busy or planner_running
-	top_row.add_child(top_menu_button)
-
 	top_title = _label("CAREER HUB", 17, TEXT, true)
 	top_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_row.add_child(top_title)
@@ -654,11 +643,6 @@ func _build_shell() -> void:
 	faceit_top.hide()
 	top_margin.add_child(faceit_top)
 	faceit_top.alignment = BoxContainer.ALIGNMENT_END
-	var faceit_menu_button := _button("← В МЕНЮ",Callable(self,"_return_to_menu"),false)
-	faceit_menu_button.name = "FaceitMainMenu"
-	faceit_menu_button.tooltip_text = "Вернуться в главное меню"
-	faceit_menu_button.custom_minimum_size = Vector2(112,30)
-	faceit_top.add_child(faceit_menu_button)
 
 	# One persistent clock, outside both workspace headers and page contents.
 	var time_panel := PanelContainer.new()
@@ -1271,6 +1255,25 @@ func _refresh_topbar() -> void:
 	career_status_label.text = "%s\n%s" % [str(career.get("player_name", "ROOKIE")), InterfaceUI.career_status(ContractData.status(career),ui_language)]
 	career_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
+
+# Exit is a deliberate action in Settings, not a navigation shortcut.
+func _confirm_return_to_menu() -> void:
+	if closing_career or close_requested or _close_save_failed: return
+	if active_page!="MENU" or faceit_workspace or match_busy or activity_busy or planner_running: return
+	if is_instance_valid(menu_return_confirmation): return
+	var dialog := ConfirmationDialog.new()
+	menu_return_confirmation=dialog
+	dialog.title="ВЫХОД В ГЛАВНОЕ МЕНЮ"
+	dialog.dialog_text="Сохранить карьеру и выйти в главное меню?"
+	dialog.ok_button_text="Сохранить и выйти"
+	dialog.cancel_button_text="Остаться в игре"
+	dialog.confirmed.connect(func():
+		dialog.queue_free()
+		_return_to_menu())
+	dialog.canceled.connect(dialog.queue_free)
+	add_child(dialog)
+	dialog.popup_centered()
+	dialog.get_cancel_button().grab_focus.call_deferred()
 
 func _return_to_menu() -> void:
 	if closing_career or close_requested or _close_save_failed: return
@@ -4585,9 +4588,12 @@ func _build_menu() -> void:
 	var music_ui := MusicUI.new()
 	music_ui.language = ui_language
 	music_panel.add_child(music_ui)
-	var return_button := _button("В ГЛАВНОЕ МЕНЮ", Callable(self, "_return_to_menu"), false)
-	return_button.disabled = match_busy or activity_busy
-	menu.add_child(return_button)
+	var exit_panel := _card(views[0],"ВЫХОД ИЗ КАРЬЕРЫ","",0)
+	exit_panel.add_child(_label("Прогресс сохранится перед возвращением в главное меню.",13,MUTED,false))
+	var return_button := _button("Сохранить и выйти в главное меню",Callable(self,"_confirm_return_to_menu"),false)
+	return_button.name="SettingsReturnToMenu"
+	return_button.disabled=match_busy or activity_busy or planner_running or clock_step_active or closing_career
+	exit_panel.add_child(return_button)
 
 
 func _set_ui_preferences(_language: String, _scale: float, animations: bool, persist: bool = true) -> void:
@@ -4683,18 +4689,11 @@ func _refresh_clock() -> void:
 		if is_instance_valid(nav_button):
 			var disabled := navigation_locked and not planner_running
 			if nav_button.disabled!=disabled: nav_button.disabled=disabled
-	if is_instance_valid(career_sidebar):
-		var main_menu := career_sidebar.find_child("CareerMainMenu",true,false) as Button
-		if is_instance_valid(main_menu) and main_menu.disabled!=navigation_locked:
-			main_menu.disabled = navigation_locked
-	if is_instance_valid(career_top):
-		var top_menu := career_top.find_child("CareerTopMenuButton",true,false) as Button
-		if is_instance_valid(top_menu) and top_menu.disabled!=navigation_locked:
-			top_menu.disabled = navigation_locked
-	if is_instance_valid(faceit_top):
-		var faceit_menu := faceit_top.find_child("FaceitMainMenu",true,false) as Button
-		if is_instance_valid(faceit_menu) and faceit_menu.disabled!=navigation_locked:
-			faceit_menu.disabled = navigation_locked
+	if active_page=="MENU" and is_instance_valid(page_container):
+		var return_button := page_container.find_child("SettingsReturnToMenu",true,false) as Button
+		var exit_locked := navigation_locked or clock_step_active or closing_career
+		if is_instance_valid(return_button) and return_button.disabled!=exit_locked:
+			return_button.disabled=exit_locked
 	if is_instance_valid(calendar_status_label):
 		var calendar_status_label_caption: String = Calendar.display_stamp(career,ui_language) + "  ·  " + _t("ENERGY") + " %d / 100" % int(s["energy"])
 		if calendar_status_label.text!=calendar_status_label_caption: calendar_status_label.text=calendar_status_label_caption
