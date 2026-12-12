@@ -6,11 +6,11 @@ const Fans=preload("res://scripts/faceit_followers.gd")
 func _persist(_c: Dictionary)->bool: return true
 func _reject(_c: Dictionary)->bool: return false
 func fixture()->Dictionary:
-	var c: Dictionary={"day":1,"player_name":"QA_customer","elo":650,"matches":0,"skill":35.0,"pro_career":{"balance":200,"contract":{}},"faceit_players":[],"skin_market":{"npc":{}}}
+	var c: Dictionary={"day":1,"player_name":"QA_customer","elo":650,"matches":0,"skill":35.0,"pro_career":{"balance":2500,"contract":{}},"faceit_players":[],"skin_market":{"npc":{}}}
 	for i in range(1300,1400):
 		var id:="npc_%04d"%i
 		c["faceit_players"].append({"id":id,"name":"fictional_%d"%i,"elo":700 if i==1300 else 3000,"skill":85.0,"matches":0,"history":[],"career_life":{"club":""}})
-		c["skin_market"]["npc"][id]={"balance":100,"reserve":0,"style":"GRINDER"}
+		c["skin_market"]["npc"][id]={"balance":1000,"reserve":0,"style":"GRINDER"}
 	Accounts.state(c)
 	Service.state(c)
 	Trade.state(c)
@@ -25,7 +25,7 @@ func _initialize()->void:
 	new_order["escrow"]=4
 	new_order["base_price"]=4
 	assert(Service.order_base(new_order)==4)
-	assert(Service.order_base({"start":650,"target":750})==5)
+	assert(Service.order_base({"start":650,"target":750})==120)
 	var c:=fixture()
 	var uid:=Trade.slot_uid(c,"you","main")
 	c["faceit_social"]={"friends":["npc_1300"],"friendship_v2":true,"blocked":["npc_1399"]}
@@ -38,7 +38,7 @@ func _initialize()->void:
 	assert(not Service.customer_action(c,"post",uid,699,_persist))
 	assert(JSON.stringify(c)==initial)
 	assert(Service.customer_action(c,"post",uid,750,_persist))
-	assert(c["pro_career"]["balance"]==195)
+	assert(c["pro_career"]["balance"]==2380)
 	assert(not Service.customer_action(c,"post",uid,750,_persist))
 	assert(not Trade.publish(c,"you",uid,500,1,true))
 	var offer:=Service.customer_order(c)
@@ -50,23 +50,23 @@ func _initialize()->void:
 			break
 	assert(not executor.is_empty())
 	assert(not Service.accept_npc(c,offer,executor,1,"missing_partner"))
-	assert(c["pro_career"]["balance"]==195)
+	assert(c["pro_career"]["balance"]==2380)
 	assert(Service.assign_npc(c,offer,executor,1,"missing_partner"))
 	assert(Service.customer_order(c).get("helper","").is_empty())
 	assert(not Accounts.has_account(c))
 	var active:=Service.customer_order(c)
 	assert(Accounts.picker_slots(c)[0]==Accounts.RESERVED)
 	var filled: Dictionary=JSON.parse_string(JSON.stringify(c))
-	filled.pro_career.balance=600
+	filled.pro_career.balance=2900
 	assert(not Accounts.create(filled,"Reserved",1))
 	for position in [5,3,2,4]:
 		assert(Accounts.create(filled,"Spare%d"%position,position))
 	assert(Accounts.free_slots(filled)==0 and not Accounts.create(filled,"Overflow"))
-	assert(filled.pro_career.balance==200)
+	assert(filled.pro_career.balance==2500)
 	assert(Service.close_npc(filled,executor,1,true))
 	assert(Accounts.picker_slots(filled)==["main","alt_3","alt_2","alt_4","alt_1"])
 	assert(Trade.slot_uid(filled,"you","main")==uid)
-	assert(c["pro_career"]["balance"]==200-int(active["escrow"]))
+	assert(c["pro_career"]["balance"]==2500-int(active["escrow"]))
 	assert(int(active["escrow"])<=int(offer["escrow"]))
 	var record:=Accounts.alias_record(c,str(active["slot"]))
 	assert(record["locked"] and record["account_uid"]==uid)
@@ -94,8 +94,8 @@ func _initialize()->void:
 	assert(c["skill"]==35.0 and Trade.person(c,executor)["elo"]==3000)
 	assert(c["faceit_social"]["friends"]==["npc_1300"] and c["faceit_social"]["blocked"]==["npc_1399"])
 	assert(Fans.count(c,"you:main")==1 and Fans.follows(c,"npc_1300","you:main"))
-	assert(c["skin_market"]["npc"][executor]["balance"]==100+int(active["escrow"])-Service.Terms.fee(int(active["escrow"]),int(active.get("tariff_version",1))))
-	assert(c["pro_career"]["balance"]==200-int(active["escrow"]) and Service.state(c)["npc_fees"]==Service.Terms.fee(int(active["escrow"]),int(active.get("tariff_version",1))))
+	assert(c["skin_market"]["npc"][executor]["balance"]==1000+int(active["escrow"])-Service.Terms.fee(int(active["escrow"]),int(active.get("tariff_version",1))))
+	assert(c["pro_career"]["balance"]==2500-int(active["escrow"]) and Service.state(c)["npc_fees"]==Service.Terms.fee(int(active["escrow"]),int(active.get("tariff_version",1))))
 	assert(not Service.close_npc(c,executor,1))
 	assert(Service.customer_order(c).is_empty())
 	# Manual customer choice uses real available quotes and revalidates the bid.
@@ -128,7 +128,7 @@ func _initialize()->void:
 	assert(int(Service.customer_order(c)["escrow"])==int(bids[0]["quote"]))
 	assert(int(Service.customer_order(c)["deadline"])==int(bids[0]["due"]))
 	assert(Service.close_npc(c,chosen,1,true))
-	assert(c["pro_career"]["balance"]==200)
+	assert(c["pro_career"]["balance"]==2500)
 	# Waiting for an executor cannot consume the agreed working term.
 	c=fixture()
 	uid=Trade.slot_uid(c,"you","main")
@@ -141,32 +141,32 @@ func _initialize()->void:
 	assert(Service.customer_action(c,"choose",late_id,int(bool(late["flexible"])),_persist))
 	assert(int(Service.customer_order(c)["deadline"])==10+int(Service.customer_order(c)["term"])+int(late["extra_days"]))
 	assert(Service.close_npc(c,late_id,10,true))
-	assert(c["pro_career"]["balance"]==200)
+	assert(c["pro_career"]["balance"]==2500)
 	assert(Service.state(c)["outcome_diagnostics"]["npc"]["reasons"]["CANCELLED"]==1)
 	c=fixture()
 	uid=Trade.slot_uid(c,"you","main")
 	assert(Service.post_customer(c,uid,750,1))
 	assert(Service.customer_action(c,"cancel","",0,_persist))
 	assert(Service.state(c)["outcome_diagnostics"]["unassigned"]["reasons"]["CUSTOMER_CANCELLED"]==1)
-	assert(c["pro_career"]["balance"]==200)
+	assert(c["pro_career"]["balance"]==2500)
 	# A funded NPC order is not charged twice when the hero accepts it.
 	c=fixture()
 	var client:="npc_1300"
 	var npc_uid:=Trade.slot_uid(c,client,client)
 	assert(Service.post(c,{"id":"npc_test","client":client,"uid":npc_uid,"start":700,"target":800,"price":Service.price(700,800),"term":21,"kind":"BOOST"},1))
-	assert(c["skin_market"]["npc"][client]["balance"]==95)
+	assert(c["skin_market"]["npc"][client]["balance"]==880)
 	assert(Service.offers(c).size()==1)
 	assert(Service.action(c,"accept","npc_test",_persist))
-	assert(c["skin_market"]["npc"][client]["balance"]==95)
+	assert(c["skin_market"]["npc"][client]["balance"]==880)
 	assert(Service.state(c)["posted"].is_empty())
 	assert(Service.action(c,"cancel","",_persist))
-	assert(c["skin_market"]["npc"][client]["balance"]==100)
+	assert(c["skin_market"]["npc"][client]["balance"]==1000)
 	assert(Trade.slot_uid(c,client,client)==npc_uid)
 	c=fixture()
 	uid=Trade.slot_uid(c,"you","main")
 	assert(Service.customer_action(c,"post",uid,750,_persist))
 	assert(Service.customer_action(c,"cancel","",0,_persist))
-	assert(c["pro_career"]["balance"]==200)
+	assert(c["pro_career"]["balance"]==2500)
 	assert(Service.customer_order(c).is_empty())
 	# Premium worker is excluded by a standard budget, accepted by a higher
 	# explicit ceiling; the surplus is immediately released and cannot be billed twice.
@@ -185,16 +185,16 @@ func _initialize()->void:
 	assert(Service.post_customer(c,uid,1650,1))
 	assert(not Service.accept_npc(c,Service.customer_order(c),premium,1))
 	assert(Service.customer_action(c,"cancel","",0,_persist))
-	assert(c["pro_career"]["balance"]==200)
+	assert(c["pro_career"]["balance"]==2500)
 	assert(Service.post_customer(c,uid,1650,1,130))
 	assert(int(Service.customer_order(c)["term"])==70 and int(Service.customer_order(c)["search_deadline"])==29)
 	var reserve:=int(Service.customer_order(c)["escrow"])
-	assert(reserve>=base and c["pro_career"]["balance"]==200-reserve)
+	assert(reserve>=base and c["pro_career"]["balance"]==2500-reserve)
 	assert(Service.accept_npc(c,Service.customer_order(c),premium,1))
 	var charged:=int(Service.customer_order(c)["escrow"])
-	assert(charged>base and charged<=reserve and c["pro_career"]["balance"]==200-charged)
+	assert(charged>base and charged<=reserve and c["pro_career"]["balance"]==2500-charged)
 	assert(Service.close_npc(c,premium,1,true))
-	assert(c["pro_career"]["balance"]==200)
+	assert(c["pro_career"]["balance"]==2500)
 	# Rare fictional low-Elo advertiser: matching uses its public claim,
 	# while the actual account and skill remain unchanged.
 	c=fixture()
@@ -226,7 +226,7 @@ func _initialize()->void:
 	assert(int(Service.customer_order(c)["escrow"])<int(weak_offer["escrow"]))
 	assert(int(Trade.person(c,weak)["elo"])==1000 and float(Trade.person(c,weak)["skill"])==40.0)
 	assert(Service.close_npc(c,weak,weak_day,true))
-	assert(c["pro_career"]["balance"]==200)
+	assert(c["pro_career"]["balance"]==2500)
 	# An unfunded loan must never enter settlement as a reserved posting,
 	# even in a legacy career before the first daily market update.
 	c=fixture()
@@ -258,7 +258,7 @@ func _initialize()->void:
 	pending["target"]=600
 	assert(Service.offers(c,20,1).is_empty())
 	assert(Service.retire_removed_services(c,1))
-	assert(c["pro_career"]["balance"]==200)
+	assert(c["pro_career"]["balance"]==2500)
 	assert(Service.post_customer(c,uid,750,1))
 	for p in c["faceit_players"]:
 		if int(p["elo"])>=2500 and Service.worker_allowed(c,p,1):
@@ -273,7 +273,7 @@ func _initialize()->void:
 	assert(Service.npc_progress(c,legacy,1)=="SERVICE_REMOVED")
 	assert(Service.retire_removed_services(c,1))
 	assert(Service.retire_removed_services(c,1))
-	assert(c["pro_career"]["balance"]==200 and Trade.slot_uid(c,"you","main")==uid)
+	assert(c["pro_career"]["balance"]==2500 and Trade.slot_uid(c,"you","main")==uid)
 	assert(Service.state(c)["npc_history"][0]["status"]=="SERVICE_REMOVED")
 	_check_extension()
 	print("PASS: hero orders, escrow rollback, NPC acceptance, account return, real settlement, budget ceiling and refund, rare claimed-Elo mismatch, solo fallback and unfunded escrow rejected")

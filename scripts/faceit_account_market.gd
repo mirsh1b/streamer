@@ -1,8 +1,8 @@
 extends RefCounted
 # Pricing and intentions only. No listing, account ownership or money is changed here.
-const RATINGS := [400,500,1000,1500,2000,2500,3000,3500,4000,4500]
-const PRICES := [4,18,50,140,360,900,10000,25000,60000,150000]
-const PRICE_SCHEMA := 2
+const RATINGS := [400,500,1000,1500,2000,2500,2750,3000,3500,4000,4500]
+const PRICES := [4,18,50,140,360,900,1800,3600,8500,18000,40000]
+const PRICE_SCHEMA := 3
 const LOW_ELO_PRICE_DIVISOR := 5.0
 const LOW_ELO_CEILING := 2500
 const REGISTRATION := 100
@@ -18,10 +18,10 @@ static func base_price(elo: int) -> int:
 		if elo <= RATINGS[i]:
 			var f := float(elo-RATINGS[i-1])/float(RATINGS[i]-RATINGS[i-1])
 			return roundi(lerpf(float(PRICES[i-1]),float(PRICES[i]),f))
-	return PRICES[-1]+mini(5500,elo-RATINGS[-1])*180
+	return PRICES[-1]+mini(5500,elo-RATINGS[-1])*60
 
 # Same ceiling for NPC and human orders: no manual ask can exceed the
-# maximum legal quote. The expensive 3000+ rating anchors stay unchanged.
+# maximum legal quote. Above 2500 Elo a progressive scarcity premium applies.
 static func max_listing_price(elo: int) -> int:
 	return maxi(1,roundi(float(base_price(elo))*1.35))
 
@@ -105,7 +105,7 @@ static func intent(p: Dictionary, wallet: Dictionary, owned: Array, day: int) ->
 	if count<ACCOUNT_LIMIT and available>=50 and roll>=900 and roll<950 and style in ["TRADER","GRINDER","COLLECTOR"]:
 		return {"kind":"BUY","budget":mini(available,80),"target_elo":1000+50*(roll%5),"max_gap":150}
 	if count<ACCOUNT_LIMIT and available>=250 and roll>=950 and style in ["SPENDER","TRADER","COLLECTOR","GRINDER"]:
-		return {"kind":"BUY","budget":mini(available,roundi(available*0.65)),"target_elo":clampi(roundi(650+skill*25),MIN_SALE_ELO,4000)}
+		return {"kind":"BUY","budget":mini(available,roundi(available*0.35)),"target_elo":clampi(roundi(650+skill*25),MIN_SALE_ELO,4000)}
 	if available>=20 and roll>=985 and style in ["SPENDER","GRINDER"]:
 		return {"kind":"BOOST","account_id":str(owned[0].get("id","")),"budget":mini(available,roundi(available*0.10))}
 	return {}

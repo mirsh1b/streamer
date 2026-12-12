@@ -134,10 +134,17 @@ static func proposals(c: Dictionary, limit: int = MAX_OFFERS, at_day: int = -1) 
 				target=maxi(start+Terms.MIN_ORDER_ELO,boundary+5)
 				if reason!="REPEAT": reason="LEVEL"
 				break
-		var term := Policy.standard_days(target-start)
+		# Real disposable cash determines how many points the NPC can buy.
+		# Keep half of free cash available for life/other purchases; wealthy
+		# NPCs can still fund expensive high-rating steps.
+		var available:=int(Market.funds(c,id)["available"])
+		var spending_limit:=floori(float(available)*0.50)
 		var cost := price(start,target)
-		if cost<=0: continue
-		if int(Market.funds(c,id)["available"]) < cost: continue
+		while target-start>Terms.MIN_ORDER_ELO and cost>spending_limit:
+			target=maxi(start+Terms.MIN_ORDER_ELO,target-25)
+			cost=price(start,target)
+		if cost<=0 or cost>spending_limit: continue
+		var term := Policy.standard_days(target-start)
 		var token := ("service/%s/%s/%d/%d/%d/%d" % [id,uid,week,start,target,cost]).sha256_text().substr(0,20)
 		result.append({"id":token,"client":id,"uid":uid,"start":start,"target":target,"price":cost,"term":term,"reason":reason,"kind":"BOOST","preferred_worker":str(memory.get("preferred","")),"repeat_priority":repeat})
 	# Prefer jobs close to the player's current competitive ability, not just roster order.
@@ -213,7 +220,7 @@ static func reprice_post(c: Dictionary,id: String,day: int) -> bool:
 	var start:=int(a["data"]["elo"])
 	var target:=int(row["target"])
 	if not Policy.is_boost(row) or start>=target or target-start>Terms.MAX_ORDER_ELO: return false
-	if order_tariff_version(row)>=Terms.TARIFF_VERSION and not Terms.valid_new_order(start,target): return false
+	if order_tariff_version(row)>=Terms.WHOLE_DOLLAR_TARIFF_VERSION and not Terms.valid_new_order(start,target): return false
 	var base:=Terms.quote(start,target,order_tariff_version(row))
 	var cost:=Policy.quote(base,int(row.get("budget_percent",100)))
 	if client=="you" and cost>int(row["escrow"]): return false
@@ -733,6 +740,8 @@ static func accept(c: Dictionary, token: String, agreed_price: int=-1, agreed_du
 	if not Ledger.unique_live_uid(c,str(a["uid"]),client,str(a["slot"])): return false
 	var ceiling:=int(offer["price"])
 	if agreed_price!=-1 and (not bool(offer.get("reserved",false)) or agreed_price<=0 or agreed_price>ceiling): return false
+	if agreed_price!=-1 and order_tariff_version(offer)>=Terms.TARIFF_VERSION and agreed_price<Policy.quote(order_base(offer),60): return false
+	if not bool(offer.get("reserved",false)) and int(Market.funds(c,client)["available"])<ceiling: return false
 	var previous := Accounts.active_id(c)
 	var signed := Accounts.signed_in(c)
 	var day := int(c.get("day",1))
@@ -1657,7 +1666,7 @@ static func daily(c: Dictionary,day: int,excluded: Array=[]) -> void:
 		var available:=int(Market.funds(c,client_id)["available"])
 		var choice:=posmod(hash(str(proposal["id"])+"/budget"),100)
 		var percent:=80 if choice<20 else 130 if choice>=65 and available>=int(proposal["price"])*3 else 100
-		proposal["budget_percent"]=percent if Policy.quote(int(proposal["price"]),percent)<=available else 100
+		proposal["budget_percent"]=percent if Policy.quote(int(proposal["price"]),percent)<=floori(float(available)*0.50) else 100
 		if post(c,proposal,day):
 			s["last_auto_post"]=day
 			break

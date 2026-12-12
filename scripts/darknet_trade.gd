@@ -24,16 +24,17 @@ static func state(c: Dictionary) -> Dictionary:
 	if not s.get("cost_basis") is Dictionary: s["cost_basis"]={}
 	if not s.get("resale_profit") is Dictionary: s["resale_profit"]={}
 	c["darknet_market"]=s
-	if int(s.get("price_schema",0))<Pricing.PRICE_SCHEMA:
+	var previous_schema:=int(s.get("price_schema",0))
+	if previous_schema<Pricing.PRICE_SCHEMA:
 		# Set before resolving account payloads, so normalization is idempotent.
 		s["price_schema"]=Pricing.PRICE_SCHEMA
-		_reprice_legacy_listings(c,s)
+		_reprice_legacy_listings(c,s,previous_schema)
 	return s
 
 # Migrate live offers once, not completed sales, cost basis or balances.
 # Rotate serials on price changes so a stale confirmation cannot buy at
 # another price. Existing low-ELO asks retain their relative discount.
-static func _reprice_legacy_listings(c: Dictionary,s: Dictionary) -> void:
+static func _reprice_legacy_listings(c: Dictionary,s: Dictionary,previous_schema: int) -> void:
 	var rows: Dictionary=s["listings"]
 	for uid in rows.keys():
 		if not rows[uid] is Dictionary:
@@ -50,7 +51,7 @@ static func _reprice_legacy_listings(c: Dictionary,s: Dictionary) -> void:
 			rows.erase(uid)
 			continue
 		var price:=old_price
-		if elo<=Pricing.LOW_ELO_CEILING:
+		if previous_schema<2 and elo<=Pricing.LOW_ELO_CEILING:
 			price=maxi(1,roundi(float(old_price)/Pricing.LOW_ELO_PRICE_DIVISOR))
 		price=mini(price,Pricing.max_listing_price(elo))
 		if price!=old_price:
