@@ -2,7 +2,7 @@ extends RefCounted
 
 # Only explicit deletion of an inactive career may call this routine.
 # Known one-time migration backups belong to that occupant, not the slot.
-const MIGRATION_BACKUPS := [".pre_faceit_v5.bak", ".pre_roles_v3.bak", ".pre_age_v3.bak", ".pre_identity_uid_v1.bak", ".pre_loan_profile_v2.bak", ".pre_darknet_indexes_v1.bak", ".pre_boost_only.bak", ".pre_compression.bak"]
+const MIGRATION_BACKUPS := [".pre_faceit_v5.bak", ".pre_roles_v3.bak", ".pre_age_v3.bak", ".pre_identity_uid_v1.bak", ".pre_loan_profile_v2.bak", ".pre_darknet_indexes_v1.bak", ".pre_boost_only.bak", ".pre_compression.bak", ".pre_combat_history_v1.bak"]
 
 static func remove(absolute: String) -> bool:
 	if absolute.is_empty(): return false

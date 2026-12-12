@@ -89,10 +89,10 @@ func _verify_distribution() -> void:
 	for id in ["npc_0000","npc_0995","npc_1001","npc_900999"]:
 		var d := {}
 		Skill.ensure({"id":id,"elo":5000,"skill":98.0,"career_life":{"club":"T1"}},d)
-		assert(Skill.level(d)==10.0)
+		assert(Skill.level(d)==Skill.BASE)
 	var rookie := {}
 	Skill.ensure({"id":"npc_0030","debut_day":30},rookie)
-	assert(Skill.level(rookie)==10.0)
+	assert(Skill.level(rookie)==Skill.BASE)
 	var player := {"pro_game_xp":45.5}
 	Skill.ensure({"id":"you"},player)
 	assert(player[Skill.KEY]==45.5)

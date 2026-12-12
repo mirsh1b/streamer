@@ -115,9 +115,15 @@ func load_career() -> Dictionary:
 	# even after normalization mutates the owned dictionary.
 	var backup_source:=ProjectSettings.globalize_path(source) if not source.is_empty() else ""
 	var source_digest:=FileAccess.get_sha256(backup_source) if not backup_source.is_empty() else ""
-	if parsed.is_empty() and (active_slot > 0 or FileAccess.file_exists(save_path) or FileAccess.file_exists(save_path + ".bak") or FileAccess.file_exists(save_path + ".tmp")):
-		push_warning("Selected career is unreadable: " + save_path)
-		return {}
+	if parsed.is_empty():
+		if active_slot > 0 or FileAccess.file_exists(save_path) or FileAccess.file_exists(save_path + ".bak") or FileAccess.file_exists(save_path + ".tmp"):
+			push_warning("Selected career is unreadable: " + save_path)
+			return {}
+		# A standalone scene without any checkpoint is a new career, not
+		# corruption. The normal slot-based menu still requires a real slot.
+		var fresh := _new_career()
+		if fresh.is_empty(): return {}
+		return _with_defaults(fresh)
 	# Keep a one-time pre-migration snapshot outside the rotating .bak.
 	# Use the same recovery order as _read_recoverable and preserve exact bytes.
 	var account_state: Variant = parsed.get("faceit_accounts", {})
@@ -152,8 +158,18 @@ func load_career() -> Dictionary:
 	# fields or drops damaged records. No UID migration is performed here.
 	if not parsed.is_empty() and migrated and not _protect_identity_before_normalization(parsed,backup_source,source_digest):
 		return {}
+	var combat_pending := int(parsed.get("combat_history_recovery_v1",0)) < int(CombatHistoryRecovery.VERSION)
 	parsed = _migrate_combat_history_save(save_path, parsed, backup_source, source_digest)
 	if parsed.is_empty(): return {}
+	if combat_pending:
+		# The combat repair may have replaced the primary or promoted .tmp.
+		# Later migrations must still copy the exact original bytes, not a
+		# rewritten file under the old path/digest.
+		var original := _migration_original_source(save_path,backup_source,source_digest)
+		if original.is_empty():
+			push_error("Cannot locate protected original checkpoint after combat migration: "+save_path)
+			return {}
+		backup_source=original
 	var restored := _with_defaults(parsed)
 	if restored.is_empty(): return {}
 	# Restore only missing, independently proven DARKNET indexes. Keep the
@@ -226,11 +242,18 @@ func _migrate_all_combat_history_slots() -> void:
 		var parsed: Dictionary = selected.get("data", {})
 		var source := str(selected.get("path", ""))
 		selected.clear()
-		if parsed.is_empty() or int(parsed.get("combat_history_recovery_v1", 0)) >= int(CombatHistoryRecovery.VERSION):
+		if parsed.is_empty():
 			continue
-		var migrated := _migrate_combat_history_save(path, parsed, source)
-		if migrated.is_empty():
-			push_warning("Combat history recovery deferred for save slot %d; original save and checkpoint were retained." % slot)
+		if int(parsed.get("combat_history_recovery_v1",0)) < int(CombatHistoryRecovery.VERSION):
+			parsed = _migrate_combat_history_save(path, parsed, source)
+			if parsed.is_empty():
+				push_warning("Combat history recovery deferred for save slot %d; original save and checkpoint were retained." % slot)
+				continue
+			source=path
+		# Cache the validated summary from this same owned dictionary, so
+		# switching careers does not repeatedly decode unrelated slots.
+		var info := {"slot":slot,"occupied":true,"damaged":false,"name":str(parsed.get("player_name","ROOKIE")),"elo":int(parsed.get("elo",650)),"day":int(parsed.get("day",1)) if parsed.get("day") is int or parsed.get("day") is float else 1,"matches":int(parsed.get("matches",0)) if parsed.get("matches") is int or parsed.get("matches") is float else 0,"modified":FileAccess.get_modified_time(source),"player_portrait":Portraits.choice(parsed)}
+		_slot_summary_cache[path]={"signature":_slot_signature(path),"info":info,"source":source,"combat_history_version":int(parsed.get("combat_history_recovery_v1",0))}
 
 
 func _protect_identity_before_normalization(parsed: Dictionary, source: String="", digest: String="") -> bool:
@@ -242,6 +265,25 @@ func _protect_identity_before_normalization(parsed: Dictionary, source: String="
 		return false
 	return true
 
+
+# Resolve only files whose bytes match the checkpoint already validated.
+# Never use an unrelated older migration backup just because it exists.
+func _migration_original_source(path: String, source: String, digest: String) -> String:
+	if digest.is_empty(): return ""
+	var absolute:=ProjectSettings.globalize_path(path)
+	var candidates: Array[String]=[source,absolute+".pre_combat_history_v1.bak",absolute+".bak",absolute+".tmp",absolute]
+	for suffix in SlotArtifacts.MIGRATION_BACKUPS:
+		candidates.append(absolute+str(suffix))
+	var directory:=DirAccess.open(absolute.get_base_dir())
+	if directory!=null:
+		var prefix:=absolute.get_file()+".pre_roster_"
+		for name in directory.get_files():
+			if name.begins_with(prefix) and name.ends_with(".bak"):
+				candidates.append(absolute.get_base_dir().path_join(name))
+	for candidate in candidates:
+		if not candidate.is_empty() and FileAccess.file_exists(candidate) and FileAccess.get_sha256(candidate)==digest:
+			return candidate
+	return ""
 
 func _backup_before_faceit_v5(path: String, source: String="", digest: String="") -> bool:
 	return _backup_before_migration(path,".pre_faceit_v5.bak",source,digest)
@@ -810,7 +852,7 @@ func _prepare_slot_commit(slot: int, fresh: Dictionary) -> bool:
 	if bool(fresh.get("_world_generation_active",false)) or fresh.get("world_prehistory", {}).is_empty():
 		push_error("Initial match history could not be generated; no slot was written.")
 		return false
-	for suffix in [".browser.json.tmp", ".browser.json"]:
+	for suffix in [".launcher-profile.json.tmp",".launcher-profile.json",".browser.json.tmp", ".browser.json"]:
 		var stale := ProjectSettings.globalize_path(path + suffix)
 		if FileAccess.file_exists(stale) and DirAccess.remove_absolute(stale) != OK:
 			return false
