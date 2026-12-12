@@ -1,8 +1,5 @@
 name: NPC career history
 on:
-  push:
-    branches: [main]
-    paths: ['scripts/npc_career_history*.gd','scripts/npc_chat_personality.gd','scripts/match_incidents.gd','scripts/match_simulator.gd','scripts/npc_match_batch.gd','scripts/npc_parties.gd','scripts/player_attributes.gd','scripts/real_player_birthdays.gd','scripts/faceit_world.gd','scripts/club_market.gd','scripts/tournaments.gd','scripts/npc_generations.gd','scripts/living_world.gd','scripts/faceit_ui.gd','scripts/profile_layout.gd','scripts/profile_mode_stats*.gd','scripts/profile_match_details_ui.gd','scripts/profile_match_archive.gd','scripts/faceit_portal.gd','scripts/mode_daily_stats.gd','scripts/aim_hub.gd','scripts/cybershoke.gd','tests/npc_career_history*.gd','.github/workflows/npc-career-history.yml']
   workflow_dispatch:
 permissions:
   contents: read

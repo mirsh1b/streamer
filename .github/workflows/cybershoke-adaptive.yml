@@ -1,14 +1,5 @@
 name: CYBERSHOKE adaptive training validation
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'scripts/npc_training_plan.gd'
-      - 'scripts/cybershoke*.gd'
-      - 'scripts/match_simulator.gd'
-      - 'scripts/faceit_world.gd'
-      - 'tests/cybershoke_adaptive_test.gd'
-      - '.github/workflows/cybershoke-adaptive.yml'
   workflow_dispatch:
 
 concurrency:

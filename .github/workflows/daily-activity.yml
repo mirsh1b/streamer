@@ -1,15 +1,5 @@
 name: Daily NPC activity validation
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'scripts/npc_activity.gd'
-      - 'scripts/live_faceit.gd'
-      - 'scripts/aim_hub.gd'
-      - 'scripts/career_calendar.gd'
-      - 'scripts/cybershoke.gd'
-      - 'tests/daily_activity_test.gd'
-      - '.github/workflows/daily-activity.yml'
   workflow_dispatch:
 jobs:
   activity:

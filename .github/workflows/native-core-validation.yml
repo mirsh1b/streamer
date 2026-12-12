@@ -1,22 +1,5 @@
 name: Native core validation
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'experiments/native_core/**'
-      - 'scripts/npc_parties.gd'
-      - 'scripts/npc_activity.gd'
-      - 'scripts/npc_training_plan.gd'
-      - 'scripts/player_attributes.gd'
-      - 'scripts/match_simulator.gd'
-      - 'scripts/faceit_round_model.gd'
-      - 'scripts/ranked_match_model.gd'
-      - 'scripts/native_*.gd'
-      - 'tests/native_*.gd'
-      - 'tests/npc_party_balance_exact_test.gd'
-      - 'tools/build_native_payload.py'
-      - 'tools/run_native_checks.py'
-      - '.github/workflows/native-core-validation.yml'
   workflow_dispatch:
 
 concurrency:

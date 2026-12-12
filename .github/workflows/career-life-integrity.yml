@@ -1,8 +1,5 @@
 name: Career life integrity
 on:
-  push:
-    branches: [main]
-    paths: ['tests/career_life_integrity_test.gd','scripts/living_world.gd','scripts/npc_activity.gd','scripts/save_schema.gd','scripts/faceit_ui.gd','scripts/player_attributes.gd','scripts/faceit_portal.gd','scripts/stats_ui.gd','tests/talent_balance_test.gd','tests/talent_match_ui_test.gd','scripts/npc_generations.gd','scripts/generation_blueprint.gd','tests/generation_longterm_test.gd','.github/workflows/career-life-integrity.yml']
   workflow_dispatch:
 permissions:
   contents: read

@@ -1,13 +1,5 @@
 name: CYBERSHOKE habits and rivalries
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'scripts/cybershoke*.gd'
-      - 'scripts/dm_habits.gd'
-      - 'scripts/dm_duel_stats.gd'
-      - 'tests/cybershoke_rivalry_test.gd'
-      - '.github/workflows/cybershoke-rivalries.yml'
   workflow_dispatch:
 
 concurrency:

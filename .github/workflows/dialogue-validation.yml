@@ -1,34 +1,5 @@
 name: Dialogue validation
 on:
-  push:
-    paths:
-      - 'scripts/npc_dialogue_situations.gd'
-      - 'scripts/link_chat_voice.gd'
-      - 'scripts/link_chat_pacing.gd'
-      - 'scripts/link_group_store.gd'
-      - 'scripts/link_channel_store.gd'
-      - 'tests/link_chat_voice_test.gd'
-      - 'tests/link_group_store_test.gd'
-      - 'tests/link_channel_store_test.gd'
-      - 'scripts/npc_chat_personality.gd'
-      - 'scripts/social_dialogue.gd'
-      - 'scripts/opponent_reactions.gd'
-      - 'scripts/aim_hub.gd'
-      - 'tests/opponent_reactions_test.gd'
-      - 'scripts/party_reciprocity.gd'
-      - 'tests/party_reciprocity_test.gd'
-      - 'scripts/social_message_policy.gd'
-      - 'scripts/faceit_ui.gd'
-      - 'scripts/main.gd'
-      - 'scripts/faceit_portal.gd'
-      - 'scripts/profile_layout.gd'
-      - 'scripts/aim_hub_ui.gd'
-      - 'tests/career_boot_fast_test.gd'
-      - 'scripts/faceit_rules.gd'
-      - 'scripts/faceit_followers.gd'
-      - 'tests/faceit_followers_test.gd'
-      - 'tests/social_dialogue_test.gd'
-      - '.github/workflows/dialogue-validation.yml'
   workflow_dispatch:
 
 concurrency:

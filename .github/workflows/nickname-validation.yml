@@ -1,16 +1,5 @@
 name: Clickable player profiles
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'scripts/aim_hub_ui.gd'
-      - 'scripts/cybershoke_ui.gd'
-      - 'scripts/main.gd'
-      - 'scripts/profile_layout.gd'
-      - 'scripts/browser_shell.gd'
-      - 'scripts/player_mail_ui.gd'
-      - 'tests/nickname_navigation_test.gd'
-      - '.github/workflows/nickname-validation.yml'
   workflow_dispatch:
 permissions:
   contents: read

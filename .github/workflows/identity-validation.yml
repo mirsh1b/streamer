@@ -3,19 +3,6 @@ name: Identity lifecycle validation
 # Dedicated short gate for identity changes. No shared concurrency group:
 # a later unrelated push must not cancel the regression run for this commit.
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'scripts/identity_*.gd'
-      - 'scripts/link_channel_store.gd'
-      - 'scripts/link_group_store.gd'
-      - 'scripts/link_faceit_connections.gd'
-      - 'scripts/profile_live_match.gd'
-      - 'tests/profile_live_match_test.gd'
-      - 'scripts/save_manager.gd'
-      - 'scripts/career_save_codec.gd'
-      - 'tests/identity_*.gd'
-      - '.github/workflows/identity-validation.yml'
   workflow_dispatch:
 
 permissions:

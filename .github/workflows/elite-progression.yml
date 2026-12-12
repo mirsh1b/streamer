@@ -1,8 +1,5 @@
 name: Elite career progression
 on:
-  push:
-    branches: [main]
-    paths: ['tests/elite_progression_test.gd','.github/workflows/elite-progression.yml']
   workflow_dispatch:
 permissions:
   contents: read

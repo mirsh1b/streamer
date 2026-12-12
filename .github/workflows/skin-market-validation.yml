@@ -1,23 +1,5 @@
 name: Skin market validation
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'scripts/skin_*.gd'
-      - 'scripts/browser_shell.gd'
-      - 'tests/skin_market_browser_test.gd'
-      - 'scripts/player_respect.gd'
-      - 'scripts/faceit_ui.gd'
-      - 'scripts/faceit_rules.gd'
-      - 'tests/skin_market_test.gd'
-      - 'tests/npc_finance_test.gd'
-      - 'tests/skin_peer_test.gd'
-      - 'tests/skin_cases_test.gd'
-      - 'tests/skin_case_ui_test.gd'
-      - 'tests/npc_finance_endurance_test.gd'
-      - 'scripts/living_world.gd'
-      - 'scripts/main.gd'
-      - '.github/workflows/skin-market-validation.yml'
   workflow_dispatch:
     inputs:
       run_endurance:

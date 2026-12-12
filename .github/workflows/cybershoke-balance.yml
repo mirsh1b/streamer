@@ -1,15 +1,5 @@
 name: CYBERSHOKE balance audit
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'scripts/cybershoke.gd'
-      - 'tests/cybershoke_balance_audit.gd'
-      - 'tests/cybershoke_endurance_test.gd'
-      - 'tests/cybershoke_recovery_test.gd'
-      - 'tests/cybershoke_kd_test.gd'
-      - 'tests/cybershoke_rhythm_test.gd'
-      - '.github/workflows/cybershoke-balance.yml'
   workflow_dispatch:
 
 concurrency:

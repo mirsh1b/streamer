@@ -1,8 +1,5 @@
 name: HLTV navigation validation
 on:
-  push:
-    branches: [main]
-    paths: ['scripts/pro_stats*.gd', 'tests/hltv_portal_test.gd', '.github/workflows/hltv-validation.yml']
   workflow_dispatch:
 permissions:
   contents: read

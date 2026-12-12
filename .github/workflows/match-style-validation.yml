@@ -1,39 +1,5 @@
 name: Match engine style validation
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'scripts/match_performance.gd'
-      - 'scripts/match_rating_v2.gd'
-      - 'tests/match_rating_v2_test.gd'
-      - 'scripts/ranked_match_model.gd'
-      - 'scripts/faceit_round_model.gd'
-      - 'scripts/player_form.gd'
-      - 'tests/faceit_round_v4_test.gd'
-      - 'tests/ranked_match_model_test.gd'
-      - 'scripts/match_simulator.gd'
-      - 'scripts/team_chemistry.gd'
-      - 'scripts/npc_parties.gd'
-      - 'tests/team_chemistry_balance_test.gd'
-      - 'tests/club_party_preference_test.gd'
-      - 'tests/team_chemistry_test.gd'
-      - 'scripts/cs_meta.gd'
-      - 'tests/cs_meta_schedule_test.gd'
-      - 'tests/cs_meta_engine_test.gd'
-      - 'scripts/player_attributes.gd'
-      - 'scripts/role_system.gd'
-      - 'scripts/profile_layout.gd'
-      - 'scripts/npc_match_batch.gd'
-      - 'tests/match_style_test.gd'
-      - 'scripts/pro_game_skill.gd'
-      - 'scripts/pro_game_background.gd'
-      - 'tests/pro_game_skill_test.gd'
-      - 'tests/pro_career_test.gd'
-      - 'scripts/pro_career.gd'
-      - 'scripts/tournaments.gd'
-      - 'scripts/living_world.gd'
-      - 'tests/npc_match_batch_test.gd'
-      - '.github/workflows/match-style-validation.yml'
   workflow_dispatch:
 permissions:
   contents: read

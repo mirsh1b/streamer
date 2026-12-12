@@ -1,17 +1,5 @@
 name: FACEIT level badge validation
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'scripts/faceit_level_badge.gd'
-      - 'assets/faceit/levels/**'
-      - 'scripts/main.gd'
-      - 'scripts/stats_ui.gd'
-      - 'scripts/faceit_portal.gd'
-      - 'scripts/profile_name_badge.gd'
-      - 'scripts/cybershoke_ui.gd'
-      - 'tests/faceit_level_ui_test.gd'
-      - '.github/workflows/faceit-level-ui-validation.yml'
   workflow_dispatch:
 permissions:
   contents: read

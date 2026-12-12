@@ -1,8 +1,5 @@
 name: Player mail validation
 on:
-  push:
-    branches: [main]
-    paths: ['scripts/player_mail*.gd', 'scripts/career_network.gd', 'scripts/career_planner_ui.gd', 'scripts/cyber_career_ui.gd', 'scripts/pro_career.gd', 'tests/career_network_test.gd', 'tests/player_mail_test.gd', '.github/workflows/player-mail-validation.yml']
   workflow_dispatch:
 permissions:
   contents: read

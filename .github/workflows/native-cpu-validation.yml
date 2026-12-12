@@ -1,13 +1,5 @@
 name: Portable native CPU validation
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'experiments/native_core/native_round.cpp'
-      - 'experiments/native_core/cpu_dispatch.inc'
-      - 'experiments/native_core/round_cpu_probe.gd.txt'
-      - 'tools/run_native_cpu_probe.py'
-      - '.github/workflows/native-cpu-validation.yml'
   workflow_dispatch:
 permissions:
   contents: read

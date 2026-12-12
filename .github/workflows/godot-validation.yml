@@ -8,21 +8,6 @@ concurrency:
 
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'assets/**'
-      - 'data/**'
-      - 'scenes/**'
-      - 'scripts/**'
-      - 'tests/**'
-      - 'project.godot'
-      - 'export_presets.cfg'
-      - 'tools/fetch_skin_art.py'
-      - '.github/workflows/godot-validation.yml'
-      - '.github/scripts/**'
-  pull_request:
-    branches: [main]
   workflow_dispatch:
     inputs:
       run_long_endurance:

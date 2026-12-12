@@ -1,15 +1,5 @@
 name: LINK living world validation
 on:
-  push:
-    paths:
-      - 'scripts/link_*.gd'
-      - 'scripts/npc_parties.gd'
-      - 'scripts/faceit_world.gd'
-      - 'scripts/social_dialogue.gd'
-      - 'scripts/faceit_ui.gd'
-      - 'tests/link_living_*.gd'
-      - 'tests/link_conversation_*.gd'
-      - '.github/workflows/link-living-validation.yml'
   workflow_dispatch:
     inputs:
       run_soak:

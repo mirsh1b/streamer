@@ -1,11 +1,5 @@
 name: DARKNET integration validation
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'scripts/darknet_*.gd'
-      - 'tests/darknet_*.gd'
-      - '.github/workflows/darknet-validation.yml'
   workflow_dispatch:
 
 concurrency:

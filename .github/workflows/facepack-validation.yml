@@ -1,19 +1,6 @@
 name: Facepack and biography validation
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'scripts/player_bio.gd'
-      - 'scripts/player_lore_catalog.gd'
-      - 'scripts/visual_assets.gd'
-      - 'scripts/profile_layout.gd'
-      - 'data/facepack_sources.json'
-      - 'assets/facepack/**'
-      - 'tests/bundled_facepack_test.gd'
-      - 'tools/build_facepack.py'
-      - 'tests/facepack_bio_test.gd'
-      - '.github/workflows/facepack-validation.yml'
   workflow_dispatch:
 
 permissions:

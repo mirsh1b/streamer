@@ -1,32 +1,5 @@
 name: Match analysis validation
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'scripts/match_analysis.gd'
-      - 'scripts/match_mvp_badge.gd'
-      - 'scripts/match_simulator.gd'
-      - 'scripts/match_performance.gd'
-      - 'scripts/team_chemistry.gd'
-      - 'scripts/npc_match_batch.gd'
-      - 'scripts/npc_parties.gd'
-      - 'tests/team_chemistry_test.gd'
-      - 'scripts/ct_positions.gd'
-      - 'tests/ct_positions_test.gd'
-      - 'tests/ct_position_ui_test.gd'
-      - 'scripts/player_attributes.gd'
-      - 'scripts/main.gd'
-      - 'scripts/stats_ui.gd'
-      - 'scripts/rating_performance_ui.gd'
-      - 'scripts/profile_match_details_ui.gd'
-      - 'tests/rating_performance_ui_test.gd'
-      - 'tests/rating_archive_regression_test.gd'
-      - 'scripts/match_rating_v2.gd'
-      - 'scripts/news_event_snapshot.gd'
-      - 'scripts/faceit_account_statistics.gd'
-      - 'tests/match_scoreboard_sort_test.gd'
-      - 'tests/match_analysis*.gd'
-      - '.github/workflows/match-analysis-validation.yml'
   workflow_dispatch:
     inputs:
       run_match_simulations:

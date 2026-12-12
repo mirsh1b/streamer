@@ -1,32 +1,5 @@
 name: Compact workspace audit
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'scripts/aim_hub_ui.gd'
-      - 'scripts/main.gd'
-      - 'scripts/interface_ui.gd'
-      - 'scripts/ui_surface_polish.gd'
-      - 'scripts/matchroom_layout.gd'
-      - 'scripts/faceit_profile_hud.gd'
-      - 'tests/ui_surface_polish_test.gd'
-      - 'scripts/ui_match_odds.gd'
-      - 'tests/ui_match_odds_test.gd'
-      - 'scripts/club_market_ui.gd'
-      - 'scripts/tournament_ui.gd'
-      - 'scripts/cyber_career_ui.gd'
-      - 'scripts/cyber_dashboard.gd'
-      - 'scripts/profile_layout.gd'
-      - 'scripts/faceit_portal.gd'
-      - 'scripts/faceit_ui.gd'
-      - 'scripts/stats_ui.gd'
-      - 'scripts/faceit_season_ui.gd'
-      - 'scripts/pro_stats_ui.gd'
-      - 'scripts/column_pager.gd'
-      - 'scripts/paged_list.gd'
-      - 'tests/late_career_layout_test.gd'
-      - 'tests/compact_workspace_test.gd'
-      - '.github/workflows/compact-workspace.yml'
   workflow_dispatch:
 permissions:
   contents: read

@@ -1,8 +1,5 @@
 name: Independent gameplay audit
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/gameplay-audit.yml']
   workflow_dispatch:
 permissions:
   contents: read

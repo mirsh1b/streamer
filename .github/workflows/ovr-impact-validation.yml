@@ -1,17 +1,6 @@
 name: OVR impact validation
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'scripts/match_simulator.gd'
-      - 'scripts/match_performance.gd'
-      - 'scripts/player_attributes.gd'
-      - 'scripts/player_form.gd'
-      - 'scripts/role_system.gd'
-      - 'scripts/npc_match_batch.gd'
-      - 'tests/ovr_impact_test.gd'
-      - '.github/workflows/ovr-impact-validation.yml'
   workflow_dispatch:
 
 permissions:

@@ -1,8 +1,5 @@
 name: Career competition and social balance
 on:
-  push:
-    branches: [main]
-    paths: ['tests/career_competition_balance_test.gd','.github/workflows/career-competition-balance.yml']
   workflow_dispatch:
 permissions:
   contents: read

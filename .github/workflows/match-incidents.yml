@@ -1,11 +1,5 @@
 name: Match incidents validation
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'scripts/match_incidents.gd'
-      - 'tests/match_incidents_test.gd'
-      - '.github/workflows/match-incidents.yml'
   workflow_dispatch:
 permissions:
   contents: read

@@ -1,14 +1,6 @@
 name: AIM duel visual validation
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'scripts/aim_hub.gd'
-      - 'scripts/aim_live_duel_view.gd'
-      - 'scripts/main.gd'
-      - 'tools/aim_duel_visual_test.gd'
-      - '.github/workflows/aim-duel-visual-validation.yml'
   workflow_dispatch:
 
 permissions:

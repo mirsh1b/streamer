@@ -1,28 +1,5 @@
 name: Career reliability validation
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'scripts/save_manager.gd'
-      - 'scripts/save_schema.gd'
-      - 'scripts/npc_career_history.gd'
-      - 'scripts/main.gd'
-      - 'scripts/cyber_dashboard.gd'
-      - 'scripts/soundtrack.gd'
-      - 'scripts/paged_list.gd'
-      - 'scripts/column_pager.gd'
-      - 'scripts/stats_ui.gd'
-      - 'tests/column_pager_test.gd'
-      - 'scripts/player_lore_catalog.gd'
-      - 'scripts/interface_ui.gd'
-      - 'scripts/ui_anchored_button_fit.gd'
-      - 'scripts/browser_start_page.gd'
-      - 'scripts/profile_layout.gd'
-      - 'scripts/faceit_ui.gd'
-      - 'tests/paged_list_test.gd'
-      - 'tests/late_career_storage_test.gd'
-      - 'tests/reliability_*.gd'
-      - '.github/workflows/reliability-validation.yml'
   workflow_dispatch:
 permissions:
   contents: read

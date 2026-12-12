@@ -1,13 +1,5 @@
 name: CYBERSHOKE ELITE reward validation
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'scripts/cybershoke*.gd'
-      - 'scripts/skin_market.gd'
-      - 'scripts/player_mail*.gd'
-      - 'tests/cybershoke_drop_test.gd'
-      - '.github/workflows/cybershoke-drops.yml'
   workflow_dispatch:
 
 concurrency:

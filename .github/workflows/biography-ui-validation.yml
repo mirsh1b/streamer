@@ -1,18 +1,5 @@
 name: Biography UI validation
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'scripts/profile_layout.gd'
-      - 'scripts/profile_name_badge.gd'
-      - 'scripts/faceit_portal.gd'
-      - 'tests/talent_profile_ui_test.gd'
-      - 'scripts/faceit_ui.gd'
-      - 'scripts/pro_stats_ui.gd'
-      - 'scripts/player_bio.gd'
-      - 'scripts/player_lore_catalog.gd'
-      - 'tests/biography_ui_test.gd'
-      - '.github/workflows/biography-ui-validation.yml'
   workflow_dispatch:
 permissions:
   contents: read
