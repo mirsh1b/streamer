@@ -1195,7 +1195,7 @@ static func choose_helper(c: Dictionary,offer: Dictionary,executor: String,day: 
 		if not _helper_base_allowed(c,offer,id,day): continue
 		var partner_status:=Work.partner_signal(partners,id,day)
 		if partner_status["kind"]=="COOLDOWN": continue
-		var familiar:=known.has(id) or partner_status["kind"] in ["KNOWN","TRUSTED"]
+		var familiar: bool=bool(known.has(id)) or partner_status["kind"] in ["KNOWN","TRUSTED"]
 		# A first paid introduction does not require the helper to register
 		# as a solo worker. Prefer actual acquaintances and proven partners.
 		var score:=float(rating(s,id))+float(partner_status["score"])+(50.0 if familiar else 0.0)+(10.0 if bool(w.get("worker",false)) else 0.0)
