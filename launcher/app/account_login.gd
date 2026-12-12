@@ -141,7 +141,7 @@ func _ready() -> void:
 		add_child(release_info)
 	release_info.approved_changed.connect(_live_approved)
 	if U.valid(release_info.snapshot()): _live_approved(release_info.snapshot())
-	if not OS.has_environment("NR_LAUNCHER_TEST") and not "--preview" in OS.get_cmdline_user_args():
+	if not OS.has_environment("NR_LAUNCHER_TEST") and not "--preview" in OS.get_cmdline_user_args() and DisplayServer.get_name()!="headless":
 		release_info.start_live()
 		_refresh_versions.call_deferred()
 	else:

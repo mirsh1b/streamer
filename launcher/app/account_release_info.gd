@@ -47,7 +47,7 @@ func refresh_approved(force: bool=false) -> Dictionary:
 	# A unique query plus no-cache avoids a stale raw.githubusercontent CDN
 	# response when main's small channel pointer changes. Origin propagation
 	# and connectivity still determine delivery time.
-	var pointer_url:=U.ARTEM_POINTER+"?ftl_live=%d"%Time.get_ticks_usec()
+	var pointer_url:=U.ARTEM_POINTER+"?ftl_live=%d-%d"%[int(Time.get_unix_time_from_system()*1000.0),Time.get_ticks_usec()]
 	var pointer: Dictionary=await _json(pointer_url,8192)
 	var expected:=str(pointer.get("commit",""))
 	var result: Dictionary={}
@@ -56,7 +56,8 @@ func refresh_approved(force: bool=false) -> Dictionary:
 			approved_commit=expected
 			# Notify immediately even if the new immutable manifest is not
 			# available yet. No fallback to a previous or MAIN release.
-			_publish({})
+			if approved_manifest.is_empty(): approved_changed.emit({})
+			else: _publish({})
 		if U.valid(cached_approved) and cached_approved.get("commit")==expected:
 			result=cached_approved
 		else:
