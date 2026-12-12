@@ -150,10 +150,14 @@ func _run() -> void:
 	_press_named(menu,"MenuCreateBack")
 	assert(menu.get("current_view")=="SLOTS")
 	_press_named(menu,"MenuDeleteSlot2")
-	var confirm := menu.find_child("MenuConfirmation",true,false) as ConfirmationDialog
-	assert(confirm!=null)
-	confirm.get_cancel_button().pressed.emit()
+	var confirm := menu.find_child("MenuConfirmation",true,false) as CanvasLayer
+	assert(confirm!=null and confirm.visible)
+	var cancel := confirm.find_child("ModalCancel",true,false) as Button
+	var accept := confirm.find_child("ModalConfirm",true,false) as Button
+	assert(cancel!=null and accept!=null and not cancel.disabled and not accept.disabled)
+	cancel.pressed.emit()
 	await process_frame
+	assert(not is_instance_valid(confirm),"Cancel must release the modal")
 	assert(saves.call("slot_info",2)["occupied"],"Cancel must preserve the slot")
 	_press_named(menu,"MenuNavSETTINGS")
 	await process_frame

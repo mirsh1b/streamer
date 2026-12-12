@@ -365,9 +365,9 @@ func _read_native_start() -> void:
 		if not reply.is_empty():
 			launch_cancelled=false
 			if bool(reply.get("ready",false)):
-				game_ready=true
-				status.text="Игра запущена · главное меню готово"
-				details.text="Отмена не нужна · меню уже готово"
+				# The same readiness handler must also resolve CPU/CUDA mode.
+				# The supervisor has independently confirmed the exact child.
+				_mark_game_ready("supervisor-cancel-reply")
 			else:
 				status.text="Не удалось остановить запуск"
 				details.text=str(reply.get("error","Неизвестная ошибка"))
@@ -2135,6 +2135,33 @@ func launch_recovery() -> void:
 	if U.valid(local) and not launching and not _game_running() and (not busy or checking_remote):
 		open_folder(U.directory(local))
 
+func _mark_game_ready(ready_source: String) -> void:
+	if game_ready: return
+	game_ready=true
+	status.text="Игра запущена · главное меню готово"
+	details.text="Установленная версия · CPU"
+	if last_compute_result.is_empty(): last_compute_result="Последний запуск · CPU Stable"
+	if launch_cuda:
+		# CUDA startup messages precede the menu. Read a bounded prefix,
+		# not the whole game log (which can grow during long sessions).
+		var launch_log := ""
+		var log_file := FileAccess.open(GAME_LOG,FileAccess.READ)
+		if log_file!=null:
+			launch_log=log_file.get_buffer(mini(log_file.get_length(),131072)).get_string_from_utf8()
+			log_file.close()
+		if launch_log.contains("CUDA AUTO: CPU fallback") or launch_log.contains("CUDA AUTO: runtime unavailable"):
+			details.text="CUDA недоступна · игра работает на CPU"
+			compute_mode="cpu"
+			launch_cuda=false
+			_save_settings()
+		elif launch_log.contains("CUDA AUTO: device"):
+			details.text="CUDA инициализирована · задачи выбирает планировщик"
+		else:
+			details.text="CUDA запрошена · фактический режим не подтверждён"
+		last_compute_result=details.text
+	log_download("Запуск: MENU READY · "+ready_source)
+	refresh()
+
 func _launch_ready() -> bool:
 	if not launch_session.is_empty():
 		var marker := WindowsGameProcess.read(launch_session+".ready")
@@ -2145,9 +2172,7 @@ func _cancel_launch(target: int) -> void:
 	# A delayed confirmation cannot kill a different launch or a ready game.
 	if target<=0 or target!=game_pid or not _slow_launch(): return
 	if _launch_ready():
-		game_ready=true
-		status.text="Игра запущена · главное меню готово"
-		refresh()
+		_mark_game_ready("cancel-readiness-check")
 		return
 	if not OS.is_process_running(target): return
 	# Native supervisor owns the actual process handle and performs the stop.
@@ -2711,31 +2736,8 @@ func _process(_delta: float) -> void:
 			launch_poll_ms=now
 			_read_native_start()
 			if not game_ready and _launch_ready():
-				game_ready=true
-				status.text="Игра запущена · главное меню готово"
-				details.text="Установленная версия · CPU"
-				if last_compute_result.is_empty(): last_compute_result="Последний запуск · CPU Stable"
-				if launch_cuda:
-					# CUDA startup messages precede the menu. Read a bounded prefix,
-					# not the whole game log (which can grow during long sessions).
-					var launch_log := ""
-					var log_file := FileAccess.open(GAME_LOG,FileAccess.READ)
-					if log_file!=null:
-						launch_log=log_file.get_buffer(mini(log_file.get_length(),131072)).get_string_from_utf8()
-						log_file.close()
-					if launch_log.contains("CUDA AUTO: CPU fallback") or launch_log.contains("CUDA AUTO: runtime unavailable"):
-						details.text="CUDA недоступна · игра работает на CPU"
-						compute_mode="cpu"
-						launch_cuda=false
-						_save_settings()
-					elif launch_log.contains("CUDA AUTO: device"):
-						details.text="CUDA инициализирована · задачи выбирает планировщик"
-					else:
-						details.text="CUDA запрошена · фактический режим не подтверждён"
-					last_compute_result=details.text
 				var ready_source := str(WindowsGameProcess.read(launch_session+".ready").get("source","game-log")) if not launch_session.is_empty() else "game-log"
-				log_download("Запуск: MENU READY · "+ready_source)
-				refresh()
+				_mark_game_ready(ready_source)
 			elif _slow_launch():
 				status.text="Игра ещё загружается…"
 				details.text="Если окна нет — отмени запуск"
@@ -2751,17 +2753,21 @@ func _process(_delta: float) -> void:
 			_read_native_start()
 			var was_ready := game_ready
 			var was_cancelled := launch_cancelled
-			var end_record := WindowsGameProcess.read(launch_session+".ended") if not launch_session.is_empty() else {}
-			if not launch_session.is_empty():
+			var supervised := not launch_session.is_empty()
+			var end_record := WindowsGameProcess.read(launch_session+".ended") if supervised else {}
+			if supervised:
 				was_cancelled=bool(end_record.get("cancelled",false))
 				log_download("Запуск: Windows завершила игру "+JSON.stringify(end_record))
 				WindowsGameProcess.cleanup(launch_session)
 				launch_session=""
 			# Do not query an already reaped Unix child after explicit cancellation.
-			var code := int(end_record.get("code",0))
-			if end_record.is_empty() and not was_cancelled:
-				code = OS.get_process_exit_code(game_pid)
 			var failure := str(end_record.get("error",""))
+			var code := int(end_record.get("code",-1 if supervised else 0))
+			if supervised:
+				if end_record.is_empty(): failure="Посредник завершился без отчёта о процессе игры"
+				if not failure.is_empty() or not end_record.has("code"): code=-1
+			elif not was_cancelled:
+				code=OS.get_process_exit_code(game_pid)
 			log_download("Запуск: процесс %d завершился · код=%d · MENU READY=%s · отменён=%s"%[game_pid,code,str(was_ready),str(was_cancelled)])
 			game_pid=-1
 			native_game_pid=-1

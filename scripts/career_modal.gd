@@ -105,8 +105,10 @@ func _build_content() -> void:
 	_body.add_child(caption(message_text,22,MUTED))
 	if not notice_only:
 		_safe_button=action(cancel_text,"secondary",_cancel)
+		_safe_button.name="ModalCancel"
 		_actions.add_child(_safe_button)
 	var ok := action(accept_text,"danger" if destructive else "primary",_confirm)
+	ok.name="ModalConfirm"
 	_actions.add_child(ok)
 	if notice_only: _safe_button=ok
 
@@ -148,9 +150,10 @@ func _on_visibility() -> void:
 		if _previous_focus!=null:
 			var old: Variant=_previous_focus.get_ref()
 			_previous_focus=null
-			if is_instance_valid(old) and old is Control: _restore_focus.call_deferred(old)
+			if is_instance_valid(old) and old is Control: _restore_focus.call_deferred(weakref(old))
 
-func _restore_focus(old: Control) -> void:
+func _restore_focus(previous: WeakRef) -> void:
+	var old := previous.get_ref() as Control
 	if not is_instance_valid(old) or not old.is_visible_in_tree() or not is_inside_tree(): return
 	var focused := get_viewport().gui_get_focus_owner()
 	if focused==null or (_screen!=null and _screen.is_ancestor_of(focused)): old.grab_focus()
@@ -179,7 +182,8 @@ func _input(event: InputEvent) -> void:
 		var focus := get_viewport().gui_get_focus_owner()
 		var current := available.find(focus) if focus is Button else -1
 		var step := -1 if event.shift_pressed else 1
-		available[posmod(current+step,available.size())].grab_focus()
+		var next := (available.size()-1 if event.shift_pressed else 0) if current<0 else posmod(current+step,available.size())
+		available[next].grab_focus()
 
 func _unhandled_input(_event: InputEvent) -> void:
 	if visible: get_viewport().set_input_as_handled()
