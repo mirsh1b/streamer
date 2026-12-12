@@ -49,6 +49,7 @@ var loading_stage: Label
 var loading_percent: Label
 var loading_counts: Label
 var loading_elapsed: Label
+var loading_phase_elapsed: Label
 var loading_compute: Label
 var loading_sample_at := 0
 var loading_live_started := 0
@@ -749,6 +750,7 @@ func _show_loading(nickname: String, new_world: bool) -> void:
 	loading_live_total = 0
 	loading_live_rounds = 0
 	loading_compute = null
+	loading_phase_elapsed = null
 	loading_last = {}
 	loading_target = 0.0
 	loading_steps.clear()
@@ -831,10 +833,10 @@ func _loading_phase(key: String,title: String,detail: String,caption: String="В
 	if loading_phase_key!=key:
 		loading_phase_key=key
 		loading_phase_started=Time.get_ticks_msec()
-	loading_bar.indeterminate=true
-	loading_percent.text=caption
-	loading_stage.text=title
-	loading_counts.text=detail
+	if not loading_bar.indeterminate: loading_bar.indeterminate=true
+	if loading_percent.text!=caption: loading_percent.text=caption
+	if loading_stage.text!=title: loading_stage.text=title
+	if loading_counts.text!=detail: loading_counts.text=detail
 
 func _update_loading(data: Dictionary) -> void:
 	if not is_instance_valid(loading_overlay):
@@ -933,7 +935,12 @@ func _process(delta: float) -> void:
 	var elapsed := "Прошло: %02d:%02d" % [floori(float(seconds) / 60.0), seconds % 60]
 	if loading_bar.indeterminate:
 		var phase_seconds:=maxi(0,floori(float(Time.get_ticks_msec()-loading_phase_started)/1000.0))
-		elapsed+="  ·  Текущий этап: %02d:%02d"%[floori(float(phase_seconds)/60.0),phase_seconds%60]
+		var phase_time:="Текущий этап: %02d:%02d"%[floori(float(phase_seconds)/60.0),phase_seconds%60]
+		if is_instance_valid(loading_phase_elapsed):
+			if loading_phase_elapsed.text!=phase_time: loading_phase_elapsed.text=phase_time
+		else: elapsed+="  ·  "+phase_time
+	elif is_instance_valid(loading_phase_elapsed):
+		if not loading_phase_elapsed.text.is_empty(): loading_phase_elapsed.text=""
 	if loading_elapsed.text!=elapsed: loading_elapsed.text=elapsed
 	if generation_task!=null and is_instance_valid(loading_compute) and Time.get_ticks_msec()>=loading_sample_at:
 		loading_sample_at=Time.get_ticks_msec()+500
@@ -956,6 +963,7 @@ func _hide_loading() -> void:
 		loading_overlay.queue_free()
 	loading_overlay = null
 	loading_compute = null
+	loading_phase_elapsed = null
 	loading_steps.clear()
 
 

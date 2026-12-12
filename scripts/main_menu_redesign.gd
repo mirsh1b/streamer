@@ -14,6 +14,14 @@ const HOME_LINE := Color("#2d4357")
 const HOME_TEXT := Color("#f0f4f8")
 const HOME_MUTED := Color("#9dafc0")
 const HOME_ACCENT := Color("#ff824d")
+const LoadingArt = preload("res://scripts/career_loading_art.gd")
+const LOAD_DONE := Color("#85dfb7")
+const LOAD_IDLE := Color("#8c9eb2")
+const LOAD_ROWS := ["Файл сохранения","Игровые модули","Сцена карьеры","Восстановление данных","Роли игроков","Мир FACEIT","Активные матчи","Социальные связи","Сезон FACEIT","Контракты","Финансы и почта","Турниры и история","Интерфейс","Главный экран"]
+var load_timeline: Array[Label]=[]
+var load_timeline_marks: Array[Label]=[]
+var load_timeline_key := ""
+var load_status: Label
 
 
 func _editorial_box(fill: Color, edge: Color, padding: int = 12) -> StyleBoxFlat:
@@ -624,48 +632,142 @@ func _build_world_history_picker(parent: Control, ru: bool) -> void:
 	panel.add_child(_label(_local("90 и 360 дней требуют больше времени и места на диске.", "90 and 360 days require more time and disk space."), 13, MENU_MUTED, true))
 	refresh.call()
 
+# The loading view is built from existing controls, so both new worlds and
+# restored saves keep their actual progress source and failure handling.
 func _show_loading(nickname: String, new_world: bool) -> void:
-	super._show_loading(nickname, new_world)
-	if not is_instance_valid(loading_overlay):
-		return
-	(loading_overlay as ColorRect).color = MENU_BG
-	var progress_card := loading_bar.get_parent().get_parent().get_parent() as PanelContainer
-	var column := progress_card.get_parent() as VBoxContainer
-	column.custom_minimum_size.x = minf(1100.0, maxf(260.0, size.x - 72.0))
-	var brand := column.find_child("LoadingBrand", true, false) as Control
-	if brand != null:
-		brand.custom_minimum_size.y = 68
-	loading_percent.add_theme_font_size_override("font_size",54 if new_world else 30)
-	loading_percent.add_theme_color_override("font_color", MENU_ACCENT)
-	loading_stage.add_theme_font_size_override("font_size", 24)
-	loading_counts.add_theme_font_size_override("font_size", 19)
-	loading_bar.custom_minimum_size.y = 18
-	loading_bar.add_theme_stylebox_override("background", _editorial_box(MENU_BG, MENU_EDGE, 0))
-	loading_bar.add_theme_stylebox_override("fill", _editorial_box(MENU_ACCENT, MENU_ACCENT, 0))
+	load_timeline.clear()
+	load_timeline_marks.clear()
+	load_timeline_key=""
+	load_status=null
+	super._show_loading(nickname,new_world)
+	if not is_instance_valid(loading_overlay): return
+	(loading_overlay as ColorRect).color=MENU_BG
+	var art:=LoadingArt.new()
+	loading_overlay.add_child(art)
+	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	loading_overlay.move_child(art,0)
+	var progress_card:=loading_bar.get_parent().get_parent().get_parent() as PanelContainer
+	var column:=progress_card.get_parent() as VBoxContainer
+	var width:=minf(1080.0,maxf(260.0,size.x-72.0))
+	column.custom_minimum_size.x=width
+	column.add_theme_constant_override("separation",10)
+	var brand:=column.find_child("LoadingBrand",true,false) as Control
+	if brand!=null: brand.custom_minimum_size.y=74
+	var hero_skin:=_editorial_box(Color("#142433"),Color("#41576a"),3)
+	hero_skin.border_width_top=3
+	hero_skin.border_color=MENU_ACCENT.darkened(0.30)
+	hero_skin.shadow_color=Color(0,0,0,0.30)
+	hero_skin.shadow_size=8
+	hero_skin.shadow_offset=Vector2(0,4)
+	progress_card.add_theme_stylebox_override("panel",hero_skin)
+	var body:=loading_bar.get_parent() as VBoxContainer
+	body.add_theme_constant_override("separation",12)
+	load_status=_label("●  ЗАГРУЗКА",12,MENU_ACCENT)
+	body.add_child(load_status)
+	body.move_child(load_status,0)
+	loading_percent.add_theme_font_size_override("font_size",46 if new_world else 30)
+	loading_percent.add_theme_color_override("font_color",MENU_ACCENT)
+	loading_stage.add_theme_font_size_override("font_size",24)
+	loading_stage.add_theme_color_override("font_color",MENU_INK)
+	loading_counts.add_theme_font_size_override("font_size",15)
+	loading_counts.add_theme_color_override("font_color",MENU_MUTED)
+	loading_bar.custom_minimum_size.y=10
+	loading_bar.add_theme_stylebox_override("background",_editorial_box(Color("#0b1420"),Color("#30485d"),0))
+	loading_bar.add_theme_stylebox_override("fill",_editorial_box(MENU_ACCENT,MENU_ACCENT,0))
+	# Two distinct time tiles; never interpret elapsed time as progress.
+	var clocks:=_flow(body)
+	var clock_pos:=loading_elapsed.get_index()
+	body.move_child(clocks,clock_pos)
+	var total_tile:=_panel(clocks)
+	total_tile.add_child(_label("ОБЩЕЕ ВРЕМЯ",11,LOAD_IDLE))
+	loading_elapsed.reparent(total_tile)
+	loading_elapsed.add_theme_font_size_override("font_size",22)
+	loading_elapsed.add_theme_color_override("font_color",MENU_INK)
+	var phase_tile:=_panel(clocks)
+	phase_tile.add_child(_label("ТЕКУЩАЯ ОПЕРАЦИЯ",11,LOAD_IDLE))
+	loading_phase_elapsed=_label("",20,MENU_INK,true)
+	phase_tile.add_child(loading_phase_elapsed)
+	(phase_tile.get_parent().get_parent() as Control).visible=not new_world
 	if new_world and not loading_steps.is_empty():
-		var steps_card := loading_steps[0].get_parent().get_parent().get_parent() as PanelContainer
-		var index := progress_card.get_index()
-		var columns := _flow(column)
-		column.move_child(columns, index)
-		progress_card.custom_minimum_size.x = minf(420.0, column.custom_minimum_size.x)
-		steps_card.custom_minimum_size.x = minf(310.0, column.custom_minimum_size.x)
+		var steps_card:=loading_steps[0].get_parent().get_parent().get_parent() as PanelContainer
+		var index:=progress_card.get_index()
+		var columns:=_flow(column)
+		column.move_child(columns,index)
+		progress_card.custom_minimum_size.x=minf(480.0,width)
+		steps_card.custom_minimum_size.x=minf(300.0,width)
 		progress_card.reparent(columns)
 		steps_card.reparent(columns)
-		var steps_body := loading_steps[0].get_parent() as VBoxContainer
-		var heading := _label(_local("ЭТАПЫ СОЗДАНИЯ", "CREATION STAGES"), 15, MENU_ACCENT)
+		var steps_body:=loading_steps[0].get_parent() as VBoxContainer
+		var heading:=_label("ЭТАПЫ СОЗДАНИЯ",15,MENU_ACCENT)
 		steps_body.add_child(heading)
-		steps_body.move_child(heading, 0)
-		for step in loading_steps:
-			step.set_meta("original_caption", step.text)
-		_update_stage_badges(str(loading_last.get("stage", "population")))
+		steps_body.move_child(heading,0)
+		for step in loading_steps: step.set_meta("original_caption",step.text)
+	else:
+		var index:=progress_card.get_index()
+		var columns:=_flow(column)
+		column.move_child(columns,index)
+		progress_card.custom_minimum_size.x=minf(420.0,width)
+		progress_card.reparent(columns)
+		var timeline:=_panel(columns)
+		var frame:=timeline.get_parent().get_parent() as PanelContainer
+		frame.custom_minimum_size.x=minf(300.0,width)
+		var skin:=_editorial_box(Color("#111e2b"),Color("#30485c"),2)
+		skin.border_width_left=2
+		frame.add_theme_stylebox_override("panel",skin)
+		timeline.add_theme_constant_override("separation",3)
+		timeline.add_child(_label("МАРШРУТ ЗАГРУЗКИ",15,MENU_INK,true))
+		timeline.add_child(_label("01–03  /  ПРОВЕРКА    ·    04–14  /  КАРЬЕРА",10,LOAD_IDLE,true))
+		for i in range(LOAD_ROWS.size()):
+			var row:=HBoxContainer.new()
+			row.add_theme_constant_override("separation",8)
+			timeline.add_child(row)
+			var mark:=_label("%02d"%[i+1],12,LOAD_IDLE)
+			mark.custom_minimum_size.x=32
+			row.add_child(mark)
+			var text:=_label(LOAD_ROWS[i],14,LOAD_IDLE,true)
+			text.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			row.add_child(text)
+			load_timeline_marks.append(mark)
+			load_timeline.append(text)
+		timeline.add_child(_label("Порядок операций, не процент времени.",11,LOAD_IDLE,true))
+	load_timeline_key=""
+	_update_load_timeline(loading_phase_key)
+	_update_stage_badges(str(loading_last.get("stage","population")))
 
 func _loading_phase(key: String,title: String,detail: String,caption: String="В процессе") -> void:
+	var changed:=key!=loading_phase_key
 	super._loading_phase(key,title,detail,caption)
-	if is_instance_valid(loading_percent): loading_percent.add_theme_font_size_override("font_size",30)
+	if changed:
+		if is_instance_valid(loading_percent): loading_percent.add_theme_font_size_override("font_size",30)
+		if is_instance_valid(loading_phase_elapsed):
+			(loading_phase_elapsed.get_parent().get_parent().get_parent() as Control).show()
+	_update_load_timeline(key)
 
 func _update_loading(data: Dictionary) -> void:
 	super._update_loading(data)
-	_update_stage_badges(str(loading_last.get("stage", "population")))
+	var stage:=str(loading_last.get("stage","population"))
+	if stage=="ready":
+		_update_load_timeline("ready")
+		if is_instance_valid(loading_percent): loading_percent.add_theme_font_size_override("font_size",46)
+	_update_stage_badges(stage)
+
+func _update_load_timeline(key: String) -> void:
+	if key==load_timeline_key: return
+	load_timeline_key=key
+	var current:=0
+	if key=="compile": current=1
+	elif key=="scene": current=2
+	elif key.begins_with("startup_"): current=3+clampi(int(key.trim_prefix("startup_")),0,10)
+	elif key=="ready": current=LOAD_ROWS.size()
+	if is_instance_valid(load_status):
+		load_status.text="✓  КАРЬЕРА ГОТОВА" if key=="ready" else "●  ВЫПОЛНЯЕТСЯ"
+		load_status.add_theme_color_override("font_color",LOAD_DONE if key=="ready" else MENU_ACCENT)
+	for i in range(load_timeline.size()):
+		if not is_instance_valid(load_timeline[i]) or not is_instance_valid(load_timeline_marks[i]): continue
+		var ink:=LOAD_DONE if i<current else (MENU_ACCENT if i==current else LOAD_IDLE)
+		load_timeline_marks[i].text="✓" if i<current else ("%02d  ›"%[i+1] if i==current else "%02d"%[i+1])
+		load_timeline_marks[i].add_theme_color_override("font_color",ink)
+		load_timeline[i].add_theme_color_override("font_color",ink)
 
 func _update_stage_badges(stage: String) -> void:
 	# These labels mirror the engine's existing phase notifications; no fabricated ETA.
