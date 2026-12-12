@@ -5,6 +5,7 @@ extends RefCounted
 const Guard = preload("res://scripts/identity_background_settlement.gd")
 const Session = preload("res://scripts/identity_match_session.gd")
 const Snapshot = preload("res://scripts/news_event_snapshot.gd")
+const ColdArchive = preload("res://scripts/cold_match_archive.gd")
 const FIELD := "background_settlement_receipts"
 
 static func _digest(value: Variant) -> String:
@@ -67,6 +68,8 @@ static func _valid(row: Variant) -> bool:
 static func _card(archive: Dictionary, prehistory: Variant, id: String) -> Dictionary:
 	var card := Guard._dict(Guard._dict(archive.get("maps")).get(id))
 	if not card.is_empty(): return card
+	card=ColdArchive.card(archive,id)
+	if not card.is_empty(): return card
 	if not prehistory is Dictionary or not Guard._integer(prehistory.get("version")) or prehistory["version"]!=2 or not prehistory.get("maps") is Array or not id.is_valid_int(): return {}
 	var serial := int(id)
 	if serial<1 or serial>prehistory["maps"].size() or str(serial)!=id: return {}
@@ -76,6 +79,9 @@ static func _linked(c: Dictionary, archive: Dictionary, row: Dictionary) -> bool
 	var id: String=row["match_id"]
 	var card := _card(archive,c.get("world_prehistory"),id)
 	var stamp := Guard._dict(Guard._dict(archive.get("identity_by_match")).get(id))
+	if stamp.is_empty() and not Guard._dict(archive.get("maps")).has(id) and ColdArchive.has_id(archive,id):
+		var archived := ColdArchive.record_for(archive,id)
+		if archived.get("card",{})==card: stamp=Guard._dict(archived.get("identity"))
 	return Guard._integer(card.get("day")) and card["day"]==row["day"] and _card_hash(card,stamp)==row["card_hash"]
 
 static func conflict(c: Dictionary, receipt: Dictionary) -> String:
@@ -162,4 +168,4 @@ static func prune(archive: Dictionary, prehistory: Variant) -> void:
 	if not rows is Dictionary: return
 	for key in rows.keys():
 		var row: Variant=rows[key]
-		if _valid(row) and _card(archive,prehistory,row["match_id"]).is_empty(): rows.erase(key)
+		if _valid(row) and not ColdArchive.has_id(archive,row["match_id"]) and _card(archive,prehistory,row["match_id"]).is_empty(): rows.erase(key)

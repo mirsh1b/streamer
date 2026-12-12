@@ -2,13 +2,14 @@ extends RefCounted
 const MatchIdentity = preload("res://scripts/identity_match_session.gd")
 const EncounterMemory = preload("res://scripts/identity_encounter_memory.gd")
 const BackgroundReceipt = preload("res://scripts/identity_background_receipt.gd")
+const ColdArchive = preload("res://scripts/cold_match_archive.gd")
 
 const Snapshot = preload("res://scripts/news_event_snapshot.gd")
 const MAX_UNREFERENCED := 256
 const SETTLED_ELO_FIELDS := ["elo_before","elo_after","elo_delta_actual"]
 
 # One compact scoreboard per real match, shared by all ten history rows.
-# Collect only unreferenced snapshots; no global age cutoff for visible history.
+# Move unreferenced snapshots into lossless cold pages; no age cutoff or card deletion.
 static func state(c: Dictionary) -> Dictionary:
 	if not c.get("profile_match_archive") is Dictionary:
 		c["profile_match_archive"] = {"serial":0,"maps":{}}
@@ -68,8 +69,7 @@ static func prune(c: Dictionary) -> void:
 					var key := str(msg.get("match_id",""))
 					if not key.is_empty(): used[key]=true
 	EncounterMemory.retain(c,used)
-	for id in s["maps"].keys():
-		if not used.has(id): s["maps"].erase(id)
+	ColdArchive.archive_unreferenced(s,used)
 	# World generation moves version-2 cards into a permanent, indexed archive.
 	# Keep existing private evidence for those cards too; never backfill it.
 	if s.get("identity_by_match") is Dictionary:
@@ -91,7 +91,7 @@ static func record(c: Dictionary,result: Dictionary,day: int,end_minute: int=-1)
 	var s := state(c)
 	var serial := maxi(0,int(s.get("serial",0)))+1
 	if serial%MAX_UNREFERENCED==0 and not bool(c.get("_world_generation_active",false)): prune(c)
-	while s["maps"].has(str(serial)): serial += 1
+	while s["maps"].has(str(serial)) or ColdArchive.has_id(s,str(serial)): serial += 1
 	var id := str(serial)
 	s["serial"] = serial
 	card["day"] = day
@@ -231,6 +231,9 @@ static func resolve(c: Dictionary,id: String,entry: Dictionary) -> Dictionary:
 	var key := str(entry.get("profile_match_id",""))
 	var card: Dictionary = c.get("profile_match_archive",{}).get("maps",{}).get(key,{}) if not key.is_empty() else {}
 	if _matches(card,recorded_id(card,id,entry),entry): return card
+	if not key.is_empty():
+		card=ColdArchive.card(c.get("profile_match_archive",{}),key)
+		if _matches(card,recorded_id(card,id,entry),entry): return card
 	var archive: Dictionary=c.get("world_prehistory",{})
 	if int(archive.get("version",0))==2 and key.is_valid_int():
 		var index:=int(key)-1

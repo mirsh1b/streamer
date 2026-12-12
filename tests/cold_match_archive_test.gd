@@ -1,0 +1,57 @@
+extends SceneTree
+# Stored cards only. No NPC world generation, calendar, RNG or combat engine.
+const Cold = preload("res://scripts/cold_match_archive.gd")
+const Archive = preload("res://scripts/profile_match_archive.gd")
+const Save = preload("res://scripts/save_manager.gd")
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func _run() -> void:
+	var board: Array=[]
+	for i in range(10):
+		board.append({"id":"npc_%d"%i,"name":"Probe%d"%i,"team":int(i>=5),"kills":17,"deaths":10,"assists":4})
+	var card := {"day":1,"map":"MIRAGE","our_score":16,"enemy_score":14,"scoreboard":board}
+	var hot: Dictionary={}
+	for i in range(1,101): hot[str(i)]=card.duplicate(true)
+	var career := {"player_name":"Probe","elo":650,"day":1,"history":[{"profile_match_id":"100"}],"profile_match_archive":{"serial":100,"maps":hot,"identity_by_match":{"1":{"npc_0":{"account_uid":"original"}}},"dialogue_by_match":{"1":[[0,1,1,"CALM"]]}}}
+	var storage: Dictionary=career["profile_match_archive"]
+	Archive.prune(career)
+	assert(hot.size()==1 and hot.has("100"))
+	var state := Cold.live_state(career)
+	assert(state["index"].size()==99 and state["pages"].size()==4)
+	assert(Cold.record_for(storage,"1")["identity"]["npc_0"]["account_uid"]=="original")
+	assert(Cold.record_for(storage,"1")["dialogue"]==[[0,1,1,"CALM"]])
+	assert(Archive.resolve(career,"npc_0",{"profile_match_id":"1","map":"MIRAGE","score":"16:14","kills":17})==card)
+	var before := career.duplicate(true)
+	Archive.prune(career)
+	assert(career==before,"Archiving must be idempotent")
+	var manager := Save.new()
+	root.add_child(manager)
+	var snap := manager._career_snapshot(career)
+	var page_id: String=state["index"]["1"]
+	assert(is_same(Cold.live_state(snap)["pages"][page_id],state["pages"][page_id]))
+	assert(not is_same(Cold.live_state(snap)["index"],state["index"]))
+	var path := ProjectSettings.globalize_path("user://qa_cold_archive_%d.json"%Time.get_ticks_usec())
+	manager.save_path=path
+	assert(manager.queue_autosave(career))
+	assert(await manager.flush_queued_saves())
+	assert(state["pages"][page_id].has("zstd") and not state["pages"][page_id].has("records"))
+	assert(Cold.card(storage,"1")==card)
+	var restored := manager._read(path)
+	assert(Cold.live_state(restored)["index"].size()==99)
+	assert(Cold.card(restored["profile_match_archive"],"1")==card)
+	var corrupted: Dictionary=restored.duplicate(true)
+	var damaged: Dictionary=Cold.live_state(corrupted)["pages"][page_id]
+	damaged["digest"]="0".repeat(64)
+	assert(Cold.card(corrupted["profile_match_archive"],"1").is_empty())
+	assert(Cold.card(restored["profile_match_archive"],"1")==card)
+	career["day"]=2
+	assert(manager.save_career(career))
+	assert(int(manager._read(path+".bak")["day"])==1)
+	assert(Cold.live_state(manager._read(path+".bak"))["index"].size()==99)
+	for suffix in ["",".bak",".tmp",".bak.tmp",".pre_compression.bak"]:
+		DirAccess.remove_absolute(path+suffix)
+	manager.free()
+	print("PASS: cold-page retention, private evidence, lazy match lookup, worker acknowledgement, full backup")
+	quit()

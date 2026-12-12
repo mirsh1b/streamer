@@ -4,6 +4,7 @@ extends RefCounted
 # participant and account keys; the projection contains only scoreboard facts.
 const Recognition = preload("res://scripts/identity_recognition.gd")
 const Rating = preload("res://scripts/match_rating_v2.gd")
+const ColdArchive = preload("res://scripts/cold_match_archive.gd")
 
 static func _dict(value: Variant) -> Dictionary:
 	return value if value is Dictionary else {}
@@ -28,11 +29,15 @@ static func _prepare_match(c: Dictionary,event: String,as_of_day: int) -> Dictio
 	if not event.is_valid_int() or int(event)<1 or str(int(event))!=event: return {}
 	var archive:=_dict(c.get("profile_match_archive"))
 	var card:=_dict(_dict(archive.get("maps")).get(event))
+	var archived: Dictionary={}
+	if card.is_empty():
+		archived=ColdArchive.record_for(archive,event)
+		card=_dict(archived.get("card"))
 	if card.is_empty(): return {}
 	var day: Variant=card.get("day")
 	if not _day(day) or int(day)>as_of_day: return {}
 	var board: Variant=card.get("scoreboard")
-	var stamps:=_dict(_dict(archive.get("identity_by_match")).get(event))
+	var stamps:=_dict(archived.get("identity")) if not archived.is_empty() else _dict(_dict(archive.get("identity_by_match")).get(event))
 	if not board is Array or board.size()!=10 or stamps.size()!=10: return {}
 	var ids: Dictionary={}
 	var operators: Dictionary={}
@@ -67,7 +72,7 @@ static func _prepare_match(c: Dictionary,event: String,as_of_day: int) -> Dictio
 	if sides!=[5,5]: return {}
 	# Only teammates heard a team incident. No silence-based inference,
 	# no enemy replies, hidden effects, or private operator information.
-	var replies: Variant=_dict(archive.get("dialogue_by_match")).get(event,[])
+	var replies: Variant=archived.get("dialogue",[]) if not archived.is_empty() else _dict(archive.get("dialogue_by_match")).get(event,[])
 	if replies is Array:
 		for reply in replies:
 			if not reply is Array or reply.size()!=4: continue

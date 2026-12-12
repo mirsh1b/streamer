@@ -76,7 +76,8 @@ func write_checkpoint(path: String, career: Dictionary, source_path: String = ""
 			_frozen_reused=_ok
 		else:
 			_append(prefix)
-			_emit_value(career[key],1 if key=="faceit_players" else 2)
+			var depth := 1 if key=="faceit_players" else (3 if key=="profile_match_archive" else 2)
+			_emit_value(career[key],depth)
 			_flush()
 		_sections[key]={"prefix":prefix,"frames":_section}
 		_previous=[]
