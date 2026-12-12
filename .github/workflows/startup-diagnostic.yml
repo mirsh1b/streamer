@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: ${{ fromJSON(github.repository == 'mirsh1b/streamer' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.runner == 'both')) && '["local","cloud"]' || github.repository == 'mirsh1b/streamer' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.runner == 'local' && '["local"]' || '["cloud"]') }}
+        target: ${{ fromJSON(github.repository_id == '1488523740' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.runner == 'both')) && '["local","cloud"]' || github.repository_id == '1488523740' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.runner == 'local' && '["local"]' || '["cloud"]') }}
     # Per-lane concurrency: an offline Windows job must not hold up the next
     # automatic cloud run. Preserve manual runs and already executing checks.
     concurrency:

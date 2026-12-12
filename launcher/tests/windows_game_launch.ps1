@@ -35,7 +35,7 @@ Copy-Item $source $portableLauncher -Force
 $portableRoot = Join-Path $fixture 'From FACEIT to Legend'
 $oldPortableRoot = Join-Path $fixture 'NextRound'
 if ((Test-Path $oldPortableRoot) -and !(Test-Path (Join-Path $portableRoot 'current.json'))) { $portableRoot = $oldPortableRoot }
-$installedName = if ($m.brand_assets -eq $true) { 'From-FACEIT-to-Legend.exe' } else { 'NextRound.exe' }
+$installedName = if ($m.brand_assets -eq $true -and $portableRoot -ne $oldPortableRoot) { 'From-FACEIT-to-Legend.exe' } else { 'NextRound.exe' }
 $installedExe = Join-Path $portableRoot "$($m.commit)/$installedName"
 $legacyInstalledExe = Join-Path $portableRoot "$($m.commit)/NextRound.exe"
 if (!(Test-Path $installedExe) -and (Test-Path $legacyInstalledExe)) { $installedExe = $legacyInstalledExe }

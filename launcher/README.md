@@ -1,6 +1,8 @@
 # Лаунчер From FACEIT to Legend
 
-**[Скачать для Windows x64](https://github.com/mirsh1b/streamer/releases/tag/nr-launcher-v1)**
+**[Скачать From FACEIT to Legend Launcher для Windows x64](https://github.com/mirsh1b/streamer/releases/tag/nr-launcher-v1)**
+
+Новое имя файла: `From-FACEIT-to-Legend-Launcher.exe`. Старые имена загрузок поддерживаются для уже установленных лаунчеров.
 
 - Устанавливает и обновляет игру, проверяет целостность файлов.
 - Позволяет запускать игру, выбирать доступные версии и открывать папку сохранений.

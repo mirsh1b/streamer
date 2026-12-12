@@ -8,7 +8,9 @@
 
 > Одиночная игра · Живой симулируемый мир · Русский интерфейс · Локальные сохранения
 
-**[Скачать лаунчер для Windows](https://github.com/mirsh1b/streamer/releases/tag/nr-launcher-v1)**
+**[Скачать From FACEIT to Legend Launcher для Windows](https://github.com/mirsh1b/streamer/releases/tag/nr-launcher-v1)**
+
+Основные имена файлов новых выпусков: `From-FACEIT-to-Legend-Launcher.exe` и `From-FACEIT-to-Legend.exe`. Игровой браузер использует адрес `from-faceit-to-legend.local` (внутриигровой адрес, не публичный домен).
 
 ## 🌍 Мир, который живёт без тебя
 

@@ -5,6 +5,7 @@ const LEGACY_ROOT := "user://versions"
 const FILES := ["NextRound.exe", "NextRound.pck"]
 const PRODUCT_NAME := "From FACEIT to Legend"
 const BRAND_FILES := {"NextRound.exe":"From-FACEIT-to-Legend.exe","NextRound.pck":"From-FACEIT-to-Legend.pck"}
+const PatchData = preload("res://patch_data.gd")
 
 static func asset_name(m: Dictionary, name: String) -> String:
 	return str(BRAND_FILES.get(name,name)) if m.get("brand_assets")==true else name
@@ -14,10 +15,13 @@ static func asset_name(m: Dictionary, name: String) -> String:
 static func file_path(folder: String, m: Dictionary, name: String) -> String:
 	var branded := folder.path_join(asset_name(m,name))
 	var legacy := folder.path_join(name)
+	# Rollback to an older launcher must still find files in its original
+	# portable installation. Fresh branded installations use the new names.
+	if OS.get_name()=="Windows" and not OS.has_feature("editor") and folder.get_base_dir().get_file()=="NextRound" and not FileAccess.file_exists(branded) and not FileAccess.file_exists(branded+".part"):
+		return legacy
 	if branded!=legacy and not FileAccess.file_exists(branded) and not FileAccess.file_exists(branded+".part") and (FileAccess.file_exists(legacy) or FileAccess.file_exists(legacy+".part")):
 		return legacy
 	return branded
-const PatchData = preload("res://patch_data.gd")
 
 static func hex(value: String, length: int) -> bool:
 	if value.length() != length: return false

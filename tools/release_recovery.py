@@ -152,10 +152,18 @@ def published_launcher():
     if not asset_matches(payload.get("NextRoundLauncher.exe", {}), size, digest):
         note(f"Launcher: immutable payload {tag} is incomplete or inconsistent.")
         return ""
+    if manifest.get("brand_asset") is True:
+        canonical = "From-FACEIT-to-Legend-Launcher.exe"
+        if not asset_matches(assets.get(canonical, {}), size, digest) or not asset_matches(payload.get(canonical, {}), size, digest):
+            note(f"Launcher: branded payload {tag} is incomplete or inconsistent.")
+            return ""
     if "compressed_size" in manifest or "compressed_sha256" in manifest:
         packed_size = manifest.get("compressed_size")
         if not asset_matches(payload.get("NextRoundLauncher.exe.gz", {}), packed_size, manifest.get("compressed_sha256")) or packed_size > size:
             note(f"Launcher: compressed payload {tag} is missing or inconsistent.")
+            return ""
+        if manifest.get("brand_asset") is True and not asset_matches(payload.get("From-FACEIT-to-Legend-Launcher.exe.gz", {}), packed_size, manifest.get("compressed_sha256")):
+            note(f"Launcher: branded compressed payload {tag} is missing or inconsistent.")
             return ""
     return sha
 

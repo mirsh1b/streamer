@@ -80,21 +80,21 @@ jobs:
           "$engine" --headless --path . --editor --import --quit 2>&1 | tee "$RUNNER_TEMP/import.log"
           "$engine" --headless --path . --script res://tests/athlete_portrait_test.gd 2>&1 | tee "$RUNNER_TEMP/athlete-portraits.log"
           grep -F "PASS: four imported athlete photographs" "$RUNNER_TEMP/athlete-portraits.log"
-          "$engine" --headless --path . --export-pack "Windows Desktop" "$dest/NextRound.pck" 2>&1 | tee "$RUNNER_TEMP/export.log"
+          "$engine" --headless --path . --export-pack "Windows Desktop" "$dest/From-FACEIT-to-Legend.pck" 2>&1 | tee "$RUNNER_TEMP/export.log"
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script|Export failed' "$RUNNER_TEMP/import.log" "$RUNNER_TEMP/export.log"; then exit 1; fi
-          test -s "$dest/NextRound.pck"
+          test -s "$dest/From-FACEIT-to-Legend.pck"
           mkdir -p "$RUNNER_TEMP/playtest-home"
-          (cd "$RUNNER_TEMP/playtest-home" && XDG_DATA_HOME="$RUNNER_TEMP/playtest-home" timeout 90s "$engine" --headless --main-pack "$dest/NextRound.pck" --max-fps 60 --quit-after 300 2>&1 | tee "$dest/startup.log")
+          (cd "$RUNNER_TEMP/playtest-home" && XDG_DATA_HOME="$RUNNER_TEMP/playtest-home" timeout 90s "$engine" --headless --main-pack "$dest/From-FACEIT-to-Legend.pck" --max-fps 60 --quit-after 300 2>&1 | tee "$dest/startup.log")
           if grep -E 'SCRIPT ERROR:|Parse Error:|Compile Error:|Failed to load script' "$dest/startup.log"; then exit 1; fi
           # Branding changed to FTL; a build banner alone is not proof of readiness.
           grep -E '^(FTL|NEXT ROUND) BUILD:' "$dest/startup.log"
           grep -F 'MENU READY:' "$dest/startup.log"
           printf '%s\n' "$GITHUB_SHA" > "$dest/commit.txt"
           git archive --format=zip --output="$dest/source.zip" "$GITHUB_SHA"
-          (cd "$dest" && sha256sum Godot_v4.8-stable_linux.x86_64 NextRound.pck source.zip > SHA256SUMS)
+          (cd "$dest" && sha256sum Godot_v4.8-stable_linux.x86_64 From-FACEIT-to-Legend.pck source.zip > SHA256SUMS)
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: NextRound-Linux-playtest-${{ github.sha }}
+          name: From-FACEIT-to-Legend-Linux-playtest-${{ github.sha }}
           path: ${{ runner.temp }}/linux-playtest/
           if-no-files-found: error
           retention-days: 7
