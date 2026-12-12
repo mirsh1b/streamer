@@ -34,7 +34,7 @@ var c: Dictionary
 var section := "market"
 var selected := ""
 var page := 0
-var min_elo := 400
+var min_elo := Market.MIN_SALE_ELO
 var max_elo := 10000
 var max_price := 10000000
 var needle := ""
@@ -79,7 +79,7 @@ func setup(ui: Control) -> void:
 	if not section in Data.SECTIONS: section="market"
 	selected=str(memory.get("selected",""))
 	page=maxi(0,int(memory.get("page",0)))
-	min_elo=int(memory.get("min_elo",400))
+	min_elo=maxi(Market.MIN_SALE_ELO,int(memory.get("min_elo",Market.MIN_SALE_ELO)))
 	max_elo=int(memory.get("max_elo",10000))
 	max_price=int(memory.get("max_price",10000000))
 	needle=str(memory.get("needle",""))
@@ -324,7 +324,7 @@ func _market() -> void:
 	apply.name="DarknetApplyFilters"
 	_button(row,"Сбросить",func():
 		needle=""
-		min_elo=400
+		min_elo=Market.MIN_SALE_ELO
 		max_elo=10000
 		max_price=10000000
 		ascending=false

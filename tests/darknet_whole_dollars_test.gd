@@ -9,6 +9,9 @@ func _initialize()->void:
 		var settlement:=Terms.settlement({"start":650,"target":750,"escrow":price},100,true)
 		assert(settlement["fee"]==Trade.fee(price) and settlement["paid"]+settlement["fee"]==price)
 		assert(int(settlement["fee"])*20<=price)
+		var current:=Terms.settlement({"start":650,"target":750,"escrow":price,"tariff_version":Terms.TARIFF_VERSION},100,true)
+		assert(current["fee"]==Terms.fee(price) and current["paid"]+current["fee"]==price)
+		assert(current["fee"]==(0 if price<=10 else maxi(1,Trade.fee(price))))
 	var c: Dictionary={"day":1,"player_name":"QA","elo":650,"matches":0,"skill":35.0,"pro_career":{"balance":200,"contract":{}},"faceit_players":[{"id":"npc_1300","name":"QA_NPC","elo":1000,"matches":0,"history":[],"skill":35.0}],"skin_market":{"npc":{"npc_1300":{"balance":100,"reserve":0}}}}
 	Accounts.state(c)
 	var uid:=Trade.slot_uid(c,"npc_1300","npc_1300")

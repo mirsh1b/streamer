@@ -9,8 +9,8 @@ func _persist(c: Dictionary)->bool:
 func _reject(_c: Dictionary)->bool: return false
 func _initialize()->void:
 	var seller:={"id":"npc_0994","name":"fictional_seller","elo":3500,"skill":85.0,"matches":300,"history":[{"won":true,"kills":20,"deaths":10}],"career_life":{"ambition":80,"club":""}}
-	var buyer:={"id":"npc_0995","name":"fictional_buyer","elo":800,"skill":34.0,"matches":10,"history":[],"career_life":{"club":""}}
-	var c:={"day":21,"player_name":"QA","elo":800,"matches":10,"skill":42.0,"faceit_history":[{"kills":9}],"pro_career":{"balance":30000},"faceit_players":[seller,buyer],"skin_market":{"npc":{"npc_0994":{"balance":0,"reserve":0},"npc_0995":{"balance":1000,"reserve":0}}}}
+	var buyer:={"id":"npc_0995","name":"fictional_buyer","elo":1000,"skill":34.0,"matches":10,"history":[],"career_life":{"club":""}}
+	var c:={"day":21,"player_name":"QA","elo":1000,"matches":10,"skill":42.0,"faceit_history":[{"kills":9}],"pro_career":{"balance":30000},"faceit_players":[seller,buyer],"skin_market":{"npc":{"npc_0994":{"balance":0,"reserve":0},"npc_0995":{"balance":1000,"reserve":0}}}}
 	Accounts.state(c)
 	Trade.state(c)
 	seller["faceit_social"]={"friends":["npc_0995"],"friendship_v2":true,"blocked":["npc_0996"],"dm_threads":{"npc_0995":[{"text":"old message"}]}}
@@ -41,7 +41,7 @@ func _initialize()->void:
 	assert(Trade.state(c)["fees"]==1000)
 	assert(Trade.inventory(c,"npc_0994").is_empty())
 	assert(Trade.person(c,"npc_0994")["skill"]==85.0)
-	assert(c["skill"]==42.0 and c["elo"]==800)
+	assert(c["skill"]==42.0 and c["elo"]==1000)
 	assert(Trade.find(c,"you",uid)["data"]["elo"]==3500)
 	assert(Trade.find(c,"you",uid)["data"]["faceit_history"][0]["kills"]==20)
 	assert(not Trade.action(c,"buy",lot,20000,_persist))
@@ -57,10 +57,18 @@ func _initialize()->void:
 	assert(c["faceit_social"]["friends"]==["npc_0995"] and c["faceit_social"]["blocked"]==["npc_0996"])
 	assert(c["faceit_social"]["dm_threads"]["npc_0995"][0]["text"]=="old message")
 	assert(Accounts.avatar_choice(c)==7)
-	assert(Trade.publish(c,"npc_0995",Trade.slot_uid(c,"npc_0995","npc_0995"),150,21))
+	var candidate:=Trade.person(c,"npc_0995")
+	var old_uid:=Trade.slot_uid(c,"npc_0995","npc_0995")
+	candidate["elo"]=999
+	assert(not Trade.publish(c,"npc_0995",old_uid,150,21))
+	candidate["elo"]=1000
+	assert(Trade.publish(c,"npc_0995",old_uid,150,21))
+	candidate["elo"]=999
+	assert(not Trade.can_purchase(c,"npc_0994",old_uid,21))
+	candidate["elo"]=1000
 	var low:=Trade.slot_uid(c,"npc_0995","npc_0995")
 	assert(Trade.purchase(c,"npc_0994",low,21))
-	assert(Trade.person(c,"npc_0994")["skill"]==85.0 and Trade.person(c,"npc_0994")["elo"]==800)
+	assert(Trade.person(c,"npc_0994")["skill"]==85.0 and Trade.person(c,"npc_0994")["elo"]==1000)
 	assert(Trade.inventory(c,"npc_0995").is_empty())
 	var p:=Trade.person(c,"npc_0995")
 	c["skin_market"]["npc"]["npc_0995"]["balance"]=99
@@ -83,7 +91,7 @@ func _initialize()->void:
 	alias["darknet_contract"]=true
 	assert(not Trade.publish(c,"npc_0994",uid,1000,22))
 	alias.erase("darknet_contract")
-	assert(c["elo"]==800 and not Accounts.signed_in(c))
+	assert(c["elo"]==1000 and not Accounts.signed_in(c))
 	assert(not Trade.publish(c,"you",original,100,22))
 	assert(Trade.publish(c,"you",original,100,22,true))
 	assert(Trade.purchase(c,"npc_0994",original,22))
@@ -97,13 +105,17 @@ func _initialize()->void:
 	assert(Accounts.create(c,"QA_return"))
 	for n in [4,5]:
 		var sold:=Trade.slot_uid(c,"you",Accounts.active_id(c))
+		assert(not Trade.publish(c,"you",sold,1,22,true))
+		c["elo"]=1000
 		assert(Trade.publish(c,"you",sold,1,22,true))
 		assert(Trade.purchase(c,"npc_0994",sold,22))
 		assert(Trade.inventory(c,"npc_0994").size()==n)
 		assert(Accounts.create(c,"QA_return%d"%n))
 	var replacement:=Trade.slot_uid(c,"you",Accounts.active_id(c))
+	assert(not Trade.publish(c,"you",replacement,1,22,true))
+	assert(Trade.find(c,"you",replacement)["data"]["elo"]==650)
+	c["elo"]=1000
 	assert(Trade.publish(c,"you",replacement,1,22,true))
 	assert(not Trade.purchase(c,"npc_0994",replacement,22))
-	assert(Trade.find(c,"you",replacement)["data"]["elo"]==650)
 	print("PASS: genuine account transfer, last-account loss, paid reentry, stable UID, rollback, commission and slot limit")
 	quit()

@@ -80,7 +80,7 @@ func _initialize()->void:
 		var balance:=int(c["pro_career"]["balance"])
 		assert(not Service.action(c,"claim","",_reject))
 		assert(Service.action(c,"claim","",_persist))
-		assert(c["pro_career"]["balance"]==balance+int(job["price"])-Trade.fee(int(job["price"])))
+		assert(c["pro_career"]["balance"]==balance+int(job["price"])-Service.Terms.fee(int(job["price"])))
 		assert(Trade.find(c,client,uid)["data"]["elo"]==job["target"])
 		assert(Accounts.active_id(c)=="main" and c["elo"]==650)
 		assert(Trade.find(c,client,uid)["data"]["faceit_social"]["friends"]==[contact])

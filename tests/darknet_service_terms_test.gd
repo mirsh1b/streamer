@@ -4,9 +4,19 @@ func _initialize()->void:
 	for row in [[650,750,3,4],[1000,1100,4,5],[1500,1600,7,9],[2000,2100,10,12],[2500,2600,16,19],[3000,3100,27,32],[3500,3600,45,52],[950,1050,4,5]]:
 		assert(Terms.quote(row[0],row[1],Terms.LEGACY_TARIFF_VERSION)==row[2])
 		assert(Terms.quote(row[1],row[0],Terms.LEGACY_TARIFF_VERSION)==row[2])
-		assert(Terms.quote(row[0],row[1])==row[3])
-		assert(Terms.quote(row[1],row[0])==row[3])
-	assert(Terms.quote(650,1650)==48)
+		assert(Terms.quote(row[0],row[1],Terms.PREVIOUS_TARIFF_VERSION)==row[3])
+		assert(Terms.quote(row[1],row[0],Terms.PREVIOUS_TARIFF_VERSION)==row[3])
+	assert(Terms.quote(650,1650,Terms.PREVIOUS_TARIFF_VERSION)==48)
+	for row in [[650,750,5],[1000,1100,6],[1500,1600,10],[2000,2100,25],[2500,2600,40],[3000,3100,65],[3500,3600,100],[950,1050,6],[1950,2050,18]]:
+		assert(Terms.quote(row[0],row[1])==row[2])
+	assert(not Terms.valid_new_order(650,657) and not Terms.valid_new_order(650,699))
+	assert(Terms.valid_new_order(650,700) and Terms.valid_new_order(4000,5000))
+	assert(not Terms.valid_new_order(4951,5000) and not Terms.valid_new_order(650,1651))
+	assert(Terms.fee(10)==0 and Terms.fee(11)==1 and Terms.fee(40)==2)
+	assert(Terms.fee(11,Terms.PREVIOUS_TARIFF_VERSION)==0)
+	var current: Dictionary={"start":650,"target":750,"escrow":15,"tariff_version":Terms.TARIFF_VERSION}
+	assert(Terms.settlement(current,100,true)["paid"]==14)
+	assert(Terms.settlement(current,50,false)["fee"]==0)
 	assert(Terms.quote(650,1650,Terms.LEGACY_TARIFF_VERSION)==41)
 	assert(Terms.quote(650,650)==0 and Terms.quote(399,650)==0)
 	var a:={"start":2000,"target":2100,"escrow":10,"deadline":21,"net_match_delta":0,"completed_maps":0}

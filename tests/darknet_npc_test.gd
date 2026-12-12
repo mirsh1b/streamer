@@ -78,7 +78,7 @@ func _initialize()->void:
 	assert(Service.close_npc(c,worker_id,1))
 	assert(not Service.close_npc(c,worker_id,1))
 	assert(Trade.find(c,client,uid)["data"]["elo"]==job["target"])
-	assert(c["skin_market"]["npc"][worker_id]["balance"]==worker_before+int(active["escrow"])-Trade.fee(int(active["escrow"])))
+	assert(c["skin_market"]["npc"][worker_id]["balance"]==worker_before+int(active["escrow"])-Service.Terms.fee(int(active["escrow"]),int(active.get("tariff_version",1))))
 	assert(Service.state(c)["npc_completed"]==1 and Service.rating(Service.state(c),worker_id)>50)
 	# New contract then promote executor: no borrowed map after T1 promotion, refund.
 	jobs=Service.offers(c)
